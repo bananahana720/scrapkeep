@@ -6982,18 +6982,24 @@ static func _full_charge(shot: Dictionary) -> bool:
 		and not bool(shot.get("instant_charge", false))
 
 
+static func _timed(shot: Dictionary) -> bool:
+	return bool(shot.get("overclock_skilled", false)) or String(shot.get("kind", "")) in [WeaponDriver.SHOT_SNAP,
+		WeaponDriver.SHOT_BEAT_3, WeaponDriver.SHOT_STAMP, WeaponDriver.SHOT_RAIL]
+
+
+# Whether one of this step's shots was timed. A timed shot, or one let go at full charge, loads a wound power hit.
+func note_shots(shots: Array, in_window := false) -> bool:
+	var timed: bool = in_window or shots.any(_timed)
+	if timed or shots.any(_full_charge):
+		var effects: RefCounted = ctx.build.effects
+		effects.call("timed_shot")
+	return timed
+
+
 func _step_cadence_micro(weapon: String, p: Resource, shots: Array) -> void:
 	var wsnap: Dictionary = weapon_driver.state_snapshot()
 	var cur_state := String(wsnap.get("window", WeaponDriver.WINDOW_IDLE))
-	var skilled_hit: bool = cur_state == WeaponDriver.WINDOW_HIT and _prev_window_state != WeaponDriver.WINDOW_HIT
-	if not skilled_hit:
-		for shot in shots:
-			var kind := String(shot.get("kind", ""))
-			if bool(shot.get("overclock_skilled", false)) or kind in [WeaponDriver.SHOT_SNAP, WeaponDriver.SHOT_BEAT_3, WeaponDriver.SHOT_STAMP, WeaponDriver.SHOT_RAIL]:
-				skilled_hit = true
-				break
-	if skilled_hit or shots.any(_full_charge):
-		ctx.build.effects.timed_shot()
+	var skilled_hit := note_shots(shots, cur_state == WeaponDriver.WINDOW_HIT and _prev_window_state != WeaponDriver.WINDOW_HIT)
 	if skilled_hit and _has_micro_mutation("loose_trigger") and p != null and p.window_s.y > p.window_s.x:
 		var extend_frac := float(_micro_row("loose_trigger").get("window_extend", 0.25))
 		var widened: Resource = p.copy()

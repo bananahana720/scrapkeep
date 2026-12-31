@@ -11,6 +11,9 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Measurement := preload("res://tools/pattern_dps.gd")
 const Triggers := preload("res://src/build/triggers.gd")
+const Build := preload("res://src/build/build.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const ItemEffects := preload("res://src/build/item_effects.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const MakerBonuses := preload("res://src/build/maker_bonuses.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -88,18 +91,21 @@ func _timed_power() -> void:
 
 # The share the power part adds to the blow after `shot`. No shot: the clock alone.
 func _power(shot: Dictionary, kind: String, wait_s := 6.1) -> float:
-	var target := _target(["sunforged_core"])
+	var target := _target(["sunforged_core"]) as StillMachine
+	var build: Build = _game.build
+	var combat: Combat = _game.combat
+	var effects: ItemEffects = build.effects
 	for _i in int(wait_s / Measurement.DT):
-		_game.build._physics_process(Measurement.DT)
+		build._physics_process(Measurement.DT)
 	if T.plant_active("--plant-by-itself"):
-		_game.build.effects.timed_shot()
+		effects.timed_shot()
 	if not shot.is_empty():
-		_game.combat.call("_step_cadence_micro", "arc_caster", null, [shot])
+		var _timed := combat.note_shots([shot])
 	var before: float = target.hp
 	if kind == "ram":
-		_game.combat.strike(target, "ram", RAM_MPS)
+		var _ram: Variant = combat.strike(target, "ram", RAM_MPS)
 	else:
-		_game.combat.strike(target, "runner", _shot(), "", "weapon")
+		var _bolt: Variant = combat.strike(target, "runner", _shot(), "", "weapon")
 	return _share(target, before)
 
 
