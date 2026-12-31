@@ -1,6 +1,8 @@
 extends Node
 
 const BossModel := preload("res://src/boss/boss_model.gd")
+const CraneField := preload("res://src/boss/crane_field.gd")
+const CraneScorch := preload("res://src/boss/crane_scorch.gd")
 
 # Brindle's hull with room for the near plane, in his own frame.
 const CHASSIS := AABB(Vector3(-5.1, -1.0, -7.6), Vector3(10.2, 7.0, 15.2))
@@ -47,6 +49,9 @@ func bind(arena, player, ship: Node3D) -> void:
 			for shell in child.find_children("*", "MeshInstance3D", true, false):
 				guard(shell)
 	for mesh: MeshInstance3D in ship.find_children("*", "MeshInstance3D", true, false):
+		# The cut's light hides no ball: it thins out before the lens by itself. Taken for a plate it went out and came back.
+		if mesh is CraneField or mesh is CraneScorch:
+			continue
 		if mesh.mesh != null and mesh.get_aabb().size.length() >= 1.0:
 			_panels.append(mesh)
 
