@@ -9,6 +9,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const VALVE_TURNS := "relief_valve"
@@ -33,6 +34,8 @@ const WAIT_FOR_LINE := 0.62
 const LONG := 2
 # How far beside the ball's line each half of a gate lands.
 const GATE_M := 11.0
+# No mark's middle lies nearer to a lit mouth than this along the way in, so the last ten metres are always free.
+const LAST_RUN_M := Rig.DANGER + Tuning.RADIUS + 10.0
 # The air between the ball and the open Warden's picture at which a blow counts. A ball that comes no nearer than BRUSH
 # still counts, at its nearest point.
 const TOUCH := 0.5
@@ -419,7 +422,7 @@ func _mark(warden, ball: Vector3) -> void:
 	var what := phrase.now(_left)
 	var aim := _in_bowl(ball + (travel.limit_length(18.0) * Rig.WARN if travel.length() >= 5.0 else Vector3.ZERO))
 	if what == Phrase.VENT and _left == 4 and lit >= 0:
-		aim = centre + ways[lit].first.z * 24.0
+		aim = _in_bowl(centre + ways[lit].first.z * 24.0)
 	if what == Phrase.GATE:
 		if not rig.falls.is_empty():
 			return
@@ -435,7 +438,7 @@ func _mark(warden, ball: Vector3) -> void:
 		if not rig.loosen(warden.terrain, aim, true):
 			return
 		var at: Vector3 = rig.falls.back().ring.center
-		_tell("caisson_vent", at)
+		_events().world_fact.emit("caisson_vent", at)
 		if what == Phrase.BOTH:
 			# Two distinct places, even if the ball stopped after landing.
 			var other := _in_bowl(ball)
@@ -446,13 +449,13 @@ func _mark(warden, ball: Vector3) -> void:
 				_echo_below = rig.falls.back().ring.center
 				_below_delay = ECHO
 	if not phrase.calling() and lit >= 0:
-		_tell(VALVE_TURNS, rig.valves[lit].at())
+		_events().world_fact.emit(VALVE_TURNS, rig.valves[lit].at())
 	_next_mark = phrase.done(_left)
 
 
-func _tell(fact: String, at: Vector3) -> void:
-	var facts: Signal = _warden.fleet.events().world_fact
-	facts.emit(fact, at)
+func _events() -> GameEvents:
+	var said: GameEvents = _warden.fleet.events()
+	return said
 
 
 func _roof(at: Vector3) -> bool:
@@ -463,8 +466,19 @@ func _roof(at: Vector3) -> bool:
 	return true
 
 
+# Inside the rim, and never on the last run into a lit mouth: whoever has got that far gets in.
 func _in_bowl(at: Vector3) -> Vector3:
-	return centre + ((at - centre) * Vector3(1, 0, 1)).limit_length(bowl.x - 4.0)
+	var place := centre + ((at - centre) * Vector3(1, 0, 1)).limit_length(bowl.x - 4.0)
+	for i: int in [lit, alternate]:
+		if i < 0:
+			continue
+		var along: Vector3 = ways[i].first.z
+		var into := along.slide(Vector3.UP).normalized()
+		var short := (mouth(i) - place) * Vector3(1, 0, 1)
+		var beside := (short - into * short.dot(into)).length()
+		if beside < LAST_RUN_M:
+			place -= into * maxf(0.0, LAST_RUN_M - short.dot(into))
+	return place
 
 
 # The valve over a lit mouth turns while he calls and until what he called has come down, but not while he lies open.
@@ -495,7 +509,7 @@ func shot(weapon: String, from: Vector3, to: Vector3) -> void:
 			_next_mark = phrase.hush(_left)
 			rig.call_off()
 			rig.valves[i].shut()
-			_tell(VALVE_SHUTS, rig.valves[i].at())
+			_events().world_fact.emit(VALVE_SHUTS, rig.valves[i].at())
 			return
 
 

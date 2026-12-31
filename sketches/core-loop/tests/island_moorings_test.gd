@@ -462,10 +462,13 @@ func _hears_phrases(roll: Dictionary, cuts: int, pause: float) -> void:
 func _hears_the_stone(roll: Dictionary, seconds: float) -> void:
 	var snaps: Array = [] if T.plant_active("--plant-mute") else roll.snaps
 	var due: Array = []
+	# A stone that starts late in the roll may be heard or not. No other snap may be.
+	var stones := 0
 	for k: int in roll.starts.size():
+		stones += int(roll.kinds[k] == "S")
 		if roll.kinds[k] == "S" and roll.starts[k] + 1.75 < seconds:
 			due.append(roll.starts[k] + 0.76 * 2.2)
-	var good: bool = snaps.size() >= due.size() and not due.is_empty()
+	var good: bool = snaps.size() >= due.size() and snaps.size() <= stones and not due.is_empty()
 	for k in due.size() if good else 0:
 		good = good and absf(snaps[k][0] - due[k]) <= 0.05 and snaps[k][1] > 8.0 and snaps[k][1] < 13.0
 	t.check("each stone is heard as it lets go, about 9 m up", good, "due %s, heard %s" % [due, snaps])

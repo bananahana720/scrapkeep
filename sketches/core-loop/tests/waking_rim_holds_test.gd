@@ -74,6 +74,9 @@ func _run() -> void:
 				left += out
 			print("rim holds [%s] %3d Hz %2d m/s: of %d each gone %s, highest ball that stayed %.1f m, %d kicks or boosts" % [_act(), hz, speed,
 				SIDES, ", ".join(gone), highest, kicks + boosts - acts])
+		for hard: Vector2 in _hard():
+			for side in SIDES:
+				left += int(await _roll(TAU * (side + 0.3) / SIDES, hard.y, hard.x) == INF)
 	Engine.physics_ticks_per_second = 90
 	if _act() != "roll":
 		t.check("the pilot did it out there", kicks + boosts > 40, "%d times" % (kicks + boosts))
@@ -91,6 +94,11 @@ func _act() -> String:
 
 func _prepare() -> void:
 	pass
+
+
+# More rolls at each clock rate, as (speed, slant).
+func _hard() -> Array[Vector2]:
+	return []
 
 
 # How high above the deck the ball came, INF when it left the hall.
