@@ -53,15 +53,8 @@ const LOOPS := [
 const KNOWN := {
 }
 
-const ARM := "one arm turns 4 to 6 degrees for the one picture at the start: only the first key has no hand contact solved in"
-# Loops found by rule that fail today. The craft ball and the menus show the _craft files, the rest of the game _anim.
-const KNOWN_FOUND := {
-	"pilot_cannon_anim idle_loop": ARM, "pilot_cannon_anim_tripo idle_loop": ARM, "pilot_cannon_craft idle_loop": ARM,
-	"pilot_patch_anim idle_loop": ARM, "pilot_patch_anim_tripo idle_loop": ARM, "pilot_rivet_craft idle_loop": ARM,
-	"pilot_sable_anim idle_loop": ARM, "pilot_sable_anim_tripo idle_loop": ARM, "pilot_sable_craft idle_loop": ARM,
-	"pilot_tally_anim idle_loop": ARM, "pilot_tally_anim_tripo idle_loop": ARM,
-	"pilot_tarn_anim idle_loop": ARM, "pilot_tarn_anim_tripo idle_loop": ARM,
-}
+# Loops found by rule that fail today, with their cause. Empty: the pilots' idle arms were the last.
+const KNOWN_FOUND := {}
 const LOOP_SETTERS := ["boss/boss_model.gd", "combat/linker.gd", "presentation/ambient_life.gd", "presentation/brindle_figure.gd",
 	"presentation/craft_ball.gd", "presentation/hero_assets.gd", "presentation/highdraft_scenery.gd", "presentation/special_rig.gd"]
 const SCENERY_LOOPS := {"prop_sail.glb": ["wind", "wind_loop"], "prop_fan.glb": ["spin", "spin_loop"], "thermal_air.glb": ["rise", "rise_loop"]}
