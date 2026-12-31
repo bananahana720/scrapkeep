@@ -362,10 +362,10 @@ func _step(throw: Throw, tick: int) -> void:
 	throw.twin_was = twin_v
 	if throw.level:
 		throw.together_s += 1.0 / hz
-		# At one height: the twin may be over a crest a moment sooner.
+		# Also slower at one height: the twin may be over a crest a moment sooner.
 		var higher: float = throw.twin.shown_position().y - ball.shown_position().y
-		var lost: float = (twin_v.length_squared() - v.length_squared()) * 0.5 + game.player.tuning.f("gravity") * higher
-		throw.slower = maxf(throw.slower, lost / maxf(twin_v.length(), ROLLS_MPS))
+		var there: float = sqrt(maxf(0.0, twin_v.length_squared() + 2.0 * ball.tuning.f("gravity") * higher))
+		throw.slower = maxf(throw.slower, minf(twin_v.length(), there) - v.length())
 		throw.bends = rad_to_deg(Vector3(twin_v.x, 0.0, twin_v.z).angle_to(throw.goal) - flat.angle_to(throw.goal))
 	if T.plant_active("--trace") and rolls % roundi(hz * 0.5) == 0:
 		print("  %s %.0f: %.1v %.1v pushed %.1v, twin %.1v %.1v" % [throw.way, throw.mps, ball.shown_position(), v, ball.pushed, throw.twin.shown_position(), twin_v])
