@@ -8,6 +8,8 @@ const WornPaint := preload("res://src/core/worn_paint.gd")
 const LOOKS := 240
 # Tyres, soot and oil are no paint.
 const DARK := 0.2
+# The rows of the crews' materials that carry paint: painted, enamel, number plate. The rest is bare metal, rubber or wood.
+const PAINTED := [0, 10, 11]
 
 static var _known := {}
 
@@ -63,6 +65,8 @@ static func _count(view: MeshInstance3D, surface: int, worn: Dictionary) -> void
 		var a := order[face * 3]
 		var tone := Color.WHITE
 		if crew:
+			if not int(marks[a].x * 16.0) in PAINTED:
+				continue
 			var row := clampi(int(marks[a].y * 16.0), 0, WornPaint.PAINTS.size() - 1)
 			tone = WornPaint.PAINTS[row]
 		else:

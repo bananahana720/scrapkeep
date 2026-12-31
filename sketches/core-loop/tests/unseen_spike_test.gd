@@ -130,6 +130,7 @@ func _run() -> void:
 	t.check("at its outer end, not on it", StopRing.badge_ahead() > points[0].x + StopRing.BADGE * 0.5, str(StopRing.badge_ahead()))
 	@warning_ignore("return_value_discarded")
 	t.check("it begins beyond the arrowheads of the way out", StopRing.SPIKE_GAP >= DangerMark.ARROW * 4.0, str(StopRing.SPIKE_GAP))
+	_rooms_cover_it()
 	machine.free()
 	await _drawn()
 	@warning_ignore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
@@ -155,6 +156,26 @@ func _run() -> void:
 	@warning_ignore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 	t.eq("a call beside a boss part shows too", ring.wedges.size(), 1)
 	quit(t.verdict())
+
+
+# Where the other signs go out of its way there is the blade and the badge, all of it.
+func _rooms_cover_it() -> void:
+	@warning_ignore("unsafe_method_access")
+	var rooms: Array[Rect2] = ring.rooms()
+	@warning_ignore("unsafe_method_access")
+	var at: Dictionary = ring.screen_place()
+	@warning_ignore("unsafe_method_access", "unsafe_property_access")
+	var foot: Vector2 = ring.on_ring(at.centre, ring.wedges[0].dir, at.radius + StopRing.SPIKE_GAP * at.scale_px)
+	var dir: Vector2 = foot.direction_to(at.centre) * -1.0
+	var missed := []
+	for point in StopRing.spike(foot, dir, StopRing.SPIKE_LENGTH * at.scale_px, StopRing.SPIKE_HALF * at.scale_px, StopRing.SPIKE_NOTCH * at.scale_px):
+		if not rooms.any(func(room: Rect2) -> bool: return room.has_point(point)):
+			missed.append(point)
+	var badge: Vector2 = foot + dir * StopRing.badge_ahead() * at.scale_px
+	@warning_ignore("return_value_discarded")
+	t.eq("the other signs hear of its blade", [rooms.size(), missed], [2, []])
+	@warning_ignore("return_value_discarded")
+	t.check("and of its badge", rooms.size() == 2 and rooms[1].grow(-StopRing.BADGE * 0.4 * at.scale_px).has_point(badge), "%s, badge %s" % [rooms, badge])
 
 
 # Another machine strikes a slow ball from the caller's side, then the caller has gone round to the other side.

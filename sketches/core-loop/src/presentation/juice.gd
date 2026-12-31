@@ -350,6 +350,14 @@ func on_prop_kicked(at: Vector3, mode: String, speed: float, stuff: String) -> v
 		vfx.burst("dust", at - Vector3.UP * 0.4, EventKinds.color("landed"), int(row["dust"]))
 
 
+# A bell swings, a log rolls, a needle whirls or washing flaps.
+func on_scene_struck(at: Vector3, kind: String, speed: float, pitch: float) -> void:
+	var row: Dictionary = EventKinds.juice("scene_struck")[kind]
+	if audio != null:
+		var voice: Node = audio
+		voice.call(&"play_at", "scene_struck", at, _span(row["db"], collision_share(EventKinds.juice("scene_struck"), speed)), pitch * float(row["pitch"]), "SFX", String(row["sound"]))
+
+
 # A truck, a hut or an engine goes up under the ball, and comes down behind it.
 func on_prop_heaved(at: Vector3, what: String, speed: float, stuff: String) -> void:
 	var all: Dictionary = EventKinds.juice("prop_heaved")
@@ -648,9 +656,10 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var impact: Dictionary = look.impact
 	var contact: Vector3 = look.at
 	var direction := player_pos.direction_to(contact) if contact != player_pos else Vector3.FORWARD
+	var iron := WardenIron.worn_by(enemy)
 	_hits.append({"contact": contact, "damage": dealt, "crit": crit, "look": look, "kind": kind,
 		"stop": impact["stop"] != "none", "shake": float(impact["shake"]), "key": key, "world": at, "throw": _throw_of(kind, force), "absorbed": absorbed,
-		"enemy": enemy, "iron": WardenIron.worn_by(enemy), "skin": MachinePaint.of(enemy), "dir": direction, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
+		"enemy": enemy, "iron": iron, "skin": Color.BLACK if iron else MachinePaint.of(enemy), "dir": direction, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
 	_queue_flush()
 
 

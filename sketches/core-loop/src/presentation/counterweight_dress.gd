@@ -13,6 +13,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 
 const WORLD := 2
 const SKIP_MODEL := "res://assets/models/world_two/pit_kest_skip.glb"
@@ -270,7 +271,7 @@ func _build_sounds() -> void:
 func _voice(id: String, host: Node3D, db: float) -> AudioStreamPlayer3D:
 	var voice := AudioStreamPlayer3D.new()
 	voice.stream = SfxBank.stream(id)
-	voice.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	voice.bus = FoleyAudio.sfx_bus()
 	voice.volume_db = db
 	voice.unit_size = 14.0
 	voice.max_distance = HEAR_M

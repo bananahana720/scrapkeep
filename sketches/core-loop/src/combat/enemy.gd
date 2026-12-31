@@ -246,6 +246,20 @@ var _rally_left := 0.0
 const WALK_OFF := 9.0
 var _shunned := Vector3.INF
 var _shun_reach := 0.0
+# In the quiet after a win it backs out of the stall's room without haste: how fast, how much faster in a second, how
+# far before the edge it slows, and from how near the ball it makes a bow round it.
+const BACKS_OFF := 5.0
+const BACKS_OFF_MPS2 := 10.0
+const SLOWS_M := 3.0
+const ROUND_BALL_M := 12.0
+# Past the edge it stands: over so many metres its own way fades in again. Two of them leave so much between their hulls.
+const EDGE_M := 8.0
+const APART_M := 1.0
+const APART_LOOK_M := 9.0
+var _stall := Vector3.INF
+var _stall_room := 0.0
+var _backs := Vector3.ZERO
+var _backing := false
 # Whether the ball passes through this body, because it came down on it.
 var _off_ball := false
 var _rides_past := false
@@ -1639,7 +1653,11 @@ func shed_shell() -> void:
 
 
 func _exit_tree() -> void:
+	# Its parts have left the tree already, so the glow of a hit is not painted on them now. It goes on if they come back.
+	var glow := _flash
+	_flash = 0.0
 	set_proxy_rendered(false)
+	_flash = glow
 	# The paint of a hit must not outlive the plates it lies on.
 	_struck_cream.lift()
 	if is_instance_valid(_reaction_bus) and _reaction_bus.line_state_changed.is_connected(_on_reaction_line):
@@ -1685,6 +1703,7 @@ func reset_for_pool() -> void:
 	_clear_rank()
 	_knockdown_left = 0.0
 	_shunned = Vector3.INF
+	stand_back(Vector3.INF, 0.0)
 	_lod_shadow_state = -1
 	_status_dense = false
 	_far_yaw_cached = INF
@@ -2017,6 +2036,70 @@ func _clear_of(desired: Vector3) -> Vector3:
 	return desired - away * minf(0.0, desired.dot(away))
 
 
+# Leave `room` metres round a stall free, Vector3.INF for none. It faces the ball and drives backwards away from it.
+func stand_back(stall: Vector3, room: float) -> void:
+	_stall = stall
+	_stall_room = room
+	_backing = _backing and stall.is_finite()
+
+
+func _backs_off(desired: Vector3, delta: float) -> Vector3:
+	var out := (global_position - _stall) * Vector3(1, 0, 1)
+	var far := out.length()
+	var away := out / far if far > 0.1 else Vector3.BACK
+	var want := (desired - away * minf(0.0, desired.dot(away))) * clampf((far - _stall_room) / EDGE_M - 0.25, 0.0, 1.0)
+	if far < _stall_room:
+		want = _way_back(away) * BACKS_OFF * clampf((_stall_room + 0.5 - far) / SLOWS_M, 0.0, 1.0)
+	want = (want + _own_place(away)).limit_length(BACKS_OFF)
+	if not _backing:
+		_backing = true
+		# A lunge that the quiet broke off is not carried on.
+		_backs = Vector3(velocity.x, 0.0, velocity.z).limit_length(BACKS_OFF)
+	_backs = _backs.move_toward(want, BACKS_OFF_MPS2 * delta)
+	return _backs
+
+
+# How far its hull reaches from its middle.
+func quiet_hull() -> float:
+	return maxf(body_reach, radius)
+
+
+# Out of the hulls beside it, never towards the stall or a ball nearby. Nothing once each has its place.
+func _own_place(away: Vector3) -> Vector3:
+	var push := Vector3.ZERO
+	for near: Node3D in _AttackBudget.nearby_units(global_position, APART_LOOK_M, get_tree()):
+		if near == self or not near.has_method("quiet_hull") or near.call("is_dead"):
+			continue
+		var hull: float = near.call("quiet_hull")
+		var serial: int = near.call("lod_slot_id")
+		var off := (global_position - near.global_position) * Vector3(1, 0, 1)
+		var gap := off.length()
+		var least := quiet_hull() + hull + APART_M
+		if gap >= least:
+			continue
+		var side := off / gap if gap > 0.1 else away.cross(Vector3.UP) * (1.0 if _unit_serial > serial else -1.0)
+		push += side * (least - gap) * BACKS_OFF / APART_M
+	push -= away * minf(0.0, push.dot(away))
+	var ball := (global_position - _ball()) * Vector3(1, 0, 1)
+	if ball.length() < ROUND_BALL_M:
+		push -= ball.normalized() * minf(0.0, push.dot(ball.normalized()))
+	return push
+
+
+# Away from the stall, and the nearer the ball is, the more away from it. Never nearer to the ball: it goes round.
+func _way_back(away: Vector3) -> Vector3:
+	var off := (global_position - _ball()) * Vector3(1, 0, 1)
+	var gap := off.length()
+	if gap < 0.1 or gap >= ROUND_BALL_M:
+		return away
+	off /= gap
+	var way := away + off * (1.0 - gap / ROUND_BALL_M) * 2.0
+	way -= off * minf(0.0, way.dot(off))
+	if way.length() < 0.2:
+		way = off.cross(Vector3.UP) * (1.0 if _unit_serial % 2 == 0 else -1.0)
+	return way.normalized()
+
+
 # Asked before an attack begins. True while it stands in another machine and has not waited its most.
 func waits_to_part() -> bool:
 	if lod_tier != LodTier.NEAR or _shares_place_with() == null:
@@ -2053,6 +2136,8 @@ func _move(delta: float, desired: Vector3) -> void:
 		desired = _step_off()
 	if _shunned.is_finite():
 		desired = _clear_of(desired)
+	if _stall.is_finite():
+		desired = _backs_off(desired, delta)
 	if lod_tier != LodTier.FAR:
 		_lod_steer = desired
 		if _lod_horde_active and lod_tier == LodTier.MID and desired == Vector3.ZERO:
