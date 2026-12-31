@@ -200,7 +200,7 @@ const TRIM_DB := {
 	"verb_fail_select": -18.0, "verb_fail_ultimate": -18.0, "verb_fail_active": -18.0,
 	"verb_fail_roll": -18.0,
 	"active_scrap_rocket": -8.0,
-	"overflow_cash_1": -8.0, "overflow_cash_2": -7.0, "overflow_cash_3": -6.0, "overflow_cash_4": -5.0,
+	"overflow_cash_1": -10.0, "overflow_cash_2": -9.0, "overflow_cash_3": -8.0, "overflow_cash_4": -7.0,
 	"active_cutting_torch": -10.0, "active_cutting_torch_heat": -14.0,
 	"active_silo_battery": -6.0,
 	"active_quake_knock": -7.0,

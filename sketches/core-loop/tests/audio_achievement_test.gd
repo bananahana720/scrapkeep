@@ -63,10 +63,10 @@ func _check_overflow(audio: CountingAudio, events: GameEvents) -> void:
 		audio.clear_sound_gap()
 		events.overflow_cashed.emit("scrap_rockets", pieces)
 		heard.append(audio.started.duplicate())
-	_t.eq("1, 2, 3, 4 and 9 saved-up pieces each play their own cue", heard,
+	var _same := _t.eq("1, 2, 3, 4 and 9 saved-up pieces each play their own cue", heard,
 		[["overflow_cash_1"], ["overflow_cash_2"], ["overflow_cash_3"], ["overflow_cash_4"], ["overflow_cash_4"]])
 	var lengths: Array[float] = []
 	for pieces: int in [1, 2, 3, 4]:
 		lengths.append(SfxBank.stream("overflow_cash_%d" % pieces).get_length())
-	_t.check("each saved-up piece makes the cue longer",
+	var _longer := _t.check("each saved-up piece makes the cue longer",
 		lengths[0] > 0.0 and lengths[0] < lengths[1] and lengths[1] < lengths[2] and lengths[2] < lengths[3], str(lengths))
