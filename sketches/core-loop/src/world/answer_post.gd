@@ -26,7 +26,11 @@ const SOONEST := 0.35
 const LATEST := 0.65
 
 
-static func listen(ctx: Context) -> void:
+# A test may set the world up on less than a whole context: then nothing is counted.
+static func listen(with: RefCounted) -> void:
+	var ctx := with as Context
+	if ctx == null:
+		return
 	var events: GameEvents = ctx.events
 	events.enemy_struck.connect(_note.bind(ctx))
 
