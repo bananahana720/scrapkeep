@@ -851,6 +851,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 		CampWork.clear(get_tree())
 	if reason == "arena":
 		_loose_chunk = warden_chunk_loose()
+	_forget_horde()
 	cinder_heat.unbind_field()
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
@@ -2376,6 +2377,7 @@ func _ball_now() -> Vector3:
 func tell_horde() -> void:
 	var crowd: Director = director
 	if crowd.rhythm == null or ctx.calm:
+		_forget_horde()
 		return
 	var bus: GameEvents = ctx.events
 	var drawn: Object = view
@@ -2392,9 +2394,17 @@ func tell_horde() -> void:
 	elif _horde_told != null and (_horde_told != crowd.rhythm or crowd.rhythm.phase != Director.CrowdRhythm.Phase.SIGN):
 		if _horde_told == crowd.rhythm:
 			bus.event_started.emit("horde")
-		_horde_told = null
-		if drawn != null:
-			drawn.call(&"show_horde", false)
+		_forget_horde()
+
+
+# The horde is there, or its park is over: no sign of it stays.
+func _forget_horde() -> void:
+	if _horde_told == null:
+		return
+	_horde_told = null
+	var drawn: Object = view
+	if drawn != null:
+		drawn.call(&"show_horde", false)
 
 
 ## Where a told horde lands and how much of its sign is over. Empty when none is on its way.

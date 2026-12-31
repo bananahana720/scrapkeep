@@ -264,6 +264,13 @@ class Ball:
 		return Vector3.ZERO
 
 
+class View:
+	var shown := []
+
+	func show_horde(coming: bool, _gate := Vector3.ZERO) -> void:
+		shown.append(coming)
+
+
 class Ctx:
 	var events := GameEvents.new()
 	var player := Ball.new()
@@ -279,6 +286,9 @@ func _told() -> void:
 	var director := Director.new(5)
 	director.rhythm = Rhythm.new(5)
 	world.director = director
+	var view := View.new()
+	world.view = view
+	var half := 0.0
 	var signs := []
 	var starts := []
 	var _a := ctx.events.event_announced.connect(func(id: String, seconds: float, at: Vector3) -> void: signs.append([id, seconds, at]))
@@ -289,12 +299,27 @@ func _told() -> void:
 		world.tell_horde()
 		if signs.size() == 1 and director.rhythm.phase in [Rhythm.Phase.SIGN, Rhythm.Phase.HORDE]:
 			landed.append_array(due.map(func(d: Dictionary) -> Vector2: return d.at))
+		if absf(director.rhythm.sign_share() - 0.5) < 0.01:
+			half = world.coming_horde().share
+	told = _t.eq("its mast goes up and comes down once", view.shown, [true, false])
+	told = _t.near("halfway through the sign the mark at the edge is half full", half, 0.5, 0.02)
+	told = _t.eq("a horde that is there has no mark", world.coming_horde(), {})
 	told = _t.check("a horde is told once, three seconds ahead", signs.size() == 1 and signs[0][0] == "horde" and signs[0][1] == 3.0, str(signs))
 	told = _t.eq("and its start once", starts, ["horde"])
 	told = _t.check("it lands where it was told", signs.size() == 1 and landed.size() > 0 and landed.has(Vector2(signs[0][2].x, signs[0][2].z)), "%s, %d landed" % [signs, landed.size()])
 	var step := (World as GDScript).source_code.get_slice("func _step_director(", 1).get_slice("\nfunc ", 0)
 	told = _t.check("the world asks for it every step", step.contains("\ttell_horde()"), "")
+	var ended := (World as GDScript).source_code.get_slice("func _on_stage_content_cleared(", 1).get_slice("\nfunc ", 0)
+	told = _t.check("a park that ends takes its sign along", ended.contains("\t_forget_horde()"), "")
 	while director.rhythm.phase != Rhythm.Phase.SIGN or signs.size() < 2:
+		var _due := director.advance(1.0 / 60.0, 0)
+		world.tell_horde()
+	starts.clear()
+	ctx.calm = true
+	world.tell_horde()
+	told = _t.eq("a called-off horde keeps no sign", [world.coming_horde(), view.shown.back()], [{}, false])
+	ctx.calm = false
+	while director.rhythm.phase != Rhythm.Phase.SIGN or signs.size() < 3:
 		var _due := director.advance(1.0 / 60.0, 0)
 		world.tell_horde()
 	starts.clear()

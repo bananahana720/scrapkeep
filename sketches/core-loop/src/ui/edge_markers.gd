@@ -284,7 +284,7 @@ func held_ids() -> Array:
 	return _incoming.keys().filter(func(id): return not _incoming[id].has("offer_left"))
 
 
-func _world() -> Object:
+func _world() -> Variant:
 	return game.get("world") if game != null else null
 
 
@@ -1038,7 +1038,7 @@ func _blow_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 # A horde that comes in out of the picture has the same red mark as a boss's blow, also beside a Warden: the ring is full
 # when it lands.
 func _horde_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
-	var world := _world()
+	var world: Object = _world() if _world() is Object else null
 	var coming: Dictionary = world.call(&"coming_horde") if world != null and world.has_method("coming_horde") else {}
 	if coming.is_empty():
 		_horde_away = false

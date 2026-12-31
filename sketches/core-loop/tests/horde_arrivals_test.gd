@@ -78,6 +78,9 @@ func _alarm(view: EventView) -> void:
 	for _i in 60:
 		mast.step(1.0 / 60.0)
 	_told = _t.check("it is gone when the horde is there", not mast.visible)
+	view.show_horde(true, Vector3(40.0, 6.0, 0.0))
+	view.clear()
+	_told = _t.check("and gone with its park", not mast.visible)
 
 
 func _wave(view: EventView, batch: MultiMesh, ground: Ground, hz: int) -> void:
