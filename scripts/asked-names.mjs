@@ -296,6 +296,10 @@ function classFiles(root, sketch, target) {
     [
       "grep",
       "-z",
+      "-a",
+      "--no-color",
+      "--no-line-number",
+      "--no-column",
       "-E",
       "^class_name[[:space:]]+[A-Za-z0-9_]",
       ...(target ? [target] : []),
