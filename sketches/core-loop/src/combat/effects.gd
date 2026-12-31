@@ -14,6 +14,7 @@ const RING_LIFE := 0.24
 const SPARK_LIFE := 0.12
 const ARC_SEGMENTS := 7
 const RING_SEGMENTS := 40
+const HOOP_SEGMENTS := 28
 const BIT_LIFE := 0.16
 const PAYOFF_LIFE := 0.3
 const BIT_CAP := 12
@@ -176,6 +177,21 @@ func ribbon(points: PackedVector3Array, color: Color, width: float) -> void:
 		_bolts.pop_front()
 	_bolts.append({"points": points, "color": color, "width": width, "life": BOLT_LIFE})
 	set_process(true)
+
+
+# A thick ring lying flat, which shows something growing: the next one for the same `whose` takes its place.
+func hoop(whose: int, at: Vector3, radius: float, color: Color, width: float) -> void:
+	for old: Dictionary in hoops_of(whose):
+		_bolts.erase(old)
+	var points := PackedVector3Array()
+	for i in HOOP_SEGMENTS + 1:
+		var _full := points.append(at + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / HOOP_SEGMENTS) * radius)
+	ribbon(points, color, width)
+	_bolts.back()["whose"] = whose
+
+
+func hoops_of(whose: int) -> Array:
+	return _bolts.filter(func(entry: Dictionary) -> bool: return entry.get("whose", 0) == whose)
 
 
 # A ram through a machine: a bow wave thrown to both sides and a crest over it.

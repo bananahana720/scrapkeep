@@ -1,3 +1,4 @@
+# PLANT --plant-ring-stays -> [14b3 one ring closes round it, step by step, and stays off its hull]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -6,6 +7,7 @@ const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
 const Torch := preload("res://src/combat/actives/cutting_torch.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const Effects := preload("res://src/combat/effects.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Cutting Torch active (Redjaw Workshops, design page "Makers and Actives", 17 Oct 2026). A
@@ -46,6 +48,30 @@ func _initialize() -> void:
 func _sim(seconds: float) -> void:
 	for i in roundi(seconds * Engine.physics_ticks_per_second):
 		await physics_frame
+
+
+# The heat shows as one thick ring round the machine that closes with every step.
+func _judge_ring(heavy: Node3D) -> void:
+	var effects: Effects = _combat.effects
+	var torch: Torch = _torch
+	var wide: Array[float] = []
+	var most := 0
+	for step in range(1, Torch.HEAT_STEPS):
+		torch.show_heat(heavy, heavy.get_instance_id(), (1.0 if T.plant_active("--plant-ring-stays") else float(step)) / Torch.HEAT_STEPS)
+		var mine: Array = effects.hoops_of(heavy.get_instance_id())
+		most = maxi(most, mine.size())
+		if not mine.is_empty():
+			var points: PackedVector3Array = mine[0]["points"]
+			wide.append(points[0].distance_to(heavy.global_position + Vector3.UP * Torch.GLOW_UP))
+	var closes := wide.size() == Torch.HEAT_STEPS - 1
+	for i in range(1, wide.size()):
+		closes = closes and wide[i] < wide[i - 1] - 0.1
+	@warning_ignore("unsafe_method_access")
+	var hull: float = _combat.enemy_hull(heavy)
+	@warning_ignore("return_value_discarded")
+	_t.check("14b3 one ring closes round it, step by step, and stays off its hull", most == 1 and closes and wide.back() > hull + Torch.GLOW_REACH.y, "%d at once, %s, hull %.1f" % [most, wide, hull])
+	@warning_ignore("return_value_discarded")
+	_t.check("14b4 and it is a thick line", Torch.GLOW_LINE >= 0.15 and is_equal_approx(effects.hoops_of(heavy.get_instance_id())[0]["width"], Torch.GLOW_LINE))
 
 
 func _never() -> bool:
@@ -115,6 +141,7 @@ func _run() -> void:
 	var off_side := _enemy(side * 5.0)
 	var plated := _enemy(aim * 9.0 + side * 0.3, 40.0)
 	var heavy := _enemy(aim * 11.0, 119.0)
+	@warning_ignore("unsafe_method_access")
 	var hull: float = _combat.enemy_hull(front)
 	var edge := WIDTH_HALF * (1.0 + FORGIVENESS) + hull
 	var edge_in := _enemy(aim * 3.5 + side * (edge - 0.1))
@@ -169,6 +196,7 @@ func _run() -> void:
 	_t.check("14c2 a burn is live before the clear", _torch.beam_left > 0.0 and not _layer().is_empty())
 	_game.events.stage_content_cleared.emit("test")
 	_t.check("14d a stage clear drops a live burn and its lane", _torch.beam_left <= 0.0 and _layer().is_empty() and _torch._heat.is_empty())
+	_judge_ring(heavy)
 
 	# --- It sweeps after the aim at a capped rate ---------------------------------------------
 	_torch.heading = side

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
+const Effects := preload("res://src/combat/effects.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 
@@ -13,7 +14,10 @@ const BURN := 60.0
 const CUT_DAMAGE := 7.5
 const FAN_DEG := 12.0
 const HEAT_STEPS := 8
-const GLOW_REACH := 1.6
+# The ring closes round the machine as it heats: metres off its hull, cold and hot.
+const GLOW_REACH := Vector2(2.2, 0.6)
+const GLOW_LINE := 0.18
+const GLOW_UP := 0.7
 const GLOW_COLD := Palette.VERDIGRIS
 const LIFT := 0.5
 const KNOCK := 0.0
@@ -270,18 +274,19 @@ func _cut(delta: float) -> void:
 			heat = 0.0
 			_glow.erase(id)
 		elif bite > CUT_DAMAGE * _burn / BURN:
-			_show_heat(enemy, id, heat / bite)
+			show_heat(enemy, id, heat / bite)
 		_heat[id] = heat
 
 
-func _show_heat(enemy: Node3D, id: int, fraction: float) -> void:
+func show_heat(enemy: Node3D, id: int, fraction: float) -> void:
 	var shown := floori(fraction * HEAT_STEPS)
 	if shown <= int(_glow.get(id, 0)):
 		return
 	_glow[id] = shown
 	var hot := float(shown) / HEAT_STEPS
 	var at := enemy.global_position
-	combat.effects.ring(at + Vector3.UP * 0.3, combat.enemy_hull(enemy) + GLOW_REACH * (1.0 - hot), ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
+	var effects: Effects = combat.effects
+	effects.hoop(id, at + Vector3.UP * GLOW_UP, combat.enemy_hull(enemy) + lerpf(GLOW_REACH.x, GLOW_REACH.y, hot), ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)), GLOW_LINE)
 	combat.effects.spark(at + Vector3.UP, ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
 	if hot >= 0.5:
 		var field = _field()
