@@ -15,7 +15,20 @@ const BallState := preload("res://src/movement/ball_state.gd")
 const PARK := "res://src/world/park/park_pit.json"
 const SHADER := "res://assets/shaders/mine_ground.gdshaderinc"
 
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
+const WorldSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
+
 var _t := T.new("mine_water_test")
+
+
+# Stands in for audio.gd's cue log.
+class Ears:
+	extends RefCounted
+
+	var heard: Array = []
+
+	func note_cue(_kind: String, sound: String, volume: float, _bus := "SFX") -> void:
+		heard.append([sound, volume])
 
 
 class Land:
@@ -56,6 +69,8 @@ func _run() -> void:
 	water.free()
 	for rate: int in [60, 90, 120]:
 		_rings(rows, pools[0], rate)
+	for rate: int in [60, 90, 120]:
+		await _splashes(rows, pools[0], rate)
 	MineWater.calm = true
 	var still := _water(rows)
 	MineWater.touch(Vector3(pools[0].at[0], 0.0, pools[0].at[1]), 20.0)
@@ -95,6 +110,53 @@ func _rings(rows: Array, row: Dictionary, rate: int) -> void:
 		water.step(0.0 if T.plant_active("--plant-stuck") else dt)
 	_t.check("and they die away, at %d Hz" % rate, _alive(water) == 0, str(water.rings()))
 	water.free()
+
+
+func _crown(fx: Node) -> GPUParticles3D:
+	for one in fx.find_children("*", "GPUParticles3D", true, false):
+		if one.get_meta("world_fx", "") == "spill_splash_crown":
+			return one
+	return null
+
+
+# Going in fast throws a crown and sounds, once, and harder for a faster ball.
+func _splashes(rows: Array, row: Dictionary, rate: int) -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var eye := Camera3D.new()
+	stage.add_child(eye)
+	eye.position = Vector3(row.at[0], 6.0, row.at[1])
+	eye.current = true
+	var fx := WorldFx.install(stage, 2)
+	fx.bind(eye, eye)
+	var ears := Ears.new()
+	WorldSound.audio = ears
+	var water := _water(rows)
+	var crossing := func(speed: float) -> Array:
+		ears.heard.clear()
+		var roll := RollResponse.new()
+		roll.setup({"terrain": Land.new()})
+		var state := BallState.new()
+		state.grounded = true
+		state.contact_normal = Vector3.UP
+		state.velocity = Vector3(speed, 0.0, 0.0)
+		for i in int(80.0 / speed * rate):
+			roll.step(1.0 / rate, Vector3(row.at[0] - 40.0 + speed * i / rate, 1.0, row.at[1]), state)
+		return ears.heard.duplicate()
+	var slow: Array = crossing.call(4.0)
+	var brisk: Array = crossing.call(12.0)
+	var crown: GPUParticles3D = _crown(fx)
+	var fast: Array = crossing.call(24.0)
+	_t.check("a slow ball goes in without a splash, at %d Hz" % rate, slow.is_empty(), str(slow))
+	_t.check("a fast one splashes once, at %d Hz" % rate, brisk.size() == 1 and fast.size() == 1, "%s %s" % [brisk, fast])
+	_t.check("and throws its crown in dark drops, at %d Hz" % rate, crown != null and crown.emitting
+		and (crown.get_instance_shader_parameter("tint") as Color).is_equal_approx(RollResponse.POOL_SPRAY))
+	if brisk.size() == 1 and fast.size() == 1:
+		_t.check("harder when it comes faster, at %d Hz" % rate, float(fast[0][1]) > float(brisk[0][1]) + 1.0, "%s %s" % [brisk, fast])
+	WorldSound.audio = null
+	water.free()
+	stage.free()
+	await process_frame
 
 
 func _stones(water: MineWater) -> void:

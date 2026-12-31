@@ -380,6 +380,8 @@ const OVERLAYS := {
 const HOOKS := {
 	"ball_splash": {"effects": ["spill_splash_crown", "spill_splash_ring"]},
 	"surge_splash": {"effects": ["spill_surge_crown"]},
+	"pool_splash": {"effects": ["spill_splash_crown"]},
+	"cave_splash": {"effects": ["spill_splash_crown"]},
 	"water_burst": {"effects": ["spill_burst_drops", "spill_burst_skirt"]},
 	"relay_quarter": {"effects": ["relay_ring_tick"]},
 	"relay_stake": {"effects": ["relay_stake_flare", "relay_stake_sparks"]},
@@ -417,6 +419,8 @@ const GRAIN := {
 const SOUNDS := {
 	"ball_splash": {"file": "spill_splash", "play": "once", "db": -2.0, "unit_m": 10.0, "reach_m": 70.0},
 	"surge_splash": {"file": "spill_splash", "play": "once", "db": -2.0, "unit_m": 10.0, "reach_m": 70.0},
+	"pool_splash": {"file": "spill_splash", "play": "once", "pitch": 0.9, "db": -3.0, "unit_m": 10.0, "reach_m": 70.0},
+	"cave_splash": {"file": "cave_splash", "play": "once", "db": -3.0, "unit_m": 10.0, "reach_m": 70.0},
 	"water_burst": {"file": "spill_splash", "play": "once", "db": 4.0, "unit_m": 16.0, "reach_m": 130.0},
 	"spill_wake": {"file": "spill_wake", "play": "loop", "db": -4.0, "unit_m": 10.0, "reach_m": 60.0},
 	"spill_falls": {"file": "spill_falls", "play": "loop", "db": 0.0, "unit_m": 12.0, "reach_m": 110.0},
