@@ -420,3 +420,20 @@ func _park_sidecars() -> void:
 		and flume_places[2]["offset"] is Vector3 and flume_places[2]["offset"] == Vector3.ZERO)
 	for map_id in ["park_pit", "park_sinkhole", "park_islands", "park_crown"]:
 		t.eq("%s has no spill places" % map_id, Specs.places_for_park(map_id), [])
+	for map_id: String in ["park_islands", "park_crown"]:
+		_places_stand(map_id)
+
+
+# Every place of a park's effects names an effect that has something to show and a thing that stands in that park.
+func _places_stand(map_id: String) -> void:
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
+	var contraptions: Array = []
+	for row: Dictionary in park.get("contraption_rows", []):
+		contraptions.append(row["id"])
+	for spot: Dictionary in Specs.places_for_park(map_id, "recipe"):
+		var emitters: Array = Specs.all_sets().get(spot["set"], [])
+		@warning_ignore("return_value_discarded")
+		t.check("%s: %s has something to show" % [map_id, spot["set"]], not emitters.is_empty())
+		if spot.has("contraption"):
+			@warning_ignore("return_value_discarded")
+			t.check("%s: %s hangs on a machine that is there" % [map_id, spot["set"]], contraptions.has(spot["contraption"]), str(spot["contraption"]))
