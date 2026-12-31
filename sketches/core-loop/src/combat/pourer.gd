@@ -136,7 +136,7 @@ func _burn_crew() -> void:
 	for foe in _crew_near(slag.from + slag.heading * slag.length * 0.5, slag.length):
 		if slag.contains(foe.global_position):
 			_hit_crew(foe, PACK_BURN)
-			_found("slag_spill", foe.global_position)
+			_discover("slag_spill", foe.global_position)
 
 
 # A fight that is called off leaves no hot slag.
@@ -154,7 +154,7 @@ func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
 	broken_by = "boiled"
 	_fill = 0.0
 	body.burst("crack_debris", global_position + Vector3.UP * 1.8, 18)
-	_found("slag_spill", global_position)
+	_discover("slag_spill", global_position)
 	_stagger()
 	stun_left = maxf(stun_left, BOIL_STUN)
 	_rest = maxf(_rest, BOIL_STUN)

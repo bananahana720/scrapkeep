@@ -9,6 +9,13 @@ const SYNERGIES := AlphaDefs.SYNERGIES
 const PARTS := AlphaDefs.PARTS
 const BURDEN_PARTS := AlphaDefs.BURDEN_PARTS
 const EARNED_PARTS := ["spare_frame"]
+# Six later parts that ask for aim, speed or a landing. They took the places of the first six of LEFT_OUT, so the parks
+# still offer 71 parts and those that anybody can use without doing anything for it are fewer.
+const LATER_PARTS := ["boomerang_spool", "orbital_flywheel", "prism_splitter", "slag_furnace", "basalt_ram",
+	"storm_capacitor"]
+# Finished parts that the parks do not offer on purpose: each only moves a number, or pays for what happens anyway.
+const LEFT_OUT := ["crush_guard", "quick_spool", "fast_hands", "scrap_armor", "par_chip", "synergy_lens",
+	"patch_tether", "debt_collector"]
 # What rock a park is cut from, a row of cliff_shape.gd ROCKS. The rest are sandstone. Bake its walls anew after a change.
 const ROCK_OF := {"park_pit": "bench", "park_sinkhole": "basalt", "park_islands": "granite", "park_crown": "granite"}
 const PACKS := AlphaDefs.PACKS
@@ -430,7 +437,7 @@ static func synergy_in_play(synergy_id: String) -> bool:
 
 
 static func part_in_play(part_id: String) -> bool:
-	return _in_lists(part_id, [PARTS, BURDEN_PARTS, EARNED_PARTS])
+	return not part_id in LEFT_OUT and _in_lists(part_id, [PARTS, BURDEN_PARTS, EARNED_PARTS, LATER_PARTS])
 
 
 static func packs() -> Array:

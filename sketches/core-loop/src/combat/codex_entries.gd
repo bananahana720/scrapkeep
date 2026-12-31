@@ -97,7 +97,7 @@ const ENTRIES := [
 		"text": "Tips its pot and closes the ground before it with slag that burns for four seconds. Jump it, or cross at its edge when it has cooled. Ram it from behind while it tips, and it boils itself.",
 	},
 	{
-		"id": "keg_back", "name": "Return to Sender",
+		"id": "keg_back", "name": "Special Delivery",
 		"hint": "The keg goes off when the handle goes down. Until then it is only a barrel.",
 		"clue": "a ram on a powder car's loose keg + its own crew where it comes down",
 		"text": "Rolls a keg of powder into your way and sets it off with the handle at its back. Ram the keg before the handle goes down and it goes off among its own crew. Break the cart and every keg on it blows.",
@@ -470,6 +470,8 @@ const DETECTORS := {
 # player who already has it.
 const DETECTOR_PENDING := []
 const RETIRED := ["slag_hop", "choir_switch"]
+# Machines of a park that no run reaches yet. Their pages wait for it.
+const NOT_YET := ["pourer"]
 
 const FLAVOUR := {
 	"shell_return": {"speaker": "pump_crew", "text": "Stamped return to sender at forty metres per second."},
@@ -532,7 +534,8 @@ static func all() -> Array:
 		entry["participants"] = ["player"]
 		entry["unlisted"] = row["id"] in DETECTOR_PENDING or row["id"] in RETIRED
 		# "kit" is the pilot whose move the row is about.
-		entry["unmet"] = PackMuster.homeless(String(DETECTORS.get(entry["id"], {}).get("kind", ""))) \
+		var kind := String(DETECTORS.get(entry["id"], {}).get("kind", ""))
+		entry["unmet"] = PackMuster.homeless(kind) or kind in NOT_YET \
 			or ClassDef.waits_for_body(String(row.get("kit", "")))
 		out.append(entry)
 	return out

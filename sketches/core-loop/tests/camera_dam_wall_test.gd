@@ -30,8 +30,6 @@ const BLINK_S := 0.1
 const NEAR_M := 45.0
 # Between the two depths where a bank becomes a wall and a wall a bank.
 const DEEP_M := 3.5
-# A stone on a slope that the lens sees along its ground for a picture or two.
-const EDGE_ON := 0.03
 # What is no higher than this over level ground beside it stands on it.
 const FOOT_M := 1.5
 const BESIDE_M := 2.0
@@ -56,8 +54,12 @@ class Wall extends "res://tools/support/camera_walk.gd":
 	var abroad := 0.0
 	var dark_s := 0.0
 	var dark_where := ""
-	var floats := 0
+	# How long one and the same stone hung in the air, all its pictures of the run together, so a flicker counts too. A
+	# stone on a slope does for a picture or two, while the lens sees it along its ground.
+	var floats_s := 0.0
 	var float_at := ""
+	var _floats := {}
+	var _step := 0.0
 	var hung := 0
 	var stands := 0
 	var lost := 0
@@ -161,8 +163,12 @@ class Wall extends "res://tools/support/camera_walk.gd":
 		if _dark > dark_s:
 			dark_s = _dark
 			dark_where = name
+		_step = step
+		var was := floats_s
 		for thing: Dictionary in stones:
 			_judge_stone(thing, eye, half, stone > 0.0)
+		if floats_s > was:
+			float_at += ", " + name
 
 	func _judge_stone(thing: Dictionary, eye: Vector3, half: float, holds: bool) -> void:
 		var home: Vector3 = thing.at
@@ -180,9 +186,11 @@ class Wall extends "res://tools/support/camera_walk.gd":
 				lost += int(gone)
 		elif shut:
 			hung += 1
-			floats += int(not gone)
 			if not gone:
-				float_at = "%s from %s" % [home.snappedf(0.1), eye.snappedf(0.1)]
+				_floats[home] = _step + float(_floats.get(home, 0.0))
+				if _floats[home] > floats_s:
+					floats_s = _floats[home]
+					float_at = "%s from %s" % [home.snappedf(0.1), eye.snappedf(0.1)]
 
 	func _open(from: Vector3, to: Vector3) -> bool:
 		_look.from = from
@@ -292,8 +300,9 @@ func _park(row: Dictionary) -> void:
 	var within := _numbers(WITHIN, ["WITHIN_M", "WITHIN_STEPS", "WITHIN_EDGE_M", "TOP_STEPS", "TOP_FIRST_M", "TOP_GROWS", "TOP_ADDS_M", "TOP_EDGE_M"])
 	var carries := _numbers(CARRIES, ["STANDS_M", "BESIDE_M", "IN_ROCK_M", "LOWER_M"])
 	var all := Rubble.read_stones("res://assets/park/%s/rubble.bin" % row.map)
-	var sum := {"in_wall": 0, "floats": 0, "hung": 0, "stands": 0, "lost": 0}
+	var sum := {"in_wall": 0, "hung": 0, "stands": 0, "lost": 0}
 	var abroad := 0.0
+	var floats := 0.0
 	var float_at := ""
 	var where := ""
 	var dark := 0.0
@@ -312,7 +321,9 @@ func _park(row: Dictionary) -> void:
 				walk.along(run.path, run.speed, run.look, deg_to_rad(run.turn), deg_to_rad(up), hz)
 				for what: String in sum:
 					sum[what] += walk.get(what)
-				float_at = walk.float_at if walk.floats > 0 else float_at
+				if walk.floats_s > floats:
+					floats = walk.floats_s
+					float_at = "%d up, %s" % [up, walk.float_at]
 				if walk.abroad > abroad:
 					abroad = walk.abroad
 					where = "%d up, %s" % [up, walk.where]
@@ -323,7 +334,7 @@ func _park(row: Dictionary) -> void:
 	t.check("the lens stands in the rock here", sum.in_wall > 0, "%d pictures" % sum.in_wall)
 	t.check("the land outside the park is never seen through the ground", abroad <= BLINK_S, "%.2f s, %s" % [abroad, where])
 	t.check("no stone covers open sky or land past the wall", dark <= BLINK_S, "%.2f s, %s" % [dark, dark_where])
-	t.check("no stone hangs in the air without the wall that carries it", sum.hung > 0 and sum.floats <= sum.hung * EDGE_ON, "%d of %d sights of a stone, %s" % [sum.floats, sum.hung, float_at])
+	t.check("no stone hangs in the air without the wall that carries it", sum.hung > 0 and floats <= BLINK_S, "%.3f s, %d sights of a stone, %s" % [floats, sum.hung, float_at])
 	t.check("what stands on the ground before the wall stays", sum.stands > 0 and sum.lost == 0, "%d of %d sights of a stone" % [sum.lost, sum.stands])
 	ground.free()
 

@@ -136,7 +136,7 @@ func _shake_pack(wave: Mark) -> void:
 		toppled += 1
 		_hit_crew(other, PACK_DAMAGE * (2.0 if _tips else 1.0), _away(other.global_position) + Vector3.UP * 0.4, PACK_THROW, _tips)
 	if _tips and toppled > before:
-		_found("bell_tip", global_position)
+		_discover("bell_tip", global_position)
 
 
 func _on_end() -> void:
