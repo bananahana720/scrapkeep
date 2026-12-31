@@ -184,8 +184,8 @@ func _hold_state(id: String) -> void:
 	var fast := Vector3(0, 0, _game.tuning.f("cruise") * 1.5)
 	if id == "tesla_pylon":
 		var ball: PlayerBall = _game.player
-		ball.kit.mounted = true
 		ball.set_velocity_now(fast)
+		ball.kit.hooked = true
 	if id == "pinwheel":
 		_game.player.reset_to(_pin_at, fast)
 

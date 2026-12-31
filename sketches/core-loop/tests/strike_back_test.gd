@@ -6,6 +6,7 @@ const DamageRule := preload("res://src/core/damage_rule.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Measurement := preload("res://tools/pattern_dps.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
+const Flow := preload("res://src/core/flow.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A blow leaves part of the health it took open for a few seconds. The machine that dealt it or a heavy one pays it back,
@@ -22,6 +23,7 @@ var _t := T.new("strike_back_test")
 var _free := "--plant-free" in OS.get_cmdline_user_args()
 var _game: Node
 var _started := false
+var _after := 0
 var _ok := true
 var _mend := "--plant-mend" in OS.get_cmdline_user_args()
 
@@ -34,7 +36,15 @@ func _initialize() -> void:
 
 
 func _physics_process(_delta: float) -> bool:
-	if not _game.get("ticked") or _started:
+	if _started:
+		_after += 1
+		if _after < 20:
+			return false
+		_ok = _t.check("21 in the middle of a horde it does not", _mends_nothing()) and _ok
+		_game.free()
+		quit(_t.verdict())
+		return true
+	if not _game.get("ticked"):
 		return false
 	_started = true
 	Measurement.prepare(_game)
@@ -48,9 +58,20 @@ func _physics_process(_delta: float) -> bool:
 	_ok = _t.check("17 an elite that did not strike pays a ram", _struck("ram", "", false, 30.0, false, true) > 0.0) and _ok
 	_ok = _t.near("18 a shell that falls on its own side wins nothing", _struck("shell", "", false, Combat.SHELL_RETURN_DAMAGE), 0.0, 0.01) and _ok
 	_ok = _t.near("19 a body knocked into another wins nothing", _struck("pin", "", false, 40.0), 0.0, 0.01) and _ok
-	_game.free()
-	quit(_t.verdict())
-	return true
+	_ok = _t.check("20 alone on the plain the ball mends", not _mends_nothing()) and _ok
+	_crowd()
+	return false
+
+
+func _mends_nothing() -> bool:
+	var flow: Flow = _game.get("flow")
+	return flow.nothing_mends()
+
+
+func _crowd() -> void:
+	var combat: Combat = _game.get("combat")
+	for i in Combat.HORDE_NEAR_CAP + 6:
+		var _one := combat.spawn_enemy("chaser", Measurement.BALL + Vector3(12.0 + 2.0 * (i % 6), 0.0, 12.0 + 2.0 * (i / 6)))
 
 
 # What the ball wins back when `kind` lands on the machine that just hit it.
@@ -115,6 +136,8 @@ func _rule() -> void:
 	took = _hurt(run, striker)
 	ok = _t.check("10a a wound is open", run.wound() > 0.0) and ok
 	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
+	ok = _t.near("10c the next park starts with no wound", run.wound(), 0.0, 0.01) and ok
+	took = _hurt(run, striker)
 	run.hp = run.max_hp * 0.5
 	run.restore()
 	run.hp = run.max_hp * 0.5

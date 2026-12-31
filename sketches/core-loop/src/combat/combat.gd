@@ -1280,7 +1280,8 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
 
 
-# A ram at full roll, a slam or a timed shot of the player's own wins the last blow back. Plain fire does not.
+# A ram at full roll, a slam or a timed or fully charged shot wins the last blow back. Plain fire does not: only what
+# lands within TIMED_SHOT_S of such a shot.
 func _strike_back(enemy: Node3D, kind: String, cls: String, force: float) -> void:
 	var run: RunState = ctx.run
 	if run.wound() <= 0.0 or not is_instance_valid(enemy):

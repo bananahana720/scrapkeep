@@ -2510,8 +2510,8 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 				fire_synergy("glacier_hull", null, ball)
 		_frost_ring(ball)
 	var tier: int = ctx.player.speed_tier()
-	if has_transformer("tesla_pylon") and (ctx.player.kit.mounted or ctx.player.kit.hooked):
-		# Hanging still pays nothing: the ball has to swing or ride at the speed the blade ring asks for.
+	if has_transformer("tesla_pylon") and ctx.player.kit.hooked:
+		# Hanging still pays nothing: the ball has to swing at the speed the blade ring asks for.
 		_tesla_clock = maxf(0.0, _tesla_clock - delta)
 		if _tesla_clock <= 0.0 and tier >= PINWHEEL_TIER:
 			_tesla_clock = TESLA_EVERY

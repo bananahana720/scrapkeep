@@ -193,11 +193,11 @@ func _check_tesla() -> void:
 
 func _set_tesla_rest() -> void:
 	var _near := _spawn(Vector3(8.0, 0.0, 0.0))
-	_game.player.kit.mounted = true
+	_game.player.kit.hooked = true
 
 
 func _check_tesla_rest() -> void:
-	_game.player.kit.mounted = false
+	_game.player.kit.hooked = false
 	_report("tesla pylon needs speed", _struck.get("arc", 0) == 0,
 		"standing still for 0.55 s: arcs leapt %d times" % _struck.get("arc", 0))
 

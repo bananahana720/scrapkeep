@@ -1313,6 +1313,7 @@ func enter_stage(index: int) -> void:
 
 func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: float) -> void:
 	stage_time = 0.0
+	_wound_left = 0.0
 	_big_hit_wait = 0.0
 	_snapshot = {
 		"stage": stage,

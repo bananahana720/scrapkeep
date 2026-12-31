@@ -1730,6 +1730,11 @@ func big_fight_on() -> bool:
 	return state == BOSS or (state in [STAGE, BEACON] and sealed and _engaged and is_instance_valid(warden))
 
 
+# In a big fight and in the middle of a horde the ball gets no health back by waiting.
+func nothing_mends() -> bool:
+	return big_fight_on() or ctx.build != null and ctx.build.horde_active()
+
+
 # In a big fight only machines the player had a hand in count toward an upgrade, when the fight says so.
 func grows_by_hand() -> bool:
 	var fight = _boss_body() if state == BOSS else warden
@@ -1947,7 +1952,7 @@ func physics_step(delta: float) -> void:
 	if _pick_waits and _start_pick_may_open():
 		show_start_card()
 		return
-	ctx.run.advance(delta, ctx.player.speed_tier() >= SpeedTier.CRUISE, big_fight_on())
+	ctx.run.advance(delta, ctx.player.speed_tier() >= SpeedTier.CRUISE, nothing_mends())
 	_pay_for_pieces()
 	if state == BEACON or state == GATES or state == LAUNCH:
 		_read_boss_ahead()

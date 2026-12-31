@@ -50,7 +50,7 @@ const ROWS := {
 	},
 	"tesla_pylon": {
 		"name": "Tesla Pylon", "maker": "mind_glass", "tags": ["anchor", "arc"],
-		"text": "Mounted or hooked at fast speed and above, arcs leap from you to the two nearest machines twice a second.",
+		"text": "Hooked at fast speed and above, arcs leap from you to the two nearest machines twice a second.",
 		"transformers": ["tesla_pylon"],
 		"callout": {"a": "focus_lens", "b": "live_line", "words": "Tethers spark arcs"},
 	},
