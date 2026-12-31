@@ -4,6 +4,7 @@ const InPieces := preload("res://src/core/in_pieces.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const FallWatch := preload("res://src/core/fall_watch.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const SECRETS_PATH := "res://src/core/secrets.gd"
@@ -2120,7 +2121,7 @@ func _on_boss_defeated() -> void:
 		_save_profile("profile_door_save")
 	# His blows have taken much of what the Warden before him gave.
 	_lift_weight()
-	ctx.run.heal(ctx.run.max_hp)
+	_mend_whole(Vector3.INF)
 	_save_boss_won.call_deferred()
 	_set_state(VICTORY)
 
@@ -2449,13 +2450,18 @@ func _unseal() -> void:
 	ctx.events.beacon_charge_changed.emit(1.0)
 
 
+func _mend_whole(from: Vector3) -> void:
+	var run: RunState = ctx.run
+	run.heal(run.max_hp, from)
+
+
 # Once a park, also for a run that was closed before the weight was on the ball.
 func _take_warden_weight() -> void:
 	_weight_wait = 0.0
 	if ctx.given.taken(WARDEN_WEIGHT):
 		return
 	# A Warden beaten makes the ball whole again. Between two of them health has to be won.
-	ctx.run.heal(ctx.run.max_hp, _warden_at)
+	_mend_whole(_warden_at)
 	if _lift_weight():
 		ctx.given.take(WARDEN_WEIGHT)
 

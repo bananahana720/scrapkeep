@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
 const Interactables := preload("res://src/world/interactables.gd")
@@ -97,7 +98,8 @@ func _run_checks() -> void:
 		"paid %d: mark %.1f, max %.1f (sheet %.1f)" % [int(cost), HullMark.held(run), run.max_hp, sheet_max])
 
 	# A mend fills only to the mark.
-	run.heal(9999.0)
+	var typed: RunState = run
+	typed.heal(9999.0)
 	_check("mend to mark", is_equal_approx(run.hp, run.max_hp) and run.hp < sheet_max - cost + 0.01, "hp %.1f of marked max %.1f" % [run.hp, run.max_hp])
 
 	# The sheet re-applies without wiping the mark.

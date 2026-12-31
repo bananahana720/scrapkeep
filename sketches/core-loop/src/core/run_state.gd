@@ -360,7 +360,10 @@ func answer_blow(at: Vector3, struck: Object = null, heavy := false) -> void:
 
 static func _dealer_of(blow: Dictionary) -> Object:
 	var by: Variant = blow.get("by")
-	return by as Object if is_instance_valid(by) else null
+	if not is_instance_valid(by):
+		return null
+	var dealer: Object = by
+	return dealer
 
 
 # `weight` is the share of it that stays on the ball: 1.0 for what was the ball's own before.

@@ -9,6 +9,7 @@ const Cards := preload("res://src/world/director_cards.gd")
 const Director := preload("res://src/world/director.gd")
 const Park := preload("res://src/core/park_defs.gd")
 const Game := preload("res://src/game.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const Profile := preload("res://src/core/profile.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
@@ -97,15 +98,16 @@ func _dials_follow_tier() -> void:
 	run.run_tier = RunTier.BASE
 	t.eq("the base tier clears them", _dial("pilot.win_back_mult"), 1.0)
 	# The same blow, answered at once: the top rung gives half of it back.
+	var typed: RunState = run
 	var won := []
 	for tier_value in [RunTier.BASE, RunTier.TOP]:
 		run.run_tier = tier_value
 		run.hp = run.max_hp * 0.5
-		run.win_back.forget()
-		run.win_back.took(30.0, _dial("pilot.win_back_mult"))
+		typed.win_back.forget()
+		typed.win_back.took(30.0, _dial("pilot.win_back_mult"))
 		run.advance(1.0 / 60.0, true)
 		for i in 5:
-			run.answer_blow(Vector3.ZERO)
+			typed.answer_blow(Vector3.ZERO)
 		won.append(run.hp - run.max_hp * 0.5)
 	t.check("the top rung wins half as much back", won[0] > 0.0 and is_equal_approx(won[1], won[0] * 0.5), "base %s top %s" % won)
 	run.run_tier = RunTier.BASE
