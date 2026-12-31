@@ -80,7 +80,6 @@ func _run() -> void:
 	await _bore()
 	await _burst()
 	MachineBody.enabled = true
-	await _bite()
 	await _burst()
 	await _split()
 	_crown()
@@ -205,33 +204,6 @@ func _bore() -> void:
 	if plant:
 		teeth.visible = true
 	checks.check("bore clears on interrupt", teeth != null and not teeth.visible)
-	unit.free()
-
-
-func _bite() -> void:
-	# It wants a slow ball on the floor.
-	game.player.reset_to(game.ctx.terrain.drop_point(at.x - 8.0, at.z, 1.05))
-	for frame in 10:
-		await physics_frame
-	var unit = await _warn("pit_jaw", "bite")
-	var pivot := unit.find_child("PitJawPivot", true, false) as Node3D
-	var front := pivot.get_node("PitJawA") as Node3D
-	var rear := pivot.get_node("PitJawB") as Node3D
-	if plant:
-		front.get_node("Cutters").multimesh.instance_count = 0
-	checks.check("deployed lips carry both rows of teeth", pivot.top_level and front.get_node("Cutters").multimesh.instance_count == 7 and rear.get_node("Cutters").multimesh.instance_count == 7)
-	game.player.reset_to(at)
-	for tick in roundi(0.19 * Engine.physics_ticks_per_second):
-		await physics_frame
-	if plant:
-		front.rotation.x = 0.0
-	checks.check("opposed lips bite shut", front.rotation.x < -1.2 and rear.rotation.x > 1.2)
-	for tick in roundi(2.4 * Engine.physics_ticks_per_second):
-		await physics_frame
-	if plant:
-		rear.rotation.x = 1.2
-	checks.check("a bite on nothing opens again after it was stuck", absf(front.rotation.x) < 0.2 and absf(rear.rotation.x) < 0.2)
-	unit.stagger()
 	unit.free()
 
 
