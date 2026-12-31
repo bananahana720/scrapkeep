@@ -2108,9 +2108,6 @@ func _on_player_blow(blow: Dictionary) -> void:
 
 
 func _on_enemy_killed(_kind: String, at: Vector3, _scrap: int) -> void:
-	var crowd: Director = director
-	if crowd.rhythm != null:
-		crowd.rhythm.broke_one(at.distance_to(_ball_now()))
 	if ctx.flow.in_stage() and codex_world.needs_kill_check():
 		_discover(codex_world.note("kill", {"at": at, "in_water": flood.submersion(at) > 0.0}))
 
@@ -2198,7 +2195,8 @@ func _hold_crowd() -> void:
 # How long one count of the free machines holds.
 const ATTACKERS_S := 0.1
 var _attackers := 0
-var _horde_told := false
+# The rhythm whose horde was told and has not begun yet. A new park has a new one.
+var _horde_told: Director.CrowdRhythm = null
 var _attackers_until := -1
 
 
@@ -2378,15 +2376,17 @@ func _tell_horde() -> void:
 	if crowd.rhythm == null or ctx.calm:
 		return
 	var bus: GameEvents = ctx.events
-	var at := crowd.take_horde()
+	var ball := _ball_now()
+	var at := crowd.take_horde(Vector2(ball.x, ball.z))
 	if at.is_finite():
-		_horde_told = true
+		_horde_told = crowd.rhythm
 		var ground: Object = terrain
 		var place: Vector3 = ground.call(&"drop_point", at.x, at.y, 2.0)
 		bus.event_announced.emit("horde", Director.CrowdRhythm.SIGN_S, place)
-	elif _horde_told and crowd.rhythm.phase != Director.CrowdRhythm.Phase.SIGN:
-		_horde_told = false
-		bus.event_started.emit("horde")
+	elif _horde_told != null and (_horde_told != crowd.rhythm or crowd.rhythm.phase != Director.CrowdRhythm.Phase.SIGN):
+		if _horde_told == crowd.rhythm:
+			bus.event_started.emit("horde")
+		_horde_told = null
 
 
 func _step_director(delta: float) -> void:
@@ -2418,9 +2418,9 @@ func _step_director(delta: float) -> void:
 	for tier in director.take_threat_rises():
 		ctx.events.threat_rose.emit(tier)
 	if not ctx.calm and not director.arrivals.is_empty():
-		var waves: Dictionary = director.warn_home_crews()
-		for id in waves:
-			ctx.destructibles.open_piece_door("camp_" + id, Director.ARRIVAL + Director.EXIT_INTERVAL * waves[id] + 0.8)
+		var out_s: Dictionary = director.warn_home_crews()
+		for id: String in out_s:
+			ctx.destructibles.open_piece_door("camp_" + id, float(out_s[id]) + Director.EXIT_INTERVAL + 0.8)
 	var warnings: Array = director.arrivals
 	if ctx.calm and not warnings.is_empty():
 		warnings = warnings.filter(func(a: Dictionary): return a.get("requested", false))

@@ -2,12 +2,17 @@ extends SceneTree
 
 # crowd_rhythm.gd and its wiring in the director. Build, sign, horde, fade, rest, in that order; a rest always comes; a
 # horde is announced SIGN_S ahead and nobody lands sooner; nothing is sent in a rest; the length does not depend on the
-# clock rate; a player who is never hurt gets the same hordes as one who is, never more groups. With the dial off the
-# director is the one it was. Planted: a rhythm that never rests.
+# clock rate; a longer rest brings no bigger horde. A horde without room is called again later and never told; a beacon
+# or a new park ends no sign wrongly; a camp's crew keeps the three seconds too. With the dial off the director is the
+# one it was. Planted: a rhythm that never rests, a sign of no length, the reinforcements' own second.
 
 const T := preload("res://tests/support/t.gd")
 const Rhythm := preload("res://src/world/crowd_rhythm.gd")
 const Director := preload("res://src/world/director.gd")
+const World := preload("res://src/world/world.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const Dials := preload("res://src/core/challenge_dials.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 
 var _t := T.new("crowd_rhythm_test")
 
@@ -26,11 +31,19 @@ func _initialize() -> void:
 	told = _t.check("the clock rate does not change the hordes", by_rate[0] == by_rate[1] and by_rate[1] == by_rate[2], str(by_rate))
 	var well := _play(90, 0.0)
 	var badly := _play(90, 0.2)
-	told = _t.check("doing well brings no bigger horde", well.most <= Rhythm.HORDE_GROUPS.y and well.groups <= badly.groups + well.hordes * Rhythm.HORDE_GROUPS.y, "%d and %d" % [well.groups, badly.groups])
+	var bruised := _play(90, 0.08)
+	told = _t.check("a harder time and its longer rests bring no bigger horde", bruised.hordes >= 3 and bruised.most <= well.most, "%d of %d at most against %d of %d" % [bruised.most, bruised.groups, well.most, well.groups])
 	told = _t.check("being hurt brings the rest sooner", badly.first_rest_s < well.first_rest_s, "%.1f s against %.1f s" % [badly.first_rest_s, well.first_rest_s])
 	told = _t.check("a held rhythm stands still", _held(), "")
 	_quiet_place()
 	_director()
+	_long_rest()
+	_no_room()
+	_signs_run_out()
+	_camp_crew()
+	_dial()
+	_after_rest()
+	_told()
 	quit(_t.verdict())
 
 
@@ -118,3 +131,178 @@ func _lands(on: bool) -> Dictionary:
 				out.shortest_sign_s = minf(out.shortest_sign_s, float(director.arrivals[-1].left))
 		before = director.arrivals.size()
 	return out
+
+
+# A harder time makes the rest longer, and the longer rest puts no more aside for the next horde.
+func _long_rest() -> void:
+	var aside := []
+	var lasted := []
+	for heat: float in [0.0, 0.29]:
+		var rhythm := Rhythm.new(7)
+		rhythm.rest_here()
+		rhythm.heat = heat
+		rhythm._enter(Rhythm.Phase.REST)
+		var ticks := 0
+		while rhythm.phase == Rhythm.Phase.REST:
+			if ticks % 120 == 0:
+				var _come := rhythm.let_through(1)
+			rhythm.advance(1.0 / 60.0, true, 0.0)
+			ticks += 1
+		aside.append(rhythm.owed)
+		lasted.append(roundi(ticks / 60.0))
+	told = _t.eq("a rest lasts longer after a harder time", lasted, [12, 20])
+	told = _t.eq("and puts no more aside", aside[1], aside[0])
+
+
+# A horde that finds the park full is not told and not lost: it comes once there is room.
+func _no_room() -> void:
+	var director := Director.new(5)
+	director.rhythm = Rhythm.new(5)
+	for _i in 60 * 60:
+		var _due := director.advance(1.0 / 60.0, 500)
+	told = _t.eq("a full park: no horde is told", director.take_horde(Vector2.ZERO), Vector2.INF)
+	told = _t.eq("and it still waits", [director.rhythm.phase, director.rhythm.owed >= Rhythm.HORDE_GROUPS.x], [Rhythm.Phase.BUILD, true])
+	var waited := 0.0
+	while director.take_horde(Vector2.ZERO) == Vector2.INF and waited < 60.0:
+		var _due := director.advance(1.0 / 60.0, 0)
+		waited += 1.0 / 60.0
+	told = _t.check("with room again it is told within %.0f seconds" % Rhythm.WAIT_S, waited <= Rhythm.WAIT_S + 0.1, "%.1f s" % waited)
+
+
+# The sign ends when its three seconds are over, also if a beacon or a Warden takes the crowd over meanwhile.
+func _signs_run_out() -> void:
+	for hold: String in ["charging", "paused"]:
+		var director := Director.new(5)
+		director.rhythm = Rhythm.new(5)
+		while director.rhythm.phase != Rhythm.Phase.SIGN:
+			var _due := director.advance(1.0 / 60.0, 0)
+		director.set(hold, true)
+		for _i in 190:
+			var _due := director.advance(1.0 / 60.0, 0)
+		told = _t.eq("%s: the sign runs out" % hold, director.rhythm.phase, Rhythm.Phase.HORDE)
+		for _i in 40 * 60:
+			var _due := director.advance(1.0 / 60.0, 0)
+		told = _t.eq("%s: and then the rhythm stands still" % hold, director.rhythm.phase, Rhythm.Phase.HORDE)
+
+
+# A camp's crew that is due when the horde is called comes with it, not two seconds earlier.
+func _camp_crew() -> void:
+	var came := []
+	var early := []
+	for row: Dictionary in ParkDefs.DEFS:
+		var map := String(row.get("map", ""))
+		if map not in ["park_pit", "park_sinkhole"]:
+			continue
+		var director := Director.new(5)
+		director.author(row, ParkDefs)
+		director.use_row(row)
+		director.rhythm = Rhythm.new(5)
+		director.stage_time = 600.0
+		director.play_rect = Rect2(-800.0, -800.0, 1600.0, 1600.0)
+		for home: Dictionary in director.homes:
+			var id := String(home.id)
+			var post: Vector2 = director.home_post(home)["at"]
+			for side: float in [60.0, -60.0]:
+				director.arrivals.clear()
+				for other: String in director.home_timer_ids():
+					director.set_home_timer(other, 999.0)
+				director.set_home_timer(id, 0.0)
+				director.rhythm.phase = Rhythm.Phase.SIGN
+				director.rhythm.called = 4
+				var _due := director.advance(1.0 / 60.0, 0, post + Vector2(0.0, side), Vector2.ZERO, Vector2(0.0, -signf(side)))
+				for arrival: Dictionary in director.arrivals:
+					if arrival.get("home", "") == id:
+						came.append(id)
+					if arrival.left < Rhythm.SIGN_S:
+						early.append([map, id, arrival.left])
+	told = _t.check("camps send their crews with a horde", came.size() > 0, str(came))
+	told = _t.eq("and no crew lands before the sign is over", early, [])
+
+
+func _dial() -> void:
+	told = _t.eq("the sign is three seconds long", Rhythm.SIGN_S, 3.0)
+	for on: float in [0.0, 1.0]:
+		Dials.reset()
+		if on > 0.0:
+			Dials.set_overrides({"mobs.rhythm": on})
+		var director := Director.new(5)
+		director.use_row({})
+		told = _t.eq("dial at %.0f: a rhythm" % on, director.rhythm != null, on > 0.0)
+	Dials.reset()
+
+
+# What was put aside waits for the next horde: the first seconds after a rest bring one group at most.
+func _after_rest() -> void:
+	var director := Director.new(5)
+	director.rhythm = Rhythm.new(5)
+	var was := director.rhythm.phase
+	var since := INF
+	var most := 0
+	var came := 0
+	for _i in 240 * 60:
+		var before := director.arrivals.size()
+		var due := director.advance(1.0 / 60.0, 0)
+		if was == Rhythm.Phase.REST and director.rhythm.phase == Rhythm.Phase.BUILD:
+			since = 0.0
+			came = 0
+		was = director.rhythm.phase
+		since += 1.0 / 60.0
+		if since <= 3.0:
+			came += director.arrivals.size() + due.size() - before
+			most = maxi(most, came)
+	told = _t.check("a rest does not end in a rush", since < INF and most <= 4, "%d" % most)
+
+
+class Ground:
+	func drop_point(x: float, z: float, up: float) -> Vector3:
+		return Vector3(x, up, z)
+
+
+class Ball:
+	extends Node
+
+	func shown_position() -> Vector3:
+		return Vector3.ZERO
+
+
+class Ctx:
+	var events := GameEvents.new()
+	var player := Ball.new()
+	var calm := false
+
+
+# The world tells each horde once, three seconds ahead, at the middle of the places where its machines land.
+func _told() -> void:
+	var world := World.new()
+	var ctx := Ctx.new()
+	world.ctx = ctx
+	world.terrain = Ground.new()
+	var director := Director.new(5)
+	director.rhythm = Rhythm.new(5)
+	world.director = director
+	var signs := []
+	var starts := []
+	var _a := ctx.events.event_announced.connect(func(id: String, seconds: float, at: Vector3) -> void: signs.append([id, seconds, at]))
+	var _b := ctx.events.event_started.connect(func(id: String) -> void: starts.append(id))
+	var landed: Array[Vector2] = []
+	for _i in 40 * 60:
+		var due := director.advance(1.0 / 60.0, 0)
+		world._tell_horde()
+		if signs.size() == 1 and director.rhythm.phase in [Rhythm.Phase.SIGN, Rhythm.Phase.HORDE]:
+			landed.append_array(due.map(func(d: Dictionary) -> Vector2: return d.at))
+	told = _t.check("a horde is told once, three seconds ahead", signs.size() == 1 and signs[0][0] == "horde" and signs[0][1] == 3.0, str(signs))
+	told = _t.eq("and its start once", starts, ["horde"])
+	told = _t.check("it lands where it was told", signs.size() == 1 and landed.size() > 0 and landed.has(Vector2(signs[0][2].x, signs[0][2].z)), "%s, %d landed" % [signs, landed.size()])
+	var step := (World as GDScript).source_code.get_slice("func _step_director(", 1).get_slice("\nfunc ", 0)
+	told = _t.check("the world asks for it every step", step.contains("\t_tell_horde()"), "")
+	while director.rhythm.phase != Rhythm.Phase.SIGN or signs.size() < 2:
+		var _due := director.advance(1.0 / 60.0, 0)
+		world._tell_horde()
+	starts.clear()
+	world.director = Director.new(5)
+	world.director.rhythm = Rhythm.new(6)
+	world._tell_horde()
+	told = _t.eq("a new park does not begin the old one's horde", starts, [])
+	world.free()
+	ctx.events.free()
+	ctx.player.free()

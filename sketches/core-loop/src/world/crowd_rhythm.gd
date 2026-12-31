@@ -1,8 +1,8 @@
 extends RefCounted
 
 # When the crowd comes and when it leaves the player alone: it builds, a horde is called and announced, the fight plays
-# out, then nobody new comes for a while. How hard the last seconds were decides when the rest begins and how long it
-# is. A player who does well never gets more for it: the horde is what the clock had put aside, no more.
+# out, then nobody new comes for a while. How badly the ball was hurt decides when the rest begins and how long it is.
+# Nothing here asks how well the player does, so doing well brings no bigger horde and takes none away.
 enum Phase { BUILD, SIGN, HORDE, FADE, REST }
 
 const BUILD_S := Vector2(16.0, 28.0)
@@ -16,8 +16,8 @@ const PEAK := 0.7
 const CALM := 0.3
 const DECAY_PER_S := 0.06
 const HURT_WEIGHT := 2.0
-const KILL_WEIGHT := 0.07
-const KILL_REACH_M := 40.0
+# Asked to wait with a horde the park has no room for, it asks again after this long.
+const WAIT_S := 3.0
 
 var phase := Phase.BUILD
 var heat := 0.0
@@ -27,6 +27,7 @@ var hordes := 0
 var _left := 0.0
 var _turn := false
 var _rolled := 0.0
+var _rest_s := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -40,15 +41,12 @@ func hurt(share: float) -> void:
 	heat = minf(1.0, heat + maxf(0.0, share) * HURT_WEIGHT)
 
 
-func broke_one(away_m: float) -> void:
-	heat = minf(1.0, heat + KILL_WEIGHT * clampf(1.0 - away_m / KILL_REACH_M, 0.0, 1.0))
-
-
-# `held`: a Warden or a beacon has its own rule for the crowd, so the rhythm stands still.
+# `held`: a Warden or a beacon has its own rule for the crowd, so the rhythm stands still. Only a sign that is up runs
+# out: its machines are on their way.
 func advance(delta: float, engaged: bool, rolled_m: float, held := false) -> void:
 	if not engaged:
 		heat = maxf(0.0, heat - DECAY_PER_S * delta)
-	if held:
+	if held and phase != Phase.SIGN:
 		return
 	_left -= delta
 	match phase:
@@ -66,6 +64,7 @@ func advance(delta: float, engaged: bool, rolled_m: float, held := false) -> voi
 				_enter(Phase.REST)
 		Phase.REST:
 			_rolled += rolled_m
+			_rest_s += delta
 			if _left <= 0.0 or _rolled >= REST_MOST_M:
 				_enter(Phase.BUILD)
 
@@ -77,20 +76,21 @@ func rest_here() -> void:
 
 
 ## How many of the clock's groups come now. The rest is put aside for the horde: every second one while it builds, all of
-## them later.
+## them later. After the shortest rest nothing more is put aside, so a longer rest does not end in a bigger horde.
 func let_through(groups: int) -> int:
 	if phase != Phase.BUILD:
-		put_aside(groups)
+		if phase != Phase.FADE and _rest_s < REST_S.x:
+			_put_aside(groups)
 		return 0
 	var come := 0
 	for _i in groups:
 		_turn = not _turn
 		come += int(_turn)
-	put_aside(groups - come)
+	_put_aside(groups - come)
 	return come
 
 
-func put_aside(groups: int) -> void:
+func _put_aside(groups: int) -> void:
 	owed = mini(HORDE_GROUPS.y, owed + groups)
 
 
@@ -101,11 +101,22 @@ func take_call() -> int:
 	return groups
 
 
+## Of a called horde this many groups found no room. They wait for the next one; without a single group there is no sign,
+## and the horde is called again a little later.
+func left_over(groups: int, none_stood: bool) -> void:
+	_put_aside(groups)
+	if none_stood:
+		hordes -= 1
+		phase = Phase.BUILD
+		_left = WAIT_S
+
+
 func _enter(next: Phase) -> void:
 	phase = next
 	match next:
 		Phase.BUILD:
 			_left = _rng.randf_range(BUILD_S.x, BUILD_S.y)
+			_rest_s = 0.0
 		Phase.SIGN:
 			_left = SIGN_S
 			called = maxi(HORDE_GROUPS.x, owed)
@@ -118,3 +129,4 @@ func _enter(next: Phase) -> void:
 		Phase.REST:
 			_left = lerpf(REST_S.x, REST_S.y, clampf(heat / CALM, 0.0, 1.0)) if heat < CALM else REST_S.y
 			_rolled = 0.0
+			_rest_s = 0.0

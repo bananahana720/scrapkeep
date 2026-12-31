@@ -555,6 +555,8 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	for a in fallen:
 		_succeed(a, due)
 	if paused:
+		if rhythm != null:
+			rhythm.advance(delta, true, 0.0, true)
 		return due
 	var quiet := _breathe(delta, ball, _heading(velocity, forward))
 	_breathing = quiet
@@ -618,6 +620,7 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	_arrival_s = CrowdRhythm.SIGN_S
 	var then := ball + velocity * (CrowdRhythm.SIGN_S - ARRIVAL)
 	var tries := groups * 3
+	var asked := groups
 	while groups > 0 and tries > 0:
 		tries -= 1
 		var stood := arrivals.size()
@@ -627,17 +630,18 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 			groups -= 1
 			_horde_spots.append_array(arrivals.slice(stood).map(func(a: Dictionary) -> Vector2: return a.at))
 	_arrival_s = ARRIVAL
+	if groups > 0:
+		rhythm.left_over(groups, groups == asked)
 
 
-## The middle of a horde that was called since the last question, INF for none.
-func take_horde() -> Vector2:
-	if _horde_spots.is_empty():
-		return Vector2.INF
-	var middle := Vector2.ZERO
+## Where the nearest machine of a horde that was called since the last question lands, INF for none.
+func take_horde(ball: Vector2) -> Vector2:
+	var nearest := Vector2.INF
 	for spot: Vector2 in _horde_spots:
-		middle += spot / _horde_spots.size()
+		if spot.distance_to(ball) < nearest.distance_to(ball):
+			nearest = spot
 	_horde_spots.clear()
-	return middle
+	return nearest
 
 
 func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive := {}) -> bool:
@@ -1257,8 +1261,10 @@ static func off_ground(graph, node: int, grind: Dictionary) -> bool:
 
 # Keep the planned site slots for formation selection. The warning and delivery
 # share the physical exit, even when the player moves during the countdown.
+## The camps whose crews were called since the last question, and the seconds until the last of each is out.
 func warn_home_crews() -> Dictionary:
 	var waves := {}
+	var out_s := {}
 	for a in arrivals:
 		if not a.has("home") or a.has("exit") or not _home_doors.has(a.home):
 			continue
@@ -1268,7 +1274,8 @@ func warn_home_crews() -> Dictionary:
 		a.forward = door.dir
 		a.left += slot * EXIT_INTERVAL
 		waves[a.home] = slot + 1
-	return waves
+		out_s[a.home] = maxf(float(out_s.get(a.home, 0.0)), float(a.left))
+	return out_s
 
 
 func set_home_doors(doors: Dictionary) -> void:
@@ -1438,7 +1445,7 @@ func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive:
 			var at := spot + offset
 			if not play_rect.has_point(at) or at.distance_to(ball) < MIN_GAP:
 				at = spot
-			arrivals.append({"kind": kind, "at": at, "left": ARRIVAL, "pack": _pack_seq,
+			arrivals.append({"kind": kind, "at": at, "left": _arrival_s, "pack": _pack_seq,
 				"home": id, "role": Cards.role_of(kind_name), "vignette": "camp_door"})
 			queued += 1
 		if queued > 0:
