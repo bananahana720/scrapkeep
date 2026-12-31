@@ -522,8 +522,8 @@ func _after_it(i: int, place: Vector3, here: Vector3) -> Vector3:
 	if past > row.passer.past_m:
 		_passes = 0
 		return place
-	var beside: Vector3 = right * _passes * row.passer.beside_m
-	return _on_ground(here + beside + cart_way * (row.passer.past_m + 3.0 if past > -2.0 or absf(_flat(at - here).dot(right) - _passes * row.passer.beside_m) < 1.0 else 0.0))
+	var beside: Vector3 = right * _passes * row.passer.aside_m
+	return _on_ground(here + beside + cart_way * (row.passer.past_m + 3.0 if past > -2.0 or absf(_flat(at - here).dot(right) - _passes * row.passer.aside_m) < 1.0 else 0.0))
 
 
 # The cart in front of them takes the ball first. From anywhere else they go over, and the ball feels nothing.

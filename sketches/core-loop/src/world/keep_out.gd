@@ -4,11 +4,12 @@ extends Node
 # The player cannot sit in one for good: after OPENS_S in it the packs come in after them, and stay free to until the player
 # has been out of it for as long. A machine runs straight at the ball, so at the wall of an open place it would stand for good:
 # there it is led round to the door and in. Only GUESTS are in at once, one at a time along a jamb, and the others wait beside
-# the door, so that the ball has a way out past them.
+# the door, so that the ball has a way out past them. What digs never comes up in one, open or not (pit_jaw.gd _kept_off).
 #
 # Rows: "id", "at" Vector2 in map metres, "radius_m", "y" [lowest, highest] in metres, which floor it is on.
 
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
+const PitJaw := preload("res://src/combat/pit_jaw.gd")
 const Roster := preload("res://src/combat/roster.gd")
 
 const OUT_MPS := 20.0
@@ -32,6 +33,8 @@ const LANE_M := 1.2
 const WAIT_RAD := PI * 2.0 / 9.0
 const NEXT_RAD := PI / 15.0
 const AT_WALL_M := 1.2
+# Whoever is no guest is stopped this far before the wall, more than a lunge goes in one step: a wait turns into a lunge at the ball.
+const STOPS_M := 0.6
 # Behind the back, this far round from the door, all go round on the side of the first, so that they don't meet head on.
 const BACK_RAD := PI * 2.0 / 3.0
 
@@ -53,6 +56,15 @@ func setup(places: Array, ball_ref: Variant, door_at := Callable()) -> void:
 	door = door_at
 
 
+func _enter_tree() -> void:
+	add_to_group(PitJaw.KEEPS_OFF)
+
+
+# Whether that is in one of the places here, open or not.
+func holds(at: Vector3) -> bool:
+	return rows.any(func(row: Dictionary) -> bool: return inside(row, at) > 0.0)
+
+
 func open(id: String) -> bool:
 	return _open.has(id)
 
@@ -63,7 +75,7 @@ func _physics_process(delta: float) -> void:
 	for unit: Node3D in get_tree().get_nodes_in_group("enemy"):
 		for row: Dictionary in rows:
 			if not open(row.id) and inside(row, unit.global_position) > 0.0 and not SiltBoil.set_piece(unit):
-				_walk_out(unit, row, delta)
+				_walk_out(unit, row, inside(row, unit.global_position), delta)
 	if door.is_valid():
 		for row: Dictionary in rows:
 			_lead(row, delta)
@@ -88,9 +100,12 @@ func _watch(row: Dictionary, delta: float) -> void:
 		var _was := _open.erase(row.id)
 
 
-func _walk_out(unit: Node3D, row: Dictionary, delta: float) -> void:
-	var off: Vector2 = Vector2(unit.global_position.x, unit.global_position.z) - row.at
-	var out := (off.normalized() if off.length() > 0.01 else Vector2.DOWN) * minf(inside(row, unit.global_position), OUT_MPS * delta)
+# Out by `far` metres, and against its own run in on top: a lunge is faster than OUT_MPS.
+func _walk_out(unit: Node3D, row: Dictionary, far: float, delta: float) -> void:
+	var off := _off(unit, row)
+	var way := off.normalized() if off.length() > 0.01 else Vector2.DOWN
+	var runs: Vector3 = unit.get("velocity") if unit is CharacterBody3D else Vector3.ZERO
+	var out := way * minf(far, (OUT_MPS + maxf(0.0, -Vector2(runs.x, runs.z).dot(way))) * delta)
 	var step := Vector3(out.x, 0.0, out.y)
 	for i in BENDS:
 		var wall: KinematicCollision3D = unit.call("move_and_collide", step)
@@ -130,8 +145,8 @@ func _lead(row: Dictionary, delta: float) -> void:
 		if guests.has(unit) and door_free:
 			door_free = false
 			_send(unit, row, way_in(off, to, side))
-		elif off.length() < to.wall_m:
-			_walk_out(unit, row, delta)
+		elif off.length() < to.wall_m + (0.0 if guests.has(unit) else STOPS_M):
+			_walk_out(unit, row, to.wall_m + STOPS_M - off.length(), delta)
 		else:
 			var n: int = waiting[int(side > 0.0)]
 			waiting[int(side > 0.0)] = n + 1

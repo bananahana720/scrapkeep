@@ -8,6 +8,9 @@ const T := preload("res://tests/support/t.gd")
 const Flow := preload("res://src/core/flow.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 
+# slow: the whole game, the arena of its third world, and the way out of it under the whole launch take
+# guards: src/core/flow.gd _ride_under_cover
+# guards: src/presentation/launch_take.gd _cover
 # PLANT --plant-hard-cut -> [the launch take covers the way out]
 
 # Out of the arena of the third world's boss the next park comes under the launch take, not in a hard cut: the park is

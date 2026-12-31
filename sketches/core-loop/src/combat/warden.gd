@@ -245,6 +245,15 @@ func knock(_direction: Vector3, _force: float) -> void:
 	pass
 
 
+# The next marked blow of his ground that lands where the ball will be, for the mark at the edge of the picture.
+func coming_blow() -> Dictionary:
+	var driver: Object = mount_driver
+	if driver == null or not driver.has_method("coming_blow"):
+		return {}
+	var next: Dictionary = driver.call("coming_blow")
+	return next
+
+
 func seconds_since_pulse() -> float:
 	return _since_pulse
 
@@ -604,8 +613,10 @@ func hook_keeps_line() -> bool:
 
 # What only a held pull opens. Empty: this one asks for none. "there": there is something to pull, lit or dark. "on": the hook is
 # in it. "share": how far this pull has come, 1 when it is done. "let_go": it is done and waits for the release.
-# "times": pulls done in this fight. "dark": a pull does nothing now, whatever the key does. "comes_back": and that ends by itself.
+# "times": pulls done in this fight. "asks": the words stay however many were done, as none has cost it a part yet.
+# "dark": a pull does nothing now, whatever the key does. "comes_back": and that ends by itself.
 # "turn": the ball swings the wrong way round, and this is where it has to go. Zero while it does not.
+# "round": the way the line lets the ball go. Zero while it does not matter.
 func held_pull() -> Dictionary:
 	return mount_driver.held_pull(self) if mount_driver != null and mount_driver.has_method("held_pull") else {}
 

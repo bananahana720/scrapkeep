@@ -12,6 +12,9 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import one_draw
+
 OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "/tmp/w4_crews"
 MODE = sys.argv[sys.argv.index("--") + 2] if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 2 else "stoker"
 os.makedirs(OUT, exist_ok=True)
@@ -615,7 +618,7 @@ def check_tris():
         print(f"TRIS {label}: {tris}", flush=True)
 
 
-def _export_glb(filepath):
+def _export_glb(filepath, *joins):
     bpy.ops.export_scene.gltf(
         filepath=filepath,
         export_format="GLB",
@@ -623,6 +626,7 @@ def _export_glb(filepath):
         export_apply=True,
         export_materials="EXPORT",
     )
+    one_draw.fold(filepath, joins)
     print("EXPORTED", filepath, os.path.getsize(filepath), flush=True)
 
 
@@ -632,15 +636,15 @@ def export_all():
     # 1. Stoker (plain)
     clear_scene()
     build_stoker(palette(), (0, 0, 0), with_shovel=False, name_prefix="Stoker")
-    _export_glb(os.path.join(glb_dir, "w4_stoker.glb"))
+    _export_glb(os.path.join(glb_dir, "w4_stoker.glb"), ("Stoker_Head", "Stoker_Body"))
     # 2. Stoker (with shovel)
     clear_scene()
     build_stoker(palette(), (0, 0, 0), with_shovel=True, name_prefix="Stoker")
-    _export_glb(os.path.join(glb_dir, "w4_stoker_shovel.glb"))
+    _export_glb(os.path.join(glb_dir, "w4_stoker_shovel.glb"), ("Stoker_Head", "Stoker_Body"))
     # 3. Coal cart
     clear_scene()
     build_coal_cart(palette(), (0, 0, 0), name_prefix="CoalCart")
-    _export_glb(os.path.join(glb_dir, "w4_coal_cart.glb"))
+    _export_glb(os.path.join(glb_dir, "w4_coal_cart.glb"), ("CoalCart_WheelBR", "CoalCart_WheelBL"), ("CoalCart_WheelFR", "CoalCart_WheelFL"))
     # 4. Groove sweeper
     clear_scene()
     build_sweeper(palette(), (0, 0, 0), name_prefix="Sweeper")

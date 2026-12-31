@@ -37,6 +37,7 @@ const TrackBells := preload("res://src/world/track_bells.gd")
 const BottlePrizes := preload("res://src/world/bottle_prizes.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
 const Crews := preload("res://src/world/crews.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const KeepOut := preload("res://src/world/keep_out.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
@@ -608,8 +609,8 @@ func _set_crews_to_work(stage: int) -> void:
 	crews.setup(ctx.player, heat_works, places, Callable(terrain, "height"), ctx.run.run_seed)
 	crews.roll(ctx.player, rounds, Callable(terrain, "height"), ctx.run.run_seed)
 	crews.thrown.connect(func(push: Vector3, hurts: float) -> void:
-		var player: Object = ctx.player
-		player.call("add_velocity", push)
+		var player: PlayerBall = ctx.player
+		player.add_velocity(push)
 		ctx.run.damage(hurts, "great_ball"))
 	var bus: Object = ctx.events
 	bus.call("lay_crews", crews)
@@ -820,6 +821,9 @@ func _start_events(def: Dictionary, stage: int) -> void:
 	var lost: Variant = ctx.given.kept(ROGUE_LOST)
 	if lost is Dictionary and lost.get("kept") is Dictionary and lost.get("site") == rogue_plan.get("site"):
 		rogue_plan["kept"] = lost.kept
+	if not rogue_plan.is_empty():
+		var spawner: Object = ctx.spawner
+		spawner.call("read_ahead", String(rogue_plan.kind))
 	_author_director(def)
 	_home_alive.clear()
 	_home_enemy_map.clear()

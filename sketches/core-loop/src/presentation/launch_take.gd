@@ -40,6 +40,9 @@ const COLD_DRAW_US := 200000
 # The file is written off the frame, so after a slow draw the cover stays for this many draws.
 const DOUBT_DRAWS := 4
 const QUIET_DRAWS := 4
+# On a first start the driver still builds shaders on all its threads when the park is drawn, and play would stutter for
+# seconds. The cover waits for that too, but on a slow computer never longer than this in real time.
+const SHADERS_MAX_S := 60.0
 var settling := false
 var driver_busy := Callable()
 # A view that never settles must not keep the player out of the game for good. Letting go
@@ -50,6 +53,7 @@ var _busy_ms := 0
 var workers_rest := Callable()
 var _doubt := false
 var _rest: WorkerRest
+var _shaders_s := 0.0
 var _draw_started := 0
 var _draw_total := 0
 var _quiet := 0
@@ -192,6 +196,7 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE if wordless else Control.MOUSE_FILTER_STOP
 	_cold = first_start
 	_doubt = false
+	_shaders_s = 0.0
 	first_start = false
 	_quiet = 0
 	_slow = false
@@ -328,6 +333,14 @@ func _workers_rest() -> bool:
 	return _rest.rests()
 
 
+# Only on a first start. A cover in doubt belongs to a later one, and that is not made longer.
+func _builds_shaders(delta: float) -> bool:
+	if _doubt or _shaders_s >= SHADERS_MAX_S or _patience.is_over() or _workers_rest():
+		return false
+	_shaders_s += delta
+	return true
+
+
 # The driver knew everything after all: the rest of the park is built in play, as on any other start.
 func _calm_again() -> void:
 	_cold = false
@@ -420,12 +433,14 @@ func advance(delta: float) -> void:
 					_quiet = 0
 				if _quiet < QUIET_DRAWS and not _patience.is_over():
 					return
+				if _builds_shaders(delta):
+					return
 			elif _slow and _held_draws <= DOUBT_DRAWS:
 				return
 			_held_frames += 1
 			if (_rested() and drawn) or _t >= HOLD_MAX_S:
 				if settling:
-					print("SCRAPKEEP_COVER_LEFT ms=%d driver_busy_ms=%d gave_up=%s: %s" % [SimClock.display_msec(), _busy_ms, _patience.is_over(), _patience])
+					print("SCRAPKEEP_COVER_LEFT ms=%d driver_busy_ms=%d shaders_waited_ms=%d gave_up=%s: %s" % [SimClock.display_msec(), _busy_ms, roundi(_shaders_s * 1000.0), _patience.is_over(), _patience])
 				_stop_monitoring()
 				_next(REVEAL)
 		REVEAL:

@@ -256,7 +256,7 @@ func _from_live_home(arrival: Dictionary, homes: Array) -> bool:
 	for home in homes:
 		housed = housed or (not home.dormant and home.enemy == kind and _window_home(home))
 	for home in homes:
-		if home.dormant or (housed and home.enemy != kind):
+		if home.dormant or not _window_home(home) or (housed and home.enemy != kind):
 			continue
 		var site: Dictionary = _sites[home.site]
 		var ahead: float = _graph.d_landmark(_ball) - _graph.d_landmark(_at(site))
@@ -266,11 +266,12 @@ func _from_live_home(arrival: Dictionary, homes: Array) -> bool:
 	return false
 
 
-# Ahead by the road and near in a straight line: a pack sent to a home beyond HOLD_M is taken away as it lands.
 func _window_home(home: Dictionary) -> bool:
-	var at := _at(_sites[home.site])
-	var ahead: float = _graph.d_landmark(_ball) - _graph.d_landmark(at)
-	return ahead >= 60.0 and ahead <= 250.0 and at.distance_to(_ball) <= Director.HOLD_M
+	# Nobody is sent from farther off in a straight line, however near it is along the roads.
+	if _at(_sites[home.site]).distance_to(_ball) > Director.HOLD_M:
+		return false
+	var ahead: float = _graph.d_landmark(_ball) - _graph.d_landmark(_at(_sites[home.site]))
+	return ahead >= 60.0 and ahead <= 250.0
 
 
 func _check_corridor(at: Vector2) -> void:

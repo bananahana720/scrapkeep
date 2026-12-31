@@ -165,9 +165,7 @@ func _dress() -> void:
 		var pot := box(Vector3(0.55, 0.55, 0.55), Vector3(0, 0.25, -0.95), COAL, 2.4)
 		pot.visible = false
 		arm.add_child(pot)
-		var head: Node3D = model.find_child("Stoker_Head", true, false) as Node3D
-		var lamp_node := head if head != null else body
-		lamp_node.add_child(lamp_halo(Vector3(0.35, 2.05, 0.1)))
+		body.add_child(lamp_halo(Vector3(0.35, 2.05, 0.1)))
 		var shovel: Node3D = model.find_child("Stoker_LeftPivot", true, false) as Node3D if has_shovel else null
 		add_child(root)
 		_folk.append({"root": root, "body": body, "arm": arm, "shovel": shovel, "pot": pot, "phase": _rng.randf_range(0.0, TAU), "at_rest": i * 1.9, "over": Vector3.FORWARD, "fell": 0.0, "minds": 0.0})

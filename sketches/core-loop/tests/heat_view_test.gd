@@ -1,6 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-dark-hall -> [light falls into the hall from both sides and from above]
+# PLANT --plant-wide-fire -> [the drawn edge of a fire on level ground is where it begins to burn]
 
 # What the player sees follows what the heat works do (presentation/heat_view.gd): glass that let go is gone and comes
 # back, a gate opens, a burst kiln leaves its stump, a fuse turns black, and a kiln that is fired lights up. Under a glass roof
@@ -112,7 +113,7 @@ func _run() -> void:
 
 
 # What is drawn of a fire ends where it begins to burn, on level ground and on a slope: the coals, and the flames all along
-# the inside of their edge. Plant: --plant-wide-fire draws it a metre wider.
+# the inside of their edge. The plant draws it a metre wider.
 func _edges(t: T) -> void:
 	var slope := func(x: float, z: float) -> float: return 20.0 + 0.2 * x - 0.15 * z
 	for row: Dictionary in [{"kind": "fire", "at": [10, 1, 5], "size": [20, 4, 12], "yaw_deg": 30},

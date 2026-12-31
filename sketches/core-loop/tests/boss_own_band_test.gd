@@ -34,6 +34,7 @@ var audio: Audio
 var ace: Ace
 var hz := 90
 var told: Array = []
+var _rows := {}
 
 
 func _initialize() -> void:
@@ -43,19 +44,22 @@ func _initialize() -> void:
 func _run() -> void:
 	if not Array(DirAccess.get_files_at("res://assets/music_ace/dig_deep")).any(func(name: String) -> bool: return name.ends_with(".ogg")):
 		var _dir := AceStub.install()
+	await _enter()
 	for rate: int in [60, 90, 120]:
 		hz = rate
-		await _fight()
+		_fight()
+	game.free()
+	await process_frame
 	quit(t.verdict())
 
 
-func _fight() -> void:
+# One game for all rates: each fights in the arena anew.
+func _enter() -> void:
 	game = Game.new()
 	game.test_mode = true
 	game.table = "beyond"
 	root.add_child(game)
 	await process_frame
-	ace = null
 	audio = game.presentation.audio
 	audio.bake_now()
 	audio.set_process(false)
@@ -67,6 +71,14 @@ func _fight() -> void:
 	var _r2 := events.boss_phase_changed.connect(func(phase: int, called: String) -> void: told.append([phase, called]))
 	flow.enter_stage(LAST, Vector3.ZERO, false)
 	await physics_frame
+	_rows = flow.boss_row_override.duplicate()
+
+
+func _fight() -> void:
+	var events: GameEvents = game.events
+	var flow: Flow = game.flow
+	ace = null
+	flow.boss_row_override = _rows.duplicate()
 	told.clear()
 	flow.enter_boss(Vector3.ZERO)
 	var boss := _still()
@@ -144,8 +156,6 @@ func _fight() -> void:
 	var _p5 := _play(6.0)
 	_check("and the own band is back", _pack() == OWN and audio.ace.section in ["drop", "build"] and audio.music_heard(), "%s in %s" % [_pack(), audio.ace.section])
 	boss.exit_arena()
-	game.free()
-	await process_frame
 
 
 # The blow that ends a phase, as the stone gives it.

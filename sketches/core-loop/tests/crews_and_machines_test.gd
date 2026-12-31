@@ -1,5 +1,6 @@
 extends SceneTree
 
+# slow: the whole game and a park built in it, then eighteen meetings with the cart played out in full
 # PLANT --plant-ghost-cart -> [a machine that flies at it from the side is never inside the cart]
 # PLANT --plant-soft-stone -> [the great ball breaks a light machine in its way]
 

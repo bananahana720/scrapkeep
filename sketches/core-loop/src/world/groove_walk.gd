@@ -230,7 +230,7 @@ func spot(right: float, ahead: float) -> Vector3:
 func _wanted_beside() -> float:
 	if not is_nan(_under_pace):
 		return _under_beside
-	var off: float = row.get("beside_m", 0.0)
+	var off: float = row.get("aside_m", 0.0)
 	if row.has("swing_m"):
 		off += row.swing_m * sin(TAU * gone / row.swing_every_m)
 	return off * hand

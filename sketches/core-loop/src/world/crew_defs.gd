@@ -42,7 +42,7 @@ const SWEEPERS := {
 	"manners": [
 		{"manner": "even"},
 		{"manner": "swinging", "swing_m": 3.0, "swing_every_m": 46.0},
-		{"manner": "to one side", "beside_m": 3.0},
+		{"manner": "to one side", "aside_m": 3.0},
 		{"manner": "in heaves", "heave_s": BEAT_S * 4.0},
 	],
 	# Side by side behind the brush. "wide" is the skirt.
@@ -96,7 +96,7 @@ const STOKERS := {
 		# So far beside them the ball may pass and still set it off, "above_s" before it is there.
 		"wide_m": 4.5, "above_s": 1.7},
 	# When it got away uphill of the ball, one of them comes by close beside it on the cart's side, so that you turn round.
-	"passer": {"who": 3, "beside_m": 4.0, "late_s": 0.2, "past_m": 5.0},
+	"passer": {"who": 3, "aside_m": 4.0, "late_s": 0.2, "past_m": 5.0},
 	# What a fast ball knocks over lands so far to the side of its line that nothing of it is between ball and camera, which
 	# hangs "behind_m" behind the ball, and little of it in the picture, which is wide. Whoever is nearer to the line than "split_m"
 	# goes the way his own place is, so that they part.

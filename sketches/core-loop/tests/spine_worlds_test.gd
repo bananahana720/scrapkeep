@@ -1,4 +1,4 @@
-# PLANT --plant-lost-chunk -> [three: each stub Warden lost its four chunks]
+# smoke: solo fixed-fps=90
 extends SceneTree
 
 const GameScript := preload("res://src/game.gd")
@@ -7,6 +7,7 @@ const Harness := preload("res://tests/doubles/module_harness.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 const T := preload("res://tests/support/t.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const Shares := preload("res://tests/support/shares.gd")
 
 # A run across two worlds on the six-stage double: each world's last stage clears into
 # that world's boss, the next world's first stage follows, and the run ends won after
@@ -18,6 +19,8 @@ const Worlds := preload("res://src/core/worlds.gd")
 # finish step, so the test pins the flow's routing, not the beacon, which spine_run_test
 # covers.
 
+# Scenarios A and B are played here, C in the second file.
+const FILES := ["spine_worlds_test", "spine_three_worlds_test"]
 # Ticks a run may stay in one stage or one arena before it counts as stuck.
 const TICK_LIMIT := 9000
 
@@ -65,7 +68,7 @@ class ThreeWorldGame extends "res://src/game.gd":
 	func _chosen_table():
 		return ThreeWorld
 
-var _t := T.new("spine_worlds_test")
+var _t := T.new(Shares.suite(self))
 var _game
 var _boss
 var _built := true
@@ -91,6 +94,10 @@ func _initialize() -> void:
 	# The flow is pinned with a smash-per-frame fight, not the fight's length: the PHASE_MIN_SECONDS hold
 	# (waking.gd, mind.gd; tests/boss_phase_hold_test.gd) is multiplied out so each Warden falls inside the cap.
 	ChallengeDials.set_overrides({"waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0], "mind.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
+	if Shares.mine(self, FILES) == 0:
+		Shares.all_there(_t, FILES)
+	else:
+		_scenario = 2
 	_boot()
 
 
@@ -252,7 +259,10 @@ func _conclude() -> bool:
 	_t.eq("%s: in each arena the replay key is that world's last stage" % label, _replays, [3, 6] if _built else [3])
 	_game.free()
 	_scenario += 1
-	if _scenario == 1:
-		_built = false
+	if _scenario == 2:
+		_done = true
+		quit(_t.verdict())
+		return true
+	_built = false
 	_boot()
 	return false

@@ -6,6 +6,13 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const FightHand := preload("res://src/dev/fight_hand.gd")
+const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+# Without a graphics card one full picture takes about five seconds. So there the world is drawn smaller, with the
+# low graphics setting, and only some pictures are drawn; the film repeats the last one in between. --sharp draws all.
+const SOFT_SCALE := 0.5
+const SOFT_EVERY := 6
+const LaunchTake := preload("res://src/presentation/launch_take.gd")
+const OPENGL_NOTE := "OpenGL picture: good for shapes and places, not for brightness, colour, soft edges, contact shadows or a missing ground mark"
 const BUTTONS := {"LMB": MOUSE_BUTTON_LEFT, "RMB": MOUSE_BUTTON_RIGHT, "MMB": MOUSE_BUTTON_MIDDLE}
 
 var inbox: String
@@ -22,10 +29,17 @@ var _trace := PackedStringArray(["frame,x,y,z,vx,vy,vz,speed,grounded,hooked,on_
 var _events
 var _fight: FightHand
 var _ground := ""
+var _by_processor := false
+var _sharp := false
+var _note: Label
 
 
 func _ready() -> void:
 	SimClock.movie_input = true
+	_by_processor = "llvmpipe" in RenderingServer.get_video_adapter_name().to_lower()
+	_sharp = AppShell.has_flag("--sharp")
+	if _by_processor and not _sharp:
+		get_window().scaling_3d_scale = SOFT_SCALE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_physics_priority = -1000
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("in"))
@@ -43,6 +57,59 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	SimClock.movie_input = false
+	RenderingServer.render_loop_enabled = true
+
+
+func _process(_delta: float) -> void:
+	_note_on_picture()
+	if not _by_processor:
+		return
+	if not _sharp and GraphicsPreset.current != "low":
+		var _set := GraphicsPreset.apply("low")
+	# Smooth edges take four fifths of a park picture without a graphics card.
+	get_window().msaa_3d = Viewport.MSAA_DISABLED
+	RenderingServer.render_loop_enabled = _worth_drawing()
+
+
+# The last picture of an act is always a new one. Nobody looks before a yard has begun, before
+# --stage has reached its park or while a park is built behind its cover. The cover lifts only after it has seen some pictures.
+func _worth_drawing() -> bool:
+	if _waiting():
+		return false
+	var cover: LaunchTake = get_parent().get("launch_take")
+	if _begin_stage > 0:
+		return cover != null and cover.covering()
+	if _sharp or _left <= 1 or (cover != null and cover.covering()):
+		return true
+	return Engine.get_process_frames() % SOFT_EVERY == 0 and (cover == null or not cover.busy())
+
+
+# Some shaders still show less with OpenGL. Whoever gets only the picture has to know.
+func _park_by_opengl() -> bool:
+	var flow: Object = get_parent().get("flow")
+	return RenderingServer.get_rendering_device() == null and AppShell.flag_value("--yard=", "", true) == "" and flow != null and flow.call("in_play")
+
+
+func _note_on_picture() -> void:
+	if _note != null or not _park_by_opengl():
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 128
+	_note = Label.new()
+	_note.text = OPENGL_NOTE
+	_note.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_note.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_note.add_theme_font_size_override("font_size", 18)
+	_note.add_theme_constant_override("outline_size", 6)
+	_note.add_theme_color_override("font_outline_color", Color.BLACK)
+	layer.add_child(_note)
+	add_child(layer)
+
+
+func _waiting() -> bool:
+	return get_parent().has_meta(&"intro_hold") or get_parent().has_meta(&"yard_wait")
 
 
 # Block the main loop before the first physics tick of the next movie frame.
@@ -54,7 +121,7 @@ func _physics_process(_delta: float) -> void:
 		flow.enter_stage(_begin_stage, Vector3.ZERO, false)
 		_begin_stage = 0
 	_watch_fight()
-	if get_parent().has_meta(&"intro_hold") or get_parent().has_meta(&"yard_wait") or Engine.get_process_frames() == _frame:
+	if _waiting() or Engine.get_process_frames() == _frame:
 		return
 	_frame = Engine.get_process_frames()
 	var game = get_parent()
@@ -177,6 +244,10 @@ func _receive() -> bool:
 		var run: RunState = get_parent().get("run")
 		response["state"] += ", health %d of %d" % [roundi(run.hp), roundi(run.max_hp)]
 		response["play"] = _read()
+	if _begin_stage > 0:
+		response["note"] = "Not in park %d yet: use wait 4 again." % _begin_stage
+	elif _park_by_opengl():
+		response["note"] = OPENGL_NOTE
 	_heard.clear()
 	SafeStore.write_atomic(_reply, JSON.stringify(response))
 	var dir := inbox.path_join("in")

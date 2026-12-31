@@ -4,9 +4,21 @@ extends SceneTree
 # An item that adds a share of a blow adds that share: once, whatever the build's weapon damage, its curses or
 # the ball's weight. A blow already carries its modifiers, and a ram announces its speed, not its damage.
 
+# A power hit that a timed shot loads is wound by the clock, and lands with the hit after the shot, ram or bolt.
+# PLANT --plant-by-itself -> [a wound power hit waits for a timed shot]
+# PLANT --plant-one-mark -> [a hit that another part loaded leaves the wound one waiting]
+# PLANT --plant-any-charge -> [half a charge does not load it]
+# PLANT --plant-left-behind -> [the ring goes along with the ball]
+
+const Effects := preload("res://src/combat/effects.gd")
 const T := preload("res://tests/support/t.gd")
 const Measurement := preload("res://tools/pattern_dps.gd")
 const Triggers := preload("res://src/build/triggers.gd")
+const Build := preload("res://src/build/build.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const ItemEffects := preload("res://src/build/item_effects.gd")
+const BuffLedger := preload("res://src/core/buff_ledger.gd")
+const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const MakerBonuses := preload("res://src/build/maker_bonuses.gd")
 const Parts := preload("res://src/build/parts.gd")
 
@@ -57,6 +69,7 @@ func _physics_process(_delta: float) -> bool:
 	for mass in [0.0, 1350.0]:
 		_game.run.mass = mass
 		_near("armed ram at heft %.1f" % _game.run.heft(), _armed([], "ram"), 0.6)
+	_timed_power()
 	_game.free()
 	quit(_t.verdict())
 	return true
@@ -64,6 +77,86 @@ func _physics_process(_delta: float) -> bool:
 
 func _near(label: String, share: float, wanted: float) -> void:
 	_t.check(label, absf(share - wanted) < 0.001, "added %.3f of the blow, wanted %.3f" % [share, wanted])
+
+
+func _timed_power() -> void:
+	var half := {"kind": WeaponDriver.SHOT_CHARGED, "charge": 1.0 if T.plant_active("--plant-any-charge") else 0.5}
+	var full := {"kind": WeaponDriver.SHOT_CHARGED, "charge": 1.0}
+	var given := {"kind": WeaponDriver.SHOT_CHARGED, "charge": 1.0, "instant_charge": true}
+	var snap := {"kind": WeaponDriver.SHOT_SNAP}
+	_near("a wound power hit waits for a timed shot", _power({}, "ram"), 0.0)
+	_near("half a charge does not load it", _power(half, "ram"), 0.0)
+	_near("a charge that a part gives does not load it", _power(given, "ram"), 0.0)
+	_near("a full charge loads the next ram", _power(full, "ram"), 1.0)
+	_near("a timed shot loads the next ram", _power(snap, "ram"), 1.0)
+	_near("a timed shot loads the next bolt", _power(snap, "weapon"), 1.0)
+	_two_parts()
+	_ring_rides()
+	_near("a timed shot before the clock has wound it loads nothing", _power(snap, "ram", 3.0), 0.0)
+
+
+# Overpressure loads its own hit after 8 s. It lands first; the wound one still shows, and still waits for its shot.
+func _two_parts() -> void:
+	var target := _target(["sunforged_core", "overpressure"]) as StillMachine
+	var build: Build = _game.build
+	var combat: Combat = _game.combat
+	var effects: ItemEffects = build.effects
+	var ledger: BuffLedger = _game.ctx.buffs
+	for _i in int(8.2 / Measurement.DT):
+		build._physics_process(Measurement.DT)
+	combat.strike(target, "ram", RAM_MPS)
+	for _i in SETTLE_TICKS:
+		build._physics_process(Measurement.DT)
+	if T.plant_active("--plant-one-mark"):
+		ledger.clear()
+	var shown: Array = ledger.active_rows(8).map(func(row: Dictionary) -> String: return row["id"])
+	var _waits := _t.check("a hit that another part loaded leaves the wound one waiting",
+		"item_wound_hit" in shown and not "item_armed_hit" in shown, str(shown))
+	var _loads := _t.check("and a timed shot still loads it", combat.note_shots([{"kind": WeaponDriver.SHOT_SNAP}]) and effects.has_armed_hit(), "")
+	target.free()
+
+
+# The ring that says it is loaded stays round a ball at speed.
+func _ring_rides() -> void:
+	var place: Array[Vector3] = [Vector3.ZERO]
+	var drawn := Effects.new()
+	drawn.setup()
+	# A view of its own, without a camera that could cut the line off.
+	var view := SubViewport.new()
+	root.add_child(view)
+	view.add_child(drawn)
+	drawn.watch_ball(func() -> Vector3: return place[0])
+	if T.plant_active("--plant-left-behind"):
+		drawn.ring(place[0], 2.4, Color.WHITE)
+	else:
+		drawn.ball_ring(2.4, Color.WHITE)
+	drawn._process(0.03)
+	place[0] = Vector3(0.0, 0.0, 20.0)
+	drawn._process(0.03)
+	var lines := drawn.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var box := lines.mesh.get_aabb()
+	var _rides := _t.check("the ring goes along with the ball", box.size.x > 4.0 and box.get_center().distance_to(place[0]) < 1.0, str(box))
+	view.free()
+
+
+# The share the power part adds to the blow after `shot`. No shot: the clock alone.
+func _power(shot: Dictionary, kind: String, wait_s := 6.1) -> float:
+	var target := _target(["sunforged_core"]) as StillMachine
+	var build: Build = _game.build
+	var combat: Combat = _game.combat
+	var effects: ItemEffects = build.effects
+	for _i in int(wait_s / Measurement.DT):
+		build._physics_process(Measurement.DT)
+	if T.plant_active("--plant-by-itself"):
+		var _loaded := effects.timed_shot()
+	if not shot.is_empty():
+		var _timed := combat.note_shots([shot])
+	var before: float = target.hp
+	if kind == "ram":
+		combat.strike(target, "ram", RAM_MPS)
+	else:
+		combat.strike(target, "runner", _shot(), "", "weapon")
+	return _share(target, before)
 
 
 func _target(held: Array) -> Node3D:

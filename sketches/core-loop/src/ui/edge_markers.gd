@@ -20,6 +20,7 @@ const Interactables := preload("res://src/world/interactables.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 
 
 const SIDE_INSET := 0.035
@@ -88,6 +89,15 @@ const BEHIND := 0.1
 const LAMP_NEAR := 30.0
 const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
+# With the goal behind the player the lamp hangs under the ball and what is bolted to it, this far off, and not on it.
+# How fast it comes up again, so that it does not shake with the ball, and how near the edge it goes.
+const BALL_RIM := 1.32
+const UNDER_AIR := 6.0
+const UNDER_BACK_PX_S := 90.0
+const UNDER_EDGE := 8.0
+# Danger has the first right to that room. The lamp leaves it at the first of these paces and comes back at the second.
+const UNDER_AWAY_PX_S := 900.0
+const UNDER_AGAIN_PX_S := 500.0
 # The picture of the goal line's arch, dark on the lamp's glass while the lamp is a gate's.
 const GLYPH_PX := 17.0
 # Clear of the arch and what stands on top of it, and the middle of its opening.
@@ -217,6 +227,10 @@ var _gate_at := Vector3.INF
 # How far its lamp hangs aside of its place over the arch now, INF while there is none, and on which side it last made way.
 var _aside := Vector2.INF
 var _aside_way := 1.0
+var _under := 0.0
+# While it makes way for danger, and until it is down again, it goes no farther under the ball than this.
+var _under_most := INF
+var _under_made_way := false
 var _at_gate := false
 var _foe_away := false
 var _clock_s := 0.0
@@ -1059,10 +1073,10 @@ static func _point_of(open: bool) -> float:
 	return OPEN_POINT if open else HEAD_POINT
 
 
-# The blow a boss has marked on the floor, while that mark is out of the picture. It comes at the
+# The blow a boss or a Warden has marked on the floor, while that mark is out of the picture. It comes at the
 # border and goes only well inside it, like the machine's own head.
 func _blow_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
-	var boss = game.ctx.boss if game.flow.state_name() == "boss" else null
+	var boss = game.ctx.boss if game.flow.state_name() == "boss" else game.flow.warden
 	var coming: Dictionary = boss.coming_blow() if is_instance_valid(boss) and boss.has_method("coming_blow") else {}
 	if coming.is_empty():
 		_blow_away = false
@@ -1643,6 +1657,7 @@ func _process(delta: float) -> void:
 	_markers_accum = 0.0
 	note_pockets(get_viewport_rect().size)
 	var now := glided(markers(get_viewport_rect().size), get_viewport_rect().size, delta)
+	_hang_under_ball(now, get_viewport_rect().size, delta)
 	if make_room.is_valid():
 		now = make_room.call(now, delta)
 	var breathing := false
@@ -1655,6 +1670,72 @@ func _process(delta: float) -> void:
 		_breath_bucket = breath_bucket
 		_shown = now
 		queue_redraw()
+
+
+func _hang_under_ball(marks: Array[Dictionary], picture: Vector2, delta: float) -> void:
+	var cam := _projection_camera()
+	var player: PlayerBall = game.player
+	var ball := player.shown_position()
+	if cam == null or cam.is_position_behind(ball):
+		_under = 0.0
+		return
+	var middle := cam.unproject_position(ball)
+	var rim := middle.distance_to(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS * BALL_RIM)) + UNDER_AIR
+	hang_under(marks, middle, rim, picture, delta)
+
+
+# After the glide, because a lamp on its way along the edge meets the ball too. Danger keeps its room.
+func hang_under(marks: Array[Dictionary], middle: Vector2, rim: float, picture: Vector2, delta: float) -> void:
+	var danger: Array[Rect2] = []
+	if danger_rooms.is_valid():
+		danger = danger_rooms.call()
+	var was := _under
+	var least := maxf(0.0, was - UNDER_BACK_PX_S * delta)
+	var hangs := false
+	_under = 0.0
+	for mark in marks:
+		if not mark.has("at") or mark.has("head"):
+			continue
+		var tip: Vector2 = mark.at
+		# Beside the ball it keeps its own place on the edge.
+		var beside := clampf(2.0 - absf(lamp_box(tip, mark.dir, mark.scale).get_center().x - middle.x) / rim, 0.0, 1.0)
+		var want := maxf(under_ball(middle, rim, tip, mark.dir, mark.scale), least * beside)
+		if want == 0.0:
+			continue
+		hangs = true
+		var spot := _hung_at(tip, want, picture)
+		var low := lamp_box(spot, mark.dir, mark.scale).expand(spot)
+		var gap := ARROW_HOLD if _under_made_way else 0.0
+		_under_made_way = danger.any(func(room: Rect2) -> bool: return room.grow(gap).intersects(low))
+		if _under_made_way:
+			_under_most = maxf(0.0, minf(_under_most, was) - UNDER_AWAY_PX_S * delta)
+		elif _under_most < want:
+			_under_most += UNDER_AGAIN_PX_S * delta
+		else:
+			_under_most = INF
+		_under = minf(want, _under_most)
+		mark.at = _hung_at(tip, _under, picture)
+	if not hangs:
+		_under_made_way = false
+		_under_most = INF
+
+
+static func _hung_at(tip: Vector2, under: float, picture: Vector2) -> Vector2:
+	return tip + Vector2(0.0, minf(roundf(under), maxf(0.0, picture.y - UNDER_EDGE - tip.y)))
+
+
+static func lamp_box(tip: Vector2, dir: Vector2, scaled: float) -> Rect2:
+	var hung := HUNG_SIZE * scaled
+	return Rect2(tip - dir * LAMP_POINT * scaled - hung * 0.5, hung)
+
+
+# How far down the lamp of this arrow has to go to be clear of the ball. It follows the round of the ball, so it never jumps.
+static func under_ball(middle: Vector2, rim: float, tip: Vector2, dir: Vector2, scaled: float) -> float:
+	var box := lamp_box(tip, dir, scaled)
+	var off := clampf(middle.x, box.position.x, box.end.x) - middle.x
+	if box.get_center().y <= middle.y or absf(off) >= rim:
+		return 0.0
+	return maxf(0.0, middle.y + sqrt(rim * rim - off * off) - box.position.y)
 
 
 # The marks of the last drawn frame.

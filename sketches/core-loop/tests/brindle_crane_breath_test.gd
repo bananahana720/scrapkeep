@@ -1,13 +1,17 @@
+# guards: src/boss/boss.gd _aim_crane
 extends SceneTree
 # Two bars never crowd one ball. From the moment the first lane is clear it has a second and a half until the
 # other bar strikes, with that bar's mark on the floor. That holds from his opening pair on.
 # PLANT --plant-short-breath -> [90 Hz the other bar strikes a breath after the lane is clear, not sooner]
+# Its field has broad dark bars, so it shows without colour as well.
+# PLANT --plant-plain-field -> [90 Hz its field has broad dark bars, before and while the arm runs]
 # PLANT --plant-late-mark -> [90 Hz its mark lies on the floor for its whole warning]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const T := preload("res://tests/support/t.gd")
 const BREATH := 1.5
 const WATCH_S := 70.0
@@ -49,6 +53,8 @@ func _watch(hz: int) -> void:
 	var known := {}
 	var gaps := []
 	var marks := []
+	var barred := 0
+	var plain := 0
 	for i in roundi(WATCH_S * hz):
 		var now := i * dt
 		_game.run.heal(1000.0)
@@ -56,6 +62,13 @@ func _watch(hz: int) -> void:
 		for h in boss.active_hazards():
 			if not h.attack_id.begins_with("crane"):
 				continue
+			if _planted(hz, "--plant-plain-field"):
+				h.hatched = false
+			@warning_ignore("unsafe_method_access", "unsafe_call_argument")
+			if GroundLight.kind_of(h.descriptor()) == GroundLight.HATCH:
+				barred += 1
+			else:
+				plain += 1
 			var id: int = h.get_instance_id()
 			if not known.has(id):
 				known[id] = {"shown": now, "struck": -1.0, "h": h}
@@ -71,5 +84,6 @@ func _watch(hz: int) -> void:
 				clear_at = now
 	_t.check("%d Hz the other bar strikes a breath after the lane is clear, not sooner" % hz,
 		gaps.size() >= 3 and gaps.all(func(s): return s >= BREATH - 1.5 * dt), "%s" % [gaps.map(func(s): return snappedf(s, 0.01))])
+	var _bars := _t.check("%d Hz its field has broad dark bars, before and while the arm runs" % hz, barred > hz and plain == 0, "%d ticks with, %d without" % [barred, plain])
 	_t.check("%d Hz its mark lies on the floor for its whole warning" % hz,
 		marks.size() >= 4 and marks.all(func(s): return s >= Rules.CRANE_WARN - 1.5 * dt), "%s" % [marks.map(func(s): return snappedf(s, 0.01))])
