@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/boss/boss.gd _step_hazards _commit_slag
+# guards: src/boss/hazard.gd descriptor
 
 # PLANT --plant-outside-lamp -> [90 Hz one lamp behind the doors follows the throat and goes dark on closure]
 # PLANT --plant-sagging-winch -> [60 Hz the loaded winch and jib rise together above the roof]

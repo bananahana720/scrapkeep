@@ -1,5 +1,6 @@
 # smoke: solo timeout=300s
 extends SceneTree
+# guards: src/boss/waking_floors.gd _idles _climb _no_ride
 
 # The Overtime shift says that Wardens wake early. In every park a player gets, a ball that rolls up to the Warden
 # wakes it from clearly farther off with the shift than without, with the yard's crew still waiting, and the ball

@@ -1,5 +1,7 @@
 # smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
 extends "res://tests/support/stay_rig.gd"
+# guards: src/world/stay_place.gd _on_warden_down _on_leaving setup
+# guards: src/build/build.gd overtime_paid
 
 # Stay or go (src/world/stay_place.gd) in the two parks that have a row. A fast ball through the thing raises one
 # step and a slow one none; staying on it is one hit; the Warden fight shuts it; each step sends the row's machines

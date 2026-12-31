@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/park/park_schema.gd _stay_row validate
+# guards: src/core/park_events.gd answers
 
 # A row that is off stays in its park. The director never picks it by itself, by clock, by Warden
 # phase or by activity, and trigger_event starts it only if the table gives it to a hand. An off or empty opening leaves the park's pace

@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60 timeout=2400s (the parks with a dear piece, about 350 s each and as long again for a river; --park=N runs one park, --courses=free or river one kind of course; roll-on seconds are counted in physics ticks)
 # PLANT --plant-for-sale-at-once
+# PLANT --plant-key-swapped
 extends SceneTree
 
 # The dear piece hangs with the free gates while the ball still flies on from the win. In each park with one, the
@@ -8,9 +9,10 @@ extends SceneTree
 # Warden's lift with no hand on the stick. It flies on for as long as the break takes to hang the piece, then
 # 1.5 s more, and must not buy it. One kind also runs at 90 and 120 Hz. In a park whose break sends the ball down a
 # river, the same courses run again with the Warden breaking for real each time, so the river carries the ball as it
-# carries a player's. Rows count per kind of course, with the nearest pass. Then a ball that comes for the piece once
-# it is for sale buys it at its first hit. Last, a ball that rolls right under the piece as it hangs, at the speed the
-# Dam's course once bought it at, neither buys it nor slows.
+# carries a player's. Rows count per kind of course, with the nearest pass. A piece with a price is bought with the use
+# key, so these balls press it all the time they are near the piece. Then a ball comes for the piece once it is for
+# sale: rolling through it costs nothing, and the key pressed at its first hit buys it. Last, a ball that rolls right under the piece as it hangs, at the speed the
+# Dam's course once bought it at, neither buys it with the key nor slows.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -108,8 +110,9 @@ func _park(stage: int) -> void:
 	for hz in RATES:
 		Engine.physics_ticks_per_second = hz
 		var held: Array = _game.run.parts.duplicate()
-		await _on_purpose("%s at %d Hz" % [name, hz], stage, home)
-		_give_back(held)
+		for key: bool in [false, true]:
+			await _on_purpose("%s at %d Hz" % [name, hz], stage, home, key)
+			_give_back(held)
 		await _passing("%s at %d Hz" % [name, hz], stage, home)
 		_give_back(held)
 	Engine.physics_ticks_per_second = RATES[0]
@@ -148,8 +151,9 @@ func _count(stage: int, name: String, home: Vector3, hang_s: float, river: bool)
 	Engine.physics_ticks_per_second = RATES[0]
 
 
-# Once the piece is for sale, a ball rolling straight at it at 15 m/s buys it the first time it comes within reach.
-func _on_purpose(name: String, stage: int, home: Vector3) -> void:
+# Once the piece is for sale, a ball rolls straight at it at 15 m/s. One press of the use key the first time it comes
+# within reach buys it; without the key it rolls through and keeps its cogs.
+func _on_purpose(name: String, stage: int, home: Vector3, key: bool) -> void:
 	await _enter(stage)
 	_build.racks.clear()
 	_build.gates.close()
@@ -173,18 +177,33 @@ func _on_purpose(name: String, stage: int, home: Vector3) -> void:
 			"still %.2f s to wait" % rack.hooks[0].wait):
 		return
 	_place_ball(start, facing * PURPOSE_SPEED, {"move": Vector2(0.0, 1.0)})
+	var purse: int = _game.run.cogs
+	var presses := key != T.plant_active("--plant-key-swapped")
 	var first := -1
 	var paid := -1
+	var told := ""
 	for i in roundi(PURPOSE_S * hz):
 		await physics_frame
 		var ball: Vector3 = _game.player.shown_position()
 		if first < 0 and (rack.purchases > 0 or ball.distance_to(rack.hooks[0].at()) <= Tuning.RADIUS + HookRacks.PART_REACH):
 			first = i
+			if presses:
+				_source.press["mount_pressed"] = true
 		if rack.purchases > 0:
 			paid = i
 			break
-	_t.check("%s: a ball that comes for the piece once it is for sale buys it at the first hit" % name, paid >= 0 and paid <= first + 1,
-		"came within reach at tick %d, bought at tick %d" % [first, paid])
+		if first >= 0 and i == first + 1:
+			@warning_ignore("unsafe_method_access")
+			told = "the key is on %s, taken by something else %s, open %s, state %s, %d cogs, ball %s, piece %s" % [_build.racks.on_the_key().get("id"),
+				_build.racks.key_busy, rack.hooks[0].open, _game.flow.state_name(), _game.run.cogs, ball, rack.hooks[0].at()]
+	if not key:
+		@warning_ignore("return_value_discarded")
+		_t.check("%s: a ball that rolls through the piece without the key pays nothing" % name, first >= 0 and paid < 0 and _game.run.cogs >= purse,
+			"came within reach at tick %d, bought at tick %d" % [first, paid])
+		return
+	@warning_ignore("return_value_discarded")
+	_t.check("%s: a ball that comes for the piece once it is for sale buys it with the key at the first hit" % name, paid >= 0 and paid <= first + 1,
+		"came within reach at tick %d, bought at tick %d; a tick after the press: %s" % [first, paid, told])
 
 
 # The piece still waits, high, when it has just hung: a ball that rolls through its place then goes under it untouched.
@@ -211,6 +230,9 @@ func _passing(name: String, stage: int, home: Vector3) -> void:
 	var before := -1.0
 	var after := -1.0
 	for i in roundi(ROLL_ON_S * Engine.physics_ticks_per_second):
+		# Pressed until it is past the place. A second later the piece is for sale, also to a ball that still rolls near.
+		if after < 0.0:
+			_press_near(rack)
 		await physics_frame
 		if not is_instance_valid(rack) or rack.purchases > 0:
 			break
@@ -294,6 +316,7 @@ func _fly_on(label: String, home: Vector3, heading: Vector3, speed: float, kind:
 	for i in roundi(ROLL_ON_S * hz):
 		var was: float = _game.player.planar_velocity().length()
 		var at: Vector3 = rack.hooks[0].at()
+		_press_near(rack)
 		await physics_frame
 		if not is_instance_valid(rack):
 			break
@@ -329,6 +352,13 @@ func _give_back(held: Array) -> void:
 	for id in _game.run.parts.duplicate():
 		if not held.has(id):
 			_game.run.remove_part(id)
+
+
+# The use key, as long as the ball is where the key could buy the piece. Farther off it would do something else.
+func _press_near(rack: Variant) -> void:
+	@warning_ignore("unsafe_method_access")
+	if _flat(rack.hooks[0].at(), _game.player.shown_position()) <= HookRacks.BUY_KEEP_M:
+		_source.press["mount_pressed"] = true
 
 
 func _rise() -> void:

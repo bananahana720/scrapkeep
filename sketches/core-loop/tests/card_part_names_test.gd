@@ -1,5 +1,8 @@
 # smoke: fixed-fps=60
 extends SceneTree
+# guards: src/ui/screen_busy.gd fighting
+# guards: src/ui/hud.gd _name_next _step_cards _physics_process _trim_waiting_names
+# guards: src/presentation/flourish_player.gd _has_card
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

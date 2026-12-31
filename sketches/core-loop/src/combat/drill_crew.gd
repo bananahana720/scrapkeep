@@ -336,21 +336,29 @@ func on_struck(kind_hit: String, _part: String, result: Dictionary) -> void:
 	if _gait != null:
 		_gait.flinch(_react_direction, 0.85)
 	if result.get("full", false) and plates > 0:
-		plates -= 1
-		plates_popped += 1
+		var _shed := shed_plate()
 		_absorb = true
-		if _plate != null:
-			_plate.visible = false
-		elif machine != null:
-			# The plate is gone for good. Nobody picks up the loose piece.
-			var loose: Node3D = machine.take_off("Part_Shield")
-			if loose != null:
-				loose.free()
 	if kind_hit == "slam" and phase == Phase.WARN:
 		stopped += 1
 		if fleet != null:
 			fleet.discover("bore_breach", _real_ball())
 		_end()
+
+
+# Torn off by the flail on the line, or popped by a full hit.
+func shed_plate() -> bool:
+	if plates <= 0:
+		return false
+	plates -= 1
+	plates_popped += 1
+	if _plate != null:
+		_plate.visible = false
+	elif machine != null:
+		# The plate is gone for good. Nobody picks up the loose piece.
+		var loose: Node3D = machine.take_off("Part_Shield")
+		if loose != null:
+			loose.free()
+	return true
 
 
 # The popped plate took that hit whole: the body is untouched this once.

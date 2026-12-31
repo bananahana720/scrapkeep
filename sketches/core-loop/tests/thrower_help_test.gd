@@ -4,7 +4,8 @@ extends SceneTree
 # The storm lights one dark thrower for a ball that found no bolt. In the whole game, at 60, 90 and 120 Hz: a ball that
 # goes back and rests in the mouth of another dark thrower is warned for a second and thrown from there, in the middle and
 # near the ring. One that rolls through, turns on the spot or rolls off in the warning is left alone, also when the help
-# falls due just then. `-- hz=90` runs one clock alone.
+# falls due just then. One that has fallen back and rolls to and fro across a dark thrower gets the help there, lit while
+# the ball is outside, and is thrown the next time it rolls in; a short visit moves nothing. `-- hz=90` runs one clock alone.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -22,6 +23,8 @@ const SPARE_S := 0.5
 const TURNS_MPS: Array[float] = [3.0, 9.0, 15.0]
 const TURN_M := 6.0
 const TURNS_FOR_S := 5.0
+const SWING_M := 40.0
+const SWING_S := 8.0
 
 var _t := T.new("thrower_help_test")
 var _game
@@ -60,6 +63,8 @@ func _run() -> void:
 			await _turns(hz, speed, false)
 		await _turns(hz, TURNS_MPS[0], true)
 		await _rolls_off(hz)
+		await _swings_across(hz)
+		await _looks_in(hz)
 		await _storm_ends(hz)
 		await _is_round_the_ball(hz)
 		await _has_its_own_voice(hz)
@@ -122,6 +127,39 @@ func _rolls_through(hz: int) -> void:
 	for i in ticks:
 		await _put(here.mouth + here.aim * lerpf(-9.0, 9.0, float(i) / ticks), pace)
 	_left_alone("%d Hz, rolls through" % hz, NEXT)
+
+
+func _swings_across(hz: int) -> void:
+	var here: Dictionary = await _help_is_ahead()
+	@warning_ignore("unsafe_method_access")
+	var side: Vector3 = here.aim.cross(Vector3.UP)
+	var ticks := 0
+	var lit_at := -1.0
+	while _thrown.is_empty() and ticks < SWING_S * 3.0 * hz:
+		var turn := TAU * ticks / (SWING_S * hz)
+		await _put(here.mouth + side * SWING_M * cos(turn), side * -SWING_M * TAU / SWING_S * sin(turn))
+		ticks += 1
+		@warning_ignore("unsafe_method_access")
+		if lit_at < 0.0 and _field.carry.rescued() == HERE:
+			lit_at = SWING_M * absf(cos(turn))
+	@warning_ignore("return_value_discarded")
+	_t.eq("%d Hz, rolls to and fro: the thrower it crosses throws it" % hz, _thrown, [HERE] as Array[String])
+	@warning_ignore("return_value_discarded")
+	_t.check("%d Hz, rolls to and fro: lit while the ball is outside" % hz, lit_at > here.spec.radius, "%.1f m" % lit_at)
+
+
+# Outside the mouth, but not for long enough.
+func _looks_in(hz: int) -> void:
+	var here: Dictionary = await _help_is_ahead()
+	@warning_ignore("unsafe_method_access")
+	var side: Vector3 = here.aim.cross(Vector3.UP)
+	for i in int((Contraptions.FELL_BACK_S - SPARE_S) * hz):
+		await _put(here.mouth + side * SWING_M)
+	for i in int(SPARE_S * hz):
+		await _put(here.mouth + here.aim * 50.0)
+	for i in int(SPARE_S * 2.0 * hz):
+		await _put(here.mouth + side * SWING_M)
+	_left_alone("%d Hz, looks in for a moment" % hz, NEXT)
 
 
 # `due`: the first help falls due while the ball turns, so none lies anywhere yet.

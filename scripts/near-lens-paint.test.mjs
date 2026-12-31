@@ -10,7 +10,7 @@ const grain = (files, resources = {}) =>
   });
 const places = (found) => found.map(({ rule, rel, line }) => `${rule} ${rel}:${line}`);
 
-test("L74 finds a paint that thins with grain, in a script, a shader and a resource", () => {
+test("L76 finds a paint that thins with grain, in a script, a shader and a resource", () => {
   const found = grain(
     {
       "src/world/basket.gd":
@@ -26,18 +26,18 @@ test("L74 finds a paint that thins with grain, in a script, a shader and a resou
     },
   );
   assert.deepEqual(places(found), [
-    "L74 src/world/basket.gd:2",
-    "L74 src/world/number.gd:2",
-    "L74 src/ui/label.gd:2",
-    "L74 assets/shaders/net.gdshader:2",
-    "L74 assets/models/net.tres:2",
-    "L74 src/ui/card.tscn:2",
+    "L76 src/world/basket.gd:2",
+    "L76 src/world/number.gd:2",
+    "L76 src/ui/label.gd:2",
+    "L76 assets/shaders/net.gdshader:2",
+    "L76 assets/models/net.tres:2",
+    "L76 src/ui/card.tscn:2",
   ]);
   assert.ok(found.every((item) => item.unconditional));
   assert.match(found[0].message, /random grain.*HoopFade/);
 });
 
-test("L74 leaves smooth paints, remarks, tests, tools and the list of shipped paints alone", () => {
+test("L76 leaves smooth paints, remarks, tests, tools and the list of shipped paints alone", () => {
   const found = grain(
     {
       "src/world/a.gd":
@@ -69,28 +69,28 @@ const order = (changed = {}) => {
   return lintLensOrder({ files: Object.keys(files), read: (rel) => files[rel] });
 };
 
-test("L75 passes what looks after the lens has its place, by itself or through its parent", () => {
+test("L77 passes what looks after the lens has its place, by itself or through its parent", () => {
   assert.deepEqual(order(), []);
 });
 
-test("L75 finds whoever looks before the lens has its place", () => {
+test("L77 finds whoever looks before the lens has its place", () => {
   const early = game["src/world/hoop.gd"].replace(
     "process_priority = LensWatch.AFTER_LENS",
     "pass # process_priority = LensWatch.AFTER_LENS",
   );
   const found = order({ "src/world/hoop.gd": early });
-  assert.deepEqual(places(found), ["L75 src/world/hoop.gd:5", "L75 src/world/lamp.gd:3"]);
+  assert.deepEqual(places(found), ["L77 src/world/hoop.gd:5", "L77 src/world/lamp.gd:3"]);
   assert.match(found[0].message, /stays solid/);
 });
 
-test("L75 reads both numbers, and says so when it cannot", () => {
+test("L77 reads both numbers, and says so when it cannot", () => {
   const low = "extends Node\nconst AFTER_LENS := 90\n";
   assert.deepEqual(places(order({ "src/world/lens_watch.gd": low })), [
-    "L75 src/world/lens_watch.gd:2",
+    "L77 src/world/lens_watch.gd:2",
   ]);
   const later = "func setup():\n\tprocess_priority = 100\n";
   assert.deepEqual(places(order({ "src/presentation/presentation.gd": later })), [
-    "L75 src/world/lens_watch.gd:2",
+    "L77 src/world/lens_watch.gd:2",
   ]);
   assert.deepEqual(
     places(
@@ -99,6 +99,6 @@ test("L75 reads both numbers, and says so when it cannot", () => {
         "src/presentation/presentation.gd": "func setup():\n\tpass\n",
       }),
     ),
-    ["L75 src/presentation/presentation.gd:1", "L75 src/world/lens_watch.gd:1"],
+    ["L77 src/presentation/presentation.gd:1", "L77 src/world/lens_watch.gd:1"],
   );
 });

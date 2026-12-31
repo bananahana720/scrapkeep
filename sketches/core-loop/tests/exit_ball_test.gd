@@ -1,5 +1,7 @@
 # smoke: solo timeout=240s fixed-fps=15
 extends SceneTree
+# guards: src/world/park/dam_ride.gd _give step current
+# guards: src/build/build.gd _on_gate_chosen _on_stage_content_cleared
 # The way out of a park with a river, with the arches that really stand there. Whatever a player does with the stick,
 # the ball gets a card and leaves the park: through an arch, or past them, where the water takes it with the nearest
 # arch's card. It never loses speed there, one that steers back still chooses, and before the Warden is beaten the

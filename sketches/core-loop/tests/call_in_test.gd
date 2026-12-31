@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/moss_bubble.gd _tick_call _on_run_started open_for_line
 # smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")

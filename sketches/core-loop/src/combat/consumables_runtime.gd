@@ -138,7 +138,6 @@ func step(delta: float, enemies: Array) -> void:
 		if not is_instance_valid(d):
 			continue
 		if d.step(delta, ball_pos, ctx.run):
-			Consumables.try_clone_pickup(ctx, combat, "consumable", d.consumable_id, ball_pos)
 			d.remove_from_group(Consumables.DROP_GROUP)
 			d.queue_free()
 			continue
@@ -197,7 +196,9 @@ func _step_pocket_key(delta: float) -> void:
 	if _item_press_s == 0.0:
 		_item_for_lunch = lunch.asks()
 	var had := SecondLunch.eaten(ctx.run)
-	lunch.step(delta, down, not ctx.player.in_set_piece())
+	# The hot shell's sign takes the lunch's place on the screen: its time waits, and a press does not eat unseen.
+	@warning_ignore("unsafe_method_access")
+	lunch.step(delta, down, not ctx.player.in_set_piece() and not ctx.player.wants_vent())
 	if not had and SecondLunch.eaten(ctx.run):
 		_item_ate = true
 	if not _item_tapped(delta, down, edge, ready):

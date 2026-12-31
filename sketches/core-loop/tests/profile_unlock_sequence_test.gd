@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/boss/boss.gd _step_furnace
+# guards: src/ui/screens.gd _on_flow_changed
+# guards: src/combat/boss_posture.gd judge
 
 const Secrets := preload("res://src/core/secrets.gd")
 const Game := preload("res://src/game.gd")

@@ -24,7 +24,7 @@ export function lintGrain({ files, read, resources }) {
   const report = (rel, lines) => {
     for (const line of lines)
       out.push({
-        rule: "L74",
+        rule: "L76",
         rel,
         line,
         message:
@@ -51,7 +51,7 @@ export function lintGrain({ files, read, resources }) {
 export function lintLensOrder({ files, read }) {
   const out = [];
   const report = (rel, line, message) =>
-    out.push({ rule: "L75", rel, line, message, unconditional: true });
+    out.push({ rule: "L77", rel, line, message, unconditional: true });
   const has = new Set(files);
   const textOf = (rel) => (has.has(rel) ? read(rel) : "");
   const lens = /^\tprocess_priority = (\d+)$/m.exec(textOf(PICTURE));
