@@ -61031,7 +61031,7 @@
   "tests/park_cue_late_test.gd: The method \"size()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 1,
   "tests/park_cue_late_test.gd: Variable \"voice\" has no static type.": 1,
   "tests/park_dam_fin_foot_probe_test.gd: \"for\" iterator variable \"name\" has no static type.": 1,
-  "tests/park_dam_fin_foot_probe_test.gd: The function \"check()\" returns a value that will be discarded if not used.": 5,
+  "tests/park_dam_fin_foot_probe_test.gd: The function \"check()\" returns a value that will be discarded if not used.": 4,
   "tests/park_dam_fin_foot_probe_test.gd: The function \"eq()\" returns a value that will be discarded if not used.": 1,
   "tests/park_dam_fin_foot_probe_test.gd: The method \"ball_position()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 2,
   "tests/park_dam_fin_foot_probe_test.gd: The method \"choose_class()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 1,
