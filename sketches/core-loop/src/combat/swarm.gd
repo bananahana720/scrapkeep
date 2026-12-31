@@ -94,7 +94,7 @@ func _hand_over() -> void:
 	if first == null or not AttackBudget.clocked_out(first):
 		return
 	for drone: Variant in alive():
-		if drone.lod_tier == drone.LodTier.NEAR and not AttackBudget.clocked_out(drone):
+		if drone.drawn_near() and not AttackBudget.clocked_out(drone):
 			AttackBudget.withdraw(first)
 			_spokesman = drone
 			return
@@ -160,7 +160,7 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 			if _rest <= 0.0 and to_ball.length() < STANDOFF * 1.8 and (t >= FORM_MAX or _in_slots()):
 				_hand_over()
 				var first = lead()
-				if first != null and first.lod_tier == first.LodTier.NEAR \
+				if first != null and first.drawn_near() \
 						and AttackBudget.ask_if_slow(first, LOCK_WARN + maxf(0.0, to_ball.length() - STANDOFF * 0.5) / DIVE_SPEED):
 					_lock(ball)
 		State.LOCKED:

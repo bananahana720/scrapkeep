@@ -189,8 +189,8 @@ func _run() -> void:
 			await physics_frame
 			crowd.step(dt, runners)
 			# From some 2 m before the wall on each takes its own steps, which this driver sees a tick later.
-			for i in near.size() if tick < int(hz * 0.6) else 0:
-				error = maxf(error, absf(near[i].position.x - start[i] - (tick + 1) * 3.0 * dt))
+			for i in near.size():
+				error = maxf(error, absf(near[i].position.x - start[i] - (tick + 1) * 3.0 * dt) - (3.0 * dt if tick >= int(hz * 0.6) else 0.0))
 			if tick == int(hz / 3):
 				t.check("every runner shows the active frost at %d Hz" % hz, near.all(func(runner): return runner.diegetic_status_active("frost")))
 		t.check("all frost clears at %d Hz" % hz, near.all(func(runner): return not runner.diegetic_status_active("frost")))
