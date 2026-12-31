@@ -225,6 +225,14 @@ static func _holds(trough: Trough, points: Array) -> bool:
 		return at.x > 0.0 and at.x < trough.line.total and absf(at.y) < trough.inside_half(at.x))
 
 
+# What a line of `points` lies on in this park: `floor` gives its point at x, z and lift, `surface` its name there.
+static func bed_of(points: Array, park: Dictionary, ground: Callable, surface: Callable) -> Dictionary:
+	var inside: Array = park.get("chute_rows", []).map(FlumeChute.trough_of).filter(_holds.bind(points))
+	if inside.is_empty():
+		return {"floor": ground, "surface": surface}
+	return {"floor": _in_trough.bind(inside[0]), "surface": func(_at: Vector3) -> String: return PLANKS}
+
+
 # The trough's floor or wall over x, z.
 static func _in_trough(x: float, z: float, lift: float, trough: Trough) -> Vector3:
 	var at := trough.line.locate(Vector3(x, 0.0, z))
@@ -370,6 +378,21 @@ static func _lay(root: Node3D, tile: Dictionary, ground: Callable, surface: Call
 		size = SINGLES[tile["tile"]]
 	# Halfway between the chord and the ground under it, so a hump or a dip stays inside the box.
 	return _project(root, kind, tile["tile"], world, Transform3D(Basis(up.cross(along), up, along), (centre + (back + front) * 0.5) * 0.5), size)
+
+
+# The player's own track, `aside` metres beside the line through `points` and in one glowing colour. Tile by tile from its
+# start, null where the ground takes no mark.
+static func own_track(root: Node3D, points: Array, aside: float, ink: Color, ground: Callable, surface: Callable, world: int) -> Array[Decal]:
+	var out: Array[Decal] = []
+	for tile in _run(way(points), true, true):
+		var over: Vector2 = (tile["to"] - tile["from"]).normalized().orthogonal() * aside
+		var mark := _lay(root, {"tile": RUNS[0], "from": tile["from"] + over, "to": tile["to"] + over}, ground, surface, world)
+		if mark != null:
+			mark.modulate = ink
+			mark.albedo_mix = 1.0
+			mark.texture_emission = mark.texture_albedo
+		out.append(mark)
+	return out
 
 
 # One mark for a wall that comes only while the game runs (stone_marks.gd). Whoever asks for it places it.

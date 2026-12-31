@@ -213,11 +213,12 @@ static func draw_paper(on: CanvasItem, box: Rect2) -> void:
 
 
 # `said` has `cogs` and `parts`, counts that went with the run, and `tools`, the pictures of what stayed.
-# Each row is its word, then its pieces. A piece is a picture, or ["cogs" or "parts", count].
+# Each row is its word, then its pieces. A piece is a picture, ["cogs" or "parts", count] or ["trail", how far, rank]:
+# `trail` has one of these a park (core/trail.gd).
 static func ledger_rows(said: Dictionary) -> Array:
 	var gone := ["cogs", "parts"].filter(func(what: String) -> bool: return int(said.get(what, 0)) > 0) \
 		.map(func(what: String) -> Array: return [what, int(said[what])])
-	return [["Gone", gone], ["Kept", said.get("tools", [])]].filter(func(row: Array) -> bool: return not row[1].is_empty())
+	return [["Gone", gone], ["Kept", said.get("tools", [])], ["Trail", said.get("trail", [])]].filter(func(row: Array) -> bool: return not row[1].is_empty())
 
 
 static func ledger_height(said: Dictionary) -> float:
@@ -236,11 +237,27 @@ static func draw_ledger(on: CanvasItem, at: Vector2, said: Dictionary) -> void:
 			if piece is Texture2D:
 				on.draw_texture_rect(piece, box, false, PENCIL)
 				continue
+			if piece[0] == "trail":
+				_draw_way(on, box.get_center(), piece[1], piece[2])
+				continue
 			_draw_metal(on, box.get_center(), piece[0] == "cogs")
 			var count := "-%d" % piece[1]
 			on.draw_string(hand, Vector2(x, middle + LEDGER_SIZE * 0.35), count, HORIZONTAL_ALIGNMENT_LEFT, -1, LEDGER_SIZE, PENCIL)
 			x += hand.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, LEDGER_SIZE).x + 18.0
 		at.y += LEDGER_ROW
+
+
+# A ring that closes as far as the ride got. Ridden to the end it is full, with a tick over it for each faster rank.
+static func _draw_way(on: CanvasItem, at: Vector2, far: float, rank: int) -> void:
+	var reach := LEDGER_ICON * 0.36
+	on.draw_arc(at, reach, 0.0, TAU, 24, PAPER_EDGE, 2.0, true)
+	if rank > 0:
+		on.draw_circle(at, reach, PENCIL, true, -1.0, true)
+	elif far > 0.0:
+		on.draw_arc(at, reach, -PI * 0.5, -PI * 0.5 + TAU * far, 24, PENCIL, 4.0, true)
+	for tick in rank - 1:
+		var x := at.x + (tick - (rank - 2) * 0.5) * 6.0
+		on.draw_line(Vector2(x, at.y - reach - 7.0), Vector2(x, at.y - reach - 2.0), PENCIL, 2.0)
 
 
 # A cog has teeth, a part is the nut that held it.
