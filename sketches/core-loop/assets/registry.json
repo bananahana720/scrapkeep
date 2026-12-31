@@ -56960,6 +56960,72 @@
    "exception_why": "One in the game, passed at a few metres; the moving parts are surfaces of their own."
   },
   {
+   "id": "great_mouth",
+   "path": "res://assets/models/world_four/great_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "the glazed brick that shuts a mouth 22 m wide, whole and in 22 lumps"
+   }
+  },
+  {
+   "id": "great_post",
+   "path": "res://assets/models/world_four/great_post.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "a stone post 24 m high in bronze bands, and the ten lumps it breaks into"
+   }
+  },
+  {
+   "id": "great_rim",
+   "path": "res://assets/models/world_four/great_rim.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "the arcade on the rim of the last bowl, in bays of 30 m: whole, with its arch broken, and a pier alone"
+   }
+  },
+  {
+   "id": "great_spout",
+   "path": "res://assets/models/world_four/great_spout.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "two leaning piers and the bronze trough of the water that fills the basin"
+   }
+  },
+  {
+   "id": "great_stack",
+   "path": "res://assets/models/world_four/great_stack.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "a brick chimney 62 m high in bronze hoops, with its flue down the slope"
+   }
+  },
+  {
+   "id": "great_vault",
+   "path": "res://assets/models/world_four/great_vault.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "a ribbed brick vault 160 m across, open on one side, with a round hole at its top"
+   }
+  },
+  {
    "id": "track_bell",
    "path": "res://assets/models/world_four/track_bell.glb",
    "class": "machine_parts",
@@ -75595,9 +75661,15 @@
   "grapple_tarn_head",
   "grapple_tarn_line",
   "grapple_tarn_mount",
+  "great_mouth",
+  "great_post",
+  "great_rim",
   "great_room_deck",
   "great_room_deck_detail1",
   "great_room_deck_detail2",
+  "great_spout",
+  "great_stack",
+  "great_vault",
   "gyro_jammer_clips",
   "half_pipe_concrete",
   "half_pipe_concrete_detail1",

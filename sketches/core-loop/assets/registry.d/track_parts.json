@@ -109,6 +109,72 @@
     "recipe": "tools/blender/track/build_track_parts.py",
     "note": "the points of a siding: post, turning hand, a link of the tongue, its mark, a lamp on a rod and a flame, each its own mesh"
    }
+  },
+  {
+   "id": "great_rim",
+   "path": "res://assets/models/world_four/great_rim.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "the arcade on the rim of the last bowl, in bays of 30 m: whole, with its arch broken, and a pier alone"
+   }
+  },
+  {
+   "id": "great_stack",
+   "path": "res://assets/models/world_four/great_stack.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "a brick chimney 62 m high in bronze hoops, with its flue down the slope"
+   }
+  },
+  {
+   "id": "great_spout",
+   "path": "res://assets/models/world_four/great_spout.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "two leaning piers and the bronze trough of the water that fills the basin"
+   }
+  },
+  {
+   "id": "great_post",
+   "path": "res://assets/models/world_four/great_post.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "a stone post 24 m high in bronze bands, and the ten lumps it breaks into"
+   }
+  },
+  {
+   "id": "great_vault",
+   "path": "res://assets/models/world_four/great_vault.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "a ribbed brick vault 160 m across, open on one side, with a round hole at its top"
+   }
+  },
+  {
+   "id": "great_mouth",
+   "path": "res://assets/models/world_four/great_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "res://src/presentation/great_place.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_great_place.py",
+    "note": "the glazed brick that shuts a mouth 22 m wide, whole and in 22 lumps"
+   }
   }
  ]
 }

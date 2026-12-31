@@ -28,6 +28,8 @@ const HOT := Vector3(1.5, 0.46, 0.07)
 const STRAW := Vector3(2.3, 1.78, 1.0)
 const EMBER := Vector3(0.3, 0.05, 0.01)
 const BLUE_LOOK := {"hot": Vector3(0.08, 0.30, 1.6), "straw": Vector3(0.75, 1.35, 2.4), "cool": Vector3(0.012, 0.018, 0.05), "low_fire": Vector3(0.25, 0.55, 1.8), "high_fire": Vector3(0.03, 0.08, 1.0)}
+# The bed of water too deep to see its salt.
+const DARK_BED := Color(0.08, 0.16, 0.22)
 
 
 # Coals. The flames are its child. With the height of the ground at x, z given it is a hearth built in it, fire on open ground without.
@@ -57,9 +59,12 @@ static func _row(r: Dictionary) -> Dictionary:
 
 
 # `still` is water that nothing stirs: it mirrors the night, and its white bed shows along the shore.
-static func pool(r: Dictionary, still := false) -> MeshInstance3D:
+static func pool(r: Dictionary, still := false, deep := false) -> MeshInstance3D:
 	var out := _bed(r, POOL)
-	(out.material_override as ShaderMaterial).set_shader_parameter("still", 1.0 if still else 0.0)
+	var look: ShaderMaterial = out.material_override
+	look.set_shader_parameter("still", 1.0 if still else 0.0)
+	if deep:
+		look.set_shader_parameter("white_bed", DARK_BED)
 	return out
 
 

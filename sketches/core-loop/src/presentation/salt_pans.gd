@@ -7,8 +7,10 @@ const GlassWare := preload("res://src/presentation/glass_ware.gd")
 const KIT := preload("res://assets/models/kilns/salt_pan.glb")
 
 # Which pools are pans, by how their names begin. The rest are troughs of brick.
-const PANS := ["salt_pan", "step_pan", "lesson_pan"]
+const PANS := ["salt_pan", "step_pan", "lesson_pan", BASIN]
 const RAKED := "salt_pan"
+# So deep that only its shore is white.
+const BASIN := "basin"
 const CRUSTS := ["CrustA", "CrustB", "CrustC"]
 const PLATE_M := 1.75
 # Where the bank stands out of the water the shore lies at its foot, found in steps so long.
@@ -22,6 +24,10 @@ const SMALL_SEEN_M := 90.0
 
 static func is_pan(r: Dictionary) -> bool:
 	return r.kind == "pool" and PANS.any(func(name_from: String) -> bool: return String(r.id).begins_with(name_from))
+
+
+static func is_deep(r: Dictionary) -> bool:
+	return r.kind == "pool" and String(r.id).begins_with(BASIN)
 
 
 func dress(rows: Array[Dictionary], ground: Callable) -> void:
