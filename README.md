@@ -2,7 +2,7 @@
 
 3D physics-rolling roguelite in Godot 4.7.2 + Jolt (`sketches/core-loop/`).
 
-See [AGENTS.md](AGENTS.md) for working rules and checks, and the principles behind the game: [product](docs/PRODUCT.md), [design](docs/DESIGN.md), [security](docs/SECURITY.md).
+Working rules are in [AGENTS.md](AGENTS.md); everything a machine can check is a check, and `npm run` lists them.
 
 Some of the game's music is made with [ACE Music](https://acemusic.ai) (acemusic.ai). Its notice is in [sketches/core-loop/NOTICE](sketches/core-loop/NOTICE).
 
