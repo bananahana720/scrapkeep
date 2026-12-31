@@ -6,6 +6,8 @@ extends SceneTree
 #   order    a part that hangs on a moving part is fastest later than that one
 #   on time  the tool is there when the fight says so: no later than REACH.strike after the hit, and not before it
 #   patient  the tool stays drawn back until the hit, though its foot has set off
+#   in one   what carries something real, which the fight drops from where it is drawn, moves in one piece as before
+#   set off  out of the crouch before a wind-up no part jumps, and no wheel leaves the ground that neither pose lifts
 #   ground   on the way no part goes deeper than in the poses it moves between
 # Planted fault, which must turn it red: --plant-at-once moves all parts together.
 const MachineBody := preload("res://src/presentation/machine_body.gd")
@@ -19,6 +21,7 @@ const DRAWN_S := 0.125
 const THROW_FROM_S := 0.2
 const MOVES := 0.06
 const DEEPER_M := 0.04
+const STEP_M := 0.08
 
 
 class Crew extends CharacterBody3D:
@@ -56,10 +59,12 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = HZ
 	for kind: String in MachineBody.BUILT:
 		await _strike(kind)
+		if MachineBody.stock(kind).poses.has("gather"):
+			await _from_crouch(kind)
 	quit(_t.verdict())
 
 
-func _strike(kind: String) -> void:
+func _stand(kind: String) -> MachineBody:
 	var body := Crew.new()
 	var hull := CollisionShape3D.new()
 	hull.shape = BoxShape3D.new()
@@ -69,9 +74,50 @@ func _strike(kind: String) -> void:
 	root.add_child(body)
 	var machine: MachineBody = MachineBody.stand(kind, body.reaction_pivot, 0.0)
 	machine.seat(body)
+	return machine
+
+
+func _lowest(machine: MachineBody) -> float:
+	var low := INF
+	for part: Array in MachineBody.stock(machine.kind).outline:
+		var bone: int = part[0]
+		for spot: Vector3 in part[1]:
+			low = minf(low, (machine.skeleton.get_bone_global_pose(bone) * spot).y)
+	return low
+
+
+func _from_crouch(kind: String) -> void:
+	var machine := _stand(kind)
+	var body: Crew = machine.enemy
+	var _has := machine.answer("gather")
+	for i in HZ:
+		await physics_frame
+	await process_frame
+	var before := _lowest(machine)
+	var foot := machine.skeleton.get_bone_pose_position(0)
+	body.phase = TelegraphRecord.PHASE_STARTUP
+	var highest := -INF
+	var step := 0.0
+	for tick in roundi(0.8 * HZ):
+		body.progress = float(tick) / roundi(WARNING_S * HZ)
+		await physics_frame
+		await process_frame
+		var now := machine.skeleton.get_bone_pose_position(0)
+		step = maxf(step, now.distance_to(foot))
+		foot = now
+		highest = maxf(highest, _lowest(machine))
+	var after := _lowest(machine)
+	var _set := _t.check("%s: out of its crouch it does not jump" % kind, step < STEP_M, "%.3f m in a tick" % step)
+	var _down := _t.check("%s: out of its crouch it stays on the ground" % kind, highest <= maxf(before, after) + DEEPER_M, "%.3f m, before %.3f, after %.3f" % [highest, before, after])
+	body.free()
+
+
+func _strike(kind: String) -> void:
+	var machine := _stand(kind)
+	var body: Crew = machine.enemy
 	var row: Dictionary = MachineBody.stock(kind)
 	if T.plant_active("--plant-at-once"):
-		var together: PackedFloat32Array = row.late
+		var together: PackedFloat32Array = row.get("late", PackedFloat32Array())
 		together.fill(1.0)
 		row.late = together
 	var poses_of: Dictionary = row.poses
@@ -93,11 +139,7 @@ func _strike(kind: String) -> void:
 		for i in bones.get_bone_count():
 			pose.append(bones.get_bone_pose(i))
 		poses.append(pose)
-		var low := INF
-		for part: Array in row.outline:
-			for spot: Vector3 in part[1]:
-				low = minf(low, (bones.get_bone_global_pose(part[0]) * spot).y)
-		lows.append(low)
+		lows.append(_lowest(machine))
 	var drawn := hit - roundi((THROW_FROM_S if throws else DRAWN_S) * HZ)
 	var done := hit - 1 if throws else hit + HZ - 1
 	var latest := hit - 1 if throws else hit + roundi((MachineBody.REACH.strike + 0.02) * HZ)
@@ -121,7 +163,10 @@ func _strike(kind: String) -> void:
 			wrong.append(row.names[i])
 		if row.late[i] > row.late[tool]:
 			tool = i
-	var _order := _t.check("%s: each part is fastest after what carries it" % kind, wrong.is_empty(), "together or before: %s" % [wrong])
+	if kind in MachineBody.IN_ONE:
+		var _whole := _t.check("%s: it moves in one piece" % kind, fastest_at.values().min() == fastest_at.values().max(), str(fastest_at))
+	else:
+		var _order := _t.check("%s: each part is fastest after what carries it" % kind, wrong.is_empty(), "together or before: %s" % [wrong])
 	if not throws and String(row.table.load) == "":
 		var way := _apart(poses[drawn][tool], poses[done][tool])
 		var early := _apart(poses[drawn][tool], poses[hit - 1][tool])

@@ -27,6 +27,7 @@ const FOLLOW_S := 0.03
 # back this fast in any other pose. What lies this low at rest is a foot.
 const PLANTED := ["windup", "strike", "spent"]
 const UNPLANT := 0.8
+const PLANT := 8.0
 const FOOT_M := 0.06
 # In any other move the outermost part starts so late, as a share of the move, and all are there at its end.
 const TRAIL := 0.3
@@ -37,11 +38,14 @@ const CLIMB_TRAIL := 0.06
 const SWING_ON := 0.09
 const SWING_ON_S := 0.034
 const SWING_FADE := 16.0
+const LATE_TICKS := 2.5
 const TOUCHES_M := 0.12
 # How late a part is follows from what it hangs on, but for these: the teeth close after the screw is up, and a jib far
 # ahead of its hook would drag it through the ground.
 const LATE := {"BurrowTeethL": 1.0, "BurrowTeethR": 1.0, "HookerDavit": 0.8}
 const MOVES := Vector2(0.01, 0.02)
+# What this one carries is real: the fight steers by the drawn roof and drops it from there. It moves in one piece.
+const IN_ONE := ["prop_crew"]
 const STRIKE_HOLD := 0.16
 const SPENT_HOLD := 0.60
 const NOTICE_HOLD := 0.7
@@ -187,6 +191,7 @@ var _progress := 0.0
 var _pace := 0.0
 var _led := false
 var _planted := 0.0
+var _tick := 0.0
 var _wheels := PackedFloat32Array()
 var _strike_age := -1.0
 var _notice_left := 0.0
@@ -328,7 +333,8 @@ static func stock(kind_name: String) -> Dictionary:
 	row["outline"] = _outline(built_scene, bones)
 	row["late"] = _lateness(row, bones)
 	row["lands"] = _landing(row, bones)
-	row["feet"] = _feet_of(row, bones)
+	row["trail"] = 0.0 if kind_name in IN_ONE else 1.0
+	row["feet"] = _feet_of(row, bones) if row.trail > 0.0 else []
 	row["throws"] = row.poses.has("release")
 	row["weight"] = 0.0
 	for piece: Dictionary in table.breaks:
@@ -462,19 +468,25 @@ static func _landing(row: Dictionary, bones: Skeleton3D) -> PackedByteArray:
 	return lands
 
 
-# What it stands on: [place seen from the root's joint, radius], the wheels if it has any.
+# What it stands on: [bone, place, radius, the joints between it and the root], places seen from the root's joint. The
+# wheels if it has any.
 static func _feet_of(row: Dictionary, bones: Skeleton3D) -> Array:
 	var feet := []
 	var middle: Vector3 = row.origins[row.root]
 	for i in bones.get_bone_count():
 		if row.rolls[i] > 0.0:
-			feet.append([bones.get_bone_global_rest(i).origin - middle, row.rolls[i]])
+			var joints := []
+			var up := bones.get_bone_parent(i)
+			while up >= 0 and up != row.root:
+				joints.append([up, bones.get_bone_global_rest(up).origin - middle])
+				up = bones.get_bone_parent(up)
+			feet.append([i, bones.get_bone_global_rest(i).origin - middle, row.rolls[i], joints])
 	if feet.is_empty():
 		for part: Array in row.outline:
 			for spot: Vector3 in part[1]:
 				var at := _posed(row, bones, REST, part[0], spot)
 				if part[0] == row.root and at.y < FOOT_M:
-					feet.append([at - middle, 0.0])
+					feet.append([row.root, at - middle, 0.0, []])
 	return feet
 
 
@@ -774,14 +786,16 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(enemy):
 		return
 	_clock += delta
+	_tick = delta
 	_stand_on_ground(delta)
 	_travel(delta)
 	var next := _choose(delta)
 	if next != _pose:
-		_led = _led and _pose == "windup" and next == "strike"
+		# A warning that ends out of the blue has no blow under way: that starts from where the machine is drawn.
+		_led = _led and _pose == "windup" and next == "strike" and _beat > -LATE_TICKS * delta
 		_from_off = _wound_off.duplicate() if _led else _off.duplicate()
 		_from_rot = _wound_rot.duplicate() if _led else _rot.duplicate()
-		_beat = maxf(_beat, -delta) if _led else (-INF if next == "windup" else 0.0)
+		_beat = maxf(_beat, 0.0) if _led else (-INF if next == "windup" else 0.0)
 		if next == "windup":
 			_risen_from = "gather" if _pose == "gather" else "notice"
 		_pose = next
@@ -1013,27 +1027,29 @@ func _keep_time(delta: float) -> void:
 	_progress = now
 	if pace <= 0.0 or _reach < 1.0:
 		return
-	_beat = (now - 1.0) / pace
+	# The next tick is the one that counts as the hit when the warning is over in this one.
+	_beat = (now - 1.0) / pace + delta
 	# What throws has swung already when its shot leaves.
 	_led = _beat > -LEAD_S * float(_row.weight) and String(_row.table.load) == "" and not _row.throws
 
 
 # How far along the wind-up is, as the ratchet shows it, for a part that moves so late.
 func _pull(late: float) -> float:
-	var cocked := COCKED * _throws_at * (SWING_AT if _row.throws else 1.0) - CLIMB_TRAIL
-	var teeth := clampf((_progress - CLIMB_TRAIL * late) / cocked, 0.0, 1.0) * TEETH
+	var trail: float = CLIMB_TRAIL * _row.trail
+	var cocked := COCKED * _throws_at * (SWING_AT if _row.throws else 1.0) - trail
+	var teeth := clampf((_progress - trail * late) / cocked, 0.0, 1.0) * TEETH
 	return (floorf(teeth) + smoothstep(0.0, PULL, fposmod(teeth, 1.0))) / TEETH
 
 
 # How far a part that moves so late is on its way into the blow. 1 is there, and past it it swings on.
 func _blow(late: float, lands: bool) -> float:
-	var from := -LEAD_S * float(_row.weight) * (1.0 - late) if _led else FOLLOW_S * late
+	var from := -LEAD_S * float(_row.weight) * (1.0 - late) if _led else FOLLOW_S * late * float(_row.trail)
 	var there: float = REACH.strike * sqrt(late) if _led else from + REACH.strike
 	if _beat < there:
 		var way := clampf((_beat - from) / (there - from), 0.0, 1.0)
 		return way * way
 	var on := _beat - there
-	var swing := SWING_ON * sin(on / (SWING_ON_S * float(_row.weight)) * TAU) * exp(-SWING_FADE * on) * EnemyMotion.motion_scale
+	var swing: float = _row.trail * SWING_ON * sin(on / (SWING_ON_S * float(_row.weight)) * TAU) * exp(-SWING_FADE * on) * EnemyMotion.motion_scale
 	return 1.0 - absf(swing) if lands else 1.0 + swing
 
 
@@ -1045,6 +1061,7 @@ func _aim() -> void:
 	var winds := _pose == "windup"
 	var throws: bool = winds and _row.throws
 	var top: Array = _row.poses.release if throws else goal
+	var trail: float = _row.trail
 	for i in _off.size():
 		var late: float = _row.late[i]
 		var off: Vector3 = goal[0][i]
@@ -1055,11 +1072,11 @@ func _aim() -> void:
 			rot = near_rot[i].slerp(rot, pull)
 		if throws:
 			# The whole swing is over in the tick in which the shot leaves, and the wagon under it is there first.
-			var from := lerpf(SWING_AT, 1.0, 0.4 * late)
-			var swing := clampf((_progress - from) / (lerpf(SWING_AT, 1.0, 0.5 + 0.5 * late) - from), 0.0, 1.0)
+			var from := lerpf(SWING_AT, 1.0, 0.4 * late * trail)
+			var swing := clampf((_progress - from) / (lerpf(SWING_AT, 1.0, 1.0 - 0.5 * (1.0 - late) * trail) - from), 0.0, 1.0)
 			off = off.lerp(top[0][i], swing * swing)
 			rot = rot.slerp(top[1][i], swing * swing)
-		var mix := _blow(late, _row.lands[i] > 0) if _pose == "strike" else smoothstep(TRAIL * late, 1.0 - TRAIL * (1.0 - late), _reach)
+		var mix := _blow(late, _row.lands[i] > 0) if _pose == "strike" else smoothstep(TRAIL * trail * late, 1.0 - TRAIL * trail * (1.0 - late), _reach)
 		_off[i] = _from_off[i].lerp(off, mix)
 		_rot[i] = _from_rot[i].slerp(rot, mix)
 		if winds:
@@ -1174,7 +1191,7 @@ func _write() -> void:
 			else:
 				rot = Quaternion(Vector3.UP, _give) * rot
 		if i == root:
-			_planted = _sunk(off, rot) if _pose in PLANTED else maxf(0.0, _planted - UNPLANT * get_physics_process_delta_time())
+			_planted = move_toward(_planted, _sunk(off, rot) * (smoothstep(0.0, 1.0, _reach) if _pose == "windup" else 1.0), PLANT * _tick) if _pose in PLANTED else maxf(0.0, _planted - UNPLANT * _tick)
 			off.y += _planted
 		if _wheels[i] != 0.0:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
@@ -1187,7 +1204,15 @@ func _sunk(off: Vector3, rot: Quaternion) -> float:
 	var low := 0.0
 	var middle: float = _row.origins[_row.root].y + off.y
 	for foot: Array in _row.feet:
-		low = minf(low, middle + (rot * (foot[0] as Vector3)).y - float(foot[1]))
+		var bone: int = foot[0]
+		var at: Vector3 = foot[1]
+		if bone != _row.root:
+			at += _off[bone]
+		for joint: Array in foot[3]:
+			var link: int = joint[0]
+			var pivot: Vector3 = joint[1]
+			at = pivot + _off[link] + _rot[link] * (at - pivot)
+		low = minf(low, middle + (rot * at).y - float(foot[2]))
 	return -low
 
 
