@@ -80,10 +80,10 @@ func _run() -> void:
 	face_z_mid = float(face.at[1])
 	face_z_min = face_z_mid - float(face.size[0]) * 0.5
 	face_z_max = face_z_mid + float(face.size[0]) * 0.5
+	var space := root.world_3d.direct_space_state
 	for x in range(int(face_x_low), int(face_x_high) + 1):
 		for z in range(int(face_z_min), int(face_z_max) + 1):
-			ground_before[Vector2i(x, z)] = game.ctx.terrain.height(x, z)
-			_ground_hit(game.get_world_3d().direct_space_state, x, z, null)
+			ground_before[Vector2i(x, z)] = _ground_hit(space, x, z, null).position.y
 	t.eq("authored lead remains six seconds", authored.telegraph.lead_s, 6.0)
 	t.check("authored landing remains on bar", authored.telegraph.on_bar)
 	t.eq("authored slump riser is preserved", authored.music_cue.telegraph, "riser_natural")
@@ -230,7 +230,7 @@ func _ground_hit(space: PhysicsDirectSpaceState3D, x: int, z: int, slide: Node) 
 func _real_ray(label: String, progress: float, state: Dictionary) -> void:
 	await physics_frame
 	await physics_frame
-	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	var space: PhysicsDirectSpaceState3D = root.world_3d.direct_space_state
 	var misses := []
 	if OS.get_cmdline_user_args().has("--plant-low"):
 		state.overlay.position.y -= 0.05
@@ -242,8 +242,8 @@ func _real_ray(label: String, progress: float, state: Dictionary) -> void:
 			var hit := _ground_hit(space, x, z, state.overlay)
 			if hit.is_empty() or absf(hit.position.y - expected) > 0.001:
 				misses.append([x, z, hit.get("position"), expected, hit.collider.name if hit else "nothing"])
-	t.check(label + " real rays match the entire ramp", misses.is_empty(), "%d misses, first 3 %s" % [misses.size(), misses.slice(0, 3)])
-	t.check(label + " nothing new lies on the slide", strangers.is_empty(), str(strangers))
+	t.check(label + " real rays match the entire ramp, and nothing new lies on it", misses.is_empty() and strangers.is_empty(),
+		"%d misses, first 3 %s, new %s" % [misses.size(), misses.slice(0, 3), strangers])
 
 func _geometry(state: Dictionary) -> void:
 	var dstate: Dictionary = game.world.events._park_states.filter(func(s): return s.row.id == "tailings_slump")[0]
