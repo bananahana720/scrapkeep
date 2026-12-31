@@ -52,8 +52,7 @@ const WALLS := {
 const STRIPES := {
 	"cannon": Color("79c47c"),
 	"rivet": Color("b3a2e6"),
-	"tarn": Color("8fc0d8"),
-	"tally": Color("e3b3bd"),
+	"tarn": Color("8fced8"),
 }
 # On the choice card the wall stands still and large behind the pilot: how far its marks step back into it there.
 const CARD_HUSH := {"cannon": 1.0 / 3.0}
