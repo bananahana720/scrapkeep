@@ -703,6 +703,7 @@ func beam_width(id: String) -> float:
 
 
 func _beam_aim(from: Vector3, aim: Vector3, reach: float) -> Vector3:
+	@warning_ignore("unsafe_method_access")
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var resolved := Hitscan.aim(space, ctx.aim_origin(), aim, from, reach)
 	var toward: Vector3 = resolved["point"] - from
@@ -711,6 +712,7 @@ func _beam_aim(from: Vector3, aim: Vector3, reach: float) -> Vector3:
 
 func _commit_beam(from: Vector3, dir: Vector3, length: float, width: float) -> Dictionary:
 	var endpoint := from + dir * length
+	@warning_ignore("unsafe_method_access")
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var cover := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, endpoint, Hitscan.WORLD))
 	if not cover.is_empty():
@@ -997,6 +999,9 @@ func step_cuts(now := Engine.get_physics_frames()) -> void:
 		var _handed_out := early.done(false)
 	var wait := cuts_wait and (SimClock.ticks or AppShell.headless())
 	for job: Dictionary in cuts_due.duplicate():
+		# The blow before it can end the park, and every cut with it.
+		if job not in cuts_due:
+			return
 		if now < int(job["due"]):
 			return
 		var work: CutWork = job["work"]
@@ -1200,6 +1205,8 @@ func _late_shape(late: Dictionary) -> Dictionary:
 func step_breaches(now := Engine.get_physics_frames()) -> void:
 	var wait := cuts_wait and (SimClock.ticks or AppShell.headless())
 	for late: Dictionary in breaches_due.duplicate():
+		if late not in breaches_due:
+			return
 		if now < int(late["due"]):
 			return
 		var work: CutWork = late["work_on"]
@@ -1220,7 +1227,19 @@ func step_breaches(now := Engine.get_physics_frames()) -> void:
 			var sector: Dictionary = late["sector"]
 			var whole := _sector_shape(sector, sector["cells"], [], late["centre"])
 			whole["strict_angle"] = true
-			_land_late(late, select(whole).filter(_in_the_open.bind(late["at"])))
+			_land_late(late, select(whole).filter(_in_the_open.bind(_off_the_ground(late["at"]))))
+
+
+# A flight can land on the ground itself, where the next stone hides everything: from there it is asked at the ball's height.
+func _off_the_ground(at: Vector3) -> Vector3:
+	@warning_ignore("unsafe_method_access")
+	var space: PhysicsDirectSpaceState3D = ctx.player.body().get_world_3d().direct_space_state
+	var from := at + Vector3.UP * MovementTuning.RADIUS
+	var ground: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, at + Vector3.DOWN * MovementTuning.RADIUS, Hitscan.WORLD))
+	if ground.is_empty():
+		return at
+	var floor_at: Vector3 = ground["position"]
+	return at + Vector3.UP * maxf(0.0, floor_at.y + MovementTuning.RADIUS - at.y)
 
 
 func _land_late(late: Dictionary, enemies: Array) -> void:
