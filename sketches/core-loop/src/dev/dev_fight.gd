@@ -373,6 +373,7 @@ func register_extra(commands) -> void:
 	commands.add("release", "[action|all]", "let go of a held player action, or every one", _cmd_release)
 	commands.add("mouse", "<dx> <dy>", "move the mouse by a relative amount through the real input path", _cmd_mouse)
 	commands.add("yard", "[state | go | win | look | ring | cash | sluice]", "drive the stage crew and its Overtime bell, pot and sluice", _cmd_yard)
+	commands.add("pinball", "", "leave the run for the pinball bowl", _cmd_pinball)
 
 
 func held_actions() -> Array:
@@ -809,6 +810,11 @@ func _step_yard_auto() -> void:
 		return
 	for enemy in gate.crew_alive():
 		c.spawner.strike(enemy, "ram", YARD_STRIKE)
+
+
+func _cmd_pinball(_args: Array[String]) -> Variant:
+	game.get_tree().change_scene_to_file("res://src/dev/pinball_toybox.tscn")
+	return "the pinball bowl opens"
 
 
 func _cmd_yard(args: Array[String]) -> Variant:

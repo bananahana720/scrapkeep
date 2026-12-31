@@ -87,6 +87,10 @@ const HELD_ELSEWHERE := {
 	"world/world.gd:_lay_heat": "heat_works_test",
 	"world/world.gd:_roll_great_ball": "great_round_test",
 	"presentation/great_fight.gd:_throw": "great_bout_test",
+	"world/pinball/arena_flipper_toy.gd:_launch_player": "pinball_toybox_test",
+	"world/pinball/kickout_saucer_toy.gd:_kick_ball": "pinball_toybox_test",
+	"world/pinball/pop_bumper_toy.gd:_step_player": "pinball_toybox_test",
+	"world/pinball/slingshot_toy.gd:_step_player": "pinball_toybox_test",
 }
 
 # A throwing machine is a wall that gives speed: it turns the ball off its face, so it has rules of its own (`_machine_throws`).
