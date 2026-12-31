@@ -820,6 +820,20 @@ func winding_up() -> bool:
 	return not WindupRows.state_facts(self).is_empty()
 
 
+# How far the wind-up is, 0 to 1, or -1 when there is none. The blow itself is no wind-up any more.
+func windup_share() -> float:
+	if _dead or not winding_up():
+		return -1.0
+	var phase := attack_phase_now()
+	if phase != "" and phase != PHASE_WINDUP:
+		return -1.0
+	var mark := telegraph()
+	# Some marks lie there as a standing hazard and have no progress.
+	var shown: Variant = mark.get("progress") if is_instance_valid(mark) else null
+	var progress: float = attack_progress() if shown == null else float(shown)
+	return progress if progress < 1.0 else -1.0
+
+
 func wreck_direction() -> Vector3:
 	return _death_direction()
 
