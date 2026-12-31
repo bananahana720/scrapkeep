@@ -221,7 +221,7 @@ async function main(argv) {
   if (values.verdict) return void (process.exitCode = verdict(values.verdict, values.answers));
   const [oldSha, newSha] = positionals;
   if (!oldSha || !newSha) throw new Error(HELP);
-  await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "batch-look" });
+  await enterQueue({ cores: CORES.drawn, gb: 20, kind: "drawn", label: "batch-look" });
   const trees = [checkout(oldSha), checkout(newSha, values.fault)];
   const name = [
     oldSha.slice(0, 10),
