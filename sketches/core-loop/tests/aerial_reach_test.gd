@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const SwingArc := preload("res://src/combat/swing_arc.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const KiteDrone := preload("res://src/combat/kite_drone.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Aerial reach: a pilot latched on a line, well off the ground, is hit by the kite drone's dive
@@ -115,12 +116,10 @@ func _until_spent(enemy, parked: bool, release := false, budget := 900) -> Dicti
 
 
 # Metres of air between the ball and the enemy, below 0 where they overlap. The enemy is a standing capsule.
-func _between(enemy: Node3D, at: Vector3) -> float:
-	var radius: float = enemy.get("radius")
-	var half_height: float = enemy.get("half_height")
-	var spine: Vector3 = Vector3.UP * (half_height - radius)
+func _between(enemy: KiteDrone, at: Vector3) -> float:
+	var spine: Vector3 = Vector3.UP * (enemy.half_height - enemy.radius)
 	var nearest := Geometry3D.get_closest_point_to_segment(at, enemy.global_position - spine, enemy.global_position + spine)
-	return at.distance_to(nearest) - Tuning.RADIUS - radius
+	return at.distance_to(nearest) - Tuning.RADIUS - enemy.radius
 
 
 func _covers(tele) -> bool:
