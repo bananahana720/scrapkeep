@@ -3754,10 +3754,9 @@ func _fly_piece(warden: Warden, lost: Dictionary) -> void:
 	if lens == null or not warden.target is WonPieces.Ball:
 		return
 	var ball: WonPieces.Ball = warden.target
-	WonPieces.shine(lost.lamps)
 	var piece := WonPieces.new()
 	add_child(piece)
-	piece.fly(lost.mesh, lost.coat, lost.faces, ball, warden.nearest_point(ball.shown_position()), lens, Callable(warden.terrain, "height"))
+	piece.fly(lost.mesh, lost.coat, lost.lamps, lost.faces, ball, warden.nearest_point(ball.shown_position()), lens, Callable(warden.terrain, "height"))
 
 
 func _filter_shed(player: AnimationPlayer, ring: String) -> void:

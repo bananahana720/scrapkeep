@@ -51,6 +51,7 @@ var _ball: Ball
 var _floor_at: Callable
 var _view: MeshInstance3D
 var _coat: BaseMaterial3D
+var _lamps := {}
 var _faces := 0.0
 var _age := 0.0
 var _from := Vector3.ZERO
@@ -202,18 +203,8 @@ static func coat_of(paint: BaseMaterial3D, size: float) -> BaseMaterial3D:
 	return coat
 
 
-# A piece leaves with the light his lamps have at that moment, which his guard and the setting for reduced flashes have
-# changed since they were copied. `lamps`: his own paint and the copy on the piece.
-static func shine(lamps: Dictionary) -> void:
-	for lamp: StandardMaterial3D in lamps:
-		var copy: StandardMaterial3D = lamps[lamp]
-		copy.albedo_color = lamp.albedo_color
-		copy.emission = lamp.emission
-		var _set := FlashGuard.set_emission(copy, lamp.emission_energy_multiplier, lamp.emission_energy_multiplier)
-
-
-# `at` is where the ball met him, `out` the way the piece looked on him.
-func fly(mesh: Mesh, coat: BaseMaterial3D, out: Vector3, ball: Ball, at: Vector3, lens: Camera3D, floor_at: Callable) -> void:
+# `lamps`: his own paint and the copy of it on the piece. `at` is where the ball met him, `out` the way the piece looked on him.
+func fly(mesh: Mesh, coat: BaseMaterial3D, lamps: Dictionary, out: Vector3, ball: Ball, at: Vector3, lens: Camera3D, floor_at: Callable) -> void:
 	name = "WonPiece"
 	process_priority = AFTER_LENS
 	_ball = ball
@@ -226,6 +217,7 @@ func fly(mesh: Mesh, coat: BaseMaterial3D, out: Vector3, ball: Ball, at: Vector3
 	_anchor = ball.shown_position()
 	_travel = ball.body().linear_velocity
 	_coat = coat
+	_lamps = lamps
 	_faces = -atan2(out.x, out.z)
 	_from = (at - _anchor).limit_length(FROM_MOST_M)
 	_ahead = (-lens.global_basis.z).slide(Vector3.UP).normalized()
@@ -258,6 +250,12 @@ func _place() -> void:
 	global_position = at
 	var roll := STANDS + (0.0 if MotionPrefs.reduced_motion else ROLLS * _age)
 	_view.basis = Basis(Vector3.BACK, roll) * Basis(Vector3.UP, _faces)
+	# Its lamps shine as his do beside it: his guard and the setting for reduced flashes change them.
+	for lamp: StandardMaterial3D in _lamps:
+		var copy: StandardMaterial3D = _lamps[lamp]
+		copy.albedo_color = lamp.albedo_color
+		copy.emission = lamp.emission
+		var _set := FlashGuard.set_emission(copy, lamp.emission_energy_multiplier, lamp.emission_energy_multiplier)
 	var hot := 1.0 - smoothstep(HOLDS_S, COOLS_S, _age)
 	_coat.albedo_color = Color.WHITE.lerp(STRUCK, FlashGuard.whiten(hot))
 	_coat.emission_energy_multiplier = FlashGuard.info(hot * GLOWS)
