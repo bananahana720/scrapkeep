@@ -108,7 +108,7 @@ func _run() -> void:
 	var given := JSON.stringify(game.ctx.given.to_doc())
 	_scribble(game.ctx.given.to_doc())
 	_t.check("the document is a copy to the last list", JSON.stringify(game.ctx.given.to_doc()) == given)
-	_t.eq("the run is as it was", _c.difference(before, _c.held()), "")
+	_t.eq("the run is as it was", Continued.difference(before, _c.held()), "")
 	_t.eq("the streams of luck go on", _streams(game.build), streams)
 	_t.eq("the dry spell goes on", game.build.dropper.dry, 9)
 	_t.check("the park is as hard as it was", game.world.director.stage_time >= 321.0, "%.1f" % game.world.director.stage_time)
@@ -217,7 +217,7 @@ func _laid_once(stage: int) -> void:
 		game = _c.game
 		await _c.built()
 		await _c.ticks(90)
-		_t.eq("%d, %s: the total stays" % [stage, time], _c.difference(before, _c.held()), "")
+		_t.eq("%d, %s: the total stays" % [stage, time], Continued.difference(before, _c.held()), "")
 		var now: Array = game.build.scrap.laid_gone()
 		now.sort()
 		_t.eq("%d, %s: what was picked up is gone" % [stage, time], now, gone)
