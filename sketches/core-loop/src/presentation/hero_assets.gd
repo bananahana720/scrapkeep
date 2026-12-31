@@ -24,6 +24,8 @@ const HordeCover := preload("res://src/combat/horde_cover.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const WardenWreck := preload("res://src/presentation/warden_wreck.gd")
+const Warden := preload("res://src/combat/warden.gd")
+const WonPieces := preload("res://src/presentation/won_piece.gd")
 const WARDEN_ENAMEL := Color("a4b2bc")
 const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": WardenIron.ZINC_LAMP}
 const WARDEN_PORCELAIN := {"mind": Color("fff1d0")}
@@ -59,6 +61,10 @@ const HIVE_BURST_UNTIL_S := 0.7
 # Of the cells he still wears every so many tears off, and no more than so many.
 const HIVE_TEARS_EVERY := 4
 const HIVE_TEARS_MOST := 9
+# So many cells of a lost ring fly on together, as one bent piece.
+const LOOSE_CELLS := 5
+# About the longest side of such a piece.
+const LOOSE_M := 6.0
 const HIVE_SOCKET := Vector3(0.94, 0.45, 0.94)
 const HIVE_LAMPS_OUT_S := 1.5
 # The drones round him drop once his clip has stopped, and are gone within this time.
@@ -2867,6 +2873,19 @@ static func chunk_name(index: int) -> String:
 	return "chunk_large_%d" % (index % 3)
 
 
+# Views that only ask the driver for a paint, for a few pictures. Their paints go after them: the renderer still looks
+# at a paint while its view goes.
+class LensPaint extends Node3D:
+	const PICTURES := 3
+	var kept: Array[StandardMaterial3D] = []
+	var _left := PICTURES
+
+	func _process(_delta: float) -> void:
+		_left -= 1
+		if _left <= 0:
+			queue_free()
+
+
 class ChunkBatch extends InstanceBuffer:
 	var loose_mesh: Mesh
 
@@ -3329,9 +3348,13 @@ func _dress_warden_body(warden) -> void:
 		burst_paint(wreck, rec.zinc)
 		PaintKeep.hold(wreck)
 		PaintKeep.hold(_lens_faded(wreck))
+		_ask_lens_paint(body, rec.materials.ancient_enamel, wreck)
 		if rec.zinc:
 			rec.wreck = WardenWreck.new(body, rec.skeleton)
+			rec.pieces = _loose_arcs(rec.skeleton, rec.materials.ancient_enamel)
 			WardenIron.edge_light(_edge_light(), body)
+			for piece: Dictionary in rec.pieces:
+				WonPieces.stand_ready(piece.mesh, warden)
 	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
 	_play_body(rec, ["idle"])
@@ -3687,6 +3710,8 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 			clip = "chunk_shed"
 			_filter_shed(rec.players[0], ring)
 			entry = {"bone": rec.skeleton.find_bone(ring) if rec.skeleton != null else -1}
+			if rec.has("pieces"):
+				_fly_piece(rec.warden, rec.pieces[n - 1])
 		"mind":
 			var finger: Dictionary = MIND_CHUNK_FINGERS[n - 1]
 			clip = finger.clip
@@ -3705,6 +3730,52 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 		if rec.body_kind == "mind":
 			rec.dark.append("ancient_light_thumb")
 	_play_body(rec, clips)
+
+
+# Of every ring he can lose, the cells that fly on with the ball. Cut while he hangs there, so no blow waits for it.
+func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var view: MeshInstance3D = null
+	for part: MeshInstance3D in skel.find_children("*", "MeshInstance3D", false, false):
+		if part.skin != null:
+			view = part
+	var coat := WonPieces.coat_of(enamel, LOOSE_M)
+	coat.emission = Palette.LEDGER_CREAM
+	PaintKeep.hold(coat)
+	var worn := {enamel: coat}
+	for ring: String in WARDEN_BODIES.swarm.shed_rings:
+		var bones: Array[String] = []
+		var spots := PackedVector3Array()
+		var faces := Vector3.ZERO
+		for cell: int in Array(skel.get_bone_children(skel.find_bone(ring))).slice(0, LOOSE_CELLS):
+			bones.append(skel.get_bone_name(cell))
+			var _more := spots.append(skel.get_bone_global_rest(cell).origin)
+			faces += spots[-1].slide(Vector3.UP)
+			for part in skel.get_bone_children(cell):
+				bones.append(skel.get_bone_name(part))
+		var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat)
+		var lamps := {}
+		for i in mesh.get_surface_count():
+			var lamp := mesh.surface_get_material(i) as StandardMaterial3D
+			if lamp == null or lamp == coat:
+				continue
+			if not worn.has(lamp):
+				worn[lamp] = WonPieces.coat_of(lamp, LOOSE_M)
+				PaintKeep.hold(worn[lamp])
+			mesh.surface_set_material(i, worn[lamp])
+			lamps[lamp] = worn[lamp]
+		out.append({"mesh": mesh, "coat": coat, "faces": faces, "lamps": lamps})
+	return out
+
+
+func _fly_piece(warden: Warden, lost: Dictionary) -> void:
+	var lens := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if lens == null or not warden.target is WonPieces.Ball:
+		return
+	var ball: WonPieces.Ball = warden.target
+	var piece := WonPieces.new()
+	add_child(piece)
+	piece.fly(lost.mesh, lost.coat, lost.lamps, lost.faces, ball, warden.nearest_point(ball.shown_position()), lens, Callable(warden.terrain, "height"))
 
 
 func _filter_shed(player: AnimationPlayer, ring: String) -> void:
@@ -4362,6 +4433,8 @@ func _warden_stage_entered(_stage: int, _retry: bool) -> void:
 	for child in get_children():
 		if child.has_meta("warden_flight"):
 			_clear_warden_fragment(child)
+		elif child is WonPieces:
+			child.queue_free()
 	_clear_fallen_wardens()
 
 
@@ -4696,6 +4769,38 @@ func _clear_lens(rec: Dictionary) -> void:
 	# What still dims him must reach the paint he now wears.
 	for slot in rec.materials:
 		rec.materials[slot] = faded.get(rec.materials[slot], rec.materials[slot])
+
+
+# The driver makes what he wears then as he is built. Asked as the lens reaches him, one picture waited for all of it.
+# Each view stands unseen for a moment, on his own bones: a mesh that bends is another job for the driver.
+func _ask_lens_paint(body: Node3D, enamel: StandardMaterial3D, burnt: StandardMaterial3D) -> void:
+	var asked := {}
+	# Not among his own parts, which others count and paint.
+	var paints := LensPaint.new()
+	add_child(paints)
+	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		var mesh := part.mesh as ArrayMesh
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var worn := part.get_active_material(i) as StandardMaterial3D
+			for look: StandardMaterial3D in [worn, burnt] if worn == enamel else [worn]:
+				var kind := [look, mesh.surface_get_format(i), part.skin != null]
+				if look == null or asked.has(kind):
+					continue
+				asked[kind] = true
+				var view := MeshInstance3D.new()
+				view.name = "LensPaint"
+				view.visible = false
+				view.mesh = mesh
+				view.skin = part.skin
+				var faded := _lens_faded(look)
+				view.set_surface_override_material(i, faded)
+				PaintKeep.hold(faded)
+				paints.kept.append(faded)
+				paints.add_child(view, true)
+				if part.skin != null:
+					view.skeleton = view.get_path_to(part.get_node(part.skeleton))
 
 
 # Where he is clear his shadow is, too. It would lie over the ball's own.

@@ -11,6 +11,7 @@ const Judges := preload("res://src/presentation/judges.gd")
 const FreedShow := preload("res://src/presentation/freed_show.gd")
 const PipeCrewShow := preload("res://src/presentation/pipe_crew_show.gd")
 const PlainShapes := preload("res://src/presentation/plain_shapes.gd")
+const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 
 const LOOK_EVERY_S := 0.15
 const SMASH_MPS := 15.0
@@ -99,7 +100,7 @@ func setup(context) -> void:
 	ctx.events.enemy_killed.connect(func(_kind: String, at: Vector3, _scrap: int) -> void: _smashed(at))
 	for i in VOICES:
 		var voice := AudioStreamPlayer3D.new()
-		voice.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+		voice.bus = FoleyAudio.sfx_bus()
 		voice.unit_size = 6.0
 		voice.max_distance = 60.0
 		add_child(voice)

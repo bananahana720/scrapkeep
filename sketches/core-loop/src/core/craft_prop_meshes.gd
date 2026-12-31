@@ -267,6 +267,10 @@ static func bevel_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: flo
 	_bevel_ring(st, center, r_in, r_out, height, segs, bevel, uv_scale, xf)
 
 
+static func bolt_ring(st: SurfaceTool, center: Vector3, ring_r: float, count: int, bolt_r: float, bolt_h: float, xf := Transform3D.IDENTITY) -> void:
+	_bolt_ring(st, center, ring_r, count, bolt_r, bolt_h, xf)
+
+
 static func _bevel_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs := 16, bevel := 0.02, uv_scale := 0.5, xf := Transform3D.IDENTITY) -> void:
 	var hh := height * 0.5
 	var b := minf(bevel, minf(hh * 0.42, (r_out - r_in) * 0.25))

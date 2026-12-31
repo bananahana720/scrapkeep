@@ -1,5 +1,6 @@
 extends SceneTree
 # smoke: timeout=360s
+# guards: src/world/park/park_flume.json east_exit_north_plug (a rock in front of a wall must not lead a ball over it)
 
 # The flume's canyon walls (park_flume.json canyon_wall_*, mesa_rim ground rows as the dam's, park_dam_rim_roll_test).
 # The line-rider red team (w20 e646632d) found no wall on the flume's west, north and south: the ball rolled to the map
@@ -20,6 +21,12 @@ const T := preload("res://tests/support/t.gd")
 const FOOT := {"east": 525.0, "west": -785.0, "north": -785.0, "south": 785.0}
 const RISE_M := 9.6
 const RISE_MIN_M := 25.0
+# The top of the bluff that leans on the east wall by the exit. From up there the wall alone is no wall: its flat top lies
+# lower. A higher rock stands behind it.
+const BLUFF_X := 505.0
+const BLUFF_Z: Array[float] = [432.0, 440.0]
+const BLUFF_MPS: Array[float] = [20.0, LAUNCH_MPS]
+const BLUFF_S := 8.0
 # How far past a foot a held ball's centre may reach: it rests in the crease within its radius.
 const HOLD_M := 2.0
 const CORNERS := [["north", "east"], ["south", "west"]]
@@ -77,10 +84,23 @@ func _run() -> void:
 				low = rise
 				low_at = "%s %d" % [side, s]
 	t.check("every wall's crest stands at least %.0f m over its foot" % RISE_MIN_M, low >= RISE_MIN_M, "lowest %.1f m at %s" % [low, low_at])
+	await _off_the_bluff()
 	for corner: Array in CORNERS:
 		await _corner(corner)
 	game.free()
 	quit(t.verdict())
+
+
+# A ball that comes over the bluff by the exit stays in the park too.
+func _off_the_bluff() -> void:
+	var land: Object = game.ctx.terrain
+	for z in BLUFF_Z:
+		var top: float = land.call("height", BLUFF_X, z)
+		for speed in BLUFF_MPS:
+			var roll := await _shot(Vector3(BLUFF_X, top + Tuning.RADIUS + 0.2, z), Vector3.RIGHT, BLUFF_S, Vector3.RIGHT * speed)
+			var end: Vector3 = roll["end"]
+			var _held := t.check("off the bluff at z %.0f, %.0f m/s: the ball stays in the park" % [z, speed], not _past(["east"], end, HOLD_M) and roll["snaps"] == 0,
+				"end %s, %.1f m past the foot at the most, %d snaps" % [end, roll["outmost"], roll["snaps"]])
 
 
 func _corner(sides: Array) -> void:

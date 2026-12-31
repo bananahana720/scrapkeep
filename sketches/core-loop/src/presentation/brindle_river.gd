@@ -24,9 +24,7 @@ static func line_bank(bank: MeshInstance3D) -> void:
 	lining.name = "BankLining"
 	# A second copy of the sloping surface clips the near plane on a
 	# tight bank turn. Keep the backing below even the lowest lens.
-	var slab := PlaneMesh.new()
-	slab.size = Vector2.ONE * bank.mesh.get_aabb().size.x * 1.25
-	lining.mesh = slab
+	lining.mesh = EnemyBossCraft.bowl_bank_lining(bank.mesh.get_aabb().size.x * 1.25)
 	var stone := StandardMaterial3D.new()
 	stone.albedo_color = Color("77716c")
 	stone.roughness = 0.96

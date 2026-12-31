@@ -1,7 +1,7 @@
 extends RefCounted
 
-const OPEN_PINNED := 5
-const UNTRACED_PINNED := 300
+const OPEN_PINNED := 2
+const UNTRACED_PINNED := 295
 const DANGER_NOT_ACT_PINNED := 1
 
 const WORLD1_FILES := ["boss.gd", "stage_locks.gd", "overtime.gd", "called_shot.gd", "warden.gd", "colossal_boss.gd", "miniboss.gd", "rogue.gd", "audio.gd", "juice.gd", "panel_fx.gd", "projectile.gd"]
@@ -46,8 +46,10 @@ const ACT := [
 		"also": [{"script": "res://src/combat/caisson_rig.gd", "fn": "pose", "token": "deck.light(_glow if flash > 0.0", "what": "the plate lights"}]},
 	{"facts": ["WORLD_ROWS:caisson_vent"], "traced": true, "what": "a ring on the floor where the water will shoot up, with spray round its edge",
 		"script": "res://src/combat/caisson_rig.gd", "fn": "loosen", "token": "Telegraph.ring(holder, terrain, Threat.Type.INSTANT"},
-	{"facts": ["WORLD_ROWS:hoist_creak"], "traced": true, "what": "two rings on the ground, one where the ball is going and one beside its way, under the rocks that begin to fall",
+	{"facts": ["WORLD_ROWS:hoist_creak"], "traced": true, "what": "rings on the ground where the ball is going and beside its way, under the rocks that begin to fall",
 		"script": "res://src/combat/pit_ore_fall.gd", "fn": "_mark", "token": "Telegraph.secondary_ring(_rig.get_parent(), _rig.ground"},
+	{"facts": ["WORLD_ROWS:hoist_ore_hung"], "traced": true, "what": "a load stops in the air on its rope with a cream target on it, over a ring on the ground",
+		"script": "res://src/combat/pit_ore_fall.gd", "fn": "_mark", "token": "_rig.make_load(hung)"},
 	{"facts": ["WORLD_ROWS:hoist_nudge"], "traced": true, "what": "nobody has struck a skip for a while: the cage lifts a little and settles again, by itself",
 		"script": "res://src/combat/pit_hoist_rig.gd", "fn": "pose", "token": "cage.position.y = _hoist.height"},
 	{"facts": ["WORLD_ROWS:hoist_through"], "traced": true, "what": "the deck breaks up under the cage and the Warden's guard opens, before the same call reports it",
@@ -59,7 +61,7 @@ const ACT := [
 	{"facts": ["WORLD_ROWS:surge_loose"], "traced": true, "what": "the tank rolls out of its chocks before the same call reports it",
 		"script": "res://src/world/surge_tank.gd", "fn": "_let_go", "token": "tank.roll(tank.at, way * PACE"},
 	{"facts": ["WORLD_ROWS:rake_let_go"], "traced": true, "what": "the load drops from the rake, drawn where it is on every frame of its fall",
-		"script": "res://src/world/canal_rake.gd", "fn": "_process", "token": "_load.global_position = Vector3(_fall_from.x, _drop_y"},
+		"script": "res://src/world/canal_rake.gd", "fn": "_process", "token": "_load.global_position = scrap_point()"},
 	{"facts": ["site:throw_line.gd:top:clank"], "traced": true, "what": "the machine to hit next rings: its lamp was lit by the hit before it, and the lamp of every other one is dark",
 		"script": "res://src/world/throw_mark.gd", "fn": "light", "token": "_lamp.material_override = _on if on",
 		"also": [{"script": "res://src/world/throw_line.gd", "fn": "step", "token": "_rigs[hit[\"id\"]].hit()", "what": "the machine that threw the ball strikes in the call that clanks"}]},
@@ -99,6 +101,8 @@ const ACT := [
 		"also": [{"what": "the counter ring the Warden lays on its second emit", "script": "res://src/combat/warden.gd", "fn": "_step_counter", "token": "_counter_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, radius_m)"}, {"what": "the relic's own vent ring", "script": "res://src/combat/reactor_relic.gd", "fn": "_commit", "token": "_commit_ring(Threat.Type.INSTANT, aim, VENT_RADIUS"}]},
 	{"facts": ["ROWS:line_skill_loaded", "LINE_ROWS:locked"], "traced": true, "what": "the ring biting the wall where the hook will land, or the lock bracket on anything that moves (the HOOK word on the key retires after the first bite, so the mark is the lasting twin)",
 		"script": "res://src/presentation/line_view.gd", "fn": "_draw_lock", "token": "_bracket_material.albedo_color = EventKinds.role_color(\"cream\")"},
+	{"facts": ["ROWS:core_loaded"], "traced": true, "what": "the teal teeth round the open core close to one whole ring",
+		"script": "res://src/combat/warden.gd", "fn": "_step_encounter", "token": "_load_ring.show_load("},
 	{"facts": ["ROWS:ultimate_ready", "UI_ROWS:ability_ready"], "traced": true, "what": "the slot's ready swell on the ability bar",
 		"script": "res://src/ui/ability_bar.gd", "fn": "update_slots", "token": "_pulses[id] = PULSE_SECONDS"},
 	{"facts": ["THREAT_ROWS:threat_instant", "THREAT_ROWS:threat_wave", "THREAT_ROWS:threat_projectile", "THREAT_ROWS:threat_lane"], "traced": true, "what": "a boss Hazard's floor mark, repainted each step in the shared threat grammar",
@@ -110,6 +114,10 @@ const ACT := [
 		"script": "res://src/world/events/natural.gd", "fn": "handle", "token": "\"mark\": _mark(row, state.geometry)"},
 	{"facts": ["WORLD_ROWS:fleet_inbound", "music:riser_fleet"], "traced": true, "what": "the dropship vessel drawn while the warning and riser play",
 		"script": "res://src/world/events/fleet.gd", "fn": "handle", "token": "active[row.id] = _vessel(row)"},
+	{"facts": ["WORLD_ROWS:ancient_stirring", "music:riser_ancient"], "traced": true, "what": "the place where the machine will break through, filled and rimmed on the ground until it does",
+		"script": "res://src/world/events/ancient.gd", "fn": "_prepare", "token": "EventGround.footprint_mark(record.geometry, \"Stir\", surfaces)"},
+	{"facts": ["WORLD_ROWS:sluice_siren"], "traced": true, "what": "the water itself: the flood runs down the trough from the moment the siren is called, drawn where it is on every step",
+		"script": "res://src/world/trough_course.gd", "fn": "_process", "token": "_flood.show_ride(model"},
 	{"facts": ["WORLD_ROWS:cage_rising"], "traced": false, "what": "the lift cage's own handler",
 		"script": "res://src/world/events/fleet.gd", "fn": "handle", "token": "_lift(action, row, ctx)"},
 	{"facts": ["WORLD_ROWS:zipline_inbound"], "traced": false, "what": "the zipline trolley's own handler",
@@ -118,8 +126,8 @@ const ACT := [
 		"script": "res://src/world/events/industrial.gd", "fn": "_telegraph", "token": "hazard.commit_annulus(row.id, Threat.Type.INSTANT, at"},
 	{"facts": ["WORLD_ROWS:cave_in_crumble"], "traced": false, "what": "the committed floor warning under the falling slab",
 		"script": "res://src/world/events/rubble_fall.gd", "fn": "_commit", "token": "hazard.commit_annulus(id, Threat.Type.INSTANT, centre"},
-	{"facts": ["WORLD_ROWS:cinder_glow", "WORLD_ROWS:cinder_burn"], "traced": false, "what": "the floor's cinder glow",
-		"script": "res://src/world/contraptions.gd", "fn": "set_cinder_glow", "token": "_cinder_glow = glow"},
+	{"facts": ["WORLD_ROWS:cinder_glow", "WORLD_ROWS:cinder_burn"], "traced": true, "what": "the cinders under the ball light up in the call before the sound, from the first warning until the burn ends",
+		"script": "res://src/world/contraptions.gd", "fn": "set_cinder_glow", "token": "_cinder_mat.set_shader_parameter(\"glow\", glow)"},
 	{"facts": ["tele@boss.gd:_commit_crane:crane_sweep"], "traced": true, "what": "Brindle's crane sweep floor sector, committed in the same function",
 		"script": "res://src/boss/boss.gd", "fn": "_commit_crane", "token": "_aim_crane(h, i)"},
 	{"facts": ["tele@boss.gd:_commit_slag:id"], "traced": true, "what": "Brindle's slag ring, committed in the same function",
@@ -189,7 +197,7 @@ const ACT := [
 		"script": "res://src/combat/jolt_layer.gd", "fn": "_live", "token": "tele.set_progress(field.lead_fraction())"},
 	{"facts": ["special:foreman.tell", "special:dispatcher.tell"], "traced": true, "what": "the special's tell effects and word, fired from the same special_tell signal",
 		"script": "res://src/presentation/machine_fx.gd", "fn": "special_moment", "token": "fire(row[moment], top, tint, cls)"},
-	{"facts": ["special:linker.tell", "special:splitter.tell"], "traced": false, "what": "the special's tell effects and word, fired from the same special_tell signal",
+	{"facts": ["special:linker.tell", "special:splitter.tell"], "traced": true, "what": "the special's tell effects and word, fired from the same special_tell signal",
 		"script": "res://src/presentation/machine_fx.gd", "fn": "special_moment", "token": "fire(row[moment], top, tint, cls)"},
 	{"facts": ["pressure:flank_call", "pressure:boil_rumble"], "traced": true, "what": "a hazard chevron over the caller until the telegraph",
 		"script": "res://src/presentation/presentation.gd", "fn": "_on_pressure_cue", "token": "vfx.glyph(\"enemy_spawned\", at + Vector3.UP * 2.5"},
@@ -215,8 +223,9 @@ const ACT := [
 		"script": "res://src/world/events/industrial.gd", "fn": "_telegraph", "token": "hazard.commit_sector(row.id, Threat.Type.INSTANT, at"},
 	{"facts": ["music:riser_industrial"], "traced": true, "what": "the industrial hazard, painted while the riser plays",
 		"script": "res://src/world/events/industrial.gd", "fn": "_telegraph", "token": "hazard.commit_annulus(row.id, Threat.Type.INSTANT, at"},
-	{"facts": ["family:cause_note_"], "traced": false, "what": "the ring on the boss closes with posture (the posture phrase); the same notes also spell a synergy motif, which is a reward",
-		"script": "res://src/ui/boss_spot.gd", "fn": "step", "token": "_guard = guard"},
+	{"facts": ["family:cause_note_"], "traced": true, "what": "the ring on the boss closes with its guard and turns to the open window when the guard falls (the posture phrase); the same notes also spell a synergy motif, which is a reward",
+		"script": "res://src/ui/boss_spot.gd", "fn": "step", "token": "_guard = guard",
+		"also": [{"script": "res://src/ui/boss_spot.gd", "fn": "step", "token": "_open = left", "what": "the window that is open"}]},
 	{"facts": ["tele@waking.gd:_cue:waking_"], "cue": "boss_telegraph", "traced": true, "what": "the mark on the ground under the jaws or the slab, laid in the same step",
 		"script": "res://src/boss/waking.gd", "fn": "_commit_blow", "token": "ctx.root.add_child(mark)"},
 	{"facts": ["bank:sable_ready", "bank:rivet_ready", "bank:kest_ready", "bank:tarn_ready", "bank:tally_ready", "bank:cannon_ready", "bank:patch_ready"], "traced": true, "what": "the slot's ready swell on the ability bar (heard through UI_ROWS:ability_ready as the class's own ready pulse)",
@@ -285,14 +294,8 @@ const ACT := [
 ]
 
 const OPEN := [
-	{"fact": "WORLD_ROWS:ancient_stirring", "traced": true, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
-		"what": "the ancient family's telegraph only prepares an overlay (ancient.gd handle, _prepare); nothing is drawn in the world until the land action. The announce toast and the edge marker do show, but name no place on the ground, so under the rule in this file the row stays open. Fires in the dam (toe_vents_wake)", "severity": "info"},
-	{"fact": "music:riser_ancient", "traced": true, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
-		"what": "the riser that plays under ancient_stirring: the same missing mark in the world", "severity": "info"},
 	{"fact": "music:riser_mind_quote", "traced": false, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
 		"what": "the Mind's riser, ancient family: same missing mark (world 3, not traced)", "severity": "info"},
-	{"fact": "WORLD_ROWS:sluice_siren", "traced": true, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
-		"what": "the flume head gate's siren: industrial.gd handle returns for sluice_surge so no mark is laid; the toast and edge marker show. The water chases but never hurts, hence info. The sound is sluice_siren_two_tone, shared with no other row", "severity": "info"},
 	{"fact": "sig:weak_point_opened@mind_hand.gd:_go_live", "traced": false, "plays": "src/combat/mind_hand.gd:_go_live", "pattern": "weak_point_opened.emit(",
 		"what": "the Mind hand's lens opens on go-live; world 3, no twin traced", "severity": "info"},
 ]
@@ -320,7 +323,7 @@ const RELAY := {
 
 const NOT_ACT := [
 	{"why": "what a warning or a rolling thing ends in, or the ball's own hit on it: it breaks, bursts or lands in view in the same call", "traced": true,
-		"facts": ["WORLD_ROWS:hoist_ore", "WORLD_ROWS:pig_struck", "WORLD_ROWS:surge_burst", "WORLD_ROWS:rake_load_landed", "WORLD_ROWS:tank_burst"]},
+		"facts": ["WORLD_ROWS:hoist_ore", "WORLD_ROWS:pig_struck", "WORLD_ROWS:surge_burst", "WORLD_ROWS:rake_load_landed", "WORLD_ROWS:tank_burst", "WORLD_ROWS:fuel_drum_blew"]},
 	{"why": "the hoist answers the player's own blow: skip, cage, ropes and props move or fly apart as it sounds", "traced": true,
 		"facts": ["WORLD_ROWS:hoist_struck", "WORLD_ROWS:hoist_level", "WORLD_ROWS:hoist_snap", "WORLD_ROWS:hoist_prop_crack", "WORLD_ROWS:hoist_prop_out",
 			"WORLD_ROWS:hoist_miss", "WORLD_ROWS:hoist_weak", "WORLD_ROWS:hoist_tap", "site:pit_fight.gd:top:hoist_miss"]},

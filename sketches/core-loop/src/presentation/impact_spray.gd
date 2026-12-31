@@ -33,7 +33,7 @@ func _init() -> void:
 	var mesh := MultiMesh.new()
 	mesh.transform_format = MultiMesh.TRANSFORM_3D
 	mesh.use_custom_data = true
-	mesh.mesh = QuadMesh.new()
+	mesh.mesh = piece_mesh()
 	mesh.instance_count = PIECES
 	mesh.custom_aabb = AABB(Vector3(-12, -10, -12), Vector3(24, 24, 24))
 	var rng := RandomNumberGenerator.new()
@@ -41,7 +41,8 @@ func _init() -> void:
 	for i in PIECES:
 		var a := i * 2.399963 + rng.randf_range(-0.15, 0.15)
 		var speed := rng.randf_range(5.0, 10.0)
-		var v := Vector3(cos(a) * speed, rng.randf_range(7.0, 15.5), sin(a) * speed * 0.65 - 3.0)
+		# Most of it leaves low and away from the blow; under this gravity 9 m/s is a metre and a quarter high.
+		var v := Vector3(cos(a) * speed, rng.randf_range(2.0, 9.5), sin(a) * speed * 0.65 - 4.5)
 		if i % 4 == 1:
 			v = Vector3(cos(a), sin(a) * 0.9 + 0.32, rng.randf_range(-0.6, 0.25)) * 16.0
 		mesh.set_instance_transform(i, Transform3D.IDENTITY)
@@ -60,6 +61,43 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_process(false)
+
+
+# Every piece carries a card for a spark and a scrap of plate; the shader folds away the one it does not need (UV2.x = 1
+# is the plate). The scrap is torn from sheet metal: five uneven corners, bent once across, with a thickness.
+static func piece_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_uv2(Vector2.ZERO)
+	st.set_normal(Vector3.BACK)
+	for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(0, 1), Vector2(1, 0), Vector2(1, 1)]:
+		st.set_uv(corner)
+		st.add_vertex(Vector3(corner.x - 0.5, 0.5 - corner.y, 0.0))
+	var corners: Array[Vector2] = [Vector2(-0.52, -0.30), Vector2(0.05, -0.50), Vector2(0.50, -0.16), Vector2(0.30, 0.46), Vector2(-0.36, 0.34)]
+	st.set_uv2(Vector2.RIGHT)
+	var top: Array[Vector3] = []
+	var low: Array[Vector3] = []
+	for corner in corners:
+		var bent := 0.30 * absf(corner.x)
+		top.append(Vector3(corner.x, bent + 0.05, corner.y))
+		low.append(Vector3(corner.x, bent - 0.05, corner.y))
+	var crown := Vector3(0.0, 0.05, 0.02)
+	var sole := Vector3(0.0, -0.05, 0.02)
+	for i in corners.size():
+		var next := (i + 1) % corners.size()
+		_scrap_face(st, crown, top[i], top[next], 0.0)
+		_scrap_face(st, sole, low[next], low[i], 0.0)
+		_scrap_face(st, top[i], low[i], low[next], 1.0)
+		_scrap_face(st, top[i], low[next], top[next], 1.0)
+	return st.commit()
+
+
+# UV.x tells the shader a torn edge from a rolled face.
+static func _scrap_face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, torn: float) -> void:
+	st.set_normal((c - a).cross(b - a).normalized())
+	for point: Vector3 in [a, b, c]:
+		st.set_uv(Vector2(torn, point.x + 0.5))
+		st.add_vertex(point)
 
 
 func fire(at: Vector3, direction: Vector3, power: float, tint: Color, governed: Vector3, finish := {}, brief := false) -> void:

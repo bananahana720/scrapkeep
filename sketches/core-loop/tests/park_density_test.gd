@@ -15,6 +15,7 @@ extends SceneTree
 #
 # Planted, on park_test: the same graph with only the first half of the counted rows fails.
 
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const T := preload("res://tests/support/t.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -37,12 +38,18 @@ func _initialize() -> void:
 func _run() -> void:
 	var maps := baked_maps()
 	t.check("baked park files found", maps.size() > 0, "%d: %s" % [maps.size(), ", ".join(maps)])
+	var played := range(1, ParkDefs.COUNT + 1).map(func(stage: int) -> String: return String(ParkDefs.of(stage)["map"]))
 	for map_id in maps:
 		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [PARK_DIR, map_id]))
 		var graph = ParkGraph.read("%s/%s/graph.bin" % [OUT_DIR, map_id])
 		if not t.check("%s graph.bin loads" % map_id, graph != null):
 			continue
 		var rows := counted_rows(park)
+		# A park of land alone has nothing to be near to. None that is played may be one.
+		if rows.is_empty():
+			@warning_ignore("return_value_discarded")
+			t.check("%s has only land, and no stage plays it" % map_id, not played.has(map_id))
+			continue
 		var r := measure(graph, rows, play_rect(park))
 		print("[density] map %s open %d (unreachable from spawn, left out: %d) rows %d worst %.1f m at node %d (%.0f, %.1f, %.0f) nearest %s; over %.0f m: %d" % [
 			map_id, r["open"], r["left_out"], rows.size(), r["worst"], r["node"], r["at"].x, r["at"].y, r["at"].z,

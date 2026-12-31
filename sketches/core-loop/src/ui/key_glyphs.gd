@@ -28,7 +28,7 @@ const RETICLE_VERBS := ["ultimate", "recall", "bail"]
 # These have one place only, and wait while a find is to be read there. A way out never waits.
 const LEAVES_FINDS := ["ultimate", SHOOT]
 # The line's keys go above or below a find's words, as far as this from what they name. With no room there
-# they stay on the words: the hook is never without its key.
+# they stay on the words. Only danger takes the hook its key.
 const LINE_KEYS := ["harpoon", "winch"]
 const LINE_REACH := 96.0
 const ULTIMATE_EXITS := {
@@ -48,8 +48,8 @@ const VENT := "vent"
 const VENT_WORD := "COOL THE BALL"
 # The hook's key on a thing that only a held pull opens (Warden.held_pull). The ring round it is that pull: it fills while the
 # key is down, runs empty when the hook came off too soon and closes when it is done. Before the hook is in there is the key
-# alone. After two pulls it stays away. While a pull would do nothing the ring is empty and grey and the key is dim, and the
-# word asks to wait only where waiting helps.
+# alone. After two pulls it stays away, unless the fight still asks for one. While a pull would do nothing the ring is empty and
+# grey and the key is dim, and the word asks to wait only where waiting helps.
 const PULL := "pull"
 const PULL_WORD := "HOLD"
 const PULL_WAIT := "WAIT"
@@ -102,6 +102,8 @@ const URGENT_SCALE := 2.0
 const KEY_H := 28.0
 const TRACK_H := 4.0
 const PLATE_PAD := 8.0
+# A key goes round the ball where this picture shows it, so the camera has to be in its place first.
+const AFTER_LENS := 120
 const BALL_OFFSET := Vector2(52.0, -34.0)
 # The visible cage extends past the collider, especially during a bank or a landing.
 const CAGE_RADIUS := Tuning.RADIUS * 1.32
@@ -163,6 +165,7 @@ func setup(game_ref, profile_ref) -> void:
 	profile = profile_ref
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	process_priority = AFTER_LENS
 	for i in MAX_PROMPTS:
 		var label := Node2D.new()
 		label.draw.connect(_draw_hint.bind(label, i))
@@ -217,10 +220,23 @@ func new_run() -> void:
 
 func _on_line_state(state: String, _target, _at: Vector3, _cause: String) -> void:
 	match state:
-		"latched_world", "latched_body":
+		"latched_world":
+			if not game.flow.in_play():
+				return
+			var pending: Array[String] = []
+			@warning_ignore("unsafe_method_access")
+			if profile.uses("harpoon") < _use_cap("harpoon"):
+				pending.append("harpoon")
+			@warning_ignore("unsafe_method_access")
+			var track_letgo: bool = profile.uses(LETGO) < _use_cap(LETGO)
+			if track_letgo:
+				pending.append(LETGO)
+			_record_profile_uses(pending)
+			@warning_ignore("unsafe_method_access")
+			_letgo_latch = profile.uses(LETGO) if track_letgo else 0
+			_reset_use_state("harpoon")
+		"latched_body":
 			record_use("harpoon")
-			if state == "latched_world" and game.flow.in_play():
-				_letgo_latch = profile.add_use(LETGO)
 		"smash_committed":
 			record_use("smash")
 
@@ -229,14 +245,25 @@ static func verb_of_use(use: String) -> String:
 	return "winch" if use == "smash" else use
 
 
-func record_use(use: String) -> void:
-	if not game.flow.in_play():
+static func _use_cap(use: String) -> int:
+	# ULTIMATE_EXITS checks uses("ultimate") <= RETIRE_AFTER["ultimate"], so one extra count retires it cleanly.
+	return int(RETIRE_AFTER.get(use, 1)) + (1 if use == "ultimate" else 0)
+
+
+func _record_profile_uses(actions: Array[String]) -> void:
+	if actions.is_empty():
 		return
-	if use == SHOOT:
-		if not retired(SHOOT):
-			profile.add_use(SHOOT)
+	@warning_ignore("unsafe_method_access")
+	if actions.size() > 1 and profile.has_method("add_uses"):
+		@warning_ignore("unsafe_method_access")
+		profile.add_uses(actions)
 		return
-	profile.add_use(use)
+	for action: String in actions:
+		@warning_ignore("unsafe_method_access")
+		profile.add_use(action)
+
+
+func _reset_use_state(use: String) -> void:
 	var verb := verb_of_use(use)
 	_unused[verb] = 0.0
 	_revived[verb] = false
@@ -248,6 +275,19 @@ func record_use(use: String) -> void:
 		_boost_rest = BOOST_REST
 	if _lessons.has(use):
 		_take_down(use)
+
+
+func record_use(use: String) -> void:
+	if not game.flow.in_play():
+		return
+	if use == SHOOT:
+		if not retired(SHOOT):
+			profile.add_use(SHOOT)
+		return
+	@warning_ignore("unsafe_method_access")
+	if profile.uses(use) < _use_cap(use):
+		profile.add_use(use)
+	_reset_use_state(use)
 
 
 # Shows the key of a new move beside the ball: the player's own key for `action`, with the picture
@@ -378,9 +418,11 @@ static func hook_mark(aim: Dictionary) -> Vector3:
 
 
 static func _ring_on(body, else_at: Vector3) -> Vector3:
+	# A piece of the park wears no ring, and its origin can lie at its foot, far below what the aim touches.
 	if not is_instance_valid(body) or not body is Node3D or Augments.anchor_line(body):
 		return else_at
-	return body.get_global_transform_interpolated().origin
+	var thing: Node3D = body
+	return else_at if thing.is_in_group(Augments.WORLD_ANCHOR_GROUP) else thing.get_global_transform_interpolated().origin
 
 
 func _state_of(verb: String, view: Dictionary) -> String:
@@ -644,10 +686,10 @@ func _read_pull(delta: float) -> Dictionary:
 		_pull_turn = 0.0
 	elif _pull_turn == 0.0 or over * _pull_turn < -TURN_OVER:
 		_pull_turn = 1.0 if over >= 0.0 else -1.0
-	if _pull_done <= 0.0 and _pull_turn == 0.0 and (_pull["times"] >= PULL_LEARNED or not (_pull["on"] or _pull_lost > 0.0 or (_pull_near and _pull_seen))):
+	if _pull_done <= 0.0 and _pull_turn == 0.0 and ((_pull["times"] >= PULL_LEARNED and not _pull["asks"]) or not (_pull["on"] or _pull_lost > 0.0 or (_pull_near and _pull_seen))):
 		return {}
 	var word := ""
-	if _pull_done <= 0.0 and _pull["times"] == 0:
+	if _pull_done <= 0.0 and (_pull["asks"] or _pull["times"] == 0):
 		word = LETGO_WORD if _pull["let_go"] else PULL_WORD
 		if _pull["dark"]:
 			word = PULL_WAIT if _pull["comes_back"] else ""
@@ -742,6 +784,11 @@ func _seen(prompt: Dictionary) -> bool:
 # A closing hit, or the way out of an ultimate: this key goes before every other.
 func calls_first() -> bool:
 	return shown.any(func(prompt): return prompt["verb"] == urgent or prompt["verb"] in RETICLE_VERBS)
+
+
+# The shell is about to go off: the player has only the fuse's time, and reads one key.
+func cooling() -> bool:
+	return visible and shown.any(func(prompt: Dictionary) -> bool: return prompt["verb"] == VENT)
 
 
 func shown_glyphs() -> Array[String]:
@@ -850,6 +897,9 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 		if verb in LEAVES_FINDS and KeyRoom.blocked(item.rect.grow(KeyRoom.ROOM if waited else 0.0), _find_words()):
 			_covered[verb] = true
 			return false
+		if verb not in [PULL, urgent] and _under_red(item.rect, waited):
+			_covered[verb] = true
+			return false
 		return true
 	var rect: Rect2 = item.rect
 	var places: Array[Rect2] = [rect]
@@ -899,7 +949,7 @@ func _hot_place(places: Array[Rect2], kept: int, taken: Array[Rect2], cam: Camer
 
 
 func _beside_finds(verb: String, rect: Rect2, area: Rect2, sight: Rect2) -> Rect2:
-	var words := _find_words()
+	var words := _find_words() + _reds()
 	var places: Array[Rect2] = [rect]
 	var names := ["own"]
 	for way: String in ["below", "above"]:
@@ -968,6 +1018,17 @@ func _spikes() -> Array[Rect2]:
 	for room in rooms:
 		out.append(room.grow((PLATE_PAD + InstrumentKit.TAG_ROOM) * URGENT_SCALE))
 	return out
+
+
+func _under_red(rect: Rect2, waited: bool) -> bool:
+	return KeyRoom.blocked(rect.grow(KeyRoom.ROOM if waited else 0.0), _reds())
+
+
+# Nothing red is ever under a key: not the marks, and not the spikes for the machines the player has not seen.
+func _reds() -> Array[Rect2]:
+	@warning_ignore("unsafe_method_access")
+	var rooms: Array[Rect2] = game.hud.stop_ring.rooms()
+	return _red_marks() + rooms
 
 
 func _machines(cam: Camera3D, ball: Vector3) -> Array[Rect2]:

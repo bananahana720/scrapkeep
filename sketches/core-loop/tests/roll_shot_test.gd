@@ -1,5 +1,6 @@
 extends SceneTree
 
+# slow: it starts the whole game and fires the pilot's real gun from a ball at each speed
 const Game := preload("res://src/game.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")

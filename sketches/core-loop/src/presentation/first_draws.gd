@@ -12,8 +12,6 @@ extends Node
 # Physics uses those threads too: its jobs pile up behind the compiles until none is left, and
 # then the whole game waits. Nothing has to move under the cover, so physics rests from the first
 # mesh asked for until a mark has settled. Rays still find the ground that is laid meanwhile.
-# The first room with a light of its own (a ReflectionProbe) makes the engine ask for more
-# pipelines for every surface in the game. A small one in the empty view asks for them early.
 
 const SimClock := preload("res://src/core/sim_clock.gd")
 const OwnJobs := preload("res://src/core/own_jobs.gd")
@@ -23,14 +21,12 @@ const BUSY_MS := 500
 const MESHES_PATH := "res://assets/generated/first_meshes.tres"
 # A material's shader is read at its first mesh, so all at once would hold the picture for a second.
 const ASK_US := 4000
-# A probe is found in one frame, drawn in the next, and what it needs is asked for after that.
-const ROOM_FRAMES := 3
-const ROOM_LAYER := 20
+# Nothing in the game is on it.
+const EMPTY_LAYER := 20
 
 # The title crew has been compiled, so other views may be drawn too.
 var title_open := false
 var _view: SubViewport
-var _room: ReflectionProbe
 var _lock := Mutex.new()
 var _freed := {}
 # Pipelines are asked for while a frame is drawn, so a mark counts from the next one.
@@ -57,16 +53,10 @@ func _ready() -> void:
 	camera.environment = Environment.new()
 	camera.environment.ssao_enabled = true
 	_view.add_child(camera)
-	_room = ReflectionProbe.new()
-	_room.interior = true
-	_room.visible = false
-	_view.add_child(_room)
 	add_child(_view)
-	# Views stood in here are asked for and never drawn. One the probe drew would hold the picture
-	# until every pipeline in the queue before its own is compiled.
-	camera.cull_mask = 1 << (ROOM_LAYER - 1)
-	_room.layers = camera.cull_mask
-	_room.cull_mask = 0
+	# Views stood in here are asked for and never drawn. A drawn one would hold the picture until
+	# every pipeline in the queue before its own is compiled.
+	camera.cull_mask = 1 << (EMPTY_LAYER - 1)
 	set_process(false)
 	RenderingServer.frame_post_draw.connect(func(): _frames_to_ask -= 1)
 
@@ -100,12 +90,11 @@ func stand(view: Node3D) -> void:
 	_view.add_child(view)
 
 
-# Everything standing now counts for the next settled(). `rooms` says that a room is among it.
-func mark(rooms := false) -> void:
+# Everything standing now counts for the next settled().
+func mark() -> void:
 	_marked = true
-	_room.visible = rooms
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_frames_to_ask = ROOM_FRAMES if rooms else 1
+	_frames_to_ask = 1
 	_freed = {}
 	_rest_physics(true)
 	set_process(true)

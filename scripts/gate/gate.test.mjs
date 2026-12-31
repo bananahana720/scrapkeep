@@ -41,6 +41,7 @@ import {
   soloEnvironment,
   soloSettles,
   soloTests,
+  outlastsRepeat,
   failedChecks,
   whatFailed,
 } from "./shard.mjs";
@@ -149,6 +150,18 @@ test("a failure is carried only with a ledger row, and blocks when it fails alon
   assert.equal(classifyFailure("fresh_test", [false, false], ledger).call, "new-red");
 });
 
+test("a long test that had no verdict is not started again, and blocks whatever its row says", () => {
+  assert.equal(outlastsRepeat("# smoke: solo timeout=1200s\n"), true);
+  assert.equal(outlastsRepeat("# smoke: timeout=900s\n"), false);
+  assert.equal(outlastsRepeat("# smoke: bots timeout=2400s\n"), false);
+  const stopped = { labels: [], timedOut: true, errorLine: false };
+  const named = ledger.map((row) => (row.kind === "red" ? { ...row, checks: ["a check"] } : row));
+  for (const name of ["red_test", "wobble_test", "fresh_test"]) {
+    const failure = classifyFailure(name, [], named, { threads: 4, runs: [] }, stopped);
+    assert.equal(shardVerdict([failure]).ok, false, `${name} ends ${failure.call}`);
+  }
+});
+
 test("a failed test with a red row is carried from its first run and is not rerun alone", () => {
   const failedACheck = () => ({ timedOut: false, failLines: 1 });
   assert.deepEqual(soloTests(["red_test", "wobble_test", "fresh_test"], ledger, failedACheck), [
@@ -156,12 +169,27 @@ test("a failed test with a red row is carried from its first run and is not reru
     "fresh_test",
   ]);
   assert.deepEqual(
-    soloTests(["red_test"], ledger, () => ({ timedOut: true, failLines: 0 })),
+    soloTests(
+      ["red_test"],
+      ledger,
+      () => ({ timedOut: true, failLines: 0 }),
+      () => false,
+    ),
     ["red_test"],
   );
   assert.deepEqual(
     soloTests(["red_test"], ledger, () => ({ timedOut: false, failLines: 0 })),
     ["red_test"],
+  );
+  assert.deepEqual(
+    soloTests(
+      ["red_test"],
+      ledger,
+      () => ({ timedOut: true, failLines: 0 }),
+      () => true,
+    ),
+    [],
+    "a test stopped at a long limit is not started again",
   );
   assert.deepEqual(
     soloTests(["red_test"], ledger, () => null),
@@ -225,6 +253,7 @@ test("every failed run of a listed test is read against its row, not only the la
     labels: ["stage 1 draw", "pin within 2 s"],
     timedOut: true,
     errorLine: false,
+    scriptError: false,
   });
   assert.equal(classifyFailure("red_test", [false], named, null, mixed).call, "new-red");
   const retried = whatFailed([
@@ -251,13 +280,36 @@ test("every failed run of a listed test is read against its row, not only the la
       { ok: false, text: pin + "ERROR: resumed after await\n", timedOut: false },
       { ok: true, text: other, timedOut: false },
     ]),
-    { labels: ["pin within 2 s"], timedOut: false, errorLine: true },
+    { labels: ["pin within 2 s"], timedOut: false, errorLine: true, scriptError: false },
   );
-  assert.equal(
-    whatFailed([{ ok: false, text: pin + "SCRIPT ERROR: Invalid call\n", timedOut: false }])
-      .errorLine,
-    true,
-  );
+  const broken = whatFailed([
+    { ok: false, text: pin + "SCRIPT ERROR: Invalid call\n", timedOut: false },
+  ]);
+  assert.deepEqual([broken.errorLine, broken.scriptError], [false, true]);
+  const flaky = [
+    { test: "flaky_test", kind: "flake", owner: "a", review: "b", cause: "c", checks: null },
+  ];
+  const unlisted = (text) =>
+    classifyFailure(
+      "new_test",
+      [true],
+      flaky,
+      null,
+      whatFailed([{ ok: false, text, timedOut: false }]),
+    );
+  assert.equal(unlisted(pin).call, "new-flake");
+  assert.equal(unlisted(pin + "SCRIPT ERROR: Invalid call\n").call, "new-red");
+  const sometimes = (text) =>
+    classifyFailure(
+      "flaky_test",
+      [true],
+      flaky,
+      null,
+      whatFailed([{ ok: false, text, timedOut: false }]),
+    );
+  assert.equal(sometimes(pin).call, "carried");
+  assert.equal(sometimes(pin + "SCRIPT ERROR: Invalid call\n").call, "new-red");
+  assert.match(sometimes("SCRIPT ERROR: Invalid call\n").note, /SCRIPT-ERROR/);
   const shutdown =
     pin +
     "ERROR: 2 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.\n";

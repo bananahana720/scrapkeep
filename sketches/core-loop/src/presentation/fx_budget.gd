@@ -82,7 +82,7 @@ static func ceiling(id: String) -> int:
 			var n := 0
 			for hook in Specs.HOOKS:
 				for fx_id in Specs.HOOKS[hook].effects:
-					n += WorldFx.BURST_POOL * int(Specs.SPECS[fx_id]["max"])
+					n += WorldFx.pool_of(fx_id) * int(Specs.SPECS[fx_id]["max"])
 			return n
 		"thermal_views":
 			return THERMAL_VIEWS

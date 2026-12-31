@@ -34,6 +34,8 @@ const WedgeRescue := preload("res://src/core/wedge_rescue.gd")
 
 enum { TITLE, CLASS_SELECT, STAGE, BEACON, GATES, LAUNCH, SUMMARY, DEAD, BOSS, VICTORY, LAP }
 
+# The spray of a ride hides all of the picture from here.
+const SPRAY_SHUT := 0.99
 const NAMES := ["title", "class_select", "stage", "beacon", "gates", "launch", "summary", "dead", "boss", "victory", "lap"]
 const VICTORY_SECONDS := 2.5
 const HELD_TOOL := "active"
@@ -165,6 +167,8 @@ var _keep_wait := KEEP_EVERY_S
 # A Continue is on its way and the run does not have everything back yet. What it would write now is less than what the
 # disk holds, so nothing of it is written until `_come_back`: a game that ends in between has lost nothing.
 var _coming_back := false
+# The run has left a park, and the entrance of the next is not on the disk yet. Until it is, the disk keeps the park it left.
+var _entering := false
 var _entrance_due := false
 var _park_due := false
 var last_keep_usec := 0
@@ -1004,7 +1008,7 @@ func _read_progress() -> Dictionary:
 
 # Between an entrance and the way out, while the run is alive and whole.
 func _park_open() -> bool:
-	return _progress != null and not _coming_back and state in [STAGE, BEACON, GATES, LAUNCH] and not _launched and not ctx.run.cleared and ctx.run.alive()
+	return _progress != null and not _coming_back and not _entering and state in [STAGE, BEACON, GATES, LAUNCH] and not _launched and not ctx.run.cleared and ctx.run.alive()
 
 
 func _progress_doc() -> Dictionary:
@@ -1383,10 +1387,22 @@ func _clear_exit_ride() -> void:
 		_exit_ride = null
 
 
+# The ride whose spray may lie over the picture.
+func _spraying() -> RefCounted:
+	return _exit_ride if riding_exit() else _ended_ride
+
+
+# While held, the spray stays shut although the ride has ended.
+func hold_spray(on: bool) -> void:
+	var ride := _spraying()
+	if ride != null:
+		var _done: Variant = ride.call("hold_spray", on)
+
+
 # How far a ride's spray covers the picture, from 0 to 1.
 func spray_drawn() -> float:
-	var ride = _exit_ride if riding_exit() else _ended_ride
-	return ride.spray_drawn() if ride != null else 0.0
+	var ride := _spraying()
+	return ride.call("spray_drawn") if ride != null else 0.0
 
 
 func _park_end(index: int, end: String) -> Dictionary:
@@ -1416,6 +1432,7 @@ func arrival_velocity(index: int, carried: Vector3, crossing := true) -> Vector3
 func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	var over_crest := riding_exit() and state == LAUNCH
 	var height := entry_lift(index)
+	_entering = true
 	ctx.run.enter_stage(index)
 	var world: int = ctx.stages.world_of(index)
 	ctx.run.world = world
@@ -1457,6 +1474,7 @@ func _stand_in_stage(index: int, velocity: Vector3, heading: Vector3, height: fl
 
 
 func _keep_entrance(at: Vector3, velocity: Vector3, doc: Dictionary) -> void:
+	_entering = false
 	ctx.run.set_snapshot_entry(at, velocity, ctx.camera.yaw)
 	if store == null:
 		return
@@ -2024,7 +2042,19 @@ func _advance_from(cleared: int, velocity = null) -> void:
 		_end_run_won()
 		return
 	_settle_brindle_cobalt_pick()
-	enter_stage(cleared + 1, ctx.player.state.velocity if velocity == null else velocity, false)
+	var enter := enter_stage.bind(cleared + 1, ctx.player.state.velocity if velocity == null else velocity, false)
+	if not _crosses_under_spray(enter):
+		enter.call()
+
+
+# Whether the game enters the next park behind the shut spray of the ride.
+func _crosses_under_spray(enter: Callable) -> bool:
+	if not riding_exit() or float(_spraying().call("covered")) < SPRAY_SHUT:
+		return false
+	var host: Node = ctx.root
+	# From the first piece on nothing is written until the next park is entered.
+	keep_soon()
+	return host.has_method("cross_under_spray") and bool(host.call("cross_under_spray", enter))
 
 
 func _settle_brindle_cobalt_pick() -> void:

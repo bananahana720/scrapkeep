@@ -1,6 +1,6 @@
 # PLANT --plant-fickle -> [60 Hz: from 0 degrees the key changes its place once at most]: every frame is a new attack
 # PLANT --plant-restless -> [in a crowd a hidden key costs at most every second frame]: every frame asks for another key
-# PLANT --plant-over-spike -> [60 Hz, 0 other machines: the big key is off every red spike], [an ordinary key is off the red spike]: the keys do not hear of the spikes
+# PLANT --plant-over-spike -> [60 Hz, 0 other machines: the big key is off every red spike], [an ordinary key is off the red spike], [the hook's key is off the red spike]: the keys do not hear of the spikes
 # PLANT --plant-unseen -> [(1280, 720) the escape key is off the machine]: the machines are in no group
 extends SceneTree
 
@@ -186,9 +186,9 @@ func _run() -> void:
 		_steer_keys(size)
 		_hot_shell(size)
 	_view_port.size = Vector2i(1600, 900)
+	_game.hud.stop_ring.deaf = T.plant_active("--plant-over-spike")
 	_finds()
 	_gauges()
-	_game.hud.stop_ring.deaf = T.plant_active("--plant-over-spike")
 	_ordinary_and_spike()
 	_no_other_place()
 	for hz in [60, 90, 120]:
@@ -573,6 +573,24 @@ func _finds() -> void:
 	words.append(Rect2(0.0, 0.0, 1600.0, 900.0))
 	_t.eq("with words on every side the hook's key stays where it is", _keys.word_rects(), hook)
 	words.clear()
+	# Danger goes first: the key is past the spike, or not there.
+	var spikes := _game.hud.stop_ring.boxes
+	spikes.append(Rect2(hook[0].position + Vector2(-60.0, 4.0), Vector2(160.0, 20.0)))
+	var past := _keys.word_rects()
+	@warning_ignore("return_value_discarded")
+	_t.check("the hook's key is off the red spike", past.size() == 1 and not past[0].intersects(spikes[0]), "%s, spike %s" % [past, spikes])
+	spikes[0] = Rect2(0.0, 0.0, hook[0].get_center().x, 900.0)
+	@warning_ignore("return_value_discarded")
+	_t.eq("a spike all round leaves the hook without a key", _keys.word_rects().size(), 0)
+	var comes := 0
+	for i in 60:
+		spikes[0].size.x = hook[0].position.x + (3.0 if i % 2 == 0 else -3.0)
+		comes += _keys.word_rects().size()
+	@warning_ignore("return_value_discarded")
+	_t.eq("and it does not flicker while the spike trembles at its edge", comes, 0)
+	spikes.clear()
+	@warning_ignore("return_value_discarded")
+	_t.eq("it is back in its place once the spike is gone", _keys.word_rects(), hook)
 	# The key that says shoot waits for the words.
 	_keys.new_run()
 	var shot := _view()

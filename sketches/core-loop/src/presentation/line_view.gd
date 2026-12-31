@@ -319,8 +319,13 @@ static func _material(over := false) -> StandardMaterial3D:
 
 static func _wound_steel(hot := false) -> StandardMaterial3D:
 	var weave := Image.create_empty(16, 256, false, Image.FORMAT_RGB8)
-	var brass := EventKinds.role_color("amber")
+	var brass := EventKinds.role_color("amber").darkened(0.35)
 	var seam := brass.darkened(0.74)
+	# The line's own colour multiplies this picture. Three lays of the rope take it back out and stay bare steel, the
+	# fourth carries it, so the rope reads as wire and still says whose it is.
+	var live := EventKinds.line_color("latched_world").lightened(TAUT_LIGHTEN)
+	var least := minf(live.r, minf(live.g, live.b))
+	var bare := Color(least / live.r, least / live.g, least / live.b) * 1.15
 	for column in weave.get_width():
 		var across := (column + 0.5) / weave.get_width() * 2.0 - 1.0
 		var bevel := sqrt(1.0 - across * across)
@@ -330,13 +335,15 @@ static func _wound_steel(hot := false) -> StandardMaterial3D:
 		for row in weave.get_height():
 			var twist := TAU * (row / 16.0 + winding)
 			var groove := pow(0.5 + 0.5 * cos(twist), 4.0)
-			var steel := 0.23 + 0.58 * bevel + 0.47 * glint - 0.30 * groove
+			var steel := 0.20 + 0.58 * bevel + 0.47 * glint - 0.42 * groove
 			var color := Color(steel, steel, steel)
+			if not hot and floori(twist / TAU + 0.5) & 3 != 0:
+				color = bare * steel
 			if hot and absf(absf(across) - 0.46) < 0.14:
 				color = Parts.GRAPPLE_MUTATIONS.hot_wire.color.lightened(0.4)
 			var band := absi(row - 128)
-			if band <= 15:
-				color = serving if band >= 3 and band <= 12 else seam
+			if band <= 11:
+				color = serving if band >= 2 and band <= 9 else seam
 			weave.set_pixel(column, row, color)
 	weave.generate_mipmaps()
 	var material := _material()
@@ -809,16 +816,16 @@ func _swarf(mesh: ImmediateMesh, centre: Vector3, reach: float, age: float, lens
 	for index in 10:
 		var angle := index * 2.4 + 0.32
 		var out := lens.x * cos(angle) + lens.y * sin(angle)
-		var across := lens.z.cross(out) * reach * 0.052 * (1.0 - age)
+		var across := lens.z.cross(out) * reach * 0.024 * (1.0 - 0.6 * age)
 		var speed := 1.35 + 0.36 * (index % 4)
 		var tip := centre + out * reach * (0.82 + speed * age) + Vector3.DOWN * reach * age * age
 		var tail := tip - (out * speed + Vector3.DOWN * 2.0 * age) * reach * 0.32
-		mesh.surface_set_color(Color(brass, 0.0))
-		mesh.surface_add_vertex(tail)
-		mesh.surface_set_color(Color(brass, hot.a))
-		mesh.surface_add_vertex(tip - across)
-		mesh.surface_set_color(hot)
-		mesh.surface_add_vertex(tip + across)
+		# A sliver: it fades out behind, is widest two thirds along and ends in a point.
+		var belly := tail.lerp(tip, 0.68)
+		for ends: Array in [[tail, belly - across, belly + across], [belly + across, belly - across, tip]]:
+			for at: Vector3 in ends:
+				mesh.surface_set_color(Color(brass, 0.0) if at == tail else hot if at == tip else Color(brass.lerp(hot, 0.5), hot.a))
+				mesh.surface_add_vertex(at)
 
 
 func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
