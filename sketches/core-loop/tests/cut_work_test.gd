@@ -45,17 +45,32 @@ func _run() -> void:
 	blind.done(true)
 	_t.check("ground that cannot be read leaves nothing lit", blind.lit_cells().is_empty())
 	var dropped := CutWork.new(ORIGIN, cells, hull, {"faces": ground})
-	dropped.drop()
-	_t.check("a dropped one leaves no work behind", dropped.done(false) and dropped.lit_cells().is_empty())
+	dropped.stop()
+	_t.check("a stopped one ends with nothing", dropped.done(true) and dropped.lit_cells().is_empty())
+
+	# The engine asks the same workers what a picture shows, and the main thread waits for the answer.
+	var busy := CutWork.new(ORIGIN, cells, hull, {"faces": _rugged(26)})
+	busy.done(false)
+	for _i: int in 400:
+		if busy.handed_out():
+			break
+		SectorCarver.new().carve(ORIGIN, cells, [], hull, {"faces": ground})
+		busy.done(false)
+	var urgent := WorkerThreadPool.add_group_task(func(_index: int) -> void: pass, 64, -1, true)
+	WorkerThreadPool.wait_for_group_task_completion(urgent)
+	var left := busy.cells_left()
+	_t.check("urgent work of the engine goes before it", left > 12, "%d of %d cells left" % [left, cells.size()])
+	busy.stop()
+	busy.done(true)
 	quit(_t.verdict())
 
 
 # Steep little slopes, each on a plane of its own.
-func _rugged() -> Array:
+func _rugged(side := 14) -> Array:
 	var faces: Array = []
-	for x: int in 14:
-		for z: int in 14:
-			var at := Vector3(4.0 + x * 1.8, 0.0, -12.6 + z * 1.8)
+	for x: int in side:
+		for z: int in side:
+			var at := Vector3(4.0 + x * 25.2 / side, 0.0, -12.6 + z * 25.2 / side)
 			var peak := 0.6 + fmod(x * 0.37 + z * 0.61, 1.0) * 1.6
-			faces.append([at, at + Vector3(0.9, peak, 0.9), at + Vector3(1.8, 0.0, 0.1 * (z % 3))])
+			faces.append([at, at + Vector3(12.6 / side, peak, 12.6 / side), at + Vector3(25.2 / side, 0.0, 0.1 * (z % 3))])
 	return faces

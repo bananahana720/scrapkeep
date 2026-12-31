@@ -947,8 +947,12 @@ func _peak_aim() -> Vector3:
 
 
 const CUT_TICKS := LATE_TICKS
+const CUT_LATEST := 27
 var cut_ticks := CUT_TICKS
+# False: also a headless game goes on while a cut is worked out.
+var cuts_wait := true
 var _cuts_due: Array = []
+var _cuts_dropped: Array = []
 
 
 func full_cut(at: Vector3, dir: Vector3, heft: float) -> int:
@@ -966,38 +970,77 @@ func full_cut(at: Vector3, dir: Vector3, heft: float) -> int:
 
 
 func _land_cut(shape: Dictionary, at: Vector3, heft: float) -> int:
-	var hits := 0
-	for enemy in select(shape):
-		_beam_hit(enemy, Weapons.FULL_CUT_DAMAGE * heft, at)
-		hits += 1
-	_sweep_blade("rivet_scar", shape)
-	_scar_left = Weapons.FULL_CUT_SCAR
+	var hits := _cut_through(select(shape), at, heft)
+	_leave_scar(shape)
 	return hits
 
 
+func _cut_through(enemies: Array, at: Vector3, heft: float) -> int:
+	for enemy: Node3D in enemies:
+		_beam_hit(enemy, Weapons.FULL_CUT_DAMAGE * heft, at)
+	return enemies.size()
+
+
+func _leave_scar(shape: Dictionary) -> void:
+	_sweep_blade("rivet_scar", shape)
+	_scar_left = Weapons.FULL_CUT_SCAR
+
+
 # A game that counts ticks waits for the workers, so the cut lands on the same tick every time. A player's game
-# does not stand still for them: there a cut that takes longer lands when it is done.
-func _step_cuts(now := Engine.get_physics_frames()) -> void:
+# does not stand still for them. There a cut that takes longer lands when it is done, or, CUT_LATEST ticks after
+# the blow, on whoever stands in it with nothing between; its scar follows.
+func step_cuts(now := Engine.get_physics_frames()) -> void:
+	if not _cuts_dropped.is_empty():
+		_cuts_dropped = _cuts_dropped.filter(func(work: CutWork) -> bool: return not work.done(false))
 	for job: Dictionary in _cuts_due:
 		var early: CutWork = job["work"]
 		var _handed_out := early.done(false)
-	var wait := SimClock.ticks or AppShell.headless()
-	while not _cuts_due.is_empty() and now >= int(_cuts_due[0]["due"]):
-		var work: CutWork = _cuts_due[0]["work"]
-		if not work.done(wait):
+	var wait := cuts_wait and (SimClock.ticks or AppShell.headless())
+	for job: Dictionary in _cuts_due.duplicate():
+		if now < int(job["due"]):
 			return
-		var job: Dictionary = _cuts_due.pop_front()
-		var hits := _land_cut(_sector_shape(job["sector"], work.lit_cells(), work.shadows), job["at"], job["heft"])
-		var record: Dictionary = job["record"]
-		if not record.is_empty():
-			record["volley_hits"] = int(record.get("volley_hits", 0)) + hits
+		var work: CutWork = job["work"]
+		if work.done(wait):
+			_cuts_due.erase(job)
+			var shape := _sector_shape(job["sector"], work.lit_cells(), work.shadows)
+			if not job.has("landed"):
+				_count_cut(job, _cut_through(select(shape), job["at"], job["heft"]))
+			_leave_scar(shape)
+		elif not job.has("landed") and now >= int(job["due"]) - cut_ticks + CUT_LATEST:
+			job["landed"] = true
+			var sector: Dictionary = job["sector"]
+			var open := select(_sector_shape(sector, sector["cells"], [])).filter(_in_the_open.bind(job["at"]))
+			_count_cut(job, _cut_through(open, job["at"], job["heft"]))
 
 
-func _drop_cuts() -> void:
+func cuts_under_way() -> int:
+	return _cuts_due.size()
+
+
+func _count_cut(job: Dictionary, hits: int) -> void:
+	var record: Dictionary = job["record"]
+	if not record.is_empty():
+		record["volley_hits"] = int(record.get("volley_hits", 0)) + hits
+
+
+# Its middle or its top can be seen from there past the ground.
+func _in_the_open(enemy: Node3D, from: Vector3) -> bool:
+	var space := enemy.get_world_3d().direct_space_state
+	for up: float in [0.0, 0.8]:
+		var to := enemy.global_position + Vector3.UP * up * float(combat.enemy_hull(enemy))
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Hitscan.WORLD)).is_empty():
+			return true
+	return false
+
+
+# Their workers end by themselves; whoever leaves for good waits for them.
+func _drop_cuts(join := false) -> void:
 	for job: Dictionary in _cuts_due:
 		var work: CutWork = job["work"]
-		work.drop()
+		work.stop()
+		_cuts_dropped.append(work)
 	_cuts_due = []
+	_cuts_dropped = _cuts_dropped.filter(func(work: CutWork) -> bool: return not work.done(join))
 
 
 func breach_reach() -> float:
@@ -1260,7 +1303,7 @@ func step(delta: float) -> void:
 	_step_preview()
 	_step_piece(delta)
 	_step_late()
-	_step_cuts()
+	step_cuts()
 	_step_cards()
 
 
@@ -1271,7 +1314,7 @@ const WARM_REACH := 60.0
 func _exit_tree() -> void:
 	_drop_warm_volume()
 	_drop_late()
-	_drop_cuts()
+	_drop_cuts(true)
 	_stop_watching()
 	terrain.finish()
 	ahead.finish()
@@ -1279,7 +1322,7 @@ func _exit_tree() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		_drop_cuts()
+		_drop_cuts(true)
 
 
 func _drop_warm_volume() -> void:

@@ -1,0 +1,69 @@
+extends "res://tests/rivet_full_cut_late_test.gd"
+
+# In a player's game nobody waits for the workers of a Full Cut. When they are late, the cut lands CUT_LATEST ticks
+# after the blow on whoever stands in it with nothing between, once, and its scar follows when they are done.
+
+
+func _initialize() -> void:
+	_t = T.new("rivet_cut_bound_test")
+	_expected_checks = 8
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	_run()
+
+
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument")
+func _run() -> void:
+	await _boot()
+	var at: Vector3 = _player.ball_position()
+	var wall := StaticBody3D.new()
+	wall.collision_layer = 1
+	var collision := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.5, 30.0, 30.0)
+	collision.shape = box
+	wall.add_child(collision)
+	_game.add_child(wall)
+	wall.global_position = at + Vector3.RIGHT * 9.0
+	await _fresh()
+	_kit.cut_ticks = Kit.CUT_TICKS
+	_kit.cuts_wait = false
+	var open: Node3D = await _stand()
+	var hidden := _enemy("chaser", 14.0)
+	hidden.set_physics_process(false)
+	await physics_frame
+
+	# The first cut here reads the shapes of the ground, on workers of its own.
+	_kit.full_cut(at, Vector3.LEFT, 1.0)
+	_kit.full_cut(at, Vector3.RIGHT, 1.0)
+	_kit._clear()
+	_struck.clear()
+
+	var gate := Semaphore.new()
+	var held: Array[int] = []
+	# Only the places for work that is not urgent, which is what the cells are.
+	for _i: int in OS.get_processor_count():
+		held.append(WorkerThreadPool.add_task(gate.wait, false))
+	at = _player.ball_position()
+	var blow := Engine.get_physics_frames()
+	_kit.full_cut(at, Vector3.RIGHT, 1.0)
+	_kit.step_cuts(blow + Kit.CUT_LATEST - 1)
+	_t.check("the game goes on while the workers are late", _kit.cuts_under_way() == 1 and _hits(open).is_empty())
+	_kit.step_cuts(blow + Kit.CUT_LATEST)
+	_t.eq("at the latest tick it lands on who stands in the open", _hits(open).size(), 1)
+	_t.check("not on who stands behind the wall", _hits(hidden).is_empty())
+	_t.check("its scar waits for the workers", _kit.cuts_under_way() == 1 and not _kit.blade.shapes.has("rivet_scar"))
+	for _i: int in held.size():
+		gate.post()
+	for task: int in held:
+		WorkerThreadPool.wait_for_task_completion(task)
+	for _i: int in 300:
+		if _kit.cuts_under_way() == 0:
+			break
+		await physics_frame
+		_kit.step_cuts(blow + Kit.CUT_LATEST + 1)
+	_t.check("then it is drawn", _kit.cuts_under_way() == 0 and _kit.blade.shapes.has("rivet_scar"))
+	_t.eq("and hits nobody twice", _hits(open).size(), 1)
+	_t.check("nor whom the wall covers", _hits(hidden).is_empty())
+	_finish()

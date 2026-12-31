@@ -37,7 +37,10 @@ func done(wait: bool) -> bool:
 			return false
 		var _joined := WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
-		_group = WorkerThreadPool.add_group_task(_shade_one, _cells.size(), WORKERS, true, "rivet full cut")
+		if _stop:
+			return true
+		# Not urgent: urgent work fills every worker, and the engine's own look at what a picture shows would wait for it.
+		_group = WorkerThreadPool.add_group_task(_shade_one, _cells.size(), WORKERS, false, "rivet full cut")
 	if _group >= 0:
 		if not wait and not WorkerThreadPool.is_group_task_completed(_group):
 			return false
@@ -46,18 +49,25 @@ func done(wait: bool) -> bool:
 	return true
 
 
+func handed_out() -> bool:
+	return _group >= 0
+
+
+func cells_left() -> int:
+	return _lit.count(null)
+
+
 func lit_cells() -> Array:
 	var all: Array = []
-	if not _found.has("unreadable"):
+	if not _stop and not _found.has("unreadable"):
 		for lit: Array in _lit:
 			all.append_array(lit)
 	return all
 
 
-# Nobody wants it any more. Waits only for the cells under way.
-func drop() -> void:
+# Nobody wants it any more. What is under way ends by itself: ask done() until it is.
+func stop() -> void:
 	_stop = true
-	var _ended := done(true)
 
 
 func _find_shadows() -> void:
