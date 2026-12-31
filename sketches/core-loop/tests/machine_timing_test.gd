@@ -1,0 +1,136 @@
+# smoke: solo timeout=120s fixed-fps=120
+extends SceneTree
+# guards: src/presentation/machine_body.gd _aim _blow _keep_time _lateness _landing
+
+# A machine is heavy, so a blow runs out from its foot to its tool and never moves all of it at once.
+#   order    a part that hangs on a moving part is fastest later than that one
+#   on time  the tool is there when the fight says so: no later than REACH.strike after the hit, and not before it
+#   patient  the tool stays drawn back until the hit, though its foot has set off
+#   ground   on the way no part goes deeper than in the poses it moves between
+# Planted fault, which must turn it red: --plant-at-once moves all parts together.
+const MachineBody := preload("res://src/presentation/machine_body.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const T := preload("res://tests/support/t.gd")
+
+const HZ := 120
+const WARNING_S := 1.4
+# So long before the hit it is all drawn back and nothing has set off yet.
+const DRAWN_S := 0.125
+const THROW_FROM_S := 0.2
+const MOVES := 0.06
+const DEEPER_M := 0.04
+
+
+class Crew extends CharacterBody3D:
+	@warning_ignore("unused_signal")
+	signal attack_phase(facts: Dictionary)
+	var target = null
+	var hangs := false
+	var hp := 1.0
+	var max_hp := 1.0
+	var reaction_pivot: Node3D
+	var phase := ""
+	var progress := 0.0
+
+	func attack_phase_now() -> String:
+		return phase
+
+	func attack_progress() -> float:
+		return progress
+
+	func gives_warning() -> bool:
+		return false
+
+	func at_work() -> bool:
+		return false
+
+
+var _t := T.new("machine_timing_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	Engine.physics_ticks_per_second = HZ
+	for kind: String in MachineBody.BUILT:
+		await _strike(kind)
+	quit(_t.verdict())
+
+
+func _strike(kind: String) -> void:
+	var body := Crew.new()
+	var hull := CollisionShape3D.new()
+	hull.shape = BoxShape3D.new()
+	body.add_child(hull)
+	body.reaction_pivot = Node3D.new()
+	body.add_child(body.reaction_pivot)
+	root.add_child(body)
+	var machine = MachineBody.stand(kind, body.reaction_pivot, 0.0)
+	machine.seat(body)
+	var row: Dictionary = MachineBody.stock(kind)
+	if T.plant_active("--plant-at-once"):
+		row.late.fill(1.0)
+	var throws: bool = row.poses.has("release")
+	var bones: Skeleton3D = machine.skeleton
+	var hit := roundi(WARNING_S * HZ)
+	# Every tick: where each part is on the one that carries it, and how low the machine reaches.
+	var poses: Array[Array] = []
+	var lows: Array[float] = []
+	body.phase = TelegraphRecord.PHASE_STARTUP
+	for tick in hit + HZ:
+		body.progress = minf(1.0, float(tick) / hit)
+		if tick == hit:
+			body.phase = TelegraphRecord.PHASE_ACTIVE
+			body.attack_phase.emit({"phase": TelegraphRecord.PHASE_ACTIVE})
+		await physics_frame
+		await process_frame
+		var pose := []
+		for i in bones.get_bone_count():
+			pose.append([bones.get_bone_pose_position(i), bones.get_bone_pose_rotation(i)])
+		poses.append(pose)
+		var low := INF
+		for part: Array in row.outline:
+			for spot: Vector3 in part[1]:
+				low = minf(low, (bones.get_bone_global_pose(part[0]) * spot).y)
+		lows.append(low)
+	var drawn := hit - roundi((THROW_FROM_S if throws else DRAWN_S) * HZ)
+	var done := hit - 1 if throws else hit + HZ - 1
+	var latest := hit - 1 if throws else hit + roundi((MachineBody.REACH.strike + 0.02) * HZ)
+	var parts := range(bones.get_bone_count()).filter(func(i: int) -> bool: return _apart(poses[drawn][i], poses[done][i]) > MOVES)
+	var fastest_at := {}
+	for i: int in parts:
+		var most := 0.0
+		for tick in range(drawn + 1, latest + 1):
+			var step := _apart(poses[tick - 1][i], poses[tick][i])
+			if step > most + 0.001:
+				most = step
+				fastest_at[i] = tick
+	print("[timing] %s %s" % [kind, ", ".join(parts.map(func(i: int) -> String: return "%s %.0f ms" % [row.names[i], (fastest_at[i] - hit) * 1000.0 / HZ]))])
+	var wrong := []
+	var tool: int = parts[0]
+	for i: int in parts:
+		var up := bones.get_bone_parent(i)
+		while up >= 0 and not up in parts:
+			up = bones.get_bone_parent(up)
+		if up >= 0 and fastest_at[i] <= fastest_at[up]:
+			wrong.append(row.names[i])
+		if row.late[i] > row.late[tool]:
+			tool = i
+	_t.check("%s: each part is fastest after what carries it" % kind, wrong.is_empty(), "together or before: %s" % [wrong])
+	if not throws and String(row.table.load) == "":
+		var way := _apart(poses[drawn][tool], poses[done][tool])
+		var early := _apart(poses[drawn][tool], poses[hit - 1][tool])
+		var there := range(hit, hit + HZ).filter(func(tick: int) -> bool: return _apart(poses[tick][tool], poses[done][tool]) < 0.1 * way)
+		_t.check("%s: its tool stays drawn back until the hit" % kind, early < 0.02 * way, "%.3f of %.3f" % [early, way])
+		_t.check("%s: its tool is there in time" % kind, (there[0] - hit) / float(HZ) <= MachineBody.REACH.strike + 1.5 / HZ, "%.0f ms after the hit" % ((there[0] - hit) * 1000.0 / HZ))
+	var allowed := minf(lows[drawn], lows[-1])
+	var deepest: float = lows.slice(drawn).min()
+	_t.check("%s: no part of it goes into the ground on the way" % kind, deepest >= allowed - DEEPER_M, "%.3f m, its poses reach %.3f m" % [deepest, allowed])
+	body.free()
+
+
+# Metres and radians together: a part a metre long moves about as far by either.
+func _apart(from: Array, to: Array) -> float:
+	return (from[0] as Vector3).distance_to(to[0]) + (from[1] as Quaternion).angle_to(to[1])
