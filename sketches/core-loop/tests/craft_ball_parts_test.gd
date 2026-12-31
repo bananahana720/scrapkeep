@@ -229,7 +229,10 @@ func _sweep(pod: Node3D, held: Accretion, parts: Array, whole := true) -> Sweep:
 		if whole:
 			room = _room_of(gun)
 			seen.fewest = minf(seen.fewest, room.size())
-		for i in held.piece_count() if whole else [2]:
+		var measured: Array[int] = [2]
+		if whole:
+			measured.assign(range(held.piece_count()))
+		for i: int in measured:
 			seen.poses += 1
 			for view: MeshInstance3D in held.pieces()[i].find_children("*", "MeshInstance3D", true, false):
 				for at in _corners(view):
@@ -249,7 +252,7 @@ func _look_at_gun() -> void:
 	var painter := HeroAssets.new()
 	root.add_child(painter)
 	var tuning := Tuning.new()
-	tuning.apply_args(PackedStringArray(["--ball-look=" + CraftBall.LOOK]))
+	var _known := tuning.apply_args(PackedStringArray(["--ball-look=" + CraftBall.LOOK]))
 	painter.ctx = {"tuning": tuning}
 	var ball := Node3D.new()
 	root.add_child(ball)
@@ -264,17 +267,17 @@ func _look_at_gun() -> void:
 	var tall := Parts.ids().filter(func(id: String) -> bool: return PartShapes.own_mesh(id) != null)
 	tall.sort_custom(func(a: String, b: String) -> bool: return PartShapes.own_mesh(a).get_aabb().size.y > PartShapes.own_mesh(b).get_aabb().size.y)
 	var mixed := range(0, Parts.ids().size(), EVERY).map(func(i: int) -> String: return Parts.ids()[i])
-	var sets := {"the tallest parts": tall, "every fourth part": mixed}
-	var grazes := {"the tallest parts": {}, "every fourth part": GRAZES}
+	var sets: Dictionary[String, Array] = {"the tallest parts": tall, "every fourth part": mixed}
+	var grazes: Dictionary[String, Dictionary] = {"the tallest parts": {}, "every fourth part": GRAZES}
 	for which: String in sets:
 		var seen := await _sweep(pod, held, sets[which].slice(0, Accretion.MAX_PIECES))
-		checks.check("%s: the gun is turned all the way round while it is measured" % which, seen.adrift < 0.01 and seen.fewest > 100, "%.3f rad off, %d cells at least" % [seen.adrift, seen.fewest])
+		var _turned := checks.check("%s: the gun is turned all the way round while it is measured" % which, seen.adrift < 0.01 and seen.fewest > 100, "%.3f rad off, %d cells at least" % [seen.adrift, seen.fewest])
 		var over := seen.struck.keys().filter(func(id: String) -> bool: return seen.struck[id] > grazes[which].get(id, 0))
-		checks.check("%s: none stands in the gun, whichever way it points" % which, seen.poses == Accretion.MAX_PIECES * GUN_STEPS and over.is_empty() and seen.deepest < GRAZE_M, "%s of %d poses, %.3f m deep" % [seen.struck, seen.poses, seen.deepest])
-		checks.check("%s: none touches the ground" % which, seen.low > GROUND_M, "%.3f m from the middle, %s" % [seen.low, seen.lowest])
+		var _clear := checks.check("%s: none stands in the gun, whichever way it points" % which, seen.poses == Accretion.MAX_PIECES * GUN_STEPS and over.is_empty() and seen.deepest < GRAZE_M, "%s of %d poses, %.3f m deep" % [seen.struck, seen.poses, seen.deepest])
+		var _above := checks.check("%s: none touches the ground" % which, seen.low > GROUND_M, "%.3f m from the middle, %s" % [seen.low, seen.lowest])
 	for part: String in LOW:
 		var seen := await _sweep(pod, held, tall.filter(func(id: String) -> bool: return id != part).slice(0, 2) + [part], false)
-		checks.check("%s at the bottom stays off the ground, whichever way the gun points" % part, seen.adrift < 0.01 and seen.poses == LOW_STEPS and seen.low > GROUND_M, "%.3f m from the middle" % seen.low)
+		var _above := checks.check("%s at the bottom stays off the ground, whichever way the gun points" % part, seen.adrift < 0.01 and seen.poses == LOW_STEPS and seen.low > GROUND_M, "%.3f m from the middle" % seen.low)
 	ball.free()
 	painter.free()
 

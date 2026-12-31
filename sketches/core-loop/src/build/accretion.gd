@@ -298,6 +298,7 @@ func stand_on_ring(radius: float, height: float) -> void:
 	for i in _pieces.size():
 		if first:
 			_pieces[i].scale = Vector3.ONE * _pieces[i].scale.x
+			_pieces[i].set_meta(INNER_EDGE, null)  # the parts are drawn at another size here
 			_enlarge(_pieces[i], i)
 		stood_on_ring.emit(_pieces[i])
 		_stand(_pieces[i], i)
@@ -347,15 +348,15 @@ static func step_aside(turn: float, inner: float, gun_turn: float) -> float:
 
 
 # From the middle of a part to its edge on the ball's side, by the boxes of its shapes. Measured once for each part.
-static func _inner_edge(piece: Node3D, facing: Basis, out: Vector3) -> float:
-	if not piece.has_meta(INNER_EDGE):
+static func _inner_edge(part: Node3D, facing: Basis, out: Vector3) -> float:
+	if not part.has_meta(INNER_EDGE):
 		var edge := 0.0
-		for view: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
-			var box := _box_in(piece, view)
+		for view: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false):
+			var box := _box_in(part, view)
 			for i in 8:
 				edge = minf(edge, (facing * box.get_endpoint(i)).dot(out))
-		piece.set_meta(INNER_EDGE, edge)
-	return piece.get_meta(INNER_EDGE)
+		part.set_meta(INNER_EDGE, edge)
+	return part.get_meta(INNER_EDGE)
 
 
 static func _enlarge(view: Node3D, index: int) -> void:
