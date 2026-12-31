@@ -200,9 +200,10 @@ func _check_pendulum_tesla() -> void:
 # Two ticks of the line with its hooked end crossing it at "speed" m/s; half of that where the machine stands.
 func _swing_line(machine: Node3D, speed: float) -> void:
 	var rest: Vector3 = _player.kit.anchor
-	_combat._step_pendulum_tesla([machine], 1.0 / 60.0)
-	_player.kit.anchor = rest + Vector3(0.0, 0.0, speed / 60.0)
-	_combat._step_pendulum_tesla([machine], 1.0 / 60.0)
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	_combat._step_pendulum_tesla([machine], tick)
+	_player.kit.anchor = rest + Vector3(0.0, 0.0, speed * tick)
+	_combat._step_pendulum_tesla([machine], tick)
 	_player.kit.anchor = rest
 
 
