@@ -85,7 +85,8 @@ func _run() -> void:
 	# The other machines take minutes, and these faults are the stone's alone.
 	if T.plant_active("--plant-stone-stops") or T.plant_active("--plant-stone-asks-nobody"):
 		await _check_great_ball()
-		_game.free()
+		var grown: Node = _game
+		grown.free()
 		quit(_t.verdict())
 		return
 	_game = Game.new()
