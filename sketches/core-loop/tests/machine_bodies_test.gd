@@ -19,6 +19,8 @@ const T := preload("res://tests/support/t.gd")
 const NEAR_TRIANGLES := 10000
 # The skin and the glass of its lamp.
 const DRAWS := 2
+# What lies level in its pot cannot turn with the pot, so that is a mesh of its own.
+const ONE_MORE_DRAW := ["pourer", "big_drum"]
 const ANSWERS := {
 	"chaser": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
 	"lobber": ["wave", "hang"],
@@ -174,7 +176,7 @@ func _stands(kind: String) -> void:
 			continue
 		draws += part.mesh.get_surface_count()
 		triangles += part.mesh.get_faces().size() / 3
-	_t.check("%s is one skinned mesh" % kind, draws <= DRAWS and triangles > 1000 and triangles <= NEAR_TRIANGLES,
+	_t.check("%s is one skinned mesh" % kind, draws <= DRAWS + int(kind in ONE_MORE_DRAW) and triangles > 1000 and triangles <= NEAR_TRIANGLES,
 		"%d draws, %d triangles" % [draws, triangles])
 	_t.eq("%s adds no body of its own to the physics" % kind, machine.find_children("*", "CollisionObject3D", true, false).size(), 0)
 	_t.check("%s carries one warning lamp" % kind, machine.find_children("WarningLamp", "Node3D", true, false).size() == 1)

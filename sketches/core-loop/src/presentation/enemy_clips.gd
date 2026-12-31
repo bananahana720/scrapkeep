@@ -274,7 +274,7 @@ static func has_procedural(kind_name: String) -> bool:
 
 
 static func supports_kind(kind_name: String) -> bool:
-	return has_clips(kind_name) or has_procedural(kind_name)
+	return has_clips(kind_name) or has_procedural(kind_name) or MachineBody.built(kind_name)
 
 
 static func library(kind_name: String) -> Dictionary:

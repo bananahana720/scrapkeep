@@ -11020,6 +11020,42 @@
    }
   },
   {
+   "id": "machine_big_drum.glb",
+   "path": "res://assets/models/machines/big_drum.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in big_drum.json"
+   }
+  },
+  {
+   "id": "machine_big_drum_far.glb",
+   "path": "res://assets/models/machines/big_drum_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_big_drum_parts.glb",
+   "path": "res://assets/models/machines/big_drum_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_boom_tender.glb",
    "path": "res://assets/models/machines/boom_tender.glb",
    "class": "enemy",
@@ -11452,6 +11488,78 @@
    }
   },
   {
+   "id": "machine_pourer.glb",
+   "path": "res://assets/models/machines/pourer.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in pourer.json"
+   }
+  },
+  {
+   "id": "machine_pourer_far.glb",
+   "path": "res://assets/models/machines/pourer_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_pourer_parts.glb",
+   "path": "res://assets/models/machines/pourer_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_powder_car.glb",
+   "path": "res://assets/models/machines/powder_car.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in powder_car.json"
+   }
+  },
+  {
+   "id": "machine_powder_car_far.glb",
+   "path": "res://assets/models/machines/powder_car_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_powder_car_parts.glb",
+   "path": "res://assets/models/machines/powder_car_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_prop_crew.glb",
    "path": "res://assets/models/machines/prop_crew.glb",
    "class": "enemy",
@@ -11514,6 +11622,78 @@
   {
    "id": "machine_ramp_flipper_parts.glb",
    "path": "res://assets/models/machines/ramp_flipper_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_tail_loader.glb",
+   "path": "res://assets/models/machines/tail_loader.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in tail_loader.json"
+   }
+  },
+  {
+   "id": "machine_tail_loader_far.glb",
+   "path": "res://assets/models/machines/tail_loader_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_tail_loader_parts.glb",
+   "path": "res://assets/models/machines/tail_loader_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_toller.glb",
+   "path": "res://assets/models/machines/toller.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in toller.json"
+   }
+  },
+  {
+   "id": "machine_toller_far.glb",
+   "path": "res://assets/models/machines/toller_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_toller_parts.glb",
+   "path": "res://assets/models/machines/toller_parts.glb",
    "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
@@ -71572,6 +71752,9 @@
   "lunch_tin_string",
   "lunch_tin_string_lod1",
   "lunch_tin_string_lod2",
+  "machine_big_drum.glb",
+  "machine_big_drum_far.glb",
+  "machine_big_drum_parts.glb",
   "machine_boom_tender.glb",
   "machine_boom_tender_far.glb",
   "machine_boom_tender_parts.glb",
@@ -71608,12 +71791,24 @@
   "machine_plated_brute.glb",
   "machine_plated_brute_far.glb",
   "machine_plated_brute_parts.glb",
+  "machine_pourer.glb",
+  "machine_pourer_far.glb",
+  "machine_pourer_parts.glb",
+  "machine_powder_car.glb",
+  "machine_powder_car_far.glb",
+  "machine_powder_car_parts.glb",
   "machine_prop_crew.glb",
   "machine_prop_crew_far.glb",
   "machine_prop_crew_parts.glb",
   "machine_ramp_flipper.glb",
   "machine_ramp_flipper_far.glb",
   "machine_ramp_flipper_parts.glb",
+  "machine_tail_loader.glb",
+  "machine_tail_loader_far.glb",
+  "machine_tail_loader_parts.glb",
+  "machine_toller.glb",
+  "machine_toller_far.glb",
+  "machine_toller_parts.glb",
   "mag_trapper_clips",
   "mend_ward_post",
   "mesa_lip_kicker",

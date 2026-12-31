@@ -102,6 +102,31 @@ const PROFILES := {
 		"zone_shape": "lane", "zone_length": 12.0, "zone_width": 3.0, "at_target": false,
 		"radius": 0.9, "half_height": 1.2,
 	},
+	"tail_loader": {
+		"base_damage": 12.0, "speed": 4.4, "range": 14.0, "warn": 0.75, "live": 0.25, "rest": 1.40,
+		"zone_shape": "ring", "zone_radius": 4.0, "at_target": true,
+		"radius": 1.3, "half_height": 1.3,
+	},
+	"powder_car": {
+		"base_damage": 13.0, "speed": 4.6, "range": 14.0, "warn": 0.80, "live": 0.20, "rest": 1.50,
+		"zone_shape": "ring", "zone_radius": 4.6, "at_target": true,
+		"radius": 1.2, "half_height": 1.2,
+	},
+	"toller": {
+		"base_damage": 12.0, "speed": 3.6, "range": 8.0, "warn": 0.80, "live": 0.30, "rest": 1.50,
+		"zone_shape": "ring", "zone_radius": 6.0, "at_target": false,
+		"radius": 1.3, "half_height": 1.3,
+	},
+	"big_drum": {
+		"base_damage": 11.0, "speed": 3.8, "range": 10.0, "warn": 0.80, "live": 0.30, "rest": 1.50,
+		"zone_shape": "lane", "zone_length": 11.0, "zone_width": 3.6, "at_target": false,
+		"radius": 1.3, "half_height": 1.3,
+	},
+	"pourer": {
+		"base_damage": 11.0, "speed": 4.0, "range": 11.0, "warn": 0.80, "live": 0.30, "rest": 1.45,
+		"zone_shape": "lane", "zone_length": 11.0, "zone_width": 3.0, "at_target": false,
+		"radius": 1.3, "half_height": 1.3,
+	},
 }
 
 const DEFAULT_PROFILE := {

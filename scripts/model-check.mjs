@@ -335,8 +335,9 @@ export function isChunkFile(relPath, meshNodes) {
   return meshNodes.every((n) => CHUNK_NODE_RE.test(n.name));
 }
 
+// quirk: the loose pieces of a broken machine each fly on their own, so none has to touch another.
 export function isDetailOverlayFile(relPath) {
-  return DETAIL_OVERLAY_RE.test(relPath);
+  return DETAIL_OVERLAY_RE.test(relPath) || /machines\/[a-z_]+_parts\.glb$/.test(relPath);
 }
 
 const IS_LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;

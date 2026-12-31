@@ -79,6 +79,36 @@ const ENTRIES := [
 		"text": "Bores a breach where you will be and the floor caves in; smash the rig mid-bore to stop it.",
 	},
 	{
+		"id": "bell_tip", "name": "Ring It Early",
+		"hint": "A bell that stands on its head falls when it likes. Or when you like.",
+		"clue": "a ram on a toller that stands mouth up + its own crew inside the ring",
+		"text": "Rings itself up until it stands on its head. When the stay cracks, count one second and jump the ring. Or ram the stay, and let the ring lay its own crew flat.",
+	},
+	{
+		"id": "drum_vault", "name": "Rimshot",
+		"hint": "A tight skin throws harder than you came.",
+		"clue": "a jump in the moment a big drum's skin throws you",
+		"text": "Its skin throws back whatever comes at it, and a beat on its back clears the road before it. Jump the moment it throws you and you take the throw along. Every hit on the skin booms through its own crew.",
+	},
+	{
+		"id": "slag_spill", "name": "Boil Over",
+		"hint": "A full pot is heaviest when it is half tipped.",
+		"clue": "a ram from behind on a pourer that tips, or its own crew in its slag",
+		"text": "Tips its pot and closes the ground before it with slag that burns for four seconds. Jump it, or cross at its edge when it has cooled. Ram it from behind while it tips, and it boils itself.",
+	},
+	{
+		"id": "keg_back", "name": "Special Delivery",
+		"hint": "The keg goes off when the handle goes down. Until then it is only a barrel.",
+		"clue": "a ram on a powder car's loose keg + its own crew where it comes down",
+		"text": "Rolls a keg of powder into your way and sets it off with the handle at its back. Ram the keg before the handle goes down and it goes off among its own crew. Break the cart and every keg on it blows.",
+	},
+	{
+		"id": "belt_throw", "name": "Stop the Belt",
+		"hint": "What it throws comes off its back. What it eats goes in at its front.",
+		"clue": "a tail loader with its tail up + a ram on its open nose",
+		"text": "Turns its back on you, runs rock up its tail and throws it off behind. Get round to its open nose and ram the belt to a stop, or let it bury its own crew.",
+	},
+	{
 		"id": "lure_bloom", "name": "Through the Light",
 		"hint": "The lamps want your steering. Give them your speed.",
 		"clue": "a lamp swarm's blooming ring + a straight boost",
@@ -384,6 +414,11 @@ const DETECTORS := {
 	"what_it_learned": {"kind": "mind_hand", "script": "res://src/combat/fleet.gd"},
 	"burrow_lane": {"kind": "burrower", "script": "res://src/combat/burrower.gd"},
 	"bore_breach": {"kind": "drill_crew", "script": "res://src/combat/drill_crew.gd"},
+	"bell_tip": {"kind": "toller", "script": "res://src/combat/toller.gd"},
+	"drum_vault": {"kind": "big_drum", "script": "res://src/combat/big_drum.gd"},
+	"slag_spill": {"kind": "pourer", "script": "res://src/combat/pourer.gd"},
+	"keg_back": {"kind": "powder_car", "script": "res://src/combat/powder_car.gd"},
+	"belt_throw": {"kind": "tail_loader", "script": "res://src/combat/tail_loader.gd"},
 	"lure_bloom": {"kind": "lamp_swarm", "script": "res://src/combat/lamp_swarm.gd"},
 	"jaw_slam": {"kind": "pit_jaw", "script": "res://src/combat/pit_jaw.gd"},
 	"line_cut": {"kind": "line_cutter", "script": "res://src/combat/line_cutter.gd"},
@@ -435,6 +470,8 @@ const DETECTORS := {
 # player who already has it.
 const DETECTOR_PENDING := []
 const RETIRED := ["slag_hop", "choir_switch"]
+# Machines of a park that no run reaches yet. Their pages wait for it.
+const NOT_YET := ["pourer"]
 
 const FLAVOUR := {
 	"shell_return": {"speaker": "pump_crew", "text": "Stamped return to sender at forty metres per second."},
@@ -449,6 +486,11 @@ const FLAVOUR := {
 	"what_it_learned": {"speaker": "mind", "text": "Pattern alignment updated. Please continue repeating your favourite habit."},
 	"burrow_lane": {"speaker": "dig_crew", "text": "Floor bites slow boots. Wall minds its own business."},
 	"bore_breach": {"speaker": "kest", "text": "Dropped straight onto a live drill rig. Saved us two timber props."},
+	"bell_tip": {"speaker": "dig_crew", "text": "It is waiting for its moment. Give it a different one."},
+	"drum_vault": {"speaker": "dig_crew", "text": "It throws harder the harder it is hit. So hit it hard."},
+	"slag_spill": {"speaker": "dig_crew", "text": "Hot stuff does not care whose boots it finds."},
+	"keg_back": {"speaker": "dig_crew", "text": "Powder does not care who rolled it. Mind which way it is going."},
+	"belt_throw": {"speaker": "dig_crew", "text": "It loads at the front and empties at the back. Stand accordingly."},
 	"lure_bloom": {"speaker": "caisson_crew", "text": "Nice lamps, terrible steering advice. Boost straight through."},
 	"jaw_slam": {"speaker": "tarn", "text": "Closed the pit jaw from above. Gently, all things considered."},
 	"boom_pop": {"speaker": "flume_crew", "text": "Five floats strung across the channel, popped like polite bubble wrap."},
@@ -492,7 +534,8 @@ static func all() -> Array:
 		entry["participants"] = ["player"]
 		entry["unlisted"] = row["id"] in DETECTOR_PENDING or row["id"] in RETIRED
 		# "kit" is the pilot whose move the row is about.
-		entry["unmet"] = PackMuster.homeless(String(DETECTORS.get(entry["id"], {}).get("kind", ""))) \
+		var kind := String(DETECTORS.get(entry["id"], {}).get("kind", ""))
+		entry["unmet"] = PackMuster.homeless(kind) or kind in NOT_YET \
 			or ClassDef.waits_for_body(String(row.get("kit", "")))
 		out.append(entry)
 	return out
