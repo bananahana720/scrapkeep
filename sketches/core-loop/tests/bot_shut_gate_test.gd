@@ -14,7 +14,7 @@ const T := preload("res://tests/support/t.gd")
 const STAGE := 3
 const RATES := [60, 90, 120]
 # Metres in front of gate 0 and speed when the Warden breaks: both reach its mouth inside the first second.
-const BREAKS := [[4.0, 10.0], [20.0, 25.0]]
+const BREAKS := [[3.0, 10.0], [20.0, 25.0]]
 const TAKE_S := 12.0
 const LIFT := 1.05
 

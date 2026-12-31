@@ -433,7 +433,8 @@ var _mast_mat: StandardMaterial3D
 var _bite_collar_mesh: ArrayMesh
 var guide_marks: GuideMarks
 var _last_ball := Vector3.ZERO
-var _has_ball := false
+# What thins before the ball knows its place from here.
+var _tells_ball := false
 # The last ride on a cable, and how long ago it ended.
 var _cable_ride = null
 var _since_ride := INF
@@ -498,8 +499,7 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_loose_grates.clear()
 	_fx_clock = 0.0
 	_last_ball = Vector3(spawn_xz.x, 0.0, spawn_xz.y) if spawn_xz.is_finite() else Vector3.ZERO
-	_has_ball = false
-	HoopFade.set_ball(Vector3.ZERO, 0.0)
+	_drop_ball()
 	var world_num := _world_for_map(map)
 	_gauge_mat = GuideMarks.make_world_pbr_material(world_num, Palette.SAND, 0.22, 0.72, 2.2)
 	_needle_mat = GuideMarks.make_world_pbr_material(world_num, Palette.CHARCOAL, 0.68, 0.48, 1.8)
@@ -1096,7 +1096,11 @@ func in_tube(ball: Vector3) -> bool:
 func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false, held := Vector3.ZERO) -> Array:
 	var was := _last_ball
 	_last_ball = ball
-	_has_ball = ball.is_finite()
+	if ball.is_finite():
+		_tells_ball = true
+		HoopFade.set_ball(ball, Tuning.RADIUS)
+	else:
+		_drop_ball()
 	_since_ride = 0.0 if riding else _since_ride + delta
 	if not _loose_grates.is_empty():
 		_seat_grates()
@@ -1665,11 +1669,14 @@ func _process(delta: float) -> void:
 	step_sightline_motion(delta)
 
 
-func step_sightline_motion(delta: float) -> void:
-	if _has_ball and _last_ball.is_finite():
-		HoopFade.set_ball(_last_ball, Tuning.RADIUS)
-	else:
+# Only the park in play is stepped. One that stands ready beside it, or was left, leaves the ball's place alone.
+func _drop_ball() -> void:
+	if _tells_ball:
+		_tells_ball = false
 		HoopFade.set_ball(Vector3.ZERO, 0.0)
+
+
+func step_sightline_motion(delta: float) -> void:
 	if MotionPrefs.reduced_motion or delta <= 0.0:
 		return
 	_fx_clock += delta
@@ -1720,6 +1727,7 @@ func _notification(what: int) -> void:
 
 
 func _exit_tree() -> void:
+	_drop_ball()
 	for s in sluice_valves:
 		_drop_sluice_hazard(s)
 		var dev = s.get("device")
