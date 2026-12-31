@@ -485,7 +485,7 @@ func _check_live_combat_and_vfx() -> void:
 	# A piece's carrier has no mesh of its own and draws nothing.
 	var debris_meshes := scatter.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh != null)
 	if T.plant_active("--plant-shadow"):
-		for m in debris_meshes:
+		for m: MeshInstance3D in debris_meshes:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var shadows := debris_meshes.filter(func(m: MeshInstance3D) -> bool:
 		return m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF).size()
