@@ -1,10 +1,13 @@
 extends SceneTree
 
+# PLANT --plant-any-distance -> [forward-window arrivals use live home rows]
+
 const Game := preload("res://src/game.gd")
 const Director := preload("res://src/world/director.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Graph := preload("res://src/world/park/park_graph.gd")
+const T := preload("res://tests/support/t.gd")
 const Walls := preload("res://tests/support/walls.gd")
 const CLEARANCE := EventDirector.PARK_CORRIDOR_M
 # The director passes over a home, and a spot in it, further than HOLD_M from the ball; the margin keeps a whole
@@ -270,7 +273,8 @@ func _from_live_home(arrival: Dictionary, homes: Array) -> bool:
 func _window_home(home: Dictionary) -> bool:
 	var at := _at(_sites[home.site])
 	var ahead: float = _graph.d_landmark(_ball) - _graph.d_landmark(at)
-	return ahead >= 60.0 and ahead <= 250.0 and at.distance_to(_ball) <= Director.HOLD_M
+	var reach := INF if T.plant_active("--plant-any-distance") else Director.HOLD_M
+	return ahead >= 60.0 and ahead <= 250.0 and at.distance_to(_ball) <= reach
 
 
 func _check_corridor(at: Vector2) -> void:
