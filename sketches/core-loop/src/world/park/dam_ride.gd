@@ -236,7 +236,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 			var to: Vector3 = gate.at - foot - pos
 			to.y = 0.0
 			if profile == "channel":
-				player.add_external_accel(_ground_fetch(to, player, _thrown))
+				_push_toward(player, to)
 				return false
 			# Come around to the yard side, then cross toward the spillway.
 			var ahead := to.dot(gate.facing)
@@ -245,7 +245,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 				_run_up = true
 			elif ahead < -1.0:
 				_run_up = false
-			_push_toward(player, to + gate.facing * (4.0 if _run_up else -10.0), v)
+			_push_toward(player, to + gate.facing * (4.0 if _run_up else -10.0))
 		return false
 	if profile == "channel":
 		return _step_channel(pos, v, player)
@@ -255,7 +255,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		if _dry_s <= 0.0 and veil <= 0.0:
 			_cover(player, 0.0)
 		if _collecting:
-			_push_toward(player, Vector3(-pos.x, 0.0, -pos.z - 20.0), v)
+			_push_toward(player, Vector3(-pos.x, 0.0, -pos.z - 20.0))
 		return false
 	_collecting = false
 	_carrying = _entered or pos.z >= 0.0
@@ -391,12 +391,12 @@ func _step_channel(pos: Vector3, v: Vector3, player) -> bool:
 	if absf(side) > half_width_at(along) or along < -100.0:
 		if _collecting:
 			var aim := Vector3(12.0 - along, 0.0, -side) if axis == "x" else Vector3(-side, 0.0, 12.0 - along)
-			_push_toward(player, aim, v)
+			_push_toward(player, aim)
 		return false
 	if along < 0.0:
 		if _collecting:
 			var push_in := Vector3(2.0 - along, 0.0, -side) if axis == "x" else Vector3(-side, 0.0, 2.0 - along)
-			_push_toward(player, push_in, v)
+			_push_toward(player, push_in)
 		return false
 	_collecting = false
 	_carrying = true
@@ -414,25 +414,14 @@ func _step_channel(pos: Vector3, v: Vector3, player) -> bool:
 	return false
 
 
-func _push_toward(player, to: Vector3, _v: Vector3) -> void:
-	player.add_external_accel(_ground_fetch(to, player, _thrown))
-
-
-# Applies `fetch` tangent to the surface so water never lifts a ball off a bank while keeping its horizontal push intact.
-static func _ground_fetch(to: Vector3, player, thrown: bool) -> Vector3:
-	var st = player.state
-	var grounded: bool = st.get("grounded", true) if st is Dictionary else st.grounded
-	if not grounded:
-		return Vector3.ZERO
-	var v: Vector3 = st.velocity
-	var push := fetch(to, v, thrown)
-	if push == Vector3.ZERO:
-		return Vector3.ZERO
-	var n: Vector3 = st.get("contact_normal", Vector3.UP) if st is Dictionary else st.contact_normal
-	if n.y < 0.25:
-		return Vector3.ZERO
-	var py := -(push.x * n.x + push.z * n.z) / n.y
-	return Vector3(push.x, py, push.z).limit_length(FETCH_ACCEL)
+# Pushes along the ground, so the water never lifts a ball off a bank.
+func _push_toward(player, to: Vector3) -> void:
+	var n: Vector3 = player.state.contact_normal
+	if not player.state.grounded or n.y < 0.25:
+		return
+	var push := fetch(to, player.state.velocity, _thrown)
+	push.y = -(push.x * n.x + push.z * n.z) / n.y
+	player.add_external_accel(push.limit_length(FETCH_ACCEL))
 
 
 # Whether the ball was thrown in the step that turned `was` into `v`, and did not just hit something.
