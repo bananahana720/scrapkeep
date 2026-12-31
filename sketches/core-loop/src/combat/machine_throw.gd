@@ -214,7 +214,7 @@ func _ride(delta: float, sight: Vector3) -> void:
 	var speed: Vector3 = hulk["vel"]
 	var left: float = hulk["left"]
 	if not _ahead():
-		if hulk.has("rides"):
+		if hulk.has("rides") or left <= delta * 2.0:
 			_let_go()
 	elif hulk.has("rides") or left <= delta * 2.0 or speed.length() <= Weapons.PIN_MIN_SPEED + 1.0:
 		hulk["rides"] = true
