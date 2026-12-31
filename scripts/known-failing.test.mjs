@@ -24,7 +24,7 @@ import {
 
 const script = fileURLToPath(new URL("./known-failing.mjs", import.meta.url));
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
-const MOST_RED_ROWS = 105;
+const MOST_RED_ROWS = 88;
 const header = LEDGER_HEADER.join("\t");
 const row = (name, kind = "red", review = "2026-11-23", added = "2026-11-09") =>
   [name, kind, "why it fails", "testing lane", added, review].join("\t");
