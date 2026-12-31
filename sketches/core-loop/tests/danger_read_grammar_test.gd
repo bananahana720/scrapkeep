@@ -338,21 +338,21 @@ func _hazard_run(label: String, h: Node3D) -> void:
 
 
 func _check_slag() -> void:
-	var h: Node3D = Hazard.new()
+	var h := Hazard.new()
 	h.commit_annulus("slag_ring_a", Threat.Type.INSTANT, Vector3(0.0, 0.0, 200.0), Arena.RING_A, Rules.SLAG_REACH,
 		Rules.SLAG_WARN, Rules.SLAG_LIVE)
-	h.color = Palette.BRASS
+	h.struck_by = "brindle"
 	_world.add_child(h)
 	_hazard_run("Brindle slag", h)
 	h.free()
 
 
 func _check_charge() -> void:
-	var h: Node3D = Hazard.new()
+	var h := Hazard.new()
 	var half := Requisition.HULL.z * 0.5
 	h.commit_lane("charge", Threat.Type.LANE, Vector3(0.0, 0.0, 300.0), Vector3(1.0, 0.0, 0.3), half, 40.0 + half,
 		Requisition.HULL.x * 0.5 + 1.0, Requisition.HULL.y + 0.5, Rules.CHARGE_WARN, 40.0 / Rules.CHARGE_SPEED + 0.2)
-	h.color = Palette.BRASS
+	h.struck_by = "brindle"
 	_world.add_child(h)
 	_hazard_run("Brindle charge", h)
 	h.free()
@@ -403,9 +403,9 @@ func _check_live() -> void:
 	shell.set_flight(Vector3(52.0, 2.0, -100.0), Threat.lob_bump(26.0, 1.9))
 	for node in [ring, lane, shell]:
 		node.set_progress(1.0)
-	var slag: Node3D = Hazard.new()
+	var slag := Hazard.new()
 	slag.commit_annulus("slag_ring_b", Threat.Type.INSTANT, Vector3(60.0, 0.0, -100.0), Arena.RING_A, Rules.SLAG_REACH, 1.0, 6.0)
-	slag.color = Palette.BRASS
+	slag.struck_by = "brindle"
 	_world.add_child(slag)
 	slag.step(1.01)
 	var looks := {"ring": _live_look(ring), "lane": _live_look(lane)}
@@ -451,9 +451,9 @@ func _check_live_band() -> void:
 	var lane: Node3D = Telegraph.lane(_world, _ground, Threat.Type.LANE, Vector3(100.0, 0.0, -100.0), Vector3.FORWARD, 40.0, half * 2.0)
 	lane.set_progress(1.0)
 	var lane_fill := _driven_fill(lane)
-	var h: Node3D = Hazard.new()
+	var h := Hazard.new()
 	h.commit_lane("charge", Threat.Type.LANE, Vector3(140.0, 0.0, -100.0), Vector3(1.0, 0.0, 0.3), 7.0, 47.0, half, 5.5, 1.0, 2.0)
-	h.color = Palette.BRASS
+	h.struck_by = "brindle"
 	_world.add_child(h)
 	h.step(1.01)
 	var extent: Vector4 = h.light().get_instance_shader_parameter("extent")
