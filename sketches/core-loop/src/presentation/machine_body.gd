@@ -824,6 +824,11 @@ func arm_turn() -> float:
 	return _give
 
 
+# How far what it turns in its warning has turned, in radians.
+func spun() -> float:
+	return _spin
+
+
 # Where the arm turns to, round its foot, so that these spots are free: back to its pose as far as nothing stands
 # in between, or the short way out if it is in one now.
 func _clear_turn(foot: Vector3, spots: Array, wide: float) -> float:

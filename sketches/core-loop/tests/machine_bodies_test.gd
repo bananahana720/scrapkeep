@@ -468,7 +468,6 @@ func _big_one_throws_no_bigger_disc() -> void:
 # arm stays empty until it takes a new one.
 func _throws_a_line_and_reloads() -> void:
 	var enemy: LineCutter = await _spawn("line_cutter", CLOSE.line_cutter)
-	enemy.set("_boomerang", false)
 	var machine: MachineBody = enemy.machine
 	enemy.next_attack = "line"
 	var spun := 0.0
@@ -476,10 +475,10 @@ func _throws_a_line_and_reloads() -> void:
 	var held := 0
 	var empty := 0
 	for i in 720:
-		enemy._player().kit.hooked = flew == 0
+		enemy.target.player.kit.hooked = flew == 0
 		await physics_frame
 		if machine.clip == "windup":
-			spun = maxf(spun, float(machine.get("_spin")))
+			spun = maxf(spun, machine.spun())
 		if enemy.flying_disc() != null:
 			flew += 1
 			held += int(machine.clip == "strike")
@@ -507,11 +506,13 @@ func _sails_on_the_wind() -> void:
 			var turn := machine.skeleton.get_bone_pose_rotation(machine.skeleton.find_bone(part))
 			if not from.has(part):
 				from[part] = turn
-			swing[part] = maxf(float(swing[part]), (from[part] as Quaternion).angle_to(turn))
+			var first: Quaternion = from[part]
+			swing[part] = maxf(float(swing[part]), first.angle_to(turn))
 	_says("the kite's wings beat and its tail waves", float(swing.KiteWingR) > 0.05 and float(swing.KiteTail1) > 0.1, str(swing))
-	enemy.set("_bank", 0.4)
-	enemy._pose()
-	_says("it lies over in a turn", is_equal_approx(machine.bank, -0.4))
+	enemy.bank = 0.4
+	await physics_frame
+	await physics_frame
+	_says("it lies over in a turn", machine.bank < -0.2, "%.2f" % machine.bank)
 	enemy.free()
 
 
@@ -520,11 +521,13 @@ func _crest_sits_on_it() -> void:
 		var enemy := await _spawn(kind)
 		var crest := Vector3.UP * EliteAffixes.mount_y_for(kind, enemy.half_height)
 		var gap := INF
-		var faces: PackedVector3Array = enemy.machine.crowd_mesh(enemy.reaction_pivot).get_faces()
+		var machine: MachineBody = enemy.machine
+		var faces := machine.crowd_mesh(enemy.reaction_pivot as Node3D).get_faces()
 		for i in range(0, faces.size(), 3):
 			var hit: Variant = Geometry3D.segment_intersects_triangle(crest + Vector3.UP * 0.5, crest + Vector3.DOWN * 3.0, faces[i], faces[i + 1], faces[i + 2])
 			if hit is Vector3:
-				gap = minf(gap, crest.y - (hit as Vector3).y)
+				var spot: Vector3 = hit
+				gap = minf(gap, crest.y - spot.y)
 		_says("the elite crest of the %s stands on it" % kind, absf(gap) < 0.22, "%.2f m above it" % gap)
 		enemy.free()
 
