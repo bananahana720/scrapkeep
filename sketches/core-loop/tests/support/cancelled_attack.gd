@@ -1,25 +1,31 @@
 extends SceneTree
 
 # An attack that is called off takes its warning with it: a moment later no mark of it lies on the ground and none of its
-# sounds goes on. Each cancelled_attack_*_test.gd takes its part: every machine that attacks, every elite trick, called off by a hard shove, a kill or because the
-# machine is taken away, and in its second blow too. `--plant-mark` keeps the marks, `--plant-sound` keeps the sounds.
+# sounds goes on. Each cancelled_attack_*_test.gd takes its part: every machine that attacks and every elite trick, called
+# off by a hard shove, by a kill or because the machine is taken away, and in its second blow too.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Affixes := preload("res://src/combat/elite_affixes.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Roster := preload("res://src/combat/roster.gd")
-const Telegraph := preload("res://src/combat/telegraph.gd")
 const T := preload("res://tests/support/t.gd")
-const PARTS := 4
+const PARTS := 2
+# A mark and its sounds go in one step, so the rate cannot matter.
+const RATE := 60
 const WAYS := ["broken off", "killed", "taken away", "broken off in the next blow"]
-# The first four do not attack a ball that stands on this spot, so nothing is checked of them. The vault never attacks.
+# These never attack a ball that stands on this spot, so there is nothing to call off.
 const SILENT_KINDS := ["linker", "mind_hand", "foreman", "splitter", "vault"]
 const LIMIT_S := 9.0
 # How far a warning has come when it is called off, and how soon after that all of it has to be gone.
 const INTO_IT := 0.35
 const GONE_S := 0.25
 const OFF_M := 9.0
+# Each plant takes a line out of the game: a mark stays when its attack ends, a sound does not go with its mark.
+const PLANTS := {
+	"--plant-mark": ["res://src/combat/enemy.gd", "		_telegraph.queue_free()\n", "		pass\n"],
+	"--plant-sound": ["res://src/presentation/audio.gd", "if not added.is_empty() and ", "if false and "],
+}
 
 var game: Game
 var audio: Node
@@ -29,6 +35,13 @@ var unseen := []
 
 
 func _initialize() -> void:
+	for plant: String in PLANTS:
+		if T.plant_active(plant):
+			var script: GDScript = load(PLANTS[plant][0])
+			assert(script.source_code.contains(PLANTS[plant][1]), "the planted line is gone")
+			script.source_code = script.source_code.replace(PLANTS[plant][1], PLANTS[plant][2])
+			@warning_ignore("return_value_discarded")
+			script.reload()
 	_run.call_deferred()
 
 
@@ -39,6 +52,7 @@ func _run() -> void:
 func start_game() -> void:
 	@warning_ignore("unsafe_method_access")
 	t = T.new(get_script().resource_path.get_file().get_basename())
+	Engine.physics_ticks_per_second = RATE
 	for word in OS.get_cmdline_user_args():
 		if word.begins_with("--hz="):
 			Engine.physics_ticks_per_second = int(word.trim_prefix("--hz="))
@@ -69,6 +83,7 @@ func start_game() -> void:
 func call_off_machines(part: int) -> void:
 	await start_game()
 	var kinds: Array = Roster.ROWS.keys().filter(func(kind: String) -> bool: return Roster.built(kind) and not Roster.is_warden_or_boss(kind))
+	kinds = kinds.filter(func(kind: String) -> bool: return not kind in SILENT_KINDS)
 	for i in kinds.size():
 		if i % PARTS == part:
 			for way: String in WAYS:
@@ -86,9 +101,8 @@ func call_off_elites() -> void:
 
 func _all_attacked() -> void:
 	unseen = unseen.filter(func(called: String) -> bool: return not called.ends_with(WAYS[3]))
-	var others := unseen.filter(func(called: String) -> bool: return not called.get_slice(",", 0) in SILENT_KINDS)
 	@warning_ignore("return_value_discarded")
-	t.eq("every other machine did attack", others, [])
+	t.eq("every machine did attack", unseen, [])
 	_clear()
 	game.free()
 
@@ -120,6 +134,8 @@ func _case(kind: String, affix: String, how: String) -> void:
 	var called := ("%s %s, %s" % [affix, kind, how]).strip_edges()
 	var marks := {}
 	var began_seq := -1
+	@warning_ignore("unsafe_property_access", "unsafe_method_access")
+	foe.world_root.set_meta(AttackBudget.OFF_META, true)
 	for frame in int(LIMIT_S * rate):
 		@warning_ignore("unsafe_method_access")
 		game.camera.snap(Vector3.RIGHT)
@@ -127,6 +143,10 @@ func _case(kind: String, affix: String, how: String) -> void:
 		if "hp" in foe:
 			@warning_ignore("unsafe_property_access")
 			foe.hp = 1.0e6
+		# Its pause before a blow shows nothing here.
+		for pause: String in ["_rest", "_elite_rest"]:
+			if pause in foe:
+				foe.set(pause, 0.0)
 		await physics_frame
 		if not is_instance_valid(foe):
 			break
@@ -167,10 +187,6 @@ func _call_off(called: String, foe: Node3D, how: String, began_seq: int) -> void
 	@warning_ignore("unsafe_method_access", "unsafe_property_access")
 	var marks := get_nodes_in_group("telegraph").filter(func(mark: Node) -> bool: return mark.is_hostile() and mark.progress < 1.0)
 	var ended_seq := _newest_sound()
-	if T.plant_active("--plant-sound"):
-		for mark: Node in marks:
-			for link: Dictionary in mark.tree_exiting.get_connections():
-				mark.tree_exiting.disconnect(link["callable"])
 	match how:
 		"killed":
 			@warning_ignore("unsafe_property_access")
@@ -185,8 +201,6 @@ func _call_off(called: String, foe: Node3D, how: String, began_seq: int) -> void
 	foe = null
 	for frame in int(GONE_S * Engine.physics_ticks_per_second):
 		await physics_frame
-	if T.plant_active("--plant-mark"):
-		marks.append(Telegraph.ring(root, game.ctx.terrain, 0, ball, 5.0, 2.0))
 	@warning_ignore("unsafe_method_access")
 	marks = marks.filter(func(mark: Variant) -> bool: return is_instance_valid(mark) and mark.is_inside_tree() and mark.visible)
 	@warning_ignore("return_value_discarded")
