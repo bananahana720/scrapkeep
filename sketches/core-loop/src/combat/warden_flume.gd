@@ -396,7 +396,9 @@ func step(w, dt: float) -> void:
 	_watch_way(dt, offset, v)
 	_hold_helpers(w, swing.hooked or swing.unproven() or swing.phase == 3 or w.staggered())
 	var lies_open: bool = w.staggered()
-	if lies_open and pressure.calls(swing.phase):
+	if lies_open and pressure.surge == null:
+		if pressure.warning > 0.0:
+			_cue(w, "hush")
 		pressure.open_up()
 	_water(w, dt, ball, v)
 	_touch_skirt(w, offset, v)

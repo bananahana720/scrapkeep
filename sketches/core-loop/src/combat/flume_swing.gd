@@ -77,7 +77,7 @@ func needed() -> float:
 
 
 func open_seconds() -> float:
-	return minf(8.0, 3.0 * (1.0 + _extra / TURN))
+	return minf(5.0, 3.0 * (1.0 + _extra / TURN))
 
 
 func answer_height() -> float:

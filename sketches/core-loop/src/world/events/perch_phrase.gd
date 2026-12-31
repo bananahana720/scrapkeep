@@ -28,7 +28,7 @@ const BESIDE := 2.0 * RADIUS - 0.5
 const WARN := 1.2
 # The hand moves this long before the marks it calls appear.
 const TELL_S := 0.4
-const QUIET_S := 3.0
+const QUIET_S := 2.4
 # How far from the middle of a post or of the spire a strike keeps, so the last stretch in is the ball's own.
 const HOME_M := 19.0
 const SPIRE_M := 22.0

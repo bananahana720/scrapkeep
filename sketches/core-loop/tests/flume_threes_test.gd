@@ -1,22 +1,35 @@
 # smoke: timeout=120s fixed-fps=90
-# guards: src/combat/flume_pressure.gd step_strike calls call_off change _before_cap
+# guards: src/combat/flume_pressure.gd step_strike calls call_off open_up change _before_cap
+# guards: src/combat/flume_swing.gd _slip step
 # guards: src/combat/warden_flume.gd valve_turns hanging _shot _water
 # guards: src/presentation/flume_pump.gd _hang_valve _pose_valve shut_valve break_span cue
 extends SceneTree
+# PLANT --plant-beaten-slips -> [the line that bites holds what was beaten for good]
 # PLANT --plant-calls -> [the call lasts from the first mark to the last burst]
 # PLANT --plant-deaf -> [the shot ends the three, once]
 # PLANT --plant-everywhere -> [no threes in this round]
 # PLANT --plant-hold -> [a ball that circles on the line is spared]
 # PLANT --plant-late-off -> [the mark that is called off never bursts]
 # PLANT --plant-line-cap -> [on the line the third lies at the usual place]
+# PLANT --plant-no-hold -> [what a ram lifted stays for its time]
+# PLANT --plant-no-restart -> [the next ram begins the hold anew]
 # PLANT --plant-notice -> [every mark lies its full time]
+# PLANT --plant-open-late -> [the mark is dropped when he lies open]
+# PLANT --plant-open-long -> [no mark is laid however long he lies open]
+# PLANT --plant-open-on -> [the three stops when he lies open]
+# PLANT --plant-open-short -> [the next mark waits a whole quiet once he lay open]
 # PLANT --plant-pause -> [three in a row, each when the last has burst]
 # PLANT --plant-quiet-shot -> [a shot in the quiet does nothing]
+# PLANT --plant-ram-dull -> [five quick rams open the cap]
 # PLANT --plant-ram-on -> [the third lies before the nearest cap ahead]
+# PLANT --plant-rise-mute -> [the flood's rise is called like a blow]
+# PLANT --plant-rise-on -> [the call of the flood ends when the pump falls]
 # PLANT --plant-rounds -> [and it does not call]
 # PLANT --plant-row-kept -> [a lost piece begins a fresh three]
 # PLANT --plant-short-quiet -> [the quiet after the three]
 # PLANT --plant-short-shut -> [the quiet after a call-off is longer]
+# PLANT --plant-slip-deep -> [never below what the line had lifted]
+# PLANT --plant-slip-fast -> [then it slips back at its own pace]
 # PLANT --plant-still-wheel -> [the wheel turns while the three come and only then]
 # PLANT --plant-twice -> [the shot ends the three, once]
 # PLANT --plant-valve-shown -> [the valve is hidden in this round]
@@ -26,7 +39,8 @@ extends SceneTree
 # PLANT --plant-wrong-cap -> [with no cap ahead the third lies at the usual place]
 
 # In the second round the pump lays its marks three in a row and then keeps quiet, and a shot at the relief valve ends the
-# three. First the water alone at three tick rates, then the pump of the real game with its picture.
+# three. So does an opened cap. What rams have lifted slips back unless the next one follows. First the water and the swing
+# alone at three tick rates, then the pump of the real game with its picture.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -38,6 +52,7 @@ const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
+const Swing := preload("res://src/combat/flume_swing.gd")
 const Pressure := preload("res://src/combat/flume_pressure.gd")
 const Driver := preload("res://src/combat/warden_flume.gd")
 const Pump := preload("res://src/presentation/flume_pump.gd")
@@ -80,6 +95,18 @@ class BadPressure extends Pressure:
 		if T.plant_active("--plant-short-shut"):
 			_cool = QUIET
 
+	func open_up() -> void:
+		if T.plant_active("--plant-open-on"):
+			return
+		if T.plant_active("--plant-open-long") and warning == 0.0 and _row == 0:
+			return
+		var before := warning
+		super()
+		if T.plant_active("--plant-open-late"):
+			warning = before
+		if T.plant_active("--plant-open-short"):
+			_cool = 1.0
+
 	func change(next_surge: Variant) -> void:
 		var before := _row
 		super(next_surge)
@@ -96,6 +123,30 @@ class BadPressure extends Pressure:
 	func _holds_back(dt: float, ball: Vector3, circling: bool, open: bool) -> bool:
 		var held := super(dt, ball, circling, open)
 		return held and not T.plant_active("--plant-hold")
+
+
+class BadSwing extends Swing:
+	func _slip(dt: float) -> void:
+		if T.plant_active("--plant-no-hold"):
+			_since_ram = INF
+		if T.plant_active("--plant-slip-deep") and _since_ram > RAM_HOLDS:
+			_beaten = 1.0
+		super(dt)
+		if T.plant_active("--plant-slip-fast") and _since_ram > RAM_HOLDS:
+			super(dt)
+
+	func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: float, released: bool, placed := true,
+			rammed := false) -> Beat:
+		var beaten := _beaten
+		var since := _since_ram
+		var beat := super(dt, offset, motion, attached, gap, released, placed, rammed)
+		if attached and T.plant_active("--plant-beaten-slips"):
+			_beaten = beaten
+		if rammed and beaten > 0.0 and T.plant_active("--plant-no-restart"):
+			_since_ram = since
+		if beat == Beat.RAM and T.plant_active("--plant-ram-dull"):
+			lift -= 0.1
+		return beat
 
 
 class BadDriver extends Driver:
@@ -123,11 +174,15 @@ class BadDriver extends Driver:
 class Ears extends RefCounted:
 	var begun := 0
 	var ended: Array[Array] = []
-	func attack_warning(_sound: String, _at: Vector3, _seconds: float, _tele: Node, _pitch: float, _db: float, _peaks: bool, _by: String) -> Dictionary:
+	var lasts: Array[float] = []
+	func attack_warning(_sound: String, _at: Vector3, seconds: float, _tele: Node, _pitch: float, _db: float, _peaks: bool, _by: String) -> Dictionary:
 		begun += 1
+		lasts.append(seconds)
 		return {"number": begun}
+	func play_at(_kind: String, _at: Vector3, _db: float, _pitch: float, _bus: String, _sound: String) -> bool:
+		return true
 	func end_attack_warning(one: Dictionary, called_off := false) -> void:
-		ended.append([one["number"], called_off])
+		ended.append([one.get("number", 0), called_off])
 
 
 class BadPump extends Pump:
@@ -144,10 +199,10 @@ class BadPump extends Pump:
 		if T.plant_active("--plant-still-wheel"):
 			valve.wheel.basis = before
 
-	# Only these two calls reach the ears: the rest of the game keeps its own sound.
+	# Only these calls reach the ears: the rest of the game keeps its own sound.
 	func cue(event: String, driver: Variant) -> void:
 		var before: Variant = Sound.audio
-		if event == "warn":
+		if event == "warn" or (event == "rise" and not T.plant_active("--plant-rise-mute")):
 			Sound.audio = ears
 		super(event, driver)
 		Sound.audio = before
@@ -161,7 +216,12 @@ class BadPump extends Pump:
 		Sound.audio = before
 
 	func break_span(phase: int, to: Node3D, live := 0, wreck: Wreck = null) -> void:
+		var before: Variant = Sound.audio
+		Sound.audio = ears
+		if T.plant_active("--plant-rise-on"):
+			_flood_call = {}
 		super(phase, to, live, wreck)
+		Sound.audio = before
 		if phase == 3 and T.plant_active("--plant-valve-stays"):
 			valve.visible = true
 
@@ -258,6 +318,8 @@ func _run() -> void:
 		_called_off(hz)
 		_changes(hz)
 		_spares(hz)
+		_opened(hz)
+		_rams(hz)
 	await _real()
 	quit(t.verdict())
 
@@ -286,7 +348,7 @@ func _threes(hz: int) -> void:
 	var _b := t.check("%d Hz: every mark lies its full time" % hz, shortest > 1.5 - 0.5 * tick and longest < 1.5 + 1.5 * tick,
 		"%.3f to %.3f s" % [shortest, longest])
 	var _c := t.check("%d Hz: the quiet after the three" % hz,
-		quiets.all(func(quiet: float) -> bool: return absf(quiet - 3.6) < 2.5 * tick), str(quiets))
+		quiets.all(func(quiet: float) -> bool: return absf(quiet - 2.4) < 2.5 * tick), str(quiets))
 	var _d := t.check("%d Hz: the call lasts from the first mark to the last burst" % hz, drum.called > 0 and drum.called_wrong == 0,
 		"%d ticks wrong of %d" % [drum.called_wrong, drum.called])
 
@@ -355,9 +417,9 @@ func _called_off(hz: int) -> void:
 		if not t.eq("%s: marks come again" % label, laid.size(), mark + 4):
 			continue
 		var quiet := laid[mark] - from
-		var _b := t.check("%s: the quiet after a call-off is longer" % label, absf(quiet - 6.6) < 2.5 / hz, "%.3f s" % quiet)
+		var _b := t.check("%s: the quiet after a call-off is longer" % label, absf(quiet - 5.4) < 2.5 / hz, "%.3f s" % quiet)
 		var _c := t.check("%s: then a whole three" % label,
-			laid[mark + 2] - laid[mark] < 3.1 and laid[mark + 3] - laid[mark + 2] > 5.0, str(laid))
+			laid[mark + 2] - laid[mark] < 3.1 and laid[mark + 3] - laid[mark + 2] > 3.8, str(laid))
 
 
 func _changes(hz: int) -> void:
@@ -370,7 +432,7 @@ func _changes(hz: int) -> void:
 		var _next := drum.until_laid(mark + 4)
 		var laid := drum.watch.laid
 		var _a := t.check("%d Hz, at mark %d: a lost piece begins a fresh three" % [hz, mark], quiet and laid.size() == mark + 4
-			and laid[mark + 2] - laid[mark] < 3.1 and laid[mark + 3] - laid[mark + 2] > 5.0, str(laid))
+			and laid[mark + 2] - laid[mark] < 3.1 and laid[mark + 3] - laid[mark + 2] > 3.8, str(laid))
 
 
 func _spares(hz: int) -> void:
@@ -392,6 +454,83 @@ func _spares(hz: int) -> void:
 			var from := drum.watch.clock
 			var _next := drum.until_laid(2)
 			var _c := t.near("%s: the next mark waits for the throw" % label, drum.watch.laid.back() - from, Pressure.OFF_LINE, 2.5 / hz)
+
+
+func _opened(hz: int) -> void:
+	for mark: int in [1, 2, 3]:
+		var label := "%d Hz, at mark %d" % [hz, mark]
+		var drum := Drum.new(2, hz)
+		var _found := drum.until_laid(mark)
+		drum.run(0.7)
+		var burst := drum.watch.burst.size()
+		drum.water.open_up()
+		var from := drum.watch.clock
+		var still := drum.water.calls(2)
+		drum.run(2.0)
+		var _a := t.eq("%s: the mark is dropped when he lies open" % label, [drum.watch.burst.size(), still], [burst, false])
+		var _next := drum.until_laid(mark + 1)
+		var quiet: float = drum.watch.laid.back() - from
+		var _b := t.check("%s: the next mark waits a whole quiet once he lay open" % label, drum.watch.laid.size() == mark + 1
+			and absf(quiet - Pressure.QUIET) < 2.5 / hz, "%.3f s" % quiet)
+
+
+# A ball off the line, for so long. It rams with the first tick or not at all.
+func _off_line(swing: Swing, hz: int, seconds: float, rams := false) -> Swing.Beat:
+	var first := Swing.Beat.NONE
+	for i: int in roundi(seconds * hz):
+		var beat := swing.step(1.0 / hz, Vector2.RIGHT * 24.0, Vector2.LEFT * 14.0, false, 0.0, false, true, rams and i == 0)
+		if i == 0:
+			first = beat
+	return first
+
+
+# Round the pump on a tight line, then off it too early.
+func _pull(swing: Swing, hz: int, seconds: float) -> void:
+	for i: int in roundi(seconds * hz) + 1:
+		var radial := Vector2.RIGHT.rotated(i * 20.0 / (24.0 * hz))
+		var _beat := swing.step(1.0 / hz, radial * 24.0, -radial.orthogonal() * 20.0, true, 0.0, false)
+	var _early := swing.step(1.0 / hz, Vector2.RIGHT * 24.0, Vector2.ZERO, false, 0.0, true)
+
+
+func _rams(hz: int) -> void:
+	var one := Swing.RAM
+	var near := one / Swing.RAM_SLIPS * 2.5 / hz
+	var swing := BadSwing.new()
+	var _first := _off_line(swing, hz, Swing.RAM_HOLDS - 0.1, true)
+	var _a := t.near("%d Hz: what a ram lifted stays for its time" % hz, swing.lift, one)
+	var _rest := _off_line(swing, hz, 0.1 + Swing.RAM_SLIPS / 2.0)
+	var _b := t.near("%d Hz: then it slips back at its own pace" % hz, swing.lift, one / 2.0, near)
+	_rest = _off_line(swing, hz, Swing.RAM_SLIPS)
+	var _c := t.near("%d Hz: until nothing is left" % hz, swing.lift, 0.0)
+
+	swing = BadSwing.new()
+	for i: int in 2:
+		_first = _off_line(swing, hz, Swing.RAM_HOLDS - 0.5, true)
+	var _d := t.near("%d Hz: the next ram begins the hold anew" % hz, swing.lift, one * 2.0)
+
+	swing = BadSwing.new()
+	_pull(swing, hz, 1.0)
+	var wound := swing.lift
+	_first = _off_line(swing, hz, 1.0, true)
+	var beaten := swing.lift
+	_rest = _off_line(swing, hz, Swing.RAM_HOLDS + Swing.RAM_SLIPS * 2.0)
+	var _e := t.check("%d Hz: never below what the line had lifted" % hz, wound > 0.05 and is_equal_approx(beaten, wound + one)
+		and absf(swing.lift - wound) < 0.0001, "%.3f, rammed to %.3f, then %.3f" % [wound, beaten, swing.lift])
+
+	swing = BadSwing.new()
+	_first = _off_line(swing, hz, 1.0, true)
+	_pull(swing, hz, 0.5)
+	var held := swing.lift
+	_rest = _off_line(swing, hz, Swing.RAM_HOLDS + Swing.RAM_SLIPS)
+	var _f := t.check("%d Hz: the line that bites holds what was beaten for good" % hz, held > one and is_equal_approx(swing.lift, held),
+		"%.3f, then %.3f" % [held, swing.lift])
+
+	swing = BadSwing.new()
+	var beats: Array[Swing.Beat] = []
+	for i: int in 5:
+		beats.append(_off_line(swing, hz, 1.0, true))
+	var _g := t.eq("%d Hz: five quick rams open the cap" % hz, beats,
+		[Swing.Beat.RAM, Swing.Beat.RAM, Swing.Beat.RAM, Swing.Beat.RAM, Swing.Beat.OPEN])
 
 
 func _frames(n: int) -> void:
@@ -478,7 +617,9 @@ func _real() -> void:
 	await _hidden(1)
 	await _valve(cap)
 	await _shots()
+	await _lies_open()
 	await _hidden(3)
+	await _flood()
 	await _ends()
 	game.free()
 	await physics_frame
@@ -523,7 +664,7 @@ func _valve(cap: Vector3) -> void:
 		before = want
 	var laid := watch.laid
 	var _a := t.check("the pump: three marks and then the quiet", laid.size() == 4 and laid[2] - laid[0] < 3.1
-		and absf(laid[3] - laid[2] - 5.1) < 0.05, str(laid))
+		and absf(laid[3] - laid[2] - 3.9) < 0.05, str(laid))
 	var place := watch.places[2] - driver.pressure.origin.slide(Vector3.UP) if laid.size() > 2 else Vector3.INF
 	var _b := t.check("the pump: the third lies before the nearest cap ahead", place.distance_to(cap) < 0.1, "%s, the cap %s" % [place, cap])
 	var _c := t.eq("the pump: the valve hangs there and is live from the first mark to the last burst", [hidden, wrong], [0, 0])
@@ -551,11 +692,41 @@ func _shots() -> void:
 	var _e := t.eq("the pump: what was marked does not come, nor the next", [watch.burst.size(), watch.laid.size()], [burst, 4])
 
 
+# Opened in the middle of a three, for longer than the quiet: a long pull opens the cap for up to eight seconds.
+func _lies_open() -> void:
+	_fresh(2)
+	var _found := await _until_laid(1)
+	await _frames(floori(watch.hz / 2.0))
+	warden.posture_model().stagger_seconds = 5.0
+	warden.apply_posture_hit({"gain": 100.0, "lift": true})
+	var ticks := 0
+	var soon := 0
+	while warden.staggered() and ticks < 8 * watch.hz:
+		await _frames(1)
+		ticks += 1
+		if ticks == 3 * watch.hz:
+			soon = watch.laid.size()
+	var _a := t.eq("the pump: the three stops when he lies open", soon, 1)
+	var _b := t.check("the pump: no mark is laid however long he lies open", ticks > 4 * watch.hz and watch.laid.size() == 1 and watch.burst.is_empty(),
+		"open for %d ticks, laid %s, burst %s" % [ticks, watch.laid, watch.burst])
+
+
+# The water of the last round comes up at once.
+func _flood() -> void:
+	var before := pump.ears.lasts.size()
+	driver.pressure.change(game.world.activities.pump_loop(driver.pressure.origin))
+	await _frames(2)
+	var _a := t.eq("the pump: the flood's rise is called like a blow", pump.ears.lasts.slice(before), [Pressure.RISE])
+
+
 func _ends() -> void:
 	watch = null
+	var rise := pump.ears.begun
+	var ended := pump.ears.ended.size()
 	var posture: BossPosture = warden.posture_model()
 	for i: int in 3:
 		posture.chunks -= 1
 		await _frames(2)
 	var there := is_instance_valid(pump)
+	var _b := t.eq("the pump: the call of the flood ends when the pump falls", pump.ears.ended.slice(ended) if there else [], [[rise, true]])
 	var _a := t.eq("the pump: the valve is gone once the pump has ended", [posture.chunks, there, there and pump.valve.visible], [0, true, false])

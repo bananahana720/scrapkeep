@@ -6,13 +6,13 @@ const SPRAY := 0.32
 # From one mark to the next.
 const EVERY := 2.5
 # In the first round, for a ball that only rolls: time to look at the pump and find the wheel.
-const ROLLS_EVERY := 7.5
+const ROLLS_EVERY := 5.0
 # A lost piece buys the player this long to look at it before the next mark is laid.
-const REST := 1.5
+const REST := 1.0
 # From the second round on the marks come in threes, one right after the other, and then a quiet: the time to take the
 # wheel or a cap. The third lies before the cap the ball rolls at, so nobody simply rams on through.
 const IN_A_ROW := 3
-const QUIET := 3.6
+const QUIET := 2.4
 # A shot at the relief valve ends the three, and the quiet is that much longer.
 const SHUT_QUIET := 3.0
 # A cap counts as the ball's goal this near and this close to straight ahead.
@@ -49,7 +49,7 @@ const RISE := 3.1
 const FLOOD := 1.6
 const WATER_TOP := 1.11
 # From the end of one wave to the next rise. With the rise it is the time to work at the wheel.
-const DRY := 1.9
+const DRY := 1.5
 const Tuning := preload("res://src/movement/tuning.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
 

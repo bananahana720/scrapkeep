@@ -432,13 +432,18 @@ func _pose_valve(driver: Driver, ball: Vector3, dt: float) -> void:
 	valve.global_transform = Transform3D(turn, global_position + Vector3.UP * VALVE_UP + aside * VALVE_BESIDE)
 
 
-# A shot has ended the marks: a white breath at the wheel, and the whistle stops.
-func shut_valve() -> void:
-	valve.shut()
+# What whistled does not come.
+func _hush() -> void:
 	if not _whistle.is_empty() and is_instance_valid(Anchor.WorldSound.audio):
 		var audio: Object = Anchor.WorldSound.audio
 		audio.call("end_attack_warning", _whistle, true)
 	_whistle = {}
+
+
+# A shot has ended the marks: a white breath at the wheel, and the whistle stops.
+func shut_valve() -> void:
+	valve.shut()
+	_hush()
 	var _breath := FxLibrary.burst(self, "slam_dust", valve.at(), 24, Color.WHITE, Vector3.UP, true)
 
 
@@ -935,6 +940,7 @@ func cue(event: String, driver) -> void:
 			_play("warden_gate_clunk", bent, 1.0, 9.0)
 			FxLibrary.burst(self, "brass_spark", bent + Vector3.UP * 1.5, 16)
 			FxLibrary.burst(self, "steam_puff", bent, 8)
+		"hush": _hush()
 		"rise":
 			_play("sluice_gush_roar", global_position + Vector3.UP, 0.8)
 			# The whole floor burns when it is full, wherever the player looks: it is called like every other blow, deeper.

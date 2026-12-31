@@ -115,7 +115,7 @@ func _buy_time(hz: int) -> void:
 			s.step(dt, radial * 8.0, -radial.orthogonal() * 27.0, true, 0.0, false)
 		var beat := s.step(dt, Vector2.RIGHT, Vector2.ZERO, false, 0.0, true)
 		t.eq("earned opening at %d degrees" % degrees, beat, Swing.Beat.OPEN)
-		t.near("arc buys time %d Hz" % hz, s.open_seconds(), minf(8.0, 3.0 + more / 30.0), 0.03)
+		t.near("arc buys time %d Hz" % hz, s.open_seconds(), minf(5.0, 3.0 + more / rad_to_deg(Swing.TURN) * 3.0), 0.03)
 	var s := Swing.new()
 	for phase in 3:
 		s.lift = 1.0
@@ -403,7 +403,7 @@ func _reverse(hz: int) -> void:
 	for i in hz:
 		var ray := Vector2.RIGHT.rotated(-i * dt)
 		s.step(dt, ray * 24.0, ray.orthogonal() * 24.0, true, 0.0, false)
-	t.near("opposite arc winds the bell", s.lift, 2.0 / PI, 0.02)
+	t.near("opposite arc winds the bell", s.lift, 1.0 / Swing.TURN, 0.02)
 	s.advance()
 	t.eq("either way on the last crest", s.turn, 0.0)
 	t.eq("crest before the final hook", s.return_left, Swing.CREST)

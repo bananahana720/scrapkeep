@@ -198,7 +198,7 @@ static func _rounds(said: Array[Array]) -> Array[Array]:
 	var began := 0.0
 	for row: Array in said:
 		var at: float = row[1]
-		if at - last > 2.5:
+		if at - last > 2.0:
 			out.append([])
 			began = at
 		out[-1].append([row[0], at - began, row[2], row[3]])
