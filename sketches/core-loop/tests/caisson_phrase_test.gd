@@ -1,7 +1,8 @@
 # smoke: fixed-fps=90
 # guards: src/combat/caisson_phrase.gd now done calling begin hush
 # guards: src/combat/caisson_fight.gd _mark _roof _in_bowl valve_turns hanging shot coming_blow
-# guards: src/combat/caisson_rig.gd turn_valves shut_valve valve_at
+# guards: src/combat/caisson_rig.gd turn_valves _valve
+# guards: src/combat/relief_valve.gd turn shut struck
 # guards: src/combat/warden_swarm.gd coming_blow
 extends SceneTree
 
@@ -12,6 +13,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const T := preload("res://tests/support/t.gd")
 const Fight := preload("res://src/combat/caisson_fight.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
+const ReliefValve := preload("res://src/combat/relief_valve.gd")
 const Cage := preload("res://src/combat/caisson_cage.gd")
 const Phrase := preload("res://src/combat/caisson_phrase.gd")
 const Swarm := preload("res://src/combat/warden_swarm.gd")
@@ -152,9 +154,9 @@ class BadRig extends BareRig:
 	func hang_valve(lip: Transform3D, floor_y: float, into: Vector3, pointed: bool) -> void:
 		_valve(lip, floor_y, into, pointed)
 	func wheel_basis(i: int) -> Basis:
-		return _wheels[i].global_basis
+		return valves[i].wheel.global_basis
 	func spun(i: int) -> float:
-		return _spun[i]
+		return valves[i].spun
 
 
 class BadPhrase extends Phrase:
@@ -200,7 +202,7 @@ class BadFight extends Fight:
 		if T.plant_active("--plant-deaf"):
 			return
 		if T.plant_active("--plant-reach") and lit >= 0:
-			var at := rig.valve_at(lit)
+			var at := rig.valves[lit].at()
 			if Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) < 7.0:
 				super(weapon, at + Vector3.UP, at - Vector3.UP)
 				return
@@ -436,7 +438,7 @@ func _valve(hz: int) -> void:
 		if not t.check("%s: the valve turns over the lit mouth" % label, yard.until_turning()):
 			yard.close()
 			continue
-		var at := fight.rig.valve_at(0)
+		var at := fight.rig.valves[0].at()
 		var along := Vector3(0.0, 0.0, 20.0)
 		var aside := Vector3.RIGHT * 6.0
 		fight.shot(weapon, at + aside + along, at + aside - along)
@@ -454,7 +456,7 @@ func _valve(hz: int) -> void:
 		var rig := fight.rig as BadRig
 		var before := rig.wheel_basis(0)
 		var _c := yard.tick()
-		var _d := t.check("%s: its wheel whirls shut" % label, rig.spun(0) < Rig.VALVE_STOPS_S
+		var _d := t.check("%s: its wheel whirls shut" % label, rig.spun(0) < ReliefValve.STOPS_S
 			and not rig.wheel_basis(0).is_equal_approx(before) and fight.hanging(yard.ball.at).is_empty())
 		var from := yard.clock - 1.0 / hz
 		var next := INF
@@ -473,7 +475,7 @@ func _valve_still(hz: int) -> void:
 	var fight := yard.fight
 	fight.due_in(99.0)
 	var _a := yard.tick()
-	var at := fight.rig.valve_at(0)
+	var at := fight.rig.valves[0].at()
 	fight.shot("", at + Vector3.UP, at + Vector3.DOWN)
 	var _b := t.eq("%d Hz: a shot before he calls does nothing" % hz, [yard.shuts[0], fight.hanging(yard.ball.at).is_empty()], [0, true])
 	var rig := fight.rig as BadRig

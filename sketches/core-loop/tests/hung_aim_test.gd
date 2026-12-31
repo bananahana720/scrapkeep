@@ -21,7 +21,7 @@ class Rig extends "res://src/combat/caisson_rig.gd":
 		_valve(lip, 0.0, Vector3.FORWARD, false)
 
 	func target_at() -> Vector3:
-		return _targets[0].global_position
+		return valves[0].target.global_position
 
 class Kit extends "res://src/combat/tally_kit.gd":
 	# The plate itself needs the whole game. Only where it was cast matters here.
@@ -214,7 +214,7 @@ func _valve(world: Node3D, ctx: Context, kit: Kit) -> void:
 		if open:
 			var _a := t.check("an open valve's target takes the card under it", aim.valid
 					and point.distance_to(Vector3(at.x, 0, at.z)) < 0.01
-					and HungLoad.struck(rig.valve_at(0), BALL, aim.point, "balance_due"), "%s, target at %s" % [aim, at])
+					and HungLoad.struck(rig.valves[0].at(), BALL, aim.point, "balance_due"), "%s, target at %s" % [aim, at])
 		else:
 			var _b := t.eq("a shut valve's target leaves the ordinary aim", aim, _plain(kit))
 	rig.free()

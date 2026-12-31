@@ -13,6 +13,8 @@ const STUCK := 40.0
 const ASKED_PACE := 1.5
 const ASKED_OPEN := 12.0
 const ASKED_PAUSE := 12.0
+# The water that a shot has brought forward runs this long.
+const HURRIED_OPEN := 5.0
 const JAM := 12.0
 const PITCH := 22.0
 # What a ball at rest reaches within ten metres without boost, so holding forward is enough to ride.
@@ -46,6 +48,7 @@ var _pending := 0.0
 var _delay := RESET
 var _followed := false
 var _asked := false
+var _hurried := false
 var _pause := 0.0
 # Seconds since the last water stopped, endless before the first.
 var _dry_for := INF
@@ -100,6 +103,7 @@ func _begin(next: int, delay: float) -> void:
 	if _asked:
 		_pause = ASKED_PAUSE
 	_asked = false
+	_hurried = false
 	helped = false
 	turns += 1
 
@@ -138,6 +142,12 @@ func ask(across: float) -> bool:
 	return true
 
 
+# His steam is out: the lamps run faster and the water runs longer.
+func hurry() -> void:
+	_hurried = true
+	duration = maxf(HURRIED_OPEN, duration)
+
+
 static func nearest(across: float) -> int:
 	return clampi(roundi(across / PITCH), -1, 1)
 
@@ -147,7 +157,7 @@ func advance(dt: float, across: float) -> void:
 	dry += dt
 	_dry_for = 0.0 if live() else _dry_for + dt
 	_pause = maxf(0.0, _pause - dt)
-	time += dt * (ASKED_PACE if _asked and time >= 0.0 and time < COUNT else 1.0)
+	time += dt * (ASKED_PACE if (_asked and time >= 0.0 or _hurried) and time < COUNT else 1.0)
 	if absf(time - COUNT) < 0.000001:
 		time = COUNT
 	if _pending > 0.0:

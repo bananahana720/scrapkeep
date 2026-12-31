@@ -3165,6 +3165,10 @@ func _ride_gate(target, ball: Vector3, delta: float) -> void:
 		_goal = "roll to spillway sheet"
 		_act(core if not game.flow.engaged() else mark, target, delta, target)
 		return
+	if not launch and driver.valve_turns() and _kit("boss_phrase"):
+		_goal = "through the steam"
+		_through_phrase(mark, driver.hanging(), delta)
+		return
 	# Held keys stay down until something lets them go. The brake of the last stop must not ride along.
 	source.hold = {}
 	_goal = "ride spillway sheet" if launch else "line up with gate"

@@ -4,13 +4,15 @@ const Enemy := preload("res://src/combat/enemy.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
 const Cage := preload("res://src/combat/caisson_cage.gd")
 const Phrase := preload("res://src/combat/caisson_phrase.gd")
-const HungLoad := preload("res://src/combat/hung_load.gd")
+const ReliefValve := preload("res://src/combat/relief_valve.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
+const VALVE_TURNS := "relief_valve"
+const VALVE_SHUTS := "relief_valve_shut"
 const BANK_BEYOND := 14.0
 const LAST_GUARDS := 2
 # The longest a ball needs from anywhere on the bowl floor to a lit mouth, however it is turned.
@@ -31,8 +33,6 @@ const WAIT_FOR_LINE := 0.62
 const LONG := 2
 # How far beside the ball's line each half of a gate lands.
 const GATE_M := 11.0
-const VALVE_TURNS := "caisson_valve"
-const VALVE_SHUTS := "caisson_valve_shut"
 # The air between the ball and the open Warden's picture at which a blow counts. A ball that comes no nearer than BRUSH
 # still counts, at its nearest point.
 const TOUCH := 0.5
@@ -446,7 +446,7 @@ func _mark(warden, ball: Vector3) -> void:
 				_echo_below = rig.falls.back().ring.center
 				_below_delay = ECHO
 	if not phrase.calling() and lit >= 0:
-		_tell(VALVE_TURNS, rig.valve_at(lit))
+		_tell(VALVE_TURNS, rig.valves[lit].at())
 	_next_mark = phrase.done(_left)
 
 
@@ -476,9 +476,9 @@ func valve_turns() -> bool:
 func hanging(ball: Vector3) -> Dictionary:
 	if _turned <= 0.0 or lit < 0:
 		return {}
-	var at := rig.valve_at(lit)
-	if alternate >= 0 and rig.valve_at(alternate).distance_to(ball) < at.distance_to(ball):
-		at = rig.valve_at(alternate)
+	var at := rig.valves[lit].at()
+	if alternate >= 0 and rig.valves[alternate].at().distance_to(ball) < at.distance_to(ball):
+		at = rig.valves[alternate].at()
 	return {"at": at, "age": _turned}
 
 
@@ -491,11 +491,11 @@ func shot(weapon: String, from: Vector3, to: Vector3) -> void:
 	if not valve_turns():
 		return
 	for i: int in [lit, alternate]:
-		if i >= 0 and HungLoad.struck(rig.valve_at(i), from, to, weapon):
+		if i >= 0 and rig.valves[i].struck(from, to, weapon):
 			_next_mark = phrase.hush(_left)
 			rig.call_off()
-			rig.shut_valve(i)
-			_tell(VALVE_SHUTS, rig.valve_at(i))
+			rig.valves[i].shut()
+			_tell(VALVE_SHUTS, rig.valves[i].at())
 			return
 
 

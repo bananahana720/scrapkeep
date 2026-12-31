@@ -3,6 +3,7 @@ extends RefCounted
 const Count := preload("res://src/combat/dam_count.gd")
 const Miss := preload("res://src/combat/dam_miss.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
+const Phrase := preload("res://src/combat/dam_phrase.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
@@ -39,6 +40,11 @@ const LEAP_AIM := 0.5
 const BRUSH := 2.5
 const BRUSH_SPEED := 10.0
 const PASS_ENDS := 6.0
+# Steam that waits for whoever comes in too soon stands this far before the foot of the water.
+const FOOT_M := 8.0
+# The ear knows that beat by its deeper whistle.
+const FOOT_PITCH := 0.75
+const VALVE_SHUTS := "relief_valve_shut"
 # It would throw the ball out of the yard, onto the ledge above.
 const YARD_VENT := "apron_overlook_geyser"
 
@@ -76,6 +82,7 @@ class GatePosture extends "res://src/combat/boss_posture.gd":
 
 var count := Count.new()
 var vent := Vent.new()
+var phrase := Phrase.new()
 var misses := Miss.new()
 var riding := false
 var timber := false
@@ -97,6 +104,8 @@ var _answered := false
 # Seconds until a hook on its way to the drum is there or at the end of its rope.
 var _hook_flies := INF
 var _returning := false
+# How long the valve has turned.
+var _turned := 0.0
 var _clock := 0.0
 var _view
 var _trace := OS.has_environment("DAM_TRACE")
@@ -287,6 +296,7 @@ func step(w, delta: float) -> void:
 		_running = true
 		w.fleet.events().grapple_fired.connect(_on_hook.bind(w))
 		w.fleet.events().hook_thrown_empty.connect(_on_thrown.bind(w))
+		w.fleet.events().shot_fired.connect(shot.bind(w))
 		_log(w, "start")
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
@@ -301,6 +311,7 @@ func step(w, delta: float) -> void:
 	var across := clampf(target - count.lane * Count.PITCH, -side, side) if riding else 0.0
 	_reach = move_toward(_reach, across, (38.0 if count.jammed else 24.0) * delta)
 	_pressure(w, delta, ball, v)
+	_turned = _turned + delta if valve_turns() else 0.0
 	var cycle := count.turns
 	if riding:
 		count.hold(delta)
@@ -568,16 +579,39 @@ func _pressure(w, delta: float, ball: Vector3, velocity: Vector3) -> void:
 		_hurt(w, "steam")
 	if active and vent.remaining == 0.0 and _view != null:
 		_view.burst(vent.centre)
-	if vent.cooldown > 0.0 or riding:
+	var due := phrase.due(count.phase, count.turns, count.time)
+	if due == 0 or vent.cooldown > 0.0 or riding:
 		return
-	var at := vent.predict(ball, velocity)
+	var at := foot(w) + Vector3.FORWARD * FOOT_M if due == Phrase.FOOT else vent.predict(ball, velocity)
 	if absf(at.x - w.home.x) > 42.0 or at.z < w.home.z - 90.0 or at.z > w.home.z - 9.0:
 		return
 	at.y = w.terrain.height(at.x, at.z)
 	vent.arm(at)
 	if _view != null:
-		_view.whistle(at, vent.remaining)
+		_view.whistle(at, vent.remaining, FOOT_PITCH if due == Phrase.FOOT else 1.0)
 	_log(w, "vent")
+
+
+# Whether the valve on the drum turns, with its cream target up.
+func valve_turns() -> bool:
+	return count.phase > 1 and not riding and phrase.calling(count.phase, vent.remaining > 0.0)
+
+
+# The turning valve and how long it has turned, or an empty dictionary.
+func hanging() -> Dictionary:
+	return {"at": _view.valve.at(), "age": _turned} if _turned > 0.0 and _view != null else {}
+
+
+# A shot at the turning valve lets his steam out: what whistles goes, and the water comes sooner and runs longer.
+func shot(weapon: String, from: Vector3, to: Vector3, w) -> void:
+	if not is_instance_valid(w) or w.hp <= 0.0 or _view == null or not valve_turns() or not _view.valve.struck(from, to, weapon):
+		return
+	phrase.hush()
+	vent.call_off()
+	count.hurry()
+	_view.shut_valve()
+	w.fleet.events().world_fact.emit(VALVE_SHUTS, _view.valve.at())
+	_log(w, "valve")
 
 
 # Water and timber push down the yard, steam away from its vent.

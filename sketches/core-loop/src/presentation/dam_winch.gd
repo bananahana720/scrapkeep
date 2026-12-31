@@ -13,6 +13,7 @@ const Lesson := preload("res://src/presentation/dam_barrel.gd")
 const Shutter := preload("res://src/presentation/dam_shutter.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
+const ReliefValve := preload("res://src/combat/relief_valve.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 
 const MODELS := "res://assets/models/world_one/"
@@ -32,6 +33,9 @@ const COAT := "f2b52c"
 const FACE := "ffe6a6"
 # The open part is its eye: behind steel while a blow would only bounce off, wide and lit while one counts.
 const EYE_WIDE := 1.75
+# Its relief valve sits beside it, on the right hand of whoever looks up at it, on a pipe out of the shell.
+const VALVE_BESIDE := 7.0
+const VALVE_PIPE := 0.42
 # From a blow that does not count the drum swings away from whoever struck it and back, wider than anything a robot
 # does when it breaks.
 const SHRUG := 1.5
@@ -70,6 +74,7 @@ const FAR_M := 200.0
 const FAR_POSE_S := 0.05
 const LIES := preload("res://src/world/park/dam_ride.gd").STILL
 
+var valve := ReliefValve.new()
 var _coat := _paint(COAT)
 var _face := _paint(FACE)
 var _glass := _paint("fff1cf", BEAM)
@@ -224,6 +229,7 @@ func build(w) -> void:
 	(clock.find_child("Lens_Back", true, false) as Node3D).visible = false
 	_core.add_child(_shutter)
 	_headlamps()
+	_hang_valve()
 	var signals := _mount(_bar, SignalBox)
 	for i in 3:
 		_bulbs.append(signals.find_child("Lens_%d" % (i + 1), true, false))
@@ -246,6 +252,35 @@ func build(w) -> void:
 # The Warden itself, without its gates, cables and water.
 func figure() -> Array:
 	return [_core, _heads]
+
+
+func _hang_valve() -> void:
+	add_child(valve)
+	var pipe := CylinderMesh.new()
+	pipe.top_radius = VALVE_PIPE
+	pipe.bottom_radius = VALVE_PIPE
+	pipe.height = VALVE_BESIDE - ReliefValve.SIZE
+	var _stub := _part(valve, pipe, Vector3(0.0, (VALVE_BESIDE + ReliefValve.SIZE) * 0.5, -ReliefValve.SIZE * 0.55), _iron)
+	valve.visible = false
+
+
+# Beside the drum as the ball sees it, its foot in the shell and its wheel towards the ball.
+func _pose_valve(w, driver, dt: float) -> void:
+	valve.visible = driver.count.phase > 1
+	valve.turn(dt, driver.valve_turns())
+	if w.fleet == null:
+		return
+	var way: Vector3 = (w.fleet.ctx.player.shown_position() - _core.global_position).slide(Vector3.UP)
+	var out := way.normalized() if way.length() > 0.1 else Vector3.FORWARD
+	var aside := Vector3.UP.cross(out)
+	valve.global_transform = Transform3D(Basis(out.cross(aside), -aside, out).orthonormalized(), _core.global_position + aside * VALVE_BESIDE)
+
+
+# A shot has let the steam out: a white breath at the wheel, and the mark on the ground goes.
+func shut_valve() -> void:
+	valve.shut()
+	_ground.call_off()
+	Fx.burst(self, "slam_dust", valve.at(), 24, Color.WHITE, Vector3.UP, true)
 
 
 func _headlamps() -> void:
@@ -337,6 +372,7 @@ func pose(w, driver, dt: float) -> void:
 		_core.position = _core.position.lerp(Vector3(_aim * Count.PITCH, 9.0, 15.5), sway)
 	_shake(c, dt)
 	_look_for(w, dt)
+	_pose_valve(w, driver, dt)
 	_hoist.position = Vector3(point.x, 0, 11)
 	_bar.position = Vector3(c.travel(), 27, -13)
 	_ground.pose(w, driver, base, dt)
@@ -545,9 +581,9 @@ func throw_hook(at: Vector3, seconds: float) -> void:
 
 
 # The vent under `at` blows in `seconds`.
-func whistle(at: Vector3, seconds: float) -> void:
+func whistle(at: Vector3, seconds: float, pitch := 1.0) -> void:
 	if is_instance_valid(Anchor.WorldSound.audio):
-		Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", at, seconds, null, 1.0, -3.0, false, "warden")
+		Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", at, seconds, null, pitch, -3.0, false, "warden")
 
 
 func burst(at: Vector3) -> void:

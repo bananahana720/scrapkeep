@@ -2,8 +2,7 @@ extends Node3D
 
 # The lamps count from the gallery down to the last shift on the floor.
 const DamageRule := preload("res://src/core/damage_rule.gd")
-const HungLoad := preload("res://src/combat/hung_load.gd")
-const Look := preload("res://src/combat/pit_hoist_look.gd")
+const ReliefValve := preload("res://src/combat/relief_valve.gd")
 const Deck := preload("res://src/combat/caisson_deck.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Paint := preload("res://src/core/craft_prop_meshes.gd")
@@ -25,13 +24,6 @@ const WARM := Color(1.0, 0.52, 0.12)
 # The relief valve hangs this high in its mouth, a little on the bowl's side of the arch.
 const VALVE_UP := 11.0
 const VALVE_OUT := 1.6
-const VALVE_BODY := preload("res://assets/models/grapple/sluice_valve_body.glb")
-const VALVE_WHEEL := preload("res://assets/models/grapple/sluice_valve_wheel.glb")
-const VALVE_SCALE := 2.6
-# Turns a second while he calls, and at first when it is shot shut.
-const VALVE_TURN := 0.35
-const VALVE_SPIN := 3.5
-const VALVE_STOPS_S := 1.1
 const LINE_M := 6.0
 const LINE_SLACK_M := 1.5
 # What clear_view() hid is given back when nobody has asked for it this long, however the fight ended.
@@ -105,11 +97,8 @@ var kicks := []
 # Per tube: the bars, their arrows, where each rests, and the seconds since the blow set out (below
 # zero while none has).
 var seams := []
-# Per mouth its valve, the wheel on it and the seconds since a shot shut it.
-var valves: Array[Node3D] = []
-var _wheels: Array[Node3D] = []
-var _targets: Array[Node3D] = []
-var _spun: Array[float] = []
+# One per mouth.
+var valves: Array[ReliefValve] = []
 var _dust := QuadMesh.new()
 var _spray := QuadMesh.new()
 var deck := Deck.new()
@@ -458,60 +447,24 @@ func _climb(way, terrain) -> Array:
 	return pairs
 
 
-# A valve on a pipe that comes down from the crown of the arch, its wheel towards the bowl with a cream target on the hub.
+# A valve on a pipe that comes down from the crown of the arch, its wheel towards the bowl.
 func _valve(lip: Transform3D, floor_y: float, into: Vector3, pointed: bool) -> void:
-	var valve := Node3D.new()
+	var valve := ReliefValve.new()
 	valve.name = "Valve%d" % (valves.size() + 1)
 	add_child(valve)
 	var out := -into.slide(Vector3.UP).normalized()
 	var at := lip.origin + out * VALVE_OUT
 	at.y = floor_y + VALVE_UP
 	valve.global_transform = Transform3D(Basis.looking_at(-out, Vector3.UP), at)
-	var body := VALVE_BODY.instantiate() as Node3D
-	valve.add_child(body)
-	body.scale = Vector3.ONE * VALVE_SCALE
-	# Its foot is bolted to the pipe over it.
-	body.rotation.z = PI
-	body.position = Vector3(0.0, VALVE_SCALE, -VALVE_SCALE * 0.55)
-	var _body_paint := Paint.apply_paint(body)
-	var wheel := Node3D.new()
-	valve.add_child(wheel)
-	wheel.position.z = VALVE_SCALE * 0.2
-	var rim := VALVE_WHEEL.instantiate() as Node3D
-	wheel.add_child(rim)
-	rim.scale = Vector3.ONE * VALVE_SCALE
-	var _rim_paint := Paint.apply_paint(rim)
-	var target := Look.view(Look.flat_target(), null, Vector3(0.0, 0.0, 0.5))
-	target.visible = false
-	target.add_to_group(HungLoad.TARGETS)
-	wheel.add_child(target)
-	_targets.append(target)
 	var crown := (POINTED_CROWN if pointed else ROUND_CROWN)[-1].y
-	_beam(valve, at + Vector3.UP * VALVE_SCALE * 0.6, Vector3(at.x, floor_y + crown, at.z))
+	_beam(valve, at + Vector3.UP * ReliefValve.SIZE * 0.6, Vector3(at.x, floor_y + crown, at.z))
 	valves.append(valve)
-	_wheels.append(wheel)
-	_spun.append(INF)
 
 
-# The middle of the wheel of this mouth's valve.
-func valve_at(i: int) -> Vector3:
-	return _wheels[i].global_position
-
-
-# The wheels of these mouths turn slowly open and show their target. One that was shot whirls the other way and runs out.
+# The wheels of these mouths turn slowly open and show their target.
 func turn_valves(delta: float, open: Array) -> void:
-	for i in _wheels.size():
-		var turns := VALVE_TURN if i in open else 0.0
-		_targets[i].visible = i in open
-		if _spun[i] < VALVE_STOPS_S:
-			_spun[i] += delta
-			var left := maxf(0.0, 1.0 - _spun[i] / VALVE_STOPS_S)
-			turns = -VALVE_SPIN * left * left
-		_wheels[i].rotate_object_local(Vector3.BACK, -TAU * turns * delta)
-
-
-func shut_valve(i: int) -> void:
-	_spun[i] = 0.0
+	for i in valves.size():
+		valves[i].turn(delta, i in open)
 
 
 func _beam(holder: Node3D, from: Vector3, to: Vector3) -> void:
