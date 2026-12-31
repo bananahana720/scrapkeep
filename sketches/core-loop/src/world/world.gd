@@ -2371,7 +2371,7 @@ func _ball_now() -> Vector3:
 
 
 # A horde is told like a storm: the siren, the word, and a mark at the picture's edge towards the place it comes to.
-func _tell_horde() -> void:
+func tell_horde() -> void:
 	var crowd: Director = director
 	if crowd.rhythm == null or ctx.calm:
 		return
@@ -2414,7 +2414,7 @@ func _step_director(delta: float) -> void:
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
 	var due: Array = director.advance(delta, alive, Vector2(ball.x, ball.z), Vector2(v.x, v.z), Vector2(forward.x, forward.z), _home_alive)
-	_tell_horde()
+	tell_horde()
 	for tier in director.take_threat_rises():
 		ctx.events.threat_rose.emit(tier)
 	if not ctx.calm and not director.arrivals.is_empty():

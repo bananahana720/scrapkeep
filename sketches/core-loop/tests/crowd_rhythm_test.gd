@@ -139,9 +139,8 @@ func _long_rest() -> void:
 	var lasted := []
 	for heat: float in [0.0, 0.29]:
 		var rhythm := Rhythm.new(7)
-		rhythm.rest_here()
 		rhythm.heat = heat
-		rhythm._enter(Rhythm.Phase.REST)
+		rhythm.rest_here()
 		var ticks := 0
 		while rhythm.phase == Rhythm.Phase.REST:
 			if ticks % 120 == 0:
@@ -287,21 +286,21 @@ func _told() -> void:
 	var landed: Array[Vector2] = []
 	for _i in 40 * 60:
 		var due := director.advance(1.0 / 60.0, 0)
-		world._tell_horde()
+		world.tell_horde()
 		if signs.size() == 1 and director.rhythm.phase in [Rhythm.Phase.SIGN, Rhythm.Phase.HORDE]:
 			landed.append_array(due.map(func(d: Dictionary) -> Vector2: return d.at))
 	told = _t.check("a horde is told once, three seconds ahead", signs.size() == 1 and signs[0][0] == "horde" and signs[0][1] == 3.0, str(signs))
 	told = _t.eq("and its start once", starts, ["horde"])
 	told = _t.check("it lands where it was told", signs.size() == 1 and landed.size() > 0 and landed.has(Vector2(signs[0][2].x, signs[0][2].z)), "%s, %d landed" % [signs, landed.size()])
 	var step := (World as GDScript).source_code.get_slice("func _step_director(", 1).get_slice("\nfunc ", 0)
-	told = _t.check("the world asks for it every step", step.contains("\t_tell_horde()"), "")
+	told = _t.check("the world asks for it every step", step.contains("\ttell_horde()"), "")
 	while director.rhythm.phase != Rhythm.Phase.SIGN or signs.size() < 2:
 		var _due := director.advance(1.0 / 60.0, 0)
-		world._tell_horde()
+		world.tell_horde()
 	starts.clear()
 	world.director = Director.new(5)
 	world.director.rhythm = Rhythm.new(6)
-	world._tell_horde()
+	world.tell_horde()
 	told = _t.eq("a new park does not begin the old one's horde", starts, [])
 	world.free()
 	ctx.events.free()
