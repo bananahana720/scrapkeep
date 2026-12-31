@@ -65,7 +65,8 @@ const TAG_SKID := 0.6
 const TAG_UP := 7.4
 const TAG_OUT := 2.4
 const TAG_SPIN := 12.0
-const TAG_SIZE := Vector3(0.56, 0.055, 0.32)
+const TAG_SIZE := Vector3(0.40, 0.03, 0.21)
+const TAG_HOLE := 0.032
 const TAG_LIFT := 0.9
 static var _tag_mesh: ArrayMesh
 static var _tag_material: StandardMaterial3D
@@ -250,9 +251,35 @@ static func _build_tag_mesh() -> ArrayMesh:
 		return _tag_mesh
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_st_box(st, Vector3.ZERO, TAG_SIZE, Palette.BRASS)
-	_st_prism(st, Vector3(-TAG_SIZE.x * 0.32, 0.0, 0.0), Vector2(0.06, TAG_SIZE.y + 0.015), Palette.CHARCOAL)
-	_st_box(st, Vector3(TAG_SIZE.x * 0.12, 0.0, 0.0), Vector3(TAG_SIZE.x * 0.44, TAG_SIZE.y + 0.012, TAG_SIZE.z * 0.26), Palette.RUST)
+	# A worn work tag: cut corners, a real hole with the torn end of its wire still in it, and what was punched into it.
+	var worn := Palette.BRASS.darkened(0.42)
+	var half := TAG_SIZE * 0.5
+	var cut := half.z * 0.45
+	var eye := Vector3(-half.x + half.z * 0.62, 0.0, 0.0)
+	var rim: Array[Vector3] = []
+	for corner: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+		var along := Vector3(corner.x * (half.x - cut), 0.0, corner.y * half.z)
+		var beside := Vector3(corner.x * half.x, 0.0, corner.y * (half.z - cut))
+		rim.append_array([beside, along] if corner.x * corner.y > 0.0 else [along, beside])
+	for i in rim.size():
+		var a := rim[i]
+		var b := rim[(i + 1) % rim.size()]
+		var up := Vector3.UP * half.y
+		for part in 3:
+			var from := a.lerp(b, part / 3.0)
+			var to := a.lerp(b, (part + 1) / 3.0)
+			var hole_from := eye + (from - eye).normalized() * TAG_HOLE
+			var hole_to := eye + (to - eye).normalized() * TAG_HOLE
+			_st_quad(st, [hole_from + up, from + up, to + up, hole_to + up], Vector3.UP, worn)
+			_st_quad(st, [hole_from - up, from - up, to - up, hole_to - up], Vector3.DOWN, worn)
+			_st_quad(st, [from - up, from + up, to + up, to - up], (b - a).cross(Vector3.UP).normalized() * signf((b - a).cross(Vector3.UP).dot(a + b)), Palette.BRASS)
+			_st_quad(st, [hole_from - up, hole_from + up, hole_to + up, hole_to - up], (eye * 2.0 - hole_from - hole_to).normalized(), Palette.CHARCOAL)
+	for row: Array in [[0.30, 0.11], [0.02, 0.15], [-0.26, 0.08]]:
+		var length: float = row[1]
+		_st_box(st, Vector3(half.x * 0.62 - length * 0.5, 0.0, half.z * float(row[0]) * 1.6), Vector3(length, TAG_SIZE.y + 0.004, 0.016), Palette.CHARCOAL)
+	for i in 5:
+		var turn := lerpf(-0.4, 3.4, i / 4.0)
+		_st_box(st, eye + Vector3(-0.045 + cos(turn) * 0.05, sin(turn) * 0.05, 0.006 * i), Vector3(0.034, 0.022, 0.012), Palette.STEEL_RIM)
 	_tag_mesh = st.commit()
 	return _tag_mesh
 
