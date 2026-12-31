@@ -22,7 +22,7 @@ const VERB_ROWS := [
 	["winch", "pull the harpoon line in. Smashes on a body and reels in on the world"],
 	["haul", "brakes on the ground and slams in the air"],
 	["boost", "your go verb, like Sable's boost or Rivet's sprint (hold)"],
-	["ultimate", "your ultimate, when the ring round the crosshair is full. It rides a line or a launch to where you aim and your tech fires on the way. Jump bails out"],
+	["ultimate", "your ultimate, when the ring round the crosshair is full. It rides a line or a launch to where you aim and your tech fires on the way. Hold jump to end it early"],
 	["active", "fire your racked special, when specials are on (D-pad down on a pad)"],
 	["interact", "use the device you face within 18 m (the lock holds after you pass it). Hold it for anything with a cost or a bet, press it for a cache. At a relay mast each hold raises the bet one step (up to x4, one more clears it) until you roll into its ring. Inside an amber lane it arms the ride. Sable, with nothing in reach, plants a pylon on a steep face or a close wall hook, and again to drop off"],
 ]
