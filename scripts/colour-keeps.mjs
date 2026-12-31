@@ -22,13 +22,22 @@ const NAMED = {
   AMBER: "amber",
   HAZARD: "red",
   ORANGE: "amber",
+  DARK_ORANGE: "amber",
   RED: "red",
   ORANGE_RED: "red",
   CRIMSON: "red",
   FIREBRICK: "red",
   TOMATO: "red",
 };
-const ENGINE_NAMES = new Set(["ORANGE", "RED", "ORANGE_RED", "CRIMSON", "FIREBRICK", "TOMATO"]);
+const ENGINE_NAMES = new Set([
+  "ORANGE",
+  "DARK_ORANGE",
+  "RED",
+  "ORANGE_RED",
+  "CRIMSON",
+  "FIREBRICK",
+  "TOMATO",
+]);
 const BAKED = /mask|wear|worn|SurfaceTool|set_pixel|finish/i;
 
 const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);

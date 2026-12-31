@@ -94,6 +94,7 @@ test("the other ways to write a colour are seen, and what only looks like one is
         'var e := "[color=#e5a044]x[/color]"',
         "var f := Color('#e5a044')",
         "var g := Color.RED",
+        "var k := Color.DARK_ORANGE",
         "var h := Color8(229, 160, 68)",
         "var worn := Color(0.88, 0.06, 0.0)",
         "var i := Color(1.0, 0.1, 0.0)",
@@ -112,8 +113,9 @@ test("the other ways to write a colour are seen, and what only looks like one is
       "L78a src/ui/bar.gd:7",
       "L78r src/ui/bar.gd:8",
       "L78a src/ui/bar.gd:9",
-      "L78r src/ui/bar.gd:11",
-      "L78a src/ui/bar.gd:12",
+      "L78a src/ui/bar.gd:10",
+      "L78r src/ui/bar.gd:12",
+      "L78a src/ui/bar.gd:13",
     ],
   );
 });
