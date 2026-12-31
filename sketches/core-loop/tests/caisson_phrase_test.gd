@@ -1,7 +1,7 @@
 # smoke: fixed-fps=90
 # guards: src/combat/caisson_phrase.gd now done calling begin hush
-# guards: src/combat/caisson_fight.gd _mark _roof _in_bowl valve_turns hanging shot coming_blow
-# guards: src/combat/caisson_rig.gd turn_valves shut_valve valve_at
+# guards: src/combat/caisson_fight.gd _mark _roof _in_bowl valve_turns hanging shot coming_blow targets
+# guards: src/combat/caisson_rig.gd turn_valves shut_valve valve_at _valve
 # guards: src/combat/warden_swarm.gd coming_blow
 extends SceneTree
 
@@ -143,6 +143,12 @@ class BadRig extends BareRig:
 		_make_dust()
 	func hang_valve(lip: Transform3D, floor_y: float, into: Vector3, pointed: bool) -> void:
 		_valve(lip, floor_y, into, pointed)
+		# The pipe is the valve's one mesh of its own.
+		for pipe: MeshInstance3D in valves.back().find_children("*", "MeshInstance3D", false, false):
+			if T.plant_active("--plant-pipe-off"):
+				pipe.global_position += Vector3.RIGHT * 1.5
+			if T.plant_active("--plant-pipe-tall"):
+				pipe.global_position += Vector3.UP * 2.0
 	func wheel_basis(i: int) -> Basis:
 		return _wheels[i].global_basis
 	func spun(i: int) -> float:
@@ -199,6 +205,15 @@ class BadFight extends Fight:
 				super(weapon, at + Vector3.UP, at - Vector3.UP)
 				return
 		super(weapon, from, to)
+	func targets(warden: Variant) -> Array:
+		var out := super(warden)
+		if job() == "ride_tube":
+			var at: Vector3 = out[0]["at"]
+			if T.plant_active("--plant-mark-high") and valve_turns():
+				out[0]["at"] = at + Vector3.UP * UNDER_VALVE_M
+			if T.plant_active("--plant-mark-low") and not valve_turns():
+				out[0]["at"] = at + Vector3.DOWN * UNDER_VALVE_M
+		return out
 	func coming_blow() -> Dictionary:
 		var real := super()
 		if T.plant_active("--plant-coming") and not rig.falls.is_empty():
@@ -295,9 +310,11 @@ func _run() -> void:
 		_ways_out(hz)
 		_last_run(hz)
 		_valve(hz)
+		_way_mark(hz)
 		_coming(hz)
 		_open(hz)
 	_edges()
+	_pipes()
 	quit(t.verdict())
 
 
@@ -509,6 +526,67 @@ func _valve_still(hz: int) -> void:
 	var _f := yard.tick()
 	fight.shot("", at + Vector3.UP, at + Vector3.DOWN)
 	var _g := t.eq("%d Hz: nor does one in the quiet" % hz, [yard.marks.size(), yard.shuts[0], fight.valve_turns()], [3, 0, false])
+	yard.close()
+
+
+# The mark on the way in stands under the valve while it turns, and back at its place when it does not.
+func _way_mark(hz: int) -> void:
+	var yard := Yard.new(3, hz)
+	var fight := yard.fight
+	fight.due_in(99.0)
+	var _a := yard.tick()
+	var place := fight.approach(0, yard.ball.at)
+	var before := fight.targets(yard.boss)
+	var still := not fight.valve_turns() and before.size() == 1 and (before[0]["at"] as Vector3).is_equal_approx(place)
+	fight.due_in(0.0)
+	var turning := yard.until_turning() and fight.valve_turns()
+	var marks := fight.targets(yard.boss)
+	var at: Vector3 = marks[0]["at"] if marks.size() == 1 else Vector3.INF
+	var under := fight.rig.valve_at(0).y - at.y
+	var _b := t.check("%d Hz: while the valve turns the way mark lies well below it, under its place" % hz,
+		turning and under >= 4.0 and place.y - at.y >= 4.0 and _flat(at).is_equal_approx(_flat(place)),
+		"%.2f m under the valve, %.2f m under its place" % [under, place.y - at.y])
+	for i: int in 6 * hz:
+		var _c := yard.tick()
+		if yard.marks.size() >= 3 and fight.rig.falls.is_empty():
+			break
+	var _d := yard.tick()
+	var after := fight.targets(yard.boss)
+	var back := not fight.valve_turns() and after.size() == 1 and (after[0]["at"] as Vector3).is_equal_approx(place)
+	var _e := t.check("%d Hz: before he calls and in the quiet the way mark is at its place" % hz, still and back,
+		"%s and %s for %s" % [before, after, place])
+	yard.close()
+
+
+# Each valve's pipe stands on its foot and ends under the crown of its arch.
+func _pipes() -> void:
+	var yard := Yard.new(3, 90)
+	var off: Array[String] = []
+	var tall: Array[String] = []
+	for i: int in 3:
+		var valve: Node3D = yard.fight.rig.valves[i]
+		var foot := (valve.get_child(0) as Node3D).global_position
+		var pipes := valve.find_children("*", "MeshInstance3D", false, false)
+		if pipes.size() != 1:
+			off.append("valve %d: %d pipes" % [i, pipes.size()])
+			continue
+		var pipe := pipes[0] as MeshInstance3D
+		var box := pipe.mesh.get_aabb()
+		var mid := box.get_center()
+		var low := pipe.global_transform * Vector3(mid.x, mid.y, box.position.z)
+		var high := pipe.global_transform * Vector3(mid.x, mid.y, box.end.z)
+		if high.y < low.y:
+			var swap := low
+			low = high
+			high = swap
+		if _flat(low - foot).length() > 0.6 or absf(low.y - foot.y) > 0.6:
+			off.append("valve %d: %.2f m across, %.2f m in height" % [i, _flat(low - foot).length(), low.y - foot.y])
+		var floor_y: float = yard.fight.ways[i].ring(0.0)[0].y
+		var crown: float = floor_y + (Rig.POINTED_CROWN if i == 2 else Rig.ROUND_CROWN)[-1].y
+		if high.y >= crown or high.y <= foot.y:
+			tall.append("valve %d: ends at %.2f, crown %.2f, foot %.2f" % [i, high.y, crown, foot.y])
+	var _a := t.eq("every valve's pipe stands on its foot", off, [])
+	var _b := t.eq("and reaches up from it to end below the arch's crown", tall, [])
 	yard.close()
 
 

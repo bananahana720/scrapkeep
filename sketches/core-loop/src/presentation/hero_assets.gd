@@ -3928,7 +3928,11 @@ func _ease_fingers(rec: Dictionary, clip: String, moving: Dictionary) -> void:
 		rec.eased = fingers
 		rec.eased_clip = clip
 		rec.eased_s = MIND_EASE_S
-	rec.eased_s += get_process_delta_time()
+		rec.eased_frame = -1
+	# A body is held twice in one picture.
+	if rec.eased_frame != Engine.get_process_frames():
+		rec.eased_frame = Engine.get_process_frames()
+		rec.eased_s += get_process_delta_time()
 	if clip != rec.eased_clip:
 		rec.eased_clip = clip
 		rec.eased_s = 0.0

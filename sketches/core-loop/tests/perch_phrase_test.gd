@@ -49,6 +49,12 @@ class CalledPhrase extends "res://src/world/events/perch_phrase.gd":
 			_keep_off = []
 
 
+# Planted fault: a hand that never says it is in flight.
+class BlindMind extends "res://src/combat/warden_mind.gd":
+	func flying() -> bool:
+		return false
+
+
 # One floor, one hand, one rolling ball and his phrase. `marks` holds every strike as it was marked.
 class Yard:
 	extends RefCounted
@@ -141,6 +147,10 @@ func _run() -> void:
 	_in_the_relay()
 	_shot_through_the_field()
 	for hz: int in RATES:
+		for left: int in [4, 3, 2, 1]:
+			_waits_for_post(left, hz, true)
+			if left < 4:
+				_waits_for_post(left, hz, false)
 		_rammed(hz)
 		_gets_up(hz)
 	_gets_up_at_every_delivery()
@@ -457,6 +467,10 @@ class Summit:
 		yard = Yard.new(spec, left, rate)
 		yard.roller.at = OPEN
 		yard.roller.travel = Vector3.RIGHT * 8.0
+		if T.plant_active("--plant-calls-in-flight"):
+			var blind := BlindMind.new()
+			blind.install(yard.hand)
+			yard.hand.mount_driver = blind
 		mind = yard.hand.mount_driver
 		yard.arena.add_child(relay)
 		_put = mind.mount_offset(yard.hand, 30.0)
@@ -472,6 +486,13 @@ class Summit:
 			_put = mind.mount_offset(yard.hand, now)
 			yard.hand.global_position = yard.hand.home + _put
 			relay.step(1.0 / yard.hz, yard.roller.at)
+
+	# The ball stays where it is until the hand is on a post, for at most eight seconds.
+	func sits() -> void:
+		for i: int in 8 * yard.hz:
+			if mind.phase == "perched":
+				return
+			step(1.0 / yard.hz)
 
 	func take() -> void:
 		yard.roller.at = relay.source
@@ -712,12 +733,80 @@ func _hops_bring_none() -> void:
 	summit.close()
 
 
+# The ball takes the bolt, or comes for it, while the hand is in flight: nothing is called or marked until it sits, and
+# then the phrase starts from its first call, each with its full notice.
+func _waits_for_post(left: int, hz: int, carrying: bool) -> void:
+	var summit := Summit.new(spec, left, hz)
+	var yard := summit.yard
+	summit.step(0.2)
+	# Read off the phase, which the planted fault leaves true.
+	var flew := summit.mind.phase != "perched"
+	if carrying:
+		summit.take()
+	else:
+		yard.roller.travel = Vector3.ZERO
+		yard.roller.at = summit.relay.source + Vector3(0.0, 1.0, -30.0)
+	var calls: Array = (Phrase.CARRY if carrying else Phrase.FETCH)[left]
+	var want: Array[int] = []
+	for row: Array in calls:
+		var what: int = row[1]
+		want.append(what)
+	var seen := {}
+	var signed: Array[float] = []
+	var marked: Array[float] = []
+	var in_flight := 0
+	var waited := 0.0
+	var sat := INF
+	var told := yard.signs.size()
+	for i: int in 12 * hz:
+		summit.step(1.0 / hz)
+		var flies := summit.mind.phase != "perched"
+		if flies:
+			waited += 1.0 / hz
+		elif sat == INF:
+			sat = summit.now
+		var fresh := false
+		for strike: Dictionary in summit.relay.phrase.strikes:
+			var ring: Telegraph = strike["ring"]
+			if not seen.has(ring.get_instance_id()):
+				seen[ring.get_instance_id()] = true
+				fresh = true
+		if fresh:
+			marked.append(summit.now)
+			in_flight += int(flies)
+		while told < yard.signs.size():
+			signed.append(float(yard.signs[told]["at"]))
+			in_flight += int(flies)
+			told += 1
+		if marked.size() >= want.size():
+			break
+	var said: Array[int] = []
+	for row: Dictionary in yard.signs.slice(yard.signs.size() - signed.size()):
+		var what: int = row["what"]
+		said.append(what)
+	var notices: Array[float] = []
+	var short := marked.size() != want.size() or signed.size() < want.size()
+	for k: int in mini(marked.size(), signed.size()):
+		var notice := marked[k] - signed[k]
+		notices.append(snappedf(notice, 0.001))
+		short = short or absf(notice - Phrase.TELL_S) > 1.5 / hz
+	var label := "%d left, %d Hz, %s in flight" % [left, hz, "the bolt taken" if carrying else "a fetch"]
+	var _a := t.check("%s: no call begins while the hand flies" % label, flew and waited > 0.5 and in_flight == 0,
+		"flew %.2f s more, %d calls or marks in flight" % [waited, in_flight])
+	var _b := t.check("%s: once it sits the phrase begins at once, in order, each with its full notice" % label,
+		not signed.is_empty() and signed[0] >= sat - 0.001 and signed[0] - sat <= 2.0 / hz + 0.001
+		and said.slice(0, want.size()) == want and not short,
+		"sat %.3f, first sign %.3f, said %s of %s, notice %s" % [sat, signed[0] if not signed.is_empty() else -1.0, said, want, notices])
+	summit.close()
+
+
 # A shot along the ground ends under the jar, and these weapons tear it down from there.
 func _ground_weapons() -> void:
 	for weapon: String in [Weapons.CANNON_LANE, Weapons.STICKY_CHARGE]:
 		var summit := Summit.new(spec, 4)
 		summit.step(2.0)
 		summit.take()
+		summit.sits()
 		summit.step(1.3)
 		var phrase := summit.relay.phrase
 		var at: Vector3 = phrase.hanging().get("at", Vector3.ZERO)
@@ -778,6 +867,7 @@ func _ends(how: String) -> void:
 	var yard := summit.yard
 	summit.step(2.0)
 	summit.take()
+	summit.sits()
 	summit.step(1.9)
 	var nodes: Array[Node] = []
 	var rope := Node3D.new()
