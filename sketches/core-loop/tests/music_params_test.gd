@@ -114,6 +114,7 @@ func _run() -> void:
 	for pilot in Harmony.CLASS_MOTIFS:
 		_ultimate_fixture(pilot)
 		_heft_fixture(pilot)
+	_fight_met_fixture()
 	_warden_snapshot_fixture()
 	_ace_contract_fixture()
 	_ace_legacy_ultimate_fixture()
@@ -211,6 +212,23 @@ func _ultimate_fixture(pilot: String) -> void:
 	t.check("spent lift retains committed armour " + pilot, lift.layer_target(Music.KEYS) > 0.0)
 	_advance(lift, Harmony.BAR * Harmony.PHRASE_BARS + 1)
 	t.eq("pending armour still commits at phrase " + pilot, lift.layer_target(Music.KEYS), 0.0)
+
+
+# A blow far from every machine is no fight for the band; one with a machine near is, from the next bar.
+func _fight_met_fixture() -> void:
+	for near: bool in [false, true]:
+		var met := Music.new()
+		var feed := {"threat": 0.1}
+		var reasons := []
+		met.set_parameter_source(func() -> Dictionary: return feed.duplicate())
+		var _wired := met.parameter_commit.connect(func(at: int, _values: Dictionary, _released: bool, _lift: bool, reason: String) -> void: reasons.append([at, reason]))
+		met.schedule_restart(0, Music.PLAY, 0)
+		_advance(met, Harmony.BAR + 1)
+		reasons.clear()
+		feed.threat = Music.FIGHT_AT if near else Music.FIGHT_AT - 0.01
+		met.parameters_fight_met()
+		_advance(met, Harmony.BAR * 4 + 1)
+		var _met := t.eq("a blow is met on the next bar only in a fight near=%s" % near, reasons, [[Harmony.BAR * 2, "fight"]] if near else [])
 
 
 func _stopped_ultimate_fixture() -> void:

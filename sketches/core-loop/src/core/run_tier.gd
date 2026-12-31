@@ -5,6 +5,8 @@ const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const PAY_GAIN_CAP := 1.5
 const DAMAGE_DIAL_CAP := 1.3
 const REST_DIAL_FLOOR := 0.75
+# Every blow in a run, in every tier. RunState keeps one from taking more than a third of full health past armour.
+const BLOW_SIZE := 2.0
 const BASE := 0
 const HARD := 1
 const TOP := 5
@@ -80,6 +82,13 @@ static func row(tier: int) -> Dictionary:
 
 static func dials(tier: int) -> Dictionary:
 	return LADDER.get(tier, {})
+
+
+## What a run plays with: the tier's own dials, and the size of a blow that every tier shares.
+static func run_dials(tier: int) -> Dictionary:
+	var out := dials(tier).duplicate()
+	out["pilot.hurt_mult"] = BLOW_SIZE
+	return out
 
 
 static func dials_for_world(tier: int, world: int) -> Dictionary:

@@ -144,7 +144,7 @@ func _check_horn_sound() -> void:
 func _check_horn_snap_and_motion() -> void:
 	_clear()
 	var boss = _game.combat.spawn_enemy("foreman", _at(0.0, 0.0, 2.0))
-	var offsets := [Vector3(-13.0, 0.0, -4.0), Vector3(13.5, 0.0, -3.0), Vector3(-1.5, 0.0, -12.0)]
+	var offsets := [Vector3(-13.0, 0.0, -4.0), Vector3(13.5, 0.0, -3.0), Vector3(-7.5, 0.0, -11.0)]
 	var chasers: Array = []
 	for off in offsets:
 		var c = _game.combat.spawn_enemy("chaser", _at(off.x, off.z, 1.6))

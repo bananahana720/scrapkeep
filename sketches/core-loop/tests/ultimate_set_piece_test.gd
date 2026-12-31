@@ -314,7 +314,7 @@ func _run() -> void:
 	await _sim(float(LandingBook.row().gap))
 	run.hp = 1.5
 	_combat._on_player_hit(500.0, Vector3.ZERO, "test")
-	_t.eq("27 damage taken is x0.2 and health floors at 1", [after_small, run.hp], [50.0 - ordinary * 0.2, 1.0])
+	_t.eq("27 damage taken is x0.2 and health floors at 1", [after_small, run.hp], [50.0 - ordinary * ChallengeDials.blow_size() * 0.2, 1.0])
 	ChallengeDials.reset()
 	# A boss's direct hit (Brindle's slag, the Mind) calls run.damage itself; the defence runs
 	# there too, and no death goes out (fix round, 2026-10-11).

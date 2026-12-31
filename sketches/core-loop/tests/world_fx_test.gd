@@ -11,6 +11,7 @@ const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const Cable := preload("res://src/presentation/world_fx/world_fx_cable.gd")
 const Word := preload("res://src/presentation/world_fx/world_fx_word.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 
 var t := T.new("world_fx_test")
 
@@ -23,6 +24,7 @@ func _run() -> void:
 	_table()
 	_anchor_processes()
 	_park_sidecars()
+	_places_stand()
 	_readability()
 	_budgets()
 	await _runtime()
@@ -382,6 +384,23 @@ func _cable() -> void:
 	c.set_motion(false)
 	t.check("reduced motion stills the cable", (c.material_override as ShaderMaterial).get_shader_parameter("motion_enabled") == false)
 	c.free()
+
+
+# A place hangs on a rope or a column of air of its park, or on the park's landmark. One that names none is never made.
+func _places_stand() -> void:
+	for def: Dictionary in ParkDefs.DEFS:
+		var map_id: String = def["map"]
+		var places: Array = Specs.for_park(map_id).get("places", [])
+		if places.is_empty():
+			continue
+		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
+		var rows: Array = park["contraption_rows"]
+		var hosts := rows.filter(func(row: Dictionary) -> bool: return row["kind"] in ["thermal", "cable"]).map(func(row: Dictionary) -> String: return row["id"])
+		for place: Dictionary in places:
+			if place.has("contraption"):
+				var _hung := t.check("%s: %s hangs on a rope or a column the park has" % [map_id, place["set"]], place["contraption"] in hosts, str(place["contraption"]))
+			if place.has("landmark"):
+				var _on_it := t.eq("%s: %s hangs on the park's landmark" % [map_id, place["set"]], place["landmark"], park["landmark"]["kind"])
 
 
 func _park_sidecars() -> void:

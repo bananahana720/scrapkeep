@@ -6,6 +6,7 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 
 
@@ -73,6 +74,8 @@ const PUMP_HOLD_FRAC := 0.07
 const PUMPED_MASK := (1 << KEYS) | (1 << SUB) | (1 << REESE) | (1 << LEAD) | (1 << ARP) | (1 << WARM) | (1 << WOB) | (1 << PAD) | (1 << CHOIR) | (1 << ECHO) | (1 << COUNTER)
 const PRESSURE_FLOOR := {"level": 0.0, "miniboss": 0.8, "warden:build": 0.55, "warden:open": 0.55, "warden:lift": 0.7, "warden:break": 0.85, "warden:drop": 1.0,
 	"brindle:1": 0.8, "brindle:2": 0.9, "brindle:3": 1.0, "brindle:chase": 1.0, "brindle:victory": 1.0}
+# From here on the threat is a fight: the band leaves its calm (ace_sequencer.gd).
+const FIGHT_AT := MixRows.COMBAT_ON
 const LEAD_VOICE := ["lead", "brass", "talk"]
 const MENU_TRACKS := ["title", "summary"]
 const TITLE_LEAD_GAIN := 0.45
@@ -274,6 +277,7 @@ var heft_lift := 0
 var ultimate_lift := false
 var _requested_ultimate_lift := false
 var _parameter_last_ultimate := false
+var _fight_met := false
 var parameter_committed_values := {}
 var parameter_committed_released := false
 var parameter_committed_danger_floor := 0.0
@@ -689,6 +693,7 @@ func set_parameter_source(source: Callable) -> void:
 	parameters.clear()
 	parameter_committed_values.clear()
 	_bar_speeds.clear()
+	_fight_met = false
 
 
 func _sample_parameters() -> void:
@@ -1805,6 +1810,7 @@ func _on_step() -> void:
 			_commit_parameters()
 		elif _bar_step % Harmony.STEPS_PER_BAR == 0:
 			_return_drums()
+			_meet_fight()
 		_parameter_phrase_due = false
 	var s := _bar_step % Harmony.STEPS_PER_BAR
 	var bar := _bar_step / Harmony.STEPS_PER_BAR
@@ -2211,6 +2217,7 @@ func _commit_parameters() -> void:
 	parameter_committed_released = _parameter_released
 	parameter_committed_danger_floor = _parameter_danger_floor
 	applied_pressure = float(parameter_committed_values.get("threat", 0.0))
+	_fight_met = _fight_met and applied_pressure < FIGHT_AT
 	_retarget()
 	if previous != _targets or _parameter_logged_fleet != fleet_ticks:
 		_parameter_logged_fleet = fleet_ticks
@@ -2237,6 +2244,25 @@ func _return_drums() -> void:
 	parameter_committed_values = parameter_committed_values.duplicate()
 	parameter_committed_values["speed"] = speed
 	parameter_commit.emit(_on_the_bar(), parameter_committed_values, parameter_committed_released, ultimate_lift, "speed")
+
+
+# The first blow after a quiet time was struck: the fight is heard from the next bar. The end of the phrase can be ten seconds away.
+func parameters_fight_met() -> void:
+	_fight_met = true
+
+
+func _meet_fight() -> void:
+	var threat := float(parameters.get("threat", 0.0))
+	if not _fight_met or threat < FIGHT_AT:
+		return
+	_fight_met = false
+	if float(parameter_committed_values.get("threat", 1.0)) >= FIGHT_AT:
+		return
+	parameter_committed_values = parameter_committed_values.duplicate()
+	parameter_committed_values["threat"] = threat
+	applied_pressure = threat
+	_retarget()
+	parameter_commit.emit(_on_the_bar(), parameter_committed_values, parameter_committed_released, ultimate_lift, "fight")
 
 
 func _retarget() -> void:

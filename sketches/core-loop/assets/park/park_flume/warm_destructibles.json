@@ -5,6 +5,8 @@
   "res://assets/models/world_one/yard_crate.glb",
   "res://assets/models/world_one/yard_drum.glb",
   "res://assets/models/world_one/mortar_crate.glb",
+  "res://assets/models/world_one/mortar_crate_burst.glb",
+  "res://assets/models/world_one/yard_drum_chunks.glb",
   "res://assets/models/world_one/canal_loose_bricks.glb",
   "res://assets/textures/pbr/w1_timber_albedo.png",
   "res://assets/textures/pbr/w1_timber_normal.png",
