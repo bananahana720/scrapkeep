@@ -36,17 +36,17 @@ func _run() -> void:
 
 func _check_world_miniboss_selection() -> void:
 	_t.eq("world 1 keeps Drop Hammer miniboss", World.miniboss_kind_for_world(1), "miniboss")
-	_t.eq("world 2 selects rogue_skip", World.miniboss_kind_for_world(2), "rogue_skip")
+	_t.eq("world 2 selects five_stamp", World.miniboss_kind_for_world(2), "five_stamp")
 	_t.eq("world 3 selects rogue_tender", World.miniboss_kind_for_world(3), "rogue_tender")
-	_t.eq("relay miniboss matches world 2 rogue_skip", Activities.miniboss_kind_for_world(2), "rogue_skip")
+	_t.eq("relay miniboss matches world 2 five_stamp", Activities.miniboss_kind_for_world(2), "five_stamp")
 	_t.eq("relay miniboss matches world 3 rogue_tender", Activities.miniboss_kind_for_world(3), "rogue_tender")
 
 	# Live spawn through World.spawn_miniboss_at on W2 and W3 (no generic W1 miniboss!).
 	_game.ctx.calm = false
 	_game.world.director.world = 2
 	_game.world.spawn_miniboss_at(Vector2(10.0, 10.0))
-	var w2_nodes := get_nodes_in_group("enemy").filter(func(n): return n.get("kind") == "rogue_skip")
-	_t.check("World spawns rogue_skip in W2", w2_nodes.size() >= 1)
+	var w2_nodes := get_nodes_in_group("enemy").filter(func(n): return n.get("kind") == "five_stamp")
+	_t.check("World spawns five_stamp in W2", w2_nodes.size() >= 1)
 	for n in w2_nodes:
 		n.free()
 

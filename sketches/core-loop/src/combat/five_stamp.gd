@@ -10,11 +10,11 @@ const STAMPS := 5
 const ORDER := [0, 2, 4, 1, 3]
 const NAMES := ["Stamp1", "Stamp2", "Stamp3", "Stamp4", "Stamp5"]
 # Lanes that spread like a hand: near it they touch, out there a ball fits between them.
-const SPREAD := deg_to_rad(10.0)
+const SPREAD := deg_to_rad(13.0)
 const PITCH := 1.2
 const FRONT := 1.7
 const LENGTH := 23.0
-const WIDTH := 2.4
+const WIDTH := 2.1
 const REACH := 2.2
 # One stamp after the other, and how much later the one comes that hangs.
 const GAP := 0.32
@@ -203,6 +203,7 @@ func _blow(stamp: int) -> void:
 	if not is_instance_valid(lane):
 		return
 	_strike_in(lane, lane.dir)
+	body.burst("crack_debris", lane.center + lane.dir * 0.6, 12)
 	for k in 4:
 		body.burst("timber_dust", lane.center + lane.dir * lane.length * (0.06 + 0.27 * k), 10 - 2 * k)
 	# The lane of a stamp that has fallen is free road. The last one goes with the round.

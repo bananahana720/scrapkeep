@@ -33,6 +33,15 @@ static func plan(seed_value: int, world: int, sites_doc: Dictionary, meeting := 
 		"trigger_m": float(site.get("wakes_m", radius + TRIGGER_PAD_M))}
 
 
+# The crew's own mini-bosses that stand in this park from the start: every site that says how near the ball wakes it.
+static func standing(sites_doc: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for site: Dictionary in sites_doc.get("miniboss_sites", []):
+		if site.has("wakes_m"):
+			out.append(site)
+	return out
+
+
 # Where it is found: the one of its stands nearest to the ball, or the place itself.
 static func stand(plan_row: Dictionary, ball: Vector3) -> Vector2:
 	var best: Vector2 = plan_row.at

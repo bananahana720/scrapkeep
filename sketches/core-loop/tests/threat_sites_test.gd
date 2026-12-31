@@ -80,6 +80,8 @@ const AUDIT := {
 	"res://src/combat/caisson_rig.gd": ["INSTANT"],
 	"res://src/combat/rogue_fisher.gd": ["PROJECTILE"],
 	"res://src/combat/pourer.gd": ["LANE"],
+	"res://src/combat/big_drum.gd": ["LANE"],
+	"res://src/combat/five_stamp.gd": ["INSTANT", "LANE"],
 	"res://src/combat/powder_car.gd": ["INSTANT"],
 	"res://src/combat/tail_loader.gd": ["INSTANT"],
 	"res://src/combat/toller.gd": ["WAVE"],

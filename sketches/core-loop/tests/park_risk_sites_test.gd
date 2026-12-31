@@ -27,7 +27,7 @@ const MAPS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_isla
 # World's survey candidates the rules drop, by park: [site, why the rules reject it].
 # dam_mb_late (detour 221 m) is kept under DETOUR_MAX_M = 450.0 per D10.
 const DROPPED := {
-	"park_pit": [{"id": "pit_mb_late", "at": [-104, 208], "radius_m": 44, "near": "hoist_house", "third": "late", "miniboss": "rogue_skip"}, "hazard rows in the disc"],
+	"park_pit": [{"id": "pit_mb_late", "at": [-104, 208], "radius_m": 44, "near": "hoist_house", "third": "late", "miniboss": "five_stamp"}, "hazard rows in the disc"],
 }
 
 var t := T.new("park_risk_sites_test")

@@ -137,6 +137,8 @@ var view
 var launch
 var pipe_works: Node3D
 var last_miniboss_at := Vector3.INF
+# The crew's mini-bosses that still stand where the park has them.
+var miniboss_stands: Array[Dictionary] = []
 var rogue_plan := {}
 # The plan the rogue that is out now came from.
 var _rogue_met := {}
@@ -760,6 +762,8 @@ func _start_events(def: Dictionary, stage: int) -> void:
 	event_families = EventFamilies.build(self, events)
 	director = Director.new(_stage_seed ^ 0x5eed)
 	var map_id := String(map.park.get("map", "")) if "park" in map else ""
+	miniboss_stands = RogueDirector.standing(RogueDirector.read_sites(map_id)).filter(
+		func(site: Dictionary) -> bool: return not ctx.given.taken(_stand_key(site)))
 	rogue_plan = RogueDirector.plan(_stage_seed ^ 0x706e, ctx.stages.world_of(stage), RogueDirector.read_sites(map_id), ctx.stages.local(stage))
 	rogue = null
 	if ctx.given.taken(ROGUE):
@@ -872,6 +876,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 	events = null
 	_event_places.clear()
 	_lost_land = null
+	miniboss_stands.clear()
 	rogue_plan = {}
 	rogue = null
 	flood.cycle = null
@@ -1765,6 +1770,7 @@ func _physics_process(delta: float) -> void:
 	_step_net(delta, player.shown_position(), velocity)
 	if not riding:
 		_watch_rogue(ball)
+		_watch_stands(ball)
 	if rogue != null:
 		var place: Dictionary = _rogue_met.get("place", {})
 		var turns: bool = rogue.go_home() if _warden_is_next(place, ball) or RogueDirector.lets_go(place, ball) and not rogue.call("at_grips") \
@@ -1915,7 +1921,7 @@ func _publish(facts: Array) -> void:
 			"progress":
 				bus.event_progress.emit(fact["id"], fact["fraction"])
 			"miniboss":
-				_spawn_miniboss(fact["at"])
+				var _met := _spawn_miniboss(fact["at"])
 			"gate":
 				var g: Vector2 = fact["at"]
 				_discover(codex_world.note("gate", {"id": fact["id"], "at": terrain.drop_point(g.x, g.y, 1.0),
@@ -1944,10 +1950,10 @@ static func miniboss_kind_for_world(world_num: int) -> String:
 
 
 func spawn_miniboss_at(at: Vector2) -> void:
-	_spawn_miniboss(at)
+	var _met := _spawn_miniboss(at)
 
 
-func _spawn_miniboss(at: Vector2) -> void:
+func _spawn_miniboss(at: Vector2) -> Node3D:
 	var rect: Rect2 = terrain.map().play_rect
 	var x := clampf(at.x, rect.position.x, rect.end.x)
 	var z := clampf(at.y, rect.position.y, rect.end.y)
@@ -1956,12 +1962,30 @@ func _spawn_miniboss(at: Vector2) -> void:
 	var drop := ROGUE_CLEARANCE if mb_kind != MINIBOSS_KIND else 2.4
 	last_miniboss_at = terrain.drop_point(x, z, drop)
 	if ctx.calm or not ctx.can_spawn():
-		return
-	var enemy = ctx.spawner.spawn_enemy(mb_kind, last_miniboss_at)
+		return null
+	var enemy: Node3D = ctx.spawner.spawn_enemy(mb_kind, last_miniboss_at)
 	if enemy == null and mb_kind != MINIBOSS_KIND:
 		enemy = ctx.spawner.spawn_enemy(MINIBOSS_KIND, terrain.drop_point(x, z, 2.4))
 	if enemy == null:
-		ctx.spawner.spawn_enemy(MINIBOSS_FALLBACK, terrain.drop_point(x, z, 2.4))
+		enemy = ctx.spawner.spawn_enemy(MINIBOSS_FALLBACK, terrain.drop_point(x, z, 2.4))
+	return enemy
+
+
+static func _stand_key(site: Dictionary) -> String:
+	return "stand:" + String(site.id)
+
+
+# One at a time: while the rival fights here, or a Warden is next, it stays asleep and out of the way.
+func _watch_stands(ball: Vector3) -> void:
+	for site in miniboss_stands:
+		var at := Vector2(float(site.at[0]), float(site.at[1]))
+		if at.distance_to(Vector2(ball.x, ball.z)) > float(site.wakes_m) or rogue != null or _warden_is_next(site, ball) or ctx.calm or not ctx.can_spawn():
+			continue
+		miniboss_stands.erase(site)
+		var body: Node3D = _spawn_miniboss(at)
+		if body != null:
+			var _joined := body.connect(&"died", func(_at: Vector3, _scrap: int) -> void: ctx.given.take(_stand_key(site)), CONNECT_ONE_SHOT)
+		return
 
 
 func _watch_rogue(ball: Vector3) -> void:
