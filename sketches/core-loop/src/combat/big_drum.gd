@@ -274,7 +274,7 @@ func _on_jumped(_air: bool) -> void:
 	player.call(&"end_smash")
 	player.call(&"set_velocity_now", way * fast)
 	vaults += 1
-	var _given: Variant = holds.call(&"gift_refund")
+	var _given: Variant = (holds as Object).call(&"gift_refund")
 	_discover("drum_vault", player.call(&"ball_position"))
 
 
