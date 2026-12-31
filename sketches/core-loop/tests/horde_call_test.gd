@@ -114,7 +114,7 @@ func _near_a_sleeping_warden() -> void:
 	_go(1)
 	told = _t.check("a horde comes near a Warden that sleeps", _horde.call_horde(Vector3.ZERO), "")
 	var step := (World as GDScript).source_code.get_slice("func _step_director(", 1).get_slice("\nfunc ", 0)
-	told = _t.check("and none while he fights", step.contains("fighting = ctx.flow.big_fight_on()"), "")
+	told = _t.check("and none while he fights", step.contains('fighting = park_flow.call(&"big_fight_on")'), "")
 
 
 func _by_the_clock() -> void:

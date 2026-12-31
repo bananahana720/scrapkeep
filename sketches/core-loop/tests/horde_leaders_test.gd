@@ -1,4 +1,5 @@
 extends SceneTree
+@warning_ignore_start("unsafe_cast", "return_value_discarded")
 
 # Run: godot --headless --path sketches/core-loop --script res://tests/horde_leaders_test.gd
 # The throws of a horde's leaders: when one comes and from whom, whether the real ball can get out of the ring by a turn,
