@@ -179,15 +179,17 @@ func _row_levels(t: T, constants: Dictionary) -> void:
 		if not constants[table] is Dictionary:
 			continue
 		for kind: Variant in constants[table]:
-			var row: Variant = constants[table][kind]
-			var sound: String = Rows.heard(row) if row is Dictionary else ""
+			if not constants[table][kind] is Dictionary:
+				continue
+			var row: Dictionary = constants[table][kind]
+			var sound: String = Rows.heard(row)
 			if sound != "":
 				levels["%s.%s" % [table, kind]] = Bank.trim_db(sound) + float(row.get("db", 0.0)) + float(Audio.PRIORITY_DB[int(row.get("priority", 1))])
-	t.check("the sound tables were read", levels.size() > 300 and levels.has("WORLD_ROWS.hook_taken"), "%d rows with a sound" % levels.size())
+	var _seen1 := t.check("the sound tables were read", levels.size() > 300 and levels.has("WORLD_ROWS.hook_taken"), "%d rows with a sound" % levels.size())
 	var loud: Array = levels.keys().filter(func(id: String) -> bool: return levels[id] > LOUDEST_ROW_DB + 0.01)
-	t.check("no row plays its sound over the loudest", loud.is_empty(), str(loud.map(func(id: String) -> String: return "%s %.1f dB" % [id, levels[id]])))
+	var _seen2 := t.check("no row plays its sound over the loudest", loud.is_empty(), str(loud.map(func(id: String) -> String: return "%s %.1f dB" % [id, levels[id]])))
 	var over: float = Bank.trim_db("near_air") - Bank.trim_db("threat_tear") - MixRows.room_db("near_air", "threat_tear", true)
-	t.check("a near miss stands over the shot that missed", over >= NEAR_MISS_OVER_TEAR_DB - 0.01, "%.1f dB" % over)
+	var _seen3 := t.check("a near miss stands over the shot that missed", over >= NEAR_MISS_OVER_TEAR_DB - 0.01, "%.1f dB" % over)
 
 
 func _frame_ids(fact: String, overrides: Dictionary) -> Array:

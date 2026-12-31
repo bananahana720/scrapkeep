@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
+const AudioDirector := preload("res://src/presentation/audio.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const RATE := 44100.0
 
@@ -134,6 +135,7 @@ func _physics_process(delta: float) -> bool:
 
 # --to=<stage> goes to that stage at once and --boss=1 on into its arena. The hull then never gives out, so that the whole
 # length is a fight.
+@warning_ignore_start("unsafe_method_access")
 func _go_to_stage() -> void:
 	if not _settings.has("to"):
 		return
@@ -149,6 +151,7 @@ func _go_to_stage() -> void:
 	if _went > 0:
 		_game.run.max_hp = HULL_FOR_A_TAKE
 		_game.run.hp = HULL_FOR_A_TAKE
+@warning_ignore_restore("unsafe_method_access")
 
 
 func _skips(audio) -> int:
@@ -255,7 +258,7 @@ func _finish() -> void:
 		"ace_render_ms_per_second": snappedf(render_usec / 1000.0 / maxf(rendered / RATE, 0.001), 0.01) if ace != null else -1.0,
 		"note": "section times are the render head in seconds from the recording's start; the ring and device add about 75 ms",
 		"facts": _facts, "ace_sections": sections, "mix_states": _mix_states, "cue_counts": _cue_counts(audio.cue_log), "cue_rows": _cue_rows(audio.cue_log, _base_sample), "duck_log": true,
-		"lanes": _lanes(audio), "fight": {"states": MixRows.FIGHT_STATES, "lanes": audio.fight_mix()}}
+		"lanes": _lanes(audio), "fight": _fight(audio)}
 	var file := FileAccess.open(out.get_basename() + ".json", FileAccess.WRITE)
 	file.store_string(JSON.stringify(info, "  "))
 	file.close()
@@ -264,8 +267,12 @@ func _finish() -> void:
 
 
 # The lane of the effects mix each sound went through, by its event kind and its name.
-func _lanes(audio) -> Dictionary:
+func _lanes(audio: AudioDirector) -> Dictionary:
 	var lanes := {}
 	for cue: Array in audio.cue_log:
 		lanes["%s|%s" % [cue[0], cue[1]]] = audio.cue_lane(String(cue[0]), String(cue[1]))
 	return lanes
+
+
+func _fight(audio: AudioDirector) -> Dictionary:
+	return {"states": MixRows.FIGHT_STATES, "lanes": audio.fight_mix()}

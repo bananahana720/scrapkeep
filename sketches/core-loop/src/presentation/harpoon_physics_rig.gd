@@ -45,23 +45,28 @@ static func reset_for_tests() -> void:
 	_cable_ink_mat = null
 
 
+# Sparks off the plate the hook drives into: thin, of uneven length and spread, and none of them reaches back to the
+# middle, so that as the burst grows they fly outward and the jaws stay in sight. Longest reach 0.48.
 static func bite_spark_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rays := 8
+	var rays := 17
 	for i in rays:
-		var a := TAU * float(i) / float(rays)
+		var odd := fposmod(i * 0.618034, 1.0)
+		var a := TAU * (i + 0.7 * odd) / rays
 		var dir := Vector3(cos(a), sin(a) * 0.45, sin(a)).normalized()
-		var tip := dir * (0.48 if i % 2 == 0 else 0.32)
+		var tip := dir * lerpf(0.22, 0.48, odd * odd if i > 0 else 1.0)
+		var root := dir * lerpf(0.09, 0.17, fposmod(i * 0.381966, 1.0))
+		var belly := root.lerp(tip, 0.7)
 		var up := Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT
-		var u := dir.cross(up).normalized() * 0.065
-		var v := dir.cross(u).normalized() * 0.065
-		var ring := [u, v, -u, -v]
+		var u := dir.cross(up).normalized() * lerpf(0.007, 0.014, odd)
+		var v := dir.cross(u).normalized() * u.length()
+		var ring: Array[Vector3] = [u, v, -u, -v]
 		for k in 4:
-			var p0: Vector3 = ring[k]
-			var p1: Vector3 = ring[(k + 1) % 4]
-			var n := (p1 - p0).cross(tip - p0).normalized()
-			for p in [p0, p1, tip]:
+			var p0 := belly + ring[k]
+			var p1 := belly + ring[(k + 1) % 4]
+			var n := (p1 - p0).cross(dir).normalized()
+			for p: Vector3 in [p0, p1, tip, p1, p0, root]:
 				st.set_normal(n)
 				st.add_vertex(p)
 	return st.commit()

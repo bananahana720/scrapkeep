@@ -58,7 +58,7 @@ const ACT := [
 	{"facts": ["WORLD_ROWS:surge_loose"], "traced": true, "what": "the tank rolls out of its chocks before the same call reports it",
 		"script": "res://src/world/surge_tank.gd", "fn": "_let_go", "token": "tank.roll(tank.at, way * PACE"},
 	{"facts": ["WORLD_ROWS:rake_let_go"], "traced": true, "what": "the load drops from the rake, drawn where it is on every frame of its fall",
-		"script": "res://src/world/canal_rake.gd", "fn": "_process", "token": "_load.global_position = Vector3(_fall_from.x, _drop_y"},
+		"script": "res://src/world/canal_rake.gd", "fn": "_process", "token": "_load.global_position = scrap_point()"},
 	{"facts": ["site:throw_line.gd:top:clank"], "traced": true, "what": "the machine to hit next rings: its lamp was lit by the hit before it, and the lamp of every other one is dark",
 		"script": "res://src/world/throw_mark.gd", "fn": "light", "token": "_lamp.material_override = _on if on",
 		"also": [{"script": "res://src/world/throw_line.gd", "fn": "step", "token": "_rigs[hit[\"id\"]].hit()", "what": "the machine that threw the ball strikes in the call that clanks"}]},
@@ -106,6 +106,8 @@ const ACT := [
 		"also": [{"what": "the counter ring the Warden lays on its second emit", "script": "res://src/combat/warden.gd", "fn": "_step_counter", "token": "_counter_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, radius_m)"}, {"what": "the relic's own vent ring", "script": "res://src/combat/reactor_relic.gd", "fn": "_commit", "token": "_commit_ring(Threat.Type.INSTANT, aim, VENT_RADIUS"}]},
 	{"facts": ["ROWS:line_skill_loaded", "LINE_ROWS:locked"], "traced": true, "what": "the ring biting the wall where the hook will land, or the lock bracket on anything that moves (the HOOK word on the key retires after the first bite, so the mark is the lasting twin)",
 		"script": "res://src/presentation/line_view.gd", "fn": "_draw_lock", "token": "_bracket_material.albedo_color = EventKinds.role_color(\"cream\")"},
+	{"facts": ["ROWS:core_loaded"], "traced": true, "what": "the teal teeth round the open core close to one whole ring",
+		"script": "res://src/combat/warden.gd", "fn": "_step_encounter", "token": "_load_ring.show_load("},
 	{"facts": ["ROWS:ultimate_ready", "UI_ROWS:ability_ready"], "traced": true, "what": "the slot's ready swell on the ability bar",
 		"script": "res://src/ui/ability_bar.gd", "fn": "update_slots", "token": "_pulses[id] = PULSE_SECONDS"},
 	{"facts": ["THREAT_ROWS:threat_instant", "THREAT_ROWS:threat_wave", "THREAT_ROWS:threat_projectile", "THREAT_ROWS:threat_lane"], "traced": true, "what": "a boss Hazard's floor mark, repainted each step in the shared threat grammar",
@@ -322,7 +324,7 @@ const RELAY := {
 
 const NOT_ACT := [
 	{"why": "what a warning or a rolling thing ends in, or the ball's own hit on it: it breaks, bursts or lands in view in the same call", "traced": true,
-		"facts": ["WORLD_ROWS:hoist_ore", "WORLD_ROWS:pig_struck", "WORLD_ROWS:surge_burst", "WORLD_ROWS:rake_load_landed", "WORLD_ROWS:tank_burst"]},
+		"facts": ["WORLD_ROWS:hoist_ore", "WORLD_ROWS:pig_struck", "WORLD_ROWS:surge_burst", "WORLD_ROWS:rake_load_landed", "WORLD_ROWS:tank_burst", "WORLD_ROWS:fuel_drum_blew"]},
 	{"why": "the hoist answers the player's own blow: skip, cage, ropes and props move or fly apart as it sounds", "traced": true,
 		"facts": ["WORLD_ROWS:hoist_struck", "WORLD_ROWS:hoist_level", "WORLD_ROWS:hoist_snap", "WORLD_ROWS:hoist_prop_crack", "WORLD_ROWS:hoist_prop_out",
 			"WORLD_ROWS:hoist_miss", "WORLD_ROWS:hoist_weak", "WORLD_ROWS:hoist_tap", "site:pit_fight.gd:top:hoist_miss"]},
