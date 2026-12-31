@@ -5,6 +5,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const DamRide := preload("res://src/world/park/dam_ride.gd")
+const CrestSpray := preload("res://src/world/park/crest_spray.gd")
 const Flow := preload("res://src/core/flow.gd")
 
 var t := T.new("spray_hold_test")
@@ -84,6 +85,18 @@ func _run() -> void:
 	plain.clear()
 	await _second()
 	_ok = t.check("a ride nobody holds opens by itself", not is_instance_valid(spray))
+
+	var water := CrestSpray.new()
+	var before := water.moved()
+	water.flow_on(3.0)
+	_ok = t.check("after a stop of 3 s the water goes on by one picture", water.moved() > before and water.moved() - before <= 1.0 / 30.0 + 0.0001, "%.3f s" % (water.moved() - before))
+	root.add_child(water)
+	before = water.moved()
+	for _i in 5:
+		await process_frame
+	_ok = t.check("it moves with every picture", water.moved() > before)
+	water.free()
+	await process_frame
 
 	for row: Array in [[true, 1.0, 1, 0], [false, 1.0, 0, 1], [true, 0.5, 0, 1]]:
 		var flow := Crossing.new()

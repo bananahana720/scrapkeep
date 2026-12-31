@@ -6,6 +6,25 @@
 # guards: src/presentation/dam_winch.gd _hang_valve _pose_valve shut_valve whistle release
 # guards: src/presentation/dam_ground.gd call_off
 extends SceneTree
+# PLANT --plant-aim -> [the aimed blow hits a ball that holds its course, not one that brakes or turns]
+# PLANT --plant-cut -> [called sooner, every blow still has a second's notice]
+# PLANT --plant-deaf -> [the shot takes the mark without a blow, tells it once, no more steam this turn]
+# PLANT --plant-drift -> [the same beats at the same places, four turns]
+# PLANT --plant-early -> [nothing blows in the first 5 s of a water]
+# PLANT --plant-foot -> [the foot beat lies before the foot and spares a ball 16 m before it]
+# PLANT --plant-late -> [the same beats at the same places, four turns]
+# PLANT --plant-nohush -> [the shot takes the mark without a blow, tells it once, no more steam this turn]
+# PLANT --plant-notice -> [every blow is marked a second or more before it lands]
+# PLANT --plant-order -> [the same beats at the same places, four turns]
+# PLANT --plant-phase1 -> [no steam and no turning valve]
+# PLANT --plant-reach -> [six metres beside does nothing]
+# PLANT --plant-recount -> [every water has its whole beat]
+# PLANT --plant-rush -> [called sooner, no blow in the open water]
+# PLANT --plant-slow -> [the water opens sooner and runs 5 s or longer]
+# PLANT --plant-valve -> [the valve turns from the first beat to the last blow]
+# PLANT --plant-valve-stays -> [the valve hangs in the fight and is gone when he falls]
+# PLANT --plant-whistles-on -> [the shot valve calls off the whistle that sounds, and only then]
+# PLANT --plant-wide -> [the foot beat lies before the foot and spares a ball 16 m before it]
 
 # The steam of the dam's winch, with its real driver on a flat floor: the same beats on the clock of the lamps, every
 # blow warned and escapable, the relief valve that ends them, and a water called sooner in the middle of them.

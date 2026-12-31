@@ -1,5 +1,15 @@
 # smoke: timeout=200s
 extends SceneTree
+# PLANT --plant-blind -> [each weapon breaks the hanging stone]
+# PLANT --plant-blind-coming -> [a ball that rolls clear of the stone is told nothing]
+# PLANT --plant-cheap -> [the quiet is 3 s longer]
+# PLANT --plant-high -> [the stone hangs below 14 m for 0.8 s before it lets go]
+# PLANT --plant-jump -> [its height never jumps]
+# PLANT --plant-keep -> [nothing of the phrase lands]
+# PLANT --plant-late -> [a landed stone cannot be shot]
+# PLANT --plant-no-turn -> [the stone misses a ball at 16 m/s that turns]
+# PLANT --plant-small -> [the stone hits a ball at 16 m/s that holds its line]
+# PLANT --plant-wide -> [a shot 6 m beside breaks nothing]
 
 # The hanging island's two blows, driven tick by tick on a stub world: the stone that hangs, the shot that breaks it, the
 # warning of the next blow, who is hit, and how the stone moves. No physics, so each clock is only a step length.
