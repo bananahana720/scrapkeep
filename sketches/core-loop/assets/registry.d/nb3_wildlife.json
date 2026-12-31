@@ -9,7 +9,7 @@
    "verts": 4219,
    "draws": 1,
    "joints": 16,
-   "sha256": "51161f6079960a873555a3808f83b5679569c7d8201cb61894622018974c0b76",
+   "sha256": "027bcd7cd16a8d7c328998cef265750ca244b812c8473f8c7a5c30c83a4eab7b",
    "reference": "NB3 PR-01B ambient_bighorn_lamb_ref.png"
   },
   {
@@ -29,7 +29,7 @@
    "verts": 2426,
    "draws": 1,
    "joints": 9,
-   "sha256": "da232f1cb6f8d1f3bdd0d18864bb9dec69a05033011a9ce69a3762a7cd5d071d",
+   "sha256": "7ef4769ddfe07d31b4565585ee409b120d54a20cdcf0617f12d116aab6a4b2f5",
    "reference": "NB3 PR-01B ambient_dam_swift_ref.png"
   },
   {
@@ -99,7 +99,7 @@
    "verts": 3378,
    "draws": 1,
    "joints": 11,
-   "sha256": "3ba6ab93717ab11b42877cdba876e92b5b9f28fd0b12b725d076a77de15ac0ac",
+   "sha256": "bbdffc4d62185668c6569328ece91f9db64d79780221dc4a0cd93f38731f1c4a",
    "reference": "NB3 PR-01B ambient_tube_bat_ref.png"
   },
   {

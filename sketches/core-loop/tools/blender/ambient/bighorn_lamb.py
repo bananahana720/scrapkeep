@@ -100,13 +100,13 @@ life.cycle("idle", 3.0, tracks([
 ]))
 
 life.cycle("move", 1.0, tracks([
-    (0, pose(-0.050, 7, 0, 5, -8, ears=(8, 8), front=(-26, 74), hind=(-24, -34))),   # gathered over the hind legs
-    (4, pose(0.030, 13, 0, -4, -8, ears=(26, 26), tail=-22, front=(-46, 88), hind=(26, 4), apart=5)),  # pushed off
+    (0, pose(-0.032, 7, 0, 5, -8, ears=(8, 8), front=(-26, 74), hind=(-24, -34))),   # gathered over the hind legs
+    (4, pose(0.052, 13, 0, -4, -8, ears=(26, 26), tail=-22, front=(-46, 88), hind=(26, 4), apart=5)),  # pushed off
     (9, pose(0.105, 3, 0, -8, 4, ears=(34, 34), tail=-30, front=(-40, 40), hind=(48, 0), apart=8)),  # long in the air
     (14, pose(0.090, -8, 0, 0, 10, ears=(16, 16), tail=-14, front=(-32, 4), hind=(40, 20), apart=6)),  # reaches down
-    (18, pose(0.000, -11, 0, 9, 6, ears=(-10, -10), tail=4, front=(-4, 2), hind=(14, 56), apart=6)),  # front feet take it
-    (23, pose(-0.022, -4, 0, 12, -2, ears=(-6, -6), tail=10, front=(26, 8), hind=(-30, 30), apart=4)),  # hind legs swing under
-    (27, pose(-0.044, 3, 0, 8, -6, ears=(2, 2), tail=4, front=(6, 62), hind=(-34, -18), apart=2)),
+    (18, pose(0.032, -11, 0, 9, 6, ears=(-10, -10), tail=4, front=(-4, 2), hind=(14, 56), apart=6)),  # front feet take it
+    (23, pose(0.018, -4, 0, 12, -2, ears=(-6, -6), tail=10, front=(26, 8), hind=(-30, 46), apart=2)),  # hind legs swing under
+    (27, pose(-0.030, 3, 0, 8, -6, ears=(2, 2), tail=4, front=(6, 62), hind=(-34, -18), apart=2)),
 ]))
 
 FLAT = dict(y=-0.215, neck=16, head=-6, ears=(38, 38), tail=8, front=(-78, 146), hind=(-62, -112))
