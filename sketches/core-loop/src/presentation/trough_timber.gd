@@ -56,6 +56,7 @@ var _legs := {}
 var _band: Array[Dictionary] = []
 var _materials := {}
 
+# Every trough shares these: read them, never change them.
 static var _models := {}
 
 
