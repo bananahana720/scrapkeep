@@ -26,15 +26,6 @@ class CountingAudio extends "res://src/presentation/audio.gd":
 	func _start(_kind: String, sound: String, _stream: AudioStream, _volume: float, _pitch: float, _bus: String) -> void:
 		started.append(sound)
 
-# Keeps the sound and the pitch a boss part asks for.
-class HornEar extends RefCounted:
-	var sound := ""
-	var pitch := 0.0
-
-	func play_at(_kind: String, _at: Vector3, _db: float, at_pitch: float, _bus: String, played: String) -> void:
-		sound = played
-		pitch = at_pitch
-
 var _t := T.new("audio_achievement_test")
 
 
@@ -87,14 +78,9 @@ func _check_overflow(audio: CountingAudio, events: GameEvents) -> void:
 
 
 func _check_boss_calls() -> void:
-	var works := BrindleWorks.new()
-	var ear := HornEar.new()
-	works._audio = ear
-	works.horn(Vector3.ZERO)
-	works.free()
-	var horn_s := SfxBank.samples(ear.sound).size() / (SfxBank.RATE * maxf(ear.pitch, 0.01))
+	var horn_s := SfxBank.stream(BrindleWorks.HORN).get_length()
 	var _apart := _t.check("one horn is over 0.08 s before the second starts",
-		horn_s > 0.0 and horn_s + 0.08 <= BossRules.SECOND_HORN, "%s lasts %.2f s, the second starts at %.2f s" % [ear.sound, horn_s, BossRules.SECOND_HORN])
+		horn_s > 0.0 and horn_s + 0.08 <= BossRules.SECOND_HORN, "%s lasts %.2f s, the second starts at %.2f s" % [BrindleWorks.HORN, horn_s, BossRules.SECOND_HORN])
 	var bad := {}
 	for sound: String in SfxBank.DANGER_SOUNDS + Audio.BRINDLE_TELEGRAPHS.values():
 		bad[sound] = "a warning"

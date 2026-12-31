@@ -737,6 +737,10 @@ static func flight(arena, origin: Vector3, to: Vector3, f: float) -> Vector3:
 	return at
 
 
+# Short enough that it is over before a second one: he runs once for one horn and twice for two.
+const HORN := "works_horn"
+
+
 func horn(at: Vector3, wait := 0.0) -> void:
 	if wait > 0.0:
 		_horn_left = wait
@@ -744,7 +748,7 @@ func horn(at: Vector3, wait := 0.0) -> void:
 		return
 	horns += 1
 	if _audio != null:
-		_audio.play_at("boss_attack_telegraphed", at, 1.0, 1.0, "SFX", "works_horn")
+		_audio.play_at("boss_attack_telegraphed", at, 1.0, 1.0, "SFX", HORN)
 
 
 # He holds a charge back: the furnace revs up from his side and iron scrapes under his keel.
