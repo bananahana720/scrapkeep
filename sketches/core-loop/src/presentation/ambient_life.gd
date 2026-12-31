@@ -31,9 +31,9 @@ const COVER_DY_M := 0.5
 const PLAN_AFTER_STEPS := 2
 const PLAN_BUDGET_USEC := 1500
 
-# How long somebody who ducked takes to sit or stand up again, and the share of the squeeze that goes each frame.
 # A reaction starts from the step the animal was in: a toad comes down from its hop, it does not drop in one frame.
 const START_S := 0.1
+# How long somebody who ducked takes to sit or stand up again, and the share of the squeeze that goes each frame.
 const STAND_UP_S := 0.45
 const STAND_UP_RATE := 0.05
 
