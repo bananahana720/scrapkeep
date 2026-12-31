@@ -108,6 +108,13 @@ func _begin(next: int, delay: float) -> void:
 	turns += 1
 
 
+# In the dark before the lamps another gate is taken, without a new count.
+func _steer(next: int) -> void:
+	from_x = travel()
+	_delay = -time
+	lane = 0 if jammed else next
+
+
 # The keeper can see an incoming roll before the fight banner. Count
 # down to one second short of the lip, then let the clock run normally.
 func approach(distance: float, across: float, velocity: Vector3) -> void:
@@ -172,7 +179,11 @@ func advance(dt: float, across: float) -> void:
 	# Lamps that count keep their word: before the ball the help is a longer opening, elsewhere it waits for the dark.
 	elif idle >= HELP - 0.000001 and not helped and (time < 0.0 or time < COUNT and lane == (0 if jammed else nearest(across))):
 		if time < 0.0:
-			_begin(nearest(across), 0.0)
+			# With beats of steam in the dark the clock keeps its time, and only the gate changes.
+			if phase == 1:
+				_begin(nearest(across), 0.0)
+			else:
+				_steer(nearest(across))
 		helped = true
 		duration = maxf(HELP_OPEN, duration)
 		idle = 0.0

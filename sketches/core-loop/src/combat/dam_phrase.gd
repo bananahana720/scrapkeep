@@ -18,11 +18,16 @@ const CALLS := {
 # A water that runs long does not keep him quiet for ever.
 const LINGERS := [[8.0, AIMED], [11.5, AIMED]]
 
+# The water opens at this time of the lamps' clock.
+const OPENS := 3.0
+
 var shut := 0
 
 var _turn := -1
 var _next := 0
 var _hushed := false
+# Whether this turn's water has opened.
+var _ran := false
 
 
 static func calls(phase: int) -> Array:
@@ -35,10 +40,13 @@ func due(phase: int, turn: int, time: float) -> int:
 	if turn != _turn:
 		_turn = turn
 		_next = 0
-		_hushed = false
+		# A water that a blow on the drum starts anew is still the one the valve was shot for.
+		_hushed = _hushed and not _ran
+		_ran = false
 		# A water that was called sooner skips what would have come before.
 		while _next < all.size() and time > float(all[_next][0]) + 0.1:
 			_next += 1
+	_ran = _ran or time >= OPENS
 	if _next >= all.size() or time < float(all[_next][0]):
 		return 0
 	var call_now: int = all[_next][1]
