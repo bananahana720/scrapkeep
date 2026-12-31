@@ -38,6 +38,7 @@ import { lintSignalRed } from "./signal-red.mjs";
 import { COLOUR_KEEPS_RULES, lintColourKeeps } from "./colour-keeps.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
+import { lintPlaceBus } from "./place-bus.mjs";
 import { lintLayeredTextures } from "./layered-textures.mjs";
 import { lintGrain, lintLensOrder } from "./near-lens-paint.mjs";
 import { OLD_MAP_RULE, oldMapStarts, rawWordFilters } from "./old-maps.mjs";
@@ -79,9 +80,9 @@ import {
   unusedFindings,
   unusedPart,
 } from "./unused-names.mjs";
-import { lintL71 } from "./runtime-footguns-check.mjs";
+import { lintFailedLoads, lintL71 } from "./runtime-footguns-check.mjs";
 import { lintL72 } from "./sim-hygiene-check.mjs";
-import { lintL73 } from "./test-quality-check.mjs";
+import { lintL73, lintOwnEnd } from "./test-quality-check.mjs";
 
 const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
@@ -3517,6 +3518,8 @@ function lintTests(sketch, { skipModelCheck = false, trackedFiles = null } = {})
       findings.push(...lintL28(file.path, rel, file.text));
       findings.push(...lintL52(file.path, rel, file.text));
       findings.push(...lintL73(file.path, file.text));
+      findings.push(...lintOwnEnd(file.path, file.text));
+      findings.push(...lintFailedLoads(file.path, file.text));
       findings.push(...lintRegexBackslashB(file.path, file.text));
       findings.push(
         ...lintSymbolIntegrityFile({
@@ -3848,6 +3851,7 @@ function lintForms(directory, relative, { skipModelCheck, trackedFiles = null })
     ...lintSignalRed(godotFiles, read),
     ...lintColourKeeps(godotFiles, read),
     ...lintOldLook(godotFiles, read),
+    ...lintPlaceBus(godotFiles, read),
     ...lintThreadForms(godotFiles, read),
     ...lintLayeredTextures({
       imports: imports.map(inside),

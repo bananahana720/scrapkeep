@@ -574,7 +574,8 @@ func setup(ctx_ref) -> void:
 			ctx.terrain.surface_changed.connect(_clear_cannon_ground_cache)
 	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"),
 		func(along: float, across: float) -> float: return BallRules.push_towards(ctx.tuning, along, across),
-		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"))
+		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"),
+		Callable(ctx.player, "pull_way"))
 	near_miss.ground_on = _ball_has_ground
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)
@@ -1187,7 +1188,8 @@ func _kill_tags(enemy: Node3D, affix_id: String) -> Dictionary:
 	if enemy.has_meta(REEL_MARK):
 		jackpot = _clock - float(enemy.get_meta(REEL_MARK)) <= REEL_KILL_WINDOW
 	var tags := {"elite": bool(enemy.get_meta("elite_pack", false)) or affix_id != "",
-		"jackpot": jackpot, "yard": bool(enemy.get_meta("yard_crew", false)), "hand": had_hand_in(enemy)}
+		"jackpot": jackpot, "yard": bool(enemy.get_meta("yard_crew", false)), "hand": had_hand_in(enemy),
+		"id": enemy.get_instance_id()}
 	var look := ImpactLook.current(enemy)
 	if look.has("wreck"):
 		tags["wreck"] = look.wreck
@@ -3149,6 +3151,9 @@ func _on_bolt_flight(bolt: Dictionary, from: Vector3, to: Vector3) -> bool:
 	_last_flight_breaks_props = bool(bolt.get("breaks_props", false)) and String(bolt.get("source", "")) == "weapon"
 	_last_flight_break_radius = float(bolt.get("prop_break_radius", 2.2))
 	_last_flight_weapon = String(bolt.get("weapon_id", "weapon"))
+	var told: Callable = ctx.shot_passed
+	if told.is_valid() and String(bolt.get("source", "")) == "weapon":
+		told.call(from, to)
 	if not bool(bolt.get("hoar", false)) or String(bolt.get("source", "")) != "weapon":
 		return false
 	var field = _field()

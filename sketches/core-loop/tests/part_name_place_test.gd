@@ -121,20 +121,26 @@ func _turned(label: PartName) -> void:
 	judge.queue_free()
 
 
-# The ball sinks through the whole picture, a pixel or two at a time: the name may not jump.
+# The ball crosses the whole picture, downwards and then low and sideways, two pixels at a time: the name may not jump.
 func _swept(label: PartName) -> void:
 	label.show_bought(RackWords.of({"id": PART}), PartName.UNREAD_SECONDS)
 	label.left = 1.0
+	var down := _most(label, Vector2(label.size.x * 0.5, 0.0), Vector2(label.size.x * 0.5, label.size.y))
+	_t.check("the name never hops over the aim ring", down <= STEP_PX + 1.0, "%.0f px in one step" % down)
+	var low := label.size.y * 0.8
+	var across := _most(label, Vector2(0.0, low), Vector2(label.size.x, low))
+	_t.check("nor when the ball rolls in under it from the side", across <= STEP_PX * 3.0 + 1.0, "%.0f px in one step" % across)
+	label.clear()
+
+
+func _most(label: PartName, from: Vector2, to: Vector2) -> float:
 	var most := 0.0
 	var before := NAN
-	var y := 0.0
-	while y < label.size.y:
-		label.follow(Vector2(label.size.x * 0.5, y))
+	for i in roundi(from.distance_to(to) / STEP_PX) + 1:
+		label.follow(from.move_toward(to, i * STEP_PX))
 		var now := label.rect().position.y
 		if not is_nan(before):
 			most = maxf(most, absf(now - before))
 		before = now
-		y += STEP_PX
-	_t.check("the name never hops over the aim ring", most <= STEP_PX + 1.0, "%.0f px in one step" % most)
-	label.clear()
+	return most
 @warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "return_value_discarded")
