@@ -6,9 +6,18 @@ const SPRAY := 0.32
 # From one mark to the next.
 const EVERY := 2.5
 # In the first round, for a ball that only rolls: time to look at the pump and find the wheel.
-const ROLLS_EVERY := 7.5
+const ROLLS_EVERY := 5.0
 # A lost piece buys the player this long to look at it before the next mark is laid.
-const REST := 1.5
+const REST := 1.0
+# From the second round on the marks come in threes, one right after the other, and then a quiet: the time to take the
+# wheel or a cap. The third lies before the cap the ball rolls at, so nobody simply rams on through.
+const IN_A_ROW := 3
+const QUIET := 2.4
+# A shot at the relief valve ends the three, and the quiet is that much longer.
+const SHUT_QUIET := 3.0
+# A cap counts as the ball's goal this near and this close to straight ahead.
+const CAP_NEAR := 30.0
+const CAP_AHEAD := 0.7
 const RADIUS := 5.0
 const HEIGHT := 2.5
 # Whoever swings round on the line must not be asked to brake just when it is time to let go. The next mark waits until the
@@ -40,7 +49,7 @@ const RISE := 3.1
 const FLOOD := 1.6
 const WATER_TOP := 1.11
 # From the end of one wave to the next rise. With the rise it is the time to work at the wheel.
-const DRY := 1.9
+const DRY := 1.5
 const Tuning := preload("res://src/movement/tuning.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
 
@@ -53,6 +62,9 @@ var spray := 0.0
 var surge
 # Whether a place is in the picture. What the player cannot see is not laid: the mark then lies where the ball is.
 var shows := Callable()
+# The caps that still stand, on the floor.
+var caps: Array[Vector3] = []
+var _row := 0
 var _cool := 0.40
 var _rest := 0.0
 var _met := false
@@ -89,6 +101,7 @@ func change(next_surge) -> void:
 	if _opening.is_zero_approx():
 		_cool = 0.40
 	_rest = REST
+	_row = 0
 	surge = next_surge
 	if surge != null:
 		# The wave comes out of the mouth when the water is up.
@@ -132,15 +145,51 @@ func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: boo
 		elif phase > 1 or not swinging:
 			# Only the first ride on the line gets its marks behind it. Whoever just drives about has them on the way.
 			var place := ahead(ball, v, swinging)
+			if phase == 2 and _row == IN_A_ROW - 1 and not swinging:
+				place = _before_cap(ball, v, place)
 			if not shows.is_valid() or shows.call(place):
 				aim = place - origin
 		aim.y = 0.0
 		strike = origin + aim.limit_length(FLOOR)
 		warning = WARN
 		_cool = EVERY - WARN
+		if phase == 2:
+			_row = (_row + 1) % IN_A_ROW
+			_cool = QUIET if _row == 0 else 0.0
 		_laid = true
 		_wait_anew()
 	return false
+
+
+# In the middle of the three: a mark lies or the next one follows at once.
+func calls(phase: int) -> bool:
+	return phase == 2 and surge == null and (_row > 0 or warning > 0.0)
+
+
+# The valve was shot: what is marked does not come, and nothing new for a while.
+func call_off() -> void:
+	open_up()
+	_cool += SHUT_QUIET
+
+
+# He lies open: the opening is earned, so the three end with it and the next ones wait for a whole quiet.
+func open_up() -> void:
+	warning = 0.0
+	_row = 0
+	_cool = QUIET
+	_wait_anew()
+
+
+func _before_cap(ball: Vector3, v: Vector3, otherwise: Vector3) -> Vector3:
+	var way := v.slide(Vector3.UP).normalized()
+	var best := otherwise
+	var nearest := CAP_NEAR
+	for cap: Vector3 in caps:
+		var to := (cap - ball).slide(Vector3.UP)
+		if to.length() < nearest and to.normalized().dot(way) >= CAP_AHEAD:
+			nearest = to.length()
+			best = cap
+	return best
 
 
 func _wait_anew() -> void:
