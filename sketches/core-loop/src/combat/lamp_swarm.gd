@@ -6,6 +6,9 @@ const Projectile := preload("res://src/combat/projectile.gd")
 
 const HP := 35.0
 const LAMP_COUNT := 3
+# The lamps as parts of its body, and how long they take to grow back at the end of its pause.
+const LAMP_PARTS := ["Part_Lamp0", "Part_Lamp1", "Part_Lamp2"]
+const REFORM_S := 0.9
 const LAMP_RING := 1.3
 const LAMP_HEIGHT := 1.6
 const LAMP_RADIUS := 0.3
@@ -37,6 +40,7 @@ var warden_posture_paid := 0.0
 var next_attack := ""
 var last_apex_break := {}
 var _flung := false
+var _lamps_off := false
 var _bloom_met := false
 var _flash_beam := false
 var _beam_dir := Vector3.FORWARD
@@ -66,6 +70,7 @@ func _configure(threat: float) -> void:
 	rest_seconds = 3.5
 	attack_range = 20.0
 	keep_near = 10.0
+	_lamps_off = false
 
 
 func _build_tool() -> void:
@@ -237,6 +242,11 @@ func _pay_warden_posture() -> float:
 
 
 func _fling_lamps() -> void:
+	if machine != null:
+		var ball: Node = _player()
+		var pass_by: Vector3 = ball.call("planar_velocity") if ball != null else Vector3.ZERO
+		_lamps_off = shed_machine_parts(LAMP_PARTS, pass_by, pass_by.length()) or _lamps_off
+		return
 	_flung = true
 	for i in lamps.size():
 		var out: Vector3 = lamps[i].position
@@ -308,7 +318,18 @@ func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
 	_fling_lamps()
 
 
+# They are back before the next wind-up shows them. One that was scattered as it wound up strikes no more, and waits.
+func _regrow_lamps() -> void:
+	if _lamps_off and (_rest <= REFORM_S if phase == Phase.ROAM else broken_by == ""):
+		_lamps_off = false
+		var body: EnemyClips.MachineBody = machine
+		body.grow_back(LAMP_PARTS, REFORM_S)
+
+
 func _pose() -> void:
+	if machine != null:
+		_regrow_lamps()
+		return
 	var delta := get_physics_process_delta_time()
 	if not _flung:
 		if _lamp_rig == null:

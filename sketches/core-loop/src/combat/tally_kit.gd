@@ -3,13 +3,19 @@ extends RefCounted
 const AbilityState := preload("res://src/core/ability_state.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Bolts := preload("res://src/combat/bolts.gd")
+const Effects := preload("res://src/combat/effects.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
+const WeaponFeelProfile := preload("res://src/core/weapon_feel_profile.gd")
+const WeaponFeelRegistry := preload("res://src/core/weapon_feel_registry.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const HungLoad := preload("res://src/combat/hung_load.gd")
 
 const TALLY_PIECES := ["plate_return", "plate_audit", "plate_flywheel"]
 const PUNCH_TAPE_CASTS := 10
@@ -177,9 +183,19 @@ func step(delta: float, shots: Array) -> void:
 func card_aim() -> Dictionary:
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var ball: Vector3 = ctx.player.ball_position()
-	var aim := Hitscan.aim(space, ctx.aim_origin(), ctx.aim_forward(), ball, Weapons.CARD_REACH + AIM_SLACK)
+	# A card lands on the ground. One aimed at a cream target in the air lands under it and takes it along.
+	var eye: Vector3 = ctx.aim_origin()
+	var way: Vector3 = ctx.aim_forward()
+	var hung := HungLoad.aimed_at(ball, eye, way, Weapons.CARD_REACH)
+	if hung.is_finite():
+		return {"point": _floor_under(hung), "valid": true}
+	var aim := Hitscan.aim(space, eye, way, ball, Weapons.CARD_REACH + AIM_SLACK)
 	var point: Vector3 = aim["point"]
 	return {"point": point, "valid": not aim["blocked"] and ball.distance_to(point) <= Weapons.CARD_REACH}
+
+
+func _floor_under(at: Vector3) -> Vector3:
+	return combat.floor_at(at)
 
 
 func tap_gather(aim := {}) -> bool:
@@ -421,7 +437,7 @@ func run_gather(point: Vector3, valid: bool) -> bool:
 	if ctx.player.tree.knob("plate_track"):
 		return _run_track(point)
 	last_card = {"card": "gather_plate", "at": point, "hits": 0, "spent": false}
-	var at: Vector3 = combat.floor_at(point + Vector3.UP)
+	var at := _floor_under(point + Vector3.UP)
 	plate = {"at": at, "until": combat.sim_clock() + Weapons.GATHER_SECONDS}
 	_gather_tick = 0.0
 	combat.effects.ring(at, Weapons.GATHER_RADIUS, Palette.COPPER)
@@ -447,6 +463,7 @@ func run_balance_result(point: Vector3, valid: bool, shot_desc := {}, source := 
 			return {"ok": false}
 	var speed: float = ctx.player.planar_velocity().length()
 	var paid: bool = is_stamp_mode and not is_proc and bool(shot_desc.get("paid", false))
+	var audit_close: bool = paid and bool(shot_desc.get("audit_close", false))
 	var damage: float
 	if is_stamp_mode:
 		var weight := clampf((Weapons.STAMP_BASE + Weapons.STAMP_PER_SPEED * speed) / Weapons.STAMP_MAX, 0.0, 1.0)
@@ -457,26 +474,78 @@ func run_balance_result(point: Vector3, valid: bool, shot_desc := {}, source := 
 			if bonus > 0.0:
 				raw += bonus * weight
 				var cap: float = float(shot_desc.get("streak_cap", 0.0))
-				if cap > 0.0:
+				if cap > 0.0 and not audit_close:
 					raw = minf(raw, cap * weight)
 		damage = raw * float(combat.damage_mod(Weapons.LEDGER_READER))
 	else:
 		damage = minf(Weapons.BALANCE_MAX, Weapons.BALANCE_BASE + Weapons.BALANCE_PER_SPEED * speed) * float(combat.damage_mod(Weapons.LEDGER_READER))
+	var radius: float = Weapons.BALANCE_RADIUS * float(shot_desc.get("radius_mult", 1.0))
+	var knock: float = Weapons.LEDGER_KNOCK * float(shot_desc.get("knock_mult", 1.0))
+	var cue_color: Color = Palette.LEDGER_CREAM if paid else Palette.COPPER
+	var feel: WeaponFeelProfile = WeaponFeelRegistry.profile_for(Weapons.LEDGER_READER) if not is_proc else null
+	if feel != null and bool(feel.recoil_ballistics_enabled) \
+			and String(feel.delivery_mode) == WeaponFeelProfile.DELIVERY_TALLY_SLUG:
+		var pilot: PlayerBall = ctx.player
+		var ball: Vector3 = pilot.ball_position()
+		var to_target: Vector3 = point - ball
+		var dist := maxf(to_target.length(), 1.5)
+		var host: Object = ctx
+		var aim_f: Vector3 = host.call("aim_forward")
+		var forward: Vector3 = to_target.normalized() if to_target.length_squared() > 0.0001 else aim_f.normalized()
+		var muzzle: Vector3 = ball + forward * 1.25
+		var base_spd: float = float(feel.finisher_muzzle_speed_mps) if audit_close else (
+			float(feel.alt_muzzle_speed_mps) if paid else float(feel.muzzle_speed_mps))
+		var p_vel: Vector3 = ctx.player.state.velocity
+		var fwd_inherit := maxf(p_vel.dot(forward), 0.0) * float(feel.inherit_fwd_share)
+		var spd := clampf(base_spd + fwd_inherit, float(feel.min_speed_mps), float(feel.max_speed_mps))
+		var grav: float = float(feel.finisher_gravity_mps2) if audit_close else (
+			float(feel.alt_gravity_mps2) if paid else float(feel.gravity_mps2))
+		var accel: float = float(feel.alt_accel_mps2) if paid else float(feel.accel_mps2)
+		var skip_b: int = int(feel.alt_skip_bounces) if paid else int(feel.skip_bounces)
+		var slug := {
+			"origin": muzzle, "fired_from": muzzle, "dir": forward, "speed": spd,
+			"max_dist": maxf(dist - 1.0, 1.5), "damage": damage, "kind": "ledger",
+			"weapon_id": Weapons.LEDGER_READER, "radius": 0.28 if audit_close else 0.22,
+			"knock": knock, "chain_jumps": 0, "chain_range": 0.0, "chain_falloff": 1.0,
+			"color": cue_color, "wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0,
+			"pierce": 1 if audit_close else 0, "pierce_chip": audit_close,
+			"source": source, "bits": 0, "width_scale": 1.6 if audit_close else (1.3 if paid else 1.05),
+			"ballistic": true, "gravity": grav, "accel": accel,
+			"min_speed": float(feel.min_speed_mps), "max_speed": float(feel.max_speed_mps),
+			"skip_bounces": skip_b,
+			"skip_max_grazing_deg": float(feel.alt_skip_max_grazing_deg) if paid else float(feel.skip_max_grazing_deg),
+			"skip_speed_mult": float(feel.alt_skip_speed_mult) if paid else float(feel.skip_speed_mult),
+			"skip_damage_mult": float(feel.alt_skip_damage_mult) if paid else float(feel.skip_damage_mult),
+			"skip_home_turn": float(feel.skip_home_turn), "skip_home_reach_m": float(feel.skip_home_reach_m),
+			"tally_slug": true, "slug_radius": radius, "slug_knock": knock,
+			"slug_paid": paid, "slug_audit": audit_close, "slug_color": cue_color,
+			"slug_shot_desc": shot_desc.duplicate(),
+		}
+		var guns: Bolts = combat.bolts
+		guns.fire(slug)
+		var gunner: Object = combat
+		var _kick: Variant = gunner.call("apply_weapon_recoil", feel, forward, shot_desc)
+		last_card["hits"] = 0
+		last_card["damage"] = damage
+		last_card["paid"] = paid
+		last_card["audit_close"] = audit_close
+		last_card["stamp_color"] = cue_color
+		last_card["dispatched"] = true
+		return {"ok": true, "paid": paid, "cue_color": cue_color, "dispatched": true}
 	var hits := 0
 	for enemy in combat.get_tree().get_nodes_in_group("enemy"):
-		if enemy.is_dead() or not combat.in_ring(point, Weapons.BALANCE_RADIUS, enemy):
+		if enemy.is_dead() or not combat.in_ring(point, radius, enemy):
 			continue
-		ledger_hit(enemy, damage, point, Weapons.LEDGER_KNOCK, source)
+		ledger_hit(enemy, damage, point, knock, source)
 		hits += 1
 		if paid:
-			combat.effects.ring(enemy.global_position, 1.35, Palette.AMBER)
-			combat.effects.spark(enemy.global_position + Vector3.UP * 1.1, Palette.AMBER)
+			combat.effects.ring(enemy.global_position, 1.35, Palette.LEDGER_CREAM)
+			combat.effects.spark(enemy.global_position + Vector3.UP * 1.1, Palette.LEDGER_CREAM)
 		if not is_proc:
 			_settle_ink(enemy)
-	var cue_color: Color = Palette.LEDGER_CREAM if paid else Palette.COPPER
 	var hfx = _hero_fx()
 	if hfx != null and hfx.has_method("add_tally_ledger_lock"):
-		hfx.add_tally_ledger_lock(point, Weapons.BALANCE_RADIUS, paid)
+		hfx.add_tally_ledger_lock(point, radius, paid)
 	if not is_proc:
 		last_card["hits"] = hits
 		last_card["damage"] = damage
@@ -485,6 +554,47 @@ func run_balance_result(point: Vector3, valid: bool, shot_desc := {}, source := 
 		if combat.relic_swaps != null:
 			combat.relic_swaps.on_ledger_cast(point, damage, shot_desc)
 	return {"ok": true, "paid": paid, "cue_color": cue_color}
+
+
+func resolve_stamp_impact(point: Vector3, bolt: Dictionary) -> int:
+	var damage := float(bolt.get("damage", 0.0))
+	var radius := float(bolt.get("slug_radius", Weapons.BALANCE_RADIUS))
+	var knock := float(bolt.get("slug_knock", Weapons.LEDGER_KNOCK))
+	var paid := bool(bolt.get("slug_paid", false))
+	var audit_close := bool(bolt.get("slug_audit", false))
+	var cue_color: Color = bolt.get("slug_color", Palette.LEDGER_CREAM if paid else Palette.COPPER)
+	var source := String(bolt.get("source", "weapon"))
+	var hits := 0
+	var arena: Node = combat
+	var effects: Effects = combat.effects
+	for enemy: Node3D in arena.get_tree().get_nodes_in_group("enemy"):
+		if not is_instance_valid(enemy) or bool(enemy.call("is_dead")) or not bool(arena.call("in_ring", point, radius, enemy)):
+			continue
+		var _dealt := ledger_hit(enemy, damage, point, knock, source)
+		hits += 1
+		if paid:
+			effects.ring(enemy.global_position, 1.55 if audit_close else 1.35, Palette.LEDGER_CREAM)
+			effects.spark(enemy.global_position + Vector3.UP * 1.1, Palette.LEDGER_CREAM)
+		if source == "weapon":
+			_settle_ink(enemy)
+	effects.ring(point, radius, cue_color)
+	if paid:
+		effects.ring(point, radius * 0.72, Palette.LEDGER_CREAM)
+		effects.shockwave(point, radius, Palette.LEDGER_CREAM)
+	var hfx: Object = _hero_fx()
+	if hfx != null and hfx.has_method("add_tally_ledger_lock"):
+		hfx.call("add_tally_ledger_lock", point, radius, paid)
+	last_card["at"] = point
+	last_card["hits"] = hits
+	last_card["damage"] = damage
+	last_card["paid"] = paid
+	last_card["audit_close"] = audit_close
+	last_card["banked"] = bool(bolt.get("skipped", false))
+	last_card["stamp_color"] = cue_color
+	if combat.relic_swaps != null:
+		var swaps: Object = combat.relic_swaps
+		swaps.call("on_ledger_cast", point, damage, bolt.get("slug_shot_desc", {}))
+	return hits
 
 
 func clip_geometry(_f: float) -> Dictionary:

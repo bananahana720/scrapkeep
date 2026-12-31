@@ -16,6 +16,7 @@ const SWAY_MAX := 0.25
 const REACT_RADIUS_M := 48.0
 const MAX_CADENCE_MULT := 1.65
 const SPEED_REF_MPS := 24.0
+const PETROL_LUMINANCE := 0.114
 
 const CONVEYOR := {
 	"model": "res://assets/models/world_one/works_conveyor.glb",
@@ -314,7 +315,7 @@ func _build(row: Dictionary, ground: Callable) -> Dictionary:
 		floor_y = minf(floor_y, ground.call(p.x, p.y, 0.0).y)
 	root.transform = Transform3D(basis, Vector3(row.at.x, floor_y - float(kind.get("sunk_m", 0.0)), row.at.y))
 	var heap := _take_hull(root, "HeapSolid")
-	_paint(root)
+	dress(root, String(row.get("paint", "")))
 	var body := StaticBody3D.new()
 	body.name = "Footings"
 	body.collision_layer = 0
@@ -394,12 +395,14 @@ static func _scene(path: String) -> PackedScene:
 static var _painted := {}
 
 
-static func _paint(root: Node) -> void:
+## `paint`: a colour in place of the machine's own petrol coat. Its iron, timber and concrete keep theirs.
+static func dress(root: Node, paint := "") -> void:
 	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		view.visibility_range_end = VIEW_END_M
 		var source := view.mesh
-		if not _painted.has(source):
-			var mesh := source.duplicate() as Mesh
+		var key := [source, paint]
+		if not _painted.has(key):
+			var mesh := (source.duplicate() if paint.is_empty() else _coated(source, Color(paint).srgb_to_linear())) as Mesh
 			for s in mesh.get_surface_count():
 				var src_mat := mesh.surface_get_material(s)
 				var slot_name := String(src_mat.resource_name) if src_mat != null else ""
@@ -437,8 +440,24 @@ static func _paint(root: Node) -> void:
 					std.metallic = 0.15
 					mat = std
 				mesh.surface_set_material(s, mat)
-			_painted[source] = mesh
-		view.mesh = _painted[source]
+			_painted[key] = mesh
+		view.mesh = _painted[key]
+
+
+static func _coated(source: Mesh, coat: Color) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in source.get_surface_count():
+		var arrays := source.surface_get_arrays(s)
+		var mat := source.surface_get_material(s)
+		if mat != null and mat.resource_name == "works_paint":
+			var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			for i in colors.size():
+				if minf(colors[i].g, colors[i].b) > colors[i].r * 1.5:
+					colors[i] = coat * clampf(colors[i].get_luminance() / PETROL_LUMINANCE, 0.3, 1.3)
+			arrays[Mesh.ARRAY_COLOR] = colors
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(s, mat)
+	return out
 
 
 var _wm_accum := 0.0

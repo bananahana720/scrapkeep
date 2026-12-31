@@ -246,7 +246,8 @@ func _line_starts() -> void:
 	bolts.free()
 
 
-# Sable's line leaves both prongs where they are now, not where they were at the shot, and stands whole for three frames.
+# A line leaves the gun where it is now, not where it was at the shot, and stands whole for three frames: Sable's both
+# prongs, Rivet's the one of the two side guns that fired. A line from the ball's old middle lay hidden behind the ball.
 func _line_from_arms(dummy: Node3D) -> void:
 	var tick := 1.0 / Engine.physics_ticks_per_second
 	for gun in ["arc_caster", "rapid_laser"]:
@@ -267,18 +268,15 @@ func _line_from_arms(dummy: Node3D) -> void:
 			ball[0] += Vector3(0.1, 0.0, 0.0)
 			var lines: Array = bolts.lines()
 			stood += 1 if not lines.is_empty() else 0
-			if lines.size() == 2 and lines.all(func(line): return line["left"] >= 1.0):
+			if lines.size() == (2 if gun == "arc_caster" else 1) and lines.all(func(line): return line["left"] >= 1.0):
 				whole += 1
 			for n in lines.size():
-				var want: Vector3 = ball[0] + arms[n] if gun == "arc_caster" else bolt["line_from"]
+				var want: Vector3 = ball[0] + arms[n if gun == "arc_caster" else int(bolt["mouth_side"])]
 				astray += 0 if (lines[n]["from"] as Vector3).distance_to(want) < 0.001 else 1
 			bolts.show_for(tick)
-		if gun == "arc_caster":
-			_t.check("Sable's line leaves both prongs where they stand now", stood > 0 and astray == 0, "%d of %d frames astray" % [astray, stood])
-			_t.check("and stands whole for a twentieth of a second, three frames at 60, then goes", whole * tick >= 0.0499 and stood * tick <= 0.12,
-				"%.3f s whole of %.3f" % [whole * tick, stood * tick])
-		else:
-			_t.check("Rivet's line keeps to the way its slug flew", stood > 0 and astray == 0 and whole == 0, "%d of %d frames astray" % [astray, stood])
+		_t.check("%s: the line leaves the gun where it stands now" % gun, stood > 0 and astray == 0, "%d of %d frames astray" % [astray, stood])
+		_t.check("%s: and stands whole for a twentieth of a second, three frames at 60, then goes" % gun, whole * tick >= 0.0499 and stood * tick <= 0.12,
+			"%.3f s whole of %.3f" % [whole * tick, stood * tick])
 		bolts.free()
 
 

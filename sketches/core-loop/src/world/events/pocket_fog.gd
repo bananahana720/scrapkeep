@@ -26,6 +26,7 @@ var _safe_radius := 0.0
 var _visual: MeshInstance3D
 var _material: ShaderMaterial
 static var _fog_shader: Shader
+static var _mist_meshes: Dictionary[Vector3, ArrayMesh] = {}
 var safe_ring: ActivityView.Ring
 var _last_motion_on := -1
 var facts: Array = []
@@ -33,6 +34,7 @@ var facts: Array = []
 
 static func reset_for_tests() -> void:
 	_fog_shader = null
+	_mist_meshes.clear()
 
 
 static func warm_materials() -> Array[Material]:
@@ -47,7 +49,9 @@ func setup(at: Vector3, size: Vector3, safe_radius: float, damage: float, seed_v
 	_seed = seed_value
 	_visual = MeshInstance3D.new()
 	_visual.name = "PocketFogVolume"
-	_visual.mesh = _mist_volume_mesh(_size)
+	if not _mist_meshes.has(_size):
+		_mist_meshes[_size] = _mist_volume_mesh(_size)
+	_visual.mesh = _mist_meshes[_size]
 	_material = _build_fog_material(_centre + Vector3.UP * _size.y * 0.5, _size * 0.5)
 	_visual.material_override = _material
 	_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

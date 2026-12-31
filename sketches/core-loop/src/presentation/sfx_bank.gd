@@ -62,7 +62,7 @@ const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
 	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
-	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "warn_jaw", "warn_disc", "warn_tube", "warn_net", "warn_slab", "warn_ballast", "warn_hook", "warn_lens", "warn_vent", "warn_hammer", "warn_rack",
+	"warn_burrow", "warn_bore", "warn_belt", "warn_keg", "warn_stay", "warn_pour", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "warn_jaw", "warn_disc", "warn_tube", "warn_net", "warn_slab", "warn_ballast", "warn_hook", "warn_lens", "warn_vent", "warn_hammer", "warn_rack",
 	"lob_draw", "leave_spot",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
@@ -79,7 +79,7 @@ const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_r
 	"swarm_scatter", "mind_sable", "mind_rivet", "mind_kest", "mind_tarn", "mind_tally", "mind_cannon", "mind_patch", "hold_pit", "hold_bola", "hold_tether", "hold_net",
 	"hold_riser", "callout_chime", "shop_bell", "rarity_tick", "rarity_bell", "rung_coil", "reveal_clank", "ceremony_build",
 	"ceremony_resolve", "line_bite", "smash_crack", "achievement_chime", "rescue_fanfare",
-	"bet_clunk", "bet_crack", "bet_refusal", "sunken_bell", "ally_hum_sable", "ally_hum_rivet", "ally_hum_kest",
+	"bet_clunk", "bet_crack", "bet_refusal", "sunken_bell", "bell_toll", "ally_hum_sable", "ally_hum_rivet", "ally_hum_kest",
 	"ally_wake", "fight_arm_stamp", "near_miss_whip_sable", "near_miss_whip_rivet", "near_miss_whip_kest", "near_miss_whip_patch",
 	"drop_landing", "return_launch_arpeggio", "crater_hold", "shell_spring",
 	"core_slam", "ultimate_land", "kest_demo_knock", "rivet_skid_plate",
@@ -128,7 +128,7 @@ const TRIM_DB := {
 	"vault_rise": -6.0, "vault_drop": -2.0, "synergy_hit": -10.0,
 	"slow_dip": -9.0, "slow_rise": -9.0,
 	"threat_tick": -9.2, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -8.2, "threat_tear": -8.5, "stop_rev": -3.1,
-	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_lure": -7.0,
+	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_belt": -8.5, "warn_keg": -8.5, "warn_stay": -8.0, "warn_pour": -8.0, "bell_toll": -6.0, "warn_lure": -7.0,
 	"warn_cut": -13.5, "warn_winch": -10.9, "warn_dive": -7.2,
 	"warn_tether": -6.6, "warn_flap": -10.0, "warn_reel": -6.0,
 	"warn_jaw": -6.9, "warn_disc": -12.8, "warn_tube": -9.4, "warn_net": -10.9, "warn_slab": -12.1, "warn_ballast": -8.1, "warn_hook": -10.8, "warn_lens": -9.4, "warn_vent": -12.5, "warn_hammer": -11.1, "warn_rack": -10.3,
@@ -251,6 +251,14 @@ const TRIM_DB := {
 	"foley_w2_valve": -6.0, "foley_w2_gate": -1.5, "foley_w2_contraption": -7.0,
 	"foley_w3_valve": -6.0, "foley_w3_gate": -5.0, "foley_w3_contraption": -7.0,
 	"foley_w4_valve": -6.0, "foley_w4_gate": -5.0, "foley_w4_contraption": -3.0,
+	"wf_sable_spark": -7.0, "wf_sable_turret": -6.0, "wf_sable_vent": -6.0, "wf_imp_arc": -7.0,
+	"wf_rivet_shot": -7.5, "wf_rivet_hot": -5.5, "wf_imp_machinist": -7.0,
+	"wf_kest_lob": -6.5, "wf_kest_dud_click": -7.5, "wf_imp_ordnance": -5.0,
+	"wf_tarn_shear": -6.0, "wf_tarn_bleed": -6.5, "wf_imp_shear": -6.0,
+	"wf_tally_stamp": -6.5, "wf_tally_jam": -7.0, "wf_imp_stamp": -6.5,
+	"wf_cannon_pulse": -4.5, "wf_cannon_vent": -5.5, "wf_imp_breech": -4.5,
+	"wf_patch_fork": -7.0, "wf_imp_splice": -6.5,
+	"cadence_patch_bridge_open": -9.0, "cadence_patch_splice_hit": -5.0, "cadence_patch_vent": -8.0,
 }
 const BREAK_PHRASES := [
 	{"notes": ["D4", "F4", "A4", "D5"], "gaps": [0.16, 0.16, 0.16], "chord_gap": 0.3},
@@ -1426,6 +1434,16 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _warn_burrow()
 		"warn_bore":
 			return _warn_bore()
+		"warn_belt":
+			return _warn_belt()
+		"warn_keg":
+			return _warn_keg()
+		"warn_stay":
+			return _warn_stay()
+		"warn_pour":
+			return _warn_pour()
+		"bell_toll":
+			return _bell_toll()
 		"warn_lure":
 			return _warn_lure()
 		"warn_cut":
@@ -1704,6 +1722,10 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _callout_warden_chime()
 		"foley_w1_valve", "foley_w1_gate", "foley_w1_contraption", "foley_w2_valve", "foley_w2_gate", "foley_w2_contraption", "foley_w3_valve", "foley_w3_gate", "foley_w3_contraption", "foley_w4_valve", "foley_w4_gate", "foley_w4_contraption":
 			return _world_foley_recipe(id)
+	if id.begins_with("wf_") or id.begins_with("cadence_patch_"):
+		var wf := _weapon_feel_recipe(id)
+		if not wf.is_empty():
+			return wf
 	var cadence := _cadence_rail_flip(id)
 	if not cadence.is_empty():
 		return cadence
@@ -2557,6 +2579,57 @@ static func _warn_bore() -> PackedFloat32Array:
 	parts.append([_fm(0.26, _hz(56), 1.41, 3.0, 7.0), Synth.seconds(0.28), 0.35])
 	parts.append([_noise(0.26, 1800.0, 3200.0, 5.0, 0.01), Synth.seconds(0.28), 0.9])
 	return _mix(parts, true)
+
+
+# Wood that tumbles down a ramp, slower with each turn, while a toothed bar is pulled up through it.
+static func _warn_keg() -> PackedFloat32Array:
+	var parts := []
+	var at := 0.0
+	for i in 4:
+		parts.append([_fm(0.11, _hz(38 - i), 1.41, 1.2, 20.0), Synth.seconds(at), 0.9 - 0.12 * i])
+		parts.append([_noise(0.05, 260.0, 700.0, 1.6, 0.02), Synth.seconds(at), 0.5])
+		at += 0.10 + 0.035 * i
+	for i in 7:
+		parts.append([_bite(2100.0 + 170.0 * i, 1300.0, 0.03), Synth.seconds(0.06 + 0.075 * i), 0.38 + 0.04 * i])
+	return _mix(parts, true)
+
+
+# A chain over a sprocket, faster and higher with each cleat, and the rocks that ride on it.
+static func _warn_belt() -> PackedFloat32Array:
+	var parts := [[_noise(0.5, 420.0, 900.0, 2.0, 0.1), 0, 0.5]]
+	var at := 0.0
+	for i in 6:
+		parts.append([_bite(1500.0 + 260.0 * i, 900.0, 0.05), Synth.seconds(at), 0.75 + 0.05 * i])
+		parts.append([_fm(0.07, _hz(48 + 2 * i), 2.76, 2.2, 32.0), Synth.seconds(at), 0.35])
+		at += 0.115 - 0.009 * i
+	return _mix(parts, true)
+
+
+# Wood that splits, then the headstock groaning as the bell goes over.
+static func _warn_stay() -> PackedFloat32Array:
+	return _mix([[_bite(2100.0, 1500.0, 0.05), 0, 1.3], [_noise(0.05, 4200.0, 1600.0, 60.0), 0, 0.9],
+		[_bite(1500.0, 1100.0, 0.05), Synth.seconds(0.07), 0.8],
+		[_tone(0.44, _hz(62), _hz(50), "saw_dark", 2.5), Synth.seconds(0.1), 0.55],
+		[_noise(0.4, 900.0, 1500.0, 2.0, 0.15), Synth.seconds(0.1), 0.45]], true)
+
+
+# A winch pawl over its teeth, slower and lower as the pot gets heavy, and a hiss that opens up at the lip.
+static func _warn_pour() -> PackedFloat32Array:
+	var parts := [[_noise(0.56, 1200.0, 5200.0, 0.6, 0.35), 0, 0.7], [_tone(0.5, _hz(43), _hz(38), "saw_dark", 2.0), 0, 0.5]]
+	var at := 0.0
+	for i in 5:
+		parts.append([_bite(1500.0 - 160.0 * i, 800.0, 0.05), Synth.seconds(at), 0.9])
+		at += 0.07 + 0.014 * i
+	return _mix(parts, true)
+
+
+# The five tones a tower bell is tuned to, the clapper on top, and the low one that hums on longest.
+static func _bell_toll() -> PackedFloat32Array:
+	var f := _hz(57)
+	return _mix([[_noise(0.03, 5200.0, 2600.0, 90.0), 0, 0.5],
+		[_tone(2.4, f * 0.5, f * 0.5, "sine", 1.4), 0, 0.5], [_tone(1.8, f, f, "sine", 2.4), 0, 0.6],
+		[_tone(1.6, f * 1.189, f * 1.189, "sine", 2.6), 0, 0.55], [_tone(1.0, f * 1.498, f * 1.498, "sine", 4.5), 0, 0.3],
+		[_tone(1.2, f * 2.0, f * 2.0, "sine", 4.0), 0, 0.5], [_tone(0.5, f * 3.01, f * 3.01, "sine", 9.0), 0, 0.25]])
 
 
 static func _breach_crack() -> PackedFloat32Array:
@@ -4391,3 +4464,165 @@ static func _world_foley_recipe(id: String) -> PackedFloat32Array:
 				[_tone(0.2, 132.0, 74.0, "sine", 13.0), Synth.seconds(0.05), 0.85],
 			])
 	return PackedFloat32Array()
+
+
+static func _weapon_feel_recipe(id: String) -> PackedFloat32Array:
+	match id:
+		"wf_sable_spark":
+			return _mix([
+				[_noise(0.024, 5400.0, 2400.0, 125.0, 0.001), 0, 0.86],
+				[_fm_sweep(0.145, 2240.0, 620.0, 2.8, 22.0), 0, 0.84],
+				[_tone(0.11, 310.0, 130.0, "saw_dark", 28.0), 0, 0.48],
+				[_fm(0.052, 3180.0, 2.71, 1.4, 54.0), Synth.seconds(0.046), 0.52],
+			])
+		"wf_sable_turret":
+			return _mix([
+				[_noise(0.032, 4800.0, 1750.0, 92.0, 0.001), 0, 0.92],
+				[_fm_sweep(0.185, 1780.0, 390.0, 3.3, 16.0), 0, 0.9],
+				[_tone(0.15, 210.0, 74.0, "saw_dark", 18.0), 0, 0.72],
+				[_fm(0.064, 2420.0, 2.35, 1.7, 42.0), Synth.seconds(0.058), 0.58],
+			], true)
+		"wf_sable_vent":
+			return _mix([
+				[_fm(0.052, 1620.0, 2.9, 2.1, 48.0), 0, 0.74],
+				[_noise(0.24, 4600.0, 1450.0, 10.5, 0.005), Synth.seconds(0.018), 0.92],
+				[_tone(0.16, 480.0, 150.0, "sine", 16.0), Synth.seconds(0.024), 0.52],
+			])
+		"wf_imp_arc":
+			return _mix([
+				[_noise(0.026, 5800.0, 2900.0, 130.0, 0.001), 0, 0.84],
+				[_fm(0.148, 2640.0, 3.14, 2.4, 26.0, -4.0), 0, 0.86],
+				[_tone(0.095, 420.0, 180.0, "sine", 34.0), 0, 0.44],
+			])
+		"wf_rivet_shot":
+			return _mix([
+				[_noise(0.022, 4200.0, 1450.0, 130.0, 0.001), 0, 0.92],
+				[_tone(0.096, 265.0, 88.0, "sine", 28.0), 0, 0.88],
+				[_fm(0.072, 1480.0, 2.61, 2.2, 42.0, -3.0), 0, 0.68],
+				[_fm(0.068, 3420.0, 2.14, 1.3, 46.0), Synth.seconds(0.048), 0.48],
+				[_noise(0.02, 5100.0, 3100.0, 150.0, 0.001), Synth.seconds(0.048), 0.36],
+			], true)
+		"wf_rivet_hot":
+			return _mix([
+				[_noise(0.032, 4900.0, 1280.0, 92.0, 0.001), 0, 0.96],
+				[_tone(0.135, 290.0, 72.0, "saw_dark", 18.0), 0, 0.92],
+				[_fm_sweep(0.14, 2100.0, 560.0, 3.1, 20.0), 0, 0.78],
+				[_fm(0.088, 3780.0, 1.92, 1.5, 34.0, 2.0), Synth.seconds(0.044), 0.62],
+			], true)
+		"wf_imp_machinist":
+			return _mix([
+				[_noise(0.024, 3800.0, 1200.0, 118.0, 0.001), 0, 0.88],
+				[_tone(0.105, 215.0, 76.0, "sine", 26.0), 0, 0.9],
+				[_fm(0.112, 1940.0, 2.41, 2.2, 32.0), Synth.seconds(0.01), 0.72],
+			])
+		"wf_kest_lob":
+			return _mix([
+				[_tone(0.155, 195.0, 56.0, "sine", 16.0), 0, 0.98],
+				[_noise(0.042, 1950.0, 580.0, 54.0, 0.001), 0, 0.84],
+				[_fm(0.075, 2740.0, 3.08, 1.6, 40.0), Synth.seconds(0.042), 0.56],
+			], true)
+		"wf_kest_dud_click":
+			return _mix([
+				[_noise(0.018, 3200.0, 1600.0, 160.0, 0.001), 0, 0.85],
+				[_fm(0.056, 1180.0, 2.83, 1.5, 58.0), 0, 0.78],
+				[_fm(0.074, 860.0, 2.15, 1.1, 44.0, -4.0), Synth.seconds(0.048), 0.62],
+			])
+		"wf_imp_ordnance":
+			return _mix([
+				[_tone(0.22, 145.0, 42.0, "sine", 11.0), 0, 1.0],
+				[_noise(0.16, 3600.0, 720.0, 16.0, 0.001), 0, 0.92],
+				[_fm(0.14, 1240.0, 2.66, 3.0, 22.0, -5.0), Synth.seconds(0.012), 0.68],
+			], true)
+		"wf_tarn_shear":
+			return _mix([
+				[_noise(0.058, 3100.0, 920.0, 42.0, 0.001), 0, 0.92],
+				[_tone(0.175, 180.0, 58.0, "saw_dark", 14.0), 0, 0.9],
+				[_fm_sweep(0.165, 920.0, 240.0, 2.9, 17.0), Synth.seconds(0.008), 0.78],
+				[_noise(0.125, 3800.0, 1900.0, 22.0, 0.006), Synth.seconds(0.062), 0.52],
+			], true)
+		"wf_tarn_bleed":
+			return _mix([
+				[_fm(0.068, 540.0, 1.72, 2.2, 34.0, -4.0), 0, 0.78],
+				[_noise(0.26, 2900.0, 1100.0, 9.5, 0.008), Synth.seconds(0.022), 0.92],
+				[_tone(0.145, 148.0, 62.0, "sine", 18.0), Synth.seconds(0.08), 0.65],
+			])
+		"wf_imp_shear":
+			return _mix([
+				[_noise(0.044, 2900.0, 840.0, 52.0, 0.001), 0, 0.9],
+				[_fm(0.175, 620.0, 1.41, 3.4, 18.0, -3.0), 0, 0.88],
+				[_tone(0.15, 138.0, 52.0, "sine", 17.0), 0, 0.82],
+			], true)
+		"wf_tally_stamp":
+			return _mix([
+				[_tone(0.098, 225.0, 78.0, "sine", 26.0), 0, 0.92],
+				[_noise(0.028, 2700.0, 980.0, 95.0, 0.001), 0, 0.86],
+				[_fm(0.125, 2560.0, 2.0, 1.1, 26.0), Synth.seconds(0.054), 0.74],
+				[_fm(0.095, 3840.0, 1.5, 0.7, 32.0), Synth.seconds(0.066), 0.44],
+			])
+		"wf_tally_jam":
+			return _mix([
+				[_noise(0.02, 3100.0, 1500.0, 145.0, 0.001), 0, 0.84],
+				[_fm(0.056, 1420.0, 2.52, 1.8, 52.0), 0, 0.78],
+				[_noise(0.022, 2600.0, 1200.0, 130.0, 0.001), Synth.seconds(0.056), 0.82],
+				[_fm(0.088, 980.0, 2.18, 2.0, 36.0, -5.0), Synth.seconds(0.056), 0.74],
+			])
+		"wf_imp_stamp":
+			return _mix([
+				[_tone(0.115, 198.0, 68.0, "sine", 22.0), 0, 0.94],
+				[_noise(0.032, 2400.0, 920.0, 82.0, 0.001), 0, 0.78],
+				[_fm(0.155, 2280.0, 2.0, 1.2, 22.0), Synth.seconds(0.014), 0.76],
+			])
+		"wf_cannon_pulse":
+			return _mix([
+				[_tone(0.24, 132.0, 38.0, "sine", 9.5), 0, 1.0],
+				[_noise(0.075, 2400.0, 520.0, 32.0, 0.001), 0, 0.92],
+				[_tone(0.19, 210.0, 62.0, "saw_dark", 12.0), Synth.seconds(0.008), 0.74],
+				[_fm(0.096, 840.0, 2.41, 2.5, 28.0), Synth.seconds(0.072), 0.68],
+				[_noise(0.036, 3200.0, 1100.0, 75.0, 0.001), Synth.seconds(0.072), 0.56],
+			], true)
+		"wf_cannon_vent":
+			return _mix([
+				[_fm(0.082, 460.0, 1.88, 2.8, 26.0, -3.0), 0, 0.84],
+				[_noise(0.32, 3400.0, 950.0, 7.5, 0.008), Synth.seconds(0.025), 0.95],
+				[_tone(0.2, 115.0, 46.0, "sine", 12.0), Synth.seconds(0.09), 0.72],
+			], true)
+		"wf_imp_breech":
+			return _mix([
+				[_tone(0.26, 118.0, 34.0, "sine", 9.0), 0, 1.0],
+				[_noise(0.18, 2800.0, 480.0, 14.0, 0.001), 0, 0.94],
+				[_fm(0.165, 760.0, 2.75, 3.2, 18.0, -4.0), Synth.seconds(0.015), 0.72],
+			], true)
+		"wf_patch_fork":
+			return _mix([
+				[_noise(0.02, 5600.0, 2700.0, 140.0, 0.001), 0, 0.84],
+				[_fm(0.095, 1860.0, 2.25, 2.1, 34.0, 2.0), 0, 0.82],
+				[_fm(0.118, 2480.0, 1.98, 1.8, 28.0, -2.0), Synth.seconds(0.036), 0.76],
+				[_tone(0.088, 340.0, 165.0, "sine", 34.0), 0, 0.46],
+			])
+		"wf_imp_splice":
+			return _mix([
+				[_noise(0.026, 5200.0, 2300.0, 120.0, 0.001), 0, 0.86],
+				[_fm(0.14, 2180.0, 2.5, 2.2, 26.0), 0, 0.84],
+				[_fm(0.115, 3270.0, 1.5, 1.1, 30.0), Synth.seconds(0.018), 0.62],
+			])
+		"cadence_patch_bridge_open":
+			return _mix([
+				[_noise(0.018, 5200.0, 3000.0, 175.0, 0.001), 0, 0.72],
+				[_fm(0.094, _hz(76), 2.0, 1.3, 32.0), 0, 0.82],
+				[_fm(0.112, _hz(83), 2.0, 1.1, 28.0), Synth.seconds(0.026), 0.86],
+			])
+		"cadence_patch_splice_hit":
+			return _mix([
+				[_noise(0.032, 5800.0, 2100.0, 92.0, 0.001), 0, 0.92],
+				[_fm_sweep(0.18, 2350.0, 680.0, 3.0, 16.0), 0, 0.88],
+				[_fm(0.155, _hz(81), 2.0, 1.2, 22.0), Synth.seconds(0.02), 0.78],
+				[_fm(0.145, _hz(88), 1.5, 0.9, 24.0), Synth.seconds(0.042), 0.68],
+			], true)
+		"cadence_patch_vent":
+			return _mix([
+				[_noise(0.038, 4400.0, 1600.0, 68.0, 0.001), 0, 0.86],
+				[_fm_sweep(0.145, 1680.0, 420.0, 2.2, 24.0), 0, 0.76],
+				[_fm(0.068, 1240.0, 2.6, 1.4, 46.0), Synth.seconds(0.068), 0.68],
+			])
+	return PackedFloat32Array()
+

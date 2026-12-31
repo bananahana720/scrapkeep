@@ -3,7 +3,12 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Approach := preload("res://src/world/bowl_approach.gd")
+const Flow := preload("res://src/core/flow.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const RoadsideRows := preload("res://src/world/roadside_rows.gd")
 const Posts := preload("res://src/world/survey_posts.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 
 # The approach to the boss's bowl (BACKLOG W1-104, src/world/bowl_approach.gd).
 # (a) plan(): on a long flat line the bridge stands at the line's end and three racks behind it, each three crates
@@ -14,11 +19,14 @@ const Posts := preload("res://src/world/survey_posts.gd")
 #     standing on its ground beside its floor line, off every grapple anchor; survey posts keep off it; a ball at speed bursts a crate and
 #     scrap lands ahead, all three pay the cluster, a ball at rest or falling bursts nothing; crossing the plate at
 #     speed weighs the ball once and flips the board; the furnace stands where the map says and its smoke is in view from most
-#     of the line from the tally fields on (the measure is printed).
+#     of the line from the tally fields on (the measure is printed);
+# (c) the pit and the sinkhole get the same approach in their own models, with no furnace.
 
 const RUN_SEED := 7
 const EYE_M := 3.0
-const EXPECTED_CHECKS := 42
+const EXPECTED_CHECKS := 50
+# Racks at least, by stage: the cave has little open floor before its bowl.
+const WORLD_2 := {3: 2, 4: 1}
 
 var _game
 var _t := preload("res://tests/support/t.gd").new("bowl_approach_test")
@@ -336,6 +344,45 @@ func _run() -> void:
 	_game.player.reset_to(plate + along * 3.0 + Vector3.UP * 1.0, Vector3.ZERO)
 	await _frames(2)
 	_t.check("a second crossing pays nothing", _game.ctx.build.scrap.count() <= scrap_before, "%d pieces against %d" % [_game.ctx.build.scrap.count(), scrap_before])
+	# World 2 dresses the same approach in its own mine: its models, no furnace, a crate that still bursts.
+	var park: Terrain = terrain
+	var flow: Flow = _game.flow
+	var player: PlayerBall = _game.player
+	var node: Node = approach
+	for stage: int in WORLD_2:
+		flow.enter_stage(stage, Vector3.ZERO, false)
+		await _frames(4)
+		var place: Variant = park.map_for(stage)
+		var title: String = place.title
+		var kit: Dictionary = RoadsideRows.of(park.scrap_trail(stage))
+		var bridge: Dictionary = approach.bridge
+		var racks: Array = approach.racks
+		var least: int = WORLD_2[stage]
+		if not _t.check("%s gets its frame and at least %d racks" % [title, least], not bridge.is_empty() and racks.size() >= least, "%d racks" % racks.size()):
+			continue
+		var gate: Node3D = bridge["node"]
+		var own: bool = gate.get_child(0).scene_file_path == kit["gate"]["model"]
+		var level := true
+		for stands: Dictionary in racks:
+			var rack: Node3D = stands["nodes"][0]
+			own = own and rack.get_child(0).scene_file_path == kit["rack"]["model"]
+			for crate: Node3D in stands["crates"]:
+				own = own and crate.get_child(0).scene_file_path == kit["crate"]["model"]
+				level = level and absf(crate.global_position.y - park.height(crate.global_position.x, crate.global_position.z)) < 0.05
+		@warning_ignore("return_value_discarded")
+		_t.check("%s: it wears the mine's own models and has no furnace" % title, own and approach.furnace == null, str(kit["gate"]["model"]))
+		var world_row: Dictionary = racks[0]
+		var target: Node3D = world_row["crates"][0]
+		var children := node.get_child_count()
+		var kit_pieces: Array = kit["pieces"]
+		player.reset_to(target.global_position + Vector3.UP, Vector3.ZERO)
+		player.set_velocity_now(Vector3(0.0, 0.0, 14.0))
+		await _frames(2)
+		@warning_ignore("return_value_discarded")
+		_t.check("%s: its crates sit on the ground and burst into its pieces" % title, level and world_row["hit"] == 1 and node.get_child_count() == children + kit_pieces.size(),
+			"%d hit, %d pieces" % [world_row["hit"], node.get_child_count() - children])
+		@warning_ignore("return_value_discarded")
+		_t.check("%s: all it stands and throws has a finish" % title, CampSurfaces.last_errors().is_empty(), str(CampSurfaces.last_errors()))
 	# Leaving the stage clears it.
 	_game.flow.enter_stage(other, Vector3.ZERO, false)
 	await _frames(4)

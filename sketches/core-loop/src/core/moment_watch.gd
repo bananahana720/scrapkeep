@@ -8,6 +8,7 @@ extends Node
 const Director := preload("res://src/core/line_director.gd")
 const MomentRows := preload("res://src/core/moment_rows.gd")
 const LineRows := preload("res://src/core/line_rows.gd")
+const Trail := preload("res://src/core/trail.gd")
 const LineMemory := preload("res://src/core/line_memory.gd")
 const RunFacts := preload("res://src/core/run_facts.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
@@ -364,6 +365,7 @@ func _facts() -> Dictionary:
 	out.pilot_runs = maxi(0, int(memory.pilot_runs.get(_pilot(), 1)) - 1)
 	out.joined = _joined()
 	out.evening = int(memory.days)
+	out.trail = Trail.ridden(_game.ctx.profile)
 	out.not_yet = LineMemory.not_yet(memory)
 	out.told_tonight = memory.told == memory.day
 	out.all_home = _game.ctx.profile != null and _game.ctx.profile.is_seen("all_home")
