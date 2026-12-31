@@ -235,9 +235,9 @@ func _rock() -> void:
 		if last.y < _hub.land.height(last.x, last.z) - 1.0 or maxf(absf(last.x), last.z) > _hub.land.SOLID_M - 3.0:
 			too_far.append([row, last.round()])
 	_source.hold = {}
-	_t.check("nobody is put back at the sides", thrown_back.is_empty(), str(thrown_back))
+	var _shown: bool = _t.check("nobody is put back at the sides", thrown_back.is_empty(), str(thrown_back))
 	_t.check("the rock holds a ball at full boost", too_far.is_empty(), str(too_far))
-	_t.eq("a run starts only where the way out is", str(strayed), "[]")
+	_t.check("a run starts only where the way out is", strayed.is_empty(), str(strayed))
 	_t.eq("and none of that ends in a run", _game.flow.state_name(), "title")
 
 
