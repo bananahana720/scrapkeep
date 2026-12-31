@@ -17,6 +17,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 #   b  switched on, neither does, whatever it hits or wrecks
 #   c  the ball's own hits always do: a wreck more than a knock, and never more than with the switch off
 #   d  four wrecks of the ball close together break a crowd, once; three do not, and four of a gun do not
+#   i  a charge grows with each machine it wrecks, also with one that was swung or thrown, and a gun's wrecks never do
 #   e  each hit of a chain plays the next note of the tune, a pack hit at once is one hit, and a pause starts it again
 #   f  a blow the player takes and a near miss feel the same either way
 #   h  a warning or the switch takes back the band's answer
@@ -63,6 +64,7 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
 		await _crowds(hz)
+		await _charge(hz)
 		await _later(hz)
 		_chain(hz)
 		_answer(hz)
@@ -202,6 +204,29 @@ func _steps() -> void:
 		var hard := _strength(wreck, "ram")
 		t.check("c a %s knocks, then wrecks" % kind, soft > 0.05 and hard > soft * 1.3 and hard <= before * 1.05, "%.2f %.2f, off %.2f" % [soft, hard, before])
 		t.check("c a %s that only knocks still moves the camera" % kind, ["kick", "enemy_struck"] in knock[0], "%s" % [knock[0]])
+
+
+func _charge(hz: int) -> void:
+	var kicks: Array = []
+	for count in [1, 2, 3]:
+		var felt: Array = await _felt("ram", count, 1.0, 0.1)
+		kicks.append(_juice.thump_kick)
+		t.eq("i %d: a charge that wrecks %d leans in %d times" % [hz, count, count - 1], _grew(felt), count - 1)
+	t.check("i %d: each wreck kicks harder than the last" % hz, kicks[0] * 1.2 < kicks[1] and kicks[1] * 1.1 < kicks[2] and kicks[2] < kicks[0] * 2.0, "%s" % [kicks])
+	t.eq("i %d: two too far apart are two charges" % hz, _grew(await _felt("ram", 2, 1.0, 0.7)), 0)
+	t.eq("i %d: a swung machine's wreck is the ball's" % hz, _grew(await _felt("flail", 1, 1.0)), 1)
+	t.eq("i %d: a turret's wrecks are not" % hz, _grew(await _felt("turret", 2, 1.0)), 0)
+	await _quiet(1.2)
+	t.eq("i %d: one machine thrown at another by something else is not" % hz, _grew(await _felt("pin", 2, 1.0)), 0)
+	await _felt("ram", 1, 900.0)
+	t.eq("i %d: one the ball threw is" % hz, _grew(await _felt("pin", 1, 1.0)), 1)
+	Thunder.on = false
+	t.eq("i %d: off, no charge grows" % hz, _grew(await _felt("ram", 3, 1.0, 0.1)), 0)
+	Thunder.on = true
+
+
+func _grew(felt: Array) -> int:
+	return felt[0].filter(func(row): return row[1] == "charge_grows").size()
 
 
 # Machines the ball struck and that die without another strike are the ball's. Others are not, whatever the ball did last.

@@ -8,12 +8,20 @@ extends RefCounted
 
 const FLAG := "--no-thunder"
 const BALL := ["ram", "stomp", "slam"]
+# A machine the ball swings on its cable, and one it threw into the next. These blows move nothing by themselves, but
+# what they wreck is the ball's work and makes its charge grow. A thrown one counts this long after the ball's own blow.
+const SWUNG := "flail"
+const THROWN := "pin"
+const THROWN_MS := 1000
 
 # Shares of what a heavy hit does with the switch off: camera kick, zoom and shake, and the pad.
 const STEPS := {
 	"knock": {"kick": 0.55, "zoom": 0.4, "shake": 0.5, "pad": 0.6},
 	"wreck": {"kick": 1.0, "zoom": 1.0, "shake": 1.0, "pad": 1.0},
 }
+# A charge that wrecks one machine after the other hits harder each time, up to `most`. The view leans in with it,
+# one step for each machine: the first is for a swung or thrown machine alone, a ram has its own.
+const GROW := {"by": 0.3, "most": 1.9, "zoom": [-2.0, -3.0, -3.75], "zoom_s": 0.3}
 # What a bomb or a special's blast keeps of its shake.
 const BLAST_SHAKE := 0.5
 # A crowd is broken when the ball wrecks this many before `ms` have passed since the first.
@@ -53,6 +61,11 @@ static func gun_db() -> float:
 # The share of a heavy hit's feedback. `part` is one of the fields of STEPS.
 static func share(wrecked: bool, part: String) -> float:
 	return float(STEPS["wreck" if wrecked else "knock"][part]) if on else 1.0
+
+
+# How much harder the wreck of a charge's `count`-th machine kicks.
+static func grown(count: int) -> float:
+	return minf(1.0 + float(GROW["by"]) * maxi(count - 1, 0), float(GROW["most"])) if on else 1.0
 
 
 static func reset_for_tests() -> void:

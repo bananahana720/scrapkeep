@@ -129,6 +129,8 @@ var camera
 var audio
 var vfx
 var hook_log: Array = []
+# How far the last blow of the ball pushed the camera.
+var thump_kick := 0.0
 var hit_stop_log: Array = []
 var hit_stop_sink: Callable
 var localized_stop_sink: Callable
@@ -173,6 +175,8 @@ var _strikers := {}
 var _ball_wrecks := 0
 var _crowd := 0
 var _crowd_since := -100000
+var _ball_hit_ms := -100000
+var _thumped := false
 var _blasts: Array = []
 var _weighed: Array = []
 var _posture_seen := {}
@@ -376,6 +380,7 @@ func _reset() -> void:
 	_ball_struck = false
 	_ball_wrecks = 0
 	_crowd = 0
+	_ball_hit_ms = -100000
 	_blasts.clear()
 	_weighed.clear()
 	_posture_seen.clear()
@@ -589,7 +594,11 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 		return
 	_ball_struck = Thunder.is_ball(kind)
 	if Thunder.on:
-		_strikers[enemy.get_instance_id()] = [_ball_struck, SimClock.msec()]
+		var struck_ms := SimClock.msec()
+		if _ball_struck or kind == Thunder.SWUNG:
+			_ball_hit_ms = struck_ms
+		var ours := _ball_struck or kind == Thunder.SWUNG or (kind == Thunder.THROWN and struck_ms - _ball_hit_ms <= Thunder.THROWN_MS)
+		_strikers[enemy.get_instance_id()] = [ours, struck_ms]
 	if not is_instance_valid(_spawner_cached):
 		var sp = ctx.get("spawner") if ctx != null else null
 		if sp is Node and sp.has_method("pending_strike_result"):
@@ -789,6 +798,7 @@ func _flush_weighed() -> Dictionary:
 
 
 func _flush_hits() -> Dictionary:
+	_thumped = false
 	if _hits.is_empty():
 		return {"stop": 0.0, "shake": 0.0}
 	var row := EventKinds.juice("enemy_struck")
@@ -873,8 +883,10 @@ func _flush_hits() -> Dictionary:
 		var share := throw_share(lead["throw"])
 		var wrecked := _ball_wrecks > 0
 		if by_ball:
-			_thump(contact, float(weight["kick"]) * Thunder.share(wrecked, "kick"), int(row["heavy"]["dust"]), "enemy_struck", Thunder.share(wrecked, "zoom"))
-			shake *= Thunder.share(wrecked, "shake")
+			_thumped = true
+			var grown := Thunder.grown(_charge_wrecks(SimClock.msec())) if wrecked else 1.0
+			_thump(contact, float(weight["kick"]) * Thunder.share(wrecked, "kick") * grown, int(row["heavy"]["dust"]), "enemy_struck", Thunder.share(wrecked, "zoom"))
+			shake *= Thunder.share(wrecked, "shake") * grown
 		if vfx != null and vfx.has_method("impact_spray"):
 			var finish: Dictionary = lead.look.finish.merged({"bare": WardenIron.SHED}) if lead["iron"] else lead.look.finish
 			vfx.impact_spray(lead["contact"], impact_dir, float(weight["fx_scale"]) * lerpf(0.7, 1.0, share), finish)
@@ -893,7 +905,8 @@ func _thump(at: Vector3, kick: float, dust: int, fact: String, zoom := 1.0) -> v
 	var couple := _speed_boost_mult()
 	var travel: Vector3 = player.planar_velocity()
 	var along: Vector3 = travel.normalized() if travel.length() > 0.5 else (at - player.shown_position()).normalized()
-	_camera("kick", fact, along, kick * float(preset["bump_kick"]) * couple)
+	thump_kick = kick * float(preset["bump_kick"]) * couple
+	_camera("kick", fact, along, thump_kick)
 	impact_zoom("enemy_rebounded" if fact == "enemy_rebounded" else "heavy", zoom)
 	squash(0.28 * float(preset["move_squash"]), along)
 	if vfx != null and vfx.has_method("burst"):
@@ -1020,16 +1033,29 @@ func _flush_kills() -> void:
 				vfx.glyph("enemy_killed", player.shown_position(), 1.0, 3.0 + mark, 0.35, Vector3.UP, "ring")
 
 
+func _charge_over(now: int) -> bool:
+	return now < _crowd_since or now - _crowd_since > int(Thunder.CROWD["ms"])
+
+
+# The machines this charge has wrecked, those of this moment included.
+func _charge_wrecks(now: int) -> int:
+	return _ball_wrecks + (0 if _charge_over(now) else _crowd)
+
+
 # The third step: the ball itself wrecked a crowd. Once a crowd, however many more fall.
 func _break_crowd(now: int) -> void:
 	if _ball_wrecks == 0:
 		return
-	if now < _crowd_since or now - _crowd_since > int(Thunder.CROWD["ms"]):
+	if _charge_over(now):
 		_crowd_since = now
 		_crowd = 0
 	var before := _crowd
 	_crowd += _ball_wrecks
-	if before >= int(Thunder.CROWD["kills"]) or _crowd < int(Thunder.CROWD["kills"]):
+	if before >= int(Thunder.CROWD["kills"]):
+		return
+	if _crowd < int(Thunder.CROWD["kills"]):
+		if _crowd > 1 or not _thumped:
+			_camera("punch_fov", "charge_grows", Vector3.ZERO, float(Thunder.GROW["zoom"][_crowd - 1]), float(Thunder.GROW["zoom_s"]))
 		return
 	rumble("crowd_broken")
 	_camera("punch_fov", "crowd_broken", Vector3.ZERO, float(Thunder.CROWD["zoom"]), float(Thunder.CROWD["zoom_s"]))
