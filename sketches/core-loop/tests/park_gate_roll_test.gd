@@ -281,8 +281,8 @@ func _stick(r: Dictionary, tick: int, hz: int, slow: bool) -> Vector2:
 	# case roll across its face for a second before aiming at the same arch again.
 	var wish: Vector3 = delta - r.ball.planar_velocity() * 0.35
 	var lead := 6.0 if Gates.sideways(wish, r.dir) < 2.5 else -12.0
-	# The Pit's air can throw a ball far to one side of its arch. One that would come over the row beside it, through a
-	# neighbour's arch, brakes first.
+	# A ball can come at the row far to one side of its arch: the Pit's air throws one there, and in the Dam some start
+	# there. One that would come over the row beside its arch, through a neighbour's, brakes first.
 	var toward: Vector3 = r.dir * signf(delta.dot(r.dir))
 	var ball: Player = r.ball
 	if lead < 0.0 and not r.back and absf(delta.dot(toward)) < BRAKE_M + BRAKE_S * ball.planar_velocity().dot(toward):

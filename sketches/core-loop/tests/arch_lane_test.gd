@@ -4,7 +4,7 @@ extends SceneTree
 # The ground in front of every arch of a won Pit or Sinkhole is free: a ball that rolls at one with forward held, from
 # 20 m or 9 m away and up to 2 m beside its middle, slowly or at a run, is never stopped, held up or pushed aside and
 # gets that arch's card. A ball that only creeps through an arch, hands off, from in front or from behind, gets its card
-# too and is not stopped for it. Set rolling from behind more softly than a throw (THROWN_MS2) it counts as one that only
+# too and is not stopped for it. Set rolling from behind more softly than a throw (THROWN_MS2: under 1.0 m/s at 60 Hz, 0.7 at 90, 0.5 at 120) it counts as one that only
 # the ground rolls back: it gets no card, comes over the line as freely, and the arches stay open for it.
 # One park: --place=pit or sinkhole. Another clock: --rate=60 or 120. Other speeds: --speeds=7,10,12.
 # Planted: --plant-long-banks, the banks of the Sinkhole's two water tubes reach as far out as they once did, into the
@@ -26,6 +26,8 @@ const KEEPS := 0.78
 ## The bowl itself leads a slow ball up to 2.7 m aside on 20 m.
 const ASIDE_M := 3.5
 const CREEPS_MPS: Array[float] = [0.3, 0.8]
+# A throw, as reward_gates.gd counts it. Written out here, so that a change there shows.
+const THROWN_MS2 := 60.0
 
 var t := T.new("arch_lane_test")
 var game
@@ -150,7 +152,7 @@ func _creep(place: String, arch: int, back: bool, mps: float) -> void:
 	var after: float = player.state.velocity.length()
 	var told := "%s of %s, %.2f m/s at the slowest, %.2f m/s before the card and %.2f after, %s" % [cards, id, least, before, after, "it was over the line" if over else "it never came over the line"]
 	# It is set rolling from rest within one step.
-	if back and mps <= Gates.THROWN_MS2 / hz:
+	if back and mps <= THROWN_MS2 / hz:
 		var gates: Gates = game.build.gates
 		var ball: PlayerBall = player
 		var past := (ball.shown_position() - line).dot(way)
