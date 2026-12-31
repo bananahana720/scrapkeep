@@ -7,6 +7,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const WardenLook := preload("res://src/combat/warden_look.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
 const CoreDischarge := preload("res://src/combat/core_discharge.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Habits := preload("res://src/combat/habits.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
@@ -1481,7 +1482,7 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 	if _posture.loaded() and not was_loaded:
 		_discharge.burst(CoreDischarge.Beat.OPEN)
 		if fleet != null:
-			fleet.events().core_loaded.emit(family_point_at())
+			_bus().core_loaded.emit(family_point_at())
 	_publish_posture(before)
 	_hook_posture()
 
@@ -1593,9 +1594,13 @@ func _posture_signature() -> Array:
 	return [floori(_posture.posture), _posture.staggered, _posture.chunks, _posture.cracked]
 
 
+func _bus() -> GameEvents:
+	return fleet.events()
+
+
 func _publish_posture(before: Array) -> void:
 	if fleet != null and _posture_signature() != before:
-		fleet.events().posture_changed.emit(self, _posture.posture, _posture.staggered)
+		_bus().posture_changed.emit(self, _posture.posture, _posture.staggered)
 
 
 # There is one of him, however many machines are about.

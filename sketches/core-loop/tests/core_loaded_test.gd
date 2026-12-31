@@ -17,6 +17,7 @@ const T := preload("res://tests/support/t.gd")
 const PLATING := 100.0
 const LOAD: float = PLATING * Posture.LOAD_FULL
 # The parks whose Warden is broken by blows into an open core.
+const READY_TICKS := 2000
 const LOADS: Array[int] = [3, 4]
 
 var t := T.new("core_loaded_test")
@@ -24,7 +25,7 @@ var _frame := 0
 
 
 func _initialize() -> void:
-	_run()
+	_run.call_deferred()
 
 
 func _run() -> void:
@@ -78,8 +79,9 @@ func _real() -> void:
 	game.ctx.calm = true
 	game.flow.force_warden = true
 	game.player.source = Intent.Scripted.new()
-	game.flow.press_start()
-	game.flow.choose_class(1)
+	var flow: Object = game.flow
+	flow.call("press_start")
+	flow.call("choose_class", 1)
 	for stage: int in LOADS:
 		await _stage(game, stage)
 	game.free()
@@ -87,10 +89,14 @@ func _real() -> void:
 
 
 func _stage(game: Game, stage: int) -> void:
-	game.flow.enter_stage(stage, Vector3.ZERO, false)
-	for i in 900:
+	var flow: Object = game.flow
+	var terrain: Object = game.ctx.terrain
+	flow.call("enter_stage", stage, Vector3.ZERO, false)
+	var waited := 0
+	while waited < 40 or not (terrain.call("is_ready", stage) and is_instance_valid(game.flow.warden)):
 		await physics_frame
-		if i > 40 and game.ctx.terrain.is_ready(stage) and is_instance_valid(game.flow.warden):
+		waited += 1
+		if waited > READY_TICKS:
 			break
 	var warden: Node3D = game.flow.warden
 	var label := "park %d: " % stage
@@ -101,12 +107,15 @@ func _stage(game: Game, stage: int) -> void:
 		await physics_frame
 	var told := [0]
 	var count := func(_at: Vector3) -> void: told[0] += 1
-	var _wired: int = game.events.core_loaded.connect(count)
-	var before: int = warden.chunks_left()
-	warden.open_guard(4.0)
+	var bus: Object = game.events
+	var _wired: Error = bus.connect("core_loaded", count)
+	var before: int = warden.call("chunks_left")
+	warden.call("open_guard", 4.0)
+	var spawner: Object = game.ctx.spawner
 	for i in 60:
-		game.ctx.spawner.strike(warden, "runner", 60.0, "", "weapon")
-	game.events.core_loaded.disconnect(count)
+		spawner.call("strike", warden, "runner", 60.0, "", "weapon")
+	bus.disconnect("core_loaded", count)
 	var _heard := t.check(label + "a full load is told once", told[0] == 1, "%d times" % told[0])
-	var _whole := t.check(label + "shots alone take no piece", warden.chunks_left() == before, "%d of %d left" % [warden.chunks_left(), before])
-	warden.close_guard()
+	var left: int = warden.call("chunks_left")
+	var _whole := t.check(label + "shots alone take no piece", left == before, "%d of %d left" % [left, before])
+	warden.call("close_guard")

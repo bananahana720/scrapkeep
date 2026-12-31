@@ -4326,7 +4326,7 @@ func _connect_all(events) -> void:
 	events.ultimate_landed.connect(_on_ultimate_landed)
 	events.ultimate_cancelled.connect(_on_ultimate_cancelled)
 	events.line_skill_loaded.connect(func(_id: String, _seconds: float): play("line_skill_loaded"))
-	var _heard: int = events.core_loaded.connect(_on_core_loaded)
+	var _heard: Variant = _listen_optional(events, "core_loaded", _on_core_loaded)
 	events.line_skill_fired.connect(_sable_bank)
 	events.stage_content_cleared.connect(func(_reason: String): _sable_bank_wait = false)
 	events.player_died.connect(func(): _sable_bank_wait = false)
@@ -6992,7 +6992,7 @@ func _on_posture_fight(enemy: Node3D) -> bool:
 
 
 func _on_core_loaded(_at: Vector3) -> void:
-	play("core_loaded")
+	var _voice: Variant = play("core_loaded")
 
 
 func _posture_note_ratio(enemy: Node3D) -> float:
