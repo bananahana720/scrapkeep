@@ -512,7 +512,8 @@ func _end() -> void:
 		# A copy leaves the world with the view it hangs on, so it may be gone already.
 		for copy: Variant in e["copies"]:
 			if is_instance_valid(copy):
-				(copy as Node).queue_free()
+				var still: Node = copy
+				still.queue_free()
 		e["copies"] = []
 		var view = e["view"]
 		if is_instance_valid(view):
