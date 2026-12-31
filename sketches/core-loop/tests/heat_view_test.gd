@@ -170,7 +170,11 @@ func _hall(t: T) -> void:
 	for i: int in [ROOF.along.size(), ROOF.along.size() + 1]:
 		var picture: MeshInstance3D = pictures[i]
 		var _r1 := t.check("the %s is a made thing, no ball or box" % works.rows[i].id, not picture.mesh is PrimitiveMesh, picture.mesh.get_class())
-	var lights: Array = view.get_children().filter(func(on: Node) -> bool: return on is OmniLight3D and on.visible and not T.plant_active("--plant-dark-hall"))
+	var lights: Array[OmniLight3D] = []
+	for on in view.get_children():
+		var light := on as OmniLight3D
+		if light and light.visible and not T.plant_active("--plant-dark-hall"):
+			lights.append(light)
 	var dark := 0
 	for x: float in [-24.0, -12.0, 0.0, 12.0, 24.0]:
 		for z: float in [-40.0, -20.0, 0.0, 20.0]:

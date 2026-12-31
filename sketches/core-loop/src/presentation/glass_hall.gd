@@ -132,7 +132,8 @@ func _build(roof: Array[Dictionary], ground: Callable) -> void:
 	_stand(kit, "Furnace", furnaces, SEEN_M)
 	var lamps: Array[Transform3D] = []
 	for side: float in [-1.0, 1.0]:
-		var at: Transform3D = place.call(side * (BRACKET_X - 0.4), joints[0], floor_y + 9.0, -side * PI * 0.5).scaled_local(Vector3.ONE * LAMP_BIG)
+		var at: Transform3D = place.call(side * (BRACKET_X - 0.4), joints[0], floor_y + 9.0, -side * PI * 0.5)
+		at = at.scaled_local(Vector3.ONE * LAMP_BIG)
 		lamps.append(at)
 		_lights.append([at * Vector3(0.0, -0.4, 1.4), LAMPLIGHT, 4.0, 26.0])
 	_stand(kit, "Lantern", lamps, SEEN_M)
