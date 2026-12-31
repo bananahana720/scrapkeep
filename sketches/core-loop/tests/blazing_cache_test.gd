@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/boost_lock.gd boost _count_boost step
 # smoke: timeout=1500s fixed-fps=90 --table=park (the real parks, every pilot, 60, 90 and 120 Hz)
 
 # A cache for a boost (its park row says `bar: "blazing"`). On the live Dam, where the slope brings a plain roll as fast

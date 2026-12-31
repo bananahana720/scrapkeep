@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/core/flow.gd _starts_before_warden _start_before_warden _mark_start
 
 # smoke: fixed-fps=60 timeout=900s
 

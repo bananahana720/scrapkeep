@@ -1,5 +1,7 @@
 # smoke: fixed-fps=30 (cards have their time by the game clock, so the waits are frames)
 extends SceneTree
+# guards: src/ui/hud.gd _raise_owed_words _raise_card
+# guards: src/core/profile.gd owed_word_cards
 
 # An unlock card is never lost and never doubled: it waits while the ball is in play and through
 # the ending, comes up once at the camp, and survives closing the game before it was shown. So does the

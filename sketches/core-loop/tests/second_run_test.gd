@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/core/flow.gd _forget_last_run
+# guards: src/boss/boss.gd forget_run
+# guards: src/boss/colossal_boss.gd forget_run
 
 const Game := preload("res://src/game.gd")
 const RunStore := preload("res://src/core/run_store.gd")

@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/terrain.gd _on_park_built
+# guards: src/world/park/cliff_skin.gd mask
 
 # PLANT --plant-raw-ground -> [no plant more than 0.30m above drawn rock]
 # PLANT --plant-steep-seat -> [no seated plant on rock steeper than 40 deg]

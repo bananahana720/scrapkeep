@@ -1,4 +1,9 @@
 extends SceneTree
+# guards: src/presentation/park_props.gd reset_for_tests
+# guards: src/world/park/park_schema.gd _release
+# guards: src/combat/sector_carver.gd convex_faces
+# guards: src/presentation/trough_timber.gd bake_splinter
+# guards: src/presentation/cave_vault.gd _throat
 
 # Rule: the park file loads only when every PARK.md 2.10 check holds. Each check has one
 # planted bad row in a copy of the fixture, and the validator must name that row id under

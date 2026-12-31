@@ -24,6 +24,7 @@ const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.g
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const FlatShapes := preload("res://src/core/flat_shapes.gd")
 
 const HULL := Vector3(9.0, 5.0, 14.0)
 const DECK := 5.0
@@ -1082,17 +1083,17 @@ func _build_suspension() -> void:
 	_carriage.name = "Carriage"
 	_carriage.mesh = _cached_phase_mesh("axle_rails", func(st: SurfaceTool):
 		for x in [-3.62, 3.62]:
-			_append_box(st, Vector3(x, 0.83, 0.0), Vector3(0.66, 0.72, 10.1))
-			_append_box(st, Vector3(x, 1.22, 0.0), Vector3(0.84, 0.15, 10.35)))
+			FlatShapes.box(st, Vector3(x, 0.83, 0.0), Vector3(0.66, 0.72, 10.1))
+			FlatShapes.box(st, Vector3(x, 1.22, 0.0), Vector3(0.84, 0.15, 10.35)))
 	_carriage.material_override = Palette.solid(Palette.CHARCOAL)
 	add_child(_carriage)
 	var piston := _cached_phase_mesh("deck_piston", func(st: SurfaceTool):
 		st.set_color(Palette.STEEL)
-		_append_cyl(st, Vector3.UP * 0.72, 0.16, 0.16, 0.64, 8)
+		FlatShapes.cylinder(st, Vector3.UP * 0.72, 0.16, 0.16, 0.64, 8)
 		st.set_color(Palette.VERDIGRIS)
-		_append_cyl(st, Vector3.UP * 0.27, 0.30, 0.30, 0.58, 8)
+		FlatShapes.cylinder(st, Vector3.UP * 0.27, 0.30, 0.30, 0.58, 8)
 		st.set_color(Palette.AMBER)
-		_append_cyl(st, Vector3.UP * 0.54, 0.33, 0.33, 0.12, 8))
+		FlatShapes.cylinder(st, Vector3.UP * 0.54, 0.33, 0.33, 0.12, 8))
 	var metal := Palette.solid(Color.WHITE)
 	metal.vertex_color_use_as_albedo = true
 	metal.metallic = 0.45
@@ -1115,13 +1116,13 @@ func _build_phase_assemblies() -> void:
 	shutter_mat.roughness = 0.54
 	shutter_mat.metallic = 0.45
 	var blade_mesh := _cached_phase_mesh("cap_shutter_blade", func(st: SurfaceTool):
-		_append_box(st, Vector3.ZERO, Vector3(0.18, 0.56, 0.72)))
+		FlatShapes.box(st, Vector3.ZERO, Vector3(0.18, 0.56, 0.72)))
 	var cap_core_mesh := _cached_phase_mesh("cap_core_emitter", func(st: SurfaceTool):
-		_append_cyl(st, Vector3.ZERO, 0.58, 0.48, 0.46, 10))
+		FlatShapes.cylinder(st, Vector3.ZERO, 0.58, 0.48, 0.46, 10))
 	var collar_mesh := _cached_phase_mesh("cap_forged_collar", func(st: SurfaceTool):
-		_append_ring(st, Vector3.ZERO, 1.04, 1.32, 0.28, 14))
+		FlatShapes.ring(st, Vector3.ZERO, 1.04, 1.32, 0.28, 14))
 	var throat_mesh := _cached_phase_mesh("cap_hot_throat", func(st: SurfaceTool):
-		_append_ring(st, Vector3.ZERO, 0.56, 0.76, 0.14, 12))
+		FlatShapes.ring(st, Vector3.ZERO, 0.56, 0.76, 0.14, 12))
 	var collar_mat := Palette.solid(Palette.CHARCOAL)
 	collar_mat.metallic = 0.68
 	collar_mat.roughness = 0.42
@@ -1172,9 +1173,9 @@ func _build_phase_assemblies() -> void:
 	_build_radiators(shutter_mat)
 	_furnace_louvers.clear()
 	var louver_mesh := _cached_phase_mesh("furnace_louver", func(st: SurfaceTool):
-		_append_box(st, Vector3.ZERO, Vector3(0.24, 0.85, 2.2)))
+		FlatShapes.box(st, Vector3.ZERO, Vector3(0.24, 0.85, 2.2)))
 	var glow_strip_mesh := _cached_phase_mesh("furnace_glow_strip", func(st: SurfaceTool):
-		_append_box(st, Vector3.ZERO, Vector3(0.16, 1.35, 7.6)))
+		FlatShapes.box(st, Vector3.ZERO, Vector3(0.16, 1.35, 7.6)))
 	for side in [-1.0, 1.0]:
 		var bank := Node3D.new()
 		bank.name = "FurnaceBankPort" if side < 0.0 else "FurnaceBankStarboard"
@@ -1200,8 +1201,8 @@ func _build_phase_assemblies() -> void:
 	_deck.add_child(_exposed_core)
 	_exposed_core_mat = Palette.solid(Palette.AMBER, 0.3)
 	var core_mesh := _cached_phase_mesh("brindle_dorsal_core", func(st: SurfaceTool):
-		_append_cyl(st, Vector3.ZERO, 1.35, 1.08, 1.25, 12)
-		_append_ring(st, Vector3(0.0, 0.35, 0.0), 0.88, 1.48, 0.24, 12))
+		FlatShapes.cylinder(st, Vector3.ZERO, 1.35, 1.08, 1.25, 12)
+		FlatShapes.ring(st, Vector3(0.0, 0.35, 0.0), 0.88, 1.48, 0.24, 12))
 	var dorsal_mi := MeshInstance3D.new()
 	dorsal_mi.name = "DorsalReactorCore"
 	dorsal_mi.mesh = core_mesh
@@ -1213,18 +1214,18 @@ func _build_phase_assemblies() -> void:
 		for k in 3:
 			var angle := TAU * k / 3.0
 			var height := 4.8 if k == 0 else 3.3
-			_append_cyl(st, Vector3(0.63 * cos(angle), height * 0.5, 0.63 * sin(angle)), 0.56, 0.07, height, 8))
+			FlatShapes.cylinder(st, Vector3(0.63 * cos(angle), height * 0.5, 0.63 * sin(angle)), 0.56, 0.07, height, 8))
 	_exhaust.material_override = Palette.solid(Palette.AMBER, FlashGuard.emit(1.8))
 	_exhaust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_exposed_core.add_child(_exhaust)
 	var core_collar := MeshInstance3D.new()
 	core_collar.name = "DorsalCoreCollar"
 	core_collar.mesh = _cached_phase_mesh("brindle_core_collar", func(st: SurfaceTool):
-		_append_ring(st, Vector3(0.0, -0.52, 0.0), 1.30, 1.62, 0.28, 14))
+		FlatShapes.ring(st, Vector3(0.0, -0.52, 0.0), 1.30, 1.62, 0.28, 14))
 	core_collar.material_override = collar_mat
 	_exposed_core.add_child(core_collar)
 	var petal_mesh := _cached_phase_mesh("brindle_core_petal", func(st: SurfaceTool):
-		_append_box(st, Vector3.ZERO, Vector3(0.24, 1.25, 1.15)))
+		FlatShapes.box(st, Vector3.ZERO, Vector3(0.24, 1.25, 1.15)))
 	_exposed_petals.clear()
 	for k in 4:
 		var angle := TAU * float(k) / 4.0 + PI * 0.25
@@ -1459,18 +1460,18 @@ static func _chimneys(st: SurfaceTool) -> void:
 func _build_radiators(steel: StandardMaterial3D) -> void:
 	# The short end faces the vent caps. Gaps between the ribs keep the cockpit visible.
 	var frame := _cached_phase_mesh("radiator_frame", func(st: SurfaceTool):
-		_append_box(st, Vector3(0.0, 0.18, 0.0), Vector3(0.74, 0.42, 3.85))
+		FlatShapes.box(st, Vector3(0.0, 0.18, 0.0), Vector3(0.74, 0.42, 3.85))
 		for k in 3:
 			var height := 2.6 + 0.72 * k
 			var z := (k - 1) * 1.3
 			for side in [-1.0, 1.0]:
-				_append_box(st, Vector3(0.0, height * 0.5, z + side * 0.4), Vector3(0.52, height, 0.18))
-			_append_box(st, Vector3(0.0, height, z), Vector3(0.64, 0.28, 1.09))
-			_append_box(st, Vector3(0.0, height * 0.64, z), Vector3(0.56, 0.16, 0.98)))
+				FlatShapes.box(st, Vector3(0.0, height * 0.5, z + side * 0.4), Vector3(0.52, height, 0.18))
+			FlatShapes.box(st, Vector3(0.0, height, z), Vector3(0.64, 0.28, 1.09))
+			FlatShapes.box(st, Vector3(0.0, height * 0.64, z), Vector3(0.56, 0.16, 0.98)))
 	var tubes := _cached_phase_mesh("radiator_tubes", func(st: SurfaceTool):
 		for k in 3:
 			var height := 2.6 + 0.72 * k
-			_append_box(st, Vector3(0.0, height * 0.5, (k - 1) * 1.3), Vector3(0.32, height - 0.12, 0.38)))
+			FlatShapes.box(st, Vector3(0.0, height * 0.5, (k - 1) * 1.3), Vector3(0.32, height - 0.12, 0.38)))
 	var stacks := _cached_phase_mesh("radiator_stacks", _chimneys)
 	var copper := Palette.solid(Color.WHITE, 0.26, false)
 	copper.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
@@ -1593,74 +1594,7 @@ func _apply_phase_visuals(delta: float) -> void:
 
 
 static func _cached_phase_mesh(key: String, builder: Callable) -> ArrayMesh:
-	if _phase_mesh_cache.has(key):
-		return _phase_mesh_cache[key]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	builder.call(st)
-	st.generate_normals()
-	st.generate_tangents()
-	var mesh := st.commit()
-	_phase_mesh_cache[key] = mesh
-	return mesh
-
-
-static func _append_box(st: SurfaceTool, center: Vector3, size: Vector3) -> void:
-	var h := size * 0.5
-	_pq(st, center + Vector3(-h.x, -h.y, h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(-h.x, h.y, h.z))
-	_pq(st, center + Vector3(h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, h.y, -h.z), center + Vector3(h.x, h.y, -h.z))
-	_pq(st, center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(h.x, h.y, h.z))
-	_pq(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, h.z), center + Vector3(-h.x, h.y, h.z), center + Vector3(-h.x, h.y, -h.z))
-	_pq(st, center + Vector3(-h.x, h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(-h.x, h.y, -h.z))
-	_pq(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(-h.x, -h.y, h.z))
-
-
-static func _append_cyl(st: SurfaceTool, center: Vector3, r_bot: float, r_top: float, height: float, segs: int) -> void:
-	var hh := height * 0.5
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var b0 := center + Vector3(cos(a0) * r_bot, -hh, sin(a0) * r_bot)
-		var b1 := center + Vector3(cos(a1) * r_bot, -hh, sin(a1) * r_bot)
-		var t1 := center + Vector3(cos(a1) * r_top, hh, sin(a1) * r_top)
-		var t0 := center + Vector3(cos(a0) * r_top, hh, sin(a0) * r_top)
-		_pq(st, b0, b1, t1, t0)
-		_pt(st, center + Vector3(0.0, hh, 0.0), t0, t1)
-		_pt(st, center + Vector3(0.0, -hh, 0.0), b1, b0)
-
-
-static func _append_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs: int) -> void:
-	var hh := height * 0.5
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var c0 := cos(a0)
-		var s0 := sin(a0)
-		var c1 := cos(a1)
-		var s1 := sin(a1)
-		var ti0 := center + Vector3(c0 * r_in, hh, s0 * r_in)
-		var to0 := center + Vector3(c0 * r_out, hh, s0 * r_out)
-		var ti1 := center + Vector3(c1 * r_in, hh, s1 * r_in)
-		var to1 := center + Vector3(c1 * r_out, hh, s1 * r_out)
-		var bi0 := center + Vector3(c0 * r_in, -hh, s0 * r_in)
-		var bo0 := center + Vector3(c0 * r_out, -hh, s0 * r_out)
-		var bi1 := center + Vector3(c1 * r_in, -hh, s1 * r_in)
-		var bo1 := center + Vector3(c1 * r_out, -hh, s1 * r_out)
-		_pq(st, ti0, to0, to1, ti1)
-		_pq(st, bo0, bi0, bi1, bo1)
-		_pq(st, to0, bo0, bo1, to1)
-		_pq(st, bi0, ti0, ti1, bi1)
-
-
-static func _pq(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-	_pt(st, a, b, c)
-	_pt(st, a, c, d)
-
-
-static func _pt(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
-	for v in [a, b, c]:
-		st.set_uv(Vector2(v.x, v.y))
-		st.add_vertex(v)
+	return FlatShapes.mesh(_phase_mesh_cache, key, builder)
 
 
 static func dress_scooter(parent: Node3D) -> AnimationPlayer:

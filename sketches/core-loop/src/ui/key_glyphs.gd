@@ -10,9 +10,11 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
+const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const KeyRoom := preload("res://src/ui/key_room.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
@@ -21,7 +23,7 @@ const BoostLock := preload("res://src/world/boost_lock.gd")
 const BOOST_REST := 20.0
 
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
-const BALL_VERBS := ["boost", "interact", "jump", LUNCH]
+const BALL_VERBS := ["boost", "interact", "jump", LUNCH, VENT]
 const RETICLE_VERBS := ["ultimate", "recall", "bail"]
 # These have one place only, and wait while a find is to be read there. A way out never waits.
 const LEAVES_FINDS := ["ultimate", SHOOT]
@@ -31,7 +33,7 @@ const LINE_KEYS := ["harpoon", "winch"]
 const LINE_REACH := 96.0
 const ULTIMATE_EXITS := {
 	"windup": {"verb": "recall", "word": "CANCEL"},
-	"flight": {"verb": "bail", "word": "END NOW"},
+	"flight": {"verb": "bail", "word": "HOLD TO END"},
 }
 const LETGO := "letgo"
 # The second lunch: once a run, when health first runs low. One press eats it while this is shown.
@@ -39,6 +41,11 @@ const LUNCH := "lunch"
 # The winch on a line to a thing pulls as long as its key is held. A tap has not learned that.
 const WINCH_HELD_S := 0.5
 const LETGO_WORD := "LET GO"
+# The shell is at full heat and will go off. The brake cools it on the ground and the same key slams it empty in the air, but
+# either takes up to three seconds. So this key stands from the first moment of the fuse, alone, with the flame that marks the
+# loss if nothing is done. Down a steep slope the brake may still be too weak.
+const VENT := "vent"
+const VENT_WORD := "COOL THE BALL"
 # The hook's key on a thing that only a held pull opens (Warden.held_pull). The ring round it is that pull: it fills while the
 # key is down, runs empty when the hook came off too soon and closes when it is done. Before the hook is in there is the key
 # alone. After two pulls it stays away. While a pull would do nothing the ring is empty and grey and the key is dim, and the
@@ -71,8 +78,8 @@ const PULL_EMPTIES_S := 0.4
 const PULL_ENTERS := 90.0
 const PULL_LEAVES := 40.0
 # The key and a picture say what a press does. Only a way out keeps its word: it is read once, in a hurry.
-const WORDED := [LETGO, PULL, "recall", "bail"]
-const PICTURES := {LETGO: "arrow", "ultimate": "star", "recall": "star", "bail": "star", LUNCH: "plus", "boost": "ball"}
+const WORDED := [LETGO, PULL, "recall", "bail", VENT]
+const PICTURES := {LETGO: "arrow", "ultimate": "star", "recall": "star", "bail": "star", LUNCH: "plus", "boost": "ball", VENT: "fire"}
 # The boost key stands at the foot of a hump that throws the ball, for one who rolls up to it.
 const HUMP_FROM := 50.0
 const HUMP_CONE := 0.5
@@ -481,6 +488,10 @@ func step(delta: float, view: Dictionary) -> void:
 		candidates.append({"verb": lesson, "state": "", "word": ""})
 	if lock.is_finite() and ready["boost"] and urgent == "":
 		candidates = candidates.filter(func(prompt): return prompt["verb"] == "boost")
+	# Only a pull that is under way goes first: a Warden that merely offers one costs nothing, the shell does.
+	if view.get("too_hot", false) and urgent == "" and not pull.get("on", false):
+		_points[VENT] = _points["boost"]
+		candidates = [{"verb": VENT, "state": "", "word": VENT_WORD}]
 	if candidates.size() > 1:
 		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			var ra: int = Bindings.STATES.find(a["state"])
@@ -562,6 +573,26 @@ func _far_machine(delta: float) -> Vector3:
 				_prey = enemy
 	# Between two looks the machine can have left the world.
 	return _prey.global_position if is_instance_valid(_prey) and _prey.is_inside_tree() else Vector3.INF
+
+
+# The hook's key stays on a target the aim has just slipped off, as long as a press there still takes it.
+func _hold_hook(view: Dictionary) -> void:
+	if view["ready"]["harpoon"] or not _was_drawn.has("harpoon") or not game.player is PlayerBall:
+		return
+	var ball: PlayerBall = game.player
+	var aim := ball.hook_slipped()
+	if not aim.is_empty():
+		view["ready"]["harpoon"] = true
+		view["points"]["harpoon"] = hook_mark(aim)
+
+
+# With an empty or jammed tool in hand a press does nothing, and no key asks for one.
+func _trigger_works() -> bool:
+	if not game.player is PlayerBall:
+		return true
+	var ball: PlayerBall = game.player
+	var tools: AbilityState = ball.abilities
+	return tools.ready(tools.selected)
 
 
 func _forget_pull(of: Node3D) -> void:
@@ -677,6 +708,7 @@ static func glyph_of(verb: String) -> String:
 		"recall": return Glyphs.of("ultimate")
 		"bail": return Glyphs.of("jump")
 		LUNCH: return Glyphs.consumable()
+		VENT: return Glyphs.of("haul")
 	return Glyphs.of(verb)
 
 
@@ -835,7 +867,10 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 		_escape = _escape_place(places, names, taken, never, area.end.y)
 		item.rect = KeyRoom.lowered(places[names.find(_escape)], never, area.end.y)
 		return true
-	var spot := KeyRoom.pick(places, names.find(_place.get(verb, "")), taken)
+	var kept := names.find(_place.get(verb, ""))
+	var spot := KeyRoom.pick(places, kept, taken)
+	if spot < 0 and verb == VENT:
+		spot = _over_a_machine(places, kept, taken, cam, ball)
 	if spot < 0:
 		_place.erase(verb)
 		_covered[verb] = true
@@ -843,6 +878,20 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 	_place[verb] = names[spot]
 	item.rect = places[spot]
 	return true
+
+
+# The shell goes off in a crowd as well, so its key would rather lie across a machine than be missing. It stays where it is,
+# or takes the place that covers least. Marks, words and the machine about to strike it still leaves alone.
+func _over_a_machine(places: Array[Rect2], kept: int, taken: Array[Rect2], cam: Camera3D, ball: Vector3) -> int:
+	var never := _never(cam, ball)
+	@warning_ignore("unsafe_method_access")
+	never.append_array(game.hud.first_steps.last_rects())
+	never.append_array(_find_words())
+	never.append_array(_tools())
+	if kept >= 0 and not KeyRoom.blocked(places[kept], never):
+		return kept
+	var spot := KeyRoom.least(places, taken, never)
+	return -1 if KeyRoom.blocked(places[spot], never) else spot
 
 
 func _beside_finds(verb: String, rect: Rect2, area: Rect2, sight: Rect2) -> Rect2:
@@ -1028,11 +1077,12 @@ func _physics_process(delta: float) -> void:
 		delta += _phys_accum
 		_phys_accum = 0.0
 	var view := view_of(game.player)
+	_hold_hook(view)
 	view["fight"] = fight_live(game.flow)
 	var busy = game.ctx.get("screen_busy")
 	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
 	var prey := _far_machine(delta)
-	if prey.is_finite():
+	if prey.is_finite() and _trigger_works():
 		view["prey"] = prey
 	view["hump"] = _hump_ahead()
 	view["boost_lock"] = _lock_ahead()
@@ -1042,6 +1092,8 @@ func _physics_process(delta: float) -> void:
 	var lunch = game.ctx.get("lunch")
 	if lunch != null:
 		view["lunch"] = lunch.asks()
+	@warning_ignore("unsafe_method_access")
+	view["too_hot"] = game.player.wants_vent()
 	view["learning_drive"] = "roll" in game.hud.first_steps.shown_ids()
 	step(delta, view)
 
@@ -1058,7 +1110,7 @@ func _placements() -> Array:
 			continue
 		if prompt["verb"] in RETICLE_VERBS:
 			var gap := (cam.get_viewport().get_visible_rect().size * 0.5 + Vector2(0.0, AimReticle.meter_radius())).round()
-			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"] if prompt["verb"] in WORDED else "", "glyph": _glyph(prompt["verb"]), "icon": ""})
+			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"] if prompt["verb"] in WORDED else "", "glyph": _glyph(prompt["verb"]), "hold": _holds(prompt["verb"]), "icon": ""})
 			continue
 		var verb: String = prompt.verb
 		var by_ball := (_lessons.has(verb) and not on_thing(verb)) or (verb in BALL_VERBS and not on_thing(verb)) \
@@ -1132,10 +1184,13 @@ func _drawn_face() -> Dictionary:
 
 # The track under a key says: hold it.
 func _holds(verb: String) -> bool:
-	return verb == PULL or (verb == "winch" and _line == "world")
+	return verb in [PULL, "bail"] or (verb == "winch" and _line == "world")
 
 
-func _held_share() -> float:
+func _held_share(verb: String) -> float:
+	if verb == "bail":
+		@warning_ignore("unsafe_method_access")
+		return game.combat.ultimate.end_share()
 	return minf(_winch_s / WINCH_HELD_S, 1.0)
 
 
@@ -1160,13 +1215,15 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 	var edge := cap.end.x + 5.0
 	if PICTURES.has(placed.verb) or placed.icon != "":
 		var box := Rect2(Vector2(edge, -KEY_H * 0.45), Vector2(KEY_H * 0.9, KEY_H * 0.9))
-		if PICTURES.has(placed.verb):
+		if placed.verb == VENT:
+			FoeShapes.draw_on(canvas, PICTURES[VENT], box.get_center(), box.size.x)
+		elif PICTURES.has(placed.verb):
 			canvas.draw_texture_rect(Icons.shape(PICTURES[placed.verb]), box, false, cream)
 		else:
 			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, cream))
 		edge = box.end.x + 5.0
 	if placed.get("hold", false):
-		InstrumentKit.track(canvas, Rect2(bounds.position.x, bounds.end.y - TRACK_H, bounds.size.x, TRACK_H), _held_share())
+		InstrumentKit.track(canvas, Rect2(bounds.position.x, bounds.end.y - TRACK_H, bounds.size.x, TRACK_H), _held_share(placed.verb))
 	if placed.word != "":
 		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, cream)
 

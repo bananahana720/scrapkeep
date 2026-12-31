@@ -1,5 +1,6 @@
 # smoke: solo fixed-fps=60 timeout=360s (a game for each death)
 extends SceneTree
+# guards: src/boss/waking.gd _hurt _cue
 
 # A death to a world's boss logs no script error. The blow that takes the last health ends the run inside the hit itself,
 # and the arena is taken down before the hit returns, so whatever the boss does next must not reach for it. The boss does

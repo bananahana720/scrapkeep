@@ -1,5 +1,7 @@
 # smoke: solo timeout=600s (the ball's speed is read tick by tick)
 extends SceneTree
+# guards: src/world/trough_course.gd _bursts _drop_owed
+# guards: src/world/trough_burst.gd burst covers _lie setup
 
 # Every half of the Flume's trough comes down in the running game with the real ball under it.
 # (a) on a ball at rest it goes to pieces: nothing of it is solid;

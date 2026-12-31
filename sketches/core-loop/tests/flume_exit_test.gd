@@ -1,5 +1,7 @@
 # smoke: solo fixed-fps=15 timeout=240s
 extends SceneTree
+# guards: src/presentation/destructible_visuals.gd build _local_mesh_aabb
+# guards: src/world/park/dam_ride.gd sample_path
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

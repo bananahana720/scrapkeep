@@ -155,7 +155,7 @@ const ACT := [
 		"script": "res://src/ui/stop_ring.gd", "fn": "_draw", "token": "draw_colored_polygon(PackedVector2Array([tip, base + side, base - side])"},
 	{"facts": ["ROWS:player_blow"], "traced": true, "what": "armour flying off the side a big hit came from, on the same hit",
 		"script": "res://src/presentation/juice.gd", "fn": "_on_player_hit", "token": "int(row[\"big_shards\"])"},
-	{"facts": ["WORLD_ROWS:machine_calls"], "traced": true, "what": "a wedge beside the ball on the side the machine stands, from the same call",
+	{"facts": ["WORLD_ROWS:machine_calls"], "traced": true, "what": "a long spike beside the ball that points at the machine and carries its badge, from the same call",
 		"script": "res://src/ui/stop_ring.gd", "fn": "_on_fact", "token": "_calls.append("},
 	{"facts": ["site:audio.gd:_tend_kettle:heat_kettle"], "traced": true, "what": "the shell's rim beats to full heat in the hazard colour over the same last Redline.KETTLE_S as the whistle",
 		"script": "res://src/presentation/player_fx.gd", "fn": "_draw_overdrive", "token": "red.kettle_pulse()"},

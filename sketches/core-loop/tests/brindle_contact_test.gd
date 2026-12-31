@@ -1,4 +1,8 @@
 extends SceneTree
+# guards: src/movement/exception_hold.gd clear_of _shapes
+# guards: src/movement/player_ball.gd touches
+# guards: src/movement/rigid_ball.gd touching
+# guards: src/boss/boss.gd _step_scooter
 # Every real contact with the scooter counts, and nothing else does. The solver says what met what:
 # a corner of the long box meets the ball 3.58 m from its centre, a wheel pushed at matching speed
 # makes no ram at all, and a blast from two metres away is not a catch.
