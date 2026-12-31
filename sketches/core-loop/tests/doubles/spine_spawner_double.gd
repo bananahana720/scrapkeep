@@ -163,8 +163,3 @@ func would_crush(enemy: Node3D, kind: String, force: float) -> bool:
 	if not is_instance_valid(enemy) or enemy.dead:
 		return false
 	return plating_of(enemy) == 0.0 and punch_of(kind, force) >= enemy.hp
-
-
-# Asked by the sign over an opened machine: here no ram is worth one.
-func resolve(_enemy: Node3D, _kind: String, _force: float) -> Dictionary:
-	return {"dealt": 0.0}
