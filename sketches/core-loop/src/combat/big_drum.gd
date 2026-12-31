@@ -232,7 +232,8 @@ func _hold_ball(delta: float) -> void:
 
 func _let_go() -> void:
 	_held_s = -1.0
-	_player().call(&"set_velocity_now", _throw)
+	var player: Object = _player()
+	player.call(&"set_velocity_now", _throw)
 
 
 # Every hit of the ball on the skin goes through the crew round it, louder the faster it came.
@@ -274,7 +275,8 @@ func _on_jumped(_air: bool) -> void:
 	player.call(&"end_smash")
 	player.call(&"set_velocity_now", way * fast)
 	vaults += 1
-	var _given: Variant = (holds as Object).call(&"gift_refund")
+	var hold_book: Object = holds
+	var _given: Variant = hold_book.call(&"gift_refund")
 	_discover("drum_vault", player.call(&"ball_position"))
 
 
