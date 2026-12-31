@@ -46,7 +46,7 @@ const ACT := [
 	{"facts": ["WORLD_ROWS:hoist_creak"], "traced": true, "what": "rings on the ground where the ball is going and beside its way, under the rocks that begin to fall",
 		"script": "res://src/combat/pit_ore_fall.gd", "fn": "_mark", "token": "Telegraph.secondary_ring(_rig.get_parent(), _rig.ground"},
 	{"facts": ["WORLD_ROWS:hoist_ore_hung"], "traced": true, "what": "a load stops in the air on its rope with a cream target on it, over a ring on the ground",
-		"script": "res://src/combat/pit_ore_fall.gd", "fn": "_mark", "token": "_rig.hang_rope()"},
+		"script": "res://src/combat/pit_ore_fall.gd", "fn": "_mark", "token": "_rig.make_load(hung)"},
 	{"facts": ["WORLD_ROWS:hoist_nudge"], "traced": true, "what": "nobody has struck a skip for a while: the cage lifts a little and settles again, by itself",
 		"script": "res://src/combat/pit_hoist_rig.gd", "fn": "pose", "token": "cage.position.y = _hoist.height"},
 	{"facts": ["WORLD_ROWS:hoist_through"], "traced": true, "what": "the deck breaks up under the cage and the Warden's guard opens, before the same call reports it",
