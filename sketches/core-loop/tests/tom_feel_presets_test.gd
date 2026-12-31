@@ -137,7 +137,7 @@ func _run() -> void:
 	for _i in 6:
 		_game.events.shot_fired.emit("unlisted_rapid_gun", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
 	_t.near("rapid burst inside 70ms cooldown does not stack recoil", _recoil(), first_squash, 0.0001)
-	_juice._squash = 0.0
+	_reset_motion()
 	_juice._last_shot_feel_ms = SimClock.msec() - 80
 	_game.events.shot_fired.emit("unlisted_rapid_gun", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
 	_t.check("shot after cooldown recoils again", _recoil() >= first_squash * 0.9)
