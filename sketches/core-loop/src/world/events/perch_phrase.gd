@@ -294,18 +294,18 @@ func _in_sight(ball: Vector3, run: Vector3) -> Vector3:
 	var most := -1.0
 	var post := Vector2(_post.x, _post.z)
 	for place: Vector3 in places:
-		var clear := INF
-		for step: int in SIGHTS:
-			var lens := ball + run * (HungLoad.WARN * step / SIGHTS) - run.normalized() * LENS_M
+		var room := INF
+		for sight: int in SIGHTS:
+			var lens := ball + run * (HungLoad.WARN * sight / SIGHTS) - run.normalized() * LENS_M
 			# Once the lens is at the post itself, nothing stands between.
 			if Vector2(lens.x, lens.z).distance_to(post) < CLEAR_M:
 				continue
 			var past := Geometry2D.get_closest_point_to_segment(post, Vector2(lens.x, lens.z), Vector2(place.x, place.z))
-			clear = minf(clear, past.distance_to(post))
-		if clear >= CLEAR_M:
+			room = minf(room, past.distance_to(post))
+		if room >= CLEAR_M:
 			return place
-		if clear > most:
-			most = clear
+		if room > most:
+			most = room
 			best = place
 	return best
 
