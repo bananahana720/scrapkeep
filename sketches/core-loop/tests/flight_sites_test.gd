@@ -19,6 +19,9 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const CrewSign := preload("res://src/world/crew_sign.gd")
+const Flow := preload("res://src/core/flow.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
 # The splash of the flooded trough follows the ball from its first drawn picture on.
@@ -156,15 +159,17 @@ func _run() -> void:
 # As in play, the beaten Warden's weight is on the ball before it flies. It changes the hull, and a flight that built
 # before that would build in vain.
 func _launch() -> void:
-	var player = _game.player
+	var player: PlayerBall = _game.player
 	var from: Vector3 = _game.ctx.terrain.drop_point(0.0, 581.0, player.tuning.RADIUS + 0.05)
 	_game.flow.unseal()
+	var given: ParkGiven = _game.ctx.given
 	var waited := 0
-	while not _game.ctx.given.taken(_game.flow.WARDEN_WEIGHT) and waited < WAIT_TICKS_MAX:
+	while not given.taken(Flow.WARDEN_WEIGHT) and waited < WAIT_TICKS_MAX:
 		player.reset_to(from)
 		await physics_frame
 		waited += 1
-	_t.check("the Warden's weight is on the ball before the launch", _game.ctx.given.taken(_game.flow.WARDEN_WEIGHT), "%d ticks" % waited)
+	@warning_ignore("return_value_discarded")
+	_t.check("the Warden's weight is on the ball before the launch", given.taken(Flow.WARDEN_WEIGHT), "%d ticks" % waited)
 	player.reset_to(from, Vector3.BACK * 30)
 	_game.build.gates.close()
 	_game.events.reward_chosen.emit("")
