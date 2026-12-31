@@ -33,7 +33,7 @@ const REACH_M := 5.0
 # High on a great building it has to be bigger to be read as a lamp.
 const HUNG_SCALE := 1.6
 # On a building no mast leads the eye to it, and farther off than this it is a disc like any other. From there the lamp on
-# the screen shows the way, and this one is dark. It lights at the first distance and goes dark again at the second.
+# the screen shows the way, and this one has no flare. It flares at the first distance and stops at the second.
 const HUNG_READS_M := Vector2(80.0, 95.0)
 const WORLD_MASK := 1
 # Parks with a building tall enough to hang the lamp from: where its arm is bolted on, and the

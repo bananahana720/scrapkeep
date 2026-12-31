@@ -13,6 +13,8 @@ extends SceneTree
 # PLANT --plant-silent-rise -> [the sign names the rise the next buy really brings]
 # The paid sign is there again in the last metres, where the player decides.
 # PLANT --plant-hidden-late -> [a paid piece: its sign is there again right before the buy]
+# The goal's hanging lamp is told where the sign stands, and that it is gone.
+# PLANT --plant-lamp-unaware -> [the goal's lamp knows where the sign stands]
 # PLANT --plant-round-price -> [a price light is a cog]
 
 const Game := preload("res://src/game.gd")
@@ -55,6 +57,11 @@ var _key_seen := false
 var _key_from := 0.0
 var _seen_late := false
 var _since := -1
+# Ticks on which the lamp knew the place of a sign that was up, and on which it was wrong.
+var _told := Vector2i.ZERO
+var _sign_was := Rect2()
+var _up_for := 0
+var _frame := -1
 var _piece: Node3D
 var _way := []
 # How high over the ball and how big the piece rides, for each roll.
@@ -91,6 +98,7 @@ func _physics_process(_delta: float) -> bool:
 			if _roll_done():
 				_judge_roll("a paid piece")
 				_t.check("a paid piece: its sign is there again right before the buy", _seen_late)
+				_t.check("the goal's lamp knows where the sign stands", _told.x > 10 and _told.y == 0, "%d frames right, %d wrong" % [_told.x, _told.y])
 				_start_roll("fight")
 		"fight":
 			if _roll_done():
@@ -322,6 +330,7 @@ func _start_roll(kind: String) -> void:
 func _roll_done() -> bool:
 	_game.run.since_damage = 0.0
 	var plate = _game.hud.rack_name.plate
+	_ask_the_lamp()
 	if _phase == "gift" and _racks.sold == _sold:
 		_put_the_ball_under(plate)
 	if _racks.sold == _sold:
@@ -348,6 +357,24 @@ func _roll_done() -> bool:
 	if _since == 1:
 		_game.hud.begin_kit_confirmation(_want["mark"])
 	return _since >= roundi(GONE_S * Engine.physics_ticks_per_second) + 1
+
+
+# The lamp hears of the sign one frame late: it knows the place of now or of the frame before.
+func _ask_the_lamp() -> void:
+	if Engine.get_process_frames() == _frame:
+		return
+	_frame = Engine.get_process_frames()
+	var was := _sign_was
+	var sign_at: Rect2 = _game.hud.rack_name.rect()
+	_sign_was = sign_at
+	_up_for = maxi(1, _up_for + 1) if sign_at.has_area() else mini(-1, _up_for - 1)
+	if absi(_up_for) < 3:
+		return
+	var heard: Array[Rect2] = _game.hud.edge_markers.name_rects
+	if T.plant_active("--plant-lamp-unaware"):
+		heard = []
+	var right := heard.size() == 1 and (heard[0] == sign_at or heard[0] == was) if _up_for > 0 else heard.is_empty()
+	_told += Vector2i(int(right and _up_for > 0), int(not right))
 
 
 # Where the won piece is, as the player sees it: [far from the ball in metres, over the ball in the picture, in the picture,

@@ -3,10 +3,20 @@
 # PLANT --plant-lamp-hops -> [60 Hz: in a turn it never hops to the other side of the spike]
 # PLANT --plant-lamp-over -> [the lamp is on no red spike], [a machine's head is on no red spike]
 # PLANT --plant-on-ball -> [60 Hz: a goal behind the player hangs its lamp clear of the ball]
+# PLANT --plant-reads-from-afar -> [a far lantern on a building leaves the lamp on the screen up]
+# PLANT --plant-far-one-burns -> [and has no flare meanwhile]
+# PLANT --plant-looks-away -> [near and in the picture it burns alone, out of it the lamp is back]
+# PLANT --plant-wide-shake -> [between the two distances nothing changes]
+# PLANT --plant-stays-hung -> [a yard mast and a gate's lamp after it are seen from afar]
+# PLANT --plant-no-names -> [the hanging lamp covers no shop sign], [and its cable crosses none]
+# PLANT --plant-under-sign -> [and its cable crosses none]
+# PLANT --plant-sign-stays -> [and hangs in its own place while there is none]
 extends SceneTree
-# guards: src/ui/edge_markers.gd markers glided edge_point setup hang_under under_ball
+# guards: src/ui/edge_markers.gd markers glided edge_point setup hang_under under_ball _beside_names _step_mast
+# guards: src/world/goal_mast.gd hang_from seen
 
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
+const GoalMast := preload("res://src/world/goal_mast.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A mark at the edge goes round the gauge and the tools in the corner: never on them, and without a
@@ -20,6 +30,52 @@ const SHAPES := {"16:9": Vector2(1600, 900), "16:10": Vector2(1600, 1000), "4:3"
 const TURN_DEG := 0.02
 # A turn this small moves the point by at most about 4 px along the longest edge. More is a jump.
 const STEP_PX := 6.0
+
+# On a building the goal's lantern is a lantern from near and only a dot from far.
+const NEAR_M := 60.0
+const FAR_M := 130.0
+
+
+# Just enough of a game for one goal with a mast.
+class Park extends Object:
+	var flow := self
+	var ctx := self
+	var stages := self
+	var world := self
+	var terrain := self
+	var run := self
+	var player := self
+	var stage := 1
+	var map := "park_pit"
+	var build: Node = null
+	var warden: Node3D = null
+	var sealed := false
+	var beacon := Node3D.new()
+	var goal_mast := GoalMast.new()
+	var ball := Vector3.ZERO
+
+	func of(_stage: int) -> Dictionary:
+		return {"map": map}
+
+	func in_play() -> bool:
+		return true
+
+	func state_name() -> String:
+		return "stage"
+
+	func height(_x: float, _z: float) -> float:
+		return 0.0
+
+	func shown_position() -> Vector3:
+		return ball
+
+
+class Marks extends EdgeMarkers:
+	func targets() -> Array[Dictionary]:
+		return [{"at": game.beacon.global_position, "kind": "beacon_charge_changed", "state": "beacon_open", "icon": "obj_beacon"}]
+
+	func step_mast(delta: float) -> void:
+		_step_mast(delta)
 
 
 func _initialize() -> void:
@@ -64,6 +120,9 @@ func _initialize() -> void:
 		_player_turns(t, hz, wide, middle, both)
 		_under_the_ball(t, hz, wide, both)
 		_shaking_spike(t, hz)
+	# A node has a place in the world only once the tree runs.
+	await process_frame
+	_one_lamp(t)
 	quit(t.verdict())
 
 
@@ -253,3 +312,151 @@ func _shaking_spike(t: T, hz: int) -> void:
 func _on_ball(mark: Dictionary, middle: Vector2, rim: float) -> bool:
 	var box := EdgeMarkers.lamp_box(mark.at, mark.dir, mark.scale)
 	return middle.clamp(box.position, box.end).distance_to(middle) < rim - 1.0
+
+
+func _one_lamp(t: T) -> void:
+	var park := Park.new()
+	var marks := Marks.new()
+	var cam := Camera3D.new()
+	marks.game = park
+	for node: Node in [park.beacon, park.goal_mast, cam, marks]:
+		root.add_child(node)
+	marks.set_process(false)
+	cam.make_current()
+	var place: Dictionary = GoalMast.HANGS.park_pit
+	park.beacon.position = place.hangs
+	_on_a_building(t, park, marks, cam)
+	_beside_signs(t, park, marks, cam)
+	for node: Node in [park.beacon, park.goal_mast, cam, marks]:
+		node.free()
+	park.free()
+
+
+# The lamp on the screen, 1 for up and 0 for gone, after a second at this distance from the lantern.
+func _lamp_from(metres: float, park: Park, marks: Marks, cam: Camera3D, looks := Vector3.BACK, seconds := 1.0) -> float:
+	for frame in roundi(seconds * 60.0):
+		park.ball = park.goal_mast.lamp_at() + Vector3.FORWARD * metres
+		cam.look_at_from_position(park.ball, park.ball + looks)
+		marks.step_mast(1.0 / 60.0)
+	var up := marks.markers(root.get_visible_rect().size).filter(func(mark: Dictionary) -> bool: return mark.has("lamp") or mark.has("at"))
+	return 0.0 if up.is_empty() else float(up[0].get("strength", 1.0))
+
+
+func _hang_anew(park: Park, marks: Marks) -> void:
+	park.goal_mast.leave()
+	park.map = "park_pit"
+	marks.step_mast(0.0)
+
+
+func _flare(park: Park) -> Node3D:
+	return park.goal_mast.find_child("Flare", true, false)
+
+
+func _burns(park: Park) -> bool:
+	return _flare(park).is_visible_in_tree()
+
+
+func _on_a_building(t: T, park: Park, marks: Marks, cam: Camera3D) -> void:
+	_hang_anew(park, marks)
+	if T.plant_active("--plant-reads-from-afar"):
+		park.goal_mast.leave()
+		park.goal_mast.stand_over(GoalMast.HANGS.park_pit.hangs, Vector3.FORWARD)
+	var far := _lamp_from(FAR_M, park, marks, cam)
+	@warning_ignore("return_value_discarded")
+	t.eq("a far lantern on a building leaves the lamp on the screen up", [root.get_visible_rect().has_point(cam.unproject_position(park.goal_mast.lamp_at())), far], [true, 1.0])
+	_hang_anew(park, marks)
+	@warning_ignore("return_value_discarded")
+	_lamp_from(FAR_M, park, marks, cam)
+	if T.plant_active("--plant-far-one-burns"):
+		_flare(park).visible = true
+	@warning_ignore("return_value_discarded")
+	t.eq("and has no flare meanwhile", _burns(park), false)
+	_hang_anew(park, marks)
+	var near := [_lamp_from(NEAR_M, park, marks, cam, Vector3.LEFT if T.plant_active("--plant-looks-away") else Vector3.BACK), _burns(park), _lamp_from(NEAR_M, park, marks, cam, Vector3.LEFT)]
+	@warning_ignore("return_value_discarded")
+	t.eq("near and in the picture it burns alone, out of it the lamp is back", near, [0.0, true, 1.0])
+	# To and fro just inside the two distances, once from far and once from near.
+	var reach := Vector2(70.0, 105.0) if T.plant_active("--plant-wide-shake") else GoalMast.HUNG_READS_M + Vector2(1.0, -1.0)
+	var changes := []
+	for from: float in [FAR_M, NEAR_M]:
+		var before := _lamp_from(from, park, marks, cam)
+		var changed := 0
+		for i in 12:
+			changed += int(_lamp_from(reach.x if i % 2 == 0 else reach.y, park, marks, cam, Vector3.BACK, 0.4) != before or _burns(park) != (before == 0.0))
+		changes.append([before, changed])
+	@warning_ignore("return_value_discarded")
+	t.eq("between the two distances nothing changes", changes, [[1.0, 0], [0.0, 0]])
+	var after := []
+	for stands: String in ["yard", "gate"]:
+		_hang_anew(park, marks)
+		@warning_ignore("return_value_discarded")
+		_lamp_from(FAR_M, park, marks, cam)
+		if stands == "yard":
+			park.goal_mast.leave()
+			park.map = "park_dam"
+			marks.step_mast(0.0)
+		else:
+			park.goal_mast.stand_over(Vector3(0.0, 0.0, 300.0), Vector3.FORWARD)
+		if T.plant_active("--plant-stays-hung"):
+			park.goal_mast.leave()
+			park.goal_mast.hang_from(GoalMast.HANGS.park_pit)
+		park.ball = park.goal_mast.lamp_at() + Vector3.FORWARD * FAR_M
+		cam.look_at_from_position(park.ball, park.ball + Vector3.BACK)
+		after.append([park.goal_mast.seen(cam, 0.0), _burns(park)])
+	@warning_ignore("return_value_discarded")
+	t.eq("a yard mast and a gate's lamp after it are seen from afar", after, [[true, true], [true, true]])
+
+
+# The far lantern stands in the picture, and with it the lamp on its cable. A shop's sign comes up at that place, small and
+# large, a little to every side, and goes again.
+func _beside_signs(t: T, park: Park, marks: Marks, cam: Camera3D) -> void:
+	_hang_anew(park, marks)
+	@warning_ignore("return_value_discarded")
+	_lamp_from(FAR_M, park, marks, cam)
+	var size := root.get_visible_rect().size
+	var own := _hung_box(marks, size)
+	var place := Vector2(cam.unproject_position(park.beacon.global_position).x, EdgeMarkers.view_rect(size).position.y + EdgeMarkers.LAMP_SIZE.y * EdgeMarkers.LAMP_FAR * 0.5).round()
+	var met := 0
+	var covered := []
+	var crossed := []
+	var moved := [own.get_center()]
+	for extent: Vector2 in [Vector2(90.0, 40.0), Vector2(280.0, 82.0)]:
+		for off: Vector2 in [Vector2.ZERO, Vector2(-60.0, 0.0), Vector2(60.0, 0.0), Vector2(0.0, 45.0), Vector2(0.0, -30.0)]:
+			var shop := Rect2(own.get_center() + off - extent * 0.5, extent)
+			met += int(own.intersects(shop))
+			marks.name_rects.assign([] if T.plant_active("--plant-no-names") else [shop])
+			var lamp := _hung_box(marks, size)
+			if lamp.intersects(shop):
+				covered.append(shop)
+			if T.plant_active("--plant-under-sign"):
+				lamp.position = Vector2(own.position.x, shop.end.y)
+			if _cable(lamp).intersects(shop):
+				crossed.append(shop)
+			if not T.plant_active("--plant-sign-stays"):
+				marks.name_rects.clear()
+			moved.append(_hung_box(marks, size).get_center())
+	@warning_ignore("return_value_discarded")
+	t.eq("the hanging lamp covers no shop sign", [met, covered], [10, []])
+	@warning_ignore("return_value_discarded")
+	t.eq("and its cable crosses none", crossed, [])
+	marks.name_rects.assign([Rect2(own.end + Vector2(40.0, 0.0), Vector2(280.0, 82.0))])
+	moved.append(_hung_box(marks, size).get_center())
+	@warning_ignore("return_value_discarded")
+	t.check("and hangs in its own place while there is none", moved.all(func(at: Vector2) -> bool: return at.is_equal_approx(place)), "%s, not %s" % [moved, place])
+
+
+# Where the hanging lamp is once it has slid there.
+func _hung_box(marks: Marks, size: Vector2) -> Rect2:
+	for mark in marks.glided(marks.markers(size), size, 9.0):
+		if mark.has("lamp"):
+			var hung: Vector2 = EdgeMarkers.HUNG_SIZE * float(mark.scale)
+			var at: Vector2 = mark.lamp
+			return Rect2(at - hung * 0.5, hung)
+	return Rect2()
+
+
+# The cable over a lamp that covers this, as it is drawn.
+func _cable(lamp: Rect2) -> Rect2:
+	var scaled := lamp.size.x / EdgeMarkers.HUNG_SIZE.x
+	var low := lamp.get_center() - Vector2(0.0, EdgeMarkers.LAMP_SIZE.y * scaled * 0.45)
+	return Rect2(low - Vector2(2.0, EdgeMarkers.CABLE), Vector2(4.0, EdgeMarkers.CABLE))
