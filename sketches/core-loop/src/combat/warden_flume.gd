@@ -578,7 +578,9 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 	if warning:
 		if swing.return_left < Swing.CREST:
 			swing.catch_crest()
-		_cue(w, "rise")
+		# The burst above may have ended the run on this tick, and then nothing rises any more.
+		if float(w.fleet.ctx.run.hp) > 0.0:
+			_cue(w, "rise")
 	match wash:
 		Pressure.Wash.LOW:
 			var out := ball - pressure.origin
