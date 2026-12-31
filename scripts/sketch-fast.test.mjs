@@ -42,6 +42,7 @@ import {
   plantNote,
   undeclaredPlants,
   outlastsPull,
+  pullTimeoutMs,
   guardsOnly,
   slowNewTests,
   bridgeFindings,
@@ -65,6 +66,7 @@ import {
   noVerdictRun,
   parseArgs,
   batchable,
+  budgetMsOf,
   resolveNamedTests,
   runBootTask,
   shardLanePlan,
@@ -3472,6 +3474,7 @@ test("a test no pull request has time for goes to the full run, unless it is the
   assert.equal(outlastsPull(long, 40_000), false);
   assert.equal(outlastsPull(long, 300_000), true);
   assert.equal(outlastsPull("extends SceneTree\n", undefined), false);
+  assert.equal(outlastsPull("# smoke: solo timeout=3600s\n", 300_000), true);
   const picked = new Map([
     ["tests/fits_test.gd", { tier: 2, fits: 1, why: "fits" }],
     ["tests/changed_test.gd", { tier: 0, why: "changed" }],
@@ -3485,6 +3488,34 @@ test("a test no pull request has time for goes to the full run, unless it is the
     out.deferred.map((row) => row.test),
     ["tests/fits_test.gd"],
   );
+});
+
+test("a pull request's budget counts GitHub's seconds, and never drops a test that is pinned", () => {
+  const github = budgetMsOf({ budgetS: 168, ciGodotOnly: true });
+  assert.equal(Math.round(github), 100_000);
+  assert.equal(budgetMsOf({ budgetS: 168, ciGodotOnly: false }), 168_000);
+  const runner = readFileSync(new URL("./sketch-fast.mjs", import.meta.url), "utf8");
+  assert.match(runner, /budgetMs: budgetMsOf\(options\)/, "the lane uses it");
+  const picked = new Map([
+    ["tests/required_test.gd", { tier: 2, required: true, why: "required" }],
+    ["tests/fits_test.gd", { tier: 2, fits: 1, why: "fits" }],
+    ["tests/changed_test.gd", { tier: 0, why: "changed" }],
+    ["tests/names_test.gd", { tier: 1, why: "names it" }],
+  ]);
+  const timings = Object.fromEntries([...picked.keys()].map((name) => [name, 30_000]));
+  const kept = (budgetMs) => plan({ picked, timings, budgetMs, width: 1 }).parallel.length;
+  assert.equal(kept(168_000), 4);
+  assert.equal(kept(github), 3);
+  assert.equal(kept(1), 3);
+});
+
+test("a long test that a pull request does run gets the time it asks for, up to 15 minutes", () => {
+  assert.equal(pullTimeoutMs("# smoke: timeout=600s\n", undefined, {}), 600_000);
+  assert.equal(pullTimeoutMs("# smoke: timeout=3600s\n", undefined, {}), 900_000);
+  assert.equal(pullTimeoutMs("extends SceneTree\n", undefined, {}), 180_000);
+  assert.equal(pullTimeoutMs("# smoke: bots timeout=1500s\n", undefined, {}), 1_500_000);
+  const runner = readFileSync(new URL("./sketch-fast.mjs", import.meta.url), "utf8");
+  assert.match(runner, /const limitFor = \(test\) =>\s*pullTimeoutMs\(/, "the runner uses it");
 });
 
 test("a new test has a minute, a slower one says why, an old one is left alone", () => {
