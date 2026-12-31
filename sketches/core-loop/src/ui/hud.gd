@@ -1698,7 +1698,7 @@ func _name_blind_buy() -> void:
 	if _bought_unsaid.is_empty() or not flow.in_play() or busy.fighting() or busy.held_back():
 		return
 	var at_ball: PartName = part_name
-	at_ball.show_bought(RackWords.of({"id": _bought_unsaid.pop_front()}))
+	at_ball.show_bought(RackWords.of({"id": _bought_unsaid.pop_front()}), PartName.UNREAD_SECONDS)
 	_seat_part_name()
 
 
@@ -1780,7 +1780,7 @@ func _say_won(part_id: String) -> void:
 		_name_part(part_id)
 		return
 	var label: PartName = part_name
-	label.show_bought(RackWords.of({"id": part_id}), PartName.WON_SECONDS)
+	label.show_bought(RackWords.of({"id": part_id}), PartName.UNREAD_SECONDS)
 	_seat_part_name()
 
 

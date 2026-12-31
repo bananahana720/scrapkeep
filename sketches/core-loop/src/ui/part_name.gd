@@ -11,8 +11,8 @@ const Synergies := preload("res://src/build/synergies.gd")
 
 
 const SHOW_SECONDS := 1.2
-# A part won from a guard was never read before: its words stand this long.
-const WON_SECONDS := 3.0
+# A part won from a guard or bought unseen was never read before: its words stand this long.
+const UNREAD_SECONDS := 3.0
 # A piece hit off a rack is seen before it is named: the word waits this long, and goes with the rest.
 const SHAPE_FIRST_S := 0.2
 const EFFECT_ROW := 22.0

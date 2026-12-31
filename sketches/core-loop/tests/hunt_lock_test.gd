@@ -190,7 +190,7 @@ func _said_at_once() -> void:
 	_game.run.add_part(FROM_GUARD, "guard")
 	await _sim(0.3)
 	var _said := t.eq("(a) a guard's part is said at once, name and effect", label.drawn_words().size(), 2)
-	await _sim(PartName.WON_SECONDS - 0.6)
+	await _sim(PartName.UNREAD_SECONDS - 0.6)
 	var _stands := t.eq("(a) and long enough to read", label.drawn_words().size(), 2)
 	await _sim(0.6)
 	@warning_ignore("unsafe_method_access")
