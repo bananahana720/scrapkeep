@@ -4,6 +4,24 @@
 # guards: src/combat/caisson_rig.gd turn_valves shut_valve valve_at _valve
 # guards: src/combat/warden_swarm.gd coming_blow
 extends SceneTree
+# PLANT --plant-bowl -> [no mark outside the bowl]
+# PLANT --plant-coming -> [coming_blow names the soonest blow on the ball's way, else nothing]
+# PLANT --plant-deaf -> [a shot shuts it, calls off what has not landed and ends the phrase]
+# PLANT --plant-earned -> [the longer quiet]
+# PLANT --plant-gate -> [the calls in order, then the quiet, again and again]
+# PLANT --plant-last-run -> [the last ten metres into the lit mouth stay free]
+# PLANT --plant-mark-high -> [while the valve turns the way mark lies well below it, under its place]
+# PLANT --plant-mark-low -> [before he calls and in the quiet the way mark is at its place]
+# PLANT --plant-notice -> [every blow is marked a second or more before it lands]
+# PLANT --plant-open -> [no calls, and what was marked is called off]
+# PLANT --plant-order -> [the calls in order, then the quiet, again and again]
+# PLANT --plant-pipe-off -> [every valve's pipe stands on its foot]
+# PLANT --plant-pipe-tall -> [every valve's pipe stands on its foot]
+# PLANT --plant-rate -> [the calls in order, then the quiet, again and again]
+# PLANT --plant-reach -> [six metres past it does nothing]
+# PLANT --plant-roof -> [a ball that holds its line is not hit by the gate]
+# PLANT --plant-valve -> [a shot shuts it, calls off what has not landed and ends the phrase]
+# PLANT --plant-wheel -> [and the wheel stands]
 
 # What the Warden of the caisson calls, on a flat floor with a ball that rolls straight: the same calls for the same
 # pieces, every blow warned and escapable, the relief valve, the mark at the edge, and nothing while he lies open.

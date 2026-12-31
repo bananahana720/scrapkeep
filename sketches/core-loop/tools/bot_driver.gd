@@ -2969,7 +2969,6 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 
 func _hoist_hands(target: Node3D, delta: float) -> void:
 	var pit = target.mount_driver.pit
-	var ore: OreFall = pit.ore
 	var ball: Vector3 = game.player.ball_position()
 	var middle: Vector3 = pit.rig.global_position
 	var walls := _ignore_walls
@@ -2983,6 +2982,7 @@ func _hoist_hands(target: Node3D, delta: float) -> void:
 		_act(middle, target, delta, target)
 		_hoist_ram = false
 		return
+	var ore: OreFall = pit.ore
 	# The nearest run-up changes with every swing across the bottom, so one is kept until the ball has been there.
 	if not _hoist_run:
 		var best: int = pit.best_skip(ball)

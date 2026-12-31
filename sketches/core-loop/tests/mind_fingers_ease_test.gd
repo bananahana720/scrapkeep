@@ -1,6 +1,7 @@
 # smoke: fixed-fps=60
 # guards: src/presentation/hero_assets.gd _ease_fingers _hold_mind
 extends SceneTree
+# PLANT --plant-jumps -> [twelve finger bones were followed at 60 frames a second, through take-off and landing]
 
 # The drawn hand on the true Warden as it leaves its post, flies and lands: from one frame to the next no finger bone
 # turns far, though the clips begin with the fingers elsewhere than the last one left them.

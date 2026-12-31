@@ -1,5 +1,8 @@
 # guards: src/presentation/mind_gestures.gd fingers shares
 extends SceneTree
+# PLANT --plant-bent-back -> [no outer joint bends backwards past straight]
+# PLANT --plant-open-fist -> [the fist curls every outer joint clearly beyond the grip]
+# PLANT --plant-root-up -> [no root joint is raised far past straight]
 
 # The fingers of the hand on its post through all four calls, on the true model in its grip: no outer joint bends
 # backwards past straight, no root joint is raised too far, and the gate's fist curls beyond the grip.
