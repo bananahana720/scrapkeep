@@ -43,7 +43,7 @@ static func _look(blow: Dictionary, ctx: Context, seen: Callable) -> void:
 	var player: Player = ctx.player
 	var terrain: Terrain = ctx.terrain
 	var combat: Combat = ctx.spawner
-	seen.call(find(marks(player.get_tree()), terrain, player.ball_position(), player.state.velocity, combat._ball_can_roll), int(blow["frame"]))
+	seen.call(find(marks(player.get_tree()), terrain, player.ball_position(), player.state.velocity, combat.ball_can_roll), int(blow["frame"]))
 
 
 # The marks on the ground that hit just now. A mark may be on its way out of the tree when its blow is told.

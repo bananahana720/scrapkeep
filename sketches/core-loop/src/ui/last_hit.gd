@@ -4,14 +4,14 @@ extends Control
 # drawn by hand round the whole of it. A thing out of the picture gets an arrow in the same stroke at the edge.
 # Beside the loop or the arrow stands the picture of the thing, clear of both and of the ball.
 # The camera stays where the player left it.
-# Was a way out of the mark open (combat/open_way.gd), an arrow in teal shows it on the ground once the loop is closed.
+# Was a way out of the mark open (world/open_way.gd), an arrow in teal shows it on the ground once the loop is closed.
 
 const Palette := preload("res://src/core/palette.gd")
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const CutOut := preload("res://src/ui/cut_out.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const OpenWay := preload("res://src/combat/open_way.gd")
+const OpenWay := preload("res://src/world/open_way.gd")
 const LOOK := preload("res://assets/shaders/last_hit.gdshader")
 
 enum { NOBODY, BODY, FLOOR, SELF, AWAY }

@@ -1,6 +1,6 @@
 # smoke: fixed-fps=60 timeout=240s
 extends SceneTree
-# guards: src/combat/open_way.gd find marks
+# guards: src/world/open_way.gd find marks
 # guards: src/ui/last_hit.gd _see_way_out show_hit
 
 @warning_ignore_start("return_value_discarded")
@@ -21,7 +21,7 @@ const RunState := preload("res://src/core/run_state.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
-const OpenWay := preload("res://src/combat/open_way.gd")
+const OpenWay := preload("res://src/world/open_way.gd")
 const T := preload("res://tests/support/t.gd")
 
 const WARN_S := 1.5
@@ -112,7 +112,7 @@ func _run() -> void:
 
 
 func _way(velocity: Vector3) -> PackedVector3Array:
-	return OpenWay.find(OpenWay.marks(self), _terrain, _ball, velocity, Callable(_ctx.spawner, "_ball_can_roll"))
+	return OpenWay.find(OpenWay.marks(self), _terrain, _ball, velocity, Callable(_ctx.spawner, "ball_can_roll"))
 
 
 func _flat(path: PackedVector3Array) -> Vector3:
