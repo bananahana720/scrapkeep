@@ -3,7 +3,7 @@ extends SceneTree
 # What dies while it is hidden at the lens is drawn again: its model lives on as a wreck, or in the pool, when the machine
 # no longer lists it or is no longer there. The Sinkhole's own Warden, then a machine of the crowd and a big one whose model
 # hangs on another node.
-# PLANT --plant=lists -> [the Sinkhole's Warden: every part of the wreck is drawn again] (only what the machine still lists
+# PLANT --plant=lists -> [chaser, dead: every part of its model is drawn again]: only what the machine still lists comes back
 # is given back).
 
 const T := preload("res://tests/support/t.gd")

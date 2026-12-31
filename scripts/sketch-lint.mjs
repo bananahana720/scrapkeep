@@ -41,7 +41,7 @@ import { lintLayeredTextures } from "./layered-textures.mjs";
 import { lintGrain, lintLensOrder } from "./near-lens-paint.mjs";
 import { OLD_MAP_RULE, oldMapStarts, rawWordFilters } from "./old-maps.mjs";
 import { namedParkBranches } from "./park-names.mjs";
-import { parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
+import { allStalePlants, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
 import { BINDINGS, lintKeyDefaults } from "./key-defaults.mjs";
 import {
@@ -3543,6 +3543,12 @@ function lintTests(sketch, { skipModelCheck = false, trackedFiles = null } = {})
     }
   }
   if (sketch === "core-loop") {
+    for (const { rel, line, say } of allStalePlants(directory))
+      findings.push(
+        finding("L59", `${relative}/${rel}`, line, `this planted fault is outdated: ${say}`, {
+          unconditional: true,
+        }),
+      );
     for (const file of toolFiles) {
       if (!file.path.endsWith(".gd")) continue;
       const rel = file.path.slice(relative.length + 1);
