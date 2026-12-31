@@ -967,6 +967,12 @@ func _may_stand(spot: Vector3, from: Vector3) -> bool:
 	return true
 
 
+# What a body that comes later is made of is read now, while the ball rolls.
+func read_ahead(kind: String) -> void:
+	if Rogue.ROWS.has(kind):
+		Rogue.read_ahead(kind)
+
+
 func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale: float = 1.0, director_world := 0, rank := {}) -> Node3D:
 	var clear := clear_ground(kind)
 	if not clear.is_empty() and Vector2(at.x - clear["centre"].x, at.z - clear["centre"].z).length() < clear["radius"]:
