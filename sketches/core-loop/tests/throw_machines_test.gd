@@ -91,7 +91,10 @@ func _run() -> void:
 	_player = PlayerBall.new()
 	_world.add_child(_player)
 	_player.setup(Tuning.new(), events, Vector3(0.0, 1.0, -300.0))
-	events.boosted.connect(func(way: Vector3) -> void: _own_boost += way * FeelTuning.live().boost_impulse)
+	@warning_ignore("unsafe_property_access")
+	var kick: float = FeelTuning.live().boost_impulse
+	@warning_ignore("return_value_discarded")
+	events.boosted.connect(func(way: Vector3) -> void: _own_boost += way * kick)
 	_player.source = _source
 	if T.plant_active("--plant-moved"):
 		_rows[1]["at"][1] -= 10.0
@@ -249,8 +252,8 @@ func _shot(speed: float, angle: float, who: String, n: int) -> Array:
 				hit["tick"] = i
 				hits.append(hit)
 				quiet = 0.0
-			var push: Vector3 = hit["velocity"] - v
-			_player.add_velocity(push - hit["velocity"].normalized() * 10.0 if T.plant_active("--plant-weak") else push)
+			var thrown: Vector3 = hit["velocity"]
+			_player.add_velocity(thrown - v - (thrown.normalized() * 10.0 if T.plant_active("--plant-weak") else Vector3.ZERO))
 		elif quiet > _quiet_s or (hits.size() >= 4 and quiet > 0.2):
 			break
 		hands.play(tick, at, v, _player.drive_basis, hits.size(), quiet)
