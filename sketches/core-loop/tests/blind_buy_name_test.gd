@@ -1,5 +1,7 @@
 extends SceneTree
 
+# guards: src/ui/hud.gd _name_blind_buy
+# slow: the real auction, then two ways to buy, each once under a card and once in a fight, and every name stands its whole time
 # Whoever pays for a part unseen is told at the ball which one it was: at once, or as soon as the fight is quiet.
 # A card on the screen does not hold the name back, and finds that come after it do not push it out of the row.
 # A part never seen before has a card of its own, which names it, and an ordinary find still waits for the card that is up.
