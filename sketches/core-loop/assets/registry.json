@@ -49281,6 +49281,1078 @@
    "class": "detail"
   },
   {
+   "id": "part_shape_arc_coil.glb",
+   "path": "res://assets/models/part_shapes/arc_coil.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 3050
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_backwash.glb",
+   "path": "res://assets/models/part_shapes/backwash.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 3050
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_ballast_drum.glb",
+   "path": "res://assets/models/part_shapes/ballast_drum.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_barbed_reel.glb",
+   "path": "res://assets/models/part_shapes/barbed_reel.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_barrage_spring.glb",
+   "path": "res://assets/models/part_shapes/barrage_spring.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 4500
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_basalt_ram.glb",
+   "path": "res://assets/models/part_shapes/basalt_ram.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_beacon_lamp.glb",
+   "path": "res://assets/models/part_shapes/beacon_lamp.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_boomerang_spool.glb",
+   "path": "res://assets/models/part_shapes/boomerang_spool.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_brace_frame.glb",
+   "path": "res://assets/models/part_shapes/brace_frame.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_cache_key.glb",
+   "path": "res://assets/models/part_shapes/cache_key.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_cap_relay.glb",
+   "path": "res://assets/models/part_shapes/cap_relay.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_chain_arc.glb",
+   "path": "res://assets/models/part_shapes/chain_arc.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_cloak_flask.glb",
+   "path": "res://assets/models/part_shapes/cloak_flask.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_cracked_plating.glb",
+   "path": "res://assets/models/part_shapes/cracked_plating.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_cross_split.glb",
+   "path": "res://assets/models/part_shapes/cross_split.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_crush_guard.glb",
+   "path": "res://assets/models/part_shapes/crush_guard.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_deflect_plate.glb",
+   "path": "res://assets/models/part_shapes/deflect_plate.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_domino_wire.glb",
+   "path": "res://assets/models/part_shapes/domino_wire.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_double_feed.glb",
+   "path": "res://assets/models/part_shapes/double_feed.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2800
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_drop_weight.glb",
+   "path": "res://assets/models/part_shapes/drop_weight.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_echo_charge.glb",
+   "path": "res://assets/models/part_shapes/echo_charge.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_echo_locator.glb",
+   "path": "res://assets/models/part_shapes/echo_locator.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_fan_spread.glb",
+   "path": "res://assets/models/part_shapes/fan_spread.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2150
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_fast_hands.glb",
+   "path": "res://assets/models/part_shapes/fast_hands.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_faultline_cap.glb",
+   "path": "res://assets/models/part_shapes/faultline_cap.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_focus_lens.glb",
+   "path": "res://assets/models/part_shapes/focus_lens.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_frost_barb.glb",
+   "path": "res://assets/models/part_shapes/frost_barb.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2950
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_galvanic_rounds.glb",
+   "path": "res://assets/models/part_shapes/galvanic_rounds.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_gatling_heart.glb",
+   "path": "res://assets/models/part_shapes/gatling_heart.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 3900
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_glide_vane.glb",
+   "path": "res://assets/models/part_shapes/glide_vane.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_grapple_coil.glb",
+   "path": "res://assets/models/part_shapes/grapple_coil.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2750
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_grip_tread.glb",
+   "path": "res://assets/models/part_shapes/grip_tread.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 4350
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_hairline_fracture.glb",
+   "path": "res://assets/models/part_shapes/hairline_fracture.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_halo_rig.glb",
+   "path": "res://assets/models/part_shapes/halo_rig.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2100
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_helix_drill.glb",
+   "path": "res://assets/models/part_shapes/helix_drill.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_horizon_optic.glb",
+   "path": "res://assets/models/part_shapes/horizon_optic.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2750
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_hot_rivets.glb",
+   "path": "res://assets/models/part_shapes/hot_rivets.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_impact_driver.glb",
+   "path": "res://assets/models/part_shapes/impact_driver.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2150
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_jet_vent.glb",
+   "path": "res://assets/models/part_shapes/jet_vent.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2450
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_last_word.glb",
+   "path": "res://assets/models/part_shapes/last_word.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_live_line.glb",
+   "path": "res://assets/models/part_shapes/live_line.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2600
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_load_dividend.glb",
+   "path": "res://assets/models/part_shapes/load_dividend.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_long_barrel.glb",
+   "path": "res://assets/models/part_shapes/long_barrel.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_long_leash.glb",
+   "path": "res://assets/models/part_shapes/long_leash.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2250
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_loose_trigger.glb",
+   "path": "res://assets/models/part_shapes/loose_trigger.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_magnet_coil.glb",
+   "path": "res://assets/models/part_shapes/magnet_coil.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 4700
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_magnet_spool.glb",
+   "path": "res://assets/models/part_shapes/magnet_spool.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_orbital_flywheel.glb",
+   "path": "res://assets/models/part_shapes/orbital_flywheel.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2650
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_overcharge_coil.glb",
+   "path": "res://assets/models/part_shapes/overcharge_coil.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_overpressure.glb",
+   "path": "res://assets/models/part_shapes/overpressure.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2250
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_par_chip.glb",
+   "path": "res://assets/models/part_shapes/par_chip.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_pin_setter.glb",
+   "path": "res://assets/models/part_shapes/pin_setter.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_prism_splitter.glb",
+   "path": "res://assets/models/part_shapes/prism_splitter.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_pylon_capacitor.glb",
+   "path": "res://assets/models/part_shapes/pylon_capacitor.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2150
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_quick_spool.glb",
+   "path": "res://assets/models/part_shapes/quick_spool.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2950
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_ram_plow.glb",
+   "path": "res://assets/models/part_shapes/ram_plow.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_re_rack.glb",
+   "path": "res://assets/models/part_shapes/re_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_rime_rounds.glb",
+   "path": "res://assets/models/part_shapes/rime_rounds.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_rivet_plating.glb",
+   "path": "res://assets/models/part_shapes/rivet_plating.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_rivet_seam.glb",
+   "path": "res://assets/models/part_shapes/rivet_seam.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_runner_overclock.glb",
+   "path": "res://assets/models/part_shapes/runner_overclock.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 4400
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_scrap_armor.glb",
+   "path": "res://assets/models/part_shapes/scrap_armor.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_second_bell.glb",
+   "path": "res://assets/models/part_shapes/second_bell.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2500
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_slack_coil.glb",
+   "path": "res://assets/models/part_shapes/slack_coil.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_slag_furnace.glb",
+   "path": "res://assets/models/part_shapes/slag_furnace.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2150
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_slag_pike.glb",
+   "path": "res://assets/models/part_shapes/slag_pike.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_slag_rounds.glb",
+   "path": "res://assets/models/part_shapes/slag_rounds.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_spare_cell.glb",
+   "path": "res://assets/models/part_shapes/spare_cell.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_spare_frame.glb",
+   "path": "res://assets/models/part_shapes/spare_frame.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_spiral_wave.glb",
+   "path": "res://assets/models/part_shapes/spiral_wave.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_spring_shims.glb",
+   "path": "res://assets/models/part_shapes/spring_shims.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_sprint_cell.glb",
+   "path": "res://assets/models/part_shapes/sprint_cell.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_static_burr.glb",
+   "path": "res://assets/models/part_shapes/static_burr.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_storm_capacitor.glb",
+   "path": "res://assets/models/part_shapes/storm_capacitor.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_sunforged_core.glb",
+   "path": "res://assets/models/part_shapes/sunforged_core.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_synergy_lens.glb",
+   "path": "res://assets/models/part_shapes/synergy_lens.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2300
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_ten_pin.glb",
+   "path": "res://assets/models/part_shapes/ten_pin.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   },
+   "exception": {
+    "tris": 2300
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
+  },
+  {
+   "id": "part_shape_thin_pickings.glb",
+   "path": "res://assets/models/part_shapes/thin_pickings.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_tracer_round.glb",
+   "path": "res://assets/models/part_shapes/tracer_round.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_vent_baffle.glb",
+   "path": "res://assets/models/part_shapes/vent_baffle.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
+   "id": "part_shape_winch_pawl.glb",
+   "path": "res://assets/models/part_shapes/winch_pawl.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/build/part_shapes.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts/build.py",
+    "source": "original",
+    "note": "one mesh for the hook, the way to the ball and the ball"
+   }
+  },
+  {
    "id": "pilot_cannon_anim",
    "path": "res://assets/models/pilot_cannon_anim.glb",
    "class": "pilot",
@@ -70888,6 +71960,87 @@
   "part_riveted_shell_tripo",
   "part_runner_overclock_tripo",
   "part_scrap_gravity_tripo",
+  "part_shape_arc_coil.glb",
+  "part_shape_backwash.glb",
+  "part_shape_ballast_drum.glb",
+  "part_shape_barbed_reel.glb",
+  "part_shape_barrage_spring.glb",
+  "part_shape_basalt_ram.glb",
+  "part_shape_beacon_lamp.glb",
+  "part_shape_boomerang_spool.glb",
+  "part_shape_brace_frame.glb",
+  "part_shape_cache_key.glb",
+  "part_shape_cap_relay.glb",
+  "part_shape_chain_arc.glb",
+  "part_shape_cloak_flask.glb",
+  "part_shape_cracked_plating.glb",
+  "part_shape_cross_split.glb",
+  "part_shape_crush_guard.glb",
+  "part_shape_deflect_plate.glb",
+  "part_shape_domino_wire.glb",
+  "part_shape_double_feed.glb",
+  "part_shape_drop_weight.glb",
+  "part_shape_echo_charge.glb",
+  "part_shape_echo_locator.glb",
+  "part_shape_fan_spread.glb",
+  "part_shape_fast_hands.glb",
+  "part_shape_faultline_cap.glb",
+  "part_shape_focus_lens.glb",
+  "part_shape_frost_barb.glb",
+  "part_shape_galvanic_rounds.glb",
+  "part_shape_gatling_heart.glb",
+  "part_shape_glide_vane.glb",
+  "part_shape_grapple_coil.glb",
+  "part_shape_grip_tread.glb",
+  "part_shape_hairline_fracture.glb",
+  "part_shape_halo_rig.glb",
+  "part_shape_helix_drill.glb",
+  "part_shape_horizon_optic.glb",
+  "part_shape_hot_rivets.glb",
+  "part_shape_impact_driver.glb",
+  "part_shape_jet_vent.glb",
+  "part_shape_last_word.glb",
+  "part_shape_live_line.glb",
+  "part_shape_load_dividend.glb",
+  "part_shape_long_barrel.glb",
+  "part_shape_long_leash.glb",
+  "part_shape_loose_trigger.glb",
+  "part_shape_magnet_coil.glb",
+  "part_shape_magnet_spool.glb",
+  "part_shape_orbital_flywheel.glb",
+  "part_shape_overcharge_coil.glb",
+  "part_shape_overpressure.glb",
+  "part_shape_par_chip.glb",
+  "part_shape_pin_setter.glb",
+  "part_shape_prism_splitter.glb",
+  "part_shape_pylon_capacitor.glb",
+  "part_shape_quick_spool.glb",
+  "part_shape_ram_plow.glb",
+  "part_shape_re_rack.glb",
+  "part_shape_rime_rounds.glb",
+  "part_shape_rivet_plating.glb",
+  "part_shape_rivet_seam.glb",
+  "part_shape_runner_overclock.glb",
+  "part_shape_scrap_armor.glb",
+  "part_shape_second_bell.glb",
+  "part_shape_slack_coil.glb",
+  "part_shape_slag_furnace.glb",
+  "part_shape_slag_pike.glb",
+  "part_shape_slag_rounds.glb",
+  "part_shape_spare_cell.glb",
+  "part_shape_spare_frame.glb",
+  "part_shape_spiral_wave.glb",
+  "part_shape_spring_shims.glb",
+  "part_shape_sprint_cell.glb",
+  "part_shape_static_burr.glb",
+  "part_shape_storm_capacitor.glb",
+  "part_shape_sunforged_core.glb",
+  "part_shape_synergy_lens.glb",
+  "part_shape_ten_pin.glb",
+  "part_shape_thin_pickings.glb",
+  "part_shape_tracer_round.glb",
+  "part_shape_vent_baffle.glb",
+  "part_shape_winch_pawl.glb",
   "part_slack_coil_tripo",
   "part_slag_rounds_tripo",
   "part_spare_cell_tripo",

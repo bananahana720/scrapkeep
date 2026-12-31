@@ -1,5 +1,8 @@
 extends SceneTree
+# PLANT --plant-number-first -> [ram_plow says what it does]
+# PLANT --plant-timed-for-all -> [loose_trigger is true for every gun]
 
+const T := preload("res://tests/support/t.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Relics := preload("res://src/build/relics.gd")
 const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
@@ -19,6 +22,9 @@ const Synergies := preload("res://src/build/synergies.gd")
 const BANNED := ["tockpile", " stock", "Stock ", "ebound", "grapple", "scrap mass", "Pure cost", " evolved:", "; ", ": ",
 	"may erupt", "refund", "recharge", "hands back", "give back", "enemies", "foes", "Rope", " mass", "Q becomes"]
 const MAX_CARD_WORDS := 9
+
+# Their deed is not what the line could promise: this one sparks at a wall kick, not at the launch it is bought for.
+const NUMBER_FIRST := ["pylon_capacitor"]
 
 var _failures := 0
 var _checked := 0
@@ -85,6 +91,16 @@ func _hidden_numbers(text: String, line: String) -> Array:
 		else:
 			out.append(n)
 	return out
+
+
+# A part with a deed of its own (a blow of 10 or more, or an easier timing) whose line only names a number that grows.
+func _hides_a_deed(id: String, line: String) -> bool:
+	var deed := Parts.lenticular_mutation(id)
+	var blow := maxf(float(deed.get("damage_base", 0.0)), float(deed.get("damage", 0.0)))
+	if (blow < 10.0 and not deed.has("window_extend")) or id in NUMBER_FIRST or Parts.row(id).has("effect"):
+		return false
+	var last := line.get_slice(" ", line.get_slice_count(" ") - 1).to_lower()
+	return last in ["harder", "faster", "farther", "further", "higher", "wider", "sooner", "health", "boost"]
 
 
 # The generator keeps a row's text whole only up to eight words and no cut mark.
@@ -220,6 +236,15 @@ func _run() -> void:
 		if card_lines.has(card):
 			_report(id + " card unique", false, "\"%s\" is also the line of %s" % [card, card_lines[card]])
 		card_lines[card] = id
+	for id: String in ids:
+		var line: String = Parts.row(id).get("verb", "")
+		if T.plant_active("--plant-number-first") and id == "ram_plow":
+			line = "Hit harder"
+		# Charged guns have no timing to hit: there an easier window turns into a bolt more, and the line must cover both.
+		if Parts.lenticular_mutation(id).has("window_extend"):
+			var said := "Timed shots ease the next" if T.plant_active("--plant-timed-for-all") else line
+			_report(id + " is true for every gun", "a bolt more" in said, "\"%s\"" % said)
+		_report(id + " says what it does", not _hides_a_deed(id, line), "\"%s\", but: %s" % [line, Parts.lenticular_mutation(id).get("text", "")])
 	_report("details", checked_details >= ids.size(), "%d detail lines walked" % checked_details)
 
 	# The hot-wired, burden and relic words.

@@ -41,6 +41,7 @@ const VaneRelay := preload("res://src/presentation/active_fx_relay.gd")
 const PitHoistLook := preload("res://src/combat/pit_hoist_look.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const FirstMeshes := preload("res://src/presentation/first_meshes.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const SalvageCast := preload("res://src/combat/salvage_cast.gd")
@@ -277,6 +278,9 @@ var _first_queue: Array = []
 var _shown: Array[Node3D] = []
 var _scheduled := {}
 var _extra_queue: Array = []
+# What the boss after this park adds, and the meshes that ask the driver for it. The file keeps their materials.
+var _boss_meshes: FirstMeshes
+var _asked_meshes: Array[RID] = []
 var _pending_stage := 0
 var _first_total := 0
 var _preparing := false
@@ -501,6 +505,9 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 	if map_id in Natural.FOAM_PARKS and not _scheduled.has("flood"):
 		_scheduled["flood"] = true
 		_extra_queue.append({"kind": "flood"})
+	if boss != "" and not _scheduled.has("boss_meshes_" + boss):
+		_scheduled["boss_meshes_" + boss] = true
+		_extra_queue.append({"kind": "boss_meshes", "path": FirstMeshes.of_boss(boss)})
 	if needs_vent and extra_glbs.has(VENT_GLB) and not _scheduled.has("extra_vent"):
 		_scheduled["extra_vent"] = true
 		_extra_queue.append({"kind": "vent"})
@@ -671,6 +678,19 @@ func _step_extra(step: Dictionary) -> Node3D:
 			var gp := String(step["path"])
 			if not _held.has(gp) and ResourceLoader.exists(gp):
 				_held[gp] = load(gp)
+			return null
+		"boss_meshes":
+			# What the arena adds is asked for after all that this park needs itself, one kind of mesh at a time.
+			if ResourceLoader.exists(String(step["path"])):
+				_boss_meshes = _held.get(String(step["path"]), null)
+				if _boss_meshes == null:
+					_boss_meshes = load(String(step["path"]))
+				for i in _boss_meshes.surfaces.size():
+					_extra_queue.append({"kind": "boss_mesh", "id": i})
+			return null
+		"boss_mesh":
+			_asked_meshes.append(_boss_meshes.ask(int(step["id"])))
+			_line.ask_again()
 			return null
 		"paint":
 			# Never drawn: standing in the world is enough for the shader to compile, off the frame.
@@ -1187,7 +1207,7 @@ func _prefetch_paths() -> void:
 		if item is String and _request_threaded(item):
 			return
 	for step in _extra_queue:
-		if step.kind in ["glb", "glb_hold", "active", "elite"] and _request_threaded(step.path):
+		if step.kind in ["glb", "glb_hold", "active", "elite", "boss_meshes"] and _request_threaded(step.path):
 			return
 
 
@@ -1266,6 +1286,9 @@ static func warm_mind_shaders() -> void:
 
 func _exit_tree() -> void:
 	settle()
+	for mesh in _asked_meshes:
+		RenderingServer.free_rid(mesh)
+	_asked_meshes.clear()
 
 
 static func settle() -> void:

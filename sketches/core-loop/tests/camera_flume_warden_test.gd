@@ -131,6 +131,8 @@ func _round(speed: float, pitch: float, heading: float) -> void:
 		if T.plant_active("--plant-coat"):
 			for part: MeshInstance3D in pump.housing():
 				View.NearLens.leave_to_itself(part, false)
+	# Half the rounds are ridden shooting: the lens stands beside the ball then.
+	game.player.source.hold = {"fire_held": heading > 0.0}
 	for tick in int(SECONDS * hz):
 		var now: Vector3 = game.player.shown_position()
 		var out := (now - centre).slide(Vector3.UP)

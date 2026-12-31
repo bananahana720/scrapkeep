@@ -275,8 +275,11 @@ static func world_warden_family(world: int) -> String:
 
 ## A death that is its own sight: the machine comes down, so nothing is stamped over it.
 static func is_warden_or_boss(kind: String) -> bool:
-	return String(row(kind).get("role", "")) == "warden" or is_boss_piece(kind) \
-		or Worlds.BOSSES.values().any(func(boss: Dictionary): return String(boss["kind"]) == kind)
+	return String(row(kind).get("role", "")) == "warden" or is_boss_piece(kind) or is_boss(kind)
+
+
+static func is_boss(kind: String) -> bool:
+	return Worlds.BOSSES.values().any(func(boss: Dictionary) -> bool: return String(boss["kind"]) == kind)
 
 
 static func is_boss_piece(kind: String) -> bool:

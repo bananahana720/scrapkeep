@@ -1,7 +1,8 @@
 extends SceneTree
 
 # One start of the engine for scripts/ready.mjs. It does what it is asked for in this order:
-#   --scripts=LIST   every script named in LIST compiles; nothing else is done when one does not
+#   --scripts=LIST   every script named in LIST compiles; nothing else is done when one does not. When the tables of the
+#                    game are among them, each still has the fingerprint that is written down for it
 #   --files=LIST     every scene and resource file named in LIST loads and is whole
 #   --fight=10       that many seconds of fight in the first park
 #   --stages=2,3     these parks of the run stand with the player in them
@@ -11,6 +12,7 @@ extends SceneTree
 const GAME := "res://tests/support/ready_game.gd"
 const FIGHT := "res://tests/support/ready_fight.gd"
 const SCENES := "res://tests/support/ready_scenes.gd"
+const TABLES := "res://src/core/content_registry.gd"
 
 var held: Array = []
 
@@ -21,7 +23,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	print("READY begins")
-	if not _compile(_list("--scripts=")):
+	var asked := _list("--scripts=")
+	if not _compile(asked) or (TABLES in asked and not _fingerprints()):
 		print("READY end, 1 failed")
 		quit(1)
 		return
@@ -73,6 +76,20 @@ func _compile(paths: PackedStringArray) -> bool:
 	print("READY compiled %d of %d" % [paths.size() - failed, paths.size()])
 	print("READY done: scripts")
 	return failed == 0
+
+
+func _fingerprints() -> bool:
+	var tables: GDScript = load(TABLES)
+	var rows: Dictionary = tables.call("snapshot")
+	var written: Dictionary = tables.get("GOLDEN_HASHES")
+	var old := 0
+	for title: String in rows:
+		var now: String = tables.call("digest", rows[title])
+		if now != written.get(title, ""):
+			old += 1
+			print("READY FAIL the rows of %s changed: when that is meant, its fingerprint in GOLDEN_HASHES of src/core/content_registry.gd is now %s" % [title, now])
+	print("READY done: tables")
+	return old == 0
 
 
 func _asked(flag: String) -> bool:
