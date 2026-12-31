@@ -102,6 +102,8 @@ const URGENT_SCALE := 2.0
 const KEY_H := 28.0
 const TRACK_H := 4.0
 const PLATE_PAD := 8.0
+# A key goes round the ball where this picture shows it, so the camera has to be in its place first.
+const AFTER_LENS := 120
 const BALL_OFFSET := Vector2(52.0, -34.0)
 # The visible cage extends past the collider, especially during a bank or a landing.
 const CAGE_RADIUS := Tuning.RADIUS * 1.32
@@ -163,6 +165,7 @@ func setup(game_ref, profile_ref) -> void:
 	profile = profile_ref
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	process_priority = AFTER_LENS
 	for i in MAX_PROMPTS:
 		var label := Node2D.new()
 		label.draw.connect(_draw_hint.bind(label, i))
