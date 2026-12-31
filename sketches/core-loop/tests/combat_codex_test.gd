@@ -1,6 +1,10 @@
 extends SceneTree
 # F6 2026-10-04: magnet_break and the Warden cap stomp are gone with the plating fight.
 
+const TailLoader := preload("res://src/combat/tail_loader.gd")
+const Pourer := preload("res://src/combat/pourer.gd")
+const PowderCar := preload("res://src/combat/powder_car.gd")
+const Toller := preload("res://src/combat/toller.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -282,31 +286,31 @@ func _w9_tricks() -> void:
 
 # The machines that hit their own crew. tests/crew_machine_blows_test.gd plays their whole blows.
 func _crew_machine_tricks(home: Vector3) -> void:
-	var tail: Node3D = _w9_spawn("tail_loader", home + Vector3(14.0, 0.0, 14.0))
-	tail.phase = tail.Phase.WARN
+	var known: Dictionary = _combat.discovered
+	var tail := _w9_spawn("tail_loader", home + Vector3(14.0, 0.0, 14.0)) as TailLoader
+	tail.phase = TailLoader.Phase.WARN
 	tail._heading = -_w9_to(tail).normalized()
 	tail.on_struck("ram", "", {})
-	_report("belt_throw", _combat.discovered.has("belt_throw") and tail.jams == 1, "a ram on a tail loader's open nose (jams %d)" % tail.jams)
-	var pot: Node3D = _w9_spawn("pourer", home + Vector3(-14.0, 0.0, 14.0))
-	pot.phase = pot.Phase.WARN
+	_report("belt_throw", known.has("belt_throw") and tail.jams == 1, "a ram on a tail loader's open nose (jams %d)" % tail.jams)
+	var pot := _w9_spawn("pourer", home + Vector3(-14.0, 0.0, 14.0)) as Pourer
+	pot.phase = Pourer.Phase.WARN
 	pot._heading = -_w9_to(pot).normalized()
 	pot.on_struck("ram", "", {})
-	_report("slag_spill", _combat.discovered.has("slag_spill") and pot.boiled == 1, "a ram from behind on a pourer that tips (boiled %d)" % pot.boiled)
-	var car: Node3D = _w9_spawn("powder_car", home + Vector3(-14.0, 0.0, -14.0))
+	_report("slag_spill", known.has("slag_spill") and pot.boiled == 1, "a ram from behind on a pourer that tips (boiled %d)" % pot.boiled)
+	var car := _w9_spawn("powder_car", home + Vector3(-14.0, 0.0, -14.0)) as PowderCar
 	car._tell_sent(car.global_position)
-	_report("keg_back", _combat.discovered.has("keg_back"), "a keg sent back went off among its crew")
-	var bell: Node3D = _w9_spawn("toller", home + Vector3(30.0, 0.0, 30.0))
-	var mate: Node3D = _w9_spawn("chaser", bell.global_position + Vector3(4.0, 0.0, 0.0))
+	_report("keg_back", known.has("keg_back"), "a keg sent back went off among its crew")
+	var bell := _w9_spawn("toller", home + Vector3(30.0, 0.0, 30.0)) as Toller
+	var mate := _w9_spawn("chaser", bell.global_position + Vector3(4.0, 0.0, 0.0))
 	bell._tips = true
 	bell._warn(_w9_to(bell))
-	bell.phase = bell.Phase.LIVE
+	bell.phase = Toller.Phase.LIVE
 	bell._go_live()
 	for i in 40:
-		bell._live(1.0 / 60.0)
-	_report("bell_tip", _combat.discovered.has("bell_tip") and bell.toppled >= 1, "a rammed bell's ring laid its own crew flat (%d)" % bell.toppled)
-	for node in [tail, pot, car, bell, mate]:
-		if is_instance_valid(node):
-			node.queue_free()
+		var _on := bell._live(1.0 / 60.0)
+	_report("bell_tip", known.has("bell_tip") and bell.toppled >= 1, "a rammed bell's ring laid its own crew flat (%d)" % bell.toppled)
+	for unit: Node3D in [tail, pot, car, bell, mate]:
+		unit.queue_free()
 
 
 func _w9_after_move() -> void:
