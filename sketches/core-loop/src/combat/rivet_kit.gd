@@ -951,7 +951,7 @@ const CUT_LATEST := 27
 var cut_ticks := CUT_TICKS
 # False: also a headless game goes on while a cut is worked out.
 var cuts_wait := true
-var _cuts_due: Array = []
+var cuts_due: Array = []
 var _cuts_dropped: Array = []
 
 
@@ -963,7 +963,7 @@ func full_cut(at: Vector3, dir: Vector3, heft: float) -> int:
 		var cells := _commit_terrain(at, sector["cells"], shadows, sector["hull"])
 		return _land_cut(_sector_shape(sector, cells, shadows), at, heft)
 	var found := _terrain_near(at, sector["cells"])
-	_cuts_due.append({"due": Engine.get_physics_frames() + cut_ticks, "sector": sector, "at": at, "heft": heft,
+	cuts_due.append({"due": Engine.get_physics_frames() + cut_ticks, "sector": sector, "at": at, "heft": heft,
 		"work": CutWork.new(at, sector["cells"], sector["hull"], found),
 		"record": combat.ultimate.current_record() if combat.ultimate != null else {}})
 	return 0
@@ -992,16 +992,16 @@ func _leave_scar(shape: Dictionary) -> void:
 func step_cuts(now := Engine.get_physics_frames()) -> void:
 	if not _cuts_dropped.is_empty():
 		_cuts_dropped = _cuts_dropped.filter(func(work: CutWork) -> bool: return not work.done(false))
-	for job: Dictionary in _cuts_due:
+	for job: Dictionary in cuts_due:
 		var early: CutWork = job["work"]
 		var _handed_out := early.done(false)
 	var wait := cuts_wait and (SimClock.ticks or AppShell.headless())
-	for job: Dictionary in _cuts_due.duplicate():
+	for job: Dictionary in cuts_due.duplicate():
 		if now < int(job["due"]):
 			return
 		var work: CutWork = job["work"]
 		if work.done(wait):
-			_cuts_due.erase(job)
+			cuts_due.erase(job)
 			var shape := _sector_shape(job["sector"], work.lit_cells(), work.shadows)
 			if not job.has("landed"):
 				_count_cut(job, _cut_through(select(shape), job["at"], job["heft"]))
@@ -1011,10 +1011,6 @@ func step_cuts(now := Engine.get_physics_frames()) -> void:
 			var sector: Dictionary = job["sector"]
 			var open := select(_sector_shape(sector, sector["cells"], [])).filter(_in_the_open.bind(job["at"]))
 			_count_cut(job, _cut_through(open, job["at"], job["heft"]))
-
-
-func cuts_under_way() -> int:
-	return _cuts_due.size()
 
 
 func _count_cut(job: Dictionary, hits: int) -> void:
@@ -1027,6 +1023,7 @@ func _count_cut(job: Dictionary, hits: int) -> void:
 func _in_the_open(enemy: Node3D, from: Vector3) -> bool:
 	var space := enemy.get_world_3d().direct_space_state
 	for up: float in [0.0, 0.8]:
+		@warning_ignore("unsafe_method_access")
 		var to := enemy.global_position + Vector3.UP * up * float(combat.enemy_hull(enemy))
 		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Hitscan.WORLD)).is_empty():
 			return true
@@ -1035,11 +1032,11 @@ func _in_the_open(enemy: Node3D, from: Vector3) -> bool:
 
 # Their workers end by themselves; whoever leaves for good waits for them.
 func _drop_cuts(join := false) -> void:
-	for job: Dictionary in _cuts_due:
+	for job: Dictionary in cuts_due:
 		var work: CutWork = job["work"]
 		work.stop()
 		_cuts_dropped.append(work)
-	_cuts_due = []
+	cuts_due = []
 	_cuts_dropped = _cuts_dropped.filter(func(work: CutWork) -> bool: return not work.done(join))
 
 

@@ -9,8 +9,9 @@ func _initialize() -> void:
 	_expected_checks = 8
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
-	_run()
+	_run.call_deferred()
 
 
 @warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument")
@@ -49,21 +50,21 @@ func _run() -> void:
 	var blow := Engine.get_physics_frames()
 	_kit.full_cut(at, Vector3.RIGHT, 1.0)
 	_kit.step_cuts(blow + Kit.CUT_LATEST - 1)
-	_t.check("the game goes on while the workers are late", _kit.cuts_under_way() == 1 and _hits(open).is_empty())
+	_t.check("the game goes on while the workers are late", _kit.cuts_due.size() == 1 and _hits(open).is_empty())
 	_kit.step_cuts(blow + Kit.CUT_LATEST)
 	_t.eq("at the latest tick it lands on who stands in the open", _hits(open).size(), 1)
 	_t.check("not on who stands behind the wall", _hits(hidden).is_empty())
-	_t.check("its scar waits for the workers", _kit.cuts_under_way() == 1 and not _kit.blade.shapes.has("rivet_scar"))
+	_t.check("its scar waits for the workers", _kit.cuts_due.size() == 1 and not _kit.blade.shapes.has("rivet_scar"))
 	for _i: int in held.size():
 		gate.post()
 	for task: int in held:
 		WorkerThreadPool.wait_for_task_completion(task)
 	for _i: int in 300:
-		if _kit.cuts_under_way() == 0:
+		if _kit.cuts_due.is_empty():
 			break
 		await physics_frame
 		_kit.step_cuts(blow + Kit.CUT_LATEST + 1)
-	_t.check("then it is drawn", _kit.cuts_under_way() == 0 and _kit.blade.shapes.has("rivet_scar"))
+	_t.check("then it is drawn", _kit.cuts_due.is_empty() and _kit.blade.shapes.has("rivet_scar"))
 	_t.eq("and hits nobody twice", _hits(open).size(), 1)
 	_t.check("nor whom the wall covers", _hits(hidden).is_empty())
 	_finish()

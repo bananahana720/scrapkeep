@@ -9,13 +9,14 @@ const TerrainFaces := preload("res://src/combat/terrain_faces.gd")
 const WORKERS := 8
 
 var shadows: Array = []
+# For each cell what is lit of it, null until it is known. Empty until the cells are handed out.
+var lit: Array = []
 
 var _origin: Vector3
 var _cells: Array
 var _hull: Array
 var _found: Dictionary
 var _cuts: Array = []
-var _lit: Array = []
 var _task := -1
 var _group := -1
 var _stop := false
@@ -26,7 +27,6 @@ func _init(origin: Vector3, cells: Array, hull: Array, found: Dictionary) -> voi
 	_cells = cells
 	_hull = hull
 	_found = found
-	var _sized := _lit.resize(cells.size())
 	_task = WorkerThreadPool.add_task(_find_shadows, true, "rivet full cut")
 
 
@@ -39,6 +39,7 @@ func done(wait: bool) -> bool:
 		_task = -1
 		if _stop:
 			return true
+		var _sized := lit.resize(_cells.size())
 		# Not urgent: urgent work fills every worker, and the engine's own look at what a picture shows would wait for it.
 		_group = WorkerThreadPool.add_group_task(_shade_one, _cells.size(), WORKERS, false, "rivet full cut")
 	if _group >= 0:
@@ -49,19 +50,11 @@ func done(wait: bool) -> bool:
 	return true
 
 
-func handed_out() -> bool:
-	return _group >= 0
-
-
-func cells_left() -> int:
-	return _lit.count(null)
-
-
 func lit_cells() -> Array:
 	var all: Array = []
 	if not _stop and not _found.has("unreadable"):
-		for lit: Array in _lit:
-			all.append_array(lit)
+		for parts: Array in lit:
+			all.append_array(parts)
 	return all
 
 
@@ -77,7 +70,7 @@ func _find_shadows() -> void:
 
 func _shade_one(index: int) -> void:
 	if _stop:
-		_lit[index] = []
+		lit[index] = []
 		return
 	var cell: Dictionary = _cells[index]
-	_lit[index] = SectorCarver.new().shade_cell(_origin, SectorCarver.cell_cuts(_cuts, cell), [cell])
+	lit[index] = SectorCarver.new().shade_cell(_origin, SectorCarver.cell_cuts(_cuts, cell), [cell])

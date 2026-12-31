@@ -52,13 +52,13 @@ func _run() -> void:
 	var busy := CutWork.new(ORIGIN, cells, hull, {"faces": _rugged(26)})
 	busy.done(false)
 	for _i: int in 400:
-		if busy.handed_out():
+		if not busy.lit.is_empty():
 			break
 		SectorCarver.new().carve(ORIGIN, cells, [], hull, {"faces": ground})
 		busy.done(false)
 	var urgent := WorkerThreadPool.add_group_task(func(_index: int) -> void: pass, 64, -1, true)
 	WorkerThreadPool.wait_for_group_task_completion(urgent)
-	var left := busy.cells_left()
+	var left := busy.lit.count(null)
 	_t.check("urgent work of the engine goes before it", left > 12, "%d of %d cells left" % [left, cells.size()])
 	busy.stop()
 	busy.done(true)
