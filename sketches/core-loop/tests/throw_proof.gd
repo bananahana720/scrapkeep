@@ -1,4 +1,5 @@
 extends "res://tests/graze_test.gd"
+# smoke: solo fixed-fps=60 timeout=180s
 
 # Is the throw of a rammed machine a shot that a player can place? Players of a fixed kind ram a light machine among
 # twenty others and answer. Each picks one machine 8 to 14 m off, up to 70 degrees to the side.
@@ -14,7 +15,8 @@ const HAND_S := 0.04
 const HAND_DEG := 4.0
 const REACT_S := 0.3
 
-var _trials := 24
+# Few by default, so that a run with no words ends well within a minute or two. A number to quote needs --trials=60.
+var _trials := 4
 var _tempo := 172.0
 var _mps := 24.0
 var _source := Hands.Scripted.new()

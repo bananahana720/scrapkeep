@@ -142,8 +142,11 @@ func _wreck_rides(hz: int, mps: float) -> void:
 		rang += 1.0 / hz
 		if not body.is_empty() and is_instance_valid(body[0]):
 			# The toss of the ram is over by then.
-			if rang > 0.8 or body[0].whole_at() == Vector3.INF:
-				off = maxf(off, body[0].whole_at().distance_to(ring.at()))
+			var shown := body[0].get_parent() as Node3D
+			if not shown.is_visible_in_tree():
+				off = INF
+			elif rang > 0.8:
+				off = maxf(off, (shown.get_parent() as Node3D).global_position.distance_to(ring.at()))
 		else:
 			off = INF
 		behind += int(ring.at().z < _game.player.ball_position().z)

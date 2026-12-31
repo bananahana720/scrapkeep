@@ -660,11 +660,6 @@ func _stays_whole() -> bool:
 	return not _split and _hulk.has("whole") and _whole_s < WHOLE_MOST_S
 
 
-# Where the body of a dead machine is while it is in one piece, or INF.
-func whole_at() -> Vector3:
-	return _holder.global_position if _dying and not _split and is_instance_valid(_holder) else Vector3.INF
-
-
 # Catch the artwork in recoil, then release into the split. The body
 # and the damaging hulk keep following their ordinary physics paths.
 func _recoil_time(age: float) -> float:
