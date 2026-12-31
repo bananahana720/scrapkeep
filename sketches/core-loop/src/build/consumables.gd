@@ -188,7 +188,7 @@ const ROWS_W50 := {
 		"price": 80,
 		"duration_s": DUPLICATOR_WINDOW_S,
 		"max_clones": 1,
-		"headline": "12 s clones next pickup, core or cartridge once.",
+		"headline": "For 12 s the next part or core comes twice.",
 	},
 	OVERLOAD_FUSE: {
 		"id": OVERLOAD_FUSE,
@@ -466,6 +466,7 @@ static func _audit_reroll_gates(ctx) -> int:
 	return changed
 
 
+# What the item promises is a part or a core, so rolling over another small item leaves the doubling waiting.
 static func try_clone_pickup(ctx, combat, kind: String, payload, at := Vector3.ZERO) -> Dictionary:
 	if ctx == null or ctx.run == null:
 		return {"cloned": false}
@@ -474,8 +475,6 @@ static func try_clone_pickup(ctx, combat, kind: String, payload, at := Vector3.Z
 		return {"cloned": false}
 	var valid_payload := false
 	match kind:
-		"consumable":
-			valid_payload = is_valid(String(payload))
 		"core":
 			valid_payload = true
 		"part":
@@ -490,10 +489,6 @@ static func try_clone_pickup(ctx, combat, kind: String, payload, at := Vector3.Z
 	if combat != null and combat.has_method("clear_buff"):
 		combat.clear_buff("consumable_duplicator_spool")
 	match kind:
-		"consumable":
-			var cid := String(payload)
-			if not ctx.run.add_consumable(cid) and combat != null and combat.has_method("drop_consumable"):
-				combat.drop_consumable(cid, at + Vector3(3.2, 0.0, 0.0))
 		"core":
 			ctx.run.add_core("duplicator_spool", at)
 		"part":

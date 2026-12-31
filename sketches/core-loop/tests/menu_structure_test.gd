@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/game.gd screen_key
+# guards: src/ui/controls_diagram.gd entries
 
 const Game := preload("res://src/game.gd")
 const Screens := preload("res://src/ui/screens.gd")

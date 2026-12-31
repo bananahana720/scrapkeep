@@ -322,7 +322,7 @@ export function addedByHand(listed, before) {
     names
       .filter((name) => !known.has(name))
       .map((name) => ({
-        rule: "L74",
+        rule: "L75",
         rel,
         line: 1,
         message: `${name} was put on ${UNUSED_LIST}, which may only shrink: take the name out of the game, or say in the line above it why it stays: # quirk: unused: <reason>`,
@@ -337,7 +337,7 @@ export function unusedFindings(found, listed) {
     ...found
       .filter(({ rel, name }) => !listedIn(rel, name))
       .map(({ rel, name, line, why }) => ({
-        rule: "L74",
+        rule: "L75",
         rel,
         line,
         message: `${name}: ${why}. Take it out, or say in the line above why it stays: # quirk: unused: <reason>`,
@@ -349,7 +349,7 @@ export function unusedFindings(found, listed) {
           rule: "BASELINE",
           rel,
           line: 1,
-          message: `L74 ${name} is gone or used again: take it off ${UNUSED_LIST} (npm run sketch:lint -- --sync-baseline)`,
+          message: `L75 ${name} is gone or used again: take it off ${UNUSED_LIST} (npm run sketch:lint -- --sync-baseline)`,
         })),
     ),
   ];

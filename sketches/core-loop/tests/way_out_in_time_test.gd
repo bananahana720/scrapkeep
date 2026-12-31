@@ -1,5 +1,6 @@
 # smoke: solo timeout=3600s fixed-fps=60
 extends SceneTree
+# guards: src/combat/way_out.gd _first _safest _ground_after
 # A rolling ball that obeys the way-out arrow is rarely hit and rarely falls. In the six real parks at 60, 90 and 120 Hz a
 # ball rolls at 10 to 12 m/s near an edge. A mark is laid ahead of it as in play: a ring, or a lane that crosses its line
 # or runs along it, with the blow due soon. The pilot holds the way of the arrow while it shows, and turns against the roll

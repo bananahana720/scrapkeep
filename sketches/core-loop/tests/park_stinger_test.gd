@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/music_engine.gd _run
 
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")

@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/catch_net.gd _rank _look _try _times _makes_room step
 
 # smoke: timeout=600s
 # The net never keeps a ball long: from any fall it is back on a deck after at most two throws and 10 seconds.

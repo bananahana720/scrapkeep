@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/far_land.gd _spread_sea bring_ahead _unpack_ahead
 # smoke: fixed-fps=60 timeout=300s
 # Work of the next park's entry is done while this one is played, and the ball is given back as soon as the new park was drawn.
 # - Every file named for a park is there.
@@ -6,6 +7,8 @@ extends SceneTree
 # - It reads his meshes only under a picture, dresses only who wears a body, and goes on after a lost fight.
 # - The stones and the loose rope of the islands are made once, and the same whoever makes them.
 # - A slow picture does not make the way back to the ball longer, and the picture never opens before the park was drawn.
+# - Before a park of another world the next world's scenery is named too.
+# PLANT --plant-unread-scenery -> [park_flume: the next world's scenery is read while it is played], [park_sinkhole: the next world's scenery is read while it is played]
 # PLANT --plant-no-work -> [park_pit: his body is ready before the ball comes], [park_sinkhole: his body is ready before the ball comes]
 # PLANT --plant-read-in-fight -> [park_pit: his meshes are not read back while the player sees the park]
 # PLANT --plant-long-hold -> [slow pictures do not make it open slower]
@@ -18,6 +21,8 @@ const IslandLash := preload("res://src/combat/island_lash.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const ParkAhead := preload("res://src/presentation/park_ahead.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const T := preload("res://tests/support/t.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 
@@ -87,6 +92,15 @@ func _files() -> void:
 		_t.check("%s: files are named for it" % map_id, not named.is_empty())
 		var gone: Array = named.filter(func(path: String) -> bool: return not ResourceLoader.exists(path))
 		_t.eq("%s: every file named for it is there" % map_id, gone, [])
+	# The next world's scenery is hooked as the last Warden before it wakes. Not named, its script is read in that picture.
+	for stage in range(1, ParkDefs.COUNT):
+		var next: String = Game.SCENERY_PATHS.get(Worlds.scenery_of(ParkDefs.world_of(stage + 1)), "")
+		if next == "" or ParkDefs.world_of(stage) == ParkDefs.world_of(stage + 1):
+			continue
+		var map_id: String = ParkDefs.of(stage)["map"]
+		var ahead: Array = [] if T.plant_active("--plant-unread-scenery") else ParkAssets.paths(map_id)
+		@warning_ignore("return_value_discarded")
+		_t.check("%s: the next world's scenery is read while it is played" % map_id, next in ahead, next)
 
 
 # A hull made of what was read back from the card differs from this one in the last bits of its directions.

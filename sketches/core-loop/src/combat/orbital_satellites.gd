@@ -10,6 +10,7 @@ const ElementField := preload("res://src/build/element_field.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Grip := preload("res://src/movement/grip.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
+const DamageDoor := preload("res://src/combat/damage_door.gd")
 
 const MAX_SATELLITES := 5
 const ORBIT_BASE_RADIUS := 3.1
@@ -1456,15 +1457,16 @@ func _on_harpoon_bit(enemy: Node3D, at: Vector3) -> void:
 	if not _in_play() or not _has_micro("live_line"):
 		return
 	var row := Parts.micro_mutation("live_line")
-	if not _cd_ready("live_line", float(row.get("cooldown_s", 0.50))):
-		return
 	var exclude := [enemy.get_instance_id()] if is_instance_valid(enemy) else []
 	var other := _nearest_enemy(at, float(row.get("reach_m", 7.0)), exclude)
 	if other == null:
-		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
+		# The hook bites whatever holds a line, and only a machine takes the spark itself.
+		if not DamageDoor.takes_blows(enemy):
 			return
 		other = enemy
 		at = ctx.player.ball_position()
+	if not _cd_ready("live_line", float(row.get("cooldown_s", 0.50))):
+		return
 	var dmg := float(row.get("damage_base", 16.0)) * _weapon_damage_scale()
 	_fx_arc(at + Vector3.UP * 0.5, other.global_position + Vector3.UP * 0.5, Palette.ARC)
 	_deal_proc(other, dmg, other.global_position - at, 3.0)

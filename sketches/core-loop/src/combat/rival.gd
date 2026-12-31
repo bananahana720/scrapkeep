@@ -10,6 +10,7 @@ signal beaten_off(at: Vector3, scrap: int)
 
 const Ground := preload("res://src/combat/rival_ground.gd")
 const Scrap := preload("res://src/combat/rival_scrap.gd")
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 
 const LEAVE_AT := 0.5
 const SLIDE_TOP_MPS := 25.0
@@ -26,6 +27,8 @@ const LOST_S := 1.5
 
 const GOOD_RAM := 14.0
 const RAM_APART_S := 0.4
+# So long after a ram the player is still at it, wherever the two have rolled.
+const AT_IT_S := 6.0
 const RUSH_FADE := 120.0
 const SHARE_SHUT := 0.7
 const SHARE_OPEN := 1.4
@@ -215,6 +218,15 @@ func _rammed_well() -> void:
 	pass
 
 
+# A piece in the paint it flies in. On the machine it wears another one.
+static func torn_view() -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = _box_mesh(Vector3.ONE)
+	view.material_override = _dress_painted(Palette.solid(Palette.RUST), 1.6)
+	LoosePaint.wear_view(view, 1.0)
+	return view
+
+
 # A piece that comes off: the one nearest to where the ball hit.
 func tear_off(way: Vector3) -> void:
 	var best: MeshInstance3D = null
@@ -341,6 +353,10 @@ func pays() -> int:
 	if leaving and fight_left() > 0.0:
 		return 0
 	return ceili(scrap_value * (1.0 - LEAVE_AT)) if meeting == 1 else scrap_value
+
+
+func at_grips() -> bool:
+	return _since_ram < AT_IT_S
 
 
 # It has had enough, or something bigger begins: it leaves.

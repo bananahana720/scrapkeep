@@ -125,9 +125,6 @@
   "src/presentation/world_fx/world_fx.gd": [
     "live_ceiling"
   ],
-  "src/ui/edge_markers.gd": [
-    "is_participatory"
-  ],
   "src/ui/hud.gd": [
     "WALLET_GAP",
     "arena_phases",

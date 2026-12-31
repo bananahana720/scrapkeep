@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
 extends "res://tests/support/stay_event_rig.gd"
+# guards: src/world/stay_place.gd _physics_process
 
 # A place to stay that owns an event (src/world/stay_place.gd), played at 60, 90 and 120 Hz. The first hit starts the
 # event and each later one gives it its whole warning again; it starts on the first bar of the music after that, and what

@@ -72,12 +72,33 @@ export function screenSlopes(source) {
   return [...new Set(out)];
 }
 
+export function zeroDepths(source) {
+  const code = blank(source);
+  const out = [...code.matchAll(/\bPOSITION\.z\s*=\s*0(?:\.0*)?\s*[;*]/g)].map((m) => m.index);
+  for (const match of code.matchAll(/\bPOSITION\s*=\s*vec4\s*\(/g)) {
+    let args = argument(code, match.index + match[0].length);
+    for (let was; was !== args;) [was, args] = [args, args.replace(/\([^()]*\)/g, "")];
+    const parts = args.split(",");
+    if (parts.length > 2 && /^\s*0(?:\.0*)?\s*$/.test(parts.at(-2))) out.push(match.index);
+  }
+  return out.sort((a, b) => a - b).map((at) => lineAt(code, at));
+}
+
 export function lintShaderText(rels, read) {
   return rels
-    .filter((rel) => /\.gdshader(?:inc)?$/.test(rel))
+    .filter((rel) => /\.(?:gd|gdshader|gdshaderinc)$/.test(rel))
     .flatMap((rel) => {
       const text = read(rel);
+      const depths = zeroDepths(text).map((line) => ({
+        rule: "L74",
+        rel,
+        line,
+        message:
+          "clip depth 0.0 is the far end in Vulkan but right before the lens in OpenGL, so a player sees it cover the world. Write CLIP_SPACE_FAR * w",
+      }));
+      if (rel.endsWith(".gd")) return depths;
       return [
+        ...depths,
         ...unevenCorners(text).map((line) => ({
           rule: "L42",
           rel,

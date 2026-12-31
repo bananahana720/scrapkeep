@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/world/interact.gd _on_stage_cleared
+# guards: src/ui/hud.gd _sync_glyphs
+# guards: src/build/called_shot.gd call_shot
 
 const Tuning := preload("res://src/movement/tuning.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")

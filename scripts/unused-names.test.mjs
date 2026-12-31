@@ -73,11 +73,11 @@ test("a new name is red, a listed one is not, and the list only shrinks", () => 
   const listed = { "src/a.gd": ["old"] };
   assert.deepEqual(unusedFindings(now, listed), []);
   const [red, ...more] = unusedFindings([...now, fresh], listed);
-  assert.deepEqual([red.rule, red.line, more], ["L74", 9, []]);
+  assert.deepEqual([red.rule, red.line, more], ["L75", 9, []]);
   assert.match(red.message, /^fresh: nothing uses it/);
   assert.deepEqual(
     unusedFindings([fresh], listed).map((item) => item.rule),
-    ["L74", "BASELINE"],
+    ["L75", "BASELINE"],
   );
   assert.deepEqual(shrunkList([...now, fresh], listed), listed);
   assert.deepEqual(shrunkList([fresh], listed), {});
@@ -128,7 +128,7 @@ test("a name the trunk's list does not hold is red; one that moved with its file
   const before = { "src/a.gd": ["old", "gone"] };
   assert.deepEqual(addedByHand({ "src/b.gd": ["old"] }, before), []);
   const [red] = addedByHand({ "src/a.gd": ["old", "sneaked"] }, before);
-  assert.deepEqual([red.rule, red.message.split(" ")[0]], ["L74", "sneaked"]);
+  assert.deepEqual([red.rule, red.message.split(" ")[0]], ["L75", "sneaked"]);
 });
 
 test("a script that asks itself for a name it works out keeps its own", () => {

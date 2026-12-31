@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/throw_line.gd faults rows_of _physics_process
 # smoke: fixed-fps=120 timeout=360s (every wait is counted in physics ticks; the shares run at 60, 90 and 120 Hz)
 # The real PlayerBall against the Pit's throwing machines on a flat floor, played by the stand-ins of throw_player.gd.
 # (a) from the foot of the road over 15 entry angles: everybody gets two hits, and the whole line goes to the one who plays:

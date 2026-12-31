@@ -1,4 +1,9 @@
 extends SceneTree
+# guards: src/presentation/active_fx.gd _contact
+# guards: src/combat/enemy.gd _paint_flash _too_big_to_repaint
+# guards: src/presentation/dull_hit.gd _on_deflected
+# guards: src/combat/struck_cream.gd paint
+# guards: src/presentation/player_fx.gd _on_struck
 
 # A blow that costs a machine nothing is shown none of what says a blow counted: no light, no mark of its own, no comic
 # frame and no vanes leaping to it, whether they go up as the blow is judged or after it. The same machine shows them

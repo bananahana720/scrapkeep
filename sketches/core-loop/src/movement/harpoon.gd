@@ -1,6 +1,8 @@
 extends RefCounted
 
 const Augments := preload("res://src/movement/augments.gd")
+const AugmentKit := preload("res://src/movement/augment_kit.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 
 
@@ -10,6 +12,13 @@ const STICKY := 1.2
 const HELD_REACH := 1.05
 # How old the last picture may be for the press to take the target it showed.
 const SHOWN_S := 0.1
+# The aim slips off the target the player saw: for so long, and while the look is still this near to it, in degrees, a press
+# takes it all the same. The hook's key stands on it exactly as long (key_glyphs.gd).
+const SLIP_S := 0.15
+const SLIP_DEG := 12.0
+# The press comes a step or two after the picture with the key, so it is taken this much longer and further off.
+const PRESS_LATE_S := 0.05
+const PRESS_LATE_DEG := 6.0
 # An empty throw takes only what comes into reach this near to the line it was thrown along, in degrees, and a marked
 # place only where it was marked.
 const EMPTY_OFF_DEG := 8.0
@@ -154,6 +163,33 @@ static func shown(kit, tuning, space: PhysicsDirectSpaceState3D, ball: Vector3) 
 	if int(kit.aim.get("state", Augments.AIM_NONE)) != Augments.AIM_NONE and kit.aim.get("body") == aim.get("body") \
 			and kit.aim.has("hook_point") == aim.has("hook_point"):
 		return {}
+	return _still_taken(aim, kit, tuning, space, ball)
+
+
+# The target the player saw just before the aim slipped off it, while a press still takes it. Otherwise nothing.
+# `pressed`: this is that press, and not the question whether the key stands there.
+static func slipped(kit: AugmentKit, tuning: Tuning, space: PhysicsDirectSpaceState3D, ball: Vector3, pressed: bool) -> Dictionary:
+	var longest := SLIP_S + (PRESS_LATE_S if pressed else 0.0)
+	var widest := deg_to_rad(SLIP_DEG + (PRESS_LATE_DEG if pressed else 0.0))
+	if int(kit.aim.get("state", Augments.AIM_NONE)) != Augments.AIM_NONE or kit.seen_aim.is_empty() \
+			or Engine.get_physics_frames() - kit.seen_tick > longest * Engine.physics_ticks_per_second:
+		return {}
+	var aim := _still_taken(kit.seen_aim, kit, tuning, space, ball)
+	if aim.is_empty():
+		return {}
+	var at: Vector3 = aim["point"]
+	if kit.look.angle_to(at - kit.look_from) > widest:
+		return {}
+	# A place on the world has to be there still, and not only the way to it be free.
+	return aim if aim.has("body") or _stands(space, ball, at) else {}
+
+
+static func _stands(space: PhysicsDirectSpaceState3D, ball: Vector3, at: Vector3) -> bool:
+	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, at + ball.direction_to(at) * 0.65, Augments.WORLD_MASK)).is_empty()
+
+
+# `aim` as it is now, or nothing if the hook could not take it any more.
+static func _still_taken(aim: Dictionary, kit: AugmentKit, tuning: Tuning, space: PhysicsDirectSpaceState3D, ball: Vector3) -> Dictionary:
 	aim = aim.duplicate()
 	var reach: float = tuning.f("rope_range")
 	if aim.has("body"):

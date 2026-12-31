@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60
 extends SceneTree
+# guards: src/presentation/flourish_player.gd _sync_layer _slot_free _start
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
