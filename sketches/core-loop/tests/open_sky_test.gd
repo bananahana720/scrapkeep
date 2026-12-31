@@ -416,6 +416,9 @@ func _lets_go() -> void:
 	wall.collision_layer = Augments.WORLD_MASK
 	wall.position = from.lerp(line["to"], 0.6)
 	_g.world.add_child(wall)
+	# A cable that was let go of on purpose leaves the ball alone for a second.
+	for i in ceili(1.2 * _hz):
+		await physics_frame
 	_start(from + Vector3(0.0, 0.0, -4.0), Vector3(0.0, 0.0, 20.0))
 	var held := 0.0
 	var rode := false
@@ -424,7 +427,7 @@ func _lets_go() -> void:
 		rode = rode or _g.world.ride != null
 		held += float(_g.world.ride != null and _speed().z > 0.0 and _ball().z > wall.position.z - 4.0) / _hz
 	wall.free()
-	_t.check("a blocked tram lets go of the ball", rode and held < 0.6, "held %.2f s against the wall" % held)
+	_t.check("a blocked tram lets go of the ball", rode and held < 0.6, "rode %s, held %.2f s against the wall" % [rode, held])
 
 
 func _loses_the_fallen() -> void:

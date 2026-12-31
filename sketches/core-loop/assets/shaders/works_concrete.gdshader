@@ -209,4 +209,7 @@ void fragment() {
 	EMISSION += col * hall_firelight(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	EMISSION += hall_mirror(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz,
 		(INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz, ROUGHNESS);
+	vec4 walls = vec4(hall_ambient, hall_dim(spot));
+	RADIANCE = walls;
+	IRRADIANCE = walls;
 }

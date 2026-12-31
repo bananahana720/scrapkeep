@@ -15,6 +15,17 @@ uniform vec4 hall_fires[4];
 uniform vec3 hall_fire_ways[4];
 uniform vec3 hall_fire : source_color = vec3(1.0, 0.46, 0.16);
 
+// What the walls throw back at each other, in place of the open sky (src/presentation/hall_light.gd).
+uniform vec3 hall_ambient : source_color = vec3(0.40, 0.36, 0.31);
+
+// How much of the sky's light the room keeps out: none at its walls, all from 1.5 m inside them on.
+float hall_dim(vec3 at) {
+	vec3 half_size = (hall_high - hall_low) * 0.5 - vec3(0.0, 1.4, 0.0);
+	vec3 deep = clamp((half_size - abs(at - (hall_low + hall_high) * 0.5)) / 1.5, 0.0, 1.0);
+	float all = deep.x * deep.y * deep.z;
+	return all * all;
+}
+
 // How much of the day a face gets: little when it looks into the room from its rim, as the back of a door does.
 float hall_shade(vec3 at, vec3 normal) {
 	if (any(lessThan(at, hall_low - 2.0)) || any(greaterThan(at, hall_high + 2.0)) || at.y > hall_high.y - 1.6) {
