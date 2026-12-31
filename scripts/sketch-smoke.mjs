@@ -81,7 +81,7 @@ const MAX_FIXED_FPS = 1000;
 export const MARKER_LINES = 5;
 
 const TIMEOUT_MARKER = /^#\s*smoke:.*\btimeout=(\d+)s\b/;
-const MAX_TIMEOUT_MS = 360_000;
+const MAX_TIMEOUT_MS = 3_600_000;
 const MAX_BOT_TIMEOUT_MS = 2_400_000;
 const BOT_TIMEOUT_MS = 1_200_000;
 const LONG_MIN_MS = 600_000;
@@ -131,20 +131,21 @@ export function timeScale(env = process.env) {
   return scale;
 }
 
+export function askedTimeoutMs(source) {
+  for (const line of source.split("\n", MARKER_LINES)) {
+    const match = TIMEOUT_MARKER.exec(line.replace(/\r$/, ""));
+    if (match) return Number(match[1]) * 1000;
+  }
+  return 0;
+}
+
 // quirk: macrun sets SMOKE_LONG_LIMITS, because a healthy test on a busy Mac outlasts the limits below and then has no verdict.
 export function testTimeoutMs(source, scale = 1, timedMs, env = process.env) {
   const bots = isBot(source);
   let limit = bots ? BOT_TIMEOUT_MS : TIMEOUT_MS;
-  for (const line of source.split("\n", MARKER_LINES)) {
-    const match = TIMEOUT_MARKER.exec(line.replace(/\r$/, ""));
-    if (match) {
-      limit = Math.min(
-        bots ? MAX_BOT_TIMEOUT_MS : MAX_TIMEOUT_MS,
-        Math.max(TIMEOUT_MS, Number(match[1]) * 1000),
-      );
-      break;
-    }
-  }
+  const asked = askedTimeoutMs(source);
+  if (asked)
+    limit = Math.min(bots ? MAX_BOT_TIMEOUT_MS : MAX_TIMEOUT_MS, Math.max(TIMEOUT_MS, asked));
   const own = Math.round(limit * scale);
   if (env.SMOKE_LONG_LIMITS !== "1") return own;
   const long = Number.isFinite(timedMs)
@@ -220,6 +221,9 @@ export function smokeBatchSize(env = process.env) {
   return size;
 }
 
+// quirk: a shared start lasts as long as its longest limit, so beside a long test a hung short one would hold it as long.
+const SHARED_LIMIT_MS = 360_000;
+
 export function batchable(source) {
   const firstCode =
     source
@@ -230,7 +234,8 @@ export function batchable(source) {
     /^extends SceneTree$/.test(firstCode) &&
     !isSolo(source) &&
     !BATCH_SOLO.test(source) &&
-    !plantedScriptErrors(source)
+    !plantedScriptErrors(source) &&
+    askedTimeoutMs(source) <= SHARED_LIMIT_MS
   );
 }
 

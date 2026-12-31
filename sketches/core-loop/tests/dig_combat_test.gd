@@ -13,6 +13,7 @@ const Dispatcher := preload("res://src/combat/dispatcher.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AllyHuskLook := preload("res://src/presentation/ally_husk_look.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const RigidBall := preload("res://src/movement/rigid_ball.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const WakingFloors := preload("res://src/boss/waking_floors.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
@@ -63,9 +64,9 @@ func _settle(node: CharacterBody3D, max_frames := 90) -> void:
 
 
 func _set_player(pos: Vector3, vel: Vector3, grounded := true, carving := false, tier := SpeedTier.CRUISE) -> void:
-	var body: RigidBody3D = _game.player.body()
+	var body: RigidBall = _game.player.body()
 	body.global_position = pos
-	body.linear_velocity = vel
+	body.set_live_velocity(vel)
 	_game.player.state.velocity = vel
 	_game.player.state.grounded = grounded
 	_game.player.state.carving = carving

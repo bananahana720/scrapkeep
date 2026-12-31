@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { isMainThread, parentPort, workerData } from "node:worker_threads";
 import { VIRTUALS } from "./dead-code-check.mjs";
-import { REPO_ROOT } from "./lib/cli.mjs";
+import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { gitOptional } from "./lib/git.mjs";
 import { walkFiles } from "./lib/fs-walk.mjs";
 
@@ -403,8 +403,22 @@ export const unusedPart = (root, sketchDir) => ({
   trunkList: listBefore(root),
 });
 
+export const partFindings = ({ unused, trunkList }, listed) => [
+  ...unusedFindings(unused, listed),
+  ...(trunkList ? addedByHand(listed, trunkList) : []),
+];
+
 if (!isMainThread && workerData?.lintPart === "unused") {
   const part = unusedPart(REPO_ROOT, path.join(REPO_ROOT, "sketches", workerData.sketch));
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Node worker_threads MessagePort, not window.postMessage
   parentPort.postMessage(part);
+} else if (isMain(import.meta.url)) {
+  const sketch = "sketches/core-loop";
+  const root = path.resolve(process.argv[2] ?? REPO_ROOT);
+  const part = unusedPart(root, path.join(root, sketch));
+  const found = partFindings(part, readUnusedList(root));
+  for (const { rule, rel, line, message } of found)
+    console.log(`${rule} ${sketch}/${rel}:${line} ${message}`);
+  console.log(`unused-names ${found.length ? "fail" : "pass"}: ${found.length} findings`);
+  process.exitCode = found.length ? 1 : 0;
 }
