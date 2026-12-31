@@ -1,5 +1,6 @@
 extends SceneTree
 
+# slow: in the real game a place opens after the ball has stayed 12 s, then twenty seconds of the packs in it and thirty of machines outside
 # PLANT --plant-open -> [90 Hz: whoever walks in stops at the edge]
 # PLANT --plant-through-walls -> [90 Hz: nobody is moved through a wall]
 # PLANT --plant-all -> [90 Hz: a Warden and a boss's pieces go where they like]
@@ -7,6 +8,8 @@ extends SceneTree
 # PLANT --plant-safe -> [machines outside reach whoever stays in there]
 # PLANT --plant-no-door -> [90 Hz: from behind they find the door once it is open]
 # PLANT --plant-crowd -> [90 Hz: two are in and the others wait beside the door]
+# PLANT --plant-lunges-in -> [90 Hz: a lunge through the door is stopped at the wall]
+# PLANT --plant-digs-in -> [never more than two are in]
 # PLANT --plant-shut-in -> [the ball always has a way out one and a half times as wide as it is]
 # PLANT --plant-lost -> [behind the wall they come round and in at the door, and strike]
 
@@ -15,6 +18,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const KeepOut := preload("res://src/world/keep_out.gd")
+const PitJaw := preload("res://src/combat/pit_jaw.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
@@ -48,6 +52,15 @@ var _stuck_by := ""
 class Unit:
 	extends CharacterBody3D
 	var kind := "chaser"
+
+
+# In the middle of a lunge at the ball: it hears nothing and stops for nobody.
+class Lunger:
+	extends CharacterBody3D
+	var kind := "chaser"
+
+	func rally_to(_spot: Vector3, _seconds: float) -> bool:
+		return false
 
 
 # Runs at the ball as a chaser does, stopped by a round wall with a door in it, unless it is told where to go.
@@ -219,6 +232,19 @@ func _door(rate: int) -> void:
 	var _r3 := t.check("%d Hz: from behind they find the door once it is open" % rate, led >= 2, "%d in" % led)
 	var _r4 := t.check("%d Hz: two are in and the others wait beside the door" % rate, led == 2 and beside == runners.size() - 2, "%d in, %d beside" % [led, beside])
 	var _r5 := t.check("%d Hz: what stands on its post stays there" % rate, not post.told.is_finite())
+	var lunger := Lunger.new()
+	root.add_child(lunger)
+	lunger.add_to_group("enemy")
+	lunger.global_position = MIDDLE + Vector3(0, 0, -WALL_M - KeepOut.AT_WALL_M)
+	var speed := Vector3(0, 0, 32.0)
+	lunger.velocity = Vector3.ZERO if T.plant_active("--plant-lunges-in") else speed
+	var deepest := INF
+	for i in roundi(0.5 * rate):
+		keeper._physics_process(1.0 / rate)
+		lunger.global_position += speed / rate
+		deepest = minf(deepest, MIDDLE.distance_to(lunger.global_position))
+	var _r7 := t.check("%d Hz: a lunge through the door is stopped at the wall" % rate, deepest >= WALL_M, "%.2f m from the middle" % deepest)
+	lunger.free()
 	# Out of the door again, nobody is sent into an empty place.
 	hand.at = Vector3(10, 0, 60)
 	runners[0].global_position = MIDDLE + Vector3(0, 0, 14)
@@ -287,6 +313,10 @@ func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 	var combat: Combat = game.combat
 	for i in 4:
 		pack.append(combat.spawn_enemy("chaser", foot + Vector3(-6.0 + 4.0 * i, 0.5, 20.0)))
+	# It digs its way under whoever stands still.
+	var jaw: Node3D = combat.spawn_enemy("pit_jaw", foot + Vector3(-15.0, 0.5, 0.0))
+	if T.plant_active("--plant-digs-in"):
+		keeper.remove_from_group(PitJaw.KEEPS_OFF)
 	var struck := [0]
 	var count := func(_a: Variant = null, _b: Variant = null) -> void: struck[0] += 1
 	var events: GameEvents = game.events
@@ -314,7 +344,7 @@ func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 		"%d of %d looks without one %s, %d with a straight one" % [_stuck, _looked, _stuck_by, _straight])
 	events.player_blow.disconnect(count)
 	events.near_miss.disconnect(count)
-	for unit in pack:
+	for unit: Node3D in pack + [jaw]:
 		if is_instance_valid(unit):
 			unit.queue_free()
 
