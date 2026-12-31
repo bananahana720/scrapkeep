@@ -178,7 +178,7 @@ func _nearby(space: PhysicsDirectSpaceState3D, i: int, speed: float, there: floa
 	var way := Vector3.BACK.rotated(Vector3.UP, TAU * (i % SIDES) / SIDES)
 	var beside := way.cross(Vector3.UP)
 	for more: float in [-0.05, 0.05]:
-		three.append(await _pass(way, beside * (_edge(space, way, beside) - OVERLAPS[i / SIDES] - more), speed))
+		three.append(await _pass(way, beside * (_edge(space, way, beside) - OVERLAPS[floori(float(i) / SIDES)] - more), speed))
 	three.sort()
 	return three[1]
 
@@ -200,7 +200,8 @@ func _edge(space: PhysicsDirectSpaceState3D, way: Vector3, beside: Vector3) -> f
 	query.shape.radius = Tuning.RADIUS
 	query.motion = way * FROM_M * 2.0
 	# The ball of the roll before lies beside the post, on the way of the next one.
-	query.exclude = [_player.body().get_rid()]
+	var own: CollisionObject3D = (_player as PlayerBall).body()
+	query.exclude = [own.get_rid()]
 	var hits := 0.0
 	var clear := 7.0
 	while clear - hits > 0.01:

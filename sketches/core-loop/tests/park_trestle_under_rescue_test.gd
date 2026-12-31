@@ -7,6 +7,7 @@ extends SceneTree
 # This boots the real flume stage on the park table and lets the real spans fall.
 
 const T := preload("res://tests/support/t.gd")
+const TroughRide := preload("res://src/world/trough_ride.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -28,6 +29,7 @@ var t := T.new("park_trestle_under_rescue_test")
 var game
 # How far behind the ball, along the trough, each span ended when it came down.
 var _behind := {}
+var _ride: TroughRide
 
 
 func _initialize() -> void:
@@ -48,6 +50,7 @@ func _run() -> void:
 	# Quiet from here on. Set before the stage is entered it would also leave out the ride.
 	game.ctx.calm = true
 	var course = game.world.activities.site("surge_run").course
+	_ride = course.model
 	while not course.ready_to_ride():
 		await physics_frame
 	var line = course.trough.line
@@ -65,9 +68,9 @@ func _run() -> void:
 	var spans: Array[Vector2] = course.trough.spans
 	t.check("while the ball lies in the hollow its ride goes on", site.surge_live)
 	t.eq("the spans behind it are down and none over it or ahead of it", range(fallen.size()).filter(func(i: int) -> bool: return fallen[i] == 1), range(DOWN_BEHIND))
-	t.check("each of them ended clear behind the ball when it came down", _behind.size() == DOWN_BEHIND and _behind.values().min() >= course.model.SPAN_CLEAR_M, str(_behind))
+	var _clear := t.check("each of them ended clear behind the ball when it came down", _behind.size() == DOWN_BEHIND and _behind.values().min() >= course.model.SPAN_CLEAR_M, str(_behind))
 	var passed := range(DOWN_BEHIND, spans.size()).filter(func(i: int) -> bool: return course.model.trough_front > spans[i].y + course.model.SPAN_LAG_M).size()
-	t.check("though the water has run past others that stand", passed >= PASSED_STANDING, "%d" % passed)
+	var _ran := t.check("though the water has run past others that stand", passed >= PASSED_STANDING, "%d" % passed)
 	var away: Vector3 = line.at(SPOT_M) + line.side(SPOT_M) * AWAY_M
 	away.y = game.ctx.terrain.floor_height(away.x, away.z) + Tuning.RADIUS + 0.2
 	var beside: float = absf(course.trough.ground_line.locate(away).y)
@@ -112,7 +115,6 @@ func _rests(at: Vector3, seconds: float, where: String) -> void:
 
 
 func _note_fallen(ball: Vector3) -> void:
-	var course = game.world.activities.site("surge_run").course
-	for i: int in course.trough.spans.size():
-		if course.model.fallen[i] == 1 and not _behind.has(i):
-			_behind[i] = snappedf(course.trough.line.locate(ball).x - course.trough.spans[i].y, 0.1)
+	for i in _ride.fallen.size():
+		if _ride.fallen[i] == 1 and not _behind.has(i):
+			_behind[i] = snappedf(_ride.trough.line.locate(ball).x - _ride.trough.spans[i].y, 0.1)

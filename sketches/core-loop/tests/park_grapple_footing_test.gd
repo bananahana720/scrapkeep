@@ -78,7 +78,8 @@ func _run() -> void:
 	for id: String in STANDS:
 		var stand: Array = STANDS[id]
 		var row: Dictionary = STAND_ROW.merged({"id": id, "at": stand.slice(0, 2), "yaw_deg": stand[2]})
-		ParkRecipes.place_row(row, stage, func(x: float, z: float) -> float: return terrain.height(x, z))
+		var stood := ParkRecipes.place_row(row, stage, func(x: float, z: float) -> float: return _floor(ground, Vector3(x, 0.0, z)))
+		print("%s stands at %s" % [id, stood.position])
 		rows[id] = row
 	await physics_frame
 	await physics_frame

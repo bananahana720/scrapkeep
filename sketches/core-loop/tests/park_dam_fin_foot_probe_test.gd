@@ -25,6 +25,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -86,8 +87,10 @@ func _run() -> void:
 
 # On top of what is solid there: the rock's foot has grown over the baked ground.
 func _on_ground(at: Vector3) -> Vector3:
-	var space: PhysicsDirectSpaceState3D = game.player.get_world_3d().direct_space_state
-	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 5.0, at + Vector3.DOWN * 5.0, 0xFFFFFFFF, [game.player.body().get_rid()])
+	var player: PlayerBall = game.player
+	var own: CollisionObject3D = player.body()
+	var space := own.get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 5.0, at + Vector3.DOWN * 5.0, 0xFFFFFFFF, [own.get_rid()])
 	return space.intersect_ray(ray)["position"] + Vector3.UP * (Tuning.RADIUS + 0.1)
 
 
