@@ -2,6 +2,8 @@ extends SceneTree
 # What a picture of an empty park costs, part by part. The ball stands, nobody comes. One part after another is taken out
 # of the picture and put back, and the picture without it is held against the full ones just before and after it.
 # godot --path . --script tools/picture_cost.gd -- --stage=1 --out=/abs/file.json [--take=90] [--full-only]
+# --watch=60 takes nothing out: it says every two seconds what the picture costs, from the first one of the park on.
+# --cap=90 holds the pictures to that many a second, as in play; "drawing" then holds the wait too.
 # "tick" is one step of the game, "rest" the picture without its steps. Only drawn numbers count. Give it a save folder of its own.
 
 const Game := preload("res://src/game.gd")
@@ -18,6 +20,8 @@ var _game: Game
 var _stage := 1
 var _out := ""
 var _full_only := false
+var _watch_s := 0.0
+var _cap := 0
 var _take := 90
 var _tick_at := 0
 var _picture_at := 0
@@ -44,6 +48,8 @@ func _initialize() -> void:
 			"--out": _out = value
 			"--take": _take = maxi(3, int(value))
 			"--full-only": _full_only = true
+			"--watch": _watch_s = float(value)
+			"--cap": _cap = int(value)
 			_:
 				printerr("picture_cost: unknown switch " + arg)
 				quit(2)
@@ -51,7 +57,7 @@ func _initialize() -> void:
 	if DisplayServer.get_name() != "headless":
 		root.size = Vector2i(1920, 1080)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
+	Engine.max_fps = _cap
 	OS.low_processor_usage_mode_sleep_usec = 0
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	physics_frame.connect(func() -> void:
@@ -104,6 +110,10 @@ func _measure() -> Dictionary:
 	_rows = {}
 	for _i in _take:
 		await process_frame
+	return _middles()
+
+
+func _middles() -> Dictionary:
 	var out := {}
 	for key: String in _rows:
 		var values: Array = _rows[key]
@@ -128,6 +138,9 @@ func _run() -> void:
 	if _stage > 1:
 		_game.flow.enter_stage(_stage, Vector3.ZERO, false)
 	_game.world.director.paused = true
+	if _watch_s > 0.0:
+		await _watch()
+		return
 	for _i in SETTLE_TICKS:
 		await physics_frame
 	for enemy in get_nodes_in_group("enemy"):
@@ -151,10 +164,32 @@ func _run() -> void:
 		report.append({"part": part[0], "saves": less, "without": row})
 		before = after
 	_say("full picture at the end", before)
+	_write(report)
+	_game.free()
+	quit(0)
+
+
+func _write(report: Array) -> void:
 	if _out != "":
 		var file := FileAccess.open(_out, FileAccess.WRITE)
-		file.store_string(JSON.stringify({"stage": _stage, "drawn": DisplayServer.get_name() != "headless", "rows": report}, "\t"))
+		file.store_string(JSON.stringify({"stage": _stage, "drawn": DisplayServer.get_name() != "headless", "cap": _cap, "rows": report}, "\t"))
 		file.close()
+
+
+func _watch() -> void:
+	var report := []
+	var began := Time.get_ticks_msec()
+	var ended := began + int(_watch_s * 1000.0)
+	while Time.get_ticks_msec() < ended:
+		_rows = {}
+		var until := Time.get_ticks_msec() + 2000
+		while Time.get_ticks_msec() < until:
+			await process_frame
+		var row := _middles()
+		row.seconds = snappedf((Time.get_ticks_msec() - began) / 1000.0, 0.1)
+		report.append(row)
+		_say("after %.0f s, %d nodes" % [row.seconds, get_node_count()], row)
+	_write(report)
 	_game.free()
 	quit(0)
 
