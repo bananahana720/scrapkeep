@@ -245,7 +245,7 @@ func _play() -> void:
 	await _drum_dies_holding()
 	await _drum_jump_early()
 	await _drum_in_a_crowd()
-	for id in PAGES:
+	for id: String in PAGES:
 		_check("the logbook hears of %s" % id, id in _fleet.known)
 	_arena.free()
 	quit(_t.verdict())
