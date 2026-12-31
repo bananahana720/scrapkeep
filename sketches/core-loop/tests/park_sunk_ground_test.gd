@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/park/park_terrain.gd sink_drawn
+# guards: src/world/park/park_schema.gd _sunk_row validate
 # A thin skin laid on a concave floor shows bare ground from far off, because far terrain rings bridge the floor.
 # sunk_rows lower only the drawn ground there. Ground that no skin covers must stay as baked.
 

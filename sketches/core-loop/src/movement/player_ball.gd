@@ -375,7 +375,7 @@ func held_heading() -> Vector3:
 
 # Where a boost pressed now would go.
 func boost_heading() -> Vector3:
-	return Rules.boost_way(state.velocity, drive_heading(), -view_basis().z)
+	return Rules.boost_way(state, drive_heading(), -view_basis().z)
 
 
 func add_external_accel(accel: Vector3) -> void:
@@ -459,12 +459,13 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	if _rigid.is_inside_tree():
 		_rigid.reset_physics_interpolation()
 	if _visual_root != null:
+		# The body refuses a point that is no number and stays where it is. The drawing stays with it.
 		if _visual_root.is_inside_tree():
-			_visual_root.global_position = point
+			_visual_root.global_position = _rigid.global_position
 			_visual_root.global_basis = Basis.IDENTITY
 			_visual_root.reset_physics_interpolation()
 		else:
-			_visual_root.position = point
+			_visual_root.position = _rigid.position
 			_visual_root.basis = Basis.IDENTITY
 
 
@@ -708,6 +709,8 @@ func _on_piece_shattered(bounds: AABB) -> void:
 	# The last picture still shows it, and a press takes what the picture showed.
 	if _aim_gone(kit.shown_aim, bounds):
 		kit.shown_aim = {}
+	if _aim_gone(kit.seen_aim, bounds):
+		kit.seen_aim = {}
 
 
 func _aim_gone(aim: Dictionary, bounds: AABB) -> bool:
@@ -1411,6 +1414,14 @@ func mount_ready() -> bool:
 			and (mobility_started() and not _free_use() or not thing_in_front())
 
 
+# The target a press takes though the aim has just slipped off it, as an aim. Empty when there is none.
+func hook_slipped(pressed := false) -> Dictionary:
+	if _frozen or not kit.on(Augments.GRAPPLE) or kit.hooked or _charging() or kit.mounted or storming() or kit.empty_age >= 0.0 \
+			or _harpoon_refusal() != "no_aim":
+		return {}
+	return Harpoon.slipped(kit, tuning, get_world_3d().direct_space_state, ball_position(), pressed)
+
+
 func _harpoon_refusal() -> String:
 	if kit.rewind_left > 0.0:
 		return "rewinding"
@@ -1490,6 +1501,8 @@ func step_empty_throw(delta: float) -> void:
 # A quick turn can pass another target between the last picture and the press. The player meant the one they saw.
 func _aim_as_shown() -> void:
 	var shown := Harpoon.shown(kit, tuning, get_world_3d().direct_space_state, ball_position())
+	if shown.is_empty():
+		shown = hook_slipped(true)
 	if not shown.is_empty():
 		kit.aim = shown
 
@@ -1652,6 +1665,11 @@ var _line_pull := {}
 static func _pull_on(target) -> Dictionary:
 	var pull: Dictionary = target.held_pull() if is_instance_valid(target) and target.has_method("held_pull") else {}
 	return pull if pull.get("on", false) else {}
+
+
+# The way a held pull lets the ball go, level. Zero while the ball is on none.
+func pull_way() -> Vector3:
+	return _pull_on(_line_target).get("round", Vector3.ZERO) if _line_standing else Vector3.ZERO
 
 
 func _publish_end() -> void:
@@ -1848,8 +1866,7 @@ var _pb_vis_accum := 0.0
 
 
 func _process(delta: float) -> void:
-	kit.shown_aim = {} if kit.hooked else kit.view_aim
-	kit.shown_tick = Engine.get_physics_frames()
+	kit.note_picture()
 	var shown := shown_transform()
 	_visual_root.global_position = shown.origin
 	_visual_root.global_basis = Basis.IDENTITY

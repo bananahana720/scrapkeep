@@ -1,4 +1,5 @@
 extends "res://tests/machine_falls_on_ball_test.gd"
+# guards: src/world/park/pipe_sweep.gd lip skirt rail
 # smoke: solo fixed-fps=60 timeout=300s
 
 # Behind the curved wall of the powerhouse's channel there is no hollow that holds the ball: the solid back stands where

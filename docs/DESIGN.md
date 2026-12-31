@@ -35,6 +35,7 @@ Order of carriers: shape, motion, colour, spatial sound, then words. A sign is a
 
 - Colour never works alone. Every colour has a shape beside it that says the same.
 - Older code still uses amber for other things. Do not add to it, and correct it where you are working anyway.
+- `npm run sketch:lint` counts red outside attack code, and every amber, per file (L78). A new one says in a comment what it warns of (`danger: <what hits the player>`) or shows (`goal: <what it points at>`). If you can't write that line honestly, take another colour.
 - A key hint shows what the key does right now. No hint for a key that does nothing, and no goal sign once the goal is paid.
 - Say what to do or what it does, not what it is called: "COOL THE BALL", "Repairs your ball".
 - At most five moving messages at once. Nothing talks over a fight.
@@ -50,6 +51,29 @@ The full screen rules, with their sources, checks and gaps, are P1 to P12 in [pr
 - Small fakes are noticed, even one tree in the background. No grey boxes, floating props, hard seams or flicker.
 - A big thing between the camera and the ball gives up its surface, not the ball's place and not the camera's.
 
+## Everything built in 3D
+
+Six rules for every model, effect, place and event, not only for what walks.
+
+1. **Study the real thing first.** How it works, not only how it looks: what drives it, what carries it, what gives first.
+2. **Set numbers before you build:** size beside the ball (2 m across), weight, speed, timing. A number has a source, or it says "estimate".
+3. **Set limits:** what it can never do, such as bend past a hinge.
+4. **Respect contact.** What touches the world grips it, dents it or gets pushed by it. The rolling ball is the exception: it is never gripped, held or slowed. There the other thing gives way.
+5. **Nothing moves all at once.** In a movement of its own the heavy part leads and the light ones follow. In a hit the struck side gives way first, in the very next picture, and the rest is carried after it. Parts that break off leave with the blow, not after it: five fresh viewers mostly found a machine whose parts left late lighter, and one that folds against the ball heavier than one that stands still. What still hangs on, such as a torn plate or a cable, swings late and settles last (from films of real crashes, not tested here). A warning and its blow stay on time.
+6. **Check, then look.** First the automatic check, then a slow look from the worst angle, in the game.
+
+| Kind | Numbers and limits to set | Faults to catch | Check | Look |
+|---|---|---|---|---|
+| Pilots and animals | joint limits, steps a second, stride, lean | feet that slide, joints that snap or bend the wrong way, parts inside each other | `motion-check` | `clip-look --every` |
+| Machines and bosses | hinge range, wheel speed against ground speed, weight shift | wheels that skid, parts that pass through each other | `motion-check` with a row of its own, `enemy_gait_test` | `attack-film --front` |
+| Weapons, items, deployables | real size, recoil, time to open | popping in, floating, the wrong size beside the ball | size line of `motion-check`, `film-check` | console: `active` |
+| Breaking and debris | weight of a piece, fall speed, where it splits | pieces that float, vanish in view or all look alike | `film-check` | a `--yard` fight, console: `clear hard` |
+| Fire, smoke, sparks, lightning | rise speed, lifetime, brightness | repeats you can spot, a danger hidden behind it, a hard end | `film-check`, `own_fx_cover_test`, `flash_rate_measure_test` | in a fight, at play distance, on a PC |
+| Places and props | size beside the ball, wear, what holds it up | floating props, stretched textures, repeats | `sketch:lint` (sizes, parts that hang in the air), `park_props_test`, `tile_check.py` | `look-walk` |
+| Events | build-up, peak, aftermath | a danger without a warning, a hard cut at the end | `film-check`, `warning_*_test` | console: `event` |
+
+How to run each one is in the skill `verify-3d`. A check names where to look; it never replaces the look. A piece or an effect that must go for speed's sake sinks, fades or leaves while nobody looks at it. A piece comes to rest on the real points of its mesh: on the corner of its bounding box it hovers.
+
 ## Animation
 
 - **A loop never shows the same pose twice in a row.** Its last displayed frame is the pose just before the first one. If both are the same, that pose plays for two frames on every pass and the loop hitches.
@@ -57,6 +81,7 @@ The full screen rules, with their sources, checks and gaps, are P1 to P12 in [pr
   - Godot clips on a time axis: keep the closing key at `length`, equal to the key at 0. Time wraps there, so it is one moment and not two frames, and without it the motion jumps. `rig_loop_seam_test.gd` needs this key. Do not delete it to satisfy the rule above.
   - Speed must carry across the seam too, not only the pose.
 - **Check every clip from the front at 0.25× speed, not just from the side.** Then turn the view slowly while it plays. Parts that cut through each other hide from the side and show at once from the front.
+- `node scripts/motion-check.mjs <model>` comes before the look. A finding is mended, or its limit gets a reason in the pull request.
 - An attack's drawing and its blow land together. Do not shorten the player's time to react to make a clip fit.
 
 ## Sound
@@ -65,6 +90,10 @@ The full screen rules, with their sources, checks and gaps, are P1 to P12 in [pr
 - A warning is made clear by its character, not by being louder than the ball's own blow. You can tell who is attacking.
 - Sounds that repeat may vary. Warnings, rewards and tuned sounds never do, because their exact sound is the message.
 - The music keeps its room. The chosen tracks stand.
+- Each world has its own musical character, not a variation of the first world's. World by world the stakes and the intensity rise. The common ground is jazzy electro you could dance to.
+- Every harder phase of a boss answers in the music: a build, a drop you feel, then more energy than before. A hollow, thin or missing drop is a fault.
+- Fit a take to the tempo by resampling. Time-stretching and stereo widening were tried and rejected by ear: both made it hollow.
+- Numbers find faults in music, they do not choose it. The owner picks by ear, from takes without names.
 
 ## Speed
 

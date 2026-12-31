@@ -2,8 +2,8 @@ extends SceneTree
 # smoke: fixed-fps=90
 
 # The rock between the Sinkhole's roads has no top a ball can get to: from up there the lens looks over the cave's roof into
-# open sky. Twelve balls start 30 m before a wall at 48 m/s along the floor with nobody at the stick, the lines on which a ball
-# got up when the rock was 30 m high. Six seconds later each of them is down again, at 60, 90 and 120 ticks a second.
+# open sky. Twelve balls start before a wall at 48 m/s along the floor with nobody at the stick, on lines on which a ball gets up
+# when the rock is 30 m high (12 of the 26 found among 464 on today's ball; on the rock as it stands none of the 464 stays up). Six seconds later each of them is down again, at 60, 90 and 120 ticks a second.
 # Planted: the same rock cut off at 30 m, on which balls stay.
 
 const T := preload("res://tests/support/t.gd")
@@ -25,10 +25,10 @@ const CUT_M := 30.0
 const AROUND_M := 110.0
 # x, z and the way it rolls.
 const STARTS := [
-	[Vector2(176, 90), Vector2(-1, 0)], [Vector2(172, 130), Vector2(1, 0)], [Vector2(150, 180), Vector2(1, 0)],
-	[Vector2(148, 198), Vector2(1, 1)], [Vector2(140, 210), Vector2(0, 1)], [Vector2(-90, 112), Vector2(-1, 0)],
-	[Vector2(-230, -524), Vector2(0, 1)], [Vector2(-268, -528), Vector2(-1, -1)], [Vector2(-211, -429), Vector2(-1, 1)],
-	[Vector2(57, -383), Vector2(-1, -1)], [Vector2(-202, -430), Vector2(-1, 0)], [Vector2(-160, -458), Vector2(1, -1)],
+	[Vector2(176, 90), Vector2(-1, 0)], [Vector2(158, 198), Vector2(1, 0)], [Vector2(182, 130), Vector2(1, 0)],
+	[Vector2(140, 220), Vector2(1, 1)], [Vector2(140, 180), Vector2(0, 1)], [Vector2(-220, -524), Vector2(-1, 0)],
+	[Vector2(-258, -528), Vector2(-1, 1)], [Vector2(57, -393), Vector2(0, -1)], [Vector2(-202, -430), Vector2(0, 1)],
+	[Vector2(-202, -420), Vector2(-1, 0)], [Vector2(-211, -419), Vector2(-1, -1)], [Vector2(-211, -439), Vector2(-1, 1)],
 ]
 
 var _t := T.new("park_rock_top_test")

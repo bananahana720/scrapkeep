@@ -1,5 +1,7 @@
 # smoke: solo timeout=150s fixed-fps=90 (rolls a ball over the line where two ground tiles meet under the pump)
 extends SceneTree
+# guards: src/combat/warden_flume.gd install
+# guards: src/world/park/park_terrain.gd _add_tile reset_for_tests
 
 # The drum's floor is level, and nothing is to be seen where two ground tiles meet in it. A ball at any speed rolls over
 # that line as it does over the rest, wherever its steps fall. A crater blown across the line goes as deep on both sides.

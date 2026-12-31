@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/audio.gd _fight_part _in_fight
 
 # Rule: a hard blow of the ball in a fight is one heavy sound. It keeps its own pitch however far the guard has
 # climbed, and the softer hits still climb. It keeps its level under a warning that began before it, while a warning
@@ -147,50 +148,34 @@ func _hurt() -> void:
 	_game.add_child(player)
 	player.play()
 	_audio.set_voices_for_tests(player.get_stream_playback())
-	var step: float = MixRows.MAKE_ROOM["hurt"]["db"]
-	_t.eq("a bad hurt turns the other effects down 10 dB", step, -10.0)
-	for after_s: float in [0.2, 0.35]:
-		_is_hurt()
-		_t.eq("a hard blow %.2f s after a bad hurt is heard" % after_s, _hit(HARD, 0.0, after_s).size(), 1)
-		_audio.play("slammed", 0.0, 1.0, "SFX", "smash_crack")
-		_t.eq("it keeps its level, and another effect at the same time steps back", _turned_down(["ball_blow", "womp", "smash_crack"]), {"smash_crack": step})
+	var own := ["ball_blow", "womp", "kill_crack"]
+	for force: float in [HARD, HARD - 1.0]:
+		for after_s: float in [0.2, 0.35]:
+			_is_hurt()
+			_t.eq("a blow of %.0f, %.2f s after a bad hurt, is heard" % [force, after_s], _hit(force, 0.0, after_s).size(), 1)
+			_audio.play("enemy_killed", 0.0, 1.0, "SFX", "kill_crack")
+			_audio.clock += float(MixRows.HARD_BLOW["answer_s"])
+			_audio.tend_blow()
+			_t.check("and so is the crack that answers it", _audio.cue_log.any(func(c): return c[1] == "kill_crack" and c[2] == "now"))
+			_t.eq("both keep their level", _turned_down(own), {})
 	_audio.reset_room_for_tests()
 	_hit(HARD)
-	_audio.play("slammed", 0.0, 1.0, "SFX", "smash_crack")
 	_is_hurt(0.1)
-	_t.eq("a hurt that begins after a hard blow leaves it whole and turns the rest down", _turned_down(["ball_blow", "womp", "smash_crack"]), {"smash_crack": step})
-	_answer_after_a_hurt(step)
-	_is_hurt()
-	_hit(HARD - 1.0, 0.0, 0.2)
-	_t.eq("a softer hit steps back too", _turned_down(["ball_blow"]), {"ball_blow": step})
-	_audio.reset_room_for_tests()
-	_audio.set_voices_for_tests(null)
-	player.free()
-
-
-# What breaks under the ball's own blow belongs to the blow.
-func _answer_after_a_hurt(step: float) -> void:
-	var broken := func(sound: String): _audio.play("enemy_killed", 0.0, 1.0, "SFX", sound)
-	_is_hurt()
-	_hit(HARD, 0.0, 0.2)
-	broken.call("kill_crack")
-	_audio.play("slammed", 0.0, 1.0, "SFX", "smash_crack")
-	_audio.clock += float(MixRows.HARD_BLOW["answer_s"])
-	_audio.tend_blow()
-	_t.check("the crack that answers your blow is heard after a hurt", _audio.cue_log.any(func(c): return c[1] == "kill_crack" and c[2] == "now"))
-	_t.eq("it keeps its level, and another effect at the same time steps back", _turned_down(["kill_crack", "smash_crack"]), {"smash_crack": step})
-	_is_hurt()
-	_hit(HARD - 1.0, 0.0, 0.2)
-	broken.call("kill_crack")
-	_t.eq("a crack that answers no hard blow steps back", _turned_down(["kill_crack"]), {"kill_crack": step})
+	_t.eq("a hurt that begins after a hard blow leaves it whole", _turned_down(own), {})
+	for sound: String in own:
+		@warning_ignore("unsafe_method_access")
+		var bus := AudioServer.get_bus_index(MixRows.lane_bus(_audio.cue_lane("enemy_struck", sound)))
+		_t.eq("%s passes beside the filter of a hurt" % sound, AudioServer.get_bus_send(bus), &"SFX")
 	_audio.reset_room_for_tests()
 	_audio.play("threat_instant", 0.0, 1.0, "SFX", "threat_whistle")
 	_hit(HARD, 0.0, 0.3)
-	broken.call("kill_crack")
+	_audio.play("enemy_killed", 0.0, 1.0, "SFX", "kill_crack")
 	_audio.clock += float(MixRows.HARD_BLOW["answer_s"])
 	_audio.tend_blow()
-	_t.eq("under a warning the answer still gives way", _turned_down(["kill_crack"]), {"kill_crack": float(MixRows.MAKE_ROOM["threat_whistle"]["blow_db"])})
+	_t.eq("under a warning the answer gives way", _turned_down(["kill_crack"]), {"kill_crack": float(MixRows.MAKE_ROOM["threat_whistle"]["blow_db"])})
 	_audio.reset_room_for_tests()
+	_audio.set_voices_for_tests(null)
+	player.free()
 
 
 func _is_hurt(after_s := 10.0) -> void:

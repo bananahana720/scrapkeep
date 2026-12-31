@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/fender_view.gd stand_won
+# guards: src/world/fender_run.gd _stand_won _given
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const FenderRows := preload("res://src/world/fender_rows.gd")

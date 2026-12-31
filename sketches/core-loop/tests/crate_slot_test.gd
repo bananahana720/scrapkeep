@@ -37,7 +37,7 @@ var _messages := 0
 
 # A gate that always says yes: the ceremony's view of the screen with the slot request removed.
 class YesGate extends Node:
-	var real
+	var real: ScreenBusy
 	func ride(_key: String, _on: bool) -> void:
 		pass
 	func held_back() -> bool:
@@ -46,6 +46,8 @@ class YesGate extends Node:
 		return false
 	func settling() -> bool:
 		return false
+	func fighting() -> bool:
+		return real.fighting()
 	func settled(hold := ScreenBusy.SETTLE) -> bool:
 		return real.settled(hold)
 	func request(_key: String, _first := false) -> void:
@@ -60,6 +62,12 @@ class YesGate extends Node:
 		return false
 	func done(_key: String) -> void:
 		pass
+	func busy() -> bool:
+		return real.busy()
+	func card_up() -> bool:
+		return real.card_up()
+	func win_held() -> bool:
+		return real.win_held()
 	func showing() -> String:
 		return real.showing()
 

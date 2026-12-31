@@ -32,6 +32,11 @@ const RIM := 0.16
 # It thins and comes back over this time at least, in even steps for the eye. So that it is thin when it has to be, it looks as far ahead.
 # It comes back only when nothing has asked it to thin for as long: the ball moves in ticks, so what lies ahead trembles.
 const FADE_S := 0.18
+# The look ahead is a straight line, and a ride turns at the big wheels. What stands before the lens or the ball without having
+# been seen coming thins in this time.
+const LATE_S := 0.05
+# It is late when this much more should be gone than is. Less is the trembling of the look ahead in a straight pass.
+const LATE_GAP := 0.2
 # A lens faster than this has been set down somewhere else, and what stands there is seen at once as it should be.
 const CUT_MPS := 140.0
 # Farther from the lens than this, and not between it and the ball, nothing thins, however fast the lens comes.
@@ -56,6 +61,7 @@ var _ring: Node3D
 var _radius := 4.0
 # From the post's foot to its top, in its own metres. Zero: this is a hoop.
 var _post := Vector3.ZERO
+var _lying := Callable()
 # Of a broad thing: each as its outside, its foot and its top, in its own metres.
 var _drums: Array[Vector3] = []
 var _entries: Array[Dictionary] = []
@@ -63,6 +69,7 @@ var _is_fading := false
 var _alpha := 1.0
 var _dark := false
 var _later := 0
+var _held := false
 var _eye_was := Vector3.INF
 var _ball_was := Vector3.INF
 # This picture's lens and ball, where both are when it has had time to thin, and how long the picture lasts.
@@ -75,6 +82,8 @@ var _step_s := 0.0
 var _rolls := false
 var _calm_s := 0.0
 var _own_paints := {}
+# What a view will wear later: its mesh, the thin paint and the whole one.
+var _awaited: Array[Array] = []
 
 
 static func reset_for_tests() -> void:
@@ -119,7 +128,8 @@ static func attach_beam(beam: Node3D, radius: float, reach: Vector3) -> void:
 
 # `drums`: what the thing fills, upright round its own middle, each as its outside, its foot and its top in metres.
 # A ball that rolls in under it and a lens that follows are both inside it.
-static func attach_drums(thing: Node3D, drums: Array[Vector3]) -> void:
+# `lying`: whether it lies on the ground as part of the floor now, and is whole.
+static func attach_drums(thing: Node3D, drums: Array[Vector3], lying := Callable()) -> void:
 	var outside := 0.0
 	var top := 0.0
 	for drum in drums:
@@ -131,9 +141,23 @@ static func attach_drums(thing: Node3D, drums: Array[Vector3]) -> void:
 	ctrl._radius = outside
 	ctrl._post = Vector3.UP * top
 	ctrl._drums = drums
+	ctrl._lying = lying
 	ctrl._later = AFTER_LINE
 	ctrl._take(thing)
 	thing.add_child(ctrl)
+
+
+# Whoever asks says by itself how much is seen (`show_only`), such as a basket the ball lies in. It looks for nothing and is drawn
+# after the ball's line. The paints of `thing` have to be on it by now.
+static func attach_held(thing: Node3D) -> Node:
+	var ctrl := new()
+	ctrl.name = "HeldFade"
+	ctrl._ring = thing
+	ctrl._held = true
+	ctrl._later = AFTER_LINE
+	ctrl._take(thing)
+	thing.add_child(ctrl)
+	return ctrl
 
 
 # `part` hangs on the post and is seen as long as the post is.
@@ -217,6 +241,28 @@ func _take(part: Node3D) -> void:
 			_make_ready(_entries.back())
 
 
+func show_only(seen: float) -> void:
+	_apply(seen)
+
+
+# This view changes its one paint, thin or whole.
+func repaint(view: MeshInstance3D, paint: Material) -> void:
+	for e in _entries:
+		if e["view"] == view:
+			var opaque: Array[Material] = e["opaque"]
+			var faded: Array[Material] = e["faded"]
+			opaque.fill(paint)
+			faded.fill(_fade_material_for(paint))
+			_dress(view, faded if _is_fading else opaque, true)
+			if _is_fading:
+				_apply(_alpha)
+
+
+# A paint this view changes to in play: its thin twin is compiled before that.
+func will_wear(view: MeshInstance3D, paint: Material) -> void:
+	_awaited.append([view.mesh, _fade_material_for(paint), paint])
+
+
 # It looks no more for itself and stays seen as much as this.
 func hold(seen: float) -> void:
 	set_process(false)
@@ -229,14 +275,17 @@ func takes(view: MeshInstance3D) -> bool:
 
 
 func _ready() -> void:
+	process_priority = LensWatch.AFTER_LENS
 	set_process(false)
 
 
 func _enter_tree() -> void:
-	var top := _ring.to_global(_post)
-	LensWatch.join(self, _ring.global_position, top, _radius + WAKES_M, true)
+	if not _held:
+		LensWatch.join(self, _ring.global_position, _ring.to_global(_post), _radius + WAKES_M, true)
 	for e in _entries:
 		_make_ready(e)
+	for row in _awaited:
+		LensWatch.ready_paint(self, row[0], row[1], row[2])
 
 
 func _exit_tree() -> void:
@@ -260,7 +309,7 @@ func _make_ready(e: Dictionary) -> void:
 		var paint: Material = e["faded"][i]
 		if paint != null:
 			LensWatch.ready_paint(self, mesh, paint, paint.shader if paint is ShaderMaterial else e["opaque"][i])
-	if _post == Vector3.ZERO:
+	if _post == Vector3.ZERO and not _held:
 		for thins: bool in [false, true]:
 			LensWatch.ready_paint(self, mesh, _dark_mat(thins), _dark_mat(thins), true)
 
@@ -268,11 +317,12 @@ func _make_ready(e: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if not _look(delta):
 		return
-	var seen := _seen_from(_eye, _ball)
+	var now := _seen_from(_eye, _ball)
+	var seen := now
 	if _rolls:
-		seen = minf(seen, _seen_from(_eye_ahead, _ball_ahead))
+		seen = minf(now, _seen_from(_eye_ahead, _ball_ahead))
 		_calm_s = 0.0 if seen < _alpha else _calm_s + _step_s
-		seen = _stepped(_alpha, seen, _calm_s)
+		seen = _stepped(_alpha, seen, _calm_s, now)
 	_apply(seen)
 
 
@@ -300,15 +350,21 @@ func _look(delta: float) -> bool:
 	return true
 
 
-# One picture's step from what was seen to what should be.
-func _stepped(was: float, wanted: float, calm_s: float) -> float:
+# One picture's step from what was seen to what should be. `now`: what should be seen without the look ahead.
+func _stepped(was: float, wanted: float, calm_s: float, now: float) -> float:
 	if wanted >= was and calm_s < FADE_S:
 		return was
-	return EvenFade.seen(move_toward(EvenFade.gone(was), EvenFade.gone(wanted), _step_s / FADE_S))
+	var gone := EvenFade.gone(was)
+	var step := move_toward(gone, EvenFade.gone(wanted), _step_s / FADE_S)
+	if EvenFade.gone(now) - gone > LATE_GAP:
+		step = maxf(step, move_toward(gone, EvenFade.gone(now), _step_s / LATE_S))
+	return EvenFade.seen(step)
 
 
 # `ball`: INF where there is none.
 func _seen_from(eye: Vector3, ball: Vector3) -> float:
+	if _lying.is_valid() and _lying.call():
+		return 1.0
 	if not _drums.is_empty():
 		return _drums_seen(eye, ball)
 	if _post != Vector3.ZERO:
@@ -458,9 +514,11 @@ func _end() -> void:
 	_is_fading = false
 	_alpha = 1.0
 	for e in _entries:
-		for copy: Node in e["copies"]:
+		# A copy leaves the world with the view it hangs on, so it may be gone already.
+		for copy: Variant in e["copies"]:
 			if is_instance_valid(copy):
-				copy.queue_free()
+				var still: Node = copy
+				still.queue_free()
 		e["copies"] = []
 		var view = e["view"]
 		if is_instance_valid(view):

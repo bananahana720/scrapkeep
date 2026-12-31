@@ -13,11 +13,15 @@ const BURN := 60.0
 const CUT_DAMAGE := 7.5
 const FAN_DEG := 12.0
 const HEAT_STEPS := 8
-const GLOW_REACH := 1.6
-const GLOW_COLD := Palette.RUST
+# The ring closes round the machine as it heats: metres off its hull, cold and hot.
+const GLOW_REACH := Vector2(2.2, 0.6)
+const GLOW_LINE := 0.3
+const GLOW_UP := 0.7
+const GLOW_COLD := Palette.VERDIGRIS
 const LIFT := 0.5
 const KNOCK := 0.0
-const COLOR := Palette.HAZARD
+# Teal, "mine", like the pilot's own lightning: red is danger only, and amber is the goal.
+const COLOR := Color("28f6db")
 const KIND := "torch"
 const IMPACT := "runner"
 const SOURCE := "special"
@@ -200,8 +204,8 @@ func _draw_beams_3d() -> void:
 		return
 	var ink := ActiveFx.peak(Color(Palette.CHARCOAL.r, Palette.CHARCOAL.g, Palette.CHARCOAL.b, 0.55 if guiding else 0.90))
 	var sheath := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.40 if guiding else 0.78))
-	var amber := ActiveFx.peak(Color(Palette.AMBER.r, Palette.AMBER.g, Palette.AMBER.b, 0.48 if guiding else 0.88))
-	var core := ActiveFx.peak(Color(Palette.SAND.r, Palette.SAND.g, Palette.SAND.b, 0.58 if guiding else 0.96))
+	var inner := ActiveFx.peak(Color(COLOR.lerp(Color.WHITE, 0.5), 0.48 if guiding else 0.88))
+	var core := ActiveFx.peak(Color(COLOR.lerp(Color.WHITE, 0.95), 0.58 if guiding else 0.96))
 	_beam_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for lane in lanes:
 		var a: Vector3 = (lane["from"] as Vector3) + Vector3.UP * LIFT
@@ -213,13 +217,13 @@ func _draw_beams_3d() -> void:
 		side = side.normalized() if side.length_squared() > 0.0001 else Vector3.RIGHT
 		var half_w: float = float(lane["width"]) * 0.5
 		var ink_w := half_w * 1.14
-		var amber_w := half_w * 0.72
+		var inner_w := half_w * 0.72
 		var core_w := half_w * (0.28 if guiding else 0.40)
 		_beam_quad(a - side * ink_w - Vector3.UP * 0.02, a + side * ink_w - Vector3.UP * 0.02,
 			b + side * ink_w - Vector3.UP * 0.02, b - side * ink_w - Vector3.UP * 0.02, ink)
 		_beam_quad(a - side * half_w, a + side * half_w, b + side * half_w, b - side * half_w, sheath)
-		_beam_quad(a - side * amber_w + Vector3.UP * 0.02, a + side * amber_w + Vector3.UP * 0.02,
-			b + side * amber_w + Vector3.UP * 0.02, b - side * amber_w + Vector3.UP * 0.02, amber)
+		_beam_quad(a - side * inner_w + Vector3.UP * 0.02, a + side * inner_w + Vector3.UP * 0.02,
+			b + side * inner_w + Vector3.UP * 0.02, b - side * inner_w + Vector3.UP * 0.02, inner)
 		_beam_quad(a - side * core_w + Vector3.UP * 0.045, a + side * core_w + Vector3.UP * 0.045,
 			b + side * core_w + Vector3.UP * 0.045, b - side * core_w + Vector3.UP * 0.045, core)
 		if not guiding:
@@ -269,18 +273,19 @@ func _cut(delta: float) -> void:
 			heat = 0.0
 			_glow.erase(id)
 		elif bite > CUT_DAMAGE * _burn / BURN:
-			_show_heat(enemy, id, heat / bite)
+			show_heat(enemy, id, heat / bite)
 		_heat[id] = heat
 
 
-func _show_heat(enemy: Node3D, id: int, fraction: float) -> void:
+func show_heat(enemy: Node3D, id: int, fraction: float) -> void:
 	var shown := floori(fraction * HEAT_STEPS)
 	if shown <= int(_glow.get(id, 0)):
 		return
 	_glow[id] = shown
 	var hot := float(shown) / HEAT_STEPS
 	var at := enemy.global_position
-	combat.effects.ring(at + Vector3.UP * 0.3, combat.enemy_hull(enemy) + GLOW_REACH * (1.0 - hot), ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
+	@warning_ignore("unsafe_method_access")
+	combat.effects.hoop(enemy, GLOW_UP, combat.enemy_hull(enemy) + lerpf(GLOW_REACH.x, GLOW_REACH.y, hot), GLOW_LINE, ActiveFx.peak(GLOW_COLD.lerp(COLOR, 0.5 + 0.5 * hot)))
 	combat.effects.spark(at + Vector3.UP, ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
 	if hot >= 0.5:
 		var field = _field()

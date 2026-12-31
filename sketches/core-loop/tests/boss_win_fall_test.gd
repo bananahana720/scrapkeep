@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/core/flow.gd physics_step
 # A ball that goes over the edge after the last blow comes back, as it does in the fight. The win used to
 # leave it to fall: hundreds of metres under Brindle's bowl, past the last scene and the gates.
 #

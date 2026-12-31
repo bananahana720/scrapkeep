@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/camp_ground.gd _make_rim_solid _read _add_solid
 
 # Rule: there is one way out of Camp, and it is the one you see.
 #   - whoever rolls out to the north, past the gate or far beside it, starts the run, and the ball keeps its
@@ -39,7 +40,7 @@ const BACK_S := 25.0
 const AT_THE_ROCK := [[Vector2(-4.0, 95.0), 180.0], [Vector2(10.0, 95.0), 172.0], [Vector2(-25.0, 90.0), 200.0],
 	[Vector2(35.0, 80.0), 150.0], [Vector2(60.0, 30.0), 90.0], [Vector2(-60.0, 30.0), 270.0]]
 # Beyond the line, where the rock under the ball turns a push straight at it to the north.
-const ON_THE_ROCK := [Vector2(-49.0, -119.0), Vector2(135.0, -124.0)]
+const ON_THE_ROCK := [Vector2(-42.0, -118.0), Vector2(135.0, -124.0)]
 # Just beyond the rim: the south, the east, the west.
 const OVER_THE_RIM := [Vector2(-24.0, 200.0), Vector2(200.0, 52.0), Vector2(-200.0, 20.0)]
 const HOME_S := 20.0

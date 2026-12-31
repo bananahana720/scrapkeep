@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/movement/augments.gd _ride_sling _line_cut
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -28,7 +29,7 @@ const T := preload("res://tests/support/t.gd")
 # - something solid between ball and pole ends the line, and the ball keeps its speed;
 # - put off, the card comes back at the next stop and not in the same one.
 # - every turn taken lets the chain count further, in blow and in scrap, up to 24 with all four.
-# PLANT --plant-lid -> [a chain of forty hits harder with every turn]: the chain stays at six
+# PLANT --plant-lid -> [a chain of forty hits harder in every world]: the chain stays at six
 # PLANT --plant-stop -> [lap 0: the wall takes no speed at 60 Hz]: the ball is pinned on the wall
 # PLANT --plant-hang -> [ahead: the pole takes no speed at 60 Hz]: the ball hangs on the pole as without the turn
 # PLANT --plant-taken-pole -> [never the one on the line]: the oldest pole goes, whoever hangs on it
@@ -36,7 +37,7 @@ const T := preload("res://tests/support/t.gd")
 # PLANT --plant-pressed -> [behind a wall from the start: the line lets go at 60 Hz]: the line does not see the wall
 # PLANT --plant-dropped-turn -> [a saved run keeps the turn]: the run is saved without its turn
 # PLANT --plant-second-card -> [neither opens in the park of the turn]
-# PLANT --plant-lost-later -> [put off, it stays away for this stop]: a turn put off is forgotten
+# PLANT --plant-lost-later -> [put off, it stays away for this stop]: the card is back at once
 
 const SABLE := "pylon_engineer"
 const STANDING := "turn_s_standing"
@@ -354,19 +355,27 @@ func _world_opens_it() -> void:
 	_t.eq("the upgrades did not move", tree.picks.slice(0, before.size()), before)
 
 
+# The wait between two choices is over all this time: only the rule under test keeps a card away.
+func _wait_is_over() -> void:
+	var wait: ChoiceWait = _game.flow.choice_wait
+	for i in 60:
+		wait.step(ChoiceWait.STEERED_S, true, 1.0, true)
+		await physics_frame
+
+
 func _put_off() -> void:
 	var shop = _game.get_node("Workshop")
 	if T.plant_active("--plant-lost-later"):
 		shop.pick.later.disconnect(shop.put_off)
 		shop.pick.later.connect(shop.close_pick)
+		var _linked := Signal(shop.pick, &"later").connect(shop.open_pick)
 	shop.armed = true
 	_game.player.source.hold = {"brake_held": true}
 	await _until(func(): return _game.flow.slow())
 	shop.open_pick()
 	_t.check("the turn's card opens", shop.pick.is_open() and shop.pick.depth < 0)
 	shop.pick.later.emit()
-	for i in 20:
-		await physics_frame
+	await _wait_is_over()
 	_t.check("put off, it stays away for this stop", _game.flow.slow() and not shop.pick.is_open(),
 		"open %s, brake %s, down %s, slow %s" % [shop.pick.is_open(), _game.player.intent.brake_held, _game.player.state.grounded, _game.flow.slow()])
 	_game.player.source.hold = {}
@@ -404,8 +413,7 @@ func _only_the_turn() -> void:
 	_game.player.source.hold = {"brake_held": true}
 	await _until(func(): return flow.slow())
 	flow.show_start_card()
-	for i in 20:
-		await physics_frame
+	await _wait_is_over()
 	_t.check("neither opens in the park of the turn", flow.slow() and not shop.pick.is_open() and not flow.start_pick_open())
 	_game.run.stage = 4
 	_game.flow.choice_wait.step(ChoiceWait.STEERED_S, true, 1.0, true)

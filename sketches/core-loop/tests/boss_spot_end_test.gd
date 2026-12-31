@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/hud.gd _process
 
 # The mark on an open boss goes with the fight: 0.3 s after the boss has fallen nothing of it stands over
 # the death scene, in slow motion either. The other marks of a fight are gone as well.

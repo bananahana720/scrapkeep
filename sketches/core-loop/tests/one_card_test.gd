@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/hud.gd _step_cards
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

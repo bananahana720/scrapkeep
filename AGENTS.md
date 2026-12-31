@@ -18,16 +18,23 @@ Every model call re-reads the whole conversation: put independent reads, searche
 - **Honest results:** A PASS with a `SCRIPT ERROR` line is not a pass. Call a red "known" only after comparing its log with the trunk's. Never weaken a check to get a pass; name every changed check in the pull request. Without `--table=park` a test may play an old map.
 - **The player's saves:** never open, list or change the player's real `app_userdata/core-loop` folder. Every engine start gets its own absolute save folder under `artifacts/local/` (`XDG_DATA_HOME`, on a Mac `HOME`).
 
+## Every change proves its check
+
+A second small agent writes the quickest check (type or lint rule before test, 60 s at most) and shows it red without the change. Commit line `Check: <test>` if one exists, `No-check: <why>` if nothing can turn red. `npm run prove:check` proves it.
+
+A draft pull request skips affected Godot tests: push finished pieces, mark it ready, and join on a green `CI gate`.
+
 ## Verification map
 
-- `npm run preflight` (10 s) — run first: branch base, imports, memory, queues, saves, baked maps, private words.
-- `npm run states:clear` — lists private game folders left by failed or old runs; `-- --yes` removes them.
-- `npm run worktree:deps` — link `node_modules` in a fresh worktree; a fresh clone needs `npm ci` (`node scripts/import-stamp.mjs import` for Godot imports).
-- `npm run sketch:ready` — **required before you call work on the game done**, also in the cloud: scripts and warnings, scene files. It plays nothing: after a change to what happens in play, run `-- --full` too (ten seconds of fight, all parks, screens, tests). The stop hook, a cloud push and the pull request ask for a pass for exactly your files; the trunk and the pull request need `-- --full`. Not finished? `-- --unfinished "<why>"`. Exit 3: the check is broken, not the game.
-- `npm run sketch:lint` — GDScript lint, layer, and word-budget checks.
+- `npm run preflight` (10 s) — run first.
+- `npm run states:clear` — lists folders of old runs; `-- --yes` removes them.
+- `npm run worktree:deps` — `node_modules` in a new worktree; new clone: `npm ci` (`node scripts/import-stamp.mjs import` for Godot imports).
+- `npm run sketch:ready` — **required before you call work on the game done**, also in the cloud: scripts and warnings, scene files. It plays nothing: after a change to what happens in play, run `-- --full` too. The stop hook and a cloud push ask for a pass for exactly your files; trunk and pull request need `-- --full`. Not finished? `-- --unfinished "<why>"`. Exit 3: the check is broken, not the game.
+- `npm run sketch:lint` — GDScript, layer and word-budget lint.
 - `npm run sketch:load -- --base ORIG_HEAD` — after a merge: changed scripts and their users compile, no line uses a removed name (30 s, no import).
 - `npm run park:bake` — after a layout or bake tool change (`sketch:lint` fails while a map is stale).
-- `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — diff-scoped tests, lint, docs.
-- `npm run dev:console -- recipe combat-visual-check` — drawn combat, HUD, and FlashGuard visual check.
-- `npm run gauntlet:eyes` — rendered visual gauntlet across play lanes.
-- `npm run sketch:ui-audit` — UI/playtest finding ledger guard (`npm test` & `npm run check:docs` for Node/docs).
+- `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — diff-scoped tests, lint, docs. A test its code does not lead to says `# guards: src/a.gd func_name`.
+- `npm run dev:console -- recipe combat-visual-check` — combat, HUD, FlashGuard.
+- PC: `~/.local/bin/cpuq` gives every job its turn at the graphics card. Frame times count only alone: `npm run sketch:frametime`, or `cpuq --cores 4 --kind timing --limit <minutes> --name <name> -- <command>`.
+- `npm run gauntlet:eyes` — drawn gauntlet.
+- `npm run sketch:ui-audit` — UI finding ledger guard (`npm test` & `npm run check:docs` for Node/docs).

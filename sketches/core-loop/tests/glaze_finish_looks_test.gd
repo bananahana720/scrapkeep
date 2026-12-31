@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/contraptions.gd _step_glaze_job
 
 # Ensures every `glaze` contraption row across all parks names a finish with a
 # registered visual look in Contraptions.GLAZE_FINISHES, and proves the check

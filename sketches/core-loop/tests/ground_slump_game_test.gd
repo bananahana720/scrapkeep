@@ -1,4 +1,7 @@
+# PLANT --plant-low -> [elapsed 2.0 real rays match the entire ramp, and nothing new lies on it]: the slide lies 5 cm too low
 extends SceneTree
+# guards: src/world/park/park_terrain.gd overlay_material
+# guards: src/world/events/event_ground.gd prepare_overlay
 
 const Sample := preload("res://tests/support/park_sample.gd")
 const Game := preload("res://src/game.gd")
@@ -25,6 +28,12 @@ var face_x_high := 150.0
 var face_z_min := 80.0
 var face_z_max := 190.0
 var face_z_mid := 135.0
+# The ground under the slide as it was before anything moved, by whole metre: the bench is not a perfect block,
+# its south end has weathered away.
+var ground_before := {}
+# What stood on that ground before the slide, by instance id.
+var stood_before := {}
+var strangers := {}
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -74,6 +83,10 @@ func _run() -> void:
 	face_z_mid = float(face.at[1])
 	face_z_min = face_z_mid - float(face.size[0]) * 0.5
 	face_z_max = face_z_mid + float(face.size[0]) * 0.5
+	var space := root.world_3d.direct_space_state
+	for x in range(int(face_x_low), int(face_x_high) + 1):
+		for z in range(int(face_z_min), int(face_z_max) + 1):
+			ground_before[Vector2i(x, z)] = _ground_hit(space, x, z, null).position.y
 	t.eq("authored lead remains six seconds", authored.telegraph.lead_s, 6.0)
 	t.check("authored landing remains on bar", authored.telegraph.on_bar)
 	t.eq("authored slump riser is preserved", authored.music_cue.telegraph, "riser_natural")
@@ -183,25 +196,63 @@ func _collider_y(body: Node3D, point: Vector2) -> float:
 			return a.y + u * (b.y - a.y) + v * (c.y - a.y)
 	return -INF
 
-func _real_ray(label: String, progress: float) -> void:
+# Where the slide lies at a corner of the ground's two-metre squares: down from the bench's own top edge at that
+# spot, and never below the ground that was there.
+func _slide_corner(x: int, z: int, progress: float) -> float:
+	var before: float = ground_before[Vector2i(x, z)]
+	var top: float = ground_before[Vector2i(int(face_x_high), z)]
+	var slide := top - collapse_depth * (face_x_high - x) / (face_x_high - face_x_low)
+	return lerpf(before, maxf(before, slide), progress)
+
+
+# Between corners the ground is straight, and each square is folded along one diagonal.
+func _slide_height(x: int, z: int, progress: float) -> float:
+	var dx := posmod(x, 2)
+	var dz := posmod(z, 2)
+	return (_slide_corner(x - dx, z + dz, progress) + _slide_corner(x + dx, z - dz, progress)) * 0.5
+
+
+# The ground or the slide under a point. Machines stand on this ground: a ray goes on through them,
+# and `strangers` keeps what was not there before the slide.
+func _ground_hit(space: PhysicsDirectSpaceState3D, x: int, z: int, slide: Node) -> Dictionary:
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(x, low_tread + collapse_depth + 10, z), Vector3(x, low_tread - 10, z))
+	var passed: Array[RID] = []
+	while true:
+		ray.exclude = passed
+		var hit := space.intersect_ray(ray)
+		if hit.is_empty() or hit.collider == slide or String(hit.collider.name).begins_with("Tile"):
+			return hit
+		if slide == null:
+			stood_before[hit.collider_id] = true
+		elif not stood_before.has(hit.collider_id):
+			strangers[str(hit.collider.name)] = hit.position
+		passed.append(hit.rid)
+	return {}
+
+
+func _real_ray(label: String, progress: float, state: Dictionary) -> void:
 	await physics_frame
 	await physics_frame
-	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	var space: PhysicsDirectSpaceState3D = root.world_3d.direct_space_state
 	var misses := []
+	if OS.get_cmdline_user_args().has("--plant-low"):
+		state.overlay.position.y -= 0.05
+		await physics_frame
+		await physics_frame
 	for x in range(int(face_x_low) + 1, int(face_x_high)):
-		var expected := _ramp_height(x, progress)
 		for z in range(int(face_z_min) + 1, int(face_z_max)):
-			var ray := PhysicsRayQueryParameters3D.create(Vector3(x, low_tread + collapse_depth + 10, z), Vector3(x, low_tread - 10, z))
-			var hit := space.intersect_ray(ray)
+			var expected := _slide_height(x, z, progress)
+			var hit := _ground_hit(space, x, z, state.overlay)
 			if hit.is_empty() or absf(hit.position.y - expected) > 0.001:
-				misses.append([x, z, hit.get("position"), expected])
-	t.check(label + " real rays match the entire ramp", misses.is_empty(), "%d misses, first 3 %s" % [misses.size(), misses.slice(0, 3)])
+				misses.append([x, z, hit.get("position"), expected, hit.collider.name if hit else "nothing"])
+	t.check(label + " real rays match the entire ramp, and nothing new lies on it", misses.is_empty() and strangers.is_empty(),
+		"%d misses, first 3 %s, new %s" % [misses.size(), misses.slice(0, 3), strangers])
 
 func _geometry(state: Dictionary) -> void:
 	var dstate: Dictionary = game.world.events._park_states.filter(func(s): return s.row.id == "tailings_slump")[0]
 	t.near("first landing probe is at zero elapsed", float(dstate.live_elapsed_s), 0.0)
 	_sample_geometry(state, "first landing frame", 0.0)
-	await _real_ray("first landing frame", 0.0)
+	await _real_ray("first landing frame", 0.0, state)
 	for target in [fill_s * 0.5, fill_s]:
 		game.world.set_physics_process(true)
 		while float(dstate.live_elapsed_s) < target - 0.000001:
@@ -209,4 +260,4 @@ func _geometry(state: Dictionary) -> void:
 		game.world.set_physics_process(false)
 		t.near("authored duration probe is at requested elapsed", float(dstate.live_elapsed_s), target)
 		_sample_geometry(state, "elapsed %s" % target, target)
-		await _real_ray("elapsed %s" % target, target / fill_s)
+		await _real_ray("elapsed %s" % target, target / fill_s, state)

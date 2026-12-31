@@ -1,5 +1,6 @@
 # smoke: solo fixed-fps=90 timeout=600s (about 20 drives of the Dam's powerhouse from the canal's lip)
 extends SceneTree
+# guards: src/world/park/pipe_works.gd _build_channel _shape _closed
 
 const Drive := preload("res://tools/support/powerhouse_drive.gd")
 const Lines := preload("res://tools/support/powerhouse_lines.gd")

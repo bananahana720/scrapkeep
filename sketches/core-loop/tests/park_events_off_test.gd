@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/park/park_schema.gd _stay_row validate
+# guards: src/core/park_events.gd answers
 
 # A row that is off stays in its park. The director never picks it by itself, by clock, by Warden
 # phase or by activity, and trigger_event starts it only if the table gives it to a hand. An off or empty opening leaves the park's pace
@@ -121,10 +123,10 @@ func _direct_call() -> void:
 	t.eq("and the call is answered once the Warden is left", _heard(held, 10.0).keys(), ["clock"])
 
 
-# What the wasteway's logs, the Gauntlet's crank and a place to stay in the Pit ask for, on their real parks.
+# What the wasteway's logs, the Crown's drum and a place to stay in the Pit ask for, on their real parks.
 func _callers() -> void:
 	# (park, the row asked for, whether the call is taken)
-	for case in [["park_flume", "wasteway_flash_flood", false], ["park_crown", "gauntlet_dropship", true],
+	for case in [["park_flume", "wasteway_flash_flood", false], ["park_crown", "gauntlet_dropship", false],
 			["park_pit", "tailings_slump", true]]:
 		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % case[0]))
 		var map := Map.new()

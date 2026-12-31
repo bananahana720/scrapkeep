@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   closeSync,
   cpSync,
@@ -36,6 +37,25 @@ export function savePath(value) {
   return source;
 }
 
+export function simpleName(value) {
+  if (!/^[a-zA-Z0-9][\w-]*$/.test(value ?? ""))
+    throw new Error("Use a simple name with letters, digits, - or _");
+  return value;
+}
+
+// quirk: --save fills the top of the session's own save folder, and the game plays there under these flags only with --real-save.
+export function agentPlayFlags(out, { yard, seed, ground, stage, beyond, sharp } = {}) {
+  return [
+    "--real-save",
+    "--agent-play=" + out,
+    ...(sharp ? ["--sharp"] : []),
+    ...(yard ? ["--yard=" + yard, "--yard-seed=" + seed] : []),
+    ...(ground ? ["--ground=" + simpleName(ground)] : []),
+    ...(stage ? ["--begin-stage=" + simpleName(stage)] : []),
+    ...(beyond || stage ? ["--table=beyond"] : []),
+  ];
+}
+
 export function copySave(source, target) {
   cpSync(source, target, {
     recursive: true,
@@ -66,6 +86,9 @@ export function shareShaders(out, env, store = shaderStore) {
   Object.assign(env, {
     __GL_SHADER_DISK_CACHE_PATH: driver,
     __GL_SHADER_DISK_CACHE_SIZE: String(DRIVER_STORE_GB * 1024 ** 3),
+    // quirk: Mesa, which draws on a computer without a graphics card, keeps its shaders in the state folder unless told, and builds them for minutes.
+    MESA_SHADER_CACHE_DIR: driver,
+    MESA_SHADER_CACHE_MAX_SIZE: `${DRIVER_STORE_GB}G`,
   });
 }
 
@@ -85,8 +108,9 @@ export function launch(
     engineArgs: engine,
     userArgs: game,
   });
-  if (!headless && process.platform === "linux" && spec.wrapper !== "gamescope")
-    throw new Error("Headless gamescope required");
+  // quirk: with Vulkan a processor needs more than 16 GB for the shaders of a whole park, and ten times as long for a picture. OpenGL needs 5 GB.
+  if (spec.wrapper === "xvfb-run")
+    spec.args.splice(spec.args.indexOf("--audio-driver"), 0, "--rendering-driver", "opengl3");
   if (sink) {
     if (spec.wrapper !== "gamescope") throw new Error("Live recording requires Linux gamescope");
     env.PULSE_SINK = sink;
@@ -115,4 +139,23 @@ export function launch(
   } finally {
     closeSync(log);
   }
+}
+
+// quirk: a game from launch() leads its own process group and would play on after the script that waits for it was stopped.
+export async function played(child) {
+  const end = () => {
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch (err) {
+      if (err.code !== "ESRCH") throw err;
+    }
+  };
+  const stop = () => {
+    end();
+    process.exit(143);
+  };
+  process.on("exit", end).on("SIGTERM", stop).on("SIGINT", stop).on("SIGHUP", stop);
+  const [code] = await once(child, "exit");
+  process.off("exit", end).off("SIGTERM", stop).off("SIGINT", stop).off("SIGHUP", stop);
+  return code;
 }

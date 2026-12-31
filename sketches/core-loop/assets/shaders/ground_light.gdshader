@@ -60,7 +60,11 @@ float wrap_angle(float a) {
 
 void fragment() {
 	float depth = textureLod(depth_texture, SCREEN_UV, 0.0).r;
-	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+	float deep = depth;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	deep = depth * 2.0 - 1.0;
+#endif
+	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, deep, 1.0);
 	vec3 at = (INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).xyz;
 	vec2 p = at.xz - origin.xz;
 	int kind = int(fill.y + 0.5);
@@ -89,6 +93,7 @@ void fragment() {
 	// Derivatives are taken before any discard: a neighbour pixel must still have run them.
 	vec3 face = cross(dFdx(at), dFdy(at));
 	float px = clamp(fwidth(d), 0.002, 0.6);
+	vec4 spot_px = vec4(dFdx(at.xz), dFdy(at.xz));
 	float rise_px = clamp(fwidth(at.y), 0.002, 0.6);
 
 	float height = at.y - origin.y - dot(slope, p);
@@ -167,9 +172,24 @@ void fragment() {
 		front = band.z;
 	}
 
-	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z, danger);
+	float half_m = 0.5 * (extent.y - extent.x);
+	if (origin.w > 0.5) {
+		half_m = min(extent.z, 0.5 * (extent.x + extent.y));
+	} else {
+		float half_angle = sweeps ? 0.5 * abs(extent.w) : extent.w;
+		if (extent.x <= 0.0) {
+			half_m = extent.y;
+		}
+		if (half_angle < PI - 0.001) {
+			// The largest circle that fits into the slice, and towards its point no more than the slice is wide there.
+			float s = sin(min(half_angle, 0.5 * PI));
+			half_m = min(half_m, min(extent.y * s / (1.0 + s), r * s));
+		}
+	}
+	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z, danger, spot_px, half_m);
 	float a = max(light.x, light.y);
-	float line_w = max(band.w, 1.6 * px);
+	// A danger's edge lies inside its dark rim.
+	float line_w = max(band.w, 1.6 * px) + (danger ? danger_rim(px, half_m) : 0.0);
 	float inky = clamp((light.y - light.x) / max(max(light.x, light.y), 0.001), 0.0, 1.0);
 	// Where the camera stands changes nothing: a warning never fades.
 	// Above a hand's breadth up a wall: no filling, only the outline and a line where the reach
