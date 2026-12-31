@@ -1,6 +1,7 @@
 extends SceneTree
 
-# Hitting on the beat pays in sound and look only (Andrew, Q10 "Sound only", 17 Oct 22:12Z):
+# An ordinary hit on the beat pays in sound and look only. What the beat makes stronger is the throw after a ram
+# (machine_throw_test). So here:
 # through the real game, an on-beat hit fires the on-beat clap cue and, for the ball's own blows, the strongest light on the thing hit, deals
 # exactly what the same hit deals off the beat, and its own hit sound still plays on the
 # frame of the hit (inside the 5 ms contract), ahead of the stab. The beat clock is stood in

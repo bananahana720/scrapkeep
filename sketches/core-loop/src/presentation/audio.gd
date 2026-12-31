@@ -2,6 +2,7 @@ extends Node
 
 const GameEvents := preload("res://src/core/game_events.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const TableRules := preload("res://src/world/table_rules.gd")
 const OwnJobs := preload("res://src/core/own_jobs.gd")
 const Activities := preload("res://src/world/activities.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -14,6 +15,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const MusicBeat := preload("res://src/core/music_beat.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const DullHit := preload("res://src/presentation/dull_hit.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
@@ -113,6 +115,7 @@ const ONBEAT_WINDOW_S := 0.08
 const ONBEAT_SOUND := "onbeat_clap"
 const ONBEAT_DB := -8.0
 var beat_offset_hook := Callable()
+const HOOK_BEAT_S := 60.0 / 129.0
 var _onbeat_at := -(1 << 40)
 signal skill_on_beat(kind: String, big: bool)
 const SKILL_ANSWER_NOTES := 2
@@ -557,6 +560,9 @@ func setup(ctx_ref) -> void:
 	_connect_all(ctx.events)
 	if ctx.get("deep_beat") != null:
 		ctx.deep_beat.next_beat = next_beat
+	var game: Object = ctx
+	if game.get("on_beat"):
+		MusicBeat.heard = beat_now
 	_wire_rail()
 	ace_manifest = MusicRows.resolve(title_now())["ace_manifest"]
 	_ace_row_manifest = ace_manifest
@@ -908,6 +914,8 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	if MusicBeat.heard == beat_now:
+		MusicBeat.heard = Callable()
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
 	if get_viewport().gui_focus_changed.is_connected(_on_focus_changed):
@@ -4364,6 +4372,8 @@ func _connect_all(events) -> void:
 	events.enemy_killed.connect(_on_kill)
 	var bus: GameEvents = events
 	var _table := bus.table_shot.connect(_on_table_shot)
+	_table = bus.table_phase.connect(_on_table_phase)
+	_table = bus.table_chain_ended.connect(_on_table_chain_ended)
 	events.pack_offshift.connect(func(_kind: String, at: Vector3):
 		if _admit_horde_event("pack_offshift", 1):
 			play_at("pack_offshift", at))
@@ -7167,6 +7177,18 @@ func band_plays_off() -> Array[float]:
 	return stops
 
 
+# Seconds since the last beat and seconds in a beat, ZERO while no music keeps time. Turned down it still keeps time:
+# the machines show the beat, so a player who hears nothing plays the same game.
+func beat_now() -> Vector2:
+	if beat_offset_hook.is_valid():
+		var off: float = beat_offset_hook.call()
+		return Vector2(fposmod(off, HOOK_BEAT_S), HOOK_BEAT_S) if off != INF else Vector2.ZERO
+	if not sound_ready or _playing_beat() == 0:
+		return Vector2.ZERO
+	var beat := grid_unit(1)
+	return Vector2(posmod(_heard_grid_offset(), beat), beat) / Harmony.RATE
+
+
 func beat_offset_s() -> float:
 	if beat_offset_hook.is_valid():
 		return beat_offset_hook.call()
@@ -8118,6 +8140,20 @@ func cannon_family(family: String, onbeat := false, kind := "cannon_live") -> vo
 # One note more of the phrase for every shot of a park's table in one chain, the whole phrase at its top.
 func _on_table_shot(_id: String, _at: Vector3, mult: int) -> void:
 	cannon_line(mult)
+
+
+# The mode answers with the whole phrase on the next beat, its peak with the same an octave up.
+func _on_table_phase(phase: String) -> void:
+	if phase == TableRules.MODE:
+		cannon_motif("cannon_live", true)
+	elif phase == TableRules.PEAK:
+		cannon_motif("cannon_peak", true, false, 12)
+
+
+# A chain that pays ends on the phrase as one chord. One that pays nothing just goes out.
+func _on_table_chain_ended(_mult: int, pay: float) -> void:
+	if pay > 0.0:
+		cannon_motif("cannon_landing", false, true)
 
 
 func cannon_line(combo: int) -> void:

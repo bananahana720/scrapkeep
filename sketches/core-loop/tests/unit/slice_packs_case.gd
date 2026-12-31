@@ -40,6 +40,8 @@ func _slice_director(seed_value: int) -> Director:
 	d.elite = SliceDefs.elite()
 	d.elite_arrival = SliceDefs.elite_arrival()
 	d.use_row(SliceDefs.of(1))
+	# The clock's packs alone. A horde has its own room, see crowd_rhythm_test and horde_call_test.
+	d.rhythm = null
 	return d
 
 

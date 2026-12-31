@@ -69,7 +69,11 @@ func _rules() -> void:
 	_ok = t.check("the chain stops at x5", r.mult == TableRules.MOST)
 	var owed := r.pot
 	_ok = t.check("a chain that ends pays once, and every light is on", is_equal_approx(r.tick(TableRules.PEAK_S), owed) and r.pot == 0.0 and r.mult == 0 and r.lit("a"))
+	_ok = t.check("without a chain its time is whole", is_equal_approx(r.time_share(), 1.0))
 	_ok = r.shoot("b")
+	_paid = r.tick(TableRules.LINK_S * 0.5)
+	_ok = t.check("half its time later half is left", is_equal_approx(r.time_share(), 0.5))
+	r.left_s = TableRules.LINK_S
 	_paid = r.tick(5.0)
 	r.wreck(10.0)
 	_ok = t.check("a machine beaten gives a second back", is_equal_approx(r.left_s, TableRules.LINK_S - 4.0))
@@ -140,7 +144,17 @@ func _in_park() -> void:
 	var bus: GameEvents = g.events
 	var _b := bus.table_shot.connect(func(id: String, _at: Vector3, mult: int) -> void: told.append([id, mult]))
 	var shot := table.shots()[3]
-	await _roll_through(shot.at, 13.0)
+	# From the edge of the mouth, or it would stop before it and prove nothing.
+	var edge := shot.at + Vector3.LEFT * (ParkTable.REACH_M + 1.0)
+	edge.y = _ground().call(&"height", edge.x, edge.z)
+	edge.y += 1.2
+	var slow: PlayerBall = g.player
+	slow.reset_to(edge, Vector3.RIGHT * 14.0)
+	var came_in := false
+	for _k in 40:
+		await physics_frame
+		came_in = came_in or ParkTable.within(shot.at, slow.shown_position())
+	_ok = t.check("the slow ball rolls into the mouth", came_in)
 	_ok = t.eq("a slow ball makes no shot", told, [])
 	await _enter()
 	table = _table()
@@ -151,6 +165,17 @@ func _in_park() -> void:
 	table.thrown(high + Vector3.LEFT * 20.0, high + Vector3.LEFT * 10.0)
 	table.thrown(high + Vector3.LEFT * 10.0, high + Vector3.RIGHT * 10.0)
 	_ok = t.eq("a thrown machine that flies through makes the next one", told, [[shot.id, 1], [other.id, 2]])
+	_paid = table.rules.end()
+	var fifth := table.shots()[5]
+	var mid: Vector3 = fifth.at + Vector3.UP * 3.0
+	var combat: Node = g.ctx.spawner
+	var hulks: Array = combat.get(&"_hulks")
+	hulks.append({"at": mid + Vector3.LEFT * 12.0, "vel": Vector3.RIGHT * 40.0, "radius": 1.0, "left": 1.1, "hit": {}, "mult": 1.0, "thrown": true})
+	for _i in 30:
+		await physics_frame
+	_ok = t.eq("the table sees a thrown wreck fly", told.size(), 3)
+	_paid = table.rules.end()
+	_ok = table.rules.shoot(shot.id) and table.rules.shoot(other.id)
 	g.ctx.calm = false
 	for _i in 3:
 		await physics_frame

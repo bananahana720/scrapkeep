@@ -23,6 +23,9 @@ const Flood := preload("res://src/world/flood.gd")
 const Director := preload("res://src/world/director.gd")
 const Horde := preload("res://src/world/horde.gd")
 const HordeCrowd := preload("res://src/world/horde_crowd.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
+const HordeLeaders := preload("res://src/world/horde_leaders.gd")
 const LightCrowdRows := preload("res://src/world/light_crowd_rows.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ArrivalPlaces := preload("res://src/world/arrival_places.gd")
@@ -135,6 +138,7 @@ var director
 var horde := Horde.new()
 ## Its light half.
 var light_horde: HordeCrowd
+var horde_leaders := HordeLeaders.new()
 var events
 var _lost_land: LostLand
 # Where the events stand that are announced or on, by their id.
@@ -2464,9 +2468,7 @@ func _raise_crowd() -> void:
 	var spawner: Object = ctx.spawner
 	light_horde.nip = Callable(spawner, &"crowd_nips") if spawner != null and spawner.has_method(&"crowd_nips") else Callable()
 	light_horde.fell = func(at: Vector3, count: int) -> void:
-		horde.count_fallen(count)
-		var bus: GameEvents = ctx.events
-		bus.crowd_mown.emit(at, count)
+		horde.mow(count, at)
 		_park_sfx("clank", at, -10.0 + minf(8.0, count), 1.25)
 	light_horde.came_in = horde.count_sent
 	light_horde.way_in = _crowd_way_in
@@ -2515,31 +2517,69 @@ func _step_crowd(delta: float, ball: Vector3) -> void:
 	if light_horde == null:
 		return
 	var crowd: Director = director
-	light_horde.escort(crowd.charging)
-	if crowd.rhythm_held() and not crowd.charging and light_horde.is_on():
-		light_horde.leave()
+	light_horde.mind(crowd.charging, crowd.rhythm_held())
+	if crowd.horde_spent():
+		light_horde.no_more()
 	light_horde.step(delta, ball, ctx.player.state.velocity)
 	crowd.light_near = light_horde.is_on()
+	var told: Object = ctx
+	if crowd.rhythm_held():
+		_leaders_stop()
+	var gate_flight: Object = launch
+	var carried: bool = ride != null or gate_flight.call(&"flying")
+	horde_leaders.step(delta, horde.is_on() and crowd.horde_strikes() and not carried, ball, ctx.player.state.velocity, told.call(&"heading"),
+		LandingBook.row().warn, _leaders(), _leader_throws, _leader_winds)
+
+
+# What its leaders threw bursts in the air as a gate opens or a Warden begins.
+func _leaders_stop() -> void:
+	for shot in get_tree().get_nodes_in_group("leader_shot"):
+		shot.call(&"call_off")
+
+
+func _leader_winds(leader: Node3D, seconds: float) -> void:
+	var root: Object = ctx.root
+	var shown: Object = root.get("presentation")
+	if shown != null:
+		shown.call(&"leader_winds", leader, seconds)
+
+
+func _leaders() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		var one := enemy as EnemyBase
+		if one != null and one.leads_pack and not one.is_dead():
+			out.append(one)
+	return out
+
+
+func _leader_throws(leader: Node3D, landing: Vector3, flight: float) -> void:
+	var spawner: Object = ctx.spawner
+	if spawner != null and spawner.has_method(&"leader_throws"):
+		spawner.call(&"leader_throws", leader, landing, flight, light_horde.look)
 
 
 ## Where a told horde lands, where the lamp of its sign is, and how much of the sign is over. Empty when none is on its way.
 func coming_horde() -> Dictionary:
-	var told := horde.coming()
-	if not told.is_empty():
-		var foot: Vector3 = told.at
-		told["lamp"] = foot + Vector3.UP * EventView.HordeMast.HIGH_M
-	return told
+	var row := horde.coming()
+	if not row.is_empty():
+		row["lamp"] = row["at"] + Vector3.UP * EventView.HordeMast.HIGH_M
+	return row
 
 
 func _step_director(delta: float) -> void:
 	if crown_works != null and crown_works.quiet():
+		if light_horde != null:
+			light_horde.mind(false, true)
+			_leaders_stop()
+			light_horde.step(delta, _ball_now(), ctx.player.state.velocity)
 		return
 	var stands: String = ctx.flow.state_name()
 	director.charging = stands == "beacon"
 	var pack_mind: Director = director
 	pack_mind.away = stands in ["gates", "launch"]
-	var flow: Node = ctx.flow
-	pack_mind.fighting = flow.call(&"big_fight_on")
+	var park_flow: Object = ctx.flow
+	pack_mind.fighting = park_flow.call(&"big_fight_on")
 	director.spike = director.charging or events.spike()
 	director.heft_class = ctx.run.heft_class()
 	_build_clock += delta
@@ -2561,7 +2601,7 @@ func _step_director(delta: float) -> void:
 	var v: Vector3 = ctx.player.state.velocity
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
-	var big_fight: bool = flow.call("state_name") in Crews.BIG_FIGHTS
+	var big_fight: bool = park_flow.call("state_name") in Crews.BIG_FIGHTS
 	if is_instance_valid(crews):
 		crews.big_fight = big_fight
 	var pack_director: Director = director

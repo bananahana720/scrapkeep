@@ -78,6 +78,8 @@ var given := ParkGiven.new()
 # freed() when a cage opens, hush() to have everybody quiet for a scene.
 var lines: Node
 var dev := false
+# Whether the machines wait for the beat of the music. A test that steps a machine by hand moves no music.
+var on_beat := true
 
 var _hit_stop: Callable
 
