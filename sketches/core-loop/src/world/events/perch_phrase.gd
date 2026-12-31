@@ -294,6 +294,8 @@ func _in_sight(ball: Vector3, run: Vector3) -> Vector3:
 	var most := -1.0
 	var post := Vector2(_post.x, _post.z)
 	for place: Vector3 in places:
+		if _kept_off(place):
+			continue
 		var room := INF
 		for sight: int in SIGHTS:
 			var lens := ball + run * (HungLoad.WARN * sight / SIGHTS) - run.normalized() * LENS_M
@@ -310,10 +312,17 @@ func _in_sight(ball: Vector3, run: Vector3) -> Vector3:
 	return best
 
 
-func _mark(at: Vector3, warn: float, hung := false) -> void:
+# Nothing comes down where the bolt lies or goes, nor at the spire.
+func _kept_off(at: Vector3) -> bool:
 	for i in _keep_off.size():
 		if (at - _keep_off[i]).slide(Vector3.UP).length() < (SPIRE_M if i == 2 else HOME_M):
-			return
+			return true
+	return false
+
+
+func _mark(at: Vector3, warn: float, hung := false) -> void:
+	if _kept_off(at):
+		return
 	var ground: Object = _hand.terrain
 	at.y = ground.call("height", at.x, at.z)
 	var ring: Telegraph = Telegraph.secondary_ring(_hand.world_root, _hand.terrain, Threat.Type.INSTANT, at, RADIUS, warn, REACH)
