@@ -370,6 +370,10 @@ func targets() -> Array[Dictionary]:
 			if flow.has_method("choice_points"):
 				for at in flow.choice_points():
 					out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
+				@warning_ignore("unsafe_method_access")
+				var way_on: Vector3 = flow.won_way_out()
+				if way_on.is_finite():
+					out.append({"at": way_on, "kind": "reward_offered", "icon": _glyph("obj_gate")})
 		"launch":
 			var out_at: Vector3 = flow.ride_out()
 			if out_at.is_finite():
@@ -741,7 +745,7 @@ func _spray_hides() -> bool:
 
 func markers(size: Vector2) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if game == null or not (game.flow.in_play() or game.flow.has_method("choice_open") and game.flow.choice_open()) or _spray_hides():
+	if game == null or not (game.flow.in_play() or won_goal()) or _spray_hides():
 		return out
 	var cam := _projection_camera()
 	var screen := Rect2(Vector2.ZERO, size)
@@ -1102,15 +1106,31 @@ func in_picture(body: Node3D, size: Vector2, behind_rock: bool) -> bool:
 # The goal line asks for a prize arch, and the player has not had one in the picture yet: they are still to rise, lie behind
 # the ball or behind a rock. Until then another opening in the picture could be taken for the one meant.
 func arch_unseen() -> bool:
+	if _arch_seen_s < ARCH_SEEN_S and not _arches_after_boss().is_empty():
+		return true
 	return game.flow.state_name() == "gates" and game.build != null and game.build.gates.is_open() \
 		and not game.flow.leaves_by_the_net() and _arch_seen_s < ARCH_SEEN_S
 
 
+# The arches that a boss's fall opens in its own hall.
+func _arches_after_boss() -> Array[Vector3]:
+	var none: Array[Vector3] = []
+	@warning_ignore("unsafe_method_access")
+	return game.flow.choice_points() if game.flow.has_method("choice_points") else none
+
+
+# A won fight that still has somewhere to go: arches to choose from, or a way out.
+func won_goal() -> bool:
+	@warning_ignore("unsafe_method_access")
+	return game.flow.has_method("choice_open") and (game.flow.choice_open() or game.flow.won_way_out().is_finite())
+
+
 func _step_arch_seen(delta: float) -> void:
-	if gate_points.is_empty() or get_tree().paused or not arch_unseen():
+	var arches := gate_points if not gate_points.is_empty() else _arches_after_boss()
+	if arches.is_empty() or get_tree().paused or not arch_unseen():
 		return
 	var cam := _projection_camera()
-	for at in gate_points:
+	for at in arches:
 		var arch := at + Vector3.UP * ARCH_MIDDLE_M
 		if not cam.is_position_behind(arch) and get_viewport_rect().has_point(cam.unproject_position(arch)) and in_sight(cam, arch):
 			_arch_seen_s += delta

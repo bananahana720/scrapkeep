@@ -778,7 +778,12 @@ func _clear_for_scene(on: bool) -> void:
 	if _scene_tween != null:
 		_scene_tween.kill()
 	_scene_tween = create_tween().set_parallel(true)
+	# A way out that stands open keeps its lamp: the scene asks nothing, but who wants to go sees where.
+	@warning_ignore("unsafe_method_access")
+	var way_on: bool = on and game.flow.has_method("won_way_out") and game.flow.won_way_out().is_finite()
 	for part in get_children():
+		if way_on and part == edge_markers:
+			continue
 		if part is CanvasItem:
 			_scene_tween.tween_property(part, "modulate:a", 0.0 if on else 1.0, 0.0 if UiTokens.reduced_motion else 0.35)
 		elif part is CanvasLayer:
@@ -2013,13 +2018,12 @@ func layout(size: Vector2) -> void:
 	var bottom := ScreenRegions.rect("bottom", size)
 
 	if _heading != null:
-		_heading.reset_size()
-		_heading.position = Vector2((size.x - _heading.size.x) * 0.5, top.position.y + 12.0)
+		_seat_heading(size)
 	if _plate != null:
 		var plate_size := _plate_size()
 		_plate.size = plate_size
 		_plate.position = Vector2((size.x - plate_size.x) * 0.5, top.position.y + PLATE_TOP)
-		if _heading != null:
+		if _heading != null and _plate.visible:
 			_heading.position.y = _plate.position.y + plate_size.y + PLATE_GAP
 			# Beside the plate, not under it: the raised weak point is seen below the phase marks.
 			var beside: float = _plate.position.x - _heading.size.x - PLATE_GAP * 2.0
@@ -2071,6 +2075,12 @@ func layout(size: Vector2) -> void:
 			carried_note.place(cons_right - ConsumableSlot.SLOT_SIZE.x - float(UiTokens.GAP_S),
 				bottom.end.y - NixieRail.FLOOR - ConsumableSlot.SLOT_SIZE.y + ConsumableSlot.BOX_H * 0.5)
 	_laid_pieces = _piece_sizes()
+
+
+# In the middle of the top.
+func _seat_heading(size: Vector2) -> void:
+	_heading.reset_size()
+	_heading.position = Vector2((size.x - _heading.size.x) * 0.5, ScreenRegions.rect("top", size).position.y + 12.0)
 
 
 func _piece_sizes_match() -> bool:
@@ -2357,6 +2367,8 @@ func objective_reading() -> Dictionary:
 		site = null
 	# One that a shift woke early is up, but there is nothing to break before the ball is as near as in any other shift.
 	var fighting: bool = _engaged and not flow.woke_early()
+	@warning_ignore("unsafe_method_access")
+	var arches: bool = flow.has_method("choice_points") and not flow.choice_points().is_empty()
 	var reading := {
 		"state": flow.state_name(),
 		"sealed": flow.sealed,
@@ -2368,6 +2380,7 @@ func objective_reading() -> Dictionary:
 		"struggling": _struggle.struggling and not (warden != null and warden.get("guard_words")),
 		"distance": distance,
 		"card": launch_card.showing(),
+		"choice": arches,
 		"site_at_hand": site != null,
 		"lead": not lead.is_empty(),
 		"yard_locked": gate != null and gate.lock_active(),
@@ -2430,6 +2443,37 @@ func objective_reading() -> Dictionary:
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
 		# The line for a stuck player is read whole.
 		"step": -1 if _stuck.saying else Objectives.live_step(id, String(asked[0]["what"]) if not asked.is_empty() else "")}
+
+
+# The panels a mark at the edge makes way for.
+func _signs_up() -> Array[Rect2]:
+	var signs: Array[Rect2] = []
+	for panel in corner_rects():
+		signs.append(panel.rect)
+	if not edge_markers.gate_points.is_empty():
+		signs.append_array(game.build.gates.keep_clear_rects())
+	var flourish = game.presentation.flourish if game.presentation != null else null
+	if flourish != null and flourish.playing:
+		signs.append_array(flourish.keep_clear_rects())
+	if way_picture.shown():
+		signs.append(way_picture.rect())
+	if miss_sign.shown():
+		signs.append(miss_sign.rect())
+	var crew = game.get_node_or_null("Workshop")
+	if crew != null:
+		signs.append_array(crew.bubble.card_rects())
+	return signs
+
+
+# The line for the arches a won fight offers, as after a Warden. It is empty until they stand.
+func _say_choice() -> void:
+	var goal := objective_reading()
+	@warning_ignore("unsafe_method_access")
+	_objective.set_objective(goal["icon"], goal["words"], goal["color"], goal["progress"], goal["distance"], "", goal["step"])
+	@warning_ignore("unsafe_method_access", "unsafe_property_access")
+	_objective.stays = edge_markers.arch_unseen()
+	# The boss's plate is down, so its place beside the plate is not the line's any more.
+	_seat_heading(_screen_size())
 
 
 func plate_shown(reading := {}) -> Dictionary:
@@ -2668,7 +2712,9 @@ func _process(delta: float) -> void:
 		place_prompts(size, playing and not (_busy != null and _busy.signs_wait()))
 	# The gates a won fight offers still wait: the marks that find them stand, the rest of play stays down.
 	var choosing: bool = not playing and flow != null and flow.has_method("choice_open") and flow.choice_open()
-	var playing_int := (1 if playing else 0) + (2 if choosing else 0)
+	@warning_ignore("unsafe_method_access")
+	var way_on: bool = not playing and flow != null and edge_markers.won_goal()
+	var playing_int := (1 if playing else 0) + (2 if choosing else 0) + (4 if way_on else 0)
 	var confirming := kit_confirming()
 	var lead: bool = first_steps.drive_leads()
 	# At a fresh drop the stage name holds the kit toast offscreen. Show
@@ -2683,11 +2729,12 @@ func _process(delta: float) -> void:
 	if playing_int != _hud_last_playing:
 		_hud_last_playing = playing_int
 		for piece in _play_pieces:
-			var shown: bool = playing or choosing and piece == edge_markers
+			var shown: bool = playing or way_on and piece == edge_markers or choosing and piece == _heading
 			if piece.visible != shown:
 				piece.visible = shown
 		if _plate != null and _plate.visible != playing:
 			_plate.visible = playing
+			layout(size)
 	var want_part_vis: bool = playing and (part_name.bought or not confirming) and part_name.left > 0.0
 	if part_name.visible != want_part_vis:
 		part_name.visible = want_part_vis
@@ -2724,6 +2771,10 @@ func _process(delta: float) -> void:
 		nixie_rail.clear()
 		consumable_slot.clear()
 		carried_note.clear()
+		if choosing:
+			_say_choice()
+		if way_on:
+			edge_markers.sign_rects = _signs_up()
 		return
 	var flow_state: String = flow.state_name()
 	var slow_gap := 0.096 if flow_arena else 0.144
@@ -2772,22 +2823,7 @@ func _process(delta: float) -> void:
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
 		edge_markers.corner_rects.assign(instrument_display.corners())
-		var signs: Array[Rect2] = []
-		for panel in corner_rects():
-			signs.append(panel.rect)
-		if not edge_markers.gate_points.is_empty():
-			signs.append_array(game.build.gates.keep_clear_rects())
-		var flourish = game.presentation.flourish if game.presentation != null else null
-		if flourish != null and flourish.playing:
-			signs.append_array(flourish.keep_clear_rects())
-		if way_picture.shown():
-			signs.append(way_picture.rect())
-		if miss_sign.shown():
-			signs.append(miss_sign.rect())
-		var crew = game.get_node_or_null("Workshop")
-		if crew != null:
-			signs.append_array(crew.bubble.card_rects())
-		edge_markers.sign_rects = signs
+		edge_markers.sign_rects = _signs_up()
 		var tbl = game.ctx.stages
 		var world: int = tbl.world_of(run.stage)
 		var world_stages: int = tbl.last_of(world) - tbl.first_of(world) + 1

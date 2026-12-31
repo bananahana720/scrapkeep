@@ -785,6 +785,11 @@ func way_out_at() -> Vector3:
 	return _sieve.way_out_at() if is_instance_valid(_sieve) else Vector3.INF
 
 
+# The way out as a goal: only once what the last blow did has been seen.
+func way_on() -> Vector3:
+	return way_out_at() if _finale.seen() else Vector3.INF
+
+
 # How far out the light on the floor has run, 0 when there is none.
 func floor_light() -> float:
 	return _sieve.floor_light()
