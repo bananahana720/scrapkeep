@@ -28,6 +28,7 @@ var called := 0
 var hordes := 0
 var _left := 0.0
 var _alone := 0.0
+var _quiet := false
 var _rolled := 0.0
 var _rest_s := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -44,18 +45,23 @@ func hurt(share: float) -> void:
 
 
 # `held`: a Warden or a beacon has its own rule for the crowd, so the rhythm stands still. Only a sign that is up runs
-# out: its machines are on their way.
-func advance(delta: float, engaged: bool, rolled_m: float, held := false) -> void:
+# out: its machines are on their way. `engaged`: a machine near the ball strikes. `near`: one of the crowd is close or on
+# its way, whether it strikes or still drives up.
+func advance(delta: float, engaged: bool, rolled_m: float, held := false, near := false) -> void:
+	var quiet := _quiet
+	_quiet = false
 	if not engaged:
 		heat = maxf(0.0, heat - DECAY_PER_S * delta)
 	if held and phase != Phase.SIGN:
 		return
 	_left -= delta
-	_alone = 0.0 if engaged else _alone + delta
+	_alone = 0.0 if engaged or near else _alone + delta
 	match phase:
 		Phase.BUILD:
-			if _left <= 0.0 or heat >= PEAK:
-				_enter(Phase.FADE if heat >= PEAK else Phase.SIGN)
+			if heat >= PEAK:
+				_enter(Phase.FADE)
+			elif _left <= 0.0 and not quiet:
+				_enter(Phase.SIGN)
 		Phase.SIGN:
 			if _left <= 0.0:
 				_enter(Phase.HORDE)
@@ -73,8 +79,9 @@ func advance(delta: float, engaged: bool, rolled_m: float, held := false) -> voi
 
 
 ## The ball is in one of the park's quiet places: a fight that is over rests there. The clock of the next horde runs on,
-## or a park with many quiet places would never see one.
+## or a park with many quiet places would never see one, but no horde is called before the ball has left. Told every step.
 func rest_here() -> void:
+	_quiet = true
 	if phase == Phase.FADE:
 		_enter(Phase.REST)
 
@@ -85,7 +92,7 @@ func rest_here() -> void:
 func let_through(groups: int, quiet := false) -> int:
 	if phase == Phase.BUILD and not quiet:
 		return groups
-	if quiet or phase != Phase.FADE and _rest_s < REST_S.x:
+	if phase != Phase.FADE and _rest_s < REST_S.x:
 		_put_aside(groups)
 	return 0
 

@@ -2236,6 +2236,7 @@ func director_held(dismiss_left := false) -> int:
 	director.close_packs.clear()
 	var limited: bool = director.limits_at(ball)
 	director.strike_near = false
+	director.pack_near = false
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if not enemy is Node3D:
 			continue
@@ -2253,6 +2254,8 @@ func director_held(dismiss_left := false) -> int:
 			_tell_yard(enemy, named, spot, ball)
 		elif director.rhythm != null and not director.strike_near and spot.distance_to(ball) <= Director.STRIKE_M:
 			director.strike_near = _strikes(enemy)
+		if director.rhythm != null and enemy.has_meta("pack_seq") and not (enemy.has_method("is_dead") and enemy.is_dead()):
+			director.tell_pack(spot, ball)
 		if Director.holds(named, spot, ball) and (enemy.has_meta("pack_seq") or spot.distance_to(ball) <= Director.STRIKE_M):
 			held += 1
 			if director.is_large(named):

@@ -74,6 +74,8 @@ const NEVER_HOLDS := ["warden"]
 # group may come than the row allows, so that a charge never goes quiet.
 const YARD_M := 110.0
 const STRIKE_M := 60.0
+# A machine of a pack this close still counts as with the ball: packs land up to 90 m away and drive the rest.
+const PACK_NEAR_M := 100.0
 const LULL_S := 6.0
 # A machine that cannot walk counts for the limit only as far as the longest shot of its kind reaches, a lobber's.
 const FIXED_REACH_M := 75.0
@@ -150,6 +152,7 @@ var yard_packs: Array[int] = []
 var close_packs: Array[int] = []
 var _breathing := false
 var strike_near := false
+var pack_near := false
 # Null: groups come on the clock alone.
 var rhythm: CrowdRhythm = null
 var _arrival_s := ARRIVAL
@@ -603,6 +606,11 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	return due
 
 
+## A living machine of a pack stands at `spot`.
+func tell_pack(spot: Vector2, ball: Vector2) -> void:
+	pack_near = pack_near or spot.distance_to(ball) <= PACK_NEAR_M
+
+
 func _rhythm_held() -> bool:
 	return charging or not _held_by.is_empty() or not crowd.is_empty()
 
@@ -613,7 +621,7 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	_last_ball = ball
 	if quiet:
 		rhythm.rest_here()
-	rhythm.advance(delta, strike_near, rolled, _rhythm_held())
+	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), pack_near or not arrivals.is_empty())
 	var groups := rhythm.take_call()
 	if groups <= 0:
 		return

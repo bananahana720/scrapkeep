@@ -39,6 +39,8 @@ func _initialize() -> void:
 	_director()
 	_long_rest()
 	_never_empty()
+	_called_outside()
+	_drives_up()
 	_no_room()
 	_signs_run_out()
 	_camp_crew()
@@ -163,16 +165,46 @@ func _never_empty() -> void:
 	var rhythm := Rhythm.new(7)
 	told = _t.eq("every group of the clock comes while it builds", [rhythm.let_through(1), rhythm.let_through(2), rhythm.owed], [1, 2, 0])
 	var waited := []
-	for near: bool in [true, false]:
+	# Struck by it, driven at by it, alone.
+	for row: Array in [[true, false], [false, true], [false, false]]:
 		var horde := Rhythm.new(7)
 		var ticks := 0
 		while horde.phase != Rhythm.Phase.HORDE:
 			horde.advance(1.0 / 60.0, false, 0.0)
 		while horde.phase != Rhythm.Phase.REST:
-			horde.advance(1.0 / 60.0, near, 0.0)
+			horde.advance(1.0 / 60.0, row[0], 0.0, false, row[1])
 			ticks += 1
 		waited.append(roundi(ticks / 60.0))
-	told = _t.eq("a fought horde takes its time, one left behind is over after four seconds", waited, [26, 4])
+	told = _t.eq("a fought horde takes its time, one that still drives up is no rest yet, one left behind is over after four seconds", waited, [26, 14, 4])
+
+
+# A horde that landed out of reach and still drives up is not one that was left behind.
+func _drives_up() -> void:
+	var lasted := []
+	for far: float in [90.0, 110.0]:
+		var director := Director.new(5)
+		director.rhythm = Rhythm.new(5)
+		var ticks := 0
+		while director.rhythm.phase != Rhythm.Phase.FADE and director.rhythm.phase != Rhythm.Phase.REST:
+			var due := director.advance(1.0 / 60.0, 0)
+			ticks += int(director.rhythm.phase == Rhythm.Phase.HORDE and director.arrivals.is_empty() and due.is_empty())
+			director.pack_near = false
+			director.tell_pack(Vector2(far, 0.0), Vector2.ZERO)
+		lasted.append(roundi(ticks / 60.0))
+	told = _t.check("machines 90 m away are still coming, 110 m away they are left behind", lasted[0] >= 12 and lasted[1] <= 5, str(lasted))
+	var held := (World as GDScript).source_code.get_slice("func director_held(", 1).get_slice("\nfunc ", 0)
+	told = _t.check("the world tells the director where the packs are", held.contains("director.tell_pack(") and held.contains("director.pack_near = false"), "")
+
+
+# The horde whose time comes in a quiet place waits until the ball has left it.
+func _called_outside() -> void:
+	var rhythm := Rhythm.new(7)
+	for _i in 40 * 60:
+		rhythm.rest_here()
+		rhythm.advance(1.0 / 60.0, false, 0.0)
+	var inside := rhythm.phase
+	rhythm.advance(1.0 / 60.0, false, 0.0)
+	told = _t.eq("no horde is called in a quiet place, and at once outside", [inside, rhythm.phase], [Rhythm.Phase.BUILD, Rhythm.Phase.SIGN])
 
 
 # A horde that finds the park full is not told and not lost: it comes once there is room.
