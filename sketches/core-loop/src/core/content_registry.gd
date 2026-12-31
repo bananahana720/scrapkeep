@@ -109,7 +109,7 @@ const GOLDEN_HASHES := {
 	"boss.codex_entries.ENTRIES": "a081856b137c9cb2987f6c3a6a0ae72b6ef260c9a566d483eae09392f9ac3139",
 	"boss.codex_entries.WAKING": "e464429160c35c5973c3326d00f96ae62fea3341b6ea26a6e711d19c3ae89c85",
 	"boss.codex_entries.MIND": "ec10394d18dfa3d1c3174a9578f92a8c92343f114b47e5ecfe4a59fe4fc5335c",
-	"parts.rows": "ac6173aab242389180dd8c6bf6f6ae5278c8772ce56e83472ea79e8d8520d934",
+	"parts.rows": "233628cd8a6cd2d95b2ac28cc1979135c0b1f5f665ab2cf13061ec5c18c81e5b",
 	"item_gen.RARITY": "2d1781de2528d605c781d9dbb96366c3fec9b75ec0944e75e35997bd31f6ebab",
 	"worlds.ROWS": "4c55aed111cedaf6eba8eef1e702c3bf8b9be0c2dc71a7d2cec392a1dca0f553",
 	"worlds.BOSSES": "f981810f53ca9aa09df43055d5481eef9a523ca489717258c8f4061ec94528e2",
