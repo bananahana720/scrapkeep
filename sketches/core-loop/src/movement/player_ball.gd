@@ -113,6 +113,8 @@ var heft_of := Callable()
 var mass_of := Callable()
 var pressure_grant := Callable()
 var hulk_launch := Callable()
+# How a machine that a fast shot has knocked loose flies when this ball rams it; zero for one that stands firm.
+var loose_throw := Callable()
 var interact_claim := Callable()
 # Looks for what the hook would take now. Without it the last look stands.
 var look_for_aim := Callable()
@@ -795,6 +797,16 @@ func _runs_through(body: Node3D) -> bool:
 	return (gun_silent() or storming() or leaping_at(body)) and body.has_method("lets_through") and body.lets_through()
 
 
+func _loose_throw(body: Node3D) -> Vector3:
+	return loose_throw.call(body, state.velocity.slide(Vector3.UP).normalized()) if loose_throw.is_valid() else Vector3.ZERO
+
+
+# How hard a ram throws a machine: a loose one flies at the same speed whatever it weighs.
+func _throws(body: Node3D, shove: float) -> float:
+	var thrown := _loose_throw(body)
+	return shove if thrown == Vector3.ZERO else maxf(shove, thrown.length() * float(body.get("weight")))
+
+
 # A machine that has nothing to do with the ball any more gets out of its way: the ball rolls on as it came, and that
 # earns nothing.
 func _gives_way(machine: Node3D) -> bool:
@@ -867,6 +879,9 @@ func put_down(body) -> void:
 
 # A machine run through is thrown to its side of the road, never on ahead into the ball's way.
 func _aside(body: Node3D, away: Vector3) -> Vector3:
+	var thrown := _loose_throw(body)
+	if thrown != Vector3.ZERO:
+		return thrown.normalized()
 	var way := state.velocity.slide(Vector3.UP).normalized()
 	return _to_side(way, away) if (_runs_through(body) or _gives_way(body)) and way != Vector3.ZERO else away
 
@@ -1964,7 +1979,7 @@ func _hits_hard(machine: Node3D, speed: float) -> bool:
 func _can_bowl(body: Node3D) -> bool:
 	if not is_instance_valid(body) or not body.is_in_group("enemy"):
 		return false
-	if _runs_through(body) or _gives_way(body):
+	if _runs_through(body) or _gives_way(body) or _loose_throw(body) != Vector3.ZERO:
 		return true
 	if _rebounds_off(body):
 		return false
@@ -2013,18 +2028,24 @@ func _try_crush(body: Node3D) -> void:
 	if landing:
 		smash_landing = body
 	_ran_through(body)
+	var flies := planar_velocity()
+	var pushed := Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), _landing_mult)
+	if _loose_throw(body) != Vector3.ZERO:
+		flies = _loose_throw(body)
+		pushed = _throws(body, pushed)
 	if bowl:
 		var to_enemy := body.global_position - ball_position()
 		var away := Vector3(to_enemy.x, 0.0, to_enemy.z)
 		var radial := away.normalized() if away.length() > 0.01 else (planar_velocity().normalized() if speed > 0.01 else Vector3.FORWARD)
 		radial = _aside(body, radial)
 		var shove: float = Augments.RAM_KNOCK * _landing_mult if body.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), _landing_mult)
+		shove = _throws(body, shove)
 		if body.has_method("knock"):
 			body.knock(radial + Vector3.UP * 0.35, shove)
 		if body.has_method("flash"):
 			body.flash()
 	struck.emit(body, RAM, _landing_force(RAM, speed))
-	_bowl_if_killed(body, planar_velocity(), Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), _landing_mult))
+	_bowl_if_killed(body, flies, pushed)
 	if landing:
 		_finish_landing(body, closing)
 	smash_landing = null
@@ -2457,6 +2478,7 @@ func ram_in_passing(body, normal: Vector3, came := Vector3.INF) -> void:
 	var to_enemy: Vector3 = body.global_position - ball_position()
 	var away := _aside(body, Vector3(to_enemy.x, 0.0, to_enemy.z).normalized())
 	var shove: float = Augments.RAM_KNOCK * _landing_mult if body.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
+	shove = _throws(body, shove)
 	_ran_through(body)
 	if _rebounds_off(body):
 		body.knock(away + Vector3.UP * 0.2, 6.0 * _landing_mult)
@@ -2624,7 +2646,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		_rebound(enemy, normal, before, planar, away)
 	elif _hits_hard(enemy, planar) and not _turned_from(enemy):
 		var gives_way := _knocks_aside(enemy)
-		var done_with_ball := _gives_way(enemy)
+		var done_with_ball := _gives_way(enemy) or _loose_throw(enemy) != Vector3.ZERO
 		if _can_bowl(enemy):
 			var eid := enemy.get_instance_id()
 			_crushing[eid] = true
@@ -2638,6 +2660,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		elif gives_way:
 			away = _to_side(before.slide(Vector3.UP).normalized(), away, 1.0)
 		var shove: float = Augments.RAM_KNOCK * _landing_mult if enemy.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
+		shove = _throws(enemy, shove)
 		if gives_way:
 			var weight = enemy.get("weight")
 			shove = minf(shove, ASIDE_MPS * (float(weight) if weight != null else 1.0))

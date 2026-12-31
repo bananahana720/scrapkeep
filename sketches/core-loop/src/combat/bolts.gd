@@ -8,6 +8,7 @@ const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Weapons := preload("res://src/combat/weapons.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const BOLT_SHADER := preload("res://assets/shaders/bolt_projectile.gdshader")
 
@@ -106,17 +107,21 @@ const TICK_S := 0.22
 const TICK_TALL := 0.065
 const TICK_FAST := 1.4
 const TICK_SHARE_M := 2.0
+# Eight long ticks stay round a machine that is loose and close in on it as its time runs out: ram it before they meet.
+const LOOSE_MARKS := 6
+const LOOSE_TALL := 0.075
+const LOOSE_WIDE := 2.2
 const TICK_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled;
 #include "res://assets/shaders/horde_effects.gdshaderinc"
-varying flat vec2 state;
+varying flat vec3 state;
 void vertex() {
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	state = INSTANCE_CUSTOM.xy;
+	state = INSTANCE_CUSTOM.xyz;
 	vec3 at = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
 	float tall = 2.0 * max(-at.z, 0.05) / abs(PROJECTION_MATRIX[1][1]);
-	float half_size = length(MODEL_MATRIX[1].xyz) * tall;
+	float half_size = max(length(MODEL_MATRIX[1].xyz) * tall, INSTANCE_CUSTOM.w);
 	MODELVIEW_MATRIX = mat4(1.0);
 	VERTEX = at + vec3((UV.x - 0.5) * 2.0 * half_size, (0.5 - UV.y) * 2.0 * half_size, 0.0);
 }
@@ -130,11 +135,11 @@ float mark(vec2 p, float turn, float gone, float rim) {
 }
 void fragment() {
 	vec2 p = vec2(UV.x - 0.5, 0.5 - UV.y) * 2.0;
-	float gone = 1.0 - (1.0 - state.x) * (1.0 - state.x);
+	float gone = state.z > 0.5 ? 1.0 - state.x : 1.0 - (1.0 - state.x) * (1.0 - state.x);
 	float on = max(mark(p, 0.7854, gone, 0.0), state.y * mark(p, 0.0, gone, 0.0));
 	float ink = max(mark(p, 0.7854, gone, 0.055), state.y * mark(p, 0.0, gone, 0.055));
 	ALBEDO = COLOR.rgb * on;
-	ALPHA = COLOR.a * ink * (1.0 - smoothstep(0.55, 1.0, state.x)) * shot_coverage(VERTEX, horde_ball_view);
+	ALPHA = COLOR.a * ink * (1.0 - smoothstep(state.z > 0.5 ? 0.92 : 0.55, 1.0, state.x)) * shot_coverage(VERTEX, horde_ball_view);
 }
 """
 const ALPHA_FULL := 0.9
@@ -180,6 +185,8 @@ var _lines: MultiMesh
 var _lights: Array = []
 var _light_view: MultiMesh
 var _ticks: Array = []
+# The machines that stand loose, as combat keeps them.
+var loose := {}
 var _tick_view: MultiMesh
 var _dark_for := 0.0
 var _wall_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WORLD_MASK)
@@ -276,7 +283,7 @@ func setup() -> void:
 	var light_view := _flat_view(LIGHTS, LIGHT_SHADER)
 	_light_view = light_view.multimesh
 	add_child(light_view)
-	var tick_view := _flat_view(TICKS, TICK_SHADER)
+	var tick_view := _flat_view(TICKS + LOOSE_MARKS, TICK_SHADER)
 	(tick_view.material_override as ShaderMaterial).render_priority = PRIORITY
 	_tick_view = tick_view.multimesh
 	add_child(tick_view)
@@ -947,13 +954,23 @@ static func tick_tall(held: Dictionary) -> float:
 
 
 func _draw_ticks() -> void:
-	if _tick_view.visible_instance_count != _ticks.size():
-		_tick_view.visible_instance_count = _ticks.size()
+	var stand := loose.values().filter(func(held: Dictionary) -> bool: return is_instance_valid(held["on"]))
+	stand = stand.slice(maxi(0, stand.size() - LOOSE_MARKS))
+	var drawn := _ticks.size() + stand.size()
+	if _tick_view.visible_instance_count != drawn:
+		_tick_view.visible_instance_count = drawn
 	for i in _ticks.size():
 		var held: Dictionary = _ticks[i]
 		_tick_view.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * tick_tall(held)), held["at"]))
 		_tick_view.set_instance_color(i, Color(Palette.ARC.srgb_to_linear(), 0.6 if reduce_flashes else 1.0))
 		_tick_view.set_instance_custom_data(i, Color(float(held["age"]) / TICK_S, 1.0 if held["fast"] else 0.0, 0.0, 0.0))
+	for i in stand.size():
+		var held: Dictionary = stand[i]
+		var on: Node3D = held["on"]
+		var slot := _ticks.size() + i
+		_tick_view.set_instance_transform(slot, Transform3D(Basis.from_scale(Vector3.ONE * LOOSE_TALL), on.global_position))
+		_tick_view.set_instance_color(slot, Color(Palette.ARC.srgb_to_linear(), 0.6 if reduce_flashes else 1.0))
+		_tick_view.set_instance_custom_data(slot, Color(1.0 - float(held["left"]) / Weapons.LOOSE_S, 1.0, 1.0, float(on.get("radius")) * LOOSE_WIDE))
 
 
 func _draw_lines() -> void:

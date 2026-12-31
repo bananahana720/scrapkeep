@@ -505,6 +505,12 @@ const PIN_PER_SPEED := 0.5
 const PIN_CAP := 40.0
 const PIN_CARRY := 0.6
 const HULK_SECONDS := 0.6
+# A shot let go at speed knocks an ordinary machine loose for a moment. A ram goes through a loose machine without losing
+# speed and throws it at the nearest other one ahead of the ball.
+const LOOSE_S := 1.5
+const LOOSE_THROW_MPS := 20.0
+const LOOSE_REACH_M := 14.0
+const LOOSE_AHEAD := 0.5
 
 const SPRINT_PUNCH := 1.25
 

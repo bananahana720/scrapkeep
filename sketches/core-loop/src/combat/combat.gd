@@ -198,6 +198,8 @@ var fleet
 var bolts
 # What came of the last strike.
 var _judged := {}
+# The machines that a fast shot has knocked loose, by id: the machine and the seconds it stays so.
+var _loose := {}
 var effects
 var ground
 var volleys := 0
@@ -713,6 +715,8 @@ func setup(ctx_ref) -> void:
 	ctx.player.heft_of = heft
 	ctx.player.pressure_grant = _grant_pressure
 	ctx.player.hulk_launch = bowl_hulk
+	ctx.player.loose_throw = loose_throw
+	bolts.loose = _loose
 	ctx.player.mass_of = func() -> float: return ctx.run.mass
 	_reset_ledger()
 	ctx.events.demo_slammed.connect(_on_demo_slammed)
@@ -1239,6 +1243,8 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 		"impact": impact, "dunk": dunk, "chip": chip, "contact": contact, "element": element})
 	_by_hand = outer
 	_judged = hit["result"]
+	if kind == "ram":
+		var _spent: Variant = _loose.erase(enemy.get_instance_id())
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
 
@@ -2311,6 +2317,7 @@ func _physics_process(delta: float) -> void:
 	PackPressure.observe(ctx.player.planar_velocity(), ctx.player.tuning.f("cruise"))
 	if not horde_active or (tick + 2) % 3 == 0:
 		churn.step(delta * 3.0 if horde_active else delta)
+	_step_loose(delta)
 	_pin_step(EnemyBase.knocked_candidates() if horde_active else enemies, 4 if horde_active else 9999)
 	_hulk_step(enemies, delta, 3 if horde_active else 9999)
 	_bat_by_ball(shells)
@@ -3337,6 +3344,8 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 	if _did_something(_judged) and String(bolt.get("source", "weapon")) == "weapon":
 		var flying: Bolts = bolts
 		flying.tick(bolt, face)
+		if int(bolt.get("ball_tier", SpeedTier.WALK)) >= SpeedTier.FAST:
+			_loosen(enemy)
 	if feels and String(bolt.get("source", "weapon")) == "weapon" and is_instance_valid(enemy) and enemy is EnemyBase:
 		effects.strike("metal", face, bolt["dir"], Vector3.ZERO, float(EventKinds.force_class((enemy as EnemyBase).weight)["chips"]),
 			float((EventKinds.SHOT_FORCE.get(bolt["kind"], {}) as Dictionary).get("sparks", 1.0)) * (1.0 + float(bolt.get("charge", 0.0))) * float(bolt.get("width_scale", 1.0)), Bolts.spark_tone(bolt))
@@ -6112,6 +6121,36 @@ func wreck_hit(victim: Node3D, to: Vector3, speed: float, damage: float) -> void
 	strike(victim, "pin", damage)
 
 
+func _loosen(enemy: Node3D) -> void:
+	if enemy is EnemyBase and not (enemy as EnemyBase).is_dead() and (enemy as EnemyBase).lets_through():
+		_loose[enemy.get_instance_id()] = {"on": enemy, "left": Weapons.LOOSE_S}
+
+
+func _step_loose(delta: float) -> void:
+	for id: int in _loose.keys():
+		var held: Dictionary = _loose[id]
+		held["left"] -= delta
+		if held["left"] <= 0.0 or not is_instance_valid(held["on"]) or (held["on"] as EnemyBase).is_dead():
+			var _gone: Variant = _loose.erase(id)
+
+
+# How a ram along `way` throws this machine: at the nearest other one ahead, or straight on. Zero when it stands firm.
+func loose_throw(body: Node3D, way: Vector3) -> Vector3:
+	if way == Vector3.ZERO or not _loose.has(body.get_instance_id()):
+		return Vector3.ZERO
+	var thrown := way
+	var nearest := Weapons.LOOSE_REACH_M
+	for other: Node3D in get_tree().get_nodes_in_group("enemy"):
+		if other == body or not _pinnable(other) or other.get("weight") == null:
+			continue
+		var to := (other.global_position - body.global_position).slide(Vector3.UP)
+		var far := to.length()
+		if far > 0.01 and far < nearest and to.dot(way) >= far * Weapons.LOOSE_AHEAD:
+			nearest = far
+			thrown = to / far
+	return thrown * Weapons.LOOSE_THROW_MPS
+
+
 func _hulks_full() -> bool:
 	return _hulks.size() >= (4 if spatial_hash.size() > HORDE_NEAR_CAP else 12)
 
@@ -6717,6 +6756,7 @@ func _start_attempt() -> void:
 	_guards.clear()
 	_pinned.clear()
 	_hulks.clear()
+	_loose.clear()
 	pins = 0
 	_echo = {}
 	_marks = {}
