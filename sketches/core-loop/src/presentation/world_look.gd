@@ -173,13 +173,13 @@ const NIGHT_ROWS := {
 	"night": {"sun_rotation": Vector3(-52.0, 140.0, 0.0), "sun_color": Color("7894d8"), "sun_energy": 1.65,
 		"ambient": Color("4e6394"), "energy": 0.55, "exposure": 1.02, "saturation": 1.1, "fog_tint": Color("1f3152"),
 		"fog": {"color": Color("2c3c5c"), "density": 0.0005, "aerial_perspective": 0.45}, "fill": 0.86, "fill_color": Color("5a72a8"),
-		"grade": {"top": Color("0c1630"), "horizon": Color("34446a"), "recolor": 0.85, "highlight": 1.0,
-			"glow": Color("2a2c40"), "energy": 0.26}},
+		"grade": {"top": Color("0b1430"), "horizon": Color("5d74a6"), "recolor": 0.94, "highlight": 0.8,
+			"glow": Color("2a3450"), "energy": 0.26, "stars": 1.0}},
 	"before_dawn": {"sun_rotation": Vector3(-46.0, 125.0, 0.0), "sun_color": Color("8ea6dc"), "sun_energy": 1.3,
 		"ambient": Color("5a6e9c"), "energy": 0.46, "exposure": 1.02, "saturation": 0.95, "fog_tint": Color("465678"),
 		"fog": {"color": Color("465678"), "density": 0.0009, "aerial_perspective": 0.45}, "fill": 0.75, "fill_color": Color("5c74a8"),
 		"grade": {"top": Color("101b38"), "horizon": Color("6c7690"), "recolor": 0.85, "highlight": 1.0,
-			"glow": Color("5a3e48"), "energy": 0.32}},
+			"glow": Color("5a3e48"), "energy": 0.32, "stars": 0.35}},
 }
 const WEATHER_SKY := {
 	"clear": {"cloud": 0.0, "tint": Color("ffffff")},
@@ -541,6 +541,7 @@ static func grade(look: Dictionary) -> Dictionary:
 		"shader_parameter/recolor": spec.recolor, "shader_parameter/highlight": spec.highlight,
 		"shader_parameter/glow": spec.glow, "shader_parameter/sun_dir": toward_sun,
 		"shader_parameter/energy": spec.energy, "shader_parameter/away_lift": spec.get("away_lift", 0.0),
+		"shader_parameter/stars": spec.get("stars", 0.0),
 		"shader_parameter/own_sky": 1.0 if LOOK_ROWS.get(look.get("look_id", ""), {}).has("grade") else 0.0}
 
 
