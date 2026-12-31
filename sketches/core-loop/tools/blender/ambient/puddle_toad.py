@@ -116,7 +116,7 @@ def drift(frame):
 
 KEYS = [
     (0, dict(y=-0.008, pitch=-8, wide=0.05, blink=0.3, arm=(-4, 8), leg=(6, 0, 0), spread=36)),  # pressed down, ready
-    (2, dict(y=0.070, pitch=10, arm=(-14, 12), leg=(-36, -18, -20))),  # the chest lifts first
+    (2, dict(y=0.076, pitch=10, arm=(-14, 12), leg=(-36, -18, -20))),  # the chest lifts first
     (3, dict(y=0.155, pitch=17, wide=-0.02, arm=(-28, 19), leg=(-72, -34, -64))),
     (4, dict(y=0.163, pitch=23, wide=-0.04, arm=(-42, 26), leg=(-122, -20, -104))),  # stretched from the toes
     (6, dict(y=0.166, pitch=18, wide=-0.05, blink=0.6, arm=(-72, 30), leg=(-138, 0, -150))),  # off the ground, straight behind
