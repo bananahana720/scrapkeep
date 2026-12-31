@@ -66,9 +66,9 @@ func _shapes() -> void:
 	var known := SHAPES.map(func(shape: String) -> Mesh: return CraftMeshes.cached_mesh("gate_" + shape, func() -> ArrayMesh: return null))
 	@warning_ignore("unsafe_property_access")
 	var gates: Node3D = game.build.gates
-	var stood := gates.get_children(true).filter(func(gate: Node) -> bool: return gate not in gates.get_children())
-	@warning_ignore("return_value_discarded")
-	t.check("one gate stands ready, and nobody sees or meets it", stood.size() == 1 and not stood[0].get("visible"), str(stood))
+	var stood: Array[Node] = gates.get_children(true).filter(func(gate: Node) -> bool: return gate not in gates.get_children())
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
+	t.check("one gate stands ready, and nobody sees or meets it", stood.size() == 1 and not stood[0].get(&"visible"), str(stood))
 	var ready_paints := _paints(stood)
 	@warning_ignore("unsafe_method_access")
 	game.build.gates.open(OFFERED, game.player.ball_position(), Vector3.FORWARD)
