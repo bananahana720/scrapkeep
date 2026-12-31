@@ -76,8 +76,8 @@ const HIVE_POD_DULL := 0.75
 const HIVE_SUNK_M := 0.7
 # A little longer than his last clip, which lasts 3 s.
 const HIVE_LIES_OVER_S := 3.1
-# A view is asked for in the picture after the one it came in.
-const LENS_PAINT_FRAMES := 3
+# A view is asked for in the first picture it stands in.
+const LENS_PAINT_S := 0.1
 # He is whole from this far off the lens and gone at the nearer distance, so he never fills the picture.
 const HIVE_LENS_M := Vector2(7.0, 11.0)
 const WARDEN_REACTOR_PULSE_EXTRA := {"dam_face": "gates_open", "flume": "pour"}
@@ -3328,7 +3328,6 @@ func _dress_warden_body(warden) -> void:
 		burst_paint(wreck, rec.zinc)
 		PaintKeep.hold(wreck)
 		PaintKeep.hold(_lens_faded(wreck))
-		@warning_ignore("missing_await")
 		_ask_lens_paint(body, rec.materials.ancient_enamel, wreck)
 		if rec.zinc:
 			rec.wreck = WardenWreck.new(body, rec.skeleton)
@@ -4727,11 +4726,14 @@ func _ask_lens_paint(body: Node3D, enamel: StandardMaterial3D, burnt: StandardMa
 				if part.skin != null:
 					view.skeleton = view.get_path_to(part.get_node(part.skeleton))
 				views.append(view)
-	for i in LENS_PAINT_FRAMES:
-		await get_tree().process_frame
-	for view in views:
-		if is_instance_valid(view):
-			view.queue_free()
+	if views.is_empty():
+		return
+	# A tween goes with this node. An await would come back to one that is gone.
+	var leave := create_tween()
+	leave.tween_interval(LENS_PAINT_S)
+	leave.tween_callback(func() -> void:
+		for view in views:
+			view.queue_free())
 
 
 # Where he is clear his shadow is, too. It would lie over the ball's own.
