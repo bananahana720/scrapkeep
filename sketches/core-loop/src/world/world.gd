@@ -21,6 +21,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
 const Director := preload("res://src/world/director.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const ArrivalPlaces := preload("res://src/world/arrival_places.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const CinderHeat := preload("res://src/world/cinder_heat.gd")
@@ -298,9 +299,8 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.reward_chosen.connect(_on_reward_chosen)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
-	ctx.events.player_blow.connect(func(blow: Dictionary) -> void:
-		if director != null and director.rhythm != null:
-			director.rhythm.hurt(float(blow.get("hull", 0.0)) / maxf(1.0, ctx.run.max_hp)))
+	var bus: GameEvents = ctx.events
+	var _heard := bus.player_blow.connect(_on_player_blow)
 	ctx.events.enemy_struck.connect(_on_enemy_struck)
 	ctx.events.line_state_changed.connect(_on_line_state_changed)
 	ctx.events.slammed.connect(_on_slammed)
@@ -2099,9 +2099,18 @@ func _step_cinder(delta: float, ball: Vector3) -> void:
 		ctx.run.damage(float(heat["damage"]), CinderHeat.SOURCE)
 
 
+func _on_player_blow(blow: Dictionary) -> void:
+	var crowd: Director = director
+	if crowd != null and crowd.rhythm != null:
+		var full: float = ctx.run.max_hp
+		var hull: float = blow.get("hull", 0.0)
+		crowd.rhythm.hurt(hull / maxf(1.0, full))
+
+
 func _on_enemy_killed(_kind: String, at: Vector3, _scrap: int) -> void:
-	if director.rhythm != null:
-		director.rhythm.broke_one(at.distance_to(ctx.player.shown_position()))
+	var crowd: Director = director
+	if crowd.rhythm != null:
+		crowd.rhythm.broke_one(at.distance_to(_ball_now()))
 	if ctx.flow.in_stage() and codex_world.needs_kill_check():
 		_discover(codex_world.note("kill", {"at": at, "in_water": flood.submersion(at) > 0.0}))
 
@@ -2357,17 +2366,27 @@ func _step_camp_posts(ball: Vector3) -> void:
 		CampWork.gather(pack, ctx.root, ctx.player, terrain, ctx.events, Vector3(row.way.x, 0.0, row.way.y), INF, Vector2.INF, row)
 
 
+func _ball_now() -> Vector3:
+	var ball: Node = ctx.player
+	var at: Vector3 = ball.call(&"shown_position")
+	return at
+
+
 # A horde is told like a storm: the siren, the word, and a mark at the picture's edge towards the place it comes to.
 func _tell_horde() -> void:
-	if director.rhythm == null or ctx.calm:
+	var crowd: Director = director
+	if crowd.rhythm == null or ctx.calm:
 		return
-	var at := director.take_horde()
+	var bus: GameEvents = ctx.events
+	var at := crowd.take_horde()
 	if at.is_finite():
 		_horde_told = true
-		ctx.events.event_announced.emit("horde", Director.CrowdRhythm.SIGN_S, terrain.drop_point(at.x, at.y, 2.0))
-	elif _horde_told and director.rhythm.phase != Director.CrowdRhythm.Phase.SIGN:
+		var ground: Object = terrain
+		var place: Vector3 = ground.call(&"drop_point", at.x, at.y, 2.0)
+		bus.event_announced.emit("horde", Director.CrowdRhythm.SIGN_S, place)
+	elif _horde_told and crowd.rhythm.phase != Director.CrowdRhythm.Phase.SIGN:
 		_horde_told = false
-		ctx.events.event_started.emit("horde")
+		bus.event_started.emit("horde")
 
 
 func _step_director(delta: float) -> void:
