@@ -826,7 +826,8 @@ func _on_the_way() -> bool:
 func _mark_clap() -> void:
 	var warn := (ceilf(beat.position + CLAP_COUNTS) - beat.position) * beat.seconds
 	if phase >= CLAPS_FROM and phase < LAST_PHASE and _may_strike(warn):
-		var ball: Vector3 = ctx.player.ball_position()
+		var player: Object = ctx.player
+		var ball: Vector3 = player.call("ball_position")
 		_lay(MindAttacks.clap(_hub(), warn), ball, -1, -1)
 
 
