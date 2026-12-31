@@ -1945,10 +1945,10 @@ func order_up() -> bool:
 
 
 # In a named fight a new order waits until whoever speaks has done. One that is up already stands, and the talk waits
-# for it (moss_bubble.gd _has_room): there is one thing to read.
-func foe_talks_over(words: String) -> bool:
+# for it (moss_bubble.gd _has_room): there is one thing to read. That a job is done is news for a moment only, and never waits.
+func foe_talks_over(words: String, done := false) -> bool:
 	var busy: ScreenBusy = _busy
-	return busy != null and busy.named_fight() and busy.showing() == "moss" and words != _objective.words
+	return not done and busy != null and busy.named_fight() and busy.showing() == "moss" and words != _objective.words
 
 
 # A job's line counts while the ball is at it. Each new number in it is the same order, and the line stands.
@@ -2838,7 +2838,7 @@ func _process(delta: float) -> void:
 		first_words.lamp_shows(String(goal["lamp"]))
 		if _goal_up and first_words.keeps(_order_name(reading), int(reading["step"]), _objective.saying()):
 			pass
-		elif _order_may_show(reading) and not foe_talks_over(String(reading["words"])):
+		elif _order_may_show(reading) and not foe_talks_over(String(reading["words"]), reading.get("done", "") != ""):
 			_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
 		else:
 			_objective.set_objective("", "", Palette.SAND)

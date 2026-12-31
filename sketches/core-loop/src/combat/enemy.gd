@@ -29,6 +29,7 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const _Sight := preload("res://src/combat/sight.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const Thunder := preload("res://src/core/thunder.gd")
 const IronExit := preload("res://src/combat/iron_exit.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
@@ -636,6 +637,9 @@ func on_reaction_hit(hit: String, _force: float) -> void:
 	note_player_bait(hit)
 	if is_instance_valid(_clips) and _impact_look.has("beat"):
 		_clips.hold_contact(_impact_look.beat.hold)
+		if Thunder.on and Thunder.is_ball(hit) and _impact_look.through and int(_impact_look.beat.rank) >= 2 and _clips.has_method("dent"):
+			@warning_ignore("unsafe_method_access")
+			_clips.dent(_impact_look.at, global_position - _reaction_ball(), radius)
 	if _reaction_handed:
 		_reaction_handed = false
 		return
@@ -828,6 +832,20 @@ func winding_up() -> bool:
 	if not WindupRows.has_state_facts(kind):
 		return false
 	return not WindupRows.state_facts(self).is_empty()
+
+
+# How far the wind-up is, 0 to 1, or -1 when there is none. The blow itself is no wind-up any more.
+func windup_share() -> float:
+	if _dead or not winding_up():
+		return -1.0
+	var phase := attack_phase_now()
+	if phase != "" and phase != PHASE_WINDUP:
+		return -1.0
+	var mark := telegraph()
+	# Some marks lie there as a standing hazard and have no progress.
+	var shown: Variant = mark.get("progress") if is_instance_valid(mark) else null
+	var progress: float = attack_progress() if shown == null else float(shown)
+	return progress if progress < 1.0 else -1.0
 
 
 func wreck_direction() -> Vector3:
@@ -2888,7 +2906,7 @@ func _paint_flash() -> void:
 	var w := FlashGuard.whiten(light)
 	var energy := FlashGuard.spike(0.0, light * 2.0 * _hit_profile.y)
 	var emit_c := EventKinds.role_color("neutral")
-	var spot := to_global(_flash_spot) if is_inside_tree() else _flash_spot
+	var spot := cream_spot()
 	var reach_m := hit_cream_reach()
 	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, energy, Vector4(spot.x, spot.y, spot.z, reach_m))
 	if _too_big_to_repaint():
@@ -2898,6 +2916,11 @@ func _paint_flash() -> void:
 		_material.emission_enabled = true
 		_material.emission = emit_c
 		_material.emission_energy_multiplier = energy
+
+
+# The middle of a hit's cream, in the world.
+func cream_spot() -> Vector3:
+	return to_global(_flash_spot) if is_inside_tree() else _flash_spot
 
 
 func hit_cream_reach() -> float:

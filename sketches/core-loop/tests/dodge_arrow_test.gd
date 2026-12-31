@@ -5,7 +5,7 @@
 extends SceneTree
 # guards: src/combat/way_out.gd nearest pick _solid _way
 # guards: src/combat/near_miss.gd setup
-# guards: src/combat/combat.gd _ball_can_roll
+# guards: src/combat/combat.gd ball_can_roll
 
 # The dodge arrow (near_miss.gd escape, way_out.gd). It points where the ball is out soonest, changes side at
 # most once while the ball rolls across the middle, and does not ask a fast ball to turn round. A side that

@@ -3,6 +3,7 @@ extends CanvasLayer
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const TreeAhead := preload("res://src/core/tree_ahead.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
@@ -219,7 +220,7 @@ func open_pick() -> void:
 	var color: Color = game.run.class_def.color if game.run.class_def != null else Palette.SAND
 	companion_panel.close()
 	var fresh: bool = not pick.is_open()
-	pick.open(t.class_id, depth, nodes, t.path(), color, kind)
+	pick.open(t.class_id, depth, nodes, t.path(), color, kind, TreeAhead.pairs(t, nodes))
 	var audio = _audio()
 	if fresh and audio != null:
 		audio.play("tree_offered")

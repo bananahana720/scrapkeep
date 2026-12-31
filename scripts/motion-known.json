@@ -1,12 +1,4 @@
 {
-  "horned_lizard": {
-    "move slip leg_fl": 0.9,
-    "move slip leg_fr": 0.9
-  },
-  "pit_burro": {
-    "move slip leg_br": 3.4,
-    "move slip leg_fl": 3.4
-  },
   "brindle": {
     "coal_walk through lower_arm.L": 6.4,
     "desk_after_bill limit hand.L bend above": 5.8,

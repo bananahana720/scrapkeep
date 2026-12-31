@@ -220,6 +220,7 @@ var _holder: Node3D
 var _hulk: Dictionary
 var _launch_from: Vector3
 var _launch_basis: Basis
+var _falls_to := Vector3.ZERO
 var _folded := 0.0
 var _launch_height := 0.0
 var _stay := {}
@@ -582,7 +583,7 @@ const PAINT_OFF_S := 0.22
 func _rest(delta: float) -> void:
 	_resting += delta
 	if _machine != null:
-		if OffShift.manner_of(kind) == "old_job":
+		if OffShift.loses_paint(kind):
 			_machine.show_wear(minf(1.0, _resting / PAINT_OFF_S))
 		if _resting >= PAINT_OFF_S and _off_shift != null:
 			set_physics_process(false)
@@ -645,6 +646,7 @@ func follow_hulk(hulk: Dictionary) -> void:
 	_launch_from = _holder.global_position
 	_launch_basis = _holder.global_basis
 	_folded = 0.0
+	_falls_to = Vector3.ZERO
 
 
 # Catch the artwork in recoil, then release into the split. The body
@@ -655,6 +657,24 @@ func _recoil_time(age: float) -> float:
 		return age
 	var held := minf(0.022, _contact_hold * 0.5)
 	return minf(age * 2.8, held) + (release - held) * smoothstep(_contact_hold, release, age)
+
+
+# Which way such a machine falls: with the blow, and as much to the side of the ball's road on which it stands.
+func _goes_down() -> Vector3:
+	if _falls_to == Vector3.ZERO:
+		var out := _death_direction.cross(Vector3.UP)
+		# A freed ball cannot be put into a typed name, so it is asked about first.
+		var ball := _launch_from - out
+		if is_instance_valid(_stay.get("player")):
+			var player: Node3D = _stay.get("player")
+			ball = player.call("shown_position")
+		var from := _launch_from - ball
+		_falls_to = (_death_direction + out * (1.0 if from.dot(out) >= 0.0 else -1.0)).slide(Vector3.UP).normalized()
+	return _falls_to
+
+
+# How far the blow has tipped such a machine by the time it is let go, in radians.
+const KNOCKED := 0.7
 
 
 func _roll_hulk(progress: float) -> void:
@@ -676,6 +696,10 @@ func _roll_hulk(progress: float) -> void:
 		turn = squeezed(_death_direction, 1.0 - fold / length, fold * float(Thunder.FOLDS["lean"])) * turn
 	else:
 		at = _launch_from.lerp(at, share)
+	if OffShift.struck_over(kind):
+		# It goes over its own far edge, away from the blow and out of the ball's road.
+		pivot = Vector3.DOWN * float(_stay.get("half_height", 0.0))
+		turn = Basis(Vector3.UP.cross(_goes_down()), KNOCKED * clampf(inverse_lerp(_contact_hold, _split_at, _death_age), 0.0, 1.0) * EnemyMotion.motion_scale) * turn
 	_holder.global_transform = Transform3D(turn * _launch_basis, at + Vector3.UP * lift + pivot - turn * pivot)
 
 

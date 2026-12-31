@@ -4,11 +4,14 @@ extends Control
 # drawn by hand round the whole of it. A thing out of the picture gets an arrow in the same stroke at the edge.
 # Beside the loop or the arrow stands the picture of the thing, clear of both and of the ball.
 # The camera stays where the player left it.
+# Was a way out of the mark open (world/open_way.gd), an arrow in teal shows it on the ground once the loop is closed.
 
 const Palette := preload("res://src/core/palette.gd")
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const CutOut := preload("res://src/ui/cut_out.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
+const OpenWay := preload("res://src/world/open_way.gd")
 const LOOK := preload("res://assets/shaders/last_hit.gdshader")
 
 enum { NOBODY, BODY, FLOOR, SELF, AWAY }
@@ -17,6 +20,8 @@ enum { NOBODY, BODY, FLOOR, SELF, AWAY }
 const BACK_S := 0.3
 const LOOP_AT_S := 0.42
 const DRAW_S := 0.28
+const WAY_AT_S := 0.9
+const WAY_HEAD_M := 1.3
 const STROKE := 7.0
 const UNDER := Color(0.02, 0.03, 0.04, 0.7)
 const ROOM := 1.08
@@ -58,6 +63,9 @@ var _from := Vector3.INF
 var _hull := PackedVector3Array()
 var _spot := Vector3.INF
 var _reach := 0.0
+# From the ball to where it was safe, and the frame of the blow it belongs to.
+var way_out := PackedVector3Array()
+var _way_frame := -1
 var _t := 0.0
 var _known := false
 var _rest: ColorRect
@@ -76,6 +84,12 @@ func setup(game) -> void:
 	_rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_rest)
 	_rest.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	OpenWay.listen(_game.ctx, _see_way_out)
+
+
+func _see_way_out(way: PackedVector3Array, frame: int) -> void:
+	way_out = way
+	_way_frame = frame
 
 
 # `row` is the day as it was kept, `blow` the last blow that landed, if it was the one that ended the run.
@@ -86,6 +100,8 @@ func show_hit(row: Dictionary, blow: Dictionary) -> void:
 	foe = String(row.get("foe", "")) if source != "" else ""
 	_body = _culprit(source, blow.get("by") if _from.is_finite() else null)
 	_known = source != ""
+	if int(blow.get("frame", -2)) != _way_frame or source != String(blow.get("source", "")):
+		way_out = PackedVector3Array()
 	_measure(source)
 	_play_out(true)
 	_look_again()
@@ -275,6 +291,7 @@ func _draw() -> void:
 	var drawn := minf(1.0, (_t - LOOP_AT_S) / DRAW_S)
 	var px := foe_px(size)
 	FoeShapes.draw_on(self, foe, foe_at(cam, size), px, drawn)
+	_draw_way_out(cam)
 	if not place().is_finite():
 		return
 	var seen := loop_on(cam, size)
@@ -285,6 +302,22 @@ func _draw() -> void:
 	var tip := _tip(way, size)
 	_stroke(PackedVector2Array([tip - way * ARROW * 1.7, tip]))
 	_stroke(PackedVector2Array([tip - way.rotated(0.62) * ARROW, tip, tip - way.rotated(-0.62) * ARROW]))
+
+
+func _draw_way_out(cam: Camera3D) -> void:
+	if way_out.size() < 2 or _t < WAY_AT_S or Array(way_out).any(cam.is_position_behind):
+		return
+	var drawn := minf(1.0, (_t - WAY_AT_S) / DRAW_S)
+	var tip := way_out[-1]
+	var way := (tip - way_out[0]).slide(Vector3.UP).normalized()
+	_stroke(_on_screen(cam, way_out.slice(0, maxi(2, ceili(way_out.size() * drawn)))), EventKinds.role_color("live"))
+	if drawn >= 1.0:
+		_stroke(_on_screen(cam, [tip - way.rotated(Vector3.UP, 0.62) * WAY_HEAD_M, tip, tip - way.rotated(Vector3.UP, -0.62) * WAY_HEAD_M]),
+			EventKinds.role_color("live"))
+
+
+static func _on_screen(cam: Camera3D, points: PackedVector3Array) -> PackedVector2Array:
+	return PackedVector2Array(Array(points).map(cam.unproject_position))
 
 
 static func _tip(way: Vector2, frame: Vector2) -> Vector2:
@@ -321,13 +354,23 @@ func ball_on(cam: Camera3D) -> Rect2:
 	return Rect2(middle, Vector2.ZERO).grow(far)
 
 
-# The middle of the picture: as near as it can stand to the mark's side away from the ball, clear of both. In the
+# The part of the screen that the arrow out of the mark takes. Far off the screen when there is none.
+func way_on(cam: Camera3D) -> Rect2:
+	var out := Rect2(-Vector2.ONE * 1e6, Vector2.ZERO)
+	for at in way_out:
+		if not cam.is_position_behind(at):
+			out = Rect2(cam.unproject_position(at), Vector2.ZERO) if out.position.x < -1e5 else out.expand(cam.unproject_position(at))
+	return out.grow(STROKE)
+
+
+# The middle of the picture: as near as it can stand to the mark's side away from the ball, clear of both and of the arrow. In the
 # far corner when the mark fills the screen.
 func foe_at(cam: Camera3D, frame: Vector2) -> Vector2:
 	var half := foe_px(frame) * 0.5
 	var room := Rect2(Vector2.ZERO, frame).grow(-FOE_EDGE - half)
 	var mark := mark_on(cam, frame)
 	var ball := ball_on(cam)
+	var arrow := way_on(cam)
 	var near := mark.grow(FOE_GAP + half)
 	var wish := Vector2(near.position.x if near.get_center().x < ball.get_center().x else near.end.x, near.get_center().y)
 	var best := Vector2.INF
@@ -338,7 +381,7 @@ func foe_at(cam: Camera3D, frame: Vector2) -> Vector2:
 			way *= round_it.size * 0.5 / maxf(absf(way.x), absf(way.y))
 			var at := (round_it.get_center() + way).clamp(room.position, room.end)
 			var piece := Rect2(at, Vector2.ZERO).grow(half)
-			if at.distance_squared_to(wish) < best.distance_squared_to(wish) and not piece.intersects(mark) and not piece.intersects(ball):
+			if at.distance_squared_to(wish) < best.distance_squared_to(wish) and not piece.intersects(mark) and not piece.intersects(ball) and not piece.intersects(arrow):
 				best = at
 	if best.is_finite():
 		return best
@@ -369,10 +412,10 @@ func _ground_loop(cam: Camera3D, drawn: float) -> PackedVector2Array:
 	return points
 
 
-func _stroke(points: PackedVector2Array) -> void:
+func _stroke(points: PackedVector2Array, ink := Palette.HAZARD) -> void:
 	if points.size() < 2:
 		return
 	draw_polyline(points, UNDER, STROKE + 5.0, true)
-	draw_polyline(points, Palette.HAZARD, STROKE, true)
+	draw_polyline(points, ink, STROKE, true)
 	for end in [points[0], points[-1]]:
-		draw_circle(end, STROKE * 0.5, Palette.HAZARD, true, -1.0, true)
+		draw_circle(end, STROKE * 0.5, ink, true, -1.0, true)

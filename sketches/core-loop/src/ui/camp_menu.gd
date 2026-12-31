@@ -11,11 +11,12 @@ const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const Bindings := preload("res://src/core/bindings.gd")
+const Keycap := preload("res://src/ui/keycap.gd")
 
 
 const NO_PIECES := "No SPIL-9 pieces yet. They turn up in runs."
-const WALK_HINTS := [{"cap": "key_w", "say": "W"}, {"cap": "key_a", "say": "A"}, {"cap": "key_s", "say": "S"}, {"cap": "key_d", "say": "D"},
-	{"say": "roll"}, {"say": "·"}, {"cap": "key_space", "say": "Space"}, {"say": "jump"}, {"say": "·"}, {"say": "mouse to look"}, {"say": "·"},
+const WALK_HINTS := [{"say": "roll"}, {"say": "·"}, {"cap": "key_space", "say": "Space"}, {"say": "jump"}, {"say": "·"}, {"say": "mouse to look"}, {"say": "·"},
 	{"cap": "key_k", "say": "K"}, {"say": "back to the menu"}]
 const STRIP_LIFT := 14
 const LEAVE_HINT := [{"cap": "key_k", "say": "K"}, {"say": "back to the menu"}]
@@ -82,7 +83,7 @@ func _init() -> void:
 	PageShell.dress_hand_panel(plate, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_S)
 	_walk_keys = CreditsHint.new()
 	_walk_keys.name = "WalkKeys"
-	_walk_keys.setup(WALK_HINTS, WALK_HINTS_PAD)
+	_walk_keys.setup(walk_hints(), WALK_HINTS_PAD)
 	plate.add_child(_walk_keys)
 	var lifted := MarginContainer.new()
 	lifted.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -90,6 +91,12 @@ func _init() -> void:
 	lifted.add_child(plate)
 	_strip.add_child(lifted)
 	preload("res://src/ui/customize_page.gd").attach(self)
+
+
+# The keys the player rolls with, then the rest of the line.
+static func walk_hints() -> Array:
+	var out := Bindings.live_caps("roll").map(func(cap: String) -> Dictionary: return {"cap": cap, "say": Keycap.label(cap)})
+	return out + WALK_HINTS
 
 
 func walk_words() -> String:
@@ -111,7 +118,7 @@ func set_walk(on: bool) -> void:
 		if walked:
 			_walk_keys.setup(LEAVE_HINT, LEAVE_HINT_PAD)
 		else:
-			_walk_keys.setup(WALK_HINTS, WALK_HINTS_PAD)
+			_walk_keys.setup(walk_hints(), WALK_HINTS_PAD)
 		walked = true
 	walk = on
 	_strip.visible = on

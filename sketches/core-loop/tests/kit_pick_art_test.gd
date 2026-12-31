@@ -29,7 +29,6 @@ func _run() -> void:
 	for pilot in ["pylon_engineer", "line_splicer"]:
 		_offer(pilot)
 	await _glint_boundaries()
-	await _arrival_boundaries()
 	await _switch_device()
 	await _deal()
 	Glyphs.device = device
@@ -50,25 +49,6 @@ func _glint_boundaries() -> void:
 	await process_frame
 	_t.eq("only one full-size light is drawable at each glint boundary at 50 Hz", lights, [1, 1, 1])
 	face.free()
-
-
-func _arrival_boundaries() -> void:
-	var seal := KitArrival.new()
-	root.add_child(seal)
-	seal.position = Vector2(640, 195)
-	seal.launch(null)
-	var drawn := []
-	seal.draw.connect(func(): drawn.append(seal.elapsed))
-	# Exercise the real renderer where subpixel rays used to collapse into flat polygons.
-	var times := [0.08000000000000002, 0.259999999, 0.31999999999999995, 0.6099999999999999, 0.609999]
-	times.append(lerpf(KitArrival.SPLIT, KitArrival.SETTLE, 0.3002))  # First subpixel of the rail pointer.
-	for t in times:
-		seal.elapsed = t
-		seal.queue_redraw()
-		await process_frame
-		await process_frame
-	_t.check("the arrival draws the last frame of each ray and shard", times.all(func(t): return t in drawn))
-	seal.free()
 
 
 func _switch_device() -> void:
@@ -112,28 +92,23 @@ func _deal() -> void:
 		var seal := pick.prize()
 		var dt: float = 1.0 / hz
 		var frames := 0
-		var alone := 0
-		var spreading := 0
+		var coming := 0
 		var live := true
 		while seal.opening() and frames < hz:
 			frames += 1
 			pick._process(dt)
-			if seal.elapsed >= KitArrival.LIFT and seal.elapsed < KitArrival.SPLIT and cards[0].modulate.a == 0.0 and cards[1].modulate.a == 0.0:
-				alone += 1
-			if cards[0].modulate.a > 0.0 and cards[0].scale.x < 0.9:
-				var left: Control = cards[0]
-				var right: Control = cards[1]
-				if (left.position + left.pivot_offset).is_equal_approx(right.position + right.pivot_offset):
-					spreading += 1
+			# Both hang from one line: they come down in turn, the first one first, and each is live all the way.
+			if cards[0].hang.y > cards[1].hang.y and cards[1].hang.y < 0.0:
+				coming += 1
 			live = live and not cards[0].disabled and not cards[1].disabled and pick.focused_index() == 0
-		_t.check("at %d Hz a single prize holds then deals two live cards from the seam" % hz, live and alone * dt >= 0.12
-			and spreading > 2 and absf(frames * dt - KitArrival.SETTLE) <= dt + 0.0001
-			and cards.all(func(card): return card.scale == Vector2.ONE and card.rotation == 0.0 and card.modulate.a == 1.0),
-			"%d ticks, %d held, %d spreading" % [frames, alone, spreading])
+		_t.check("at %d Hz the line lets two live posters down, one after the other" % hz, live and coming * dt >= 0.2
+			and absf(frames * dt - KitArrival.SETTLE) <= dt + 0.0001
+			and cards.all(func(card): return card.hang == Vector3.ZERO and card.scale == Vector2.ONE and card.modulate.a == 1.0),
+			"%d ticks, %d coming down" % [frames, coming])
 	UiTokens.reduced_motion = true
 	pick.open(pilot, 1, pair, [], Palette.ARC)
-	_t.check("still mode shows the seal and both choices at full size immediately", not pick.prize().opening()
-		and pick.cards().all(func(card): return card.modulate.a == 1.0 and card.scale == Vector2.ONE and not card.disabled))
+	_t.check("still mode shows both posters in their places immediately", not pick.prize().opening()
+		and pick.cards().all(func(card): return card.hang == Vector3.ZERO and card.modulate.a == 1.0 and card.scale == Vector2.ONE and not card.disabled))
 	UiTokens.reduced_motion = still
 	pick.free()
 
@@ -169,7 +144,7 @@ func _offer(pilot: String) -> void:
 	var b := right.emblem()
 	_t.check(pilot + " pictures differ without colour", _different(a.get("picture"), b.get("picture")))
 	_t.check(pilot + " slot silhouettes differ without colour", _different(a.texture, b.texture))
-	_t.check(pilot + " fits the illustrations and sockets inside each pick", Rect2(Vector2.ZERO, left.size).encloses(a.rect)
+	_t.check(pilot + " fits the pictures inside each pick", Rect2(Vector2.ZERO, left.size).encloses(a.rect)
 		and left.size == right.size and left.size.x * 2.0 + 36.0 < 1280 and left.size.y + 160.0 < 720)
 	for card in [left, right]:
 		tree.reset(pilot)
@@ -230,8 +205,8 @@ func _flight(card: Control, target: Rect2) -> void:
 			not transfer.visible and absf(float(frames) / hz - KitTransfer.DURATION) <= 1.0 / hz and transfer.mouse_filter == Control.MOUSE_FILTER_IGNORE, str(frames))
 	var burst := transfer.launch(card, card.emblem(), Rect2())
 	transfer.advance(1.0)
-	_t.check("no empty flight after the shards clear before the HUD is ready",
-		not transfer.visible and burst > 0.0 and burst <= KitTransfer.DURATION * KitTransfer.BREAK_END)
+	_t.check("no empty flight after the ball took it before the HUD is ready",
+		not transfer.visible and burst > 0.0 and burst <= KitTransfer.DURATION * KitTransfer.IN_BALL)
 	transfer.free()
 
 

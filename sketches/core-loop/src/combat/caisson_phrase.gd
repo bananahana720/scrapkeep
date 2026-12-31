@@ -19,7 +19,7 @@ const CALLS := {
 	2: [[1.3, ROOF], [1.3, GATE], [0.0, VENT]],
 	1: [[1.3, BOTH], [1.3, GATE], [0.0, ROOF]],
 }
-const QUIET := {4: 3.4, 3: 3.0, 2: 2.8, 1: 2.6}
+const QUIET := {4: 2.8, 3: 2.5, 2: 2.2, 1: 2.0}
 # How much longer the quiet is that a shot has earned.
 const EARNED := 3.0
 

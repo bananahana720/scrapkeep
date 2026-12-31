@@ -356,7 +356,7 @@ func step(delta: float, ball: Vector3) -> void:
 			bolt.emit(source + Vector3.UP * 4.0, ball)
 			bolt.emit(ball, destination + Vector3.UP * 4.0)
 			_call_wait = 0.0
-			phrase.carry(destination, _center)
+			phrase.carry(destination, _center, source)
 			_show_feet()
 	elif _inside(ball, destination, FOOT) if destination != _center else _in_lane(ball):
 		_deliver(ball, destination)
