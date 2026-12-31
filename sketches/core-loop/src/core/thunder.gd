@@ -31,6 +31,11 @@ const HUSH := "crowd_broken"
 # A machine that dies this long after the ball struck it, by falling or against a wall, still counts as the ball's.
 const FALL_MS := 3000
 const GUN_DB := -6.0
+# A shot ticks lightly on the pad, this share of the old one, and only while nothing else is felt there.
+const GUN_TICK := 0.5
+# The guns open a machine: from then on one ram at cruising speed wrecks it. That wreck kicks as if the charge had
+# already wrecked `steps` more.
+const SET_UP := {"steps": 1, "sound": "armor_crack", "db": -1.0, "pitch": 1.0, "gap_s": 0.18}
 # A chain of ball hits lives this long after its last one. Machines hit within `gap_s` are one hit.
 const CHAIN_S := 2.5
 const CHAIN_GAP_S := 0.09

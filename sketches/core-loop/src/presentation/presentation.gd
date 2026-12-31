@@ -5,6 +5,7 @@ const GreatShow := preload("res://src/presentation/great_show.gd")
 const PrizeView := preload("res://src/presentation/prize_view.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const Juice := preload("res://src/presentation/juice.gd")
+const RamReady := preload("res://src/presentation/ram_ready.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
@@ -86,6 +87,7 @@ var machine_fx
 var player_fx
 var line_view
 var dull_hit
+var ram_ready: RamReady
 var grapple_rig
 var ball_break: BallBreak
 var status_marks
@@ -221,6 +223,9 @@ func setup(ctx_ref, staged := false) -> void:
 	dull_hit = DullHit.new()
 	add_child(dull_hit)
 	dull_hit.setup(ctx, juice)
+	ram_ready = RamReady.new()
+	add_child(ram_ready)
+	ram_ready.setup(ctx, audio, juice)
 	if staged:
 		await get_tree().process_frame
 	status_marks = StatusMarks.new()

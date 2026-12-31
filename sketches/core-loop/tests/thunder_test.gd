@@ -14,7 +14,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 
 # The ball owns the thunder (src/core/thunder.gd):
 #   a  switched off a shot and a gun's kill move camera and pad as before
-#   b  switched on, neither does, whatever it hits or wrecks
+#   b  switched on, neither does, whatever it hits or wrecks; the shot itself ticks lightly on the pad
 #   c  the ball's own hits always do: a wreck more than a knock, and never more than with the switch off
 #   d  four wrecks of the ball close together break a crowd, once; three do not, and four of a gun do not
 #   i  a charge grows with each machine it wrecks, also with one that was swung or thrown, and a gun's wrecks never do
@@ -59,6 +59,14 @@ func _run() -> void:
 	# The ball stays where it is: it must hit nothing that this test did not ask for.
 	_game.player.process_mode = Node.PROCESS_MODE_DISABLED
 	_game.events.enemy_struck.connect(func(enemy, kind, _force): _struck.append([enemy.get("kind"), kind, enemy.global_position, _game.player.ball_position()]))
+	await _cases()
+	Thunder.reset_for_tests()
+	SimClock.reset_for_tests()
+	_game.free()
+	quit(t.verdict())
+
+
+func _cases() -> void:
 	await _guns()
 	await _steps()
 	for hz in [60, 90, 120]:
@@ -72,10 +80,6 @@ func _run() -> void:
 	await _danger()
 	await _quiet()
 	_hush()
-	Thunder.reset_for_tests()
-	SimClock.reset_for_tests()
-	_game.free()
-	quit(t.verdict())
 
 
 func _quiet(seconds := 0.7) -> void:
@@ -145,7 +149,8 @@ func _guns() -> void:
 	var kill: Array = await _felt("turret", 2, 1.0)
 	t.check("a so do two kills of a gun", not kill[0].is_empty() and not kill[1].is_empty(), "%s" % [kill])
 	Thunder.on = true
-	t.eq("b a shot moves nothing", await _shoot(), [[], []])
+	shot = await _shoot()
+	t.check("b a shot moves no camera and only ticks on the pad", shot[0].is_empty() and _strength(shot, "shot_fired") < 0.12 and shot[1].size() == 1, "%s" % [shot])
 	for kind in ["arc", "turret", "sticky", "rocket"]:
 		t.eq("b nor does a hit of %s" % kind, await _felt(kind, 1, 900.0), [[], []])
 		t.eq("b nor do five kills of %s" % kind, await _felt(kind, 5, 1.0), [[], []])

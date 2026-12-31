@@ -23,6 +23,7 @@ const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const Thunder := preload("res://src/core/thunder.gd")
+const RamReady := preload("res://src/presentation/ram_ready.gd")
 
 
 const SettingsStore := preload("res://src/ui/settings_store.gd")
@@ -115,6 +116,7 @@ const RUMBLE := {
 	"shot_called": {"weak": 0.0, "strong": 0.5, "ms": 80},
 	"call_met": {"weak": 0.0, "strong": 1.0, "ms": 250},
 	"shot_fired": {"weak": 0.22, "strong": 0.06, "ms": 38},
+	"ram_ready": {"weak": 0.3, "strong": 0.0, "ms": 45},
 	"boosted": {"weak": 0.30, "strong": 0.20, "ms": 65},
 	"launched": {"weak": 0.35, "strong": 0.65, "ms": 140},
 }
@@ -177,6 +179,7 @@ var _crowd := 0
 var _crowd_since := -100000
 var _ball_hit_ms := -100000
 var _thumped := false
+var _set_up := false
 var _blasts: Array = []
 var _weighed: Array = []
 var _posture_seen := {}
@@ -381,6 +384,7 @@ func _reset() -> void:
 	_ball_wrecks = 0
 	_crowd = 0
 	_ball_hit_ms = -100000
+	_set_up = false
 	_blasts.clear()
 	_weighed.clear()
 	_posture_seen.clear()
@@ -594,6 +598,8 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 		return
 	_ball_struck = Thunder.is_ball(kind)
 	if Thunder.on:
+		if _ball_struck and RamReady.ready_for_ram(enemy):
+			_set_up = true
 		var struck_ms := SimClock.msec()
 		if _ball_struck or kind == Thunder.SWUNG:
 			_ball_hit_ms = struck_ms
@@ -754,6 +760,7 @@ func flush() -> void:
 	_pending_localized.clear()
 	_flush_kills()
 	_ball_wrecks = 0
+	_set_up = false
 
 
 func _flush_weighed() -> Dictionary:
@@ -884,7 +891,8 @@ func _flush_hits() -> Dictionary:
 		var wrecked := _ball_wrecks > 0
 		if by_ball:
 			_thumped = true
-			var grown := Thunder.grown(_charge_wrecks(SimClock.msec())) if wrecked else 1.0
+			var steps := int(Thunder.SET_UP["steps"]) if _set_up else 0
+			var grown := Thunder.grown(_charge_wrecks(SimClock.msec()) + steps) if wrecked else 1.0
 			_thump(contact, float(weight["kick"]) * Thunder.share(wrecked, "kick") * grown, int(row["heavy"]["dust"]), "enemy_struck", Thunder.share(wrecked, "zoom"))
 			shake *= Thunder.share(wrecked, "shake") * grown
 		if vfx != null and vfx.has_method("impact_spray"):
@@ -1179,6 +1187,8 @@ func _on_shot(weapon_id: String, from: Vector3, to: Vector3) -> void:
 			squash(recoil_amt, aim)
 		if not Thunder.on:
 			rumble("shot_fired", float(preset["shot_rumble"]))
+		elif SimClock.display_msec() >= _rumble_until:
+			rumble("shot_fired", Thunder.GUN_TICK)
 	if weapon_id == "sticky_charge" and audio != null:
 		var throw: Dictionary = row["throw"]
 		audio.play("shot_fired", float(throw["db"]), float(throw["pitch"]), "SFX", String(throw["sound"]))

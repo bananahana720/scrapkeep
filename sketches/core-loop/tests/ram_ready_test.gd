@@ -1,0 +1,109 @@
+extends "res://tests/thunder_test.gd"
+
+const RamReady := preload("res://src/presentation/ram_ready.gd")
+
+# The guns open a machine and the ball finishes it (src/presentation/ram_ready.gd):
+#   a  a shot that leaves less than one ram at cruising speed takes looses the lid once, with its sound and a pulse
+#   b  the ball's own hits, a machine that one ram wrecks at full health, and the switch off never do
+#   c  the ram that wrecks an opened machine kicks harder than one that wrecks the same machine unopened
+#   d  the lid shuts when the machine is mended and when the next park begins, and it takes no health
+#   e  a shot ticks on the pad, but never over the feel of a ram
+
+const FULL := 400.0
+
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration")
+
+
+func _init() -> void:
+	t = T.new("ram_ready_test")
+
+
+func _cases() -> void:
+	var ready = _game.presentation.ram_ready
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		var ram := await _one_ram()
+		var low := ram * 0.5
+		var enemy := await _hurt("turret", ram * 1.5)
+		t.check("a %d: above one ram it stays shut" % hz, not RamReady.ready_for_ram(enemy))
+		_audio.cue_log.clear()
+		await _strike_to(enemy, "turret", low)
+		t.check("a %d: below one ram it opens" % hz, RamReady.ready_for_ram(enemy) and enemy.has_node("LooseLid"))
+		t.near("d %d: and that costs it nothing" % hz, enemy.hp, low, 0.01)
+		t.eq("a %d: it is felt once" % hz, _times(_moved(), "ram_ready"), 1)
+		await _strike_to(enemy, "turret", low * 0.5)
+		t.eq("a %d: a second shot opens nothing more" % hz, _times(_moved(), "ram_ready"), 0)
+		enemy.hp = FULL
+		await _quiet(0.1)
+		t.check("d %d: mended, it shuts" % hz, not RamReady.ready_for_ram(enemy) and not enemy.has_node("LooseLid"))
+		enemy.queue_free()
+		var rammed := await _hurt("ram", low)
+		t.check("b %d: the ball's own hit opens nothing" % hz, not RamReady.ready_for_ram(rammed))
+		rammed.queue_free()
+		var light := await _hurt("turret", low, ram * 0.9)
+		t.check("b %d: nor a machine one ram wrecks anyway" % hz, not RamReady.ready_for_ram(light))
+		light.queue_free()
+		Thunder.on = false
+		var off := await _hurt("turret", low)
+		t.check("b %d: nor with the switch off" % hz, not RamReady.ready_for_ram(off))
+		off.queue_free()
+		Thunder.on = true
+		var plain := await _wreck_kick("ram", low)
+		var opened := await _wreck_kick("turret", low)
+		t.check("c %d: the ram after a gun's opening kicks harder" % hz, opened > plain * 1.2 and plain > 0.0, "%.3f %.3f" % [plain, opened])
+		var left := await _hurt("turret", low)
+		_game.events.stage_entered.emit(1, false)
+		t.check("d %d: the next park shuts them all" % hz, not RamReady.ready_for_ram(left))
+		left.queue_free()
+	await _shots()
+	t.check("a it was opened often enough to judge", ready.opened >= 6, "%d" % ready.opened)
+
+
+func _shots() -> void:
+	await _quiet(1.0)
+	var from: Vector3 = _game.player.shown_position()
+	_game.ctx.events.shot_fired.emit("arc_gun", from, from + FAR)
+	t.check("e a shot ticks", _juice.rumble_log.any(func(row): return row[0] == "shot_fired" and row[4]), "%s" % [_juice.rumble_log])
+	t.check("e lightly", _strength(_moved(), "shot_fired") < 0.1)
+	await _quiet(1.0)
+	_juice.rumble("ram")
+	_game.ctx.events.shot_fired.emit("arc_gun", from, from + FAR)
+	t.eq("e never over a ram", _juice.rumbling(), "ram")
+
+
+# What one ram at cruising speed takes from a machine at rest.
+func _one_ram() -> float:
+	var enemy := _machine(FULL, 0)
+	await _quiet(0.1)
+	var ram := float(_game.ctx.spawner.resolve(enemy, "ram", _game.player.tuning.tier_cruise())["dealt"])
+	enemy.queue_free()
+	return ram
+
+
+func _hurt(kind: String, left: float, full := FULL) -> Node3D:
+	await _quiet()
+	var enemy := _machine(full, 0)
+	enemy.max_hp = full
+	await _strike_to(enemy, kind, left)
+	return enemy
+
+
+# One hit of this kind, and the health it leaves.
+func _strike_to(enemy: Node3D, kind: String, left: float) -> void:
+	await _quiet(0.3)
+	_game.ctx.spawner.strike(enemy, kind, 1.0)
+	enemy.hp = left
+	await physics_frame
+	await physics_frame
+	await process_frame
+
+
+func _wreck_kick(by: String, left: float) -> float:
+	var enemy := await _hurt(by, left)
+	await _quiet(1.2)
+	_juice.thump_kick = 0.0
+	_game.ctx.spawner.strike(enemy, "ram", 60.0)
+	await process_frame
+	await process_frame
+	t.check("the ram wrecks it", not is_instance_valid(enemy) or enemy.is_dead())
+	return _juice.thump_kick
