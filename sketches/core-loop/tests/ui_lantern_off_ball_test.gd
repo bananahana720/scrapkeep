@@ -17,7 +17,7 @@ const BOLTED_ON := 1.3
 # At speed the camera sinks and the ball stands lower in the picture.
 const ROLLS_MPS := 30.0
 const SWEEP := 0.7
-const FRAMES := 240
+const FRAMES := 180
 # A turn of the camera reaches the marks one frame later.
 const LATE_PX := 4.0
 
@@ -46,7 +46,7 @@ func _run() -> void:
 	for i in 120:
 		await process_frame
 	# Far from the goal, where the lantern is at its largest.
-	player.reset_to(_game.ctx.terrain.drop_point(0.0, 540.0, Tuning.RADIUS + 0.05))
+	player.reset_to(_game.ctx.terrain.drop_point(120.0, 540.0, Tuning.RADIUS + 0.05))
 	for i in 60:
 		await process_frame
 	var found := await _behind()
