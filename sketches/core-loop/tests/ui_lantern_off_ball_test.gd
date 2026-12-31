@@ -2,7 +2,7 @@
 extends SceneTree
 # guards: src/ui/edge_markers.gd _hang_under_ball
 
-# In the first park the player turns until the goal is behind them and on past it. Its lantern is at the lower edge of
+# In the first park the player rolls and turns until the goal is behind them and on past it. Its lantern is at the lower edge of
 # the picture then, and never on the ball.
 
 const Game := preload("res://src/game.gd")
@@ -14,6 +14,8 @@ const T := preload("res://tests/support/t.gd")
 
 # What is bolted to the ball reaches this far out: rails, tools, the lamps for its health.
 const BOLTED_ON := 1.3
+# At speed the camera sinks and the ball stands lower in the picture.
+const ROLLS_MPS := 30.0
 const SWEEP := 0.7
 const FRAMES := 240
 # A turn of the camera reaches the marks one frame later.
@@ -38,16 +40,22 @@ func _run() -> void:
 		await physics_frame
 	_game.ctx.calm = true
 	var flow: Flow = _game.flow
+	var player: PlayerBall = _game.player
 	flow.press_start()
 	flow.choose_class(0)
 	for i in 120:
 		await process_frame
+	# Far from the goal, where the lantern is at its largest.
+	player.reset_to(_game.ctx.terrain.drop_point(0.0, 540.0, Tuning.RADIUS + 0.05))
+	for i in 60:
+		await process_frame
 	var found := await _behind()
-	var player: PlayerBall = _game.player
 	var below := 0
 	var over := 0
 	for i in FRAMES:
-		_game.camera.yaw = found + SWEEP * sin(TAU * i / FRAMES)
+		var yaw := found + SWEEP * sin(TAU * i / FRAMES)
+		_game.camera.yaw = yaw
+		player.set_velocity_now(Vector3(-sin(yaw), 0.0, -cos(yaw)) * ROLLS_MPS + Vector3.UP * minf(player.state.velocity.y, 0.0))
 		await process_frame
 		var box := _lantern()
 		if not box.has_area():
