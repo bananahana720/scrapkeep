@@ -179,7 +179,9 @@ func carrying() -> bool:
 	return _carrying
 
 
-func step(delta: float, player, offers: Array, chosen: bool) -> bool:
+# `shops`: a piece hangs within the ball's reach. Whoever lies there reads it, so the pickup's time rests, and behind the
+# arches the time until the water takes the ball. It neither starts again nor ends a pickup that has begun.
+func step(delta: float, player, offers: Array, chosen: bool, shops := false) -> bool:
 	reveal_in = maxf(0.0, reveal_in - delta)
 	_carrying = false
 	still = maxf(0.0, still - delta)
@@ -195,7 +197,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		_collecting = false
 		_picked_up = false
 		_run_up = false
-	else:
+	elif not shops:
 		_idle += delta
 	if _idle >= pickup:
 		_collecting = true
@@ -210,7 +212,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	if profile != "channel" and not _climbed and not over and pos.z < 0.0:
 		_entered = false
 	# Nobody chooses before the arches show, so no time runs until then.
-	gives = -1 if chosen or offers.is_empty() or reveal_in > 0.0 else _give(delta, pos, offers, player)
+	gives = -1 if chosen or offers.is_empty() or reveal_in > 0.0 else _give(delta, pos, offers, player, shops)
 	if chosen and _leaves_dry(delta, pos, player):
 		return true
 	if not chosen and not wet and not _entered:
@@ -303,7 +305,7 @@ func _arch_line(offers: Array) -> float:
 	return line
 
 
-func _give(delta: float, pos: Vector3, offers: Array, player) -> int:
+func _give(delta: float, pos: Vector3, offers: Array, player, shops: bool) -> int:
 	var arches := _arch_line(offers)
 	_line = arches + EXIT_LINE_M
 	var past := ExitNet.past_arches(foot + pos, offers[0]["at"], offers[0]["facing"])
@@ -331,7 +333,9 @@ func _give(delta: float, pos: Vector3, offers: Array, player) -> int:
 	_drifted_over = (_drifted_over or _line_counts and was < EXIT_LINE_M) and past >= EXIT_LINE_M
 	if _drifted_over and not waits:
 		_behind_s = RESTED_S
-	_behind_s += delta * (RESTED_S / PRESSED_S if _came_past and steers > ONWARD else RESTED_S / pickup if waits else 1.0)
+	# Behind the arches too, whoever reads a piece and does not press on has all the time they like.
+	if not shops or steers > ONWARD:
+		_behind_s += delta * (RESTED_S / PRESSED_S if _came_past and steers > ONWARD else RESTED_S / pickup if waits else 1.0)
 	if _behind_s < RESTED_S:
 		return -1
 	var nearest := 0
