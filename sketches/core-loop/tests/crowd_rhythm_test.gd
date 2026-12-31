@@ -41,6 +41,7 @@ func _initialize() -> void:
 	_never_empty()
 	_called_outside()
 	_drives_up()
+	_waves()
 	_no_room()
 	_signs_run_out()
 	_camp_crew()
@@ -179,22 +180,70 @@ func _never_empty() -> void:
 	told = _t.eq("a fought horde takes its time, one still around the ball is no rest yet, one left behind is over after four seconds", waited, [44, 44, 4])
 
 
-# A horde that landed out of reach and still drives up is not one that was left behind.
+# A horde that landed out of reach and still drives up is not one that was left behind. Asked of a horde with no waves to
+# come: a wave on its way keeps a horde on by itself.
 func _drives_up() -> void:
 	var lasted := []
 	for far: float in [90.0, 110.0]:
 		var director := Director.new(5)
 		director.rhythm = Rhythm.new(5)
+		director.rhythm.phase = Rhythm.Phase.HORDE
 		var ticks := 0
-		while director.rhythm.phase != Rhythm.Phase.FADE and director.rhythm.phase != Rhythm.Phase.REST:
-			var due := director.advance(1.0 / 60.0, 0)
-			ticks += int(director.rhythm.phase == Rhythm.Phase.HORDE and director.arrivals.is_empty() and due.is_empty())
+		while director.rhythm.phase == Rhythm.Phase.HORDE:
+			var _due := director.advance(1.0 / 60.0, 0)
+			ticks += 1
 			director.pack_near = false
 			director.tell_pack(Vector2(far, 0.0), Vector2.ZERO)
 		lasted.append(roundi(ticks / 60.0))
-	told = _t.check("machines 90 m away are still coming, 110 m away they are left behind", lasted[0] >= 12 and lasted[1] <= 5, str(lasted))
+	told = _t.check("machines 90 m away are still coming, 110 m away they are left behind", lasted[0] >= 8 and lasted[1] <= 5, str(lasted))
 	var held := (World as GDScript).source_code.get_slice("func director_held(", 1).get_slice("\nfunc ", 0)
 	told = _t.check("the world tells the director where the packs are", held.contains("\tcrowd.tell_pack(") and held.contains("\tcrowd.pack_near = false"), "")
+
+
+# A director at the start of a horde that has come in by the rhythm's own way, so that its waves are still to come.
+func _in_horde() -> Director:
+	var director := Director.new(5)
+	director.rhythm = Rhythm.new(5)
+	while director.rhythm.phase != Rhythm.Phase.HORDE:
+		var _due := director.advance(1.0 / 60.0, 0)
+	return director
+
+
+# The seconds at which more machines were sent, with one of the pack always near so that the horde stays on.
+func _sent_at(director: Director, seconds: float) -> Array[float]:
+	var out: Array[float] = []
+	for i in roundi(seconds * 60):
+		var before := director.arrivals.size()
+		director.tell_pack(Vector2(10.0, 0.0), Vector2.ZERO)
+		var due := director.advance(1.0 / 60.0, 0)
+		if director.arrivals.size() + due.size() > before:
+			out.append((i + 1) / 60.0)
+	return out
+
+
+func _waves() -> void:
+	# The fight and its fade, and no further: the next horde has waves of its own.
+	var director := _in_horde()
+	var at := _sent_at(director, Rhythm.HORDE_MOST_S + Rhythm.FADE_MOST_S - 1.0)
+	var gaps: Array[float] = []
+	for i in range(1, at.size()):
+		gaps.append(snappedf(at[i] - at[i - 1], 0.01))
+	told = _t.eq("a horde sends WAVES more and stops", at.size(), Director.WAVES)
+	told = _t.check("WAVE_S apart", at.size() > 1 and absf(at[0] - Director.WAVE_S) < 0.1 and gaps.all(func(gap: float) -> bool: return absf(gap - Director.WAVE_S) < 0.05), "first after %.2f s, then %s" % [at[0] if not at.is_empty() else -1.0, gaps])
+	for hold: String in ["charging", "away"]:
+		var held := _in_horde()
+		held.set(hold, true)
+		var meanwhile := _sent_at(held, 20.0).size()
+		held.set(hold, false)
+		var after := _sent_at(held, Rhythm.HORDE_MOST_S + Rhythm.FADE_MOST_S - 1.0).size()
+		# At a beacon the clock still sends its own, so what says no wave came is that all are still to come.
+		told = _t.eq("%s: no wave is spent, all come after it" % hold, after, Director.WAVES)
+		if hold == "away":
+			told = _t.eq("and at a gate nobody at all is sent", meanwhile, 0)
+	var resting := _in_horde()
+	resting.rhythm.phase = Rhythm.Phase.REST
+	var sent := _sent_at(resting, 11.0).size()
+	told = _t.check("no wave in the rest", sent == 0 and resting.rhythm.phase == Rhythm.Phase.REST, "%d sent" % sent)
 
 
 # The horde whose time comes in a quiet place waits until the ball has left it.
@@ -368,7 +417,7 @@ func _told() -> void:
 	var step := (World as GDScript).source_code.get_slice("func _step_director(", 1).get_slice("\nfunc ", 0)
 	told = _t.check("the world asks for it every step", step.contains("\ttell_horde()"), "")
 	var ended := (World as GDScript).source_code.get_slice("func _on_stage_content_cleared(", 1).get_slice("\nfunc ", 0)
-	told = _t.check("a park that ends takes its sign along", ended.contains("\t_forget_horde()"), "")
+	told = _t.check("a park that ends takes its sign along", ended.contains("\thorde.forget(view)"), "")
 	while director.rhythm.phase != Rhythm.Phase.SIGN or signs.size() < 2:
 		var _due := director.advance(1.0 / 60.0, 0)
 		world.tell_horde()

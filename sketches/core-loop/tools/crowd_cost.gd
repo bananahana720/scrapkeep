@@ -20,7 +20,9 @@ const BUILT_S := 20.0
 var _game: Game
 var _slots: Array[LoadSlot] = []
 var _stage := 1
-var _counts: Array[int] = [0, 24, 64, 128, 256]
+# Full machines, and light ones after a plus: 48+300. Fewer full ones than in the entry before is not possible.
+var _counts: Array[String] = ["0", "24", "64", "128", "256"]
+var _light := 0
 var _seconds := 6.0
 var _fire := false
 var _out := ""
@@ -46,7 +48,7 @@ func _initialize() -> void:
 			"--counts":
 				_counts.clear()
 				for part in value.split(","):
-					_counts.append(int(part))
+					_counts.append(part)
 			_:
 				printerr("crowd_cost: unknown switch " + arg)
 				quit(2)
@@ -128,7 +130,10 @@ func _run() -> void:
 	_game.ctx.calm = false
 	var home: Vector3 = _game.player.ball_position()
 	var report := []
-	for count in _counts:
+	for entry in _counts:
+		var count := int(entry.get_slice("+", 0))
+		_light = int(entry.get_slice("+", 1)) if entry.contains("+") else 0
+		_game.world.light_horde.light.clear()
 		_game.player.reset_to(home, Vector3.ZERO)
 		while _slots.size() < count:
 			_add(home)
@@ -146,13 +151,13 @@ func _run() -> void:
 			near += _near(30.0)
 			i += 1
 		_recording = false
-		var row := {"stage": _stage, "machines": count, "alive": LoadSlot.living(_slots), "within_30_m": snappedf(near / i, 0.1),
+		var row := {"stage": _stage, "machines": count, "light": _light_alive(), "alive": LoadSlot.living(_slots), "within_30_m": snappedf(near / i, 0.1),
 			"native": _game.combat.crowd_table().is_native_active(),
 			"tick_ms": _stats(_steps)}
 		for key: String in _rows:
 			row[key] = _stats(_rows[key])
 		report.append(row)
-		print("CROWD park %d machines %d alive %d near %.0f | picture %s | step %s | rest %s | gpu %s | draws %s" % [_stage, count,
+		print("CROWD park %d machines %s alive %d near %.0f | picture %s | step %s | rest %s | gpu %s | draws %s" % [_stage, "%d+%d" % [count, _light_alive()],
 			row["alive"], row["within_30_m"], _short(row["frame_ms"]), _short(row["tick_ms"]), _short(row["rest_ms"]),
 			_short(row["gpu_ms"]), _short(row["draws"])])
 	if _out != "":
@@ -175,6 +180,14 @@ func _one_tick(hands: Intent.Scripted, home: Vector3, i: int) -> void:
 		ball = home
 	for slot in _slots:
 		slot.maintain(ball, _game.ctx.spawner, _ground)
+	var missing := _light - _light_alive()
+	if missing > 0:
+		var gate := _ground(ball + Vector3(cos(-turn), 0.0, sin(-turn)) * 18.0)
+		_game.world.light_horde.light.pour(gate, missing, _game.world.light_horde._row["kind"], Vector3(8.0, 0.0, 0.0))
+
+
+func _light_alive() -> int:
+	return _game.world.light_horde.light.alive()
 
 
 func _add(home: Vector3) -> void:
