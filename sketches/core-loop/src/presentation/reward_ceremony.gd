@@ -16,6 +16,7 @@ const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const Crest := preload("res://src/core/crest_mark.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
+const SmallTrials := preload("res://src/core/small_trials.gd")
 
 
 signal started(part_id: String)
@@ -297,6 +298,8 @@ func present(find: Dictionary) -> void:
 	if find["source"] in EventKinds.CHOSEN_SOURCES:
 		# They just picked it: the chime and the ring on the ball say it landed.
 		find["tier"] = "rare" if flares(find["rarity"]) else "common"
+		if SmallTrials.part:
+			_arm(find)
 	elif find["tier"] == "ceremony" and not _is_crest(find):
 		find["tier"] = "reveal"
 	if find["tier"] in ["reveal", "ceremony"] and not _may_hold(find):

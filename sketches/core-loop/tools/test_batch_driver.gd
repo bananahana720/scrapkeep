@@ -174,6 +174,7 @@ const World23ChunkCraft := preload("res://src/presentation/world23_chunk_craft.g
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Thunder := preload("res://src/core/thunder.gd")
 const Junk := preload("res://src/build/junk.gd")
+const SmallTrials := preload("res://src/core/small_trials.gd")
 const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const WeakPart := preload("res://src/boss/weak_part.gd")
@@ -496,6 +497,7 @@ func _reset() -> void:
 	MotionPrefs.reset_for_tests()
 	Thunder.reset_for_tests()
 	Junk.reset_for_tests()
+	SmallTrials.reset_for_tests()
 	UiTokens.reduced_motion = false
 	ControlsDiagram.CONTROLS = ControlsDiagram.controls()
 	_clear_dir("user://test-%d" % OS.get_process_id())

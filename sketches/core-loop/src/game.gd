@@ -27,6 +27,7 @@ const Profile := preload("res://src/core/profile.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Thunder := preload("res://src/core/thunder.gd")
 const Junk := preload("res://src/build/junk.gd")
+const SmallTrials := preload("res://src/core/small_trials.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PROGRESS_PATH := "res://src/core/progress.gd"
 const SHIFT_BOARD_PATH := "res://src/core/shift_board.gd"
@@ -658,6 +659,9 @@ func _read_dev_flags() -> void:
 	Junk.rattle = _launch_flag(Junk.RATTLE_FLAG)
 	Junk.last_two = _launch_flag(Junk.LAST_TWO_FLAG)
 	_on_trial = [Thunder.on, Junk.rattle, Junk.last_two]
+	var unknown := SmallTrials.ask(AppShell.flag_value(SmallTrials.FLAG))
+	if not unknown.is_empty():
+		push_warning("%s knows no %s" % [SmallTrials.FLAG, ", ".join(unknown)])
 
 
 func _prepare_menu_core() -> void:
@@ -3137,12 +3141,13 @@ func _quit() -> void:
 
 # From the rules this start put on trial to today's game and back. A start without any has the thunder on trial.
 func _swap_trial() -> void:
-	var on: bool = not (Thunder.on or Junk.any_on())
-	if not _on_trial.has(true):
+	var on: bool = not (Thunder.on or Junk.any_on() or SmallTrials.any_on())
+	if not _on_trial.has(true) and SmallTrials.asked.is_empty():
 		_on_trial[0] = true
 	Thunder.on = on and _on_trial[0]
 	Junk.rattle = on and _on_trial[1]
 	Junk.last_two = on and _on_trial[2]
+	SmallTrials.turn(on)
 	@warning_ignore("unsafe_method_access")
 	hud.toast("on trial: %s" % ("on" if on else "off, today's game"))
 

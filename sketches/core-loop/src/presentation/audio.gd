@@ -27,6 +27,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Streak := preload("res://src/presentation/streak.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Thunder := preload("res://src/core/thunder.gd")
+const SmallTrials := preload("res://src/core/small_trials.gd")
 const ChainTune := preload("res://src/presentation/chain_tune.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Redline := preload("res://src/combat/redline.gd")
@@ -1419,6 +1420,7 @@ func _process(delta: float) -> void:
 		_deferred_landmark_approach = -1.0
 		landmark_moment(_landmark_id(), deferred_approach)
 	_tend_weather(delta)
+	tend_roll(delta)
 	advance_warnings(delta)
 	if not _cannon_queue.is_empty():
 		_step_cannon_cues()
@@ -5317,6 +5319,42 @@ func _tend_weather(delta: float) -> void:
 			var spec := WeatherAudio.event_spec(_weather_bed_id)
 			if not spec.is_empty():
 				_weather_event_timer = _weather_rng.randf_range(float(spec["min_s"]), float(spec["max_s"]))
+
+
+var _roll_player: AudioStreamPlayer
+var roll_heard := 0.0
+
+
+# On trial (small_trials.gd): the ball rolling on the ground. It lies in the lane that steps back for a warning, and
+# makes the same room for one as every other sound. A boss's room that plays the bed itself keeps it.
+func tend_roll(delta: float) -> void:
+	if not SmallTrials.roll and _roll_player == null:
+		return
+	var share := _roll_wanted()
+	if share > 0.0 and _roll_player == null:
+		if not WeatherAudio.is_cached(SmallTrials.ROLL_BED):
+			_queue_weather_bake(SmallTrials.ROLL_BED)
+			return
+		_roll_player = AudioStreamPlayer.new()
+		_roll_player.name = "RollBed"
+		_roll_player.bus = MixRows.lane_bus("")
+		_roll_player.stream = WeatherAudio.cached_bed(SmallTrials.ROLL_BED)
+		add_child(_roll_player)
+	if _roll_player == null:
+		return
+	roll_heard = move_toward(roll_heard, share, delta / SmallTrials.ROLL_EASE_S)
+	_roll_player.volume_db = WeatherAudio.bed_db(SmallTrials.ROLL_BED) + linear_to_db(maxf(roll_heard, 0.0001)) + _room_offset(SmallTrials.ROLL_BED)
+	_roll_player.pitch_scale = lerpf(SmallTrials.ROLL_PITCH.x, SmallTrials.ROLL_PITCH.y, roll_heard)
+	if live_output and _roll_player.playing != (roll_heard > 0.0):
+		_roll_player.playing = roll_heard > 0.0
+
+
+func _roll_wanted() -> float:
+	if not SmallTrials.roll or _weather_bed_id == SmallTrials.ROLL_BED or ctx == null or ctx.get("player") == null or ctx.get("flow") == null:
+		return 0.0
+	if get_tree().paused or not ctx.flow.in_play() or ctx.player.frozen() or not ctx.player.state.grounded:
+		return 0.0
+	return SmallTrials.roll_share(ctx.player.planar_velocity().length())
 
 
 func _reset_stage_music(retry: bool) -> void:
