@@ -95,6 +95,9 @@ const BALL_RIM := 1.32
 const UNDER_AIR := 6.0
 const UNDER_BACK_PX_S := 90.0
 const UNDER_EDGE := 8.0
+# Danger has the first right to that room. The lamp leaves it at the first of these paces and comes back at the second.
+const UNDER_AWAY_PX_S := 900.0
+const UNDER_AGAIN_PX_S := 500.0
 # The picture of the goal line's arch, dark on the lamp's glass while the lamp is a gate's.
 const GLYPH_PX := 17.0
 # Clear of the arch and what stands on top of it, and the middle of its opening.
@@ -220,6 +223,9 @@ var _gate_at := Vector3.INF
 var _aside := Vector2.INF
 var _aside_way := 1.0
 var _under := 0.0
+# While it makes way for danger, and until it is down again, it goes no farther under the ball than this.
+var _under_most := INF
+var _under_made_way := false
 var _at_gate := false
 var _foe_away := false
 var _clock_s := 0.0
@@ -1645,12 +1651,14 @@ func _hang_under_ball(marks: Array[Dictionary], picture: Vector2, delta: float) 
 	hang_under(marks, middle, rim, picture, delta)
 
 
-# After the glide, because a lamp on its way along the edge meets the ball too. Danger keeps its room: there the lamp stays.
+# After the glide, because a lamp on its way along the edge meets the ball too. Danger keeps its room.
 func hang_under(marks: Array[Dictionary], middle: Vector2, rim: float, picture: Vector2, delta: float) -> void:
 	var danger: Array[Rect2] = []
 	if danger_rooms.is_valid():
 		danger = danger_rooms.call()
-	var least := maxf(0.0, _under - UNDER_BACK_PX_S * delta)
+	var was := _under
+	var least := maxf(0.0, was - UNDER_BACK_PX_S * delta)
+	var hangs := false
 	_under = 0.0
 	for mark in marks:
 		if not mark.has("at") or mark.has("head"):
@@ -1659,12 +1667,28 @@ func hang_under(marks: Array[Dictionary], middle: Vector2, rim: float, picture: 
 		# Beside the ball it keeps its own place on the edge.
 		var beside := clampf(2.0 - absf(lamp_box(tip, mark.dir, mark.scale).get_center().x - middle.x) / rim, 0.0, 1.0)
 		var want := maxf(under_ball(middle, rim, tip, mark.dir, mark.scale), least * beside)
-		var spot := tip + Vector2(0.0, minf(roundf(want), maxf(0.0, picture.y - UNDER_EDGE - tip.y)))
-		var foot := lamp_box(spot, mark.dir, mark.scale).expand(spot)
-		if want == 0.0 or danger.any(func(room: Rect2) -> bool: return room.intersects(foot)):
+		if want == 0.0:
 			continue
-		_under = want
-		mark.at = spot
+		hangs = true
+		var spot := _hung_at(tip, want, picture)
+		var low := lamp_box(spot, mark.dir, mark.scale).expand(spot)
+		var gap := ARROW_HOLD if _under_made_way else 0.0
+		_under_made_way = danger.any(func(room: Rect2) -> bool: return room.grow(gap).intersects(low))
+		if _under_made_way:
+			_under_most = maxf(0.0, minf(_under_most, was) - UNDER_AWAY_PX_S * delta)
+		elif _under_most < want:
+			_under_most += UNDER_AGAIN_PX_S * delta
+		else:
+			_under_most = INF
+		_under = minf(want, _under_most)
+		mark.at = _hung_at(tip, _under, picture)
+	if not hangs:
+		_under_made_way = false
+		_under_most = INF
+
+
+static func _hung_at(tip: Vector2, under: float, picture: Vector2) -> Vector2:
+	return tip + Vector2(0.0, minf(roundf(under), maxf(0.0, picture.y - UNDER_EDGE - tip.y)))
 
 
 static func lamp_box(tip: Vector2, dir: Vector2, scaled: float) -> Rect2:
