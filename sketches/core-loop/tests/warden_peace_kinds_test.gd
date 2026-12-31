@@ -67,7 +67,7 @@ func _run() -> void:
 	t.check("the tables name the kinds that strike", kinds.size() > 25, "%d" % kinds.size())
 	var part := _part()
 	if Shares.mine(self, FILES) == 0:
-		t.eq("every share has its file", Shares.missing(FILES), [])
+		Shares.all_there(t, FILES)
 	for i in kinds.size():
 		if i % part.y == part.x and _asked(kinds[i]):
 			await _meets(kinds[i], "windup")

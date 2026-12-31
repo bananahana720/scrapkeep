@@ -48,15 +48,18 @@ func _run() -> void:
 	game.events.player_hit.connect(func(_amount, _source): hits += 1)
 	var phase := 2
 	if Shares.mine(self, FILES) == 0:
-		t.eq("every share has its file", Shares.missing(FILES), [])
+		Shares.all_there(t, FILES)
 		await _rolls()
 	else:
 		phase = 3
+	for lost in phase - 1:
+		if lost > 0:
+			for tick in hz:
+				await physics_frame
 		d.count.lose_chunk()
-		for tick in hz:
-			await physics_frame
-	d.count.lose_chunk()
-	t.eq("the piece under test is the one that stands", d.count.phase, phase)
+	if not t.eq("the piece under test is the one that stands", d.count.phase, phase):
+		quit(t.verdict())
+		return
 	await _warned(phase)
 	await _pause(phase)
 	await _rolls()

@@ -101,7 +101,7 @@ func _run() -> void:
 		await physics_frame
 	fight = warden.mount_driver.caisson
 	if t.check("the park uses the caisson", fight != null):
-		t.eq("every mouth has its file", [fight.ways.size(), Shares.missing(FILES)], [MOUTHS, []])
+		Shares.all_there(t, FILES, fight.ways.size() + FILES.size() - MOUTHS)
 		if share == 0:
 			await _before_the_rides()
 			await _turned_after()
