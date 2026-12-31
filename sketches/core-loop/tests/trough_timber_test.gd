@@ -1,6 +1,6 @@
 extends SceneTree
 
-# PLANT --plant-feet -> [(f) every exposed foot sits on the ground]
+# PLANT --plant-feet -> [(f) every exposed foot and all 4 bottom corners sit grounded]
 # PLANT --plant-between -> [(h) a ball passes between every bent pair]
 # PLANT --plant-footing-solid -> [(k) every block lies in the ground and none is solid]
 # The timber and concrete footings under the Flume's trough, on the park's own row and the real baked terrain.

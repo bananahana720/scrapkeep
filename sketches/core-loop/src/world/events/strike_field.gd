@@ -14,6 +14,7 @@ const MISS_SHARE := 0.05
 const SHOCK := 160.0
 const CHAIN_LINKS := 6
 const ARC_S := 0.36
+const BROKE_S := 0.3
 
 const HUM_UNIT_M := 30.0
 const HUM_FAR_M := 170.0
@@ -52,6 +53,13 @@ var _posts: Relay.Rig
 var carry: Strike
 var arcs: Array[Vector3] = []
 var _arc_left := 0.0
+# How long a bolt has held a falling Warden, where he was last, and how long the sign that a piece broke still shows.
+var _held_s := 0.0
+# The ball's own bolt on a Warden it tears down, two points a line, the first line from the ball. Apart from `arcs`, so that
+# it takes no other bolt's time.
+var hold_line: Array[Vector3] = []
+var _held_at := Vector3.INF
+var broke_left := 0.0
 var _world
 var _machines
 var _voice: AudioStreamPlayer3D
@@ -243,6 +251,9 @@ func release() -> void:
 	carry.reset()
 	_pops.clear()
 	arcs.clear()
+	hold_line.clear()
+	_held_s = 0.0
+	broke_left = 0.0
 	_contacts.clear()
 	bite_left = 0.0
 	if _voice != null:
@@ -282,6 +293,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			relay.step(delta, ball)
 			_sound(ball)
+		# After the step: the bolt of a delivery is the ball's own from its first picture on.
+		_hold_on(delta, ball)
 		return
 	var rod := carry.needle()
 	var live := carry.live()
@@ -472,6 +485,35 @@ func _arc(from: Vector3, to: Vector3) -> void:
 	arcs.append(from)
 	arcs.append(to)
 	_arc_left = ARC_S
+
+
+# The bolt leaps from the ball by the post to the Warden. From then on it hangs between the two until he lies and the piece
+# breaks, a second later and away from the post: so that this, too, is seen to be the ball's doing.
+func _hold_on(delta: float, ball: Vector3) -> void:
+	broke_left = maxf(0.0, broke_left - delta)
+	var at := relay.pulled() if relay != null else Vector3.INF
+	hold_line.clear()
+	if at.is_finite():
+		if _held_s == 0.0:
+			_drop_delivery()
+		_held_s += delta
+		_held_at = at
+		hold_line.assign([ball, relay.struck(), relay.struck(), at] if _held_s < ARC_S else [ball, at])
+	elif _held_s > 0.0:
+		_held_s = 0.0
+		broke_left = BROKE_S
+	if broke_left > 0.0:
+		hold_line.assign([ball, _held_at])
+
+
+# The two bolts of the delivery stay where they were struck. The held one takes their place and goes along with the ball.
+func _drop_delivery() -> void:
+	var others: Array[Vector3] = []
+	for i in range(0, arcs.size(), 2):
+		if arcs[i] != relay.struck() and arcs[i + 1] != relay.struck():
+			others.append(arcs[i])
+			others.append(arcs[i + 1])
+	arcs = others
 
 
 func _crack(at: Vector3) -> void:

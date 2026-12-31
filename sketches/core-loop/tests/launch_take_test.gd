@@ -72,6 +72,18 @@ func _doubt_lasts(limit_ms: int) -> int:
 	return -1
 
 
+# Covers a first start whose park stands and is drawn.
+func _first_cover(count: int) -> void:
+	var cover: LaunchTake = _take
+	cover.first_start = true
+	var _begun := cover.play(func() -> void: pass, Callable(), func() -> bool: return true)
+	cover.set_process(false)
+	cover.advance(1.0)
+	cover.advance(1.0)
+	for i in LaunchTake.QUIET_DRAWS + 1:
+		cover.observe_draw(count, 1000)
+
+
 func _write_cache(bytes: int) -> void:
 	var file := FileAccess.open(_take.driver_file, FileAccess.WRITE)
 	file.store_buffer(PackedByteArray(range(bytes)))
@@ -174,6 +186,35 @@ func _run() -> void:
 	_take.advance(STEP)
 	_take.advance(1.0)
 	_t.check("and goes on once it stands", not _take.busy() and not paused)
+
+	# The park stands, but the driver still builds its shaders on the worker threads.
+	var most := LaunchTake.SHADERS_MAX_S
+	var cover: LaunchTake = _take
+	rests[0] = false
+	_first_cover(6)
+	cover.advance(LaunchTake.HOLD_MAX_S * 2.0)
+	var _ok := _t.check("a first start waits for the shaders of a park that stands", cover.covering() and cover.settling and paused)
+	rests[0] = true
+	cover.advance(STEP)
+	_ok = _t.check("and opens in the picture after the last of them", cover.phase == LaunchTake.REVEAL and not paused)
+	cover.advance(1.0)
+	rests[0] = false
+	for frame_s: float in [0.02, 1.0, 7.0]:
+		_first_cover(6)
+		var waited := 0.0
+		while cover.covering() and waited < most * 2.0:
+			cover.advance(frame_s)
+			waited += frame_s
+		_ok = _t.check("shaders that never end hold the cover for a minute, with %.2f s a picture" % frame_s,
+			not cover.covering() and not paused and waited >= most and waited <= most + 2.0 * frame_s + 0.01, "%.2f s" % waited)
+		cover.advance(1.0)
+	_first_cover(6)
+	cover.advance(most * 0.5)
+	cover.advance(STEP)
+	_ok = _t.check("the next first start has its whole minute again", cover.covering())
+	cover.advance(most)
+	cover.advance(STEP)
+	cover.advance(1.0)
 
 	# The same with the real threads: once the driver has every shader, once it still builds some.
 	_take.workers_rest = Callable()

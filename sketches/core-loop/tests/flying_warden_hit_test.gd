@@ -20,6 +20,7 @@ const FROM := ["ahead", "side", "above", "behind"]
 
 
 func _run() -> void:
+	_t.suite = "flying_warden_hit_test"
 	var only := "spires"
 	var tries := 32
 	var hz := 90

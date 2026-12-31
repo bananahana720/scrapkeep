@@ -1,7 +1,7 @@
 extends RefCounted
 
-const OPEN_PINNED := 5
-const UNTRACED_PINNED := 290
+const OPEN_PINNED := 2
+const UNTRACED_PINNED := 285
 const DANGER_NOT_ACT_PINNED := 1
 
 const WORLD1_FILES := ["boss.gd", "stage_locks.gd", "overtime.gd", "called_shot.gd", "warden.gd", "colossal_boss.gd", "miniboss.gd", "rogue.gd", "audio.gd", "juice.gd", "panel_fx.gd", "projectile.gd"]
@@ -109,14 +109,18 @@ const ACT := [
 		"script": "res://src/world/events/fleet.gd", "fn": "handle", "token": "active[row.id] = _vessel(row)"},
 	{"facts": ["WORLD_ROWS:cage_rising"], "traced": true, "what": "the cage's outline on the ground where it will land, laid at the warning",
 		"script": "res://src/world/events/fleet.gd", "fn": "_lift", "token": "_vessel(row).mark"},
+	{"facts": ["WORLD_ROWS:ancient_stirring", "music:riser_ancient"], "traced": true, "what": "the place where the machine will break through, filled and rimmed on the ground until it does",
+		"script": "res://src/world/events/ancient.gd", "fn": "_prepare", "token": "EventGround.footprint_mark(record.geometry, \"Stir\", surfaces)"},
+	{"facts": ["WORLD_ROWS:sluice_siren"], "traced": true, "what": "the water itself: the flood runs down the trough from the moment the siren is called, drawn where it is on every step",
+		"script": "res://src/world/trough_course.gd", "fn": "_process", "token": "_flood.show_ride(model"},
 	{"facts": ["WORLD_ROWS:zipline_inbound"], "traced": false, "what": "the zipline trolley's own handler",
 		"script": "res://src/world/events/fleet.gd", "fn": "handle", "token": "_zipline(action, row, ctx)"},
 	{"facts": ["WORLD_ROWS:boiler_pressure", "WORLD_ROWS:reactor_overload"], "traced": true, "what": "the industrial hazard committed at the telegraph action and painted through its warning",
 		"script": "res://src/world/events/industrial.gd", "fn": "_telegraph", "token": "hazard.commit_annulus(row.id, Threat.Type.INSTANT, at"},
 	{"facts": ["WORLD_ROWS:cave_in_crumble"], "traced": false, "what": "the committed floor warning under the falling slab",
 		"script": "res://src/world/events/rubble_fall.gd", "fn": "_commit", "token": "hazard.commit_annulus(id, Threat.Type.INSTANT, centre"},
-	{"facts": ["WORLD_ROWS:cinder_glow", "WORLD_ROWS:cinder_burn"], "traced": false, "what": "the floor's cinder glow",
-		"script": "res://src/world/contraptions.gd", "fn": "set_cinder_glow", "token": "_cinder_glow = glow"},
+	{"facts": ["WORLD_ROWS:cinder_glow", "WORLD_ROWS:cinder_burn"], "traced": true, "what": "the cinders under the ball light up in the call before the sound, from the first warning until the burn ends",
+		"script": "res://src/world/contraptions.gd", "fn": "set_cinder_glow", "token": "_cinder_mat.set_shader_parameter(\"glow\", glow)"},
 	{"facts": ["tele@boss.gd:_commit_crane:crane_sweep"], "traced": true, "what": "Brindle's crane sweep floor sector, committed in the same function",
 		"script": "res://src/boss/boss.gd", "fn": "_commit_crane", "token": "_aim_crane(h, i)"},
 	{"facts": ["tele@boss.gd:_commit_slag:id"], "traced": true, "what": "Brindle's slag ring, committed in the same function",
@@ -186,7 +190,7 @@ const ACT := [
 		"script": "res://src/combat/jolt_layer.gd", "fn": "_live", "token": "tele.set_progress(field.lead_fraction())"},
 	{"facts": ["special:foreman.tell", "special:dispatcher.tell"], "traced": true, "what": "the special's tell effects and word, fired from the same special_tell signal",
 		"script": "res://src/presentation/machine_fx.gd", "fn": "special_moment", "token": "fire(row[moment], top, tint, cls)"},
-	{"facts": ["special:linker.tell", "special:splitter.tell"], "traced": false, "what": "the special's tell effects and word, fired from the same special_tell signal",
+	{"facts": ["special:linker.tell", "special:splitter.tell"], "traced": true, "what": "the special's tell effects and word, fired from the same special_tell signal",
 		"script": "res://src/presentation/machine_fx.gd", "fn": "special_moment", "token": "fire(row[moment], top, tint, cls)"},
 	{"facts": ["pressure:flank_call", "pressure:boil_rumble"], "traced": true, "what": "a hazard chevron over the caller until the telegraph",
 		"script": "res://src/presentation/presentation.gd", "fn": "_on_pressure_cue", "token": "vfx.glyph(\"enemy_spawned\", at + Vector3.UP * 2.5"},
@@ -212,8 +216,9 @@ const ACT := [
 		"script": "res://src/world/events/industrial.gd", "fn": "_telegraph", "token": "hazard.commit_sector(row.id, Threat.Type.INSTANT, at"},
 	{"facts": ["music:riser_industrial"], "traced": true, "what": "the industrial hazard, painted while the riser plays",
 		"script": "res://src/world/events/industrial.gd", "fn": "_telegraph", "token": "hazard.commit_annulus(row.id, Threat.Type.INSTANT, at"},
-	{"facts": ["family:cause_note_"], "traced": false, "what": "the ring on the boss closes with posture (the posture phrase); the same notes also spell a synergy motif, which is a reward",
-		"script": "res://src/ui/boss_spot.gd", "fn": "step", "token": "_guard = guard"},
+	{"facts": ["family:cause_note_"], "traced": true, "what": "the ring on the boss closes with its guard and turns to the open window when the guard falls (the posture phrase); the same notes also spell a synergy motif, which is a reward",
+		"script": "res://src/ui/boss_spot.gd", "fn": "step", "token": "_guard = guard",
+		"also": [{"script": "res://src/ui/boss_spot.gd", "fn": "step", "token": "_open = left", "what": "the window that is open"}]},
 	{"facts": ["tele@waking.gd:_cue:waking_"], "cue": "boss_telegraph", "traced": true, "what": "the mark on the ground under the jaws or the slab, laid in the same step",
 		"script": "res://src/boss/waking.gd", "fn": "_commit_blow", "token": "ctx.root.add_child(mark)"},
 	{"facts": ["bank:sable_ready", "bank:rivet_ready", "bank:kest_ready", "bank:tarn_ready", "bank:tally_ready", "bank:cannon_ready", "bank:patch_ready"], "traced": true, "what": "the slot's ready swell on the ability bar (heard through UI_ROWS:ability_ready as the class's own ready pulse)",
@@ -276,14 +281,8 @@ const ACT := [
 ]
 
 const OPEN := [
-	{"fact": "WORLD_ROWS:ancient_stirring", "traced": true, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
-		"what": "the ancient family's telegraph only prepares an overlay (ancient.gd handle, _prepare); nothing is drawn in the world until the land action. The announce toast and the edge marker do show, but name no place on the ground, so under the rule in this file the row stays open. Fires in the dam (toe_vents_wake)", "severity": "info"},
-	{"fact": "music:riser_ancient", "traced": true, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
-		"what": "the riser that plays under ancient_stirring: the same missing mark in the world", "severity": "info"},
 	{"fact": "music:riser_mind_quote", "traced": false, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
 		"what": "the Mind's riser, ancient family: same missing mark (world 3, not traced)", "severity": "info"},
-	{"fact": "WORLD_ROWS:sluice_siren", "traced": true, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
-		"what": "the flume head gate's siren: industrial.gd handle returns for sluice_surge so no mark is laid; the toast and edge marker show. The water chases but never hurts, hence info. The sound is sluice_siren_two_tone, shared with no other row", "severity": "info"},
 	{"fact": "sig:weak_point_opened@mind_hand.gd:_go_live", "traced": false, "plays": "src/combat/mind_hand.gd:_go_live", "pattern": "weak_point_opened.emit(",
 		"what": "the Mind hand's lens opens on go-live; world 3, no twin traced", "severity": "info"},
 ]
