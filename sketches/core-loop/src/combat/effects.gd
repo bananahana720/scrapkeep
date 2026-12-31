@@ -167,9 +167,13 @@ func _seed() -> float:
 	return floorf(_arc_rng.randf_range(0.0, 512.0))
 
 
+static func arc_width(from: Vector3, to: Vector3) -> float:
+	return minf(ARC_WIDTH, from.distance_to(to) * ARC_SLIM)
+
+
 func arc(from: Vector3, to: Vector3, color: Color) -> void:
 	_arcs.append({"from": from, "to": to, "color": color, "life": ARC_LIFE,
-		"width": minf(ARC_WIDTH, from.distance_to(to) * ARC_SLIM), "seed": _seed()})
+		"width": arc_width(from, to), "seed": _seed()})
 	set_process(true)
 
 

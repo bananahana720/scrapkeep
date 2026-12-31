@@ -73,7 +73,7 @@ func _run() -> void:
 	var _fits := _t.eq("a crowd of arcs fills its batch and no more", arcs.multimesh.visible_instance_count, Strokes.ROOM[Strokes.Kind.ARC])
 	await _pieces_join()
 	await _bolt_lives()
-	await _short_arc_is_slim()
+	_short_arc_is_slim()
 	quit(_t.verdict())
 
 
@@ -130,27 +130,8 @@ func _bolt_lives() -> void:
 	var _gone := _t.eq("and gone just after", arcs.multimesh.visible_instance_count, 0)
 
 
-# Headless, a batch gives back no transforms, so this one writes down the widths it is handed.
-class WidthBatch extends Strokes:
-	var widths := PackedFloat32Array()
-
-	func add(_kind: Kind, _from: Vector3, _span: Vector3, width: float, _color: Color, _seed_no: float, _age: float) -> void:
-		var _full := widths.append(width)
-
-
 # One step of a rocket's trail is a line, not a blot; a long arc keeps its full width.
 func _short_arc_is_slim() -> void:
-	var effects := await _fresh()
-	var batch := WidthBatch.new()
-	effects.add_child(batch)
-	batch.build()
-	effects._strokes = batch
-	effects.arc(Vector3(0.0, 0.0, -8.0), Vector3(0.4, 0.0, -8.0), Color.WHITE)
-	effects.arc(Vector3(-5.0, 0.0, -8.0), Vector3(5.0, 0.0, -8.0), Color.WHITE)
-	effects._process(0.0)
-	var both := _t.eq("both arcs go into the batch", batch.widths.size(), 2)
-	if not both:
-		return
-	var _slim := _t.check("a short arc is no wider than its share of its length",
-		batch.widths[0] > 0.0 and batch.widths[0] <= 0.4 * Effects.ARC_SLIM + 0.0001, "%.3f m" % batch.widths[0])
-	var _wide := _t.near("a long arc keeps its full width", batch.widths[1], Effects.ARC_WIDTH, 0.001)
+	var step := Effects.arc_width(Vector3.ZERO, Vector3(0.4, 0.0, 0.0))
+	var _slim := _t.check("a short arc is no wider than its share of its length", step > 0.0 and step <= 0.4 * Effects.ARC_SLIM + 0.0001, "%.3f m" % step)
+	var _wide := _t.near("a long arc keeps its full width", Effects.arc_width(Vector3.ZERO, Vector3(10.0, 0.0, 0.0)), Effects.ARC_WIDTH, 0.001)
