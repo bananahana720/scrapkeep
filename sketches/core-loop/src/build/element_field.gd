@@ -197,6 +197,8 @@ static var _rime_base_mat: StandardMaterial3D
 static var _arc_zone_mat: StandardMaterial3D
 static var _steam_vent_mat: StandardMaterial3D
 static var _fx_shaders := {}
+# Held from the loading picture on: Godot drops the shader of a paint like this when its last holder goes.
+static var _shard_paint: StandardMaterial3D
 
 
 static func reset_for_tests() -> void:
@@ -207,6 +209,7 @@ static func reset_for_tests() -> void:
 	_arc_zone_mat = null
 	_steam_vent_mat = null
 	_fx_shaders.clear()
+	_shard_paint = null
 
 
 static func _reset() -> void:
@@ -539,12 +542,13 @@ func setup(ctx_ref) -> void:
 
 
 static func _shard_look() -> StandardMaterial3D:
-	var look := Palette.solid(ICE, 0.58)
-	look.vertex_color_use_as_albedo = true
-	look.vertex_color_is_srgb = true
-	look.metallic = 0.28
-	look.roughness = 0.16
-	return look
+	if _shard_paint == null:
+		_shard_paint = Palette.solid(ICE, 0.58)
+		_shard_paint.vertex_color_use_as_albedo = true
+		_shard_paint.vertex_color_is_srgb = true
+		_shard_paint.metallic = 0.28
+		_shard_paint.roughness = 0.16
+	return _shard_paint
 
 
 func register_material(material_id: String, provider: Callable) -> void:

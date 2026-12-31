@@ -443,14 +443,14 @@ func _check_frost_drawn(field: ElementField, cone: ShaderMaterial, puff: ShaderM
 		var paint := view.material_override
 		if paint is ShaderMaterial:
 			drawn[(paint as ShaderMaterial).shader] = (view.mesh as ArrayMesh).surface_get_format(0) if view.mesh is ArrayMesh else 0
-		elif live_shard != null and _switches(paint) == _switches(live_shard):
+		elif paint == live_shard:
 			shard_drawn = true
 		view.free()
 	t.check("the loading picture draws the frost cone's own shader, with its layout",
 		cone != null and drawn.get(cone.shader, -1) == _format_under(field, cone))
 	t.check("the loading picture draws the puff's own shader, with its layout",
 		puff != null and drawn.get(puff.shader, -1) == _format_under(field, puff))
-	t.check("the loading picture draws a paint with the ice shard's switches", shard_drawn, "live shard found: %s" % (live_shard != null))
+	t.check("the loading picture draws the ice shard's own paint", shard_drawn, "live shard found: %s" % (live_shard != null))
 
 
 func _format_under(node: Node, paint: Material) -> int:
@@ -458,15 +458,6 @@ func _format_under(node: Node, paint: Material) -> int:
 		if child is MeshInstance3D and child.material_override == paint and child.mesh is ArrayMesh:
 			return (child.mesh as ArrayMesh).surface_get_format(0)
 	return -2
-
-
-# What makes a different shader out of a paint: its switches, not its numbers and colours.
-func _switches(paint: Material) -> Dictionary:
-	var out := {}
-	for row in paint.get_property_list():
-		if int(row.usage) & PROPERTY_USAGE_STORAGE and int(row.type) in [TYPE_BOOL, TYPE_INT] and not String(row.name).begins_with("resource"):
-			out[row.name] = paint.get(row.name)
-	return out
 
 
 # PLANT --plant-shader-copy -> [ElementField warm and live materials share one shader across preview free], [PlayerFx warm rim and live aura/rim/flash share cached shaders], [ShotChips warm and live pools share one preloaded shader], [BlastWeight warm and live pools share one preloaded shader]
