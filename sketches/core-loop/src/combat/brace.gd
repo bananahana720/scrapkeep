@@ -120,7 +120,7 @@ func _build(held: Vector3) -> void:
 			iron.append_from(EliteAffixes.bevel_box(Vector3(wide * 2.1, 0.34, 0.3)), 0, Transform3D(Basis.IDENTITY, Vector3(0.0, up, 0.0)))
 			for i: int in 4 - row:
 				var root := Vector3(wide * (i - (3 - row) * 0.5) * 0.56, up, 0.1)
-				EliteAffixes.add_blade(paint, root, root + Vector3(root.x * 0.35, 1.05, 0.95), 0.32, 0.32)
+				EliteAffixes.add_blade(paint, root, root + Vector3(root.x * 0.35, 1.05, 0.15), 0.32, 0.32)
 	else:
 		for side: int in [-1, 0, 1]:
 			var turned := Basis(Vector3.UP, side * 0.45)

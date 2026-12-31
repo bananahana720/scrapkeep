@@ -52,8 +52,10 @@ static func _note(enemy: Node3D, kind: String, force: float, ctx: Context) -> vo
 # The row for part_guard.gd in this park, or an empty one. `taken` are the posts that others hold already.
 static func row_in(ctx: Context, map: ParkMap, taken: Array[Vector2]) -> Dictionary:
 	var run: RunState = ctx.run
-	var way := RunHabit.most(run.extra)
-	if way == "" or run.stage < FIRST_STAGE:
+	if run.stage < FIRST_STAGE:
+		return {}
+	var way := RunHabit.answered(run.extra, run.stage)
+	if way == "":
 		return {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([run.run_seed, run.stage, ID])
