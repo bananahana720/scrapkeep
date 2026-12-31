@@ -101,7 +101,7 @@ static func place(map: ParkMap, fell: Vector2, taken: Array[Vector2] = []) -> Ve
 # Where something of the park's own stands, starts or ends.
 static func devices(map: ParkMap) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	for rows: Array in [map.contraptions, map.activity_sites, map.rescue_sites, map.survival_sites]:
+	for rows: Array in [map.contraptions, map.activity_sites, map.rescue_sites]:
 		for row: Dictionary in rows:
 			for part: Variant in [row, row.get("door"), row.get("cache")]:
 				if part is Dictionary:
