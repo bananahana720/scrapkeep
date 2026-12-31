@@ -128,7 +128,7 @@ var start_pick := {}
 var run_tier := 0:
 	set(value):
 		run_tier = value
-		ChallengeDials.set_rung(RunTier.dials(value))
+		ChallengeDials.set_rung(RunTier.run_dials(value))
 var event_core_grants := 0
 var carried_core := 0
 var brew := 0
@@ -862,7 +862,7 @@ func damage(amount: float, source: String, blow := {}) -> void:
 
 # The hurt dial's blow. A bigger dial never lifts one past GROWN_BLOW_SHARE of full health: a third past armour.
 func _sized(amount: float) -> float:
-	var grown: float = amount * ChallengeDials.f("pilot.hurt_mult")
+	var grown := amount * ChallengeDials.blow_size()
 	return grown if grown <= amount else maxf(amount, minf(grown, max_hp * GROWN_BLOW_SHARE))
 
 

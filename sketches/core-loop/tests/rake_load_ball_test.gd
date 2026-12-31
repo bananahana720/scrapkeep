@@ -1,5 +1,7 @@
 extends SceneTree
 # smoke: fixed-fps=90 timeout=300s
+# guards: src/world/canal_rake.gd _let_fall
+# slow: the load falls in the real Dam at three rates, each on a fresh one, because a dropped load stays dropped
 
 # The Dam's rake drops its scrap and the ball dashes under it, in the real game at 60, 90 and 120 Hz. The engine is broken, the ball
 # is held 12.5 m from the landing place, the machine on the magnet is killed, and the ball dashes at once or a little later:
