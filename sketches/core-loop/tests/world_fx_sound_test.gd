@@ -60,7 +60,8 @@ func _table() -> void:
 			var of := String(r.get("pulse_of", ""))
 			t.check("%s puffs with a pulsed spec of its own set" % key, Specs.SETS[key].has(of) and Specs.SPECS[of].has("pulse"), of)
 	# The critique's named gaps (E10) and the two found beside them.
-	for key in ["ball_splash", "spill_falls", "spill_powerhouse", "landmark_penstock_tower", "spill_flood", "landmark_dam", "spill_wake"]:
+	for key in ["ball_splash", "spill_falls", "spill_powerhouse", "landmark_penstock_tower", "spill_flood", "landmark_dam", "spill_wake",
+			"landmark_headframe", "landmark_sinkhole", "landmark_sky_island", "landmark_spire", "hd_cable", "dig_vent"]:
 		t.check("%s has a sound" % key, Specs.SOUNDS.has(key))
 
 
@@ -75,9 +76,11 @@ func _files() -> void:
 		t.check("%s is mono 16-bit at 44.1 kHz" % key, pcm != null and not pcm.stereo and pcm.mix_rate == 44100)
 		var peak := 0.0
 		var sum := 0.0
-		var frames := pcm.data.size() / 2
+		# Read once: every read of `data` copies the whole file.
+		var data: PackedByteArray = pcm.data
+		var frames := data.size() / 2
 		for i in frames:
-			var v := pcm.data.decode_s16(i * 2) / 32768.0
+			var v := data.decode_s16(i * 2) / 32768.0
 			peak = maxf(peak, absf(v))
 			sum += v * v
 		var peak_db := linear_to_db(peak)
@@ -148,6 +151,11 @@ func _runtime() -> void:
 	t.check("the plume stays visible past earshot without mixing a silent loop", falls.slotted and not falls.sound.playing)
 	falls.position = lip
 	await process_frame
+	var bare := Anchor.make("landmark_spire")
+	stage.add_child(bare)
+	@warning_ignore("unsafe_method_access", "return_value_discarded")
+	t.near("a place with nothing to draw is there as far as it is heard", bare.lod_m(), float(WorldSound.row("landmark_spire")["reach_m"]))
+	bare.free()
 	t.check("coming back brings the water back once", falls.sound.playing and fake.count("spill_falls") == 2)
 
 	# Calm water is quieter than a climbing flood.

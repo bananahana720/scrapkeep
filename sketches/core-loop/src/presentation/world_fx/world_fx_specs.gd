@@ -341,6 +341,7 @@ const SETS := {
 	"landmark_headframe": ["lm_headframe_beam_dust", "lm_headframe_sheave_sparks"],
 	"landmark_sinkhole": ["lm_sinkhole_grit"],
 	"landmark_sky_island": ["lm_island_shed", "lm_island_dust_trail", "lm_island_tether_sparks"],
+	"landmark_spire": [],	# it sings and has nothing to draw
 	"relay": ["relay_charge_motes", "relay_charge_column"],
 	"secret": ["secret_glint"],
 	"camp": ["camp_fire_embers"],
@@ -420,6 +421,13 @@ const SOUNDS := {
 		"unit_m": 10.0, "reach_m": 90.0},
 	"landmark_penstock_tower": {"file": "penstock_vent", "play": "pulse", "pulse_of": "lm_penstock_vent", "db": -2.0,
 		"unit_m": 30.0, "reach_m": 260.0},
+	# The great places of worlds 2 and 3 (tools/sound/places.py), a little under the dam.
+	"landmark_headframe": {"file": "place_headframe", "play": "loop", "db": -0.5, "unit_m": 34.0, "reach_m": 260.0},
+	"landmark_sinkhole": {"file": "place_sinkhole", "play": "loop", "db": -0.5, "unit_m": 34.0, "reach_m": 260.0},
+	"dig_vent": {"file": "place_vent", "play": "loop", "db": 0.0, "unit_m": 12.0, "reach_m": 110.0},
+	"landmark_sky_island": {"file": "place_sky_island", "play": "loop", "db": -0.5, "unit_m": 34.0, "reach_m": 260.0},
+	"landmark_spire": {"file": "place_spire", "play": "loop", "db": -1.0, "unit_m": 40.0, "reach_m": 320.0},
+	"hd_cable": {"file": "place_cable", "play": "loop", "db": -1.0, "unit_m": 14.0, "reach_m": 110.0},
 	"camp": {"file": "camp_fire", "play": "loop", "db": 4.5, "unit_m": 7.0, "reach_m": 60.0},
 	"camp_generator": {"file": "camp_generator", "play": "loop", "db": -0.5, "unit_m": 6.0, "reach_m": 55.0},
 	"camp_stove": {"file": "camp_stove", "play": "once", "db": -4.0, "unit_m": 7.0, "reach_m": 45.0},
