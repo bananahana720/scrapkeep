@@ -103,10 +103,33 @@ func _run() -> void:
 	var cut := _read(stage_root)
 	t.check("entry's finish of a running pass builds the whole pass", cut.batches == whole.batches and cut.holders == whole.holders and cut.fx == whole.fx)
 
+	_rows_that_come_late(holder, map, ground)
+
 	SimClock.ticks = false
 	holder.queue_free()
 	await process_frame
 	quit(t.verdict())
+
+
+# The park's rows are built over many pictures too. One that comes in while the pass goes over them is dressed all the same.
+func _rows_that_come_late(holder: Node3D, map: Object, ground: Callable) -> void:
+	var stage_root := Node3D.new()
+	holder.add_child(stage_root)
+	var rows := Node3D.new()
+	rows.name = "ParkRows"
+	stage_root.add_child(rows)
+	var bare := func(row: Node) -> bool: return not row.has_meta("w1_pbr_dressed")
+	var pass_ := Scenery.ParkPass.new(stage_root, map, ground, 1)
+	var steps := 0
+	while steps < 2000:
+		if rows.get_children().all(bare):
+			rows.add_child(Node3D.new())
+		steps += 1
+		if not pass_.step(false):
+			break
+	t.check("every row is dressed, also the last to come", steps < 2000 and not rows.get_children().any(bare),
+		"%d of %d bare after %d steps" % [rows.get_children().filter(bare).size(), rows.get_child_count(), steps])
+	stage_root.free()
 
 
 # What a pass left under a stage root (its Cottonwoods and SpillwayScenery only, as a terrain stage root
