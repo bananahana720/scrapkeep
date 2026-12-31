@@ -62,7 +62,7 @@ func _refreshes(most: int) -> int:
 	var n := 0
 	for i in PICTURES + 10:
 		# They tell the reticle each time how full it is: a wrong answer stays until they next come round.
-		var full: bool = root.get_meta("crowd_paced")
+		var full := most > CrowdPace.FROM
 		_game.hud.reticle.horde_active = not full
 		await process_frame
 		var about: Array = _game.combat.spatial_hash.all()
