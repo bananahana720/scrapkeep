@@ -2821,6 +2821,8 @@ func _process(delta: float) -> void:
 		var goal := objective_reading()
 		var reading := plate_shown(goal)
 		_objective.remembers = _first_words_rule()
+		if game.world != null and game.world.park_lead != null:
+			first_words.lamp_shows(String(game.world.park_lead.leading().get("key", "")))
 		if _goal_up and first_words.keeps(_order_name(reading), int(reading["step"]), _objective.saying()):
 			pass
 		elif _order_may_show(reading) and not foe_talks_over(String(reading["words"])):
