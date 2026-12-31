@@ -29,6 +29,9 @@ const MATERIAL_SURFACES := {
 		"basalt_hex": {"source": "w2", "kind": "basalt_hex", "keep_vcol": true},
 		"basalt_cliff": {"source": "basalt_cliff"},
 		"scorch": {"source": "w2", "kind": "quarry_iron", "keep_vcol": true, "scorch": true},
+		"litter_timber": {"source": "w2", "kind": "timber_beam", "keep_vcol": true},
+		"litter_iron": {"source": "w2", "kind": "quarry_iron", "keep_vcol": true},
+		"litter_brass": {"source": "w3", "kind": "cast_bronze", "keep_vcol": true},
 		"lamp": {"source": "lamp"},
 	},
 	3: {

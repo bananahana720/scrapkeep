@@ -3,6 +3,9 @@ extends Node3D
 const ModelKit := preload("res://src/world/model_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const RoadsideRows := preload("res://src/world/roadside_rows.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
 
 
 const STAKE := "res://assets/models/world_one/poi_survey_stake.glb"
@@ -41,7 +44,7 @@ func setup(context) -> void:
 	set_physics_process(false)
 
 
-static func rows(points: PackedVector2Array, spacing: float, gaps: Array, clear_of: Array, ground: Callable, seed_value: int) -> Array:
+static func rows(points: PackedVector2Array, spacing: float, gaps: Array, clear_of: Array, ground: Callable, seed_value: int, kit := {}) -> Array:
 	var out := []
 	if points.size() < 2 or spacing <= 0.0:
 		return out
@@ -52,14 +55,14 @@ static func rows(points: PackedVector2Array, spacing: float, gaps: Array, clear_
 	var slot := 0
 	var centre := FIRST_M
 	while centre + run + MARGIN_M + float(SLIDES.max()) < total:
-		if posmod(hash([seed_value, "survey_posts", slot]), KEEP_OF) != 0:
+		if kit.get("post_every_run", false) or posmod(hash([seed_value, "survey_posts", slot]), KEEP_OF) != 0:
 			for slide in SLIDES:
 				var row := _row(points, centre + slide, spacing, gaps, clear_of, ground)
 				if not row.is_empty():
 					out.append(row)
 					break
 		slot += 1
-		centre += EVERY_M
+		centre += float(kit.get("post_every_m", EVERY_M))
 	return out
 
 
@@ -123,11 +126,12 @@ func build(stage: int, reserved: Array) -> void:
 	var ground := func(x: float, z: float) -> float: return ctx.terrain.height(x, z)
 	var clear := keep_clear(map)
 	clear.append_array(reserved)
-	for row in rows(trail["points"], float(trail["spacing_m"]), trail.get("gaps", []), clear, ground, _rng.seed):
+	var kit := RoadsideRows.of(trail)
+	for row in rows(trail["points"], float(trail["spacing_m"]), trail.get("gaps", []), clear, ground, _rng.seed, kit):
 		var nodes := []
 		var yaw: float = atan2(row["heading"].x, row["heading"].y)
 		for at in row["posts"]:
-			var post := _post()
+			var post := _post(kit)
 			add_child(post)
 			post.global_position = at
 			post.rotation.y = yaw
@@ -138,6 +142,15 @@ func build(stage: int, reserved: Array) -> void:
 		var id := row_id(row["posts"][0])
 		standing.append({"id": id, "posts": nodes, "down": down, "hit": 0, "clock": 0.0, "paid": ctx.given.taken(id), "heading": row["heading"]})
 	set_physics_process(not standing.is_empty())
+
+
+# Stands one model of a park's roadside row, in its own colours.
+static func stand(row: Dictionary, world: int, parent: Node3D) -> Node3D:
+	var node := (load(row["model"]) as PackedScene).instantiate() as Node3D
+	EnemyCampBodies.dress(node, world)
+	parent.add_child(node)
+	node.scale = Vector3.ONE * float(row["scale"])
+	return node
 
 
 static func row_id(first: Vector3) -> String:
@@ -151,6 +164,9 @@ static func keep_clear(map) -> Array:
 			for site in map.get(table):
 				var at = site["at"]
 				out.append({"at": at if at is Vector2 else Vector2(float(at[0]), float(at[-1])), "r": CLEAR_M})
+	if "park" in map:
+		for load_row: Dictionary in ParkMap.standing_loads(map.park):
+			out.append({"at": load_row["at"], "r": load_row["r"] + LANE_PAD_M})
 	if map.has_method("fight_sites"):
 		for fight in map.fight_sites():
 			if fight.has("half"):
@@ -234,14 +250,20 @@ func _knock(row: Dictionary, index: int, velocity: Vector3) -> void:
 	if beacon_mat != null:
 		beacon_mat.albedo_color = Palette.CHARCOAL
 		beacon_mat.emission_enabled = false
+	var lamp: MeshInstance3D = post.get_meta("lamp", null)
+	if lamp != null:
+		lamp.material_override = Palette.solid(Palette.CHARCOAL)
 	var axis := Vector3.UP.cross(velocity.normalized()).normalized()
 	var fallen := Basis(axis, PI * 0.47) * post.global_transform.basis
 	var tween := post.create_tween()
 	tween.tween_property(post, "global_transform:basis", fallen, FALL_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
-func _post() -> Node3D:
+func _post(kit: Dictionary) -> Node3D:
 	var post := Node3D.new()
+	if not kit.is_empty():
+		post.set_meta("lamp", stand(kit["post"], kit["world"], post).find_child("Lamp", true, false))
+		return post
 	var loaded := ModelKit.whole(STAKE, post)
 	if loaded != null:
 		PropMeshes.weather_node_materials(post, 2.2)

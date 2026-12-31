@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const RoadsideRows := preload("res://src/world/roadside_rows.gd")
 const ParkLay := preload("res://src/world/park/park_lay.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -719,6 +720,13 @@ static func validate_lines(lines: Dictionary, park: Dictionary) -> Array:
 			var whole := float(scrap["phrase"]) == floorf(float(scrap["phrase"])) and float(scrap["rest"]) == floorf(float(scrap["rest"]))
 			if float(scrap["spacing_m"]) <= 0.0 or float(scrap["phrase"]) < 1.0 or float(scrap["rest"]) < 0.0 or not whole:
 				_add(out, "floor.scrap", "range", "spacing_m must be over 0, phrase a whole number from 1 and rest a whole number from 0")
+			if scrap.has("roadside") and not RoadsideRows.ROWS.has(scrap["roadside"]):
+				_add(out, "floor.scrap", "reference", "no roadside named " + str(scrap["roadside"]))
+			if scrap.has("waypoints") and _fields(out, "floor.scrap", scrap, {"waypoints": "a"}):
+				_line_ends(out, "floor.scrap", scrap["waypoints"])
+				for point: Variant in scrap["waypoints"]:
+					if not _is_vec(point, 2) and not (point is String and waymarks.has(point)):
+						_add(out, "floor.scrap", "type", "waypoint %s is neither a waymark id nor [x, z]" % str(point))
 	return out
 
 
@@ -731,12 +739,16 @@ static func _line_path(out: Array, id: String, waypoints: Array, waymarks: Array
 				_add(out, id, "reference", "waypoint %s is no waymark" % point)
 		elif not _is_vec(point, 2):
 			_add(out, id, "type", "waypoint %s is neither a waymark id nor [x, z]" % str(point))
+	_line_ends(out, id, waypoints)
+	if named != waymarks:
+		_add(out, id, "line", "line names %s, the waymarks in order are %s" % [str(named), str(waymarks)])
+
+
+static func _line_ends(out: Array, id: String, waypoints: Array) -> void:
 	if waypoints.is_empty() or str(waypoints[0]) != DROP_IN:
 		_add(out, id, "line", "line does not start at " + DROP_IN)
 	if waypoints.is_empty() or str(waypoints[-1]) != LANDMARK:
 		_add(out, id, "line", "line does not end at " + LANDMARK)
-	if named != waymarks:
-		_add(out, id, "line", "line names %s, the waymarks in order are %s" % [str(named), str(waymarks)])
 
 
 static func _landmark(out: Array, landmark: Dictionary, ctx: Dictionary) -> void:
