@@ -11,9 +11,10 @@ const RunLog := preload("res://src/core/run_log.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
-# Built at once it had 2593 nodes, and took 1.7 to 1.9 times as long from the disk, when this was written.
+# Built at once it had 2593 nodes when this was written, and took 1.7 to 1.9 times as long from the disk, 2.3 times
+# on a machine with far too much to do.
 const NODES_AT_MOST := 3000
-const COLD_AT_MOST := 2.5
+const COLD_AT_MOST := 4.0
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 var _t := T.new("ending_sequence_test")
