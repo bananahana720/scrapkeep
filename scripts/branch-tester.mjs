@@ -19,7 +19,8 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { fileURLToPath } from "node:url";
+import { isMain } from "./lib/cli.mjs";
+import { withGodotBin } from "./lib/godot-runtime.mjs";
 
 export const CONTEXT = "Game tests, early answer";
 export const BASE = "t3/trunk";
@@ -115,16 +116,15 @@ export function sandboxProfile({ dir, home, readable }) {
 }
 
 export function testCommand({ dir, profile, node, godot, testGodot, slots, pathText }) {
-  const env = {
+  const env = withGodotBin(godot, {
     HOME: path.join(dir, "home"),
     TMPDIR: path.join(dir, "tmp"),
     PATH: pathText,
     LANG: "en_US.UTF-8",
     CI: "1",
     SMOKE_SLOTS: String(slots),
-    GODOT_BIN: godot,
     ...(testGodot ? { SCRAPKEEP_TEST_GODOT: testGodot } : {}),
-  };
+  });
   return [
     "/usr/bin/sandbox-exec",
     "-f",
@@ -305,17 +305,15 @@ function makeTester(flags) {
         : [];
       const [program, ...args] = [...line, ...command];
       const out = openSync(logFile, "a");
-      const child = spawn(program, args, {
-        cwd: repoDir,
-        detached: true,
-        stdio: ["ignore", out, out],
-      });
-      closeSync(out);
       let why = null;
+      let child = null;
       const end = (signal) => {
+        if (!child?.pid) return;
         try {
           process.kill(-child.pid, signal);
-        } catch {}
+        } catch (error) {
+          if (error.code !== "ESRCH") throw error;
+        }
       };
       const stop = (reason) => {
         if (why) return;
@@ -328,6 +326,12 @@ function makeTester(flags) {
         process.exit(143);
       };
       process.on("SIGTERM", leave);
+      child = spawn(program, args, {
+        cwd: repoDir,
+        detached: true,
+        stdio: ["ignore", out, out],
+      });
+      closeSync(out);
       const limit = setTimeout(() => stop("time limit"), RUN_LIMIT_MS);
       const look = setInterval(() => {
         if (!stillWanted(pull)) stop("a newer push");
@@ -417,8 +421,4 @@ async function main() {
   }
 }
 
-if (
-  process.argv[1] &&
-  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
-)
-  await main();
+if (isMain(import.meta.url)) await main();
