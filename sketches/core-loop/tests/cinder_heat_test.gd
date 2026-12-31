@@ -6,6 +6,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const CinderHeat := preload("res://src/world/cinder_heat.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const DT := 1.0 / 90.0
 
 var t := T.new("cinder_heat_test")
@@ -68,4 +69,15 @@ func _initialize() -> void:
 	for k in int(30.0 / DT):
 		hp -= float(low.step(DT, true, hp)["damage"])
 	t.check("the burn stops at FLOOR_HP", is_equal_approx(hp, CinderHeat.FLOOR_HP), "hp %.2f" % hp)
+	# The same on the ball of a run, where blows land at the run's own size.
+	for start: float in [100.0, 4.0, 2.5]:
+		var run := RunState.new()
+		run.begin(null)
+		run.hp = start
+		var floor_heat := CinderHeat.new()
+		for k in int(60.0 / DT):
+			var burn := float(floor_heat.step(DT, true, run.hp)["damage"])
+			if burn > 0.0:
+				run.damage(burn, CinderHeat.SOURCE)
+		t.near("a run at %.1f health stands on the floor for a minute and keeps FLOOR_HP" % start, run.hp, CinderHeat.FLOOR_HP, 0.01)
 	quit(t.verdict())

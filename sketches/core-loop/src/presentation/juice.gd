@@ -1039,7 +1039,7 @@ func _on_player_hit(blow: Dictionary) -> void:
 	var big: bool = blow["marked"]
 	_log_push(hook_log, ["hit_scrape", "player_hit"])
 	squash(float(row["squash"]), Vector3.ZERO)
-	rumble("player_hit", clampf(0.5 + amount / 30.0, 0.5, 1.0))
+	rumble("player_hit", clampf(0.5 + amount / (30.0 * ChallengeDials.blow_size()), 0.5, 1.0))
 	var team := DamageNumbers.team_of_source(source)
 	if number_sink.is_valid():
 		number_sink.call("player", amount, player.shown_position() + Vector3.UP * 1.4, "kinetic", team, false)
