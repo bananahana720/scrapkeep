@@ -121,6 +121,11 @@ func offer_at() -> Vector3:
 	return Vector3.INF
 
 
+# Whether the player has hurt it.
+func is_begun() -> bool:
+	return state == WORN and is_instance_valid(guard) and float(guard.get("hp")) < float(guard.get("max_hp"))
+
+
 func _stand() -> void:
 	guard = _ctx.spawner.spawn_enemy(String(_row.enemy), _post)
 	if guard == null:

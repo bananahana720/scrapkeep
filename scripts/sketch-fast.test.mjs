@@ -395,6 +395,12 @@ test("failing checks are named by their bracket label, so measured values do not
   ]);
 });
 
+test("a failing check keeps its name when what it measured runs over several lines", () => {
+  const output =
+    "[first] fine -> PASS\n[what the win brings is the same] \n quick { 1 }\n slow  { 2 } -> FAIL\n[open]\nWARNING: x\nplain 3 -> FAIL\n";
+  assert.deepEqual(failingChecks(output), ["plain 3", "what the win brings is the same"]);
+});
+
 test("hygiene fails added symlinks, root files and new top-level folders only", () => {
   const z = "0".repeat(40);
   const raw = [

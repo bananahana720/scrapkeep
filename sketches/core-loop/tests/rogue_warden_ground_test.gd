@@ -251,7 +251,10 @@ func _far_from_the_warden(hz: int) -> void:
 	if not t.check(says + "the rogue is met", is_instance_valid(rogue)):
 		return
 	_fights(rogue)
-	var spot: Vector2 = middle + middle.direction_to(plan.at) * FAR_M
+	# Where a place says how far it follows, still on its ground: past that it goes home, Warden or not.
+	@warning_ignore("unsafe_method_access")
+	var ground := float(plan.place.get("lets_go_m", INF)) - BESIDE_M
+	var spot: Vector2 = middle + middle.direction_to(plan.at) * maxf(FAR_M, middle.distance_to(plan.at) - ground)
 	_put(spot)
 	rogue.global_position = game.ctx.terrain.drop_point(spot.x + BESIDE_M, spot.y, rogue.half_height + 0.2)
 	for i in hz:
