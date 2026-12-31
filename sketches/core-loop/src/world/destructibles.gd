@@ -243,6 +243,7 @@ class Piece extends RefCounted:
 	var sets_off: Array = []
 	var fuse_s := 0.0
 	var blast_m := 0.0
+	var shot_breaks := false
 	var lamp_lit := true
 
 
@@ -608,7 +609,7 @@ func on_damage(at: Vector3, radius: float, amount: float, source := "damage", di
 	var push := flat_dir.normalized() if flat_dir.length_squared() > 0.0001 else Vector3.FORWARD
 	var cruise := _live_cruise()
 	for p in _near(at, at, maxf(radius, 0.5)):
-		if not p.intact or p.max_hp <= 0.0:
+		if not p.intact or p.max_hp <= 0.0 and not (p.shot_breaks and source != BY_ITSELF):
 			continue
 		var near := _closest(p, at)
 		if at.distance_to(near) > maxf(radius, 0.5):
@@ -1650,6 +1651,7 @@ func _register(row: Dictionary) -> Piece:
 	p.sets_off = row.get("sets_off", [])
 	p.fuse_s = float(row.get("fuse_s", 0.0))
 	p.blast_m = float(row.get("blast_m", 0.0))
+	p.shot_breaks = p.tier == TIER_MIN and p.max_hp <= 0.0 and p.only_by == ""
 	p.door_axis = String(row.get("door_axis", "y"))
 	p.spin_axis = (row.get("spin_axis", Vector3.UP) as Vector3).normalized()
 	p.dust_kind = String(row.get("dust_kind", ""))

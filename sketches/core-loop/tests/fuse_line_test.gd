@@ -5,6 +5,7 @@ extends SceneTree
 #   the first is broken, the next stands until its fuse has burned, then the third follows, and none comes twice;
 #   a row without a fuse still takes its neighbour along at once;
 #   a drum with a blast hurts the machine beside it once and not the one farther off;
+#   a shot by the player's own hand breaks a piece that a roll would break, and one that a companion fires does not;
 #   the park is torn down while a fuse burns, and nothing in the next one breaks.
 # And in the Flume's own rows every line reaches its last piece from either end.
 
@@ -85,6 +86,7 @@ func _run() -> void:
 	_wait(mod, 1.0)
 	_t.check("a fuse does not burn on into the next park", _broken(mod, line) == 0, "%d broken" % _broken(mod, line))
 	_blast(mod)
+	_shot(mod)
 	mod.teardown()
 	mod.free()
 	_flume_lines()
@@ -111,6 +113,20 @@ func _blast(mod: Destructibles) -> void:
 	_t.check("and not the one farther off", far.hp == 100.0, "%.0f" % far.hp)
 	near.free()
 	far.free()
+
+
+func _shot(mod: Destructibles) -> void:
+	var heavy := _row("heavy", 80.0, [], 0.0)
+	heavy["tier"] = 2
+	var gate := _row("gate", 120.0, [], 0.0)
+	gate["only_by"] = "slam"
+	_build(mod, [_row("a", 0.0, [], 0.0), heavy, gate])
+	var _own := mod.on_damage(Vector3(-0.9, 1.0, 0.0), 1.0, 5.0, Destructibles.BY_ITSELF, Vector3.RIGHT)
+	_t.check("a companion's shot leaves it whole", _broken(mod, ["a"]) == 0)
+	for x: float in [0.0, 80.0, 120.0]:
+		var _hit := mod.on_damage(Vector3(x - 0.9, 1.0, 0.0), 1.0, 5.0, "damage", Vector3.RIGHT)
+	_t.check("the player's own shot breaks it", _broken(mod, ["a"]) == 1)
+	_t.check("but nothing heavier, and no gate that asks for a slam", _broken(mod, ["heavy", "gate"]) == 0)
 
 
 func _flume_lines() -> void:
