@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled;
 #include "res://assets/shaders/world_patch.gdshaderinc"
-// Melted slag: yellow where it is hottest, orange, dull red, then a black crust. It cools from its edges and in cracked
+// Melted slag: nearly white where it is hottest, light red, dull red, then a black crust. It cools from its edges and in cracked
 // plates, and it runs. UV.x lies across it from -1 to 1, UV.y along it in metres.
 
 uniform float heat : hint_range(0.0, 1.0) = 1.0;
@@ -23,8 +23,8 @@ void fragment() {
 	hot = mix(hot, max(hot, 0.85 * heat), 1.0 - tip);
 	vec3 colour = vec3(0.045, 0.035, 0.035);
 	colour = mix(colour, vec3(0.55, 0.05, 0.02), step(0.16, hot));
-	colour = mix(colour, vec3(1.0, 0.24, 0.03), step(0.38, hot));
-	colour = mix(colour, vec3(1.0, 0.62, 0.12), step(0.62, hot));
+	colour = mix(colour, vec3(1.0, 0.24, 0.03), step(0.38, hot)); // danger: hot slag burns the ball that rolls on it
+	colour = mix(colour, vec3(1.0, 0.38, 0.14), step(0.62, hot)); // danger: hot slag burns the ball that rolls on it
 	colour = mix(colour, vec3(1.0, 0.92, 0.58), step(0.84, hot));
 	ALBEDO = colour * (1.0 - step(0.16, hot));
 	ROUGHNESS = 0.9;
