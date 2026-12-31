@@ -241,6 +241,8 @@ var _clock_s := 0.0
 var _sights: Array[Dictionary] = []
 var _blow_away := false
 var _horde_away := false
+# Whether the lamp of its sign is in sight, and since when the way there has been so.
+var _horde_sight := {}
 var _water_runs := false
 var _called_at := -INF
 var _foe_covered := false
@@ -1109,9 +1111,17 @@ func _horde_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	var coming: Dictionary = world.call(&"coming_horde") if world != null and world.has_method("coming_horde") else {}
 	if coming.is_empty():
 		_horde_away = false
+		_horde_sight = {}
 		return {}
 	var at: Vector3 = coming.at
 	var seen := not cam.is_position_behind(at) and (inner if _horde_away else screen).has_point(cam.unproject_position(at))
+	# A sign behind a wall or a rock is not seen either. What a post covers for a moment does not count.
+	var clear := in_sight(cam, coming.get("lamp", at))
+	if _horde_sight.is_empty() or _horde_sight.seen == clear:
+		_horde_sight = {"seen": clear, "since": _clock_s}
+	elif _clock_s - _horde_sight.since >= (FULL_AFTER_S if clear else DIM_AFTER_S):
+		_horde_sight = {"seen": clear, "since": _clock_s}
+	seen = seen and _horde_sight.seen
 	_horde_away = not seen
 	return {} if seen else {"at": at, "kind": "event_announced", "icon": "", "head": BLOW, "swell": 1.0, "share": snappedf(coming.share, BLOW_STEPS)}
 

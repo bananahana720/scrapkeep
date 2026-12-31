@@ -2465,9 +2465,9 @@ func _forget_horde() -> void:
 		drawn.call(&"show_horde", false)
 
 
-## Where a told horde lands and how much of its sign is over. Empty when none is on its way.
+## Where a told horde lands, where the lamp of its sign is, and how much of the sign is over. Empty when none is on its way.
 func coming_horde() -> Dictionary:
-	return {"at": _horde_at, "share": _horde_told.sign_share()} if _horde_told != null else {}
+	return {"at": _horde_at, "lamp": _horde_at + Vector3.UP * EventView.HordeMast.HIGH_M, "share": _horde_told.sign_share()} if _horde_told != null else {}
 
 
 func _step_director(delta: float) -> void:
