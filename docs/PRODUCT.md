@@ -4,7 +4,7 @@ What Scrapkeep is, who it is for, and how to choose when two good things collide
 
 ## What it is
 
-You are a wrecking ball with momentum, in a place that rewards curiosity. Scrapkeep is a single-player 3D role-playing roguelite: roll, bank, launch, grapple and smash through open parks, build a pilot's kit, and beat the machines that run the place.
+You are a wrecking ball with momentum, in a place that rewards curiosity. Scrapkeep is a single-player 3D wrecking-ball run-and-gun roguelite with role-playing growth: roll, bank, launch, grapple, shoot on the move and smash through open parks, build a pilot's kit, and beat the machines that run the place.
 
 The target is a finished alpha of about 90 minutes over several runs together, with 45 to 55 minutes for one won run. It must be good enough to impress somebody who makes games for a living. Its first player is the owner, who judges whether it is fun. We judge whether it is ready to be played.
 
@@ -12,7 +12,7 @@ Its taste: rule-breaking roguelite synergies, tactile mechanical gunplay, salvag
 
 ## What every part must do
 
-1. **Momentum is the game.** Speed is earned, kept and spent as a weapon. A feature that works best when the ball stands still is the wrong feature.
+1. **Momentum is the game.** Speed is earned, kept and spent as a weapon. A feature that works best when the ball stands still is the wrong feature. Ramming and shooting on the move are two skills, each worth mastering, and the best play uses both.
 2. **Places invite, they do not funnel.** At speed the player can spot something exciting, reach it on a line that feels good, and carry the speed back into the run.
 3. **Smashing matters.** It opens a route, reveals a secret or changes a fight.
 4. **Every choice changes how you play.** An upgrade changes how the player moves, aims, positions or takes risks, and it is felt within seconds. If only the damage number moved, it is not finished.
