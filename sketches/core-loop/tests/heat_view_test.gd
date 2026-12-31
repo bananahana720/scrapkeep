@@ -13,6 +13,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const EDGE_M := 0.15
 # No place of the edge is farther from a flame than this.
 const FLAME_NEAR_M := 2.2
+# The glass hall as park_kilns.json has it: its roof panes.
+const ROOF := {"size": [78, 1, 22.8], "y": 24.4, "along": [-34.6, -11.5, 11.5, 34.5]}
 
 
 class Ball extends RefCounted:
@@ -95,6 +97,7 @@ func _run() -> void:
 	go.call(0.1)
 	t.check("a retry finds everything whole", pictures[0].visible and pictures[2].visible and pictures[3].get_child(0).visible and View.burnt_bits(works.rows[1]) == 0)
 	_edges(t)
+	_hall(t)
 	view.queue_free()
 	works.queue_free()
 	for i in 3:
@@ -139,3 +142,26 @@ func _edges(t: T) -> void:
 		var _r4 := t.check("the coals end there too, %s" % where, half_m.is_equal_approx(Vector2(half.x, half.z)))
 		bed.free()
 		works.free()
+
+
+# Hot glass is a made thing.
+func _hall(t: T) -> void:
+	var rows := ROOF.along.map(func(z: float) -> Dictionary: return {"kind": "melt", "id": "hall_pane", "form": "glass", "at": [0, ROOF.y, z], "size": ROOF.size, "back_s": 6})
+	rows.append({"kind": "bubble", "id": "hall_bubble", "at": [0, 1.7, 0], "size": [2, 3.4, 2], "back_s": 9})
+	rows.append({"kind": "gate", "id": "hall_bench", "at": [-27, 0.55, -6], "size": [3, 1.1, 9], "form": "post"})
+	var works := Works.new()
+	root.add_child(works)
+	works.setup(Ball.new(), rows)
+	works.set_physics_process(false)
+	var view := View.new()
+	root.add_child(view)
+	var ball := Ball.new()
+	ball.at = Vector3(0, 1, 0)
+	view.show_works(ball, works)
+	view._process(1.0 / 60.0)
+	var pictures := works.get_child(works.get_child_count() - 1).get_children()
+	for i: int in [ROOF.along.size()]:
+		var picture: MeshInstance3D = pictures[i]
+		var _r1 := t.check("the %s is a made thing, no ball or box" % works.rows[i].id, not picture.mesh is PrimitiveMesh, picture.mesh.get_class())
+	view.queue_free()
+	works.queue_free()

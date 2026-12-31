@@ -35,6 +35,23 @@
    }
   },
   {
+   "id": "kilns_glass_gather",
+   "path": "res://assets/models/kilns/glass_gather.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/presentation/glass_works.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/glass_gather.py",
+    "note": "Hot glass on a blowpipe in an iron trestle: the gather, the broken cup it leaves, the stand and one piece of a burst."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 18000,
+    "draws": 12
+   },
+   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
+  },
+  {
    "id": "mind.jpg",
    "path": "res://assets/arrival/mind.jpg",
    "class": "texture",
