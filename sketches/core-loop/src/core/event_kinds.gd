@@ -1023,9 +1023,9 @@ const LOOT_ROWS := {
 const REWARD_TIERS := ["common", "rare", "reveal", "ceremony"]
 const REWARD_TIER_BY_RARITY := {"common": "common", "rare": "rare", "relic": "reveal", "evolved": "ceremony", "evolution": "ceremony"}
 const CEREMONY_SOURCES := ["gate", "boss", "vault", "cache", "cage", "warden", "evolution"]
-# The player picked these themselves seconds ago, so nothing comes up to tell them what they took. A guard's part is not
-# among them: nobody knows beforehand what it is, and it comes off in the middle of the fight.
-const CHOSEN_SOURCES := ["start_pick", "gate", "boss_cobalt", "shop", "station", "tri_terminal", "fabricator", "part_press", "alt_loadout"]
+# The player picked these themselves seconds ago, so no card comes up to tell them what they took. A guard's part has none
+# either: the ball says what it is as it clicks on (hud.gd). A card would wait for a quiet moment, and come long after the win.
+const CHOSEN_SOURCES := ["guard", "start_pick", "gate", "boss_cobalt", "shop", "station", "tri_terminal", "fabricator", "part_press", "alt_loadout"]
 const REWARD_RUNGS := {"common": 0, "rare": 4, "relic": 5, "evolved": 7, "evolution": 7}
 const REWARD_RUNG_CUES := {"rare": "rung_coil"}
 

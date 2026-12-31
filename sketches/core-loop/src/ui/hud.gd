@@ -37,6 +37,7 @@ const UiProfile := preload("res://src/ui/ui_profile.gd")
 const MetTools := preload("res://src/ui/met_tools.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
+const PartGuard := preload("res://src/world/part_guard.gd")
 const PartName := preload("res://src/ui/part_name.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
 const RackName := preload("res://src/ui/rack_name.gd")
@@ -701,6 +702,8 @@ func setup(game_ref, menu_profile = null) -> void:
 		if not source in EventKinds.CHOSEN_SOURCES:
 			if Hunts.pair_of(part_id) == "":
 				_name_part(part_id)
+		elif source == PartGuard.SOURCE:
+			_say_won(part_id)
 		elif source == StartPicks.SOURCE and launch_card.showing() and launch_card.title == game.ctx.stages.of(game.run.stage).name:
 			launch_card.stamp_part(EquipmentMarks.for_id(part_id))
 		elif source == StartPicks.SOURCE and first_words.name_left():
@@ -1741,6 +1744,18 @@ func _take_toast_slot() -> bool:
 
 func _toast_top() -> float:
 	return ScreenRegions.rect("toasts", _screen_size()).position.y + 2.0
+
+
+# What a guard wore is said on the ball the moment it clicks on, name and effect, as at a rack. In a boss's or a Warden's
+# fight, or a mini-boss's, the name waits. Half of a hunted pair shows itself.
+func _say_won(part_id: String) -> void:
+	if Hunts.pair_of(part_id) != "":
+		return
+	if _busy != null and _busy.named_fight():
+		_name_part(part_id)
+		return
+	part_name.show_bought(RackWords.of({"id": part_id}), PartName.WON_SECONDS)
+	_seat_part_name()
 
 
 func _name_part(part_id: String) -> void:

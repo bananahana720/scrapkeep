@@ -11,6 +11,8 @@ const Synergies := preload("res://src/build/synergies.gd")
 
 
 const SHOW_SECONDS := 1.2
+# A part won from a guard was never read before: its words stand this long.
+const WON_SECONDS := 3.0
 # A piece hit off a rack is seen before it is named: the word waits this long, and goes with the rest.
 const SHAPE_FIRST_S := 0.2
 const EFFECT_ROW := 22.0
@@ -27,12 +29,13 @@ signal said(part_id: String)
 var avoid := Rect2()
 var beside_tool := false
 
-# A piece just hit off a rack: it waits for no card.
+# A piece just hit off a rack or won from a guard: it waits for no card.
 var bought := false
 var effect := ""
 
 var text := ""
 var left := 0.0
+var _whole := SHOW_SECONDS
 var _id := ""
 var _at := Vector2.ZERO
 var _mark: Texture2D
@@ -52,13 +55,14 @@ static func name_of(part_id: String) -> String:
 	return " ".join(words.slice(0, NAME_WORDS))
 
 
-func show_bought(words: Dictionary) -> void:
+func show_bought(words: Dictionary, seconds := SHOW_SECONDS) -> void:
 	clear()
 	bought = true
 	text = words["name"]
 	effect = words["effect"]
 	_mark = words["mark"]
-	left = SHOW_SECONDS
+	_whole = seconds
+	left = seconds
 	visible = true
 	queue_redraw()
 
@@ -135,7 +139,7 @@ func _box(at: Vector2) -> Rect2:
 
 
 func speaks() -> bool:
-	return left > 0.0 and not (bought and left > SHOW_SECONDS - SHAPE_FIRST_S)
+	return left > 0.0 and not (bought and left > _whole - SHAPE_FIRST_S)
 
 
 func drawn_words() -> PackedStringArray:
