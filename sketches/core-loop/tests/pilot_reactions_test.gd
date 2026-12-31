@@ -171,7 +171,7 @@ func _physics_process(_delta: float) -> bool:
 
 # Within a tenth of a millimetre: the head is written back as a turn and loses its last digits.
 func _same_place(a: Transform3D, b: Transform3D) -> bool:
-	return a.origin.distance_to(b.origin) < 0.0001 and range(3).all(func(i): return a.basis[i].distance_to(b.basis[i]) < 0.001)
+	return a.origin.distance_to(b.origin) < 0.0001 and range(3).all(func(i: int) -> bool: return a.basis[i].distance_to(b.basis[i]) < 0.001)
 
 
 # A hand-built pilot's head is drawn larger than its bone, in the idle clip as in every other.
@@ -234,7 +234,7 @@ func run_policy() -> void:
 		check(class_id + " death interrupts victory", hero.react(player, "player_died"))
 		finish(rec)
 		var neutral := true
-		for skeleton in rec.pilot.find_children("*", "Skeleton3D", true, false):
+		for skeleton: Skeleton3D in rec.pilot.find_children("*", "Skeleton3D", true, false):
 			for bone in skeleton.get_bone_count():
 				var pose: Transform3D = skeleton.get_bone_pose(bone)
 				var rest: Transform3D = skeleton.get_bone_rest(bone)

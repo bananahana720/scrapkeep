@@ -18,6 +18,8 @@ const ClassPreview := preload("res://src/ui/class_preview.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Signature := preload("res://src/presentation/pilot_signature.gd")
 const Game := preload("res://src/game.gd")
+const Flow := preload("res://src/core/flow.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The ball looks (ball_looks.gd, --ball-look): the switch is forged by default, and a
@@ -911,36 +913,40 @@ func _blended(node: Node) -> int:
 
 func _toggle_looks() -> void:
 	var part_ids := ["sunforged_core", "gatling_heart", "horizon_optic"]
-	for seq in [["cutaway", "today"], ["today"]]:
+	for seq: Array in [["cutaway", "today"], ["today"]]:
 		var game := Game.new()
 		game.test_mode = true
 		game.table = "park"
 		root.add_child(game)
 		game.ctx.calm = true
-		game.flow.press_start()
-		game.flow.choose_class(0)
-		game.run.add_scrap(120, Vector3.ZERO)
-		for part_id in part_ids:
-			game.run.add_part(part_id, "shop")
-		game.player.set_velocity_now(Vector3(0.0, 0.0, -20.0))
+		var flow: Flow = game.flow
+		var run: RunState = game.run
+		var ball: PlayerBall = game.player
+		var switches: Tuning = game.ctx.tuning
+		flow.press_start()
+		flow.choose_class(0)
+		run.add_scrap(120, Vector3.ZERO)
+		for part_id: String in part_ids:
+			run.add_part(part_id, "shop")
+		ball.set_velocity_now(Vector3(0.0, 0.0, -20.0))
 		for _i in 6:
 			await physics_frame
 			await process_frame
 		var acc: Accretion = game.ctx.build.accretion
-		var roll: Node3D = game.player.roll_node()
+		var roll: Node3D = ball.roll_node()
 		var rolling := roll.get_parent()
 		var glass := rolling.get_node_or_null("RollGlass") as RollGlass
-		t.check("toggle(%s): starts on forged ring" % [seq], acc.on_ring() and acc.piece_count() == part_ids.size() and acc.chunk_count() > 0)
-		t.check("toggle(%s): forged sets RollGlass coat overrides" % [seq], glass != null and glass.shows_between == CraftBall.COAT_SHOWS)
+		var _said: bool = t.check("toggle(%s): starts on forged ring" % [seq], acc.on_ring() and acc.piece_count() == part_ids.size() and acc.chunk_count() > 0)
+		_said = t.check("toggle(%s): forged sets RollGlass coat overrides" % [seq], glass != null and glass.shows_between == CraftBall.COAT_SHOWS)
 		for next_look: String in seq:
-			game.ctx.tuning.set_option(Tuning.BALL_LOOK_KEY, next_look)
-			game.player.set_velocity_now(Vector3(0.0, 0.0, -20.0))
+			_said = switches.set_option(Tuning.BALL_LOOK_KEY, next_look)
+			ball.set_velocity_now(Vector3(0.0, 0.0, -20.0))
 			for _i in 4:
 				await physics_frame
 				await process_frame
-			t.check("toggle->%s(%s): leaves CraftBall ring" % [next_look, seq], not acc.on_ring())
+			_said = t.check("toggle->%s(%s): leaves CraftBall ring" % [next_look, seq], not acc.on_ring())
 			var pieces := acc.pieces()
-			t.eq("toggle->%s(%s): keeps rebuilt piece count" % [next_look, seq], pieces.size(), part_ids.size())
+			_said = t.eq("toggle->%s(%s): keeps rebuilt piece count" % [next_look, seq], pieces.size(), part_ids.size())
 			var stranded := 0
 			var bad_scale := 0
 			var missing_foot := 0
@@ -961,11 +967,11 @@ func _toggle_looks() -> void:
 						var ov := view.get_surface_override_material(i)
 						if ov != null and ov.has_meta(CraftBall.FITTED):
 							forged_mat += 1
-			t.eq("toggle->%s(%s): zero stranded pieces, CraftBall scales, missing Foot_ marks, or forged overrides" % [next_look, seq],
+			_said = t.eq("toggle->%s(%s): zero stranded pieces, CraftBall scales, missing Foot_ marks, or forged overrides" % [next_look, seq],
 				[stranded, bad_scale, missing_foot, forged_mat], [0, 0, 0, 0])
 			if next_look == "cutaway":
-				var rw = roll.get_meta(BallLooks.RIDER_META, null)
-				t.check("toggle->cutaway: RiderWindow clean reset to false", rw != null and not rw.clean)
+				var rw: BallLooks.RiderWindow = roll.get_meta(BallLooks.RIDER_META, null)
+				_said = t.check("toggle->cutaway: RiderWindow clean reset to false", rw != null and not rw.clean)
 				var uninked := 0
 				var window_count := 0
 				if rw != null:
@@ -974,13 +980,13 @@ func _toggle_looks() -> void:
 							window_count += 1
 							if not is_equal_approx(_number(mat, "ink_width"), BallLooks.WINDOW_INK):
 								uninked += 1
-				t.check("toggle->cutaway: rider window ink_width restored", window_count > 0 and uninked == 0, "windows=%d uninked=%d" % [window_count, uninked])
-				t.check("toggle->cutaway: RollGlass overrides reset", glass != null and glass.shows_between == RollGlass.DEFAULT_SHOWS_BETWEEN
+				_said = t.check("toggle->cutaway: rider window ink_width restored", window_count > 0 and uninked == 0, "windows=%d uninked=%d" % [window_count, uninked])
+				_said = t.check("toggle->cutaway: RollGlass overrides reset", glass != null and glass.shows_between == RollGlass.DEFAULT_SHOWS_BETWEEN
 					and is_equal_approx(_number(glass.coat, "far_paint"), 1.0)
 					and is_equal_approx(_number(glass.coat, "marked"), 0.0)
 					and glass.coat.get_shader_parameter("stripe") == Color(0.0, 0.0, 0.0, 0.0))
 			elif next_look == BallLooks.TODAY:
-				t.check("toggle->today(%s): ball_window meta cleared from roll" % [seq], not roll.has_meta(BallLooks.RIDER_META))
+				_said = t.check("toggle->today(%s): ball_window meta cleared from roll" % [seq], not roll.has_meta(BallLooks.RIDER_META))
 				var window_mats := 0
 				var window_metas := 0
 				for node in roll.find_children("*", "GeometryInstance3D", true, false):
@@ -991,17 +997,19 @@ func _toggle_looks() -> void:
 						window_metas += 1
 					if _is_window(gi.material_override):
 						window_mats += 1
-					if gi is MultiMeshInstance3D and gi.multimesh != null and gi.multimesh.mesh != null:
-						for s in gi.multimesh.mesh.get_surface_count():
-							if _is_window(gi.multimesh.mesh.surface_get_material(s)):
+					var many := gi as MultiMeshInstance3D
+					if many != null and many.multimesh != null and many.multimesh.mesh != null:
+						for s: int in many.multimesh.mesh.get_surface_count():
+							if _is_window(many.multimesh.mesh.surface_get_material(s)):
 								window_mats += 1
-					if gi is MeshInstance3D and gi.mesh != null:
-						for s in gi.mesh.get_surface_count():
-							if _is_window(gi.get_active_material(s)):
+					var solid := gi as MeshInstance3D
+					if solid != null and solid.mesh != null:
+						for s: int in solid.mesh.get_surface_count():
+							if _is_window(solid.get_active_material(s)):
 								window_mats += 1
-				t.eq("toggle->today(%s): zero cutaway shaders or ball_window metas remain on roll" % [seq],
+				_said = t.eq("toggle->today(%s): zero cutaway shaders or ball_window metas remain on roll" % [seq],
 					[window_mats, window_metas], [0, 0])
-				t.check("toggle->today(%s): RollGlass hidden and coat reset" % [seq],
+				_said = t.check("toggle->today(%s): RollGlass hidden and coat reset" % [seq],
 					glass == null or (not glass.visible and glass.shows_between == RollGlass.DEFAULT_SHOWS_BETWEEN
 						and is_equal_approx(_number(glass.coat, "far_paint"), 1.0)
 						and is_equal_approx(_number(glass.coat, "marked"), 0.0)

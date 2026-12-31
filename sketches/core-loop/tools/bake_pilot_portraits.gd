@@ -10,7 +10,7 @@ const SIZE := Vector2(640, 460)
 
 
 static func sources(id: String) -> Dictionary:
-	var painter := Heroes.previewing()
+	var painter: Heroes = Heroes.previewing()
 	var paths: Array = painter.shell_warm_paths_for(id)
 	if not CraftBall.worn(painter.ball_look(), id):
 		paths.append(Heroes.PILOTS[id])
@@ -33,7 +33,7 @@ func _bake() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	var only := OS.get_cmdline_user_args()
 	var records: Dictionary = {} if only.is_empty() else JSON.parse_string(FileAccess.get_file_as_string(DIR + "sources.json"))
-	for pilot in ClassDef.all():
+	for pilot: ClassDef in ClassDef.all():
 		if not only.is_empty() and not only.has(pilot.id):
 			continue
 		var shot := Preview.new(pilot, SIZE)

@@ -851,29 +851,29 @@ func _fit(rec: Dictionary) -> void:
 	rolling.layers = rec.layers
 	rolling.cast_shadow = rec.shadow
 	if look_changed:
-		rec.erase("cutaway_acc")
-		rec.erase("cutaway_children")
-		rec.erase("lattice_core")
-		rec.erase("lattice_roll")
-		rec.erase("lattice_children")
+		var _gone: bool = rec.erase("cutaway_acc")
+		_gone = rec.erase("cutaway_children")
+		_gone = rec.erase("lattice_core")
+		_gone = rec.erase("lattice_roll")
+		_gone = rec.erase("lattice_children")
 	if not CraftBall.worn(look, id):
 		for child in rolling.get_children():
 			if child is RollGlass:
-				child.reset_coat(not BallLooks.PLATED.has(look))
+				(child as RollGlass).reset_coat(not BallLooks.PLATED.has(look))
 		if BallLooks.PLATED.has(look):
 			BallLooks.restore_ink(roll)
 		else:
 			BallLooks.clear_riders(roll)
 		for child in roll.get_children():
 			if child.get_script() == Accretion:
-				child.leave_ring()
+				(child as Accretion).leave_ring()
 				_refresh_chunk_batches(child, true)
-				child.refresh_materials()
+				(child as Accretion).refresh_materials()
 	elif look_changed:
 		for child in roll.get_children():
 			if child.get_script() == Accretion:
 				_refresh_chunk_batches(child, false)
-				child.refresh_materials()
+				(child as Accretion).refresh_materials()
 	var tints := _worn_tints(player, tint)
 	var shell := fit_shell_into(rolling, id, variant, _run_heft_class(), tints, player.pod_mount() if player.has_method("pod_mount") else player.juice_node())
 	if shell.is_empty():

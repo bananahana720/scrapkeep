@@ -45,13 +45,13 @@ static func wear(mount: Node, paint: Color, proud: bool) -> void:
 	mount.set_meta(WORN_META, [paint, proud])
 
 
-func reset_coat(hide := false) -> void:
+func reset_coat(concealed := false) -> void:
 	shows_between = DEFAULT_SHOWS_BETWEEN
 	coat.set_shader_parameter("far_paint", 1.0)
 	coat.set_shader_parameter("marked", 0.0)
 	coat.set_shader_parameter("stripe", Color(0.0, 0.0, 0.0, 0.0))
 	_worn = []
-	if hide:
+	if concealed:
 		_strength = 0.0
 		visible = false
 		set_instance_shader_parameter("strength", 0.0)

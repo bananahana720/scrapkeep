@@ -115,7 +115,7 @@ static func seconds_left(rec: Dictionary) -> float:
 
 
 static func _same_place(a: Transform3D, b: Transform3D) -> bool:
-	return a.origin.distance_to(b.origin) < 0.0001 and range(3).all(func(i): return a.basis[i].distance_to(b.basis[i]) < 0.001)
+	return a.origin.distance_to(b.origin) < 0.0001 and range(3).all(func(i: int) -> bool: return a.basis[i].distance_to(b.basis[i]) < 0.001)
 
 
 static func _seated_size(animator: AnimationPlayer, bone: String) -> Vector3:
@@ -128,8 +128,8 @@ static func _seated_size(animator: AnimationPlayer, bone: String) -> Vector3:
 
 
 static func bones_at_rest(pilot: Node) -> bool:
-	var animator := pilot.find_children("*", "AnimationPlayer", true, false).front() as AnimationPlayer
-	for skeleton in pilot.find_children("*", "Skeleton3D", true, false):
+	var animator: AnimationPlayer = pilot.find_children("*", "AnimationPlayer", true, false).front()
+	for skeleton: Skeleton3D in pilot.find_children("*", "Skeleton3D", true, false):
 		for bone in skeleton.get_bone_count():
 			var pose: Transform3D = skeleton.get_bone_pose(bone)
 			var rest: Transform3D = skeleton.get_bone_rest(bone)

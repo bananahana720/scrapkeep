@@ -515,20 +515,23 @@ static func cut_clean(roll: Node) -> void:
 static func restore_ink(roll: Node) -> void:
 	var state: Variant = roll.get_meta(RIDER_META) if roll != null and roll.has_meta(RIDER_META) else null
 	if state is RiderWindow:
-		state.restore_ink()
-		state.dirty = true
+		var window: RiderWindow = state
+		window.restore_ink()
+		window.dirty = true
 
 
 static func clear_riders(roll: Node3D) -> void:
 	if roll == null:
 		return
-	for conn in roll.child_entered_tree.get_connections():
-		if (conn["callable"] as Callable).get_method() == &"_watch":
-			roll.child_entered_tree.disconnect(conn["callable"])
+	for conn: Dictionary in roll.child_entered_tree.get_connections():
+		var watcher: Callable = conn["callable"]
+		if watcher.get_method() == &"_watch":
+			roll.child_entered_tree.disconnect(watcher)
 	for child in roll.get_children():
-		for conn in child.child_entered_tree.get_connections():
-			if (conn["callable"] as Callable).get_method() == &"_mark":
-				child.child_entered_tree.disconnect(conn["callable"])
+		for conn: Dictionary in child.child_entered_tree.get_connections():
+			var marker: Callable = conn["callable"]
+			if marker.get_method() == &"_mark":
+				child.child_entered_tree.disconnect(marker)
 	roll.remove_meta(RIDER_META)
 	for node in roll.find_children("*", "GeometryInstance3D", true, false):
 		var gi := node as GeometryInstance3D

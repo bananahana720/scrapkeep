@@ -30,19 +30,19 @@ func _initialize() -> void:
 
 # Figure and ball of a hand-built pilot are loaded with the park.
 func _look_at_held_ready() -> void:
-	var painter := HeroAssets.previewing()
+	var painter: HeroAssets = HeroAssets.previewing()
 	for pilot: String in HeroAssets.PILOTS:
 		var ready: Array[String] = painter.shell_warm_paths_for(pilot)
 		var stem := String(CraftBall.KITS.get(pilot, ""))
 		if T.plant_active("--plant-cold-kit") and not stem.is_empty():
 			ready.erase(CraftBall.BALL % stem)
 		var wanted: Array = [] if stem.is_empty() else [CraftBall.PILOT % stem, CraftBall.BALL % stem]
-		checks.eq("%s: figure and ball are loaded with the park" % pilot, ready.filter(func(path): return path in wanted), wanted)
+		var _said: bool = checks.eq("%s: figure and ball are loaded with the park" % pilot, ready.filter(func(path: String) -> bool: return path in wanted), wanted)
 	for pilot: String in CraftBall.KITS:
 		var seat := Node3D.new()
 		root.add_child(seat)
 		var figure: Node3D = painter.fit_pilot_into(seat, pilot, Color.WHITE).get("pilot")
-		checks.eq("%s: the file asked for ahead of time is the figure that sits down" % pilot, painter.pilot_model(pilot), figure.scene_file_path)
+		var _said: bool = checks.eq("%s: the file asked for ahead of time is the figure that sits down" % pilot, painter.pilot_model(pilot), figure.scene_file_path)
 		seat.free()
 	painter.free()
 

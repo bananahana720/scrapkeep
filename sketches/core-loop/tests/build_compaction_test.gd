@@ -41,7 +41,8 @@ func _physics_process(_delta: float) -> bool:
 		_game.ctx.calm = true
 		_game.player.source = Intent.Scripted.new()
 		# Pin the Hoberman cutaway look so _check_shell verifies lattice growth rather than the fixed CraftBall ring.
-		_game.ctx.tuning.set_option(Tuning.BALL_LOOK_KEY, "cutaway")
+		var switches: Tuning = _game.ctx.tuning
+		var _set: bool = switches.set_option(Tuning.BALL_LOOK_KEY, "cutaway")
 		_game.flow.press_start()
 		_game.flow.choose_class(0)
 		_build = _game.ctx.build

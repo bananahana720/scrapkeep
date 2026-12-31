@@ -70,7 +70,7 @@ func _run() -> void:
 				# The hand-built balls do not draw the old levers: there the hand only makes the gesture.
 				var drawn := not CraftBall.KITS.has(class_id)
 				# The levers are part of the pod's own mesh.
-				t.eq("%s draws %s where the hand must meet it" % [class_id, control], (pod as MeshInstance3D).layers != 0, drawn)
+				var _said: bool = t.eq("%s draws %s where the hand must meet it" % [class_id, control], (pod as MeshInstance3D).layers != 0, drawn)
 				t.check("%s reaches %s on the contact frame" % [class_id, control], gap <= 0.010 or not drawn, "%.3f mm" % (gap * 1000.0))
 				var worst := gap
 				for frame in 8:

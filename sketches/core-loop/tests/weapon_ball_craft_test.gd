@@ -375,7 +375,8 @@ func _check_six_pilot_rig_clearance() -> void:
 		root.add_child(holder)
 		var hero: Node = HeroAssets.previewing() if mode_name == "cutaway" else HeroAssets.new()
 		if mode_name == "cutaway":
-			hero.ctx["tuning"].set_option(Tuning.BALL_LOOK_KEY, "cutaway")
+			var switches: Tuning = (hero as HeroAssets).ctx["tuning"]
+			var _set: bool = switches.set_option(Tuning.BALL_LOOK_KEY, "cutaway")
 		holder.add_child(hero)
 		for cid: String in HeroAssets.SHELLS.keys():
 			var ball := Node3D.new()
