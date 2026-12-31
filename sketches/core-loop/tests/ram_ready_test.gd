@@ -145,6 +145,10 @@ func _shots() -> void:
 	_juice.rumble("ram")
 	_game.presentation.ram_ready.open(beside)
 	t.eq("j the sign never cuts off a ram", _juice.rumbling(), "ram")
+	await _quiet(1.0)
+	_juice.rumble("ram", 0.6)
+	_juice.rumble("heat_redline")
+	t.eq("j a danger is felt over a light ram", _juice.rumbling(), "heat_redline")
 	alone.queue_free()
 	beside.queue_free()
 
