@@ -22,7 +22,7 @@ const ROWS := {
 	"B02": "Jump the slag ring, or cross it on a water vent.",
 	"B03": "Leave the charge lane sideways. A lane that ends in the rim wall stuns him open.",
 	"W08": "The rope lies down across your way before it strikes. Jump it.",
-	"W09": "The stone hangs over your line before it falls. Shoot it there, or turn off its ring.",
+	"W09": "The stone hangs before it falls. Shoot it there, or turn off its ring.",
 	"brindle_crate": "Crates drop where your line is going. Change it once the ring stops moving.",
 	"plated_brute": "The brute marks its slam on the floor and its hurl in the air. Leave the mark.",
 	"warden": "Back off the Warden as its ring fills. Jump any slag it leaves.",

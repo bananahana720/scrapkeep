@@ -131,6 +131,16 @@ var _iron: StandardMaterial3D
 var _globe := SphereMesh.new()
 
 
+# What was made with it and never got a place in the park goes with it.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
+	var made: Array[Node] = [water, deck]
+	for part: Node in made:
+		if is_instance_valid(part) and part.get_parent() == null:
+			part.free()
+
+
 func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 	top_level = true
 	_terrain = terrain

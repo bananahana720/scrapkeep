@@ -121,6 +121,11 @@ class Yard:
 
 	func close() -> void:
 		phrase.clear()
+		# Its listeners hold this yard, and the yard holds it.
+		for told: Signal in [phrase.called, phrase.struck, phrase.fed]:
+			for link: Dictionary in told.get_connections():
+				var listener: Callable = link["callable"]
+				told.disconnect(listener)
 		arena.free()
 
 
