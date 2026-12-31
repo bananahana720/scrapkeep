@@ -1245,18 +1245,20 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 	var hit := door.pass_hit({"enemy": enemy, "kind": kind, "force": force, "part": part, "source": source,
 		"impact": impact, "dunk": dunk, "chip": chip, "contact": contact, "element": element})
 	if _by_hand:
-		_strike_back(enemy, String(hit["cls"]))
+		_strike_back(enemy, String(hit["cls"]), force)
 	_by_hand = outer
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
 
 
-# A ram, a slam or a timed shot of the player's own wins the last blow back. Plain fire does not.
-func _strike_back(enemy: Node3D, cls: String) -> void:
+# A ram at full roll, a slam or a timed shot of the player's own wins the last blow back. Plain fire does not.
+func _strike_back(enemy: Node3D, cls: String, force: float) -> void:
 	if ctx.run.wound() <= 0.0 or not is_instance_valid(enemy):
 		return
 	var shot := cls == "weapon"
-	if shot and _timed_until < _clock or not shot and cls not in ["ram_or_contact", "drop_or_slam"]:
+	var tuning: Tuning = ctx.tuning
+	var fast := cls == "ram_or_contact" and SpeedTier.of(force, tuning.tier_cruise()) >= SpeedTier.FAST
+	if shot and _timed_until < _clock or not shot and cls != "drop_or_slam" and not fast:
 		return
 	var heavy := bool(enemy.get_meta("elite_pack", false)) or enemy.has_method("is_big_body") and bool(enemy.call("is_big_body"))
 	if ctx.run.strike_back(enemy, heavy) <= 0.0:

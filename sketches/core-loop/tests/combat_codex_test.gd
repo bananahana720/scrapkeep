@@ -218,7 +218,7 @@ func _w9_tricks() -> void:
 	run.hp = run.max_hp
 	run.damage(run.max_hp * 0.2, "test", {"by": striker})
 	var open: float = run.wound()
-	_combat.strike(striker, "ram", 14.0)
+	_combat.strike(striker, "ram", 30.0)
 	_report("strike_back", _combat.discovered.has("strike_back"), "a ram on the machine that just hit the ball wins health back (%.1f open)" % open)
 
 	var cutter: Node3D = _w9_spawn("line_cutter", home + Vector3(-10.0, 0.0, 8.0))
