@@ -1,6 +1,6 @@
 # PLANT --plant-fickle -> [60 Hz: from 0 degrees the key changes its place once at most]: every frame is a new attack
 # PLANT --plant-restless -> [in a crowd a hidden key costs at most every second frame]: every frame asks for another key
-# PLANT --plant-over-spike -> [the big key is off every red spike], [an ordinary key is off the red spike]: the keys do not hear of the spikes
+# PLANT --plant-over-spike -> [60 Hz, 0 other machines: the big key is off every red spike], [an ordinary key is off the red spike]: the keys do not hear of the spikes
 # PLANT --plant-unseen -> [(1280, 720) the escape key is off the machine]: the machines are in no group
 extends SceneTree
 

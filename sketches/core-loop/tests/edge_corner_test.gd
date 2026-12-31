@@ -1,6 +1,6 @@
-# PLANT --plant-no-glide -> [and never across the picture]
-# PLANT --plant-no-corner -> [the lamp is never on the gauge or the tools]
-# PLANT --plant-lamp-hops -> [in a turn it never hops to the other side of the spike]
+# PLANT --plant-no-glide -> [60 Hz: and never across the picture]
+# PLANT --plant-no-corner -> [16:9: the lamp is never on the gauge or the tools]
+# PLANT --plant-lamp-hops -> [60 Hz: in a turn it never hops to the other side of the spike]
 # PLANT --plant-lamp-over -> [the lamp is on no red spike], [a machine's head is on no red spike]
 extends SceneTree
 
