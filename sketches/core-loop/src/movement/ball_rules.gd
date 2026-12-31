@@ -7,6 +7,8 @@ const BallState := preload("res://src/movement/ball_state.gd")
 const Intent := preload("res://src/movement/intent.gd")
 # Keys hold against the roll from 120 degrees off it.
 const AGAINST_ROLL := 0.5
+# A ball that leaves a wall slower than this boosts straight off it.
+const SLOW_BOUNCE := 0.5
 
 
 static func make_probe(owner_body: CollisionObject3D) -> ShapeCast3D:
@@ -299,12 +301,16 @@ static func boost(state, tuning, intent, wish: Vector3, fallback: Vector3) -> Ve
 		return Vector3.ZERO
 	state.boost_buffer = 0.0
 	state.boost_cooldown = tuning.boost_cooldown()
-	return boost_way(state.velocity, wish, fallback) * FeelTuning.live().boost_impulse
+	return boost_way(state, wish, fallback) * FeelTuning.live().boost_impulse
 
 
 # Where a boost goes: on along a roll, from a slow ball the way the keys hold, with no key held the way the view looks.
-# Keys that hold against the roll win over it (boost_by_key).
-static func boost_way(velocity: Vector3, wish: Vector3, fallback: Vector3) -> Vector3:
+# Keys that hold against the roll win over it (boost_by_key), but not right after a bounce: they still hold towards the
+# wall there, and a boost back into it would cost nearly all the speed. It goes with the bounce.
+static func boost_way(state: BallState, wish: Vector3, fallback: Vector3) -> Vector3:
+	var velocity: Vector3 = state.velocity
+	if wish.dot(state.bounced_off) < -AGAINST_ROLL:
+		return velocity.normalized() if velocity.dot(state.bounced_off) > SLOW_BOUNCE else state.bounced_off
 	var against: bool = wish.dot(velocity.normalized()) < -AGAINST_ROLL and FeelTuning.live().boost_by_key > 0.0
 	if velocity.length() > 2.5 and not against:
 		return velocity.normalized()

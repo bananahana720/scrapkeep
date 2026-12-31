@@ -61,6 +61,7 @@ var _ring: Node3D
 var _radius := 4.0
 # From the post's foot to its top, in its own metres. Zero: this is a hoop.
 var _post := Vector3.ZERO
+var _lying := Callable()
 # Of a broad thing: each as its outside, its foot and its top, in its own metres.
 var _drums: Array[Vector3] = []
 var _entries: Array[Dictionary] = []
@@ -127,7 +128,8 @@ static func attach_beam(beam: Node3D, radius: float, reach: Vector3) -> void:
 
 # `drums`: what the thing fills, upright round its own middle, each as its outside, its foot and its top in metres.
 # A ball that rolls in under it and a lens that follows are both inside it.
-static func attach_drums(thing: Node3D, drums: Array[Vector3]) -> void:
+# `lying`: whether it lies on the ground as part of the floor now, and is whole.
+static func attach_drums(thing: Node3D, drums: Array[Vector3], lying := Callable()) -> void:
 	var outside := 0.0
 	var top := 0.0
 	for drum in drums:
@@ -139,6 +141,7 @@ static func attach_drums(thing: Node3D, drums: Array[Vector3]) -> void:
 	ctrl._radius = outside
 	ctrl._post = Vector3.UP * top
 	ctrl._drums = drums
+	ctrl._lying = lying
 	ctrl._later = AFTER_LINE
 	ctrl._take(thing)
 	thing.add_child(ctrl)
@@ -360,6 +363,8 @@ func _stepped(was: float, wanted: float, calm_s: float, now: float) -> float:
 
 # `ball`: INF where there is none.
 func _seen_from(eye: Vector3, ball: Vector3) -> float:
+	if _lying.is_valid() and _lying.call():
+		return 1.0
 	if not _drums.is_empty():
 		return _drums_seen(eye, ball)
 	if _post != Vector3.ZERO:
