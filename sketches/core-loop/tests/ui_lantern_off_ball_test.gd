@@ -45,8 +45,9 @@ func _run() -> void:
 	flow.choose_class(0)
 	for i in 120:
 		await process_frame
-	# Far from the goal, where the lantern is at its largest.
-	player.reset_to(_game.ctx.terrain.drop_point(0.0, 540.0, Tuning.RADIUS + 0.05))
+	# At the arrival, a kilometre from the goal: from 120 m on the lantern is at its largest.
+	var start: Vector3 = _game.ctx.terrain.spawn_point(_game.run.stage)
+	player.reset_to(_game.ctx.terrain.drop_point(start.x, start.z, Tuning.RADIUS + 0.05))
 	for i in 60:
 		await process_frame
 	var found := await _behind()
