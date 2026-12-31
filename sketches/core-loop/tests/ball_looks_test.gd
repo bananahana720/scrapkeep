@@ -927,6 +927,7 @@ func _toggle_looks() -> void:
 		var run: RunState = game.run
 		var ball: PlayerBall = game.player
 		var switches: Tuning = game.ctx.tuning
+		var _said: bool = switches.set_option(Tuning.BALL_LOOK_KEY, "forged")
 		flow.press_start()
 		flow.choose_class(0)
 		run.add_scrap(120, Vector3.ZERO)
@@ -940,7 +941,7 @@ func _toggle_looks() -> void:
 		var roll: Node3D = ball.roll_node()
 		var rolling := roll.get_parent()
 		var glass := rolling.get_node_or_null("RollGlass") as RollGlass
-		var _said: bool = t.check("toggle(%s): starts on forged ring" % [seq], acc.on_ring() and acc.piece_count() == part_ids.size() and acc.chunk_count() > 0)
+		_said = t.check("toggle(%s): starts on forged ring" % [seq], acc.on_ring() and acc.piece_count() == part_ids.size() and acc.chunk_count() > 0)
 		_said = t.check("toggle(%s): forged sets RollGlass coat overrides" % [seq], glass != null and glass.shows_between == CraftBall.COAT_SHOWS)
 		for next_look: String in seq:
 			_said = switches.set_option(Tuning.BALL_LOOK_KEY, next_look)

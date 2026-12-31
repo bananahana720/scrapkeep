@@ -205,7 +205,7 @@ func _pass(hz: int) -> void:
 		_rides_reach_a_rope(driver, machines)
 		if cut < 3:
 			await _floor_wakes(player, hand, driver, hz)
-			await _rhythm(player, driver, hz, 3.3 if cut == 2 else 3.5, game.presentation.audio)
+			await _rhythm(player, driver, hz, 3.3 if cut == 2 else 2.8, game.presentation.audio)
 	t.check("each blow that meets the ball carries its own name", int(named.get("W08", 0)) > 0 and named.get("W08", 0) == driver.struck.pluck
 			and named.get("W09", 0) == driver.struck.ballast and not named.has(""), "%s, struck %s" % [named, driver.struck])
 	t.eq("nothing is marked once the Warden falls", driver.plate_targets(hand), [])

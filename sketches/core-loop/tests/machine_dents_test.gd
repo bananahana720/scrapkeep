@@ -107,13 +107,15 @@ func _keeps_its_dent(kind: String, size: float) -> float:
 		loose.free()
 	machine.settle()
 	var round_about := _from_eight_sides(machine, enemy)
+	var welded := MachineBody.WELDED.has(kind)
 	kind += " x%.1f" % size
 	@warning_ignore_start("return_value_discarded")
 	t.check("%s takes no dent from a shot" % kind, shot.w == 0.0)
 	t.check("%s shows a dent near the blow" % kind, spot.w > 0.0 and off < enemy.radius * 2.0, "%.2f m off, %.2f m wide" % [off, spot.w])
 	t.check("%s keeps it" % kind, is_equal_approx(later.w, spot.w))
 	t.check("%s: the paint is told which part is bent" % kind, told != null, str(told))
-	t.check("%s: one piece comes off with the dent, no wheel and no tool" % kind, bent.size() == 1 and not firm, str(bent))
+	t.check("%s: one piece comes off with the dent, no wheel and no tool, or none where the body itself is bent" % kind,
+			bent.size() == (0 if welded else 1) and not firm, str(bent))
 	t.check("%s: no side gives way under a wheel" % kind, round_about.x > 1.5, "a wheel %.2f dent widths away" % round_about.x)
 	t.check("%s: the dent stays on the struck side" % kind, round_about.y > -0.25, "%.2f of its radius towards the blow" % round_about.y)
 	t.check("%s starts its next life whole" % kind, _dent_on(machine.skin).w == 0.0)

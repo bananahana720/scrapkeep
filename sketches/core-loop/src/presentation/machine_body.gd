@@ -69,6 +69,8 @@ const FREE_SPIN := 9.0
 const NO_SHEET := [LOAD, "BurrowMarker"]
 # These stand on a flat deck, and the wheels stand out from its corners: up to this height the metal keeps its shape.
 const DECK := {"foreman": 0.6}
+# Where no big sheet comes off by itself, the body itself gives way.
+const WELDED := {"tail_loader": "LoaderBody", "toller": "TollerFrame", "pourer": "PourerCar", "powder_car": "PowderCar"}
 const DENT := {"wide": 0.7, "deep": 0.6, "again": 1.3, "turn": 0.22, "sheet": 0.3, "reach": 1.6, "small": 2.0}
 # Off balance, this wheel turns in the air.
 const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
@@ -1592,6 +1594,8 @@ func _mounts_on(bone: int) -> PackedVector3Array:
 
 # A part that comes off by itself, and neither turns nor works nor is thrown.
 func _is_sheet(bone_name: String) -> bool:
+	if WELDED.has(kind):
+		return bone_name == WELDED[kind]
 	for part_name: String in _row.pieces:
 		var piece: Dictionary = _row.pieces[part_name]
 		if piece.bone == bone_name:
