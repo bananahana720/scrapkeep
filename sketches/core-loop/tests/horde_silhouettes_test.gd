@@ -136,7 +136,7 @@ func _run() -> void:
 	await process_frame
 	var sight := EnemyModelKit.ball_silhouette()
 	# It is told where the ball was drawn last, so it may be one frame of flight behind.
-	var behind := 1.0 + _game.player.linear_velocity.length() / 60.0
+	var behind: float = 1.0 + _game.player.linear_velocity.length() / 60.0
 	_t.check("The opening follows the displayed ball", sight.w > 0.0
 		and Vector3(sight.x, sight.y, sight.z).distance_to(_game.player.shown_position()) < behind, str(sight))
 	_t.eq("The retired machine waits for its next life", combat.horde_pool.pooled_enemy_count("hooker"), 1)
