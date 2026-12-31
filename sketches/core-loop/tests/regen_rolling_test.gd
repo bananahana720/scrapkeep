@@ -74,7 +74,8 @@ func _rules() -> void:
 	ChallengeDials.set_overrides({})
 	told = _t.eq("11d the calm dial ships at 1", ChallengeDials.value("pilot.regen_calm_mult"), 1.0) and told
 	# The hurt dial sizes every blow, armour's part too, and leaves a scripted kill alone.
-	run.events = GameEvents.new()
+	var bus: GameEvents = GameEvents.new()
+	run.events = bus
 	for size: float in [1.0, 2.0]:
 		ChallengeDials.set_overrides({"pilot.hurt_mult": size}, true)
 		run.hp = run.max_hp
@@ -93,8 +94,8 @@ func _rules() -> void:
 	ChallengeDials.set_overrides({})
 	told = _t.eq("11h the hurt dial ships at 1", ChallengeDials.value("pilot.hurt_mult"), 1.0) and told
 	run.armor_mode = false
-	run.events.free()
 	run.events = null
+	bus.free()
 	run.hp = run.max_hp
 	_t.eq("12 the wait and the rate are what they were", [RunState.REGEN_DELAY, RunState.REGEN_RATE], [5.0, 6.0])
 
