@@ -1,0 +1,108 @@
+extends SceneTree
+
+# Pictures of a throw from the player's camera: the ball rams a machine, the mark closes in, a press on the beat throws
+# the machine at a row of three. One picture for each tenth of a second into --pictures.
+# --off: the press comes half a beat late.
+const Game := preload("res://src/game.gd")
+const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const Yard := preload("res://src/dev/yard.gd")
+const YardTable := preload("res://src/dev/yard_table.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
+const MusicBeat := preload("res://src/core/music_beat.gd")
+
+const FROM := Vector2(-55.0, -30.0)
+const MPS := 24.0
+const EVERY := 6
+const BEAT_S := 0.465
+const PRESS_AT_BEAT := 2
+
+
+class YardGame extends Game:
+	func _chosen_table() -> Script:
+		return YardTable
+
+
+var _game: Game
+var _source := Intent.Scripted.new()
+var _pictures := ""
+var _off := false
+var _since := 0.0
+
+
+func _initialize() -> void:
+	SimClock.ticks = true
+	for arg in OS.get_cmdline_user_args():
+		match arg.get_slice("=", 0):
+			"--pictures": _pictures = arg.get_slice("=", 1)
+			"--off": _off = true
+	RenderingServer.render_loop_enabled = false
+	_run.call_deferred()
+
+
+func _spot(x: float, z: float, up: float) -> Vector3:
+	return _game.ctx.terrain.drop_point(x, z, up)
+
+
+func _machine(x: float, z: float) -> Node3D:
+	var enemy: Node3D = _game.combat.spawn_enemy("chaser", _spot(x, z, 1.0))
+	enemy.set_physics_process(false)
+	return enemy
+
+
+func _run() -> void:
+	_game = YardGame.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	while _game.flow == null or _game.camera == null or _game.presentation == null:
+		await physics_frame
+	var yard: Node = Yard.hook(_game, "one_hooker")
+	while yard.pack.is_empty():
+		await physics_frame
+	yard.set_physics_process(false)
+	_game.player.source = _source
+	_game.run.set_max_hp(99999.0)
+	MusicBeat.heard = func() -> Vector2: return Vector2(fposmod(_since, BEAT_S), BEAT_S)
+	var _set: Variant = GraphicsPreset.apply("low")
+	root.msaa_3d = Viewport.MSAA_DISABLED
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.queue_free()
+	_game.player.reset_to(_spot(FROM.x, FROM.y, 1.0))
+	_game.camera.snap(Vector3.RIGHT)
+	for i in 60:
+		await physics_frame
+	var first := _machine(FROM.x + 14.0, FROM.y)
+	var row: Array[Node3D] = []
+	for n in 3:
+		row.append(_machine(FROM.x + 36.0 + 4.0 * n, FROM.y + 8.0 + 2.6 * n))
+	await physics_frame
+	_game.player.reset_to(_spot(FROM.x, FROM.y, 1.0), Vector3(MPS, 0.0, 0.0))
+	var met := -1
+	var step := 1.0 / Engine.physics_ticks_per_second
+	var press := PRESS_AT_BEAT * BEAT_S + (BEAT_S * 0.5 if _off else 0.0)
+	var pressed := false
+	for i in 200:
+		await physics_frame
+		_since += step
+		if met < 0 and (not is_instance_valid(first) or first.is_dead() or first.hp < first.max_hp):
+			met = i
+			_since = 0.1
+			if is_instance_valid(first):
+				first.set_physics_process(true)
+		if met >= 0 and not pressed:
+			for enemy in row:
+				if is_instance_valid(enemy):
+					_game.camera.snap((enemy.global_position - _game.player.ball_position()).slide(Vector3.UP).normalized().lerp(Vector3.RIGHT, 1.0 - minf(1.0, _since / press)))
+					break
+			if _since >= press:
+				pressed = true
+				_source.press = {"fire_pressed": true}
+				print("PRESSED at picture %d" % (i / EVERY))
+		if i % EVERY == 0 and i > 12:
+			RenderingServer.render_loop_enabled = true
+			await RenderingServer.frame_post_draw
+			var _saved := root.get_texture().get_image().save_jpg(_pictures.path_join("%03d.jpg" % (i / EVERY)), 0.9)
+			RenderingServer.render_loop_enabled = false
+		if met >= 0 and i > met + 130:
+			break
+	quit()

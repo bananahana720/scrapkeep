@@ -69,6 +69,8 @@ signal mounted(at: Vector3, banked_speed: float)
 signal dismounted(velocity: Vector3)
 
 signal enemy_spawned(enemy: Node3D, kind: String)
+# The player threw the machine that the ball rammed last. `enemy` is null once its wreck is all there is.
+signal machine_thrown(enemy: Node3D, from: Vector3, way: Vector3, on_beat: bool)
 signal enemy_struck(enemy: Node3D, kind: String, force: float)
 signal shot_fired(weapon_id: String, from: Vector3, to: Vector3)
 signal special_used(special_id: String, at: Vector3)

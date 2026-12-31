@@ -73,6 +73,11 @@ func starts_a_move() -> bool:
 	return jump_pressed or boost_pressed or line_pressed or movement_pressed or shift_pressed or harpoon_pressed
 
 
+# True on the tick the player strikes out: a shot, a special, a slam or a dash. Held fire is none.
+func strikes_out() -> bool:
+	return fire_pressed or special_pressed or line_pressed or movement_pressed or shift_pressed or boost_pressed
+
+
 # Whether the player does anything but push the stick: a move, a shot, the brake, a tool.
 func busy_hands() -> bool:
 	return starts_a_move() or jump_held or brake_held or winch_held or mount_held or interact_pressed or fire_pressed or fire_held or special_held \

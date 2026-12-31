@@ -102,6 +102,8 @@ var tree = kit.tree
 var class_def: Resource
 var indicator: Node3D
 var intent := Intent.new()
+# Whether the player struck out in this tick, read before any tool takes the press for itself.
+var struck_out := false
 var source = Intent.Source.new()
 var drive_basis := Basis.IDENTITY
 # Where the player looks, for aim and facing. Null while the held keys are read in the view's own
@@ -1025,6 +1027,7 @@ func _physics_process(delta: float) -> void:
 	_step_storm()
 	_step_drags(delta)
 	source.poll(intent)
+	struck_out = intent.strikes_out()
 	if _resting and (intent.move != Vector2.ZERO or intent.starts_a_move() or intent.special_pressed or intent.ultimate_pressed or intent.active_pressed or intent.winch_held):
 		_end_rest()
 	_route_slots(delta)
