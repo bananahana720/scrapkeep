@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/build/reward_gates.gd step
 
 # A ball that rolls between a reward arch's posts and under its crossbar takes that arch's part at any
 # height, mid-jump included. Height is its own bound (the crossbar); it never counts as a sideways miss.

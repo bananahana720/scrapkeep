@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/combat/roster.gd is_warden_or_boss
+# guards: src/presentation/juice.gd _on_killed
+# guards: src/presentation/kill_mark.gd cap
 
 # FX-01: a kill has its own punctuation, so it never reads as a bigger hit. The kill mark is a
 # filled inked burst in the pilot's colour (kill_mark.gd), thrown with the body's shards and

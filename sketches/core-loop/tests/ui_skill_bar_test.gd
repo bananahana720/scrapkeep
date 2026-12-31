@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/pause_menu.gd _menu_key _input _process
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

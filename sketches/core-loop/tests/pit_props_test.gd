@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/camp_surfaces.gd dress_rock
+# guards: src/world/enemy_camp_bodies.gd dress_rock set_rock_applier
 # smoke: fixed-fps=15 timeout=360s
 
 # The mine's falling loads on a small test ground, with the real ball, the real physics tick and real enemies.

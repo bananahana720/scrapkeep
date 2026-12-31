@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/water_tube.gd _lap _lay_apron
 # smoke: fixed-fps=90
 
 # The ground beside the rim of park_sinkhole's corkscrew, where the shaped ground in front of the mouth meets the rock

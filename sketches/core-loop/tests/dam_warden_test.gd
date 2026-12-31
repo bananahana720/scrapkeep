@@ -1,5 +1,7 @@
 # smoke: solo timeout=300s
 extends SceneTree
+# guards: src/core/flow.gd physics_step
+# guards: src/core/beacon.gd advance fraction
 
 # PLANT --plant-no-call -> [the sign swells once and stays]: the wave's sign does not swell when the water starts
 # PLANT --plant-always-swollen -> [before the water runs its sign stands calm at the edge]: it is large all the time

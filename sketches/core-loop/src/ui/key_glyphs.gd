@@ -14,6 +14,7 @@ const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const KeyRoom := preload("res://src/ui/key_room.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
@@ -574,6 +575,26 @@ func _far_machine(delta: float) -> Vector3:
 	return _prey.global_position if is_instance_valid(_prey) and _prey.is_inside_tree() else Vector3.INF
 
 
+# The hook's key stays on a target the aim has just slipped off, as long as a press there still takes it.
+func _hold_hook(view: Dictionary) -> void:
+	if view["ready"]["harpoon"] or not _was_drawn.has("harpoon") or not game.player is PlayerBall:
+		return
+	var ball: PlayerBall = game.player
+	var aim := ball.hook_slipped()
+	if not aim.is_empty():
+		view["ready"]["harpoon"] = true
+		view["points"]["harpoon"] = hook_mark(aim)
+
+
+# With an empty or jammed tool in hand a press does nothing, and no key asks for one.
+func _trigger_works() -> bool:
+	if not game.player is PlayerBall:
+		return true
+	var ball: PlayerBall = game.player
+	var tools: AbilityState = ball.abilities
+	return tools.ready(tools.selected)
+
+
 func _forget_pull(of: Node3D) -> void:
 	_pull_of = of
 	_pull = {}
@@ -1056,11 +1077,12 @@ func _physics_process(delta: float) -> void:
 		delta += _phys_accum
 		_phys_accum = 0.0
 	var view := view_of(game.player)
+	_hold_hook(view)
 	view["fight"] = fight_live(game.flow)
 	var busy = game.ctx.get("screen_busy")
 	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
 	var prey := _far_machine(delta)
-	if prey.is_finite():
+	if prey.is_finite() and _trigger_works():
 		view["prey"] = prey
 	view["hump"] = _hump_ahead()
 	view["boost_lock"] = _lock_ahead()

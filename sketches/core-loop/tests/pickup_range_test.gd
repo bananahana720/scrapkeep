@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/build/scrap_field.gd _make_multimesh_node _warm_mm_node
 
 const Field := preload("res://src/build/scrap_field.gd")
 const T := preload("res://tests/support/t.gd")

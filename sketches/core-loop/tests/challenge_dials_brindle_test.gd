@@ -1,6 +1,10 @@
 # Brindle's arena through the spine; the mobs damage wire on the real combat
 # PLANT --plant-no-dodge -> [wall stun enters]
 extends SceneTree
+# guards: src/dev/dev_agent.gd _exec_sheet
+# guards: src/boss/brindle_view.gd clear_view
+# guards: src/boss/brindle_works.gd score
+# guards: src/boss/boss.gd enter_arena
 
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")

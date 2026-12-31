@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/combat.gd _on_dunk_cashed_in
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

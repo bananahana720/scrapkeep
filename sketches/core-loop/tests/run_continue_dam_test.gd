@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/core/flow.gd _mark_start enter_stage
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const T := preload("res://tests/support/t.gd")

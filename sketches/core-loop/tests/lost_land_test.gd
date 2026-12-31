@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/world.gd _held_at _publish
+# guards: src/world/safe_ground.gd roll
 # smoke: timeout=300s fixed-fps=90 --table=park (the real parks, 60, 90 and 120 Hz)
 
 # Behind the Flume's ridges lies wide land inside the play area that no way leads back from. The game fetches a ball that

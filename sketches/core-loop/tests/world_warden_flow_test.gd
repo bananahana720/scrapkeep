@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/aim_reticle.gd setup
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/cable_hoop.gd starts_in goes_through
+# guards: src/world/contraptions.gd step bite_bodies
 
 # When a cable takes a ball that has no hook on it, and when it lets the rider go (src/world/cable_hoop.gd, contraptions.gd,
 # ride_rail.gd). At 60, 90 and 120 Hz, slow to fast:

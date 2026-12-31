@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/boss/boss.gd _run_charge _draw_lane
 # A charge ends one of two ways. He gets the ball, brakes and has won nothing back, or the ball got
 # out of the way and he stands open in the wall. That alone takes nothing off him (brindle_opening_test), and only the
 # player's own doing earns it. He waits a moment until he is seen, a little longer for a lane that ends in the wall, and
