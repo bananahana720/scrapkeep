@@ -40,7 +40,9 @@ export function against(rig, report, reference, table) {
     }
   }
   for (const [name, move] of Object.entries(reference.moves ?? {})) {
-    const clip = report.clips.find((c) => c.name === (rows.moves?.[name] ?? name));
+    const clip =
+      report.clips.find((c) => c.name === (rows.moves?.[name] ?? name)) ??
+      (name === "walk" ? report.clips.find((c) => c.walk) : undefined);
     if (!clip) {
       out.push({ ok: null, text: `move ${name}: no such clip, and no row in "moves"` });
       continue;
@@ -48,6 +50,7 @@ export function against(rig, report, reference, table) {
     if (Array.isArray(move.seconds))
       span(`${name} (seconds)`, [clip.seconds, clip.seconds], move.seconds, move);
     const have = {
+      speed_m_s: clip.walk?.speed,
       stride_m: clip.walk?.stride,
       cadence_hz: clip.walk?.cadence,
       planted_fraction: clip.walk?.planted,
