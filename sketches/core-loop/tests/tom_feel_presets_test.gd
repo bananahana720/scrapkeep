@@ -134,8 +134,8 @@ func _run() -> void:
 	_game.events.shot_fired.emit("unlisted_rapid_gun", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
 	var first_kick: float = _cam.kick_offset().length()
 	var first_squash := _recoil()
-	var shot_rumbles: Array = _juice.rumble_log.filter(func(r: Array): return r[0] == "shot_fired" and bool(r[4]))
-	var pad: float = shot_rumbles.reduce(func(most: float, r: Array): return maxf(most, maxf(r[1], r[2])), 0.0)
+	var shot_rumbles: Array = _juice.rumble_log.filter(func(r: Array) -> bool: return r[0] == "shot_fired" and bool(r[4]))
+	var pad: float = shot_rumbles.reduce(func(most: float, r: Array) -> float: return maxf(most, maxf(r[1], r[2])), 0.0)
 	_t.check("unlisted rapid primary weapon squashes the ball by its recoil and leaves the camera to the ball's own hits, with no more than a tick on the pad",
 		is_zero_approx(first_kick) and first_squash >= Juice.SHOT_MICRO_RECOIL * 0.9 and shot_rumbles.size() <= 1 and pad < 0.15,
 		"kick=%.4f squash=%.4f rumbles=%s" % [first_kick, first_squash, shot_rumbles])
