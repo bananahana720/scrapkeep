@@ -106,6 +106,11 @@ void fragment() {
 			a = soft * 0.04 * smoothstep(14.0, 26.0, distance(centre, CAMERA_POSITION_WORLD));
 			rim = 0.0;
 			edge_weight = 0.0;
+		} else if (style == 10) {
+			// Spray so fine that it hangs as a veil: soft, torn into wisps, in its own colour.
+			vec2 bent = p + 0.09 * vec2(sin(p.y * 4.0 + v_seed * 31.0), sin(p.x * 5.0 + v_seed * 17.0));
+			a = pow(1.0 - smoothstep(0.0, 0.92, length(bent * vec2(0.9, 1.25))), 1.5) * smoothstep(1.0, 0.8, r) * sin(clamp(v_life * 0.85 + 0.15, 0.0, 1.0) * 3.14159);
+			col *= mix(0.74, 1.08, smoothstep(-0.5, 0.5, -p.y));
 		} else if (style == 7) {
 			// Gentle Spillway waterfall mist: compressed vertically inside quad + world-height soft floor fade (ZERO sky cloud or water-plane cut!).
 			float rad_lobe = texture(radial_mask, uv_p).r;
@@ -211,6 +216,16 @@ void fragment() {
 			vec2 torn = torn_water(vec2(p.x * 1.15, p.y), vec2(0.03, 0.11), v_seed, v_life);
 			a = torn.x;
 			col *= mix(vec3(0.58, 0.56, 0.53), vec3(1.0), torn.y);
+		} else if (style == 10) {
+			// Drops torn off the water, a few to a quad, drawn out along their flight. They shrink as they fall apart.
+			for (int i = 0; i < 4; i++) {
+				vec3 luck = fract(sin((floor(v_seed * 61.0 + 0.5) + float(i)) * vec3(12.9898, 78.233, 37.719)) * 43758.5453);
+				float reach = mix(0.10, 0.34, luck.z * luck.z);
+				vec2 off = (p - vec2(luck.x - 0.5, (luck.y - 0.5) * 1.2)) / vec2(reach * 0.42, reach);
+				off.x *= 1.0 + 0.6 * off.y;
+				a = max(a, 1.0 - smoothstep(0.55, 1.0, length(off) + 0.7 * v_life * v_life));
+			}
+			col *= mix(0.72, 1.08, smoothstep(0.5, -0.5, p.x));
 		} else if (style == 3) {
 			// Dig drill sparks & relay bursts: true-linear incandescent #D96E2C -> #F4C155 -> #FDEF98 needle spears!
 			float spark = texture(radial_mask, uv_p).b;
@@ -355,6 +370,8 @@ static func style_of(id: String) -> int:
 		return 0
 	if id in ["spill_falls_mist", "lm_dam_foot_mist"]:
 		return 7
+	if id in ["spill_surge_veil", "spill_surge_mist", "spill_surge_spray", "spill_surge_foot"]:
+		return 10
 	if id == "weather_dust_streaks":
 		return 6
 	if id in ["dig_rockfall_dust", "dig_vent_steam", "dig_drill_grit"]:
