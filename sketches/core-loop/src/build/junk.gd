@@ -10,6 +10,8 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
+const Accretion := preload("res://src/build/accretion.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const RATTLE_FLAG := "--rattle"
@@ -26,15 +28,16 @@ const MAX_LOAD := 8
 const LIVE := 2
 # A machine that dies this long after the ball struck it still counts as the ball's.
 const FALL_S := 3.0
+const PAY := 4
 const SLOW_S := 1.5
 const SHED_S := 0.5
 # Below this share of health a pay-out also mends.
 const LOW_HULL := 1.0 / 3.0
 const MEND_SHARE := 0.03
 const APART_S := 0.3
-const SPEAR := {"mps": 34.0, "reach": 18.0, "cone": 0.7, "blind": 10.0, "radius": 0.8}
+const SPEAR := {"mps": 34.0, "reach": 20.0, "cone": 0.35, "blind": 10.0, "radius": 0.8}
 const BURST := {"radius": 5.0, "damage": 30.0, "knock": 14.0, "most": 8}
-const PULL := {"radius": 12.0, "damage": 4.0, "mps": 15.0, "most": 6}
+const PULL := {"radius": 12.0, "damage": 4.0, "mps": 22.0, "most": 6}
 # What each piece of the load beyond the two weapons adds.
 const LOAD_REACH_M := 0.4
 const LOAD_MOST := 1
@@ -43,7 +46,13 @@ const SOUNDS := {"load": "clank", "pay": "part_get", "lost": "scrap_rip", "spear
 # Places of the pieces on the ball, and of the two weapons beside it as the camera sees it.
 const PLACES := [Vector3(0.0, 1.0, 0.3), Vector3(0.8, 0.5, -0.3), Vector3(-0.8, 0.5, 0.3), Vector3(0.5, -0.4, 0.8), Vector3(-0.5, -0.5, -0.8),
 	Vector3(0.3, 0.3, 1.0), Vector3(-0.2, -1.0, 0.2), Vector3(0.1, 0.4, -1.0)]
-const BESIDE := [Vector3(-1.35, 0.35, -0.2), Vector3(1.35, 0.35, -0.2)]
+const BESIDE := [Vector3(-1.5, 0.75, -0.1), Vector3(1.5, 0.75, -0.1)]
+# Turned up and outwards, so that whoever looks from behind sees the length of each.
+const TILT := Vector2(0.75, 0.45)
+
+# Blows wait for each other: a wrecked machine costs time, so at most this many land in one step.
+const BLOWS_A_STEP := 2
+const WALLS := 1
 
 signal loaded(weapon: String, count: int)
 signal paid(count: int, cogs: int, mended: float)
@@ -53,8 +62,6 @@ signal fired(weapon: String, met: int, order: int)
 
 static var rattle := false
 static var last_two := false
-static var _meshes := {}
-static var _paints := {}
 
 var ctx: Variant
 # Oldest first: {"weapon", "live"}. A fired weapon stays as a dead piece while the rattle rule is on.
@@ -65,17 +72,18 @@ var _clock := 0.0
 var _slow := 0.0
 var _pay_due := false
 var _flying: Array[Dictionary] = []
+var _blows: Array[Dictionary] = []
+# Machines a pull has thrown: not solid for the ball from the throw until they are clear of it, so it never runs into them.
+var _thrown: Array[Dictionary] = []
 var _shell: Node3D
 var _side: Node3D
 var _pieces: Array[MeshInstance3D] = []
-var _worn: Array[MeshInstance3D] = []
+var _worn: Array[Node3D] = []
 
 
 static func reset_for_tests() -> void:
 	rattle = false
 	last_two = false
-	_meshes.clear()
-	_paints.clear()
 
 
 static func any_on() -> bool:
@@ -86,9 +94,9 @@ static func weapon_of(kind: String) -> String:
 	return String(WEAPONS.get(kind, "spear"))
 
 
-# One piece pays one cog, eight pay thirty-six.
+# One piece pays 4 cogs, three pay 24, eight pay 144. A first park pays about 300 in all.
 static func worth(count: int) -> int:
-	return count * (count + 1) / 2
+	return PAY * count * (count + 1) / 2
 
 
 func setup(game_ctx: Variant) -> void:
@@ -96,19 +104,24 @@ func setup(game_ctx: Variant) -> void:
 	ctx = game_ctx
 	_shell = Node3D.new()
 	ctx.player.roll_node().add_child(_shell)
-	for at: Vector3 in PLACES:
-		var piece := _mesh_view()
+	for i in PLACES.size():
+		var piece := Accretion.plain_chunk()
+		piece.mesh = CraftedGear.chunk_mesh(i)
 		_shell.add_child(piece)
-		piece.position = at.normalized() * Tuning.RADIUS * 1.05
-		piece.basis = Basis.looking_at(at.normalized(), Vector3.RIGHT)
+		var out: Vector3 = PLACES[i].normalized()
+		piece.position = out * Tuning.RADIUS * 1.1
+		piece.basis = Basis(Quaternion(Vector3.UP, out)).scaled(Vector3.ONE * 1.5)
+		piece.visible = false
 		_pieces.append(piece)
+	Accretion.ink([_shell])
 	_side = Node3D.new()
 	_side.top_level = true
 	add_child(_side)
 	for at: Vector3 in BESIDE:
-		var weapon := _mesh_view()
+		var weapon := _weapon_views()
 		_side.add_child(weapon)
 		weapon.position = at
+		weapon.basis = Basis.from_euler(Vector3(TILT.x, -signf(at.x) * TILT.y, 0.0))
 		_worn.append(weapon)
 	ctx.events.enemy_struck.connect(_on_struck)
 	ctx.events.enemy_killed.connect(_on_killed)
@@ -132,6 +145,7 @@ func live() -> Array[String]:
 func clear() -> void:
 	_load.clear()
 	_volley.clear()
+	_blows.clear()
 	_struck.clear()
 	_slow = 0.0
 	_pay_due = false
@@ -240,15 +254,19 @@ func _fire(enemy: Node3D) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_clock += delta
+	if not _thrown.is_empty():
+		_let_go()
 	if not any_on():
 		if not _load.is_empty() or not _volley.is_empty():
 			clear()
 		return
-	_clock += delta
 	if _pay_due:
 		_pay()
 	if not _volley.is_empty():
 		_step_volley()
+	for i in mini(BLOWS_A_STEP, _blows.size()):
+		_land(_blows.pop_front())
 	if rattle and not _load.is_empty():
 		_shed(delta)
 	if _struck.size() > 32:
@@ -314,7 +332,9 @@ func _burst(shot: Dictionary) -> int:
 	for enemy: Node3D in ctx.spawner.nearest_enemies(shot.at, radius, BURST.most + shot.more * LOAD_MOST):
 		var away := _flat(enemy.global_position - shot.at)
 		away = away.normalized() if away.length() > 0.1 else Vector3(shot.way)
-		ctx.spawner.deal_proc_hit(enemy, "debris", BURST.damage, away + Vector3.UP * 0.4, BURST.knock)
+		if not _open(shot.at, enemy):
+			continue
+		_blows.append({"enemy": enemy, "damage": BURST.damage, "way": away + Vector3.UP * 0.4, "knock": BURST.knock})
 		met += 1
 	ctx.spawner.effects.blast(shot.at, radius)
 	return met
@@ -325,13 +345,42 @@ func _pull(shot: Dictionary) -> int:
 	var met := 0
 	for enemy: Node3D in ctx.spawner.nearest_enemies(shot.at, radius, PULL.most + shot.more * LOAD_MOST):
 		var to := _flat(shot.at - enemy.global_position)
-		if to.length() < 1.5:
+		if to.length() < 1.5 or not _open(shot.at, enemy):
 			continue
 		var weight: Variant = enemy.get("weight")
-		ctx.spawner.effects.arc(enemy.global_position, shot.at + Vector3.UP * 0.6, Palette.LEDGER_CREAM)
-		ctx.spawner.deal_proc_hit(enemy, "debris", PULL.damage, to.normalized() + Vector3.UP * 0.15, PULL.mps * (float(weight) if weight != null else 1.0))
+		ctx.spawner.effects.bolt(enemy.global_position + Vector3.UP * 0.6, shot.at + Vector3.UP * 0.6, Palette.LEDGER_CREAM, 0.35)
+		_blows.append({"enemy": enemy, "damage": PULL.damage, "way": to.normalized() + Vector3.UP * 0.15,
+			"knock": PULL.mps * (float(weight) if weight != null else 1.0)})
+		_pass_through(enemy)
 		met += 1
 	return met
+
+
+func _land(blow: Dictionary) -> void:
+	if is_instance_valid(blow.enemy) and not blow.enemy.is_dead():
+		ctx.spawner.deal_proc_hit(blow.enemy, "debris", blow.damage, blow.way, blow.knock)
+
+
+# No blow goes through a wall.
+func _open(from: Vector3, enemy: Node3D) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 0.8, enemy.global_position + Vector3.UP * 0.8, WALLS)
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _pass_through(enemy: Node3D) -> void:
+	var held: Variant = ctx.player.exceptions
+	if enemy is PhysicsBody3D and not held.holding(enemy):
+		held.hold(enemy)
+		_thrown.append({"body": enemy, "since": _clock})
+
+
+func _let_go() -> void:
+	for row in _thrown.duplicate():
+		if not is_instance_valid(row.body):
+			_thrown.erase(row)
+		elif _clock - float(row.since) > APART_S and ctx.player.exceptions.clear_of(row.body):
+			ctx.player.exceptions.release(row.body)
+			_thrown.erase(row)
 
 
 static func _flat(v: Vector3) -> Vector3:
@@ -350,7 +399,7 @@ func _process(delta: float) -> void:
 		_side.global_transform = Transform3D(ctx.camera.yaw_basis(), ctx.player.shown_position())
 	for shot in _flying.duplicate():
 		shot.age += delta
-		var view: MeshInstance3D = shot.view
+		var view: Node3D = shot.view
 		var share := clampf(shot.age / 0.45, 0.0, 1.0)
 		view.global_position = shot.from.lerp(shot.to, share)
 		if share >= 1.0:
@@ -359,12 +408,10 @@ func _process(delta: float) -> void:
 
 
 func _fly(weapon: String, from: Vector3, to: Vector3) -> void:
-	var view := _mesh_view()
+	var view := _weapon_views()
 	view.top_level = true
 	add_child(view)
-	view.mesh = _mesh(weapon)
-	view.visible = true
-	view.material_override = _paint(true)
+	_wear(view, weapon)
 	view.global_position = from
 	if from.distance_to(to) > 0.1 and absf((to - from).normalized().y) < 0.95:
 		view.look_at(to)
@@ -376,53 +423,57 @@ func _fly(weapon: String, from: Vector3, to: Vector3) -> void:
 func _show() -> void:
 	var weapons := live()
 	for i in _worn.size():
-		_worn[i].visible = i < weapons.size()
-		if _worn[i].visible:
-			_worn[i].mesh = _mesh(weapons[i])
-			_worn[i].material_override = _paint(true)
-	var lumps := _load.filter(func(piece): return not piece.live)
+		_wear(_worn[i], weapons[i] if i < weapons.size() else "")
 	for i in _pieces.size():
-		_pieces[i].visible = i < lumps.size()
-		if _pieces[i].visible:
-			_pieces[i].mesh = _mesh(lumps[i].weapon)
-			_pieces[i].material_override = _paint(false)
+		_pieces[i].visible = i < _load.size() - weapons.size()
 
 
-static func _mesh_view() -> MeshInstance3D:
-	var view := MeshInstance3D.new()
+func _wear(views: Node3D, weapon: String) -> void:
+	for view: Node3D in views.get_children():
+		view.visible = view.name == weapon
+
+
+# Three shapes that cannot be taken for each other: a long point, a wide tube, a horseshoe. Each points along -Z.
+# Steel like any scrap, with the end that does the work in cream, the colour of what can be used.
+static func _weapon_views() -> Node3D:
+	var steel := Palette.solid(Palette.STEEL_RIM)
+	steel.metallic = 0.4
+	steel.roughness = 0.55
+	var cream := Palette.solid(Palette.LEDGER_CREAM, 0.5)
+	var out := Node3D.new()
+	var spear := _named(out, "spear")
+	_put(spear, _cone(0.15, 0.15, 0.9), steel, Vector3(0.0, 0.0, 0.25))
+	_put(spear, _cone(0.0, 0.3, 0.8), cream, Vector3(0.0, 0.0, -0.6))
+	var burst := _named(out, "burst")
+	_put(burst, _cone(0.36, 0.28, 0.95), steel, Vector3.ZERO)
+	_put(burst, _cone(0.45, 0.45, 0.2), cream, Vector3(0.0, 0.0, -0.45))
+	_put(burst, _cone(0.33, 0.33, 0.04), Palette.solid(Palette.CHARCOAL), Vector3(0.0, 0.0, -0.56))
+	var pull := _named(out, "pull")
+	_put(pull, _box(Vector3(0.95, 0.3, 0.3)), steel, Vector3(0.0, 0.0, 0.35))
+	for side: float in [-1.0, 1.0]:
+		_put(pull, _box(Vector3(0.28, 0.3, 0.6)), steel, Vector3(0.34 * side, 0.0, -0.05))
+		_put(pull, _box(Vector3(0.3, 0.32, 0.3)), cream, Vector3(0.34 * side, 0.0, -0.5))
+	Accretion.ink([out])
+	return out
+
+
+static func _named(under: Node3D, weapon: String) -> Node3D:
+	var view := Node3D.new()
+	view.name = weapon
 	view.visible = false
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	under.add_child(view)
 	return view
 
 
-# Usable things are cream.
-static func _paint(is_live: bool) -> Material:
-	if not _paints.has(is_live):
-		_paints[is_live] = Palette.solid(Palette.LEDGER_CREAM if is_live else Palette.COPPER, 0.6 if is_live else 0.0)
-	return _paints[is_live]
-
-
-# Three shapes that cannot be taken for each other: a long point, a wide tube, a flat horseshoe. Each points along -Z.
-static func _mesh(weapon: String) -> Mesh:
-	if _meshes.has(weapon):
-		return _meshes[weapon]
+static func _put(under: Node3D, mesh: PrimitiveMesh, paint: Material, at: Vector3) -> void:
 	var tool := SurfaceTool.new()
-	match weapon:
-		"spear":
-			_add(tool, _cone(0.0, 0.22, 1.5), Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(0.0, 0.0, -0.3)))
-		"burst":
-			_add(tool, _cone(0.42, 0.3, 0.8), Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3.ZERO))
-			_add(tool, _cone(0.5, 0.5, 0.14), Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(0.0, 0.0, -0.4)))
-		_:
-			for side: float in [-1.0, 1.0]:
-				_add(tool, _box(Vector3(0.2, 0.24, 0.9)), Transform3D(Basis.IDENTITY, Vector3(0.34 * side, 0.0, -0.2)))
-			_add(tool, _box(Vector3(0.88, 0.24, 0.24)), Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.3)))
-	_meshes[weapon] = tool.commit()
-	return _meshes[weapon]
-
-
-static func _add(tool: SurfaceTool, mesh: Mesh, at: Transform3D) -> void:
-	tool.append_from(mesh, 0, at)
+	tool.append_from(mesh, 0, Transform3D(Basis.IDENTITY if mesh is BoxMesh else Basis(Vector3.RIGHT, -PI / 2.0), Vector3.ZERO))
+	var view := MeshInstance3D.new()
+	view.mesh = tool.commit()
+	view.material_override = paint
+	view.position = at
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	under.add_child(view)
 
 
 static func _cone(top: float, bottom: float, height: float) -> CylinderMesh:
@@ -430,7 +481,7 @@ static func _cone(top: float, bottom: float, height: float) -> CylinderMesh:
 	mesh.top_radius = top
 	mesh.bottom_radius = bottom
 	mesh.height = height
-	mesh.radial_segments = 10
+	mesh.radial_segments = 12
 	mesh.rings = 1
 	return mesh
 

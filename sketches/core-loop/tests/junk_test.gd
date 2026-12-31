@@ -144,8 +144,8 @@ func _pays(hz: int) -> void:
 	var cogs: int = run.cogs
 	_game.ctx.spawner.strike(_machine("chaser", Vector3(60.0, 0.0, -60.0)), "slam", FAST_MPS)
 	await _wait(0.05)
-	t.eq("c %d a slam pays once for all four" % hz, _paid, [[4, 10, 0.0]])
-	t.eq("c %d the cogs are there" % hz, run.cogs - cogs, 10)
+	t.eq("c %d a slam pays once for all four" % hz, _paid, [[4, 40, 0.0]])
+	t.eq("c %d the cogs are there" % hz, run.cogs - cogs, 40)
 	t.eq("c %d and the ball is bare" % hz, _junk.count(), 0)
 	run.hp = run.max_hp * 0.3
 	for i in 4:
