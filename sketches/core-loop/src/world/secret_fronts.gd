@@ -332,6 +332,22 @@ const RECESS_STYLES := {
 }
 
 
+# A try after a death builds the same fronts again. What only depends on the tables is made once and shared: read it, never
+# change it.
+static var _scenes: Dictionary[String, PackedScene] = {}
+static var _boxes: Dictionary[Vector3, ArrayMesh] = {}
+static var _paints: Dictionary[String, StandardMaterial3D] = {}
+# By housing: its shapes with their places, and their corners in the housing's own space.
+static var _solid_shapes := {}
+
+
+static func reset_for_tests() -> void:
+	_scenes.clear()
+	_boxes.clear()
+	_paints.clear()
+	_solid_shapes.clear()
+
+
 static func known_housing(id: String) -> bool:
 	return HOUSINGS.has(id)
 
@@ -1114,40 +1130,41 @@ static func _apply_lod(node: Node, vis_begin: float, vis_end: float) -> void:
 
 
 static func _build_housing_solid_body(root: Node3D, h: Dictionary, yaw_rad: float) -> PackedVector3Array:
-	var tris := PackedVector3Array()
 	var solid_path := String(h.get("solid_path", ""))
 	if solid_path == "" or not ResourceLoader.exists(solid_path):
-		return tris
-	var inst := _make_instance(solid_path)
-	if inst == null:
-		return tris
-	inst.rotation.y = yaw_rad
-	var body := StaticBody3D.new()
-	body.name = String(h.get("solid", "HousingSolid"))
-	var basis := Basis(Vector3.UP, yaw_rad)
-	var found := false
-	for node in inst.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			continue
-		var xf := Transform3D(basis, Vector3.ZERO) * _rel_xf(inst, mi)
-		var shape := mi.mesh.create_trimesh_shape()
-		if shape == null:
-			continue
-		var faces := shape.get_faces()
-		for v in faces:
-			tris.append(xf * v)
-		var cs := CollisionShape3D.new()
-		cs.shape = shape
-		cs.transform = xf
-		body.add_child(cs)
-		found = true
-	inst.free()
-	if found:
+		return PackedVector3Array()
+	var key := "%s %.4f" % [solid_path, yaw_rad]
+	if not _solid_shapes.has(key):
+		_solid_shapes[key] = _read_solid(solid_path, yaw_rad)
+	var made: Dictionary = _solid_shapes[key]
+	var shapes: Array = made["shapes"]
+	if not shapes.is_empty():
+		var body := StaticBody3D.new()
+		body.name = String(h.get("solid", "HousingSolid"))
+		for row: Array in shapes:
+			var cs := CollisionShape3D.new()
+			cs.shape = row[0]
+			cs.transform = row[1]
+			body.add_child(cs)
 		root.add_child(body)
-	else:
-		body.free()
-	return tris
+	return made["tris"]
+
+
+static func _read_solid(path: String, yaw_rad: float) -> Dictionary:
+	var tris := PackedVector3Array()
+	var shapes := []
+	var inst := _make_instance(path)
+	if inst != null:
+		for node in inst.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			var shape := mi.mesh.create_trimesh_shape() if mi.mesh != null else null
+			if shape == null:
+				continue
+			var xf := Transform3D(Basis(Vector3.UP, yaw_rad), Vector3.ZERO) * _rel_xf(inst, mi)
+			tris.append_array(xf * shape.get_faces())
+			shapes.append([shape, xf])
+		inst.free()
+	return {"shapes": shapes, "tris": tris}
 
 
 # Standalone scenery placement (e.g. w2_adit portal behind the Pit's start cliff) using
@@ -1358,6 +1375,13 @@ static func _build_recess(site: Node3D, sz: Vector3, sink: float, back_pos: Vect
 
 
 static func _recess_material(style: Dictionary, darken := 1.0) -> StandardMaterial3D:
+	var key := "%s %.2f" % [style, darken]
+	if not _paints.has(key):
+		_paints[key] = _make_recess_material(style, darken)
+	return _paints[key]
+
+
+static func _make_recess_material(style: Dictionary, darken: float) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	var tint: Color = style.get("tint", Color(0.24, 0.24, 0.26))
 	mat.albedo_color = Color(tint.r * darken, tint.g * darken, tint.b * darken)
@@ -1378,6 +1402,12 @@ static func _recess_material(style: Dictionary, darken := 1.0) -> StandardMateri
 
 
 static func _box_array_mesh(sz: Vector3) -> ArrayMesh:
+	if not _boxes.has(sz):
+		_boxes[sz] = _make_box(sz)
+	return _boxes[sz]
+
+
+static func _make_box(sz: Vector3) -> ArrayMesh:
 	var hx := sz.x * 0.5
 	var hy := sz.y * 0.5
 	var hz := sz.z * 0.5
@@ -1517,7 +1547,7 @@ static func local_aabb(root_node: Node3D) -> AABB:
 
 # Place a model at natural scale (1, 1, 1), seated with bottom at y=0 and centered in X/Z.
 static func _place_natural(path: String, repeat_x: int, yaw_deg := 0.0) -> Node3D:
-	return _place_packed(load(path) as PackedScene, repeat_x, yaw_deg)
+	return _place_packed(_scene(path), repeat_x, yaw_deg)
 
 
 static func _place_packed(packed: PackedScene, repeat_x: int, yaw_deg := 0.0) -> Node3D:
@@ -1547,8 +1577,15 @@ static func _place_packed(packed: PackedScene, repeat_x: int, yaw_deg := 0.0) ->
 	return holder
 
 
+# Held here: the engine forgets a scene that nobody holds, and would read it from the disk again.
+static func _scene(path: String) -> PackedScene:
+	if not _scenes.has(path):
+		_scenes[path] = load(path) as PackedScene
+	return _scenes[path]
+
+
 static func _make_instance(path: String) -> Node3D:
-	var packed := load(path) as PackedScene
+	var packed := _scene(path)
 	if packed == null:
 		return null
 	return packed.instantiate() as Node3D

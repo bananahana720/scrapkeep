@@ -108,6 +108,7 @@ export function parseShardSpec(shard) {
 }
 
 export const FFMPEG_TESTS = Object.freeze([
+  "scripts/batch-look.test.mjs",
   "scripts/audio-gate.test.mjs",
   "scripts/brief-check.test.mjs",
   "scripts/gate/sound-receipts.test.mjs",

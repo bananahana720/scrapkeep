@@ -72,6 +72,7 @@ const LAND_LOOK_S: Array[float] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
 static var _flood_view := Callable()
 # Makes what bakes and shows the timber. Without it the trestle can be run into and is not drawn.
 static var _timber_view := Callable()
+static var _last_plan := {}
 
 var model: TroughRide
 var trough: Trough
@@ -114,6 +115,7 @@ class Span extends Node3D:
 
 
 static func reset_for_tests() -> void:
+	_last_plan = {}
 	_flood_view = Callable()
 	_timber_view = Callable()
 
@@ -132,15 +134,11 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 	transform = Transform3D.IDENTITY
 	_ctx = ctx_ref
 	_ground = Callable(_ctx.terrain, "height")
-	trough = Trough.from_row(row)
-	trough.seat_mouth(_ground)
-	trough.seat_ground_line(_ground)
-	model = TroughRide.new(trough)
 	if _timber_view.is_valid():
 		_timber = _timber_view.call()
-	var bents := _bents()
-	_spring_leaks(bents)
-	var bake := _bake.bind(trough, _wreck_frames(), bents, _hoops(), _walks(), _timber, _edge_drop(), _baked)
+	var plan := _plan(row)
+	model = TroughRide.new(trough)
+	var bake := _bake.bind(trough, plan["frames"], plan["bents"], plan["hoops"], plan["walks"], _timber, plan["edge_drop"], _baked)
 	# The bake makes meshes. Without a screen the engine cannot do that beside the main thread (AppShell.headless).
 	if threaded and AppShell.headless():
 		_bake_due = bake
@@ -149,6 +147,24 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 	else:
 		bake.call()
 		_attach()
+
+
+# Where the trough and its legs stand on this ground. A try after a death asks for the same again, so the last answer is
+# kept: every course of this row shares it, reads it and never changes it.
+func _plan(row: Dictionary) -> Dictionary:
+	@warning_ignore("unsafe_method_access")
+	var of := [_ctx.terrain.get_instance_id(), _ctx.terrain.stage if "stage" in _ctx.terrain else 0, _timber != null, row]
+	if _last_plan.is_empty() or _last_plan["of"] != of:
+		trough = Trough.from_row(row)
+		trough.seat_mouth(_ground)
+		trough.seat_ground_line(_ground)
+		var bents := _bents()
+		_spring_leaks(bents)
+		_last_plan = {"of": of, "trough": trough, "bents": bents, "frames": _wreck_frames(), "hoops": _hoops(), "walks": _walks(),
+			"edge_drop": _edge_drop()}
+	trough = _last_plan["trough"]
+	trough.forget_rider()
+	return _last_plan
 
 
 func _exit_tree() -> void:

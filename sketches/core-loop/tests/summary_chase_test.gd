@@ -81,7 +81,11 @@ func _reading() -> void:
 	_t.eq("a stamped rung moves the plate on", ChasePlate.reading(profile, 1, none)["next"], "first_warden")
 	var said := ChasePlate.said(ChasePlate.reading(profile, 1, two))
 	_t.eq("the plate as words", said, "Warden Breaker. Break a Warden's core in the Spillway. A new look. Spillway secrets 2 of %d." % Secrets.WORLD_CODEX[1].size())
-	var later := ChasePlate.reading(profile, 2, none)
+	@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration")
+	_t.eq("the Dig's secrets are counted too", ChasePlate.reading(profile, 2, func(id): return id == "pit_adit_valve_cache")["secrets"],
+		{"world": 2, "name": "The Dig", "found": 1, "total": 8})
+	@warning_ignore_restore("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration")
+	var later := ChasePlate.reading(profile, 3, none)
 	_t.check("a world with no secret rows shows the rung alone", (later["secrets"] as Dictionary).is_empty() and ChasePlate.shows(later), str(later))
 	var full := _fresh()
 	for id in ShiftBoard.ids():
@@ -93,7 +97,7 @@ func _reading() -> void:
 	var done := ChasePlate.reading(full, 1, two, true)
 	_t.check("a full board leaves the secrets", done["next"] == "" and ChasePlate.shows(done)
 		and ChasePlate.said(done) == "Spillway secrets 2 of %d." % Secrets.WORLD_CODEX[1].size(), ChasePlate.said(done))
-	_t.check("a full board in a world with no secrets shows nothing", not ChasePlate.shows(ChasePlate.reading(full, 2, none, true)))
+	_t.check("a full board in a world with no secrets shows nothing", not ChasePlate.shows(ChasePlate.reading(full, 3, none, true)))
 	var plate := ChasePlate.new(ChasePlate.reading(profile, 1, two))
 	var kicker := plate.find_child("TryNext", true, false) as Label
 	_t.check("the rung is offered as the next thing to try", kicker != null and kicker.text == "Try next"

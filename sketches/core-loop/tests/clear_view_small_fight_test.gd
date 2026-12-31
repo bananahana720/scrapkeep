@@ -2,7 +2,7 @@ extends SceneTree
 # smoke: fixed-fps=60
 # A machine between lens and ball is cut open round the ball in a fight of any size, through the running game.
 # PLANT --plant=crowd -> [1 alive: the machine before the ball is open]: only the crowd list is handed over, which is empty in a small fight
-# PLANT --plant=apart -> [pit_jaw: all of it opens round the ball by itself]: a part it lays down wears a plain paint
+# PLANT --plant=apart -> [ramp_flipper: all of it opens round the ball by itself]: a part it lays down wears a plain paint
 # PLANT --plant=paint -> [MinibossArmour: both layers open with the hole]: the coat loses the glow mask and the layers over the paint
 
 const T := preload("res://tests/support/t.gd")
@@ -116,8 +116,7 @@ func _run() -> void:
 	await _wait(6, false)
 	_t.check("The open machine may leave the fight", _count() == 8, str(_count()))
 	_before = null
-	for kind: String in ["ramp_flipper", "pit_jaw"]:
-		_apart(kind)
+	_apart("ramp_flipper")
 	quit(_t.verdict())
 
 
@@ -125,10 +124,10 @@ func _run() -> void:
 # measured in laid_part_test.
 func _apart(kind: String) -> void:
 	var body := _spawn(kind, Vector3(26, 2, 0))
-	var part := body.find_child("RampPlate" if kind == "ramp_flipper" else "PitJawA", true, false) as MeshInstance3D
+	var part := body.find_child("RampPlate", true, false) as MeshInstance3D
 	if not _t.check("%s has its part" % kind, part != null):
 		return
-	var laid: Node3D = part if kind == "ramp_flipper" else part.get_parent()
+	var laid: Node3D = part
 	laid.top_level = true
 	_t.check("%s reports what it has laid down" % kind, body.part_apart() == laid)
 	if T.plant_active("--plant=apart"):

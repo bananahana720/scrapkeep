@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=240s
 # guards: src/ui/hud.gd _step_cards
 
 const Game := preload("res://src/game.gd")
@@ -6,6 +7,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
+const RadioDial := preload("res://src/ui/radio_dial.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const T := preload("res://tests/support/t.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
@@ -323,10 +325,15 @@ func _check_plate() -> void:
 	# A part found earlier may still wait for its card. It would take the slot too, so it is shown first.
 	var found := func() -> Array:
 		return (_busy().waiting() + [_busy().showing()]).filter(func(key) -> bool: return String(key).begins_with("find:"))
-	for i in 1800:
-		if found.call().is_empty():
-			break
+	# The rest between two of them is wound on: each only has to come up and go again.
+	var screen: ScreenBusy = _busy()
+	var clock: Node = _game
+	var left := 40.0
+	while left > 0.0 and not found.call().is_empty():
+		if screen.showing() == "":
+			screen.step(ScreenBusy.GIFT_REST_S)
 		await process_frame
+		left -= clock.get_process_delta_time()
 	_t.check("no part found earlier still waits for its card", found.call().is_empty(), str(found.call()))
 	var ball: Rect2 = hud.ball_rect()
 	_t.check("a plate over the ball is in the way, and one clear of it is not",
@@ -339,8 +346,11 @@ func _check_plate() -> void:
 	for id in hud.edge_markers.held_ids():
 		hud.edge_markers.note_incoming(id, 0.0, Vector3.INF)
 	hud.clear_toasts()
-	# A crew line or a part's name still due would take the slot the covered plate gives up, and the plate would wait for it.
+	# A crew line, a part's name or the radio card still due would take the slot the covered plate gives up, and the plate would wait for it.
 	hud.part_name.clear()
+	if _game.radio_deck != null:
+		var dial: RadioDial = _game.radio_deck.dial
+		dial.drop()
 	var bubble = _game.get_node("Workshop").bubble
 	bubble.stand_down()
 	bubble.set_process(false)

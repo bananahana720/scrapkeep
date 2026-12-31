@@ -9,8 +9,7 @@ extends SceneTree
 # look for an edge. In a park over open sky a machine takes it only on firm ground, away from every edge, and is asked
 # again when it comes into another square. Here: who takes it, that no firm square has sky close by, and that a crowd
 # which walks at a ball across gaps in the deck, on the native and on the GDScript stepper, goes over no side from it.
-# Open (also without the shared step): a machine on its own step takes a deck's cliff side, lower than the deck but over
-# the sky line, for carried ground (_short_of_sky), slides down it and is rung out. So "nobody is lost" is a known failure.
+# A deck's cliff side is no ground to walk on either (enemy.gd _is_cliff_side).
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -285,8 +284,8 @@ func _a_crowd_walks(places: Array[Vector2], native: bool) -> void:
 		"%.1f m on average, %d took the shared step, %d left it" % [walked, shared.size(), left.size()])
 	_t.check("%s: none keeps the shared step off firm ground" % name, stale.is_empty(), "%d, at %s" % [stale.size(), stale.values().slice(0, 3)])
 	_t.check("%s: none goes over the side from the shared step" % name, over.is_empty(), "%d, at %s" % [over.size(), over.values().slice(0, 3)])
-	_t.known_failure("%s: none ever goes below the sky line" % name, lowest >= _sky, "lowest %.1f, sky %.1f" % [lowest, _sky])
-	_t.known_failure("%s: none is lost" % name, alive == CROWD and rung.is_empty(), "%d of %d, rung out %s" % [alive, CROWD, rung.slice(0, 3)])
+	_t.check("%s: none ever goes below the sky line" % name, lowest >= _sky, "lowest %.1f, sky %.1f" % [lowest, _sky])
+	_t.check("%s: none is lost" % name, alive == CROWD and rung.is_empty(), "%d of %d, rung out %s" % [alive, CROWD, rung.slice(0, 3)])
 	_game.events.enemy_ringed_out.disconnect(note)
 	soa.native_disabled = false
 	_clear()

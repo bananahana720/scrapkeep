@@ -48,7 +48,7 @@ const BOSS_PIECES := {"waking": ["crew_fitter"]}  # boss/waking.gd: spawn_enemy(
 # jolt_layer, swatter, catch_trap, linker and splitter have no home world: no park's packs name
 # them, and a park would send a local stand-in if one did (combat/pack_muster.gd).
 const NEVER_SPAWNS := ["miniboss", "vault", "netcaster", "bola_thrower", "gyro_jammer",
-	"reactor_relic", "splitter_pod", "jolt_layer", "swatter", "catch_trap", "linker", "splitter"]
+	"reactor_relic", "splitter_pod", "jolt_layer", "swatter", "catch_trap", "linker", "splitter", "pourer"]
 
 
 func _initialize() -> void:

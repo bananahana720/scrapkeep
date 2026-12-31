@@ -1,6 +1,6 @@
 # PLANT --plant=beside_loud -> [warn_jaw beside the ball stays 1 dB under the hard blow]
 # PLANT --plant=beside_quiet -> [warn_disc beside the ball is no more than 12 dB under the hard blow]
-# smoke: timeout=600s
+# smoke: timeout=350s
 extends "res://tests/warning_under_blow_test.gd"
 
 # The rule of warning_under_blow_test.gd for the machines that warn with a sound of their own: the call's time to the hit,

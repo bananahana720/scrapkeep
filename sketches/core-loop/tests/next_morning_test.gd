@@ -207,8 +207,8 @@ func _after_the_card(profile) -> void:
 	var slip = _morning.slip
 	var words := MossMornings.line(LastDay.last_hit(profile))
 	var rows: Array = MorningCard.ledger_rows(slip.said)
-	_t.check("M12 the slip says why, what went and what stayed", slip.said.get("line") == words and rows[0] == ["Gone", "cogs", "555 cogs"] and rows[-1][0] == "Kept", str(slip.said))
-	var _apart: bool = _t.check("M12 every number has its word beside it, parts and panels apart", rows.size() == 4 and String(rows[1][2]).ends_with(" parts") and String(rows[2][2]) == "%d panels" % slip.said["panels"]
+	_t.check("M12 the slip says why, what went and what stayed", slip.said.get("line") == words and rows[0] == ["Gone", "cogs", "555 cogs"] and rows[-2][0] == "Kept" and rows[-1][0] == "Trail", str(slip.said))
+	var _apart: bool = _t.check("M12 every number has its word beside it, parts and panels apart", rows.size() == 5 and String(rows[1][2]).ends_with(" parts") and String(rows[2][2]) == "%d panels" % slip.said["panels"]
 		and slip.said["panels"] >= 3, str(rows))
 	var _one: bool = _t.eq("M12 one of a thing has the word for one", MorningCard.counted("panels", 1), "1 panel")
 	var stood := 0.0

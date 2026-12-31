@@ -90,6 +90,10 @@ const SKIRT_S := Vector2(0.6, 4.0)
 const SQUARE_ON := 0.95
 # How far before its own edge a machine that walks stops at open sky.
 const EDGE_KEEP_M := 1.5
+# A deck's side reaches the sky within this.
+const CLIFF_SIDE_M := 3.0
+# It steps down onto a bridge from as high as this.
+const LEDGE_DOWN_M := 12.0
 # CELL_SIZE of horde_soa.gd, which tells a machine when it comes into another square.
 const FIRM_SQUARE_M := 8.0
 const PLAYER_BAIT_WINDOW := 4.0
@@ -1563,7 +1567,7 @@ func off_shift_facts() -> Dictionary:
 # "harpoon") or any node of the model.
 func shed_part(part_name: String, direction := Vector3.ZERO) -> bool:
 	if is_instance_valid(machine):
-		return _shed_machine_part(part_name, direction)
+		return shed_machine_parts([part_name], direction)
 	if not is_instance_valid(_clips) or not _clips.has_method("part_named"):
 		return false
 	var part: Node3D = _clips.part_named(part_name)
@@ -1576,13 +1580,13 @@ func shed_part(part_name: String, direction := Vector3.ZERO) -> bool:
 	return true
 
 
-func _shed_machine_part(part_name: String, direction: Vector3) -> bool:
+# Several parts of a crew machine at once, each on its own way. `speed` is how fast what tore them off was going.
+func shed_machine_parts(part_names: Array, direction := Vector3.ZERO, speed := 0.0) -> bool:
+	var loose := []
 	for row in machine.parts():
-		if row.name == part_name:
-			var loose: Node3D = machine.take_off(part_name)
-			return loose != null and EnemyMotion.fling_parts([{"node": loose, "weight": row.weight, "rolls": row.rolls}],
-				get_parent(), _shed_way(direction), _shed_floor()) != null
-	return false
+		if row.name in part_names:
+			loose.append({"node": machine.take_off(row.name), "weight": row.weight, "rolls": row.rolls})
+	return EnemyMotion.fling_parts(loose, get_parent(), _shed_way(direction), _shed_floor(), speed) != null
 
 
 func _shed_way(direction: Vector3) -> Vector3:
@@ -2446,7 +2450,8 @@ func _move_distant(delta: float, horizontal: Vector3) -> void:
 	pos.x += next_velocity.x * delta
 	pos.z += next_velocity.z * delta
 	var floor_y: float = _ground_below(pos) + half_height if terrain != null else pos.y
-	if floor_y < _sky_line:
+	# Under a bridge's ends the deck's side is far below, yet over the sky line.
+	if _sky_line > -INF and floor_y < pos.y - 0.05:
 		floor_y = maxf(floor_y, _bridge_under(pos) + half_height)
 	if next_velocity.y > 0.0 or pos.y > floor_y + 0.05:
 		next_velocity.y -= GRAVITY * delta
@@ -2510,14 +2515,28 @@ func _short_of_sky(way: Vector3, delta: float) -> Vector3:
 # Whether a deck or a bridge lies there. A bridge may climb as steeply as a machine can walk, 45 degrees.
 func _carried_at(off: Vector3, climb: float) -> bool:
 	var at := global_position + off
-	return terrain.height(at.x, at.z) >= _sky_line or _bridge_under(at, climb) > -INF
+	return (_land_height(at) >= _sky_line and not _is_cliff_side(at, off, climb)) or _bridge_under(at, climb) > -INF
+
+
+# A deck's side falls to the sky over a metre or two, and the upper part of it lies over the sky line. Whoever steps on it
+# slides off the park. A ledge with deck below it is none, nor is one with a bridge.
+func _is_cliff_side(at: Vector3, off: Vector3, climb: float) -> bool:
+	if _land_height(at) > global_position.y - half_height - climb:
+		return false
+	var past := off + off.normalized() * CLIFF_SIDE_M
+	var there := global_position + past
+	return _land_height(there) < _sky_line and _bridge_under(there, climb, LEDGE_DOWN_M) == -INF
+
+
+func _land_height(at: Vector3) -> float:
+	return terrain.height(at.x, at.z)
 
 
 # The height of something solid close under its feet at that place, or up to `climb` over them, or -INF.
-func _bridge_under(at: Vector3, climb := 0.0) -> float:
+func _bridge_under(at: Vector3, climb := 0.0, down := RING_OUT_DROP * 0.5) -> float:
 	if not is_inside_tree():
 		return -INF
-	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * climb, at + Vector3.DOWN * (half_height + RING_OUT_DROP * 0.5), 1)
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * climb, at + Vector3.DOWN * (half_height + down), 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	return (hit["position"] as Vector3).y if not hit.is_empty() else -INF
 

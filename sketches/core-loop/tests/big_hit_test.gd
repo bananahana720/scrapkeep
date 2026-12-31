@@ -10,6 +10,8 @@ extends SceneTree
 # looks apart from a pack hit.
 # PLANT --plant-raw-shove -> [rogue sweep keeps 90% speed]
 # PLANT --plant-no-gap -> [90 Hz: a second big hit inside 0.8 s is refused]
+# PLANT --plant-stone-asks-nobody -> [the great ball on its round: a refused blow costs nothing and throws nobody]
+# PLANT --plant-stone-stops -> [the great ball on its round keeps 90% of a ball's speed]
 # PLANT --plant-own-scale -> [no fight passes its own scale]
 # PLANT --plant-waking-shove -> [the Waking's blow keeps 90% of 24 m/s and turns at most 25 degrees]
 
@@ -32,6 +34,10 @@ const CaissonRig := preload("res://src/combat/caisson_rig.gd")
 const WardenDam := preload("res://src/combat/warden_dam.gd")
 const WardenFlume := preload("res://src/combat/warden_flume.gd")
 const WardenMind := preload("res://src/combat/warden_mind.gd")
+const Flow := preload("res://src/core/flow.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const GreatRound := preload("res://src/world/great_round.gd")
+const GreatBout := preload("res://src/world/great_bout.gd")
 const T := preload("res://tests/support/t.gd")
 
 const SPEEDS := [8.0, 14.0, 24.0]
@@ -47,9 +53,11 @@ const BOSS_SCALES := {"brindle": 1.5, "waking": 1.6, "mind": 1.6}
 # How this test drives each machine that pushes with a marked blow, and the ones
 # whose blows are damage alone. A machine in neither fails the test.
 const FIRED := ["boss/boss.gd", "boss/waking.gd", "combat/caisson_rig.gd", "combat/miniboss.gd", "combat/pit_ore_fall.gd", "combat/rogue.gd", "combat/warden.gd",
-	"combat/warden_dam.gd", "combat/warden_flume.gd", "combat/warden_mind.gd"]
-# The great ball is solid and as big as a house: what moves the ball there is running into it (great_ball_test, great_bout_test).
-const DAMAGE_ONLY := ["boss/mind.gd", "combat/warden_islands.gd", "presentation/great_boss.gd", "world/great_round.gd"]
+	"combat/warden_dam.gd", "combat/warden_flume.gd", "combat/warden_mind.gd", "presentation/great_boss.gd", "world/great_round.gd"]
+const DAMAGE_ONLY := ["boss/mind.gd", "combat/warden_islands.gd"]
+# The great ball throws whoever is in front of it aside, so it turns them. What they rolled along their own way stays all the same.
+const STONE_SPEEDS := [8.0, 14.0, 24.0, 34.0]
+const STONE_STAGE := 8
 # Out in his charge's reach and still on the flat floor, where no slope takes speed.
 const CHARGE_SPOT_R := 36.0
 const PUSHES := ["crowd_control(", "set_velocity", "apply_central", "add_external_accel", "shove_ball("]
@@ -74,6 +82,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# The other machines take minutes, and these faults are the stone's alone.
+	if T.plant_active("--plant-stone-stops") or T.plant_active("--plant-stone-asks-nobody"):
+		await _check_great_ball()
+		var grown: Node = _game
+		grown.free()
+		quit(_t.verdict())
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -84,13 +99,16 @@ func _run() -> void:
 	_game.player.source = source
 	_game.flow.force_warden = false
 	Harness.start_run(_game)
-	_game.flow.enter_stage(1, Vector3.ZERO, false)
+	var flow: Flow = _game.flow
+	flow.enter_stage(1, Vector3.ZERO, false)
 	for i in 180:
 		await physics_frame
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
-	_game.run.set_max_hp(100000.0)
+	var run: RunState = _game.run
+	run.set_max_hp(100000.0)
 	_game.run.hp = 100000.0
-	_game.events.player_blow.connect(func(blow: Dictionary):
+	var events: GameEvents = _game.events
+	var _e1 := events.player_blow.connect(func(blow: Dictionary) -> void:
 		_landed += 1
 		_sources.append(blow["source"]))
 	_spot = _game.player.ball_position()
@@ -111,6 +129,9 @@ func _run() -> void:
 	await _check_brindle()
 	await _check_waking()
 	_check_a_warden_of_his_own()
+	var old: Node = _game
+	old.free()
+	await _check_great_ball()
 	_game.free()
 	quit(_t.verdict())
 
@@ -299,7 +320,7 @@ func _check_warden_pulse() -> void:
 	warden.spec = warden.spec.merged({"park_landmark": false}, true)
 	warden.collision_layer = 0
 	warden.collision_mask = 0
-	for speed in SPEEDS:
+	for speed: float in SPEEDS:
 		_clear_strays()
 		warden.set_physics_process(true)
 		_game.run.advance(1.0)
@@ -507,6 +528,103 @@ func _check_waking() -> void:
 			after.length() >= KEPT * speed and turned <= TURN_MAX_DEG, "%.1f m/s, %.1f degrees" % [after.length(), turned])
 
 
+# The great ball on its round and in its fight, each in the real run, with a ball put in front of it a moment before they touch.
+func _check_great_ball() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "beyond"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	Harness.start_run(_game)
+	var flow: Flow = _game.flow
+	flow.enter_stage(STONE_STAGE, Vector3.ZERO, false)
+	var run: RunState = _game.run
+	run.set_max_hp(100000.0)
+	var events: GameEvents = _game.events
+	var _e2 := events.player_blow.connect(func(blow: Dictionary) -> void: _sources.append(blow["source"]))
+	var player: PlayerBall = _game.player
+	player.set_frozen(false)
+	var round_stone: GreatRound = _game.world.great_ball
+	round_stone.go()
+	for i in 120:
+		await physics_frame
+	await _check_stone("the great ball on its round", round_stone, func() -> Vector3: return round_stone.global_basis * round_stone.now.way)
+	if T.plant_active("--plant-stone-stops") or T.plant_active("--plant-stone-asks-nobody"):
+		return
+	flow.enter_boss(Vector3(0, 0, 20))
+	var bout: GreatBout = _game.ctx.boss.fight.bout
+	for i in 30:
+		await physics_frame
+	await _check_stone("the great ball in its fight", bout, func() -> Vector3: return bout.global_basis * bout.way())
+
+
+func _check_stone(name: String, stone: Node3D, way: Callable) -> void:
+	if T.plant_active("--plant-stone-asks-nobody"):
+		stone.set("lands", func() -> bool:
+			var blown: RunState = _game.run
+			var _r1 := blown.big_hit("great_ball")
+			return true)
+	if T.plant_active("--plant-stone-stops"):
+		var struck: Signal = stone.get("pushed")
+		var player: PlayerBall = _game.player
+		var _e3 := struck.connect(func(_v: Vector3) -> void: player.set_velocity_now(Vector3.UP * 15.0, "great_ball"))
+	var misses := 0
+	var worst_kept := INF
+	var worst_own := INF
+	var refused := 0.0
+	var paid := 0
+	for speed in STONE_SPEEDS:
+		for side in SIDES:
+			var dir := Vector3.RIGHT.rotated(Vector3.UP, TAU * side / SIDES)
+			var row := await _meet_stone(stone, way, dir * speed, false)
+			misses += 0 if row.hit else 1
+			worst_kept = minf(worst_kept, _flat(row.after).length() / speed)
+			# Whoever runs into it cannot keep their line.
+			if dir.dot(way.call()) > -0.1:
+				var after: Vector3 = row.after
+				worst_own = minf(worst_own, after.dot(dir) / speed)
+			row = await _meet_stone(stone, way, dir * speed, true)
+			paid += 1 if row.hit else 0
+			refused = maxf(refused, row.after.y)
+	_t.eq("%s lands every time" % name, misses, 0)
+	_t.check("%s keeps 90%% of a ball's speed" % name, worst_kept >= KEPT, "worst %.2f of it" % worst_kept)
+	_t.check("%s leaves a ball its speed along its own way" % name, worst_own >= KEPT, "worst %.2f of it" % worst_own)
+	_t.check("%s: a refused blow costs nothing and throws nobody" % name, paid == 0 and refused < 5.0, "%d paid, %.1f m/s up" % [paid, refused])
+
+
+# In front of its middle and just near enough for a blow, not yet touching. With `refused` another big hit has just landed.
+func _meet_stone(stone: Node3D, way: Callable, velocity: Vector3, refused: bool) -> Dictionary:
+	Harness.put_ball(_game, _body_at(stone) + Vector3.UP * 200.0)
+	_game.run.advance(1.0)
+	_game.run.hp = 100000.0
+	# On its round it is hit where it is fastest, so that nobody outruns it. A second is longer than its rest after a blow.
+	if "path" in stone:
+		var round_stone: GreatRound = stone
+		var speeds := Array(round_stone.path.speeds)
+		round_stone.clock = round_stone.path.times[speeds.find(speeds.max())] - 1.2
+	else:
+		var bout: GreatBout = stone
+		bout.begin(GreatBout.GROOVE)
+	for i in 90:
+		var player: PlayerBall = _game.player
+		player.reset_to(_body_at(stone) + Vector3.UP * 200.0, Vector3.ZERO)
+		await physics_frame
+	if refused:
+		var run: RunState = _game.run
+		var _claimed := run.claim_big_hit()
+	_sources.clear()
+	Harness.put_ball(_game, _body_at(stone) + way.call() * 9.6 + Vector3.UP * 0.5, velocity)
+	for i in MEASURE_TICKS:
+		await physics_frame
+	return {"hit": _sources.has("great_ball"), "after": _game.player.state.velocity}
+
+
+func _body_at(stone: Node3D) -> Vector3:
+	var body: Node3D = stone.call("body")
+	return body.global_position
+
+
 func _spawn(kind: String) -> Node3D:
 	var enemy: Node3D = _game.ctx.spawner.spawn_enemy(kind, _spot + Vector3(60.0, 2.0, 60.0))
 	enemy.set_physics_process(false)
@@ -575,7 +693,7 @@ func _check_roster() -> void:
 
 func _check_gap() -> void:
 	for hz in [60, 90, 120]:
-		var run = _game.run
+		var run: RunState = _game.run
 		run.advance(1.0)
 		var first: bool = run.big_hit("test")
 		var waited := 0.0
@@ -588,16 +706,16 @@ func _check_gap() -> void:
 		run.advance(1.0 / hz)
 		var due: bool = run.big_hit("test")
 		_t.check("%d Hz: a second big hit inside 0.8 s is refused" % hz, first and not early, "first %s, early %s" % [first, early])
-		_t.check("%d Hz: the next one lands at 0.8 s" % hz, due)
+		var _r2 := _t.check("%d Hz: the next one lands at 0.8 s" % hz, due)
 
 
 func _check_refused_hit_does_not_push() -> void:
 	var rogue = _spawn("rogue_crane")
-	var row := {"name": "rogue sweep", "push": true, "fire": func(dir: Vector3):
+	var row := {"name": "rogue sweep", "push": true, "fire": func(dir: Vector3) -> void:
 		_game.run.claim_big_hit()
 		rogue.deal_big_hit(Rogue.strike_push("sweep", dir))}
 	var moved: Array = await _strike(row, Vector3.ZERO, Vector3.BACK)
-	_t.check("a refused hit costs nothing and pushes nothing", _landed == 0 and _flat(moved[1]).length() < 1.0,
+	var _r3 := _t.check("a refused hit costs nothing and pushes nothing", _landed == 0 and _flat(moved[1]).length() < 1.0,
 		"hits %d, speed %.1f" % [_landed, _flat(moved[1]).length()])
 
 
@@ -620,6 +738,6 @@ func _check_mending() -> void:
 	run.soften(5.0)
 	run.hp = run.max_hp
 	run.mend_piece()
-	_t.eq("it says where it came from; mending by itself, a softened blow and a whole ball say nothing", told, [Vector3(1.0, 2.0, 3.0)] as Array[Vector3])
+	var _r4 := _t.eq("it says where it came from; mending by itself, a softened blow and a whole ball say nothing", told, [Vector3(1.0, 2.0, 3.0)] as Array[Vector3])
 	run.mended.disconnect(hear)
-	_t.check("no Warden and no boss is not a big fight", not _game.flow.big_fight_on())
+	var _r5 := _t.check("no Warden and no boss is not a big fight", not _game.flow.big_fight_on())
