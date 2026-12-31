@@ -1,3 +1,4 @@
+# smoke: solo timeout=300s
 extends SceneTree
 # guards: src/core/moment_watch.gd _end_fight_lines step setup
 
@@ -8,6 +9,7 @@ const WhyCallout := preload("res://src/ui/why_callout.gd")
 const Director := preload("res://src/core/line_director.gd")
 const LineRows := preload("res://src/core/line_rows.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
 
 # The Waking's first words are heard at the start of its fight: after the ball stands on the floor, soon after, and over
 # no warning mark. Three fresh starts with nothing pressed, and one where the ball is thrown at the machine at once.
@@ -17,13 +19,15 @@ const T := preload("res://tests/support/t.gd")
 # Evidence limit: the arena is entered as a launch enters it, out of a stage already played. The attacking ball is put on
 # its way, not steered. Headless.
 
+# The starts are played here, the end of a phase and of the fight in the second file.
+const FILES := ["waking_first_words_test", "waking_last_words_test"]
 const WORLD := 2
 const WORDS := "waking.boss_beat.10"
 const SOON_S := 12.0
 const WAIT_S := 30.0
 const HELD_S := 6.0
 
-var _t := T.new("waking_first_words_test")
+var _t := T.new(Shares.suite(self))
 
 
 func _initialize() -> void:
@@ -31,11 +35,14 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	for start in 3:
-		await _start("start %d, nothing pressed" % (start + 1), false)
-	await _start("an attack at once", true)
-	await _next_phase()
-	await _fight_over()
+	if Shares.mine(self, FILES) == 0:
+		Shares.all_there(_t, FILES)
+		for start in 3:
+			await _start("start %d, nothing pressed" % (start + 1), false)
+		await _start("an attack at once", true)
+	else:
+		await _next_phase()
+		await _fight_over()
 	quit(_t.verdict())
 
 

@@ -2,6 +2,8 @@ extends SceneTree
 # smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")
+const Effects := preload("res://src/combat/effects.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Build := preload("res://src/build/build.gd")
@@ -45,6 +47,31 @@ func _initialize() -> void:
 func _sim(seconds: float) -> void:
 	for i in int(round(seconds * Engine.physics_ticks_per_second)):
 		await physics_frame
+
+
+# How many marks a blow from the side adds.
+func _blow(amount: float) -> int:
+	var fight: Node = _game.combat
+	var drawn: Effects = fight.get("effects")
+	drawn.clear()
+	var purse: RunState = _game.run
+	var ball: PlayerBall = _player
+	purse.damage(amount, "t", {"side": ball.ball_position() + Vector3(9.0, 0.0, 0.0)})
+	return drawn.live_mark_count()
+
+
+func _put(velocity: Vector3) -> void:
+	var ball: PlayerBall = _player
+	ball.reset_to(ball.ball_position(), velocity)
+
+
+# `--plant-always` keeps the shell shut at any speed, as it was before.
+func _roll(speed: float, seconds: float) -> void:
+	for i in int(round(seconds * Engine.physics_ticks_per_second)):
+		_put(Vector3(speed, 0.0, 0.0))
+		await physics_frame
+		if "--plant-always" in OS.get_cmdline_user_args():
+			_game.run.armour_share = Build.RIVETED_SHARE
 
 
 func _ratio() -> float:
@@ -110,19 +137,34 @@ func _run() -> void:
 		and run.max_hp == before["max_hp"] and moved.is_empty() and _cues.is_empty(),
 		"mass %.0f, hp %.0f, max hp %.0f, moved %s, cues %s" % [run.mass, run.hp, run.max_hp, moved, _cues])
 	var hp_before: float = run.hp
+	await _roll(0.0, 1.0)
+	var _slow := _t.check("held but slow: armour takes the usual half", is_equal_approx(run.armour_share, DamageRule.ARMOUR_SHARE), "share %.2f" % run.armour_share)
+	var _dark := _t.eq("a slow blow shows no plate", _blow(12.0), 0)
+	run.hp = hp_before
+	await _roll(30.0, 0.1)
+	var _quiet := _t.eq("a harm that goes on shows none either", _blow(1.0), 0)
+	var _plate := _t.eq("a fast blow shows one plate of three bands and nothing else", _blow(12.0), Effects.PLATE_BANDS.size())
+	run.hp = hp_before
+	var purse: RunState = run
+	purse.grant_start_mass(before["mass"])
+	_t.check("held and fast: armour takes three quarters of a hit", is_equal_approx(run.armour_share, 0.75), "share %.2f" % run.armour_share)
 	run.damage(12.0 / ChallengeDials.blow_size(), "t")
-	_t.check("held: armour takes three quarters of a hit", is_equal_approx(run.armour_share, 0.75), "share %.2f" % run.armour_share)
 	_t.check("a 12 HP hit on 200 mass costs 22.5 scrap and 3 HP", is_equal_approx(run.mass, 177.5) and is_equal_approx(run.hp, hp_before - 3.0),
 		"mass %.1f, hp %.0f" % [run.mass, run.hp])
+	_put(Vector3.ZERO)
+	await _sim(0.15)
+	var _stopped := _t.check("a ram that stops the ball is still a fast blow", is_equal_approx(run.armour_share, 0.75), "share %.2f" % run.armour_share)
 	build.recompute()
 	build.recompute()
 	_t.check("it survives a recompute", is_equal_approx(run.armour_share, 0.75) and is_equal_approx(run.scrap_per_hp, 2.5) and is_equal_approx(_ratio(), 0.5625),
 		"cost %.2f, air x%.4f" % [run.scrap_per_hp, _ratio()])
+	await _roll(0.0, 0.6)
+	var _open := _t.check("then it opens again", is_equal_approx(run.armour_share, DamageRule.ARMOUR_SHARE), "share %.2f" % run.armour_share)
 	_t.check("a held shell is never offered again", Parts.hotwire_offer(true, run.parts, 1).is_empty(), "offer %s" % [Parts.hotwire_offer(true, run.parts, 1)])
 
 	# 3. The card says those numbers.
 	var line := String(Parts.def(SHELL).verb)
-	_t.check("the card's words are the fitted numbers", "75%" in line and "not 50%" in line and "25%" in line, "gate card line '%s'" % line)
+	_t.check("the card's words are the fitted numbers", "At speed" in line and "75%" in line and "not 50%" in line and "25%" in line, "gate card line '%s'" % line)
 
 	# 4. An inversion lifts the held shell and drops back to its resting factor.
 	_game.tuning.set_option("world_one_builds", "on")

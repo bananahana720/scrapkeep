@@ -41,12 +41,12 @@ function readLine(body) {
 }
 
 export function parsePlantDirectives(source) {
-  return String(source ?? "")
-    .split("\n")
-    .flatMap((raw, index) => {
-      const match = LINE.exec(raw.replace(/\r$/, ""));
-      return match ? [{ line: index + 1, ...readLine(match[1]) }] : [];
-    });
+  const text = String(source ?? "");
+  if (!text.includes("PLANT")) return [];
+  return text.split("\n").flatMap((raw, index) => {
+    const match = LINE.exec(raw.replace(/\r$/, ""));
+    return match ? [{ line: index + 1, ...readLine(match[1]) }] : [];
+  });
 }
 
 export const unreadPlant = ({ problem }) =>

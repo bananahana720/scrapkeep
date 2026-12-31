@@ -26,6 +26,8 @@ const Worlds := preload("res://src/core/worlds.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Streak := preload("res://src/presentation/streak.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const Thunder := preload("res://src/core/thunder.gd")
+const ChainTune := preload("res://src/presentation/chain_tune.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -49,6 +51,7 @@ const MusicArbiter := preload("res://src/presentation/music_arbiter.gd")
 const MelodyLease := preload("res://src/presentation/melody_lease.gd")
 const SfxBudget := preload("res://src/presentation/sfx_budget.gd")
 const MusicDsp := preload("res://src/presentation/music_dsp.gd")
+const HurtDull := preload("res://src/presentation/hurt_dull.gd")
 const CHIRP_COOLDOWN := 0.75
 const CHIRP_LOG_CAP := 256
 const LOG_CAP := 2048
@@ -307,6 +310,7 @@ var _voices := {}
 var _sfx_budget := SfxBudget.new()
 var _melody_lease := MelodyLease.new()
 var music_dsp := MusicDsp.new()
+var hurt_dull := HurtDull.new()
 # How far a tube shuts the ball in, 0 to 1 (tube_sound.gd).
 var closed_in := 0.0
 var _boss_arena_track := ""
@@ -597,6 +601,10 @@ static func _sound_ids() -> Array:
 				ids.append(SfxBank.grid_note_id(whip[0], midi))
 	for midi in [DUNK_STORED_MIDI, DUNK_SPENT_MIDI]:
 		ids.append(SfxBank.grid_note_id(DUNK_VOICE, midi))
+	for class_id: String in Harmony.CLASS_MOTIFS:
+		for midi in ChainTune.notes(class_id):
+			if not SfxBank.grid_note_id(ChainTune.SOLO, midi) in ids:
+				ids.append(SfxBank.grid_note_id(ChainTune.SOLO, midi))
 	for midi in DEATH_FALL:
 		ids.append(SfxBank.grid_note_id(DEATH_FALL_VOICE, midi))
 	return ids
@@ -728,6 +736,7 @@ func _notification(what: int) -> void:
 			WorkerThreadPool.wait_for_task_completion(task)
 		_ace_ahead.clear()
 		music_dsp.reset()
+		hurt_dull.stop()
 
 
 func bake_opening_now() -> void:
@@ -915,6 +924,7 @@ func _exit_tree() -> void:
 	_lanes.clear()
 	_sfx_budget.clear()
 	music_dsp.reset()
+	hurt_dull.stop()
 	_voice_db.clear()
 	_roomed.clear()
 	_ui = null
@@ -1014,6 +1024,12 @@ func _make_buses() -> void:
 		if bus == "SFX":
 			AudioServer.add_bus_effect(index, _compressor(MixRows.SFX_COMP))
 			AudioServer.add_bus_effect(index, _limiter(MixRows.SFX_CEILING_DB))
+	# Before its lanes: a bus can only send to an earlier one.
+	if AudioServer.get_bus_index(MixRows.OTHERS_BUS) < 0:
+		AudioServer.add_bus()
+		var others := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(others, MixRows.OTHERS_BUS)
+		AudioServer.set_bus_send(others, "SFX")
 	for lane in MixRows.LANES:
 		var lane_name: String = MixRows.LANES[lane]["bus"]
 		if AudioServer.get_bus_index(lane_name) >= 0:
@@ -1021,14 +1037,14 @@ func _make_buses() -> void:
 		AudioServer.add_bus()
 		var index := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(index, lane_name)
-		AudioServer.set_bus_send(index, "SFX")
+		AudioServer.set_bus_send(index, MixRows.LANES[lane].get("send", "SFX"))
 		if lane in LOWS_GIVEN_UP:
 			AudioServer.add_bus_effect(index, AudioEffectLowShelfFilter.new())
 	if AudioServer.get_bus_index(MixRows.REST_BUS) < 0:
 		AudioServer.add_bus()
 		var rest := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(rest, MixRows.REST_BUS)
-		AudioServer.set_bus_send(rest, "SFX")
+		AudioServer.set_bus_send(rest, MixRows.OTHERS_BUS)
 		for effect in [AudioEffectLowShelfFilter.new(), AudioEffectHighShelfFilter.new(), AudioEffectCompressor.new()]:
 			AudioServer.add_bus_effect(rest, effect)
 	var master := AudioServer.get_bus_index("Master")
@@ -1036,6 +1052,7 @@ func _make_buses() -> void:
 		AudioServer.add_bus_effect(master, _compressor(MixRows.MASTER_COMP))
 		AudioServer.add_bus_effect(master, _limiter(MixRows.MASTER_CEILING_DB))
 	music_dsp.setup()
+	hurt_dull.setup()
 	var music_bus := AudioServer.get_bus_index("Music")
 	if music_bus >= 0 and not _bus_has_limiter(music_bus):
 		AudioServer.add_bus_effect(music_bus, _limiter(MUSIC_LIMITER_CEILING_DB))
@@ -1199,12 +1216,23 @@ func _tend_mix(delta: float) -> void:
 	music_dsp.step(delta, _dsp_state())
 
 
+func tend_hurt(real_delta: float) -> void:
+	if MixRows.in_play(_flow_state) and not (is_inside_tree() and get_tree().paused):
+		hurt_dull.step(real_delta)
+	else:
+		hurt_dull.stop()
+
+
 var _low_health := false
 
 
-func _dsp_state() -> Dictionary:
+func _low_health_now() -> bool:
 	var max_hp := float(ctx.run.max_hp) if ctx != null and ctx.run != null and ctx.run.get("max_hp") != null else 0.0
-	_low_health = max_hp > 0.0 and MixRows.low_health_after(_low_health, float(ctx.run.hp) / max_hp)
+	return max_hp > 0.0 and MixRows.low_health_after(_low_health, float(ctx.run.hp) / max_hp)
+
+
+func _dsp_state() -> Dictionary:
+	_low_health = _low_health_now()
 	var tension := 0.0
 	if _launch_armed or _ult_armed:
 		tension = 1.0
@@ -1406,7 +1434,9 @@ var _deferred_landmark_approach := -1.0
 
 
 func _process(delta: float) -> void:
-	music_dsp.step_moments(delta / maxf(Engine.time_scale, 0.05))
+	var real_delta := delta / maxf(Engine.time_scale, 0.05)
+	music_dsp.step_moments(real_delta)
+	tend_hurt(real_delta)
 	clock += delta
 	if _deferred_landmark_approach >= 0.0:
 		var deferred_approach := _deferred_landmark_approach
@@ -1482,6 +1512,7 @@ func _process(delta: float) -> void:
 	_flush_flow()
 	if mid_poll:
 		_tend_kill_streak()
+		tend_ball_chain()
 	if slow_poll:
 		_warm_grid_key()
 	if not _notes.is_empty():
@@ -3059,10 +3090,9 @@ func _make_room(kind: String, sound: String) -> void:
 
 
 func _duck_voices_for_room(kind: String) -> void:
-	var blow_keeps := _room_keeps_blow()
 	for id in _voice_db:
 		var vrow: Array = _voice_db[id]
-		var room := 0.0 if blow_keeps and vrow[3] else _room_offset(vrow[0])
+		var room := _room_offset(vrow[0])
 		if room != 0.0 and not _roomed.has(id) and _voice_live(id):
 			_roomed[id] = vrow[1]
 			_voice_level(id, float(vrow[1]) + room)
@@ -3220,12 +3250,7 @@ func blow_hush_db() -> float:
 
 # How far a sound that starts now is turned down for the room another one holds.
 func start_room_of(kind: String, sound: String) -> float:
-	return 0.0 if _of_hard_blow(kind, sound) or _blow_answering and _room_keeps_blow() else _room_offset(sound, false)
-
-
-# Whether the room that is held now leaves a hard blow of the ball and its answer whole.
-func _room_keeps_blow() -> bool:
-	return MixRows.MAKE_ROOM.get(_room_for, {}).get("blow_keeps", false)
+	return 0.0 if _of_hard_blow(kind, sound) else _room_offset(sound, false)
 
 
 # Whether a sound that starts now is the body of a hard blow of the ball. The last blow of a Warden's fight is one at any
@@ -3812,6 +3837,7 @@ func _admit(kind: String, sound: String, pitch: float, part := {}, shot := false
 	_last_start[sound] = roundi(clock * 1000.0)
 	if _is_telegraph(kind, sound):
 		_warned_at = clock
+		_hush_answer()
 	return true
 
 
@@ -3847,7 +3873,7 @@ func _start(kind: String, sound: String, stream: AudioStream, volume: float, pit
 		live.append(id)
 		_sfx_budget.record(cls, id)
 		if not ui:
-			_voice_db[id] = [sound, volume, engine.clock, _blow_answering or _of_hard_blow(kind, sound)]
+			_voice_db[id] = [sound, volume, engine.clock]
 			if room != 0.0:
 				_roomed[id] = volume
 				_log_gain(kind, sound, "duck", engine.clock, room)
@@ -5381,6 +5407,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	scrap_streak.reset()
 	cog_streak.reset()
 	kill_streak.reset()
+	ball_chain = 0
+	_hush_answer()
 	reclaim_streak.reset()
 	_streak_landed_ms = kill_streak.last_ms
 	engine.set_fleet_ticks(0)
@@ -5443,7 +5471,6 @@ var _blow_from := Vector3.INF
 # What the last blow cost, negative once it was heard. The same number the picture uses.
 var _blow_cost := -1.0
 var _little_hurts: Array[float] = []
-var _hurt_kick_at := -100.0
 # When each source last hurt the ball, and when the harm that goes on was last heard.
 var _harm_at := {}
 var _harm_heard_at := -100.0
@@ -5502,9 +5529,12 @@ func _on_player_hit(amount: float, source: String) -> void:
 			elif not goes_on and not shed:
 				_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
 			return
-	if DamageRule.hurt(cost, _ordinary_hit(), ctx.run.took_last_health()) == DamageRule.Hurt.LOT:
+	var bad := DamageRule.hurt(cost, _ordinary_hit(), ctx.run.took_last_health()) == DamageRule.Hurt.LOT
+	# A harm that lasts is one hurt, not one with every tick.
+	if bad or not goes_on:
+		hurt_dull.start(bad, _low_health_now() and music_dsp.closes_when_low())
+	if bad:
 		_side_play("player_hit")
-		_kick_for_hurt()
 	elif goes_on:
 		_tell_harm()
 	else:
@@ -5528,15 +5558,6 @@ func _tell_harm() -> void:
 func _ordinary_hit() -> float:
 	var run = ctx.get("run")
 	return LandingBook.ordinary_hit(int(run.stage) if run != null else 1)
-
-
-# Being hurt a lot makes a wider hole in the music than a blow of the player's own, but blows in a row must not hold it open.
-func _kick_for_hurt() -> void:
-	var row: Dictionary = fight_mix().get("hurt_kick", {})
-	if row.is_empty() or clock - _hurt_kick_at < float(row["gap_s"]):
-		return
-	_hurt_kick_at = clock
-	music_dsp.kick(row)
 
 
 func _little_hurt_db() -> float:
@@ -6208,10 +6229,15 @@ func _on_kill(_kind: String, _at: Vector3, _value: int) -> void:
 		_end_miniboss()
 	if _kind == "vault":
 		play("enemy_killed", 2.0, 1.0, "SFX", VAULT_KILL_SOUND)
-	var rung: int = kill_streak.bump(SimClock.msec())
+	var now_ms := SimClock.msec()
+	var rung: int = kill_streak.bump(now_ms)
 	if not _admit_horde_event("enemy_killed", 1):
 		return
 	play("enemy_killed")
+	# One melody at a time: while the ball's tune runs, a kill does not climb its own ladder, nor land it afterwards.
+	if ball_sings():
+		_streak_landed_ms = now_ms
+		return
 	if rung >= STREAK_LAND_RUNG and _admit_horde_event("kill_warm", 1):
 		_warm_landing(rung)
 	if rung >= 1 and _live_sfx_voices() < 8:
@@ -6411,7 +6437,7 @@ func _tend_kill_streak() -> void:
 	if kill_streak.length == 0 or kill_streak.last_ms == _streak_landed_ms or kill_streak.live(SimClock.msec()):
 		return
 	_streak_landed_ms = kill_streak.last_ms
-	if kill_streak.rung >= STREAK_LAND_RUNG and sound_ready and engine.mode == MusicEngine.PLAY:
+	if not ball_sings() and kill_streak.rung >= STREAK_LAND_RUNG and sound_ready and engine.mode == MusicEngine.PLAY:
 		land_streak(kill_streak.rung)
 
 
@@ -6480,6 +6506,7 @@ func _on_died() -> void:
 	_cadence_prev.clear()
 	_sync_rail_ids()
 	_stop_hum()
+	hurt_dull.stop()
 	play("player_died")
 	_flow_queue.append(["dead"])
 
@@ -6823,6 +6850,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		return
 	if kind in ["stomp", "ram", "slam"]:
 		_ball_blow_at = clock
+		_chain_ball_hit()
 		if force >= MixRows.HARD_BLOW_FORCE:
 			_land_hard_blow()
 	_answer_armour(enemy, shot)
@@ -6839,7 +6867,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 			_pay_beat(enemy, kind)
 		return
 	var contact := kind in ["stomp", "ram", "slam"]
-	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0
+	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0 + (Thunder.gun_db() if shot else 0.0)
 	if contact and _in_fight():
 		db = MixRows.blow_db(force)
 	var sound := "" if contact or not _in_fight() else MixRows.LIGHT_HIT
@@ -6854,6 +6882,79 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if contact and _live_sfx_voices() < 6:
 		_grown_layers(db)
 	_pay_beat(enemy, kind)
+
+
+# How many hits of the ball follow each other.
+var ball_chain := 0
+var _ball_chain_at := -100.0
+
+
+func _pilot_tune() -> String:
+	return _motif if _motif != "" else Harmony.CLASS_MOTIFS[0]
+
+
+# The first hit of a chain says nothing more than it did. Each one after it is the next note of the pilot's tune.
+func _chain_ball_hit() -> void:
+	if not Thunder.on:
+		return
+	var gap := clock - _ball_chain_at
+	if gap < Thunder.CHAIN_GAP_S:
+		return
+	ball_chain = ball_chain + 1 if gap <= Thunder.CHAIN_S else 1
+	_ball_chain_at = clock
+	var midi := ChainTune.note(_pilot_tune(), ball_chain)
+	if midi >= 0:
+		var under := Thunder.TUNE_WARNED_DB if clock - _warned_at < Thunder.ANSWER_CLEAR_S else 0.0
+		@warning_ignore("return_value_discarded")
+		play("enemy_struck", Thunder.TUNE_DB + under, Harmony.ratio(live_key()), "SFX", SfxBank.grid_note_id(ChainTune.SOLO, midi))
+
+
+# The notes of the band's answer that may still be due.
+var _answer_ids: Array[String] = []
+var _answer_until := 0
+
+
+func answer_due() -> int:
+	return _answer_ids.size()
+
+
+func _hush_answer() -> void:
+	for id in _answer_ids:
+		engine.cancel_stinger(id)
+	_answer_ids.clear()
+
+
+# Whether the ball's own hits hold the melody now, or the band still answers them.
+func ball_sings() -> bool:
+	return Thunder.on and ((ball_chain > 0 and clock - _ball_chain_at <= Thunder.CHAIN_S) or (answer_due() > 0 and engine.clock < _answer_until))
+
+
+# When a long chain is over, the band plays what is left of the tune, on the beat. A warning just before leaves it out.
+func tend_ball_chain() -> void:
+	@warning_ignore("unsafe_method_access")
+	if answer_due() > 0 and not (Thunder.on and engine.mode == MusicEngine.PLAY and ctx.flow != null and ctx.flow.in_play()):
+		_hush_answer()
+	if ball_chain == 0 or clock - _ball_chain_at <= Thunder.CHAIN_S:
+		return
+	var links := ball_chain
+	ball_chain = 0
+	if not Thunder.on or links < Thunder.ANSWER_FROM or not sound_ready or engine.mode != MusicEngine.PLAY:
+		return
+	if clock - _warned_at < Thunder.ANSWER_CLEAR_S:
+		return
+	var start := next_grid(2)
+	_answer_ids.clear()
+	for cell: Array in ChainTune.answer(_pilot_tune(), links):
+		_answer_ids.append(SfxBank.grid_note_id(ChainTune.SOLO, int(cell[1])))
+		_answer_until = start + (int(cell[0]) + 1) * grid_unit(4)
+		_note_at("enemy_struck", ChainTune.SOLO, int(cell[1]), start + int(cell[0]) * grid_unit(4), Thunder.ANSWER_DB)
+
+
+# The ball broke a crowd: the lowest blow there is, then the small sounds step back for a moment.
+func crowd_broken() -> void:
+	@warning_ignore("return_value_discarded")
+	play("enemy_struck", float(Thunder.CROWD["bass_db"]), 1.0, "SFX", String(Thunder.CROWD["bass"]))
+	_make_room("enemy_killed", Thunder.HUSH)
 
 
 const GROWN_LAYERS := [[2, "grown_sub"], [3, "grown_crack"], [4, "grown_tail"], [4, "grown_rattle"]]
@@ -7276,7 +7377,7 @@ func _on_shot(weapon_id: String, _from: Vector3, _to: Vector3) -> void:
 	if _gun_in_rhythm():
 		_gun_shot(pitch)
 	else:
-		play("shot_fired", 0.0, pitch)
+		play("shot_fired", Thunder.gun_db(), pitch)
 
 
 var _gun_at := -100.0
@@ -7304,9 +7405,9 @@ func _gun_shot(pitch: float) -> void:
 		return
 	_gun_first_at = clock
 	if voice == "":
-		play("shot_fired", 0.0, pitch)
+		play("shot_fired", Thunder.gun_db(), pitch)
 	else:
-		play(voice, float(MixRows.GUN["first_db"]))
+		play(voice, float(MixRows.GUN["first_db"]) + Thunder.gun_db())
 
 
 # The shots after the first are heard as one click a beat, between two beats, for as long as they go on.
@@ -7321,7 +7422,7 @@ func tend_gun() -> void:
 		return
 	if clock - _hard_blow_at < float(MixRows.HARD_BLOW["gun_s"]) or clock - _gun_ready_at < float(beat) / Harmony.RATE * 0.5:
 		return
-	play("shot_fired", float(MixRows.GUN["stream_db"]), _gun_pitch)
+	play("shot_fired", float(MixRows.GUN["stream_db"]) + Thunder.gun_db(), _gun_pitch)
 
 
 func _on_offered(_offers: Array) -> void:

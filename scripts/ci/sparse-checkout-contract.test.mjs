@@ -161,9 +161,17 @@ const CONTRACTS = {
       "scripts/model-check.baseline.json",
       "scripts/lib/cli.mjs",
       "scripts/lib/fs-walk.mjs",
+      "scripts/motion-assets.test.mjs",
+      "scripts/motion-check.mjs",
+      "scripts/motion-known.json",
+      "scripts/motion-limits.json",
+      "scripts/lib/glb-motion.mjs",
+      "scripts/lib/motion-against.mjs",
+      "scripts/lib/motion-measure.mjs",
       "scripts/ci/check-budget.mjs",
       "sketches/core-loop/assets/registry.json",
       "sketches/core-loop/assets/models/park/props/dam/barrel.glb",
+      "sketches/core-loop/assets/cosmetics/any.glb",
       "sketches/core-loop/src/presentation/spillway_scenery.gd",
       "sketches/core-loop/src/presentation/dig_scenery.gd",
       "sketches/core-loop/src/world/enemy_camp_bodies.gd",
@@ -201,6 +209,16 @@ export function validateSparseCheckout(workflowText) {
 
 test("ci.yml sparse-checkout blocks satisfy lint, node-tests and model-check path contracts", () => {
   assert.deepEqual(validateSparseCheckout(workflow), []);
+});
+
+test("the test that needs every model runs in the job that has them, and only the job without them skips it", () => {
+  assert.match(
+    extractJobBlock(workflow, "model-check"),
+    /node --test scripts\/motion-assets\.test\.mjs/,
+  );
+  assert.doesNotMatch(extractJobBlock(workflow, "model-check"), /MODELS_IN_OTHER_JOB/);
+  assert.equal(workflow.split("MODELS_IN_OTHER_JOB").length, 2);
+  assert.match(extractJobBlock(workflow, "node-tests"), /MODELS_IN_OTHER_JOB: model-check/);
 });
 
 test("matchesSparseRules matches real git sparse-checkout check-rules --no-cone", (t) => {

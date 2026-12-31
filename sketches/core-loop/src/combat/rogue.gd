@@ -12,6 +12,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 
 const SCRAP := 30
 const WEIGHT := 5.0
@@ -181,11 +182,35 @@ var wind_lane := 0.0
 var wind_ring := 0.0
 
 static var _model_warned := {}
+static var _asked := {}
+# Kept once read: one that goes home comes back.
+static var _scripts: Dictionary[String, GDScript] = {}
 
 
 # The body for a kind: a row with a script of its own gets that one.
 static func make(rogue_kind: String) -> Node3D:
-	return load(String(ROWS[rogue_kind].get("script", "res://src/combat/rogue.gd"))).new()
+	var path := _script_path(rogue_kind)
+	if not _scripts.has(path):
+		var script := BackgroundLoads.take_claimed(_asked, path) as GDScript
+		_scripts[path] = script if script != null else load(path) as GDScript
+	return _scripts[path].new()
+
+
+# Reads what `make` needs while the ball rolls: read as the body appears, one picture waits for it.
+static func read_ahead(rogue_kind: String) -> void:
+	var path := _script_path(rogue_kind)
+	if not _scripts.has(path):
+		BackgroundLoads.claim(_asked, path)
+
+
+static func _reset() -> void:
+	BackgroundLoads.drop_claims(_asked)
+	_asked.clear()
+	_scripts.clear()
+
+
+static func _script_path(rogue_kind: String) -> String:
+	return String(ROWS[rogue_kind].get("script", "res://src/combat/rogue.gd"))
 
 
 # Which meeting of the run this is, the first or the second.

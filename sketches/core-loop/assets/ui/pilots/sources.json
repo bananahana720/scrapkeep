@@ -20,7 +20,7 @@
 	"line_splicer": {
 		"image": "cf9224f8da958a48d8c442e252e0127353ac1623b4f9fb81de6034c303c17d5d",
 		"models": {
-			"res://assets/models/pilot_patch_anim.glb": "5d6b047aec3dc961a5f100f512b44cbf5b74a5f7ac8935390f71502e133cd22f",
+			"res://assets/models/pilot_patch_anim.glb": "c84bdcf757e59a327d521946b4d6bf8e511801292df36ea21383e67fd28d88dc",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
@@ -37,7 +37,7 @@
 	"pylon_engineer": {
 		"image": "09db7ba69fdee4e432f6e24fa8bad83edca610e8fc245ee6d1b6230981346412",
 		"models": {
-			"res://assets/models/pilot_sable_anim.glb": "845362cc2cccef13ddd84891320a645eb0e350f95b13993548db911565215dae",
+			"res://assets/models/pilot_sable_anim.glb": "599b8df7148ca5a3b05cbfeadf84baa525d9b81b5af692f44ba242ba18ccaf9e",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
@@ -54,7 +54,7 @@
 	"remembered_cannon": {
 		"image": "dbeda400e992337d2014a505d6efb49c24fab1ad19d610ab5a25a583e1b79b06",
 		"models": {
-			"res://assets/models/pilot_cannon_anim.glb": "19d97941ebee0f835f4489f6e6629419d67c7a311ec17c79236b3a0d6da56ea7",
+			"res://assets/models/pilot_cannon_anim.glb": "889b0425e2832e169eae65a44f5116f4f934101ef2a5cd1e8ced9757ec13bf37",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
@@ -71,7 +71,7 @@
 	"runner_gunner": {
 		"image": "bf5d6702b47bfd19ed6c87a5a6578cbd689f6d03a3583ea0bb4d79aa42392c5f",
 		"models": {
-			"res://assets/models/pilot_rivet_anim.glb": "5546c71b0f162f5a352984204d1be45034491bfc1416fb72df6873f5e447e08b",
+			"res://assets/models/pilot_rivet_anim.glb": "2f4d66d0fdaaff6389dcf150232770ef5b251a1086f3d2b643dc9723b56ddd0b",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
@@ -89,7 +89,7 @@
 	"tally": {
 		"image": "70dcf09b7dffd3845008e9c141b6ef10df5f01592a1228d22b8edde95e861d51",
 		"models": {
-			"res://assets/models/pilot_tally_anim.glb": "562847d36872f23e63782c5cbbfe91dcff5a388cca2bc1f1c5cb46fc1e85fe0f",
+			"res://assets/models/pilot_tally_anim.glb": "43d29bb86c9389fad5b9365946c615bbc2d459de085b6393daf007dfc780f961",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
@@ -106,7 +106,7 @@
 	"tarn": {
 		"image": "d191b20e50355b0dc0a68509cfabf075b44a77b46c63254a05768a1351c1e2e1",
 		"models": {
-			"res://assets/models/pilot_tarn_anim.glb": "7514e4b06362d64c3d1c902c35cc72f8044d004d69840e4d07574df9c02e7cbf",
+			"res://assets/models/pilot_tarn_anim.glb": "e2e1f29836678a1bd39a3d5c8beee4d3a5282feea99b81b3356046716ad672ce",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",

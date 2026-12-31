@@ -25,6 +25,7 @@ const RUN_TELEMETRY_PATH := "res://src/dev/run_telemetry.gd"
 const RUN_MOMENTS_PATH := "res://src/core/run_moments.gd"
 const Profile := preload("res://src/core/profile.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const Thunder := preload("res://src/core/thunder.gd")
 const SaveFolder := preload("res://src/core/save_folder.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PROGRESS_PATH := "res://src/core/progress.gd"
@@ -635,7 +636,8 @@ func choose_save_folder() -> void:
 		_save_beside(SANDBOX_DIR)
 	elif tuning != null and tuning.sitting_earned():
 		_save_beside("user://sitting-earned")
-	else:
+	elif storage_dir == "user://":
+		# Whoever starts the game may have set a folder already: that one stays.
 		var odd := SaveFolder.odd_flag(AppShell.cli_args())
 		if odd != "":
 			print("SCRAPKEEP_SAVE %s because of %s. %s plays on the real save." % [SaveFolder.DIR, odd, SaveFolder.REAL])
@@ -654,6 +656,7 @@ func _save_beside(dir: String) -> void:
 func _read_dev_flags() -> void:
 	sandbox = sandbox or (_launch_flag(SANDBOX_FLAG) and ResourceLoader.exists(SANDBOX_PATH))
 	dev = dev or sandbox or _launch_flag("--dev")
+	Thunder.on = not _launch_flag(Thunder.FLAG)
 
 
 func _prepare_menu_core() -> void:
@@ -2545,21 +2548,7 @@ func _step_continue(stage: int) -> bool:
 	const AHEAD_MS := 1500
 	if _going_on:
 		launch_take.show_wait(WORDS, 1.0)
-		if InPieces.is_open():
-			# A piece that needs the driver would stand behind everything the last ones gave it to do.
-			if AppShell.headless() or _worker_line.answers() or no_progress.is_over([InPieces.done], _driver_busy()):
-				InPieces.step(FRAME_USEC)
-			return false
-		if first_draws != null and not _first_start:
-			if _looks == null:
-				_looks = ParkLooks.new()
-			var enough := _looks.enough(first_draws, presentation.has_lit_room())
-			cover_park(false)
-			sync_holds()
-			if not enough and not no_progress.is_over([_looks.how_far()], _driver_busy()):
-				return false
-		_end_going_on()
-		return true
+		return _step_going_on(FRAME_USEC)
 	_cover_shut = flow.state_name() == "title"
 	if not _cover_shut:
 		return true
@@ -2573,6 +2562,12 @@ func _step_continue(stage: int) -> bool:
 		launch_take.show_wait(WORDS, 1.0)
 		return false
 	screens.stop_walk_for_launch()
+	_go_on_covered(_enter_saved_run)
+	return false
+
+
+# Something lies over the picture. Behind it `enter` stands the ball in its park, a piece a picture.
+func _go_on_covered(enter: Callable) -> void:
 	_going_on = true
 	_looks = null
 	_rest_warm_up(not _first_start)
@@ -2582,9 +2577,57 @@ func _step_continue(stage: int) -> bool:
 	# Half a park under the cover would be drawn for nobody, at the price of a whole one.
 	cover_park(true)
 	InPieces.begin()
-	InPieces.then(func(): _enter_saved_run())
+	InPieces.then(enter)
 	sync_holds()
-	return false
+
+
+# True when the park stands and the driver has nothing left to make for it.
+func _step_going_on(frame_usec: int, quick_ms := 0) -> bool:
+	if InPieces.is_open():
+		# A piece that needs the driver would stand behind everything the last ones gave it to do.
+		if AppShell.headless() or _worker_line.answers() or no_progress.is_over([InPieces.done], _driver_busy()):
+			InPieces.step(frame_usec)
+		return false
+	if first_draws != null and not _first_start:
+		if _looks == null:
+			_looks = ParkLooks.new()
+			_looks.quick_ms = quick_ms
+		var enough := _looks.enough(first_draws, presentation.has_lit_room())
+		cover_park(false)
+		sync_holds()
+		if not enough and not no_progress.is_over([_looks.how_far()], _driver_busy()):
+			return false
+	_end_going_on()
+	return true
+
+
+# The spray of a crest has closed over the ball. The next park is entered behind it while the water moves on, and only
+# then the spray opens. False where nobody sees a picture: then the entry is a plain call.
+func cross_under_spray(enter: Callable) -> bool:
+	if AppShell.headless() or SimClock.ticks or test_mode or _going_on or InPieces.is_open() or first_draws != null:
+		return false
+	var course: Flow = flow
+	course.hold_spray(true)
+	no_progress.start()
+	_go_on_covered(enter)
+	var _hooked := get_tree().process_frame.connect(_step_crossing)
+	return true
+
+
+# A park is being entered or drawn for the first time behind the cover of a Continue or the spray of a crest.
+func enters_covered() -> bool:
+	return _going_on
+
+
+func _step_crossing() -> void:
+	const FRAME_USEC := 12000
+	const QUICK_MS := 400
+	if _going_on and not _step_going_on(FRAME_USEC, QUICK_MS):
+		return
+	get_tree().process_frame.disconnect(_step_crossing)
+	_rest_warm_up(false)
+	var course: Flow = flow
+	course.hold_spray(false)
 
 
 # Nothing gets done on this park any more. The entry builds the rest, and the other parks need not wait for it.
@@ -3137,6 +3180,11 @@ func _dev_key(key: int) -> bool:
 	if not dev:
 		return false
 	match key:
+		KEY_F2:
+			Thunder.on = not Thunder.on
+			@warning_ignore("unsafe_method_access")
+			hud.toast("the ball owns the thunder: %s" % ("on" if Thunder.on else "off"))
+			return true
 		KEY_F3:
 			toggle_interpolation()
 			return true
