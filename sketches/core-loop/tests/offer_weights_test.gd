@@ -127,8 +127,9 @@ func _nudge_drift(plain: Dictionary, nudged: Dictionary) -> void:
 			"worst %.3f: %s against %s" % [worst, _bucket_shares(b), _bucket_shares(a)])
 
 
-# The weighted kit share of one pilot and bot on SEEDS seeds; seed 0 reads _measure's own seeds.
-func _seed_shares(pilot: String, bot: String) -> Array:
+# The weighted share of one pilot's and bot's offers that `counts` says yes to, on SEEDS seeds; seed 0 reads _measure's
+# own seeds. Without `counts` it is the kit share.
+func _seed_shares(pilot: String, bot: String, counts := Callable()) -> Array:
 	var pi := _pilots.find(pilot)
 	var out: Array = []
 	for k in SEEDS:
@@ -147,7 +148,7 @@ func _seed_shares(pilot: String, bot: String) -> Array:
 					for id in picks:
 						offered[id] = offered.get(id, 0) + 1
 						slots += 1
-						kit += 1 if Parts.in_kit(pilot, id) else 0
+						kit += 1 if (counts.call(id) if counts.is_valid() else Parts.in_kit(pilot, id)) else 0
 					if not picks.is_empty():
 						held.append(_pick(bot, pilot, picks, pick_rng))
 		out.append(float(kit) / float(maxi(1, slots)))
@@ -296,18 +297,21 @@ func _tally_part(stats: Dictionary) -> void:
 			_t.check("alpha tally is offered %s" % TALLY_PART, seen > 0, "%d offers" % seen)
 		else:
 			_t.check("alpha %s is never offered %s" % [pilot, TALLY_PART], seen == 0, "%d offers" % seen)
-	var m := _merged(stats, "tally")
 	# 2026-10-15 SQ19b ruling S2: each class movement row brings its own CLASS_MOVEMENT_SHARE (at
 	# most MOVEMENT_SHARE in all). Tally holds two on this list, so its movement share sits at or
 	# above 1.5 of one row's share; a flat CLASS_MOVEMENT_SHARE measured 0.072 here.
 	var rows: Array = Parts.offer_pool("tally", ["common"]).filter(func(id): return String(Parts.row(id).get("class_id", "")) == "tally" \
 		and Parts.bucket_of(id) == "movement")
 	_t.eq("alpha tally holds two class movement rows", rows.size(), 2)
-	var moved := _bucket_share(m, "movement")
+	# Read over SEEDS seeds, not over the one draw of _measure: that one's 800 offers scatter by about 0.012 either way,
+	# as wide as the band itself.
+	var moves := func(id: String) -> bool: return Parts.bucket_of(id) == "movement"
+	var shares: Array = _seed_shares("tally", "greedy", moves) + _seed_shares("tally", "random", moves)
+	var moved: float = shares.reduce(func(sum: float, share: float) -> float: return sum + share, 0.0) / shares.size()
 	_t.check("alpha tally movement share is at least 1.5 x CLASS_MOVEMENT_SHARE and at most MOVEMENT_SHARE",
 		moved >= 1.5 * Parts.CLASS_MOVEMENT_SHARE and moved <= Parts.MOVEMENT_SHARE,
 		"%.3f, bounds %.3f to %.3f, rows %s" % [moved, 1.5 * Parts.CLASS_MOVEMENT_SHARE, Parts.MOVEMENT_SHARE, rows])
-	print("[alpha tally movement share] %.3f against the %.2f target (cap %.2f)" % [_bucket_share(m, "movement"), Parts.MOVEMENT_SHARE, MOVEMENT_MAX])
+	print("[alpha tally movement share] %.3f against the %.2f target (cap %.2f)" % [moved, Parts.MOVEMENT_SHARE, MOVEMENT_MAX])
 
 
 func _declared(pilot: String) -> Array:

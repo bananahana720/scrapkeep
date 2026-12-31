@@ -1,7 +1,10 @@
-# smoke: timeout=1800s (in a real park; the figures that follow are from the small old map: 62 orders, each on a fresh game: 156 s alone at load 6 to 7 on 18 threads, 17 Nov; 360 s, the runner ceiling, is 2.3 times that)
+# smoke: timeout=360s fixed-fps=90 (one picture for each step of the game, so that the camera, and with it the hook's aim, stands in the same place in every run; every order needs a fresh game in the real park, about 8 s each, so the 62 orders are shared out over three tests: this one, contact_orders_hit_test and contact_orders_hazard_test)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const T := preload("res://tests/support/t.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const RigidBall := preload("res://src/movement/rigid_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
@@ -30,6 +33,11 @@ const ClassDef := preload("res://src/core/class_def.gd")
 # show an order-dependent state, or the comparison proves nothing. CONTACT_PLANT=nosort (a test-only
 # switch; the game is untouched) runs the control sets through the "same state" checks with the sort
 # bypassed, so the test itself must fail: scripts/gate/contact-orders-receipt.mjs requires that.
+# A machine's hit against the ball's touches is the one pair whose order counts: speed is armour
+# (combat.gd _on_player_hit), and a crash takes speed. A hit told before the crash slides off, one told
+# after it costs plating. The game always tells the crash first: touches arrive before any node's
+# physics step, and machines strike from inside theirs. _crash_comes_first() proves that on real
+# physics. So the orders are compared on either side of that line, and the line itself is checked.
 # Not claimed: a pickup with any damage in one tick (KNOWN_PAIR tries a hazard; run_state.gd
 # damage and _damage_armored, 721-770, armour every source, W1-120) ends in a state that depends on
 # which lands first. Whether a same-tick pickup always lands first is a design call waiting on Andrew.
@@ -39,8 +47,8 @@ const ClassDef := preload("res://src/core/class_def.gd")
 
 # Places the contacts (_place) and is the seed of every run.
 const SEED := 4301
-# 2 + 6 + 6 + 24 + 24 over SETS: a fixed count, so the check cannot agree with itself.
-const ORDERS_EXPECTED := 62
+# 2 + 6 + 6 here, 24 in each of the other two tests, 62 in all: a fixed count, so the check cannot agree with itself.
+const ORDERS_EXPECTED := 14
 
 # Each set is a list of contact kinds. Touches: heavy (rebounds the ball), kill (a ram that
 # kills), soft (a ram that does not kill), stomp (a drop onto an enemy below). Direct: hit,
@@ -49,17 +57,14 @@ const SETS := [
 	["heavy", "heavy"],
 	["heavy", "kill", "pickup"],
 	["heavy", "heavy", "stomp"],
-	["heavy", "heavy", "kill", "hit"],
-	["stomp", "kill", "soft", "hazard"],
 ]
+# The set of contact_orders_hit_test, and here the one for the determinism check.
+const HIT_SET := ["heavy", "heavy", "kill", "hit"]
 # Control sets: two rebounds off bodies at different angles leave the ball going the way the
 # LAST one pushed it, so the sort must matter here, and the unsorted run must show it.
 const CONTROL_SETS := [["heavy", "heavy"], ["heavy", "heavy", "stomp"]]
-# Fields left out of the comparison, pinned by name: they differ between two fresh games run
-# through the SAME order (17 Nov). A field that differs there and is not listed fails the test.
-# player._roll, kit.shown_tick and kit.seen_tick are written by _process and kit.look_from is the camera's place (render
-# frames, so their timing is not the game's state); the rest are the run's clocks and start pick, drawn fresh per game.
-const NOISE := ["kit.look_from", "kit.shown_tick", "kit.seen_tick", "player._roll", "run._snapshot", "run._stage_starts", "run.start_pick"]
+# Two fresh games run through the SAME order must agree in every field. No field is left out: at one picture for each step
+# the camera is the same too.
 # A pickup before any damage (a hazard here) lets the scrap absorb part of it (run_state.gd _damage_armored); the
 # game orders them by process order, not by a physics server list, so this pair is not part of
 # the "same state" claim. The test pins that the comparison can see it.
@@ -81,6 +86,11 @@ class FakeState extends PhysicsDirectBodyState3DExtension:
 	func _get_contact_collider_shape(_index: int) -> int:
 		return 0
 
+	# From the machine's middle to the ball, as two round hulls touch.
+	func _get_contact_local_normal(index: int) -> Vector3:
+		var body: Node3D = listed[index]
+		return (origin - body.global_position).normalized()
+
 	func _get_transform() -> Transform3D:
 		return Transform3D(Basis.IDENTITY, origin)
 
@@ -88,7 +98,12 @@ class FakeState extends PhysicsDirectBodyState3DExtension:
 var _failures := 0
 var _runs := 0
 var _tags := {}
-var _noise := {}
+# What a test that extends this one sets before _run(): its name, its sets and how many orders they hold.
+var _suite := "contact_orders_all_test"
+var _sets: Array = SETS
+var _orders := ORDERS_EXPECTED
+# The determinism check, the crash's place in the step and the control sets run once, in this test.
+var _groundwork := true
 var _plant := OS.get_environment("CONTACT_PLANT") == "nosort"
 
 
@@ -99,6 +114,8 @@ func _check(label: String, ok: bool, detail: String) -> void:
 
 
 func _initialize() -> void:
+	if T.new("contact_orders_all_test").refused:
+		return
 	_run()
 
 
@@ -131,7 +148,7 @@ func _boot() -> Node:
 	game.player.source = Intent.Scripted.new()
 	game.flow.press_start()
 	game.flow.choose_class(0)
-	for i in 54:
+	for i in 20:
 		await physics_frame
 	game.run.set_max_hp(100.0)
 	game.run.hp = 100.0
@@ -142,7 +159,7 @@ func _boot() -> Node:
 	for enemy in get_nodes_in_group("enemy"):
 		if not enemy.get("kind") in ["warden", "vault"]:
 			enemy.queue_free()
-	for i in 18:
+	for i in 8:
 		await physics_frame
 	return game
 
@@ -197,6 +214,13 @@ func _label(value) -> String:
 	return "freed"
 
 
+# A machine used as a key goes by its name in the set: its number and address are new in every game.
+func _key(key: Variant) -> Variant:
+	if typeof(key) == TYPE_INT:
+		return _tags.get(key, key)
+	return _label(key) if typeof(key) == TYPE_OBJECT else key
+
+
 func _plain(value):
 	match typeof(value):
 		TYPE_FLOAT:
@@ -212,9 +236,9 @@ func _plain(value):
 		TYPE_DICTIONARY:
 			var out := {}
 			var keys: Array = value.keys()
-			keys.sort_custom(func(a, b): return str(a) < str(b))
+			keys.sort_custom(func(a, b): return str(_key(a)) < str(_key(b)))
 			for key in keys:
-				var shown = _tags.get(key, key) if typeof(key) == TYPE_INT else key
+				var shown = _key(key)
 				# A blow names the global tick it fell on (c7d58f44ac); fresh games start on different ones.
 				out[str(shown)] = Engine.get_physics_frames() - int(value[key]) if str(key) == "frame" else _plain(value[key])
 			return out
@@ -235,7 +259,7 @@ func _dump(prefix: String, object: Object, into: Dictionary) -> void:
 		var name: String = info["name"]
 		var value = object.get(name)
 		# Fresh games start on different global ticks. Compare how many ticks ago each action ran.
-		if name in ["_placed_at", "_spin_set_tick"] and int(value) >= 0:
+		if name in ["_placed_at", "_spin_set_tick", "_rolled_on_step", "shown_tick", "seen_tick"] and int(value) > 0:
 			value = Engine.get_physics_frames() - int(value)
 		if value is Object and not (value is Node3D):
 			continue
@@ -360,14 +384,58 @@ func _diff(a: Dictionary, b: Dictionary) -> Array:
 	return out
 
 
-# Every order of `set` against the first; returns how many orders ran and the findings.
-func _all_orders(set: Array, mode: String, noise: Dictionary) -> Dictionary:
+# Does a machine's hit land while the ball still has the speed its touches will take?
+func _hit_first(kinds: Array, order: Array) -> bool:
+	for slot: int in order:
+		if kinds[slot] in TOUCHES:
+			return false
+		if kinds[slot] == "hit":
+			return true
+	return false
+
+
+# Runs ahead of every other node's physics step and notes the step it ran in.
+class FirstInStep extends Node:
+	var ran_in := -1
+
+	func _init() -> void:
+		process_physics_priority = -1000000
+
+	func _physics_process(_delta: float) -> void:
+		ran_in = Engine.get_physics_frames()
+
+
+# Real physics, nothing faked: when the ball meets a machine, no node has had its physics step yet.
+func _crash_comes_first() -> void:
+	var game := await _boot()
+	var first := FirstInStep.new()
+	root.add_child(first)
+	var made := _place(game, ["heavy"], SEED)
+	var rows := []
+	var ball: PlayerBall = game.get("player")
+	var rigid: RigidBall = ball.body()
+	var _met := rigid.enemy_touched.connect(func(enemy: Node3D, _normal: Vector3) -> void:
+		if enemy == made[0]:
+			rows.append([Engine.get_physics_frames(), first.ran_in]))
+	await physics_frame
+	ball.set_velocity_now(Vector3(30.0, 0.0, 0.0))
+	for i in 30:
+		await physics_frame
+	var late := rows.filter(func(row: Array) -> bool: return int(row[1]) != int(row[0]) - 1)
+	_check("a crash is told before any machine's step", not rows.is_empty() and late.is_empty(), "%d touches, [step, last step a node ran]: %s" % [rows.size(), str(rows.slice(0, 4))])
+	first.queue_free()
+	game.queue_free()
+	await physics_frame
+
+
+# Every order of `set` against the first on its side of the hit's line; returns how many ran and the findings.
+func _all_orders(set: Array, mode: String) -> Dictionary:
 	var bypass := mode == "bypass"
 	var indexes := []
 	for i in set.size():
 		indexes.append(i)
 	var orders := _permutations(indexes)
-	var first := {}
+	var firsts := {}
 	var findings := []
 	var list_differs := 0
 	var ran := 0
@@ -377,77 +445,86 @@ func _all_orders(set: Array, mode: String, noise: Dictionary) -> Dictionary:
 		_runs += 1
 		if not bypass and snap["reported"] != snap["touches"]:
 			findings.append([order, ["the ball reported %d of %d touches" % [snap["reported"], snap["touches"]]]])
-		if first.is_empty():
-			first = snap
+		var side := _hit_first(set, order)
+		if not firsts.has(side):
+			firsts[side] = snap
 			continue
-		var diff := _diff(first["state"], snap["state"]).filter(func(row): return not noise.has(row.split(":")[0]))
+		var first: Dictionary = firsts[side]
+		var diff := _diff(first["state"], snap["state"])
 		if str(first["events_in_order"]) != str(snap["events_in_order"]):
 			list_differs += 1
 		if not diff.is_empty():
 			findings.append([order, diff])
-	return {"ran": ran, "expected": orders.size(), "findings": findings, "list_differs": list_differs}
+	return {"ran": ran, "expected": orders.size(), "findings": findings, "list_differs": list_differs, "firsts": firsts}
 
 
-func _run() -> void:
-	# Noise: keys that differ between two games run through the SAME order (ids, clocks).
-	var probe_set: Array = SETS[3]
+# Two games run through the SAME order first: what differs there would say nothing about the order.
+func _same_order_twice() -> void:
 	var probe_order := [0, 1, 2, 3]
-	var a := await _order(probe_set, probe_order, "block")
-	var b := await _order(probe_set, probe_order, "block")
-	var noise := {}
-	for key in NOISE:
-		noise[key] = true
-	var unpinned := []
-	var seen := []
-	for row in _diff(a["state"], b["state"]):
-		var key: String = row.split(":")[0]
-		seen.append(key)
-		if not noise.has(key):
-			unpinned.append(key)
-	print("same order twice: %d keys differ between fresh games: %s; left out by name: %s" % [seen.size(), str(seen), str(NOISE)])
-	_check("determinism: same order twice, only the pinned noise fields differ", a["state"].size() > 100 and unpinned.is_empty(), "%d keys, %d differ, not pinned: %s" % [a["state"].size(), seen.size(), str(unpinned)])
+	var a := await _order(HIT_SET, probe_order, "block")
+	var b := await _order(HIT_SET, probe_order, "block")
+	var differ_alone := _diff(a["state"], b["state"])
+	_check("determinism: same order twice, every field agrees", a["state"].size() > 100 and differ_alone.is_empty(), "%d keys, %d differ: %s" % [a["state"].size(), differ_alone.size(), str(differ_alone)])
 
-	if _plant:
-		# The planted fault: the sort bypassed on the checks that carry the claim. They must fail.
-		var planted_differ := 0
-		for set in CONTROL_SETS:
-			var result := await _all_orders(set, "bypass", noise)
-			planted_differ += result["findings"].size()
-			_same_state_check("planted no sort", set, result)
-		print("PLANT %s" % JSON.stringify({"switch": "CONTACT_PLANT=nosort", "sets": CONTROL_SETS.size(), "orders_differ": planted_differ}))
-		print("contact_orders_all_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-		quit(1 if _failures > 0 else 0)
-		return
 
-	var total_expected := 0
-	var total_ran := 0
-	var differ := 0
-	for set in SETS:
-		var result := await _all_orders(set, "block", noise)
-		total_expected += result["expected"]
-		total_ran += result["ran"]
-		differ += result["findings"].size()
-		_same_state_check("block", set, result)
-		print("note: %s event lists in raw order differ in %d of %d orders" % ["+".join(set), result["list_differs"], result["ran"]])
-	_check("orders ran", total_ran == ORDERS_EXPECTED and total_expected == ORDERS_EXPECTED, "%d orders of %d expected (2+6+6+24+24)" % [total_ran, ORDERS_EXPECTED])
-
+func _controls() -> int:
 	# Planted control: no sort. At least one set must show an order-dependent state.
 	var control_hits := 0
 	var control_ran := 0
 	for set in CONTROL_SETS:
-		var result := await _all_orders(set, "bypass", noise)
+		var result := await _all_orders(set, "bypass")
 		control_ran += result["ran"]
 		control_hits += result["findings"].size()
 		print("control (no sort) %s: %d of %d orders differ; e.g. %s" % ["+".join(set), result["findings"].size(), result["ran"], str(result["findings"][0] if not result["findings"].is_empty() else [])])
 	_check("planted control fails the comparison", control_ran > 0 and control_hits > 0, "%d of %d unsorted orders differ" % [control_hits, control_ran])
 
 	# A real, documented dependence the comparison must be able to see.
-	var known := await _all_orders(KNOWN_PAIR, "block", noise)
+	var known := await _all_orders(KNOWN_PAIR, "block")
 	var named: String = known["findings"][0][1][0] if not known["findings"].is_empty() else "none"
 	_check("known dependence seen: pickup then hazard", known["ran"] == 2 and not known["findings"].is_empty() and str(known["findings"][0][1]).contains("run.hp"), "differs in %s" % named.left(80))
+	return control_hits
 
-	print("SUMMARY %s" % JSON.stringify({"orders": total_ran, "pinned": ORDERS_EXPECTED, "sets": SETS.size(), "differ": differ, "control_differ": control_hits, "excluded": "a pickup with any damage in the same tick"}))
-	print("contact_orders_all_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
+
+func _run() -> void:
+	if _groundwork:
+		await _same_order_twice()
+
+	if _plant:
+		# The planted fault: the sort bypassed on the checks that carry the claim. They must fail.
+		var planted_differ := 0
+		for set in CONTROL_SETS:
+			var result := await _all_orders(set, "bypass")
+			planted_differ += result["findings"].size()
+			_same_state_check("planted no sort", set, result)
+		print("PLANT %s" % JSON.stringify({"switch": "CONTACT_PLANT=nosort", "sets": CONTROL_SETS.size(), "orders_differ": planted_differ}))
+		print("%s: %s" % [_suite, "PASS" if _failures == 0 else "FAIL (%d)" % _failures])
+		quit(1 if _failures > 0 else 0)
+		return
+
+	if _groundwork:
+		await _crash_comes_first()
+	var total_expected := 0
+	var total_ran := 0
+	var differ := 0
+	for set in _sets:
+		var result := await _all_orders(set, "block")
+		total_expected += result["expected"]
+		total_ran += result["ran"]
+		differ += result["findings"].size()
+		_same_state_check("block", set, result)
+		if "hit" in set:
+			var crash: Dictionary = result["firsts"][false]["state"]
+			var hit: Dictionary = result["firsts"][true]["state"]
+			_check("speed is armour until the crash takes it", crash["run.hp"] < hit["run.hp"], "hull %s with the crash first, %s with the hit first" % [crash["run.hp"], hit["run.hp"]])
+		print("note: %s event lists in raw order differ in %d of %d orders" % ["+".join(set), result["list_differs"], result["ran"]])
+	_check("orders ran", total_ran == _orders and total_expected == _orders, "%d orders of %d expected" % [total_ran, _orders])
+
+	var control_hits := 0
+	if _groundwork:
+		control_hits = await _controls()
+
+	print("SUMMARY %s" % JSON.stringify({"orders": total_ran, "pinned": _orders, "sets": _sets.size(), "differ": differ, "control_differ": control_hits, "excluded": "a pickup with any damage in the same tick"}))
+	print("%s: %s" % [_suite, "PASS" if _failures == 0 else "FAIL (%d)" % _failures])
 	quit(1 if _failures > 0 else 0)
 
 

@@ -3,7 +3,7 @@ extends SceneTree
 # No machine is placed where the world would remove it as it lands (director.gd _window_homes, LEAVE_M): on every
 # park's pilot lines, ridden either way, each pack and each crew reinforcement lands well inside LEAVE_M of the ball.
 # Where the only crew homes ahead by road are too far off, a pack is still placed in the same step.
-# PLANT --plant-road-window -> [park_crown: every machine lands within 200 m of the ball]
+# PLANT --plant-road-window -> [park_crown: with only far homes ahead, a pack is still placed at once]
 
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")

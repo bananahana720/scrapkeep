@@ -4,8 +4,8 @@ extends SceneTree
 # that stands: it is not pushed by them, and only the written shove of a dive moves it. A ball that rolls through them
 # keeps its speed, and at ram speed it strikes them. At 60, 90 and 120 Hz.
 # A swarm that hunts the ball does the same as one that guards a post.
-# PLANT --plant-straight -> [a guard's drones do not push a ball that stands at their post]
-# PLANT --plant-waits -> [a guard's drones do not push a ball that stands at their post]
+# PLANT --plant-straight -> [drones do not push a ball that stands]
+# PLANT --plant-waits -> [drones do not push a ball that stands]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
