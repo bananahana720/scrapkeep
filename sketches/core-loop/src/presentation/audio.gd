@@ -5350,10 +5350,13 @@ func tend_roll(delta: float) -> void:
 
 
 func _roll_wanted() -> float:
+	@warning_ignore("unsafe_method_access")
 	if not SmallTrials.roll or _weather_bed_id == SmallTrials.ROLL_BED or ctx == null or ctx.get("player") == null or ctx.get("flow") == null:
 		return 0.0
+	@warning_ignore("unsafe_method_access")
 	if get_tree().paused or not ctx.flow.in_play() or ctx.player.frozen() or not ctx.player.state.grounded:
 		return 0.0
+	@warning_ignore("unsafe_method_access")
 	return SmallTrials.roll_share(ctx.player.planar_velocity().length())
 
 

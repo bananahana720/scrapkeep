@@ -273,6 +273,7 @@ func setup(ctx_ref) -> void:
 	ctx.root.add_child(waves)
 	waves.setup(ctx.terrain)
 	junk = Junk.new()
+	@warning_ignore("unsafe_method_access")
 	ctx.root.add_child(junk)
 	junk.setup(ctx)
 	panel_shell = PanelShell.new()

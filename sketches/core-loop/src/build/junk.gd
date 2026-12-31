@@ -11,6 +11,8 @@ extends Node3D
 # With both on the weapons are the newest two pieces, and the rest of the load makes them reach further.
 # Neither ever touches how the ball rolls or where the player looks.
 
+@warning_ignore_start("return_value_discarded", "integer_division", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "unsafe_cast")
+
 const Palette := preload("res://src/core/palette.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
@@ -112,8 +114,8 @@ static func weapon_of(kind: String) -> String:
 
 
 # One piece pays 4 cogs, three pay 24, eight pay 144. A first park pays about 300 in all.
-static func worth(count: int) -> int:
-	return PAY * count * (count + 1) / 2
+static func worth(pieces: int) -> int:
+	return PAY * pieces * (pieces + 1) / 2
 
 
 func setup(game_ctx: Variant) -> void:
@@ -171,7 +173,7 @@ func lying() -> int:
 # The weapons the next ram fires, oldest first.
 func live() -> Array[String]:
 	var out: Array[String] = []
-	for piece in _load:
+	for piece: Dictionary in _load:
 		if piece.live:
 			out.append(piece.weapon)
 	return out
@@ -182,7 +184,7 @@ func clear() -> void:
 	_volley.clear()
 	_blows.clear()
 	_struck.clear()
-	for piece in _lying.duplicate():
+	for piece: Dictionary in _lying.duplicate():
 		_pick_up(piece)
 	_slow = 0.0
 	_pay_due = false
@@ -237,7 +239,7 @@ func _on_killed(kind: String, at: Vector3, _value: int) -> void:
 func _leave(weapon: String, at: Vector3) -> void:
 	if _lying.size() >= LIES.most:
 		_pick_up(_lying[0])
-	var view: Node3D = _lying_views.filter(func(v): return not v.visible)[0]
+	var view: Node3D = _lying_views.filter(func(v: Node3D) -> bool: return not v.visible)[0]
 	view.global_transform = Transform3D(Basis.from_euler(Vector3(TILT.x, 0.0, 0.0)).scaled(Vector3.ONE * 1.4), at + Vector3.UP * 0.9)
 	view.visible = true
 	_wear(view, weapon)
@@ -252,7 +254,7 @@ func _pick_up(piece: Dictionary) -> void:
 
 func _look_down() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
-	for piece in _lying.duplicate():
+	for piece: Dictionary in _lying.duplicate():
 		if _clock >= piece.until:
 			_pick_up(piece)
 		elif (_fast() or not rattle) and _flat(piece.at - ball).length() < LIES.take_m and absf(piece.at.y - ball.y) < LIES.high_m:
@@ -264,12 +266,12 @@ func _take(weapon: String) -> void:
 	_load.append({"weapon": weapon, "live": last_two})
 	if last_two:
 		var over := live().size() - LIVE
-		for piece in _load:
+		for piece: Dictionary in _load:
 			if over > 0 and piece.live:
 				piece.live = false
 				over -= 1
 	if not rattle:
-		_load = _load.filter(func(piece): return piece.live)
+		_load = _load.filter(func(piece: Dictionary) -> bool: return piece.live)
 	while _load.size() > MAX_LOAD:
 		_load.pop_front()
 	_sound(SOUNDS.load, ctx.player.shown_position())
@@ -325,7 +327,7 @@ func _fire(enemy: Node3D) -> void:
 		_sound(SOUNDS.load, ctx.player.shown_position())
 		kept.emit(weapons.size())
 	else:
-		for piece in _load:
+		for piece: Dictionary in _load:
 			piece.live = false
 		if not rattle:
 			_load.clear()
@@ -356,7 +358,7 @@ func _physics_process(delta: float) -> void:
 	if last_two:
 		_watch()
 	if _struck.size() > 32:
-		for id in _struck.keys():
+		for id: int in _struck.keys():
 			if _clock - float(_struck[id].at) > FALL_S:
 				_struck.erase(id)
 
@@ -384,8 +386,8 @@ func _shed(delta: float) -> void:
 
 
 func _step_volley() -> void:
-	var due := _volley.filter(func(shot): return _clock >= shot.due)
-	for shot in due:
+	var due := _volley.filter(func(shot: Dictionary) -> bool: return _clock >= shot.due)
+	for shot: Dictionary in due:
 		_volley.erase(shot)
 		var before: Vector3 = shot.at
 		var met := 0
@@ -398,7 +400,7 @@ func _step_volley() -> void:
 				met = _pull(shot)
 		_sound(SOUNDS[shot.weapon], before)
 		# What comes after it goes off where this one ended.
-		for later in _volley:
+		for later: Dictionary in _volley:
 			if later.order > shot.order and later.skip == shot.skip:
 				later.at = shot.at
 		fired.emit(shot.weapon, met, shot.order)
@@ -480,7 +482,7 @@ func _pass_through(enemy: Node3D) -> void:
 
 
 func _let_go() -> void:
-	for row in _thrown.duplicate():
+	for row: Dictionary in _thrown.duplicate():
 		if is_instance_valid(row.body):
 			if _clock - float(row.since) < APART_S:
 				continue
@@ -505,7 +507,7 @@ func _process(delta: float) -> void:
 	_side.visible = last_two and not _load.is_empty()
 	if _side.visible:
 		_side.global_transform = Transform3D(ctx.camera.yaw_basis(), ctx.player.shown_position())
-	for shot in _flying.duplicate():
+	for shot: Dictionary in _flying.duplicate():
 		shot.age += delta
 		var view: Node3D = shot.view
 		var share := clampf(shot.age / 0.45, 0.0, 1.0)
@@ -518,7 +520,7 @@ func _process(delta: float) -> void:
 func _fly(weapon: String, from: Vector3, to: Vector3) -> void:
 	var view := _thrown_views[_next_view]
 	_next_view = (_next_view + 1) % _thrown_views.size()
-	_flying = _flying.filter(func(shot): return shot.view != view)
+	_flying = _flying.filter(func(shot: Dictionary) -> bool: return shot.view != view)
 	view.visible = true
 	view.basis = Basis.IDENTITY
 	_wear(view, weapon)

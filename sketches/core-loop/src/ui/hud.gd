@@ -3058,6 +3058,7 @@ func quiet(on: bool) -> void:
 # On trial (small_trials.gd): the flight out of a finished park shows the way there and no readouts of play. Their layer
 # is taken away and given back at once; how visible and how clear they are stays with whoever else sets it.
 func _step_aside() -> void:
+	@warning_ignore("unsafe_method_access")
 	var aside: bool = SmallTrials.ride and game.flow != null and game.flow.leaving()
 	if aside == _aside:
 		return

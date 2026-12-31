@@ -1169,6 +1169,7 @@ func _tick_speed_bank(delta: float) -> void:
 
 # The push of this landing fills up what the last jump kept, and all of it runs out as any push does. No jump keeps it again.
 func _land_with_push(planar: Vector3, speed: float, cruise: float) -> void:
+	@warning_ignore("unsafe_property_access")
 	var row := Tuning.bank_row(class_def.id if class_def != null else "")
 	var more := maxf(0.0, float(row["ratio"]) * cruise - speed)
 	_bank_push(planar, more)
