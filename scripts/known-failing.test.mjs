@@ -24,6 +24,7 @@ import {
 
 const script = fileURLToPath(new URL("./known-failing.mjs", import.meta.url));
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
+const MOST_RED_ROWS = 105;
 const header = LEDGER_HEADER.join("\t");
 const row = (name, kind = "red", review = "2026-11-23", added = "2026-11-09") =>
   [name, kind, "why it fails", "testing lane", added, review].join("\t");
@@ -372,5 +373,10 @@ test("findLedgerXpasses flags passing red rows, ignores flake rows, and normaliz
       checkedIn,
     ),
     checkedIn.filter((entry) => entry.kind === "red"),
+  );
+  const red = checkedIn.filter((entry) => entry.kind === "red").length;
+  assert.ok(
+    red <= MOST_RED_ROWS,
+    `${LEDGER_FILE} holds ${red} red rows, at most ${MOST_RED_ROWS} are allowed. MOST_RED_ROWS may only go down: repair the test instead of adding a row`,
   );
 });
