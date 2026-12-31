@@ -225,9 +225,7 @@ var cinder_heat := CinderHeat.new()
 var _on_cinder := false
 var _director_scan_tick := 0
 var _director_alive_cached := -1
-# Those whose time to land has come, and what of their groups stands already.
-var _landing: Array = []
-var _landing_wait := 0
+# What stands already of the groups that are landing.
 var _landed := {}
 var _live_here := {}
 var crown_works: CrownWorks
@@ -2173,8 +2171,7 @@ func _author_director(def := {}) -> void:
 	_attackers_changed()
 	_director_scan_tick = 0
 	_director_alive_cached = -1
-	_landing.clear()
-	_landing_wait = 0
+	director.land_every = LAND_EVERY
 	_landed.clear()
 	_live_here.clear()
 	_pack_seen.clear()
@@ -2373,14 +2370,14 @@ func _step_director(delta: float) -> void:
 	_look_for_packs()
 	if director.needs_room(_director_alive_cached):
 		_director_alive_cached -= _make_room()
-	var alive := _director_alive_cached + _landing.size()
+	var alive := _director_alive_cached
 	var ball: Vector3 = ctx.player.ball_position()
 	_step_camp_race(ball)
 	_step_camp_posts(ball)
 	var v: Vector3 = ctx.player.state.velocity
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
-	var due: Array = director.advance(delta, alive, Vector2(ball.x, ball.z), Vector2(v.x, v.z), Vector2(forward.x, forward.z), _home_crews())
+	var due: Array = director.advance(delta, alive, Vector2(ball.x, ball.z), Vector2(v.x, v.z), Vector2(forward.x, forward.z), _home_alive)
 	for tier in director.take_threat_rises():
 		ctx.events.threat_rose.emit(tier)
 	if not ctx.calm and not director.arrivals.is_empty():
@@ -2402,27 +2399,14 @@ func _step_director(delta: float) -> void:
 				arrival.perch = perch
 	var double_shift: bool = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("half_guard_double_count")
 	view.show_arrivals(arrival_sites(warnings, double_shift))
-	_landing.append_array(arrival_sites(due, double_shift))
-	_step_landing(ball)
+	for spawn: Dictionary in arrival_sites(due, double_shift):
+		_land(spawn, ball)
+	if not _landed.is_empty() and not director.still_landing():
+		_gather_landed(ball)
 	var pressure: float = minf(1.0, director.pressure(alive) + events.pressure_bonus())
 	if absf(pressure - _pressure) >= PRESSURE_STEP:
 		_pressure = pressure
 		ctx.events.pressure_changed.emit(pressure)
-
-
-# One machine lands at a time: making its body takes a good part of a picture's time, and a group is up to ten.
-func _step_landing(ball: Vector3) -> void:
-	if _landing.is_empty():
-		_landing_wait = 0
-		if not _landed.is_empty():
-			_gather_landed(ball)
-		return
-	_landing_wait -= 1
-	if _landing_wait > 0:
-		return
-	_landing_wait = LAND_EVERY
-	var next: Dictionary = _landing.pop_front()
-	_land(next, ball)
 
 
 func _land(spawn: Dictionary, ball: Vector3) -> void:
@@ -2482,17 +2466,6 @@ func _gather_landed(ball: Vector3) -> void:
 		CampWork.gather(pack, ctx.root, ctx.player, terrain, ctx.events, -to, INF if waits else WORK_MOST_S, place)
 	_landed.clear()
 	_live_here.clear()
-
-
-# Counts those too that are about to land, or a second crew would be sent to the same camp.
-func _home_crews() -> Dictionary:
-	if not _landing.any(func(spawn: Dictionary) -> bool: return spawn.has("home")):
-		return _home_alive
-	var crews := _home_alive.duplicate()
-	for spawn: Dictionary in _landing:
-		if spawn.has("home"):
-			crews[String(spawn.home)] = int(crews.get(String(spawn.home), 0)) + 1
-	return crews
 
 
 func _on_reward_chosen(_part_id: String) -> void:

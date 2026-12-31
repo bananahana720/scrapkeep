@@ -136,6 +136,9 @@ var terrain = null
 var paused := false
 var _held_by := {}
 var arrivals: Array[Dictionary] = []
+# Steps from one landing to the next. At 0 all whose time has come land at once.
+var land_every := 0
+var _land_wait := 0
 # A fight's own limit on its crowd, from the park's data: "large" names the big machines, "large_max" how many of them
 # may be near the ball at once, "attackers" how many machines may strike at once. Empty: no limit of its own.
 var crowd := {}
@@ -502,6 +505,30 @@ func _succeed(fallen: Dictionary, due: Array[Dictionary]) -> void:
 	heir["rank"] = PackMuster.promote(heir["rank"], fallen["rank"])
 
 
+# Whether somebody's time to land has come who does not stand yet.
+func still_landing() -> bool:
+	return arrivals.any(func(a: Dictionary) -> bool: return a["left"] <= 0.0)
+
+
+# Those who may land in this step. Making a machine takes a good part of a picture's time, so in the game a group comes
+# down one by one and each stays on its way until then. A leader goes first: if it falls out, the others can still inherit.
+func _whose_turn() -> Array[Dictionary]:
+	if land_every <= 0:
+		return arrivals.duplicate()
+	_land_wait -= 1
+	if _land_wait > 0:
+		return []
+	var first: Array[Dictionary] = []
+	for a in arrivals:
+		if a["left"] > 0.0:
+			continue
+		if bool(a.get("rank", {}).get("lead", false)):
+			return [a]
+		if first.is_empty():
+			first = [a]
+	return first
+
+
 func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := Vector2.ZERO,
 		forward := Vector2(0.0, 1.0), home_alive := {}) -> Array[Dictionary]:
 	stage_time += delta
@@ -515,7 +542,7 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	for a in arrivals:
 		a["left"] -= delta
 	var fallen: Array[Dictionary] = []
-	for a in arrivals.duplicate():
+	for a in _whose_turn():
 		if a["left"] <= 0.0:
 			arrivals.erase(a)
 			if a.has("home") and not home_live(a.home):
@@ -545,6 +572,7 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 				if a.has("perch"):
 					spawn["perch"] = a["perch"]
 				due.append(spawn)
+				_land_wait = land_every
 			else:
 				fallen.append(a)
 	for a in fallen:

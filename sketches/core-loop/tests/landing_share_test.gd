@@ -1,10 +1,12 @@
 extends SceneTree
-# guards: src/world/world.gd _step_landing _gather_landed; src/world/event_director.gd on_a_line; src/world/director.gd spots_ahead
+# guards: src/world/world.gd _land _gather_landed; src/world/event_director.gd on_a_line; src/world/director.gd spots_ahead _whose_turn
 
 # A group that comes must not cost one picture everything: its machines land one after the other, and the search for its
 # place asks only the pieces of the pilots' lines that are near.
 #   lines   in every park the quick answer whether a spot lies on a line is the one all pieces together give
 #   places  the spots a group may be sent to are those the whole search finds, in the same order
+#   waits   who waits for its turn is still on its way: its camp's end stops it, its caller counts it, and it takes over
+#           from a leader that falls out
 #   lands   of a group of six no step sets down two, all of them come within LANDS_IN steps, and they work as one group
 @warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "untyped_declaration", "unsafe_cast")
 const Game := preload("res://src/game.gd")
@@ -50,6 +52,7 @@ func _run() -> void:
 	for i in 4:
 		await physics_frame
 	await _lands()
+	_waits()
 	quit(_t.verdict())
 
 
@@ -114,6 +117,65 @@ func _whole_search(lines: Array, ball: Vector2, heading: Vector2) -> Array[Vecto
 				if d >= Director.LINE_AHEAD.x and d <= Director.LINE_AHEAD.y and Director.facing(heading, p - ball, Director.AHEAD_CONE):
 					ahead.append(p)
 	return ahead
+
+
+func _waits() -> void:
+	var step := 1.0 / 90.0
+	# Called by a tag: whoever does not stand yet is on its way.
+	var d := _due_group("chaser", "a tag")
+	var sent := d.arrivals.size()
+	var stood := 0
+	var known := true
+	for i in LANDS_IN:
+		stood += d.advance(step, 0).size()
+		known = known and stood + d.on_the_way("a tag") == sent
+	_t.check("a caller finds all of them all the time", known and stood == sent and sent > 3, "%d of %d stand" % [stood, sent])
+	# The leader stands in the ball's way as its turn comes.
+	d = _due_group("chaser", "")
+	for a: Dictionary in d.arrivals:
+		a["at"] = Vector2(0.0, 100.0)
+	for a: Dictionary in d.arrivals:
+		if a["rank"]["lead"]:
+			a["at"] = Vector2.ZERO
+			d.arrivals.erase(a)
+			d.arrivals.append(a)
+			break
+	var leaders := 0
+	stood = 0
+	for i in LANDS_IN:
+		for spawn: Dictionary in d.advance(step, 0):
+			stood += 1
+			leaders += int(spawn["rank"]["lead"])
+	_t.check("another one leads if the leader falls out", stood == sent - 1 and leaders == 1, "%d stand, %d lead" % [stood, leaders])
+	# A camp that breaks as its machines come down.
+	var park: Director = _game.world.director
+	for home: Dictionary in park.homes:
+		if not home.stops_kind or home.broken:
+			continue
+		park.arrivals.clear()
+		var asked := park.request_arrivals(String(home.enemy), GROUP, Vector2.ZERO, Vector2.UP)
+		if asked < 3:
+			continue
+		for a: Dictionary in park.arrivals:
+			a["left"] = 0.0
+		var first := park.advance(step, 0, Vector2(0.0, 500.0)).size()
+		park.break_home(String(home.id))
+		var late := 0
+		for i in LANDS_IN:
+			late += park.advance(step, 0, Vector2(0.0, 500.0)).size()
+		_t.check("a camp's end stops those who wait", first == 1 and late == 0, "%d, then %d of %d" % [first, late, asked])
+		return
+	_t.check("a camp's end stops those who wait", false, "no camp to break")
+
+
+func _due_group(kind: String, tag: String) -> Director:
+	var d := Director.new(7)
+	d.paused = true
+	d.land_every = 2
+	d.request_arrivals(kind, GROUP, Vector2.ZERO, Vector2.UP, "", tag)
+	for a: Dictionary in d.arrivals:
+		a["left"] = 0.0
+	return d
 
 
 func _lands() -> void:
