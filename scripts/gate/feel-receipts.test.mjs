@@ -64,7 +64,6 @@ const contactLog = ({ parted = null, orders = PINNED_ORDERS, drop = 0, known = "
     `contact_orders_all_test: ${failed || orders !== PINNED_ORDERS ? "FAIL (1)" : "PASS"}`,
   ].join("\n");
 };
-// The same log as the three tests write it, each with its own sets.
 const PARTS = {
   contact_orders_all_test: SETS.slice(0, 3),
   contact_orders_hit_test: SETS.slice(3, 4),

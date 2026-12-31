@@ -4,7 +4,6 @@ import { cleanHead, root } from "./clean-head.mjs";
 import { runAlone } from "./solo-run.mjs";
 
 export const TEST = "contact_orders_all_test";
-// The 62 orders are shared out over three tests, because each needs a fresh game in the real park.
 export const TESTS = [TEST, "contact_orders_hit_test", "contact_orders_hazard_test"];
 export const PINNED_ORDERS = 62;
 export const PINNED_SETS = 5;
