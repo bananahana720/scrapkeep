@@ -1,16 +1,21 @@
 extends SceneTree
 
 # guards: src/combat/line_cutter.gd _landing _dodge
+# guards: src/combat/attack_budget.gd _kind_has_room
 # PLANT --plant-aims-here -> [a ball that rolls on as it did is hit], [the mark lies where the ball rolls to]
+# PLANT --plant-all-throw -> [no more than two cutters' marks lie at once]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
 # How long a throw at a ball on the ground may take, from the machine's arrival to its landing.
 const LONGEST_S := 10.0
 const ROLLS_MPS := 5.0
+# Four cutters get this long for a throw each.
+const ROUND_S := 12.0
 
 var game
 var t := T.new("enemy_line_cutter_test")
@@ -130,6 +135,7 @@ func _run() -> void:
 	unit.free()
 	await _on_the_ground()
 	await _ahead_of_the_ball()
+	await _four_cutters()
 	game.free()
 	quit(t.verdict())
 
@@ -229,3 +235,33 @@ func _level_way() -> Vector3:
 			@warning_ignore("unsafe_method_access")
 			return absf(game.ctx.terrain.height(at.x, at.z) - ball.y + 1.05)).max())
 	return ways[steps.find(steps.min())]
+
+
+func _four_cutters() -> void:
+	@warning_ignore("unsafe_method_access")
+	game.player.reset_to(ball)
+	game.player.source.hold = {"brake_held": true}
+	var crew := []
+	for n in 4:
+		var off := Vector3(9.0, 0.0, 3.0).rotated(Vector3.UP, 0.25 * n)
+		@warning_ignore("unsafe_method_access")
+		var unit: Node3D = game.combat.spawn_enemy("line_cutter", game.ctx.terrain.drop_point(ball.x + off.x, ball.z + off.z, 1.5))
+		@warning_ignore("unsafe_property_access")
+		unit.hp = 100000.0
+		crew.append(unit)
+	if T.plant_active("--plant-all-throw"):
+		@warning_ignore("unsafe_property_access")
+		crew[0].world_root.set_meta(AttackBudget.OFF_META, true)
+	var most := 0
+	for frame in int(ROUND_S * Engine.physics_ticks_per_second):
+		await physics_frame
+		@warning_ignore("unsafe_method_access")
+		most = maxi(most, crew.filter(func(unit: Node3D) -> bool: return unit.telegraph() != null).size())
+	@warning_ignore("return_value_discarded")
+	t.eq("no more than two cutters' marks lie at once", most, 2)
+	@warning_ignore("unsafe_property_access")
+	var throws := crew.map(func(unit: Node3D) -> int: return unit.throws)
+	@warning_ignore("return_value_discarded")
+	t.check("each of the four gets its throw", throws.min() >= 1, str(throws))
+	for unit: Node3D in crew:
+		unit.free()
