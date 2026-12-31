@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
@@ -36,6 +37,7 @@ const UiProfile := preload("res://src/ui/ui_profile.gd")
 const MetTools := preload("res://src/ui/met_tools.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
+const Flow := preload("res://src/core/flow.gd")
 const PartName := preload("res://src/ui/part_name.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
 const RackName := preload("res://src/ui/rack_name.gd")
@@ -171,10 +173,13 @@ var _parts_unsaid: Array[String] = []
 # Names that waited are not read out in a long row over the driving. A tool's name is never dropped
 # for it, the oldest part's is.
 const NAMES_WAITING_MAX := 3
+# Parts paid for unseen. Whoever paid is told what it was: these wait for a fight, but for no card, and are never dropped
+# for the number that wait.
+var _bought_unsaid: Array[String] = []
 var rack_name: RackName
 var danger_mark
 var hurt_mark
-var way_picture
+var way_picture: WayPicture
 var miss_sign
 var _strike_ring: StrikeRing
 var launch_card
@@ -185,7 +190,7 @@ var prompt_rects := {}
 
 var _slots := AbilitySlots.new()
 var _heading: CenterContainer
-var _objective: Control
+var _objective: ObjectiveView
 var first_words := FirstWords.new()
 # The picture of a starting part chosen before the park has written its name. It waits for that card.
 var _start_mark: Texture2D
@@ -636,13 +641,18 @@ func setup(game_ref, menu_profile = null) -> void:
 	danger_mark.z_index = 2
 	hurt_mark.z_index = 2
 	hurt_mark.setup(game)
+	stop_ring.beside = [danger_mark, hurt_mark]
 	hurt_mark.in_sight = edge_markers.in_sight
 	way_picture = WayPicture.new()
 	add_child(way_picture)
 	way_picture.knows = func(picture: String) -> bool: return profile != null and profile.uses("way:" + picture) > 0
+	@warning_ignore("return_value_discarded")
 	way_picture.learned.connect(func(picture: String):
 		if profile != null and profile.uses("way:" + picture) == 0:
 			profile.add_use("way:" + picture))
+	SignalLifetime.listen(self, game.events.enemy_killed, func(kind: String, _at: Vector3, _scrap: int) -> void:
+		if kind == "warden":
+			way_picture.fell())
 	miss_sign = MissSign.new()
 	add_child(miss_sign)
 	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, boss_spot, why_callout, damage_numbers, pickup_lines])
@@ -694,7 +704,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	SignalWire.listen_part_shown(game.events, func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
 			if Hunts.pair_of(part_id) == "":
-				_name_part(part_id)
+				_name_part(part_id, source in EventKinds.BLIND_BUYS)
 		elif source == StartPicks.SOURCE and launch_card.showing() and launch_card.title == game.ctx.stages.of(game.run.stage).name:
 			launch_card.stamp_part(EquipmentMarks.for_id(part_id))
 		elif source == StartPicks.SOURCE and first_words.name_left():
@@ -1651,6 +1661,8 @@ func _step_cards() -> void:
 	_sync_objective()
 	if _corner_chip is RadioDial and not (_corner_chip.visible and _corner_chip.swollen()):
 		_busy.done(RADIO_KEY)
+	if not part_name.bought:
+		_name_blind_buy()
 	if part_name.visible and part_name.bought:
 		_busy.done(PART_KEY)
 	elif part_name.visible and (_busy.gives_way(PART_KEY, part_name.rect()) or not _busy.holds(PART_KEY)):
@@ -1670,6 +1682,17 @@ func _name_next() -> void:
 		part_name.show_part(_parts_unsaid[0])
 
 
+# Said the way a piece hit off a rack is, with what it does.
+func _name_blind_buy() -> void:
+	var busy: ScreenBusy = _busy
+	var flow: Flow = game.flow
+	if _bought_unsaid.is_empty() or not flow.in_play() or busy.fighting() or busy.held_back():
+		return
+	var at_ball: PartName = part_name
+	at_ball.show_bought(RackWords.of({"id": _bought_unsaid.pop_front()}))
+	_seat_part_name()
+
+
 func _trim_waiting_names() -> void:
 	while not _parts_unsaid.is_empty() and _tools_unsaid.size() + _parts_unsaid.size() > NAMES_WAITING_MAX:
 		_parts_unsaid.pop_front()
@@ -1678,6 +1701,7 @@ func _trim_waiting_names() -> void:
 func _drop_waiting_names() -> void:
 	_tools_unsaid.clear()
 	_parts_unsaid.clear()
+	_bought_unsaid.clear()
 
 
 # A fitted tool's name asks for the card like any other and waits its turn. One taken down early asks again.
@@ -1737,13 +1761,16 @@ func _toast_top() -> float:
 	return ScreenRegions.rect("toasts", _screen_size()).position.y + 2.0
 
 
-func _name_part(part_id: String) -> void:
+func _name_part(part_id: String, blind_buy := false) -> void:
 	var presentation = game.get("presentation")
 	# A find's card says its name.
 	if presentation != null and presentation.has_find_card(part_id):
 		return
 	if _busy == null:
 		part_name.show_part(part_id)
+		return
+	if blind_buy:
+		_bought_unsaid.append(part_id)
 		return
 	_parts_unsaid.append(part_id)
 	_trim_waiting_names()
@@ -1771,6 +1798,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_goal_wanted = false
 	# The same goal as in the stay before is said again.
 	if first_words.ruled():
+		_objective.forget()
 		_objective.set_objective("", "", Palette.SAND)
 	if _busy != null:
 		_busy.done(GOAL_KEY)
@@ -2305,6 +2333,10 @@ func objective_reading() -> Dictionary:
 	if site != null and game.world.park_lead != null and not game.world.park_lead.may_speak(site):
 		site = null
 	var lead: Dictionary = game.world.park_lead.leading() if game.world != null and game.world.park_lead != null else {}
+	# Nor does a place whose crew only woke as the ball rolled by: the lamp does not go there either.
+	@warning_ignore("unsafe_method_access")
+	if site != null and site != lead.get("site") and not activities.is_begun(site):
+		site = null
 	# One that a shift woke early is up, but there is nothing to break before the ball is as near as in any other shift.
 	var fighting: bool = _engaged and not flow.woke_early()
 	var reading := {
@@ -2351,7 +2383,10 @@ func objective_reading() -> Dictionary:
 	var shown: bool = KeyGlyphs.fight_live(flow) and not flow.woke_early() and not _stuck.saying
 	var job_key := ""
 	if id in ["park_first", "find_activity"]:
-		words = Objectives.lead_words(lead.kind) if id == "park_first" else Objectives.activity_words(String(site.id), activities.called(String(site.id)))
+		var kind := String(lead.kind if id == "park_first" else site.id)
+		@warning_ignore("unsafe_method_access")
+		var another: bool = Objectives.OTHER_WORDS.has(kind) and game.world.stands_open(kind)
+		words = Objectives.lead_words(kind, another) if id == "park_first" else Objectives.activity_words(kind, activities.called(kind), another)
 		# What is written nowhere in the world: a stake, a count, a surge's state.
 		var at_it: bool = site != null and (id == "find_activity" or site == lead.site)
 		job_key = "%s:%d" % [site.id, site.get_instance_id()] if at_it else ""
@@ -2700,6 +2735,7 @@ func _process(delta: float) -> void:
 
 		var goal := objective_reading()
 		var reading := plate_shown(goal)
+		_objective.remembers = _first_words_rule()
 		if _goal_up and first_words.keeps(_order_name(reading), int(reading["step"]), _objective.saying()):
 			pass
 		elif _order_may_show(reading):

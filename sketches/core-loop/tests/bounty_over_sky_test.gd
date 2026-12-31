@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60
 extends "res://tests/support/stay_rig.gd"
+# guards: src/world/activities.gd _finish_on_surface
 
 # A hauler that is knocked off its raft in the open sky still pays: its crate lies on a deck the ball can roll to, and
 # not on the ground under the net. One that dies on its deck leaves the crate where it fell.

@@ -1,5 +1,6 @@
 # smoke: fixed-fps=90
 extends SceneTree
+# guards: src/combat/chaser.gd knockdown
 
 # A chaser thrown down in its wind-up has called its attack off: the lane it had marked goes, and so does its
 # place among the attackers. Before this guard the lane stayed lit on the ground and the place stayed taken.

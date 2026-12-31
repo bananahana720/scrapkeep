@@ -1,5 +1,6 @@
 # smoke: solo (builds the ending pictures several times)
 extends SceneTree
+# guards: src/presentation/ending_stage.gd _figure build _rested
 
 # Rule (src/ui/ending_sequence.gd, src/presentation/ending_stage.gd, RunState.freed): each picture
 # holds what its two lines say, and the people in it are the ones this run got out of a cage, taken

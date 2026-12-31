@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/smash_show.gd _model
 
 # The groups of things to smash on the Islands. On the middle deck eight warp frames take nothing off a fast ball, and
 # once they are gone the net loom stands still and the floor in front of it opens for good. The net throws you back out

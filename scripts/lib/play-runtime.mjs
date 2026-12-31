@@ -36,6 +36,24 @@ export function savePath(value) {
   return source;
 }
 
+export function simpleName(value) {
+  if (!/^[a-zA-Z0-9][\w-]*$/.test(value ?? ""))
+    throw new Error("Use a simple name with letters, digits, - or _");
+  return value;
+}
+
+// quirk: --save fills the top of the session's own save folder, and the game plays there under these flags only with --real-save.
+export function agentPlayFlags(out, { yard, seed, ground, stage, beyond } = {}) {
+  return [
+    "--real-save",
+    "--agent-play=" + out,
+    ...(yard ? ["--yard=" + yard, "--yard-seed=" + seed] : []),
+    ...(ground ? ["--ground=" + simpleName(ground)] : []),
+    ...(stage ? ["--begin-stage=" + simpleName(stage)] : []),
+    ...(beyond || stage ? ["--table=beyond"] : []),
+  ];
+}
+
 export function copySave(source, target) {
   cpSync(source, target, {
     recursive: true,

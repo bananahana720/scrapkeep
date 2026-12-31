@@ -1,5 +1,6 @@
 # smoke: fixed-fps=90 (two frames must sample the 0.1 s charge collapse while it is visible)
 extends SceneTree
+# guards: src/presentation/player_fx.gd _grow_span
 
 # Player effects (PLAYER-FX.md) through the real game: might grows with the build, a read word
 # keeps clear of its foe, overdrive switches at the soft cap

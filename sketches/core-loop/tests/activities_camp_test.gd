@@ -1,4 +1,8 @@
 extends SceneTree
+# guards: src/world/activities.gd clear _camp_destructibles
+# guards: src/core/lore_rows.gd job_handoff
+# guards: src/core/event_kinds.gd attack_open
+# guards: src/core/objectives.gd activity_words
 
 # Rule: each zone's enemy camp waits for ring entry, spawns one homogeneous pack,
 # finishes only when all members die, and pays its authored named part plus 180 scrap

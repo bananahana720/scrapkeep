@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/audio.gd _on_player_hit _harm_goes_on _tell_harm
+# guards: src/presentation/mix_rows.gd room_db
 
 # Rule: harm that goes on is one thing going on. A field that hurts the ball in every physics tick is heard as an even
 # row of dull knocks from its start to its end, equally often at every tick rate, and never as one sound per tick. Hits

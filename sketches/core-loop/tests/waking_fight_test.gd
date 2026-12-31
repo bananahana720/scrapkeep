@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/arena_waking_sieve.gd line_shaft
+# guards: src/boss/waking.gd _struck _physics_process
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")

@@ -1,5 +1,7 @@
 # smoke: solo timeout=300s fixed-fps=360
 extends SceneTree
+# guards: src/combat/enemy.gd _step_off _shares_place_with waits_to_part
+# guards: src/world/director.gd advance
 
 # Two machines never stand in one place, where a player sees one and is struck by two: not beyond the door
 # of their camp, a later wave included, not on a perch, and not while they circle a ball that stands. A dispatcher
