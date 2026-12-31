@@ -44,7 +44,7 @@ const HELP = `Usage: npm run sketch:ready [-- --full | --again | --only <part> |
 The check every piece of work that changed the game passes before it is called done. It plays the files as they
 lie there, committed or not, in headless games side by side. Every run does this:
   game     every .gd file under src/ compiles, and none has a GDScript warning that scripts/ready-warnings.json does
-           not list
+           not list; every table of the game still has the fingerprint written down for it
   changed  the tests and tools you changed, and those that use a name you changed, compile the same way; every .tscn
            and .tres loads and instantiates, and stored node paths, UIDs and exports lead somewhere; no signal lost
            its last listener through your change
