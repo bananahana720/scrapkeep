@@ -433,7 +433,7 @@ const SOUNDS := {
 	"dig_vent": {"file": "place_vent", "play": "loop", "db": 0.0, "quiet_db": -14.0, "unit_m": 12.0, "reach_m": 110.0},
 	"landmark_sky_island": {"file": "place_sky_island", "play": "loop", "db": -0.5, "unit_m": 34.0, "reach_m": 260.0},
 	"landmark_spire": {"file": "place_spire", "play": "loop", "db": -1.0, "unit_m": 40.0, "reach_m": 320.0},
-	"hd_cable": {"file": "place_cable", "play": "loop", "db": -1.0, "unit_m": 14.0, "reach_m": 110.0},
+	"hd_cable": {"file": "place_cable", "play": "loop", "db": -1.0, "unit_m": 14.0, "reach_m": 60.0},
 	"heat_fire": {"file": "place_fire", "play": "loop", "db": 0.0, "unit_m": 13.0, "reach_m": 90.0},
 	"heat_pool": {"file": "place_pool", "play": "loop", "db": -1.0, "unit_m": 11.0, "reach_m": 75.0},
 	"rising_air": {"file": "place_rising_air", "play": "loop", "db": 0.0, "quiet_db": -14.0, "unit_m": 18.0, "reach_m": 130.0},

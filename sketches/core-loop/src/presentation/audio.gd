@@ -2366,11 +2366,9 @@ func _stage_theme(stage: int) -> int:
 
 
 func _boss_row() -> Dictionary:
-	var stages = ctx.get("stages") if ctx != null else null
-	var run = ctx.get("run") if ctx != null else null
-	if stages == null or run == null:
+	var world := _world_now()
+	if world == 0:
 		return {}
-	var world: int = stages.world_of(int(run.stage))
 	var flow = ctx.get("flow")
 	return flow.boss_row(world) if flow != null and flow.has_method("boss_row") else Worlds.boss_of(world)
 
@@ -3041,7 +3039,7 @@ var _roomed := {}
 var _room_for := ""
 var _room_until_ms := -1
 var _room_scanned_ms := -100000
-var _cue_context := {"motif": ""}
+var _cue_context := {"motif": "", "world": 0}
 const HORDE_SFX_TICK_CAP := 2
 const HORDE_MOOK_TICK_CAP := 1
 const HORDE_GATED_ENEMY_KINDS := ["enemy_rebounded", "enemy_pinned", "swarm_scattered", "tenacity_gained",
@@ -3749,7 +3747,15 @@ func call_end() -> void:
 func cue_context() -> Dictionary:
 	if _cue_context["motif"] != _motif:
 		_cue_context["motif"] = _motif
+	_cue_context["world"] = _world_now()
 	return _cue_context
+
+
+# 0 without a run.
+func _world_now() -> int:
+	var stages = ctx.get("stages") if ctx != null else null
+	var run = ctx.get("run") if ctx != null else null
+	return int(stages.world_of(int(run.stage))) if stages != null and run != null else 0
 
 
 func _admit_horde_event(kind: String, cap := HORDE_MOOK_TICK_CAP) -> bool:

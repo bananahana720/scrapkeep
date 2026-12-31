@@ -51,11 +51,12 @@ const STINGER_BEATS := {
 	"stinger_world": 2,
 	"stinger_world_down5": 2,
 	"stinger_world_up5": 2,
+	"stinger_world_down7": 2,
 }
 
 const REV_SECONDS := 1.3
 const WORLD_STINGER := "stinger_world"
-const WORLD_STEPS := [0, -5, 5]
+const WORLD_STEPS := [0, -5, 5, -7]
 
 const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
@@ -84,6 +85,7 @@ const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_r
 	"core_slam", "ultimate_land", "kest_demo_knock", "rivet_skid_plate",
 	"active_cutting_torch", "active_magnet_sling", "bat_return_clang",
 	"foley_w3_valve", "foley_w3_gate", "foley_w3_contraption",
+	"foley_w4_valve", "foley_w4_gate", "foley_w4_contraption",
 	"sluice_siren_two_tone", "ride_cable_clink", "cable_click", "steam_whistle_rise", "reactor_vent_sine_plume",
 	"lounge_flip", "bay_bell_ring", "spare_frame", "hour_bell", "hour_bell_tap", "hour_bell_cracked", "marble_tick_ladder", "lap_start_tick", "lap_done_beeps", "menu_move", "menu_confirm", "menu_back",
 	"ultimate_ready", "found_twinkle", "beacon_open_chime", "callout_warden_chime",
@@ -232,7 +234,7 @@ const TRIM_DB := {
 	"beat_shake_w2_1": -8.0, "beat_shake_w2_2": -6.0,
 	"beat_shake_w3_1": -8.0, "beat_shake_w3_2": -6.0,
 	"beat_shake_w4_1": -8.0, "beat_shake_w4_2": -6.0,
-	"stinger_world": -5.0, "stinger_world_down5": -5.0, "stinger_world_up5": -5.0,
+	"stinger_world": -5.0, "stinger_world_down5": -5.0, "stinger_world_up5": -5.0, "stinger_world_down7": -5.0,
 	"kindness_chime": -6.0, "sluice_valve_warning": -9.7, "sluice_valve_open": -3.0,
 	"quick_sync_horn": -5.0, "shift_over_sigh": -5.0,
 	"cadence_rivet_notch_open": -11.0, "cadence_rivet_notch_hit": -6.0, "cadence_rivet_spent": -11.0,
@@ -244,8 +246,9 @@ const TRIM_DB := {
 	"rail_rise": -10.0, "rail_sink": -11.0,
 	"site_flip": -7.0,
 	"foley_w1_valve": -6.0, "foley_w1_gate": -5.0, "foley_w1_contraption": -7.0,
-	"foley_w2_valve": -6.0, "foley_w2_gate": -5.0, "foley_w2_contraption": -7.0,
+	"foley_w2_valve": -6.0, "foley_w2_gate": -1.5, "foley_w2_contraption": -7.0,
 	"foley_w3_valve": -6.0, "foley_w3_gate": -5.0, "foley_w3_contraption": -7.0,
+	"foley_w4_valve": -6.0, "foley_w4_gate": -5.0, "foley_w4_contraption": -3.0,
 }
 const BREAK_PHRASES := [
 	{"notes": ["D4", "F4", "A4", "D5"], "gaps": [0.16, 0.16, 0.16], "chord_gap": 0.3},
@@ -1269,7 +1272,7 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"stinger_stage":
 			return Synth.render_score([[0, 0, 2, "kick", 1.0], [0, 0, 2, "open_hat", 0.6], [0, 62, 2, "keys", 0.5],
 				[0, 65, 2, "keys", 0.5], [0, 69, 2, "keys", 0.5], [0, 72, 2, "keys", 0.5], [0, 74, 2, "lead", 0.6]], 0.5)
-		"stinger_world", "stinger_world_down5", "stinger_world_up5":
+		"stinger_world", "stinger_world_down5", "stinger_world_up5", "stinger_world_down7":
 			for world in range(1, WORLD_STEPS.size() + 1):
 				if world_stinger(world) == id:
 					return Synth.render_score(_score_world(WORLD_STEPS[world - 1]), 0.6)
@@ -1695,7 +1698,7 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _beacon_open_chime()
 		"callout_warden_chime":
 			return _callout_warden_chime()
-		"foley_w1_valve", "foley_w1_gate", "foley_w1_contraption", "foley_w2_valve", "foley_w2_gate", "foley_w2_contraption", "foley_w3_valve", "foley_w3_gate", "foley_w3_contraption":
+		"foley_w1_valve", "foley_w1_gate", "foley_w1_contraption", "foley_w2_valve", "foley_w2_gate", "foley_w2_contraption", "foley_w3_valve", "foley_w3_gate", "foley_w3_contraption", "foley_w4_valve", "foley_w4_gate", "foley_w4_contraption":
 			return _world_foley_recipe(id)
 	var cadence := _cadence_rail_flip(id)
 	if not cadence.is_empty():
@@ -4349,5 +4352,25 @@ static func _world_foley_recipe(id: String) -> PackedFloat32Array:
 				[_fm(0.28, _hz(76), 2.0, 1.1, 10.0), 0, 0.8],
 				[_cut(_n("chime", 83), 0.32), Synth.seconds(0.06), 0.72],
 				[_tone(0.3, _hz(50), _hz(52), "sine", 7.0), 0, 0.55],
+			])
+		# World 4 is fired clay over fire: a dry clink of tile, then the heat breathes out.
+		"foley_w4_valve":
+			return _mix([
+				[_fm(0.09, 1180.0, 1.53, 1.1, 42.0), 0, 0.8],
+				[_fm(0.09, 1420.0, 1.53, 1.0, 42.0), Synth.seconds(0.07), 0.7],
+				[_noise(0.5, 420.0, 1500.0, 4.0, 0.08), Synth.seconds(0.1), 0.9],
+			])
+		"foley_w4_gate":
+			return _mix([
+				[_noise(0.22, 900.0, 380.0, 9.0, 0.01), 0, 0.7],
+				[_fm(0.12, 760.0, 1.53, 1.3, 30.0), Synth.seconds(0.1), 0.8],
+				[_tone(0.5, 92.0, 41.0, "sine", 6.0), Synth.seconds(0.16), 0.95],
+				[_noise(0.6, 260.0, 1300.0, 3.6, 0.12), Synth.seconds(0.18), 0.8],
+			], true)
+		"foley_w4_contraption":
+			return _mix([
+				[_fm(0.1, 640.0, 1.53, 1.6, 34.0), 0, 0.82],
+				[_fm(0.1, 860.0, 1.53, 1.2, 38.0), Synth.seconds(0.06), 0.66],
+				[_tone(0.2, 132.0, 74.0, "sine", 13.0), Synth.seconds(0.05), 0.85],
 			])
 	return PackedFloat32Array()

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const Gear := preload("res://src/core/field_tools.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -64,6 +65,9 @@ static func resolve(id: String, context := {}) -> String:
 			return _baked(motif + "_break") if motif != "" else ""
 		"motif_release":
 			return release_of(motif)
+		# A gate and a machine of the place are of what that world is made of. Without a run there is no world.
+		"world_gate", "world_contraption":
+			return FoleyAudio.world_foley_id(int(context["world"]), id.trim_prefix("world_")) if int(context.get("world", 0)) > 0 else ""
 		"hold_by_kind":
 			return hold_of(String(context.get("hold", "")))
 		"faction_arrival":
