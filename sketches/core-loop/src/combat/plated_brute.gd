@@ -665,8 +665,8 @@ func _fling_plate() -> void:
 		return
 	var drawn := _plate.mesh != null and not _plate.mesh is PrimitiveMesh
 	var ground := Callable(terrain, "height") if terrain != null and terrain.has_method("height") else Callable()
-	var falls := {"sinks": true, "points": OffShift.bent_points(_plate)} if drawn else {}
-	var flung := EnemyMotion.fling_plate(_plate_shard() if drawn else null, _plate.global_transform, self, world_root, _real_ball(), ground, falls)
+	var shape := OffShift.bent_points(_plate) if drawn else PackedVector3Array()
+	var flung := EnemyMotion.fling_plate(_plate_shard() if drawn else null, _plate.global_transform, self, world_root, _real_ball(), ground, shape)
 	if flung != null:
 		flung.name = "FlungBrutePlate"
 

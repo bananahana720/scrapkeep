@@ -818,7 +818,7 @@ const PLATE_RUSH := 18.0
 
 # Sparks and chunks where the plate sat, and the plate flies off the machine, away from the ball. Takes the plate over.
 # Null without a plate to show, or without a world to fly in.
-static func fling_plate(plate: Node3D, at: Transform3D, machine: Node3D, stage: Node3D, ball: Vector3, land := Callable(), falls := {}) -> Node3D:
+static func fling_plate(plate: Node3D, at: Transform3D, machine: Node3D, stage: Node3D, ball: Vector3, land := Callable(), points := PackedVector3Array()) -> Node3D:
 	if stage == null or not machine.is_inside_tree():
 		if plate != null:
 			plate.free()
@@ -831,8 +831,12 @@ static func fling_plate(plate: Node3D, at: Transform3D, machine: Node3D, stage: 
 	var out := machine.global_position - ball
 	out.y = 0.0
 	var dir := out.normalized() if out.length() > 0.1 else -machine.global_basis.z
-	# It leaves with the blow and lies on the ground like every other part.
-	return fling_parts([{"node": plate, "weight": 1.0, "rolls": false}.merged(falls)], stage, dir, land, PLATE_RUSH)
+	# It leaves with the blow and lies on the ground like every other part. One that was bent brings its points and sinks
+	# away as it is.
+	var loose := {"node": plate, "weight": 1.0, "rolls": false}
+	if not points.is_empty():
+		loose.merge({"sinks": true, "points": points})
+	return fling_parts([loose], stage, dir, land, PLATE_RUSH)
 
 
 static func live_parts() -> int:
