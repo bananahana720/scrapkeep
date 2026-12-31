@@ -329,7 +329,7 @@ const BEYOND_BASE := {"world": 4, "threat": 1.4, "big_hit": 1.6, "in_run": false
 	"beacon_seconds": 25.0, "beacon_radius": 30.0, "warden_plating": 190.0, "warden_hp": 1400.0, "warden_lesson": "",
 	"warden_hint": "Break its guard, then smash the core.", "packs": PACKS_CROWN_BASE, "elite": ELITE_HIGHDRAFT, "warden_variant": "choir"}
 const BEYOND := [
-	{"stage": 7, "name": "The Kilns", "map": "park_kilns", "music": {"ace": "secret_highdraft_rain"}, "warden_family": "", "warden_variant": "",
+	{"stage": 7, "name": "The Kilns", "map": "park_kilns", "music": {"ace": "secret_highdraft_rain"}, "warden_family": "glaze", "warden_variant": "",
 		"ancient": "", "packs": PACKS_KILNS, "elite": DIG_ELITE, "beacon_seconds": 12.0},
 	{"stage": 8, "name": "The Great Track", "map": "park_track", "music": {"theme": 2, "ace": "secret_highdraft_rain"}},
 ]

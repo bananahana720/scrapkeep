@@ -114,6 +114,7 @@ const MOUNTINGS := {
 	"reactor": ["dam_face", "flume"],
 	"swarm": ["headframe", "sinkhole"],
 	"mind": ["under_island", "spires"],
+	"glaze": ["yard"],
 	"": ["yard"],
 }
 

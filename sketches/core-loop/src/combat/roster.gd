@@ -12,6 +12,7 @@ const FLEET := "fleet"
 const REACTOR := "reactor"
 const SWARM := "swarm"
 const MIND := "mind"
+const GLAZE := "glaze"
 
 const AFFIX_TAGS := {"target_stamp": "klaxon", "rail_strike": "build_riser", "rear_blast": "shatter"}
 
@@ -23,12 +24,13 @@ const FACTIONS := {
 	REACTOR: {"era": "ancient", "voice": "reactor_tick", "arrival": "reactor_tick"},
 	SWARM: {"era": "ancient", "voice": "swarm_buzz", "arrival": "swarm_lock"},
 	MIND: {"era": "ancient", "voice": "mind_quote", "arrival": "mind_quote"},
+	GLAZE: {"era": "ancient", "voice": "bay_bell_ring", "arrival": "reactor_tick"},
 }
 
-const WARDEN_FAMILIES := [REACTOR, SWARM, MIND]
-const WARDEN_NAMES := {REACTOR: {"": "Gate Warden", "meltdown": "Pump Warden"}, SWARM: {"": "Hoist Warden", "brood": "Lamp Warden"}, MIND: {"": "Ballast Warden", "choir": "Crown Warden"}}
+const WARDEN_FAMILIES := [REACTOR, SWARM, MIND, GLAZE]
+const WARDEN_NAMES := {REACTOR: {"": "Gate Warden", "meltdown": "Pump Warden"}, SWARM: {"": "Hoist Warden", "brood": "Lamp Warden"}, MIND: {"": "Ballast Warden", "choir": "Crown Warden"}, GLAZE: {"": "Glazed Warden"}}
 # Which head stands for a family at the edge of the picture. A body may name another in its "head" meta.
-const WARDEN_HEADS := {REACTOR: "reactor", SWARM: "hive", MIND: "hand"}
+const WARDEN_HEADS := {REACTOR: "reactor", SWARM: "hive", MIND: "hand", GLAZE: "reactor"}
 
 const T_INSTANT := Threat.Type.INSTANT
 const T_PROJECTILE := Threat.Type.PROJECTILE

@@ -272,6 +272,11 @@ func weak_points() -> Array:
 	var points := []
 	if family_open():
 		points.append({"id": family_point(), "at": family_point_at(), "radius": FAMILY_POINT_RADIUS})
+	# A fight may lay open a part of its own for a while: a list as above.
+	var driver: Object = mount_driver
+	if driver != null and driver.has_method(&"weak_points"):
+		var own: Array = driver.call(&"weak_points", self)
+		points.append_array(own)
 	return points
 
 
@@ -386,6 +391,8 @@ func on_struck(hit_kind: String, part: String, result: Dictionary) -> void:
 	_judged += 1
 	_apply_posture(result)
 	_judged -= 1
+	# What it hit, and which share of a full hit it was.
+	_hook("on_part_struck", [self, part, hit_kind, clampf(float(result.get("punch", 0.0)) / maxf(1.0, plating), 0.2, 1.0)])
 
 
 func _physics_process(delta: float) -> void:
