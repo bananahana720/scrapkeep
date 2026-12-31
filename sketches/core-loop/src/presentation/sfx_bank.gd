@@ -1195,8 +1195,10 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"pylon_eject":
 			return _boing()
 		"enemy_arrive":
-			return _mix([[_tone(0.16, _hz(40), _hz(40), "saw_dark", 6.0), 0, 1.0],
-				[_tone(0.2, _hz(41), _hz(41), "saw_dark", 6.0), Synth.seconds(0.14), 1.0]])
+			# Two feet find the ground, the second higher, and the motor winds up. It was two low notes, as deep and dull as a hurt.
+			return _mix([[_bite(1500.0, 1100.0, 0.05), 0, 0.6], [_fm(0.12, _hz(52), 1.41, 1.5, 22.0), 0, 0.8],
+				[_bite(2000.0, 1500.0, 0.05), Synth.seconds(0.12), 0.7], [_fm(0.12, _hz(59), 1.41, 1.5, 22.0), Synth.seconds(0.12), 0.9],
+				[_fm_sweep(0.2, _hz(52), _hz(64), 1.5, 9.0), Synth.seconds(0.14), 0.5]], true)
 		"hit_thwack":
 			return _mix([[_noise(0.14, 1300.0, 700.0, 30.0), 0, 0.8], [_tone(0.14, 230.0, 85.0, "sine", 26.0), 0, 1.0]], true)
 		"weapon_zap":
