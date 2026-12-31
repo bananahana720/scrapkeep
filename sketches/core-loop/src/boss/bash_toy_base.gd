@@ -296,6 +296,8 @@ func advance_preview_state() -> String:
 func enter_arena(_entry_velocity: Vector3) -> void:
 	_active = true
 	visible = true
+	if _lane != null:
+		_lane.set_there(true)
 	if anim_player == null:
 		setup(_spec, _ctx, _audio, _effects)
 	else:
@@ -305,6 +307,8 @@ func enter_arena(_entry_velocity: Vector3) -> void:
 func exit_arena() -> void:
 	_active = false
 	visible = false
+	if _lane != null:
+		_lane.set_there(false)
 	for target: BossTarget in _targets.values():
 		target.set_solid(false)
 	if _ramp_body != null:

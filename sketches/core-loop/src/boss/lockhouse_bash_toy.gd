@@ -1099,7 +1099,7 @@ func _sync_all_colliders(_ball_pos: Vector3) -> void:
 		_drawbridge_body.force_update_transform()
 
 	if _portcullis_body != null:
-		var gate_closed := state in [State.IDLE, State.DAMAGED] or (state == State.REARM and not _rearm_waiting_clear and state_clock > REARM_CLIP_S * 0.6)
+		var gate_closed := state in [State.IDLE, State.DAMAGED] or (state == State.REARM and not _rearm_waiting_clear and state_clock > REARM_CLIP_S * 0.6 and not _lane.inside(_ball_now))
 		_portcullis_body.collision_layer = (1 << 2) if gate_closed else 0
 		_portcullis_body.force_update_transform()
 

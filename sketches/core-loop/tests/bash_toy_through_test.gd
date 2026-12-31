@@ -55,6 +55,8 @@ func _run() -> void:
 		await _pass(id, 36.0, 2.4, 1)
 		await _pass(id, 30.0, 3.7, 1)
 		await _stays(id)
+		if id == "lockhouse":
+			await _stays(id, 9.0)  # under its gate
 	quit(_t.verdict())
 
 
@@ -107,7 +109,7 @@ func _pass(id: String, speed: float, beside: float, plates: int) -> void:
 
 
 # A ball that stops inside is never shut in: the toy waits, and the ball can still roll out at the back.
-func _stays(id: String) -> void:
+func _stays(id: String, at_z := -2.0) -> void:
 	var toy: Node3D = _yard.bash_toy
 	toy.call("reset_state")
 	toy.call("force_state", "core_exposed")
@@ -118,12 +120,12 @@ func _stays(id: String) -> void:
 	var way: Vector3 = -toy.global_basis.z
 	for i in Engine.physics_ticks_per_second * 14:
 		if toy.to_local(player.ball_position()).z < -7.0 or i == 0:
-			player.reset_to(toy.to_global(Vector3(0.0, 4.4, -2.0)), way)
+			player.reset_to(toy.to_global(Vector3(0.0, 4.4, at_z)), way)
 		await physics_frame
 	var here: Vector3 = toy.to_local(player.ball_position())
-	_held = _t.check("%s holds up the ball that stays inside" % id, here.y > 3.2, str(here))
+	_held = _t.check("%s holds up the ball that stays inside at %.0f m" % [id, at_z], here.y > 3.2, str(here))
 	_src.hold = {"move": Vector2(0.0, 1.0)}
 	for i in Engine.physics_ticks_per_second * 5:
 		await physics_frame
 	here = toy.to_local(player.ball_position())
-	_held = _t.check("%s lets it out at the back" % id, here.z < -11.0, "%s %s" % [here, toy.call("state_name")])
+	_held = _t.check("%s lets it out at the back from %.0f m" % [id, at_z], here.z < -11.0, "%s %s" % [here, toy.call("state_name")])

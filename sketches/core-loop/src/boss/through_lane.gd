@@ -22,6 +22,7 @@ var open := false
 var passes := 0
 var clean_passes := 0
 
+var _floor_body: StaticBody3D
 var _deck_y := 3.0
 var _half_w := 4.9
 var _door: Node3D
@@ -40,9 +41,9 @@ func setup(deck_y: float, half_w: float, wall_out: float, back: float, front: fl
 		_door_home = door.position.y
 	_body = _solid("LaneWalls", 0)
 	# The deck is drawn all the time, so it is solid all the time.
-	var floor_body := _solid("LaneFloor", 1)
+	_floor_body = _solid("LaneFloor", 1)
 	var deck := Vector3(half_w * 2.0, deck_y + 0.5, DECK_HALF_LEN * 2.0)
-	_box(floor_body, deck, Vector3(0.0, (deck_y - 0.5) * 0.5, 0.0))
+	_box(_floor_body, deck, Vector3(0.0, (deck_y - 0.5) * 0.5, 0.0))
 	var view := MeshInstance3D.new()
 	view.name = "LaneDeck"
 	view.mesh = CraftGeo.bevel_box(deck, 0.05)
@@ -69,6 +70,10 @@ func _box(body: StaticBody3D, size: Vector3, at: Vector3) -> void:
 	shape.shape = box
 	shape.position = at
 	body.add_child(shape)
+
+
+func set_there(on: bool) -> void:
+	_floor_body.collision_layer = 1 if on else 0
 
 
 func set_open(on: bool) -> void:
