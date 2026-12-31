@@ -38,11 +38,10 @@ const HUNG := 8
 const TWO_WAY := [[0.9, AHEAD | LEFT], [1.4, HUNG], [0.0, AHEAD | RIGHT]]
 const HOLD_LINE := [[0.9, AHEAD | LEFT], [1.4, HUNG], [1.2, LEFT | RIGHT], [0.0, AHEAD]]
 const LAST := [[0.8, AHEAD | LEFT], [1.3, HUNG], [0.8, LEFT | RIGHT], [0.8, AHEAD | RIGHT], [0.0, AHEAD]]
-# A rope that lets go is up and out of the picture this soon.
-const WHIP_S := 0.9
 # A load whose edge comes this near to where the ball will be is one to warn of.
 const COMES_NEAR := 3.0
-# The three loads round a Warden that has shut stand this far from him.
+# The loads round a Warden that has shut: one behind the ball that reaches over the middle, and one on each side.
+const BEHIND := 3.0
 const ROUND_HIM := 7.5
 const FACT := "hoist_ore"
 const CREAK := "hoist_creak"
@@ -63,6 +62,8 @@ var _call := 0
 var pieces := 4
 var _was_open := false
 var _opened_late := false
+# He earned the quiet that runs now with a shot. A slam does not cut it short.
+var _earned := false
 var _warning := Look.ore_warning()
 
 
@@ -71,9 +72,10 @@ func _init(rig, warden) -> void:
 	_warden = warden
 
 
-# A slam brings the next phrase early, once the ball has had time to leave the skip. A phrase under way keeps its beat.
+# A slam brings the next phrase early, once the ball has had time to leave the skip. A phrase under way keeps its beat,
+# and so does the quiet that a shot has earned.
 func shake() -> void:
-	if _call == 0:
+	if _call == 0 and not _earned:
 		_wait = minf(_wait, WARN)
 
 
@@ -82,6 +84,7 @@ func step(delta: float, active: bool, phase: int) -> void:
 		_step_fall(fall, delta)
 	if not active or not GAP.has(phase):
 		_call = 0
+		_was_open = _open()
 		return
 	_read_guard(phase)
 	_wait -= delta
@@ -104,17 +107,24 @@ func hanging() -> Dictionary:
 	return {}
 
 
-# The next load that lands where the ball will be, and how far its mark has filled. Empty while none does.
+# The next load that lands on the ball if it rolls on, or else the next one that comes near it, and how far its mark has
+# filled. Empty while none does.
 func coming_blow() -> Dictionary:
 	var next := {}
 	var soonest := INF
+	var next_hits := false
 	for fall: Dictionary in falls:
 		var warn: float = fall["warn"]
 		var age: float = fall["age"]
 		var left := warn - age
 		var at: Vector3 = fall["at"]
-		if not fall["down"] and left < soonest and (_ball() + _run() * left - at).slide(Vector3.UP).length() < RADIUS + COMES_NEAR:
+		var miss := (_ball() + _run() * left - at).slide(Vector3.UP).length()
+		var on_it := miss < RADIUS
+		if fall["down"] or miss >= RADIUS + COMES_NEAR or (next_hits and not on_it):
+			continue
+		if left < soonest or (on_it and not next_hits):
 			soonest = left
+			next_hits = on_it
 			next = {"at": at, "share": clampf(age / warn, 0.0, 1.0)}
 	return next
 
@@ -125,16 +135,17 @@ func calling() -> bool:
 
 
 # A player's shot from one point to another. One that passes the hanging load breaks it up there.
-func shot(_weapon: String, from: Vector3, to: Vector3) -> void:
+func shot(weapon: String, from: Vector3, to: Vector3) -> void:
 	for fall: Dictionary in falls:
 		if not fall["hung"] or fall["down"]:
 			continue
 		var load_at: Vector3 = fall["rock"].global_position
-		if HungLoad.struck(load_at, from, to):
+		if HungLoad.struck(load_at, from, to, weapon):
 			shot_down += 1
 			_break_up(fall)
 			_call = 0
 			_wait = GAP[Hoist.Phase.SWARM] + EARNED
+			_earned = true
 			return
 
 
@@ -154,15 +165,19 @@ func _read_guard(phase: int) -> void:
 		_come_down_round_him()
 		_call = 0
 		_wait = maxf(GAP[phase], LEAD + 1.0)
+		_earned = false
 	_was_open = open
 
 
 func _come_down_round_him() -> void:
 	var middle: Vector3 = _rig.global_position
+	var free: Array[Vector3] = []
 	for k in 3:
-		var at := middle - _heading().rotated(Vector3.UP, TAU * k / 3.0) * ROUND_HIM
+		var at := middle - _heading().rotated(Vector3.UP, TAU * k / 3.0) * (ROUND_HIM if k > 0 else BEHIND)
 		if _unmarked(at):
-			_mark(at, LEAD)
+			free.append(at)
+	for at in free:
+		_mark(at, LEAD)
 	_creak(middle)
 
 
@@ -193,6 +208,7 @@ func _loose(phase: int) -> void:
 	var ball := _ball()
 	var run := _run()
 	_wait = GAP[phase]
+	_earned = false
 	_side = -_side
 	if _open():
 		var warn := WARN if phase == Hoist.Phase.SKIP else LEAD
@@ -210,10 +226,11 @@ func _loose(phase: int) -> void:
 	if falling & AHEAD and _unmarked(aim):
 		_mark(aim, LEAD)
 	elif falling & HUNG:
-		var under := HungLoad.beside(ball, _warden.global_position, RADIUS + 1.0)
-		if _unmarked(under):
-			_mark(under, HungLoad.WARN, true)
-			_twang(under)
+		for under in HungLoad.places(ball, _warden.global_position, RADIUS + 1.0, BESIDE):
+			if _unmarked(under):
+				_mark(under, HungLoad.WARN, true)
+				_twang(under)
+				break
 	var across := _heading().cross(Vector3.UP) * BESIDE
 	for side: Array in [[LEFT, -1.0], [RIGHT, 1.0]]:
 		var beside: Vector3 = aim + across * side[1]
@@ -329,18 +346,7 @@ func _swing(fall: Dictionary, share: float) -> void:
 	var at: Vector3 = fall["at"]
 	HungLoad.pose(rock, at + Vector3.UP * SITS, share)
 	if share >= HungLoad.LETS_GO:
-		_free_rope(rock)
-
-
-func _free_rope(rock: Node3D) -> void:
-	var rope := rock.get_node_or_null("Rope") as Node3D
-	if rope == null:
-		return
-	rope.reparent(rock.get_parent())
-	var whip := rope.create_tween()
-	var up := whip.tween_property(rope, "position:y", rope.position.y + Look.HANG_ROPE, WHIP_S)
-	var _eased := up.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	var _gone := whip.tween_callback(rope.queue_free)
+		HungLoad.free_rope(rock)
 
 
 # Broken up in the air: it lands nowhere and its mark goes with it.
@@ -367,7 +373,7 @@ func _land(fall: Dictionary) -> void:
 # The mark goes and the load breaks up where it is.
 func _burst(fall: Dictionary) -> void:
 	_drop(fall, "ring")
-	_free_rope(fall["rock"])
+	HungLoad.free_rope(fall["rock"])
 	_rig.shatter_rock(fall["rock"])
 
 

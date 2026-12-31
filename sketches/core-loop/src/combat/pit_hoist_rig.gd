@@ -138,6 +138,10 @@ var _chute := CHUTE
 
 var _hoist: Hoist
 var _look := Look.new()
+# Built once with the hoist, so a bucket that comes down or breaks costs no frame.
+var _bucket := Look.bucket()
+var _bucket_plates := Look.bucket_plates()
+var _bucket_stave := Look.bucket_stave()
 var _open_paints := {}  # A ramp or a skip between the lens and the ball opens round the ball.
 var _clear: Array[float] = []
 var _armed: Array[bool] = []
@@ -860,9 +864,9 @@ func make_load(hung := false) -> Node3D:
 	var pile := Node3D.new()
 	add_child(pile)
 	if hung:
-		var bucket := Look.view(Look.bucket(), _look.skip_iron())
+		var bucket := Look.view(_bucket, _look.skip_iron())
 		bucket.name = "Bucket"
-		bucket.add_child(Look.view(Look.bucket_plates(), null))
+		bucket.add_child(Look.view(_bucket_plates, null))
 		pile.add_child(bucket)
 		var rope := Look.view(Look.hang_rope_mesh(), _look.rope(), Vector3.UP * (Look.BAIL_UP + Look.HANG_ROPE * 0.5))
 		rope.name = "Rope"
@@ -891,11 +895,10 @@ func shatter_rock(rock: Node3D) -> void:
 # The iron tears into bent plates, and none of them flies at the lens.
 func _break_bucket(bucket: Node3D) -> void:
 	var middle := bucket.global_position
-	var plate := Look.bucket_stave()
 	var iron := _look.skip_iron()
 	for k in Look.STAVES:
 		var turn := TAU * k / Look.STAVES
-		var stave := Look.view(plate, iron)
+		var stave := Look.view(_bucket_stave, iron)
 		add_child(stave)
 		stave.global_transform = Transform3D(Basis(Vector3.UP, turn), middle)
 		var out := Vector3(cos(turn), 0.0, -sin(turn))

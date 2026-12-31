@@ -4,6 +4,7 @@ extends RefCounted
 # and is let go. Shoot it while it hangs. All shares are of its warning, from 0 to 1.
 
 const Look := preload("res://src/combat/pit_hoist_look.gd")
+const Weapons := preload("res://src/combat/weapons.gd")
 
 const WARN := 2.2
 const FROM_M := 34.0
@@ -21,8 +22,14 @@ const TIP := 0.5
 # It hangs half way to the boss, but no nearer to the ball and no farther from it than this.
 const NEAR := 14.0
 const FAR := 28.0
+# A rope that lets go is up and out of the picture this soon.
+const WHIP_S := 0.9
 # How near to it a shot has to pass.
 const SHOT_REACH := 3.0
+# These weapons end on the ground, so what passes under it on their way tears it down as well.
+const GROUND_WEAPONS := [Weapons.CANNON_LANE, Weapons.STICKY_CHARGE]
+# How much farther along the way it may hang when its own place is taken.
+const FARTHER := 8.0
 
 
 # Beside the straight way from the ball to `him`, so it hangs in the picture and never between ball and lens.
@@ -30,6 +37,17 @@ static func beside(ball: Vector3, him: Vector3, aside: float) -> Vector3:
 	var way := (him - ball).slide(Vector3.UP)
 	var ahead := way.normalized() if way.length() > 0.01 else Vector3.FORWARD
 	return ball + ahead * clampf(way.length() * 0.5, NEAR, FAR) + ahead.cross(Vector3.UP) * aside
+
+
+# Every place it may hang, the best first: a little beside the way on either hand, then `wide` of it, then farther along.
+static func places(ball: Vector3, him: Vector3, aside: float, wide: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var ahead := (him - ball).slide(Vector3.UP)
+	ahead = ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD
+	for farther: float in [0.0, FARTHER]:
+		for off: float in [aside, -aside, wide, -wide]:
+			out.append(beside(ball, him, off) + ahead * farther)
+	return out
 
 
 # How high over its landing it is.
@@ -45,8 +63,8 @@ static func height(share: float) -> float:
 
 
 # Puts it where it is at this share over `at`, the place of its middle once it is down. Its rope hangs from far above:
-# the foot swings with the bail and the rope stays upright.
-static func pose(load_node: Node3D, at: Vector3, share: float) -> void:
+# the foot swings with the bail, `bail_up` over the middle, and the rope stays upright.
+static func pose(load_node: Node3D, at: Vector3, share: float, bail_up := Look.BAIL_UP) -> void:
 	var since := maxf(0.0, share - HANGS) * WARN
 	var calm := exp(-CALMS * since)
 	load_node.global_position = at + Vector3(SWING * calm * sin(since * SWAY), height(share), 0.0)
@@ -54,9 +72,25 @@ static func pose(load_node: Node3D, at: Vector3, share: float) -> void:
 	load_node.rotation = Vector3(0.0, 0.0, TILT * calm * sin(since * SWAY - TIPS_LATE) * minf(1.0, since * 4.0) + tips)
 	var rope := load_node.get_node_or_null("Rope") as Node3D
 	if rope != null:
-		rope.global_transform = Transform3D(Basis.IDENTITY, load_node.to_global(Vector3.UP * Look.BAIL_UP) + Vector3.UP * Look.HANG_ROPE * 0.5)
+		rope.global_transform = Transform3D(Basis.IDENTITY, load_node.to_global(Vector3.UP * bail_up) + Vector3.UP * Look.HANG_ROPE * 0.5)
+
+
+# Lets the rope go: it whips up and out of the picture.
+static func free_rope(rock: Node3D) -> void:
+	var rope := rock.get_node_or_null("Rope") as Node3D
+	if rope == null:
+		return
+	rope.reparent(rock.get_parent())
+	var whip := rope.create_tween()
+	var up := whip.tween_property(rope, "position:y", rope.position.y + Look.HANG_ROPE, WHIP_S)
+	var _eased := up.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var _gone := whip.tween_callback(rope.queue_free)
 
 
 # Whether a shot from one point to another passes it.
-static func struck(load_at: Vector3, from: Vector3, to: Vector3) -> bool:
-	return Geometry3D.get_closest_point_to_segment(load_at, from, to).distance_to(load_at) <= SHOT_REACH
+static func struck(load_at: Vector3, from: Vector3, to: Vector3, weapon := "") -> bool:
+	var off := Geometry3D.get_closest_point_to_segment(load_at, from, to) - load_at
+	if weapon in GROUND_WEAPONS:
+		var flat := Vector3(load_at.x, 0.0, load_at.z)
+		off = Geometry3D.get_closest_point_to_segment(flat, from.slide(Vector3.UP), to.slide(Vector3.UP)) - flat
+	return off.length() <= SHOT_REACH
