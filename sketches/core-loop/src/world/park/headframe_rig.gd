@@ -51,5 +51,5 @@ func advance(delta: float) -> void:
 	for i in _views.size():
 		_views[i].transform.basis = _rests[i] * Basis(_axles[i], _turn)
 	# The bearing gives once a turn, where the wheel comes round.
-	if _turn < was and _creak.is_valid() and _views[0].is_inside_tree():
+	if _turn < was and _creak.is_valid() and _views[0].is_visible_in_tree():
 		_creak.call(_views[0].global_position)
