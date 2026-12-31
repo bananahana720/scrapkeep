@@ -469,12 +469,9 @@ shader_parameter/dial_of = null
 shader_parameter/dial_done = null
 shader_parameter/paint = null
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_702x4"]
-normal_enabled = true
-
 [resource]
 script = ExtResource("7_heiw5")
-materials = Array[Material]([SubResource("StandardMaterial3D_6a4ss"), SubResource("StandardMaterial3D_ixybg"), SubResource("StandardMaterial3D_6jl5u"), SubResource("StandardMaterial3D_ixybg"), SubResource("ShaderMaterial_ek1iy"), SubResource("ShaderMaterial_ek1iy"), SubResource("StandardMaterial3D_ixybg"), SubResource("StandardMaterial3D_0cf63"), SubResource("StandardMaterial3D_mbbi2"), SubResource("StandardMaterial3D_7m05l"), SubResource("StandardMaterial3D_0w2uq"), SubResource("StandardMaterial3D_0cf63"), SubResource("ShaderMaterial_ek1iy"), SubResource("StandardMaterial3D_nfvkj"), SubResource("StandardMaterial3D_sjo0t"), SubResource("StandardMaterial3D_d0ojt"), SubResource("StandardMaterial3D_d0ojt"), SubResource("ShaderMaterial_0cd2a"), SubResource("StandardMaterial3D_fdf2h"), SubResource("ShaderMaterial_x4img"), SubResource("ShaderMaterial_d8brd"), SubResource("ShaderMaterial_b11ds"), SubResource("ShaderMaterial_kp1vy"), SubResource("StandardMaterial3D_a87cw"), SubResource("StandardMaterial3D_0djiy"), SubResource("StandardMaterial3D_srs3d"), SubResource("ShaderMaterial_5tkpx"), SubResource("StandardMaterial3D_pfaq7"), SubResource("StandardMaterial3D_srs3d"), SubResource("ShaderMaterial_5tkpx"), SubResource("StandardMaterial3D_2ng4m"), SubResource("StandardMaterial3D_6jl5u"), SubResource("ShaderMaterial_fwph3"), SubResource("StandardMaterial3D_u51ha"), SubResource("ShaderMaterial_5tkpx"), SubResource("StandardMaterial3D_dma3g"), SubResource("StandardMaterial3D_u51ha"), SubResource("StandardMaterial3D_5o1x5"), SubResource("ShaderMaterial_nhjpp"), SubResource("StandardMaterial3D_yn8f5"), SubResource("StandardMaterial3D_l7qqw"), SubResource("StandardMaterial3D_mbbi2"), SubResource("StandardMaterial3D_nv848"), SubResource("StandardMaterial3D_pfaq7"), SubResource("StandardMaterial3D_aylay"), SubResource("ShaderMaterial_seea5"), SubResource("StandardMaterial3D_702x4")])
+materials = Array[Material]([SubResource("StandardMaterial3D_6a4ss"), SubResource("StandardMaterial3D_ixybg"), SubResource("StandardMaterial3D_6jl5u"), SubResource("StandardMaterial3D_ixybg"), SubResource("ShaderMaterial_ek1iy"), SubResource("ShaderMaterial_ek1iy"), SubResource("StandardMaterial3D_ixybg"), SubResource("StandardMaterial3D_0cf63"), SubResource("StandardMaterial3D_mbbi2"), SubResource("StandardMaterial3D_7m05l"), SubResource("StandardMaterial3D_0w2uq"), SubResource("StandardMaterial3D_0cf63"), SubResource("ShaderMaterial_ek1iy"), SubResource("StandardMaterial3D_nfvkj"), SubResource("StandardMaterial3D_sjo0t"), SubResource("StandardMaterial3D_d0ojt"), SubResource("StandardMaterial3D_d0ojt"), SubResource("ShaderMaterial_0cd2a"), SubResource("StandardMaterial3D_fdf2h"), SubResource("ShaderMaterial_x4img"), SubResource("ShaderMaterial_d8brd"), SubResource("ShaderMaterial_b11ds"), SubResource("ShaderMaterial_kp1vy"), SubResource("StandardMaterial3D_a87cw"), SubResource("StandardMaterial3D_0djiy"), SubResource("StandardMaterial3D_srs3d"), SubResource("ShaderMaterial_5tkpx"), SubResource("StandardMaterial3D_pfaq7"), SubResource("StandardMaterial3D_srs3d"), SubResource("ShaderMaterial_5tkpx"), SubResource("StandardMaterial3D_2ng4m"), SubResource("StandardMaterial3D_6jl5u"), SubResource("ShaderMaterial_fwph3"), SubResource("StandardMaterial3D_u51ha"), SubResource("ShaderMaterial_5tkpx"), SubResource("StandardMaterial3D_dma3g"), SubResource("StandardMaterial3D_u51ha"), SubResource("StandardMaterial3D_5o1x5"), SubResource("ShaderMaterial_nhjpp"), SubResource("StandardMaterial3D_yn8f5"), SubResource("StandardMaterial3D_l7qqw"), SubResource("StandardMaterial3D_mbbi2"), SubResource("StandardMaterial3D_nv848"), SubResource("StandardMaterial3D_pfaq7"), SubResource("StandardMaterial3D_aylay"), SubResource("ShaderMaterial_seea5")])
 surfaces = Array[Dictionary]([{
 "aabb": AABB(0, 44, 59.8279, 11.90051, 1e-05, 1.1721001),
 "attribute_data": PackedByteArray("AAAAAAAAAAAAAIA8AAAAAAAAAD0AAAAA"),
@@ -895,14 +892,4 @@ surfaces = Array[Dictionary]([{
 "uv_scale": Vector4(0, 0, 0, 0),
 "vertex_count": 3,
 "vertex_data": PackedByteArray("AACQwQAAAABSavlBVyRkwQAAAAAeOQRCAACQwc3MTL9SavlB8CYTq1h3c0M4aR63gcJxRwE2/3+sp/pQ")
-}, {
-"aabb": AABB(0.24614239, 0.0006575696, -0.112308115, 0.053826153, 0.02253827, 0.043452114),
-"attribute_data": PackedByteArray("Bn4G/JOZp//Fkx30"),
-"format": 34896613399,
-"index_count": 3,
-"index_data": PackedByteArray("AAABAAIA"),
-"primitive": 3,
-"uv_scale": Vector4(0, 0, 0, 0),
-"vertex_count": 3,
-"vertex_data": PackedByteArray("AACAUAAAFBT//wAAI9MUFAvK/////xQUstkOiLLZDoiy2Q6I")
 }])

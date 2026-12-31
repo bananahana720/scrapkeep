@@ -11,6 +11,10 @@ var file := FirstMeshes.new()
 var _kinds := {}
 
 
+func kinds() -> Dictionary:
+	return _kinds
+
+
 func take_files(paths: PackedStringArray) -> void:
 	for path in paths:
 		var scene := load(path) as PackedScene
@@ -28,18 +32,21 @@ func take_files(paths: PackedStringArray) -> void:
 func take_views(top: Node) -> void:
 	for view: GeometryInstance3D in top.find_children("*", "GeometryInstance3D", true, false):
 		var mesh: Mesh = null
-		if view is MeshInstance3D:
-			mesh = view.mesh
-		elif view is MultiMeshInstance3D and view.multimesh != null:
-			mesh = view.multimesh.mesh
-		elif view is GPUParticles3D:
-			mesh = view.draw_pass_1
+		var single := view as MeshInstance3D
+		var many := view as MultiMeshInstance3D
+		var cloud := view as GPUParticles3D
+		if single != null:
+			mesh = single.mesh
+		elif many != null and many.multimesh != null:
+			mesh = many.multimesh.mesh
+		elif cloud != null:
+			mesh = cloud.draw_pass_1
 		if mesh == null:
 			continue
 		for i in mesh.get_surface_count():
 			var paint: Material = view.material_override
-			if paint == null and view is MeshInstance3D:
-				paint = view.get_active_material(i)
+			if paint == null and single != null:
+				paint = single.get_active_material(i)
 			elif paint == null:
 				paint = mesh.surface_get_material(i)
 			while paint != null:
@@ -47,9 +54,9 @@ func take_views(top: Node) -> void:
 				paint = paint.next_pass
 
 
-# Kinds that `other` has are left out.
-func skip(other: RefCounted) -> void:
-	_kinds.merge(other._kinds)
+# These are left out.
+func skip(others: Dictionary) -> void:
+	_kinds.merge(others)
 
 
 # False when it was known already.

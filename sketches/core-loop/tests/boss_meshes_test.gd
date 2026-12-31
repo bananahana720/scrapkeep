@@ -2,8 +2,8 @@
 extends SceneTree
 # guards: src/presentation/bake_warm.gd src/presentation/first_meshes.gd tools/boss_meshes.gd assets/generated/boss_meshes_waking.tres
 # What a boss's arena adds is asked of the driver while the park before it loads, or the entrance waits for all of it.
-# A look that is new in the arena: godot --headless --path . --script res://tools/boss_meshes.gd -- --table=park
-# Planted: bake_warm.gd without its "boss_meshes" step -> FAIL on "the park before a boss asks for all of it".
+# A look that is new in the arena: godot --headless --path . --script res://tools/boss_meshes.gd
+# Planted: bake_warm.gd without its "boss_meshes" row -> FAIL on "the park before a boss asks for it once".
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
@@ -23,13 +23,14 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-@warning_ignore_start("return_value_discarded")
+@warning_ignore_start("return_value_discarded", "unsafe_method_access")
 
 
 func _run() -> void:
 	seed(1)
 	var game := Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
@@ -47,10 +48,16 @@ func _run() -> void:
 	var warm := BakeWarm.new()
 	root.add_child(warm)
 	warm.set_process(false)
+	warm.queue_stage_extras(WORLD)
+	var step := "boss_meshes:" + FirstMeshes.of_boss(kind)
+	_t.check("a park without a boss does not ask for it", step not in warm.extra_queue_tags())
 	warm.queue_stage_extras(WORLD, "", kind)
-	_t.eq("the park before a boss asks for all of it", _asked(warm), file.surfaces.size())
 	warm.queue_stage_extras(WORLD, "", kind)
-	_t.eq("and only once", _asked(warm), file.surfaces.size())
+	_t.eq("the park before a boss asks for it once", warm.extra_queue_tags().count(step), 1)
+	for i in file.surfaces.size():
+		var mesh := file.ask(i)
+		_t.check("mesh %d of it stands" % i, RenderingServer.mesh_get_surface_count(mesh) == 1)
+		RenderingServer.free_rid(mesh)
 	warm.free()
 	game.flow.enter_stage(last, Vector3.ZERO, false)
 	for i in SETTLES:
@@ -60,7 +67,7 @@ func _run() -> void:
 	for i in file.surfaces.size():
 		known.know(file.materials[i], file.surfaces[i].format)
 	var arena := Meshes.new()
-	arena.skip(known)
+	arena.skip(known.kinds())
 	game.flow.enter_boss(Vector3.ZERO)
 	for i in SETTLES:
 		await process_frame
@@ -68,15 +75,3 @@ func _run() -> void:
 	var missed: int = arena.file.surfaces.size()
 	_t.check("the file still knows the arena", missed <= file.surfaces.size() * MAY_MISS, "%d looks are not in it, it has %d. Run tools/boss_meshes.gd" % [missed, file.surfaces.size()])
 	quit(_t.verdict())
-
-
-# Runs the steps of the file and no others, and says how many meshes the driver was asked for.
-func _asked(warm: BakeWarm) -> int:
-	var mine := func(step: Dictionary) -> bool: return String(step.kind).begins_with("boss_mesh")
-	while warm._extra_queue.any(mine):
-		var at := warm._extra_queue.find_custom(mine)
-		warm._step_extra(warm._extra_queue.pop_at(at))
-	return warm._asked_meshes.size()
-
-
-@warning_ignore_restore("return_value_discarded")
