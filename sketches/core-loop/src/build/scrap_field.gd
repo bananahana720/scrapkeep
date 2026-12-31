@@ -542,6 +542,8 @@ func note_laid(gone: Array) -> void:
 
 # The spots of the laid pieces that are gone.
 func laid_gone() -> Array:
+	# What still comes out may fold laid pieces into itself. Whoever saves asks here first and for what lies there next.
+	_lay(_to_lay.size())
 	return _laid_gone.duplicate()
 
 

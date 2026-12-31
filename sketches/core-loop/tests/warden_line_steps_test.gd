@@ -10,7 +10,14 @@ const PIECES := 750
 const COGS := 150
 const AT_ONCE := 60
 const FAR := Vector3(900.0, 0.0, 900.0)
+const LAID_LINES := 9
 const STEP_S := 1.0 / 64.0
+
+
+class Ground:
+	func drop_point(x: float, z: float, lift: float) -> Vector3:
+		return Vector3(x, lift, z)
+
 
 var _t: T = T.new("warden_line_steps_test")
 
@@ -39,6 +46,22 @@ func _run() -> void:
 	_t.eq("a run saved in the same moment holds it all", _held(field), {"scrap": PIECES, "cogs": COGS})
 	field.free()
 
+	# Laid pieces are folded into the new ones where there are too many. A save must not count such a piece twice.
+	for steps_before: int in [0, 3, 8, 30]:
+		field = _field()
+		var laid := _lay_the_park(field)
+		field.drop_line(Vector3.ZERO, Vector3.FORWARD, 30.0, PIECES, _luck(), 6.0)
+		for _i: int in steps_before:
+			field.step(FAR, 0.0, STEP_S)
+		var gone := field.laid_gone()
+		var left := field.lying()
+		field.free()
+		var again := _field()
+		_lay_the_park(again, gone)
+		again.lay_again(left)
+		_t.eq("saved %d steps after the fall, the park comes back with as much scrap" % steps_before, _worth(again, gone.size(), laid), laid + PIECES)
+		again.free()
+
 	field = _dropped()
 	var pulled := field.pull_along_segment(Vector3.ZERO, Vector3.FORWARD * 30.0, 20.0, 0.0)
 	_t.eq("a card taken in the same moment pulls in all of them", pulled, ScrapField.MAX_PIECES + COGS)
@@ -63,6 +86,22 @@ func _field() -> ScrapField:
 	root.add_child(field)
 	field.setup()
 	return field
+
+
+# A park's own scrap, but for the spots that were taken. Says how many pieces it has.
+func _lay_the_park(field: ScrapField, gone: Array = []) -> int:
+	var lines: Array = []
+	for i: int in LAID_LINES:
+		lines.append([Vector2(-60.0, 100.0 + i * 9.0), Vector2(60.0, 100.0 + i * 9.0)])
+	field.lay_out(Ground.new(), lines, 1.0, _luck())
+	var laid := field.count()
+	field.note_laid(gone)
+	return laid
+
+
+# The worth of all scrap there: what the park still lays, and what lies there besides.
+func _worth(field: ScrapField, gone: int, laid: int) -> int:
+	return laid - gone + int(_held(field)["scrap"])
 
 
 func _luck() -> RandomNumberGenerator:
