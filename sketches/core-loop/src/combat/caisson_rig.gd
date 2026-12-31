@@ -2,6 +2,7 @@ extends Node3D
 
 # The lamps count from the gallery down to the last shift on the floor.
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const HungLoad := preload("res://src/combat/hung_load.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const Deck := preload("res://src/combat/caisson_deck.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
@@ -174,7 +175,9 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 		curtains.append(_curtain(way, terrain, curtains.size() == 2))
 		curtained.append(1.0)
 		roofs.append(_roof(way))
-		_valve(way, arches.size() == 3)
+		var tube: Object = way
+		var sill: PackedVector3Array = tube.call("ring", -way.mouth_m)
+		_valve(lip, sill[0].y, way.first.z, arches.size() == 3)
 		seams.append(_seam(lip.origin, terrain, bar, arrow))
 		kicks.append(1.0)
 		var puff := []
@@ -456,13 +459,11 @@ func _climb(way, terrain) -> Array:
 
 
 # A valve on a pipe that comes down from the crown of the arch, its wheel towards the bowl with a cream target on the hub.
-func _valve(way, pointed: bool) -> void:
-	var lip: Transform3D = way.frame(-way.mouth_m)
-	var floor_y: float = way.ring(-way.mouth_m)[0].y
+func _valve(lip: Transform3D, floor_y: float, into: Vector3, pointed: bool) -> void:
 	var valve := Node3D.new()
 	valve.name = "Valve%d" % (valves.size() + 1)
 	add_child(valve)
-	var out: Vector3 = (-way.first.z * Vector3(1, 0, 1)).normalized()
+	var out := -into.slide(Vector3.UP).normalized()
 	var at := lip.origin + out * VALVE_OUT
 	at.y = floor_y + VALVE_UP
 	valve.global_transform = Transform3D(Basis.looking_at(-out, Vector3.UP), at)
@@ -472,16 +473,17 @@ func _valve(way, pointed: bool) -> void:
 	# Its foot is bolted to the pipe over it.
 	body.rotation.z = PI
 	body.position = Vector3(0.0, VALVE_SCALE, -VALVE_SCALE * 0.55)
-	Paint.apply_paint(body)
+	var _body_paint := Paint.apply_paint(body)
 	var wheel := Node3D.new()
 	valve.add_child(wheel)
 	wheel.position.z = VALVE_SCALE * 0.2
 	var rim := VALVE_WHEEL.instantiate() as Node3D
 	wheel.add_child(rim)
 	rim.scale = Vector3.ONE * VALVE_SCALE
-	Paint.apply_paint(rim)
+	var _rim_paint := Paint.apply_paint(rim)
 	var target := Look.view(Look.flat_target(), null, Vector3(0.0, 0.0, 0.5))
 	target.visible = false
+	target.add_to_group(HungLoad.TARGETS)
 	wheel.add_child(target)
 	_targets.append(target)
 	var crown := (POINTED_CROWN if pointed else ROUND_CROWN)[-1].y

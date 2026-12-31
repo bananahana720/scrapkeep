@@ -258,7 +258,7 @@ func _beside(beacon) -> void:
 	await physics_frame
 
 
-func _marks(player: Player, hand: Warden, driver) -> void:
+func _marks(player: Player, hand: Warden, driver: Islands) -> void:
 	player.reset_to(Vector3(-40, 100, 200), Vector3.BACK * SPEED)
 	await physics_frame
 	await physics_frame
@@ -285,7 +285,7 @@ func _marks(player: Player, hand: Warden, driver) -> void:
 
 
 # The ball sails through the rope, falls, rolls on and meets the Warden with no key touched.
-func _cut(i: int, before: int, player: Player, hand: Warden, driver, rig, hz: int, height := 84.0) -> void:
+func _cut(i: int, before: int, player: Player, hand: Warden, driver: Islands, rig, hz: int, height := 84.0) -> void:
 	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(HEADINGS[i]))
 	player.reset_to(Islands.slice_at(i, height) - way * 30.0, way * SPEED + Vector3.UP * 14.0)
 	var tick := 0
@@ -357,7 +357,7 @@ func _comes_down(player: Player, hand: Warden, rig, hz: int) -> void:
 		await physics_frame
 
 
-func _floor_wakes(player: Player, hand: Warden, driver, hz: int) -> void:
+func _floor_wakes(player: Player, hand: Warden, driver: Islands, hz: int) -> void:
 	player.reset_to(Vector3(0, 47, 480), Vector3.BACK * 6.0)
 	var most := 0
 	# A blow reaches the ball the way the game's own combat passes it on.
@@ -383,7 +383,7 @@ func _floor_wakes(player: Player, hand: Warden, driver, hz: int) -> void:
 
 # Nothing falls while the ball flies, nor in its first second and a half on the ground. Then rope and stone make one
 # phrase of two blows, and the floor is quiet. A ball that stands gets rope after rope until it rolls again.
-func _rhythm(player: Player, driver, hz: int, pause: float, ear: Ear) -> void:
+func _rhythm(player: Player, driver: Islands, hz: int, pause: float, ear: Ear) -> void:
 	while driver.threats() > 0:
 		await physics_frame
 	if T.plant_active("--plant-hurry"):
@@ -452,7 +452,8 @@ func _hears_phrases(roll: Dictionary, cuts: int, pause: float) -> void:
 	t.check("the floor is quiet for %.1f s after a phrase" % pause, quiets.size() >= 1
 			and quiets.all(func(s: float) -> bool: return s >= pause - 0.03 and s <= pause + 0.1), str(quiets))
 	var three := INF
-	for k in range(2, roll.ends.size()):
+	var ends: Array = roll.ends
+	for k in range(2, ends.size()):
 		three = minf(three, roll.ends[k] - roll.ends[k - 2])
 	t.check("at most two blows fall within 6 s", three > 6.0, "three in %.2f s" % three)
 
@@ -461,7 +462,7 @@ func _hears_phrases(roll: Dictionary, cuts: int, pause: float) -> void:
 func _hears_the_stone(roll: Dictionary, seconds: float) -> void:
 	var snaps: Array = [] if T.plant_active("--plant-mute") else roll.snaps
 	var due: Array = []
-	for k in roll.starts.size():
+	for k: int in roll.starts.size():
 		if roll.kinds[k] == "S" and roll.starts[k] + 1.75 < seconds:
 			due.append(roll.starts[k] + 0.76 * 2.2)
 	var good: bool = snaps.size() >= due.size() and not due.is_empty()
@@ -530,11 +531,14 @@ func _rope_lies_low(world: Node3D, bowl: Bowl, hz: int) -> void:
 
 # When each blow was announced and fell, "R" or "S" for each, when each stone's line was heard, when the ball came down, and since when it has rolled for
 # a second. It rolls in a ring of about 40 m round the middle of the bowl, or it brakes.
-func _listen(player: Player, driver, hz: int, seconds: float, rolling: bool) -> Dictionary:
+func _listen(player: Player, driver: Islands, hz: int, seconds: float, rolling: bool) -> Dictionary:
 	var out := {"starts": [], "ends": [], "fell": [], "snaps": [], "kinds": "", "down": -1.0, "rolls": INF, "bursts": 0, "astray": 0, "met": 0}
 	var ropes: int = driver.plucks
 	var stones: int = driver.stones
 	var met: int = driver.struck.pluck
+	var starts: Array = out.starts
+	var ends: Array = out.ends
+	var fell: Array = out.fell
 	# The marks on the ground, each with the place of its start in the lists.
 	var live := {}
 	for mark: Node3D in driver.marks():
@@ -563,8 +567,8 @@ func _listen(player: Player, driver, hz: int, seconds: float, rolling: bool) -> 
 			if not id in lying:
 				if live[id] >= 0:
 					out.fell[live[id]] = now
-					out.ends.append(now)
-				live.erase(id)
+					ends.append(now)
+				var _erased := live.erase(id)
 		for id: int in lying:
 			if not id in live:
 				live[id] = out.starts.size()
@@ -573,8 +577,8 @@ func _listen(player: Player, driver, hz: int, seconds: float, rolling: bool) -> 
 				out.snaps.append([now, row[1]])
 		heard = ear.heard.size()
 		if driver.plucks > ropes or driver.stones > stones:
-			out.starts.append(now)
-			out.fell.append(-1.0)
+			starts.append(now)
+			fell.append(-1.0)
 			out.kinds += "R" if driver.plucks > ropes else "S"
 			ropes = driver.plucks
 			stones = driver.stones
@@ -596,7 +600,7 @@ func _listen(player: Player, driver, hz: int, seconds: float, rolling: bool) -> 
 
 
 # A pilot on a wheel's ride is already told which rope it leads to.
-func _aboard(player: Player, hand: Warden, driver, game_world: World) -> void:
+func _aboard(player: Player, hand: Warden, driver: Islands, game_world: World) -> void:
 	var wheel: Dictionary = Islands.WHEELS[1]
 	player.reset_to(wheel.mouth, Vector3.ZERO)
 	game_world.ride = RefCounted.new()
@@ -612,7 +616,7 @@ func _aboard(player: Player, hand: Warden, driver, game_world: World) -> void:
 
 # Nobody is sent on a ride without a rope at its end: each wheel that takes the ball ends where a rope that still stands
 # is marked for a ball that flies on.
-func _rides_reach_a_rope(driver, machines: Contraptions) -> void:
+func _rides_reach_a_rope(driver: Islands, machines: Contraptions) -> void:
 	if driver.cuts() == Islands.FEET.size():
 		return
 	var running := 0
@@ -629,11 +633,11 @@ func _rides_reach_a_rope(driver, machines: Contraptions) -> void:
 			continue
 		running += 1
 		var rope := _rope_for(driver, at, way)
-		t.check("with %s cut the ride from %s ends at a rope that stands" % [driver.gone, wheel.first], rope >= 0 and not driver.gone[rope], "ends at %s" % at)
-	t.check("with %s cut a wheel runs" % [driver.gone], running > 0)
+		var _a := t.check("with %s cut the ride from %s ends at a rope that stands" % [driver.gone, wheel.first], rope >= 0 and not driver.gone[rope], "ends at %s" % at)
+	var _b := t.check("with %s cut a wheel runs" % [driver.gone], running > 0)
 
 
-func _rope_for(driver, at: Vector3, way: Vector3) -> int:
+func _rope_for(driver: Islands, at: Vector3, way: Vector3) -> int:
 	var asked := Islands.new()
 	asked.gone.assign(driver.gone)
 	return asked.rope_called(at, way.normalized() * 30.0)
@@ -653,7 +657,7 @@ func _wheels() -> void:
 		t.eq("the west wheel with %s" % [case[0]], _takes(machines, Islands.WHEELS[1].mouth), case[2])
 	machines.stand_still("bullwheel_east_1", true)
 	machines.reset()
-	t.check("a new try starts with running wheels", _takes(machines, Islands.WHEELS[0].mouth))
+	var _a := t.check("a new try starts with running wheels", _takes(machines, Islands.WHEELS[0].mouth))
 	machines.get_parent().free()
 
 

@@ -92,6 +92,7 @@ const STONE_FAR_M := 55.0
 # A blow that falls this near to where the ball will be is one to warn of.
 const COMES_NEAR_M := 3.0
 const STONE_HANGS := "hoist_ore_hung"
+const STONE_SHOT := "hoist_ore"
 # What each blow is called when it was the last one (core/event_kinds.gd).
 const ATTACK_IDS := {"pluck": "W08", "ballast": "W09"}
 # The stone comes down so far ahead of the middle of its ring, where the ball sees it land.
@@ -175,6 +176,8 @@ var _knocked := PackedFloat32Array([INF, INF, INF])
 var thuds := 0
 var _thudded := INF
 var _speed_before := Vector3.ZERO
+var _facts := Signal()
+var _terrain: Object
 var _ball_at := Vector3.ZERO
 var _view: Moorings
 var _rig
@@ -293,7 +296,11 @@ func install(w) -> void:
 	_view.build(w.terrain, FEET, TOPS, HOLDS)
 	_view.hang_hoops(WHEELS)
 	if w.fleet != null:
-		SignalLifetime.listen(_view, w.fleet.events().shot_fired, shot.bind(w))
+		var events: Object = w.fleet.events()
+		_facts = events.get("world_fact")
+		var shots: Signal = events.get("shot_fired")
+		SignalLifetime.listen(_view, shots, shot)
+		_terrain = w.terrain
 	for wheel: Dictionary in WHEELS:
 		for side: float in [-1.0, 1.0]:
 			posts.append({"first": wheel.first, "at": wheel.mouth + wheel.way.normalized().cross(Vector3.UP) * POSTS_M * side})
@@ -470,12 +477,19 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	_sound(w, "warn_tether", at, 0.85)
 
 
+# Asks the fleet of this moment: one given after install is told too.
+func _tell(fleet: Object, fact: String, at: Vector3) -> void:
+	var events: Object = fleet.call("events")
+	var facts: Signal = events.get("world_fact")
+	facts.emit(fact, at)
+
+
 # The rope is struck and not the Warden: what is seen and told of it stands at the rope, and nothing at him.
 func _tell_cut(w, at: Vector3, way: Vector3) -> void:
 	_view.burst("cut", at, way, way, w.terrain)
 	if w.fleet == null:
 		return
-	w.fleet.events().world_fact.emit(ROPE_SNAPS, at)
+	_tell(w.fleet, ROPE_SNAPS, at)
 	var ctx = w.fleet.ctx
 	if ctx != null and ctx.flow != null and ctx.flow.has_method("begin_fight"):
 		ctx.flow.begin_fight()
@@ -806,7 +820,7 @@ static func whip_mark(parent: Node, terrain, string: int, at: Vector3, v: Vector
 	return Telegraph.lane(parent, terrain, Threat.Type.LANE, FEET[string], aim, maxf(LANE_M, aim.length() + LANE_PAST_M), 13.0, 3.5, PLUCK_WARN, true)
 
 
-static func ballast_mark(parent: Node, terrain, at: Vector3, v: Vector3) -> Node3D:
+static func ballast_mark(parent: Node, terrain, at: Vector3, v: Vector3) -> Telegraph:
 	return Telegraph.ring(parent, terrain, Threat.Type.INSTANT, at + (v.slide(Vector3.UP) * BALLAST_WARN).limit_length(STONE_FAR_M), 7.5, 4.0)
 
 
@@ -859,16 +873,16 @@ func hanging() -> Dictionary:
 
 
 # A player's shot from one point to another. One that passes the stone while it hangs breaks it up there and ends the phrase.
-func shot(weapon: String, from: Vector3, to: Vector3, w) -> void:
+func shot(weapon: String, from: Vector3, to: Vector3) -> void:
 	var stone := _view.stone_at()
 	if not stone.is_finite() or not HungLoad.struck(stone, from, to, weapon):
 		return
 	stones_shot += 1
-	_view.break_stone(w.terrain)
+	_view.break_stone(_terrain)
 	_clear_marks()
 	_start_phrase()
 	_reload = _pause() + EARNED_S
-	_sound(w, "womp", stone, 1.2)
+	_facts.emit(STONE_SHOT, stone)
 
 
 # The next blow that falls on the ball if it rolls on, and how far its mark has filled. Empty while none does.
@@ -878,8 +892,8 @@ func coming_blow() -> Dictionary:
 	for row: Dictionary in _hazards:
 		var left: float = row.seconds - row.age
 		var there := _ball_at + _speed_before * left
-		var mark: Node3D = row.mark
-		var middle: Vector3 = mark.center
+		var mark: Telegraph = row.mark
+		var middle := mark.center
 		if row.kind == "pluck":
 			middle += mark.dir * (there - middle).dot(mark.dir)
 		if left < soonest and mark.contains(there.move_toward(middle, COMES_NEAR_M)):
@@ -927,7 +941,7 @@ func _drop_stone(w, at: Vector3, v: Vector3) -> void:
 	spot.y = w.terrain.height(spot.x, spot.z)
 	_view.drop_ballast(spot, way, BALLAST_WARN)
 	# It stops with a jerk on its line. The line is heard to part when it lets go.
-	w.fleet.events().world_fact.emit(STONE_HANGS, spot + Vector3.UP * HungLoad.AT_M)
+	_tell(w.fleet, STONE_HANGS, spot + Vector3.UP * HungLoad.AT_M)
 	_sound(w, "warn_tether", ring.center, 1.3)
 
 

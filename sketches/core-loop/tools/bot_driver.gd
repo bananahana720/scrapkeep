@@ -4,6 +4,8 @@ const StrikeField := preload("res://src/world/events/strike_field.gd")
 const LIES_NEAR_M := 45.0
 const BossHazard := preload("res://src/boss/hazard.gd")
 const OreFall := preload("res://src/combat/pit_ore_fall.gd")
+const Caisson := preload("res://src/combat/caisson_fight.gd")
+const Islands := preload("res://src/combat/warden_islands.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const TelegraphScript := preload("res://src/combat/telegraph.gd")
@@ -1518,7 +1520,7 @@ func _roam(delta: float) -> void:
 				return
 			if target.is_finite():
 				_goal = "carry lightning"
-				var field = strikes
+				var field: StrikeField = strikes
 				if field != null and field.relay != null and field.relay.active and not _hazards().is_empty() and _kit("boss_phrase"):
 					_through_phrase(target, field.relay.phrase.hanging(), delta)
 					return
@@ -2781,7 +2783,7 @@ func _ground_fight(target: Node3D, short: bool, delta: float) -> void:
 	_ram_laps(target, _aim_node(target, short), delta)
 
 
-func _caisson_fight(fight, target: Node3D, delta: float) -> void:
+func _caisson_fight(fight: Caisson, target: Node3D, delta: float) -> void:
 	var ball: Vector3 = game.player.shown_position()
 	_goal = fight.job()
 	# This approach bypasses _drive. Keep its usual escape when a slow
@@ -2906,8 +2908,9 @@ func _rope_fight(target: Node3D, delta: float) -> void:
 				source.press["jump_pressed"] = true
 		_:
 			_goal = "roll to a wheel"
-			if driver.threats() > 0 and _kit("boss_phrase"):
-				_through_phrase(at, driver.hanging(), delta)
+			var fight: Islands = driver
+			if fight != null and fight.threats() > 0 and _kit("boss_phrase"):
+				_through_phrase(at, fight.hanging(), delta)
 			else:
 				_act(at, null, delta)
 

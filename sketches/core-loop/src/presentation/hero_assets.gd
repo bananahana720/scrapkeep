@@ -3842,7 +3842,8 @@ func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
 		return
 	var sign_move := Transform3D.IDENTITY
 	# The islands' Warden is of this family too, with a driver of his own.
-	var mind := warden.mount_driver as WardenMind
+	var driver: Object = warden.mount_driver
+	var mind := driver as WardenMind
 	if mind != null and mind.sign_shown != 0 and mind.phase == "perched" and not current in MIND_FLIGHT_CLIPS:
 		var fallen: Array = rec.lost
 		sign_move = MindGestures.body(mind.sign_shown, mind.sign_age)

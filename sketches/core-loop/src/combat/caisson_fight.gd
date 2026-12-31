@@ -181,7 +181,7 @@ func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
 
 # Whether he is shut, so that a blow on him costs him nothing. It does not say so to the ball that has just broken him.
 func shut() -> bool:
-	return is_instance_valid(_warden) and not _warden.staggered() and _since_break > AFTER_BREAK_S
+	return is_instance_valid(_warden) and not _lies_open() and _since_break > AFTER_BREAK_S
 
 
 func warning() -> bool:
@@ -427,34 +427,39 @@ func _mark(warden, ball: Vector3) -> void:
 		for side: float in [-1.0, 1.0]:
 			var post := _in_bowl(aim + ahead_of.cross(Vector3.UP) * side * GATE_M)
 			if ((post - aim) * Vector3(1, 0, 1)).length() > Rig.DANGER + 1.0:
-				_roof(warden, post)
+				var _marked := _roof(post)
 	elif what == Phrase.ROOF:
-		if not _roof(warden, aim):
+		if not _roof(aim):
 			return
 	else:
 		if not rig.loosen(warden.terrain, aim, true):
 			return
 		var at: Vector3 = rig.falls.back().ring.center
-		warden.fleet.events().world_fact.emit("caisson_vent", at)
+		_tell("caisson_vent", at)
 		if what == Phrase.BOTH:
 			# Two distinct places, even if the ball stopped after landing.
 			var other := _in_bowl(ball)
 			if ((ball - aim) * Vector3(1, 0, 1)).length() < 18.0:
 				other = aim + ((centre - aim).normalized() if aim != centre else Vector3.BACK) * 19.0
-			if _roof(warden, other) and lit < 0 and _age < 1.5:
+			if _roof(other) and lit < 0 and _age < 1.5:
 				_sound(warden, at, 22.0)
 				_echo_below = rig.falls.back().ring.center
 				_below_delay = ECHO
 	if not phrase.calling() and lit >= 0:
-		warden.fleet.events().world_fact.emit(VALVE_TURNS, rig.valve_at(lit))
+		_tell(VALVE_TURNS, rig.valve_at(lit))
 	_next_mark = phrase.done(_left)
 
 
-func _roof(warden, at: Vector3) -> bool:
-	if not rig.loosen(warden.terrain, at):
+func _tell(fact: String, at: Vector3) -> void:
+	var facts: Signal = _warden.fleet.events().world_fact
+	facts.emit(fact, at)
+
+
+func _roof(at: Vector3) -> bool:
+	if not rig.loosen(_warden.terrain, at):
 		return false
 	var over: Vector3 = rig.falls.back().ring.center
-	warden.fleet.events().caisson_roof.emit(over + Vector3.UP * 23.0)
+	_warden.fleet.events().caisson_roof.emit(over + Vector3.UP * 23.0)
 	return true
 
 
@@ -464,7 +469,7 @@ func _in_bowl(at: Vector3) -> Vector3:
 
 # The valve over a lit mouth turns while he calls and until what he called has come down, but not while he lies open.
 func valve_turns() -> bool:
-	return lit >= 0 and flying < 0 and not _warden.staggered() and (phrase.calling() or not rig.falls.is_empty())
+	return lit >= 0 and flying < 0 and not _lies_open() and (phrase.calling() or not rig.falls.is_empty())
 
 
 # The turning valve nearest to `ball` and how long it has turned, or an empty dictionary.
@@ -477,6 +482,10 @@ func hanging(ball: Vector3) -> Dictionary:
 	return {"at": at, "age": _turned}
 
 
+func _lies_open() -> bool:
+	return _warden.staggered()
+
+
 # A player's shot from one point to another. One that hits a turning valve shuts it.
 func shot(weapon: String, from: Vector3, to: Vector3) -> void:
 	if not valve_turns():
@@ -486,21 +495,23 @@ func shot(weapon: String, from: Vector3, to: Vector3) -> void:
 			_next_mark = phrase.hush(_left)
 			rig.call_off()
 			rig.shut_valve(i)
-			_warden.fleet.events().world_fact.emit(VALVE_SHUTS, rig.valve_at(i))
+			_tell(VALVE_SHUTS, rig.valve_at(i))
 			return
 
 
 # The next blow that comes where the ball will be, and how far its mark has filled. Empty while none does.
 func coming_blow() -> Dictionary:
 	var next := {}
-	var ball: Vector3 = _warden.target.shown_position()
-	var run: Vector3 = _warden.target.planar_velocity()
+	var target: Object = _warden.target
+	var ball: Vector3 = target.call("shown_position")
+	var run: Vector3 = target.call("planar_velocity")
 	var soonest := INF
 	for fall: Dictionary in rig.falls:
 		var left: float = Rig.WARN - fall.age
-		if left < soonest and ((ball + run * left - fall.ring.center) * Vector3(1, 0, 1)).length() < Rig.DANGER:
+		var at: Vector3 = fall.ring.center
+		if left < soonest and (ball + run * left - at).slide(Vector3.UP).length() < Rig.DANGER:
 			soonest = left
-			next = {"at": fall.ring.center, "share": clampf(fall.age / Rig.WARN, 0.0, 1.0)}
+			next = {"at": at, "share": clampf(fall.age / Rig.WARN, 0.0, 1.0)}
 	return next
 
 

@@ -364,7 +364,7 @@ func step(delta: float, ball: Vector3) -> void:
 func _gets_up() -> void:
 	if _hand.mount_driver.phase == "down":
 		_lies_at = _hand.global_position
-	elif _lies_at.is_finite() and _hand.global_position.distance_to(_lies_at) > 0.1:
+	elif _lies_at.is_finite() and _lies_at.distance_to(_hand.global_position) > 0.1:
 		phrase.shut(_lies_at)
 		_lies_at = Vector3.INF
 

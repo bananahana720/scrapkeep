@@ -9,6 +9,8 @@ const Islands := preload("res://src/combat/warden_islands.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const HungLoad := preload("res://src/combat/hung_load.gd")
 const Events := preload("res://src/core/game_events.gd")
+const Lash := preload("res://src/combat/island_lash.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
 
 const GROUND := 46.0
 
@@ -18,12 +20,12 @@ class Bowl:
 
 	func heights(points: PackedVector2Array) -> PackedFloat64Array:
 		var out := PackedFloat64Array()
-		out.resize(points.size())
+		var _sized := out.resize(points.size())
 		out.fill(46.0)
 		return out
 
 class Exceptions:
-	func hold(_who) -> void:
+	func hold(_who: Variant) -> void:
 		pass
 
 class State:
@@ -39,7 +41,7 @@ class Ball:
 		return at
 
 class Fleet:
-	var ctx = null
+	var ctx: Variant = null
 	var heard := Events.new()
 
 	func events() -> Events:
@@ -54,7 +56,7 @@ class Warden extends Node3D:
 	var landed_attack := ""
 	var hits := 0
 
-	func replace_posture(_posture) -> void:
+	func replace_posture(_posture: Variant) -> void:
 		pass
 
 	func deal_big_hit(_shove: Vector3) -> bool:
@@ -75,7 +77,7 @@ func _run() -> void:
 			root.add_child(w)
 			var driver := Islands.new()
 			driver.install(w)
-			for i in cuts:
+			for i: int in cuts:
 				driver.gone[i] = true
 			driver.hits = cuts
 			var dt := 1.0 / hz
@@ -91,9 +93,9 @@ func _run() -> void:
 
 
 # A clean floor with the ball rolling north through the middle of the bowl.
-func _fresh(w: Warden, driver, speed: float, dt: float) -> void:
+func _fresh(w: Warden, driver: Islands, speed: float, dt: float) -> void:
 	driver._clear_marks()
-	for k in ceili(5.0 / dt):
+	for k: int in ceili(5.0 / dt):
 		driver._view.advance(dt)
 	driver._start_phrase()
 	driver._reload = 0.0
@@ -107,7 +109,7 @@ func _fresh(w: Warden, driver, speed: float, dt: float) -> void:
 
 
 # One tick: the ball rolls on, the marks fill, what hangs moves. With `attack` the Warden also starts what is due.
-func _tick(w: Warden, driver, dt: float, attack := false) -> void:
+func _tick(w: Warden, driver: Islands, dt: float, attack := false) -> void:
 	var ball: Ball = w.target
 	ball.at += ball.state.velocity * dt
 	driver._ball_at = ball.at
@@ -118,20 +120,20 @@ func _tick(w: Warden, driver, dt: float, attack := false) -> void:
 	driver._view.advance(dt)
 
 
-func _run_for(w: Warden, driver, seconds: float, dt: float, attack := false) -> void:
-	for k in roundi(seconds / dt):
+func _run_for(w: Warden, driver: Islands, seconds: float, dt: float, attack := false) -> void:
+	for k: int in roundi(seconds / dt):
 		_tick(w, driver, dt, attack)
 
 
 # It hangs where a shot can reach it for long enough, and never moves farther in a tick than it can fall.
-func _hang(w: Warden, driver, dt: float, tag: String) -> void:
+func _hang(w: Warden, driver: Islands, dt: float, tag: String) -> void:
 	_fresh(w, driver, 16.0, dt)
 	driver._drop_stone(w, w.target.at, w.target.state.velocity)
 	var low := 0.0
 	var share := 0.0
 	var worst := 0.0
 	var was: float = driver._view.stone_at().y - GROUND
-	for k in roundi(2.2 / dt) - 1:
+	for k: int in roundi(2.2 / dt) - 1:
 		_tick(w, driver, dt)
 		var stone: Vector3 = driver._view.stone_at()
 		share = (k + 1) * dt / 2.2
@@ -146,13 +148,13 @@ func _hang(w: Warden, driver, dt: float, tag: String) -> void:
 		var most := 115.0 if share <= 0.2 + dt / 2.2 else (10.0 if share <= 0.76 else 35.0)
 		worst = maxf(worst, absf(high - was) / dt / most)
 		was = high
-	t.check("%s: the stone hangs below 14 m for 0.8 s before it lets go" % tag, low >= 0.8, "%.2f s" % low)
-	t.check("%s: its height never jumps" % tag, worst <= 1.0, "%.2f of the fastest fall" % worst)
+	var _a := t.check("%s: the stone hangs below 14 m for 0.8 s before it lets go" % tag, low >= 0.8, "%.2f s" % low)
+	var _b := t.check("%s: its height never jumps" % tag, worst <= 1.0, "%.2f of the fastest fall" % worst)
 	_run_for(w, driver, 0.2, dt)
 
 
 # A shot of this weapon from the ball, at its own range, that passes `beside` metres from the stone.
-func _shoot(w: Warden, driver, weapon: String, beside: float) -> void:
+func _shoot(w: Warden, driver: Islands, weapon: String, beside: float) -> void:
 	var stone: Vector3 = driver._view.stone_at()
 	if not stone.is_finite():
 		stone = driver._view._ballast._spot + Vector3.UP * 1.9
@@ -169,7 +171,7 @@ func _shoot(w: Warden, driver, weapon: String, beside: float) -> void:
 	w.fleet.heard.shot_fired.emit(weapon, from, from + from.direction_to(mark) * long)
 
 
-func _shots(w: Warden, driver, dt: float, tag: String) -> void:
+func _shots(w: Warden, driver: Islands, dt: float, tag: String) -> void:
 	if T.plant_active("--plant-blind"):
 		for row: Dictionary in w.fleet.heard.shot_fired.get_connections():
 			w.fleet.heard.shot_fired.disconnect(row.callable)
@@ -191,15 +193,15 @@ func _shots(w: Warden, driver, dt: float, tag: String) -> void:
 				wide.append(weapon)
 			elif case[0] == "landed" and driver.stones_shot != before:
 				late.append(weapon)
-	t.eq("%s: each weapon breaks the hanging stone" % tag, missed, [] as Array[String])
-	t.eq("%s: a shot 6 m beside breaks nothing" % tag, wide, [] as Array[String])
-	t.eq("%s: a landed stone cannot be shot" % tag, late, [] as Array[String])
+	var _a := t.eq("%s: each weapon breaks the hanging stone" % tag, missed, [] as Array[String])
+	var _b := t.eq("%s: a shot 6 m beside breaks nothing" % tag, wide, [] as Array[String])
+	var _c := t.eq("%s: a landed stone cannot be shot" % tag, late, [] as Array[String])
 	if T.plant_active("--plant-blind"):
-		w.fleet.heard.shot_fired.connect(driver.shot.bind(w))
+		var _joined := w.fleet.heard.shot_fired.connect(driver.shot.bind(w))
 
 
 # The Warden runs on by himself: a stone is shot, then nothing of its phrase lands and the quiet is 3 s longer.
-func _after_a_shot(w: Warden, driver, dt: float, tag: String) -> void:
+func _after_a_shot(w: Warden, driver: Islands, dt: float, tag: String) -> void:
 	# While it hangs, and after the second cut also while it falls with the rope already out.
 	var times: Array[float] = [1.0]
 	if driver.cuts() == 2:
@@ -207,13 +209,13 @@ func _after_a_shot(w: Warden, driver, dt: float, tag: String) -> void:
 	for since: float in times:
 		_fresh(w, driver, 16.0, dt)
 		var had: int = driver.stones
-		for k in roundi(12.0 / dt):
+		for k: int in roundi(12.0 / dt):
 			_tick(w, driver, dt, true)
 			if driver.stones > had:
 				break
 		# The ball stays put in the picture of the marks from here on: slow enough to keep it on the floor of the test.
 		_run_for(w, driver, since, dt, true)
-		var out: Array = driver._view._lashes.filter(func(lash) -> bool: return lash.visible and lash.age() < 1.0)
+		var out: Array = driver._view._lashes.filter(func(lash: Lash) -> bool: return lash.visible and lash.age() < 1.0)
 		var rope_out: int = driver.marks().size() - 1
 		var struck: int = driver.struck.pluck + driver.struck.ballast
 		var hits: int = w.hits
@@ -225,83 +227,88 @@ func _after_a_shot(w: Warden, driver, dt: float, tag: String) -> void:
 		if since > 1.8:
 			if T.plant_active("--plant-keep") and out.size() == 1:
 				out[0]._called = INF
-			t.check("%s: the rope is out, and is called back" % what, rope_out == 1 and out.size() == 1
+			var _a := t.check("%s: the rope is out, and is called back" % what, rope_out == 1 and out.size() == 1
 					and out[0]._called < INF, "%d marks, %d ropes" % [rope_out, out.size()])
 		if T.plant_active("--plant-keep"):
 			driver._throw_rope(w, driver._next_rope(0), w.target.at, w.target.state.velocity)
-		t.eq("%s: no mark is left" % what, driver.threats(), 1 if T.plant_active("--plant-keep") else 0)
+		var _b := t.eq("%s: no mark is left" % what, driver.threats(), 1 if T.plant_active("--plant-keep") else 0)
 		var waited := 0.0
 		while driver.plucks + driver.stones == thrown + (1 if T.plant_active("--plant-keep") else 0) and waited < 14.0:
 			_tick(w, driver, dt, true)
 			waited += dt
 		var quiet: float = (3.5 if driver.cuts() == 1 else 3.3) + 3.0
-		t.check("%s: nothing of the phrase lands" % what, driver.struck.pluck + driver.struck.ballast == struck and w.hits == hits,
+		var _c := t.check("%s: nothing of the phrase lands" % what, driver.struck.pluck + driver.struck.ballast == struck and w.hits == hits,
 				"%d blows" % (w.hits - hits))
-		t.near("%s: the quiet is 3 s longer" % what, waited, quiet, 2.5 * dt)
+		var _d := t.near("%s: the quiet is 3 s longer" % what, waited, quiet, 2.5 * dt)
 
 
 # What `coming_blow` says for a ball that rolls on, rolls clear, or has both blows ahead of it.
-func _coming(w: Warden, driver, dt: float, tag: String) -> void:
+func _coming(w: Warden, driver: Islands, dt: float, tag: String) -> void:
 	var blind := T.plant_active("--plant-blind-coming")
 	_fresh(w, driver, 16.0, dt)
-	t.check("%s: nothing comes on a clean floor" % tag, driver.coming_blow().is_empty())
+	var _a := t.check("%s: nothing comes on a clean floor" % tag, driver.coming_blow().is_empty())
 	driver._drop_stone(w, w.target.at, w.target.state.velocity)
 	_run_for(w, driver, 1.1, dt)
 	var next: Dictionary = driver.coming_blow()
-	t.check("%s: a ball that holds its line is told of the stone" % tag, not next.is_empty()
-			and absf(next.get("share", -1.0) - 0.5) < 0.03 and next.at.distance_to(driver.marks()[0].center) < 0.1, str(next))
+	var told: Vector3 = next.get("at", Vector3.INF)
+	var stone_mark: Telegraph = driver.marks()[0]
+	var _b := t.check("%s: a ball that holds its line is told of the stone" % tag, not next.is_empty()
+			and absf(next.get("share", -1.0) - 0.5) < 0.03 and told.distance_to(stone_mark.center) < 0.1, str(next))
 	w.target.state.velocity = Vector3.RIGHT * (0.0 if blind else 30.0)
 	if blind:
 		w.target.state.velocity = Vector3.BACK * 16.0
 	driver._speed_before = w.target.state.velocity
-	t.eq("%s: a ball that rolls clear of the stone is told nothing" % tag, driver.coming_blow(), {})
+	var _c := t.eq("%s: a ball that rolls clear of the stone is told nothing" % tag, driver.coming_blow(), {})
 	_fresh(w, driver, 16.0, dt)
 	driver._drop_stone(w, w.target.at, w.target.state.velocity)
 	_run_for(w, driver, 1.6, dt)
 	driver._throw_rope(w, 0, w.target.at, w.target.state.velocity * (0.6 / 1.0))
 	_run_for(w, driver, 0.1, dt)
 	# Stand under both: the stone falls in 0.5 s, the rope in 0.9 s.
-	w.target.at = driver.marks()[0].center + Vector3.UP * 0.5
-	var lane: Node3D = driver.marks()[1]
+	var first: Telegraph = driver.marks()[0]
+	w.target.at = first.center + Vector3.UP * 0.5
+	var lane: Telegraph = driver.marks()[1]
 	w.target.state.velocity = Vector3.ZERO
 	if not lane.contains(w.target.at):
 		w.target.at = lane.center + lane.dir * (w.target.at - lane.center).dot(lane.dir) + Vector3.UP * 0.5
-		driver.marks()[0].radius = 30.0
+		first.radius = 30.0
 	driver._ball_at = w.target.at
 	driver._speed_before = Vector3.ZERO
 	if blind:
 		driver._hazards.reverse()
 		driver._hazards[0].seconds = 0.1 + driver._hazards[0].age
 	next = driver.coming_blow()
-	t.check("%s: of two blows the sooner one is named" % tag, lane.contains(w.target.at) and driver.marks().size() == 2
+	var _d := t.check("%s: of two blows the sooner one is named" % tag, lane.contains(w.target.at) and driver.marks().size() == 2
 			and absf(next.get("share", -1.0) - 1.7 / 2.2) < 0.03, "%s" % next)
 
 
 # A ball that holds its line is met by both blows. One that turns is not met by the stone, one that jumps not by the rope.
-func _who_is_hit(w: Warden, driver, dt: float, tag: String) -> void:
+func _who_is_hit(w: Warden, driver: Islands, dt: float, tag: String) -> void:
 	for speed: float in [16.0, 28.0]:
 		for dodge: bool in [false, true]:
 			_fresh(w, driver, speed, dt)
 			driver._drop_stone(w, w.target.at, w.target.state.velocity)
 			if T.plant_active("--plant-small"):
-				driver.marks()[0].radius = 0.1
+				var small: Telegraph = driver.marks()[0]
+				small.radius = 0.1
 			var before: int = driver.struck.ballast
-			for k in ceili(2.3 / dt):
+			for k: int in ceili(2.3 / dt):
 				if dodge and not T.plant_active("--plant-no-turn"):
 					w.target.state.velocity = w.target.state.velocity.rotated(Vector3.UP, deg_to_rad(45.0) * dt)
 				_tick(w, driver, dt)
-			t.eq("%s: the stone %s a ball at %d m/s that %s" % [tag, "misses" if dodge else "hits", speed,
+			var _a := t.eq("%s: the stone %s a ball at %d m/s that %s" % [tag, "misses" if dodge else "hits", speed,
 					"turns" if dodge else "holds its line"], driver.struck.ballast - before, 0 if dodge else 1)
 			_fresh(w, driver, speed, dt)
 			driver._throw_rope(w, 0, w.target.at, w.target.state.velocity)
 			if T.plant_active("--plant-small"):
-				driver.marks()[0].width = 0.1
-				driver.marks()[0].length = 0.1
+				var thin: Telegraph = driver.marks()[0]
+				thin.width = 0.1
+				thin.length = 0.1
 			before = driver.struck.pluck
-			for k in ceili(1.1 / dt):
+			for k: int in ceili(1.1 / dt):
 				var up := dodge and k * dt > 0.7 and not T.plant_active("--plant-no-turn")
 				w.target.at.y = GROUND + (6.0 if up else 0.5)
 				w.target.state.grounded = not up
 				_tick(w, driver, dt)
-			t.eq("%s: the rope %s a ball at %d m/s that %s" % [tag, "misses" if dodge else "hits", speed,
+			var _b := t.eq("%s: the rope %s a ball at %d m/s that %s" % [tag, "misses" if dodge else "hits", speed,
 					"jumps" if dodge else "holds its line"], driver.struck.pluck - before, 0 if dodge else 1)

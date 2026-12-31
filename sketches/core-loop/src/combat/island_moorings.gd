@@ -521,7 +521,7 @@ func stone_at() -> Vector3:
 
 
 # The stone was shot: it breaks up in the air.
-func break_stone(terrain) -> void:
+func break_stone(terrain: Object) -> void:
 	_ballast.shatter(terrain, true)
 
 

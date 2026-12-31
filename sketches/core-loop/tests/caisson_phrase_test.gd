@@ -8,6 +8,7 @@ extends SceneTree
 # What the Warden of the caisson calls, on a flat floor with a ball that rolls straight: the same calls for the same
 # pieces, every blow warned and escapable, the relief valve, the mark at the edge, and nothing while he lies open.
 
+const Telegraph := preload("res://src/combat/telegraph.gd")
 const T := preload("res://tests/support/t.gd")
 const Fight := preload("res://src/combat/caisson_fight.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
@@ -126,7 +127,7 @@ class Way:
 
 
 class StillCage extends Cage:
-	func pose(_delta: float, _open: bool) -> void:
+	func pose(_delta: float, _opened: bool) -> void:
 		pass
 
 
@@ -137,9 +138,9 @@ class BareRig extends Rig:
 
 # Planted faults in the rig: short notice, and marks too wide to turn out of.
 class BadRig extends BareRig:
-	func drop(delta: float, warden, brood) -> void:
+	func drop(delta: float, warden: Variant, brood: Variant) -> void:
 		super(delta * (1.5 if T.plant_active("--plant-notice") else 1.0), warden, brood)
-	func loosen(terrain, at: Vector3, vent := false) -> bool:
+	func loosen(terrain: Variant, at: Vector3, vent := false) -> bool:
 		var made := super(terrain, at, vent)
 		if made and T.plant_active("--plant-roof"):
 			falls.back().ring.radius = DANGER * 2.0
@@ -157,12 +158,12 @@ class BadPhrase extends Phrase:
 
 
 class BadFight extends Fight:
-	func step(warden, delta: float) -> void:
+	func step(warden: Variant, delta: float) -> void:
 		super(warden, 1.0 / 90.0 if T.plant_active("--plant-rate") else delta)
-	func _roof(warden, at: Vector3) -> bool:
+	func _roof(at: Vector3) -> bool:
 		if T.plant_active("--plant-gate") and phrase.now(_left) == Phrase.GATE:
 			at.x *= 0.25
-		return super(warden, at)
+		return super(at)
 	func _in_bowl(at: Vector3) -> Vector3:
 		return at if T.plant_active("--plant-bowl") else super(at)
 	func valve_turns() -> bool:
@@ -210,7 +211,8 @@ class Yard:
 		for i: int in 3:
 			var way := Way.new(TAU * i / 3.0)
 			fight.ways.append(way)
-			fight.rig._valve(way, i == 2)
+			var sill: PackedVector3Array = way.ring(0.0)
+			fight.rig._valve(way.frame(-way.mouth_m), sill[0].y, way.first.z, i == 2)
 			fight.rig.kicks.append(1.0)
 		fight.cage = StillCage.new()
 		fight.phrase = BadPhrase.new()
@@ -330,7 +332,9 @@ static func _goes(ball: Vector3, run: Vector3, side: float) -> Vector3:
 
 
 static func _hit(fresh: Array[Dictionary], at: Vector3) -> bool:
-	return fresh.any(func(mark: Dictionary) -> bool: return mark["ring"].contains(at))
+	return fresh.any(func(mark: Dictionary) -> bool:
+		var ring: Telegraph = mark["ring"]
+		return ring.contains(at))
 
 
 # One call of this kind on a ball here.
