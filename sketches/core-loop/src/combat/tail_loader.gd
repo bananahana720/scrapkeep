@@ -1,4 +1,4 @@
-extends "res://src/combat/creature_counter.gd"
+extends "res://src/combat/crew_machine.gd"
 # The low belt loader of a mine. It fights with its back to the ball: two claws rake rock onto the pan at its nose, a
 # belt carries it up the long tail, and the tail throws it off behind, onto the ball and onto whoever of its own stands
 # there. Going round the back, as with most machines, is the wrong way. Its nose is open: a ram there jams the belt.
@@ -58,11 +58,9 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	_crew.free()
-	_crew = null
-	machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+	super()
 	for i in HEAPS.size():
-		var rock: MeshInstance3D = machine.shot()
+		var rock: MeshInstance3D = body.shot()
 		rock.name = "Rock%d" % i
 		rock.top_level = true
 		rock.visible = false
@@ -85,13 +83,11 @@ func _behind(to_ball: Vector3) -> float:
 
 
 func _commit(_to_ball: Vector3) -> Node3D:
-	var aim: Vector3 = _ball() + (target.planar_velocity() * LEAD).limit_length(LEAD_MOST) - global_position
-	aim.y = 0.0
-	_heading = aim.normalized() if aim.length() > 0.5 else global_basis.orthonormalized().z
+	_heading = _aim(LEAD, LEAD_MOST)
 	_facing(_heading)
 	_thrown = -1.0
-	machine.throw_at(1.0 - FLIGHT / warn_seconds)
-	machine.show_load(1.0)
+	body.throw_at(1.0 - FLIGHT / warn_seconds)
+	body.show_load(1.0)
 	_loaded = 1.0
 	_marked = global_position + _heading * grown(TAIL_CLEAR)
 	return _seat_strike(Telegraph.wedge(world_root, terrain, Threat.Type.INSTANT, _marked, _heading, grown(FAN_RADIUS), FAN_HALF_DEG, FAN_REACH))
@@ -99,11 +95,11 @@ func _commit(_to_ball: Vector3) -> Node3D:
 
 func _go_live() -> void:
 	throws += 1
-	var fan := telegraph()
+	var fan := _mark()
 	if fan == null:
 		return
 	for i in _rocks.size():
-		machine.burst("timber_dust", _heap(i) + Vector3.UP * 0.4)
+		body.burst("timber_dust", _heap(i) + Vector3.UP * 0.4)
 	_bury(fan)
 	var ball := _real_ball()
 	if _player() != null and fan.contains(ball):
@@ -111,17 +107,14 @@ func _go_live() -> void:
 
 
 # What it throws falls on everyone.
-func _bury(fan: Node3D) -> void:
+func _bury(fan: Mark) -> void:
 	var before := buried
-	for other: Node3D in AttackBudget.nearby_units(_marked + _heading * grown(FAN_RADIUS) * 0.5, grown(FAN_RADIUS), get_tree(), "enemy"):
-		if other == self or not is_instance_valid(other) or other.is_dead() or not fan.contains(other.global_position):
-			continue
-		buried += 1
-		other.knock(_heading + Vector3.UP * 0.35, PACK_THROW)
-		if fleet != null and fleet.combat != null:
-			fleet.combat.strike(other, "shell", PACK_DAMAGE)
-	if buried > before and fleet != null:
-		fleet.discover("belt_throw", _marked)
+	for other in _crew_near(_marked + _heading * grown(FAN_RADIUS) * 0.5, grown(FAN_RADIUS)):
+		if fan.contains(other.global_position):
+			buried += 1
+			_hit_crew(other, PACK_DAMAGE, _heading + Vector3.UP * 0.35, PACK_THROW)
+	if buried > before:
+		_found("belt_throw", _marked)
 
 
 func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
@@ -135,10 +128,9 @@ func _jam() -> void:
 	jams += 1
 	broken_by = "jammed"
 	_loaded = 0.0
-	machine.show_load(0.0)
-	machine.burst("crack_debris", global_position - global_basis.orthonormalized().z * 1.6 + Vector3.UP, 16)
-	if fleet != null:
-		fleet.discover("belt_throw", global_position)
+	body.show_load(0.0)
+	body.burst("crack_debris", global_position - global_basis.orthonormalized().z * 1.6 + Vector3.UP, 16)
+	_found("belt_throw", global_position)
 	_stagger()
 	stun_left = maxf(stun_left, JAM_STUN)
 	_rest = maxf(_rest, JAM_STUN)
@@ -154,9 +146,9 @@ func _pose() -> void:
 	var delta := get_physics_process_delta_time()
 	if phase == Phase.WARN and _thrown < 0.0 and _t >= warn_seconds - FLIGHT:
 		_thrown = 0.0
-		_from = machine.mouth()
+		_from = body.mouth()
 		_loaded = 0.0
-		machine.show_load(0.0)
+		body.show_load(0.0)
 	elif _thrown >= 0.0:
 		_thrown += delta
 		if _thrown > FLIGHT + SINK_S:
@@ -165,7 +157,7 @@ func _pose() -> void:
 				rock.visible = false
 	elif phase == Phase.ROAM and _loaded < 1.0 and not stunned() and not recovering():
 		_loaded = minf(1.0, _loaded + delta / RELOAD_S)
-		machine.show_load(_loaded)
+		body.show_load(_loaded)
 	if _thrown >= 0.0:
 		_fly()
 

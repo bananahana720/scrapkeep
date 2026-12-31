@@ -4,7 +4,6 @@ extends Node3D
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
-const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const SHADER := preload("res://assets/shaders/slag.gdshader")
 
 const ROWS := 20
@@ -20,7 +19,8 @@ const REACH := 1.55
 const PACK_EVERY_S := 0.6
 
 signal burned(hard: bool, out: Vector3)
-signal scorched(unit: Node3D)
+# Time to ask who of its own crew lies in it.
+signal burns_crew
 
 var from := Vector3.ZERO
 var heading := Vector3.FORWARD
@@ -89,7 +89,7 @@ func contains(point: Vector3) -> bool:
 	return (flat - heading * along).length() <= width * 0.5 * hot_share() and above > -1.0 and above <= REACH
 
 
-func step(delta: float, ball: Vector3, owner_unit: Node3D) -> void:
+func step(delta: float, ball: Vector3) -> void:
 	if age < 0.0:
 		return
 	age += delta
@@ -105,9 +105,7 @@ func step(delta: float, ball: Vector3, owner_unit: Node3D) -> void:
 	_pack_wait -= delta
 	if _pack_wait <= 0.0 and hot_share() > 0.0:
 		_pack_wait = PACK_EVERY_S
-		for unit: Node3D in AttackBudget.nearby_units(from + heading * length * 0.5, length, get_tree(), "enemy"):
-			if unit != owner_unit and is_instance_valid(unit) and not unit.is_dead() and contains(unit.global_position):
-				scorched.emit(unit)
+		burns_crew.emit()
 	_draw()
 
 
@@ -141,6 +139,6 @@ func _lay() -> void:
 	for row in ROWS:
 		for col in ACROSS:
 			var i := row * (ACROSS + 1) + col
-			for corner in [i, i + 1, i + ACROSS + 1, i + 1, i + ACROSS + 2, i + ACROSS + 1]:
+			for corner: int in [i, i + 1, i + ACROSS + 1, i + 1, i + ACROSS + 2, i + ACROSS + 1]:
 				tool.add_index(corner)
 	_mesh.mesh = tool.commit()

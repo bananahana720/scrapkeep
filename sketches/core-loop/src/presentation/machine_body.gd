@@ -628,12 +628,16 @@ func throw_at(share: float, clear_after := 0.0) -> void:
 
 # Splinters, dust or sparks at a place in the world.
 func burst(id: String, at: Vector3, count := -1) -> void:
-	FxLibrary.burst(enemy.world_root, id, at, count)
+	if enemy == null:
+		return
+	var root: Node = enemy.get("world_root")
+	var _made := FxLibrary.burst(root, id, at, count)
 
 
 # A part whose turn about its axle the enemy itself works out: a bell, a boom that swings free.
 func turn_part(part_name: String, angle: float) -> void:
-	_wheels[_row.names.find(part_name)] = angle
+	var names: PackedStringArray = _row.names
+	_wheels[names.find(part_name)] = angle
 
 
 # How much of what it throws is lying ready, 0 to 1.

@@ -1,4 +1,4 @@
-extends "res://src/combat/creature_counter.gd"
+extends "res://src/combat/crew_machine.gd"
 # A ladle car. It rolls up, its lip begins to glow, its winch tips the pot over, and melted slag runs out before it and
 # lies there burning: the way you wanted to come back on is gone. The slag cools from its edges, so the middle is the
 # last to go. Its pot is up at the back while it tips: a ram there throws the pot back over, and it boils itself.
@@ -32,7 +32,7 @@ const LIP := Vector3(0.0, 0.50, -1.38)
 
 var pours := 0
 var boiled := 0
-var slag: Node3D
+var slag: SlagTongue
 var _melt: MeshInstance3D
 var _stream: MeshInstance3D
 var _melt_look := ShaderMaterial.new()
@@ -61,15 +61,13 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	_crew.free()
-	_crew = null
-	machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
-	_pot = machine.skeleton.find_bone("Pot")
-	var hung: Transform3D = machine.skeleton.get_bone_global_rest(_pot)
+	super()
+	_pot = body.skeleton.find_bone("Pot")
+	var hung: Transform3D = body.skeleton.get_bone_global_rest(_pot)
 	_lip = hung.affine_inverse() * (hung.origin + LIP)
 	slag = SlagTongue.new()
-	slag.burned.connect(_on_burned)
-	slag.scorched.connect(_on_scorched)
+	var _a := slag.burned.connect(_on_burned)
+	var _b := slag.burns_crew.connect(_burn_crew)
 	add_child(slag)
 	_melt = _glows(_disc(), _melt_look)
 	_stream = _glows(_ribbon(), _stream_look)
@@ -112,9 +110,7 @@ static func _ribbon() -> ArrayMesh:
 
 
 func _commit(_to_ball: Vector3) -> Node3D:
-	var aim: Vector3 = _ball() + (target.planar_velocity() * LEAD).limit_length(LEAD_MOST) - global_position
-	aim.y = 0.0
-	_heading = aim.normalized() if aim.length() > 0.5 else global_basis.orthonormalized().z
+	_heading = _aim(LEAD, LEAD_MOST)
 	_facing(_heading)
 	_start = global_position + _heading * grown(LIP_AHEAD)
 	return _seat_strike(Telegraph.lane(world_root, terrain, Threat.Type.LANE, _start, _heading, grown(LENGTH), grown(WIDTH), SlagTongue.REACH))
@@ -123,7 +119,7 @@ func _commit(_to_ball: Vector3) -> Node3D:
 func _go_live() -> void:
 	pours += 1
 	slag.run_out(terrain, _start, _heading, grown(LENGTH), grown(WIDTH))
-	machine.burst("timber_dust", _start)
+	body.burst("timber_dust", _start)
 
 
 func _on_burned(hard: bool, out: Vector3) -> void:
@@ -131,11 +127,11 @@ func _on_burned(hard: bool, out: Vector3) -> void:
 		hit_player.emit(FIRST_BURN if hard else BURN, out * SHOVE + Vector3.UP * 2.0)
 
 
-func _on_scorched(unit: Node3D) -> void:
-	if fleet == null or fleet.combat == null:
-		return
-	fleet.combat.strike(unit, "shell", PACK_BURN)
-	fleet.discover("slag_spill", unit.global_position)
+func _burn_crew() -> void:
+	for foe in _crew_near(slag.from + _heading * slag.length * 0.5, slag.length):
+		if slag.contains(foe.global_position):
+			_hit_crew(foe, PACK_BURN)
+			_found("slag_spill", foe.global_position)
 
 
 func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
@@ -146,19 +142,17 @@ func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
 	boiled += 1
 	broken_by = "boiled"
 	_fill = 0.0
-	machine.burst("crack_debris", global_position + Vector3.UP * 1.8, 18)
-	if fleet != null:
-		fleet.discover("slag_spill", global_position)
+	body.burst("crack_debris", global_position + Vector3.UP * 1.8, 18)
+	_found("slag_spill", global_position)
 	_stagger()
 	stun_left = maxf(stun_left, BOIL_STUN)
 	_rest = maxf(_rest, BOIL_STUN)
-	if fleet != null and fleet.combat != null:
-		fleet.combat.strike.call_deferred(self, "shell", BOIL)
+	_hit_crew.call_deferred(self, BOIL)
 
 
 func _pose() -> void:
 	var delta := get_physics_process_delta_time()
-	slag.step(delta, _real_ball(), self)
+	slag.step(delta, _real_ball())
 	if phase == Phase.LIVE:
 		_fill = maxf(0.0, 1.0 - _t / POURS_S)
 	elif phase == Phase.ROAM and not stunned() and not recovering():
@@ -169,8 +163,8 @@ func _pose() -> void:
 func _show_melt() -> void:
 	if _pot < 0:
 		return
-	var hangs: Transform3D = machine.skeleton.global_transform * machine.skeleton.get_bone_global_pose(_pot)
-	var pins := hangs.origin
+	var pot: Transform3D = body.skeleton.global_transform * body.skeleton.get_bone_global_pose(_pot)
+	var pins := pot.origin
 	var high := lerpf(EMPTY, FULL, _fill)
 	var wide := sqrt(maxf(0.01, BOWL * BOWL - high * high)) * body_size
 	_melt.visible = _fill > 0.02
@@ -183,7 +177,7 @@ func _show_melt() -> void:
 	_stream.visible = pouring > 0.01
 	if not _stream.visible:
 		return
-	var lip := hangs * _lip
+	var lip := pot * _lip
 	var fall := maxf(0.1, lip.y - Telegraph.ground_under(terrain, lip) - 0.05)
 	_stream.global_transform = Transform3D(Basis(Vector3.UP, atan2(_heading.x, _heading.z)).scaled_local(Vector3(0.8 * pouring * body_size, fall, 1.0)), lip)
 	_stream_look.set_shader_parameter("flow", 3.0)

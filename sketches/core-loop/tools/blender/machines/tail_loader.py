@@ -100,7 +100,7 @@ def tail_loader():
         for s in (-1, 1):
             t.plate([(-0.30, -0.14), (LONG, -0.14), (LONG, 0.20), (2.2, 0.32), (0.5, 0.32), (-0.30, 0.10)], 0.07,
                     Matrix(((0, 0, 1, s * 0.44), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))), "painted", "slate", 0.015,
-                    holes=[] if kit.COARSE else [kit.circle(0.08, 8, (y, 0.06)) for y in (0.95, 1.9)])
+                    holes=[] if kit.COARSE else [kit.circle(0.07, 10, (y, 0.06)) for y in (0.8, 1.9)])
             t.beam((s * 0.44, 0.45, 0.335), (s * 0.44, 2.3, 0.335), 0.10, 0.05, "painted", "cream", ch=0.01)
         t.box((0.82, LONG + 0.2, 0.05), (0, LONG / 2 - 0.05, -0.02), mat="cast", ch=0.01)
         for i in range(5 if kit.COARSE else 11):

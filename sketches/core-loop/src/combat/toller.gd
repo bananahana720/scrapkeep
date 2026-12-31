@@ -1,4 +1,4 @@
-extends "res://src/combat/creature_counter.gd"
+extends "res://src/combat/crew_machine.gd"
 # A bell that left its tower. It rings itself up: each swing goes higher and strikes louder, until the bell stands mouth
 # up on its wooden stay. So it rolls after the ball, and it can stand like that for long. Then the stay cracks, and
 # always the same second later the bell comes round and sends a low ring over the ground. A jump clears it. Whatever else
@@ -76,12 +76,6 @@ func _configure(threat: float) -> void:
 	interruptible = false
 
 
-func _build_tool() -> void:
-	_crew.free()
-	_crew = null
-	machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
-
-
 # The turn a bell has left when it goes from the stay, so that it is at the bottom exactly WARN later: this is how a
 # pendulum falls that hardly had the speed to stand.
 static func _off_top(seconds_left: float) -> float:
@@ -95,7 +89,7 @@ func _wants_attack(to_ball: Vector3) -> bool:
 func _commit(_to_ball: Vector3) -> Node3D:
 	swing = Swing.FALLS
 	_struck.clear()
-	machine.burst("crack_debris", global_position + Vector3.UP * 2.2, 10)
+	body.burst("crack_debris", global_position + Vector3.UP * 2.2, 10)
 	return _seat_strike(Telegraph.wave(world_root, terrain, global_position, grown(WAVE_RADIUS), WAVE_SPEED, warn_seconds, WAVE_REACH))
 
 
@@ -105,14 +99,14 @@ func _go_live() -> void:
 	turned = 0.0
 	_turning = -2.0 * PACE
 	_toll(1.0)
-	machine.burst("timber_dust", global_position)
-	var wave := telegraph()
+	body.burst("timber_dust", global_position)
+	var wave := _mark()
 	if wave != null:
 		wave.age = warn_seconds
 
 
 func _live(delta: float) -> bool:
-	var wave := telegraph()
+	var wave := _mark()
 	if wave == null:
 		return false
 	wave.step(delta)
@@ -131,18 +125,16 @@ func _away(at: Vector3) -> Vector3:
 
 
 # The ring asks nobody whose side they are on.
-func _shake_pack(wave: Node3D) -> void:
+func _shake_pack(wave: Mark) -> void:
 	var before := toppled
-	for other: Node3D in AttackBudget.nearby_units(global_position, grown(WAVE_RADIUS), get_tree(), "enemy"):
-		if other == self or _struck.has(other.get_instance_id()) or not is_instance_valid(other) or other.is_dead() or not wave.contains(other.global_position):
+	for other in _crew_near(global_position, grown(WAVE_RADIUS)):
+		if _struck.has(other.get_instance_id()) or not wave.contains(other.global_position):
 			continue
 		_struck[other.get_instance_id()] = true
 		toppled += 1
-		other.knock(_away(other.global_position) + Vector3.UP * 0.4, PACK_THROW)
-		if fleet != null and fleet.combat != null:
-			fleet.combat.strike(other, "shell", PACK_DAMAGE * (2.0 if _tips else 1.0))
-	if _tips and toppled > before and fleet != null:
-		fleet.discover("bell_tip", global_position)
+		_hit_crew(other, PACK_DAMAGE * (2.0 if _tips else 1.0), _away(other.global_position) + Vector3.UP * 0.4, PACK_THROW)
+	if _tips and toppled > before:
+		_found("bell_tip", global_position)
 
 
 func _on_end() -> void:
@@ -183,9 +175,9 @@ func _pose() -> void:
 		if swing in [Swing.RINGS_UP, Swing.RINGS_DOWN]:
 			_swing(dt)
 		_clap(dt)
-	machine.turn_part("Bell", turned)
-	machine.turn_part("Clapper", _clapper - turned)
-	machine.lend("Part_Stay", swing in [Swing.FALLS, Swing.RINGS_DOWN])
+	body.turn_part("Bell", turned)
+	body.turn_part("Clapper", _clapper - turned)
+	body.lend("Part_Stay", swing in [Swing.FALLS, Swing.RINGS_DOWN])
 
 
 # The speed at the bottom that carries it so many degrees up.

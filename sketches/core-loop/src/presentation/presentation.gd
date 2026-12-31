@@ -489,12 +489,14 @@ func _read_windups(enemy) -> void:
 		_on_windup_phase(enemy.attack_facts(), enemy)
 	if enemy.has_signal("pressure_cue") and not enemy.is_connected("pressure_cue", _on_pressure_cue):
 		enemy.connect("pressure_cue", _on_pressure_cue)
-	if enemy.has_signal("tolled") and not enemy.is_connected("tolled", _on_tolled):
-		enemy.tolled.connect(_on_tolled)
+	var bell: Node = enemy
+	if bell.has_signal("tolled") and not bell.is_connected("tolled", _on_tolled):
+		var _joined := Signal(bell, &"tolled").connect(_on_tolled)
 
 
 func _on_tolled(at: Vector3, loud: float) -> void:
-	audio.play_at("slammed", at, linear_to_db(loud), 1.0, "SFX", "bell_toll")
+	var speaker: Node = audio
+	speaker.call(&"play_at", "slammed", at, linear_to_db(loud), 1.0, "SFX", "bell_toll")
 
 
 func _on_pressure_cue(cue: String, at: Vector3, seconds_until: float) -> Dictionary:
