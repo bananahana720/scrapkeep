@@ -108,7 +108,7 @@ func _check_live_pilot() -> void:
 		cockpit != null and yoke != null and cockpit.get_node_or_null("GaugeCluster") != null and cockpit.get_node_or_null("ThrottleLever") != null)
 	# What the hands hold: in a hand-built ball the two levers, whose node turns the yoke's grips into their places.
 	if hand_built:
-		yoke = pod.get_node_or_null("CraftBall/Grips") as Node3D
+		yoke = pod.get_node_or_null("CraftBall/Level/Grips") as Node3D
 	_t.check("live PilotLiveliness binds what the hands hold", yoke != null and live.cockpit_control("yoke") == yoke)
 	_game.set_reduced_motion(false)
 	live.reset_state()
