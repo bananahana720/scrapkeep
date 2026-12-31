@@ -184,7 +184,7 @@ func hull_filaments(center: Vector3, hull_radius: float, hull_half_height: float
 	var h := maxf(hull_half_height, 0.9) * 0.75
 	for i in strands:
 		if _arcs.size() >= STATUS_ARC_CAP:
-			_arcs.pop_front()
+			_drop_oldest_arc()
 		var a0 := _arc_rng.randf_range(0.0, TAU)
 		var a1 := a0 + _arc_rng.randf_range(PI * 0.45, PI * 0.95)
 		var from := center + Vector3(cos(a0) * r, _arc_rng.randf_range(-h * 0.4, h * 0.5), sin(a0) * r)
@@ -193,6 +193,14 @@ func hull_filaments(center: Vector3, hull_radius: float, hull_half_height: float
 		var tint := Color(base.r, base.g, base.b, FlashGuard.info(governed.x))
 		_arcs.append({"from": from, "to": to, "color": tint, "life": governed.z, "width": HULL_ARC_WIDTH, "seed": _seed()})
 	set_process(true)
+
+
+# A bolt is an attack and stays; the oldest thin arc makes room.
+func _drop_oldest_arc() -> void:
+	for i in _arcs.size():
+		if not (_arcs[i] as Dictionary).has("span"):
+			_arcs.remove_at(i)
+			return
 
 
 func ring(at: Vector3, radius: float, color: Color) -> void:
