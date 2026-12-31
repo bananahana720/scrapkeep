@@ -1,3 +1,4 @@
+# smoke: solo fixed-fps=90 timeout=360s
 extends SceneTree
 
 # Every way down and up the held park, rolled in the real game at a cruising and a fast start: it arrives, no hollow keeps
@@ -8,6 +9,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
+const Shares := preload("res://tests/support/shares.gd")
 const T := preload("res://tests/support/t.gd")
 
 const MAP := "park_kilns"
@@ -35,16 +37,27 @@ const LINES := {
 	"ring_hot": {"ring_m": 215.0, "lane_m": 4.0, "secs": 120.0, "steam": 3, "alone": true},
 	"ring_hot_back": {"ring_m": 215.0, "lane_m": 4.0, "secs": 120.0, "steam": 3, "back": true, "alone": true},
 }
+# One run of all ways takes too long. The names of the files, and the ways each of them rolls.
+const SHARES := {
+	"kilns_lines_test": ["middle", "middle_cold", "salt", "roof_cold"],
+	"kilns_lines_hall_test": ["hall_hot", "hall_up", "great_hot", "great_cold"],
+	"kilns_lines_ash_test": ["ash", "ash_hot", "blue"],
+	"kilns_lines_ring_test": ["ring"],
+	"kilns_lines_ring_hot_test": ["ring_hot", "ring_hot_back"],
+}
 
-var _t := T.new("kilns_lines_test")
+var _t := T.new(Shares.file_of(self))
 var _g
 var _full := false
 var _trace := false
-var _only := PackedStringArray()
+var _only: PackedStringArray
 var _throws := 0
 
 
 func _initialize() -> void:
+	_only = SHARES[Shares.file_of(self)]
+	if Shares.file_of(self) == "kilns_lines_test":
+		Shares.check_whole(_t, SHARES, LINES.keys())
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--full":
 			_full = true
@@ -77,7 +90,7 @@ func _roll_all() -> void:
 	_t.check("the park has its fires", is_instance_valid(_g.world.heat_works))
 	_g.world.heat_works.thrown.connect(func(_at, _heat, _v): _throws += 1)
 	for id: String in LINES:
-		if not _only.is_empty() and id not in _only:
+		if id not in _only:
 			continue
 		var line: Dictionary = LINES[id]
 		for speed: float in SPEEDS:
