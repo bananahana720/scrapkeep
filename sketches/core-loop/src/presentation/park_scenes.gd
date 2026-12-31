@@ -70,7 +70,7 @@ static func attach_for_map(parent: Node3D, map_id: String, rows: Array, ground: 
 			continue
 		var x := float(at_arr[0])
 		var z := float(at_arr[1])
-		var y: float = (ground.call(x, z, 0.0) as Vector3).y if ground.is_valid() else 0.0
+		var y: float = float(row["y"]) if row.has("y") else (ground.call(x, z, 0.0) as Vector3).y if ground.is_valid() else 0.0
 		var holder := Node3D.new()
 		holder.name = "Scene_" + sid
 		holder.position = Vector3(x, y, z)
@@ -79,6 +79,8 @@ static func attach_for_map(parent: Node3D, map_id: String, rows: Array, ground: 
 		holder.set_meta("hit_node", String(row.get("hit_node", "")))
 		holder.set_meta("hit_kind", String(row.get("hit_kind", "")))
 		holder.set_meta("hit_axis", String(row.get("hit_axis", "x")))
+		if row.has("hit_pitch"):
+			holder.set_meta("hit_pitch", float(row["hit_pitch"]))
 		if row.has("needle_full_deg"):
 			holder.set_meta("needle_full_deg", float(row.get("needle_full_deg", 0.0)))
 		if row.has("needle_empty_deg"):

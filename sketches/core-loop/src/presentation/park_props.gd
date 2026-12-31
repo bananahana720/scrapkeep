@@ -91,12 +91,16 @@ static func reset_for_tests() -> void:
 var ctx
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const PropHeaves := preload("res://src/presentation/prop_heaves.gd")
+const SceneTouch := preload("res://src/presentation/scene_touch.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 signal prop_kicked(at: Vector3, mode: String, speed: float, stuff: String)
 # A big thing went "up" under the ball or came "down" again. `speed` is the ball's, or that of the edge that lands.
 signal prop_heaved(at: Vector3, what: String, speed: float, stuff: String)
+# The part of a story scene that moves was struck, by the ball or a shot.
+signal scene_struck(at: Vector3, kind: String, speed: float, pitch: float)
 var kicks := PropKicks.new()
 var heaves := PropHeaves.new()
+var touch := SceneTouch.new()
 var _ground := Callable()
 var map_id := ""
 var instances: Array = []
@@ -1640,6 +1644,7 @@ func setup(context_in) -> void:
 	name = "ParkProps"
 	ctx.events.stage_entered.connect(_stage_entered)
 	ctx.events.stage_content_cleared.connect(_clear_stage)
+	ctx.shot_passed = _shot_passed
 	if ctx.terrain.is_ready(ctx.terrain.stage):
 		_build_stage()
 	else:
@@ -1659,6 +1664,18 @@ func _kick(delta: float) -> void:
 		heaves.index(instances, heavable, views)
 	for heave: Dictionary in heaves.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS):
 		prop_heaved.emit(heave["at"], heave["what"], heave["speed"], heave["stuff"])
+	touch.reduced_motion = kicks.reduced_motion
+	_say_struck(touch.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS))
+
+
+func _say_struck(struck: Array[Dictionary]) -> void:
+	for hit in struck:
+		scene_struck.emit(hit["at"], hit["kind"], hit["speed"], hit["pitch"])
+
+
+func _shot_passed(from: Vector3, to: Vector3) -> void:
+	if visible:
+		_say_struck(touch.shot(from, to))
 
 
 # Throws the nearest small things straight up and says where they stand, nearest first.
@@ -1783,6 +1800,7 @@ func _free_views() -> void:
 	views.clear()
 	kicks.clear()
 	heaves.clear()
+	touch.clear()
 	instances = []
 	_built_for = []
 	map_id = ""
@@ -1850,6 +1868,10 @@ func _take() -> void:
 				"hit_kind": String(srow.get("hit_kind", "")),
 				"hit_axis": String(srow.get("hit_axis", "x")),
 			}
+			if srow.has("y"):
+				clean["y"] = float(srow["y"])
+			if srow.has("hit_pitch"):
+				clean["hit_pitch"] = float(srow["hit_pitch"])
 			if srow.has("needle_full_deg"):
 				clean["needle_full_deg"] = float(srow.get("needle_full_deg", 0.0))
 			if srow.has("needle_empty_deg"):
@@ -1863,7 +1885,7 @@ func _take() -> void:
 					"range": float(ls.get("range", 10.5)),
 				}
 			scene_rows.append(clean)
-	ParkScenes.attach_for_map(self, map_id, scene_rows, ctx.terrain.ground_callable(stage), get_parent())
+	touch.index(ParkScenes.attach_for_map(self, map_id, scene_rows, ctx.terrain.ground_callable(stage), get_parent()))
 
 
 static func _uncached(paths: Array) -> Array:
