@@ -509,14 +509,19 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 	var view := MeshInstance3D.new()
 	view.material_override = look
 	bare.add_child(view)
-	var roof := {"body": bare, "baseline": surface, "surface": surface}
+	# All that sinks is one body and sinks as a whole. A single shape moved within its body has the engine build that body
+	# anew, for every cell in every step.
+	var lid := StaticBody3D.new()
+	lid.name = "Lid"
+	bare.add_child(lid)
+	var roof := {"body": bare, "lid": lid, "baseline": surface, "surface": surface}
 	var steps: Array[Callable] = [func() -> void:
 		var normals := PackedVector3Array()
 		for corner: Vector3 in surface.vertices:
 			normals.append(_grid_normal(heights, corner))
 		view.mesh = mesh_surface(surface, normals).mesh]
 	for k in range(0, surface.vertices.size(), 6):
-		steps.append(func() -> void: bare.add_child(_roof_cell_collider(surface.vertices.slice(k, k + 6))))
+		steps.append(func() -> void: lid.add_child(_roof_cell_collider(surface.vertices.slice(k, k + 6))))
 	var rim := PackedVector3Array()
 	for cell: Vector2i in retained:
 		steps.append(func() -> void:
@@ -529,7 +534,6 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 			var turned: bool = holes[cell.y * ParkTerrain.CELLS + cell.x] == GroundSquares.TURNED
 			var faces := PackedVector3Array([a, b, d, a, d, c] if turned else [a, b, c, b, d, c])
 			var collider := _roof_cell_collider(faces)
-			collider.set_meta("retained", true)
 			bare.add_child(collider)
 			rim.append_array(faces))
 	steps.append(func() -> void: bare.add_child(_roof_rim(heights, rim, surface.vertices, look)))
@@ -641,7 +645,6 @@ static func _roof_cell_collider(faces: PackedVector3Array) -> CollisionShape3D:
 	shape.set_faces(local)
 	collider.shape = shape
 	collider.position = origin
-	collider.set_meta("home", origin)
 	return collider
 
 
@@ -698,11 +701,12 @@ static func lower_roof(roof: Dictionary, drop: float) -> void:
 		if drop > 0.0 and not roof.has("loose") and roof.body.is_inside_tree():
 			roof["loose"] = CaveSides.loose(roof.body.get_tree(), baseline)
 		CaveSides.sink(roof.get("loose", []), drop)
-	for collider in roof.body.get_children():
-		if collider is CollisionShape3D:
-			if collider.has_meta("home"):
-				collider.position = collider.get_meta("home") + (Vector3.ZERO if collider.has_meta("retained") else Vector3.DOWN * drop)
-			else:
+	if roof.has("lid"):
+		var lid: Node3D = roof.lid
+		lid.position = Vector3.DOWN * drop
+	else:
+		for collider in roof.body.get_children():
+			if collider is CollisionShape3D:
 				collider.position = Vector3.DOWN * drop
 	var moved: Callable = roof.get("moved", Callable())
 	if moved.is_valid():
