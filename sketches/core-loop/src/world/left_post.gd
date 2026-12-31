@@ -32,8 +32,9 @@ const FEET_M := 8.1
 const LEVEL_M := 1.4
 
 
-static func listen(ctx: Context) -> void:
-	var events: GameEvents = ctx.events
+static func listen(ctx: RefCounted) -> void:
+	# A test may hand over a stand-in that nobody dies in.
+	var events: GameEvents = ctx.get("events")
 	events.player_died.connect(leave.bind(ctx))
 
 
