@@ -600,3 +600,25 @@ test("blobs() asks git for many files of one commit by their ids, not by their p
     assert.deepEqual(byPath, [`HEAD:${SKETCH}/src/missing.gd`]);
   });
 });
+
+test("a name that a parent class still gives is not reported, in the index and in a commit", () => {
+  const files = {
+    "src/base_foe.gd": "class_name BaseFoe\nextends Node3D\nconst OTHER := 1\n",
+    "src/foe.gd": "class_name Foe extends BaseFoe\nfunc roar() -> void:\n\tpass\n",
+    "tests/foe_test.gd": "func run():\n\tFoe.roar()\n",
+  };
+  const without = "class_name Foe extends BaseFoe\n";
+  const parentOf = (name) => `class_name ${name}\nextends Node3D\nfunc roar() -> void:\n\tpass\n`;
+  for (const [parent, hits] of [
+    ["BaseFoe", 0],
+    ["BaseFoeTwo", 1],
+  ]) {
+    repo(files, ({ root, write, git }) => {
+      write({ "src/foe.gd": without, "src/base_foe.gd": parentOf(parent) });
+      const staged = stillAsked(root).length;
+      git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "second");
+      const committed = stillAsked(root, { old: "HEAD^", target: "HEAD" }).length;
+      assert.deepEqual([staged, committed], [hits, hits], parent);
+    });
+  }
+});

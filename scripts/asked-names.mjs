@@ -291,6 +291,29 @@ function filesNaming(root, sketch, names, target = "") {
   return [...new Set([...(found ?? "").split("\n").filter(Boolean), ...unstaged])];
 }
 
+function classFiles(root, sketch, target) {
+  const rows = gitOptional(
+    [
+      "grep",
+      "-z",
+      "-E",
+      "^class_name[[:space:]]+[A-Za-z0-9_]",
+      ...(target ? [target] : []),
+      "--",
+      `${sketch}/*.gd`,
+      ...(target ? [`:(exclude)${sketch}/addons`] : []),
+    ],
+    { cwd: root },
+  );
+  const classes = new Map();
+  for (const row of (rows ?? "").split("\n").filter(Boolean)) {
+    const [file, text] = row.split("\0");
+    const klass = /^class_name\s+(\w+)/.exec(text)[1];
+    if (!classes.has(klass)) classes.set(klass, target ? file.slice(target.length + 1) : file);
+  }
+  return classes;
+}
+
 // quirk: where the other parent of a merge lacks the name too, only a script that differs from that parent can
 // quirk: still be the merge's own break. A merge of a long round differs in thousands of files from one parent.
 function stillOpen(root, sketch, other, taken) {
@@ -461,29 +484,10 @@ export function stillAsked(
   );
   const texts = new Map(named.map((file) => [file, staged.get(ref(file)) ?? ""]));
   const declaring = new Map([...texts].map(([file, text]) => [file, members(text)]));
-  const classes = new Map();
+  let classes;
+  // quirk: one search for every class_name line; a search per class cost 0.2 s each, also for Node3D and its like.
   const classFile = (klass) => {
-    if (!classes.has(klass)) {
-      const pattern = `^class_name[[:space:]]+${klass}([^A-Za-z0-9_]|$)`;
-      const hit = target
-        ? gitOptional(
-            [
-              "grep",
-              "-l",
-              "-E",
-              pattern,
-              target,
-              "--",
-              `${sketch}/*.gd`,
-              `:(exclude)${sketch}/addons`,
-            ],
-            { cwd: root },
-          )
-        : gitOptional(["grep", "-l", "-E", pattern, "--", `${sketch}/*.gd`], { cwd: root });
-      const first = hit?.split("\n")[0];
-      const prefix = `${target}:`;
-      classes.set(klass, target && first?.startsWith(prefix) ? first.slice(prefix.length) : first);
-    }
+    classes ??= classFiles(root, sketch, target);
     return classes.get(klass);
   };
   const resolve = (refPath, from) =>
