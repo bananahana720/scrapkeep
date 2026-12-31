@@ -24,12 +24,16 @@ const KITS := {
 	"pylon_engineer": "sable",
 	"runner_gunner": "rivet",
 	"remembered_cannon": "cannon",
+	"demolitions_caster": "kest",
+	"line_splicer": "patch",
 }
 # Values for character_eye.gdshader, by the same short name. What a row leaves out stays as the shader has it.
 const EYES := {
 	"sable": {"iris_pale": Color(1.0, 0.64, 0.14), "iris_deep": Color(0.50, 0.21, 0.04), "pupil_size": Vector2(0.35, 0.41), "iris_size": 0.76, "gaze": Vector2(0.0, 0.07)},
 	"rivet": {"iris_pale": Color(0.98, 0.62, 0.16), "iris_deep": Color(0.42, 0.19, 0.05), "pupil_size": Vector2(0.27, 0.30), "iris_size": 0.60, "gaze": Vector2(0.0, -0.02)},
 	"cannon": {"iris_pale": Color(0.74, 1.0, 0.90), "iris_deep": Color(0.03, 0.34, 0.33), "eye_white": Color(0.05, 0.09, 0.10), "iris_size": 0.70, "pupil_size": Vector2(0.27, 0.27), "painted": 1.0, "glint": Vector3(-0.15, 0.20, 0.13)},
+	"kest": {"iris_pale": Color(0.30, 0.15, 0.06), "iris_deep": Color(0.09, 0.035, 0.015), "pupil_size": Vector2(0.40, 0.42), "iris_size": 0.86, "gaze": Vector2(0.0, 0.0)},
+	"patch": {"iris_pale": Color(0.16, 0.08, 0.06), "iris_deep": Color(0.05, 0.025, 0.02), "pupil_size": Vector2(0.42, 0.44), "iris_size": 0.90, "gaze": Vector2(0.0, 0.0)},
 }
 # The far wall behind every pilot, in the colours of actor_ball_cutaway.gdshader: dark, cool and quiet, so that the pilot's
 # outline is the strongest thing in the ball. No rolling paint crosses it at any speed; the rim keeps all its colours.
@@ -37,6 +41,7 @@ const WALL := {"lining": Color(0.095, 0.180, 0.200), "lining_frame": Color(0.170
 # What a pilot wants otherwise, by the same short name.
 const WALLS := {
 	"cannon": {"lining": Color(0.055, 0.095, 0.17), "lining_frame": Color(0.17, 0.27, 0.36), "wall_mark": Color(0.20, 0.31, 0.44)},
+	"patch": {"lining": Color(0.170, 0.275, 0.290), "lining_frame": Color(0.245, 0.375, 0.390), "wall_mark": Color(0.280, 0.420, 0.430)},
 }
 # The pale stripe in the rolling paint, by the same short name. Without a row it keeps the colour of the ground, as Sable's does.
 # Never signal red or orange, nor the amber of the goal lamp.

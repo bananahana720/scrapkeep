@@ -3097,6 +3097,40 @@
    "exception_why": "the ball the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
   },
   {
+   "id": "ball_kest",
+   "path": "res://assets/models/ball_kest.glb",
+   "class": "shell",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd BALL",
+   "provenance": {
+    "recipe": "tools/blender/pilots/ball.py",
+    "note": "34194 triangles, 28732 vertices and 8 draws against the shell class at 11000, 11600 and 10"
+   },
+   "exception": {
+    "tris": 34194,
+    "verts": 28732,
+    "draws": 8
+   },
+   "exception_why": "the ball the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
+  },
+  {
+   "id": "ball_patch",
+   "path": "res://assets/models/ball_patch.glb",
+   "class": "shell",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd BALL",
+   "provenance": {
+    "recipe": "tools/blender/pilots/ball.py",
+    "note": "34194 triangles, 28732 vertices and 8 draws against the shell class at 11000, 11600 and 10"
+   },
+   "exception": {
+    "tris": 34194,
+    "verts": 28732,
+    "draws": 8
+   },
+   "exception_why": "the ball the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
+  },
+  {
    "id": "ball_rivet",
    "path": "res://assets/models/ball_rivet.glb",
    "class": "shell",
@@ -49038,6 +49072,22 @@
    "accepted": true
   },
   {
+   "id": "pilot_kest_craft",
+   "path": "res://assets/models/pilot_kest_craft.glb",
+   "class": "pilot",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd PILOT",
+   "provenance": {
+    "recipe": "tools/blender/pilots/kest.py"
+   },
+   "exception": {
+    "tris": 32174,
+    "verts": 28177,
+    "draws": 4
+   },
+   "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
+  },
+  {
    "id": "pilot_patch_anim",
    "path": "res://assets/models/pilot_patch_anim.glb",
    "class": "pilot",
@@ -49060,6 +49110,22 @@
     "note": "Tripo Studio HD Model (H3.1, Geometry & Texture, Private, T-Pose OFF, 55 Pro credits; Studio asset/task id 03f9b659-f023-41c7-b5d8-59813eda9b2c, display name 'stylized possum hacker 3d model') from tools/tripo/prompts/pilot_patch.txt on Andrew's paid Pro account andrewhana720 (Tripo terms 5.2: the outputs belong to the account holder); fitted onto the authored Patch skeleton by tools/tripo/pilot_fit.py (--head-scale 1.35 --neck 0.5 --tris 8200) and tools/tripo/pilot_touch.py (--head 1.0 --fwd 0.57 --tail 0), 18 clips synced from authored pilot_patch_anim.glb by tools/tripo/sync_pilot_clips.py; pilot_pose_check.py measured 0.13% doubled edges in worst clip ult_ride_loop (0.06% big_cheer, 0.01% heave, < 4% cap); one skinned mesh of 8,200 triangles / 7,766 vertices, texture baked to vertex colour. sha256 77465f828ee637ff83c4758b46e8f46c81470a5d762db67ef986b6d783362f50"
    },
    "accepted": true
+  },
+  {
+   "id": "pilot_patch_craft",
+   "path": "res://assets/models/pilot_patch_craft.glb",
+   "class": "pilot",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd PILOT",
+   "provenance": {
+    "recipe": "tools/blender/pilots/patch.py"
+   },
+   "exception": {
+    "tris": 30578,
+    "verts": 25490,
+    "draws": 4
+   },
+   "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
   },
   {
    "path": "res://assets/models/pilot_rivet_anim.glb",
@@ -63737,6 +63803,112 @@
    "loader": "src/presentation/craft_ball.gd DETAIL_NORMAL",
    "provenance": {
     "source": "assets/textures/characters/characters.LICENSE.txt (Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "kest_fur_c.webp",
+   "path": "res://assets/textures/characters/kest_fur_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/kest.py"
+   }
+  },
+  {
+   "id": "kest_fur_f.webp",
+   "path": "res://assets/textures/characters/kest_fur_f.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/kest.py"
+   }
+  },
+  {
+   "id": "kest_gear_c.webp",
+   "path": "res://assets/textures/characters/kest_gear_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/kest.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "kest_gear_m.webp",
+   "path": "res://assets/textures/characters/kest_gear_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/kest.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "kest_gear_n.webp",
+   "path": "res://assets/textures/characters/kest_gear_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/kest.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "patch_fur_c.webp",
+   "path": "res://assets/textures/characters/patch_fur_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/patch.py"
+   }
+  },
+  {
+   "id": "patch_fur_f.webp",
+   "path": "res://assets/textures/characters/patch_fur_f.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/patch.py"
+   }
+  },
+  {
+   "id": "patch_gear_c.webp",
+   "path": "res://assets/textures/characters/patch_gear_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/patch.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "patch_gear_m.webp",
+   "path": "res://assets/textures/characters/patch_gear_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/patch.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "patch_gear_n.webp",
+   "path": "res://assets/textures/characters/patch_gear_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/patch.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
    }
   },
   {

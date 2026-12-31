@@ -1,8 +1,9 @@
 {
 	"demolitions_caster": {
-		"image": "f832b065e707984e362adf5a1fdf235440e502c2860e33bb9783029a04101963",
+		"image": "a2d3273dc8a4bc43b38f1c5abc0e5847b86eed713ef213f4faab9c1509a249ed",
 		"models": {
-			"res://assets/models/pilot_kest_anim.glb": "fe43ece23f42957720ae10264354cec6c6a90c29f375e4328b99f637dfee787f",
+			"res://assets/models/ball_kest.glb": "43cc8fc6dfee3a3ef5c726436c6dd101c3d0c0ff460de93fc89ab60c39a57958",
+			"res://assets/models/pilot_kest_craft.glb": "e68e0e649f5b5ebe50cecd2df483ae295100d2bbd6f56d497798859922908b88",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
@@ -18,9 +19,10 @@
 		}
 	},
 	"line_splicer": {
-		"image": "cf9224f8da958a48d8c442e252e0127353ac1623b4f9fb81de6034c303c17d5d",
+		"image": "d27fce15c3db92a7315ad9c4ebda0000f23283d5154fc84c4bfd9daac87e9022",
 		"models": {
-			"res://assets/models/pilot_patch_anim.glb": "5d6b047aec3dc961a5f100f512b44cbf5b74a5f7ac8935390f71502e133cd22f",
+			"res://assets/models/ball_patch.glb": "75e943aea7fb632545d134137c3228e57372c2d3a8d7c64553bc8141ccbbb20d",
+			"res://assets/models/pilot_patch_craft.glb": "50a4d57d8df075b6e51fd679f292c58e37b5c17c3cc39726b87a79c5d2e65d64",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
