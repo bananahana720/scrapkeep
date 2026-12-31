@@ -218,6 +218,8 @@ func _process(_delta: float) -> bool:
 		"name %s, mark %s" % [hud.part_name.rect(), mark])
 	_game.events.field_tool.emit("mooring_reel", "fit", ball)
 	hud._process(0.0)
+	# The name takes its place after the camera, by itself.
+	hud.part_name._process(0.0)
 	var fitted: Rect2 = hud.part_name.rect()
 	var right := cam.unproject_position(_game.player.shown_position() + cam.global_basis.x).x
 	_check("a joint pickup leaves the tool and the reward card clear", fitted.position.x > right
