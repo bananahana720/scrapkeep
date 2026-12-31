@@ -6,9 +6,12 @@ const Count := preload("res://src/combat/dam_count.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
+# The first two pieces are fought here, the last one in the second file.
+const FILES := ["dam_fair_hits_test", "dam_fair_hits_last_test"]
 # The shortest warning a player can still answer: see it, then brake, turn or jump.
 const FAIR := 1.0
-var t := T.new("dam_fair_hits_test")
+var t := T.new(Shares.suite(self))
 var game
 var w
 var d
@@ -43,12 +46,23 @@ func _run() -> void:
 	game.ctx.spawner.strike(w, "ram", 1.0)
 	await physics_frame
 	game.events.player_hit.connect(func(_amount, _source): hits += 1)
-	await _rolls()
-	for phase in [2, 3]:
-		d.count.lose_chunk()
-		await _warned(phase)
-		await _pause(phase)
+	var phase := 2
+	if Shares.mine(self, FILES) == 0:
+		Shares.all_there(t, FILES)
 		await _rolls()
+	else:
+		phase = 3
+	for lost in phase - 1:
+		if lost > 0:
+			for tick in hz:
+				await physics_frame
+		d.count.lose_chunk()
+	if not t.eq("the piece under test is the one that stands", d.count.phase, phase):
+		quit(t.verdict())
+		return
+	await _warned(phase)
+	await _pause(phase)
+	await _rolls()
 	game.free()
 	quit(t.verdict())
 

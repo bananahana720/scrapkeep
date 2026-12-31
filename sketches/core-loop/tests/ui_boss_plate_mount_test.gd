@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60 (the camera settles on frames; on a busy machine the wall clock ran ahead of it)
 extends SceneTree
 
 const BossPlate := preload("res://src/ui/boss_plate.gd")

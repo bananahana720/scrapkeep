@@ -3,18 +3,34 @@ name: verify-animation
 description: Check a clip or a 3D model in Scrapkeep slowly and from the front, for a hitch where a loop starts again, for parts that pass through each other and for wrong poses. Use after making or changing any animation, rig, model or moving part, and before you call one finished.
 ---
 
-# Look at an animation the slow way
+# Check a movement, then look at it the slow way
 
 Set up as in the `verify` skill, step 1.
+
+## First the check
+
+```
+node scripts/motion-check.mjs sketches/core-loop/assets/models/pilot_kest_anim.glb unlock     seconds, no engine
+```
+
+It reads the model file and names the clip, the moment and the part: `LIMIT` a joint past what it can do, `SPEED` and `SNAP` a joint that jumps, `THROUGH` a part inside another, `SLIP` a foot that slides while it stands, `GRIP` a hand that leaves what it holds, `LOOP` a catch where a loop starts again. It also prints speed, steps a second and stride of a walk, and when shoulder, elbow and wrist move fastest. "Moves all at once" is no fault, but it looks stiff: let the heavy part lead and the loose ones follow.
+
+- The limits stand in `scripts/motion-limits.json`. The file knows people and four-legged animals. A machine needs a row of its own, from its own hinges and weight. Never widen a limit to get a pass; a clip that truly needs more gets its own row and a reason in the pull request.
+- `--against motion.json` compares a clip with numbers measured on a real one.
+- `scripts/motion-assets.test.mjs` runs it over the whole game. What was wrong before the check came is listed in `scripts/motion-known.json`; take a row out when you mend it.
+- It sees the clip as the file has it. What code moves in the game (most machines, gait, aiming) it cannot see: film that.
+
+## Then the pictures
 
 ```
 node scripts/clip-look.mjs assets/models/pilot_rivet_craft.glb idle_loop
 node scripts/clip-look.mjs assets/models/pilot_rivet_craft.glb idle_loop --numbers     no pictures, a few seconds
 node scripts/clip-look.mjs assets/models/pilot_rivet_craft.glb smash --at 0,0.1,0.18,0.3,0.6
+node scripts/clip-look.mjs assets/models/pilot_rivet_craft.glb smash --every     every key, from the front, its left and its right
 node scripts/attack-film.mjs hooker --front      a machine that moves by code, in the game: about four minutes in the cloud
 ```
 
-The first leaves `slow.mp4`, `slow.jpg`, `keys.jpg`, `seam.jpg` and `seam.json` in `artifacts/local/clip-look/<model>-<clip>/`. Open all three pictures. You see its back? Add `--front 0`.
+The first leaves `slow.mp4`, `slow.jpg`, `keys.jpg`, `seam.jpg` and `seam.json` in `artifacts/local/clip-look/<model>-<clip>/`. `--every` leaves `every-1.jpg` and so on, 24 keys each, instead. Open every picture. You see its back? Add `--front 0`.
 
 ## The three rules
 

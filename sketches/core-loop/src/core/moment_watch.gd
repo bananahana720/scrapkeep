@@ -104,6 +104,7 @@ var _dry_told := false
 # The line on air that has to be read, and for how long it has been up.
 var _on_air := {}
 var _up_for := 0.0
+var _first_words_next := false
 
 
 func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
@@ -286,6 +287,7 @@ func step(delta: float) -> void:
 	if is_instance_valid(boss) and boss.has_method("seating") and boss.seating() > 0.0:
 		_end_fight_lines()
 	var row := director.step(delta, _glance() if director.waiting() else {})
+	_first_words_next = director.first_words_next({"pilot": _pilot(), "whole": _scene})
 	if row.is_empty():
 		return
 	if director.last_pick.moment == "warden_dry":
@@ -299,6 +301,11 @@ func step(delta: float) -> void:
 	if Director.question(row) != "":
 		memory.told = memory.day
 	_keep(false)
+
+
+# Whether a card that only waits makes way for a pilot's first words. Out of play nobody speaks, so it need not.
+func first_words_next() -> bool:
+	return _first_words_next and _playing()
 
 
 # What decides whether anybody may speak now. The rest of the scene takes far longer to gather, and

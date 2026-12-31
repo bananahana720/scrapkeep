@@ -25,6 +25,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -70,7 +71,7 @@ func _run() -> void:
 	var out := {}
 	shots["corner"] = to_goal.rotated(Vector3.UP, -1.5)
 	for name: String in shots:
-		out[name] = await _shot(shots[name], out["east"]["end"] if name == "corner" else REST)
+		out[name] = await _shot(shots[name], out["east"]["end"] if name == "corner" else _on_ground(REST))
 		print("  %s: end=%s moved=%.1f m max_z=%.2f" % [name, out[name]["end"], out[name]["moved"], out[name]["max_z"]])
 	t.check("square: the ball meets the fin face", out["square"]["max_z"] >= FACE_Z - Tuning.RADIUS - CONTACT_SLACK_M,
 			"max z %.2f" % out["square"]["max_z"])
@@ -82,6 +83,15 @@ func _run() -> void:
 		t.check("%s: rolls out of the foot" % name, out[name]["moved"] >= LEAVE_M, "moved %.1f m in %.0f s" % [out[name]["moved"], SHOT_S])
 	game.free()
 	quit(t.verdict())
+
+
+# On top of what is solid there: the rock's foot has grown over the baked ground.
+func _on_ground(at: Vector3) -> Vector3:
+	var player: PlayerBall = game.player
+	var own: CollisionObject3D = player.body()
+	var space := own.get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 5.0, at + Vector3.DOWN * 5.0, 0xFFFFFFFF, [own.get_rid()])
+	return space.intersect_ray(ray)["position"] + Vector3.UP * (Tuning.RADIUS + 0.1)
 
 
 func _shot(want: Vector3, from: Vector3) -> Dictionary:
