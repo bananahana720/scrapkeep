@@ -2,7 +2,9 @@ extends RefCounted
 
 const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const BEAM_SECONDS := 1.6
 const BONUS_SECONDS := 0.25
@@ -13,7 +15,10 @@ const BURN := 60.0
 const CUT_DAMAGE := 7.5
 const FAN_DEG := 12.0
 const HEAT_STEPS := 8
-const GLOW_REACH := 1.6
+# The ring closes round the machine as it heats: metres off its hull, cold and hot.
+const GLOW_REACH := Vector2(2.2, 0.6)
+const GLOW_LINE := 0.3
+const GLOW_UP := 0.7
 const GLOW_COLD := Palette.VERDIGRIS
 const LIFT := 0.5
 const KNOCK := 0.0
@@ -149,8 +154,6 @@ func _commit() -> void:
 		var lane := {"kind": "line", "from": from, "to": _reach(from, dir), "width": WIDTH, "fill": 0.0 if guiding else 1.0}
 		lanes.append(lane)
 		ctx.player.indicator.set_shape(LAYER % i, ctx.player.yours(lane.duplicate()))
-		if not guiding:
-			combat.effects.arc(from + Vector3.UP * LIFT, lane["to"] + Vector3.UP * LIFT, ActiveFx.peak(COLOR))
 	_draw_beams_3d()
 	_update_nozzle_view(from)
 
@@ -203,6 +206,8 @@ func _draw_beams_3d() -> void:
 	if lanes.is_empty():
 		return
 	(_beam_view.material_override as ShaderMaterial).set_shader_parameter(&"light", ActiveFx.peak(Color.WHITE).a)
+	var still := MotionPrefs.reduced_motion or FlashGuard.on
+	(_beam_view.material_override as ShaderMaterial).set_shader_parameter(&"alive", 0.0 if still else 1.0)
 	_beam_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for lane in lanes:
 		var a: Vector3 = (lane["from"] as Vector3) + Vector3.UP * LIFT
@@ -260,18 +265,19 @@ func _cut(delta: float) -> void:
 			heat = 0.0
 			_glow.erase(id)
 		elif bite > CUT_DAMAGE * _burn / BURN:
-			_show_heat(enemy, id, heat / bite)
+			show_heat(enemy, id, heat / bite)
 		_heat[id] = heat
 
 
-func _show_heat(enemy: Node3D, id: int, fraction: float) -> void:
+func show_heat(enemy: Node3D, id: int, fraction: float) -> void:
 	var shown := floori(fraction * HEAT_STEPS)
 	if shown <= int(_glow.get(id, 0)):
 		return
 	_glow[id] = shown
 	var hot := float(shown) / HEAT_STEPS
 	var at := enemy.global_position
-	combat.effects.ring(at + Vector3.UP * 0.3, combat.enemy_hull(enemy) + GLOW_REACH * (1.0 - hot), ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
+	@warning_ignore("unsafe_method_access")
+	combat.effects.hoop(enemy, GLOW_UP, combat.enemy_hull(enemy) + lerpf(GLOW_REACH.x, GLOW_REACH.y, hot), GLOW_LINE, ActiveFx.peak(GLOW_COLD.lerp(COLOR, 0.5 + 0.5 * hot)))
 	combat.effects.spark(at + Vector3.UP, ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
 	if hot >= 0.5:
 		var field = _field()

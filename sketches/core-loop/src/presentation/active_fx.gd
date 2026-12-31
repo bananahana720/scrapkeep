@@ -368,6 +368,8 @@ func step(delta: float, center: Vector3, yaw: Basis, _speed: float) -> void:
 			var turn := lerpf(STOWED, beat.x, weight * motion)
 			# A hand-built ball keeps its arms inside until they strike.
 			var out := beat.w if _tucked else 1.0
+			if motion == 0.0:
+				out = roundf(out)
 			var hinge := Vector3(lerpf(0.42, 1.03, out) + spread, 0.0, 0.0)
 			var pose := Transform3D(mount * Basis(Vector3.UP, turn), mount * hinge).scaled(Vector3(side, 1.0, 1.0))
 			if vane.transform != pose:
