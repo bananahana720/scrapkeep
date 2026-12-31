@@ -1,5 +1,7 @@
 # smoke: fixed-fps=90
 extends SceneTree
+# PLANT --plant-calls-in-flight -> [no call begins while the hand flies]
+# PLANT --plant-forgets -> [the hand that gets up under a call still calls its jar]
 
 # What the hand calls down on the summit, on a flat floor with a ball that rolls straight: the same phrase for the same
 # pieces, every strike warned and escapable, the bolt's places kept clear, the jar, and nothing left behind.

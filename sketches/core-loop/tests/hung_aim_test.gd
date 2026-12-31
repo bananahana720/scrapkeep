@@ -1,5 +1,12 @@
 # smoke: timeout=120s
 extends SceneTree
+# PLANT --plant-caller -> [no other code turns its aim to a target]
+# PLANT --plant-not-card -> [gather_plate thrown from the ball to that point strikes it]
+# PLANT --plant-off -> [a view on a hanging load gives a valid aim on the floor under it]
+# PLANT --plant-stays -> [and no longer once it is let go]
+# PLANT --plant-takes -> [a load let go leaves the ordinary aim]
+# PLANT --plant-under -> [passing under counts for no other weapon]
+# PLANT --plant-valve -> [a shut valve's target leaves the ordinary aim]
 
 # Tally's cards and the cream targets: a card aimed at a hanging load lands under it and takes it along. Stub game.
 
