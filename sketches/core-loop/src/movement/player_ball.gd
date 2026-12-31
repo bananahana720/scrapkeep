@@ -583,11 +583,21 @@ func pay_chain(at: Vector3) -> float:
 	return float(paid["mult"])
 
 
+# The shell is about to go off and the brake key would empty it now: on a line or a mount that key does something else.
+func wants_vent() -> bool:
+	return redline.fuse_left() > 0.0 and not kit.hooked and not kit.mounted
+
+
 func in_set_piece() -> bool:
 	if not set_piece_phase.is_valid():
 		return false
 	var phase := String(set_piece_phase.call())
 	return phase != "idle" and phase != ""
+
+
+# Whether a launch is carrying the ball right now, whatever the player holds.
+func in_launch() -> bool:
+	return set_piece_phase.is_valid() and String(set_piece_phase.call()) == "flight"
 
 
 func fit_class(def: Resource) -> void:
@@ -1031,7 +1041,8 @@ func _physics_process(delta: float) -> void:
 		abilities.refund(AbilityState.SPECIAL, delta * (tree.knob("mounted_recharge") - 1.0))
 	state.tick_timers(delta)
 	_tick_speed_bank(delta)
-	if intent.jump_pressed:
+	# The flight of an ultimate goes its own way: a jump there would move nothing and only use up the spare one.
+	if intent.jump_pressed and not (in_set_piece() and String(set_piece_phase.call()) == "flight"):
 		state.jump_buffer = FeelTuning.live().jump_buffer
 	_step_kest_wall_kick(delta)
 	_step_kest_air_draw(delta)
@@ -1561,20 +1572,6 @@ func slam_key_busy() -> bool:
 	return kit.hooked or kit.mounted or _ctrl_claimed or kit.brake_from_ground
 
 
-## Whether a press of the slam's key would slam now: at once in the air, or on a climb at the first free step while held.
-func would_slam() -> bool:
-	return not _frozen and not kit.hooked and not kit.slamming and _slam_open() and _leaves_ground()
-
-
-func _slam_open() -> bool:
-	return kit.on(Augments.SLAM) and not Augments.holding(kit) and not in_set_piece()
-
-
-# In the air, about to jump, or on a climb.
-func _leaves_ground() -> bool:
-	return not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or _on_climb()
-
-
 # On the way up, or so shortly after a real climb that its end can still be a lip.
 func _on_climb() -> bool:
 	return state.velocity.y > 0.5 or _crest_s > 0.0
@@ -1590,11 +1587,12 @@ var _crest_s := 0.0
 
 
 # A press made on a climb waits for the first free step as long as the key stays down, and does not brake meanwhile. It
-# waits until shortly after the climb, for a round crest, and outlasts a short dip on the way. After that it is over, and
-# a key still down is the brake again.
+# waits until shortly after the climb, for a round crest, and outlasts a short dip on the way, but never longer than
+# SLAM_WAIT_S. After that it is over, and a key still down is the brake again.
 func _wait_for_slam(delta: float) -> void:
 	_time_climb(delta)
-	var slam_window: float = FeelTuning.live().slam_buffer_s
+	var feel: FeelTuning = FeelTuning.live()
+	var slam_window := feel.slam_buffer_s
 	if _climb_slam_waits < 0.0 or kit.slam_buffer <= 0.0:
 		_climb_slam_waits = -1.0
 		kit.slam_buffer = maxf(0.0, kit.slam_buffer - delta)
@@ -1603,7 +1601,7 @@ func _wait_for_slam(delta: float) -> void:
 	if not intent.brake_held or kit.hooked:
 		kit.slam_buffer = maxf(0.0, slam_window - _climb_slam_waits)
 		_climb_slam_waits = -1.0
-	elif state.grounded and not _on_climb() and _since_climb > slam_window:
+	elif state.grounded and (_climb_slam_waits > Tuning.SLAM_WAIT_S or (not _on_climb() and _since_climb > slam_window)):
 		_climb_slam_waits = -1.0
 		kit.slam_buffer = 0.0
 	else:
@@ -1656,7 +1654,8 @@ func _read_ctrl(delta := 0.0) -> void:
 	if brake_edge and not _frozen:
 		if kit.mounted:
 			_fail("haul", "busy")
-		elif _slam_open() and _leaves_ground():
+		elif kit.on(Augments.SLAM) and not Augments.holding(kit) and not in_set_piece() \
+				and (not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or _on_climb()):
 			kit.slam_buffer = FeelTuning.live().slam_buffer_s
 			_climb_slam_waits = 0.0 if state.grounded else -1.0
 		elif not kit.hooked and _ctrl_idle():

@@ -180,7 +180,7 @@ static func _end_pass() -> void:
 		_pass.clear()
 
 
-static func _cached(key: String, make: Callable):
+static func _cached(key: String, make: Callable) -> Variant:
 	if not _pass.has(key):
 		_pass[key] = make.call()
 	return _pass[key]

@@ -18,7 +18,7 @@ const RECOIL := "recoil"
 const SLAM := "slam"
 
 const SPECS := [
-	{"key": GRAPPLE, "label": "Grapple", "hint": "RMB fires and holds the line · release lets go · Z winches"},
+	{"key": GRAPPLE, "label": "Harpoon", "hint": "Fire and hold the line, release to let go, winch to pull"},
 	{"key": PYLON, "label": "Pylon", "hint": "E near a steep face or a close wall hook; hold Space to slingshot"},
 	{"key": VAULT, "label": "Vault kick", "hint": "Space in the air at a steep face"},
 	{"key": SPRINT, "label": "Overdrive sprint", "hint": "hold Shift; crowd control slides off"},
@@ -450,7 +450,7 @@ static func commit_smash(kit, tuning, velocity: Vector3) -> void:
 	kit.slamming = false
 
 
-static func landing_body(kit):
+static func landing_body(kit) -> Variant:
 	if kit == null or not kit.hooked or kit.line_state != LINE_SMASH or not is_instance_valid(kit.anchor_body):
 		return null
 	return kit.anchor_body
@@ -595,6 +595,7 @@ static func spend_slam(kit) -> void:
 
 static func _slam(kit, state, tuning, intent, body_state, step: float) -> void:
 	var v: Vector3 = body_state.linear_velocity
+	var top: float = tuning.f("slam_speed")
 	if kit.slamming:
 		if state.grounded:
 			kit.slamming = false
@@ -603,7 +604,7 @@ static func _slam(kit, state, tuning, intent, body_state, step: float) -> void:
 			_hold_plant(kit, state, intent, body_state, step)
 			return
 		kit.slam_fall = maxf(0.0, -v.y)
-		v.y = move_toward(v.y, -tuning.f("slam_speed"), tuning.f("slam_speed") * SLAM_RAMP * step)
+		v.y = move_toward(v.y, -top, top * SLAM_RAMP * step)
 		kit.slam_velocity = v
 		body_state.linear_velocity = v
 		return
@@ -617,7 +618,7 @@ static func _slam(kit, state, tuning, intent, body_state, step: float) -> void:
 		kit.slam_buffer = 0.0
 		kit.brake_from_ground = false
 		# What rises stops at once and all that goes sideways stays. Already falling, it lands with force from the next step on.
-		v.y = move_toward(minf(v.y, 0.0), -tuning.f("slam_speed"), tuning.f("slam_speed") * SLAM_RAMP * step)
+		v.y = move_toward(minf(v.y, 0.0), -top, top * SLAM_RAMP * step)
 		kit.slam_fall = -v.y
 		kit.slam_velocity = v
 		body_state.linear_velocity = v

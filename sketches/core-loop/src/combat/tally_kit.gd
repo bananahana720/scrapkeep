@@ -395,7 +395,7 @@ func _spend_card(card: String, at: Vector3, cost := 1.0) -> bool:
 	return true
 
 
-func _hero_fx():
+func _hero_fx() -> Variant:
 	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	var vfx_node = pres.get("vfx") if pres != null else null
 	return vfx_node.get("hero_fx") if vfx_node != null else null
@@ -830,13 +830,13 @@ func _piece_hit(enemy: Node3D, damage: float, from: Vector3, knock: float) -> fl
 	return damage
 
 
-func _audit_ground(ball: Vector3):
+func _audit_ground(ball: Vector3) -> Variant:
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, ball + Vector3.DOWN * Weapons.AUDIT_GROUND_REACH, 1))
 	return hit["position"] if not hit.is_empty() else null
 
 
-func _densest_knot(ball: Vector3):
+func _densest_knot(ball: Vector3) -> Variant:
 	var enemies := _tally_enemies()
 	var best = null
 	var best_score := -1.0

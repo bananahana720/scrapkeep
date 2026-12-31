@@ -179,7 +179,7 @@ static var _slot_materials := {}
 static var _color_constants := {}
 
 
-static func _slot_value(value):
+static func _slot_value(value) -> Variant:
 	if value is String:
 		if _color_constants.is_empty():
 			_color_constants = (new().get_script() as GDScript).get_script_constant_map()

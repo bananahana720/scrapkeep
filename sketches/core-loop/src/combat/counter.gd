@@ -901,7 +901,7 @@ func _ahead(seconds: float, reach: float) -> Vector3:
 	return at + on.limit_length(reach)
 
 
-func _player():
+func _player() -> Variant:
 	return holds.player if holds != null else null
 
 

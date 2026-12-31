@@ -137,7 +137,7 @@ func fight_sites() -> Array:
 	return out
 
 
-func exit_ride(rows, cruise: float, heading: Vector3, ground := Callable()):
+func exit_ride(rows, cruise: float, heading: Vector3, ground := Callable()) -> DamRide:
 	var exit: Dictionary = park.get("exit", {})
 	if not exit.has("river"):
 		return null
@@ -146,7 +146,7 @@ func exit_ride(rows, cruise: float, heading: Vector3, ground := Callable()):
 
 
 # The net under this park's way out, or null where the park has no row for one.
-func exit_net():
+func exit_net() -> ExitNet:
 	return ExitNet.new(ExitNet.ROWS[title], gate_slots) if ExitNet.ROWS.has(title) and not gate_slots.is_empty() else null
 
 
@@ -513,7 +513,7 @@ static func _footprint(row: Dictionary, margin := 0.0) -> Dictionary:
 		"yaw": deg_to_rad(float(row["yaw_deg"]))}
 
 
-static func vectors(value):
+static func vectors(value) -> Variant:
 	if value is Dictionary:
 		var out := {}
 		for key in value:

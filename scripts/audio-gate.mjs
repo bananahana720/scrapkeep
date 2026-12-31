@@ -163,6 +163,7 @@ export function probeRate(file) {
     "csv=p=0",
     file,
   ]);
+  if (out.error || out.status !== 0) return 48000;
   return Number(String(out.stdout).trim()) || 48000;
 }
 
@@ -189,6 +190,9 @@ export function meter(samples, rate) {
     ],
     { input: buf, maxBuffer: 1 << 26 },
   );
+  if (out.error) throw out.error;
+  if (out.status !== 0)
+    throw new Error(`ffmpeg ebur128 failed (status ${out.status}): ${String(out.stderr ?? "")}`);
   return parseEbur128(String(out.stderr));
 }
 

@@ -228,7 +228,7 @@ func plate_targets(w) -> Array[Dictionary]:
 
 # Where the player should be: at the foot of the water that comes next or runs now. Null once it carries them, for then
 # the drum itself is the mark. From between the water and the gates the way back is to where a run-up begins.
-func where_now(w):
+func where_now(w) -> Variant:
 	if riding:
 		return null
 	return run_up(w) if _beyond else foot(w)

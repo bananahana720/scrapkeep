@@ -828,7 +828,7 @@ func parts_at_work(id: String) -> Array:
 	return (_pieces[id] as Piece).strokes.map(func(s: WorkStrokes.Stroke) -> Node3D: return s.node) if _pieces.has(id) else []
 
 
-func _tick():
+func _tick() -> Variant:
 	return _ctx.get("work_tick") if is_instance_valid(_ctx) else null
 
 

@@ -276,7 +276,7 @@ func _pulse_detail() -> void:
 	_detail_tween.tween_property(_detail_panel, "modulate:a", 1.0, DETAIL_FADE)
 
 
-func _resolve_audio():
+func _resolve_audio() -> Variant:
 	if audio != null and audio.has_method("play"):
 		return audio
 	var node := get_parent()

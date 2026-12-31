@@ -19,9 +19,21 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 const MUSIC_ACE_DIR = path.join(REPO_ROOT, "sketches", "core-loop", "assets", "music_ace");
 const DEFAULT_OUT_DIR = path.join(REPO_ROOT, "artifacts", "local", "lyria-work");
 const DEFAULT_SSH_HOST = "ahana";
-const DEFAULT_REMOTE_ROOT = "/home/andrew/Projects/scrapkeep-alpha-cut";
-const REMOTE_PYTHON = "/home/andrew/.local/share/ACE-Step-1.5/.venv/bin/python";
-const REMOTE_DEMUCS = "/home/andrew/.local/share/demucs-venv/bin/demucs";
+const DEFAULT_REMOTE_ROOT = "~/Projects/scrapkeep-alpha-cut";
+const REMOTE_PYTHON = "~/.local/share/ACE-Step-1.5/.venv/bin/python";
+const REMOTE_DEMUCS = "~/.local/share/demucs-venv/bin/demucs";
+
+function posixSingleQuote(value) {
+  return `'${String(value).replace(/'/g, `'\\''`)}'`;
+}
+
+export function remoteShellPath(remotePath) {
+  if (remotePath === "~") return '"$HOME"';
+  if (remotePath.startsWith("~/")) {
+    return `"$HOME/"${posixSingleQuote(remotePath.slice(2))}`;
+  }
+  return posixSingleQuote(remotePath);
+}
 const ANALYZE_MODEL = "gemini-4-neon";
 const MUSIC_MODEL = "lyria-3.5";
 const MAX_INLINE_BYTES = 10 * 1024 * 1024;
@@ -479,7 +491,7 @@ import soundfile as sf
 from scipy.ndimage import minimum_filter1d, uniform_filter1d
 
 cfg = json.loads(Path(sys.argv[1]).read_text())
-repo = Path(cfg["remote_root"])
+repo = Path(cfg["remote_root"]).expanduser()
 sketch = repo / "sketches" / "core-loop"
 sys.path.insert(0, str(sketch / "tools" / "ace"))
 sys.path.insert(0, str(sketch / "design-v3" / "sound"))
@@ -493,8 +505,8 @@ bpm = int(cfg["bpm"])
 key = cfg["key"]
 key_offset = int(cfg["key_offset"])
 schema = cfg["schema"]
-work = Path(cfg["remote_work"])
-raw_input = Path(cfg["raw_input"])
+work = Path(cfg["remote_work"]).expanduser()
+raw_input = Path(cfg["raw_input"]).expanduser()
 staged_pack = repo / "artifacts" / "local" / "music_ace_staged" / pack
 out_oggs = work / "oggs"
 out_oggs.mkdir(parents=True, exist_ok=True)
@@ -563,7 +575,7 @@ else:
     shutil.copyfile(raw_44k, stretched_wav)
     bpm_after = bpm_before
 
-demucs_bin = cfg["remote_demucs"]
+demucs_bin = str(Path(cfg["remote_demucs"]).expanduser())
 demucs_run = subprocess.run(
     [demucs_bin, "-n", "htdemucs", "-d", "cuda", "-o", str(work / "stems"), str(stretched_wav)],
     capture_output=True,
@@ -1055,7 +1067,7 @@ export function buildUpdatedManifest(existingManifest, packSpec, stage1, stage3)
 
 function regenerateRemoteStemHashes(opts, env) {
   const remoteStageManifests = `${opts.remoteRoot}/artifacts/local/lyria-work/_manifests`;
-  runCommand("ssh", [opts.sshHost, `mkdir -p ${JSON.stringify(remoteStageManifests)}`], { env });
+  runCommand("ssh", [opts.sshHost, `mkdir -p ${remoteShellPath(remoteStageManifests)}`], { env });
   for (const packId of opts.packs) {
     const localManifest = path.join(MUSIC_ACE_DIR, packId, "manifest.json");
     runCommand(
@@ -1066,7 +1078,7 @@ function regenerateRemoteStemHashes(opts, env) {
   }
   const cmd = [
     "set -euo pipefail",
-    `cd ${JSON.stringify(opts.remoteRoot)}`,
+    `cd ${remoteShellPath(opts.remoteRoot)}`,
     "TMP=$(mktemp -d)",
     'trap "rm -rf \\"$TMP\\"" EXIT',
     'mkdir -p "$TMP/sketches/core-loop/assets"',
@@ -1074,7 +1086,7 @@ function regenerateRemoteStemHashes(opts, env) {
     'cp -a artifacts/local/music_ace_staged/. "$TMP/sketches/core-loop/assets/music_ace/"',
     ...opts.packs.map(
       (p) =>
-        `cp ${JSON.stringify(`${remoteStageManifests}/${p}.manifest.json`)} "$TMP/sketches/core-loop/assets/music_ace/${p}/manifest.json"`,
+        `cp ${remoteShellPath(`${remoteStageManifests}/${p}.manifest.json`)} "$TMP/sketches/core-loop/assets/music_ace/${p}/manifest.json"`,
     ),
     'node scripts/audio-gate.mjs --write-stem-hashes --project "$TMP/sketches/core-loop" >/dev/null',
     'cp "$TMP/sketches/core-loop/assets/music_ace/STEMS.sha256" artifacts/local/music_ace_staged/STEMS.sha256',
@@ -1310,7 +1322,7 @@ export function runPipeline(opts, deps = {}) {
       ) + "\n",
     );
 
-    exec("ssh", [opts.sshHost, `mkdir -p ${JSON.stringify(remoteWork)}`], { env });
+    exec("ssh", [opts.sshHost, `mkdir -p ${remoteShellPath(remoteWork)}`], { env });
     exec("scp", ["-q", canonicalRaw, `${opts.sshHost}:${remoteRaw}`], { env });
     exec("scp", ["-q", localScript, `${opts.sshHost}:${remoteScript}`], { env });
     exec("scp", ["-q", localCfg, `${opts.sshHost}:${remoteCfg}`], { env });
@@ -1322,7 +1334,7 @@ export function runPipeline(opts, deps = {}) {
       "ssh",
       [
         opts.sshHost,
-        `${REMOTE_PYTHON} ${JSON.stringify(remoteScript)} ${JSON.stringify(remoteCfg)}`,
+        `${remoteShellPath(REMOTE_PYTHON)} ${remoteShellPath(remoteScript)} ${remoteShellPath(remoteCfg)}`,
       ],
       { env },
     );

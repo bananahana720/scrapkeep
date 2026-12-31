@@ -632,7 +632,7 @@ func _drop_wire_cluster(from_pt: Vector3, to_pt: Vector3, mult: float) -> void:
 	_record("cable_cluster", {"from": from_pt, "to": to_pt, "dropped": dropped, "overdrive": od, "color": color})
 
 
-func _tarn_claw():
+func _tarn_claw() -> Variant:
 	return combat.get_node_or_null("TarnClaw")
 
 

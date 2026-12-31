@@ -23,8 +23,8 @@ const WALL := {"id": "wall", "from": [0, 0], "heading_deg": 0, "radius": RADIUS,
 	"height": 24, "foot": FOOT, "lean": 3, "taper_m": 20, "grip": 0}
 
 var _t := T.new("wall_landing_test")
-var _player
-var _wall: Node3D
+var _player: PlayerBall
+var _wall: CatchWall
 
 
 func _initialize() -> void:
@@ -36,8 +36,9 @@ func _run() -> void:
 	root.add_child(world)
 	var ground := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(1200.0, 4.0, 1200.0)
+	var box := BoxShape3D.new()
+	box.size = Vector3(1200.0, 4.0, 1200.0)
+	shape.shape = box
 	ground.position.y = -2.0
 	ground.add_child(shape)
 	world.add_child(ground)
@@ -87,11 +88,14 @@ func _ride(hz: int, speed: float, slant: float) -> void:
 			var had := _has(before, spin)
 			var after := _flat(_player.state.velocity)
 			print("wall %s: %.1f m up, down %.1f, flat %.2f -> %.2f at once, %.2f after (%.1f %%), spin %s" % [word, high, -before.y, was, _flat(velocity), after, 100.0 * after / was, spin.round()])
+			@warning_ignore("return_value_discarded")
 			_t.check("%s: keeps its flat speed off the wall" % word, after >= was * KEEPS, "%.2f of %.2f m/s" % [after, was])
+			@warning_ignore("return_value_discarded")
 			_t.check("%s: gets nothing on top" % word, had >= _has(_player.state.velocity, _body().angular_velocity) - 0.05, "%.2f before" % had)
 			return
 		before = velocity
 		spin = _body().angular_velocity
+	@warning_ignore("return_value_discarded")
 	_t.check("%s: comes off the wall onto the ground" % word, false, "%.1f m up, touched the wall: %s, now at %s" % [high, steep, _player.ball_position()])
 
 

@@ -853,7 +853,7 @@ func _what(pixel: Vector2, terrain, key: String) -> String:
 				places.append(node.global_transform * node.multimesh.get_instance_transform(i))
 		if mesh == null:
 			continue
-		var solid: TriangleMesh
+		var solid: TriangleMesh = null
 		for place in places:
 			# Pools also hide spare instances by scaling them to zero.
 			if place.basis.determinant() == 0.0:

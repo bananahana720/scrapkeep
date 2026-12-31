@@ -5,9 +5,13 @@ extends RefCounted
 # lies within REACH of its size from the middle, so a ring that wide holds it whole.
 
 const Roster := preload("res://src/combat/roster.gd")
+const Palette := preload("res://src/core/palette.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const NEUTRAL := "thing"
 const REACH := 0.61
+# Clear steel between the picture and the red ring of a badge.
+const CLEAR := 0.03
 const PICTURES := {
 	"dam": preload("res://assets/ui/signs/heads/dam.svg"),
 	"reactor": preload("res://assets/ui/signs/heads/reactor.svg"),
@@ -151,6 +155,20 @@ static func texture(id: String, px := SMALL_BELOW) -> Texture2D:
 
 static func draw_on(canvas: CanvasItem, id: String, centre: Vector2, px: float, alpha := 1.0) -> void:
 	canvas.draw_texture_rect(texture(id, px), Rect2(centre - Vector2.ONE * px * 0.5, Vector2.ONE * px), false, Color(1.0, 1.0, 1.0, alpha))
+
+
+# How far the middle of a badge's ring lies from its middle.
+static func badge_radius(px: float, stroke: float) -> float:
+	return px * (REACH + CLEAR) + stroke * 0.5
+
+
+# Whoever goes for the ball: its shape on steel in a red ring, with `under` of ink round it.
+static func draw_badge(canvas: CanvasItem, id: String, centre: Vector2, px: float, stroke: float, under: float, alpha := 1.0) -> void:
+	var disc := badge_radius(px, stroke)
+	canvas.draw_circle(centre, disc + (stroke + under) * 0.5, Color(UiTokens.INK, 0.7 * alpha), true, -1.0, true)
+	canvas.draw_circle(centre, disc, Color(UiTokens.STEEL_FILL, alpha), true, -1.0, true)
+	canvas.draw_arc(centre, disc, 0.0, TAU, 48, Color(Palette.HAZARD, alpha), stroke, true)
+	draw_on(canvas, id, centre, px, alpha)
 
 
 # The same as a piece for a page, `px` wide and high.

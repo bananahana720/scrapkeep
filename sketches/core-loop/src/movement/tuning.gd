@@ -88,7 +88,9 @@ const SLAM_CREST_S := 0.2
 # SLAM_CLIMB_BREAK_S is an edge between two faces of the same climb.
 const SLAM_CLIMB_S := 0.2
 const SLAM_CLIMB_BREAK_S := 0.05
-const MAX_SLOPE_DOT := 0.45
+# The longest a slam pressed on a climb waits for the lip. A key held longer is meant as the brake.
+const SLAM_WAIT_S := 0.55
+const MAX_SLOPE_DOT := BallState.MAX_SLOPE_DOT
 const RADIUS := 1.0
 const ANCHOR_MIN_ROPE := 6.0
 const SKIN := 0.12
@@ -145,7 +147,6 @@ var _launch := {}
 
 
 func _init() -> void:
-	assert(is_equal_approx(MAX_SLOPE_DOT, BallState.MAX_SLOPE_DOT), "Tuning.MAX_SLOPE_DOT must match BallState.MAX_SLOPE_DOT")
 	for spec in SPECS:
 		_specs_by_key[spec.key] = spec
 	reset()

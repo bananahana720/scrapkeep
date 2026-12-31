@@ -148,7 +148,7 @@ func _ready() -> void:
 		node = node.get_parent()
 
 
-func _resolve_audio():
+func _resolve_audio() -> Variant:
 	if audio != null and audio.has_method("play"):
 		return audio
 	var node := get_parent()

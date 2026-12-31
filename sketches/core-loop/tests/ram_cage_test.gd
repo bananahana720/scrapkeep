@@ -75,7 +75,8 @@ func _fresh(free := ""):
 
 
 # Set the ball `run` metres before the cage on its face's line, rolling at `speed`. Returns the
-# planar speed at each tick and the tick the ball came within reach of the bars.
+# planar speed at each tick, the tick the ball came within reach of the bars, and what stood on the
+# screen half a second later: the line stands 2 s of pictures, so its last moment is no place to look.
 func _roll(cage, speed: float, run: float) -> Dictionary:
 	var face: Vector3 = cage.global_basis.z
 	var into := Vector3(-face.x, 0.0, -face.z).normalized()
@@ -92,6 +93,8 @@ func _roll(cage, speed: float, run: float) -> Dictionary:
 	var gate := cage.find_child("CageGate", true, false) as Node3D
 	var shut := gate.transform
 	var rattled := 0.0
+	var words := ""
+	var lines: Array = []
 	var ticks := int(Engine.physics_ticks_per_second * (run / speed + 0.8))
 	for tick in ticks:
 		await physics_frame
@@ -106,8 +109,12 @@ func _roll(cage, speed: float, run: float) -> Dictionary:
 		speeds.append(_planar())
 		if contact < 0 and away <= 2.8:
 			contact = tick
+		if contact >= 0 and tick == contact + roundi(Engine.physics_ticks_per_second * 0.5):
+			words = _card_words()
+			@warning_ignore("unsafe_method_access")
+			lines = _game.presentation.flourish.live_nodes().map(func(node): return node.get_global_rect())
 	return {"speeds": speeds, "contact": contact, "least_away": least_away, "back": back, "swayed": swayed,
-		"rattled": rattled, "gate": gate, "shut": shut}
+		"rattled": rattled, "gate": gate, "shut": shut, "words": words, "lines": lines}
 
 
 func _run() -> void:
@@ -156,10 +163,10 @@ func _run() -> void:
 		_t.eq("a hit at %d Hz frees the runner once" % rate, _rescued, ["rivet"])
 		await _frames(rate)
 		if rate == RATES[0]:
-			_t.check("one line says the cage was opened from outside", _card_words() == "Opened from outside.", _card_words())
-			var line: Array = _game.presentation.flourish.live_nodes()
-			_t.check("the line stands left of the ball, not over it", line.size() == 1
-				and line[0].get_global_rect().end.x < line[0].get_viewport_rect().size.x * 0.4, str(line.map(func(node): return node.get_global_rect())))
+			_t.check("one line says the cage was opened from outside", hit.words == "Opened from outside.", hit.words)
+			@warning_ignore("unsafe_method_access")
+			_t.check("the line stands left of the ball, not over it", hit.lines.size() == 1
+				and hit.lines[0].end.x < root.get_visible_rect().size.x * 0.4, str(hit.lines))
 		_t.check("a hit at %d Hz brings every piece down" % rate, _highest(cage) < DOWN_M, "highest %.2f m" % _highest(cage))
 		var c: int = hit.contact
 		if c < 0:

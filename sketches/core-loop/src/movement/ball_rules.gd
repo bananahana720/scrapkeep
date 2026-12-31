@@ -57,7 +57,7 @@ static func downforce(state, tuning) -> Vector3:
 	return -n * Tuning.GRIP_DOWNFORCE * state.velocity.length() * weight
 
 
-static func carve_spin(state, tuning):
+static func carve_spin(state, tuning) -> Variant:
 	if not state.grounded or not gripping(state, tuning) or state.contact_normal.y > Tuning.MAX_SLOPE_DOT:
 		return null
 	return state.contact_normal.cross(state.velocity) / Tuning.RADIUS
@@ -66,10 +66,10 @@ static func carve_spin(state, tuning):
 # Whether all the world the ball touches is without friction. While it touches none, the last touch counts.
 static func on_slick(body_state: PhysicsDirectBodyState3D, was: bool) -> bool:
 	for i in body_state.get_contact_count():
-		var face = body_state.get_contact_collider_object(i)
+		var face := body_state.get_contact_collider_object(i)
 		if not world_face(face):
 			continue
-		var made: PhysicsMaterial = face.physics_material_override
+		var made: PhysicsMaterial = face.get("physics_material_override")
 		if made == null or made.friction > 0.0:
 			return false
 		was = true

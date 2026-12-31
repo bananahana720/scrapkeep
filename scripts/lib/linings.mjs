@@ -204,7 +204,12 @@ export function measureLining(row, triangles, ground, turned) {
   return out;
 }
 
-export function measureLinings(sketchDir, ids, triangles = readTrianglesFlat) {
+export function measureLinings(
+  sketchDir,
+  ids,
+  triangles = readTrianglesFlat,
+  { groundCache } = {},
+) {
   const layouts = path.join(sketchDir, "src", "world", "park");
   if (!existsSync(layouts)) return [];
   const parks =
@@ -215,7 +220,11 @@ export function measureLinings(sketchDir, ids, triangles = readTrianglesFlat) {
     ).filter((row) => row.recipe?.startsWith("liner_"));
     const baked = path.join(sketchDir, "assets", "park", park, "ground.bin");
     if (rows.length === 0 || !existsSync(baked)) return [];
-    const ground = readGround(baked);
+    let ground = groundCache?.get(baked);
+    if (!ground) {
+      ground = readGround(baked);
+      groundCache?.set(baked, ground);
+    }
     const turned = readTurned(path.join(path.dirname(baked), "turned.bin"));
     return rows.map((row) => {
       const model = path.join(sketchDir, "assets", "models", "park", `${row.recipe}.glb`);

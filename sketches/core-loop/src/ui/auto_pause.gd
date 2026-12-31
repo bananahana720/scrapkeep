@@ -113,5 +113,5 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _menu():
+func _menu() -> Variant:
 	return game.get_node_or_null("PauseMenu")

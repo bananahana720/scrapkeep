@@ -95,17 +95,17 @@ test("L41 passes other names, arguments, struct members and comments", () => {
   assert.deepEqual(shaderNames(include).uniforms, ["foam_map"]);
 });
 
-test("L40 finds a second declaration and leaves inner classes alone", () => {
+test("L40b finds a second declaration and leaves inner classes alone", () => {
   const twice =
     "func a() -> void:\n\tpass\nclass B:\n\tfunc a() -> void:\n\t\tpass\nstatic func a() -> void:\n\tpass\n";
   assert.deepEqual(twiceDeclared(twice), [{ line: 6, name: "a", first: 1 }]);
   assert.deepEqual(
     lintNames(["src/x.gd"], () => twice).map((item) => [item.rule, item.rel, item.line]),
-    [["L40", "src/x.gd", 6]],
+    [["L40b", "src/x.gd", 6]],
   );
 });
 
-test("L40 finds a name declared twice whatever it names, as two merged branches leave it", () => {
+test("L40b finds a name declared twice whatever it names, as two merged branches leave it", () => {
   const names = (text) => twiceDeclared(text).map(({ line, name }) => `${name} ${line}`);
   assert.deepEqual(names('var landed_attack := ""\nvar hp := 1\nvar landed_attack := ""\n'), [
     "landed_attack 3",
@@ -118,7 +118,7 @@ test("L40 finds a name declared twice whatever it names, as two merged branches 
   assert.deepEqual(names("var a := 1\nfunc f():\n\tvar a := 2\n# var a\nenum { a1 }\n"), []);
 });
 
-test("L40 looks past a bracket in a long string of an annotation", () => {
+test("L40b looks past a bracket in a long string of an annotation", () => {
   const text = '@export_custom(0, """a)b""") var x := 1\nvar x := 2\n';
   assert.deepEqual(twiceDeclared(text), [{ line: 2, name: "x", first: 1 }]);
 });
@@ -170,7 +170,7 @@ test("--staged checks multiple staged .gd files via batched blobs without walkin
     const broken = checkSourceNames({ root, staged: true, walk: failWalk });
     assert.deepEqual(
       broken.findings.map(({ rule, rel, line }) => [rule, rel, line]),
-      [["L40", "src/broken.gd", 4]],
+      [["L40b", "src/broken.gd", 4]],
     );
     assert.equal(broken.rels.length, 5);
   });
@@ -260,7 +260,7 @@ test("--staged walks sketchSources when a shader or shader include is staged", (
   );
 });
 
-test("L41 baseline suppresses baselined counts, reports excess or new files, and leaves L40 alone", () => {
+test("L41 baseline suppresses baselined counts, reports excess or new files, and leaves L40b alone", () => {
   const oneHitInclude = `vec3 face() {\n\tvec3 chop = vec3(0.0);\n\treturn chop;\n}\n`;
   const twoHitInclude = `vec3 face() {\n\tvec3 chop = vec3(0.0);\n\tfloat tide = 1.0;\n\treturn chop + tide;\n}\n`;
   const poolShader = (inc) =>
@@ -298,7 +298,7 @@ test("L41 baseline suppresses baselined counts, reports excess or new files, and
       const withL40 = checkSourceNames({ root, staged: true });
       assert.deepEqual(
         withL40.findings.map(({ rule, rel, line }) => [rule, rel, line]),
-        [["L40", "src/dup.gd", 2]],
+        [["L40b", "src/dup.gd", 2]],
       );
 
       stage({
@@ -308,7 +308,7 @@ test("L41 baseline suppresses baselined counts, reports excess or new files, and
       assert.deepEqual(
         exceeded.findings.map(({ rule, rel, line }) => [rule, rel, line]),
         [
-          ["L40", "src/dup.gd", 2],
+          ["L40b", "src/dup.gd", 2],
           ["L41", "assets/base.gdshaderinc", 2],
           ["L41", "assets/base.gdshaderinc", 3],
         ],

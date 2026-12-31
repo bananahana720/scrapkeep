@@ -178,7 +178,7 @@ func external_accel(point: Vector3, velocity: Vector3) -> Vector3:
 	return EventDirector.never_brake((drag + current * CURRENT + Vector3.UP * LIFT) * wet, velocity)
 
 
-func _resolve_ctx():
+func _resolve_ctx() -> Variant:
 	var p := get_parent()
 	while p != null:
 		if "ctx" in p and p.get("ctx") != null:

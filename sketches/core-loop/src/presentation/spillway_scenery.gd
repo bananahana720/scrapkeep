@@ -1772,7 +1772,7 @@ static func _merge_opaque(parent: Node3D) -> void:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
-	var material: StandardMaterial3D
+	var material: StandardMaterial3D = null
 	for child in parent.get_children():
 		var mat = child.material_override
 		if not mat is StandardMaterial3D or mat.emission_enabled or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:

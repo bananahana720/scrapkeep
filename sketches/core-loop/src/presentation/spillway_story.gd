@@ -52,7 +52,7 @@ func _on_run_started(_class_id: String) -> void:
 	_open_due = false
 
 
-func _stages():
+func _stages() -> Variant:
 	return ctx.stages
 
 
@@ -73,7 +73,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 			player.play("cold_open")
 
 
-func _opening():
+func _opening() -> Variant:
 	return ctx.root.get("opening") if ctx.root != null else null
 
 

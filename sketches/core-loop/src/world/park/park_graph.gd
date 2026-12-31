@@ -53,7 +53,7 @@ var _hd := PackedFloat32Array()
 var _hn := PackedInt32Array()
 
 
-static func read(path: String):
+static func read(path: String) -> Variant:
 	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if not is_instance_valid(file):
 		return null
@@ -67,7 +67,7 @@ static func read(path: String):
 	return from_bytes(bytes)
 
 
-static func from_bytes(bytes: PackedByteArray):
+static func from_bytes(bytes: PackedByteArray) -> Variant:
 	var s := StreamPeerBuffer.new()
 	s.data_array = bytes
 	if bytes.size() < 24 or (s.get_data(4)[1] as PackedByteArray).get_string_from_ascii() != MAGIC:

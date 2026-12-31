@@ -2366,7 +2366,7 @@ func crest() -> Node3D:
 	return _crest if is_instance_valid(_crest) else null
 
 
-func _new_hazard(kind := Hazard):
+func _new_hazard(kind := Hazard) -> Variant:
 	var h = kind.new()
 	h.struck_by = String(Worlds.BOSSES["brindle"]["kind"])
 	h.ground = arena.ground
@@ -2558,7 +2558,7 @@ func _over(target) -> bool:
 	return Vector2(ball.x - at.x, ball.z - at.z).length() <= Rules.CAP_REACH
 
 
-func _cap(part: String):
+func _cap(part: String) -> Variant:
 	for cap in ship.caps:
 		if cap.point_id == part:
 			return cap
@@ -2841,7 +2841,7 @@ func _way_out_due() -> bool:
 
 # Where the sign at the edge of the picture leads in the second phase: to the next wheel, also while it lies in the
 # red, for the machine in the middle is no place to wait. Null: to the machine.
-func whereabouts():
+func whereabouts() -> Variant:
 	if state != FIGHT or phase != 2:
 		return null
 	var wheel: Node3D = _wheel if is_instance_valid(_wheel) and _wheel.visible else works.nearest(ctx.player.shown_position(), 2)
