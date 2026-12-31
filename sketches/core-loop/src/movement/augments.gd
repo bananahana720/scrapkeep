@@ -651,8 +651,9 @@ static func _plant(kit, state, tuning, view: Basis, body_state) -> void:
 # has rolled anywhere by then, and a slope too slight to see would choose the way. A steep one still sends it downhill.
 static func _skid(kit, n: Vector3, hit: Vector3, into: float, view: Basis, body_state) -> void:
 	var along := hit - n * into
-	var forward := Vector3(along.x, 0.0, along.z)
-	if forward.length() < SKID_WAY_MPS or (n.y > SKID_LEVEL and Vector2(hit.x, hit.z).length() < SKID_WAY_MPS):
+	var way := hit if n.y > SKID_LEVEL else along
+	var forward := Vector3(way.x, 0.0, way.z)
+	if forward.length() < SKID_WAY_MPS:
 		forward = Vector3(-view.z.x, 0.0, -view.z.z)
 	forward = forward.normalized() if forward.length_squared() > 0.0001 else Vector3.FORWARD
 	forward = (forward - n * forward.dot(n)).normalized()

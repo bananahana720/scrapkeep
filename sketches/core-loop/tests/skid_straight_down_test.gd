@@ -32,8 +32,9 @@ func _all() -> void:
 			for lie: Vector3 in LIES:
 				var way := await _smash(look, lie, Vector3.ZERO)
 				var _ok: Variant = _t.check("%d Hz, looking %.1f, lying %s: it skids where the player looks" % [hz, look, lie], way.length() > 3.0 and way.normalized().dot(seen) > 0.99, str(way))
-			var kept := await _smash(look, LIES[1], Vector3.RIGHT * 14.0)
-			var _kept: Variant = _t.check("%d Hz, looking %.1f: a smash with a way of its own keeps it" % [hz, look], kept.normalized().dot(Vector3.RIGHT) > 0.97, str(kept))
+			for along: float in [2.0, 14.0]:
+				var kept := await _smash(look, LIES[1], Vector3.RIGHT * along)
+				var _kept: Variant = _t.check("%d Hz, looking %.1f: a smash with %.0f m/s of its own keeps its way" % [hz, look, along], kept.normalized().dot(Vector3.RIGHT) > 0.99, str(kept))
 
 
 func _smash(look: float, lie: Vector3, along: Vector3) -> Vector3:
