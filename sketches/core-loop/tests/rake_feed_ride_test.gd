@@ -1,5 +1,6 @@
 extends SceneTree
 # smoke: fixed-fps=90 timeout=300s
+# slow: nine rides through the real Dam, each on a fresh one, because a broken engine and a beaten machine stay so
 
 # The Dam's rake, its engine and the cable between them, ridden in the real game at 90 Hz from three lanes:
 #   camp first   the engine is broken on the way. Its power is gone within 0.8 s, and the machine on the magnet still
