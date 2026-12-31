@@ -16,14 +16,14 @@ env:
 
 jobs:
   runs:
-    name: Runs from seed ${{ matrix.first }}
+    name: Runs ${{ matrix.set }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
       max-parallel: 10
       matrix:
-        first: [5, 9, 13, 17, 21, 25, 29, 33, 37, 41]
+        set: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - name: Name this week's repository file cache
         id: git-files-key
@@ -48,7 +48,7 @@ jobs:
           GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
         with:
           filter: blob:none
-          fetch-depth: 2
+          fetch-depth: 0
           fetch-tags: false
           persist-credentials: true
 
@@ -88,5 +88,5 @@ jobs:
         shell: bash
         env:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
-          FIRST: ${{ matrix.first }}
-        run: bash scripts/ci/health-runs.sh "$FIRST"
+          SET: ${{ matrix.set }}
+        run: bash scripts/ci/health-runs.sh "$SET"

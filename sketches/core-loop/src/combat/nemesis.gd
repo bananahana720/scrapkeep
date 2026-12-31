@@ -133,7 +133,7 @@ static func pack_presses(class_id: String, kinds: Array) -> bool:
 	if axes.is_empty():
 		return false
 	for kind in kinds:
-		for axis in KIND_AXES.get(String(kind), []):
+		for axis in _axes(String(kind)):
 			if axis in axes:
 				return true
 	return false
@@ -145,3 +145,12 @@ static func answers(class_id: String, tags: Array) -> bool:
 		if String(tag) in axes:
 			return true
 	return false
+
+
+static func _axes(kind: String) -> Array:
+	if OS.get_environment("OLD_CROWDS") != "":
+		if kind in ["drill_crew", "prop_crew", "pit_jaw", "ballast_heavy", "gap_net"]:
+			return []
+		if kind == "kite_drone":
+			return ["fuse", "range", "air"]
+	return KIND_AXES.get(kind, [])
