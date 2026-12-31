@@ -19,6 +19,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 #   d  four wrecks of the ball close together break a crowd, once; three do not, and four of a gun do not
 #   i  a charge grows with each machine it wrecks, also with one that was swung or thrown, and a gun's wrecks never do
 #   e  each hit of a chain plays the next note of the tune, a pack hit at once is one hit, and a pause starts it again
+#   j  the ball holds the melody while its tune or the band's answer runs, and lets go after
 #   f  a blow the player takes and a near miss feel the same either way
 #   h  a warning or the switch takes back the band's answer
 #   g  the quiet after a crowd never reaches a warning, and the crowd's hush ends
@@ -68,6 +69,7 @@ func _run() -> void:
 		await _later(hz)
 		_chain(hz)
 		_answer(hz)
+		_melody(hz)
 	Engine.physics_ticks_per_second = 90
 	await _danger()
 	await _quiet()
@@ -266,6 +268,22 @@ func _answer(hz: int) -> void:
 			_audio.tend_ball_chain()
 			Thunder.on = true
 		t.eq("h %d: %s calls it off" % [hz, how], _audio.answer_due() == 0, how != "nothing")
+
+
+# One melody at a time: whether the ball's tune holds it.
+func _melody(hz: int) -> void:
+	_audio.engine.mode = MusicEngine.PLAY
+	_audio.clock += 10.0
+	_audio.tend_ball_chain()
+	_audio.engine.clock += 60 * Harmony.RATE
+	t.check("j %d: at first nobody holds the melody" % hz, not _audio.ball_sings())
+	_links(hz, [0.0, 0.5, 0.5, 0.5])
+	t.check("j %d: the ball does while its tune runs" % hz, _audio.ball_sings())
+	_audio.clock += Thunder.CHAIN_S + 0.1
+	_audio.tend_ball_chain()
+	t.check("j %d: and while the band answers it" % hz, _audio.answer_due() > 0 and _audio.ball_sings())
+	_audio.engine.clock += 60 * Harmony.RATE
+	t.check("j %d: and lets go when the answer is over" % hz, not _audio.ball_sings())
 
 
 func _crowds(hz: int) -> void:
