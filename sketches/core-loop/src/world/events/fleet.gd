@@ -7,7 +7,6 @@ const EventGround := preload("res://src/world/events/event_ground.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const HULL_HEIGHT_M := 2.0
-const MARK_LIFT_M := 0.15
 const CAGE_HEIGHT_M := 3.6
 const SHAFT_DEPTH_M := 6.0
 const CAGE_DROP_S := 1.2
@@ -95,31 +94,10 @@ func _vessel(row: Dictionary) -> Dictionary:
 	var surface: EventGround.Surface = EventGround.planned_overlay(world, _plan, row.id).get("surface")
 	if surface == null:
 		surface = EventGround.overlay_surface(world, row.kind, _footprint(row))
-	var mark := Node3D.new()
+	var mark := EventGround.footprint_mark(world, _footprint(row), "Vessel", surface.mesh)
 	mark.set_meta("row_id", row.id)
-	var mesh := MeshInstance3D.new()
-	mesh.name = "Vessel"
-	mesh.mesh = surface.mesh
-	mesh.material_override = Palette.unshaded(Palette.HAZARD)
-	# A thin fill, so the ground stays readable inside the rimmed edge line.
-	EventGround.see_through(mesh.material_override as StandardMaterial3D)
-	# Clear of the ground, or the see-through fill breaks into patches.
-	mesh.position = Vector3.UP * MARK_LIFT_M
-	mark.add_child(mesh)
-	mark.add_child(_edge(row))
 	add_child(mark)
 	return {"mark": mark, "floor_vertices": surface.vertices}
-
-
-func _edge(row: Dictionary) -> MeshInstance3D:
-	var geometry := _footprint(row)
-	var line := MeshInstance3D.new()
-	line.name = "Footprint"
-	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	line.mesh = EventGround.project_surface(world, geometry, EventGround.edge_shapes(geometry.half)).mesh
-	line.material_override = EventGround.edge_line(Palette.HAZARD, geometry)
-	line.position = Vector3.UP * (MARK_LIFT_M + 0.02)
-	return line
 
 
 # The vessel is down: its slate body stands where the warning lay, and the edge line goes.

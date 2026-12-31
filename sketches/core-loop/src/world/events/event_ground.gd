@@ -16,6 +16,7 @@ const WATER_FILLS_FROM := 0.1
 const RIM_UNDER_M := 0.03
 # Ground this little under the water counts as dry, so rounding draws no sheet that only touches it.
 const WATER_THIN_M := 0.001
+const MARK_LIFT_M := 0.15
 
 
 class Surface:
@@ -225,6 +226,27 @@ static func edge_shapes(half: Vector2) -> Array:
 		_rectangle(Vector2(-half.x, inset.y), half),
 		_rectangle(Vector2(-half.x, -inset.y), Vector2(-inset.x, inset.y)),
 		_rectangle(Vector2(inset.x, -inset.y), Vector2(half.x, inset.y))]
+
+
+# The sign of a place where something is about to stand: a thin fill named `fill_name`, so the ground stays readable
+# inside, flat over the ground unless `fill` has a shape of its own, and a rimmed line round it named "Footprint". Both lie clear of the ground, or the fill breaks into patches.
+static func footprint_mark(world: Variant, geometry: Dictionary, fill_name: String, fill: Mesh = null) -> Node3D:
+	var mark := Node3D.new()
+	var mesh := MeshInstance3D.new()
+	mesh.name = fill_name
+	mesh.mesh = fill if fill != null else project_surface(world, geometry, [_rectangle(-geometry.half, geometry.half)]).mesh
+	mesh.material_override = Palette.unshaded(Palette.HAZARD)
+	see_through(mesh.material_override as StandardMaterial3D)
+	mesh.position = Vector3.UP * MARK_LIFT_M
+	mark.add_child(mesh)
+	var line := MeshInstance3D.new()
+	line.name = "Footprint"
+	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	line.mesh = project_surface(world, geometry, edge_shapes(geometry.half)).mesh
+	line.material_override = edge_line(Palette.HAZARD, geometry)
+	line.position = Vector3.UP * (MARK_LIFT_M + 0.02)
+	mark.add_child(line)
+	return mark
 
 
 static func edge_line(tone: Color, geometry: Dictionary) -> ShaderMaterial:

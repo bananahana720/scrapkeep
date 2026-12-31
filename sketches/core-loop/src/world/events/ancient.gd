@@ -61,6 +61,9 @@ func _prepare(row: Dictionary) -> void:
 	var at := Vector3(x, world.terrain.height(x, z), z)
 	var record := {"site": site, "at": at, "overlay": null, "geometry": _geometry(site, at)}
 	_overlay_map = EventGround.prepare_overlay(world, self, row, record, Callable(), EventGround.planned_overlay(world, _plan, str(row.id)))
+	# Nothing else on the ground says where the machine will break through.
+	record["mark"] = EventGround.footprint_mark(world, record.geometry, "Stir")
+	add_child(record["mark"])
 	_prepared[row.id] = record
 
 
@@ -77,6 +80,7 @@ static func _geometry(site: Dictionary, at: Vector3) -> Dictionary:
 
 func _land(row: Dictionary, ctx: Dictionary) -> void:
 	var record: Dictionary = _prepared[row.id]
+	_lift_mark(record)
 	EventGround.set_overlay(world, row, record, true)
 	var kind := str(row.effect.get("miniboss", ""))
 	var spawner = world.ctx.spawner
@@ -95,7 +99,15 @@ static func crew_for(kind: String, home: int, stage: int) -> Array[Dictionary]:
 
 func _end(row: Dictionary) -> void:
 	if _prepared.has(row.id):
+		_lift_mark(_prepared[row.id])
 		EventGround.set_overlay(world, row, _prepared[row.id], false)
+
+
+func _lift_mark(record: Dictionary) -> void:
+	var mark: Node3D = record.get("mark")
+	if mark != null:
+		mark.free()
+		record["mark"] = null
 
 
 func release() -> void:
