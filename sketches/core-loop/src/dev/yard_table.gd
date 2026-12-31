@@ -28,6 +28,11 @@ const ROWS := {
 	"one_anchor": {"kinds": ["anchor_crew"]},
 	"hooker_pack": {"kinds": ["hooker", "chaser", "chaser", "chaser", "chaser"]},
 	"jaw_pack": {"kinds": ["pit_jaw", "pit_jaw", "burrower", "burrower"]},
+	"lockhouse_bash": {"kinds": [], "bash_toy": "lockhouse", "at": Vector2(0.0, 8.0), "facing_yaw_deg": 180.0},
+	"hoist_maw_bash": {"kinds": [], "bash_toy": "hoist_maw", "at": Vector2(0.0, 8.0), "facing_yaw_deg": 180.0},
+	"gale_loom_bash": {"kinds": [], "bash_toy": "gale_loom", "at": Vector2(0.0, 8.0), "facing_yaw_deg": 180.0},
+	"kiln_heart_bash": {"kinds": [], "bash_toy": "kiln_heart", "at": Vector2(0.0, 8.0), "facing_yaw_deg": 180.0},
+	"bash_showcase": {"kinds": [], "bash_toy": "lockhouse", "at": Vector2(0.0, 8.0), "facing_yaw_deg": 180.0},
 }
 const PLACE := {"pilot": "pylon_engineer", "at": YardMap.MIDDLE, "spread": 6.0, "places": []}
 

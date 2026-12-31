@@ -1,0 +1,22 @@
+name: Let go of a closed pull request
+
+# A closed pull request kept its jobs in the queue. This run takes the place of its CI run, which ends that one,
+# and needs no machine itself. It stands apart from ci.yml: a skipped "CI gate" would count as passed after a reopening.
+on:
+  pull_request:
+    types: [closed]
+
+concurrency:
+  # A pull request joined after it was marked ready keeps its run: nothing else tests its affected Godot tests.
+  group: ${{ github.event.pull_request.merged && !github.event.pull_request.draft && format('let-go-{0}', github.run_id) || format('ci-CI-pr-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  let-go:
+    name: Nothing to run
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: 'true'
