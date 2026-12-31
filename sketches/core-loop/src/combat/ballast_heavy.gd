@@ -153,7 +153,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 
 # The lens shows while a ram throws the machine and nothing comes from it. While it lifts its slab only the danger shows.
 func _light_lens(delta: float) -> void:
-	var on := spent() and not _dead and not is_knocked() and lod_tier == LodTier.NEAR
+	var on := spent() and not _dead and not is_knocked() and drawn_near()
 	if _lens == null:
 		if not on:
 			return

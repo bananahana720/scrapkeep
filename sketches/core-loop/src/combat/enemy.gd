@@ -74,6 +74,8 @@ const HIT_SHOWN_STEPS := 3
 # It is asked every tenth step.
 const WALL_SEEN_M := 2.0
 const WALL_KEPT_M := 3.0
+# So far from the ground's own height a floor is a built one. On a steep slope a round hull stands up to half of it off.
+const BUILT_M := 0.8
 # A machine that is bowled over comes back up with this many radians per second in the mean.
 const ROLL_BACK_RATE := 16.0
 const FLOOR_RESCUE := 30.0
@@ -731,7 +733,7 @@ func _update_reaction(delta: float) -> void:
 	var tilt := Transform3D.IDENTITY
 	var turn := Transform3D.IDENTITY
 	if _gait != null and reaction_pivot != null and not _dead:
-		var walking := is_on_floor() and _knocked_speed() < 1.0
+		var walking := _on_its_feet() and _knocked_speed() < 1.0
 		# A crew machine lays itself on the slope.
 		_gait.step(delta, self, velocity, half_height / body_size, walking, get_floor_normal() if walking and machine == null else Vector3.UP, radius / body_size)
 		tilt = _gait.tilt
@@ -3609,6 +3611,11 @@ func is_whole() -> bool:
 	return _whole
 
 
+# Close enough to be seen in full, also if it takes the crowd's steps: its limbs, its shadow and its attacks are all there.
+func drawn_near() -> bool:
+	return lod_tier == LodTier.NEAR or _whole
+
+
 func stay_whole(on: bool) -> void:
 	if _whole == on:
 		return
@@ -3623,11 +3630,16 @@ func stay_whole(on: bool) -> void:
 # What the middle rank leaves out and nobody near the ball may lack: a wall, a tube, a throw, a fall, an attack,
 # its own way in.
 func needs_whole_step() -> bool:
-	return is_telegraphing() or is_in_group(_AttackBudget.ATTACKING) or _needs_active_physics() or is_big_body() or not _arrival_ready or hangs or _falls or _knocked_speed() >= 1.0 or _in_tube() or _wall_ahead()
+	return is_telegraphing() or is_in_group(_AttackBudget.ATTACKING) or _needs_active_physics() or is_big_body() or not _arrival_ready or hangs or _falls or _knocked_speed() >= 1.0 or _in_tube() or _off_the_ground() or _wall_ahead()
 
 
 func _in_tube() -> bool:
 	return _in_tube_cb.is_valid() and _in_tube_cb.call(global_position)
+
+
+# The crowd's step knows only the ground's height. On a deck, a roof or under the ground a machine finds its own floor.
+func _off_the_ground() -> bool:
+	return _standard_far_move and terrain != null and absf(global_position.y - half_height - _ground_below(global_position)) > BUILT_M
 
 
 func _wall_ahead() -> bool:
@@ -3644,7 +3656,7 @@ func _wall_ahead() -> bool:
 
 
 func _apply_near_looks() -> void:
-	var near := lod_tier == LodTier.NEAR or (_whole and lod_tier == LodTier.MID)
+	var near := drawn_near()
 	apply_shadow_lod(near and _casts_shadow() and (not _lod_horde_active or _lod_horde_rank < 2))
 	apply_outline_lod(near and (not _lod_horde_active or _lod_horde_rank < 3))
 
@@ -3744,7 +3756,7 @@ func _sync_step_rate(resume := false) -> void:
 
 # A crew machine that is drawn whole never stands frozen among others that move.
 func _animate_clips(wanted: bool) -> void:
-	var animate := wanted or (machine != null and (lod_tier == LodTier.NEAR or _whole) and not is_proxy_rendered())
+	var animate := wanted or (machine != null and drawn_near() and not is_proxy_rendered())
 	if is_instance_valid(_clips) and _clips.is_physics_processing() != animate:
 		_clips.set_physics_process(animate)
 
@@ -3778,7 +3790,7 @@ func set_lod_horde_context(rank: int, horde_active: bool, force := false) -> voi
 	_status_dense = horde_active
 	if lod_tier == LodTier.FAR:
 		return
-	if lod_tier == LodTier.NEAR or _whole:
+	if drawn_near():
 		_apply_near_looks()
 	_sync_step_rate()
 
@@ -4173,7 +4185,7 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 		return
 	_lod_pending_dt += elapsed
 	if not due:
-		if not _react_row.is_empty() and (slot_tick + _unit_serial) % HIT_SHOWN_STEPS == 0 and (lod_tier == LodTier.NEAR or _whole):
+		if not _react_row.is_empty() and (slot_tick + _unit_serial) % HIT_SHOWN_STEPS == 0 and drawn_near():
 			_update_reaction(maxf(0.0, _lod_pending_dt - _shown_dt))
 			_shown_dt = _lod_pending_dt
 		_lod_motion_dt = 0.0
@@ -4615,7 +4627,7 @@ func _sync_diegetic_statuses(dt: float) -> void:
 			if _status_arc_mesh != null:
 				_status_arc_mesh.clear_surfaces()
 		return
-	if is_proxy_rendered() or not (lod_tier == LodTier.NEAR or _whole) or (_status_dense and _lod_horde_active and not _is_priority and _lod_horde_rank >= 10):
+	if is_proxy_rendered() or not drawn_near() or (_status_dense and _lod_horde_active and not _is_priority and _lod_horde_rank >= 10):
 		if is_instance_valid(_status_rig):
 			_status_rig.visible = false
 		return

@@ -1,0 +1,110 @@
+extends SceneTree
+# smoke: solo timeout=120s fixed-fps=60
+# In a crowd only the machines nearest to the ball take every step. Those just behind them are drawn whole, and they
+# must still fight: a rack that waits at its distance calls its dive and flies it. And they stay on what is built: on a deck
+# high above the ground none sinks through.
+# PLANT --plant=behind -> [a rack behind eight others dives]: those behind the first eight are never asked
+
+const T := preload("res://tests/support/t.gd")
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Swarm := preload("res://src/combat/swarm.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
+
+const AHEAD := 8
+const DECK_M := 40.0
+const DECK_UP_M := 6.0
+const LAP := 270
+const WAIT_S := 14.0
+
+var _t := T.new("crowd_edge_strikes_test")
+var _game: Game
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+@warning_ignore_start("integer_division", "unsafe_method_access", "unsafe_property_access")
+func _run() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	var hands := Intent.Scripted.new()
+	_game.player.source = hands
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	_game.run.set_max_hp(99999.0)
+	_game.world.director.paused = true
+	for i in 30:
+		await physics_frame
+	for enemy: Node in get_nodes_in_group("enemy"):
+		enemy.queue_free()
+	await physics_frame
+	var ball: Vector3 = _game.player.ball_position()
+	for i in AHEAD:
+		var stands: Enemy = _game.combat.spawn_enemy("chaser", ball + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / AHEAD) * 5.0)
+		stands.process_mode = Node.PROCESS_MODE_DISABLED
+	var rack := Swarm.new(_game.combat.fleet)
+	var _made: Swarm = _game.combat.fleet.spawn_formation(rack, ball + _game.ctx.heading() * 18.0 + Vector3.UP * 3.0)
+	var steps_in_full := 0
+	var waited := 0
+	for i in int(WAIT_S * Engine.physics_ticks_per_second):
+		# It rolls in a circle: for a ball that stands the machines wait their turn, which says nothing about the crowd.
+		var turn := TAU * float(i % LAP) / LAP
+		hands.hold = {"move": Vector2(cos(turn), sin(turn)) * 0.35}
+		await physics_frame
+		if T.plant_active("--plant=behind"):
+			for drone: Enemy in rack.alive():
+				drone.stay_whole(false)
+		if rack.dives > 0:
+			break
+		waited += 1
+		var first: Enemy = rack.lead()
+		steps_in_full += int(first != null and first.lod_tier == Enemy.LodTier.NEAR and rack.state == Swarm.State.FORMING)
+	var _dived := _t.check("a rack behind eight others dives", rack.dives > 0, "%d dives after %d steps, the first drone in full for %d of them" % [rack.dives, waited, steps_in_full])
+	for drone: Node in rack.alive():
+		drone.queue_free()
+	await _on_a_deck()
+	_game.queue_free()
+	await process_frame
+	quit(_t.verdict())
+
+
+func _on_a_deck() -> void:
+	var ball: Vector3 = _game.player.ball_position()
+	var mid: Vector3 = ball + _game.ctx.heading() * 34.0
+	mid.y = maxf(ball.y, _game.ctx.terrain.height(mid.x, mid.z)) + DECK_UP_M
+	var deck := StaticBody3D.new()
+	var plate := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(DECK_M, 1.0, DECK_M)
+	plate.shape = box
+	deck.add_child(plate)
+	root.add_child(deck)
+	deck.global_position = mid + Vector3.DOWN * 0.5
+	var on_it: Array[Enemy] = []
+	# Those that come in a calm are met at once and need no call.
+	_game.ctx.calm = true
+	for i in 10:
+		on_it.append(_game.combat.spawn_enemy("chaser", mid + Vector3((i % 5 - 2) * 4.0, 1.5, (i / 5) * 4.0)))
+	_game.ctx.calm = false
+	var under := {}
+	var asked := 0
+	for i in Engine.physics_ticks_per_second * 2:
+		_game.player.reset_to(ball, Vector3.ZERO)
+		await physics_frame
+		for machine in on_it:
+			if not is_instance_valid(machine) or machine.is_dead():
+				continue
+			var off: Vector3 = machine.global_position - mid
+			if maxf(absf(off.x), absf(off.z)) < DECK_M * 0.5 - 2.0:
+				asked += 1
+				if off.y < 0.0:
+					under[machine] = true
+	var _stood := _t.check("nobody behind the first eight sinks through a deck", under.is_empty() and asked > 300, "%d of 10 under it, %d looks" % [under.size(), asked])
+	deck.queue_free()
+@warning_ignore_restore("integer_division", "unsafe_method_access", "unsafe_property_access")

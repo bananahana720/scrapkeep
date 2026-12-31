@@ -256,7 +256,7 @@ func _fall(delta: float) -> void:
 
 
 func _clatter() -> void:
-	if fleet != null and fleet.combat != null and _creature_motion() > 0.0 and lod_tier == LodTier.NEAR:
+	if fleet != null and fleet.combat != null and _creature_motion() > 0.0 and drawn_near():
 		fleet.combat.effects.spark(global_position + Vector3.DOWN * half_height * 0.5, Palette.SODIUM)
 
 
