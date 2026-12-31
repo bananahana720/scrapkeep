@@ -4,10 +4,13 @@ extends Node3D
 # `wears` names a part, or "missing_half" for the half a hole on the ball asks for; without a hole it is
 # an ordinary part. The part comes off when it is hooked, or the guard is beaten or rammed from behind,
 # and flies to the ball.
+# A row with `yours` holds what the last run left (left_post.gd): it is lined in teal, and no rack sells it for that.
 
+const EventKinds := preload("res://src/core/event_kinds.gd")
 const GuardRows := preload("res://src/world/guard_rows.gd")
 const Hunts := preload("res://src/build/hunts.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Palette := preload("res://src/core/palette.gd")
 const PairSeat := preload("res://src/build/pair_seat.gd")
 const PairLoop := preload("res://src/world/pair_loop.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
@@ -24,6 +27,8 @@ const WORN_AT := Vector3(0.0, 1.9, -0.5)
 # Upright and facing ahead. The guard turns to the ball even asleep, so whoever comes sees the counterpart of the
 # hole on the ball and not its mirror image.
 const WORN_FACE := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
+# An ordinary part is long upwards, and stands on the shoulders like a flag.
+const SIDE_ON := Basis.IDENTITY
 const WORN_SIZE := 3.2
 # Beyond TRUE_M the part is drawn larger the farther it is, so that its outline can be told from the far
 # end of a straight. The hook reaches nowhere near that far.
@@ -43,6 +48,13 @@ const FLY_RISE := 2.5
 const FALL := 24.0
 const SOURCE := "guard"
 const GIVEN := "guard:"
+const YOURS_GLOW := 0.9
+const YOURS_SHARE := 0.7
+# An ordinary part is far smaller than a half. Yours is worn as long as this, whatever its shape.
+const YOURS_LONG_M := 2.0
+
+# The part is on the ball.
+signal taken
 
 enum { WAITING, WORN, FALLEN, FLYING, TAKEN }
 
@@ -127,7 +139,7 @@ func is_begun() -> bool:
 
 
 func _stand() -> void:
-	guard = _ctx.spawner.spawn_enemy(String(_row.enemy), _post)
+	guard = _ctx.spawner.spawn_enemy(String(_row.enemy), _post, "", Vector3.INF, float(_row.get("health", 1.0)))
 	if guard == null:
 		return
 	state = WORN
@@ -147,7 +159,7 @@ func _dress() -> void:
 		# Out of the tree at once, or the next one cannot have its name.
 		_view.get_parent().remove_child(_view)
 		_view.queue_free()
-	_view = PairSeat.loose_view(part_id)
+	_view = _part_view()
 	guard.stand_out(true)
 	guard.look_on_after_miss(OPEN_BACK_S)
 	guard.crowd_model_root().add_child(_view)
@@ -195,7 +207,22 @@ func _half_in_view() -> bool:
 
 func _wear_at(ball: Vector3) -> void:
 	var larger := clampf(ball.distance_to(guard.global_position) / TRUE_M, 1.0, FAR_SIZE)
-	_view.transform = Transform3D(WORN_FACE * WORN_SIZE * larger, WORN_AT + Vector3.UP * FAR_RISE * (larger - 1.0))
+	_view.transform = Transform3D((SIDE_ON if _row.has("yours") else WORN_FACE) * WORN_SIZE * _grown() * larger, WORN_AT + Vector3.UP * FAR_RISE * (larger - 1.0))
+
+
+func _grown() -> float:
+	return YOURS_LONG_M / (WORN_SIZE * _view.mesh.get_aabb().get_longest_axis_size()) if _row.has("yours") else 1.0
+
+
+func _part_view() -> MeshInstance3D:
+	var view := PairSeat.loose_view(part_id)
+	if _row.has("yours"):
+		var teal := EventKinds.role_color("live")
+		var light := Palette.solid(teal, YOURS_GLOW, false)
+		light.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		light.albedo_color.a = YOURS_SHARE
+		view.material_overlay = light
+	return view
 
 
 func _part_to_wear() -> String:
@@ -247,7 +274,7 @@ func _come_off() -> void:
 	_fall_speed = 0.0
 	_end_line()
 	if not is_instance_valid(_view):
-		_view = PairSeat.loose_view(part_id)
+		_view = _part_view()
 		add_child(_view)
 	elif _view.get_parent() != self:
 		_view.get_parent().remove_child(_view)
@@ -265,7 +292,7 @@ func _fall(delta: float) -> void:
 	var at := _view.global_position
 	_fall_speed += FALL * delta
 	at.y = maxf(at.y - _fall_speed * delta, _ctx.terrain.drop_point(at.x, at.z, 1.0).y)
-	var size := move_toward(_view.scale.x, LOOSE_SIZE, SHRINK * delta)
+	var size := move_toward(_view.scale.x, LOOSE_SIZE * _grown(), SHRINK * delta)
 	_view.global_transform = Transform3D(_view.global_basis.orthonormalized() * size, at)
 
 
@@ -280,6 +307,7 @@ func _take() -> void:
 	_view.queue_free()
 	_ctx.given.take(GIVEN + String(_row.id))
 	_ctx.run.add_part(part_id, SOURCE)
+	taken.emit()
 	_meet()
 
 
@@ -296,6 +324,8 @@ func _note_passing(ball: Vector3) -> void:
 
 
 func _meet() -> void:
+	if _row.has("yours"):
+		return
 	var pair_id := Hunts.pair_of(part_id if part_id != "" else _part_to_wear())
 	if pair_id != "":
 		_ctx.run.meet_guard(pair_id)

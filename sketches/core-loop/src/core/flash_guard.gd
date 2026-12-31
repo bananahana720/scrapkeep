@@ -7,23 +7,32 @@ const WHITE_SHARE := 0.3
 const MIN_PERIOD := 1.0 / 3.0
 const REST_EMISSION_MAX := 1.0
 
+# The middle step: flashes are dimmed half as far, and nothing strobes.
+const SOFT := 0.5
+
 static var on := false
+static var soft := false
 
 
 static func reset_for_tests() -> void:
 	on = false
+	soft = false
+
+
+static func _share(least: float) -> float:
+	return lerpf(least, 1.0, SOFT) if soft else least
 
 
 static func alpha(value: float) -> float:
-	return value * ALPHA_SHARE if on else value
+	return value * _share(ALPHA_SHARE) if on else value
 
 
 static func info(value: float) -> float:
-	return value * INFO_SHARE if on else value
+	return value * _share(INFO_SHARE) if on else value
 
 
 static func spike(rest: float, peak: float) -> float:
-	return lerpf(rest, peak, SPIKE_SHARE) if on else peak
+	return lerpf(rest, peak, _share(SPIKE_SHARE)) if on else peak
 
 
 static func emit(energy: float, rest := REST_EMISSION_MAX) -> float:
@@ -38,7 +47,7 @@ static func set_emission(mat: BaseMaterial3D, rest: float, peak: float) -> float
 
 
 static func whiten(amount: float) -> float:
-	return amount * WHITE_SHARE if on else amount
+	return amount * _share(WHITE_SHARE) if on else amount
 
 
 static func blink(lit: bool) -> bool:

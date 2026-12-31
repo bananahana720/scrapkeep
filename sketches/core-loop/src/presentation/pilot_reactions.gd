@@ -337,7 +337,7 @@ func trigger(event_or_clip: String, duration_s: float = -1.0, priority_override:
 		_active_left_s /= float(seat.get("tempo", 1.0))
 	if duration_s <= 0.0 and event_or_clip == "big_cheer" and not _reduced_motion and not seat.is_empty():
 		# Keep the smile through the second pump of the victory clip.
-		_active_left_s = float(seat.get("cheer_s", 1.90))
+		_active_left_s = 1.90
 	if event_or_clip == "phew" and not _reduced_motion:
 		# The dodge closes the eyes. They reopen before the glance.
 		_blink_timer = 0.0

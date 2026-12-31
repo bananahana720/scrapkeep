@@ -126,7 +126,7 @@ func _check_pose(id: String) -> void:
 		card.free()
 
 
-func _check_row(def: Resource) -> void:
+func _check_row(def: ClassDef) -> void:
 	var preview := ClassPreview.new(def)
 	var pod := preview.ball.get_node_or_null("HeroPod") as Node3D
 	var pilot := pod.get_node_or_null("AnimatedPilot") if pod != null else null

@@ -115,7 +115,7 @@ func _buy_time(hz: int) -> void:
 			s.step(dt, radial * 8.0, -radial.orthogonal() * 27.0, true, 0.0, false)
 		var beat := s.step(dt, Vector2.RIGHT, Vector2.ZERO, false, 0.0, true)
 		t.eq("earned opening at %d degrees" % degrees, beat, Swing.Beat.OPEN)
-		t.near("arc buys time %d Hz" % hz, s.open_seconds(), minf(8.0, 3.0 + more / 30.0), 0.03)
+		t.near("arc buys time %d Hz" % hz, s.open_seconds(), minf(5.0, 3.0 + more / rad_to_deg(Swing.TURN) * 3.0), 0.03)
 	var s := Swing.new()
 	for phase in 3:
 		s.lift = 1.0
@@ -227,7 +227,7 @@ func _rest(hz: int) -> void:
 		t.near("%d Hz rest after a piece lost at %.1f s" % [hz, before], quiet, Pressure.REST, 2.01 / hz)
 
 
-# Marks come in one steady beat. While the ball is out of sight none is laid, one already on the floor goes on, and the
+# Marks come in one steady beat, in the second round in threes with a quiet behind (flume_threes_test has those). While the ball is out of sight none is laid, one already on the floor goes on, and the
 # next is there with its full warning as soon as the ball is seen again.
 func _beat_of_marks(hz: int) -> void:
 	var dt := 1.0 / hz
@@ -244,6 +244,9 @@ func _beat_of_marks(hz: int) -> void:
 					laid.append(i * dt)
 			var case := "%d Hz piece %d %s" % [hz, phase, "on the line" if on_line else "rolling"]
 			t.check(case + ": lays marks", laid.size() >= 3)
+			if phase == 2:
+				t.near(case + ": two marks right after each other", laid[1] - laid[0], Pressure.WARN, 3.01 * dt)
+				continue
 			for n in laid.size() - 1:
 				t.near(case + ": mark to mark", laid[n + 1] - laid[n], every, 2.01 * dt)
 	var p := Pressure.new()
@@ -403,7 +406,7 @@ func _reverse(hz: int) -> void:
 	for i in hz:
 		var ray := Vector2.RIGHT.rotated(-i * dt)
 		s.step(dt, ray * 24.0, ray.orthogonal() * 24.0, true, 0.0, false)
-	t.near("opposite arc winds the bell", s.lift, 2.0 / PI, 0.02)
+	t.near("opposite arc winds the bell", s.lift, 1.0 / Swing.TURN, 0.02)
 	s.advance()
 	t.eq("either way on the last crest", s.turn, 0.0)
 	t.eq("crest before the final hook", s.return_left, Swing.CREST)
@@ -575,7 +578,7 @@ func _let_go(hz: int) -> void:
 					t.check(label + ": the frame turns slower than the ball", frame <= 0.8 * v.length() / Vector2(at.x, at.z).length() + 0.02 or opened <= 1)
 				at += v * dt
 			t.check(label + ": the cap opens and the line gives way in the end", vented, "%d ticks open" % opened)
-			t.near(label + ": the window is the whole fuse", opened * dt, s.fuse_seconds(), 2.1 * dt)
+			var _two := t.near(label + ": the window is the whole fuse", opened * dt, s.fuse_seconds(), 2.1 * dt)
 			print("  %s: too early for %.2f s, right for %.2f s, best %.1f m off, frame up to %.1f rad/s" % [label, wait * dt, good * dt, best, fastest])
 			t.check(label + ": at the right moment it flies into the middle", best <= 1.0, "%.1f m" % best)
 			t.check(label + ": the moment is half a second long", good * dt >= 0.5, "%.2f s" % (good * dt))

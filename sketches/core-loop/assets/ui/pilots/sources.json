@@ -1,8 +1,9 @@
 {
 	"demolitions_caster": {
-		"image": "f832b065e707984e362adf5a1fdf235440e502c2860e33bb9783029a04101963",
+		"image": "a2d3273dc8a4bc43b38f1c5abc0e5847b86eed713ef213f4faab9c1509a249ed",
 		"models": {
-			"res://assets/models/pilot_kest_anim.glb": "fe43ece23f42957720ae10264354cec6c6a90c29f375e4328b99f637dfee787f",
+			"res://assets/models/ball_kest.glb": "43cc8fc6dfee3a3ef5c726436c6dd101c3d0c0ff460de93fc89ab60c39a57958",
+			"res://assets/models/pilot_kest_craft.glb": "6ee642327a12c85b33b18919832075be63c314499908a68c5993dc6de78dd889",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
@@ -18,9 +19,10 @@
 		}
 	},
 	"line_splicer": {
-		"image": "cf9224f8da958a48d8c442e252e0127353ac1623b4f9fb81de6034c303c17d5d",
+		"image": "d27fce15c3db92a7315ad9c4ebda0000f23283d5154fc84c4bfd9daac87e9022",
 		"models": {
-			"res://assets/models/pilot_patch_anim.glb": "c84bdcf757e59a327d521946b4d6bf8e511801292df36ea21383e67fd28d88dc",
+			"res://assets/models/ball_patch.glb": "75e943aea7fb632545d134137c3228e57372c2d3a8d7c64553bc8141ccbbb20d",
+			"res://assets/models/pilot_patch_craft.glb": "50a4d57d8df075b6e51fd679f292c58e37b5c17c3cc39726b87a79c5d2e65d64",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
@@ -35,9 +37,10 @@
 		}
 	},
 	"pylon_engineer": {
-		"image": "09db7ba69fdee4e432f6e24fa8bad83edca610e8fc245ee6d1b6230981346412",
+		"image": "97abbfa6a468b1526d5415d49e4bd3a2b72c9717435fedf2a6d270fb5548a3f2",
 		"models": {
-			"res://assets/models/pilot_sable_anim.glb": "599b8df7148ca5a3b05cbfeadf84baa525d9b81b5af692f44ba242ba18ccaf9e",
+			"res://assets/models/ball_sable.glb": "d16b78ca50677fa160a413a3d6a63e788132e8ead182d9e0f4b54ff8aac5dba6",
+			"res://assets/models/pilot_sable_craft.glb": "76271bc10b4a6c81ec589550b014a2add7b2b8976143dbd2944b00db9b2d4280",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
@@ -52,9 +55,10 @@
 		}
 	},
 	"remembered_cannon": {
-		"image": "dbeda400e992337d2014a505d6efb49c24fab1ad19d610ab5a25a583e1b79b06",
+		"image": "47eb05d327ae113388b2652ad0fa0e58f90a0580163f2c974c396f255e1c1e5f",
 		"models": {
-			"res://assets/models/pilot_cannon_anim.glb": "889b0425e2832e169eae65a44f5116f4f934101ef2a5cd1e8ced9757ec13bf37",
+			"res://assets/models/ball_cannon.glb": "fb0548b0f15cef52da734977040a5659630bed0f3f30494d82a378c6a47743d3",
+			"res://assets/models/pilot_cannon_craft.glb": "b3cfe5192b3177521f9d6435dc5f2a7b6ce650dc25db97c12415982ecbbe4ab5",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
@@ -69,9 +73,10 @@
 		}
 	},
 	"runner_gunner": {
-		"image": "bf5d6702b47bfd19ed6c87a5a6578cbd689f6d03a3583ea0bb4d79aa42392c5f",
+		"image": "89b435a53e7f20f945ecc8bdf48573c189b265e987e226de819d84ab844304f1",
 		"models": {
-			"res://assets/models/pilot_rivet_anim.glb": "2f4d66d0fdaaff6389dcf150232770ef5b251a1086f3d2b643dc9723b56ddd0b",
+			"res://assets/models/ball_rivet.glb": "d0c07938525498f5264b7749d09c4996c50c56e62bb96db0f61dfd2dccf8fa67",
+			"res://assets/models/pilot_rivet_craft.glb": "7983d742360ef3ac1f73a1ee291711f1e5e5e393fd4b6a7a847cc6ead98fe60d",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
@@ -87,9 +92,10 @@
 		}
 	},
 	"tally": {
-		"image": "70dcf09b7dffd3845008e9c141b6ef10df5f01592a1228d22b8edde95e861d51",
+		"image": "01fccc3fbf50f8eed2055b82c7cd20e8f739806ffb752a0ff1e087d11466b0ea",
 		"models": {
-			"res://assets/models/pilot_tally_anim.glb": "43d29bb86c9389fad5b9365946c615bbc2d459de085b6393daf007dfc780f961",
+			"res://assets/models/ball_tally.glb": "7db2cd1a9f0c52288f6a6aca59d4313277c7fbe8340abe8c0823ef7fcd22baac",
+			"res://assets/models/pilot_tally_craft.glb": "77453376f1ba704a77b9d6c8cfd54102ca0e6c914c5d83f55b1077311da4fd97",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
@@ -104,9 +110,10 @@
 		}
 	},
 	"tarn": {
-		"image": "d191b20e50355b0dc0a68509cfabf075b44a77b46c63254a05768a1351c1e2e1",
+		"image": "a1c63d5158acf3c84fbc3ba41bc96aace1fada123fdf99bd95b4a61384436382",
 		"models": {
-			"res://assets/models/pilot_tarn_anim.glb": "e2e1f29836678a1bd39a3d5c8beee4d3a5282feea99b81b3356046716ad672ce",
+			"res://assets/models/ball_tarn.glb": "cb4aabfeeb38f87e4aff794ea3c6af6af8126800f4a78207a256db42969285c4",
+			"res://assets/models/pilot_tarn_craft.glb": "8619ee9b244ee19da59bba121d166e512f3f8519d17797dc8eec62ec044062d8",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
