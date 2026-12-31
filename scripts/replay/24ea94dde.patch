@@ -1,0 +1,34 @@
+diff --git a/sketches/core-loop/src/core/pilot_story.gd b/sketches/core-loop/src/core/pilot_story.gd
+index d2e15e585..c2b19e970 100644
+--- a/sketches/core-loop/src/core/pilot_story.gd
++++ b/sketches/core-loop/src/core/pilot_story.gd
+@@ -1219,19 +1219,25 @@ static func chapters_matching_trigger(trigger_id: String, profile, codex = null)
+ 
+ 
+ static func record_overtime(pilot_id: String, run_tier: int, profile) -> bool:
+-	if profile == null or not pilot_id in CAST_ORDER or run_tier <= 0:
++	var cast_id := _cast_of(pilot_id)
++	if profile == null or not cast_id in CAST_ORDER or run_tier <= 0:
+ 		return false
+ 	var clamped := clampi(run_tier, 0, 5)
+-	if clamped <= overtime_rung(pilot_id, profile):
++	if clamped <= overtime_rung(cast_id, profile):
+ 		return false
+-	profile.set_stat(STAT_OVERTIME_PREFIX + pilot_id, float(clamped))
++	profile.set_stat(STAT_OVERTIME_PREFIX + cast_id, float(clamped))
+ 	return true
+ 
+ 
+ static func overtime_rung(pilot_id: String, profile) -> int:
+ 	if profile == null or pilot_id == "":
+ 		return 0
+-	return clampi(int(profile.stat(STAT_OVERTIME_PREFIX + pilot_id)), 0, 5)
++	return clampi(int(profile.stat(STAT_OVERTIME_PREFIX + _cast_of(pilot_id))), 0, 5)
++
++
++# A run knows its pilot by class id. The cards know one of them by another name.
++static func _cast_of(pilot_id: String) -> String:
++	return pilot_id if pilot_id in CAST_ORDER else String(SHORT_TOKENS.get(pilot_id, pilot_id))
+ 
+ 
+ static func _accepts_mentions(accepts: Array, candidates: Array) -> bool:

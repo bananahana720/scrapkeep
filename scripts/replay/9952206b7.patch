@@ -1,0 +1,54 @@
+diff --git a/sketches/core-loop/src/boss/bank_flood.gd b/sketches/core-loop/src/boss/bank_flood.gd
+index c323685ee..28ed2e849 100644
+--- a/sketches/core-loop/src/boss/bank_flood.gd
++++ b/sketches/core-loop/src/boss/bank_flood.gd
+@@ -72,6 +72,22 @@ func part(at: Vector3, radius: float) -> void:
+ 	_material.set_shader_parameter("dry", _dry)
+ 
+ 
++# He moves off while it burns. The dry circle grows until it holds his new place as well: ground that was
++# dry never burns again.
++func widen(at: Vector3, radius: float) -> void:
++	if _dry.z <= 0.0:
++		part(at, radius)
++		return
++	var here := Vector2(_dry.x, _dry.y)
++	var there := Vector2(at.x - centre.x, at.z - centre.z)
++	var apart := here.distance_to(there)
++	if apart + radius <= _dry.z:
++		return
++	var reach := (apart + radius + _dry.z) * 0.5
++	var middle := here.move_toward(there, reach - _dry.z)
++	part(centre + Vector3(middle.x, 0.0, middle.y), reach)
++
++
+ # The drawn edge and front as they stand now: the shader's numbers and the burn's limits.
+ func _look() -> Dictionary:
+ 	return {"rim": r_out, "jag_top": JAG_TOP, "front_mps": FRONT_MPS, "front_jag": FRONT_JAG,
+diff --git a/sketches/core-loop/src/boss/boss.gd b/sketches/core-loop/src/boss/boss.gd
+index e2ef069bd..f580ed65e 100644
+--- a/sketches/core-loop/src/boss/boss.gd
++++ b/sketches/core-loop/src/boss/boss.gd
+@@ -1521,6 +1521,8 @@ func _step_charges(delta: float, ball: Vector3) -> void:
+ 			if _backout.busy():
+ 				var stand := _backout.step(delta, ball)
+ 				ship.move_to(Vector3(stand.x, arena.ground(stand) + _backout.height(), stand.z), ship.heading)
++				if _charge["state"] == CHARGE_STUN:
++					_keep_dry()
+ 			elif _charge["state"] == CHARGE_REST and not _in_transition() and ship.global_position.distance_to(ball) > clearance:
+ 				_turn_ship(_aim_at(ball), Rules.CHARGE_TURN_RATE, delta)
+ 				var at: Vector3 = ship.global_position + ship.heading * Rules.CIRCLE_SPEED * 0.45 * delta
+@@ -1878,6 +1880,13 @@ func _dry_ground() -> void:
+ 			h.finish()
+ 
+ 
++# He backs out while he is still open.
++func _keep_dry() -> void:
++	for h in hazards:
++		if is_instance_valid(h) and h is BankFlood and h.is_live():
++			h.widen(ship.global_position, Rules.OPEN_DRY_R)
++
++
+ # What the bar counts: one pip for each ask left in this phase.
+ func tally() -> Dictionary:
+ 	return works.tally(phase) if state == FIGHT and is_instance_valid(works) else {}

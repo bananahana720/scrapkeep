@@ -1,0 +1,35 @@
+diff --git a/sketches/core-loop/src/boss/waking_floors.gd b/sketches/core-loop/src/boss/waking_floors.gd
+index 3e11d156d..f5dc47340 100644
+--- a/sketches/core-loop/src/boss/waking_floors.gd
++++ b/sketches/core-loop/src/boss/waking_floors.gd
+@@ -78,6 +78,8 @@ const RAMP_ARC := TAU * 5.0 / 6.0
+ const RAMP_HEIGHT := 10.0
+ const ENTRY := 21.5
+ const RAMP_STEPS := 48
++# How far ahead of the ride its planks already lie. Whoever lands on one of them rides on from there.
++const LAID_AHEAD := 1.35
+ # A jump, even a double one, stays part of the climb.
+ const RIDE_HEADROOM := 9.0
+ # Below this angle a ball does not fit under the planks, so the foot is solid.
+@@ -701,7 +703,7 @@ func ride(p: Vector3, grounded: bool) -> bool:
+ 	var h := ramp_height(p)
+ 	if h <= 0.0 or p.y < h - 0.2 or p.y > h + RIDE_HEADROOM:
+ 		riding = false
+-	elif grounded and (h < 2.0 or ramp_angle(p) <= built_angle):
++	elif grounded and (h < 2.0 or ramp_angle(p) <= built_angle + LAID_AHEAD * 0.8):
+ 		riding = true
+ 	if riding:
+ 		ride_angle = ramp_angle(p)
+diff --git a/sketches/core-loop/src/presentation/arena_waking_sieve.gd b/sketches/core-loop/src/presentation/arena_waking_sieve.gd
+index dee9844d8..cb9a7bf47 100644
+--- a/sketches/core-loop/src/presentation/arena_waking_sieve.gd
++++ b/sketches/core-loop/src/presentation/arena_waking_sieve.gd
+@@ -779,7 +779,7 @@ func _physics_process(dt: float) -> void:
+ 
+ 
+ func _lay_planks(f: Floors) -> void:
+-	var front := (f.built_angle + 1.35) * Floors.RAMP_STEPS / Floors.RAMP_ARC
++	var front := (f.built_angle + Floors.LAID_AHEAD) * Floors.RAMP_STEPS / Floors.RAMP_ARC
+ 	for i in _boards.size():
+ 		var board := _boards[i]
+ 		var lift := smoothstep(-2.0, 2.0, i - front)

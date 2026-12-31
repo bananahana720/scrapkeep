@@ -1,0 +1,186 @@
+diff --git a/sketches/core-loop/src/presentation/audio.gd b/sketches/core-loop/src/presentation/audio.gd
+index 2b141d693..7ca64b8ba 100644
+--- a/sketches/core-loop/src/presentation/audio.gd
++++ b/sketches/core-loop/src/presentation/audio.gd
+@@ -7944,8 +7944,17 @@ func _tend_set() -> void:
+ 	if at == _set_bar_at or at - ace.clock > ace.grid_bar / 2:
+ 		return
+ 	_set_bar_at = at
+-	var plan := set_director.read(set_room(at))
++	var room := set_room(at)
++	var plan := set_director.read(room)
+ 	var ramp := grid_unit(4)
++	if plan.answer != "" and not engine.stinger_ready(SfxBank.SET_ANSWER + plan.answer, at, false, ramp):
++		set_director.take_back()
++		return
++	var coming := set_director.coming(room)
++	if not coming.is_empty():
++		SfxBank.forget_melodies(SfxBank.SET_ANSWER, coming)
++	for id in coming:
++		engine.warm_stinger(SfxBank.SET_ANSWER + id, at + ace.grid_bar, false, ramp)
+ 	if not plan.trims.is_empty() or plan.sweep > 0.0:
+ 		ace.trim_bar(at, plan.trims, ace.grid_bar, ramp, plan.sweep, ace.trim_epoch)
+ 	if plan.answer != "":
+diff --git a/sketches/core-loop/src/presentation/music_engine.gd b/sketches/core-loop/src/presentation/music_engine.gd
+index 761fa4b36..7d0d13b26 100644
+--- a/sketches/core-loop/src/presentation/music_engine.gd
++++ b/sketches/core-loop/src/presentation/music_engine.gd
+@@ -854,11 +854,17 @@ func schedule_stinger(id: String, db := 0.0, lane := false, repeats := 1) -> int
+ 	return start
+ 
+ 
++# A melody (SfxBank.is_melody) whose worker is not done when it is due is left out, also when the song has changed key since.
+ func schedule_stinger_at(id: String, at: int, db := 0.0, home := false, step := 0) -> void:
+ 	_add_action(at, {"type": "stinger", "id": id, "db": db, "music": false, "home": home, "step": step})
+ 	_warm_stinger(id, at, home, step)
+ 
+ 
++# Whether it can start at `at` without being made there and then.
++func stinger_ready(id: String, at: int, home := false, step := 0) -> bool:
++	return not warm_stingers or SfxBank.cached_at(id, step if step > 0 else step_len, 0 if home else stinger_key(at), theme)
++
++
+ func cancel_stinger(id: String) -> void:
+ 	_actions = _actions.filter(func(a): return a.get("type") != "stinger" or a.get("id", "") != id)
+ 	for voice in _voices:
+@@ -1898,6 +1904,10 @@ func _run(action: Dictionary) -> void:
+ 				return
+ 			var live_key: int = key if grid == null else grid.key_at(clock)
+ 			var made_for := int(action.get("step", 0))
++			if SfxBank.is_melody(action["id"]) and not stinger_ready(action["id"], clock, action.get("home", false), made_for):
++				# Made here, the picture would wait for it.
++				events_log.append(["melody_left_out", clock, action["id"]])
++				return
+ 			var buf := SfxBank.samples_at(action["id"], made_for if made_for > 0 else step_len, 0 if music or action.get("home", false) else live_key, theme)
+ 			var gain := db_to_linear(SfxBank.trim_db(action["id"]) + float(action["db"]))
+ 			var voice := _start(buf, buf.size(), -1, gain, 0.0, not music)
+diff --git a/sketches/core-loop/src/presentation/set_director.gd b/sketches/core-loop/src/presentation/set_director.gd
+index b131ab0c0..96cecee34 100644
+--- a/sketches/core-loop/src/presentation/set_director.gd
++++ b/sketches/core-loop/src/presentation/set_director.gd
+@@ -15,6 +15,8 @@ const TURNS := ["breakdown"]
+ const OWN_FORM := ["open", "drop", "piece", "directed", "anthem"]
+ const HOT_BAND := 2
+ const HANGING := 0.3
++# The mood a bar can bring next, besides staying as it is.
++const MOOD_AHEAD := {"lull": "build", "build": "peak", "peak": "release", "release": "build"}
+ const PLANS_KEPT := 1024
+ 
+ const FIGHT_FLOOR := {"closed": 0.45, "telegraph": 0.75, "drop": 0.9, "anthem": 0.55}
+@@ -72,6 +74,7 @@ var _last_answer := ""
+ var _swap_armed := true
+ var _landing_swapped := false
+ var plans: Array = []
++var _before_answer: Array = []
+ 
+ 
+ func reset() -> void:
+@@ -112,6 +115,8 @@ static func colour(room: Dictionary) -> String:
+ 
+ func read(room: Dictionary) -> Dictionary:
+ 	bar += 1
++	_before_answer = []
++	var before := [_turns.duplicate(), _last_answer]
+ 	var was := mood
+ 	var e := room_energy(room)
+ 	_rising = e > energy
+@@ -151,6 +156,7 @@ func read(room: Dictionary) -> Dictionary:
+ 		plan.trims = {"other": LEAD_SPACE}
+ 	if plan.answer != "":
+ 		_last_answer = plan.answer
++		_before_answer = before
+ 	if plan.move != "hold":
+ 		_since_move = 0
+ 	var held := ""
+@@ -161,6 +167,40 @@ func read(room: Dictionary) -> Dictionary:
+ 	return plan
+ 
+ 
++# The answers the next bar may ask for, so they can be made before it comes. Ask after read(), with the same room.
++# A jump over a mood, or a colour that starts in that very bar, is not foreseen.
++func coming(room: Dictionary) -> Array[String]:
++	var ids: Array[String] = []
++	if _since_move + 1 < MIN_GAP_BARS:
++		return ids
++	var books: Array[String] = []
++	if (bar + 1) % PHRASE_BARS == PHRASE_BARS - 1:
++		books.append(_book_for(room))
++		if colour(room) == "":
++			books.append(MOOD_AHEAD[mood])
++	if mood == "peak" and not "release" in books:
++		books.append("release")
++	for book in books:
++		ids.append(String(_next_row(book).id))
++	return ids
++
++
++# The answer of the bar just read is not made yet, so the bar holds as if it had never been asked. The next phrase asks
++# again at the same place, of the room as it is then.
++func take_back() -> void:
++	var asked: Array = _before_answer
++	if asked.is_empty():
++		return
++	_turns = asked[0]
++	_last_answer = asked[1]
++	_since_move = MIN_GAP_BARS
++	_before_answer = []
++	if not plans.is_empty() and int(plans[-1][0]) == bar:
++		plans[-1][2] = "hold"
++		plans[-1][3] = ""
++		plans[-1][5] = "not ready"
++
++
+ func _turn(plan: Dictionary) -> void:
+ 	plan.move = TURNS[_turn_move % TURNS.size()]
+ 	_turn_move += 1
+@@ -216,14 +256,19 @@ func _book_for(room: Dictionary) -> String:
+ 
+ 
+ func _pick(book: String) -> String:
++	_turns[book] = _next_turn(book) + 1
++	return BOOK[book][(int(_turns[book]) - 1) % BOOK[book].size()].id
++
++
++func _next_row(book: String) -> Dictionary:
++	return BOOK[book][_next_turn(book) % BOOK[book].size()]
++
++
++# Which row of the book is next: never the melody that was heard last.
++func _next_turn(book: String) -> int:
+ 	var rows: Array = BOOK[book]
+ 	var turn := int(_turns.get(book, 0))
+-	var row: Dictionary = rows[turn % rows.size()]
+-	if row.id == _last_answer and rows.size() > 1:
+-		turn += 1
+-		row = rows[turn % rows.size()]
+-	_turns[book] = turn + 1
+-	return row.id
++	return turn + 1 if rows.size() > 1 and rows[turn % rows.size()].id == _last_answer else turn
+ 
+ 
+ static func has_answer(id: String) -> bool:
+diff --git a/sketches/core-loop/src/presentation/sfx_bank.gd b/sketches/core-loop/src/presentation/sfx_bank.gd
+index f84afd21c..1bd35d297 100644
+--- a/sketches/core-loop/src/presentation/sfx_bank.gd
++++ b/sketches/core-loop/src/presentation/sfx_bank.gd
+@@ -404,6 +404,20 @@ static func break_midis(variant := 0) -> Array:
+ 	return midis
+ 
+ 
++# A melody made from notes while the game runs. It has no finished copy.
++static func is_melody(id: String) -> bool:
++	return id.begins_with(PILOT_QUOTE) or id.begins_with(SET_ANSWER)
++
++
++# Lets go of the made melodies of one family but these. One that is sounding keeps its own hold on its samples.
++static func forget_melodies(family: String, but: Array[String]) -> void:
++	_cache_lock.lock()
++	for key: String in _samples.keys():
++		if key.begins_with(family) and not key.trim_prefix(family).get_slice("@", 0) in but:
++			_samples.erase(key)
++	_cache_lock.unlock()
++
++
+ static func has_recipe(id: String) -> bool:
+ 	return (TRIM_DB.has(id) or id.begins_with(CAUSE_NOTE) or id.begins_with(GRID_NOTE) or id.begins_with(PILOT_QUOTE) or id.begins_with(SAY)
+ 		or (id.begins_with(SET_ANSWER) and SetDirector.has_answer(id.trim_prefix(SET_ANSWER)))
