@@ -173,6 +173,7 @@ func _receive() -> bool:
 		var stone = world.great_ball if world != null else null
 		if is_instance_valid(stone):
 			response["state"] += ", great ball %s %.0f m/s%s" % [stone.centre().round(), stone.now.speed, " waits" if stone.waiting() else ""]
+		response["state"] += ", health %d of %d" % [roundi(get_parent().run.hp), roundi(get_parent().run.max_hp)]
 		response["play"] = _read()
 	_heard.clear()
 	SafeStore.write_atomic(_reply, JSON.stringify(response))

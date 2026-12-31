@@ -40,18 +40,18 @@ const BOSSES := {
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
 		"bar": {"closed": true}, "obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
 		"stands": {1: "HaloVane", 2: "HaloVane", 3: "HaloVane"},
-		"victory": "The Mind is quiet.", "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
+		"victory": "The Mind is quiet.", "stays": true, "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
 		"epitaph": "Quarter past nothing by the big clock, second pot on."},
 }
 
-# Worlds no run reaches yet, and their fights. Whoever lists the worlds does not see them; whoever asks for one by number does.
+# Worlds that no list shows, and their fights. Whoever lists the worlds does not see them; whoever asks for one by number does.
 const HELD_ROWS := [
 	{"id": 4, "name": "The Embers", "boss": "great", "final": true, "scenery": "", "world_one_rules": false, "ending_log": [], "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}},
 ]
-# Its script comes with the table that has the stages (game.gd). Nothing is written over its end and no band plays it off. "pack": the band that plays, instead of the one of "music".
+# Its script comes with the table that has the stages (game.gd). "quiet_end": no caption and no music after it. "pack": the band that plays, instead of the one of "music".
 const HELD_BOSSES := {
 	"great": {"name": "The Great Ball", "title": "", "big_hit": 1.6, "kind": "great",
-		"music": "mind", "pack": "2-2", "built": false, "bar": {"closed": true}, "quiet_end": true, "victory": "", "epitaph": "The great ball, up on the edge and at rest."},
+		"music": "mind", "pack": "2-2", "built": false, "bar": {"closed": true}, "quiet_end": true, "seen": "all_home", "victory": "", "epitaph": "The great ball."},
 }
 
 # How the bar of a begun fight leaves the screen: the ball farther than `leave_m` from the machine's home
@@ -149,9 +149,18 @@ static func row(world: int) -> Dictionary:
 	return {}
 
 
-# A world whose log is there and empty: after its fight nothing is told, neither pictures nor lines.
+# An "ending_log" that is there and empty: no pictures and no lines after its fight.
 static func ends_untold(world: int) -> bool:
 	return row(world).get("ending_log") == []
+
+
+# What a run that ends in a later world has done for good, "" for none: the line of the boss with "stays".
+static func done_before(world: int) -> String:
+	for earlier in range(world - 1, 0, -1):
+		var boss := boss_of(earlier)
+		if boss.get("stays", false):
+			return String(boss.get("victory", ""))
+	return ""
 
 
 static func is_final(world: int) -> bool:

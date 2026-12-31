@@ -47,6 +47,41 @@ func _run() -> void:
 		plate.bind(warden)
 		_t.eq("stage %d's plate reads %s" % [want.stage, want.name], plate.plate_name(), want.name)
 		plate.free()
+	_game.free()
+	await _run_named_by_its_place()
 	var code: int = _t.verdict()
 	_game.free()
 	quit(code)
+
+
+# The top yard's Warden has the body of the Crown's and a name of its own in its row. No reveal card calls it otherwise.
+func _run_named_by_its_place() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "beyond"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	Harness.start_run(_game)
+	_game.flow.force_warden = true
+	_game.flow.enter_stage(8, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
+	var warden = _game.flow.warden
+	if not _t.check("stage 8 spawns its Warden", is_instance_valid(warden), "warden %s" % [warden]):
+		return
+	if T.plant_active("--plant-family-name"):
+		warden.remove_meta("plate_name")
+	var plate := BossPlate.new()
+	plate.bind(warden)
+	_t.eq("stage 8's plate reads the name in its row", plate.plate_name(), "Track Warden")
+	plate.free()
+	_game.presentation.flourish.stop_all()
+	_game.events.warden_sighted.emit(8)
+	var words := []
+	for node in _game.presentation.flourish.live_nodes():
+		words.append_array(node.find_children("*", "Label", true, false).map(func(label): return label.text))
+	_t.check("no card names another Warden", not words.any(func(word: String): return "CROWN" in word), str(words))
+	_game.events.posture_changed.emit(warden, 1.0, true)
+	var staggers: Array = _game.run_moments.build_page(false, {"kind": "finale", "t": 999.0, "stage": 8, "world": 4, "facts": {}}).panels.filter(func(panel): return panel.kind == "boss_stagger")
+	_t.check("the page after the run calls it the same", staggers.size() == 1 and "Track Warden" in str(staggers[0]), str(staggers))

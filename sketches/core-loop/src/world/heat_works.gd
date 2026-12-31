@@ -58,6 +58,8 @@ const DOOR_SIDES := 4
 # So many rings of the wall have the door in them. The same ones are left when it bursts.
 const DOOR_RINGS := 2
 const STUMP_RINGS := 1
+# A bottle stands at a place if its middle is this near to it.
+const BOTTLE_NEAR_M := 1.0
 # Shut in, steam throws harder. It reaches the middle of the neck as it comes up to it.
 const BOTTLE_UP := 1.5
 const TO_NECK_S := 0.8
@@ -98,6 +100,19 @@ func setup(ball_ref, from: Array) -> void:
 		rows.append(_build(row))
 
 
+# Something hot that comes and goes, a pot of coals on the ground. Whoever puts it here takes it away.
+func add(row: Dictionary) -> Dictionary:
+	rows.append(_build(row))
+	return rows[-1]
+
+
+func remove(built: Dictionary) -> void:
+	for i in rows.size():
+		if is_same(rows[i], built):
+			rows.remove_at(i)
+			return
+
+
 # The rows for what a ground's plan lists, moved to `at`. Rows speak world metres.
 static func rows_of(plan: Dictionary, at := Vector3.ZERO) -> Array:
 	var out := []
@@ -115,6 +130,16 @@ static func rows_of(plan: Dictionary, at := Vector3.ZERO) -> Array:
 	for row in out:
 		row.at = [row.at[0] + at.x, row.at[1] + at.y, row.at[2] + at.z]
 	return out
+
+
+# The same rows with the ground under their fires and pools, for how they are drawn. What burns stays as it is.
+static func laid(from: Array, ground: Callable) -> Array:
+	return from.map(func(row: Dictionary) -> Dictionary:
+		if not SUNK_M.has(row.kind):
+			return row
+		var foot: float = row.at[1] - row.size[1] * 0.5 + SUNK_M[row.kind]
+		var flat := {"kind": row.kind, "at": [row.at[0], row.at[2]], "size": row.size, "yaw_deg": row.get("yaw_deg", 0.0)}
+		return row.merged({"sheet": _sheet(flat, foot, ground)}))
 
 
 # A row of a park's "heat_rows" in world metres. Its "y" is a foot. Without one it lies on the ground, at its slope.
@@ -157,11 +182,13 @@ static func on_ground(row: Dictionary, ground: Callable) -> Dictionary:
 	return out
 
 
-# The drawn top of a fire or a pool: rows of points across it, in world metres.
+# The drawn top of a fire or a pool: rows of points across it, in world metres, and how far each is over the ground. Below 0 the
+# bank stands out of the water there.
 static func _sheet(row: Dictionary, foot: float, ground: Callable) -> Dictionary:
 	var turn := Basis(Vector3.UP, deg_to_rad(row.yaw_deg))
 	var bits := Vector2i(maxi(1, ceili(row.size[0] / SHEET_BIT_M)), maxi(1, ceili(row.size[2] / SHEET_BIT_M)))
 	var points := PackedVector3Array()
+	var over := PackedFloat32Array()
 	for j in bits.y + 1:
 		for i in bits.x + 1:
 			var p := turn * Vector3((float(i) / bits.x - 0.5) * row.size[0], 0.0, (float(j) / bits.y - 0.5) * row.size[2]) + Vector3(row.at[0], 0.0, row.at[1])
@@ -169,7 +196,8 @@ static func _sheet(row: Dictionary, foot: float, ground: Callable) -> Dictionary
 			if row.kind == "pool":
 				p.y = minf(p.y, foot)
 			points.append(p + Vector3.UP * SHEET_UP_M)
-	return {"bits": bits, "points": points}
+			over.append(p.y + SHEET_UP_M - ground.call(p.x, p.z))
+	return {"bits": bits, "points": points, "over": over}
 
 
 static func _v3(a: Array) -> Vector3:
@@ -236,6 +264,25 @@ static func bottle_faces(size: Vector3, from: int, to: int) -> PackedVector3Arra
 				q.append(Vector3(sin(turn) * out_m, (BOTTLE[k.x][1] - 0.5) * size.y, cos(turn) * out_m))
 			out.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])
 	return out
+
+
+# The doors of all bottles, shut or not, as crew_defs.gd doors() has them.
+func doors(free_m: float) -> Array:
+	return rows.filter(func(r: Dictionary) -> bool: return r.kind == "bottle").map(func(r: Dictionary) -> Dictionary:
+		return {"at": Vector2(r.frame.origin.x, r.frame.origin.z), "yaw_deg": rad_to_deg(atan2(r.frame.basis.z.x, r.frame.basis.z.z)), "house_m": r.size.x, "free_m": free_m})
+
+
+# The door of the bottle that stands there, for keep_out.gd. {} for none, and while its gate is shut.
+func door(at: Vector2) -> Dictionary:
+	for r in rows:
+		if r.kind != "bottle" or Vector2(r.frame.origin.x, r.frame.origin.z).distance_to(at) > BOTTLE_NEAR_M:
+			continue
+		var sill: Vector3 = r.frame * Vector3(0.0, r.size.y * -0.5 + Tuning.RADIUS, r.size.z * 0.5)
+		if rows.any(func(gate: Dictionary) -> bool: return gate.kind == "gate" and not gate.open and _inside(gate, sill, Tuning.RADIUS)):
+			return {}
+		return {"way": Vector2(r.frame.basis.z.x, r.frame.basis.z.z).normalized(), "wall_m": r.size.z * 0.5,
+			"half_m": sin(PI * DOOR_SIDES / BOTTLE_SIDES) * r.size.z * 0.5}
+	return {}
 
 
 func reset() -> void:

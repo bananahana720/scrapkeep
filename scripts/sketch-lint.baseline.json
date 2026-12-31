@@ -1444,7 +1444,6 @@
     "sketches/core-loop/src/dev/dev_overlay.gd": 10,
     "sketches/core-loop/src/dev/dev_turntable.gd": 39,
     "sketches/core-loop/src/dev/door_yard.gd": 2,
-    "sketches/core-loop/src/dev/fight_hand.gd": 3,
     "sketches/core-loop/src/dev/film_timeline.gd": 4,
     "sketches/core-loop/src/dev/heat_yard.gd": 1,
     "sketches/core-loop/src/dev/run_telemetry.gd": 8,
@@ -3185,7 +3184,6 @@
     "sketches/core-loop/src/combat/relic_swaps.gd": 1,
     "sketches/core-loop/src/combat/rival.gd": 1,
     "sketches/core-loop/src/combat/rivet_kit.gd": 3,
-    "sketches/core-loop/src/combat/rivet_turns.gd": 1,
     "sketches/core-loop/src/combat/rogue_fisher.gd": 2,
     "sketches/core-loop/src/combat/rogue.gd": 3,
     "sketches/core-loop/src/combat/roster.gd": 4,
@@ -3415,7 +3413,7 @@
     "sketches/core-loop/src/world/trough.gd": 1,
     "sketches/core-loop/src/world/victory_lap.gd": 1,
     "sketches/core-loop/src/world/wish_thing.gd": 1,
-    "sketches/core-loop/src/world/world.gd": 8,
+    "sketches/core-loop/src/world/world.gd": 7,
     "sketches/core-loop/src/world/zone_seed.gd": 1
   },
   "L71": {

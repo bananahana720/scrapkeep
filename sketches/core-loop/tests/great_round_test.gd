@@ -2,6 +2,7 @@ extends SceneTree
 
 # PLANT --plant-early -> [until they are on their way down it stands still]
 # PLANT --plant-late -> [the first pass goes through just before them, near enough to be felt, and does not touch them]
+# PLANT --plant-by-the-clock -> [at 60 m/s it is across in front of them, or lets them by]
 # PLANT --plant-soft -> [a crew in its way is flattened, once for one pass]
 
 # The great ball in its own park, in the real run: it waits for the player, crosses in front of them, and rolls over
@@ -31,6 +32,40 @@ class Crew:
 
 	func is_dead() -> bool:
 		return hp <= 0.0
+
+
+# Down the way in at a speed that is held, or that changes evenly from the first to the second. The ball goes on rails: what
+# counts here is only where the stone is when they come.
+func _first_pass(game: Game, spawn: Vector3, fast: Vector2) -> void:
+	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
+	game.player.set_frozen(false)
+	var stone: GreatRound = game.world.great_ball
+	if T.plant_active("--plant-by-the-clock"):
+		stone.go()
+		stone.pace = 1.0
+		stone.clock -= 1.6
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var at := spawn
+	var hits: Array[String] = []
+	var heard := func(blow: Dictionary) -> void: hits.append(blow.source)
+	game.events.player_blow.connect(heard)
+	var nearest := INF
+	var ahead := false
+	var stood := false
+	while at.z < MEETS.z + 60.0:
+		var speed := lerpf(fast.x, fast.y, clampf(inverse_lerp(spawn.z, MEETS.z, at.z), 0.0, 1.0))
+		at.z += speed * tick
+		at.y = game.world.terrain.height(at.x, at.z) + 1.3
+		game.player.reset_to(at, Vector3.BACK * speed)
+		await physics_frame
+		nearest = minf(nearest, at.distance_to(stone.centre()))
+		if at.z < MEETS.z and stone.centre().x > 12.0:
+			ahead = true
+		stood = stood or (at.z > MEETS.z - 5.0 and stone.now.speed < 1.0)
+	game.events.player_blow.disconnect(heard)
+	var says := "%.0f to %.0f m/s" % [fast.x, fast.y] if fast.x != fast.y else "%.0f m/s" % fast.x
+	t.check("at %s it is across in front of them, or lets them by" % says, nearest > 12.0 and not hits.has(GreatRound.SOURCE) and (ahead or stood),
+		"%.0f m, %s, %s" % [nearest, "ahead" if ahead else "let by" if stood else "neither", hits])
 
 
 func _initialize() -> void:
@@ -69,7 +104,8 @@ func _run() -> void:
 	game.player.reset_to(spawn, Vector3.ZERO)
 	game.player.set_frozen(false)
 	if T.plant_active("--plant-late"):
-		stone.clock -= 6.0
+		stone.go()
+		stone.clock -= 3.0
 	game.camera.snap(Vector3.BACK)
 	hand.hold = {"move": Vector2(0, 1)}
 	var nearest := INF
@@ -86,8 +122,15 @@ func _run() -> void:
 	game.events.player_blow.disconnect(heard)
 	t.check("the first pass goes through just before them, near enough to be felt, and does not touch them",
 		nearest > 10.0 and nearest < 60.0 and not hits.has(GreatRound.SOURCE), "%.0f m, %s" % [nearest, hits])
+	hand.hold = {}
+	for fast: Vector2 in [Vector2(20, 20), Vector2(40, 40), Vector2(60, 60), Vector2(20, 60), Vector2(50, 15)]:
+		await _first_pass(game, spawn, fast)
+	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
+	stone = game.world.great_ball
+	stone.go()
+	game.player.set_frozen(false)
 	game.player.reset_to(Vector3(0, 120, 95), Vector3.ZERO)
-	for i in 5:
+	for i in 100:
 		await physics_frame
 	var crew := Crew.new()
 	root.add_child(crew)
@@ -99,13 +142,18 @@ func _run() -> void:
 	t.check("a crew in its way is flattened, once for one pass", crew.hits == 1, "%d" % crew.hits)
 	crew.queue_free()
 	var hp: float = game.run.hp
-	soon = stone.path.where(stone.clock + 1.5)
-	hand.hold = {}
+	soon = stone.path.where(stone.clock + 3.0)
+	var stands: Vector3 = stone.to_global(soon.at) + Vector3.UP * 1.3
 	var blows: Array[String] = []
 	game.events.player_blow.connect(func(blow: Dictionary) -> void: blows.append(blow.source))
-	game.player.reset_to(stone.to_global(soon.at) + Vector3.UP * 1.3, Vector3.ZERO)
+	# The ground there needs a moment to be laid.
+	while stone.centre().distance_to(stands) > 30.0:
+		game.player.reset_to(stands, Vector3.ZERO)
+		await physics_frame
+	# Whatever hit them before is long over.
+	game.run.advance(1.0)
 	var fastest := 0.0
-	for i in 200:
+	for i in 100:
 		await physics_frame
 		fastest = maxf(fastest, game.player.state.velocity.length())
 	t.check("whoever stands in its way is thrown clear, and hurt once", fastest > 20.0 and blows.count(GreatRound.SOURCE) == 1 and game.run.alive(), "%.0f m/s, %s, hp %.0f of %.0f" % [fastest, blows, game.run.hp, hp])

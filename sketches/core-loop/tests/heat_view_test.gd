@@ -6,6 +6,13 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Works := preload("res://src/world/heat_works.gd")
 const View := preload("res://src/presentation/heat_view.gd")
+const Beds := preload("res://src/presentation/heat_beds.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+
+# So near to the drawn edge of a fire it is decided whether it burns.
+const EDGE_M := 0.15
+# No place of the edge is farther from a flame than this.
+const FLAME_NEAR_M := 2.2
 
 
 class Ball extends RefCounted:
@@ -87,8 +94,46 @@ func _run() -> void:
 	works.reset()
 	go.call(0.1)
 	t.check("a retry finds everything whole", pictures[0].visible and pictures[2].visible and pictures[3].get_child(0).visible and View.burnt_bits(works.rows[1]) == 0)
+	_edges(t)
 	view.queue_free()
 	works.queue_free()
 	for i in 3:
 		await process_frame
 	quit(t.verdict())
+
+
+# What is drawn of a fire ends where it begins to burn, on level ground and on a slope: the coals, and the flames all along
+# the inside of their edge. Plant: --plant-wide-fire draws it a metre wider.
+func _edges(t) -> void:
+	var slope := func(x: float, z: float) -> float: return 20.0 + 0.2 * x - 0.15 * z
+	for row: Dictionary in [{"kind": "fire", "at": [10, 1, 5], "size": [20, 4, 12], "yaw_deg": 30},
+			Works.on_ground({"kind": "fire", "at": [40, -60], "size": [16, 4, 12], "yaw_deg": -40, "y": null}, slope)]:
+		var where := "on a slope" if row.has("sheet") else "on level ground"
+		var ball := Ball.new()
+		var works := Works.new()
+		works.setup(ball, [row])
+		var r: Dictionary = works.rows[0]
+		var half: Vector3 = r.size * 0.5
+		var drawn := r.duplicate()
+		if T.plant_active("--plant-wide-fire"):
+			drawn.size = r.size + Vector3(2.0, 0.0, 2.0)
+		var feet := Beds.feet(drawn)
+		var wrong := 0
+		var seen := 0
+		var bare := 0
+		for p in Beds.edge(drawn, 1.0):
+			var out := Vector3(signf(p.x), 0, 0) if absf(p.x) / half.x > absf(p.z) / half.z else Vector3(0, 0, signf(p.z))
+			for side: float in [-1.0, 1.0]:
+				seen += 1
+				works.glow.value = 0.0
+				ball.at = r.frame * (p + Vector3.UP * Tuning.RADIUS + out * (Tuning.RADIUS + EDGE_M * side))
+				works.step(1.0 / 60.0)
+				wrong += int((works.glow.value > 0.0) != (side < 0.0))
+			bare += int(not Array(feet).any(func(foot: Vector3) -> bool: return foot.distance_to(p) < FLAME_NEAR_M))
+		t.check("the drawn edge of a fire %s is where it begins to burn" % where, seen > 80 and wrong == 0, "%d of %d wrong" % [wrong, seen])
+		t.check("flames stand all along it, %s" % where, bare == 0, "%d places without" % bare)
+		t.check("and none stands where it does not burn, %s" % where, Array(feet).all(func(foot: Vector3) -> bool: return absf(foot.x) < half.x and absf(foot.z) < half.z))
+		var bed := Beds.fire(drawn)
+		t.check("the coals end there too, %s" % where, (bed.material_override.get_shader_parameter("half_m") as Vector2).is_equal_approx(Vector2(half.x, half.z)))
+		bed.free()
+		works.free()

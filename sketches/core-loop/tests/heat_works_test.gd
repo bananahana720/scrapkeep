@@ -387,3 +387,11 @@ func _sheets(t) -> void:
 			var level: Array = Array(row.sheet.points).map(func(p: Vector3) -> float: return p.y)
 			if kind == "pool" and shape[0] == "trough":
 				t.check("water in a trough is level", level.max() - level.min() < 0.001)
+	# A plan's fires burn in level boxes. Drawn as such they cut through a slope and stood out of it as wedges.
+	var climb := func(_x: float, z: float) -> float: return 3.0 + 0.2 * z
+	var plan := {"fires": [{"kind": "red", "x": 4, "y": 7.0, "z": 20, "w": 14, "l": 16}], "pools": []}
+	var bed: Dictionary = Works.laid(Works.rows_of(plan), climb)[0]
+	var off := 0.0
+	for p: Vector3 in bed.sheet.points:
+		off = maxf(off, absf(p.y - climb.call(p.x, p.z) - Works.SHEET_UP_M))
+	t.check("a plan's fire is drawn on its slope", bed.sheet.points.size() > 20 and off < 0.001, "%.2f" % off)

@@ -1,6 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-hasty -> [eight seconds in which nothing happens]
+# PLANT --plant-one-weight -> [a heavier ball comes through as well, and weighs nothing from there on]
 # PLANT --plant-straight -> [out through the middle of the light, from wherever they stood]
 
 const GreatRest := preload("res://src/world/great_rest.gd")
@@ -10,11 +11,12 @@ const UNDER := Vector3(0, 60, 446)
 const STONE_UP := 7.0
 const TOUCH := 9.0
 const GRAVITY := 26.0
+const HEAVY := 34.0
 var t := T.new("great_rest_test")
 
 
 # Runs `secs` with the ball at `at` and lists what was said, and when. The ball stands still until it is thrown, then it flies.
-func _run(rest: GreatRest, rate: int, secs: float, at: Vector3, flies := true) -> Dictionary:
+func _run(rest: GreatRest, rate: int, secs: float, at: Vector3, flies := true, weight := GRAVITY) -> Dictionary:
 	var out := {"said": [], "when": [], "throws": [], "most": 0.0, "early": 0.0, "through": -1.0, "near": INF}
 	var now := [0.0]
 	var v := [Vector3.ZERO]
@@ -47,7 +49,7 @@ func _run(rest: GreatRest, rate: int, secs: float, at: Vector3, flies := true) -
 			break
 		if T.plant_active("--plant-straight"):
 			pull = Vector3(0.0, pull.y, 0.0)
-		v[0] += (pull + Vector3.DOWN * GRAVITY) * tick
+		v[0] += (pull + Vector3.DOWN * weight) * tick
 		at += v[0] * tick
 		out.near = minf(out.near, at.distance_to(UNDER + Vector3.UP * STONE_UP))
 	for s: Signal in [rest.daylight, rest.drew_breath, rest.thrown, rest.gone_up]:
@@ -84,4 +86,10 @@ func _initialize() -> void:
 	t.check("it waits, and whoever falls past the hole is thrown again", held.said.count("throw") >= 2, str(held.said))
 	var back := _run(rest, 90, 8.0, near)
 	t.check("then it is over", back.said.count("through") == 1 and _run(rest, 90, 10.0, near).said.is_empty(), str(back.said))
+	var heavy := GreatRest.new()
+	if not T.plant_active("--plant-one-weight"):
+		heavy.gravity = HEAVY
+	var lifted := _run(heavy, 90, 14.0, near, true, HEAVY)
+	t.check("a heavier ball comes through as well, and weighs nothing from there on", lifted.said.count("throw") == 1 and lifted.said.count("through") == 1
+		and absf(heavy.step(1.0 / 90, UNDER, Vector3.ZERO).y - HEAVY) < 0.01, str(lifted.said))
 	quit(t.verdict())

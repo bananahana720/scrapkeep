@@ -35,6 +35,7 @@ const BallPrize := preload("res://src/world/ball_prize.gd")
 const GreatRound := preload("res://src/world/great_round.gd")
 const BottlePrizes := preload("res://src/world/bottle_prizes.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
+const Crews := preload("res://src/world/crews.gd")
 const KeepOut := preload("res://src/world/keep_out.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
@@ -157,6 +158,7 @@ var great_ball: GreatRound
 var heat_works: HeatWorks
 const PARK_PARTS := 5
 const ROWS_A_PIECE := 24
+var crews: Crews
 var _building := {}
 var _lead := 0
 var _entry_skip_frame := -1
@@ -212,6 +214,7 @@ var _picks_opened := {}
 var _picks_waiting: Array[int] = []
 var _turn_checked := 0
 var _turn_taken_in := 0
+var _door_choice_waits := false
 var _class_picks_owed := 0
 var _pressure := -1.0
 const BUILD_REFRESH := 1.0
@@ -378,6 +381,8 @@ func _wire_terrain() -> void:
 	terrain.stage_built.connect(_on_stage_built)
 	ctx.events.warden_engaged.connect(_prepare_after)
 	ctx.events.flow_changed.connect(func(state: String):
+		if state != "launch":
+			_door_choice_waits = state == "gates" and ctx.stages.is_world_last(ctx.run.stage)
 		if state == "gates" or state == "victory":
 			_prepare_after(ctx.run.stage))
 
@@ -558,6 +563,9 @@ func _add_contraptions(_active_stage := -1) -> void:
 
 
 func _lay_heat(stage: int, m) -> void:
+	if is_instance_valid(crews):
+		crews.queue_free()
+	crews = null
 	if is_instance_valid(heat_works):
 		heat_works.queue_free()
 	heat_works = null
@@ -576,11 +584,28 @@ func _lay_heat(stage: int, m) -> void:
 	heat_works.loosened.connect(ctx.deep_beat.let_go)
 	ctx.events.heat_laid.emit(heat_works)
 	_hang_prizes(m)
-	var places: Array = _great_rows(m).get("keep_out", [])
+	var places: Array = Crews.CrewDefs.no_packs(String(ctx.flow.stage_def().get("map", "")))
 	if not places.is_empty():
 		var keeper := KeepOut.new()
-		keeper.setup(places)
+		keeper.setup(places, ctx.player, heat_works.door)
 		heat_works.add_child(keeper)
+	_set_crews_to_work(stage)
+
+
+func _set_crews_to_work(stage: int) -> void:
+	var map := String(ctx.flow.stage_def().get("map", ""))
+	var places: Array = Crews.CrewDefs.at_work(map)
+	var rounds: Array = Crews.CrewDefs.rounds(map)
+	if places.is_empty() and rounds.is_empty():
+		return
+	crews = Crews.new()
+	terrain.geometry_root(stage).add_child(crews)
+	crews.setup(ctx.player, heat_works, places, Callable(terrain, "height"), ctx.run.run_seed)
+	crews.roll(ctx.player, rounds, Callable(terrain, "height"), ctx.run.run_seed)
+	crews.thrown.connect(func(push: Vector3, hurts: float) -> void:
+		ctx.player.add_velocity(push)
+		ctx.run.damage(hurts, "great_ball"))
+	ctx.events.crews_laid.emit(crews)
 
 
 func _hang_prizes(m) -> void:
@@ -615,11 +640,12 @@ func _roll_great_ball(stage: int, m) -> void:
 	great_ball = GreatRound.new()
 	terrain.geometry_root(stage).add_child(great_ball)
 	great_ball.roll(ctx.player, ctx.run, m.park, row)
-	var throw := func(velocity: Vector3) -> void:
+	great_ball.pushed.connect(func(push: Vector3) -> void:
 		ctx.player.end_smash()
-		ctx.player.set_velocity_now(velocity, "great_ball")
-	great_ball.struck.connect(throw)
-	great_ball.body().let_go.connect(throw)
+		ctx.player.add_velocity(push))
+	great_ball.body().let_go.connect(func(velocity: Vector3) -> void:
+		ctx.player.end_smash()
+		ctx.player.set_velocity_now(velocity, "great_ball"))
 	ctx.events.great_ball_rolls.emit(great_ball)
 	var prize := BallPrize.new()
 	great_ball.add_child(prize)
@@ -1691,6 +1717,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var player = ctx.player
 	offer_turn()
+	_offer_at_door()
 	_deliver_waiting_picks()
 	_deliver_class_picks()
 	if _vault_pending:
@@ -2369,6 +2396,10 @@ func _step_director(delta: float) -> void:
 	var v: Vector3 = ctx.player.state.velocity
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
+	var big_fight: bool = ctx.flow.state_name() in Crews.BIG_FIGHTS
+	if is_instance_valid(crews):
+		crews.big_fight = big_fight
+	director.mind_the_crews(delta, crews.whereabouts() if is_instance_valid(crews) else [], Vector2(ball.x, ball.z), big_fight)
 	var due: Array = director.advance(delta, alive, Vector2(ball.x, ball.z), Vector2(v.x, v.z), Vector2(forward.x, forward.z), _home_alive)
 	for tier in director.take_threat_rises():
 		ctx.events.threat_rose.emit(tier)
@@ -2696,6 +2727,13 @@ func offer_turn_ahead() -> bool:
 # The park has just called something up, or has the ball in it: a throw, a ride, a warning, an event around the ball.
 func park_opens() -> bool:
 	return ride != null or launch.flying() or events != null and (events.warning() or events.holds(ctx.player.ball_position()))
+
+
+# The way out of a world's last park leads into its boss. The choice waits until the ball is down, so it never holds a jump.
+func _offer_at_door() -> void:
+	if _door_choice_waits and _pick_calm() and not WhyCallout.warden_fight_live(ctx.flow):
+		_door_choice_waits = false
+		offer_last_turn()
 
 
 # The last turn is chosen at the door of the last fight. Whoever owns that door calls this.
