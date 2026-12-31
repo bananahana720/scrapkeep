@@ -93,6 +93,7 @@ const FLANK_CALL_S := 1.1
 # seen coming.
 const WAIT_RING := 5.5
 const STANDS_S := 0.6
+const LANE_LOOK_S := 0.25
 # How far outside the way out a chaser walks as it leaves from under the ball.
 const UNDER_MARGIN := PI / 9.0
 
@@ -112,6 +113,8 @@ var _clock := 0.0
 var _rest := 0.0
 # It stands still by the rock for so long after it last met it.
 var _stands_left := 0.0
+var _lane_look_left := 0.0
+var _lane_open := true
 var _vault_cd := 0.0
 var _landed := false
 var _vaulting := false
@@ -675,14 +678,36 @@ func _circle(to_ball: Vector3) -> Vector3:
 
 
 # One that waits beside a slow ball goes nowhere, so where rock stops its drift it stands. Going round, it would walk
-# off through the way out and miss its turn. One that still stands in the way out may go round to leave it.
+# off through the way out and miss its turn. One that still stands in the way out may go round to leave it, and so may
+# one with rock between it and the ball: its lunge would end there.
 func _round_block(way: Vector3, delta: float) -> Vector3:
 	var to_ball := _flat_to_ball()
-	if state == State.CHASE and LandingBook.slow() and to_ball.length() < LUNGE_RANGE and way.dot(to_ball.normalized()) < way.length() * 0.5 and not LandingBook.in_exit(global_position):
+	if state == State.CHASE and LandingBook.slow() and to_ball.length() < LUNGE_RANGE and way.dot(to_ball.normalized()) < way.length() * 0.5 and not LandingBook.in_exit(global_position) and _lane_is_open(to_ball, delta):
 		_skirt_left = 0.0
 		return _stand_apart(way, delta)
 	_stands_left = 0.0
 	return super(way, delta)
+
+
+# Nothing solid stands where its body would run to reach the ball. Looked up a few times a second.
+func _lane_is_open(to_ball: Vector3, delta: float) -> bool:
+	_lane_look_left -= delta
+	if _lane_look_left > 0.0:
+		return _lane_open
+	_lane_look_left = LANE_LOOK_S
+	_lane_open = true
+	var far := to_ball.length() - hit_reach()
+	if far <= 0.0:
+		return true
+	var ahead := to_ball.normalized()
+	var beside := Vector3(ahead.z, 0.0, -ahead.x) * radius * 0.8
+	var up := (_ball().y - global_position.y) * far / to_ball.length()
+	for side: Vector3 in [beside, -beside]:
+		var from := global_position + side
+		var ray := PhysicsRayQueryParameters3D.create(from, from + ahead * far + Vector3.UP * up, 1)
+		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			_lane_open = false
+	return _lane_open
 
 
 # It leans on the rock no longer once it has met it, and whoever stands too near to another steps away from them.

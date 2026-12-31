@@ -17,6 +17,7 @@ const FROM := 15.0
 const RING_M := 6.0
 const BLOCK_AT := 11.5
 const WAIT_S := 14.0
+const BEHIND_S := 20.0
 
 # So far outside the edge of the way out it still walks away from it.
 const EDGE_RAD := 0.1
@@ -110,6 +111,30 @@ func _block(at: Vector3, way: Vector3, wide_m: float) -> StaticBody3D:
 	return block
 
 
+# How often a chaser that stands behind a wall of 5 m, with the ball beyond it, hits the ball in this time.
+func _blows_from_behind(angle: float) -> int:
+	var ctx: Context = _game.ctx
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	await _frames(Engine.physics_ticks_per_second * 2)
+	LandingBook.lead_out(Vector3.LEFT)
+	var yaw := LandingBook.exit_yaw() + angle
+	var out := Vector3(sin(yaw), 0.0, cos(yaw))
+	var from := _ball + out * RING_M
+	var block := _block(_ball + out * 3.6, out, 5.0)
+	var unit: Chaser = ctx.spawner.spawn_enemy("chaser", ctx.terrain.drop_point(from.x, from.z, 1.8))
+	unit.hp = 1000000.0
+	var blows := 0
+	var hp: float = _game.run.hp
+	for tick in int(BEHIND_S * Engine.physics_ticks_per_second):
+		await _frames(1)
+		blows += int(_game.run.hp < hp)
+		hp = _game.run.hp
+	unit.free()
+	block.free()
+	return blows
+
+
 # Puts a chaser there and takes it and the block away again.
 func _winds_up_after(from: Vector3, block: StaticBody3D) -> float:
 	var ctx: Context = _game.ctx
@@ -168,3 +193,7 @@ func _pass(rate: String) -> void:
 		var close: int = await _in_one_place(side)
 		@warning_ignore("return_value_discarded")
 		_t.check(rate + "two that wait by a wall do not stand in one place, %d" % side, close == 0, "%d ticks" % close)
+	for angle: float in [-0.5, 0.5]:
+		var blows: int = await _blows_from_behind(PI * angle)
+		@warning_ignore("return_value_discarded")
+		_t.check(rate + "a wall between it and the ball does not keep the ball safe, %.2f" % angle, blows > 0, "%d blows" % blows)
