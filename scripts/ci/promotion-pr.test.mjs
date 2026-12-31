@@ -191,8 +191,12 @@ function lintGuardProblems(text) {
       "node scripts/ci/check-budget.mjs --label sketch:ui-audit --budget 5 -- node scripts/ui-audit.mjs",
     ],
     [
-      "sketch:lint",
-      "node scripts/ci/check-budget.mjs --label sketch:lint --budget 5 -- node --min-semi-space-size=64 scripts/sketch-lint.mjs --sketch core-loop --skip-model-check --skip-unused-names",
+      "sketch:lint, first half",
+      'node scripts/ci/check-budget.mjs --label sketch:lint-1 --budget 5 -- node --min-semi-space-size=64 scripts/sketch-lint.mjs --sketch core-loop --skip-model-check --skip-unused-names --first-half "$RUNNER_TEMP/lint-half"',
+    ],
+    [
+      "sketch:lint, second half",
+      'node scripts/ci/check-budget.mjs --label sketch:lint-2 --budget 5 -- node --min-semi-space-size=64 scripts/sketch-lint.mjs --sketch core-loop --skip-model-check --skip-unused-names --second-half "$RUNNER_TEMP/lint-half"',
     ],
     [
       "unused-names",
