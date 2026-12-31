@@ -5,6 +5,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const BruteMask := preload("res://src/combat/brute_mask.gd")
+const BruteStride := preload("res://src/combat/brute_stride.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 # C15 limits. The asset: 1,200 T / 3 D ceiling for the whole intact assembly (body plus the one
@@ -25,6 +26,16 @@ const Y_BOTTOM := -1.1
 const BASE_CONSTS := {
 	"PLATING_SCALE": 0.6, "SLAM_RADIUS": 6.0, "SLAM_RANGE": 6.5, "SLAM_DAMAGE": 12.0, "SLAM_SHOVE": 9.0, "HP": 110.0,
 }
+# Rays along each side of the grid that looks at the armour from one direction.
+const RAYS := 70
+
+
+# The armour with every triangle, also those that nobody can see.
+class WholeMask extends BruteMask:
+	func _drop_hidden() -> void:
+		pass
+
+
 var failures := 0
 var game
 
@@ -110,6 +121,7 @@ func _run() -> void:
 	_check(not m["alpha"], "asset has no alpha surface")
 	_check_rig(scene)
 	scene.free()
+	_check_mask(packed)
 
 	game.ctx.calm = true
 	var brute: Node3D = game.ctx.spawner.spawn_enemy("plated_brute", Vector3(0, 30, 0))
@@ -307,6 +319,57 @@ func _check_ears(brute: Node3D, ears: MeshInstance3D, plates: MeshInstance3D) ->
 		"they stand in the upper half, beyond the pot on both sides (from y %.2f, x %.2f..%.2f)" % [own["lo"].y, own["lo"].x, own["hi"].x])
 	_check(own["r"] < armour["r"] * 0.6 and own["hi"].z < armour["hi"].z * 0.5,
 		"nothing of them stands before the pot (%.2f m against the armour's %.2f m)" % [own["hi"].z, armour["hi"].z])
+
+
+func _mask(packed: PackedScene, mask: BruteMask) -> ArrayMesh:
+	var scene := packed.instantiate()
+	var rig: Skeleton3D = scene.find_child("Skeleton3D", true, false)
+	var body: MeshInstance3D = scene.find_child("BruteBody", true, false)
+	var skin: Skin = body.skin.duplicate()
+	var _boots := BruteStride.split_boots(body.mesh, rig, skin)
+	var mesh := mask.build(rig, skin)
+	scene.free()
+	return mesh
+
+
+# The hood has something on its back, and what is left out of the armour was never seen from any side.
+func _check_mask(packed: PackedScene) -> void:
+	var drawn := _mask(packed, BruteMask.new())
+	var whole := _mask(packed, WholeMask.new())
+	var arrays := drawn.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var finishes := {}
+	for i: int in arrays[Mesh.ARRAY_INDEX]:
+		if points[i].z < -0.7 and points[i].y > -0.4 and absf(points[i].x) < 1.1 and normals[i].z < -0.5:
+			finishes[uvs[i].y] = true
+	_check(finishes.size() >= 3, "the back of the hood shows %d finishes, not one blank face" % finishes.size())
+
+	var seen := drawn.generate_triangle_mesh()
+	var all := whole.generate_triangle_mesh()
+	var box := whole.get_aabb()
+	var reach := box.size.length()
+	var hits := 0
+	var holes := 0
+	for from: Vector3 in [Vector3.BACK, Vector3.FORWARD, Vector3.LEFT, Vector3.RIGHT, Vector3.UP]:
+		for tilt: Vector3 in [Vector3(0.013, 0.017, 0.011), Vector3(0.4, 0.3, 0.35), Vector3(-0.4, 0.3, -0.35)]:
+			var eye := (from + tilt).normalized()
+			var across := eye.cross(Vector3(0.1, 0.9, 0.2)).normalized()
+			var up := across.cross(eye)
+			for ray in RAYS * RAYS:
+				var spot := Vector2(ray % RAYS + 0.5, floorf(ray / float(RAYS)) + 0.5) / RAYS - Vector2(0.5, 0.5)
+				var begin := box.get_center() + (eye + across * spot.x + up * spot.y) * reach
+				var want := all.intersect_ray(begin, -eye)
+				if want.is_empty():
+					continue
+				hits += 1
+				var got := seen.intersect_ray(begin, -eye)
+				var there: Vector3 = want["position"]
+				var here: Vector3 = got.get("position", Vector3.INF)
+				holes += int(here.distance_to(there) > 0.001)
+	var fewer := all.get_faces().size() - seen.get_faces().size()
+	_check(hits > 10000 and fewer > 0 and holes == 0, "nothing seen was left out with the %d hidden triangles: %d of %d rays differ" % [fewer / 3.0, holes, hits])
 
 
 # Pin names and skin bindings, never file bytes. The rig adds no mesh/surface.
