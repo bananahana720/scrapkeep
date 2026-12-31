@@ -128,15 +128,68 @@ def smooth_arm_weights(mesh_obj, arm_obj, side=None, blend_radius=0.065, is_cann
     rig_pilot.apply_smooth_skinning(mesh_obj, arm_obj, blend_radius=blend_radius, is_cannon=is_cannon)
 
 
+def _chain(arm, side):
+    return [arm.pose.bones[name + side] for name in ('upper_arm.', 'lower_arm.', 'hand.')]
+
+
+def _place(bone, matrix):
+    import bpy
+    bone.matrix = matrix
+    bpy.context.view_layer.update()
+
+
+def _swing(chain, angle):
+    """Turns the whole arm about the line from shoulder to hand: the elbow moves, the hand stays."""
+    from mathutils import Matrix
+    shoulder = chain[0].head.copy()
+    turn = Matrix.Rotation(angle, 4, chain[2].head - shoulder)
+    return Matrix.Translation(shoulder) @ turn @ Matrix.Translation(-shoulder)
+
+
+def resting_elbow(arm, side, solve_arm):
+    """How the solver's arm differs from the arm at rest, both with the hand at rest: a swing and a twist per bone."""
+    import bpy
+    from mathutils import Matrix
+    kept = [(bone, bone.matrix_basis.copy()) for bone in arm.pose.bones]
+    for bone, _ in kept:
+        bone.matrix_basis = Matrix()
+    bpy.context.view_layer.update()
+    chain = _chain(arm, side)
+    rest = [bone.matrix.copy() for bone in chain]
+    shoulder, elbow, hand = (matrix.translation for matrix in rest)
+    solve_arm(arm, side, hand)
+    line = (hand - shoulder).normalized()
+    flat = [(at - shoulder) - line * (at - shoulder).dot(line) for at in (chain[1].head, elbow)]
+    angle = flat[0].angle(flat[1]) * (1 if line.dot(flat[0].cross(flat[1])) > 0 else -1)
+    swing = _swing(chain, angle)
+    twists = [((swing @ bone.matrix).to_quaternion().inverted() @ matrix.to_quaternion()).to_matrix().to_4x4()
+              for bone, matrix in zip(chain[:2], rest)]
+    for bone, basis in kept:
+        bone.matrix_basis = basis
+    bpy.context.view_layer.update()
+    return angle, twists
+
+
+# A hand that is already there needs no solving and keeps the elbow it rests with. The solver would hold that elbow 14 to
+# 18 mm off, so a clip twitched wherever a hand left its rest or came back. A solved arm therefore gets the resting elbow.
 def solve(pilot, arm, side, at, wrist=None):
     import bpy
     from anim_rivet_drop import world_hand
     bpy.context.view_layer.update()
     solve_arm = solver(pilot)
+    solved = False
     for _ in range(16):
         if (arm.pose.bones['hand.' + side].head - at).length < .00001:
             break
         solve_arm(arm, side, at)
+        solved = True
+    if solved:
+        angle, twists = resting_elbow(arm, side, solve_arm)
+        chain = _chain(arm, side)
+        swing = _swing(chain, angle)
+        wanted = [swing @ bone.matrix @ twist for bone, twist in zip(chain[:2], twists)] + [chain[2].matrix.copy()]
+        for bone, matrix in zip(chain, wanted):
+            _place(bone, matrix)
     if wrist is not None:
         world_hand(arm, side, wrist)
     return (arm.pose.bones['hand.' + side].head - at).length

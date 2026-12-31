@@ -540,6 +540,38 @@ func _temporary_read_failure() -> void:
 		"Both runs survive restored access")
 
 
+@warning_ignore_start("return_value_discarded")
+func _add_uses_coalesces() -> void:
+	var dir := "user://persist-trunc-%d-add-uses" % OS.get_process_id()
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir.path_join(UiProfile.FILE)
+	var empty_profile := UiProfile.new(dir)
+	var empty_actions: Array[String] = []
+	empty_profile.add_uses(empty_actions)
+	var blank_actions: Array[String] = [""]
+	empty_profile.add_uses(blank_actions)
+	_check(not FileAccess.file_exists(path), "ui_profile: add_uses with no non-empty actions does not write")
+
+	var batch: Array[String] = ["harpoon", "", "letgo"]
+	empty_profile.add_uses(batch)
+	var reopened := UiProfile.new(dir)
+	_check(reopened.uses("harpoon") == 1 and reopened.uses("letgo") == 1 and reopened.uses("") == 0,
+		"ui_profile: add_uses persists all non-empty actions in one save")
+
+	# Concurrent owner updates survive merge and counts stay uncapped above prompt retirement thresholds.
+	_write(path, '{"glyph_uses": {"jump": 7, "slam": 5}, "callouts_seen": [], "discoveries_seen": []}')
+	var uncapped := UiProfile.new(dir)
+	var other := UiProfile.new(dir)
+	other.mark_seen("concurrent_callout")
+	var high_batch: Array[String] = ["jump", "slam"]
+	uncapped.add_uses(high_batch)
+	var after := UiProfile.new(dir)
+	_check(after.uses("jump") == 8 and after.uses("slam") == 6 and after.seen("concurrent_callout"),
+		"ui_profile: add_uses stays uncapped and merges concurrent disk data")
+	_rm_tree(dir)
+@warning_ignore_restore("return_value_discarded")
+
+
 func _rm_tree(path: String) -> void:
 	for sub in DirAccess.get_directories_at(path):
 		_rm_tree(path.path_join(sub))
@@ -601,6 +633,7 @@ func _initialize() -> void:
 	_blocked_save_after_merge()
 	_save_error_survives_log_error()
 	_reload_replaces()
+	_add_uses_coalesces()
 
 	for d in DirAccess.get_directories_at("user://"):
 		if d.begins_with("persist-trunc-%d" % OS.get_process_id()):
