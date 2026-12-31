@@ -7,7 +7,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const POOL := 4
 const LIFE := 0.155
 ## The middle of the burst and the combo ring is left open, as a share of the mark, so the machine shows.
-const BURST_HOLE := 0.58
+const BURST_HOLE := 0.36
 const RING_HOLE := 0.74
 const CARD_LIFE := 0.9
 const FUSION_LIFE := 0.3
@@ -38,7 +38,6 @@ uniform float alpha = 1.0;
 uniform float heat = 0.0;
 uniform float turn = 0.0;
 uniform float punch = 0.0;
-uniform float crisp = 1.0;
 uniform float progress = 0.0;
 uniform int mode = 0;
 uniform int style = 0;
@@ -68,26 +67,45 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * vec4(stamp_view, 1.0);
 }
 
+// A machine bursts: light runs outward in thin rays of uneven length, and a ring of soot opens behind it.
+// Nothing here has an outline: the rays are hot in the middle and thin out to nothing.
+vec4 rays(vec2 p, float count, float seed, float thick, vec3 hot, vec3 cool) {
+	float r = length(p);
+	float s = (atan(p.y, p.x) / 6.28318 + 0.5) * count;
+	vec4 sum = vec4(0.0);
+	for (float n = -1.0; n < 1.5; n += 1.0) {
+		float i = mod(floor(s) + n, count);
+		float own = hash(i + seed);
+		float mid = floor(s) + n + 0.5 + (hash(i + seed + 40.0) - 0.5) * 0.8;
+		float reach = mix(0.52, 1.0, own * own);
+		float run = 1.0 - pow(1.0 - clamp(progress * mix(1.7, 1.1, own), 0.0, 1.0), 2.5);
+		float head = mix(burst_hole + 0.06, reach, run);
+		float tail = mix(burst_hole, reach * 0.94, pow(progress, 1.4));
+		float along = clamp((r - tail) / max(0.02, head - tail), 0.0, 1.0);
+		float off = abs(s - mid) / count * 6.28318 * r;
+		float width = thick * mix(0.6, 1.4, hash(i + seed + 90.0)) * (1.0 - 0.75 * along);
+		float body = (1.0 - smoothstep(width * 0.35, width, off)) * step(tail, r) * step(r, head) * smoothstep(0.0, 0.2, along + 0.05);
+		float glow = (1.0 - smoothstep(0.0, width * 4.0, off)) * step(tail, r) * step(r, head) * 0.30;
+		vec3 colour = mix(cool, hot, body * (1.0 - 0.55 * along) * (1.0 - 0.6 * progress));
+		float a = max(body, glow);
+		sum = a > sum.a ? vec4(colour, a) : sum;
+	}
+	return sum;
+}
+
 vec4 burst(vec2 p) {
 	float r = length(p);
-	float spokes = mix(10.0, 14.0, step(0.5, punch));
-	float s = (atan(p.y, p.x) / 6.28318 + 0.5) * spokes;
-	float i = floor(s);
-	float tri = 1.0 - abs(fract(s) - 0.5) * 2.0;
-	float reach = (mod(i, 2.0) < 1.0 ? 0.98 : 0.7) * (0.9 + 0.1 * hash(i));
-	float edge = mix(burst_hole + 0.14 - 0.03 * punch, reach, pow(tri, 1.5));
-	if (r > edge || r < burst_hole) {
+	if (r < burst_hole * 0.9) {
 		return vec4(0.0);
 	}
-	vec3 body = mix(tint.rgb, LEDGER, step(r, burst_hole + 0.06));
-	float dots = halftone(p, 7.5) * step(burst_hole + 0.05, r) * step(r, edge - 0.14);
-	body = mix(body, accent.rgb, dots * (0.25 + 0.35 * punch + 0.14 * max(0.0, crisp - 1.0)));
-	float ring_strength = max(punch, clamp((crisp - 1.0) * 1.6, 0.0, 0.85));
-	float inner_ink = step(r, burst_hole + 0.03 * ring_strength) * step(0.25, ring_strength);
-	body = mix(body, INK, inner_ink);
-	body = mix(body, vec3(1.0), clamp(heat, 0.0, 1.0));
-	float outer_keyline = clamp(0.12 * crisp, 0.12, 0.17);
-	return vec4(mix(body, INK, step(edge - outer_keyline, r)), 1.0);
+	vec4 lit = rays(p, mix(15.0, 23.0, punch), 3.0, 0.050 + 0.014 * punch, mix(tint.rgb * 1.6, vec3(2.4), 0.45), tint.rgb * 1.25);
+	float front = mix(burst_hole, 0.94, 1.0 - pow(1.0 - progress, 2.0));
+	float lump = 0.05 * sin(atan(p.y, p.x) * 7.0 + 2.0) + 0.03 * sin(atan(p.y, p.x) * 17.0);
+	float soot = (1.0 - smoothstep(0.0, 0.17, abs(r - front + 0.10 + lump))) * 0.34 * (1.0 - progress) * smoothstep(burst_hole * 0.9, burst_hole * 1.1, r);
+	float flash = (1.0 - smoothstep(0.0, 0.30, r - burst_hole)) * smoothstep(burst_hole * 0.9, burst_hole, r) * heat * 0.8;
+	vec4 c = vec4(INK, soot);
+	c = mix(c, vec4(mix(tint.rgb * 1.3, vec3(2.0), 0.5), 1.0), flash);
+	return vec4(mix(c.rgb, lit.rgb, lit.a), max(c.a, lit.a));
 }
 
 vec4 card(vec2 p) {
@@ -108,67 +126,33 @@ vec4 card(vec2 p) {
 	return vec4(mix(paper, INK, step(-0.09, max(q.x, q.y))), 1.0);
 }
 
+// Two effects join: two sets of rays in their two colours, and one ring that they push open.
 vec4 fusion(vec2 p) {
 	float r = length(p);
+	float count = 11.0 + 2.0 * float(style);
+	vec4 first = rays(p, count, float(style) * 7.0, 0.048, vec3(2.3), tint.rgb * 1.3);
+	vec4 second = rays(p, count + 5.0, float(style) * 7.0 + 31.0, 0.034, vec3(2.0), accent.rgb * 1.2);
 	float a = atan(p.y, p.x);
-	float edge = 0.85;
-	float inner = 0.42;
-	if (style == 0) {
-		float hex = cos(mod(a + 3.14159, 1.0472) - 0.5236);
-		float spire = pow(0.5 + 0.5 * cos(6.0 * a), 2.5);
-		edge = mix(0.62 / max(hex, 0.45), 0.96, spire * 0.65);
-		inner = 0.48;
-	} else if (style == 1) {
-		float bolt = abs(fract((a / 6.28318 + 0.5) * 12.0) - 0.5) * 2.0;
-		edge = mix(0.42, 0.98, pow(1.0 - bolt, 1.8));
-		inner = 0.38;
-	} else if (style == 2) {
-		float tooth = fract((a / 6.28318 + 0.5) * 8.0);
-		edge = mix(0.6, 0.96, step(0.35, tooth) * (1.0 - 0.35 * tooth));
-		inner = 0.46;
-	} else if (style == 3) {
-		float split = abs(sin(4.0 * a));
-		edge = mix(0.48, 0.98, pow(split, 0.7));
-		inner = 0.44;
-	} else if (style == 4) {
-		float swirl = 0.5 + 0.5 * sin(6.0 * a + r * 5.0);
-		edge = mix(0.5, 0.97, pow(swirl, 1.4));
-		inner = 0.4;
-	} else {
-		float lobe = 0.5 + 0.5 * cos(8.0 * a + 0.7 * sin(4.0 * a));
-		edge = mix(0.55, 0.98, pow(lobe, 1.2));
-		inner = 0.5;
-	}
-	inner = max(inner, ring_hole);
-	if (r > edge || r < edge * inner) {
-		return vec4(0.0);
-	}
-	float band = (r - edge * inner) / max(0.001, edge * (1.0 - inner));
-	vec3 body = mix(accent.rgb * 1.12, tint.rgb * 1.18, smoothstep(0.18, 0.62, band));
-	float dots = halftone(p, 8.0) * smoothstep(0.28, 0.46, band) * step(band, 0.82);
-	body = mix(body, LEDGER, dots * 0.34);
-	float inner_rim = 1.0 - smoothstep(0.0, 0.14, band);
-	float outer_ink = smoothstep(0.82, 0.96, band);
-	body = mix(body, vec3(1.0), clamp(heat * 0.85 + inner_rim * 0.55, 0.0, 1.0));
-	float seal_alpha = max(max(inner_rim * 0.92, outer_ink * 0.96), smoothstep(0.08, 0.24, band) * 0.72);
-	return vec4(mix(body, INK, outer_ink), seal_alpha);
+	// The ring is air pushed open: uneven, and it breaks up as it thins.
+	float torn = 0.030 * sin(a * 5.0 + float(style)) + 0.018 * sin(a * 13.0 + 2.0);
+	float front = mix(ring_hole, 0.93, 1.0 - pow(1.0 - progress, 2.0)) + torn * progress;
+	float gaps = smoothstep(progress * 1.1 - 0.25, progress * 1.1 + 0.25, 0.5 + 0.3 * sin(a * 7.0 + 1.0) + 0.2 * sin(a * 17.0));
+	float ring = (1.0 - smoothstep(0.0, mix(0.10, 0.05, progress), abs(r - front))) * gaps;
+	vec4 c = vec4(mix(tint.rgb * 1.2, vec3(2.0), ring * heat), ring * 0.6 * step(burst_hole, r));
+	c = mix(c, vec4(second.rgb, max(c.a, second.a)), second.a);
+	return mix(c, vec4(first.rgb, max(c.a, first.a)), first.a);
 }
 
+// The air itself: a thin bright front with a soft body behind it, torn where the ground is rough.
 vec4 shockwave(vec2 p) {
 	float r = length(p);
 	float a = atan(p.y, p.x);
-	float front = mix(0.38, 0.95, progress);
-	float band = mix(0.13, 0.055, progress);
-	float rays = 0.5 + 0.5 * cos(16.0 * a);
-	float outer = front + band * (0.52 + 0.48 * pow(rays, 2.2));
-	float inner = max(0.08, front - band * 0.68);
-	if (r > outer || r < inner) {
-		return vec4(0.0);
-	}
-	vec3 body = mix(accent.rgb, tint.rgb * 1.24, smoothstep(inner, outer, r));
-	body = mix(body, vec3(1.0), clamp(heat * 0.85, 0.0, 1.0));
-	float keyline = step(outer - 0.045, r) + step(r, inner + 0.032);
-	return vec4(mix(body, INK, clamp(keyline, 0.0, 1.0)), 0.92);
+	float torn = 0.012 * sin(a * 23.0 + 1.0) + 0.018 * sin(a * 9.0) + 0.010 * sin(a * 41.0);
+	float front = mix(0.38, 0.93, progress) + torn;
+	float lip = 1.0 - smoothstep(0.0, mix(0.035, 0.012, progress), abs(r - front));
+	float body = smoothstep(front - mix(0.26, 0.12, progress), front, r) * step(r, front);
+	vec3 colour = mix(mix(accent.rgb, tint.rgb * 1.2, 0.6), vec3(2.0), lip * (0.35 + 0.65 * heat));
+	return vec4(colour, max(lip * 0.85, body * body * 0.38));
 }
 
 void fragment() {
@@ -191,9 +175,6 @@ void fragment() {
 }
 """
 
-const STAMP_CRISP := 1.35
-
-var stamp_crisp := STAMP_CRISP
 var reduced_motion := false
 var spawned := {"burst": 0, "card": 0, "fusion": 0, "shockwave": 0, "shift_over": 0}
 
@@ -367,7 +348,6 @@ func _draw(slot: Dictionary) -> void:
 	var mat: ShaderMaterial = slot["mat"]
 	mat.set_shader_parameter("heat", look["heat"])
 	mat.set_shader_parameter("alpha", float(look["alpha"]) * float(slot["alpha"]))
-	mat.set_shader_parameter("crisp", stamp_crisp)
 	mat.set_shader_parameter("progress", t)
 	var spin_mult := 0.0 if reduced_motion else (1.4 if mode == MODE_FUSION else (0.5 if mode == MODE_SHOCKWAVE else 1.0))
 	mat.set_shader_parameter("turn", (CARD_TILT if mode == MODE_CARD else slot["seed"] + SPIN * spin_mult * t))

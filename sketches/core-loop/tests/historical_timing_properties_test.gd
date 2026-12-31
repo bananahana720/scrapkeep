@@ -53,6 +53,8 @@ class WardenClock extends "res://src/combat/warden.gd":
 		_posture = BossPosture.new()
 		_discharge = CoreDischarge.new(family)
 		add_child(_discharge)
+		_load_ring = CoreLoadRing.new()
+		add_child(_load_ring)
 		target = sample
 		terrain = sample
 		world_root = arena
