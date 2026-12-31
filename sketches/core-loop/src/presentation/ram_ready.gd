@@ -12,6 +12,7 @@ const Thunder := preload("res://src/core/thunder.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
+const DamageFamilies := preload("res://src/combat/damage_families.gd")
 
 const MARK := &"ram_ready"
 const SHAPE := &"ram_ready_shape"
@@ -103,7 +104,7 @@ static func ready_for_ram(enemy: Node) -> bool:
 
 func clear() -> void:
 	for id: int in _lids.keys():
-		_shut(id)
+		_shut(id, false)
 	_struck.clear()
 
 
@@ -135,7 +136,13 @@ func _physics_process(delta: float) -> void:
 func _opens(enemy: Node3D) -> bool:
 	if not enemy.has_method("fight") or enemy.call("fight") != "" or enemy.call("is_dead") or not enemy.is_inside_tree():
 		return false
-	var ram := float(_ctx.spawner.resolve(enemy, "ram", _ctx.player.tuning.tier_cruise())["dealt"])
+	var hit: Dictionary = _ctx.spawner.resolve(enemy, "ram", _ctx.player.tuning.tier_cruise())
+	# A plate that swallows the ram whole, or armour that dulls it: the sign may only promise what the ram then does.
+	if enemy.has_method("absorbs_hit") and enemy.call("absorbs_hit", hit):
+		return false
+	var ram := float(hit["dealt"])
+	if bool(hit.get("full", false)):
+		ram *= DamageFamilies.mult(DamageFamilies.armour_of(enemy), "ram", "")
 	return float(enemy.get("hp")) <= ram and float(enemy.get("max_hp")) > ram
 
 
@@ -382,10 +389,19 @@ func _smoke(size: float) -> CPUParticles3D:
 	return smoke
 
 
-func _shut(id: int) -> void:
+func _shut(id: int, smoke_stays := true) -> void:
 	var lid: Dictionary = _lids[id]
 	_lids.erase(id)
 	if is_instance_valid(lid["hinge"]):
+		# No new puffs, but those in the air rise and thin out as before. Only an emitting cloud keeps moving when it
+		# changes its parent, so it stops after that.
+		if smoke_stays:
+			var smoke: CPUParticles3D = lid["hinge"].get_node(^"Smoke")
+			var burnt := smoke.emitting
+			smoke.emitting = true
+			smoke.reparent(self)
+			smoke.emitting = false
+			get_tree().create_timer(PUFF_S if burnt else 0.0, false).timeout.connect(smoke.queue_free)
 		lid["hinge"].queue_free()
 	if is_instance_valid(lid["enemy"]):
 		lid["enemy"].remove_meta(MARK)
