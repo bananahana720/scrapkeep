@@ -239,9 +239,9 @@ func _check_rolling_parts_pass_ring() -> void:
 							farthest = maxf(farthest, r)
 							if r > 1.08:
 								clips[String(piece.name)] = true
-	_t.check("parts on a rolling shell pass under the level weapon ring", at_ring > 0 and clips.is_empty(),
+	var _seen_1 := _t.check("parts on a rolling shell pass under the level weapon ring", at_ring > 0 and clips.is_empty(),
 		"farthest=%.2f m vertices=%d parts=%s" % [farthest, at_ring, clips.keys()])
-	_t.check("parts away from the weapon ring stand at full height", near_top > 0 and folded_on_top == 0,
+	var _seen_2 := _t.check("parts away from the weapon ring stand at full height", near_top > 0 and folded_on_top == 0,
 		"near_top=%d folded=%d" % [near_top, folded_on_top])
 	acc.free()
 

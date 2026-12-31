@@ -540,15 +540,15 @@ func _append_piece(index: int, part_id: String, chunk_dirs: Array[Vector3], piec
 		stood_on_ring.emit(piece)
 	add_child(piece)
 	_pieces.append(piece)
-	_piece_sizes.append(_half_width(piece))
+	var _added := _piece_sizes.append(_half_width(piece))
 
 
-static func _half_width(piece: Node3D) -> float:
+static func _half_width(of: Node3D) -> float:
 	var out := 0.0
-	for view: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+	for view: MeshInstance3D in of.find_children("*", "MeshInstance3D", true, false):
 		var at := view.transform
 		var up := view.get_parent() as Node3D
-		while up != piece:
+		while up != of:
 			at = up.transform * at
 			up = up.get_parent() as Node3D
 		var box := at * view.mesh.get_aabb()
@@ -565,12 +565,12 @@ static func standing(rise: float, half_width: float) -> float:
 func _pass_ring() -> void:
 	var up := (global_basis.inverse() * Vector3.UP).normalized()
 	for i in _pieces.size():
-		var piece := _pieces[i]
-		var wide := piece.scale.x
-		var out := piece.position.normalized()
+		var part := _pieces[i]
+		var wide := part.scale.x
+		var out := part.position.normalized()
 		var stands := standing(up.dot(out), _piece_sizes[i] * wide * scale.x)
-		piece.position = out * lerpf(UNDER_RING / scale.x, LATTICE_SEAT, stands)
-		piece.scale = Vector3(wide, wide * lerpf(FLAT, 1.0, stands), wide)
+		part.position = out * lerpf(UNDER_RING / scale.x, LATTICE_SEAT, stands)
+		part.scale = Vector3(wide, wide * lerpf(FLAT, 1.0, stands), wide)
 
 
 # Keeps the newest piece of a part off the ball while the part still flies to it. Every call is followed by one put_on().
