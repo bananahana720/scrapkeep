@@ -7,6 +7,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LoadSlot := preload("res://tools/load_slot.gd")
+const LightCrowdRows := preload("res://src/world/light_crowd_rows.gd")
 
 const KINDS := ["chaser", "chaser", "swarm_remnant", "lobber", "chaser", "swarm_remnant", "mag_trapper", "plated_brute"]
 const FIRST_RING_M := 13.0
@@ -183,7 +184,7 @@ func _one_tick(hands: Intent.Scripted, home: Vector3, i: int) -> void:
 	var missing := _light - _light_alive()
 	if missing > 0:
 		var gate := _ground(ball + Vector3(cos(-turn), 0.0, sin(-turn)) * 18.0)
-		_game.world.light_horde.light.pour(gate, missing, _game.world.light_horde._row["kind"], Vector3(8.0, 0.0, 0.0))
+		_game.world.light_horde.light.pour(gate, missing, LightCrowdRows.row(_stage)["kind"], Vector3(8.0, 0.0, 0.0))
 
 
 func _light_alive() -> int:
