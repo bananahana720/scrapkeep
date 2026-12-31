@@ -387,12 +387,13 @@ func _ordinary_and_spike() -> void:
 	ring.boxes.clear()
 
 
-# Red over every place the big key has: it goes past the red, on the shorter side, and stays on the screen.
+# Red over every place the big key has: it goes past the red on the shorter side, or on the other
+# one where the screen ends there.
 func _no_other_place() -> void:
 	_game.hud.stop_warning.urgent = "boost"
 	var ring := _game.hud.stop_ring
 	var screen := _view_port.get_visible_rect()
-	for shift: float in [-60.0, 170.0]:
+	for shift: float in [-60.0, 260.0]:
 		ring.boxes.clear()
 		_keys.new_run()
 		_attack([])
