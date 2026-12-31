@@ -72,7 +72,11 @@ func _run() -> void:
 	cam.make_current()
 	root.add_child(rig)
 	rig.build(DECK, [0, 90], Flat.new(), hoist)
-	Glass.lay(rig)
+	if T.plant_active("--plant-never-lies"):
+		var fills: Array[Vector3] = [Vector3(Rig.PLATE_R, -0.2, 0.2)]
+		HoopFade.attach_drums(rig.plate, fills)
+	else:
+		Glass.lay(rig)
 	plate = rig.plate
 	if t.check("the cage has its floor plate", plate != null):
 		own = plate.get_active_material(0)
@@ -148,8 +152,6 @@ func _fade() -> HoopFade:
 func _raise(up: float) -> void:
 	hoist.height = up
 	rig.pose()
-	if T.plant_active("--plant-never-lies"):
-		_fade()._lying = Callable()
 
 
 func _settle(lens: Vector3, ball: Vector3) -> float:
