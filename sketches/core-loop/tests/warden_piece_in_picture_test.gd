@@ -168,6 +168,11 @@ func _run() -> void:
 		for i in mesh.get_surface_count():
 			all += 1
 			ready += int(LoosePaint.of(mesh.surface_get_material(i)) == mesh.surface_get_material(i))
+	var standing: Array[Node] = dressed[0].find_children("*", "MeshInstance3D", true, false)
+	var twins := 0
+	for one: Dictionary in hook.warden_of(dressed[0]).pieces:
+		twins += int(standing.any(func(view: MeshInstance3D) -> bool: return view.mesh == one.mesh and not view.visible))
+	_ok = t.check("a hidden twin of each piece stands in the stage, so the driver has it ready before the blow", twins == 4, "%d of 4" % twins)
 	_ok = t.check("every paint of all his pieces, the last one's too, is mixed before the blow", all > 0 and ready == all, "%d of %d" % [ready, all])
 	var rate := Engine.physics_ticks_per_second
 	var flight := 0

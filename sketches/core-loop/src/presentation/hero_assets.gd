@@ -3336,6 +3336,8 @@ func _dress_warden_body(warden) -> void:
 			rec.wreck = WardenWreck.new(body, rec.skeleton)
 			rec.pieces = _loose_arcs(rec.skeleton, rec.materials.ancient_enamel)
 			WardenIron.edge_light(_edge_light(), body)
+			for piece: Dictionary in rec.pieces:
+				WonPieces.stand_ready(piece.mesh, body)
 	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
 	_play_body(rec, ["idle"])

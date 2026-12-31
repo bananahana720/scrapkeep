@@ -230,7 +230,7 @@ func _delivered(id: String, rows: Array[Dictionary]) -> void:
 	if _shows(rows[broke]):
 		_ok = t.check(id + ": plant: one that leaves him does not count", rows[broke].away == 0.0, "%.2f" % rows[broke].away)
 	var most := 0.0
-	for row: Dictionary in rows.slice(torn + 2, broke):
+	for row: Dictionary in rows.slice(torn + 1, broke):
 		most = maxf(most, row.turned)
 	_ok = t.check(id + ": while he is behind the lens it swings round and never jumps", most <= SWINGS, "%.1f radians a second, want %.1f" % [most, SWINGS])
 	var last_s := 0.0

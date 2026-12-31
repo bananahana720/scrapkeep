@@ -273,7 +273,6 @@ func _physics_process(delta: float) -> void:
 		_arc_left -= delta
 		if _arc_left <= 0.0:
 			arcs.clear()
-	_hold_on(delta, ball)
 	if _posts != null:
 		var hand = ctx.flow.warden
 		_posts.hold(hand.global_position if is_instance_valid(hand) else Vector3.INF, ball)
@@ -294,6 +293,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			relay.step(delta, ball)
 			_sound(ball)
+		# After the step: the bolt of a delivery is the ball's own from its first picture on.
+		_hold_on(delta, ball)
 		return
 	var rod := carry.needle()
 	var live := carry.live()

@@ -203,15 +203,29 @@ static func coat_of(paint: BaseMaterial3D, size: float) -> BaseMaterial3D:
 	return coat
 
 
+static func view_of(mesh: Mesh) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
+
+
+# A hidden twin of a piece that will fly. Whatever stands in the stage while it loads is made ready by the driver behind the
+# cover. Without it the first piece on a new computer stops the picture for over a second.
+static func stand_ready(mesh: Mesh, body: Node3D) -> void:
+	var twin := view_of(mesh)
+	twin.name = "LooseTwin"
+	twin.visible = false
+	body.add_child(twin)
+
+
 # `lamps`: his own paint and the copy of it on the piece. `at` is where the ball met him, `out` the way the piece looked on him.
 func fly(mesh: Mesh, coat: BaseMaterial3D, lamps: Dictionary, out: Vector3, ball: Ball, at: Vector3, lens: Camera3D, floor_at: Callable) -> void:
 	name = "WonPiece"
 	process_priority = AFTER_LENS
 	_ball = ball
 	_floor_at = floor_at
-	_view = MeshInstance3D.new()
-	_view.mesh = mesh
-	_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_view = view_of(mesh)
 	add_child(_view)
 	LoosePaint.wear(_view)
 	_anchor = ball.shown_position()
