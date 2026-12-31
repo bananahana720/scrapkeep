@@ -2,7 +2,7 @@ extends SceneTree
 # guards: src/world/terrain.gd _on_park_built
 # guards: src/world/park/cliff_skin.gd mask
 
-# PLANT --plant-raw-ground -> [no plant more than 0.30m above drawn rock]
+# PLANT --plant-raw-ground -> [park_dam: no plant more than 0.30m above drawn rock]
 # PLANT --plant-steep-seat -> [no seated plant on rock steeper than 40 deg]
 # Guards the offline seating tool (tools/park_flora_seat.gd) and Flora.foot_of:
 # every flora stand seated where cliff_mask > 220 and a CliffSkin triangle exists

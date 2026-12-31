@@ -15,7 +15,12 @@ const COUNT := 6
 const EXPECTED_CHECKS := 9  # content checks before the count check itself, which makes 10 printed lines
 
 
+# Before the first frame the root is not in the tree yet, and neither is a counter under it.
 func _initialize() -> void:
+	_judge.call_deferred()
+
+
+func _judge() -> void:
 	var t := T.new("strafe_spawn_order_test")
 	var want: Array = []
 	for i in COUNT:
@@ -29,7 +34,9 @@ func _initialize() -> void:
 	t.eq("identical spawn sequences strafe identically across runs", second["signs"], first["signs"])
 
 	var bot_root := Node3D.new()
+	root.add_child(bot_root)
 	var bot := Counter.new()
+	bot_root.add_child(bot)
 	bot.set_meta("bot_strafe", -1.0)
 	bot.setup(null, null, bot_root, Callable(), 1.0, {})
 	t.eq("bot_strafe metadata keeps its sign on a serial-zero spawn", bot._strafe, -1.0)
@@ -38,6 +45,7 @@ func _initialize() -> void:
 	bot_root.free()
 
 	var orphan := Counter.new()
+	root.add_child(orphan)
 	orphan.setup(null, null, null, Callable(), 1.0, {})
 	t.eq("null world root falls back to +1", orphan._strafe, 1.0)
 	orphan.free()
@@ -59,7 +67,8 @@ func _initialize() -> void:
 # Spawns COUNT counters under one fresh root, allocating `throwaway` objects before each spawn
 # so that instance IDs differ between runs.
 func _run(throwaway: int) -> Dictionary:
-	var root := Node3D.new()
+	var world := Node3D.new()
+	root.add_child(world)
 	var signs: Array = []
 	var counters: Array = []
 	for i in COUNT:
@@ -67,13 +76,14 @@ func _run(throwaway: int) -> Dictionary:
 		for j in throwaway:
 			junk.append(Node3D.new())
 		var counter := Counter.new()
-		counter.setup(null, null, root, Callable(), 1.0, {})
+		world.add_child(counter)
+		counter.setup(null, null, world, Callable(), 1.0, {})
 		signs.append(counter._strafe)
 		counters.append(counter)
 		for node in junk:
 			node.free()
-	var serial := int(root.get_meta("counter_spawn_serial", -1))
+	var serial := int(world.get_meta("counter_spawn_serial", -1))
 	for counter in counters:
 		counter.free()
-	root.free()
+	world.free()
 	return {"signs": signs, "serial": serial}

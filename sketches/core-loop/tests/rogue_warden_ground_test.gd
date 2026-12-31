@@ -55,6 +55,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	await _start()
+	await _parks()
+	game.free()
+	quit(t.verdict())
+
+
+func _start() -> void:
 	seed(1)
 	game = Game.new()
 	game.test_mode = true
@@ -69,8 +76,11 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	game.run.set_max_hp(1.0e6)
 	game.events.player_hit.connect(func(_amount: float, by: String): hits.append(by))
-	var usual := Engine.physics_ticks_per_second
 	Engine.max_physics_steps_per_frame = 8
+
+
+func _parks() -> void:
+	var usual := Engine.physics_ticks_per_second
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--stage="):
 			only = int(arg.get_slice("=", 1))
@@ -96,8 +106,6 @@ func _run() -> void:
 					await _enter(stage)
 					await _gives_way(hz, kind)
 	Engine.physics_ticks_per_second = usual
-	game.free()
-	quit(t.verdict())
 
 
 func _enter(stage: int) -> void:
