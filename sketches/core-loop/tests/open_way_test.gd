@@ -101,6 +101,8 @@ func _run() -> void:
 	run.damage(50.0, "lobber", {"from": _ball})
 	_t.check("(e) the last one does", hit.way_out.size() > 2)
 	var blow: Dictionary = _ctx.spawner.get("last_player_hit")
+	# The end of a run closes what stood open before it shows the hit.
+	hit.clear()
 	hit.show_hit({"by": "lobber"}, blow)
 	_t.check("(e) and it is on the picture", hit.way_out.size() > 2)
 	hit.show_hit({"by": "chaser"}, blow)

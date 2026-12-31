@@ -94,15 +94,14 @@ func _see_way_out(way: PackedVector3Array, frame: int) -> void:
 
 # `row` is the day as it was kept, `blow` the last blow that landed, if it was the one that ended the run.
 func show_hit(row: Dictionary, blow: Dictionary) -> void:
-	var seen_way := way_out
 	clear()
 	var source := String(row.get("by", ""))
 	_from = Vector3(blow["from"]) if source != "" and String(blow.get("source", "")) == source and blow.get("from") is Vector3 else Vector3.INF
 	foe = String(row.get("foe", "")) if source != "" else ""
 	_body = _culprit(source, blow.get("by") if _from.is_finite() else null)
 	_known = source != ""
-	if int(blow.get("frame", -2)) == _way_frame and source == String(blow.get("source", "")):
-		way_out = seen_way
+	if int(blow.get("frame", -2)) != _way_frame or source != String(blow.get("source", "")):
+		way_out = PackedVector3Array()
 	_measure(source)
 	_play_out(true)
 	_look_again()
@@ -119,7 +118,6 @@ func clear() -> void:
 	_from = Vector3.INF
 	_spot = Vector3.INF
 	_reach = 0.0
-	way_out = PackedVector3Array()
 	_hull.clear()
 	if cut != null:
 		cut.let_go()
