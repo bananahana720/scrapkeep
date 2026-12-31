@@ -221,7 +221,11 @@ func step(delta: float) -> void:
 		_step_strike(strike, delta)
 	if _calls.is_empty():
 		return
+	# He calls from a post only: nobody can read a hand in flight.
+	var mind: Mind = _hand.mount_driver
 	_wait -= delta
+	if not _told and mind.flying():
+		_wait = maxf(_wait, TELL_S + delta)
 	var row: Array = _calls[_call]
 	var what: int = row[1]
 	if not _told and _wait <= TELL_S:

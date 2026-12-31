@@ -94,6 +94,7 @@ const MIND_CHUNK_FINGERS := [
 const WardenMind := preload("res://src/combat/warden_mind.gd")
 const MindGestures := preload("res://src/presentation/mind_gestures.gd")
 const MIND_LENS_BONES := ["Lens", "LensIris", "SmallLens0", "SmallLens1", "SmallLens2", "SmallLens3", "SmallLens4"]
+const MIND_EASE_S := 0.3
 const MIND_FLIGHT_CLIPS := ["takeoff", "glide", "land", "knocked_down"]
 const MANTLE_MOUNTS := {
 	"MountBody": "Body", "MountVent0": "Vent0", "MountVent1": "Vent1", "MountVent2": "Vent2",
@@ -3901,6 +3902,7 @@ func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
 	# The islands' Warden is of this family too, with a driver of his own.
 	var driver: Object = warden.mount_driver
 	var mind := driver as WardenMind
+	_ease_fingers(rec, current, moving)
 	if mind != null and mind.sign_shown != 0 and mind.phase == "perched" and not current in MIND_FLIGHT_CLIPS:
 		var fallen: Array = rec.lost
 		sign_move = MindGestures.body(mind.sign_shown, mind.sign_age)
@@ -3909,7 +3911,35 @@ func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
 	if rec.pose != null and to_ball.length() > 0.1:
 		var yaw: float = atan2(-to_ball.x, -to_ball.z) - rec.body.global_rotation.y
 		rec.pose.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO) * sign_move * rec.pose_base
+	for bone: int in rec.eased:
+		rec.eased[bone][1] = skel.get_bone_pose_rotation(bone)
 	_track_lens(rec)
+
+
+# One clip ends with the fingers elsewhere than the next begins with: they go over from where they were last seen.
+func _ease_fingers(rec: Dictionary, clip: String, moving: Dictionary) -> void:
+	var skel: Skeleton3D = rec.skeleton
+	if not rec.has("eased"):
+		var fingers := {}
+		for bone in skel.get_bone_count():
+			if skel.get_bone_name(bone).begins_with("Finger"):
+				var stands := skel.get_bone_pose_rotation(bone)
+				fingers[bone] = [stands, stands]
+		rec.eased = fingers
+		rec.eased_clip = clip
+		rec.eased_s = MIND_EASE_S
+	rec.eased_s += get_process_delta_time()
+	if clip != rec.eased_clip:
+		rec.eased_clip = clip
+		rec.eased_s = 0.0
+		for bone: int in rec.eased:
+			rec.eased[bone][0] = rec.eased[bone][1]
+	if rec.eased_s >= MIND_EASE_S:
+		return
+	for bone: int in rec.eased:
+		if not moving.has(bone):
+			var from: Quaternion = rec.eased[bone][0]
+			skel.set_bone_pose_rotation(bone, from.slerp(skel.get_bone_pose_rotation(bone), smoothstep(0.0, MIND_EASE_S, rec.eased_s)))
 
 
 func _track_lens(rec: Dictionary) -> void:

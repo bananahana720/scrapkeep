@@ -35,6 +35,7 @@ const GATE_M := 11.0
 # No mark's middle lies nearer to a lit mouth than this along the way in, so the last ten metres are always free.
 const LAST_RUN_M := Rig.DANGER + Tuning.RADIUS + 10.0
 const VALVE_TURNS := "caisson_valve"
+const UNDER_VALVE_M := 5.0
 const VALVE_SHUTS := "caisson_valve_shut"
 # The air between the ball and the open Warden's picture at which a blow counts. A ball that comes no nearer than BRUSH
 # still counts, at its nearest point.
@@ -257,7 +258,11 @@ func targets(warden) -> Array:
 			# The lamps alone tell the tubes apart: the marks read the same.
 			# Both tubes are lit and either will do, but one mark that stays is easier to follow than one that jumps.
 			var tube := pointed if pointed in [lit, alternate] else lit
-			return [{"what": "tube", "at": approach(tube, warden.target.shown_position()), "go": true}]
+			var at := approach(tube, warden.target.shown_position())
+			# The valve over the way in is a thing to hit, so the mark stands clear of it.
+			if valve_turns():
+				at += Vector3.DOWN * UNDER_VALVE_M
+			return [{"what": "tube", "at": at, "go": true}]
 		"ram_warden": return [{"what": "ram", "at": warden.global_position}]
 	return []
 

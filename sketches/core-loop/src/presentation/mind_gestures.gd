@@ -1,7 +1,7 @@
 extends RefCounted
 
 # How the hand on its post calls its strikes. Each call has a move of its whole body, so it reads from the far end of
-# the bowl, whichever fingers are left: it nods to point, rises and drops to close two sides, swings round to sweep and
+# the bowl, whichever fingers are left: it nods to point, rises wide open and shuts into a fist to close two sides, swings round to sweep and
 # rocks back to fetch the jar. It winds up, holds still, and snaps as the marks appear. The body goes first and each
 # joint of a finger follows a little later.
 
@@ -16,17 +16,18 @@ const LAG_S := 0.035
 const RIM := Vector3(0.0, 2.6, 0.0)
 # Pitch towards the ball, turn and rise, wound up and snapped.
 const BODY := {
-	Phrase.POINT: [Vector3(0.12, 0.35, 0.6), Vector3(-0.42, 0.0, 0.2)],
-	Phrase.GATE: [Vector3(0.1, 0.0, 2.6), Vector3(-0.1, 0.0, -0.5)],
+	Phrase.POINT: [Vector3(0.45, 0.35, 0.9), Vector3(-0.42, 0.0, 0.2)],
+	Phrase.GATE: [Vector3(0.35, 0.0, 2.6), Vector3(-0.35, 0.0, 1.6)],
 	Phrase.SWEEP: [Vector3(0.0, 0.95, 0.7), Vector3(-0.12, -0.95, 0.7)],
 	Phrase.JAR: [Vector3(-0.3, 0.0, 0.0), Vector3(0.55, 0.0, 1.0)],
 }
 # How far the fingers stretch out of their grip, and how far they are lowered at the root (raised below 0), wound up
 # and snapped.
-const STRETCH := {Phrase.POINT: [1.0, 1.0], Phrase.GATE: [1.0, 0.8], Phrase.SWEEP: [0.9, 1.0], Phrase.JAR: [0.2, 1.0]}
-const LOWER := {Phrase.POINT: [-1.1, 0.35], Phrase.GATE: [1.0, 0.0], Phrase.SWEEP: [0.15, 0.15], Phrase.JAR: [0.4, -0.5]}
-# The gate spreads them to both sides.
+const STRETCH := {Phrase.POINT: [1.0, 1.0], Phrase.GATE: [1.0, 0.0], Phrase.SWEEP: [0.9, 1.0], Phrase.JAR: [0.2, 1.0]}
+const LOWER := {Phrase.POINT: [-0.7, 0.35], Phrase.GATE: [0.3, 0.35], Phrase.SWEEP: [0.15, 0.15], Phrase.JAR: [0.4, -0.5]}
+# The gate spreads them wide and then shuts them into a fist: so far each joint curls beyond the grip.
 const SPREAD := 0.55
+const FIST := 1.0
 # The one that points. It is the last one he loses.
 const INDEX := 0
 const FINGERS := 4
@@ -72,11 +73,12 @@ static func fingers(what: int, age: float, skeleton: Skeleton3D, lost: int) -> v
 			if bone < 0 or share == Vector2.ZERO:
 				continue
 			if joint == 0:
-				var spread := side * SPREAD * _mix([1.0, 1.0], share) if what == Phrase.GATE else 0.0
+				var spread := side * SPREAD * _mix([1.0, 0.0], share) if what == Phrase.GATE else 0.0
 				var held := skeleton.get_bone_pose_rotation(bone)
 				var up := Quaternion(Vector3.RIGHT, _mix(LOWER[what], share)) * Quaternion(Vector3.UP, spread)
 				skeleton.set_bone_pose_rotation(bone, up * held)
 			else:
 				var gripped := skeleton.get_bone_pose_rotation(bone)
 				var straight := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
-				skeleton.set_bone_pose_rotation(bone, gripped.slerp(straight, _mix(STRETCH[what], share)))
+				var curl := Quaternion(Vector3.RIGHT, FIST * share.y if what == Phrase.GATE else 0.0)
+				skeleton.set_bone_pose_rotation(bone, curl * gripped.slerp(straight, _mix(STRETCH[what], share)))
