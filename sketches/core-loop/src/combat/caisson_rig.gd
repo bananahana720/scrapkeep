@@ -22,8 +22,9 @@ const ROOF_DEG := 35.0
 const WARN := 1.2
 const DANGER := 8.0
 const WARM := Color(1.0, 0.52, 0.12)
-# The relief valve hangs this high in its mouth, a little on the bowl's side of the arch.
-const VALVE_UP := 11.0
+# The relief valve hangs this high in its mouth, clear of the bar with his name at the top of the
+# screen, a little on the bowl's side of the arch.
+const VALVE_UP := 7.5
 const PIPE_ENDS_M := 0.8
 const VALVE_OUT := 1.6
 const VALVE_BODY := preload("res://assets/models/grapple/sluice_valve_body.glb")

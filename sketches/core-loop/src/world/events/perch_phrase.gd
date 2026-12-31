@@ -62,6 +62,11 @@ const JAR_SITS := 2.0 * JAR_SCALE
 const TARGETS := 0.93
 # The strikes round the place the hand gets up from: one behind the ball that reaches over the middle, one on each side.
 const BEHIND := 3.0
+# The jar hangs this far aside at most, and the line of sight to it passes the post at this distance.
+const WIDE_M := 15.0
+const CLEAR_M := 3.5
+const LENS_M := 10.0
+const SIGHTS := 12
 const ROUND_HIM := 7.5
 # A strike whose edge comes this near to where the ball will be is one to warn of.
 const COMES_NEAR := 3.0
@@ -76,6 +81,7 @@ var dazed := false
 var _hand: Hand
 var _bolt: Strike
 var _keep_off: Array[Vector3] = []
+var _post := Vector3.INF
 var _calls: Array = []
 var _call := 0
 var _wait := 0.0
@@ -109,9 +115,10 @@ func fetch(source: Vector3, home: Vector3, spire: Vector3) -> bool:
 	return not calls.is_empty()
 
 
-# The ball has the bolt. `home` is the place that waits for it, `spire` the middle of the bowl.
-func carry(home: Vector3, spire: Vector3) -> void:
+# The ball has the bolt. `home` is the place that waits for it, `spire` the middle of the bowl, `post` where it was taken.
+func carry(home: Vector3, spire: Vector3, post := Vector3.INF) -> void:
 	dazed = false
+	_post = post
 	_begin(CARRY[_left()], [home, home, spire])
 
 
@@ -267,7 +274,7 @@ func _loose(what: int) -> void:
 	var ahead := run.normalized() if run.length() > 0.1 else (_keep_off[1] - ball).slide(Vector3.UP).normalized()
 	var across := ahead.cross(Vector3.UP) * BESIDE
 	if what == JAR:
-		_mark(HungLoad.beside(ball, _keep_off[1], RADIUS + 1.0), HungLoad.WARN, true)
+		_mark(_in_sight(ball, run), HungLoad.WARN, true)
 		return
 	var aim := ball + run * WARN
 	if what != GATE:
@@ -275,6 +282,32 @@ func _loose(what: int) -> void:
 	if what != POINT:
 		_mark(aim + across, WARN)
 		_mark(aim - across, WARN)
+
+
+# Where the jar hangs: beside the way home, at the first place the post with the bolt does not hide while the ball rolls
+# past it. A lens this far behind the ball looks at it.
+func _in_sight(ball: Vector3, run: Vector3) -> Vector3:
+	var places := HungLoad.places(ball, _keep_off[1], RADIUS + 1.0, WIDE_M)
+	if not _post.is_finite():
+		return places[0]
+	var best := places[0]
+	var most := -1.0
+	var post := Vector2(_post.x, _post.z)
+	for place: Vector3 in places:
+		var clear := INF
+		for step: int in SIGHTS:
+			var lens := ball + run * (HungLoad.WARN * step / SIGHTS) - run.normalized() * LENS_M
+			# Once the lens is at the post itself, nothing stands between.
+			if Vector2(lens.x, lens.z).distance_to(post) < CLEAR_M:
+				continue
+			var past := Geometry2D.get_closest_point_to_segment(post, Vector2(lens.x, lens.z), Vector2(place.x, place.z))
+			clear = minf(clear, past.distance_to(post))
+		if clear >= CLEAR_M:
+			return place
+		if clear > most:
+			most = clear
+			best = place
+	return best
 
 
 func _mark(at: Vector3, warn: float, hung := false) -> void:
