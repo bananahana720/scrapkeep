@@ -63,6 +63,10 @@ var root: Node3D
 var destructibles: Node
 # Told of every stretch a shot of the player's has flown. Unset while no park stands.
 var shot_passed: Callable
+# The light half of a horde has no bodies, so every blow with a middle and a reach tells it (at, radius), and every shot
+# (from, to, wide, most) -> how many it met. Unset while there is no horde to hit.
+var crowd_struck: Callable
+var crowd_shot: Callable
 var rng := RandomNumberGenerator.new()
 var calm := false
 var screen_busy: Node
@@ -111,6 +115,13 @@ func can_spawn() -> bool:
 func break_props(at: Vector3, radius: float, source: String) -> void:
 	if destructibles != null and is_instance_valid(destructibles):
 		destructibles.on_blast(at, radius, source, 1, run.heft_class() if run != null else -1)
+	strike_crowd(at, radius)
+
+
+## A blow against the horde's light machines alone, for one that breaks nothing else.
+func strike_crowd(at: Vector3, radius: float) -> void:
+	if crowd_struck.is_valid():
+		crowd_struck.call(at, radius)
 
 
 func hit_stop(seconds: float) -> void:

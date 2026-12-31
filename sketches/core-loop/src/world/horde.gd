@@ -45,6 +45,11 @@ func count_fallen(machines: int) -> void:
 		_mown += machines
 
 
+func count_sent(machines: int) -> void:
+	if _on != null:
+		_sent += machines
+
+
 ## Told every step after the director, `drawn` is the view of the park's events. `place` puts a spot on the ground.
 func step(crowd: Director, ball: Vector2, place: Callable, bus: GameEvents, drawn: Object, calm: bool) -> void:
 	_crowd = crowd

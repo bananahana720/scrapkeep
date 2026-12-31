@@ -94,6 +94,8 @@ const Footing := preload("res://src/combat/footing.gd")
 const FOOTHOLD_M := 4.0
 const FOOTHOLD_UP := 0.5
 const HORDE_NEAR_CAP := 24
+const CROWD_PER_BOLT := 2
+const CROWD_PER_LINE := 40
 const DEFAULT_LOD_PRESET := "A"
 const HORDE_MID_CAP := 14
 const LOD_PRESETS := {
@@ -3160,6 +3162,7 @@ func _on_bolt_flight(bolt: Dictionary, from: Vector3, to: Vector3) -> bool:
 	var told: Callable = ctx.shot_passed
 	if told.is_valid() and String(bolt.get("source", "")) == "weapon":
 		told.call(from, to)
+	_shoot_crowd(bolt, from, to)
 	if not bool(bolt.get("hoar", false)) or String(bolt.get("source", "")) != "weapon":
 		return false
 	var field = _field()
@@ -3168,6 +3171,30 @@ func _on_bolt_flight(bolt: Dictionary, from: Vector3, to: Vector3) -> bool:
 	var burst: Dictionary = field.detonate_crossed_slabs(from, to, bolt["dir"], ctx.player.ball_position(), BallTuning.RADIUS,
 		"item_proc", bolt.get("hoar_spared", []))
 	return int(burst["detonated"]) > 0
+
+
+# The horde's light machines have no body a bolt could meet. It goes through one and is spent on the next, a piercing
+# one goes on.
+func _shoot_crowd(bolt: Dictionary, from: Vector3, to: Vector3) -> void:
+	var crowd: Callable = ctx.crowd_shot
+	if not crowd.is_valid():
+		return
+	var had := int(bolt.get("crowd_left", CROWD_PER_BOLT + int(bolt.get("pierce", 0))))
+	var met: int = crowd.call(from, to, float(bolt["radius"]), had)
+	if met == 0:
+		return
+	var left := had - met
+	bolt["crowd_left"] = left
+	if left <= 0:
+		bolt["max_dist"] = bolt["travelled"]
+
+
+## A nip of the horde's light machines at a ball that has lost its speed. It never throws the ball and holds back no
+## blow of a full machine.
+func crowd_nips(health: float, from: Vector3) -> void:
+	var run: Object = ctx.run
+	if blows_live() and not AttackBudget.at_peace() and not run.call(&"shielded"):
+		run.call(&"damage", health, "horde", {"from": from})
 
 
 func _hoar_patch(bolt: Dictionary, at: Vector3, point: Vector3) -> void:
@@ -4331,6 +4358,7 @@ func _step_cannon(delta: float) -> void:
 				h.step(delta)
 			if h.is_live() and not entry["noted"]:
 				entry["noted"] = true
+				_cannon_strikes_crowd(h)
 				entry["live_clock"] = _clock
 				_cannon_note(entry)
 			if not h.is_done():
@@ -4344,6 +4372,19 @@ func _step_cannon(delta: float) -> void:
 		else:
 			kept.append(entry)
 	_cannon = kept
+
+
+# A lane goes through the horde's light machines from end to end, a ring takes what stands in it.
+func _cannon_strikes_crowd(h: MindAttacks.Hazard) -> void:
+	var here: Context = ctx
+	if h.shape != MindAttacks.Hazard.Shape.LANE:
+		here.strike_crowd(h.centre, h.r_out)
+		return
+	var from: Vector3 = h.centre - h.heading * h.back
+	var long: float = h.back + h.length
+	var wide: float = maxf(h.half_width, 1.0)
+	for n in ceili(long / wide) + 1:
+		here.strike_crowd(from + h.heading * minf(n * wide, long), wide)
 
 
 func _cannon_strike(entry: Dictionary, h: Node3D, enemies: Array) -> void:
@@ -5329,6 +5370,9 @@ func _fire_line(f: float, shape: Dictionary) -> void:
 			Weapons.MINI_FUSE, Weapons.MINI_ARM, _knob("sticky_reach"), _clock)
 		fuse_charge["_source"] = "item_proc"
 	effects.arc(from + Vector3.UP * 0.5, to + Vector3.UP * 0.5, ClassDef.KEST_COLOR)
+	var crowd: Callable = ctx.crowd_shot
+	if crowd.is_valid():
+		var _met: int = crowd.call(from, to, float(shape["width"]) * 0.5, CROWD_PER_LINE)
 	_start_cloak()
 	last_burst = {"at": from, "to": to, "damage": damage, "hit": hit, "kind": "line", "caught": caught.size() + called,
 		"breaks_props": not caught.is_empty() or called > 0}
@@ -5410,6 +5454,8 @@ func _discharge(at: Vector3, speed: float, kind: String, drawn_centre = null, li
 				effects.arc(enemy.global_position, next.global_position, color)
 				_hit(next, kind, burst["damage"] * 0.5, next.global_position - enemy.global_position, Weapons.BURST_KNOCK * 0.5, "", "", "spill")
 	effects.ring(at, burst["radius"], color)
+	var here: Context = ctx
+	here.strike_crowd(at if drawn_centre == null else drawn_centre, burst["radius"])
 	last_burst = burst.duplicate()
 	last_burst["at"] = at
 	last_burst["hit"] = targets.size()
@@ -5449,6 +5495,8 @@ func _overdrive_blast(at: Vector3, scale := 1.0, shape := {}, radius_scale := 1.
 	if boost:
 		_boost(Weapons.OVERDRIVE_SECONDS * p.special_scale)
 	effects.ring(at, radius, ClassDef.RIVET_COLOR)
+	var here: Context = ctx
+	here.strike_crowd(centre, radius)
 	last_burst = {"at": at, "radius": radius, "damage": damage, "hit": hit, "kind": "runner",
 		"overdrive": _overdrive, "breaks_props": false}
 

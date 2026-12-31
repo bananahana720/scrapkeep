@@ -64,6 +64,9 @@ const MIN_INTERVAL := 1.5
 const FIRST_SPAWN := 4.0
 const HEFT_CAP_STEP := 2
 const NEAR_FIGHTER_CAP := Cards.NEAR_FIGHTER_CAP
+# A called horde finds room for its full machines up to this many. The clock's own limit is so small early in a park that
+# no group of a horde would ever fit.
+const HORDE_ROOM := 30
 const HOLD_M := 150.0
 const CROWD_M := 300.0
 const LEAVE_M := 260.0
@@ -161,9 +164,13 @@ var pack_near := false
 var rhythm: CrowdRhythm = null
 ## No fight here: the player picks a gate or flies to the next park.
 var away := false
+## The light half of the horde is still round the ball, or still pours in.
+var light_near := false
 var _called_to := Vector2.INF
 # A called horde comes from one side, not from all of them.
 var _one_side := false
+# The full machines of a horde are its danger: of two groups drawn the heavier one comes.
+var _heavy := false
 var _arrival_s := ARRIVAL
 var _last_ball := Vector2.INF
 var _horde_spots: Array = []
@@ -653,8 +660,22 @@ func call_horde(at: Vector2) -> bool:
 	return true
 
 
+## Something else has its own rule for the crowd now: a Warden, a beacon, a gate.
+func rhythm_held() -> bool:
+	return _rhythm_held()
+
+
+## Where the machines on their way under a horde's sign will stand.
+func horde_gates() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for a in arrivals:
+		if a.has("lead"):
+			out.append(a.get("exit", a.at))
+	return out
+
+
 func _rhythm_held() -> bool:
-	return away or charging or not _held_by.is_empty() or not crowd.is_empty()
+	return away or charging or paused or not _held_by.is_empty() or not crowd.is_empty()
 
 
 # The horde stands at its gates while the sign lasts, set out for where the ball will be by then.
@@ -663,7 +684,7 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	_last_ball = ball
 	if quiet:
 		rhythm.rest_here()
-	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), pack_near or not arrivals.is_empty())
+	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), pack_near or light_near or not arrivals.is_empty())
 	var groups := rhythm.take_call()
 	if groups <= 0:
 		return
@@ -673,6 +694,7 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 		forward = then.direction_to(_called_to)
 		velocity = forward * maxf(velocity.length(), SLOW + 1.0)
 	_one_side = _called_to.is_finite()
+	_heavy = true
 	_called_to = Vector2.INF
 	var tries := groups * 3
 	var asked := groups
@@ -688,6 +710,7 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 			_horde_spots.append_array(arrivals.slice(stood).map(func(a: Dictionary) -> Vector2: return a.at))
 	_arrival_s = ARRIVAL
 	_one_side = false
+	_heavy = false
 	if groups > 0:
 		rhythm.left_over(groups, groups == asked)
 
@@ -703,9 +726,10 @@ func take_horde(ball: Vector2) -> Vector2:
 
 
 func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive := {}) -> bool:
-	if alive + arrivals.size() >= cap():
+	var most := maxi(cap(), HORDE_ROOM) if _heavy else cap()
+	if alive + arrivals.size() >= most:
 		return false
-	var room := cap() - (alive + arrivals.size())
+	var room := most - (alive + arrivals.size())
 	if _try_home_reinforce(room, ball, _heading(velocity, forward), home_alive):
 		return true
 	if not authored.is_empty():
@@ -1046,6 +1070,10 @@ func on_free_side(spot: Vector2) -> bool:
 func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vector2) -> bool:
 	if _next_pack.is_empty() or _yard_pool([_next_pack]).is_empty():
 		_next_pack = _draw_authored()
+		if _heavy:
+			var other := _draw_authored()
+			if Cards.cost(other["kinds"]) > Cards.cost(_next_pack["kinds"]):
+				_next_pack = other
 	var kinds: Array = _next_pack["kinds"]
 	if room < kinds.size():
 		return false
