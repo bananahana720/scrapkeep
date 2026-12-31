@@ -1,4 +1,5 @@
 # smoke: timeout=120s fixed-fps=90
+# slow: three rounds of threes at three clocks, then the whole fight in the real park with every way a call can end
 # guards: src/combat/flume_pressure.gd step_strike calls call_off open_up change _before_cap
 # guards: src/combat/flume_swing.gd _slip step
 # guards: src/combat/warden_flume.gd valve_turns hanging _shot _water
