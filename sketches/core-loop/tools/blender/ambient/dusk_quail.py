@@ -7,9 +7,9 @@ teardrop comma-plume. 0.32 m tall to the plume crest, facing Godot -Z, origin on
 
 Bones: root, body (tail and layered wings ride it), head (mask, face arcs, beak, eyes), plume (child of head), and for each
 side leg_ (down to the heel), shin_ and toes_.
-Clips: idle (2.0 s: breathing, two pecks at the ground), move (1.2 s: five strides of 0.38 m, a run on straight legs; the
+Clips: idle (2.0 s: breathing, two pecks at the ground), move (1.2 s: five strides of 0.38 m, a run low on bent legs; the
 body stays level and the head holds still), react (2.0 s: stretches up to look, then sits down on its folded legs with the
-neck drawn in and the plume laid back; the hold from 0.8 s only breathes).
+neck drawn in; the hold from 0.8 s only breathes).
 
   blender -b --threads 2 --python-exit-code 1 -P tools/blender/ambient/dusk_quail.py -- [--out FILE] [--stills DIR]
 """
@@ -153,8 +153,8 @@ def pose(y=0.0, pitch=0.0, yaw=0.0, roll=0.0, neck=(0.0, 0.0), nod=0.0, look=0.0
 
 life.cycle("idle", 2.0, tracks([
     (0, pose()), (8, pose(nod=6, look=14, breath=0.015, plume=-4)), (15, pose(nod=4, look=18, plume=2)), (22, pose(pitch=-6, nod=-6, look=4, plume=4)),
-    (27, pose(y=-0.018, pitch=-34, neck=(-0.004, -0.008), nod=-62, plume=16)), (30, pose(y=-0.012, pitch=-28, neck=(0, -0.002), nod=-40, plume=-6)),
-    (33, pose(y=-0.020, pitch=-36, neck=(-0.004, -0.010), nod=-66, plume=16)), (40, pose(pitch=-8, nod=2, look=-6, plume=-10)),
+    (27, pose(y=-0.036, pitch=-54, neck=(-0.002, -0.020), nod=-78, plume=20)), (30, pose(y=-0.026, pitch=-44, neck=(0, -0.010), nod=-56, plume=-4)),
+    (33, pose(y=-0.037, pitch=-55, neck=(-0.002, -0.021), nod=-80, plume=20)), (40, pose(pitch=-8, nod=2, look=-6, plume=-10)),
     (46, pose(nod=8, look=-16, breath=0.012, plume=6)), (54, pose(nod=3, look=-12, plume=-2)),
 ]))
 
