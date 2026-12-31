@@ -7,17 +7,17 @@
       "basalt": 0,
       "concrete": 0,
       "net": 0,
-      "sand": 557325,
-      "sandstone": 82675,
+      "sand": 557353,
+      "sandstone": 82647,
       "tailings": 0
     },
     "under_fallback": 0
   },
   "files": {
     "apron.bin": "a4b446f0c8ca9a5905845492aa8ed18cee40ceb34a3e1f3cbe124578eda31656",
-    "ground.bin": "8e748c0445c0a06a9ff72cf610e8305d96a28606e8a64043ebc2c7ba9d18fc39",
+    "ground.bin": "09b6b718a291a3a4f54ec6660d9f307d552048acc85164073363422d7ee9f9e5",
     "holes.bin": "3d00ed86b663cd1b8ac82b105257cd109412f92dca442048532439f920a7f645",
-    "surface.bin": "c85a0849b3b14e2b7c4591dfbd332a017b56c48e7a5a5941b570e3b8b1b11de8",
+    "surface.bin": "bb0334158f95f59a1ba0da055a84cc11ddbddeb2ee54a2ebe98f7e114fd35402",
     "under.bin": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "grid": {
@@ -48,11 +48,11 @@
     "step_m": 2.0
   },
   "height": {
-    "max": 150.990921020508,
+    "max": 150.0,
     "min": 0.0
   },
   "map": "park_islands",
-  "park_sha256": "9c00cd69c7825af349628a36a0a8d296f41550bdd8d69548f0cce5935e79f4ec",
+  "park_sha256": "3687b5dcb174cc24b752bb38179a2bc41d13153867957aee1c765383a239c59a",
   "schema": "scrapkeep-park-bake/1",
   "tool_sha256": "d278085d330733205e98de5567fd796280a8adda6ec77766f363ed3d99eaacdd"
 }

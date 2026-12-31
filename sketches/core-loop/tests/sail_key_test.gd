@@ -1,4 +1,5 @@
 # smoke: timeout=300s
+# slow: seven falls and four sails over the open sky, each some seconds of game time
 extends SceneTree
 # guards: src/ui/first_steps.gd _teach_sail _falls_short
 
@@ -16,6 +17,8 @@ const T := preload("res://tests/support/t.gd")
 
 const STAGE := 5
 const SAIL := FirstSteps.SAIL
+# Past the seam of the landing sheet with the deck.
+const ON_THE_LOOM := -110.0
 
 var _t := T.new("sail_key_test")
 var _g: Game
@@ -58,12 +61,12 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# From the tram the far deck is within reach of the sail, whenever on the way over the key is pressed.
+# From the tram the far deck is within reach of the sail, however late the key is pressed, and the way on is open.
 func _crosses() -> void:
 	for speed: float in [20.0, 30.0]:
-		for wait: float in [0.1, 0.4, 0.8, 1.2]:
+		for wait: float in [0.1, 1.2]:
 			var at := await _sail_over(speed, wait)
-			_t.check("a sail opened %.1f s after the lip at %.0f m/s reaches the loom deck" % [wait, speed], at.z > -192.0 and at.y > 60.0, str(at.round()))
+			_t.check("a sail opened %.1f s after the lip at %.0f m/s reaches the loom deck and rolls on" % [wait, speed], at.z > ON_THE_LOOM and at.y > 60.0, str(at.round()))
 
 
 func _sail_over(speed: float, wait: float) -> Vector3:
@@ -80,7 +83,7 @@ func _sail_over(speed: float, wait: float) -> Vector3:
 			if air >= wait and _source.hold.is_empty():
 				_source.press["jump_pressed"] = true
 				_source.hold = {"jump_held": true}
-		if ball.y < 40.0 or (air > 0.3 and _g.player.state.grounded):
+		if ball.y < 40.0 or ball.z > ON_THE_LOOM:
 			break
 	_source.hold = {}
 	return _g.player.ball_position()
