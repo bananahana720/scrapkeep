@@ -8,6 +8,7 @@ extends SceneTree
 # a player's: at 90 Hz, or at the one rate asked for.
 # PLANT --rate=90 --park=dam --plant-old-pull -> [dam 90 Hz before the arches, thrown away on its way at 14 m/s is never pushed against its way]
 # PLANT --rate=90 --park=dam --plant-no-throw -> [dam 90 Hz with its card, thrown away on its way at 14 m/s is left alone while it rolls away]
+# PLANT --rate=90 --park=dam --plant-hard-turn -> [dam 90 Hz before the arches, thrown slanting at 30 m/s is turned no harder than the water may]
 
 const Game := preload("res://src/game.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -53,6 +54,10 @@ const ROW_M := 20.0
 const LOST_MPS := 0.3
 # How far the way of a fast slanting ball bends towards the water's own, against its twin.
 const BENDS_DEG := 2.0
+# The most the water may turn a thrown ball: a push of this many m/s2 on a slow one, and ever less on one that is faster than
+# this many m/s. No pull that hard toward a stream that fast can turn it more, wherever its goal lies.
+const TURNS_ACCEL := 9.0
+const TURNS_MPS := 10.0
 # Below this speed a ball counts as lying still, and the water may turn it round.
 const ROLLS_MPS := 1.5
 
@@ -111,6 +116,8 @@ class Throw:
 	var away_s := 0.0
 	var slower := 0.0
 	var hurried := 0.0
+	# The hardest push to the side, as a share of what the water may.
+	var turned := 0.0
 	var bends := 0.0
 	var together_s := 0.0
 
@@ -159,6 +166,8 @@ func _run() -> void:
 		_plant("	var speed := flat.length()\n", "	var speed := flat.length()\n	if speed >= 0.0:\n		return ((to * 1.5).limit_length(FETCH_MPS) - flat).limit_length(FETCH_ACCEL)\n")
 	if T.plant_active("--plant-no-throw"):
 		_plant("jolt.length() > JOLT_MPS", "jolt.length() > 1.0e9")
+	if T.plant_active("--plant-hard-turn"):
+		_plant("	if thrown:\n		turn =", "	if false:\n		turn =")
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -339,6 +348,8 @@ func _step(throw: Throw, tick: int) -> void:
 		throw.twin.set_frozen(true)
 		return
 	throw.against = minf(throw.against, ball.pushed.dot(flat.normalized()))
+	var may: float = TURNS_ACCEL * minf(1.0, TURNS_MPS / flat.length())
+	throw.turned = maxf(throw.turned, Vector3(ball.pushed.x, 0.0, ball.pushed.z).slide(flat.normalized()).length() / may)
 	if flat.length() >= DamRide.FETCH_MPS:
 		throw.hurried = maxf(throw.hurried, ball.pushed.dot(flat.normalized()))
 	if flat.normalized().dot(throw.goal) < -0.7:
@@ -374,6 +385,8 @@ func _judge(label: String, throw: Throw) -> void:
 	if throw.ride != null:
 		@warning_ignore("return_value_discarded")
 		t.check(label + " is never pushed against its way", throw.against >= -0.01, "%.2f m/s2" % throw.against)
+		@warning_ignore("return_value_discarded")
+		t.check(label + " is turned no harder than the water may", throw.turned <= 1.01, "%.2f of it" % throw.turned)
 	@warning_ignore("return_value_discarded")
 	t.check(label + " is never slower than without water", throw.slower <= LOST_MPS, "%.2f m/s" % throw.slower)
 	if throw.way == "away":

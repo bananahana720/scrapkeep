@@ -89,6 +89,11 @@ const FETCH_MPS := 14.0
 const FETCH_ACCEL := 16.0
 # It runs slower over this last stretch before its goal.
 const EASE_M := 6.5
+# To the side it pulls a thrown ball as a slower and weaker water: its speed for each metre to the goal, its speed, and its
+# hardest push. The faster the ball, the less it turns.
+const TURN_PULL := 1.5
+const TURN_MPS := 10.0
+const TURN_ACCEL := 9.0
 # A ball thrown the other way is left alone until it is slower than this.
 const LETS_ROLL_MPS := 1.5
 # A change of speed this big in one step is a throw or a hit on something solid. The water and a slope take many steps. What
@@ -445,7 +450,10 @@ static func fetch(to: Vector3, v: Vector3, thrown: bool) -> Vector3:
 		return Vector3.ZERO
 	var on := flat / speed
 	var drift := way * maxf(runs, speed) - flat
-	return (drift.slide(on) + on * maxf(0.0, drift.dot(on))).limit_length(FETCH_ACCEL)
+	var turn := drift
+	if thrown:
+		turn = ((Vector3(to.x, 0.0, to.z) * TURN_PULL).limit_length(TURN_MPS) - flat).limit_length(TURN_ACCEL)
+	return (turn.slide(on) + on * maxf(0.0, drift.dot(on))).limit_length(FETCH_ACCEL)
 
 
 func current(p: Vector3, v: Vector3, gravity: float) -> Vector3:
