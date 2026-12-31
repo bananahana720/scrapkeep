@@ -115,7 +115,7 @@ static func warm_views() -> Array[Node3D]:
 	im.surface_end()
 	view.mesh = im
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var out: Array[Node3D] = [view, Strokes.warm_view()]
+	var out: Array[Node3D] = [view, _warm_strokes()]
 	var weight := BlastWeight.new()
 	out.append_array(weight.warm_views())
 	weight.free()
@@ -123,6 +123,16 @@ static func warm_views() -> Array[Node3D]:
 	out.append_array(chips.warm_views())
 	chips.free()
 	return out
+
+
+static func _warm_strokes() -> Node3D:
+	var strokes := Strokes.new()
+	strokes.build()
+	strokes.begin()
+	for kind: Strokes.Kind in Strokes.Kind.values():
+		strokes.add(kind, Vector3.ZERO, Vector3.UP * 0.5, 0.1, Color.WHITE, 1.0, 0.5)
+	strokes.end()
+	return strokes
 
 
 # One place in the shader's table of chance, so every stroke has a shape of its own and keeps it.

@@ -66,4 +66,9 @@ func _run() -> void:
 	_t.check("a line wholly behind the lens leaves the arc drawn", drawn.get_surface_count() == 0
 		and arcs.multimesh.visible_instance_count == 1 and arcs.is_visible_in_tree() and arcs.material_override is ShaderMaterial,
 		"%d surfaces, %d arcs" % [drawn.get_surface_count(), arcs.multimesh.visible_instance_count])
+	# More at once than the batch has room for: it draws what fits.
+	for i in Strokes.ROOM[Strokes.Kind.ARC] + 50:
+		behind.arc(Vector3(-1.0, 0.0, -8.0), Vector3(1.0, 0.0, -8.0), Color.WHITE)
+	await process_frame
+	_t.eq("a crowd of arcs fills its batch and no more", arcs.multimesh.visible_instance_count, Strokes.ROOM[Strokes.Kind.ARC])
 	quit(_t.verdict())

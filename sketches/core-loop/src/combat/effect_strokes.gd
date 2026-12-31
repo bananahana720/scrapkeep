@@ -12,7 +12,8 @@ enum Kind { LINE, ARC, RING, SPARK }
 const PIECES := {Kind.LINE: 1, Kind.ARC: 24, Kind.RING: 48, Kind.SPARK: 1}
 const BRANCHES := {Kind.LINE: 1, Kind.ARC: 4, Kind.RING: 1, Kind.SPARK: 6}
 const FORK_PIECES := 8
-const ROOM := 32
+# How many of a kind one picture can hold. What a crowded fight asks for beyond that is not missed in it.
+const ROOM := {Kind.LINE: 768, Kind.ARC: 192, Kind.RING: 96, Kind.SPARK: 96}
 # The shader places the corners, so the batch cannot know its own bounds.
 const EVERYWHERE := AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0)
 
@@ -57,7 +58,7 @@ func build() -> void:
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.use_colors = true
 		batch.mesh = shape(kind)
-		batch.instance_count = ROOM
+		batch.instance_count = ROOM[kind]
 		batch.visible_instance_count = 0
 		var view := MultiMeshInstance3D.new()
 		view.name = "Strokes%d" % kind
@@ -80,7 +81,7 @@ func add(kind: Kind, from: Vector3, span: Vector3, width: float, color: Color, s
 	var batch := _batches[kind]
 	var at := _counts[kind]
 	if at >= batch.instance_count:
-		_grow(batch)
+		return
 	batch.set_instance_transform(at, Transform3D(span, Vector3(seed_no, width, age), Vector3.ZERO, from))
 	batch.set_instance_color(at, color)
 	_counts[kind] = at + 1
@@ -96,25 +97,3 @@ func clear() -> void:
 	begin()
 	for batch in _batches:
 		batch.visible_instance_count = 0
-
-
-func shown(kind: Kind) -> int:
-	return _batches[kind].visible_instance_count
-
-
-# A batch forgets what it holds when its room changes, so what this frame already wrote goes over by hand.
-static func _grow(batch: MultiMesh) -> void:
-	var held := batch.buffer
-	batch.instance_count *= 2
-	var _sized := held.resize(held.size() * 2)
-	batch.buffer = held
-
-
-static func warm_view() -> Node3D:
-	var strokes: Node3D = new()
-	strokes.build()
-	strokes.begin()
-	for kind: Kind in Kind.values():
-		strokes.add(kind, Vector3.ZERO, Vector3.UP * 0.5, 0.1, Color.WHITE, 1.0, 0.5)
-	strokes.end()
-	return strokes
