@@ -82,6 +82,12 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# The other machines take minutes, and these faults are the stone's alone.
+	if T.plant_active("--plant-stone-stops") or T.plant_active("--plant-stone-asks-nobody"):
+		await _check_great_ball()
+		_game.free()
+		quit(_t.verdict())
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -543,6 +549,8 @@ func _check_great_ball() -> void:
 	for i in 120:
 		await physics_frame
 	await _check_stone("the great ball on its round", round_stone, func() -> Vector3: return round_stone.global_basis * round_stone.now.way)
+	if T.plant_active("--plant-stone-stops") or T.plant_active("--plant-stone-asks-nobody"):
+		return
 	flow.enter_boss(Vector3(0, 0, 20))
 	var bout: GreatBout = _game.ctx.boss.fight.bout
 	for i in 30:
@@ -557,7 +565,7 @@ func _check_stone(name: String, stone: Node3D, way: Callable) -> void:
 			var _r1 := blown.big_hit("great_ball")
 			return true)
 	if T.plant_active("--plant-stone-stops"):
-		var struck: Signal = stone.get("struck")
+		var struck: Signal = stone.get("pushed")
 		var player: PlayerBall = _game.player
 		var _e3 := struck.connect(func(_v: Vector3) -> void: player.set_velocity_now(Vector3.UP * 15.0, "great_ball"))
 	var misses := 0

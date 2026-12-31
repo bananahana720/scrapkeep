@@ -292,6 +292,9 @@ func _kilns() -> void:
 	var near := await _stand(game, foot, pack, SECONDS)
 	var _r10 := t.check("they do come for the ball", near < 22.0, "%.1f m" % near)
 	var _r11 := t.check("the packs of the Kilns stay out of the foot of a bottle, with the ball in it", near > 12.5, "%.1f m" % near)
+	if T.plant_active("--plant-follows"):
+		game.free()
+		return
 	for unit in pack:
 		if is_instance_valid(unit):
 			unit.queue_free()
