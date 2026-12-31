@@ -120,7 +120,7 @@ func _whole_search(lines: Array, ball: Vector2, heading: Vector2) -> Array[Vecto
 
 
 func _waits() -> void:
-	var step := 1.0 / 90.0
+	var step := 1.0 / Engine.physics_ticks_per_second
 	# Called by a tag: whoever does not stand yet is on its way.
 	var d := _due_group("chaser", "a tag")
 	var sent := d.arrivals.size()

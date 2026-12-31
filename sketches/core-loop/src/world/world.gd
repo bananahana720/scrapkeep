@@ -2401,7 +2401,9 @@ func _step_director(delta: float) -> void:
 	view.show_arrivals(arrival_sites(warnings, double_shift))
 	for spawn: Dictionary in arrival_sites(due, double_shift):
 		_land(spawn, ball)
-	if not _landed.is_empty() and not director.still_landing():
+	@warning_ignore("unsafe_method_access")
+	var landing: bool = director.still_landing()
+	if not landing and not _landed.is_empty():
 		_gather_landed(ball)
 	var pressure: float = minf(1.0, director.pressure(alive) + events.pressure_bonus())
 	if absf(pressure - _pressure) >= PRESSURE_STEP:
