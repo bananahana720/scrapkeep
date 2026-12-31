@@ -193,6 +193,8 @@ class BadFight extends Fight:
 			at.x *= 0.25
 		return super(at)
 	func _in_bowl(at: Vector3) -> Vector3:
+		if T.plant_active("--plant-last-run"):
+			return centre + ((at - centre) * Vector3(1, 0, 1)).limit_length(bowl.x - 4.0)
 		return at if T.plant_active("--plant-bowl") else super(at)
 	func valve_turns() -> bool:
 		return lit >= 0 if T.plant_active("--plant-valve") else super()
@@ -298,6 +300,7 @@ func _run() -> void:
 		for left: int in [4, 3, 2, 1]:
 			_calls(left, hz)
 		_ways_out(hz)
+		_last_run(hz)
 		_valve(hz)
 		_coming(hz)
 		_open(hz)
@@ -371,6 +374,31 @@ static func _loose(yard: Yard, what: int) -> Array[Dictionary]:
 				yard._live.clear()
 				return yard.tick()
 	return []
+
+
+# Balls on their way into the lit mouth, straight or at a slant: nothing comes down or up on the last ten metres.
+func _last_run(hz: int) -> void:
+	var yard := Yard.new(3, hz)
+	var into := yard.fight.ways[0].first.z as Vector3
+	var lip := yard.fight.mouth(0) * Vector3(1, 0, 1)
+	var on_it: Array[String] = []
+	var made := 0
+	for off: float in [6.0, 14.0, 22.0, 30.0, 38.0]:
+		for slant: float in [-0.35, 0.0, 0.35]:
+			yard.ball.travel = into.rotated(Vector3.UP, slant) * 24.0
+			yard.ball.at = lip - into.rotated(Vector3.UP, slant) * off + Vector3.UP
+			for what: int in [Phrase.VENT, Phrase.ROOF, Phrase.GATE, Phrase.BOTH]:
+				for mark: Dictionary in _loose(yard, what):
+					made += 1
+					var ring: Telegraph = mark["ring"]
+					for left: float in [1.0, 4.0, 7.0, 9.5]:
+						var at := lip - into * left
+						at.y = ring.center.y
+						if ring.contains(at):
+							on_it.append("call %d, ball %.0f m off, %.0f m before the mouth" % [what, off, left])
+	var _a := t.check("%d Hz: the last ten metres into the lit mouth stay free" % hz, made >= 45 and on_it.is_empty(),
+		"%d marks, %s" % [made, on_it.slice(0, 4)])
+	yard.close()
 
 
 func _ways_out(hz: int) -> void:

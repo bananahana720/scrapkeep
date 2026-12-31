@@ -31,6 +31,8 @@ const WAIT_FOR_LINE := 0.62
 const LONG := 2
 # How far beside the ball's line each half of a gate lands.
 const GATE_M := 11.0
+# No mark's middle lies nearer to a lit mouth than this along the way in, so the last ten metres are always free.
+const LAST_RUN_M := Rig.DANGER + Tuning.RADIUS + 10.0
 const VALVE_TURNS := "caisson_valve"
 const VALVE_SHUTS := "caisson_valve_shut"
 # The air between the ball and the open Warden's picture at which a blow counts. A ball that comes no nearer than BRUSH
@@ -419,7 +421,7 @@ func _mark(warden, ball: Vector3) -> void:
 	var what := phrase.now(_left)
 	var aim := _in_bowl(ball + (travel.limit_length(18.0) * Rig.WARN if travel.length() >= 5.0 else Vector3.ZERO))
 	if what == Phrase.VENT and _left == 4 and lit >= 0:
-		aim = centre + ways[lit].first.z * 24.0
+		aim = _in_bowl(centre + ways[lit].first.z * 24.0)
 	if what == Phrase.GATE:
 		if not rig.falls.is_empty():
 			return
@@ -463,8 +465,18 @@ func _roof(at: Vector3) -> bool:
 	return true
 
 
+# Inside the rim, and never on the last run into a lit mouth: whoever has got that far gets in.
 func _in_bowl(at: Vector3) -> Vector3:
-	return centre + ((at - centre) * Vector3(1, 0, 1)).limit_length(bowl.x - 4.0)
+	var place := centre + ((at - centre) * Vector3(1, 0, 1)).limit_length(bowl.x - 4.0)
+	for i: int in [lit, alternate]:
+		if i < 0:
+			continue
+		var into: Vector3 = (ways[i].first.z * Vector3(1, 0, 1)).normalized()
+		var short := (mouth(i) - place) * Vector3(1, 0, 1)
+		var beside := (short - into * short.dot(into)).length()
+		if beside < LAST_RUN_M:
+			place -= into * maxf(0.0, LAST_RUN_M - short.dot(into))
+	return place
 
 
 # The valve over a lit mouth turns while he calls and until what he called has come down, but not while he lies open.
