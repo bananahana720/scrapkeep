@@ -212,6 +212,10 @@ func setup(ctx_ref) -> void:
 	events.enemy_killed.connect(_on_killed)
 	events.scrap_collected.connect(_on_scrap)
 	events.player_blow.connect(_on_player_hit)
+	@warning_ignore("unsafe_method_access")
+	events.blow_glanced.connect(_on_blow_glanced)
+	@warning_ignore("unsafe_method_access")
+	events.death_averted.connect(_on_death_averted)
 	events.shot_fired.connect(_on_shot)
 	events.stage_entered.connect(func(_stage: int, _retry: bool): _reset())
 	for signal_name in ["stage_content_cleared", "boss_arena_entered"]:
@@ -1134,6 +1138,22 @@ func _on_near_miss(_kind: String, at: Vector3) -> void:
 			var travel: Vector3 = player.planar_velocity()
 			vfx.glyph("near_miss", at + Vector3.UP * 1.8, 0.6, 1.4, 0.35, travel if travel.length() > 0.5 else Vector3.ZERO, "", Color(0, 0, 0, 0), "P2")
 		vfx.glyph("near_miss", at, 1.0, 4.0, 0.3, Vector3.UP, "ring", Color(0, 0, 0, 0), "P2")
+
+
+func _on_blow_glanced(from: Vector3) -> void:
+	if vfx != null and from.is_finite():
+		@warning_ignore("unsafe_method_access")
+		vfx.hit_slide(from - player.shown_position())
+
+
+func _on_death_averted(_hp: float) -> void:
+	squash(0.32, Vector3.UP)
+	if vfx == null:
+		return
+	@warning_ignore("unsafe_method_access")
+	vfx.ball_glyph("death_averted", Vector3.UP * 1.9, 0.8, 1.8, 0.7)
+	@warning_ignore("unsafe_method_access")
+	vfx.ball_glyph("death_averted", Vector3.ZERO, 1.0, 7.0, 0.45, Vector3.UP, "ring")
 
 
 # Draws only what the accepted blow says: its side and whether it was marked.

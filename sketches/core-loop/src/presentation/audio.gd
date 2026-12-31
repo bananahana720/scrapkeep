@@ -1429,6 +1429,8 @@ var _on_keepalive_thread := false
 var _stage_warm_pumps := 0
 var _last_pumped_frames := 0
 var _node_add_ticks := 0
+# The band was told of the fight that goes on.
+var _fought := false
 var _cached_run_parameters := {}
 var _deferred_landmark_approach := -1.0
 
@@ -2373,11 +2375,9 @@ func _stage_theme(stage: int) -> int:
 
 
 func _boss_row() -> Dictionary:
-	var stages = ctx.get("stages") if ctx != null else null
-	var run = ctx.get("run") if ctx != null else null
-	if stages == null or run == null:
+	var world := _world_now()
+	if world == 0:
 		return {}
-	var world: int = stages.world_of(int(run.stage))
 	var flow = ctx.get("flow")
 	return flow.boss_row(world) if flow != null and flow.has_method("boss_row") else Worlds.boss_of(world)
 
@@ -3048,7 +3048,7 @@ var _roomed := {}
 var _room_for := ""
 var _room_until_ms := -1
 var _room_scanned_ms := -100000
-var _cue_context := {"motif": ""}
+var _cue_context := {"motif": "", "world": 0}
 const HORDE_SFX_TICK_CAP := 2
 const HORDE_MOOK_TICK_CAP := 1
 const HORDE_GATED_ENEMY_KINDS := ["enemy_rebounded", "enemy_pinned", "swarm_scattered", "tenacity_gained",
@@ -3756,7 +3756,15 @@ func call_end() -> void:
 func cue_context() -> Dictionary:
 	if _cue_context["motif"] != _motif:
 		_cue_context["motif"] = _motif
+	_cue_context["world"] = _world_now()
 	return _cue_context
+
+
+# 0 without a run.
+func _world_now() -> int:
+	var stages = ctx.get("stages") if ctx != null else null
+	var run = ctx.get("run") if ctx != null else null
+	return int(stages.world_of(int(run.stage))) if stages != null and run != null else 0
 
 
 func _admit_horde_event(kind: String, cap := HORDE_MOOK_TICK_CAP) -> bool:
@@ -4312,6 +4320,8 @@ func _connect_all(events) -> void:
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
 	events.blow_glanced.connect(_on_blow_glanced)
+	@warning_ignore("unsafe_method_access")
+	events.death_averted.connect(_on_death_averted)
 	events.player_died.connect(_on_died)
 	events.enemy_killed.connect(_on_kill)
 	events.pack_offshift.connect(func(_kind: String, at: Vector3):
@@ -5504,6 +5514,11 @@ func _side_play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound := ""
 		play_at(kind, at, db, pitch, bus, sound, priority)
 	else:
 		play(kind, db, pitch, bus, sound, priority)
+
+
+func _on_death_averted(_hp: float) -> void:
+	@warning_ignore("return_value_discarded")
+	play("death_averted")
 
 
 func _on_blow_glanced(from: Vector3) -> void:
@@ -7580,6 +7595,12 @@ func sample_run_parameters() -> Dictionary:
 	elif is_inside_tree():
 		enemies = get_tree().get_nodes_in_group("enemy")
 	var values := {"threat": run_threat(at, forward, enemies, parameter_threat_weights, parameter_threat_range)}
+	var fights := _blows_traded()
+	if not fights:
+		values["threat"] = minf(values["threat"], MixRows.WAITING_THREAT)
+	elif not _fought:
+		engine.parameters_fight_met()
+	_fought = fights
 	values["speed"] = ctx.player.speed_fraction()
 	values["chain"] = chain_fader(int(ctx.player.chain.combo) if ctx.player.get("chain") != null else 0)
 	var map_id: String = ctx.flow.stage_def().get("map", "")
@@ -7616,6 +7637,13 @@ func _armour_reading() -> Dictionary:
 	# A run reads as low on armour only once it has built some to lose.
 	_parameter_armour_built = _parameter_armour_built or armour >= MusicEngine.ARMOUR_STRIP_AT
 	return {"armour": armour} if _parameter_armour_built else {}
+
+
+# Machines that stand or work near the ball are no fight yet, however many (screen_busy.gd says what is one).
+func _blows_traded() -> bool:
+	var game: Object = ctx
+	var busy: Node = game.get("screen_busy")
+	return busy == null or bool(busy.call("fighting"))
 
 
 static func chain_fader(links: int) -> float:

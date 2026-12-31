@@ -10,12 +10,14 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Callouts := preload("res://src/ui/callouts.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
+const AbilityState := preload("res://src/core/ability_state.gd")
 
 # v2 W9, the ear: the running game plays W5's baked cues, resolved from the event, class
 # and roster rows (SOUND-STORY sections 2, 3, 7 and 8; DESIGN-V2 section 11 ruling 3).
 #   - Each class hears its own motif on the gauge release, the HUD's ready swell and a
 #     break-free, from the class row's motif; the band takes the motif, not the class id.
 #   - The Mind quotes the player's own class, once per adaptation.
+#   - Each tool rings at its own pitch when it is back; the ultimate does not ring from the bar.
 #   - Each hold kind sounds its own loop.
 #   - The shop bell rings on a purchase; the reroll is the bench clank.
 #   - Ancients never growl like the Fleet; each faction's pack arrives on its own cue.
@@ -95,6 +97,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _class_cues()
+	_ready_notes()
 	_holds()
 	_station()
 	await process_frame
@@ -146,6 +149,27 @@ func _ready_swell() -> Array:
 	bar.update_slots([AbilitySlots.slot("overdrive_blast", "ab_rivet_special", "key_f", 0.0, 1, 1, "ready")], Color.WHITE, "ring")
 	hud.free()
 	return _last("ability_ready")
+
+
+# Each tool comes back alone: one ring, and no two on the same pitch.
+func _ready_notes() -> void:
+	var hud := FakeHud.new()
+	hud.game = _game
+	var bar := AbilityBar.new()
+	hud.add_child(bar)
+	var pitches := {}
+	var audio: Audio = _audio
+	for tool: String in [AbilityState.WEAPON, AbilityState.SPECIAL, AbilityState.LINE, AbilityState.SMASH, AbilityState.MOVEMENT, AbilityState.ULTIMATE]:
+		audio.clear_sound_gap()
+		var before := audio.cue_log_total
+		for state: String in ["cooling", "ready"]:
+			var entry := AbilitySlots.slot(tool, "ab_rivet_special", "key_f", 0.0, 1, 1, state)
+			entry["slot"] = tool
+			bar.update_slots([entry], Color.WHITE, "ring")
+		for cue: Array in audio.cues_since(before):
+			pitches[snappedf(cue[4], 0.001)] = tool
+	hud.free()
+	_check("each tool rings its own note, the ultimate none", pitches.size() == 5 and not AbilityState.ULTIMATE in pitches.values(), str(pitches))
 
 
 func _holds() -> void:
