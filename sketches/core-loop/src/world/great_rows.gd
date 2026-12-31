@@ -20,6 +20,8 @@ const ROWS := {
 				{"id": "water", "way": "siding_water", "wall_m": 192, "prize": {"rarities": ["rare"]}},
 				{"id": "hoist", "way": "siding_hoist", "wall_m": 252, "draught": {"from_m": 262, "to_m": 382, "wide_m": 18, "push": 14, "speed": 38}},
 			],
+			# Round the top yard and over its middle.
+			"circles": {"long": {"radius_m": -30.0, "on_m": 40.0, "s": 25.0}, "short": {"radius_m": -21.0, "on_m": 0.0, "s": 12.0}},
 			"prize": {"id": "great_ball", "rings": 3, "knocks": 5, "rarities": ["rare"]}},
 		# From the hill road over the pad to the back road, the smallest first.
 		"bells": [

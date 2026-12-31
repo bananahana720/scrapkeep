@@ -3,6 +3,9 @@ extends "res://src/world/great_path.gd"
 # on as before. Which line is taken is settled when the points are reached: a siding, if it is the one that is set and its time
 # is not over by then. Until then every answer about what comes next is for the way it will go as things stand.
 #
+# It may also be kept on a loop: a line that ends where it leaves the round, so that it goes over it again and again, with a
+# shorter one for a single turn. Loops come after the sidings and move nobody's marks either.
+#
 # A place has one mark for good, in metres: on the round from nought to lap_m(), on the sidings from there on, one after the
 # other. So nobody's marks move when the points are set. A spot that the ball does not come by for now is INF seconds away.
 
@@ -52,6 +55,10 @@ var _round := GreatPath.new()
 var _legs: Array[Leg] = []
 var _set := -1
 var _until := -INF
+# The loop it is kept on, -1 for none, and the one it takes instead for one turn if it sets out on it by then.
+var _loop := -1
+var _instead := -1
+var _instead_by := -INF
 
 
 func setup(rows: Array, there_and_back := false) -> void:
@@ -82,8 +89,66 @@ func set_points(which: int, until: float, clock: float) -> void:
 	var _worked_out := _known(clock + SETTLED_S)
 	_set = which
 	_until = until
+	_ask_again(clock)
+
+
+# What it has not all but come to is open again.
+func _ask_again(clock: float) -> void:
 	while _legs[-1].starts_s > clock + SETTLED_S:
 		var _dropped: Variant = _legs.pop_back()
+
+
+# Rows of a closed line from a spot on the round back to it, also while it rolls. Says which it is.
+func add_loop(id: String, rows: Array) -> int:
+	var one := Siding.new()
+	one.id = id
+	one.line = GreatPath.new()
+	one.line.setup(rows)
+	one.from = _round.beside(one.line.points[0])
+	one.to = one.from
+	one.mark = sidings[-1].mark + sidings[-1].line.lap_m() if not sidings.is_empty() else lap_m()
+	sidings.append(one)
+	return sidings.size() - 1
+
+
+# Keeps it on that loop from the next time it comes to it, -1 lets it back on its round.
+func keep_on(loop: int, clock: float) -> void:
+	var _worked_out := _known(clock + SETTLED_S)
+	_loop = loop
+	_instead = -1
+	_ask_again(clock)
+
+
+# Whether it is on a loop now.
+func circling(clock: float) -> bool:
+	var which := _legs[_at(clock)].siding
+	return which >= 0 and sidings[which].to == sidings[which].from
+
+
+# When its next turn on a loop starts, and whether that one goes over `short`.
+func next_turn(clock: float, short: int) -> Dictionary:
+	var i := _at(clock)
+	while _legs[i].starts_s < clock + lap_s() * AHEAD_LAPS:
+		i += 1
+		if i == _legs.size():
+			_go_on()
+		var which := _legs[i].siding
+		if which >= 0 and sidings[which].to == sidings[which].from:
+			return {"in_s": _legs[i].starts_s - clock, "short": which == short}
+	return {"in_s": INF, "short": false}
+
+
+# The next turn goes over that other loop, once. False if it is on none, or has all but set out on its next turn.
+func once_over(loop: int, clock: float) -> bool:
+	if not circling(clock) or _loop < 0:
+		return false
+	var next := _legs[_at(clock)].ends_s
+	if next <= clock + SETTLED_S:
+		return false
+	_instead = loop
+	_instead_by = next
+	_ask_again(clock)
+	return true
 
 
 # Whether the points of that siding lie for it. Those that it has all but come to, or is over, lie the way it goes.
@@ -236,13 +301,14 @@ func forget(clock: float) -> void:
 
 func _go_on() -> void:
 	var last := _legs[-1]
-	if last.siding >= 0:
-		var back := sidings[last.siding].to
-		_legs.append(_leg(-1, back, _stop_after(back), last))
-		return
-	var mark := 0.0 if last.to_m >= lap_m() else last.to_m
-	if _set >= 0 and is_equal_approx(sidings[_set].from, mark) and last.ends_s <= _until:
-		_legs.append(_leg(_set, 0.0, sidings[_set].line.lap_m(), last))
+	var mark := sidings[last.siding].to if last.siding >= 0 else 0.0 if last.to_m >= lap_m() else last.to_m
+	var which := -1
+	if _set >= 0 and last.siding < 0 and is_equal_approx(sidings[_set].from, mark) and last.ends_s <= _until:
+		which = _set
+	elif _loop >= 0 and is_equal_approx(sidings[_loop].from, mark):
+		which = _instead if _instead >= 0 and last.ends_s <= _instead_by else _loop
+	if which >= 0:
+		_legs.append(_leg(which, 0.0, sidings[which].line.lap_m(), last))
 	else:
 		_legs.append(_leg(-1, mark, _stop_after(mark), last))
 

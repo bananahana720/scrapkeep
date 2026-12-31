@@ -172,7 +172,7 @@ func step() -> void:
 		fell_back.emit(was)
 	var on := stone.ways.on(stone.clock)
 	var which: int = on[0]
-	if which < 0 or sidings[which].open:
+	if which < 0 or which >= sidings.size() or sidings[which].open:
 		return
 	if float(on[1]) >= float(sidings[which].row.wall_m) - GreatRound.RADIUS:
 		_open(which)
