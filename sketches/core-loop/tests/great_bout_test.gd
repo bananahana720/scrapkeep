@@ -202,7 +202,7 @@ func _initialize() -> void:
 		went.append(not timed.shut[2])
 		timed.knocked.disconnect(count)
 	timed.queue_free()
-	t.check("an ordinary roll takes it to its mouth on the beat, and not off it", went == [true, false, false] and strong.size() == 2, "%s, pushes %s" % [went, strong])
+	var _timed := t.check("an ordinary roll takes it to its mouth on the beat, and not off it", went == [true, false, false] and strong.size() == 2, "%s, pushes %s" % [went, strong])
 
 	var furthest := 0.0
 	var lay := 0.0
