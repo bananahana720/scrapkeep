@@ -26,6 +26,10 @@ func _frames(count: int) -> void:
 		await process_frame
 
 
+func _round_ball() -> void:
+	_juice._squash = 0.0
+
+
 func _reset_motion() -> void:
 	_cam._kick = Vector3.ZERO
 	_cam._kick_vel = Vector3.ZERO
@@ -33,7 +37,7 @@ func _reset_motion() -> void:
 	_cam._shake = 0.0
 	_cam._bank_kick = 0.0
 	_cam._roll = 0.0
-	_juice._squash = 0.0
+	_round_ball()
 	_juice._squash_velocity = 0.0
 	_juice._last_shot_feel_ms = -10000
 	_juice.reset_stops()
@@ -134,7 +138,7 @@ func _run() -> void:
 	_t.check("unlisted rapid primary weapon squashes the ball by its recoil and leaves the camera and the pad to the ball's own hits",
 		is_zero_approx(first_kick) and first_squash >= Juice.SHOT_MICRO_RECOIL * 0.9 and shot_rumbles == 0,
 		"kick=%.4f squash=%.4f rumbles=%d" % [first_kick, first_squash, shot_rumbles])
-	_juice._squash = 0.0
+	_round_ball()
 	for _i in 6:
 		_game.events.shot_fired.emit("unlisted_rapid_gun", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
 	_t.near("a rapid burst inside the 70ms cooldown squashes the ball only once", _recoil(), 0.0, 0.0001)
