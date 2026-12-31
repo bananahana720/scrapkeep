@@ -46,7 +46,7 @@ export function parse(text) {
 }
 
 const at = (sorted, share) => sorted[Math.max(0, Math.ceil(share * sorted.length) - 1)];
-const mean = (rows, name) => rows.reduce((sum, row) => sum + row[name], 0) / (rows.length || 1);
+const mean = (rows, name) => rows.reduce((all, row) => all + row[name], 0) / (rows.length || 1);
 const cut = (value) => Math.round(value * 10) / 10;
 
 export function sum(rows) {
