@@ -44,6 +44,8 @@ LOOKS = {
     "sable": {"coat": "3f7a78", "trim": "ad8748", "hide": "6b3d22", "boom": "a8623a"},
     "rivet": {"coat": "5f7a45", "trim": "ad8748", "hide": "7d4a29", "boom": "a8623a"},
     "cannon": {"coat": "2d6650", "trim": "a5a398", "hide": "4c3626", "boom": "a3aaa2"},
+    "kest": {"coat": "4f6480", "trim": "ad8748", "hide": "6b3d22", "boom": "a8623a"},
+    "patch": {"coat": "7fa79a", "trim": "ad8748", "hide": "5a3b2a", "boom": "a8623a"},
 }
 
 
