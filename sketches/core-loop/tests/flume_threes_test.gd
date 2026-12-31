@@ -714,7 +714,8 @@ func _lies_open() -> void:
 # The water of the last round comes up at once.
 func _flood() -> void:
 	var before := pump.ears.lasts.size()
-	driver.pressure.change(game.world.activities.pump_loop(driver.pressure.origin))
+	var sites: Object = game.world.activities
+	driver.pressure.change(sites.call("pump_loop", driver.pressure.origin))
 	await _frames(2)
 	var _a := t.eq("the pump: the flood's rise is called like a blow", pump.ears.lasts.slice(before), [Pressure.RISE])
 

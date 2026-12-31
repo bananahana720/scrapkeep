@@ -395,7 +395,8 @@ func step(w, dt: float) -> void:
 			_log(w, _after.pop_front().event)
 	_watch_way(dt, offset, v)
 	_hold_helpers(w, swing.hooked or swing.unproven() or swing.phase == 3 or w.staggered())
-	var lies_open: bool = w.staggered()
+	var boss: Object = w
+	var lies_open: bool = boss.call("staggered")
 	if lies_open and pressure.surge == null:
 		if pressure.warning > 0.0:
 			_cue(w, "hush")
@@ -720,7 +721,8 @@ func on_exit(w) -> void:
 		w.fleet.ctx.root.world.director.keep_out(UNWANTED, false)
 		var events = w.fleet.events()
 		events.line_state_changed.disconnect(_line_state.bind(w))
-		events.shot_fired.disconnect(_shot.bind(w))
+		var bus: GameEvents = events
+		bus.shot_fired.disconnect(_shot.bind(w))
 		if _trace:
 			events.player_hit.disconnect(_record_hit.bind(w))
 

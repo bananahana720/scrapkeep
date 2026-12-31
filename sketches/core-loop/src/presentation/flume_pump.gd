@@ -522,7 +522,7 @@ func pose(w, driver) -> void:
 	_flood.pose(pressure, driver.clock)
 	_boil(pressure, dt)
 	if is_instance_valid(_ball):
-		var ball: Vector3 = _ball.shown_position()
+		var ball: Vector3 = _ball.call("shown_position")
 		_pose_valve(driver, ball, dt)
 	if camera != null:
 		_look_through(camera, dt)
@@ -945,7 +945,8 @@ func cue(event: String, driver) -> void:
 			_play("sluice_gush_roar", global_position + Vector3.UP, 0.8)
 			# The whole floor burns when it is full, wherever the player looks: it is called like every other blow, deeper.
 			if is_instance_valid(Anchor.WorldSound.audio):
-				_flood_call = Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", global_position + Vector3.UP, Pressure.RISE, null, 0.5, -3.0, false, "warden")
+				var audio: Object = Anchor.WorldSound.audio
+				_flood_call = audio.call("attack_warning", "sluice_valve_warning", global_position + Vector3.UP, Pressure.RISE, null, 0.5, -3.0, false, "warden")
 		"ride": _play("sluice_gush_roar", _steam.global_position)
 		"chunk", "win": _play("destructible_timber", _lid.global_position)
 		"offer": _play("warden_gate_clunk", _lid.global_position)

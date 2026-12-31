@@ -3096,8 +3096,10 @@ func _swing_pump(target, delta: float) -> void:
 		_act(mark, target, delta, target)
 		return
 	_look(ball, mark, true, delta)
-	if not pilot.kit.hooked and not target.staggered():
-		var lit: Dictionary = driver.hanging()
+	var pump: Object = driver
+	var boss: Object = target
+	if not pilot.kit.hooked and not boss.call("staggered"):
+		var lit: Dictionary = pump.call("hanging")
 		if not lit.is_empty() and float(lit["age"]) >= _reaction():
 			_look(ball, lit["at"], true, delta)
 			source.hold["fire_held"] = true
