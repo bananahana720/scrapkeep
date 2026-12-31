@@ -28,8 +28,8 @@ const SHARES := {
 	"pit_fight_test": ["seated", "wake", "lid", "blows", "rolls", "lens", "ore", "retry", "fight"],
 	"pit_fight_ramps_test": ["wake", "ramps"],
 	"pit_fight_slams_test": ["wake", "skip0", "skip1", "bar", "misses"],
-	"pit_fight_fast_test": ["wake", "fast"],
-	"pit_fight_sides_test": ["wake", "lifted", "slants", "sides"],
+	"pit_fight_fast_test": ["wake", "fast", "slants"],
+	"pit_fight_sides_test": ["wake", "lifted", "sides"],
 }
 const SPEEDS := [14.0, 24.0, 34.0]
 const LANES := [-5.0, 0.0, 5.0]
@@ -72,8 +72,8 @@ const FALL_LANES := [0.0, 3.0]
 const BLOW_RISES := [0.0, 3.0, 6.0]
 const BLOW_FROM := 11.0
 const BLOW_SECONDS := 2.5
-# A ball on the lid that starts here, metres off the middle and turn, needs 1 to 2 s to get away without fixed frames, longer than
-# with the drum, though the Warden never touches it.
+# A ball on the lid that starts here, metres off the middle and turn, often needs 1 to 2 s to get away without fixed
+# frames, longer than with the drum, though the Warden never touches it. In other runs it is in time (XPASS).
 const KNOWN_SLOW := [3.75, 1]
 # How far off the middle of the lid a ball lies when the cage comes up under it, and how far it must then get away.
 const LID_SPOTS := [0.0, 0.75, 1.5, 2.25, 3.0, 3.75, 4.5]
