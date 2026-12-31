@@ -117,6 +117,13 @@ class View extends Winch:
 	var yard: WeakRef
 	var burst_count := 0
 
+	# What the bare winch made and never hung anywhere.
+	func put_away() -> void:
+		var made: Array[Node] = [_heads, _frame, _core, _hoist, _rack, _bar, _ground, _glance, _lesson, _shutter, valve]
+		for part: Node in made:
+			if is_instance_valid(part) and part.get_parent() == null:
+				part.free()
+
 	func set_up(w: Warden) -> void:
 		position = Vector3(w.home.x, 0.0, w.home.z)
 		add_child(_core)
@@ -332,6 +339,7 @@ class Yard extends RefCounted:
 
 	func close() -> void:
 		warden.fleet.bus.free()
+		view.put_away()
 		view.free()
 		warden.free()
 
@@ -576,6 +584,7 @@ func _valve_still(hz: int) -> void:
 		var valve: Vector3 = done.dam.hanging().get("at", Vector3.ZERO)
 		if freed:
 			var gone := Warden.new()
+			gone.fleet.bus.free()
 			gone.free()
 			done.dam.shot("", valve + ahead, valve - ahead, gone)
 		done.warden.hp = 0.0
