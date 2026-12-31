@@ -56,6 +56,80 @@
     "recipe": "tools/blender/kilns/bottle_kiln.py",
     "note": "A kiln's door bricked up for a firing."
    }
+  },
+  {
+   "id": "kilns_dragon_step",
+   "path": "res://assets/models/kilns/dragon_step.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "A chamber of the great climbing kiln over the cut of its road."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Brick, soot, iron, glaze and embers are paints of one shader; all chambers are one MultiMesh for each."
+  },
+  {
+   "id": "kilns_dragon_step_lod1",
+   "path": "res://assets/models/kilns/dragon_step_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "A chamber of the great climbing kiln over the cut of its road. From 130 m on."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Brick, soot, iron, glaze and embers are paints of one shader; all chambers are one MultiMesh for each."
+  },
+  {
+   "id": "kilns_dragon_mouth",
+   "path": "res://assets/models/kilns/dragon_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its lower end."
+   }
+  },
+  {
+   "id": "kilns_dragon_mouth_lod1",
+   "path": "res://assets/models/kilns/dragon_mouth_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its lower end. From 130 m on."
+   }
+  },
+  {
+   "id": "kilns_dragon_end",
+   "path": "res://assets/models/kilns/dragon_end.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its upper end with five chimneys."
+   }
+  },
+  {
+   "id": "kilns_dragon_end_lod1",
+   "path": "res://assets/models/kilns/dragon_end_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its upper end with five chimneys. From 130 m on."
+   }
   }
  ]
 }

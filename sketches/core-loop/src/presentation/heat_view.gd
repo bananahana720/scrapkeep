@@ -7,6 +7,7 @@ const BallLamp := preload("res://src/presentation/ball_lamp.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FiredClay := preload("res://src/world/fired_clay.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const KilnRoad := preload("res://src/presentation/kiln_road.gd")
 const KilnBodies := preload("res://src/presentation/kiln_bodies.gd")
 
 const GREY := Color(0.42, 0.42, 0.44)
@@ -65,6 +66,8 @@ func show_works(ball_ref, from: HeatWorks) -> void:
 	works.add_child(_on)
 	for r in works.rows:
 		_views.append(_view(r))
+		if r.kind == "draught" and works.land.is_valid():
+			_on.add_child(KilnRoad.over(r, works.land))
 	works.thrown.connect(func(at: Vector3, heat: float, _velocity: Vector3) -> void:
 		_trail_s = TRAIL_S
 		_puff(at, heat))

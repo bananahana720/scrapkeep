@@ -10422,6 +10422,80 @@
    "exception_why": "Two halves, so the upper one can burst, each with its lining, in the six stuffs the kiln is made of."
   },
   {
+   "id": "kilns_dragon_end",
+   "path": "res://assets/models/kilns/dragon_end.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its upper end with five chimneys."
+   }
+  },
+  {
+   "id": "kilns_dragon_end_lod1",
+   "path": "res://assets/models/kilns/dragon_end_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its upper end with five chimneys. From 130 m on."
+   }
+  },
+  {
+   "id": "kilns_dragon_mouth",
+   "path": "res://assets/models/kilns/dragon_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its lower end."
+   }
+  },
+  {
+   "id": "kilns_dragon_mouth_lod1",
+   "path": "res://assets/models/kilns/dragon_mouth_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its lower end. From 130 m on."
+   }
+  },
+  {
+   "id": "kilns_dragon_step",
+   "path": "res://assets/models/kilns/dragon_step.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "A chamber of the great climbing kiln over the cut of its road."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Brick, soot, iron, glaze and embers are paints of one shader; all chambers are one MultiMesh for each."
+  },
+  {
+   "id": "kilns_dragon_step_lod1",
+   "path": "res://assets/models/kilns/dragon_step_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "A chamber of the great climbing kiln over the cut of its road. From 130 m on."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Brick, soot, iron, glaze and embers are paints of one shader; all chambers are one MultiMesh for each."
+  },
+  {
    "id": "kilns_kiln_wicket",
    "path": "res://assets/models/kilns/kiln_wicket.glb",
    "class": "park_large",
@@ -70125,6 +70199,12 @@
   "kilns_bottle_kiln",
   "kilns_bottle_kiln_lod1",
   "kilns_bottle_kiln_lod2",
+  "kilns_dragon_end",
+  "kilns_dragon_end_lod1",
+  "kilns_dragon_mouth",
+  "kilns_dragon_mouth_lod1",
+  "kilns_dragon_step",
+  "kilns_dragon_step_lod1",
   "kilns_kiln_wicket",
   "kite_drone_clips",
   "kloofendal_48d_partly_cloudy_puresky_2k.hdr",

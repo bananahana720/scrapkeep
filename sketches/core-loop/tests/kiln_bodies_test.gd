@@ -1,6 +1,7 @@
 extends SceneTree
 # PLANT --plant-bare-kiln -> [is laid brick with iron, glaze and embers]
 # PLANT --plant-fat-kiln -> [follows the wall the ball touches]
+# PLANT --plant-low-vault -> [the great kiln leaves its road to the ball]
 
 # A bottle kiln is drawn as a built thing, and where the ball meets its wall (presentation/kiln_bodies.gd against
 # HeatWorks.BOTTLE), at every level of detail. Reads meshes only, over in two seconds.
@@ -9,6 +10,16 @@ const T := preload("res://tests/support/t.gd")
 const Works := preload("res://src/world/heat_works.gd")
 const Kilns := preload("res://src/presentation/kiln_bodies.gd")
 
+const Road := preload("res://src/presentation/kiln_road.gd")
+const GraphTool := preload("res://tools/park_graph.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+
+const PARK := "res://src/world/park/park_kilns.json"
+const BAKE := "res://assets/park/park_kilns"
+const LEAST_CHAMBERS := 6
+# What lies on the ground is no thicker. All else is in it or this high over the road.
+const FLUSH_M := 0.1
+const OVERHEAD_M := 5.0
 const SIZE := Vector3(22, 26, 22)
 # docs/DESIGN.md: a solid is at most 0.4 m from its drawing.
 const OFF_M := 0.4
@@ -38,6 +49,7 @@ func _run() -> void:
 		_built(t, views, level)
 		_follows(t, views, level)
 	kiln.queue_free()
+	_road(t)
 	for i in 2:
 		await process_frame
 	quit(t.verdict())
@@ -98,3 +110,38 @@ func _follows(t: T, views: Array[MeshInstance3D], level: int) -> void:
 				seen[Vector2i(int(fposmod(turn, TAU) / TAU * 8.0), int(at.y / 5.2))] = true
 	var _r1 := t.check("level %d follows the wall the ball touches" % level, absf(worst) <= OFF_M and seen.size() >= 40, "%.2f m off at %s, %d of 40 parts" % [worst, where, seen.size()])
 	var _r2 := t.check("level %d leaves the door open" % level, barred == 0, "%d points in it" % barred)
+
+
+# The great kiln stands over its road and in the banks beside it, and a ball rolls the ground it always rolled.
+func _road(t: T) -> void:
+	var heights: PackedFloat32Array = GraphTool.load_bake(BAKE)["ground"]
+	var land := func(x: float, z: float) -> float: return Terrain.grid_height(heights, x, z)
+	var works := Works.new()
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PARK))
+	var rows: Array = park.heat_rows
+	works.setup(null, rows.filter(func(row: Dictionary) -> bool: return row.kind == "draught").map(func(row: Dictionary) -> Dictionary: return Works.on_ground(row, land)))
+	var chambers := 0
+	var wrong := 0
+	var where := Vector3.ZERO
+	for r in works.rows:
+		chambers += Road.seats(r, land).size()
+		var low := 9.0 if T.plant_active("--plant-low-vault") else 0.0
+		for part in Road.body(r, land):
+			var levels: Array[PackedScene] = part[0]
+			for level in levels:
+				var model := level.instantiate()
+				var points := PackedVector3Array()
+				for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+					for s in view.mesh.get_surface_count():
+						points.append_array(view.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX])
+				model.free()
+				for at: Transform3D in part[1]:
+					for p in points:
+						var here := at * p + Vector3.DOWN * low
+						var road := here - at.basis.x * p.x
+						if here.y - land.call(here.x, here.z) > FLUSH_M and here.y - land.call(road.x, road.z) < OVERHEAD_M:
+							wrong += 1
+							where = here
+	works.free()
+	var _r1 := t.check("the great kiln stands over the deep part of its road", chambers >= LEAST_CHAMBERS, "%d chambers" % chambers)
+	var _r2 := t.check("the great kiln leaves its road to the ball", wrong == 0, "%d points in the way, one at %s" % [wrong, where])
