@@ -32,6 +32,7 @@ MODELS = HERE / "assets" / "models" / "camp"
 HALF = 800.0      # half width of the two-metre grid
 FLOOR = 128.0     # half width of what is drawn and rolled on finely
 SOLID = 192       # half width of the ground the ball can touch
+SLIT_M, SLIT_EDGE_M = 2.5, 0.4      # as in tools/park_bake.gd
 SUN = (-4.0, 110.0)
 
 # The canyon floor, clockwise from the closed south end. Everything outside is rock.
@@ -245,6 +246,18 @@ def care(x, z, rolled=1.0, rim=0.25):
     return (out * (1 - 0.9 * under_rock(x, z))).astype(np.float32)
 
 
+def close_slits(ground):
+    """Fills every gap one or two grid points wide and deeper than SLIT_M, in place, as close_slits in
+    tools/park_bake.gd does for a park: a ball of 1 m radius falls into one."""
+    plus = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], bool)
+    deep = ndimage.grey_erosion(ndimage.grey_dilation(ground, footprint=plus), footprint=plus) - ground
+    seen, _ = ndimage.label(deep > SLIT_EDGE_M, np.ones((3, 3)))
+    slit = np.isin(seen, np.setdiff1d(np.unique(seen[deep > SLIT_M]), 0))
+    ground[slit] += deep[slit]
+    print(f"  {slit.sum()} points in slits filled")
+    return ground
+
+
 def joined(a, b):
     """Two pieces of land in one draw."""
     return np.concatenate([a[0], b[0]]), np.concatenate([a[1], b[1]]), np.concatenate([a[2], b[2] + len(a[0])]).astype(np.uint32)
@@ -289,7 +302,7 @@ def main(args):
     OUT.mkdir(parents=True, exist_ok=True)
     c = np.arange(801) * 2.0 - HALF
     x, z = np.meshgrid(c, c)
-    ground = height(x, z)
+    ground = close_slits(height(x, z))
     if "--rim" in args:
         return rim(ground)
     if "--far" in args:

@@ -184,9 +184,11 @@ func can_open() -> bool:
 	return _pausable() and not _screen_holds() and not game.notes_held()
 
 
-# In play, and while a won fight's gates wait for the ball. Never over half a park, while a Continue still puts it together.
+# In play, and while a won fight's gates wait for the ball. Never over half a park, nor while one is drawn for the first
+# time behind a cover.
 func _pausable() -> bool:
-	if InPieces.is_open():
+	var host: Object = game
+	if InPieces.is_open() or host.has_method("enters_covered") and bool(host.call("enters_covered")):
 		return false
 	return game.flow.in_play() or game.flow.has_method("choice_open") and game.flow.choice_open()
 
