@@ -35,6 +35,7 @@ const BESIDE_M := 5.0
 const LEAST_SHARE := 0.1
 # It begins at the ball: no further from its middle than this many of its radii.
 const AT_BALL := 2.0
+const ASTRAY_BEHIND_DEG := 45.0
 const ASTRAY_DEG := 10.0
 const MOST_OF_FALL := 0.5
 const GONE_S := 0.5
@@ -133,8 +134,13 @@ class Watch extends Node:
 			return 0.0
 		var disc := lens.unproject_position(ball)
 		var wide := lens.unproject_position(ball + lens.global_basis.x * Tuning.RADIUS).distance_to(disc)
-		# A small step from the ball to him shows which way he is in the picture, also when he is behind the lens.
-		var way := lens.unproject_position(ball + ball.direction_to(world.warden.global_position) * 0.05) - disc
+		var way := lens.unproject_position(world.warden.global_position) - disc
+		var astray := ASTRAY_DEG
+		if lens.is_position_behind(world.warden.global_position):
+			# Behind the lens there is no place in the picture. The player reads the way as on a map: ahead is up, behind is down.
+			var seen := world.warden.global_position - lens.global_position
+			way = Vector2(seen.dot(lens.global_basis.x), seen.dot(lens.global_basis.z.slide(Vector3.UP).normalized()))
+			astray = ASTRAY_BEHIND_DEG
 		var most := 0.0
 		for i in range(0, lines.size(), 2):
 			for part: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(lines.slice(i, i + 2), frame):
@@ -143,7 +149,7 @@ class Watch extends Node:
 				if to.distance_to(disc) < from.distance_to(disc):
 					from = to
 					to = part[0]
-				if from.distance_to(disc) <= wide * AT_BALL and absf(way.angle_to(to - from)) <= deg_to_rad(ASTRAY_DEG):
+				if from.distance_to(disc) <= wide * AT_BALL and absf(way.angle_to(to - from)) <= deg_to_rad(astray):
 					most = maxf(most, to.distance_to(disc) - wide)
 		return most / picture.size.y
 
@@ -161,6 +167,12 @@ func _run() -> void:
 	var row: Dictionary = landmark.warden
 	spec = row.duplicate(true)
 	spec.merge({"park_landmark": true, "stage": STAGE, "hp": 1400.0, "variant": "choir"})
+	var ring := Ring.new()
+	var lens := ChaseCamera.new()
+	var _ok := t.check("the ring follows the ball after the lens has moved", ring.process_priority > lens.process_priority,
+		"%d and %d" % [ring.process_priority, lens.process_priority])
+	ring.free()
+	lens.free()
 	var rate := Engine.physics_ticks_per_second
 	for hz: int in RIDES:
 		Engine.physics_ticks_per_second = hz

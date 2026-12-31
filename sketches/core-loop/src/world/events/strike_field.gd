@@ -499,6 +499,11 @@ func _hold_on(delta: float, ball: Vector3) -> void:
 		_arc_left = broke_left
 
 
+# Whether the first bolt drawn now is the ball's own, on a Warden it has torn down.
+func holds() -> bool:
+	return _held_s > 0.0 or broke_left > 0.0
+
+
 func _crack(at: Vector3) -> void:
 	_world.ctx.events.world_fact.emit("lightning_mark_landed", at)
 
