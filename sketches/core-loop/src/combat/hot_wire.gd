@@ -35,14 +35,14 @@ func let_go() -> void:
 
 
 func forget(id: int) -> void:
-	_passed.erase(id)
+	var _was := _passed.erase(id)
 
 
 # How deep this pass cuts the machine that stands "off" metres from the line at "at": 0 for no cut.
 func cut(id: int, at: Vector3, off: float, reach: float) -> float:
 	if off > reach:
 		if off > reach + CLEAR_M:
-			_passed.erase(id)
+			var _was := _passed.erase(id)
 		return 0.0
 	if _passed.has(id):
 		return 0.0

@@ -7760,7 +7760,7 @@ func _step_hot_wire(ball: Vector3, anchor: Vector3, hooked: Node3D, enemies: Arr
 						popped_floats += 1
 		if _fights_posture(enemy) or _target_class(enemy) in ["Warden", "boss"]:
 			continue
-		if hooked != null and (enemy == hooked or enemy.is_ancestor_of(hooked)):
+		if hooked != null and (enemy == hooked or hooked.get_parent() == enemy):
 			continue
 		var eid: int = enemy.get_instance_id()
 		var closest := Geometry3D.get_closest_point_to_segment(enemy.global_position, ball, anchor)
