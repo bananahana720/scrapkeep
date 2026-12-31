@@ -209,12 +209,36 @@ function prefetchMissingBlobs(root, specs) {
   }
 }
 
+// quirk: git walks the folders again for every <commit>:<path>, 2 ms each beside thousands of tests. From this many
+// quirk: files of one commit on, one listing of the whole commit names them all in less time.
+const LIST_FROM = 50;
+
+function listedOids(root, specs) {
+  const byRev = Map.groupBy(new Set(specs), (spec) =>
+    spec.slice(0, Math.max(0, spec.indexOf(":"))),
+  );
+  const oids = new Map();
+  for (const [rev, asked] of byRev) {
+    if (!rev || asked.length < LIST_FROM) continue;
+    const listed = gitOptional(["ls-tree", "-r", "-z", "--full-tree", rev], { cwd: root });
+    if (listed === null) continue;
+    const wanted = new Set(asked);
+    for (const row of listed.split("\0")) {
+      const [meta, file] = row.split(/\t(.*)/s);
+      if (wanted.has(`${rev}:${file}`)) oids.set(`${rev}:${file}`, meta.split(" ")[2]);
+    }
+  }
+  return oids;
+}
+
 export function blobs(root, specs) {
   if (!specs.length) return new Map();
-  prefetchMissingBlobs(root, specs);
+  const oids = listedOids(root, specs);
+  const asked = specs.map((spec) => oids.get(spec) ?? spec);
+  prefetchMissingBlobs(root, asked);
   const ran = spawnSync("git", ["cat-file", "--batch"], {
     cwd: root,
-    input: `${specs.join("\n")}\n`,
+    input: `${asked.join("\n")}\n`,
     maxBuffer: 512 * 1024 * 1024,
   });
   if (ran.error || ran.status !== 0) throw new Error("git cat-file failed");
@@ -265,6 +289,33 @@ function filesNaming(root, sketch, names, target = "") {
   // quirk: the search reads the working tree, which is fast; files not yet staged are added by hand.
   const unstaged = gitLines(["diff", "--name-only", "--", `${sketch}/*.gd`], { cwd: root });
   return [...new Set([...(found ?? "").split("\n").filter(Boolean), ...unstaged])];
+}
+
+function classFiles(root, sketch, target) {
+  const rows = gitOptional(
+    [
+      "grep",
+      "-z",
+      "-a",
+      "--no-color",
+      "--no-line-number",
+      "--no-column",
+      "-E",
+      "^class_name[[:space:]]+[A-Za-z0-9_]",
+      ...(target ? [target] : []),
+      "--",
+      `${sketch}/*.gd`,
+      ...(target ? [`:(exclude)${sketch}/addons`] : []),
+    ],
+    { cwd: root },
+  );
+  const classes = new Map();
+  for (const row of (rows ?? "").split("\n").filter(Boolean)) {
+    const [file, text] = row.split("\0");
+    const klass = /^class_name\s+(\w+)/.exec(text)[1];
+    if (!classes.has(klass)) classes.set(klass, target ? file.slice(target.length + 1) : file);
+  }
+  return classes;
 }
 
 // quirk: where the other parent of a merge lacks the name too, only a script that differs from that parent can
@@ -435,29 +486,10 @@ export function stillAsked(
   );
   const texts = new Map(named.map((file) => [file, staged.get(ref(file)) ?? ""]));
   const declaring = new Map([...texts].map(([file, text]) => [file, members(text)]));
-  const classes = new Map();
+  let classes;
+  // quirk: one search for every class_name line; a search per class cost 0.2 s each, also for Node3D and its like.
   const classFile = (klass) => {
-    if (!classes.has(klass)) {
-      const pattern = `^class_name[[:space:]]+${klass}([^A-Za-z0-9_]|$)`;
-      const hit = target
-        ? gitOptional(
-            [
-              "grep",
-              "-l",
-              "-E",
-              pattern,
-              target,
-              "--",
-              `${sketch}/*.gd`,
-              `:(exclude)${sketch}/addons`,
-            ],
-            { cwd: root },
-          )
-        : gitOptional(["grep", "-l", "-E", pattern, "--", `${sketch}/*.gd`], { cwd: root });
-      const first = hit?.split("\n")[0];
-      const prefix = `${target}:`;
-      classes.set(klass, target && first?.startsWith(prefix) ? first.slice(prefix.length) : first);
-    }
+    classes ??= classFiles(root, sketch, target);
     return classes.get(klass);
   };
   const resolve = (refPath, from) =>

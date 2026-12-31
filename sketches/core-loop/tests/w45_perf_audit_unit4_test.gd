@@ -488,9 +488,9 @@ func _check_live_combat_and_vfx() -> void:
 		for m: MeshInstance3D in debris_meshes:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var shadows := debris_meshes.filter(func(m: MeshInstance3D) -> bool:
-		return m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF).size()
+		return m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_t.check("enemy_motion: only the heaviest piece of a wreck casts a shadow",
-		debris_meshes.size() > 1 and shadows <= 1, "%d of %d pieces" % [shadows, debris_meshes.size()])
+		debris_meshes.size() > 1 and shadows == [debris_meshes[0]], "%d of %d pieces" % [shadows.size(), debris_meshes.size()])
 	scatter.free()
 
 	var combat = _game.combat
