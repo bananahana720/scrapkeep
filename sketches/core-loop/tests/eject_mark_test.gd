@@ -70,13 +70,14 @@ func _run() -> void:
 		var probes := 0
 		var mismatches := 0
 		var on_wall := 0
+		var hazard: Hazard = mark
 		for i in 16:
 			var a := TAU * i / 16.0
 			for r in [1.0, 3.3, 3.7, 6.0]:
 				var p: Vector3 = Vector3(land_at.x + cos(a) * r, land_at.y, land_at.z + sin(a) * r)
 				probes += 1
 				# A mark stops where the ground rises like a wall, and so does what it covers.
-				if mark.ground_at(p) > land_at.y + 1.0:
+				if hazard.ground_at(p) > land_at.y + 1.0:
 					on_wall += 1
 					continue
 				if mark.contains(p) != (p.distance_to(land_at) <= Rules.SCOOTER_LANDING):

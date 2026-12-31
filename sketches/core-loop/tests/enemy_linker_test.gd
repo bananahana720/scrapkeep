@@ -75,7 +75,7 @@ func _physics_process(delta: float) -> bool:
 				_check_flank()
 		4:
 			# Its partner walks after the ball, and it has to find its seat behind the partner again.
-			if (_clock > 2.5 and _linker.braced) or _clock > LIMIT:
+			if (_clock > 2.5 and (_linker as Linker).braced) or _clock > LIMIT:
 				_check_turned()
 		5:
 			_check_cut()
