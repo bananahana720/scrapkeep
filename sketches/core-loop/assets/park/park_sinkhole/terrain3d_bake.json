@@ -1,20 +1,20 @@
 {
-  "bake_json_sha256": "71102033b4cd262fd2bd83131b1b8a5c6ebbd35cc3aa786af8b16849475318c4",
+  "bake_json_sha256": "08dd2af2fd0157c367b10635c59cbe3f782d177d76b6cc766b89d02d5825be34",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
     "region_c_0.bin": "778e54b148a561fc9f72b7f6860e0e37869ab6d9e6bdd733b9038ac780acd197",
-    "region_col_0.bin": "e10b4131cfbede5f5b5a6aa76791716284dcb79b0b144dbebb7c2a8b003fe656",
-    "region_col_1.bin": "33c719a0f2b128c4768a3ce3730780b253fe7cb724038198149b7e63c67ef6f3",
-    "region_col_2.bin": "2d486808ae4626eeb0ce4d7bdd96dba892e4f3c9a342cf5cde81b4341591b50b",
-    "region_col_3.bin": "2781205c1a3470eefa052365c5da594e634d7fd6aaaa3569e962b6301001cd51",
-    "region_h_0.bin": "3853a14928c911e1fa46fe92478d0c0a5110487e6fd7e6e537ec77f1cb0c99fc",
-    "region_h_1.bin": "fe906d677840b1a28fe4dbd06531d1d77bc3f325ec3b60ec1fdacf89bc4b31f4",
-    "region_h_2.bin": "1be58ca3996043443f9fd0398804657f0f6eb234e43328da69e2f2b852cfe0bf",
-    "region_h_3.bin": "0fcdab2d042d08bdb7737619332de0a58deb1920e1f852425a2bd20031c11834"
+    "region_col_0.bin": "07e23547c85f0bb02932535690c7d957e9ccb36d5d7c4ff73c0a7aa9e37d139a",
+    "region_col_1.bin": "bb27b9581a2a3482e593a23f2e5b96c03ed892cd44a04a808c5c24bf394705a9",
+    "region_col_2.bin": "2f924aec7599328166a406c0bde727cac13d95d85cc5735756da8acb4a87059c",
+    "region_col_3.bin": "7f376acaaa271406d2afbff850533d6c17433fdc9692208788bcda4c22576d6a",
+    "region_h_0.bin": "5b2945e7f4dc8e700d250c0506876e689074277660c862abf08abe0f6b67f099",
+    "region_h_1.bin": "36ad97f9e4980f0ba8227249ad51e49c688ee408398ec22eaa2bb6279791cb19",
+    "region_h_2.bin": "80a40ba122b86269d10c68e0a69b1761e9971c95040c5d26f79abc12cde8f4e1",
+    "region_h_3.bin": "a045015fd6e77e14660e0440ca8452267fd27abc272b1eefbd65df1aac61945b"
   },
   "map": "park_sinkhole",
-  "park_sha256": "01469510d6a380462b9d9b00d76abc7693be20b446ed24a36c8180c4fef6aeb6",
+  "park_sha256": "2f67d9a885695d60c4ea90b258799925bba9bad4ff052307adad8f4c603109b3",
   "region_size": 1024,
   "regions": [
     {
