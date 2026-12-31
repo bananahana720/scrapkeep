@@ -195,12 +195,12 @@ func _joints(id: String, node: Node) -> void:
 		return
 	var anim := (players[0] as AnimationPlayer).get_animation(AmbientKinds.LOOPS["move"])
 	if id in FLYERS:
-		for side in ["l", "r"]:
+		for side: String in ["l", "r"]:
 			var hand := _swing(anim, "hand_" + side)
-			_t.check("%s hand_%s folds against its arm in move" % [id, side], hand >= HAND_SWING, "%.2f rad" % hand)
+			var _said_1 := _t.check("%s hand_%s folds against its arm in move" % [id, side], hand >= HAND_SWING, "%.2f rad" % hand)
 	if id in PEOPLE:
 		var elbow := maxf(_swing(anim, "fore_l"), _swing(anim, "fore_r"))
-		_t.check("%s bends an elbow in move" % id, elbow >= ELBOW_SWING, "%.2f rad" % elbow)
+		var _said_2 := _t.check("%s bends an elbow in move" % id, elbow >= ELBOW_SWING, "%.2f rad" % elbow)
 	if id == "bighorn_lamb":
 		_hooves(id, node, anim)
 
@@ -219,8 +219,8 @@ func _swing(anim: Animation, bone: String) -> float:
 # Poses the skeleton through the clip and takes the lowest vertex carried by a leg or shin bone.
 func _hooves(id: String, node: Node, anim: Animation) -> void:
 	var skeleton := node.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	for leg in ["fl", "fr", "bl", "br"]:
-		_t.check("%s leg_%s has a shin bone" % [id, leg], skeleton.find_bone("shin_" + leg) >= 0)
+	for leg: String in ["fl", "fr", "bl", "br"]:
+		var _said_3 := _t.check("%s leg_%s has a shin bone" % [id, leg], skeleton.find_bone("shin_" + leg) >= 0)
 	var low := INF
 	for k in 31:
 		for t in anim.get_track_count():
@@ -238,7 +238,7 @@ func _hooves(id: String, node: Node, anim: Animation) -> void:
 			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-			var per := bones.size() / verts.size()
+			var per := floori(float(bones.size()) / verts.size())
 			for v in verts.size():
 				for w in per:
 					if weights[v * per + w] < 0.5:
@@ -249,7 +249,7 @@ func _hooves(id: String, node: Node, anim: Animation) -> void:
 					var bone_name := skeleton.get_bone_name(bone)
 					if bone_name.begins_with("leg_") or bone_name.begins_with("shin_"):
 						low = minf(low, (_posed(skeleton, bone) * mi.skin.get_bind_pose(bind) * verts[v]).y)
-	_t.check("%s hooves stay on the ground in move" % id, low >= HOOF_LOW, "lowest %.3f m" % low)
+	var _said_4 := _t.check("%s hooves stay on the ground in move" % id, low >= HOOF_LOW, "lowest %.3f m" % low)
 
 
 # get_bone_global_pose() stays at its first answer off the tree, so the chain is composed here.
