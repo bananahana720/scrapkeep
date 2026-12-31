@@ -22,11 +22,16 @@ var _group := -1
 var _stop := false
 
 
-func _init(origin: Vector3, cells: Array, hull: Array, found: Dictionary) -> void:
+# `cuts` are what the ground cuts of it, where that is known already.
+func _init(origin: Vector3, cells: Array, hull: Array, found: Dictionary, cuts: Array = []) -> void:
 	_origin = origin
 	_cells = cells
 	_hull = hull
 	_found = found
+	if not cuts.is_empty():
+		_cuts = cuts
+		_hand_out()
+		return
 	_task = WorkerThreadPool.add_task(_find_shadows, true, "rivet full cut")
 
 
@@ -39,9 +44,7 @@ func done(wait: bool) -> bool:
 		_task = -1
 		if _stop:
 			return true
-		var _sized := lit.resize(_cells.size())
-		# Not urgent: urgent work fills every worker, and the engine's own look at what a picture shows would wait for it.
-		_group = WorkerThreadPool.add_group_task(_shade_one, _cells.size(), WORKERS, false, "rivet full cut")
+		_hand_out()
 	if _group >= 0:
 		if not wait and not WorkerThreadPool.is_group_task_completed(_group):
 			return false
@@ -61,6 +64,12 @@ func lit_cells() -> Array:
 # Nobody wants it any more. What is under way ends by itself: ask done() until it is.
 func stop() -> void:
 	_stop = true
+
+
+func _hand_out() -> void:
+	var _sized := lit.resize(_cells.size())
+	# Not urgent: urgent work fills every worker, and the engine's own look at what a picture shows would wait for it.
+	_group = WorkerThreadPool.add_group_task(_shade_one, _cells.size(), WORKERS, false, "rivet full cut")
 
 
 func _find_shadows() -> void:
