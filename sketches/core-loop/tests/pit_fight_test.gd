@@ -22,6 +22,7 @@ const Fight := preload("res://src/combat/pit_fight.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const BallBody := preload("res://src/movement/player_ball.gd")
+const Combat := preload("res://src/combat/combat.gd")
 const FlowRun := preload("res://src/core/flow.gd")
 const Ground := preload("res://src/world/terrain.gd")
 
@@ -32,6 +33,7 @@ const SHARES := {
 	"pit_fight_ramps_test": ["wake", "ramps"],
 	"pit_fight_slams_test": ["wake", "skip0", "skip1", "bar", "misses"],
 	"pit_fight_fast_test": ["wake", "fast", "slants"],
+	"pit_fight_far_test": ["far"],
 	"pit_fight_sides_test": ["wake", "lifted", "sides"],
 }
 const SPEEDS := [14.0, 24.0, 34.0]
@@ -145,6 +147,9 @@ func _initialize() -> void:
 		# Before anything rolls in: a ball within CALL_REACH wakes the Warden for the rest of the run.
 		if _plays("wake"):
 			await _wakes()
+		# In a game of its own: he has to be asleep when it begins.
+		if _plays("far"):
+			await _shot_from_afar()
 		if _plays("lid"):
 			await _lid()
 		if _plays("ramps"):
@@ -445,21 +450,31 @@ func _wakes() -> void:
 		if is_instance_valid(member):
 			member.queue_free()
 	game.ctx.calm = true
-	# A hit from outside CALL_REACH opens the fight without a call. His ore must not stay up for it.
+
+
+# A shot from outside CALL_REACH opens the fight without a call. His ore must not stay up for it.
+func _shot_from_afar() -> void:
+	var ball: BallBody = player
+	var flow: FlowRun = game.flow
+	var terrain: Ground = game.ctx.terrain
 	var fight: Fight = pit
-	fight._called = false
-	ball.reset_to(beside)
+	var guns: Combat = game.ctx.spawner
+	var ore: Ore = fight.ore
+	var from: Vector3 = fight.rig.global_position + fight.rig.bearings[0] * (Fight.CALL_REACH + 12.0)
+	from.y = terrain.height(from.x, from.z) + 1.05
+	ball.reset_to(from)
 	await physics_frame
-	var job_at_72 := fight.job(warden)
+	var asleep := not flow.engaged() and fight.job(warden) == ""
+	guns.strike(warden, "turret", 40.0)
+	var awake := flow.engaged()
 	var loads := 0
 	for i in 8 * Engine.physics_ticks_per_second:
-		ball.reset_to(beside)
+		ball.reset_to(from)
 		await physics_frame
 		loads = maxi(loads, ore.falls.size())
-		if loads > 0:
-			break
-	var _falls := t.check("hit from farther off than he calls, he drops ore and says the job", loads > 0 and job_at_72 == "slam_skip",
-		"%d loads, job %s" % [loads, job_at_72])
+	var _falls := t.check("shot from farther off than he calls, he wakes, says the job and drops ore",
+		asleep and awake and loads > 0 and fight.job(warden) == "slam_skip",
+		"asleep before %s, awake %s, %d loads, job %s" % [asleep, awake, loads, fight.job(warden)])
 
 
 # Low on a skip with the camera behind, its usual place is inside the ramp.
