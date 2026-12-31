@@ -98,15 +98,18 @@ func _placement(map_id: String) -> void:
 
 # Teal is the player's: a painted row carries none of the petrol coat, and an unpainted one keeps its own.
 func _coat() -> void:
-	for paint in ["", "75654f"]:
-		var root: Node3D = load(WorkMachines.KINDS.derrick.model).instantiate()
-		WorkMachines.dress(root, paint)
+	var derrick: PackedScene = load(String(WorkMachines.KINDS.derrick.model))
+	for paint: String in ["", "75654f"]:
+		var machine: Node3D = derrick.instantiate()
+		WorkMachines.dress(machine, paint)
 		var petrol := 0
-		for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-			for c in view.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray:
+		for view: MeshInstance3D in machine.find_children("*", "MeshInstance3D", true, false):
+			var colors: PackedColorArray = view.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			for c in colors:
 				petrol += int(minf(c.g, c.b) > c.r * 1.5)
-		_t.check("a derrick with the coat \"%s\" has %s petrol on it" % [paint, "its own" if paint.is_empty() else "no"], (petrol > 0) == paint.is_empty(), str(petrol))
-		root.free()
+		var own := paint == ""
+		var _ok := _t.check("a derrick with the coat \"%s\" has %s petrol on it" % [paint, "its own" if own else "no"], (petrol > 0) == own, str(petrol))
+		machine.free()
 
 
 const STEP_MAX := {"slew_deg": 2.0, "drop_m": 0.25, "lift_m": 0.1, "run_m": 0.1}

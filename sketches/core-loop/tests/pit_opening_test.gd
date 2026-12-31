@@ -19,6 +19,7 @@ const SceneSet := preload("res://src/world/scene_set.gd")
 const KitDressing := preload("res://src/world/kit_dressing.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const MineTrack := preload("res://src/world/mine_track.gd")
 
 const MAP := "park_pit"
@@ -36,6 +37,10 @@ var t := T.new("pit_opening_test")
 var _grid: PackedFloat32Array
 var _park: Dictionary
 var _start: Vector2
+
+
+func _check(label: String, ok: bool, detail := "") -> void:
+	var _ok := t.check(label, ok, detail)
 
 
 func height(x: float, z: float) -> float:
@@ -59,7 +64,8 @@ func _run() -> void:
 func _points(view: MeshInstance3D, to: Transform3D) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for s in view.mesh.get_surface_count():
-		out.append_array(to * (view.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		var points: PackedVector3Array = view.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+		out.append_array(to * points)
 	return out
 
 
@@ -70,7 +76,7 @@ func _gateway() -> void:
 	var place := SceneSet.new()
 	root.add_child(place)
 	place.setup(rows[0], {"ground": height, "gravity": 20.0})
-	t.check("it stands ahead of the start, near enough to be the first thing seen",
+	_check("it stands ahead of the start, near enough to be the first thing seen",
 		place.position.z - _start.y > 10.0 and place.position.z - _start.y < 60.0, str(place.position))
 	var sunk := 3.0 if T.plant_active("--plant-low-gate") else 0.0
 	var inside := {}
@@ -81,29 +87,32 @@ func _gateway() -> void:
 			if view.visible and absf(p.x - _start.x) < ROAD_HALF_M and p.y - sunk - height(p.x, p.z) < ROAD_HIGH_M:
 				inside[view.name] = int(inside.get(view.name, 0)) + 1
 		if String(view.name).begins_with("post"):
-			t.check("%s reaches into the ground" % view.name, lowest.y < height(lowest.x, lowest.z) - 0.3, "%.1f m over it" % (lowest.y - height(lowest.x, lowest.z)))
-	t.eq("the road under the gateway is free", inside, {})
+			_check("%s reaches into the ground" % view.name, lowest.y < height(lowest.x, lowest.z) - 0.3, "%.1f m over it" % (lowest.y - height(lowest.x, lowest.z)))
+	_check("the road under the gateway is free", inside.is_empty(), str(inside))
 	place.free()
 
 
 func _windrow() -> void:
 	var rows := KitDressing.rows_in(_park).filter(func(r: Dictionary) -> bool: return String(r.model).ends_with("pit_windrow"))
-	t.check("the road has its windrow", rows.size() >= 3, str(rows.size()))
+	_check("the road has its windrow", rows.size() >= 3, str(rows.size()))
 	for row: Dictionary in rows:
 		var at := KitDressing.place(row, self)
 		if T.plant_active("--plant-deep-bank"):
 			at.origin.y += 0.5
-		var model: Node3D = load("res://assets/models/%s.glb" % row.model).instantiate()
+		var scene: PackedScene = load("res://assets/models/%s.glb" % row.model)
+		var model: Node3D = scene.instantiate()
 		var most := -INF
 		for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			for p in _points(view, at * view.transform):
 				most = maxf(most, p.y - height(p.x, p.z))
 		model.free()
-		t.check("%s lies on its bank" % row.id, most > 0.1 and most <= BANK_PROUD_M, "%.2f m above it" % most)
+		_check("%s lies on its bank" % row.id, most > 0.1 and most <= BANK_PROUD_M, "%.2f m above it" % most)
 
 
 func _smashables() -> void:
+	CampSurfaces.clear_errors()
 	var rows := SmashKits.rows(_park.destructible_rows, height, true)
+	_check("every breakable has its finish", CampSurfaces.last_errors().is_empty(), str(CampSurfaces.last_errors()))
 	var pieces := Destructibles.new()
 	root.add_child(pieces)
 	pieces.build(rows, {"cruise": 14.0})
@@ -114,29 +123,32 @@ func _smashables() -> void:
 		light += 1
 		var half := Vector2(row.size.x, row.size.z).length() * 0.5
 		var line := 9.0 if T.plant_active("--plant-on-line") else 0.0
-		t.check("%s stands off the main line" % row.id, absf(row.at.x - line) - half >= LINE_CLEAR_M, "%.1f m" % (absf(row.at.x) - half))
-		t.check("%s stands off the carts' tracks" % row.id, _cart_gap(Vector2(row.at.x, row.at.z)) - half >= CART_CLEAR_M,
+		_check("%s stands off the main line" % row.id, absf(row.at.x - line) - half >= LINE_CLEAR_M, "%.1f m" % (absf(row.at.x) - half))
+		_check("%s stands off the carts' tracks" % row.id, _cart_gap(Vector2(row.at.x, row.at.z)) - half >= CART_CLEAR_M,
 			"%.1f m" % (_cart_gap(Vector2(row.at.x, row.at.z)) - half))
-		t.check("%s has a whole and a broken model" % row.id, row.get("visual") != null and row.get("remains") != null)
+		_check("%s has a whole and a broken model" % row.id, row.get("visual") != null and row.get("remains") != null)
 		var lean := Basis(Vector3.UP, deg_to_rad(row.yaw_deg)) * Basis(Vector3.RIGHT, deg_to_rad(row.get("pitch_deg", 0.0)))
 		var off := 0.0
 		for x: float in [-0.5, 0.5]:
 			for z: float in [-0.5, 0.5]:
 				var foot: Vector3 = row.at + lean * (row.size * Vector3(x, -0.5, z))
 				off = maxf(off, absf(foot.y - height(foot.x, foot.z)))
-		t.check("%s stands on the ground" % row.id, off < SEAT_M, "%.2f m off" % off)
-		t.check("a light ball at %d m/s goes through %s" % [int(ROLL_MPS), row.id], pieces.gives_way(row.id, ROLL_MPS, 1))
-	t.check("there is something to smash near the start", light >= LIGHT_LEAST, "%d things" % light)
+		_check("%s stands on the ground" % row.id, off < SEAT_M, "%.2f m off" % off)
+		_check("a light ball at %d m/s goes through %s" % [int(ROLL_MPS), row.id], pieces.gives_way(row.id, ROLL_MPS, 1))
+	_check("there is something to smash near the start", light >= LIGHT_LEAST, "%d things" % light)
 	pieces.free()
 
 
 func _cart_gap(at: Vector2) -> float:
 	var best := INF
-	for row: Dictionary in _park.fall_rows.filter(func(r: Dictionary) -> bool: return r.kind == "rail_cart"):
+	var falls: Array = _park.fall_rows
+	for row: Dictionary in falls:
+		if row.kind != "rail_cart":
+			continue
 		var bends := PackedVector2Array()
 		for key: String in ["via", "switch"]:
 			if row.has(key):
-				bends.append(Vector2(row[key][0], row[key][1]))
+				var _more := bends.append(Vector2(row[key][0], row[key][1]))
 		var yaw := deg_to_rad(row.yaw_deg)
 		for along in int(row.roll_m):
 			best = minf(best, MineTrack.way(Vector2(row.at[0], row.at[1]), bends, Vector2(sin(yaw), cos(yaw)), along).distance_to(at))

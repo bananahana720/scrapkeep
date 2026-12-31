@@ -183,7 +183,8 @@ func _check_destructibles(map_id: String, park: Dictionary, want_count: int, min
 	var rows: Array = SmashKits.rows(park.get("destructible_rows", []), func(_x: float, _z: float) -> float: return 0.0, false)
 	t.eq("%s has %d destructible_rows" % [map_id, want_count], rows.size(), want_count)
 	var taken := {}
-	var shortcuts: int = park.destructible_rows.filter(func(row: Dictionary) -> bool: return bool(row.get("shortcut", false))).size()
+	var laid: Array = park.destructible_rows
+	var shortcuts := laid.filter(func(row: Dictionary) -> bool: return bool(row.get("shortcut", false))).size()
 	for row: Dictionary in rows:
 		var why := Destructibles.validate_row(row, taken)
 		t.eq("%s destructible %s passes Destructibles.validate_row" % [map_id, row.get("id", "")], why, "")
