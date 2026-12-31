@@ -8,6 +8,7 @@ const RAM := "ram"
 const SHOT := "shot"
 # Less than this is no habit yet. A light machine has about 40.
 const LEAST := 400.0
+const ANSWERED := "answered"
 
 
 static func note(extra: Dictionary, way: String, dealt: float) -> void:
@@ -24,6 +25,20 @@ static func most(extra: Dictionary) -> String:
 	if sums[RAM] + sums[SHOT] < LEAST:
 		return ""
 	return RAM if sums[RAM] >= sums[SHOT] else SHOT
+
+
+# The habit a park answers. It is settled once, so that whoever continues a run meets the same machine again.
+static func answered(extra: Dictionary, stage: int) -> String:
+	var got: Variant = extra.get(ANSWERED)
+	if got is Dictionary:
+		var kept: Dictionary = got
+		var settled: Variant = kept.get("way")
+		if kept.get("stage") == stage and settled is String and settled in [RAM, SHOT]:
+			return settled
+	var way := most(extra)
+	if way != "":
+		extra[ANSWERED] = {"stage": stage, "way": way}
+	return way
 
 
 # A damaged save counts as a young run.

@@ -1942,7 +1942,7 @@ func resolve(enemy: Node3D, kind: String, force: float, part := "", dunk := 0.0,
 	var guard := guard_of(enemy) if not _guards.is_empty() else null
 	if guard != null and guard.blocks(kind):
 		return {"punch": punch, "plating": guard.DISH_PLATING, "full": false, "dealt": 0.0, "part": part, "shred": false,
-			"guarded": true}
+			"guarded": true, "futile": true}
 	var reported: float = eb.plating_for(kind, part) if eb != null else (enemy.plating_for(kind, part) if enemy.has_method("plating_for") else 0.0)
 	var plating := maxf(0.0, reported - (shred_of(enemy) if not _shred.is_empty() else 0.0))
 	var full := punch >= plating
