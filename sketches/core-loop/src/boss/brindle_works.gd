@@ -74,6 +74,8 @@ const CLANG_PITCH := 0.42
 const CLANG_NEAR := 18.0
 const CLANG_CARRY_DB := 12.0
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
+# Short enough that it is over before a second one: he runs once for one horn and twice for two.
+const HORN := "works_horn"
 var loads: Array[Load] = []
 var dull_hits := 0
 var _dull
@@ -735,10 +737,6 @@ static func flight(arena, origin: Vector3, to: Vector3, f: float) -> Vector3:
 	var height := lerpf(origin.y, to.y, f * f) + 0.28 * arc
 	at.y = lerpf(height, maxf(arena.ground(at) + 0.7, height), smoothstep(0.0, 0.28, f))
 	return at
-
-
-# Short enough that it is over before a second one: he runs once for one horn and twice for two.
-const HORN := "works_horn"
 
 
 func horn(at: Vector3, wait := 0.0) -> void:
