@@ -1689,7 +1689,8 @@ func _over_a_wall(spot: Vector2, ball: Vector2) -> bool:
 func _park_safe(spot: Vector2, ball: Vector2) -> bool:
 	if in_breather(spot) or _over_sky(spot) or on_free_side(spot):
 		return false
-	return not _corridors.on_a_line(spot) and not _over_a_wall(spot, ball)
+	var on_a_line: bool = _corridors.call("on_a_line", spot)
+	return not on_a_line and not _over_a_wall(spot, ball)
 
 
 func scale(key: String) -> float:

@@ -419,8 +419,7 @@ func _square_lines() -> void:
 			for x in range(from.x, to.x + 1):
 				for y in range(from.y, to.y + 1):
 					var ends: PackedVector2Array = _line_squares.get(Vector2i(x, y), PackedVector2Array())
-					ends.append(a)
-					ends.append(b)
+					ends.append_array(PackedVector2Array([a, b]))
 					_line_squares[Vector2i(x, y)] = ends
 
 

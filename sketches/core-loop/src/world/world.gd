@@ -2468,7 +2468,7 @@ func _land(spawn: Dictionary, ball: Vector3) -> void:
 func _gather_landed(ball: Vector3) -> void:
 	for pack_id in _landed:
 		var stood: Array = _landed[pack_id]
-		var pack := stood.filter(func(enemy: Variant) -> bool: return is_instance_valid(enemy) and (enemy as Node).is_inside_tree())
+		var pack := stood.filter(is_instance_valid)
 		if pack.is_empty():
 			continue
 		var middle := Vector2.ZERO
