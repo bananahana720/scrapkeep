@@ -2,7 +2,7 @@ extends SceneTree
 # smoke: fixed-fps=90 timeout=300s
 
 # The Dam's rake drops its scrap and the ball dashes under it, in the real game at 60, 90 and 120 Hz. The engine is broken, the ball
-# waits 12.5 m from the landing place, comes to 8 m, the machine on the magnet is killed, and the ball dashes at once or a little later:
+# is held 12.5 m from the landing place, the machine on the magnet is killed, and the ball dashes at once or a little later:
 #   it loses no hit points, is not pushed into the ground and is not slowed;
 #   the load is never inside it for more than the tick in which they meet, and in at least one dash they do meet.
 # Planted fault, which must fail: "plant_hurt" lets the landing cost hit points.
@@ -17,9 +17,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 const ENGINE := "activity_camp_domes_camp"
 const OFF_M := 12.5
-# The load is on the ground a quarter of a second after it is let go, so the dash that meets it starts closer.
-const DASH_FROM_M := 8.0
-const DELAYS_S: Array[float] = [0.0, 0.05, 0.12]
+const DELAYS_S: Array[float] = [0.0, 0.5, 0.65]
 const WATCH_S := 2.5
 const SLOWED_MPS := 3.0
 
@@ -71,9 +69,9 @@ func _gap(rake: CanalRake, ball: Vector3) -> float:
 	return off.distance_to(off.clamp(CanalRake.LOAD_M * -0.5, CanalRake.LOAD_M * 0.5))
 
 
-func _stand_off(rake: CanalRake, off_m: float) -> void:
+func _stand_off(rake: CanalRake) -> void:
 	var land := rake.load_point()
-	var z := land.z - off_m
+	var z := land.z - OFF_M
 	var camera: Object = _game.camera
 	camera.call(&"snap", Vector3.BACK)
 	var player: PlayerBall = _game.player
@@ -86,16 +84,19 @@ func _dash_under(hz: int, delay: float) -> Dictionary:
 	var pieces: Destructibles = _game.ctx.destructibles
 	var player: PlayerBall = _game.player
 	var source: Object = player.source
-	_stand_off(rake, OFF_M)
+	_stand_off(rake)
 	await _ticks(hz)
 	var _hit1 := pieces.hit_piece(ENGINE, "damage", INF, pieces.bounds_of(ENGINE).get_center(), Vector3.DOWN, 0.0)
-	await _ticks(hz * 4)
-	_stand_off(rake, DASH_FROM_M)
+	# The floor falls towards the rake, and a ball that rolled on would have the load let go too soon.
+	for i in range(0, hz * 4, 10):
+		_stand_off(rake)
+		await _ticks(10)
+	_stand_off(rake)
 	await _ticks(2)
 	_dashes = 0
 	_landed = 0
 	_hits = []
-	var out := {"fell": false, "met": false, "inside": 0, "lowest": INF, "slowed": 0.0, "hp": _game.run.hp}
+	var out := {"fell": false, "met": false, "inside": 0, "lowest": INF, "slowed": 0.0, "hp": _game.run.hp, "held": rake.phase == CanalRake.HOLDING}
 	rake.machine().body().call(&"take_damage", 99999.0)
 	var speed := 0.0
 	var gap := INF
@@ -157,7 +158,7 @@ func _run() -> void:
 			var ride := await _dash_under(hz, delay)
 			var what := "%d Hz, dash after %.2f s: " % [hz, delay]
 			met += 1 if ride.met else 0
-			var _c1 := _t.check(what + "the load falls and the ball dashes", ride.fell and _landed == 1 and _dashes > 0, "%s, %d dashes" % [ride, _dashes])
+			var _c1 := _t.check(what + "held until then, the load falls and the ball dashes", ride.held and ride.fell and _landed == 1 and _dashes > 0, "%s, %d dashes" % [ride, _dashes])
 			var _c2 := _t.check(what + "no harm", ride.hp <= 0.0 and _hits.is_empty(), "%.1f %s" % [ride.hp, _hits])
 			var _c3 := _t.check(what + "not pushed into the ground", ride.lowest > Tuning.RADIUS * 0.8, "%.2f m" % ride.lowest)
 			var _c4 := _t.check(what + "not slowed", ride.slowed < SLOWED_MPS, "%.1f m/s" % ride.slowed)

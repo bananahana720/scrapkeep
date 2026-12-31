@@ -42,6 +42,24 @@ func _fresh() -> Rescue.Cage:
 	return rescue.call(&"cage", "rivet")
 
 
+# The keeper's own scarf, which hangs on every other cage, is orange wool in its vertex colours, with no mint.
+func _keepers(scarf: Node3D) -> void:
+	var mint := 0
+	var orange := 0
+	for view: MeshInstance3D in scarf.find_children("*", "MeshInstance3D", true, false):
+		for s in view.mesh.get_surface_count():
+			var material := view.get_active_material(s) as BaseMaterial3D
+			var _c1 := _t.check("the keeper's scarf draws its vertex colours", material != null and material.vertex_color_use_as_albedo)
+			var colours: PackedColorArray = view.mesh.surface_get_arrays(s)[Mesh.ARRAY_COLOR]
+			for c in colours:
+				var srgb := c.linear_to_srgb()
+				var hue := srgb.h * 360.0
+				mint += 1 if hue > 120.0 and hue < 200.0 and srgb.s > 0.2 else 0
+				orange += 1 if hue >= 10.0 and hue <= 40.0 and srgb.s > 0.4 else 0
+	var _c2 := _t.check("no mint in it", mint == 0, "%d mint vertices" % mint)
+	var _c3 := _t.check("it is orange wool", orange > 0, "%d orange vertices" % orange)
+
+
 func _run() -> void:
 	if T.plant_active("plant_bare"):
 		HungScarf.reset_for_tests()
@@ -60,6 +78,7 @@ func _run() -> void:
 	HungScarf.worn = {}
 	var cage := await _fresh()
 	var _c1 := _t.check("a pilot without a cloth of its own leaves the keeper's", _scarf(cage) != null and not _scarf(cage) is HungScarf)
+	_keepers(_scarf(cage))
 	HungScarf.reset_for_tests()
 	cage = await _fresh()
 	var scarf := _scarf(cage)

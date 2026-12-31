@@ -20,6 +20,7 @@ func _initialize() -> void:
 	marks.remove_at(marks.size() / 2)
 	_t.check("a missing piece would show", not _covered(marks, GroundTraces.way(track["points"])))
 
+	_dam_chalk_checks()
 	_far_lines_checks(track)
 
 	marks = _marks([{"id": "slide", "kind": "skid", "at": [20, 60], "yaw_deg": 90}])
@@ -206,6 +207,21 @@ func _far_lines_checks(track: Dictionary) -> void:
 	_t.check("it comes without a step", most < 0.03)
 	_t.check("the light lies on the edge away from the sun", lines.all(func(one: Decal) -> bool:
 		return ("_left_" in one.texture_albedo.resource_path) == (one.basis.x.x > 0.0)))
+
+
+# The Dam's chalk leads from the foot of the crane's engine to the mouth of the slot, and no step of it is longer than a ball can see.
+func _dam_chalk_checks() -> void:
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_dam.json"))
+	var rows: Array = park["trace_rows"]
+	var chalk := rows.filter(func(row: Dictionary) -> bool: return row["kind"] == "chalk")
+	var _c1 := _t.eq("the Dam has its chalk line", chalk.size(), 1)
+	if chalk.is_empty():
+		return
+	var line: Array = (chalk[0] as Dictionary)["points"]
+	var from: Array = line[0]
+	var to: Array = line[-1]
+	var _c2 := _t.check("it starts by the engine", Vector2(float(from[0]) - 114.0, float(from[1]) + 262.0).length() < 25.0, str(from))
+	var _c3 := _t.check("and ends at the slot's mouth", Vector2(float(to[0]) - 36.0, float(to[1]) + 275.0).length() < 10.0, str(to))
 
 
 # Every half metre of the line, the ground there lies well inside one of the boxes.
