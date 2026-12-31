@@ -1716,6 +1716,11 @@ func _pump_stall_cushion() -> void:
 		_skips_seen = _music_pb.get_skips()
 
 
+# The band plays on players of its own. The ring then holds only the hum of a landmark, if one is near.
+func band_on_players() -> bool:
+	return _ace_native_active() and engine.band_muted
+
+
 func _ace_native_active() -> bool:
 	return _device_live() and ace != null and ace.native_mode
 
@@ -4354,6 +4359,7 @@ func _connect_all(events) -> void:
 		_play_site_flip("cage:" + quest))
 	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Array: return ctx.run.parts.duplicate() if ctx.get("run") != null else [])
 	_listen_optional(events, "hunt_closed", func(_pair_id: String): play("hunt_closed"))
+	var _cashed: Variant = _listen_optional(events, "overflow_cashed", _on_overflow_cashed)
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
 	events.blow_glanced.connect(_on_blow_glanced)
@@ -7448,6 +7454,10 @@ func _tend_kettle() -> void:
 func _on_active_fired(active_id: String, _at: Vector3, _count: int) -> void:
 	var sound := "active_" + active_id
 	play("active_fired", 0.0, 1.0, "SFX", sound if SfxBank.has_recipe(sound) else "")
+
+
+func _on_overflow_cashed(_active_id: String, pieces: int) -> void:
+	var _voice: Variant = play("overflow_cashed", 0.0, 1.0, "SFX", "overflow_cash_%d" % clampi(pieces, 1, 4))
 
 
 func _on_active_heat(active_id: String, _at: Vector3, fraction: float) -> void:
