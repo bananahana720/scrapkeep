@@ -1,4 +1,10 @@
 [
   "res://assets/models/world_two/pit_barricade.glb",
-  "res://assets/models/world_two/pit_barricade_broken.glb"
+  "res://assets/models/world_two/pit_barricade_broken.glb",
+  "res://assets/models/world_two/pit_log_rick.glb",
+  "res://assets/models/world_two/pit_log_rick_broken.glb",
+  "res://assets/models/world_two/pit_ore_cart.glb",
+  "res://assets/models/world_two/pit_ore_cart_broken.glb",
+  "res://assets/models/world_two/pit_pump_housing.glb",
+  "res://assets/models/world_two/pit_pump_housing_broken.glb"
 ]

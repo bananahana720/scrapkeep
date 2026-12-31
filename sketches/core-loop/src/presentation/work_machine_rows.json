@@ -1,6 +1,6 @@
 {
  "schema": "scrapkeep-work-machines/1",
- "note": "Looping workers per park map (work_machines.gd, BACKLOG W1-93): kind, ground point [x, z], yaw of the working side (Godot yaw, degrees) and a phase offset in seconds. tests/work_machines_test.gd judges every row; tools/work_machines_scan.gd finds spots that pass.",
+ "note": "Looping workers per park map (work_machines.gd, BACKLOG W1-93): kind, ground point [x, z], yaw of the working side (Godot yaw, degrees) a phase offset in seconds and, where the machine is not petrol, the paint of its coat. tests/work_machines_test.gd judges every row; tools/work_machines_scan.gd finds spots that pass.",
  "maps": {
   "park_dam": [
    {
@@ -48,6 +48,24 @@
     ],
     "yaw_deg": -135.0,
     "phase_s": 3.0
+   }
+  ],
+  "park_pit": [
+   {
+    "id": "bench_derrick",
+    "kind": "derrick",
+    "at": [-80.0, -360.0],
+    "yaw_deg": -90.0,
+    "phase_s": 5.0,
+    "paint": "75654f"
+   },
+   {
+    "id": "spoil_conveyor",
+    "kind": "conveyor",
+    "at": [-42.0, -325.0],
+    "yaw_deg": 0.0,
+    "phase_s": 9.0,
+    "paint": "75654f"
    }
   ]
  }

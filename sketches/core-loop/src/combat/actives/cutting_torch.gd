@@ -177,6 +177,31 @@ func _update_nozzle_view(from: Vector3) -> void:
 			_nozzle_view.look_at(pos + heading, Vector3.UP)
 
 
+static func _flame_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = FLAME
+	mat.render_priority = 1
+	mat.set_shader_parameter(&"tint", COLOR)
+	return mat
+
+
+# One card with all that the flame's corners carry, so its shader is ready before the first cut.
+static func warm_view() -> Node3D:
+	var mesh := ImmediateMesh.new()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for corner: Vector2 in CARD:
+		mesh.surface_set_normal(Vector3.FORWARD)
+		mesh.surface_set_uv(corner)
+		mesh.surface_set_color(Color(0.0, 1.0, corner.x))
+		mesh.surface_add_vertex(Vector3.FORWARD * corner.x)
+	mesh.surface_end()
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	view.material_override = _flame_material()
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
+
+
 func _ensure_beam_view() -> void:
 	if _beam_mesh != null and is_instance_valid(_beam_view):
 		return
@@ -187,11 +212,7 @@ func _ensure_beam_view() -> void:
 	_beam_view.name = "CuttingTorchBeams"
 	_beam_view.mesh = _beam_mesh
 	_beam_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := ShaderMaterial.new()
-	mat.shader = FLAME
-	mat.render_priority = 1
-	mat.set_shader_parameter(&"tint", COLOR)
-	_beam_view.material_override = mat
+	_beam_view.material_override = _flame_material()
 	_beam_view.top_level = true
 	combat.add_child(_beam_view)
 

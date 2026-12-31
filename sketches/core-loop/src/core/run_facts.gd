@@ -73,6 +73,7 @@ const NAMES := {
 	"name_slips": "count",
 	"packed": "count",
 	"evening": "count",
+	"trail": "count",
 	"not_yet": "list",
 	"all_home": "yes or no, lasting",
 }

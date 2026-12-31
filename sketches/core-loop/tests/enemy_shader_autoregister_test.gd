@@ -30,7 +30,7 @@ func _run() -> void:
 
 	# 1. Chaser auto-discovers ChaserBody (surface override) + ChaserFin & ChaserClaws (mesh surface material)
 	#    without manual register_shader_instance() calls, while leaving Paws (MultiMeshInstance3D) outside body flash.
-	# The pack rat and the owl still stand behind the "machines off" switch. This is their test.
+	# The pack rat, the owl and the old jaw still stand behind the "machines off" switch. This is their test.
 	MachineBody.enabled = false
 	var chaser := game.combat.spawn_enemy("chaser", at) as Enemy
 	MachineBody.enabled = true
@@ -61,7 +61,9 @@ func _run() -> void:
 	chaser.free()
 
 	# 2. PitJaw auto-discovers Anvil (MeshInstance3D with material_override = jaw_iron) and preserves rest glow.
+	MachineBody.enabled = false
 	var jaw := game.combat.spawn_enemy("pit_jaw", at + Vector3(4.0, 0.0, 0.0)) as Enemy
+	MachineBody.enabled = true
 	jaw.set_hitstop_frozen(true)
 	jaw.set_lod_tier(Enemy.LodTier.NEAR)
 	var anvil := jaw.find_child("Anvil", true, false) as MeshInstance3D

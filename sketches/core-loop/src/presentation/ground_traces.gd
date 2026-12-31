@@ -88,6 +88,7 @@ const COLOURS := {
 }
 
 
+
 static func hook(terrain) -> void:
 	terrain.stage_built.connect(_on_stage_built.bind(weakref(terrain)))
 	# The first park can stand behind the title before anybody listens.
@@ -229,6 +230,15 @@ static func _holds(trough: Trough, points: Array) -> bool:
 	return not points.is_empty() and [points[0], points[-1]].all(func(pair: Array) -> bool:
 		var at := trough.line.locate(Vector3(pair[0], 0.0, pair[1]))
 		return at.x > 0.0 and at.x < trough.line.total and absf(at.y) < trough.inside_half(at.x))
+
+
+# What a line of `points` lies on in this park: `floor` gives its point at x, z and lift, `surface` its name there.
+static func bed_of(points: Array, park: Dictionary, ground: Callable, surface: Callable) -> Dictionary:
+	var chutes: Array = park.get("chute_rows", [])
+	var inside := chutes.map(FlumeChute.trough_of).filter(_holds.bind(points))
+	if inside.is_empty():
+		return {"floor": ground, "surface": surface}
+	return {"floor": _in_trough.bind(inside[0]), "surface": func(_at: Vector3) -> String: return PLANKS}
 
 
 # The trough's floor or wall over x, z.
@@ -390,6 +400,44 @@ static func _lay(root: Node3D, tile: Dictionary, ground: Callable, surface: Call
 		size = Vector2(CHALK_LINE_WIDE_M, back.distance_to(front))
 	# Halfway between the chord and the ground under it, so a hump or a dip stays inside the box.
 	return _project(root, kind, tile["tile"], world, Transform3D(Basis(up.cross(along), up, along), (centre + (back + front) * 0.5) * 0.5), size)
+
+
+# The player's own track, `aside` metres beside the line through `points` and in one glowing colour. Tile by tile from its
+# start, null where the ground takes no mark.
+static func own_track(root: Node3D, points: Array, aside: float, ink: Color, ground: Callable, surface: Callable, world: int) -> Array[Decal]:
+	var out: Array[Decal] = []
+	var line := way(points)
+	var count := maxi(2, roundi(line.get_baked_length() / TILE_M))
+	var glows: Dictionary[String, Texture2D] = {}
+	# The marks for hard ground are too dark to glow.
+	var pale := func(at: Vector3) -> String: return "sand" if GROUNDS.has(surface.call(at)) else ""
+	for k in count:
+		var from := line.sample_baked(line.get_baked_length() * k / count)
+		var to := line.sample_baked(line.get_baked_length() * (k + 1) / count)
+		var over := (to - from).normalized().orthogonal() * aside
+		var mark := _lay(root, {"tile": RUNS[k % 2], "from": from + over, "to": to + over}, ground, pale, world)
+		if mark != null:
+			mark.modulate = ink
+			mark.albedo_mix = 1.0
+			mark.texture_emission = _glow_of(mark.texture_albedo, glows)
+		out.append(mark)
+	return out
+
+
+# A glow does not heed how thin its picture is at a place, so the thin places are made dark.
+static func _glow_of(picture: Texture2D, glows: Dictionary[String, Texture2D]) -> Texture2D:
+	if not glows.has(picture.resource_path):
+		var drawn := picture.get_image()
+		if drawn == null or drawn.is_empty():
+			return null
+		if drawn.is_compressed() and drawn.decompress() != OK:
+			return null
+		drawn.clear_mipmaps()
+		drawn.convert(Image.FORMAT_RGBA8)
+		drawn.premultiply_alpha()
+		var _made := drawn.generate_mipmaps()
+		glows[picture.resource_path] = ImageTexture.create_from_image(drawn)
+	return glows[picture.resource_path]
 
 
 # One mark for a wall that comes only while the game runs (stone_marks.gd). Whoever asks for it places it.

@@ -20,10 +20,14 @@ const NOTE_OPEN := "Pick a crew to send to the grate. Four at a time; the box do
 
 signal kind_chosen(kind: String)
 signal clear_chosen
+signal feel_toggled
+signal pilot_cycled
 signal closed
 
 var clear_button: Button
 var back_button: Button
+var feel_button: Button
+var pilot_button: Button
 
 var _count: Label
 var _live: YardPips
@@ -73,6 +77,17 @@ func _init() -> void:
 	var lines := _most_note_lines()
 	_note.custom_minimum_size = Vector2(NOTE_W, lines * UiFonts.bold().get_height(NOTE_FONT) + (lines - 1) * _note.get_theme_constant("line_spacing"))
 	add_child(_note)
+	var bench_row := HBoxContainer.new()
+	bench_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	bench_row.add_theme_constant_override("separation", 12)
+	bench_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bench_row)
+	feel_button = ChoiceButton.new("feel", "", "New hardware rig")
+	var _feel := feel_button.pressed.connect(func() -> void: feel_toggled.emit())
+	bench_row.add_child(feel_button)
+	pilot_button = ChoiceButton.new("pilot", "", "Pilot Sable")
+	var _pilot := pilot_button.pressed.connect(func() -> void: pilot_cycled.emit())
+	bench_row.add_child(pilot_button)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 12)
@@ -85,6 +100,13 @@ func _init() -> void:
 	back_button.pressed.connect(func(): closed.emit())
 	buttons.add_child(back_button)
 	refresh([], 0)
+
+
+func set_bench_state(is_new: bool, pilot_name: String) -> void:
+	if feel_button != null:
+		feel_button.text = "New hardware rig" if is_new else "Old baseline rig"
+	if pilot_button != null:
+		pilot_button.text = "Pilot %s" % (pilot_name if pilot_name != "" else "Sable")
 
 
 static func met_kinds(saved) -> Array:

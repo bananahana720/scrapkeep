@@ -230,6 +230,9 @@ class Line extends RefCounted:
 		var t := tangent(d)
 		return Vector3(-t.z, 0.0, t.x).normalized()
 
+	func start_over() -> void:
+		_near = 0
+
 	# x: metres along, y: metres to the right of the floor line, z: metres above it.
 	func locate(p: Vector3) -> Vector3:
 		var out := _locate(p, range(maxi(_near - NEAR_SEGMENTS, 0), mini(_near + NEAR_SEGMENTS, points.size() - 1)))
@@ -396,6 +399,12 @@ func beside(place: Vector3, body_radius: float) -> Vector3:
 	if before > WAY_IN_M + body_radius or past > body_radius or absf(at.y) >= free:
 		return place
 	return place + line.side(at.x) * ((free if at.y >= 0.0 else -free) - at.y)
+
+
+# The next rider starts at the mouth again.
+func forget_rider() -> void:
+	line.start_over()
+	ground_line.start_over()
 
 
 # Lays the mouth's floor on the real ground up to its front edge and lets it rise to the first stand, then sinks what is

@@ -21,7 +21,7 @@
     },
     {
       "mount": "recipe",
-      "set": "dig_vent",
+      "set": "cave_vent",
       "contraption": "cave_breath"
     }
   ]
