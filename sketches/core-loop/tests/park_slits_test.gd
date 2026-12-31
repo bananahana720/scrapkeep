@@ -8,7 +8,7 @@ const Bake := preload("res://tools/park_bake.gd")
 const Gate := preload("res://src/world/camp_gate.gd")
 const PARK_ASSETS := "res://assets/park"
 
-var _t: T
+var _t
 
 
 func _initialize() -> void:
@@ -19,9 +19,12 @@ func _initialize() -> void:
 		if not FileAccess.file_exists(path):
 			continue
 		maps += 1
-		_t.eq("%s has no slit" % map_id, _slits(_ground(path)), [])
-	# What the ball rolls on up there is a file of its own. North of this line it has left Camp and the run has begun.
-	_t.eq("camp's solid beyond the rim has no slit", _slits(_ground(PARK_ASSETS + "/camp/rim.bin"), Gate.FAR_GONE_Z), [])
+		var slits := _slits(_ground(path))
+		var rim := "%s/%s/rim.bin" % [PARK_ASSETS, map_id]
+		if FileAccess.file_exists(rim):
+			# Camp's solid beyond the rim is a file of its own. North of this line a ball has left and the run has begun.
+			slits.append_array(_slits(_ground(rim), Gate.FAR_GONE_Z))
+		_t.eq("%s has no slit" % map_id, slits, [])
 	_t.check("found the park bakes", maps >= 7, str(maps))
 	_planted()
 	quit(_t.verdict())
