@@ -638,11 +638,14 @@ export function estimate(timings, test) {
   return timings[test] ?? DEFAULT_ESTIMATE_MS;
 }
 
+const BROKEN_OFF_SHARE = 0.01;
 const LONG_HEADER_RE = /^# smoke:.*\btimeout=(\d+)s/m;
 
 export function outlastsPull(source, timedMs, limitMs = testTimeoutMs(source, 1, timedMs, {})) {
   const asked = Number(LONG_HEADER_RE.exec(source)?.[1] ?? 0) * 1000;
-  return timedMs === undefined ? asked > limitMs : timedMs * GITHUB_SLOWNESS > limitMs;
+  return timedMs === undefined || timedMs < asked * BROKEN_OFF_SHARE
+    ? asked > limitMs
+    : timedMs * GITHUB_SLOWNESS > limitMs;
 }
 
 export function plan({
@@ -927,17 +930,26 @@ export async function confirmFailure({
   return { ...settleLedgerFlake(verdict, more), rerun };
 }
 
+const CHECK_LABEL = /^\s*\[([^\]]+)\]/;
+const ENDED = /-> (?:PASS|FAIL)|^(?:SKIP|XFAIL|XPASS) |^(?:\s*at: |ERROR:|WARNING:|SCRIPT ERROR:)/;
+
+// quirk: what a check measured may run over several lines; its name stands on the first and "-> FAIL" on the last.
+function labelOf(lines, at) {
+  for (let i = at; i >= 0; i--) {
+    if (i < at && ENDED.test(lines[i])) break;
+    const label = CHECK_LABEL.exec(lines[i]);
+    if (label) return label[1];
+  }
+  return lines[at].replace(/->\s*FAIL.*$/, "").trim();
+}
+
 export function failingChecks(output) {
   return [
     ...new Set(
       output
         .replace(/\r/g, "")
         .split("\n")
-        .filter((line) => line.includes("-> FAIL"))
-        .map((line) => {
-          const label = /^\s*\[([^\]]+)\]/.exec(line);
-          return label ? label[1] : line.replace(/->\s*FAIL.*$/, "").trim();
-        }),
+        .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
     ),
   ].sort();
 }
