@@ -482,6 +482,9 @@ func _glance() -> void:
 	crane.set_physics_process(false)
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
+		# The first step after the change can still have the old length, and then the ball clips the corner instead.
+		for settling in 3:
+			await physics_frame
 		var world := Node3D.new()
 		root.add_child(world)
 		var events := GameEvents.new()

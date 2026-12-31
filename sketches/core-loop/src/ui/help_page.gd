@@ -149,6 +149,7 @@ func actives_on() -> bool:
 func _ready() -> void:
 	_glyph_device = Glyphs.device
 	set_process(visible)
+	PageShell.hush_radio_toasts(self)
 
 
 func _process(_delta: float) -> void:

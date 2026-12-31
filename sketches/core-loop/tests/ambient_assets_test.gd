@@ -23,6 +23,19 @@ const PEOPLE := ["weir_keeper", "prospector", "net_weaver"]
 const HAND_SWING := 0.3
 const ELBOW_SWING := 0.5
 const HOOF_LOW := -0.02
+# Walkers with a knee: the bones that turn against the upper leg in `move`, by how much at least, and how
+# deep a foot may go, in metres.
+const WALKERS := {
+	"pit_burro": {"bends": ["shin_fl", "shin_fr", "shin_bl", "shin_br"], "swing": 0.4, "low": -0.01},
+	"puddle_toad": {"bends": ["hand_l", "hand_r", "shin_l", "shin_r"], "swing": 0.4, "low": -0.01},
+	"dusk_quail": {"bends": ["shin_l", "shin_r"], "swing": 0.4, "low": -0.01},
+	"horned_lizard": {"bends": ["shin_fl", "shin_fr", "shin_bl", "shin_br"], "swing": 0.3, "low": -0.01},
+}
+const LEG_PARTS := ["leg", "shin", "hoof", "foot", "toes", "arm", "hand"]
+const STEPS := 30
+# A hoof counts as landed under this height, in metres; two hooves land at least this many steps apart.
+const HOOF_DOWN := 0.01
+const BEAT_GAP := 3
 
 var _t := T.new("ambient_assets_test")
 
@@ -203,6 +216,8 @@ func _joints(id: String, node: Node) -> void:
 		var _said_2 := _t.check("%s bends an elbow in move" % id, elbow >= ELBOW_SWING, "%.2f rad" % elbow)
 	if id == "bighorn_lamb":
 		_hooves(id, node, anim)
+	if id in WALKERS:
+		_walker(id, node, anim)
 
 
 # How far a bone turns against its parent over the clip; 0 when the bone is missing or not keyed.
@@ -221,11 +236,54 @@ func _hooves(id: String, node: Node, anim: Animation) -> void:
 	var skeleton := node.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	for leg: String in ["fl", "fr", "bl", "br"]:
 		var _said_3 := _t.check("%s leg_%s has a shin bone" % [id, leg], skeleton.find_bone("shin_" + leg) >= 0)
+	var low := _lowest(_feet(node, anim))
+	var _said_4 := _t.check("%s hooves stay on the ground in move" % id, low >= HOOF_LOW, "lowest %.3f m" % low)
+
+
+# Knees that bend, feet that reach the ground and stay out of it, and for the burro four separate beats.
+func _walker(id: String, node: Node, anim: Animation) -> void:
+	var row: Dictionary = WALKERS[id]
+	var swing: float = row.swing
+	for bone: String in row.bends:
+		var bend := _swing(anim, bone)
+		var _said_5 := _t.check("%s %s bends in move" % [id, bone], bend >= swing, "%.2f rad" % bend)
+	var feet := _feet(node, anim)
+	var low := _lowest(feet)
+	var deepest: float = row.low
+	var _said_6 := _t.check("%s feet reach the ground in move and stay out of it" % id, low >= deepest and low <= -deepest, "lowest %.4f m" % low)
+	if id == "pit_burro":
+		var beats: Array = feet.values().map(_landing)
+		beats.sort()
+		var gap := STEPS
+		for i in beats.size():
+			gap = mini(gap, posmod(beats[i] - beats[i - 1], STEPS))
+		var _said_7 := _t.check("%s hooves land on four beats" % id, beats.size() == 4 and beats[0] >= 0 and gap >= BEAT_GAP, "at steps %s of %d" % [beats, STEPS])
+
+
+# The step at which a foot comes down; -1 when it never leaves the ground or never reaches it.
+func _landing(heights: PackedFloat32Array) -> int:
+	for k in range(1, heights.size()):
+		if heights[k - 1] > HOOF_DOWN and heights[k] <= HOOF_DOWN:
+			return k
+	return -1
+
+
+func _lowest(feet: Dictionary) -> float:
 	var low := INF
-	for k in 31:
+	for heights: PackedFloat32Array in feet.values():
+		for y in heights:
+			low = minf(low, y)
+	return low
+
+
+# Poses the skeleton through the clip: for each leg (fl, br, or arm_l), its lowest vertex at every step.
+func _feet(node: Node, anim: Animation) -> Dictionary:
+	var skeleton := node.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var feet := {}
+	for k in STEPS + 1:
 		for t in anim.get_track_count():
 			var bone := skeleton.find_bone(anim.track_get_path(t).get_concatenated_subnames())
-			var at := anim.length * k / 30.0
+			var at := anim.length * k / STEPS
 			if bone < 0:
 				continue
 			match anim.track_get_type(t):
@@ -246,10 +304,17 @@ func _hooves(id: String, node: Node, anim: Animation) -> void:
 					var bind := bones[v * per + w]
 					var named := mi.skin.get_bind_name(bind)
 					var bone := mi.skin.get_bind_bone(bind) if named.is_empty() else skeleton.find_bone(named)
-					var bone_name := skeleton.get_bone_name(bone)
-					if bone_name.begins_with("leg_") or bone_name.begins_with("shin_"):
-						low = minf(low, (_posed(skeleton, bone) * mi.skin.get_bind_pose(bind) * verts[v]).y)
-	var _said_4 := _t.check("%s hooves stay on the ground in move" % id, low >= HOOF_LOW, "lowest %.3f m" % low)
+					var parts := skeleton.get_bone_name(bone).split("_")
+					if parts[0] not in LEG_PARTS:
+						continue
+					var leg := ("arm_" if parts[0] in ["arm", "hand"] else "leg_") + parts[-1]
+					if not feet.has(leg):
+						var heights := PackedFloat32Array()
+						var _size := heights.resize(STEPS + 1)
+						heights.fill(INF)
+						feet[leg] = heights
+					feet[leg][k] = minf(feet[leg][k], (_posed(skeleton, bone) * mi.skin.get_bind_pose(bind) * verts[v]).y)
+	return feet
 
 
 # get_bone_global_pose() stays at its first answer off the tree, so the chain is composed here.

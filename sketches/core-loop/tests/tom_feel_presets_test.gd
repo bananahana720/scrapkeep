@@ -134,10 +134,11 @@ func _run() -> void:
 	_game.events.shot_fired.emit("unlisted_rapid_gun", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
 	var first_kick: float = _cam.kick_offset().length()
 	var first_squash := _recoil()
-	var shot_rumbles: int = _juice.rumble_log.filter(func(r: Array): return r[0] == "shot_fired" and bool(r[4])).size()
-	_t.check("unlisted rapid primary weapon squashes the ball by its recoil and leaves the camera and the pad to the ball's own hits",
-		is_zero_approx(first_kick) and first_squash >= Juice.SHOT_MICRO_RECOIL * 0.9 and shot_rumbles == 0,
-		"kick=%.4f squash=%.4f rumbles=%d" % [first_kick, first_squash, shot_rumbles])
+	var shot_rumbles: Array = _juice.rumble_log.filter(func(r: Array) -> bool: return r[0] == "shot_fired" and bool(r[4]))
+	var pad: float = shot_rumbles.reduce(func(most: float, r: Array) -> float: return maxf(most, maxf(r[1], r[2])), 0.0)
+	_t.check("unlisted rapid primary weapon squashes the ball by its recoil and leaves the camera to the ball's own hits, with no more than a tick on the pad",
+		is_zero_approx(first_kick) and first_squash >= Juice.SHOT_MICRO_RECOIL * 0.9 and shot_rumbles.size() <= 1 and pad < 0.15,
+		"kick=%.4f squash=%.4f rumbles=%s" % [first_kick, first_squash, shot_rumbles])
 	_round_ball()
 	for _i in 6:
 		_game.events.shot_fired.emit("unlisted_rapid_gun", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
@@ -227,8 +228,12 @@ func _run() -> void:
 	for lvl in [0.0, 0.5, 1.0]:
 		_juice.set_comfort("punch", lvl)
 		_juice.set_comfort("shake", 0.0)
-		_t.check("comfort(shake)==0 zeroes all motion and rumble in %s" % _juice.punch_mode(),
+		@warning_ignore("unsafe_method_access")
+		_juice.set_comfort("rumble", 0.0)
+		_t.check("comfort(shake)==0 and comfort(rumble)==0 zero all motion and rumble in %s" % _juice.punch_mode(),
 			_check_comfort_zero_gate(_cam, _juice))
+		@warning_ignore("unsafe_method_access")
+		_juice.set_comfort("rumble", 1.0)
 		_juice.set_comfort("shake", 1.0)
 		_juice.set_comfort("hitstop", 0.0)
 		_reset_motion()

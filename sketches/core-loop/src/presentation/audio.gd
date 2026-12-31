@@ -1435,6 +1435,10 @@ const LIVE_REACH_FRAMES := Harmony.RATE * 4
 # The stinger and landmark rings take only a live pump's newest frames: the older frames of a longer
 # pump were due while the frame stalled.
 const LIVE_RING_FRAMES := 4096
+# The smallest block a sound device takes, and what it plays in one frame of 60 a second.
+const DEVICE_BLOCK := 512
+@warning_ignore("integer_division")
+const SLOW_FRAME := Harmony.RATE / 60
 var _pump_mutex := Mutex.new()
 var _keepalive_thread: Thread
 var _keepalive_stop := false
@@ -1721,6 +1725,20 @@ func _pump_stall_cushion() -> void:
 	_last_pump_usec = _device_usec()
 	if settle:
 		_skips_seen = _music_pb.get_skips()
+
+
+# How much silence goes ahead of a sound in a ring that was empty: the device takes a whole block at once, and the next
+# frame comes a frame later. With less, the sound breaks off right after it began.
+func _ring_lead(frames: int) -> int:
+	var block := DEVICE_BLOCK
+	if _stand_in_usec < 0:
+		block = maxi(block, roundi((AudioServer.get_time_since_last_mix() + AudioServer.get_time_to_next_mix()) * Harmony.RATE))
+	return clampi(block + clampi(frames, SLOW_FRAME, 2 * SLOW_FRAME), 0, _ring_capacity - frames)
+
+
+# The band plays on players of its own. The ring then holds only the hum of a landmark, if one is near.
+func band_on_players() -> bool:
+	return _ace_native_active() and engine.band_muted
 
 
 func _ace_native_active() -> bool:
@@ -2010,9 +2028,10 @@ func _pump(virtual_frames := -1) -> void:
 			_render_step(heard, true)
 			if _stinger_pb != null:
 				if engine.stingers_live():
-					if not _ace_stinger_primed and (_ring_capacity - _stinger_pb.get_frames_available()) < 512:
+					var lead := _ring_lead(heard)
+					if not _ace_stinger_primed and (_ring_capacity - _stinger_pb.get_frames_available()) < lead:
 						var pad := PackedVector2Array()
-						pad.resize(512)
+						pad.resize(lead)
 						_stinger_pb.push_buffer(pad)
 					_stinger_pb.push_buffer(engine.out_stinger)
 					_ace_stinger_primed = true
@@ -2026,9 +2045,10 @@ func _pump(virtual_frames := -1) -> void:
 					out_music = engine.out_music
 					_music_pb.push_buffer(out_music)
 				elif engine.landmark_live():
-					if not _ace_landmark_primed and (_ring_capacity - _music_pb.get_frames_available()) < 512:
+					var lead := _ring_lead(heard)
+					if not _ace_landmark_primed and (_ring_capacity - _music_pb.get_frames_available()) < lead:
 						var pad := PackedVector2Array()
-						pad.resize(512)
+						pad.resize(lead)
 						_music_pb.push_buffer(pad)
 					_music_pb.push_buffer(engine.out_landmark)
 					_ace_landmark_primed = true
@@ -4361,6 +4381,7 @@ func _connect_all(events) -> void:
 		_play_site_flip("cage:" + quest))
 	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Array: return ctx.run.parts.duplicate() if ctx.get("run") != null else [])
 	_listen_optional(events, "hunt_closed", func(_pair_id: String): play("hunt_closed"))
+	var _cashed: Variant = _listen_optional(events, "overflow_cashed", _on_overflow_cashed)
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
 	events.blow_glanced.connect(_on_blow_glanced)
@@ -7467,6 +7488,10 @@ func _tend_kettle() -> void:
 func _on_active_fired(active_id: String, _at: Vector3, _count: int) -> void:
 	var sound := "active_" + active_id
 	play("active_fired", 0.0, 1.0, "SFX", sound if SfxBank.has_recipe(sound) else "")
+
+
+func _on_overflow_cashed(_active_id: String, pieces: int) -> void:
+	var _voice: Variant = play("overflow_cashed", 0.0, 1.0, "SFX", "overflow_cash_%d" % clampi(pieces, 1, 4))
 
 
 func _on_active_heat(active_id: String, _at: Vector3, fraction: float) -> void:

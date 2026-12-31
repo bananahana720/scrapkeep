@@ -21,11 +21,13 @@ const Augments := preload("res://src/movement/augments.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
+const MachinePaint := preload("res://src/presentation/machine_paint.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const WeaponFeelRegistry := preload("res://src/core/weapon_feel_registry.gd")
 const Thunder := preload("res://src/core/thunder.gd")
+const RamReady := preload("res://src/presentation/ram_ready.gd")
 
 
 const SettingsStore := preload("res://src/ui/settings_store.gd")
@@ -118,10 +120,13 @@ const RUMBLE := {
 	"shot_called": {"weak": 0.0, "strong": 0.5, "ms": 80},
 	"call_met": {"weak": 0.0, "strong": 1.0, "ms": 250},
 	"shot_fired": {"weak": 0.22, "strong": 0.06, "ms": 38},
+	"ram_ready": {"weak": 0.3, "strong": 0.0, "ms": 45},
 	"boosted": {"weak": 0.30, "strong": 0.20, "ms": 65},
 	"launched": {"weak": 0.35, "strong": 0.65, "ms": 140},
 }
 const RUMBLE_FLOOR := 0.05
+const TRY_RUMBLE := Vector2(0.45, 0.75)
+const TRY_RUMBLE_S := 0.22
 const CARVE_PITCH_SPEED := 14.0
 
 const ANSWERED_DB := -10.0
@@ -150,6 +155,7 @@ var bump_answered: Callable
 var shell := 1.0
 var stop_scale := 1.0
 var shake_scale := 1.0
+var rumble_scale := 1.0
 var punch_scale := SettingsStore.PUNCH_DEFAULT
 var multi_log: Array = []
 var rumble_log: Array = []
@@ -181,6 +187,7 @@ var _crowd := 0
 var _crowd_since := -100000
 var _ball_hit_ms := -100000
 var _thumped := false
+var _set_up := false
 var _blasts: Array = []
 var _weighed: Array = []
 var _posture_seen := {}
@@ -397,6 +404,7 @@ func _reset() -> void:
 	_ball_wrecks = 0
 	_crowd = 0
 	_ball_hit_ms = -100000
+	_set_up = false
 	_blasts.clear()
 	_weighed.clear()
 	_posture_seen.clear()
@@ -415,6 +423,8 @@ func set_comfort(id: String, level: float) -> void:
 			shake_scale = level
 			if camera != null:
 				camera.motion_scale = level
+		SettingsStore.RUMBLE:
+			rumble_scale = level
 		"hitstop":
 			stop_scale = level
 		SettingsStore.PUNCH:
@@ -433,6 +443,8 @@ func comfort(id: String) -> float:
 	match id:
 		"shake":
 			return shake_scale
+		SettingsStore.RUMBLE:
+			return rumble_scale
 		"hitstop":
 			return stop_scale
 		SettingsStore.PUNCH:
@@ -610,6 +622,8 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 		return
 	_ball_struck = Thunder.is_ball(kind)
 	if Thunder.on:
+		if _ball_struck and RamReady.ready_for_ram(enemy):
+			_set_up = true
 		var struck_ms := SimClock.msec()
 		if _ball_struck or kind == Thunder.SWUNG:
 			_ball_hit_ms = struck_ms
@@ -663,9 +677,10 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var impact: Dictionary = look.impact
 	var contact: Vector3 = look.at
 	var direction := player_pos.direction_to(contact) if contact != player_pos else Vector3.FORWARD
+	var iron := WardenIron.worn_by(enemy)
 	_hits.append({"contact": contact, "damage": dealt, "crit": crit, "look": look, "kind": kind,
 		"stop": impact["stop"] != "none", "shake": float(impact["shake"]), "key": key, "world": at, "throw": _throw_of(kind, force), "absorbed": absorbed,
-		"enemy": enemy, "iron": WardenIron.worn_by(enemy), "dir": direction, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
+		"enemy": enemy, "iron": iron, "skin": Color.BLACK if iron else MachinePaint.of(enemy), "dir": direction, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
 	_queue_flush()
 
 
@@ -770,6 +785,7 @@ func flush() -> void:
 	_pending_localized.clear()
 	_flush_kills()
 	_ball_wrecks = 0
+	_set_up = false
 
 
 func _flush_weighed() -> Dictionary:
@@ -900,11 +916,12 @@ func _flush_hits() -> Dictionary:
 		var wrecked := _ball_wrecks > 0
 		if by_ball:
 			_thumped = true
-			var grown := Thunder.grown(_charge_wrecks(SimClock.msec())) if wrecked else 1.0
+			var steps := int(Thunder.SET_UP["steps"]) if _set_up else 0
+			var grown := Thunder.grown(_charge_wrecks(SimClock.msec()) + steps) if wrecked else 1.0
 			_thump(contact, float(weight["kick"]) * Thunder.share(wrecked, "kick") * grown, int(row["heavy"]["dust"]), "enemy_struck", Thunder.share(wrecked, "zoom"))
 			shake *= Thunder.share(wrecked, "shake") * grown
 		if vfx != null and vfx.has_method("impact_spray"):
-			var finish: Dictionary = lead.look.finish.merged({"bare": WardenIron.SHED}) if lead["iron"] else lead.look.finish
+			var finish: Dictionary = lead.look.finish.merged({"bare": WardenIron.SHED} if lead["iron"] else {"skin": lead["skin"]})
 			vfx.impact_spray(lead["contact"], impact_dir, float(weight["fx_scale"]) * lerpf(0.7, 1.0, share), finish)
 		# The fall of a big machine keeps its deep voice, whoever brought it down.
 		var big_fall: bool = weight.get("fact", "") == "enemy_killed" and weight.get("weight", "") in ["massive", "climax"]
@@ -1246,6 +1263,8 @@ func _on_shot(weapon_id: String, from: Vector3, to: Vector3) -> void:
 			squash(recoil_amt, aim)
 		if not Thunder.on:
 			rumble("shot_fired", float(preset["shot_rumble"]))
+		elif SimClock.display_msec() >= _rumble_until:
+			rumble("shot_fired", Thunder.GUN_TICK)
 	if weapon_id == "sticky_charge" and audio != null:
 		var throw: Dictionary = row["throw"]
 		audio.play("shot_fired", float(throw["db"]), float(throw["pitch"]), "SFX", String(throw["sound"]))
@@ -1335,7 +1354,7 @@ func rumble(fact: String, share := 1.0) -> void:
 	var row: Dictionary = RUMBLE.get(fact, {})
 	if row.is_empty():
 		return
-	var scale := clampf(share, 0.0, 1.0) * shake_scale
+	var scale := clampf(share, 0.0, 1.0) * rumble_scale
 	var weak := float(row["weak"]) * scale
 	var strong := float(row["strong"]) * scale
 	var seconds := float(row["ms"]) / 1000.0
@@ -1344,7 +1363,11 @@ func rumble(fact: String, share := 1.0) -> void:
 	if rumble_log.size() >= RUMBLE_LOG_CAP:
 		rumble_log.pop_front()
 	var in_play: bool = ctx == null or ctx.flow == null or ctx.flow.in_play()
-	if not in_play or maxf(weak, strong) < RUMBLE_FLOOR or (running and weak <= _rumble_weak and strong <= _rumble_strong):
+	# A new pulse ends the one that runs. One of the light motor alone never ends one of the heavy motor, but for a danger.
+	# Nor does it end that danger: the fuse is felt for as long as it burns.
+	var cuts_heavy := running and fact != "heat_redline" and strong == 0.0 \
+			and (_rumble_strong > RUMBLE_FLOOR or _rumble_fact == "heat_redline")
+	if not in_play or cuts_heavy or maxf(weak, strong) < RUMBLE_FLOOR or (running and weak <= _rumble_weak and strong <= _rumble_strong):
 		rumble_log.append([fact, weak, strong, seconds, false])
 		return
 	_rumble_weak = weak
@@ -1354,6 +1377,14 @@ func rumble(fact: String, share := 1.0) -> void:
 	rumble_log.append([fact, weak, strong, seconds, true])
 	for device in Input.get_connected_joypads():
 		Input.start_joy_vibration(device, weak, strong, seconds)
+
+
+# What the pad does at this level, felt on the settings page.
+func try_rumble() -> void:
+	if rumble_scale <= 0.0:
+		return
+	for device in Input.get_connected_joypads():
+		Input.start_joy_vibration(device, TRY_RUMBLE.x * rumble_scale, TRY_RUMBLE.y * rumble_scale, TRY_RUMBLE_S)
 
 
 func rumbling() -> String:
