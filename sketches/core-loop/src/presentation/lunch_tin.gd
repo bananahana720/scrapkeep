@@ -8,7 +8,8 @@ const SecondLunch := preload("res://src/core/second_lunch.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 # On the tray to the pilot's right, in the pod's own space: the bottom of the tin.
-const SEAT := Vector3(0.36, -0.30, -0.06)
+# In front of the brace that runs out from the seat at z 0: further back it goes through the open tin.
+const SEAT := Vector3(0.36, -0.34, -0.16)
 # The ring's middle, over the bottom of the tin.
 const MIDDLE_M := 0.08
 const CLOSED := preload("res://assets/models/camp/story/lunch_tin_closed.glb")
