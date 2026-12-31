@@ -10,6 +10,7 @@ const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Flow := preload("res://src/core/flow.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const T := preload("res://tests/support/t.gd")
 
 # What is bolted to the ball reaches this far out: rails, tools, the lamps for its health.
@@ -46,7 +47,8 @@ func _run() -> void:
 	for i in 120:
 		await process_frame
 	# Far from the goal, where the lantern is at its largest.
-	player.reset_to(_game.ctx.terrain.drop_point(120.0, 540.0, Tuning.RADIUS + 0.05))
+	var ground: Terrain = _game.ctx.terrain
+	player.reset_to(ground.drop_point(120.0, 540.0, Tuning.RADIUS + 0.05))
 	for i in 60:
 		await process_frame
 	var found := await _behind()
