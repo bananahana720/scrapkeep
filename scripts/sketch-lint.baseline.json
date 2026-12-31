@@ -4241,7 +4241,7 @@
     "sketches/core-loop/src/ui/field_notes.gd": 1,
     "sketches/core-loop/src/ui/foe_shapes.gd": 1,
     "sketches/core-loop/src/ui/hurt_mark.gd": 1,
-    "sketches/core-loop/src/ui/last_hit.gd": 2,
+    "sketches/core-loop/src/ui/last_hit.gd": 1,
     "sketches/core-loop/src/ui/page_shell.gd": 1,
     "sketches/core-loop/src/ui/settings_pages.gd": 1,
     "sketches/core-loop/src/ui/shop_tile.gd": 1,
