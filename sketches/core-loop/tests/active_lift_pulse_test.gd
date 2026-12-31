@@ -255,7 +255,8 @@ func _run() -> void:
 	await process_frame
 	pulse._draw(pulse.cone(0))
 	var span := Pulse.WAVE_S
-	var front_view: MeshInstance3D = _game.combat.get_node("LiftPulseWave")
+	var fight: Node3D = pulse.combat
+	var front_view: MeshInstance3D = fight.get_node("LiftPulseWave")
 	var look: ShaderMaterial = front_view.material_override
 	# A front that never ages keeps this and fails below.
 	look.set_shader_parameter(&"age", -1.0)
