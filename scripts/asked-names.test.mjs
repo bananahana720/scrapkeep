@@ -568,3 +568,59 @@ test("blobs() performs zero fetch or ls-tree calls on non-promisor offline repos
     }
   });
 });
+
+test("blobs() asks git for many files of one commit by their ids, not by their paths", () => {
+  const names = Array.from({ length: 60 }, (_, i) => `src/many ${i}.gd`);
+  repo(Object.fromEntries(names.map((name, i) => [name, `const N := ${i}\n`])), ({ root }) => {
+    const specs = [...names, "src/missing.gd", names[0]].map((name) => `HEAD:${SKETCH}/${name}`);
+    const seen = path.join(root, "seen.txt");
+    const real = spawnSync("which", ["git"], { encoding: "utf8" }).stdout.trim();
+    const bin = path.join(root, "bin");
+    mkdirSync(bin);
+    writeFileSync(
+      path.join(bin, "git"),
+      `#!/bin/sh\nif [ "$1" = cat-file ]; then tee -a '${seen}' | '${real}' "$@"; else exec '${real}' "$@"; fi\n`,
+      { mode: 0o755 },
+    );
+    const before = process.env.PATH;
+    process.env.PATH = `${bin}${path.delimiter}${before}`;
+    let texts;
+    try {
+      texts = blobs(root, specs);
+    } finally {
+      process.env.PATH = before;
+    }
+    assert.deepEqual(
+      [...texts],
+      names.map((name, i) => [`HEAD:${SKETCH}/${name}`, `const N := ${i}\n`]),
+    );
+    const byPath = readFileSync(seen, "utf8")
+      .split("\n")
+      .filter((line) => line.includes(":"));
+    assert.deepEqual(byPath, [`HEAD:${SKETCH}/src/missing.gd`]);
+  });
+});
+
+test("a name that a parent class still gives is not reported, in the index and in a commit", () => {
+  const files = {
+    "src/base_foe.gd": "class_name BaseFoe\nextends Node3D\nconst OTHER := 1\n",
+    "src/foe.gd": "class_name Foe extends BaseFoe\nfunc roar() -> void:\n\tpass\n",
+    "tests/foe_test.gd": "func run():\n\tFoe.roar()\n",
+  };
+  const without = "class_name Foe extends BaseFoe\n";
+  const parentOf = (name) => `class_name ${name}\nextends Node3D\nfunc roar() -> void:\n\tpass\n`;
+  for (const [parent, hits] of [
+    ["BaseFoe", 0],
+    ["BaseFoeTwo", 1],
+  ]) {
+    repo(files, ({ root, write, git }) => {
+      // quirk: a person's own git settings must not change what a search prints.
+      git("config", "grep.lineNumber", "true");
+      write({ "src/foe.gd": without, "src/base_foe.gd": parentOf(parent) });
+      const staged = stillAsked(root).length;
+      git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "second");
+      const committed = stillAsked(root, { old: "HEAD^", target: "HEAD" }).length;
+      assert.deepEqual([staged, committed], [hits, hits], parent);
+    });
+  }
+});

@@ -7,10 +7,11 @@ const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 # Crush pass-through: a heavy ball rolls straight through fodder it outweighs and
 # keeps its speed; a light ball meeting the same chaser rams it and bounces as before.
 
-const DRIVE_FROM := Vector2(-110.0, -120.0)
+# On 45 m of level ground in the first park: uphill the ball loses speed with no crush at all.
+const DRIVE_FROM := Vector2(-200.0, -450.0)
 const AHEAD := 14.0
 const SPEED := 20.0
-# Heft 3.0 at 1 + mass/450 (300 was, at the old 1/150).
+# Heft 3.0 at 1 + mass/450, as weight on the ball: of scrap picked up only a share stays on it above heft 2.
 const HEAVY_MASS := 900
 const KEEP := 0.95
 const WINDOW := 150
@@ -29,6 +30,7 @@ var _kills := 0
 func _initialize() -> void:
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 
 
@@ -53,7 +55,7 @@ func _physics_process(_delta: float) -> bool:
 		_game.events.enemy_struck.connect(_on_struck)
 		_game.flow.press_start()
 		_game.flow.choose_class(0)
-		_game.run.add_scrap(HEAVY_MASS, Vector3.ZERO)
+		_game.run.mass += HEAVY_MASS
 		_approach("heavy")
 		return false
 	_ticks += 1
@@ -73,7 +75,7 @@ func _physics_process(_delta: float) -> bool:
 		_run["kills"] = _kills
 		_runs.append(_run)
 		if _runs.size() == 1:
-			_game.run.lose_scrap(HEAVY_MASS, Vector3.ZERO, "test")
+			_game.run.mass -= HEAVY_MASS
 			_approach("light")
 		else:
 			return _finish()

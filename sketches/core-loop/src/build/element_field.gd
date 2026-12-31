@@ -196,6 +196,9 @@ static var _steam_vent_meshes := {}
 static var _rime_base_mat: StandardMaterial3D
 static var _arc_zone_mat: StandardMaterial3D
 static var _steam_vent_mat: StandardMaterial3D
+static var _fx_shaders := {}
+# Held from the loading picture on: Godot drops the shader of a paint like this when its last holder goes.
+static var _shard_paint: StandardMaterial3D
 
 
 static func reset_for_tests() -> void:
@@ -205,6 +208,8 @@ static func reset_for_tests() -> void:
 	_rime_base_mat = null
 	_arc_zone_mat = null
 	_steam_vent_mat = null
+	_fx_shaders.clear()
+	_shard_paint = null
 
 
 static func _reset() -> void:
@@ -260,15 +265,8 @@ static func extra_warm_views_part(part: int) -> Array[Node3D]:
 	match part:
 		0:
 			var cone := MeshInstance3D.new()
-			var cst := SurfaceTool.new()
-			cst.begin(Mesh.PRIMITIVE_TRIANGLES)
-			cst.add_vertex(Vector3.ZERO)
-			cst.add_vertex(Vector3(1.0, 0.0, -2.0))
-			cst.add_vertex(Vector3(-1.0, 0.0, -2.0))
-			cone.mesh = cst.commit()
-			var cone_mat := Palette.unshaded(Color(ICE.r, ICE.g, ICE.b, 0.55))
-			cone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-			cone.material_override = cone_mat
+			cone.mesh = _new_cone_mesh(2.0, 0.5)
+			cone.material_override = _fx_material(CONE_SHADER)
 			cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			out.append(cone)
 			var prev := MeshInstance3D.new()
@@ -285,16 +283,12 @@ static func extra_warm_views_part(part: int) -> Array[Node3D]:
 			out.append(prev)
 			var shard := MeshInstance3D.new()
 			shard.mesh = build_rime_crystal_mesh()
-			var shard_mat := Palette.solid(ICE, 2.2)
-			shard_mat.vertex_color_use_as_albedo = true
-			shard.material_override = shard_mat
+			shard.material_override = _shard_look()
 			shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			out.append(shard)
 			var puff_mi := MeshInstance3D.new()
 			puff_mi.mesh = build_frost_cluster_mesh()
-			var puff_mat := Palette.unshaded(Color(FROST.r, FROST.g, FROST.b, 0.7))
-			puff_mat.vertex_color_use_as_albedo = true
-			puff_mi.material_override = puff_mat
+			puff_mi.material_override = _fx_material(PUFF_SHADER)
 			puff_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			out.append(puff_mi)
 			var ring_t := TorusMesh.new()
@@ -539,16 +533,22 @@ void fragment() {
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	_shard_mesh = build_rime_crystal_mesh()
-	_shard_material = Palette.solid(ICE, 0.58)
-	_shard_material.vertex_color_use_as_albedo = true
-	_shard_material.vertex_color_is_srgb = true
-	_shard_material.metallic = 0.28
-	_shard_material.roughness = 0.16
+	_shard_material = _shard_look()
 	_puff_mesh = build_frost_cluster_mesh()
 	_puff_material = _fx_material(PUFF_SHADER)
 	if ctx != null and ctx.events != null:
 		ctx.events.enemy_struck.connect(_on_enemy_struck)
 		ctx.events.enemy_spawned.connect(_on_enemy_spawned)
+
+
+static func _shard_look() -> StandardMaterial3D:
+	if _shard_paint == null:
+		_shard_paint = Palette.solid(ICE, 0.58)
+		_shard_paint.vertex_color_use_as_albedo = true
+		_shard_paint.vertex_color_is_srgb = true
+		_shard_paint.metallic = 0.28
+		_shard_paint.roughness = 0.16
+	return _shard_paint
 
 
 func register_material(material_id: String, provider: Callable) -> void:
@@ -1425,6 +1425,12 @@ func _cone_mesh(length: float, half: float) -> ArrayMesh:
 	var cached: ArrayMesh = _cone_meshes.get(key)
 	if cached != null:
 		return cached
+	var mesh := _new_cone_mesh(length, half)
+	_cone_meshes[key] = mesh
+	return mesh
+
+
+static func _new_cone_mesh(length: float, half: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var steps := 14
@@ -1439,15 +1445,17 @@ func _cone_mesh(length: float, half: float) -> ArrayMesh:
 		surface.add_vertex(a)
 		surface.set_uv(Vector2(u1, 1.0))
 		surface.add_vertex(b)
-	var mesh := surface.commit()
-	_cone_meshes[key] = mesh
-	return mesh
+	return surface.commit()
 
 
 static func _fx_material(code: String) -> ShaderMaterial:
+	var shader: Shader = _fx_shaders.get(code)
+	if shader == null:
+		shader = Shader.new()
+		shader.code = code
+		_fx_shaders[code] = shader
 	var material := ShaderMaterial.new()
-	material.shader = Shader.new()
-	material.shader.code = code
+	material.shader = shader
 	return material
 
 

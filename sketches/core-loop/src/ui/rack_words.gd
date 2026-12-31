@@ -17,7 +17,7 @@ const SHORT := {
 	"static_burr": "Hits sometimes arc onward", "overpressure": "Every 8s, one +60% hit", "tumbler_bearing": "Hard landings refill air jump",
 	"brace_frame": "Big landings blunt hits", "fast_hands": "Prices drop 8%", "echo_locator": "Vault pings every 12s",
 	"long_leash": "Loaded lines wait longer", "debt_collector": "Cogs fire coin shots", "patch_tether": "Held pocket tool hits harder",
-	"sunforged_core": "Hit much harder", "overcharge_coil": "Release bursts, sometimes refills", "ten_pin": "Smashes bowl over three more",
+	"sunforged_core": "Timed shots load double hits", "overcharge_coil": "Release bursts, sometimes refills", "ten_pin": "Smashes bowl over three more",
 	"strike_pocket": "Third quick bounce hits double", "ring_wave": "Hits send a pulse ring", "scrap_geyser": "Pickups sometimes blast machines",
 	"domino_wire": "Knocked machines knock others", "slag_pike": "Every sixth volley fuses", "clean_break": "Kills burst on nearby machines",
 	"impact_driver": "Bounces hit like a shot", "last_word": "Near death, next hit doubles", "slipstream": "Speeding up speeds you more",

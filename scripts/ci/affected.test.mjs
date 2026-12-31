@@ -160,6 +160,10 @@ test("the ready check runs for a change to the game and for a change to the chec
 test("model-check runs when models, registry, grain maps, model-check or workflows change", () => {
   for (const file of [
     "sketches/core-loop/assets/models/foo.glb",
+    "sketches/core-loop/assets/cosmetics/foo.glb",
+    "scripts/motion-known.json",
+    "scripts/motion-assets.test.mjs",
+    "scripts/lib/glb-motion.mjs",
     "scripts/model-check.mjs",
     "scripts/model-check.baseline.json",
     "sketches/core-loop/assets/registry.json",
@@ -172,4 +176,21 @@ test("model-check runs when models, registry, grain maps, model-check or workflo
   }
   assert.equal(classifyAffected(["README.md"]).models, false);
   assert.equal(classifyAffected(["sketches/core-loop/src/ui/badge.gd"]).models, false);
+});
+
+test("a large batch gets 8 machines, and the budget that picks its tests stays that of 4", () => {
+  const batch = (count) =>
+    Array.from({ length: count }, (_, i) => `sketches/core-loop/src/a${i}.gd`);
+  assert.equal(classifyAffected(batch(59)).godot_shards, 4);
+  assert.equal(classifyAffected(batch(60)).godot_shards, 8);
+  assert.equal(classifyAffected(batch(60)).godot_matrix, "[1,2,3,4,5,6,7,8]");
+  const workflow = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const [line] = workflow.match(/^ +budget=\$\(\(450 .*$/m);
+  assert.match(workflow, /--base "\$PR_BASE_SHA" --budget "\$budget"/);
+  const budgets = ["1", "2", "4", "8"].map((GODOT_SHARDS) =>
+    spawnSync("bash", ["-c", `${line}; echo $budget`], { env: { ...process.env, GODOT_SHARDS } })
+      .stdout.toString()
+      .trim(),
+  );
+  assert.deepEqual(budgets, ["450", "900", "1800", "1800"]);
 });

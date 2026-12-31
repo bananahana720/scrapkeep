@@ -20,7 +20,9 @@ const MOVEMENT := {
 	"slingshot_boost": "Speed added on release"}
 const CAMERA_LABELS := {
 	"rest_arm": "Distance at rest", "roll_arm": "Distance while rolling", "fov_rest": "View width at rest", "fov_fast": "View width at speed",
-	"look_ahead_m": "Look ahead", "roll_lead_m": "Look ahead while rolling", "roll_follow": "How closely it follows"}
+	"look_ahead_m": "Look ahead", "roll_lead_m": "Look ahead while rolling", "roll_follow": "How closely it follows",
+	"fight_view": "Camera follows the fight", "fight_out_m": "Farther back in a fight", "fight_lift": "Higher up in a fight",
+	"shoot_side_m": "Beside the ball while shooting", "shoot_up_m": "Higher while shooting", "shoot_meet_m": "Crosshair in the middle at"}
 const FEEL_LABELS := {
 	"coyote_time": "Late jump still counts, s", "jump_buffer": "Early jump waits, s", "boost_buffer": "Early boost waits, s",
 	"action_buffer_s": "Other early keys wait, s", "slam_buffer_s": "Early slam waits, s", "empty_throw_s": "Missed hook is back after, s",

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { isMain, parseCliArgs, REPO_ROOT } from "./lib/cli.mjs";
 import { gitExec, rangeCommits } from "./lib/git.mjs";
+import { judgeLooks } from "./looked-lines.mjs";
 import { parsePlantDirectives } from "./plant-lines.mjs";
 
 const HELP = `node scripts/prove-check.mjs --base <ref> [--node | --godot]
@@ -19,9 +20,16 @@ Can nothing turn red, because only the look, the speed or the wording of the cod
   No-check: only the colour of the lamps
 It speaks for the files of its own commit, and for a file it names: "No-check: lamp.gd only the colour".
 Park maps and scenes count as code. Changes to comments and to sentences in quotes need neither.
+
+A change to what the player sees also needs somebody who looked at it, or a word on why nobody could:
+  Looked: fresh reviewer, idle_loop from the front at a quarter of the speed, both sides of the seam
+  Not-looked: this machine cannot draw it
+  Not-looked: nothing to see, only a type
+It is a claim, so it is printed as one. A change after it needs a new line.
+
 A test that is red only because it calls something the change adds is let through, labelled WEAK, not proven.
 
-  --node    only the checks that run without the game, and the question whether there is a check at all
+  --node    only the checks that run without the game, and the questions whether there is a check and who looked
   --godot   only the checks that run the game`;
 
 const SKETCH = "sketches/core-loop";
@@ -282,6 +290,17 @@ async function main(argv) {
   const base = gitExec(["merge-base", values.base ?? "origin/t3/trunk", "HEAD"], { cwd: root });
   const files = changedFiles(root, base);
   const commits = rangeCommits(base, { cwd: root });
+  const looks = values.godot
+    ? { ok: true, says: [] }
+    : judgeLooks(files, rangeCommits(base, { cwd: root, merges: true }), bareCode);
+  for (const say of looks.says) console.log(say);
+  if (looks.notSeen > 0 && process.env.GITHUB_ACTIONS)
+    console.log(`::warning title=Not checked by eye::${looks.notSeen} file(s), see the log`);
+  const code = await proveCode(values, { root, base, files, commits });
+  return code || (looks.ok ? 0 : 1);
+}
+
+async function proveCode(values, { root, base, files, commits }) {
   const timings = JSON.parse(readFileSync(path.join(root, TIMINGS), "utf8")).tests ?? {};
   const plan = planProof(files, commits, {
     exists: (file) => existsSync(path.join(root, file)),
@@ -339,8 +358,9 @@ async function main(argv) {
   };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
-  const { runGodot } = tries.some(isGameTest) ? await import("./sketch-fast.mjs") : {};
-  const { testTimeoutMs } = tries.some(isGameTest) ? await import("./sketch-smoke.mjs") : {};
+  const { pullTimeoutMs, runGodot } = tries.some(isGameTest)
+    ? await import("./sketch-fast.mjs")
+    : {};
   const runOne = (name) => {
     if (name === "sketch:lint")
       return runNode(
@@ -350,11 +370,7 @@ async function main(argv) {
       );
     if (!isGameTest(name)) return runNode(root, ["--test", "--test-reporter=tap", name], 60_000);
     const source = readFileSync(path.join(root, name), "utf8");
-    return runGodot(
-      path.join(root, SKETCH),
-      name.slice(SKETCH.length + 1),
-      testTimeoutMs(source, 1),
-    );
+    return runGodot(path.join(root, SKETCH), name.slice(SKETCH.length + 1), pullTimeoutMs(source));
   };
   const { isProven, isWeak, seen, spent } = await prove(tries, {
     runOne,

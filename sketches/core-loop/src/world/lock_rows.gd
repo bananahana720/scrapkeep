@@ -18,7 +18,7 @@ const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + h
 const QUIET_START := {"view_s": 10.0, "goal_s": 25.0, "fight_goal_s": 40.0, "order_gap_s": 6.0, "voice_gap_s": 6.0}
 
 # What a park shows before its Warden (src/core/park_first.gd says what each limit means).
-const PARK_FIRST := {"take_m": 300.0, "leave_m": 360.0, "ahead_m": 20.0, "pass_m": 120.0, "near_m": 30.0, "pass_s": 4.0,
+const PARK_FIRST := {"take_m": 300.0, "leave_m": 360.0, "ahead_m": 20.0, "pass_m": 120.0, "near_m": 30.0, "pass_s": 4.0, "on_m": 60.0, "on_s": 2.0,
 	"begun_m": 80.0, "begun_s": 1.0, "aside_m": 250.0, "roll_mps": 8.0, "turn_cost": 0.5, "warden_m": 200.0, "warden_clear_m": 240.0, "most": 3, "passes": 2}
 # A stop on the way round the rock is no goal: a ball that came by another way drops it soon.
 const STOP_PASS := {"pass_m": 40.0, "pass_s": 0.5}

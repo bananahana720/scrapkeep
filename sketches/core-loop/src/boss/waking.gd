@@ -288,10 +288,14 @@ func _physics_process(delta: float) -> void:
 	_publish_posture()
 
 
-# A ball in the air that was thrown out over the rim. The rope is the player's, and what touches something is not in the air.
+# A ball that was thrown out over the rim, in the air or racing along the slope behind the lip. The rope is the player's, and a
+# ball that lies on that slope or creeps over it is left alone.
 func lead_back(flat: Vector3, clearance: float) -> void:
 	var player = ctx.player
-	if player.kit.hooked or player.state.grounded or player.in_set_piece() or player.body().get_contact_count() > 0:
+	var touches: bool = player.state.grounded or player.body().get_contact_count() > 0
+	@warning_ignore("unsafe_method_access")
+	var speed: float = player.planar_velocity().length()
+	if player.kit.hooked or player.in_set_piece() or touches and speed < rim.racing:
 		rim.let_go()
 		return
 	var push := rim.lead_back(flat, clearance, player.state.velocity, get_physics_process_delta_time())
@@ -783,6 +787,11 @@ func scene_running() -> bool:
 # Where the player may leave once the fight is won, INF before.
 func way_out_at() -> Vector3:
 	return _sieve.way_out_at() if is_instance_valid(_sieve) else Vector3.INF
+
+
+# The way out as a goal: only once what the last blow did has been seen.
+func way_on() -> Vector3:
+	return way_out_at() if _finale.seen() else Vector3.INF
 
 
 # How far out the light on the floor has run, 0 when there is none.

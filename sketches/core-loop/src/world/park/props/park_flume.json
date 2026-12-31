@@ -2150,5 +2150,8 @@
   ],
   "seed": 1021
  },
+ "scenes": [
+  {"id": "flume_bridge_bell", "at": [-205.2, -145.4], "y": 56.95, "yaw_deg": -132.2, "hit_node": "Hit_bell", "hit_kind": "ring", "hit_axis": "x", "hit_pitch": 0.62}
+ ],
  "pin": 516812412
 }
