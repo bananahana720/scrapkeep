@@ -69,7 +69,11 @@ func _rules() -> void:
 	_ok = t.check("the chain stops at x5", r.mult == TableRules.MOST)
 	var owed := r.pot
 	_ok = t.check("a chain that ends pays once, and every light is on", is_equal_approx(r.tick(TableRules.PEAK_S), owed) and r.pot == 0.0 and r.mult == 0 and r.lit("a"))
+	_ok = t.check("without a chain its time is whole", is_equal_approx(r.time_share(), 1.0))
 	_ok = r.shoot("b")
+	_paid = r.tick(TableRules.LINK_S * 0.5)
+	_ok = t.check("half its time later half is left", is_equal_approx(r.time_share(), 0.5))
+	r.left_s = TableRules.LINK_S
 	_paid = r.tick(5.0)
 	r.wreck(10.0)
 	_ok = t.check("a machine beaten gives a second back", is_equal_approx(r.left_s, TableRules.LINK_S - 4.0))

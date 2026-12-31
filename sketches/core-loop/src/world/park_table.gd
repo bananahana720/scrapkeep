@@ -33,6 +33,12 @@ const LAMP_M := 1.9
 const DROP_M := 5.4
 const RAIL_M := 0.4
 const DROP_S := 0.18
+# Under every rail hang as many lamps as the chain can have steps. So many burn as it has.
+const STEP_LAMP_M := 1.2
+const STEP_GAP_M := 1.8
+const STEP_UNDER_M := 1.5
+# The rail gets shorter in so many steps.
+const RAIL_STEPS := 60
 const FLASH_S := 0.35
 const BEAT_S := 0.5
 # A called horde comes from where the ball rolls to, so that it is met and not left behind.
@@ -49,6 +55,10 @@ class Shot:
 	var lit: MeshInstance3D
 	var dark: MeshInstance3D
 	var targets: Array[Node3D] = []
+	var rails: Array[MeshInstance3D] = []
+	var rail_m: Array[float] = []
+	# The lamps of the chain, step by step: the first MOST belong to the first rail.
+	var steps: Array[MeshInstance3D] = []
 	# How wide it was drawn last, and whether as a lit one.
 	var wide := 0.0
 	var drawn_lit := false
@@ -61,6 +71,8 @@ var _last_ball := Vector3.INF
 var _clock := 0.0
 # The mode that runs has not had its horde yet.
 var _owes_horde := false
+var _shown_steps := -1
+var _shown_time := -1
 var _iron := _paint(Color(0.2, 0.2, 0.22))
 var _lamp_lit := _paint(Palette.LEDGER_CREAM)
 var _lamp_made := _paint(Palette.ARC)
@@ -94,7 +106,7 @@ func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 		if draw:
 			shot.lit = _light(shot.at, _heads(shot.at))
 			shot.dark = _light(shot.at, _band(shot.at))
-			shot.targets = _targets(shot.at)
+			shot.targets = _targets(shot)
 		_shots.append(shot)
 		ids.append(shot.id)
 	rules = TableRules.new(ids)
@@ -219,8 +231,25 @@ func _call_owed(ball: Vector3) -> void:
 	_owes_horde = not horde.call_horde(ball + way.normalized() * AHEAD_M)
 
 
+# What the chain is worth and how long it lasts can be read at every open gate, where the player looks anyway.
+func _show_chain() -> void:
+	var time := ceili(rules.time_share() * RAIL_STEPS)
+	if rules.mult != _shown_steps:
+		_shown_steps = rules.mult
+		for shot in _shots:
+			for i in shot.steps.size():
+				shot.steps[i].material_override = _lamp_made if i % TableRules.MOST < rules.mult else _iron
+	if time != _shown_time:
+		_shown_time = time
+		for shot in _shots:
+			for i in shot.rails.size():
+				var long := shot.rail_m[i] * maxf(0.02, float(time) / RAIL_STEPS)
+				shot.rails[i].basis = shot.rails[i].basis.orthonormalized() * Basis.from_scale(Vector3(RAIL_M, RAIL_M, long))
+
+
 func _show(delta: float) -> void:
 	_clock += delta
+	_show_chain()
 	var beat := 0.06 * sin(TAU * _clock / BEAT_S) if rules.phase == TableRules.PEAK else 0.0
 	for shot in _shots:
 		if shot.lit == null:
@@ -247,7 +276,8 @@ func _show(delta: float) -> void:
 
 # Drop targets: posts round the mouth with a lamp on top, seen from afar over a crest where the ground light is not. The
 # ball rolls between them; none is solid. They drop as the shot is made and come up again with the next chain.
-func _targets(at: Vector3) -> Array[Node3D]:
+func _targets(shot: Shot) -> Array[Node3D]:
+	var at := shot.at
 	var out: Array[Node3D] = []
 	for i in TARGETS:
 		var turn := TAU * (i + 0.5) / TARGETS
@@ -268,6 +298,13 @@ func _targets(at: Vector3) -> Array[Node3D]:
 		var way: Vector3 = (out[(i + 1) % TARGETS].get_parent() as Node3D).position - here
 		var rail := _part(out[i], BoxMesh.new(), Vector3(RAIL_M, RAIL_M, way.length()), 0.0, _lamp_lit)
 		rail.transform = Transform3D(Basis.looking_at(way) * Basis.from_scale(rail.scale), way * 0.5 + Vector3.UP * TARGET_M)
+		shot.rail_m.append(way.length())
+		shot.rails.append(rail)
+		var along := way.normalized()
+		for step in TableRules.MOST:
+			var lamp := _part(out[i], SphereMesh.new(), Vector3.ONE * STEP_LAMP_M, 0.0, _iron)
+			lamp.position = way * 0.5 + along * STEP_GAP_M * (step - (TableRules.MOST - 1) * 0.5) + Vector3.UP * (TARGET_M - STEP_UNDER_M)
+			shot.steps.append(lamp)
 	return out
 
 

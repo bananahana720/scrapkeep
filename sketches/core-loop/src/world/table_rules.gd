@@ -86,6 +86,13 @@ func tick(delta: float) -> float:
 	return end() if left_s <= 0.0 else 0.0
 
 
+# How much of its time the running chain, mode or peak still has, from 1 down to 0. Without a chain it is 1.
+func time_share() -> float:
+	if phase != NONE:
+		return clampf(phase_left_s / (MODE_S if phase == MODE else PEAK_S), 0.0, 1.0)
+	return clampf(left_s / LINK_S, 0.0, 1.0) if mult > 0 else 1.0
+
+
 func lit(id: String) -> bool:
 	return not id in chain
 
