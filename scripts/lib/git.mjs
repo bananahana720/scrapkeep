@@ -161,8 +161,7 @@ export function rangeCommits(
     // quirk: with two common ancestors git joins those first and may ask GitHub for what it has just written itself. By
     // the second time that lies on the disk.
     if (!settled(ran)) ran = gitRun(join, { cwd });
-    if (!settled(ran))
-      throw new Error(`the merge ${sha} is unread: ${(ran.stderr || "").trim()}`);
+    if (!settled(ran)) throw new Error(`the merge ${sha} is unread: ${(ran.stderr || "").trim()}`);
     const [made] = ran.stdout.split("\n");
     return gitExec(
       ["-c", "core.quotePath=false", "diff-tree", "-r", "--no-renames", "--name-only", made, sha],
