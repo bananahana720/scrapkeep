@@ -245,7 +245,7 @@ func _reach_pin(kind: String, enemy) -> void:
 	enemy.set_physics_process(false)
 	enemy._clear_telegraph()
 	if kind == "chaser":
-		enemy._begin_windup(Vector3.FORWARD)
+		enemy._begin_windup(Vector3.FORWARD * (enemy.radius + 1.4))
 	else:
 		# Since MG-11 the charge aims where a still ball is, not along the heading it is handed, so the ball
 		# waits ahead on the line the probes below use.
@@ -324,7 +324,11 @@ func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> vo
 	_t.check("%s: in the first ticks of its run the mark and way out stay and no dense band" % kind, early_ok)
 	_t.check("%s: once the run is over the mark is gone" % kind, cleared)
 	_t.check("%s: up on every sampled tick short of the reach (%d sampled)" % [kind, up_samples], up_samples >= 1 and up_ok)
-	_t.check("%s: down on every sampled tick the reach covers the ball, the lane still there (%d sampled)" % [kind, down_samples], down_samples >= 1 and down_ok)
+	# A lunge at a stopped ball is over the moment it lands, so no tick is left to sample; `_arrival` holds
+	# the mark down there. The charge runs on past the ball.
+	var over_at_hit: bool = kind == "chaser" and enemy.state != in_run and enemy.landed_attack == "lunge"
+	_t.check("%s: down on every sampled tick the reach covers the ball, the lane still there (%d sampled)" % [kind, down_samples],
+		down_ok and (down_samples >= 1 or over_at_hit), "over at the hit %s" % over_at_hit)
 	_t.check("%s: on every run tick the descriptor's body_reach is the owner's hit reach %.2f (%d sampled)" % [kind, want_reach, reach_samples], reach_samples >= 1 and reach_ok)
 	_reach_pin(kind, enemy)
 	if is_instance_valid(enemy):

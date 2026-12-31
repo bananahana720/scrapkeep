@@ -63,6 +63,10 @@ func _run() -> void:
 		t.check(kind + " keeps warning and height contrast", tones_match)
 		var role := "outline" if i == 3 else "edge"
 		var old_area := _area(a[role].tris)
+		# With the hard light, the look of today, a lane's rim is a thin line everywhere. The measure stays the thick one.
+		if kind == "threat_lane":
+			var lane: Telegraph = ordinary[i]
+			old_area *= Threat.RAIL / Threat.lane_rail(lane.descriptor())
 		var new_area := _area(b[role].tris)
 		t.check(kind + " leaves room to see between adjacent strokes", new_area > 0.1 * old_area and new_area <= 0.56 * old_area, "%.2f of %.2f" % [new_area, old_area])
 		t.check(kind + " keeps a dark keyline", _area(b[role + "_under"].tris) > new_area)
