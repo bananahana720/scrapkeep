@@ -210,9 +210,11 @@ func _words() -> void:
 	stuck.append(_boss.plate_reading()["stuck"])
 	lines[_boss.plate_reading()["line"]] = true
 	# He points once a round, and the words for the last plate come with it.
-	var river: Node = _boss.arena.get_node("RiverIntake")
+	var arena: Node = _boss.arena
+	var river: Node = arena.get_node("RiverIntake")
 	var chair: Perch = river.get("chair")
-	var from: Vector3 = _boss.ctx.player.shown_position()
+	var ball: Node = _boss.ctx.player
+	var from: Vector3 = ball.call("shown_position")
 	var _hit := _boss.works.hit_admiral(from, chair.middle(), from, _boss.ship.hull)
 	var _d := _t.check("a shot at the admiral brings the words of the last plate back", not lines.has(_boss.plate_reading()["line"]))
 	_boss.jump_to_phase(Boss.CHASE_PHASE)
