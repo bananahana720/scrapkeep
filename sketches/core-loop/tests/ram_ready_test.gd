@@ -12,6 +12,7 @@ const RamReady := preload("res://src/presentation/ram_ready.gd")
 #   g  its colours are neither danger nor goal
 #   h  the plate hangs on the metal of every kind
 #   i  the shape of the metal is worked out before the fight
+#   k  it promises only what a ram then does, also through armour and plates, and its smoke thins out
 #   e  a shot ticks on the pad, but never over the feel of a ram (j: nor does the sign)
 
 const FULL := 400.0
@@ -60,9 +61,55 @@ func _cases() -> void:
 		_game.events.stage_entered.emit(1, false)
 		t.check("d %d: the next park shuts them all" % hz, not RamReady.ready_for_ram(left))
 		left.queue_free()
+	await _keeps_its_word()
 	await _looks()
 	await _shots()
 	t.check("a it was opened often enough to judge", ready.opened >= 6, "%d" % ready.opened)
+
+
+# k: whatever armour or plate a machine wears, a machine that shows the sign is wrecked by a ram at cruising speed, and
+# one that shows none at the same health is not. Its smoke then thins out instead of vanishing.
+func _keeps_its_word() -> void:
+	var cruise: float = _game.player.tuning.tier_cruise()
+	var shown := 0
+	for kind: String in ["drill_crew", "plated_brute", "chaser"]:
+		for bare: bool in [false, true]:
+			for left: float in [14.0, 22.0, 30.0]:
+				await _quiet(0.1)
+				var enemy: Node3D = _game.ctx.spawner.spawn_enemy(kind, _game.player.ball_position() + FAR * 3.0 + Vector3.UP * 12.0)
+				enemy.process_mode = Node.PROCESS_MODE_DISABLED
+				enemy.max_hp = FULL
+				enemy.hp = FULL
+				if bare and enemy.get("plates") != null:
+					enemy.plates = 0
+				await _strike_to(enemy, "turret", left)
+				var says := RamReady.ready_for_ram(enemy)
+				shown += int(says)
+				_game.ctx.spawner.strike(enemy, "ram", cruise)
+				var gone: bool = not is_instance_valid(enemy) or enemy.is_dead()
+				t.eq("k %s, %s, %d left: the sign says what the ram does" % [kind, "bare" if bare else "plated", roundi(left)], says, gone)
+				if is_instance_valid(enemy):
+					enemy.queue_free()
+	t.check("k it was shown often enough to judge", shown >= 6, "%d" % shown)
+	var ready: Node = _game.presentation.ram_ready
+	for by: String in ["ram", "mended"]:
+		await _quiet(1.8)
+		var enemy := await _hurt("turret", 6.0)
+		await _quiet(0.2)
+		if by == "ram":
+			_game.ctx.spawner.strike(enemy, "ram", cruise)
+		else:
+			enemy.hp = FULL
+		await physics_frame
+		await physics_frame
+		await process_frame
+		var left_over := ready.get_children().filter(func(one: Node) -> bool: return one is CPUParticles3D and not one.is_queued_for_deletion())
+		t.eq("k %s: the smoke outlives the sign" % by, left_over.size(), 1)
+		t.check("k %s: and makes no new puffs, but moves" % by, left_over.all(func(one: CPUParticles3D) -> bool: return not one.emitting and one.is_processing_internal()))
+		await _quiet(1.8)
+		t.eq("k %s: then it is gone" % by, ready.find_children("*", "CPUParticles3D", false, false).size(), 0)
+		if is_instance_valid(enemy):
+			enemy.queue_free()
 
 
 # f: the plate and the smoke fit the machine, whatever scale its body has, and only the nearest machines burn.
@@ -150,6 +197,13 @@ func _shots() -> void:
 	_juice.rumble("ram", 0.6)
 	_juice.rumble("heat_redline")
 	t.eq("j a danger is felt over a light ram", _juice.rumbling(), "heat_redline")
+	await _quiet(1.0)
+	_juice.rumble("heat_redline")
+	_juice.rumble("ram_ready")
+	await _quiet(0.3)
+	t.eq("j the sign leaves the burning fuse its rumble", _juice.rumbling(), "heat_redline")
+	_juice.rumble("ram")
+	t.eq("j a ram is still felt over it", _juice.rumbling(), "ram")
 	alone.queue_free()
 	beside.queue_free()
 
