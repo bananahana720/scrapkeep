@@ -1,0 +1,196 @@
+{
+	"handling_hits_test": {
+		"grazes a chaser at 29 m/s: per cent kept": {
+			"120": 93.13,
+			"60": 93.11,
+			"90": 94.55
+		},
+		"rams a ballast_heavy at 26 m/s that ends: m/s ahead": {
+			"120": 25.43,
+			"60": 25.43,
+			"90": 25.43
+		},
+		"rams a ballast_heavy at 26 m/s that lives: m/s ahead": {
+			"120": -14.89,
+			"60": -14.94,
+			"90": -14.75
+		},
+		"rams a chaser at 26 m/s that ends: m/s ahead": {
+			"120": 25.43,
+			"60": 25.43,
+			"90": 25.43
+		},
+		"rams a chaser at 26 m/s that lives: m/s ahead": {
+			"120": 21.72,
+			"60": 21.72,
+			"90": 21.68
+		},
+		"rams a lobber at 26 m/s that ends: m/s ahead": {
+			"120": 25.43,
+			"60": 25.43,
+			"90": 25.43
+		},
+		"rams a lobber at 26 m/s that lives: m/s ahead": {
+			"120": -5.15,
+			"60": -5.15,
+			"90": -5.14
+		}
+	},
+	"handling_numbers_test": {
+		"D at 14 m/s: degrees turned in a second": {
+			"120": 44.19,
+			"60": 44.2,
+			"90": 44.19
+		},
+		"D at 14 m/s: m/s after a second": {
+			"120": 17.78,
+			"60": 17.78,
+			"90": 17.78
+		},
+		"D at 25 m/s: degrees turned in a second": {
+			"120": 28.46,
+			"60": 28.47,
+			"90": 28.46
+		},
+		"D at 25 m/s: m/s after a second": {
+			"120": 26.04,
+			"60": 26.05,
+			"90": 26.04
+		},
+		"S at 14 m/s: seconds until it rolls back": {
+			"120": 0.43,
+			"60": 0.43,
+			"90": 0.42
+		},
+		"W+D at 25 m/s: degrees turned in a second": {
+			"120": 34.87,
+			"60": 34.82,
+			"90": 34.85
+		},
+		"boost at 14 m/s: m/s after a second": {
+			"120": 20.07,
+			"60": 20.09,
+			"90": 20.08
+		},
+		"boost at 14 m/s: m/s after a tenth": {
+			"120": 22.69,
+			"60": 22.89,
+			"90": 22.76
+		},
+		"boost at 28 m/s: m/s after a second": {
+			"120": 33.01,
+			"60": 33.02,
+			"90": 33.02
+		},
+		"boost at 28 m/s: m/s after a tenth": {
+			"120": 36.58,
+			"60": 36.77,
+			"90": 36.64
+		},
+		"brake down 20 degrees, metres": {
+			"120": 14.72,
+			"60": 14.99,
+			"90": 14.8
+		},
+		"brake from 19 m/s, metres": {
+			"120": 7.8,
+			"60": 7.96,
+			"90": 7.85
+		},
+		"brake up 20 degrees, metres": {
+			"120": 5.0,
+			"60": 5.08,
+			"90": 5.03
+		},
+		"brake up 5 degrees, metres": {
+			"120": 6.98,
+			"60": 7.12,
+			"90": 7.03
+		},
+		"coast from 25 m/s: m/s after two seconds": {
+			"120": 21.09,
+			"60": 21.1,
+			"90": 21.1
+		},
+		"jump at 20 m/s, metres far": {
+			"120": 19.76,
+			"60": 19.75,
+			"90": 19.76
+		},
+		"jump at 20 m/s, metres high": {
+			"120": 3.17,
+			"60": 3.11,
+			"90": 3.15
+		},
+		"landing from 10 m at 25 m/s: m/s half a second later": {
+			"120": 24.08,
+			"60": 23.73,
+			"90": 24.15
+		},
+		"reeled to a hook 40 m ahead, 16 m up, at 20 m/s: m/s after a second": {
+			"120": 21.07,
+			"60": 20.94,
+			"90": 21.01
+		},
+		"reeled to a hook 40 m ahead, 16 m up, at 20 m/s: metres in two seconds": {
+			"120": 47.08,
+			"60": 46.78,
+			"90": 46.97
+		},
+		"round a hook 15 m aside at 20 m/s: degrees turned in a second": {
+			"120": 79.16,
+			"60": 79.39,
+			"90": 79.17
+		},
+		"round a hook 15 m aside at 20 m/s: m/s after a second": {
+			"120": 17.97,
+			"60": 17.98,
+			"90": 17.99
+		},
+		"slam from 10 m at 25 m/s: m/s half a second later": {
+			"120": 0.0,
+			"60": 0.02,
+			"90": 0.01
+		},
+		"slam from 10 m at 25 m/s: seconds to the ground": {
+			"120": 0.34,
+			"60": 0.35,
+			"90": 0.34
+		},
+		"start: m/s after half a second": {
+			"120": 16.05,
+			"60": 16.07,
+			"90": 16.06
+		},
+		"start: metres in two seconds": {
+			"120": 29.88,
+			"60": 29.87,
+			"90": 29.88
+		},
+		"tapped jump at 20 m/s, metres far": {
+			"120": 19.76,
+			"60": 19.75,
+			"90": 19.76
+		},
+		"tapped jump at 20 m/s, metres high": {
+			"120": 3.17,
+			"60": 3.11,
+			"90": 3.15
+		},
+		"wall met at 20 degrees at 25 m/s: m/s after a second": {
+			"120": 17.0,
+			"60": 16.85,
+			"90": 16.86
+		},
+		"wall met at 45 degrees at 25 m/s: m/s after a second": {
+			"120": 12.65,
+			"60": 12.36,
+			"90": 12.94
+		},
+		"wall met at 90 degrees at 25 m/s: m/s after a second": {
+			"120": 5.96,
+			"60": 5.96,
+			"90": 5.96
+		}
+	}
+}

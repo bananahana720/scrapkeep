@@ -12,6 +12,9 @@ const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const ClearViewProps := preload("res://src/movement/clear_view_props.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
+## It stands whole.
+signal built
+
 # What lies over the shaft is in this group for as long as it does.
 const COVERS := "shaft_cover"
 const HALF_WIDTH := 8.0
@@ -42,6 +45,9 @@ const DECK_RADIUS := 13.0
 const DECK_RINGS := 8
 const DECK_SIDES := 40
 const HATCH := 3.4
+# Lower than this no ball gets under the cage's plate, and the plate closes the shaft.
+const PLATE_LIES_M := 2.2
+const PLATE_R := HATCH - 0.2
 const LEAVES := 8
 const TOUCH := 1.25
 # The lens stands this far over the iron, comes no nearer the ball than this to get out of it, and goes back this fast.
@@ -125,6 +131,7 @@ var skips: Array[AnimatableBody3D] = []
 var bearings: Array[Vector3] = []
 var deck: StaticBody3D
 var cage: Node3D
+var plate: MeshInstance3D
 var props: Array[MeshInstance3D] = []
 var _worn: Array[Array] = []
 var ground: Ground
@@ -241,6 +248,11 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 	pose()
 	add_to_group(COVERS)
 	add_to_group(ChaseCamera.FILLED_RAMP)
+	built.emit()
+
+
+func plate_lies() -> bool:
+	return _hoist.height < PLATE_LIES_M
 
 
 # The narrowest bowl of the layout round the headframe is the machine's own: a wider one is the mine itself.
@@ -526,7 +538,12 @@ func _build_cage() -> void:
 	cage = Node3D.new()
 	cage.name = "Cage"
 	add_child(cage)
-	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.cage_red()), Vector3.DOWN * 0.2))
+	# It hangs between the lens and a ball under it, and thins there as one piece (presentation/pit_plate_glass.gd).
+	var disc := ArrayMesh.new()
+	disc.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Look.drum(PLATE_R, 0.4).get_mesh_arrays())
+	plate = Look.view(disc, _look.cage_red(), Vector3.DOWN * 0.2)
+	plate.name = "Plate"
+	cage.add_child(plate)
 	cage.add_child(Look.view(Look.cage_frame(HATCH - 0.3, Hoist.LEVEL), Look.at_lens(_look.dark_iron())))
 	cage.add_child(Look.view(Look.cage_roof(HATCH + 0.4), Look.at_lens(_look.cage_yellow()), Vector3.UP * Hoist.LEVEL))
 	# The long props span the resting camera arm as they swing past the ball.
