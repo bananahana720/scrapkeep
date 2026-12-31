@@ -40,7 +40,8 @@ var _hot := 0.0
 var _lines := PackedVector2Array()
 # For each line in _lines whether it is a lash.
 var _lashes: Array[bool] = []
-var _lash_way := Vector2.ZERO
+# The way the ball's own bolt left it in the last picture.
+var _own_way := Vector2.ZERO
 # What is left of the sign that a piece broke, from 1 to 0, and where it is.
 var _broke := 0.0
 var _broke_at := Vector2.INF
@@ -88,14 +89,17 @@ func track(cam: Camera3D, ball: Vector3, field: StrikeField) -> void:
 			_target = cam.unproject_position(at) - position
 			_live = field.strikes_now()
 			_waits = carry.waiting()
-	for i in range(0, field.hold_line.size(), 2):
-		_add_line(cam, ball if i == 0 else field.hold_line[i], field.hold_line[i + 1], i == 0)
+	if field.hold_line.is_empty():
+		_own_way = Vector2.ZERO
+	elif cam.is_position_behind(field.hold_line[-1]):
+		_add_line(cam, ball, field.hold_line[-1], true)
+	else:
+		for i in range(0, field.hold_line.size(), 2):
+			_add_line(cam, ball if i == 0 else field.hold_line[i], field.hold_line[i + 1], i == 0)
 	_broke = field.broke_left / field.BROKE_S
 	_broke_at = _lines[1] if _broke > 0.0 and not _lines.is_empty() else Vector2.INF
 	for i in range(0, field.arcs.size(), 2):
 		_add_line(cam, field.arcs[i], field.arcs[i + 1], false)
-	if not _lashes.has(true):
-		_lash_way = Vector2.ZERO
 	visible = visible or _target.is_finite() or not _lines.is_empty()
 	if visible:
 		queue_redraw()
@@ -113,28 +117,28 @@ func _add_line(cam: Camera3D, a: Vector3, b: Vector3, own: bool) -> void:
 	if own:
 		var rim := cam.unproject_position(a + cam.global_basis.x * Tuning.RADIUS).distance_to(cam.unproject_position(a))
 		if lash:
-			_lash_way = _turned(_way_behind(cam, b))
-			to = from + _lash_way * (rim + cam.get_viewport().get_visible_rect().size.y * LASH)
+			_own_way = _turned(_way_behind(cam, b))
+			to = from + _own_way * (rim + cam.get_viewport().get_visible_rect().size.y * LASH)
+		else:
+			_own_way = from.direction_to(to)
 		from = from.move_toward(to, rim)
 	var _more := _lines.append(from)
 	_more = _lines.append(to)
 	_lashes.append(lash)
 
 
-# The way to a place behind the lens, as his head at the edge points (edge_markers.gd): up while he hangs over the player,
-# else down, and to his side.
+# The way to a place behind the lens, as on a map and as his head at the edge points: down, and to his side.
 static func _way_behind(cam: Camera3D, at: Vector3) -> Vector2:
 	var seen := cam.global_transform.affine_inverse() * at
-	var up := at.y - cam.global_position.y
 	var behind := maxf(0.0, (at - cam.global_position).dot(cam.global_basis.z.slide(Vector3.UP).normalized()))
-	return Vector2(seen.x, -up if up > behind else maxf(-seen.y, 0.0) + behind).normalized()
+	return Vector2(seen.x, maxf(-seen.y, 0.0) + behind).normalized()
 
 
-# A lash swings round and never jumps.
+# A lash swings round and never jumps, also from the line it was before he came behind the lens.
 func _turned(way: Vector2) -> Vector2:
-	if _lash_way == Vector2.ZERO:
+	if _own_way == Vector2.ZERO:
 		return way
-	return Vector2.from_angle(rotate_toward(_lash_way.angle(), way.angle(), LASH_TURNS * get_process_delta_time()))
+	return Vector2.from_angle(rotate_toward(_own_way.angle(), way.angle(), LASH_TURNS * get_process_delta_time()))
 
 
 # Of a bolt from `a` to `b` the part that is in the picture, or nothing. One that comes from behind the lens or goes out at

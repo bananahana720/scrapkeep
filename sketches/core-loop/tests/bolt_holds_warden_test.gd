@@ -40,6 +40,8 @@ const ASTRAY_DEG := 10.0
 # Another bolt, away from all this, and how long it shows at least.
 const OTHER := Vector3(900.0, 0.0, 900.0)
 const OTHER_S := 0.3
+# Radians a second.
+const SWINGS := 7.5
 const MOST_OF_FALL := 0.5
 const GONE_S := 0.5
 const AFTER_S := 1.2
@@ -113,6 +115,7 @@ class Watch extends Node:
 	var now_s := 0.0
 	# Until when the ball had its bolt.
 	var held_until := INF
+	var _way := Vector2.ZERO
 
 	func _init() -> void:
 		process_priority = 1000
@@ -128,7 +131,18 @@ class Watch extends Node:
 		if field.carry.seconds_left() > 0.0:
 			held_until = now_s
 		rows.append({"s": now_s, "left": world.warden.chunks_left(), "held": field.carry.seconds_left() > 0.0,
-			"bolts": drawn.size() >> 1, "long": to_warden(drawn), "away": to_warden(away)})
+			"bolts": drawn.size() >> 1, "long": to_warden(drawn), "away": to_warden(away),
+			"turned": _turned(drawn, disc) / delta})
+
+	# How far the bolt of a ball that holds a Warden behind the lens has turned since the last picture.
+	func _turned(drawn: PackedVector2Array, disc: Vector2) -> float:
+		var was := _way
+		_way = Vector2.ZERO
+		if held_until < now_s and not drawn.is_empty() and not lens.is_position_behind(world.player.shown_position()):
+			_way = disc.direction_to(drawn[1])
+		if was == Vector2.ZERO or _way == Vector2.ZERO or not lens.is_position_behind(world.warden.global_position):
+			return 0.0
+		return absf(was.angle_to(_way))
 
 	# How much of a bolt from the ball towards the Warden is in the picture beyond the ball's rim, as a share of the picture's
 	# height. 0 when there is none.
@@ -215,6 +229,10 @@ func _delivered(id: String, rows: Array[Dictionary]) -> void:
 		"%.0f %% of %.2f s, want over %.0f %%" % [share * 100.0, broke_s - torn_s, MOST_OF_FALL * 100.0])
 	if _shows(rows[broke]):
 		_ok = t.check(id + ": plant: one that leaves him does not count", rows[broke].away == 0.0, "%.2f" % rows[broke].away)
+	var most := 0.0
+	for row: Dictionary in rows.slice(torn + 2, broke):
+		most = maxf(most, row.turned)
+	_ok = t.check(id + ": while he is behind the lens it swings round and never jumps", most <= SWINGS, "%.1f radians a second, want %.1f" % [most, SWINGS])
 	var last_s := 0.0
 	for row: Dictionary in rows.slice(broke):
 		var row_s: float = row.s
