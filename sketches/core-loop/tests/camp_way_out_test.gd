@@ -1,4 +1,6 @@
+# smoke: solo timeout=300s
 extends SceneTree
+# slow: rolls out of Camp on every side at three rates, up to 20 s a roll
 # guards: src/world/camp_ground.gd _make_rim_solid _read _add_solid
 
 # Rule: there is one way out of Camp, and it is the one you see.
