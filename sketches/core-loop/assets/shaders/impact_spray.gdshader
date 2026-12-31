@@ -15,7 +15,9 @@ instance uniform bool bare = false;
 varying flat float family;
 varying flat float seed;
 varying flat float progress;
-varying flat float light;
+varying float light;
+varying float gloss;
+varying flat float plate_piece;
 varying flat float fade;
 
 #include "res://assets/shaders/horde_effects.gdshaderinc"
@@ -39,16 +41,25 @@ void vertex() {
 	vec3 velocity = mat3(MODEL_MATRIX) * INSTANCE_CUSTOM.xyz * power;
 	vec3 gravity = vec3(0.0, -32.0, 0.0);
 	if (brief) {
-		// Fast procs unfurl at the contact, clear the plate, and expire before the next beat.
-		vec2 ray = vec2(cos(float(INSTANCE_ID) * 2.4), sin(float(INSTANCE_ID) * 2.4));
-		if (form == FRACTURE) {
-			float a = float(INSTANCE_ID % 4) * 1.570796 + 0.55 + 0.21 * seed;
-			ray = vec2(cos(a), sin(a));
+		// A quick blow is over in a fifth of a second, so `age` runs faster than the clock here.
+		float real = age / 3.6;
+		float own = fract(sin(float(INSTANCE_ID) * 12.9898) * 43758.5453);
+		progress = clamp(age / (0.36 + 0.42 * seed), 0.0, 1.0);
+		float a = float(INSTANCE_ID) * 2.4 + own;
+		float pace = (2.2 + 9.0 * own * own) * power;
+		if (form == SPARK) {
+			// It crawls over the plate: rooted, and at a new angle with every jump.
+			// With flashes reduced it stays where it struck.
+			a += floor(real * 26.0) * (1.7 + own) * step(0.99, heat);
+			pace = 0.01;
+		} else if (form == FRACTURE) {
+			// The seam lets go to both sides, along one line.
+			a = 0.6 + 0.8 * (own - 0.5) + 3.14159 * float(INSTANCE_ID % 2);
+			pace *= 1.7;
 		}
-		progress = clamp(age / (0.42 + 0.35 * seed), 0.0, 1.0);
-		t = progress * (2.0 - progress);
-		velocity = (INV_VIEW_MATRIX[0].xyz * ray.x + INV_VIEW_MATRIX[1].xyz * ray.y) * (1.35 + 2.0 * seed) * power;
-		gravity = vec3(0.0);
+		velocity = (INV_VIEW_MATRIX[0].xyz * cos(a) + INV_VIEW_MATRIX[1].xyz * sin(a) + INV_VIEW_MATRIX[2].xyz * 0.45 * seed) * pace;
+		gravity = form == SPARK ? vec3(0.0) : vec3(0.0, -22.0, 0.0);
+		t = real;
 	} else if (form == SLAM) {
 		velocity.xz *= 1.22;
 		velocity.y = max(0.9, velocity.y * 0.54);
@@ -56,6 +67,7 @@ void vertex() {
 		gravity.y = -18.0;
 		velocity.y += 1.8;
 	}
+	plate_piece = chip > 0.5 && !brief ? 1.0 : 0.0;
 	vec3 pos;
 	if (flare > 0.5 && !brief) {
 		velocity *= 0.35;
@@ -67,7 +79,7 @@ void vertex() {
 	float end = 1.0 - smoothstep(0.64, 1.0, progress);
 	fade = opacity * smoothstep(1.3, 3.6, d) * end;
 	vec2 q = VERTEX.xy;
-	if (brief && INSTANCE_ID >= (form == FRACTURE ? 8 : 11)) {
+	if (brief && INSTANCE_ID >= (form == SPARK ? 7 : 34)) {
 		end = 0.0;
 		fade = 0.0;
 	}
@@ -76,40 +88,46 @@ void vertex() {
 		float b = seed * 8.0 - t * (7.0 + seed * 6.0);
 		vec3 right = vec3(cos(a), 0.0, sin(a));
 		vec3 up = vec3(-sin(a) * sin(b), cos(b), cos(a) * sin(b));
-		vec3 n = cross(right, up);
-		light = abs(dot(n, normalize(eye + vec3(0.5, 0.85, -0.25))));
-		vec2 plate = vec2(0.44 + 0.30 * seed, 0.28 + 0.22 * fract(seed * 7.9));
+		// The scrap lies in x and z, so this order keeps its faces turned outward.
+		vec3 n = cross(up, right);
+		// Many small scraps and a few large ones: a machine does not break into equal cards.
+		float grade = fract(seed * 7.9);
+		vec3 plate = vec3(0.13 + 0.42 * grade * grade * grade, 0.10 + 0.10 * seed, 0.09 + 0.26 * grade * grade * seed);
 		if (form == SPLINTER) {
-			plate = vec2(0.09 + 0.10 * fract(seed * 7.9), 0.45 + 0.75 * seed);
+			plate = vec3(0.09 + 0.10 * grade, 0.12, 0.45 + 0.75 * seed);
 		} else if (form == RUBBLE) {
-			plate = vec2(0.20 + 0.26 * seed, 0.18 + 0.22 * fract(seed * 7.9));
+			plate = vec3(0.20 + 0.26 * seed, 0.34 + 0.5 * seed, 0.18 + 0.22 * grade);
 		}
-		pos += (right * q.x * plate.x + up * q.y * plate.y) * size * end;
+		vec3 q3 = VERTEX * plate * UV2.x;
+		pos += (right * q3.x + n * q3.y + up * q3.z) * size * end;
+		vec3 face = normalize(right * NORMAL.x / plate.x + n * NORMAL.y / plate.y + up * NORMAL.z / plate.z);
+		vec3 sun = normalize(vec3(0.42, 0.78, 0.46));
+		light = 0.30 + 0.16 * face.y + 0.72 * max(0.0, dot(face, sun));
+		gloss = pow(max(0.0, dot(face, normalize(sun + eye))), 24.0);
 	} else {
 		vec3 along = normalize(velocity + gravity * t);
 		vec3 side = cross(along, eye);
 		side /= max(0.001, length(side));
-		float width = mix(0.12 + seed * 0.10, 0.22 + seed * 0.21, flare);
-		float span = mix(0.56 + seed * 1.02, 1.4 + seed * 1.65, flare);
-		if (form != 0) {
-			// Only the leading rays carry the large signature cut. Leave air for the casing.
-			if (flare > 0.5) {
-				width *= form == SPARK ? 1.60 : (form == ICE ? 1.35 : 1.15);
-				span *= form == SLAM ? 0.34 : 0.46;
-			} else {
-				width *= 0.78;
-				span *= 0.6;
-			}
-			if (brief) {
-				width = (0.30 + seed * 0.14) * (form == SPARK ? 1.3 : 1.0);
-				span = (0.68 + seed * 0.55) * (form == FRACTURE ? 1.28 : 1.0);
-			}
+		float width;
+		float span;
+		if (form == 0 || (!brief && flare < 0.5)) {
+			// A spark is a point of hot metal; the eye sees the way it went in a fiftieth of a second.
+			float pace = length(velocity + gravity * t) * 0.024;
+			width = max(0.030 + 0.030 * seed, d * 0.0030);
+			span = clamp(pace * (0.6 + 0.8 * seed), 0.10, 0.75) * (1.0 - 0.6 * progress);
 		} else {
-			span *= flare > 0.5 ? 0.46 : 0.7;
+			width = mix(0.12 + seed * 0.10, 0.22 + seed * 0.21, flare) * (form == SPARK ? 1.60 : (form == ICE ? 0.80 : 1.0));
+			span = mix(0.56 + seed * 1.02, 1.4 + seed * 1.65, flare) * (form == SLAM ? 0.34 : 0.46);
+			if (brief) {
+				float grade = 0.25 + 0.75 * seed * seed;
+				width = form == SPARK ? 0.36 + 0.24 * seed : (form == FRACTURE ? 0.075 : 0.17) * grade;
+				span = form == SPARK ? 0.55 + 0.65 * seed : (form == FRACTURE ? 0.95 : (form == ICE ? 0.52 : 0.36)) * grade;
+			}
+			span *= 1.0 - (form == SPARK ? 0.0 : 0.6) * progress;
 		}
-		span *= 1.0 - 0.72 * progress;
-		pos += (side * q.x * width + along * (q.y - 0.30) * span) * size * end;
+		pos += (side * q.x * width + along * (q.y + (form == SPARK && brief ? 0.5 : -0.30)) * span) * size * end * (1.0 - UV2.x);
 		light = 1.0;
+		gloss = 0.0;
 	}
 	if (matter && chip < 0.5) {
 		fade = 0.0;
@@ -122,48 +140,36 @@ void vertex() {
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
-	vec3 hot = mix(vec3(0.45, 1.85, 2.95), vec3(4.8, 5.2, 5.6), heat);
-	if (bare) { hot = mix(vec3(1.6, 1.1, 0.6), vec3(4.8, 4.2, 3.4), heat); }
 	vec3 col;
 	float alpha = fade;
-	if (form >= SPLINTER) {
-		// Dull, in the colour of the thing itself. A splinter breaks off slanted at both ends, a stone has cut corners.
-		float edge = form == SPLINTER
-			? max(abs(p.x), abs(p.y) + 0.22 * abs(p.x + 0.5 - seed) + 0.10 * sin(p.x * 9.0 + seed * 20.0))
-			: max(max(abs(p.x), abs(p.y)), max(0.72 * p.x - 0.70 * p.y, dot(p, vec2(-0.74, 0.62))));
-		if (edge > 0.96) { discard; }
-		float grain = form == SPLINTER ? step(0.62, fract(p.x * 1.7 + seed * 5.0)) : step(0.25, p.x * 0.5 + p.y);
-		col = accent.rgb * (0.50 + 0.42 * fract(seed * 13.7)) * (0.62 + 0.5 * light) * (1.0 - 0.24 * grain);
-		col = mix(col, accent.rgb * 0.16, step(form == SPLINTER ? 0.80 : 0.86, edge));
+	if (plate_piece > 0.5) {
+		if (!FRONT_FACING) { discard; }
+		bool torn = UV.x > 0.5;
+		if (form >= SPLINTER) {
+			// Dull, in the colour of the thing itself, and paler where it broke.
+			col = accent.rgb * (0.50 + 0.42 * fract(seed * 13.7)) * light * (torn ? 1.35 : 1.0);
+		} else {
+			// Plate off a machine: iron or its brown primer, one scrap in five still in the player's paint, bright where it tore.
+			float kind = fract(seed * 23.1);
+			vec3 skin = bare ? paint.rgb * (0.35 + 0.5 * seed) : mix(vec3(0.055, 0.058, 0.062), vec3(0.150, 0.075, 0.045), step(0.45, kind));
+			skin = mix(skin, paint.rgb * 0.55, (bare ? 0.0 : 0.6) * step(0.80, kind));
+			vec3 raw = vec3(0.42, 0.40, 0.37);
+			col = (torn ? raw : skin) * light * 1.55 + vec3(1.0, 0.93, 0.80) * gloss * (torn ? 0.9 : 0.55);
+			// Fresh from the blow the tear still glows.
+			col += (torn ? 1.0 : 0.0) * vec3(1.9, 0.95, 0.30) * heat * pow(1.0 - progress, 5.0);
+		}
 	} else if (form != 0 && (brief || family == 1.0)) {
 		vec4 cut = cut_fragment(p, progress, seed, heat);
 		col = cut.rgb;
 		alpha *= cut.a;
-	} else if (family < 0.5) {
-		float edge = max(max(abs(p.x), abs(p.y)), max(0.65 * p.x - 0.64 * p.y, dot(p, vec2(-0.79, 0.68))));
-		if (edge > 0.98) { discard; }
-		// Curved glossy armor shard with crisp specular bevel and glowing sheared edge.
-		vec3 enamel = mix(vec3(0.055, 0.088, 0.165), paint.rgb, 0.18 + 0.34 * seed);
-		float sheen = pow(light, 5.5);
-		col = enamel * (0.46 + light * 1.65) + vec3(0.85, 0.98, 1.25) * 1.60 * sheen;
-		if (bare) { col = paint.rgb * (0.4 + 0.4 * seed) * (0.4 + light) + vec3(0.09, 0.08, 0.07) * sheen; }
-		col = mix(col, vec3(0.014, 0.018, 0.036), step(0.82, edge));
-		float cut = step(0.60 + 0.16 * p.x, p.y);
-		vec3 torn = bare ? vec3(1.15, 1.02, 0.86) : mix(hot, vec3(0.28, 1.75, 2.95), progress);
-		col = mix(col, torn, cut);
-		float rivet = distance(p, vec2(-0.47, -0.41));
-		col = mix(col, vec3(0.013, 0.018, 0.035), 1.0 - step(0.25, rivet));
-		col = mix(col, bare ? torn * 0.6 : vec3(0.72, 0.88, 0.98), 1.0 - step(0.13, rivet));
 	} else {
-		float w = max(0.0, min(1.0 - p.y, 3.2 * (p.y + 1.0)));
-		float r = abs(p.x) / max(0.01, w);
-		float inner = 1.0 - smoothstep(0.08, 0.40, r);
-		float tail = smoothstep(-0.98, 0.85, p.y);
-		vec3 rim = family > 2.5 ? vec3(0.08, 1.45, 2.65) : vec3(0.35, 1.95, 3.20);
-		if (form != 0) { rim = mix(accent.rgb * 1.1, rim, 0.13); }
-		col = mix(rim, hot, inner * (1.0 - tail * 0.72));
-		col = mix(col, vec3(0.022, 0.018, 0.026), smoothstep(0.49, 0.72, r));
-		alpha *= (1.0 - smoothstep(0.65, 0.99, r)) * (1.0 - tail * 0.45);
+		// White at the head, straw and then copper behind it, out before it lands.
+		float r = abs(p.x);
+		float back = clamp(p.y * 0.5 + 0.5, 0.0, 1.0);
+		float body = (1.0 - smoothstep(0.15 * (1.0 - back) + 0.05, 0.95 * (1.0 - 0.8 * back), r));
+		vec3 straw = form == 0 || bare ? vec3(1.9, 1.25, 0.62) : accent.rgb * 1.7 + vec3(0.2);
+		col = mix(mix(straw, vec3(3.6, 3.3, 2.7), heat), straw * vec3(0.75, 0.48, 0.30), clamp(progress * 1.2 + back * 0.5, 0.0, 1.0));
+		alpha *= body * (1.0 - back * 0.85);
 	}
 	ALBEDO = col;
 	ALPHA = alpha * horde_coverage(particle_view, horde_ball_view);

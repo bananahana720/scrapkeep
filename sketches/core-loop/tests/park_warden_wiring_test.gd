@@ -68,6 +68,7 @@ const UNCHANGED := [
         "contact_gain_scale": 150.0,
         "curve": 2.1,
         "heavy_ratio": 0.7,
+        "loads": true,
         "ram_shatters": false
       },
       "reach": 30.0,
@@ -89,6 +90,7 @@ const UNCHANGED := [
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
         "curve": 2.1,
+        "loads": true,
         "ram_shatters": false
       },
       "reach": 30.0,

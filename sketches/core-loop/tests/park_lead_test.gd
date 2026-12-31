@@ -20,6 +20,8 @@ const T := preload("res://tests/support/t.gd")
 # PLANT --plant-short-reach -> [park_islands: from the guard the lamp goes straight to the outpost]
 # PLANT --plant-two-leaders -> [an untouched job of two parts leaves the lamp alone]
 # PLANT --plant-hurt-at-once -> [an outpost whose crew only woke is not begun]
+# PLANT --plant-stick-free -> [held back towards it, a ball that still slides away keeps its goal]
+# PLANT --plant-never-rolls-on -> [with the stick free the lamp lets go of it]
 # PLANT --plant-back-wall -> [park_islands: no cache shows the road its back]
 
 const ARRIVES_S := 2.0
@@ -67,6 +69,7 @@ func _go() -> void:
 		await _arrival(map_id)
 		if not handed_over and _game.world.park_lead.leading().get("site") != null and _game.ctx.terrain.map().goal_stops.is_empty():
 			handed_over = true
+			await _rolling_past(map_id)
 			await _handing_over()
 	await _two_parts()
 	_t.check("one park begins with a site on an open road", handed_over)
@@ -224,6 +227,52 @@ func _arrival(map_id: String) -> void:
 			if way.slide(Vector3.UP).normalized().dot(offer.site.global_basis.z) < -0.5:
 				backward.append(offer.key)
 	_t.eq(map_id + ": no cache shows the road its back", backward, [])
+
+
+@warning_ignore_start("untyped_declaration", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "return_value_discarded")
+# The ball is held at one spot beyond the first thing and rolls away from it there: only the stick tells the two cases apart.
+func _rolling_past(map_id: String) -> void:
+	var lead = _game.world.park_lead
+	var start: Vector3 = _game.player.shown_position()
+	var row := LockRows.park_first(map_id)
+	if T.plant_active("--plant-never-rolls-on"):
+		row.on_m = INF
+	lead.begin(map_id, row)
+	await _hold(start, ARRIVES_S)
+	var first: Dictionary = lead.leading()
+	var spot := _beyond(map_id, first)
+	if not _t.check("(premise) there is ground between the two limits beyond the first thing", spot.is_finite()):
+		return
+	await _slide(spot, first.at, not T.plant_active("--plant-stick-free"), 3.5)
+	_t.eq("held back towards it, a ball that still slides away keeps its goal", lead.leading().get("key", ""), first.key)
+	await _slide(spot, first.at, false, 2.5)
+	_t.check("with the stick free the lamp lets go of it", lead.leading().get("key", "") != first.key, str(lead.leading().get("key", "")))
+	lead.begin(map_id, LockRows.park_first(map_id))
+	await _hold(start, ARRIVES_S)
+
+
+# A place 80 to 105 m of road beyond this thing, where a ball that rolls on has left it and one that lingers has not.
+func _beyond(map_id: String, first: Dictionary) -> Vector3:
+	var graph = _game.world.activities.shared_graph(_game.world.activities.graph_path(map_id))
+	var to_warden: Vector3 = (_game.flow.warden.global_position - first.at).slide(Vector3.UP).normalized()
+	for metres: float in [90.0, 80.0, 100.0]:
+		for k in 24:
+			var at: Vector3 = first.at + to_warden.rotated(Vector3.UP, TAU * k / 24.0) * metres
+			var past: float = first.left - graph.d_landmark(Vector2(at.x, at.z))
+			if past > 80.0 and past < 105.0:
+				return _game.ctx.terrain.drop_point(at.x, at.z, 1.2)
+	return Vector3.INF
+
+
+func _slide(spot: Vector3, from: Vector3, back: bool, seconds: float) -> void:
+	var away := (spot - from).slide(Vector3.UP).normalized()
+	for i in ceili(seconds * Engine.physics_ticks_per_second):
+		var view: Basis = _game.player.drive_basis
+		_game.player.source.hold = {"move": Vector2(-away.dot(view.x), away.dot(view.z)).normalized()} if back else {}
+		_game.player.reset_to(spot, away * 28.0)
+		await physics_frame
+	_game.player.source.hold = {}
+@warning_ignore_restore("untyped_declaration", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "return_value_discarded")
 
 
 func _handing_over() -> void:
