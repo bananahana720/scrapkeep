@@ -36,7 +36,6 @@ export function parse(text) {
   const rows = [];
   for (const line of lines) {
     const cells = line.split(",");
-    // A run that was stopped can end in half a line.
     if (cells.length !== head.length) continue;
     rows.push(
       Object.fromEntries(head.map((name, i) => [name, name === "kind" ? cells[i] : +cells[i]])),
@@ -85,7 +84,6 @@ export function survey(rows) {
     if (!squares.has(key)) squares.set(key, { stage: row.stage, kind: row.kind, x, z, rows: [] });
     squares.get(key).rows.push(row);
   }
-  // A place counts by the time it costs beyond the limit, so a short stop does not hide a slow yard.
   const places = [...squares.values()]
     .map(({ rows: own, ...place }) => ({
       ...place,
@@ -230,15 +228,13 @@ async function play(own, name, given) {
   console.log(`${name}: ${ended.how}, load before ${load.toFixed(1)}. ${last}`);
   return { ...ended, rows: existsSync(csv) ? parse(readFileSync(csv, "utf8")) : [] };
 }
-
-// Runs one program to its end. "stopped" means that somebody asked this script to stop, however the program then ended.
 export async function watch(command, args, { env, log, seconds, started }) {
   const to = openSync(log, "w");
-  const child = spawn(command, args, { env, detached: true, stdio: ["ignore", to, to] });
+  let child = null;
   let stopped = false;
   let late = false;
   const end = () => {
-    if (child.pid && child.exitCode === null && child.signalCode === null)
+    if (child?.pid && child.exitCode === null && child.signalCode === null)
       process.kill(-child.pid, "SIGTERM");
   };
   const stop = () => {
@@ -251,6 +247,7 @@ export async function watch(command, args, { env, log, seconds, started }) {
   }, seconds * 1000);
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, stop);
   try {
+    child = spawn(command, args, { env, detached: true, stdio: ["ignore", to, to] });
     const exited = once(child, "exit");
     if (child.pid) started?.(child.pid);
     const [code, signal] = await exited;
@@ -285,7 +282,6 @@ async function run(argv) {
   };
   for (const seed of own.seeds) {
     if (missing(rows, own.stages).length === 0) break;
-    // A second whole game only when it still has time to get far.
     if (rows.length === 0 || left() > 15 * 60) await go("game-" + seed, { seed });
   }
   for (const stage of missing(rows, own.stages))

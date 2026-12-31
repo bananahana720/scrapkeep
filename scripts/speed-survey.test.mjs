@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -76,39 +76,51 @@ test("a part just over the limit is not rounded into it", () => {
   assert.match(report(long), /\| no \|/);
 });
 
-const logFile = () => path.join(mkdtempSync(path.join(os.tmpdir(), "speed-")), "log");
-
-test("a program that is not there ends the job at once", async () => {
-  const before = process.listenerCount("SIGTERM");
-  await assert.rejects(watch("/no/such/program", [], { log: logFile(), seconds: 600 }), /ENOENT/);
-  assert.equal(process.listenerCount("SIGTERM"), before);
-});
-
-test("a stop is a stop, even when the game then ends well; the clock is not one", async () => {
-  const polite = ["-c", "trap 'exit 0' TERM; echo up; while :; do sleep 0.05; done"];
-  const asked = watch("sh", polite, {
-    log: logFile(),
-    seconds: 60,
-    started: () => setTimeout(() => process.emit("SIGTERM"), 400),
-  });
-  assert.equal((await asked).stopped, true);
-  const hung = await watch("sh", polite, { log: logFile(), seconds: 0.4 });
-  assert.deepEqual([hung.stopped, hung.failed], [false, true]);
-});
-
-test("games that all fail end the job with 1", { skip: process.platform !== "linux" }, () => {
+async function inBox(work) {
   const box = mkdtempSync(path.join(os.tmpdir(), "speed-"));
-  const fake = path.join(box, "gamescope");
-  writeFileSync(fake, "#!/bin/sh\nexit 1\n");
-  chmodSync(fake, 0o755);
-  const out = path.join(box, "out");
-  const script = path.join(import.meta.dirname, "speed-survey.mjs");
-  const ran = spawnSync(
-    process.execPath,
-    [script, "run", out, "--exe=" + fake, "--stages=1", "--minutes=5", "--no-sound"],
-    { encoding: "utf8", env: { ...process.env, PATH: box + ":" + process.env.PATH, HOME: box } },
-  );
-  assert.equal(ran.status, 1, ran.stdout + ran.stderr);
-  assert.match(ran.stdout, /Did not end well: game-1, game-2, park-1/);
-  assert.ok(existsSync(path.join(out, "survey.md")) && readdirSync(out).includes("game-2"));
-});
+  try {
+    return await work(box);
+  } finally {
+    rmSync(box, { recursive: true, force: true });
+  }
+}
+
+test("a program that is not there ends the job at once", () =>
+  inBox(async (box) => {
+    const log = path.join(box, "log");
+    const before = process.listenerCount("SIGTERM");
+    await assert.rejects(watch("/no/such/program", [], { log, seconds: 600 }), /ENOENT/);
+    assert.equal(process.listenerCount("SIGTERM"), before);
+  }));
+
+test("a stop is a stop, even when the game then ends well; the clock is not one", () =>
+  inBox(async (box) => {
+    const log = path.join(box, "log");
+    const polite = ["-c", "trap 'exit 0' TERM; echo up; while :; do sleep 0.05; done"];
+    const asked = watch("sh", polite, {
+      log,
+      seconds: 60,
+      started: () => setTimeout(() => process.emit("SIGTERM"), 400),
+    });
+    assert.equal((await asked).stopped, true);
+    const hung = await watch("sh", polite, { log, seconds: 0.4 });
+    assert.deepEqual([hung.stopped, hung.failed], [false, true]);
+  }));
+
+test("games that all fail end the job with 1", { skip: process.platform !== "linux" }, () =>
+  inBox((box) => {
+    const fake = path.join(box, "gamescope");
+    writeFileSync(fake, "#!/bin/sh\nexit 1\n");
+    chmodSync(fake, 0o755);
+    const out = path.join(box, "out");
+    const script = path.join(import.meta.dirname, "speed-survey.mjs");
+    const ran = spawnSync(
+      process.execPath,
+      [script, "run", out, "--exe=" + fake, "--stages=1", "--minutes=5", "--no-sound"],
+      { encoding: "utf8", env: { ...process.env, PATH: box + ":" + process.env.PATH, HOME: box } },
+    );
+    assert.equal(ran.status, 1, ran.stdout + ran.stderr);
+    assert.match(ran.stdout, /Did not end well: game-1, game-2, park-1/);
+    assert.ok(existsSync(path.join(out, "survey.md")) && readdirSync(out).includes("game-2"));
+  }),
+);
