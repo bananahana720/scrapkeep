@@ -1,6 +1,6 @@
 extends SceneTree
 # Stills of the Islands' last fight in the real game, into the folder in OUT_DIR. It is no test and has to be drawn:
-#   godot --path sketches/core-loop --resolution 1280x720 --fixed-fps 60 --audio-driver Dummy --script res://tests/isle_rope_look.gd
+#   godot --path sketches/core-loop --resolution 1280x720 --fixed-fps 60 --audio-driver Dummy --script res://tools/isle_fight_look.gd
 # sheet_ropeN.jpg: rope N, which that wheel calls, in grey. Rows 30, 60 and 120 m away. Columns: a lump low, a lump high,
 # and the change from one lump to the next. both_*.jpg: the rope to cut beside slack ones, from a ball's height.
 # gate_*_60.jpg: a starting wheel and its two posts from 60 m. wheel_*.jpg: from 30 m. bowl.jpg: all of it.

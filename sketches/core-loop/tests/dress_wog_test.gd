@@ -249,6 +249,7 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 	print("wog signal contraptions: 2 copper/charcoal grates; copper shutter; sandstone/verdigris wall; two fracture panels; 2 columns of pale rising air; no hostile red")
 
 
+# The path counts only children that hold collision, so a drawn node more or less beside them changes nothing.
 func _snapshot(node: Node, at: String, rows: Array) -> void:
 	if node is CollisionObject3D or node is CollisionShape3D:
 		var row := {"path": at, "type": node.get_class(), "transform": var_to_str(node.transform)}
@@ -260,5 +261,9 @@ func _snapshot(node: Node, at: String, rows: Array) -> void:
 			row["shape"] = node.shape.get_class()
 			row["vertices"] = str(hash(node.shape.get_debug_mesh().get_faces()))
 		rows.append(row)
-	for k in node.get_child_count():
-		_snapshot(node.get_child(k), at + "/" + str(k), rows)
+	var place := 0
+	for child in node.get_children():
+		var before := rows.size()
+		_snapshot(child, at + "/" + str(place), rows)
+		if rows.size() > before:
+			place += 1
