@@ -86,7 +86,7 @@ func show_part(part_id: String) -> void:
 	text = name_of(part_id)
 	_mark = EquipmentMarks.for_id(part_id)
 	_pieces = Synergies.evolution_pair(part_id).map(EquipmentMarks.for_id)
-	if _mark == null or _pieces.has(null):
+	if _mark == null or not _pieces.all(is_instance_valid):
 		_pieces.clear()
 	left = SHOW_SECONDS
 	_come_up()

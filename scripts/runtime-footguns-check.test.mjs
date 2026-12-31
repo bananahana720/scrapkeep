@@ -257,3 +257,10 @@ test("L71d: outside exception_hold.gd nobody changes the exceptions of something
     [],
   );
 });
+
+test("L71e: a failed load in a list is not looked for with null", () => {
+  const lines = (text) => lintL71("src/a.gd", "src/a.gd", text).map((f) => f.line);
+  assert.deepEqual(lines("\tif not rings.has(null):\n\tif a.find(null) < 0:"), [1, 2]);
+  assert.deepEqual(lines("\tif rings.all(is_instance_valid): # not rings.has(null)"), []);
+  assert.deepEqual(lines("\treturn weights.get(key, null)"), []);
+});

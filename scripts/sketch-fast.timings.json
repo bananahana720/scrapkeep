@@ -822,7 +822,7 @@
     "tests/gift_cards_test.gd": 23650,
     "tests/glaze_finish_looks_test.gd": 3625,
     "tests/glyph_device_test.gd": 6200,
-    "tests/goal_line_test.gd": 416,
+    "tests/goal_line_test.gd": 515000,
     "tests/goal_stops_test.gd": 12063,
     "tests/grant_grammar_test.gd": 300,
     "tests/graphics_preset_test.gd": 300,

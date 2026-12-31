@@ -638,11 +638,14 @@ export function estimate(timings, test) {
   return timings[test] ?? DEFAULT_ESTIMATE_MS;
 }
 
+const BROKEN_OFF_SHARE = 0.01;
 const LONG_HEADER_RE = /^# smoke:.*\btimeout=(\d+)s/m;
 
 export function outlastsPull(source, timedMs, limitMs = testTimeoutMs(source, 1, timedMs, {})) {
   const asked = Number(LONG_HEADER_RE.exec(source)?.[1] ?? 0) * 1000;
-  return timedMs === undefined ? asked > limitMs : timedMs * GITHUB_SLOWNESS > limitMs;
+  return timedMs === undefined || timedMs < asked * BROKEN_OFF_SHARE
+    ? asked > limitMs
+    : timedMs * GITHUB_SLOWNESS > limitMs;
 }
 
 export function plan({
