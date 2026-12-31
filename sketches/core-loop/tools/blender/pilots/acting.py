@@ -199,8 +199,12 @@ class Stage:
             arm.animation_data.action = action
             last = {}
             rows = self.frames(name)
-            for f, row in enumerate(rows):
-                pose = self.solve(row)
+            poses = [self.solve(row) for row in rows]
+            if name not in LOOPS:
+                # The head would swing to the end of its play in the first key: half of that goes to the second.
+                first, move = poses[1]["head"]
+                poses[1]["head"] = (first, 0.4 * move + 0.6 * (poses[0]["head"][1] + poses[2]["head"][1]) / 2)
+            for f, pose in enumerate(poses):
                 for b in arm.pose.bones:
                     own, move = pose.get(b.name, (np.eye(3), np.zeros(3)))
                     q = quat(own)
