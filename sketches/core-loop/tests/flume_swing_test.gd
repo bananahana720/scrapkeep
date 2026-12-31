@@ -578,7 +578,7 @@ func _let_go(hz: int) -> void:
 					t.check(label + ": the frame turns slower than the ball", frame <= 0.8 * v.length() / Vector2(at.x, at.z).length() + 0.02 or opened <= 1)
 				at += v * dt
 			t.check(label + ": the cap opens and the line gives way in the end", vented, "%d ticks open" % opened)
-			t.near(label + ": the window is the whole fuse", opened * dt, s.fuse_seconds(), 2.1 * dt)
+			var _two := t.near(label + ": the window is the whole fuse", opened * dt, s.fuse_seconds(), 2.1 * dt)
 			print("  %s: too early for %.2f s, right for %.2f s, best %.1f m off, frame up to %.1f rad/s" % [label, wait * dt, good * dt, best, fastest])
 			t.check(label + ": at the right moment it flies into the middle", best <= 1.0, "%.1f m" % best)
 			t.check(label + ": the moment is half a second long", good * dt >= 0.5, "%.2f s" % (good * dt))
