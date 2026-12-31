@@ -837,6 +837,14 @@ func setup(ctx_ref) -> void:
 	_declare_codex()
 
 
+# They join the tree in setup(). Without it nobody else frees them.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for kit: Node in [patch, sable, rivet_turns, cannon_turns]:
+			if is_instance_valid(kit) and kit.get_parent() == null:
+				kit.free()
+
+
 func _exit_tree() -> void:
 	view_cover.clear()
 	near_lens.clear()
