@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 (the skipper fights the Waking for up to 120 simulated seconds)
+# smoke: solo fixed-fps=15 (the skipper fights the Waking for up to 120 simulated seconds)
 extends SceneTree
 
 const Waking := preload("res://src/boss/waking.gd")
@@ -16,7 +16,7 @@ const TICK_LIMIT := BUDGET_SECONDS * 90
 
 var _game
 var _driver
-var _t := T.new("bot_posture_boss_test")
+var _t
 var _ticks := 0
 var _entered := false
 var _module
@@ -24,6 +24,10 @@ var _done := false
 
 
 func _initialize() -> void:
+	_t = T.new("bot_posture_boss_test")
+	if _t.refused:
+		_done = true
+		return
 	ChallengeDials.set_overrides({"waking.weak_points": 0.0, "waking.damage_by_phase": [1.0, 1.0, 1.0, 1.0],
 		"waking.period_by_phase": [1.0, 1.0, 1.0, 1.0], "waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	_game = Game.new()
@@ -32,7 +36,7 @@ func _initialize() -> void:
 
 
 func _physics_process(delta: float) -> bool:
-	if _done or _game.flow == null:
+	if _done or _game == null or _game.flow == null:
 		return false
 	if _driver == null:
 		_driver = BotDriver.new(_game, "skipper", SEED)

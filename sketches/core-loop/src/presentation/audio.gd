@@ -2326,7 +2326,7 @@ func _emit_music_warning(message: String) -> void:
 	push_warning(message)
 
 
-func _music_stages():
+func _music_stages() -> Variant:
 	var stages = ctx.get("stages") if ctx != null else null
 	return stages if stages != null else MusicRows.StageDefs
 
@@ -4903,7 +4903,7 @@ func _restore_park_drop(event_id: String, cue: Dictionary) -> void:
 	cue.booked = true
 
 
-func _park_director():
+func _park_director() -> Variant:
 	if ctx == null or ctx.get("root") == null:
 		return null
 	var world = ctx.root.get("world")

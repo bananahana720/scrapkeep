@@ -15,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 const TOUCH := Dam.CORE_RADIUS + Tuning.RADIUS
 # Half the length of a pass, m.
 const HALF := 18.0
-var _t := T.new("dam_near_miss_test")
+var _t
 var _game
 var _w
 var _d
@@ -25,22 +25,26 @@ var _hz := 90
 
 
 func _initialize() -> void:
+	_t = T.new("dam_near_miss_test")
+	if _t.refused:
+		return
 	_run.call_deferred()
 
 
 func _run() -> void:
+	await _boot()
 	for rate in [60, 90, 120]:
 		_hz = rate
 		Engine.physics_ticks_per_second = rate
 		await _start()
 		await _passes()
-		_audio.allow_spatial_without_live_output = false
-		_game.free()
-		await physics_frame
+	_audio.allow_spatial_without_live_output = false
+	_game.queue_free()
+	await process_frame
 	quit(_t.verdict())
 
 
-func _start() -> void:
+func _boot() -> void:
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -54,11 +58,17 @@ func _start() -> void:
 	_game.run.heal(99999.0)
 	await physics_frame
 	await physics_frame
-	_w = _game.flow.warden
-	_d = _w.mount_driver
 	_audio = _game.presentation.audio
 	_audio.sound_ready = true
 	_audio.allow_spatial_without_live_output = true
+
+
+func _start() -> void:
+	_game.flow.enter_stage(1, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
+	_w = _game.flow.warden
+	_d = _w.mount_driver
 	_game.player.reset_to(_game.ctx.terrain.drop_point(0, 500, 1.05))
 	_game.ctx.spawner.strike(_w, "ram", 1.0)
 	await physics_frame

@@ -481,7 +481,7 @@ func _init() -> void:
 	door.hook("hit", "companion_assist", _hook_companion_assist)
 
 
-func _stage_table():
+func _stage_table() -> Variant:
 	return stage_defs if stage_defs != null else ctx.stages
 
 
@@ -2771,7 +2771,7 @@ static func fused_bits(bits: int) -> int:
 	return ShotBits.union(bits, pierce)
 
 
-func _audio():
+func _audio() -> Variant:
 	var presentation = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	return presentation.get("audio") if presentation != null else null
 
@@ -3114,7 +3114,7 @@ func _evolution_live(part_id: String) -> bool:
 	return ctx != null and ctx.run != null and Synergies.evolved_live(part_id, ctx.run.parts)
 
 
-func _field():
+func _field() -> Variant:
 	var build = ctx.build if ctx != null else null
 	return build.get("field") if build != null else null
 
@@ -3655,11 +3655,11 @@ func ledger_hit(enemy: Node3D, damage: float, from: Vector3, knock: float, sourc
 	return tally.ledger_hit(enemy, damage, from, knock, source) if tally != null else 0.0
 
 
-func cannon_floor(at: Vector3):
+func cannon_floor(at: Vector3) -> Variant:
 	return _cannon_floor(at)
 
 
-func cannon_audio():
+func cannon_audio() -> Variant:
 	return _cannon_audio()
 
 
@@ -3751,7 +3751,7 @@ func _chain(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) 
 	return first_jump
 
 
-func _knob(name: String):
+func _knob(name: String) -> Variant:
 	return ctx.player.tree.knob(name)
 
 
@@ -4664,7 +4664,7 @@ static var _exposure_mesh: ArrayMesh
 static var _exposure_material: ShaderMaterial
 
 
-func _cannon_audio():
+func _cannon_audio() -> Variant:
 	var presentation = ctx.root.get("presentation")
 	return presentation.audio if presentation != null else null
 
@@ -4727,7 +4727,7 @@ func _cannon_line_fire(fraction: float, mult: float, target: Node3D) -> void:
 		audio.cannon_line(ctx.player.chain.combo)
 
 
-func _cannon_floor(at: Vector3):
+func _cannon_floor(at: Vector3) -> Variant:
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.1,
 		at - Vector3.UP * Weapons.VOID_DROP, CannonAugments.WORLD_MASK))
@@ -6134,7 +6134,7 @@ static func _pinnable(enemy) -> bool:
 	return enemy.has_method("knock") and enemy.has_method("is_dead") and not enemy.is_dead()
 
 
-func _director():
+func _director() -> Variant:
 	var world = ctx.root.get_node_or_null("World") if ctx.root != null else null
 	var director = world.get("director") if world != null else null
 	if director == null:
@@ -6485,7 +6485,7 @@ func codex_entries() -> Array:
 	return CodexEntries.all()
 
 
-func _codex():
+func _codex() -> Variant:
 	return ctx.get("codex") if ctx != null else null
 
 
@@ -7820,8 +7820,7 @@ func _step_wrecking_flail(delta: float, ball: Vector3, _anchor: Vector3, _kit, t
 			if enemy.global_position.distance_to(ball) > reach + _hull(enemy):
 				continue
 			var had_armor := false
-			if "plates" in enemy and int(enemy.plates) > 0:
-				enemy.plates = maxi(0, int(enemy.plates) - 1)
+			if _sheds_plate(enemy):
 				had_armor = true
 			if enemy.has_method("plating_for") and float(enemy.plating_for("ram", "")) > 0.0:
 				_add_shred(enemy, shred_amt)
@@ -7869,8 +7868,14 @@ func _consume_grapple_mut_strike(hit: Dictionary) -> void:
 		_note_grapple_mut("tether_slam", {"stage": "contact_crush", "at": hit["at"], "mult": mult, "dealt": dealt})
 	if wrecking_flail_taut_active() and kind in CONTACT_KINDS and is_instance_valid(enemy):
 		_add_shred(enemy, float(_grapple_mut_row("wrecking_flail").get("armor_shred_bonus", 25.0)))
-		if "plates" in enemy and int(enemy.plates) > 0:
-			enemy.plates = maxi(0, int(enemy.plates) - 1)
+		if enemy.has_method("shed_plate") and not enemy.call("is_dead"):
+			var _shed := _sheds_plate(enemy)
+
+
+# Takes the armour of a machine that has some, and says whether any came off.
+func _sheds_plate(enemy: Node3D) -> bool:
+	return enemy.has_method("shed_plate") and enemy.call("shed_plate")
+
 
 func nitro_siphon_left() -> float:
 	return consumables.nitro_left
@@ -8027,13 +8032,13 @@ func _reset_w47_h1_state() -> void:
 		hfx.clear()
 
 
-func _hero_fx():
+func _hero_fx() -> Variant:
 	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	var vfx_node = pres.get("vfx") if pres != null else null
 	return vfx_node.get("hero_fx") if vfx_node != null else null
 
 
-func _h1_audio():
+func _h1_audio() -> Variant:
 	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	return pres.get("audio") if pres != null else null
 

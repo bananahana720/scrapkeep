@@ -53,7 +53,7 @@ static func reset_for_tests() -> void:
 	PropMeshes.reset_for_tests()
 
 
-static func _dig_roster():
+static func _dig_roster() -> Variant:
 	if _roster_dig == null and ResourceLoader.exists(ROSTER_DIG_PATH):
 		_roster_dig = load(ROSTER_DIG_PATH)
 	return _roster_dig

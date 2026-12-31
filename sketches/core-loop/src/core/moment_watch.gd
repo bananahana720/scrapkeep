@@ -755,7 +755,7 @@ func _playing() -> bool:
 	return _game != null and _game.flow != null and _game.flow.in_play()
 
 
-func _run():
+func _run() -> Variant:
 	return _game.ctx.run
 
 

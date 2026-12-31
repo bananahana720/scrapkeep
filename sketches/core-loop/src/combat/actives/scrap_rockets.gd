@@ -206,7 +206,7 @@ func _fly(rocket: Dictionary, delta: float) -> bool:
 	return false
 
 
-func _contact(at: Vector3):
+func _contact(at: Vector3) -> Variant:
 	for enemy in combat.get_tree().get_nodes_in_group("enemy"):
 		if not enemy.is_dead() and enemy.global_position.distance_to(at) <= HIT_RADIUS + ActiveFx.enemy_hull(enemy):
 			return enemy

@@ -236,7 +236,7 @@ func is_live() -> bool:
 	return game != null and game.flow != null and game.flow.in_play()
 
 
-func music_engine():
+func music_engine() -> Variant:
 	return _audio.engine if _audio != null else null
 
 

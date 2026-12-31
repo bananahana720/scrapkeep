@@ -1,8 +1,8 @@
 # smoke: solo timeout=300s fixed-fps=90 (flies the ball into and past the pump's mouths and measures what darkens)
 # `-- --only-afar` runs one pass and the looks from afar.
 # PLANT --plant-late-glass -> [28 m/s, 4.5 m aside, shut: the horn never darkens the picture for long]
-# PLANT --plant-never-given-back -> [... the ball is not behind the pump's edge]
-# PLANT --plant-glass-only-near -> [... the ball is not behind the horn]
+# PLANT --plant-never-given-back -> [lens 15 m off: the ball is not behind the pump's edge], [lens 20 m off: the ball is not behind the pump's edge], [lens 25 m off: the ball is not behind the pump's edge]
+# PLANT --plant-glass-only-near -> [lens 15 m off: the ball is not behind the horn], [lens 20 m off: the ball is not behind the horn], [lens 25 m off: the ball is not behind the horn]
 # PLANT --plant-never-taken -> [the horn is not painted twice]
 # PLANT --plant-never-taken -> [14 m/s, 0.0 m aside, shut: once it thins, the horn does not come back before the ball is past]
 extends SceneTree
@@ -120,7 +120,7 @@ func look() -> Dictionary:
 # The whole horn with its cap and its thin lines, where the live mouth is.
 func _live_horn() -> Node3D:
 	var at: Vector3 = driver.pressure.origin + driver.booms.horn_point(driver.booms.live)
-	var nearest: Node3D
+	var nearest: Node3D = null
 	for lines: Node3D in view.find_children("Outline", "", true, false):
 		var horn := lines.get_parent() as Node3D
 		if nearest == null or horn.global_position.distance_to(at) < nearest.global_position.distance_to(at):

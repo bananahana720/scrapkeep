@@ -295,6 +295,8 @@ const STRIKE_WANTS := ["strike", "strike_once"]
 # A ball that rests in a dark thrower's mouth this long waits there for the storm. A faster one rolls, and is left alone.
 const WAITS_S := 2.5
 const RESTS_MPS := 1.0
+# A ball that has fallen back before a dark thrower for this long gets the help there, not at the one further on.
+const FELL_BACK_S := 3.0
 # So long after a ride has reached its end the next hoop near by takes a ball that is steered along its cable.
 const HAND_ON_S := 1.0
 # Cables whose starts are this near each other start at the same wheel.
@@ -393,9 +395,11 @@ const MAST_MAX_H := 55.0
 var barges: Array[Dictionary] = []
 var lifts: Array[Dictionary] = []
 var launchers: Array[Dictionary] = []
-var _strike
+var _strike: Strike
 var _rests_at := ""
 var _rested := 0.0
+var _back_at := ""
+var _back := 0.0
 signal item_built(kind: String, item: Dictionary)
 
 var cables: Array[Dictionary] = []
@@ -813,7 +817,7 @@ static func _behind(launcher: Dictionary, ball: Vector3) -> bool:
 
 
 # The storm lights one dark thrower for a ball that found no bolt. A ball that has gone past that one gets the next,
-# and one that rests in the mouth of another gets it there.
+# one that has fallen back before another gets it there, and so does one that rests in the mouth of another.
 func pass_on_rescue(ball: Vector3, velocity: Vector3, delta: float) -> void:
 	var mouth := _dark_mouth(ball)
 	if mouth.is_empty() or mouth != _rests_at or velocity.length() >= RESTS_MPS:
@@ -822,7 +826,7 @@ func pass_on_rescue(ball: Vector3, velocity: Vector3, delta: float) -> void:
 		# The last second is the warning, and it runs only when the storm is ready to strike.
 		_rested = minf(_rested + delta, WAITS_S if _strike.storm_ready() else WAITS_S - Strike.HUM_S)
 	_rests_at = mouth
-	if _has_rested() or launchers.any(func(l): return l.spec.id == _strike.rescued() and _behind(l, ball)):
+	if _has_rested() or _has_fallen_back(ball, mouth, delta) or launchers.any(func(l): return l.spec.id == _strike.rescued() and _behind(l, ball)):
 		_strike.rescue("")
 
 
@@ -831,6 +835,15 @@ func pass_on_rescue(ball: Vector3, velocity: Vector3, delta: float) -> void:
 func storm_warning() -> float:
 	var warned := _rested - (WAITS_S - Strike.HUM_S)
 	return clampf(1.0 - warned / Strike.HUM_S, 0.0, 1.0) if warned > Strike.CLOCK_EPS else -1.0
+
+
+# The clock runs on while the ball rolls through the mouth, but the help moves only once it is out of there.
+func _has_fallen_back(ball: Vector3, mouth: String, delta: float) -> bool:
+	var next := _next_thrower(ball)
+	var id := "" if _strike.rescued().is_empty() or next.is_empty() or _is_shut(next) or _strike.powered(next.spec.id) else String(next.spec.id)
+	_back = _back + delta if id == _back_at and not id.is_empty() else 0.0
+	_back_at = id
+	return _back + Strike.CLOCK_EPS >= FELL_BACK_S and mouth.is_empty()
 
 
 func _has_rested() -> bool:
@@ -878,6 +891,8 @@ func reset() -> void:
 	_strike = null
 	_rests_at = ""
 	_rested = 0.0
+	_back_at = ""
+	_back = 0.0
 	_cable_ride = null
 	rest_air()
 	for b in barges:
@@ -951,7 +966,7 @@ func reset() -> void:
 		load("res://src/presentation/spillway_scenery.gd").dress_props(self)
 
 
-static func _base_map(m):
+static func _base_map(m) -> Variant:
 	while m != null and "source" in m and m.source != null:
 		m = m.source
 	return m

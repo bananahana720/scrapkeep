@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -10,6 +12,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
@@ -17,10 +20,13 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { shuffleFiles } from "./ci/node-tests.mjs";
+import { judgePlantRun } from "./plant-lines.mjs";
 import {
   CAT_FILE_MAX_BUFFER,
   catFileBatch,
   checksRemovedFromGit,
+  collectPlantWork,
+  dedupePlantJobs,
   isAncestorWithFetch,
   nodeTestsForPaths,
   defaultWidth,
@@ -36,8 +42,10 @@ import {
   trustedBaseEntry,
   LEDGER_FLAKE_RUNS,
   classifyFailure,
+  confirmFailure,
   keepRedResult,
   ledgerFlakes,
+  seedBaseImport,
   settleLedgerFlake,
   indexFromFiles,
   lanePool,
@@ -50,7 +58,9 @@ import {
   resolveNamedTests,
   runBootTask,
   shardLanePlan,
+  shardPlantJobs,
   shouldRunBoot,
+  shouldSkipEmptyShard,
   splitBatch,
   takeBatch,
   takeBatchPacked,
@@ -74,6 +84,7 @@ import {
   removedChecks,
   checksRemoved,
   parseSkipsAndXfails,
+  extractRunNotes,
   uiAuditGate,
   knownFailingOverdueGate,
   parksNamed,
@@ -583,9 +594,9 @@ test("a test with no timings row is priced at 180 s", () => {
   assert.equal(out.estimateMs, 90_000);
 });
 
-test("parseArgs defaults to origin/main and a 15 minute budget", () => {
+test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
   assert.deepEqual(parseArgs([]), {
-    base: "origin/main",
+    base: "origin/t3/trunk",
     budgetS: 900,
     dryRun: false,
     list: false,
@@ -609,7 +620,7 @@ test("parseArgs defaults to origin/main and a 15 minute budget", () => {
   assert.equal(parseArgs(["--ci-godot-only"]).ciGodotOnly, true);
   assert.deepEqual(parseArgs(["--shard", "1/2"]).shard, { index: 1, total: 2 });
   assert.deepEqual(parseArgs(["--shard", "2/2", "--ci-godot-only", "--width", "4"]), {
-    base: "origin/main",
+    base: "origin/t3/trunk",
     budgetS: 900,
     dryRun: false,
     list: false,
@@ -630,7 +641,7 @@ test("parseArgs defaults to origin/main and a 15 minute budget", () => {
   assert.throws(() => parseArgs(["--shard", "3/2"]), /out of range/);
   assert.throws(() => parseArgs(["--width", "0"]), /positive integer/);
   assert.deepEqual(parseArgs(["--test", "a_test", "--test", "b_*"]), {
-    base: "origin/main",
+    base: "origin/t3/trunk",
     budgetS: 900,
     dryRun: false,
     list: false,
@@ -1747,6 +1758,35 @@ test("parseSkipsAndXfails separates SKIP, XFAIL, and XPASS without polluting cou
   });
   assert.deepEqual(countChecks(output), { passes: 1, fails: 0 });
   assert.deepEqual(failingChecks(output), []);
+
+  const strippedSoloRun = {
+    test: "tests/solo_xpass_test.gd",
+    ok: true,
+    notes: parseSkipsAndXfails(output),
+  };
+  assert.deepEqual(extractRunNotes(strippedSoloRun, new Set()), {
+    skips: ["SKIP missing asset (no ogg)"],
+    xfails: ["open tag overlap"],
+    xpasses: ["fixed tag fit"],
+  });
+  assert.equal(
+    extractRunNotes(
+      { test: "tests/clean_test.gd", ok: true, notes: { skips: [], xfails: [], xpasses: [] } },
+      new Set(),
+    ),
+    null,
+  );
+  assert.deepEqual(
+    extractRunNotes(
+      {
+        test: "tests/changed_test.gd",
+        ok: true,
+        notes: { skips: ["SKIP x"], xfails: [], xpasses: [] },
+      },
+      new Set(["tests/changed_test.gd"]),
+    ),
+    { skips: ["SKIP x"], xfails: [], xpasses: [] },
+  );
 });
 
 test("PATH_RULES route colour, save-store, and test-batch edits to guard tests and ALWAYS includes presentation_random_lint_test", () => {
@@ -2055,6 +2095,38 @@ test("a change to a park's layout, bake tool or baked files runs both cage tests
   const index = files(Object.fromEntries([...changes, ...tests].map((file) => [file, ""])));
   for (const changed of changes)
     for (const file of tests) assert.equal(selectTests(index, [changed]).picked.get(file)?.tier, 0);
+});
+
+test("park data and map standard PATH_RULES ignore tests/ and offline blender recipes while matching park data and Godot bake tools", () => {
+  const index = files({
+    "src/world/park/park_dam.json": "",
+    "assets/park/park_dam/bake.json": "",
+    "tools/park_bake.gd": "",
+    "tools/blender/park/skyislands.py": "",
+    "tests/park_flume_piers_test.gd": "",
+    "tests/park_landmark_sight_test.gd": "",
+    "tests/park_park_dam_test.gd": "",
+    "tests/park_rescue_test.gd": "",
+    "tests/counterweight_rescue_test.gd": "",
+  });
+  for (const realData of [
+    "src/world/park/park_dam.json",
+    "assets/park/park_dam/bake.json",
+    "tools/park_bake.gd",
+  ]) {
+    const picked = selectTests(index, [realData]).picked;
+    assert.equal(picked.has("tests/park_park_dam_test.gd"), true, realData);
+    assert.equal(picked.has("tests/park_landmark_sight_test.gd"), true, realData);
+  }
+  const testOnly = selectTests(index, ["tests/park_flume_piers_test.gd"]).picked;
+  assert.equal(testOnly.has("tests/park_park_dam_test.gd"), false);
+  assert.equal(testOnly.has("tests/park_landmark_sight_test.gd"), false);
+
+  const blenderOnly = selectTests(index, ["tools/blender/park/skyislands.py"]).picked;
+  assert.equal(blenderOnly.has("tests/park_rescue_test.gd"), true);
+  assert.equal(blenderOnly.has("tests/counterweight_rescue_test.gd"), true);
+  assert.equal(blenderOnly.has("tests/park_park_dam_test.gd"), false);
+  assert.equal(blenderOnly.has("tests/park_landmark_sight_test.gd"), false);
 });
 
 test("PATH_RULES run the pack mark and pack track tests when any pack's manifest changes", () => {
@@ -2396,4 +2468,862 @@ test("isAncestorWithFetch skips git fetch when locally an ancestor and falls bac
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("confirmFailure defers onBase until rerun fails and never excuses base-green, new checks, or script errors", async () => {
+  const redHead = (checks = ["stage pins hold"], extra = {}) => ({
+    test: "tests/park_park_dam_test.gd",
+    ok: false,
+    exit: 1,
+    killed: false,
+    timedOut: false,
+    scriptErrors: 0,
+    checks,
+    ...extra,
+  });
+
+  let baseCalls = 0;
+  const flakyVerdict = await confirmFailure({
+    first: redHead(),
+    baseCheck: true,
+    rerunHead: async () => ({
+      test: "tests/park_park_dam_test.gd",
+      ok: true,
+      exit: 0,
+      killed: false,
+      timedOut: false,
+      scriptErrors: 0,
+      checks: [],
+    }),
+    runOnBase: async () => {
+      baseCalls++;
+      return redHead();
+    },
+  });
+  assert.equal(flakyVerdict.kind, "flaky");
+  assert.equal(baseCalls, 0);
+
+  const baseRedVerdict = await confirmFailure({
+    first: redHead(["stage pins hold"]),
+    baseCheck: true,
+    rerunHead: async () => redHead(["stage pins hold"]),
+    runOnBase: async () => {
+      baseCalls++;
+      return redHead(["stage pins hold"]);
+    },
+  });
+  assert.equal(baseRedVerdict.kind, "base-red");
+  assert.deepEqual(baseRedVerdict.newChecks, []);
+  assert.equal(baseCalls, 1);
+
+  baseCalls = 0;
+  const baseGreenVerdict = await confirmFailure({
+    first: redHead(["stage pins hold"]),
+    baseCheck: true,
+    rerunHead: async () => redHead(["stage pins hold"]),
+    runOnBase: async () => {
+      baseCalls++;
+      return {
+        test: "tests/park_park_dam_test.gd",
+        ok: true,
+        exit: 0,
+        killed: false,
+        timedOut: false,
+        scriptErrors: 0,
+        checks: [],
+      };
+    },
+  });
+  assert.equal(baseGreenVerdict.kind, "pr-red");
+  assert.equal(baseCalls, 1);
+
+  const newCheckVerdict = await confirmFailure({
+    first: redHead(["stage pins hold", "new regression check"]),
+    baseCheck: true,
+    rerunHead: async () => redHead(["stage pins hold", "new regression check"]),
+    runOnBase: async () => redHead(["stage pins hold"]),
+  });
+  assert.equal(newCheckVerdict.kind, "pr-red");
+  assert.deepEqual(newCheckVerdict.newChecks, ["new regression check"]);
+
+  baseCalls = 0;
+  let ledgerRetries = 0;
+  const firstScriptErr = await confirmFailure({
+    first: redHead(["stage pins hold"], { scriptErrors: 1 }),
+    baseCheck: true,
+    isLedgerFlake: true,
+    rerunHead: async () => {
+      throw new Error("should not rerun after first.scriptErrors");
+    },
+    runOnBase: async () => {
+      baseCalls++;
+      return redHead(["stage pins hold"]);
+    },
+    rerunLedgerFlake: async () => {
+      ledgerRetries++;
+      return { ok: true, killed: false };
+    },
+  });
+  assert.equal(firstScriptErr.kind, "pr-red");
+  assert.equal(baseCalls, 0);
+  assert.equal(ledgerRetries, 0);
+
+  const rerunScriptErr = await confirmFailure({
+    first: redHead(["stage pins hold"]),
+    baseCheck: true,
+    isLedgerFlake: true,
+    rerunHead: async () => redHead(["stage pins hold"], { scriptErrors: 2 }),
+    runOnBase: async () => {
+      baseCalls++;
+      return redHead(["stage pins hold"]);
+    },
+    rerunLedgerFlake: async () => {
+      ledgerRetries++;
+      return { ok: true, killed: false };
+    },
+  });
+  assert.equal(rerunScriptErr.kind, "pr-red");
+  assert.equal(baseCalls, 0);
+  assert.equal(ledgerRetries, 0);
+
+  const noBaseCheck = await confirmFailure({
+    first: redHead(["stage pins hold"]),
+    baseCheck: false,
+    rerunHead: async () => redHead(["stage pins hold"]),
+    runOnBase: async () => {
+      baseCalls++;
+      return redHead(["stage pins hold"]);
+    },
+  });
+  assert.equal(noBaseCheck.kind, "pr-red");
+  assert.equal(baseCalls, 0);
+});
+
+test("seedBaseImport restores unchanged sidecars and mtimes, strips import stamps, and leaves changed assets unseeded", () => {
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "sketch-fast-seed-base-")));
+  const repo = path.join(dir, "repo");
+  const baseWorktree = path.join(dir, "base-wt");
+  const sketchRel = "sketches/core-loop";
+  const headSketch = path.join(repo, sketchRel);
+  const baseSketch = path.join(baseWorktree, sketchRel);
+  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
+  try {
+    mkdirSync(path.join(headSketch, "assets"), { recursive: true });
+    mkdirSync(path.join(headSketch, "addons"), { recursive: true });
+    writeFileSync(
+      path.join(repo, ".gitignore"),
+      "sketches/core-loop/.godot/\n*.glb.import\n*.svg.import\n",
+    );
+    writeFileSync(path.join(headSketch, "assets/unchanged.glb"), "glb-v1");
+    writeFileSync(path.join(headSketch, "assets/changed_committed.glb"), "committed-v1");
+    writeFileSync(path.join(headSketch, "assets/changed_dirty.glb"), "dirty-v1");
+    writeFileSync(path.join(headSketch, "assets/invalid_sidecar.png"), "png-v1");
+    writeFileSync(path.join(headSketch, "assets/tracked_import.png"), "tracked-v1");
+    writeFileSync(
+      path.join(headSketch, "assets/tracked_import.png.import"),
+      '[remap]\nimporter="texture"\n',
+    );
+    writeFileSync(path.join(headSketch, "assets/reimported_settings.png"), "settings-v1");
+    writeFileSync(
+      path.join(headSketch, "assets/reimported_settings.png.import"),
+      '[remap]\nimporter="texture"\nmode=0\n',
+    );
+    writeFileSync(path.join(headSketch, "addons/icon.svg"), "<svg/>");
+
+    git("init", "-q");
+    git("add", ".");
+    git(
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "base",
+      "--no-gpg-sign",
+    );
+    const mergeBase = git("rev-parse", "HEAD");
+
+    writeFileSync(path.join(headSketch, "assets/changed_committed.glb"), "committed-v2");
+    writeFileSync(
+      path.join(headSketch, "assets/reimported_settings.png.import"),
+      '[remap]\nimporter="texture"\nmode=1\n',
+    );
+    writeFileSync(path.join(headSketch, "assets/only_on_head.glb"), "head-only");
+    git("add", ".");
+    git(
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "head",
+      "--no-gpg-sign",
+    );
+
+    writeFileSync(path.join(headSketch, "assets/changed_dirty.glb"), "dirty-v2-uncommitted");
+
+    const oldTime = new Date("2025-01-01T00:00:00.000Z");
+    const freshTime = new Date("2026-06-01T00:00:00.000Z");
+    const headGodot = path.join(headSketch, ".godot");
+    mkdirSync(path.join(headGodot, "imported"), { recursive: true });
+    mkdirSync(path.join(headGodot, "editor"), { recursive: true });
+    writeFileSync(path.join(headGodot, "uid_cache.bin"), "uid-bytes");
+    writeFileSync(path.join(headGodot, "imported/unchanged.md5"), "md5-bytes");
+    writeFileSync(path.join(headGodot, "editor/filesystem_cache10"), "fs-cache-bytes");
+    utimesSync(path.join(headGodot, "editor/filesystem_cache10"), oldTime, oldTime);
+    writeFileSync(path.join(headGodot, "head-only"), "must-not-leak\n");
+    writeFileSync(path.join(headGodot, "scrapkeep-import.json"), '{"tree":"head"}\n');
+    writeFileSync(path.join(headGodot, "scrapkeep-import.stamp"), "stale-stamp\n");
+    writeFileSync(
+      path.join(headSketch, "assets/unchanged.glb.import"),
+      '[remap]\nimporter="scene"\n',
+    );
+    writeFileSync(path.join(headSketch, "addons/icon.svg.import"), '[remap]\nimporter="texture"\n');
+    writeFileSync(
+      path.join(headGodot, "scrapkeep-sidecars.json"),
+      JSON.stringify({
+        version: 1,
+        files: {
+          "assets/unchanged.glb.import": '[remap]\nimporter="scene"\n',
+          "assets/changed_committed.glb.import": '[remap]\nimporter="scene"\n',
+          "assets/changed_dirty.glb.import": '[remap]\nimporter="scene"\n',
+          "assets/invalid_sidecar.png.import": '[remap]\nimporter="texture"\nvalid=false\n',
+          "assets/only_on_head.glb.import": '[remap]\nimporter="scene"\n',
+          "addons/icon.svg.import": '[remap]\nimporter="texture"\n',
+          "../escape.import": '[remap]\nimporter="scene"\n',
+        },
+      }),
+    );
+
+    for (const rel of [
+      "assets/unchanged.glb",
+      "assets/unchanged.glb.import",
+      "assets/changed_committed.glb",
+      "assets/changed_dirty.glb",
+      "assets/tracked_import.png",
+      "assets/tracked_import.png.import",
+      "assets/reimported_settings.png",
+      "assets/reimported_settings.png.import",
+      "addons/icon.svg",
+      "addons/icon.svg.import",
+    ]) {
+      utimesSync(path.join(headSketch, rel), oldTime, oldTime);
+    }
+
+    git("worktree", "add", "--detach", baseWorktree, mergeBase);
+    for (const rel of [
+      "assets/unchanged.glb",
+      "assets/changed_committed.glb",
+      "assets/changed_dirty.glb",
+      "assets/tracked_import.png",
+      "assets/tracked_import.png.import",
+      "assets/reimported_settings.png",
+      "assets/reimported_settings.png.import",
+      "addons/icon.svg",
+    ]) {
+      utimesSync(path.join(baseSketch, rel), freshTime, freshTime);
+    }
+
+    const seeded = seedBaseImport(repo, headSketch, baseSketch, mergeBase);
+    assert.equal(seeded.seeded, true);
+    assert.equal(seeded.sidecarsRestored, 2);
+
+    assert.equal(existsSync(path.join(baseSketch, ".godot/uid_cache.bin")), true);
+    assert.equal(existsSync(path.join(baseSketch, ".godot/imported/unchanged.md5")), true);
+    assert.equal(existsSync(path.join(baseSketch, ".godot/editor/filesystem_cache10")), true);
+    assert.equal(existsSync(path.join(baseSketch, ".godot/head-only")), false);
+    assert.equal(existsSync(path.join(baseSketch, ".godot/scrapkeep-import.json")), false);
+    assert.equal(existsSync(path.join(baseSketch, ".godot/scrapkeep-import.stamp")), false);
+
+    assert.equal(existsSync(path.join(baseSketch, "assets/unchanged.glb.import")), true);
+    assert.equal(
+      statSync(path.join(baseSketch, "assets/unchanged.glb")).mtimeMs,
+      oldTime.getTime(),
+    );
+    assert.equal(
+      statSync(path.join(baseSketch, "assets/unchanged.glb.import")).mtimeMs,
+      oldTime.getTime(),
+    );
+    assert.equal(existsSync(path.join(baseSketch, "addons/icon.svg.import")), true);
+    assert.equal(statSync(path.join(baseSketch, "addons/icon.svg")).mtimeMs, oldTime.getTime());
+    assert.equal(
+      statSync(path.join(baseSketch, "assets/tracked_import.png")).mtimeMs,
+      oldTime.getTime(),
+    );
+    assert.equal(
+      statSync(path.join(baseSketch, "assets/tracked_import.png.import")).mtimeMs,
+      oldTime.getTime(),
+    );
+
+    assert.equal(existsSync(path.join(baseSketch, "assets/changed_committed.glb.import")), false);
+    assert.equal(
+      statSync(path.join(baseSketch, "assets/changed_committed.glb")).mtimeMs,
+      freshTime.getTime(),
+    );
+    assert.equal(existsSync(path.join(baseSketch, "assets/changed_dirty.glb.import")), false);
+    assert.equal(
+      statSync(path.join(baseSketch, "assets/changed_dirty.glb")).mtimeMs,
+      freshTime.getTime(),
+    );
+    assert.equal(
+      statSync(path.join(baseSketch, "assets/reimported_settings.png")).mtimeMs,
+      freshTime.getTime(),
+    );
+    assert.equal(
+      statSync(path.join(baseSketch, "assets/reimported_settings.png.import")).mtimeMs,
+      freshTime.getTime(),
+    );
+    assert.equal(existsSync(path.join(baseSketch, "assets/invalid_sidecar.png.import")), false);
+    assert.equal(existsSync(path.join(baseSketch, "assets/only_on_head.glb.import")), false);
+    assert.equal(existsSync(path.join(baseSketch, "../escape.import")), false);
+
+    const repeat = seedBaseImport(repo, headSketch, baseSketch, mergeBase);
+    assert.equal(repeat.seeded, false);
+  } finally {
+    spawnSync("git", ["-C", repo, "worktree", "remove", "--force", baseWorktree]);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("seedBaseImport fails closed without copying .godot or editor/filesystem_cache* when mergeBase is missing or unresolvable", () => {
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "sketch-fast-seed-fallback-")));
+  const repo = path.join(dir, "repo");
+  const baseNull = path.join(dir, "base-null");
+  const baseBadSha = path.join(dir, "base-bad-sha");
+  const sketchRel = "sketches/core-loop";
+  const headSketch = path.join(repo, sketchRel);
+  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
+  try {
+    mkdirSync(path.join(headSketch, "assets"), { recursive: true });
+    writeFileSync(path.join(headSketch, "assets/a.png"), "v1");
+    git("init", "-q");
+    git("add", ".");
+    git(
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "base",
+      "--no-gpg-sign",
+    );
+    const headGodot = path.join(headSketch, ".godot");
+    mkdirSync(path.join(headGodot, "imported"), { recursive: true });
+    mkdirSync(path.join(headGodot, "editor"), { recursive: true });
+    writeFileSync(path.join(headGodot, "imported/a.md5"), "md5");
+    writeFileSync(path.join(headGodot, "editor/filesystem_cache10"), "fs-cache");
+
+    const baseNullSketch = path.join(baseNull, sketchRel);
+    mkdirSync(path.join(baseNullSketch, "assets"), { recursive: true });
+    const nullLogs = [];
+    const outNull = seedBaseImport(repo, headSketch, baseNullSketch, null, {
+      log: (line) => nullLogs.push(line),
+    });
+    assert.deepEqual(outNull, {
+      seeded: false,
+      sidecarsRestored: 0,
+      mtimesMatched: 0,
+      changedAssets: 0,
+    });
+    assert.equal(existsSync(path.join(baseNullSketch, ".godot")), false);
+    assert.equal(existsSync(path.join(baseNullSketch, ".godot/editor/filesystem_cache10")), false);
+    assert.ok(nullLogs.some((line) => line.includes("could not diff changed assets")));
+
+    const baseBadSketch = path.join(baseBadSha, sketchRel);
+    mkdirSync(path.join(baseBadSketch, "assets"), { recursive: true });
+    const outBad = seedBaseImport(repo, headSketch, baseBadSketch, "0".repeat(40));
+    assert.deepEqual(outBad, {
+      seeded: false,
+      sidecarsRestored: 0,
+      mtimesMatched: 0,
+      changedAssets: 0,
+    });
+    assert.equal(existsSync(path.join(baseBadSketch, ".godot")), false);
+    assert.equal(existsSync(path.join(baseBadSketch, ".godot/editor/filesystem_cache10")), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("seedBaseImport evicts changed imported caches and bumps changed BASE files past same-second, clock-skew, and cached filesystem_cache10 mtimes", () => {
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "sketch-fast-seed-mtime-")));
+  const repo = path.join(dir, "repo");
+  const baseWorktree = path.join(dir, "base-wt");
+  const sketchRel = "sketches/core-loop";
+  const headSketch = path.join(repo, sketchRel);
+  const baseSketch = path.join(baseWorktree, sketchRel);
+  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
+  const importedKey = (rel) =>
+    `${path.posix.basename(rel)}-${createHash("md5").update(`res://${rel}`).digest("hex")}`;
+  try {
+    mkdirSync(path.join(headSketch, "assets"), { recursive: true });
+    writeFileSync(path.join(repo, ".gitignore"), "sketches/core-loop/.godot/\n");
+    writeFileSync(path.join(headSketch, "assets/unchanged.png"), "unchanged-v1");
+    writeFileSync(
+      path.join(headSketch, "assets/unchanged.png.import"),
+      '[remap]\nimporter="texture"\n',
+    );
+    writeFileSync(path.join(headSketch, "assets/tracked_same_sec.png"), "red-v1");
+    writeFileSync(
+      path.join(headSketch, "assets/tracked_same_sec.png.import"),
+      "[params]\nmipmaps/generate=false\n",
+    );
+    writeFileSync(path.join(headSketch, "assets/skewed.png"), "skew-v1");
+    writeFileSync(
+      path.join(headSketch, "assets/skewed.png.import"),
+      "[params]\nmipmaps/generate=false\n",
+    );
+    writeFileSync(path.join(headSketch, "assets/deleted_on_head.png"), "gone-v1");
+    writeFileSync(path.join(headSketch, "assets/future_cached.png"), "future-v1");
+
+    git("init", "-q");
+    git("add", ".");
+    git(
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "base",
+      "--no-gpg-sign",
+    );
+    const mergeBase = git("rev-parse", "HEAD");
+
+    writeFileSync(path.join(headSketch, "assets/tracked_same_sec.png"), "blue-v2");
+    writeFileSync(
+      path.join(headSketch, "assets/tracked_same_sec.png.import"),
+      "[params]\nmipmaps/generate=true\n",
+    );
+    writeFileSync(path.join(headSketch, "assets/skewed.png"), "skew-v2");
+    writeFileSync(
+      path.join(headSketch, "assets/skewed.png.import"),
+      "[params]\nmipmaps/generate=true\n",
+    );
+    rmSync(path.join(headSketch, "assets/deleted_on_head.png"));
+    rmSync(path.join(headSketch, "assets/future_cached.png"));
+    git("add", "-A");
+    git(
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "head",
+      "--no-gpg-sign",
+    );
+
+    const unchangedSec = 1_750_000_000;
+    const sameSec = 1_760_000_100;
+    const skewBaseSec = 1_760_000_050;
+    const skewHeadSec = 1_760_000_120;
+    const futureCacheSec = 1_760_000_500;
+    const unchangedTime = new Date(unchangedSec * 1000);
+    const sameTime = new Date(sameSec * 1000);
+    const skewBaseTime = new Date(skewBaseSec * 1000);
+    const skewHeadTime = new Date(skewHeadSec * 1000);
+
+    const headGodot = path.join(headSketch, ".godot");
+    mkdirSync(path.join(headGodot, "imported"), { recursive: true });
+    mkdirSync(path.join(headGodot, "editor"), { recursive: true });
+    const unchangedKey = importedKey("assets/unchanged.png");
+    const trackedKey = importedKey("assets/tracked_same_sec.png");
+    writeFileSync(path.join(headGodot, `imported/${unchangedKey}.ctex`), "unchanged-ctex");
+    writeFileSync(path.join(headGodot, `imported/${unchangedKey}.md5`), "unchanged-md5");
+    writeFileSync(path.join(headGodot, `imported/${trackedKey}.ctex`), "head-blue-ctex");
+    writeFileSync(path.join(headGodot, `imported/${trackedKey}.md5`), "head-blue-md5");
+    const fsCachePath = path.join(headGodot, "editor/filesystem_cache10");
+    writeFileSync(
+      fsCachePath,
+      [
+        "deadbeef",
+        `::res://assets/::${sameSec}`,
+        `tracked_same_sec.png::CompressedTexture2D::1::${sameSec}::${sameSec}::1::`,
+        `future_cached.png::CompressedTexture2D::2::${futureCacheSec}::0::1::`,
+      ].join("\n") + "\n",
+    );
+    utimesSync(fsCachePath, sameTime, sameTime);
+
+    utimesSync(path.join(headSketch, "assets/unchanged.png"), unchangedTime, unchangedTime);
+    utimesSync(path.join(headSketch, "assets/unchanged.png.import"), unchangedTime, unchangedTime);
+    utimesSync(path.join(headSketch, "assets/tracked_same_sec.png"), sameTime, sameTime);
+    utimesSync(path.join(headSketch, "assets/tracked_same_sec.png.import"), sameTime, sameTime);
+    utimesSync(path.join(headSketch, "assets/skewed.png"), skewHeadTime, skewHeadTime);
+    utimesSync(path.join(headSketch, "assets/skewed.png.import"), skewHeadTime, skewHeadTime);
+
+    git("worktree", "add", "--detach", baseWorktree, mergeBase);
+    utimesSync(path.join(baseSketch, "assets/unchanged.png"), sameTime, sameTime);
+    utimesSync(path.join(baseSketch, "assets/unchanged.png.import"), sameTime, sameTime);
+    utimesSync(path.join(baseSketch, "assets/tracked_same_sec.png"), sameTime, sameTime);
+    utimesSync(path.join(baseSketch, "assets/tracked_same_sec.png.import"), sameTime, sameTime);
+    utimesSync(path.join(baseSketch, "assets/skewed.png"), skewBaseTime, skewBaseTime);
+    utimesSync(path.join(baseSketch, "assets/skewed.png.import"), skewBaseTime, skewBaseTime);
+    utimesSync(path.join(baseSketch, "assets/deleted_on_head.png"), sameTime, sameTime);
+    utimesSync(
+      path.join(baseSketch, "assets/future_cached.png"),
+      new Date((sameSec + 10) * 1000),
+      new Date((sameSec + 10) * 1000),
+    );
+
+    const seeded = seedBaseImport(repo, headSketch, baseSketch, mergeBase);
+    assert.equal(seeded.seeded, true);
+    assert.equal(existsSync(path.join(baseSketch, ".godot/editor/filesystem_cache10")), true);
+    assert.equal(existsSync(path.join(baseSketch, `.godot/imported/${unchangedKey}.ctex`)), true);
+    assert.equal(existsSync(path.join(baseSketch, `.godot/imported/${unchangedKey}.md5`)), true);
+    assert.equal(existsSync(path.join(baseSketch, `.godot/imported/${trackedKey}.ctex`)), false);
+    assert.equal(existsSync(path.join(baseSketch, `.godot/imported/${trackedKey}.md5`)), false);
+
+    assert.equal(
+      Math.floor(statSync(path.join(baseSketch, "assets/tracked_same_sec.png")).mtimeMs / 1000) >
+        sameSec,
+      true,
+    );
+    assert.equal(
+      Math.floor(
+        statSync(path.join(baseSketch, "assets/tracked_same_sec.png.import")).mtimeMs / 1000,
+      ) > sameSec,
+      true,
+    );
+    assert.equal(
+      Math.floor(statSync(path.join(baseSketch, "assets/skewed.png")).mtimeMs / 1000) >
+        Math.max(skewHeadSec, sameSec),
+      true,
+    );
+    assert.equal(
+      Math.floor(statSync(path.join(baseSketch, "assets/skewed.png.import")).mtimeMs / 1000) >
+        Math.max(skewHeadSec, sameSec),
+      true,
+    );
+    assert.equal(
+      Math.floor(statSync(path.join(baseSketch, "assets/deleted_on_head.png")).mtimeMs / 1000) >
+        sameSec,
+      true,
+    );
+    assert.equal(
+      Math.floor(statSync(path.join(baseSketch, "assets/future_cached.png")).mtimeMs / 1000) >
+        futureCacheSec,
+      true,
+    );
+
+    assert.equal(
+      statSync(path.join(baseSketch, "assets/unchanged.png")).mtimeMs,
+      unchangedTime.getTime(),
+    );
+    assert.equal(
+      statSync(path.join(baseSketch, "assets/unchanged.png.import")).mtimeMs,
+      unchangedTime.getTime(),
+    );
+  } finally {
+    spawnSync("git", ["-C", repo, "worktree", "remove", "--force", baseWorktree]);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("dedupePlantJobs merges identical (test, args) without weakening, uses injective keys, and preserves immutability", () => {
+  const raw = [
+    { test: "tests/a_test.gd", args: ["--plant-x"], checks: ["check A"] },
+    { test: "tests/a_test.gd", args: ["--plant-x"], checks: ["check B"] },
+  ];
+  const rawSnapshot = structuredClone(raw);
+  const merged = dedupePlantJobs(raw);
+  assert.equal(merged.length, 1);
+  assert.deepEqual(merged[0].args, ["--plant-x"]);
+  assert.equal(merged[0].flag, "--plant-x");
+  assert.deepEqual(merged[0].checks, ["check A", "check B"]);
+  assert.deepEqual(raw, rawSnapshot);
+
+  merged[0].args.push("--mutated");
+  merged[0].checks.push("mutated");
+  assert.deepEqual(raw, rawSnapshot);
+
+  const emptyThenNamed = dedupePlantJobs([
+    { test: "tests/a_test.gd", args: ["--plant-mix"], checks: [] },
+    { test: "tests/a_test.gd", args: ["--plant-mix"], checks: ["check A"] },
+  ]);
+  const namedThenEmpty = dedupePlantJobs([
+    { test: "tests/a_test.gd", args: ["--plant-mix"], checks: ["check A"] },
+    { test: "tests/a_test.gd", args: ["--plant-mix"], checks: [] },
+  ]);
+  assert.equal(emptyThenNamed.length, 1);
+  assert.deepEqual(emptyThenNamed[0].checks, ["check A"]);
+  assert.equal(namedThenEmpty.length, 1);
+  assert.deepEqual(namedThenEmpty[0].checks, ["check A"]);
+
+  const wrongFailRun = { ok: false, exit: 1, timedOut: false, scriptErrors: 0, checks: ["other"] };
+  const rightFailRun = {
+    ok: false,
+    exit: 1,
+    timedOut: false,
+    scriptErrors: 0,
+    checks: ["check A"],
+  };
+  assert.equal(judgePlantRun(wrongFailRun, emptyThenNamed[0].checks).caught, false);
+  assert.equal(judgePlantRun(wrongFailRun, namedThenEmpty[0].checks).caught, false);
+  assert.equal(judgePlantRun(rightFailRun, emptyThenNamed[0].checks).caught, true);
+  assert.equal(judgePlantRun(rightFailRun, namedThenEmpty[0].checks).caught, true);
+
+  const overlapping = dedupePlantJobs([
+    { test: "tests/a_test.gd", args: ["--plant-dup"], checks: ["A", "B", "A"] },
+    { test: "tests/a_test.gd", args: ["--plant-dup"], checks: ["B", "C", "A"] },
+  ]);
+  assert.equal(overlapping.length, 1);
+  assert.deepEqual(overlapping[0].checks, ["A", "B", "C"]);
+  assert.deepEqual(dedupePlantJobs(overlapping), overlapping);
+
+  const bare = dedupePlantJobs([
+    { test: "tests/a_test.gd", args: ["--plant-bare"], checks: [] },
+    { test: "tests/a_test.gd", args: ["--plant-bare"], checks: [] },
+  ]);
+  assert.equal(bare.length, 1);
+  assert.deepEqual(bare[0].checks, []);
+
+  const distinct = dedupePlantJobs([
+    { test: "tests/a_test.gd", args: ["--x", "--y"], checks: ["1"] },
+    { test: "tests/a_test.gd", args: ["--y", "--x"], checks: ["2"] },
+    { test: "tests/b_test.gd", args: ["--x", "--y"], checks: ["3"] },
+    { test: "tests/a_test.gd", args: ["--x"], checks: ["4"] },
+    { test: "tests/a\0b_test.gd", args: ["--x"], checks: ["5"] },
+    { test: "tests/a_test.gd", args: ["b", "--x"], checks: ["6"] },
+    { test: "tests/a_test.gd", args: ["b\0--x"], checks: ["7"] },
+    { test: "tests/a_test.gd", args: ["--x\0--y"], checks: ["8"] },
+    { test: "tests/a_test.gd", checks: ["9"] },
+  ]);
+  assert.equal(distinct.length, 9);
+  assert.deepEqual(dedupePlantJobs(distinct), distinct);
+});
+
+test("shardPlantJobs partitions disjointly with duration balance, permutation invariance, timing fallbacks, and bounds checks", () => {
+  const jobs = [
+    { test: "tests/flume_heavy_test.gd", args: ["--p1"], checks: ["f1"] },
+    { test: "tests/flume_heavy_test.gd", args: ["--p2"], checks: ["f2"] },
+    { test: "tests/flume_heavy_test.gd", args: ["--p3"], checks: ["f3"] },
+    { test: "tests/flume_heavy_test.gd", args: ["--p4"], checks: ["f4"] },
+    { test: "tests/trapper_heavy_test.gd", args: ["--t1"], checks: ["t1"] },
+    { test: "tests/trapper_heavy_test.gd", args: ["--t2"], checks: ["t2a"] },
+    { test: "tests/trapper_heavy_test.gd", args: ["--t2"], checks: ["t2b"] },
+    { test: "tests/trapper_heavy_test.gd", args: ["--t3"], checks: ["t3"] },
+    { test: "tests/trapper_heavy_test.gd", args: ["--t4"], checks: ["t4"] },
+    { test: "tests/trapper_heavy_test.gd", args: ["--t5"], checks: ["t5"] },
+    { test: "tests/trapper_heavy_test.gd", args: ["--t6"], checks: ["t6"] },
+    ...Array.from({ length: 8 }, (_, i) => ({
+      test: "tests/unmeasured_test.gd",
+      args: [`--u${i + 1}`],
+      checks: [`u${i + 1}`],
+    })),
+    { test: "tests/fast_tick_test.gd", args: ["--k1"], checks: ["k1"] },
+    { test: "tests/fast_tick_test.gd", args: ["--k2"], checks: ["k2"] },
+    { test: "tests/fast_tick_test.gd", args: ["--k3"], checks: ["k3"] },
+  ];
+  const timings = {
+    "tests/flume_heavy_test.gd": 120_000,
+    "tests/trapper_heavy_test.gd": 110_000,
+    "tests/fast_tick_test.gd": 1_000,
+  };
+  const expectedDeduped = dedupePlantJobs(jobs);
+  const jobKey = (job) => JSON.stringify([job.test, job.args]);
+  const expectedByKey = new Map(expectedDeduped.map((job) => [jobKey(job), job.checks]));
+
+  for (const total of [1, 2, 3, 4]) {
+    const shards = Array.from({ length: total }, (_, i) =>
+      shardPlantJobs(jobs, { index: i + 1, total }, timings),
+    );
+    const seen = new Map();
+    for (const shard of shards) {
+      for (const job of shard) {
+        const key = jobKey(job);
+        assert.equal(seen.has(key), false, `duplicate job ${key} in ${total}-shard split`);
+        seen.set(key, job.checks);
+      }
+    }
+    assert.deepEqual([...seen.keys()].sort(), [...expectedByKey.keys()].sort());
+    for (const [key, checks] of expectedByKey) {
+      assert.deepEqual(seen.get(key), checks);
+    }
+  }
+
+  const unsharded = shardPlantJobs(jobs, null, timings);
+  const oneOfOne = shardPlantJobs(jobs, { index: 1, total: 1 }, timings);
+  assert.deepEqual(unsharded, oneOfOne);
+  assert.equal(unsharded.length, expectedDeduped.length);
+  const rankMs = (job) => timings[job.test] ?? DEFAULT_ESTIMATE_MS;
+  for (let i = 1; i < unsharded.length; i++) {
+    assert.ok(rankMs(unsharded[i - 1]) >= rankMs(unsharded[i]));
+  }
+
+  const uniqueJobs = expectedDeduped;
+  const reversed = [...uniqueJobs].reverse();
+  const rotated = [...uniqueJobs.slice(7), ...uniqueJobs.slice(0, 7)];
+  for (let index = 1; index <= 4; index++) {
+    const base = shardPlantJobs(uniqueJobs, { index, total: 4 }, timings);
+    assert.deepEqual(shardPlantJobs(reversed, { index, total: 4 }, timings), base);
+    assert.deepEqual(shardPlantJobs(rotated, { index, total: 4 }, timings), base);
+  }
+
+  const fourShards = Array.from({ length: 4 }, (_, i) =>
+    shardPlantJobs(uniqueJobs, { index: i + 1, total: 4 }, timings),
+  );
+  for (const shard of fourShards) {
+    assert.equal(shard.filter((job) => job.test === "tests/flume_heavy_test.gd").length, 1);
+  }
+
+  const strideNames = [
+    ["tests/a_heavy_test.gd", 120_000],
+    ["tests/b_tiny_test.gd", 500],
+    ["tests/c_tiny_test.gd", 500],
+    ["tests/d_tiny_test.gd", 500],
+    ["tests/e_heavy_test.gd", 120_000],
+    ["tests/f_tiny_test.gd", 500],
+    ["tests/g_tiny_test.gd", 500],
+    ["tests/h_tiny_test.gd", 500],
+    ["tests/i_heavy_test.gd", 120_000],
+    ["tests/j_tiny_test.gd", 500],
+    ["tests/k_tiny_test.gd", 500],
+    ["tests/l_tiny_test.gd", 500],
+    ["tests/m_heavy_test.gd", 120_000],
+  ];
+  const strideJobs = strideNames.map(([testName]) => ({
+    test: testName,
+    args: ["--plant"],
+    checks: ["c"],
+  }));
+  const strideTimings = Object.fromEntries(strideNames);
+  for (let index = 1; index <= 4; index++) {
+    const assigned = shardPlantJobs(strideJobs, { index, total: 4 }, strideTimings);
+    assert.equal(assigned.filter((job) => job.test.includes("heavy")).length, 1);
+  }
+
+  const badTimingJobs = [
+    { test: "tests/zero_test.gd", args: ["--p"], checks: ["z"] },
+    { test: "tests/neg_test.gd", args: ["--p"], checks: ["n"] },
+    { test: "tests/nan_test.gd", args: ["--p"], checks: ["nan"] },
+    { test: "tests/undef_test.gd", args: ["--p"], checks: ["u"] },
+  ];
+  const badTimings = {
+    "tests/zero_test.gd": 0,
+    "tests/neg_test.gd": -5,
+    "tests/nan_test.gd": Number.NaN,
+    "tests/undef_test.gd": undefined,
+  };
+  for (let index = 1; index <= 4; index++) {
+    assert.equal(shardPlantJobs(badTimingJobs, { index, total: 4 }, badTimings).length, 1);
+  }
+  assert.equal(shardPlantJobs(badTimingJobs, { index: 1, total: 4 }, null).length, 1);
+
+  const twoJobs = badTimingJobs.slice(0, 2);
+  const sparse = Array.from({ length: 4 }, (_, i) =>
+    shardPlantJobs(twoJobs, { index: i + 1, total: 4 }, {}),
+  );
+  assert.deepEqual(
+    sparse.map((s) => s.length),
+    [1, 1, 0, 0],
+  );
+  assert.equal(sparse.flat().length, 2);
+
+  for (const invalid of [
+    { index: 0, total: 2 },
+    { index: 3, total: 2 },
+    { index: 1, total: 0 },
+    { index: 1.5, total: 2 },
+    { index: 1, total: -1 },
+    { index: Number.NaN, total: 2 },
+  ]) {
+    assert.throws(() => shardPlantJobs(jobs, invalid, timings), /out of range/);
+    assert.throws(() => shardPlantJobs([], invalid, timings), /out of range/);
+  }
+});
+
+test("collectPlantWork parses directives, merges duplicate flags, skips missing files, shards disjointly, and restricts unread to primary shard", () => {
+  const sources = {
+    "tests/flume_test.gd": [
+      "# PLANT --plant-late -> [late check]",
+      "# PLANT --plant-never-given-back -> [lens 15 m off: pump], [lens 20 m off: pump], [lens 25 m off: pump]",
+      "# PLANT --plant-never-taken -> [horn not painted twice]",
+      "# PLANT --plant-never-taken -> [horn stays thinned]",
+    ].join("\n"),
+    "tests/trapper_test.gd": [
+      "# PLANT --plant-no-flight -> [disc flies]",
+      "# PLANT --plant-no-flight -> [disc hangs]",
+      "# PLANT --plant-bad oops missing arrow",
+    ].join("\n"),
+    "tests/deleted_test.gd": null,
+  };
+  const tests = [
+    "tests/trapper_test.gd",
+    "tests/flume_test.gd",
+    "tests/deleted_test.gd",
+    "tests/flume_test.gd",
+  ];
+  const timings = {
+    "tests/flume_test.gd": 90_000,
+    "tests/trapper_test.gd": 120_000,
+  };
+  const readSource = (rel) => sources[rel] ?? null;
+
+  const unsharded = collectPlantWork(tests, readSource, { shard: null, timings });
+  assert.equal(unsharded.allJobs.length, 4);
+  assert.equal(unsharded.jobs.length, 4);
+  assert.equal(unsharded.unread.length, 1);
+  assert.match(unsharded.unread[0], /sketches\/core-loop\/tests\/trapper_test\.gd:3/);
+
+  const neverTaken = unsharded.allJobs.find((job) => job.flag === "--plant-never-taken");
+  assert.deepEqual(neverTaken.checks, ["horn not painted twice", "horn stays thinned"]);
+  const noFlight = unsharded.allJobs.find((job) => job.flag === "--plant-no-flight");
+  assert.deepEqual(noFlight.checks, ["disc flies", "disc hangs"]);
+  const givenBack = unsharded.allJobs.find((job) => job.flag === "--plant-never-given-back");
+  assert.deepEqual(givenBack.checks, [
+    "lens 15 m off: pump",
+    "lens 20 m off: pump",
+    "lens 25 m off: pump",
+  ]);
+
+  const sharded = Array.from({ length: 4 }, (_, i) =>
+    collectPlantWork(tests, readSource, { shard: { index: i + 1, total: 4 }, timings }),
+  );
+  assert.equal(sharded[0].unread.length, 1);
+  assert.deepEqual(sharded[1].unread, []);
+  assert.deepEqual(sharded[2].unread, []);
+  assert.deepEqual(sharded[3].unread, []);
+
+  const seen = new Set();
+  for (const s of sharded) {
+    assert.equal(s.allJobs.length, 4);
+    for (const job of s.jobs) {
+      const key = JSON.stringify([job.test, job.args]);
+      assert.equal(seen.has(key), false);
+      seen.add(key);
+    }
+  }
+  assert.equal(seen.size, 4);
+});
+
+test("shouldSkipEmptyShard skips only when boot, tests, plants, and unread are all absent", () => {
+  assert.equal(
+    shouldSkipEmptyShard({ runBootHere: false, testCount: 0, plantCount: 0, unreadCount: 0 }),
+    true,
+  );
+  assert.equal(shouldSkipEmptyShard({ runBootHere: false, testCount: 0, plantCount: 0 }), true);
+  assert.equal(
+    shouldSkipEmptyShard({ runBootHere: false, testCount: 0, plantCount: 1, unreadCount: 0 }),
+    false,
+  );
+  assert.equal(
+    shouldSkipEmptyShard({ runBootHere: false, testCount: 0, plantCount: 0, unreadCount: 1 }),
+    false,
+  );
+  assert.equal(
+    shouldSkipEmptyShard({ runBootHere: true, testCount: 0, plantCount: 0, unreadCount: 0 }),
+    false,
+  );
+  assert.equal(
+    shouldSkipEmptyShard({ runBootHere: false, testCount: 1, plantCount: 0, unreadCount: 0 }),
+    false,
+  );
+  assert.equal(
+    shouldSkipEmptyShard({ runBootHere: true, testCount: 2, plantCount: 3, unreadCount: 1 }),
+    false,
+  );
 });

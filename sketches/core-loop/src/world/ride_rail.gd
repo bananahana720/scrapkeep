@@ -107,7 +107,7 @@ func velocity_at(t: float) -> Vector3:
 	return velocity + Vector3.DOWN * gravity * t
 
 
-func step(delta: float):
+func step(delta: float) -> Variant:
 	if not active:
 		return null
 	time += delta

@@ -427,6 +427,9 @@ func _on_arena_child(node: Node) -> void:
 
 
 func _watch_gates(gates: Node) -> void:
+	# Read now: the gates come up in the picture of the blow that ends the fight.
+	for piece: String in ["Arch", "GlyphPlate1", topper_name("common"), topper_name("rare"), topper_name("relic")]:
+		var _read := mesh_named(GATE_PATH, piece)
 	_watch_host_child(gates, _on_gate_child)
 	for child in gates.get_children():
 		_on_gate_child(child)
@@ -730,7 +733,7 @@ static func class_id(player: Node) -> String:
 	return def.id if def != null and SHELLS.has(def.id) else DEFAULT_CLASS
 
 
-func paint_tint(pilot: String, paint_id: String):
+func paint_tint(pilot: String, paint_id: String) -> Variant:
 	var row: Dictionary = Cosmetics.row(paint_id)
 	var why := ""
 	if paint_id == "":
@@ -2136,7 +2139,7 @@ func sync_weapon_rig(pod: Node3D, shot_bits_mask: int, part_ids: Array) -> Node3
 	return rig
 
 
-func _live_weapon_driver():
+func _live_weapon_driver() -> Variant:
 	var spawner = ctx.get("spawner") if ctx != null else null
 	var driver = spawner.get("weapon_driver") if spawner != null else null
 	return driver if driver != null and driver.has_method("state_snapshot") else null

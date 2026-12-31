@@ -191,6 +191,8 @@ func _run_past() -> bool:
 			if _past_left > 0:
 				_park(PAST_ROW)
 				return false
+			# The hand presses the way the ball is carried: without it nobody chose this gate.
+			_game.ctx.build.gates.steers = func() -> Vector3: return Vector3.FORWARD
 			_park(Vector2(_slots[0]["at"].x, _slots[0]["at"].y + 2.0))
 			_step = 5
 		5:

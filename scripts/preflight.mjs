@@ -204,7 +204,8 @@ export function availableMemory(platform = process.platform) {
     return found ? Number(found[1]) * 1024 : os.freemem();
   }
   if (platform === "darwin") {
-    const text = spawnSync("vm_stat", { encoding: "utf8", timeout: 2000 }).stdout ?? "";
+    const vm = spawnSync("vm_stat", { encoding: "utf8", timeout: 2000 });
+    const text = !vm.error && vm.status === 0 ? (vm.stdout ?? "") : "";
     const page = Number(/page size of (\d+)/.exec(text)?.[1] ?? 16384);
     const pages = ["free", "inactive", "speculative", "purgeable"]
       .map((kind) => Number(new RegExp(`Pages ${kind}:\\s+(\\d+)`).exec(text)?.[1] ?? 0))

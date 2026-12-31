@@ -1139,7 +1139,7 @@ func way_back(ball: Vector3, velocity: Vector3) -> Dictionary:
 	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity()}
 
 
-func _safe_ground():
+func _safe_ground() -> Variant:
 	if _safe == null and _is_park[stage - 1]:
 		var m = map()
 		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % m.park["map"])

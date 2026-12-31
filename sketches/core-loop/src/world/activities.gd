@@ -121,6 +121,7 @@ const RULES := {
 		"pay": {"scrap": PAY_SCRAP, "rarities": ["common"], "cogs": 240, "reward_kind": "starter",
 			"held_by": "Enemy outpost", "held_do": "Smash it for a part",
 			"fallback_rarities": ["common"], "source": "activity_camp", "where": "camp"},
+		"comes_m": 6.0,
 	},
 	"ambush_altar": {
 		"starts": "ring", "ring": 8.0, "pack": ["chaser", "chaser", "lobber"], "finishes": "pack_dead",
@@ -163,6 +164,7 @@ const RULES := {
 	},
 }
 
+# A part is taken this close to it. A rule with "comes_m" sends its part to a ball that is as near as that.
 const PICKUP_REACH := 1.7
 const PICKUP_HEIGHT := 3.0
 const RING_RISE_M := 10.0
@@ -554,7 +556,7 @@ static func graph_path(map_id: String) -> String:
 	return "res://assets/park/%s/graph.bin" % map_id
 
 
-static func shared_graph(path: String):
+static func shared_graph(path: String) -> Variant:
 	if not _shared_graphs.has(path):
 		_shared_graphs[path] = ParkGraph.read(path) if FileAccess.file_exists(path) else null
 	return _shared_graphs[path]
@@ -705,7 +707,7 @@ static func site_given_id(entry: Dictionary) -> String:
 	return "site/%s/%s" % [entry.id, spot]
 
 
-func _given():
+func _given() -> Variant:
 	return ctx.get("given") if ctx != null else null
 
 
@@ -1360,6 +1362,30 @@ static func goal_of(s: Node3D) -> Vector3:
 
 func on_offer() -> Array:
 	return sites.filter(func(s) -> bool: return is_instance_valid(s) and not s.done and not s.has_meta("find") and s.visible)
+
+
+# Whether the player has started on this place. An outpost's crew and a hauler wake for any ball that rolls by, so there
+# it takes one of them hurt, or the machine broken. Everything else starts only by the player's own doing.
+func is_begun(s: Site) -> bool:
+	if s.done or s.failed or not s.started:
+		return false
+	return s.id not in ["enemy_camp", "hauler_bounty"] or s.camp_broken or s.crew_left or _hurt(s.brute) \
+		or _alive(s.pack) < s.pack.size() or s.pack.any(_hurt)
+
+
+func _hurt(enemy: Variant) -> bool:
+	@warning_ignore("unsafe_method_access")
+	return is_instance_valid(enemy) and (enemy.is_dead() or enemy.hp < enemy.max_hp)
+
+
+# Whether a place of this kind has been done in this park. What hides behind a front of its own is no such place to the eye.
+func any_done(id: String) -> bool:
+	for one: Variant in sites:
+		if is_instance_valid(one):
+			var place: Site = one
+			if place.id == id and place.done and not (place.has_meta("find") or place.has_meta("room") or place.has_meta("door")):
+				return true
+	return false
 
 
 # Sites that are won and whose prize still lies there.
@@ -2653,11 +2679,11 @@ func step_camp_watch(s: Site, ball: Vector3, delta := 1.0 / 60.0) -> void:
 
 
 # What holds the outposts' machines: they are hit and asked for by `camp_piece_id`.
-func camp_machines():
+func camp_machines() -> Variant:
 	return _camp_destructibles()
 
 
-func _camp_destructibles():
+func _camp_destructibles() -> Variant:
 	var pieces = ctx.get("destructibles") if ctx != null else null
 	if pieces != null and is_instance_valid(pieces):
 		return pieces
@@ -2950,7 +2976,7 @@ func drop_next_span() -> bool:
 	return false
 
 
-func pump_loop(origin: Vector3):
+func pump_loop(origin: Vector3) -> SurgeCourse.SurgeRun:
 	# Continue the mouth around the drum, along the inside of the bank.
 	var centre := Vector2(origin.x, origin.z)
 	var mouth := Vector2(-26, -22).normalized()
@@ -3892,13 +3918,15 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 	var at: Vector3 = s.pickup.global_position
 	# Over a tall wreck the reach goes down to the ground the ball rolls on.
 	var down := maxf(PICKUP_HEIGHT, _pickup_lift(s))
-	var now := _planar(ball, at) <= PICKUP_REACH and ball.y < at.y + PICKUP_HEIGHT and ball.y > at.y - down
+	var comes := s.rule.has("comes_m")
+	var reach: float = s.rule.get("comes_m", PICKUP_REACH)
+	var now := _planar(ball, at) <= reach and ball.y < at.y + PICKUP_HEIGHT and ball.y > at.y - down
 	var passed := _rolled_past_part(s, s.pickup_ball, ball)
 	s.pickup_ball = ball
-	if passed or (now and not s.inside_pickup):
+	if passed or (now and (comes or not s.inside_pickup)):
 		s.pickup_taken = true
 		var parts: Array = s.pickup_parts if s.rule.has("bundle") or not s.pickup_parts.is_empty() else [s.pickup_part]
-		if _open_through(s) and not parts.is_empty():
+		if (comes or _open_through(s)) and not parts.is_empty():
 			PartFlight.new().fly(s, _paid(s, parts[0]), at, ctx)
 			ctx.events.part_on_its_way_s = PartFlight.FLY_S
 		s.pickup.queue_free()

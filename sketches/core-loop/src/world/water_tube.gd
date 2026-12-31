@@ -31,6 +31,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const SweptRock := preload("res://src/world/swept_rock.gd")
 const TubeFind := preload("res://src/world/tube_find.gd")
 const BoreSkin := preload("res://src/world/water_tube.gdshader")
+const OutsideSkin := preload("res://src/world/tube_outside.gdshader")
 const GlassSkin := preload("res://src/world/tube_glass.gdshader")
 const IronColour := preload("res://assets/textures/pbr/nb3_w2_quarry_iron_albedo.png")
 const IronNormal := preload("res://assets/textures/pbr/nb3_w2_quarry_iron_normal.png")
@@ -719,7 +720,10 @@ func build_next() -> bool:
 		"bore_mesh":
 			_bore = _iron()
 			_bore.set_shader_parameter("cut_bore", cuts_foreground())
-			add_child(SweptRock.view("Bore", made, _bore))
+			var bore := SweptRock.view("Bore", made, _bore)
+			add_child(bore)
+			if cuts_foreground():
+				bore.add_child(_outside(bore.mesh))
 		"rock_mesh":
 			var stone := SweptRock.stone()
 			_cut(stone)
@@ -798,6 +802,21 @@ func _iron() -> ShaderMaterial:
 	skin.set_shader_parameter("lamp", Color(1.0, 0.74, 0.42))
 	_cut(skin)
 	return skin
+
+
+# A return tube stands free. Without an outside its near wall is not there for a player beside it, and the lit inside
+# behind looks like the way in. It throws no shadow, so the light inside stays as it is.
+func _outside(bore: Mesh) -> MeshInstance3D:
+	var skin := ShaderMaterial.new()
+	skin.shader = OutsideSkin
+	skin.set_shader_parameter("iron_colour", IronColour)
+	_cut(skin)
+	var out := MeshInstance3D.new()
+	out.name = "Outside"
+	out.mesh = bore
+	out.material_override = skin
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return out
 
 
 # Opens a surface where the windows are.

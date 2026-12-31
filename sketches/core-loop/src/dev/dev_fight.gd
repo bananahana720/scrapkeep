@@ -66,7 +66,7 @@ func _exit_tree() -> void:
 		set_god(false)
 
 
-func ctx():
+func ctx() -> Variant:
 	return game.ctx if is_instance_valid(game) else null
 
 
@@ -385,7 +385,7 @@ func release_all_actions() -> void:
 	_held_actions.clear()
 
 
-func _cmd_press(args: Array[String]):
+func _cmd_press(args: Array[String]) -> Variant:
 	if args.is_empty():
 		return "!press <action> [strength]"
 	var action := _player_action(args[0])
@@ -402,7 +402,7 @@ func _cmd_press(args: Array[String]):
 		"data": {"action": action, "strength": strength, "held": held_actions()}}
 
 
-func _cmd_release(args: Array[String]):
+func _cmd_release(args: Array[String]) -> Variant:
 	if args.is_empty() or args[0] == "all":
 		var all := held_actions()
 		release_all_actions()
@@ -415,7 +415,7 @@ func _cmd_release(args: Array[String]):
 	return {"ok": true, "text": "release %s" % action, "data": {"released": [action], "held": held_actions()}}
 
 
-func _cmd_mouse(args: Array[String]):
+func _cmd_mouse(args: Array[String]) -> Variant:
 	if args.size() < 2 or not args[0].is_valid_float() or not args[1].is_valid_float():
 		return "!mouse <dx> <dy>"
 	var rel := Vector2(args[0].to_float(), args[1].to_float())
@@ -446,7 +446,7 @@ func _send_action(action: String, pressed: bool, strength: float) -> void:
 	Input.flush_buffered_events()
 
 
-func _cmd_stage(args: Array[String]):
+func _cmd_stage(args: Array[String]) -> Variant:
 	var c = ctx()
 	if c == null or game.flow == null:
 		return "!no flow yet"
@@ -465,7 +465,7 @@ func _cmd_stage(args: Array[String]):
 		"data": {"stage": idx, "world": int(c.stages.world_of(idx)), "map": map_name}}
 
 
-func _cmd_retry(_args: Array[String]):
+func _cmd_retry(_args: Array[String]) -> Variant:
 	var c = ctx()
 	if c == null or game.flow == null or c.run == null:
 		return "!no flow yet"
@@ -476,7 +476,7 @@ func _cmd_retry(_args: Array[String]):
 		"data": {"state": game.flow.state_name(), "stage": int(c.run.stage)}}
 
 
-func _cmd_seed(args: Array[String]):
+func _cmd_seed(args: Array[String]) -> Variant:
 	var c = ctx()
 	if c == null or c.run == null or c.rng == null:
 		return "!no run context yet"
@@ -503,7 +503,7 @@ func _pilot_pool() -> Array[Resource]:
 	return out
 
 
-func _cmd_pilot(args: Array[String]):
+func _cmd_pilot(args: Array[String]) -> Variant:
 	if game.flow == null:
 		return "!no flow yet"
 	if game.flow.state_name() != "title":
@@ -549,7 +549,7 @@ func _cmd_pilot(args: Array[String]):
 		"data": {"pilot": String(chosen.id), "name": String(chosen.display_name)}}
 
 
-func _cmd_warp(args: Array[String]):
+func _cmd_warp(args: Array[String]) -> Variant:
 	var c = ctx()
 	if c == null or c.player == null or c.terrain == null or game.flow == null:
 		return "!no world yet"
@@ -625,7 +625,7 @@ func _over_the_nearest_lid(c) -> Vector3:
 	return best
 
 
-func _cmd_vel(args: Array[String]):
+func _cmd_vel(args: Array[String]) -> Variant:
 	if game.player == null or game.flow == null or not game.flow.in_play():
 		return "!vel works during a run"
 	if args.size() < 3 or not args[0].is_valid_float() or not args[1].is_valid_float() or not args[2].is_valid_float():
@@ -638,7 +638,7 @@ func _cmd_vel(args: Array[String]):
 		"data": {"vel": [v.x, v.y, v.z], "speed": v.length()}}
 
 
-func _cmd_speed(args: Array[String]):
+func _cmd_speed(args: Array[String]) -> Variant:
 	if game.player == null or game.flow == null or not game.flow.in_play():
 		return "!speed works during a run"
 	if args.is_empty() or not args[0].is_valid_float():
@@ -655,7 +655,7 @@ func _cmd_speed(args: Array[String]):
 		"data": {"vel": [v.x, v.y, v.z], "speed": s}}
 
 
-func _cmd_give(args: Array[String]):
+func _cmd_give(args: Array[String]) -> Variant:
 	if game.run == null or game.build == null:
 		return "!no run state yet"
 	if args.is_empty():
@@ -674,7 +674,7 @@ func _cmd_give(args: Array[String]):
 		"data": {"part": id, "count": count, "parts": game.run.parts.duplicate()}}
 
 
-func _cmd_parts(args: Array[String]):
+func _cmd_parts(args: Array[String]) -> Variant:
 	if game.run == null or game.build == null:
 		return "!no run state yet"
 	var action := DevCommands.word(args, 0, "list").to_lower()
@@ -690,7 +690,7 @@ func _cmd_parts(args: Array[String]):
 		"data": {"count": held.size(), "parts": held}}
 
 
-func _cmd_stress(args: Array[String]):
+func _cmd_stress(args: Array[String]) -> Variant:
 	if game.flow.state_name() in ["title", "class_select"]:
 		return "!start a run first"
 	# A new run starts with empty hands, which ends the last run's stress.
@@ -720,7 +720,7 @@ func _cmd_stress(args: Array[String]):
 		"data": {"on": on, "parts": game.run.parts.duplicate()}}
 
 
-func _cmd_panel(args: Array[String]):
+func _cmd_panel(args: Array[String]) -> Variant:
 	if game.run == null or game.build == null:
 		return "!no run state yet"
 	if args.is_empty():
@@ -735,7 +735,7 @@ func _cmd_panel(args: Array[String]):
 		"data": {"panel": id, "count": count, "panel_counts": game.run.panel_counts()}}
 
 
-func _cmd_drop_scale(args: Array[String]):
+func _cmd_drop_scale(args: Array[String]) -> Variant:
 	if game.build == null or game.build.dropper == null:
 		return "!no build dropper yet"
 	if args.is_empty() or not args[0].is_valid_float():
@@ -745,7 +745,7 @@ func _cmd_drop_scale(args: Array[String]):
 		"data": {"drop_scale": game.build.dropper.scale}}
 
 
-func _cmd_relic(args: Array[String]):
+func _cmd_relic(args: Array[String]) -> Variant:
 	if game.run == null or game.build == null:
 		return "!no run state yet"
 	if args.is_empty():
@@ -762,7 +762,7 @@ func _cmd_relic(args: Array[String]):
 		"data": {"relic": id, "slot": Relics.slot_of(id)}}
 
 
-func _yard_gate():
+func _yard_gate() -> Variant:
 	var gate = game.flow.get("gate") if game.flow != null else null
 	return gate if gate != null and not gate.lock_row().is_empty() else null
 
@@ -811,7 +811,7 @@ func _step_yard_auto() -> void:
 		c.spawner.strike(enemy, "ram", YARD_STRIKE)
 
 
-func _cmd_yard(args: Array[String]):
+func _cmd_yard(args: Array[String]) -> Variant:
 	var c = ctx()
 	if c == null or game.flow == null or not game.flow.in_play():
 		return "!start a run first"
@@ -845,7 +845,7 @@ func _cmd_yard(args: Array[String]):
 	return {"ok": ok, "text": text if ok else "!" + text, "data": data}
 
 
-func _cmd_tune(args: Array[String]):
+func _cmd_tune(args: Array[String]) -> Variant:
 	if game.tuning == null:
 		return "!no tuning yet"
 	if args.is_empty():
@@ -894,7 +894,7 @@ func _cmd_tune(args: Array[String]):
 	return {"ok": true, "text": "%s = %s" % [key, str(after)], "data": {"key": key, "value": after}}
 
 
-func _cmd_quality(args: Array[String]):
+func _cmd_quality(args: Array[String]) -> Variant:
 	if args.is_empty():
 		return {"ok": true, "text": "quality %s (%s)" % [GraphicsPreset.current, ", ".join(GraphicsPreset.PRESETS.keys())],
 			"data": {"preset": GraphicsPreset.current}}
@@ -904,7 +904,7 @@ func _cmd_quality(args: Array[String]):
 	return {"ok": true, "text": "quality %s" % GraphicsPreset.current, "data": {"preset": GraphicsPreset.current}}
 
 
-func _cmd_hull(args: Array[String]):
+func _cmd_hull(args: Array[String]) -> Variant:
 	var c = ctx()
 	if c == null or c.run == null:
 		return "!no run state yet"
@@ -916,7 +916,7 @@ func _cmd_hull(args: Array[String]):
 	return {"ok": true, "text": "hull %.1f/%.1f" % [c.run.hp, c.run.max_hp], "data": {"hp": c.run.hp, "max_hp": c.run.max_hp}}
 
 
-func _cmd_meter(_args: Array[String]):
+func _cmd_meter(_args: Array[String]) -> String:
 	var player = game.get("player")
 	var meter = player.abilities.meter if player != null else null
 	if meter == null:
@@ -925,7 +925,7 @@ func _cmd_meter(_args: Array[String]):
 	return "meter full"
 
 
-func _cmd_damage(args: Array[String]):
+func _cmd_damage(args: Array[String]) -> Variant:
 	var c = ctx()
 	if c == null or c.run == null:
 		return "!no run state yet"
@@ -939,7 +939,7 @@ func _cmd_damage(args: Array[String]):
 		"data": {"amount": amount, "hp": c.run.hp, "max_hp": c.run.max_hp, "alive": c.run.alive()}}
 
 
-func _cmd_warden(args: Array[String]):
+func _cmd_warden(args: Array[String]) -> Variant:
 	if game.flow == null or not game.flow.in_play():
 		return "!start a run first"
 	var action := DevCommands.word(args, 0, "status").to_lower()
@@ -999,7 +999,7 @@ func _cmd_warden(args: Array[String]):
 	return "!warden [engage|stagger|chip|break|skip [n]]"
 
 
-func _cmd_beacon(args: Array[String]):
+func _cmd_beacon(args: Array[String]) -> Variant:
 	if game.flow == null or not game.flow.in_stage() or game.beacon == null:
 		return "!beacon works during a stage"
 	var action := DevCommands.word(args, 0, "status").to_lower()
@@ -1022,7 +1022,7 @@ func _cmd_beacon(args: Array[String]):
 	return "!beacon [unseal]"
 
 
-func _cmd_flood(args: Array[String]):
+func _cmd_flood(args: Array[String]) -> Variant:
 	if game.world == null or game.world.flood == null:
 		return "!no flood system yet"
 	var f = game.world.flood

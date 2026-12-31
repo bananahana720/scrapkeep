@@ -1,4 +1,4 @@
-# smoke: solo timeout=240s fixed-fps=90
+# smoke: solo timeout=240s fixed-fps=15
 extends SceneTree
 # The way out of a park with a river, with the arches that really stand there. Whatever a player does with the stick,
 # the ball gets a card and leaves the park: through an arch, or past them, where the water takes it with the nearest
@@ -77,7 +77,7 @@ const HANGS_S := 5.0
 const SPARED_S := 8.0
 const ROLL_MPS := 0.7
 
-var t := T.new("exit_ball_test")
+var t
 var game
 var hz := 90
 var offers: Array = []
@@ -93,6 +93,9 @@ var waits: Array = []
 
 
 func _initialize() -> void:
+	t = T.new("exit_ball_test")
+	if t.refused:
+		return
 	SimClock.ticks = true
 	_run.call_deferred()
 

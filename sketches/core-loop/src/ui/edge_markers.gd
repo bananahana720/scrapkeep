@@ -454,7 +454,7 @@ func _goal_stop() -> Vector3:
 
 # The one place a fight sends the player to, on the ground. INF: nowhere right now. Null: this fight
 # names none, and its own marks stand.
-func where_now():
+func where_now() -> Variant:
 	var warden = game.flow.warden
 	return warden.where_now() if engaged and _stands(warden) and warden.has_method("where_now") else null
 
@@ -969,7 +969,7 @@ static func head_of(body: Node) -> String:
 
 
 # Where a boss that moves about says it is, INF while it wants no mark. Null: this one says nothing.
-func _told_place():
+func _told_place() -> Variant:
 	var boss = game.ctx.boss if game.flow.state_name() == "boss" else null
 	return boss.whereabouts() if is_instance_valid(boss) and boss.has_method("whereabouts") else null
 

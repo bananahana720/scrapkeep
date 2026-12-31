@@ -16,7 +16,7 @@ const HELP = `Finds names that Godot reads wrongly and that stop a script or a s
 L41  a shader function has a variable with the name of a uniform. Godot writes the uniform in its place, and the
      graphics card refuses the shader or draws the wrong value. An include counts for every shader that reads it.
      An argument may have the name of a uniform: Godot keeps the two apart.
-L40  a script declares the same name twice at its top level (func, var, const, signal, enum, class), so it does not load.
+L40b a script declares the same name twice at its top level (func, var, const, signal, enum, class), so it does not load.
 
 Old L41 findings are counted in scripts/sketch-lint.baseline.json.`;
 
@@ -122,7 +122,7 @@ export function lintNames(rels, read) {
     else if (rel.endsWith(".gd"))
       for (const { line, name, first } of twiceDeclared(read(rel)))
         out.push({
-          rule: "L40",
+          rule: "L40b",
           rel,
           line,
           message: `${name} already stands on line ${first}, so this script does not load`,

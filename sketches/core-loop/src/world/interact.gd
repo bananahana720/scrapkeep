@@ -46,6 +46,7 @@ const DEVICES := {
 
 
 var ctx
+const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const CHALLENGE := "challenge"
 var devices: Array = []
@@ -387,6 +388,16 @@ func register(device: Node3D) -> void:
 		devices.append(device)
 
 
+# Whether the player has opened a box of this kind here. The lamp leads to none of these, but they look like those it does.
+func any_open(kind: String) -> bool:
+	for one: Variant in devices:
+		if is_instance_valid(one) and one is CrackedCache:
+			var box: CrackedCache = one
+			if String(box.spec.get("device", "")) == kind and box.box_stands_open():
+				return true
+	return false
+
+
 func unregister(device: Node3D) -> void:
 	devices.erase(device)
 
@@ -416,7 +427,7 @@ func _forward() -> Vector3:
 # The device E would reach now. While a hold runs it is the held device, as long as its
 # lock holds. Otherwise the nearest ready device it can lock, and failing that the last
 # lock while it holds, so a device the ball has just passed keeps E.
-func find_target():
+func find_target() -> Variant:
 	if ctx == null or not ctx.flow.in_stage():
 		return null
 	var ball: Vector3 = ctx.player.ball_position()
@@ -468,7 +479,7 @@ func hold_of(device) -> float:
 	return hold_fraction() if not _hold.is_empty() and _hold["device"] == device else 0.0
 
 
-func _find_refused(ball: Vector3):
+func _find_refused(ball: Vector3) -> Variant:
 	var forward := _forward()
 	var best = null
 	var best_score := -INF

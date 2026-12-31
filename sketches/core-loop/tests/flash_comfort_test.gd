@@ -50,7 +50,7 @@ const SITES := [
 	["combat/splitter.gd", "FlashGuard.spike(SEAM_IDLE, lerpf(SEAM_IDLE, SEAM_FLARE, flare))"],
 	["combat/kest_kit.gd", "FlashGuard.blink(posmod(int(_clock * 4.0), 2) == 0)"],
 	["combat/warden_look.gd", "FlashGuard.spike(1.2, OPEN_CORE_GLOW)"],
-	["combat/warden_look.gd", "FlashGuard.spike(1.2, 1.2 + 2.0 * warden.charge_fraction())"],
+	["combat/warden_look.gd", "FlashGuard.spike(1.2, 1.2 + 2.0 * warden.charge_fraction() + phase_boost)"],
 	["combat/foreman.gd", "FlashGuard.spike(0.0, 3.0 * level)"],
 	["combat/dispatcher.gd", "FlashGuard.spike(0.6 * escalation, 2.5 * clampf(_t / SUCK, 0.0, 1.0))"],
 	["combat/lobber.gd", "FlashGuard.spike(0.8, 0.8 + value * 5.0)"],

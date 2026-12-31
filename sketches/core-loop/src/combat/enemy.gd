@@ -922,7 +922,7 @@ func _step_arrival(dt: float) -> void:
 		return
 	if _arrival_was_visible:
 		_arrival_seen_s += dt
-	_arrival_was_visible = _arrival_visible(_Chase.sight_view(cam))
+	_arrival_was_visible = _arrival_visible(_Chase.sight_view(cam), cam)
 	if _arrival_seen_s >= ARRIVAL_LEAD_S or _heard(dt):
 		_arrival_ready = true
 		set_meta("arrival_state", "live")
@@ -952,7 +952,8 @@ func _heard(dt: float) -> bool:
 
 
 # Each machine asks for itself. One that comes from behind or over a hill has not been seen because its pack has.
-func _arrival_visible(cam: Camera3D) -> bool:
+# The sight line starts metres behind the picture and is wider beside the ball, so what counts lies in the `picture` too.
+func _arrival_visible(cam: Camera3D, picture: Camera3D) -> bool:
 	if not is_visible_in_tree():
 		return false
 	if _arrival_points.is_empty():
@@ -977,7 +978,7 @@ func _arrival_visible(cam: Camera3D) -> bool:
 	for i in _arrival_points.size():
 		var at := (_arrival_point + i) % _arrival_points.size()
 		var point := to_global(_arrival_points[at])
-		if cam.is_position_in_frustum(point):
+		if cam.is_position_in_frustum(point) and picture.is_position_in_frustum(point):
 			var ray := PhysicsRayQueryParameters3D.create(cam.global_position, point, 1)
 			ray.hit_from_inside = true
 			_arrival_point = (at + 1) % _arrival_points.size()
@@ -2279,7 +2280,7 @@ func _way_off_ball() -> Vector3:
 	return out.normalized()
 
 
-func _ball_owner():
+func _ball_owner() -> Variant:
 	var player = target.get("player") if is_instance_valid(target) and "player" in target else target
 	return player if is_instance_valid(player) and player.get("exceptions") != null else null
 

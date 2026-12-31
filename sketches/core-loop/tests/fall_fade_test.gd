@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: timeout=300s fixed-fps=90
+# smoke: timeout=300s fixed-fps=15
 
 # A ball that falls out of a park goes back in the dark (src/core/fall_watch.gd, src/presentation/fall_view.gd). Rules:
 # - the wind is there before the picture closes, and it is full by then
@@ -64,12 +64,15 @@ class PlacelessPlayer:
 		put += 1
 
 
-var _t := T.new("fall_fade_test")
+var _t
 var _audio := FakeAudio.new()
 var _rates := RATES
 
 
 func _initialize() -> void:
+	_t = T.new("fall_fade_test")
+	if _t.refused:
+		return
 	_run.call_deferred()
 
 

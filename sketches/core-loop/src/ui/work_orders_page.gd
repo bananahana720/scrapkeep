@@ -192,7 +192,7 @@ func _play_open_transition() -> void:
 	_open_tween.tween_property(self, "modulate:a", 1.0, OPEN_FADE)
 
 
-func _resolve_audio():
+func _resolve_audio() -> Variant:
 	if audio != null and audio.has_method("play"):
 		return audio
 	var node := get_parent()
