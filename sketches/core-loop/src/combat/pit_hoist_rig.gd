@@ -753,7 +753,7 @@ func in_cage(ball: Vector3) -> bool:
 func refuse(ball: Vector3, hook: bool) -> void:
 	var way := Vector3(ball.x - global_position.x, 0.0, ball.z - global_position.z)
 	way = way.normalized() if way.length() > 0.1 else bearings[0]
-	_answer.refuse(global_position + way * HOOK_OUT + Vector3.UP * HOOK_UP if hook else Vector3.INF)
+	_answer.refuse(global_position + way * HOOK_OUT + Vector3.UP * HOOK_UP if hook and _hoist.wants_hook() else Vector3.INF)
 
 
 # What the answers show makes way for a lens at `eye` that looks at `ball`.
@@ -967,6 +967,8 @@ func _jolt(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not _hoist.wants_hook():
+		_answer.drop_hook()
 	_answer.step(delta)
 	var lens := get_viewport().get_camera_3d()
 	if lens != null and _last_ball.is_finite():

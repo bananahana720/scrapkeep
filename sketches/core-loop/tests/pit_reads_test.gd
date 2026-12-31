@@ -221,6 +221,24 @@ func _refusals(hz: int) -> void:
 				game.ctx.spawner.strike(warden, blow, 40.0)
 		said.append(heard.count("hoist_tap") if warden.chunks_left() == chunks else -1)
 		hooks.append(rig.hook_shown())
+	t.eq("the sign and the harpoon share one height", Hoist.HOOK_FROM, pit.GRAB_HEIGHT)
+	# The next slam opens it, or it sinks out of the harpoon's reach.
+	for change: String in ["open", "low"]:
+		pit.hoist.height = Hoist.LEVEL * 0.8
+		pit.hoist.speed = 0.0
+		pit.hoist.open_left = 0.0
+		rig.refuse(far, true)
+		await physics_frame
+		var shown: bool = rig.hook_shown()
+		pit.hoist.open_left = 3.0 if change == "open" else 0.0
+		pit.hoist.height = Hoist.LEVEL if change == "open" else Hoist.HOOK_FROM - 0.5
+		await physics_frame
+		await physics_frame
+		t.check("the hook's sign goes at once when the machine is %s, at %d Hz" % [change, hz], shown and not rig.hook_shown())
+		rig.refuse(far, true)
+		await physics_frame
+		t.check("and none comes while it is %s, at %d Hz" % [change, hz], not rig.hook_shown())
+	pit.hoist.open_left = 0.0
 	t.eq("the first shot and the first ram that take nothing say so, the next ones at once do not, at %d Hz" % hz, said, [1, 0, 1, 0])
 	pit.on_chunk_lost(warden, 3)
 	heard.clear()
