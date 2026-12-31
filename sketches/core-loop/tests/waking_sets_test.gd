@@ -9,6 +9,8 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const Waking := preload("res://src/boss/waking.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -112,7 +114,7 @@ func _fired() -> void:
 		await physics_frame
 	Harness.boot(game)
 	Harness.enter_world(game, 2)
-	var boss: Variant = Harness.module(game, 2)
+	var boss: Waking = Harness.module(game, 2)
 	boss.enter_arena(Vector3.ZERO)
 	boss.jump_to_phase(2)
 	var f: Floors = boss.floors
@@ -127,6 +129,7 @@ func _fired() -> void:
 	var middle: Vector3 = boss.arena_center()
 	var deck: float = boss.ground_height_at(middle)
 	var at := Vector3(middle.x, deck, middle.z) + f.brood[0]
-	game.events.shot_fired.emit("test", at + Vector3(10, 1, 0), at)
+	var events: GameEvents = game.events
+	events.shot_fired.emit("test", at + Vector3(10, 1, 0), at)
 	var _c := t.check("the player's shot sets the crew back", f.fitted < was, "%.2f to %.2f" % [was, f.fitted])
 	game.free()

@@ -129,7 +129,7 @@ func _play(who: String) -> void:
 						continue
 					if attack["family"] == "rush":
 						# The gloves are about to clap shut: one blow, then out.
-						if out.length() < MindAttacks.CLAP_REACH + 2.0 and (mind.just_struck() or not mind.guard_open() or out.length() > 6.0):
+						if out.length() < MindAttacks.CLAP_REACH + 2.0:
 							danger = out
 						continue
 					var off: float = h.lane_lateral(ball)

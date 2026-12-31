@@ -11,6 +11,8 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
+const RunState := preload("res://src/core/run_state.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const Mind := preload("res://src/boss/mind.gd")
@@ -39,7 +41,8 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	Harness.boot(_game)
 	Harness.enter_world(_game, 3)
-	_game.run.set_max_hp(100000.0)
+	var run: RunState = _game.run
+	run.set_max_hp(100000.0)
 	_mod = Harness.module(_game, 3)
 	for phase: int in [1, 2, 3]:
 		var stays := await _blow(phase, NEAR)
@@ -61,17 +64,19 @@ func _blow(phase: int, far: float) -> Dictionary:
 	var out := {"counted": false, "early": false, "marked": false, "hit": false, "warned": 0.0}
 	var way := Vector3.RIGHT
 	var since := 0.0
+	var ball: PlayerBall = _game.player
 	for tick in 30 * Engine.physics_ticks_per_second:
 		var hub: Vector3 = _mod.warden.global_position
 		var there: Vector3 = _mod.drop_point(hub.x + way.x * far, hub.z + way.z * far, _game.tuning.RADIUS)
-		_game.player.reset_to(there, Vector3.ZERO)
+		ball.reset_to(there, Vector3.ZERO)
 		await physics_frame
 		for attack: Dictionary in _mod.attacks.duplicate():
 			var mark: Node3D = attack["hazards"][0]
 			if attack["family"] != "rush":
 				# Only the clap is asked here.
 				attack["landed"] = true
-				way = (mark.get("heading") as Vector3) * -1.0
+				var heading: Vector3 = mark.get("heading")
+				way = -heading
 				continue
 			if T.plant_active("--plant-no-clap"):
 				mark.queue_free()
