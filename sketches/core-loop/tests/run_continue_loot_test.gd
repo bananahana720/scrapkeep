@@ -1,6 +1,8 @@
 extends SceneTree
 
 const Continued := preload("res://tests/support/continued_run.gd")
+const Game := preload("res://src/game.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const Panels := preload("res://src/build/panels.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -131,6 +133,8 @@ func _run() -> void:
 		_t.eq("the tool is in its slot", game.combat.actives.active_id, active)
 	for stage in [1, 2, 3, 5]:
 		await _laid_once(stage)
+		if stage == 1:
+			await _hidden_elsewhere(stage)
 	_c.close()
 	quit(_t.verdict())
 
@@ -153,6 +157,25 @@ func _at_rest(game) -> bool:
 			return true
 		was = now
 	return false
+
+
+# Where the caches lie, to the tenth of a metre, and what is in them.
+func _caches(game: Game) -> Array:
+	var out: Array = game.build.scrap.caches().map(func(cache: Dictionary) -> Array: return [Vector3(cache["foot"]).snappedf(0.1), cache["id"]])
+	out.sort()
+	return out
+
+
+# A run from a version that hid them elsewhere: its caches stay in their old places, and none is lost.
+func _hidden_elsewhere(stage: int) -> void:
+	var places := _caches(_c.game).map(func(row: Array) -> Vector3: return row[0] + Vector3(30.0, 0.0, 0.0))
+	_c.change_progress(func(doc: Dictionary) -> void: doc.given.kept.loot.caches = places.map(ParkGiven.spot))
+	for time: String in ["once", "twice"]:
+		_t.check("%d, hidden elsewhere, %s: Continue goes on" % [stage, time], await _c.again())
+		await _c.built()
+		await _c.ticks(90)
+		_t.eq("%d, hidden elsewhere, %s: they lie where the run left them" % [stage, time], _caches(_c.game).map(func(row: Array) -> Vector3: return row[0]), places)
+		_c.game.flow.keep_now()
 
 
 # What a park lays out pays once, in both parks with a trail of scrap and one park of each later world: Continue twice in
@@ -178,6 +201,7 @@ func _laid_once(stage: int) -> void:
 	_t.eq("%d: a cache was picked up" % stage, [game.run.panels.size(), game.build.scrap.caches().size()], [panels + 1, caches.size() - 1])
 	gone.sort()
 	var lie := _spots(game)
+	var hidden := _caches(game)
 	game.flow.keep_now()
 	var before: Dictionary = _c.held()
 	for time in ["once", "twice"]:
@@ -191,5 +215,6 @@ func _laid_once(stage: int) -> void:
 		var now: Array = game.build.scrap.laid_gone()
 		now.sort()
 		_t.eq("%d, %s: what was picked up is gone" % [stage, time], now, gone)
+		_t.eq("%d, %s: the caches left lie where they lay, with the same parts" % [stage, time], _caches(game), hidden)
 		_t.eq("%d, %s: no piece more and none less lies there" % [stage, time], _spots(game), lie)
 		game.flow.keep_now()
