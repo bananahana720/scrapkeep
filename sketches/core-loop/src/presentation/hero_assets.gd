@@ -613,7 +613,7 @@ func paint(root: Node, tints: Dictionary) -> void:
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
-		if node != root and BallLooks.is_occupant_root(node):
+		if node != root and (BallLooks.is_occupant_root(node) or node.name == CraftBall.NODE_NAME):
 			continue
 		stack.append_array(node.get_children())
 		if node is MeshInstance3D:
@@ -638,13 +638,18 @@ static func hide_placeholder(mi: GeometryInstance3D) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+# The file fit_pilot_into will open for this pilot in the look the player has.
+func pilot_model(pilot_id: String) -> String:
+	return CraftBall.model_of(pilot_id) if CraftBall.worn(ball_look(), pilot_id) else String(PILOTS.get(pilot_id, ""))
+
+
 func has_pilot_scene(pilot_id: String) -> bool:
-	var path := String(PILOTS.get(pilot_id, ""))
+	var path := pilot_model(pilot_id)
 	return path != "" and (_scenes.has(path) or ResourceLoader.has_cached(path))
 
 
 func request_pilot_scene(pilot_id: String) -> void:
-	var path := String(PILOTS.get(pilot_id, ""))
+	var path := pilot_model(pilot_id)
 	if path.is_empty() or _scenes.has(path) or _pilot_loading.has(path) or AppShell.headless():
 		return
 	if ResourceLoader.exists(path):
@@ -653,7 +658,7 @@ func request_pilot_scene(pilot_id: String) -> void:
 
 
 func poll_pilot_scene(pilot_id: String) -> bool:
-	var path := String(PILOTS.get(pilot_id, ""))
+	var path := pilot_model(pilot_id)
 	if path.is_empty() or _scenes.has(path):
 		return true
 	if not _pilot_loading.has(path):
@@ -824,10 +829,11 @@ func _fit(rec: Dictionary) -> void:
 	var id := class_id(player)
 	var paint_id := _equipped_paint(id)
 	var variant := _equipped_variant(id)
-	if rec["class"] == id and rec.get("paint_id", "") == paint_id and rec.get("variant", "") == variant:
+	var look := ball_look()
+	if rec["class"] == id and rec.get("paint_id", "") == paint_id and rec.get("variant", "") == variant and rec.get("look", "") == look:
 		return
 	var tint = paint_tint(id, paint_id) if paint_id != "" else null
-	if rec["class"] == id and rec.get("tint") == tint and rec.get("variant", "") == variant:
+	if rec["class"] == id and rec.get("tint") == tint and rec.get("variant", "") == variant and rec.get("look", "") == look:
 		rec["paint_id"] = paint_id
 		return
 	var old_pilot = rec.get("pilot")
@@ -843,13 +849,40 @@ func _fit(rec: Dictionary) -> void:
 		rec[key] = null
 	rec["animator"] = null
 	rec["shell"] = {}
+	var look_changed: bool = rec.get("look", "") != look
 	rec["class"] = id
 	rec["paint_id"] = paint_id
 	rec["tint"] = tint
 	rec["variant"] = variant
-	var rolling := player.roll_node().get_parent() as MeshInstance3D
+	rec["look"] = look
+	var roll: Node = player.roll_node()
+	var rolling := roll.get_parent() as MeshInstance3D
 	rolling.layers = rec.layers
 	rolling.cast_shadow = rec.shadow
+	if look_changed:
+		var _gone: bool = rec.erase("cutaway_acc")
+		_gone = rec.erase("cutaway_children")
+		_gone = rec.erase("lattice_core")
+		_gone = rec.erase("lattice_roll")
+		_gone = rec.erase("lattice_children")
+	if not CraftBall.worn(look, id):
+		for child in rolling.get_children():
+			if child is RollGlass:
+				(child as RollGlass).reset_coat(not BallLooks.PLATED.has(look))
+		if BallLooks.PLATED.has(look):
+			BallLooks.restore_ink(roll)
+		else:
+			BallLooks.clear_riders(roll)
+		for child in roll.get_children():
+			if child.get_script() == Accretion:
+				(child as Accretion).leave_ring()
+				_refresh_chunk_batches(child, true)
+				(child as Accretion).refresh_materials()
+	elif look_changed:
+		for child in roll.get_children():
+			if child.get_script() == Accretion:
+				_refresh_chunk_batches(child, false)
+				(child as Accretion).refresh_materials()
 	var tints := _worn_tints(player, tint)
 	var shell := fit_shell_into(rolling, id, variant, _run_heft_class(), tints, player.pod_mount() if player.has_method("pod_mount") else player.juice_node())
 	if shell.is_empty():
@@ -954,11 +987,11 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(player):
 			dead_players.append(key)
 			continue
-		if BallLooks.PLATED.has(look):
-			BallLooks.ride(look, player.roll_node(), player.shown_position())
 		if run_steer:
 			_fit(rec)
 			_steer_pod(rec, player, anim_dt)
+		if BallLooks.PLATED.has(look):
+			BallLooks.ride(look, player.roll_node(), player.shown_position())
 		if run_steps:
 			_step_mecha(rec, player, step_dt)
 			_step_weapon_rig(rec, step_dt)
@@ -1709,6 +1742,8 @@ func shell_warm_paths_for(pilot: String = "runner_gunner") -> Array[String]:
 	for look_path in BallLooks.warm_paths(ball_look()):
 		if not out.has(look_path):
 			out.append(look_path)
+	if CraftBall.worn(ball_look(), pilot):
+		out.append_array(CraftBall.warm_paths(pilot))
 	return out
 
 
@@ -2939,6 +2974,20 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 	_cutaway_rev += 1
 
 
+func _refresh_chunk_batches(acc_node: Node, inked: bool) -> void:
+	for child in acc_node.get_children():
+		if child is ChunkBatch and String(child.name).begins_with("HeroChunks_"):
+			var batch := child as ChunkBatch
+			var key := String(batch.name).trim_prefix("HeroChunks_")
+			var source := mesh_named(CHUNKS_PATH, key)
+			if source == null:
+				continue
+			var tmpl := _chunk_batch_template(key, source, inked)
+			batch.loose_mesh = tmpl
+			batch.multimesh.mesh = tmpl
+			batch.remove_meta(BallLooks.RIDER_META)
+
+
 func warm_chunk_batch_views_for(band_index: int) -> Array[MultiMeshInstance3D]:
 	var out: Array[MultiMeshInstance3D] = []
 	if band_index < 0 or band_index >= CHUNK_BANDS.size():
@@ -4116,7 +4165,7 @@ func _prefetch_default_class_glbs() -> void:
 	if terrain == null or not terrain.has_method("worker_builds") or not terrain.worker_builds():
 		return
 	var cid := String(PILOTS.keys()[0])
-	for p in [SHELLS.get(cid, ""), PILOTS.get(cid, ""), WEAPONS.get(cid, "")]:
+	for p in [SHELLS.get(cid, ""), pilot_model(cid), WEAPONS.get(cid, "")]:
 		var path := String(p)
 		if path != "" and not _scenes.has(path) and not _pilot_loading.has(path) and ResourceLoader.exists(path):
 			BackgroundLoads.request(path)

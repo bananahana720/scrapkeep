@@ -47,9 +47,6 @@ const LATE := {"BurrowTeethL": 1.0, "BurrowTeethR": 1.0, "HookerDavit": 0.8}
 const MOVES := Vector2(0.01, 0.02)
 # What this one carries is real: the fight steers by the drawn roof and drops it from there. It moves in one piece.
 const IN_ONE := ["prop_crew"]
-# This one slumps when its blow is spent, legs and all, and its solid is fitted to that. Held up, it would stand half a
-# metre above what the ball hits.
-const SLUMPS := ["lamp_swarm"]
 const STRIKE_HOLD := 0.16
 const SPENT_HOLD := 0.60
 const NOTICE_HOLD := 0.7
@@ -66,6 +63,15 @@ const SWING := {"wave": 0.34, "hang": 0.19}
 # A kind with no kicking pose of its own swings everything it has by this much.
 const FLAIL := 0.24
 const FREE_SPIN := 9.0
+# A dent: how wide in radii of the machine, how deep in shares of its width, how much wider after a second blow, and how
+# crooked the head sits after it. `sheet`: the least size of a part that takes one, in shares of the biggest.
+# What is thrown, and the collar in the sand that a digger comes out of.
+const NO_SHEET := [LOAD, "BurrowMarker"]
+# These stand on a flat deck, and the wheels stand out from its corners: up to this height the metal keeps its shape.
+const DECK := {"foreman": 0.6}
+# Where no big sheet comes off by itself, the body itself gives way.
+const WELDED := {"tail_loader": "LoaderBody", "toller": "TollerFrame", "pourer": "PourerCar", "powder_car": "PowderCar"}
+const DENT := {"wide": 0.7, "deep": 0.6, "again": 1.3, "turn": 0.22, "sheet": 0.3, "reach": 1.6, "small": 2.0}
 # Off balance, this wheel turns in the air.
 const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
 # What stands in one place is never quite still while it waits: these parts swing to and fro by so many degrees round an
@@ -264,6 +270,9 @@ var _hull: Shape3D
 var _held_age := -1.0
 var _hold := 0.0
 var _struck_at := Vector3.ZERO
+# What a hard blow of the ball left: {bone, part, folds, at, way, wide}, on that bone, and how crooked the head sits.
+var _dent := {}
+var _askew := Quaternion.IDENTITY
 
 
 static func reset_for_tests() -> void:
@@ -280,6 +289,22 @@ static func built(kind_name: String) -> bool:
 static func parts_scene(kind_name: String) -> PackedScene:
 	var path := DIR + kind_name + "_parts.glb"
 	return load(path) if built(kind_name) and ResourceLoader.exists(path) else null
+
+
+# One part of a machine by itself, in its own paint. Null if that kind has no such part.
+static func part_view(kind_name: String, part_name: String) -> MeshInstance3D:
+	var file := parts_scene(kind_name)
+	if file == null:
+		return null
+	var all := file.instantiate()
+	var found := all.find_child(part_name, true, false) as MeshInstance3D
+	var view: MeshInstance3D = null
+	if found != null:
+		view = MeshInstance3D.new()
+		view.mesh = found.mesh
+		_dress(view)
+	all.free()
+	return view
 
 
 # feet is the height of the ground in the parent's space.
@@ -353,7 +378,7 @@ static func stock(kind_name: String) -> Dictionary:
 	row["late"] = _lateness(row, bones)
 	row["lands"] = _landing(row, bones)
 	row["trail"] = 0.0 if kind_name in IN_ONE else 1.0
-	row["feet"] = _feet_of(row, bones) if row.trail > 0.0 and kind_name not in SLUMPS else []
+	row["feet"] = _feet_of(row, bones) if row.trail > 0.0 else []
 	row["throws"] = row.poses.has("release")
 	row["weight"] = 0.0
 	for piece: Dictionary in table.breaks:
@@ -634,6 +659,9 @@ func settle() -> void:
 	_lent.clear()
 	_growing.clear()
 	_stirs.clear()
+	_askew = Quaternion.IDENTITY
+	_dent.clear()
+	skin.set_instance_shader_parameter("inst_dent", Vector4.ZERO)
 	_up = Vector3.UP
 	_rolling = false
 	_lift = 0.0
@@ -1266,8 +1294,13 @@ func _write() -> void:
 			off.y += _planted
 		if _wheels[i] != 0.0:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
+		if i == _head_bone:
+			rot = _askew * rot
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)
 		skeleton.set_bone_pose_rotation(i, _row.into[i] * rot * _row.own[i])
+	if not _dent.is_empty():
+		_show_dent(skin, skin.global_transform.affine_inverse() * _dent_stand())
+		skin.set_instance_shader_parameter("inst_dent_part", _dent.part)
 
 
 # How deep its lowest foot would be in the ground with its body like this.
@@ -1446,6 +1479,8 @@ func take_off(part_name: String) -> Node3D:
 	loose.set_instance_shader_parameter("inst_chip", _chip)
 	loose.set_instance_shader_parameter("inst_number", number)
 	loose.set_instance_shader_parameter("inst_lamp", -1.0)
+	if not _dent.is_empty() and skeleton.get_bone_name(_dent.bone) == String(_row.pieces[part_name].bone):
+		_show_dent(loose, loose.transform.affine_inverse() * _dent_stand())
 	_gone[part_name] = true
 	var _stopped := _growing.erase(part_name)
 	for other in _row.pieces:
@@ -1480,6 +1515,118 @@ func _hangs_on(bone_name: String, on: String) -> bool:
 func hit() -> void:
 	var side := 1.0 if (int(_clock * 10.0) & 1) == 0 else -1.0
 	_lean_speed += Vector2(HIT_KICK.x, HIT_KICK.y * side) * EnemyMotion.motion_scale
+
+
+# Metal does not spring back: where the ball struck, the skin stays caved in along straight folds, and the head sits
+# crooked. It lasts as long as the machine and goes with its pieces. A second blow makes the dent wider where it lands.
+# `at` and `way` are in the world, `radius` is that of the machine.
+func dent(at: Vector3, way: Vector3, radius: float) -> void:
+	var into := skeleton.global_transform.affine_inverse()
+	var wide: float = radius / skeleton.global_basis.get_scale().x * DENT.wide * (DENT.again if not _dent.is_empty() else 1.0)
+	var struck := _metal_at(into * at, (into.basis * way).normalized(), wide)
+	if struck.is_empty() or way.is_zero_approx():
+		return
+	var bone: int = struck.bone
+	var spot: Vector3 = struck.at
+	var frame := skeleton.global_transform * skeleton.get_bone_global_pose(bone)
+	_dent = {"bone": bone, "part": _bind_of(bone), "folds": fposmod(spot.dot(Vector3(7.0, 5.0, 3.0)), TAU), "at": spot, "way": (frame.basis.inverse() * way).normalized(),
+		"wide": struck.wide}
+	var turn := Vector3.UP.cross(into.basis * way)
+	if _head_bone >= 0 and not turn.is_zero_approx():
+		_askew = Quaternion(turn.normalized(), DENT.turn)
+	_write()
+
+
+# The metal nearest to a place on the machine: {bone, at, wide} on that bone. A corner or an edge gives way first.
+# Only the big sheets take a dent. A wheel, a tool, a lamp or a rod behind them keeps its shape, so the metal that
+# carries one holds: near it the dent is small, or it lands a little further off, but always on the side that was struck.
+func _metal_at(spot: Vector3, way: Vector3, wide: float) -> Dictionary:
+	var sheets := []
+	var biggest := 0.0
+	for part: Array in _row.outline:
+		var bone_name := skeleton.get_bone_name(part[0])
+		if part[0] == _head_bone or not _is_sheet(bone_name):
+			continue
+		var points: PackedVector3Array = part[1]
+		var box := AABB(points[0], Vector3.ZERO)
+		for point in points:
+			box = box.expand(point)
+		sheets.append([part[0], points, box.get_volume(), box.get_center()])
+		biggest = maxf(biggest, box.get_volume())
+	var best := {}
+	var least := INF
+	var deck: float = DECK.get(kind, -INF)
+	for sheet: Array in sheets:
+		if float(sheet[2]) < biggest * DENT.sheet:
+			continue
+		var bone: int = sheet[0]
+		var into := skeleton.get_bone_global_pose(bone).affine_inverse()
+		var local := into * spot
+		var inward := into.basis * way
+		var middle: Vector3 = sheet[3]
+		var mounts := _mounts_on(bone)
+		for point: Vector3 in sheet[1]:
+			if (point - middle).dot(inward) > 0.0:
+				continue
+			var held := minf(wide, ((skeleton.get_bone_global_rest(bone) * point).y - deck) / DENT.reach)
+			if held <= 0.0:
+				continue
+			for mount in mounts:
+				held = minf(held, point.distance_to(mount) / DENT.reach)
+			var cost := point.distance_to(local) + (wide - held) * DENT.small
+			if cost < least:
+				least = cost
+				best = {"bone": bone, "at": point, "wide": held}
+	return best
+
+
+# Where other parts are fixed to this one, in its own measure. What it only carries to throw is not fixed.
+func _mounts_on(bone: int) -> PackedVector3Array:
+	var into := skeleton.get_bone_global_pose(bone).affine_inverse()
+	var mounts := PackedVector3Array()
+	for part_name: String in _row.pieces:
+		var other := skeleton.find_bone(_row.pieces[part_name].bone)
+		if other != bone and part_name != LOAD and _hangs_on(skeleton.get_bone_name(other), skeleton.get_bone_name(bone)):
+			@warning_ignore("return_value_discarded")
+			mounts.append(into * skeleton.get_bone_global_pose(other).origin)
+	return mounts
+
+
+# A part that comes off by itself, and neither turns nor works nor is thrown.
+func _is_sheet(bone_name: String) -> bool:
+	if WELDED.has(kind):
+		return bone_name == WELDED[kind]
+	for part_name: String in _row.pieces:
+		var piece: Dictionary = _row.pieces[part_name]
+		if piece.bone == bone_name:
+			return not (piece.rolls or piece.tool or part_name in NO_SHEET)
+	return false
+
+
+# The number the mesh knows a bone by.
+func _bind_of(bone: int) -> int:
+	if skin.skin == null:
+		return bone
+	for i in skin.skin.get_bind_count():
+		if skin.skin.get_bind_bone(i) == bone or skin.skin.get_bind_name(i) == skeleton.get_bone_name(bone):
+			return i
+	return bone
+
+
+func _dent_stand() -> Transform3D:
+	var bone: int = _dent.bone
+	return skeleton.global_transform * skeleton.get_bone_global_pose(bone)
+
+
+# The dent stays on its part however that moves. `into` leads from the bone to what is drawn.
+func _show_dent(on: MeshInstance3D, into: Transform3D) -> void:
+	var spot: Vector3 = _dent.at
+	var blow: Vector3 = _dent.way
+	var at := into * spot
+	var size := into.basis.get_scale().x
+	on.set_instance_shader_parameter("inst_dent", Vector4(at.x, at.y, at.z, float(_dent.wide) * size))
+	var way: Vector3 = (into.basis * blow).normalized() * DENT.deep
+	on.set_instance_shader_parameter("inst_dent_way", Vector4(way.x, way.y, way.z, _dent.folds))
 
 
 # Only what is drawn waits where it was struck. The body is already on its way, and a wind-up is never held.

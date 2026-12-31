@@ -56,6 +56,7 @@ const LEDGER_SIZE := 24
 const LEDGER_ICON := 26.0
 const LEDGER_INDENT := 58.0
 const KEPT := "your own tools"
+const FELL := "where you fell"
 # What can go with a run, and the word for one of it.
 const ONE := {"cogs": "cog", "parts": "part", "panels": "panel"}
 
@@ -221,6 +222,7 @@ static func counted(what: String, count: int) -> String:
 
 
 # `said` has `cogs`, `parts` and `panels`, the counts that went with the run. Without them nothing is known.
+# `fetch` names the part that lies where the ball broke (build/last_part.gd).
 # `trail` has how far and the rank of each park's track (core/trail.gd).
 # Each row is its heading, what its picture shows, and the words beside that.
 static func ledger_rows(said: Dictionary) -> Array:
@@ -232,6 +234,9 @@ static func ledger_rows(said: Dictionary) -> Array:
 		if count > 0:
 			out.append(["Gone" if out.is_empty() else "", what, counted(what, count)])
 	out.append(["Kept", "", KEPT])
+	if said.has("fetch"):
+		out.append(["Fetch", "", said["fetch"]])
+		out.append(["", "", FELL])
 	if said.has("trail"):
 		out.append(["Trail", "trail", ""])
 	return out

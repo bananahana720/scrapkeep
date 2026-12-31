@@ -1181,3 +1181,39 @@ export function lintNewWorldCost(file, rel, text) {
   if (findings.length > 1) findings.sort((a, b) => a.line - b.line);
   return findings;
 }
+
+const REACH_RULES = [
+  [
+    /(?<!\bfunc )\b(?:str_to_var|bytes_to_var|bytes_to_var_with_objects|store_var|get_var)\s*\(/,
+    [],
+    "decodes engine values from outside, which can carry objects: read plain JSON and check its shape",
+  ],
+  [
+    /\bOS\s*\.\s*(?:execute|execute_with_pipe|create_process|create_instance|shell_show_in_file_manager)\b/,
+    [],
+    "the game starts no other program",
+  ],
+  [
+    /\bOS\s*\.\s*shell_open\b/,
+    ["src/ui/music_credit_line.gd"],
+    "the credit link is the game's one way out",
+  ],
+  [
+    /\bEngine\s*\.\s*(?:time_scale\s*[-+*/]?=(?!=)|set_time_scale\b|set(?:_deferred)?\s*\()/,
+    ["src/game.gd", "src/dev/dev_fight.gd", "src/dev/dev_session.gd"],
+    "nothing slows the whole clock: stop only the thing that was hit, with localized_hit_stop()",
+  ],
+];
+
+export function lintOutsideReach(file, rel, text) {
+  const findings = [];
+  const wanted = REACH_RULES.filter(([re, owners]) => !owners.includes(rel) && re.test(text));
+  if (!wanted.length) return findings;
+  text.split("\n").forEach((raw, i) => {
+    const code = codeWithoutStrings(raw);
+    for (const [re, , message] of wanted)
+      if (re.test(code))
+        findings.push({ rule: "L79", path: file, line: i + 1, message, unconditional: true });
+  });
+  return findings;
+}
