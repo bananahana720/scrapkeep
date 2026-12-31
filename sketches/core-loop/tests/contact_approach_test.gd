@@ -420,6 +420,9 @@ func _wall_contact(hz: int, pilot: String, move: String, with_light: bool) -> vo
 		light = Post.new(at + Vector3(1.969 - 0.03, incoming.y * dt, 0.35), 0.4)
 		world.add_child(light)
 	_press_move(move)
+	# A key held into the wall sends the boost there (boost_by_key_test). With no key it follows the roll off the wall.
+	if move == "boost":
+		player.source.hold = {}
 	await physics_frame
 	var after: Vector3 = player.state.velocity
 	if with_light:
