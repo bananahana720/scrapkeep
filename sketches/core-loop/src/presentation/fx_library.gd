@@ -644,21 +644,6 @@ static func look_material(kind: String, blend := "mix", lens := false) -> Shader
 	return _shaders[key]
 
 
-static func bind_erosion(mat: ShaderMaterial, mask: Texture2D, cutoff := 0.08, rim := 0.16) -> void:
-	if mat == null:
-		return
-	mat.set_shader_parameter("erosion_mask", mask)
-	mat.set_shader_parameter("erosion_cutoff", clampf(cutoff, 0.0, 0.99) if mask != null else 0.0)
-	mat.set_shader_parameter("erosion_rim", maxf(rim, 0.02))
-
-
-static func unbind_erosion(mat: ShaderMaterial) -> void:
-	if mat == null:
-		return
-	mat.set_shader_parameter("erosion_mask", null)
-	mat.set_shader_parameter("erosion_cutoff", 0.0)
-
-
 const HEAT_GROUP := &"fx_heat"
 
 static func set_heat(p: GeometryInstance3D, kind := "") -> void:

@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo timeout=240s fixed-fps=90 (every wait is counted in physics frames)
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tools/support/boss_harness.gd")
@@ -13,7 +14,6 @@ const T := preload("res://tests/support/t.gd")
 #   by hand    ram, own shot, special, hook, thrown wreck, barrel, set-off machine: every one counts.
 #   window     rammed first and finished by an automatic shot counts inside four seconds and not after, at 60/90/120 Hz.
 #   outside    before the Warden wakes, an automatic kill counts as it does everywhere.
-# smoke: solo timeout=240s fixed-fps=90 (every wait is counted in physics frames)
 
 const HANDS_OFF_S := 60.0
 const AUTOMATIC := ["item_proc", "persistent_actor", "trail", "weather", "barrel shot by itself"]

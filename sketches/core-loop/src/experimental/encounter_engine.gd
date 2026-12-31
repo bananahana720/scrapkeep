@@ -15,7 +15,6 @@ const WALL_ACCEL_CAP := 120.0
 signal fact_emitted(fact: Dictionary)
 signal env_tag_emitted(payload: Dictionary)
 signal encounter_state_changed(encounter_id: String, state: StringName)
-signal payout_awarded(encounter_id: String, payout: Dictionary)
 
 var catalog: Resource
 var rng := RandomNumberGenerator.new()
@@ -34,7 +33,7 @@ func _init(seed_value: int = 20261126, custom_catalog: Resource = null) -> void:
 	random_cooldown_s = float(_cat("initial_random_cooldown_s", 14.0))
 
 
-func _cat(prop: String, fallback):
+func _cat(prop: String, fallback) -> Variant:
 	if catalog != null and prop in catalog:
 		return catalog.get(prop)
 	return fallback
@@ -313,7 +312,6 @@ func resolve_active_random(outcome: StringName = &"won", run_ctx: Dictionary = {
 					payout["scrap"] = int(payout["scrap"]) + dividend
 				_greed_rewards_paid += 1
 			out["payout"] = payout
-			payout_awarded.emit(enc_id, payout)
 	var fact := {
 		"kind": "random_encounter_ended",
 		"id": enc_id,
@@ -504,7 +502,6 @@ func _settle_lockdown(vol: Dictionary, outcome: StringName, out: Dictionary) -> 
 		var spec: Dictionary = _triggered_specs()[&"scrap_beacon_lockdown"]
 		var payout: Dictionary = (spec["payout"] as Dictionary).duplicate(true)
 		out["payout"] = payout
-		payout_awarded.emit(vol_id, payout)
 	else:
 		vol["payout_settled"] = true
 	out["unlocked"] = true
@@ -534,7 +531,6 @@ func _settle_blitz(vol: Dictionary, outcome: StringName, out: Dictionary) -> voi
 		base["cogs"] = int(round(float(base["cogs"]) * mult))
 		base["chain_multiplier"] = mult
 		out["payout"] = base
-		payout_awarded.emit(vol_id, base)
 	else:
 		vol["payout_settled"] = true
 	encounter_state_changed.emit(vol_id, &"settled")

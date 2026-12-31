@@ -50,6 +50,13 @@ const HINT_PARTS := [
 	{"cap": "key_enter", "say": "Enter"},
 	{"say": "read"},
 ]
+const HINT_PARTS_PAD := [
+	{"cap": "pad_lb", "say": "LB"},
+	{"cap": "pad_rb", "say": "RB"},
+	{"say": "tabs"},
+	{"cap": "pad_a", "say": "A"},
+	{"say": "read"},
+]
 
 var rows := {}
 var arc_rows := {}
@@ -208,7 +215,7 @@ func _init() -> void:
 
 	var hints := CreditsHint.new()
 	hints.name = "Keys"
-	hints.setup(HINT_PARTS)
+	hints.setup(HINT_PARTS, HINT_PARTS_PAD)
 	foot.add_child(hints)
 
 	back = ChoiceButton.new("back", "key_esc", "Back")
@@ -269,7 +276,7 @@ func _pulse_detail() -> void:
 	_detail_tween.tween_property(_detail_panel, "modulate:a", 1.0, DETAIL_FADE)
 
 
-func _resolve_audio():
+func _resolve_audio() -> Variant:
 	if audio != null and audio.has_method("play"):
 		return audio
 	var node := get_parent()

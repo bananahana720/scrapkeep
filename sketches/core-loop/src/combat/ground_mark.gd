@@ -203,6 +203,7 @@ func _cut(whole: Array[PackedVector3Array], before: PackedInt32Array, tris: Pack
 	else:
 		for k in range(0, tris.size(), 3):
 			_triangle(whole[-1], tris[k], tris[k + 1], tris[k + 2])
+	@warning_ignore("integer_division")
 	before.append(_loose.size() / 3)
 
 
@@ -258,6 +259,7 @@ func _rows(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> PackedVector3Array
 # keeps the heights it was given, so no point is asked for twice.
 func _fitted(whole: Array[PackedVector3Array], before: PackedInt32Array, many: Callable) -> PackedVector3Array:
 	var corners := _loose
+	@warning_ignore("integer_division")
 	var first := corners.size() / 3
 	var want := PackedVector3Array()
 	var asked := {}
@@ -269,9 +271,9 @@ func _fitted(whole: Array[PackedVector3Array], before: PackedInt32Array, many: C
 			if not _heights.has(p) and not asked.has(p):
 				asked[p] = true
 				want.append(p)
-	var read := _read(want, many)
+	var heights := _read(want, many)
 	for k in want.size():
-		_heights[want[k]] = read[k]
+		_heights[want[k]] = heights[k]
 	# Seven heights to a triangle: its corners, the middles of ab, bc and ca, and its own middle.
 	var ys := PackedFloat64Array()
 	ys.resize(first * 7)
@@ -291,6 +293,7 @@ func _fitted(whole: Array[PackedVector3Array], before: PackedInt32Array, many: C
 	var split := PackedInt32Array()
 	var from := 0
 	for depth in 7:
+		@warning_ignore("integer_division")
 		var end := corners.size() / 3
 		if from == end:
 			break
@@ -353,16 +356,17 @@ func _fitted(whole: Array[PackedVector3Array], before: PackedInt32Array, many: C
 			corners.append_array([a, mid, c, mid, b, c])
 			want.append_array([(a + mid) * 0.5, (mid + c) * 0.5, (a + mid + c) / 3.0, (mid + b) * 0.5, (mid + b + c) / 3.0])
 			ys.append_array([ya, yab, yc, 0.0, 0.0, yca, 0.0, yab, yb, yc, 0.0, ybc, 0.0, 0.0])
-		read = _read(want, many)
+		heights = _read(want, many)
 		for k in range(end, next, 2):
 			var o := k * 7
+			@warning_ignore("integer_division")
 			var r := (k - end) / 2 * 5
-			ys[o + 3] = read[r]
-			ys[o + 4] = read[r + 1]
-			ys[o + 6] = read[r + 2]
-			ys[o + 10] = read[r + 3]
-			ys[o + 12] = read[r + 1]
-			ys[o + 13] = read[r + 4]
+			ys[o + 3] = heights[r]
+			ys[o + 4] = heights[r + 1]
+			ys[o + 6] = heights[r + 2]
+			ys[o + 10] = heights[r + 3]
+			ys[o + 12] = heights[r + 1]
+			ys[o + 13] = heights[r + 4]
 		from = end
 	var out := PackedVector3Array()
 	var k := 0

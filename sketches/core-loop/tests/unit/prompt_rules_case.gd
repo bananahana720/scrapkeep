@@ -1,8 +1,11 @@
 extends RefCounted
 
 const Bindings := preload("res://src/core/bindings.gd")
+const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const Keycap := preload("res://src/ui/keycap.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 
@@ -48,13 +51,11 @@ func run(t) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var game := StubGame.new()
 	game.events = GameEvents.new()
-	for signal_name in ["lunch_wanted", "lunch_eaten"]:
-		if not game.events.has_signal(signal_name):
-			game.events.add_user_signal(signal_name)
 	var profile := UiProfile.new(dir)
 	var glyphs := KeyGlyphs.new()
 	glyphs.setup(game, profile)
 
+	_q_is_no_zero(t)
 	_only_when_ready(t, glyphs)
 	_one_at_a_time(t, glyphs)
 	_retire_and_return(t, glyphs, profile)
@@ -64,7 +65,12 @@ func run(t) -> void:
 	_returns_count_ready_ticks(t, glyphs, profile)
 	_icons_and_ball_verbs(t, glyphs)
 	_let_go(t, glyphs, profile, game)
-	_second_lunch(t, glyphs, profile, game)
+	_second_lunch(t, glyphs, profile)
+	_too_hot(t, glyphs, profile)
+
+	for verb in KeyGlyphs.PICTURES:
+		@warning_ignore("unsafe_method_access")
+		t.check("the picture beside the %s key is a drawn shape, not the dot of an unknown name" % verb, (FoeShapes.PICTURES if verb == KeyGlyphs.VENT else Icons.SHAPES).has(KeyGlyphs.PICTURES[verb]))
 
 	glyphs.free()
 	game.events.free()
@@ -85,6 +91,17 @@ static func _fresh(glyphs, profile) -> void:
 	profile.glyph_uses = {}
 	DirAccess.remove_absolute(profile.path)
 	glyphs.new_run()
+
+
+# At the size of a sign the family's own Q was read as a zero: its tail has to stand clear of the ring.
+static func _q_is_no_zero(t) -> void:
+	for height: float in [Keycap.MIN_H, 24.0, 28.0, 32.0]:
+		var letter := Keycap.font_size(height)
+		var tail := Keycap.q_tail(Vector2.ZERO, letter)
+		var ring := Vector2(UiFonts.width("0", letter) * 0.5, letter * 0.36)
+		t.check("the Q's tail starts inside its ring, %d px" % height, absf(tail[0].x) < ring.x and tail[0].y < ring.y)
+		t.check("the Q's tail ends 2 px outside it and still on the cap, %d px" % height,
+			tail[1].x > ring.x + 2.0 and tail[1].x < height * 0.5 - 2.0 and tail[1].y < height * 0.5 - 2.0, "%s ring %s" % [tail, ring])
 
 
 static func _only_when_ready(t, glyphs) -> void:
@@ -113,6 +130,17 @@ static func _one_at_a_time(t, glyphs) -> void:
 	glyphs.new_run()
 	glyphs.step(DT, _view(["harpoon", "boost"], "", true))
 	t.eq("two ready in the air: the hook", glyphs.shown_verbs(), ["harpoon"])
+	# The aim sweeps past one hook place after another: the big tool's key does not come up in between.
+	glyphs.new_run()
+	var seen := {}
+	for i in 240:
+		glyphs.step(DT, _view(["ultimate", "harpoon"] if i % 24 < 12 else ["ultimate"]))
+		for verb in glyphs.shown_verbs():
+			seen[verb] = true
+	t.eq("a hook place that comes and goes: one key, not two in turn", seen.keys(), ["harpoon"])
+	for i in 70:
+		glyphs.step(DT, _view(["ultimate"]))
+	t.eq("once the aim has settled the big tool's key is there", glyphs.shown_verbs(), ["ultimate"])
 
 
 static func _retire_and_return(t, glyphs, profile) -> void:
@@ -239,28 +267,46 @@ static func _words(t, glyphs, profile, game) -> void:
 	t.eq("and Space keeps its own count", glyphs.word_for("jump", "", Bindings.ball_state("", false, false, false)), "JUMP")
 
 
+# The last seconds before the shell goes off: its key alone, and only then.
+static func _too_hot(t: Variant, glyphs: Variant, profile: Variant) -> void:
+	_fresh(glyphs, profile)
+	var hot := _view(["harpoon", "jump"])
+	hot["too_hot"] = true
+	@warning_ignore("unsafe_method_access")
+	glyphs.step(DT, hot)
+	@warning_ignore("unsafe_method_access")
+	t.eq("a shell about to go off asks for the brake alone", [glyphs.shown_prompts(), KeyGlyphs.glyph_of(KeyGlyphs.VENT)], [[KeyGlyphs.VENT], KeyGlyphs.glyph_of("haul")])
+	hot["pull"] = {"on": true, "at": Vector3.ZERO, "word": KeyGlyphs.PULL_WORD}
+	@warning_ignore("unsafe_method_access")
+	glyphs.step(DT, hot)
+	@warning_ignore("unsafe_method_access")
+	t.eq("a held pull goes first", glyphs.shown_prompts(), [KeyGlyphs.PULL])
+	hot["pull"]["on"] = false
+	@warning_ignore("unsafe_method_access")
+	glyphs.step(DT, hot)
+	@warning_ignore("unsafe_method_access")
+	t.eq("a pull that is only offered does not hide it", glyphs.shown_prompts(), [KeyGlyphs.VENT])
+	hot["pull"] = {}
+	hot["too_hot"] = false
+	@warning_ignore("unsafe_method_access")
+	glyphs.step(DT, hot)
+	@warning_ignore("unsafe_method_access")
+	t.check("cooled, it goes", not KeyGlyphs.VENT in glyphs.shown_prompts() and not glyphs.shown_prompts().is_empty(), str(glyphs.shown_prompts()))
+
+
 # Low health is the one moment its key goes before every other, and it goes when the tin is empty.
-static func _second_lunch(t, glyphs, profile, game) -> void:
+static func _second_lunch(t, glyphs, profile) -> void:
 	_fresh(glyphs, profile)
 	var hungry := _view(["harpoon"])
-	hungry["lunch"] = true
+	hungry["lunch"] = false
 	glyphs.step(DT, hungry)
-	t.eq("a full tin alone asks for nothing", glyphs.shown_prompts(), ["harpoon"])
-	game.events.emit_signal("lunch_wanted")
+	t.eq("a tin that does not ask shows no key", glyphs.shown_prompts(), ["harpoon"])
+	hungry["lunch"] = true
 	glyphs.step(DT, hungry)
 	t.eq("low health brings the lunch key before the hook, without a word", [glyphs.shown_prompts(), Array(glyphs.drawn_words()).has("LUNCH")], [[KeyGlyphs.LUNCH], false])
 	hungry["lunch"] = false
 	glyphs.step(DT, hungry)
-	t.eq("not while holding the key would do nothing", glyphs.shown_prompts(), ["harpoon"])
-	hungry["lunch"] = true
-	game.events.emit_signal("lunch_eaten")
-	glyphs.step(DT, hungry)
-	t.eq("eaten, it goes", glyphs.shown_prompts(), ["harpoon"])
-	game.events.emit_signal("lunch_wanted")
-	glyphs.step(DT, hungry)
-	glyphs.step(KeyGlyphs.LUNCH_SHOWN, hungry)
-	glyphs.step(DT, hungry)
-	t.eq("left alone, it goes by itself", glyphs.shown_prompts(), ["harpoon"])
+	t.eq("the tin asks no longer, it goes", glyphs.shown_prompts(), ["harpoon"])
 
 
 static func _haul_waits(t, glyphs) -> void:

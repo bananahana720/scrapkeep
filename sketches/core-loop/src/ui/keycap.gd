@@ -111,6 +111,14 @@ static func _draw_made(canvas: CanvasItem, rect: Rect2, key: String, alpha: floa
 	var at := rect.get_center()
 	canvas.draw_string(font, Vector2(at.x - UiFonts.width(text, fs) * 0.5, at.y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5 - 1.0),
 		text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(InstrumentKit.PRINT_DARK, alpha))
+	if text == "Q":
+		var tail := q_tail(at, fs)
+		canvas.draw_line(tail[0], tail[1], Color(InstrumentKit.PRINT_DARK, alpha), maxf(2.0, fs * 0.13), true)
+
+
+# The family's own Q has so small a tail that at this size it reads as a zero. This one cuts through the bowl.
+static func q_tail(middle: Vector2, letter: int) -> PackedVector2Array:
+	return [middle + Vector2(0.02, 0.10) * letter, middle + Vector2(0.42, 0.46) * letter]
 
 
 static func _draw_dpad(canvas: CanvasItem, at: Vector2, lit: Vector2, color: Color, height: float) -> void:

@@ -36,7 +36,6 @@ var _road_from := Vector3.INF
 var _pieces := 0
 var _burnt := {}
 var _flattened := {}
-var _was_riding := false
 var _sides_rest := 0.0
 # The machines hit in this sprint, and whether each has shifted up.
 var _met := {}
@@ -64,7 +63,6 @@ func reset() -> void:
 	_road_from = Vector3.INF
 	_burnt.clear()
 	_flattened.clear()
-	_was_riding = false
 	_met.clear()
 	_end_cart(false)
 
@@ -92,7 +90,7 @@ func step(delta: float) -> void:
 	_step_cart(delta)
 
 
-func _kit():
+func _kit() -> Variant:
 	return combat.get_node("RivetKit")
 
 
@@ -114,7 +112,7 @@ func _burst(at: Vector3, reach: float, damage: float, knock: float) -> void:
 # --- shifting up
 
 
-func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
+func _on_struck(enemy: Node3D, kind: String, _blow: float) -> void:
 	if not ctx.player.kit.sprinting or not ctx.player.tree.knob("sprint_gears"):
 		return
 	if kind == "ram":

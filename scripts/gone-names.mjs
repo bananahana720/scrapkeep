@@ -3,16 +3,17 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { blobs } from "./asked-names.mjs";
+import { blobs, neverLoaded } from "./asked-names.mjs";
 import { isMain, parseCliArgs, REPO_ROOT } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
 import { DEFAULT_SKETCH } from "./import-stamp.mjs";
 
-const HELP = `node scripts/gone-names.mjs --base <ref>
+const HELP = `node scripts/gone-names.mjs --base <ref> [--pr]
 
 Names each script line that still uses a func, var, const, signal or class which is declared no more, where
 the call is untyped and so loads without a word: thing.name, call("name"), has_method("name"). It compares
 with <ref> and with the other side of every merge made since. sketch:load and the push check run it.
+Pass --pr on a pull request merge so only <ref> is excused as pre-existing trunk.
 A line that means a different thing with the same name ends with  # gone-name-ok`;
 
 const DECLARES =
@@ -64,11 +65,59 @@ function uses(line, name, keyHere, keyAnywhere) {
 
 const OLD_BLOB = /^:\d+ \d+ ([0-9a-f]+) /;
 
+function existingBlobs(root, specs) {
+  if (!specs.length) return new Set();
+  const ran = spawnSync("git", ["cat-file", "--batch-check=%(objecttype)"], {
+    cwd: root,
+    input: `${specs.join("\n")}\n`,
+    encoding: "utf8",
+    maxBuffer: 512 * 1024 * 1024,
+  });
+  if (ran.error || ran.status !== 0) throw new Error("git cat-file failed");
+  const lines = ran.stdout.split("\n");
+  const present = new Set();
+  for (let i = 0; i < specs.length; i += 1) {
+    if (lines[i] === "blob") present.add(specs[i]);
+  }
+  return present;
+}
+
+// quirk: neverLoaded() computes a mutual-reference fixed point over all deleted files in old,
+// quirk: so every call passes all deleted files present in old and only stops early once all needed files load.
+function loadedDeletedFiles(root, { sketch, oldRevs, deleted, neededFiles }) {
+  const loadedOnce = new Set();
+  if (!neededFiles.size || !deleted.length || !oldRevs.length) return loadedOnce;
+  const specs = oldRevs.flatMap((old) => deleted.map((file) => `${old}:${file}`));
+  const present = existingBlobs(root, specs);
+  const remaining = new Set(neededFiles);
+  for (const old of oldRevs) {
+    const files = deleted.filter((file) => present.has(`${old}:${file}`));
+    if (!files.some((file) => remaining.has(file))) continue;
+    const alone = neverLoaded(root, { sketch, old, files });
+    for (const file of files) {
+      if (alone.has(file)) continue;
+      loadedOnce.add(file);
+      remaining.delete(file);
+    }
+    if (!remaining.size) break;
+  }
+  return loadedOnce;
+}
+
 // quirk: a long round has hundreds of merges, so one git call compares them all and each file is read once.
 function declaredBefore(root, base, sources) {
-  const git = (args, input) =>
-    spawnSync("git", args, { cwd: root, input, encoding: "utf8", maxBuffer: 512 * 1024 * 1024 })
-      .stdout;
+  const git = (args, input) => {
+    const r = spawnSync("git", args, {
+      cwd: root,
+      input,
+      encoding: "utf8",
+      maxBuffer: 512 * 1024 * 1024,
+    });
+    if (r.error) throw r.error;
+    if (r.status !== 0)
+      throw new Error(`git ${args[0]} failed (status ${r.status}): ${r.stderr ?? ""}`);
+    return r.stdout;
+  };
   const merges = gitLines(
     ["rev-list", "--first-parent", "--merges", "--parents", `${base}..HEAD`],
     {
@@ -77,7 +126,8 @@ function declaredBefore(root, base, sources) {
   );
   const revs = [base, ...merges.flatMap((row) => row.split(" ").slice(2))];
   const ids = gitLines(["rev-parse", "HEAD", ...revs], { cwd: root });
-  const pairs = ids.slice(1).map((id) => `${ids[0]} ${id}\n`);
+  const oldRevs = [...new Set(ids.slice(1))];
+  const pairs = oldRevs.map((id) => `${ids[0]} ${id}\n`);
   const rows = [
     ...git(
       ["diff-tree", "--stdin", "-r", "--no-renames", "--", path.posix.dirname(sources)],
@@ -85,11 +135,52 @@ function declaredBefore(root, base, sources) {
     ).split("\n"),
     ...git(["diff", "--raw", "--no-abbrev", "--no-renames", "HEAD", "--", sources]).split("\n"),
   ];
-  const changed = rows.filter((row) => row.endsWith(".gd"));
-  const old = changed.map((row) => OLD_BLOB.exec(row)?.[1]).filter((id) => id && !/^0+$/.test(id));
-  const names = [...blobs(root, [...new Set(old)]).values()].flatMap(memberNames);
-  const files = [...new Set(changed.map((row) => row.split("\t").at(-1)))];
-  return { revs: [...new Set(revs)], files, names: new Set(names) };
+  const touched = rows.filter((row) => row.endsWith(".gd"));
+  const deleted = [...new Set(touched.map((row) => row.split("\t").at(-1)))].filter(
+    (file) => !existsSync(path.join(root, file)),
+  );
+  const deletedSet = new Set(deleted);
+  const entries = [];
+  const oldBlobIds = new Set();
+  for (const row of touched) {
+    const file = row.split("\t").at(-1);
+    const id = OLD_BLOB.exec(row)?.[1];
+    if (!id || /^0+$/.test(id)) continue;
+    entries.push([file, id]);
+    oldBlobIds.add(id);
+  }
+  const namesByBlob = new Map(
+    [...blobs(root, [...oldBlobIds])].map(([id, text]) => [id, memberNames(text)]),
+  );
+  const names = new Set();
+  const survivingNames = new Set();
+  const deletedFilesByName = new Map();
+  for (const [file, id] of entries) {
+    const isDeleted = deletedSet.has(file);
+    for (const name of namesByBlob.get(id) ?? []) {
+      names.add(name);
+      if (isDeleted) {
+        if (!deletedFilesByName.has(name)) deletedFilesByName.set(name, new Set());
+        deletedFilesByName.get(name).add(file);
+      } else {
+        survivingNames.add(name);
+      }
+    }
+  }
+  const files = [
+    ...new Set(
+      touched.map((row) => row.split("\t").at(-1)).filter((file) => !deletedSet.has(file)),
+    ),
+  ];
+  return {
+    revs: [...new Set(revs)],
+    oldRevs,
+    deleted,
+    files,
+    names,
+    survivingNames,
+    deletedFilesByName,
+  };
 }
 
 // quirk: a line that stood so on a side which already lacked the name was broken before the merge.
@@ -148,19 +239,30 @@ function removedBy(root, sketch, name) {
 
 function rowsNaming(texts, names) {
   const rows = new Map();
+  if (!names.size) return rows;
+  const pattern = `\\b(?:${[...names].sort((a, b) => b.length - a.length).join("|")})\\b`;
+  const any = new RegExp(pattern);
+  const allMatch = new RegExp(pattern, "g");
   for (const [file, whole] of texts) {
-    whole.split("\n").forEach((text, at) => {
-      for (const word of new Set(text.match(/\w+/g) ?? [])) {
-        if (!names.has(word)) continue;
-        if (!rows.has(word)) rows.set(word, []);
-        rows.get(word).push({ file, line: at + 1, text });
+    if (!any.test(whole)) continue;
+    const lines = whole.split("\n");
+    for (let at = 0; at < lines.length; at += 1) {
+      const text = lines[at];
+      if (!any.test(text)) continue;
+      for (const word of new Set(text.match(allMatch) ?? [])) {
+        let list = rows.get(word);
+        if (!list) {
+          list = [];
+          rows.set(word, list);
+        }
+        list.push({ file, line: at + 1, text });
       }
-    });
+    }
   }
   return rows;
 }
 
-export function goneNames(root, { base, sketch = DEFAULT_SKETCH } = {}) {
+export function goneNames(root, { base, sketch = DEFAULT_SKETCH, pr = false } = {}) {
   const sources = `${sketch}/src/*.gd`;
   const scripts = `${sketch}/*.gd`;
   const listed = (args) => gitLines(args, { cwd: root });
@@ -176,13 +278,51 @@ export function goneNames(root, { base, sketch = DEFAULT_SKETCH } = {}) {
   const gone = [...before.names].filter((name) => !now.has(name));
   if (!gone.length) return [];
   const rows = rowsNaming(texts, new Set(gone));
-  const old = brokenBefore(root, before.revs, sources);
-  const found = [];
+  if (!rows.size) return [];
+  const candidates = [];
   for (const [name, naming] of rows) {
     const key = asKey(name);
     const keyed = new Set(naming.filter(({ text }) => key.test(text)).map(({ file }) => file));
-    for (const row of naming) {
-      if (!uses(row.text, name, keyed.has(row.file), keyed.size > 0) || old(row, name)) continue;
+    const used = naming.filter((row) => uses(row.text, name, keyed.has(row.file), keyed.size > 0));
+    if (used.length) candidates.push([name, used]);
+  }
+  if (!candidates.length) return [];
+  // quirk: on a pull request merge (HEAD^1 = base, HEAD^2 = PR head), only base is already merged trunk,
+  // quirk: so PR head's own broken lines are not excused as pre-existing trunk breaks.
+  const old = brokenBefore(root, pr ? [base] : before.revs, sources);
+  const unbroken = [];
+  for (const [name, used] of candidates) {
+    const fresh = used.filter((row) => !old(row, name));
+    if (fresh.length) unbroken.push([name, fresh]);
+  }
+  if (!unbroken.length) return [];
+  const neededFiles = new Set();
+  for (const [name] of unbroken) {
+    if (before.survivingNames.has(name)) continue;
+    for (const file of before.deletedFilesByName.get(name) ?? []) neededFiles.add(file);
+  }
+  // quirk: neverLoaded() runs full-tree git greps per rev (~6s/rev), so run it only after brokenBefore()
+  // quirk: and only for unbroken callers of deleted-only names.
+  const loadedOnce = loadedDeletedFiles(root, {
+    sketch,
+    oldRevs: before.oldRevs,
+    deleted: before.deleted,
+    neededFiles,
+  });
+  const wasLoaded = (files) => {
+    if (!files) return false;
+    for (const file of files) {
+      if (loadedOnce.has(file)) return true;
+    }
+    return false;
+  };
+  const active = unbroken.filter(
+    ([name]) => before.survivingNames.has(name) || wasLoaded(before.deletedFilesByName.get(name)),
+  );
+  if (!active.length) return [];
+  const found = [];
+  for (const [name, used] of active) {
+    for (const row of used) {
       found.push({ ...row, name, commit: removedBy(root, sketch, name) });
     }
   }
@@ -201,10 +341,10 @@ export function renderGone(found) {
 }
 
 function main(argv) {
-  const { values } = parseCliArgs(argv, { flags: ["help"], values: ["base"] });
+  const { values } = parseCliArgs(argv, { flags: ["help", "pr"], values: ["base"] });
   if (values.help || !values.base) return console.log(HELP);
   const root = gitOptional(["rev-parse", "--show-toplevel"], { cwd: process.cwd() }) ?? REPO_ROOT;
-  const found = goneNames(root, { base: values.base });
+  const found = goneNames(root, { base: values.base, pr: values.pr });
   console.log(renderGone(found));
   process.exitCode = found.length ? 1 : 0;
 }

@@ -118,13 +118,6 @@ const RIM_WIDE := 0.2
 const RIM_HIGH := 0.07
 const RIM_POINTS := 6
 
-static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
-	mat.albedo_texture = Palette.painted_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 1.4
-	return mat
-
-
 func _build_tool() -> void:
 	if EnemyClips.has_machine(kind):
 		_crew.free()
@@ -133,7 +126,7 @@ func _build_tool() -> void:
 		return
 	_crew.free()
 	_crew = null
-	_dress_painted(_material)
+	EnemyModelKit.dress_plate(_material)
 	var parts := _parts()
 	var meshes: Dictionary = parts["meshes"]
 	var paints: Dictionary = parts["paint_indices"]
@@ -167,13 +160,13 @@ func _build_tool() -> void:
 	_top_link = MeshInstance3D.new()
 	_top_link.name = "MagTopLink"
 	_top_link.mesh = mast
-	_top_link.material_override = _dress_painted(Palette.solid(Palette.CHARCOAL))
+	_top_link.material_override = EnemyModelKit.dress_plate(Palette.solid(Palette.CHARCOAL))
 	_stack.add_child(_top_link)
 
 
 static func _parts() -> Dictionary:
 	return EnemyModelKit.slot_meshes(ModelVariantPaths.path("res://assets/models/world_one/enemy_mag_trapper.glb"), "mag_trapper", {
-		"accent": _dress_painted(Palette.solid(Palette.HAZARD, CORE_EMISSION)),
+		"accent": EnemyModelKit.dress_plate(Palette.solid(Palette.HAZARD, CORE_EMISSION)),
 		"track_paint": ["MagDiscs", "MagTopDisc"],
 		"positions": ["MagTopDisc", "MagStack"],
 	})
@@ -295,7 +288,7 @@ static func _build_rim() -> ArrayMesh:
 		var at := Transform3D(Basis(Vector3.UP, TAU * i / RIM_POINTS), Vector3.ZERO) \
 			* Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.BACK * (PILE_RADIUS + 0.65))
 		st.append_from(flat_point, 0, at)
-	st.set_material(_dress_painted(Palette.solid(Palette.LEDGER_CREAM)))
+	st.set_material(EnemyModelKit.dress_plate(Palette.solid(Palette.LEDGER_CREAM)))
 	return st.commit()
 
 
@@ -366,7 +359,7 @@ func _start_pile(centre: Vector3) -> void:
 	_pile.start(self, centre, terrain, _loose_scrap(), _creature_motion())
 
 
-func _loose_scrap():
+func _loose_scrap() -> Variant:
 	var ctx = fleet.ctx if fleet != null else null
 	return ctx.build.scrap if ctx != null and ctx.get("build") != null else null
 

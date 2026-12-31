@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -17,7 +18,7 @@ const RECOIL := "recoil"
 const SLAM := "slam"
 
 const SPECS := [
-	{"key": GRAPPLE, "label": "Grapple", "hint": "RMB fires and holds the line · release lets go · Z winches"},
+	{"key": GRAPPLE, "label": "Harpoon", "hint": "Fire and hold the line, release to let go, winch to pull"},
 	{"key": PYLON, "label": "Pylon", "hint": "E near a steep face or a close wall hook; hold Space to slingshot"},
 	{"key": VAULT, "label": "Vault kick", "hint": "Space in the air at a steep face"},
 	{"key": SPRINT, "label": "Overdrive sprint", "hint": "hold Shift; crowd control slides off"},
@@ -449,7 +450,7 @@ static func commit_smash(kit, tuning, velocity: Vector3) -> void:
 	kit.slamming = false
 
 
-static func landing_body(kit):
+static func landing_body(kit) -> Variant:
 	if kit == null or not kit.hooked or kit.line_state != LINE_SMASH or not is_instance_valid(kit.anchor_body):
 		return null
 	return kit.anchor_body
@@ -659,8 +660,8 @@ static func _skid(kit, n: Vector3, hit: Vector3, into: float, body_state) -> voi
 static func _hold_plant(kit, state, intent, body_state, step: float) -> bool:
 	if kit.plant_time <= 0.0:
 		return false
-	if intent.boost_pressed and state.boost_cooldown > 0.0 and state.boost_cooldown <= Tuning.BOOST_BUFFER:
-		state.boost_buffer = Tuning.BOOST_BUFFER
+	if intent.boost_pressed and state.boost_cooldown > 0.0 and state.boost_cooldown <= FeelTuning.live().boost_buffer:
+		state.boost_buffer = FeelTuning.live().boost_buffer
 	var jump_cancel: bool = state.jump_buffer > 0.0 or intent.jump_pressed
 	var boost_cancel: bool = (intent.boost_pressed or state.boost_buffer > 0.0) and state.boost_cooldown <= 0.0
 	var burst_cancel: bool = (intent.movement_pressed or kit.movement_buffer > 0.0) and _burst_can_spend(kit)
@@ -675,7 +676,7 @@ static func _hold_plant(kit, state, intent, body_state, step: float) -> bool:
 		var cancel_axis: Vector3 = Rules.roll_axis(body_state.linear_velocity, kit.plant_normal)
 		body_state.angular_velocity = cancel_axis / Tuning.RADIUS if cancel_axis != Vector3.ZERO else Vector3.ZERO
 		if jump_cancel:
-			state.jump_buffer = maxf(state.jump_buffer, Tuning.JUMP_BUFFER)
+			state.jump_buffer = maxf(state.jump_buffer, FeelTuning.live().jump_buffer)
 		if boost_cancel:
 			intent.boost_pressed = true
 		return false
@@ -689,7 +690,7 @@ static func _hold_plant(kit, state, intent, body_state, step: float) -> bool:
 	var axis: Vector3 = Rules.roll_axis(kit.plant_exit, kit.plant_normal)
 	body_state.angular_velocity = axis / Tuning.RADIUS if axis != Vector3.ZERO else Vector3.ZERO
 	if kit.plant_jump:
-		state.jump_buffer = Tuning.JUMP_BUFFER
+		state.jump_buffer = FeelTuning.live().jump_buffer
 	if kit.plant_boost:
 		intent.boost_pressed = true
 	return false

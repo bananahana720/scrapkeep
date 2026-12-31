@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo timeout=240s
 
 const Game := preload("res://src/game.gd")
 const Panels := preload("res://src/build/panels.gd")
@@ -11,7 +12,6 @@ const T := preload("res://tests/support/t.gd")
 # 3. A retry puts back the same caches at the same spots, never a second set.
 # 4. Rolling onto one takes it as a panel.
 # 5. A park row tagged off_spine (the dam's lobber ledge, ruling bd) reads off the spine whatever the graph says.
-# smoke: solo timeout=240s
 
 const WAIT_TICKS := 600
 

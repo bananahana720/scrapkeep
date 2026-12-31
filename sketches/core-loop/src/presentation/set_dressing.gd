@@ -16,7 +16,6 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const LitterKits := preload("res://src/presentation/litter_kits.gd")
-const TARGET_AIR_SHADER := preload("res://assets/shaders/target_air.gdshader")
 const DUST_SHADER := preload("res://assets/shaders/air_dust.gdshader")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const KIT_PATH := "res://assets/models/world_one/clutter_kit.glb"
@@ -245,14 +244,7 @@ func _run_batch_step(step: Dictionary) -> void:
 			var kit_name := String(step["name"])
 			_clutter_batch("Clutter_" + kit_name, meshes.get(kit_name), _pending_planned.clutter[kit_name])
 		"rock":
-			if _broken_rock == null:
-				var pebble := SphereMesh.new()
-				pebble.radius = 0.5
-				pebble.height = 1.0
-				pebble.radial_segments = 7
-				pebble.rings = 3
-				_broken_rock = _broken_mesh(pebble)
-			_batch("BrokenRock", _broken_rock, _pending_planned.rock, Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.28), false)
+			_batch("BrokenRock", _rock_mesh(), _pending_planned.rock, Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.28), false)
 		"dust":
 			_dust = _batch("DustMotes", _quad(Vector2.ONE), _pending_planned.dust, Palette.SAND, true)
 			_air_materials.append(_dust.material_override)
@@ -527,14 +519,7 @@ func _build_props(planned: Dictionary) -> void:
 	var meshes := _kit_meshes()
 	for kit_name in KIT_ORDER:
 		_clutter_batch("Clutter_" + kit_name, meshes.get(kit_name), planned.clutter[kit_name])
-	if _broken_rock == null:
-		var pebble := SphereMesh.new()
-		pebble.radius = 0.5
-		pebble.height = 1.0
-		pebble.radial_segments = 7
-		pebble.rings = 3
-		_broken_rock = _broken_mesh(pebble)
-	_batch("BrokenRock", _broken_rock, planned.rock, Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.28), false)
+	_batch("BrokenRock", _rock_mesh(), planned.rock, Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.28), false)
 
 
 func _world_litter_batch(label: String, lid: String, buffer: PackedFloat32Array, lod := 0) -> MultiMeshInstance3D:
@@ -1056,18 +1041,35 @@ static func _broken_mesh(source: Mesh) -> ArrayMesh:
 	st.generate_normals()
 	return st.commit()
 
-static func _tuft_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for angle in [0.0, PI / 3.0, PI * 2.0 / 3.0]:
-		var side := Vector3(cos(angle), 0.0, sin(angle)) * 0.5
-		st.add_vertex(-side + Vector3.DOWN * 0.5)
-		st.add_vertex(Vector3(0.08, 0.5, 0.0))
-		st.add_vertex(side + Vector3.DOWN * 0.5)
-	st.generate_normals()
-	return st.commit()
+static func _rock_mesh() -> ArrayMesh:
+	if _broken_rock == null:
+		var pebble := SphereMesh.new()
+		pebble.radius = 0.5
+		pebble.height = 1.0
+		pebble.radial_segments = 7
+		pebble.rings = 3
+		_broken_rock = _broken_mesh(pebble)
+	return _broken_rock
+
+
+# Broken rock, dust in the air and sand on the ground. The pieces come one by one, long after the park is open.
+static func warm_views() -> Array[Node3D]:
+	var one := PackedFloat32Array()
+	one.resize(16)
+	return [_batch_view("BrokenRock", _rock_mesh(), one, Palette.SANDSTONE, false),
+		_batch_view("DustMotes", _quad(Vector2.ONE), one, Palette.SAND, true),
+		_batch_view("SandStreaks", _quad(Vector2.ONE), one, Palette.SAND, true)]
+
 
 func _batch(label: String, mesh: Mesh, buffer: PackedFloat32Array, color: Color, air: bool) -> MultiMeshInstance3D:
+	var view := _batch_view(label, mesh, buffer, color, air)
+	add_child(view)
+	batches.append(view)
+	_materials.append(view.material_override)
+	return view
+
+
+static func _batch_view(label: String, mesh: Mesh, buffer: PackedFloat32Array, color: Color, air: bool) -> MultiMeshInstance3D:
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.use_colors = not air
@@ -1089,9 +1091,6 @@ func _batch(label: String, mesh: Mesh, buffer: PackedFloat32Array, color: Color,
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Godot measures visibility_range from the MultiMesh bounds center, not per instance.
 	view.visibility_range_end = 50.0 if air and label == "DustMotes" else 0.0
-	add_child(view)
-	batches.append(view)
-	_materials.append(material)
 	return view
 
 func _clutter_batch(label: String, mesh: Mesh, buffer: PackedFloat32Array) -> MultiMeshInstance3D:

@@ -267,10 +267,6 @@ static func world_cards_paid(profile) -> int:
 	return mini(extra_punches / holes, WORLD_CARDS.size())
 
 
-static func open_world_seeds(profile) -> Array:
-	return WORLD_SEEDS.keys().filter(func(id): return world_rung_stamped(String(WORLD_SEEDS[id]["gate"]), profile))
-
-
 static func all_items() -> Array:
 	var out: Array = []
 	for id in RUNGS:

@@ -161,6 +161,7 @@ func _sharpest(lod: float) -> float:
 	image.clear_mipmaps()
 	image.convert(Image.FORMAT_RGB8)
 	image.resize(size, size, Image.INTERPOLATE_BILINEAR)
+	@warning_ignore("integer_division")
 	var step := size / 60
 	var most := 0.0
 	for y in range(0, size, 4):

@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -10,17 +11,18 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 # (a) wherever the second half came from it closes once, a moment after it locked, with its own sound and
 #     without the ordinary pickup's; the ordinary marks of a woken pair and the discovery card stay away;
 #     a run loaded with both halves closes nothing; neither half puts a card or, in a fight, its name on the screen.
-#     Planted: an ordinary part's name does come up there. A part still flying to the ball is heard as what it was
+#     Planted: an ordinary part's name does come up there, also when a guard wore it, and not when it was bought. A part still flying to the ball is heard as what it was
 #     when it was gained, whatever comes after it, and not at all past the end of the run;
 # (b) the first ram after the lock reaches 11 m, once, and hits what it shows; every later one 6 m;
 # (c) a wave runs out to its edge, stands on the ground, and ends; with reduced motion it stands still;
 # (d) the ball rolls as if none of it happened. Planted: a small push shows;
 # (e) the big wave comes once in a run: a pair paid away and bought back closes without it; Continue and a park begun
 #     again know whether it is still to come, and Continue knows that the guard is behind.
-# smoke: timeout=180s
 
 const PAIR := "wrecking_ball"
 const ORDINARY := "loose_trigger"
+const FROM_GUARD := "re_rack"
+const BOUGHT := "magnet_spool"
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 const NEAR_M := 4.0
 const FAR_M := 9.0
@@ -129,16 +131,19 @@ func _wordless(what: String) -> void:
 	t.eq("(a) %s: no card" % what, [_first, _second].filter(func(id): return _game.presentation.has_find_card(id)), [])
 
 
-# A find's name waits out a fight and then comes up at the ball; a hunt half is never named there.
+# A find's name waits out a fight and then comes up at the ball; a hunt half is never named there, nor what was chosen.
 func _names() -> void:
 	var busy = _game.ctx.screen_busy
-	_game.run.parts.clear()
-	for part: String in [ORDINARY, _first, _second]:
+	for row: Array in [[ORDINARY, "drop", true], [FROM_GUARD, "guard", true], [BOUGHT, "shop", false], [_first, "drop", false],
+			[_second, "drop", false], [_first, "guard", false], [_second, "guard", false]]:
+		var part: String = row[0]
+		var source: String = row[1]
+		_game.run.parts.clear()
 		busy.drop_all()
 		_game.hud.part_name.clear()
 		_game.events.fight_phase_changed.emit("a fight", 1, 2)
-		_game.run.add_part(part, "drop")
-		t.eq("(a) in a fight %s is not named" % part, _game.hud.part_name.drawn_words().is_empty(), true)
+		_game.run.add_part(part, source)
+		t.eq("(a) in a fight %s (%s) is not named" % [part, source], _game.hud.part_name.drawn_words().is_empty(), true)
 		busy.fight_over()
 		var named := false
 		for i in 60:
@@ -147,7 +152,7 @@ func _names() -> void:
 			await _sim(0.1)
 			# A find that has a card of its own is named by it, any other at the ball.
 			named = not _game.hud.part_name.drawn_words().is_empty() or _game.presentation.has_find_card(part)
-		t.eq("(a) after the fight %s is named" % part, named, part == ORDINARY)
+		t.eq("(a) after the fight %s (%s) is named" % [part, source], named, row[2])
 
 
 func _closes() -> void:

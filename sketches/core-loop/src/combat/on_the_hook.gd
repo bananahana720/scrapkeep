@@ -49,7 +49,7 @@ static func in_the_way(body: Node3D, from: Vector3, to: Vector3, shot_radius: fl
 	return near.distance_to(body.global_position) <= maxf(float(body.get("radius")), float(body.get("half_height"))) + shot_radius
 
 
-static func _player(target):
+static func _player(target) -> Variant:
 	if target == null or not is_instance_valid(target):
 		return null
 	return target.player if "player" in target else target

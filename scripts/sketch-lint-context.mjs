@@ -45,6 +45,7 @@ function parameterType(lines, funcAt, name) {
 }
 
 function declaration(line, name) {
+  if (!line.includes(name) || !line.includes("var")) return null;
   return new RegExp(`\\bvar\\s+${name}\\b\\s*(?::\\s*([\\w.[\\]]+))?\\s*(?::?=\\s*(.*))?$`).exec(
     line,
   );
@@ -54,6 +55,7 @@ const indent = (line) => line.length - line.trimStart().length;
 
 // quirk: nothing shows what a lambda is called with, so only a written type makes it the context.
 function lambdaParameter(lines, at, from, name) {
+  if (!lines[from].includes("func")) return null;
   const header = /\bfunc\s*\(([^)]*)\)/.exec(lines[from]);
   if (!header || (from !== at && indent(lines[from]) >= indent(lines[at]))) return null;
   const found = new RegExp(`(?:^|,)\\s*${name}\\b\\s*(?::\\s*([\\w.]+))?`).exec(header[1]);

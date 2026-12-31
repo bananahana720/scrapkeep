@@ -99,14 +99,6 @@ var _park_gap_s := Vector2i.ZERO
 var _park_fight := false
 
 
-# The banner's words for a park event: "" for a silent one, the id's own words for anything else.
-func call_of(id: String) -> String:
-	for row in _park.get("event_rows", []):
-		if row["id"] == id:
-			return String(CALLS.get(row.get("telegraph", {}).get("form", ""), ""))
-	return id.replace("_", " ").capitalize()
-
-
 # The colour of an event that does nothing to the ball, or null: only danger is red, on the floor and at the screen edge.
 func harmless_tone(id: String) -> Variant:
 	for row in _park.get("event_rows", []):
@@ -155,7 +147,7 @@ func _build_terrain(mix: Dictionary, map, cruise: float, height: Callable) -> vo
 		terrain.append(TerrainEvent.new(id, site, at, cruise, height))
 
 
-func terrain_event(id: String):
+func terrain_event(id: String) -> Variant:
 	for t in terrain:
 		if t.id == id:
 			return t
@@ -184,7 +176,7 @@ func _build_offers(mix: Dictionary, threat: float, map, cruise: float, height: C
 		at += rng.randf_range(OFFER_GAP.x, OFFER_GAP.y)
 
 
-static func _model(id: String, site: Dictionary, threat: float, cruise: float, height: Callable):
+static func _model(id: String, site: Dictionary, threat: float, cruise: float, height: Callable) -> Variant:
 	match id:
 		"surge_run":
 			var run = SurgeRun.new(site, cruise)

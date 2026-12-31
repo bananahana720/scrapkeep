@@ -61,6 +61,7 @@ const TURNS_WHOLE := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew", "la
 const SPENT_S := 0.6
 # So near the ball two machines hold it between them, so far off the second is looked for, and so fast they part.
 const HELD_GAP := 0.5
+const HELD_NEAR := Tuning.RADIUS + HELD_GAP
 const HELD_REACH := 6.0
 const LET_OUT_MPS := 12.0
 # So far along the wind-up it stands in that pose.
@@ -126,6 +127,9 @@ var _rim_parts: Array[int] = []
 # Its solid parts from enemy_footprint.gd, and the same again for a kind that lays one down or swings one away.
 var _solid_parts: Array[int] = []
 var _loose_parts: Array[int] = []
+# Which of its parts are too thin for a solid, and the size it had when that was looked up.
+var _thin_parts: Array = []
+var _thin_at := 0.0
 # Counted by the machine itself, so the same fight goes the same way whenever it starts.
 var _fit_turn := 0
 var _spent_left := 0.0
@@ -235,7 +239,7 @@ func _level_solid() -> void:
 # Whether this part of its solid is not there just now. The part names the poses of the blow it belongs to. Told by the
 # fight and not by the picture, so the same fight goes the same way however the machine is drawn.
 func solid_part_out(part: String) -> bool:
-	return not solid_pose() in part.split(" ")
+	return not part.contains(solid_pose())
 
 
 func solid_pose() -> String:
@@ -254,7 +258,11 @@ func ground_height(at: Vector3) -> float:
 # Brings its solid in line with what stands on it now. A part comes back only when the ball is `clear` metres off.
 func fit_solid(clear: float) -> void:
 	if not _loose_parts.is_empty():
-		Footprint.refit(self, kind, half_height / body_size, _loose_parts, _real_ball() if clear > 0.0 else Vector3.ZERO, clear, _fit_turn)
+		var size := global_basis.y.length()
+		if not is_equal_approx(size, _thin_at):
+			_thin_at = size
+			_thin_parts = Footprint.thin_parts(kind, size)
+		Footprint.refit(self, kind, half_height / body_size, _loose_parts, _real_ball() if clear > 0.0 else Vector3.ZERO, clear, _fit_turn, _thin_parts)
 		_fit_turn += 1
 
 
@@ -593,7 +601,8 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				_move(delta, Vector3.ZERO)
 			else:
 				var roam := Vector3.ZERO if open or working else (_haul(seek) if _hauling(seek) else _roam(seek))
-				if walk_speed > 0.0 and LandingBook.in_exit(global_position):
+				# In its pause after a blow it stands still for the ball, also on the side the way out leads to.
+				if walk_speed > 0.0 and not open and LandingBook.in_exit(global_position):
 					roam = LandingBook.around(global_position, _strafe) * walk_speed
 				if lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())
@@ -691,7 +700,10 @@ func _idle(delta: float) -> void:
 # The machine gives way, never the ball: with the ball held between two machines, each goes away from the other, and a
 # knock carries it that way too.
 func _move(delta: float, desired: Vector3) -> void:
-	var out := _off_a_held_ball()
+	var out := Vector3.ZERO
+	# Most stand too far from the ball to hold it: that is asked first.
+	if lod_tier == LodTier.NEAR and target != null and global_position.distance_to(_real_ball()) <= maxf(body_reach, radius) + HELD_NEAR:
+		out = _off_a_held_ball()
 	if out != Vector3.ZERO:
 		if _knocked_speed() >= 1.0:
 			# Never so fast that parting itself breaks off its blow.
@@ -700,18 +712,18 @@ func _move(delta: float, desired: Vector3) -> void:
 	super(delta, desired)
 
 
+# Only for one that is near the ball.
 func _off_a_held_ball() -> Vector3:
-	if not kind in TURNS_WHOLE or lod_tier != LodTier.NEAR or _movement_index == null or target == null:
+	if not kind in TURNS_WHOLE or _movement_index == null:
 		return Vector3.ZERO
 	var ball := _real_ball()
-	var near := Tuning.RADIUS + HELD_GAP
-	if global_position.distance_to(ball) > maxf(body_reach, radius) + near or Footprint.body_gap(self, ball, radius) > near:
+	if Footprint.body_gap(self, ball, radius) > HELD_NEAR:
 		return Vector3.ZERO
 	var out := Vector3.ZERO
 	for other: Node3D in _movement_index.query_radius(ball, HELD_REACH, 0.0, self):
 		var apart := (global_position - other.global_position) * Vector3(1.0, 0.0, 1.0)
 		var between := apart.dot(ball - other.global_position) > 0.0 and apart.dot(global_position - ball) > 0.0
-		if apart.length() > 0.1 and between and Footprint.body_gap(other, ball, other.radius) <= near:
+		if apart.length() > 0.1 and between and Footprint.body_gap(other, ball, other.radius) <= HELD_NEAR:
 			out += apart.normalized()
 	return out.normalized()
 
@@ -889,7 +901,7 @@ func _ahead(seconds: float, reach: float) -> Vector3:
 	return at + on.limit_length(reach)
 
 
-func _player():
+func _player() -> Variant:
 	return holds.player if holds != null else null
 
 
@@ -966,10 +978,6 @@ func _build_crew() -> void:
 	for side in [-1.0, 1.0]:
 		_accent(_ear_mesh(), Palette.CHARCOAL, 0.0, Vector3(side * 0.2, CREW_HALF + 0.55, 0.0), _crew)
 	_accent(CraftGeo.bevel_box(TAG_SIZE, 0.02), Palette.BRASS, 0.8, Vector3(0.0, 0.3, CREW_RADIUS + 0.02), _crew)
-
-
-func _tool_material(color := Palette.CHARCOAL, energy := 0.0) -> StandardMaterial3D:
-	return Palette.solid(color, energy)
 
 
 func _box(size: Vector3, color: Color, at: Vector3, energy := 0.0, parent: Node3D = self) -> MeshInstance3D:

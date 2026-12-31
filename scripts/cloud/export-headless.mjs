@@ -6,6 +6,12 @@ import { REPO_ROOT } from "../lib/cli.mjs";
 import { gitExec } from "../lib/git.mjs";
 import { configuredGodotBin, godotStateEnv } from "../lib/godot-runtime.mjs";
 import {
+  checkImportStamp,
+  godotIdentity,
+  hasValidUidCache,
+  writeImportStamp,
+} from "../import-stamp.mjs";
+import {
   WIN_PROOFS,
   playProofTries,
   proofLibraries,
@@ -18,7 +24,8 @@ import {
 import { claimState, settleState } from "../lib/run-state.mjs";
 
 const root = REPO_ROOT;
-const project = path.join(root, "sketches/core-loop");
+const sketch = "sketches/core-loop";
+const project = path.join(root, sketch);
 const binary = configuredGodotBin();
 const errorLine = /^(SCRIPT ERROR|ERROR)\b/m;
 const winProof = process.argv.includes("--win-proof");
@@ -62,10 +69,20 @@ const scratchEnv = (stateDir, options = {}) => {
 
 const buildStateEnv = scratchEnv(path.join(outDir, "state-build"), { linkTemplates: true });
 
-step(
-  "editor import",
-  run(binary, ["--headless", "--path", project, "--editor", "--import"], { env: buildStateEnv }),
-);
+const godotId = godotIdentity(binary);
+const stampOk =
+  process.env.SMOKE_FORCE_IMPORT !== "1" && checkImportStamp(root, sketch, { godot: godotId }).ok;
+if (stampOk) {
+  console.log("PASS editor import (cached)");
+} else {
+  step(
+    "editor import",
+    run(binary, ["--headless", "--path", project, "--editor", "--import"], { env: buildStateEnv }),
+  );
+  if (hasValidUidCache(root, sketch)) {
+    writeImportStamp(root, sketch, { godot: godotId });
+  }
+}
 const gate = run(
   binary,
   ["--headless", "--path", project, "--script", "res://tests/release_gate_placeholder_test.gd"],

@@ -847,6 +847,7 @@ test("live repo check: working tree and tip commit never move a coverage sync li
       ...gitLines(["ls-files", "--others", "--exclude-standard"], { cwd: REPO_ROOT }),
     ]),
   ];
+  let ranAssertion = false;
   if (dirtyChanged.length > 0) {
     const dirtyCheck = syncMovesWithoutFixtures({
       changedPaths: dirtyChanged,
@@ -863,20 +864,29 @@ test("live repo check: working tree and tip commit never move a coverage sync li
       true,
       `uncommitted sync-only move without fixture: ${dirtyCheck.unbacked.join(", ")}`,
     );
+    ranAssertion = true;
   }
-  if (gitRun(["rev-parse", "--verify", "-q", "HEAD^1"], { cwd: REPO_ROOT }).status === 0) {
+  const hasParent =
+    gitRun(["rev-parse", "--verify", "-q", "HEAD^1"], { cwd: REPO_ROOT }).status === 0;
+  if (hasParent) {
     const tipChanged = gitLines(["diff", "--name-only", "HEAD^1", "HEAD"], { cwd: REPO_ROOT });
-    if (tipChanged.length > 0) {
-      const tipCheck = syncMovesWithoutFixtures({
-        changedPaths: tipChanged,
-        readBase: (rel) => gitOptional(["show", `HEAD^1:${rel}`], { cwd: REPO_ROOT }) ?? "",
-        readHead: (rel) => gitOptional(["show", `HEAD:${rel}`], { cwd: REPO_ROOT }) ?? "",
-      });
-      assert.equal(
-        tipCheck.ok,
-        true,
-        `tip commit moved coverage sync without fixture: ${tipCheck.unbacked.join(", ")}`,
-      );
-    }
+    const tipCheck = syncMovesWithoutFixtures({
+      changedPaths: tipChanged,
+      readBase: (rel) => gitOptional(["show", `HEAD^1:${rel}`], { cwd: REPO_ROOT }) ?? "",
+      readHead: (rel) => gitOptional(["show", `HEAD:${rel}`], { cwd: REPO_ROOT }) ?? "",
+    });
+    assert.equal(
+      tipCheck.ok,
+      true,
+      `tip commit moved coverage sync without fixture: ${tipCheck.unbacked.join(", ")}`,
+    );
+    ranAssertion = true;
+  } else if (process.env.SCRAPKEEP_WHOLE_TESTS === "1") {
+    assert.fail(
+      "live syncMovesWithoutFixtures guard requires parent commit HEAD^1 (CI checkout must use fetch-depth >= 2)",
+    );
+  }
+  if (process.env.SCRAPKEEP_WHOLE_TESTS === "1") {
+    assert.equal(ranAssertion, true, "live syncMovesWithoutFixtures guard executed 0 assertions");
   }
 });

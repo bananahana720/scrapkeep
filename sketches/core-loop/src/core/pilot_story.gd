@@ -36,15 +36,6 @@ const SHORT_TOKENS := {
 	"tally": "tally",
 	"remembered_cannon": "cannon",
 }
-const TOKEN_TO_CLASS := {
-	"patch": "line_splicer",
-	"sable": "pylon_engineer",
-	"rivet": "runner_gunner",
-	"kest": "demolitions_caster",
-	"tarn": "tarn",
-	"tally": "tally",
-	"cannon": "remembered_cannon",
-}
 
 const CHAPTERS_PER_CAST := 5
 const TITLE_WORDS := 3
@@ -1219,19 +1210,25 @@ static func chapters_matching_trigger(trigger_id: String, profile, codex = null)
 
 
 static func record_overtime(pilot_id: String, run_tier: int, profile) -> bool:
-	if profile == null or not pilot_id in CAST_ORDER or run_tier <= 0:
+	var cast_id := _cast_of(pilot_id)
+	if profile == null or not cast_id in CAST_ORDER or run_tier <= 0:
 		return false
 	var clamped := clampi(run_tier, 0, 5)
-	if clamped <= overtime_rung(pilot_id, profile):
+	if clamped <= overtime_rung(cast_id, profile):
 		return false
-	profile.set_stat(STAT_OVERTIME_PREFIX + pilot_id, float(clamped))
+	profile.set_stat(STAT_OVERTIME_PREFIX + cast_id, float(clamped))
 	return true
 
 
 static func overtime_rung(pilot_id: String, profile) -> int:
 	if profile == null or pilot_id == "":
 		return 0
-	return clampi(int(profile.stat(STAT_OVERTIME_PREFIX + pilot_id)), 0, 5)
+	return clampi(int(profile.stat(STAT_OVERTIME_PREFIX + _cast_of(pilot_id))), 0, 5)
+
+
+# A run knows its pilot by class id. The cards know one of them by another name.
+static func _cast_of(pilot_id: String) -> String:
+	return pilot_id if pilot_id in CAST_ORDER else String(SHORT_TOKENS.get(pilot_id, pilot_id))
 
 
 static func _accepts_mentions(accepts: Array, candidates: Array) -> bool:
@@ -1623,12 +1620,6 @@ static func _all_present(pilots: Array, flying_class: String, standing_ids: Arra
 		if String(p) != flying_class and not String(p) in standing_ids:
 			return false
 	return true
-
-
-static func patch_node(node_id: String) -> Dictionary:
-	if not PATCH_TRAIL.has(node_id):
-		return {}
-	return (PATCH_TRAIL[node_id] as Dictionary).duplicate(true)
 
 
 # The rogue whose clue opens a room fell here, in this run: from now on the room lies further along the

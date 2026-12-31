@@ -45,11 +45,14 @@ const ATTACKS := {
 
 const MODELS := {
 	"rogue_crane": {"path": "res://assets/models/rogues/gate_crane.glb", "prefix": "GateCrane", "bone": "Crane",
-		"moving": ["Hook", "Leaf"], "reach": 6.9},
+		"moving": ["Hook", "Leaf"], "reach": 6.9,
+		"cracks": {"PlateLeft": Vector3(0.36, 0.0, 0.15), "PlateRight": Vector3(-0.36, 0.0, 0.15), "out": Vector3.BACK, "size": 0.75}},
 	"rogue_skip": {"path": "res://assets/models/rogues/haul_skip.glb", "prefix": "HaulSkip", "bone": "Skip",
-		"moving": ["Bucket", "Wheel0", "Wheel1", "Wheel2", "Wheel3"], "reach": 0.0},
+		"moving": ["Bucket", "Wheel0", "Wheel1", "Wheel2", "Wheel3"], "reach": 0.0,
+		"cracks": {"PlateLeft": Vector3(0.32, 0.0, 0.1), "PlateRight": Vector3(-0.32, 0.0, 0.1), "out": Vector3.BACK, "size": 0.62}},
 	"rogue_tender": {"path": "res://assets/models/rogues/cable_tender.glb", "prefix": "CableTender", "bone": "Tender",
 		"moving": ["Spool", "Boom", "Harpoon"], "reach": 6.0,
+		"cracks": {"PlateLeft": Vector3(-0.09, 0.0, 0.32), "PlateRight": Vector3(-0.09, 0.0, -0.32), "out": Vector3.LEFT, "size": 0.62},
 		"lamp": {"path": "res://assets/models/rogues/tender_lamp.glb", "bulb": Vector3(0.0, 3.68, 0.0), "foot": 3.30}},
 }
 const MODEL_PARTS := {"Hull": "fleet_paint", "Armour": "part_state", "Core": "core_state"}
@@ -209,6 +212,11 @@ func break_off() -> void:
 	pass
 
 
+# The ball and it have hold of each other, or have just met. A rival knows (rival.gd).
+func at_grips() -> bool:
+	return false
+
+
 # A Warden comes next, and his is the only fight there: it lets the ball be and goes home. False if it already goes.
 func go_home() -> bool:
 	if leaving or is_dead():
@@ -292,6 +300,7 @@ func _look_round() -> void:
 			_detour = way
 	_detour_s = maxf(free_m, LOOK_STEP_M) / HOMEWARD_MPS
 	_tried.append(_detour)
+	@warning_ignore("integer_division")
 	if _tried.size() > HEADINGS / 2:
 		_tried.pop_front()
 
@@ -317,7 +326,8 @@ func _hidden_from(cam: Camera3D, at: Vector3) -> bool:
 
 func _unwatched() -> bool:
 	var far := _flat_to_ball().length()
-	if far > OUT_OF_SIGHT_M:
+	# Whole under the net it is out of the game, as one that is rung out, whoever looks after it.
+	if far > OUT_OF_SIGHT_M or global_position.y + half_height < _sky_line:
 		return true
 	var cam := get_viewport().get_camera_3d()
 	if far < BEHIND_M or cam == null:
@@ -328,6 +338,20 @@ func _unwatched() -> bool:
 		if cam.is_position_in_frustum(at) and not _hidden_from(cam, at):
 			return false
 	return true
+
+
+# On its way home it looks round for itself. Skirting what stands before it, as the crowd does, takes that way from it again.
+func _round_block(way: Vector3, delta: float) -> Vector3:
+	return way if leaving else super._round_block(way, delta)
+
+
+# Its place can lie on another island. No bridge has to lead there: it goes over the rim, and under the net it is gone.
+func _short_of_sky(way: Vector3, delta: float) -> Vector3:
+	return way if leaving else super._short_of_sky(way, delta)
+
+
+func _back_on_deck() -> bool:
+	return false if leaving else super._back_on_deck()
 
 
 # A ball that comes to where it waits does not have to go round it.
@@ -401,6 +425,10 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_set_leads()
 	_build_body()
 	_fit(1.0)
+
+
+func _may_stand_afar() -> bool:
+	return false
 
 
 func _refresh_priority() -> void:
@@ -1081,6 +1109,8 @@ func _build_model() -> bool:
 			"Core":
 				_core = mi
 				mi.material_override = _core_material
+	for leaf: String in ["PlateLeft", "PlateRight"]:
+		_crack_leaf(_rig, String(model.bone) + leaf, model.cracks[leaf], model.cracks.out, model.cracks.size)
 	if model.has("lamp"):
 		_lamp = RogueLamp.fit(model.lamp)
 		_body.add_child(_lamp)

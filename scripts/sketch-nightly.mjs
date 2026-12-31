@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { gitOptional } from "./lib/git.mjs";
@@ -23,6 +23,10 @@ export const DEFAULT_RUNS = 3;
 export const PERF_RUNS = 3;
 export const FUZZ_SEEDS = 200;
 export const FUZZ_SECONDS = 90;
+export const BALANCE_LOADOUTS = 1000;
+const BALANCE_JOBS = 3;
+const BALANCE_TIMEOUT_MS = 35 * 60_000;
+export const SAVE_FUZZ_ROUNDS = 40;
 const TOOL_TIMEOUT_MS = 15 * 60_000;
 export const EXPORT_TIMEOUT_MS = 20 * 60_000;
 const FINISH_RESERVE_MS = 45_000;
@@ -30,6 +34,7 @@ const WIDTH = BANDS.parallel;
 const root = REPO_ROOT;
 const sketch = path.join(root, "sketches", "core-loop");
 const GPU_LOCK = "/tmp/scrapkeep-gpu.lock";
+const BALANCE_SCRIPT = path.join(root, "scripts", "balance-sim.mjs");
 export const EXPORT_SCRIPT = path.join(root, "scripts", "sketch-export.mjs");
 
 export function parseArgs(argv) {
@@ -84,6 +89,7 @@ export function buildPlan(
     ),
     outDir,
     imported = existsSync(path.join(directory, ".godot/imported")),
+    day = Math.floor(Date.now() / 86_400_000),
   } = {},
 ) {
   const solo = soloScripts(scripts, baseline, directory);
@@ -117,7 +123,7 @@ export function buildPlan(
           "--fixed-fps",
           "90",
           "--path",
-          sketch,
+          directory,
           "--script",
           "res://tools/bot_run.gd",
           "--",
@@ -139,7 +145,7 @@ export function buildPlan(
       "--fixed-fps",
       "90",
       "--path",
-      sketch,
+      directory,
       "--script",
       "res://tools/item_fuzz.gd",
       "--",
@@ -149,6 +155,14 @@ export function buildPlan(
     ],
     { out: fuzz },
   );
+  add("save fuzz", "save fuzz", [
+    ...base,
+    "--script",
+    "res://tests/save_fuzz_test.gd",
+    "--",
+    `--rounds=${SAVE_FUZZ_ROUNDS}`,
+    `--seed=${Math.floor(Date.now() / 86_400_000)}`,
+  ]);
   for (let run = 1; run <= PERF_RUNS; run++) {
     const out = path.join(outDir, `perf-${run}.json`);
     add(
@@ -190,6 +204,19 @@ export function buildPlan(
       });
     }
   }
+  const balance = path.join(outDir, "balance");
+  add(
+    "item economy",
+    "balance",
+    [
+      BALANCE_SCRIPT,
+      "--size=nightly",
+      `--seed=${day}`,
+      `--jobs=${BALANCE_JOBS}`,
+      `--out=${balance}`,
+    ],
+    { command: process.execPath, out: balance, timeout_ms: BALANCE_TIMEOUT_MS },
+  );
   return plan;
 }
 
@@ -255,6 +282,24 @@ export function artifacts(step, output = "") {
         hard_anomalies: hardCount,
         soft_anomalies: anomalies.length - hardCount,
         anomalies_file: path.join(step.out, "anomalies.md"),
+      },
+    };
+  }
+  if (step.kind === "balance") {
+    const report = JSON.parse(readFileSync(path.join(step.out, "report.json"), "utf8"));
+    if (
+      report.chains.length > 0 ||
+      report.runaways.length > 0 ||
+      report.loadouts.length < BALANCE_LOADOUTS
+    )
+      throw new Error(
+        `item economy: ${report.chains.length} endless chains, ${report.runaways.length} runaway builds, ${report.loadouts.length} loadouts`,
+      );
+    return {
+      balance: {
+        fights: report.rows,
+        loadouts: report.loadouts.length,
+        report: path.join(step.out, "report.md"),
       },
     };
   }
@@ -542,28 +587,22 @@ function gitState() {
   };
 }
 
-async function acquireMachine(deadline) {
-  const lock = path.join(process.env.SCRAPKEEP_LOCK_DIR || "/tmp", "scrapkeep-sketch-smoke.lock");
-  while (Date.now() < deadline) {
-    try {
-      mkdirSync(lock);
-      writeFileSync(path.join(lock, "pid"), String(process.pid));
-      return () => rmSync(lock, { recursive: true, force: true });
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-      let alive = true;
-      try {
-        process.kill(Number(readFileSync(path.join(lock, "pid"), "utf8")), 0);
-      } catch (killErr) {
-        alive = killErr.code !== "ESRCH";
-      }
-      if (!alive) rmSync(lock, { recursive: true, force: true });
-      await new Promise((resolve) =>
-        setTimeout(resolve, Math.max(0, Math.min(2000, deadline - Date.now()))),
-      );
-    }
-  }
-  throw new Error("nightly wall budget exhausted waiting for the smoke machine lock");
+export async function acquireMachine(
+  deadline,
+  { acquireSlot = smoke.acquireSlot, now = Date.now, pollMs = 2000, sleep } = {},
+) {
+  const wait = sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const exhausted = () =>
+    new Error("nightly wall budget exhausted waiting for the smoke machine lock");
+  if (now() >= deadline) throw exhausted();
+  const boundedSleep = async (ms) => {
+    const left = deadline - now();
+    if (left <= 0) throw exhausted();
+    await wait(Math.min(ms, left));
+    if (now() >= deadline) throw exhausted();
+  };
+  const lease = await acquireSlot({ pollMs, sleep: boundedSleep });
+  return lease.release;
 }
 
 export function writeReceipt(receipt) {

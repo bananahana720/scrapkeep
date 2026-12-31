@@ -241,6 +241,7 @@ static func _crush_mesh(source: Mesh, skin: Skin, skel: Skeleton3D) -> Array:
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		@warning_ignore("integer_division")
 		var each: int = bones.size() / points.size()
 		for v in points.size():
 			var most := v * each

@@ -3,6 +3,9 @@ extends RefCounted
 const Bindings := preload("res://src/core/bindings.gd")
 
 
+# Everything that draws a key and has to hear, by sync_glyphs(), that the player changed device.
+const GROUP := &"key_caps"
+
 static var device := "kbm"
 
 # What each action's key was last read as: [device, events, id]. A rebinding puts other events in the

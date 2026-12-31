@@ -138,12 +138,6 @@ static func _names(node_path: String, node_name: String) -> bool:
 	return node_path == node_name or node_path.ends_with("/" + node_name)
 
 
-static func strip_except(player: AnimationPlayer, node_name: String, keep: Array) -> void:
-	for clip in player.get_animation_list():
-		if not keep.has(String(clip)):
-			strip_tracks(player, node_name, [String(clip)])
-
-
 static func split_player(player: AnimationPlayer, clips: Array, node_names: Array) -> AnimationPlayer:
 	var side := AnimationPlayer.new()
 	side.name = "Side" + String(player.name)
@@ -199,7 +193,7 @@ const BLENDS := {
 
 
 # A clip that is cued for a longer window than it was made for plays slower, so its pose holds to the end.
-const PACES := {"charge_warn": 0.875}
+const PACES := {"charge_warn": 1.4 / 2.4}
 
 
 static func pace_for(clip: String) -> float:

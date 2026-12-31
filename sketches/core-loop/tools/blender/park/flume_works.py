@@ -25,7 +25,7 @@ B. Wedge pieces (origin "centre", never scaled). The -col mesh is the grey-box d
    _wedge(extent, -1): six corners, a triangular prism whose top slopes from y = H at z = -L/2 to y = 0 at z = +L/2, with a
    vertical end face at z = -L/2. The sloped top is the ride surface: it carries flush colour (cells, at most 0.012 m decals).
      gap_work_deck, rim_road.
-     weir_apron                      the same wedge with its sides and high end bevelled 1 in APRON_BEVEL (still six
+     weir_apron                      the same wedge with its sides and high end bevelled 1 in APRON_BEVEL (ten
                                      corners, see apron_planes): a ball rolls onto it from any side instead of meeting a
                                      0.5 m step. Drawn cells and -col are cut from the same planes; --check holds them to it.
 C. Flume ride pieces (origin "entry_lip", +Z the ride): the trough cross-section is grind.py FLUME exactly (floor y 5, crests
@@ -675,19 +675,23 @@ def edges_columns(edges, W):
 
 
 APRON = (44.0, 0.5, 30.0)
-APRON_BEVEL = 6.0
+# A ball of 26 m/s leaves a rim of 1 in 6 at 5 m/s upwards, one of 1 in 16 at under 2. The rim ends under the ground: one
+# that ends level with it still has an edge.
+APRON_BEVEL = 16.0
+APRON_FOOT = 0.04
 
 
 def apron_planes(L, H, W):
     """The apron solid as half-spaces (a, b, c, d): a x + b y + c z <= d, each (a, b, c) pointing out of the solid."""
     k = APRON_BEVEL
-    return [(0.0, -1.0, 0.0, 0.0), (0.0, 1.0, H / L, H / 2), (1.0, k, 0.0, W / 2), (-1.0, k, 0.0, W / 2), (0.0, k, -1.0, L / 2)]
+    return [(0.0, -1.0, 0.0, APRON_FOOT), (0.0, 1.0, H / L, H / 2), (1.0, k, 0.0, W / 2), (-1.0, k, 0.0, W / 2), (0.0, k, -1.0, L / 2),
+            (0.0, k, 1.0, L / 2)]
 
 
 def apron_h(L, H, W, x, z):
-    """The apron's top (drawn and collided) over plan point (x, z): the lowest of the sloped top and the three bevels."""
+    """The apron's top (drawn and collided) over plan point (x, z): the lowest of the sloped top and the four rims."""
     k = APRON_BEVEL
-    return max(0.0, min(wy(L, H, z), (W / 2 - abs(x)) / k, (z + L / 2) / k))
+    return max(-APRON_FOOT, min(wy(L, H, z), (W / 2 - abs(x)) / k, (L / 2 - abs(z)) / k))
 
 
 def cut_vertices(planes):
@@ -747,9 +751,11 @@ def apron_col(s):
 def apron_body(s):
     L, H, W = APRON
     nx, nz = 6, 8
+    out = APRON_FOOT * APRON_BEVEL
     for i in range(nx):
         for j in range(nz):
-            cut_solid(s, apron_cell(L, H, W, -W / 2 + W * i / nx + 0.0, -W / 2 + W * (i + 1) / nx, -L / 2 + L * j / nz, -L / 2 + L * (j + 1) / nz),
+            cut_solid(s, apron_cell(L, H, W, -W / 2 + W * i / nx - out * (i == 0), -W / 2 + W * (i + 1) / nx + out * (i == nx - 1),
+                                    -L / 2 + L * j / nz - out * (j == 0), -L / 2 + L * (j + 1) / nz + out * (j == nz - 1)),
                       tone(CONCRETE, FORM, i * 5 + j * 3, 0.35))
 
 
@@ -1730,28 +1736,44 @@ LINER_NOTES_EXTRA = {"liner_wasteway_chute": "; a painted gauge staff on one wal
 
 _GROUND = {}
 _GROUND_LISTS = {}
+_TURNED = {}
+
+
+def unpacked(path, want):
+    """The `want` bytes of Godot's compressed file (GCPF, zstd blocks)."""
+    import zstandard
+    raw = path.read_bytes()
+    assert raw[:4] == b"GCPF", raw[:4]
+    mode, block, total = struct.unpack_from("<3I", raw, 4)
+    assert mode == 2, mode
+    count = -(-total // block)
+    sizes = struct.unpack_from("<%dI" % count, raw, 16)
+    pos = 16 + 4 * count
+    out = bytearray()
+    dec = zstandard.ZstdDecompressor()
+    for size in sizes:
+        out += dec.decompress(raw[pos:pos + size], max_output_size=block)
+        pos += size
+    assert len(out) == total == want, (len(out), total, want)
+    return bytes(out)
 
 
 def ground_rows(park="park_flume"):
-    """A park bake's ground heights, decoded once from Godot's compressed file (GCPF, zstd blocks)."""
+    """A park bake's ground heights, decoded once."""
     if park not in _GROUND:
         import numpy
-        import zstandard
-        raw = GROUND_BINS[park].read_bytes()
-        assert raw[:4] == b"GCPF", raw[:4]
-        mode, block, total = struct.unpack_from("<3I", raw, 4)
-        assert mode == 2, mode
-        count = -(-total // block)
-        sizes = struct.unpack_from("<%dI" % count, raw, 16)
-        pos = 16 + 4 * count
-        out = bytearray()
-        dec = zstandard.ZstdDecompressor()
-        for size in sizes:
-            out += dec.decompress(raw[pos:pos + size], max_output_size=block)
-            pos += size
-        assert len(out) == total == GROUND_N * GROUND_N * 4, (len(out), total)
-        _GROUND[park] = numpy.frombuffer(bytes(out), dtype="<f4").reshape(GROUND_N, GROUND_N).astype("float64")
+        raw = unpacked(GROUND_BINS[park], GROUND_N * GROUND_N * 4)
+        _GROUND[park] = numpy.frombuffer(raw, dtype="<f4").reshape(GROUND_N, GROUND_N).astype("float64")
     return _GROUND[park]
+
+
+def is_turned(park, ix, iz):
+    """Whether the game splits this square of the ground from its north-west to its south-east corner (ground_squares.gd; turned.bin
+    beside ground.bin). Without that file no square is."""
+    if park not in _TURNED:
+        path = GROUND_BINS[park].with_name("turned.bin")
+        _TURNED[park] = unpacked(path, (GROUND_N - 1) ** 2) if path.exists() else bytes((GROUND_N - 1) ** 2)
+    return _TURNED[park][iz * (GROUND_N - 1) + ix] == 1
 
 
 def ground_at(x, z, park="park_flume"):
@@ -1769,8 +1791,8 @@ def ground_at(x, z, park="park_flume"):
 
 
 def ground_db(x, z, park="park_flume"):
-    """The height of the game's ground mesh at world x, z: park_terrain.gd's grid (STEP 2, HALF 800) cut a, b, c / b, d, c with the
-    diagonal from b to c (terrain.gd), so planar inside each triangle; this is ground_at's `db`."""
+    """The height of the game's ground mesh at world x, z: park_terrain.gd's grid (STEP 2, HALF 800), each square split as
+    ground_squares.gd's height() reads it, so planar inside each triangle: ground_at's `da` in a turned square, else its `db`."""
     g = _GROUND_LISTS.get(park)
     if g is None:
         g = _GROUND_LISTS[park] = ground_rows(park).tolist()
@@ -1779,6 +1801,8 @@ def ground_db(x, z, park="park_flume"):
     ix, iz = int(fx), int(fz)
     u, v = fx - ix, fz - iz
     h00, h10, h01, h11 = g[iz][ix], g[iz][ix + 1], g[iz + 1][ix], g[iz + 1][ix + 1]
+    if is_turned(park, ix, iz):
+        return h00 + u * (h10 - h00) + v * (h11 - h10) if u >= v else h00 + v * (h01 - h00) + u * (h11 - h01)
     if u + v <= 1.0:
         return h00 + u * (h10 - h00) + v * (h01 - h00)
     return h11 + (1 - u) * (h01 - h11) + (1 - v) * (h10 - h11)
@@ -1875,11 +1899,32 @@ def _fp_near(park, x0, x1, z0, z1):
 
 
 def grid_lines(x0, x1, z0, z1):
-    """The ground mesh's edges across a box: x = 2k, z = 2k and the anti-diagonals x + z = 2m (terrain.gd's b-c diagonal)."""
+    """The sides of the ground's squares across a box: x = 2k and z = 2k."""
     out = [(1.0, 0.0, 2.0 * k) for k in range(math.ceil(x0 / 2.0 - 1e-9), math.floor(x1 / 2.0 + 1e-9) + 1)]
     out += [(0.0, 1.0, 2.0 * k) for k in range(math.ceil(z0 / 2.0 - 1e-9), math.floor(z1 / 2.0 + 1e-9) + 1)]
-    out += [(1.0, 1.0, 2.0 * m) for m in range(math.ceil((x0 + z0) / 2.0 - 1e-9), math.floor((x1 + z1) / 2.0 + 1e-9) + 1)]
     return out
+
+
+def square_at(x, z):
+    """(ix, iz) of the ground square that holds the world point."""
+    last = GROUND_N - 2
+    return (min(max(int((x + GROUND_HALF) // GROUND_STEP), 0), last), min(max(int((z + GROUND_HALF) // GROUND_STEP), 0), last))
+
+
+def split_line(park, square):
+    """The line along which the game splits a ground square into its two triangles."""
+    ix, iz = square
+    x, z = ix * GROUND_STEP - GROUND_HALF, iz * GROUND_STEP - GROUND_HALF
+    return (1.0, -1.0, x - z) if is_turned(park, ix, iz) else (1.0, 1.0, x + z + GROUND_STEP)
+
+
+def cut_by_ground(park, poly):
+    """The pieces of a convex polygon that each lie in one triangle of the ground mesh."""
+    xs, zs = [p[0] for p in poly], [p[1] for p in poly]
+    pieces = [poly]
+    for line in grid_lines(min(xs), max(xs), min(zs), max(zs)):
+        pieces = [q for f in pieces for q in split_poly(f, line)]
+    return [q for f in pieces for q in split_poly(f, split_line(park, square_at(sum(p[0] for p in f) / len(f), sum(p[1] for p in f) / len(f))))]
 
 
 def seg_kinks(park, P, Q):
@@ -1894,6 +1939,15 @@ def seg_kinks(park, P, Q):
         if abs(den) > 1e-12:
             t = (c - nx * P[0] - nz * P[1]) / den
             if 1e-9 < t < 1 - 1e-9:
+                ts.append(t)
+    # Between two sides the segment lies in one square, and only that square's own split bends the ground under it.
+    stops = [0.0] + sorted(ts) + [1.0]
+    for a, b in zip(stops, stops[1:]):
+        nx, nz, c = split_line(park, square_at(P[0] + (a + b) / 2.0 * dx, P[1] + (a + b) / 2.0 * dz))
+        den = nx * dx + nz * dz
+        if b - a > 1e-9 and abs(den) > 1e-12:
+            t = (c - nx * P[0] - nz * P[1]) / den
+            if a + 1e-9 < t < b - 1e-9:
                 ts.append(t)
     for fp in _fp_near(park, x0, x1, z0, z1):
         for nx, nz, c, other, ext, at, _ in _fp_edges(fp):
@@ -1976,21 +2030,11 @@ def tri_extremes_at(row, t):
     pc = y0 - pa * x0 - pb * z0
     park = row.park
     poly = [(x0, z0), (x1, z1), (x2, z2)]
-    bx0, bx1 = min(x0, x1, x2), max(x0, x1, x2)
-    bz0, bz1 = min(z0, z1, z2), max(z0, z1, z2)
-    lines = grid_lines(bx0, bx1, bz0, bz1)
 
     def clearance(p):
         return pa * p[0] + pb * p[1] + pc + row.g0 - ground_db(p[0], p[1], park)
 
-    def points(pg):
-        if len(pg) < 3:
-            return pg
-        ps = [pg]
-        for line in lines:
-            ps = [q for f in ps for q in split_poly(f, line)]
-        return [p for f in ps for p in f]
-    pts = points(poly)
+    pts = [p for piece in cut_by_ground(park, poly) for p in piece]
     plo, top = min(pts, key=clearance), max(pts, key=clearance)
     lo = clearance(plo)
     return lo, plo, clearance(top), top
@@ -2191,9 +2235,7 @@ def emit_flush(row, V, cells):
         ring = []
         for e in range(len(c.keys)):
             ring.append(c.world[e])
-        frags = [ring]
-        for line in grid_lines(x0, x1, z0, z1):
-            frags = [q for f in frags for q in split_poly(f, line)]
+        frags = cut_by_ground(park, ring)
         for fp in _fp_near(park, x0, x1, z0, z1):
             for e in _fp_edges(fp):
                 if edge_chord_hits(ring, e):
@@ -3556,6 +3598,11 @@ def check(rid, out_dir):
                     (max(-W / 2, min(W / 2, p[0])), p[1], max(-L / 2, min(L / 2, p[2]))) for p in points if p[1] > RAGGED_FROM]
             lo2, hi2 = bbox(points)
             under_ok = rid == "crew_bunk_ledge"
+            if rid == "weir_apron":
+                # Its rim runs on under the ground; what stands on it keeps the box's limits.
+                points = [(max(-W / 2 - HOP, min(W / 2 + HOP, p[0])), max(p[1], -0.001), max(-L / 2 - HOP, min(L / 2 + HOP, p[2])))
+                          for p in points if p[1] >= -APRON_FOOT - 1e-4]
+                lo2, hi2 = bbox(points)
             limits = [(lo2[0], -W / 2 - HOP, "min x"), (lo2[2], -L / 2 - HOP, "min z"), (lo2[1], -0.001 if not under_ok else -5.0 - 1e-3, "min y")]
             for v, lim, label in limits:
                 if v < lim - 1e-4:
@@ -3707,7 +3754,7 @@ def registry_doc(pit=False, isles=False):
                 "ships": True, "loader": "src/world/park/park_recipes.gd",
                 "provenance": {"recipe": "tools/blender/park/flume_works.py",
                                "note": ("Procedural, authored in this repository from Blender bmesh solids; no external mesh. " + note + (
-                                            ". Collider the grey-box wedge with its sides and high end bevelled 1 in 6, so a rolling ball climbs the rim; drawn and collided from the same planes." if rid == "weir_apron"
+                                            ". Collider the grey-box wedge with its sides and high end bevelled 1 in 16, so a fast ball rolls over the rim without leaving the ground; drawn and collided from the same planes." if rid == "weir_apron"
                                             else ". Collider is the pier's box with one top corner broken off in steps, plus one body behind each built-out cell of its long faces." if spec.get("ragged")
                                             else ". Collider identical to the grey box it replaces.") if base and spec["kind"] not in ("flume", "intake")
                                         else "Procedural, authored in this repository from Blender bmesh solids; no external mesh. " + note + "." if base

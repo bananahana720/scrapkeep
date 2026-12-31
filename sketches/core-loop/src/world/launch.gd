@@ -23,7 +23,6 @@ const TURN_TIME := 0.45
 var gravity := 26.0
 var landing_point := Vector3.INF
 
-var _origin := Vector3.ZERO
 var _velocity := Vector3.ZERO
 var _from := Vector3.ZERO
 var _flying := false
@@ -81,7 +80,6 @@ func aim(heading: Vector3, camera = null) -> void:
 
 
 func fire(origin: Vector3, velocity: Vector3, from := Vector3.INF) -> void:
-	_origin = origin
 	_velocity = velocity
 	_from = velocity if from == Vector3.INF else from
 	_flying = true
@@ -125,7 +123,7 @@ static func path_point(origin: Vector3, from: Vector3, velocity: Vector3, g: flo
 	return at
 
 
-func rail(delta: float):
+func rail(delta: float) -> Variant:
 	if not _flying:
 		return null
 	_time += delta

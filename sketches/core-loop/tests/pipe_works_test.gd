@@ -1,4 +1,4 @@
-# smoke: solo timeout=600s (about 20 drives of the Dam's powerhouse from the canal's lip)
+# smoke: solo fixed-fps=90 timeout=600s (about 20 drives of the Dam's powerhouse from the canal's lip)
 extends SceneTree
 
 const Drive := preload("res://tools/support/powerhouse_drive.gd")
@@ -26,6 +26,8 @@ const T := preload("res://tests/support/t.gd")
 #    through the grate is not anchored and leaves fast;
 #  - the ball is never hidden: every face of the building carries the see-through cut; planted, a
 #    plain mesh does not.
+# Machines let the ball pass here: which of them stands in the lane differs from run to run, and each ram comes out a
+# little different. `--hz=60` drives at another tick rate, with the same --fixed-fps.
 # The gantry's hook hangs beside the ways, clear of every driven line, and takes the harpoon.
 
 ## The roof stands at 20; a way out below this left by the hall's door.
@@ -39,6 +41,11 @@ const HALL_S := 2.5
 const HALL_TOP_MPS := 40.0
 ## What a skilled way out adds over holding forward.
 const PAYS_MPS := 3.0
+## At other tick rates than the game's own a ball beats on the high road's bend more, so there it only has to be faster.
+const GAME_HZ := 90
+## Where the pairs with and without a boost start on the roof, and how fast.
+const BOOST_FROM_X: Array[float] = [126.0, 127.0, 128.0]
+const BOOST_FROM_MPS := 36.0
 ## How far west an overshoot may run before the wall has turned it.
 const TURNED_X := -30.0
 ## The same spot by the hall's east wall, on the roof's water and on the yard floor under it.
@@ -71,7 +78,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	seed(1)
+	for word in OS.get_cmdline_user_args():
+		if word.begins_with("--hz="):
+			Engine.physics_ticks_per_second = int(word.trim_prefix("--hz="))
 	_game = await Drive.boot(self)
+	Drive.let_ball_pass_machines(self)
 	_park = _game.ctx.terrain.map().park
 	_lines = Lines.all()
 	for row: Dictionary in _park["pipe_rows"]:
@@ -85,7 +96,7 @@ func _run() -> void:
 	await _overshoot()
 	await _grate(over)
 	await _high_road(over)
-	await _skill_pays(over)
+	await _skill_pays()
 	await _dry_underneath()
 	await _past_the_outlet()
 	_ball_in_sight()
@@ -222,13 +233,17 @@ func _high_road(over: Dictionary) -> void:
 	var high: Dictionary = await _drive("skill high")
 	_t.check("the high road leaves higher than the roof way", high.exit_y >= over.exit_y + HIGHER_M,
 		"y %.0f against %.0f" % [high.exit_y, over.exit_y])
-	_t.check("the high road pays over holding forward", high.exit_mps >= over.exit_mps + PAYS_MPS,
-		"%.0f against %.0f" % [high.exit_mps, over.exit_mps])
+	var pays := PAYS_MPS if Engine.physics_ticks_per_second == GAME_HZ else 0.0
+	# Read behind both bends: at the building's wall the ball is still in the middle of the high road's.
+	_t.check("the high road pays over holding forward", high.past_mps > over.past_mps + pays,
+		"%.1f against %.1f" % [high.past_mps, over.past_mps])
 	_t.check("the kick puts the ball on the high road", _lowest_beside_road(high) >= ON_ROAD_Y, "y %.0f at its lowest" % _lowest_beside_road(high))
 	var rows: Array = _park["pipe_rows"]
 	_park["pipe_rows"] = rows.filter(func(r): return r["id"] != "high_kick")
 	var low: Dictionary = await _drive("skill high")
 	_park["pipe_rows"] = rows
+	_t.check("planted: without its kick the same keys do not pay", low.past_mps <= over.past_mps + pays,
+		"%.1f against %.1f" % [low.past_mps, over.past_mps])
 	_t.check("planted: without its kick the same keys stay low", _lowest_beside_road(low) > 0.0 and _lowest_beside_road(low) < ON_ROAD_Y, "y %.0f" % _lowest_beside_road(low))
 
 
@@ -242,13 +257,32 @@ func _lowest_beside_road(d: Dictionary) -> float:
 	return lowest if lowest < INF else -INF
 
 
-func _skill_pays(over: Dictionary) -> void:
-	var boosted: Dictionary = await _drive("skill boost")
-	# The same keys without the boost, driven beside it: drives differ by a few metres a second, so
-	# only a side by side pair says what the boost added.
-	var unboosted: Dictionary = await _drive("over -3 v19")
-	_t.check("a boost on the bend pays over the same keys without it",
-		boosted.exit_mps >= unboosted.exit_mps + PAYS_MPS, "%.0f against %.0f" % [boosted.exit_mps, unboosted.exit_mps])
+## A whole drive ends a few metres a second apart from one run to the next. So each pair starts from the same place on the
+## roof, where a driver who holds the inside of the bend comes by, and only the boost differs.
+func _skill_pays() -> void:
+	var gain: float = await _boost_gain()
+	_t.check("a boost on the inside of the bend pays over the same keys without it", gain >= PAYS_MPS, "%.1f m/s more" % gain)
+	var chute := _row("pipe_rows", "spill_chute")
+	var kept := chute.duplicate()
+	chute.erase("boost_mps")
+	chute.erase("boost_push")
+	gain = await _boost_gain()
+	chute.merge(kept)
+	_t.check("planted: on water that does not answer a boost it does not pay", gain < PAYS_MPS, "%.1f m/s more" % gain)
+
+
+## What a boost adds to the speed on the way out, on average over the pairs.
+func _boost_gain() -> float:
+	var gain := 0.0
+	for x: float in BOOST_FROM_X:
+		var exits := []
+		for line: Dictionary in [Lines.over(-3.0, BOOST_FROM_MPS), Lines.boost(-3.0, BOOST_FROM_MPS)]:
+			var d: Dictionary = await Drive.drive(self, _game, {"from": Vector2(x, 504.0), "from_y": 21.1, "speed": BOOST_FROM_MPS,
+				"via": [[x, 520.0, {"follow": true}]] + line.via.slice(5), "seconds": 6.0})
+			exits.append(d.exit_mps)
+		print("boost from x %.0f: %.1f, without %.1f" % [x, exits[1], exits[0]])
+		gain += (exits[1] - exits[0]) / BOOST_FROM_X.size()
+	return gain
 
 
 ## A still ball on the ground under the roof chute stays put. The control is the same ball on the

@@ -55,6 +55,11 @@ static func without(a: int, b: int) -> int:
 	return a & ~b
 
 
+# Whether one of the two holds a bit that the other lacks.
+static func differ(a: int, b: int) -> bool:
+	return has(a, ~b) or has(b, ~a)
+
+
 static func count(mask: int) -> int:
 	var n := 0
 	for name in NAMES:

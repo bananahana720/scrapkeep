@@ -7,6 +7,8 @@ const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const Answer := preload("res://src/combat/pit_answer.gd")
+const Augments := preload("res://src/movement/augments.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const ClearViewProps := preload("res://src/movement/clear_view_props.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
@@ -47,6 +49,17 @@ const EYE_CLEAR := 0.6
 const EYE_NEAR := 3.5
 const EYE_RISE := 0.35
 const EYE_BACK := 3.0
+# Metres a second: the most the guard moves the lens against the ball. The player's own turns are not counted.
+const EYE_PACE := 20.0
+# Before an edge the lens climbs this steeply: a tipped skip leaves a wall of 4 m at the crest.
+const EYE_STEEP := 3.0
+const EDGE_IN := 0.01
+# Seconds in which the guard lets go of a ball that falls under the plates, and takes hold again.
+const EYE_HOLD := 0.2
+# Metres in one picture: a ball put somewhere else, and its lens goes along at once.
+const EYE_CUT := 4.0
+# Metres outside the ramps from which the guard minds the lens.
+const EYE_REACH := 15.0
 const CLEAR_SECONDS := 0.2
 const RAIL := Vector2(0.45, 0.893)
 const STEPS := 26
@@ -92,6 +105,8 @@ const ORE_GAP := 1.35
 # A slam counts on the skip and down the ramp under it as far as this from the shaft.
 const SLAM_REACH := (CREST + FOOT) * 0.5
 const SLAM_HIGH := 5.0
+# A fast ball lands past the lip of the skip it flew over. The slam's own shock still strikes the plate from there.
+const SLAM_PAST := Augments.SLAM_RADIUS
 const PROP_RADIUS := 0.8
 const PROP_GAP := 1.2
 const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
@@ -140,6 +155,9 @@ var _pieces: Array = []
 var _camera
 var _outer := Callable()
 var _eye_share := 1.0
+var _eye_off := Vector3.INF  # From the ball, as the lens looks: a turn of the view does not change it.
+var _eye_ball := Vector3.INF
+var _eye_hold := 1.0
 var _shards := 0
 
 
@@ -171,6 +189,7 @@ func profile(r: float) -> float:
 
 
 # The lane is wide at its mouth and hollow from its foot on, a trough at its top, so a ball that drifts is carried back to the middle.
+# A skip is hollow at the crest and flat at its lip: from the shaft a ball rolls onto it over the whole width.
 static func half_width(r: float) -> float:
 	return lerpf(HALF_WIDTH, MOUTH, smoothstep(FLARE_FROM, FOOT, r))
 
@@ -180,7 +199,7 @@ static func half_width(r: float) -> float:
 func lane_height(r: float, off: float) -> float:
 	var half := half_width(r)
 	var u := minf(1.0, absf(off) / half)
-	var rim := TROUGH * (1.0 - smoothstep(TROUGH_FULL, TROUGH_NONE, r))
+	var rim := TROUGH * (1.0 - smoothstep(TROUGH_FULL, TROUGH_NONE, r)) * clampf((r - LIP) / (CREST - LIP), 0.0, 1.0)
 	return profile(r) + rim * u * u - maxf(0.0, absf(off) - half) / BANK
 
 
@@ -215,6 +234,7 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 	_build_answer()
 	pose()
 	add_to_group(COVERS)
+	add_to_group(ChaseCamera.FILLED_RAMP)
 
 
 # The narrowest bowl of the layout round the headframe is the machine's own: a wider one is the mine itself.
@@ -248,17 +268,48 @@ func _exit_tree() -> void:
 		_camera.channel = _outer
 
 
-# `eye` drawn back along its line to the ball until it looks at the ball over the iron.
+# `eye` drawn back along its line to the ball until it looks at the ball over the iron. It slides there and back.
 func keep_eye_out(eye: Vector3, ball: Vector3, looks: Vector3) -> Vector3:
 	if _outer.is_valid():
 		eye = _outer.call(eye, ball, looks)
+	var cut := not _eye_ball.is_finite() or _eye_ball.distance_to(ball) > EYE_CUT
+	_eye_ball = ball
+	if Vector2(ball.x - global_position.x, ball.z - global_position.z).length() > FOOT + EYE_REACH or absf(looks.normalized().y) > 0.99:
+		_eye_ball = Vector3.INF
+		return eye
+	var delta := get_process_delta_time()
 	# A ball in the shaft or under the plates is not one the iron can be kept clear of.
-	var share := 1.0 if ball.y < surface(ball.x, ball.z) - 0.5 else _clear_share(ball, eye)
-	_eye_share = share if share < _eye_share else lerpf(_eye_share, share, 1.0 - exp(-EYE_BACK * get_process_delta_time()))
-	var out := ball.lerp(eye, _eye_share)
-	if ball.y >= surface(ball.x, ball.z) - 0.5:
-		out.y = maxf(out.y, surface(out.x, out.z) + EYE_CLEAR)
-	return out
+	var under := ball.y < surface(ball.x, ball.z) - 0.5
+	_eye_hold = (0.0 if under else 1.0) if cut else move_toward(_eye_hold, 0.0 if under else 1.0, delta / EYE_HOLD)
+	var share := 1.0 if under else _clear_share(ball, eye)
+	_eye_share = share if cut or share < _eye_share else lerpf(_eye_share, share, 1.0 - exp(-EYE_BACK * delta))
+	var facing := Basis.looking_at(looks)
+	var off := (_over_iron(ball.lerp(eye, _eye_share)) - ball) * facing
+	if cut:
+		_eye_off = off
+		return _over_iron(ball + facing * off)
+	# Where the iron lifts it as well, the lens goes a shorter way along, and climbs first.
+	var most := EYE_PACE * delta
+	var way := (off - _eye_off).limit_length(most)
+	var next := _eye_off
+	for k in 4:
+		next = (_over_iron(ball + facing * (_eye_off + way)) - ball) * facing
+		if next.distance_to(_eye_off) <= most * 1.2:
+			break
+		way *= 0.5
+	_eye_off = next
+	return ball + facing * next
+
+
+# Lifted clear of the iron below it, and of the edge of iron it is about to meet.
+func _over_iron(at: Vector3) -> Vector3:
+	var top := surface(at.x, at.z)
+	for out in bearings:
+		var r := (at - global_position).dot(out)
+		for edge: float in [LIP + EDGE_IN, CREST - EDGE_IN, CREST + EDGE_IN]:
+			var off := edge - r
+			top = maxf(top, surface(at.x + out.x * off, at.z + out.z * off) - absf(off) * EYE_STEEP)
+	return Vector3(at.x, maxf(at.y, lerpf(at.y, top + EYE_CLEAR, _eye_hold)) if top > -INF else at.y, at.z)
 
 
 func _clear_share(ball: Vector3, eye: Vector3) -> float:
@@ -266,7 +317,7 @@ func _clear_share(ball: Vector3, eye: Vector3) -> float:
 	var share := 1.0
 	while share > nearest:
 		var at := ball.lerp(eye, share)
-		var lifted := maxf(at.y, surface(at.x, at.z) + EYE_CLEAR)
+		var lifted := _over_iron(at).y
 		var rise := lifted - at.y
 		at.y = lifted
 		if rise <= Vector2(at.x - ball.x, at.z - ball.z).length() * EYE_RISE and _sees(at, ball):
@@ -561,12 +612,22 @@ func slammed_skip(at: Vector3, high := SLAM_HIGH) -> int:
 	for i in skips.size():
 		var r := local.dot(bearings[i])
 		var off := absf(local.dot(bearings[i].cross(Vector3.UP)))
-		if r < LIP - 1.0 or r > SLAM_REACH or off > half_width(r) + 0.5:
+		if r < LIP - SLAM_PAST or r > SLAM_REACH or off > half_width(r) + 0.5:
 			continue
+		r = maxf(r, LIP)
 		var above := local.y - dish_depth - lane_height(r, off) - (-drop_at(i, r) if r < CREST else 0.0)
 		if above > -2.5 and above < high:
 			return i
 	return -1
+
+
+# What a slam that came down here drives skip `i` with. On the plate the ball's own touch has done that already. Over the
+# skip and past its lip it is what the touch would have been worth. Short of it, on the ramp, it is nothing.
+func slam_punch(i: int, at: Vector3) -> float:
+	var out := bearings[i]
+	if touches(i, at) or (at - global_position).dot(out) > CREST:
+		return 0.0
+	return Hoist.punch_of(Hoist.FULL_INTO, _last_velocity.dot(-out) * RAIL.x - _last_velocity.y * RAIL.y)
 
 
 # Where the mark for a skip sits: on the skip's own upper edge, low enough to be part of it and not a hoop in the air,

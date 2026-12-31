@@ -320,7 +320,7 @@ def cranes(root):
         socket = node("MagnetSocket" + tag, at, root)
         p = Part("Magnet" + tag)
         faces = cyl(p, 1.4, .9, at, "bone", STEEL, 12)
-        bottom = [f for f in faces if len(f.verts) == 12 and f.calc_center_median().z < at[1]]
+        bottom = [f for f in faces if len(f.verts) >= 12 and f.calc_center_median().z < at[1]]
         bmesh.ops.delete(p.bm, geom=bottom, context="FACES_ONLY")
         cyl(p, .6, .12, (at[0], at[1] + .39, z), "petrol", STEEL, 8)
         striped_disc(p, 1.4, (at[0], at[1] - .45, z), True)

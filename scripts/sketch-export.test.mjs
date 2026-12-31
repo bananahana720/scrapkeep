@@ -1,9 +1,20 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { checkImportStamp, godotIdentity, stampPath } from "./import-stamp.mjs";
 import {
   BOSS_SMOKE,
   EXPORT_TEMPLATE_REL,
@@ -47,6 +58,7 @@ import {
   withIsolatedXdg,
   proofLibraries,
   selfPlayPresetText,
+  ensureEditorImport,
 } from "./sketch-export.mjs";
 
 test("proofLibraries picks each add-on's linux debug library, the game's own native libraries, and nothing else", () => {
@@ -746,7 +758,7 @@ test("--self-play keeps tools/ in the shipped preset and nothing else changes", 
   assert.doesNotMatch(exclude(swapped, "Linux x64"), /tools\//);
   assert.equal(
     exclude(swapped, "Linux x64"),
-    'exclude_filter="tests/*, src/dev/sandbox/*, design-v2/*, design-v3/*, perf-lab/*, assets/music_ace/*"',
+    'exclude_filter="tests/*, src/dev/sandbox/*, design-v2/*, design-v3/*, perf-lab/*, assets/music_ace/*, src/dev/run_telemetry*.gd, src/dev/sandbox_page.gd, src/dev/sandbox_known.gd, src/dev/sandbox_values.gd"',
   );
   assert.equal(exclude(swapped, "Linux x64 proof"), exclude(presetsText, "Linux x64 proof"));
   const before = presetsText.split("\n");
@@ -944,4 +956,163 @@ test("the export copies the notices into the folder it packs into the tarball", 
   const source = readFileSync(new URL("./sketch-export.mjs", import.meta.url), "utf8");
   assert.match(source, /await copyNotices\(outDir\);/);
   assert.ok(source.indexOf("await copyNotices(outDir);") < source.indexOf('run("tar", tarArgs('));
+});
+
+test("ensureEditorImport gates --editor --import on import stamp, honors SMOKE_FORCE_IMPORT, guards errors/uid cache, and fails closed outside git", () => {
+  const scratch = mkdtempSync(path.join(os.tmpdir(), "export-import-gate-"));
+  const cleanEnv = { ...process.env };
+  for (const key of Object.keys(cleanEnv)) {
+    if (key.startsWith("GIT_")) delete cleanEnv[key];
+  }
+  const git = (cwd, ...args) => {
+    const res = spawnSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", cwd, ...args],
+      { encoding: "utf8", env: cleanEnv },
+    );
+    assert.equal(res.status, 0, res.stderr);
+  };
+  try {
+    const repo = path.join(scratch, "repo");
+    const sketchDir = path.join(repo, "sketches/core-loop");
+    mkdirSync(sketchDir, { recursive: true });
+    writeFileSync(path.join(sketchDir, "project.godot"), "config_version=5\n");
+    writeFileSync(path.join(repo, ".gitignore"), ".godot/\n");
+    git(repo, "init", "-q", "-b", "trunk");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "init");
+
+    const logFile = path.join(scratch, "calls.log");
+    const modeFile = path.join(scratch, "mode.txt");
+    const fakeGodot = path.join(scratch, "fake-godot");
+    writeFileSync(modeFile, "ok");
+    writeFileSync(
+      fakeGodot,
+      `#!/bin/sh
+echo "CALL:$*" >> "${logFile}"
+mode=$(cat "${modeFile}")
+project=""
+prev=""
+for arg in "$@"; do
+  if [ "$prev" = "--path" ]; then project="$arg"; fi
+  prev="$arg"
+done
+if [ "$mode" = "script-error" ]; then
+  mkdir -p "$project/.godot"
+  printf 'uid' > "$project/.godot/uid_cache.bin"
+  echo "SCRIPT ERROR: broken parse"
+  exit 0
+fi
+if [ "$mode" = "no-uid" ]; then
+  mkdir -p "$project/.godot"
+  exit 0
+fi
+mkdir -p "$project/.godot"
+printf 'uid' > "$project/.godot/uid_cache.bin"
+exit 0
+`,
+    );
+    chmodSync(fakeGodot, 0o755);
+
+    const callCount = () =>
+      existsSync(logFile)
+        ? readFileSync(logFile, "utf8").trim().split("\n").filter(Boolean).length
+        : 0;
+
+    writeFileSync(modeFile, "script-error");
+    const bad = ensureEditorImport({
+      repoRoot: repo,
+      godotBin: fakeGodot,
+      env: {},
+      xdgEnv: cleanEnv,
+      log: () => {},
+    });
+    assert.equal(bad.ok, false);
+    assert.equal(bad.cached, false);
+    assert.equal(existsSync(stampPath(repo, "sketches/core-loop")), false);
+    assert.equal(callCount(), 1);
+
+    rmSync(path.join(sketchDir, ".godot"), { recursive: true, force: true });
+    writeFileSync(modeFile, "no-uid");
+    const noUid = ensureEditorImport({
+      repoRoot: repo,
+      godotBin: fakeGodot,
+      env: {},
+      xdgEnv: cleanEnv,
+      log: () => {},
+    });
+    assert.equal(noUid.ok, true);
+    assert.equal(noUid.cached, false);
+    assert.equal(existsSync(stampPath(repo, "sketches/core-loop")), false);
+    assert.equal(callCount(), 2);
+
+    writeFileSync(modeFile, "ok");
+    const first = ensureEditorImport({
+      repoRoot: repo,
+      godotBin: fakeGodot,
+      env: {},
+      xdgEnv: cleanEnv,
+      log: () => {},
+    });
+    assert.equal(first.ok, true);
+    assert.equal(first.cached, false);
+    assert.equal(callCount(), 3);
+    assert.equal(
+      checkImportStamp(repo, "sketches/core-loop", { godot: godotIdentity(fakeGodot) }).ok,
+      true,
+    );
+
+    const logs = [];
+    const second = ensureEditorImport({
+      repoRoot: repo,
+      godotBin: fakeGodot,
+      env: {},
+      xdgEnv: cleanEnv,
+      log: (line) => logs.push(line),
+    });
+    assert.equal(second.ok, true);
+    assert.equal(second.cached, true);
+    assert.equal(callCount(), 3);
+    assert.deepEqual(logs, ["editor import: cached (import stamp matches HEAD)"]);
+
+    const forced = ensureEditorImport({
+      repoRoot: repo,
+      godotBin: fakeGodot,
+      env: { SMOKE_FORCE_IMPORT: "1" },
+      xdgEnv: cleanEnv,
+      log: () => {},
+    });
+    assert.equal(forced.ok, true);
+    assert.equal(forced.cached, false);
+    assert.equal(callCount(), 4);
+
+    const nonGit = path.join(scratch, "non-git");
+    mkdirSync(path.join(nonGit, "sketches/core-loop"), { recursive: true });
+    writeFileSync(path.join(nonGit, "sketches/core-loop/project.godot"), "config_version=5\n");
+    const nonGitFirst = ensureEditorImport({
+      repoRoot: nonGit,
+      godotBin: fakeGodot,
+      env: {},
+      xdgEnv: cleanEnv,
+      log: () => {},
+    });
+    const nonGitSecond = ensureEditorImport({
+      repoRoot: nonGit,
+      godotBin: fakeGodot,
+      env: {},
+      xdgEnv: cleanEnv,
+      log: () => {},
+    });
+    assert.equal(nonGitFirst.cached, false);
+    assert.equal(nonGitSecond.cached, false);
+    assert.equal(callCount(), 6);
+
+    const source = readFileSync(new URL("./sketch-export.mjs", import.meta.url), "utf8");
+    assert.ok(
+      source.indexOf("ensureEditorImport({ xdgEnv })") > 0 &&
+        source.indexOf("ensureEditorImport({ xdgEnv })") < source.indexOf('"export-project"'),
+    );
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 });

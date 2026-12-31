@@ -426,11 +426,12 @@ func _variant_cases() -> void:
 	_ult._ult_rows["plate_flywheel"]["peak"].call(ball)
 	_t.near("Flywheel peak plate pull ring equals its landing radius including bonus", float(_combat.plate["radius"]), _ult.landing_radius() + Weapons.FLY_LANDING_BONUS)
 	var edge := _enemy("chaser", _ult.landing_radius() + 1.0)
-	var base_hit := _land("plate_return", ball)
+	_land("plate_return", ball)
+	var base_missed_edge: bool = _hits(edge, "ultimate").is_empty()
 	_struck.clear()
 	_piece("plate_flywheel", ball, ball)
 	_land("plate_flywheel", ball)
-	_t.check("Flywheel Throw lands 2 m wider", _hits(edge, "ultimate").size() == 1 and int(base_hit[0]) >= 0)
+	_t.check("Flywheel Throw lands 2 m wider", base_missed_edge and _hits(edge, "ultimate").size() == 1)
 
 
 # --- each depth-4 knob changes its number ------------------------------------------------------

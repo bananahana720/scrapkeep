@@ -69,3 +69,35 @@ test("the command is red on a file with a planted double and green without it", 
     rmSync(folder, { recursive: true, force: true });
   }
 });
+
+test("braces in comments, strings and triple-quoted strings before a dictionary preserve exact lines", () => {
+  const src = [
+    "# { comment brace",
+    'const S := "{ string brace"',
+    'const M := """line3 {',
+    "line4",
+    'line5"""',
+    "const D := {",
+    '\t"a": 1,',
+    '\t"b": 2,',
+    '\t"a": 3,',
+    "}",
+  ].join("\n");
+  assert.deepEqual(doubleKeys(src), [{ key: '"a"', line: 9, first: 7 }]);
+});
+
+test("nested dictionaries with duplicates in both inner and outer report exact line numbers", () => {
+  const src = [
+    "const OUTER := {",
+    '\t"a": {',
+    '\t\t"x": 1,',
+    '\t\t"x": 2,',
+    "\t},",
+    '\t"a": 3,',
+    "}",
+  ].join("\n");
+  assert.deepEqual(doubleKeys(src), [
+    { key: '"x"', line: 4, first: 3 },
+    { key: '"a"', line: 6, first: 2 },
+  ]);
+});

@@ -378,10 +378,6 @@ func reach_point() -> Vector3:
 	return global_position + Vector3.UP * 1.2
 
 
-func signal_top() -> float:
-	return _signal.top_height() if _signal != null else 0.0
-
-
 func select_bid(bid: int) -> bool:
 	if spent or spec.get("contract") != Trade.SALVAGE_AUCTION or bid not in Trade.BIDS:
 		return false
@@ -414,9 +410,9 @@ func reward_words() -> String:
 func words() -> String:
 	if spec.get("contract") == Trade.SALVAGE_AUCTION:
 		var grade: String = ["Common", "Rare", "Rare/relic"][Trade.BIDS.find(offer.cost)]
-		return "%s %d cogs · %s" % ["Hold" if ctx.run.cogs >= offer.cost else "Need", offer.cost, grade]
+		return "%s%d cogs · %s" % ["" if ctx.run.cogs >= offer.cost else "Need ", offer.cost, grade]
 	if spec.get("contract") == Trade.OVERTIME_CONTRACT:
-		return "Hold to bet: clear in %ds" % Trade.CONTRACTS[Trade.OVERTIME_CONTRACT].time_limit_s
+		return "Bet: clear in %ds" % Trade.CONTRACTS[Trade.OVERTIME_CONTRACT].time_limit_s
 	if spec.has("risk"):
 		return "Hold −%d HP, +1 curse" % offer.cost
 	if kind == CHALLENGE_DEVICE:
@@ -489,6 +485,13 @@ func tick(_delta: float) -> void:
 		_signal.available(ready_now())
 
 
+# At the auction a tap still cycles the bids, so the key stays, but holding it buys nothing without the cogs.
+func show_hold() -> void:
+	super.show_hold()
+	if spec.get("contract") == Trade.SALVAGE_AUCTION and ctx.run.cogs < offer.cost:
+		prompt.call("set_hold", -1.0)
+
+
 func show_prompt(targeted: bool) -> void:
 	if spec.has("contract") and not spent:
 		var auction: bool = spec.contract == Trade.SALVAGE_AUCTION
@@ -499,6 +502,7 @@ func show_prompt(targeted: bool) -> void:
 		prompt.detail_range = Interactables.RELEASE_REACH + 4.0
 		_prompt_anchor.global_position = reach_point() + PROMPT_LIFT
 		prompt.set_interact("res_scrap" if auction else "res_timer", words(), Glyphs.of("interact") if targeted else "", -1.0, detail)
+		show_hold()
 	else:
 		super.show_prompt(targeted)
 	if targeted and spot_owner == "kindness" and not _offered and not spent:
@@ -533,7 +537,7 @@ func _swell() -> void:
 	_pulse.finished.connect(func(): view.material_override = glow_material())
 
 
-func _audio():
+func _audio() -> Variant:
 	var root = ctx.get("root") if ctx != null else null
 	return root.audio() if root != null and root.has_method("audio") else null
 

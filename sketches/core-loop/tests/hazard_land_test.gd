@@ -84,7 +84,8 @@ func _brindle() -> void:
 	for phase in 3:
 		if phase > 0:
 			boss.jump_to_phase(phase + 1)
-		var until: float = boss.clock + 30.0
+		# In the third phase the wall burns only after every second run, so two of them take longer.
+		var until: float = boss.clock + (60.0 if phase == 2 else 30.0)
 		while boss.clock < until:
 			boss.advance(DT)
 			game.run.heal(1000.0)

@@ -201,5 +201,5 @@ func _run() -> void:
 	_game.flow.enter_stage(2, Vector3.ZERO, false)
 	await _frames(4)
 	_measure(2)
-	_t.check("the next stage stands its own rows", not posts.standing.is_empty() and not is_instance_valid(row["posts"][0]) or row["posts"][0].is_queued_for_deletion(), "%d rows" % posts.standing.size())
+	_t.check("the next stage stands its own rows", not posts.standing.is_empty() and (not is_instance_valid(row["posts"][0]) or row["posts"][0].is_queued_for_deletion()), "%d rows" % posts.standing.size())
 	quit(_t.verdict())

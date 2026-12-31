@@ -332,7 +332,7 @@ func _on_picked(_class_id: String, node_id: String, _depth: int) -> void:
 			_taken_emblem["slot"] = String(card.node.get("key", ""))
 
 
-func _hud():
+func _hud() -> Variant:
 	var host = get_parent()
 	return host.game.hud if host != null and host.get("game") != null else null
 

@@ -224,13 +224,14 @@ var selected := WEAPON
 var _select_held := 0.0
 var ultimate_id := ""
 var meter = null
+# Why a press on the big one would be turned down now, "" for not at all. Its owner answers.
+var ultimate_refusal := Callable()
 var stage_refunded := 0.0
 var _refunds := []
 var attack_speed := 1.0
 var running := ""
 var running_left := 0.0
 var state_changes := 0
-var sprint_cancels := 0
 var _requests := []
 var _sprint_cancel := false
 var casting := UNSTARTED
@@ -315,7 +316,7 @@ func take_swap_dropped() -> String:
 	return id
 
 
-func cap(name: String, key: String, fallback = null):
+func cap(name: String, key: String, fallback = null) -> Variant:
 	return ABILITIES.get((_slots[name] as Slot).id, {}).get(key, fallback)
 
 
@@ -544,7 +545,6 @@ func _resolve(delta: float) -> void:
 		state_changes += 1
 		if (_slots[name] as Slot).cancels_sprint:
 			_sprint_cancel = true
-			sprint_cancels += 1
 		_post_running_buff()
 		return
 	if running != "":
@@ -736,8 +736,9 @@ func ultimate() -> Dictionary:
 			state = ACTIVE
 		elif meter.full():
 			state = READY
+	var works := state == READY and (not ultimate_refusal.is_valid() or String(ultimate_refusal.call()) == "")
 	return {"id": ultimate_id, "icon": icon_for(_icons, ULTIMATE, ultimate_id),
-		"key": Bindings.label("ultimate"), "fill": fill, "state": state}
+		"key": Bindings.label("ultimate"), "fill": fill, "state": state, "works": works}
 
 
 func slot_key(name: String) -> String:

@@ -1,9 +1,10 @@
-# smoke: solo (its simulated span runs at wall pace, about 65 s, and a loaded batch pushes it toward the 120 s limit)
+# smoke: solo fixed-fps=15 (its simulated span runs at wall pace, about 65 s, and a loaded batch pushes it toward the 120 s limit)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Holds := preload("res://src/combat/holds.gd")
+const T := preload("res://tests/support/t.gd")
 
 # The slice's packs and holds on a live slice game (EN):
 # - 50 simulated seconds spawn only the six slice kinds (the stage's
@@ -43,6 +44,8 @@ func _report(label: String, ok: bool, detail: String) -> void:
 
 
 func _initialize() -> void:
+	if T.new("slice_packs_test").refused:
+		return
 	_run()
 
 

@@ -14,10 +14,14 @@ const SITES := ["enemy_camp", "elite_arena", "cracked_cache", "hauler_bounty"]
 # a back wall that never opens, is left out.
 const ROLL_MPS := 25.0
 const FRONT_M := 15.0
+# How much longer than the straight line the road to the next thing may be, looked at only this near.
+const ROUND_SHARE := 1.6
+const ROUND_M := 20.0
+const ROUND_NEAR_M := 120.0
 
 var ctx
 var _choice: ParkFirst
-var _graph
+var _graph: Activities.ParkGraph
 # The second part of a job of two, once the first is done. It leads until it is done, and the choice waits.
 var _part := {}
 var _half := ""
@@ -86,7 +90,8 @@ func _physics_process(delta: float) -> void:
 		_pass_stops(ball, left)
 		if part.is_empty() or _fetching():
 			_choice.look({"at": ball, "velocity": ctx.player.planar_velocity(), "left": left,
-				"warden_m": warden_m, "fight": _fight_on(), "waits": not part.is_empty()}, open)
+				"warden_m": warden_m, "fight": _fight_on(), "waits": not part.is_empty(),
+				"behind_rock": _behind_rock.bind(ball)}, open)
 	if not part.is_empty() and not met and not _fetching():
 		_part = {"kind": part.kind, "key": "part:" + part.kind, "at": part.at, "site": null, "left": _graph.d_landmark(_ground(part.at))}
 	var stop := _stop_before(leading())
@@ -127,10 +132,21 @@ func _fight_on() -> bool:
 	return ctx.flow.big_fight_on() or (ctx.flow.gate != null and ctx.flow.gate.lock_active())
 
 
+# Near, but by road a long way round. A guard comes down to the ball. What is farther off would cost a search of the whole
+# park, and the row's `aside_m` rules most of it out.
+func _behind_rock(offer: Dictionary, ball: Vector3) -> bool:
+	var straight := _ground(ball).distance_to(_ground(offer.at))
+	if offer.kind == "guard" or straight > ROUND_NEAR_M:
+		return false
+	var there: int = _graph.nearest(_ground(offer.at))
+	var most := straight * ROUND_SHARE + ROUND_M
+	return _graph.search(PackedInt32Array([_graph.nearest(_ground(ball))]), false, most, there)[there] > most
+
+
 # A stop is done when the ball has been in its box, and dropped when the ball has rolled past it by another way.
 func _pass_stops(ball: Vector3, left: float) -> void:
 	_stops.pass_by(_ground(ball))
-	var limits := LockRows.PARK_FIRST
+	var limits := LockRows.STOP_PASS
 	var behind: bool = _stops.at().is_finite() and _graph.d_landmark(_stops.at()) > left + limits.pass_m
 	_left_behind_s = _left_behind_s + ParkFirst.LOOK_S if behind else 0.0
 	if _left_behind_s >= limits.pass_s:
@@ -163,7 +179,10 @@ func offers() -> Array:
 			continue
 		if site.wall != null and not (site.rule.get("through", false) and not site.rule.has("boost_only") and world.activities.ram_bar() <= ROLL_MPS and _faces_road(site)):
 			continue
-		out.append(_offer(site.id, site.get_instance_id(), site.global_position, site))
+		var place := _offer(site.id, site.get_instance_id(), site.global_position, site)
+		@warning_ignore("unsafe_method_access")
+		place.begun = world.activities.is_begun(site)
+		out.append(place)
 	for site in world.activities.unclaimed():
 		var prize := _offer("prize", site.get_instance_id(), site.pickup.global_position, site)
 		prize.key = _key(site.id, site.get_instance_id())
@@ -174,7 +193,10 @@ func offers() -> Array:
 	for guard in world.guards():
 		var at: Vector3 = guard.offer_at()
 		if at.is_finite():
-			out.append(_offer("guard", guard.name, at))
+			var post := _offer("guard", guard.name, at)
+			@warning_ignore("unsafe_method_access")
+			post.begun = guard.is_begun()
+			out.append(post)
 	for offer in out:
 		var there := _ground(offer.at)
 		offer.left = _graph.d_landmark(there)

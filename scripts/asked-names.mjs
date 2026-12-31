@@ -1,9 +1,17 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import { isMain } from "./lib/cli.mjs";
-import { gitLines, gitOptional } from "./lib/git.mjs";
+import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
+import { walkFiles } from "./lib/fs-walk.mjs";
+import { gitExec, gitLines, gitOptional } from "./lib/git.mjs";
 import { DEFAULT_SKETCH } from "./import-stamp.mjs";
+
+const HELP = `node scripts/asked-names.mjs [--constants] [--base <ref>]
+
+With no flags, checks staged removals against the working tree (pre-commit hook).
+  --constants    check every script for receiver.ALL_CAPS_CONST no game script declares
+  --base <ref>   check committed removals in <ref>..HEAD against HEAD`;
 
 const TESTS = "tests/";
 const ADDONS = "addons/";
@@ -34,25 +42,49 @@ export function unknownConstants(texts) {
   const game = new Set(
     [...code].filter(([rel]) => !rel.startsWith(TESTS)).flatMap(([, text]) => declared(text)),
   );
-  const ask = /(\.)?\b([a-z_]\w*)(\[[^\]]*\])?\.([A-Z][A-Z0-9_]{2,})\b(?!\s*\()/g;
+  const ask = /(\.)?\b([a-z_]\w*)(\[[^\]\n]*\])?\.([A-Z][A-Z0-9_]{2,})\b(?![ \t\r]*\()/g;
   const errors = [];
   for (const [rel, text] of code) {
     if (rel.startsWith(ADDONS)) continue;
+    ask.lastIndex = 0;
+    if (!ask.test(text)) continue;
+    ask.lastIndex = 0;
     const own = new Set(declared(text));
-    text.split("\n").forEach((line, index) => {
-      for (const [, member, who, indexed, name] of line.matchAll(ask)) {
-        // quirk: a key of a Dictionary reads like a constant: primitive.attributes.POSITION.
-        if (member && (indexed || !game.has(who))) continue;
-        if (game.has(name) || own.has(name)) continue;
-        errors.push({
-          file: rel,
-          line: index + 1,
-          message: `asks for ${who}.${name}, and no script of the game declares ${name}`,
-        });
+    let line = 1;
+    let last = 0;
+    for (const match of text.matchAll(ask)) {
+      const [, member, who, indexed, name] = match;
+      // quirk: a key of a Dictionary reads like a constant: primitive.attributes.POSITION.
+      if (member && (indexed || !game.has(who))) continue;
+      if (game.has(name) || own.has(name)) continue;
+      let nl = text.indexOf("\n", last);
+      while (nl !== -1 && nl < match.index) {
+        line += 1;
+        nl = text.indexOf("\n", nl + 1);
       }
-    });
+      last = match.index;
+      errors.push({
+        file: rel,
+        line,
+        message: `asks for ${who}.${name}, and no script of the game declares ${name}`,
+      });
+    }
   }
   return errors;
+}
+
+export function checkUnknownConstants(root, { sketch = DEFAULT_SKETCH } = {}) {
+  const sketchDir = path.join(root, sketch);
+  const files = walkFiles(sketchDir, { extensions: new Set([".gd"]), skipHidden: true });
+  const texts = new Map(files.map(({ rel, full }) => [rel, readFileSync(full, "utf8")]));
+  return { files: files.length, errors: unknownConstants(texts) };
+}
+
+export function renderUnknownConstants(errors, sketch = DEFAULT_SKETCH) {
+  return [
+    "asked names: these lines ask for a constant no script of the game declares:",
+    ...errors.map(({ file, line, message }) => `  ${sketch}/${file}:${line}  ${message}`),
+  ].join("\n");
 }
 
 const MEMBER = /^\s*(?:@\w+(?:\([^)\n]*\))?\s+)*(?:static\s+)?(?:const|var|func|signal)\s+(\w+)/gm;
@@ -67,8 +99,119 @@ const takeable = (text) =>
 
 const className = (text) => /^(?:@\w+\s+)*class_name\s+(\w+)/m.exec(text)?.[1] ?? null;
 
+const RAW_OID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i;
+const PROMISOR_REMOTE = /^remote\.(.+)\.promisor\s+true$/i;
+
+function promisorRemotes(root) {
+  const ran = spawnSync(
+    "git",
+    ["config", "--type=bool", "--get-regexp", "^remote\\..*\\.promisor$"],
+    {
+      cwd: root,
+      encoding: "utf8",
+    },
+  );
+  if (ran.error || ran.status !== 0 || !ran.stdout) return [];
+  const remotes = [];
+  for (const line of ran.stdout.split("\n")) {
+    const match = PROMISOR_REMOTE.exec(line.trim());
+    if (match) remotes.push(match[1]);
+  }
+  return remotes;
+}
+
+// quirk: on blobless partial clones, git cat-file --batch triggers one synchronous promisor fetch per missing blob;
+// quirk: resolving missing blob OIDs locally and fetching them in one batch keeps large PR diffs in a single RPC.
+function prefetchMissingBlobs(root, specs) {
+  const remotes = promisorRemotes(root);
+  if (!remotes.length) return;
+  const unique = [...new Set(specs)];
+  const noLazyEnv = { ...process.env, GIT_NO_LAZY_FETCH: "1" };
+  const check = spawnSync("git", ["cat-file", "--batch-check=%(objecttype)"], {
+    cwd: root,
+    env: noLazyEnv,
+    input: `${unique.join("\n")}\n`,
+    encoding: "utf8",
+    maxBuffer: 512 * 1024 * 1024,
+  });
+  if (check.error || check.status !== 0) return;
+  const lines = check.stdout.split("\n");
+  const missingOids = new Set();
+  const byRev = new Map();
+  for (let i = 0; i < unique.length; i += 1) {
+    if (!lines[i]?.endsWith(" missing")) continue;
+    const spec = unique[i];
+    if (RAW_OID.test(spec)) {
+      missingOids.add(spec);
+      continue;
+    }
+    const colon = spec.indexOf(":");
+    if (colon > 0) {
+      const rev = spec.slice(0, colon);
+      const file = spec.slice(colon + 1);
+      if (!file) continue;
+      let list = byRev.get(rev);
+      if (!list) {
+        list = [];
+        byRev.set(rev, list);
+      }
+      list.push(file);
+    }
+  }
+  for (const [rev, files] of byRev) {
+    for (let i = 0; i < files.length; i += 500) {
+      const chunk = files.slice(i, i + 500);
+      const ls = spawnSync(
+        "git",
+        [
+          "--literal-pathspecs",
+          "ls-tree",
+          "-r",
+          "-z",
+          "--format=%(objecttype) %(objectname)",
+          rev,
+          "--",
+          ...chunk,
+        ],
+        { cwd: root, env: noLazyEnv, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+      );
+      if (ls.error || ls.status !== 0) continue;
+      for (const entry of ls.stdout.split("\0")) {
+        if (!entry.startsWith("blob ")) continue;
+        const oid = entry.slice(5);
+        if (RAW_OID.test(oid)) missingOids.add(oid);
+      }
+    }
+  }
+  if (!missingOids.size) return;
+  const input = `${[...missingOids].join("\n")}\n`;
+  for (const remote of remotes) {
+    const ran = spawnSync(
+      "git",
+      [
+        "-c",
+        "fetch.negotiationAlgorithm=noop",
+        "-c",
+        "gc.auto=0",
+        "-c",
+        "maintenance.auto=0",
+        "fetch",
+        "--no-tags",
+        "--no-write-fetch-head",
+        "--recurse-submodules=no",
+        "--quiet",
+        remote,
+        "--stdin",
+      ],
+      { cwd: root, input, encoding: "utf8" },
+    );
+    if (!ran.error && ran.status === 0) break;
+  }
+}
+
 export function blobs(root, specs) {
   if (!specs.length) return new Map();
+  prefetchMissingBlobs(root, specs);
   const ran = spawnSync("git", ["cat-file", "--batch"], {
     cwd: root,
     input: `${specs.join("\n")}\n`,
@@ -89,8 +232,33 @@ export function blobs(root, specs) {
   return texts;
 }
 
-function filesNaming(root, sketch, names) {
+function filesNaming(root, sketch, names, target = "") {
   const patterns = names.flatMap((name) => ["-e", name]);
+  if (target) {
+    const found = gitOptional(
+      [
+        "grep",
+        "-l",
+        "-w",
+        "-F",
+        ...patterns,
+        target,
+        "--",
+        `${sketch}/*.gd`,
+        `:(exclude)${sketch}/addons`,
+      ],
+      { cwd: root },
+    );
+    const prefix = `${target}:`;
+    return [
+      ...new Set(
+        (found ?? "")
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => (line.startsWith(prefix) ? line.slice(prefix.length) : line)),
+      ),
+    ];
+  }
   const found = gitOptional(["grep", "-l", "-w", "-F", ...patterns, "--", `${sketch}/*.gd`], {
     cwd: root,
   });
@@ -123,52 +291,184 @@ function stillOpen(root, sketch, other, taken) {
     .filter(({ name, only }) => !only || words.has(name));
 }
 
-export function stillAsked(root, { sketch = DEFAULT_SKETCH, old = "HEAD", other = null } = {}) {
-  const changed = gitLines(
-    [
-      ...["diff", "--cached", "--no-renames", "--name-only", "--diff-filter=MD", old],
-      ...["--", `${sketch}/*.gd`],
-    ],
+// quirk: a script that nobody loads has no instance, so whoever asks for one of its names means a different thing.
+// quirk: naming it anywhere counts as loading it: in a test, a scene, a list, a comment or a tool under scripts/.
+// quirk: so does a path built from pieces that its own path fits. Not seen here, so silent: a folder read whole, and
+// quirk: other built paths, such as DIR + kind + ".gd", path_join(kind + ".gd"), str(...), "%02d" or a call with a quote in it.
+const TOOLS = ["mjs", "js", "py", "sh"].map((kind) => `scripts/*.${kind}`);
+const TEXT_EXTS = [
+  "gd",
+  "tscn",
+  "tres",
+  "godot",
+  "cfg",
+  "json",
+  "py",
+  "mjs",
+  "js",
+  "sh",
+  "md",
+  "tsv",
+  "txt",
+];
+const SPARSE_EXCLUDED = [
+  "assets/audio",
+  "assets/models",
+  "assets/fonts",
+  "assets/sky",
+  "assets/textures",
+  "assets/concepts",
+  "addons",
+];
+// quirk: text-only pathspecs keep git grep on blobless clones from fetching thousands of binary asset blobs.
+const searchSpecs = (sketch) => [
+  ...TEXT_EXTS.map((ext) => `${sketch}/*.${ext}`),
+  ...SPARSE_EXCLUDED.map((dir) => `:(exclude)${sketch}/${dir}`),
+  ...TOOLS,
+];
+const HOLE = /%(?:\d*s|d)|\{\w*\}/;
+
+// quirk: "res://src/warden_%s.gd" and "res://src/warden_" + kind + ".gd" stand for every file they fit.
+function builtPaths(root, old, sketch) {
+  const rows =
+    gitOptional(["grep", "-I", "-h", "-F", "-e", ".gd", old, "--", ...searchSpecs(sketch)], {
+      cwd: root,
+    }) ?? "";
+  const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return [...new Set(rows.split("\n"))]
+    .map((row) => row.replace(/(["'])\s*\+[^"']+\+\s*\1/g, "%s"))
+    .flatMap((row) => row.match(/[^\s"'`]*(?:%|\})[^\s"'`]*\.gd(?=["'`])/g) ?? [])
+    .map((text) => text.replace(/^res:\/\//, "").split(HOLE))
+    .filter((pieces) => pieces.length > 1)
+    .map((pieces) => new RegExp(`(?:^|/)${pieces.map(literal).join("\\w+")}$`));
+}
+
+export function neverLoaded(root, { sketch = DEFAULT_SKETCH, old, files }) {
+  const scripts = files.filter((file) => file.endsWith(".gd"));
+  if (!scripts.length) return new Set();
+  const texts = blobs(
+    root,
+    scripts.flatMap((file) => [`${old}:${file}`, `${old}:${file}.uid`]),
+  );
+  const marks = new Map(
+    scripts.map((file) => {
+      const uid = texts.get(`${old}:${file}.uid`)?.trim();
+      const klass = className(texts.get(`${old}:${file}`) ?? "");
+      return [file, [path.posix.basename(file, ".gd"), uid, klass].filter(Boolean)];
+    }),
+  );
+  const patterns = [...new Set([...marks.values()].flat())].flatMap((mark) => ["-e", mark]);
+  const listed = gitOptional(
+    ["grep", "-I", "-w", "-F", ...patterns, old, "--", ...searchSpecs(sketch)],
     { cwd: root },
   );
+  const built = builtPaths(root, old, sketch);
+  const lines = (listed ?? "").split("\n").map((row) => {
+    const [file, text] = row.slice(old.length + 1).split(/:(.*)/s);
+    return { file, text: text ?? "" };
+  });
+  const alone = new Set(scripts.filter((file) => !built.some((shape) => shape.test(file))));
+  // quirk: two scripts that go together may load each other; one that a kept script loads keeps its helpers too.
+  for (let before = -1; before !== alone.size;) {
+    before = alone.size;
+    for (const file of alone) {
+      const named = lines.some(
+        (row) =>
+          row.file !== file &&
+          row.file !== `${file}.uid` &&
+          !alone.has(row.file) &&
+          marks.get(file).some((mark) => new RegExp(`(?<!\\w)${mark}(?!\\w)`).test(row.text)),
+      );
+      if (named) alone.delete(file);
+    }
+  }
+  return alone;
+}
+
+export function stillAsked(
+  root,
+  { sketch = DEFAULT_SKETCH, old = "HEAD", other = null, target = "" } = {},
+) {
+  const ref = (file) => `${target}:${file}`;
+  const diffArgs = target
+    ? [
+        "diff",
+        "--no-renames",
+        "--name-only",
+        "--diff-filter=MD",
+        old,
+        target,
+        "--",
+        `${sketch}/*.gd`,
+      ]
+    : [
+        "diff",
+        "--cached",
+        "--no-renames",
+        "--name-only",
+        "--diff-filter=MD",
+        old,
+        "--",
+        `${sketch}/*.gd`,
+      ];
+  const changed = gitLines(diffArgs, { cwd: root });
   const both = blobs(
     root,
-    changed.flatMap((file) => [`${old}:${file}`, `:${file}`]),
+    changed.flatMap((file) => [`${old}:${file}`, ref(file)]),
   );
   let taken = changed.flatMap((file) => {
     const before = both.get(`${old}:${file}`) ?? "";
-    const after = both.get(`:${file}`) ?? "";
+    const after = both.get(ref(file)) ?? "";
     const kept = members(after);
     return [...takeable(before)]
       .filter((name) => !kept.has(name))
       .map((name) => ({ name, file, after, klass: className(before) }));
   });
+  const gone = changed.filter((file) => !both.has(ref(file)));
+  const unloaded = neverLoaded(root, { sketch, old, files: gone });
+  taken = taken.filter(({ file }) => !unloaded.has(file));
   if (other) taken = stillOpen(root, sketch, other, taken);
   if (!taken.length) return [];
 
-  const named = filesNaming(root, sketch, [...new Set(taken.map(({ name }) => name))]);
+  const named = filesNaming(root, sketch, [...new Set(taken.map(({ name }) => name))], target);
   const staged = blobs(
     root,
-    named.map((file) => `:${file}`),
+    named.map((file) => ref(file)),
   );
-  const texts = new Map(named.map((file) => [file, staged.get(`:${file}`) ?? ""]));
+  const texts = new Map(named.map((file) => [file, staged.get(ref(file)) ?? ""]));
   const declaring = new Map([...texts].map(([file, text]) => [file, members(text)]));
   const classes = new Map();
   const classFile = (klass) => {
     if (!classes.has(klass)) {
       const pattern = `^class_name[[:space:]]+${klass}([^A-Za-z0-9_]|$)`;
-      const hit = gitOptional(["grep", "-l", "-E", pattern, "--", `${sketch}/*.gd`], { cwd: root });
-      classes.set(klass, hit?.split("\n")[0]);
+      const hit = target
+        ? gitOptional(
+            [
+              "grep",
+              "-l",
+              "-E",
+              pattern,
+              target,
+              "--",
+              `${sketch}/*.gd`,
+              `:(exclude)${sketch}/addons`,
+            ],
+            { cwd: root },
+          )
+        : gitOptional(["grep", "-l", "-E", pattern, "--", `${sketch}/*.gd`], { cwd: root });
+      const first = hit?.split("\n")[0];
+      const prefix = `${target}:`;
+      classes.set(klass, target && first?.startsWith(prefix) ? first.slice(prefix.length) : first);
     }
     return classes.get(klass);
   };
-  const resolve = (ref, from) =>
-    ref.startsWith("res://")
-      ? `${sketch}/${ref.slice(6)}`
-      : path.posix.join(path.posix.dirname(from), ref);
+  const resolve = (refPath, from) =>
+    refPath.startsWith("res://")
+      ? `${sketch}/${refPath.slice(6)}`
+      : path.posix.join(path.posix.dirname(from), refPath);
   const parents = new Map();
   const textOf = (file) => {
-    if (!parents.has(file)) parents.set(file, blobs(root, [`:${file}`]).get(`:${file}`) ?? "");
+    if (!parents.has(file)) parents.set(file, blobs(root, [ref(file)]).get(ref(file)) ?? "");
     return parents.get(file);
   };
   const inherited = (file, text, name, seen = new Set()) => {
@@ -178,9 +478,9 @@ export function stillAsked(root, { sketch = DEFAULT_SKETCH, old = "HEAD", other 
     const above = textOf(parent);
     return members(above).has(name) || inherited(parent, above, name, seen.add(parent));
   };
-  const aliases = (file, target) =>
+  const aliases = (file, dest) =>
     [...texts.get(file).matchAll(/const\s+(\w+)\s*:?=\s*preload\(\s*["']([^"']+\.gd)["']/g)]
-      .filter(([, , ref]) => resolve(ref, file) === target)
+      .filter(([, , refPath]) => resolve(refPath, file) === dest)
       .map((match) => match[1]);
 
   const inGame = new Set(
@@ -264,13 +564,53 @@ export function renderAsked(found) {
   ].join("\n");
 }
 
-if (isMain(import.meta.url)) {
-  const root = gitOptional(["rev-parse", "--show-toplevel"], { cwd: process.cwd() });
+function main(argv) {
+  const { values } = parseCliArgs(argv, { flags: ["help", "constants"], values: ["base"] });
+  if (values.help) {
+    console.log(HELP);
+    return;
+  }
+  const top = gitOptional(["rev-parse", "--show-toplevel"], { cwd: process.cwd() }) ?? REPO_ROOT;
+  const root = path.resolve(top);
+  if (values.constants || values.base) {
+    let failed = false;
+    if (values.constants) {
+      const { files, errors } = checkUnknownConstants(root);
+      if (errors.length > 0) {
+        console.error(renderUnknownConstants(errors));
+        failed = true;
+      } else {
+        console.log(`asked names: 0 unknown constants in ${files} scripts`);
+      }
+    }
+    if (values.base) {
+      gitExec(["rev-parse", "--verify", `${values.base}^{commit}`], { cwd: root });
+      const old = gitOptional(["merge-base", values.base, "HEAD"], { cwd: root }) ?? values.base;
+      const found = stillAsked(root, { old, target: "HEAD" });
+      if (found.length > 0) {
+        console.error(renderAsked(found));
+        failed = true;
+      } else {
+        console.log("asked names: no removed name still asked");
+      }
+    }
+    process.exitCode = failed ? 1 : 0;
+    return;
+  }
   const merging = gitOptional(["rev-parse", "-q", "--verify", "MERGE_HEAD"], { cwd: root });
-  const found = (merging ? askedByMerge : stillAsked)(path.resolve(root));
+  const found = (merging ? askedByMerge : stillAsked)(root);
   if (found.length) {
     console.error(renderAsked(found));
     // quirk: a merge brings in other people's breaks, so it is told and not stopped.
     if (!merging) process.exit(1);
+  }
+}
+
+if (isMain(import.meta.url)) {
+  try {
+    main(process.argv.slice(2));
+  } catch (error) {
+    console.error(`asked names: ${error.message}`);
+    process.exitCode = 2;
   }
 }

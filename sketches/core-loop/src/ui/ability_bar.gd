@@ -357,7 +357,7 @@ func update_slots(list: Array, class_tint: Color, class_shape := "ring") -> void
 		queue_redraw()
 
 
-func _hud_game():
+func _hud_game() -> Variant:
 	var node := get_parent()
 	while node != null:
 		var g = node.get("game")
@@ -501,14 +501,6 @@ func flash_color(slot: String) -> Color:
 
 func badge_shown() -> bool:
 	return line_loaded and slot_rects().has("line")
-
-
-func selected_entry() -> Dictionary:
-	for entry in slots:
-		if entry.get("selected", false):
-			return entry
-	return {}
-
 
 
 func step(delta: float) -> void:

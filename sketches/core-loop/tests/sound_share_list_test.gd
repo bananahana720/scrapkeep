@@ -70,6 +70,7 @@ const SHARED := {
 	"ride_ledge_scuff": {"count": 2, "why": "the ball scraping along or into something that carries it: a ledge and a net"},
 	"chain_crash": {"count": 3, "why": "what hung on a chain comes down: the hoist's rope, the Mind's weight and a rake's load"},
 	"rarity_bell": {"count": 2, "why": "a rare reward and a payoff: both the rarity bell"},
+	"class_up": {"count": 2, "why": "a step up in weight: a new weight class and the step a beaten Warden leaves; both rewards"},
 }
 
 const FIVE := {

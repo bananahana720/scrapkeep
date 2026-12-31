@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 
 const Hand := preload("res://src/combat/warden.gd")
@@ -13,7 +14,7 @@ const T := preload("res://tests/support/t.gd")
 # Metres per second of a ball that is ridden fast through a ring.
 const RIDE_SPEED := 30.0
 
-var t := T.new("perch_relay_test")
+var t: T
 
 
 class Roller extends Node3D:
@@ -151,6 +152,9 @@ func _clears_near_view(paint: Material) -> bool:
 
 
 func _initialize() -> void:
+	t = T.new("perch_relay_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

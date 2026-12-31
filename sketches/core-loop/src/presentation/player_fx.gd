@@ -34,8 +34,6 @@ const INK := Color(0.07, 0.07, 0.08)
 
 const RENDER_PRIORITY := -4
 
-const MIGHT_TIERS := ["small", "rising", "grown", "mighty"]
-
 const READ_SIZE := 0.46
 const STACK_LOW := 1.8
 const STACK_TOP := 3.8
@@ -191,7 +189,6 @@ const DUNK_PIPS := 3
 const DUNK_PIP_RADIUS := 0.11
 const DUNK_EMISSION := 1.1
 const DUNK_PIP_EMISSION := 1.5
-const DUNK_BASE := 0.35
 const DUNK_HOLD_SPEED := 1.5
 
 var _dunk_coil: StandardMaterial3D

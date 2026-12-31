@@ -13,10 +13,14 @@ import {
   scanRuleN6Source,
   scanRuleN7Source,
   scanRuleN8Source,
+  scanRuleN9Source,
+  scanRuleN10,
+  scanRuleN10Source,
+  scanRuleN11Source,
 } from "./check-node-arch.mjs";
 import { REPO_ROOT } from "./lib/cli.mjs";
 
-test("live repository passes checkNodeArch Rules N1 through N7 with zero findings", () => {
+test("live repository passes checkNodeArch Rules N1 through N11 with zero findings", () => {
   const { findings, checkedFiles } = checkNodeArch(REPO_ROOT);
   assert.equal(
     findings.length,
@@ -207,4 +211,339 @@ test("Rule N8 names a script that gives the game a private folder and never remo
     scanRuleN8Source(leaves, "scripts/planted.mjs", new Map([["scripts/planted.mjs", "why"]])),
     [],
   );
+});
+
+test("single-lex checkNodeArch matches standalone N2/N3/N5/N8 with comments before regexes and inline comments", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "check-node-arch-parity-"));
+  try {
+    mkdirSync(path.join(tmp, "scripts"), { recursive: true });
+    mkdirSync(path.join(tmp, "tests"), { recursive: true });
+    writeFileSync(path.join(tmp, "package.json"), JSON.stringify({ scripts: { test: "" } }));
+
+    const scriptSrc = [
+      "const r =",
+      "  // quirk: regex right after comment",
+      "  /foo\\/bar'GODOT_BIN/g;",
+      "const y = return /* prose */ /abc\\/def/g;",
+      "const bad = process /* prose2 */ .env.UNREGISTERED_PARITY_VAR;",
+      "env[/* quirk: xdg */ `XDG_${kind}_HOME`] = out;",
+      "const state = godotStateEnv /* prose3 */ (dir);",
+    ].join("\n");
+    writeFileSync(path.join(tmp, "scripts", "quirky.mjs"), scriptSrc + "\n");
+
+    const helperSrc = [
+      "export const bin = process.env.GODOT_BIN;",
+      "export const state = godotStateEnv(dir);",
+      "export const extra = process.env.UNREGISTERED_HELPER_VAR;",
+      "// prose in tests helper",
+    ].join("\n");
+    writeFileSync(path.join(tmp, "tests", "helper.mjs"), helperSrc + "\n");
+
+    const { findings } = checkNodeArch(tmp, { rules: ["N2", "N3", "N5", "N8"] });
+    const standalone = [
+      ...scanRuleN2Source(scriptSrc + "\n", "scripts/quirky.mjs"),
+      ...scanRuleN3Source(scriptSrc + "\n", "scripts/quirky.mjs"),
+      ...scanRuleN3Source(helperSrc + "\n", "tests/helper.mjs"),
+      ...scanRuleN5(tmp, ["scripts/quirky.mjs", "tests/helper.mjs"]),
+      ...scanRuleN8Source(scriptSrc + "\n", "scripts/quirky.mjs"),
+    ];
+
+    assert.deepEqual(findings, standalone);
+    assert.deepEqual(
+      findings.map((f) => [f.rule, f.file, f.line, f.token]),
+      [
+        ["N2", "scripts/quirky.mjs", 6, "XDG_${...}_HOME"],
+        ["N3", "scripts/quirky.mjs", 4, "/* prose */"],
+        ["N3", "scripts/quirky.mjs", 5, "/* prose2 */"],
+        ["N3", "scripts/quirky.mjs", 6, "/* quirk: xdg */"],
+        ["N3", "scripts/quirky.mjs", 7, "/* prose3 */"],
+        ["N3", "tests/helper.mjs", 4, "// prose in tests helper"],
+        ["N5", "scripts/quirky.mjs", 5, "UNREGISTERED_PARITY_VAR"],
+        ["N5", "tests/helper.mjs", 3, "UNREGISTERED_HELPER_VAR"],
+        ["N8", "scripts/quirky.mjs", 7, "godotStateEnv"],
+      ],
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Rule N9a catches unchecked spawnSync calls and allows checked or passed results", () => {
+  const bad = [
+    "function f() {",
+    '  spawnSync("git", ["status"]);',
+    '  const out = spawnSync("git", ["status"]).stdout;',
+    '  const r = spawnSync("git", ["status"]);',
+    "  console.log(r.stdout);",
+    '  const { stdout } = spawnSync("git", ["status"]);',
+    "  return [out, stdout];",
+    "}",
+  ].join("\n");
+  const hits = scanRuleN9Source(bad, "scripts/planted.mjs");
+  assert.deepEqual(
+    hits.map((f) => [f.rule, f.line]),
+    [
+      ["N9", 2],
+      ["N9", 3],
+      ["N9", 4],
+      ["N9", 6],
+    ],
+  );
+
+  const clean = [
+    "function ok(checkRun) {",
+    '  const a = spawnSync("git", ["status"]);',
+    '  if (a.error || a.status !== 0) throw new Error("bad");',
+    '  const { status, stdout } = spawnSync("git", ["status"]);',
+    '  if (status !== 0) return "";',
+    '  const c = spawnSync("git", ["status"]);',
+    "  checkRun(c);",
+    '  if (spawnSync("git", ["status"]).status === 0) return stdout;',
+    '  const m = this.cp.spawnSync("git", ["status"]);',
+    "  if (m.status !== 0) throw new Error(m.stderr);",
+    '  const b = spawnSync("git", ["status"])["status"];',
+    '  return spawnSync("git", ["status"]);',
+    "}",
+  ].join("\n");
+  assert.deepEqual(scanRuleN9Source(clean, "scripts/clean.mjs"), []);
+  assert.deepEqual(scanRuleN9Source(bad, "scripts/planted.test.mjs"), []);
+});
+
+test("Rule N9a closes shadowing, destructuring alias/default, bracket, paren, and short-circuit bypasses", () => {
+  const bypasses = [
+    [
+      "shadowed by inner function param",
+      'function outer() { const r = spawnSync("git", ["status"]); use(r.stdout); function inner(r) { return r.status; } }',
+    ],
+    [
+      "shadowed by nested block const",
+      'function outer(c) { const r = spawnSync("git", ["status"]); if (c) { const r = other(); if (r.status) throw 1; } }',
+    ],
+    [
+      "shadowed by arrow param",
+      'function outer(list) { const r = spawnSync("git", ["status"]); list.map((r) => r.status); }',
+    ],
+    [
+      "shadowed by bare arrow param",
+      'function outer(list) { const r = spawnSync("git", ["status"]); list.map(r => r.status); }',
+    ],
+    [
+      "destructuring alias named status",
+      'function f() { const { stdout: status } = spawnSync("git", ["status"]); return status; }',
+    ],
+    [
+      "destructuring default referencing error",
+      'function f(fallback) { const { stdout = fallback.error } = spawnSync("git", ["status"]); return stdout; }',
+    ],
+    [
+      "direct bracket stdout read",
+      'function f() { return spawnSync("git", ["status"])["stdout"]; }',
+    ],
+    [
+      "parenthesized direct stdout read",
+      'function f() { return (spawnSync("git", ["status"])).stdout; }',
+    ],
+    ["parenthesized discard", 'function f() { (spawnSync("git", ["status"])); }'],
+    [
+      "statement-level short-circuit discard",
+      'function f(cond) { cond && spawnSync("git", ["status"]); }',
+    ],
+    [
+      "shadowed by braced for-of loop",
+      'function outer(items) { const r = spawnSync("git", ["status"]); for (const r of items) { if (r.status) throw 1; } return r.stdout; }',
+    ],
+    [
+      "shadowed by unbraced for-of loop",
+      'function outer(items) { const r = spawnSync("git", ["status"]); for (const r of items) if (r.status) throw 1; return r.stdout; }',
+    ],
+    [
+      "shadowed by for-in loop",
+      'function outer(obj) { const r = spawnSync("git", ["status"]); for (let r in obj) { if (r.status) throw 1; } return r.stdout; }',
+    ],
+    [
+      "shadowed by C-style for loop header",
+      'function outer(next) { const r = spawnSync("git", ["status"]); for (let r = next(); r.status === 0; r = next()) { use(r); } return r.stdout; }',
+    ],
+    [
+      "shadowed by multi-declarator C-style for loop header",
+      'function outer() { const r = spawnSync("git", ["status"]); for (let i = 0, r = 0; i < 3; i++) { if (r.status) throw 1; } return r.stdout; }',
+    ],
+    [
+      "statement-level ternary discard",
+      'function f(cond) { cond ? spawnSync("git", ["a"]) : spawnSync("git", ["b"]); }',
+    ],
+  ];
+  for (const [label, src] of bypasses) {
+    const hits = scanRuleN9Source(src, "scripts/planted.mjs");
+    assert.ok(hits.length >= 1, `${label}: expected N9 finding, got []`);
+  }
+  const cleanAfterFor = [
+    'function f(items) { const r = spawnSync("git", ["status"]); for (const r of items) use(r); if (r.status !== 0) throw 1; }',
+    'function g(c) { const r = spawnSync("git", ["status"]); if (c) { for (const item of r) use(item); if (r.status !== 0) throw 1; } }',
+    'function h(retry) { const r = spawnSync("git", ["status"]); for (let i = 0; r.status !== 0 && i < 3; i++) { retry(); } }',
+    'function j() { const r = spawnSync("git", ["status"]); for (let i = 0; i < r.stdout.length; i++) { if (r.status !== 0) throw new Error("fail"); } }',
+    'function k() { const r = spawnSync("git", ["status"]); for (const { line = "" } of [r]) { if (r.status !== 0) throw new Error("fail"); } }',
+    'function m() { const r = spawnSync("git", ["status"]); for (const [key = ""] of Object.entries(r)) { if (r.status !== 0) throw new Error("fail"); } }',
+    'function n() { const r = spawnSync("git", ["status"]); for (const { a: { b = "" } = {} } of [r]) { if (r.status !== 0) throw new Error("fail"); } }',
+  ].join("\n");
+  assert.deepEqual(scanRuleN9Source(cleanAfterFor, "scripts/clean.mjs"), []);
+});
+
+test("Rule N9b catches detached spawn before SIGTERM/SIGINT handler (pre-8f1f9fd6c regression)", () => {
+  const preFix = [
+    "function runDrawn() {",
+    '  const child = spawn("godot", [], { detached: true });',
+    '  process.on("SIGTERM", onSignal);',
+    "  return child;",
+    "}",
+  ].join("\n");
+  assert.deepEqual(
+    scanRuleN9Source(preFix, "scripts/gate/display-run.mjs").map((f) => [f.rule, f.line]),
+    [["N9", 2]],
+  );
+
+  const postFix = [
+    "function runDrawn() {",
+    '  process.on("SIGINT", onSignal);',
+    '  process.on("SIGTERM", onSignal);',
+    '  const child = spawn("godot", [], { detached: true });',
+    "  return child;",
+    "}",
+  ].join("\n");
+  assert.deepEqual(scanRuleN9Source(postFix, "scripts/gate/display-run.mjs"), []);
+});
+
+test("Rule N10 catches empty catches and unguarded top-level await with strict downward ratchet", () => {
+  const bad = [
+    "function f() { try { work(); } catch {} }",
+    "function g() { try { work(); } catch (e) {} }",
+    "await boot();",
+  ].join("\n");
+  assert.deepEqual(
+    scanRuleN10Source(bad, "scripts/planted.mjs").map((f) => [f.rule, f.kind, f.line]),
+    [
+      ["N10", "empty-catch", 1],
+      ["N10", "empty-catch", 2],
+      ["N10", "top-level-await", 3],
+    ],
+  );
+
+  const bypasses = [
+    [
+      ".function property does not mark next block as fn",
+      "const t = meta.function;\nif (ok) { await leaked(); }\n",
+      "top-level-await",
+    ],
+    [
+      "ASI single-stmt main guard ends at newline",
+      "if (isMain(import.meta.url)) await main()\nawait leaked()\n",
+      "top-level-await",
+    ],
+    [
+      "concise arrow bounded by newline",
+      "const fn = (v) => v + 1\nawait leaked()\n",
+      "top-level-await",
+    ],
+    [
+      "concise arrow bounded by comma declarator",
+      "const fn = (v) => v + 1, res = await leaked();\n",
+      "top-level-await",
+    ],
+    [
+      "negated !isMain is not a main guard",
+      "if (!isMain(import.meta.url)) { await leaked(); }\n",
+      "top-level-await",
+    ],
+    [
+      "compound negated ok && !isMain(import.meta.url) is not a main guard",
+      "if (ok && !isMain(import.meta.url)) { await leaked(); }\n",
+      "top-level-await",
+    ],
+    [
+      "compound parenthesized negated ok && !(isMain(import.meta.url)) is not a main guard",
+      "if (ok && !(isMain(import.meta.url))) { await leaked(); }\n",
+      "top-level-await",
+    ],
+    [
+      "semicolon-only catch is empty",
+      "function f() { try { work(); } catch (e) { ; } }\n",
+      "empty-catch",
+    ],
+    [
+      "pragma-only catch is empty",
+      "function f() { try { work(); } catch (e) { // lint: ignore\n} }\n",
+      "empty-catch",
+    ],
+  ];
+  for (const [label, src, expectedKind] of bypasses) {
+    const hits = scanRuleN10Source(src, "scripts/planted.mjs");
+    assert.ok(
+      hits.some((f) => f.kind === expectedKind),
+      `${label}: expected ${expectedKind}, got ${JSON.stringify(hits)}`,
+    );
+  }
+
+  const clean = [
+    "function ok() { try { work(); } catch (e) { console.error(e); } }",
+    "const fn1 = async (dir) => ({ ...(await measure(dir)) });",
+    'const obj = { async "bands-B"(step) { await step(); } };',
+    "const fn2 = async () => arr.push(await next());",
+    "const fn3 = async (v) =>\n  await fetch(v);",
+    "const tmpl = `${1 + 2}`;",
+    "if (isMain(import.meta.url)) await main();",
+    "if (isMain(import.meta.url))\n  await main();",
+    "if (isMain(import.meta.url)) { await main(); }",
+    "if (ok && isMain(import.meta.url)) { await main(); }",
+  ].join("\n");
+  assert.deepEqual(scanRuleN10Source(clean, "scripts/clean.mjs"), []);
+
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "check-node-arch-n10-"));
+  try {
+    mkdirSync(path.join(tmp, "scripts"), { recursive: true });
+    writeFileSync(path.join(tmp, "scripts", "a.mjs"), "function f() { try { x(); } catch {} }\n");
+    assert.deepEqual(
+      scanRuleN10(tmp, ["scripts/a.mjs"], {
+        emptyCatchBaseline: { "scripts/a.mjs": 1 },
+        tlaBaseline: {},
+      }),
+      [],
+    );
+    const raised = scanRuleN10(tmp, ["scripts/a.mjs"], {
+      emptyCatchBaseline: {},
+      tlaBaseline: {},
+    });
+    assert.equal(raised.length, 1);
+    assert.match(raised[0].detail, /new empty catch/);
+    const stale = scanRuleN10(tmp, ["scripts/a.mjs"], {
+      emptyCatchBaseline: { "scripts/a.mjs": 2 },
+      tlaBaseline: {},
+    });
+    assert.equal(stale.length, 1);
+    assert.match(stale[0].detail, /dropped from 2 to 1/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Rule N11 bans hardcoded /home/<user> and /Users/<user> literals while allowing homedir, regexes, and exempt owners", () => {
+  const bad = ['const a = "/home/alice/bin/godot";', "const b = `/Users/bob/${sub}/file`;"].join(
+    "\n",
+  );
+  assert.deepEqual(
+    scanRuleN11Source(bad, "scripts/planted.mjs").map((f) => [f.rule, f.line, f.token]),
+    [
+      ["N11", 1, "/home/alice"],
+      ["N11", 2, "/Users/bob"],
+    ],
+  );
+
+  const clean = [
+    'const p = path.join(os.homedir(), ".local", "share");',
+    'const r = "~/Projects/scrapkeep";',
+    "const re = /\\/home\\/alice\\//;",
+    'const msg = "avoid /home/ or /Users/ paths";',
+  ].join("\n");
+  assert.deepEqual(scanRuleN11Source(clean, "scripts/clean.mjs"), []);
+  assert.deepEqual(scanRuleN11Source(bad, "scripts/lib/godot-runtime.mjs"), []);
+  assert.deepEqual(scanRuleN11Source(bad, "scripts/planted.test.mjs"), []);
 });

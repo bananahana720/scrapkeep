@@ -225,11 +225,13 @@ function main(argv) {
     for (const e of errors) console.error(`ui-audit: ${e}`);
   }
   const red = lines.some((l) => l.red.length > 0);
-  console.log(
-    errors.length || red
-      ? "ui-audit: FAIL"
-      : `ui-audit: PASS (${principles.length} principles, ${rows.length} ledger rows)`,
-  );
+  if (!argv.includes("--json")) {
+    console.log(
+      errors.length || red
+        ? "ui-audit: FAIL"
+        : `ui-audit: PASS (${principles.length} principles, ${rows.length} ledger rows)`,
+    );
+  }
   return errors.length || red ? 1 : 0;
 }
 

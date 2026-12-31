@@ -86,7 +86,7 @@ func setup() -> void:
 	_klaxon_beam = MeshInstance3D.new()
 	_klaxon_beam.name = "KlaxonBeam"
 	_klaxon_beam.mesh = _klaxon_beam_mesh()
-	_beam_material = _make_beam_material()
+	_beam_material = _build_beam_material()
 	_klaxon_beam.material_override = _beam_material
 	_klaxon_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_klaxon_beam.visible = false
@@ -178,7 +178,7 @@ func external_accel(point: Vector3, velocity: Vector3) -> Vector3:
 	return EventDirector.never_brake((drag + current * CURRENT + Vector3.UP * LIFT) * wet, velocity)
 
 
-func _resolve_ctx():
+func _resolve_ctx() -> Variant:
 	var p := get_parent()
 	while p != null:
 		if "ctx" in p and p.get("ctx") != null:
@@ -304,10 +304,6 @@ void fragment() {
 	mat.set_shader_parameter("streak_map", _EROSION_ATLAS)
 	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion else 1.0)
 	return mat
-
-
-func _make_beam_material() -> ShaderMaterial:
-	return _build_beam_material()
 
 
 static func _build_beam_material() -> ShaderMaterial:

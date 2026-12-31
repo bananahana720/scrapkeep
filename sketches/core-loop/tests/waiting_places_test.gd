@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90
 extends SceneTree
 
 # Places round the ball for machines waiting their turn (src/combat/waiting_places.gd): fourteen that
@@ -17,7 +18,7 @@ const T := preload("res://tests/support/t.gd")
 const NEAR_M := 9.5
 const UNSEEN_LAYER := 2
 
-var _t := T.new("waiting_places_test")
+var _t: T
 
 
 # What combat/ground.gd reads: the game's terrain, and no arena.
@@ -41,6 +42,9 @@ class Body:
 
 
 func _initialize() -> void:
+	_t = T.new("waiting_places_test")
+	if _t.refused:
+		return
 	_run.call_deferred()
 
 

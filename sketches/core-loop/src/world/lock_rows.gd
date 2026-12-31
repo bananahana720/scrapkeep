@@ -9,7 +9,6 @@ const SURGE := {"needs": ["surge_run"], "memo": "Outrun surge. Double cogs."}
 const AMBUSH := {"needs": ["ambush_altar"], "memo": "Survive ambush. Double cogs."}
 const HAULER := {"needs": ["hauler_bounty"], "memo": "Stop hauler. Double cogs."}
 const SIGNAL := {"needs": ["hold_the_relay", "enemy_camp"], "memo": "Relay + outpost. Double cogs."}
-const FREIGHT := {"needs": ["enemy_camp", "hauler_bounty"], "memo": "Outpost + hauler. Double cogs."}
 const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + hauler. Double cogs."}
 
 # When a park may write on the screen (src/ui/first_words.gd): the goal comes `goal_s` after the arrival at the latest,
@@ -19,8 +18,10 @@ const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + h
 const QUIET_START := {"view_s": 10.0, "goal_s": 25.0, "fight_goal_s": 40.0, "order_gap_s": 6.0, "voice_gap_s": 6.0}
 
 # What a park shows before its Warden (src/core/park_first.gd says what each limit means).
-const PARK_FIRST := {"take_m": 300.0, "leave_m": 360.0, "ahead_m": 20.0, "pass_m": 40.0, "near_m": 30.0, "pass_s": 0.5,
-	"aside_m": 250.0, "roll_mps": 8.0, "turn_cost": 0.5, "warden_m": 200.0, "warden_clear_m": 240.0, "most": 3, "passes": 2}
+const PARK_FIRST := {"take_m": 300.0, "leave_m": 360.0, "ahead_m": 20.0, "pass_m": 120.0, "near_m": 30.0, "pass_s": 4.0,
+	"begun_m": 80.0, "begun_s": 1.0, "aside_m": 250.0, "roll_mps": 8.0, "turn_cost": 0.5, "warden_m": 200.0, "warden_clear_m": 240.0, "most": 3, "passes": 2}
+# A stop on the way round the rock is no goal: a ball that came by another way drops it soon.
+const STOP_PASS := {"pass_m": 40.0, "pass_s": 0.5}
 # The Islands' first deck and their outpost lie this far apart, with nothing between them.
 const ISLANDS_FIRST := {"take_m": 620.0, "leave_m": 700.0}
 # The Pit's Warden stands on the straight road, so its layout has no stops (src/core/goal_stops.gd). Its outpost lies
@@ -71,7 +72,7 @@ const ROWS := {
 	},
 	"park_crown": {
 		"quiet_start": QUIET_START, "park_first": PARK_FIRST,
-		"jobs": [CAMP, {}], "before_warden": Vector2(0.0, 342.0),
+		"jobs": [HAULER, CAMP], "before_warden": Vector2(0.0, 342.0),
 		"lock": {"id": "summit_crew", "within_m": 210.0, "sentry": {"kind": "kite_drone", "within_m": 330.0, "ahead_m": 60.0, "side_m": 20.0}, "radius_m": 28.0, "wave_gap_s": 3.5,
 			"waves": [["line_cutter", "kite_drone", "kite_drone"], ["line_cutter", "line_cutter", "gap_net"], ["gap_net", "kite_drone", "kite_drone", "line_cutter"], ["anchor_crew", "line_cutter", "kite_drone"], ["line_cutter", "line_cutter", "kite_drone", "gap_net"], ["ballast_heavy", "kite_drone", "kite_drone", "gap_net"], ["line_cutter", "line_cutter", "kite_drone", "kite_drone", "gap_net"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "ballast_heavy"}},

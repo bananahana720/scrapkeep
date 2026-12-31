@@ -1,9 +1,12 @@
 extends RefCounted
 
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const Intent := preload("res://src/movement/intent.gd")
+# Keys hold against the roll from 120 degrees off it.
+const AGAINST_ROLL := 0.5
 
 
 static func make_probe(owner_body: CollisionObject3D) -> ShapeCast3D:
@@ -54,7 +57,7 @@ static func downforce(state, tuning) -> Vector3:
 	return -n * Tuning.GRIP_DOWNFORCE * state.velocity.length() * weight
 
 
-static func carve_spin(state, tuning):
+static func carve_spin(state, tuning) -> Variant:
 	if not state.grounded or not gripping(state, tuning) or state.contact_normal.y > Tuning.MAX_SLOPE_DOT:
 		return null
 	return state.contact_normal.cross(state.velocity) / Tuning.RADIUS
@@ -124,7 +127,7 @@ static func _set_ground(state, normal) -> void:
 	if normal != null:
 		state.grounded = true
 		state.contact_normal = normal
-		state.coyote = Tuning.COYOTE_TIME
+		state.coyote = FeelTuning.live().coyote_time
 		state.air_actions = 1
 	else:
 		state.grounded = false
@@ -169,7 +172,7 @@ static func drive_head(state, tuning, wish: Vector3) -> float:
 static func drive_scale(state, tuning, intent) -> float:
 	if not state.grounded:
 		return tuning.f("air_control")
-	return Tuning.BRAKE_TURN_BOOST if intent.brake_held else 1.0
+	return FeelTuning.live().brake_turn_boost if intent.brake_held else 1.0
 
 
 static func drive_accel(state, tuning, wish: Vector3, intent) -> Vector3:
@@ -199,8 +202,8 @@ static func side_push(state, tuning, wish: Vector3, held: Vector3, move: Vector2
 	if level.length_squared() < 0.0001 or held.dot(level) <= 0.0:
 		return Vector3.ZERO
 	var across := held.normalized().dot(Vector3.UP.cross(level.normalized()))
-	var full := minf(Tuning.STEER_GAIN, 1.0 / maxf(absf(across), 0.001))
-	var back := maxf(0.0, full - drive_head(state, tuning, wish)) * smoothstep(1.0, Tuning.STEER_FULL_AT, speed / cruise)
+	var full := minf(FeelTuning.live().steer_gain, 1.0 / maxf(absf(across), 0.001))
+	var back := maxf(0.0, full - drive_head(state, tuning, wish)) * smoothstep(1.0, FeelTuning.live().steer_full_at, speed / cruise)
 	# Straight up a wall the travel has no heading from above, so the push lets go on the way there.
 	var upright := minf(1.0, level.length() * 2.0)
 	var reach := move.length() * Tuning.STEER_KEY
@@ -224,7 +227,7 @@ static func push_towards(tuning, along: float, across: float) -> float:
 
 # cruise_boost jumps when a sprint starts or ends. The part across follows it, so the turn does not.
 static func tick_steer(state, delta: float) -> void:
-	state.steer_boost = move_toward(state.steer_boost, state.cruise_boost, Tuning.STEER_FOLLOW * delta)
+	state.steer_boost = move_toward(state.steer_boost, state.cruise_boost, FeelTuning.live().steer_follow * delta)
 
 
 # Under an open sail a hand on W flies where it looks. The push stands across the travel, so it bends
@@ -255,7 +258,7 @@ static func resistance(state, tuning, intent, delta: float) -> Vector3:
 	var dir: Vector3 = state.velocity / speed
 	var loss := _over_speed_loss(speed, tuning, delta)
 	if state.grounded:
-		var rate: float = Tuning.BRAKE_RESISTANCE if intent.brake_held else tuning.f("rolling_resistance")
+		var rate: float = FeelTuning.live().brake_resistance if intent.brake_held else tuning.f("rolling_resistance")
 		loss += rate * delta
 	return -dir * minf(speed, loss)
 
@@ -270,7 +273,7 @@ static func over_speed_drag(state, tuning, delta: float) -> Vector3:
 # How hard the air slows a ball at this speed, in m/s².
 static func air_drag(speed: float, fast: float) -> float:
 	var excess := maxf(0.0, speed - fast)
-	return Tuning.QUAD_DRAG * excess * excess
+	return FeelTuning.live().quad_drag * excess * excess
 
 
 static func _over_speed_loss(speed: float, tuning, delta: float) -> float:
@@ -283,30 +286,55 @@ static func stick(state, delta: float) -> Vector3:
 	var n: Vector3 = state.contact_normal
 	var outward: float = state.velocity.dot(n)
 	if outward > 0.0:
-		if state.velocity.length() < Tuning.STICK_SPEED:
-			return -n * minf(outward, Tuning.STICK_ACCEL * delta)
+		if state.velocity.length() < FeelTuning.live().stick_speed:
+			return -n * minf(outward, FeelTuning.live().stick_accel * delta)
 		return Vector3.ZERO
-	return -n * Tuning.STICK_ACCEL * delta * 0.12
+	return -n * FeelTuning.live().stick_accel * delta * 0.12
 
 
 static func boost(state, tuning, intent, wish: Vector3, fallback: Vector3) -> Vector3:
 	if intent.boost_pressed and state.boost_cooldown > 0.0:
-		state.boost_buffer = Tuning.BOOST_BUFFER
+		state.boost_buffer = FeelTuning.live().boost_buffer
 	if state.boost_cooldown > 0.0 or not (intent.boost_pressed or state.boost_buffer > 0.0):
 		return Vector3.ZERO
 	state.boost_buffer = 0.0
 	state.boost_cooldown = tuning.boost_cooldown()
-	return boost_way(state.velocity, wish, fallback) * Tuning.BOOST_IMPULSE
+	return boost_way(state.velocity, wish, fallback) * FeelTuning.live().boost_impulse
 
 
 # Where a boost goes: on along a roll, from a slow ball the way the keys hold, with no key held the way the view looks.
+# Keys that hold against the roll win over it (boost_by_key).
 static func boost_way(velocity: Vector3, wish: Vector3, fallback: Vector3) -> Vector3:
-	if velocity.length() > 2.5:
+	var against: bool = wish.dot(velocity.normalized()) < -AGAINST_ROLL and FeelTuning.live().boost_by_key > 0.0
+	if velocity.length() > 2.5 and not against:
 		return velocity.normalized()
 	return wish if wish != Vector3.ZERO else fallback
 
 
-static func jump(state, tuning) -> Vector3:
+# Whether a falling ball reaches a floor within the time a jump press waits for one.
+static func about_to_land(space: PhysicsDirectSpaceState3D, probe: ShapeCast3D, body: CollisionObject3D, origin: Vector3, state, tuning) -> bool:
+	if state.velocity.y >= 0.0:
+		return false
+	var wait: float = FeelTuning.live().jump_buffer
+	var way: Vector3 = state.velocity * wait + Vector3.DOWN * tuning.f("gravity") * wait * wait * 0.5
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = probe.shape
+	query.collision_mask = probe.collision_mask
+	query.exclude = [body.get_rid()]
+	query.transform.origin = origin
+	query.motion = way + way.normalized() * (Tuning.RADIUS * 0.08 + Tuning.SKIN)
+	var share := space.cast_motion(query)
+	if share.is_empty() or share[1] >= 1.0:
+		return false
+	query.transform.origin = origin + query.motion * share[1]
+	query.motion = Vector3.ZERO
+	var rest := space.get_rest_info(query)
+	return not rest.is_empty() and rest["normal"].y > Tuning.MAX_SLOPE_DOT
+
+
+# `lands` answers whether the ball is about to touch down. A press that comes that little too early would have waited for
+# the ground with no spare jump left, so it does not use up the spare one either.
+static func jump(state, tuning, lands := Callable()) -> Vector3:
 	if state.jump_buffer <= 0.0:
 		return Vector3.ZERO
 	var from_ground: bool = state.grounded or state.coyote > 0.0
@@ -316,7 +344,7 @@ static func jump(state, tuning) -> Vector3:
 	var dir := (n + Vector3.UP).normalized()
 	if from_ground and n.y < Tuning.MAX_SLOPE_DOT:
 		dir = n
-	if not from_ground:
+	if not from_ground and not (lands.is_valid() and lands.call()):
 		state.air_actions -= 1
 	state.jump_buffer = 0.0
 	state.coyote = 0.0

@@ -11,6 +11,8 @@ uniform vec3 warning : source_color = vec3(1.0, 0.204, 0.125);
 uniform vec2 wide = vec2(3.5, 5.0);
 // x: how much of the machine stays, y: how near it is to striking.
 instance uniform vec2 near_kept : instance_index(8) = vec2(1.0, 0.0);
+// How much of the line is drawn: none of it while most of the machine is outside the picture.
+instance uniform float line_fits : instance_index(9) = 1.0;
 
 void vertex() {
 	vec4 at = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -24,5 +26,5 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = mix(quiet, warning, near_kept.y);
-	ALPHA = 1.0 - near_kept.x;
+	ALPHA = (1.0 - near_kept.x) * line_fits;
 }

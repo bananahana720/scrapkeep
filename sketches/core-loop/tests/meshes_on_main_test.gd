@@ -22,6 +22,7 @@ class FlatGround extends RefCounted:
 
 
 class Quiet extends RefCounted:
+	@warning_ignore("unused_signal")
 	signal world_fact(id: String, at: Vector3)
 
 

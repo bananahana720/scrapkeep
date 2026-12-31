@@ -27,7 +27,6 @@ const SHELL_PER_CLASS := 0.07
 const FLING_SECONDS := 0.45
 const LATTICE_SHELL_PER_CLASS := 0.045
 const LATTICE_TWIST := 72.0 * PI / 180.0
-const LATTICE_HUB_RADIUS := 0.9575
 const LATTICE_SEAT := 0.99
 
 const RARITY_COLORS := {
@@ -126,6 +125,15 @@ static func warm_views() -> Array[Node3D]:
 		if foot != null:
 			out.append(foot)
 	return out
+
+
+# While a crowd fights, the scrap on the ball goes without its line.
+static func plain_chunk() -> MeshInstance3D:
+	var chunk := MeshInstance3D.new()
+	chunk.mesh = CraftedGear.chunk_mesh(0)
+	chunk.material_override = _build_chunk_material()
+	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return chunk
 
 
 # The line round scrap on the ball. It goes on last, over whatever finish the scrap wears by then.

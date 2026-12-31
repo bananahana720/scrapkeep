@@ -9,13 +9,15 @@ const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const OreFall := preload("res://src/combat/pit_ore_fall.gd")
 const Perch := preload("res://src/combat/skip_perch.gd")
 const Mark := preload("res://src/combat/pit_mark.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
-const DECK_LIFT := 0.05
 const GRAB_HEIGHT := 5.0
 const BALL_WEIGHT_UNDER := 0.1
 const ENGAGE_REACH := 80.0
 const CALL_REACH := 130.0
+# A lift this near the hoist lies among the skips and would be slammed for one.
+const LIFTS_STILL := 60.0
 # While the Warden is awake and the ball is this near, the park's crews keep away from the hoist. Past the second
 # distance they come back.
 const CREWS_AWAY := 130.0
@@ -148,6 +150,9 @@ func step(warden, delta: float) -> void:
 		_wake(warden)
 		_hold_crews(warden, away <= (CREWS_BACK if _crews_held else CREWS_AWAY))
 		_clear_crews(warden, delta)
+		# A lift can be built after the fight has begun.
+		if _crews_held:
+			_still_lifts(warden, true)
 	ore.step(delta, away <= ENGAGE_REACH, hoist.phase)
 
 
@@ -404,7 +409,10 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 	if not fresh:
 		hoist.raise(hoist.slam_speed())
 		return
-	hoist.strike(i, 0.0, warden.target.heft(), false, hoist.slam_speed())
+	var punch: float = rig.slam_punch(i, at)
+	if punch > 0.0:
+		last_punch = punch
+	hoist.strike(i, punch, warden.target.heft(), false, hoist.slam_speed())
 	slams += 1
 	ore.shake()
 
@@ -431,7 +439,13 @@ func _hold_crews(warden, held: bool) -> void:
 		return
 	_crews_held = held
 	_clear_wait = 0.0
-	warden.fleet.ctx.root.world.director.paused = held
+	warden.fleet.ctx.root.world.director.hold_crews("fight", held)
+	if not held:
+		_still_lifts(warden, false)
+
+
+func _still_lifts(warden, still: bool) -> void:
+	warden.fleet.ctx.root.world.still_lifts(rig.global_position, LIFTS_STILL, still)
 
 
 # Machines that were here before, or were already on their way, go off in plain view.
@@ -473,6 +487,11 @@ func _show_height(warden) -> void:
 	elif hoist.hanging():
 		warden.show_guard(float(hoist.chips) / Hoist.PROP_CHIPS)
 	var in_reach := hoist.phase < Hoist.Phase.PROP and hoist.height >= GRAB_HEIGHT
+	# An empty list of handles: no hook marks him or takes him while it could do nothing.
+	if in_reach:
+		warden.remove_meta(Augments.HANDLES)
+	else:
+		warden.set_meta(Augments.HANDLES, [])
 	if warden.harpoon_anchor != in_reach:
 		if not in_reach and warden.lined_hardpoint() >= 0:
 			warden.target.cut_line("shrugged")

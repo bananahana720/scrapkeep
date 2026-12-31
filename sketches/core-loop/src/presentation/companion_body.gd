@@ -168,10 +168,6 @@ static func _build_gem_mesh(r: float) -> ArrayMesh:
 	return st.commit()
 
 
-func expression_bob() -> float:
-	return _bob_offset
-
-
 func expression_lean() -> float:
 	return _chirp_lean
 
@@ -684,7 +680,7 @@ func _light(lamp: String) -> void:
 	var mat := _lamp.material_override as StandardMaterial3D
 	mat.albedo_color = row["color"].darkened(0.6) if lamp == "spent" else row["color"]
 	mat.emission = row["color"]
-	mat.emission_energy_multiplier = FlashGuard.spike(LAMP_ENERGY["ready"], LAMP_ENERGY[lamp]) if lamp != "spent" else LAMP_ENERGY[lamp]
+	mat.emission_energy_multiplier = FlashGuard.spike(LAMP_ENERGY["ready"], LAMP_ENERGY[lamp]) if lamp != "spent" else FlashGuard.emit(LAMP_ENERGY[lamp])
 	_lamp.scale = LAMP_SCALE[lamp]
 
 

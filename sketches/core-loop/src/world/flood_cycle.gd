@@ -52,7 +52,3 @@ func seconds_to_flood() -> float:
 	if phase != WARNING:
 		return -1.0
 	return maxf(0.0, duration(WARNING) - elapsed)
-
-
-func hatch_revealed() -> bool:
-	return floods > 0

@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cck85v3qhb8qb"
-path="res://.godot/imported/lamp.webp-4b343192caf88b49ffd8c33e3b99be65.ctex"
+path.bptc="res://.godot/imported/lamp.webp-4b343192caf88b49ffd8c33e3b99be65.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/ui/title/lamp.webp"
-dest_files=["res://.godot/imported/lamp.webp-4b343192caf88b49ffd8c33e3b99be65.ctex"]
+dest_files=["res://.godot/imported/lamp.webp-4b343192caf88b49ffd8c33e3b99be65.bptc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.98
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
