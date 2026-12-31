@@ -5,12 +5,29 @@ extends Node3D
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatRest := preload("res://src/world/great_rest.gd")
+const GreatStone := preload("res://src/presentation/great_stone.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 
 const DUST := Color(0.62, 0.52, 0.42, 0.34)
 const STEAM := Color(0.95, 0.97, 1.0, 0.6)
 const STEAM_GONE := Color(0.8, 0.86, 0.95, 0.0)
-const BRONZE := Color(0.6, 0.4, 0.16)
+# What breaks flies in so many pieces, and lies there so long before it is gone.
+const BAND_PIECES := 9
+const PIECE_LIES_S := 7.0
+const PIECE_GOES_S := 1.2
+const PIECE_MASS := 0.2
+# As fast as the ball falls.
+const PIECE_FALLS := 2.6
+const BRICK_DUST := Color(0.40, 0.34, 0.31, 0.5)
+# A wall gives way where it is hit and then outward from there, so many metres a second. No piece waits longer than this.
+const CRACK_MPS := 34.0
+const CRACK_S := 0.5
+# The water throws the stone: thin jets first, a column under them, then its drops come down and a white skirt drifts off.
+const JETS := 7
+const JET_S := 0.55
+const COLUMN_S := 0.7
+const DROPS_FALL := 26.0
+const SKIRT_S := 3.2
 # How far off its two knocks are felt, and how hard: the flat side coming down, and the edge.
 const FELT_M := 170.0
 const FELT := {"long": 0.34, "short": 0.16}
@@ -47,6 +64,9 @@ var camera
 var audio
 # The second small ball.
 var mate: OmniLight3D
+# Not the run's: how a piece flies changes nothing.
+var chance := RandomNumberGenerator.new()
+var _cut := {}
 var _daylight: SpotLight3D
 var _shaft: MeshInstance3D
 var _air := AudioStreamPlayer.new()
@@ -79,7 +99,7 @@ func follow(stone: GreatBall) -> void:
 	dress(stone.body())
 	_eyes = HeatView.paint(HeatView.SOOT, 0.0)
 	for side: float in [-1.0, 1.0]:
-		stone.body().add_child(_eye(side))
+		stone.body().skin.add_child(_eye(side))
 	stone.knocked.connect(knock)
 
 
@@ -127,23 +147,21 @@ func flattened(at: Vector3) -> void:
 
 
 # Puts the skin and its glow on a great ball. `look` changes them.
-func dress(on: Node3D) -> MeshInstance3D:
-	var view := MeshInstance3D.new()
-	view.mesh = _worn_ball()
-	view.material_override = _stone_look()
+func dress(on: Node3D) -> Node3D:
+	var view := GreatStone.make()
 	on.add_child(view)
 	view.add_child(_light(2.2, GLOW_M))
 	var hot := _light(0.0, GLOW_M)
 	hot.name = "Hot"
 	view.add_child(hot)
+	# Its bands are cut now, so that none has to be in the middle of a fight.
+	for band in GreatStone.BANDS:
+		var _pieces := _sectors((view.get_node(band) as MeshInstance3D).mesh)
 	return view
 
 
-static func look(view: MeshInstance3D, bands: int, hot: bool, loose: bool) -> void:
-	var skin: ShaderMaterial = view.material_override
-	skin.set_shader_parameter("bands", bands)
-	skin.set_shader_parameter("heat", 1.0 if hot else 0.0)
-	skin.set_shader_parameter("loose", 1.0 if loose else 0.0)
+static func look(view: Node3D, bands: int, hot: bool, loose: bool) -> void:
+	GreatStone.show(view, bands, 1.0 if hot else 0.0, 1.0 if loose else 0.0)
 	view.get_node("Hot").light_energy = GLOW_HOT if hot else 0.0
 
 
@@ -159,7 +177,7 @@ static func _light(energy: float, reach: float) -> OmniLight3D:
 func pushed_off(strength: float, on_beat: bool, steamed: bool, into: Vector3) -> void:
 	var at: Vector3 = player.shown_position()
 	camera.kick(into, 0.2 + 0.3 * strength)
-	camera.shake(0.12 + 0.25 * strength, 0.35)
+	_shake(0.12 + 0.25 * strength, 0.35)
 	dust(at + into, 20 + int(40 * strength), 9.0, -into, 60.0)
 	hear(at, 4.0 * strength, 1.1 if on_beat else 0.85, "rockfall_boom")
 	if steamed:
@@ -171,7 +189,7 @@ func pushed_off(strength: float, on_beat: bool, steamed: bool, into: Vector3) ->
 func pushed_up(way: Vector3, steamed: bool) -> void:
 	var at: Vector3 = player.shown_position()
 	camera.kick(way, 0.5 if steamed else 0.25)
-	camera.shake(0.4 if steamed else 0.2, 0.4)
+	_shake(0.4 if steamed else 0.2, 0.4)
 	dust(at + way + Vector3.DOWN, 40, 8.0, -way, 50.0)
 	hear(at, 2.0, 0.9, "rockfall_boom")
 	if not steamed:
@@ -181,20 +199,25 @@ func pushed_up(way: Vector3, steamed: bool) -> void:
 	hear(at, 5.0, 0.8, "steam_whistle_percussion_drop")
 
 
+func _shake(much: float, for_s: float) -> void:
+	camera.shake(much, for_s)
+
+
 func ground_on(at: Vector3, way: Vector3, strength: float) -> void:
-	camera.shake(0.05 + 0.2 * strength, 0.2)
+	_shake(0.05 + 0.2 * strength, 0.2)
 	dust(at - way * 3.0 + Vector3.DOWN * GreatBall.RADIUS * 0.8, 8 + int(40 * strength), 4.0, -way, 70.0)
 	hear(at, -6.0 + 8.0 * strength, 0.8, "rock_grind_dust_hiss")
 
 
+# It takes fire: a flash of flame and sparks all round it.
 func burst(at: Vector3, colour: Color) -> void:
-	camera.shake(0.35, 0.5)
-	cloud_from(at, 90, Vector2(6.0, 6.0), Color(colour, 0.6), Color(colour, 0.0), Vector3.UP, 80.0, Vector2(12.0, 30.0), 1.3)
+	_shake(0.35, 0.5)
+	_puff(at, 90, Vector2(6.0, 6.0), Color(colour, 0.6), Color(colour, 0.0), Vector3.UP, 80.0, Vector2(12.0, 30.0), 1.3)
 	hear(at, 5.0, 0.8, "crater_crump_sub_boom")
 
 
 func _steam(at: Vector3, way: Vector3, spread: float) -> void:
-	cloud_from(at, 90, Vector2(3.5, 3.5), STEAM, STEAM_GONE, way, spread, Vector2(16.0, 34.0), 0.9)
+	_puff(at, 90, Vector2(3.5, 3.5), STEAM, STEAM_GONE, way, spread, Vector2(16.0, 34.0), 0.9)
 
 
 # The light from above comes on over `at`.
@@ -212,12 +235,12 @@ func knock(kind: String, at: Vector3) -> void:
 	var near := clampf(1.0 - at.distance_to(player.shown_position()) / FELT_M, 0.0, 1.0)
 	var foot := at + Vector3.DOWN * GreatBall.RADIUS * 0.85
 	if near > 0.0:
-		camera.shake(FELT[kind] * near * near, 0.45 if kind == "long" else 0.25)
+		_shake(FELT[kind] * near * near, 0.45 if kind == "long" else 0.25)
 	if kind == "long":
 		hear(at, 4.0, 0.7, "crater_crump_sub_boom")
 		dust(foot, 60, 9.0, Vector3.UP, 85.0)
 		# A column over the walls, warm from below: where it is, from anywhere.
-		cloud_from(foot, 16, Vector2(11.0, 11.0), Color(0.75, 0.42, 0.2, 0.30), Color(0.4, 0.25, 0.2, 0.0), Vector3.UP, 9.0, Vector2(14.0, 34.0), 3.2)
+		_puff(foot, 16, Vector2(11.0, 11.0), Color(0.75, 0.42, 0.2, 0.30), Color(0.4, 0.25, 0.2, 0.0), Vector3.UP, 9.0, Vector2(14.0, 34.0), 3.2)
 	else:
 		hear(at, 0.0, 0.8, "rockfall_boom")
 		dust(foot, 20, 5.0, Vector3.UP, 80.0)
@@ -233,31 +256,150 @@ func hear(at: Vector3, db: float, pitch: float, sound: String) -> void:
 
 
 func dust(at: Vector3, count: int, speed: float, way: Vector3, spread: float) -> void:
-	cloud_from(at, count, Vector2(4.0, 4.0), DUST, Color(DUST, 0.0), way, spread, Vector2(speed * 0.4, speed), 1.4)
+	_puff(at, count, Vector2(4.0, 4.0), DUST, Color(DUST, 0.0), way, spread, Vector2(speed * 0.4, speed), 1.4)
 
 
-# Pieces that fall and stay.
-func shards(at: Vector3, count: int, colour: Color, size: Vector3) -> void:
-	for i in count:
-		var bit := RigidBody3D.new()
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = size
-		shape.shape = box
-		bit.add_child(shape)
-		var view := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = size
-		view.mesh = mesh
-		view.material_override = HeatView.paint(colour, 0.15)
-		bit.add_child(view)
-		bit.mass = 0.2
-		bit.collision_layer = 0
-		add_child(bit)
-		var out := Vector3(sin(TAU * i / count), 0.6, cos(TAU * i / count))
-		bit.global_position = at + out * 4.0
-		bit.linear_velocity = out * 14.0
-		bit.angular_velocity = out * 5.0
+# One band of the stone `skin` bursts from where it sat, and its pieces fly off the way the stone goes and outward.
+func burst_band(skin: Node3D, band: String, going: Vector3) -> void:
+	var view: MeshInstance3D = skin.get_node(band)
+	var middle := skin.global_position
+	var sectors := _sectors(view.mesh)
+	for piece: Array in sectors:
+		var at := view.global_transform * Transform3D(Basis.IDENTITY, piece[1])
+		var out := (at.origin - middle).normalized()
+		_piece(piece[0], at, going * 0.6 + (out + Vector3.UP * 0.35) * chance.randf_range(13.0, 21.0), out.cross(Vector3.UP) * chance.randf_range(2.0, 6.0), 0.0)
+	_shake(0.45, 0.5)
+	# Dry dust from under the bronze, and sparks where it tore.
+	_puff(middle, 50, Vector2(5.0, 5.0), DUST, Color(DUST, 0.0), Vector3.UP, 180.0, Vector2(8.0, 20.0), 1.2)
+	_puff(middle, 40, Vector2(0.5, 0.5), Color(1.0, 0.36, 0.08, 1.0), Color(1.0, 0.36, 0.08, 0.0), Vector3.UP, 180.0, Vector2(22.0, 42.0), 0.6)
+	hear(middle, 5.0, 0.8, "crater_crump_sub_boom")
+
+
+# The lumps of `kit` whose names begin so, each from its own place in `frame`, thrown `way` from the `hit`.
+func break_up(kit: PackedScene, lump: String, frame: Transform3D, hit: Vector3, way: Vector3) -> void:
+	var scene := kit.instantiate()
+	for view: MeshInstance3D in scene.find_children(lump + "*", "MeshInstance3D", true, false):
+		var at := frame * view.transform
+		var off := at.origin - hit
+		var wait := minf(off.length() / CRACK_MPS, CRACK_S)
+		var out := (way + off.normalized() * 0.55 + Vector3.UP * 0.25).normalized()
+		_piece(view.mesh, at, out * chance.randf_range(9.0, 24.0) * (1.0 - 0.5 * wait / CRACK_S),
+			Vector3(chance.randf_range(-4.0, 4.0), chance.randf_range(-3.0, 3.0), chance.randf_range(-4.0, 4.0)), wait)
+	scene.free()
+	_shake(0.45, 0.6)
+	# The dust is out before the big pieces are.
+	_puff(hit, 90, Vector2(7.0, 7.0), BRICK_DUST, Color(BRICK_DUST, 0.0), way, 70.0, Vector2(12.0, 34.0), 2.2)
+	_puff(hit, 40, Vector2(6.0, 6.0), BRICK_DUST, Color(BRICK_DUST, 0.0), -way, 80.0, Vector2(5.0, 14.0), 2.6)
+	hear(hit, 5.0, 0.8, "crater_crump_sub_boom")
+	hear(hit, 2.0, 0.8, "rockfall_boom")
+
+
+# The water throws the stone. `stone` carries the last of it up with it.
+func throw_up(foot: Vector3, stone: Node3D) -> void:
+	_shake(0.6, 0.8)
+	hear(foot, 6.0, 0.7, "steam_whistle_percussion_drop")
+	hear(foot, 5.0, 0.7, "crater_crump_sub_boom")
+	for i in JETS:
+		var side := Vector3(sin(TAU * i / JETS), 0.0, cos(TAU * i / JETS))
+		var jet := cloud_from(foot + side * 6.0, 26, Vector2(1.6, 1.6), STEAM, STEAM_GONE, (Vector3.UP + side * chance.randf_range(0.10, 0.45)).normalized(), 3.0, Vector2(30.0, 74.0), JET_S * chance.randf_range(0.8, 1.7))
+		(jet.process_material as ParticleProcessMaterial).emission_sphere_radius = 0.4
+	var column := cloud_from(foot, 110, Vector2(8.0, 8.0), Color(STEAM, 0.4), STEAM_GONE, Vector3.UP, 9.0, Vector2(26.0, 62.0), 1.6)
+	column.explosiveness = 1.0 - COLUMN_S / column.lifetime
+	(column.process_material as ParticleProcessMaterial).emission_sphere_radius = 5.0
+	var skirt := cloud_from(foot, 80, Vector2(11.0, 11.0), Color(STEAM, 0.42), STEAM_GONE, Vector3.UP, 88.0, Vector2(9.0, 26.0), SKIRT_S)
+	(skirt.process_material as ParticleProcessMaterial).gravity = Vector3(0.6, 1.2, 2.4)
+	var drops := cloud_from(foot, 120, Vector2(0.7, 0.7), Color(STEAM, 0.95), Color(STEAM, 0.5), Vector3.UP, 24.0, Vector2(22.0, 46.0), 2.6)
+	var fall: ParticleProcessMaterial = drops.process_material
+	fall.gravity = Vector3.DOWN * DROPS_FALL
+	fall.damping_min = 0.0
+	fall.damping_max = 0.0
+	var tail := HeatView.cloud(60, 1.1, Vector2(7.0, 7.0), Color(STEAM, 0.45), STEAM_GONE)
+	tail.one_shot = true
+	tail.explosiveness = 0.0
+	(tail.process_material as ParticleProcessMaterial).emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	(tail.process_material as ParticleProcessMaterial).emission_sphere_radius = 4.0
+	(tail.process_material as ParticleProcessMaterial).gravity = Vector3.DOWN * 4.0
+	stone.add_child(tail)
+	tail.emitting = true
+	var _done := tail.finished.connect(tail.queue_free)
+
+
+# It is there from the first moment, lets go after `wait`, falls, lies, and shrinks away.
+func _piece(mesh: Mesh, at: Transform3D, speed: Vector3, spin: Vector3, wait: float) -> void:
+	var bit := RigidBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = mesh.get_aabb().size * 0.85
+	shape.shape = box
+	shape.position = mesh.get_aabb().get_center()
+	bit.add_child(shape)
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	view.material_override = GreatStone.FINISH
+	bit.add_child(view)
+	bit.mass = PIECE_MASS
+	bit.gravity_scale = PIECE_FALLS
+	bit.collision_layer = 0
+	bit.freeze = wait > 0.0
+	bit.top_level = true
+	add_child(bit)
+	bit.global_transform = at.orthonormalized()
+	bit.linear_velocity = speed
+	bit.angular_velocity = spin
+	var life := bit.create_tween()
+	if wait > 0.0:
+		var _wait := life.tween_interval(wait)
+		var _let_go := life.tween_callback(func() -> void:
+			bit.freeze = false
+			bit.linear_velocity = speed
+			bit.angular_velocity = spin)
+	var _lie := life.tween_interval(PIECE_LIES_S)
+	var _shrink := life.tween_property(view, "scale", Vector3.ONE * 0.01, PIECE_GOES_S)
+	var _gone := life.tween_callback(bit.queue_free)
+
+
+# A band cut across into pieces: each its mesh round its own middle, and where that middle is on the band.
+func _sectors(band: Mesh) -> Array:
+	if _cut.has(band):
+		return _cut[band]
+	var arrays := band.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	# It lies round the axis it is narrowest along.
+	var axis := band.get_aabb().get_shortest_axis_index()
+	var middle := band.get_aabb().get_center()
+	var makers: Array[SurfaceTool] = []
+	var centres := PackedVector3Array()
+	var _centres := centres.resize(BAND_PIECES)
+	var counts := PackedInt32Array()
+	var _counts := counts.resize(BAND_PIECES)
+	for i in BAND_PIECES:
+		makers.append(SurfaceTool.new())
+		makers[i].begin(Mesh.PRIMITIVE_TRIANGLES)
+	var owner_of := PackedInt32Array()
+	for i in range(0, corners.size(), 3):
+		var p := (points[corners[i]] + points[corners[i + 1]] + points[corners[i + 2]]) / 3.0
+		var off := p - middle
+		var turn := atan2(off[(axis + 1) % 3], off[(axis + 2) % 3]) / TAU + 0.5
+		var own := mini(int(turn * BAND_PIECES), BAND_PIECES - 1)
+		var _added := owner_of.append(own)
+		centres[own] += p
+		counts[own] += 1
+	for i in owner_of.size():
+		var own := owner_of[i]
+		for k in 3:
+			var v := corners[i * 3 + k]
+			makers[own].set_normal(normals[v])
+			makers[own].set_color(colours[v])
+			makers[own].add_vertex(points[v] - centres[own] / counts[own])
+	var out := []
+	for i in BAND_PIECES:
+		if counts[i] > 0:
+			out.append([makers[i].commit(), centres[i] / counts[i]])
+	_cut[band] = out
+	return out
 
 
 # The cone of that light, and the dust in it.
@@ -330,7 +472,12 @@ static func _moving_air() -> AudioStreamWAV:
 	return out
 
 
-func cloud_from(at: Vector3, count: int, size: Vector2, colour: Color, fade: Color, way: Vector3, spread: float, speed: Vector2, life: float) -> void:
+func _puff(at: Vector3, count: int, size: Vector2, colour: Color, fade: Color, way: Vector3, spread: float, speed: Vector2, life: float) -> void:
+	var _cloud := cloud_from(at, count, size, colour, fade, way, spread, speed, life)
+
+
+# The same for one that is changed once it is made.
+func cloud_from(at: Vector3, count: int, size: Vector2, colour: Color, fade: Color, way: Vector3, spread: float, speed: Vector2, life: float) -> GPUParticles3D:
 	var out := HeatView.cloud(count, life, size, colour, fade)
 	out.one_shot = true
 	out.explosiveness = 0.95
@@ -349,27 +496,4 @@ func cloud_from(at: Vector3, count: int, size: Vector2, colour: Color, fade: Col
 	out.global_position = at
 	out.emitting = true
 	out.finished.connect(out.queue_free)
-
-
-static func _worn_ball() -> ArrayMesh:
-	var whole := SphereMesh.new()
-	whole.radius = GreatBall.RADIUS
-	whole.height = GreatBall.RADIUS * 2.0
-	whole.radial_segments = 48
-	whole.rings = 32
-	var arrays := whole.get_mesh_arrays()
-	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	for i in points.size():
-		points[i].y = maxf(points[i].y, -(GreatBall.RADIUS - GreatBall.FLAT_M))
-	arrays[Mesh.ARRAY_VERTEX] = points
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return out
-
-
-# Bands of worn bronze, so its turning can be seen, and the flat side bright from use.
-static func _stone_look() -> ShaderMaterial:
-	var look := ShaderMaterial.new()
-	look.shader = Shader.new()
-	look.shader.code = "shader_type spatial;\n#include \"res://assets/shaders/chase_clearance.gdshaderinc\"\nuniform float loose = 0.0;\nuniform float heat = 0.0;\nuniform float bands = 4.0;\nvarying vec3 p;\nvoid vertex() { p = VERTEX; }\nvoid fragment() {\n\tif (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }\n\tfloat band = step(abs(p.x), 1.2) * step(0.5, bands) + step(abs(p.x - 5.0), 0.5) * step(1.5, bands) + step(abs(p.x + 5.0), 0.5) * step(2.5, bands) + step(abs(p.z), 0.5) * 0.7 * step(3.5, bands);\n\tfloat worn = smoothstep(-6.7, -7.0, p.y);\n\tALBEDO = mix(mix(vec3(0.42, 0.38, 0.33), vec3(0.55, 0.36, 0.16), clamp(band, 0.0, 1.0)), vec3(0.85, 0.8, 0.7), worn);\n\tROUGHNESS = mix(0.85, 0.3, max(worn, clamp(band, 0.0, 1.0) * 0.8));\n\tEMISSION = vec3(0.5, 0.42, 0.3) * loose * clamp(band, 0.0, 1.0) + vec3(1.6, 0.5, 0.1) * heat;\n}"
-	return look

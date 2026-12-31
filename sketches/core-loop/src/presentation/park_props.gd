@@ -19,7 +19,7 @@ const FILE_SCHEMA := "scrapkeep-park-props/1"
 const KIT_SCHEMA := "scrapkeep-park-props-kit/1"
 const FILE_DIR := "res://src/world/park/props/"
 const LINES_PATH := "res://assets/park/%s/lines.json"
-const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
+const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown", "park_kilns", "park_track"]
 const HERO := "dress_hero"
 const PROP := "dress_prop"
 const GROUP := "park_props"
@@ -282,6 +282,10 @@ static func context(park_map, ground: Callable, stage := -1) -> Context:
 				if String(row["id"]) == site:
 					found = {"at": row["at"], "point": true}
 					break
+		# Whoever lives all over the park has no yard of their own to keep clear.
+		if not found.is_empty() and not found.has("point") and Rect2(_pair(found["at"]) - Vector2(float(found["size"][0]), float(found["size"][2])) * 0.5,
+				Vector2(float(found["size"][0]), float(found["size"][2]))).encloses(c.rect):
+			continue
 		if not found.is_empty():
 			c.homes.append({"id": String(home.get("id", site)), "row": found})
 		else:

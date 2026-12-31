@@ -424,9 +424,9 @@ func _step_pots(delta: float, here: Vector3, velocity: Vector3) -> void:
 			pots.append({"from": folk[i].at + Vector3.UP * row.tall, "to": toward, "left": row.pots.fly_s})
 			thrown.emit(i, pots[-1].from, toward, row.pots.fly_s)
 	_pot_in -= delta
-	if _pot_in > 0.0 or state == BRACE or state == RUNAWAY or _flat(here - cart_at).length() > maxf(row.pots.sees_m, _flat(velocity).length() * row.pots.sees_s):
+	if _pot_in > 0.0 or not _reached(here, velocity):
 		return
-	var free := range(folk.size()).filter(func(i: int) -> bool: return folk[i].down <= 0.0 and (i > 1 or state == TIPPED))
+	var free := range(folk.size()).filter(may_throw)
 	if free.is_empty():
 		return
 	var who: int = free[_rng.randi_range(0, free.size() - 1)]
@@ -438,6 +438,23 @@ func _step_pots(delta: float, here: Vector3, velocity: Vector3) -> void:
 	_pot_in = row.pots.every_s
 	folk[who].winds = row.pots.wind_s
 	wound_up.emit(who, to)
+
+
+func _reached(here: Vector3, velocity: Vector3) -> bool:
+	return state != BRACE and state != RUNAWAY and _flat(here - cart_at).length() <= maxf(row.pots.sees_m, _flat(velocity).length() * row.pots.sees_s)
+
+
+# Who has a hand free for a pot, now that the cart stands or lies as it does.
+func may_throw(i: int) -> bool:
+	return folk[i].down <= 0.0 and (i > 1 or state == TIPPED)
+
+
+# Seconds until somebody throws at the ball where it is, if it can be reached from here. INF while nobody means to.
+func throws_in() -> float:
+	var body: Object = ball
+	if not _reached(to_local(body.call("ball_position")), global_basis.inverse() * ball.state.velocity):
+		return INF
+	return maxf(_pot_in, 0.0) + row.pots.wind_s
 
 
 func _feel_the_curve(delta: float, roll: Vector3) -> void:

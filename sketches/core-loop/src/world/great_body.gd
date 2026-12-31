@@ -25,6 +25,9 @@ const LIFT_FULL := 20.0
 const UNDER_M := 2.0
 const UNDER_NEAR_M := 5.0
 
+# What turns: its look and the spots a line holds. The body only slides along, since a skin that comes over the top at twice
+# the ball's speed would be a solid of 92 m/s to whoever rides up on it.
+var skin := Node3D.new()
 var way := Vector3.BACK
 var speed := 0.0
 var _spot := HOLE
@@ -40,6 +43,7 @@ func _init() -> void:
 	round_shape.radius = RADIUS
 	shape.shape = round_shape
 	add_child(shape)
+	add_child(skin)
 	add_to_group(Augments.ANCHOR_GROUP)
 	add_to_group(Augments.WORLD_ANCHOR_GROUP)
 
@@ -49,7 +53,8 @@ func _init() -> void:
 func carry(at: Vector3, along: Vector3, fast: float, turn: float, back := false) -> void:
 	way = along
 	speed = fast
-	global_transform = Transform3D(posture(along, turn, back), at)
+	global_position = at
+	skin.global_basis = posture(along, turn, back)
 
 
 static func posture(along: Vector3, turn: float, back := false) -> Basis:
@@ -61,11 +66,11 @@ static func posture(along: Vector3, turn: float, back := false) -> Basis:
 func anchor_point(point: Vector3, from = null) -> Vector3:
 	if from is Vector3:
 		_bite(point)
-	return to_global(_spot)
+	return skin.to_global(_spot)
 
 
 func anchor_velocity() -> Vector3:
-	var off := to_global(_spot) - global_position
+	var off := skin.to_global(_spot) - global_position
 	return way * speed + Vector3.UP.cross(way).normalized().cross(off) * (speed / RADIUS)
 
 
@@ -97,7 +102,7 @@ func step_line(ball) -> void:
 	if _fresh:
 		_fresh = false
 		_came = flat.length()
-	if (to_global(_spot) - global_position).y < RADIUS * LET_GO:
+	if (skin.to_global(_spot) - global_position).y < RADIUS * LET_GO:
 		return
 	_lifts = false
 	ball.release_grapple()
@@ -108,7 +113,7 @@ func step_line(ball) -> void:
 
 func _bite(point: Vector3) -> void:
 	var off := point - global_position
-	var here := to_local(point)
+	var here := skin.to_local(point)
 	_lifts = absf(here.x) < RADIUS * TREAD and off.dot(way) < 0.0 and speed > LIFT_FROM and off.y < RADIUS * LET_GO
 	_spot = here.normalized() * RADIUS if _lifts else HOLE * (1.0 if here.x >= 0.0 else -1.0)
 	_fresh = _lifts

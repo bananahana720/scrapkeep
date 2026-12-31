@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "537dcbf7f05009852c86f18c378c8a9f723c89712f6f7d4453aaf799235e4d5f",
+  "bake_sha256": "0f8e8e6410a18eee3eb2159cd4ee1ffef167ee4b177b1d4f34fdb4a8f350d0d9",
   "beacon_ok": false,
   "breaches": [
     {
@@ -16,42 +16,103 @@
     },
     {
       "action": "fix",
-      "detail": "0 reward pockets, want 1 to 2",
+      "detail": "0 risk pockets, want 1 to 2",
       "pocket": "park",
       "rule": "count"
     },
     {
       "action": "fix",
-      "detail": "0 risk pockets, want 1 to 2",
-      "pocket": "park",
-      "rule": "count"
+      "detail": "258 m from the beacon, want at least 320",
+      "pocket": "back_cache",
+      "rule": "beacon"
+    },
+    {
+      "action": "log",
+      "detail": "detour 136 m from the line to the pay point, want 150 to 600",
+      "pocket": "back_cache",
+      "rule": "detour"
     }
   ],
-  "bytes": 1717618,
-  "edges": 299574,
+  "bytes": 1783495,
+  "edges": 310061,
   "files": {
-    "deposits.bin": "9b9f6c687deda3404e0743b025544ffdffa408ec0a1f73a01b4382c21c28acea"
+    "deposits.bin": "ad8cccb9d319f4f8f1f3b95d11bc6610fa5b90689e186042da290e0dc1ceea12"
   },
   "first_failed": "beacon_ok",
   "flags": {
-    "deck": 0,
-    "door_ok": 40041,
+    "deck": 34,
+    "door_ok": 40073,
     "line": 204,
-    "open": 40401,
-    "sight_ok": 8442,
+    "open": 40433,
+    "sight_ok": 8048,
     "under": 0
   },
-  "full_visit_m": -1,
-  "full_visit_ratio": "unreachable",
-  "graph_sha256": "fde5985da54fc8911113c2986f5cc13eb5e55f39e05ef8c417f1167ee77ae626",
+  "full_visit_m": 1442,
+  "full_visit_ratio": "1.269",
+  "graph_sha256": "519a3c5a9a26a28156feaaec3979f8a59e463f97ca51475c2e9726d67a5e2364",
   "line_errors": [],
   "line_path_nodes": 139,
-  "longest_est_m": 3137,
+  "longest_est_m": 3894,
   "map": "park_track",
-  "nodes": 40401,
-  "park_sha256": "c9f6a6553a276d8dde6ce1bf16df105997af3d821fccac86b10083be6f244752",
-  "pockets": [],
-  "reward_ratio": "unreachable",
+  "nodes": 40435,
+  "park_sha256": "fe235dbc78504e55f8006696df198ff22d9c202d17ae6e154145cacf0b01c9fe",
+  "pockets": [
+    {
+      "clear_ring": [],
+      "d_landmark": 585,
+      "d_spawn": 707,
+      "detour_m": 206,
+      "door_at": [
+        200,
+        -32
+      ],
+      "door_m": 206,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "casting_cache",
+      "kind": "cracked_cache",
+      "nearest_door": 465,
+      "nearest_door_id": "back_cache",
+      "pay_named": "",
+      "pay_rarities": [
+        "rare"
+      ],
+      "role": "reward",
+      "sight_ok": true,
+      "site": "casting_floor"
+    },
+    {
+      "clear_ring": [],
+      "d_landmark": 258,
+      "d_spawn": 984,
+      "detour_m": 136,
+      "door_at": [
+        -136,
+        264
+      ],
+      "door_m": 136,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "back_cache",
+      "kind": "cracked_cache",
+      "nearest_door": 465,
+      "nearest_door_id": "casting_cache",
+      "pay_named": "",
+      "pay_rarities": [
+        "rare"
+      ],
+      "role": "reward",
+      "sight_ok": true,
+      "site": "back_road"
+    }
+  ],
+  "reward_ratio": "0.744",
   "ride_edges": 0,
   "routes": {
     "main": [],
@@ -66,29 +127,21 @@
     "run": false
   },
   "spawn_beacon_m": 1136,
-  "spawn_beacon_share": "0.362",
+  "spawn_beacon_share": "0.292",
   "stage_checked": [
     "beacon_ok"
   ],
   "targets": [
     {
       "name": "full_visit_ratio",
-      "ok": false,
+      "ok": true,
       "target": "at most 3.0",
-      "value": -1.0
+      "value": 1.269
     }
   ],
   "tool_sha256": "928f18802f87c84e4ca1c45a8380294a05eb6f8838eeecd9b45d96501ac661e7",
   "zones": {
     "anchors": [
-      {
-        "cost": 1197.7,
-        "d_landmark": 300.4,
-        "name": "mouth_wind",
-        "on_route": false,
-        "rank": 1,
-        "viable": true
-      },
       {
         "cost": 1104.1,
         "d_landmark": 0.0,
@@ -102,47 +155,39 @@
         "d_landmark": 269.4,
         "name": "runner_corner",
         "on_route": false,
-        "rank": 2,
+        "rank": 1,
         "viable": true
       },
       {
-        "cost": 740.3,
-        "d_landmark": 633.3,
-        "name": "mouth_water",
+        "cost": 767.7,
+        "d_landmark": 479.5,
+        "name": "ladle_crane",
         "on_route": false,
-        "rank": 3,
-        "viable": true
+        "rank": 0,
+        "viable": false
       },
       {
-        "cost": 730.8,
-        "d_landmark": 341.3,
-        "name": "star_hill",
-        "on_route": true,
+        "cost": 764.1,
+        "d_landmark": 516.7,
+        "name": "bell_mould_east",
+        "on_route": false,
         "rank": 0,
-        "viable": true
+        "viable": false
+      },
+      {
+        "cost": 716.5,
+        "d_landmark": 514.7,
+        "name": "bell_mould_west",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
       },
       {
         "cost": 713.3,
         "d_landmark": 454.8,
         "name": "bell_stair",
         "on_route": false,
-        "rank": 4,
-        "viable": true
-      },
-      {
-        "cost": 662.5,
-        "d_landmark": 708.0,
-        "name": "mouth_hoist",
-        "on_route": false,
-        "rank": 5,
-        "viable": true
-      },
-      {
-        "cost": 657.0,
-        "d_landmark": 439.3,
-        "name": "casting_floor",
-        "on_route": false,
-        "rank": 6,
+        "rank": 2,
         "viable": true
       },
       {
@@ -154,12 +199,12 @@
         "viable": true
       },
       {
-        "cost": 405.4,
-        "d_landmark": 684.4,
-        "name": "seesaw_yard",
+        "cost": 431.3,
+        "d_landmark": 735.1,
+        "name": "seesaw",
         "on_route": false,
-        "rank": 7,
-        "viable": true
+        "rank": 0,
+        "viable": false
       },
       {
         "cost": 299.7,
@@ -178,11 +223,11 @@
         "viable": true
       }
     ],
-    "count": 15,
+    "count": 24,
     "crossings": {
-      "drop": 0,
+      "drop": 1,
       "ride": 0,
-      "walk": 15
+      "walk": 28
     },
     "hidden": []
   }

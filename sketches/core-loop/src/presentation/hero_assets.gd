@@ -11,6 +11,7 @@ const Palette := preload("res://src/core/palette.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const WardenLook := preload("res://src/combat/warden_look.gd")
+const GlazeView := preload("res://src/presentation/glaze_view.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
 const WARDEN_BASE := "res://assets/models/warden_clamp_base.glb"
 const WARDEN_KITS := {"reactor": "reactor", "swarm": "hive", "mind": "mind"}
@@ -3107,6 +3108,9 @@ func _dress_warden(warden) -> void:
 			warden.add_child(winch)
 			warden.mount_driver.bind_winch(winch)
 			winch.build(warden)
+		return
+	var bare: Node = warden
+	if GlazeView.dressed(bare):
 		return
 	if not is_inside_tree() or not is_instance_valid(warden) or not warden.is_inside_tree() or _wardens.has(warden.get_instance_id()):
 		return

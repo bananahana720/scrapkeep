@@ -1,0 +1,13 @@
+{
+  "cliffs_json_sha256": "7edfcb0d6a5988d2136f7eb5bba4e8be88fa607f6c22b2e36452c8e0472f273c",
+  "files": {
+    "flora.json": "ea0564dd75ad7f6d6aa02422f41aad223a7c4eaf785c1e9382486d646bf3242f"
+  },
+  "map": "park_kilns",
+  "no_cliff_hit": 0,
+  "park_sha256": "5e8e085989b14917fa3a908cdb6d15a89e97fb11d41afc73a8652d70bb3ec107",
+  "schema": "scrapkeep-flora-seat/1",
+  "seated": 0,
+  "stands": 431,
+  "tool_sha256": "f8187a8d5c0745bfa381413b3f0ff57cb3862d5eaeab3fd22598a34b760a67f5"
+}

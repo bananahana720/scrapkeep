@@ -9,6 +9,7 @@ const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const LidNet := preload("res://src/world/lid_net.gd")
 const FiredClay := preload("res://src/world/fired_clay.gd")
+const KilnStuff := preload("res://src/world/kiln_stuff.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const WarpCurtain := preload("res://src/world/warp_curtain.gd")
 const DYE := preload("res://assets/materials/highdraft/dye_run.gdshader")
@@ -41,7 +42,11 @@ const FRAME_SCALE := 1.4
 # Clay boxes, one on the other.
 const BOX_M := Vector3(2.4, 0.94, 2.4)
 const CLAY := Color(0.95, 0.68, 0.52)
-const BOXES_FALL_S := 1.1
+const BOXES_FALL_S := 1.5
+const BOX_FALL := 15.0
+# Each box waits so much longer than the one under it.
+const BOX_LATE_S := 0.045
+const SHARD_SCALE := 0.6
 const WHEEL := "hd_bullwheel"
 const WHEEL_TURN := 0.7
 # Where the middle of each of the wheel's four covers is, seen from the foot of the wheel.
@@ -193,9 +198,9 @@ func dress(kind: String, half_height: float, id: String, index: int, world_at: V
 		_models[id] = {"kind": kind, "rest": Node3D.new()}
 		return {"visual": Node3D.new(), "remains": _models[id]["rest"]}
 	if look.has("boxes"):
-		var fallen := _boxes(BOX_M, look["boxes"], half_height)
+		var fallen := KilnStuff.saggars(BOX_M, look["boxes"], index, half_height, true)
 		_models[id] = {"kind": kind, "rest": fallen}
-		return {"visual": _boxes(BOX_M, look["boxes"], half_height), "remains": fallen}
+		return {"visual": KilnStuff.saggars(BOX_M, look["boxes"], index, half_height), "remains": fallen}
 	if kind == "wind_screen":
 		var whole_s := _wind_screen(index, half_height)
 		var rest_s := _wind_screen(index, half_height)
@@ -264,21 +269,28 @@ static func _boxes(size: Vector3, count: int, half_height: float) -> Node3D:
 	return out
 
 
-# A stack goes over the way the ball goes. The higher a box stood, the further off it comes down, and there it stays.
+# A stack goes over the way the ball goes: the foot is knocked out, what stood on it comes down after it, box by box from below,
+# and the higher one stood, the further off it lands. Thick clay does not bounce. It breaks there, and one shard of it stays.
 func _scatter(t: float, rest: Node3D, going: Vector3, index: int) -> void:
 	var way := Vector3(going.x, 0.0, going.z).normalized()
 	for i in rest.get_child_count():
-		var box: Node3D = rest.get_child(i)
+		var box: MeshInstance3D = rest.get_child(i)
 		if t <= 0.0 or not box.has_meta("from"):
 			box.set_meta("from", box.global_transform)
 		var from: Transform3D = box.get_meta("from")
 		var odd := fposmod(sin(index * 7.1 + i * 12.9) * 437.5, 1.0) - 0.5
 		var to := from.origin + way * (2.0 + i * 1.5) + way.cross(Vector3.UP) * odd * 5.0
 		to.y = float(_height.call(to.x, to.z)) + BOX_M.y * 0.25
-		var at := from.origin.lerp(to, t)
-		at.y = lerpf(from.origin.y, to.y, t * t)
-		# It comes down in pieces: what stays is half a box.
-		box.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * (1.0 - 0.45 * t)) * Basis(Vector3.UP.cross(way).normalized(), t * PI * (1.0 + 0.5 * (i % 2)) + odd * 0.3 * t) * from.basis, at)
+		var late := i * BOX_LATE_S
+		var falls := minf(sqrt(2.0 * maxf(0.2, from.origin.y - to.y) / BOX_FALL), BOXES_FALL_S - late)
+		var air := clampf((t * BOXES_FALL_S - late) / falls, 0.0, 1.0)
+		var at := from.origin.lerp(to, air)
+		at.y = lerpf(from.origin.y, to.y, air * air)
+		var turned := Basis(Vector3.UP.cross(way).normalized(), air * PI * (1.0 + 0.5 * (i % 2)) + odd * 0.3 * air) * from.basis
+		if air >= 1.0 and box.has_meta(KilnStuff.SHARD):
+			box.mesh = box.get_meta(KilnStuff.SHARD)
+			box.remove_meta(KilnStuff.SHARD)
+		box.global_transform = Transform3D(turned.scaled(Vector3.ONE * (SHARD_SCALE if air >= 1.0 else 1.0)), at)
 
 
 func _run(play: Callable, seconds: float) -> void:
