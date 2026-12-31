@@ -9,6 +9,7 @@ extends SceneTree
 # Before all that, balls roll over the lid he waits under, and nobody is hit.
 # `-- hz=60` runs another clock. `-- lid`, `-- skip0`, `-- skip1`, `-- fast`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry`, `-- blows` or `-- fight` runs one part.
 
+const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const T := preload("res://tests/support/t.gd")
 const Shares := preload("res://tests/support/shares.gd")
 const Game := preload("res://src/game.gd")
@@ -945,7 +946,7 @@ func _ore_damage() -> void:
 	var fast := Vector3.BACK * 24.0
 	var hits := _take_ore(fast)
 	t.check("a marked ore strike hurts at speed even with a larger hull",
-		hits == 1 and is_equal_approx(before - state.hp, 28.0), "lost %.2f, hits %d" % [before - state.hp, hits])
+		hits == 1 and is_equal_approx(before - state.hp, 28.0 * ChallengeDials.blow_size()), "lost %.2f, hits %d" % [before - state.hp, hits])
 	state.advance(0.79)
 	before = state.hp
 	hits = _take_ore(Vector3.ZERO)
@@ -956,7 +957,7 @@ func _ore_damage() -> void:
 	before = state.hp
 	hits = _take_ore(Vector3.ZERO)
 	t.check("when the gap ends armour takes half the marked ore hit",
-		hits == 1 and is_equal_approx(before - state.hp, 14.0), "lost %.2f, hits %d" % [before - state.hp, hits])
+		hits == 1 and is_equal_approx(before - state.hp, 14.0 * ChallengeDials.blow_size()), "lost %.2f, hits %d" % [before - state.hp, hits])
 	state.armor_mode = armor
 	state.grant_start_mass(mass)
 

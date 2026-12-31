@@ -320,7 +320,10 @@ func _last_piece(hz: int, out_m: float) -> void:
 	var clock := [0.0]
 	var landed := []
 	var told := []
-	var on_slam := func(_at: Vector3, _strength: float, _flat: float): landed.append(clock[0])
+	# The ball stays under the falling ore for longer than a run survives it. This asks about the timbers, not about that.
+	var on_slam := func(_at: Vector3, _strength: float, _flat: float) -> void:
+		landed.append(clock[0])
+		game.run.hp = game.run.max_hp
 	var on_fact := func(kind: String, where: Vector3):
 		if kind in ["hoist_prop_crack", "hoist_prop_out"]:
 			told.append([clock[0], where.distance_to(rig.global_position) < 3.0])
