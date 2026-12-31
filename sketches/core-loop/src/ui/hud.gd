@@ -3247,7 +3247,7 @@ func _build_sandbox_pill() -> void:
 	_sandbox_pill.add_theme_stylebox_override("panel", box)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 14)
+	row.add_theme_constant_override("separation", UiTokens.GAP_M)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sandbox_pill.add_child(row)
 	_sandbox_badge = SandboxBadge.new()
