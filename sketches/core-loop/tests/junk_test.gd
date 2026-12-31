@@ -135,7 +135,19 @@ func _clamps(hz: int) -> void:
 	_roll(8.0)
 	await _wreck("chaser", "ram", 2)
 	t.eq("b %d a slow ball's wreck does not" % hz, _junk.count(), 1)
+	_junk.clear()
+	var gone: Node3D = _game.ctx.spawner.spawn_enemy("lobber", _game.player.ball_position() + Vector3(1.0, 0.0, 0.0))
+	gone.process_mode = Node.PROCESS_MODE_DISABLED
+	gone.hp = 1.0
+	_game.ctx.spawner.strike(gone, "slug", 30.0)
+	await _wait(0.3)
+	t.eq("b %d what a gun wrecked lies there for a slow ball" % hz, _junk.count(), 0)
 	_roll(FAST_MPS)
+	await _wait(0.1)
+	t.eq("b %d and a fast one takes it" % hz, _junk.count(), 1)
+	await _wreck("lobber", "slug", 1)
+	await _wait(5.2)
+	t.eq("b %d nothing lies there for ever" % hz, _junk.lying(), 0)
 	for i in 10:
 		await _wreck("chaser", "ram", i % 4)
 	t.eq("b %d no more than the ball can carry" % hz, _junk.count(), Junk.MAX_LOAD)

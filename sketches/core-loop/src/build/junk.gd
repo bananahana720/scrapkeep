@@ -6,6 +6,8 @@ extends Node3D
 # Last two: the ball wears the weapons of the last two machines it wrecked, and once it has two its next ram or stomp fires both, the
 # older one first. One alone waits for the second. The second goes off where the first one ended.
 # A ram that meets a machine in the later half of its wind-up fires the weapons and keeps them.
+# What anything else wrecks leaves its piece lying for a few seconds: the ball takes it by rolling through, at speed if
+# the rattle rule is on. So the guns make openings and the ball collects.
 # With both on the weapons are the newest two pieces, and the rest of the load makes them reach further.
 # Neither ever touches how the ball rolls or where the player looks.
 
@@ -32,6 +34,7 @@ const LIVE := 2
 # A machine that dies this long after the ball struck it still counts as the ball's.
 const FALL_S := 3.0
 const PAY := 4
+const LIES := {"most": 6, "s": 5.0, "take_m": 2.6, "high_m": 4.0}
 const SLOW_S := 1.5
 const SHED_S := 0.5
 # Below this share of health a pay-out also mends.
@@ -66,6 +69,7 @@ signal torn(count: int)
 signal shed(count: int)
 signal fired(weapon: String, met: int, order: int)
 signal kept(count: int)
+signal left_lying(weapon: String)
 
 static var rattle := false
 static var last_two := false
@@ -84,6 +88,8 @@ var _flying: Array[Dictionary] = []
 var _blows: Array[Dictionary] = []
 # Machines a pull has thrown: not solid for the ball from the throw until they are clear of it, so it never runs into them.
 var _thrown: Array[Dictionary] = []
+var _lying: Array[Dictionary] = []
+var _lying_views: Array[Node3D] = []
 var _shell: Node3D
 var _thrown_views: Array[Node3D] = []
 var _next_view := 0
@@ -140,6 +146,12 @@ func setup(game_ctx: Variant) -> void:
 		view.visible = false
 		add_child(view)
 		_thrown_views.append(view)
+	for i in LIES.most:
+		var view := _weapon_views()
+		view.top_level = true
+		view.visible = false
+		add_child(view)
+		_lying_views.append(view)
 	ctx.events.enemy_struck.connect(_on_struck)
 	ctx.events.enemy_killed.connect(_on_killed)
 	ctx.events.player_blow.connect(_on_blow)
@@ -150,6 +162,10 @@ func setup(game_ctx: Variant) -> void:
 
 func count() -> int:
 	return _load.size()
+
+
+func lying() -> int:
+	return _lying.size()
 
 
 # The weapons the next ram fires, oldest first.
@@ -166,6 +182,8 @@ func clear() -> void:
 	_volley.clear()
 	_blows.clear()
 	_struck.clear()
+	for piece in _lying.duplicate():
+		_pick_up(piece)
 	_slow = 0.0
 	_pay_due = false
 	_show()
@@ -201,15 +219,48 @@ func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
 		_fire(enemy)
 
 
-func _on_killed(kind: String, _at: Vector3, _value: int) -> void:
+func _on_killed(kind: String, at: Vector3, _value: int) -> void:
 	if not any_on():
 		return
 	var id := int(ctx.run.kill_tags.get("id", 0))
 	var struck: Dictionary = _struck.get(id, {})
 	_struck.erase(id)
 	var weapon := weapon_of(kind)
-	if weapon == "" or struck.is_empty() or _clock - float(struck.at) > FALL_S or (rattle and not struck.fast):
+	if weapon == "":
 		return
+	if struck.is_empty() or _clock - float(struck.at) > FALL_S or (rattle and not struck.fast):
+		_leave(weapon, at)
+	else:
+		_take(weapon)
+
+
+func _leave(weapon: String, at: Vector3) -> void:
+	if _lying.size() >= LIES.most:
+		_pick_up(_lying[0])
+	var view: Node3D = _lying_views.filter(func(v): return not v.visible)[0]
+	view.global_transform = Transform3D(Basis.from_euler(Vector3(TILT.x, 0.0, 0.0)).scaled(Vector3.ONE * 1.4), at + Vector3.UP * 0.9)
+	view.visible = true
+	_wear(view, weapon)
+	_lying.append({"weapon": weapon, "at": at, "until": _clock + LIES.s, "view": view})
+	left_lying.emit(weapon)
+
+
+func _pick_up(piece: Dictionary) -> void:
+	piece.view.visible = false
+	_lying.erase(piece)
+
+
+func _look_down() -> void:
+	var ball: Vector3 = ctx.player.ball_position()
+	for piece in _lying.duplicate():
+		if _clock >= piece.until:
+			_pick_up(piece)
+		elif (_fast() or not rattle) and _flat(piece.at - ball).length() < LIES.take_m and absf(piece.at.y - ball.y) < LIES.high_m:
+			_pick_up(piece)
+			_take(piece.weapon)
+
+
+func _take(weapon: String) -> void:
 	_load.append({"weapon": weapon, "live": last_two})
 	if last_two:
 		var over := live().size() - LIVE
@@ -289,9 +340,11 @@ func _physics_process(delta: float) -> void:
 	if not _thrown.is_empty():
 		_let_go()
 	if not any_on():
-		if not (_load.is_empty() and _volley.is_empty() and _blows.is_empty()):
+		if not (_load.is_empty() and _volley.is_empty() and _blows.is_empty() and _lying.is_empty()):
 			clear()
 		return
+	if not _lying.is_empty():
+		_look_down()
 	if _pay_due:
 		_pay()
 	if not _volley.is_empty():
