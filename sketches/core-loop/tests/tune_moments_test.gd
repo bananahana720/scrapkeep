@@ -205,7 +205,8 @@ func _heard_takes() -> void:
 		listener.hear(pack, Audio.TuneEar.HOLD)
 		_t.eq("%s unlocks once" % id, found.count(id), 1)
 		rule.tune = original
-	_t.eq("only the parent record goes on the shelf", records, ["boss-waking"])
+	_t.eq("each fight pack puts the records of its moment on the shelf, and never one of its own name", records,
+		["boss-waking", "waking-final", "euro-waking-final", "mind-final", "euro-mind-final", "euro-champion"])
 	listener.free()
 
 

@@ -18,6 +18,16 @@
         84,
         0
       ]
+    },
+    {
+      "mount": "recipe",
+      "set": "rising_air",
+      "contraption": "dust_devil_floor",
+      "local": [
+        0,
+        6,
+        0
+      ]
     }
   ]
 }

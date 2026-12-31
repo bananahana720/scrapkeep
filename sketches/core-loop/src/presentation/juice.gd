@@ -215,6 +215,10 @@ func setup(ctx_ref) -> void:
 	events.enemy_killed.connect(_on_killed)
 	events.scrap_collected.connect(_on_scrap)
 	events.player_blow.connect(_on_player_hit)
+	@warning_ignore("unsafe_method_access")
+	events.blow_glanced.connect(_on_blow_glanced)
+	@warning_ignore("unsafe_method_access")
+	events.death_averted.connect(_on_death_averted)
 	events.shot_fired.connect(_on_shot)
 	events.stage_entered.connect(func(_stage: int, _retry: bool): _reset())
 	for signal_name in ["stage_content_cleared", "boss_arena_entered"]:
@@ -1143,6 +1147,22 @@ func _on_near_miss(_kind: String, at: Vector3) -> void:
 		vfx.glyph("near_miss", at, 1.0, 4.0, 0.3, Vector3.UP, "ring", Color(0, 0, 0, 0), "P2")
 
 
+func _on_blow_glanced(from: Vector3) -> void:
+	if vfx != null and from.is_finite():
+		@warning_ignore("unsafe_method_access")
+		vfx.hit_slide(from - player.shown_position())
+
+
+func _on_death_averted(_hp: float) -> void:
+	squash(0.32, Vector3.UP)
+	if vfx == null:
+		return
+	@warning_ignore("unsafe_method_access")
+	vfx.ball_glyph("death_averted", Vector3.UP * 1.9, 0.8, 1.8, 0.7)
+	@warning_ignore("unsafe_method_access")
+	vfx.ball_glyph("death_averted", Vector3.ZERO, 1.0, 7.0, 0.45, Vector3.UP, "ring")
+
+
 # Draws only what the accepted blow says: its side and whether it was marked.
 func _on_player_hit(blow: Dictionary) -> void:
 	var row := EventKinds.juice("player_hit")
@@ -1151,7 +1171,7 @@ func _on_player_hit(blow: Dictionary) -> void:
 	var big: bool = blow["marked"]
 	_log_push(hook_log, ["hit_scrape", "player_hit"])
 	squash(float(row["squash"]), Vector3.ZERO)
-	rumble("player_hit", clampf(0.5 + amount / 30.0, 0.5, 1.0))
+	rumble("player_hit", clampf(0.5 + amount / (30.0 * ChallengeDials.blow_size()), 0.5, 1.0))
 	var team := DamageNumbers.team_of_source(source)
 	if number_sink.is_valid():
 		number_sink.call("player", amount, player.shown_position() + Vector3.UP * 1.4, "kinetic", team, false)
