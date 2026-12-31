@@ -54,6 +54,14 @@ const PARTS := {
 		[Vector3(0, 1.0, 3.7), Vector3(0.8, 0.7, 1.3), "strike"],
 		[Vector3(0, 1.0, 4.98), Vector3(0.36, 0.4, 1.26), "strike"],
 	],
+	# The hull on its wheels, the pan at the nose, and the tail while it is down.
+	"tail_loader": [
+		[Vector3(0, 0.74, -0.1), Vector3(2.1, 0.84, 2.5)],
+		[Vector3(0, 0.62, -1.8), Vector3(2.2, 0.6, 1.1)],
+		[Vector3(0, 1.36, 1.95), Vector3(1.0, 0.5, 1.5), "rest"],
+		[Vector3(0, 1.78, 3.2), Vector3(1.1, 0.6, 1.2), "rest"],
+		[Vector3(0, 1.3, 2.35), Vector3(1.05, 0.5, 2.4), "strike spent"],
+	],
 	# Two lamps that hang low at rest, and the three feet of its stand, which turns for a blow. After it the stand hangs
 	# over, with a lamp low on one side.
 	"lamp_swarm": [
@@ -88,6 +96,10 @@ const PARTS := {
 	],
 	"ballast_heavy": [[Vector3(0, 0.84, 0.115), Vector3(3.22, 1.28, 2.62)]],
 	"gap_net": [[Vector3(-0.20, 1.13, 0.24), Vector3(3.0, 1.29, 1.68)]],
+	# The frame on its castors with the bell in it. The bell mouth up stands over a ball.
+	"toller": [[Vector3(0, 0.95, 0), Vector3(2.9, 1.3, 2.7)]],
+	# The car. The pot hangs inside its towers.
+	"pourer": [[Vector3(0, 0.95, -0.15), Vector3(2.6, 1.1, 3.1)]],
 	"splitter": [[Vector3(0, 1.17, -1.2), Vector3(0.91, 0.91, 0.55)]],
 	"splitter_pod": [[Vector3(0, 0.98, 0.07), Vector2(1.02, 0.89)]],
 	"rogue_crane": [[Vector3(0, 0.35, 0), Vector3(3.8, 0.57, 3.8)]],

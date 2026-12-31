@@ -126,6 +126,7 @@ const WORLD_KITS := {
 		preload("res://src/combat/burrower.gd"), preload("res://src/combat/drill_crew.gd"),
 		preload("res://src/combat/lamp_swarm.gd"), preload("res://src/combat/pit_jaw.gd"),
 		preload("res://src/combat/prop_crew.gd"), preload("res://src/combat/swarm_remnant.gd"),
+		preload("res://src/combat/tail_loader.gd"),
 		preload("res://src/combat/foreman.gd"), preload("res://src/combat/plated_brute.gd"),
 		preload("res://src/combat/catch_trap.gd"), preload("res://src/combat/dispatcher.gd"),
 		preload("res://src/combat/lobber.gd"), preload("res://src/combat/deflector.gd"),
@@ -135,6 +136,7 @@ const WORLD_KITS := {
 	],
 	3: [
 		preload("res://src/combat/kite_drone.gd"), preload("res://src/combat/gap_net.gd"),
+		preload("res://src/combat/toller.gd"),
 		preload("res://src/combat/gyro_jammer.gd"), preload("res://src/combat/deflector.gd"),
 		preload("res://src/combat/line_cutter.gd"), preload("res://src/combat/anchor_crew.gd"),
 		preload("res://src/combat/ballast_heavy.gd"), preload("res://src/combat/plated_brute.gd"),

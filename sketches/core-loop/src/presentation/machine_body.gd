@@ -2,6 +2,7 @@ extends Node3D
 # A crew machine: one skinned mesh with a bone for each rigid part, posed from what its enemy is
 # doing. Built by tools/blender/machines. The enemy decides, this only shows it.
 
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -12,7 +13,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew"]
+const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "tail_loader", "toller", "pourer"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
@@ -41,6 +42,7 @@ const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
 const WAITS := {
 	"lobber": {"puffs": true, "parts": {"LobberArm": [Vector3.BACK, 4.5, 4.4], "LobberBucket": [Vector3.BACK, -3.0, 4.4]}},
 	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 9.0, 6.2], "DispatcherMouth": [Vector3.BACK, 4.0, 3.1]}},
+	"tail_loader": {"puffs": true, "parts": {"ClawL": [Vector3.UP, 16.0, 2.6], "ClawR": [Vector3.UP, -16.0, 2.6], "Spout": [Vector3.RIGHT, 5.0, 3.9]}},
 	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 2.5, 5.2]}},
 }
 # It has stood at rest this long before that begins, then it grows to its full size in this time, and is gone in that.
@@ -622,6 +624,16 @@ func load_spot() -> Transform3D:
 func throw_at(share: float, clear_after := 0.0) -> void:
 	_throws_at = share
 	_arm_falls_at = share + clear_after
+
+
+# Splinters, dust or sparks at a place in the world.
+func burst(id: String, at: Vector3, count := -1) -> void:
+	FxLibrary.burst(enemy.world_root, id, at, count)
+
+
+# A part whose turn about its axle the enemy itself works out: a bell, a boom that swings free.
+func turn_part(part_name: String, angle: float) -> void:
+	_wheels[_row.names.find(part_name)] = angle
 
 
 # How much of what it throws is lying ready, 0 to 1.

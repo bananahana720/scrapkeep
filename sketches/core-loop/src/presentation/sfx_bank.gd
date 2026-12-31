@@ -61,7 +61,7 @@ const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
 	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
-	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "lob_draw", "leave_spot",
+	"warn_burrow", "warn_bore", "warn_belt", "warn_stay", "warn_pour", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "lob_draw", "leave_spot",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
 	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject",
@@ -77,7 +77,7 @@ const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_r
 	"swarm_scatter", "mind_sable", "mind_rivet", "mind_kest", "mind_tarn", "mind_tally", "mind_cannon", "mind_patch", "hold_pit", "hold_bola", "hold_tether", "hold_net",
 	"hold_riser", "callout_chime", "shop_bell", "rarity_tick", "rarity_bell", "rung_coil", "reveal_clank", "ceremony_build",
 	"ceremony_resolve", "line_bite", "smash_crack", "achievement_chime", "rescue_fanfare",
-	"bet_clunk", "bet_crack", "bet_refusal", "sunken_bell", "ally_hum_sable", "ally_hum_rivet", "ally_hum_kest",
+	"bet_clunk", "bet_crack", "bet_refusal", "sunken_bell", "bell_toll", "ally_hum_sable", "ally_hum_rivet", "ally_hum_kest",
 	"ally_wake", "fight_arm_stamp", "near_miss_whip_sable", "near_miss_whip_rivet", "near_miss_whip_kest", "near_miss_whip_patch",
 	"drop_landing", "return_launch_arpeggio", "crater_hold", "shell_spring",
 	"core_slam", "ultimate_land", "kest_demo_knock", "rivet_skid_plate",
@@ -124,7 +124,7 @@ const TRIM_DB := {
 	"vault_rise": -6.0, "vault_drop": -2.0, "synergy_hit": -10.0,
 	"slow_dip": -9.0, "slow_rise": -9.0,
 	"threat_tick": -9.2, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -8.2, "threat_tear": -8.5, "stop_rev": -3.1,
-	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_lure": -7.0,
+	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_belt": -8.5, "warn_stay": -8.0, "warn_pour": -8.0, "bell_toll": -6.0, "warn_lure": -7.0,
 	"warn_cut": -13.5, "warn_winch": -10.9, "warn_dive": -7.2,
 	"warn_tether": -6.6, "warn_flap": -10.0, "warn_reel": -6.0,
 	"flank_call": -6.0, "boil_rumble": -10.4,
@@ -1386,6 +1386,14 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _warn_burrow()
 		"warn_bore":
 			return _warn_bore()
+		"warn_belt":
+			return _warn_belt()
+		"warn_stay":
+			return _warn_stay()
+		"warn_pour":
+			return _warn_pour()
+		"bell_toll":
+			return _bell_toll()
 		"warn_lure":
 			return _warn_lure()
 		"warn_cut":
@@ -2467,6 +2475,44 @@ static func _warn_bore() -> PackedFloat32Array:
 	parts.append([_fm(0.26, _hz(56), 1.41, 3.0, 7.0), Synth.seconds(0.28), 0.35])
 	parts.append([_noise(0.26, 1800.0, 3200.0, 5.0, 0.01), Synth.seconds(0.28), 0.9])
 	return _mix(parts, true)
+
+
+# A chain over a sprocket, faster and higher with each cleat, and the rocks that ride on it.
+static func _warn_belt() -> PackedFloat32Array:
+	var parts := [[_noise(0.5, 420.0, 900.0, 2.0, 0.1), 0, 0.5]]
+	var at := 0.0
+	for i in 6:
+		parts.append([_bite(1500.0 + 260.0 * i, 900.0, 0.05), Synth.seconds(at), 0.75 + 0.05 * i])
+		parts.append([_fm(0.07, _hz(48 + 2 * i), 2.76, 2.2, 32.0), Synth.seconds(at), 0.35])
+		at += 0.115 - 0.009 * i
+	return _mix(parts, true)
+
+
+# Wood that splits, then the headstock groaning as the bell goes over.
+static func _warn_stay() -> PackedFloat32Array:
+	return _mix([[_bite(2100.0, 1500.0, 0.05), 0, 1.3], [_noise(0.05, 4200.0, 1600.0, 60.0), 0, 0.9],
+		[_bite(1500.0, 1100.0, 0.05), Synth.seconds(0.07), 0.8],
+		[_tone(0.44, _hz(62), _hz(50), "saw_dark", 2.5), Synth.seconds(0.1), 0.55],
+		[_noise(0.4, 900.0, 1500.0, 2.0, 0.15), Synth.seconds(0.1), 0.45]], true)
+
+
+# A winch pawl over its teeth, slower and lower as the pot gets heavy, and a hiss that opens up at the lip.
+static func _warn_pour() -> PackedFloat32Array:
+	var parts := [[_noise(0.56, 1200.0, 5200.0, 0.6, 0.35), 0, 0.7], [_tone(0.5, _hz(43), _hz(38), "saw_dark", 2.0), 0, 0.5]]
+	var at := 0.0
+	for i in 5:
+		parts.append([_bite(1500.0 - 160.0 * i, 800.0, 0.05), Synth.seconds(at), 0.9])
+		at += 0.07 + 0.014 * i
+	return _mix(parts, true)
+
+
+# The five tones a tower bell is tuned to, the clapper on top, and the low one that hums on longest.
+static func _bell_toll() -> PackedFloat32Array:
+	var f := _hz(57)
+	return _mix([[_noise(0.03, 5200.0, 2600.0, 90.0), 0, 0.5],
+		[_tone(2.4, f * 0.5, f * 0.5, "sine", 1.4), 0, 0.5], [_tone(1.8, f, f, "sine", 2.4), 0, 0.6],
+		[_tone(1.6, f * 1.189, f * 1.189, "sine", 2.6), 0, 0.55], [_tone(1.0, f * 1.498, f * 1.498, "sine", 4.5), 0, 0.3],
+		[_tone(1.2, f * 2.0, f * 2.0, "sine", 4.0), 0, 0.5], [_tone(0.5, f * 3.01, f * 3.01, "sine", 9.0), 0, 0.25]])
 
 
 static func _breach_crack() -> PackedFloat32Array:

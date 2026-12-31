@@ -2,7 +2,7 @@ extends RefCounted
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const DIG_KINDS := ["burrower", "drill_crew", "lamp_swarm", "prop_crew", "pit_jaw"]
+const DIG_KINDS := ["burrower", "drill_crew", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader"]
 const DRAIN_BUDGET_USEC := 8000
 
 const FITTINGS := {
@@ -31,6 +31,10 @@ const ROWS := {
 		"breaks": ["ram"], "tag": "", "tests": "contact", "script": "res://src/combat/prop_crew.gd", "world": 2,
 		"secondary": "jack_hammer", "secondary_counter": "wall_ram_2x_collapse",
 		"line": "Shores a cracked roof over its pack; ram the prop from the wall side and the roof comes down on them, and on you if you are on the floor."},
+	"tail_loader": {"faction": "fleet", "role": "punisher", "mechanic": "belt_throw", "telegraph": Threat.Type.INSTANT, "holds": false,
+		"breaks": ["ram"], "tag": "", "tests": "steer", "script": "res://src/combat/tail_loader.gd", "world": 2,
+		"job": "Was a belt loader that cleared the rock after a blast.",
+		"line": "Turns its back on you, runs rock up its tail and throws it off behind. Get round to its open nose and ram the belt to a stop, or let it bury its own crew."},
 	"pit_jaw": {"stays": true, "faction": "fleet", "role": "controller", "mechanic": "floor_jaw", "telegraph": Threat.Type.INSTANT, "holds": false,
 		"breaks": ["speed", "smash"], "tag": "", "hold": "", "tests": "steer", "script": "res://src/combat/pit_jaw.gd", "world": 2,
 		"secondary": "spring_spit", "secondary_counter": "slam_clenched_cannon",

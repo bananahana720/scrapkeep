@@ -113,6 +113,12 @@ const ROWS := {
 		"recovery_before": 0.0, "reason": "A net that charges for 1.0 s and holds 3.5 s, then hangs slack for 2.0 s: cross in the slack or faster than it holds."},
 	"E40": {"kind": "boom_tender", "pre_shoot": 1.1, "cooldown": 3.25, "radius": 1.5, "length": 8.4, "marker": "line", "band": "ray",
 		"recovery_before": 0.0, "reason": "The lamps light out along the boom for 1.1 s, then it comes down along the lane and sticks: roll on, or roll back through it and pop the floats."},
+	"E41": {"kind": "tail_loader", "pre_shoot": 1.25, "cooldown": 2.2, "radius": 11.0, "length": 0.0, "marker": "circle", "band": "area_burst",
+		"recovery_before": 0.0, "reason": "The rock runs up the tail for 0.9 s and flies for 0.35 s: long enough to leave the fan sideways, or to get round to the nose and stop the belt."},
+	"E42": {"kind": "toller", "pre_shoot": 1.0, "cooldown": 1.6, "radius": 20.0, "length": 0.0, "marker": "circle", "band": "area_burst",
+		"recovery_before": 0.0, "reason": "A low wave: the bell is at the bottom 1.0 s after its stay cracks, and the front then runs out at 17 m/s. A jump clears it."},
+	"E43": {"kind": "pourer", "pre_shoot": 1.2, "cooldown": 3.4, "radius": 1.5, "length": 11.0, "marker": "line", "band": "area_burst",
+		"recovery_before": 0.0, "reason": "The lip glows as the pot tips: 1.2 s to leave a strip three metres wide. It lies for 4 s and cools from its edges."},
 }
 
 const ACTIVE_SECONDS := {
@@ -146,6 +152,9 @@ const ACTIVE_SECONDS := {
 	"E32": 0.2,
 	"E33": 3.5,
 	"E40": 0.35,
+	"E41": 0.15,
+	"E42": 1.38,
+	"E43": 0.8,
 }
 
 const SPECIAL_WINDOWS := {

@@ -113,6 +113,8 @@ const PACKS_DIG_BASE := [
 	{"id": "dig_shift", "kinds": ["prop_crew", "drill_crew", "drill_crew", "burrower"]},
 	{"id": "dig_jaws", "kinds": ["pit_jaw", "pit_jaw", "burrower"]},
 	{"id": "dig_rig", "kinds": ["drill_crew", "lamp_swarm", "burrower"]},
+	{"id": "dig_belt", "kinds": ["tail_loader", "burrower", "burrower"]},
+	{"id": "dig_muck", "kinds": ["drill_crew", "tail_loader", "lamp_swarm"]},
 	{"id": "dig_dispatch", "kinds": ["lamp_swarm", "lamp_swarm", "burrower"]},
 ]
 const PACKS_DEEP_BASE := [
@@ -122,6 +124,8 @@ const PACKS_DEEP_BASE := [
 	{"id": "deep_shift", "kinds": ["prop_crew", "drill_crew", "drill_crew", "burrower"]},
 	{"id": "deep_jaws", "kinds": ["pit_jaw", "pit_jaw", "drill_crew", "burrower"]},
 	{"id": "deep_guard", "kinds": ["pit_jaw", "lamp_swarm", "burrower"]},
+	{"id": "deep_belt", "kinds": ["tail_loader", "tail_loader", "burrower"]},
+	{"id": "deep_muck", "kinds": ["prop_crew", "tail_loader", "drill_crew"]},
 	{"id": "deep_haul", "kinds": ["prop_crew", "lamp_swarm", "lamp_swarm"]},
 ]
 const PACKS_DRAFT_BASE := [
@@ -135,6 +139,8 @@ const PACKS_DRAFT_BASE := [
 const PACKS_CROWN_BASE := [
 	{"id": "crown_cut", "kinds": ["line_cutter", "kite_drone", "gap_net"]},
 	{"id": "crown_anchor", "kinds": ["ballast_heavy", "ballast_heavy", "line_cutter"]},
+	{"id": "crown_toll", "kinds": ["toller", "line_cutter", "line_cutter"]},
+	{"id": "crown_peal", "kinds": ["toller", "toller", "kite_drone"]},
 	{"id": "crown_kites", "kinds": ["kite_drone", "kite_drone", "gap_net", "ballast_heavy"]},
 	{"id": "crown_guard", "kinds": ["anchor_crew", "kite_drone", "kite_drone"]},
 	{"id": "crown_trap", "kinds": ["ballast_heavy", "gap_net", "kite_drone"]},

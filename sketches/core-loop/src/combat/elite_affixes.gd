@@ -39,6 +39,9 @@ const MACHINE_MOUNT_Y := {
 	"boom_tender": 1.55,
 	# World 2
 	"drill_crew": 0.50,
+	"tail_loader": 0.62,
+	"toller": 2.9,
+	"pourer": 1.9,
 	"burrower": 2.05,
 	"prop_crew": 3.40,
 	"lamp_swarm": 2.35,

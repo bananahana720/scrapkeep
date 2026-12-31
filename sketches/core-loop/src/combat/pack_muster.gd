@@ -21,7 +21,7 @@ const CHASSIS_JOB := {"crawler": "runner", "burrower": "runner", "hover": "throw
 	"emplacement": "trapper", "heavy": "heavy", "cache": "heavy"}
 # First in this list leads: the tallest shape in the pack, so size and shape agree.
 const LEADS := ["foreman", "dispatcher", "reactor_relic", "mind_hand", "ballast_heavy", "plated_brute", "prop_crew",
-	"drill_crew", "boom_tender", "gap_net", "hooker", "lobber", "anchor_crew", "lamp_swarm", "mag_trapper",
+	"drill_crew", "tail_loader", "toller", "pourer", "boom_tender", "gap_net", "hooker", "lobber", "anchor_crew", "lamp_swarm", "mag_trapper",
 	"ramp_flipper", "pit_jaw", "kite_drone", "line_cutter", "winch_drone", "chaser", "burrower"]
 
 
