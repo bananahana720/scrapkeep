@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60
 extends SceneTree
+# slow: the whole first park has to load, which alone takes most of a minute on a small machine
 # guards: src/ui/edge_markers.gd _hang_under_ball
 
 # In the first park the player rolls and turns until the goal is behind them and on past it. Its lantern is at the lower edge of

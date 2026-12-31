@@ -15,9 +15,11 @@ const T := preload("res://tests/support/t.gd")
 
 # World 1 items and progression (Codex world 1 review on main d561e6eb, 24 Oct; design #2, #3,
 # #5, #6 and feel #2). On the park table, the one a launched game and --profile=sitting play:
-# 1. Every alpha part drops, and every maker set completes for every pilot from what the
+# 1. Every part of the park list drops, and every maker set completes for every pilot from what the
 #    table's sources offer (it was an eighteen-part list: 27 parts never dropped, three sets
 #    could not complete).
+#    Every evolution can be reached: four were not, because their parts were on the old maps' list only.
+# PLANT --plant-forgotten -> [every evolution can be reached in the parks]
 # 2. Spare Frame, the earned save, has a source: the relic tier, for every pilot.
 # 3. Actives are on by default, and a run opens racked.
 # 4. Punch Rivet panels add their flat damage to a weapon hit and a ball contact, not to procs.
@@ -36,6 +38,7 @@ var _ticks := 0
 func _initialize() -> void:
 	_check_parts()
 	_check_offer_pools()
+	_check_evolutions()
 	_check_spare_frame()
 	_game = Game.new()
 	_game.test_mode = true
@@ -43,9 +46,8 @@ func _initialize() -> void:
 
 
 func _check_parts() -> void:
-	var missing: Array = AlphaDefs.PARTS.filter(func(id): return not ParkDefs.part_in_play(id))
-	_t.check("the park table offers every alpha part", missing.is_empty() and ParkDefs.PARTS.size() == 71,
-		"%d parts, missing %s" % [ParkDefs.PARTS.size(), missing])
+	var offered_parts: Array = (AlphaDefs.PARTS + AlphaDefs.EXPANSION_PARTS).filter(ParkDefs.part_in_play)
+	_t.check("the park table offers 71 parts, no more", offered_parts.size() == 71, "%d parts" % offered_parts.size())
 	var before = Synergies.table
 	Synergies.table = ParkDefs
 	var short: Array = []
@@ -57,6 +59,24 @@ func _check_parts() -> void:
 				short.append("%s for %s (%s)" % [maker, def.id, offered])
 	Synergies.table = before
 	_t.check("every maker set completes for every pilot from park offers", short.is_empty(), "short: %s" % [short])
+
+
+func _check_evolutions() -> void:
+	var before: Variant = Synergies.table
+	Synergies.table = ParkDefs
+	var found := {}
+	for def: ClassDef in ClassDef.all():
+		for id: String in Parts.offer_pool(def.id, ItemGen.RARITIES):
+			found[id] = true
+	Synergies.table = before
+	if T.plant_active("--plant-forgotten"):
+		var _gone := found.erase("prism_splitter")
+	var dead: Array = []
+	for into: String in Synergies.all_evolutions_w52():
+		var needs: Array = Synergies.all_evolutions_w52()[into]
+		if not needs.all(func(id: String) -> bool: return found.has(id)):
+			dead.append("%s needs %s" % [into, needs])
+	var _reached := _t.check("every evolution can be reached in the parks", dead.is_empty(), "%s" % [dead])
 
 
 func _check_offer_pools() -> void:
@@ -82,8 +102,10 @@ func _check_offer_pools() -> void:
 		for id in table.PARTS:
 			allowed[id] = true
 		if table == ParkDefs:
-			for id in ParkDefs.EARNED_PARTS:
+			for id: String in ParkDefs.EARNED_PARTS + ParkDefs.LATER_PARTS:
 				allowed[id] = true
+			for id: String in ParkDefs.LEFT_OUT:
+				var _out := allowed.erase(id)
 		else:
 			for id in AlphaDefs.EXPANSION_PARTS:
 				allowed[id] = true

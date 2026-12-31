@@ -4,11 +4,16 @@ extends RefCounted
 # While the first piece stands no rock lands on a ramp: a player who is still finding out what the skip is for is not
 # thrown off the way to it.
 # While the Warden is open the rocks land beside the ball's way to it, never on it.
+# From the second piece on the roof calls a phrase, the same one every time for the pieces that are left: where the ball
+# is going and one side of it, then the other side, then both sides at once (hold the line). The second call is always
+# a load that hangs on its rope for a moment, beside the way to the Warden: shoot it there and the rest stays up.
+# When he shuts again the roof comes down round him. The way straight on is free, staying is not.
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
+const HungLoad := preload("res://src/combat/hung_load.gd")
 
 const WARN := 1.0
 const LEAD := 1.2
@@ -22,19 +27,43 @@ const SHOVE := 4.0
 const SITS := 0.9
 const REST := 2.5
 const RETRY := 0.1
-const GAP := {Hoist.Phase.SKIP: 6.0, Hoist.Phase.SWARM: 5.0, Hoist.Phase.PROP: 2.75}
+# The quiet between two phrases, and how much longer it is once the hanging load is shot.
+const GAP := {Hoist.Phase.SKIP: 6.0, Hoist.Phase.SWARM: 4.4, Hoist.Phase.PROP: 2.8}
+const EARNED := 3.0
+# Calls: seconds to the next one, then what falls.
+const AHEAD := 1
+const LEFT := 2
+const RIGHT := 4
+const HUNG := 8
+const TWO_WAY := [[0.9, AHEAD | LEFT], [1.4, HUNG], [0.0, AHEAD | RIGHT]]
+const HOLD_LINE := [[0.9, AHEAD | LEFT], [1.4, HUNG], [1.2, LEFT | RIGHT], [0.0, AHEAD]]
+const LAST := [[0.8, AHEAD | LEFT], [1.3, HUNG], [0.8, LEFT | RIGHT], [0.8, AHEAD | RIGHT], [0.0, AHEAD]]
+# A load whose edge comes this near to where the ball will be is one to warn of.
+const COMES_NEAR := 3.0
+# The loads round a Warden that has shut: one behind the ball that reaches over the middle, and one on each side.
+const BEHIND := 3.0
+const ROUND_HIM := 7.5
 const FACT := "hoist_ore"
 const CREAK := "hoist_creak"
+const TWANG := "hoist_ore_hung"
 
 var falls: Array = []
 var landed := 0
 var hits := 0
+var shot_down := 0
 
 var _rig
 var _warden
 var _wait := 4.0
 var _side := 1.0
 var _taught := false
+var _call := 0
+# How many pieces the Warden has left. The fight says so.
+var pieces := 4
+var _was_open := false
+var _opened_late := false
+# He earned the quiet that runs now with a shot. A slam does not cut it short.
+var _earned := false
 var _warning := Look.ore_warning()
 
 
@@ -43,19 +72,23 @@ func _init(rig, warden) -> void:
 	_warden = warden
 
 
-# A slam brings the next fall early, once the ball has had time to leave the skip.
+# A slam brings the next phrase early, once the ball has had time to leave the skip. A phrase under way keeps its beat,
+# and so does the quiet that a shot has earned.
 func shake() -> void:
-	_wait = minf(_wait, WARN)
+	if _call == 0 and not _earned:
+		_wait = minf(_wait, WARN)
 
 
 func step(delta: float, active: bool, phase: int) -> void:
 	for fall: Dictionary in falls.duplicate():
 		_step_fall(fall, delta)
 	if not active or not GAP.has(phase):
+		_call = 0
+		_was_open = _open()
 		return
+	_read_guard(phase)
 	_wait -= delta
 	if _wait <= 0.0:
-		_wait = GAP[phase]
 		_loose(phase)
 
 
@@ -63,35 +96,188 @@ func clear() -> void:
 	for fall: Dictionary in falls:
 		_drop_nodes(fall)
 	falls.clear()
+	_call = 0
+
+
+# The load that hangs within a player's reach, or an empty dictionary.
+func hanging() -> Dictionary:
+	for fall: Dictionary in falls:
+		if fall["hung"] and not fall["down"]:
+			return {"at": fall["rock"].global_position, "age": fall["age"]}
+	return {}
+
+
+# The next load that lands on the ball if it rolls on, or else the next one that comes near it, and how far its mark has
+# filled. Empty while none does.
+func coming_blow() -> Dictionary:
+	var next := {}
+	var soonest := INF
+	var next_hits := false
+	for fall: Dictionary in falls:
+		var warn: float = fall["warn"]
+		var age: float = fall["age"]
+		var left := warn - age
+		var at: Vector3 = fall["at"]
+		var miss := (_ball() + _run() * left - at).slide(Vector3.UP).length()
+		var on_it := miss < RADIUS
+		if fall["down"] or miss >= RADIUS + COMES_NEAR or (next_hits and not on_it):
+			continue
+		if left < soonest or (on_it and not next_hits):
+			soonest = left
+			next_hits = on_it
+			next = {"at": at, "share": clampf(age / warn, 0.0, 1.0)}
+	return next
+
+
+# Whether the roof is in the middle of a phrase or something of it is still on its way down.
+func calling() -> bool:
+	return _call > 0 or falls.any(func(fall: Dictionary) -> bool: return not fall["down"])
+
+
+# A player's shot from one point to another. One that passes the hanging load breaks it up there.
+func shot(weapon: String, from: Vector3, to: Vector3) -> void:
+	for fall: Dictionary in falls:
+		if not fall["hung"] or fall["down"]:
+			continue
+		var load_at: Vector3 = fall["rock"].global_position
+		if HungLoad.struck(load_at, from, to, weapon):
+			shot_down += 1
+			_break_up(fall)
+			_call = 0
+			_wait = GAP[Hoist.Phase.SWARM] + EARNED
+			_earned = true
+			return
+
+
+# Opening him stops the phrase and takes away what would still land on the way to him.
+func _read_guard(phase: int) -> void:
+	var open := _open()
+	if open and not _was_open:
+		_call = 0
+		_opened_late = phase != Hoist.Phase.SKIP
+		var ball := _ball()
+		for fall: Dictionary in falls:
+			var at: Vector3 = fall["at"]
+			var off := Geometry3D.get_closest_point_to_segment(at, ball, _warden.global_position) - at
+			if not fall["down"] and off.slide(Vector3.UP).length() < RADIUS + 1.0:
+				_break_up(fall)
+	elif _was_open and not open and _opened_late:
+		_come_down_round_him()
+		_call = 0
+		_wait = maxf(GAP[phase], LEAD + 1.0)
+		_earned = false
+	_was_open = open
+
+
+func _come_down_round_him() -> void:
+	var middle: Vector3 = _rig.global_position
+	var free: Array[Vector3] = []
+	for k in 3:
+		var at := middle - _heading().rotated(Vector3.UP, TAU * k / 3.0) * (ROUND_HIM if k > 0 else BEHIND)
+		if _unmarked(at):
+			free.append(at)
+	for at in free:
+		_mark(at, LEAD)
+	_creak(middle)
+
+
+func _open() -> bool:
+	return _warden.staggered()
+
+
+func _ball() -> Vector3:
+	return _warden.target.ball_position()
+
+
+func _run() -> Vector3:
+	return _warden.target.planar_velocity()
+
+
+func _heading() -> Vector3:
+	var run := _run()
+	return run.normalized() if run.length() > 0.01 else Vector3.FORWARD
+
+
+func _phrase(phase: int) -> Array:
+	if phase == Hoist.Phase.PROP:
+		return LAST
+	return TWO_WAY if pieces > 2 else HOLD_LINE
 
 
 func _loose(phase: int) -> void:
-	var target = _warden.target
-	var ball: Vector3 = target.ball_position()
-	var run: Vector3 = target.planar_velocity()
-	var ahead := run.normalized() if run.length() > 0.01 else Vector3.FORWARD
+	var ball := _ball()
+	var run := _run()
+	_wait = GAP[phase]
+	_earned = false
 	_side = -_side
-	var warn := WARN if phase == Hoist.Phase.SKIP else LEAD
-	if _warden.staggered():
+	if _open():
+		var warn := WARN if phase == Hoist.Phase.SKIP else LEAD
 		_beside_the_way(ball, run.length() * warn, phase, warn)
 		return
-	var aim := ball + run * warn
-	# The very first piece drops on the ball, to teach the shadow. Every one after it drops where the ball is going.
-	var first := _place(aim if _taught else ball, phase)
+	if phase == Hoist.Phase.SKIP:
+		_first_piece(ball, run)
+		return
+	var phrase := _phrase(phase)
+	var falling: int = phrase[_call][1]
+	var aim := ball + run * LEAD
+	if _call == 0 and not _unmarked(aim):
+		_wait = RETRY
+		return
+	if falling & AHEAD and _unmarked(aim):
+		_mark(aim, LEAD)
+	elif falling & HUNG:
+		for under in HungLoad.places(ball, _warden.global_position, RADIUS + 1.0, BESIDE):
+			if _unmarked(under):
+				_mark(under, HungLoad.WARN, true)
+				_twang(under)
+				break
+	var across := _heading().cross(Vector3.UP) * BESIDE
+	for side: Array in [[LEFT, -1.0], [RIGHT, 1.0]]:
+		var beside: Vector3 = aim + across * side[1]
+		if falling & side[0] and _unmarked(beside):
+			_mark(beside, LEAD)
+			# The side that closes is the side that creaks.
+			_creak(beside)
+	_taught = true
+	_call += 1
+	if _call < phrase.size():
+		_wait = phrase[_call - 1][0]
+	else:
+		_call = 0
+
+
+func _first_piece(ball: Vector3, run: Vector3) -> void:
+	var aim := ball + run * WARN
+	# The very first load drops on the ball, to teach the shadow. Every one after it drops where the ball is going.
+	var first := _place(aim if _taught else ball, Hoist.Phase.SKIP)
 	# One place, one red mark: a rock waits for the mark that is there to go.
 	if not _unmarked(first):
 		_wait = RETRY
 		return
-	_mark(first, warn)
+	_mark(first, WARN)
 	_taught = true
-	var across := ahead.cross(Vector3.UP) * BESIDE * _side
+	var across := _heading().cross(Vector3.UP) * BESIDE * _side
 	for spot: Vector3 in [aim + across, aim - across]:
-		var beside := _place(spot, phase)
+		var beside := _place(spot, Hoist.Phase.SKIP)
 		if _unmarked(beside):
-			_mark(beside, warn)
+			_mark(beside, WARN)
 			break
+	_creak(ball)
+
+
+func _creak(at: Vector3) -> void:
 	if _warden.fleet != null:
-		_warden.fleet.events().world_fact.emit(CREAK, ball)
+		_warden.fleet.events().world_fact.emit(CREAK, at)
+
+
+func _twang(at: Vector3) -> void:
+	if _warden.fleet != null:
+		_warden.fleet.events().world_fact.emit(TWANG, at)
+
+
+func _boom(at: Vector3) -> void:
+	if _warden.fleet != null:
+		_warden.fleet.events().world_fact.emit(FACT, at)
 
 
 # One rock on each side of the straight way from the ball to the open Warden, as far along as the ball will be by then.
@@ -104,8 +290,7 @@ func _beside_the_way(ball: Vector3, along: float, phase: int, warn: float) -> vo
 		var beside := _place(spot, phase)
 		if _unmarked(beside):
 			_mark(beside, warn)
-	if _warden.fleet != null:
-		_warden.fleet.events().world_fact.emit(CREAK, ball)
+	_creak(ball)
 
 
 func _place(at: Vector3, phase: int) -> Vector3:
@@ -119,7 +304,7 @@ func _unmarked(at: Vector3) -> bool:
 	return true
 
 
-func _mark(at: Vector3, warn: float) -> void:
+func _mark(at: Vector3, warn: float, hung := false) -> void:
 	var up: float = _rig.ground.height(at.x, at.z)
 	var ring: Node3D = Telegraph.secondary_ring(_rig.get_parent(), _rig.ground, Threat.Type.INSTANT, Vector3(at.x, up, at.z), RADIUS, warn)
 	ring.struck_by = _warden.kind
@@ -127,27 +312,48 @@ func _mark(at: Vector3, warn: float) -> void:
 	var cue := Look.view(_warning, null, Vector3.UP * 3.0)
 	cue.name = "OreWarning"
 	cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cue.visible = not hung
 	ring.add_child(cue)
-	var rock: Node3D = _rig.make_load()
+	var rock: Node3D = _rig.make_load(hung)
 	rock.global_position = Vector3(at.x, up + DROP, at.z)
-	falls.append({"at": Vector3(at.x, up, at.z), "age": 0.0, "warn": warn, "ring": ring, "cue": cue, "rock": rock, "down": false})
+	falls.append({"hung": hung, "at": Vector3(at.x, up, at.z), "age": 0.0, "warn": warn, "ring": ring, "cue": cue, "rock": rock, "down": false})
 
 
 func _step_fall(fall: Dictionary, delta: float) -> void:
 	fall["age"] += delta
 	var share := clampf(float(fall["age"]) / fall["warn"], 0.0, 1.0)
-	if is_instance_valid(fall["rock"]):
+	if fall["hung"]:
+		_swing(fall, share)
+	elif is_instance_valid(fall["rock"]):
 		fall["rock"].global_position.y = fall["at"].y + SITS + DROP * (1.0 - share * share)
 	if is_instance_valid(fall["ring"]):
 		fall["ring"].set_progress(share)
 		fall["cue"].position.y = lerpf(3.0, 1.0, share)
-		fall["cue"].visible = share < 0.85
+		fall["cue"].visible = share < 0.85 and not fall["hung"]
 	if not fall["down"] and share >= 1.0:
 		fall["down"] = true
 		_land(fall)
 	if fall["age"] >= fall["warn"] + REST:
 		_drop_nodes(fall)
 		falls.erase(fall)
+
+
+# The load swings on its rope, then tips over as it falls.
+func _swing(fall: Dictionary, share: float) -> void:
+	if fall["down"] or not is_instance_valid(fall["rock"]):
+		return
+	var rock: Node3D = fall["rock"]
+	var at: Vector3 = fall["at"]
+	HungLoad.pose(rock, at + Vector3.UP * SITS, share)
+	if share >= HungLoad.LETS_GO:
+		HungLoad.free_rope(rock)
+
+
+# Broken up in the air: it lands nowhere and its mark goes with it.
+func _break_up(fall: Dictionary) -> void:
+	fall["down"] = true
+	_burst(fall)
+	_boom(fall["rock"].global_position)
 
 
 # A boulder pushes along the ball's own line, never against it.
@@ -157,19 +363,25 @@ static func rock_push(dir: Vector3) -> Vector3:
 
 func _land(fall: Dictionary) -> void:
 	landed += 1
-	var target = _warden.target
-	if is_instance_valid(fall["ring"]):
-		if fall["ring"].contains(target.ball_position()):
-			var run: Vector3 = target.planar_velocity()
-			if _warden.deal_big_hit(rock_push(run.normalized())):
-				hits += 1
-		fall["ring"].queue_free()
+	var ring: Telegraph = fall["ring"]
+	if ring.contains(_ball()) and _warden.deal_big_hit(rock_push(_run().normalized())):
+		hits += 1
+	_burst(fall)
+	_boom(fall["at"])
+
+
+# The mark goes and the load breaks up where it is.
+func _burst(fall: Dictionary) -> void:
+	_drop(fall, "ring")
+	HungLoad.free_rope(fall["rock"])
 	_rig.shatter_rock(fall["rock"])
-	if _warden.fleet != null:
-		_warden.fleet.events().world_fact.emit(FACT, fall["at"])
 
 
 func _drop_nodes(fall: Dictionary) -> void:
-	for key in ["ring", "rock"]:
-		if is_instance_valid(fall[key]):
-			fall[key].queue_free()
+	_drop(fall, "ring")
+	_drop(fall, "rock")
+
+
+func _drop(fall: Dictionary, key: String) -> void:
+	if is_instance_valid(fall[key]):
+		fall[key].queue_free()

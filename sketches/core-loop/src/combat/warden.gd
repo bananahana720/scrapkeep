@@ -7,6 +7,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const WardenLook := preload("res://src/combat/warden_look.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
 const CoreDischarge := preload("res://src/combat/core_discharge.gd")
+const CoreLoadRing := preload("res://src/combat/core_load_ring.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Habits := preload("res://src/combat/habits.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
@@ -120,6 +122,7 @@ var _counter_instance := 0
 var _counter_phase := ""
 var _since_pulse := INF
 var _discharge: CoreDischarge
+var _load_ring: CoreLoadRing
 var _look: Node3D
 var _kit: Node3D
 var _guard_wait := 0.0
@@ -240,6 +243,15 @@ func figure() -> Array:
 
 func knock(_direction: Vector3, _force: float) -> void:
 	pass
+
+
+# The next marked blow of his ground that lands where the ball will be, for the mark at the edge of the picture.
+func coming_blow() -> Dictionary:
+	var driver: Object = mount_driver
+	if driver == null or not driver.has_method("coming_blow"):
+		return {}
+	var next: Dictionary = driver.call("coming_blow")
+	return next
 
 
 func seconds_since_pulse() -> float:
@@ -425,6 +437,7 @@ func _step_encounter(delta: float) -> void:
 	_discharge.step(delta, charge_fraction(), staggered() and not own_light, open_share())
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
+	_load_ring.show_load(_posture.stored if staggered() else 0.0, family_point_at())
 
 
 func _step_slag(delta: float) -> void:
@@ -1157,6 +1170,8 @@ func _build_body() -> void:
 		_discharge.rest_color = CoreDischarge.ZINC_REST
 		_discharge.mask_rest = CoreDischarge.ZINC_REST_SHARE
 	add_child(_discharge)
+	_load_ring = CoreLoadRing.new()
+	add_child(_load_ring)
 	fit_camera_shell()
 
 
@@ -1469,6 +1484,7 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 	var before := _posture_signature()
 	var was_staggered := _posture.staggered
 	var chunks_before: int = _posture.chunks
+	var was_loaded: bool = _posture.loaded()
 	_posture.apply(result, Engine.get_physics_frames())
 	if _posture.cracked and result.get("crack", false) and _is_mounted_flume():
 		_armed = float(result["dealt"])
@@ -1479,6 +1495,9 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 			fleet.discover("warden_shatter", global_position)
 	if _posture.staggered and not was_staggered:
 		_begin_stagger()
+	if _posture.loaded() and not was_loaded:
+		if fleet != null:
+			_bus().core_loaded.emit(family_point_at())
 	_publish_posture(before)
 	_hook_posture()
 
@@ -1590,9 +1609,13 @@ func _posture_signature() -> Array:
 	return [floori(_posture.posture), _posture.staggered, _posture.chunks, _posture.cracked]
 
 
+func _bus() -> GameEvents:
+	return fleet.events()
+
+
 func _publish_posture(before: Array) -> void:
 	if fleet != null and _posture_signature() != before:
-		fleet.events().posture_changed.emit(self, _posture.posture, _posture.staggered)
+		_bus().posture_changed.emit(self, _posture.posture, _posture.staggered)
 
 
 # There is one of him, however many machines are about.

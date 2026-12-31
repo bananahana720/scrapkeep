@@ -51,7 +51,7 @@ func _start_locked() -> void:
 	_searching = true
 	_lock.unlock()
 	if idle:
-		_join()
+		join()
 		_thread = Thread.new()
 		_thread.start(_run, Thread.PRIORITY_LOW)
 
@@ -79,7 +79,7 @@ func finish() -> void:
 	_gives_up = true
 	_lock.unlock()
 	drop()
-	_join()
+	join()
 	_gives_up = false
 
 
@@ -90,7 +90,8 @@ func _given_up() -> bool:
 	return yes
 
 
-func _join() -> void:
+# Waits until every list that was given is searched.
+func join() -> void:
 	if is_instance_valid(_thread):
 		_thread.wait_to_finish()
 		_thread = null

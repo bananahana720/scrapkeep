@@ -1,3 +1,4 @@
+# smoke: timeout=360s (fourteen games are begun, and three takes play to their end)
 extends SceneTree
 
 const AceStub := preload("res://tests/support/ace_stub.gd")
@@ -27,7 +28,8 @@ const AFTER_S := 0.05
 const FRAME_EVERY := 50
 const CLOSE_FRAMES := 10
 
-var _t := T.new("radio_song_end_test")
+@warning_ignore("unsafe_cast")
+var _t := T.new((get_script() as Script).resource_path.get_file().get_basename())
 var _game
 var _audio
 var _deck
@@ -43,6 +45,11 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+# radio_song_end_90_test.gd and radio_song_end_120_test.gd play the other two rates.
+func _rates() -> Array:
+	return [60]
+
+
 func _run() -> void:
 	var takes := RadioTakes.take_ids()
 	takes.sort_custom(func(a, b): return _frames(a) < _frames(b))
@@ -52,7 +59,7 @@ func _run() -> void:
 	_t.check("fixture: a short, a two-minute and a long take", _seconds(short) < 100.0 and _seconds(middling) < 150.0 and _seconds(longest) > 200.0,
 		"%s %.1f s, %s %.1f s, %s %.1f s" % [short, _seconds(short), middling, _seconds(middling), longest, _seconds(longest)])
 	_t.eq("fixture: the long take belongs to the title or summary music, the short one to a park or a Warden", [_runs_on(longest), _runs_on(short)], [true, false])
-	for hz in [60, 90, 120]:
+	for hz in _rates():
 		_hz = hz
 		await _boot([longest, short, middling])
 		await _plays_out(longest, 1)

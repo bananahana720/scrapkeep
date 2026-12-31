@@ -86,14 +86,14 @@ const TABLES := {
 const GOLDEN_HASHES := {
 	"achievements.ROWS": "5ce815489896d1a5431ace4616d542bab526ea82ea252cd938a6bb2755e63fef",
 	"cosmetics.ROWS": "c9891d6c630fa0127927ee3d725b9864e825d4d446d529f23663ae8a4f920390",
-	"event_kinds.ROWS": "ad76e86c7ea4353e27a9310481b6702a189defe246a5f1c2b0d8801e5baa492e",
+	"event_kinds.ROWS": "3379f953074ea04aa1f961af163dd95e123fc0ec470c09487f83f2f7ed8e1736",
 	"event_kinds.LINE_ROWS": "e12a4f23c3424e0652113f27beea0fbb9b1cc6e18729c1d8a7983dd9f94eeee6",
 	"event_kinds.STATE_ROWS": "3593d9d4f1a83b2869b23f84f4075ebb33a27a4e57cce85846153c1ef54acb85",
 	"event_kinds.CAUSE_ROWS": "0fe73f39536de2cfd33f1abd6ba55e3bd83f164e690d782e03623ff347b280cf",
 	"event_kinds.ACTIVITY_ROWS": "ab736212578df648cb9ada9464d066dcadbdd114aaebcf120b1f3200eae0b804",
 	"event_kinds.LOOT_ROWS": "b8994ab7c9c8120badb0585d58e11043533ce5fdc55ef45d6d9cea429d62d92c",
 	"event_kinds.UI_ROWS": "653a053558150798baf5628caacc442af202d5d7bcc559615db5045dc4a3e712",
-	"event_kinds.WORLD_ROWS": "9b4329559d0dce33d60a823e0a793864d258b15f612c9cc06e099cae5909be1a",
+	"event_kinds.WORLD_ROWS": "91f3599a2258f8526b4b3f4caa9a69dc7284540e576289bcb8d207ee728c781d",
 	"event_kinds.THREAT_ROWS": "7535dd988e07386dff9f69f66ecee10c1b3581a64fd0b45723e24b1bd3f7e575",
 	"event_kinds.ATTACK_ROWS": "e6a468819967d44dea2e6dcd5de7020998a2f64d9ebf5267bba3512b122f1fd3",
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
@@ -109,12 +109,12 @@ const GOLDEN_HASHES := {
 	"boss.codex_entries.ENTRIES": "a081856b137c9cb2987f6c3a6a0ae72b6ef260c9a566d483eae09392f9ac3139",
 	"boss.codex_entries.WAKING": "e464429160c35c5973c3326d00f96ae62fea3341b6ea26a6e711d19c3ae89c85",
 	"boss.codex_entries.MIND": "ec10394d18dfa3d1c3174a9578f92a8c92343f114b47e5ecfe4a59fe4fc5335c",
-	"parts.rows": "ac6173aab242389180dd8c6bf6f6ae5278c8772ce56e83472ea79e8d8520d934",
+	"parts.rows": "110012ca0c5e41b1fb702aec58e85acfd15e9a179e65b183a9a85df09e2f0fcb",
 	"item_gen.RARITY": "2d1781de2528d605c781d9dbb96366c3fec9b75ec0944e75e35997bd31f6ebab",
 	"worlds.ROWS": "4c55aed111cedaf6eba8eef1e702c3bf8b9be0c2dc71a7d2cec392a1dca0f553",
 	"worlds.BOSSES": "f981810f53ca9aa09df43055d5481eef9a523ca489717258c8f4061ec94528e2",
-	"alpha_defs.DEFS": "18aa4c2b7d0caf0f4d41276549c1f16ed6aa46dad5ad2243c504c31a00049543",
-	"park_defs.DEFS": "3deac1026c19040bd74e54be614a316f12b130b0fff094901ba5075acd3c684e",
+	"alpha_defs.DEFS": "46ee0927f621f76a7ac9e744bc784199e4831bf0c9eb0e6d7163d8eda3807485",
+	"park_defs.DEFS": "d9e6b745f772959106390f81d8c6661d20be73603d58bd863aaa3dc93966b744",
 	"slice_defs.DEFS": "b989f790856077878ed3920909c48714f921fd9c5faab0331e2aa998c9977c35",
 	"roster.ROWS": "bb2b3df63c127f2f31478ffe145b242ed28ae6b1e88c96ace17c999282e1cd90",
 	"pockets.ROWS": "2fc34b7178ddf70aec2e9853133accb38aeba7e5f3deba47191a5027b29dc843",
@@ -514,6 +514,9 @@ static func _validate_parts_whitelist(name: String, rows: Dictionary, issues: Ar
 		if bool(r.get("milestone_only", false)) or bool(r.get("shop_only", false)) or unlocked.has(id):
 			continue
 		_issue(issues, name, "reachable", str(id), "parts.rows item is neither in AlphaDefs.PARTS nor a documented excluded category")
+	for id: String in AlphaDefs.PARTS + AlphaDefs.EXPANSION_PARTS:
+		if not ParkDefs.part_in_play(id) and not id in ParkDefs.LEFT_OUT:
+			_issue(issues, name, "reachable", id, "never offered in the parks, and not in ParkDefs.LEFT_OUT")
 
 
 static func _validate_trees(name: String, rows: Dictionary, spec: Dictionary, issues: Array) -> void:
