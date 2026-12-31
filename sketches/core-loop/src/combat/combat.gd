@@ -1187,7 +1187,8 @@ func _kill_tags(enemy: Node3D, affix_id: String) -> Dictionary:
 	if enemy.has_meta(REEL_MARK):
 		jackpot = _clock - float(enemy.get_meta(REEL_MARK)) <= REEL_KILL_WINDOW
 	var tags := {"elite": bool(enemy.get_meta("elite_pack", false)) or affix_id != "",
-		"jackpot": jackpot, "yard": bool(enemy.get_meta("yard_crew", false)), "hand": had_hand_in(enemy)}
+		"jackpot": jackpot, "yard": bool(enemy.get_meta("yard_crew", false)), "hand": had_hand_in(enemy),
+		"id": enemy.get_instance_id()}
 	var look := ImpactLook.current(enemy)
 	if look.has("wreck"):
 		tags["wreck"] = look.wreck
