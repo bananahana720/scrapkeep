@@ -2620,6 +2620,7 @@ func _step_crossing() -> void:
 	if _going_on and not _step_going_on(FRAME_USEC, QUICK_MS):
 		return
 	get_tree().process_frame.disconnect(_step_crossing)
+	_rest_warm_up(false)
 	var course: Flow = flow
 	course.hold_spray(false)
 
