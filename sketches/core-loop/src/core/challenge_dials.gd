@@ -64,6 +64,7 @@ const DEFAULTS := {
 	"hazard.boil_stall_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 	"hazard.boil_from_s_by_stage": [180.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 	"hazard.hits_enemies_by_stage": ONES6,
+	"beat.blows": 1.0,
 	"pilot.regen_delay_mult": 1.0, "pilot.regen_rate_mult": 1.0, "pilot.regen_calm_mult": 1.0,
 	"pilot.hurt_mult": 1.0,
 	"pilot.regen_rolling_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],

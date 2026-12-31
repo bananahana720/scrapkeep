@@ -4,6 +4,8 @@ const Game := preload("res://src/game.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Activities := preload("res://src/world/activities.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
+const Bounce := preload("res://tools/ace_bounce.gd")
+const AudioDirector := preload("res://src/presentation/audio.gd")
 const T := preload("res://tests/support/t.gd")
 
 # In the live game the recorded band plays on its own players, timed by the audio device, and a
@@ -23,7 +25,10 @@ const MAX_OFF_BAR_MS := 5.0
 const MAX_SEEK_OFF_MS := 50.0
 # The most frames of hum one pump hands the ring, and the pad the ring keeps ahead of the device.
 const RING_FRAMES := 4096
-const RING_PAD := 512
+const RING_PAD := 512 + 2 * 735
+# The silence a ring needs ahead of its sound: the block a device takes at once and a 60 Hz frame.
+const RING_LEAD := 512 + 735
+const LEAD_WAIT_SECONDS := 20.0
 
 var t := T.new("music_native_stall_catch_up_test")
 var _device_usec := 0
@@ -74,9 +79,12 @@ func _stalls(hz: int) -> void:
 	_check_count("%d Hz, into the fight" % hz, audio, band0)
 	label = "%d Hz, a %.0f s stall past the catch-up's reach" % [hz, PAST_REACH_USEC / 1000000.0]
 	_device_usec += PAST_REACH_USEC + tick
+	# The players run on in real time: on a busy machine they would be ahead before they are read.
+	AudioServer.lock()
 	audio.advance_device(PAST_REACH_USEC, false)
 	audio.advance_device(tick)
 	var seek: Dictionary = audio.pump_telemetry()
+	AudioServer.unlock()
 	t.check("%s: the band's players are back at the band's place" % label,
 		int(seek.get("band_players", 0)) > 0 and float(seek.get("band_players_off_ms", INF)) <= MAX_SEEK_OFF_MS,
 		"%d players, the furthest %.1f ms from its voice" % [int(seek.get("band_players", 0)), float(seek.get("band_players_off_ms", INF))])
@@ -126,8 +134,41 @@ func _hum_after_a_stall(hz: int) -> void:
 	t.check("%s: after a %.1f s stall the hum's ring holds only the newest frames" % [label, STALLS_USEC[0] / 1000000.0],
 		engine.landmark_live() and audio.ace_playing() and queued > 0 and queued <= RING_FRAMES + RING_PAD,
 		"hum %s under the band %s, ring %d frames, want 1 to %d" % [engine.landmark_live(), audio.ace_playing(), queued, RING_FRAMES + RING_PAD])
+	@warning_ignore("unsafe_method_access")
+	var _hum := t.check("%s: a recording counts the ring's skips while the hum plays under the band" % label,
+		audio.band_on_players() and engine.landmark_live() and Bounce.ring_plays(audio))
+	_check_lead("%s: the hum" % label, audio, tick, "music_queued", engine.landmark_live)
+	# Made when due, never left out for a bake on a worker that has not finished.
+	engine.warm_stingers = false
+	@warning_ignore("unsafe_method_access")
+	_check_lead("%s: a stinger" % label, audio, tick, "stinger_queued", engine.stingers_live, engine.schedule_stinger.bind("synergy_fanfare"))
 	game.queue_free()
 	await process_frame
+
+
+# Right after every pump that a sound plays in, its ring holds the frame just pumped and the lead ahead of it. The
+# lowest level counts, until the sound has started in a ring run low. The lock keeps the engine's own mixer, on the wall
+# clock, from taking a block out of the stand-in's rings.
+func _check_lead(label: String, audio: AudioDirector, tick: int, ring: String, live: Callable, start := Callable()) -> void:
+	var low := false
+	var least := -1
+	AudioServer.lock()
+	for i in roundi(LEAD_WAIT_SECONDS * 1000000.0 / tick):
+		_pump(audio, tick, tick / 1000000.0)
+		var queued := int(audio.pump_telemetry()[ring])
+		if live.call():
+			least = queued if least < 0 else mini(least, queued)
+			if low:
+				break
+		low = not live.call() and queued < RING_LEAD
+		if low and start.is_valid():
+			start.call()
+			start = Callable()
+	AudioServer.unlock()
+	var want := RING_LEAD + int(tick * Harmony.RATE / 1000000.0)
+	var _lead := t.check("%s has a device block and a frame ahead of it in its ring" % label,
+		audio.band_on_players() and least >= want,
+		"on players %s, ring down to %d frames, want at least %d" % [audio.band_on_players(), least, want])
 
 
 func _boot() -> Game:

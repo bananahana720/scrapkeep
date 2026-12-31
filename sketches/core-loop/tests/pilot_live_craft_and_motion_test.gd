@@ -10,6 +10,8 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Dispatcher := preload("res://src/combat/dispatcher.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const WeaponRigFx := preload("res://src/presentation/weapon_rig_fx.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("pilot_live_craft_and_motion_test")
@@ -91,7 +93,7 @@ func _check_live_pilot() -> void:
 	if pilot == null:
 		return
 	var gear: Array = (pilot as Node).find_children("CraftGear_*", "BoneAttachment3D", true, false)
-	_t.check("live pilot wears CraftGear_* pieces", gear.size() >= 2, str(gear.map(func(n): return n.name)))
+	_t.check("live pilot wears CraftGear_* pieces", gear.size() >= 2, str(gear.map(func(n: Node) -> StringName: return n.name)))
 	var live = rec.get("liveliness")
 	_t.check("live pilot carries PilotLiveliness", live != null and is_instance_valid(live))
 	if live == null:
@@ -134,6 +136,34 @@ func _check_live_pilot() -> void:
 	_t.near("Less motion holds the pilot still on a hit", float(live.get("_recoil_vel")), 0.0, 0.0001)
 	_game.set_reduced_motion(false)
 	live.reset_state()
+	await _check_cutaway_cockpit()
+
+
+func _check_cutaway_cockpit() -> void:
+	var switches: Tuning = _game.ctx.tuning
+	var was_look: String = switches.option("ball_look")
+	var _set: bool = switches.set_option("ball_look", "cutaway")
+	await _frames(2)
+	var painter: HeroAssets = _game.presentation.hero_assets
+	var rec: Dictionary = painter.shell_of(_game.player)
+	var pilot: Node = rec.get("pilot")
+	var gear: Array = pilot.find_children("CraftGear_*", "BoneAttachment3D", true, false) if pilot != null else []
+	var _said: bool = _t.check("live pilot wears CraftGear_* pieces", gear.size() >= 2, str(gear.map(func(n): return n.name)))
+	var live: PilotLiveliness = rec.get("liveliness")
+	var pod: Node3D = rec.get("pod")
+	var cockpit := pod.get_node_or_null("CraftCockpitRig") as Node3D if pod != null else null
+	var yoke := cockpit.get_node_or_null("YokeRig") as Node3D if cockpit != null else null
+	_said = _t.check("live PilotLiveliness binds CraftCockpitRig yoke", live != null and yoke != null and live.cockpit_control("yoke") == yoke)
+	if live != null and yoke != null:
+		live.reset_state()
+		var yoke_rest: Transform3D = yoke.transform
+		var tick_dt := 1.0 / float(Engine.physics_ticks_per_second)
+		for _i in 6:
+			live.step_motion(tick_dt, Vector3(4.0, 0.0, -18.0), 3.4, Vector3(0.55, 0.08, -0.82).normalized(), 0.0, 0.0)
+		live.reset_state()
+		_said = _t.check("live live.reset_state() returns YokeRig to rest", yoke.transform.is_equal_approx(yoke_rest))
+	_set = switches.set_option("ball_look", was_look)
+	await _frames(2)
 
 
 func _spin_per_second(rig: Node3D, reduced: bool) -> float:

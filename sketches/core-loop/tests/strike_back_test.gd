@@ -29,7 +29,6 @@ var _mend := "--plant-mend" in OS.get_cmdline_user_args()
 
 
 func _initialize() -> void:
-	_rule()
 	_game = Measurement.MeasurementGame.new()
 	_game.set("test_mode", true)
 	root.add_child(_game)
@@ -38,15 +37,18 @@ func _initialize() -> void:
 func _physics_process(_delta: float) -> bool:
 	if _started:
 		_after += 1
-		if _after < 20:
+		if _after == 20:
+			_ok = _t.check("21 in the middle of a horde it does not", _mends_nothing()) and _ok
+			_game.queue_free()
+		# The machines' own bodies go in the ticks after the game.
+		if _after < 30:
 			return false
-		_ok = _t.check("21 in the middle of a horde it does not", _mends_nothing()) and _ok
-		_game.free()
 		quit(_t.verdict())
 		return true
 	if not _game.get("ticked"):
 		return false
 	_started = true
+	_rule()
 	Measurement.prepare(_game)
 	_ok = _t.check("11 a ram wins the health back", _struck("ram", "", false, 30.0) > 0.0) and _ok
 	_ok = _t.near("11b a slow ram wins nothing", _struck("ram", "", false, 10.0), 0.0, 0.01) and _ok
@@ -71,7 +73,7 @@ func _mends_nothing() -> bool:
 func _crowd() -> void:
 	var combat: Combat = _game.get("combat")
 	for i in Combat.HORDE_NEAR_CAP + 6:
-		var _one := combat.spawn_enemy("chaser", Measurement.BALL + Vector3(12.0 + 2.0 * (i % 6), 0.0, 12.0 + 2.0 * (i / 6)))
+		var _one := combat.spawn_enemy("chaser", Measurement.BALL + Vector3(12.0 + 2.0 * (i % 6), 0.0, 12.0 + 2.0 * floorf(i / 6.0)))
 
 
 # What the ball wins back when `kind` lands on the machine that just hit it.
@@ -110,7 +112,8 @@ func _rule() -> void:
 	var other := Node3D.new()
 	root.add_child(striker)
 	root.add_child(other)
-	var run: RunState = RunState.new(preload("res://src/core/game_events.gd").new())
+	var events := preload("res://src/core/game_events.gd").new()
+	var run: RunState = RunState.new(events)
 	var took := _hurt(run, striker)
 	var ok := _t.near("01 a blow leaves its share open", run.wound(), took * DamageRule.WOUND_SHARE, 0.01)
 	ok = _t.near("02 a light machine that did not strike pays nothing", run.strike_back(other, _free), 0.0, 0.01) and ok
@@ -142,4 +145,7 @@ func _rule() -> void:
 	run.restore()
 	run.hp = run.max_hp * 0.5
 	ok = _t.near("10b a new try starts with no wound", run.wound(), 0.0, 0.01) and ok
+	striker.free()
+	other.free()
+	events.free()
 	_ok = ok
