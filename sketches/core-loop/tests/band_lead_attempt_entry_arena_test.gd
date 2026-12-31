@@ -28,7 +28,7 @@ func _retry_after_death() -> Game:
 	return game
 
 
-# World 1's boss beaten at 20, after a 600 peak in Stage 1. The victory runs out with the music
+# World 1's boss beaten at 20 and the next world entered at 20, after a 600 peak in Stage 1. The victory runs out with the music
 # playing through it and the flow enters the next world's first stage, as play does.
 func _next_world() -> Game:
 	var game := _boot()
@@ -43,6 +43,10 @@ func _next_world() -> Game:
 	game.events.boss_defeated.emit()
 	_settle(game)
 	t.check("the next world after a boss: the flow is out of play", game.flow.state_name() == "victory" and not game.flow.in_play(), game.flow.state_name())
+	# The beaten boss makes the ball heavy again (since 25 December 2026; warden_weight_test). This row is about a ball
+	# that is hurt when the next world begins, so what the boss gave is taken off again.
+	var _heavier := t.check("the next world after a boss: the beaten boss made the ball heavier", game.run.mass > HURT, "mass %.1f" % game.run.mass)
+	game.run.mass = HURT
 	var steps := 0
 	while game.flow.state_name() == "victory" and steps < 200:
 		game.flow.physics_step(0.1)

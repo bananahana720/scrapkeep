@@ -83,7 +83,7 @@ func _run() -> void:
 		t.check("positive: flat plane, yaw %.1f, centre column skyline %s within 1 px of the analytic row %.1f" % [yaw, str(centre), want_sky], centre != null and absf(float(centre) - want_sky) <= 1.0)
 		t.check("positive: geometric horizon %.1f within 1 px of H/2 - f tan(pitch) = %.1f" % [float(m["geometric_horizon_y"]), want_hor], absf(float(m["geometric_horizon_y"]) - want_hor) <= 1.0)
 		t.check("positive: skyline is below the geometric horizon (ground ends short of the true horizon)", float(m["skyline_y"]) > float(m["geometric_horizon_y"]))
-		t.check("positive: every column hits a flat plane", (m["skyline_cols"] as Array).count(null) == 0)
+		t.check("positive: every column hits a flat plane", (m["skyline_cols"] as Array).all(func(row: Variant) -> bool: return row != null))
 		t.check("positive: haze box is [0, sky+5, 1280, sky+45]", m["haze_box_median"] == [0, int(m["skyline_y"]) + 5, 1280, int(m["skyline_y"]) + 45])
 		t.check("positive: haze samples hit ground inside the far plane (share %s, median %s m)" % [str(m["haze_box_hit_share"]), str(m["haze_box_median_hit_m"])], float(m["haze_box_hit_share"]) >= 0.95 and float(m["haze_box_median_hit_m"]) < FAR)
 
@@ -177,7 +177,7 @@ func _run() -> void:
 
 	# Negative.
 	var m3 := Boxes.measure(xf0, FOV, size, Callable(self, "nothing"), none_world, FAR)
-	t.check("negative: no ground gives no hit in any column", (m3["skyline_cols"] as Array).count(null) == 33)
+	t.check("negative: no ground gives no hit in any column", (m3["skyline_cols"] as Array).size() == 33 and (m3["skyline_cols"] as Array).all(func(row: Variant) -> bool: return row == null))
 	t.check("negative: no skyline and no haze box", m3["skyline_y"] == null and m3["haze_box_median"] == null and m3["haze_box_hit_share"] == null and m3["haze_sample_count"] == 0 and not m3["valid"])
 
 	# The audit's chase rule: pose_camera matches the audit's camera for a pose (anchor + arm behind at the pitch).

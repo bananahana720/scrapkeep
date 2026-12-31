@@ -3,7 +3,7 @@ extends "res://tests/island_moorings_test.gd"
 
 # The eye of each rope sits on the rock, holding or cut, whichever way the mountain leans, at rest and while it rocks.
 # All six orders the ropes can be cut in, each with real cuts and hits. And the drawn rope stays where the fight has it.
-# PLANT --plant-fixed -> [every eye that holds stays on the rock] [every cut one too] [the rope ends in its eye]
+# PLANT --plant-fixed -> [every eye that holds stays on the rock], [every cut one too]
 # PLANT --plant-off-rock -> [the eyes sit on the real rock]
 const ISLE := preload("res://assets/models/park/landmark_sky_island.glb")
 const HZ := 90

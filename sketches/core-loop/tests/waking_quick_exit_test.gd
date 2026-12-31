@@ -1,5 +1,5 @@
 # smoke: timeout=300s
-# PLANT --plant-no-win -> [out at once: the win is counted once and the way leads into the next world, what the win brings is the same for whoever stays and whoever goes]
+# PLANT --plant-no-win -> [out at once: the win is counted once and the way leads into the next world], [what the win brings is the same for whoever stays and whoever goes]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")

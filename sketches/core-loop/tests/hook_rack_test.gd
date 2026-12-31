@@ -581,7 +581,7 @@ func _planar() -> float:
 func _report(label: String, ok: bool, line: String) -> void:
 	if not ok:
 		_failures += 1
-	print("%s %s: %s" % ["ok  " if ok else "FAIL", label, line])
+	print("[%s] %s -> %s" % [label, line, "PASS" if ok else "FAIL"])
 
 
 func _finish() -> bool:
