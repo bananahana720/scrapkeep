@@ -134,7 +134,8 @@ static func _facing(along: Vector3) -> Basis:
 # Setting an anchor walks through all its emitters, so it only hears what changes.
 static func _tell(anchor: Node3D, level: float, paused := false) -> void:
 	var ends := level <= 0.0 or level >= 1.0
-	if anchor.paused != paused or absf(anchor.level - clampf(level, 0.0, 1.0)) > (0.0 if ends else 0.01):
+	var was: float = anchor.get(&"level")
+	if anchor.get(&"paused") != paused or absf(was - clampf(level, 0.0, 1.0)) > (0.0 if ends else 0.01):
 		anchor.set_level(level, paused)
 
 
@@ -274,7 +275,7 @@ func plume() -> float:
 
 # Nothing drifts, sprays, pours or roars.
 func still() -> bool:
-	return _drift.is_still() and ([_head, _splash] + _rims + ([_lip] if _lip != null else [])).all(func(a): return a.paused)
+	return _drift.is_still() and ([_head, _splash] + _rims + ([_lip] if _lip != null else [])).all(func(a: Node3D) -> bool: return a.get(&"paused"))
 
 
 # 0 to 1: how much of its roar and spray the head of the water has now.
@@ -289,7 +290,8 @@ func boards() -> Array[Transform3D]:
 
 # How far behind the front the water takes the ball to be, below 0 while it has yet to come.
 func ball_back() -> float:
-	return _sheets[0].material_override.get_shader_parameter("ball_back_m")
+	var water: ShaderMaterial = _sheets[0].material_override
+	return water.get_shader_parameter("ball_back_m")
 
 
 func jets() -> Array:

@@ -3,6 +3,7 @@ extends MultiMeshInstance3D
 # The boards and poles that drift in the head of the ride's flood. They surface at its crest, lie along the current,
 # roll and dip in it and are left behind, and new ones come up. All of them are there from the start, so nothing is built in play.
 
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
 const SHADER := preload("res://src/world/trough_drift.gdshader")
@@ -53,14 +54,14 @@ var _clear := PackedFloat32Array()
 var _still := false
 
 
-func setup(of: Trough, boards: TextureLayered) -> void:
+func setup(of: Trough, planks: TextureLayered) -> void:
 	name = "Drift"
 	_trough = of
 	var luck := RandomNumberGenerator.new()
 	luck.seed = 4871
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
-	material.set_shader_parameter("boards_ah", boards)
+	material.set_shader_parameter("boards_ah", planks)
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
@@ -69,16 +70,8 @@ func setup(of: Trough, boards: TextureLayered) -> void:
 	material_override = material
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0)
-	_buffer.resize(COUNT * FLOATS)
-	_ways.resize(COUNT)
-	_placed.resize(COUNT)
-	_ran.resize(COUNT)
-	_lies.resize(COUNT)
-	_rises.resize(COUNT)
-	_lows.resize(COUNT)
-	_low_ways.resize(COUNT)
-	_low_placed.resize(COUNT)
-	_clear.resize(COUNT)
+	var _sized := [_buffer.resize(COUNT * FLOATS), _ways.resize(COUNT), _placed.resize(COUNT), _ran.resize(COUNT), _lies.resize(COUNT), _rises.resize(COUNT),
+		_lows.resize(COUNT), _low_ways.resize(COUNT), _low_placed.resize(COUNT), _clear.resize(COUNT)]
 	for i in COUNT:
 		_seeds.append(Vector4(luck.randf(), luck.randf_range(-1.0, 1.0), luck.randf(), luck.randf()))
 		var pole := i % 3 == 2
@@ -106,6 +99,9 @@ func still() -> void:
 
 # ball_m: how far along the ride's line the ball is.
 func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> void:
+	if MotionPrefs.reduced_motion:
+		still()
+		return
 	_still = false
 	_clock += delta
 	var over := ride.line()

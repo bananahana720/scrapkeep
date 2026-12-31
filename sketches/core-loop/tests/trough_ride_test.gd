@@ -34,6 +34,7 @@ const TroughRide := preload("res://src/world/trough_ride.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
 const TroughBridge := preload("res://src/world/trough_bridge.gd")
 const TroughFlood := preload("res://src/presentation/trough_flood.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FloodDrift := preload("res://src/presentation/flood_drift.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
@@ -636,8 +637,8 @@ func _announced() -> void:
 			seen += 1
 			askew = maxf(askew, board.basis.z.angle_to(ride.line().tangent(trough.line.locate(board.origin).x)))
 	t.check("(i) roar and spray grow as the water nears", levels[0] > 0.0 and levels[1] > levels[0] and levels[2] > levels[1] and not flood.still(), str(levels))
-	t.check("(i) the water knows how far it still has to come, and stands at its full height until then", backs.all(func(off): return absf(off) < 1.0), str(backs))
-	t.check("(i) its boards lie along the current and none stands upright in it", seen > 10 and askew < deg_to_rad(50.0), "%d boards, %.0f degrees" % [seen, rad_to_deg(askew)])
+	var _i1 := t.check("(i) the water knows how far it still has to come, and stands at its full height until then", backs.all(func(off: float) -> bool: return absf(off) < 1.0), str(backs))
+	var _i2 := t.check("(i) its boards lie along the current and none stands upright in it", seen > 10 and askew < deg_to_rad(50.0), "%d boards, %.0f degrees" % [seen, rad_to_deg(askew)])
 	var over := []
 	for rim: Vector3 in flood.jets():
 		var at := trough.line.locate(rim)
@@ -676,16 +677,21 @@ func _announced() -> void:
 	var end_vel := past_ride.line().tangent(end_m - 12.0) * 26.0
 	flood.show_ride(past_ride, near_end, end_vel, 0.1)
 	var past_boards := flood.boards().size()
-	t.check("(i) boards still drift past the end while the ride runs, and keep the flood from being still", past_boards > 0 and not flood.still(), "%d boards" % past_boards)
+	var _i3 := t.check("(i) boards still drift past the end while the ride runs, and keep the flood from being still", past_boards > 0 and not flood.still(), "%d boards" % past_boards)
 	past_ride.phase = TroughRide.DRAINED
 	for i in 30:
 		flood.show_ride(past_ride, near_end, Vector3.ZERO, 0.1)
-	t.check("(i) draining after the front passes the end clears all drifting boards", flood.boards().is_empty() and flood.still(), "%d boards" % flood.boards().size())
+	var _i4 := t.check("(i) draining after the front passes the end clears all drifting boards", flood.boards().is_empty() and flood.still(), "%d boards" % flood.boards().size())
 	past_ride.phase = TroughRide.RUNNING
 	flood.show_ride(past_ride, near_end, end_vel, 0.1)
 	var relit := flood.boards().size()
 	flood.show_ride(null, Vector3.ZERO, Vector3.ZERO, 0.1)
-	t.check("(i) clearing to a dry trough after the front passes the end clears all drifting boards", relit > 0 and flood.boards().is_empty() and flood.still(), "had %d, left %d" % [relit, flood.boards().size()])
+	var _i5 := t.check("(i) clearing to a dry trough after the front passes the end clears all drifting boards", relit > 0 and flood.boards().is_empty() and flood.still(), "had %d, left %d" % [relit, flood.boards().size()])
+	MotionPrefs.reduced_motion = true
+	flood.show_ride(past_ride, near_end, end_vel, 0.1)
+	var _i8 := t.check("(i) with less motion no boards drift", flood.boards().is_empty(), "%d boards" % flood.boards().size())
+	MotionPrefs.reduced_motion = false
+	flood.show_ride(null, Vector3.ZERO, Vector3.ZERO, 0.1)
 	t.eq("(i) a lift that throws nobody blows no plume", flood.plume(), 0.0)
 	flood.show_lift(Vector3.ZERO, false)
 	var idle := flood.plume()
@@ -714,9 +720,7 @@ func _boards_go_with_the_water() -> void:
 			var was := []
 			var level := []
 			var since := []
-			was.resize(FloodDrift.COUNT)
-			level.resize(FloodDrift.COUNT)
-			since.resize(FloodDrift.COUNT)
+			var _sized := [was.resize(FloodDrift.COUNT), level.resize(FloodDrift.COUNT), since.resize(FloodDrift.COUNT)]
 			since.fill(-1)
 			for i in 240:
 				var ball_m := 420.0 + rolls * i / 60.0
@@ -744,8 +748,8 @@ func _boards_go_with_the_water() -> void:
 					was[n] = lies.origin
 					level[n] = now
 			var how := "ball at %.0f m/s, eye %+.0f m" % [rolls, ahead]
-			t.check("(i) no board leaps out of the water: %s" % how, steps > 200 and worst[0] <= 0.1, "%.2f m further than the water, %s, %d steps" % [worst[0], worst[1], steps])
-			t.check("(i) no board is there for a blink only: %s" % how, brief[0] >= 0.3, "%.2f s, %s" % brief)
+			var _i6 := t.check("(i) no board leaps out of the water: %s" % how, steps > 200 and worst[0] <= 0.1, "%.2f m further than the water, %s, %d steps" % [worst[0], worst[1], steps])
+			var _i7 := t.check("(i) no board is there for a blink only: %s" % how, brief[0] >= 0.3, "%.2f s, %s" % brief)
 			drift.free()
 	eye.free()
 
