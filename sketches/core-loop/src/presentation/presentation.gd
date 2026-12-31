@@ -47,6 +47,7 @@ const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Hunts := preload("res://src/build/hunts.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Daylight := preload("res://src/presentation/daylight.gd")
@@ -118,6 +119,8 @@ var _dismiss_wired := {}
 var _impulse_wired := {}
 var _windup_states := {}
 var _phase_windups := {}
+# A recording this much shorter than its wind-up starts at once: the ear takes its end for the blow.
+const WARNS_LATE_S := 0.12
 # Every wind-up that is shown: its sign, what attack_warning() returned for its sound, and whether that ends with the blow.
 var _windups_shown := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
@@ -545,8 +548,28 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 	_windups_shown[key] = shown
 	if cue.sound != EventKinds.NONE and not (enemy.has_method("mark_warns") and enemy.mark_warns()):
 		var heard_at: Vector3 = enemy.global_position if cue.heard_from_body else facts.at
-		shown.warning = audio.attack_warning(cue.sound, heard_at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null,
-			1.0, 0.0, cue.ends_with_windup)
+		var said := func(left: float) -> Dictionary:
+			return audio.attack_warning(cue.sound, heard_at, left, enemy.telegraph() if enemy.has_method("telegraph") else null,
+				1.0, 0.0, cue.ends_with_windup)
+		# Its last hit is the blow, so in a longer wind-up it starts later.
+		var early: float = remaining - SfxBank.stream(cue.sound).get_length() if cue.ends_with_windup else 0.0
+		if early > WARNS_LATE_S:
+			shown.later = {"in": early, "left": remaining - early, "say": said, "by": weakref(enemy)}
+		else:
+			shown.warning = said.call(remaining)
+
+
+func _say_later(delta: float) -> void:
+	for shown: Dictionary in _windups_shown.values():
+		var later: Dictionary = shown.get("later", {})
+		if later.is_empty():
+			continue
+		later["in"] = float(later["in"]) - delta
+		if float(later["in"]) > 0.0:
+			continue
+		shown.erase("later")
+		if (later["by"] as WeakRef).get_ref() != null:
+			shown["warning"] = (later["say"] as Callable).call(float(later["left"]))
 
 
 # A wind-up that was `called_off` takes its sign and its sound away with it.
@@ -566,13 +589,14 @@ func windups_shown() -> int:
 	return _windups_shown.size()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if ctx == null or not ctx.flow.in_play():
 		_windup_states.clear()
 		_phase_windups.clear()
 		for key in _windups_shown.keys():
 			_end_windup(key, false)
 		return
+	_say_later(delta)
 	if not _boils_wired and ctx.spawner != null and ctx.spawner.get("boils") != null:
 		_boils_wired = true
 		ctx.spawner.boils.rumbled.connect(_on_boil_rumbled)

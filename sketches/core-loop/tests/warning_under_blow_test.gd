@@ -75,6 +75,17 @@ const BESIDE := {
 	"warn_cut": [5.0, 0.0, 1.0, false, 1.0],
 	"warn_dive": [5.0, 0.0, 1.0, false, 1.0],
 	"boil_rumble": [5.0, 0.0, 1.0, false, 1.2],
+	"warn_jaw": [1.0, 0.0, 1.0, true, 1.0],
+	"warn_disc": [1.1, 0.0, 1.0, true, 1.1],
+	"warn_tube": [1.2, 0.0, 1.0, true, 1.2],
+	"warn_net": [1.0, 0.0, 1.0, true, 1.0],
+	"warn_slab": [1.1, 0.0, 1.0, true, 1.1],
+	"warn_ballast": [1.1, 0.0, 1.0, true, 1.1],
+	"warn_hook": [1.0, 0.0, 1.0, true, 1.0],
+	"warn_lens": [1.4, 0.0, 1.0, true, 1.4],
+	"warn_vent": [2.4, 0.0, 1.0, true, 2.4],
+	"warn_hammer": [1.4, 0.0, 1.0, true, 1.4],
+	"warn_rack": [1.2, 0.0, 1.0, true, 1.2],
 }
 # With --plant=far the warning loses by its distance from the ball, and fades by the camera's, as other warnings do.
 const PLANT_FADE := {"max_m": 140.0, "dull_db": -24.0}

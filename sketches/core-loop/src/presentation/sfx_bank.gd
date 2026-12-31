@@ -61,7 +61,8 @@ const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
 	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
-	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "lob_draw", "leave_spot",
+	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "warn_jaw", "warn_disc", "warn_tube", "warn_net", "warn_slab", "warn_ballast", "warn_hook", "warn_lens", "warn_vent", "warn_hammer", "warn_rack",
+	"lob_draw", "leave_spot",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
 	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject",
@@ -127,6 +128,7 @@ const TRIM_DB := {
 	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_lure": -7.0,
 	"warn_cut": -13.5, "warn_winch": -10.9, "warn_dive": -7.2,
 	"warn_tether": -6.6, "warn_flap": -10.0, "warn_reel": -6.0,
+	"warn_jaw": -6.9, "warn_disc": -12.8, "warn_tube": -9.4, "warn_net": -10.9, "warn_slab": -12.1, "warn_ballast": -8.1, "warn_hook": -10.8, "warn_lens": -9.4, "warn_vent": -12.5, "warn_hammer": -11.1, "warn_rack": -10.3,
 	"flank_call": -6.0, "boil_rumble": -10.4,
 	"breach_crack": -4.0,
 	"sable_arpeggio": -3.0, "rivet_hihat_roll": -3.0, "kest_low_thump": -2.0, "tarn_latch_tear": -3.0, "tally_balance_due": -3.0, "cannon_recall": -3.0, "patch_splice_snap": -3.0,
@@ -1402,6 +1404,28 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _warn_flap()
 		"warn_reel":
 			return _warn_reel()
+		"warn_jaw":
+			return _warn_jaw()
+		"warn_disc":
+			return _warn_disc()
+		"warn_tube":
+			return _warn_tube()
+		"warn_net":
+			return _warn_net()
+		"warn_slab":
+			return _warn_slab()
+		"warn_ballast":
+			return _warn_ballast()
+		"warn_hook":
+			return _warn_hook()
+		"warn_lens":
+			return _warn_lens()
+		"warn_vent":
+			return _warn_vent()
+		"warn_hammer":
+			return _warn_hammer()
+		"warn_rack":
+			return _warn_rack()
 		"flank_call":
 			return _flank_call()
 		"boil_rumble":
@@ -2528,6 +2552,129 @@ static func _warn_reel() -> PackedFloat32Array:
 		parts.append([_bite(2000.0 + 300.0 * i, 1500.0, 0.05), Synth.seconds(0.11 * i), 0.9 + 0.025 * i])
 	parts.append([_fm(0.3, _hz(70), 2.0, 1.2, 4.0, 6.0), Synth.seconds(0.5), 0.3])
 	return _mix(parts)
+
+
+# The eleven below are as long as the wind-up of their machine, and their last hit ends at the blow: a wind-up row with
+# `ends_with_windup` starts a shorter one that much later. Each has a rhythm of its own.
+static func _knock(hz: float, body_midi: float, ratio := 2.3) -> PackedFloat32Array:
+	return _mix([[_noise(0.05, hz, hz * 0.6, 40.0, 0.001), 0, 1.0], [_fm(0.06, _hz(body_midi), ratio, 3.0, 40.0), 0, 0.5]])
+
+
+static func _on_times(times: Array, hit: PackedFloat32Array, gain := 1.0, grows := 0.0) -> Array:
+	var parts := []
+	for i in times.size():
+		parts.append([hit, Synth.seconds(float(times[i])), gain + grows * i])
+	return parts
+
+
+# Two pairs of teeth part, a dead second half of the breath, and it bites.
+static func _warn_jaw() -> PackedFloat32Array:
+	var tooth := _knock(3000.0, 82, 2.7)
+	var parts := _on_times([0.0, 0.07, 0.36, 0.43], tooth, 0.9)
+	parts.append([_noise(0.2, 1300.0, 3200.0, 0.0, 0.16), Synth.seconds(0.48), 0.45])
+	parts.append([_knock(4200.0, 70, 3.1), Synth.seconds(0.94), 1.3])
+	return _mix(parts, true)
+
+
+# The disc spins up in a swung rhythm, long and short, then leaves with a ring.
+static func _warn_disc() -> PackedFloat32Array:
+	var parts := []
+	var at: Array[float] = [0.0, 0.25, 0.37, 0.62, 0.74]
+	for i in at.size():
+		parts.append([_noise(0.11, 1700.0 + 350.0 * i, 2600.0 + 450.0 * i, 9.0, 0.02), Synth.seconds(at[i]), 0.9])
+		parts.append([_tone(0.1, _hz(50 + i), _hz(53 + i), "saw_dark", 9.0), Synth.seconds(at[i]), 0.1])
+	parts.append([_bite(3600.0, 2400.0, 0.08), 0, 1.4])
+	parts.append([_fm(0.13, _hz(89), 2.4, 2.0, 9.0, -7.0), Synth.seconds(0.96), 0.7])
+	parts.append([_bite(4600.0, 2200.0, 0.08), Synth.seconds(0.96), 0.9])
+	return _mix(parts, true)
+
+
+# The can rattles up the tube, nothing while it falls, and two knocks count it down.
+static func _warn_tube() -> PackedFloat32Array:
+	var can := _knock(1900.0, 77, 1.5)
+	var parts := [[_noise(0.36, 1600.0, 4600.0, 0.0, 0.3), 0, 0.3]]
+	for i in 4:
+		parts.append([_bite(2000.0 + 500.0 * i, 1800.0 + 400.0 * i, 0.05), Synth.seconds(0.1 * i), 1.1])
+		parts.append([_fm(0.09, _hz(72 + 4 * i), 1.5, 1.5, 24.0), Synth.seconds(0.1 * i), 0.4])
+	parts.append_array([[can, Synth.seconds(0.8), 0.7], [can, Synth.seconds(1.0), 0.8],
+		[_noise(0.14, 4200.0, 1800.0, 0.0, 0.1), Synth.seconds(1.06), 0.5]])
+	return _mix(parts, true)
+
+
+# Two throws of the arm, the second higher, then the weights clack together.
+static func _warn_net() -> PackedFloat32Array:
+	var parts := [[_bite(3200.0, 2200.0), 0, 1.2], [_noise(0.32, 1700.0, 3000.0, 3.0, 0.12), 0, 1.0], [_noise(0.32, 2200.0, 4800.0, 3.0, 0.12), Synth.seconds(0.38), 1.0]]
+	parts.append_array(_on_times([0.8, 0.85, 0.9, 0.95], _knock(3400.0, 86, 2.1), 0.5, 0.1))
+	return _mix(parts, true)
+
+
+# A latch, a slab dragged up, a held breath at the top, then the fall of it.
+static func _warn_slab() -> PackedFloat32Array:
+	var parts := [[_bite(4000.0, 2600.0, 0.08), 0, 1.8], [_knock(2200.0, 60, 1.41), 0, 0.8],
+		[_tone(0.5, _hz(38), _hz(45), "saw_dark", 0.5), Synth.seconds(0.14), 0.12]]
+	for i in 9:
+		parts.append([_noise(0.06, 1400.0 + 160.0 * i, 1200.0 + 160.0 * i, 14.0, 0.004), Synth.seconds(0.14 + 0.055 * i), 0.55 + 0.03 * i])
+	parts.append([_noise(0.16, 1000.0, 5200.0, 0.0, 0.15), Synth.seconds(0.94), 1.1])
+	return _mix(parts, true)
+
+
+# Two snorts, then three hoof-hard knocks that run into the blow.
+static func _warn_ballast() -> PackedFloat32Array:
+	var snort := _noise(0.2, 2400.0, 1100.0, 8.0, 0.02)
+	var parts := _on_times([0.0, 0.32], snort, 1.1)
+	parts.append_array(_on_times([0.0, 0.32], _tone(0.18, _hz(43), _hz(36), "saw_dark", 8.0), 0.3))
+	parts.append_array(_on_times([0.71, 0.85, 0.99], _knock(1700.0, 58, 1.41), 0.9, 0.2))
+	return _mix(parts, true)
+
+
+# The drum runs out ever slower, and the hook clinks once.
+static func _warn_hook() -> PackedFloat32Array:
+	var parts := []
+	var at := 0.0
+	var gap := 0.028
+	while at < 0.72:
+		parts.append([_noise(0.022, 4400.0 - 2200.0 * at, 3000.0 - 1500.0 * at, 70.0, 0.001), Synth.seconds(at), 0.9])
+		at += gap
+		gap *= 1.115
+	parts.append([_bite(2800.0, 2000.0, 0.08), 0, 1.4])
+	parts.append([_fm(0.12, _hz(94), 2.76, 1.5, 22.0), Synth.seconds(0.87), 0.28])
+	parts.append([_bite(5200.0, 3800.0, 0.03), Synth.seconds(0.87), 0.5])
+	return _mix(parts, true)
+
+
+# An eye that narrows on you: a double click like a heart, twice, and one hard shutter.
+static func _warn_lens() -> PackedFloat32Array:
+	var click := _mix([[_bite(4200.0, 2800.0, 0.09), 0, 1.0], [_fm(0.07, _hz(91), 1.9, 2.0, 30.0), 0, 0.35]])
+	var parts := _on_times([0.0, 0.15, 0.6, 0.75], click, 1.1)
+	parts.append([_noise(0.2, 2400.0, 5200.0, 0.0, 0.18), Synth.seconds(1.1), 0.35])
+	parts.append([_bite(5600.0, 2600.0, 0.07), Synth.seconds(1.33), 0.85])
+	return _mix(parts, true)
+
+
+# Three gasps of steam, each longer than the last and closer to the next, then it chokes.
+static func _warn_vent() -> PackedFloat32Array:
+	return _mix([[_bite(2700.0, 2000.0, 0.08), 0, 1.6], [_noise(0.34, 4200.0, 2400.0, 6.0, 0.015), 0, 1.0],
+		[_noise(0.5, 2200.0, 3000.0, 3.0, 0.08), Synth.seconds(0.8), 0.9],
+		[_noise(0.74, 1700.0, 5600.0, 0.0, 0.66), Synth.seconds(1.5), 0.5],
+		[_tone(0.74, _hz(38), _hz(46), "saw_dark", 0.0), Synth.seconds(1.5), 0.1],
+		[_knock(2400.0, 53, 1.41), Synth.seconds(2.34), 0.8]], true)
+
+
+# It sinks on its legs, kicks off, hangs in the air, and comes down with a double knock nobody else has at the end.
+static func _warn_hammer() -> PackedFloat32Array:
+	return _mix([[_bite(3400.0, 2400.0, 0.08), 0, 1.2], [_noise(0.4, 3000.0, 1000.0, 2.0, 0.02), 0, 0.8],
+		[_tone(0.4, _hz(50), _hz(38), "saw_dark", 1.0), 0, 0.15],
+		[_knock(2800.0, 57, 1.41), Synth.seconds(0.48), 1.0],
+		[_knock(2200.0, 62, 1.41), Synth.seconds(1.25), 0.8], [_knock(3200.0, 55, 1.41), Synth.seconds(1.34), 1.05]], true)
+
+
+# Loose ticks fall into one snap, and then they count: three, two, one.
+static func _warn_rack() -> PackedFloat32Array:
+	var parts := _on_times([0.0, 0.09, 0.13, 0.24, 0.31, 0.45], _noise(0.04, 3200.0, 2400.0, 25.0, 0.001), 1.7)
+	parts.append([_knock(3800.0, 75, 2.0), Synth.seconds(0.6), 0.85])
+	parts.append_array(_on_times([0.86, 0.98, 1.1], _noise(0.07, 2600.0, 3600.0, 12.0, 0.004), 0.9, 0.15))
+	parts.append_array(_on_times([0.86, 0.98, 1.1], _tone(0.07, _hz(58), _hz(63), "square_dark", 12.0), 0.12))
+	return _mix(parts, true)
 
 
 static func _flank_call() -> PackedFloat32Array:

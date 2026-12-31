@@ -199,6 +199,17 @@ const MAKE_ROOM := {
 	"warn_tether": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_flap": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_reel": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_jaw": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_disc": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_tube": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_net": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_slab": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_ballast": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_hook": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_lens": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_vent": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_hammer": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_rack": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 }
 
 

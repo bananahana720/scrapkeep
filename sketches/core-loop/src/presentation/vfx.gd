@@ -1056,6 +1056,7 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	var node: MeshInstance3D = slot["node"]
 	var refill := kind == "field_tool" and silhouette == Rows.shape("jumped")
 	slot["bank"] = player.state.air_actions if refill else 0
+	slot["on_ball"] = Vector3.INF
 	var mark := refill or kind == "cause_fired" or (kind == "cause_armed" and facing == Vector3.ZERO)
 	node.mesh = _mark if mark else _meshes.get(silhouette, _meshes["flash"])
 	node.global_position = at
@@ -1110,6 +1111,15 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	return slot
 
 
+# A sign about the ball rolls along with it: a fast ball leaves one that stays behind out of the picture in a moment.
+func ball_glyph(kind: String, offset: Vector3, size_from: float, size_to: float, life: float, facing := Vector3.ZERO, shape := "") -> void:
+	@warning_ignore("unsafe_method_access")
+	var ball: Vector3 = player.shown_position()
+	var slot := glyph(kind, ball + offset, size_from, size_to, life, facing, shape, Color(0, 0, 0, 0), "P1")
+	if not slot.is_empty():
+		slot["on_ball"] = offset
+
+
 func end_glyph(slot: Dictionary, at: Vector3) -> void:
 	if slot.is_empty() or slot["t"] >= 1.0 or not slot["node"].global_position.is_equal_approx(at):
 		return
@@ -1147,6 +1157,11 @@ func _draw_glyph(slot: Dictionary) -> void:
 			return
 		base = _facing_basis("", Vector3.ZERO)
 		node.global_position = player.shown_position() - base.y * 1.42
+	var on_ball: Vector3 = slot.get("on_ball", Vector3.INF)
+	if on_ball.is_finite():
+		@warning_ignore("unsafe_method_access")
+		var ball: Vector3 = player.shown_position()
+		node.global_position = ball + on_ball
 	if slot.get("spin", 0.0) > 0.0:
 		base = base * Basis(Vector3.BACK, slot["spin"] * t)
 	node.basis = base.scaled(Vector3.ONE * size)

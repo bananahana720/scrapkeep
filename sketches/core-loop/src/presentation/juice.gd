@@ -1046,11 +1046,9 @@ func _on_death_averted(_hp: float) -> void:
 	if vfx == null:
 		return
 	@warning_ignore("unsafe_method_access")
-	var at: Vector3 = player.shown_position()
+	vfx.ball_glyph("death_averted", Vector3.UP * 1.9, 0.8, 1.8, 0.7)
 	@warning_ignore("unsafe_method_access")
-	vfx.glyph("death_averted", at + Vector3.UP * 1.9, 0.8, 1.8, 0.7, Vector3.ZERO, "", Color(0, 0, 0, 0), "P1")
-	@warning_ignore("unsafe_method_access")
-	vfx.glyph("death_averted", at, 1.0, 7.0, 0.45, Vector3.UP, "ring", Color(0, 0, 0, 0), "P1")
+	vfx.ball_glyph("death_averted", Vector3.ZERO, 1.0, 7.0, 0.45, Vector3.UP, "ring")
 
 
 # Draws only what the accepted blow says: its side and whether it was marked.
