@@ -27,6 +27,8 @@ func _initialize() -> void:
 	_from_its_side()
 	_refused()
 	_by_the_clock()
+	_at_a_gate()
+	_called_though_hurt()
 	var step := (World as GDScript).source_code.get_slice("func _step_director(", 1).get_slice("\nfunc ", 0)
 	told = _t.check("no horde while the player picks a gate or flies", step.contains('away = stands in ["gates", "launch"]'), "")
 	var kill := (World as GDScript).source_code.get_slice("func _on_enemy_killed(", 1).get_slice("\nfunc ", 0)
@@ -109,3 +111,28 @@ func _by_the_clock() -> void:
 	var _wait := _until(Rhythm.Phase.REST)
 	_go(1)
 	told = _t.eq("the clock's own horde says so, and that it was left behind", _heard, [["called", false], ["begun", false], ["ended", false, 0, true]])
+
+
+# At a gate the rhythm stands still, and its rest and its fade still keep the clock's machines out.
+func _at_a_gate() -> void:
+	for phase: int in [Rhythm.Phase.REST, Rhythm.Phase.FADE]:
+		_fresh()
+		var _wait := _until(phase)
+		_director.arrivals.clear()
+		_director.away = true
+		var sent := 0
+		for _i in roundi(25.0 / STEP):
+			var due := _director.advance(STEP, 0)
+			sent += due.size() + _director.arrivals.size()
+			_director.arrivals.clear()
+		var name_of: String = Rhythm.Phase.find_key(phase)
+		told = _t.check("%s at a gate: nobody is sent for 25 s" % name_of, _director.rhythm.phase == phase and sent == 0, "%d sent, phase %s" % [sent, Rhythm.Phase.find_key(_director.rhythm.phase)])
+
+
+func _called_though_hurt() -> void:
+	_fresh()
+	var _taken := _horde.call_horde(Vector3(200.0, 0.0, 0.0))
+	_director.rhythm.hurt(1.0)
+	var hot := _director.rhythm.heat >= Rhythm.PEAK
+	_go(2)
+	told = _t.check("a called horde still comes when the ball was hit hard right after", hot and _heard == [["called", true]] and not _director.arrivals.is_empty(), "%s, %d on the way" % [_heard, _director.arrivals.size()])

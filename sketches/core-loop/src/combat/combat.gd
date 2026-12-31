@@ -96,6 +96,7 @@ const FOOTHOLD_UP := 0.5
 const HORDE_NEAR_CAP := 24
 const CROWD_PER_BOLT := 2
 const CROWD_PER_LINE := 40
+const NIP_LEAVES := 0.2
 const DEFAULT_LOD_PRESET := "A"
 const HORDE_MID_CAP := 14
 const LOD_PRESETS := {
@@ -3190,9 +3191,11 @@ func _shoot_crowd(bolt: Dictionary, from: Vector3, to: Vector3) -> void:
 
 
 ## A nip of the horde's light machines at a ball that has lost its speed. It never throws the ball and holds back no
-## blow of a full machine.
+## blow of a full machine. It wears the ball down to NIP_LEAVES of its health and no further: the heavy ones kill.
 func crowd_nips(health: float, from: Vector3) -> void:
 	var run: Object = ctx.run
+	if ctx.run.hp <= ctx.run.max_hp * NIP_LEAVES:
+		return
 	if blows_live() and not AttackBudget.at_peace() and not run.call(&"shielded"):
 		run.call(&"damage", health, "horde", {"from": from})
 

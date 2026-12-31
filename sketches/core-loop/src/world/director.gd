@@ -625,11 +625,11 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	while _timer <= 0.0:
 		_timer += interval()
 		ticks += 1
-	if rhythm != null and not _rhythm_held() and ticks > 0:
+	if rhythm != null and not _others_rule() and ticks > 0:
 		ticks = rhythm.let_through(ticks, quiet)
 		if ticks == 0:
 			return due
-	if rhythm != null and rhythm.phase != CrowdRhythm.Phase.BUILD and not _rhythm_held():
+	if rhythm != null and rhythm.phase != CrowdRhythm.Phase.BUILD and not _others_rule():
 		return due
 	if quiet:
 		banked += ticks
@@ -675,7 +675,12 @@ func horde_gates() -> Array[Vector2]:
 
 
 func _rhythm_held() -> bool:
-	return away or charging or paused or not _held_by.is_empty() or not crowd.is_empty()
+	return away or _others_rule()
+
+
+# At a gate the rhythm stands still too, but nobody else sends machines there: its rest still keeps them out.
+func _others_rule() -> bool:
+	return charging or paused or not _held_by.is_empty() or not crowd.is_empty()
 
 
 # The horde stands at its gates while the sign lasts, set out for where the ball will be by then.

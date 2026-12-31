@@ -54,7 +54,6 @@ const ROWS := {
 	"warden": "The big one's ring filled up with you in it. Back off, then hit.",
 	"warden_counter": "The big one hits back when it staggers. Once, then get clear.",
 	"silt_boil": "Mud boiled up under you. It finds whoever stands still. Keep rolling.",
-	"horde": "All those little ones, and you stood still. Keep rolling and they fly.",
 	"flood": "The water had you. Up, love. Anywhere up.",
 	"cinder_floor": "You stood on the hot floor. Keep rolling. Same as my kitchen.",
 	"pocket_veil": "You stayed out in the bad air. Get back inside the ring.",

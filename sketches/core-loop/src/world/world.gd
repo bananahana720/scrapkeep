@@ -2469,9 +2469,7 @@ func _step_crowd(delta: float, ball: Vector3) -> void:
 	if light_horde == null:
 		return
 	var crowd: Director = director
-	light_horde.escort(crowd.charging)
-	if crowd.rhythm_held() and not crowd.charging and light_horde.is_on():
-		light_horde.leave()
+	light_horde.mind(crowd.charging, crowd.rhythm_held())
 	light_horde.step(delta, ball, ctx.player.state.velocity)
 	crowd.light_near = light_horde.is_on()
 
@@ -2483,6 +2481,9 @@ func coming_horde() -> Dictionary:
 
 func _step_director(delta: float) -> void:
 	if crown_works != null and crown_works.quiet():
+		if light_horde != null:
+			light_horde.mind(false, true)
+			light_horde.step(delta, _ball_now(), ctx.player.state.velocity)
 		return
 	var stands: String = ctx.flow.state_name()
 	director.charging = stands == "beacon"

@@ -82,7 +82,8 @@ func advance(delta: float, engaged: bool, rolled_m: float, held := false, near :
 	_alone = 0.0 if engaged or near else _alone + delta
 	match phase:
 		Phase.BUILD:
-			if heat >= PEAK:
+			# One that was called comes, however hard the ball was hit since.
+			if heat >= PEAK and not asked:
 				_enter(Phase.FADE)
 			elif _left <= 0.0 and not quiet:
 				_enter(Phase.SIGN)
