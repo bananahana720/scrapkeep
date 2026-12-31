@@ -2,7 +2,7 @@
 extends SceneTree
 
 # The last round is ridden on the bank. Whoever throws from up there and holds on is wound in round the pump, and the last
-# horn stands open on that very circle. Bursts are on and nobody fills the health up.
+# horn runs ahead of the ball on that very circle. Holding on alone never wins: the line parts, and the player lives. Bursts are on and nobody fills the health up.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -72,21 +72,31 @@ func _hold(from: float, speed: float, side: float) -> void:
 	p.grapple_to(driver.grip_point(), Vector3.UP, w)
 	p.source.hold = {"harpoon_held": true, "move": Vector2(0, 1)}
 	game.run.hp = game.run.max_hp
-	var took := -1.0
 	var before := way
 	var fast := 0
 	var least := INF
-	for tick in hz * 4:
+	var full := 0
+	var nearest := INF
+	var parted := false
+	for tick in hz * 8:
 		await _frames(1)
 		if not is_instance_valid(w) or w.hp <= 0.0:
-			took = float(tick) / hz
+			break
+		if driver.swing.ready():
+			full += 1
+			nearest = minf(nearest, driver.booms.ahead())
+		elif full > 0:
+			parted = true
 			break
 		var v: Vector3 = p.planar_velocity()
 		least = minf(least, v.length())
-		# A view that follows the way the ball goes.
+		# A view that follows the way the ball goes. With a view that stands still, holding forward would brake the ball.
+		game.camera.yaw = atan2(-v.x, -v.z)
 		fast += int(before.angle_to(v) > FAST_VIEW / hz)
 		before = before.slerp(v.normalized(), 1.0) if v.length() > 1.0 else before
-	t.check(case + ": holding on ends in the mouth", took > 0.5, "%.2f s" % took)
+	t.check(case + ": holding on alone does not win", parted and is_instance_valid(w) and w.hp > 0.0)
+	t.check(case + ": the line holds as long as the sign asks for the release", absf(float(full) / hz - driver.swing.FUSE) < 0.05, "%.2f s" % (float(full) / hz))
+	t.check(case + ": the mouth is never passed", nearest > 0.1, "%.2f rad" % nearest)
 	t.check(case + ": the ball never slows down", least > speed * 0.8, "%.1f m/s" % least)
 	t.check(case + ": the view turns fast only for a moment", float(fast) / hz < 1.2, "%.2f s" % (float(fast) / hz))
 	t.check(case + ": the player lives", game.run.hp > 0.0, "%.0f" % game.run.hp)
