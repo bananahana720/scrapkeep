@@ -41,6 +41,10 @@ var point := Vector3.ZERO
 var normal := Vector3.UP
 var contact := false
 var imprint := false
+# Rock or grass that the sky parks count as cloud.
+var firm := false
+# Poured concrete, which is drawn as metal is.
+var paved := false
 var on_lake := false
 var in_pool := false
 var weight := 0.0
@@ -193,6 +197,8 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 	point = at - normal * Tuning.RADIUS
 	contact = state.grounded
 	imprint = false
+	firm = false
+	paved = false
 	gust = Vector3.ZERO
 	if _terrain == null or not _terrain.has_method("material_at"):
 		return
@@ -262,7 +268,8 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 	kind = int(FINISH.get(surface, palette.get(surface, SAND)))
 	_dust = DustRows.of("" if map == null else str(map.get("title")), surface, Vector2(at.x, at.z))
 	# The sky parks count their rock and grass as cloud. Only the real cloud parts and closes behind the ball.
-	var firm := kind == CLOUD and surface in FIRM
+	paved = surface == "concrete"
+	firm = kind == CLOUD and surface in FIRM
 	imprint = state.on_floor() and normal.y >= 0.65 and (kind != METAL or drift > 0.35) and not firm
 
 

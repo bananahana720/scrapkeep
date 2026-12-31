@@ -30,6 +30,10 @@ const COL_RANGE_RE = /^range\s*\(\s*(?:\d+\s*,\s*)?([A-Za-z_][\w.]*)\.size\s*\(\
 const COL_SIZE_RE = /^([A-Za-z_][\w.]*)\.size\s*\(\s*\)$/;
 const COL_IDENT_RE = /^([A-Za-z_][\w.]*)$/;
 
+const HOLD_FILE = "src/movement/exception_hold.gd";
+const BALL_EXCEPTION_RE = /\b(?:\w*ball|body\(\))\.(?:add|remove)_collision_exception_with\s*\(/g;
+const HAS_NULL_RE = /\.(?:has|find|count)\s*\(\s*null\s*\)/g;
+
 function stripComment(line) {
   const hashIdx = line.indexOf("#");
   if (hashIdx < 0) return line;
@@ -377,15 +381,48 @@ function lintUnparentedQueueFree(file, text, view) {
   return findings;
 }
 
+// quirk: the ball keeps the exception of a body that is freed, and every reading of its list is then an engine error.
+// quirk: a failed load or find_child leaves an empty object, which equals null but which Array.has(null) passes over.
+function lintCalls(file, text, view, re, message) {
+  return [...text.matchAll(re)]
+    .map((match) => [view.locate(match.index), match[0]])
+    .filter(([i, call]) => view.ensure() && view.codeAt(i).includes(call))
+    .map(([i]) => ({ rule: "L71", path: file, line: i + 1, message }));
+}
+
+export function lintFailedLoads(file, text, view = makeLazyLines(text)) {
+  return lintCalls(
+    file,
+    text,
+    view,
+    HAS_NULL_RE,
+    "a failed load or find_child is an empty object, which this passes over; ask list.all(is_instance_valid)",
+  );
+}
+
 export function lintL71(file, rel, text) {
+  const hasException =
+    text.includes("_collision_exception_with") && rel.startsWith("src/") && rel !== HOLD_FILE;
   const hasSurface = text.includes("surface_begin");
   const hasDisable = text.includes("PROCESS_MODE_DISABLED");
   const hasQueueFree =
     text.includes("queue_free") &&
     (text.includes("take_off") || text.includes("is_inside_tree") || text.includes("remove_child"));
-  if (!hasSurface && !hasDisable && !hasQueueFree) return [];
+  const hasNull = text.includes("null)");
+  if (!hasSurface && !hasDisable && !hasQueueFree && !hasException && !hasNull) return [];
   const view = makeLazyLines(text);
   const out = [];
+  if (hasException)
+    out.push(
+      ...lintCalls(
+        file,
+        text,
+        view,
+        BALL_EXCEPTION_RE,
+        "the ball would remember this body after it is freed; use the ball's exceptions.hold(body) and .let_go(body) instead",
+      ),
+    );
+  if (hasNull) out.push(...lintFailedLoads(file, text, view));
   if (hasSurface) out.push(...lintImmediateMesh(file, text, view));
   if (hasDisable) out.push(...lintProcessModeDisabled(file, rel, text, view));
   if (hasQueueFree) out.push(...lintUnparentedQueueFree(file, text, view));

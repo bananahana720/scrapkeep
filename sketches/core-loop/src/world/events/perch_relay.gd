@@ -64,6 +64,7 @@ const COLD := Color("637485")
 
 var active := false
 var pull_beside_m := PULL_BESIDE_M
+var _struck := Vector3.INF
 # How far the road may begin from the spire's middle on the way to the gates.
 var road_last_m := INF
 var source := Vector3.INF
@@ -365,6 +366,7 @@ func _deliver(ball: Vector3, at: Vector3) -> void:
 	if not _hand.receive_strike():
 		return
 	_carry.spend()
+	_struck = at
 	bolt.emit(ball, at)
 	if _hand.fleet != null:
 		_hand.fleet.discover("bolt_home", at)
@@ -377,6 +379,16 @@ func _deliver(ball: Vector3, at: Vector3) -> void:
 		_show_feet()
 	else:
 		_after_hit()
+
+
+# The post the bolt was brought to last.
+func struck() -> Vector3:
+	return _struck
+
+
+# Where the hand is while a bolt tears it off its post, until it lies and the piece breaks. INF at any other time.
+func pulled() -> Vector3:
+	return _hand.global_position if _crashing and is_instance_valid(_hand) else Vector3.INF
 
 
 # Ahead of the ball and beside its line, on the side the hand comes from, so it neither crosses the ball's way nor
