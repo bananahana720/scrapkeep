@@ -137,9 +137,9 @@ func _physics_process(delta: float) -> void:
 			thrown(way[0], way[1])
 	var phase := rules.phase
 	var reached := rules.mult
-	var leaves: bool = _ctx.flow.call(&"leaving")
-	# The ride out ends the chain with its pay: nothing earned stays behind in a park.
-	var pay := rules.end() if leaves else rules.tick(delta)
+	# Taking the part at the way out ends the chain with its pay. Later is too late: a park has ways out that end it at once.
+	var leaves: String = _ctx.flow.call(&"state_name")
+	var pay := rules.end() if leaves == "launch" else rules.tick(delta)
 	if reached > 0 and rules.mult == 0:
 		if pay > 0.0:
 			var _cogs: int = _ctx.build.call(&"give_cogs", ball, pay)
