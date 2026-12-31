@@ -79,6 +79,12 @@ func _run() -> void:
 	var run: RunState = game.run
 	var ball: Node3D = game.player
 	run.scrap += SCRAP
+	var warm := game.get_node_or_null("BakeWarm")
+	if warm == null:
+		warm = Node.new()
+		warm.name = "BakeWarm"
+		game.add_child(warm)
+	warm.process_mode = Node.PROCESS_MODE_ALWAYS
 	var hz := Engine.physics_ticks_per_second
 	var terrain: Object = game.ctx.terrain
 	var at: Vector3 = terrain.call("drop_point", -16, 581.0, 1.0)
@@ -103,6 +109,7 @@ func _run() -> void:
 	var stages := {}
 	var opened: Array[String] = []
 	var menu := game.get_node("PauseMenu")
+	_ok = _t.eq("(premise) what warms up machines ahead rests meanwhile", warm.process_mode, Node.PROCESS_MODE_DISABLED)
 	var drawn_first := 0
 	var pictures := 0
 	while game.enters_covered() and pictures < PICTURES_MOST:
@@ -127,6 +134,7 @@ func _run() -> void:
 	menu.call("open")
 	_ok = _t.check("after that one does", bool(menu.call("is_open")))
 	menu.call("close")
+	_ok = _t.eq("machines are warmed up ahead again", warm.process_mode, Node.PROCESS_MODE_ALWAYS)
 	_ok = _t.eq("the run is in the second park", run.stage, 2)
 	game.free()
 	quit(_t.verdict())
