@@ -2802,7 +2802,7 @@ func _job() -> String:
 	return "leave_wall" if active() and phase == 3 and hazards.any(_heats_bank) else ""
 
 
-static func _heats_bank(h) -> bool:
+static func _heats_bank(h: Variant) -> bool:
 	return is_instance_valid(h) and h is BankFlood and h.age < h.warn_seconds + h.live_seconds - BankFlood.CRUST_S
 
 
