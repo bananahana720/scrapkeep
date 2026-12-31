@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/ui/hud.gd arriving _moss_speaking
+# guards: src/presentation/flourish_cues.gd _on_stage_entered
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

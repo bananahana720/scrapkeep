@@ -55,6 +55,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	await _start()
+	await _parks()
+	game.free()
+	quit(t.verdict())
+
+
+func _start() -> void:
 	seed(1)
 	game = Game.new()
 	game.test_mode = true
@@ -69,8 +76,11 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	game.run.set_max_hp(1.0e6)
 	game.events.player_hit.connect(func(_amount: float, by: String): hits.append(by))
-	var usual := Engine.physics_ticks_per_second
 	Engine.max_physics_steps_per_frame = 8
+
+
+func _parks() -> void:
+	var usual := Engine.physics_ticks_per_second
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--stage="):
 			only = int(arg.get_slice("=", 1))
@@ -96,8 +106,6 @@ func _run() -> void:
 					await _enter(stage)
 					await _gives_way(hz, kind)
 	Engine.physics_ticks_per_second = usual
-	game.free()
-	quit(t.verdict())
 
 
 func _enter(stage: int) -> void:
@@ -243,7 +251,10 @@ func _far_from_the_warden(hz: int) -> void:
 	if not t.check(says + "the rogue is met", is_instance_valid(rogue)):
 		return
 	_fights(rogue)
-	var spot: Vector2 = middle + middle.direction_to(plan.at) * FAR_M
+	# Where a place says how far it follows, still on its ground: past that it goes home, Warden or not.
+	@warning_ignore("unsafe_method_access")
+	var ground := float(plan.place.get("lets_go_m", INF)) - BESIDE_M
+	var spot: Vector2 = middle + middle.direction_to(plan.at) * maxf(FAR_M, middle.distance_to(plan.at) - ground)
 	_put(spot)
 	rogue.global_position = game.ctx.terrain.drop_point(spot.x + BESIDE_M, spot.y, rogue.half_height + 0.2)
 	for i in hz:

@@ -11,7 +11,10 @@ const Rogue := preload("res://src/combat/rogue.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Vault := preload("res://src/combat/vault.gd")
 const CodexEntries := preload("res://src/combat/codex_entries.gd")
+const Context := preload("res://src/core/context.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
@@ -114,6 +117,13 @@ const WARDEN_FELL_S := 8.0
 # While the gates stand the peace is given again in pieces this long. A strike this soon after the win still belongs to it.
 const GATES_PEACE_S := 0.5
 const GATES_FIRST_S := 1.5
+# By an open stall whoever fights may shop again once they have struck nobody for this long. Long enough for those they
+# struck to answer: resting between two blows does not keep them quiet.
+const STALL_REST_S := 5.0
+const STALL_NEAR_M := 22.0
+const STALL_KEEP_M := 28.0
+# How far from the stall the machines stand back in the quiet: past the reach a piece is bought from, and a roll more.
+const STALL_ROOM_M := 16.0
 const ARRIVAL_S := 8.0
 const ARRIVAL_STILL_S := 20.0
 const ARRIVAL_ROLLS_MPS := 1.0
@@ -439,6 +449,11 @@ var _arriving := false
 # The gates stand and the player has struck nobody since the win. Counted from when they came up.
 var _gates_quiet := false
 var _gates_stood_s := -1.0
+# The nearest open stall within so many metres of a place, or Vector3.INF. The racks say so.
+var stall_near := Callable()
+# The stall the machines stand back from.
+var _stall := Vector3.INF
+var _unstruck_s := 0.0
 var _awaits_roll := false
 var _hit_attack := ""
 var _hit_big := 0.0
@@ -481,7 +496,7 @@ func _init() -> void:
 	door.hook("hit", "companion_assist", _hook_companion_assist)
 
 
-func _stage_table():
+func _stage_table() -> Variant:
 	return stage_defs if stage_defs != null else ctx.stages
 
 
@@ -559,7 +574,8 @@ func setup(ctx_ref) -> void:
 			ctx.terrain.surface_changed.connect(_clear_cannon_ground_cache)
 	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"),
 		func(along: float, across: float) -> float: return BallRules.push_towards(ctx.tuning, along, across),
-		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"))
+		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"),
+		Callable(ctx.player, "pull_way"))
 	near_miss.ground_on = _ball_has_ground
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)
@@ -681,10 +697,11 @@ func setup(ctx_ref) -> void:
 	ctx.events.harpoon_smashed.connect(_on_mutation_smash)
 	ctx.events.slammed.connect(_ground_fault)
 	ctx.events.enemy_struck.connect(_dispatch_reaction_hit)
-	ctx.events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, _force: float):
+	ctx.events.enemy_struck.connect(func(_enemy: Node3D, kind: String, _force: float):
 		if _by_hand:
 			_end_arrival()
-			_break_gates_quiet())
+			if not _is_bump(kind):
+				_break_gates_quiet())
 	ctx.events.line_state_changed.connect(_dispatch_reaction_line)
 	ctx.events.slammed.connect(_on_slam_crack)
 	ctx.events.dismounted.connect(_on_dismounted_sentry)
@@ -820,6 +837,14 @@ func setup(ctx_ref) -> void:
 	elif env_outline == "single":
 		EnemyModelKit.single_pass_outline_enabled = true
 	_declare_codex()
+
+
+# They join the tree in setup(). Without it nobody else frees them.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for kit: Node in [patch, sable, rivet_turns, cannon_turns]:
+			if is_instance_valid(kit) and kit.get_parent() == null:
+				kit.free()
 
 
 func _exit_tree() -> void:
@@ -1163,7 +1188,8 @@ func _kill_tags(enemy: Node3D, affix_id: String) -> Dictionary:
 	if enemy.has_meta(REEL_MARK):
 		jackpot = _clock - float(enemy.get_meta(REEL_MARK)) <= REEL_KILL_WINDOW
 	var tags := {"elite": bool(enemy.get_meta("elite_pack", false)) or affix_id != "",
-		"jackpot": jackpot, "yard": bool(enemy.get_meta("yard_crew", false)), "hand": had_hand_in(enemy)}
+		"jackpot": jackpot, "yard": bool(enemy.get_meta("yard_crew", false)), "hand": had_hand_in(enemy),
+		"id": enemy.get_instance_id()}
 	var look := ImpactLook.current(enemy)
 	if look.has("wreck"):
 		tags["wreck"] = look.wreck
@@ -2125,6 +2151,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var playing: bool = ctx.flow.in_play()
 	ctx.camera.shoulder_target = 1.0 if playing and ctx.player.kit.mounted else 0.0
+	var seen: Context = ctx
+	seen.tell_camera(playing)
 	if not playing or ctx.run.class_def == null:
 		return
 	_clock += delta
@@ -2771,7 +2799,7 @@ static func fused_bits(bits: int) -> int:
 	return ShotBits.union(bits, pierce)
 
 
-func _audio():
+func _audio() -> Variant:
 	var presentation = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	return presentation.get("audio") if presentation != null else null
 
@@ -3114,7 +3142,7 @@ func _evolution_live(part_id: String) -> bool:
 	return ctx != null and ctx.run != null and Synergies.evolved_live(part_id, ctx.run.parts)
 
 
-func _field():
+func _field() -> Variant:
 	var build = ctx.build if ctx != null else null
 	return build.get("field") if build != null else null
 
@@ -3123,6 +3151,9 @@ func _on_bolt_flight(bolt: Dictionary, from: Vector3, to: Vector3) -> bool:
 	_last_flight_breaks_props = bool(bolt.get("breaks_props", false)) and String(bolt.get("source", "")) == "weapon"
 	_last_flight_break_radius = float(bolt.get("prop_break_radius", 2.2))
 	_last_flight_weapon = String(bolt.get("weapon_id", "weapon"))
+	var told: Callable = ctx.shot_passed
+	if told.is_valid() and String(bolt.get("source", "")) == "weapon":
+		told.call(from, to)
 	if not bool(bolt.get("hoar", false)) or String(bolt.get("source", "")) != "weapon":
 		return false
 	var field = _field()
@@ -3655,11 +3686,11 @@ func ledger_hit(enemy: Node3D, damage: float, from: Vector3, knock: float, sourc
 	return tally.ledger_hit(enemy, damage, from, knock, source) if tally != null else 0.0
 
 
-func cannon_floor(at: Vector3):
+func cannon_floor(at: Vector3) -> Variant:
 	return _cannon_floor(at)
 
 
-func cannon_audio():
+func cannon_audio() -> Variant:
 	return _cannon_audio()
 
 
@@ -3751,7 +3782,7 @@ func _chain(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) 
 	return first_jump
 
 
-func _knob(name: String):
+func _knob(name: String) -> Variant:
 	return ctx.player.tree.knob(name)
 
 
@@ -4664,7 +4695,7 @@ static var _exposure_mesh: ArrayMesh
 static var _exposure_material: ShaderMaterial
 
 
-func _cannon_audio():
+func _cannon_audio() -> Variant:
 	var presentation = ctx.root.get("presentation")
 	return presentation.audio if presentation != null else null
 
@@ -4727,7 +4758,7 @@ func _cannon_line_fire(fraction: float, mult: float, target: Node3D) -> void:
 		audio.cannon_line(ctx.player.chain.combo)
 
 
-func _cannon_floor(at: Vector3):
+func _cannon_floor(at: Vector3) -> Variant:
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.1,
 		at - Vector3.UP * Weapons.VOID_DROP, CannonAugments.WORLD_MASK))
@@ -6134,7 +6165,7 @@ static func _pinnable(enemy) -> bool:
 	return enemy.has_method("knock") and enemy.has_method("is_dead") and not enemy.is_dead()
 
 
-func _director():
+func _director() -> Variant:
 	var world = ctx.root.get_node_or_null("World") if ctx.root != null else null
 	var director = world.get("director") if world != null else null
 	if director == null:
@@ -6229,11 +6260,17 @@ func warden_fell(at: Vector3) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if enemy is EnemyBase and enemy.kind != "warden":
 			enemy.drop_everything()
-			if is_instance_valid(enemy.machine):
-				enemy.machine.daze(at, func() -> bool: return AttackBudget.at_peace())
+	_all_look_at(at)
 	for shot in get_tree().get_nodes_in_group("enemy_shot"):
 		if shot.has_method("call_off"):
 			shot.call_off()
+
+
+# Their lamps go out and their heads turn to `at`, for as long as the peace lasts.
+func _all_look_at(at: Vector3) -> void:
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if enemy is EnemyBase and is_instance_valid(enemy.machine):
+			enemy.machine.daze(at, func() -> bool: return AttackBudget.at_peace())
 
 
 # Whoever comes into a park sees it and feels the ball before anybody strikes: the peace is counted from the first
@@ -6269,11 +6306,13 @@ func _end_arrival() -> void:
 
 
 # After a win nobody starts a blow for as long as the gates stand, so the player may read them, also after a Continue
-# there. It ends with the way out, or when the player strikes a machine first.
+# there. It ends with the way out, or when the player strikes a machine first. By an open stall it comes back once the
+# player has struck nobody for a while, and there the machines stand back from the stall.
 func _watch_gates(delta: float) -> void:
 	if not ctx.flow.calm():
 		_gates_quiet = false
 		_gates_stood_s = -1.0
+		_stand_back_from(Vector3.INF)
 		return
 	if _gates_stood_s < 0.0:
 		_gates_stood_s = 0.0
@@ -6281,11 +6320,45 @@ func _watch_gates(delta: float) -> void:
 		if not AttackBudget.at_peace():
 			warden_fell(ctx.player.shown_position())
 	_gates_stood_s += delta
+	_unstruck_s += delta
+	var player: PlayerBall = ctx.player
+	var ball := player.ball_position()
+	var stall := Vector3.INF
+	if stall_near.is_valid():
+		stall = stall_near.call(ball, STALL_KEEP_M if _stall.is_finite() else STALL_NEAR_M)
+	if not _gates_quiet and stall.is_finite() and _unstruck_s >= STALL_REST_S:
+		_gates_quiet = true
+		warden_fell(ball)
 	if _gates_quiet:
 		AttackBudget.make_peace(GATES_PEACE_S)
+	_stand_back_from(stall if _gates_quiet else Vector3.INF)
+
+
+# The machine gives way, not the ball: they back out of the stall's room, and stand at its edge with their heads to it.
+func _stand_back_from(stall: Vector3) -> void:
+	if not stall.is_finite() and not _stall.is_finite():
+		return
+	if stall.is_finite() and stall != _stall:
+		_all_look_at(stall)
+	_stall = stall
+	for foe: Node in get_tree().get_nodes_in_group("enemy"):
+		var enemy := foe as EnemyBase
+		if enemy != null and enemy.kind != "warden":
+			enemy.stand_back(stall, STALL_ROOM_M)
+
+
+# By the quiet stall, a ball that rolls no faster than a walk and touches a machine has bumped into it, or it into the
+# ball. That is no attack.
+# A tool of the kit may strike as a ram too, from a ball at rest: that is one.
+func _is_bump(kind: String) -> bool:
+	var player: PlayerBall = ctx.player
+	var tuning: Tuning = ctx.tuning
+	var came := player.pre_contact_velocity()
+	return _stall.is_finite() and kind == "ram" and _pending.get("source", "") == "ram_or_contact" and SpeedTier.of(Vector2(came.x, came.z).length(), tuning.tier_cruise()) == SpeedTier.WALK
 
 
 func _break_gates_quiet() -> void:
+	_unstruck_s = 0.0
 	if _gates_quiet and _gates_stood_s > GATES_FIRST_S:
 		_gates_quiet = false
 		AttackBudget.end_peace()
@@ -6485,7 +6558,7 @@ func codex_entries() -> Array:
 	return CodexEntries.all()
 
 
-func _codex():
+func _codex() -> Variant:
 	return ctx.get("codex") if ctx != null else null
 
 
@@ -7820,8 +7893,7 @@ func _step_wrecking_flail(delta: float, ball: Vector3, _anchor: Vector3, _kit, t
 			if enemy.global_position.distance_to(ball) > reach + _hull(enemy):
 				continue
 			var had_armor := false
-			if "plates" in enemy and int(enemy.plates) > 0:
-				enemy.plates = maxi(0, int(enemy.plates) - 1)
+			if _sheds_plate(enemy):
 				had_armor = true
 			if enemy.has_method("plating_for") and float(enemy.plating_for("ram", "")) > 0.0:
 				_add_shred(enemy, shred_amt)
@@ -7869,8 +7941,14 @@ func _consume_grapple_mut_strike(hit: Dictionary) -> void:
 		_note_grapple_mut("tether_slam", {"stage": "contact_crush", "at": hit["at"], "mult": mult, "dealt": dealt})
 	if wrecking_flail_taut_active() and kind in CONTACT_KINDS and is_instance_valid(enemy):
 		_add_shred(enemy, float(_grapple_mut_row("wrecking_flail").get("armor_shred_bonus", 25.0)))
-		if "plates" in enemy and int(enemy.plates) > 0:
-			enemy.plates = maxi(0, int(enemy.plates) - 1)
+		if enemy.has_method("shed_plate") and not enemy.call("is_dead"):
+			var _shed := _sheds_plate(enemy)
+
+
+# Takes the armour of a machine that has some, and says whether any came off.
+func _sheds_plate(enemy: Node3D) -> bool:
+	return enemy.has_method("shed_plate") and enemy.call("shed_plate")
+
 
 func nitro_siphon_left() -> float:
 	return consumables.nitro_left
@@ -8027,13 +8105,13 @@ func _reset_w47_h1_state() -> void:
 		hfx.clear()
 
 
-func _hero_fx():
+func _hero_fx() -> Variant:
 	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	var vfx_node = pres.get("vfx") if pres != null else null
 	return vfx_node.get("hero_fx") if vfx_node != null else null
 
 
-func _h1_audio():
+func _h1_audio() -> Variant:
 	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
 	return pres.get("audio") if pres != null else null
 
@@ -8713,10 +8791,10 @@ func _collect_pack_relay_nodes() -> Array[Vector3]:
 	return nodes
 
 
-# The body on the hook, if it is one to hit. A hanging load, a mast or a valve only holds the line.
+# The body on the hook, if it is one to hit. A hanging load, a mast, a stake or a valve only holds the line.
 func _hooked_foe() -> Node3D:
 	var body = ctx.player.kit.anchor_body
-	return body if is_instance_valid(body) and not body.is_in_group(Augments.WORLD_ANCHOR_GROUP) else null
+	return body if DamageDoor.takes_blows(body) and not body.is_in_group(Augments.WORLD_ANCHOR_GROUP) else null
 
 
 func _pick_pack_relay_target(origin: Vector3, reach: float, enemies: Array) -> Node3D:

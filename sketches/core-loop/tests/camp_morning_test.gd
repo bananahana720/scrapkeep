@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/camp_morning.gd _look
 
 # The start of a day in Camp (camp_morning.gd):
 #   - it says no while Camp does not stand, so that the run starts without it;

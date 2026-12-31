@@ -1,4 +1,4 @@
-# smoke: solo (plays the Mind's arena, the ride in the old hole and the credits in simulated time)
+# smoke: solo fixed-fps=15 (plays the Mind's arena, the ride in the old hole and the credits in simulated time)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -23,7 +23,7 @@ const TICK_LIMIT := 180 * 60
 
 var _game
 var _driver
-var _t := T.new("victory_lap_test")
+var _t
 var _ticks := 0
 var _phase := "boot"
 var _clock := 0.0
@@ -40,12 +40,17 @@ var _prelude_seen := false
 
 
 func _initialize() -> void:
+	_t = T.new("victory_lap_test")
+	if _t.refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
 
 
 func _physics_process(delta: float) -> bool:
+	if _t == null or _t.refused or _game == null:
+		return true
 	if _phase == "done" or _game.flow == null:
 		return false
 	_ticks += 1

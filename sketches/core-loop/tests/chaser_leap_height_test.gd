@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/chaser.gd _begin_vault
 
 # A chaser's leap always takes the same time, so its speed grows with the way it has to go. At a ball in the air it
 # leaps. At one far up a cliff it does not, for it would meet the ball faster than any solid may (SolidWatch.LIMIT_MPS).

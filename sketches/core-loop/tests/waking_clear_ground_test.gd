@@ -1,3 +1,4 @@
+# smoke: fixed-fps=15
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -22,7 +23,7 @@ const SECONDS := 15.0
 const RIM := 36.0
 const STEP := 1.5
 
-var t := T.new("waking_clear_ground_test")
+var t
 var game
 var boss
 var ball
@@ -39,6 +40,9 @@ var _planted: Node3D
 
 
 func _initialize() -> void:
+	t = T.new("waking_clear_ground_test")
+	if t.refused:
+		return
 	_run.call_deferred()
 
 

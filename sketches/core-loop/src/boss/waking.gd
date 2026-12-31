@@ -703,7 +703,7 @@ func _trace(event: String) -> void:
 			ctx.run.hp, _last_speed if event == "break" else ctx.player.planar_velocity().length(), str(ctx.player.shown_position() - _center), ctx.run.mass])
 
 
-func _audio():
+func _audio() -> Variant:
 	var view = ctx.root.get("presentation") if ctx != null else null
 	return view.audio if view != null else null
 
@@ -783,6 +783,11 @@ func scene_running() -> bool:
 # Where the player may leave once the fight is won, INF before.
 func way_out_at() -> Vector3:
 	return _sieve.way_out_at() if is_instance_valid(_sieve) else Vector3.INF
+
+
+# The way out as a goal: only once what the last blow did has been seen.
+func way_on() -> Vector3:
+	return way_out_at() if _finale.seen() else Vector3.INF
 
 
 # How far out the light on the floor has run, 0 when there is none.

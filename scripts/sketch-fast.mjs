@@ -1,11 +1,16 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
+  cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
@@ -63,12 +68,23 @@ import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
 import { userDataEnv } from "./lib/godot-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
+import { CONTRACT_PACKS, matchContractPacks, normalizeContractPath } from "./ci/contract-packs.mjs";
+import {
+  changedParts,
+  deadGuards,
+  functionsOf,
+  rankTests,
+  readTests,
+  unfoundTests,
+} from "./ci/change-fit.mjs";
 
 export {
   BATCH_MAX_MS,
   BATCH_MAX_TESTS,
   BATCH_TEST_MAX_MS,
+  CONTRACT_PACKS,
   batchable,
+  matchContractPacks,
   splitBatch,
   takeBatch,
   takeBatchPacked,
@@ -82,6 +98,15 @@ export const DEFAULT_ESTIMATE_MS = 180_000;
 export const UNKNOWN_BOT_NAME = /^(bot_.*|.*_sweep_.*)\.gd$/;
 export const HUB_TESTS = 25;
 export const CANARY_COUNT = 4;
+// quirk: the tests that fit the change best run whatever else is asked for: the first few always, more while their time lasts.
+export const FIT_ALWAYS = 5;
+export const FIT_BUDGET_MS = 60_000;
+export const FIT_MAX_MS = 150_000;
+export const FIT_UNTIMED_MS = 20_000;
+export const COVER_PLANT_MS = 90_000;
+
+export const GITHUB_SLOWNESS = 1.68;
+export const NEW_TEST_MAX_MS = 60_000;
 const HELP = `Usage: npm run sketch:fast [-- <flags>]
 
 Runs the Godot tests, the lint and the docs checks that what you changed calls for.
@@ -99,7 +124,11 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --receipt <name>   name of the result file (default fast)
   --ci-godot-only    leave the Node stages to CI
   --pre <number>     also the tests of this pull request
-  --fold-timings <receipt.json ...>   take test times from receipts`;
+  --fold-timings <receipt.json ...>   take test times from receipts
+
+The tests that share the most rare words with the changed functions run first. A test they would not lead to names
+what it guards near its top:  # guards: src/combat/warden.gd on_struck
+A new test has ${NEW_TEST_MAX_MS / 1000} s; a slower one says why near its top:  # slow: <why>`;
 
 export const ALWAYS = [
   "tests/save_fuzz_test.gd",
@@ -114,7 +143,7 @@ export const ALWAYS = [
 export const PATH_RULES = [
   {
     name: "park data",
-    match: /(^|\/)parks?\/|(^|\/)park_[^/]*$/,
+    match: /^(?!tests\/|tools\/blender\/)(?:.*\/)?(?:parks?\/|park_[^/]*$)/,
     tests: [
       "tests/park_park_*",
       "tests/park_bake_fresh_test.gd",
@@ -161,7 +190,7 @@ export const PATH_RULES = [
   },
   {
     name: "map standard",
-    match: /(^|\/)parks?\/|(^|\/)park_[^/]*$/,
+    match: /^(?!tests\/|tools\/blender\/)(?:.*\/)?(?:parks?\/|park_[^/]*$)/,
     tests: [
       "tests/park_landmark_sight_test.gd",
       "tests/site_markers_test.gd",
@@ -472,17 +501,52 @@ function handInTests(index, changed, hub, hubs) {
   return rows;
 }
 
-export function selectTests(index, changed, { hub = HUB_TESTS, handIn = false } = {}) {
+export function selectTests(
+  index,
+  changed,
+  { hub = HUB_TESTS, handIn = false, contractPacks = CONTRACT_PACKS } = {},
+) {
   const picked = new Map();
   const hubs = [];
   const unmapped = [];
   const shards = new Map();
-  const add = (test, tier, why) => {
+  const add = (test, tier, why, { required = false, packId = null } = {}) => {
     const prior = picked.get(test);
-    if (!prior || prior.tier > tier) picked.set(test, { tier, why });
+    if (!prior) {
+      const entry = { tier, why };
+      if (required) entry.required = true;
+      if (packId) entry.contractPacks = [packId];
+      picked.set(test, entry);
+      return;
+    }
+    const nextTier = Math.min(prior.tier, tier);
+    const nextRequired = Boolean(prior.required || required);
+    const preferNewWhy =
+      (required && !prior.required) || (required === Boolean(prior.required) && tier < prior.tier);
+    const entry = {
+      tier: nextTier,
+      why: preferNewWhy ? why : prior.why,
+    };
+    if (nextRequired) entry.required = true;
+    const mergedPacks = packId
+      ? [...new Set([...(prior.contractPacks ?? []), packId])].sort()
+      : prior.contractPacks;
+    if (mergedPacks && mergedPacks.length > 0) entry.contractPacks = mergedPacks;
+    picked.set(test, entry);
   };
   if (changed.length > 0)
     for (const test of expand(index, ALWAYS)) add(test, 0, "always (content pins)");
+  const triggeredPacks = matchContractPacks(changed, contractPacks);
+  const packMatched = new Set(triggeredPacks.flatMap((entry) => entry.matchedPaths));
+  for (const entry of triggeredPacks) {
+    const packTier = entry.required === true ? 0 : 1;
+    for (const test of expand(index, entry.tests)) {
+      add(test, packTier, `contract ${entry.id} (${entry.name}): ${entry.matchedPaths[0]}`, {
+        required: entry.required === true,
+        packId: entry.id,
+      });
+    }
+  }
   for (const rel of changed) {
     for (const rule of PATH_RULES)
       if (rule.match.test(rel))
@@ -522,13 +586,16 @@ export function selectTests(index, changed, { hub = HUB_TESTS, handIn = false } 
     if (
       reached === 0 &&
       stemTests(index, rel).length === 0 &&
-      !PATH_RULES.some((rule) => rule.match.test(rel))
+      !PATH_RULES.some((rule) => rule.match.test(rel)) &&
+      !packMatched.has(normalizeContractPath(rel))
     )
       unmapped.push(rel);
   }
   if (handIn) for (const [test, why] of handInTests(index, changed, hub, hubs)) add(test, 2, why);
-  for (const test of shards.keys()) picked.delete(test);
-  return { picked, hubs, unmapped, shards };
+  for (const test of shards.keys()) {
+    if (picked.get(test)?.required !== true) picked.delete(test);
+  }
+  return { picked, hubs, unmapped, shards, contractPacks: triggeredPacks };
 }
 
 export function canaries(index, timings, count = CANARY_COUNT) {
@@ -540,8 +607,45 @@ export function canaries(index, timings, count = CANARY_COUNT) {
     .map(([test]) => test);
 }
 
+// quirk: chosen by git history of 46 repairs with a test: the shortest first ran the right test for 18, the best fit for 33.
+export function addFitting(
+  picked,
+  ranked,
+  { timings, width, solo = () => false, bots = () => false },
+) {
+  let spent = 0;
+  let count = 0;
+  for (const { test } of ranked) {
+    if (bots(test)) continue;
+    const ms = timings[test] ?? FIT_UNTIMED_MS;
+    if (ms > FIT_MAX_MS) continue;
+    const cost = solo(test) ? ms : ms / width;
+    if (count >= FIT_ALWAYS && spent + cost > FIT_BUDGET_MS) continue;
+    count += 1;
+    spent += cost;
+    const prior = picked.get(test);
+    picked.set(test, {
+      tier: 2,
+      ...prior,
+      fits: count,
+      why: prior?.required ? prior.why : `fits the change best, place ${count}`,
+    });
+  }
+  return count;
+}
+
 export function estimate(timings, test) {
   return timings[test] ?? DEFAULT_ESTIMATE_MS;
+}
+
+const BROKEN_OFF_SHARE = 0.01;
+const LONG_HEADER_RE = /^# smoke:.*\btimeout=(\d+)s/m;
+
+export function outlastsPull(source, timedMs, limitMs = testTimeoutMs(source, 1, timedMs, {})) {
+  const asked = Number(LONG_HEADER_RE.exec(source)?.[1] ?? 0) * 1000;
+  return timedMs === undefined || timedMs < asked * BROKEN_OFF_SHARE
+    ? asked > limitMs
+    : timedMs * GITHUB_SLOWNESS > limitMs;
 }
 
 export function plan({
@@ -552,38 +656,49 @@ export function plan({
   solo = () => false,
   bots: knownBots = () => false,
   allowBots = false,
+  tooLong = () => false,
 }) {
-  const bots = (test) =>
+  const bots = (row) =>
+    row.required !== true &&
     !allowBots &&
-    (knownBots(test) ||
-      (timings[test] === undefined && UNKNOWN_BOT_NAME.test(path.posix.basename(test))));
+    (knownBots(row.test) ||
+      (timings[row.test] === undefined && UNKNOWN_BOT_NAME.test(path.posix.basename(row.test))));
+  const priorityRank = (row) => (row.required === true ? 0 : row.fits ? 1 : row.tier === 0 ? 2 : 3);
   const rows = [...picked].map(([test, row]) => ({ test, ...row, ms: estimate(timings, test) }));
-  const botRows = rows.filter((row) => bots(row.test));
+  const botRows = rows.filter((row) => bots(row));
+  // quirk: a test no pull request has the time for would end without a verdict each time; the full run has it.
+  const longRows = rows.filter(
+    (row) => !bots(row) && !row.required && row.why !== "changed" && tooLong(row.test),
+  );
   const runnable = rows
-    .filter((row) => !bots(row.test))
-    .sort((a, b) => a.tier - b.tier || a.ms - b.ms || a.test.localeCompare(b.test));
+    .filter((row) => !bots(row) && !longRows.includes(row))
+    .sort(
+      (a, b) =>
+        priorityRank(a) - priorityRank(b) ||
+        (a.fits ?? 0) - (b.fits ?? 0) ||
+        a.tier - b.tier ||
+        a.ms - b.ms ||
+        a.test.localeCompare(b.test),
+    );
   const kept = [];
-  const deferred = [];
+  const deferred = [...longRows];
   let spent = 0;
+  let budgetSpent = 0;
   for (const row of runnable) {
     const cost = solo(row.test) ? row.ms : row.ms / width;
-    if (row.tier === 0 || spent + cost <= budgetMs) {
+    const isRequired = row.required === true;
+    const isPinned = isRequired || Boolean(row.fits) || row.tier === 0;
+    const chargesBudget = !(isRequired || row.fits) || timings[row.test] !== undefined;
+    if (isPinned || budgetSpent + cost <= budgetMs) {
       kept.push(row);
       spent += cost;
+      if (chargesBudget) budgetSpent += cost;
     } else deferred.push(row);
   }
   const parallelOrder = (a, b) =>
-    a.tier === 0 && b.tier !== 0
-      ? -1
-      : b.tier === 0 && a.tier !== 0
-        ? 1
-        : b.ms - a.ms || a.test.localeCompare(b.test);
+    priorityRank(a) - priorityRank(b) || b.ms - a.ms || a.test.localeCompare(b.test);
   const soloOrder = (a, b) =>
-    a.tier === 0 && b.tier !== 0
-      ? -1
-      : b.tier === 0 && a.tier !== 0
-        ? 1
-        : a.ms - b.ms || a.test.localeCompare(b.test);
+    priorityRank(a) - priorityRank(b) || a.ms - b.ms || a.test.localeCompare(b.test);
   return {
     parallel: kept.filter((row) => !solo(row.test)).sort(parallelOrder),
     solo: kept.filter((row) => solo(row.test)).sort(soloOrder),
@@ -633,6 +748,121 @@ export function shouldRunBoot(options) {
   return true;
 }
 
+function plantJobKey(job) {
+  return JSON.stringify([job.test, job.args ?? []]);
+}
+
+function plantEstimateMs(timings, test) {
+  const raw = estimate(timings ?? {}, test);
+  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_ESTIMATE_MS;
+}
+
+export function dedupePlantJobs(jobs) {
+  const byKey = new Map();
+  for (const job of jobs) {
+    const args = [...(job.args ?? [])];
+    const key = plantJobKey({ test: job.test, args });
+    const incomingChecks = job.checks ?? [];
+    const existing = byKey.get(key);
+    if (!existing) {
+      const checks = [];
+      for (const check of incomingChecks) {
+        if (!checks.includes(check)) checks.push(check);
+      }
+      byKey.set(key, {
+        ...job,
+        args,
+        flag: job.flag ?? args.join(" "),
+        checks,
+      });
+    } else {
+      for (const check of incomingChecks) {
+        if (!existing.checks.includes(check)) existing.checks.push(check);
+      }
+    }
+  }
+  return [...byKey.values()];
+}
+
+export function shardPlantJobs(jobs, shard = null, timings = {}) {
+  const deduped = dedupePlantJobs(jobs);
+  if (shard) {
+    const { index, total } = shard;
+    if (
+      !Number.isInteger(total) ||
+      total < 1 ||
+      !Number.isInteger(index) ||
+      index < 1 ||
+      index > total
+    ) {
+      throw new Error(`--shard ${index}/${total} out of range`);
+    }
+  }
+  if (deduped.length === 0) return [];
+  const total = shard ? shard.total : 1;
+  const index = shard ? shard.index : 1;
+  const byKey = new Map(deduped.map((job) => [plantJobKey(job), job]));
+  const packed = packDurationShards(
+    deduped.map((job) => ({ name: plantJobKey(job), ms: plantEstimateMs(timings, job.test) })),
+    total,
+  );
+  return packed[index - 1].tests.map((key) => byKey.get(key));
+}
+
+export function plantNote(rows) {
+  const dead = rows.filter((row) => row.was_dead).length;
+  return `${rows.length - dead} plant${rows.length - dead === 1 ? "" : "s"} caught${dead ? `, ${dead} dead before this change` : ""}`;
+}
+
+export function coveringPlants(picked, plantsOf, timings) {
+  let left = COVER_PLANT_MS;
+  const first = [...picked]
+    .filter(([test, row]) => row.fits <= FIT_ALWAYS && timings[test] !== undefined)
+    .sort((a, b) => timings[a[0]] - timings[b[0]]);
+  return first.flatMap(([test]) => {
+    const cost = plantsOf(test) * timings[test];
+    if (cost === 0 || cost > left) return [];
+    left -= cost;
+    return [test];
+  });
+}
+
+export function undeclaredPlants(source, base = "") {
+  const asked = (text) =>
+    new Set([...text.matchAll(/plant_active\("(--plant[\w-]*)"\)/g)].map((match) => match[1]));
+  const declared = new Set(parsePlantDirectives(source).flatMap((row) => row.args ?? []));
+  const before = asked(base);
+  return [...asked(source)].filter((flag) => !declared.has(flag) && !before.has(flag));
+}
+
+export function collectPlantWork(tests, readSource, { shard = null, timings = {} } = {}) {
+  const rawJobs = [];
+  const unread = [];
+  for (const test of [...new Set(tests)].sort()) {
+    const source = readSource(test);
+    if (source == null) continue;
+    for (const directive of parsePlantDirectives(source)) {
+      if (directive.problem) {
+        unread.push(`${SKETCH}/${test}:${directive.line} ${unreadPlant(directive)}`);
+      } else {
+        rawJobs.push({ test, flag: directive.args.join(" "), ...directive });
+      }
+    }
+  }
+  const allJobs = dedupePlantJobs(rawJobs);
+  const jobs = shardPlantJobs(allJobs, shard, timings);
+  const checkUnreadHere = !shard || shard.index === 1;
+  return {
+    allJobs,
+    jobs,
+    unread: checkUnreadHere ? unread : [],
+  };
+}
+
+export function shouldSkipEmptyShard({ runBootHere, testCount, plantCount, unreadCount = 0 }) {
+  return !runBootHere && testCount === 0 && plantCount === 0 && unreadCount === 0;
+}
+
 export function classifyFailure({
   rerunOk,
   baseOk,
@@ -667,17 +897,59 @@ export function settleLedgerFlake(verdict, runs) {
   return { ...verdict, ledgerRuns: runs.length };
 }
 
+export async function confirmFailure({
+  first,
+  baseCheck = true,
+  rerunHead,
+  runOnBase,
+  isLedgerFlake = false,
+  rerunLedgerFlake = rerunHead,
+}) {
+  if (first.scriptErrors) return { kind: "pr-red", newChecks: [], rerun: first };
+  const rerun = await rerunHead();
+  if (rerun.killed) return { kind: "stopped", newChecks: [], rerun };
+  if (rerun.scriptErrors) return { kind: "pr-red", newChecks: [], rerun };
+  if (noVerdictRun(rerun)) return { kind: "no-verdict", newChecks: [], rerun };
+  let baseRun = null;
+  if (!rerun.ok && baseCheck) baseRun = await runOnBase();
+  baseRun = usableBaseRun(rerun, baseRun);
+  const baseOk = rerun.ok || !baseRun ? null : baseRun.ok;
+  const baseChecks = rerun.ok || !baseRun ? [] : baseRun.checks;
+  const verdict = classifyFailure({
+    rerunOk: rerun.ok,
+    baseOk,
+    headChecks: rerun.checks,
+    baseChecks,
+    baseCached: Boolean(baseRun?.cached),
+  });
+  if (verdict.kind !== "pr-red" || !isLedgerFlake) return { ...verdict, rerun };
+  const more = [];
+  while (more.length < LEDGER_FLAKE_RUNS && !more.some((run) => run.ok || run.killed)) {
+    more.push(await rerunLedgerFlake(more.length + 1));
+  }
+  return { ...settleLedgerFlake(verdict, more), rerun };
+}
+
+const CHECK_LABEL = /^\s*\[([^\]]+)\]/;
+const ENDED = /-> (?:PASS|FAIL)|^(?:SKIP|XFAIL|XPASS) |^(?:\s*at: |ERROR:|WARNING:|SCRIPT ERROR:)/;
+
+// quirk: what a check measured may run over several lines; its name stands on the first and "-> FAIL" on the last.
+function labelOf(lines, at) {
+  for (let i = at; i >= 0; i--) {
+    if (i < at && ENDED.test(lines[i])) break;
+    const label = CHECK_LABEL.exec(lines[i]);
+    if (label) return label[1];
+  }
+  return lines[at].replace(/->\s*FAIL.*$/, "").trim();
+}
+
 export function failingChecks(output) {
   return [
     ...new Set(
       output
         .replace(/\r/g, "")
         .split("\n")
-        .filter((line) => line.includes("-> FAIL"))
-        .map((line) => {
-          const label = /^\s*\[([^\]]+)\]/.exec(line);
-          return label ? label[1] : line.replace(/->\s*FAIL.*$/, "").trim();
-        }),
+        .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
     ),
   ].sort();
 }
@@ -871,7 +1143,8 @@ export function isAncestorWithFetch(sha, { cwd = root, run = spawnSync } = {}) {
   const check = () =>
     run("git", ["-C", cwd, "merge-base", "--is-ancestor", sha, "HEAD"]).status === 0;
   if (check()) return true;
-  run("git", ["-C", cwd, "fetch", "-q", "origin", sha]);
+  const fetched = run("git", ["-C", cwd, "fetch", "-q", "origin", sha]);
+  if (fetched?.error) return false;
   return check();
 }
 
@@ -926,6 +1199,83 @@ export function placeholderIncrease(baseRows, headRows) {
 
 function git(args, cwd = root) {
   return gitExec(args, { cwd });
+}
+
+const FIT_FILE_RE = /\.(?:gd|gdshader|gdshaderinc|tscn|tres|json|godot)$/;
+const FIT_FILES = 400;
+
+export function guardsOnly(diff) {
+  const same = diff
+    .split(/^diff --git a\//m)
+    .slice(1)
+    .filter((part) => {
+      const at = part.indexOf("\n@@");
+      const lines = part.slice(at).match(/^[+-].*$/gm) ?? [];
+      return at > 0 && lines.every((line) => /^[+-]# guards: /.test(line));
+    });
+  return new Set(same.map((part) => part.slice(SKETCH.length + 1, part.indexOf(" b/"))));
+}
+
+// quirk: a tool, a test or a list of assets says little about what broke, so only the game's own files speak.
+export function readChanges(base, changed, { cwd = root, head = "HEAD" } = {}) {
+  const files = changed.filter(
+    (rel) =>
+      FIT_FILE_RE.test(rel) && !/^(?:tests|tools)\//.test(rel) && !/^assets\/registry/.test(rel),
+  );
+  const kept = files.slice(0, FIT_FILES);
+  if (kept.length === 0) return [];
+  // quirk: a pull request's checkout has no old files; one diff over all of them fetches them in one go.
+  const paths = kept.map((rel) => `${SKETCH}/${rel}`);
+  const whole =
+    gitOptional(["diff", "-U0", "--no-ext-diff", "--no-renames", base, head, "--", ...paths], {
+      cwd,
+    }) ?? "";
+  const diffs = new Map(
+    whole
+      .split(/^diff --git a\//m)
+      .slice(1)
+      .map((part) => [part.slice(SKETCH.length + 1, part.indexOf(" b/")), part]),
+  );
+  const at = (ref, rel) =>
+    gitOptional(["show", `${ref}:${SKETCH}/${rel}`], { cwd, trim: false }) ?? "";
+  return kept.map((rel) => ({
+    rel,
+    diff: diffs.get(rel) ?? "",
+    old: at(base, rel),
+    now: at(head, rel),
+  }));
+}
+
+export function slowNewTests(results, isNew, sourceOfTest) {
+  return results
+    .filter(({ test, ok, ms }) => ok && isNew.has(test) && ms > NEW_TEST_MAX_MS)
+    .filter(({ test }) => !/^# slow: \S+/m.test(sourceOfTest(test)))
+    .map(({ test, ms }) => `${test} took ${Math.round(ms / 1000)} s`);
+}
+
+export function guardFindings(index, known, changes, { touched, isNew }) {
+  const own = touched.filter((rel) => /^tests\/[^/]+_test\.gd$/.test(rel) && index.files.has(rel));
+  const scripts = changes.filter(({ rel }) => rel.endsWith(".gd") && index.files.has(rel));
+  const part = changedParts(scripts).find(
+    ({ rel, name }) =>
+      name && functionsOf(index.files.get(rel) ?? "").some((one) => one.name === name),
+  );
+  const example = part ? `, such as "# guards: ${part.rel} ${part.name}"` : "";
+  const texts = index.tests.map((test) => [test, index.files.get(test)]);
+  return [
+    ...deadGuards(texts, (rel) => index.files.get(rel)).map(
+      ({ test, rel, name }) =>
+        `${test}: its "# guards:" line names ${rel} ${name}, which is gone; name what does that work now`,
+    ),
+    ...unfoundTests(known, scripts, {
+      added: own.filter((rel) => isNew.has(rel)),
+      edited: own.filter((rel) => !isNew.has(rel)),
+      places: FIT_ALWAYS,
+    }).map(
+      (test) =>
+        `${test}: a later change to the code it guards would not run it; add a line naming the function${example}`,
+    ),
+  ];
 }
 
 function readTimings() {
@@ -1551,6 +1901,260 @@ export function usableBaseRun(rerun, baseRun) {
   return baseRun;
 }
 
+const INVALID_IMPORT_RE = /^valid=false$/m;
+
+function isSafeSidecarRel(rel) {
+  if (typeof rel !== "string" || !rel.endsWith(".import")) return false;
+  if (rel.startsWith("/") || rel.startsWith(".godot/") || rel.includes("\0")) return false;
+  return !rel.split("/").some((part) => part === "" || part === "." || part === "..");
+}
+
+function changedSketchFiles(repoRoot, sketchDir, mergeBase) {
+  const resolvedRoot = path.resolve(repoRoot);
+  const resolvedSketch = path.resolve(sketchDir);
+  const relFromRoot = path.relative(resolvedRoot, resolvedSketch).split(path.sep).join("/");
+  const sketchRel =
+    relFromRoot && !relFromRoot.startsWith("..") && !path.isAbsolute(relFromRoot)
+      ? relFromRoot.replace(/\/+$/, "")
+      : SKETCH;
+  const prefix = `${sketchRel}/`;
+  const noLazyEnv = { ...process.env, GIT_NO_LAZY_FETCH: "1" };
+  const diff = spawnSync(
+    "git",
+    ["diff", "--no-renames", "--name-only", "-z", mergeBase, "HEAD", "--", sketchRel],
+    { cwd: repoRoot, env: noLazyEnv, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (diff.error || diff.status !== 0) return null;
+  const status = spawnSync(
+    "git",
+    ["status", "--porcelain", "-z", "--untracked-files=all", "--", sketchRel],
+    { cwd: repoRoot, env: noLazyEnv, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (status.error || status.status !== 0) return null;
+  const changed = new Set();
+  const addPath = (repoPath) => {
+    const normalized = repoPath.split(path.sep).join("/");
+    if (!normalized.startsWith(prefix)) return;
+    const rel = normalized.slice(prefix.length);
+    if (!rel) return;
+    changed.add(rel);
+    if (rel.endsWith(".import")) changed.add(rel.slice(0, -".import".length));
+    else changed.add(`${rel}.import`);
+  };
+  for (const entry of (diff.stdout ?? "").split("\0")) {
+    if (entry) addPath(entry);
+  }
+  const parts = (status.stdout ?? "").split("\0");
+  for (let i = 0; i < parts.length; i++) {
+    const entry = parts[i];
+    if (entry.length < 4) continue;
+    const xy = entry.slice(0, 2);
+    addPath(entry.slice(3));
+    if (xy[0] === "R" || xy[0] === "C" || xy[1] === "R" || xy[1] === "C") {
+      i++;
+      if (i < parts.length && parts[i]) addPath(parts[i]);
+    }
+  }
+  return changed;
+}
+
+const BASE_GODOT_FILES = [
+  ".gdignore",
+  "extension_list.cfg",
+  "global_script_class_cache.cfg",
+  "uid_cache.bin",
+];
+
+function readFsCacheSecs(fsCachePaths, changed) {
+  const secs = new Map();
+  if (changed.size === 0 || fsCachePaths.length === 0) return secs;
+  const record = (rel, raw) => {
+    if (!changed.has(rel) || !/^\d+$/.test(raw)) return;
+    const sec = Number(raw);
+    if (Number.isSafeInteger(sec) && sec > 0 && sec > (secs.get(rel) ?? -1)) secs.set(rel, sec);
+  };
+  for (const cachePath of fsCachePaths) {
+    const text = readFileSync(cachePath, "utf8");
+    let dir = "";
+    for (const rawLine of text.split("\n")) {
+      const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+      if (line.startsWith("::res://")) {
+        const end = line.indexOf("::", 8);
+        if (end !== -1) {
+          const rawDir = line.slice(8, end);
+          dir = rawDir && !rawDir.endsWith("/") ? `${rawDir}/` : rawDir;
+        }
+        continue;
+      }
+      const parts = line.split("::");
+      if (parts.length < 5 || !parts[0]) continue;
+      const rel = dir + parts[0];
+      record(rel, parts[3]);
+      record(`${rel}.import`, parts[4]);
+    }
+  }
+  return secs;
+}
+
+const IMPORTED_KEY_RE = /^(.+-[0-9a-f]{32})\./;
+
+function evictChangedImported(dstImported, changed) {
+  if (changed.size === 0 || !existsSync(dstImported)) return;
+  const dropKeys = new Set();
+  for (const rel of changed) {
+    if (rel.endsWith(".import")) continue;
+    const hash = createHash("md5").update(`res://${rel}`).digest("hex");
+    dropKeys.add(`${path.posix.basename(rel)}-${hash}`);
+  }
+  if (dropKeys.size === 0) return;
+  for (const name of readdirSync(dstImported)) {
+    const match = IMPORTED_KEY_RE.exec(name);
+    if (match && dropKeys.has(match[1])) {
+      rmSync(path.join(dstImported, name), { force: true });
+    }
+  }
+}
+
+// quirk: a detached base worktree lacks .godot and gitignored .import sidecars and resets asset mtimes, which forces a cold reimport;
+// quirk: seeding only Godot's import cache entries without HEAD stamps or stray files keeps base --import incremental and isolated.
+export function seedBaseImport(repoRoot, sketchDir, baseSketch, mergeBase, { log = null } = {}) {
+  const srcGodot = path.join(sketchDir, ".godot");
+  const srcImported = path.join(srcGodot, "imported");
+  const dstGodot = path.join(baseSketch, ".godot");
+  if (!existsSync(srcImported) || !statSync(srcImported).isDirectory() || existsSync(dstGodot)) {
+    return { seeded: false, sidecarsRestored: 0, mtimesMatched: 0, changedAssets: 0 };
+  }
+  // quirk: Godot's .godot/imported/*.md5 files omit .import [params], so skip seeding altogether when changed files cannot be diffed.
+  const changed = mergeBase ? changedSketchFiles(repoRoot, sketchDir, mergeBase) : null;
+  if (!changed) {
+    log?.(
+      "  base import seed skipped: could not diff changed assets; falling back to clean base import",
+    );
+    return { seeded: false, sidecarsRestored: 0, mtimesMatched: 0, changedAssets: 0 };
+  }
+  let sidecarsRestored = 0;
+  let mtimesMatched = 0;
+  const changedAssets = [...changed].filter(
+    (rel) => rel.startsWith("assets/") && !rel.endsWith(".import"),
+  ).length;
+  try {
+    mkdirSync(dstGodot, { recursive: true });
+    const dstImported = path.join(dstGodot, "imported");
+    cpSync(srcImported, dstImported, {
+      recursive: true,
+      preserveTimestamps: true,
+    });
+    for (const file of BASE_GODOT_FILES) {
+      const srcFile = path.join(srcGodot, file);
+      if (existsSync(srcFile)) {
+        cpSync(srcFile, path.join(dstGodot, file), { preserveTimestamps: true });
+      }
+    }
+    evictChangedImported(dstImported, changed);
+    const baseSketchRoot = path.resolve(baseSketch);
+    const headSketchRoot = path.resolve(sketchDir);
+    const srcEditor = path.join(srcGodot, "editor");
+    const fsCacheEntries = [];
+    let fsCacheMaxSec = -1;
+    if (existsSync(srcEditor) && statSync(srcEditor).isDirectory()) {
+      for (const entry of readdirSync(srcEditor, { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.startsWith("filesystem_cache")) continue;
+        const srcFile = path.join(srcEditor, entry.name);
+        const sec = Math.floor(statSync(srcFile).mtimeMs / 1000);
+        if (sec > fsCacheMaxSec) fsCacheMaxSec = sec;
+        fsCacheEntries.push({ name: entry.name, srcFile });
+      }
+    }
+    const fsCacheSecs = readFsCacheSecs(
+      fsCacheEntries.map((entry) => entry.srcFile),
+      changed,
+    );
+    const sidecarsFile = path.join(srcGodot, "scrapkeep-sidecars.json");
+    if (existsSync(sidecarsFile)) {
+      let files = null;
+      try {
+        const parsed = JSON.parse(readFileSync(sidecarsFile, "utf8"));
+        if (parsed && typeof parsed.files === "object" && !Array.isArray(parsed.files)) {
+          files = parsed.files;
+        }
+      } catch {
+        files = null;
+      }
+      if (files) {
+        for (const [rel, content] of Object.entries(files)) {
+          if (!isSafeSidecarRel(rel) || typeof content !== "string") continue;
+          const sourceRel = rel.slice(0, -".import".length);
+          if (changed.has(rel) || changed.has(sourceRel)) continue;
+          if (INVALID_IMPORT_RE.test(content)) continue;
+          const dest = path.resolve(baseSketchRoot, rel);
+          if (!dest.startsWith(baseSketchRoot + path.sep)) continue;
+          const baseSource = dest.slice(0, -".import".length);
+          if (!existsSync(baseSource) || existsSync(dest)) continue;
+          mkdirSync(path.dirname(dest), { recursive: true });
+          writeFileSync(dest, content, { flag: "wx" });
+          const headSidecar = path.join(sketchDir, rel);
+          if (existsSync(headSidecar)) {
+            const st = statSync(headSidecar);
+            utimesSync(dest, st.atime, st.mtime);
+          }
+          if (!sourceRel.startsWith("assets/")) {
+            const headSource = path.join(sketchDir, sourceRel);
+            if (existsSync(headSource)) {
+              const st = statSync(headSource);
+              utimesSync(baseSource, st.atime, st.mtime);
+              mtimesMatched++;
+            }
+          }
+          sidecarsRestored++;
+        }
+      }
+    }
+    const baseAssetsDir = path.join(baseSketch, "assets");
+    if (existsSync(baseAssetsDir)) {
+      for (const { rel, full } of walkFiles(baseAssetsDir, { baseDir: baseSketch })) {
+        if (changed.has(rel)) continue;
+        const headFile = path.join(sketchDir, rel);
+        if (!existsSync(headFile)) continue;
+        const st = statSync(headFile);
+        utimesSync(full, st.atime, st.mtime);
+        mtimesMatched++;
+      }
+    }
+    // quirk: Godot's filesystem_cache10 keys reimports on integer-second mtimes, so bump changed BASE files strictly past HEAD and cache timestamps before copying the cache.
+    for (const rel of changed) {
+      const baseFile = path.resolve(baseSketchRoot, rel);
+      if (!baseFile.startsWith(baseSketchRoot + path.sep) || !existsSync(baseFile)) continue;
+      const baseSt = lstatSync(baseFile);
+      if (!baseSt.isFile()) continue;
+      const baseSec = Math.floor(baseSt.mtimeMs / 1000);
+      const headFile = path.resolve(headSketchRoot, rel);
+      let headSec = -1;
+      if (headFile.startsWith(headSketchRoot + path.sep) && existsSync(headFile)) {
+        const headSt = lstatSync(headFile);
+        if (headSt.isFile()) headSec = Math.floor(headSt.mtimeMs / 1000);
+      }
+      const cachedSec = fsCacheSecs.get(rel) ?? -1;
+      const ceiling = Math.max(headSec, fsCacheMaxSec, cachedSec);
+      if (ceiling >= 0 && baseSec <= ceiling) {
+        const bumped = new Date((Math.max(baseSec, ceiling) + 2) * 1000);
+        utimesSync(baseFile, bumped, bumped);
+      }
+    }
+    if (fsCacheEntries.length > 0) {
+      const dstEditor = path.join(dstGodot, "editor");
+      mkdirSync(dstEditor, { recursive: true });
+      for (const { name, srcFile } of fsCacheEntries) {
+        cpSync(srcFile, path.join(dstEditor, name), { preserveTimestamps: true });
+      }
+    }
+  } catch (error) {
+    rmSync(dstGodot, { recursive: true, force: true });
+    log?.(`  base import seed skipped (${error.message}); falling back to clean base import`);
+    return { seeded: false, sidecarsRestored: 0, mtimesMatched: 0, changedAssets: 0 };
+  }
+  return { seeded: true, sidecarsRestored, mtimesMatched, changedAssets };
+}
+
 function importForFast(sketchDir, name, timeoutMs, log) {
   return importWithRetry(
     name,
@@ -1732,14 +2336,39 @@ async function runMain(registerCleanup) {
     ? []
     : git(["diff", "--name-only", diffBase, "HEAD"]).split("\n").filter(Boolean);
   const changed = classify(changedPaths);
+  const touchedTests = changed.godot.filter(isTopLevelTest);
+  const newTests = new Set(
+    touchedTests.length > 0
+      ? git(["diff", "--name-only", "--diff-filter=A", diffBase, "HEAD", "--", `${SKETCH}/tests`])
+          .split("\n")
+          .map((file) => file.slice(SKETCH.length + 1))
+      : [],
+  );
+  const reworded = guardsOnly(
+    touchedTests.length > 0
+      ? git(["diff", "-U0", "--no-ext-diff", diffBase, "HEAD", "--", `${SKETCH}/tests/*.gd`])
+      : "",
+  );
+  changed.godot = changed.godot.filter((rel) => !reworded.has(rel));
+  const packOnlyPaths = changedPaths.filter(
+    (file) => !file.startsWith(`${SKETCH}/`) && matchContractPacks([file]).length > 0,
+  );
+  const selectionPaths = [...changed.godot, ...packOnlyPaths];
   if (options.list) {
     const index = buildIndex(sketchDir);
     const timings = readTimings();
-    const { picked, shards, hubs } = selectTests(index, changed.godot, { handIn: true });
+    const { picked, shards, hubs, contractPacks } = selectTests(index, selectionPaths, {
+      handIn: true,
+    });
     const rows = [...picked].sort((a, b) => a[1].tier - b[1].tier || a[0].localeCompare(b[0]));
-    for (const [test, { why }] of rows) log(`${test}  (${why})`);
+    for (const [test, { why, required }] of rows)
+      log(`${test}${required ? " [required]" : ""}  (${why})`);
     for (const [test, why] of shards) log(`${test}  (bot run, ${why})`);
     const seconds = rows.reduce((sum, [test]) => sum + estimate(timings, test) / 1000, 0);
+    if (contractPacks.length > 0)
+      log(
+        `contract packs triggered (un-skippable): ${contractPacks.map((entry) => `${entry.id} (${entry.name})`).join(", ")}`,
+      );
     if (hubs.length > 0)
       log(
         `not listed, more than ${HUB_TESTS} tests name them and the full run has those: ${hubs.join(", ")}`,
@@ -1908,11 +2537,13 @@ async function runMain(registerCleanup) {
         ["-C", root, "ls-remote", "origin", "refs/pull/*/head", "refs/heads/*"],
         { encoding: "utf8", timeout: 60_000 },
       );
-      for (const line of (remote.stdout || "").split("\n")) {
-        const pull = /^([0-9a-f]{40})\trefs\/pull\/(\d+)\/head$/.exec(line);
-        if (pull) heads.prHeads.set(pull[2], pull[1]);
-        const branch = /^([0-9a-f]{40})\trefs\/heads\/(.+)$/.exec(line);
-        if (branch) heads.branchHeads.set(branch[2], branch[1]);
+      if (!remote.error && remote.status === 0) {
+        for (const line of (remote.stdout || "").split("\n")) {
+          const pull = /^([0-9a-f]{40})\trefs\/pull\/(\d+)\/head$/.exec(line);
+          if (pull) heads.prHeads.set(pull[2], pull[1]);
+          const branch = /^([0-9a-f]{40})\trefs\/heads\/(.+)$/.exec(line);
+          if (branch) heads.branchHeads.set(branch[2], branch[1]);
+        }
       }
       const isAncestor = (sha) => isAncestorWithFetch(sha, { cwd: root });
       const carried = carriedPrs(merges, heads, isAncestor);
@@ -1959,7 +2590,7 @@ async function runMain(registerCleanup) {
       process.exit(2);
     }
     const picked = new Map(matched.map((test) => [test, { tier: 0, why: "named (--test)" }]));
-    selection = { picked, hubs: [], unmapped: [], shards: new Map() };
+    selection = { picked, hubs: [], unmapped: [], shards: new Map(), contractPacks: [] };
     lanePlan = plan({
       picked: selection.picked,
       timings,
@@ -1970,10 +2601,37 @@ async function runMain(registerCleanup) {
       allowBots: true,
     });
   } else {
-    selection = selectTests(index, changed.godot);
-    if (changed.godot.length > 0)
+    selection = selectTests(index, selectionPaths);
+    if (selectionPaths.length > 0)
       for (const test of canaries(index, timings))
         if (!selection.picked.has(test)) selection.picked.set(test, { tier: 3, why: "canary" });
+    const known = readTests(index.tests.map((test) => [test, index.files.get(test)]));
+    const changes = readChanges(diffBase, changed.godot);
+    if (!options.shard || options.shard.index === 1) {
+      const lost = guardFindings(index, known, changes, {
+        touched: touchedTests.filter((rel) => !isBot(sourceOf(sketchDir, rel))),
+        isNew: newTests,
+      });
+      for (const test of touchedTests)
+        for (const flag of undeclaredPlants(
+          index.files.get(test) ?? "",
+          gitOptional(["show", `${diffBase}:${SKETCH}/${test}`], { trim: false }) ?? "",
+        ))
+          lost.push(
+            `${test}: nothing ever runs ${flag}; add "# PLANT ${flag} -> [the check it turns red]"`,
+          );
+      for (const line of lost) log(`  ${line}`);
+      stage("tests say what they guard and what turns them red", lost.length === 0, {
+        note: lost.length ? `${lost.length} to say` : undefined,
+        findings: lost,
+      });
+    }
+    addFitting(selection.picked, rankTests(known, changedParts(changes)), {
+      timings,
+      width,
+      solo: (test) => isSolo(sourceOf(sketchDir, test)),
+      bots: (test) => isBot(sourceOf(sketchDir, test)),
+    });
     lanePlan = plan({
       picked: selection.picked,
       timings,
@@ -1981,8 +2639,14 @@ async function runMain(registerCleanup) {
       width,
       solo: (test) => isSolo(sourceOf(sketchDir, test)),
       bots: (test) => isBot(sourceOf(sketchDir, test)),
+      tooLong: (test) => outlastsPull(sourceOf(sketchDir, test), timings[test]),
     });
   }
+  const changedTests = new Set(
+    namedMode
+      ? [...lanePlan.parallel, ...lanePlan.solo].map((row) => row.test)
+      : changed.godot.filter((rel) => /^tests\/.*_test\.gd$/.test(rel)),
+  );
   if (options.shard) {
     lanePlan = shardLanePlan(lanePlan, options.shard, width);
     receipt.shard = {
@@ -1994,6 +2658,13 @@ async function runMain(registerCleanup) {
   receipt.selection = {
     hubs: selection.hubs,
     unmapped: selection.unmapped,
+    contract_packs: (selection.contractPacks ?? []).map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      required: entry.required,
+      matched_paths: entry.matchedPaths,
+      tests: entry.tests,
+    })),
     tests: Object.fromEntries([...selection.picked].map(([test, row]) => [test, row])),
     deferred_to_full_gate: lanePlan.deferred.map((row) => row.test),
     bot_shards: [...new Set([...lanePlan.bots, ...selection.shards.keys()])].sort(),
@@ -2003,6 +2674,10 @@ async function runMain(registerCleanup) {
   log(
     `selected ${lanePlan.parallel.length + lanePlan.solo.length} tests (${lanePlan.solo.length} solo)${options.shard ? ` [shard ${options.shard.index}/${options.shard.total}]` : ""}, about ${Math.round(lanePlan.estimateMs / 1000)}s at width ${width}; ${lanePlan.deferred.length} past the budget go to the staging full gate; ${receipt.selection.bot_shards.length} for the bot shards`,
   );
+  if ((selection.contractPacks ?? []).length > 0)
+    log(
+      `contract packs triggered (un-skippable): ${selection.contractPacks.map((entry) => `${entry.id} (${entry.name})`).join(", ")}`,
+    );
   if (selection.hubs.length > 0)
     log(
       `hub files changed (each named by more than ${HUB_TESTS} tests): ${selection.hubs.join(", ")}`,
@@ -2013,7 +2688,9 @@ async function runMain(registerCleanup) {
     );
   if (options.dryRun) {
     for (const row of [...lanePlan.parallel, ...lanePlan.solo])
-      log(`  ${(row.ms / 1000).toFixed(1)}s t${row.tier} ${row.test} (${row.why})`);
+      log(
+        `  ${(row.ms / 1000).toFixed(1)}s t${row.tier}${row.required ? " [required]" : ""} ${row.test} (${row.why})`,
+      );
     for (const row of lanePlan.deferred) log(`  deferred t${row.tier} ${row.test}`);
     for (const test of receipt.selection.bot_shards)
       log(
@@ -2122,8 +2799,24 @@ async function runMain(registerCleanup) {
     })
   )
     finish();
+  const readPlants = (test) => parsePlantDirectives(sourceOf(sketchDir, test)).length;
+  const plantWork = collectPlantWork(
+    new Set([...changedTests, ...coveringPlants(selection.picked, readPlants, timings)]),
+    (test) => {
+      const full = path.join(sketchDir, test);
+      return existsSync(full) ? sourceOf(sketchDir, test) : null;
+    },
+    { shard: options.shard, timings },
+  );
   const runBootHere = shouldRunBoot(options);
-  if (!runBootHere && lanePlan.parallel.length + lanePlan.solo.length === 0) {
+  if (
+    shouldSkipEmptyShard({
+      runBootHere,
+      testCount: lanePlan.parallel.length + lanePlan.solo.length,
+      plantCount: plantWork.jobs.length,
+      unreadCount: plantWork.unread.length,
+    })
+  ) {
     stage("tests", true, {
       note: options.shard
         ? `0 run (shard ${options.shard.index}/${options.shard.total} empty)`
@@ -2248,37 +2941,44 @@ async function runMain(registerCleanup) {
     }
   };
   const baseCache = readBaseCache();
-  let baseImport = null;
-  async function onBase(test, timeoutMs, cancel = { cancelled: false }) {
+  let baseReady = null;
+  const ensureBaseReady = () =>
+    (baseReady ??= inLane(async () => {
+      if (shouldStop()) return null;
+      const baseSketch = path.join(baseDir(), SKETCH);
+      const seeded = seedBaseImport(root, sketchDir, baseSketch, diffBase, { log });
+      if (seeded.seeded) {
+        log(
+          `  seeded base .godot (${seeded.sidecarsRestored} sidecars, ${seeded.mtimesMatched} mtimes, ${seeded.changedAssets} changed assets)`,
+        );
+      }
+      const imported = await importForFast(baseSketch, `${SKETCH} (base)`, 600_000, log);
+      return imported.ok ? baseSketch : null;
+    }));
+  async function onBase(test, timeoutMs) {
     if (!options.baseCheck) return null;
     if (trustedBaseEntry(baseCache[test])) {
       log(`  ${test} on the merge base: cached (${baseCache[test].ok ? "green" : "red"})`);
       return { ...baseCache[test], cached: true };
     }
-    const baseSketch = path.join(baseDir(), SKETCH);
-    if (!existsSync(path.join(baseSketch, test))) return null;
-    if (cancel.cancelled || shouldStop()) return null;
-    baseImport ??= inLane(async () => {
-      if (shouldStop()) return false;
-      const imported = await importForFast(baseSketch, `${SKETCH} (base)`, 600_000, log);
-      return imported.ok;
-    });
-    if (!(await baseImport)) {
+    if (
+      !gitOptional(
+        ["--literal-pathspecs", "ls-tree", "--name-only", diffBase, "--", `${SKETCH}/${test}`],
+        { cwd: root },
+      )
+    ) {
+      return null;
+    }
+    if (shouldStop()) return null;
+    const baseSketch = await ensureBaseReady();
+    if (!baseSketch) {
       log(`  ${test} on the merge base: no verdict (the base import failed ${IMPORT_TRIES} times)`);
       return null;
     }
-    if (cancel.cancelled) return null;
+    if (!existsSync(path.join(baseSketch, test))) return null;
+    if (shouldStop()) return null;
     log(`  running ${test} on the merge base`);
-    const run = await godot(
-      baseSketch,
-      test,
-      timeoutMs,
-      (child) => {
-        cancel.child = child;
-        if (cancel.cancelled) stopChild(child);
-      },
-      () => cancel.cancelled,
-    );
+    const run = await godot(baseSketch, test, timeoutMs);
     if (cacheableBaseRun(run)) {
       const disk = readBaseCache();
       baseCache[test] = settleBaseEntry(disk[test] ?? baseCache[test], run);
@@ -2295,53 +2995,25 @@ async function runMain(registerCleanup) {
   async function confirm(first) {
     const source = sourceOf(sketchDir, first.test);
     const timeoutMs = limitFor(first.test);
-    let rerun;
-    let baseRun = null;
-    if (isSolo(source)) {
-      log(`  rerunning ${first.test} alone (${first.reason})`);
-      rerun = await godot(sketchDir, first.test, timeoutMs);
-      if (!rerun.ok) baseRun = await onBase(first.test, timeoutMs);
-    } else {
-      log(`  rerunning ${first.test} on the head and the merge base (${first.reason})`);
-      const cancel = { cancelled: false, child: null };
-      const pending = godot(sketchDir, first.test, timeoutMs);
-      const basePending = onBase(first.test, timeoutMs, cancel);
-      rerun = await pending;
-      if (rerun.ok) {
-        cancel.cancelled = true;
-        if (cancel.child) stopChild(cancel.child);
-      }
-      baseRun = await basePending;
-    }
-    if (rerun.killed) return { kind: "stopped", newChecks: [], rerun };
-    if (noVerdictRun(rerun)) return { kind: "no-verdict", newChecks: [], rerun };
-    baseRun = usableBaseRun(rerun, baseRun);
-    const baseOk = rerun.ok || !baseRun ? null : baseRun.ok;
-    const baseChecks = rerun.ok || !baseRun ? [] : baseRun.checks;
-    const verdict = classifyFailure({
-      rerunOk: rerun.ok,
-      baseOk,
-      headChecks: rerun.checks,
-      baseChecks,
-      baseCached: Boolean(baseRun?.cached),
+    const solo = isSolo(source);
+    return confirmFailure({
+      first,
+      baseCheck: options.baseCheck,
+      rerunHead: () => {
+        log(`  rerunning ${first.test}${solo ? " alone" : ""} (${first.reason})`);
+        return godot(sketchDir, first.test, timeoutMs);
+      },
+      runOnBase: () => onBase(first.test, timeoutMs),
+      isLedgerFlake: flakeRows.has(path.posix.basename(first.test, ".gd")),
+      rerunLedgerFlake: (attempt) => {
+        log(
+          `  ${first.test} has a flake row in the known-failing ledger: head run ${attempt} of up to ${LEDGER_FLAKE_RUNS} more`,
+        );
+        return godot(sketchDir, first.test, timeoutMs);
+      },
     });
-    if (verdict.kind !== "pr-red" || !flakeRows.has(path.posix.basename(first.test, ".gd")))
-      return { ...verdict, rerun };
-    const more = [];
-    while (more.length < LEDGER_FLAKE_RUNS && !more.some((run) => run.ok || run.killed)) {
-      log(
-        `  ${first.test} has a flake row in the known-failing ledger: head run ${more.length + 1} of up to ${LEDGER_FLAKE_RUNS} more`,
-      );
-      more.push(await godot(sketchDir, first.test, timeoutMs));
-    }
-    return { ...settleLedgerFlake(verdict, more), rerun };
   }
 
-  const changedTests = new Set(
-    namedMode
-      ? [...lanePlan.parallel, ...lanePlan.solo].map((row) => row.test)
-      : changed.godot.filter((rel) => /^tests\/.*_test\.gd$/.test(rel)),
-  );
   const notesByTest = new Map();
 
   async function handle(result) {
@@ -2377,7 +3049,7 @@ async function runMain(registerCleanup) {
       stopRunning();
       return;
     }
-    const { kind, newChecks, ledger, ledgerRuns } = await confirm(result);
+    const { kind, newChecks, ledger, ledgerRuns, rerun } = await confirm(result);
     log(
       `  ${result.test}: ${kind}${ledger ? " (a known-failing ledger flake: green on a later head run)" : ""}${newChecks.length ? ` (new failing checks: ${newChecks.join("; ")})` : ""}`,
     );
@@ -2388,15 +3060,17 @@ async function runMain(registerCleanup) {
       if (ledger) ledgerFlaky.push(result.test);
     } else if (kind === "base-red") baseRed.push(result.test);
     else if (!prRed) {
-      const reason = newChecks.length
-        ? `fails checks the base passes: ${newChecks.join("; ")}`
-        : result.reason;
+      const reason = rerun?.scriptErrors
+        ? "GDScript error"
+        : newChecks.length
+          ? `fails checks the base passes: ${newChecks.join("; ")}`
+          : result.reason;
       prRed = {
         test: result.test,
         reason: ledgerRuns
           ? `${reason}; listed as a flake in the known-failing ledger, but red on all ${ledgerRuns + 2} head runs`
           : reason,
-        tail: result.tail,
+        tail: rerun?.scriptErrors ? rerun.tail : result.tail,
       };
       stopRunning();
     }
@@ -2539,6 +3213,14 @@ async function runMain(registerCleanup) {
       xpasses: receipt.ledger_xpasses,
     });
   }
+  if (!namedMode && results.some(({ test }) => newTests.has(test))) {
+    const slow = slowNewTests(results, newTests, (test) => sourceOf(sketchDir, test));
+    stage("new tests are quick", slow.length === 0, {
+      note: slow.length
+        ? `${slow.join(", ")}; ${NEW_TEST_MAX_MS / 1000} s is the limit, or say why near its top: # slow: <why>`
+        : undefined,
+    });
+  }
   if (prRed) {
     log(prRed.tail);
     stage("tests", false, {
@@ -2555,27 +3237,16 @@ async function runMain(registerCleanup) {
       note: `${results.length} run, ${flaky.length} flaky, ${baseRed.length} base-red`,
     });
   }
-  if (!shouldStop() && (!options.shard || options.shard.index === 1)) {
-    const plantJobs = [];
-    const unread = [];
-    for (const test of [...changedTests].sort()) {
-      const full = path.join(sketchDir, test);
-      if (!existsSync(full)) continue;
-      for (const directive of parsePlantDirectives(sourceOf(sketchDir, test))) {
-        if (directive.problem)
-          unread.push(`${SKETCH}/${test}:${directive.line} ${unreadPlant(directive)}`);
-        else plantJobs.push({ test, flag: directive.args.join(" "), ...directive });
-      }
-    }
-    for (const line of unread) log(line);
-    if (unread.length)
+  if (!shouldStop()) {
+    for (const line of plantWork.unread) log(line);
+    if (plantWork.unread.length)
       stage("plants read", false, {
-        note: `PLANT lines nobody can read: ${unread.length}`,
-        unread,
+        note: `PLANT lines nobody can read: ${plantWork.unread.length}`,
+        unread: plantWork.unread,
       });
-    if (plantJobs.length > 0) {
+    if (plantWork.jobs.length > 0) {
       const plantResults = await Promise.all(
-        plantJobs.map((job) =>
+        plantWork.jobs.map((job) =>
           inLane(async () => {
             const run = await runGodot(
               sketchDir,
@@ -2604,11 +3275,29 @@ async function runMain(registerCleanup) {
         ),
       );
       receipt.plants = plantResults;
-      const uncaught = plantResults.filter((row) => !row.caught);
+      // quirk: the plants of a test this change did not touch may have died before; only a plant that dies here is red.
+      for (const row of plantResults.filter((one) => !one.caught && !changedTests.has(one.test))) {
+        const baseSketch = await ensureBaseReady();
+        if (!baseSketch) break;
+        const job = plantWork.jobs.find((one) => one.test === row.test && one.flag === row.flag);
+        const run = await runGodot(
+          baseSketch,
+          job.test,
+          limitFor(job.test),
+          undefined,
+          null,
+          job.args,
+        );
+        row.was_dead = !judgePlantRun(run, job.checks).caught;
+        log(
+          `  plant ${row.test} ${row.flag} on the merge base: ${row.was_dead ? "not caught there either, so not this change" : "caught"}`,
+        );
+      }
+      const uncaught = plantResults.filter((row) => !row.caught && !row.was_dead);
       stage("plants caught", uncaught.length === 0, {
         note: uncaught.length
           ? `uncaught plant reported: ${uncaught.map((row) => `${row.test} ${row.flag}`).join("; ")}`
-          : `${plantResults.length} plant${plantResults.length === 1 ? "" : "s"} caught`,
+          : plantNote(plantResults),
         plants: plantResults,
         ...(uncaught.length && uncaught.every((row) => row.stopped) ? { no_verdict: true } : {}),
       });

@@ -1,5 +1,6 @@
 # smoke: solo timeout=1500s fixed-fps=60
 extends SceneTree
+# guards: src/combat/way_out.gd ground_ahead _ground_after pick
 # The arrow that shows the way out of a mark leads over no drop, in the six real parks at 60, 90 and 120 Hz. A ball lies
 # still close to an edge with four line cutters round it. As soon as one of them marks the ground, the ball boosts along
 # the arrow. It must not fall, and the ground along the arrow must go on for as far as a boost throws the ball. Where the

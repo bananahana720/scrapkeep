@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/mag_trapper.gd _go_live
 
 # PLANT --plant-deployed -> [W1-126 one disc seats at the committed centre]
 # PLANT --plant-floating -> [W1-126 one disc seats at the committed centre]
@@ -276,7 +277,7 @@ func _trace(enabled: bool) -> Array:
 	var seated := true
 	var profile_kept := true
 	var quiet := true
-	var deployed: WeakRef
+	var deployed: WeakRef = null
 	var flown: Array[Vector3] = []
 	var flight_quiet := true
 	var in_air := 0

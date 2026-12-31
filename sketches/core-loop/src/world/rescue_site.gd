@@ -898,7 +898,7 @@ func waiting() -> Array:
 	return out
 
 
-func cage(quest: String):
+func cage(quest: String) -> Variant:
 	for c in cages:
 		if c.quest == quest:
 			return c

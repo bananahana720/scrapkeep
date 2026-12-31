@@ -81,10 +81,10 @@ class Traversal:
 			dead_stops += 1
 			_slow_counted = true
 
-	func flow_share():
+	func flow_share() -> Variant:
 		return float(flow_ticks) / float(ticks) if ticks > 0 else null
 
-	func airborne_share():
+	func airborne_share() -> Variant:
 		return float(airborne_ticks) / float(ticks) if ticks > 0 else null
 
 	func blazing_seconds() -> float:

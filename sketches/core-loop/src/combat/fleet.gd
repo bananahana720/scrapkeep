@@ -76,7 +76,7 @@ func setup(ctx_ref, combat_ref) -> void:
 	ctx.events.enemy_pinned.connect(_on_pinned)
 
 
-func events():
+func events() -> Variant:
 	return ctx.events
 
 

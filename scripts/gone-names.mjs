@@ -106,9 +106,18 @@ function loadedDeletedFiles(root, { sketch, oldRevs, deleted, neededFiles }) {
 
 // quirk: a long round has hundreds of merges, so one git call compares them all and each file is read once.
 function declaredBefore(root, base, sources) {
-  const git = (args, input) =>
-    spawnSync("git", args, { cwd: root, input, encoding: "utf8", maxBuffer: 512 * 1024 * 1024 })
-      .stdout;
+  const git = (args, input) => {
+    const r = spawnSync("git", args, {
+      cwd: root,
+      input,
+      encoding: "utf8",
+      maxBuffer: 512 * 1024 * 1024,
+    });
+    if (r.error) throw r.error;
+    if (r.status !== 0)
+      throw new Error(`git ${args[0]} failed (status ${r.status}): ${r.stderr ?? ""}`);
+    return r.stdout;
+  };
   const merges = gitLines(
     ["rev-list", "--first-parent", "--merges", "--parents", `${base}..HEAD`],
     {

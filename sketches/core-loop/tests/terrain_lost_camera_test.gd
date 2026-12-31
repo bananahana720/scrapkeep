@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/park/park_terrain.gd _align_on_cut reset_for_tests
 
 # Terrain3D keeps a bare pointer to the camera it follows. A film camera that is freed after its
 # scene must not take the engine down, and the ground must follow the next camera at once.

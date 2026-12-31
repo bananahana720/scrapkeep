@@ -798,6 +798,7 @@ func _aim_crane(h, i: int) -> void:
 	var sweep := 1.0 if i == 0 else -1.0
 	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, Works.sweep_band(to_ball.length()), bearing - sweep * Rules.CRANE_SPAN * 0.5,
 		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, ChallengeDials.tell("brindle", Rules.CRANE_WARN, Hazard.MIN_WARN), Rules.CRANE_SWEEP)
+	h.hatched = true
 	h.tall = true  # The boom swings overhead and is not stopped by the lie of the ground.
 
 
@@ -2366,7 +2367,7 @@ func crest() -> Node3D:
 	return _crest if is_instance_valid(_crest) else null
 
 
-func _new_hazard(kind := Hazard):
+func _new_hazard(kind := Hazard) -> Variant:
 	var h = kind.new()
 	h.struck_by = String(Worlds.BOSSES["brindle"]["kind"])
 	h.ground = arena.ground
@@ -2558,7 +2559,7 @@ func _over(target) -> bool:
 	return Vector2(ball.x - at.x, ball.z - at.z).length() <= Rules.CAP_REACH
 
 
-func _cap(part: String):
+func _cap(part: String) -> Variant:
 	for cap in ship.caps:
 		if cap.point_id == part:
 			return cap
@@ -2841,7 +2842,7 @@ func _way_out_due() -> bool:
 
 # Where the sign at the edge of the picture leads in the second phase: to the next wheel, also while it lies in the
 # red, for the machine in the middle is no place to wait. Null: to the machine.
-func whereabouts():
+func whereabouts() -> Variant:
 	if state != FIGHT or phase != 2:
 		return null
 	var wheel: Node3D = _wheel if is_instance_valid(_wheel) and _wheel.visible else works.nearest(ctx.player.shown_position(), 2)

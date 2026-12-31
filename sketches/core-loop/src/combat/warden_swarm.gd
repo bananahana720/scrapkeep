@@ -181,7 +181,7 @@ func _say_no_caisson(warden, why: String) -> void:
 		why, warden.terrain.height(pool_centre.x, pool_centre.z), pool_floor, warden.home.y])
 
 
-static func _vec(value):
+static func _vec(value) -> Variant:
 	if value is Vector3:
 		return value
 	if value is Array and value.size() == 3:

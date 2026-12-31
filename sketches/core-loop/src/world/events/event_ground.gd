@@ -16,6 +16,7 @@ const WATER_FILLS_FROM := 0.1
 const RIM_UNDER_M := 0.03
 # Ground this little under the water counts as dry, so rounding draws no sheet that only touches it.
 const WATER_THIN_M := 0.001
+const MARK_LIFT_M := 0.15
 
 
 class Surface:
@@ -227,6 +228,32 @@ static func edge_shapes(half: Vector2) -> Array:
 		_rectangle(Vector2(inset.x, -inset.y), Vector2(half.x, inset.y))]
 
 
+# The sign of a place where something is about to stand: a thin fill named `fill_name`, so the ground stays readable
+# inside, and a rimmed line round it named "Footprint". `surfaces` are those two; mark_arrays() makes them flat over
+# the ground. Both lie clear of it, or the fill breaks into patches.
+static func footprint_mark(geometry: Dictionary, fill_name: String, surfaces: Array) -> Node3D:
+	var mark := Node3D.new()
+	var meshes: Array = surfaces.map(func(surface: Surface) -> ArrayMesh:
+		return surface.mesh if surface.mesh != null else surface.finish().mesh)
+	var mesh := MeshInstance3D.new()
+	mesh.name = fill_name
+	mesh.mesh = meshes[0]
+	# danger: the machine that lands or breaks through here throws whatever stands on it
+	mesh.material_override = Palette.unshaded(Palette.HAZARD)
+	see_through(mesh.material_override as StandardMaterial3D)
+	mesh.position = Vector3.UP * MARK_LIFT_M
+	mark.add_child(mesh)
+	var line := MeshInstance3D.new()
+	line.name = "Footprint"
+	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	line.mesh = meshes[1]
+	# danger: the rim of the same place
+	line.material_override = edge_line(Palette.HAZARD, geometry)
+	line.position = Vector3.UP * (MARK_LIFT_M + 0.02)
+	mark.add_child(line)
+	return mark
+
+
 static func edge_line(tone: Color, geometry: Dictionary) -> ShaderMaterial:
 	var line := ShaderMaterial.new()
 	line.shader = EdgeLine
@@ -238,9 +265,9 @@ static func edge_line(tone: Color, geometry: Dictionary) -> ShaderMaterial:
 	return line
 
 
-static func project_surface(world, geometry: Dictionary, shapes: Array, offset := Callable(), water := false, baseline: Surface = null, overlay_map: OverlayMap = null, mesh: ArrayMesh = null, deferred := false) -> Surface:
-	if not is_instance_valid(overlay_map) and world.terrain.map() is OverlayMap:
-		overlay_map = world.terrain.map()
+static func project_surface_arrays(world_ref: Variant, geometry: Dictionary, shapes: Array, offset := Callable(), water := false, baseline: Surface = null, overlay_map: OverlayMap = null, mesh: ArrayMesh = null) -> Surface:
+	if not is_instance_valid(overlay_map) and world_ref.terrain.map() is OverlayMap:
+		overlay_map = world_ref.terrain.map()
 	var surface := Surface.new()
 	var centre := Vector2(geometry.at.x, geometry.at.z)
 	var yaw: float = geometry.yaw
@@ -288,13 +315,13 @@ static func project_surface(world, geometry: Dictionary, shapes: Array, offset :
 					if not is_instance_valid(baseline):
 						for point in [a, b, c, d]:
 							if not corners.has(point):
-								var y: float = water_ground(world, point) if water else world.terrain.height(point.x, point.y)
-								if not water and world.terrain.has_method("bare_grid_height"):
-									y = maxf(y, world.terrain.bare_grid_height(point.x, point.y))
+								var y: float = water_ground(world_ref, point) if water else world_ref.terrain.height(point.x, point.y)
+								if not water and world_ref.terrain.has_method("bare_grid_height"):
+									y = maxf(y, world_ref.terrain.bare_grid_height(point.x, point.y))
 								corners[point] = y
 							heights.append(corners[point])
-						if water and world.terrain.has_method("hole_floor_at"):
-							var floor_y: float = world.terrain.hole_floor_at(a.x + ParkTerrain.STEP * 0.5, a.y + ParkTerrain.STEP * 0.5)
+						if water and world_ref.terrain.has_method("hole_floor_at"):
+							var floor_y: float = world_ref.terrain.hole_floor_at(a.x + ParkTerrain.STEP * 0.5, a.y + ParkTerrain.STEP * 0.5)
 							if not is_nan(floor_y):
 								for k in 4:
 									heights[k] = minf(heights[k], floor_y)
@@ -314,9 +341,9 @@ static func project_surface(world, geometry: Dictionary, shapes: Array, offset :
 									y = heights[0] + (heights[1] - heights[0]) * f.x + (heights[2] - heights[0]) * f.y if (triangle[0] as Vector2) == a else heights[3] + (heights[2] - heights[3]) * (1.0 - f.x) + (heights[1] - heights[3]) * (1.0 - f.y)
 									if not water:
 										if not grounds.has(point):
-											var ground: float = world.terrain.height(point.x, point.y)
+											var ground: float = world_ref.terrain.height(point.x, point.y)
 											if is_instance_valid(overlay_map):
-												for id in world.terrain.overlays:
+												for id in world_ref.terrain.overlays:
 													if overlay_map.profiles.has(id):
 														ground = maxf(ground, overlay_map.profiles[id].surface.height(point))
 											grounds[point] = ground
@@ -338,10 +365,15 @@ static func project_surface(world, geometry: Dictionary, shapes: Array, offset :
 							normal = normal.normalized()
 							normals.append_array([normal, normal, normal])
 	surface.vertices = vertices
-	return mesh_surface(surface, normals, mesh, deferred)
+	return pack_surface(surface, normals, mesh)
 
 
-static func mesh_surface(surface: Surface, normals: PackedVector3Array, mesh: ArrayMesh = null, deferred := false) -> Surface:
+static func project_surface(world, geometry: Dictionary, shapes: Array, offset := Callable(), water := false, baseline: Surface = null, overlay_map: OverlayMap = null, mesh: ArrayMesh = null, deferred := false) -> Surface:
+	var surface := project_surface_arrays(world, geometry, shapes, offset, water, baseline, overlay_map, mesh)
+	return surface if deferred else surface.finish()
+
+
+static func pack_surface(surface: Surface, normals: PackedVector3Array, mesh: ArrayMesh = null) -> Surface:
 	var vertices := surface.vertices
 	surface.normals = normals
 	var arrays := []
@@ -358,7 +390,12 @@ static func mesh_surface(surface: Surface, normals: PackedVector3Array, mesh: Ar
 	arrays[Mesh.ARRAY_INDEX] = indices
 	surface.arrays = arrays
 	surface.mesh = mesh
-	return surface if deferred else surface.finish()
+	return surface
+
+
+static func mesh_surface(surface: Surface, normals: PackedVector3Array, mesh: ArrayMesh = null, deferred := false) -> Surface:
+	var packed := pack_surface(surface, normals, mesh)
+	return packed if deferred else packed.finish()
 
 
 static func _clip_edge(polygon: Array, a: Vector2, b: Vector2) -> Array:
@@ -383,7 +420,7 @@ static func _clip_edge(polygon: Array, a: Vector2, b: Vector2) -> Array:
 # holds only the cells that this can reach.
 static func water_surface(world, geometry: Dictionary, runs: bool, deep_m: float) -> Surface:
 	var half: Vector2 = geometry.half
-	var ground := project_surface(world, geometry, [[-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]], Callable(), true, null, null, null, true)
+	var ground := project_surface_arrays(world, geometry, [[-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]], Callable(), true)
 	var centre := Vector2(geometry.at.x, geometry.at.z)
 	var long_x := half.x >= half.y
 	var reach := half.x if long_x else half.y
@@ -417,7 +454,7 @@ static func water_surface(world, geometry: Dictionary, runs: bool, deep_m: float
 			normals.append_array([normal, normal, normal])
 		if not faces.is_empty():
 			out.cells[cell] = faces
-	return mesh_surface(out, normals, null, true)
+	return pack_surface(out, normals)
 
 
 static func _level_at(levels: PackedFloat32Array, along_m: float) -> float:
@@ -810,24 +847,28 @@ static func prepare_overlay(world, owner: Node, row: Dictionary, record: Diction
 	return overlay_map
 
 
-static func overlay_surface(world, kind: String, geometry: Dictionary, deferred := false) -> Surface:
+static func overlay_surface_arrays(world_ref: Variant, kind: String, geometry: Dictionary) -> Surface:
 	var half: Vector2 = geometry.half
 	var shape := [_rectangle(-half, half)]
 	if kind == "collapse" or String(ParkSchema.EVENT_FAMILY.get(kind, "")) == "fleet":
-		return project_surface(world, geometry, shape, Callable(), false, null, null, null, deferred)
+		return project_surface_arrays(world_ref, geometry, shape)
 	var radius := minf(half.x, half.y)
 	var at: Vector3 = geometry.at
 	var yaw: float = geometry.yaw
-	var terrain = world.terrain
+	var terrain: Variant = world_ref.terrain
 	var height := func(x: float, z: float) -> float:
 		var world_xz := Vector2(x, z).rotated(-yaw) + Vector2(at.x, at.z)
 		var base: float = terrain.height(world_xz.x, world_xz.y)
 		if kind == "impact":
 			return base + maxf(0.0, Gorge.crater_profile(Vector2(x, z).length() * Gorge.CRATER_OUT / radius))
 		return base + Gorge.rubble_profile(Vector2(x, z).length() * Gorge.RUBBLE_RADIUS / radius)
-	return project_surface(world, geometry, shape,
-		func(local: Vector2, base: float) -> float: return float(height.call(local.x, local.y)) - base,
-		false, null, null, null, deferred)
+	return project_surface_arrays(world_ref, geometry, shape,
+		func(local: Vector2, base: float) -> float: return float(height.call(local.x, local.y)) - base)
+
+
+static func overlay_surface(world, kind: String, geometry: Dictionary, deferred := false) -> Surface:
+	var surface := overlay_surface_arrays(world, kind, geometry)
+	return surface if deferred else surface.finish()
 
 
 static func plan_overlays(world, items: Array) -> Dictionary:
@@ -839,7 +880,9 @@ static func plan_overlays(world, items: Array) -> Dictionary:
 	var out := {}
 	var work := func() -> void:
 		for item: Dictionary in items:
-			out[item.id] = overlay_surface(ground, item.kind, item.geometry, true)
+			out[item.id] = overlay_surface_arrays(ground, item.kind, item.geometry)
+			if item.get("marked", false):
+				out[item.id + "_mark"] = mark_arrays(ground, item.geometry)
 	var reach := {}
 	for item: Dictionary in items:
 		reach[item.id] = _rect_bounds(item.geometry.at, item.geometry.half, item.geometry.yaw)
@@ -860,6 +903,19 @@ static func planned_overlay(world, plan: Dictionary, id: String) -> Dictionary:
 	if surface.mesh == null:
 		surface.finish()
 	return {"surface": surface}
+
+
+# The fill and the line of footprint_mark(), as the plan of an item with "marked" holds them. Empty: draw them now.
+static func planned_mark(world: Variant, plan: Dictionary, id: String) -> Array:
+	if planned_overlay(world, plan, id).is_empty():
+		return []
+	var made: Dictionary = plan["out"]
+	return made.get(id + "_mark", [])
+
+
+static func mark_arrays(world: Variant, geometry: Dictionary) -> Array:
+	return [[_rectangle(-geometry.half, geometry.half)], edge_shapes(geometry.half)].map(func(shapes: Array) -> Surface:
+		return project_surface_arrays(world, geometry, shapes))
 
 
 static func _overlay_under(world, reach: Rect2) -> bool:
@@ -964,7 +1020,7 @@ static func span_site(park: Dictionary, event_site: Dictionary) -> Dictionary:
 	return site
 
 
-static func span_surface(site: Dictionary, depth_m: float, deferred := false) -> Surface:
+static func span_surface_arrays(site: Dictionary, depth_m: float) -> Surface:
 	var surface := Surface.new()
 	var half := ParkMap.footprint_half_extents(site)
 	var centre := Vector2(float(site.at[0]), float(site.at[1]))
@@ -988,4 +1044,9 @@ static func span_surface(site: Dictionary, depth_m: float, deferred := false) ->
 	for j in range(floori(low.y / ParkTerrain.STEP), floori(high.y / ParkTerrain.STEP) + 1):
 		for i in range(floori(low.x / ParkTerrain.STEP), floori(high.x / ParkTerrain.STEP) + 1):
 			surface.cells[Vector2i(i, j)] = [0, 3]
-	return mesh_surface(surface, normals, null, deferred)
+	return pack_surface(surface, normals)
+
+
+static func span_surface(site: Dictionary, depth_m: float, deferred := false) -> Surface:
+	var surface := span_surface_arrays(site, depth_m)
+	return surface if deferred else surface.finish()

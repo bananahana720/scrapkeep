@@ -578,7 +578,7 @@ func pour_brew() -> float:
 	return _pours() * BREW_SHARE * UltimateMeter.CAP
 
 
-func _rack():
+func _rack() -> Variant:
 	return build.active_rack() if build != null and build.has_method("active_rack") else null
 
 

@@ -12,12 +12,14 @@ extends SceneTree
 # PLANT --plant-wide-default -> [a paint that asks for nothing opens 0.4 m inside the lip, as before]
 # PLANT --plant-changed-formula -> [the formula copied here is the shader's own]
 # PLANT --plant-warning-at-the-rim -> [only the bowl's own dressing wears the wider opening near the rim]
+# PLANT --plant-light-as-hull -> [the cut's light stays lit between the lens and the ball]
 # PLANT --plant-jumpy-lip -> [no post flickers when it is passed at 30 m/s]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const T := preload("res://tests/support/t.gd")
+const View := preload("res://src/boss/brindle_view.gd")
 const Polar := preload("res://src/presentation/brindle_polar.gd")
 const Dress := preload("res://src/presentation/arena_bowl_dress.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
@@ -60,8 +62,35 @@ func _run() -> void:
 	_columns(boss)
 	_inside(boss)
 	_wearers(boss)
+	_light(boss)
 	_game.free()
 	quit(_t.verdict())
+
+
+# A plate between the lens and the ball is lifted away. The light of the crane's cut is no plate.
+func _light(boss: Node) -> void:
+	var ship: Node3D = boss.get("ship")
+	var plate: MeshInstance3D = ship.get_node("Boom0")
+	var lights: Array[Node] = ship.find_children("CraneField", "MeshInstance3D", true, false)
+	if T.plant_active("--plant-light-as-hull"):
+		lights = [plate, plate]
+	var _plate := _t.check("a plate between the lens and the ball is lifted away", _lifted(boss, plate))
+	var _lit := _t.check("the cut's light stays lit between the lens and the ball",
+		lights.size() == 2 and not lights.any(func(light: MeshInstance3D) -> bool: return _lifted(boss, light)), "%d lights" % lights.size())
+
+
+func _lifted(boss: Node, mesh: MeshInstance3D) -> bool:
+	var works: Node = boss.get("works")
+	var view: View = works.get_node("Sightline")
+	var lens := Camera3D.new()
+	root.add_child(lens)
+	mesh.visible = true
+	var middle := mesh.global_transform * mesh.get_aabb().get_center()
+	lens.look_at_from_position(middle + Vector3(0.0, 9.0, 6.0), middle)
+	view.clear_view(lens, middle - lens.global_basis.z * 3.0)
+	var gone := mesh.layers == 0
+	lens.free()
+	return gone
 
 
 func _lens(boss) -> void:
@@ -190,7 +219,7 @@ func _standing(boss) -> Array:
 				poses.append(part.global_transform * pose)
 		if mesh == null:
 			continue
-		var tris: TriangleMesh
+		var tris: TriangleMesh = null
 		for pose in poses:
 			var box: AABB = home * pose * mesh.get_aabb()
 			if box.end.y <= arena.BANK_H or box.size == Vector3.ZERO:

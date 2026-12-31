@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/movement/player_ball.gd end_smash
+# guards: src/world/world.gd _lay_heat _roll_great_ball
 
 # A smash ends when something else takes the ball over. A launcher's ring, the steam of a kiln pan and the big move each
 # throw the ball in the real game, once rolling free and once with the smash key held on the way down: both arrive.

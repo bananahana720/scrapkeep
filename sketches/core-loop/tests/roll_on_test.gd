@@ -1,4 +1,5 @@
 extends "res://tests/graze_test.gd"
+# guards: src/movement/player_ball.gd _turned_from _finishes _bounces_back _left_after _try_crush _rebound
 # smoke: solo fixed-fps=60 timeout=300s
 
 # A light machine that lives through a ram gives way: the ball rolls on with most of its speed, straight ahead, and the

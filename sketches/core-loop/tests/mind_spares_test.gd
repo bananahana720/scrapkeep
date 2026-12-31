@@ -1,4 +1,6 @@
+# smoke: fixed-fps=15
 extends SceneTree
+# guards: src/boss/mind.gd _is_landing _commit_hand enter_arena
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
@@ -18,12 +20,15 @@ const ROUND_R := 25.0
 const ROUND_SPEED := 14.0
 const BEFORE_R := 12.0
 
-var _t := T.new("mind_spares_test")
+var _t
 var _game
 var _mod
 
 
 func _initialize() -> void:
+	_t = T.new("mind_spares_test")
+	if _t.refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)

@@ -156,6 +156,7 @@ static func reset_for_tests() -> void:
 	Painter._look = ""
 	Painter._held_looks.clear()
 	Painter._materials.clear()
+	Painter._shaders.clear()
 	Painter.materials_built = 0
 	Painter._warmed = false
 	Painter.batching_enabled = true
@@ -1535,7 +1536,7 @@ class Painter:
 	static var batching_enabled := true
 	static var _batch_pool
 
-	static func _ensure_pool(tree: SceneTree):
+	static func _ensure_pool(tree: SceneTree) -> BatchPool:
 		if tree == null or tree.root == null:
 			return null
 		if is_instance_valid(_batch_pool) and _batch_pool.is_inside_tree() and _batch_pool.get_tree() == tree:
@@ -1551,7 +1552,7 @@ class Painter:
 		_batch_pool = pool
 		return pool
 
-	static func _current_pool():
+	static func _current_pool() -> BatchPool:
 		return _batch_pool if is_instance_valid(_batch_pool) else null
 
 	static var _stripes := {}
@@ -1588,6 +1589,7 @@ class Painter:
 		return look_now() in ["classic", "tape", "lamp"]
 
 	static var _materials := {}
+	static var _shaders := {}
 	static var materials_built := 0
 	static var _warmed := false
 
@@ -1613,8 +1615,11 @@ class Painter:
 			code += "#include \"res://assets/shaders/horde_lane.gdshaderinc\"\n"
 		else:
 			code += "#include \"res://assets/shaders/telegraph_mark.gdshaderinc\"\n"
-		var shader := Shader.new()
-		shader.code = code
+		var shader: Shader = _shaders.get(code)
+		if shader == null:
+			shader = Shader.new()
+			shader.code = code
+			_shaders[code] = shader
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
 		mat.render_priority = priority

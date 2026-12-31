@@ -251,5 +251,6 @@ func _check_bosses(t) -> void:
 		for row in BossCodex.for_boss(boss):
 			var id: String = row["id"]
 			var fires: bool = id in FIRED_BY_ATTACK or source.contains("_discover(CodexEntries.%s," % names.find_key(id))
-			var pending: bool = id in BossCodex.DETECTOR_PENDING and not T.plant_active("--plant-silent-boss-trick")
+			fires = fires and not (id == "brindle_crane_drop" and T.plant_active("--plant-silent-boss-trick"))
+			var pending: bool = id in BossCodex.DETECTOR_PENDING
 			t.check("boss detector " + id, fires != pending, "fires %s, pending %s" % [fires, pending])

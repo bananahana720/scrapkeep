@@ -1,5 +1,7 @@
 # smoke: timeout=240s (the live Mind, headless)
 extends SceneTree
+# guards: src/boss/mind.gd _step_clock _step_foot _on_weight_fell
+# guards: src/boss/mind_clock_hand.gd _skin surface
 
 # A ball that rolls at the open Mind hits it, and the hand that has just come down on it never stands in its way.
 

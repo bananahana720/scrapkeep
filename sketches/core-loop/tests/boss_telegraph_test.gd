@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/boss/crane_load.gd _rams step
+# guards: src/boss/boss.gd _commit_charge
 
 const Ship := preload("res://src/boss/requisition.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")

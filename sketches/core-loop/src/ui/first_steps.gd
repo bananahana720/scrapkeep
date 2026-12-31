@@ -168,7 +168,7 @@ func _rolls_in(warden) -> bool:
 
 
 # The Warden's driver, when the place's own machine is the fight and an open core asks for a ram.
-func _machine():
+func _machine() -> Variant:
 	var driver = game.flow.warden.get("mount_driver") if is_instance_valid(game.flow.warden) else null
 	return driver if driver != null and driver.has_method("machine_runs") and driver.machine_runs() else null
 
@@ -205,7 +205,7 @@ func _slam_hit(at: Vector3) -> bool:
 
 
 # The fight that knows where a slam counts on its skips.
-func _pit():
+func _pit() -> Variant:
 	var machine = _machine()
 	return machine.get("pit") if machine != null else null
 

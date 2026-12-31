@@ -161,14 +161,13 @@ def join(obs, name):
 def split(ob, attr, names):
     """Takes the faces marked 1, 2, ... out of ob into meshes of their own, skinned to the same bones."""
     out = []
+    source = ob.data.copy()
     for value, name in enumerate(["", *names]):
         one = ob if value == 0 else ob.copy()
         if value:
             one.data = source.copy()
             one.name = one.data.name = name
             bpy.context.scene.collection.objects.link(one)
-        else:
-            source = ob.data.copy()
         bm = bmesh.new()
         bm.from_mesh(one.data)
         mark = bm.faces.layers.int[attr]

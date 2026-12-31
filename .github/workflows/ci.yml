@@ -18,8 +18,10 @@ on:
         default: true
         type: boolean
 
+# One full run at a time on 12 of the 20 machines, so pull requests find a free one. A second full run waits; a third
+# takes the place of the one that waits.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'workflow_dispatch' && inputs.full_suite && 'full-suite' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -127,6 +129,12 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+
+      - name: Check TLA+ formal sync manifest (budget 5s)
+        run: |
+          printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/ci/check-budget.mjs --label formal:sync --budget 5 -- node scripts/formal-sync-check.mjs
+          printf '\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Restore node_modules cache
         id: nm-cache
@@ -256,7 +264,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.node == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 4
+    timeout-minutes: 7
     strategy:
       fail-fast: false
       matrix:
@@ -367,6 +375,22 @@ jobs:
           printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
           node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/4" --budget 60 -- \
             node scripts/ci/node-tests.mjs --shard "${{ matrix.shard }}/4" --shuffle --seed "${{ github.run_id }}"
+
+      - name: Prove the check of this change (change taken out, the check has to turn red)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && matrix.shard == 2 }}
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+            HEAD_SHA="$(git rev-parse HEAD)"
+            git fetch --no-tags --filter=blob:none --deepen=50 origin "$HEAD_SHA" "$PR_BASE_SHA" || true
+            if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+              git fetch --no-tags --filter=blob:none --unshallow origin "$HEAD_SHA" "$PR_BASE_SHA"
+            fi
+          fi
+          node scripts/prove-check.mjs --node --base "$PR_BASE_SHA"
 
   godot-ready:
     name: Ready check (scripts, scenes, parks, ten seconds of fight)
@@ -487,7 +511,7 @@ jobs:
       && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && startsWith(github.event.pull_request.head.ref, 'stage/'))
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     # A clean import on a push takes up to 20 minutes by itself.
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -606,22 +630,30 @@ jobs:
             if [[ "${GODOT_SHARDS:-1}" -gt 1 ]]; then
               shard_args=(--shard "${MATRIX_SHARD}/${GODOT_SHARDS}")
             fi
-            node scripts/ci/check-budget.mjs --label godot-affected --budget 900 -- \
-              node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --no-base-check --budget 120 --width "$(nproc)" --ci-godot-only "${shard_args[@]}"
+            node scripts/ci/check-budget.mjs --label godot-affected --budget 1320 -- \
+              node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --budget "$((450 * ${GODOT_SHARDS:-1}))" --width "$(nproc)" --ci-godot-only "${shard_args[@]}"
           else
             echo "Cache seeded for Godot ${GODOT_VERSION} (${CACHE_KEY}) on ${REF_NAME}"
           fi
 
+      - name: Prove the check of this change in the game (change taken out, the check has to turn red)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && matrix.shard == 1 && steps.setup-godot.outcome == 'success' }}
+        shell: bash
+        env:
+          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/prove-check.mjs --godot --base "$PR_BASE_SHA"
+
   godot-full:
-    name: Godot full suite (${{ matrix.shard }}/16, duration-balanced)
+    name: Godot full suite (${{ matrix.shard }}/12, duration-balanced)
     needs: changes
     if: github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.full_suite == true)
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - name: Name this week's repository file cache
         id: git-files-key
@@ -688,13 +720,13 @@ jobs:
           godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
           import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
 
-      - name: Run duration-balanced Godot shard ${{ matrix.shard }}/16
+      - name: Run duration-balanced Godot shard ${{ matrix.shard }}/12
         shell: bash
         env:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
         run: |
           set -euo pipefail
-          tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/16")"
+          tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/12")"
           engine=0
           if [[ "${{ matrix.shard }}" == "1" ]]; then node scripts/ci/node-tests.mjs --engine || engine=$?; fi
           node scripts/gate/shard.mjs run --tests "$tests" --out "${{ runner.temp }}/godot-shard-${{ matrix.shard }}"

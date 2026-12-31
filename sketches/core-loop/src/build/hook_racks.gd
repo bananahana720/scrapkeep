@@ -93,6 +93,9 @@ const HOLE_EMPTY := Vector3(0.6, 0.6, HOLE_DEEP)
 const HOLE_SWELL := Vector3(1.2, 1.2, HOLE_DEEP * 1.6)
 const HOIST_M := 3.0
 const HOIST_S := 0.45
+# From this share of the way up it is drawn into the beam, down to this size, and then it is gone.
+const PACK_FROM := 0.2
+const PACKED := 0.02
 # A dear piece is for sale only once it has hung as long as a free gate stands before it takes: wound up out of reach
 # at first, it swings down into place in the last HOIST_S of that wait.
 const DEAR_WAIT_S := RewardGates.READY_S
@@ -181,6 +184,9 @@ class Hook extends Node3D:
 	var poorer := false
 	# Wound up for a fight.
 	var stowed := false
+	# Wound into the beam, goods and boards with it, so that a shut rack doesn't stand before the fight. It comes out of the
+	# beam on its way down.
+	var packed := false
 
 	func at() -> Vector3:
 		return part.global_position if part != null else to_global(Vector3.DOWN * ROPE)
@@ -406,6 +412,16 @@ func _deal(rack: Rack, hook: Hook) -> Dictionary:
 # A piece is near enough for the use key, whether the purse has enough or not.
 func in_reach() -> bool:
 	return is_instance_valid(_in_reach) and _in_reach.open and ctx.flow.in_stage() and ctx.run.alive()
+
+
+# The nearest rack within `reach` that has something for sale. Vector3.INF when there is none.
+func open_near(at: Vector3, reach: float) -> Vector3:
+	var best := Vector3.INF
+	for rack: Rack in racks:
+		var far := rack.global_position.distance_to(at)
+		if far <= reach and (not best.is_finite() or far < best.distance_to(at)) and rack.hooks.any(func(hook: Hook) -> bool: return hook.open):
+			best = rack.global_position
+	return best
 
 
 # The piece the use key buys now, by its row. Empty when it buys none.
@@ -634,7 +650,7 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 			_swing(hook, delta)
 			# A gift that was not chosen is gone, not hanging out of reach.
 			var gone: bool = hook.row["kind"] == GIFT and hook.hoist >= 1.0 and not ctx.run.start_pick_pending()
-			hook.visible = not gone and hook.at().distance_to(eye) > LENS_M
+			hook.visible = not gone and not (hook.packed and hook.hoist >= 1.0) and hook.at().distance_to(eye) > LENS_M
 			if hook.open:
 				_touch(rack, hook, from, ball, velocity)
 		_sway(rack, delta)
@@ -807,7 +823,7 @@ func _wanted_maker() -> String:
 	return pinned if pinned != "" else ctx.build.maker_target()
 
 
-func _progress():
+func _progress() -> Variant:
 	return ctx.root.get("progress")
 
 
@@ -1259,9 +1275,13 @@ func _swing(hook: Hook, delta: float) -> void:
 	hook.spin *= exp(-SWING_DAMP * delta)
 	hook.tilt = (hook.tilt + hook.spin * delta).limit_length(SWING_MAX)
 	hook.rotation = Vector3(-hook.tilt.y, 0.0, hook.tilt.x)
+	hook.packed = hook.stowed or (hook.packed and hook.hoist > 0.0)
+	hook.scale = Vector3.ONE * (maxf(1.0 - smoothstep(PACK_FROM, 1.0, hook.hoist), PACKED) if hook.packed else 1.0)
 	var down := hook.open or not hook.stowed and (hook.keeps or (hook.wait > 0.0 and hook.wait <= HOIST_S))
 	hook.hoist = move_toward(hook.hoist, 0.0 if down else 1.0, delta / HOIST_S)
-	hook.position.y = hook.level + HOIST_M * smoothstep(0.0, 1.0, hook.hoist)
+	# Packed goods shrink into the beam itself, so they go no higher than it.
+	var top := maxf(hook.level, 0.0) if hook.packed else hook.level + HOIST_M
+	hook.position.y = lerpf(hook.level, top, smoothstep(0.0, 1.0, hook.hoist))
 	if hook.row["kind"] == DEAR and hook.part != null and not MotionPrefs.reduced_motion:
 		# To and fro, never all the way round: seen from the side a pair would be one.
 		hook.age += delta

@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/movement/chase_camera.gd forget_lens _ground_along _give_way _under_roof frame_pod _frame_ball
 
 # The lens never goes under the ground, wherever the player looks, unless a wall stands behind the ball: there it
 # keeps its distance in the rock, which the game does not draw from behind. The view rises evenly from steep down to steep

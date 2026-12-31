@@ -751,6 +751,6 @@ func _wait_by_the_fire() -> void:
 	_t = maxf(_t, (SHORT_ROLLS_AT if _short else ROLLS_AT) + _held_s)
 
 
-func _stage():
+func _stage() -> Variant:
 	var presentation = _game.get("presentation")
 	return presentation.get("title_stage") if presentation != null else null

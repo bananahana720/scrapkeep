@@ -1,5 +1,6 @@
 # smoke: fixed-fps=90
 extends SceneTree
+# guards: src/combat/enemy.gd _is_custom_mid_script
 
 # Out of the ball's reach a crowd walks in one shared step (horde_soa.gd), and only a machine that walks in a way of its
 # own takes its whole step there. That costs a crowded fight a millisecond, so it is decided here for each kind: a kind

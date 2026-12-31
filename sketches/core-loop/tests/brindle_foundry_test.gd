@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/boss/boss.gd _step_hazards _commit_slag
+# guards: src/boss/hazard.gd descriptor
 
 # PLANT --plant-outside-lamp -> [90 Hz one lamp behind the doors follows the throat and goes dark on closure]
 # PLANT --plant-sagging-winch -> [60 Hz the loaded winch and jib rise together above the roof]
@@ -94,7 +96,7 @@ func _flat_slag_ring() -> void:
 	for mesh in _floor_meshes():
 		before[mesh] = true
 	_boss.jump_to_phase(2)
-	var slag
+	var slag: Variant = null
 	var seen := {}
 	var tallest := 0.0
 	var tallest_name := "none"

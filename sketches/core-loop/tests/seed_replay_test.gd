@@ -2,7 +2,7 @@ extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 
-# A seeded bot run replays: tree_bot_run's seed 0, launched twice at a fixed 90 fps, must give the same stage 1
+# A seeded bot run replays: tree_bot_run's seed 0, launched twice at a fixed 15 fps, must give the same stage 1
 # record (the tick the Warden broke at, the heft at exit, the parts). Until 15 Nov 2026 char_bot_test kept the
 # wall clock and a clock-made run id, and one seed broke the Warden at 4050 to 6438 ticks across five launches
 # of one commit; tree_bot_test passed or failed by which launch it got. Both children run at once, so this test's
@@ -17,7 +17,7 @@ const TIMEOUT_S := 110.0
 func _initialize() -> void:
 	var jobs := []
 	for i in 2:
-		jobs.append({"script": "res://tests/trees/tree_bot_run.gd", "args": ["--seed=%d" % SEED]})
+		jobs.append({"script": "res://tests/trees/tree_bot_run.gd", "fps": 15, "args": ["--seed=%d" % SEED]})
 	var results := ChildRuns.run(jobs, TIMEOUT_S, 2)
 	var failures := 0
 	var records := []

@@ -1,4 +1,5 @@
 extends "res://tests/machine_falls_on_ball_test.gd"
+# guards: src/combat/enemy.gd _come_onto_ball _over_ball place_in_scene lod_slot_id
 # smoke: solo fixed-fps=60 timeout=600s
 
 # The Dam's two scenes that throw a machine off its barrel, on a ball that is just there: the race on the slope and the

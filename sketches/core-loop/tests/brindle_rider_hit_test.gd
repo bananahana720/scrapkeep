@@ -1,4 +1,7 @@
+# smoke: fixed-fps=15
 extends SceneTree
+# guards: src/boss/brindle_works.gd settle_seat rider_passes
+# guards: src/boss/boss.gd _step_rush
 # The player aims at him, not at the small scooter under him. A ball through his chest is the same catch
 # as a ball through the scooter: from uphill, downhill, ahead and behind, with a line on him or without.
 # One pass is one catch, and the ball rolls on at the speed it came with. A ball coming down on his head
@@ -26,13 +29,16 @@ class Told extends Node:
 		found.append(id)
 
 
-var _t := T.new("brindle_rider_hit_test")
+var _t
 var _game
 var _boss
 var _defeats := 0
 
 
 func _initialize() -> void:
+	_t = T.new("brindle_rider_hit_test")
+	if _t.refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)

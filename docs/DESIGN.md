@@ -1,0 +1,93 @@
+# Design principles
+
+How Scrapkeep moves, reads, looks and sounds, and how to prove it. Read this before you change anything a player can see, hear or feel. Why the game exists is in [PRODUCT.md](PRODUCT.md).
+
+## The ball
+
+**Momentum is sacred.** The machine gives way, never the ball.
+
+- Never slow, stop, steer, hold or place a rolling or turning ball. Press a slow or stopped ball harder instead.
+- Never touch the player's camera aim. The picture may kick or lean; where a shot lands may not move.
+- A fixed solid lower than the ball lies flush (at most 0.10 m proud), or leaves the ball at least 95 % of its speed, or gives way. Even a low upright edge throws a fast ball up, so give it a run-out that ends under the floor.
+- What you touch is what you see: a solid is at most 0.4 m from its drawing.
+- Speed is never the mistake. A hazard that moves along with the player must be fair at full speed.
+- An early press is forgiven, not punished, as long as the ball itself is left alone.
+
+Checked in part by `world_momentum_test.gd`, `ball_never_held_test.gd` and `camera_aim_rest_test.gd`. They do not cover every machine or map, so a pass does not prove a new thing safe. A new force on the ball must be added to the first one.
+
+## Danger
+
+- Nothing hides a danger, not even its own warning. The warning comes early enough to act on and tells the truth: a ring is full when the blow lands.
+- No danger mark lies on the path the player should take.
+- A machine outside the picture calls before it strikes.
+- One sign means the same thing on every machine, and it sits on the thing itself.
+
+## Signs and words
+
+Order of carriers: shape, motion, colour, spatial sound, then words. A sign is an object somebody in this world made and bolted on.
+
+| Colour | Means | Never |
+|---|---|---|
+| Red | danger | decoration, rewards, the player's own effects |
+| Amber | the goal | anything else |
+| Cream | usable, or hit here | danger |
+| Teal | mine | enemies |
+
+- Colour never works alone. Every colour has a shape beside it that says the same.
+- Older code still uses amber for other things. Do not add to it, and correct it where you are working anyway.
+- `npm run sketch:lint` counts red outside attack code, and every amber, per file (L78). A new one says in a comment what it warns of (`danger: <what hits the player>`) or shows (`goal: <what it points at>`). If you can't write that line honestly, take another colour.
+- A key hint shows what the key does right now. No hint for a key that does nothing, and no goal sign once the goal is paid.
+- Say what to do or what it does, not what it is called: "COOL THE BALL", "Repairs your ball".
+- At most five moving messages at once. Nothing talks over a fight.
+- Signs at the screen's edge and signs that depend on distance use separate thresholds to appear and to vanish, so they never flicker.
+- Captions are at least `WordBudget.CAPTION_MIN_PX` in the 900-line layout. Plain player language, no internal names and no command-line flags.
+
+The full screen rules, with their sources, checks and gaps, are P1 to P12 in [principles.json](../sketches/core-loop/design-v3/ui-audit/principles.json). Change a screen rule there, not here. `npm run sketch:ui-audit` reads that file.
+
+## Look
+
+- Weathered, physically based materials under grounded light. Study photographs of the real thing first, then compare your render with them side by side.
+- Form follows play: a pilot, tool or enemy looks like what it does.
+- Small fakes are noticed, even one tree in the background. No grey boxes, floating props, hard seams or flicker.
+- A big thing between the camera and the ball gives up its surface, not the ball's place and not the camera's.
+
+## Animation
+
+- **A loop never shows the same pose twice in a row.** Its last displayed frame is the pose just before the first one. If both are the same, that pose plays for two frames on every pass and the loop hitches.
+  - Frame lists (flipbooks, films, GIFs, baked poses): leave out the closing copy. A cycle of N frames shows frames 0 to N−1.
+  - Godot clips on a time axis: keep the closing key at `length`, equal to the key at 0. Time wraps there, so it is one moment and not two frames, and without it the motion jumps. `rig_loop_seam_test.gd` needs this key. Do not delete it to satisfy the rule above.
+  - Speed must carry across the seam too, not only the pose.
+- **Check every clip from the front at 0.25× speed, not just from the side.** Then turn the view slowly while it plays. Parts that cut through each other hide from the side and show at once from the front.
+- An attack's drawing and its blow land together. Do not shorten the player's time to react to make a clip fit.
+
+## Sound
+
+- Every action answers with sound, and no fact arrives by sound alone.
+- A warning is made clear by its character, not by being louder than the ball's own blow. You can tell who is attacking.
+- Sounds that repeat may vary. Warnings, rewards and tuned sounds never do, because their exact sound is the message.
+- The music keeps its room. The chosen tracks stand.
+- Each world has its own musical character, not a variation of the first world's. World by world the stakes and the intensity rise. The common ground is jazzy electro you could dance to.
+- Every harder phase of a boss answers in the music: a build, a drop you feel, then more energy than before. A hollow, thin or missing drop is a fault.
+- Fit a take to the tempo by resampling. Time-stretching and stereo widening were tried and rejected by ear: both made it hollow.
+- Numbers find faults in music, they do not choose it. The owner picks by ear, from takes without names.
+
+## Speed
+
+- On the reference PC (RTX 4080, nothing else on the GPU) 99 % of frames take at most 12.5 ms, and none takes more than 16.7 ms. The default of `npm run sketch:frametime` is looser (16.7 ms at p99), so pass `--p99=12.5 --hitch=16.7` when you judge against this.
+- Physics runs at 90 Hz. Behaviour is the same at 60, 90 and 120.
+- If something must be loaded, a slightly longer start beats a freeze in a fight.
+
+## Proof
+
+Anything visual or about play is checked with your eyes, on rendered frames of the running game. A passing test, a code reading or one flattering still is not proof.
+
+1. **Play it** in a park the player really gets (`--table=park`). Without that option a test may load an old map.
+2. **Take keyframes.** For a motion: start, wind-up, contact, follow-through, end. For a loop: the frames on both sides of the seam. For a fight or a sign: before, during and after, at play distance and at speed.
+3. **Look at frames back to back** for flicker, popping and strange movement, then zoom in.
+4. **Look at 3D work from the front, the side and three-quarters**, and the front at 0.25× speed.
+5. **Compare** with the state before, from the same place, and with the reference.
+6. **Hand it to a reviewer who did not build it**, without telling them what they should see.
+
+Report what you looked at and what you did not. If you could not render, say "not checked by eye" and do not call it done.
+
+Start with `npm run dev:console -- recipe combat-visual-check` for fights and the display, and `npm run gauntlet:eyes -- lane roll --out artifacts/local/roll` for movement.

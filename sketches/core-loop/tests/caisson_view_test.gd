@@ -1,9 +1,10 @@
 extends SceneTree
+# guards: src/combat/caisson_rig.gd clear_view leave_view _process
 # smoke: solo timeout=180s fixed-fps=60
 # The Sinkhole's fight takes the Warden's parts off their layers while they stand in the view of the ball. However the fight
 # ends, they get them back: when he is set aside, when his place is left and at the last blow. What somebody else has
 # changed since stays as it is.
-# PLANT --plant=forgets -> [set aside: his parts are on their layers again], [the last blow: ...] (nobody notices the end).
+# PLANT --plant=forgets -> [set aside: his parts are on their layers again], [the last blow: it falls while he is hidden]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -64,9 +65,9 @@ func _run() -> void:
 		_own[part] = part.layers
 	var changed: MeshInstance3D = _more[0]
 	var unseen: MeshInstance3D = _more[1]
-	rig.set_process(not T.plant_active("--plant=forgets"))
 
 	await _hide("set aside")
+	rig.set_process(not T.plant_active("--plant=forgets"))
 	changed.layers = OTHER
 	unseen.visible = false
 	_game.ctx.spawner.set_aside(_warden)

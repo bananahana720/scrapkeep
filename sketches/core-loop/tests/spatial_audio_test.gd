@@ -1,5 +1,8 @@
 # PLANT --plant=stuck -> [after a warning that keeps its level]
 extends SceneTree
+# guards: src/presentation/audio.gd _on_player_blow
+# guards: src/presentation/mix_rows.gd room_db
+# guards: src/presentation/sfx_bank.gd whip_notes
 
 # Exercises the spatial pool on Dummy with a live Camera3D and real THREAT_ROWS kinds.
 
@@ -164,7 +167,7 @@ func _test_room_ducking_on_spatial(audio) -> void:
 	var pre_p: AudioStreamPlayer3D = audio.spatial_slots()[0]["player"]
 	var pre_vol := pre_p.volume_db
 	audio.clear_sound_gap()
-	audio.play("player_hit")
+	audio.play("boss_attack_telegraphed")
 	_check("already-playing spatial crate ducks when warning makes room", pre_p.volume_db < pre_vol - 5.0, "%.1f -> %.1f" % [pre_vol, pre_p.volume_db])
 	audio.clear_sound_gap()
 	audio.play_at("destructible_shatter", Vector3(-8.0, 0.0, 0.0), 0.0, 1.0, "SFX", "destructible_brick")

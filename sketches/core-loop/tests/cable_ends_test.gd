@@ -3,8 +3,8 @@ extends SceneTree
 # A ball rides every cable of every real park to its end and flies on, the lens behind it and above it. Whatever hangs
 # at that end, on a mast or on none, never hides the ball: what lies between the two is thin, and what the lens flies
 # through is gone. When the lens has left, everything is whole again in its own paint.
-# PLANT --plant-untied -> [nothing at its end hides the ball]
-# PLANT --plant-stays-thin -> [its end is whole when the lens has left]
+# PLANT --plant-untied -> [stage 2, forecourt_headhouse_zip, on a mast: nothing at its end hides the ball]
+# PLANT --plant-stays-thin -> [stage 1, bend_cable, on a mast: its end is whole when the lens has left]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -12,6 +12,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const HoopFade := preload("res://src/world/hoop_fade.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
+const TubeOutside := preload("res://src/world/tube_outside.gdshader")
 const STAGES := 6
 
 const SPEED := 28.0
@@ -140,13 +141,19 @@ func _look(eye: Vector3, ball: Vector3) -> void:
 # and a tube of water, which opens towards the lens by itself.
 static func _parts_at(built: Node3D, cable: Dictionary) -> Array:
 	return built.find_children("*", "MeshInstance3D", true, false).filter(func(view: MeshInstance3D) -> bool:
-		if not view.is_visible_in_tree() or view.mesh == null or view.has_node(^"NearLens") or view.get_parent() is WaterTube:
+		if not view.is_visible_in_tree() or view.mesh == null or view.has_node(^"NearLens") or view.get_parent() is WaterTube or _opens_itself(view):
 			return false
 		if built.cables.any(func(other: Dictionary) -> bool: return is_instance_valid(other.ring) and (other.ring == view or other.ring.is_ancestor_of(view))):
 			return false
 		var at := view.global_transform.affine_inverse() * (cable.to as Vector3)
 		var box := view.get_aabb()
 		return (view.global_transform * at.clamp(box.position, box.end)).distance_to(cable.to) < AT_END_M)
+
+
+# The outside of a tube is drawn with a hole of its own round the ball.
+static func _opens_itself(view: MeshInstance3D) -> bool:
+	var skin := view.get_active_material(0) as ShaderMaterial
+	return skin != null and skin.shader == TubeOutside
 
 
 # How much of the part is seen, as a share of what may be: over 1 is too much, less than 0 where it is not in the way.

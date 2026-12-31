@@ -16,6 +16,7 @@ const BallastHeavy := preload("res://src/combat/ballast_heavy.gd")
 const DIG_WORLD := 2
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const SideEnds := preload("res://src/world/side_ends.gd")
 const BeaconCrowdRows := preload("res://src/world/beacon_crowd_rows.gd")
 const FirstGroupRows := preload("res://src/world/first_group_rows.gd")
 
@@ -1098,7 +1099,7 @@ var _rib_graph = null
 var _rib_zones := {}
 
 
-func _graph():
+func _graph() -> Variant:
 	if _park_graph == null and _graph_path != "":
 		_park_graph = load("res://src/world/activities.gd").shared_graph(_graph_path)
 		_graph_path = ""
@@ -1126,7 +1127,8 @@ static func tagged_off_spine(park: Dictionary) -> Array:
 
 const RIB_DETOUR_MAX_M := 300.0
 const RIB_LANDMARK_CLEAR_M := 120.0
-const RIB_MIN_DOORS := {"park_flume": 3}
+const RIB_APART_M := 60.0
+const RIB_SPAWN_CLEAR_M := 120.0
 
 
 func rib_cache_spots(count: int, seed: int) -> Array[Vector3]:
@@ -1138,12 +1140,7 @@ func rib_cache_spots(count: int, seed: int) -> Array[Vector3]:
 	if _park_map != null:
 		park = _park_map.park
 		spawn = Vector2(float(park.spawn.at[0]), float(park.spawn.at[1]))
-	return rib_spots(graph, spawn, count, seed, grind_rows(park), rib_min_doors(String(park.get("map", ""))),
-			rib_detour_max(park))
-
-
-static func rib_min_doors(map_id: String) -> int:
-	return int(RIB_MIN_DOORS.get(map_id, ParkGraph.ANCHOR_MIN_DOOR_NODES))
+	return rib_spots(graph, spawn, count, seed, grind_rows(park), rib_detour_max(park))
 
 
 static func rib_detour_max(park: Dictionary) -> float:
@@ -1159,13 +1156,13 @@ static func grind_rows(park: Dictionary) -> Dictionary:
 
 
 static func rib_spots(graph, spawn: Vector2, count: int, seed: int, grind := {},
-		min_doors := ParkGraph.ANCHOR_MIN_DOOR_NODES, detour_max := RIB_DETOUR_MAX_M) -> Array[Vector3]:
+		detour_max := RIB_DETOUR_MAX_M) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var direct: float = graph.d_landmark(spawn) if spawn != Vector2.INF else INF
 	var pool := []
 	var rest := []
 	for anchor in graph.anchors():
-		if anchor["on_route"] or int(anchor["door_nodes"]) < min_doors:
+		if anchor["on_route"] or not anchor["viable"]:
 			continue
 		var best := -1
 		var best_d := -1.0
@@ -1182,6 +1179,8 @@ static func rib_spots(graph, spawn: Vector2, count: int, seed: int, grind := {},
 			pool.append(best)
 		else:
 			rest.append([detour, best])
+	# A park has only a few closed-off rooms: two in the Dam. The ends of its side ways hide a cache as well.
+	pool.append_array(_side_ends(graph, pool, grind, direct, detour_max))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	while out.size() < count and not pool.is_empty():
@@ -1191,6 +1190,18 @@ static func rib_spots(graph, spawn: Vector2, count: int, seed: int, grind := {},
 		if out.size() >= count:
 			break
 		out.append(graph.position(r[1]))
+	return out
+
+
+static func _side_ends(graph: ParkGraph, rooms: Array, grind: Dictionary, direct: float, detour_max: float) -> Array[int]:
+	var out: Array[int] = []
+	for node in SideEnds.of(graph):
+		var land := graph.d_landmark_node(node)
+		var at := graph.position(node)
+		var beside := func(room: int) -> bool: return graph.position(room).distance_to(at) < RIB_APART_M
+		if graph.d_spawn_node(node) + land - direct <= detour_max and land >= RIB_LANDMARK_CLEAR_M \
+				and graph.d_spawn_node(node) >= RIB_SPAWN_CLEAR_M and not off_ground(graph, node, grind) and not rooms.any(beside):
+			out.append(node)
 	return out
 
 

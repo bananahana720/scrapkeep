@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/core/run_log.gd _on_player_died _on_flow_changed setup
 
 const Game := preload("res://src/game.gd")
 const DeathTips := preload("res://src/core/death_tips.gd")
@@ -167,7 +168,7 @@ func _tag_on_summary() -> void:
 	# W1-75: the Foreman logs the loss under the cause, and the crew's note still comes after it.
 	var memo: String = DeathCause.memo(_game.run.run_seed, _game.run.stage)
 	_t.check("the Foreman's loss memo follows the cause, before the crew's note", body.size() > 2 and body[2] == memo
-			and DeathCause.LOSS_MEMOS.any(func(m): return memo.ends_with(m)) and body.find(memo) < body.find(screens.tip_text()), " | ".join(body))
+			and DeathCause.LOSS_MEMOS.any(func(m): return memo.ends_with(m)) and body.find(memo) >= 0 and body.find(memo) < body.find(screens.tip_text()), " | ".join(body))
 	await _frames(3)
 	var words: Array = []
 	for group in screens._stats.get_children():

@@ -231,6 +231,11 @@ const JUICE := {
 			"iron": {"sound": "clank", "pitch": 0.85, "db": 0.0},
 			"glass": {"sound": "destructible_glass", "pitch": 1.0, "db": -2.0},
 			"soft": {"sound": "land_thud", "pitch": 1.1, "db": -1.0}}},
+	"scene_struck": {"min_speed": 4.0, "full_speed": 30.0,
+		"ring": {"sound": "bay_bell_ring", "pitch": 1.0, "db": [-8.0, 0.0]},
+		"roll": {"sound": "destructible_wood", "pitch": 0.75, "db": [-12.0, -5.0]},
+		"spin": {"sound": "clank", "pitch": 1.4, "db": [-12.0, -5.0]},
+		"snap": {"sound": "land_thud", "pitch": 1.3, "db": [-14.0, -8.0]}},
 	"prop_heaved": {"full_speed": 24.0, "near_m": 30.0,
 		"up": {"iron": "destructible_steel", "tin": "destructible_steel", "stone": "destructible_masonry", "soft": "land_thud", "wood": "destructible_timber", "db": [-9.0, -4.0], "pitch": [0.95, 0.8],
 			"shake": 0.12, "fx": {"slam_dust": 14}},
@@ -1023,11 +1028,13 @@ const LOOT_ROWS := {
 const REWARD_TIERS := ["common", "rare", "reveal", "ceremony"]
 const REWARD_TIER_BY_RARITY := {"common": "common", "rare": "rare", "relic": "reveal", "evolved": "ceremony", "evolution": "ceremony"}
 const CEREMONY_SOURCES := ["gate", "boss", "vault", "cache", "cage", "warden", "evolution"]
-# The player picked these themselves seconds ago, or tore them off a guard, so nothing comes up to
-# tell them what they took.
+# The player picked these themselves seconds ago, so no card comes up to tell them what they took. A guard's part has none
+# either: the ball says what it is as it clicks on (hud.gd). A card would wait for a quiet moment, and come long after the win.
 const CHOSEN_SOURCES := ["guard", "start_pick", "gate", "boss_cobalt", "shop", "station", "tri_terminal", "fabricator", "part_press", "alt_loadout"]
 const REWARD_RUNGS := {"common": 0, "rare": 4, "relic": 5, "evolved": 7, "evolution": 7}
 const REWARD_RUNG_CUES := {"rare": "rung_coil"}
+# Paid for without knowing which part comes out.
+const BLIND_BUYS := ["salvage_auction", "trade_chest"]
 
 
 static func reward_row(tier: String) -> Dictionary:

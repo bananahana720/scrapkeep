@@ -8,6 +8,7 @@
 # PLANT --plant-stop-jib -> [90 Hz a fallen crane keeps the ball rolling]
 # PLANT --plant-stop-scooter -> [90 Hz the scooter keeps the ball rolling]
 extends SceneTree
+# guards: src/boss/brindle_works.gd slag_exit pace charge_exit
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

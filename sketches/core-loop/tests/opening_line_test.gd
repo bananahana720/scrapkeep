@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/hud.gd needed_more _offer_toast _step_toast
 # smoke: fixed-fps=60 timeout=1500s (the lines follow the game's clock, and eleven starts are played)
 
 # A pilot's first words, in a real start through the menu and the launch take, in the parks a player gets, with a

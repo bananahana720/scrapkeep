@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/far_land.gd _exit_tree
 # Scope: the land, lake, cloud sea and sky beyond a park's edge (far_land.gd). Each park gets its rings from files that
 # exist, inside the draw budget, with nothing to bump into, and a stage that goes away while they load leaves cleanly.
 # PLANT --plant-signs-adrift -> [the mine behind the first lip stands on its rock]

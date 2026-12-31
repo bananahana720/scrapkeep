@@ -1,6 +1,6 @@
 extends SceneTree
 
-# smoke: timeout=480s
+# smoke: timeout=480s fixed-fps=15
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
@@ -12,7 +12,7 @@ const T := preload("res://tests/support/t.gd")
 # Red means danger. For every attack of the Waking: whoever stands in the mark when it falls loses
 # health on that very tick, whoever rolls in while it is still lit does too, whoever stands beside
 # it does not, and each mark hits once. The broom reaches no further than its strip, out and in. No mark outlives the blow it stands for.
-# --plant-close-blows lets the machine forget when its last blow fell.
+# PLANT --plant-close-blows -> [no blow falls so soon after another that it could not hurt]: short warnings, no pause
 # --plant-deaf lets every strip of the broom sound from the middle of the hall.
 # --plant-solid gives the broom and the carts paint that never opens before the ball.
 # --plant-refused spends the player's big-hit slot on every tick, so no blow can land.
@@ -21,7 +21,7 @@ const T := preload("res://tests/support/t.gd")
 
 const ATTACKS := [["bite", 1], ["row of teeth", 2], ["slab", 2], ["slab on the ramp", 4]]
 
-var t := T.new("waking_marks_hit_test")
+var t
 var game
 var boss
 var ball
@@ -30,7 +30,14 @@ var ticks := 0
 var hits: Array = []
 
 
+func _suite_name() -> String:
+	return "waking_marks_hit_test"
+
+
 func _initialize() -> void:
+	t = T.new(_suite_name())
+	if t.refused:
+		return
 	_run.call_deferred()
 
 
@@ -269,6 +276,9 @@ func _far_apart() -> void:
 					g.ride_angle = Floors.RAMP_ARC
 				if T.plant_active("--plant-close-blows"):
 					g.landed = -INF
+					g.next_attack = g.age
+					for kind: String in g.warns:
+						g.warns[kind] = 0.3
 				if g.tick(tick, Vector3.RIGHT * 14.0) in ["bite", "fall"]:
 					least = minf(least, g.age - last)
 					last = g.age

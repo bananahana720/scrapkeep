@@ -4,8 +4,16 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isPidAlive, parseSize, sendMailboxRequest, waitForReady } from "./dev-console.mjs";
-import { copySave, launch, local, savePath, userDir } from "./lib/play-runtime.mjs";
-import { fps, parseInputs } from "./lib/play-input.mjs";
+import {
+  agentPlayFlags,
+  copySave,
+  launch,
+  local,
+  savePath,
+  simpleName as name,
+  userDir,
+} from "./lib/play-runtime.mjs";
+import { fps, parseInputs, placed } from "./lib/play-input.mjs";
 import { pictures, PendingFrame } from "./lib/play-movie.mjs";
 import { reach } from "./lib/play-reach.mjs";
 import { settleState } from "./lib/run-state.mjs";
@@ -45,16 +53,16 @@ to push it uphill, or --ground <name> for the one in artifacts/local/grounds. Th
 Start accepts --beyond for the stages no run reaches yet; --beyond --ground track is the great track,
 --beyond --ground door goes through its last door into the fight. There 7 is the next phase, 5 the end of the climb.
 Start accepts --stage 7 to begin a new run in that stage, also in one that no run reaches yet.
+Use --at=x,z,heading,speed on act to set the ball down at a place first, facing that way (degrees; 0 is +z, 90 is -x)
+and rolling at that speed. It is for looking at one place and is no proof that a player gets there.
+Without a graphics card (xvfb-run on Linux) a start takes one or two minutes. The game then uses the low
+graphics setting, a coarser world and five new pictures per second of play; the last picture of an act is always new.
+Start --sharp draws every picture in full there, which takes many times as long: for a short look at one place.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
 Sessions live in artifacts/local/first-player. Stop leaves play.avi with sound, inputs and notes in seconds, and save/.`;
 
-function name(value) {
-  if (!/^[a-zA-Z0-9][\w-]*$/.test(value ?? ""))
-    throw new Error("Use a simple name with letters, digits, - or _");
-  return value;
-}
 async function main() {
   const {
     values,
@@ -72,6 +80,8 @@ async function main() {
       beyond: { type: "boolean" },
       seed: { type: "string", default: "1" },
       debug: { type: "boolean", default: false },
+      at: { type: "string" },
+      sharp: { type: "boolean", default: false },
       "keep-state": { type: "boolean" },
       help: { type: "boolean" },
     },
@@ -86,6 +96,8 @@ async function main() {
   const record = (kind, doc) =>
     appendFileSync(path.join(out, kind + ".jsonl"), JSON.stringify(doc) + "\n");
   const timeoutMs = 300000;
+  // quirk: the first start on a computer without a graphics card builds every shader by processor.
+  const startMs = 1500000;
   if (cmd === "start") {
     parseSize(values.size);
     if (!["30", "60", "90"].includes(values.fps)) throw new Error("Use --fps 30, 60 or 90");
@@ -98,17 +110,16 @@ async function main() {
     const child = launch(out, {
       size: values.size,
       engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", values.fps],
-      game: [
-        "--agent-play=" + out,
-        ...(values.yard ? ["--yard=" + values.yard, "--yard-seed=" + values.seed] : []),
-        ...(values.ground ? ["--ground=" + name(values.ground)] : []),
-        ...(values.stage ? ["--begin-stage=" + name(values.stage)] : []),
-        ...(values.beyond || values.stage ? ["--table=beyond"] : []),
-      ],
+      game: agentPlayFlags(out, values),
     });
     child.unref();
+    const leave = () => {
+      process.kill(-child.pid, "SIGTERM");
+      process.exit(143);
+    };
+    process.on("SIGTERM", leave).on("SIGINT", leave).on("SIGHUP", leave);
     try {
-      await waitForReady(out, { timeoutMs, pid: child.pid });
+      await waitForReady(out, { timeoutMs: startMs, pid: child.pid });
       const first = await pictures(out, { size: values.size, fps: +values.fps });
       writeFileSync(cursor, JSON.stringify(first));
       console.log(first.final);
@@ -152,7 +163,7 @@ async function main() {
   const duration = steps.reduce((total, step) => total + step.frames, 0);
   const response = await sendMailboxRequest(
     out,
-    { steps, debug: values.debug },
+    { steps, debug: values.debug, ...(values.at ? { warp: placed(values.at) } : {}) },
     { timeoutMs: timeoutMs + ((duration * 1000) / rate) * 5 },
   );
   // quirk: The game has advanced even if the AVI writer is still buffering a picture.
@@ -168,6 +179,7 @@ async function main() {
     if (!(err instanceof PendingFrame)) throw err;
     console.warn("The next act will pick up the missing pictures.");
   }
+  if (response.note) console.log(response.note);
   if (values.debug)
     console.log(
       "ball",

@@ -18,6 +18,7 @@ import {
   evaluateEarGate,
   extractJsonObject,
   parseArgs,
+  remoteShellPath,
   runPipeline,
   sanitizeLyriaPrompt,
   updateStemHashesText,
@@ -300,5 +301,27 @@ test("runPipeline --dry-run runs offline with zero external calls and mx lyria d
     assert.equal(parsed.results[0].dryRun, true);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("remoteShellPath prevents shell expansion and command injection under bash", () => {
+  const fakeHome = "/tmp/lyria-home-test";
+  const cases = [
+    ["~", fakeHome],
+    ["~/Projects/scrapkeep", `${fakeHome}/Projects/scrapkeep`],
+    ["~/dir with 'quotes'/$BAR", `${fakeHome}/dir with 'quotes'/$BAR`],
+    ["/tmp/foo$(echo PWNED)/file", "/tmp/foo$(echo PWNED)/file"],
+    ["/tmp/foo$BAR/file", "/tmp/foo$BAR/file"],
+    ["/tmp/foo`echo PWNED`/file", "/tmp/foo`echo PWNED`/file"],
+    ["/tmp/it's a\nline", "/tmp/it's a\nline"],
+  ];
+  for (const [input, expected] of cases) {
+    const quoted = remoteShellPath(input);
+    const res = spawnSync("bash", ["-c", `printf '%s' ${quoted}`], {
+      encoding: "utf8",
+      env: { ...process.env, HOME: fakeHome, BAR: "EXPANDED" },
+    });
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(res.stdout, expected, `input=${JSON.stringify(input)} quoted=${quoted}`);
   }
 });

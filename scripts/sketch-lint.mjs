@@ -30,17 +30,59 @@ import {
   signalFindings,
 } from "./sketch-lint-methods.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
+import { L20_STRICT_TYPED_FILES, lintL20 } from "./sketch-lint-types.mjs";
+export { L20_STRICT_TYPED_FILES, lintL20 };
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
 import { lintSignalRed } from "./signal-red.mjs";
+import { COLOUR_KEEPS_RULES, lintColourKeeps } from "./colour-keeps.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
+import { lintPlaceBus } from "./place-bus.mjs";
 import { lintLayeredTextures } from "./layered-textures.mjs";
+import { lintGrain, lintLensOrder } from "./near-lens-paint.mjs";
 import { OLD_MAP_RULE, oldMapStarts, rawWordFilters } from "./old-maps.mjs";
 import { namedParkBranches } from "./park-names.mjs";
-import { parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
+import { allStalePlants, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
 import { BINDINGS, lintKeyDefaults } from "./key-defaults.mjs";
+import {
+  checkCollectedShaderParams,
+  collectShaderParamCalls,
+  discoverAudioBuses,
+  discoverInputActions,
+  discoverPilotIds,
+  discoverShaderGlobals,
+  discoverShaderUniforms,
+  lintSymbolIntegrityFile,
+  trackedSketchFiles,
+} from "./symbol-integrity-check.mjs";
+import {
+  lintColourMeanings,
+  lintIdentityValue,
+  lintNewWorldCost,
+  lintParkBakeSpikes,
+  lintPresentationRandom,
+  lintRegexBackslashB,
+} from "./static-safety-check.mjs";
+import {
+  collectMetaSymmetryState,
+  extractResourceMetaKeys,
+  resolveMetaSymmetry,
+} from "./meta-symmetry-check.mjs";
+import { lintL67 } from "./signal-lifetime-check.mjs";
+import { collectProdDeadState, collectTestRefs, lintL69 } from "./dead-code-check.mjs";
+import {
+  UNUSED_LIST,
+  addedByHand,
+  readUnusedList,
+  shrunkList,
+  unusedFindings,
+  unusedPart,
+} from "./unused-names.mjs";
+import { lintFailedLoads, lintL71 } from "./runtime-footguns-check.mjs";
+import { lintL72 } from "./sim-hygiene-check.mjs";
+import { lintL73, lintOwnEnd } from "./test-quality-check.mjs";
 
 const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
@@ -74,6 +116,16 @@ const COUNT_BASELINED_RULES = [
   "L53",
   "L54",
   OLD_MAP_RULE,
+  "L64s",
+  "L65b",
+  "L65w",
+  "L66",
+  "L67",
+  "L69",
+  "L71",
+  "L72",
+  "L73",
+  ...Object.values(COLOUR_KEEPS_RULES),
 ];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
@@ -308,6 +360,30 @@ export function lintL3(files, tuning) {
   return findings;
 }
 
+export function lintOrphanUids(entries, basePath = "sketches/core-loop", targetExists = null) {
+  const fileSet = targetExists
+    ? null
+    : new Set(entries.filter((entry) => !entry.dir).map((entry) => entry.rel));
+  const checkExists = targetExists ?? ((rel) => fileSet.has(rel));
+  const findings = [];
+  for (const entry of entries) {
+    if (entry.dir || !entry.rel.endsWith(".uid")) continue;
+    const target = entry.rel.slice(0, -4);
+    if (!checkExists(target)) {
+      findings.push(
+        finding(
+          "L4",
+          `${basePath}/${entry.rel}`,
+          1,
+          `orphan .uid file without matching target "${target}"; delete the stale .uid file`,
+          { unconditional: true },
+        ),
+      );
+    }
+  }
+  return findings;
+}
+
 export function lintL4(entries, testsPath = "sketches/core-loop/tests") {
   const findings = [];
   for (const entry of entries) {
@@ -337,6 +413,7 @@ export function lintL4(entries, testsPath = "sketches/core-loop/tests") {
       );
     }
   }
+  findings.push(...lintOrphanUids(entries, testsPath));
   return findings;
 }
 
@@ -1837,6 +1914,103 @@ export function lintL15Baseline(seenTestRels, relative, baseline = L15_HZ_BASELI
     );
 }
 
+const L15_SRC_HZ_BASELINE = {
+  "src/boss/boss.gd": 1,
+  "src/build/part_flight.gd": 1,
+  "src/combat/warden_islands.gd": 1,
+  "src/presentation/ball_break.gd": 1,
+  "src/presentation/carried_thing.gd": 1,
+  "src/presentation/juice.gd": 1,
+  "src/presentation/work_machines.gd": 1,
+  "src/presentation/world_fx/world_fx.gd": 2,
+  "src/world/activities.gd": 1,
+  "src/world/destructibles.gd": 2,
+  "src/world/pit_props.gd": 2,
+  "src/world/scene_set.gd": 1,
+};
+const hardcodedSrcHz =
+  /\b1(?:\.0)?\s*\/\s*(?:60|90|120)(?:\.0)?\b|\b(?:delta|dt)\s*\*\s*(?:60|90|120)(?:\.0)?\b|\b(?:60|90|120)(?:\.0)?\s*\*\s*(?:delta|dt)\b/g;
+const anyHardcodedSrcHz = new RegExp(hardcodedSrcHz.source);
+const rateSpeedArgRe = /\b(?:move_toward|limit_length)\s*\([^)\n]*$/;
+
+function isDirectPowSecondArg(prefix) {
+  let i = prefix.length - 1;
+  while (i >= 0 && (prefix[i] === " " || prefix[i] === "\t")) i--;
+  if (i < 0 || prefix[i] !== ",") return false;
+  const commaIdx = i;
+  let depth = 0;
+  let openIdx = -1;
+  for (i = commaIdx - 1; i >= 0; i--) {
+    const ch = prefix[i];
+    if (ch === ")" || ch === "]" || ch === "}") depth++;
+    else if (ch === "(" || ch === "[" || ch === "{") {
+      if (depth > 0) depth--;
+      else if (ch === "(") {
+        openIdx = i;
+        break;
+      } else return false;
+    } else if (depth === 0 && ch === ",") {
+      return false;
+    }
+  }
+  if (openIdx < 0) return false;
+  if (!prefix.slice(openIdx + 1, commaIdx).trim()) return false;
+  const beforeOpen = prefix.slice(0, openIdx).trimEnd();
+  if (!beforeOpen.endsWith("pow")) return false;
+  const beforePow = beforeOpen.slice(0, -3);
+  if (beforePow.length > 0 && /\w/.test(beforePow[beforePow.length - 1])) return false;
+  if (beforePow.trimEnd().endsWith(".")) return false;
+  return true;
+}
+
+export function lintL15Src(file, rel, text, baseline = L15_SRC_HZ_BASELINE) {
+  const listed = baseline[rel] ?? 0;
+  if (!anyHardcodedSrcHz.test(text) && listed === 0) return [];
+  const maskedLines = maskGdStringsAndComments(text).split("\n");
+  const sites = [];
+  for (let i = 0; i < maskedLines.length; i++) {
+    const ln = maskedLines[i];
+    hardcodedSrcHz.lastIndex = 0;
+    let m;
+    while ((m = hardcodedSrcHz.exec(ln)) !== null) {
+      if (/^(?:60|90|120)/.test(m[0]) && rateSpeedArgRe.test(ln.slice(0, m.index))) continue;
+      if (
+        /\b(?:delta|dt)\b/.test(m[0]) &&
+        isDirectPowSecondArg(ln.slice(0, m.index)) &&
+        /^\s*\)/.test(ln.slice(m.index + m[0].length))
+      )
+        continue;
+      sites.push(i + 1);
+    }
+  }
+  if (sites.length === listed) return [];
+  if (sites.length < listed) {
+    const message =
+      sites.length === 0
+        ? "L15_SRC_HZ_BASELINE lists a src file with no hardcoded 60/90/120 Hz tick literal left: remove the entry"
+        : `hardcoded 60/90/120 Hz tick literals in src fell to ${sites.length} from ${listed}: lower L15_SRC_HZ_BASELINE to ${sites.length}`;
+    return [finding("L15", file, 1, message)];
+  }
+  const message =
+    listed === 0
+      ? "hardcoded 60/90/120 Hz tick literal in src/; derive step from Engine.physics_ticks_per_second instead"
+      : `${sites.length} hardcoded 60/90/120 Hz tick literals in src/, L15_SRC_HZ_BASELINE allows ${listed}; derive step from Engine.physics_ticks_per_second instead`;
+  return sites.map((lineNum) => finding("L15", file, lineNum, message));
+}
+
+export function lintL15SrcBaseline(seenSrcRels, relative, baseline = L15_SRC_HZ_BASELINE) {
+  return Object.keys(baseline)
+    .filter((rel) => !seenSrcRels.has(rel))
+    .map((rel) =>
+      finding(
+        "L15",
+        `${relative}/${rel}`,
+        1,
+        "L15_SRC_HZ_BASELINE lists a src file that is gone: remove the entry",
+      ),
+    );
+}
+
 const directSrcSha = /FileAccess\.get_sha256\s*\([^)\n]*["']res:\/\/src\//;
 const readsSrcString = /FileAccess\.get_file_as_string\s*\([^)\n]*(?:["']res:\/\/src\/|\bSOURCE\b)/;
 const preloadLine = /^(?:const|var)\s+\w+\s*:?=\s*preload\(/;
@@ -1976,56 +2150,6 @@ export function lintL19(file, text) {
           "WorkerThreadPool task on a Node subclass binds a non-static method or lambda capturing self, which can deadlock free(); pass a static func instead",
         ),
       );
-    }
-  }
-  return results;
-}
-
-export const L20_STRICT_TYPED_FILES = new Set([
-  "src/presentation/synth.gd",
-  "src/presentation/harmony.gd",
-  "src/presentation/sfx_bank.gd",
-  "src/presentation/music_engine.gd",
-]);
-const untypedVarDecl = /^(?:static\s+)?var\s+([A-Za-z_]\w*)\s*=/;
-const funcSignature = /^(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(->\s*\S+)?\s*:/;
-
-export function lintL20(file, rel, text) {
-  if (!L20_STRICT_TYPED_FILES.has(rel)) return [];
-  const results = [];
-  for (const line of codeLines(text)) {
-    const code = stripGdLineComment(line.raw).trim();
-    const varMatch = code.match(untypedVarDecl);
-    if (varMatch) {
-      results.push(
-        finding(
-          "L20",
-          file,
-          line.number,
-          `untyped var ${varMatch[1]} in worker-shared audio/math file; add an explicit type or := inference`,
-        ),
-      );
-      continue;
-    }
-    const fnMatch = code.match(funcSignature);
-    if (fnMatch) {
-      const params = fnMatch[2].trim();
-      const untypedParam =
-        params.length > 0 &&
-        params.split(",").some((part) => {
-          const p = part.trim();
-          return p.length > 0 && !p.includes(":");
-        });
-      if (!fnMatch[3] || untypedParam) {
-        results.push(
-          finding(
-            "L20",
-            file,
-            line.number,
-            `untyped parameter or return type on func ${fnMatch[1]} in worker-shared audio/math file`,
-          ),
-        );
-      }
     }
   }
   return results;
@@ -2450,24 +2574,268 @@ export function lintL28Baseline(seenTestRels, relative, baseline = L28_SHOWN_POS
     );
 }
 
-const flashGuardCallRe = /\bFlashGuard\s*\.\s*(?:spike|info|emit|alpha|whiten)\s*\(/;
+const directFlashGuardHeadRe =
+  /^(?:[A-Za-z_]\w*\.)?FlashGuard\s*\.\s*(spike|info|emit|alpha|whiten)\s*\(/;
 const lowEmissionLiteralRe = /^\s*(?:\(\s*)?(\d+(?:\.\d+)?)(?:\s*\))?\s*$/;
 const bareIdentRe = /^[A-Za-z_]\w*$/;
-const emissionAssignRe = /\.emission_energy_multiplier\s*([-+*/]?=)(?!=)\s*(.+)$/;
+const safeAttenuationIdentRe =
+  /^_?(?:life|fade|alpha|tension|awake|pulse|weight|frac|ratio|progress|strength|t|u|v|w|mix|blend|factor|mask|vis|visibility)$/i;
+const safeClampCallRe = /^(?:clampf|smoothstep)\s*\(/;
+const safeBlendCallRe = /^(lerpf|minf|clampf)\s*\(/;
+const flashGuardOnDirectPosRe =
+  /^(?:[A-Za-z_]\w*\.)?FlashGuard\.on(?:\s*\(\s*\))?(?:\s*==\s*true)?$/;
+const flashGuardOnDirectNegRe =
+  /^(?:(?:not\s+|!\s*)(?:[A-Za-z_]\w*\.)?FlashGuard\.on(?:\s*\(\s*\))?|(?:[A-Za-z_]\w*\.)?FlashGuard\.on(?:\s*\(\s*\))?\s*==\s*false)$/;
+const emissionAssignRe =
+  /(?:\.emission_energy_multiplier|\[\s*&?["']emission_energy_multiplier["']\s*\]|^\s*emission_energy_multiplier)\s*([-+*/]?=)(?!=)\s*(.+)$/;
 const emissionTweenRe = /\btween_property\s*\(/g;
 const emissionReflectSetRe = /\.set(?:_deferred|_indexed)?\s*\(/g;
-const emissionPropLiteralRe = /^&?["']emission_energy_multiplier["']$/;
+const emissionPropLiteralRe = /^&?["']:?emission_energy_multiplier["']$/;
 const localVarAssignRe = /^[ \t]*var\s+([A-Za-z_]\w*)\s*(?::[^=\n]*)?=\s*(.+)$/;
 const localIdentAssignRe = /^[ \t]*([A-Za-z_]\w*)\s*([-+*/]?=)(?!=)\s*(.+)$/;
 
+function findClosingParenIndex(expr, openIdx) {
+  let depth = 0;
+  let quote = "";
+  for (let i = openIdx; i < expr.length; i++) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === "\\") {
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "(") depth++;
+    else if (ch === ")") {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function splitTopLevelTernary(expr) {
+  let depth = 0;
+  let quote = "";
+  let ifAt = -1;
+  let elseAt = -1;
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === "\\") {
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "(" || ch === "[" || ch === "{") {
+      depth++;
+      continue;
+    }
+    if (ch === ")" || ch === "]" || ch === "}") {
+      depth--;
+      continue;
+    }
+    if (depth !== 0) continue;
+    if (ifAt < 0 && expr.startsWith(" if ", i)) {
+      ifAt = i;
+    } else if (ifAt >= 0 && elseAt < 0 && expr.startsWith(" else ", i)) {
+      elseAt = i;
+      break;
+    }
+  }
+  if (ifAt < 0 || elseAt < 0) return null;
+  return {
+    whenTrue: expr.slice(0, ifAt).trim(),
+    cond: expr.slice(ifAt + 4, elseAt).trim(),
+    whenFalse: expr.slice(elseAt + 6).trim(),
+  };
+}
+
+function stripOuterParens(expr) {
+  let cur = expr.trim();
+  while (cur.startsWith("(") && cur.endsWith(")")) {
+    let depth = 0;
+    let balanced = true;
+    for (let i = 0; i < cur.length; i++) {
+      if (cur[i] === "(") depth++;
+      else if (cur[i] === ")") {
+        depth--;
+        if (depth === 0 && i < cur.length - 1) {
+          balanced = false;
+          break;
+        }
+      }
+    }
+    if (!balanced) break;
+    cur = cur.slice(1, -1).trim();
+  }
+  return cur;
+}
+
+function matchDirectFlashGuardCall(expr) {
+  const m = directFlashGuardHeadRe.exec(expr);
+  if (!m) return null;
+  const openIdx = m[0].length - 1;
+  const closeIdx = findClosingParenIndex(expr, openIdx);
+  if (closeIdx !== expr.length - 1) return null;
+  return { method: m[1], openIdx, args: parseCallArgsAt(expr, openIdx) };
+}
+
+function splitTopLevelOps(expr) {
+  const ops = [];
+  const parts = [];
+  let start = 0;
+  let depth = 0;
+  let quote = "";
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (quote) {
+      if (ch === "\\") {
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "(" || ch === "[" || ch === "{") {
+      depth++;
+      continue;
+    }
+    if (ch === ")" || ch === "]" || ch === "}") {
+      depth = Math.max(0, depth - 1);
+      continue;
+    }
+    if (depth === 0 && (ch === "+" || ch === "-" || ch === "*" || ch === "/")) {
+      const left = expr.slice(start, i).trim();
+      if (!left && (ch === "+" || ch === "-")) continue;
+      parts.push(left);
+      ops.push(ch);
+      start = i + 1;
+    }
+  }
+  parts.push(expr.slice(start).trim());
+  return { parts, ops };
+}
+
+function parseNumericLiteral(expr) {
+  if (!expr) return null;
+  const m = lowEmissionLiteralRe.exec(stripOuterParens(expr));
+  return m ? Number(m[1]) : null;
+}
+
+function isSafeAttenuationFactor(factor) {
+  const trimmed = stripOuterParens(factor);
+  if (!trimmed) return false;
+  const num = lowEmissionLiteralRe.exec(trimmed);
+  if (num) return Number(num[1]) <= 1.0;
+  if (safeAttenuationIdentRe.test(trimmed)) return true;
+  const cm = safeClampCallRe.exec(trimmed);
+  if (cm) {
+    const openIdx = cm[0].length - 1;
+    if (findClosingParenIndex(trimmed, openIdx) === trimmed.length - 1) {
+      if (trimmed.startsWith("smoothstep")) return true;
+      const args = parseCallArgsAt(trimmed, openIdx);
+      const lo = parseNumericLiteral(args[1]);
+      const hi = parseNumericLiteral(args[2]);
+      return lo !== null && lo <= 1.0 && hi !== null && hi <= 1.0;
+    }
+  }
+  return false;
+}
+
 function isGuardedEmissionValue(rhs, localGuarded) {
-  const trimmed = rhs.trim();
+  const trimmed = stripOuterParens(rhs);
   if (!trimmed) return false;
   const numMatch = trimmed.match(lowEmissionLiteralRe);
   if (numMatch) return Number(numMatch[1]) <= 1.0;
-  if (flashGuardCallRe.test(trimmed)) return true;
   if (bareIdentRe.test(trimmed) && localGuarded.get(trimmed) === true) return true;
-  return false;
+  const ternary = splitTopLevelTernary(trimmed);
+  if (ternary) {
+    const cond = stripOuterParens(ternary.cond);
+    if (flashGuardOnDirectPosRe.test(cond)) {
+      return isGuardedEmissionValue(ternary.whenTrue, localGuarded);
+    }
+    if (flashGuardOnDirectNegRe.test(cond)) {
+      return isGuardedEmissionValue(ternary.whenFalse, localGuarded);
+    }
+    return (
+      isGuardedEmissionValue(ternary.whenTrue, localGuarded) &&
+      isGuardedEmissionValue(ternary.whenFalse, localGuarded)
+    );
+  }
+  if (matchDirectFlashGuardCall(trimmed)) return true;
+
+  const blend = safeBlendCallRe.exec(trimmed);
+  if (blend) {
+    const openIdx = blend[0].length - 1;
+    if (findClosingParenIndex(trimmed, openIdx) === trimmed.length - 1) {
+      const args = parseCallArgsAt(trimmed, openIdx);
+      if (blend[1] === "lerpf" && args.length >= 2) {
+        if (
+          isGuardedEmissionValue(args[0], localGuarded) &&
+          isGuardedEmissionValue(args[1], localGuarded)
+        ) {
+          return true;
+        }
+        const fgB = matchDirectFlashGuardCall(stripOuterParens(args[1]));
+        if (fgB && fgB.method === "spike" && fgB.args[0]?.trim() === args[0].trim()) {
+          return true;
+        }
+        return false;
+      }
+      if (blend[1] === "minf" && args.length >= 2) {
+        return (
+          isGuardedEmissionValue(args[0], localGuarded) ||
+          isGuardedEmissionValue(args[1], localGuarded)
+        );
+      }
+      if (blend[1] === "clampf" && args.length >= 3) {
+        return (
+          isGuardedEmissionValue(args[1], localGuarded) &&
+          (isGuardedEmissionValue(args[0], localGuarded) ||
+            isGuardedEmissionValue(args[2], localGuarded))
+        );
+      }
+    }
+  }
+
+  const { parts, ops } = splitTopLevelOps(trimmed);
+  if (ops.length === 0) return false;
+  if (ops.includes("+") || ops.includes("/")) return false;
+  if (ops.includes("-")) {
+    if (ops.length === 1 && ops[0] === "-") {
+      const rhsLit = lowEmissionLiteralRe.exec(parts[1]);
+      if (rhsLit && !parts[1].includes("-")) {
+        return isGuardedEmissionValue(parts[0], localGuarded);
+      }
+    }
+    return false;
+  }
+  let hasGuardedBase = false;
+  for (const part of parts) {
+    if (!hasGuardedBase && isGuardedEmissionValue(part, localGuarded)) {
+      hasGuardedBase = true;
+    } else if (!isSafeAttenuationFactor(part)) {
+      return false;
+    }
+  }
+  return hasGuardedBase;
 }
 
 export function lintL29(file, rel, text) {
@@ -2475,14 +2843,32 @@ export function lintL29(file, rel, text) {
   const results = [];
   const rawLines = text.split("\n");
   const localGuarded = new Map();
+  const emissionTweenVars = new Map();
   for (let i = 0; i < rawLines.length; i += 1) {
     const code = stripGdLineComment(rawLines[i]);
     if (!code.trim()) continue;
     if (/^[ \t]*(?:static\s+)?func\s+/.test(code)) {
       localGuarded.clear();
+      emissionTweenVars.clear();
       continue;
     }
     const lineNum = i + 1;
+
+    if (emissionTweenVars.size > 0 && code.includes(".as_relative(")) {
+      for (const [tweenVar] of emissionTweenVars) {
+        if (new RegExp(`\\b${tweenVar}\\.as_relative\\s*\\(`).test(code)) {
+          results.push(
+            finding(
+              "L29",
+              file,
+              lineNum,
+              "unguarded tween_property on emission_energy_multiplier; wrap the target energy in FlashGuard.spike()/emit()/info() or use <= 1.0 without .as_relative()",
+              { unconditional: true },
+            ),
+          );
+        }
+      }
+    }
 
     const varMatch = code.match(localVarAssignRe);
     if (varMatch) {
@@ -2518,19 +2904,34 @@ export function lintL29(file, rel, text) {
     }
 
     if (code.includes("tween_property")) {
+      let tweenSpan = code;
+      for (let k = i; k + 1 < rawLines.length && k - i < 4; k++) {
+        const curLine = stripGdLineComment(rawLines[k]).trimEnd();
+        const nextLine = stripGdLineComment(rawLines[k + 1]).trim();
+        if (curLine.endsWith("\\") || nextLine.startsWith(".")) {
+          tweenSpan += " " + nextLine;
+        } else {
+          break;
+        }
+      }
       emissionTweenRe.lastIndex = 0;
       let match;
       while ((match = emissionTweenRe.exec(code)) !== null) {
         const openIdx = match.index + match[0].length - 1;
         const args = parseCallArgsAt(code, openIdx);
         if (args.length >= 3 && emissionPropLiteralRe.test(args[1].trim())) {
-          if (!isGuardedEmissionValue(args[2], localGuarded)) {
+          const assignedTween = varMatch?.[1] ?? code.match(localIdentAssignRe)?.[1] ?? null;
+          if (assignedTween) emissionTweenVars.set(assignedTween, lineNum);
+          if (
+            tweenSpan.includes(".as_relative(") ||
+            !isGuardedEmissionValue(args[2], localGuarded)
+          ) {
             results.push(
               finding(
                 "L29",
                 file,
                 lineNum,
-                "unguarded tween_property on emission_energy_multiplier; wrap the target energy in FlashGuard.spike()/emit()/info() or use <= 1.0",
+                "unguarded tween_property on emission_energy_multiplier; wrap the target energy in FlashGuard.spike()/emit()/info() or use <= 1.0 without .as_relative()",
                 { unconditional: true },
               ),
             );
@@ -2850,13 +3251,13 @@ export function lintL32(sketchDir, prefix) {
 const BUILD_LININGS =
   "blender --background --python tools/blender/park/flume_works.py -- --liners, then the same with --cover";
 
-export function lintL60(sketchDir, prefix) {
+export function lintL60(sketchDir, prefix, { groundCache } = {}) {
   const read = new Map();
   const triangles = (file) => {
     if (!read.has(file)) read.set(file, readTrianglesFlat(file));
     return read.get(file);
   };
-  const hung = offGround(measureLinings(sketchDir, undefined, triangles)).map(
+  const hung = offGround(measureLinings(sketchDir, undefined, triangles, { groundCache })).map(
     ({ park, id, model, high, low, at }) =>
       finding(
         "L60",
@@ -2964,8 +3365,7 @@ function lintScripts(sketch) {
   const declaredContext = existsSync(contextFile)
     ? contextNames(readFileSync(contextFile, "utf8"))
     : null;
-  const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
-  const toolScripts = toolFiles.filter((file) => file.path.endsWith(".gd"));
+  const toolScripts = sources(path.join(directory, "tools"), new Set([".gd"]));
   if (declaredContext) {
     for (const file of toolScripts)
       findings.push(...lintL53(file.path, file.text, declaredContext));
@@ -3024,13 +3424,27 @@ function lintScripts(sketch) {
     findings.push(...lintL50(file.path, rel, file.text));
     findings.push(...lintL40(file.path, file.text));
   }
+  let mainTestFiles = null;
   if (sketch === "core-loop") {
     // quirk: The proof export and the self-play pack carry tools/, so it has to compile in an export too.
     for (const file of toolScripts) findings.push(...lintL40(file.path, file.text));
-    const scripts = [...testFiles, ...srcFiles, ...toolScripts].map((file) => ({
+    const srcWithRel = srcFiles.map((file) => ({
       ...file,
       rel: file.path.slice(relative.length + 1),
     }));
+    const toolWithRel = toolScripts.map((file) => ({
+      ...file,
+      rel: file.path.slice(relative.length + 1),
+    }));
+    const testWithRel = testFiles.map((file) => ({
+      ...file,
+      rel: file.path.slice(relative.length + 1),
+    }));
+    mainTestFiles = testWithRel;
+    findings.push(...lintIdentityValue(srcWithRel, { relative }));
+    findings.push(...lintPresentationRandom(srcWithRel, { relative }));
+    findings.push(...lintColourMeanings(srcWithRel, { relative }));
+    const scripts = [...testWithRel, ...srcWithRel, ...toolWithRel];
     const addons = sources(path.join(directory, "addons"), new Set([".gd"]));
     const { methods: defined, signals } = definedMethodsAndSignals([...scripts, ...addons]);
     for (const { file, line, message } of [
@@ -3042,10 +3456,10 @@ function lintScripts(sketch) {
     findings.push(...lintL6Owners(lit, relative));
     findings.push(...lintL27Owners(contacted, relative));
   }
-  return findings;
+  return { findings, testFiles: mainTestFiles };
 }
 
-function lintTests(sketch) {
+function lintTests(sketch, { skipModelCheck = false, trackedFiles = null } = {}) {
   const directory = path.join(root, "sketches", sketch);
   const relative = `sketches/${sketch}`;
   const tuning = parseTuning(
@@ -3056,6 +3470,41 @@ function lintTests(sketch) {
   const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
   const seenTestRels = new Set();
   const parks = parkFiles(directory).map((rel) => /park_(\w+)\.json$/.exec(rel)[1]);
+
+  let shaderGlobals = null;
+  let inputActions = null;
+  let audioBuses = null;
+  let tracked = trackedFiles ? new Set(trackedFiles) : null;
+  const existsCache = new Map();
+  const existsTarget = (rel) => {
+    let hit = existsCache.get(rel);
+    if (hit !== undefined) return hit;
+    hit = existsSync(path.join(directory, rel));
+    if (!hit && skipModelCheck) {
+      tracked ??= trackedSketchFiles(root, relative);
+      hit = tracked.has(`${relative}/${rel}`);
+    }
+    existsCache.set(rel, hit);
+    return hit;
+  };
+  const testShaderParamCalls = [];
+  if (sketch === "core-loop") {
+    const projText = readFileSync(path.join(directory, "project.godot"), "utf8");
+    const bindText = readFileSync(path.join(directory, "src", "core", "bindings.gd"), "utf8");
+    const mixRowsText = readFileSync(
+      path.join(directory, "src", "presentation", "mix_rows.gd"),
+      "utf8",
+    );
+    const audioText = readFileSync(path.join(directory, "src", "presentation", "audio.gd"), "utf8");
+    const musicDspText = readFileSync(
+      path.join(directory, "src", "presentation", "music_dsp.gd"),
+      "utf8",
+    );
+    shaderGlobals = discoverShaderGlobals(projText);
+    inputActions = discoverInputActions(bindText, projText);
+    audioBuses = discoverAudioBuses({ mixRowsText, audioText, musicDspText });
+  }
+
   for (const file of testFiles) {
     findings.push(...lintL1(file.path, file.text));
     if (sketch === "core-loop") {
@@ -3069,6 +3518,26 @@ function lintTests(sketch) {
       findings.push(...lintL26(file.path, file.text));
       findings.push(...lintL28(file.path, rel, file.text));
       findings.push(...lintL52(file.path, rel, file.text));
+      findings.push(...lintL73(file.path, file.text));
+      findings.push(...lintOwnEnd(file.path, file.text));
+      findings.push(...lintFailedLoads(file.path, file.text));
+      findings.push(...lintRegexBackslashB(file.path, file.text));
+      findings.push(
+        ...lintSymbolIntegrityFile({
+          file: file.path,
+          rel,
+          text: file.text,
+          shaderGlobals,
+          inputActions,
+          existsTarget,
+          audioBuses,
+          checkShaderParams: false,
+          checkLegacySignals: false,
+        }),
+      );
+      if (file.text.includes("_shader_parameter")) {
+        testShaderParamCalls.push(...collectShaderParamCalls(file.path, file.text));
+      }
       for (const row of parsePlantDirectives(file.text))
         if (row.problem)
           findings.push(
@@ -3079,6 +3548,33 @@ function lintTests(sketch) {
     }
   }
   if (sketch === "core-loop") {
+    for (const { rel, line, say } of allStalePlants(directory))
+      findings.push(
+        finding("L59", `${relative}/${rel}`, line, `this planted fault is outdated: ${say}`, {
+          unconditional: true,
+        }),
+      );
+    for (const file of toolFiles) {
+      if (!file.path.endsWith(".gd")) continue;
+      const rel = file.path.slice(relative.length + 1);
+      findings.push(...lintRegexBackslashB(file.path, file.text));
+      findings.push(
+        ...lintSymbolIntegrityFile({
+          file: file.path,
+          rel,
+          text: file.text,
+          shaderGlobals,
+          inputActions,
+          existsTarget,
+          audioBuses,
+          checkShaderParams: false,
+          checkLegacySignals: false,
+        }),
+      );
+      if (file.text.includes("_shader_parameter")) {
+        testShaderParamCalls.push(...collectShaderParamCalls(file.path, file.text));
+      }
+    }
     findings.push(...lintL15Baseline(seenTestRels, relative));
     findings.push(...lintL28Baseline(seenTestRels, relative));
   }
@@ -3115,15 +3611,29 @@ function lintTests(sketch) {
       ...lintL5(readFileSync(quarantine, "utf8"), names, `${relative}/tests/QUARANTINE.tsv`),
     );
   }
-  return findings;
+  const extraShaderUniforms =
+    sketch === "core-loop"
+      ? [
+          ...discoverShaderUniforms(
+            [],
+            [...testFiles, ...toolFiles.filter((file) => file.path.endsWith(".gd"))].map(
+              (file) => file.text,
+            ),
+          ),
+        ]
+      : [];
+  return { findings, testShaderParamCalls, extraShaderUniforms };
 }
 
-function lintRecords(directory, relative, { skipModelCheck }) {
+function lintRecords(directory, relative, { skipModelCheck, trackedFiles = null }) {
   const findings = [];
   const out = { findings };
   findings.push(...lintL21(directory, relative));
   const registry = readFileSync(path.join(directory, "assets", "registry.json"), "utf8");
-  for (const file of unlisted(trackedAssets(root), registry))
+  const assetList = trackedFiles
+    ? trackedFiles.filter((file) => file.startsWith(`${relative}/assets/`))
+    : trackedAssets(root);
+  for (const file of unlisted(assetList, registry))
     findings.push(finding("L54", file, 1, `this picture or model ${NO_ROW}`));
   for (const { file, line, message } of solidShapeFindings(directory))
     findings.push(
@@ -3133,7 +3643,7 @@ function lintRecords(directory, relative, { skipModelCheck }) {
     );
   for (const { file, message } of glibcFindings(directory))
     findings.push(
-      finding("L61", `${relative}/${file}`, 1, message, {
+      finding("L61b", `${relative}/${file}`, 1, message, {
         unconditional: true,
       }),
     );
@@ -3149,7 +3659,30 @@ function lintRecords(directory, relative, { skipModelCheck }) {
   findings.push(...words.findings);
   out.words = { read: words.read, total: words.total };
   findings.push(...lintL32(directory, relative));
-  findings.push(...lintL60(directory, relative));
+  const groundCache = new Map();
+  findings.push(...lintL60(directory, relative, { groundCache }));
+  findings.push(...lintParkBakeSpikes(directory, relative, { groundCache }));
+  let trackedAllSet = trackedFiles ? new Set(trackedFiles) : null;
+  const targetExistsCache = new Map();
+  const targetExistsAll = (rel) => {
+    let hit = targetExistsCache.get(rel);
+    if (hit !== undefined) return hit;
+    hit = existsSync(path.join(directory, rel));
+    if (!hit && skipModelCheck) {
+      trackedAllSet ??= trackedSketchFiles(root, relative);
+      hit = trackedAllSet.has(`${relative}/${rel}`);
+    }
+    targetExistsCache.set(rel, hit);
+    return hit;
+  };
+  const allUidEntries = ["assets", "src", "tools", "native"].flatMap((folder) => {
+    const abs = path.join(directory, folder);
+    if (!existsSync(abs)) return [];
+    return walkEntries(abs)
+      .filter((entry) => !entry.dir && entry.rel.endsWith(".uid"))
+      .map((entry) => ({ dir: false, rel: `${folder}/${entry.rel}` }));
+  });
+  findings.push(...lintOrphanUids(allUidEntries, relative, targetExistsAll));
   if (!skipModelCheck)
     for (const file of goneModels(root))
       findings.push(
@@ -3203,32 +3736,27 @@ function lintRecords(directory, relative, { skipModelCheck }) {
 }
 
 function lintLayers(directory, relative) {
-  const srcFiles = sources(path.join(directory, "src"), new Set([".gd"]));
-  const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
-  const preloadedFiles = [
-    ...srcFiles.map((file) => ({
-      ...file,
-      rel: file.path.slice(relative.length + 1),
-    })),
-    ...toolFiles
-      .filter((file) => file.path.endsWith(".gd"))
-      .map((file) => ({
-        ...file,
-        rel: file.path.slice(relative.length + 1),
-      })),
-    ...sources(path.join(directory, "src"), new Set([".tscn"])).map((file) => ({
-      ...file,
-      rel: file.path.slice(relative.length + 1),
-    })),
-  ];
+  const srcFiles = sources(path.join(directory, "src"), new Set([".gd"])).map((file) => ({
+    ...file,
+    rel: file.path.slice(relative.length + 1),
+  }));
+  const toolFiles = sources(path.join(directory, "tools"), new Set([".gd"])).map((file) => ({
+    ...file,
+    rel: file.path.slice(relative.length + 1),
+  }));
+  const sceneFiles = sources(path.join(directory, "src"), new Set([".tscn"])).map((file) => ({
+    ...file,
+    rel: file.path.slice(relative.length + 1),
+  }));
   const mainTscn = path.join(directory, "main.tscn");
   if (existsSync(mainTscn)) {
-    preloadedFiles.push({
+    sceneFiles.push({
       rel: "main.tscn",
       path: `${relative}/main.tscn`,
       text: readFileSync(mainTscn, "utf8"),
     });
   }
+  const preloadedFiles = [...srcFiles, ...toolFiles, ...sceneFiles];
   const arch = lintArch({
     sketchDir: directory,
     prefix: relative,
@@ -3237,11 +3765,14 @@ function lintLayers(directory, relative) {
   return {
     findings: arch.findings,
     texts: new Map(preloadedFiles.map(({ rel, text }) => [rel, text])),
+    srcFiles,
+    toolFiles,
+    sceneFiles,
   };
 }
 
 function lintPromises(directory, relative) {
-  const { findings, texts } = lintLayers(directory, relative);
+  const { findings, texts, srcFiles, toolFiles, sceneFiles } = lintLayers(directory, relative);
   const promises = runPromiseCheck({ sketchDir: directory, texts });
   for (const item of promises.findings) {
     findings.push(
@@ -3254,32 +3785,56 @@ function lintPromises(directory, relative) {
       ),
     );
   }
+  const seenSrcRels = new Set();
+  for (const file of srcFiles) {
+    seenSrcRels.add(file.rel);
+    findings.push(...lintL15Src(file.path, file.rel, file.text));
+    findings.push(...lintRegexBackslashB(file.path, file.text));
+    findings.push(...lintNewWorldCost(file.path, file.rel, file.text));
+    findings.push(...lintL67(file.path, file.rel, file.text));
+    findings.push(...lintL71(file.path, file.rel, file.text));
+    findings.push(...lintL72(file.path, file.rel, file.text));
+  }
+  findings.push(...lintL15SrcBaseline(seenSrcRels, relative));
+  const metaState = collectMetaSymmetryState({ srcFiles, toolFiles });
+  const prodDeadState = collectProdDeadState({ srcFiles, toolFiles, sceneFiles });
   const sums = {
     active: promises.active.length,
     stale: promises.stale.length,
     baselined: promises.baselineCount,
   };
-  return { findings, promises: sums };
+  return { findings, promises: sums, prodDeadState, metaState };
 }
 
 const IN_TESTS_THREAD = /^(?:tests|tools)\/.*[^/]\.gd$/;
 
-function lintForms(directory, relative, { skipModelCheck }) {
+function lintForms(directory, relative, { skipModelCheck, trackedFiles = null }) {
   const findings = [];
   const imports = sources(path.join(directory, "assets"), new Set([".import"]));
   for (const file of imports)
     findings.push(...lintL31(file.path, file.text, () => sideOf(path.join(root, file.path))));
-  let tracked = null;
+  let trackedAssetsSet = trackedFiles ? new Set(trackedFiles) : null;
   const inSketch = (rel) => {
     if (existsSync(path.join(directory, rel))) return true;
     if (!skipModelCheck) return false;
-    tracked ??= new Set(trackedAssets(root));
-    return tracked.has(`${relative}/${rel}`);
+    trackedAssetsSet ??= new Set(trackedAssets(root));
+    return trackedAssetsSet.has(`${relative}/${rel}`);
   };
-  const resources = ["assets", "src", "tests", "tools"].flatMap((folder) =>
+  const prodResources = ["assets", "src", "tools"].flatMap((folder) =>
     sources(path.join(directory, folder), new Set([".tres", ".tscn"])),
   );
+  const testResources = sources(path.join(directory, "tests"), new Set([".tres", ".tscn"]));
+  const resources = [...prodResources, ...testResources];
   for (const file of resources) findings.push(...lintL55(file.path, file.text, inSketch));
+  const resourceMetaKeys = extractResourceMetaKeys(prodResources.map((file) => file.text));
+  const resourceScriptRefSet = new Set();
+  for (const file of prodResources) {
+    if (!file.text.includes("res://")) continue;
+    for (const m of file.text.matchAll(/res:\/\/([^\s"'`<>)}\]]+\.gd)\b/g)) {
+      resourceScriptRefSet.add(m[1]);
+    }
+  }
+  const resourceReferencedScripts = [...resourceScriptRefSet];
   const inside = (file) => ({ rel: file.path.slice(relative.length + 1), text: file.text });
   const texts = new Map();
   const read = (rel) => {
@@ -3288,70 +3843,207 @@ function lintForms(directory, relative, { skipModelCheck }) {
   };
   // quirk: the tests' thread holds the scripts of tests/ and tools/, so their names are read there.
   const godotFiles = sketchSources(directory).filter((rel) => !IN_TESTS_THREAD.test(rel));
+  const srcScriptRels = godotFiles.filter(
+    (file) => file.startsWith("src/") && file.endsWith(".gd"),
+  );
   for (const { rule, rel, line, message, unconditional } of [
     ...lintNames(godotFiles, read),
     ...lintShaderText(godotFiles, read),
     ...lintSignalRed(godotFiles, read),
+    ...lintColourKeeps(godotFiles, read),
     ...lintOldLook(godotFiles, read),
+    ...lintPlaceBus(godotFiles, read),
     ...lintThreadForms(godotFiles, read),
     ...lintLayeredTextures({
       imports: imports.map(inside),
       resources: resources.map(inside),
-      scripts: godotFiles
-        .filter((file) => file.startsWith("src/") && file.endsWith(".gd"))
-        .map((file) => ({ rel: file, text: read(file) })),
+      scripts: srcScriptRels.map((file) => ({ rel: file, text: read(file) })),
     }),
+    ...lintGrain({ files: godotFiles, read, resources: resources.map(inside) }),
+    ...lintLensOrder({ files: godotFiles, read }),
     ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
     ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),
   ])
     findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
-  return { findings };
+
+  const shaderTexts = godotFiles
+    .filter((rel) => /\.gdshader(?:inc)?$/.test(rel))
+    .map((rel) => read(rel));
+  const srcWithRel = srcScriptRels.map((rel) => ({
+    path: `${relative}/${rel}`,
+    rel,
+    text: read(rel),
+  }));
+  const srcTexts = srcWithRel.map((file) => file.text);
+  const shaderUniforms = discoverShaderUniforms(shaderTexts, srcTexts);
+
+  const projectGodotText = readFileSync(path.join(directory, "project.godot"), "utf8");
+  const shaderGlobals = discoverShaderGlobals(projectGodotText);
+  const inputActions = discoverInputActions(texts.get(BINDINGS) ?? "", projectGodotText);
+  const audioBuses = discoverAudioBuses({
+    mixRowsText: texts.get("src/presentation/mix_rows.gd") ?? "",
+    audioText: texts.get("src/presentation/audio.gd") ?? "",
+    musicDspText: texts.get("src/presentation/music_dsp.gd") ?? "",
+  });
+  const pilotIds = discoverPilotIds(texts.get("src/core/class_def.gd") ?? "");
+  let trackedAllSet = trackedFiles ? new Set(trackedFiles) : null;
+  const targetExistsCache = new Map();
+  const existsTarget = (rel) => {
+    let hit = targetExistsCache.get(rel);
+    if (hit !== undefined) return hit;
+    hit = existsSync(path.join(directory, rel));
+    if (!hit && skipModelCheck) {
+      trackedAllSet ??= trackedSketchFiles(root, relative);
+      hit = trackedAllSet.has(`${relative}/${rel}`);
+    }
+    targetExistsCache.set(rel, hit);
+    return hit;
+  };
+  const srcShaderParamCalls = [];
+  for (const file of srcWithRel) {
+    findings.push(
+      ...lintSymbolIntegrityFile({
+        file: file.path,
+        rel: file.rel,
+        text: file.text,
+        shaderGlobals,
+        inputActions,
+        existsTarget,
+        audioBuses,
+        pilotIds,
+        checkShaderParams: false,
+      }),
+    );
+    if (file.text.includes("_shader_parameter")) {
+      srcShaderParamCalls.push(...collectShaderParamCalls(file.path, file.text));
+    }
+  }
+  if (srcShaderParamCalls.length) {
+    findings.push(...checkCollectedShaderParams(srcShaderParamCalls, shaderUniforms));
+  }
+
+  return {
+    findings,
+    resourceMetaKeys,
+    resourceReferencedScripts,
+    shaderUniforms: [...shaderUniforms],
+  };
 }
 
+const lintUnused = (directory) => unusedPart(root, directory);
+
 const ASIDE = {
+  unused: lintUnused,
   forms: lintForms,
   records: lintRecords,
   promises: lintPromises,
-  tests: (directory) => ({ findings: lintTests(path.basename(directory)) }),
+  tests: (directory, _relative, options) => lintTests(path.basename(directory), options),
 };
 
 function lintAside(part, sketch, options) {
   return ASIDE[part](path.join(root, "sketches", sketch), `sketches/${sketch}`, options);
 }
 
-function joined(findings, asides) {
-  for (const { findings: more, ...sums } of asides) {
+function joined(mainState, asides) {
+  const { findings, testFiles: mainTestFiles } = mainState;
+  let prodDeadState = null;
+  let testRefs = null;
+  let metaState = null;
+  let resourceMetaKeys = null;
+  let resourceReferencedScripts = null;
+  let shaderUniforms = null;
+  let extraShaderUniforms = null;
+  let testShaderParamCalls = null;
+  for (const {
+    findings: more,
+    prodDeadState: pds,
+    testRefs: tr,
+    metaState: ms,
+    resourceMetaKeys: rmk,
+    resourceReferencedScripts: rrs,
+    shaderUniforms: su,
+    extraShaderUniforms: esu,
+    testShaderParamCalls: tspc,
+    ...sums
+  } of asides) {
     findings.push(...more);
+    if (pds) prodDeadState = pds;
+    if (tr) testRefs = tr;
+    if (ms) metaState = ms;
+    if (rmk) resourceMetaKeys = rmk;
+    if (rrs) resourceReferencedScripts = rrs;
+    if (su) shaderUniforms = su;
+    if (esu) extraShaderUniforms = esu;
+    if (tspc) testShaderParamCalls = tspc;
     Object.assign(findings, sums);
+  }
+  if (prodDeadState) {
+    const resolvedTestRefs =
+      testRefs ??
+      (mainTestFiles
+        ? collectTestRefs({ testFiles: mainTestFiles, prodState: prodDeadState })
+        : null);
+    if (resolvedTestRefs) {
+      findings.push(
+        ...lintL69({
+          prodState: prodDeadState,
+          testRefs: resolvedTestRefs,
+          resourceReferencedScripts: resourceReferencedScripts ?? [],
+        }),
+      );
+    }
+  }
+  if (metaState) {
+    findings.push(...resolveMetaSymmetry(metaState, resourceMetaKeys ?? []));
+  }
+  if (shaderUniforms && testShaderParamCalls?.length) {
+    const allUniforms = new Set([...shaderUniforms, ...(extraShaderUniforms ?? [])]);
+    findings.push(...checkCollectedShaderParams(testShaderParamCalls, allUniforms));
   }
   return findings;
 }
 
 const asidesOf = (sketch) => (sketch === "core-loop" ? Object.keys(ASIDE) : ["tests"]);
 
+function sharedLintOptions(sketch, options) {
+  if (!options.skipModelCheck || options.trackedFiles) return options;
+  return {
+    ...options,
+    trackedFiles: [...trackedSketchFiles(root, `sketches/${sketch}`)],
+  };
+}
+
 export function lintSketch(sketch, options = {}) {
+  const shared = sharedLintOptions(sketch, options);
   return joined(
     lintScripts(sketch),
-    asidesOf(sketch).map((part) => lintAside(part, sketch, options)),
+    asidesOf(sketch).map((part) => lintAside(part, sketch, shared)),
   );
 }
 
+function lintInWorker(part, sketch, options, script = import.meta.url) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL(script, import.meta.url), {
+      workerData: { lintPart: part, sketch, options },
+    });
+    worker.once("message", resolve);
+    worker.once("error", reject);
+    worker.once("exit", () => reject(new Error(`sketch-lint: ${part} ended without a result`)));
+  });
+}
+
 export async function lintSketchInParallel(sketch, options = {}) {
-  const asides = asidesOf(sketch).map(
-    (part) =>
-      new Promise((resolve, reject) => {
-        const worker = new Worker(new URL(import.meta.url), {
-          workerData: { lintPart: part, sketch, options },
-        });
-        worker.once("message", resolve);
-        worker.once("error", reject);
-        worker.once("exit", () => reject(new Error(`sketch-lint: ${part} ended without a result`)));
-      }),
-  );
+  const parts = asidesOf(sketch);
+  // quirk: this part needs neither the options nor the other rules, so it starts while git is asked for them.
+  const asides = parts.includes("unused")
+    ? [lintInWorker("unused", sketch, {}, "./unused-names.mjs")]
+    : [];
+  const shared = sharedLintOptions(sketch, options);
+  for (const part of parts) if (part !== "unused") asides.push(lintInWorker(part, sketch, shared));
   const rest = Promise.all(asides);
   rest.catch(() => {});
-  const findings = lintScripts(sketch);
-  return joined(findings, await rest);
+  const mainState = lintScripts(sketch);
+  return joined(mainState, await rest);
 }
 
 // quirk: all the lint reads. trackedAssets asks git for its list, and isleFindings for the state and the commits, so
@@ -3408,6 +4100,19 @@ async function main() {
     console.log(line);
   };
   const raw = await lintSketchInParallel(options.sketch, { skipModelCheck });
+  const listed = options.syncBaseline
+    ? shrunkList(raw.unused ?? [], readUnusedList(root))
+    : readUnusedList(root);
+  const unused = raw.unused
+    ? [
+        ...unusedFindings(raw.unused, listed),
+        ...(raw.trunkList ? addedByHand(listed, raw.trunkList) : []),
+      ]
+    : [];
+  for (const { rule, rel, line, message } of unused)
+    raw.push(
+      finding(rule, `sketches/${options.sketch}/${rel}`, line, message, { unconditional: true }),
+    );
   if (options.writeBaseline) {
     const baseline = baselineFrom(raw);
     writeJsonAtomic(BASELINE_FILE, baseline);
@@ -3430,6 +4135,7 @@ async function main() {
       process.exit(1);
     }
     writeJsonAtomic(BASELINE_FILE, synced.baseline);
+    if (raw.unused) writeJsonAtomic(path.join(root, UNUSED_LIST), listed);
     console.log(
       `sketch-lint --sync-baseline ok: lowered ${synced.lowered}, removed ${synced.removed} entries (${Date.now() - started}ms)`,
     );

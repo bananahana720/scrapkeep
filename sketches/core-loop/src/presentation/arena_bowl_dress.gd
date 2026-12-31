@@ -103,7 +103,7 @@ static func _drop_reading() -> void:
 	_reading = {}
 
 
-static func _read(path: String):
+static func _read(path: String) -> Variant:
 	if not ResourceLoader.exists(path):
 		return null
 	if AppShell.headless():

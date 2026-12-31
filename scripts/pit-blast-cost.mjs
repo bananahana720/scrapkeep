@@ -29,7 +29,7 @@ async function main() {
   const home = path.join(REPO_ROOT, "artifacts", "local", "pit-blast", name);
   const shaders = values.cold ? path.join(home, "shaders") : undefined;
   if (shaders && existsSync(shaders)) throw new Error("--cold needs a new --name");
-  await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "pit-blast-cost" });
+  await enterQueue({ cores: CORES.timing, kind: "timing", label: "pit-blast-cost" });
   mkdirSync(home, { recursive: true });
   const child = launch(home, {
     size: "1600x900",

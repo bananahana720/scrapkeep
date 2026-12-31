@@ -1,5 +1,6 @@
-# smoke: timeout=300s (the live Mind, headless)
+# smoke: fixed-fps=15 timeout=300s (the live Mind, headless)
 extends SceneTree
+# guards: src/boss/mind.gd _up_to_ball _step_towards _lying_weights
 
 # A ball that has come to rest at the edge of the Mind's room is not safe there. In every phase something strikes it within
 # ten seconds, at four places round the bowl and at two tick rates. In the last phase the machine walks up to it, stays out
@@ -24,12 +25,15 @@ const BREAKS_FOR := 3.5
 const TURNS := [45.0, 225.0, 135.0, 315.0]
 const BODY_R := 2.4
 
-var _t := T.new("mind_edge_test")
+var _t
 var _game
 var _mod
 
 
 func _initialize() -> void:
+	_t = T.new("mind_edge_test")
+	if _t.refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)

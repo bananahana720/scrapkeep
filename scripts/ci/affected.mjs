@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { isMain } from "../lib/cli.mjs";
 import { gitLines } from "../lib/git.mjs";
+import { matchContractPacks } from "./contract-packs.mjs";
 
 const GODOT_PATTERN = /^sketches\/core-loop\//;
 const GODOT_MEDIUM_THRESHOLD = 4;
@@ -38,7 +39,7 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
   }
   const workflowTouched = files.some((f) => WORKFLOW_PATTERN.test(f));
   const godotFiles = files.filter((f) => GODOT_PATTERN.test(f));
-  const godot = godotFiles.length > 0;
+  const godot = godotFiles.length > 0 || matchContractPacks(files).length > 0;
   const godotWide =
     godot &&
     (godotFiles.length >= GODOT_SHARD_THRESHOLD ||

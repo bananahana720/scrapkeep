@@ -4,6 +4,7 @@ const PerchPoints := preload("res://src/world/perch_points.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Terrain := preload("res://src/world/terrain.gd")
+const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const T := preload("res://tests/support/t.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
 
@@ -102,8 +103,8 @@ func _initialize() -> void:
 	_t.eq("a non-park stage answers INF", terrain.perch_near(Vector3.ZERO, 1), Vector3.INF)
 
 	# Real data: a shipped park's anchor fields give perches, the same on every run. (Islands is
-	# checked below.)
-	for id in ["pit", "crown"]:
+	# checked below, and the Pit has no post in band any more: its perches are landform tops, _park_coverage.)
+	for id in ["dam", "crown"]:
 		var park_map := ParkMap.new("res://src/world/park/park_%s.json" % id)
 		_t.check("park_%s loads" % id, park_map.ok)
 		if not park_map.ok:
@@ -212,6 +213,11 @@ func _park_coverage() -> void:
 	# Restore trigger: Dressing's perch anchors on the crown net decks; raise this back to at least 36 in
 	# the perch-reader PR once they land.
 	var floors := {"dam": [20, 10], "flume": [20, 25], "sinkhole": [6, 1], "islands": [20, 45], "pit": [6, 20], "crown": [6, 20]}
+	# A dispatcher left the Islands' packs, and since then the park was laid out anew with fewer tops. One pocket there still
+	# brings one, which puts up its own mast where no top is near. The full floor is back with the first pack that has one.
+	var islands_packs: Array = AlphaDefs.of(5)["packs"]
+	if not islands_packs.any(func(pack: Dictionary) -> bool: return "dispatcher" in pack["kinds"]):
+		floors["islands"] = [17, 9]
 	for id: String in floors:
 		var park_map := ParkMap.new("res://src/world/park/park_%s.json" % id)
 		var ground := ParkGround.ground("park_%s" % id)
@@ -224,6 +230,11 @@ func _park_coverage() -> void:
 		_t.eq("park_%s ledges are deterministic" % id, PerchPoints.ledges(park, ground), ledges)
 		_t.check("park_%s has at least %d candidate tops" % [id, floors[id][0]], posts.size() + ledges.size() >= floors[id][0], "%d posts, %d landform" % [posts.size(), ledges.size()])
 		var zones := PerchPoints.ledge_zones(park)
+		# A box offers the top it was built with. The ground under it is its foot.
+		var boxes := {}
+		for row: Dictionary in park["park_rows"]:
+			if String(row["element"]) == "ledge" and String(row.get("stamp", "")) == "":
+				boxes[Vector2(float(row["at"][0]), float(row["at"][1]))] = row
 		var r: Array = park["play_rect"]
 		var play := Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
 		var sound := true
@@ -237,8 +248,16 @@ func _park_coverage() -> void:
 				lo = minf(lo, g)
 				hi = maxf(hi, g)
 			spread = hi - lo
-			if not PerchPoints.valid_ledge(ledge) or absf(float(ground.call(ledge.x, ledge.z)) - ledge.y) > 0.001 or spread > PerchPoints.LEVEL_M + 0.001 \
-					or not play.has_point(Vector2(ledge.x, ledge.z)) or not PerchPoints.ledge_clear(zones, Vector2(ledge.x, ledge.z)):
+			var place := Vector2(ledge.x, ledge.z)
+			var stands := float(ground.call(ledge.x, ledge.z))
+			var own := ""
+			if boxes.has(place):
+				var box: Dictionary = boxes[place]
+				own = String(box["id"])
+				stands += float(box["size"][1])
+				spread = 0.0 if minf(float(box["size"][0]), float(box["size"][2])) >= PerchPoints.DECK_HALF * 2.0 else INF
+			if not PerchPoints.valid_ledge(ledge) or absf(stands - ledge.y) > 0.001 or spread > PerchPoints.LEVEL_M + 0.001 \
+					or not play.has_point(place) or not PerchPoints.ledge_clear(zones, place, own):
 				sound = false
 				why = str(ledge)
 				break

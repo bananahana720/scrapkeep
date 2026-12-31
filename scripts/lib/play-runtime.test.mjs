@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
-import { copySave, shareShaders, userDir } from "./play-runtime.mjs";
+import { agentPlayFlags, copySave, root, shareShaders, userDir } from "./play-runtime.mjs";
 
 test("two sessions share compiled shaders, and a copied save leaves them behind", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "play-runtime-"));
@@ -28,6 +31,8 @@ test("two sessions share compiled shaders, and a copied save leaves them behind"
       "the folder is named after its limit",
     );
 
+    assert.equal(given.get("MESA_SHADER_CACHE_DIR"), path.join(store, "driver-16g"));
+
     writeFileSync(path.join(userDir(first), "profile.json"), "{}");
     const target = path.join(dir, "target");
     copySave(userDir(first), target);
@@ -42,3 +47,37 @@ test("two sessions share compiled shaders, and a copied save leaves them behind"
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("an agent's session plays on the save it was given, not on the folder for developer flags", () => {
+  const rule = readFileSync(path.join(root, "sketches/core-loop/src/core/save_folder.gd"), "utf8");
+  const real = /^const REAL := "(--[a-z-]+)"$/m.exec(rule)?.[1];
+  assert.ok(real, "save_folder.gd names the flag that asks for the save itself");
+  assert.ok(agentPlayFlags("/out").includes(real));
+  assert.deepEqual(agentPlayFlags("/out", { stage: "7", ground: "heat" }), [
+    real,
+    "--agent-play=/out",
+    "--ground=heat",
+    "--begin-stage=7",
+    "--table=beyond",
+  ]);
+});
+
+for (const signal of ["SIGHUP", "SIGTERM", "SIGINT"])
+  test(`a game ends with the script that waits for it after ${signal}`, async () => {
+    const waits = `import { spawn } from "node:child_process";
+      import { played } from ${JSON.stringify(new URL("./play-runtime.mjs", import.meta.url).href)};
+      const game = spawn("sleep", ["30"], { detached: true, stdio: ["ignore", "inherit", "ignore"] });
+      const over = played(game);
+      console.log(game.pid);
+      await over;`;
+    const script = spawn(process.execPath, ["--input-type=module", "-e", waits], {
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    const [line] = await once(script.stdout, "data");
+    // quirk: the game holds the script's output open, so the output closes only when both are gone.
+    const gone = once(script.stdout, "close").then(() => true);
+    script.kill(signal);
+    const ended = await Promise.race([gone, sleep(5000, false)]);
+    if (!ended) process.kill(Number(line));
+    assert.ok(ended);
+  });

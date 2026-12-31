@@ -34,6 +34,8 @@ const WedgeRescue := preload("res://src/core/wedge_rescue.gd")
 
 enum { TITLE, CLASS_SELECT, STAGE, BEACON, GATES, LAUNCH, SUMMARY, DEAD, BOSS, VICTORY, LAP }
 
+# The spray of a ride hides all of the picture from here.
+const SPRAY_SHUT := 0.99
 const NAMES := ["title", "class_select", "stage", "beacon", "gates", "launch", "summary", "dead", "boss", "victory", "lap"]
 const VICTORY_SECONDS := 2.5
 const HELD_TOOL := "active"
@@ -126,6 +128,8 @@ var _home_boss: Node = null
 var _pieces := {}
 var _world := 0
 var _exit_ride
+# Whether a piece hangs within the ball's reach. The racks say so.
+var piece_in_reach := Callable()
 # The ride that ended last. Its spray opens in the next place.
 var _ended_ride
 # Lets a ball with its card out of a park that holds it. Null where the park's row asks for none.
@@ -163,6 +167,8 @@ var _keep_wait := KEEP_EVERY_S
 # A Continue is on its way and the run does not have everything back yet. What it would write now is less than what the
 # disk holds, so nothing of it is written until `_come_back`: a game that ends in between has lost nothing.
 var _coming_back := false
+# The run has left a park, and the entrance of the next is not on the disk yet. Until it is, the disk keeps the park it left.
+var _entering := false
 var _entrance_due := false
 var _park_due := false
 var last_keep_usec := 0
@@ -289,6 +295,15 @@ func choice_points() -> Array[Vector3]:
 	if choice_open():
 		out.assign(_boss_module().choice_points())
 	return out
+
+
+# Where the ball may leave a won hall while the scene of the win still plays, INF when there is no such place.
+func won_way_out() -> Vector3:
+	if not roams():
+		return Vector3.INF
+	var boss := _boss_module()
+	@warning_ignore("unsafe_method_access")
+	return boss.way_on() if boss != null and boss.has_method("way_on") else Vector3.INF
 
 
 # Such a win on the ground of the fight: the player goes on rolling there, the trophy comes in while they do,
@@ -993,7 +1008,7 @@ func _read_progress() -> Dictionary:
 
 # Between an entrance and the way out, while the run is alive and whole.
 func _park_open() -> bool:
-	return _progress != null and not _coming_back and state in [STAGE, BEACON, GATES, LAUNCH] and not _launched and not ctx.run.cleared and ctx.run.alive()
+	return _progress != null and not _coming_back and not _entering and state in [STAGE, BEACON, GATES, LAUNCH] and not _launched and not ctx.run.cleared and ctx.run.alive()
 
 
 func _progress_doc() -> Dictionary:
@@ -1103,7 +1118,7 @@ func _entrance_doc(launch_velocity = null) -> Dictionary:
 	return doc
 
 
-func _world_module():
+func _world_module() -> Variant:
 	var world = ctx.root.get("world") if ctx.root != null else null
 	return world if world != null and world.has_method("owe_picks") else null
 
@@ -1132,16 +1147,16 @@ func _take_up_charge(doc: Dictionary) -> void:
 
 
 # The meter of the pilot's big move, null where nothing has fitted one.
-func _charge():
+func _charge() -> Variant:
 	var abilities = ctx.player.get("abilities") if ctx.player != null else null
 	return abilities.meter if abilities != null else null
 
 
-func _active_rack():
+func _active_rack() -> Variant:
 	return ctx.build.active_rack() if ctx.build != null and ctx.build.has_method("active_rack") else null
 
 
-func _tree():
+func _tree() -> Variant:
 	return ctx.player.get("tree") if ctx.player != null else null
 
 
@@ -1372,10 +1387,22 @@ func _clear_exit_ride() -> void:
 		_exit_ride = null
 
 
+# The ride whose spray may lie over the picture.
+func _spraying() -> RefCounted:
+	return _exit_ride if riding_exit() else _ended_ride
+
+
+# While held, the spray stays shut although the ride has ended.
+func hold_spray(on: bool) -> void:
+	var ride := _spraying()
+	if ride != null:
+		var _done: Variant = ride.call("hold_spray", on)
+
+
 # How far a ride's spray covers the picture, from 0 to 1.
 func spray_drawn() -> float:
-	var ride = _exit_ride if riding_exit() else _ended_ride
-	return ride.spray_drawn() if ride != null else 0.0
+	var ride := _spraying()
+	return ride.call("spray_drawn") if ride != null else 0.0
 
 
 func _park_end(index: int, end: String) -> Dictionary:
@@ -1405,6 +1432,7 @@ func arrival_velocity(index: int, carried: Vector3, crossing := true) -> Vector3
 func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	var over_crest := riding_exit() and state == LAUNCH
 	var height := entry_lift(index)
+	_entering = true
 	ctx.run.enter_stage(index)
 	var world: int = ctx.stages.world_of(index)
 	ctx.run.world = world
@@ -1446,6 +1474,7 @@ func _stand_in_stage(index: int, velocity: Vector3, heading: Vector3, height: fl
 
 
 func _keep_entrance(at: Vector3, velocity: Vector3, doc: Dictionary) -> void:
+	_entering = false
 	ctx.run.set_snapshot_entry(at, velocity, ctx.camera.yaw)
 	if store == null:
 		return
@@ -1925,7 +1954,7 @@ func physics_step(delta: float) -> void:
 	if state == LAUNCH and not _launched and _exit_net != null and _caught_by_net(delta):
 		return
 	if riding_exit() and state in [GATES, LAUNCH]:
-		if _exit_ride.step(delta, ctx.player, ctx.build.gates.offers, state == LAUNCH):
+		if _exit_ride.step(delta, ctx.player, ctx.build.gates.offers, state == LAUNCH, piece_in_reach.is_valid() and piece_in_reach.call()):
 			var crest: Vector3 = _exit_ride.leaving(ctx.player.state.velocity, ctx.player)
 			ctx.events.launched.emit(crest)
 			_finish_stage(crest)
@@ -2013,7 +2042,19 @@ func _advance_from(cleared: int, velocity = null) -> void:
 		_end_run_won()
 		return
 	_settle_brindle_cobalt_pick()
-	enter_stage(cleared + 1, ctx.player.state.velocity if velocity == null else velocity, false)
+	var enter := enter_stage.bind(cleared + 1, ctx.player.state.velocity if velocity == null else velocity, false)
+	if not _crosses_under_spray(enter):
+		enter.call()
+
+
+# Whether the game enters the next park behind the shut spray of the ride.
+func _crosses_under_spray(enter: Callable) -> bool:
+	if not riding_exit() or float(_spraying().call("covered")) < SPRAY_SHUT:
+		return false
+	var host: Node = ctx.root
+	# From the first piece on nothing is written until the next park is entered.
+	keep_soon()
+	return host.has_method("cross_under_spray") and bool(host.call("cross_under_spray", enter))
 
 
 func _settle_brindle_cobalt_pick() -> void:
@@ -2110,7 +2151,7 @@ func _roll_ending() -> void:
 		screens.start_ending_sequence()
 
 
-func _screens():
+func _screens() -> Variant:
 	return ctx.root.get("screens") if ctx.root != null else null
 
 
