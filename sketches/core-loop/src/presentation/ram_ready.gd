@@ -136,6 +136,7 @@ func _physics_process(delta: float) -> void:
 func _opens(enemy: Node3D) -> bool:
 	if not enemy.has_method("fight") or enemy.call("fight") != "" or enemy.call("is_dead") or not enemy.is_inside_tree():
 		return false
+	# Without a full fight nobody can tell what a ram does, so the sign promises nothing.
 	if not _ctx.spawner.has_method("resolve"):
 		return false
 	var hit: Dictionary = _ctx.spawner.resolve(enemy, "ram", _ctx.player.tuning.tier_cruise())
