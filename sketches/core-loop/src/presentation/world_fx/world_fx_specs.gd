@@ -29,6 +29,9 @@ const KIT := {
 	"CONFETTI_RED": Color("c8553d"),
 	"CONFETTI_TEAL": Color("4f8f8a"),
 	"RAIN": Color("aab8c4"),
+	"NIGHT_STEAM": Color("8d99a8"),
+	"GREY_MIST": Color("8493a3"),
+	"ASH": Color("a39c93"),
 }
 
 const RESERVED := ["HAZARD", "ARC", "ANCIENT"]
@@ -278,6 +281,30 @@ const SPECS := {
 		"max": 5, "life": 1.6, "speed": [0.9, 1.6], "dir": Vector3(0.3, 1, 0), "spread": 10.0, "gravity": Vector3(0.3, -0.2, 0.0), "turb": [0.5, 0.4],
 		"size": [0.012, 0.03], "colour": "SMOKE", "alpha": 0.45, "lod_m": 70.0, "low": 0.5},
 
+	"kiln_ash": {"attach": "camera", "shape": "dot", "blend": "mix", "ambient": true,
+		"max": 60, "life": 9.0, "speed": [0.1, 0.4], "dir": Vector3(0.6, -1, 0.2), "spread": 50.0, "gravity": -0.05, "turb": [0.9, 0.4],
+		"size": [0.018, 0.042], "emit": {"box": Vector3(16, 7, 16)}, "offset": Vector3(0, 2, -11), "colour": "ASH",
+		"alpha": 0.7, "low": 0.3},
+	"kiln_fire_motes": {"attach": "anchor", "shape": "dot", "blend": "add",
+		"max": 44, "life": 3.6, "speed": [1.6, 3.6], "spread": 14.0, "gravity": 0.7, "turb": [1.4, 0.7],
+		"size": [0.03, 0.075], "emit": {"box": Vector3(5, 0.3, 3)}, "colour": ["EMBER", "RUST", "EMBER"], "alpha": 1.0, "glow": 1.6,
+		"lod_m": 160.0, "low": 0.4},
+	"kiln_pool_steam": {"attach": "anchor", "shape": "dot", "blend": "mix",
+		"max": 16, "life": 4.5, "speed": [0.5, 1.2], "spread": 22.0, "gravity": 0.12, "damping": [0.1, 0.3], "turb": [0.7, 0.35],
+		"size": [1.8, 4.2], "emit": {"box": Vector3(7, 0.2, 2.5)}, "colour": "NIGHT_STEAM", "alpha": 0.26, "grow": "grow",
+		"lod_m": 150.0, "low": 0.5},
+	"kiln_lamp_moths": {"attach": "anchor", "shape": "dot", "blend": "mix",
+		"max": 6, "life": 6.0, "speed": [0.3, 0.6], "spread": 180.0, "orbit": [0.25, 0.45], "turb": [2.0, 2.0],
+		"size": [0.035, 0.055], "emit": {"sphere": 0.8}, "colour": "LEDGER", "alpha": 1.0, "lod_m": 45.0, "low": 0.0},
+	"track_mist": {"attach": "camera", "shape": "dot", "blend": "mix", "ambient": true,
+		"max": 60, "life": 9.0, "speed": [0.15, 0.45], "dir": Vector3(1, 0, 0.4), "spread": 25.0,
+		"size": [3.0, 6.0], "emit": {"box": Vector3(34, 1.2, 30)}, "offset": Vector3(0, -5.5, -26), "colour": "GREY_MIST",
+		"alpha": 0.2, "grow": "grow", "low": 0.4},
+	"track_dust": {"attach": "camera", "shape": "dot", "blend": "mix", "ambient": true,
+		"max": 40, "life": 7.0, "speed": [0.05, 0.2], "spread": 180.0, "gravity": -0.01, "turb": [0.7, 0.5],
+		"size": [0.012, 0.022], "emit": {"box": Vector3(12, 5, 12)}, "offset": Vector3(0, -0.5, -8), "colour": "LEDGER",
+		"alpha": 0.8, "low": 0.0},
+
 	"title_shaft_dust": {"attach": "anchor", "shape": "dot", "blend": "add",
 		"max": 80, "life": 9.0, "speed": [0.05, 0.15], "spread": 180.0, "turb": [0.3, 0.3],
 		"size": [0.03, 0.07], "emit": {"box": Vector3(1.6, 4.0, 1.6)}, "colour": "LEDGER", "alpha": 0.7, "glow": 1.2,
@@ -317,6 +344,11 @@ const SPECS := {
 
 const SETS := {
 	"dig": ["dig_haze", "dig_lamp_specks"],
+	"kiln_night": ["kiln_ash"],
+	"track_grey": ["track_mist", "track_dust"],
+	"kiln_fire": ["kiln_fire_motes"],
+	"kiln_pool": ["kiln_pool_steam"],
+	"kiln_lamp": ["kiln_lamp_moths"],
 	"cave": [],	# neither leaves nor dust hang in a cave's air
 	"highdraft": ["hd_wind_streaks", "hd_cloud_wisps", "hd_ice_glints"],
 	"spill_falls": ["spill_falls_spray", "spill_falls_mist"],
@@ -393,6 +425,9 @@ const HOOKS := {
 
 const GRAIN_DEFAULT := {"amount": [0.85, 1.0], "size": [0.92, 1.08], "speed": [0.92, 1.08]}
 const GRAIN := {
+	"kiln_fire_motes": {"amount": [0.45, 1.0], "size": [0.85, 1.2], "speed": [0.75, 1.25], "wind_deg": 20.0},
+	"kiln_pool_steam": {"amount": [0.5, 1.0], "size": [0.8, 1.3], "speed": [0.7, 1.3], "wind_deg": 35.0},
+	"track_mist": {"amount": [0.6, 1.0], "size": [0.8, 1.25], "speed": [0.6, 1.4], "wind_deg": 40.0},
 	"spill_mist": {"amount": [0.55, 1.0], "size": [0.8, 1.25], "speed": [0.6, 1.5], "wind_deg": 40.0, "tint": ["SPRAY", 0.5]},
 	"spill_midges": {"amount": [0.3, 1.0], "size": [0.85, 1.2], "speed": [0.7, 1.4]},
 	"spill_falls_spray": {"amount": [0.75, 1.0], "size": [0.85, 1.2], "speed": [0.85, 1.2], "tint": ["SPRAY", 0.4]},
