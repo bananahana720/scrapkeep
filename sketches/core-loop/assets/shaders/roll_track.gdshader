@@ -28,6 +28,9 @@ void vertex() {
 
 void fragment() {
 	float depth = texture(scene_depth, SCREEN_UV).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	depth = depth * 2.0 - 1.0;
+#endif
 	vec4 hit = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	vec3 floor_pos = hit.xyz / max(0.00001, hit.w);
 	// Water is translucent. Intersect the camera ray with the skim plane above the bed.

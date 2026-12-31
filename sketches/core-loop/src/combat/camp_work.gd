@@ -10,6 +10,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const GroundBlot := preload("res://src/combat/ground_blot.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const PlaceBus := preload("res://src/core/place_bus.gd")
 
 const SOUND := "res://assets/audio/foley/%s.wav"
 const DRAWN_M := 170.0
@@ -309,7 +310,7 @@ func _add_sound(trade: String) -> void:
 	_sound = AudioStreamPlayer3D.new()
 	_sound.name = "WorkSound"
 	_sound.stream = _streams.get(trade)
-	_sound.bus = &"SFX"
+	_sound.bus = PlaceBus.LANE
 	_sound.volume_db = -12.0
 	_sound.unit_size = 30.0
 	_sound.max_distance = DRAWN_M

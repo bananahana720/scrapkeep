@@ -61,6 +61,8 @@ var lunch: RefCounted
 var stages = StageDefs
 var root: Node3D
 var destructibles: Node
+# Told of every stretch a shot of the player's has flown. Unset while no park stands.
+var shot_passed: Callable
 var rng := RandomNumberGenerator.new()
 var calm := false
 var screen_busy: Node
@@ -82,6 +84,12 @@ func _init(hit_stop_impl := Callable()) -> void:
 
 func build_module() -> Node:
 	return build
+
+
+# Told in every step, so the picture can follow a fight and the player's shots (fight_framing.gd).
+func tell_camera(playing: bool) -> void:
+	var fights: bool = playing and screen_busy != null and screen_busy.call(&"fighting")
+	camera.follow_fight(playing and player.intent.fire_held, fights)
 
 
 func aim_origin() -> Vector3:

@@ -1,6 +1,6 @@
 {
-  "ground_sha256": "faad8ea81e59725a9306ab7c797324b7c2d451dedd2532eb1bcc299f6f7ab824",
-  "stones": 39686,
+  "ground_sha256": "b73a56127b7c5fcd18bd874ebd08ed3fad10e1e1d4e6123a7625769a6346d7a6",
+  "stones": 39553,
   "tiles": 40,
-  "triangles": 132167
+  "triangles": 131233
 }

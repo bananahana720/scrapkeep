@@ -69,6 +69,7 @@ const GRANTS := {
 	"world/bet_crate.gd add_core": DEVICE,
 	# The goods on a cracked cache's pedestals are part of that place and are not drawn by the check.
 	"world/cracked_cache.gd add_part": DEVICE,
+	"world/home_ride.gd add_cogs": AT_ONCE,
 	"world/interact.gd add_core": DEVICE,
 	"world/park/pipe_works.gd add_scrap": DEVICE,
 	"world/part_guard.gd add_part": "part_post",
