@@ -416,17 +416,17 @@ func _stand(piece: Node3D, index: int) -> void:
 
 # Where a part stands on a level ring, at its full size. The lower row hangs under the feet of the gun and steps out of
 # their way only as far as a slope has `risen` it to them.
-func _place(piece: Node3D, index: int, gun_turn: float, risen: float, size := 1.0) -> Transform3D:
+func _place(part: Node3D, index: int, gun_turn: float, risen: float, size := 1.0) -> Transform3D:
 	var place: Vector2 = RING_PLACES[index % RING_PLACES.size()]
 	var turn := deg_to_rad(place.x)
 	var out := Vector3(sin(turn), 0.0, cos(turn))
 	var lead := index < LEAD_PIECES
 	var stretch := (RING_FRONT if out.z < 0.0 else (LEAD_OUT if lead else 1.0)) * sqrt(1.0 - place.y * place.y * 0.8)
-	var facing := _facing(out) if piece.get_node_or_null(SHAPE_NODE) == null else _shown_to_camera(turn, LEAD_LEAN if lead else RING_LEAN)
+	var facing := _facing(out) if part.get_node_or_null(SHAPE_NODE) == null else _shown_to_camera(turn, LEAD_LEAN if lead else RING_LEAN)
 	var from_middle := _ring.x * stretch
 	var steps := 1.0 if lead or place.y == 0.0 else risen
 	if is_finite(gun_turn) and steps > 0.0:
-		from_middle += step_aside(turn, from_middle + _inner_edge(piece, facing, out) * size, gun_turn) * steps
+		from_middle += step_aside(turn, from_middle + _inner_edge(part, facing, out) * size, gun_turn) * steps
 	return Transform3D(facing, out * from_middle + Vector3.UP * (_ring.y - place.y))
 
 
