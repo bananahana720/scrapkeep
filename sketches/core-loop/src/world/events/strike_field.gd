@@ -14,6 +14,7 @@ const MISS_SHARE := 0.05
 const SHOCK := 160.0
 const CHAIN_LINKS := 6
 const ARC_S := 0.36
+const BROKE_S := 0.3
 
 const HUM_UNIT_M := 30.0
 const HUM_FAR_M := 170.0
@@ -52,8 +53,10 @@ var _posts: Relay.Rig
 var carry: Strike
 var arcs: Array[Vector3] = []
 var _arc_left := 0.0
-# Whether the bolt drawn now is the one that holds a falling Warden.
-var _holds := false
+# How long a bolt has held a falling Warden, where he was last, and how long the sign that a piece broke still shows.
+var _held_s := 0.0
+var _held_at := Vector3.INF
+var broke_left := 0.0
 var _world
 var _machines
 var _voice: AudioStreamPlayer3D
@@ -264,7 +267,7 @@ func _physics_process(delta: float) -> void:
 		_arc_left -= delta
 		if _arc_left <= 0.0:
 			arcs.clear()
-	_hold_on(ball)
+	_hold_on(delta, ball)
 	if _posts != null:
 		var hand = ctx.flow.warden
 		_posts.hold(hand.global_position if is_instance_valid(hand) else Vector3.INF, ball)
@@ -477,16 +480,23 @@ func _arc(from: Vector3, to: Vector3) -> void:
 	_arc_left = ARC_S
 
 
-# The bolt has leapt from the ball by the post to the Warden. From then on it hangs between the two until he lies and the
-# piece breaks, a second later and away from the post: so that this, too, is seen to be the ball's doing.
-func _hold_on(ball: Vector3) -> void:
+# The bolt leaps from the ball by the post to the Warden. From then on it hangs between the two until he lies and the piece
+# breaks, a second later and away from the post: so that this, too, is seen to be the ball's doing.
+func _hold_on(delta: float, ball: Vector3) -> void:
+	broke_left = maxf(0.0, broke_left - delta)
 	var at := relay.pulled() if relay != null else Vector3.INF
-	if at.is_finite() and (_holds or arcs.is_empty()):
-		arcs.assign([ball, at])
+	if at.is_finite():
+		_held_s += delta
+		_held_at = at
+		arcs.assign([ball, relay.struck(), relay.struck(), at] if _held_s < ARC_S else [ball, at])
 		_arc_left = ARC_S
-		_holds = true
-	elif not at.is_finite():
-		_holds = false
+	elif _held_s > 0.0:
+		_held_s = 0.0
+		broke_left = BROKE_S
+		arcs.clear()
+	if broke_left > 0.0:
+		arcs.assign([ball, _held_at])
+		_arc_left = broke_left
 
 
 func _crack(at: Vector3) -> void:

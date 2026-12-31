@@ -9,6 +9,10 @@ const ARC := Color("80faff")
 const CORE := Color("fff3a6")
 const INK := Color("132037")
 const TREMBLE_PX := 2.5
+# How long a lash is, as a share of the picture's height.
+const LASH := 0.16
+const BROKE_PX := 90.0
+const BROKE_RAYS := 9
 # The mark on a ball that waits in a thrower: a ring that draws tight round it, and the bolt on a plate below it, where
 # it hides neither the ball nor the way ahead. Cream, not the blue of a bolt the ball carries: it throws, and never hurts.
 const TIGHT_PX := 12.0
@@ -24,6 +28,11 @@ var _bite := 0.0
 var _fade := 0.0
 var _hot := 0.0
 var _lines := PackedVector2Array()
+# For each line in _lines whether it is a lash.
+var _lashes: Array[bool] = []
+# What is left of the sign that a piece broke, from 1 to 0, and where it is.
+var _broke := 0.0
+var _broke_at := Vector2.INF
 var _target := Vector2.INF
 var _live := false
 var _waits := false
@@ -41,6 +50,8 @@ func track(cam: Camera3D, ball: Vector3, field) -> void:
 		position = Vector2.ZERO
 		_left = 0.0
 	_lines.clear()
+	_lashes.clear()
+	_broke = 0.0
 	_target = Vector2.INF
 	if cam == null:
 		return
@@ -53,11 +64,32 @@ func track(cam: Camera3D, ball: Vector3, field) -> void:
 			_live = field.strikes_now()
 			_waits = carry.waiting()
 	for i in range(0, field.arcs.size(), 2):
-		for end in _seen_part(cam, field.arcs[i], field.arcs[i + 1]):
-			var _more := _lines.append(cam.unproject_position(end) - position)
+		_add_line(cam, ball, field.arcs[i], field.arcs[i + 1])
+	_broke = field.broke_left / field.BROKE_S
+	_broke_at = _lines[1] if _broke > 0.0 and not _lines.is_empty() else Vector2.INF
 	visible = visible or _target.is_finite() or not _lines.is_empty()
 	if visible:
 		queue_redraw()
+
+
+# A bolt from the ball starts at its rim. When its far end is out of the picture it is a short lash that thins out that way:
+# a line all the way to the edge looks like a blow that comes in from there and hits the ball.
+func _add_line(cam: Camera3D, ball: Vector3, a: Vector3, b: Vector3) -> void:
+	var ends := _seen_part(cam, a, b)
+	if ends.is_empty():
+		return
+	var from := cam.unproject_position(ends[0]) - position
+	var to := cam.unproject_position(ends[1]) - position
+	var lash := false
+	if a.is_equal_approx(ball) and ends[0] == a:
+		var way := (to - from).normalized()
+		from += way * minf(from.distance_to(to), cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS).distance_to(cam.unproject_position(ball)))
+		lash = ends[1] != b
+		if lash:
+			to = from + way * minf(from.distance_to(to), cam.get_viewport().get_visible_rect().size.y * LASH)
+	var _more := _lines.append(from)
+	_more = _lines.append(to)
+	_lashes.append(lash)
 
 
 # Of a bolt from `a` to `b` the part that is in the picture, or nothing. One that comes from behind the lens or goes out at
@@ -85,8 +117,13 @@ func _draw_storm() -> void:
 		for j in range(1, 8):
 			path.append(a.lerp(b, j / 8.0) + perp * (8 if j % 2 else -5))
 		path.append(b)
+		if _lashes[i >> 1]:
+			_draw_lash(path)
+			continue
 		draw_polyline(path, INK, 6.0, true)
 		draw_polyline(path, Color(ARC, FlashGuard.info(1.0)), 3.0, true)
+	if _broke_at.is_finite():
+		_draw_broke()
 	if _target.is_finite():
 		draw_set_transform(_target + _tremble())
 		draw_circle(Vector2.ZERO, 24, INK)
@@ -94,6 +131,26 @@ func _draw_storm() -> void:
 			draw_circle(Vector2.ZERO, 23, ARC, false, 3.0, true)
 		draw_colored_polygon(PackedVector2Array(BOLT), CORE if _live else ARC)
 		draw_set_transform(Vector2.ZERO)
+
+
+# Thick at the ball and a point at its end.
+func _draw_lash(path: PackedVector2Array) -> void:
+	for paint: Array in [[INK, 14.0], [Color(ARC, FlashGuard.info(1.0)), 8.0]]:
+		var wide: float = paint[1]
+		var colour: Color = paint[0]
+		for i in path.size() - 1:
+			draw_line(path[i], path[i + 1], colour, lerpf(wide, 1.5, float(i) / (path.size() - 2)), true)
+
+
+# Where the bolt ends as the piece breaks: rays that fly apart, in its own colour, and thin out.
+func _draw_broke() -> void:
+	var out := 1.0 - _broke
+	var near := lerpf(10.0, BROKE_PX * 0.6, out)
+	var far := near + BROKE_PX * 0.5 * sin(PI * lerpf(0.35, 1.0, out))
+	for i in BROKE_RAYS:
+		var way := Vector2.from_angle(TAU * (i + 0.25) / BROKE_RAYS) * (1.0 if i % 2 else 0.7)
+		draw_line(_broke_at + way * near, _broke_at + way * far, INK, 9.0 * _broke + 2.0, true)
+		draw_line(_broke_at + way * near, _broke_at + way * far, Color(ARC, FlashGuard.info(1.0)), 5.0 * _broke + 1.0, true)
 
 
 # Half the width the ball has in the picture, and where from its middle the plate with the bolt lies.
