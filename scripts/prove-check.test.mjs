@@ -4,7 +4,15 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { bareCode, isToolCode, judgeRun, planProof, prove, readLines, takeOut } from "./prove-check.mjs";
+import {
+  bareCode,
+  isToolCode,
+  judgeRun,
+  planProof,
+  prove,
+  readLines,
+  takeOut,
+} from "./prove-check.mjs";
 
 const src = "sketches/core-loop/src/rig.gd";
 const own = "sketches/core-loop/tests/rig_test.gd";
