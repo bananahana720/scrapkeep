@@ -21,6 +21,9 @@ const EYES := {
 	"no green cones": [Vector3(0.367322, 0.860646, -0.227968), Vector3(0.280085, 0.672501, 0.047413), Vector3(-0.011820, 0.042940, 0.968881)],
 	"no red cones": [Vector3(0.152286, 1.052583, -0.204868), Vector3(0.114503, 0.786281, 0.099216), Vector3(-0.003882, -0.048116, 1.051998)],
 }
+# As the game draws them: under its light, seen by its camera.
+const SCENERY := {"a goal's lamp": Color("fc8c26"), "firelight": Color("fd8f38"), "lit brick": Color("ad4c30"), "a wooden crate": Color("5c2b1c")}
+const WARNINGS := {"a warning ring": Color("e94b28"), "the ring in the shade": Color("d83615"), "its edge": Color("671210")}
 const APART := 0.3
 # What small words need on the board behind them.
 const READABLE := 4.5
@@ -82,6 +85,16 @@ func _check_fits(name: String, scope: Node, showing: bool) -> void:
 		"%d measured, words %.3f, cut off: %s" % [_measured - before, root.content_scale_factor, cut])
 
 
+func _check_drawn_colours() -> void:
+	for name: String in SCENERY:
+		var colour: Color = SCENERY[name]
+		var after := ColourHelp.shown(colour)
+		_t.check("%s stays as it is" % name, after.is_equal_approx(colour), "%s to %s" % [colour, after])
+	for name: String in WARNINGS:
+		var after := ColourHelp.shown(WARNINGS[name])
+		_t.check("%s turns violet" % name, after.b > after.r * 1.15, "%s to %s" % [WARNINGS[name], after])
+
+
 func _seen(colour: Color, eye: Array) -> Vector3:
 	var c := colour.srgb_to_linear()
 	var light := Vector3(c.r, c.g, c.b)
@@ -113,6 +126,7 @@ func _check_colours() -> void:
 
 func _run() -> void:
 	_check_colours()
+	_check_drawn_colours()
 
 	root.size = Vector2i(1600, 900)
 	var game := Game.new()

@@ -650,7 +650,7 @@ func set_locked(is_locked: bool, hint := "") -> void:
 		for state in _styles:
 			add_theme_stylebox_override(state, _styles[state])
 	_glyph.visible = not locked
-	_lock.visible = locked and not _made
+	_lock.visible = locked
 	_hint.text = hint_text if hint_text != "" else "Locked"
 	_hint.add_theme_font_size_override("font_size", _fantasy_size(_hint.text, _face_w - 2.0 * PAD - 12.0))
 	accessibility_description = _hint.text if locked else ""
@@ -1137,7 +1137,7 @@ func _draw() -> void:
 		draw_polyline(diamond, Color(tint, 0.9), 2.0)
 	var icon_at := Vector2(right - (ClassKit.DIFFICULTY_MAX - 1) * PIP * 2.4 - PIP * 2.0 - 22.0, PAD + KEY_H * 0.5 - 11.0)
 	draw_texture_rect(Icons.texture("res_difficulty"), Rect2(icon_at, Vector2(22.0, 22.0)), false,
-		Icons.tint("res_difficulty", Makers.PRINT if _made else Color(Palette.SAND, 0.8)))
+		Makers.PRINT if _made else Icons.tint("res_difficulty", Color(Palette.SAND, 0.8)))
 
 
 # Closed cards keep the four equipped moves side by side, in the same order as the HUD.

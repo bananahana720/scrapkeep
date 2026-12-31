@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
+const SettingRow := preload("res://src/ui/setting_row.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -43,6 +44,64 @@ func _settle(seconds: float) -> void:
 
 func _saved() -> SettingsStore:
 	return SettingsStore.new(_game.storage_dir)
+
+
+func _stick_down(value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_LEFT_Y
+	event.axis_value = value
+	root.push_input(event)
+
+
+func _mouse_left(at: Vector2, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	event.position = at
+	event.global_position = at
+	root.push_input(event, true)
+
+
+func _drag_to(at: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT
+	event.position = at
+	event.global_position = at
+	root.push_input(event, true)
+
+
+func _press_left_chevron(row: SettingRow) -> void:
+	Push.hover(root, row)
+	_mouse_left(row.get_global_transform() * row.chevron_rect(-1).get_center(), true)
+
+
+# The stick let go while the page is closed, and a mouse press that ends beside its row.
+func _check_left_over_input() -> void:
+	_stick_down(1.0)
+	_t.eq("a push of the stick moves the focus", _page.focused_id(), "invert_y")
+	Push.key(root, KEY_ESCAPE)
+	await _frames(2)
+	_stick_down(0.0)
+	_game.screen_key(KEY_G)
+	await _frames(2)
+	_t.eq("the page opens on its first row again", _page.focused_id(), "stick_sensitivity")
+	_stick_down(1.0)
+	_t.eq("the first push after opening again moves the focus", _page.focused_id(), "invert_y")
+	_stick_down(0.0)
+
+	var row: SettingRow = _page.row("stick_sensitivity")
+	_game.settings_store().set_look(SettingsStore.STICK_SENSITIVITY, 2.6)
+	_press_left_chevron(row)
+	_mouse_left(row.get_global_transform() * row.chevron_rect(-1).get_center(), false)
+	_t.near("a click on the left chevron steps down", _saved().stick_sensitivity(), 2.47)
+	_press_left_chevron(row)
+	var outside := row.get_global_rect().end + Vector2(40.0, 40.0)
+	_drag_to(outside)
+	_mouse_left(outside, false)
+	_t.near("a press dragged off the row changes nothing", _saved().stick_sensitivity(), 2.47)
+	Push.key(root, KEY_ENTER)
+	_t.near("Enter after it steps up", _saved().stick_sensitivity(), 2.6)
 
 
 func _walk(page) -> Array:
@@ -196,6 +255,7 @@ func _run() -> void:
 	_game.screen_key(KEY_G)
 	await _frames(2)
 	_t.check("the title's page reopens on Look with its first row focused", screens.settings_open() and _page.current_page() == "look" and _page.focused_id() == "stick_sensitivity", "page %s focus %s" % [_page.current_page(), _page.focused_id()])
+	await _check_left_over_input()
 	Push.key(root, KEY_Q)
 	_t.eq("Q from Look goes to Controls", _page.current_page(), "controls")
 	Push.key(root, KEY_ESCAPE)

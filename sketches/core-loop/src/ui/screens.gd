@@ -2436,7 +2436,7 @@ func _fit_text() -> void:
 		SettingsStore.hold_text_size(get_tree().root, _text_wish, _text_wish)
 	if not open:
 		return
-	var need := _content.get_combined_minimum_size()
+	var need := _content.get_combined_minimum_size() + Vector2(0.0, UiTokens.GAP_XL)
 	var screen := _screen()
 	var fit := minf(screen.x / maxf(need.x, 1.0), screen.y / maxf(need.y, 1.0))
 	if fit < 1.0:

@@ -1158,6 +1158,11 @@ func _go(action: String) -> void:
 			_nudge(1)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		_stick.clear()
+
+
 # The pad has no key repeat of its own.
 func _process(delta: float) -> void:
 	if _held == "":

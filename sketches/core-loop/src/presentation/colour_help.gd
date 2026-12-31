@@ -1,15 +1,16 @@
 extends CanvasLayer
 
 # For eyes that see red and green alike: vivid danger red turns to violet and the player's teal to light blue. Sand,
-# rust and brick are reddish too and stay as they are, so a danger stands out from the ground. It stands in the tree
-# only while it is on: reading the screen back costs time.
+# brick, firelight and the amber of a goal stay as they are. The reddest rock in evening light still takes a tinge: a
+# warning in the shade is just as red, and no warning may be missed. It stands in the tree only while it is on: reading
+# the screen back costs time.
 
 const SHADER := preload("res://src/presentation/colour_help.gdshader")
 # Over every page and mark, under the boot card.
 const LAYER := 120
 # In linear light. How far red stands over the other two, as a share of itself and as it is: from nothing to all.
-const PURE := Vector2(0.82, 0.93)
-const VIVID := Vector2(0.60, 0.85)
+const PURE := Vector2(0.87, 0.915)
+const VIVID := Vector2(0.73, 0.80)
 # The same for teal over red, and how bright it must be: the dark teal of a panel is no sign.
 const COOL := Vector2(0.36, 0.44)
 const BRIGHT := Vector2(0.25, 0.45)

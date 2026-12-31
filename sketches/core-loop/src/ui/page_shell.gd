@@ -91,8 +91,8 @@ class PlateBacking extends Node2D:
 		if not is_instance_valid(host):
 			return
 		var rect := _target_rect()
-		var sig := "%d:%s:%d:%d:%d:%d:%d:%d" % [
-			hand, _state_key(), int(primary_chrome), int(active_tab), int(highlighted),
+		var sig := "%d:%s:%d:%d:%d:%d:%d:%d:%d" % [
+			hand, _state_key(), int(host.has_focus()), int(primary_chrome), int(active_tab), int(highlighted),
 			roundi(rect.position.y), roundi(rect.size.x), roundi(rect.size.y)
 		]
 		if sig != _state_sig:
@@ -165,6 +165,10 @@ class PlateBacking extends Node2D:
 			return false
 		return true
 
+	# True while the made look draws the full focus ring, on a locked or pinned row too.
+	func rings() -> bool:
+		return highlighted or (host is BaseButton and host.has_focus())
+
 	# A panel is a board in its frame; whatever can be pressed is a plate screwed onto it.
 	func _draw_made(rect: Rect2, state: String) -> void:
 		var company := hand == UiTokens.Hand.OLD_WORKS
@@ -179,7 +183,7 @@ class PlateBacking extends Node2D:
 		else:
 			Makers.draw(self, "glass" if company else ("switch" if pressable else "board"), rect, tone)
 		var _stands := _draw_standing(rect)
-		if state == "focus" or highlighted:
+		if rings():
 			Makers.draw_focus(self, rect.grow(-4.0), 7.0)
 		elif state == "hover":
 			Makers.draw_focus(self, rect.grow(-4.0), 7.0, 0.45)
