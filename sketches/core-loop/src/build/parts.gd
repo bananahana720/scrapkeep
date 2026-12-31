@@ -32,7 +32,7 @@ const CATALOGUE := {
 			{"punch": 4.0, "mods": {"weapon_damage": 1.12}, "text": "+4 punch, +12% weapon damage"},
 			{"punch": 8.0, "mods": {"weapon_damage": 1.25}, "text": "+8 punch, +25% weapon damage"},
 			{"punch": 13.0, "mods": {"weapon_damage": 1.42}, "text": "+13 punch, +42% weapon damage"}]},
-	"loose_trigger": {"maker": "highdraft_roosts", "touches": "fire", "name": "Loose Trigger", "verb": "Timed shots ease the next", "text": "+10% fire rate",
+	"loose_trigger": {"maker": "highdraft_roosts", "touches": "fire", "name": "Loose Trigger", "verb": "Easier timing, or a bolt more", "text": "+10% fire rate",
 		"rarity": "common", "tier": 1, "family": "weapon", "tags": ["speed"],
 		"mods": {"weapon_rate": 1.1}},
 	"long_barrel": {"maker": "highdraft_roosts", "touches": "fire", "name": "Long Barrel", "verb": "Far shots shove machines back", "text": "+12% weapon range",
@@ -56,7 +56,7 @@ const CATALOGUE := {
 			{"max_hp_bonus": 15.0, "text": "+15 max health"},
 			{"max_hp_bonus": 30.0, "text": "+30 max health"},
 			{"max_hp_bonus": 48.0, "text": "+48 max health"}]},
-	"magnet_spool": {"maker": "spillway_works", "touches": "roll", "name": "Magnet Spool", "verb": "Collecting scrap zaps nearby machines", "text": "scrap magnet reaches 50% further",
+	"magnet_spool": {"maker": "spillway_works", "touches": "roll", "name": "Magnet Spool", "verb": "Every fifth scrap zaps a machine", "text": "scrap magnet reaches 50% further",
 		"icon": "utility", "rarity": "common", "tier": 1, "family": "stat", "tags": ["mass"],
 		"magnet": 1.5, "stack": "capped", "cap": 3, "levels": [
 			{"magnet": 1.5, "text": "scrap magnet reaches 50% further"},

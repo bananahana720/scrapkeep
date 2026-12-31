@@ -1,5 +1,6 @@
 extends SceneTree
 # PLANT --plant-number-first -> [ram_plow says what it does]
+# PLANT --plant-timed-for-all -> [loose_trigger is true for every gun]
 
 const T := preload("res://tests/support/t.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -239,6 +240,10 @@ func _run() -> void:
 		var line: String = Parts.row(id).get("verb", "")
 		if T.plant_active("--plant-number-first") and id == "ram_plow":
 			line = "Hit harder"
+		# Charged guns have no timing to hit: there an easier window turns into a bolt more, and the line must cover both.
+		if Parts.lenticular_mutation(id).has("window_extend"):
+			var said := "Timed shots ease the next" if T.plant_active("--plant-timed-for-all") else line
+			_report(id + " is true for every gun", "a bolt more" in said, "\"%s\"" % said)
 		_report(id + " says what it does", not _hides_a_deed(id, line), "\"%s\", but: %s" % [line, Parts.lenticular_mutation(id).get("text", "")])
 	_report("details", checked_details >= ids.size(), "%d detail lines walked" % checked_details)
 
