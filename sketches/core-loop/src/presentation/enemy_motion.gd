@@ -670,8 +670,13 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 static func _open_round_ball(wreckage: Node3D) -> void:
 	for view: MeshInstance3D in wreckage.find_children("*", "MeshInstance3D", true, false):
 		if not view is ShellBurst:
-			EnemyModelKit.wear(view)
-			LoosePaint.wear_view(view, LoosePaint.size_of(view, [view]))
+			dress_loose(view)
+
+
+# The paint a loose part flies in. What is warmed before a fight must wear it too.
+static func dress_loose(view: MeshInstance3D) -> void:
+	EnemyModelKit.wear(view)
+	LoosePaint.wear_view(view, LoosePaint.size_of(view, [view]))
 
 
 # One part of an older body on its own, off a machine that may still be alive.

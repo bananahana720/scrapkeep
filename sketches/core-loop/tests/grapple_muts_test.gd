@@ -13,6 +13,7 @@ extends SceneTree
 # duplication with `amber_glow`, and bone-local Blender actuator verification (`mouth`, `pawl`,
 # `jaw.0`/`jaw.1`, `flail`).
 
+const ShellBurst := preload("res://src/presentation/shell_burst.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -675,6 +676,8 @@ func _check_wrecking_flail_gameplay() -> void:
 	_t.check("7. the brute's armour flies off when the flail takes it", brute.plates == 0 and not _wears_armour(brute) and _flung() > flung_before,
 		"plates %d, still drawn %s, pieces in the air %d" % [brute.plates, _wears_armour(brute), _flung() - flung_before])
 	@warning_ignore("return_value_discarded")
+	_t.near("7. it flies off as big as it was worn", _flung_size(), (brute.find_child("BrutePlates", true, false) as Node3D).global_basis.get_scale().x, 0.01)
+	@warning_ignore("return_value_discarded")
 	_t.check("7. the drill crew's shield comes off when the flail takes it", driller.plates == 0 and not _wears_armour(driller),
 		"plates %d, still drawn %s" % [driller.plates, _wears_armour(driller)])
 	await _sim(3)
@@ -708,6 +711,14 @@ func _wears_armour(enemy: Node3D) -> bool:
 
 func _flung() -> int:
 	return root.find_children("FlungBrutePlate*", "Node3D", true, false).size()
+
+
+func _flung_size() -> float:
+	for holder in root.find_children("FlungBrutePlate*", "Node3D", true, false):
+		for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+			if view.mesh != null and view.is_visible_in_tree() and not view is ShellBurst:
+				return view.global_basis.get_scale().x
+	return 0.0
 
 
 func _check_attempt_reset_hygiene() -> void:
