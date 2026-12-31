@@ -10,6 +10,7 @@ const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const PartShapes := preload("res://src/build/part_shapes.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
+const BuildBelt := preload("res://src/build/build_belt.gd")
 
 signal stood_on_ring(piece: Node3D)
 
@@ -92,9 +93,14 @@ var lattice := false
 var _ring := Vector2.ZERO
 # How far the ring is turned against this node, which rolls.
 var _level := Basis.IDENTITY
+var _belt := BuildBelt.new()
 static var _layout := {}
 static var _part_meshes := {}
 static var _piece_materials := {}
+
+
+func _init() -> void:
+	add_child(_belt)
 
 
 static func reset_for_tests() -> void:
@@ -275,6 +281,7 @@ func pieces() -> Array[Node3D]:
 func stand_on_ring(radius: float, height: float) -> void:
 	var first := _ring == Vector2.ZERO
 	_ring = Vector2(radius, height)
+	_belt.show_parts(_shown_parts, _ring)
 	_fit_scale(_shell_class)
 	for i in _pieces.size():
 		if first:
@@ -289,6 +296,7 @@ func stand_on_ring(radius: float, height: float) -> void:
 # This node rolls with the shell. The parts turn back by the same amount.
 func hold_level(level: Basis) -> void:
 	_level = global_basis.orthonormalized().inverse() * level.orthonormalized()
+	_belt.basis = _level
 	for i in _pieces.size():
 		_stand(_pieces[i], i)
 
@@ -420,6 +428,7 @@ func show_build(mass: float, parts: Array, synergies: Array, heft_class := 1) ->
 	if parts_changed:
 		_rebuild_pieces(parts)
 		_show_worn()
+		_belt.show_parts(parts, _ring)
 	if _bearing == null or synergies != _shown_synergies:
 		_seat_contacts()
 		_shown_synergies = synergies.duplicate()

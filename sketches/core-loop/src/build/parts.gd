@@ -1748,6 +1748,32 @@ static func _read_bucket(part_id: String) -> String:
 	return "skill"
 
 
+# How many different ramming parts and shooting parts these are. A part that does neither counts for none.
+static func ram_and_gun(held: Array) -> Vector2i:
+	var kinds := Vector2i.ZERO
+	var seen := {}
+	for part_id: String in held:
+		if seen.has(part_id):
+			continue
+		seen[part_id] = true
+		if is_for_ramming(part_id):
+			kinds.x += 1
+		elif is_for_shooting(part_id):
+			kinds.y += 1
+	return kinds
+
+
+static func is_for_ramming(part_id: String) -> bool:
+	var melee: Dictionary = ARCHETYPES["heavy_melee"]
+	return part_id in melee["anchors"] or String(row(part_id).get("trigger", "")) in ["on_smash", "on_rebound", "on_land"]
+
+
+static func is_for_shooting(part_id: String) -> bool:
+	var guns: Dictionary = ARCHETYPES["run_n_gun"]
+	var r := row(part_id)
+	return not is_for_ramming(part_id) and (String(r.get("touches", "")) == "fire" or part_id in guns["anchors"] or r.has("patterns"))
+
+
 static func in_kit(class_id: String, part_id: String) -> bool:
 	if not KITS.has(class_id):
 		return false
