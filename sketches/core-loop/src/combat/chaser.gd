@@ -671,6 +671,16 @@ func _circle(to_ball: Vector3) -> Vector3:
 	return ((closing if drift.length() < 0.9 else Vector3.ZERO) + drift).limit_length(1.0) * _pace()
 
 
+# One that waits beside a slow ball goes nowhere, so where rock stops its drift it stands. Going round, it would walk
+# off through the way out and miss its turn. One that still stands in the way out may go round to leave it.
+func _round_block(way: Vector3, delta: float) -> Vector3:
+	var to_ball := _flat_to_ball()
+	if state == State.CHASE and LandingBook.slow() and to_ball.length() < LUNGE_RANGE and way.dot(to_ball.normalized()) < way.length() * 0.5 and not LandingBook.in_exit(global_position):
+		_skirt_left = 0.0
+		return way
+	return super(way, delta)
+
+
 # A jump aside ends at the wall it meets.
 func _committed() -> bool:
 	return state not in [State.CHASE, State.RECOVER] or super()

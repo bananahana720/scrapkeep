@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/flourish_player.gd reading _left_out _advance
 # smoke: fixed-fps=60 (the lines follow the game's clock, and two minutes of it are played)
 
 const Game := preload("res://src/game.gd")

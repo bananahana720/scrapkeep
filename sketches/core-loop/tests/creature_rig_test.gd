@@ -382,8 +382,9 @@ func _ink(ring: Node3D) -> void:
 		return found.get_string(1).to_float() if found != null else -1.0
 	var wash: float = paint.call("wash_alpha")
 	var gap: float = paint.call("gap_alpha")
-	checks.check("warning leaves the floor visible until it strikes", fill.x < 1.0 and wash > 0.0 and wash < 0.22 and gap < 0.11,
-		"filled %.2f, wash %.3f, between the bars %.3f" % [fill.x, wash, gap])
+	var wait: float = paint.call("danger_wait_alpha")
+	checks.check("warning leaves the floor visible until it strikes", fill.x < 1.0 and wash > 0.0 and wash < 0.22 and gap < 0.11 and wait > 0.0 and wait < 0.5,
+		"filled %.2f, wash %.3f, between the bars %.3f, dark %.2f" % [fill.x, wash, gap, wait])
 	var edge: float = paint.call("edge_alpha")
 	checks.check("warning keeps a bright contact edge, at a crew strike's lesser strength",
 		edge > 0.7 and is_equal_approx(fill.w, Pod.STRIKE_LIGHT), "edge %.2f at strength %.2f" % [edge, fill.w])

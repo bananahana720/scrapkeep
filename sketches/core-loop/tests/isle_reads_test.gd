@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/highdraft_scenery.gd _place_hd_batch
 
 # smoke: fixed-fps=60
 # What counts in the Islands' last fight and what does not: a drum answers a blow with a dead thud, a wheel shows how many
@@ -12,7 +13,7 @@ extends SceneTree
 # PLANT --plant-early -> [the high sign stands bare until the wheels are started]
 # PLANT --plant-gone -> [the posts stay in the park when the fight is over]
 # PLANT --plant-stuck -> [the high sign runs as long as its wheel leads to a rope]
-# PLANT --plant-shut -> [every part of the big wheels opens before the camera]
+# PLANT --plant-shut -> [every part of the big wheels thins before the camera]
 # PLANT --plant-bright -> [a wheel that takes nobody is dark]
 # PLANT --plant-dumb -> [only the rope that is to be cut is taut]
 # PLANT --plant-yarns-stay -> [what a rope sheds is gone when the rope is thin]
@@ -115,7 +116,7 @@ func _drum(hz: int) -> void:
 			met = 0
 		if T.plant_active("--plant-touchy"):
 			met += 1
-		t.check("a ball that %s has %s hit it (%d Hz)" % [row[0], "" if row[3] else "not", hz], (met > 0) == row[3], "%d times" % met)
+		t.check("a ball that %s has %shit it (%d Hz)" % [row[0], "" if row[3] else "not ", hz], (met > 0) == row[3], "%d times" % met)
 	ball.free()
 	events.free()
 	winch.free()

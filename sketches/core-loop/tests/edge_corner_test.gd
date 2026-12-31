@@ -1,6 +1,10 @@
-# PLANT --plant-no-glide -> [and never across the picture]
-# PLANT --plant-no-corner -> [the lamp is never on the gauge or the tools]
+# PLANT --plant-no-glide -> [60 Hz: and never across the picture]
+# PLANT --plant-no-corner -> [16:9: the lamp is never on the gauge or the tools]
+# PLANT --plant-lamp-hops -> [60 Hz: in a turn it never hops to the other side of the spike]
+# PLANT --plant-lamp-over -> [the lamp is on no red spike], [a machine's head is on no red spike]
+# PLANT --plant-on-ball -> [60 Hz: a goal behind the player hangs its lamp clear of the ball]
 extends SceneTree
+# guards: src/ui/edge_markers.gd markers glided edge_point setup hang_under under_ball
 
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const T := preload("res://tests/support/t.gd")
@@ -55,7 +59,92 @@ func _initialize() -> void:
 		t.eq("away from the corner the edge is the edge, %s" % dir, EdgeMarkers.edge_point(wide, middle, dir, both), EdgeMarkers.edge_point(wide, middle, dir, none))
 	for hz: int in [60, 90, 120]:
 		_behind(t, hz, both)
+	_round_the_spike(t, wide, middle, both)
+	for hz: int in [60, 90, 120]:
+		_player_turns(t, hz, wide, middle, both)
+		_under_the_ball(t, hz, wide, both)
 	quit(t.verdict())
+
+
+# A red spike beside the ball, all the way round, with the goal nearly the same way: the lamp stands aside for it, stays where it
+# went while the spike trembles and is back in its own place once the spike is gone.
+func _round_the_spike(t: T, view: Rect2, centre: Vector2, corner: Array[Rect2]) -> void:
+	var none: Array[Rect2] = []
+	var ball := centre + Vector2(0.0, 130.0)
+	for head: bool in [false, true]:
+		var over := 0
+		var met := 0
+		var hops := 0
+		var far := 0.0
+		for i in 720:
+			var way := Vector2.from_angle(TAU * i / 720.0)
+			for off: float in [-0.3, -0.1, 0.0, 0.1, 0.3]:
+				var dir := way.rotated(off)
+				var spike: Array[Rect2] = [Rect2(ball + way * 140.0, Vector2.ZERO).expand(ball + way * 230.0).grow(18.0), Rect2(ball + way * 262.0, Vector2.ZERO).grow(36.0)]
+				var hears := none if T.plant_active("--plant-lamp-over") else spike
+				met += int(_covers(EdgeMarkers.edge_point(view, centre, dir, corner), dir, head, spike))
+				var turn := EdgeMarkers.round_danger(view, centre, dir, 20.0, corner, hears, 0.0, head)
+				far = maxf(far, absf(turn))
+				over += int(_covers(EdgeMarkers.edge_point(view, centre, dir.rotated(turn), corner), dir, head, spike))
+				var held := turn
+				var moves := 0
+				for j in 6:
+					var trembles: Array[Rect2] = []
+					for box in hears:
+						trembles.append(Rect2(box.position + Vector2.ONE * (2.0 if j % 2 == 0 else -2.0), box.size))
+					var now := EdgeMarkers.round_danger(view, centre, dir, 20.0, corner, trembles, held, head)
+					moves += int(now != held)
+					held = now
+				hops += int(moves > 1)
+				if EdgeMarkers.round_danger(view, centre, dir, 20.0, corner, none, held, head) != 0.0:
+					over += 1
+		var what := "a machine's head" if head else "the lamp"
+		@warning_ignore("return_value_discarded")
+		t.check("%s meets the spike in this test" % what, met > 20, "%d times" % met)
+		@warning_ignore("return_value_discarded")
+		t.eq("%s is on no red spike" % what, over, 0)
+		@warning_ignore("return_value_discarded")
+		t.eq("%s goes aside once at most for a spike that trembles" % what, hops, 0)
+		@warning_ignore("return_value_discarded")
+		t.check("%s stays near its place" % what, far < EdgeMarkers.ROUND_MOST, "%.2f" % far)
+
+
+# The player turns while the spike stands: goal and spike go round the picture together. The lantern stays on its side of the spike.
+func _player_turns(t: T, hz: int, view: Rect2, centre: Vector2, corner: Array[Rect2]) -> void:
+	var ball := centre + Vector2(0.0, 130.0)
+	var stood := 0
+	var hops := 0
+	var over := 0
+	for speed: float in [45.0, 90.0, 180.0, -90.0]:
+		for i in 72:
+			for off: float in [-0.25, -0.1, 0.1, 0.25]:
+				var held := 0.0
+				var aside := false
+				for frame in roundi(1.5 * hz):
+					var way := Vector2.from_angle(TAU * i / 72.0 + deg_to_rad(speed) * frame / hz)
+					var dir := way.rotated(off)
+					var spike: Array[Rect2] = [Rect2(ball + way * 140.0, Vector2.ZERO).expand(ball + way * 230.0).grow(18.0), Rect2(ball + way * 262.0, Vector2.ZERO).grow(36.0)]
+					var before := 0.0 if T.plant_active("--plant-lamp-hops") else held
+					var now := EdgeMarkers.round_danger(view, centre, dir, 20.0, corner, spike, before, false)
+					aside = aside or now != 0.0
+					hops += int(held * now < 0.0)
+					over += int(_covers(EdgeMarkers.edge_point(view, centre, dir.rotated(now), corner), dir, false, spike))
+					held = now
+				stood += int(aside)
+	@warning_ignore("return_value_discarded")
+	t.check("%d Hz: the lamp stands aside in some turns" % hz, stood > 20, "%d turns" % stood)
+	@warning_ignore("return_value_discarded")
+	t.eq("%d Hz: in a turn it never hops to the other side of the spike" % hz, hops, 0)
+	@warning_ignore("return_value_discarded")
+	t.eq("%d Hz: and is never on it" % hz, over, 0)
+
+
+func _covers(tip: Vector2, dir: Vector2, head: bool, spike: Array[Rect2]) -> bool:
+	var body := EdgeMarkers.edge_footprint(tip, dir, 20.0, head)
+	if not head:
+		var lamp := EdgeMarkers.HUNG_SIZE * EdgeMarkers.LAMP_FAR
+		body = body.merge(Rect2(tip - dir * EdgeMarkers.LAMP_POINT * EdgeMarkers.LAMP_FAR - lamp * 0.5, lamp))
+	return spike.any(func(box: Rect2) -> bool: return box.intersects(body))
 
 
 # The goal passes behind the ball: its way flips from one side of the picture to the other.
@@ -92,3 +181,43 @@ func _behind(t: T, hz: int, corner: Array[Rect2]) -> void:
 		behind = maxf(behind, dir.angle_to(marks.glided(row.call(dir), size, 1.0 / hz)[0].dir))
 	t.near("%d Hz: in an ordinary turn it is where the goal is" % hz, behind, 0.0, 0.001)
 	marks.free()
+
+
+# The goal is behind the player and the way to it swings from side to side, with the ball near, far, high and low in the picture.
+func _under_the_ball(t: T, hz: int, view: Rect2, corner: Array[Rect2]) -> void:
+	var size := Vector2(1600, 900)
+	var met := 0
+	var over := 0
+	var out := 0
+	var longest := 0.0
+	for place: Vector3 in [Vector3(800, 560, 95), Vector3(800, 600, 125), Vector3(870, 640, 110), Vector3(720, 580, 125)]:
+		var marks := EdgeMarkers.new()
+		marks.corner_rects = corner
+		var middle := Vector2(place.x, place.y)
+		var before := Vector2.INF
+		for frame in 4 * hz:
+			var dir := Vector2.from_angle(PI * 0.5 + 0.9 * sin(TAU * frame / (4.0 * hz)))
+			var row: Array[Dictionary] = [{"at": EdgeMarkers.edge_point(view, size * 0.5, dir, corner), "dir": dir, "scale": EdgeMarkers.LAMP_FAR}]
+			met += int(_on_ball(row[0], middle, place.z))
+			if not T.plant_active("--plant-on-ball"):
+				marks.hang_under(row, middle, place.z, size, 1.0 / hz)
+			over += int(_on_ball(row[0], middle, place.z))
+			var tip: Vector2 = row[0].at
+			out += int(tip.y > size.y - EdgeMarkers.UNDER_EDGE)
+			if before.is_finite():
+				longest = maxf(longest, before.distance_to(tip) * hz / 60.0)
+			before = tip
+		marks.free()
+	@warning_ignore("return_value_discarded")
+	t.check("%d Hz: the lamp would meet the ball in this test" % hz, met > hz, "%d times" % met)
+	@warning_ignore("return_value_discarded")
+	t.eq("%d Hz: a goal behind the player hangs its lamp clear of the ball" % hz, over, 0)
+	@warning_ignore("return_value_discarded")
+	t.eq("%d Hz: and in the picture" % hz, out, 0)
+	@warning_ignore("return_value_discarded")
+	t.check("%d Hz: it goes round the ball without a jump" % hz, longest < 40.0, "%.1f px in a sixtieth of a second" % longest)
+
+
+func _on_ball(mark: Dictionary, middle: Vector2, rim: float) -> bool:
+	var box := EdgeMarkers.lamp_box(mark.at, mark.dir, mark.scale)
+	return middle.clamp(box.position, box.end).distance_to(middle) < rim - 1.0

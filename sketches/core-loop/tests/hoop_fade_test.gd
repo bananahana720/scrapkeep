@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60
 extends SceneTree
 
 # Checks HoopFade's lazy child DepthPre lifecycle:

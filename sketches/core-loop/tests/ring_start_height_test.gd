@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/core/flow.gd ball_is_low _place_beacon physics_step
+# guards: src/core/beacon.gd low_enough
+# guards: src/combat/pit_fight.gd _arrived step
 
 # A Warden's fight starts with a ball that comes down into its ring, not with one that passes far overhead. In all
 # six parks, with the Warden standing: a ball that flies over the ring and lands outside leaves the fight unstarted

@@ -1,5 +1,6 @@
 # smoke: solo timeout=240s fixed-fps=90 (rolls a ball along the raised leaves at three physics rates)
 extends SceneTree
+# guards: src/presentation/flume_gate_view.gd dress tear
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

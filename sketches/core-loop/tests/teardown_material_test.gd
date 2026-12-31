@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/weapon_rig_fx.gd step _mesh_node
 
 const WeaponRig := preload("res://src/presentation/weapon_rig_fx.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")

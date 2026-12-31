@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/hoop_fade.gd _fade_material_for _dress
+# guards: src/world/contraptions.gd _build_cable
 
 # The masts of a cable are one model in every park. A row with "mast" has both of them in that paint; without it a mast
 # is dressed as ever. Size, place and mesh are the same either way, and so is what they cost.

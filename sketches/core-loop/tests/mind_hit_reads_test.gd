@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/boss/mind.gd _way machine_judge
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")

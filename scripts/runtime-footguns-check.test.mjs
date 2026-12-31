@@ -238,3 +238,22 @@ test("L71c catches unparented queue_free() patterns (take_off, not is_inside_tre
     [],
   );
 });
+
+test("L71d: outside exception_hold.gd nobody changes the exceptions of something called a ball or body()", () => {
+  const lines = (rel, text) => lintL71(rel, rel, text).map((f) => [f.rule, f.path, f.line]);
+  const old = "func install(w):\n\tw.target.body().add_collision_exception_with(w)\n";
+  assert.deepEqual(lines("src/combat/warden_islands.gd", old), [
+    ["L71", "src/combat/warden_islands.gd", 2],
+  ]);
+  assert.deepEqual(lines("src/a.gd", "\t_ball.remove_collision_exception_with(w)"), [
+    ["L71", "src/a.gd", 1],
+  ]);
+  assert.deepEqual(lines("src/movement/exception_hold.gd", old), []);
+  assert.deepEqual(
+    lines(
+      "src/a.gd",
+      "\t# _ball.add_collision_exception_with(w)\n\thull.add_collision_exception_with(ball)",
+    ),
+    [],
+  );
+});

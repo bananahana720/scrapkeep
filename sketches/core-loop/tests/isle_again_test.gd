@@ -1,5 +1,9 @@
 # smoke: fixed-fps=60 timeout=900s
 extends SceneTree
+# guards: src/combat/projectile.gd call_off
+# guards: src/world/park/isle_rig.gd _hold_up _put_back bring_to
+# guards: src/world/world.gd _on_stage_entered
+# guards: src/combat/combat.gd spawn_enemy
 
 # The mountain in the last bowl is always what the run says it is. A fight that begins finds it hanging from three whole
 # ropes, whatever a fight before it did in the same park. Where the Warden is beaten it stands on the ground beside its road.

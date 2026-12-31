@@ -1,5 +1,6 @@
 # PLANT --plant-fickle -> [60 Hz: from 0 degrees the key changes its place once at most]: every frame is a new attack
 # PLANT --plant-restless -> [in a crowd a hidden key costs at most every second frame]: every frame asks for another key
+# PLANT --plant-over-spike -> [60 Hz, 0 other machines: the big key is off every red spike], [an ordinary key is off the red spike]: the keys do not hear of the spikes
 # PLANT --plant-unseen -> [(1280, 720) the escape key is off the machine]: the machines are in no group
 extends SceneTree
 
@@ -7,6 +8,7 @@ const Glyphs := preload("res://src/ui/glyphs.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
 const Bindings := preload("res://src/core/bindings.gd")
+const StopRing := preload("res://src/ui/stop_ring.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -78,7 +80,17 @@ class Mark:
 		return box
 
 
+# The red spikes round the ball, at these places. Deaf: the keys do not hear of them.
+class Spikes:
+	var boxes: Array[Rect2] = []
+	var deaf := false
+
+	func rooms() -> Array[Rect2]:
+		return [] as Array[Rect2] if deaf else boxes
+
+
 class Display:
+	var stop_ring := Spikes.new()
 	var stop_warning := Warning.new()
 	var danger_mark := Mark.new()
 	var hurt_mark := Mark.new()
@@ -176,8 +188,11 @@ func _run() -> void:
 	_view_port.size = Vector2i(1600, 900)
 	_finds()
 	_gauges()
+	_game.hud.stop_ring.deaf = T.plant_active("--plant-over-spike")
+	_ordinary_and_spike()
 	for hz in [60, 90, 120]:
 		_edge(hz)
+		_spike_round(hz)
 		for start in 4:
 			_one_attack(hz, TAU * start / 4.0)
 	_hours()
@@ -295,6 +310,82 @@ func _one_attack(hz: int, start: float) -> void:
 	_game.hud.stop_warning.urgent = ""
 
 
+# A machine the player has not seen goes all round the ball while others strike: its spike is never under the big key, and the
+# key does not flicker. Trembling at the edge of the key's place the spike sends it away once.
+func _spike_round(hz: int) -> void:
+	_game.hud.stop_warning.urgent = "boost"
+	var ring := _game.hud.stop_ring
+	var ball := _game.camera.cam.unproject_position(_game.player.ball)
+	var screen := _view_port.get_visible_rect()
+	var plate := (KeyGlyphs.PLATE_PAD + KeyGlyphs.InstrumentKit.TAG_ROOM) * KeyGlyphs.URGENT_SCALE
+	for others: Array in [[], [Vector2(1.3, -0.2)], [Vector2(1.3, -0.2), Vector2(-1.3, -0.2)]]:
+		ring.boxes.clear()
+		_attack(others)
+		if not others.is_empty():
+			LandingBook.claim(_machines[0], 3.0)
+		var over := 0
+		var out := 0
+		var jumps := 0
+		var before := _keys.word_rects()[0].position
+		for i in hz * 2:
+			var way := Vector2.from_angle(TAU * i / (hz * 2.0)) * Vector2(1.0, StopRing.SQUASH)
+			ring.boxes = _spike(ball, way.normalized())
+			_keys.step(1.0 / hz, _view({"boost": true}))
+			var key := _keys.word_rects()[0]
+			over += int(ring.boxes.any(func(box: Rect2) -> bool: return box.grow(plate - 0.5).intersects(key)))
+			out += int(not screen.encloses(key))
+			jumps += int(before.distance_to(key.position) > 60.0)
+			before = key.position
+		@warning_ignore("return_value_discarded")
+		_t.eq("%d Hz, %d other machines: the big key is off every red spike" % [hz, others.size()], over, 0)
+		@warning_ignore("return_value_discarded")
+		_t.eq("%d Hz, %d other machines: and on the screen" % [hz, others.size()], out, 0)
+		@warning_ignore("return_value_discarded")
+		_t.check("%d Hz, %d other machines: it jumps at most six times in a whole round" % [hz, others.size()], jumps <= 6, "%d times" % jumps)
+		var at := _keys.word_rects()[0]
+		jumps = 0
+		before = at.position
+		for i in hz:
+			ring.boxes = [Rect2(at.position + Vector2(at.size.x * 0.5, -plate - 40.0 + 3.0 * (i % 2) - 1.5), Vector2(20.0, 40.0))]
+			_keys.step(1.0 / hz, _view({"boost": true}))
+			jumps += int(before.distance_to(_keys.word_rects()[0].position) > 1.0)
+			before = _keys.word_rects()[0].position
+		@warning_ignore("return_value_discarded")
+		_t.check("%d Hz, %d other machines: a spike that trembles at its edge sends it away once" % [hz, others.size()], jumps <= 1, "%d times" % jumps)
+		for machine in _machines:
+			LandingBook.cancel(machine)
+	ring.boxes.clear()
+	_game.hud.stop_warning.urgent = ""
+
+
+# What a spike this way covers, as large as on this screen, blade and badge.
+func _spike(ball: Vector2, way: Vector2) -> Array[Rect2]:
+	var scaled := _view_port.size.y / 1080.0
+	var foot := ball + way * (_ball_px() + StopRing.RING_PAD * scaled + StopRing.SPIKE_GAP * scaled)
+	var badge := foot + way * StopRing.badge_ahead() * scaled
+	return [Rect2(foot, Vector2.ZERO).expand(foot + way * StopRing.SPIKE_LENGTH * scaled).grow(StopRing.SPIKE_HALF * scaled), Rect2(badge, Vector2.ZERO).grow(StopRing.BADGE * 0.6 * scaled)]
+
+
+func _ball_px() -> float:
+	var cam := _game.camera.cam
+	return cam.unproject_position(_game.player.ball).distance_to(cam.unproject_position(_game.player.ball + Vector3.RIGHT))
+
+
+func _ordinary_and_spike() -> void:
+	_keys.new_run()
+	_game.camera.used.clear()
+	_place([])
+	_keys.teach("new_move", "cl_boost", "cat_mobility")
+	_keys.step(0.016, _view())
+	var usual := _keys.word_rects()
+	var ring := _game.hud.stop_ring
+	ring.boxes = [usual[0]]
+	var moved := _keys.word_rects()
+	@warning_ignore("return_value_discarded")
+	_t.check("an ordinary key is off the red spike", moved.size() == 1 and not moved[0].intersects(usual[0]), "%s, spike %s" % [moved, usual])
+	ring.boxes.clear()
+
+
 func _new_move(size: Vector2i) -> void:
 	_keys.new_run()
 	_game.camera.used.clear()
@@ -322,9 +413,14 @@ func _hot_shell(size: Vector2i) -> void:
 	var hull := Rect2(ball, Vector2.ZERO).grow(cam.unproject_position(_game.player.ball + Vector3.RIGHT).distance_to(ball))
 	@warning_ignore("return_value_discarded")
 	_t.check("%s the hot shell's key stands beside the ball" % size, KeyGlyphs.VENT_WORD in _keys.drawn_words() and _keys.word_rects().size() == 1, str(_keys.drawn_words()))
+	var stood := _keys.word_rects()
 	_place([Vector2(1.3, -0.2)])
 	@warning_ignore("return_value_discarded")
-	_t.check("%s it goes to the free side of a machine" % size, _clear(_keys.word_rects()), "%s, machine %s" % [_keys.word_rects(), _covers()])
+	_t.eq("%s a machine that comes to it does not move it" % size, _keys.word_rects(), stood)
+	_keys.step(0.016, _view())
+	_keys.step(0.016, hot)
+	@warning_ignore("return_value_discarded")
+	_t.check("%s with the machine there from the start it takes the free side" % size, _clear(_keys.word_rects()), "%s, machine %s" % [_keys.word_rects(), _covers()])
 	_place([Vector2(1.3, -0.2), Vector2(-1.3, -0.2), Vector2(0.0, 1.0), Vector2(0.0, 1.6)])
 	var among := _keys.word_rects()
 	@warning_ignore("return_value_discarded")
@@ -336,6 +432,17 @@ func _hot_shell(size: Vector2i) -> void:
 		@warning_ignore("return_value_discarded")
 		_t.check("%s and off striker %d" % [size, i], key.size() == 1 and not key[0].intersects(_covers()[i]), "%s, striker %s" % [key, _covers()[i]])
 		LandingBook.cancel(_machines[i])
+	# A striker so far off that it is too small to count as a machine, right behind the first place.
+	_place([Vector2.ZERO])
+	_machines[0].global_position = cam.project_position(stood[0].get_center(), 200.0)
+	_keys.step(0.016, _view())
+	_keys.step(0.016, hot)
+	LandingBook.claim(_machines[0], 0.5)
+	var past := _keys.word_rects()
+	@warning_ignore("return_value_discarded")
+	_t.check("%s a far striker behind its place sends it to another one, not away" % size, past.size() == 1 and not past[0].intersects(_covers()[0]), "%s, striker %s" % [past, _covers()])
+	LandingBook.cancel(_machines[0])
+	_place([Vector2(1.3, -0.2), Vector2(-1.3, -0.2), Vector2(0.0, 1.0), Vector2(0.0, 1.6)])
 	var changes := 0
 	var was := _side()
 	var wide := hull.size.x
@@ -347,7 +454,7 @@ func _hot_shell(size: Vector2i) -> void:
 		changes += int(_side() != was)
 		was = _side()
 	@warning_ignore("return_value_discarded")
-	_t.check("%s with four machines circling for two seconds it changes its place at most four times" % size, changes <= 4, "%d times" % changes)
+	_t.check("%s with four machines circling for two seconds it never changes its place" % size, changes == 0, "%d times" % changes)
 	_game.build.gates.words.append(Rect2(Vector2.ZERO, size))
 	@warning_ignore("return_value_discarded")
 	_t.eq("%s it never lies on a find's words" % size, _keys.word_rects().size(), 0)

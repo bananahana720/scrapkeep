@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/catch_net.gd step _rank _open_side
 
 # A fall off the Crown never costs much: from any deck's edge, at any speed and with any steering, the net has the ball
 # back on ground that leads on to the summit after at most two throws and 10 seconds.
