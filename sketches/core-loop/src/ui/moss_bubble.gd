@@ -774,9 +774,19 @@ func _has_room(urgent: bool, in_fight: bool, past_marks: bool, breathed := false
 		return false
 	if not (urgent or in_fight or past_marks) and minf(INF if breathed else _breathe_quiet, _mark_quiet) < CALL_BREATHE_S:
 		return false
+	# Who fights the ball does not joke over the line that says what to do.
+	if in_fight and not (urgent or past_marks) and _order_up():
+		return false
 	var opening = _game.get("opening")
 	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
 		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
+
+
+func _order_up() -> bool:
+	@warning_ignore("unsafe_method_access")
+	var hud: Object = _game.get("hud")
+	@warning_ignore("unsafe_method_access")
+	return hud != null and hud.has_method("order_up") and hud.order_up()
 
 
 # A find card that has asked for the screen has it before the next line does.
