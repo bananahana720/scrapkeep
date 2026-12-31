@@ -19,6 +19,7 @@ const ROOM_LET_GO := 4.0
 const ROOM_SEAM := 4.0
 const ROOM_PACE := 20.0
 const ROOM_HASTE := [1.0, 2.0, 4.0]
+const ROOM_BLINDS := 2
 # A shorter way in one picture is no jump.
 const ROOM_JUMP_M := 2.0
 # The arms feel the rock again only from their next physics step, so the eye waits for them.
@@ -293,6 +294,8 @@ var _stone := 0.0  # How far the sky and the far land behind that bank are stone
 var _room_seam := Vector3.ZERO
 var _room_settle := 0.0
 var _room_lags := false
+# In so many pictures this walk has kept a ball hidden that a jump would show.
+var _room_blinds := 0
 var _query := PhysicsShapeQueryParameters3D.new()
 var _lens_query := PhysicsShapeQueryParameters3D.new()
 # The side of a hull the lens last stood on: 1 right, -1 left, 0 none yet.
@@ -1210,10 +1213,13 @@ func _ease_room(ball: Vector3, floor_at: Callable) -> void:
 
 
 # The wall of a room can hold the lens metres from where it was as the ball goes in or out. Over such a jump the lens goes
-# at a pace instead, as long as a ball it could see at the end stays in sight.
+# at a pace instead, as long as a ball it could see at the end stays in sight. A ball that came out hidden waits a picture
+# or two for the lens at its fastest.
 func _walk_through_mouth(ball: Vector3) -> void:
 	var walks := _room_lags
 	_room_lags = false
+	if not walks:
+		_room_blinds = 0
 	if not _room_eye.is_finite() or (_room_seam == Vector3.ZERO and not walks):
 		return
 	var view := cam.global_basis
@@ -1230,6 +1236,11 @@ func _walk_through_mouth(ball: Vector3) -> void:
 			_room_lags = true
 			cam.global_position = at
 			return
+	_room_blinds += 1
+	var fastest: float = ROOM_PACE * ROOM_HASTE[-1] * _picture_step()
+	if room() == null and _room_blinds <= ROOM_BLINDS and _room_eye.distance_to(goal) < fastest * ROOM_BLINDS + ROOM_JUMP_M and not _sees(ball + view * _room_eye, ball):
+		_room_lags = true
+		cam.global_position = ball + view * _room_eye.move_toward(goal, fastest)
 
 
 # Outside a room the lens goes to its new place at FOLLOW_PACE at most, so nothing the ground or a wall does

@@ -5,10 +5,13 @@ extends SceneTree
 # from its place outside. Over a way that long the lens walks:
 # - with the look along the roll it never jumps against the ball after the change, in its own directions
 # - with that look, and with one far to a side, the ball is hidden no longer than by a lens that jumps
+# - a ball that rolls out and is hidden behind the wall does not make the lens jump either
 # Not asked: with the look to a side the lens still jumps where the wall would hide the ball on its walk. The longest of
 # those is printed.
+# The way out is asked on both beats: pictures come 60 a second and physics ticks 90, so a ball can cross on either of
+# two, and the way the lens then has to go is not the same.
 # Plants: a lens that does not walk through the mouth steps by metres, and one that stays where it was leaves the ball
-# hidden behind the wall.
+# hidden behind the wall. A lens that does not hurry after a hidden ball steps by metres on the way out.
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -31,6 +34,9 @@ const RIDE_S := 2.5
 const STEP_MOST := 1.5
 const STEP_PLANT := 3.0
 const HIDDEN_MORE := 2
+# Balls that come out with the look about where a filmed run had turned it. Rows as _all_round's.
+const OUT: Array[Array] = [[1, 10.0, 18.0, 26.0], [1, 10.0, 19.0, 26.0]]
+const OUT_LOOK := 120.0
 const CHANGED_LEAST := 20
 # A ball that was just put down has its lens far behind.
 const SETTLED := 25
@@ -46,6 +52,17 @@ class StuckLens extends Chase:
 	func _walk_through_mouth(ball: Vector3) -> void:
 		if _room_eye.is_finite() and _room_seam != Vector3.ZERO:
 			cam.global_position = ball + cam.global_basis * _room_eye
+
+
+# Goes to its new place at once when the ball would be hidden on the way, though not at the end of it.
+class AtOnceLens extends Chase:
+	func _walk_through_mouth(ball: Vector3) -> void:
+		var goal := cam.global_position
+		var in_sight := _sees(goal, ball)
+		super(ball)
+		if in_sight and not _sees(cam.global_position, ball):
+			_room_lags = false
+			cam.global_position = goal
 
 
 # Keeps the longest step of the lens against the ball after a change, and the longest run of pictures without the ball.
@@ -129,6 +146,14 @@ func _run() -> void:
 	print("not asked, look %d degrees to a side: %s" % [ASIDE, _longest(aside)])
 	_check("nor with the look to a side", _hidden_more(aside, aside_jumped) <= HIDDEN_MORE, "%d pictures more" % _hidden_more(aside, aside_jumped))
 	_check("plant: a lens that stays where it was does", _hidden_more(aside_stuck, aside_jumped) > HIDDEN_MORE, "%d pictures more" % _hidden_more(aside_stuck, aside_jumped))
+	for beat in 2:
+		var out := await _watch(tube, OUT_LOOK, walks, OUT, beat)
+		var out_jumped := await _watch(tube, OUT_LOOK, jumps, OUT, beat)
+		var out_at_once := await _watch(tube, OUT_LOOK, func() -> Chase: return AtOnceLens.new(), OUT, beat)
+		var on := "beat %d: " % beat
+		_check(on + "nor on the way out past the wall", _longest(out).step <= STEP_MOST, str(_longest(out)))
+		_check(on + "and hides the ball no longer there", _hidden_more(out, out_jumped) <= HIDDEN_MORE, "%d pictures more" % _hidden_more(out, out_jumped))
+		_check(on + "plant: a lens that goes at once does", out_at_once.all(func(r: Dictionary) -> bool: return r.step >= STEP_PLANT), str(out_at_once.map(func(r: Dictionary) -> float: return r.step)))
 	quit(t.verdict())
 
 
@@ -147,11 +172,28 @@ func _hidden_more(rows: Array[Dictionary], than: Array[Dictionary]) -> int:
 	return most
 
 
-func _watch(tube: WaterTube, look: float, make: Callable) -> Array[Dictionary]:
-	var rides: Array[Dictionary] = []
+# A start: the aim, the way in twelfths of a turn, the metres before the aim and the speed.
+func _all_round() -> Array[Array]:
+	var starts: Array[Array] = []
 	for k: int in RIDES:
-		var way := Vector3.BACK.rotated(Vector3.UP, TAU * floorf(k * 0.5) / (RIDES * 0.5))
-		var from := AIMS[k % 2] - way * (14.0 + 3.0 * (k % 5)) + Vector3.UP * 4.0
+		starts.append([k % 2, floorf(k * 0.5) * 0.5, 14.0 + 3.0 * (k % 5), 20.0 + 6.0 * (k % 3)])
+	return starts
+
+
+# A beat of 0 or 1 puts the balls down on that one of the two, -1 wherever the clock stands.
+func _watch(tube: WaterTube, look: float, make: Callable, starts := _all_round(), beat := -1) -> Array[Dictionary]:
+	var rides: Array[Dictionary] = []
+	if beat >= 0:
+		# Frames take two ticks and one tick in turn.
+		await process_frame
+		var ticks := -1
+		while ticks != beat + 1:
+			var before := Engine.get_physics_frames()
+			await process_frame
+			ticks = Engine.get_physics_frames() - before
+	for k: int in starts.size():
+		var way := Vector3.BACK.rotated(Vector3.UP, TAU * float(starts[k][1]) / 12.0)
+		var from := AIMS[int(starts[k][0])] - way * float(starts[k][2]) + Vector3.UP * 4.0
 		var events := Events.new()
 		world.add_child(events)
 		var ball := Player.new()
@@ -159,7 +201,7 @@ func _watch(tube: WaterTube, look: float, make: Callable) -> Array[Dictionary]:
 		ball.setup(Tuning.new(), events, from)
 		ball.source = Intent.Scripted.new()
 		ball.set_process(false)
-		ball.reset_to(from, way * (20.0 + 6.0 * (k % 3)))
+		ball.reset_to(from, way * float(starts[k][3]))
 		ball.body().collision_layer = 0
 		var lens: Chase = make.call()
 		world.add_child(lens)
