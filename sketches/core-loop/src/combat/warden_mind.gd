@@ -76,6 +76,8 @@ var conducts := false
 # Which strike he calls just now (perch_phrase.gd), 0 for none, and how long ago he began.
 var sign_shown := 0
 var sign_age := 0.0
+# Asks the relay what it has called down on the ball, for the mark at the edge of the picture.
+var blow_named := Callable()
 var _relay := false
 var _departed := -1
 var _hub := Vector3.ZERO
@@ -166,6 +168,10 @@ func strike_ground(hand, ring, cross_mark = null) -> void:
 		hand.landed_attack = "pulse"
 		hand.deal_big_hit(Vector3.UP * 4.0)
 		hand.landed_attack = ""
+
+
+func coming_blow() -> Dictionary:
+	return blow_named.call() if blow_named.is_valid() else {}
 
 
 func show_sign(what: int, since: float) -> void:

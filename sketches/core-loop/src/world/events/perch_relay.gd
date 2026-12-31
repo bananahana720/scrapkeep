@@ -155,9 +155,10 @@ func start(hand, carry, terrain, rows) -> void:
 	_rings[-1].hide()
 	_arrows.append(_arrow(_front))
 	phrase = Phrase.new(hand, carry)
-	phrase.struck.connect(_aimed)
-	phrase.called.connect(mind.show_sign)
-	phrase.fed.connect(func(from: Vector3) -> void: bolt.emit(from, hand.target.shown_position()))
+	var _struck := phrase.struck.connect(_aimed)
+	var _called := phrase.called.connect(mind.show_sign)
+	mind.blow_named = phrase.coming_blow
+	var _fed := phrase.fed.connect(bolt.emit)
 	hand.goal = guide
 	mind.took_off.connect(_hop)
 	mind.lightning_at.connect(_aimed)

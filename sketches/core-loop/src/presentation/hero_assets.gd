@@ -85,6 +85,7 @@ const MIND_CHUNK_FINGERS := [
 	{"clip": "chunk_lost_middle", "seam": "ancient_light_seam1"},
 	{"clip": "chunk_lost_index", "seam": "ancient_light_seam0"},
 ]
+const WardenMind := preload("res://src/combat/warden_mind.gd")
 const MindGestures := preload("res://src/presentation/mind_gestures.gd")
 const MIND_LENS_BONES := ["Lens", "LensIris", "SmallLens0", "SmallLens1", "SmallLens2", "SmallLens3", "SmallLens4"]
 const MIND_FLIGHT_CLIPS := ["takeoff", "glide", "land", "knocked_down"]
@@ -3840,10 +3841,11 @@ func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
 	if warden == null:
 		return
 	var sign_move := Transform3D.IDENTITY
-	var driver = warden.mount_driver
-	if driver != null and driver.sign_shown != 0 and driver.phase == "perched" and not current in MIND_FLIGHT_CLIPS:
-		sign_move = MindGestures.body(driver.sign_shown, driver.sign_age)
-		MindGestures.fingers(driver.sign_shown, driver.sign_age, skel, rec.lost.size())
+	var mind: WardenMind = warden.mount_driver
+	if mind != null and mind.sign_shown != 0 and mind.phase == "perched" and not current in MIND_FLIGHT_CLIPS:
+		var fallen: Array = rec.lost
+		sign_move = MindGestures.body(mind.sign_shown, mind.sign_age)
+		MindGestures.fingers(mind.sign_shown, mind.sign_age, skel, fallen.size())
 	var to_ball: Vector3 = warden.flat_to_ball()
 	if rec.pose != null and to_ball.length() > 0.1:
 		var yaw: float = atan2(-to_ball.x, -to_ball.z) - rec.body.global_rotation.y

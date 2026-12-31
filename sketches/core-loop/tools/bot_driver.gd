@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PerchPhrase := preload("res://src/world/events/perch_phrase.gd")
 const BossHazard := preload("res://src/boss/hazard.gd")
 const OreFall := preload("res://src/combat/pit_ore_fall.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -1501,7 +1502,7 @@ func _roam(delta: float) -> void:
 				_goal = "carry lightning"
 				var field = game.world.strike_field()
 				if field != null and field.relay != null and field.relay.active and not _hazards().is_empty() and _kit("boss_phrase"):
-					_through_phrase(target, field.relay.phrase.hanging(), delta)
+					_through_phrase(target, field.relay.phrase, delta)
 					return
 				if field != null and field.relay != null and field.relay.seeking_gap():
 					_drive(target, null, delta, true)
@@ -1534,10 +1535,13 @@ func _roam(delta: float) -> void:
 
 
 # Somebody who knows the hand keeps out of its strikes on the way, and shoots the jar while it hangs.
-func _through_phrase(target: Vector3, jar: Dictionary, delta: float) -> void:
-	var shoots: bool = not jar.is_empty() and float(jar["age"]) >= _reaction()
+func _through_phrase(target: Vector3, phrase: PerchPhrase, delta: float) -> void:
+	var jar := phrase.hanging()
+	var gun_at: Variant = null
+	if not jar.is_empty() and float(jar["age"]) >= _reaction():
+		gun_at = {"at": jar["at"]}
 	_times_landing = true
-	_act(target, {"at": jar["at"]} if shoots else null, delta)
+	_act(target, gun_at, delta)
 	_times_landing = false
 
 

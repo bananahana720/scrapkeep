@@ -9,13 +9,17 @@ signal struck(at: Vector3)
 # The hand begins a call: which one, and how long ago.
 signal called(what: int, since: float)
 # A shot broke the jar, and its charge jumps to the bolt on the ball.
-signal fed(from: Vector3)
+signal fed(from: Vector3, to: Vector3)
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
+const HungLoad := preload("res://src/combat/hung_load.gd")
 const Parts := preload("res://src/world/crown_parts.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const Hand := preload("res://src/combat/warden.gd")
+const Strike := preload("res://src/world/events/carried_strike.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 
 const RADIUS := 5.0
 const REACH := 3.0
@@ -44,28 +48,27 @@ const FETCH := {
 	1: [[0.8, GATE], [0.8, SWEEP], [0.0, POINT]],
 }
 const CARRY := {
-	4: [[1.2, JAR], [0.0, POINT]],
-	3: [[1.0, JAR], [0.0, POINT]],
-	2: [[0.9, JAR], [0.9, SWEEP], [0.0, GATE]],
-	1: [[0.8, JAR], [0.8, GATE], [0.0, SWEEP]],
+	4: [[1.3, JAR], [0.0, POINT]],
+	3: [[1.2, JAR], [0.9, POINT], [0.0, GATE]],
+	2: [[1.2, JAR], [0.9, SWEEP], [0.0, GATE]],
+	1: [[1.1, JAR], [0.8, GATE], [0.0, SWEEP]],
 }
-# The jar drops to its height, jerks on its wire, hangs there and is let go. The shares are of its warning.
-const JAR_WARN := 1.5
-const JAR_FROM_M := 30.0
-const HANGS_M := 9.0
-const HANGS_FROM := 0.24
-const HANGS_TO := 0.62
-const JERK_M := 1.2
-const SHOT_REACH := 3.0
-const JAR_SITS := 2.0
+# It is larger than the jars on the ground, to be hit from the far end of its wire. Half its height is where its middle
+# is once it is down.
+const JAR_SCALE := 1.5
+const JAR_SITS := 2.0 * JAR_SCALE
+# The bucket's cream targets fit round the jar at this scale.
+const TARGETS := 0.93
+# A strike whose edge comes this near to where the ball will be is one to warn of.
+const COMES_NEAR := 3.0
 
 var strikes: Array[Dictionary] = []
 var landed := 0
 var hits := 0
 var jars_shot := 0
 
-var _hand
-var _carry
+var _hand: Hand
+var _bolt: Strike
 var _keep_off: Array[Vector3] = []
 var _calls: Array = []
 var _call := 0
@@ -73,9 +76,21 @@ var _wait := 0.0
 var _told := false
 
 
-func _init(hand, carry) -> void:
+func _init(hand: Hand, bolt: Strike) -> void:
 	_hand = hand
-	_carry = carry
+	_bolt = bolt
+
+
+func _ball() -> Vector3:
+	var roller: Object = _hand.target
+	var at: Vector3 = roller.call("shown_position")
+	return at
+
+
+func _run() -> Vector3:
+	var roller: Object = _hand.target
+	var run: Vector3 = roller.call("planar_velocity")
+	return run
 
 
 # The ball comes for the bolt that lies at `source`. True when the hand has something to say to that.
@@ -111,7 +126,7 @@ func hush() -> void:
 # The bolt is home or lost: what is still on its way does not come any more.
 func clear() -> void:
 	hush()
-	for strike in strikes:
+	for strike: Dictionary in strikes:
 		_drop(strike)
 	strikes.clear()
 
@@ -123,30 +138,46 @@ func calling() -> bool:
 
 # The jar within a player's reach, or an empty dictionary.
 func hanging() -> Dictionary:
-	for strike in strikes:
+	for strike: Dictionary in strikes:
 		if strike["jar"] != null:
 			var jar: Node3D = strike["jar"]
 			return {"at": jar.global_position, "age": strike["age"]}
 	return {}
 
 
+# The next strike that lands where the ball will be, and how far its mark has filled. Empty while none does.
+func coming_blow() -> Dictionary:
+	var next := {}
+	var soonest := INF
+	var ball := _ball()
+	var run := _run()
+	for strike: Dictionary in strikes:
+		var warn: float = strike["warn"]
+		var age: float = strike["age"]
+		var at: Vector3 = strike["at"]
+		if warn - age < soonest and (ball + run * (warn - age) - at).slide(Vector3.UP).length() < RADIUS + COMES_NEAR:
+			soonest = warn - age
+			next = {"at": at, "share": clampf(age / warn, 0.0, 1.0)}
+	return next
+
+
 # A player's shot from one point to another. One that passes the jar breaks it up there.
 func shot(_weapon: String, from: Vector3, to: Vector3) -> void:
-	for strike in strikes:
+	for strike: Dictionary in strikes:
 		if strike["jar"] == null:
 			continue
 		var jar: Node3D = strike["jar"]
 		var jar_at := jar.global_position
-		if Geometry3D.get_closest_point_to_segment(jar_at, from, to).distance_to(jar_at) <= SHOT_REACH:
+		if HungLoad.struck(jar_at, from, to):
 			jars_shot += 1
 			clear()
-			_carry.refill()
-			fed.emit(jar_at)
+			_bolt.refill()
+			fed.emit(jar_at, _ball())
 			return
 
 
 func step(delta: float) -> void:
-	for strike in strikes.duplicate():
+	for strike: Dictionary in strikes.duplicate():
 		_step_strike(strike, delta)
 	if _calls.is_empty():
 		return
@@ -170,27 +201,29 @@ func step(delta: float) -> void:
 
 # Every call has a sound of its own, from the hand.
 func _say(what: int) -> void:
-	if _hand.fleet == null:
+	var crew: Object = _hand.fleet
+	if crew == null:
 		return
-	var at: Vector3 = _hand.global_position
+	var at := _hand.global_position
+	var events: GameEvents = crew.call("events")
 	match what:
 		POINT:
-			_hand.fleet.events().world_fact.emit(POINTS, at)
+			events.world_fact.emit(POINTS, at)
 		GATE:
-			_hand.fleet.events().world_fact.emit(CLOSES, at)
+			events.world_fact.emit(CLOSES, at)
 		SWEEP:
-			_hand.fleet.events().world_fact.emit(SWEEPS, at)
+			events.world_fact.emit(SWEEPS, at)
 		JAR:
-			_hand.fleet.events().world_fact.emit(CALLS_JAR, at)
+			events.world_fact.emit(CALLS_JAR, at)
 
 
 func _loose(what: int) -> void:
-	var ball: Vector3 = _hand.target.shown_position()
-	var run: Vector3 = _hand.target.planar_velocity()
+	var ball := _ball()
+	var run := _run()
 	var ahead := run.normalized() if run.length() > 0.1 else (_keep_off[1] - ball).slide(Vector3.UP).normalized()
 	var across := ahead.cross(Vector3.UP) * BESIDE
 	if what == JAR:
-		_mark(ball + run * JAR_WARN, JAR_WARN, true)
+		_mark(HungLoad.beside(ball, _keep_off[1], RADIUS + 1.0), HungLoad.WARN, true)
 		return
 	var aim := ball + run * WARN
 	if what != GATE:
@@ -204,7 +237,8 @@ func _mark(at: Vector3, warn: float, hung := false) -> void:
 	for i in _keep_off.size():
 		if (at - _keep_off[i]).slide(Vector3.UP).length() < (SPIRE_M if i == 2 else HOME_M):
 			return
-	at.y = _hand.terrain.height(at.x, at.z)
+	var ground: Object = _hand.terrain
+	at.y = ground.call("height", at.x, at.z)
 	var ring: Telegraph = Telegraph.secondary_ring(_hand.world_root, _hand.terrain, Threat.Type.INSTANT, at, RADIUS, warn, REACH)
 	ring.struck_by = _hand.kind
 	strikes.append({"at": at, "age": 0.0, "warn": warn, "ring": ring, "jar": _make_jar(at) if hung else null})
@@ -213,10 +247,17 @@ func _mark(at: Vector3, warn: float, hung := false) -> void:
 func _make_jar(at: Vector3) -> Node3D:
 	var jar := Node3D.new()
 	_hand.world_root.add_child(jar)
-	jar.global_position = at + Vector3.UP * JAR_FROM_M
+	jar.global_position = at + Vector3.UP * HungLoad.FROM_M
 	if not AppShell.headless():
-		jar.add_child(Parts.centred("charge_jar", JAR_SITS))
-		jar.add_child(Look.view(Look.hang_rope_mesh(), null, Vector3.UP * (JAR_SITS + Look.HANG_ROPE * 0.5)))
+		var glass := Parts.centred("charge_jar", JAR_SITS / JAR_SCALE)
+		glass.scale = Vector3.ONE * JAR_SCALE
+		jar.add_child(glass)
+		var targets := Look.view(Look.bucket_plates(), null)
+		targets.scale = Vector3.ONE * TARGETS
+		jar.add_child(targets)
+		var wire := Look.view(Look.hang_rope_mesh(), null)
+		wire.name = "Rope"
+		jar.add_child(wire)
 	return jar
 
 
@@ -229,11 +270,13 @@ func _step_strike(strike: Dictionary, delta: float) -> void:
 	if strike["jar"] != null:
 		var jar: Node3D = strike["jar"]
 		var at: Vector3 = strike["at"]
-		jar.global_position = at + Vector3.UP * (JAR_SITS + _height(share))
+		HungLoad.pose(jar, at + Vector3.UP * JAR_SITS, share, JAR_SITS)
+		if share >= HungLoad.LETS_GO:
+			HungLoad.free_rope(jar)
 	if share < 1.0:
 		return
 	landed += 1
-	if ring.contains(_hand.target.shown_position()):
+	if ring.contains(_ball()):
 		_hand.landed_attack = "pulse"
 		if _hand.deal_big_hit(Vector3.UP * 4.0):
 			hits += 1
@@ -243,17 +286,10 @@ func _step_strike(strike: Dictionary, delta: float) -> void:
 	struck.emit(strike["at"])
 
 
-static func _height(share: float) -> float:
-	if share < HANGS_FROM:
-		var run := share / HANGS_FROM
-		return lerpf(JAR_FROM_M, HANGS_M, run * run)
-	var since := (share - HANGS_FROM) / (HANGS_TO - HANGS_FROM)
-	var jerk := -JERK_M * sin(since * TAU) * exp(-3.0 * since) if since < 1.0 else 0.0
-	var let_go := maxf(0.0, (share - HANGS_TO) / (1.0 - HANGS_TO))
-	return HANGS_M * (1.0 - let_go * let_go) + jerk
-
-
 func _drop(strike: Dictionary) -> void:
+	if is_instance_valid(strike["jar"]):
+		var jar: Node3D = strike["jar"]
+		HungLoad.free_rope(jar)
 	for key: String in ["ring", "jar"]:
 		if is_instance_valid(strike[key]):
 			var node: Node3D = strike[key]

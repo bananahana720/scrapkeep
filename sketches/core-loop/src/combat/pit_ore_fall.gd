@@ -5,14 +5,15 @@ extends RefCounted
 # thrown off the way to it.
 # While the Warden is open the rocks land beside the ball's way to it, never on it.
 # From the second piece on the roof calls a phrase, the same one every time for the pieces that are left: where the ball
-# is going and one side of it, then the other side, then both sides at once (hold the line). The second call always
-# has a load that hangs on its rope for a moment: shoot it there and the rest of the phrase stays up.
+# is going and one side of it, then the other side, then both sides at once (hold the line). The second call is always
+# a load that hangs on its rope for a moment, beside the way to the Warden: shoot it there and the rest stays up.
 # When he shuts again the roof comes down round him. The way straight on is free, staying is not.
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
+const HungLoad := preload("res://src/combat/hung_load.gd")
 
 const WARN := 1.0
 const LEAD := 1.2
@@ -34,24 +35,11 @@ const AHEAD := 1
 const LEFT := 2
 const RIGHT := 4
 const HUNG := 8
-const TWO_WAY := [[1.25, AHEAD | LEFT], [0.0, HUNG | RIGHT]]
-const HOLD_LINE := [[1.0, AHEAD | LEFT], [1.0, HUNG | RIGHT], [1.2, LEFT | RIGHT], [0.0, AHEAD]]
-const LAST := [[0.8, AHEAD | LEFT], [0.8, HUNG | RIGHT], [0.8, LEFT | RIGHT], [0.8, AHEAD | LEFT], [0.0, AHEAD]]
-# A hanging load drops to HANGS_AT, jerks and swings on its rope there, and lets go. The shares are of its warning.
-const HUNG_WARN := 1.5
-const HANGS_AT := 9.0
-const HANGS_FROM := 0.24
-const HANGS_TO := 0.62
-const JERK := 1.6
-const SWING := 0.35
-# A short pendulum under the pull this game falls with: about 1.4 s there and back.
-const SWAY := 7.0
-const TILT := 0.06
-const TIP := 0.5
-# A rope that lets go is up and out of the picture this soon.
-const WHIP_S := 0.9
-# How near to a hanging load a shot has to pass.
-const SHOT_REACH := 3.0
+const TWO_WAY := [[0.9, AHEAD | LEFT], [1.4, HUNG], [0.0, AHEAD | RIGHT]]
+const HOLD_LINE := [[0.9, AHEAD | LEFT], [1.4, HUNG], [1.2, LEFT | RIGHT], [0.0, AHEAD]]
+const LAST := [[0.8, AHEAD | LEFT], [1.3, HUNG], [0.8, LEFT | RIGHT], [0.8, AHEAD | RIGHT], [0.0, AHEAD]]
+# A load whose edge comes this near to where the ball will be is one to warn of.
+const COMES_NEAR := 3.0
 # The three loads round a Warden that has shut stand this far from him.
 const ROUND_HIM := 7.5
 const FACT := "hoist_ore"
@@ -114,19 +102,33 @@ func hanging() -> Dictionary:
 	return {}
 
 
+# The next load that lands where the ball will be, and how far its mark has filled. Empty while none does.
+func coming_blow() -> Dictionary:
+	var next := {}
+	var soonest := INF
+	for fall: Dictionary in falls:
+		var warn: float = fall["warn"]
+		var age: float = fall["age"]
+		var left := warn - age
+		var at: Vector3 = fall["at"]
+		if not fall["down"] and left < soonest and (_ball() + _run() * left - at).slide(Vector3.UP).length() < RADIUS + COMES_NEAR:
+			soonest = left
+			next = {"at": at, "share": clampf(age / warn, 0.0, 1.0)}
+	return next
+
+
 # Whether the roof is in the middle of a phrase or something of it is still on its way down.
 func calling() -> bool:
 	return _call > 0 or falls.any(func(fall: Dictionary) -> bool: return not fall["down"])
 
 
-# A player's shot from one point to another. One that passes the hanging load, or bursts under it, breaks it up there.
+# A player's shot from one point to another. One that passes the hanging load breaks it up there.
 func shot(_weapon: String, from: Vector3, to: Vector3) -> void:
 	for fall: Dictionary in falls:
 		if not fall["hung"] or fall["down"]:
 			continue
 		var load_at: Vector3 = fall["rock"].global_position
-		var near := Geometry3D.get_closest_point_to_segment(load_at, from, to).distance_to(load_at) <= SHOT_REACH
-		if near or to.distance_to(fall["at"]) <= RADIUS:
+		if HungLoad.struck(load_at, from, to):
 			shot_down += 1
 			_break_up(fall)
 			_call = 0
@@ -206,9 +208,9 @@ func _loose(phase: int) -> void:
 	if falling & AHEAD and _unmarked(aim):
 		_mark(aim, LEAD)
 	elif falling & HUNG:
-		var under := ball + run * HUNG_WARN
+		var under := HungLoad.beside(ball, _warden.global_position, RADIUS + 1.0)
 		if _unmarked(under):
-			_mark(under, HUNG_WARN, true)
+			_mark(under, HungLoad.WARN, true)
 			_twang(under)
 	var across := _heading().cross(Vector3.UP) * BESIDE
 	for side: Array in [[LEFT, -1.0], [RIGHT, 1.0]]:
@@ -291,6 +293,7 @@ func _mark(at: Vector3, warn: float, hung := false) -> void:
 	var cue := Look.view(_warning, null, Vector3.UP * 3.0)
 	cue.name = "OreWarning"
 	cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cue.visible = not hung
 	ring.add_child(cue)
 	var rock: Node3D = _rig.make_load(hung)
 	rock.global_position = Vector3(at.x, up + DROP, at.z)
@@ -300,14 +303,14 @@ func _mark(at: Vector3, warn: float, hung := false) -> void:
 func _step_fall(fall: Dictionary, delta: float) -> void:
 	fall["age"] += delta
 	var share := clampf(float(fall["age"]) / fall["warn"], 0.0, 1.0)
-	if is_instance_valid(fall["rock"]):
-		fall["rock"].global_position.y = fall["at"].y + SITS + _height(share, fall["hung"])
+	if fall["hung"]:
+		_swing(fall, share)
+	elif is_instance_valid(fall["rock"]):
+		fall["rock"].global_position.y = fall["at"].y + SITS + DROP * (1.0 - share * share)
 	if is_instance_valid(fall["ring"]):
 		fall["ring"].set_progress(share)
 		fall["cue"].position.y = lerpf(3.0, 1.0, share)
-		fall["cue"].visible = share < 0.85
-	if fall["hung"]:
-		_swing(fall, share)
+		fall["cue"].visible = share < 0.85 and not fall["hung"]
 	if not fall["down"] and share >= 1.0:
 		fall["down"] = true
 		_land(fall)
@@ -316,41 +319,15 @@ func _step_fall(fall: Dictionary, delta: float) -> void:
 		falls.erase(fall)
 
 
-static func _height(share: float, hung: bool) -> float:
-	if not hung:
-		return DROP * (1.0 - share * share)
-	if share < HANGS_FROM:
-		var run := share / HANGS_FROM
-		return lerpf(DROP, HANGS_AT, run * run)
-	var since := (share - HANGS_FROM) / (HANGS_TO - HANGS_FROM)
-	# The rope goes taut: down past its place, up over it, and still.
-	var jerk := -JERK * sin(since * TAU) * exp(-3.0 * since) if since < 1.0 else 0.0
-	var let_go := maxf(0.0, (share - HANGS_TO) / (1.0 - HANGS_TO))
-	return HANGS_AT * (1.0 - let_go * let_go) + jerk
-
-
 # The load swings on its rope, then tips over as it falls.
 func _swing(fall: Dictionary, share: float) -> void:
 	if fall["down"] or not is_instance_valid(fall["rock"]):
 		return
-	var since := maxf(0.0, share - HANGS_FROM)
 	var rock: Node3D = fall["rock"]
 	var at: Vector3 = fall["at"]
-	rock.global_position.x = at.x + SWING * sin(since * SWAY)
-	rock.rotation = Vector3(0.0, 0.0, TILT * sin(since * SWAY) + TIP * maxf(0.0, share - HANGS_TO) / (1.0 - HANGS_TO))
-	if share >= HANGS_TO:
-		_free_rope(rock)
-
-
-func _free_rope(rock: Node3D) -> void:
-	var rope := rock.get_node_or_null("Rope") as Node3D
-	if rope == null:
-		return
-	rope.reparent(rock.get_parent())
-	var whip := rope.create_tween()
-	var up := whip.tween_property(rope, "position:y", rope.position.y + Look.HANG_ROPE, WHIP_S)
-	var _eased := up.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	var _gone := whip.tween_callback(rope.queue_free)
+	HungLoad.pose(rock, at + Vector3.UP * SITS, share)
+	if share >= HungLoad.LETS_GO:
+		HungLoad.free_rope(rock)
 
 
 # Broken up in the air: it lands nowhere and its mark goes with it.
@@ -377,7 +354,7 @@ func _land(fall: Dictionary) -> void:
 # The mark goes and the load breaks up where it is.
 func _burst(fall: Dictionary) -> void:
 	_drop(fall, "ring")
-	_free_rope(fall["rock"])
+	HungLoad.free_rope(fall["rock"])
 	_rig.shatter_rock(fall["rock"])
 
 

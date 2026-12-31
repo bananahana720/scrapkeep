@@ -49,21 +49,21 @@ static func _mix(pair: Array, share: Vector2) -> float:
 
 
 # The whole body's move, before it is turned to face the ball.
-static func body(call: int, age: float) -> Transform3D:
-	if not BODY.has(call):
+static func body(what: int, age: float) -> Transform3D:
+	if not BODY.has(what):
 		return Transform3D.IDENTITY
 	var share := shares(age)
-	var move: Vector3 = BODY[call][0] * share.x + BODY[call][1] * share.y
+	var move: Vector3 = BODY[what][0] * share.x + BODY[what][1] * share.y
 	var turn := Basis(Vector3.UP, move.y) * Basis(Vector3.RIGHT, move.x)
 	return Transform3D(turn, RIM + Vector3.UP * move.z - turn * RIM)
 
 
 # Lifts the fingers that are left off the cup. He loses them from the last one on.
-static func fingers(call: int, age: float, skeleton: Skeleton3D, lost: int) -> void:
-	if not BODY.has(call):
+static func fingers(what: int, age: float, skeleton: Skeleton3D, lost: int) -> void:
+	if not BODY.has(what):
 		return
 	for finger in FINGERS - lost:
-		if call == Phrase.POINT and finger != INDEX:
+		if what == Phrase.POINT and finger != INDEX:
 			continue
 		var side := (finger - 1.5) / 1.5
 		for joint in JOINTS:
@@ -72,11 +72,11 @@ static func fingers(call: int, age: float, skeleton: Skeleton3D, lost: int) -> v
 			if bone < 0 or share == Vector2.ZERO:
 				continue
 			if joint == 0:
-				var spread := side * SPREAD * _mix([1.0, 1.0], share) if call == Phrase.GATE else 0.0
+				var spread := side * SPREAD * _mix([1.0, 1.0], share) if what == Phrase.GATE else 0.0
 				var held := skeleton.get_bone_pose_rotation(bone)
-				var up := Quaternion(Vector3.RIGHT, _mix(LOWER[call], share)) * Quaternion(Vector3.UP, spread)
+				var up := Quaternion(Vector3.RIGHT, _mix(LOWER[what], share)) * Quaternion(Vector3.UP, spread)
 				skeleton.set_bone_pose_rotation(bone, up * held)
 			else:
 				var gripped := skeleton.get_bone_pose_rotation(bone)
 				var straight := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
-				skeleton.set_bone_pose_rotation(bone, gripped.slerp(straight, _mix(STRETCH[call], share)))
+				skeleton.set_bone_pose_rotation(bone, gripped.slerp(straight, _mix(STRETCH[what], share)))

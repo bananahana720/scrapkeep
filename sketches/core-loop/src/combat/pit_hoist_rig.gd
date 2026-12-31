@@ -880,13 +880,30 @@ func shatter_rock(rock: Node3D) -> void:
 	rock.visible = false
 	var bucket := rock.get_node_or_null("Bucket") as Node3D
 	if bucket != null:
-		bucket.reparent(self)
-		_let_fly(bucket, rock.global_basis.x * 5.0 + Vector3.UP * 6.0, rock.global_basis.z * -4.0)
+		_break_bucket(bucket)
 	for k in 6:
 		var bit := make_rock(0.7)
 		bit.global_position = rock.global_position
 		var away := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 6.0)
 		_let_fly(bit, away * 7.0 + Vector3.UP * 8.0, away * 3.0)
+
+
+# The iron tears into bent plates, and none of them flies at the lens.
+func _break_bucket(bucket: Node3D) -> void:
+	var middle := bucket.global_position
+	var plate := Look.bucket_stave()
+	var iron := _look.skip_iron()
+	for k in Look.STAVES:
+		var turn := TAU * k / Look.STAVES
+		var stave := Look.view(plate, iron)
+		add_child(stave)
+		stave.global_transform = Transform3D(Basis(Vector3.UP, turn), middle)
+		var out := Vector3(cos(turn), 0.0, -sin(turn))
+		if is_instance_valid(_camera):
+			var lens: Node3D = _camera
+			var to_lens := (lens.global_position - middle).slide(Vector3.UP).normalized()
+			out -= to_lens * maxf(0.0, out.dot(to_lens)) * 1.5
+		_let_fly(stave, out * 7.0 + Vector3.UP * (3.0 + k % 3), Vector3(k % 2, 1.0, 1.0 - k % 3) * 4.0)
 
 
 func _let_fly(node: Node3D, velocity: Vector3, spin: Vector3) -> void:

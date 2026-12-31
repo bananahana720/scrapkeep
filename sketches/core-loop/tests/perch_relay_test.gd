@@ -577,7 +577,7 @@ func _calls(row: Dictionary, hz: int) -> void:
 			relay.expire()
 			t.check("a lost bolt puts the post's ring out and the line says fetch", hand.guard_words == spec.fetch_line and hand.fetch_bolt and carry.burnt_out == 1
 					and lit.call().size() == 1 and lit.call()[0].global_position.distance_to(relay.source) < 1.0)
-			t.check("a miss costs no health and gives a new bolt", hits.is_empty() and carry.live() and relay.target() == relay.source)
+			t.check("a miss costs no health beyond the strikes the hand called, and gives a new bolt", hits.size() == relay.phrase.hits and carry.live() and relay.target() == relay.source)
 		arena.free()
 	t.check("the post stays the post while the ball carries", stays[true])
 	t.check("planted: a hand that hops on changes the post", not stays[false])
