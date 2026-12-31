@@ -954,7 +954,8 @@ func _opening_line(starter := false) -> bool:
 		and crew.clock > 0.0 and crew.reading())
 
 
-# After a fight a pilot's first words go before a find that only waits. A find's quiet is over sooner, so it is told.
+# After a fight a pilot's first words go before a find that only waits. A find's wait is the shorter one, so without
+# this it would always win.
 func _first_words_next() -> bool:
 	@warning_ignore("unsafe_cast")
 	var lines := (game.ctx as Object).get("lines") as MomentWatch
