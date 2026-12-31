@@ -170,7 +170,7 @@ func _play() -> void:
 	await _jam_with_rocks_out()
 	await _boiled()
 	await _called_off()
-	for id in PAGES:
+	for id: String in PAGES:
 		_check("the logbook hears of %s" % id, id in _fleet.known)
 	_arena.free()
 	quit(_t.verdict())
