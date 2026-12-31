@@ -10,6 +10,16 @@ The target is a finished alpha of about 90 minutes over several runs together, w
 
 Its taste: rule-breaking roguelite synergies, tactile mechanical gunplay, salvage and tinkering energy, high-risk greed, and crunchy retro-tech and analog feedback.
 
+## The target
+
+The owner wants a game that is hard, but polished and fair: the pressure of a difficult Left 4 Dead 2, mechanics like Dark Souls, and the depth, complexity and visual style of The Binding of Isaac: Rebirth.
+
+What we take from each is our reading, and the owner can correct it:
+
+- **Left 4 Dead 2: a run has a pulse.** Calm, build-up, horde, special enemies, a breather and a finale follow how the player is doing, not only a clock. A horde announces itself. A breather keeps the ball rolling and is never a wait. Playing well is never quietly punished.
+- **Dark Souls: you win by learning.** Every attack is announced and has an answer. A greedy extra hit costs something. The price is a worse line, a spent charge or a lost opening, never control of the ball. The next try goes better because the player knows more.
+- **Isaac: Rebirth: every run is its own story.** Items combine into builds nobody planned, and the ball shows what it carries. Runs unlock variety, not raw strength. Depth comes from items that act on each other, not from a longer list. The style is bold and unmistakable in shape and silhouette, in our own weathered materials, without the pixels or the gore.
+
 ## What every part must do
 
 1. **Momentum is the game.** Speed is earned, kept and spent as a weapon. A feature that works best when the ball stands still is the wrong feature. Ramming and shooting on the move are two skills, each worth mastering, and the best play uses both.
