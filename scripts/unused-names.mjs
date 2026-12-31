@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { isMainThread, parentPort, workerData } from "node:worker_threads";
 import { VIRTUALS } from "./dead-code-check.mjs";
+import { REPO_ROOT } from "./lib/cli.mjs";
 import { gitOptional } from "./lib/git.mjs";
 import { walkFiles } from "./lib/fs-walk.mjs";
 
@@ -37,12 +39,12 @@ const NAME_PARTS = [
 const LITERAL = String.raw`\s*&?["'][^"'\n%]*["']\s*[,)]`;
 const ASKS_ITSELF = {
   func: new RegExp(
-    String.raw`^[^#\n]*(?:(?<![\w.]|func )(?:self\.)?call(?:v|_deferred)?\(|\bCallable\(self,)(?!${LITERAL})`,
-    "m",
+    String.raw`(?:(?<![\w.]|func )(?:self\.)?call(?:v|_deferred)?\(|\bCallable\(self,)(?!${LITERAL})`,
+    "g",
   ),
   var: new RegExp(
-    String.raw`^[^#\n]*(?<![\w.]|func )(?:self\.)?[gs]et(?:_deferred)?\((?!\w+\):|${LITERAL})`,
-    "m",
+    String.raw`(?<![\w.]|func )(?:self\.)?[gs]et(?:_deferred)?\((?!\w+\):|${LITERAL})`,
+    "g",
   ),
 };
 const KEPT = /#\s*quirk: unused: \S/;
@@ -63,8 +65,12 @@ const DOUBLE = 34;
 const SINGLE = 39;
 const BACKSLASH = 92;
 const NEWLINE = 10;
-const IN_WORD = new Uint8Array(256);
-for (let c = 0; c < 256; c++) IN_WORD[c] = /\w/.test(String.fromCharCode(c)) ? 1 : 0;
+const OTHER = 0;
+const WORD = 1;
+const MARK = 2;
+const KIND = new Uint8Array(256);
+for (let c = 0; c < 256; c++) KIND[c] = /\w/.test(String.fromCharCode(c)) ? WORD : OTHER;
+for (const c of [HASH, DOUBLE, SINGLE, BACKSLASH, NEWLINE]) KIND[c] = MARK;
 
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;
 
@@ -123,16 +129,26 @@ class Uses {
   }
 
   add(text, { gd = false, from = 0, to = text.length, step = 1, seen = null } = {}) {
+    const { slots } = this;
+    const mask = slots.length - 1;
     let quote = 0;
     let triple = false;
     let i = from;
     while (i < to) {
       const c = text.charCodeAt(i);
-      if (IN_WORD[c]) {
+      if (KIND[c] === OTHER) {
+        i++;
+        continue;
+      }
+      if (KIND[c] === WORD) {
         const start = i;
-        let hash = 0;
-        for (let w = c; i < to && IN_WORD[w]; w = text.charCodeAt(++i))
+        let hash = c;
+        for (i++; i < to; i++) {
+          const w = text.charCodeAt(i);
+          if (KIND[w] !== WORD) break;
           hash = (Math.imul(hash, 31) + w) | 0;
+        }
+        if (slots[hash & mask] < 0) continue;
         const id = this.idOf(hash, text, start, i);
         if (id < 0) continue;
         this.all[id] += step;
@@ -195,6 +211,12 @@ function saysWhyItStays({ file, start }) {
   if (KEPT.test(text.slice(start, lineEnd < 0 ? text.length : lineEnd))) return true;
   const above = text.slice(0, start).split("\n").slice(0, -1);
   while (/^[#@]/.test(above.at(-1) ?? "")) if (KEPT.test(above.pop())) return true;
+  return false;
+}
+
+function asksItself({ file: { text }, kind }) {
+  for (const { index } of text.matchAll(ASKS_ITSELF[kind]))
+    if (!text.slice(text.lastIndexOf("\n", index) + 1, index).includes("#")) return true;
   return false;
 }
 
@@ -269,23 +291,18 @@ export function findUnused({ srcFiles, otherFiles }) {
   const parts = srcFiles.filter(isGd).flatMap((file) => [...builtNames(file.text)]);
   const isBuilt = (name, known) =>
     known.some(({ text, start }) => (start ? name.startsWith(text) : name.endsWith(text)));
-  const asksItself = (file, kind) => {
-    file.asks ??= {
-      func: ASKS_ITSELF.func.test(file.text),
-      var: ASKS_ITSELF.var.test(file.text),
-    };
-    return file.asks[kind];
-  };
   const stays = (block) =>
     ENGINE_CALLS.has(block.name) ||
     isBuilt(block.name, parts) ||
     saysWhyItStays(block) ||
-    asksItself(block.file, block.kind);
+    (block.kind in ASKS_ITSELF && (block.file[`asks_${block.kind}`] ??= asksItself(block)));
   // quirk: a use elsewhere only ever takes a lead away, so the other files are read for these names alone.
   let maybe = [...leads(blocks, uses.copy(), stays).keys()];
   const elsewhere = new Uses(maybe.map((block) => block.name));
   const partsElsewhere = [];
   for (const file of otherFiles) {
+    // quirk: a Python tool that opens no script cannot use a name of one, and most of them only build models.
+    if (file.rel.endsWith(".py") && !file.text.includes(".gd")) continue;
     elsewhere.add(file.text, { gd: isGd(file) });
     if (isGd(file)) partsElsewhere.push(...builtNames(file.text));
   }
@@ -378,4 +395,16 @@ export function listBefore(root) {
   const base = git("merge-base", "HEAD", "origin/t3/trunk") ?? git("rev-parse", "HEAD^1");
   const text = base && git("show", `${base}:${UNUSED_LIST}`);
   return text ? JSON.parse(text) : null;
+}
+
+export const unusedPart = (root, sketchDir) => ({
+  findings: [],
+  unused: unusedInSketch(root, sketchDir),
+  trunkList: listBefore(root),
+});
+
+if (!isMainThread && workerData?.lintPart === "unused") {
+  const part = unusedPart(REPO_ROOT, path.join(REPO_ROOT, "sketches", workerData.sketch));
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Node worker_threads MessagePort, not window.postMessage
+  parentPort.postMessage(part);
 }

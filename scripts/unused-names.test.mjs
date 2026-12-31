@@ -36,9 +36,11 @@ test("a call, a string, a test, a scene and a script are uses; a comment is not"
     ["tests/a_test.gd", "\ta.grab()\n"],
     ["assets/a.tscn", '[connection method="grab"]\n'],
     ["scripts/a.mjs", 'read("grab");\n'],
+    ["tools/a.py", 'read("a.gd", "grab")\n'],
   ])
     assert.deepEqual(names(src, { [rel]: text }), [], text);
   assert.deepEqual(names(src, { "tests/a_test.gd": '\tprint("a") # grab\n' }), ["grab"]);
+  assert.deepEqual(names(src, { "tools/a.py": "grab(cube)\n" }), ["grab"]);
 });
 
 test("a name that only another lead uses is a lead too", () => {
