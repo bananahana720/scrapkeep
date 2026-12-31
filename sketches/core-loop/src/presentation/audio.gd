@@ -4381,6 +4381,7 @@ func _connect_all(events) -> void:
 		_play_site_flip("cage:" + quest))
 	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Array: return ctx.run.parts.duplicate() if ctx.get("run") != null else [])
 	_listen_optional(events, "hunt_closed", func(_pair_id: String): play("hunt_closed"))
+	var _thrown: Variant = _listen_optional(events, "machine_thrown", _on_machine_thrown)
 	var _cashed: Variant = _listen_optional(events, "overflow_cashed", _on_overflow_cashed)
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
@@ -7488,6 +7489,10 @@ func _tend_kettle() -> void:
 func _on_active_fired(active_id: String, _at: Vector3, _count: int) -> void:
 	var sound := "active_" + active_id
 	play("active_fired", 0.0, 1.0, "SFX", sound if SfxBank.has_recipe(sound) else "")
+
+
+func _on_machine_thrown(_enemy: Node3D, _from: Vector3, _way: Vector3, on_beat: bool) -> void:
+	var _voice: Variant = play("machine_thrown", 0.0, 1.0, "SFX", "throw_beat" if on_beat else "throw_plain")
 
 
 func _on_overflow_cashed(_active_id: String, pieces: int) -> void:

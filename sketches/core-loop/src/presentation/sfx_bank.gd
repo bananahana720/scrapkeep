@@ -88,7 +88,7 @@ const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_r
 	"foley_w4_valve", "foley_w4_gate", "foley_w4_contraption",
 	"sluice_siren_two_tone", "ride_cable_clink", "cable_click", "steam_whistle_rise", "reactor_vent_sine_plume",
 	"lounge_flip", "bay_bell_ring", "spare_frame", "hour_bell", "hour_bell_tap", "hour_bell_cracked", "marble_tick_ladder", "lap_start_tick", "lap_done_beeps", "menu_move", "menu_confirm", "menu_back",
-	"overflow_cash_1", "overflow_cash_2", "overflow_cash_3", "overflow_cash_4",
+	"overflow_cash_1", "overflow_cash_2", "overflow_cash_3", "overflow_cash_4", "throw_beat",
 	"ultimate_ready", "found_twinkle", "beacon_open_chime", "callout_warden_chime",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
 	"fleet_anvil_brass_drop", "steam_whistle_percussion_drop", "ancient_family_drop", "companion_chirp_escape",
@@ -200,6 +200,7 @@ const TRIM_DB := {
 	"verb_fail_select": -18.0, "verb_fail_ultimate": -18.0, "verb_fail_active": -18.0,
 	"verb_fail_roll": -18.0,
 	"active_scrap_rocket": -8.0,
+	"throw_plain": -8.0, "throw_beat": -1.5,
 	"overflow_cash_1": -10.0, "overflow_cash_2": -9.0, "overflow_cash_3": -8.0, "overflow_cash_4": -7.0,
 	"active_cutting_torch": -10.0, "active_cutting_torch_heat": -14.0,
 	"active_silo_battery": -6.0,
@@ -1704,6 +1705,11 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _ultimate_ready()
 		"overflow_cash_1", "overflow_cash_2", "overflow_cash_3", "overflow_cash_4":
 			return _overflow_cash(id.trim_prefix("overflow_cash_").to_int())
+		"throw_plain":
+			# Tin that lets go, and the air it leaves in.
+			return _mix([[_fm(0.09, 410.0, 2.76, 1.8, 34.0), 0, 0.7], [_noise(0.16, 700.0, 2200.0, 16.0, 0.02), 0, 0.8]])
+		"throw_beat":
+			return _throw_beat()
 		"found_twinkle":
 			return _found_twinkle()
 		"gauge_dry_click":
@@ -3593,6 +3599,14 @@ static func _ultimate_ready() -> PackedFloat32Array:
 	parts.append([_cut(_n("bell", 93), 0.6, 2400), Synth.seconds(0.24), 0.36])
 	parts.append([_fm_sweep(0.24, 300.0, 1400.0, 0.5, 6.0), 0, 0.28])
 	return _mix(parts)
+
+
+# Thrown on the beat: a crack, the weight that leaves, and three notes of the home chord that go up after it.
+static func _throw_beat() -> PackedFloat32Array:
+	return _mix([[_noise(0.025, 5200.0, 2600.0, 80.0, 0.001), 0, 0.8], [_tone(0.3, 165.0, 46.0, "sine", 10.0), 0, 1.0],
+		[_fm(0.2, 410.0, 2.76, 2.6, 18.0), 0, 0.5], [_noise(0.36, 900.0, 4600.0, 8.0, 0.03), Synth.seconds(0.02), 0.6],
+		[_cut(_n("keys", 62), 0.32, 1800), Synth.seconds(0.01), 0.4], [_cut(_n("keys", 69), 0.32, 1800), Synth.seconds(0.05), 0.45],
+		[_cut(_n("keys", 74), 0.34, 2000), Synth.seconds(0.09), 0.5]])
 
 
 # The saved-up pieces go off with the blast: one rung of metal for each, climbing the home chord, over a thump that grows.
