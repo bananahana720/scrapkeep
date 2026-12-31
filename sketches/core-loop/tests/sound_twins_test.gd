@@ -491,6 +491,7 @@ func _initialize() -> void:
 	for row in Twins.OPEN:
 		twin_of[row["fact"]] = "OPEN [%s] at %s" % [row.get("severity", "warning"), row["plays"]]
 	for id: String in ["WORLD_ROWS:lightning_mark", "music:riser_needle_clatter"]:
+		@warning_ignore("return_value_discarded")
 		_t.eq("%s is seen on the needles" % id, twin_of.get(id), "strike_field.gd:_needles")
 	for id in w1:
 		print("  W1 %s | cue %s | site %s | %s" % [id, facts[id], w1[id], twin_of.get(id, "relay or not act-on")])

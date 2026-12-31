@@ -188,10 +188,12 @@ func _hardware(hz: int) -> void:
 	natural.handle("telegraph", row, {})
 	await physics_frame
 	await physics_frame
+	@warning_ignore("return_value_discarded")
 	t.check("the park's announcement lights the lamps %d" % hz, lamp.material_override != dark)
 	natural.handle("land", row, {})
 	await physics_frame
 	await physics_frame
+	@warning_ignore("return_value_discarded")
 	t.check("the storm's start stops the blinking %d" % hz, lamp.material_override == dark)
 	natural.field = null
 	natural.free()
