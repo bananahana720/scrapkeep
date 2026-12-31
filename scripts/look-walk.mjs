@@ -83,7 +83,7 @@ async function main(argv) {
   child = launch(out, { size, engine, game });
   if (child.spawnargs.includes("opengl3"))
     console.warn(
-      "OpenGL picture: good for shapes and places, not for light, soft edges or contact shadows.",
+      "OpenGL picture: good for shapes and places, not for brightness, colour, soft edges or contact shadows.",
     );
   const [code] = await once(child, "exit");
   const log = readFileSync(path.join(out, "play.log"), "utf8");

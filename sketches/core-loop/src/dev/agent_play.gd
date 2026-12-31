@@ -11,7 +11,7 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const SOFT_SCALE := 0.5
 const SOFT_EVERY := 6
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
-const OPENGL_NOTE := "OpenGL picture: good for shapes and places, not for light, soft edges, contact shadows or a missing ground mark"
+const OPENGL_NOTE := "OpenGL picture: good for shapes and places, not for brightness, colour, soft edges, contact shadows or a missing ground mark"
 const BUTTONS := {"LMB": MOUSE_BUTTON_LEFT, "RMB": MOUSE_BUTTON_RIGHT, "MMB": MOUSE_BUTTON_MIDDLE}
 
 var inbox: String
@@ -70,12 +70,14 @@ func _process(_delta: float) -> void:
 	RenderingServer.render_loop_enabled = _worth_drawing()
 
 
-# The last picture of an act is always a new one. Nobody looks before a yard has begun or while a park is built behind
-# its cover. The cover lifts only after it has seen some pictures.
+# The last picture of an act is always a new one. Nobody looks before a yard has begun, before
+# --stage has reached its park or while a park is built behind its cover. The cover lifts only after it has seen some pictures.
 func _worth_drawing() -> bool:
 	if _waiting():
 		return false
 	var cover: LaunchTake = get_parent().get("launch_take")
+	if _begin_stage > 0:
+		return cover != null and cover.covering()
 	if _sharp or _left <= 1 or (cover != null and cover.covering()):
 		return true
 	return Engine.get_process_frames() % SOFT_EVERY == 0 and (cover == null or not cover.busy())
@@ -239,7 +241,9 @@ func _receive() -> bool:
 		if is_instance_valid(stone):
 			response["state"] += ", great ball %s %.0f m/s%s" % [stone.centre().round(), stone.now.speed, " waits" if stone.waiting() else ""]
 		response["play"] = _read()
-	if _park_by_opengl():
+	if _begin_stage > 0:
+		response["note"] = "Not in park %d yet: use wait 4 again." % _begin_stage
+	elif _park_by_opengl():
 		response["note"] = OPENGL_NOTE
 	_heard.clear()
 	SafeStore.write_atomic(_reply, JSON.stringify(response))

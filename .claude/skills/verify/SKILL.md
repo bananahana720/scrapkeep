@@ -21,7 +21,7 @@ Write down in one sentence what a player should now see, hear or be able to do, 
 
 ## 3. Play it
 
-The game runs offscreen and time stands still between your commands. The same commands work with and without a graphics card; without one they are slower (table below), so give the Bash call time. A drawn park takes about 5 GB of memory there: run one drawn game at a time and nothing big beside it, or the machine kills it.
+The game runs offscreen and time stands still between your commands. The same commands work with and without a graphics card; without one they are slower (table below), so give the Bash call time. A drawn park takes 5 to 7 GB of memory there: run one drawn game at a time and nothing big beside it, or the machine kills it.
 
 ```
 node scripts/agent-play.mjs start --session look1 --size 960x540
@@ -65,9 +65,9 @@ Say what you played, which pictures you opened and what they show, and what you 
 |---|---|---|
 | Shapes, places, attacks, screens, wording | yes | yes |
 | Danger marks on the ground | yes, on `--yard`. In a crowded park some can be missing, so a missing mark there proves nothing | yes |
-| Glow, fine shading, soft edges, dust, water, colour of light | **no**: drawn by the OpenGL renderer at half sharpness, some effects are missing | yes |
+| Brightness and colour, glow, fine shading, soft edges, dust, water | **no**: light ground burns out to white there; drawn by the OpenGL renderer at half sharpness, some effects are missing | yes |
 | Movement of particles | **no**: they only move when a picture is drawn | yes |
-| How long it takes | flat ground: 1 minute to start; park: 2 to 3 minutes until the ball rolls; then about 20 seconds for each second of play | seconds |
+| How long it takes | flat ground: 1 minute to start; park: 2 to 3 minutes until the ball rolls, 4 to 7 with `--stage` because park 1 loads first; then about 20 seconds for each second of play | seconds |
 | How fast the game runs, stutter | **no**, never give frame times | yes, with nothing else on the card: `npm run sketch:frametime` |
 | Sound | the sound file can be measured, nobody has heard it | the same; never play it through the speakers |
 | How it feels in the hand | no | no: a person has to say |
