@@ -667,6 +667,8 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 			rhythm.advance(delta, true, 0.0, true)
 		return due
 	if near_a_crew():
+		if rhythm != null:
+			rhythm.advance(delta, true, 0.0, true)
 		_hold_one(delta)
 		return due
 	if not _held_request.is_empty():
