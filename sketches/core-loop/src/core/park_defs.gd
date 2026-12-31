@@ -9,9 +9,11 @@ const SYNERGIES := AlphaDefs.SYNERGIES
 const PARTS := AlphaDefs.PARTS
 const BURDEN_PARTS := AlphaDefs.BURDEN_PARTS
 const EARNED_PARTS := ["spare_frame"]
-# The parts that came after the first list. `patch_tether` stays out: all it does is add to the damage.
+# The parts that came after the first list.
 const LATER_PARTS := ["boomerang_spool", "orbital_flywheel", "prism_splitter", "debt_collector", "slag_furnace",
 	"basalt_ram", "storm_capacitor"]
+# Finished parts that stay out of the parks on purpose. `patch_tether`: all it does is add to the damage.
+const LEFT_OUT := ["patch_tether"]
 # What rock a park is cut from, a row of cliff_shape.gd ROCKS. The rest are sandstone. Bake its walls anew after a change.
 const ROCK_OF := {"park_pit": "bench", "park_sinkhole": "basalt", "park_islands": "granite", "park_crown": "granite"}
 const PACKS := AlphaDefs.PACKS
