@@ -37,14 +37,10 @@
     "last_punt_hits"
   ],
   "src/combat/orbital_satellites.gd": [
-    "active_w50_cross_synergies",
-    "last_proc"
+    "active_w50_cross_synergies"
   ],
   "src/combat/pit_jaw.gd": [
     "last_cannon_launch"
-  ],
-  "src/combat/redline.gd": [
-    "has_hot_vent"
   ],
   "src/combat/rogue.gd": [
     "last_carve_at"
@@ -76,9 +72,6 @@
     "WAKING_INTRO_CARD",
     "waking_intro_line"
   ],
-  "src/core/run_state.gd": [
-    "has_override"
-  ],
   "src/core/secrets.gd": [
     "stage_world_count"
   ],
@@ -90,11 +83,7 @@
     "set_ground"
   ],
   "src/experimental/resources/director/adversity_director_config.gd": [
-    "profile_id",
     "setpiece_spike_credits"
-  ],
-  "src/experimental/resources/director/encounter_catalog_config.gd": [
-    "catalog_id"
   ],
   "src/movement/ball_glow.gd": [
     "softness"
@@ -115,36 +104,8 @@
     "set_hooked"
   ],
   "src/presentation/craft/enemy_boss_craft.gd": [
-    "dig_conduit_material",
     "dig_skylight_collar_material",
     "waking_enamel_material"
-  ],
-  "src/presentation/dig_scenery.gd": [
-    "_build_command_cables"
-  ],
-  "src/presentation/ending_stage.gd": [
-    "EVENING_STONE",
-    "MIND_ENAMEL",
-    "SUPPER_SEAT",
-    "_build_camp_ground",
-    "_build_cook_fire",
-    "_build_dig_ground",
-    "_build_drill_floor",
-    "_build_evening_dam",
-    "_build_flood_marks",
-    "_build_head_drum",
-    "_build_island_root",
-    "_build_lamp_rack",
-    "_build_lantern_string",
-    "_build_resting_hand",
-    "_build_sails",
-    "_build_spillway_ground",
-    "_build_supper_guests",
-    "_build_table",
-    "_build_west_cable",
-    "_build_wheel_rail",
-    "_empty_place",
-    "_mind_at_table"
   ],
   "src/presentation/mind_surfaces.gd": [
     "set_lamp_dead"
@@ -181,9 +142,6 @@
   ],
   "src/world/park/park_graph.gd": [
     "zone_named"
-  ],
-  "src/world/ride_rail.gd": [
-    "rail_id"
   ],
   "src/world/scatter.gd": [
     "row_vertices"

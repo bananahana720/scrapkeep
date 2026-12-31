@@ -71,6 +71,8 @@ import { lintL67 } from "./signal-lifetime-check.mjs";
 import { collectProdDeadState, collectTestRefs, lintL69 } from "./dead-code-check.mjs";
 import {
   UNUSED_LIST,
+  addedByHand,
+  listBefore,
   readUnusedList,
   shrunkList,
   unusedFindings,
@@ -4083,7 +4085,11 @@ async function main() {
   const listed = options.syncBaseline
     ? shrunkList(raw.unused ?? [], readUnusedList(root))
     : readUnusedList(root);
-  for (const { rule, rel, line, message } of raw.unused ? unusedFindings(raw.unused, listed) : [])
+  const trunkList = raw.unused && listBefore(root);
+  const unused = raw.unused
+    ? [...unusedFindings(raw.unused, listed), ...(trunkList ? addedByHand(listed, trunkList) : [])]
+    : [];
+  for (const { rule, rel, line, message } of unused)
     raw.push(
       finding(rule, `sketches/${options.sketch}/${rel}`, line, message, { unconditional: true }),
     );

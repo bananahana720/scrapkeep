@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findUnused, shrunkList, unusedFindings } from "./unused-names.mjs";
+import { addedByHand, findUnused, shrunkList, unusedFindings } from "./unused-names.mjs";
 
 const found = (src, elsewhere = {}) =>
   findUnused({
@@ -79,4 +79,52 @@ test("a new name is red, a listed one is not, and the list only shrinks", () => 
   );
   assert.deepEqual(shrunkList([...now, fresh], listed), listed);
   assert.deepEqual(shrunkList([fresh], listed), {});
+});
+
+test("a name put together from a piece and a data row is used", () => {
+  const src = {
+    "src/a.gd":
+      "func _build_shrine() -> void:\n\tpass\nfunc wash_row() -> void:\n\tpass\nfunc _built() -> void:\n\tpass\n",
+  };
+  assert.deepEqual(names(src), ["_build_shrine", "wash_row", "_built"]);
+  const calls = [
+    '\tCallable(self, "_build_" + String(b)).bind(1)\n\tcall(kind + "_row")\n',
+    '\tcall("_build_%s" % b)\n\tcall(kind + "_row")\n',
+  ];
+  for (const text of calls) {
+    assert.deepEqual(names({ ...src, "src/b.gd": text }), ["_built"], text);
+    assert.deepEqual(names(src, { "tests/b_test.gd": text }), ["_built"], text);
+  }
+});
+
+test("a write that does something else is no lead", () => {
+  for (const text of [
+    "var vol := 1.0: set = _set_vol\nfunc _ready() -> void:\n\tvol = 3.0\nfunc _set_vol(v: float) -> void:\n\tprint(v)\n",
+    "@onready var box: ItemList = $Box\nfunc _ready() -> void:\n\tbox.clear()\n",
+    "var out: Array = Registry.rows\nfunc _ready() -> void:\n\tout.append(1)\n",
+    "var out: Array = []\nfunc _ready() -> void:\n\tout = Registry.rows\n\tout.append(1)\n",
+  ])
+    assert.deepEqual(names({ "src/a.gd": text }), [], text);
+  const buys =
+    "var last := {}\nfunc buy() -> void:\n\tlast = pay()\nfunc _ready() -> void:\n\tbuy()\nfunc pay() -> void:\n\tprint(1)\n";
+  assert.deepEqual(names({ "src/a.gd": buys }), ["last"]);
+  const limits = buys
+    .replace("pay()\nfunc _r", "clampf(1.0, 0.0, 2.0)\nfunc _r")
+    .replace("func pay() -> void:\n\tprint(1)\n", "");
+  assert.deepEqual(names({ "src/a.gd": limits }).sort(), ["buy", "last"]);
+});
+
+test("a reason may run over two lines or stand above an annotation", () => {
+  const src = {
+    "src/a.gd":
+      "# quirk: unused: holds the\n# picture in memory\nvar held := 1\n# quirk: unused: read by the editor\n@export\nvar shown := 1\nvar bare := 1\n",
+  };
+  assert.deepEqual(names(src), ["bare"]);
+});
+
+test("a name the trunk's list does not hold is red; one that moved with its file is not", () => {
+  const before = { "src/a.gd": ["old", "gone"] };
+  assert.deepEqual(addedByHand({ "src/b.gd": ["old"] }, before), []);
+  const [red] = addedByHand({ "src/a.gd": ["old", "sneaked"] }, before);
+  assert.deepEqual([red.rule, red.message.split(" ")[0]], ["L74", "sneaked"]);
 });

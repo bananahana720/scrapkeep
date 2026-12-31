@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { VIRTUALS } from "./dead-code-check.mjs";
+import { gitOptional } from "./lib/git.mjs";
 import { walkFiles } from "./lib/fs-walk.mjs";
 
 export const UNUSED_LIST = "scripts/unused-names.json";
@@ -17,7 +18,20 @@ const DECLARED =
   /^(?:@\w+(?:\([^)\n]*\))?\s+)*(?:static\s+)?(func|var|const|signal|enum)\s+([A-Za-z_]\w*)/gm;
 const BLOCK_END = /\n(?=[^\n\t )\]}#])/g;
 const BEFORE_WRITE = /^[ \t]*(?:\w+\.)?$/;
-const AFTER_WRITE = /[ \t]*(?:(?:[-+*/%]|\*\*)?=(?!=)|\.(?:clear|append|push_back|resize)\()/y;
+const AFTER_WRITE = /[ \t]*(?:(?:[-+*/%]|\*\*)?=(?!=)|\.(?:clear|append|push_back|resize)(?=\())/y;
+// quirk: a list or node taken from elsewhere is changed for somebody else, so only a list born here is just written.
+const OWN_LIST =
+  /(?::\s*(?:Array|Dictionary|Packed\w+Array)(?:\[[^\n]*\])?|=\s*(?:\[\]|\{\}|\w+\(\)))\s*(?:#.*)?$/;
+const HAS_SETTER = /:\s*(?:set|get)\b/;
+const PURE =
+  /\b(?:clamp|clampf|clampi|min|minf|mini|max|maxf|maxi|abs|absf|lerp|lerpf|move_toward|floor|ceil|round|float|int|bool|String|Vector[23]i?|Color)\(/g;
+const CALLS = /\w\s*\(/;
+const ASKED = String.raw`(?:\bCallable\([^,()\n]+, |\b(?:call|callv|call_deferred|get|set|set_deferred|has_method|has_signal|emit_signal)\()`;
+const NAME_PARTS = [
+  { mark: '_" + ', part: new RegExp(`${ASKED}&?["'](\\w+_)["'] \\+`, "g"), start: true },
+  { mark: "_%s", part: new RegExp(`${ASKED}&?["'](\\w+_)%s`, "g"), start: true },
+  { mark: '+ "_', part: new RegExp(`${ASKED}[\\w.()]+ \\+ ["'](_\\w+)["']`, "g"), start: false },
+];
 const KEPT = /#\s*quirk: unused: \S/;
 const ENGINE_CALLS = new Set([
   ...VIRTUALS,
@@ -43,10 +57,23 @@ function hashOf(name) {
   return hash;
 }
 
-function isWrite(text, start, end) {
+function writeAt(text, start, end) {
+  if (!" \t=+-*/%.".includes(text[end])) return null;
   AFTER_WRITE.lastIndex = end;
-  if (!AFTER_WRITE.test(text)) return false;
-  return BEFORE_WRITE.test(text.slice(text.lastIndexOf("\n", start) + 1, start));
+  const after = AFTER_WRITE.exec(text)?.[0];
+  if (!after || !BEFORE_WRITE.test(text.slice(text.lastIndexOf("\n", start) + 1, start)))
+    return null;
+  return after.includes("=") ? "sets" : "changes";
+}
+
+function* builtNames(text) {
+  for (const { mark, part, start } of NAME_PARTS) {
+    for (let at = text.indexOf(mark); at >= 0; at = text.indexOf(mark, at + 1)) {
+      const end = text.indexOf("\n", at);
+      const line = text.slice(text.lastIndexOf("\n", at) + 1, end < 0 ? text.length : end);
+      for (const match of line.matchAll(part)) yield { text: match[1], start };
+    }
+  }
 }
 
 class Uses {
@@ -63,7 +90,8 @@ class Uses {
       this.slots[slot] = id;
     }
     this.all = new Int32Array(this.ids.size);
-    this.writes = new Int32Array(this.ids.size);
+    this.sets = new Int32Array(this.ids.size);
+    this.changes = new Int32Array(this.ids.size);
   }
 
   idOf(hash, text, start, end) {
@@ -91,7 +119,8 @@ class Uses {
         const id = this.idOf(hash, text, start, i);
         if (id < 0) continue;
         this.all[id] += step;
-        if (isWrite(text, start, i)) this.writes[id] += step;
+        const write = writeAt(text, start, i);
+        if (write) this[write][id] += step;
         seen?.(id, start);
         continue;
       }
@@ -118,15 +147,14 @@ class Uses {
 
   addUsesOf(others) {
     for (const [name, id] of others.ids) {
-      this.all[this.ids.get(name)] += others.all[id];
-      this.writes[this.ids.get(name)] += others.writes[id];
+      for (const kind of ["all", "sets", "changes"])
+        this[kind][this.ids.get(name)] += others[kind][id];
     }
   }
 
   copy() {
     const copy = Object.assign(Object.create(Uses.prototype), this);
-    copy.all = this.all.slice();
-    copy.writes = this.writes.slice();
+    for (const kind of ["all", "sets", "changes"]) copy[kind] = this[kind].slice();
     return copy;
   }
 }
@@ -134,6 +162,7 @@ class Uses {
 function blocksOf(file) {
   const { text } = file;
   const blocks = [];
+  file.hasReason = text.includes("quirk: unused:");
   for (const match of text.matchAll(DECLARED)) {
     BLOCK_END.lastIndex = match.index + match[0].length;
     const end = BLOCK_END.exec(text)?.index ?? text.length;
@@ -142,12 +171,14 @@ function blocksOf(file) {
   return blocks;
 }
 
-function saysWhyItStays({ file: { text }, start }) {
-  const above = text.lastIndexOf("\n", start - 2) + 1;
+function saysWhyItStays({ file, start }) {
+  const { text } = file;
+  if (!file.hasReason) return false;
   const lineEnd = text.indexOf("\n", start);
-  const near = text.slice(above, lineEnd < 0 ? text.length : lineEnd);
-  if (!KEPT.test(near)) return false;
-  return near[0] === "#" || KEPT.test(near.slice(start - above));
+  if (KEPT.test(text.slice(start, lineEnd < 0 ? text.length : lineEnd))) return true;
+  const above = text.slice(0, start).split("\n").slice(0, -1);
+  while (/^[#@]/.test(above.at(-1) ?? "")) if (KEPT.test(above.pop())) return true;
+  return false;
 }
 
 function writtenIn({ file, start, end }) {
@@ -155,18 +186,27 @@ function writtenIn({ file, start, end }) {
   for (const line of file.text.slice(start, end).split("\n").slice(1)) {
     if (!line.trim() || line.trim()[0] === "#") continue;
     const name = /^[ \t]*(?:\w+\.)?([A-Za-z_]\w*)/.exec(line);
-    if (!name || !isWrite(line, name[0].length - name[1].length, name[0].length)) return [];
+    const write = name && writeAt(line, name[0].length - name[1].length, name[0].length);
+    if (!write) return [];
+    const given = line.slice(name[0].length).replace(write === "changes" ? /^\.\w+\(/ : "", "");
+    if (CALLS.test(given.replace(PURE, ""))) return [];
     names.push(name[1]);
   }
   return names;
 }
 
+function isNeverRead({ file, own, start, end }, uses, id) {
+  if (uses.all[id] !== own + uses.sets[id] + uses.changes[id]) return false;
+  const declared = file.text.slice(start, end);
+  if (declared.includes("\n\t") || HAS_SETTER.test(declared)) return false;
+  return uses.changes[id] === 0 || (uses.sets[id] === 0 && OWN_LIST.test(declared.split("\n")[0]));
+}
+
 function whyUnused(block, uses, unread) {
-  const { file, kind, name, own, start, end } = block;
+  const { kind, name, own } = block;
   const id = uses.ids.get(name);
   if (uses.all[id] <= own) return "nothing uses it";
-  if (kind === "var" && uses.all[id] === own + uses.writes[id])
-    if (!file.text.slice(start, end).includes("\n\t")) return "it is written and never read";
+  if (kind === "var" && isNeverRead(block, uses, id)) return "it is written and never read";
   if (kind === "func" && unread.size) {
     block.written ??= writtenIn(block);
     if (block.written.length && block.written.every((written) => unread.has(written)))
@@ -209,11 +249,22 @@ export function findUnused({ srcFiles, otherFiles }) {
       },
     });
   }
-  const open = blocks.filter((block) => !ENGINE_CALLS.has(block.name) && !saysWhyItStays(block));
+  const parts = srcFiles.filter(isGd).flatMap((file) => [...builtNames(file.text)]);
+  const isBuilt = (name, known) =>
+    known.some(({ text, start }) => (start ? name.startsWith(text) : name.endsWith(text)));
+  const open = blocks.filter(
+    (block) =>
+      !ENGINE_CALLS.has(block.name) && !isBuilt(block.name, parts) && !saysWhyItStays(block),
+  );
   // quirk: a use elsewhere only ever takes a lead away, so the other files are read for these names alone.
-  const maybe = [...leads(open, uses.copy()).keys()];
+  let maybe = [...leads(open, uses.copy()).keys()];
   const elsewhere = new Uses(maybe.map((block) => block.name));
-  for (const file of otherFiles) elsewhere.add(file.text, { gd: isGd(file) });
+  const partsElsewhere = [];
+  for (const file of otherFiles) {
+    elsewhere.add(file.text, { gd: isGd(file) });
+    if (isGd(file)) partsElsewhere.push(...builtNames(file.text));
+  }
+  maybe = maybe.filter((block) => !isBuilt(block.name, partsElsewhere));
   uses.addUsesOf(elsewhere);
   return [...leads(maybe, uses)].map(([block, why]) => ({
     rel: block.file.rel,
@@ -221,6 +272,20 @@ export function findUnused({ srcFiles, otherFiles }) {
     line: lineAt(block.file.text, block.start),
     why,
   }));
+}
+
+export function addedByHand(listed, before) {
+  const known = new Set(Object.values(before).flat());
+  return Object.entries(listed).flatMap(([rel, names]) =>
+    names
+      .filter((name) => !known.has(name))
+      .map((name) => ({
+        rule: "L74",
+        rel,
+        line: 1,
+        message: `${name} was put on ${UNUSED_LIST}, which may only shrink: take the name out of the game, or say in the line above it why it stays: # quirk: unused: <reason>`,
+      })),
+  );
 }
 
 export function unusedFindings(found, listed) {
@@ -282,4 +347,12 @@ export function unusedInSketch(root, sketchDir) {
 export function readUnusedList(root) {
   const file = path.join(root, UNUSED_LIST);
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+}
+
+// quirk: GitHub's checkout has no trunk, but its merge commit has the trunk as its first parent.
+export function listBefore(root) {
+  const git = (...args) => gitOptional(args, { cwd: root });
+  const base = git("merge-base", "HEAD", "origin/t3/trunk") ?? git("rev-parse", "HEAD^1");
+  const text = base && git("show", `${base}:${UNUSED_LIST}`);
+  return text ? JSON.parse(text) : null;
 }
