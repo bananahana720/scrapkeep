@@ -87,6 +87,12 @@ func _rules() -> void:
 	run.armor_mode = true
 	run.damage(30.0, "test")
 	told = _t.near("11f doubled, a blow of 30 takes 50 past 10 of armour", run.max_hp - run.hp, 50.0, 0.01) and told
+	for row: Array in [[2.0, 44.0, RunState.GROWN_BLOW_SHARE * 0.5], [1.0, 80.0, 0.4], [2.0, 80.0, 0.4]]:
+		ChallengeDials.set_overrides({"pilot.hurt_mult": row[0]}, true)
+		run.hp = run.max_hp
+		run.mass = 9000.0
+		run.damage(run.max_hp * row[1] / 100.0, "test")
+		told = _t.near("11i at %s a blow of %s %% takes no more than a third past armour, or what it took before" % [row[0], row[1]], (run.max_hp - run.hp) / run.max_hp, row[2], 0.001) and told
 	ChallengeDials.set_overrides({"pilot.hurt_mult": 0.5}, true)
 	run.hp = run.max_hp
 	run.damage(RunState.SCRIPTED_KILL, "test")

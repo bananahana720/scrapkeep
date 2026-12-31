@@ -89,3 +89,9 @@ test("a blow never kills from full health", () => {
   assert.equal(replay(rows, { size: 2 }).dead, false);
   assert.equal(replay(rows, { size: 2 }).lowest[2], 0.01);
 });
+
+test("a cap stops a blow growing past its share, and leaves a blow that was bigger already", () => {
+  const low = (hull, size) =>
+    replay([tick(0, 0, 0), blow(1, hull), end], { size, cap: 0.6 }).lowest[2].toFixed(2);
+  assert.deepEqual([low(20, 2), low(44, 2), low(70, 2)], ["0.60", "0.40", "0.30"]);
+});
