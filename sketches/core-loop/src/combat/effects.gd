@@ -37,7 +37,14 @@ const QUAKE_SEGMENTS := 32
 const PRESS_POP := 0.4
 const STATUS_ARC_CAP := 18
 const STATUS_ARC_LIFE := 0.14
+const PLATE_M := 2.5
+const PLATE_BANDS := [-0.8, 0.0, 0.8]
+const PLATE_HALF_RAD := 0.75
+const PLATE_POINTS := 11
+const PLATE_WIDTH := 0.7
 const BOLT_LIFE := 0.4
+const BALL_RING_POINTS := 25
+const BALL_RING_WIDTH := 0.3
 const BOLT_CAP := 16
 const BOLT_ALPHA := 0.9
 # The thick lines are the ball's own. None is drawn as a surface close to the lens, or wider than this share of the
@@ -62,6 +69,7 @@ var _weight: BlastWeight
 var _chips: ShotChips
 var _arc_rng := RandomNumberGenerator.new()
 var _mesh_accum := 0.0
+var _ball_at := Callable()
 
 
 func _init() -> void:
@@ -192,9 +200,29 @@ func bolt(from: Vector3, to: Vector3, color: Color, width: float) -> void:
 
 # A thick line through these points, seen from every side, that fades.
 func ribbon(points: PackedVector3Array, color: Color, width: float) -> void:
+	_add_ribbon({"points": points, "color": color, "width": width, "life": BOLT_LIFE})
+
+
+# A line whose points are told from the ball's middle. It goes along: left where it began, a sign on a fast ball is
+# out of the picture before anybody has seen it.
+func ball_ribbon(points: PackedVector3Array, color: Color, width: float) -> void:
+	_add_ribbon({"points": points, "color": color, "width": width, "life": BOLT_LIFE, "on_ball": true})
+
+
+# A ring that closes round the ball: something is loaded and waits for the next blow.
+func ball_ring(radius: float, color: Color) -> void:
+	var points := PackedVector3Array()
+	var _sized := points.resize(BALL_RING_POINTS)
+	for i in BALL_RING_POINTS:
+		var angle := TAU * i / (BALL_RING_POINTS - 1)
+		points[i] = Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+	ball_ribbon(points, color, BALL_RING_WIDTH)
+
+
+func _add_ribbon(entry: Dictionary) -> void:
 	if _bolts.size() >= BOLT_CAP:
 		_bolts.pop_front()
-	_bolts.append({"points": points, "color": color, "width": width, "life": BOLT_LIFE})
+	_bolts.append(entry)
 	set_process(true)
 
 
@@ -238,6 +266,20 @@ func _carry_hoops() -> void:
 		entry["middle"] = middle
 
 
+# A curved plate that shuts beside the ball on the side `toward` points to: three bands, one above the other.
+func shut_plate(toward: Vector3, color: Color) -> void:
+	var way := Vector3(toward.x, 0.0, toward.z).normalized()
+	if way == Vector3.ZERO:
+		return
+	for band: float in PLATE_BANDS:
+		var points := PackedVector3Array()
+		var _sized := points.resize(PLATE_POINTS)
+		for i in PLATE_POINTS:
+			var turn := lerpf(-PLATE_HALF_RAD, PLATE_HALF_RAD, float(i) / (PLATE_POINTS - 1))
+			points[i] = way.rotated(Vector3.UP, turn) * PLATE_M + Vector3.UP * band
+		_add_ribbon({"points": points, "color": color, "width": PLATE_WIDTH, "life": BOLT_LIFE, "on_ball": true, "upright": true})
+
+
 # A ram through a machine: a bow wave thrown to both sides and a crest over it.
 func bow_wave(at: Vector3, way: Vector3, reach: float, color: Color, crest: Color) -> void:
 	var side := Vector3(-way.z, 0.0, way.x)
@@ -278,6 +320,7 @@ func strike(stuff: String, at: Vector3, flight: Vector3, normal := Vector3.ZERO,
 
 
 func watch_ball(ball_at: Callable) -> void:
+	_ball_at = ball_at
 	if _weight != null:
 		_weight.ball_at = ball_at
 
@@ -458,9 +501,12 @@ func _draw_bolt(entry: Dictionary) -> void:
 		var frame := lens.get_viewport().get_visible_rect().size
 		var wide := frame.x / frame.y if lens.keep_aspect == Camera3D.KEEP_HEIGHT else 1.0
 		per_metre = tan(deg_to_rad(lens.fov) * 0.5) * wide * LENS_SHARE
+	var base := Vector3.ZERO
+	if entry.has("on_ball") and _ball_at.is_valid():
+		base = _ball_at.call()
 	for i in points.size() - 1:
-		var a := points[i]
-		var b := points[i + 1]
+		var a := base + points[i]
+		var b := base + points[i + 1]
 		if a.is_equal_approx(b):
 			continue
 		var along := (b - a).normalized()
@@ -482,9 +528,11 @@ func _draw_bolt(entry: Dictionary) -> void:
 		if not _thick_open:
 			_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _thick)
 			_thick_open = true
-		for side in [across, along.cross(across)]:
-			var from: Vector3 = side * half_a
-			var to: Vector3 = side * half_b
+		# A plate stands upright. Any other line is two faces crossed, so that it is thick from every side.
+		var faces := [along.cross(across)] if entry.has("upright") else [across, along.cross(across)]
+		for side: Vector3 in faces:
+			var from := side * half_a
+			var to := side * half_b
 			for corner in [a - from, a + from, b + to, a - from, b + to, b - to]:
 				_mesh.surface_set_color(color)
 				_mesh.surface_add_vertex(corner)

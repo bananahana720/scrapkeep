@@ -255,11 +255,19 @@ jobs:
           sparse-checkout: |
             /scripts/model-check.mjs
             /scripts/model-check.baseline.json
+            /scripts/motion-assets.test.mjs
+            /scripts/motion-check.mjs
+            /scripts/motion-known.json
+            /scripts/motion-limits.json
             /scripts/lib/cli.mjs
             /scripts/lib/fs-walk.mjs
+            /scripts/lib/glb-motion.mjs
+            /scripts/lib/motion-against.mjs
+            /scripts/lib/motion-measure.mjs
             /scripts/ci/check-budget.mjs
             /sketches/core-loop/assets/registry.json
             /sketches/core-loop/assets/models/
+            /sketches/core-loop/assets/cosmetics/
             /sketches/core-loop/src/presentation/spillway_scenery.gd
             /sketches/core-loop/src/presentation/dig_scenery.gd
             /sketches/core-loop/src/world/enemy_camp_bodies.gd
@@ -276,12 +284,17 @@ jobs:
           printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
           node scripts/ci/check-budget.mjs --label model-check --budget 120 -- node scripts/model-check.mjs --no-cache
 
+      - name: No model moves worse than scripts/motion-known.json lists (budget 60s)
+        run: node scripts/ci/check-budget.mjs --label motion-assets --budget 60 -- node --test scripts/motion-assets.test.mjs
+
   node-tests:
     name: Node unit tests (${{ matrix.shard }}/4)
     needs: changes
     if: needs.changes.outputs.node == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 7
+    env:
+      MODELS_IN_OTHER_JOB: model-check
     strategy:
       fail-fast: false
       matrix:
