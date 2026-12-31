@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "71102033b4cd262fd2bd83131b1b8a5c6ebbd35cc3aa786af8b16849475318c4",
+  "bake_sha256": "08dd2af2fd0157c367b10635c59cbe3f782d177d76b6cc766b89d02d5825be34",
   "beacon_ok": true,
   "breaches": [
     {
@@ -21,10 +21,10 @@
       "rule": "door_to_door"
     }
   ],
-  "bytes": 936115,
-  "edges": 305680,
+  "bytes": 945495,
+  "edges": 305058,
   "files": {
-    "deposits.bin": "e5f9554d02edcbd0126aec3fe03567233ffefacdd80ab4ff98667e0a2353bfa0"
+    "deposits.bin": "75cbddf4521dcbd71130b0eb0320601e524b6f84d59e8f93a6fa875616ddca05"
   },
   "first_failed": "",
   "flags": {
@@ -32,18 +32,18 @@
     "door_ok": 40071,
     "line": 237,
     "open": 40403,
-    "sight_ok": 5554,
+    "sight_ok": 5489,
     "under": 20
   },
-  "full_visit_m": 1562,
-  "full_visit_ratio": "1.463",
-  "graph_sha256": "7fa6cdd25f6f5868e7ff01b38c720756bab91dd48a73c58359d061e94f15ee79",
+  "full_visit_m": 1566,
+  "full_visit_ratio": "1.467",
+  "graph_sha256": "cfa0945bd2185860e7c6ab6cf08b72aeddf881b2d3ef0b639c6269ef5cca2ed2",
   "line_errors": [],
   "line_path_nodes": 98,
   "longest_est_m": 2458,
   "map": "park_sinkhole",
   "nodes": 40423,
-  "park_sha256": "01469510d6a380462b9d9b00d76abc7693be20b446ed24a36c8180c4fef6aeb6",
+  "park_sha256": "2f67d9a885695d60c4ea90b258799925bba9bad4ff052307adad8f4c603109b3",
   "pockets": [
     {
       "clear_ring": [],
@@ -104,12 +104,12 @@
       "clear_ring": [],
       "d_landmark": 484,
       "d_spawn": 696,
-      "detour_m": 212,
+      "detour_m": 216,
       "door_at": [
         -224,
         -16
       ],
-      "door_m": 212,
+      "door_m": 216,
       "flags": [
         "open",
         "door_ok",
@@ -232,7 +232,7 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1068,
-    "farther_share": "0.174",
+    "farther_share": "0.173",
     "ok": true,
     "run": true
   },
@@ -247,7 +247,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.463
+      "value": 1.467
     }
   ],
   "tool_sha256": "5ca780e3211241522b79e7dc0eba4ca6ecdc0d0a9239d9dabebe0fddd7be1c1d",
@@ -278,14 +278,6 @@
         "viable": false
       },
       {
-        "cost": 810.4,
-        "d_landmark": 362.6,
-        "name": "east_chamber",
-        "on_route": false,
-        "rank": 1,
-        "viable": true
-      },
-      {
         "cost": 686.6,
         "d_landmark": 416.0,
         "name": "skylight_2",
@@ -298,12 +290,20 @@
         "d_landmark": 461.5,
         "name": "west_chamber",
         "on_route": false,
+        "rank": 1,
+        "viable": true
+      },
+      {
+        "cost": 647.0,
+        "d_landmark": 373.9,
+        "name": "west_shoulder",
+        "on_route": false,
         "rank": 2,
         "viable": true
       },
       {
         "cost": 547.6,
-        "d_landmark": 654.8,
+        "d_landmark": 660.8,
         "name": "west_cenote",
         "on_route": false,
         "rank": 3,
@@ -326,8 +326,16 @@
         "viable": true
       },
       {
+        "cost": 418.5,
+        "d_landmark": 538.3,
+        "name": "hill_swell_west",
+        "on_route": false,
+        "rank": 6,
+        "viable": true
+      },
+      {
         "cost": 82.4,
-        "d_landmark": 975.4,
+        "d_landmark": 965.6,
         "name": "west_tube_roof",
         "on_route": false,
         "rank": 0,
@@ -342,11 +350,11 @@
         "viable": false
       }
     ],
-    "count": 134,
+    "count": 142,
     "crossings": {
       "drop": 35,
       "ride": 8,
-      "walk": 277
+      "walk": 291
     },
     "hidden": [
       {
