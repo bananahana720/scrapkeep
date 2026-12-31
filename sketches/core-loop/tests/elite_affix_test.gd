@@ -475,13 +475,10 @@ func _solo(id: String, world: int) -> void:
 				sample["target"] = enemy.target.ball_position()
 				sample["origin"] = enemy.global_position
 				sample["facing"] = enemy.global_basis.z
-				# The machine aims from where it stood when its tick began, at the ball as it is in that tick.
 				# The lane is laid toward the ball's roll SEEK_LEAD_S ahead, scaled by the stage's crew lead: world 1
 				# crews lead at half since wave 37 (ChallengeDials.LEAD_W1, ruling cu); a lead of 0 aims at the ball.
-				@warning_ignore("unsafe_method_access")
 				var lead := PackPressure.lead_now(enemy.spec.get("pressure", {}), enemy.target)
-				@warning_ignore("unsafe_method_access")
-				var aim: Vector3 = (PackPressure.predict(enemy.target, Brute.SEEK_LEAD_S * lead) if lead > 0.0 else enemy.target.ball_position()) - sample.stood
+				var aim: Vector3 = (PackPressure.predict(enemy.target, Brute.SEEK_LEAD_S * lead) if lead > 0.0 else enemy.target.ball_position()) - sample.was
 				aim.y = 0.0
 				sample["aim"] = aim.normalized())
 		var damage := []
@@ -491,7 +488,8 @@ func _solo(id: String, world: int) -> void:
 		var descriptor := {}
 		var onset := false
 		for frame in 360:
-			sample["stood"] = enemy.global_position
+			# It aims before it takes its last step.
+			sample["was"] = enemy.global_position
 			await physics_frame
 			if start < 0 and enemy.phase == enemy.Phase.WARN:
 				start = Engine.get_physics_frames()

@@ -18,6 +18,7 @@ const TerrainFaces := preload("res://src/combat/terrain_faces.gd")
 const FaceSearch := preload("res://src/combat/face_search.gd")
 const Winch := preload("res://src/combat/island_winch.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
+const CutWork := preload("res://src/combat/cut_work.gd")
 const CutterBlade := preload("res://src/combat/cutter_blade.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const ChainState := preload("res://src/combat/chain.gd")
@@ -702,6 +703,7 @@ func beam_width(id: String) -> float:
 
 
 func _beam_aim(from: Vector3, aim: Vector3, reach: float) -> Vector3:
+	@warning_ignore("unsafe_method_access")
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var resolved := Hitscan.aim(space, ctx.aim_origin(), aim, from, reach)
 	var toward: Vector3 = resolved["point"] - from
@@ -710,6 +712,7 @@ func _beam_aim(from: Vector3, aim: Vector3, reach: float) -> Vector3:
 
 func _commit_beam(from: Vector3, dir: Vector3, length: float, width: float) -> Dictionary:
 	var endpoint := from + dir * length
+	@warning_ignore("unsafe_method_access")
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var cover := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, endpoint, Hitscan.WORLD))
 	if not cover.is_empty():
@@ -946,8 +949,12 @@ func _peak_aim() -> Vector3:
 
 
 const CUT_TICKS := LATE_TICKS
+const CUT_LATEST := 27
 var cut_ticks := CUT_TICKS
-var _cuts_due: Array = []
+# False: also a headless game goes on while a cut is worked out.
+var cuts_wait := true
+var cuts_due: Array = []
+var _cuts_dropped: Array = []
 
 
 func full_cut(at: Vector3, dir: Vector3, heft: float) -> int:
@@ -958,45 +965,84 @@ func full_cut(at: Vector3, dir: Vector3, heft: float) -> int:
 		var cells := _commit_terrain(at, sector["cells"], shadows, sector["hull"])
 		return _land_cut(_sector_shape(sector, cells, shadows), at, heft)
 	var found := _terrain_near(at, sector["cells"])
-	var out := {}
-	var job := {"due": Engine.get_physics_frames() + cut_ticks, "sector": sector, "at": at, "heft": heft, "out": out,
-		"record": combat.ultimate.current_record() if combat.ultimate != null else {}}
-	job["task"] = WorkerThreadPool.add_task(_carve_off.bind(at, sector["cells"], sector["hull"], found, out), true, "rivet full cut")
-	_cuts_due.append(job)
+	cuts_due.append({"due": Engine.get_physics_frames() + cut_ticks, "sector": sector, "at": at, "heft": heft,
+		"work": CutWork.new(at, sector["cells"], sector["hull"], found),
+		"record": combat.ultimate.current_record() if combat.ultimate != null else {}})
 	return 0
 
 
-static func _carve_off(origin: Vector3, cells: Array, hull: Array, found: Dictionary, out: Dictionary) -> void:
-	var shadows: Array = []
-	out["cells"] = SectorCarver.new().carve(origin, cells, shadows, hull, found)
-	out["shadows"] = shadows
-
-
 func _land_cut(shape: Dictionary, at: Vector3, heft: float) -> int:
-	var hits := 0
-	for enemy in select(shape):
-		_beam_hit(enemy, Weapons.FULL_CUT_DAMAGE * heft, at)
-		hits += 1
-	_sweep_blade("rivet_scar", shape)
-	_scar_left = Weapons.FULL_CUT_SCAR
+	var hits := _cut_through(select(shape), at, heft)
+	_leave_scar(shape)
 	return hits
 
 
-func _step_cuts(now := Engine.get_physics_frames()) -> void:
-	while not _cuts_due.is_empty() and now >= int(_cuts_due[0]["due"]):
-		var job: Dictionary = _cuts_due.pop_front()
-		WorkerThreadPool.wait_for_task_completion(job["task"])
-		var out: Dictionary = job["out"]
-		var hits := _land_cut(_sector_shape(job["sector"], out["cells"], out["shadows"]), job["at"], job["heft"])
-		var record: Dictionary = job["record"]
-		if not record.is_empty():
-			record["volley_hits"] = int(record.get("volley_hits", 0)) + hits
+func _cut_through(enemies: Array, at: Vector3, heft: float) -> int:
+	for enemy: Node3D in enemies:
+		_beam_hit(enemy, Weapons.FULL_CUT_DAMAGE * heft, at)
+	return enemies.size()
 
 
-func _drop_cuts() -> void:
-	for job in _cuts_due:
-		WorkerThreadPool.wait_for_task_completion(job["task"])
-	_cuts_due = []
+func _leave_scar(shape: Dictionary) -> void:
+	_sweep_blade("rivet_scar", shape)
+	_scar_left = Weapons.FULL_CUT_SCAR
+
+
+# A game that counts ticks waits for the workers, so the cut lands on the same tick every time. A player's game
+# does not stand still for them. There a cut that takes longer lands when it is done, or, CUT_LATEST ticks after
+# the blow, on whoever stands in it with nothing between; its scar follows.
+func step_cuts(now := Engine.get_physics_frames()) -> void:
+	if not _cuts_dropped.is_empty():
+		_cuts_dropped = _cuts_dropped.filter(func(work: CutWork) -> bool: return not work.done(false))
+	for job: Dictionary in cuts_due:
+		var early: CutWork = job["work"]
+		var _handed_out := early.done(false)
+	var wait := cuts_wait and (SimClock.ticks or AppShell.headless())
+	for job: Dictionary in cuts_due.duplicate():
+		# The blow before it can end the park, and every cut with it.
+		if job not in cuts_due:
+			return
+		if now < int(job["due"]):
+			return
+		var work: CutWork = job["work"]
+		if work.done(wait):
+			cuts_due.erase(job)
+			var shape := _sector_shape(job["sector"], work.lit_cells(), work.shadows)
+			if not job.has("landed"):
+				_count_cut(job, _cut_through(select(shape), job["at"], job["heft"]))
+			_leave_scar(shape)
+		elif not job.has("landed") and now >= int(job["due"]) - cut_ticks + CUT_LATEST:
+			job["landed"] = true
+			var sector: Dictionary = job["sector"]
+			var open := select(_sector_shape(sector, sector["cells"], [])).filter(_in_the_open.bind(job["at"]))
+			_count_cut(job, _cut_through(open, job["at"], job["heft"]))
+
+
+func _count_cut(job: Dictionary, hits: int) -> void:
+	var record: Dictionary = job["record"]
+	if not record.is_empty():
+		record["volley_hits"] = int(record.get("volley_hits", 0)) + hits
+
+
+# Its middle or its top can be seen from there past the ground.
+func _in_the_open(enemy: Node3D, from: Vector3) -> bool:
+	var space := enemy.get_world_3d().direct_space_state
+	for up: float in [0.0, 0.8]:
+		@warning_ignore("unsafe_method_access")
+		var to := enemy.global_position + Vector3.UP * up * float(combat.enemy_hull(enemy))
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Hitscan.WORLD)).is_empty():
+			return true
+	return false
+
+
+# Their workers end by themselves; whoever leaves for good waits for them.
+func _drop_cuts(join := false) -> void:
+	for job: Dictionary in cuts_due:
+		var work: CutWork = job["work"]
+		work.stop()
+		_cuts_dropped.append(work)
+	cuts_due = []
+	_cuts_dropped = _cuts_dropped.filter(func(work: CutWork) -> bool: return not work.done(join))
 
 
 func breach_reach() -> float:
@@ -1016,7 +1062,11 @@ func landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
 	if _shade_late(late, landing_work(bool(late["level"]))):
 		result = _breach(id, _late_shape(late), at, heading, reach, pins, damage)
 	else:
-		_late.append(late)
+		var next: int = late["next"]
+		var sector: Dictionary = late["sector"]
+		var cells: Array = sector["cells"]
+		late["work_on"] = CutWork.new(at, cells.slice(next), sector["hull"], {}, late["cuts"])
+		breaches_due.append(late)
 	var ride = combat.ultimate.flight_ride() if combat.ultimate != null else null
 	if ride != null:
 		ride.mode = RideRail.LINE
@@ -1037,11 +1087,17 @@ func landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
 
 
 func _breach(id: String, shape: Dictionary, at: Vector3, heading: Vector3, reach: float, pins: float, damage: float) -> Array:
+	shape["strict_angle"] = true
+	var result := _breach_hits(select(shape), at, heading, reach, pins, damage)
+	_leave_breach(id, shape)
+	return result
+
+
+func _breach_hits(enemies: Array, at: Vector3, heading: Vector3, reach: float, pins: float, damage: float) -> Array:
 	carve_stats["breach_hits"] += 1
 	var hits := 0
 	var dealt := 0.0
-	shape["strict_angle"] = true
-	for enemy in select(shape):
+	for enemy in enemies:
 		if _warden(enemy) or _boss(enemy):
 			dealt += combat.apply_ult_hit(enemy, "slam", damage, at, true)
 		else:
@@ -1051,12 +1107,15 @@ func _breach(id: String, shape: Dictionary, at: Vector3, heading: Vector3, reach
 			combat.apply_kit_hit(enemy, "slam", slam_force(damage), heading, {"knock": Ultimate.LANDING_KNOCK * falloff * pins, "source": "special", "impact": "slam"})
 			dealt += damage
 		hits += 1
+	return [hits, dealt]
+
+
+func _leave_breach(id: String, shape: Dictionary) -> void:
 	if id in BEAM_PIECES:
 		_sweep_blade("rivet_breach", shape)
 	else:
 		_draw_shape("rivet_breach", shape)
 	_scar_left = maxf(_scar_left, Weapons.FULL_CUT_SCAR)
-	return [hits, dealt]
 
 
 const LATE_TICKS := 5
@@ -1082,7 +1141,7 @@ func level_ground(faces: Array, at: Vector3) -> bool:
 	var normal := TerrainFaces.ground_normal(faces, at)
 	return normal.y >= cos(deg_to_rad(LEVEL_GROUND_DEG))
 
-var _late: Array = []
+var breaches_due: Array = []
 
 var carve_stats := {"full_cut": 0, "breach_started": 0, "breach_flat": 0, "breach_slope": 0, "breach_uncut": 0, "shares": 0, "breach_hits": 0}
 
@@ -1098,7 +1157,7 @@ func _carve_late(id: String, at: Vector3, heading: Vector3, reach: float, pins: 
 	var cut_list := SectorCarver.cuts(at, merged, cells, shadows, sector["hull"])
 	var start := Engine.get_physics_frames()
 	var late := {"centre": _commit_beam(at, heading, reach, 0.0), "start": start, "due": start + LATE_TICKS, "sector": sector,
-		"cell_cuts": [], "next": 0, "shaded": -1, "lit": [], "shadows": shadows, "id": id, "at": at, "heading": heading,
+		"cuts": cut_list, "cell_cuts": [], "next": 0, "lit": [], "shadows": shadows, "id": id, "at": at, "heading": heading,
 		"reach": reach, "pins": pins, "damage": damage, "level": level, "record": combat.ultimate.current_record() if combat.ultimate != null else {}}
 	carve_stats["breach_started"] += 1
 	late["shares"] = 0
@@ -1140,24 +1199,63 @@ func _late_shape(late: Dictionary) -> Dictionary:
 	return _sector_shape(late["sector"], late["result"], late["shadows"], late["centre"])
 
 
-func _step_late(now := Engine.get_physics_frames()) -> void:
-	for late in _late:
-		if now > int(late["start"]) and now > int(late["shaded"]) and not late.has("result"):
-			late["shaded"] = now
-			if _shade_late(late):
-				late["carved"] = now
-	while not _late.is_empty() and _late[0].has("result") and now >= int(_late[0]["due"]) and now > int(_late[0].get("carved", -1)):
-		var late: Dictionary = _late.pop_front()
-		var result := _breach(late["id"], _late_shape(late), late["at"], late["heading"], late["reach"], late["pins"], late["damage"])
-		if combat.ultimate != null:
-			combat.ultimate.report_landing(late["record"], late["id"], late["at"], result)
+# What the landing could not carve itself is carved on worker threads. As with a Full Cut, a game that counts ticks
+# waits for them at the due tick, and a player's game lets it land when it is done, at the latest CUT_LATEST ticks after
+# the landing on whoever stands in it with nothing between.
+func step_breaches(now := Engine.get_physics_frames()) -> void:
+	var wait := cuts_wait and (SimClock.ticks or AppShell.headless())
+	for late: Dictionary in breaches_due.duplicate():
+		if late not in breaches_due:
+			return
+		if now < int(late["due"]):
+			return
+		var work: CutWork = late["work_on"]
+		var landed: bool = late.has("landed")
+		if work.done(wait):
+			breaches_due.erase(late)
+			var lit: Array = late["lit"]
+			lit.append_array(work.lit_cells())
+			late["result"] = lit
+			carve_stats["breach_slope"] += 1
+			var shape := _late_shape(late)
+			shape["strict_angle"] = true
+			if not landed:
+				_land_late(late, select(shape))
+			_leave_breach(late["id"], shape)
+		elif not landed and now >= int(late["start"]) + CUT_LATEST:
+			late["landed"] = true
+			var sector: Dictionary = late["sector"]
+			var whole := _sector_shape(sector, sector["cells"], [], late["centre"])
+			whole["strict_angle"] = true
+			_land_late(late, select(whole).filter(_in_the_open.bind(_off_the_ground(late["at"]))))
+
+
+# A flight can land on the ground itself, where the next stone hides everything: from there it is asked at the ball's height.
+func _off_the_ground(at: Vector3) -> Vector3:
+	@warning_ignore("unsafe_method_access")
+	var space: PhysicsDirectSpaceState3D = ctx.player.body().get_world_3d().direct_space_state
+	var from := at + Vector3.UP * MovementTuning.RADIUS
+	var ground: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, at + Vector3.DOWN * MovementTuning.RADIUS, Hitscan.WORLD))
+	if ground.is_empty():
+		return at
+	var floor_at: Vector3 = ground["position"]
+	return at + Vector3.UP * maxf(0.0, floor_at.y + MovementTuning.RADIUS - at.y)
+
+
+func _land_late(late: Dictionary, enemies: Array) -> void:
+	var result := _breach_hits(enemies, late["at"], late["heading"], late["reach"], late["pins"], late["damage"])
+	if combat.ultimate != null:
+		combat.ultimate.report_landing(late["record"], late["id"], late["at"], result)
 
 
 func _drop_late(report := false) -> void:
-	var dropped := _late
-	_late = []
-	if report and combat.ultimate != null:
-		for late in dropped:
+	var dropped := breaches_due
+	breaches_due = []
+	for late: Dictionary in dropped:
+		var work: CutWork = late["work_on"]
+		work.stop()
+		_cuts_dropped.append(work)
+		if report and combat.ultimate != null and not late.has("landed"):
 			combat.ultimate.report_landing(late["record"], late["id"], late["at"], [0, 0.0])
 
 
@@ -1258,8 +1356,8 @@ func step(delta: float) -> void:
 	_step_rail_grind(delta)
 	_step_preview()
 	_step_piece(delta)
-	_step_late()
-	_step_cuts()
+	step_breaches()
+	step_cuts()
 	_step_cards()
 
 
@@ -1270,7 +1368,7 @@ const WARM_REACH := 60.0
 func _exit_tree() -> void:
 	_drop_warm_volume()
 	_drop_late()
-	_drop_cuts()
+	_drop_cuts(true)
 	_stop_watching()
 	terrain.finish()
 	ahead.finish()
@@ -1278,7 +1376,7 @@ func _exit_tree() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		_drop_cuts()
+		_drop_cuts(true)
 
 
 func _drop_warm_volume() -> void:
@@ -1566,9 +1664,9 @@ func _search_new_bodies() -> void:
 		for owner in body.get_shape_owners():
 			var at: Vector3 = (body.global_transform * body.shape_owner_get_transform(owner)).origin
 			for i in body.shape_owner_get_shape_count(owner):
-				var shape := body.shape_owner_get_shape(owner, i) as ConvexPolygonShape3D
-				if shape != null:
-					found.append([from.distance_squared_to(at), shape.points])
+				var corners := ShapeBounds.corners_to_search(body.shape_owner_get_shape(owner, i))
+				if not corners.is_empty():
+					found.append([from.distance_squared_to(at), corners])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	var lists: Array[PackedVector3Array] = []
 	for row: Array in found:
@@ -1607,9 +1705,9 @@ func warm_cycle() -> void:
 		var shape := item[0] as Shape3D
 		if shape is HeightMapShape3D:
 			continue
-		var convex := shape as ConvexPolygonShape3D
-		if convex != null and not SectorCarver.convex_kept(convex.points):
-			near.append(convex.points)
+		var corners := ShapeBounds.corners_to_search(shape)
+		if not corners.is_empty() and not SectorCarver.convex_kept(corners):
+			near.append(corners)
 			continue
 		_terrain_entry(shape, item[1] as Transform3D)
 	ahead.search(near)

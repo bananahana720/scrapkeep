@@ -63,7 +63,7 @@ func _initialize() -> void:
 	# 2026-10-18 (stage/alpha-w17): 238 -> 239, RIVET-CURVE on top of EARNED-COSMETICS' one check;
 	# 239 -> 244 with "Beat later" and "Spread every Breach" (header); 244 -> 255 with the level-ground
 	# Breach (Andrew's 18 Oct ruling, option B).
-	_expected_checks = 255
+	_expected_checks = 254
 	super._initialize()
 
 
@@ -493,9 +493,9 @@ func _level_ground_fixture() -> void:
 	await physics_frame
 	await physics_frame
 	_piece("foundry_cutter", Vector3.FORWARD)
-	var queued: int = _kit._late.size()
+	var queued: int = _kit.breaches_due.size()
 	_kit.landing("foundry_cutter", _player.ball_position(), 1.0, 1.0)
-	_t.check("level ground: landing() on the sheet hits in the call and queues nothing", int(_kit.carve_stats["breach_hits"]) == hits_before + 1 and _kit._late.size() == queued and bool(_kit.last_landing["level"]))
+	_t.check("level ground: landing() on the sheet hits in the call and queues nothing", int(_kit.carve_stats["breach_hits"]) == hits_before + 1 and _kit.breaches_due.size() == queued and bool(_kit.last_landing["level"]))
 	flat.queue_free()
 	# Slope plate, 12 degrees with 15 cm of noise: the plain merge, the old landing budget, the late path.
 	await _fresh()
@@ -511,15 +511,16 @@ func _level_ground_fixture() -> void:
 	await physics_frame
 	_piece("foundry_cutter", Vector3.FORWARD)
 	var now := Engine.get_physics_frames()
-	var waiting: int = _kit._late.size()
+	var waiting: int = _kit.breaches_due.size()
 	_kit.landing("foundry_cutter", _player.ball_position(), 1.0, 1.0)
 	var hit_at := -1
 	for t in range(now + 1, now + 400):
-		_kit._step_late(t)
-		if _kit._late.size() == waiting:
+		@warning_ignore("unsafe_method_access")
+		_kit.step_breaches(t)
+		if _kit.breaches_due.size() == waiting:
 			hit_at = t
 			break
-	_t.check("level ground: the slope landing queues, keeps one share a tick and hits no earlier than LATE_TICKS", _kit._late.size() == waiting and hit_at - now >= _kit.LATE_TICKS and int(_kit.carve_stats["breach_hits"]) == ticks_before + 1 and not bool(_kit.last_landing["level"]) and int(_kit.last_landing["shares"]) > 1, "hit at +%d, %d shares" % [hit_at - now, int(_kit.last_landing["shares"])])
+	_t.check("level ground: the slope landing queues, leaves the rest to workers and hits at LATE_TICKS", _kit.breaches_due.size() == waiting and hit_at - now == _kit.LATE_TICKS and int(_kit.carve_stats["breach_hits"]) == ticks_before + 1 and not bool(_kit.last_landing["level"]) and int(_kit.last_landing["shares"]) == 1, "hit at +%d, %d shares" % [hit_at - now, int(_kit.last_landing["shares"])])
 	slope.queue_free()
 	_t.eq("level ground: lowering late_work lowers the level landing budget too", [_kit.landing_work(true) > _kit.landing_work(false)], [true])
 	await _fresh()
@@ -632,8 +633,8 @@ func _merge_fixture() -> void:
 
 
 # RIVET-CURVE ("Beat later", "Spread every Breach"): the captured bowl landing. A light carve
-# finishes on the landing tick; a heavy one carves a share per tick and hits the tick after,
-# never before LATE_TICKS. Either way the carve is byte for byte the one made at once.
+# finishes on the landing tick; a heavy one leaves the rest to worker threads and hits at
+# LATE_TICKS. Either way the carve is byte for byte the one made at once.
 func _late_landing_fixture(at: Vector3, dir: Vector3) -> void:
 	var reach: float = _kit.breach_reach()
 	var spot: Dictionary = _kit._commit_sector(at, dir, reach, acos(PlayerBall.SKID_CONE), 0.0, Weapons.BREACH_INNER)
@@ -644,45 +645,23 @@ func _late_landing_fixture(at: Vector3, dir: Vector3) -> void:
 	var light_done: bool = _kit._shade_late(light)
 	var work: int = _kit.carver.shade_work
 	_t.check("late landing: a light carve finishes on the landing tick, as the spot carve", light_done and var_to_bytes([light["result"], light["shadows"]]) == var_to_bytes([spot["cells"], spot["shadows"]]))
+	# One that needs more leaves the rest to worker threads and hits LATE_TICKS after the landing, however long it is.
 	_kit.late_work = 1
-	var now := Engine.get_physics_frames()
-	var late: Dictionary = _kit._carve_late("foundry_cutter", at, dir, reach, 1.0, 0.0)
-	var shares := 1
-	if not _kit._shade_late(late):
-		_kit._late.append(late)
 	_kit.blade.release("rivet_breach")
-	var carved_at := -1
+	var now := Engine.get_physics_frames()
+	@warning_ignore("unsafe_method_access")
+	_kit.landing("foundry_cutter", at, 1.0, 1.0)
+	var late: Dictionary = _kit.last_landing
 	var hit_at := -1
-	var twice := true
-	for tick in range(now + 1, now + 1000):
-		var next: int = late["next"]
-		_kit._step_late(tick)
-		# A second step in the same tick takes no second share.
-		var after: int = late["next"]
-		_kit._step_late(tick)
-		twice = twice and int(late["next"]) == after
-		if int(late["next"]) > next:
-			shares += 1
-		if carved_at < 0 and late.has("result"):
-			carved_at = tick
-		if _kit._late.is_empty():
+	for tick in range(now + 1, now + 100):
+		@warning_ignore("unsafe_method_access")
+		_kit.step_breaches(tick)
+		if _kit.breaches_due.is_empty():
 			hit_at = tick
 			break
-	var drawn: Dictionary = _kit.blade.shapes.get("rivet_breach", {})
-	_t.check("late landing: a heavy carve takes one share per tick and hits the tick after its last", twice and shares > _kit.LATE_TICKS and carved_at == now + shares - 1 and hit_at == carved_at + 1 and not drawn.is_empty(), "%d shares, carved at +%d, hit at +%d" % [shares, carved_at - now, hit_at - now])
-	# A carve done in two shares still waits for LATE_TICKS.
-	_kit.late_work = work / 2 + 1
-	var quick: Dictionary = _kit._carve_late("foundry_cutter", at, dir, reach, 1.0, 0.0)
-	_kit._shade_late(quick)
-	_kit._late.append(quick)
-	var quick_hit := -1
-	for tick in range(now + 1, now + 100):
-		_kit._step_late(tick)
-		if _kit._late.is_empty():
-			quick_hit = tick
-			break
 	_kit.late_work = _kit.LATE_WORK
-	_t.check("late landing: a carve done early hits LATE_TICKS after landing", quick.has("result") and quick_hit == int(quick["due"]) and int(quick["due"]) == int(quick["start"]) + _kit.LATE_TICKS, "hit at +%d" % [quick_hit - int(quick["start"])])
+	var drawn: Dictionary = _kit.blade.shapes.get("rivet_breach", {})
+	_t.check("late landing: a heavy carve takes one share here and hits LATE_TICKS after the landing", work > 1 and int(late["shares"]) == 1 and hit_at == now + _kit.LATE_TICKS and not drawn.is_empty(), "%d shares, hit at +%d" % [int(late["shares"]), hit_at - now])
 	_t.check("late landing: the late carve is the spot carve byte for byte", var_to_bytes([drawn.get("cells"), drawn.get("shadows")]) == var_to_bytes([spot["cells"], spot["shadows"]]), "%d vs %d parts" % [(drawn.get("cells", []) as Array).size(), (spot["cells"] as Array).size()])
 
 

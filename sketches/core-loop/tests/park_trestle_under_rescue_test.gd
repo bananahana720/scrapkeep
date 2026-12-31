@@ -7,6 +7,7 @@ extends SceneTree
 # This boots the real flume stage on the park table and lets the real spans fall.
 
 const T := preload("res://tests/support/t.gd")
+const TroughRide := preload("res://src/world/trough_ride.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -16,15 +17,19 @@ const ASIDE_M := 26.0
 const RESCUE_DEPTH := 14.0
 # The ball goes back once the picture is dark (fall_watch.gd).
 const DARK_S := 0.3
-# Long enough for the water to run the whole trough.
-const FALL_S := 48.0
+# Long enough for the water to run past spans that lie ahead of the ball. The water below carries the ball slowly on.
+const FALL_S := 16.0
 const DOWN_BEHIND := 2
+const PASSED_STANDING := 2
 # On the rock this far beside the trough, where a ball has left the canyon.
 const AWAY_M := 160.0
 const AWAY_S := 12.0
 
 var t := T.new("park_trestle_under_rescue_test")
 var game
+# How far behind the ball, along the trough, each span ended when it came down.
+var _behind := {}
+var _ride: TroughRide
 
 
 func _initialize() -> void:
@@ -45,6 +50,7 @@ func _run() -> void:
 	# Quiet from here on. Set before the stage is entered it would also leave out the ride.
 	game.ctx.calm = true
 	var course = game.world.activities.site("surge_run").course
+	_ride = course.model
 	while not course.ready_to_ride():
 		await physics_frame
 	var line = course.trough.line
@@ -59,9 +65,12 @@ func _run() -> void:
 	var fallen: PackedByteArray = course.model.fallen
 	await _rests(line.at(SPOT_M) + line.side(SPOT_M) * ASIDE_M, FALL_S, "beside the spans as they fall")
 	fallen = course.model.fallen
+	var spans: Array[Vector2] = course.trough.spans
 	t.check("while the ball lies in the hollow its ride goes on", site.surge_live)
 	t.eq("the spans behind it are down and none over it or ahead of it", range(fallen.size()).filter(func(i: int) -> bool: return fallen[i] == 1), range(DOWN_BEHIND))
-	t.check("the last of them ended clear behind the ball", course.trough.spans[DOWN_BEHIND - 1].y < SPOT_M, str(course.trough.spans[DOWN_BEHIND - 1]))
+	var _clear := t.check("each of them ended clear behind the ball when it came down", _behind.size() == DOWN_BEHIND and _behind.values().min() >= course.model.SPAN_CLEAR_M, str(_behind))
+	var passed := range(DOWN_BEHIND, spans.size()).filter(func(i: int) -> bool: return course.model.trough_front > spans[i].y + course.model.SPAN_LAG_M).size()
+	var _ran := t.check("though the water has run past others that stand", passed >= PASSED_STANDING, "%d" % passed)
 	var away: Vector3 = line.at(SPOT_M) + line.side(SPOT_M) * AWAY_M
 	away.y = game.ctx.terrain.floor_height(away.x, away.z) + Tuning.RADIUS + 0.2
 	var beside: float = absf(course.trough.ground_line.locate(away).y)
@@ -97,8 +106,15 @@ func _rests(at: Vector3, seconds: float, where: String) -> void:
 	for i in int(seconds * Engine.physics_ticks_per_second):
 		await physics_frame
 		var b: Vector3 = game.player.ball_position()
+		_note_fallen(b)
 		highest = maxf(highest, b.y)
 		jump = maxf(jump, b.distance_to(prev))
 		prev = b
 	t.check("a ball %s stays on the floor" % where, highest < floor_y + 4.0, "highest %.1f, floor %.1f" % [highest, floor_y])
 	t.check("a ball %s is never teleported" % where, jump < 2.0, "largest one-tick move %.1f m" % jump)
+
+
+func _note_fallen(ball: Vector3) -> void:
+	for i in _ride.fallen.size():
+		if _ride.fallen[i] == 1 and not _behind.has(i):
+			_behind[i] = snappedf(_ride.trough.line.locate(ball).x - _ride.trough.spans[i].y, 0.1)

@@ -121,6 +121,7 @@ signal hit_player(amount: float, shove: Vector3)
 signal died(at: Vector3, scrap_value: int)
 signal noticed(cause: String)
 signal attack_phase(facts: Dictionary)
+signal lens_left(share: float)
 
 const LAUNCH_SHOVE := 14.0
 
@@ -224,6 +225,12 @@ var body_reach := 0.0
 var _part_reach := 0.0
 # Too near to the lens to be drawn. It fights and is hit as ever, but no mark may hang on it.
 var gone_at_lens := false
+# How much of it is drawn there, from 1 to 0.
+var left_at_lens := 1.0:
+	set(share):
+		if left_at_lens != share:
+			left_at_lens = share
+			lens_left.emit(share)
 # A ranked body is scaled whole, so its hull, hit shape and far batch agree.
 var body_size := 1.0
 var mark_size := 1.0
@@ -234,6 +241,10 @@ var wall_slams := 0
 var _walled_knock := -1
 
 var _knock := Vector3.ZERO
+var _field_vel := Vector3.ZERO
+var _field_lift := 0.0
+var _field_spin := 0.0
+var _field_left := 0.0
 var _press := Vector3.ZERO
 var _press_until := 0
 var _reel_left := 0.0
@@ -1083,6 +1094,49 @@ func _apply_knock(direction: Vector3, force: float) -> void:
 	_track_knocked()
 
 
+func knocked_speed() -> float:
+	return _knocked_speed()
+
+
+# Redirects an already-knocked body cleanly on kinetic chain rebounds while re-arming wall-slam and bowling counters.
+func redirect_knock(direction: Vector3, speed: float, lift := 0.0) -> void:
+	notice("hit")
+	if _dead or direction.length_squared() < 0.0001:
+		return
+	_flush_soa_clocks()
+	knocks += 1
+	var flat := Vector3(direction.x, 0.0, direction.z)
+	var dir := flat.normalized() if flat.length_squared() > 0.0001 else direction.normalized()
+	_knock = Vector3(dir.x * speed, maxf(_knock.y, maxf(lift, speed * 0.2)), dir.z * speed)
+	_track_knocked()
+	soa_dirty = true
+	if _lod_mode == LodStepMode.BATCHED and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
+		_resume_lod_physics()
+
+
+func is_field_capturable() -> bool:
+	return not _dead and not is_big_body() and not _Roster.is_boss_piece(kind) and weight < 50.0
+
+
+func apply_field_velocity(planar_vel: Vector3, lift_vel := 0.0, spin_rad_s := 0.0, hold_s := 0.12) -> void:
+	if _dead or not planar_vel.is_finite():
+		return
+	_field_vel = Vector3(planar_vel.x, 0.0, planar_vel.z)
+	_field_lift = lift_vel
+	_field_spin = spin_rad_s
+	_field_left = maxf(_field_left, hold_s)
+	soa_dirty = true
+	if _lod_mode == LodStepMode.BATCHED and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
+		_resume_lod_physics()
+
+
+func clear_field_velocity() -> void:
+	_field_vel = Vector3.ZERO
+	_field_lift = 0.0
+	_field_spin = 0.0
+	_field_left = 0.0
+
+
 # A weapon's hit beyond its shove (EventKinds.SHOT_FORCE): quick shots add up until a light machine walks
 # backwards, a heavy one rocks and slows or reels on its feet, and the body turns toward the side it was hit on. None of it counts
 # as knock speed, so it never breaks an attack or bowls a body.
@@ -1747,6 +1801,10 @@ func reset_for_pool() -> void:
 	soa_dirty = true
 	_hitstop_frozen = false
 	_knock = Vector3.ZERO
+	_field_vel = Vector3.ZERO
+	_field_lift = 0.0
+	_field_spin = 0.0
+	_field_left = 0.0
 	_press = Vector3.ZERO
 	_reel_left = 0.0
 	_slow_left = 0.0
@@ -2160,13 +2218,20 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	if _off_ball and not _keeps_charging() and (not _ram_owed or _ball_is_slow()):
 		desired = _way_off_ball() * WALK_OFF
 	var pressed := _step_press(delta)
-	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and pressed == Vector3.ZERO and _reel_left <= 0.0 and _slow_left <= 0.0:
+	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _field_left <= 0.0 and _rally_left <= 0.0 and pressed == Vector3.ZERO and _reel_left <= 0.0 and _slow_left <= 0.0:
 		_move_distant(delta, _short_of_sky(desired + _lod_separation, delta) if accepts_crowd_steering else Vector3.ZERO)
 		return
 	if _knocked_speed() >= RALLY_INTERRUPT_KNOCK:
 		_rally_left = 0.0
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
-	if horizontal.length() < maxf(1.0, pressed.length()):
+	if _field_left > 0.0:
+		_field_left = maxf(0.0, _field_left - delta)
+		horizontal = _field_vel
+		if _field_lift > 0.0:
+			velocity.y = maxf(velocity.y, _field_lift)
+		if absf(_field_spin) > 0.01:
+			rotate_y(_field_spin * delta)
+	elif horizontal.length() < maxf(1.0, pressed.length()):
 		# Sent out of a door it walks on however far the ball is, or the next one comes out into it.
 		if accepts_crowd_steering or lod_tier == LodTier.NEAR or _rally_left > 0.0:
 			horizontal = _forced_stride(_rally_velocity(delta, desired) + _lod_separation, pressed)
@@ -2430,15 +2495,23 @@ func _round_block(way: Vector3, delta: float) -> Vector3:
 
 # It walks as far as the deck or the bridge goes. An attack under way and a knock still carry it over the rim.
 func _short_of_sky(way: Vector3, delta: float) -> Vector3:
-	if _sky_line == -INF or (way.x == 0.0 and way.z == 0.0):
+	if _sky_line == -INF or (way.x == 0.0 and way.z == 0.0) or is_in_group(_AttackBudget.ATTACKING):
 		return way
 	var flat := Vector3(way.x, 0.0, way.z)
 	var reach := radius + maxf(EDGE_KEEP_M, flat.length() * delta)
-	var ahead := global_position + flat.normalized() * reach
-	# A bridge may climb as steeply as a machine can walk, 45 degrees.
-	if terrain.height(ahead.x, ahead.z) >= _sky_line or _bridge_under(ahead, reach) > -INF or is_in_group(_AttackBudget.ATTACKING):
+	var dir := flat.normalized()
+	if _carried_at(dir * reach, reach):
 		return way
-	return Vector3.ZERO
+	# Others beside it or a circle round the ball lead it over the side: then straight at the ball. One that
+	# keeps away from the ball stands.
+	var straight := _flat_to_ball().normalized()
+	return straight * flat.length() if straight.dot(dir) > -0.5 and _carried_at(straight * reach, reach) else Vector3.ZERO
+
+
+# Whether a deck or a bridge lies there. A bridge may climb as steeply as a machine can walk, 45 degrees.
+func _carried_at(off: Vector3, climb: float) -> bool:
+	var at := global_position + off
+	return terrain.height(at.x, at.z) >= _sky_line or _bridge_under(at, climb) > -INF
 
 
 # The height of something solid close under its feet at that place, or up to `climb` over them, or -INF.

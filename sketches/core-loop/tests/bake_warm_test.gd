@@ -9,6 +9,8 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const Accretion := preload("res://src/build/accretion.gd")
+const PartShapes := preload("res://src/build/part_shapes.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
@@ -248,10 +250,9 @@ func _run() -> void:
 	holder.add_child(acc)
 	acc.show_build(4.0, ["load_dividend"], [])
 	var piece := acc.get_node("Part_load_dividend")
-	var hardware := piece.get_node("CraftedHardware") as MeshInstance3D
-	var paint := hardware.get_active_material(0) as BaseMaterial3D
-	t.check("rare procedural hardware keeps its mass tint and diamond foot", paint.vertex_color_use_as_albedo
-		and paint.albedo_color == Accretion.TAG_COLORS.mass and piece.has_node("Foot_diamond"))
+	var shape := piece.get_node(Accretion.SHAPE_NODE) as MeshInstance3D
+	t.check("a rare part wears its own shape in worn paint, on a diamond foot", shape.mesh == PartShapes.own_mesh("load_dividend")
+		and shape.get_active_material(0) == WornPaint.on_ball() and piece.has_node("Foot_diamond"))
 	BakeWarm.reset_for_tests()
 	holder.queue_free()
 	events.queue_free()
