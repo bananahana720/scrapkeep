@@ -149,9 +149,6 @@
   "src/world/terrain.gd": [
     "unregister_field"
   ],
-  "src/world/throw_rig.gd": [
-    "_tipple"
-  ],
   "src/world/trade_pockets.gd": [
     "contract_of",
     "door_words_for_contract"

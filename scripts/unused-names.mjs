@@ -31,11 +31,28 @@ const NAME_PARTS = [
   { mark: '_" + ', part: new RegExp(`${ASKED}&?["'](\\w+_)["'] \\+`, "g"), start: true },
   { mark: "_%s", part: new RegExp(`${ASKED}&?["'](\\w+_)%s`, "g"), start: true },
   { mark: '+ "_', part: new RegExp(`${ASKED}[\\w.()]+ \\+ ["'](_\\w+)["']`, "g"), start: false },
+  { mark: "%s_", part: new RegExp(`${ASKED}&?["']%s(_\\w+)["']`, "g"), start: false },
 ];
+// quirk: a script that asks itself for a name it works out may mean any of its own.
+const LITERAL = String.raw`\s*&?["'][^"'\n%]*["']\s*[,)]`;
+const ASKS_ITSELF = {
+  func: new RegExp(
+    String.raw`^[^#\n]*(?:(?<![\w.]|func )(?:self\.)?call(?:v|_deferred)?\(|\bCallable\(self,)(?!${LITERAL})`,
+    "m",
+  ),
+  var: new RegExp(
+    String.raw`^[^#\n]*(?<![\w.]|func )(?:self\.)?[gs]et(?:_deferred)?\((?!\w+\):|${LITERAL})`,
+    "m",
+  ),
+};
 const KEPT = /#\s*quirk: unused: \S/;
 const ENGINE_CALLS = new Set([
   ...VIRTUALS,
   "_get_configuration_warnings",
+  "_iter_init",
+  "_iter_next",
+  "_iter_get",
+  "_process_custom_fx",
   "_process_modification",
   "_process_modification_with_delta",
 ]);
@@ -81,7 +98,7 @@ class Uses {
     this.ids = new Map();
     this.names = [...new Set(names)];
     this.names.forEach((name, id) => this.ids.set(name, id));
-    this.slots = new Int32Array(1 << 18).fill(-1);
+    this.slots = new Int32Array(4 << Math.ceil(Math.log2(this.ids.size + 1))).fill(-1);
     this.hashes = new Int32Array(this.ids.size);
     for (const [name, id] of this.ids) {
       this.hashes[id] = hashOf(name);
@@ -185,7 +202,7 @@ function writtenIn({ file, start, end }) {
   const names = [];
   for (const line of file.text.slice(start, end).split("\n").slice(1)) {
     if (!line.trim() || line.trim()[0] === "#") continue;
-    const name = /^[ \t]*(?:\w+\.)?([A-Za-z_]\w*)/.exec(line);
+    const name = /^[ \t]*(?:self\.)?([A-Za-z_]\w*)/.exec(line);
     const write = name && writeAt(line, name[0].length - name[1].length, name[0].length);
     if (!write) return [];
     const given = line.slice(name[0].length).replace(write === "changes" ? /^\.\w+\(/ : "", "");
@@ -215,7 +232,7 @@ function whyUnused(block, uses, unread) {
   return null;
 }
 
-function leads(blocks, uses) {
+function leads(blocks, uses, stays = () => false) {
   const found = new Map();
   const unread = new Set();
   let before;
@@ -224,7 +241,7 @@ function leads(blocks, uses) {
     for (const block of blocks) {
       if (found.has(block)) continue;
       const why = whyUnused(block, uses, unread);
-      if (!why) continue;
+      if (!why || (block.stays ??= stays(block))) continue;
       found.set(block, why);
       if (block.kind === "var") unread.add(block.name);
       if (why === "nothing uses it")
@@ -252,12 +269,20 @@ export function findUnused({ srcFiles, otherFiles }) {
   const parts = srcFiles.filter(isGd).flatMap((file) => [...builtNames(file.text)]);
   const isBuilt = (name, known) =>
     known.some(({ text, start }) => (start ? name.startsWith(text) : name.endsWith(text)));
-  const open = blocks.filter(
-    (block) =>
-      !ENGINE_CALLS.has(block.name) && !isBuilt(block.name, parts) && !saysWhyItStays(block),
-  );
+  const asksItself = (file, kind) => {
+    file.asks ??= {
+      func: ASKS_ITSELF.func.test(file.text),
+      var: ASKS_ITSELF.var.test(file.text),
+    };
+    return file.asks[kind];
+  };
+  const stays = (block) =>
+    ENGINE_CALLS.has(block.name) ||
+    isBuilt(block.name, parts) ||
+    saysWhyItStays(block) ||
+    asksItself(block.file, block.kind);
   // quirk: a use elsewhere only ever takes a lead away, so the other files are read for these names alone.
-  let maybe = [...leads(open, uses.copy()).keys()];
+  let maybe = [...leads(blocks, uses.copy(), stays).keys()];
   const elsewhere = new Uses(maybe.map((block) => block.name));
   const partsElsewhere = [];
   for (const file of otherFiles) {
@@ -328,10 +353,8 @@ function* filesIn(directory, prefix, extensions = READ_EXTENSIONS) {
 }
 
 function* readElsewhere(root, sketchDir) {
-  yield {
-    rel: "project.godot",
-    text: readFileSync(path.join(sketchDir, "project.godot"), "latin1"),
-  };
+  for (const rel of ["project.godot", "main.tscn"])
+    yield { rel, text: readFileSync(path.join(sketchDir, rel), "latin1") };
   yield* filesIn(path.join(sketchDir, "assets"), "assets", SCENES);
   for (const folder of READ_ELSEWHERE) yield* filesIn(path.join(sketchDir, folder), folder);
   yield* filesIn(path.join(root, "scripts"), "scripts");

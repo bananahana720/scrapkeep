@@ -128,3 +128,28 @@ test("a name the trunk's list does not hold is red; one that moved with its file
   const [red] = addedByHand({ "src/a.gd": ["old", "sneaked"] }, before);
   assert.deepEqual([red.rule, red.message.split(" ")[0]], ["L74", "sneaked"]);
 });
+
+test("a script that asks itself for a name it works out keeps its own", () => {
+  const own = "func _tip() -> void:\n\tpass\nvar left := 1\n";
+  const other = { "src/b.gd": "func _lost() -> void:\n\tpass\n" };
+  for (const [ask, left] of [
+    ['\tcall("_" + kind)\n', ["left"]],
+    ['\tcall("_%s" % kind)\n', ["left"]],
+    ["\tself.call_deferred(kind)\n", ["left"]],
+    ["\tCallable(self, kind).call()\n", ["left"]],
+    ["\tprint(get(kind))\n", ["_tip"]],
+    ["\tpass # call(kind)\nvar by := 1:\n\tset(value):\n\t\tprint(by)\n", ["by", "_tip", "left"]],
+    ['\tcall("print_it", kind)\n\tbox.call(kind)\n', ["_tip", "left"]],
+  ]) {
+    const src = { "src/a.gd": `func _ready() -> void:\n${ask}${own}`, ...other };
+    assert.deepEqual(names(src), [...left, "_lost"], ask);
+  }
+});
+
+test("a function that writes another object's property is no lead", () => {
+  const src = {
+    "src/a.gd":
+      'var text := ""\nfunc paint(l: Label) -> void:\n\tl.text = "x"\nfunc _ready() -> void:\n\tpaint($L)\n',
+  };
+  assert.deepEqual(names(src), ["text"]);
+});
