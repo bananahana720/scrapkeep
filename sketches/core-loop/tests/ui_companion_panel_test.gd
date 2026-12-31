@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/world/contraptions.gd _build_cable
+# guards: src/presentation/audio.gd jukebox_flipped
+# guards: src/core/class_def.gd all
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

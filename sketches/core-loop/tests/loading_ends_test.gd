@@ -1,5 +1,8 @@
 # smoke: timeout=2400s (six parks, each built once for every order in which its parts can become ready)
 extends SceneTree
+# guards: src/world/terrain.gd _on_park_built
+# guards: src/world/park/cliff_skin.gd finish
+# guards: src/world/park/park_terrain.gd stop_build
 
 # A park is made of parts that are built side by side, and which is ready first depends on the computer. Whatever the
 # order, the cover over a Continue, over a new run and over the way between two parks must open with everything standing.

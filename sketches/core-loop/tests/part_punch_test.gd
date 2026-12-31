@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/combat.gd _part_punch punch_of _on_slam_crack
 
 # "+N punch" on a part makes the ball itself hit harder: rams and slams, at any weight. It does not touch shots.
 

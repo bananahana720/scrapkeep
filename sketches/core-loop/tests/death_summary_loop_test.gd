@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/core/run_log.gd _on_player_died _on_flow_changed setup
 
 const Game := preload("res://src/game.gd")
 const DeathTips := preload("res://src/core/death_tips.gd")

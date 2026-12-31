@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/combat/kite_drone.gd _build_tool
+# guards: src/combat/pit_jaw.gd _build_tool
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

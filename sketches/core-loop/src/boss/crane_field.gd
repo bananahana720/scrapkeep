@@ -5,6 +5,10 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
+# The cut sweeps through the lens, which rides seven to nine metres behind the ball. Its light adds up, so what is nearer
+# than the first of these metres is gone, and it is whole from the second on, short of the ball: no picture floods.
+const LENS_FADE := Vector2(2.0, 6.0)
+
 
 func _init() -> void:
 	name = "CraneField"
@@ -13,6 +17,7 @@ func _init() -> void:
 	var material := ShaderMaterial.new()
 	material.shader = FieldShader
 	material.set_shader_parameter("danger", Palette.AMBER)
+	material.set_shader_parameter("lens_fade", LENS_FADE)
 	material.render_priority = Threat.LINE_PRIORITY + 1
 	material_override = material
 	mesh = _ribbons()

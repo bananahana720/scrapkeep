@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/ui/moss_bubble.gd _tick_talk _arrival
+# guards: src/presentation/dusk_tint.gd _ready
 
 const T := preload("res://tests/support/t.gd")
 const ClassDef := preload("res://src/core/class_def.gd")

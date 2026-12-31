@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/machine_body.gd _rock_lift _outline _ground_below stock _deepest settle
 
 # A crew stands on the ground, never in it (Andrew, 13 Nov 2026: "the enemies are clipping into
 # the terrain"). Each walking crew is set on a slope of a real park and on the flat; its drawn

@@ -1,5 +1,8 @@
 # smoke: timeout=120s
 extends SceneTree
+# guards: src/movement/fast_solids.gd _physics_process
+# guards: src/combat/chaser.gd _begin_vault
+# guards: src/movement/exception_hold.gd lend
 
 # A machine that comes at the ball faster than FastSolids.THROWS_MPS lets it pass, whoever moves it, and is solid again
 # afterwards. A slower one strikes it as ever. In the first park, at 60, 90 and 120 Hz.

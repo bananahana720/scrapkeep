@@ -1,5 +1,7 @@
 # smoke: solo timeout=360s (the ball's speed is read tick by tick)
 extends SceneTree
+# guards: src/world/trough_burst.gd burst
+# guards: src/world/trough_course.gd _rammed _break_up _ram _step_falls blow_takes
 
 # Speed is never lost on what has come down of the Flume's trough. The running game, the real ball, at 60, 90 and 120
 # steps a second. `-- hz=60 mps=25` takes one rate and one speed, `mps=0` only (c), at 10, 12, 18, 25 and 35 m/s. On its

@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/contraptions.gd _show_air _build_thermal
+# guards: src/world/dust_devil.gd _add
 # smoke: fixed-fps=90
 
 # Rising air carries a ball only so long (src/world/rising_air.gd), so nobody hangs in it for ever. With the

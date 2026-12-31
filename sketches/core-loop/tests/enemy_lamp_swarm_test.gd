@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/combat/telegraph.gd set_lamplit put_out
+# guards: src/combat/ground_light.gd show_zone
 
 const Game := preload("res://src/game.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")

@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/movement/augments.gd _ground_ahead _rolls_off _keys _mount
 
 # A direction key held on a wall mount rolls the ball off it, with the speed it came with.
 # PLANT --plant-stuck-mount -> [W held through a mount at full speed lets go in time]

@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/pit_ore_fall.gd _loose _land _drop_nodes
 
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Twins := preload("res://src/presentation/sound_twins.gd")

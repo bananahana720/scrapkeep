@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/ace_sequencer.gd follow_guard drop_now
+# guards: src/presentation/audio.gd by_hard_blow
 
 const Game := preload("res://src/game.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")

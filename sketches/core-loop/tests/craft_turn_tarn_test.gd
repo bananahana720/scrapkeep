@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/combat/combat.gd _clamp_snaps _step_special
+# guards: src/combat/tarn_claw.gd can_seize
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

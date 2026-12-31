@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/effects.gd _process _draw_bolt
 
 # The ball's own thick lightning, passing the camera: it fades away towards the lens and is nowhere wider in the
 # picture than a thirtieth of it. Far off it keeps its full width.

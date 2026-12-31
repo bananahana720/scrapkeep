@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/far_land.gd _spread_sea bring_ahead _unpack_ahead
 # smoke: fixed-fps=60 timeout=300s
 # Work of the next park's entry is done while this one is played, and the ball is given back as soon as the new park was drawn.
 # - Every file named for a park is there.
