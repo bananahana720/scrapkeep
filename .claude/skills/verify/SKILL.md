@@ -41,6 +41,7 @@ node scripts/agent-play.mjs stop --session look1
 ## 4. Look properly
 
 - **Before and after.** Play the same commands with the same `--seed` on the trunk (a second worktree, set up as in step 1) and on your change, and put the pictures side by side.
+- **The moments that count.** For a motion: start, wind-up, contact, follow-through, end. For a loop: the frames on both sides of the seam. For a fight or a sign: before, during and after, at play distance and at speed (`docs/DESIGN.md`, "Proof").
 - **Frames next to each other.** A strip skips most frames. For anything that moves, flashes or appears, take the film apart around that moment and look at frames in a row:
   `ffmpeg -ss 6.2 -i artifacts/local/first-player/look1/play.avi -frames:v 12 -vf "scale=640:-1,tile=4x3" frames.jpg`
   Without a graphics card only every sixth picture is new, so take those: `-vf "select=not(mod(n\,6)),scale=640:-1,tile=4x3" -fps_mode vfr`. That shows 0.2 s steps. `--sharp` draws every picture but took about 18 s for each, so use it for half a second at most, with `--size 640x360`.
@@ -49,7 +50,7 @@ node scripts/agent-play.mjs stop --session look1
 - **Another case.** Play one the author did not think of: very fast, standing still, looking up or down, the thing at the edge of the picture, twice in a row, during a fight, at 60 and 120 physics steps where movement changed.
 - **Colour is not enough.** Look at a mark once in grey (`-vf format=gray`).
 
-For a whole fight and its screens there is `npm run dev:console -- recipe combat-visual-check`; for one machine's attack `node scripts/attack-film.mjs hooker` (both on a PC; in the cloud play `--yard one_hooker`); for stills along a park's road `node scripts/look-walk.mjs` (on a PC).
+For a whole fight and its screens there is `npm run dev:console -- recipe combat-visual-check`; for one machine's attack `node scripts/attack-film.mjs hooker` (both on a PC; in the cloud play `--yard one_hooker`, or see the machine from the front at a quarter of the speed with `node scripts/attack-film.mjs hooker --front`); for stills along a park's road `node scripts/look-walk.mjs` (on a PC).
 
 ## 5. Something is wrong
 
@@ -57,7 +58,7 @@ Fix it, then do steps 2 to 4 again from the start; the old pictures prove nothin
 
 ## 6. Report
 
-Say what you played, which pictures you opened and what they show, and what you did not check. Hand over a before-and-after picture. If the work must be judged, give it to a reviewer who did not build it, with the pictures and the commit, not with your opinion.
+Say what you played, which pictures you opened and what they show, and what you did not check. Hand over a before-and-after picture. If the look changed, the commit message says who looked, on one line: `Looked: <role>, <what, which moments>`, or `Not-looked: <why>`; a role, never a name, because the messages are public. If the work must be judged, give it to a reviewer who did not build it, with the pictures and the commit, not with your opinion.
 
 ## What each machine cannot tell you
 

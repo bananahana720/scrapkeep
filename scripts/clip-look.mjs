@@ -12,11 +12,14 @@ const HELP = `Look at one clip of one model slowly, from the front.
 
   node scripts/clip-look.mjs assets/models/pilot_rivet_craft.glb idle_loop
   node scripts/clip-look.mjs assets/models/pilot_rivet_craft.glb idle_loop --numbers
+  node scripts/clip-look.mjs assets/models/pilot_rivet_craft.glb smash --at 0,0.1,0.18,0.3,0.6
 
 The paths are inside sketches/core-loop. A wrong clip name prints the names there are.
 Leaves in artifacts/local/clip-look/<model>-<clip>:
   slow.mp4   the clip and its new start at a quarter of the speed, while the view swings 40 degrees to each side of the front
   slow.jpg   16 pictures of that, in reading order
+  keys.jpg   the moments of --at (seconds: start, wind-up, contact, follow-through, end), a row each: front, three-quarters, side.
+             Without --at five moments spread evenly, which can miss the contact
   seam.jpg   nine steps of 1/60 s around the new start from straight ahead; the middle one is the first picture of the clip
   seam.json  the same in numbers
 Prints one word about the new start:
@@ -43,6 +46,7 @@ async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      at: { type: "string", default: "" },
       front: { type: "string", default: "180" },
       numbers: { type: "boolean", default: false },
       help: { type: "boolean" },
@@ -68,6 +72,7 @@ async function main() {
       `--clip=${clip}`,
       `--out=${out}`,
       `--front=${values.front}`,
+      `--at=${values.at}`,
     ],
   });
   const code = await played(child);
@@ -110,7 +115,21 @@ async function main() {
       "2",
       path.join(out, "seam.jpg"),
     );
-    for (const folder of ["slow", "seam"]) rmSync(path.join(out, folder), { recursive: true });
+    const moments = /keys at (.*) s$/m.exec(text)[1].split(", ");
+    ffmpeg(
+      "-i",
+      path.join(out, "keys/%d.jpg"),
+      "-vf",
+      `scale=640:-1,tile=3x${moments.length}:padding=2`,
+      "-frames:v",
+      "1",
+      "-q:v",
+      "2",
+      path.join(out, "keys.jpg"),
+    );
+    console.log(`keys.jpg, from top to bottom: ${moments.join(", ")} s`);
+    for (const folder of ["slow", "seam", "keys"])
+      rmSync(path.join(out, folder), { recursive: true });
   }
   console.log(`${seam.verdict}: ${model} ${clip}`);
   console.log(

@@ -3,12 +3,14 @@ extends "res://tools/anim_clip_capture.gd"
 # One clip of one model, for looking at it slowly from the front. Run it through scripts/clip-look.mjs.
 # Always writes seam.json: how far the pose moves in each step of 1/60 s around the place where the clip starts again,
 # against the steps on either side of that. With a screen it also saves slow/ (the whole clip and its new start at a
-# quarter of the speed, while the view turns from one side of the front to the other) and seam/ (the pictures around the new start).
+# quarter of the speed, while the view turns from one side of the front to the other), seam/ (the pictures around the new start)
+# and keys/ (each moment of --at from the front, three-quarters and the side).
 
 const DT := 1.0 / 60.0
 const SLOW := 0.25
 const FILM_FPS := 30.0
 const SWING_DEG := 40.0
+const KEY_VIEWS := [0.0, 45.0, 90.0]
 const NEAR := 2
 const FAR := 8
 const HOLD := 0.2
@@ -19,6 +21,8 @@ const STILL := 0.05
 var _out := ""
 # The game's models look along -Z.
 var _front := 180.0
+# Seconds into the clip. Empty: five moments spread over it.
+var _at: PackedFloat64Array = []
 
 
 func _initialize() -> void:
@@ -29,6 +33,7 @@ func _initialize() -> void:
 		elif a.begins_with("--clip="): clip = a.trim_prefix("--clip=")
 		elif a.begins_with("--out="): _out = a.trim_prefix("--out=")
 		elif a.begins_with("--front="): _front = float(a.trim_prefix("--front="))
+		elif a.begins_with("--at="): _at = a.trim_prefix("--at=").split_floats(",", false)
 	if _out.is_empty() or not ResourceLoader.exists(glb):
 		_stop("clip_look: needs --out=<folder> and --glb=<existing res path>")
 		return
@@ -120,7 +125,7 @@ func _film(model: Node3D, clip: String, animation: Animation) -> void:
 	var bounds := _reach(model, animation.length)
 	var centre := bounds.get_center()
 	var camera := _stage(bounds)
-	for folder: String in ["slow", "seam"]:
+	for folder: String in ["slow", "seam", "keys"]:
 		var _made := DirAccess.make_dir_recursive_absolute(_out.path_join(folder))
 	var step := SLOW / FILM_FPS
 	var count := ceili((animation.length + 0.25) / step)
@@ -130,7 +135,14 @@ func _film(model: Node3D, clip: String, animation: Animation) -> void:
 	_aim(camera, centre, bounds, _front)
 	for k in range(-4, 5):
 		await _shoot(animation.length + k * DT, "seam/%d.jpg" % (k + 4))
-	print("clip_look: %d pictures" % count)
+	if _at.is_empty():
+		for i in 5:
+			var _more := _at.append(animation.length * i / 5.0)
+	for i in _at.size():
+		for view in KEY_VIEWS.size():
+			_aim(camera, centre, bounds, _front + KEY_VIEWS[view])
+			await _shoot(_at[i], "keys/%d.jpg" % (i * KEY_VIEWS.size() + view))
+	print("clip_look: %d pictures, keys at %s s" % [count, ", ".join(Array(_at).map(func(at: float) -> String: return "%.2f" % at))])
 	quit(0)
 
 
@@ -160,7 +172,7 @@ func _shoot(at: float, name: String) -> void:
 
 func _aim(camera: Camera3D, centre: Vector3, bounds: AABB, yaw: float) -> void:
 	var away := Vector3(sin(deg_to_rad(yaw)), 0.2, cos(deg_to_rad(yaw))).normalized()
-	camera.look_at_from_position(centre + away * bounds.size.length() * 0.85, centre)
+	camera.look_at_from_position(centre + away * bounds.size.length() * 0.75, centre)
 
 
 func _stage(bounds: AABB) -> Camera3D:
@@ -170,9 +182,11 @@ func _stage(bounds: AABB) -> Camera3D:
 	env.environment.background_color = Color(0.55, 0.6, 0.66)
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color(0.6, 0.62, 0.66)
+	env.environment.ambient_light_energy = 0.55
 	root.add_child(env)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-40.0, _front + 30.0, 0.0)
+	sun.rotation_degrees = Vector3(-40.0, _front + 40.0, 0.0)
+	sun.light_energy = 0.75
 	root.add_child(sun)
 	var camera := Camera3D.new()
 	camera.fov = 50.0
