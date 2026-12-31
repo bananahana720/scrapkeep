@@ -49,6 +49,8 @@ func _run() -> void:
 			_roll(ride, hz, [[Vector2(4, -30), 42.0], [Vector2(4, 50), 26.0], [Vector2(4, 60), 42.0], [Vector2(4, 130), 0]]), [[1.0, 1]])
 		_t.eq("a hook out and back is still a ride at %d Hz" % hz,
 			_roll(ride, hz, [[Vector2(0, -30), 34.0], [Vector2(0, 40), 34.0], [Vector2(18, 55), 34.0], [Vector2(0, 72), 34.0], [Vector2(0, 130), 0]]), [[1.0, 2]])
+		_t.eq("and a wide one, 30 m farther along, at %d Hz" % hz,
+			_roll(ride, hz, [[Vector2(0, -30), 34.0], [Vector2(0, 40), 34.0], [Vector2(18, 52), 34.0], [Vector2(18, 68), 34.0], [Vector2(0, 80), 34.0], [Vector2(0, 130), 0]]), [[1.0, 2]])
 		_t.eq("too slow half way ends it there at %d Hz" % hz, _roll(ride, hz, [[Vector2(0, -30), 26.0], [Vector2(0, 50), 10.0], [Vector2(0, 130), 0]]), [[0.5, 0]])
 		_t.eq("away too long ends it where the ball left at %d Hz" % hz,
 			_roll(ride, hz, [[Vector2(0, -30), 26.0], [Vector2(0, 50), 26.0], [Vector2(90, 60), 0]]), [[0.5, 0]])
@@ -121,10 +123,12 @@ func _gift() -> void:
 	Trail.keep(mine, "park_dam", "way", 0.3, 0)
 	Trail.keep(other, "park_dam", "way", 1.0, 2)
 	Trail.keep(other, "park_pit", "way", 0.5, 0)
+	Trail.keep(mine, "park_flume", "way", 1.0, 1)
+	Trail.keep(other, "park_flume", "way", 1.0, 3)
 	for pair: Array in [[mine, other], [other, mine]]:
 		var both := _blank()
 		both.set_camp(Profile.merge(_doc_of(pair[0]), _doc_of(pair[1]))["camp"])
-		_t.eq("two copies of a save keep the better ride of each park", Trail.marks(both).slice(0, 3), [[1.0, 2], [0.0, 0], [0.5, 0]])
+		_t.eq("two copies of a save keep the better ride of each park", Trail.marks(both).slice(0, 3), [[1.0, 2], [1.0, 3], [0.5, 0]])
 
 
 func _doc_of(store: Profile) -> Dictionary:

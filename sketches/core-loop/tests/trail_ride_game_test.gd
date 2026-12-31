@@ -39,8 +39,15 @@ func _run() -> void:
 	flow.choose_class(0)
 	ctx.calm = true
 	_t.eq("a new run hangs the part of the park ridden last", ctx.run.start_pick_options()[0], Trail.parts()["park_pit"])
+	var written: Dictionary = ctx.run.snapshot_value("start_pick")
+	var saved: Array = written["options"]
+	_t.eq("and Continue would hang the same", saved[0], Trail.parts()["park_pit"])
 	_t.eq("and that one is the newest no longer", profile.camp_get(Trail.NEWEST), "")
 	var ride: TrailRide = presentation.find_child("TrailRide", true, false)
+	if ride == null:
+		_t.check("the game watches tracks at all", false)
+		quit(_t.verdict())
+		return
 	_t.check("the game watches the tracks of its first park", ride.places().size() == 2)
 	if ride.places().size() != 2:
 		quit(_t.verdict())
