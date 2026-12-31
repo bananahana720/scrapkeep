@@ -65,6 +65,11 @@ static func fit(record: Dictionary, context) -> void:
 	rig.step(0.0)
 
 
+# Whether any ornament of the old model stands here: Tarn's claws are the weapon and count as none.
+func wears_old_gear() -> bool:
+	return not _crests.is_empty() or _outriggers != null
+
+
 func _pulse(force: float) -> void:
 	_kick = maxf(force, _kick)
 	_recoil = maxf(force, _recoil)

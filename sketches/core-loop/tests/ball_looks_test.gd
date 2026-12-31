@@ -306,8 +306,8 @@ func _crafted(painter: HeroAssets, shell: Dictionary, own: Dictionary, pilot: St
 		var claws := bool(Crests.FITTINGS[pilot].get("gauntlets", false))
 		t.eq("%s, hand-built, gets no outriggers of the old model" % pilot, pod.get_child_count(), before + int(claws))
 		if claws:
-			var rig := pod.get_node_or_null("PilotSignature")
-			t.check("%s, hand-built, keeps only the claws" % pilot, rig != null and rig._crests.is_empty() and rig._outriggers == null)
+			var rig := pod.get_node_or_null("PilotSignature") as Signature
+			t.check("%s, hand-built, keeps only the claws" % pilot, rig != null and not rig.wears_old_gear())
 	# Godot takes "_loop" off a clip's name unless the model's import file says otherwise, and that file is easy to leave out of a commit.
 	var clips: Array = (seated.pilot as Node).find_children("*", "AnimationPlayer", true, false).filter(func(player): return player.has_animation("idle_loop"))
 	t.check("%s keeps the clip names of their model (nodes/use_name_suffixes=false, import file committed)" % pilot, not clips.is_empty())
