@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: tools/clip_look.gd seam _pose _gap
 
 const ClipLook := preload("res://tools/clip_look.gd")
 const T := preload("res://tests/support/t.gd")
