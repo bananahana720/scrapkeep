@@ -4,7 +4,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, 
 // Small lights a long way off. Each turns to the lens, never gets smaller than a few pixels, and goes out before a ball
 // comes near enough to look for what burns there. INSTANCE_CUSTOM.x is each one's own beat.
 
-uniform vec3 tint : source_color = vec3(1.0, 0.7, 0.35);
+uniform vec3 tint : source_color = vec3(1.0, 0.72, 0.42);
 uniform float size_m = 1.1;
 uniform float least = 0.0032;
 uniform vec2 near_m = vec2(90.0, 170.0);

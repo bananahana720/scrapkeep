@@ -10,7 +10,7 @@ uniform float radius = 15.0;
 uniform float grate_m = 1.5;
 uniform float shaft_m = 7.0;
 uniform vec3 green : source_color = vec3(0.36, 0.60, 0.50);
-uniform vec3 below : source_color = vec3(1.0, 0.74, 0.40);
+uniform vec3 below : source_color = vec3(1.0, 0.76, 0.46);
 uniform vec3 night : source_color = vec3(0.17, 0.33, 0.36);
 // 0.12 at rest, up to 3 when a blow lights the shaft.
 uniform float light = 0.12;

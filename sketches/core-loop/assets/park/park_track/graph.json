@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "f2cced22e769fc082f6df633e8d82b945f2f619d2349aaa15634f1d309d71b52",
+  "bake_sha256": "911c5a9f5d1e6a6c722f597610c588ff595dd635fb0392327193c9511f83c265",
   "beacon_ok": false,
   "breaches": [
     {
@@ -16,15 +16,21 @@
     },
     {
       "action": "fix",
-      "detail": "0 reward pockets, want 1 to 2",
+      "detail": "0 risk pockets, want 1 to 2",
       "pocket": "park",
       "rule": "count"
     },
     {
       "action": "fix",
-      "detail": "0 risk pockets, want 1 to 2",
-      "pocket": "park",
-      "rule": "count"
+      "detail": "258 m from the beacon, want at least 320",
+      "pocket": "back_cache",
+      "rule": "beacon"
+    },
+    {
+      "action": "log",
+      "detail": "detour 136 m from the line to the pay point, want 150 to 600",
+      "pocket": "back_cache",
+      "rule": "detour"
     }
   ],
   "bytes": 1721926,
@@ -41,17 +47,72 @@
     "sight_ok": 8444,
     "under": 0
   },
-  "full_visit_m": -1,
-  "full_visit_ratio": "unreachable",
+  "full_visit_m": 1442,
+  "full_visit_ratio": "1.269",
   "graph_sha256": "3bf3949a653eba32aa84ee738cfb662a4325a1165c54ff27fdf993bb406b92d6",
   "line_errors": [],
   "line_path_nodes": 139,
   "longest_est_m": 3137,
   "map": "park_track",
   "nodes": 40435,
-  "park_sha256": "64808964116668c26e0b59c1cd7f1aa66b0b89a00e4f1df25d7e4fbedc965454",
-  "pockets": [],
-  "reward_ratio": "unreachable",
+  "park_sha256": "600e4d18e22817a800d51b24ef1a3a4399730acd945ccf812f0a4615bff6c530",
+  "pockets": [
+    {
+      "clear_ring": [],
+      "d_landmark": 585,
+      "d_spawn": 707,
+      "detour_m": 206,
+      "door_at": [
+        200,
+        -32
+      ],
+      "door_m": 206,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "casting_cache",
+      "kind": "cracked_cache",
+      "nearest_door": 465,
+      "nearest_door_id": "back_cache",
+      "pay_named": "",
+      "pay_rarities": [
+        "rare"
+      ],
+      "role": "reward",
+      "sight_ok": true,
+      "site": "casting_floor"
+    },
+    {
+      "clear_ring": [],
+      "d_landmark": 258,
+      "d_spawn": 984,
+      "detour_m": 136,
+      "door_at": [
+        -136,
+        264
+      ],
+      "door_m": 136,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "back_cache",
+      "kind": "cracked_cache",
+      "nearest_door": 465,
+      "nearest_door_id": "casting_cache",
+      "pay_named": "",
+      "pay_rarities": [
+        "rare"
+      ],
+      "role": "reward",
+      "sight_ok": true,
+      "site": "back_road"
+    }
+  ],
+  "reward_ratio": "0.744",
   "ride_edges": 0,
   "routes": {
     "main": [],
@@ -73,9 +134,9 @@
   "targets": [
     {
       "name": "full_visit_ratio",
-      "ok": false,
+      "ok": true,
       "target": "at most 3.0",
-      "value": -1.0
+      "value": 1.269
     }
   ],
   "tool_sha256": "e176f76a8a8a2f5bace59c389a7ce0d01454f06ae5a4d02acc606025702ff63b",

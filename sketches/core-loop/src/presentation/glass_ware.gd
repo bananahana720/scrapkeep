@@ -23,7 +23,7 @@ const LAMP_GLOWS := 2.2
 # Each stuff: scan, tint, tiles in a metre, metal, how much of the scan's roughness.
 const STUFFS := {
 	"iron_belt": ["iron", Color(0.62, 0.64, 0.70), 0.9, 0.55, 0.9],
-	"bronze_worn": ["iron", Color(1.0, 0.70, 0.36), 0.9, 0.85, 0.55],
+	"bronze_worn": ["iron", Color(1.0, 0.72, 0.42), 0.9, 0.85, 0.55],
 	"timber_old": ["timber", Color(0.80, 0.68, 0.56), 0.7, 0.0, 1.0],
 	"fired_brick": ["brick", Color(0.95, 0.68, 0.52), 0.4, 0.0, 1.0],
 	"soot_brick": ["brick", Color(0.46, 0.36, 0.32), 0.4, 0.0, 1.0],

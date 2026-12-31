@@ -1,11 +1,11 @@
 {
-  "cliffs_json_sha256": "7bd1a9f46be1ad35c880877b74b090cbd1df5528be972f9dbbd202a769ea24f9",
+  "cliffs_json_sha256": "9d0e3170f18b3aa7e90e62f6ce5141c0dfb2adff784645d1cf2c23d0de15b07c",
   "files": {
-    "flora.json": "b9cc3f5eeb4aa852cb271e802a75c9b8744392d03696bffdcc7caa2352ff7b7e"
+    "flora.json": "80e054efaacf31c9e615b0449a197c3f1817686ded5a3e71b3745fce3c56803d"
   },
   "map": "park_track",
   "no_cliff_hit": 0,
-  "park_sha256": "a7974eaee1326edd63876836b984bf98ed2a61064c05bf353fa0afc4e15e855b",
+  "park_sha256": "600e4d18e22817a800d51b24ef1a3a4399730acd945ccf812f0a4615bff6c530",
   "schema": "scrapkeep-flora-seat/1",
   "seated": 7,
   "stands": 432,

@@ -23,7 +23,7 @@ void fragment() {
 	float edge = 1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0);
 	float thick = smoothstep(0.15, 0.95, edge);
 	ALBEDO = green * mix(0.35, 0.9, thick);
-	EMISSION = mix(green * (0.03 + 0.16 * thick * thick), mix(ember, vec3(1.0, 0.66, 0.24), heat * (1.0 - edge)) * (0.35 + 0.75 * heat), smoothstep(0.02, 0.6, heat));
+	EMISSION = mix(green * (0.03 + 0.16 * thick * thick), mix(ember, vec3(1.0, 0.78, 0.45), heat * (1.0 - edge)) * (0.35 + 0.75 * heat), smoothstep(0.02, 0.6, heat));
 	ROUGHNESS = 0.06;
 	SPECULAR = 0.75;
 	ALPHA = clamp(mix(body, 0.92, thick) + heat, 0.0, 1.0);

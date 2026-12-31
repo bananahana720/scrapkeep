@@ -6,7 +6,7 @@ render_mode unshaded, shadows_disabled;
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 
 uniform vec3 straw : source_color = vec3(1.0, 0.78, 0.36);
-uniform vec3 ember : source_color = vec3(1.0, 0.24, 0.03);
+uniform vec3 ember : source_color = vec3(1.0, 0.32, 0.06);
 uniform float motion = 1.0;
 
 varying vec3 at;
