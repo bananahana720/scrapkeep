@@ -6449,7 +6449,7 @@ func _show_shell(blow: Dictionary) -> void:
 	var roller: Node = ctx.player
 	var ball: Vector3 = roller.call("ball_position")
 	var drawn: Effects = effects
-	drawn.shut_plate(ball, side - ball, Palette.ARC)
+	drawn.shut_plate(side - ball, Palette.ARC)
 
 
 # The blow the ball just took, however it was dealt.

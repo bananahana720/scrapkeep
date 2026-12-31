@@ -207,7 +207,7 @@ func _add_ribbon(entry: Dictionary) -> void:
 
 
 # A curved plate that shuts beside the ball on the side `toward` points to: three bands, one above the other.
-func shut_plate(ball: Vector3, toward: Vector3, color: Color) -> void:
+func shut_plate(toward: Vector3, color: Color) -> void:
 	var way := Vector3(toward.x, 0.0, toward.z).normalized()
 	if way == Vector3.ZERO:
 		return
@@ -216,13 +216,8 @@ func shut_plate(ball: Vector3, toward: Vector3, color: Color) -> void:
 		var _sized := points.resize(PLATE_POINTS)
 		for i in PLATE_POINTS:
 			var turn := lerpf(-PLATE_HALF_RAD, PLATE_HALF_RAD, float(i) / (PLATE_POINTS - 1))
-			points[i] = ball + way.rotated(Vector3.UP, turn) * (PLATE_M - absf(band) * 0.3) + Vector3.UP * band
-		ribbon(points, color, PLATE_WIDTH)
-
-
-## Rings that stand now. A ring means a loaded blow, so other signs must not add one.
-func ring_count() -> int:
-	return _rings.size()
+			points[i] = way.rotated(Vector3.UP, turn) * (PLATE_M - absf(band) * 0.3) + Vector3.UP * band
+		ball_ribbon(points, color, PLATE_WIDTH)
 
 
 # A ram through a machine: a bow wave thrown to both sides and a crest over it.

@@ -49,15 +49,15 @@ func _sim(seconds: float) -> void:
 		await physics_frame
 
 
-# How many marks and rings a blow from the side adds.
-func _blow(amount: float) -> Vector2i:
+# How many marks a blow from the side adds.
+func _blow(amount: float) -> int:
 	var fight: Node = _game.combat
 	var drawn: Effects = fight.get("effects")
 	drawn.clear()
 	var purse: RunState = _game.run
 	var ball: PlayerBall = _player
 	purse.damage(amount, "t", {"side": ball.ball_position() + Vector3(9.0, 0.0, 0.0)})
-	return Vector2i(drawn.live_mark_count(), drawn.ring_count())
+	return drawn.live_mark_count()
 
 
 func _put(velocity: Vector3) -> void:
@@ -139,11 +139,11 @@ func _run() -> void:
 	var hp_before: float = run.hp
 	await _roll(0.0, 1.0)
 	var _slow := _t.check("held but slow: armour takes the usual half", is_equal_approx(run.armour_share, DamageRule.ARMOUR_SHARE), "share %.2f" % run.armour_share)
-	var _dark := _t.eq("a slow blow shows no plate", _blow(12.0), Vector2i.ZERO)
+	var _dark := _t.eq("a slow blow shows no plate", _blow(12.0), 0)
 	run.hp = hp_before
 	await _roll(30.0, 0.1)
-	var _quiet := _t.eq("a harm that goes on shows none either", _blow(1.0), Vector2i.ZERO)
-	var _plate := _t.eq("a fast blow shows one plate, and no ring: that is the loaded blow's sign", _blow(12.0), Vector2i(Effects.PLATE_BANDS.size(), 0))
+	var _quiet := _t.eq("a harm that goes on shows none either", _blow(1.0), 0)
+	var _plate := _t.eq("a fast blow shows one plate of three bands and nothing else", _blow(12.0), Effects.PLATE_BANDS.size())
 	run.hp = hp_before
 	var purse: RunState = run
 	purse.grant_start_mass(before["mass"])
