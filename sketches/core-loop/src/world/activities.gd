@@ -613,8 +613,9 @@ func _entry_data(map) -> Dictionary:
 	if not _prep.has(id):
 		_prep[id] = {"pool": TradePockets.candidates(graph, map) if graph != null else PackedInt32Array(), "layout": {}}
 		# Nobody made this park ready: the slow search belongs to its entry, not to the ball already rolling.
-		if graph != null and int(graph.zone_count()) > 0:
-			var _ends := SideEnds.of(graph)
+		var read: ParkGraph = graph
+		if read != null and read.zone_count() > 0:
+			var _ends := SideEnds.of(read)
 	return _prep[id]
 
 

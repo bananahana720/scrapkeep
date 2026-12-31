@@ -7,6 +7,7 @@ const T := preload("res://tests/support/t.gd")
 const Activities := preload("res://src/world/activities.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const SideEnds := preload("res://src/world/side_ends.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 
 # IL-01 rib caches on the real Spillway (park table, stage 1, park_dam):
 # 1. Panels.RIB_CACHES panels wait on the ground once the stage is in play, each in an
@@ -39,7 +40,9 @@ func _run() -> void:
 	_game.ctx.calm = true
 	# The search for side ends takes 100 ms or more: the worker has done it before the park is played, never the game itself.
 	var ready: Array[bool] = []
-	_game.ctx.events.stage_entered.connect(func(_stage: int, _retry: bool) -> void:
+	var game: Game = _game
+	var events: GameEvents = game.ctx.events
+	var _hears := events.stage_entered.connect(func(_stage: int, _retry: bool) -> void:
 		ready.append(SideEnds.known(Activities.shared_graph(Activities.graph_path("park_dam")))))
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
@@ -48,7 +51,7 @@ func _run() -> void:
 		await physics_frame
 		if scrap.cache_count() > 0:
 			break
-	_t.check("the side ends are known when the park is entered", not ready.is_empty() and ready[0], str(ready))
+	var _known := _t.check("the side ends are known when the park is entered", not ready.is_empty() and ready[0], str(ready))
 	var caches: Array = scrap.caches()
 	_t.eq("three caches wait", caches.size(), Panels.RIB_CACHES)
 	var director = _game.ctx.root.get_node("World").director

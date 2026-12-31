@@ -128,11 +128,11 @@ func _rolled_to() -> void:
 					next.append(graph.to[edge])
 		for node in SideEnds.of(graph):
 			if not seen.has(node):
-				ridden.append("%s %s" % [map_id, graph.position(node)])
+				var _more := ridden.append("%s %s" % [map_id, graph.position(node)])
 		for node in ParkGraph.SIDE * ParkGraph.SIDE:
 			beyond += 1 if graph.flags(node) & ParkGraph.DOOR_OK != 0 and not seen.has(node) else 0
-	_t.check("a ball rolls to every side end", ridden.is_empty(), ", ".join(ridden))
-	_t.check("control: some open ground is reached by a ride alone", beyond > 0, "%d nodes" % beyond)
+	var _rolls := _t.check("a ball rolls to every side end", ridden.is_empty(), ", ".join(ridden))
+	var _some := _t.check("control: some open ground is reached by a ride alone", beyond > 0, "%d nodes" % beyond)
 
 
 # The graph node standing exactly at a drawn spot: a line or grind deck node there means the cache
