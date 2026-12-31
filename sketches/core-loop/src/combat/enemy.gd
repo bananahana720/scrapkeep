@@ -1973,7 +1973,8 @@ func _flat_to_ball() -> Vector3:
 # Where the mark of an elite's trick is laid. Ask once for each mark: it looks for walls round the ball.
 func _trick_laid(row: Dictionary, drawn_m: float) -> Dictionary:
 	@warning_ignore("unsafe_method_access")
-	return _EliteAffixes.laid(row, global_position, _ball(), drawn_m, target.can_roll if target.has_method("can_roll") else Callable())
+	return _EliteAffixes.laid(row, global_position, _ball(), drawn_m, target.can_roll if target.has_method("can_roll") else Callable(),
+		target.planar_velocity() if target.has_method("planar_velocity") else Vector3.ZERO)
 
 
 # Something a pack does at its nest until one of them notices the ball. The

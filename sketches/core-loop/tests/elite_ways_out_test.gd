@@ -6,11 +6,13 @@ extends SceneTree
 # guards: src/combat/enemy.gd _trick_laid
 # guards: src/combat/sight.gd can_roll
 # PLANT --plant-blind -> [cave_tremor of a hooker, a wall behind: the ball that follows the arrow gets out]
+# PLANT --plant-turn-back -> [cave_tremor of a hooker, in the open, rolling at it: the ball that follows the arrow gets out]
 # PLANT --plant-small-ring -> [cave_tremor of a hooker, a wall behind: a ball that stands, or goes another way, is hit]
 #
 # The mark of an elite's trick lies on the ball and leaves one way out. A ball that starts from its brakes SEEN_S after the
 # mark and steers where the arrow points gets out of it without a boost: in the open, with a wall behind it or beside it,
 # and in a corner. One that stands is hit, and so is one that goes as far any other way out of a light machine's mark.
+# A ball that already rolls has its way out ahead of it, or as near to its roll as one is open.
 # The armoured machine stands so near that its body shuts the way at it. `--all` plays every trick in every place.
 
 const Game := preload("res://src/game.gd")
@@ -29,7 +31,10 @@ const PLACES := {
 	"a wall behind": [0.0],
 	"a wall beside it": [PI * 0.5],
 	"in a corner": [-PI * 0.25, PI * 0.25],
+	"in a dead end that opens aslant": [-PI * 0.75, -PI * 0.25, PI * 0.75],
 }
+# Speeds straight at the machine, in the open.
+const ROLLS: Array[float] = [3.0, 5.0, 8.0]
 
 var game: Game
 var t := T.new("elite_ways_out_test")
@@ -67,10 +72,13 @@ func _run() -> void:
 		if row.has("lean") or row.has("aside"):
 			for place: String in PLACES:
 				# A wall beside the ball shuts only the way of a mark that leaves one there.
-				if not id in Affixes.IDS and (all or row.has("aside") or place != "a wall beside it"):
+				if not id in Affixes.IDS and (all or row.has("aside") or not place in ["a wall beside it", "in a dead end that opens aslant"]):
 					await _case(id, "hooker", place)
 				if all or place == "in a corner" or (id == "arc_fence" and place == "a wall behind"):
 					await _case(id, "plated_brute", place)
+			if row.has("lean") and not id in Affixes.IDS and row.telegraph != Affixes.Threat.Type.LANE:
+				for speed: float in ROLLS:
+					await _case(id, "hooker", "in the open", speed)
 	_clear()
 	game.free()
 	quit(t.verdict())
@@ -121,9 +129,9 @@ func _carrier(id: String, kind: String, back: Vector3) -> Node3D:
 	return carrier
 
 
-func _case(id: String, kind: String, place: String) -> void:
+func _case(id: String, kind: String, place: String, rolls := 0.0) -> void:
 	_clear()
-	var said := "%s of a %s, %s" % [id, kind, place]
+	var said := "%s of a %s, %s%s" % [id, kind, place, "" if rolls == 0.0 else ", rolling at it" if rolls == ROLLS[0] else ", rolling at it with %d m/s" % rolls]
 	var back := Vector3.FORWARD.rotated(Vector3.UP, 0.3)
 	@warning_ignore("unsafe_method_access")
 	game.run.set_max_hp(99999.0)
@@ -148,6 +156,10 @@ func _case(id: String, kind: String, place: String) -> void:
 	for frame in int(WAIT_S * rate):
 		@warning_ignore("unsafe_method_access")
 		game.camera.snap(Vector3.FORWARD)
+		if mark == null and rolls > 0.0:
+			@warning_ignore("unsafe_method_access")
+			game.player.reset_to(ball, -back * rolls)
+			game.player.source.hold = {}
 		await physics_frame
 		if not is_instance_valid(carrier):
 			break
@@ -160,6 +172,8 @@ func _case(id: String, kind: String, place: String) -> void:
 			@warning_ignore("unsafe_method_access")
 			start = game.player.ball_position()
 			if T.plant_active("--plant-blind") and Affixes.row(id).has("lean"):
+				mark.center = start - back * mark.radius * float(Affixes.row(id)["lean"])
+			if T.plant_active("--plant-turn-back") and rolls > 0.0:
 				mark.center = start - back * mark.radius * float(Affixes.row(id)["lean"])
 			if T.plant_active("--plant-small-ring"):
 				mark.radius *= 0.6
@@ -182,6 +196,10 @@ func _case(id: String, kind: String, place: String) -> void:
 	@warning_ignore("return_value_discarded")
 	t.check("%s: the ball that follows the arrow gets out" % said, age > 0 and hits.is_empty(),
 		"%d ticks, hits %s, it went %s" % [age, hits, (end - start).rotated(Vector3.UP, -0.3).snappedf(0.1)])
+	if rolls > 0.0:
+		if is_instance_valid(carrier):
+			carrier.free()
+		return
 	@warning_ignore("return_value_discarded")
 	t.check("%s: a ball that stands, or goes another way, is hit" % said, stood and (others.is_empty() or kind == "plated_brute"),
 		"stands %s, ways that miss %s" % [stood, others])

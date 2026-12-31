@@ -81,8 +81,13 @@ const RANGE_M := 18.0
 const CLEAR_M := 1.45
 # The ways out that a ring may leave, as turns from the way back, the first that is open. Out of a corner one goes along a
 # wall and past the machine, before the one straight at it.
-const LEAN_WAYS: Array[float] = [0.0, -PI * 0.5, PI * 0.5, -PI * 0.75, PI * 0.75, PI]
-const ASIDE_WAYS: Array[float] = [PI * 0.5, -PI * 0.5, 0.0, PI * 0.75, -PI * 0.75, PI]
+const LEAN_WAYS: Array[float] = [0.0, -PI * 0.5, PI * 0.5, -PI * 0.25, PI * 0.25, -PI * 0.75, PI * 0.75, PI]
+const ASIDE_WAYS: Array[float] = [PI * 0.5, -PI * 0.5, 0.0, PI * 0.25, -PI * 0.25, PI * 0.75, -PI * 0.75, PI]
+# From this speed on the way out lies ahead of the ball, or as near to its roll as one is open: it can't turn back in time.
+const ROLLS_MPS := 2.0
+const ROLL_WAYS: Array[float] = [0.0, PI * 0.25, -PI * 0.25, PI * 0.5, -PI * 0.5, PI * 0.75, -PI * 0.75, PI]
+# A way that ends nearer than this to the middle of the machine leads into its body.
+const BODY_M := 3.0
 const NORMAL_MIN_STAGE := 2
 const NORMAL_MIN_TIME := 45.0
 const ROWS := {
@@ -156,20 +161,28 @@ static func row(id: String) -> Dictionary:
 # Where the mark of a trick is laid, as {at, along}. Most carriers fight from ten metres off and further, so a ring round
 # their own feet would never reach anybody. It lies on the ball but off its middle, in shares of its radius, so that a ball
 # that starts from its brakes has one way out it can make: `lean` towards the machine leaves the way back, `aside` the one
-# to the side. Where a wall or a drop shuts that way, the mark leaves another one: `rolls` says whether the ball can roll
+# to the side. For a ball that already rolls it is the way ahead of its `roll`. Where a wall or a drop shuts that way, the mark leaves another one: `rolls` says whether the ball can roll
 # that far. `drawn_m` is the radius as it is drawn: a big carrier draws a bigger ring. A fence has half its width for a
 # radius and runs `along`, across the way out. Its `at` is where it begins.
-static func laid(r: Dictionary, machine: Vector3, ball: Vector3, drawn_m: float, rolls := Callable()) -> Dictionary:
+static func laid(r: Dictionary, machine: Vector3, ball: Vector3, drawn_m: float, rolls := Callable(), roll := Vector3.ZERO) -> Dictionary:
 	var back := ((ball - machine) * Vector3(1.0, 0.0, 1.0)).normalized()
 	if back == Vector3.ZERO:
 		back = Vector3.FORWARD
 	var share := float(r.get("lean", r.get("aside", 0.0)))
 	var turns: Array = LEAN_WAYS if r.has("lean") else ASIDE_WAYS
-	var out := back.rotated(Vector3.UP, turns[0])
+	var first := back
+	var ahead := roll * Vector3(1.0, 0.0, 1.0)
+	if ahead.length() >= ROLLS_MPS:
+		first = ahead.normalized()
+		turns = ROLL_WAYS
+	var out := first.rotated(Vector3.UP, turns[0])
 	if rolls.is_valid():
 		for turn: float in turns:
-			var way := back.rotated(Vector3.UP, turn)
-			if rolls.call(ball, ball + way * (drawn_m * (1.0 - share) + CLEAR_M)):
+			var way := first.rotated(Vector3.UP, turn)
+			var end := ball + way * (drawn_m * (1.0 - share) + CLEAR_M)
+			if turns == ROLL_WAYS and Vector2(end.x - machine.x, end.z - machine.z).length() < BODY_M:
+				continue
+			if rolls.call(ball, end):
 				out = way
 				break
 	var along := out.cross(Vector3.UP)
