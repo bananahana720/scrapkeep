@@ -473,8 +473,9 @@ func use(index: int) -> void:
 	if _is_park[target]:
 		# Shown from now on, so its rock has to hang too.
 		_grounds[target].finish()
-		if is_instance_valid(_plants.get(target)):
-			_plants[target].finish()
+		var plants: Flora = _plants.get(target)
+		if is_instance_valid(plants):
+			plants.finish()
 	stage = target + 1
 	_arena = false
 	_stage_rev += 1

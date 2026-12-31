@@ -74,9 +74,14 @@ func is_done() -> bool:
 # Whoever enters the park now has it whole.
 func finish() -> void:
 	while not _steps.is_empty():
-		(_steps.pop_front() as Callable).call()
+		_next_step()
 	BackgroundLoads.drop_claims(_claims)
 	_held.clear()
+
+
+func _next_step() -> void:
+	var step: Callable = _steps.pop_front()
+	step.call()
 
 
 func _grow() -> void:
@@ -85,7 +90,7 @@ func _grow() -> void:
 	var from := Time.get_ticks_usec()
 	var until := from + BuildBudget.remaining_usec(STEP_USEC)
 	while not _steps.is_empty() and Time.get_ticks_usec() < until:
-		(_steps.pop_front() as Callable).call()
+		_next_step()
 	BuildBudget.record(Time.get_ticks_usec() - from)
 	if _steps.is_empty():
 		_held.clear()
@@ -480,7 +485,8 @@ func _batch(species: String, xfs: Array) -> void:
 # One piece for each step of detail, also of what lies loose under the species. `xfs` may still fill up until they run.
 func _batches(species: String, xfs: Array) -> Array[Callable]:
 	var steps: Array[Callable] = []
-	for step in (Rows.SPECIES[species].reach as Array).size():
+	var reach: Array = Rows.SPECIES[species].reach
+	for step in reach.size():
 		steps.append(_batch_step.bind(species, step, xfs))
 	if Rows.SPECIES[species].has("loose"):
 		steps.append_array(_batches(Rows.SPECIES[species].loose, xfs))
@@ -533,7 +539,9 @@ func _shed(stands: Array, ground: Callable) -> Array[Callable]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
 	var steps: Array[Callable] = []
-	var shedding := stands.filter(func(stand: Array) -> bool: return int(Rows.SPECIES[stand[0]].get("drop", 0)) > 0)
+	var shedding := stands.filter(func(stand: Array) -> bool:
+		var row: Dictionary = Rows.SPECIES[stand[0]]
+		return int(row.get("drop", 0)) > 0)
 	for from in range(0, shedding.size(), PATCHES_A_STEP):
 		steps.append(_let_fall.bind(shedding.slice(from, from + PATCHES_A_STEP), ground, rng, at, falls))
 	steps.append(_hang_drift.bind(at, falls))
