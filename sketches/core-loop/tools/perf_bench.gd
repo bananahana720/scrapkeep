@@ -493,7 +493,7 @@ func _landing(kit, at: Vector3, where: String) -> void:
 	var row := _row(at, "breach", where)
 	var built: int = kit.terrain.builds
 	var hits_before: int = kit.carve_stats["breach_hits"]
-	var queued: int = kit._late.size()
+	var queued: int = kit.breaches_due.size()
 	var saved: int = kit.late_work
 	if (_plant == "late-flat" and where == "slab") or (_plant == "stand-late" and where == "stand"):
 		kit.late_work = 1
@@ -504,8 +504,8 @@ func _landing(kit, at: Vector3, where: String) -> void:
 	row["builds"] = kit.terrain.builds - built
 	row["level"] = bool(kit.last_landing["level"])
 	row["tick_ms"] = []
-	if kit._late.size() > queued:
-		row["late"] = kit._late.back()
+	if kit.breaches_due.size() > queued:
+		row["late"] = kit.breaches_due.back()
 		_pending.append(row)
 	else:
 		row["shares"] = 1
@@ -1213,7 +1213,7 @@ func _finish() -> void:
 		"carves": _carves, "carve_budget_ms": CARVE_BUDGET_MS,
 		"carve_max_ms_by": _max_by_ground(), "carve_where": _where_summary(),
 		"carve_builds": _carves.reduce(func(n, c): return n + int(c.get("builds", 0)), 0),
-		"notes": {"derived": "none: a queued carve's ticks to the hit are read from the kit's breach_hits count after its own _step_late, one physics tick at a time; a light (slab) carve's 0 ticks are its breach_hits rise inside the landing call (hit_in_call 1)",
+		"notes": {"derived": "none: a queued carve's ticks to the hit are read from the kit's breach_hits count after its own step_breaches, one physics tick at a time; a light (slab) carve's 0 ticks are its breach_hits rise inside the landing call (hit_in_call 1)",
 			"old_keying_at_the_p3_stand": "planted keep_one_placement made 0 builds at this stand (Andrew's park shares no shape placed twice near it); the hitch fix is proven synthetically, by tests/rivet_warm_hitch_test.gd",
 			"carve_time": "landing_ms is the landing call (first share, and the hit when light); tick_ms is each physics tick a queued carve was in (its later shares and its hit)"},
 		"carve_max_ms": _carves.reduce(func(m, c): return maxf(m, float(c.get("ms", 0.0))), 0.0),
@@ -1303,7 +1303,7 @@ func _site_landing(kit, at: Vector3, heading: Vector3, budget: int) -> Dictionar
 	ult._ride = stub
 	var aimed: Vector3 = kit._flat(kit._heading()).normalized()
 	var built: int = kit.terrain.builds
-	var queued: int = kit._late.size()
+	var queued: int = kit.breaches_due.size()
 	var hits: int = kit.carve_stats["breach_hits"]
 	var begin := Time.get_ticks_usec()
 	kit.landing("p3", at, 1.0, 1.0)
@@ -1312,8 +1312,9 @@ func _site_landing(kit, at: Vector3, heading: Vector3, budget: int) -> Dictionar
 	var last: Dictionary = kit.last_landing
 	var row := {"level": bool(last["level"]), "fit": int(kit.carve_stats["breach_hits"]) == hits + 1, "shares": int(last["shares"]),
 		"work": int(last.get("work", 0)), "landing_ms": snappedf(total, 0.001)}
-	while kit._late.size() > queued:
-		kit._late.pop_back()
+	if kit.breaches_due.size() > queued:
+		@warning_ignore("unsafe_method_access")
+		kit._drop_late()
 	kit.selected_shapes.clear()
 	var reach: float = kit.breach_reach()
 	var t0 := Time.get_ticks_usec()

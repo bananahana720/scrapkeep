@@ -1057,7 +1057,11 @@ func landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
 	if _shade_late(late, landing_work(bool(late["level"]))):
 		result = _breach(id, _late_shape(late), at, heading, reach, pins, damage)
 	else:
-		_late.append(late)
+		var next: int = late["next"]
+		var sector: Dictionary = late["sector"]
+		var cells: Array = sector["cells"]
+		late["work_on"] = CutWork.new(at, cells.slice(next), sector["hull"], {}, late["cuts"])
+		breaches_due.append(late)
 	var ride = combat.ultimate.flight_ride() if combat.ultimate != null else null
 	if ride != null:
 		ride.mode = RideRail.LINE
@@ -1078,11 +1082,17 @@ func landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
 
 
 func _breach(id: String, shape: Dictionary, at: Vector3, heading: Vector3, reach: float, pins: float, damage: float) -> Array:
+	shape["strict_angle"] = true
+	var result := _breach_hits(select(shape), at, heading, reach, pins, damage)
+	_leave_breach(id, shape)
+	return result
+
+
+func _breach_hits(enemies: Array, at: Vector3, heading: Vector3, reach: float, pins: float, damage: float) -> Array:
 	carve_stats["breach_hits"] += 1
 	var hits := 0
 	var dealt := 0.0
-	shape["strict_angle"] = true
-	for enemy in select(shape):
+	for enemy in enemies:
 		if _warden(enemy) or _boss(enemy):
 			dealt += combat.apply_ult_hit(enemy, "slam", damage, at, true)
 		else:
@@ -1092,12 +1102,15 @@ func _breach(id: String, shape: Dictionary, at: Vector3, heading: Vector3, reach
 			combat.apply_kit_hit(enemy, "slam", slam_force(damage), heading, {"knock": Ultimate.LANDING_KNOCK * falloff * pins, "source": "special", "impact": "slam"})
 			dealt += damage
 		hits += 1
+	return [hits, dealt]
+
+
+func _leave_breach(id: String, shape: Dictionary) -> void:
 	if id in BEAM_PIECES:
 		_sweep_blade("rivet_breach", shape)
 	else:
 		_draw_shape("rivet_breach", shape)
 	_scar_left = maxf(_scar_left, Weapons.FULL_CUT_SCAR)
-	return [hits, dealt]
 
 
 const LATE_TICKS := 5
@@ -1123,7 +1136,7 @@ func level_ground(faces: Array, at: Vector3) -> bool:
 	var normal := TerrainFaces.ground_normal(faces, at)
 	return normal.y >= cos(deg_to_rad(LEVEL_GROUND_DEG))
 
-var _late: Array = []
+var breaches_due: Array = []
 
 var carve_stats := {"full_cut": 0, "breach_started": 0, "breach_flat": 0, "breach_slope": 0, "breach_uncut": 0, "shares": 0, "breach_hits": 0}
 
@@ -1139,7 +1152,7 @@ func _carve_late(id: String, at: Vector3, heading: Vector3, reach: float, pins: 
 	var cut_list := SectorCarver.cuts(at, merged, cells, shadows, sector["hull"])
 	var start := Engine.get_physics_frames()
 	var late := {"centre": _commit_beam(at, heading, reach, 0.0), "start": start, "due": start + LATE_TICKS, "sector": sector,
-		"cell_cuts": [], "next": 0, "shaded": -1, "lit": [], "shadows": shadows, "id": id, "at": at, "heading": heading,
+		"cuts": cut_list, "cell_cuts": [], "next": 0, "lit": [], "shadows": shadows, "id": id, "at": at, "heading": heading,
 		"reach": reach, "pins": pins, "damage": damage, "level": level, "record": combat.ultimate.current_record() if combat.ultimate != null else {}}
 	carve_stats["breach_started"] += 1
 	late["shares"] = 0
@@ -1181,24 +1194,49 @@ func _late_shape(late: Dictionary) -> Dictionary:
 	return _sector_shape(late["sector"], late["result"], late["shadows"], late["centre"])
 
 
-func _step_late(now := Engine.get_physics_frames()) -> void:
-	for late in _late:
-		if now > int(late["start"]) and now > int(late["shaded"]) and not late.has("result"):
-			late["shaded"] = now
-			if _shade_late(late):
-				late["carved"] = now
-	while not _late.is_empty() and _late[0].has("result") and now >= int(_late[0]["due"]) and now > int(_late[0].get("carved", -1)):
-		var late: Dictionary = _late.pop_front()
-		var result := _breach(late["id"], _late_shape(late), late["at"], late["heading"], late["reach"], late["pins"], late["damage"])
-		if combat.ultimate != null:
-			combat.ultimate.report_landing(late["record"], late["id"], late["at"], result)
+# What the landing could not carve itself is carved on worker threads. As with a Full Cut, a game that counts ticks
+# waits for them at the due tick, and a player's game lets it land when it is done, at the latest CUT_LATEST ticks after
+# the landing on whoever stands in it with nothing between.
+func step_breaches(now := Engine.get_physics_frames()) -> void:
+	var wait := cuts_wait and (SimClock.ticks or AppShell.headless())
+	for late: Dictionary in breaches_due.duplicate():
+		if now < int(late["due"]):
+			return
+		var work: CutWork = late["work_on"]
+		var landed: bool = late.has("landed")
+		if work.done(wait):
+			breaches_due.erase(late)
+			var lit: Array = late["lit"]
+			lit.append_array(work.lit_cells())
+			late["result"] = lit
+			carve_stats["breach_slope"] += 1
+			var shape := _late_shape(late)
+			shape["strict_angle"] = true
+			if not landed:
+				_land_late(late, select(shape))
+			_leave_breach(late["id"], shape)
+		elif not landed and now >= int(late["start"]) + CUT_LATEST:
+			late["landed"] = true
+			var sector: Dictionary = late["sector"]
+			var whole := _sector_shape(sector, sector["cells"], [], late["centre"])
+			whole["strict_angle"] = true
+			_land_late(late, select(whole).filter(_in_the_open.bind(late["at"])))
+
+
+func _land_late(late: Dictionary, enemies: Array) -> void:
+	var result := _breach_hits(enemies, late["at"], late["heading"], late["reach"], late["pins"], late["damage"])
+	if combat.ultimate != null:
+		combat.ultimate.report_landing(late["record"], late["id"], late["at"], result)
 
 
 func _drop_late(report := false) -> void:
-	var dropped := _late
-	_late = []
-	if report and combat.ultimate != null:
-		for late in dropped:
+	var dropped := breaches_due
+	breaches_due = []
+	for late: Dictionary in dropped:
+		var work: CutWork = late["work_on"]
+		work.stop()
+		_cuts_dropped.append(work)
+		if report and combat.ultimate != null and not late.has("landed"):
 			combat.ultimate.report_landing(late["record"], late["id"], late["at"], [0, 0.0])
 
 
@@ -1299,7 +1337,7 @@ func step(delta: float) -> void:
 	_step_rail_grind(delta)
 	_step_preview()
 	_step_piece(delta)
-	_step_late()
+	step_breaches()
 	step_cuts()
 	_step_cards()
 

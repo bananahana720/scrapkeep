@@ -7,7 +7,7 @@ extends "res://tests/rivet_full_cut_late_test.gd"  # old map: none, it sets the 
 
 func _initialize() -> void:
 	_t = T.new("rivet_cut_bound_test")
-	_expected_checks = 8
+	_expected_checks = 15
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -65,4 +65,41 @@ func _run() -> void:
 	_t.check("then it is drawn", _kit.cuts_due.is_empty() and _kit.blade.shapes.has("rivet_scar"))
 	_t.eq("and hits nobody twice", _hits(open).size(), 1)
 	_t.check("nor whom the wall covers", _hits(hidden).is_empty())
+	await _late_landing()
 	_finish()
+
+
+# The same for the landing of an ultimate that needs more than its own step to be carved.
+func _late_landing() -> void:
+	await _fresh()
+	var open: Node3D = await _stand()
+	var hidden := _enemy("chaser", 14.0)
+	hidden.set_physics_process(false)
+	await physics_frame
+	var gate := Semaphore.new()
+	var held: Array[int] = []
+	for _i: int in OS.get_processor_count():
+		held.append(WorkerThreadPool.add_task(gate.wait, false))
+	_piece("foundry_cutter", Vector3.RIGHT)
+	_kit.late_work = 1
+	var landed := Engine.get_physics_frames()
+	_kit.landing("foundry_cutter", _player.ball_position(), 1.0, 1.0)
+	_kit.late_work = Kit.LATE_WORK
+	_kit.step_breaches(landed + Kit.CUT_LATEST - 1)
+	_t.check("a landing: the game goes on while the workers are late", _kit.breaches_due.size() == 1 and _hits(open).is_empty())
+	_kit.step_breaches(landed + Kit.CUT_LATEST)
+	_t.eq("a landing: at the latest tick it lands on who stands in the open", _hits(open).size(), 1)
+	_t.check("a landing: not on who stands behind the wall", _hits(hidden).is_empty())
+	_t.check("a landing: its scar waits for the workers", _kit.breaches_due.size() == 1 and not _kit.blade.shapes.has("rivet_breach"))
+	for _i: int in held.size():
+		gate.post()
+	for task: int in held:
+		WorkerThreadPool.wait_for_task_completion(task)
+	for _i: int in 300:
+		if _kit.breaches_due.is_empty():
+			break
+		await physics_frame
+		_kit.step_breaches(landed + Kit.CUT_LATEST + 1)
+	_t.check("a landing: then it is drawn", _kit.breaches_due.is_empty() and _kit.blade.shapes.has("rivet_breach"))
+	_t.eq("a landing: and hits nobody twice", _hits(open).size(), 1)
+	_t.check("a landing: nor whom the wall covers", _hits(hidden).is_empty())
