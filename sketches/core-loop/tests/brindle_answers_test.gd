@@ -71,8 +71,9 @@ func _order() -> void:
 	var _silent := _t.check("without a fire he leaves a warden's order alone", not boss.plate_reading().has("job"))
 	var want: Array[String] = ["bait_charge", "leave_wall", "leave_wall", "bait_charge"]
 	var _held := _t.eq("the order leads off the wall from the warning until the fire is out", said, want)
-	boss.hazards.erase(mark)
 	mark.free()
+	var _freed := _t.eq("a fire that is gone from the scene gives no order", _said(boss), "bait_charge")
+	boss.hazards.clear()
 
 
 func _said(boss: Boss) -> String:
