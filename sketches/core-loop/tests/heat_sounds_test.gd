@@ -1,12 +1,13 @@
 extends SceneTree
 
 # Rule: what the heat works do to the ball, or for it, is heard, each with a sound of its own; the ball that catches fire
-# is heard once, and bubbles in a row climb (presentation/heat_sounds.gd).
+# is heard once, and bubbles in a row climb. Fires, pools and draughts have a voice where they lie (presentation/heat_sounds.gd).
 
 const T := preload("res://tests/support/t.gd")
 const Works := preload("res://src/world/heat_works.gd")
 const Sounds := preload("res://src/presentation/heat_sounds.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 
 @warning_ignore_start("return_value_discarded")
 
@@ -15,15 +16,24 @@ var _heard: Array[Dictionary] = []
 
 
 func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
 	var works := Works.new()
 	root.add_child(works)
+	# The great fight's works hang high up, and their rows are in world metres all the same.
+	works.position = Vector3(0, 400, 0)
 	works.setup(null, [{"kind": "fuse", "id": "fuse", "points": [[3, 1, -40], [0, 1, -60]], "opens": "gate"},
-		{"kind": "gate", "id": "gate", "at": [50, 1, 0], "size": [4, 4, 1]}])
+		{"kind": "gate", "id": "gate", "at": [50, 1, 0], "size": [4, 4, 1]},
+		{"kind": "fire", "at": [10, 1, 0], "size": [4, 4, 8]}, {"kind": "pool", "at": [20, 1, 0], "size": [4, 1, 8]},
+		{"kind": "draught", "at": [30, 1, 0], "size": [4, 9, 4], "push": 20.0}])
 	works.set_physics_process(false)
 	var sounds := Sounds.new()
 	root.add_child(sounds)
 	sounds.setup(func() -> Vector3: return Vector3.ONE, _hear)
 	sounds.listen(works)
+	_standing(works)
 	works.thrown.emit(Vector3.ZERO, 1.0, Vector3.UP)
 	works.melted.emit(Vector3.ZERO, Vector3.ONE)
 	works.fuse_lit.emit("fuse")
@@ -46,6 +56,17 @@ func _initialize() -> void:
 	sounds._process(0.1)
 	sounds.free()
 	quit(_t.verdict())
+
+
+# The fuse and the gate have none.
+func _standing(works: Works) -> void:
+	var voices := {}
+	for child in works.get_children():
+		if child is Anchor:
+			var voice: Anchor = child
+			voices[voice.set_id] = voice.global_position
+	_t.eq("fire, pool and draught are heard where they lie, nothing else", voices,
+		{"heat_fire": Vector3(10, 1, 0), "heat_pool": Vector3(20, 1, 0), "rising_air": Vector3(30, 1, 0)})
 
 
 func _names() -> Array:

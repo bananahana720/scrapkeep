@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What the great places of worlds 2 and 3 sound like while the ball rolls past them.
+"""What the places of worlds 2 to 4 sound like while the ball rolls past them.
 
     python3 places.py <core-loop>/assets/audio/world
 
@@ -134,9 +134,61 @@ def sails(r):
     return out
 
 
+def fire(r):
+    """A bed of coals as wide as a road: it draws breath, crackles, and now and then a log settles."""
+    size = n(10.0)
+    out = 0.7 * level(shape(size, [(190, 0.5, 1.0), (420, 0.4, 0.4)], r)) * sway(size, 0.4, [3, 5, 8, 13], r)
+    out += 0.12 * level(shape(size, [(6600, 0.4, 1.0)], r)) * sway(size, 0.5, [4, 7, 11], r)
+    for burst in r.uniform(0, 1, 16):
+        at = burst * size
+        for k in range(r.integers(2, 7)):
+            by = 2 ** r.normal(0, 0.35)
+            put(out, at, r.uniform(0.5, 2.2) * grain([(5600 * by, 0.0025, 0.8), (720 * by, 0.006, 1.0)]))
+            at += r.exponential(0.045) * RATE
+    for at in (0.31, 0.78):
+        put(out, at * size, 2.2 * grain([(168, 0.07, 1.0), (301, 0.04, 0.5)]))
+    return out
+
+
+def pool(r):
+    """Water on hot stone: a low simmer, and fat bubbles that let go, each with a little upward gulp."""
+    size = n(9.0)
+    out = 0.45 * level(shape(size, [(240, 0.4, 1.0), (6200, 0.4, 0.15)], r)) * sway(size, 0.3, [3, 5, 9], r)
+    for at in np.sort(r.uniform(0, 1, 30)):
+        long = n(r.uniform(0.05, 0.13))
+        share = np.arange(long) / long
+        hz = r.choice([260, 330, 392, 494, 587]) * (1 + 0.55 * share ** 2)
+        put(out, at * size, r.uniform(0.5, 2.0) * np.sin(2 * np.pi * np.cumsum(hz) / RATE) * np.sin(np.pi * share) ** 0.7)
+    return out
+
+
+def rising_air(r):
+    """Air that turns as it climbs: three slow turns that lean upward, and the grit it carries round."""
+    size = n(9.0)
+    turn = (np.arange(size) / size * 6) % 1.0
+    out = 0.0
+    for hz, a, b in [(230, 0.0, 0.5), (345, 0.25, 0.6), (520, 0.5, 0.7)]:
+        out = out + level(shape(size, [(hz, 0.3, 1.0)], r)) * (0.35 + np.exp(-((((turn - a) % 1.0) - 0.4) / (0.3 * b + 0.1)) ** 2))
+    out += 0.35 * level(shape(size, [(6900, 0.35, 1.0)], r)) * (0.25 + 0.75 * np.sin(np.pi * turn) ** 4)
+    return out
+
+
+def isle_falls(r):
+    """Water that falls so far that it is rags before it lands: a thin hiss, and clumps that tear and flutter past."""
+    size = n(12.0)
+    out = 0.5 * level(shape(size, [(520, 0.7, 1.0), (6400, 0.6, 0.55)], r)) * sway(size, 0.3, [2, 5, 9], r)
+    for at in np.sort(r.uniform(0, 1, 34)):
+        long = n(r.uniform(0.16, 0.42))
+        share = np.arange(long) / long
+        rag = np.convolve(r.normal(0, 1, long), np.hanning(27) / 13.5, "same")
+        put(out, at * size, r.uniform(0.6, 1.8) * rag * share ** 1.5 * (1 - share) ** 0.5 * (1 + 0.5 * np.sin(2 * np.pi * 19 * np.arange(long) / RATE)))
+    return out
+
+
 PLACES = {"place_headframe": headframe, "place_sinkhole": sinkhole, "place_vent": vent,
           "place_sky_island": sky_island, "place_spire": spire, "place_cable": cable,
-          "place_sails": sails}
+          "place_sails": sails, "place_fire": fire, "place_pool": pool, "place_rising_air": rising_air,
+          "place_isle_falls": isle_falls}
 
 
 def finish(x):

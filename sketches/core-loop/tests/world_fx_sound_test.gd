@@ -61,7 +61,8 @@ func _table() -> void:
 			t.check("%s puffs with a pulsed spec of its own set" % key, Specs.SETS[key].has(of) and Specs.SPECS[of].has("pulse"), of)
 	# The critique's named gaps (E10) and the two found beside them.
 	for key in ["ball_splash", "spill_falls", "spill_powerhouse", "landmark_penstock_tower", "spill_flood", "landmark_dam", "spill_wake",
-			"landmark_headframe", "landmark_sinkhole", "landmark_sky_island", "landmark_spire", "hd_cable", "dig_vent", "hung_cloth"]:
+			"landmark_headframe", "landmark_sinkhole", "landmark_sky_island", "landmark_spire", "hd_cable", "dig_vent", "hung_cloth",
+			"heat_fire", "heat_pool", "rising_air", "isle_falls"]:
 		t.check("%s has a sound" % key, Specs.SOUNDS.has(key))
 
 
