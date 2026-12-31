@@ -237,6 +237,24 @@ function parseAssertConditionAt(rawLines, lineIdx) {
   return { cond, endIdx: joined.endIdx };
 }
 
+const OWN_END_RE = /^[^#\n]*\bquit\s*\(/m;
+const HEARS_ERRORS_RE = /\.verdict\s*\(/;
+
+export function lintOwnEnd(file, text) {
+  if (!file.endsWith("_test.gd") || HEARS_ERRORS_RE.test(text)) return [];
+  const own = OWN_END_RE.exec(text);
+  if (!own) return [];
+  return [
+    {
+      rule: "L73",
+      path: file,
+      line: text.slice(0, own.index).split("\n").length,
+      message:
+        "the test ends by its own count and passes over a script error; end it with quit(_t.verdict()) (T is res://tests/support/t.gd)",
+    },
+  ];
+}
+
 export function lintL73(file, text) {
   const hasAssertHint =
     text.includes("check(") || text.includes("assert(") || text.includes("_report(");

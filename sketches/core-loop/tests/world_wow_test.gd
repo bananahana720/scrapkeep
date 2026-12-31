@@ -72,6 +72,9 @@ func _run() -> void:
 		t.check("Crown loads a cutout net on its actual deck", net != null and net.get_active_material(0) is ShaderMaterial)
 		t.check("deck carries tension hardware", bridge.find_children("*", "MeshInstance3D", true, false).size() > 3)
 		break
+	# Gates look for free ground, and the crater and the bridge stand where these are put.
+	for placed in holder.get_children():
+		placed.free()
 	var gates := Gates.new()
 	holder.add_child(gates)
 	gates.setup(Flat.new())

@@ -2,6 +2,7 @@ extends SceneTree
 
 const Director := preload("res://src/world/event_director.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkEvents := preload("res://src/core/park_events.gd")
 const Schema := preload("res://src/world/park/park_schema.gd")
 const ROOT := "res://src/world/park/"
 
@@ -130,7 +131,8 @@ func _stepped_facts(park: Dictionary) -> void:
 		_observe(f, park, live, started, bad)
 	var missing := []
 	for row in park.event_rows:
-		if not started.has(row.id):
+		# A row that is off and that no call may start never comes in a run. Its routes are still in every combination above.
+		if not started.has(row.id) and ParkEvents.answers(park.map, row.id):
 			missing.append(row.id)
 	if park.map == "park_dam":
 		_check("toe_vents_wake announces, starts and lands", announced.has("toe_vents_wake")

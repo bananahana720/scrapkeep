@@ -39,6 +39,17 @@ func add_use(action: String) -> int:
 	return glyph_uses[action]
 
 
+func add_uses(actions: Array[String]) -> void:
+	var changed := false
+	for action: String in actions:
+		if action.is_empty():
+			continue
+		glyph_uses[action] = uses(action) + 1
+		changed = true
+	if changed:
+		save()
+
+
 func seen(callout_id: String) -> bool:
 	return callout_id in callouts_seen
 
