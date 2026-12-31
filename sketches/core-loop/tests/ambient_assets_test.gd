@@ -309,7 +309,7 @@ func _feet(node: Node, anim: Animation) -> Dictionary:
 					var leg := ("arm_" if parts[0] in ["arm", "hand"] else "leg_") + parts[-1]
 					if not feet.has(leg):
 						var heights := PackedFloat32Array()
-						heights.resize(STEPS + 1)
+						var _size := heights.resize(STEPS + 1)
 						heights.fill(INF)
 						feet[leg] = heights
 					feet[leg][k] = minf(feet[leg][k], (_posed(skeleton, bone) * mi.skin.get_bind_pose(bind) * verts[v]).y)
