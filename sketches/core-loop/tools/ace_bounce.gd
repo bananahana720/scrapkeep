@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 const RATE := 44100.0
 
 
@@ -26,6 +27,8 @@ var _slow_scale := 0.3
 var _slowing := false
 var _slow_on_boss := false
 const BOSS_SLOW_AFTER := 0.15
+const HULL_FOR_A_TAKE := 5000.0
+var _went := 0
 var _bands: Array = []
 var _skips_before := 0
 var _skips_seen := 0
@@ -110,6 +113,7 @@ func _physics_process(delta: float) -> bool:
 			if kind.begins_with("steam_lift") or kind.begins_with("ride_"):
 				_facts.append([_now(), "world_fact", kind]))
 		return false
+	_go_to_stage()
 	if audio.has_method("mix_state"):
 		var state: String = audio.mix_state()
 		if _mix_states.is_empty() or _mix_states.back()[1] != state:
@@ -126,6 +130,25 @@ func _physics_process(delta: float) -> bool:
 	if (_end_at >= 0.0 and _now() >= _end_at) or _now() >= _seconds:
 		_finish()
 	return false
+
+
+# --to=<stage> goes to that stage at once and --boss=1 on into its arena. The hull then never gives out, so that the whole
+# length is a fight.
+func _go_to_stage() -> void:
+	if not _settings.has("to"):
+		return
+	var to := int(_settings["to"])
+	if _went == 0 and _game.flow.in_stage():
+		_went = 1
+		if to != _game.run.stage:
+			_game.flow.enter_stage(to, Vector3.ZERO, false)
+	elif _went == 1 and _game.ctx.terrain.is_ready(to):
+		_went = 2
+		if _settings.has("boss"):
+			_game.flow.enter_boss(Vector3.ZERO)
+	if _went > 0:
+		_game.run.max_hp = HULL_FOR_A_TAKE
+		_game.run.hp = HULL_FOR_A_TAKE
 
 
 func _skips(audio) -> int:
@@ -231,9 +254,18 @@ func _finish() -> void:
 		"ace_bands": _bands.size(), "ace_misses": misses if ace != null else -1, "ace_short_reads": short_reads if ace != null else -1,
 		"ace_render_ms_per_second": snappedf(render_usec / 1000.0 / maxf(rendered / RATE, 0.001), 0.01) if ace != null else -1.0,
 		"note": "section times are the render head in seconds from the recording's start; the ring and device add about 75 ms",
-		"facts": _facts, "ace_sections": sections, "mix_states": _mix_states, "cue_counts": _cue_counts(audio.cue_log), "cue_rows": _cue_rows(audio.cue_log, _base_sample), "duck_log": true}
+		"facts": _facts, "ace_sections": sections, "mix_states": _mix_states, "cue_counts": _cue_counts(audio.cue_log), "cue_rows": _cue_rows(audio.cue_log, _base_sample), "duck_log": true,
+		"lanes": _lanes(audio), "fight": {"states": MixRows.FIGHT_STATES, "lanes": audio.fight_mix()}}
 	var file := FileAccess.open(out.get_basename() + ".json", FileAccess.WRITE)
 	file.store_string(JSON.stringify(info, "  "))
 	file.close()
 	print("ace_bounce: %.1f s, %d facts, %d ACE entries, music skips %s -> %s" % [_now(), _facts.size(), sections.size(), info["music_skips"], out])
 	quit(0)
+
+
+# The lane of the effects mix each sound went through, by its event kind and its name.
+func _lanes(audio) -> Dictionary:
+	var lanes := {}
+	for cue: Array in audio.cue_log:
+		lanes["%s|%s" % [cue[0], cue[1]]] = audio.cue_lane(String(cue[0]), String(cue[1]))
+	return lanes

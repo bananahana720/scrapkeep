@@ -104,7 +104,7 @@ const KEST_SOUNDS := ["cable_kest_fizz", "cable_kest_set", "cable_kest_blast", "
 	"tick_kest_62", "tick_kest_57", "tick_kest_53", "raid_kest_stinger", "raid_kest_boom", "raid_kest_roll"]
 
 const TRIM_DB := {
-	"hit_tick": -3.0, "reclaim_tick": -8.0, "shot_click": -9.0, "cable_click": -9.0, "near_air": -6.0, "land_tap": -7.0,
+	"hit_tick": -3.0, "reclaim_tick": -8.0, "shot_click": -9.0, "cable_click": -9.0, "near_air": -3.0, "land_tap": -7.0,
 	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -5.0, "last_blow": 2.0,
 	"field_sign": -3.0, "field_withdraw": -3.0,
 	"ui_tick": -8.0, "hop": -10.0, "boost_whoosh": -6.0, "dash_whoosh": -5.0, "carve_release": -8.0,

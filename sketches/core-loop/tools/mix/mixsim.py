@@ -11,8 +11,12 @@ sounding in that window (other voices of the same sound left out), a third of an
 at least one band. Its score is the best band's margin over the rest, in dB; the median
 over all its starts is the number reported.
 
-What this does not hear: the music (it is not in the cue log), the bus levels (one gain for
-all effects at a moment, so it does not change who buries whom), distance and the limiter.
+A fight thins out the small effects and takes the lows from warnings and shots (mix_rows.gd
+LANES and FIGHT_MIXES). The run names each sound's lane and the levels in force, and a sound
+that starts in a fight is placed as its lane lets it through.
+
+What this does not hear: the music (it is not in the cue log), the level of the effects as a
+whole, how a warning presses the small effects down, distance and the limiter.
 numpy only.
 """
 import sys, os, json, math
@@ -48,6 +52,31 @@ def pitched(x, p):
         return x
     n = max(2, int(len(x) / p))
     return np.interp(np.arange(n) * p, np.arange(len(x)), x)
+
+
+lanes = run.get("lanes", {})
+fight = run.get("fight", {"states": [], "lanes": {}})
+states = run.get("mix_states", [])
+
+
+def in_fight(t):
+    now = [s for at, s in states if at <= t]
+    return bool(now) and now[-1] in fight["states"]
+
+
+def through_lane(x, lane):
+    """x as its lane lets it through in a fight: a level, and what a shelf adds below or above a frequency."""
+    row = fight["lanes"].get(lane)
+    if not row or len(x) < 2:
+        return x
+    f = np.maximum(np.fft.rfftfreq(len(x), 1 / RATE), 1.0)
+    low, high = (row.get("low"), row.get("high")) if lane == "rest" else (row, None)
+    db = np.full(len(f), float(row["db"]) if lane == "rest" else 0.0)
+    if low:
+        db += float(low["db"]) / (1 + (f / float(low["hz"])) ** 4)
+    if high:
+        db += float(high["db"]) / (1 + (float(high["hz"]) / f) ** 4)
+    return np.fft.irfft(np.fft.rfft(x) * 10 ** (db / 20), len(x))
 
 
 cues = []
@@ -93,6 +122,9 @@ live = defaultdict(list)
 for i, c in enumerate(cues):
     x = pitched(bufs[c["sound"]], c["pitch"]) * (10 ** (c["db"] / 20))
     a = int(c["t"] * RATE)
+    c["lane"] = lanes.get("%s|%s" % (c["kind"], c["sound"]), "")
+    if in_fight(c["t"]):
+        x = through_lane(x, c["lane"])
     x = x[:total_len - a].copy()
     c["a"], c["x"], c["cut"] = a, x, len(x)
     voices = [j for j in live[c["sound"]] if cues[j]["a"] + cues[j]["cut"] > a]
@@ -207,7 +239,7 @@ stolen = Counter(c["sound"] for c in cues if c.get("stolen") and not c.get("stop
 say("  voices cut short by the voice limit: %d (%s)" % (sum(stolen.values()), ", ".join("%s %d" % kv for kv in stolen.most_common(6))))
 say("")
 say("HEARD OR BURIED  each sound's best band against everything else sounding, median over its starts")
-say("  %-30s %6s %7s %7s %8s %7s  %s" % ("sound", "starts", "median", "buried", "whole", "level", "most often under"))
+say("  %-30s %6s %7s %7s %8s %7s  %-5s  %s" % ("sound", "starts", "median", "buried", "whole", "level", "lane", "most often under"))
 rows = []
 for name, got in by_sound.items():
     best = np.array([g[0] for g in got])
@@ -217,11 +249,12 @@ for name, got in by_sound.items():
                  ", ".join("%s %d" % kv for kv in masker[name].most_common(3))))
 rows.sort()
 for med, name, count, share, whole, level, under in rows:
-    say("  %-30s %6d %+6.1f  %5.0f%%  %+7.1f %+6.1f  %s" % (name[:30], count, med, share * 100, whole, level, under))
+    lane = Counter(c["lane"] for c in cues if c["sound"] == name).most_common(1)[0][0]
+    say("  %-30s %6d %+6.1f  %5.0f%%  %+7.1f %+6.1f  %-5s  %s" % (name[:30], count, med, share * 100, whole, level, lane, under))
 say("")
 say("  median: dB by which the sound leads its best third-octave band. Under 0 it does not lead anywhere.")
 say("  buried: share of its starts that lead no band. whole: its energy against all else in the window.")
-say("  level: the median level the game played it at, in dB (trim, priority, crowd and distance).")
+say("  level: the median level the game played it at, in dB (trim, priority, crowd and distance), before its lane.")
 
 open(out_path, "w").write("\n".join(lines) + "\n")
 print("\n".join(lines))

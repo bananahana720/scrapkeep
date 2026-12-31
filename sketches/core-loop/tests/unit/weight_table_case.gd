@@ -9,11 +9,17 @@ const Events := preload("res://src/core/game_events.gd")
 const Windup := preload("res://src/presentation/windup_rows.gd")
 const Posture := preload("res://src/combat/boss_posture.gd")
 const Audio := preload("res://src/presentation/audio.gd")
+const T := preload("res://tests/support/t.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Palette := preload("res://src/core/palette.gd")
 const CLASSES := ["none", "hit", "heavy", "massive", "climax"]
 const FIELDS := ["stop_ms", "shake", "kick", "punch_fov", "fx_scale", "body", "body_st"]
-const EXPECTED_CHECKS := 36
+const EXPECTED_CHECKS := 39
+# What a row's sound is played at (trim, the row's own db, its priority's step): the loudest rows stand at 0 dB.
+const LOUDEST_ROW_DB := 0.0
+# A near miss over the tear of the shot that missed, once the tear has stepped down for it.
+const NEAR_MISS_OVER_TEAR_DB := 14.5
 # The shared slam's body floor: 967af1e4's band held it within 3 dB of the slam_boom recipe
 # (rms -10.97 dB), so about -13.97; fixed here on 2026-10-17 when slam_boom became a file.
 const SLAM_RMS_FLOOR_DB := -14.0
@@ -163,7 +169,25 @@ func run(t) -> void:
 	var first: Dictionary = event_script.call("weigh", "enemy_struck", args)
 	first.shake = 999.0
 	t.check("weigh is pure", args == snapshot and event_script.call("weigh", "enemy_struck", args).shake != 999.0, "arguments and shared rows remain unchanged")
+	_row_levels(t, constants)
 	t.eq("weight case check count", t.checks - before + 1, EXPECTED_CHECKS)
+
+
+func _row_levels(t: T, constants: Dictionary) -> void:
+	var levels := {}
+	for table: String in constants:
+		if not constants[table] is Dictionary:
+			continue
+		for kind: Variant in constants[table]:
+			var row: Variant = constants[table][kind]
+			var sound: String = Rows.heard(row) if row is Dictionary else ""
+			if sound != "":
+				levels["%s.%s" % [table, kind]] = Bank.trim_db(sound) + float(row.get("db", 0.0)) + float(Audio.PRIORITY_DB[int(row.get("priority", 1))])
+	t.check("the sound tables were read", levels.size() > 300 and levels.has("WORLD_ROWS.hook_taken"), "%d rows with a sound" % levels.size())
+	var loud: Array = levels.keys().filter(func(id: String) -> bool: return levels[id] > LOUDEST_ROW_DB + 0.01)
+	t.check("no row plays its sound over the loudest", loud.is_empty(), str(loud.map(func(id: String) -> String: return "%s %.1f dB" % [id, levels[id]])))
+	var over: float = Bank.trim_db("near_air") - Bank.trim_db("threat_tear") - MixRows.room_db("near_air", "threat_tear", true)
+	t.check("a near miss stands over the shot that missed", over >= NEAR_MISS_OVER_TEAR_DB - 0.01, "%.1f dB" % over)
 
 
 func _frame_ids(fact: String, overrides: Dictionary) -> Array:

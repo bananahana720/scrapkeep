@@ -179,7 +179,7 @@ const MAKE_ROOM := {
 	"crowd_broken": {"db": -14.0, "hold_s": 0.7, "only": ["hit_tick", "shot_click", "reclaim_tick", "scrap_tick", "cog_tick", "cable_click",
 		"synergy_hit", "panel_ratchet", "panel_note"]},
 	"near_whoosh": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
-	"near_air": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
+	"near_air": {"db": -12.0, "hold_s": 0.3, "only": ["threat_tear"]},
 	"core_slam": {"db": -4.0, "hold_s": 0.15, "only": ["armor_holds", "armor_gives"], "late": true},
 	"reactor_tick": {"db": -8.0, "hold_s": 0.35, "only": ["bomb_blast_1", "bomb_blast_2", "bomb_blast_3"]},
 	"threat_window": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
