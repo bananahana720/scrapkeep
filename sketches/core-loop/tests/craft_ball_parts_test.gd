@@ -39,6 +39,12 @@ const EVERY := 4
 # the second stands in the lower row, which never steps.
 const GRAZES := {"load_dividend": 1, "gatling_heart": 2}
 const GRAZE_M := 0.05
+# Slopes the ball stands on, how many ways each faces and the gun points, and how deep a part may touch the ground.
+const SLOPES: Array[float] = [15.0, 30.0, 45.0, 90.0]
+const FACINGS := 8
+const GUN_WAYS := 4
+const TOUCH_M := 0.005
+const JUMP_DEG := 2.0
 
 var checks := T.new("craft_ball_parts_test")
 
@@ -281,8 +287,84 @@ func _look_at_gun() -> void:
 		var seen := await _sweep(pod, held, tall.filter(func(id: String) -> bool: return id != part).slice(0, 2) + [part], false)
 		var _above := checks.check("%s at the bottom stays off the ground, whichever way the gun points" % part, seen.adrift < 0.01 and seen.poses == LOW_STEPS and seen.low > GROUND_M, "%.3f m from the middle" % seen.low)
 	_look_at_return(held, ball.global_basis, tall.slice(0, Accretion.MAX_PIECES))
+	var lowest := tall.filter(func(id: String) -> bool: return id not in LOW).slice(0, HELD - 1)
+	var _at := lowest.insert(2, "halo_rig")
+	_look_at_slopes(pod, held, lowest)
 	ball.free()
 	painter.free()
+
+
+func _slope(steep: float, way: float) -> Vector3:
+	return Basis(Vector3.UP, deg_to_rad(way)) * Vector3.UP.rotated(Vector3.RIGHT, deg_to_rad(steep))
+
+
+# The ball comes to rest on this slope the way it does in a run, without a frame of waiting.
+func _stand_on(pod: Node3D, craft: CraftBall, normal: Vector3) -> void:
+	for again in 2:
+		var _bank := HeroAssets.update_carrier_bank(pod, normal, 100.0)
+	craft.settle()
+
+
+# How far any part turned, in degrees, at the largest of these steps from one slope to the next.
+func _largest_turn(pod: Node3D, craft: CraftBall, held: Accretion, normals: Array[Vector3]) -> float:
+	var most := 0.0
+	var before: Array[Quaternion] = []
+	for normal in normals:
+		_stand_on(pod, craft, normal)
+		var now: Array[Quaternion] = []
+		for piece in held.pieces():
+			now.append(piece.global_basis.get_rotation_quaternion())
+		for i in before.size():
+			most = maxf(most, rad_to_deg(before[i].angle_to(now[i])))
+		before = now
+	return most
+
+
+# On a slope the ground comes up at the side. The parts lean away from it, and stand level again after it.
+func _look_at_slopes(pod: Node3D, held: Accretion, parts: Array) -> void:
+	var craft: CraftBall = pod.get_node(CraftBall.NODE_NAME)
+	var ring: Node3D = pod.get_node("WeaponRing")
+	held.show_build(0.0, parts, [])
+	for piece in held.pieces():
+		piece.scale = Vector3.ONE
+	var deepest: Dictionary[float, float] = {}
+	var worst: Dictionary[float, String] = {}
+	var off := 0.0
+	for gun_way in GUN_WAYS:
+		_stand_on(pod, craft, Vector3.UP)
+		ring.basis = Basis(Vector3.UP, TAU * gun_way / GUN_WAYS)
+		craft.settle()
+		var before: Array[Vector3] = []
+		for piece in held.pieces():
+			before.append(piece.global_position)
+		for steep in SLOPES:
+			for facing in FACINGS:
+				var normal := _slope(steep, 360.0 * facing / FACINGS)
+				_stand_on(pod, craft, normal)
+				for i in held.piece_count():
+					for view: MeshInstance3D in held.pieces()[i].find_children("*", "MeshInstance3D", true, false):
+						for at in _corners(view):
+							var reach := -(at - pod.global_position).dot(normal)
+							if reach > deepest.get(steep, 0.0):
+								deepest[steep] = reach
+								worst[steep] = parts[i]
+		_stand_on(pod, craft, Vector3.UP)
+		for i in before.size():
+			off = maxf(off, held.pieces()[i].global_position.distance_to(before[i]))
+	for steep in SLOPES:
+		var _above := checks.check("on a slope of %d degrees no part is in the ground" % steep, held.piece_count() == HELD and deepest.get(steep, INF) <= -GROUND_M + TOUCH_M, "%.3f m from the middle, %s" % [deepest.get(steep, INF), worst.get(steep, "")])
+	var _back := checks.check("back on level ground the parts are where they were", held.piece_count() == HELD and off < 0.001, "%.4f m off" % off)
+	var round_it: Array[Vector3] = []
+	for way in 361:
+		round_it.append(_slope(45.0, way))
+	var turned := _largest_turn(pod, craft, held, round_it)
+	var _smooth := checks.check("no part jumps while the slope turns under the ball", turned > 0.0 and turned < JUMP_DEG, "%.2f degrees at one degree" % turned)
+	var up_it: Array[Vector3] = []
+	for half in 181:
+		up_it.append(_slope(half * 0.5, 30.0))
+	turned = _largest_turn(pod, craft, held, up_it)
+	var _steady := checks.check("no part jumps while the slope gets steeper", turned > 0.0 and turned < JUMP_DEG, "%.2f degrees at half a degree" % turned)
+	_stand_on(pod, craft, Vector3.UP)
 
 
 # The old rolling ball may still send its last level after the parts have left the ring. They come back to the same places.
