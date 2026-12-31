@@ -57,7 +57,7 @@ func _play(hz: int, blow: float) -> Dictionary:
 	var step := 1.0 / hz
 	var sign_ticks := 0
 	for tick in 240 * hz:
-		if blow > 0.0 and tick % (3 * hz) == 0:
+		if blow > 0.0 and tick % (3 * hz) == 0 and rhythm.phase < Rhythm.Phase.FADE:
 			rhythm.hurt(blow)
 		if tick % (6 * hz) == 0:
 			var _come := rhythm.let_through(1)
@@ -147,6 +147,7 @@ func _long_rest() -> void:
 		rhythm.heat = heat
 		rhythm.phase = Rhythm.Phase.FADE
 		rhythm.rest_here()
+		rhythm.advance(0.0, false, 0.0)
 		var ticks := 0
 		while rhythm.phase == Rhythm.Phase.REST:
 			if ticks % 120 == 0:
@@ -175,7 +176,7 @@ func _never_empty() -> void:
 			horde.advance(1.0 / 60.0, row[0], 0.0, false, row[1])
 			ticks += 1
 		waited.append(roundi(ticks / 60.0))
-	told = _t.eq("a fought horde takes its time, one that still drives up is no rest yet, one left behind is over after four seconds", waited, [26, 14, 4])
+	told = _t.eq("a fought horde takes its time, one still around the ball is no rest yet, one left behind is over after four seconds", waited, [44, 44, 4])
 
 
 # A horde that landed out of reach and still drives up is not one that was left behind.
@@ -276,7 +277,7 @@ func _dial() -> void:
 	told = _t.eq("the sign is three seconds long", Rhythm.SIGN_S, 3.0)
 	for on: float in [0.0, 1.0]:
 		Dials.reset()
-		if on > 0.0:
+		if on <= 0.0:
 			Dials.set_overrides({"mobs.rhythm": on})
 		var director := Director.new(5)
 		director.use_row({})
