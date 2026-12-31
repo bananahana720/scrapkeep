@@ -3,7 +3,9 @@ extends RefCounted
 # The rules of a park that plays as a pinball table, without a park: docs/DESIGN.md, "The park as a table".
 # It counts seconds and ids and knows no node, so the same presses give the same result at every tick rate.
 
-const FAST_MPS := 14.0
+# A ball that only holds the stick settles at 13.0 to 14.4 m/s on flat ground (400 rolls in three parks), so a shot asks
+# for a slope, a dash or speed that was kept.
+const FAST_MPS := 16.0
 const LINK_S := 15.0
 const WRECK_S := 1.0
 const MOST := 5
@@ -75,7 +77,8 @@ func tick(delta: float) -> float:
 		if phase_left_s <= 0.0:
 			phase = NONE
 			return _end_chain()
-	if mult == 0:
+	# While the mode or its peak runs the chain holds: the player may fight.
+	if mult == 0 or phase != NONE:
 		return 0.0
 	left_s -= delta
 	return _end_chain() if left_s <= 0.0 else 0.0

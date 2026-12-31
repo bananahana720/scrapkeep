@@ -1,7 +1,7 @@
 extends Node3D
 
 # A park played as a pinball table: it watches the ball go through the shots of table_rows.gd, counts by table_rules.gd,
-# lights the ground at each shot and pays. It puts no force on the ball and brings no machine.
+# lights the ground at each shot and pays. It puts no force on the ball and brings no machine: a mode asks the park's one horde (horde.gd) to come.
 # A lit shot is a ring of cream arrow heads that point in, set flush like the inserts of a playfield. A made one is a
 # closed teal band. While the peak runs every light swells and shrinks.
 
@@ -116,6 +116,9 @@ func _on_killed(_kind: String, _at: Vector3, worth: int) -> void:
 func _tell_phase(before: String) -> void:
 	if rules.phase != before:
 		_ctx.events.table_phase.emit(rules.phase)
+		# The horde keeps its own siren, rest and limits. While it rests the mode runs with the machines that are there.
+		if rules.phase == TableRules.MODE:
+			_ctx.root.world.horde.call_horde(_ctx.player.shown_position())
 		if rules.phase == TableRules.PEAK and not _ctx.given.taken(PIECE % rules.peaks) and rules.peaks <= TableRules.PIECES:
 			_ctx.given.take(PIECE % rules.peaks)
 			_ctx.build.job_paid(_ctx.player.shown_position())

@@ -4,7 +4,7 @@ extends SceneTree
 # A park that plays as a pinball table (docs/DESIGN.md, "The park as a table"). The rules alone: a chain grows by
 # different shots only, pays only for machines beaten in it, starts a mode at three shots and a peak at six machines.
 # The rows: every shot named for a park stands in it, with three of them near enough for one chain. In the game: a
-# fast ball through a shot makes it, a slow one does not, a thrown machine does, the ball keeps its speed, and with the dial at 0 there is no table.
+# fast ball through a shot makes it, a slow one does not, a thrown machine does, three call the horde, the ball keeps its speed, and with the dial at 0 there is no table.
 # Evidence limit: whether the lights can be read and whether it is fun is for a drawn run and a player.
 
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
@@ -49,9 +49,9 @@ func _rules() -> void:
 	t.check("at x1 a machine pays no more than ever", r.pot == 0.0)
 	t.check("two shots are no mode yet", r.shoot("b") and r.phase == TableRules.NONE)
 	t.check("three are", r.shoot("c") and r.phase == TableRules.MODE)
-	r.tick(5.0)
+	t.check("the chain holds while the mode runs", r.tick(TableRules.LINK_S + 1.0) == 0.0 and r.mult == 3)
 	r.wreck(10.0)
-	t.check("a machine beaten gives a second back and counts for the pay", is_equal_approx(r.left_s, TableRules.LINK_S - 4.0) and r.pot > 0.0)
+	t.check("a machine beaten counts for the pay", r.pot > 0.0)
 	for i in TableRules.PEAK_WRECKS - 2:
 		r.wreck(10.0)
 	t.check("one machine short of the peak", r.phase == TableRules.MODE)
@@ -63,11 +63,18 @@ func _rules() -> void:
 	r.shoot("a")
 	t.check("the chain stops at x5", r.mult == TableRules.MOST)
 	var owed := r.pot
-	t.check("a chain that ends pays once, and every light is on", is_equal_approx(r.tick(TableRules.LINK_S), owed) and r.pot == 0.0 and r.mult == 0 and r.lit("a"))
+	t.check("a chain that ends pays once, and every light is on", is_equal_approx(r.tick(TableRules.PEAK_S), owed) and r.pot == 0.0 and r.mult == 0 and r.lit("a"))
+	r.shoot("b")
+	r.tick(5.0)
+	r.wreck(10.0)
+	t.check("a machine beaten gives a second back", is_equal_approx(r.left_s, TableRules.LINK_S - 4.0))
+	r.shoot("c")
+	r.wreck(10.0)
+	t.check("two shots without a mode run out by themselves", r.phase == TableRules.NONE and r.tick(TableRules.LINK_S) > 0.0 and r.mult == 0)
 	var alone := TableRules.new(["a", "b", "c", "d", "e"])
 	for id: String in alone.ids:
 		alone.shoot(id)
-	t.check("shots without a fight pay nothing", alone.tick(TableRules.LINK_S) == 0.0)
+	t.check("shots without a fight pay nothing", alone.tick(TableRules.MODE_S) == 0.0 and alone.mult == 0)
 
 
 func _rows(map_id: String) -> void:
@@ -113,8 +120,10 @@ func _in_park() -> void:
 		t.check("%s: a ball can stand in the middle" % shot.id, ParkTable.within(shot.at, drop), "%s against %s" % [shot.at, drop])
 	g.events.table_shot.connect(func(id: String, _at: Vector3, mult: int): told.append([id, mult]))
 	var shot: Dictionary = table.shots()[3]
-	await _roll_through(shot.at, 8.0)
+	await _roll_through(shot.at, 13.0)
 	t.eq("a slow ball makes no shot", told, [])
+	await _enter()
+	table = _table()
 	var kept := await _roll_through(shot.at, 30.0)
 	t.eq("a fast one does, once", told, [[shot.id, 1]])
 	var other: Dictionary = table.shots()[4]
@@ -122,6 +131,18 @@ func _in_park() -> void:
 	table.thrown(high + Vector3.LEFT * 20.0, high + Vector3.LEFT * 10.0)
 	table.thrown(high + Vector3.LEFT * 10.0, high + Vector3.RIGHT * 10.0)
 	t.eq("a thrown machine that flies through makes the next one", told, [[shot.id, 1], [other.id, 2]])
+	g.ctx.calm = false
+	for i in 3:
+		await physics_frame
+	var called: Array = []
+	g.world.horde.horde_called.connect(func(_at: Vector3, asked: bool): called.append(asked))
+	table.rules.left_s = TableRules.LINK_S
+	var third: Vector3 = table.shots()[0].at + Vector3.UP * 3.0
+	table.thrown(third + Vector3.LEFT * 10.0, third + Vector3.RIGHT * 10.0)
+	for i in 10:
+		await physics_frame
+	t.eq("the third shot of a chain starts the mode and calls the horde", [table.rules.phase, called], [TableRules.MODE, [true]])
+	g.ctx.calm = true
 	ChallengeDials.set_overrides({})
 	await _enter()
 	told.clear()
