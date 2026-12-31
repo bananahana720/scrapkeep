@@ -249,6 +249,9 @@ func _lies(hz: int) -> void:
 	for at_s: float in [1.2, 5.0, LIES_WATCHED_S]:
 		if at_s > 1.2:
 			await _pass(at_s - (1.2 if at_s == 5.0 else 5.0))
+		else:
+			# Asked while it lies: the ball rolls on by itself, and once he is beaten it draws scrap in from 18 m.
+			_scattered()
 		if not t.check("%.1f s after the last blow he still lies there" % at_s, is_instance_valid(body) and body.is_visible_in_tree()):
 			return
 		if at_s >= 4.0:
@@ -261,7 +264,6 @@ func _lies(hz: int) -> void:
 			"%.2f m over it, %.1f m high" % [box.position.y - floor_y, box.size.y])
 		t.check("%.1f s: beside the plate" % at_s, off.length() > 16.0 and off.length() < 25.0, "%.1f m from its middle" % off.length())
 	_clear_of_huts(_box(body))
-	_scattered()
 	await _ways_out(body)
 
 

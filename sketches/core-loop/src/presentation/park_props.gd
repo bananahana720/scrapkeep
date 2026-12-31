@@ -1657,6 +1657,8 @@ func _kick(delta: float) -> void:
 	if not kicks.indexed:
 		_ground = ctx.terrain.ground_callable(ctx.terrain.stage)
 		kicks.index(instances, kickable, views.filter(func(v): return v is MultiMeshInstance3D))
+		# What can be heaved is read on the next turn: both together take most of a frame.
+		return
 	var height := func(x: float, z: float) -> float: return (_ground.call(x, z, 0.0) as Vector3).y
 	var ball: Vector3 = ctx.player.shown_position()
 	for kick: Dictionary in kicks.step(delta, ball, ctx.player.state.velocity, Tuning.RADIUS, height):

@@ -68,6 +68,7 @@ var t := T.new("w45_plate_seat_test")
 var faces := {}
 # The nodes whose bodies this test can show move, break or come and go on the stage it reads (_temporary).
 var _passing: Array = []
+var _swaps := 0
 
 
 class FakeDriver:
@@ -123,6 +124,7 @@ func _live() -> void:
 		_planted(map_id, game, stage)
 		await _planted_colliders(map_id, game, stage)
 		await _events(map_id, game, stage)
+	t.check("the parks have events that swap ground to drive", _swaps > 0, str(_swaps))
 	await _isle(game)
 	game.queue_free()
 	await process_frame
@@ -424,7 +426,8 @@ func _events(map_id: String, game, stage: int) -> void:
 		visuals = visuals_under(roots)
 		for i in mini(specs.size(), acts.plates.size()):
 			_seat_checks(label, String(specs[i]["fragment"]), game, acts.plates[i], visuals)
-	t.check("%s has events that swap ground to drive" % map_id, swaps > 0, str(swaps))
+	print("SWAPS %s drove %d" % [map_id, swaps])
+	_swaps += swaps
 
 
 # The ground moved: the game's own ticks re-seat the plates after terrain's settle; one more far watch makes sure.

@@ -14,7 +14,7 @@ const TABLE := {
 	"sprint_cell": {"maker": "moss", "touches": "boost", "base": "charge", "rarity": "uncommon", "stack": "capped", "cap": 3, "tags": ["speed"],
 		"class": RIVET, "verb": "One more sprint charge", "text": "+1 sprint charge", "charges": {"movement": 1}},
 	"cloak_flask": {"maker": "moss", "touches": "boost", "base": "charge", "rarity": "rare", "stack": "capped", "cap": 2, "tags": ["speed", "anchor"],
-		"class": KEST, "verb": "One more blink charge", "text": "+1 blink charge, more cloak", "charges": {"movement": 1}},
+		"class": KEST, "verb": "Breaking cloak freezes the ground", "text": "+1 blink charge, more cloak", "charges": {"movement": 1}},
 	"quick_spool": {"maker": "spillway_works", "touches": "special", "base": "charge", "rarity": "common", "stack": "hyperbolic", "cap": 0.4, "tags": ["speed"],
 		"verb": "Special refills sooner", "text": "Special refills 8% sooner",
 		"effect": {"do": "slot_cooldown", "slot": "special", "per": 0.087}},

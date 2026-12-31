@@ -135,10 +135,11 @@ func step(age: float, tip: Vector3, form: String, tint: Color, center: Vector3) 
 	set_instance_shader_parameter(&"chance", Vector3(course, floorf(age * CRACKLE_HZ) if FlashGuard.whiten(1.0) >= 1.0 else 0.0, FlashGuard.whiten(1.0)))
 	_light.visible = form == "arc" and flight >= 1.0 and strike < 0.86
 	if _light.visible:
+		var dips := FlashGuard.whiten(1.0) >= 1.0 and strike > 0.32 and strike < 0.5
 		# On the near side of the machine, or it would shine inside it.
 		_light.global_position = _contacts[hop] + (global_position - _contacts[hop]).normalized() * 1.5
 		_light.light_color = tint
-		_light.light_energy = FlashGuard.spike(0.0, LIGHT_ENERGY) * (0.4 if strike > 0.32 and strike < 0.5 else 1.0)
+		_light.light_energy = FlashGuard.spike(0.0, LIGHT_ENERGY) * (0.4 if dips else 1.0)
 	if center != _focus:
 		_focus = center
 		set_instance_shader_parameter(&"focus_ball", Vector4(center.x, center.y, center.z, Tuning.RADIUS))
