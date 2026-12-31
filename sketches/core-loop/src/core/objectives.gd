@@ -54,6 +54,11 @@ const ACTIVITY_WORDS := {
 	"trade_safe": "The foreman's kindness",
 }
 
+# The same place once one that looks like it stands open: the line then means another, and says so.
+const OTHER_WORDS := {
+	"cracked_cache": "Crack open the other cache",
+}
+
 # What the goal line asks for where the lamp shows a thing of the park that is no named activity.
 const LEAD_WORDS := {
 	"elite_arena": "Win the walled fight",
@@ -116,11 +121,13 @@ static func words(id: String) -> String:
 	return ROWS[id]["words"] if ROWS.has(id) else ""
 
 
-static func lead_words(kind: String) -> String:
-	return String(LEAD_WORDS[kind]) if LEAD_WORDS.has(kind) else activity_words(kind)
+static func lead_words(kind: String, another := false) -> String:
+	return String(LEAD_WORDS[kind]) if LEAD_WORDS.has(kind) else activity_words(kind, "", another)
 
 
-static func activity_words(kind: String, called := "") -> String:
+static func activity_words(kind: String, called := "", another := false) -> String:
+	if another and OTHER_WORDS.has(kind):
+		return String(OTHER_WORDS[kind])
 	if ACTIVITY_WORDS.has(kind):
 		return String(ACTIVITY_WORDS[kind])
 	return called if called != "" else String(ROWS["find_activity"]["words"])

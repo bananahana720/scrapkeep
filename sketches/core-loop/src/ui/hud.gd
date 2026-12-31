@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
@@ -174,7 +175,7 @@ const NAMES_WAITING_MAX := 3
 var rack_name: RackName
 var danger_mark
 var hurt_mark
-var way_picture
+var way_picture: WayPicture
 var miss_sign
 var _strike_ring: StrikeRing
 var launch_card
@@ -185,7 +186,7 @@ var prompt_rects := {}
 
 var _slots := AbilitySlots.new()
 var _heading: CenterContainer
-var _objective: Control
+var _objective: ObjectiveView
 var first_words := FirstWords.new()
 # The picture of a starting part chosen before the park has written its name. It waits for that card.
 var _start_mark: Texture2D
@@ -636,13 +637,18 @@ func setup(game_ref, menu_profile = null) -> void:
 	danger_mark.z_index = 2
 	hurt_mark.z_index = 2
 	hurt_mark.setup(game)
+	stop_ring.beside = [danger_mark, hurt_mark]
 	hurt_mark.in_sight = edge_markers.in_sight
 	way_picture = WayPicture.new()
 	add_child(way_picture)
 	way_picture.knows = func(picture: String) -> bool: return profile != null and profile.uses("way:" + picture) > 0
+	@warning_ignore("return_value_discarded")
 	way_picture.learned.connect(func(picture: String):
 		if profile != null and profile.uses("way:" + picture) == 0:
 			profile.add_use("way:" + picture))
+	SignalLifetime.listen(self, game.events.enemy_killed, func(kind: String, _at: Vector3, _scrap: int) -> void:
+		if kind == "warden":
+			way_picture.fell())
 	miss_sign = MissSign.new()
 	add_child(miss_sign)
 	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, boss_spot, why_callout, damage_numbers, pickup_lines])
@@ -1771,6 +1777,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_goal_wanted = false
 	# The same goal as in the stay before is said again.
 	if first_words.ruled():
+		_objective.forget()
 		_objective.set_objective("", "", Palette.SAND)
 	if _busy != null:
 		_busy.done(GOAL_KEY)
@@ -2305,6 +2312,10 @@ func objective_reading() -> Dictionary:
 	if site != null and game.world.park_lead != null and not game.world.park_lead.may_speak(site):
 		site = null
 	var lead: Dictionary = game.world.park_lead.leading() if game.world != null and game.world.park_lead != null else {}
+	# Nor does a place whose crew only woke as the ball rolled by: the lamp does not go there either.
+	@warning_ignore("unsafe_method_access")
+	if site != null and site != lead.get("site") and not activities.is_begun(site):
+		site = null
 	# One that a shift woke early is up, but there is nothing to break before the ball is as near as in any other shift.
 	var fighting: bool = _engaged and not flow.woke_early()
 	var reading := {
@@ -2351,7 +2362,10 @@ func objective_reading() -> Dictionary:
 	var shown: bool = KeyGlyphs.fight_live(flow) and not flow.woke_early() and not _stuck.saying
 	var job_key := ""
 	if id in ["park_first", "find_activity"]:
-		words = Objectives.lead_words(lead.kind) if id == "park_first" else Objectives.activity_words(String(site.id), activities.called(String(site.id)))
+		var kind := String(lead.kind if id == "park_first" else site.id)
+		@warning_ignore("unsafe_method_access")
+		var another: bool = Objectives.OTHER_WORDS.has(kind) and game.world.stands_open(kind)
+		words = Objectives.lead_words(kind, another) if id == "park_first" else Objectives.activity_words(kind, activities.called(kind), another)
 		# What is written nowhere in the world: a stake, a count, a surge's state.
 		var at_it: bool = site != null and (id == "find_activity" or site == lead.site)
 		job_key = "%s:%d" % [site.id, site.get_instance_id()] if at_it else ""
@@ -2697,6 +2711,7 @@ func _process(delta: float) -> void:
 
 		var goal := objective_reading()
 		var reading := plate_shown(goal)
+		_objective.remembers = _first_words_rule()
 		if _goal_up and first_words.keeps(_order_name(reading), int(reading["step"]), _objective.saying()):
 			pass
 		elif _order_may_show(reading):

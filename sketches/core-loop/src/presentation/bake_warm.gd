@@ -95,6 +95,7 @@ const ElementField := preload("res://src/build/element_field.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const Rival := preload("res://src/combat/rival.gd")
 const ParkMachines := preload("res://src/world/park_machines.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
@@ -993,7 +994,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, Foreman.warm_views())
 		"fx_loose":
 			_add_warm_views(holder, OffShift.warm_views() + GroundLight.warm_views() + [RubbleFall.warm_view(), WayOutPaint.warm_view(), StopWarning.warm_view(),
-				Indicator.warm_view(), VaneRelay.warm_view(), RollGlass.warm_view(), SalvageCast.warm_treads()] + BallBreak.warm_views())
+				Indicator.warm_view(), VaneRelay.warm_view(), RollGlass.warm_view(), SalvageCast.warm_treads(), Rival.torn_view()] + BallBreak.warm_views())
 		"fx_dressing":
 			_add_warm_views(holder, SetDressing.warm_views())
 		"fx_horde":

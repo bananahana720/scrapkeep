@@ -7,7 +7,7 @@ const Objectives := preload("res://src/core/objectives.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The goal lamp and the goal line name the same goal, in every park:
-# - An outpost the lamp has led to and left does not take the line, though its crew is awake.
+# - An outpost the lamp has led to and left does not take the line, though it is begun.
 # - A run closed between winning an outpost and taking its part: after Continue the lamp and the line lead to that part
 #   first, and leave it once it is taken.
 #
@@ -77,9 +77,11 @@ func _line_follows_lamp(tag: String, camp) -> void:
 	row.merge({"most": 1}, true)
 	camp.started = true
 	game.world.activities.set_physics_process(false)
-	var shown := await _somewhere_near(camp, func() -> bool: return lead.leading().get("site") == camp, func() -> void: lead.begin(map_id, row))
-	var passed := await _somewhere_near(camp, func() -> bool: return lead.leading().is_empty(), Callable())
+	var shown := await _somewhere_near(camp, func() -> bool: return lead.leading().get("site") == camp, func() -> void: lead.begin(map_id, row), [70.0, 110.0, 160.0], 0.75)
+	var passed := await _somewhere_near(camp, func() -> bool: return lead.leading().is_empty(), Callable(), [160.0, 220.0, 300.0], LockRows.PARK_FIRST.pass_s + 0.25, row.pass_m)
 	_t.check(tag + "(premise) the lamp led to the outpost and left it", shown and passed)
+	# Begun as well: one whose crew only woke never takes the line.
+	camp.crew_left = true
 	if T.plant_active("--plant-side-line"):
 		lead.begin(map_id, {})
 	await _c.roll_to(camp.global_position + Vector3(10.0, 1.2, 0.0), Engine.physics_ticks_per_second / 2)
@@ -87,16 +89,26 @@ func _line_follows_lamp(tag: String, camp) -> void:
 	game.world.activities.set_physics_process(true)
 
 
-# Stands the ball here and there around the outpost until it is so.
-func _somewhere_near(camp, so: Callable, before: Callable) -> bool:
-	for metres: float in [70.0, 110.0, 160.0]:
+# Stands the ball here and there around the outpost, so long at each place, until it is so. Places that do not lie
+# `past` metres of road beyond it are left out. A pass lasts `pass_s` and one look more.
+func _somewhere_near(camp, so: Callable, before: Callable, rings: Array, seconds: float, past := -INF) -> bool:
+	@warning_ignore("unsafe_method_access")
+	var to_warden: Vector3 = (_c.game.flow.warden.global_position - camp.global_position).slide(Vector3.UP).normalized()
+	var acts: Variant = _c.game.world.activities
+	@warning_ignore("unsafe_method_access")
+	var graph: Variant = acts.shared_graph(acts.graph_path(_c.game.ctx.terrain.map().park.map))
+	@warning_ignore("unsafe_method_access")
+	var camp_left: float = graph.d_landmark(Vector2(camp.global_position.x, camp.global_position.z))
+	for metres: float in rings:
 		for k in 12:
 			if before.is_valid():
 				before.call()
-			var at: Vector3 = camp.global_position + Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 12.0) * metres
+			var at: Vector3 = camp.global_position + to_warden.rotated(Vector3.UP, TAU * k / 12.0) * metres
+			@warning_ignore("unsafe_method_access")
+			if graph.d_landmark(Vector2(at.x, at.z)) >= camp_left - past:
+				continue
 			var spot: Vector3 = _c.game.ctx.terrain.drop_point(at.x, at.z, 1.2)
-			# As long as a pass lasts, and one look more.
-			for i in ceili(0.75 * Engine.physics_ticks_per_second):
+			for i in ceili(seconds * Engine.physics_ticks_per_second):
 				await _c.roll_to(spot, 1)
 			if so.call():
 				return true
@@ -106,8 +118,9 @@ func _somewhere_near(camp, so: Callable, before: Callable) -> bool:
 # Its crew falls and its machine breaks.
 func _win(camp) -> void:
 	var pieces = _c.game.world.activities.camp_machines()
-	# In its ring, and out of the way of the door its crew comes through.
-	var behind: Vector3 = camp.global_position - camp.crew_forward * float(camp.rule.ring) * 0.7
+	# In its ring, out of the way of the door its crew comes through, and too far off for its part to come by itself.
+	var back: Vector3 = -camp.crew_forward if camp.crew_forward != Vector3.ZERO else Vector3.BACK
+	var behind: Vector3 = camp.global_position + back * (float(camp.rule.ring) + float(camp.rule.comes_m)) * 0.5
 	var beside: Vector3 = _c.game.ctx.terrain.drop_point(behind.x, behind.z, 1.2)
 	for i in 60:
 		await _c.roll_to(beside, 12)
