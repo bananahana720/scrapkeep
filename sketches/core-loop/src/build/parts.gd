@@ -123,10 +123,10 @@ const CATALOGUE := {
 		"icon": "damage", "rarity": "common", "tier": 2, "family": "class", "class_id": "runner_gunner", "tags": ["speed"],
 		"punch": 4.0, "mods": {"weapon_rate": 1.35}, "cooldown_scale": 0.8},
 
-	"sunforged_core": {"maker": "waking", "touches": "fire", "name": "Sunforged Core", "verb": "Hit harder, power hit every 6s", "text": "+22 punch, +50% weapon damage, 6s power hit",
+	"sunforged_core": {"maker": "waking", "touches": "fire", "name": "Sunforged Core", "verb": "Timed shots load a power hit", "text": "+22 punch, +50% weapon damage, timed power hit",
 		"rarity": "rare", "tier": 3, "family": "weapon", "tags": ["kinetic", "mass"], "punch": 22.0,
 		"mods": {"weapon_damage": 1.5}, "trigger": "timed",
-		"effect": {"do": "arm_hit", "every": 6.0, "bonus": 1.0}},
+		"effect": {"do": "arm_hit", "every": 6.0, "bonus": 1.0, "by": "timed_shot"}},
 	"gatling_heart": {"maker": "fleet_surplus", "touches": "fire", "name": "Gatling Heart", "verb": "Fire far faster", "text": "+5 punch, +50% fire rate",
 		"rarity": "rare", "tier": 3, "family": "weapon", "tags": ["spiral", "speed"], "punch": 5.0,
 		"mods": {"weapon_rate": 1.5}},

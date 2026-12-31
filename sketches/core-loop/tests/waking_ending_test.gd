@@ -1,5 +1,5 @@
 # smoke: timeout=600s
-# PLANT --plant-late-answer -> [the first sound comes within a second of the last blow, the first light comes within a second of the last blow, the machine gives way within a second of the last blow]
+# PLANT --plant-late-answer -> [the first sound comes within a second of the last blow], [the first light comes within a second of the last blow], [the machine gives way within a second of the last blow]
 # PLANT --plant-still-fights -> [nothing in the hall looks like a target after the win]
 extends SceneTree
 
