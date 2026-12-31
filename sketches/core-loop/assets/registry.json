@@ -18919,6 +18919,61 @@
    }
   },
   {
+   "id": "landmark_ridge_gate",
+   "path": "res://assets/models/park/landmark_ridge_gate.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_ridge_gate_detail1",
+   "path": "res://assets/models/park/landmark_ridge_gate_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_ridge_gate_detail2",
+   "path": "res://assets/models/park/landmark_ridge_gate_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_ridge_gate_far",
+   "path": "res://assets/models/park/landmark_ridge_gate_far.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_ridge_gate_mid",
+   "path": "res://assets/models/park/landmark_ridge_gate_mid.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
    "id": "landmark_sinkhole",
    "path": "res://assets/models/park/landmark_sinkhole.glb",
    "class": "hero_landmark",
@@ -19095,6 +19150,61 @@
    "provenance": {
     "recipe": "tools/blender/park/landmarks.py",
     "notes": "landmark_spire card of design-v3/park/LANDMARK-CARDS.md; built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_top_station",
+   "path": "res://assets/models/park/landmark_top_station.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_top_station_detail1",
+   "path": "res://assets/models/park/landmark_top_station_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_top_station_detail2",
+   "path": "res://assets/models/park/landmark_top_station_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_top_station_far",
+   "path": "res://assets/models/park/landmark_top_station_far.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "landmark_top_station_mid",
+   "path": "res://assets/models/park/landmark_top_station_mid.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
+   "provenance": {
+    "recipe": "tools/blender/park/landmarks.py",
+    "notes": "built by this script, no external mesh"
    }
   },
   {
@@ -74003,6 +74113,11 @@
   "landmark_penstock_tower_detail2",
   "landmark_penstock_tower_far",
   "landmark_penstock_tower_mid",
+  "landmark_ridge_gate",
+  "landmark_ridge_gate_detail1",
+  "landmark_ridge_gate_detail2",
+  "landmark_ridge_gate_far",
+  "landmark_ridge_gate_mid",
   "landmark_sinkhole",
   "landmark_sinkhole_detail1",
   "landmark_sinkhole_detail2",
@@ -74019,6 +74134,11 @@
   "landmark_spire_detail2",
   "landmark_spire_far",
   "landmark_spire_mid",
+  "landmark_top_station",
+  "landmark_top_station_detail1",
+  "landmark_top_station_detail2",
+  "landmark_top_station_far",
+  "landmark_top_station_mid",
   "lane_chute_a",
   "lane_chute_a_lod1",
   "lane_chute_a_lod2",
