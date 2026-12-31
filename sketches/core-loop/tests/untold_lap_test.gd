@@ -1,14 +1,16 @@
 extends SceneTree
 
-# PLANT --plant-old-lines -> [after a world that ends untold the ride says nothing]
+# PLANT --plant-old-lines -> [with an empty log the ride shows no lines]
+# PLANT --plant-talk -> [and no pilot speaks in it]
 
-# The ride after the end (world/victory_lap.gd): with lines after the third world, without a word after the fourth.
+# The lines of the ride (world/victory_lap.gd): shown for the third world, none for one with an empty "ending_log".
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const T := preload("res://tests/support/t.gd")
 const SECONDS := 60
+const AFTER_S := 1.5
 var t := T.new("untold_lap_test")
 
 
@@ -25,11 +27,27 @@ func _run() -> void:
 	Harness.boot(game)
 	await physics_frame
 	var told := _said(game, 6)
-	t.check("after the third world the ride has its lines", told.size() >= 6 and told.has(VictoryLap.CRASH) and told.has(VictoryLap.BANNER), str(told))
+	t.check("for the third world the ride shows its lines", told.size() >= 6 and told.has(VictoryLap.CRASH) and told.has(VictoryLap.BANNER), str(told))
+	t.check("and a pilot may speak in it", not _hushed(game))
 	var untold := _said(game, 6 if T.plant_active("--plant-old-lines") else 8)
-	t.check("after a world that ends untold the ride says nothing", untold.is_empty(), str(untold))
+	t.check("with an empty log the ride shows no lines", untold.is_empty(), str(untold))
+	if T.plant_active("--plant-talk"):
+		await _wait(AFTER_S)
+	var _r1 := t.check("and no pilot speaks in it", _hushed(game))
+	await _wait(AFTER_S)
+	var _r2 := t.check("soon after it they may again", not _hushed(game))
 	game.free()
 	quit(t.verdict())
+
+
+func _hushed(game: Game) -> bool:
+	var lines: Node = game.ctx.lines
+	return lines.call("hushed")
+
+
+func _wait(seconds: float) -> void:
+	for i in roundi(seconds * Engine.physics_ticks_per_second):
+		await physics_frame
 
 
 # The last line can be read, and is gone before the picture is dark.
@@ -47,7 +65,7 @@ func _line_goes_first(lap: Node3D) -> void:
 			read_s += tick
 		if dark.color.a >= 0.9:
 			over_black = maxf(over_black, line.modulate.a)
-	t.check("the last line stands for a second and is gone before the picture is dark", read_s >= 1.0 and over_black <= 0.0,
+	var _r3 := t.check("the last line stands for a second and is gone before the picture is dark", read_s >= 1.0 and over_black <= 0.0,
 		"stands %.2f s, %.2f of it over the dark" % [read_s, over_black])
 
 

@@ -185,7 +185,7 @@ func _run() -> void:
 	for name in OS.get_environment(PLANT_ENV).split(",", false):
 		HazardHits.plants.append(name)
 	t.check("world 1's stages have hazards that hit enemies", [1, 2, 3, 4, 5, 6].all(func(s): return HazardHits.applies(s)))
-	t.check("a parked world's stage does not", not HazardHits.applies(7))
+	t.check("and so has a stage behind them", HazardHits.applies(7))
 	t.check("a run with no stage does not", not HazardHits.applies_to(null))
 	_stalled()
 	_escape()
