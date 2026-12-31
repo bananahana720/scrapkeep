@@ -158,7 +158,8 @@ func _play() -> void:
 	Engine.physics_ticks_per_second = 60
 	await _keg_sent(FAST)
 	await _keg_sent(SLOW)
-	await _broken_car()
+	for yours: bool in [true, false]:
+		await _broken_car(yours)
 	await _empty_rack()
 	await _slag_at_a_ledge()
 	await _toller_left_alone()
@@ -420,6 +421,7 @@ func _keg_sent(speed: Vector3) -> void:
 		_check("fast ball: it sends the keg, and the car is stunned", lies and car.sent == 1 and car.stunned() and car.telegraph() == null)
 		var _came: bool = await _until(func() -> bool: return _hurt(foe), 1.5)
 		_check("fast ball: the keg goes off on the machine in its way", _hurt(foe))
+		_check("fast ball: that is the player's blow", _blow_is(false), str(_fleet.combat.sources))
 		_eq("fast ball: it is not hurt and keeps its speed", [_hits, _ball.speed], [0, FAST])
 	else:
 		_check("slow ball: it does not send the keg", lies and car.sent == 0 and car.keg != null and not car.stunned())
@@ -434,7 +436,8 @@ func _loose() -> int:
 	return _arena.get_children().filter(func(node: Node) -> bool: return node is PowderKeg or node is Telegraph).size()
 
 
-func _broken_car() -> void:
+# Broken by the player, or by its own crew.
+func _broken_car(yours: bool) -> void:
 	var car := Car.new()
 	_attacker(car, "powder_car")
 	var home := _ball_at
@@ -442,11 +445,14 @@ func _broken_car() -> void:
 	foe.global_position = car.global_position + Vector3(0.0, 0.0, 2.5)
 	_ball_at = car.global_position + Vector3(0.0, 0.0, -2.5)
 	var others := _loose()
+	if yours:
+		car.note_hand()
 	var _dealt: Variant = car.take_damage(car.max_hp * 10.0)
 	var spilled := [car.spilled, _loose() - others]
 	_eq("broken car: every keg comes down, each with its ring", spilled, [KEGS, KEGS * 2])
 	var _gone: bool = await _until(func() -> bool: return false, SPILL_GONE_S)
 	_check("broken car: the kegs hurt another machine", _hurt(foe))
+	_check("broken car: its kegs are the player's blow only if the player broke it, %s" % yours, _blow_is(not yours), str(_fleet.combat.sources))
 	_eq("broken car: they do not hurt the ball", _hits, 0)
 	_eq("broken car: nothing of it stays", [is_instance_valid(car), _loose()], [false, others])
 	_ball_at = home
