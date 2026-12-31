@@ -440,6 +440,15 @@ func _hush() -> void:
 	_whistle = {}
 
 
+# Nothing more comes of what was called: a piece is lost, the pump has fallen or the player.
+func _silence() -> void:
+	_hush()
+	if not _flood_call.is_empty() and is_instance_valid(Anchor.WorldSound.audio):
+		var audio: Object = Anchor.WorldSound.audio
+		audio.call("end_attack_warning", _flood_call, true)
+	_flood_call = {}
+
+
 # A shot has ended the marks: a white breath at the wheel, and the whistle stops.
 func shut_valve() -> void:
 	valve.shut()
@@ -941,6 +950,7 @@ func cue(event: String, driver) -> void:
 			FxLibrary.burst(self, "brass_spark", bent + Vector3.UP * 1.5, 16)
 			FxLibrary.burst(self, "steam_puff", bent, 8)
 		"hush": _hush()
+		"silence": _silence()
 		"rise":
 			_play("sluice_gush_roar", global_position + Vector3.UP, 0.8)
 			# The whole floor burns when it is full, wherever the player looks: it is called like every other blow, deeper.
@@ -1018,6 +1028,7 @@ func _tear_off(index: int) -> void:
 
 
 func break_span(phase: int, root: Node3D, live := 0, wreck: Wreck = null) -> void:
+	_silence()
 	_tear_off(live)
 	if phase == 2:
 		var snap := _pipe.create_tween()
@@ -1029,10 +1040,6 @@ func break_span(phase: int, root: Node3D, live := 0, wreck: Wreck = null) -> voi
 		return
 	_ended = true
 	valve.hide()
-	if not _flood_call.is_empty() and is_instance_valid(Anchor.WorldSound.audio):
-		var audio: Object = Anchor.WorldSound.audio
-		audio.call("end_attack_warning", _flood_call, true)
-	_flood_call = {}
 	process_priority = AFTER_LENS
 	_spent.show()
 	# The wreck stands while the player rides out, and goes with the park whichever way they leave.

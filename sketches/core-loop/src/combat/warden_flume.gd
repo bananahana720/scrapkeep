@@ -99,6 +99,7 @@ var clock := 0.0
 var _view
 # How long the relief valve has turned.
 var _valve_s := 0.0
+var _silent := false
 var valve_shuts := 0
 const VALVE_SHUTS := "relief_valve_shut"
 var _released := false
@@ -362,7 +363,11 @@ func step(w, dt: float) -> void:
 		gate.step(dt, ctx.player.shown_position() - pressure.origin, ctx.player.state.velocity,
 				ctx.flow.engaged() and ctx.run.hp > 0.0 and w.hp > 0.0)
 	if not ctx.flow.engaged() or w.hp <= 0.0:
+		if not _silent:
+			_silent = true
+			_cue(w, "silence")
 		return
+	_silent = false
 	if clock == 0.0:
 		pressure.approach(ctx.player.shown_position(), ctx.player.planar_velocity())
 		ctx.events.line_state_changed.connect(_line_state.bind(w))
@@ -397,7 +402,7 @@ func step(w, dt: float) -> void:
 	_hold_helpers(w, swing.hooked or swing.unproven() or swing.phase == 3 or w.staggered())
 	var boss: Object = w
 	var lies_open: bool = boss.call("staggered")
-	if lies_open and pressure.surge == null:
+	if lies_open:
 		if pressure.warning > 0.0:
 			_cue(w, "hush")
 		pressure.open_up()

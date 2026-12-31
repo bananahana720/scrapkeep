@@ -232,7 +232,7 @@ func _rest(hz: int) -> void:
 func _beat_of_marks(hz: int) -> void:
 	var dt := 1.0 / hz
 	var aside := Vector3.RIGHT * 20.0
-	for phase in [1, 3]:
+	for phase in [1, 2, 3]:
 		for on_line: bool in [true, false]:
 			var every := Pressure.ROLLS_EVERY if phase == 1 and not on_line else Pressure.EVERY
 			var p := Pressure.new()
@@ -244,6 +244,9 @@ func _beat_of_marks(hz: int) -> void:
 					laid.append(i * dt)
 			var case := "%d Hz piece %d %s" % [hz, phase, "on the line" if on_line else "rolling"]
 			t.check(case + ": lays marks", laid.size() >= 3)
+			if phase == 2:
+				t.near(case + ": two marks right after each other", laid[1] - laid[0], Pressure.WARN, 3.01 * dt)
+				continue
 			for n in laid.size() - 1:
 				t.near(case + ": mark to mark", laid[n + 1] - laid[n], every, 2.01 * dt)
 	var p := Pressure.new()

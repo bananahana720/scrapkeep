@@ -8,6 +8,7 @@ extends SceneTree
 # PLANT --plant-calls -> [the call lasts from the first mark to the last burst]
 # PLANT --plant-deaf -> [the shot ends the three, once]
 # PLANT --plant-everywhere -> [no threes in this round]
+# PLANT --plant-hush-deaf -> [the whistle ends when he lies open]
 # PLANT --plant-hold -> [a ball that circles on the line is spared]
 # PLANT --plant-late-off -> [the mark that is called off never bursts]
 # PLANT --plant-line-cap -> [on the line the third lies at the usual place]
@@ -202,7 +203,9 @@ class BadPump extends Pump:
 	# Only these calls reach the ears: the rest of the game keeps its own sound.
 	func cue(event: String, driver: Variant) -> void:
 		var before: Variant = Sound.audio
-		if event == "warn" or (event == "rise" and not T.plant_active("--plant-rise-mute")):
+		if T.plant_active("--plant-hush-deaf") and event == "hush":
+			return
+		if event in ["warn", "hush", "silence"] or (event == "rise" and not T.plant_active("--plant-rise-mute")):
 			Sound.audio = ears
 		super(event, driver)
 		Sound.audio = before
@@ -698,6 +701,7 @@ func _lies_open() -> void:
 	var _found := await _until_laid(1)
 	await _frames(floori(watch.hz / 2.0))
 	warden.posture_model().stagger_seconds = 5.0
+	var hushed := pump.ears.ended.size()
 	warden.apply_posture_hit({"gain": 100.0, "lift": true})
 	var ticks := 0
 	var soon := 0
@@ -707,6 +711,7 @@ func _lies_open() -> void:
 		if ticks == 3 * watch.hz:
 			soon = watch.laid.size()
 	var _a := t.eq("the pump: the three stops when he lies open", soon, 1)
+	var _c := t.eq("the pump: the whistle ends when he lies open", pump.ears.ended.size() - hushed, 1)
 	var _b := t.check("the pump: no mark is laid however long he lies open", ticks > 4 * watch.hz and watch.laid.size() == 1 and watch.burst.is_empty(),
 		"open for %d ticks, laid %s, burst %s" % [ticks, watch.laid, watch.burst])
 
@@ -729,5 +734,6 @@ func _ends() -> void:
 		posture.chunks -= 1
 		await _frames(2)
 	var there := is_instance_valid(pump)
-	var _b := t.eq("the pump: the call of the flood ends when the pump falls", pump.ears.ended.slice(ended) if there else [], [[rise, true]])
+	var _b := t.check("the pump: the call of the flood ends when the pump falls", there and pump.ears.ended.slice(ended).has([rise, true]),
+		str(pump.ears.ended.slice(ended)) if there else "no pump")
 	var _a := t.eq("the pump: the valve is gone once the pump has ended", [posture.chunks, there, there and pump.valve.visible], [0, true, false])
