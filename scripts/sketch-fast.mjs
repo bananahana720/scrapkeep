@@ -643,7 +643,7 @@ const LONG_HEADER_RE = /^# smoke:.*\btimeout=(\d+)s/m;
 
 export function outlastsPull(source, timedMs, limitMs = testTimeoutMs(source, 1, timedMs, {})) {
   const asked = Number(LONG_HEADER_RE.exec(source)?.[1] ?? 0) * 1000;
-  return timedMs === undefined || timedMs * 100 < asked
+  return timedMs === undefined || timedMs < asked * BROKEN_OFF_SHARE
     ? asked > limitMs
     : timedMs * GITHUB_SLOWNESS > limitMs;
 }
