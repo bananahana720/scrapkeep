@@ -61,6 +61,7 @@ func _initialize() -> void:
 			if _paint_of(part) != null and _paint_of(part).resource_name == LIT:
 				parts.append(part)
 		_paints()
+		t.check("the game lays the glass on the cage's plate", rig.plate.has_node("PostFade"))
 		await _weigh()
 		for skip in rig.skips.size():
 			await _flights(skip)
