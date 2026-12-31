@@ -139,6 +139,10 @@ const GATE_LINE_SIDE := 6.0
 const GATE_LINE_BACK := 14.0
 const GATE_LINE_NEAR := 2.0
 const GATE_MOUTH_S := 3.0
+# Held against something for this long within this reach, the ball rolls aside for a moment and tries again.
+const GATE_STILL_S := 5.0
+const GATE_STILL_M := 2.0
+const GATE_ASIDE_S := 2.5
 const TUBE_BACK_S := 2.5
 const GATE_LINE_LEAD := 6.0
 const VAULT_SECONDS := 45.0
@@ -304,6 +308,9 @@ var _gate_falls := 0
 var _hoist_lines_up := false
 # How long the ball has stood in the mouth of a gate that does not take it.
 var _gate_mouth_s := 0.0
+var _gate_still_at := Vector3.INF
+var _gate_still_s := 0.0
+var _gate_aside_s := 0.0
 var _tube_back_s := 0.0
 var _stage := 0
 var _fight_phase := "charge"
@@ -488,6 +495,11 @@ static func class_index_for(seed_number: int, pilot := "") -> int:
 		if roster[i].id == pilot:
 			return i
 	return -1
+
+
+# Whether each hit since the last call was warned of, for the tools that watch the bot.
+func take_told() -> Array[String]:
+	return _fair.take_told()
 
 
 # What the bot is doing now, for the tools that watch it.
@@ -4586,6 +4598,8 @@ func _to_gate(delta: float) -> void:
 	elif side < GATE_LINE_SIDE and along > -GATE_LINE_BACK and along < -GATE_LINE_NEAR:
 		target = at + facing * (along + GATE_LINE_LEAD)
 	var ball_at: Vector3 = game.player.ball_position()
+	if _gate_rolls_aside(ball_at, at, delta):
+		return
 	if _climbing(ball_at, at) or (not _island_gates and _dips(ball_at, at)):
 		if _gate_on_top and _island_gates:
 			_gate_on_top = false
@@ -4795,6 +4809,26 @@ func _prop_footprint(body: Node) -> Rect2:
 				else:
 					box = box.expand(Vector2(corner.x, corner.z))
 	return box
+
+
+func _gate_rolls_aside(ball: Vector3, gate: Vector3, delta: float) -> bool:
+	if _gate_still_at == Vector3.INF or ball.distance_to(_gate_still_at) > GATE_STILL_M:
+		_gate_still_at = ball
+		_gate_still_s = 0.0
+	_gate_still_s += delta
+	if _gate_still_s > GATE_STILL_S and _gate_aside_s <= 0.0:
+		_gate_aside_s = GATE_ASIDE_S
+		_gate_still_at = Vector3.INF
+		_count("gate_asides")
+	if _gate_aside_s <= 0.0:
+		return false
+	_gate_aside_s -= delta
+	_goal += " aside"
+	var away := ball - gate
+	away.y = 0.0
+	var turn := 90.0 if int(_note.get("gate_asides", 0)) % 2 == 0 else -90.0
+	_act(ball + away.normalized().rotated(Vector3.UP, deg_to_rad(turn)) * 15.0, null, delta)
+	return true
 
 
 func _gate_round_props(ball: Vector3, target: Vector3, delta: float) -> Vector3:
