@@ -74,7 +74,7 @@ func _run() -> void:
 	var out := {}
 	shots["corner"] = to_goal.rotated(Vector3.UP, -1.5)
 	for name: String in shots:
-		out[name] = await _shot(shots[name], out["east"]["end"] if name == "corner" else REST)
+		out[name] = await _shot(shots[name], out["east"]["corner"] if name == "corner" else REST)
 		print("  %s: end=%s moved=%.1f m max_z=%.2f" % [name, out[name]["end"], out[name]["moved"], out[name]["max_z"]])
 	t.check("square: the ball meets the fin face", out["square"]["max_z"] >= FACE_Z - Tuning.RADIUS - CONTACT_SLACK_M,
 			"max z %.2f" % out["square"]["max_z"])
@@ -96,6 +96,7 @@ func _shot(want: Vector3, from: Vector3) -> Dictionary:
 	await physics_frame
 	var max_z := -INF
 	var max_x := -INF
+	var corner := from
 	for tick in int(SHOT_S * Engine.physics_ticks_per_second):
 		var yaw: float = game.camera.yaw
 		var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
@@ -104,7 +105,9 @@ func _shot(want: Vector3, from: Vector3) -> Dictionary:
 		await physics_frame
 		max_z = maxf(max_z, player.ball_position().z)
 		var at: Vector3 = roller.call("ball_position")
-		max_x = maxf(max_x, at.x)
+		if at.x > max_x:
+			max_x = at.x
+			corner = at
 	source.hold = {}
 	var end: Vector3 = player.ball_position()
-	return {"end": end, "moved": Vector2(end.x - from.x, end.z - from.z).length(), "max_z": max_z, "max_x": max_x}
+	return {"end": end, "moved": Vector2(end.x - from.x, end.z - from.z).length(), "max_z": max_z, "max_x": max_x, "corner": corner}

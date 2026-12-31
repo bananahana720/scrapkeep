@@ -20,10 +20,12 @@ const T := preload("res://tests/support/t.gd")
 const FOOT := {"east": 525.0, "west": -785.0, "north": -785.0, "south": 785.0}
 const RISE_M := 9.6
 const RISE_MIN_M := 25.0
-# Where a bluff taller than the wall leans on it no floor meets the wall, so there is no foot to measure from: the bluff
-# itself is the wall there. Every such place is named, and a new one turns the test red.
-const BLUFF_IN_M := 6.0
-const BEHIND_BLUFF: Array[String] = ["east 440"]
+# The top of the bluff that leans on the east wall by the exit. From up there the wall alone is no wall: its flat top lies
+# lower. A higher rock stands behind it.
+const BLUFF_X := 505.0
+const BLUFF_Z: Array[float] = [432.0, 440.0]
+const BLUFF_MPS: Array[float] = [20.0, LAUNCH_MPS]
+const BLUFF_S := 8.0
 # How far past a foot a held ball's centre may reach: it rests in the crease within its radius.
 const HOLD_M := 2.0
 const CORNERS := [["north", "east"], ["south", "west"]]
@@ -72,29 +74,32 @@ func _run() -> void:
 				"rect %.0f, foot %.0f" % [edges[side], FOOT[side]])
 	var low := INF
 	var low_at := ""
-	var behind: Array[String] = []
 	for side: String in FOOT:
 		for s in range(-740, 741 if side == "east" or side == "west" else 501, 20):
 			var foot := _point([side], s, 0.0)
 			var crest := _point([side], s, -RISE_M)
-			var inner := _point([side], s, BLUFF_IN_M)
-			var land: Object = terrain
-			var bluff_top: float = land.call("height", inner.x, inner.y)
-			var crest_top: float = land.call("height", crest.x, crest.y)
-			var bluff_over := bluff_top - crest_top
-			if bluff_over > 0.0:
-				behind.append("%s %d" % [side, s])
-				continue
 			var rise: float = terrain.height(crest.x, crest.y) - terrain.height(foot.x, foot.y)
 			if rise < low:
 				low = rise
 				low_at = "%s %d" % [side, s]
 	t.check("every wall's crest stands at least %.0f m over its foot" % RISE_MIN_M, low >= RISE_MIN_M, "lowest %.1f m at %s" % [low, low_at])
-	var _leans := t.check("a bluff leans on the wall only where it is meant to", behind == BEHIND_BLUFF, str(behind))
+	await _off_the_bluff()
 	for corner: Array in CORNERS:
 		await _corner(corner)
 	game.free()
 	quit(t.verdict())
+
+
+# A ball that comes over the bluff by the exit stays in the park too.
+func _off_the_bluff() -> void:
+	var land: Object = game.ctx.terrain
+	for z in BLUFF_Z:
+		var top: float = land.call("height", BLUFF_X, z)
+		for speed in BLUFF_MPS:
+			var roll := await _shot(Vector3(BLUFF_X, top + Tuning.RADIUS + 0.2, z), Vector3.RIGHT, BLUFF_S, Vector3.RIGHT * speed)
+			var end: Vector3 = roll["end"]
+			var _held := t.check("off the bluff at z %.0f, %.0f m/s: the ball stays in the park" % [z, speed], not _past(["east"], end, HOLD_M) and roll["snaps"] == 0,
+				"end %s, %.1f m past the foot at the most, %d snaps" % [end, roll["outmost"], roll["snaps"]])
 
 
 func _corner(sides: Array) -> void:
