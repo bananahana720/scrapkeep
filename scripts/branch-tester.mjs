@@ -87,6 +87,8 @@ export function verdictOf(receipt, { sha }) {
   const count = Array.isArray(receipt.results) ? receipt.results.length : 0;
   const red = receipt.stages.filter((row) => row.ok !== true && row.no_verdict !== true);
   if (red.some((row) => !RED_STAGES.has(row.name))) return null;
+  // quirk: sketch-fast blames a script error on the branch without a look at the trunk, which can have the same one.
+  if (red.some((row) => /GDScript error/.test(row.note ?? ""))) return null;
   if (red.length) {
     const said = red.map((row) => `${row.name}${row.pr_red ? `: ${row.pr_red}` : ""}`).join("; ");
     return { state: "failure", description: plain(`Red after ${minutes} min. ${said}`) };
@@ -134,7 +136,8 @@ export function sandboxProfile({ dir, home, readable }) {
 (deny process-exec ${programs.map((file) => `(literal ${quoted(file)})`).join(" ")})
 (deny mach-lookup ${services.map((name) => `(global-name ${quoted(name)})`).join(" ")})
 (deny file-read* ${subpaths([home, "/Volumes"])})
-(deny file-read-data ${subpaths(["/private/tmp", "/private/var/folders"])})
+(deny file-read* ${subpaths(["/private/tmp", "/private/var/folders"])})
+(allow file-read-metadata ${subpaths(["/private/tmp", "/private/var/folders"])})
 (allow file-read-metadata ${[...parents].map((file) => `(literal ${quoted(file)})`).join(" ")})
 (allow file-read-metadata ${subpaths([path.join(dir, "logs")])})
 (allow file-read* ${subpaths([work, path.join(dir, "mirror.git"), path.join(dir, "packages"), ...readable])})

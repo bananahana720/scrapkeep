@@ -76,6 +76,8 @@ test("only a verdict on this very commit is posted", () => {
   assert.equal(judge(receipt([{ name: "tests", ok: true }], { results: [] })), null);
   assert.equal(judge(receipt([{ name: "tests", ok: false, no_verdict: true }])), null);
   assert.equal(judge(receipt([{ name: "tests", ok: true }], { ok: false })), null);
+  const note = "tests/a_test.gd is the PR's red: GDScript error";
+  assert.equal(judge(receipt([{ name: "tests", ok: false, pr_red: "a", note }])), null);
   for (const name of ["import", "boot", "godot", "quarantine", "new tests are quick"])
     assert.equal(
       judge(receipt([{ name, ok: false }])),
