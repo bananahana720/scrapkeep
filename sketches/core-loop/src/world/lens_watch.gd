@@ -8,6 +8,10 @@ extends Node
 
 # It is far again only this much farther out, so that a trembling lens does not wake and rest it.
 const SLACK_M := 1.0
+# The lens gets its place only at the end of a picture (Presentation, 90). Until then the camera stands where its arm holds
+# it, up to ten metres off beside a rise, and a hoop right before the lens would take itself for far away. So whoever thins
+# before the lens looks from here on.
+const AFTER_LENS := 100
 
 static var _the_one: Node
 static var _ball := Vector3.INF
@@ -73,8 +77,8 @@ static func _in(member: Node) -> Node:
 	if not is_instance_valid(_the_one):
 		_the_one = new()
 		_the_one.name = "LensWatch"
-		# After the lens has moved.
-		_the_one.process_priority = 50
+		# After the lens has got its place, and after what it wakes has had its turn: that looks at once when it is woken.
+		_the_one.process_priority = AFTER_LENS + 1
 		member.get_tree().root.add_child.call_deferred(_the_one)
 	return _the_one
 

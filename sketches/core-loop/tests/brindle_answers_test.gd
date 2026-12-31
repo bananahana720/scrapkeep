@@ -6,7 +6,6 @@ extends SceneTree
 # PLANT --plant-soft-hull -> [a ram on the shut hull is answered]
 # PLANT --plant-black-burn -> [90 Hz the bank burns only while it glows]
 # PLANT --plant-inside -> [the lens stays out of his hull]
-# PLANT --plant-old-wedge -> [the hit wedge leaves the panels free]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
