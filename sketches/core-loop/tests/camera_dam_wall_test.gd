@@ -54,11 +54,12 @@ class Wall extends "res://tools/support/camera_walk.gd":
 	var abroad := 0.0
 	var dark_s := 0.0
 	var dark_where := ""
-	# How long one and the same stone hung in the air without a break. A stone on a slope does for a picture or two, while
-	# the lens sees it along its ground.
+	# How long one and the same stone hung in the air, all its pictures of the run together, so a flicker counts too. A
+	# stone on a slope does for a picture or two, while the lens sees it along its ground.
 	var floats_s := 0.0
 	var float_at := ""
 	var _floats := {}
+	var _step := 0.0
 	var hung := 0
 	var stands := 0
 	var lost := 0
@@ -135,7 +136,6 @@ class Wall extends "res://tools/support/camera_walk.gd":
 		if _over_heights(eye) >= 0.0 or _cut < 1.0:
 			_abroad = 0.0
 			_dark = 0.0
-			_floats.clear()
 			return
 		in_wall += 1
 		var stone := 0.0 if bare else rig.stone_behind()
@@ -163,15 +163,12 @@ class Wall extends "res://tools/support/camera_walk.gd":
 		if _dark > dark_s:
 			dark_s = _dark
 			dark_where = name
-		var before := _floats
-		_floats = {}
+		_step = step
+		var was := floats_s
 		for thing: Dictionary in stones:
 			_judge_stone(thing, eye, half, stone > 0.0)
-		for home: Vector3 in _floats:
-			_floats[home] = step + float(before.get(home, 0.0))
-			if _floats[home] > floats_s:
-				floats_s = _floats[home]
-				float_at = "%s from %s, %s" % [home.snappedf(0.1), eye.snappedf(0.1), name]
+		if floats_s > was:
+			float_at += ", " + name
 
 	func _judge_stone(thing: Dictionary, eye: Vector3, half: float, holds: bool) -> void:
 		var home: Vector3 = thing.at
@@ -190,7 +187,10 @@ class Wall extends "res://tools/support/camera_walk.gd":
 		elif shut:
 			hung += 1
 			if not gone:
-				_floats[home] = true
+				_floats[home] = _step + float(_floats.get(home, 0.0))
+				if _floats[home] > floats_s:
+					floats_s = _floats[home]
+					float_at = "%s from %s" % [home.snappedf(0.1), eye.snappedf(0.1)]
 
 	func _open(from: Vector3, to: Vector3) -> bool:
 		_look.from = from
