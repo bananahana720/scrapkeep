@@ -171,7 +171,12 @@ static func may_go_off(enemy: EnemyBase) -> bool:
 static func links_for(progress: float, tier := 0) -> int:
 	if progress < 0.0:
 		return Rows.FAST_LINKS[tier]
-	return roundi(lerpf(Rows.LINKS.x, Rows.LINKS.y, clampf(progress, 0.0, 1.0)))
+	return Rows.LINKS.y if late(progress) else Rows.LINKS.x
+
+
+# The last part of the wind-up, when a hit is worth the most.
+static func late(progress: float) -> bool:
+	return progress >= Rows.LATE
 
 
 func _links(enemy: EnemyBase) -> int:
@@ -187,10 +192,10 @@ static func knocked_way(ball: Vector3, way: Vector3, at: Vector3) -> Vector3:
 
 
 # The whole chain that starts with `first` going off along `dir`, `links` blows at most. `pool` is all it can meet.
-func plan(first: EnemyBase, dir: Vector3, links: int, pool: Array[EnemyBase]) -> Array[Blow]:
+func plan(first: EnemyBase, dir: Vector3, links: int, pool: Array[EnemyBase], blasts := false) -> Array[Blow]:
 	var out: Array[Blow] = []
 	var taken := {first.get_instance_id(): true}
-	out.append(_blow(first, _toward_next(first, dir, pool, taken), 0))
+	out.append(_blow(first, _toward_next(first, dir, pool, taken, Rows.FIRST_TURNS_DEG), 0, blasts))
 	var i := 0
 	while i < out.size():
 		var one := out[i]
@@ -201,13 +206,13 @@ func plan(first: EnemyBase, dir: Vector3, links: int, pool: Array[EnemyBase]) ->
 				break
 			if not may_go_off(hit.enemy) or holds(hit.enemy):
 				continue
-			var next := _blow(hit.enemy, _onward(one, hit.enemy, pool, taken), one.link + 1)
+			var next := _blow(hit.enemy, _onward(one, hit, pool, taken), one.link + 1, blasts)
 			hit.next = next
 			out.append(next)
 	return out
 
 
-func _blow(enemy: EnemyBase, dir: Vector3, link: int) -> Blow:
+func _blow(enemy: EnemyBase, dir: Vector3, link: int, blasts: bool) -> Blow:
 	var one := Blow.new()
 	one.enemy = enemy
 	one.epoch = enemy.spawn_epoch
@@ -216,6 +221,7 @@ func _blow(enemy: EnemyBase, dir: Vector3, link: int) -> Blow:
 	one.from = enemy.global_position
 	one.dir = dir
 	one.link = link
+	one.blasts = blasts
 	one.length = float(one.row.length)
 	if one.length > 0.0:
 		_cut_at_wall(one)
@@ -262,11 +268,20 @@ func _meet(one: Blow, pool: Array[EnemyBase], taken: Dictionary) -> void:
 			continue
 		var to: Vector3 = enemy.global_position - middle
 		var lies := middle.y if one.row.has("radius") else one.height(to.dot(one.dir))
-		if absf(enemy.global_position.y - lies) > HIGH_M:
+		var at := -1.0
+		var blast := false
+		var beside := enemy.global_position - one.from
+		if one.blasts and absf(beside.y) <= HIGH_M:
+			beside.y = 0.0
+			if beside.length() <= Rows.BLAST_M + enemy.radius * 0.5 and _open(one.from, enemy.global_position):
+				at = beside.length() / Rows.BLAST_SPEED
+				blast = true
+		if at < 0.0 and absf(enemy.global_position.y - lies) > HIGH_M:
 			continue
 		to.y = 0.0
-		var at := -1.0
-		if one.row.has("radius"):
+		if blast:
+			pass
+		elif one.row.has("radius"):
 			if to.length() <= float(one.row.radius) + enemy.radius * 0.5:
 				if not _open(middle, enemy.global_position):
 					continue
@@ -278,24 +293,25 @@ func _meet(one: Blow, pool: Array[EnemyBase], taken: Dictionary) -> void:
 				at = minf(along / speed, one.ends)
 		if at >= 0.0:
 			taken[enemy.get_instance_id()] = true
-			one.hits.append({"enemy": enemy, "id": enemy.get_instance_id(), "epoch": enemy.spawn_epoch, "at": at, "stood": enemy.global_position, "next": null})
+			one.hits.append({"enemy": enemy, "id": enemy.get_instance_id(), "epoch": enemy.spawn_epoch, "at": at, "blast": blast, "stood": enemy.global_position, "next": null})
 	one.hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at < b.at)
 
 
 # A machine that is met goes off away from what met it, and turns a little to reach the next one.
-func _onward(one: Blow, enemy: EnemyBase, pool: Array[EnemyBase], taken: Dictionary) -> Vector3:
-	var middle := one.end_point() if one.form == "lob" else one.from
-	var out: Vector3 = enemy.global_position - middle
+func _onward(one: Blow, hit: Dictionary, pool: Array[EnemyBase], taken: Dictionary) -> Vector3:
+	var enemy: EnemyBase = hit.enemy
+	var ring := one.middle_for(hit)
+	var out: Vector3 = enemy.global_position - (ring if ring.is_finite() else one.from)
 	out.y = 0.0
 	var dir := out.normalized() if out.length() > 0.5 else one.dir
-	if not one.row.has("radius"):
+	if not ring.is_finite():
 		var aside := one.dir.cross(Vector3.UP) * signf(out.dot(one.dir.cross(Vector3.UP)))
 		dir = (one.dir + aside * 0.6).normalized()
-	return _toward_next(enemy, dir, pool, taken)
+	return _toward_next(enemy, dir, pool, taken, Rows.TURNS_DEG)
 
 
 # Whoever goes off turns a little, to where its blow meets the most, and among those to the nearest.
-func _toward_next(enemy: EnemyBase, dir: Vector3, pool: Array[EnemyBase], taken: Dictionary) -> Vector3:
+func _toward_next(enemy: EnemyBase, dir: Vector3, pool: Array[EnemyBase], taken: Dictionary, turns_deg: float) -> Vector3:
 	var row := Rows.row(enemy.kind)
 	var others: Array[EnemyBase] = []
 	for other in pool:
@@ -303,7 +319,7 @@ func _toward_next(enemy: EnemyBase, dir: Vector3, pool: Array[EnemyBase], taken:
 			others.append(other)
 	var best := dir
 	var most := 0.0
-	var turns := cos(deg_to_rad(Rows.TURNS_DEG))
+	var turns := cos(deg_to_rad(turns_deg))
 	for other in others:
 		var to := other.global_position - enemy.global_position
 		to.y = 0.0
@@ -345,7 +361,7 @@ func _on_struck(struck: Node3D, kind: String, _force: float) -> void:
 		else:
 			var links := _links(enemy)
 			if links > 0:
-				set_off(enemy, knocked_way(ctx.player.ball_position(), ctx.player.planar_velocity(), enemy.global_position), links)
+				set_off(enemy, knocked_way(ctx.player.ball_position(), ctx.player.planar_velocity(), enemy.global_position), links, late(wound(enemy)))
 	# It lives until its own blow is over. What would have beaten it before that, it owes.
 	var one := _blow_of(enemy)
 	if one != null:
@@ -357,11 +373,11 @@ func _on_struck(struck: Node3D, kind: String, _force: float) -> void:
 			enemy.hp = dealt + 1.0
 
 
-func set_off(first: EnemyBase, dir: Vector3, links: int) -> void:
+func set_off(first: EnemyBase, dir: Vector3, links: int, blasts := false) -> void:
 	if holds(first):
 		return
 	_gather()
-	_start(plan(first, dir, links, _pool))
+	_start(plan(first, dir, links, _pool, blasts))
 
 
 func _start(chain: Array[Blow]) -> void:
@@ -435,7 +451,7 @@ func _roll_through(delta: float) -> void:
 			continue
 		# What was drawn is what happens. Whoever began since the last look is planned now.
 		_drawn = _shown if not _shown.is_empty() and _shown[0].enemy == enemy and _shown[0].alive() \
-			else plan(enemy, knocked_way(_touches_at(enemy, way), way, enemy.global_position), links_for(wound(enemy)), _pool)
+			else plan(enemy, knocked_way(_touches_at(enemy, way), way, enemy.global_position), links_for(wound(enemy)), _pool, late(wound(enemy)))
 		_shown = []
 		_leave.keep(enemy)
 		ctx.player.ram_in_passing(enemy, -Vector3(to.x, 0.0, to.z).normalized())
@@ -475,6 +491,9 @@ func _begin(one: Blow) -> void:
 	one.off = one.enemy.global_position - one.from
 	one.off.y = 0.0
 	one.enemy.knockdown(one.ends + 0.4, one.dir, 0.0)
+	if one.blasts:
+		@warning_ignore("unsafe_method_access", "unsafe_property_access")
+		ctx.spawner.effects.shockwave(one.from, Rows.BLAST_M, Marks.TEAL)
 	_sound(NOTE, 2.0, pow(2.0, SCALE[mini(_nth(), SCALE.size() - 1)] / 12.0))
 	went_off.emit(one.enemy.kind, one.link)
 
@@ -523,10 +542,10 @@ func _land(one: Blow, hit: Dictionary) -> void:
 		return
 	met += 1
 	was_met.emit(enemy, one.link)
-	var middle := one.end_point() if one.form == "lob" else one.from
-	var away: Vector3 = enemy.global_position - middle
+	var ring := one.middle_for(hit)
+	var away: Vector3 = enemy.global_position - (ring if ring.is_finite() else one.from)
 	away.y = 0.0
-	if not one.row.has("radius"):
+	if not ring.is_finite():
 		# To its side of the lane, so the lane stays open for the blow behind it.
 		away = one.dir * 0.6 + one.dir.cross(Vector3.UP) * (1.0 if away.dot(one.dir.cross(Vector3.UP)) >= 0.0 else -1.0)
 	@warning_ignore("unsafe_method_access", "unsafe_property_access")
@@ -540,10 +559,10 @@ func _land(one: Blow, hit: Dictionary) -> void:
 # A ring meets whoever is still inside it. A lane meets whoever still stands about where it was drawn.
 func _got_away(one: Blow, hit: Dictionary) -> bool:
 	var enemy: EnemyBase = hit.enemy
-	if one.row.has("radius"):
-		var middle := one.end_point() if one.form == "lob" else one.from
-		var out := enemy.global_position - middle
-		return Vector2(out.x, out.z).length() > float(one.row.radius) + enemy.radius
+	var ring := one.middle_for(hit)
+	if ring.is_finite():
+		var out := enemy.global_position - ring
+		return Vector2(out.x, out.z).length() > one.reach_for(hit) + enemy.radius
 	return enemy.global_position.distance_to(hit.stood) > STRAYS_M
 
 
@@ -633,7 +652,7 @@ func _look_round() -> void:
 	var next := _in_the_way()
 	if next != null:
 		var way: Vector3 = ctx.player.planar_velocity()
-		_shown = plan(next, knocked_way(_touches_at(next, way), way, next.global_position), _links(next), _pool)
+		_shown = plan(next, knocked_way(_touches_at(next, way), way, next.global_position), _links(next), _pool, late(wound(next)))
 
 
 # The machine that winds up and that the ball hits next if it rolls on as it does.

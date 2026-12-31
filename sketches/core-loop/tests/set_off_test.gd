@@ -11,6 +11,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const SetOff := preload("res://src/combat/set_off.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Rows := preload("res://src/combat/set_off_rows.gd")
+const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -55,6 +56,7 @@ func _run() -> void:
 		_rule.went_off.connect(func(_kind: String, link: int) -> void: _order.append(link))
 		await _quiet_one()
 		await _early_and_late()
+		await _late_blast()
 		await _row_of_them()
 		await _by_a_real_ram()
 		await _in_the_blow()
@@ -109,6 +111,28 @@ func _early_and_late() -> void:
 		_t.check(_at + "hit %s: no more than %d go off" % ["late" if late else "early", most], _rule.blows - before <= most and _rule.blows - before >= mini(most, 4), "%d" % (_rule.blows - before))
 		_t.check(_at + "they go off one after the other", _order == _sorted(_order), str(_order))
 		_t.eq(_at + "the chain ends", _rule.busy(), 0)
+		await _clear(pack)
+
+
+# Only a chain that began late in a wind-up also reaches whoever stands behind the machine that goes off.
+func _late_blast() -> void:
+	_t.check("one part of the wind-up is worth the most", not SetOff.late(Rows.LATE - 0.01) and SetOff.late(Rows.LATE), "")
+	for late: bool in [false, true]:
+		var pack := _line(3)
+		var at: Vector3 = pack[0].global_position + Vector3(1.0, 0, -5.0)
+		var behind: EnemyBase = _game.ctx.spawner.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.z, 1.5))
+		pack.append(behind)
+		var its := behind.get_instance_id()
+		await _ticks(6)
+		pack[0].begin_lunge(_base - pack[0].global_position)
+		pack[0].telegraph().set_progress(0.97 if late else 0.0)
+		var met: Array[int] = []
+		var note := func(enemy: EnemyBase, _link: int) -> void: met.append(enemy.get_instance_id())
+		_rule.was_met.connect(note)
+		_strike(pack[0])
+		await _seconds(1.5)
+		_t.eq(_at + "hit %s, the one behind it is met" % ("late" if late else "early"), met.has(its), late)
+		_rule.was_met.disconnect(note)
 		await _clear(pack)
 
 

@@ -26,8 +26,12 @@ const KINDS := {
 	"jolt_layer": "burst", "swatter": "burst",
 }
 
-# A blow hit early sets off this many machines, one hit at the last moment that many.
-const LINKS := Vector2(4, 8)
+# Hit in its wind-up a machine sets off this many. In the last part of the wind-up, from LATE on, that many, and each of
+# them also blasts round where it stood, BLAST_M wide.
+const LINKS := Vector2i(4, 8)
+const LATE := 0.6
+const BLAST_M := 7.0
+const BLAST_SPEED := 26.0
 # By the ball's speed (movement/speed_tier.gd: walk, cruise, fast, blazing): so many go off when it hits one that does
 # not wind up.
 const FAST_LINKS := [0, 0, 3, 5]
@@ -35,6 +39,8 @@ const FAST_LINKS := [0, 0, 3, 5]
 const BEAT_S := 0.2
 # How far a machine set off by another turns to reach the next one.
 const TURNS_DEG := 40.0
+# The first one leaves the way it was hit by less: which side it is hit from is the player's choice.
+const FIRST_TURNS_DEG := 15.0
 # How far round the ball the machines are looked at, how many at most, and how often.
 const LOOK_M := 34.0
 const LOOK_MOST := 48

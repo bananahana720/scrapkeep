@@ -3,7 +3,8 @@ extends SceneTree
 @warning_ignore_start("return_value_discarded", "unsafe_method_access")
 
 # A computer player among the first park's own crowds, headless, to see what setting machines off is worth.
-#   -- --trials=12 [--only=late] --rule=on|off: one hit each into the same crowds, to see what speed, timing and side are worth
+#   -- --trials=12 [--only="wind-up, late"] --rule=on|off: one hit each into the same crowds, to see what speed, timing and side are worth
+#      [--draw=<folder> --from=<n>] draws try n and stops
 #   -- --hand=roller|timer --rule=on|off --seconds=60 --seed=1 --packs=3 --hz=90 [--draw=<folder> --from=<second>]
 # Drawn it keeps every picture; --fixed-fps says how many a second.
 # roller: rams whoever is nearest, a wind-up a little sooner. timer: goes for the wind-up from which most would go off, and
@@ -94,12 +95,7 @@ func _run() -> void:
 		_clock = float(i) / hz
 		_game.run.hp = _game.run.max_hp
 		if _folder != "" and not RenderingServer.render_loop_enabled and _clock >= float(_args.get("from", "0")):
-			GraphicsPreset.apply("low")
-			root.size = Vector2i(640, 360)
-			for light: Light3D in root.find_children("*", "Light3D", true, false):
-				light.shadow_enabled = false
-			_game.camera.cam.far = 130.0
-			RenderingServer.render_loop_enabled = true
+			_begin_pictures()
 		if _standing().is_empty():
 			_cleared.append(_clock - _since)
 			_wave()
@@ -117,7 +113,7 @@ func _run() -> void:
 func _trials(count: int) -> void:
 	var rows := {}
 	for how: String in ["slow, no wind-up", "fast, no wind-up", "wind-up, early", "wind-up, late", "wind-up, late, best side"]:
-		if not how.contains(_args.get("only", "")):
+		if _args.get("only", how) != how:
 			continue
 		var downs: Array[int] = []
 		for n in count:
@@ -126,13 +122,15 @@ func _trials(count: int) -> void:
 		for one in downs:
 			sum += one
 		rows[how] = float(sum) / count
-		print("TRIAL %-26s %.1f of 9 down on average, %s; chains %s met %s" % [how, rows[how], downs, _chains_by, _met_by])
+		print("TRIAL %-26s %.1f of 9 down on average, %s; chains %s, met %s, wind-up at the hit %s" % [how, rows[how], downs, _chains_by, _met_by, _wound_by])
+		_wound_by.clear()
 		_chains_by.clear()
 		_met_by.clear()
 
 
 var _chains_by: Array[int] = []
 var _met_by: Array[int] = []
+var _wound_by: Array[float] = []
 
 
 func _trial(n: int, how: String) -> int:
@@ -143,6 +141,7 @@ func _trial(n: int, how: String) -> int:
 	var middle: Vector3 = _game.ctx.terrain.drop_point(PLACE.x, PLACE.y, 1.6)
 	_game.player.reset_to(middle + Vector3(0, 0, -45))
 	await _frames(4)
+	var draws := _folder != "" and n >= int(_args.get("from", "0"))
 	var pool: Array[EnemyBase] = []
 	for i in 9:
 		var out := Vector3(0, 0, _dice.randf_range(3.0, 13.0)).rotated(Vector3.UP, _dice.randf() * TAU) if i > 0 else Vector3.ZERO
@@ -156,19 +155,39 @@ func _trial(n: int, how: String) -> int:
 		for i in 12:
 			var turned := Vector3(0, 0, 1).rotated(Vector3.UP, TAU * i / 12.0)
 			var met := 0
-			for one: SetOff.Blow in _rule.plan(first, turned, 8, pool):
+			for one: SetOff.Blow in _rule.plan(first, turned, 8, pool, true):
 				met += one.hits.size()
 			if met > most:
 				most = met
 				way = turned
 	var speed := 14.0 if how.begins_with("slow") or how.begins_with("wind-up") else 20.0
-	var at := first.global_position
-	_game.player.reset_to(_game.ctx.terrain.drop_point(at.x - way.x * 4.5, at.z - way.z * 4.5, 1.05), way * speed)
 	if how.begins_with("wind-up"):
 		first.call("begin_lunge", -way)
-		first.telegraph().call("set_progress", 0.75 if how.contains("late") else 0.0)
+		# The ball needs about 0.2 s to get there.
+		var due := (0.12 if draws else 0.5) if how.contains("late") else 0.0
+		for i in 200:
+			if SetOff.wound(first) >= due or SetOff.wound(first) < 0.0:
+				break
+			await _frames(1)
+	var at := first.global_position
+	# For a picture it comes from farther off, so that one can see it come.
+	var off := 11.0 if draws else 4.5
+	_game.player.reset_to(_game.ctx.terrain.drop_point(at.x - way.x * off, at.z - way.z * off, 1.05), way * speed)
+	if draws:
+		_game.camera.yaw = atan2(-way.x, -way.z)
+		_begin_pictures()
+		RenderingServer.frame_post_draw.connect(_keep)
+		await _frames(int(3.2 * Engine.physics_ticks_per_second))
+		print("chains %d, met %d" % ([_rule.chains, _rule.met] if is_instance_valid(_rule) else [0, 0]))
+		quit(0)
+		return 0
 	var before := Vector2i(_rule.chains, _rule.met) if is_instance_valid(_rule) else Vector2i.ZERO
-	await _frames(int(0.6 * Engine.physics_ticks_per_second))
+	var wound := -1.0
+	for i in int(0.6 * Engine.physics_ticks_per_second):
+		if is_instance_valid(_rule) and _rule.chains == before.x and is_instance_valid(first) and not first.is_dead():
+			wound = SetOff.wound(first)
+		await _frames(1)
+	_wound_by.append(snappedf(wound, 0.01))
 	# The ball is out of it now: what falls from here on fell by the chain.
 	_game.player.reset_to(middle + Vector3(0, 0, -45))
 	await _frames(int(3.4 * Engine.physics_ticks_per_second))
@@ -257,9 +276,18 @@ func _worth(enemy: EnemyBase, to: Vector3, far: float, speed: float, wound: floa
 	var met := links
 	if is_instance_valid(_rule):
 		met = 0
-		for one: SetOff.Blow in _rule.plan(enemy, SetOff.knocked_way(enemy.global_position - to.normalized() * 2.0, to, enemy.global_position), links, pool):
+		for one: SetOff.Blow in _rule.plan(enemy, SetOff.knocked_way(enemy.global_position - to.normalized() * 2.0, to, enemy.global_position), links, pool, wound >= 0.0 and SetOff.late(then)):
 			met += one.hits.size()
 	return 10.0 * met / (0.5 + eta)
+
+
+func _begin_pictures() -> void:
+	GraphicsPreset.apply("low")
+	root.size = Vector2i(640, 360)
+	for light: Light3D in root.find_children("*", "Light3D", true, false):
+		light.shadow_enabled = false
+	_game.camera.cam.far = 130.0
+	RenderingServer.render_loop_enabled = true
 
 
 func _keep() -> void:

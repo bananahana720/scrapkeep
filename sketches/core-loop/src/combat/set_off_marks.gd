@@ -2,9 +2,11 @@ extends Node3D
 
 # Draws what set_off.gd plans. Teal is the player's: a large diamond over everybody who goes off or will, a small one over
 # who is only hit, a thin broken line in the air from each to whom it will meet, and a circle where a shell or a blast
-# reaches. Cream says where to hit: four corners round a machine that winds up.
+# reaches. Cream says whom to hit: four corners that close in on a
+# machine that winds up, and are shut and teal while a hit is worth the most.
 
 const EnemyBase := preload("res://src/combat/enemy.gd")
+const Rows := preload("res://src/combat/set_off_rows.gd")
 const Blow := preload("res://src/combat/set_off_blow.gd")
 const Palette := preload("res://src/core/palette.gd")
 
@@ -12,7 +14,7 @@ const TEAL := Palette.ARC
 const CREAM := Palette.LEDGER_CREAM
 const LIFT := 0.22
 const DASH_EVERY := 1.1
-const MOST := {"head": 48, "dash": 240, "dot": 240, "gem": 64, "corner": 64, "shell": 8, "trail": 32}
+const MOST := {"head": 48, "dash": 240, "dot": 320, "gem": 64, "corner": 64, "shut": 64, "shell": 8, "trail": 32}
 # Nothing is drawn further from the ball than this.
 const REACH := 90.0
 const RING_DOTS := 20
@@ -28,6 +30,7 @@ func _ready() -> void:
 	_add("dot", _box(Vector3(0.7, 0.06, 0.2)), TEAL, 0.85)
 	_add("gem", _gem(0.42), TEAL, 1.0)
 	_add("corner", _corner(), CREAM, 0.95)
+	_add("shut", _corner(), TEAL, 1.0)
 	_add("trail", _box(Vector3(0.28, 0.28, 1.0)), TEAL, 0.55)
 	var ball := SphereMesh.new()
 	ball.radius = 0.55
@@ -81,6 +84,11 @@ func _draw_blow(one: Blow, terrain: RefCounted) -> void:
 		_over(one.enemy)
 		if one.clock >= 0.0 and one.form in ["dash", "charge"]:
 			_trail(one, minf(done, one.length))
+	if one.blasts and one.clock < 0.0:
+		var stood := one.from
+		@warning_ignore("unsafe_method_access")
+		stood.y = terrain.ground_below(stood) + LIFT
+		_ring(stood, Rows.BLAST_M)
 	if one.row.has("radius"):
 		var middle := end if one.form == "lob" else one.from
 		@warning_ignore("unsafe_method_access")
@@ -130,13 +138,14 @@ func _trail(one: Blow, done: float) -> void:
 	_put("trail", Transform3D(turn.scaled_local(Vector3(1.0, 1.0, long)), enemy.global_position - one.dir * (long * 0.5 + enemy.radius)))
 
 
+# Four corners close in on a machine as its wind-up runs out. Shut, and teal, it is the moment to hit it.
 func _draw_loaded(enemy: EnemyBase, progress: float) -> void:
 	var foot: Vector3 = enemy.global_position - Vector3.UP * (enemy.half_height - LIFT)
-	# The corners close in on it as its wind-up runs out.
-	var out: float = enemy.radius + lerpf(1.7, 0.7, progress)
+	var shut := progress >= Rows.LATE
+	var out: float = enemy.radius + (0.5 if shut else lerpf(2.6, 0.9, progress / Rows.LATE))
 	for i in 4:
 		var turn := Basis(Vector3.UP, PI * 0.5 * i)
-		_put("corner", Transform3D(turn, foot + turn * Vector3(out, 0.0, out)))
+		_put("shut" if shut else "corner", Transform3D(turn, foot + turn * Vector3(out, 0.0, out)))
 
 
 func _ring(at: Vector3, reach: float) -> void:
