@@ -53,6 +53,8 @@ signal went_off(sticks: int, beaten: int, cogs: int)
 signal backfired(scrap: int)
 
 var ctx
+# Off: a beaten machine never gives time back, so every stick is paid with the time that is left.
+var gives_time := true
 var state := ""
 var sticks := 0
 var fuse_left := 0.0
@@ -82,6 +84,10 @@ func setup(ctx_ref) -> void:
 	ctx.events.slammed.connect(_on_slammed)
 	_build_load()
 	set_physics_process(false)
+
+
+func need() -> Dictionary:
+	return NEED
 
 
 func radius() -> float:
@@ -183,7 +189,7 @@ func _on_killed(kind: String, at: Vector3, value: int) -> void:
 		return
 	if state != "lit":
 		return
-	if sticks < EASY_STICKS:
+	if gives_time and sticks < EASY_STICKS:
 		fuse_left = minf(FUSE_S, fuse_left + FUSE_PER_STICK_S)
 	if sticks < MOST_STICKS:
 		sticks += 1

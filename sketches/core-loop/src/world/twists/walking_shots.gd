@@ -96,16 +96,24 @@ func plan() -> Array[Dictionary]:
 	return _plan
 
 
+func need() -> Dictionary:
+	return NEED
+
+
 func lay(way: Array[Dictionary]) -> void:
 	clear()
 	_plan = way
-	_row = way.slice(NEED.lead)
+	_row = way.slice(need().lead)
 	_body = BODIES[clampi(int(ctx.flow.stage_def().get("world", 1)), 1, BODIES.size())]
-	for i in _row.size():
-		var outward: Vector3 = _row[i].way.cross(Vector3.UP) * _row[i].side
-		_shots.append(_build_shot(i, _on_floor(_row[i].at + outward * SIDE_M), _row[i].way, outward))
+	_set_charges()
 	state = "set"
 	set_physics_process(true)
+
+
+func _set_charges() -> void:
+	for i in _row.size():
+		var outward: Vector3 = _row[i].way.cross(Vector3.UP) * _row[i].side
+		_shots.append(_build_shot(i + 1, _on_floor(_row[i].at + outward * SIDE_M), _row[i].way, outward))
 
 
 # Whatever takes the row away, a Warden or the way out, leaves the ball what it holds.
@@ -133,8 +141,8 @@ static func lumps_lying(age: float) -> int:
 	return clampi(LUMPS - floori((age - FIRST_LUMP_S) / LUMP_S) - 1, 0, LUMPS) if age >= FIRST_LUMP_S else LUMPS
 
 
-func lump_worth(i: int) -> int:
-	return maxi(1, roundi(LUMP_COGS * (i + 1) * float(ctx.flow.stage_def().get("kill_scrap", 1.0)) * 0.5))
+func lump_worth(plates: int) -> int:
+	return maxi(1, roundi(LUMP_COGS * plates * float(ctx.flow.stage_def().get("kill_scrap", 1.0)) * 0.5))
 
 
 func spots() -> Array[Vector3]:
@@ -187,11 +195,15 @@ func _process(_delta: float) -> void:
 		_pot.global_transform = Transform3D(ctx.camera.yaw_basis(), ctx.player.shown_position())
 
 
+func leave_m() -> float:
+	return LEAVE_SIDE_M
+
+
 func _has_left(ball: Vector3) -> bool:
 	var near := _nearest(ball)
 	var to: Vector3 = ball - _row[near].at
 	var way: Vector3 = _row[near].way
-	return absf(to.dot(way.cross(Vector3.UP))) > LEAVE_SIDE_M or near == _row.size() - 1 and to.dot(way) > LEAVE_END_M
+	return absf(to.dot(way.cross(Vector3.UP))) > leave_m() or near == _row.size() - 1 and to.dot(way) > LEAVE_END_M
 
 
 func _bank() -> void:
@@ -333,7 +345,7 @@ func _offer(i: int, shot: Dictionary, ball: Vector3) -> void:
 	shot.heap.visible = false
 	if got == 0:
 		return
-	var worth := got * lump_worth(i)
+	var worth := got * lump_worth(shot.plates)
 	lumps_taken += got
 	at_stake += worth
 	_pot_words.text = str(at_stake)
@@ -372,7 +384,8 @@ func _build_pot() -> void:
 	add_child(_torn)
 
 
-func _build_shot(i: int, at: Vector3, way: Vector3, outward: Vector3) -> Dictionary:
+# `plates`: how much the heap holds, and as many plates hang on its post.
+func _build_shot(plates: int, at: Vector3, way: Vector3, outward: Vector3) -> Dictionary:
 	var root := Node3D.new()
 	add_child(root)
 	root.global_transform = Transform3D(Basis.looking_at(way, Vector3.UP), at)
@@ -384,7 +397,7 @@ func _build_shot(i: int, at: Vector3, way: Vector3, outward: Vector3) -> Diction
 	Made.part(post, PropMeshes.bevel_prop_box(Vector3(0.34, 7.0, 0.34)), paint, Vector3.UP * 2.9)
 	Made.part(post, PropMeshes.bevel_prop_box(Vector3(2.0, 0.22, 0.22)), paint, Vector3.UP * 5.6)
 	# As many cream plates as the heap is worth, one over the other: the row climbs like a stair.
-	for k in i + 1:
+	for k in plates:
 		Made.part(post, PropMeshes.bevel_prop_box(Vector3(1.5, 0.3, 0.12)), Palette.solid(Palette.LEDGER_CREAM, 0.6), Vector3(0.0, 1.5 + k * 0.45, 0.22))
 	var lamp := Made.part(post, SignMeshes.plate("burst", 1.5), Palette.solid(Palette.CHARCOAL), Vector3(0.0, 6.6, 0.1))
 	var heap := Node3D.new()
@@ -392,7 +405,7 @@ func _build_shot(i: int, at: Vector3, way: Vector3, outward: Vector3) -> Diction
 	root.add_child(heap)
 	var lumps: Array[Node3D] = []
 	var rest: Array[Vector3] = []
-	var size := 0.8 + 0.09 * i
+	var size := 0.8 + 0.09 * (plates - 1)
 	for k in LUMPS:
 		var turn := TAU * k / LUMPS
 		var place := _on_floor(at + Vector3(cos(turn), 0.0, sin(turn)) * 2.1)
@@ -403,7 +416,7 @@ func _build_shot(i: int, at: Vector3, way: Vector3, outward: Vector3) -> Diction
 	var stone: MeshInstance3D = null
 	if _body.burst == "stone":
 		stone = Made.part(root, PropMeshes.bevel_prop_box(Vector3(3.4, 3.0, 3.4)), PropMeshes.weathered_material(Palette.STEEL, 0.9, 0.1), Vector3.UP * FALL_M)
-		stone.rotation = Vector3(0.2, i * 0.7, 0.15)
+		stone.rotation = Vector3(0.2, _shots.size() * 0.7, 0.15)
 		stone.visible = false
 	var water: bool = _body.burst == "water"
 	var spray := Spray.of(Palette.solid(Palette.water_tone().lerp(Color.WHITE, 0.25) if water else Palette.SANDSTONE, 0.3 if water else 0.05, false), water)
@@ -412,7 +425,7 @@ func _build_shot(i: int, at: Vector3, way: Vector3, outward: Vector3) -> Diction
 	var red: Node3D = Telegraph.ring(self, ctx.terrain, Threat.Type.INSTANT, at, RADIUS_M, REACH_UP_M)
 	red.lands_on_live = false
 	red.stand_by()
-	return {"at": at, "root": root, "spray": spray, "post": post, "lamp": lamp, "mark": red, "lit_up": false, "lit": INF, "age": -1.0, "heap": heap, "lumps": lumps, "rest": rest,
+	return {"at": at, "plates": plates, "root": root, "spray": spray, "post": post, "lamp": lamp, "mark": red, "lit_up": false, "lit": INF, "age": -1.0, "heap": heap, "lumps": lumps, "rest": rest,
 		"stone": stone, "up": 0.6}
 
 

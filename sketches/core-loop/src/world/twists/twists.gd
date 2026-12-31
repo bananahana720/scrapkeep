@@ -6,6 +6,7 @@ extends Node3D
 const AppShell := preload("res://src/core/app_shell.gd")
 const ShortFuse := preload("res://src/world/twists/short_fuse.gd")
 const WalkingShots := preload("res://src/world/twists/walking_shots.gd")
+const ForkedShots := preload("res://src/world/twists/forked_shots.gd")
 const OpenGround := preload("res://src/world/twists/open_ground.gd")
 const FLAG := "--twists"
 const NODE := "Twists"
@@ -17,6 +18,9 @@ const APART_M := 40.0
 var ctx
 var fuse: ShortFuse
 var shots: WalkingShots
+# The second version of each, to be compared with the first.
+var quick_fuse: ShortFuse
+var forked: ForkedShots
 # Seconds until each is tried again, for those that still have no place.
 var _later := {}
 
@@ -40,7 +44,10 @@ func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	fuse = ShortFuse.new()
 	shots = WalkingShots.new()
-	for twist: Node3D in [fuse, shots]:
+	quick_fuse = ShortFuse.new()
+	quick_fuse.gives_time = false
+	forked = ForkedShots.new()
+	for twist: Node3D in [fuse, shots, quick_fuse, forked]:
 		add_child(twist)
 		twist.setup(ctx)
 	ctx.events.stage_entered.connect(func(_stage: int, _retry: bool): clear())
@@ -57,6 +64,8 @@ func setup(ctx_ref) -> void:
 func clear() -> void:
 	fuse.clear()
 	shots.clear()
+	quick_fuse.clear()
+	forked.clear()
 
 
 func open() -> bool:
@@ -73,12 +82,12 @@ func call_up(id: String) -> String:
 	var way: Vector3 = ctx.player.planar_velocity()
 	if way.length() < 4.0:
 		way = ctx.player.held_heading()
-	var found := OpenGround.ahead(self, ctx.terrain, ctx.player.shown_position(), way, twist.NEED)
+	var found := OpenGround.ahead(self, ctx.terrain, ctx.player.shown_position(), way, twist.need())
 	return "" if _lay(twist, found) else "no open ground here, roll on and try again"
 
 
 func _of(id: String):
-	return {"short_fuse": fuse, "walking_shots": shots}.get(id)
+	return {"short_fuse": fuse, "walking_shots": shots, "quick_fuse": quick_fuse, "forked_shots": forked}.get(id)
 
 
 func _lay(twist, way: Array[Dictionary]) -> bool:
@@ -110,7 +119,7 @@ func _lay_along(id: String, points: PackedVector2Array) -> bool:
 		if here.is_empty():
 			continue
 		var way := Vector3(here.way.x, 0.0, here.way.y)
-		var found := OpenGround.ahead(self, ctx.terrain, Vector3(here.at.x, 0.0, here.at.y), way, _of(id).NEED)
+		var found := OpenGround.ahead(self, ctx.terrain, Vector3(here.at.x, 0.0, here.at.y), way, _of(id).need())
 		if fuse.state != "" and found.any(func(point: Dictionary) -> bool: return point.at.distance_to(fuse.plan().at) < APART_M):
 			continue
 		if _lay(_of(id), found):

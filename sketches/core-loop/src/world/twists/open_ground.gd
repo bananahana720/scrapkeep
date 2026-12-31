@@ -15,6 +15,7 @@ const SIDE_SLOPE := 0.4
 const BUMP_M := 0.8
 const OVER_M := 1.9
 const WORLD_MASK := 1
+const BETWEEN_LOOKS := 3
 const EDGE_M := 12.0
 const LANE_HALF_M := 2.0
 # Sites get less room than a thing that always stands there keeps: this one goes away again.
@@ -23,6 +24,7 @@ const SITE_M := 24.0
 
 # `need`: gap_m from point to point, `lead` points before the first one that counts, `count` of those or at any rate `least`, and side_m: so far
 # beside each of them there is open ground too, on both sides if `both`, else on one, by turns where it can be.
+# With `between` the ground beside the way is open from point to point too, for a ball that leaves it anywhere.
 # Returns [{at, way, side}], the lead first, or nothing. `side` is 1 to the right and -1 to the left.
 static func ahead(host: Node3D, terrain, from: Vector3, way: Vector3, need: Dictionary) -> Array[Dictionary]:
 	var flat := Vector3(way.x, 0.0, way.z)
@@ -67,7 +69,7 @@ static func _extend(space: PhysicsDirectSpaceState3D, terrain, from: Vector3, wa
 			if taken.any(func(row: Dictionary) -> bool: return Posts.near(row, Vector2(to.x, to.z))):
 				continue
 			side = _open_side(space, terrain, to, heading, need, side)
-			if side == 0.0:
+			if side == 0.0 or need.get("between", false) and not _open_between(space, terrain, to, heading, need):
 				continue
 		if not _rolls(space, terrain, from, heading, need.gap_m):
 			continue
@@ -91,6 +93,14 @@ static func _open_side(space: PhysicsDirectSpaceState3D, terrain, at: Vector3, w
 	if open.is_empty() or need.both and open.size() < 2:
 		return 0.0
 	return open[0]
+
+
+# Whether a ball can roll off to either side anywhere on the last stretch up to a point.
+static func _open_between(space: PhysicsDirectSpaceState3D, terrain, to: Vector3, way: Vector3, need: Dictionary) -> bool:
+	for back in range(1, BETWEEN_LOOKS + 1):
+		if _open_side(space, terrain, _floor(terrain, to - way * float(need.gap_m) * back / (BETWEEN_LOOKS + 1)), way, need, 1.0) == 0.0:
+			return false
+	return true
 
 
 # Fights, sites and the lanes that machines run over.

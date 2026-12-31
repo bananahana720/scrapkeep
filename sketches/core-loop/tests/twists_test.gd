@@ -41,7 +41,7 @@ func _plays(part: String) -> bool:
 	return part in parts() and T.plays(part)
 
 
-func _run() -> void:
+func _boot() -> void:
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -55,6 +55,10 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_twists = Twists.of(_game.ctx)
 	await _stage(1)
+
+
+func _run() -> void:
+	await _boot()
 	# A plant that comes alone shows in the 90 Hz part.
 	var planted: bool = ["--plant-shove", "--plant-refund", "--plant-trail"].any(T.plant_active)
 	for hz: int in RATES:
