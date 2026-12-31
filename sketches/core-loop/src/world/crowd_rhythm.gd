@@ -44,7 +44,7 @@ func broke_one(away_m: float) -> void:
 	heat = minf(1.0, heat + KILL_WEIGHT * clampf(1.0 - away_m / KILL_REACH_M, 0.0, 1.0))
 
 
-# `held`: a Warden, a beacon or a rest place has its own rule for the crowd, so the rhythm stands still.
+# `held`: a Warden or a beacon has its own rule for the crowd, so the rhythm stands still.
 func advance(delta: float, engaged: bool, rolled_m: float, held := false) -> void:
 	if not engaged:
 		heat = maxf(0.0, heat - DECAY_PER_S * delta)
@@ -68,6 +68,12 @@ func advance(delta: float, engaged: bool, rolled_m: float, held := false) -> voi
 			_rolled += rolled_m
 			if _left <= 0.0 or _rolled >= REST_MOST_M:
 				_enter(Phase.BUILD)
+
+
+## The ball is in one of the park's quiet places: the rest is there. A horde that has been announced still comes.
+func rest_here() -> void:
+	if phase == Phase.BUILD or phase == Phase.FADE:
+		_enter(Phase.REST)
 
 
 ## How many of the clock's groups come now. The rest is put aside for the horde: every second one while it builds, all of

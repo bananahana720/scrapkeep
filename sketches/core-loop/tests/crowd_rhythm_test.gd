@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_t.check("doing well brings no bigger horde", well.most <= Rhythm.HORDE_GROUPS.y and well.groups <= badly.groups + well.hordes * Rhythm.HORDE_GROUPS.y, "%d and %d" % [well.groups, badly.groups])
 	_t.check("being hurt brings the rest sooner", badly.first_rest_s < well.first_rest_s, "%.1f s against %.1f s" % [badly.first_rest_s, well.first_rest_s])
 	_t.check("a held rhythm stands still", _held(), "")
+	_quiet_place()
 	_director()
 	quit(_t.verdict())
 
@@ -64,6 +65,26 @@ func _held() -> bool:
 	for _i in 9000:
 		rhythm.advance(1.0 / 90.0, false, 0.0, true)
 	return rhythm.phase == Rhythm.Phase.BUILD
+
+
+# A quiet place of the park is a rest of the rhythm: what it holds back waits for the next horde and does not come at once.
+func _quiet_place() -> void:
+	var after := []
+	for on: bool in [false, true]:
+		var director := Director.new(5)
+		director.breathers = [{"id": "here", "at": Vector2.ZERO, "radius_m": 40.0}]
+		if on:
+			director.rhythm = Rhythm.new(5)
+		for _i in 7 * 90:
+			var _due := director.advance(1.0 / 90.0, 0)
+		_t.eq("nobody is sent to a quiet place, rhythm %s" % on, director.arrivals.size(), 0)
+		if on:
+			_t.eq("it is a rest", director.rhythm.phase, Rhythm.Phase.REST)
+		var came := 0
+		for _i in 2 * 90:
+			came += director.advance(1.0 / 90.0, 0, Vector2(100.0, 0.0)).size()
+		after.append(came + director.arrivals.size())
+	_t.check("what it held back comes at once on the clock alone, and not with the rhythm", after[0] > 0 and after[1] == 0, str(after))
 
 
 func _director() -> void:

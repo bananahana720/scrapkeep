@@ -578,11 +578,11 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	while _timer <= 0.0:
 		_timer += interval()
 		ticks += 1
-	if rhythm != null and not _rhythm_held(quiet) and ticks > 0:
+	if rhythm != null and not _rhythm_held() and ticks > 0:
 		ticks = rhythm.let_through(ticks)
 		if ticks == 0:
 			return due
-	if rhythm != null and rhythm.phase != CrowdRhythm.Phase.BUILD and not _rhythm_held(quiet):
+	if rhythm != null and rhythm.phase != CrowdRhythm.Phase.BUILD and not _rhythm_held():
 		return due
 	if quiet:
 		banked += ticks
@@ -600,15 +600,17 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	return due
 
 
-func _rhythm_held(quiet: bool) -> bool:
-	return quiet or charging or not _held_by.is_empty() or not crowd.is_empty()
+func _rhythm_held() -> bool:
+	return charging or not _held_by.is_empty() or not crowd.is_empty()
 
 
 # The horde stands at its gates while the sign lasts, set out for where the ball will be by then.
 func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive: Dictionary, quiet: bool) -> void:
 	var rolled := ball.distance_to(_last_ball) if _last_ball.is_finite() else 0.0
 	_last_ball = ball
-	rhythm.advance(delta, strike_near, rolled, _rhythm_held(quiet))
+	if quiet:
+		rhythm.rest_here()
+	rhythm.advance(delta, strike_near, rolled, _rhythm_held())
 	var groups := rhythm.take_call()
 	if groups <= 0:
 		return
