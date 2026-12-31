@@ -4,6 +4,8 @@ extends SceneTree
 # Rule: every roster kind has a valid wind-up row whose lead is its own attack's
 # phase length. Presentation reads that row from the real phase publication/state.
 const Game := preload("res://src/game.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
+const Audio := preload("res://src/presentation/audio.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -159,6 +161,24 @@ func _signal_path() -> void:
 	lobber.free()
 
 
+# The one that sees or hears the ball calls out. One that is told or hit does not.
+func _notice_call() -> void:
+	@warning_ignore("unsafe_method_access")
+	var enemy: Enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(-70.0, -70.0, 2.0))
+	enemy.set_physics_process(false)
+	var audio: Audio = _game.presentation.audio
+	var called: Array[String] = []
+	for cause: String in ["seen", "told", "heard", "hit"]:
+		audio.clear_sound_gap()
+		var before := audio.cue_log_total
+		enemy.noticed.emit(cause)
+		for cue: Array in audio.cues_since(before):
+			if cue[1] == "pack_notice":
+				called.append(cause)
+	_report("who notices calls out", called == ["seen", "heard"], "pack_notice after %s" % [called])
+	enemy.free()
+
+
 func _state_path() -> void:
 	var warden = _game.combat.spawn_enemy("warden", _game.ctx.terrain.drop_point(-70.0, -70.0, 2.0))
 	warden.set_physics_process(false)
@@ -223,6 +243,7 @@ func _run() -> void:
 	_walk()
 	_own_voices()
 	_signal_path()
+	_notice_call()
 	_state_path()
 	_game.free()
 	print("windup_rows_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))

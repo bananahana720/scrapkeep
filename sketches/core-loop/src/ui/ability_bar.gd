@@ -7,6 +7,7 @@ const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
+const Harmony := preload("res://src/presentation/harmony.gd")
 
 
 # How long a press has to be able to slam, unbroken, before the row writes its key: a hop over a bump is shorter.
@@ -19,6 +20,9 @@ const PIP := 3.0
 const PIP_GAP := float(UiTokens.GAP_XS)
 const PULSE_SECONDS := 0.18
 const PULSE_SCALE := 0.12
+# Semitones from the pilot's own ready sound, all of one chord, and the note of what is carried on the rack.
+const READY_NOTES := {AbilityState.WEAPON: -5, AbilityState.SPECIAL: 0, AbilityState.LINE: 4, AbilityState.SMASH: 7, AbilityState.MOVEMENT: 12}
+const RACK_NOTE := 9
 const FIT_SECONDS := 0.48
 const NUMBERED := 3
 const CHIP_SCALE := 0.86
@@ -325,7 +329,7 @@ func update_slots(list: Array, class_tint: Color, class_shape := "ring") -> void
 		_shown.resize(list.size())
 	tint = class_tint
 	motif = shape
-	var swelled := false
+	var swelled: Array[String] = []
 	for i in list.size():
 		var entry: Dictionary = list[i]
 		if entry != _shown[i]:
@@ -341,14 +345,14 @@ func update_slots(list: Array, class_tint: Color, class_shape := "ring") -> void
 		var id: String = entry["id"]
 		if entry["state"] == "ready" and _last_state.get(id, "ready") == "cooling":
 			_pulses[id] = PULSE_SECONDS
-			swelled = true
+			swelled.append(slot_name(entry))
 		var name := slot_name(entry)
 		if _last_state.get(id, "") == "ready" and entry["state"] in ["cooling", "active"] or int(entry["charges"]) < int(_was_charges.get(name, 0)):
 			_used_at[name] = _clock
 		_was_charges[name] = int(entry["charges"])
 		_last_state[id] = entry["state"]
-	if swelled:
-		_ring_ready()
+	for tool in swelled:
+		_ring_ready(tool)
 	slots = list
 	if count_changed:
 		custom_minimum_size = bar_size(list.size())
@@ -367,12 +371,16 @@ func _hud_game() -> Variant:
 	return null
 
 
-func _ring_ready() -> void:
+# Every tool rings on a note of its own, so the ear knows which one is back.
+func _ring_ready(tool: String) -> void:
+	# The big one has a ring of its own (audio.gd).
+	if tool == AbilityState.ULTIMATE:
+		return
 	var game = _hud_game()
 	var presentation = game.get("presentation") if game != null else null
 	var audio = presentation.get("audio") if presentation != null else null
 	if audio != null and audio.has_method("play"):
-		audio.play("ability_ready", 0.0, 1.0, "UI")
+		audio.play("ability_ready", 0.0, Harmony.ratio(READY_NOTES.get(tool, RACK_NOTE)), "UI")
 
 
 func hide_keys(glyphs: Array[String]) -> void:

@@ -56,12 +56,13 @@ const FIGHT_MIXES := {
 const HURT_DULL := {"hz": 500.0, "db": -4.0, "bad_db": -10.0, "hold_s": 0.35, "back_s": 0.25, "gap_s": 1.5}
 
 # What low health sounds like.
-#   from, until   low below this share of full health, and no longer low from that share on
+#   from, until   low below this share of full health, and no longer low from that share on. The flag on the gauge
+#                 (instrument_reading.gd) goes by the same two, so what is seen, the hull_low sound and the music agree
 #   moment        falling to low closes the music alone, a low-pass on its bus (music_dsp.gd): how far down, how long,
 #                 the way back, which is shorter than a bar of any band. Then the music is whole again
 #   gap_s         falling to low again sooner than this closes nothing
 # Thin armour does nothing here: it can last for minutes, and the band leaves out its lead for it (ace_sequencer.gd).
-const LOW_HEALTH := {"from": 0.3, "until": 0.35, "gap_s": 5.0,
+const LOW_HEALTH := {"from": 0.25, "until": 0.35, "gap_s": 5.0,
 	"moment": {"hz": 700.0, "hold_s": 1.5, "back_s": 1.0}}
 
 
@@ -454,7 +455,7 @@ const PACK_CALL_APART_S := 20.0
 # But a pack that arrives this near to the ball always calls.
 const PACK_CALL_NEAR_M := 40.0
 const VOICE_DEFAULT := 3
-const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwack": 3, "kill_pop": 3, "enemy_arrive": 2, "beacon_hum": 1, "sluice_siren_two_tone": 1, "steam_whistle_rise": 1, "ride_cable_clink": 2, "ride_rolling_metal": 1,
+const VOICE_LIMIT := {"pack_notice": 1, "weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwack": 3, "kill_pop": 3, "enemy_arrive": 2, "beacon_hum": 1, "sluice_siren_two_tone": 1, "steam_whistle_rise": 1, "ride_cable_clink": 2, "ride_rolling_metal": 1,
 	"synergy_hit": 1, "breach_crack": 2, "bomb_blast_1": 1, "bomb_blast_2": 1, "bomb_blast_3": 1, "shell_spring": 1, "rebound_spring_snap": 1, "boss_weak_hit": 2,
 	"hop": 2, "land_thud": 2, "hurt": 2, "hurt_little": 2, "blow_slid": 1, "babble": 1, "rarity_tick": 2, "panel_note": 3, "clank": 2, "grapple_clink": 2,
 	"swarm_buzz": 2, "kill_chain_tier": 1, "achievement_chime": 1, "rescue_fanfare": 1,
@@ -467,7 +468,7 @@ const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwa
 	"kindness_chime": 1, "quick_sync_horn": 1, "shift_over_sigh": 1,
 	"ball_blow": 3, "last_blow": 3, "kill_crack": 3, "timber_crack": 2, "hit_tick": 1, "reclaim_tick": 1, "shot_click": 1, "cable_click": 1, "near_air": 1, "land_tap": 1, "boost_air": 1, "smash_breath": 1,
 	"rail_rise": 1, "rail_sink": 1}
-const MIN_GAP_MS := {"weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 75, "land_thud": 80, "kill_pop": 45,
+const MIN_GAP_MS := {"pack_notice": 1500, "weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 75, "land_thud": 80, "kill_pop": 45,
 	"synergy_hit": 380, "breach_crack": 160, "shell_spring": 220, "rebound_spring_snap": 220, "boss_weak_hit": 140,
 	"hurt": 90, "hurt_little": 90, "blow_slid": 150, "armor_deflect": 150, "hop": 40, "womp": 45, "armor_holds": 150, "armor_gives": 150, "mind_sable": 600, "mind_rivet": 600, "mind_kest": 600, "mind_tarn": 600, "mind_tally": 600, "mind_cannon": 600, "mind_patch": 600,
 	"grapple_clink": 60, "ride_cable_clink": 60, "ride_rolling_metal": 250, "ride_hop_lift": 60, "ride_ledge_scuff": 60, "line_bite": 60, "slam_boom": 60, "core_slam": 60,

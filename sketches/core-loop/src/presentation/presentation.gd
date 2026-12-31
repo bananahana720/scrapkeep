@@ -64,6 +64,7 @@ const SmashShow := preload("res://src/world/smash_show.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
 const PitHoistLook := preload("res://src/combat/pit_hoist_look.gd")
 const DestructibleVisuals := preload("res://src/presentation/destructible_visuals.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
@@ -666,6 +667,16 @@ func wire_optional() -> void:
 
 func _on_enemy_windups(enemy: Node3D, _kind: String) -> void:
 	_read_windups(enemy)
+	var fighter := enemy as Enemy
+	if fighter != null and not fighter.noticed.is_connected(_on_noticed):
+		var _error := fighter.noticed.connect(_on_noticed.bind(enemy))
+
+
+# The one that saw or heard you calls out. Whom it tells says nothing: one call for a pack.
+func _on_noticed(cause: String, enemy: Node3D) -> void:
+	if cause in ["seen", "heard"]:
+		@warning_ignore("unsafe_method_access")
+		var _heard: bool = audio.play_at("world_fact", enemy.global_position, 0.0, 1.0, "SFX", "pack_notice")
 
 
 func _dismiss_banner() -> void:

@@ -85,6 +85,12 @@ static func lay_overlay(kind: String) -> void:
 		current.set_overlay(kind)
 
 
+# Whether this world's water is followed here, splash and all.
+static func splashes() -> bool:
+	@warning_ignore("unsafe_property_access")
+	return is_instance_valid(current) and WAKE_WORLDS.has(current.world)
+
+
 static func on_water() -> bool:
 	return is_instance_valid(current) and current.wet
 

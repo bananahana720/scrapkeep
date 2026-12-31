@@ -222,6 +222,7 @@ const TRIM_DB := {
 	"cave_in_debris": -3.0, "prop_crew_presence": -14.0, "prop_crew_strain": -4.0, "prop_crew_collapse": -2.0,
 	"destructible_wood": -6.0, "destructible_scrap": -5.0, "destructible_masonry": -3.0, "destructible_steel": -3.5,
 	"destructible_timber": -5.5, "destructible_brick": -3.0, "destructible_glass": -5.5, "destructible_rock": -2.0,
+	"pack_notice": -5.0, "hull_low": -5.0,
 	"steam_throw": -4.0, "glass_run": -6.0, "fire_catch": -6.0, "wax_fizz": -9.0, "clay_bubble": -7.0,
 	"destructible_cloth": -5.0, "destructible_bale": -4.0, "destructible_dials": -5.0,
 	"ballast_brace_tell": -4.0, "ballast_brace_slam": -2.0, "gap_net_charge_tell": -6.0, "gap_net_charge_live": -4.0,
@@ -1339,6 +1340,14 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _bat_return_clang()
 		"destructible_wood", "destructible_scrap", "destructible_masonry", "destructible_steel", "destructible_timber", "destructible_brick", "destructible_glass", "destructible_rock", "destructible_cloth", "destructible_bale", "destructible_dials":
 			return _destructible(id.trim_prefix("destructible_"))
+		"pack_notice":
+			# "Hm? HEY": a small voice that stops short, then jumps up.
+			return _mix([[_fm_sweep(0.09, _hz(64), _hz(67), 1.8, 14.0), 0, 0.6], [_bite(1500.0, 1200.0, 0.03), 0, 0.3],
+				[_fm_sweep(0.2, _hz(69), _hz(76), 2.4, 9.0), Synth.seconds(0.15), 1.0], [_bite(2400.0, 1900.0, 0.04), Synth.seconds(0.15), 0.35]])
+		"hull_low":
+			# The flag springs up with a click, and two bells step down.
+			return _mix([[_noise(0.02, 4200.0, 2600.0, 120.0, 0.001), 0, 0.7], [_fm(0.1, 640.0, 3.1, 1.6, 30.0, 5.0), 0, 0.5],
+				[_cut(_n("bell", 77), 0.3), Synth.seconds(0.07), 0.8], [_cut(_n("bell", 70), 0.55), Synth.seconds(0.24), 1.0]])
 		"steam_throw":
 			# A knock of the lid, and it blows upward.
 			return _mix([[_tone(0.12, 170.0, 80.0, "sine", 18.0), 0, 0.7], [_noise(0.5, 900.0, 4200.0, 4.5, 0.03), 0, 1.0],
