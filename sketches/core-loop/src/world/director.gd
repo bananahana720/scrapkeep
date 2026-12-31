@@ -764,9 +764,14 @@ func rhythm_held() -> bool:
 	return _rhythm_held()
 
 
+## The horde that is on has cost the ball so much that nobody new comes.
+func horde_spent() -> bool:
+	return rhythm != null and rhythm.spent and rhythm.phase in [CrowdRhythm.Phase.HORDE, CrowdRhythm.Phase.FADE]
+
+
 ## A horde is on and may send more of itself: nothing else has the floor, and the ball is not badly hurt.
 func horde_strikes() -> bool:
-	return rhythm.phase in [CrowdRhythm.Phase.HORDE, CrowdRhythm.Phase.FADE] and not (rhythm.spent or _rhythm_held() or near_a_crew())
+	return rhythm != null and rhythm.phase in [CrowdRhythm.Phase.HORDE, CrowdRhythm.Phase.FADE] and not (rhythm.spent or _rhythm_held() or near_a_crew())
 
 
 ## Where the machines on their way under a horde's sign will stand.

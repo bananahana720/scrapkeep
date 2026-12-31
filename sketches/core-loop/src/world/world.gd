@@ -2512,6 +2512,8 @@ func _step_crowd(delta: float, ball: Vector3) -> void:
 		return
 	var crowd: Director = director
 	light_horde.mind(crowd.charging, crowd.rhythm_held())
+	if crowd.horde_spent():
+		light_horde.no_more()
 	light_horde.step(delta, ball, ctx.player.state.velocity)
 	crowd.light_near = light_horde.is_on()
 	var told: Object = ctx
@@ -2519,7 +2521,7 @@ func _step_crowd(delta: float, ball: Vector3) -> void:
 		_leaders_stop()
 	var gate_flight: Object = launch
 	var carried: bool = ride != null or gate_flight.call(&"flying")
-	horde_leaders.step(delta, crowd.horde_strikes() and not carried, ball, ctx.player.state.velocity, told.call(&"heading"),
+	horde_leaders.step(delta, horde.is_on() and crowd.horde_strikes() and not carried, ball, ctx.player.state.velocity, told.call(&"heading"),
 		LandingBook.row().warn, _leaders(), _leader_throws, _leader_winds)
 
 
