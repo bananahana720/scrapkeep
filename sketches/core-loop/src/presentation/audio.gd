@@ -557,7 +557,8 @@ func setup(ctx_ref) -> void:
 	_connect_all(ctx.events)
 	if ctx.get("deep_beat") != null:
 		ctx.deep_beat.next_beat = next_beat
-	MusicBeat.heard = beat_now
+	if ctx.get("on_beat"):
+		MusicBeat.heard = beat_now
 	_wire_rail()
 	ace_manifest = MusicRows.resolve(title_now())["ace_manifest"]
 	_ace_row_manifest = ace_manifest

@@ -206,6 +206,8 @@ var test_mode := false:
 	set(value):
 		test_mode = value
 		bot_driven = value
+# A computer player under test hears the music as a player does.
+var music_leads := false
 var bot_driven := false:
 	set(value):
 		bot_driven = value
@@ -687,6 +689,7 @@ func _prepare_menu_core() -> void:
 	apply_saved_bindings()
 	ctx = _MenuCtx.new()
 	ctx.dev = dev
+	ctx.on_beat = not test_mode or music_leads
 	ctx.stages = _chosen_table()
 	ctx.events = events
 	ctx.tuning = tuning
@@ -895,6 +898,7 @@ func _setup_gameplay_run() -> void:
 	beacon.setup()
 	ctx = _take_script(CONTEXT_PATH).new(hit_stop)
 	ctx.dev = dev
+	ctx.on_beat = not test_mode or music_leads
 	ctx.stages = stages_obj
 	ctx.events = events
 	ctx.run = run
@@ -1204,6 +1208,7 @@ func _prepare_run() -> void:
 
 	ctx = (load(CONTEXT_PATH) as Script).new(hit_stop)
 	ctx.dev = dev
+	ctx.on_beat = not test_mode or music_leads
 	ctx.stages = _chosen_table()
 	ctx.events = events
 	ctx.run = run
