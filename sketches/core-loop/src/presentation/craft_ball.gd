@@ -292,7 +292,7 @@ func _process(delta: float) -> void:
 	_follow_ball()
 	_run_carriages(delta)
 	if is_instance_valid(_parts):
-		_parts.hold_level(global_basis, _gun.basis.get_euler().y if _gun != null else NAN)
+		_parts.hold_level(global_basis, _gun.basis.get_euler().y if _gun != null else NAN, _pod.get_meta("bank_normal", Vector3.UP))
 
 
 # For a still, where no frame runs: everything a frame sets, once.

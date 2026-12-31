@@ -10,6 +10,7 @@ const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const PartShapes := preload("res://src/build/part_shapes.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
+const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
 
 signal stood_on_ring(piece: Node3D)
 
@@ -60,6 +61,9 @@ const ASIDE_NEAR := deg_to_rad(18.0)
 const ASIDE_FAR := deg_to_rad(30.0)
 const ASIDE_MOST := 0.42
 const INNER_EDGE := "inner_edge"
+const SLOPE_FREE := "slope_free"
+# The lean at which the lower row stands as high as the feet of the gun.
+const RISEN := deg_to_rad(20.0)
 const CHUNK_PER_ROOT_SCRAP := 2.2
 const CHUNK_SEAT := 1.02
 # On a hand-built ball the scrap lies on the rolling paint. Seated lower, the paint cuts it into dark splinters.
@@ -110,6 +114,9 @@ var _ring := Vector2.ZERO
 var _gun_turn := NAN
 # How far the ring is turned against this node, which rolls.
 var _level := Basis.IDENTITY
+var _risen := 0.0
+# How steep a slope may be before a part on a level ring meets it. Measured when a slope first asks for it.
+var _slope_free := NAN
 static var _layout := {}
 static var _part_meshes := {}
 static var _piece_materials := {}
@@ -293,12 +300,14 @@ func pieces() -> Array[Node3D]:
 # Whoever asks for this calls hold_level() every frame.
 func stand_on_ring(radius: float, height: float) -> void:
 	var first := _ring == Vector2.ZERO
+	_slope_free = NAN
 	_ring = Vector2(radius, height)
 	_fit_scale(_shell_class)
 	for i in _pieces.size():
 		if first:
 			_pieces[i].scale = Vector3.ONE * _pieces[i].scale.x
 			_pieces[i].set_meta(INNER_EDGE, null)  # the parts are drawn at another size here
+			_pieces[i].set_meta(SLOPE_FREE, null)
 			_enlarge(_pieces[i], i)
 		stood_on_ring.emit(_pieces[i])
 		_stand(_pieces[i], i)
@@ -329,12 +338,44 @@ func refresh_materials() -> void:
 	_sync_chunk_materials(_is_horde_active())
 
 
-# This node rolls with the shell. The parts turn back by the same amount.
-func hold_level(level: Basis, gun_turn := NAN) -> void:
-	_level = global_basis.orthonormalized().inverse() * level.orthonormalized()
+# This node rolls with the shell. The parts turn back by the same amount. `ground` points straight up from the ground
+# the ball touches: the ring clears a slope long before the lowest parts do, so they lean on by what they still need.
+func hold_level(level: Basis, gun_turn := NAN, ground := Vector3.UP) -> void:
+	var ring := level.orthonormalized()
+	var lean := _lean(ring.inverse() * ground)
+	_risen = smoothstep(0.0, RISEN, lean.y.angle_to(Vector3.UP))
+	_level = global_basis.orthonormalized().inverse() * ring * lean
 	_gun_turn = gun_turn
 	for i in _pieces.size():
 		_stand(_pieces[i], i)
+
+
+# By the steepness alone, whichever way the slope faces: so the parts never jump while the ball turns on it.
+func _lean(face: Vector3) -> Basis:
+	var slope := Vector3.UP.angle_to(face)
+	if slope < CarrierBank.FLAT or _pieces.is_empty():
+		return Basis.IDENTITY
+	if is_nan(_slope_free):
+		_slope_free = PI
+		for i in _pieces.size():
+			_slope_free = minf(_slope_free, _free_of(_pieces[i], i))
+	return CarrierBank.basis_for(face, slope - _slope_free)
+
+
+# A point beyond the ball's own size meets the ground before the slope is square under it. The part counts at home and
+# at its farthest from the middle, where it makes room for the gun. Measured once for each part.
+func _free_of(part: Node3D, index: int) -> float:
+	if not part.has_meta(SLOPE_FREE):
+		var free := PI
+		var beside_foot := deg_to_rad(RING_PLACES[index].x) - GUN_FEET[-1].x
+		for at: Transform3D in [_place(part, index, NAN, 0.0), _place(part, index, beside_foot, 1.0)]:
+			for view: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false):
+				for point in at * _in_part(part, view) * view.mesh.get_faces():
+					var far := point.length()
+					if far > CarrierBank.LIMIT:
+						free = minf(free, Vector3.DOWN.angle_to(point) - acos(CarrierBank.LIMIT / far))
+		part.set_meta(SLOPE_FREE, maxf(free, 0.0))
+	return part.get_meta(SLOPE_FREE)
 
 
 # How far out a part at this bearing steps for a gun turned this far, if its inner edge is this far from the middle.
@@ -368,6 +409,14 @@ static func _enlarge(view: Node3D, index: int) -> void:
 
 
 func _stand(piece: Node3D, index: int) -> void:
+	var at := _place(piece, index, _gun_turn, _risen, piece.scale.x)
+	piece.position = _level * at.origin
+	piece.basis = (_level * at.basis).scaled(piece.scale)
+
+
+# Where a part stands on a level ring, at its full size. The lower row hangs under the feet of the gun and steps out of
+# their way only as far as a slope has `risen` it to them.
+func _place(piece: Node3D, index: int, gun_turn: float, risen: float, size := 1.0) -> Transform3D:
 	var place: Vector2 = RING_PLACES[index % RING_PLACES.size()]
 	var turn := deg_to_rad(place.x)
 	var out := Vector3(sin(turn), 0.0, cos(turn))
@@ -375,10 +424,10 @@ func _stand(piece: Node3D, index: int) -> void:
 	var stretch := (RING_FRONT if out.z < 0.0 else (LEAD_OUT if lead else 1.0)) * sqrt(1.0 - place.y * place.y * 0.8)
 	var facing := _facing(out) if piece.get_node_or_null(SHAPE_NODE) == null else _shown_to_camera(turn, LEAD_LEAN if lead else RING_LEAN)
 	var from_middle := _ring.x * stretch
-	if is_finite(_gun_turn) and (lead or place.y == 0.0):  # the lower row hangs under the feet
-		from_middle += step_aside(turn, from_middle + _inner_edge(piece, facing, out) * piece.scale.x, _gun_turn)
-	piece.position = _level * (out * from_middle + Vector3.UP * (_ring.y - place.y))
-	piece.basis = (_level * facing).scaled(piece.scale)
+	var steps := 1.0 if lead or place.y == 0.0 else risen
+	if is_finite(gun_turn) and steps > 0.0:
+		from_middle += step_aside(turn, from_middle + _inner_edge(piece, facing, out) * size, gun_turn) * steps
+	return Transform3D(facing, out * from_middle + Vector3.UP * (_ring.y - place.y))
 
 
 # Upright as it hung on the hook, whichever side of the ball it is on.
@@ -569,6 +618,7 @@ func _rebuild_pieces(parts: Array) -> void:
 		_pieces.clear()
 		_piece_sizes.clear()
 	_shown_parts = parts.duplicate()
+	_slope_free = NAN
 	if start_idx >= shown:
 		return
 	var chunk_dirs: Array[Vector3] = []
@@ -608,17 +658,22 @@ func _append_piece(index: int, part_id: String, chunk_dirs: Array[Vector3], piec
 		stood_on_ring.emit(piece)
 		_stand(piece, index)  # last: it measures the piece at the size it is drawn
 	_pieces.append(piece)
+	_slope_free = NAN
 	var _added := _piece_sizes.append(_half_width(piece))
 
 
 # The box of a view as its part sees it. The part need not be in the tree yet.
 static func _box_in(of: Node3D, view: MeshInstance3D) -> AABB:
+	return _in_part(of, view) * view.mesh.get_aabb()
+
+
+static func _in_part(of: Node3D, view: MeshInstance3D) -> Transform3D:
 	var at := view.transform
 	var up := view.get_parent() as Node3D
 	while up != of:
 		at = up.transform * at
 		up = up.get_parent() as Node3D
-	return at * view.mesh.get_aabb()
+	return at
 
 
 static func _half_width(of: Node3D) -> float:
