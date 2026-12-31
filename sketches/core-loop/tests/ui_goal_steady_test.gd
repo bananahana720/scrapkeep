@@ -41,6 +41,13 @@ class Ball:
 		return rolling
 
 
+class Park:
+	var horde := {}
+
+	func coming_horde() -> Dictionary:
+		return horde
+
+
 func _initialize() -> void:
 	root.size = Vector2i(SIZE)
 	root.add_child(_cam)
@@ -51,6 +58,22 @@ func _initialize() -> void:
 
 func _gate(x: float) -> Dictionary:
 	return {"at": Vector3(x, 1.0, 0.0), "kind": "reward_offered", "icon": "obj_gate"}
+
+
+# A horde out of the picture is a danger: red at the edge beside the goal's lamp, never the cream mark of a place to go to.
+func _horde() -> void:
+	var park := Park.new()
+	_marks.game.world = park
+	_marks.places = [_gate(120.0)]
+	for x: float in [-60.0, 90.0]:
+		park.horde = {"at": Vector3(x, 1.0, 0.0), "share": 0.5}
+		var red := _marks.markers(SIZE).filter(func(mark: Dictionary) -> bool: return mark.get("head", "") == EdgeMarkers.BLOW)
+		_t.check("a horde from x %.0f has one red mark on its side, half full" % x, red.size() == 1 and signf(red[0].dir.x) == signf(x) and is_equal_approx(red[0].share, 0.5), str(red))
+	park.horde = {"at": Vector3(1.0, 1.0, -5.0), "share": 0.5}
+	_t.eq("in the picture its mast says it, and no mark", _marks.markers(SIZE).size(), 1)
+	_marks.note_incoming(EdgeMarkers.HORDE, 3.0, Vector3(1.0, 1.0, -5.0))
+	_t.eq("and it is no place to go to", _marks.incoming_targets().size(), 0)
+	park.horde = {}
 
 
 # Which way the one lamp points: 1 right, -1 left, 0 when there is not exactly one.
@@ -91,6 +114,7 @@ func _run() -> void:
 	await _seconds(EdgeMarkers.LEAD_S + 0.1)
 	_marks.places = [_gate(120.0), {"at": Vector3(-40.0, 1.0, 0.0), "kind": "event_announced", "icon": "obj_event", "mark": true}]
 	_t.eq("an announced event never takes the lamp", _way(), 1)
+	_horde()
 	_marks.free()
 
 	var line := ObjectiveView.new()

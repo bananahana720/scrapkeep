@@ -94,6 +94,11 @@ func _put_aside(groups: int) -> void:
 	owed = mini(HORDE_GROUPS.y, owed + groups)
 
 
+## How much of the sign's time is over, from 0 to 1, and 0 without a sign.
+func sign_share() -> float:
+	return clampf(1.0 - _left / SIGN_S, 0.0, 1.0) if phase == Phase.SIGN else 0.0
+
+
 ## How many groups the horde is called with, asked once as its sign goes up.
 func take_call() -> int:
 	var groups := called

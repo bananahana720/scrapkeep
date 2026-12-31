@@ -2197,6 +2197,7 @@ const ATTACKERS_S := 0.1
 var _attackers := 0
 # The rhythm whose horde was told and has not begun yet. A new park has a new one.
 var _horde_told: Director.CrowdRhythm = null
+var _horde_at := Vector3.INF
 var _attackers_until := -1
 
 
@@ -2370,7 +2371,8 @@ func _ball_now() -> Vector3:
 	return at
 
 
-# A horde is told like a storm: the siren, the word, and a mark at the picture's edge towards the place it comes to.
+# A horde is told by the siren, by the alarm mast that goes up where its first machine lands, and by a mark at the picture's
+# edge if that place is out of sight.
 func tell_horde() -> void:
 	var crowd: Director = director
 	if crowd.rhythm == null or ctx.calm:
@@ -2382,11 +2384,21 @@ func tell_horde() -> void:
 		_horde_told = crowd.rhythm
 		var ground: Object = terrain
 		var place: Vector3 = ground.call(&"drop_point", at.x, at.y, 2.0)
+		_horde_at = place
 		bus.event_announced.emit("horde", Director.CrowdRhythm.SIGN_S, place)
+		if view != null:
+			view.show_horde(true, place)
 	elif _horde_told != null and (_horde_told != crowd.rhythm or crowd.rhythm.phase != Director.CrowdRhythm.Phase.SIGN):
 		if _horde_told == crowd.rhythm:
 			bus.event_started.emit("horde")
 		_horde_told = null
+		if view != null:
+			view.show_horde(false)
+
+
+## Where a told horde lands and how much of its sign is over. Empty when none is on its way.
+func coming_horde() -> Dictionary:
+	return {"at": _horde_at, "share": _horde_told.sign_share()} if _horde_told != null else {}
 
 
 func _step_director(delta: float) -> void:
