@@ -49,6 +49,8 @@ const DEFAULTS := {
 	"hazard.shell_cover_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 	# A park with a row in world/table_shots.json plays as a pinball table. 0 takes it out.
 	"park.table": 1.0,
+	# A made shot hands the ball the nearest machine to throw. 0: only a ram does.
+	"park.table_hands": 1.0,
 	"mobs.lobber_lead_by_stage": [0.75, 0.75, 0.75, 0.75, 0.75, 0.75],
 	"mobs.lobber_share_step_by_stage": [0.07, 0.07, 0.07, 0.07, 0.07, 0.07],
 	"warden.pulse_damage_mult": 1.0, "warden.pulse_cycle_mult": 1.0, "warden.slag_damage_mult": 1.0,

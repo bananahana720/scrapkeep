@@ -13,6 +13,7 @@ const TableRows := preload("res://src/world/table_rows.gd")
 const TableRules := preload("res://src/world/table_rules.gd")
 
 const DIAL := "park.table"
+const HANDS := "park.table_hands"
 const PIECE := "park_table_piece_%d"
 # A mouth 12 m wide: a ball at speed can aim for it, and so can a throw.
 const REACH_M := 6.0
@@ -167,6 +168,9 @@ func _shoot(shot: Shot) -> void:
 	shot.flash = 1.0
 	_ctx.events.table_shot.emit(shot.id, shot.at, rules.mult)
 	_tell_phase(phase)
+	var combat := _ctx.spawner
+	if ChallengeDials.f(HANDS) > 0.0 and combat != null and combat.has_method(&"hand_machine"):
+		var _rides: bool = combat.call(&"hand_machine")
 	if rules.all_made():
 		var _said: Variant = _ctx.build.call(&"table_cleared")
 

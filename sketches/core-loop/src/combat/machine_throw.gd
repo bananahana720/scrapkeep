@@ -19,6 +19,9 @@ const FAR_M := 24.0
 # A machine wrecked this near before the rolling ball rings as a rammed one does.
 const NEAR_M := 20.0
 const BEFORE := 0.2
+# One that a made shot hands over may stand farther off and rings longer, because it has to come first.
+const HAND_M := 20.0
+const HAND_S := 2.4
 const ROLLS_MPS := 3.0
 # A blow that counts as a ram but came from farther than this, such as a blast, rings nothing.
 const TOUCHES_M := 3.0
@@ -114,7 +117,32 @@ func clear() -> void:
 func rammed(enemy: EnemyBase) -> void:
 	if not on() or not enemy.lets_through() or enemy.is_dead() or enemy.global_position.distance_to(player.ball_position()) > Tuning.RADIUS + enemy.radius + TOUCHES_M:
 		return
-	_ring(enemy, {})
+	_ring_alive(enemy, RING_S)
+
+
+## A shot of the park's table was made: the nearest ordinary machine before the ball is torn off its feet and rides in
+## front, as a rammed one does. False when none is near, or one rings already.
+func hand_over() -> bool:
+	if not on() or ringing != null:
+		return false
+	var nearest: EnemyBase = null
+	var least := HAND_M
+	for other: Node3D in player.get_tree().get_nodes_in_group("enemy"):
+		var enemy := other as EnemyBase
+		if enemy == null or enemy.is_dead() or _flying.has(enemy.get_instance_id()) or not takes(enemy) or not meets.call(enemy):
+			continue
+		var far := enemy.global_position.distance_to(player.ball_position())
+		if far < least:
+			least = far
+			nearest = enemy
+	if nearest == null:
+		return false
+	_ring_alive(nearest, HAND_S)
+	return true
+
+
+func _ring_alive(enemy: EnemyBase, seconds: float) -> void:
+	_ring(enemy, {}, seconds)
 	# It starts no blow of its own while the player has it.
 	AttackBudget.clock_out(enemy, ringing.left)
 	if not enemy.died.is_connected(_ended):
@@ -136,13 +164,13 @@ func wrecked(enemy: EnemyBase, hulk: Dictionary) -> void:
 		_ring(enemy, hulk)
 
 
-func _ring(enemy: EnemyBase, hulk: Dictionary) -> void:
+func _ring(enemy: EnemyBase, hulk: Dictionary, seconds := RING_S) -> void:
 	_let_go()
 	ringing = Ring.new()
 	ringing.enemy = enemy
 	ringing.id = enemy.get_instance_id()
 	ringing.wreck = hulk
-	ringing.left = MusicBeat.past_a_beat(RING_S)
+	ringing.left = MusicBeat.past_a_beat(seconds)
 
 
 func _let_go() -> void:

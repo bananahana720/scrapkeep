@@ -6932,6 +6932,11 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 	_hulks = live + _hulks
 
 
+## The park's table hands the ball a machine to throw.
+func hand_machine() -> bool:
+	return machine_throw.hand_over()
+
+
 ## Where everything the player threw flew in this step, wrecks too: from, to.
 func thrown_flown(delta: float) -> Array[PackedVector3Array]:
 	var out := machine_throw.flown(delta)

@@ -53,6 +53,7 @@ func _all() -> void:
 		await _thrown_back(hz)
 		for launch: float in [RAM_MPS, 13.0]:
 			await _turned_away(hz, launch)
+		await _handed_over(hz)
 	_window()
 
 
@@ -171,6 +172,40 @@ func _thrown_back(hz: int) -> void:
 	ChallengeDials.set_overrides({"beat.answer": 1.0}, true)
 	_t.check("%d Hz, a ball that a heavy machine threw back rolls on as it would" % hz, ends[1].distance_to(ends[0]) < 1.5 and nearest > 3.0,
 		"%s and %s, %.1f m apart at least" % [ends[0], ends[1], nearest])
+
+
+# A made shot of the park's table: the nearest machine before the ball comes to it, and the ball rolls on as without it.
+func _handed_over(hz: int) -> void:
+	var going: Array[Vector3] = []
+	for hands: bool in [false, true]:
+		_source.hold = {}
+		_game.player.reset_to(_spot("open"))
+		_clear_away()
+		var spot := _spot("open")
+		var near := _still(spot + Vector3(6.0, 0.0, 15.0))
+		var behind := _still(spot + Vector3(0.0, 0.0, -8.0))
+		near.set_physics_process(true)
+		for i in 2:
+			await physics_frame
+		_since_beat = BEAT_S * 0.5
+		_game.player.reset_to(spot, Vector3(0.0, 0.0, RAM_MPS))
+		_threw.clear()
+		var throws: Variant = _game.combat.machine_throw
+		if hands:
+			_t.check("%d Hz: a made shot hands over the machine before the ball" % hz, _game.combat.hand_machine() and throws.ringing.enemy == near and near != behind)
+			_t.check("%d Hz: and no second one while it rings" % hz, not _game.combat.hand_machine())
+		var came := INF
+		for i in hz:
+			await physics_frame
+			came = minf(came, near.global_position.distance_to(_game.player.ball_position()))
+		going.append(_game.player.state.velocity)
+		if hands:
+			_t.check("%d Hz: it rides before the ball within a second" % hz, throws.ringing != null and throws.ringing.held and came < 6.0, "%.1f m" % came)
+			_source.press = {"fire_pressed": true}
+			for i in 6:
+				await physics_frame
+			_t.check("%d Hz: a press throws it" % hz, _threw.size() == 1, str(_threw))
+	_t.check("%d Hz: a machine handed over does not touch the ball" % hz, going[0].distance_to(going[1]) < 0.6, "%s and %s" % [going[1], going[0]])
 
 
 func _window() -> void:
