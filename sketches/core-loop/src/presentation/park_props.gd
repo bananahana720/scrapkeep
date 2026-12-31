@@ -1652,6 +1652,8 @@ func _kick(delta: float) -> void:
 	if not kicks.indexed:
 		_ground = ctx.terrain.ground_callable(ctx.terrain.stage)
 		kicks.index(instances, kickable, views.filter(func(v): return v is MultiMeshInstance3D))
+		# What can be heaved is read on the next turn: both together take most of a frame.
+		return
 	var height := func(x: float, z: float) -> float: return (_ground.call(x, z, 0.0) as Vector3).y
 	for kick: Dictionary in kicks.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS, height):
 		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["stuff"])
