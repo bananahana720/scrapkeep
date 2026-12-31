@@ -1,146 +1,126 @@
-"""The Spillway dam swift (ambient life record, ambient_kinds.gd "dam_swift"; NB3 Tier-1 earth/slate rebuild).
+"""The Spillway dam swift (ambient life record, ambient_kinds.gd "dam_swift").
 
-An ultra-chubby spherical cliff-swallow in weathered steel-slate blue with a broad warm-cream breast bowl and circular
-face medallion, two tiny pebble feet, two distinct twin-lobed driftwood-taupe forked tail tips with a clean center
-V-notch, and layered swept crescent sickle wings (slate shoulder covert + protruding taupe primary blades) curving back
-around the flanks. 0.22 m tall, facing Godot -Z, origin at the feet.
+A cliff swallow's colours on a swift's body: a cigar with no neck, a wide flat head, a short notched tail and two long
+sickle wings whose arm is so short that the wing looks like one blade. Built as it flies, wings out, facing Godot -Z;
+0.23 m long, 0.50 m across. Sitting, the body stands half upright and the wings lie along the back, their tips crossed
+behind the tail.
 
-Bones: root, body (tail and pebble feet ride it), head (face medallion, beak, eyes), wing_l, wing_r (shoulder pivots).
-Clips: idle (2.0 s), move (1.2 s: brisk crescent-wing flap), react (2.0 s: launch crouch; hold loop from 0.8 s).
+Bones: root, body, head, tail, feet, wing_l / wing_r (shoulder), hand_l / hand_r (wrist).
+Clips: idle (3 s: sits, looks about, settles its wings), move (2 s: four beats, then a glide; down is wide and slow, up is
+short and folded), react (2 s: crouch, wings high, jump, first beat; from 0.8 s it flutters on the spot).
 
   blender -b --threads 2 --python-exit-code 1 -P tools/blender/ambient/dam_swift.py -- [--out FILE] [--stills DIR]
 """
 from pathlib import Path
-import os
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bmesh
-import _life
-from _life import Critter, _B, _m
+from _life import Critter, pair, tracks
 
 life = Critter("dam_swift")
+Y = 0.062
 
-# Sleek continuous teardrop cliff-swallow body with flush painted upper slate saddle (zero stepped back hump!)
-bp = life.part("body")
-with bp.region(bevel=0, subsurf=0, detail=1):
-    # rot=(90,0,0) aligns poles along Godot +-Y -> razor-smooth horizontal slate saddle ring!
-    r = bmesh.ops.create_uvsphere(bp.bm, u_segments=20, v_segments=14, radius=1.0,
-                                  matrix=_B @ _m((0, 0.102, 0.004), (90, 0, 0), (0.088, 0.090, 0.080)))
-    bp.bm.verts.index_update()
-    bp.bm.faces.index_update()
-    faces = sorted({f for v in r["verts"] for f in v.link_faces}, key=lambda f: f.index)
-    saddle = [f for f in faces if (f.calc_center_median().z - 0.102) / 0.080 > 0.36]
-    bp.paint(faces, "critter", life.col("body"))
-    bp.paint(saddle, "critter", life.col("body_shade"))
-life.ellipsoid("body", "belly", (0, 0.064, -0.024), (0.068, 0.046, 0.062), rot=(-10, 0, 0), subsurf=0, u=10, v=6)
-life.ellipsoid("body", "cream", (0, 0.096, -0.050), (0.063, 0.054, 0.044), rot=(-12, 0, 0), subsurf=0, u=12, v=6)
+life.tube("body", "body", [(0, Y + 0.004, -0.050), (0, Y + 0.003, -0.022), (0, Y, 0.016), (0, Y + 0.002, 0.052), (0, Y + 0.005, 0.082)],
+          [0.027, 0.032, 0.031, 0.022, 0.012], sides=10, subsurf=1, cap=0.7)
+life.ellipsoid("body", "body_shade", (0, Y + 0.016, 0.004), (0.025, 0.020, 0.058), subsurf=1)
+life.ellipsoid("body", "belly", (0, Y - 0.010, -0.004), (0.026, 0.025, 0.056), subsurf=1)
+life.ellipsoid("body", "cream", (0, Y + 0.013, 0.062), (0.016, 0.014, 0.017), subsurf=1)  # the pale rump
 
-# Twin-lobed forked tail with crisp center V-notch + slate rump covert
-life.ellipsoid("body", "body_shade", (0, 0.104, 0.082), (0.040, 0.026, 0.028), subsurf=0, u=8, v=5)
+life.ellipsoid("head", "body_shade", (0, Y + 0.008, -0.072), (0.027, 0.023, 0.029), subsurf=1, u=10)
+life.ellipsoid("head", "cream", (0, Y - 0.003, -0.078), (0.022, 0.017, 0.024), subsurf=1)
+life.capsule("head", "eye", (0, Y + 0.003, -0.092), (0, Y, -0.108), 0.0085, 0.002, subsurf=0, squash=(1.25, 0.7))
 for s in (-1, 1):
-    life.tube("body", "wing",
-              [(0.016 * s, 0.104, 0.082), (0.032 * s, 0.106, 0.114), (0.042 * s, 0.108, 0.144)],
-              [0.018, 0.015, 0.009], sides=7, subsurf=0, cap=0.95)
-    life.ellipsoid("body", "wing_dark", (0.036 * s, 0.107, 0.130), (0.013, 0.009, 0.026),
-                   rot=(0, 22 * s, 0), subsurf=0, u=7, v=4)
+    life.ellipsoid("head", "eye", (0.0225 * s, Y + 0.010, -0.083), (0.0055, 0.0068, 0.0075), subsurf=0)
 
-# Smooth round slate head with flush painted crown shading (zero rear-crown bump!), cream face medallion & tucked eyes
-hp = life.part("head")
-with hp.region(bevel=0, subsurf=0, detail=1):
-    r = bmesh.ops.create_uvsphere(hp.bm, u_segments=18, v_segments=12, radius=1.0,
-                                  matrix=_B @ _m((0, 0.174, -0.056), (90, 0, 0), (0.049, 0.047, 0.044)))
-    hp.bm.verts.index_update()
-    hp.bm.faces.index_update()
-    faces = sorted({f for v in r["verts"] for f in v.link_faces}, key=lambda f: f.index)
-    crown = [f for f in faces if (f.calc_center_median().z - 0.174) / 0.044 > 0.36]
-    hp.paint(faces, "critter", life.col("body"))
-    hp.paint(crown, "critter", life.col("body_shade"))
-life.ellipsoid("head", "cream", (0, 0.165, -0.092), (0.030, 0.024, 0.016), subsurf=0, u=10, v=5)
-life.ellipsoid("head", "wing_dark", (0, 0.170, -0.108), (0.013, 0.0095, 0.015), subsurf=0, u=8, v=5)
 for s in (-1, 1):
-    life.ellipsoid("head", "eye", (0.0275 * s, 0.180, -0.084), (0.0105, 0.0118, 0.0088), subsurf=0, u=8, v=5)
-    life.ellipsoid("head", "cream", (0.0305 * s, 0.183, -0.090), (0.0030, 0.0034, 0.0018), subsurf=0, u=5, v=3)
+    life.tube("tail", "wing_dark", [(0.004 * s, Y + 0.005, 0.078), (0.011 * s, Y + 0.004, 0.104), (0.020 * s, Y + 0.003, 0.132)],
+              [0.0095, 0.0085, 0.003], sides=6, subsurf=0)
+    life.capsule("feet", "wing_dark", (0.013 * s, 0.036, 0.004), (0.014 * s, 0.010, -0.002), 0.0055, 0.004, subsurf=0)
+    life.capsule("feet", "wing_dark", (0.014 * s, 0.005, 0.004), (0.015 * s, 0.005, -0.016), 0.005, 0.004, subsurf=0)
 
-# Two tiny rounded pebble feet grounded cleanly at y = 0
-for s in (-1, 1):
-    life.ellipsoid("body", "wing_dark", (0.030 * s, 0.016, -0.010), (0.018, 0.015, 0.028), subsurf=0, u=8, v=5)
-    life.ellipsoid("body", "eye", (0.030 * s, 0.010, -0.024), (0.014, 0.010, 0.016), subsurf=0, u=7, v=4)
-
-# Hero hook: two-layer swept crescent sickle wings (upper steel-slate shoulder covert + lower protruding taupe primary blade)
-COVERT_ARC = [
-    (0.084, 0.128, -0.026), (0.096, 0.124, 0.008), (0.090, 0.118, 0.044), (0.070, 0.113, 0.076),
-]
-PRIMARY_ARC = [
-    (0.086, 0.114, -0.020), (0.095, 0.110, 0.018), (0.088, 0.106, 0.056),
-    (0.068, 0.104, 0.094), (0.046, 0.104, 0.122),
-]
-for s, bone in ((-1, "wing_l"), (1, "wing_r")):
-    life.tube(bone, "body_shade", [(x * s, y, z) for x, y, z in COVERT_ARC],
-              [0.022, 0.025, 0.021, 0.014], sides=7, subsurf=1, cap=0.9)
-    life.banded_tube(bone, ["wing", "wing", "wing", "wing_dark"],
-                     [(x * s, y, z) for x, y, z in PRIMARY_ARC],
-                     [0.020, 0.023, 0.020, 0.015, 0.009], sides=7, subsurf=1, cap=1.0)
+W = Y + 0.012
+for s, arm, hand in ((-1, "wing_l", "hand_l"), (1, "wing_r", "hand_r")):
+    life.blade(arm, ("body_shade", "wing", "belly"), [(x * s, W, a, b, t) for x, a, b, t in (
+        (0.012, -0.034, 0.030, 0.012), (0.040, -0.040, 0.028, 0.011), (0.072, -0.041, 0.024, 0.009))], down=0.10)
+    life.blade(hand, ("wing_dark", "wing", "belly"), [(x * s, W + 0.0005, a, b, t) for x, a, b, t in (
+        (0.062, -0.0405, 0.025, 0.0095), (0.100, -0.037, 0.021, 0.0075), (0.140, -0.027, 0.022, 0.006), (0.180, -0.010, 0.027, 0.0045),
+        (0.215, 0.012, 0.036, 0.003), (0.243, 0.038, 0.047, 0.0018))], down=0.08)
 
 life.rig([
     ("root", (0, 0, 0), None),
-    ("body", (0, 0.1, 0.0), "root"),
-    ("head", (0, 0.155, -0.05), "body"),
-    ("wing_l", (-0.08, 0.12, -0.03), "body"),
-    ("wing_r", (0.08, 0.12, -0.03), "body"),
+    ("body", (0, Y, 0), "root"),
+    ("head", (0, Y + 0.004, -0.050), "body"),
+    ("tail", (0, Y + 0.004, 0.076), "body"),
+    ("feet", (0, 0.040, 0.004), "body"),
+    ("wing_l", (-0.018, W, -0.008), "body"),
+    ("wing_r", (0.018, W, -0.008), "body"),
+    ("hand_l", (-0.068, W, -0.026), "wing_l"),
+    ("hand_r", (0.068, W, -0.026), "wing_r"),
 ])
 
-REST = {}
+UP = 38.0
 
 
-def wings(yaw, roll, tip=0):
-    return {"wing_l": {"rot": (tip, -yaw, -roll)}, "wing_r": {"rot": (tip, yaw, roll)}}
+def sits(lift=0.0, look=0.0, nod=0.0, open_=0.0):
+    """Half upright on the edge. open_ lets the wings off the back."""
+    return {
+        "body": {"rot": (UP, 0, 0), "loc": (0, 0.010 + lift, 0)},
+        "head": {"rot": (-UP + 6 + nod, look, 0)},
+        "tail": {"rot": (-8, 0, 0)},
+        "feet": {"rot": (-UP, 0, 0), "loc": (0, -0.001 - lift, 0)},
+        **pair("wing_l", "wing_r", yaw=44 - 24 * open_, roll=-30 + 44 * open_),
+        **pair("hand_l", "hand_r", yaw=60 - 20 * open_, roll=0),
+    }
 
 
-life.cycle("idle", 2.0, {
-    "body": [(0, REST), (0.5, {"scale": (1.02, 1.03, 1.02)}), (1.0, {"scale": (1, 1, 1), "rot": (-2, 0, 0)}),
-             (1.5, {"scale": (1.02, 1.03, 1.02)})],
-    "head": [(0, REST), (0.4, {"rot": (2, 22, 3)}), (0.8, {"rot": (0, 22, 3)}), (1.1, {"rot": (3, -18, -3)}),
-             (1.5, {"rot": (0, -18, -3)}), (1.8, {"rot": (2, 4, 0)})],
-    "wing_l": [(0, REST), (1.2, REST), (1.35, wings(14, 10)["wing_l"]), (1.55, wings(4, 3)["wing_l"]), (1.75, REST)],
-    "wing_r": [(0, REST), (1.2, REST), (1.35, wings(14, 10)["wing_r"]), (1.55, wings(4, 3)["wing_r"]), (1.75, REST)],
-})
+life.cycle("idle", 3.0, tracks([
+    (0, sits()), (12, sits(0.0015, 0, 2)), (16, sits(0.001, 34, 0)), (32, sits(0.0, 36, 3)), (36, sits(0.001, -8, -4)),
+    (46, sits(0.0015, -10, 0)), (50, sits(0.0, -38, 2)), (62, sits(0.001, -36, 0)),
+    (66, sits(0.002, -6, 6, 0.35)), (69, sits(0.0, 0, 8, 0.10)), (72, sits(0.002, 0, 4, 0.25)), (77, sits(0.0, 0, 0)),
+]))
 
-w_up, w_down = wings(78, 38), wings(78, -26)
-flap = {"wing_l": [], "wing_r": [], "body": [], "head": []}
-for i in range(8):
-    t = round(i * 0.15, 4)
-    w = w_up if i % 2 == 0 else w_down
-    flap["wing_l"].append((t, w["wing_l"]))
-    flap["wing_r"].append((t, w["wing_r"]))
-    flap["body"].append((t, {"loc": (0, 0.012 if i % 2 else 0.0, 0), "rot": (-12, 0, 0)}))
-    flap["head"].append((t, {"rot": (8, 0, 0)}))
-life.cycle("move", 1.2, flap)
+# One beat, as shares of its frames: (arm roll, arm yaw back, hand roll, hand yaw back, body lift, body pitch).
+BEAT = [
+    (0.00, 44, 0, 6, 6, 0.000, 1),
+    (0.20, 22, -5, 14, 2, 0.003, 0),
+    (0.42, -6, -7, 10, 0, 0.008, -2),
+    (0.62, -34, -3, -12, 6, 0.010, -2),
+    (0.74, -24, 6, -34, 34, 0.007, 1),
+    (0.87, 14, 10, -13, 21, 0.002, 3),
+]
 
-SNAP = wings(82, 46)
-CROUCH = {
-    "body": {"loc": (0, -0.014, 0.004), "rot": (-14, 0, 0), "scale": (1.06, 0.88, 1.05)},
-    "head": {"loc": (0, -0.004, 0), "rot": (10, 0, 0)},
-    **wings(58, 38),
-}
-BREATH = {"body": {"loc": (0, -0.014, 0.004), "rot": (-14, 0, 0), "scale": (1.07, 0.9, 1.06)}}
-react = {}
-for bone in ("body", "head", "wing_l", "wing_r"):
-    crouch = CROUCH[bone]
-    if bone == "body":
-        snap = {"scale": (0.96, 1.06, 0.96), "rot": (6, 0, 0)}
-    elif bone == "head":
-        snap = {"rot": (-12, 0, 0)}
-    else:
-        snap = SNAP[bone]
-    react[bone] = [(0, REST), (0.18, snap), (0.55, crouch), (0.8, crouch), (1.4, BREATH.get(bone, crouch)), (2.0, crouch)]
-life.oneshot("react", 2.0, react, loop_from=0.8)
 
-if os.environ.get("DAM_SWIFT_POSE") and _life.args()["stills"]:
-    clip, at = os.environ["DAM_SWIFT_POSE"].split(":")
-    dest = _life.args()["stills"]
-    sys.argv = [a for a in sys.argv if a not in ("--stills", dest)]
-    life.finish()
-    life.stills(dest, pose=(clip, float(at)))
-else:
-    life.finish()
+def flies(roll, yaw, hand_roll, hand_yaw, lift, pitch, bank=0.0, hang=0.0):
+    return {
+        "body": {"rot": (pitch + hang * 0.6, 0, bank), "loc": (0, lift, 0)},
+        "head": {"rot": (-pitch - hang * 0.5, 0, -bank * 0.6)},
+        "tail": {"rot": (-pitch * 2 - hang * 0.4, 0, 0)},
+        "feet": {"rot": (70 - hang, 0, 0), "loc": (0, 0.016 * (1 - hang / 70), 0.006)},
+        **pair("wing_l", "wing_r", yaw=yaw, roll=roll),
+        **pair("hand_l", "hand_r", yaw=hand_yaw, roll=hand_roll),
+    }
+
+
+def beats(first, count, frames, hang=0.0, deep=1.0):
+    out = []
+    for n in range(count):
+        for share, roll, yaw, hr, hy, lift, pitch in BEAT:
+            out.append((first + n * frames + share * frames, flies(roll * deep, yaw, hr, hy, lift, pitch, hang=hang)))
+    return out
+
+
+GLIDE = [
+    (37, flies(9, 4, 1, 8, 0.003, 0)), (43, flies(5, 6, -4, 12, 0.001, -1, 5)), (50, flies(6, 5, -3, 11, 0.0, -1, 9)),
+    (56, flies(8, 4, -1, 9, 0.001, 0, 3)),
+]
+life.cycle("move", 2.0, tracks(beats(0, 4, 8) + [(32, flies(40, 0, 6, 6, 0.000, 1))] + GLIDE))
+
+JUMP = [
+    (0, sits()),
+    (2, {**sits(-0.006, 0, 8), **pair("wing_l", "wing_r", yaw=6, roll=20), **pair("hand_l", "hand_r", yaw=50, roll=0)}),
+    (6, flies(66, 4, 8, 8, 0.012, 24, hang=40)),
+    (9, flies(-46, -10, 4, 0, 0.050, 12, hang=20)),
+    (12, flies(-10, 8, -34, 44, 0.046, 6, hang=20)),
+]
+life.oneshot("react", 2.0, tracks(JUMP + beats(15, 5, 9, hang=30, deep=1.15) + [(60, flies(44 * 1.15, 0, 6, 6, 0.0, 1, hang=30))]), loop_from=0.8)
+life.finish()

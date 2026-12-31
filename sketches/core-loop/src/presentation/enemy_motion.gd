@@ -14,6 +14,7 @@ const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const ShellBurst := preload("res://src/presentation/shell_burst.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 
 const REST_SWAY := {"style": "sway", "amplitude": 0.045, "beats": 3.0}
@@ -64,7 +65,8 @@ const TAG_SKID := 0.6
 const TAG_UP := 7.4
 const TAG_OUT := 2.4
 const TAG_SPIN := 12.0
-const TAG_SIZE := Vector3(0.56, 0.055, 0.32)
+const TAG_SIZE := Vector3(0.40, 0.03, 0.21)
+const TAG_HOLE := 0.032
 const TAG_LIFT := 0.9
 static var _tag_mesh: ArrayMesh
 static var _tag_material: StandardMaterial3D
@@ -249,9 +251,35 @@ static func _build_tag_mesh() -> ArrayMesh:
 		return _tag_mesh
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_st_box(st, Vector3.ZERO, TAG_SIZE, Palette.BRASS)
-	_st_prism(st, Vector3(-TAG_SIZE.x * 0.32, 0.0, 0.0), Vector2(0.06, TAG_SIZE.y + 0.015), Palette.CHARCOAL)
-	_st_box(st, Vector3(TAG_SIZE.x * 0.12, 0.0, 0.0), Vector3(TAG_SIZE.x * 0.44, TAG_SIZE.y + 0.012, TAG_SIZE.z * 0.26), Palette.RUST)
+	# A worn work tag: cut corners, a real hole with the torn end of its wire still in it, and what was punched into it.
+	var worn := Palette.BRASS.darkened(0.42)
+	var half := TAG_SIZE * 0.5
+	var cut := half.z * 0.45
+	var eye := Vector3(-half.x + half.z * 0.62, 0.0, 0.0)
+	var rim: Array[Vector3] = []
+	for corner: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+		var along := Vector3(corner.x * (half.x - cut), 0.0, corner.y * half.z)
+		var beside := Vector3(corner.x * half.x, 0.0, corner.y * (half.z - cut))
+		rim.append_array([beside, along] if corner.x * corner.y > 0.0 else [along, beside])
+	for i in rim.size():
+		var a := rim[i]
+		var b := rim[(i + 1) % rim.size()]
+		var up := Vector3.UP * half.y
+		for part in 3:
+			var from := a.lerp(b, part / 3.0)
+			var to := a.lerp(b, (part + 1) / 3.0)
+			var hole_from := eye + (from - eye).normalized() * TAG_HOLE
+			var hole_to := eye + (to - eye).normalized() * TAG_HOLE
+			_st_quad(st, [hole_from + up, from + up, to + up, hole_to + up], Vector3.UP, worn)
+			_st_quad(st, [hole_from - up, from - up, to - up, hole_to - up], Vector3.DOWN, worn)
+			_st_quad(st, [from - up, from + up, to + up, to - up], (b - a).cross(Vector3.UP).normalized() * signf((b - a).cross(Vector3.UP).dot(a + b)), Palette.BRASS)
+			_st_quad(st, [hole_from - up, hole_from + up, hole_to + up, hole_to - up], (eye * 2.0 - hole_from - hole_to).normalized(), Palette.CHARCOAL)
+	for row: Array in [[0.30, 0.11], [0.02, 0.15], [-0.26, 0.08]]:
+		var length: float = row[1]
+		_st_box(st, Vector3(half.x * 0.62 - length * 0.5, 0.0, half.z * float(row[0]) * 1.6), Vector3(length, TAG_SIZE.y + 0.004, 0.016), Palette.CHARCOAL)
+	for i in 5:
+		var turn := lerpf(-0.4, 3.4, i / 4.0)
+		_st_box(st, eye + Vector3(-0.045 + cos(turn) * 0.05, sin(turn) * 0.05, 0.006 * i), Vector3(0.034, 0.022, 0.012), Palette.STEEL_RIM)
 	_tag_mesh = st.commit()
 	return _tag_mesh
 
@@ -773,6 +801,29 @@ static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := C
 		burst.fire(at, node._power, false, node._finish)
 	_open_round_ball(node)
 	return node
+
+
+# How hard armour is thrown, as if a ball at this speed had carried it along.
+const PLATE_RUSH := 18.0
+
+
+# Sparks and chunks where the plate sat, and the plate flies off the machine, away from the ball. Takes the plate over.
+# Null without a plate to show, or without a world to fly in.
+static func fling_plate(plate: Node3D, at: Transform3D, machine: Node3D, stage: Node3D, ball: Vector3, land := Callable()) -> Node3D:
+	if stage == null or not machine.is_inside_tree():
+		if plate != null:
+			plate.free()
+		return null
+	var _sparks := FxLibrary.burst(stage, "brass_spark", at.origin, 14)
+	var _chunks := FxLibrary.burst(stage, "plate_chunks", at.origin, 10)
+	if plate == null:
+		return null
+	plate.transform = at
+	var out := machine.global_position - ball
+	out.y = 0.0
+	var dir := out.normalized() if out.length() > 0.1 else -machine.global_basis.z
+	# It leaves with the blow and lies on the ground like every other part.
+	return fling_parts([{"node": plate, "weight": 1.0, "rolls": false}], stage, dir, land, PLATE_RUSH)
 
 
 static func live_parts() -> int:

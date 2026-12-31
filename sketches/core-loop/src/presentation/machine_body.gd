@@ -2,6 +2,7 @@ extends Node3D
 # A crew machine: one skinned mesh with a bone for each rigid part, posed from what its enemy is
 # doing. Built by tools/blender/machines. The enemy decides, this only shows it.
 
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -12,7 +13,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew"]
+const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
@@ -46,6 +47,9 @@ const LATE := {"BurrowTeethL": 1.0, "BurrowTeethR": 1.0, "HookerDavit": 0.8}
 const MOVES := Vector2(0.01, 0.02)
 # What this one carries is real: the fight steers by the drawn roof and drops it from there. It moves in one piece.
 const IN_ONE := ["prop_crew"]
+# This one slumps when its blow is spent, legs and all, and its solid is fitted to that. Held up, it would stand half a
+# metre above what the ball hits.
+const SLUMPS := ["lamp_swarm"]
 const STRIKE_HOLD := 0.16
 const SPENT_HOLD := 0.60
 const NOTICE_HOLD := 0.7
@@ -70,7 +74,10 @@ const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
 const WAITS := {
 	"lobber": {"puffs": true, "parts": {"LobberArm": [Vector3.BACK, 4.5, 4.4], "LobberBucket": [Vector3.BACK, -3.0, 4.4]}},
 	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 9.0, 6.2], "DispatcherMouth": [Vector3.BACK, 4.0, 3.1]}},
+	"tail_loader": {"puffs": true, "parts": {"ClawL": [Vector3.RIGHT, 7.0, 2.6], "ClawR": [Vector3.RIGHT, -7.0, 2.6], "Spout": [Vector3.UP, 5.0, 3.9]}},
 	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 2.5, 5.2]}},
+	"drill_crew": {"puffs": true, "parts": {"DrillBit": [Vector3.UP, 2.5, 4.8]}},
+	"prop_crew": {"puffs": true, "parts": {"PropCanopy": [Vector3.BACK, 2.0, 5.6]}},
 }
 # It has stood at rest this long before that begins, then it grows to its full size in this time, and is gone in that.
 const WAITS_AFTER := 1.0
@@ -104,6 +111,8 @@ const SWING_AT := 0.86
 const LEAN := 0.022
 const LEAN_MAX := 0.16
 const TREMBLE := 0.010
+const STRAIN := 0.045
+const STRAIN_LIFT := 0.1
 # What stands on springs leans this much more than the wagon under it, and rocks longer.
 const SPRUNG := 2.3
 const SPRUNG_DAMP := 4.0
@@ -193,6 +202,8 @@ var _led := false
 var _planted := 0.0
 var _tick := 0.0
 var _wheels := PackedFloat32Array()
+# How far its enemy has moved a part from its place, by bone.
+var _slides: Dictionary[int, Vector3] = {}
 var _strike_age := -1.0
 var _notice_left := 0.0
 var _was_working := false
@@ -200,6 +211,9 @@ var _answer := ""
 # The pose the wind-up starts climbing from.
 var _risen_from := "notice"
 var _answer_left := false
+# Other poses in place of the usual ones, for a kind with a second attack.
+var _instead := {}
+var _strain := 0.0
 # Where it has been told to look, or INF when it looks about by itself.
 var _look_point := Vector3.INF
 # While this says yes its lamp is out.
@@ -230,6 +244,11 @@ var number := 0
 var _gone := {}
 # Parts it has laid down somewhere for a while: not on it, but not lost either.
 var _lent := {}
+# Parts that grow back after they came off: how much of each is there, 0 to 1.
+var _growing := {}
+var _grow_s := 1.0
+# What its enemy moves by itself, on top of every pose: [turn, shift], by part.
+var _stirs := {}
 var _feet := 0.0
 # The ground it rolls on while it is tipped over: its rise along the world's X, its height under the middle, its rise
 # along Z.
@@ -334,7 +353,7 @@ static func stock(kind_name: String) -> Dictionary:
 	row["late"] = _lateness(row, bones)
 	row["lands"] = _landing(row, bones)
 	row["trail"] = 0.0 if kind_name in IN_ONE else 1.0
-	row["feet"] = _feet_of(row, bones) if row.trail > 0.0 else []
+	row["feet"] = _feet_of(row, bones) if row.trail > 0.0 and kind_name not in SLUMPS else []
 	row["throws"] = row.poses.has("release")
 	row["weight"] = 0.0
 	for piece: Dictionary in table.breaks:
@@ -432,6 +451,7 @@ static func _arm_outline(scene: Node, bones: Skeleton3D, arm: String, underside:
 static func _lateness(row: Dictionary, bones: Skeleton3D) -> PackedFloat32Array:
 	var late := PackedFloat32Array()
 	var most := 1.0
+	var moving: Array[int] = []
 	for i in bones.get_bone_count():
 		var rank := 0.0
 		var up := bones.get_bone_parent(i)
@@ -441,6 +461,10 @@ static func _lateness(row: Dictionary, bones: Skeleton3D) -> PackedFloat32Array:
 		var _full := late.append(rank)
 		if _moves(row, i):
 			most = maxf(most, rank)
+			moving.append(i)
+	# With nothing else to set off before it, the one part that moves is the tool.
+	if moving.size() == 1:
+		late[moving[0]] = most
 	for i in late.size():
 		late[i] = LATE.get(row.names[i], minf(1.0, late[i] / most))
 	return late
@@ -592,6 +616,8 @@ func settle() -> void:
 	_notice_left = 0.0
 	_was_working = false
 	_answer = ""
+	_instead = {}
+	_strain = 0.0
 	_risen_from = "notice"
 	_look_point = Vector3.INF
 	_head = Vector2.ZERO
@@ -606,6 +632,8 @@ func settle() -> void:
 	_burn(0.0)
 	_gone.clear()
 	_lent.clear()
+	_growing.clear()
+	_stirs.clear()
 	_up = Vector3.UP
 	_rolling = false
 	_lift = 0.0
@@ -752,6 +780,26 @@ func throw_at(share: float, clear_after := 0.0) -> void:
 	_arm_falls_at = share + clear_after
 
 
+# Splinters, dust or sparks at a place in the world.
+func burst(id: String, at: Vector3, count := -1) -> void:
+	if enemy == null:
+		return
+	var root: Node = enemy.get("world_root")
+	var _made := FxLibrary.burst(root, id, at, count)
+
+
+# A part whose turn about its axle the enemy itself works out: a bell, a boom that swings free.
+func turn_part(part_name: String, angle: float) -> void:
+	var names: PackedStringArray = _row.names
+	_wheels[names.find(part_name)] = angle
+
+
+# A part that its enemy moves along: right, up and back, in metres.
+func slide_part(part_name: String, off: Vector3) -> void:
+	var names: PackedStringArray = _row.names
+	_slides[names.find(part_name)] = off
+
+
 # How much of what it throws is lying ready, 0 to 1.
 func show_load(amount: float) -> void:
 	_load = clampf(amount, 0.0, 1.0)
@@ -782,6 +830,20 @@ func answer(pose_name: String, left := false) -> bool:
 	return true
 
 
+# What it shows in place of its usual poses from now on: {"windup": "clench"}. {} is as built.
+func play_instead(poses: Dictionary) -> void:
+	_instead = poses
+
+
+# How hard it pulls at what holds it, 0 to 1. It shakes and lifts a little.
+func strain(amount: float) -> void:
+	_strain = amount
+
+
+func _drawn_as(pose_name: String) -> Array:
+	return _row.poses[_instead.get(pose_name, pose_name)]
+
+
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(enemy):
 		return
@@ -807,6 +869,7 @@ func _physics_process(delta: float) -> void:
 	_keep_time(delta)
 	_aim()
 	_wait(delta)
+	_grow(delta)
 	_turn_head(delta)
 	_give_way(delta)
 	var red := -1.0 if _is_dazed() else (1.0 if _pose in RED else 0.0)
@@ -1054,13 +1117,13 @@ func _blow(late: float, lands: bool) -> float:
 
 
 func _aim() -> void:
-	var goal: Array = _row.poses[_pose]
-	var blow: Array = _row.poses.strike
-	var near_off: PackedVector3Array = _row.poses[_risen_from][0]
-	var near_rot: Array[Quaternion] = _row.poses[_risen_from][1]
+	var goal := _drawn_as(_pose)
+	var blow := _drawn_as("strike")
+	var near_off: PackedVector3Array = _drawn_as(_risen_from)[0]
+	var near_rot: Array[Quaternion] = _drawn_as(_risen_from)[1]
 	var winds := _pose == "windup"
 	var throws: bool = winds and _row.throws
-	var top: Array = _row.poses.release if throws else goal
+	var top: Array = _drawn_as("release") if throws else goal
 	var trail: float = _row.trail
 	for i in _off.size():
 		var late: float = _row.late[i]
@@ -1149,6 +1212,9 @@ func _write() -> void:
 				shake = TREMBLE * _reach * sin(_clock * 70.0) * sway
 			if _answer == "open" and clip_time < REEL_S:
 				shake += REEL * sin(clip_time / REEL_S * REELS * TAU) * (1.0 - clip_time / REEL_S) * sway
+			if _strain > 0.0:
+				shake += STRAIN * _strain * sin(_clock * 34.0) * sway
+				off.y += STRAIN_LIFT * _strain * sway
 			var jolt := sin(_clock * 23.0) * minf(absf(_speed), 8.0) * 0.0016 * sway
 			if gait > 0.0:
 				rot = Quaternion(Vector3.UP, step_side * SHUFFLE_YAW * gait) * Quaternion(Vector3.RIGHT, _lean.x + (step_lift - 0.5) * 0.08 * gait) * Quaternion(Vector3.BACK, _lean.y + shake + step_side * SHUFFLE_ROLL * gait) * rot
@@ -1190,6 +1256,11 @@ func _write() -> void:
 				off.y += _give
 			else:
 				rot = Quaternion(Vector3.UP, _give) * rot
+		if _slides.has(i):
+			off += _slides[i]
+		if _stirs.has(bone_name):
+			rot *= _stirs[bone_name][0]
+			off += _stirs[bone_name][1]
 		if i == root:
 			_planted = move_toward(_planted, _sunk(off, rot) * (smoothstep(0.0, 1.0, _reach) if _pose == "windup" else 1.0), PLANT * _tick) if _pose in PLANTED else maxf(0.0, _planted - UNPLANT * _tick)
 			off.y += _planted
@@ -1304,8 +1375,33 @@ func _deepest(stands: Transform3D, up: Vector3, ground: float) -> float:
 
 func _write_sizes() -> void:
 	for part_name in _row.pieces:
-		_shrink(_row.pieces[part_name].bone, 0.0 if _gone.has(part_name) or _lent.has(part_name) else 1.0)
+		_shrink(_row.pieces[part_name].bone, 0.0 if _gone.has(part_name) or _lent.has(part_name) else float(_growing.get(part_name, 1.0)))
 	_shrink(String(_row.table.load), 0.0 if _gone.has(LOAD) else _load)
+
+
+# Moves one part on top of whatever pose it is in, until told otherwise: a drill that runs, a plate that rattles. Both
+# along the part's own axes at rest.
+func stir(bone_name: String, turn: Quaternion, shift := Vector3.ZERO) -> void:
+	_stirs[bone_name] = [turn, shift]
+
+
+# Has parts that came off grow out of their joints again.
+func grow_back(part_names: Array, seconds: float) -> void:
+	_grow_s = maxf(seconds, 0.001)
+	for part_name: String in part_names:
+		if _gone.erase(part_name):
+			_growing[part_name] = 0.0
+	_write_sizes()
+
+
+func _grow(delta: float) -> void:
+	if _growing.is_empty():
+		return
+	for part_name: String in _growing.keys():
+		_growing[part_name] += delta / _grow_s
+		if _growing[part_name] >= 1.0:
+			var _whole := _growing.erase(part_name)
+	_write_sizes()
 
 
 # While `away`, the part is not drawn on it, because its owner shows it somewhere else.
@@ -1331,7 +1427,7 @@ func _shrink(bone_name: String, size: float) -> void:
 func parts() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for part_name in _row.pieces:
-		if not _gone.has(part_name) and (part_name != LOAD or _load > 0.5):
+		if not _gone.has(part_name) and not _lent.has(part_name) and (part_name != LOAD or _load > 0.5):
 			out.append(_part(part_name))
 	return out
 
@@ -1351,6 +1447,7 @@ func take_off(part_name: String) -> Node3D:
 	loose.set_instance_shader_parameter("inst_number", number)
 	loose.set_instance_shader_parameter("inst_lamp", -1.0)
 	_gone[part_name] = true
+	var _stopped := _growing.erase(part_name)
 	for other in _row.pieces:
 		if not _gone.has(other) and _hangs_on(String(_row.pieces[other].bone), String(_row.pieces[part_name].bone)):
 			var hung := take_off(other)

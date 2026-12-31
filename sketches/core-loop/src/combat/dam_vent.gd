@@ -5,7 +5,7 @@ extends RefCounted
 const WARNING := 1.25
 const RADIUS := 5.0
 const HEIGHT := 2.0
-const INTERVAL := 3.15
+const INTERVAL := 1.5
 
 var centre := Vector3.ZERO
 var remaining := 0.0
@@ -26,6 +26,11 @@ func arm(at: Vector3) -> void:
 	centre = at
 	remaining = WARNING
 	cooldown = INTERVAL
+
+
+# The steam is let out elsewhere: this place is free.
+func call_off() -> void:
+	remaining = 0.0
 
 
 func step(delta: float, ball: Vector3) -> bool:

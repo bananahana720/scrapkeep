@@ -49,6 +49,7 @@ static func voice(key: String, host: Node3D) -> AudioStreamPlayer3D:
 	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 	p.max_distance = 0.0
 	p.unit_size = float(r["unit_m"])
+	p.pitch_scale = float(r.get("pitch", 1.0))
 	p.set_meta("reach_m", float(r["reach_m"]))
 	p.volume_db = float(r["db"])
 	p.position = r.get("at", Vector3.ZERO)

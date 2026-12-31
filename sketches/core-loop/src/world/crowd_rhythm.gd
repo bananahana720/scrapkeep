@@ -10,7 +10,8 @@ const SIGN_S := 3.0
 const HORDE_MOST_S := 14.0
 # A ball that has left the horde behind for this long gets its rest at once, not after an empty fight.
 const LEFT_BEHIND_S := 4.0
-const FADE_MOST_S := 12.0
+# The rest begins once the horde is beaten or left behind. One machine that hides must not hold up the next horde for ever.
+const FADE_MOST_S := 30.0
 const REST_S := Vector2(12.0, 20.0)
 const REST_MOST_M := 320.0
 const HORDE_GROUPS := Vector2i(4, 10)
@@ -69,7 +70,7 @@ func advance(delta: float, engaged: bool, rolled_m: float, held := false, near :
 			if _left <= 0.0 or heat >= PEAK or _alone >= LEFT_BEHIND_S:
 				_enter(Phase.FADE)
 		Phase.FADE:
-			if _left <= 0.0 or (heat <= CALM and not engaged):
+			if _left <= 0.0 or ((heat <= CALM or quiet) and not engaged and not near):
 				_enter(Phase.REST)
 		Phase.REST:
 			_rolled += rolled_m
@@ -82,8 +83,6 @@ func advance(delta: float, engaged: bool, rolled_m: float, held := false, near :
 ## or a park with many quiet places would never see one, but no horde is called before the ball has left. Told every step.
 func rest_here() -> void:
 	_quiet = true
-	if phase == Phase.FADE:
-		_enter(Phase.REST)
 
 
 ## How many of the clock's groups come now: all of them while it builds, none later. What a horde and the rest hold back

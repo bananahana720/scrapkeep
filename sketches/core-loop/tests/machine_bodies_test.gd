@@ -14,11 +14,14 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
+const YardTable := preload("res://src/dev/yard_table.gd")
 const T := preload("res://tests/support/t.gd")
 
 const NEAR_TRIANGLES := 10000
 # The skin and the glass of its lamp.
 const DRAWS := 2
+# What lies level in its pot cannot turn with the pot, so that is a mesh of its own.
+const ONE_MORE_DRAW := ["pourer"]
 const ANSWERS := {
 	"chaser": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
 	"lobber": ["wave", "hang"],
@@ -31,10 +34,11 @@ const ANSWERS := {
 	"burrower": ["gather", "crouch", "open", "stumble", "hang"],
 	"lamp_swarm": ["wave", "hang"],
 	"prop_crew": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
+	"pit_jaw": ["spent", "stumble", "hang"],
 }
 
 # Metres from the ball at which each starts a blow by itself.
-const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0}
+const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0, "pit_jaw": 9.0}
 
 # The longest of them, the boom tender, is 8.5 m from its middle to the tip.
 const REACH := 9.0
@@ -43,6 +47,13 @@ const WHEEL_GAP := 0.05
 # More than Combat.HORDE_NEAR_CAP: from there on a crowd saves on whoever is not nearest.
 const CROWD := 28
 const NEAR := 12
+
+
+# Flat ground: on the slice's slope a ball rolls off, and a jaw goes for one that lies still.
+class YardGame extends Game:
+	func _chosen_table() -> Variant:
+		return YardTable
+
 
 var _game
 var _t := T.new("machine_bodies_test")
@@ -57,8 +68,8 @@ func _frames(count: int) -> void:
 		await physics_frame
 
 
-func _boot() -> void:
-	_game = Game.new()
+func _boot(flat := false) -> void:
+	_game = YardGame.new() if flat else Game.new()
 	_game.test_mode = true
 	_game.table = "slice"
 	root.add_child(_game)
@@ -174,7 +185,7 @@ func _stands(kind: String) -> void:
 			continue
 		draws += part.mesh.get_surface_count()
 		triangles += part.mesh.get_faces().size() / 3
-	_t.check("%s is one skinned mesh" % kind, draws <= DRAWS and triangles > 1000 and triangles <= NEAR_TRIANGLES,
+	_t.check("%s is one skinned mesh" % kind, draws <= DRAWS + int(kind in ONE_MORE_DRAW) and triangles > 1000 and triangles <= NEAR_TRIANGLES,
 		"%d draws, %d triangles" % [draws, triangles])
 	_t.eq("%s adds no body of its own to the physics" % kind, machine.find_children("*", "CollisionObject3D", true, false).size(), 0)
 	_t.check("%s carries one warning lamp" % kind, machine.find_children("WarningLamp", "Node3D", true, false).size() == 1)
@@ -432,12 +443,30 @@ func _reduced_motion() -> void:
 	enemy.free()
 
 
+# A jaw goes for a ball on the floor. Left to settle, that ball differs in the sixth digit between two
+# runs of one body, and the jaw aims at it: so it lands, and is then held on one exact spot.
+func _ball_at_rest() -> void:
+	@warning_ignore("unsafe_method_access")
+	var ball: RigidBody3D = _game.player.body()
+	var spot := ball.global_position
+	ball.freeze = false
+	await _frames(30)
+	ball.freeze = true
+	ball.linear_velocity = Vector3.ZERO
+	ball.angular_velocity = Vector3.ZERO
+	ball.global_position = spot
+	await _frames(2)
+	_game.player.state.velocity = Vector3.ZERO
+
+
 # The same seconds with the machine and with the body it replaced: the fight must not know the difference.
 func _same_fight(kind: String) -> void:
 	var traces := []
 	for on in [true, false]:
 		MachineBody.enabled = on
-		await _boot()
+		await _boot(kind == "pit_jaw")
+		if kind == "pit_jaw":
+			await _ball_at_rest()
 		var enemy = await _spawn(kind, CLOSE[kind])
 		var ally: Enemy = null
 		if kind == "foreman":

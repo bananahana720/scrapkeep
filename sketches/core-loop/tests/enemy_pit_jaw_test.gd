@@ -6,6 +6,7 @@ const T := preload("res://tests/support/t.gd")
 const Motion := preload("res://src/presentation/enemy_motion.gd")
 const PitJaw := preload("res://src/combat/pit_jaw.gd")
 const Grip := preload("res://src/movement/grip.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const Yard := preload("res://src/dev/yard.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
 
@@ -74,6 +75,8 @@ func _spawn(offset: Vector3):
 func _bite() -> void:
 	var unit = await _spawn(Vector3(10.0, 0.0, 3.0))
 	t.check("spawns", unit != null and unit.kind == "pit_jaw", "")
+	@warning_ignore("return_value_discarded")
+	t.check("in a body of its own", unit.machine != null and unit.find_child("Anvil", true, false) == null, "")
 	unit.attack_phase.connect(func(f: Dictionary): facts.append(f))
 	unit.hit_player.connect(func(_amount: float, _shove: Vector3): hits += 1)
 	unit.hp = 100000.0
@@ -181,10 +184,10 @@ func _rolled_over(speed: float) -> void:
 	t.eq("%s and is not bitten" % at, unit.bitten, 0)
 	await _frames(roundi(rate * 0.3))
 	t.check("%s the jaw is stuck" % at, unit.is_stuck() and unit.stuck == 1, "")
-	var pivot := unit.find_child("PitJawPivot", true, false) as Node3D
-	var front := pivot.get_node("PitJawA") as Node3D
-	var rear := pivot.get_node("PitJawB") as Node3D
-	t.check("%s with its lips crossed" % at, front.rotation.x < -1.2 and rear.rotation.x > 0.9 and absf(front.rotation.x) - rear.rotation.x > 0.1, "%.2f and %.2f" % [front.rotation.x, rear.rotation.x])
+	var lips := _lips(unit)
+	@warning_ignore("return_value_discarded")
+	t.check("%s shut on nothing, one lip over the other and one side torn up" % at, unit.machine.clip == "spent" and lips.x > 75.0
+		and lips.y > 45.0 and lips.x - lips.y > 10.0 and _bed(unit).basis.y.angle_to(Vector3.UP) > 0.1, "%s, %s" % [unit.machine.clip, lips])
 	var stuck_for := 0.3
 	while _flat(game.player.ball_position() - unit.global_position) < PitJaw.CLEAR + 0.5 and stuck_for < 1.0:
 		await physics_frame
@@ -205,10 +208,14 @@ func _shakes_free(unit, at: String, stuck_for: float) -> void:
 		await physics_frame
 		stuck_for += 1.0 / rate
 	t.check("%s for about two seconds" % at, absf(stuck_for - 2.2) < 0.15, "%.2f s" % stuck_for)
+	@warning_ignore("return_value_discarded")
+	t.eq("%s and shows it to the end" % at, unit.machine.clip, "spent")
 	var knocks := _heard("jaw_rattle")
 	t.check("%s and rattles all that time" % at, knocks >= 9, str(knocks))
 	await _frames(rate)
 	t.eq("%s and no longer" % at, _heard("jaw_rattle"), knocks)
+	@warning_ignore("return_value_discarded")
+	t.check("%s then lies open again" % at, unit.machine.clip == "rest" and maxf(_lips(unit).x, _lips(unit).y) < 10.0, "%s, %s" % [unit.machine.clip, _lips(unit)])
 
 
 # Stuck, it comes out on a hook that is held, hangs behind the ball and strikes what it meets.
@@ -238,13 +245,17 @@ func _pulled_out() -> void:
 	game.player.grapple_to(unit.global_position, Vector3.UP, unit)
 	var low := INF
 	var low_at := Vector3.ZERO
+	var hung := false
 	for tick in roundi(rate * 1.9):
 		await physics_frame
+		hung = hung or String(unit.machine.clip).begins_with("hang")
 		var speed: float = game.player.planar_velocity().length()
 		if speed < low:
 			low = speed
 			low_at = game.player.ball_position() - start
 	t.check("a hook pulls it out of the floor", flail.flailed > 0 and _flat(unit.global_position - hole) > 8.0, "%.1f m from its hole" % _flat(unit.global_position - hole))
+	@warning_ignore("return_value_discarded")
+	t.check("and it is drawn hanging", hung, unit.machine.clip)
 	t.check("it hangs behind the ball", _flat(unit.global_position - game.player.ball_position()) < 8.0, "%.1f m" % _flat(unit.global_position - game.player.ball_position()))
 	t.check("the ball rolls on", low > 12.0, "slowest %.1f m/s, %s from its start" % [low, low_at])
 	t.check("it strikes the machine it is swung into", friend.hp < full, "%.0f of %.0f" % [friend.hp, full])
@@ -401,41 +412,83 @@ func _slam() -> void:
 	idle.free()
 
 
+# How far each lip stands up from the bed, in degrees: 0 lies open.
+func _lips(unit: PitJaw) -> Vector2:
+	var bones: Skeleton3D = unit.machine.get("skeleton")
+	var bed := bones.find_bone("PitJawFrame")
+	var up := Vector2.ZERO
+	for i in 2:
+		var lip := bones.find_bone("PitJaw" + "AB"[i])
+		var now := bones.get_bone_global_pose(bed).basis.inverse() * bones.get_bone_global_pose(lip).basis
+		var open := bones.get_bone_global_rest(bed).basis.inverse() * bones.get_bone_global_rest(lip).basis
+		up[i] = rad_to_deg((now * open.inverse()).get_rotation_quaternion().get_angle())
+	return up
+
+
+func _bed(unit: PitJaw) -> Transform3D:
+	var bones: Skeleton3D = unit.machine.get("skeleton")
+	return bones.global_transform * bones.get_bone_global_pose(bones.find_bone("PitJawFrame"))
+
+
 func _snap(rate: int) -> void:
 	Engine.physics_ticks_per_second = rate
 	game.player.reset_to(ball)
 	await _frames(20)
-	var unit = await _spawn(Vector3.RIGHT * 8.0)
+	var unit: PitJaw = await _spawn(Vector3.RIGHT * 8.0)
+	t.check("%d Hz it lies open while it waits" % rate, maxf(_lips(unit).x, _lips(unit).y) < 10.0, str(_lips(unit)))
 	unit.prime_attack()
 	for tick in rate * 4:
 		if unit.windup_run() >= 0.3:
 			break
 		await physics_frame
-	var pivot := unit.find_child("PitJawPivot", true, false) as Node3D
-	var front := pivot.get_node("PitJawA") as Node3D
-	var rear := pivot.get_node("PitJawB") as Node3D
-	var teeth := front.get_node("Cutters") as MultiMeshInstance3D
-	var anchor := pivot.get_node_or_null("Anvil") as Node3D
-	var burst := pivot.get_node_or_null("Anvil/StrikeChips") as Node3D
-	t.check("%d Hz planted hardware" % rate, anchor != null and burst != null, "")
-	var seated := anchor.global_transform if anchor else Transform3D.IDENTITY
-	var glow: float = teeth.get_instance_shader_parameter(&"inst_emit_energy")
+	@warning_ignore("return_value_discarded")
+	t.check("%d Hz it crosses under the floor" % rate, _bed(unit).origin.y < ball.y - 2.0, "%.2f m" % (_bed(unit).origin.y - ball.y))
 	game.player.reset_to(ball + Vector3.LEFT * 9.0)
-	await _frames(roundi(rate * 0.6))
-	seated = anchor.global_transform if anchor else Transform3D.IDENTITY
-	t.check("%d Hz jaws load before contact" % rate, unit.phase == unit.Phase.WARN and front.rotation.x > -0.6 and teeth.get_instance_shader_parameter(&"inst_emit_energy") > glow and (not burst or not burst.visible), "")
+	while unit.phase == unit.Phase.WARN and unit.windup_run() < 0.85:
+		await physics_frame
+	var cocked := _lips(unit)
+	@warning_ignore("return_value_discarded")
+	t.check("%d Hz it stands gaping over the floor before the blow" % rate, unit.phase == unit.Phase.WARN and cocked.x > 20.0 and cocked.x < 50.0
+		and cocked.y > 20.0 and cocked.y < 50.0 and absf(_bed(unit).origin.y - ball.y + 1.0) < 0.4, "%s at %.2f m" % [cocked, _bed(unit).origin.y - ball.y])
 	for tick in rate:
 		if unit.phase == unit.Phase.LIVE:
 			break
 		await physics_frame
 	t.check("%d Hz full warning" % rate, absf(unit.last_warn - 1.0) <= 1.01 / rate, str(unit.last_warn))
+	@warning_ignore("return_value_discarded")
+	t.check("%d Hz the lips meet in the tick of the blow" % rate, minf(_lips(unit).x, _lips(unit).y) > 58.0, str(_lips(unit)))
+	var seated := _bed(unit).origin
 	await _frames(roundi(rate * 0.1))
-	seated.origin = anchor.global_position if anchor else Vector3.ZERO
-	t.check("%d Hz strike at fixed axle" % rate, front.rotation.x < -1.2 and rear.rotation.x > 1.2 and burst and burst.visible and anchor.global_transform.is_equal_approx(seated), "")
+	@warning_ignore("return_value_discarded")
+	t.check("%d Hz and bite shut where it stands" % rate, minf(_lips(unit).x, _lips(unit).y) > 70.0 and _bed(unit).origin.distance_to(seated) < 0.2, "%s, bed moved %.2f m" % [_lips(unit), _bed(unit).origin.distance_to(seated)])
+	unit.free()
+
+
+# Its second attack: it holds a load down between shut lips and throws them open as it lets go.
+func _spits() -> void:
+	@warning_ignore("unsafe_method_access")
+	game.player.reset_to(ball)
+	await _frames(20)
+	var unit: PitJaw = await _spawn(Vector3.RIGHT * 9.0)
+	unit.next_attack = "spring_spit"
+	unit.prime_attack()
+	while unit.windup_run() < 0.4:
+		await physics_frame
+	var least := INF
+	while unit.phase == unit.Phase.WARN:
+		least = minf(least, minf(_lips(unit).x, _lips(unit).y))
+		await physics_frame
+	@warning_ignore("return_value_discarded")
+	t.check("it holds a load down with shut lips", unit.spits == 1 and least > 60.0, "%.0f degrees at least" % least)
+	await _frames(roundi(Engine.physics_ticks_per_second * 0.1))
+	@warning_ignore("return_value_discarded")
+	t.check("and throws them open", maxf(_lips(unit).x, _lips(unit).y) < 10.0, str(_lips(unit)))
 	unit.free()
 
 
 func _run() -> void:
+	# Without this no machine takes a pose headless.
+	EnemyClips.headless = true
 	await _boot()
 	await _bite()
 	await _keeps_its_way()
@@ -446,6 +499,7 @@ func _run() -> void:
 	await _jumped()
 	await _pulled_out()
 	await _slam()
+	await _spits()
 	await _kept_clear()
 	var original_rate := Engine.physics_ticks_per_second
 	var old_idle := Motion.headless_idle

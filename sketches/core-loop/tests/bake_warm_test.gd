@@ -29,6 +29,8 @@ const ElementField := preload("res://src/build/element_field.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const ShotChips := preload("res://src/combat/shot_chips.gd")
 const BlastWeight := preload("res://src/combat/blast_weight.gd")
+const LiftPulse := preload("res://src/combat/actives/lift_pulse.gd")
+const CuttingTorch := preload("res://src/combat/actives/cutting_torch.gd")
 
 # The dam's and the flume's own packs and elite on a bare table: stage 3 is the flume, entered
 # after the dam, so only the kinds the dam cannot send are new to it.
@@ -272,7 +274,9 @@ func _check_covered_draw() -> void:
 	var planes := flood.find_children("*", "MeshInstance3D", true, false)
 	var foam := flood.find_children("*", "GPUParticles3D", true, false)
 	var powers := warmer.mount("combat_group", 10, "fx_player_1")
-	_check_charge(warmer.mount("combat_group", 10, "fx_effects"))
+	var fight_marks := warmer.mount("combat_group", 10, "fx_effects")
+	_check_charge(fight_marks)
+	_check_actives(fight_marks)
 	_check_rings(warmer.mount("combat_group", 10, "misc_word_ring"))
 	var previews := foam + powers.find_children("*", "GPUParticles3D", true, false)
 	var processes := previews.map(func(p): return weakref(p.process_material))
@@ -330,6 +334,17 @@ func _check_charge(warmed: Node3D) -> void:
 	var missing := owed.keys().filter(func(look): return not ready.has(look)).map(func(look): return owed[look])
 	t.check("the smoke and the flying bits of a charge are drawn before the first charge", missing.is_empty(), str(missing))
 	effects.free()
+
+
+# The pulse's front and the torch's flame have shaders of their own, drawn before the first use.
+func _check_actives(warmed: Node3D) -> void:
+	var drawn: Array[Shader] = []
+	for view: MeshInstance3D in warmed.find_children("*", "MeshInstance3D", true, false):
+		var look := view.material_override as ShaderMaterial
+		if look != null and view.mesh != null and view.mesh.get_surface_count() > 0:
+			drawn.append(look.shader)
+	var _front := t.check("the pulse's front is drawn in the warm-up", drawn.has(LiftPulse.FAN_SHADER))
+	var _flame := t.check("the torch's flame is drawn in the warm-up", drawn.has(CuttingTorch.FLAME))
 
 
 # Every ring the ball can wear has its mesh before the first of them comes in a fight.

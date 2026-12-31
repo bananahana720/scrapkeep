@@ -35,6 +35,34 @@
    "exception_why": "Holds the shelter twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 6,900 triangles and one flag."
   },
   {
+   "id": "pit_tipple_gate",
+   "path": "res://assets/models/world_two/pit_tipple_gate.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/scene_set.gd (set_rows in src/world/park/props/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_tipple_gate.py",
+    "note": "Timber tipple over the haul road, 21 m between its posts and 9 m clear, with a rope wheel, a winch and a hanging bucket. Whole as one mesh, and again in the parts it comes apart into."
+   },
+   "exception": {
+    "tris": 15000,
+    "verts": 32000,
+    "draws": 40
+   },
+   "exception_why": "Holds the gateway twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 7,100 triangles and one bucket."
+  },
+  {
+   "id": "pit_windrow",
+   "path": "res://assets/models/world_two/pit_windrow.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/kit_dressing.gd (dressing_rows in src/world/park/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_windrow.py",
+    "note": "48 m of graded spoil with cobbles, laid over the bank beside the haul road and nowhere more than 0.30 m above it (8,106 tris, 1 draw)."
+   }
+  },
+  {
    "id": "sink_hook_rack",
    "path": "res://assets/models/world_two/sink_hook_rack.glb",
    "class": "prop",

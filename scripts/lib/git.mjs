@@ -128,15 +128,62 @@ export function rangeCommits(
   }
   if (isCut())
     throw new Error(`the commits since ${base} are not all here, so their messages are unread`);
-  const shape = [
-    merges ? "--remerge-diff" : "--no-merges",
-    "--no-renames",
-    "--name-only",
-    "--format=%x01%B%x00",
-  ];
-  return gitExec(["-c", "core.quotePath=false", "log", ...shape, `${base}..HEAD`], { cwd })
-    .split("\x01")
-    .slice(1)
-    .map((part) => part.split("\0"))
-    .map(([text, files]) => ({ text: text.trim(), files: files.split("\n").filter(Boolean) }));
+  const read = () =>
+    gitExec(
+      [
+        "-c",
+        "core.quotePath=false",
+        "log",
+        "--no-merges",
+        "--no-renames",
+        "--name-only",
+        "--format=%x01%H%x00%B%x00",
+        `${base}..HEAD`,
+      ],
+      { cwd },
+    );
+  const list = (...which) =>
+    gitExec(["rev-list", ...which, `${base}..HEAD`], { cwd })
+      .split("\n")
+      .filter(Boolean);
+  // quirk: `git log --remerge-diff` forgets what it made for a merge and then asks GitHub for it. merge-tree keeps it.
+  const byHand = (sha) => {
+    const join = [
+      "merge-tree",
+      "--write-tree",
+      "--allow-unrelated-histories",
+      `${sha}^1`,
+      `${sha}^2`,
+    ];
+    const ran = gitRun(join, { cwd });
+    // quirk: 1 is git could not settle all of it, and left its marks in the files.
+    if (ran.status !== 0 && ran.status !== 1)
+      throw new Error(`the merge ${sha} is unread: ${(ran.stderr || "").trim()}`);
+    const [made] = ran.stdout.split("\n");
+    return gitExec(
+      ["-c", "core.quotePath=false", "diff-tree", "-r", "--no-renames", "--name-only", made, sha],
+      { cwd },
+    );
+  };
+  const joins = merges
+    ? list("--merges").map(
+        (sha) =>
+          `\x01${sha}\0${gitExec(["log", "-1", "--format=%B", sha], { cwd })}\0${byHand(sha)}`,
+      )
+    : [];
+  const said = new Map(
+    [read(), ...joins]
+      .join("\n")
+      .split("\x01")
+      .slice(1)
+      .map((part) => part.split("\0"))
+      .map(([sha, text, files]) => [
+        sha,
+        { text: text.trim(), files: files.split("\n").filter(Boolean) },
+      ]),
+  );
+  return list(...(merges ? [] : ["--no-merges"])).map((sha) => {
+    if (!said.has(sha)) throw new Error(`the message of ${sha} is unread`);
+    return said.get(sha);
+  });
 }

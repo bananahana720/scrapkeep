@@ -14,9 +14,12 @@ const float KINKS = 6.0;
 const float THINNEST_PX = 1.6;
 // No stroke is wider than this share of the picture, so one that passes the camera cannot cover what is ahead.
 const float WIDEST_SHARE = 0.0333;
+// Lightning that comes this close to the lens is gone at x and whole at y, in metres.
+const vec2 LENS = vec2(3.0, 5.0);
 varying float side;
 varying float body;
 varying float gone;
+varying float clear;
 varying vec4 tint;
 
 float hash(float n) {
@@ -105,6 +108,7 @@ void vertex() {
 	float metres_per_px = 2.0 * deep / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 	float drawn = clamp(wide, metres_per_px * THINNEST_PX, max(metres_per_px * THINNEST_PX, 2.0 * deep / PROJECTION_MATRIX[0][0] * WIDEST_SHARE));
 	VERTEX = here + across * UV.y * drawn * 0.5;
+	clear = kind == KIND_ARC ? smoothstep(LENS.x, LENS.y, length(here)) : 1.0;
 	side = UV.y;
 	tint = COLOR;
 	gone = kind == KIND_RING ? 1.0 : t;
@@ -118,5 +122,5 @@ void fragment() {
 	vec3 matter = pow(tint.rgb, vec3(2.2));
 	matter /= max(max(matter.r, max(matter.g, matter.b)), 0.02);
 	ALBEDO = mix(matter * 1.3, matter * 0.6 + vec3(1.3), core * 0.85 * white);
-	ALPHA = tint.a * body * smoothstep(0.0, 0.06, gone) * max(core, sheath * 0.85);
+	ALPHA = tint.a * clear * body * smoothstep(0.0, 0.06, gone) * max(core, sheath * 0.85);
 }

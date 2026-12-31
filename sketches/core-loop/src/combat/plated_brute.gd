@@ -645,10 +645,6 @@ func _on_charge_crash(cause: String) -> void:
 		FxLibrary.burst(world_root, "steam_puff", global_position, 8)
 
 
-# How hard its armour is thrown, as if a ball at this speed had carried it along.
-const PLATE_RUSH := 18.0
-
-
 func _lose_plate() -> void:
 	if _plate == null:
 		return
@@ -660,19 +656,9 @@ func _lose_plate() -> void:
 func _fling_plate() -> void:
 	if _plate == null or world_root == null or not is_inside_tree():
 		return
-	var at := _plate.global_position
-	FxLibrary.burst(world_root, "brass_spark", at, 14)
-	FxLibrary.burst(world_root, "plate_chunks", at, 10)
-	if _plate.mesh == null or _plate.mesh is PrimitiveMesh:
-		return
-	var shard := _plate_shard()
-	shard.transform = _plate.global_transform
-	var out := global_position - _real_ball()
-	out.y = 0.0
-	var dir := out.normalized() if out.length() > 0.1 else -global_basis.z
+	var drawn := _plate.mesh != null and not _plate.mesh is PrimitiveMesh
 	var ground := Callable(terrain, "height") if terrain != null and terrain.has_method("height") else Callable()
-	# It leaves with the blow and lies on the ground like every other part.
-	var flung := EnemyMotion.fling_parts([{"node": shard, "weight": 1.0, "rolls": false}], world_root, dir, ground, PLATE_RUSH)
+	var flung := EnemyMotion.fling_plate(_plate_shard() if drawn else null, _plate.global_transform, self, world_root, _real_ball(), ground)
 	if flung != null:
 		flung.name = "FlungBrutePlate"
 
