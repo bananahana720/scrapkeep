@@ -18,9 +18,11 @@ const PITCH := -0.2
 const DRAWS := 4
 const FLOOR := 0.95
 const RUN_UP_M := 16.0
-const RUN_MPS := 26.0
+const RUN_MPS := 38.0
 const RAM_MPS := 30.0
 const HIGH_M := 55.0
+const DROP_M := 25.0
+const POST_M := 2.5
 const HEADINGS := 12
 const MOST_BREAKS := 4
 const MOST_HIDDEN := 3
@@ -55,14 +57,15 @@ func _initialize() -> void:
 			"--plan": plans = value
 			"--lead": leads = value == "1"
 			"--sparse": sparse = true
-	stage = 1
-	if not stages.is_empty():
-		stage = stages[0]
-	elif not bosses.is_empty():
-		stage = Record.stage_of(bosses[0])
+	stage = stages[0] if not stages.is_empty() else Record.stage_of(bosses[0] if not bosses.is_empty() else "brindle")
 	super()
 	root.size = Vector2i(640, 360) if sparse else Vector2i(1600, 900)
 	root.content_scale_size = root.size
+
+
+# Without a display it plays every moment and draws none: does each still show what it is there for?
+func _require_out_dir(_require_display := true, mkdir := true) -> bool:
+	return super(false, mkdir)
 
 
 func _run() -> void:
@@ -90,7 +93,7 @@ func _run() -> void:
 func _film_stage(number: int) -> void:
 	var terrain = game.ctx.terrain
 	game.flow.force_warden = true
-	var map := await _to_stage(number, terrain)
+	var map := await _go_to(number, terrain)
 	if map.begins_with("failed"):
 		_fail("stage %d %s" % [number, map])
 		return
@@ -120,6 +123,19 @@ func _film_stage(number: int) -> void:
 	if is_instance_valid(game.flow.warden):
 		await _warden()
 	_save("stage%d" % number, map)
+
+
+# As _to_stage, but it waits by the clock: without pictures frames go by faster than a park loads.
+func _go_to(number: int, terrain) -> String:
+	if number == stage and terrain.rows_ready(number):
+		return await _to_stage(number, terrain)
+	game.flow.enter_stage(number, Vector3.ZERO, false)
+	var from := Time.get_ticks_msec()
+	while not (terrain.is_ready(number) and terrain.rows_ready(number)):
+		if Time.get_ticks_msec() - from > PLAN_WAIT_MS:
+			break
+		await process_frame
+	return await _to_stage(number, terrain)
 
 
 func _save(id: String, map: String) -> void:
@@ -163,22 +179,26 @@ func _plan_stage(terrain, map: String) -> Dictionary:
 		"rams": _rams(road, terrain)}
 
 
-# Places where the lens, at its usual seat behind the ball, has something that stands in the way.
+# Places where the lens, at its usual seat behind the ball, has something that stands in the way: first something
+# narrow at the landmark, a leg or a post, then whatever comes along the road.
 func _hidden(mark: Vector2, road: Array[Vector3], terrain) -> Array:
 	var found := []
+	var post := _hidden_near(mark, terrain, true)
+	if not post.is_empty():
+		found.append(post)
 	var centres: Array[Vector2] = [mark]
 	for spot in road:
 		centres.append(Vector2(spot.x, spot.z))
 	for centre in centres:
 		if found.size() >= MOST_HIDDEN:
 			break
-		var here := _hidden_near(centre, terrain)
-		if not here.is_empty():
+		var here := _hidden_near(centre, terrain, false)
+		if not here.is_empty() and here not in found:
 			found.append(here)
 	return found
 
 
-func _hidden_near(centre: Vector2, terrain) -> Array:
+func _hidden_near(centre: Vector2, terrain, narrow: bool) -> Array:
 	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
 	for ring in range(0, 40, 2):
 		for k in HEADINGS:
@@ -189,8 +209,13 @@ func _hidden_near(centre: Vector2, terrain) -> Array:
 				var lens := ball - way * 8.0 + Vector3.UP * 2.6
 				if lens.y < terrain.height(lens.x, lens.z) + 1.0:
 					continue
-				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(ball - way * 2.0 + Vector3.UP * 0.6, lens, 1))
+				var near := ball - way * 2.0 + Vector3.UP * 0.6
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(near, lens, 1))
 				if hit.is_empty() or absf(hit.normal.y) > 0.4 or hit.position.y > ball.y + 2.2:
+					continue
+				var aside := way.cross(Vector3.UP) * POST_M
+				if narrow and [aside, -aside].any(func(off: Vector3) -> bool:
+						return not space.intersect_ray(PhysicsRayQueryParameters3D.create(near + off, lens + off, 1)).is_empty()):
 					continue
 				return [at.x, at.y, rad_to_deg(TAU * turn / HEADINGS)]
 	return []
@@ -246,15 +271,43 @@ func _rams(road: Array[Vector3], terrain) -> Array:
 		kinds.push_front("rammer")
 	var flattest := road[0]
 	var least := INF
+	# Far under the start and the goal lies nothing but the drop between islands, and machines end there.
+	var lowest: float = minf(terrain.spawn_point(stage).y, terrain.beacon_point(stage).y) - DROP_M
 	for spot in road:
-		var way := Vector2(0.0, 1.0).rotated(-deg_to_rad(spot.y))
-		var rough := 0.0
-		for m in range(0, 60, 6):
-			rough = maxf(rough, absf(terrain.height(spot.x + way.x * m, spot.z + way.y * m) - terrain.height(spot.x, spot.z)))
-		if rough < least:
-			least = rough
-			flattest = spot
+		if terrain.height(spot.x, spot.z) < lowest:
+			continue
+		for turn in HEADINGS:
+			var heading := spot.y + 360.0 * turn / HEADINGS
+			var rough := _roughness(spot, heading, terrain) + (0.0 if turn == 0 else 0.5)
+			if rough < least:
+				least = rough
+				flattest = Vector3(spot.x, heading, spot.z)
 	return kinds.slice(0, 3).map(func(kind): return [kind, flattest.x, flattest.z, flattest.y])
+
+
+# How far the ground rises or falls on the way of a ram, or INF where it ends or something stands on it.
+func _roughness(spot: Vector3, heading: float, terrain) -> float:
+	var way := Vector2(0.0, 1.0).rotated(-deg_to_rad(heading))
+	var from: float = terrain.height(spot.x, spot.z)
+	var rough := 0.0
+	for m in range(0, 48, 6):
+		var x := spot.x + way.x * m
+		var z := spot.z + way.y * m
+		if not _floor_at(x, z, terrain):
+			return INF
+		rough = maxf(rough, absf(terrain.height(x, z) - from))
+	var end := Vector3(spot.x + way.x * 42.0, 0.0, spot.z + way.y * 42.0)
+	end.y = terrain.height(end.x, end.z) + 1.5
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(spot.x, from + 1.5, spot.z), end, 1))
+	return rough if hit.is_empty() else INF
+
+
+# Beyond the edge of an island there is a height, but nothing to stand on.
+func _floor_at(x: float, z: float, terrain) -> bool:
+	var top := Vector3(x, terrain.height(x, z) + 1.5, z)
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 3.0, 1)).is_empty()
 
 
 # --- moments -----------------------------------------------------------------------------------------------------------
@@ -279,14 +332,19 @@ func _shoot() -> void:
 	if not hud:
 		_hide_overlay()
 	RenderingServer.render_loop_enabled = true
+	var dry := DisplayServer.get_name() == "headless"
 	for i in 2 if sparse else DRAWS:
-		await RenderingServer.frame_post_draw
+		if dry:
+			await process_frame
+		else:
+			await RenderingServer.frame_post_draw
 	var name := "s%d-%s-%s.jpg" % [stage, now.id, String.chr(97 + now.pictures.size())]
-	var picture := root.get_texture().get_image()
+	var picture := root.get_texture().get_image() if not dry else null
 	if sparse:
 		RenderingServer.render_loop_enabled = false
-	picture.resize(SAVED.x, SAVED.y, Image.INTERPOLATE_LANCZOS)
-	picture.save_jpg(out.path_join(name), 0.92)
+	if picture != null:
+		picture.resize(SAVED.x, SAVED.y, Image.INTERPOLATE_LANCZOS)
+		picture.save_jpg(out.path_join(name), 0.92)
 	print("batch_look: %s at %d ms" % [name, Time.get_ticks_msec()])
 	var ball: Vector3 = game.player.shown_position()
 	var eye: Vector3 = root.get_camera_3d().global_position
@@ -334,7 +392,23 @@ func _high(id: String, spot: Array, terrain) -> void:
 	_end()
 
 
+# A card for a new part or a word from somebody stops the game until the player answers, and nobody does here.
+func _play(frames: int) -> void:
+	for i in frames:
+		paused = false
+		await process_frame
+
+
+# Whether the ball got anywhere from the first picture to the last.
+func _end_run() -> void:
+	var first: Array = now.pictures[0].ball
+	var last: Array = now.pictures[-1].ball
+	now.facts.moved = Vector3(first[0], first[1], first[2]).distance_to(Vector3(last[0], last[1], last[2])) > 0.5
+	_end()
+
+
 func _launch(velocity: Vector3) -> void:
+	_go_on()
 	var from: Vector3 = game.player.ball_position()
 	game.player.body().freeze = false
 	game.player.reset_to(from, velocity)
@@ -346,13 +420,13 @@ func _break_through(id: String, row: Array, terrain) -> void:
 	await _stand(row[1] - way.x * RUN_UP_M, row[2] - way.z * RUN_UP_M, row[3], terrain)
 	_hide_overlay()
 	_launch(way * RUN_MPS)
-	for wait: int in [30, 6, 8, 16]:
-		await _frames(wait)
+	for wait: int in [18, 6, 8, 16]:
+		await _play(wait)
 		await _shoot()
 	if game.ctx.destructibles.has_piece(row[0]):
 		now.facts.state = game.ctx.destructibles.state_of(row[0])
 	game.player.body().freeze = true
-	_end()
+	_end_run()
 
 
 func _ram(id: String, row: Array, terrain) -> void:
@@ -377,12 +451,12 @@ func _ram(id: String, row: Array, terrain) -> void:
 	now.facts.broke = not is_instance_valid(foe) or foe.is_dead()
 	pilot_hold.hold = {"move": Vector2(0.0, -1.0)}
 	for wait: int in [0, 6, 14, 24, 30]:
-		await _frames(wait)
+		await _play(wait)
 		await _shoot()
 	if is_instance_valid(foe) and not foe.is_dead():
 		foe.queue_free()
 	game.player.body().freeze = true
-	_end()
+	_end_run()
 
 
 func _until_near(foe: Node3D, reach: float) -> void:
@@ -394,7 +468,7 @@ func _until_near(foe: Node3D, reach: float) -> void:
 			return
 		if i % 10 == 0 and aim.length() > 5.0:
 			game.player.set_velocity_now(_flat(aim) * RAM_MPS + Vector3.UP * game.player.state.velocity.y)
-		await process_frame
+		await _play(1)
 
 
 func _facing(foe: Node3D, away: float, lower: float) -> Vector3:
@@ -432,11 +506,11 @@ func _warden_line(foe: Node3D) -> void:
 	game.player.grapple_to(foe.global_position, Vector3.UP, foe)
 	pilot_hold.hold = {"harpoon_held": true}
 	for wait: int in [6, 14, 20]:
-		await _frames(wait)
+		await _play(wait)
 		await _shoot()
 	pilot_hold.hold = {}
 	game.player.body().freeze = true
-	_end()
+	_end_run()
 
 
 # Where such a machine stands no ball reaches it by itself in every park, so the blow is dealt by hand beside it.
@@ -516,12 +590,14 @@ func _film_boss(name: String) -> void:
 func _film_lap(name: String) -> void:
 	_go_on()
 	moments = []
-	var lap: Node3D = load(game.flow.VICTORY_LAP_PATH).new()
-	game.add_child(lap)
-	if not lap.build(game.ctx):
+	# The way a run gets there: out of an arena, which has put the park away.
+	game.flow.enter_boss(Vector3.ZERO)
+	await _play(10)
+	if not game.flow._begin_ending() or not is_instance_valid(game.flow.lap):
 		_fail("the place did not stand")
 		return
-	lap.begin(Vector3.ZERO)
+	await _play(10)
+	var lap: Node3D = game.flow.lap
 	lap.set_process(false)
 	var home: Vector3 = lap.home_point()
 	for row: Array in [["lap", "the last place of a won run", 0.0, -0.1], ["lap-high", "the same place from high above", HIGH_M, -0.25]]:

@@ -5,6 +5,13 @@ export const APART_M = 2;
 
 const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 
+const FAILED = {
+  moved: "the ball stood still",
+  broke: "nothing broke",
+  struck: "the blow did not land",
+  lifted: "the machine did not come up",
+};
+
 export function sameMoment(old, now) {
   if (!old) return "the old version has no such moment";
   if (!now) return "the new version has no such moment";
@@ -16,7 +23,8 @@ export function sameMoment(old, now) {
   for (const fact of Object.keys({ ...old.facts, ...now.facts }))
     if (old.facts[fact] !== now.facts[fact])
       return `${fact}: ${old.facts[fact]} against ${now.facts[fact]}`;
-  return "";
+  const dud = Object.keys(FAILED).find((fact) => now.facts[fact] === false);
+  return dud ? `${FAILED[dud]} on both sides` : "";
 }
 
 export function changed(old, now) {

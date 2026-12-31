@@ -35,6 +35,8 @@ test("two sides that do not show the same moment are never paired", () => {
   assert.match(sameMoment(here, moment("ram0", [{ ball: [5, 0, 0] }], { broke: true })), /5\.0 m/);
   assert.match(sameMoment(here, moment("ram0", [{ ball: [0, 0, 0] }], { broke: false })), /broke/);
   assert.match(sameMoment(here, undefined), /new version has no/);
+  const still = moment("ram0", [{ ball: [0, 0, 0] }], { moved: false });
+  assert.match(sameMoment(still, still), /stood still on both sides/);
   assert.match(sameMoment(moment("ram0", []), moment("ram0", [])), /no pictures/);
 });
 
