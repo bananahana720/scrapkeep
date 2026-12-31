@@ -59,7 +59,8 @@ func _wheel_nearest_a_dent(machine: MachineBody, enemy: Enemy) -> float:
 		var wide := spot.w * machine.skin.global_basis.get_scale().x
 		for part: Dictionary in machine.parts():
 			if part.rolls:
-				nearest = minf(nearest, (part.at as Transform3D).origin.distance_to(middle) / wide)
+				var at: Transform3D = part.at
+				nearest = minf(nearest, at.origin.distance_to(middle) / wide)
 	machine.settle()
 	return nearest
 
