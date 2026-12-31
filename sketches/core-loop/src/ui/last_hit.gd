@@ -366,13 +366,23 @@ func ball_on(cam: Camera3D) -> Rect2:
 	return Rect2(middle, Vector2.ZERO).grow(far)
 
 
-# The middle of the picture: as near as it can stand to the mark's side away from the ball, clear of both. In the
+# The part of the screen that the arrow out of the mark takes. Far off the screen when there is none.
+func way_on(cam: Camera3D) -> Rect2:
+	var out := Rect2(-Vector2.ONE * 1e6, Vector2.ZERO)
+	for at in way_out:
+		if not cam.is_position_behind(at):
+			out = Rect2(cam.unproject_position(at), Vector2.ZERO) if out.position.x < -1e5 else out.expand(cam.unproject_position(at))
+	return out.grow(STROKE)
+
+
+# The middle of the picture: as near as it can stand to the mark's side away from the ball, clear of both and of the arrow. In the
 # far corner when the mark fills the screen.
 func foe_at(cam: Camera3D, frame: Vector2) -> Vector2:
 	var half := foe_px(frame) * 0.5
 	var room := Rect2(Vector2.ZERO, frame).grow(-FOE_EDGE - half)
 	var mark := mark_on(cam, frame)
 	var ball := ball_on(cam)
+	var arrow := way_on(cam)
 	var near := mark.grow(FOE_GAP + half)
 	var wish := Vector2(near.position.x if near.get_center().x < ball.get_center().x else near.end.x, near.get_center().y)
 	var best := Vector2.INF
@@ -383,7 +393,7 @@ func foe_at(cam: Camera3D, frame: Vector2) -> Vector2:
 			way *= round_it.size * 0.5 / maxf(absf(way.x), absf(way.y))
 			var at := (round_it.get_center() + way).clamp(room.position, room.end)
 			var piece := Rect2(at, Vector2.ZERO).grow(half)
-			if at.distance_squared_to(wish) < best.distance_squared_to(wish) and not piece.intersects(mark) and not piece.intersects(ball):
+			if at.distance_squared_to(wish) < best.distance_squared_to(wish) and not piece.intersects(mark) and not piece.intersects(ball) and not piece.intersects(arrow):
 				best = at
 	if best.is_finite():
 		return best
