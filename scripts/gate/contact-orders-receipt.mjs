@@ -4,6 +4,8 @@ import { cleanHead, root } from "./clean-head.mjs";
 import { runAlone } from "./solo-run.mjs";
 
 export const TEST = "contact_orders_all_test";
+// The 62 orders are shared out over three tests, because each needs a fresh game in the real park.
+export const TESTS = [TEST, "contact_orders_hit_test", "contact_orders_hazard_test"];
 export const PINNED_ORDERS = 62;
 export const PINNED_SETS = 5;
 export const MODE = "block";
@@ -18,6 +20,15 @@ const jsonLine = (text, tag) => {
   } catch {
     return null;
   }
+};
+const summed = (text) => {
+  const parts = text
+    .split("\n")
+    .map((l) => jsonLine(l, "SUMMARY"))
+    .filter(Boolean);
+  if (parts.length === 0) return null;
+  const sum = (key) => parts.reduce((n, part) => n + part[key], 0);
+  return { orders: sum("orders"), pinned: sum("pinned") };
 };
 const verdictLine = (text) => text.split("\n").find((l) => l.startsWith(`${TEST}: `)) ?? "";
 const SAME =
@@ -41,7 +52,7 @@ export function buildReceipt(run, plant, head) {
   const lines = mainLog.split("\n");
   const failed = lines.filter((l) => l.endsWith("-> FAIL"));
   const rows = sameRows(mainLog).filter((r) => r.mode === MODE);
-  const summary = jsonLine(mainLog, "SUMMARY");
+  const summary = summed(mainLog);
   const known =
     lines.find((l) => l.startsWith("[known dependence seen: pickup then hazard]")) ?? "";
   const counted =
@@ -84,7 +95,11 @@ export function buildReceipt(run, plant, head) {
 
 export function produce({ cwd = root, run = runAlone } = {}) {
   const head = cleanHead(cwd);
-  const mainRun = run(cwd, TEST);
+  const parts = TESTS.map((test) => run(cwd, test));
+  const mainRun = {
+    ok: parts.every((part) => part.ok),
+    log: parts.map((part) => part.log).join("\n"),
+  };
   const plant = run(cwd, TEST, PLANT_ENV);
   return buildReceipt(mainRun, plant, head);
 }

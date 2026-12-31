@@ -64,6 +64,23 @@ const contactLog = ({ parted = null, orders = PINNED_ORDERS, drop = 0, known = "
     `contact_orders_all_test: ${failed || orders !== PINNED_ORDERS ? "FAIL (1)" : "PASS"}`,
   ].join("\n");
 };
+// The same log as the three tests write it, each with its own sets.
+const PARTS = {
+  contact_orders_all_test: SETS.slice(0, 3),
+  contact_orders_hit_test: SETS.slice(3, 4),
+  contact_orders_hazard_test: SETS.slice(4),
+};
+const contactPart = (name) => {
+  const orders = PARTS[name].reduce((n, [, ran]) => n + ran, 0);
+  return [
+    ...PARTS[name].map(([set, ran]) => same("block", set, ran)),
+    ...(name === "contact_orders_all_test"
+      ? ["[known dependence seen: pickup then hazard] differs in run.hp -> ok"]
+      : []),
+    `SUMMARY ${JSON.stringify({ orders, pinned: orders, sets: PARTS[name].length, differ: 0 })}`,
+    `${name}: PASS`,
+  ].join("\n");
+};
 const plantRun = ({ fails = true } = {}) => ({
   ok: !fails,
   log: [
@@ -146,18 +163,28 @@ test("contact orders: the producer takes the head from git, runs the plant with 
     const calls = [];
     const run = (cwd, name, env = {}) => {
       calls.push([name, env]);
-      return env.CONTACT_PLANT ? plantRun() : { ok: true, log: contactLog() };
+      return env.CONTACT_PLANT ? plantRun() : { ok: true, log: contactPart(name) };
     };
     const r = contactProduce({ cwd: repo, run });
     assert.equal(r.head, head);
     assert.equal(r.pass, true);
     assert.deepEqual(calls, [
       ["contact_orders_all_test", {}],
+      ["contact_orders_hit_test", {}],
+      ["contact_orders_hazard_test", {}],
       ["contact_orders_all_test", { CONTACT_PLANT: "nosort" }],
     ]);
+    const lost = contactProduce({
+      cwd: repo,
+      run: (cwd, name, env = {}) =>
+        name === "contact_orders_hazard_test" ? { ok: true, log: "" } : run(cwd, name, env),
+    });
+    assert.equal(lost.pass, false);
+    assert.match(lost.measured, /too few orders were tried to judge/);
+    calls.length = 0;
     writeFileSync(path.join(repo, "a.txt"), "two");
     assert.throws(() => contactProduce({ cwd: repo, run }), /refusing: uncommitted changes/);
-    assert.equal(calls.length, 2, "a dirty checkout never runs the test");
+    assert.equal(calls.length, 0, "a dirty checkout never runs the test");
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }
