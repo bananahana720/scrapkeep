@@ -22,7 +22,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	if not (MotionPrefs.reduced_motion or FlashGuard.on):
-		var _hooked := get_tree().process_frame.connect(func(): flow_on(get_process_delta_time()))
+		var _hooked := get_tree().process_frame.connect(func() -> void: flow_on(get_process_delta_time()))
 
 
 # The water of the next picture, `seconds` after the last one.
