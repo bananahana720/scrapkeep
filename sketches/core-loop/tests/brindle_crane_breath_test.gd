@@ -1,3 +1,4 @@
+# guards: src/boss/boss.gd _aim_crane
 extends SceneTree
 # Two bars never crowd one ball. From the moment the first lane is clear it has a second and a half until the
 # other bar strikes, with that bar's mark on the floor. That holds from his opening pair on.
