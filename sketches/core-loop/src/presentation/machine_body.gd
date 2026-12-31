@@ -12,7 +12,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew"]
+const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
@@ -106,6 +106,8 @@ const SWING_AT := 0.86
 const LEAN := 0.022
 const LEAN_MAX := 0.16
 const TREMBLE := 0.010
+const STRAIN := 0.045
+const STRAIN_LIFT := 0.1
 # What stands on springs leans this much more than the wagon under it, and rocks longer.
 const SPRUNG := 2.3
 const SPRUNG_DAMP := 4.0
@@ -202,6 +204,9 @@ var _answer := ""
 # The pose the wind-up starts climbing from.
 var _risen_from := "notice"
 var _answer_left := false
+# Other poses in place of the usual ones, for a kind with a second attack.
+var _instead := {}
+var _strain := 0.0
 # Where it has been told to look, or INF when it looks about by itself.
 var _look_point := Vector3.INF
 # While this says yes its lamp is out.
@@ -599,6 +604,8 @@ func settle() -> void:
 	_notice_left = 0.0
 	_was_working = false
 	_answer = ""
+	_instead = {}
+	_strain = 0.0
 	_risen_from = "notice"
 	_look_point = Vector3.INF
 	_head = Vector2.ZERO
@@ -789,6 +796,20 @@ func answer(pose_name: String, left := false) -> bool:
 	_answer = pose_name
 	_answer_left = left
 	return true
+
+
+# What it shows in place of its usual poses from now on: {"windup": "clench"}. {} is as built.
+func play_instead(poses: Dictionary) -> void:
+	_instead = poses
+
+
+# How hard it pulls at what holds it, 0 to 1. It shakes and lifts a little.
+func strain(amount: float) -> void:
+	_strain = amount
+
+
+func _drawn_as(pose_name: String) -> Array:
+	return _row.poses[_instead.get(pose_name, pose_name)]
 
 
 func _physics_process(delta: float) -> void:
@@ -1064,13 +1085,13 @@ func _blow(late: float, lands: bool) -> float:
 
 
 func _aim() -> void:
-	var goal: Array = _row.poses[_pose]
-	var blow: Array = _row.poses.strike
-	var near_off: PackedVector3Array = _row.poses[_risen_from][0]
-	var near_rot: Array[Quaternion] = _row.poses[_risen_from][1]
+	var goal := _drawn_as(_pose)
+	var blow := _drawn_as("strike")
+	var near_off: PackedVector3Array = _drawn_as(_risen_from)[0]
+	var near_rot: Array[Quaternion] = _drawn_as(_risen_from)[1]
 	var winds := _pose == "windup"
 	var throws: bool = winds and _row.throws
-	var top: Array = _row.poses.release if throws else goal
+	var top: Array = _drawn_as("release") if throws else goal
 	var trail: float = _row.trail
 	for i in _off.size():
 		var late: float = _row.late[i]
@@ -1159,6 +1180,9 @@ func _write() -> void:
 				shake = TREMBLE * _reach * sin(_clock * 70.0) * sway
 			if _answer == "open" and clip_time < REEL_S:
 				shake += REEL * sin(clip_time / REEL_S * REELS * TAU) * (1.0 - clip_time / REEL_S) * sway
+			if _strain > 0.0:
+				shake += STRAIN * _strain * sin(_clock * 34.0) * sway
+				off.y += STRAIN_LIFT * _strain * sway
 			var jolt := sin(_clock * 23.0) * minf(absf(_speed), 8.0) * 0.0016 * sway
 			if gait > 0.0:
 				rot = Quaternion(Vector3.UP, step_side * SHUFFLE_YAW * gait) * Quaternion(Vector3.RIGHT, _lean.x + (step_lift - 0.5) * 0.08 * gait) * Quaternion(Vector3.BACK, _lean.y + shake + step_side * SHUFFLE_ROLL * gait) * rot

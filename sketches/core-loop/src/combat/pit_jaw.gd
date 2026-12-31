@@ -33,6 +33,7 @@ const SINK := 1.35
 const SHUT_S := 0.2
 const STUCK_S := 2.0
 const STUCK_TILT := 0.2
+const TIPPED := 0.94
 const DUST_EVERY := 0.6
 # While the thrown ball is up the jaw digs itself off the place it comes down on.
 const LEAVE_S := 0.75
@@ -53,6 +54,8 @@ const SPIT_DAMAGE := 9.0
 const SPIT_SHOVE := 5.0
 const BENCH_SKIP_LIFT := 26.0
 const CANNON_RADIUS := 3.2
+# It holds its load down with shut jaws, then flings it.
+const SPIT_POSES := {"notice": "release", "gather": "release", "windup": "clench", "release": "clench", "strike": "fling", "spent": "rest"}
 const BODY := "res://assets/models/world_two/enemy_pit_jaw.glb"
 
 var bitten := 0
@@ -107,6 +110,17 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		# Bare: only the place of the jaw in an attack. The machine draws it.
+		_jaw = Node3D.new()
+		_jaw.name = "PitJawPivot"
+		_visual_parent().add_child(_jaw)
+		_jaw_rest = Vector3(0.0, -half_height + 0.06, 0.0)
+		_jaw.position = _jaw_rest
+		return
 	var parts := _parts()
 	if parts.is_empty():
 		_jaw = MeshInstance3D.new()
@@ -224,7 +238,7 @@ func _use_spring_spit() -> bool:
 
 
 func part_apart() -> Node3D:
-	return _jaw if is_instance_valid(_jaw) and _jaw.top_level else null
+	return _jaw if machine == null and is_instance_valid(_jaw) and _jaw.top_level else null
 
 
 func _commit(to_ball: Vector3) -> Node3D:
@@ -232,6 +246,9 @@ func _commit(to_ball: Vector3) -> Node3D:
 	var is_spit := _use_spring_spit()
 	_spring_spit = is_spit
 	next_attack = ""
+	if machine != null:
+		@warning_ignore("unsafe_method_access")
+		machine.play_instead(SPIT_POSES if is_spit else {})
 	if is_spit:
 		warn_seconds = SPIT_WARN
 		live_seconds = SPIT_LIVE
@@ -474,10 +491,11 @@ func _on_end() -> void:
 
 func _rest_jaw() -> void:
 	if _jaw != null:
-		_hardware.set_load(0.0)
-		_close_lips(0.0)
 		_jaw.top_level = false
-		_hardware.plant(-1.0)
+		if _hardware != null:
+			_hardware.set_load(0.0)
+			_close_lips(0.0)
+			_hardware.plant(-1.0)
 		_jaw.position = _jaw_rest
 		_jaw.rotation = Vector3.ZERO
 		_jaw.scale = Vector3.ONE
@@ -492,9 +510,12 @@ func _pose() -> void:
 	if _jaw == null:
 		return
 	var dt := get_physics_process_delta_time()
-	_laid.step(_jaw.top_level, _real_ball(), dt)
-	var motion := _creature_motion()
 	_pose_clock += dt
+	var motion := _creature_motion()
+	if machine != null:
+		_tug_machine(motion)
+		return
+	_laid.step(_jaw.top_level, _real_ball(), dt)
 	if _shut:
 		_pose_stuck(motion)
 		return
@@ -556,6 +577,30 @@ func _pose_stuck(motion: float) -> void:
 	_jaw.position = _jaw_rest + Vector3.UP * 0.1 * tug
 	_jaw.rotation = Vector3(0.05 * shake, 0.035 * shake, STUCK_TILT + 0.045 * shake)
 	_jaw.scale = Vector3.ONE
+	_throw_dust(motion)
+
+
+# Stuck or bowled over it is posed apart from its attack.
+func _tug_machine(motion: float) -> void:
+	@warning_ignore("unsafe_method_access")
+	machine.answer("spent" if _shut else "stumble" if reaction_pivot.basis.y.y < TIPPED else "")
+	@warning_ignore("unsafe_method_access")
+	machine.strain((0.35 + 0.65 * absf(sin(_pose_clock * 2.6))) * motion if _shut else 0.0)
+	if _shut:
+		_throw_dust(motion)
+
+
+# A hook has it: until it is let go it takes no steps of its own.
+func pulled_loose() -> void:
+	if machine != null:
+		@warning_ignore("unsafe_method_access")
+		machine.answer("hang")
+		@warning_ignore("unsafe_method_access")
+		machine.strain(0.0)
+	_spoil.hide()
+
+
+func _throw_dust(motion: float) -> void:
 	if motion > 0.0 and lod_tier == LodTier.NEAR:
 		_spoil.pose(_floor_point(global_position), _pose_clock, 0.0, -1.0, fmod(STUCK_S - recover_left, DUST_EVERY), motion)
 	else:
