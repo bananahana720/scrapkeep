@@ -777,10 +777,20 @@ func _draw_streak(streak: Dictionary, live: Color) -> void:
 	for i in [-1, 0, 1]:
 		var length: float = float(streak["length"]) * (1.0 if i == 0 else 0.6)
 		var head: Vector2 = streak["at"] + dir * float(streak["lead"]) + side * STREAK_SPREAD * 1.5 * i
+<<<<<<< HEAD
+=======
+		# With no length yet, no way to go or no place on the screen, there is no triangle to draw.
+		if not head.is_finite() or length * dir.length() < 0.5:
+			continue
+>>>>>>> 6741a899c4b99a44256985ed593e0abb4bbd4c96
 		var tail := head + dir * length
 		if not _streak_shows(head, tail, get_viewport_rect().size):
 			continue
 		var color := Color(live, float(streak["alpha"]))
+<<<<<<< HEAD
 		# Not as a polygon: far off the picture the engine finds no area in so narrow a triangle and complains.
+=======
+		# Three points need no triangulation, which fails on a streak of next to no area.
+>>>>>>> 6741a899c4b99a44256985ed593e0abb4bbd4c96
 		draw_primitive(PackedVector2Array([head + side * STREAK_WIDTH * 0.5, tail, head - side * STREAK_WIDTH * 0.5]),
 			PackedColorArray([color, Color(color, 0.0), color]), PackedVector2Array())
