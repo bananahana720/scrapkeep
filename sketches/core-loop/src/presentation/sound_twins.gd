@@ -108,7 +108,7 @@ const ACT := [
 	{"facts": ["WORLD_ROWS:fleet_inbound", "music:riser_fleet"], "traced": true, "what": "the dropship vessel drawn while the warning and riser play",
 		"script": "res://src/world/events/fleet.gd", "fn": "handle", "token": "active[row.id] = _vessel(row)"},
 	{"facts": ["WORLD_ROWS:ancient_stirring", "music:riser_ancient"], "traced": true, "what": "the place where the machine will break through, filled and rimmed on the ground until it does",
-		"script": "res://src/world/events/ancient.gd", "fn": "_prepare", "token": "EventGround.footprint_mark(world, record.geometry, \"Stir\")"},
+		"script": "res://src/world/events/ancient.gd", "fn": "_prepare", "token": "EventGround.footprint_mark(record.geometry, \"Stir\", surfaces)"},
 	{"facts": ["WORLD_ROWS:sluice_siren"], "traced": true, "what": "the water itself: the flood runs down the trough from the moment the siren is called, drawn where it is on every step",
 		"script": "res://src/world/trough_course.gd", "fn": "_process", "token": "_flood.show_ride(model"},
 	{"facts": ["WORLD_ROWS:cage_rising"], "traced": false, "what": "the lift cage's own handler",

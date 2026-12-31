@@ -37,7 +37,7 @@ class FakeAudio:
 	var offset := 0.0
 	var bed := ""
 
-	func room_offset(_sound: String) -> float:
+	func room_offset_of(_sound: String) -> float:
 		return offset
 
 	func weather_bed() -> String:
@@ -62,8 +62,10 @@ class FakePlayer:
 class FakeFlow:
 	extends RefCounted
 
+	var playing := true
+
 	func in_play() -> bool:
-		return true
+		return playing
 
 
 class FakeCtx:
@@ -189,7 +191,15 @@ func _grounds() -> void:
 	sound.motion.paved = true
 	_go(sound, 20.0, 0.3)
 	t.eq("concrete, drawn as metal, has a voice of its own", _grounds_of(sound), [RollSound.CONCRETE])
+	# roll_response.gd forgets the ground in the air, and keeps the kind it is drawn as.
 	sound.motion.paved = false
+	var seen := {}
+	for i in 6:
+		_go(sound, 20.0, STEP_S, false)
+		for id: int in _grounds_of(sound):
+			seen[id] = true
+	t.eq("in the air it fades out as the ground it left", seen.keys(), [RollSound.CONCRETE])
+	_go(sound, 20.0, 0.1)
 	_go(sound, 20.0, 0.3)
 	t.eq("loose cloud rolls as cloud", _grounds_of(sound), [RollResponse.CLOUD])
 	sound.free()
@@ -225,6 +235,11 @@ func _process_gate() -> void:
 		sound._process(STEP_S)
 	t.eq("a frozen ball is silent", sound.sounding(), {})
 	ctx.player.held = false
+	ctx.flow.playing = false
+	for i in 20:
+		sound._process(STEP_S)
+	t.eq("between two stages it is silent", sound.sounding(), {})
+	ctx.flow.playing = true
 	audio.bed = "hall_roll_bed"
 	for i in 20:
 		sound._process(STEP_S)

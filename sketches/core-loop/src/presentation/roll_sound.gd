@@ -73,6 +73,7 @@ var _voices: Dictionary[Variant, AudioStreamPlayer] = {}
 var _grounds := {}
 var _room_db := 0.0
 var _air_s := 0.0
+var _ground: int = RollResponse.SAND
 var _even_s := 0.0
 var _even_mps := 0.0
 var _even_kind := -1
@@ -103,7 +104,7 @@ func step(delta: float, speed: float, touching: bool) -> void:
 	heard = move_toward(heard, share, delta / (UP_S if share > heard else DOWN_S))
 	_tire(delta, speed)
 	@warning_ignore("unsafe_method_access")
-	_room_db = move_toward(_room_db, _audio.room_offset("roll"), ROOM_DB_S * delta)
+	_room_db = move_toward(_room_db, _audio.room_offset_of("roll"), ROOM_DB_S * delta)
 	var quick := clampf(speed / FULL_MPS, 0.0, 1.0)
 	var level: float = VOICE_DB + linear_to_db(maxf(heard, 0.0001)) + SLOW_DB * (1.0 - sqrt(quick)) + REST_DB * rested \
 			+ LANDING_DB * motion.compression + _room_db
@@ -132,7 +133,10 @@ func _turn(turns: float, level: float) -> void:
 
 
 func _tend_grounds(delta: float, level: float, pitch: float) -> void:
-	var now := ground_heard()
+	# In the air nothing is known of a ground: what fades out is the last one.
+	if _air_s == 0.0:
+		_ground = ground_heard()
+	var now := _ground
 	if heard > 0.0 and not _grounds.has(now):
 		# The first ground after a silence is there at once: the voice itself fades in.
 		_grounds[now] = 1.0 if _grounds.is_empty() else 0.0

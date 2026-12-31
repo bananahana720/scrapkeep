@@ -22,7 +22,8 @@ func setup(world_ref) -> void:
 		if row.kind == "machine_eruption":
 			var site := _site(row)
 			if not site.is_empty():
-				items.append({"id": str(row.id), "kind": row.kind, "geometry": _geometry(site, Vector3(float(site.at[0]), 0.0, float(site.at[1])))})
+				items.append({"id": str(row.id), "kind": row.kind, "marked": true,
+					"geometry": _geometry(site, Vector3(float(site.at[0]), 0.0, float(site.at[1])))})
 	if world.terrain.has_method("worker_builds") and world.terrain.worker_builds():
 		_pending_plan_items = items
 		_plan_wait = 2
@@ -62,7 +63,10 @@ func _prepare(row: Dictionary) -> void:
 	var record := {"site": site, "at": at, "overlay": null, "geometry": _geometry(site, at)}
 	_overlay_map = EventGround.prepare_overlay(world, self, row, record, Callable(), EventGround.planned_overlay(world, _plan, str(row.id)))
 	# Nothing else on the ground says where the machine will break through.
-	record["mark"] = EventGround.footprint_mark(world, record.geometry, "Stir")
+	var surfaces := EventGround.planned_mark(world, _plan, str(row.id))
+	if surfaces.is_empty():
+		surfaces = EventGround.mark_arrays(world, record.geometry)
+	record["mark"] = EventGround.footprint_mark(record.geometry, "Stir", surfaces)
 	add_child(record["mark"])
 	_prepared[row.id] = record
 

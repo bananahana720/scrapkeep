@@ -94,7 +94,9 @@ func _vessel(row: Dictionary) -> Dictionary:
 	var surface: EventGround.Surface = EventGround.planned_overlay(world, _plan, row.id).get("surface")
 	if surface == null:
 		surface = EventGround.overlay_surface(world, row.kind, _footprint(row))
-	var mark := EventGround.footprint_mark(world, _footprint(row), "Vessel", surface.mesh)
+	var geometry := _footprint(row)
+	var line := EventGround.project_surface(world, geometry, EventGround.edge_shapes(geometry.half))
+	var mark := EventGround.footprint_mark(geometry, "Vessel", [surface, line])
 	mark.set_meta("row_id", row.id)
 	add_child(mark)
 	return {"mark": mark, "floor_vertices": surface.vertices}
