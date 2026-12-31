@@ -56,18 +56,43 @@ var _legs := {}
 var _band: Array[Dictionary] = []
 var _materials := {}
 
+# Every trough shares these: read them, never change them.
+static var _models := {}
 
-func _init() -> void:
+
+static func reset_for_tests() -> void:
+	_models.clear()
+
+
+# Cuts every model into its beams, once a game: it takes some 50 ms, so it is done while the game loads and not when a
+# park is entered or tried again.
+static func read_models() -> void:
+	if not _models.is_empty():
+		return
+	var cradle: Array[Dictionary] = []
+	var outrigger: Array[Dictionary] = []
 	for surface in _surfaces(CRADLE):
 		var parts := _parted(surface)
-		_cradle.append(parts[0])
-		_outrigger.append(parts[1])
+		cradle.append(parts[0])
+		outrigger.append(parts[1])
 		for i in parts[0].points.size():
 			parts[0].points[i] = _outside(parts[0].points[i])
-	_band = _surfaces(BAND)
-	feet = load("res://src/presentation/trough_feet.gd").new()
+	var legs := {}
 	for tall: float in LEGS:
-		_legs[tall] = _surfaces(LEGS[tall])
+		legs[tall] = _surfaces(LEGS[tall])
+	_models = {"cradle": cradle, "outrigger": outrigger, "band": _surfaces(BAND), "legs": legs,
+		"feet": load("res://src/presentation/trough_feet.gd")}
+
+
+func _init() -> void:
+	read_models()
+	var models := _models
+	_cradle = models["cradle"]
+	_outrigger = models["outrigger"]
+	_band = models["band"]
+	_legs = models["legs"]
+	@warning_ignore("unsafe_cast")
+	feet = (models["feet"] as GDScript).new()
 
 
 # `bents`: {"frame": where the trough's floor line crosses it, X to the right, "tall": metres down to the lower foot,

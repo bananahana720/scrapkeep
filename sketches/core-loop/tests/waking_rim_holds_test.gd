@@ -92,8 +92,10 @@ func _act() -> String:
 	return "roll"
 
 
+# With the plant only the shape of the rim has to hold: what leads a ball back past the lip is off, and hid the upright rim.
 func _prepare() -> void:
-	pass
+	if T.plant_active("--plant-upright-rim"):
+		boss.rim.above = INF
 
 
 # More rolls at each clock rate, as (speed, slant).

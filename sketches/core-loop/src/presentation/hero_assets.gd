@@ -2873,6 +2873,19 @@ static func chunk_name(index: int) -> String:
 	return "chunk_large_%d" % (index % 3)
 
 
+# Views that only ask the driver for a paint, for a few pictures. Their paints go after them: the renderer still looks
+# at a paint while its view goes.
+class LensPaint extends Node3D:
+	const PICTURES := 3
+	var kept: Array[StandardMaterial3D] = []
+	var _left := PICTURES
+
+	func _process(_delta: float) -> void:
+		_left -= 1
+		if _left <= 0:
+			queue_free()
+
+
 class ChunkBatch extends InstanceBuffer:
 	var loose_mesh: Mesh
 
@@ -3335,6 +3348,7 @@ func _dress_warden_body(warden) -> void:
 		burst_paint(wreck, rec.zinc)
 		PaintKeep.hold(wreck)
 		PaintKeep.hold(_lens_faded(wreck))
+		_ask_lens_paint(body, rec.materials.ancient_enamel, wreck)
 		if rec.zinc:
 			rec.wreck = WardenWreck.new(body, rec.skeleton)
 			rec.pieces = _loose_arcs(rec.skeleton, rec.materials.ancient_enamel)
@@ -4796,6 +4810,38 @@ func _clear_lens(rec: Dictionary) -> void:
 	# What still dims him must reach the paint he now wears.
 	for slot in rec.materials:
 		rec.materials[slot] = faded.get(rec.materials[slot], rec.materials[slot])
+
+
+# The driver makes what he wears then as he is built. Asked as the lens reaches him, one picture waited for all of it.
+# Each view stands unseen for a moment, on his own bones: a mesh that bends is another job for the driver.
+func _ask_lens_paint(body: Node3D, enamel: StandardMaterial3D, burnt: StandardMaterial3D) -> void:
+	var asked := {}
+	# Not among his own parts, which others count and paint.
+	var paints := LensPaint.new()
+	add_child(paints)
+	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		var mesh := part.mesh as ArrayMesh
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var worn := part.get_active_material(i) as StandardMaterial3D
+			for look: StandardMaterial3D in [worn, burnt] if worn == enamel else [worn]:
+				var kind := [look, mesh.surface_get_format(i), part.skin != null]
+				if look == null or asked.has(kind):
+					continue
+				asked[kind] = true
+				var view := MeshInstance3D.new()
+				view.name = "LensPaint"
+				view.visible = false
+				view.mesh = mesh
+				view.skin = part.skin
+				var faded := _lens_faded(look)
+				view.set_surface_override_material(i, faded)
+				PaintKeep.hold(faded)
+				paints.kept.append(faded)
+				paints.add_child(view, true)
+				if part.skin != null:
+					view.skeleton = view.get_path_to(part.get_node(part.skeleton))
 
 
 # Where he is clear his shadow is, too. It would lie over the ball's own.

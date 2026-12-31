@@ -1,4 +1,5 @@
 # smoke: solo timeout=360s (about 70 ball lanes on the real dam at wall pace, about 220 s alone)
+# guards: src/world/park/park_dam.json hall_apron (the floor inside the wall must not stand out of its foot)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")

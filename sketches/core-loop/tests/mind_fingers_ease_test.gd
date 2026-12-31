@@ -22,6 +22,8 @@ class Ball extends "res://tests/perch_relay_test.gd".Roller:
 
 # Planted fault: the fingers are not eased, so each clip shows its own at once.
 class Jumping extends "res://src/presentation/hero_assets.gd":
+	func dress(hand: Node3D) -> void:
+		_dress_warden(hand)
 	func _ease_fingers(rec: Dictionary, clip: String, moving: Dictionary) -> void:
 		if T.plant_active("--plant-jumps"):
 			rec.eased = {}
@@ -53,7 +55,7 @@ func _run() -> void:
 	var mind: Mind = hand.mount_driver
 	var hero := Jumping.new()
 	root.add_child(hero)
-	hero._dress_warden(hand)
+	hero.dress(hand)
 	var bodies := hand.find_children("HeroWarden", "Node3D", false, false)
 	if not t.check("the hand wears its true body", bodies.size() == 1):
 		quit(t.verdict())
