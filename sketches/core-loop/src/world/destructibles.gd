@@ -8,9 +8,9 @@ const WorkStrokes := preload("res://src/world/work_strokes.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
 const Consumables := preload("res://src/build/consumables.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const BREAK_DUST_SHADER := preload("res://assets/shaders/break_dust.gdshader")
 
@@ -41,6 +41,12 @@ const CAMP_DAMAGE_GAP_S := 0.05
 const BOLT_CAMP_MULT := 2.0
 const CAMP_DEBRIS_CAP := 24
 const CAMP_DEBRIS_LIFE := 2.4
+# What a blast throws, plates about PLATE_M from middle to edge: the lid straight up, tumbling end over end, the torn strip low and to the side.
+const PLATE_M := 0.75
+const BLOWN := {
+	"Lid": {"lift": 17.0, "fwd": 0.1, "side": 1.6, "spin": Vector3(9.0, 1.2, 3.0), "half_h": 0.1, "flat": true, "life": 4.0},
+	"Strip": {"lift": 7.0, "fwd": 0.3, "side": -6.0, "spin": Vector3(-6.0, 3.0, 5.0), "half_h": 0.12, "flat": true, "rest": PI * 0.5, "life": 3.4},
+}
 const CAMP_DUST_POOL := 14
 const CAMP_DUST_LIFE := 1.35
 const CAMP_DOOR_MAX_RAD := 1.55
@@ -71,9 +77,16 @@ const SHARD_LIFE := Vector2(0.7, 1.2)
 const SHARD_CARRY := 0.5
 const SHARD_LIFT := 3.0
 const PUFF_LIFE := 0.6
+# A fuel drum: two of them bring down a common machine, one does not.
+const DRUM_DAMAGE := 40.0
+const DRUM_TOSS := 12.0
 
 # The source of a break by an automatic shot. Its shrapnel is nobody's hand.
 const BY_ITSELF := "item_proc"
+# Blasts of a gun, a charge or a device. Everything else that breaks a piece is the ball's work, the park's or a machine's.
+const GUN_BLASTS := ["weapon", "rapid_laser", "forked_lead", "arc_caster", "pylon_turret", "sticky_charge", "claw_sweep", "ledger_reader",
+	"cannon_lane", "cannon_rail", "cannon_mortar", "sticky", "slag_mortar", "scrap_rocket", "silo_battery", "gyro_foundry", "det_cord", "cap_charge",
+	"quake_knock", "second_bell"]
 const SHRAPNEL_M := 2.5
 const SHRAPNEL_MAX := 3
 const SHRAPNEL_COS := 0.7071
@@ -129,6 +142,7 @@ var _consumables_paid := 0
 var _shrapnel_hits := 0
 var _chain_breaks := 0
 var _clock := 0.0
+var _fuses: Array[Dictionary] = []
 var _prev := Vector3.ZERO
 var _have_prev := false
 var _floor_gave := false
@@ -147,6 +161,8 @@ var _combat: Object = null
 var _cue: Callable = Callable()
 var _sfx: Callable = Callable()
 var _weight: Callable = Callable()
+# While a gun breaks something, and whatever that sets off.
+var _by_gun := false
 var _spray: Callable = Callable()
 var _events: Object = null
 var _enemies: Callable = Callable()
@@ -165,6 +181,8 @@ var _puff_mesh: Mesh = null
 var _shards: Array = []
 var _puffs: Array = []
 var _camp_debris: Array = []
+# The ground's height at (x, z), where whoever builds the pieces knows it.
+var _height := Callable()
 var _dust_clouds: Array = []
 var _active_dust: Array[Shard] = []
 var _active_shards: Array[Shard] = []
@@ -237,6 +255,9 @@ class Piece extends RefCounted:
 	var spark_scale := 1.0
 	# Pieces that go up with this one.
 	var sets_off: Array = []
+	var fuse_s := 0.0
+	var blast_m := 0.0
+	var shot_breaks := false
 	var lamp_lit := true
 
 
@@ -252,6 +273,9 @@ class CampDebris extends RefCounted:
 	var base_scale := Vector3.ONE
 	var roll := false
 	var half_h := 0.45
+	# A plate comes to rest on a face, not on its edge.
+	var flat := false
+	var rest := 0.0
 	var settled := false
 
 
@@ -400,6 +424,7 @@ func prepare_reap() -> void:
 		dust_holder.queue_free()
 	_camp_fx_ready = false
 	_break_gaps.clear()
+	_fuses.clear()
 	_last_ball_pos = Vector3.INF
 	_ctx = null
 	_tuning = null
@@ -464,6 +489,7 @@ func teardown() -> void:
 	_camp_fx_ready = false
 	_spray_calls = 0
 	_break_gaps.clear()
+	_fuses.clear()
 	_last_ball_pos = Vector3.INF
 	_queue.clear()
 	_shard_meshes.clear()
@@ -600,12 +626,15 @@ func on_damage(at: Vector3, radius: float, amount: float, source := "damage", di
 	var push := flat_dir.normalized() if flat_dir.length_squared() > 0.0001 else Vector3.FORWARD
 	var cruise := _live_cruise()
 	for p in _near(at, at, maxf(radius, 0.5)):
-		if not p.intact or p.max_hp <= 0.0:
+		if not p.intact or p.max_hp <= 0.0 and not (p.shot_breaks and source != BY_ITSELF):
 			continue
 		var near := _closest(p, at)
 		if at.distance_to(near) > maxf(radius, 0.5):
 			continue
+		var outer := _by_gun
+		_by_gun = true
 		var res := hit_piece(p.id, "damage", amount * BOLT_CAMP_MULT, near, push, cruise, false, source)
+		_by_gun = outer
 		if bool(res["hit"]):
 			return p.id
 	return ""
@@ -918,6 +947,7 @@ func flying_material() -> StandardMaterial3D:
 
 func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 1.0 / 60.0) -> void:
 	_clock += dt
+	_burn_fuses()
 	_last_heft = heft_class
 	_last_ball_pos = ball_pos
 	var from := ball_pos
@@ -1092,6 +1122,13 @@ func on_taut_swing(ball_pos: Vector3, velocity: Vector3, heft_class: int, tier_b
 
 
 func on_blast(at: Vector3, radius: float, source: String, tier_bonus: int = 1, heft_class: int = -1) -> void:
+	var outer := _by_gun
+	_by_gun = source in GUN_BLASTS
+	_blast(at, radius, source, tier_bonus, heft_class)
+	_by_gun = outer
+
+
+func _blast(at: Vector3, radius: float, source: String, tier_bonus: int, heft_class: int) -> void:
 	var heft := heft_class if heft_class >= 0 else _last_heft
 	var effective := TIER_MAX if source == Consumables.CAP_CHARGE else heft + clampi(tier_bonus, 0, 1)
 	var cruise := _live_cruise()
@@ -1139,6 +1176,14 @@ func on_hurled_enemy(from: Vector3, to: Vector3, heft_class: int, radius: float 
 
 
 func on_rail_breach(from: Vector3, to: Vector3, half_width: float, max_tier: int = 3, source: String = "cannon_air_rail") -> Array[String]:
+	var outer := _by_gun
+	_by_gun = true
+	var broken := _breach(from, to, half_width, max_tier, source)
+	_by_gun = outer
+	return broken
+
+
+func _breach(from: Vector3, to: Vector3, half_width: float, max_tier: int, source: String) -> Array[String]:
 	var broken: Array[String] = []
 	if _pieces.is_empty():
 		return broken
@@ -1274,20 +1319,52 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 			else:
 				_sfx.call(mat_sfx, at)
 		if _weight.is_valid():
-			_weight.call(p.tier, at)
+			if _weight.get_argument_count() >= 3:
+				_weight.call(p.tier, at, _by_gun)
+			else:
+				_weight.call(p.tier, at)
 	_shrapnel(p, at, dir, speed, radial, high_energy, source)
 	_pay(p)
 	if p.on_break.is_valid():
 		p.on_break.call(p.id, p.centre)
 	if p.family == "charge_jar" and not radial and chain_depth == 0 and source in ["", "smash", "ram"]:
 		jar_smashed.emit(p.centre)
-	for id in p.sets_off:
-		hit_piece(id, "blast", INF, p.centre, (_pieces[id] as Piece).centre - p.centre if _pieces.has(id) else Vector3.UP, speed, false, "blast")
+	if p.blast_m > 0.0:
+		_blow_up(p)
+	if p.fuse_s > 0.0:
+		_fuses.append({"at": _clock + p.fuse_s, "from": p, "speed": speed})
+	else:
+		_set_off(p, speed)
 	piece_shattered.emit(p.bounds)
 	if is_instance_valid(_events) and _events.has_signal("world_fact"):
 		_events.emit_signal("world_fact", "piece_shattered", at)
 	if high_energy and chain_depth < CHAIN_MAX_DEPTH:
 		_propagate_chain(p, at, dir, speed, radial, resolved_heft, chain_depth + 1)
+
+
+# A fuel drum hurts the machines beside it, never the ball: a shot at the right moment takes a crowd that rolls past a line of them.
+func _blow_up(p: Piece) -> void:
+	var at := p.centre
+	if is_instance_valid(_events) and _events.has_signal("world_fact"):
+		var fact: Signal = _events.get(&"world_fact")
+		fact.emit("fuel_drum_blew", at)
+	if not is_inside_tree():
+		return
+	var _struck := HazardHits.strike(get_tree(), func(feet: Vector3) -> bool: return feet.distance_to(at) < p.blast_m, "fuel_drum", DRUM_DAMAGE,
+		DRUM_TOSS, {}, func(feet: Vector3) -> Vector3: return Vector3(feet.x - at.x, 2.0, feet.z - at.z))
+
+
+func _set_off(p: Piece, speed: float) -> void:
+	for id: String in p.sets_off:
+		var _hit := hit_piece(id, "blast", INF, p.centre, (_pieces[id] as Piece).centre - p.centre if _pieces.has(id) else Vector3.UP, speed, false, "blast")
+
+
+# A row with `fuse_s` sets off its neighbours that much later, so a line of them goes off one after another.
+func _burn_fuses() -> void:
+	for fuse: Dictionary in _fuses.duplicate():
+		if _clock >= float(fuse["at"]):
+			_fuses.erase(fuse)
+			_set_off(fuse["from"], fuse["speed"])
 
 
 func _disarm(p: Piece) -> void:
@@ -1606,11 +1683,16 @@ func _register(row: Dictionary) -> Piece:
 	p.fly_parts = (fly as Array).duplicate(true) if fly is Array else []
 	if row.has("parts") and p.visual != null:
 		p.fly_parts = _hang_parts(p.visual, row["parts"], _model_foot(row["model"]), row.get("stays", []))
+	p.blast_m = float(row.get("blast_m", 0.0))
+	if p.blast_m > 0.0:
+		for part: Dictionary in p.fly_parts:
+			part.merge(BLOWN.get(part["node"], {}), true)
 	for spec: Variant in p.fly_parts:
 		var part: Node = p.visual.find_child(String(spec.get("node", "")), true, false) if spec is Dictionary and is_instance_valid(p.visual) else null
 		if part is Node3D:
 			LoosePaint.prepare(part, self)
 	p.sets_off = row.get("sets_off", [])
+	p.fuse_s = float(row.get("fuse_s", 0.0))
 	p.door_axis = String(row.get("door_axis", "y"))
 	p.spin_axis = (row.get("spin_axis", Vector3.UP) as Vector3).normalized()
 	p.dust_kind = String(row.get("dust_kind", ""))
@@ -1630,6 +1712,8 @@ func _register(row: Dictionary) -> Piece:
 				_animate(p)
 	p.order = _order.size()
 	p.drop_mps = float(row.get("drop_mps", 0.0))
+	p.shot_breaks = bool(row.get("shot_breaks", false)) and p.tier == TIER_MIN and p.max_hp <= 0.0 and p.only_by == "" and p.break_by == "" \
+			and p.drop_mps <= 0.0
 	var box := AABB()
 	var first := true
 	for sx in [-1.0, 1.0]:
@@ -1967,7 +2051,9 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		var part := entry["part"] as Node3D
 		var spec := entry["spec"] as Dictionary
 		var rank_frac := float(rank) / float(total) if picked.size() > 1 else 0.0
-		var near_boost := lerpf(1.28, 0.62, rank_frac)
+		# What a blast throws goes as far wherever the hit came from.
+		var graded := p.blast_m <= 0.0
+		var near_boost := lerpf(1.28, 0.62, rank_frac) if graded else 1.0
 		while _camp_debris.size() >= CAMP_DEBRIS_CAP:
 			_retire_debris(_camp_debris.pop_front())
 		var xf := part.global_transform
@@ -1985,11 +2071,13 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		cd.pos = xf.origin
 		cd.base_scale = part.scale
 		cd.ground = ground_y
-		cd.half_h = 0.48
+		cd.half_h = float(spec.get("half_h", 0.48))
+		cd.flat = bool(spec.get("flat", false))
+		cd.rest = float(spec.get("rest", 0.0))
 		cd.roll = bool(spec.get("roll", false))
-		cd.life = CAMP_DEBRIS_LIFE * (0.7 if calm else 1.0)
+		cd.life = float(spec.get("life", CAMP_DEBRIS_LIFE)) * (0.7 if calm else 1.0)
 		var f_mult := float(spec.get("fwd", 0.85)) * near_boost
-		var lift := float(spec.get("lift", 4.2)) * lerpf(1.18, 0.72, rank_frac) * (0.3 if calm else 1.0)
+		var lift := float(spec.get("lift", 4.2)) * (lerpf(1.18, 0.72, rank_frac) if graded else 1.0) * (0.3 if calm else 1.0)
 		var side := float(spec.get("side", 0.0)) * (0.3 if calm else 1.0)
 		# Throw outward from impact point blended strongly along the ball's path.
 		var from_hit := xf.origin - at
@@ -2098,14 +2186,23 @@ func _run_fx(delta: float) -> void:
 			continue
 		cd.vel.y -= PropKicks.GRAVITY * delta
 		cd.pos += cd.vel * delta
-		if cd.pos.y <= cd.ground + cd.half_h and cd.vel.y < 0.0:
-			cd.pos.y = cd.ground + cd.half_h
+		# A plate on its edge stands as high as it is wide, and sinks as it falls over.
+		var lies := absf(cos(cd.node.rotation.x - cd.rest) * cos(cd.node.rotation.z)) if cd.flat else 1.0
+		var under := cd.half_h + PLATE_M * sqrt(maxf(0.0, 1.0 - lies * lies))
+		if cd.flat and _height.is_valid():
+			cd.ground = _height.call(cd.pos.x, cd.pos.z)
+		if cd.pos.y <= cd.ground + under and cd.vel.y < 0.0:
+			cd.pos.y = cd.ground + under
 			var skid := 0.82 if cd.roll else 0.52
 			var bounce := 0.34 if cd.roll else 0.24
 			cd.vel = Vector3(cd.vel.x * skid, -cd.vel.y * bounce, cd.vel.z * skid)
 			if absf(cd.vel.y) < 1.2:
 				cd.vel.y = 0.0
 			cd.spin *= skid
+			if cd.flat:
+				var settle := 1.0 - pow(0.7, delta * 60.0)
+				cd.node.rotation.x = lerp_angle(cd.node.rotation.x, cd.rest + roundf((cd.node.rotation.x - cd.rest) / PI) * PI, settle)
+				cd.node.rotation.z = lerp_angle(cd.node.rotation.z, roundf(cd.node.rotation.z / PI) * PI, settle)
 		cd.node.position = cd.pos
 		cd.node.rotation += cd.spin * delta
 		var fade_from := cd.life * 0.65
@@ -2153,6 +2250,7 @@ func last_shattered_id() -> String:
 
 func _bind(ctx: Variant) -> void:
 	_no_visuals = bool(_ctx_get(ctx, "no_visuals", false))
+	_height = _ctx_get(ctx, "height", Callable())
 	scrap_cap = int(_ctx_get(ctx, "scrap_cap", SCRAP_CAP))
 	cog_cap = int(_ctx_get(ctx, "cog_cap", COG_CAP))
 	var raw_ctx: Variant = (ctx as Dictionary).get("ctx", ctx) if ctx is Dictionary else ctx

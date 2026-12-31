@@ -12,6 +12,9 @@ const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const ClearViewProps := preload("res://src/movement/clear_view_props.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
+## It stands whole.
+signal built
+
 # What lies over the shaft is in this group for as long as it does.
 const COVERS := "shaft_cover"
 const HALF_WIDTH := 8.0
@@ -42,6 +45,9 @@ const DECK_RADIUS := 13.0
 const DECK_RINGS := 8
 const DECK_SIDES := 40
 const HATCH := 3.4
+# Lower than this no ball gets under the cage's plate, and the plate closes the shaft.
+const PLATE_LIES_M := 2.2
+const PLATE_R := HATCH - 0.2
 const LEAVES := 8
 const TOUCH := 1.25
 # The lens stands this far over the iron, comes no nearer the ball than this to get out of it, and goes back this fast.
@@ -92,6 +98,8 @@ const SPLICE_RUN := 6.0
 const LOAD := [[Vector3(0.0, 0.0, 0.0), 0.75], [Vector3(1.8, 0.7, 0.2), 0.55], [Vector3(-1.7, -0.3, 0.6), 0.65],
 	[Vector3(0.4, 1.9, -0.9), 0.45], [Vector3(-0.8, 1.2, 1.5), 0.35], [Vector3(0.9, -1.0, 1.6), 0.5],
 	[Vector3(0.2, -0.4, -2.0), 0.6], [Vector3(-1.4, 2.3, -0.5), 0.25], [Vector3(1.5, -1.6, -1.1), 0.3]]
+const HEAP := [[Vector3(0.0, 1.7, 0.0), 0.9], [Vector3(0.8, 1.7, 0.5), 0.6], [Vector3(-0.7, 1.75, 0.6), 0.6],
+	[Vector3(0.1, 1.7, -0.9), 0.65], [Vector3(-0.8, 1.7, -0.4), 0.5], [Vector3(0.2, 2.4, 0.1), 0.45]]
 const PLANKS := 15
 # The road of sleepers up a ramp, and how little they and the ore stand over what the ball rolls on.
 const ROAD := 7.2
@@ -123,6 +131,7 @@ var skips: Array[AnimatableBody3D] = []
 var bearings: Array[Vector3] = []
 var deck: StaticBody3D
 var cage: Node3D
+var plate: MeshInstance3D
 var props: Array[MeshInstance3D] = []
 var _worn: Array[Array] = []
 var ground: Ground
@@ -136,6 +145,10 @@ var _chute := CHUTE
 
 var _hoist: Hoist
 var _look := Look.new()
+# Built once with the hoist, so a bucket that comes down or breaks costs no frame.
+var _bucket := Look.bucket()
+var _bucket_plates := Look.bucket_plates()
+var _bucket_stave := Look.bucket_stave()
 var _open_paints := {}  # A ramp or a skip between the lens and the ball opens round the ball.
 var _clear: Array[float] = []
 var _armed: Array[bool] = []
@@ -235,6 +248,11 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 	pose()
 	add_to_group(COVERS)
 	add_to_group(ChaseCamera.FILLED_RAMP)
+	built.emit()
+
+
+func plate_lies() -> bool:
+	return _hoist.height < PLATE_LIES_M
 
 
 # The narrowest bowl of the layout round the headframe is the machine's own: a wider one is the mine itself.
@@ -520,7 +538,12 @@ func _build_cage() -> void:
 	cage = Node3D.new()
 	cage.name = "Cage"
 	add_child(cage)
-	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.cage_red()), Vector3.DOWN * 0.2))
+	# It hangs between the lens and a ball under it, and thins there as one piece (presentation/pit_plate_glass.gd).
+	var disc := ArrayMesh.new()
+	disc.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Look.drum(PLATE_R, 0.4).get_mesh_arrays())
+	plate = Look.view(disc, _look.cage_red(), Vector3.DOWN * 0.2)
+	plate.name = "Plate"
+	cage.add_child(plate)
 	cage.add_child(Look.view(Look.cage_frame(HATCH - 0.3, Hoist.LEVEL), Look.at_lens(_look.dark_iron())))
 	cage.add_child(Look.view(Look.cage_roof(HATCH + 0.4), Look.at_lens(_look.cage_yellow()), Vector3.UP * Hoist.LEVEL))
 	# The long props span the resting camera arm as they swing past the ball.
@@ -853,10 +876,19 @@ func make_rock(radius: float) -> Node3D:
 
 
 # A falling load of ore: separate broken pieces with sky between them, never one smooth lump.
-func make_load() -> Node3D:
+# One that hangs is heaped in a sinker's bucket with cream plates on it, under its rope.
+func make_load(hung := false) -> Node3D:
 	var pile := Node3D.new()
 	add_child(pile)
-	for piece: Array in LOAD:
+	if hung:
+		var bucket := Look.view(_bucket, _look.skip_iron())
+		bucket.name = "Bucket"
+		bucket.add_child(Look.view(_bucket_plates, null))
+		pile.add_child(bucket)
+		var rope := Look.view(Look.hang_rope_mesh(), _look.rope(), Vector3.UP * (Look.BAIL_UP + Look.HANG_ROPE * 0.5))
+		rope.name = "Rope"
+		pile.add_child(rope)
+	for piece: Array in HEAP if hung else LOAD:
 		var rock := make_rock(piece[1])
 		rock.reparent(pile, false)
 		rock.position = piece[0]
@@ -867,11 +899,31 @@ func shatter_rock(rock: Node3D) -> void:
 	if not is_instance_valid(rock):
 		return
 	rock.visible = false
+	var bucket := rock.get_node_or_null("Bucket") as Node3D
+	if bucket != null:
+		_break_bucket(bucket)
 	for k in 6:
 		var bit := make_rock(0.7)
 		bit.global_position = rock.global_position
 		var away := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 6.0)
 		_let_fly(bit, away * 7.0 + Vector3.UP * 8.0, away * 3.0)
+
+
+# The iron tears into bent plates, and none of them flies at the lens.
+func _break_bucket(bucket: Node3D) -> void:
+	var middle := bucket.global_position
+	var iron := _look.skip_iron()
+	for k in Look.STAVES:
+		var turn := TAU * k / Look.STAVES
+		var stave := Look.view(_bucket_stave, iron)
+		add_child(stave)
+		stave.global_transform = Transform3D(Basis(Vector3.UP, turn), middle)
+		var out := Vector3(cos(turn), 0.0, -sin(turn))
+		if is_instance_valid(_camera):
+			var lens: Node3D = _camera
+			var to_lens := (lens.global_position - middle).slide(Vector3.UP).normalized()
+			out -= to_lens * maxf(0.0, out.dot(to_lens)) * 1.5
+		_let_fly(stave, out * 7.0 + Vector3.UP * (3.0 + k % 3), Vector3(k % 2, 1.0, 1.0 - k % 3) * 4.0)
 
 
 func _let_fly(node: Node3D, velocity: Vector3, spin: Vector3) -> void:

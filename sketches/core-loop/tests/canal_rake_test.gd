@@ -28,9 +28,15 @@ class FakeEvents:
 	signal world_fact(kind: String, at: Vector3)
 
 
+class FakePlayer:
+	func ball_position() -> Vector3:
+		return Vector3(0, 1, -300)
+
+
 class FakeCtx:
 	var terrain := FakeGround.new()
 	var events := FakeEvents.new()
+	var player := FakePlayer.new()
 	var destructibles
 	var build = null
 

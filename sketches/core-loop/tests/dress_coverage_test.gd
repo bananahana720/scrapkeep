@@ -12,6 +12,7 @@ const Game := preload("res://src/game.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const PackRat := preload("res://src/combat/pack_rat.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
+const Burrower := preload("res://src/combat/burrower.gd")
 const OwlSling := preload("res://src/combat/owl_sling.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -264,6 +265,9 @@ func _enemies() -> void:
 		var enemy = game.ctx.spawner.spawn_enemy(kind, Vector3(100, 20, 100))
 		enemy.set_physics_process(false)
 		await process_frame
+		# It comes under the ground, where only its marker shows.
+		if enemy is Burrower and enemy.machine != null:
+			enemy.machine.skin.visible = true
 		_row("enemy", kind, _body(enemy, _warden_paths(enemy) if enemy is Warden else []))
 		enemy.free()
 
@@ -328,12 +332,18 @@ func _bosses() -> void:
 		module.enter_arena(Vector3.ZERO)
 		module.set_physics_process(false)
 		await process_frame
+		# The Warden's look has arrived by now. A boss that wears a model of its own takes it off in its next step.
+		@warning_ignore("unsafe_cast")
+		var stepped := module as Node
+		if stepped.has_method("_physics_process"):
+			stepped.call("_physics_process", 1.0 / Engine.physics_ticks_per_second)
 		if "ship" in module:
 			_row("boss", id, _body(module.ship))
 		elif "warden" in module and module.warden is Warden and _paths(module).is_empty():
 			_row("boss", id, _result(false, "reuses Warden body via %s" % row.script))
 		else:
-			_row("boss", id, _body(module.warden if "warden" in module else module, _paths(module)))
+			var own: bool = not "warden" in module or _meshes(module.warden).all(func(mesh: MeshInstance3D) -> bool: return not _visible(mesh))
+			_row("boss", id, _body(module if own else module.warden, _paths(module)))
 		# Brindle's phase body and returned scrap are separate visible subjects.
 		# Discover these seams from the module, not from a hardcoded boss roster.
 		if module.has_method("_spawn_pickup") and module.has_method("pickups_left"):

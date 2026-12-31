@@ -7,6 +7,8 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
 const Stage := preload("res://src/boss/waking_stage.gd")
+const Waking := preload("res://src/boss/waking.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -14,6 +16,7 @@ const T := preload("res://tests/support/t.gd")
 # leaves the last bolt to six sides, and rolls along the bank from six places. The machine moves aside to
 # free ground, clear of the bank all round, and does not move from there. The bolts hop when some of them
 # are in the picture, or a second later. The view is never turned.
+# PLANT --plant-behind -> [the machine is seen picking up its bolt in every ride that can show it]
 # --plant-old-place puts it where it used to stand: beyond the ball along the view, wall or no wall.
 #
 # Evidence limit: points on the screen, headless. Whether something stands before them is for the film.
@@ -24,6 +27,9 @@ var t := T.new("waking_ending_test")
 var game
 var boss
 var waited_out := {"pick": 0, "knock": 0}
+# The rides from which some free place on the deck stays in the picture while it picks the bolt up, and those of them that did not show it.
+var could_be: Array[String] = []
+var missed: Array[String] = []
 var seen_at := {"pick": 0, "knock": 0}
 
 
@@ -41,8 +47,10 @@ func _run() -> void:
 	for side in 6:
 		await _roll_on(side, 26.0 if side % 2 == 0 else 14.0, false)
 		await _roll_on(side, 24.0 if side % 2 == 1 else 12.0, true)
-	# The ball rolls away over the whole hall and nobody turns the view after the machine.
-	t.check("the machine is seen picking up its bolt in a third of the rides", seen_at.pick >= 4, "%d of 12" % seen_at.pick)
+	# The ball rolls away over the whole hall and nobody turns the view after the machine. A ball that ends at the bank and
+	# looks out over it leaves no place on the deck that is in its picture.
+	t.check("the machine is seen picking up its bolt in every ride that can show it", could_be.size() >= 3 and missed.is_empty(),
+		"%d of 12 can, missed in %s" % [could_be.size(), missed])
 	t.check("the hop of the bolts is seen, or comes after a second", seen_at.knock >= 8 and seen_at.knock + waited_out.knock == 12, "seen %d, waited out %d" % [seen_at.knock, waited_out.knock])
 	t.check("every check was reached", t.checks == 55, "%d of 55" % t.checks)
 	game.free()
@@ -114,6 +122,8 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 	var yaw: float = game.ctx.camera.yaw
 	var name := "side %d, %.0f m/s%s" % [side, speed, ", along the bank" if along_bank else ""]
 	var passed := {}
+	var looks: Array[Dictionary] = []
+	var player: PlayerBall = game.player
 	var clock := 0.0
 	var stood := Vector3.INF
 	var strayed := 0.0
@@ -126,12 +136,16 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 		var before: float = boss.seating()
 		if T.plant_active("--plant-old-place"):
 			boss.stage_at = (game.player.shown_position() - boss.arena_center()) * Vector3(1, 0, 1) + way * 20.0
+		if T.plant_active("--plant-behind"):
+			boss.stage_at = -way * Stage.FREE
 		await physics_frame
 		clock += 1.0 / Engine.physics_ticks_per_second
 		turned = maxf(turned, absf(angle_difference(yaw, game.ctx.camera.yaw)))
 		var now: float = boss.seating()
 		if now == before and before < Finale.KNOCK:
 			held += 1.0 / Engine.physics_ticks_per_second
+		if now >= Finale.SPRING and now < Finale.PLACE and Engine.get_physics_frames() % 10 == 0:
+			looks.append({"eye": eye.global_transform, "ball": player.shown_position()})
 		if now >= Finale.SPRING and now < Finale.PLACE and not passed.has("pick") and _shown(eye, "pick"):
 			passed["pick"] = true
 			seen_at.pick += 1
@@ -150,11 +164,37 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 					var out := place + Vector3.BACK.rotated(Vector3.UP, TAU * i / 24.0) * (Stage.BODY + Stage.CLEAR)
 					rock = maxf(rock, boss.ground_height_at(out) - boss.ground_height_at(boss.arena_center()))
 			strayed = maxf(strayed, Vector2(place.x - stood.x, place.z - stood.z).length())
+	if _can_show(eye, looks, stood.y):
+		could_be.append(name)
+		if not passed.has("pick"):
+			missed.append(name)
 	t.check("it stands clear of the bank: %s" % name, rock < LEVEL and stood.is_finite(), "the ground round it rises %.2f m" % rock)
 	t.check("the blow finds it where it stood, and it does not stir: %s" % name, stirred < 0.05, "%.2f m" % stirred)
 	t.check("once aside it stands still: %s" % name, strayed < 0.05, "%.2f m" % strayed)
 	t.check("the view is left alone: %s" % name, turned < 0.02, "%.3f rad" % turned)
 	print("RIDE %s: pick %s, knock %s after %.1f s, whole %.1f s, place %.0f m out" % [name, passed.get("pick"), passed.get("knock"), held, clock, Vector2(stood.x - boss.arena_center().x, stood.z - boss.arena_center().z).length()])
+
+
+# Is there a place on the free deck that the ball stays clear of and that is in the picture half of the time, as the ride went?
+func _can_show(eye: Camera3D, looks: Array[Dictionary], height: float) -> bool:
+	var half := Stage.half_of(eye)
+	var waking: Waking = boss
+	var middle := waking.arena_center()
+	for ring in 12:
+		for k in 36:
+			var at := middle + Vector3.BACK.rotated(Vector3.UP, TAU * k / 36.0) * Stage.FREE * ring / 11.0
+			at.y = height
+			var shown := 0
+			for look in looks:
+				var ball: Vector3 = look.ball
+				if ((ball - at) * Vector3(1, 0, 1)).length() < Stage.NEAREST:
+					shown = 0
+					break
+				var there := Stage.seen_at(look.eye, half, at)
+				shown += int(there.is_finite() and absf(there.x) < 1.0 and absf(there.y) < 1.0)
+			if shown * 2 >= looks.size() and shown > 0:
+				return true
+	return false
 
 
 # Asked of the camera itself, not of the rule the scene goes by.

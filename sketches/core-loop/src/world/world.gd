@@ -767,6 +767,9 @@ func _start_events(def: Dictionary, stage: int) -> void:
 	var lost: Variant = ctx.given.kept(ROGUE_LOST)
 	if lost is Dictionary and lost.get("kept") is Dictionary and lost.get("site") == rogue_plan.get("site"):
 		rogue_plan["kept"] = lost.kept
+	if not rogue_plan.is_empty():
+		var spawner: Object = ctx.spawner
+		spawner.call("read_ahead", String(rogue_plan.kind))
 	_author_director(def)
 	_home_alive.clear()
 	_home_enemy_map.clear()
@@ -910,6 +913,8 @@ func _dress_rows(park_rows: Array, standing: Dictionary, made: Array) -> void:
 		var r: Dictionary = (item as Dictionary).duplicate(true)
 		if terrain != null:
 			r = Destructibles.on_ground(r, Callable(terrain, "height"))
+		# A shot opens the light things of a park's own layout, not the pieces that a fight or an event builds.
+		r["shot_breaks"] = true
 		if r.has("glb") and ParkTerrain.draw_regions:
 			var vis := PieceSurfaces.build_visual(r)
 			if vis != null:
@@ -931,7 +936,8 @@ func _stand_destructibles(map, park_rows: Array, standing: Dictionary, rows: Arr
 	pieces.plain_iron_tint = look.get("plain_iron", null)
 	var plain := rows.filter(func(row): return not CrownWorks.owns(row))
 	pieces.build({"destructible_rows": plain}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
-		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds()})
+		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds(),
+		"height": Callable(terrain, "height") if terrain != null else Callable()})
 	InPieces.then(func(): _join_destructibles(map, park_rows, standing, rows, pieces))
 
 

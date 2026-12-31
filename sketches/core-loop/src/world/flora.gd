@@ -4,6 +4,8 @@ extends Node3D
 # litter and contact shade draped over the ground under them.
 
 const Rows := preload("res://src/world/flora_rows.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const BuildBudget := preload("res://src/core/build_budget.gd")
 const LEAF := preload("res://assets/shaders/flora_leaf.gdshader")
 const BARK := preload("res://assets/shaders/flora_bark.gdshader")
 const LITTER := preload("res://assets/shaders/flora_litter.gdshader")
@@ -30,6 +32,15 @@ const CRUSHED := Vector3(1.15, 0.2, 1.15)
 # What flies when one breaks, cut from w1_leaf: [its square, how many, metres across].
 const SCRAPS := [[Rect2(0.5, 0.75, 0.25, 0.25), 48, LEAF_M], [Rect2(0.0, 0.5, 0.25, 0.25), 12, 0.3]]
 
+# A park built ahead gets its plants piece by piece, this long in one picture at most and this many stands in one piece.
+const STEP_USEC := 2000
+const STANDS_A_STEP := 100
+const PATCHES_A_STEP := 40
+
+var _steps: Array[Callable] = []
+var _claims := {}
+# What the steps to come find in the cache as long as it is held.
+var _held: Array[Resource] = []
 var _materials: Array[ShaderMaterial] = []
 var _shrubs := {}		# Vector2i -> the shrubs and cacti still standing there
 var _ball := Vector3.ZERO
@@ -49,8 +60,54 @@ func _init() -> void:
 
 # Nobody sees a plant lean between two pictures, so the paints hear once for each picture where the ball is.
 func _process(_delta: float) -> void:
-	push_from(_ball, _ball_radius)
-	set_process(false)
+	if _ball_radius > 0.0:
+		push_from(_ball, _ball_radius)
+	if not _steps.is_empty():
+		_grow()
+	set_process(not _steps.is_empty())
+
+
+func is_done() -> bool:
+	return _steps.is_empty()
+
+
+# Whoever enters the park now has it whole.
+func finish() -> void:
+	while not _steps.is_empty():
+		_next_step()
+	BackgroundLoads.drop_claims(_claims)
+	_held.clear()
+
+
+func _next_step() -> void:
+	var step: Callable = _steps.pop_front()
+	step.call()
+
+
+func _grow() -> void:
+	if BuildBudget.priority_active() or not BuildBudget.has_room(STEP_USEC) or not _files_are_in():
+		return
+	var from := Time.get_ticks_usec()
+	var until := from + BuildBudget.remaining_usec(STEP_USEC)
+	while not _steps.is_empty() and Time.get_ticks_usec() < until:
+		_next_step()
+	BuildBudget.record(Time.get_ticks_usec() - from)
+	if _steps.is_empty():
+		_held.clear()
+
+
+func _files_are_in() -> bool:
+	for path: String in _claims.keys():
+		if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
+		var file := BackgroundLoads.take_claimed(_claims, path)
+		if file != null:
+			_held.append(file)
+	return true
+
+
+func _exit_tree() -> void:
+	BackgroundLoads.drop_claims(_claims)
 
 
 # Those of `stands` that stand on something: in a park with a net, ground lower than the net is under the cloud.
@@ -62,7 +119,8 @@ static func above(stands: Array, ground: Callable, sky: float) -> Array:
 
 # `stands` are the rows of a flora.json (see flora_rows.gd);
 # `ground` is (x, z, lift) -> Vector3. Ground lower than `sky` is under the park's net: nothing grows or lies there.
-static func build(parent: Node3D, stands: Array, ground: Callable, sky := -INF) -> Node3D:
+# With `ahead` nobody sees the park yet: its plants come over the next pictures, or all at once with finish().
+static func build(parent: Node3D, stands: Array, ground: Callable, sky := -INF, ahead := false) -> Node3D:
 	stands = above(stands, ground, sky)
 	if stands.is_empty():
 		return null
@@ -70,6 +128,11 @@ static func build(parent: Node3D, stands: Array, ground: Callable, sky := -INF) 
 	holder.name = "Flora"
 	parent.add_child(holder)
 	holder._plant(stands, ground, sky)
+	if ahead:
+		holder._ask_files(stands)
+		holder.set_process(true)
+	else:
+		holder.finish()
 	return holder
 
 
@@ -295,30 +358,63 @@ static func foot_of(stand: Array, ground: Callable) -> Vector3:
 func _plant(stands: Array, ground: Callable, sky: float) -> void:
 	var placed := {}
 	for stand: Array in stands:
+		if not placed.has(stand[0]):
+			placed[stand[0]] = [] as Array[Transform3D]
+	for from in range(0, stands.size(), STANDS_A_STEP):
+		_steps.append(_stand.bind(stands.slice(from, from + STANDS_A_STEP), ground, placed))
+	for species: String in placed:
+		_steps.append_array(_batches(species, placed[species]))
+	_steps.append_array(_shed(stands, ground))
+	_steps.append_array(_litter(self, stands, ground, sky))
+
+
+func _stand(stands: Array, ground: Callable, placed: Dictionary) -> void:
+	for stand: Array in stands:
 		var species: String = stand[0]
 		var at := foot_of(stand, ground)
 		if stand.size() > 5:
 			at.y += float(stand[5])
-		if not placed.has(species):
-			placed[species] = [] as Array[Transform3D]
 		var basis := Basis(Vector3.UP, deg_to_rad(stand[3]))
 		if Rows.SPECIES[species].get("lies", false):
 			basis = Basis(Quaternion(Vector3.UP, _slope(ground, at))) * basis
 		placed[species].append(Transform3D(basis.scaled(Vector3.ONE * float(stand[4])), at))
-	for species: String in placed:
-		_batch(species, placed[species])
-	_shed(stands, ground)
-	litter(self, stands, ground, sky)
+
+
+func _ask_files(stands: Array) -> void:
+	var asked := {}
+	for stand: Array in stands:
+		var species: String = stand[0]
+		while species != "" and not asked.has(species):
+			asked[species] = true
+			var row: Dictionary = Rows.SPECIES[species]
+			BackgroundLoads.claim(_claims, String(row.model))
+			species = String(row.get("loose", ""))
 
 
 # The litter and contact shade at the feet of `stands`, draped on the ground, one
 # mesh for each cell that has any.
 static func litter(parent: Node3D, stands: Array, ground: Callable, sky := -INF) -> void:
+	for step in _litter(parent, stands, ground, sky):
+		step.call()
+
+
+static func _litter(parent: Node3D, stands: Array, ground: Callable, sky: float) -> Array[Callable]:
 	var cells := {}
+	var material := ShaderMaterial.new()
+	var steps: Array[Callable] = []
+	var lying := stands.filter(func(stand: Array) -> bool: return float(Rows.SPECIES[stand[0]].litter) * float(stand[4]) > 0.0)
+	var keys := {}
+	for stand: Array in lying:
+		keys[Vector2i((Vector2(float(stand[1]), float(stand[2])) / CELL_M).floor())] = true
+	for from in range(0, lying.size(), PATCHES_A_STEP):
+		steps.append(_drape.bind(lying.slice(from, from + PATCHES_A_STEP), ground, sky, cells))
+	for key: Vector2i in keys:
+		steps.append(_lay.bind(parent, key, cells, material))
+	return steps
+
+
+static func _drape(stands: Array, ground: Callable, sky: float, cells: Dictionary) -> void:
 	for stand: Array in stands:
-		var radius := float(Rows.SPECIES[stand[0]].litter) * float(stand[4])
-		if radius <= 0.0:
-			continue
 		if stand.size() > 6:
 			var raw_y: float = (ground.call(float(stand[1]), float(stand[2]), 0.0) as Vector3).y
 			if absf(float(stand[6]) - raw_y) > 0.3:
@@ -329,22 +425,24 @@ static func litter(parent: Node3D, stands: Array, ground: Callable, sky := -INF)
 			var patches := SurfaceTool.new()
 			patches.begin(Mesh.PRIMITIVE_TRIANGLES)
 			cells[key] = patches
-		_patch(cells[key], ground, at, radius, deg_to_rad(stand[3]), sky)
-	if cells.is_empty():
+		_patch(cells[key], ground, at, float(Rows.SPECIES[stand[0]].litter) * float(stand[4]), deg_to_rad(stand[3]), sky)
+
+
+static func _lay(parent: Node3D, key: Vector2i, cells: Dictionary, material: ShaderMaterial) -> void:
+	if not cells.has(key):
 		return
-	var material := ShaderMaterial.new()
-	material.shader = LITTER
-	material.set_shader_parameter("albedo_tex", load(DIR + "w1_leaf.png"))
-	for key: Vector2i in cells:
-		var patches: SurfaceTool = cells[key]
-		patches.generate_normals()
-		var view := MeshInstance3D.new()
-		view.name = "Litter_%d_%d" % [key.x, key.y]
-		view.mesh = patches.commit()
-		view.material_override = material
-		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		view.visibility_range_end = LITTER_SEEN_M + view.mesh.get_aabb().size.length() * 0.5
-		parent.add_child(view)
+	if material.shader == null:
+		material.shader = LITTER
+		material.set_shader_parameter("albedo_tex", load(DIR + "w1_leaf.png"))
+	var patches: SurfaceTool = cells[key]
+	patches.generate_normals()
+	var view := MeshInstance3D.new()
+	view.name = "Litter_%d_%d" % [key.x, key.y]
+	view.mesh = patches.commit()
+	view.material_override = material
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.visibility_range_end = LITTER_SEEN_M + view.mesh.get_aabb().size.length() * 0.5
+	parent.add_child(view)
 
 
 # Metres the nearest step of a species reaches, for whoever places it itself.
@@ -380,53 +478,77 @@ static func plant_mesh(species: String, step: int) -> ArrayMesh:
 
 
 func _batch(species: String, xfs: Array) -> void:
+	for step in _batches(species, xfs):
+		step.call()
+
+
+# One piece for each step of detail, also of what lies loose under the species. `xfs` may still fill up until they run.
+func _batches(species: String, xfs: Array) -> Array[Callable]:
+	var steps: Array[Callable] = []
 	var reach: Array = Rows.SPECIES[species].reach
 	for step in reach.size():
-		var mesh := plant_mesh(species, step)
-		for i in mesh.get_surface_count():
-			_materials.append(mesh.surface_get_material(i) as ShaderMaterial)
-		var cell_m := clampf(float(reach[step]), NEAR_CELL_M, CELL_M)
-		var cells := {}
-		for xf: Transform3D in xfs:
-			var key := Vector2i((Vector2(xf.origin.x, xf.origin.z) / cell_m).floor())
-			if not cells.has(key):
-				cells[key] = [] as Array[Transform3D]
-			cells[key].append(xf)
-		for key: Vector2i in cells:
-			var feet: Array = cells[key]
-			var multi := MultiMesh.new()
-			multi.transform_format = MultiMesh.TRANSFORM_3D
-			multi.mesh = mesh
-			multi.instance_count = feet.size()
-			var box := AABB((feet[0] as Transform3D).origin, Vector3.ZERO)
-			var row: Dictionary = Rows.SPECIES[species]
-			var half := float(row.get("breaks", row.get("knock", 0.0)))
-			for i in feet.size():
-				multi.set_instance_transform(i, feet[i])
-				box = box.expand((feet[i] as Transform3D).origin)
-				if half > 0.0:
-					_shrub(species, feet[i], half, multi, i)
-				elif row.get("limb", false):
-					_limb(feet[i], multi, i)
-			var view := MultiMeshInstance3D.new()
-			view.name = "%s_%d_%d_%d" % [species, step, key.x, key.y]
-			view.multimesh = multi
-			view.set_meta("band", Vector3(float(reach[step - 1]) if step > 0 else 0.0, float(reach[step]),
-					box.size.length() * 0.5 + CELL_PAD_M))
-			_cull(view, 1.0)
-			if step > 0 and float(reach[-1]) <= SHRUB_REACH_M:
-				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(view)
+		steps.append(_batch_step.bind(species, step, xfs))
 	if Rows.SPECIES[species].has("loose"):
-		_batch(Rows.SPECIES[species].loose, xfs)
+		steps.append_array(_batches(Rows.SPECIES[species].loose, xfs))
+	return steps
+
+
+func _batch_step(species: String, step: int, xfs: Array) -> void:
+	var reach: Array = Rows.SPECIES[species].reach
+	var mesh := plant_mesh(species, step)
+	for i in mesh.get_surface_count():
+		_materials.append(mesh.surface_get_material(i) as ShaderMaterial)
+	var cell_m := clampf(float(reach[step]), NEAR_CELL_M, CELL_M)
+	var cells := {}
+	for xf: Transform3D in xfs:
+		var key := Vector2i((Vector2(xf.origin.x, xf.origin.z) / cell_m).floor())
+		if not cells.has(key):
+			cells[key] = [] as Array[Transform3D]
+		cells[key].append(xf)
+	for key: Vector2i in cells:
+		var feet: Array = cells[key]
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = mesh
+		multi.instance_count = feet.size()
+		var box := AABB((feet[0] as Transform3D).origin, Vector3.ZERO)
+		var row: Dictionary = Rows.SPECIES[species]
+		var half := float(row.get("breaks", row.get("knock", 0.0)))
+		for i in feet.size():
+			multi.set_instance_transform(i, feet[i])
+			box = box.expand((feet[i] as Transform3D).origin)
+			if half > 0.0:
+				_shrub(species, feet[i], half, multi, i)
+			elif row.get("limb", false):
+				_limb(feet[i], multi, i)
+		var view := MultiMeshInstance3D.new()
+		view.name = "%s_%d_%d_%d" % [species, step, key.x, key.y]
+		view.multimesh = multi
+		view.set_meta("band", Vector3(float(reach[step - 1]) if step > 0 else 0.0, float(reach[step]),
+				box.size.length() * 0.5 + CELL_PAD_M))
+		_cull(view, 1.0)
+		if step > 0 and float(reach[-1]) <= SHRUB_REACH_M:
+			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(view)
 
 
 # Leaves in the air under the trees that shed, all of a park's in one batch.
-func _shed(stands: Array, ground: Callable) -> void:
+func _shed(stands: Array, ground: Callable) -> Array[Callable]:
 	var at: Array[Vector3] = []
 	var falls: Array[Color] = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
+	var steps: Array[Callable] = []
+	var shedding := stands.filter(func(stand: Array) -> bool:
+		var row: Dictionary = Rows.SPECIES[stand[0]]
+		return int(row.get("drop", 0)) > 0)
+	for from in range(0, shedding.size(), PATCHES_A_STEP):
+		steps.append(_let_fall.bind(shedding.slice(from, from + PATCHES_A_STEP), ground, rng, at, falls))
+	steps.append(_hang_drift.bind(at, falls))
+	return steps
+
+
+static func _let_fall(stands: Array, ground: Callable, rng: RandomNumberGenerator, at: Array[Vector3], falls: Array[Color]) -> void:
 	for stand: Array in stands:
 		var row: Dictionary = Rows.SPECIES[stand[0]]
 		var size: float = stand[4]
@@ -439,6 +561,9 @@ func _shed(stands: Array, ground: Callable) -> void:
 			var floor_y: float = (ground.call(lands.x, lands.y, 0.0) as Vector3).y
 			at.append(start)
 			falls.append(Color(rng.randf(), start.y - floor_y, float(row.get("fallen", 0.0)), rng.randf()))
+
+
+func _hang_drift(at: Array[Vector3], falls: Array[Color]) -> void:
 	if at.is_empty():
 		return
 	var quad := QuadMesh.new()

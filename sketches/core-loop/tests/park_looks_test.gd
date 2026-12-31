@@ -18,7 +18,7 @@ class Maker extends Node:
 	var left := 0
 	var eager := false
 
-	func mark(_rooms := false) -> void:
+	func mark() -> void:
 		asked += 1
 		left = 0 if eager else 3
 
@@ -48,7 +48,7 @@ func _run() -> void:
 	# It waits for worker threads in between, on a busy computer for many pictures.
 	var until := SimClock.display_msec() + LONGEST_MS
 	while SimClock.display_msec() < until:
-		ended = looks.enough(maker, false)
+		ended = looks.enough(maker)
 		if ended:
 			break
 		since += 1
@@ -73,5 +73,15 @@ func _run() -> void:
 	t.check("the game moved in between", moved >= ParkLooks.LOOKS - 1)
 	t.eq("never while the park was shown", both, 0)
 	t.check("in the end nothing is let through any more", not looks.shows and not looks.moves)
+	maker.eager = true
+	for row_ms: Array in [[LONGEST_MS, 1], [0, ParkLooks.LOOKS]]:
+		var quick := ParkLooks.new()
+		quick.quick_ms = row_ms[0]
+		var seen := 0
+		until = SimClock.display_msec() + LONGEST_MS
+		while SimClock.display_msec() < until and not quick.enough(maker):
+			seen += int(quick.shows)
+			await process_frame
+		var _ok := t.eq("a look within %d ms: so many are taken" % row_ms[0], seen, row_ms[1])
 	maker.free()
 	quit(t.verdict())

@@ -7,6 +7,18 @@ const Palette := preload("res://src/core/palette.gd")
 
 const SHEAVE_UP := 116.0
 const ROPE_RADIUS := 0.16
+# The rope over a hanging load runs up out of the picture.
+const HANG_ROPE := 60.0
+# The barrel of a sinker's bucket from its foot to its rim: how wide, how high.
+const BUCKET := [Vector2(1.2, -0.9), Vector2(1.62, -0.45), Vector2(1.8, 0.35), Vector2(1.72, 1.15), Vector2(1.55, 1.75)]
+const BUCKET_SIDES := 18
+const BAIL_UP := 3.5
+const PLATE_UP := 0.45
+const PLATE_SIDES := 20
+const PLATE_ROUND := 1.84
+# A bucket breaks into this many pieces.
+const STAVES := 6
+const STAVE_SIDES := 3
 const CAGE_SIDES := 8
 const CAGE_BARS := 3.2
 const CAGE_PITCH := 2.6
@@ -270,7 +282,98 @@ static func _slab(faces: PackedVector3Array, quad: Array, thick: float) -> void:
 static func warm_views() -> Array[Node3D]:
 	var cue := view(ore_warning(), null)
 	cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return [cue]
+	var look := new()
+	return [cue, view(bucket(), look.skip_iron()), view(bucket_plates(), null), view(bucket_stave(), look.skip_iron()), view(hang_rope_mesh(), look.rope())]
+
+
+# A sinker's bucket: a riveted iron barrel with three hoops and a bail, as deep as it is wide. Its middle is where a
+# load of ore has its own.
+static func bucket() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	for row in BUCKET.size() - 1:
+		for k in BUCKET_SIDES:
+			var quad := [_round_bucket(row, k), _round_bucket(row, k + 1), _round_bucket(row + 1, k + 1), _round_bucket(row + 1, k)]
+			for i: int in [0, 1, 2, 0, 2, 3]:
+				var turn: int = k + (1 if i in [1, 2] else 0)
+				var share := float(row + (1 if i >= 2 else 0)) / (BUCKET.size() - 1)
+				_corner(st, quad[i], Vector2(turn * 0.12, -share * 0.6), _rusted(turn % BUCKET_SIDES, 1.0 - share))
+	st.set_smooth_group(-1)
+	# Its bottom is scraped bright, or from below it looks like an open barrel.
+	for k in BUCKET_SIDES:
+		for at: Vector3 in [_round_bucket(0, k), _round_bucket(0, k + 1), Vector3(0.0, BUCKET[0].y, 0.0)]:
+			_corner(st, at, BARE_IRON, WORN_TONE)
+	for row: int in [1, 3, BUCKET.size() - 1]:
+		var band := []
+		for k in BUCKET_SIDES + 1:
+			band.append(_round_bucket(row, k) * Vector3(1.03, 1.0, 1.03))
+		_iron_beam(st, band, 0.14, 0.26, Vector3.UP, RIB_TONE if row < BUCKET.size() - 1 else WORN_TONE)
+	var bail := []
+	for k in 13:
+		var turn := lerpf(PI, 0.0, k / 12.0)
+		bail.append(Vector3(cos(turn) * BUCKET[-1].x * 1.08, BUCKET[-1].y - 0.2 + sin(turn) * (BAIL_UP + 0.3 - BUCKET[-1].y), 0.0))
+	_iron_beam(st, bail, 0.22, 0.16, Vector3.BACK, WORN_TONE)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _round_bucket(row: int, k: int) -> Vector3:
+	var turn := TAU * k / BUCKET_SIDES
+	return Vector3(cos(turn) * BUCKET[row].x, BUCKET[row].y, sin(turn) * BUCKET[row].x)
+
+
+# One of the pieces a bucket breaks into: a bent plate of its side, seen from both sides.
+static func bucket_stave() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in BUCKET.size() - 1:
+		for k in STAVE_SIDES:
+			var quad := [_round_bucket(row, k), _round_bucket(row, k + 1), _round_bucket(row + 1, k + 1), _round_bucket(row + 1, k)]
+			for i: int in [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]:
+				_corner(st, quad[i], BARE_IRON + Vector2(0.02 * i, 0.03 * row), WORN_TONE)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
+
+
+# Cream targets painted round the bucket and under it: hit here.
+static func bucket_plates() -> ArrayMesh:
+	var paint := Palette.unshaded(Color.WHITE)
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(paint)
+	for side in 5:
+		for ring: Array in [[1.0, 0.0, Palette.CHARCOAL], [0.92, 0.58, Palette.LEDGER_CREAM], [0.34, 0.0, Palette.LEDGER_CREAM]]:
+			st.set_color(ring[2])
+			for k in PLATE_SIDES:
+				var a := Vector2.from_angle(TAU * k / PLATE_SIDES)
+				var b := Vector2.from_angle(TAU * (k + 1) / PLATE_SIDES)
+				for p: Vector2 in [a * ring[0], b * ring[0], b * ring[1], a * ring[0], b * ring[1], a * ring[1]]:
+					st.add_vertex(_on_bucket(side, p, 0.03 * (2.0 - ring[0])))
+	return st.commit()
+
+
+# A point of a target, bent round the side of the bucket, or flat on its bottom for the fifth one.
+static func _on_bucket(side: int, p: Vector2, off: float) -> Vector3:
+	if side == 4:
+		return Vector3(p.x, BUCKET[0].y - off, p.y)
+	var turn := TAU * (side + 0.5) / 4.0 + p.x / PLATE_ROUND
+	return Vector3(sin(turn) * (PLATE_ROUND + off), PLATE_UP + p.y, cos(turn) * (PLATE_ROUND + off))
+
+
+static func hang_rope_mesh() -> CylinderMesh:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = ROPE_RADIUS
+	mesh.bottom_radius = ROPE_RADIUS
+	mesh.height = HANG_ROPE
+	mesh.radial_segments = 6
+	mesh.rings = 0
+	return mesh
 
 
 static func ore_warning() -> ArrayMesh:

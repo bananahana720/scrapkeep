@@ -8,18 +8,20 @@ const LAMP := preload("res://assets/shaders/machine_lamp.gdshader")
 const LAMP_WARM := Color("ffe2a6")
 const LAMP_RED := Color("ff3420")
 # Rows of PAINTS in tools/blender/machines/kit.py.
-const PAINTS := [Color("3f8a84"), Color("6b3d2c"), Color("2b2d30"), Color("ddcb9a"), Color("c07c26"), Color("46525a")]
+const PAINTS := [Color("3f8a84"), Color("6b3d2c"), Color("2b2d30"), Color("ddcb9a"), Color("c07c26"), Color("46525a"), Color("b9d3dc"), Color("3a5f95")]
 const DUST := Color("9c6b48")
 # A machine between the camera and the ball fades from the second distance to the first.
 const LENS_FADE := Vector2(2.75, 4.5)
 
 static var _material: ShaderMaterial
 static var _glass: ShaderMaterial
+static var _on_ball: ShaderMaterial
 
 
 static func reset_for_tests() -> void:
 	_material = null
 	_glass = null
+	_on_ball = null
 
 
 static func material() -> ShaderMaterial:
@@ -37,6 +39,16 @@ static func material() -> ShaderMaterial:
 		_material.set_shader_parameter("lamp_warm", LAMP_WARM)
 		_material.set_shader_parameter("lens_fade", LENS_FADE)
 	return _material
+
+
+# On the ball itself: what stands in front of the ball opens, but a part of the ball must not.
+static func on_ball() -> ShaderMaterial:
+	if _on_ball == null:
+		_on_ball = material().duplicate()
+		_on_ball.resource_name = "worn_on_ball"
+		_on_ball.set_shader_parameter("on_ball", true)
+	share_ground(_on_ball)
+	return _on_ball
 
 
 # The burning glass of a lamp. Each lamp says for itself how it burns: inst_lamp.

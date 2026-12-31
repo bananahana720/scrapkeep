@@ -5,6 +5,7 @@ extends Node3D
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
+const HallLight := preload("res://src/presentation/hall_light.gd")
 const Heavy := preload("res://src/core/heavy.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
@@ -61,11 +62,6 @@ const SHARDS := 34
 const MISSING := 0.07
 const FLOOR_M := 3.0
 const MODELS := "res://assets/models/world_one/"
-## The light of a room is in it, so the first start can tell that one stands.
-const ROOM_GROUP := &"room_light"
-## What the walls of the hall throw back at each other, in place of the open sky.
-const HALL_AMBIENT := Color(0.40, 0.36, 0.31)
-const HALL_AMBIENT_ENERGY := 1.0
 ## The way the day falls through the windows of the hall: steep enough to reach the channel under them.
 const HALL_DAY := Vector3(0.66, -0.70, 0.27)
 const FLOOR_LIFT_M := 0.03
@@ -277,7 +273,7 @@ static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised =
 			whole.add_child(shell)
 			shell.watch(works, row, whole.get_node(String(row["id"])))
 	if hall.size != Vector3.ZERO:
-		whole.add_child(_indoors(hall))
+		whole.add_child(HallLight.new(hall))
 	var sound := WorksSound.new()
 	whole.add_child(sound)
 	sound.follow(works, rows)
@@ -302,22 +298,6 @@ static func _sinks(id: String, seen: bool, whole: Node3D, rows: Array) -> void:
 	var down := part.create_tween()
 	down.tween_property(part, "position:y", part.position.y - SINKS_M, SINKS_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	down.tween_callback(part.queue_free)
-
-
-## Keeps the light of the sky out of the room, for the ball and the enemies in it too.
-static func _indoors(hall: AABB) -> ReflectionProbe:
-	var probe := ReflectionProbe.new()
-	probe.add_to_group(ROOM_GROUP)
-	probe.interior = true
-	probe.box_projection = true
-	probe.size = hall.size
-	probe.position = hall.get_center()
-	probe.blend_distance = 1.5
-	probe.max_distance = hall.size.length()
-	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
-	probe.ambient_color = HALL_AMBIENT
-	probe.ambient_color_energy = HALL_AMBIENT_ENERGY
-	return probe
 
 
 ## The paths of the channels this one opens into.

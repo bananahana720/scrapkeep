@@ -92,6 +92,7 @@ static func reset_for_tests() -> void:
 	build_tasks = maxi(1, OS.get_processor_count() / 2)
 	_generated_shader_code = ""
 	_override_shaders.clear()
+	_stand_in = null
 	_loose_materials.clear()
 	_warm_textures.clear()
 	_shared_shader_binds = 0
@@ -537,6 +538,7 @@ const LOOSE_CUT := "	// What is left out\n"
 static var _patch_noise: Texture2D
 static var _generated_shader_code := ""
 static var _override_shaders: Dictionary = {}
+static var _stand_in: Shader
 static var _loose_materials: Dictionary = {}
 static var _warm_textures: Dictionary = {}
 static var _shared_shader_binds := 0
@@ -580,38 +582,52 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	var mesh_size := int(ground.get("mesh_size", MESH_SIZE))
 	if render.mesh_size != mesh_size:
 		render.mesh_size = mesh_size
+	var material: Object = render.material
+	var banks := _banks_of(row)
+	var shader := _override_shader(material, banks, true) if banks != null else null
 	var base: Dictionary = MaterialSlots.row("ground")
 	var ids: Array = ground.get("maps", [base.textures.floor_map, base.textures.strata_map])
 	if render.assets.get_texture_count() == 0 or render.assets.get_texture(0).name != ids[0] \
 			or (not ground.is_empty() and not render.assets.get_texture(0).albedo_color.is_equal_approx(ground.tint)):
 		var metres: Array = ground.get("metres", [GROUND_FLOOR_METRES, float(base.triplanar_scale)])
 		LayeredTextures.hold(render.assets, looks_bytes(render.assets))
+		# Terrain3D compiles its shader five times as it gets new looks. An empty one stands in until it has them.
+		if shader != null:
+			@warning_ignore("unsafe_property_access")
+			material.shader_override = _stand_in_shader()
+			@warning_ignore("unsafe_property_access")
+			material.shader_override_enabled = true
 		render.assets = ground_assets(ids, metres, ground)
-	var material: Object = render.material
+	if shader != null:
+		if material.shader_override != shader:
+			material.shader_override = shader
+		if not material.shader_override_enabled:
+			material.shader_override_enabled = true
+	elif material.shader_override_enabled:
+		material.shader_override_enabled = false
 	material.set_shader_param("enable_macro_variation", not row.is_empty())
 	material.set_shader_param("macro_variation1", row.get("scour", Color.WHITE))
 	material.set_shader_param("macro_variation2", row.get("stain", Color.WHITE))
 	material.set_shader_param("noise1_scale", float(row.get("scour_scale", 0.04)))
 	material.set_shader_param("noise2_scale", float(row.get("stain_scale", 0.076)))
 	material.set_shader_param("macro_variation_slope", 0.25 if not row.is_empty() else 0.0)
-	var banks := _banks_of(row)
-	if banks != null:
-		var shader := _override_shader(material, banks, true)
-		if material.shader_override != shader:
-			material.shader_override = shader
-		if not material.shader_override_enabled:
-			material.shader_override_enabled = true
+	if shader != null:
 		var mat_rid: RID = material.get_material_rid()
 		var sh_rid: RID = shader.get_rid()
 		if mat_rid.is_valid() and sh_rid.is_valid():
 			RenderingServer.material_set_shader(mat_rid, sh_rid)
 			_shared_shader_binds += 1
-	elif material.shader_override_enabled:
-		material.shader_override_enabled = false
 	material.set_shader_param("noise_texture", EROSION_TILE if banks != null else patch_noise())
 	material.set_shader_param("cliff_mask", CliffSkin.mask(id) if banks != null and CliffSkin.has_bake(id) else null)
 	material.set_shader_param("lining_cover", CliffSkin.linings(id) if banks != null else null)
 	material.set_shader_param("drawn_squares", null)
+
+
+static func _stand_in_shader() -> Shader:
+	if _stand_in == null:
+		_stand_in = Shader.new()
+		_stand_in.code = "shader_type spatial;"
+	return _stand_in
 
 
 static func _override_shader(material: Object, banks: ShaderInclude, keep_enabled: bool) -> Shader:
