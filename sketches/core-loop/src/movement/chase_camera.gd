@@ -28,12 +28,15 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CameraTuning := preload("res://src/movement/camera_tuning.gd")
+const FightFraming := preload("res://src/movement/fight_framing.gd")
 const SENSITIVITY := 0.0022
 const STICK_YAW := 2.6
 const STICK_PITCH := 1.6
 const AIM_ASSIST_SLOW := 0.8
 const FALL_SPEED := -8.0
 const BIAS_LIMIT := 0.21
+const SIDE_IN_RATE := 18.0
+const SIDE_OUT_RATE := 3.0
 const PROFILE_EASE := 5.0
 const GLANCE_SECONDS := 0.9
 const GLANCE_PITCH := -0.16
@@ -303,6 +306,8 @@ var _look_hold := 0.0
 var _wall_ray := PhysicsRayQueryParameters3D.new()
 var _floor_ray := PhysicsRayQueryParameters3D.new()
 var _exit_side := 0.0
+var _framing := FightFraming.new()
+var _side_room := 1.0  # How much of the way beside the ball is free for the lens.
 # How long this picture lasts. The final picture pass eases by the same step as the chase itself.
 var _picture_s := 0.0
 
@@ -449,6 +454,8 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 	_kick_vel = Vector3.ZERO
 	_bank_kick = 0.0
 	_glance_subject = null
+	_framing.clear()
+	_side_room = 1.0
 	if is_inside_tree():
 		reset_physics_interpolation()
 		if arm != null and arm.is_inside_tree():
@@ -797,6 +804,31 @@ func _roll_framing(speed: float) -> float:
 	return smoothstep(3.0, 12.0, speed) * level * (1.0 - shoulder_blend)
 
 
+# Whether the player shoots and whether a fight is on. Only the picture answers; the line of the shot stays where it is.
+func follow_fight(shooting: bool, fighting: bool) -> void:
+	_framing.tell(shooting, fighting)
+
+
+func _framed(share: float) -> float:
+	var still := room() != null or reduced_motion or MotionPrefs.reduced_motion
+	return 0.0 if still else share * values.fight_view * (1.0 - shoulder_blend)
+
+
+# While the player shoots the lens stands beside the ball and not behind it, so the ball does not cover what they shoot at.
+# A wall there keeps it nearer.
+func _beside_ball(ball: Vector3, right: Vector3, shoot: float, delta: float) -> Vector3:
+	if shoot <= 0.0 or not is_inside_tree():
+		_side_room = 1.0
+		return Vector3.ZERO
+	var way := right * values.shoot_side_m + Vector3.UP * values.shoot_up_m
+	_query.transform = Transform3D(Basis.IDENTITY, ball + Vector3.UP * 0.8)
+	_query.motion = way
+	var free := get_world_3d().direct_space_state.cast_motion(_query)
+	var share: float = free[0] if free.size() > 0 else 1.0
+	_side_room = lerpf(_side_room, share, 1.0 - exp(-(SIDE_IN_RATE if share < _side_room else SIDE_OUT_RATE) * delta))
+	return way * shoot * _side_room
+
+
 # Follow the open side of an approaching bank before velocity turns at contact.
 # Ignore level ground and a head-on wall with no clear exit.
 func _bank_exit(ball: Vector3, travel: Vector3, right: Vector3) -> float:
@@ -869,17 +901,22 @@ func _process(delta: float) -> void:
 	var flat_vel := Vector3(velocity.x, 0.0, velocity.z)
 	var flat_speed := flat_vel.length()
 	_follow_sight(delta, ball, flat_vel, shoulder, fraction)
+	_framing.step(delta)
+	var shoot := _framed(_framing.shoot)
+	var fight := _framed(_framing.fight)
 	var rolling := _roll_framing(flat_speed)
+	# What leads the lens into a turn would slide the crosshair over the picture, so it rests while the player shoots.
+	var leading := rolling * (1.0 - shoot)
 	# At cruise, the pivot needs to catch the ball before it can lead the turn.
 	var follow_rate := lerpf(values.follow_slow, values.follow_fast, fraction) + values.roll_follow * rolling
 	var follow := 1.0 - exp(-follow_rate * delta)
 	var lead_target := Vector3.ZERO
 	if not reduced_motion and not MotionPrefs.reduced_motion:
 		var lead := values.look_ahead_m * smoothstep(values.look_ahead_from, values.look_ahead_full, flat_speed)
-		lead_target = flat_vel.normalized() * lerpf(lead, values.roll_lead_m, rolling) * (1.0 - shoulder_blend)
-	var lead_rate := lerpf(values.look_ahead_rate, values.roll_lead_rate, rolling)
+		lead_target = flat_vel.normalized() * lerpf(lead, values.roll_lead_m, leading) * (1.0 - shoulder_blend)
+	var lead_rate := lerpf(values.look_ahead_rate, values.roll_lead_rate, leading)
 	# Slide the pivot into the exit. Yaw also drives steering, so leave it to the player.
-	var automatic := rolling > 0.0 and _look_hold <= 0.0 and not glancing() and shoulder_target <= 0.0
+	var automatic := leading > 0.0 and _look_hold <= 0.0 and not glancing() and shoulder_target <= 0.0
 	_look_hold = maxf(0.0, _look_hold - delta)
 	var load_gain := 0.0
 	var carve := 0.0
@@ -891,7 +928,7 @@ func _process(delta: float) -> void:
 			var bank_side: float = target.state.contact_normal.dot(right)
 			if bank_side * turn > 0.0:
 				turn += bank_side * 0.27
-		var weight := rolling * smoothstep(0.12, 0.44, absf(turn)) * _comfort_scale()
+		var weight := leading * smoothstep(0.12, 0.44, absf(turn)) * _comfort_scale()
 		lead_target += right * signf(turn) * values.turn_lead_m * weight
 		lead_rate += 8.0 * weight
 		if target.state.carving and target.state.grounded:
@@ -900,13 +937,13 @@ func _process(delta: float) -> void:
 		# Begin the slide farther out and ease progressively into and out of the exit lead.
 		var exit_rate := 1.0 / (values.exit_approach_s if absf(side) > absf(_exit_side) else values.exit_release_s)
 		_exit_side = move_toward(_exit_side, side, exit_rate * delta)
-		var exit_weight := absf(_exit_side) * rolling * _comfort_scale()
+		var exit_weight := absf(_exit_side) * leading * _comfort_scale()
 		lead_target += right * (signf(_exit_side) * values.exit_lead_m - lead_target.dot(right)) * exit_weight
 		lead_rate += 1.2 * exit_weight
 	else:
 		_exit_side = 0.0
 	_look_ahead = _look_ahead.lerp(lead_target, maxf(1.0 - exp(-lead_rate * delta), shoulder_blend))
-	var anchor: Vector3 = _inside(ball + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend + _subject_offset(ball, right))
+	var anchor: Vector3 = _inside(ball + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend + _subject_offset(ball, right) + _beside_ball(ball, right, shoot, delta))
 	global_position = global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))
 	var ease := 1.0 - exp(-values.zoom_rate * delta)
 	var speed_arm := lerpf(values.rest_arm, values.fast_arm, fraction)
@@ -932,6 +969,9 @@ func _process(delta: float) -> void:
 	# Keep launch clearance snappy through the opening gate instead of lagging back.
 	speed_arm += 0.48 * load_gain
 	bias_target = lerpf(bias_target, -values.roll_lift, rolling)
+	# A fight is seen from farther back and higher up, and the lens stays up there while the player shoots.
+	speed_arm += values.fight_out_m * fight
+	bias_target -= values.fight_lift * maxf(fight, shoot) * (1.0 - rolling)
 	_place_arm(arm, speed_arm, bias_target, ease, profile_ease, delta)
 	_punch = move_toward(_punch, 0.0, _punch_decay * delta)
 	var feel: Dictionary = FEEL_PRESETS[feel_mode]
@@ -973,7 +1013,9 @@ func _process(delta: float) -> void:
 		_kick = _kick.lerp(Vector3.ZERO, 1.0 - exp(-float(feel["kick_return"]) * delta))
 	var jitter := Vector3(_shake_rng.randf_range(-1.0, 1.0), _shake_rng.randf_range(-1.0, 1.0), 0.0) * _shake * 0.22
 	cam.position = jitter + cam.get_parent().global_basis.inverse() * _kick
-	cam.rotation = Vector3(pitch - arm.rotation.x, 0.0, clampf(_roll + _bank_kick, -roll_cap, roll_cap) + jitter.x * 0.1)
+	# Turned in a little, the lens has the crosshair in the middle of the picture for a target at shoot_meet_m.
+	var turned_in := atan(values.shoot_side_m * _side_room * shoot / values.shoot_meet_m)
+	cam.rotation = Vector3(pitch - arm.rotation.x, turned_in, clampf(_roll + _bank_kick, -roll_cap, roll_cap) + jitter.x * 0.1)
 	if room() != null:
 		cam.global_position = _inside(cam.global_position)
 	else:
