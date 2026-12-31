@@ -71,7 +71,7 @@ func _mends_nothing() -> bool:
 func _crowd() -> void:
 	var combat: Combat = _game.get("combat")
 	for i in Combat.HORDE_NEAR_CAP + 6:
-		var _one := combat.spawn_enemy("chaser", Measurement.BALL + Vector3(12.0 + 2.0 * (i % 6), 0.0, 12.0 + 2.0 * (i / 6)))
+		var _one := combat.spawn_enemy("chaser", Measurement.BALL + Vector3(12.0 + 2.0 * (i % 6), 0.0, 12.0 + 2.0 * floorf(i / 6.0)))
 
 
 # What the ball wins back when `kind` lands on the machine that just hit it.
