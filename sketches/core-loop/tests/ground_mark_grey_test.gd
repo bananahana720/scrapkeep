@@ -1,10 +1,12 @@
 extends SceneTree
 
+# guards: src/combat/ground_light.gd show_zone
 # A danger's mark on the ground reads without its colour (ground_paint.gdshaderinc): red is as bright as sand, so the dark
 # of its rim and between its bars has to carry it, near the ball and at 30 m, on sand, on dark and on pale ground. Harmless
 # marks and the ball's own keep their look.
 # Drawn, it counts the pixels of each mark that differ from the bare ground in brightness. Headless nothing is drawn, and
 # only the paint's numbers are read. With the plant all eight drawn checks on sand are red as well.
+# PLANT --plant-wide-rim -> [the dark rim never takes most of a small mark]
 # PLANT --plant-red-only -> [far off the dark rim is three pixels wide or more], [the dark between a danger's bars is strong], [and it is there from the first moment, weaker]
 
 const GroundLight := preload("res://src/combat/ground_light.gd")
@@ -33,14 +35,18 @@ func _initialize() -> void:
 func _run() -> void:
 	var source := FileAccess.get_file_as_string(PAINT)
 	var number := func(name: String) -> float:
-		if T.plant_active("--plant-red-only"):
+		if RED_ONLY.has(name) and T.plant_active("--plant-red-only"):
 			return RED_ONLY[name]
+		if name == "danger_rim_share" and T.plant_active("--plant-wide-rim"):
+			return 9.0
 		var found := RegEx.create_from_string("uniform float " + name + " = ([0-9.]+);").search(source)
 		return found.get_string(1).to_float() if found != null else -1.0
 	var _rim_held := _t.check("far off the dark rim is three pixels wide or more", number.call("danger_rim_px") >= 3.0, str(number.call("danger_rim_px")))
 	var _gap_held := _t.check("the dark between a danger's bars is strong", number.call("danger_gap_alpha") >= 0.7, str(number.call("danger_gap_alpha")))
 	var wait: float = number.call("danger_wait_alpha")
 	var _wait_held := _t.check("and it is there from the first moment, weaker", wait >= 0.3 and wait < 0.5, str(wait))
+	var share_held: float = number.call("danger_rim_share")
+	var _share_held := _t.check("the dark rim never takes most of a small mark", share_held > 0.0 and share_held < 0.5, str(share_held))
 	if DisplayServer.get_name() == "headless":
 		print("headless: nothing is drawn, the pixels are not counted")
 	else:
