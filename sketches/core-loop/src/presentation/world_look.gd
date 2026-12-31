@@ -77,9 +77,9 @@ const ARENAS := {
 			"glow": Color("c8682c"), "energy": 0.96}},
 	# The hour before morning, blue and clear: the fires, the ring and the glowing stone are the brightest things in it.
 	"great": {"name": "great", "sky": "dome", "background": Color("141c33"),
-		"ambient": Color("8d9bc0"), "energy": 0.85, "ground_fill": 0.16, "horizon_fill": 0.24, "exposure": 1.12, "saturation": 1.10,
+		"ambient": Color("8d9bc0"), "energy": 1.0, "ground_fill": 0.16, "horizon_fill": 0.24, "exposure": 1.12, "saturation": 1.10,
 		"fog": {"color": Color("1b2744"), "density": 0.0010, "light_energy": 0.5, "sun_scatter": 0.0},
-		"sun_color": Color("c2cdea"), "sun_energy": 1.5, "sun_rotation": Vector3(-42.0, 62.0, 0.0),
+		"sun_color": Color("c2cdea"), "sun_energy": 1.8, "sun_rotation": Vector3(-42.0, 62.0, 0.0),
 		"sun_visible": true, "fill": 0.20, "fill_pitch": -40.0, "fill_color": Color("6b7cc0"), "air": {}},
 }
 const BOWL_SCRIPT := "res://src/boss/arena.gd"

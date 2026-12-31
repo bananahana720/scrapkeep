@@ -36,6 +36,9 @@ const vec3 MORNING_FROM = vec3(0.0, 0.36, 0.93);
 // How much light stands behind each, and how far from the middle its bricks are.
 uniform vec3 lit = vec3(0.0);
 uniform float door_m = 137.0;
+// How much the two strips glow that lead the great ball from its ring to each mouth.
+uniform vec3 way_lit = vec3(0.0);
+const float WAY_HALF = 9.0;
 // x, z, and half its sides.
 uniform vec4 hearth = vec4(-70.0, 0.0, 17.0, 15.0);
 uniform vec4 basin = vec4(66.0, 0.0, 23.0, 22.0);
@@ -43,7 +46,7 @@ uniform vec4 basin = vec4(66.0, 0.0, 23.0, 22.0);
 uniform float round_m = 88.0;
 uniform float bed_bright = 0.72;
 uniform float ring_lit = 0.0;
-// goal: the ring the great ball belongs in
+// goal: the ring the great ball belongs in, and then the ways to the mouths that are still shut
 const vec3 LIT = vec3(1.0, 0.42, 0.06);
 // The round room at the end of the climb: its middle, how high its floor lies and how far that is from here.
 uniform vec3 end_room = vec3(0.0, 70.0, 444.0);
@@ -185,6 +188,7 @@ void fragment() {
 
 	// --- the light behind a mouth that is open ---
 	float morning = 0.0;
+	float led = 0.0;
 	for (int i = 0; i < 3; i++) {
 		vec2 way = normalize(mouths[i]);
 		float far = dot(p, way) - door_m;
@@ -192,11 +196,12 @@ void fragment() {
 		float inside = (1.0 - smoothstep(10.0, 21.0, beside)) * smoothstep(-1.0, 2.0, far) * (1.0 - smoothstep(18.0, 62.0, far));
 		float spilt = (1.0 - smoothstep(6.0, 13.0 - far * 0.30, beside)) * smoothstep(-46.0, 0.0, far) * (1.0 - step(0.0, far)) * 0.30;
 		morning += lit[i] * (inside + spilt);
+		led += way_lit[i] * ruled(abs(beside - WAY_HALF), 0.45, pixel) * smoothstep(-38.0, -36.0, far) * (1.0 - smoothstep(-1.0, 0.0, far)) * step(0.0, dot(p, way));
 	}
 
 	ALBEDO = look;
 	float faced = 0.25 + 0.75 * max(0.0, dot(bent, MORNING_FROM));
-	EMISSION = MORNING * look * faced * dawn * 0.9 + MORNING * morning * (0.55 + 1.2 * look) + LIT * in_bed * bed.strip * ring_lit * (on_way ? 0.0 : 1.0);
+	EMISSION = LIT * led + MORNING * look * faced * dawn * 0.9 + MORNING * morning * (0.55 + 1.2 * look) + LIT * in_bed * bed.strip * ring_lit * (on_way ? 0.0 : 1.0);
 	METALLIC = bed.metal * in_bed;
 	ROUGHNESS = rough;
 	SPECULAR = 0.3;

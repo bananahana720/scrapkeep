@@ -23,7 +23,7 @@ const OUT_LOW := 0.9
 const HOT := Vector3(1.6, 0.5, 0.07)
 const EMBER := Vector3(0.3, 0.05, 0.01)
 # The bed of water too deep to see its salt.
-const DARK_BED := Color(0.17, 0.25, 0.31)
+const DARK_BED := Color(0.08, 0.16, 0.22)
 const BLUE_LOOK := {"hot": Vector3(0.1, 0.32, 1.7), "cool": Vector3(0.006, 0.02, 0.24), "low_fire": Vector3(0.25, 0.55, 1.8), "high_fire": Vector3(0.03, 0.08, 1.0)}
 
 

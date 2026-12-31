@@ -36,6 +36,8 @@ const FALL_BITS := 12
 # The front of the stone is here when it breaks a mouth open.
 const DOOR_M := 137.0
 const SILL_M := -1.0
+# The glaze keeps so much light of its own that a shut mouth is never a black hole.
+const GLAZE_SHINES := 0.30
 const SKY_M := 1300.0
 const SKY_AT := Vector3(0.0, 0.0, 150.0)
 # The morning seen through the hole in the vault.
@@ -54,6 +56,8 @@ var doors: Array[MeshInstance3D] = []
 var _to := 0.0
 var _ring := 0.0
 var _ring_to := 0.0
+var _ways := Vector3.ZERO
+var _ways_to := Vector3.ZERO
 var _behind := Vector3.ZERO
 var _behind_to := Vector3.ZERO
 var _bowl := ShaderMaterial.new()
@@ -76,10 +80,13 @@ func setup(ground: GreatGround, plan: Dictionary) -> void:
 func begin(phase: int, shut: Array, climbed: float) -> void:
 	_ring_to = 1.0 if phase == GreatBout.GROOVE else 0.0
 	_behind_to = Vector3.ZERO
+	_ways_to = Vector3.ZERO
 	for i in doors.size():
 		doors[i].visible = phase < GreatBout.THROWN and shut[i]
 		if not shut[i] or phase >= GreatBout.THROWN:
 			_behind_to[i] = 1.0
+		elif phase == GreatBout.FREE:
+			_ways_to[i] = 1.0
 	if phase == GreatBout.THROWN:
 		climb(climbed)
 	else:
@@ -89,6 +96,7 @@ func begin(phase: int, shut: Array, climbed: float) -> void:
 func open(mouth: int) -> void:
 	doors[mouth].visible = false
 	_behind_to[mouth] = 1.0
+	_ways_to[mouth] = 0.0
 	_to += DAWN_MOUTH
 
 
@@ -107,6 +115,9 @@ func _process(delta: float) -> void:
 	if _ring != _ring_to:
 		_ring = move_toward(_ring, _ring_to, delta / MOUTH_S)
 		_bowl.set_shader_parameter("ring_lit", _ring)
+	if _ways != _ways_to:
+		_ways = _ways.move_toward(_ways_to, delta / MOUTH_S)
+		_bowl.set_shader_parameter("way_lit", _ways)
 	if _behind != _behind_to:
 		_behind = _behind.move_toward(_behind_to, delta / MOUTH_S)
 		_bowl.set_shader_parameter("lit", _behind)
@@ -142,7 +153,9 @@ func _wall_up(at: Vector2, ground: GreatGround) -> void:
 	var foot := Vector3(at.x, ground.height(at.x, at.y) + SILL_M, at.y)
 	var facing := Transform3D(Basis.looking_at(Vector3(-at.x, 0.0, -at.y), Vector3.UP, true), foot)
 	var _frame := _stand(mesh_of(FRAME, "Mouth"), facing)
-	doors.append(_stand(mesh_of(BRICKS, "Brick"), facing))
+	var door := _stand(mesh_of(BRICKS, "Brick"), facing)
+	door.set_instance_shader_parameter("loose", GLAZE_SHINES)
+	doors.append(door)
 
 
 # Where the bays of one kind stand, by their letter.
