@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const SHADER = /\.gdshader(?:inc)?$/;
@@ -27,6 +27,8 @@ const stampOf = (project) => path.join(project, ".godot", "scrapkeep-bake");
 // quirk: files and reports nothing. The stamp is gone while an export runs, so one that breaks off leaves none.
 export function clearStaleBakes(project, key) {
   const stamp = stampOf(project);
+  if (lstatSync(path.dirname(stamp), { throwIfNoEntry: false })?.isSymbolicLink())
+    throw new Error(".godot is a link, so its shaders belong to another checkout");
   const last = existsSync(stamp) ? readFileSync(stamp, "utf8") : null;
   rmSync(stamp, { force: true });
   if (last === key) return "kept";
@@ -36,4 +38,7 @@ export function clearStaleBakes(project, key) {
   return last === null ? "no finished export before" : "a shader or setting changed";
 }
 
-export const keepBakes = (project, key) => writeFileSync(stampOf(project), key);
+// quirk: a shader edited while the export ran and put back later would match the old key, so the key is taken again.
+export function keepBakes(project, key, inputs) {
+  if (bakeKey(project, inputs) === key) writeFileSync(stampOf(project), key);
+}

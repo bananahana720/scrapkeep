@@ -788,7 +788,8 @@ async function main() {
       await copyFile(path.join(project, "project.godot"), path.join(staging, "project.godot"));
       const packedPresets = args.selfPlay ? selfPlayPresetText(presetText) : presetText;
       await writeFile(path.join(staging, "export_presets.cfg"), packedPresets);
-      const bakes = bakeKey(project, { presetText: packedPresets, godot: godotIdentity(binary) });
+      const bakeInputs = { presetText: packedPresets, godot: godotIdentity(binary) };
+      const bakes = bakeKey(project, bakeInputs);
       console.log("shaders baked earlier: " + clearStaleBakes(project, bakes));
       const spec = hardenGamescopeLaunch(
         {
@@ -863,7 +864,7 @@ async function main() {
             parkText.slice(-1000),
         );
       // quirk: gamescope exits 0 even when its Godot was killed, so a bake counts only once the program has started.
-      keepBakes(project, bakes);
+      keepBakes(project, bakes, bakeInputs);
       return { smoke: smokeRun, bootText: bootOutput, stemCount: stemsCopied };
     },
     { templates },
