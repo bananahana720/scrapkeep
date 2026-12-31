@@ -247,8 +247,7 @@ func _hush() -> void:
 		return
 	var before := _holder
 	_holder = ""
-	lost.emit(before)
-	_gift_gone(before)
+	_lose(before)
 
 
 func busy() -> bool:
@@ -319,8 +318,7 @@ func claim(key: String, rank: Rank) -> bool:
 	_holder = key
 	_rank = rank
 	if before != "" and before != key:
-		lost.emit(before)
-		_gift_gone(before)
+		_lose(before)
 	return true
 
 
@@ -423,6 +421,15 @@ func gives_way(key: String, box: Rect2) -> bool:
 # Whether the gift's card that is taken down now went before anybody could read it.
 func gift_unread(key: String) -> bool:
 	return key == _gift and _gift_up < GIFT_READ_S
+
+
+# Whoever owned the card hears of it. A gift nobody can have read goes back to the front of the line.
+func _lose(key: String) -> void:
+	var unread := gift_unread(key)
+	lost.emit(key)
+	if unread:
+		give_back(key)
+	_gift_gone(key)
 
 
 func _gift_gone(key: String) -> void:

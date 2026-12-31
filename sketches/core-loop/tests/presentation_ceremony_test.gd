@@ -3,6 +3,7 @@ extends SceneTree
 # smoke: fixed-fps=90
 # At this rate a hint used to go before the find that had waited longer.
 
+const T := preload("res://tests/support/t.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -62,6 +63,8 @@ var _armed_on_landing := false
 
 
 func _initialize() -> void:
+	if T.new("presentation_ceremony_test").refused:
+		return
 	_check_crest()
 	_check_tiers()
 	_check_slice_hints()
