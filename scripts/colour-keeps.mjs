@@ -4,74 +4,88 @@ export const COLOUR_KEEPS_RULES = { red: "L76r", amber: "L76a" };
 const DANGER_HOMES = ["src/boss/"];
 const DANGER_BASES = ["src/combat/enemy.gd", "src/boss/colossal_boss.gd"];
 const TABLES = new Set(["src/core/palette.gd", "src/core/colour_meanings.gd"]);
-// quirk: the widest gap at which a literal still reads as the goal lamp's amber (OKLab).
-const NEAR_AMBER = 0.045;
+const TOKENS = "src/ui/ui_tokens.gd";
 
-const LINE =
-  /AMBER|HAZARD|\.of\("danger"|"#?[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?"|(?:Color8?|vec[34])\(\s*[\d.]|Color\.(?:RED|ORANGE_RED|CRIMSON|FIREBRICK|TOMATO)\b/g;
-const NAMES = /\b\w+\.(AMBER|HAZARD)\b|"(AMBER|HAZARD)"|\.of\("(danger)"/g;
-const HEX = /"#?([0-9a-fA-F]{6})(?:[0-9a-fA-F]{2})?"/g;
-const PARTS =
-  /\b(Color8?|vec[34])\(\s*(\d*\.?\d+|\d+\.)\s*,\s*(\d*\.?\d+|\d+\.)\s*,\s*(\d*\.?\d+|\d+\.)/g;
-const NAMED_REDS = /\bColor\.(RED|ORANGE_RED|CRIMSON|FIREBRICK|TOMATO)\b/g;
+const NUMBER = String.raw`\s*(\d*\.?\d+|\d+\.)\s*`;
+const COLOURS = new RegExp(
+  [
+    String.raw`\b(?<alias>\w+)\.(?<name>[A-Z][A-Z_]+)\b`,
+    String.raw`"(?<row>AMBER|HAZARD)"`,
+    String.raw`\.of\("(?<meaning>danger)"`,
+    String.raw`["'=]#?(?<hex>[0-9a-fA-F]{6})(?:[0-9a-fA-F]{2})?["'\]]`,
+    String.raw`Color\.hex\(\s*0x(?<long>[0-9a-fA-F]{6})[0-9a-fA-F]{2}\b`,
+    String.raw`(?<maker>\bColor8?|\bvec[34]|\.from_rgba8)\(${NUMBER},${NUMBER},${NUMBER}`,
+  ].join("|"),
+  "g",
+);
+const NAMED = {
+  AMBER: "amber",
+  HAZARD: "red",
+  ORANGE: "amber",
+  RED: "red",
+  ORANGE_RED: "red",
+  CRIMSON: "red",
+  FIREBRICK: "red",
+  TOMATO: "red",
+};
+const ENGINE_NAMES = new Set(["ORANGE", "RED", "ORANGE_RED", "CRIMSON", "FIREBRICK", "TOMATO"]);
+const BAKED = /mask|wear|worn|SurfaceTool|set_pixel|finish/i;
 
 const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
-function oklab(r, g, b) {
+function readsAmber(r, g, b) {
   const [x, y, z] = [r, g, b].map(linear);
   const l = Math.cbrt(0.4122214708 * x + 0.5363325363 * y + 0.0514459929 * z);
   const m = Math.cbrt(0.2119034982 * x + 0.6806995451 * y + 0.1073969566 * z);
   const s = Math.cbrt(0.0883024619 * x + 0.2817188376 * y + 0.6299787005 * z);
-  return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-  ];
+  const light = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const c = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  const hue = (Math.atan2(c, a) * 180) / Math.PI;
+  // quirk: these bounds leave out brass (hue 90), copper (dark), sand and lamp cream (pale) and the orange of heat (hue 47).
+  return hue >= 58 && hue <= 80 && Math.hypot(a, c) >= 0.125 && light >= 0.72 && light <= 0.86;
 }
 
 const fromHex = (hex) => [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
-const AMBER = oklab(...fromHex("e5a044"));
 
 export function meaningOf(r, g, b) {
-  if (isSignalRed(r, g, b)) return "red";
-  return Math.hypot(...oklab(r, g, b).map((v, i) => v - AMBER[i])) < NEAR_AMBER ? "amber" : "";
+  // quirk: a value above 1 is the same colour, brighter.
+  const top = Math.max(1, r, g, b);
+  const parts = [r / top, g / top, b / top];
+  if (isSignalRed(...parts)) return "red";
+  return readsAmber(...parts) ? "amber" : "";
 }
 
-export function coloursOn(line) {
-  const out = [];
-  for (const m of line.matchAll(NAMES)) out.push((m[1] ?? m[2]) === "AMBER" ? "amber" : "red");
-  for (const _ of line.matchAll(NAMED_REDS)) out.push("red");
-  for (const m of line.matchAll(HEX)) out.push(meaningOf(...fromHex(m[1])));
-  for (const m of line.matchAll(PARTS)) {
-    const [r, g, b] = m.slice(2, 5).map((v) => Number(v) / (m[1] === "Color8" ? 255 : 1));
-    // quirk: a shader's (1, 0, 0) is a direction. Worn edges are baked as (0.88, 0.06, 0): a mask, never seen as red.
-    const mask = b === 0 && (g > 0 ? g <= 0.16 : m[1].startsWith("vec") || /mask/i.test(line));
-    if (!mask && Math.max(r, g, b) <= 1) out.push(meaningOf(r, g, b));
+function meaningOfMatch({ groups, ...found }, line, tokens) {
+  const { alias, name, row, meaning, hex, long, maker } = groups;
+  if (name) {
+    if (alias === "UiTokens") return tokens.get(name) ?? "";
+    return ENGINE_NAMES.has(name) === (alias === "Color") ? (NAMED[name] ?? "") : "";
   }
-  return out.filter(Boolean);
+  if (row) return NAMED[row];
+  if (meaning) return "red";
+  if (hex ?? long) return meaningOf(...fromHex(hex ?? long));
+  const scale = maker === "Color8" || maker === ".from_rgba8" ? 255 : 1;
+  const [r, g, b] = [found[8], found[9], found[10]].map((v) => Number(v) / scale);
+  // quirk: a shader's (1, 0, 0) is a direction, and worn edges are baked as (0.88, 0.06, 0). Nobody sees either as red.
+  if (b === 0 && g <= 0.16 && (maker.startsWith("vec") || BAKED.test(line))) return "";
+  return meaningOf(r, g, b);
 }
 
-function splitComment(line, shader) {
-  if (shader) {
-    const at = line.indexOf("//");
-    return at < 0 ? [line, ""] : [line.slice(0, at), line.slice(at)];
-  }
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    if (line[i] === '"' && line[i - 1] !== "\\") quoted = !quoted;
-    else if (line[i] === "#" && !quoted) return [line.slice(0, i), line.slice(i)];
-  }
-  return [line, ""];
+// quirk: comments become blanks, so every place in the code keeps its line and column.
+export function withoutComments(text, shader) {
+  const blank = (part) => part.replace(/[^\n]/g, " ");
+  if (shader) return text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, blank);
+  return text.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*/g, (part) =>
+    part[0] === "#" ? blank(part) : part,
+  );
 }
 
-const SAYS = {
-  red: /(?:#|\/\/) danger: \S.{7,}/,
-  amber: /(?:#|\/\/) goal: \S.{7,}/,
-};
+const SAYS = { red: /\bdanger: \S.{7,}/i, amber: /\bgoal: \S.{7,}/i };
 const ASK = {
-  red: "red means danger and nothing else. If this warns of a blow, say which: `danger: <what hits the player>` in a comment on this line or the one above. Otherwise take another colour",
+  red: "red means danger and nothing else. If this warns of a blow, say which: `danger: <what hits the player>` in a comment on this line or right above. Otherwise take another colour",
   amber:
-    "amber means the goal and nothing else. If this shows the way to the goal, say how: `goal: <what it points at>` in a comment on this line or the one above. Usable is cream, the player's own is teal",
+    "amber means the goal and nothing else. If this shows the way to the goal, say how: `goal: <what it points at>` in a comment on this line or right above. Usable is cream, the player's own is teal",
 };
 
 function isDangerCode(rel, rels, read) {
@@ -84,6 +98,25 @@ function isDangerCode(rel, rels, read) {
   return false;
 }
 
+function commentsAt(lines, code, index) {
+  const own = (at) => lines[at].slice(code[at].trimEnd().length);
+  let said = own(index);
+  for (let at = index - 1; at >= 0 && !code[at].trim() && lines[at].trim(); at--)
+    said = `${own(at)}\n${said}`;
+  return said;
+}
+
+function tokenMeanings(rels, read) {
+  const out = new Map();
+  if (!rels.has(TOKENS)) return out;
+  for (const [, name, value] of read(TOKENS).matchAll(/^const (\w+) :?= *(.+)$/gm)) {
+    const [first] = value.matchAll(COLOURS);
+    const meaning = first && meaningOfMatch(first, value, out);
+    if (meaning) out.set(name, meaning);
+  }
+  return out;
+}
+
 export function lintColourKeeps(rels, read) {
   const drawn = rels.filter(
     (rel) =>
@@ -93,34 +126,29 @@ export function lintColourKeeps(rels, read) {
         (/^(src|assets)\//.test(rel) && /\.gdshader(inc)?$/.test(rel))),
   );
   const known = new Set(drawn);
+  const tokens = tokenMeanings(known, read);
   const out = [];
   for (const rel of drawn) {
     const text = read(rel);
+    let code;
+    let row;
     let lines;
     let danger;
-    let last = -1;
-    let number = 0;
-    let counted = 0;
-    for (const { index } of text.matchAll(LINE)) {
-      for (let at; (at = text.indexOf("\n", counted)) >= 0 && at < index; counted = at + 1)
-        number++;
-      if (number === last) continue;
-      last = number;
-      lines ??= text.split("\n");
-      const shader = !rel.endsWith(".gd");
-      const [code, comment] = splitComment(lines[number], shader);
-      if (!code.trim()) continue;
-      const colours = coloursOn(code);
-      if (!colours.length) continue;
-      const above = splitComment(lines[number - 1] ?? "", shader);
-      const said = above[0].trim() ? comment : `${above[1]}\n${comment}`;
-      danger ??= isDangerCode(rel, known, read);
-      for (const colour of colours) {
-        if (colour === "red" && (danger || code.includes('"allegiance": "hostile"'))) continue;
-        if (SAYS[colour].test(said)) continue;
-        const rule = COLOUR_KEEPS_RULES[colour];
-        out.push({ rule, rel, line: number + 1, message: ASK[colour] });
+    for (const match of text.matchAll(COLOURS)) {
+      const around = text.slice(text.lastIndexOf("\n", match.index) + 1).split("\n", 1)[0];
+      const colour = meaningOfMatch(match, around, tokens);
+      if (!colour) continue;
+      if (!code) {
+        lines = text.split("\n");
+        code = withoutComments(text, !rel.endsWith(".gd"));
+        row = code.split("\n");
       }
+      if (!code.startsWith(match[0], match.index)) continue;
+      const index = code.slice(0, match.index).split("\n").length - 1;
+      danger ??= isDangerCode(rel, known, read);
+      if (colour === "red" && (danger || row[index].includes('"allegiance": "hostile"'))) continue;
+      if (SAYS[colour].test(commentsAt(lines, row, index))) continue;
+      out.push({ rule: COLOUR_KEEPS_RULES[colour], rel, line: index + 1, message: ASK[colour] });
     }
   }
   return out;

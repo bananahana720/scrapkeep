@@ -9,9 +9,19 @@ const found = (files) =>
   );
 
 test("the goal's amber is told from cream, copper, orange and scrap yellow", () => {
-  for (const hex of ["e5a044", "ff9d2e", "e9aa48"]) assert.equal(meaningOf(...rgb(hex)), "amber");
+  for (const hex of ["e5a044", "ff9d2e", "e9aa48", "ffb000", "ffa500", "ffae38"])
+    assert.equal(meaningOf(...rgb(hex)), "amber");
   for (const hex of ["ff3420", "ff5434"]) assert.equal(meaningOf(...rgb(hex)), "red");
-  for (const hex of ["f7f1e3", "ffe5b0", "b77843", "ff7a29", "28f6db", "d9b44a"])
+  for (const hex of [
+    "f7f1e3",
+    "ffe5b0",
+    "b77843",
+    "ff7a29",
+    "28f6db",
+    "d9b44a",
+    "c6a274",
+    "ffc070",
+  ])
     assert.equal(meaningOf(...rgb(hex)), "", hex);
 });
 
@@ -69,4 +79,49 @@ test("a comment that says what it warns of or points at is enough, an empty or a
     }),
     ["L76r src/world/sign.gd:4", "L76a src/world/sign.gd:5", "L76r src/world/sign.gd:6"],
   );
+});
+
+test("the other ways to write a colour are seen, and what only looks like one is not", () => {
+  assert.deepEqual(
+    found({
+      "src/ui/ui_tokens.gd": "const ACCENT := Palette.AMBER # goal: the name it goes by here",
+      "src/ui/bar.gd": [
+        "var a := UiTokens.ACCENT",
+        "var b := Color(",
+        "\t1.0, 0.2, 0.13)",
+        "var c := Color.hex(0xff3420ff)",
+        "var d := Color(2.0, 0.3, 0.2)",
+        'var e := "[color=#e5a044]x[/color]"',
+        "var f := Color('#e5a044')",
+        "var g := Color.RED",
+        "var h := Color8(229, 160, 68)",
+        "var worn := Color(0.88, 0.06, 0.0)",
+        "var i := Color(1.0, 0.1, 0.0)",
+        'var j := "#1" + str(Palette.AMBER)',
+      ].join("\n"),
+      "assets/shaders/a.gdshaderinc": "/* vec3(1.0, 0.2, 0.13) */ // vec3(1.0, 0.2, 0.13)",
+      "src/dev/tool.gd": "var a := Palette.AMBER",
+      "src/boss/claw.gd": "var a := Palette.HAZARD",
+    }),
+    [
+      "L76a src/ui/bar.gd:1",
+      "L76r src/ui/bar.gd:2",
+      "L76r src/ui/bar.gd:4",
+      "L76r src/ui/bar.gd:5",
+      "L76a src/ui/bar.gd:6",
+      "L76a src/ui/bar.gd:7",
+      "L76r src/ui/bar.gd:8",
+      "L76a src/ui/bar.gd:9",
+      "L76r src/ui/bar.gd:11",
+      "L76a src/ui/bar.gd:12",
+    ],
+  );
+});
+
+test("a reason may run over several lines, but does not reach past other code", () => {
+  const reason = "# Goal: the lamp over the way out,\n# lit once the toll is paid\n";
+  assert.deepEqual(found({ "src/a.gd": `${reason}var a := Palette.AMBER` }), []);
+  assert.deepEqual(found({ "src/a.gd": `${reason}var b := 1\nvar a := Palette.AMBER` }), [
+    "L76a src/a.gd:4",
+  ]);
 });
