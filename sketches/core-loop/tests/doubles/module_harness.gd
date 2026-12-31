@@ -79,9 +79,12 @@ static func hit(mod) -> void:
 		if mod.phase == 4:
 			var at: Vector3 = mod.warden.global_position - mod.gloves.facing * 6.0
 			mod.ctx.player.reset_to(mod.drop_point(at.x, at.z, mod.ctx.player.tuning.RADIUS))
+	@warning_ignore("unsafe_method_access")
 	var result: Dictionary = body.judge_hit(kind, 9999.0, kind == "slam", 3)
+	@warning_ignore("unsafe_method_access")
 	body.on_struck(kind, String(result.get("part", "")), result)
 	if bool(result.get("shatter", false)):
+		@warning_ignore("unsafe_method_access")
 		body.take_damage(float(result.get("dealt", 0.0)))
 
 
