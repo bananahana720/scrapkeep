@@ -76,7 +76,7 @@ test("only a verdict on this very commit is posted", () => {
   assert.equal(judge(receipt([{ name: "tests", ok: true }], { results: [] })), null);
   assert.equal(judge(receipt([{ name: "tests", ok: false, no_verdict: true }])), null);
   assert.equal(judge(receipt([{ name: "tests", ok: true }], { ok: false })), null);
-  for (const name of ["import", "godot", "quarantine", "new tests are quick"])
+  for (const name of ["import", "boot", "godot", "quarantine", "new tests are quick"])
     assert.equal(
       judge(receipt([{ name, ok: false }])),
       null,
@@ -97,6 +97,7 @@ test("a red names the test, and the published text stays short and plain", () =>
 test("the branch's code gets no login, token or home of this account", () => {
   const command = testCommand({
     dir: "/w",
+    sandbox: "/s",
     profile: "/w/sandbox.sb",
     node: "/n",
     godot: "/g",
@@ -104,13 +105,7 @@ test("the branch's code gets no login, token or home of this account", () => {
     run: "1",
     pathText: "/bin",
   });
-  assert.deepEqual(command.slice(0, 5), [
-    "/usr/bin/sandbox-exec",
-    "-f",
-    "/w/sandbox.sb",
-    "/usr/bin/env",
-    "-i",
-  ]);
+  assert.deepEqual(command.slice(0, 5), ["/s", "-f", "/w/sandbox.sb", "/usr/bin/env", "-i"]);
   assert.ok(command.includes("HOME=/w/work/home"));
   assert.ok(!command.some((word) => /TOKEN|SSH_AUTH/.test(word)));
 });
@@ -157,6 +152,7 @@ test("the sandbox holds", { skip: process.platform !== "darwin" }, () =>
     assert.ok(!runs("cp /bin/launchctl l && ./l submit -l branch-tester-probe -- /usr/bin/true"));
     assert.ok(!runs("cp /usr/bin/open o && ./o -g -j -a Calculator"), "starts an app");
     assert.ok(!runs("defaults write branch.tester.probe a 1"), "writes preferences");
+    assert.ok(!runs("defaults read NSGlobalDomain"), "reads preferences");
     assert.ok(!runs(`kill -0 ${process.pid}`), "signals others");
   }),
 );
@@ -213,8 +209,9 @@ process.exit(1);
       `#!/bin/sh\ncase "$*" in *statuses*) echo "$*" >> ${dir}/posted; echo '{}';; *) cat ${dir}/pulls.json;; esac\n`,
     );
     tool("npm", "#!/bin/sh\nexit 0\n");
-    // quirk: Linux has no sandbox-exec; the queue stands in for it here and starts what follows it.
-    tool("queue", '#!/bin/sh\nwhile [ "$1" != /usr/bin/env ]; do shift; done\nexec "$@"\n');
+    tool("queue", '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n');
+    // quirk: Linux has no sandbox-exec; this one only starts what follows "-f <profile>".
+    tool("sandbox", '#!/bin/sh\nshift 2\nexec "$@"\n');
     const run = () =>
       spawnSync(
         process.execPath,
@@ -224,6 +221,8 @@ process.exit(1);
             process.execPath,
             "--queue",
             path.join(dir, "bin/queue"),
+            "--sandbox",
+            path.join(dir, "bin/sandbox"),
             "--only",
             "7",
             "--from",

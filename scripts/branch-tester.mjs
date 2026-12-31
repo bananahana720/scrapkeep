@@ -27,8 +27,8 @@ const SKETCH = "sketches/core-loop";
 const TRUNK_REF = "refs/heads/t3/trunk";
 const MERGE_REF = "refs/tester/merge";
 const PACKAGES = ["package.json", "package-lock.json"];
-// quirk: the others (import, engine, quarantine dates, a test's time) also turn red from this computer's own state.
-const RED_STAGES = new Set(["tests", "boot", "plants read", "plants caught"]);
+// quirk: the others (import, boot, engine, quarantine dates, a test's time) also turn red from this computer's own state.
+const RED_STAGES = new Set(["tests", "plants read", "plants caught"]);
 const TICK_MS = 60_000;
 const RUN_LIMIT_MS = 45 * 60_000;
 const TRIES = 2;
@@ -48,6 +48,7 @@ without this account's files.
   --slots <n>          games at once (default 8)
   --test-godot <file>  the engine for headless tests
   --only <number>      test this pull request once and stop
+  --sandbox <file>     use this instead of sandbox-exec (for the test)
   --from <address>     fetch from here instead of GitHub (for the test)
   --no-post            write the result to results.tsv and post nothing
 
@@ -91,7 +92,12 @@ export function verdictOf(receipt, { sha }) {
   }
   if (receipt.ok !== true || receipt.stages.some((row) => row.ok !== true)) return null;
   if (count === 0) return null;
-  return { state: "success", description: `${count} game tests green in ${minutes} min` };
+  const known = Array.isArray(receipt.base_red) ? receipt.base_red.length : 0;
+  const note = known ? `, ${known} of them red on the trunk here too` : "";
+  return {
+    state: "success",
+    description: `No new red: ${count} game tests in ${minutes} min${note}`,
+  };
 }
 
 // quirk: the text comes from a file that branch code can write, and it is published.
@@ -112,16 +118,24 @@ export function sandboxProfile({ dir, home, readable }) {
     "com.apple.coreservices.appleevents",
     "com.apple.coreservices.launchservicesd",
     "com.apple.pasteboard.1",
+    "com.apple.dnssd.service",
+    "com.apple.audio.audiohald",
+    "com.apple.tccd",
+    "com.apple.lsd.open",
+    "com.apple.cfprefsd.agent",
+    "com.apple.cfprefsd.daemon",
   ];
   return `(version 1)
 (allow default)
-(deny network* job-creation lsopen appleevent-send user-preference-write)
+(deny network* job-creation lsopen appleevent-send user-preference-read user-preference-write)
 (deny signal)
 (allow signal (target same-sandbox))
 (deny process-exec ${programs.map((file) => `(literal ${quoted(file)})`).join(" ")})
 (deny mach-lookup ${services.map((name) => `(global-name ${quoted(name)})`).join(" ")})
 (deny file-read* ${subpaths([home, "/Volumes"])})
+(deny file-read-data ${subpaths(["/private/tmp", "/private/var/folders"])})
 (allow file-read-metadata ${[...parents].map((file) => `(literal ${quoted(file)})`).join(" ")})
+(allow file-read-metadata ${subpaths([path.join(dir, "logs")])})
 (allow file-read* ${subpaths([work, path.join(dir, "mirror.git"), path.join(dir, "packages"), ...readable])})
 (deny file-write*)
 (allow file-write* (subpath "/dev") ${subpaths([work])})
@@ -131,6 +145,8 @@ export function sandboxProfile({ dir, home, readable }) {
 `;
 }
 
+// quirk: without the override the engine asks the keychain for certificates at every start, and prints an error when refused.
+// quirk: a hook writes it, so that the checkout of the merge base gets it too.
 // quirk: all of this runs inside the sandbox: the clone is branch code's to change, so nothing outside may trust it.
 const INSIDE = `set -euo pipefail
 dir=$1; node=$2; slots=$3; run=$4
@@ -139,6 +155,14 @@ rm -rf "$TMPDIR"; mkdir -p "$TMPDIR" "$HOME"
 cd "$dir/work"
 [ -e repo/.git/HEAD ] || { rm -rf repo; git clone -q --shared --no-checkout "$dir/mirror.git" repo; }
 cd repo
+mkdir -p .git/hooks .git/info
+cat > .git/hooks/post-checkout <<'HOOK'
+#!/bin/sh
+git ls-files --error-unmatch ${SKETCH}/override.cfg >/dev/null 2>&1 && exit 0
+printf '[network]\\ntls/certificate_bundle_override="/etc/ssl/cert.pem"\\n' > ${SKETCH}/override.cfg || true
+HOOK
+chmod +x .git/hooks/post-checkout
+echo '/${SKETCH}/override.cfg' > .git/info/exclude
 git fetch -q --no-tags origin +${MERGE_REF}:${MERGE_REF}
 git checkout -q --force --detach ${MERGE_REF}
 git clean -fdq -e '*.png' -e '*.jpg' -e '*.webp' -e '*.res' -e '*.import'
@@ -154,7 +178,17 @@ rm -rf node_modules; ln -s "$dir/packages/node_modules" node_modules
 exec "$node" scripts/sketch-fast.mjs --base HEAD^1 --budget ${260 * 4} --width "$slots" --ci-godot-only
 `;
 
-export function testCommand({ dir, profile, node, godot, testGodot, slots, run, pathText }) {
+export function testCommand({
+  dir,
+  sandbox,
+  profile,
+  node,
+  godot,
+  testGodot,
+  slots,
+  run,
+  pathText,
+}) {
   const env = withGodotBin(godot, {
     HOME: path.join(dir, "work", "home"),
     TMPDIR: path.join(dir, "work", "tmp"),
@@ -167,7 +201,7 @@ export function testCommand({ dir, profile, node, godot, testGodot, slots, run, 
     ...(testGodot ? { SCRAPKEEP_TEST_GODOT: testGodot } : {}),
   });
   return [
-    "/usr/bin/sandbox-exec",
+    sandbox,
     "-f",
     profile,
     "/usr/bin/env",
@@ -185,7 +219,7 @@ export function testCommand({ dir, profile, node, godot, testGodot, slots, run, 
 }
 
 function parseFlags(argv) {
-  const flags = { slots: 8, post: true };
+  const flags = { slots: 8, post: true, sandbox: "/usr/bin/sandbox-exec" };
   const names = {
     "--repo": "repo",
     "--dir": "dir",
@@ -195,6 +229,7 @@ function parseFlags(argv) {
     "--slots": "slots",
     "--only": "only",
     "--from": "from",
+    "--sandbox": "sandbox",
   };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--no-post") flags.post = false;
@@ -217,6 +252,7 @@ function makeTester(flags) {
   const logs = path.join(dir, "logs");
   const outer = path.join(dir, "outer-home");
   for (const folder of [logs, outer, packages, work]) mkdirSync(folder, { recursive: true });
+  const profile = path.join(dir, "sandbox.sb");
   const say = (line) => console.log(`${new Date().toISOString()} ${line}`);
 
   const gh = (args) =>
@@ -300,11 +336,15 @@ function makeTester(flags) {
     writeFileSync(mark, want);
   };
 
+  // quirk: branch code can put a link or a pipe there, so a sandboxed cat reads it, with a time limit.
   const readReceipt = () => {
-    const folder = path.join(work, "repo", "artifacts", "local", "receipts");
     try {
-      const name = readdirSync(folder).find((file) => /^fast-[\w-]+\.json$/.test(file));
-      return JSON.parse(readFileSync(path.join(folder, name), "utf8"));
+      const text = execFileSync(
+        flags.sandbox,
+        ["-f", profile, "/bin/sh", "-c", "cat repo/artifacts/local/receipts/fast-*.json"],
+        { cwd: work, encoding: "utf8", timeout: 10_000, maxBuffer: 1 << 26, env: {} },
+      );
+      return JSON.parse(text);
     } catch {
       return null;
     }
@@ -322,7 +362,6 @@ function makeTester(flags) {
   const play = (pull, logFile) =>
     new Promise((resolve) => {
       const run = String(Date.now());
-      const profile = path.join(dir, "sandbox.sb");
       const readable = [
         flags.godot.replace(/\.app\/.*$/, ".app"),
         ...(flags.testGodot ? [flags.testGodot] : []),
@@ -330,6 +369,7 @@ function makeTester(flags) {
       writeFileSync(profile, sandboxProfile({ dir, home: realpathSync(os.homedir()), readable }));
       const command = testCommand({
         dir,
+        sandbox: flags.sandbox,
         profile,
         node: process.execPath,
         godot: flags.godot,
