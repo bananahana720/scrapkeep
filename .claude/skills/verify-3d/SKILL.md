@@ -45,7 +45,7 @@ It does not see a thing that floats, looks like its neighbour, or is made of the
 Watch a quarter of the speed (`time 0.25`), from the worst angle: from the front, from below, from right beside it, and at play distance. Ask the question of your kind:
 
 - Item, weapon: does it open in steps a hand could follow, does it kick, does it stand on something?
-- Debris: do big pieces fall like heavy ones, are no two alike, does every piece come to rest on the ground?
+- Debris: does the struck side give way first, do broken parts leave with the blow, do big pieces fall like heavy ones, are no two alike, does every piece come to rest on the ground?
 - Fire, smoke, lightning: can you still see every danger and the ball behind it? Does it thin out instead of stopping?
 - Place, prop: what holds it up? Where is it worn, and why there?
 - Event: do you know it is coming, where the peak is, and what it left behind?

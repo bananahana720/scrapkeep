@@ -58,7 +58,7 @@ Six rules for every model, effect, place and event, not only for what walks.
 2. **Set numbers before you build:** size beside the ball (2 m across), weight, speed, timing. A number has a source, or it says "estimate".
 3. **Set limits:** what it can never do, such as bend past a hinge.
 4. **Respect contact.** What touches the world grips it, dents it or gets pushed by it. The rolling ball is the exception: it is never gripped, held or slowed. There the other thing gives way.
-5. **Nothing moves all at once.** Heavy parts lead, loose parts follow and settle late. The answer to a blow or a key still starts in the very next picture, and a warning and its blow stay on time: only what hangs loose may be late. To test it, show fresh viewers the same hit with and without the delay and ask which one looks heavier.
+5. **Nothing moves all at once.** In a movement of its own the heavy part leads and the light ones follow. In a hit the struck side gives way first, in the very next picture, and the rest is carried after it. Parts that break off leave with the blow, not after it: five fresh viewers mostly found a machine whose parts left late lighter, and one that folds against the ball heavier than one that stands still. What still hangs on, such as a torn plate or a cable, swings late and settles last (from films of real crashes, not tested here). A warning and its blow stay on time.
 6. **Check, then look.** First the automatic check, then a slow look from the worst angle, in the game.
 
 | Kind | Numbers and limits to set | Faults to catch | Check | Look |
@@ -71,7 +71,7 @@ Six rules for every model, effect, place and event, not only for what walks.
 | Places and props | size beside the ball, wear, what holds it up | floating props, stretched textures, repeats | `sketch:lint` (sizes, parts that hang in the air), `park_props_test`, `tile_check.py` | `look-walk` |
 | Events | build-up, peak, aftermath | a danger without a warning, a hard cut at the end | `film-check`, `warning_*_test` | console: `event` |
 
-How to run each one is in the skill `verify-3d`. A check names where to look; it never replaces the look. A piece or an effect that must go for speed's sake sinks, fades or leaves while nobody looks at it.
+How to run each one is in the skill `verify-3d`. A check names where to look; it never replaces the look. A piece or an effect that must go for speed's sake sinks, fades or leaves while nobody looks at it. A piece comes to rest on the real points of its mesh: on the corner of its bounding box it hovers.
 
 ## Animation
 
