@@ -172,6 +172,16 @@ func _decks() -> void:
 	_t.check("the wind takes all the screens once two are gone", groups.left_in(SCREENS) == 0, "%d left" % groups.left_in(SCREENS))
 	_t.check("and the ball goes on", screens["reached"] and screens["kept"] > 0.8, str(screens))
 
+	var lines: SmashGroups = groups
+	var bare := await _roll(Vector2(-30, 40), Vector2(1, 0), 30.0, 26.0)
+	var wash := await _roll(Vector2(-26, 88), Vector2(1, 0), 30.0, 26.0)
+	print("SMASH over open deck ", bare, " through a drying line ", wash)
+	var _gave: bool = _t.check("a drying line gives way", lines.left_in("loom_wash") == 2, "%d left" % lines.left_in("loom_wash"))
+	var _free: bool = _t.check("and takes nothing off the ball", wash["reached"] and wash["kept"] > bare["kept"] - 0.03, "%s against %s" % [wash, bare])
+	var rope := await _roll(Vector2(16, 96), Vector2(0, 1), 30.0, 25.0)
+	var _snapped: bool = _t.check("the rope over the lip snaps", lines.left_in("loom_line") == 0)
+	var _kept: bool = _t.check("and takes nothing off the ball", rope["reached"] and rope["kept"] > 0.9, str(rope))
+
 	var spools := await _roll(Vector2(0, -478), Vector2(0, 1), 40.0, 60.0)
 	var ball: Vector3 = _g.player.ball_position()
 	var ahead := 0

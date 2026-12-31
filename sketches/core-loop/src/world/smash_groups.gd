@@ -28,9 +28,13 @@ const PIECES := {
 	"saggar_stack": {"size": Vector3(2.4, 8.0, 2.4), "tier": 1, "family": "masonry"},
 	# Two of them carry a curtain of loose threads between them.
 	"curtain_post": {"size": Vector3(0.5, 6.5, 0.5), "tier": 1, "family": "wood"},
+	"walk_rail": {"size": Vector3(0.6, 1.4, 6.2), "tier": 1, "family": "wood"},
+	"drying_line": {"size": Vector3(14.2, 4.0, 0.7), "tier": 1, "family": "wood"},
+	# A rope over the road, a ball high.
+	"mooring_line": {"size": Vector3(2.5, 1.9, 40.0), "tier": 1, "family": "wood"},
 }
 # These snap, tear or spill with a sound of their own on top of the wood.
-const SOUNDS := {"warp_frame": SNAP, "wind_screen": SNAP, "cloth_line": SNAP, "cage_rope": SNAP, "curtain_post": SNAP, "dye_vat": SPILL}
+const SOUNDS := {"warp_frame": SNAP, "wind_screen": SNAP, "cloth_line": SNAP, "cage_rope": SNAP, "curtain_post": SNAP, "drying_line": SNAP, "mooring_line": SNAP, "dye_vat": SPILL}
 # A loose spool goes mostly the way the ball goes, and a little the way it was knocked, so a stack fans out.
 const FAN := 0.4
 const GUST_GAP_S := 0.14

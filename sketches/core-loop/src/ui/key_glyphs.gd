@@ -254,13 +254,14 @@ func record_use(use: String) -> void:
 # `icon` (icons.gd). It stands LESSON_SHOWN at a time, behind every other key, waits while a boss's
 # bar, a card or a voice line is up, and is gone for good after record_use(id). With `at` it stands on the
 # thing the move works on, without a picture.
-# Another action is the next step of the same move and gets the whole time again.
-func teach(id: String, action: String, icon := "", at := Vector3.INF) -> void:
+# Another action is the next step of the same move and gets the whole time again. "pressing": the moment is over in a
+# second or two, so the key waits for no bar, no voice line and no other key.
+func teach(id: String, action: String, icon := "", at := Vector3.INF, pressing := false) -> void:
 	if profile.uses(id) > 0:
 		return
 	if not _lessons.has(id) or _lessons[id].action != action:
 		_lessons[id] = {"action": action, "left": LESSON_SHOWN, "rest": 0.0}
-	_lessons[id].merge({"icon": icon, "at": at, "held": false}, true)
+	_lessons[id].merge({"icon": icon, "at": at, "held": false, "pressing": pressing}, true)
 
 
 # Something else comes first: the key goes at once and keeps the time it has left until teach() is called again.
@@ -288,11 +289,12 @@ func _lesson_now(delta: float, view: Dictionary, alone: bool) -> String:
 			_lessons.erase(id)
 	for id: String in _lessons:
 		_lessons[id].rest = maxf(0.0, _lessons[id].rest - delta)
-	if not alone or view.get("hushed", false) or view.get("learning_drive", false):
+	if view.get("learning_drive", false):
 		return ""
+	var waits: bool = not alone or view.get("hushed", false)
 	for id: String in _lessons:
 		var lesson: Dictionary = _lessons[id]
-		if lesson.rest > 0.0 or lesson.held:
+		if lesson.rest > 0.0 or lesson.held or (waits and not lesson.pressing):
 			continue
 		if not _covered.has(id):
 			lesson.left -= delta
@@ -485,6 +487,8 @@ func step(delta: float, view: Dictionary) -> void:
 	var lesson := _lesson_now(delta, view, candidates.is_empty())
 	if lesson != "":
 		_points[lesson] = _lessons[lesson].at if _lessons[lesson].at.is_finite() else _points["boost"]
+		if _lessons[lesson].pressing and urgent == "":
+			candidates.clear()
 		candidates.append({"verb": lesson, "state": "", "word": ""})
 	if lock.is_finite() and ready["boost"] and urgent == "":
 		candidates = candidates.filter(func(prompt): return prompt["verb"] == "boost")
@@ -1184,13 +1188,16 @@ func _drawn_face() -> Dictionary:
 
 # The track under a key says: hold it.
 func _holds(verb: String) -> bool:
-	return verb in [PULL, "bail"] or (verb == "winch" and _line == "world")
+	return verb in [PULL, "bail", "sail"] or (verb == "winch" and _line == "world")
 
 
 func _held_share(verb: String) -> float:
 	if verb == "bail":
 		@warning_ignore("unsafe_method_access")
 		return game.combat.ultimate.end_share()
+	if verb == "sail":
+		@warning_ignore("unsafe_method_access")
+		return game.hud.first_steps.sail_share()
 	return minf(_winch_s / WINCH_HELD_S, 1.0)
 
 

@@ -36,6 +36,9 @@ const LOOKS := {
 	"bitts": {"model": "hd_mooring_bitts", "blows": "Bitts"},
 	"windlass": {"model": "hd_mooring_windlass", "blows": "WindlassPost"},
 	"saggar_stack": {"boxes": 8},
+	"walk_rail": {"model": "hd_walk_rail", "blows": "WalkRail"},
+	"drying_line": {"model": "isle_cloth_line", "blows": "Cloth_*"},
+	"mooring_line": {"model": "isle_mooring_rope", "part": "Taut", "left": "Frayed"},
 }
 const FRAME_SCALE := 1.4
 # Clay boxes, one on the other.
@@ -80,6 +83,8 @@ const LINE_SAG_SCALE := [0.85, 1.22, 1.02, 1.28, 0.94]
 const CLOTH_FRAY_MAX_M := 0.95
 const CLOTH_FLOOR_Y := -7.95
 const BLOW_S := 2.4
+# The cloths of one drying line leave one after the other.
+const CLOTH_GAP_S := 0.12
 const BLOW_M := 46.0
 # Per-screen [width, height, lean_l, lean_r, belly, torn] for the 6 lookout wind screens.
 # Center pair (indices 2, 3) stays narrower and lower so the road gap stays open.
@@ -223,7 +228,9 @@ func broke(id: String, group_id: String, index: int, ball: Vector3, going: Vecto
 		_run(_topple.bind(low, side, -side if swept else side), TOPPLE_S)
 		_snap(Transform3D(rest.global_basis.scaled_local(Vector3.ONE * FRAME_SCALE), foot), clampf((ball.y - foot.y) / FRAME_SCALE, 1.5, 7.0), side)
 	elif look.has("blows"):
-		_blow_off(rest.find_child(_named(look["blows"], index), true, false), going, 0.0, index)
+		var parts := rest.find_children(_named(look["blows"], index), "Node3D", true, false)
+		for i in parts.size():
+			_blow_off(parts[i], going, i * CLOTH_GAP_S, index + i)
 	if _yarn.has(group_id):
 		_run(_wind_in.bind(_yarn[group_id], index), YARN_BACK_S)
 

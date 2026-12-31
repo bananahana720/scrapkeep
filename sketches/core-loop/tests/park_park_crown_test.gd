@@ -68,6 +68,8 @@ const POCKETS := {
 	"drum_raft_bounty": ["risk", ["common", "rare"]],
 	"drum_locker": ["hidden", []],
 }
+const CAMP_THINGS := 4
+const CAMP_THINGS_M := 32.0
 const OUT_OF_SIGHT := ["ground_the_kites"]
 const THINGS_M := 80.0
 const SUMMIT_M := 137.0
@@ -123,6 +125,12 @@ func _run() -> void:
 
 	var fails := pin_failures(park)
 	t.check("the stage's pins hold on the committed file", fails.is_empty(), "; ".join(fails))
+	var thin := camps_without_things(park)
+	var _full: bool = t.check("each camp has at least %d things to smash" % CAMP_THINGS, thin.is_empty(), "; ".join(thin))
+	var laid: Dictionary = park
+	var swept := laid.duplicate(true)
+	swept["smash_rows"] = []
+	var _bare: bool = t.check("planted: without its groups a camp is bare", not camps_without_things(swept).is_empty())
 	var event_failures := lightning_failures(park)
 	t.check("needle_strikes registers supported runtime event states", event_failures.is_empty(), "; ".join(event_failures))
 	var cue_failures := music_cue_failures(park)
@@ -200,6 +208,22 @@ func _check_floor(graph, park: Dictionary) -> void:
 	var stepped = GraphLoader.read(BAKE_DIR + "/graph.bin")
 	stepped.py[GraphLoader.lattice_index(64.0, 470.0)] += 3.0
 	t.check("planted: a 3 m step in the bowl fails the beacon rule", not GraphTool.beacon_check(stepped, park)["ok"])
+
+
+static func camps_without_things(park: Dictionary) -> Array:
+	var spots := []
+	for row: Dictionary in park["smash_rows"]:
+		for at: Array in row["at"]:
+			spots.append(Vector2(at[0], at[1]))
+	for row: Dictionary in park["destructible_rows"]:
+		spots.append(Vector2(row["at"][0], row["at"][2]))
+	var out := []
+	for home: Dictionary in park["home_rows"]:
+		var post := Vector2(home["post"]["at"][0], home["post"]["at"][1])
+		var near: int = spots.filter(func(at: Vector2) -> bool: return at.distance_to(post) < CAMP_THINGS_M).size()
+		if near < CAMP_THINGS:
+			out.append("%d at %s" % [near, home["id"]])
+	return out
 
 
 static func ruling_failures(info: Dictionary, park: Dictionary) -> Array:
