@@ -127,6 +127,7 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 		_comparisons = KitArt.comparisons(node, _art, world_one, shell, _piece)
 		_clips = Control.new()
 		_clips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		@warning_ignore("return_value_discarded")
 		_clips.draw.connect(_draw_clips)
 		add_child(_clips)
 		return

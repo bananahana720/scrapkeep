@@ -69,6 +69,7 @@ class _Line:
 	const SAG := 16.0
 
 	var hung: Callable
+
 	func _process(_delta: float) -> void:
 		if is_visible_in_tree():
 			queue_redraw()
@@ -82,6 +83,7 @@ class _Line:
 		var pool := Vector2(size.x * 0.86, size.y * 1.15)
 		draw_texture_rect(KitArt.GLOW, Rect2(lamp + Vector2(-pool.x * 0.5, 20.0 - pool.y * 0.36), pool), false, Color(Makers.LAMP, 0.34))
 		draw_line(Vector2(middle, 0.0), lamp, Color("15110e"), 4.0, true)
+		@warning_ignore_start("return_value_discarded")
 		var rope := PackedVector2Array([Vector2(-10.0, tops[0].y - 54.0)])
 		for i in tops.size():
 			var next: Vector2 = tops[i]
@@ -94,6 +96,7 @@ class _Line:
 		for step in range(1, 9):
 			var t := step / 8.0
 			rope.append(from.lerp(end, t) + Vector2(0.0, SAG * 4.0 * t * (1.0 - t)))
+		@warning_ignore_restore("return_value_discarded")
 		draw_polyline(rope * Transform2D(0.0, Vector2(0.0, -3.0)), Color(0.0, 0.0, 0.0, 0.45), 7.0, true)
 		draw_polyline(rope, Color("5a4630"), 6.0, true)
 		draw_polyline(rope * Transform2D(0.0, Vector2(0.0, 1.4)), Color("a98a5c"), 2.0, true)
@@ -190,8 +193,8 @@ func is_open() -> bool:
 func _clip_points() -> Array:
 	var out := []
 	var mine := get_global_transform().affine_inverse()
-	for card in cards():
-		if card.get("hang") == null or card.size.x <= 1.0:
+	for card: TreeCard in cards():
+		if card.size.x <= 1.0:
 			continue
 		var seat: Transform2D = mine * card.get_global_transform()
 		for x: float in [TreeCard.JobCard.CLIP_IN, card.size.x - TreeCard.JobCard.CLIP_IN]:
@@ -492,7 +495,7 @@ func _ball_screen() -> Vector2:
 	return _arrival.origin
 
 
-func _send_to_bar(card: Control) -> void:
+func _send_to_bar(card: TreeCard) -> void:
 	var hud = _hud()
 	var destination := Rect2()
 	if hud != null and hud.ability_bar != null:
@@ -509,11 +512,12 @@ func _play_out(chosen_index: int) -> void:
 	_tween = create_tween().set_parallel(true)
 	var list := cards()
 	for i in list.size():
-		var card: Control = list[i]
+		var card: TreeCard = list[i]
 		if UiTokens.reduced_motion:
 			_tween.tween_property(card, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)
 		elif i == chosen_index:
 			_send_to_bar(card)
+			@warning_ignore("return_value_discarded")
 			_tween.tween_method(card.tear, 0.0, 1.0, FADE_OUT * 1.45)
 		else:
 			_tween.tween_property(card, "hang", Vector3(0.0, -card.size.y - 260.0, 0.10), FADE_OUT * 1.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

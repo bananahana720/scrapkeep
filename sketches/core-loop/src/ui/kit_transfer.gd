@@ -26,7 +26,8 @@ func _init() -> void:
 
 func launch(card: Control, emblem: Dictionary, destination: Rect2, ball := Vector2.INF) -> float:
 	var local := get_global_transform_with_canvas().affine_inverse()
-	_from = local * card.get_global_transform_with_canvas() * (emblem.rect as Rect2)
+	var picture: Rect2 = emblem.rect
+	_from = local * card.get_global_transform_with_canvas() * picture
 	_target = local * destination if destination.has_area() else Rect2()
 	_ball = local * ball if ball.is_finite() else Vector2(size.x * 0.5, size.y * 0.72)
 	_mark = emblem.texture

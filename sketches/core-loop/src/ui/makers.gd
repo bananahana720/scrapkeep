@@ -107,13 +107,13 @@ static func draw(canvas: CanvasItem, piece: String, rect: Rect2, light := Color.
 	var edge := (corner + pad)
 	var outer := rect.grow(pad)
 	# A small panel gets smaller rivets rather than overlapping ones.
-	var fit := minf(1.0, minf(outer.size.x, outer.size.y) / (edge * 2.0))
-	if fit < 1.0:
-		outer = rect.grow(pad * fit)
+	var small := minf(1.0, minf(outer.size.x, outer.size.y) / (edge * 2.0))
+	if small < 1.0:
+		outer = rect.grow(pad * small)
 	var src := edge * SCALE
 	var size := tex.get_size()
-	var xs := [outer.position.x, outer.position.x + edge * fit, outer.end.x - edge * fit, outer.end.x]
-	var ys := [outer.position.y, outer.position.y + edge * fit, outer.end.y - edge * fit, outer.end.y]
+	var xs := [outer.position.x, outer.position.x + edge * small, outer.end.x - edge * small, outer.end.x]
+	var ys := [outer.position.y, outer.position.y + edge * small, outer.end.y - edge * small, outer.end.y]
 	var us := [0.0, src, size.x - src, size.x]
 	var vs := [0.0, src, size.y - src, size.y]
 	for i in 3:
@@ -151,9 +151,9 @@ static func fit(font: Font, words: String, width: float, preferred: int, least :
 
 
 # Ink on paper: the letters lie in the stock, so the light side of the press mark shows under them.
-static func print_words(canvas: CanvasItem, font: Font, at: Vector2, words: String, px: int, ink: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
-	canvas.draw_string(font, at + Vector2(0.0, 1.2), words, align, width, px, Color(1.0, 0.95, 0.82, 0.32 * ink.a))
-	canvas.draw_string(font, at, words, align, width, px, ink)
+static func print_words(canvas: CanvasItem, font: Font, at: Vector2, words: String, px: int, tone: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	canvas.draw_string(font, at + Vector2(0.0, 1.2), words, align, width, px, Color(1.0, 0.95, 0.82, 0.32 * tone.a))
+	canvas.draw_string(font, at, words, align, width, px, tone)
 
 
 # Uneven ink for a node of its own: a stamp ("wear" near 0.5) or a print on card (0.2).
