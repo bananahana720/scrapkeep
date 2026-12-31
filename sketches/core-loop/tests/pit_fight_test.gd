@@ -412,13 +412,16 @@ func _wakes() -> void:
 		"asleep before %s, awake %s, job %s" % [asleep, game.flow.engaged(), pit.job(warden)])
 	t.check("the crew stands down and is still there", not crew.is_empty() and not locks.yard_ahead() and locks.leaving().size() == crew.size(),
 		"%d landed, %d leaving, lock %s" % [crew.size(), locks.leaving().size(), locks.lock_state])
-	for i in 2 * Engine.physics_ticks_per_second:
-		await physics_frame
+	# Out of sight a leaving machine is taken away, so its last place counts.
 	var gained := []
-	for i in crew.size():
-		if is_instance_valid(crew[i]):
-			gained.append(snappedf(Vector2(crew[i].global_position.x - rig.global_position.x, crew[i].global_position.z - rig.global_position.z).length() - before[i], 0.1))
-	t.check("and rolls off, away from the Warden", gained.size() == crew.size() and gained.all(func(m): return m > 8.0), "metres further out %s" % str(gained))
+	gained.resize(crew.size())
+	gained.fill(0.0)
+	for tick in 2 * Engine.physics_ticks_per_second:
+		await physics_frame
+		for i in crew.size():
+			if is_instance_valid(crew[i]):
+				gained[i] = snappedf(Vector2(crew[i].global_position.x - rig.global_position.x, crew[i].global_position.z - rig.global_position.z).length() - before[i], 0.1)
+	t.check("and rolls off, away from the Warden", gained.all(func(m): return m > 8.0), "metres further out %s" % str(gained))
 	# The crew stands on a run-up; later parts roll through there.
 	for member in crew:
 		if is_instance_valid(member):

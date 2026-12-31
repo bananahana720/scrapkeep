@@ -16,7 +16,7 @@ const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const GRAB_HEIGHT := 5.0
 const BALL_WEIGHT_UNDER := 0.1
 const ENGAGE_REACH := 80.0
-const CALL_REACH := 130.0
+const CALL_REACH := 60.0
 # A lift this near the hoist lies among the skips and would be slammed for one.
 const LIFTS_STILL := 60.0
 # While the Warden is awake and the ball is this near, the park's crews keep away from the hoist. Past the second
