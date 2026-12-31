@@ -84,16 +84,12 @@ func setup(game) -> void:
 	_rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_rest)
 	_rest.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_game.events.player_blow.connect(_see_way_out)
+	OpenWay.listen(_game.ctx, _see_way_out)
 
 
-# The marks are gone a moment later, so the last blow is looked at while it lands.
-func _see_way_out(blow: Dictionary) -> void:
-	if not is_inside_tree() or not _game.run.took_last_health():
-		return
-	var ball: Vector3 = _game.ctx.player.ball_position()
-	way_out = OpenWay.find(OpenWay.marks(get_tree()), _game.ctx.terrain, ball, _game.ctx.player.state.velocity, Callable(_game.combat, "_ball_can_roll"))
-	_way_frame = blow["frame"]
+func _see_way_out(way: PackedVector3Array, frame: int) -> void:
+	way_out = way
+	_way_frame = frame
 
 
 # `row` is the day as it was kept, `blow` the last blow that landed, if it was the one that ended the run.
@@ -311,25 +307,19 @@ func _draw() -> void:
 
 
 func _draw_way_out(cam: Camera3D) -> void:
-	if way_out.size() < 2 or _t < WAY_AT_S:
+	if way_out.size() < 2 or _t < WAY_AT_S or Array(way_out).any(cam.is_position_behind):
 		return
 	var drawn := minf(1.0, (_t - WAY_AT_S) / DRAW_S)
 	var tip := way_out[-1]
 	var way := (tip - way_out[0]).slide(Vector3.UP).normalized()
-	var points := PackedVector2Array()
-	for at in way_out.slice(0, maxi(2, ceili(way_out.size() * drawn))):
-		if cam.is_position_behind(at):
-			return
-		points.append(cam.unproject_position(at))
-	_stroke(points, EventKinds.role_color("live"))
-	if drawn < 1.0:
-		return
-	var head := PackedVector2Array()
-	for at: Vector3 in [tip - way.rotated(Vector3.UP, 0.62) * WAY_HEAD_M, tip, tip - way.rotated(Vector3.UP, -0.62) * WAY_HEAD_M]:
-		if cam.is_position_behind(at):
-			return
-		head.append(cam.unproject_position(at))
-	_stroke(head, EventKinds.role_color("live"))
+	_stroke(_on_screen(cam, way_out.slice(0, maxi(2, ceili(way_out.size() * drawn)))), EventKinds.role_color("live"))
+	if drawn >= 1.0:
+		_stroke(_on_screen(cam, [tip - way.rotated(Vector3.UP, 0.62) * WAY_HEAD_M, tip, tip - way.rotated(Vector3.UP, -0.62) * WAY_HEAD_M]),
+			EventKinds.role_color("live"))
+
+
+static func _on_screen(cam: Camera3D, points: PackedVector3Array) -> PackedVector2Array:
+	return PackedVector2Array(Array(points).map(cam.unproject_position))
 
 
 static func _tip(way: Vector2, frame: Vector2) -> Vector2:

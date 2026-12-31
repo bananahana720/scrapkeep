@@ -1,10 +1,17 @@
 extends RefCounted
 
+@warning_ignore_start("return_value_discarded")
+
 # The way out of a mark on the ground that was open when it hit: over the ground from the ball to the nearest place that
 # no mark covered, with nothing solid and no drop in between. A way ahead of the rolling ball is worth more than one
 # behind it, and one it had no time to roll counts as shut.
 # way_out.gd leads the ball out of one mark while it still can. This looks back once, after the blow, at every mark there was.
 
+const Combat := preload("res://src/combat/combat.gd")
+const Context := preload("res://src/core/context.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const Player := preload("res://src/movement/player_ball.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -20,6 +27,23 @@ const BLINK_S := 0.35
 const UNTIMED_S := 1.0
 const AHEAD := 0.45
 const UP_M := 1.0
+
+
+# Tells `seen` the way and the frame of the blow that took the last health. The marks are gone a moment later, so it is
+# looked for while the blow lands.
+static func listen(ctx: Context, seen: Callable) -> void:
+	var events: GameEvents = ctx.events
+	events.player_blow.connect(_look.bind(ctx, seen))
+
+
+static func _look(blow: Dictionary, ctx: Context, seen: Callable) -> void:
+	var run: RunState = ctx.run
+	if not run.took_last_health():
+		return
+	var player: Player = ctx.player
+	var terrain: Terrain = ctx.terrain
+	var combat: Combat = ctx.spawner
+	seen.call(find(marks(player.get_tree()), terrain, player.ball_position(), player.state.velocity, combat._ball_can_roll), int(blow["frame"]))
 
 
 # The marks on the ground that hit just now. A mark may be on its way out of the tree when its blow is told.

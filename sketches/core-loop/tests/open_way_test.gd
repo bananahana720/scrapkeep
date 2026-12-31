@@ -15,7 +15,7 @@ extends SceneTree
 const Context := preload("res://src/core/context.gd")
 const Flow := preload("res://src/core/flow.gd")
 const Game := preload("res://src/game.gd")
-const LastHit := preload("res://src/ui/last_hit.gd")
+const NextMorning := preload("res://src/ui/next_morning.gd")
 const Player := preload("res://src/movement/player_ball.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -90,7 +90,8 @@ func _run() -> void:
 	_t.check("(d) a wave is jumped, not left", not OpenWay.marks(self).has(wave))
 	_clear()
 
-	var hit := game.find_child("NextMorning", true, false).get("hit") as LastHit
+	var morning: NextMorning = game.next_morning
+	var hit := morning.hit
 	var run: RunState = _ctx.run
 	player.reset_to(_ball)
 	_ring(_ball, 4.0)
