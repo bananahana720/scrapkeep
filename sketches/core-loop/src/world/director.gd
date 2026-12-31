@@ -154,6 +154,7 @@ var strike_near := false
 var rhythm: CrowdRhythm = null
 var _arrival_s := ARRIVAL
 var _last_ball := Vector2.INF
+var _horde_spots: Array = []
 var stage := 0
 var _row := {}
 var pressure_row := {}
@@ -622,8 +623,21 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 		var stood := arrivals.size()
 		if not _timer_pack(alive, then, velocity, forward, home_alive):
 			break
-		groups -= int(arrivals.size() > stood)
+		if arrivals.size() > stood:
+			groups -= 1
+			_horde_spots.append_array(arrivals.slice(stood).map(func(a: Dictionary) -> Vector2: return a.at))
 	_arrival_s = ARRIVAL
+
+
+## The middle of a horde that was called since the last question, INF for none.
+func take_horde() -> Vector2:
+	if _horde_spots.is_empty():
+		return Vector2.INF
+	var middle := Vector2.ZERO
+	for spot: Vector2 in _horde_spots:
+		middle += spot / _horde_spots.size()
+	_horde_spots.clear()
+	return middle
 
 
 func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive := {}) -> bool:

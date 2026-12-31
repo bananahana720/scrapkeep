@@ -2189,6 +2189,7 @@ func _hold_crowd() -> void:
 # How long one count of the free machines holds.
 const ATTACKERS_S := 0.1
 var _attackers := 0
+var _horde_told := false
 var _attackers_until := -1
 
 
@@ -2356,6 +2357,19 @@ func _step_camp_posts(ball: Vector3) -> void:
 		CampWork.gather(pack, ctx.root, ctx.player, terrain, ctx.events, Vector3(row.way.x, 0.0, row.way.y), INF, Vector2.INF, row)
 
 
+# A horde is told like a storm: the siren, the word, and a mark at the picture's edge towards the place it comes to.
+func _tell_horde() -> void:
+	if director.rhythm == null or ctx.calm:
+		return
+	var at := director.take_horde()
+	if at.is_finite():
+		_horde_told = true
+		ctx.events.event_announced.emit("horde", Director.CrowdRhythm.SIGN_S, terrain.drop_point(at.x, at.y, 2.0))
+	elif _horde_told and director.rhythm.phase != Director.CrowdRhythm.Phase.SIGN:
+		_horde_told = false
+		ctx.events.event_started.emit("horde")
+
+
 func _step_director(delta: float) -> void:
 	if crown_works != null and crown_works.quiet():
 		return
@@ -2381,6 +2395,7 @@ func _step_director(delta: float) -> void:
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
 	var due: Array = director.advance(delta, alive, Vector2(ball.x, ball.z), Vector2(v.x, v.z), Vector2(forward.x, forward.z), _home_alive)
+	_tell_horde()
 	for tier in director.take_threat_rises():
 		ctx.events.threat_rose.emit(tier)
 	if not ctx.calm and not director.arrivals.is_empty():
