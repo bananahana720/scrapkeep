@@ -1064,7 +1064,8 @@ func _tip(piece: Dictionary, delta: float) -> bool:
 	if "sinks" in piece:
 		if not piece.has("bed"):
 			piece.bed = _bed(turn.inverse() * Vector3.DOWN, piece.edges)
-		side = turn * (piece.bed as Vector3)
+		var bed: Vector3 = piece.bed
+		side = turn * bed
 	var tall := size.max_axis_index() if size[size.max_axis_index()] > STANDS * size[size.min_axis_index()] else -1
 	for i in 3:
 		if i == tall or piece.has("bed"):
