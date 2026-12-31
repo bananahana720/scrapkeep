@@ -1,3 +1,4 @@
+# smoke: solo timeout=300s
 extends SceneTree
 # guards: src/core/moment_watch.gd _end_fight_lines step setup
 
