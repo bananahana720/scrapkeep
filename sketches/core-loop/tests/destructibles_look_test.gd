@@ -33,6 +33,7 @@ const SIZES := {
 }
 
 var t := T.new("destructibles_look_test")
+const SmashGroups := preload("res://src/world/smash_groups.gd")
 
 
 class FakeAudio extends RefCounted:
@@ -61,6 +62,7 @@ func _run() -> void:
 	_colour_law_controls()
 	_sounds()
 	_module_sounds()
+	_named_stuffs()
 	_flies_as_itself()
 	_braced()
 	_torn()
@@ -343,6 +345,22 @@ func _flies_as_itself() -> void:
 			var dull: Color = thrown[0]["color"]
 			t.check("%s flies dull and in an earthen colour" % family, dull.s < 0.7 and dull.r > dull.b, str(dull))
 		mod.queue_free()
+
+
+# Cloth, bales and cabinets do not break as wood, by the families their real rows carry.
+func _named_stuffs() -> void:
+	var want := {"cloth_line": "cloth", "wind_screen": "cloth", "deck_kite": "cloth", "storm_kite": "cloth", "freight_bale": "bale", "meter_cabinet": "dials"}
+	var families := {}
+	for kind: String in ["cloth_line", "wind_screen", "deck_kite"]:
+		families[kind] = String(SmashGroups.PIECES[kind]["family"])
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_crown.json"))
+	for row: Dictionary in park["destructible_rows"]:
+		var family := String(row.get("family", ""))
+		if want.has(family):
+			families[family] = family
+	for name: String in want:
+		@warning_ignore("return_value_discarded")
+		t.eq("%s breaks as %s" % [name, want[name]], Kit.sfx_id_for(1, String(families.get(name, ""))) if families.has(name) else "no such row", "destructible_" + String(want[name]))
 
 
 func _module_sounds() -> void:

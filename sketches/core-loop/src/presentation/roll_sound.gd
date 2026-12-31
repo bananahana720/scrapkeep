@@ -7,6 +7,7 @@ extends Node
 
 const RollResponse := preload("res://src/presentation/roll_response.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # A ground only the ear knows.
@@ -60,6 +61,9 @@ const REST_DB := -5.0
 # How fast it steps back for a warning: quick, but no step in the loop.
 const ROOM_DB_S := 120.0
 const SINK_S := 4.0
+# Water where world_fx.gd tracks none is a film over rock: less of a splash, and no second one sooner than this.
+const SPLASH_DB := -4.0
+const SPLASH_COOL_S := 1.0
 const WAKE_S := 0.2
 
 # 0 to 1: how much of the voice is there, and how far it has sunk.
@@ -74,6 +78,7 @@ var _grounds := {}
 var _room_db := 0.0
 var _air_s := 0.0
 var _ground: int = RollResponse.SAND
+var _splash_wait := 0.0
 var _even_s := 0.0
 var _even_mps := 0.0
 var _even_kind := -1
@@ -99,6 +104,9 @@ func _process(delta: float) -> void:
 
 
 func step(delta: float, speed: float, touching: bool) -> void:
+	_splash_wait -= delta
+	if touching and speed >= WorldFx.SPLASH_SPEED and motion.kind == RollResponse.WATER and (_ground != RollResponse.WATER or _air_s > SEAM_S):
+		_splash()
 	_air_s = 0.0 if touching else _air_s + delta
 	var share := smoothstep(FROM_MPS, FROM_MPS + FADE_IN_MPS, speed) if _air_s <= SEAM_S else 0.0
 	heard = move_toward(heard, share, delta / (UP_S if share > heard else DOWN_S))
@@ -113,6 +121,15 @@ func step(delta: float, speed: float, touching: bool) -> void:
 	_turn(speed / (TAU * Tuning.RADIUS), level + DB.dent + 0.5 * HEAVY_DB * motion.weight)
 	_tend_grounds(delta, level + DB.ground + DRIFT_DB * motion.drift,
 			lerpf(GROUND_PITCH.x, GROUND_PITCH.y, quick) * (1.0 + DRIFT_PITCH * motion.drift))
+
+
+func _splash() -> void:
+	if _splash_wait > 0.0 or WorldFx.splashes():
+		return
+	_splash_wait = SPLASH_COOL_S
+	@warning_ignore("unsafe_method_access")
+	var at: Vector3 = _player.shown_position()
+	var _voice := WorldFx.WorldSound.one_shot("ball_splash", get_parent(), at, SPLASH_DB)
 
 
 func _tire(delta: float, speed: float) -> void:

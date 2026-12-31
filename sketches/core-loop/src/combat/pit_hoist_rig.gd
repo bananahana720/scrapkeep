@@ -119,6 +119,8 @@ const PROP_RADIUS := 0.8
 const PROP_GAP := 1.2
 const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
 const SPLINTERS := 9
+# How large the bits of ore are that fly from a slam and from a broken load.
+const BITS: Array[float] = [0.45, 0.7]
 # A slam this near the middle of the deck is a blow on the prop: the hole and the planks right round it.
 const PROP_SLAM := HATCH + 3.6
 # The planks jump this far when the prop is hit.
@@ -149,6 +151,7 @@ var _look := Look.new()
 var _bucket := Look.bucket()
 var _bucket_plates := Look.bucket_plates()
 var _bucket_stave := Look.bucket_stave()
+var _splinter := Look.box(Vector3(0.14, 1.3, 0.14))
 var _open_paints := {}  # A ramp or a skip between the lens and the ball opens round the ball.
 var _clear: Array[float] = []
 var _armed: Array[bool] = []
@@ -245,10 +248,23 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 	_build_deck()
 	_build_cage()
 	_build_answer()
+	_ready_loose()
 	pose()
 	add_to_group(COVERS)
 	add_to_group(ChaseCamera.FILLED_RAMP)
 	built.emit()
+
+
+# Everything of it that will fly has its paint made now. Made as it breaks, the driver met it there for the first time
+# and the picture stood still for a second just before the Warden fell.
+func _ready_loose() -> void:
+	var flies: Array[Node3D] = [_leaves[0], props[0], Look.view(_splinter, _look.timber()), Look.view(_bucket_stave, _look.skip_iron())]
+	for radius: float in BITS:
+		flies.append(_look.loose_stone(radius, 0))
+	for piece in flies:
+		LoosePaint.prepare(piece, self)
+		if not piece.is_inside_tree():
+			piece.free()
 
 
 func plate_lies() -> bool:
@@ -663,7 +679,7 @@ func crest_mark(i: int) -> Vector3:
 func puff(at: Vector3) -> void:
 	var up: float = ground.height(at.x, at.z)
 	for k in 7:
-		var bit := make_rock(0.45)
+		var bit := make_rock(BITS[0])
 		bit.global_position = Vector3(at.x, up + 0.3, at.z)
 		var away := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 7.0)
 		_let_fly(bit, away * 5.0 + Vector3.UP * 5.0, away * 2.0)
@@ -842,7 +858,7 @@ func _wear_props(blows: int) -> void:
 			props[k].mesh = _worn[k][mini(blows, _worn[k].size() - 1)]
 	for k in SPLINTERS:
 		var away := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / SPLINTERS)
-		var bit := Look.view(Look.box(Vector3(0.14, 1.3, 0.14)), _look.timber(), away * PROP_REACH + Vector3.UP * (2.0 + k % 3))
+		var bit := Look.view(_splinter, _look.timber(), away * PROP_REACH + Vector3.UP * (2.0 + k % 3))
 		add_child(bit)
 		_let_fly(bit, _last_velocity * 0.4 + away * 6.0 + Vector3.UP * 7.0, away.cross(Vector3.UP) * 6.0)
 
@@ -903,7 +919,7 @@ func shatter_rock(rock: Node3D) -> void:
 	if bucket != null:
 		_break_bucket(bucket)
 	for k in 6:
-		var bit := make_rock(0.7)
+		var bit := make_rock(BITS[1])
 		bit.global_position = rock.global_position
 		var away := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 6.0)
 		_let_fly(bit, away * 7.0 + Vector3.UP * 8.0, away * 3.0)

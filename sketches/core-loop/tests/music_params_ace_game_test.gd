@@ -7,6 +7,8 @@ const Music := preload("res://src/presentation/music_engine.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const WardenMusic := preload("res://src/presentation/warden_music.gd")
 const Rows := preload("res://src/presentation/music_rows.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Bank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
@@ -79,8 +81,7 @@ func _run() -> void:
 	t.near("ACE threat waits for phrase", _other_target(ace), before)
 	audio._on_pressure(0.0)
 	_pump_to(audio, boundary + 8192)
-	var expected: float = 1.0 - 0.1 / audio.parameter_threat_range
-	t.near("sampled threat reaches performing ACE band", ace.pressure, expected, 0.0001)
+	t.near("a machine near that strikes no blow leaves the ACE band waiting", ace.pressure, MixRows.WAITING_THREAT, 0.0001)
 	t.check("audible ACE layer opens after threat", _other_target(ace) > before)
 	if not t.check("performing ACE band records committed parameters", ace.get("parameter_layer_log") is Array):
 		game.queue_free()
@@ -89,11 +90,29 @@ func _run() -> void:
 		return
 	var change: Dictionary = ace.parameter_layer_log.back()
 	t.eq("audible ACE threat change commits on phrase", int(change.at), boundary)
-	t.near("ACE other stem keeps profile level at sampled gain", _other_target(ace), _profile_other(ace) * _shelf(expected), 0.0001)
+	t.near("ACE other stem keeps profile level at sampled gain", _other_target(ace), _profile_other(ace) * _shelf(MixRows.WAITING_THREAT), 0.0001)
 	t.check("ACE committed change reaches actual gain and PCM", ace.voices.any(func(v): return v.stem == "other" and v.gain > 0.0) and Array(audio.out_music).any(func(v): return v.length_squared() > 0.0))
+	# The first blow is heard from the next bar; the phrase has seven more to go.
+	var bar: int = engine.bar_len()
+	var fight_at := boundary + bar
+	var expected: float = 1.0 - 0.1 / audio.parameter_threat_range
+	var events: GameEvents = game.get("events")
+	events.player_hit.emit(1.0, "chaser")
+	_pump_to(audio, fight_at - 4096)
+	var _waits := t.near("a first blow waits for the bar", ace.pressure, MixRows.WAITING_THREAT, 0.0001)
+	_pump_to(audio, fight_at + 8192)
+	var _full := t.near("a first blow brings the full threat to the ACE band", ace.pressure, expected, 0.0001)
+	var logged: Array = ace.parameter_layer_log
+	var met: Dictionary = logged.back()
+	var _on_bar := t.eq("a first blow commits on the bar, and is no danger called", [int(met.at), String(met.danger)], [fight_at, ""])
+	var commits := logged.size()
+	enemy.global_position += Vector3.UP * 12.0
+	events.player_hit.emit(1.0, "chaser")
+	_pump_to(audio, fight_at + bar * 2 + 8192)
+	var _once := t.eq("a second blow in the same fight commits nothing", logged.size(), commits)
 	ace.solo = ["other"]
 	var other_peak := 0.0
-	var other_end: int = boundary + engine.bar_len() * 2
+	var other_end: int = engine.clock + bar * 2
 	while engine.clock < other_end:
 		audio._pump(mini(4096, other_end - engine.clock))
 		for sample in audio.out_music:
@@ -153,7 +172,7 @@ func _run() -> void:
 	var file := FileAccess.open("user://ke10-ace-commits.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify({"schema": "scrapkeep-ace-parameters/1", "commits": ace.parameter_layer_log, "samples": engine.parameter_sample_log, "band_muted": engine.band_muted, "isolated_other_peak": other_peak, "misses": ace.misses, "short_reads": ace.short_reads}))
 	file.close()
-	t.check("ACE recorded parameter commits obey chosen boundaries", ace.parameter_layer_log.all(func(c): return c.timing.is_empty() or (c.timing.phrase and c.timing.phrase_step % (Harmony.STEPS_PER_BAR * Harmony.PHRASE_BARS) == 0) or Rows.danger(c.danger) or ((c.ultimate or c.speed) and c.timing.phrase_step % Harmony.STEPS_PER_BAR == 0)))
+	t.check("ACE recorded parameter commits obey chosen boundaries", ace.parameter_layer_log.all(func(c): return c.timing.is_empty() or (c.timing.phrase and c.timing.phrase_step % (Harmony.STEPS_PER_BAR * Harmony.PHRASE_BARS) == 0) or Rows.danger(c.danger) or ((c.ultimate or c.speed or c.at == fight_at) and c.timing.phrase_step % Harmony.STEPS_PER_BAR == 0)))
 	print("KE10_ACE_TRACE ", ProjectSettings.globalize_path("user://ke10-ace-commits.json"))
 	enemy.free()
 	game.queue_free()
