@@ -4,6 +4,8 @@ const Count := preload("res://src/combat/dam_count.gd")
 const Miss := preload("res://src/combat/dam_miss.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const Phrase := preload("res://src/combat/dam_phrase.gd")
+const ReliefValve := preload("res://src/combat/relief_valve.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
@@ -599,18 +601,27 @@ func valve_turns() -> bool:
 
 # The turning valve and how long it has turned, or an empty dictionary.
 func hanging() -> Dictionary:
-	return {"at": _view.valve.at(), "age": _turned} if _turned > 0.0 and _view != null else {}
+	if _turned <= 0.0 or _view == null:
+		return {}
+	var valve: ReliefValve = _view.valve
+	return {"at": valve.at(), "age": _turned}
 
 
 # A shot at the turning valve lets his steam out: what whistles goes, and the water comes sooner and runs longer.
-func shot(weapon: String, from: Vector3, to: Vector3, w) -> void:
-	if not is_instance_valid(w) or w.hp <= 0.0 or _view == null or not valve_turns() or not _view.valve.struck(from, to, weapon):
+func shot(weapon: String, from: Vector3, to: Vector3, w: Node3D) -> void:
+	if not is_instance_valid(w) or _view == null or not valve_turns():
+		return
+	var valve: ReliefValve = _view.valve
+	var health: float = w.get("hp")
+	if health <= 0.0 or not valve.struck(from, to, weapon):
 		return
 	phrase.hush()
 	vent.call_off()
 	count.hurry()
 	_view.shut_valve()
-	w.fleet.events().world_fact.emit(VALVE_SHUTS, _view.valve.at())
+	var crew: Object = w.get("fleet")
+	var events: GameEvents = crew.call("events")
+	events.world_fact.emit(VALVE_SHUTS, valve.at())
 	_log(w, "valve")
 
 

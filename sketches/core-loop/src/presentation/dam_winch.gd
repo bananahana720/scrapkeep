@@ -34,7 +34,9 @@ const FACE := "ffe6a6"
 # The open part is its eye: behind steel while a blow would only bounce off, wide and lit while one counts.
 const EYE_WIDE := 1.75
 # Its relief valve sits beside it, on the right hand of whoever looks up at it, on a pipe out of the shell.
-const VALVE_BESIDE := 7.0
+const VALVE_BESIDE := 10.0
+# He hangs far behind the yard, so his valve is larger than a pipe's.
+const VALVE_GROWN := 1.8
 const VALVE_PIPE := 0.42
 # From a blow that does not count the drum swings away from whoever struck it and back, wider than anything a robot
 # does when it breaks.
@@ -259,8 +261,9 @@ func _hang_valve() -> void:
 	var pipe := CylinderMesh.new()
 	pipe.top_radius = VALVE_PIPE
 	pipe.bottom_radius = VALVE_PIPE
-	pipe.height = VALVE_BESIDE - ReliefValve.SIZE
-	var _stub := _part(valve, pipe, Vector3(0.0, (VALVE_BESIDE + ReliefValve.SIZE) * 0.5, -ReliefValve.SIZE * 0.55), _iron)
+	var reach := VALVE_BESIDE / VALVE_GROWN
+	pipe.height = reach - ReliefValve.SIZE
+	var _stub := _part(valve, pipe, Vector3(0.0, (reach + ReliefValve.SIZE) * 0.5, -ReliefValve.SIZE * 0.55), _iron)
 	valve.visible = false
 
 
@@ -273,7 +276,7 @@ func _pose_valve(w, driver, dt: float) -> void:
 	var way: Vector3 = (w.fleet.ctx.player.shown_position() - _core.global_position).slide(Vector3.UP)
 	var out := way.normalized() if way.length() > 0.1 else Vector3.FORWARD
 	var aside := Vector3.UP.cross(out)
-	valve.global_transform = Transform3D(Basis(out.cross(aside), -aside, out).orthonormalized(), _core.global_position + aside * VALVE_BESIDE)
+	valve.global_transform = Transform3D(Basis(out.cross(aside), -aside, out).orthonormalized().scaled(Vector3.ONE * VALVE_GROWN), _core.global_position + aside * VALVE_BESIDE)
 
 
 # A shot has let the steam out: a white breath at the wheel, and the mark on the ground goes.
