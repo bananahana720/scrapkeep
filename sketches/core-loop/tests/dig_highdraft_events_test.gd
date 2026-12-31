@@ -339,6 +339,9 @@ func _lift_cage() -> void:
 		return
 	t.eq("its form is the cage climbing", facts.filter(func(f): return f.kind == "world").map(func(f): return f.fact), ["cage_rising"])
 	var cage: Node3D = handler.active[id].cage
+	var mark: Node3D = handler.active[id].mark
+	t.check("its outline lies on the ground while it is still deep in the shaft", ["Vessel", "Footprint"].all(func(part: String) -> bool:
+		return mark.has_node(part) and mark.get_node(part).is_visible_in_tree() and mark.get_node(part).mesh.get_surface_count() > 0))
 	var low := cage.position.y
 	t.check("the cage starts deep in the shaft", low <= -(Fleet.CAGE_HEIGHT_M + Fleet.SHAFT_DEPTH_M) + 0.01, "y %.2f" % low)
 	t.check("the home sleeps through the warning", not stage.game.home_live(stage.home.id))
@@ -356,6 +359,8 @@ func _lift_cage() -> void:
 	t.check("the lift's sound and deck meet at the mouth of the shaft", arrival != null
 		and deck.global_position.is_equal_approx(expected) and arrival.global_position.is_equal_approx(expected),
 		"expected %s, deck %s, cue %s" % [expected, deck.global_position, arrival.global_position if arrival != null else "missing"])
+	t.check("and the cage is there to be seen as it lands", (deck.get_node("CageTrussFrame") as Node3D).is_visible_in_tree()
+		and (mark.get_node("Vessel") as Node3D).is_visible_in_tree())
 	handler.on_slammed(Vector3(at.x + 40.0, ground, at.y))
 	t.eq("a slam outside the cage leaves it", handler.cages_dropped, 0)
 	handler.on_slammed(Vector3(at.x + 2.0, ground + 0.5, at.y - 1.0))
