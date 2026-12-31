@@ -1,16 +1,17 @@
 {
-  "bake_json_sha256": "da62df3eb42cdf7f0eb162d7aac74a1df895939d3f2dc3d45a1b205bc507ef7b",
+  "bake_json_sha256": "0d79acac2fbdb2cc42b2ae205b1d1a3508c72d3c064ca34bbde43675da3556bc",
   "files": {
-    "cliff_mask.bin": "d84501d77aae5a63f7297bc090d0a0dea0709dd4bbf40a50e7f7fc14ce857c36",
-    "cliffs.res": "3cf4c3bdad996edc4e10be075cd720b8094615c0ac35b1da4f6c088277c8d652",
-    "rubble.bin": "792c906331582090d65ed7ad3988152ee02f40babff0c0c96a7f099832481a35"
+    "cliff_mask.bin": "4e06caade4872f1d7b5354957e0acdeb32d367b773862e2df17440f967ea9177",
+    "cliffs.res": "ad44735ea26654619b4201807e3ce084914a2d9ffea8dd2ea169e7d53fac8b91",
+    "rubble.bin": "efbdb5a307900baf8f2dfcd4ac43dee7f7229205aa967a3a4642bba1eedd2cf2"
   },
   "map": "park_islands",
-  "park_sha256": "a23728e08eba1f19af57957074c794ffdc2708d543642b9c588f954d02e6f4d3",
+  "park_sha256": "3687b5dcb174cc24b752bb38179a2bc41d13153867957aee1c765383a239c59a",
   "schema": "scrapkeep-cliff-bake/1",
-  "stones": 1010,
-  "tiles": 86,
-  "tool_sha256": "40a0aecfb8549481b60507a2637f3a6489d7908f53f008b2aa0c7186782443bd",
-  "triangles": 704810,
-  "vertices": 363171
+  "stones": 1198,
+  "tiles": 87,
+  "tool_sha256": "b4bda5ea827ea0591f715366792469a1edc98f4e212a20fb864e37613243359d",
+  "triangles": 703497,
+  "turned_sha256": "missing",
+  "vertices": 363000
 }

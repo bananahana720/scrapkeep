@@ -798,6 +798,84 @@
    "fragment": ""
   },
   {
+   "id": "crown_post_door",
+   "element": "anchor_field",
+   "landform": "sky_island",
+   "society": "none",
+   "at": [
+    -22,
+    358
+   ],
+   "y": null,
+   "size": [
+    12,
+    9,
+    12
+   ],
+   "yaw_deg": 0,
+   "verb": "swing",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "anchor_hoodoo",
+   "stamp": "",
+   "hole": false,
+   "budget": "detail",
+   "routes": [],
+   "fragment": ""
+  },
+  {
+   "id": "crown_post_w",
+   "element": "anchor_field",
+   "landform": "sky_island",
+   "society": "none",
+   "at": [
+    -112,
+    486
+   ],
+   "y": null,
+   "size": [
+    12,
+    9,
+    12
+   ],
+   "yaw_deg": 0,
+   "verb": "swing",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "anchor_hoodoo",
+   "stamp": "",
+   "hole": false,
+   "budget": "detail",
+   "routes": [],
+   "fragment": ""
+  },
+  {
+   "id": "crown_post_n",
+   "element": "anchor_field",
+   "landform": "sky_island",
+   "society": "none",
+   "at": [
+    -6,
+    590
+   ],
+   "y": null,
+   "size": [
+    12,
+    9,
+    12
+   ],
+   "yaw_deg": 0,
+   "verb": "swing",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "anchor_hoodoo",
+   "stamp": "",
+   "hole": false,
+   "budget": "detail",
+   "routes": [],
+   "fragment": ""
+  },
+  {
    "id": "landing_post_w",
    "element": "anchor_field",
    "landform": "sky_island",
@@ -1531,6 +1609,30 @@
     -150
    ]
   }
+ ],
+ "smash_rows": [
+  {"id": "landing_spools", "piece": "rope_spool", "at": [[0, -572, 0], [-1.9, -566.5, 0], [1.9, -566.5, 0], [-3.8, -561, 0], [0, -561, 0], [3.8, -561, 0]]},
+  {"id": "landing_camp", "piece": "walk_rail", "at": [[-14, -616, 125], [-14, -609.5, 125], [14, -616, 55], [14, -609.5, 55]]},
+  {"id": "landing_wash", "piece": "drying_line", "at": [[-34, -560, 60], [34, -575, 120]]},
+  {"id": "landing_screens", "piece": "wind_screen", "at": [[-13, -487, 0], [-7.8, -488, -5.5], [-2.6, -489, -1.8], [2.6, -489, 1.8], [7.8, -488, 5.5], [13, -487, 0]], "after": 2, "gust": true},
+  {"id": "landing_line", "piece": "mooring_line", "at": [[16, -456, 90]]},
+  {"id": "yard_vats", "piece": "dye_vat", "at": [[-6, -292, 0], [6, -262, 0], [-6, -232, 0]], "spill": {"length_m": 30, "width_m": 9, "push": 9, "cap": 34}},
+  {"id": "yard_camp", "piece": "stone_basket", "at": [[-42, -166, 0], [-39, -169.5, 0], [-42, -182, 0], [-39, -186, 0]]},
+  {"id": "yard_kites", "piece": "deck_kite", "at": [[5, -165, 10], [-5, -153, -10], [5, -141, 10], [-5, -129, -10]]},
+  {"id": "yard_wash", "piece": "drying_line", "at": [[28, -190, 110], [28, -125, 110]]},
+  {"id": "yard_line", "piece": "walk_rail", "at": [[-9.75, -95, 90], [-3.25, -95, 90], [3.25, -95, 90], [9.75, -95, 90]]},
+  {"id": "drum_spools", "piece": "rope_spool", "at": [[0, 60, 0], [-1.9, 65.5, 0], [1.9, 65.5, 0]]},
+  {"id": "drum_loads", "piece": "stone_basket", "at": [[-6, 161, 0], [-2.5, 157, 20], [2.5, 157, -20], [6, 161, 10]]},
+  {"id": "drum_nets_camp", "piece": "walk_rail", "at": [[-51, 196, 170], [-54, 189, 170], [-48, 212, 170], [-53, 217, 170]]},
+  {"id": "drum_line", "piece": "drying_line", "at": [[0, 215, 0]]},
+  {"id": "storm_raft_loads", "piece": "stone_basket", "at": [[196, -440, 0], [199.5, -443, 20], [199.5, -437, -20], [203, -440, 45]]},
+  {"id": "storm_raft_wash", "piece": "drying_line", "at": [[212, -420, 0]]},
+  {"id": "drum_raft_loads", "piece": "stone_basket", "at": [[214, 144, 0], [217.5, 141, 20], [217.5, 147, -20], [221, 144, 45]]},
+  {"id": "kite_raft_camp", "piece": "walk_rail", "at": [[-250, -136, 30], [-246, -142, 30], [-281, -160, 120], [-276, -164, 120]]},
+  {"id": "kite_raft_spools", "piece": "rope_spool", "at": [[-207, -176, 90], [-212.5, -178, 90], [-212.5, -174, 90]]},
+  {"id": "crown_west_loads", "piece": "stone_basket", "at": [[-92, 440, 0], [-95, 443.5, 20], [-92, 447, 45]]},
+  {"id": "crown_east_loads", "piece": "stone_basket", "at": [[92, 500, 0], [95, 503.5, 20], [92, 507, 45]]},
+  {"id": "crown_door_spools", "piece": "rope_spool", "at": [[0, 368, 0], [-1.9, 373.5, 0], [1.9, 373.5, 0]]}
  ],
  "destructible_rows": [
   {"id": "yard_peg_1", "tier": 1, "family": "lacing_peg", "at": [-76, 0, -198], "size": [1.16, 2.57, 1.2], "sheet": {"home": "alcove_anchor_crew", "hinge": [-88, -185], "length_m": 27, "width_m": 28, "drop_m": 8}},

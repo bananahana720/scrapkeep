@@ -17,7 +17,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 
 # Sheets of each park: one for each landing curve, and eight round the Islands' bowl.
-const SHEETS := {"park_islands": 12, "park_crown": 2}
+const SHEETS := {"park_islands": 13, "park_crown": 2}
 # The part of a sheet beside its foot that is felt for ground, and how far under the cloth that may lie.
 const FELT_M := 10.0
 const SINKS_M := 0.4
@@ -32,6 +32,8 @@ const SPAR_Z := [0.0, 0.7, 1.3]
 const SPAR_ABOVE_M := 8.0
 # Round the bowl the ground still holds in places up to this far out.
 const SPAR_PLANT_M := 5.0
+# Before the loom's landing curve the deck runs on, a step lower, under the three spars at its foot.
+const RUNS_ON := {"park_islands": 3}
 const SET_DOWN_S := 0.4
 # The curve carries the ball out by itself, so it starts almost at rest.
 const ROLL_FROM_M := 8.0
@@ -89,7 +91,7 @@ func _park(map: String) -> void:
 		var bare := points.filter(func(p: Vector3) -> bool: return not _held(p))
 		t.check("%s: ground under all of the cloth at its foot" % sheet.name, not points.is_empty() and bare.is_empty(),
 			"%d of %d places bare, %s" % [bare.size(), points.size(), bare.slice(0, 3)])
-	_spars(cloth)
+	_spars(cloth, int(RUNS_ON.get(map, 0)))
 	_strips(cloth)
 	for sheet: MeshInstance3D in sheets:
 		for share: float in ACROSS:
@@ -129,7 +131,7 @@ func _points(mesh: Mesh) -> Array:
 
 
 # The spars at the feet slope down outward. Those at the top of a curve lie on the deck.
-func _spars(cloth: Node3D) -> void:
+func _spars(cloth: Node3D, runs_on: int) -> void:
 	var seats := {}
 	for view: MultiMeshInstance3D in cloth.find_children("hd_canvas_edge_*", "MultiMeshInstance3D", true, false):
 		for seat: Transform3D in view.get_meta("seats"):
@@ -147,7 +149,7 @@ func _spars(cloth: Node3D) -> void:
 			feet += 1
 			caught += int(not _held(seat * Vector3(0.0, 0.0, SPAR_Z[-1] + SPAR_PLANT_M)))
 	t.check("ground under every spar out to its rope", not seats.is_empty() and bare.is_empty(), "%d places bare on %d spars, %s" % [bare.size(), seats.size(), bare.slice(0, 3)])
-	t.check("planted: spars %.0f m further out hang over nothing" % SPAR_PLANT_M, feet > 0 and caught == feet, "%d of %d" % [caught, feet])
+	t.check("planted: spars %.0f m further out hang over nothing" % SPAR_PLANT_M, feet > runs_on and caught == feet - runs_on, "%d of %d" % [caught, feet])
 
 
 func _strips(cloth: Node3D) -> void:
