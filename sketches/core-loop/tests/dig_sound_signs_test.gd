@@ -1,6 +1,6 @@
 extends SceneTree
 # smoke: timeout=300s
-# guards: src/presentation/sound_twins.gd ACT
+# guards: src/combat/lamp_swarm.gd _commit
 
 # What the Dig's machines and falls say by sound is there to be seen for as long as it sounds: each one is played for
 # real in the yard, and its sign is looked for on every tick from the sound's start to the blow.
