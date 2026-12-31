@@ -11,6 +11,7 @@ const Rogue := preload("res://src/combat/rogue.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Vault := preload("res://src/combat/vault.gd")
 const CodexEntries := preload("res://src/combat/codex_entries.gd")
+const Context := preload("res://src/core/context.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -2148,6 +2149,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var playing: bool = ctx.flow.in_play()
 	ctx.camera.shoulder_target = 1.0 if playing and ctx.player.kit.mounted else 0.0
+	var seen: Context = ctx
+	seen.tell_camera(playing)
 	if not playing or ctx.run.class_def == null:
 		return
 	_clock += delta

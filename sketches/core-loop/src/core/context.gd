@@ -84,6 +84,12 @@ func build_module() -> Node:
 	return build
 
 
+# Told in every step, so the picture can follow a fight and the player's shots (fight_framing.gd).
+func tell_camera(playing: bool) -> void:
+	var fights: bool = playing and screen_busy != null and screen_busy.call(&"fighting")
+	camera.follow_fight(playing and player.intent.fire_held, fights)
+
+
 func aim_origin() -> Vector3:
 	return camera.aim_origin()
 
