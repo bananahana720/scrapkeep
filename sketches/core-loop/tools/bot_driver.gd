@@ -17,6 +17,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const SkillBand := preload("res://tools/skill_band.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
+const HordeCrowd := preload("res://src/world/horde_crowd.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const BotKite := preload("res://tools/bot_kite.gd")
 const BotFairness := preload("res://tools/bot_fairness.gd")
 const BotFightLog := preload("res://tools/bot_fight_log.gd")
@@ -1551,24 +1553,25 @@ func _roam(delta: float) -> void:
 
 # The square with the most of them that the ball reaches without turning on the spot. False when too few are there.
 func _mow(delta: float) -> bool:
-	var crowd = game.world.crowd
+	var crowd: HordeCrowd = game.world.light_horde
 	if crowd == null or crowd.light.alive() < MOW_FEWEST:
 		return false
-	var ball: Vector3 = game.player.ball_position()
-	var ahead: Vector3 = game.player.planar_velocity().normalized()
+	var player: PlayerBall = game.player
+	var ball := player.ball_position()
+	var ahead := player.planar_velocity().normalized()
 	var best := 0.0
-	var goal := ball
+	var there := ball
 	for x: int in range(-MOW_SQUARES, MOW_SQUARES + 1):
 		for z: int in range(-MOW_SQUARES, MOW_SQUARES + 1):
 			var off := Vector3(x, 0.0, z) * MOW_SQUARE_M
 			var worth: float = crowd.light.near(ball + off, MOW_SQUARE_M * 0.6) * (1.0 + 0.5 * off.normalized().dot(ahead))
 			if worth > best:
 				best = worth
-				goal = ball + off + off.normalized() * MOW_SQUARE_M
+				there = ball + off + off.normalized() * MOW_SQUARE_M
 	if best < MOW_FEWEST * 0.5:
 		return false
 	_goal = "mow"
-	_drive_clear(goal, null, delta)
+	_drive_clear(there, null, delta)
 	return true
 
 

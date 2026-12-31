@@ -14,7 +14,7 @@ const SECONDS := 5.0
 
 # The crowd only borrows it, so it is kept here.
 var _floor := Floor.new()
-var _settings := {"many": "64,128,256", "stage": "1", "speed": "6", "shot": "", "at": "2.5"}
+var _settings: Dictionary[String, String] = {"many": "64,128,256", "stage": "1", "speed": "6", "shot": "", "at": "2.5"}
 
 
 class Floor:
@@ -22,7 +22,7 @@ class Floor:
 
 	func heights(spots: PackedVector2Array) -> PackedFloat64Array:
 		var level := PackedFloat64Array()
-		level.resize(spots.size())
+		var _sized := level.resize(spots.size())
 		return level
 
 
@@ -41,7 +41,7 @@ func _run() -> void:
 	camera.far = 400.0
 	root.add_child(camera)
 	var row: Dictionary = Rows.row(int(_settings["stage"]))
-	var numbers := (_settings["many"] as String).split_floats(",")
+	var numbers := _settings["many"].split_floats(",")
 	for many in numbers:
 		var crowd := HordeCrowd.LightCrowd.new()
 		root.add_child(crowd)
@@ -102,10 +102,10 @@ func _scene() -> Node3D:
 	ground.mesh = plane
 	ground.material_override = _paint(Color("8d7a62"))
 	var ball := MeshInstance3D.new()
-	var round := SphereMesh.new()
-	round.radius = 1.0
-	round.height = 2.0
-	ball.mesh = round
+	var shell := SphereMesh.new()
+	shell.radius = 1.0
+	shell.height = 2.0
+	ball.mesh = shell
 	ball.material_override = _paint(Color("4a4f55"))
 	for thing: Node3D in [sun, ground, ball]:
 		root.add_child(thing)

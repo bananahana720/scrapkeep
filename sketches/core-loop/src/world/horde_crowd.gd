@@ -6,7 +6,6 @@ extends Node3D
 # down pays. When and how big is the rhythm's and the rows' to say; how they run is light_crowd.gd's.
 
 const LightCrowd := preload("res://src/combat/light_crowd.gd")
-const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 

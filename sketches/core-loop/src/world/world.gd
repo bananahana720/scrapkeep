@@ -131,7 +131,7 @@ var director
 ## The one horde of the game: its call, its signals.
 var horde := Horde.new()
 ## Its light half.
-var crowd: HordeCrowd
+var light_horde: HordeCrowd
 var events
 var _lost_land: LostLand
 # Where the events stand that are announced or on, by their id.
@@ -2409,57 +2409,71 @@ func tell_horde() -> void:
 
 # The horde's light machines, once for the whole game: they come when its siren ends and run when its rest begins.
 func _raise_crowd() -> void:
-	crowd = HordeCrowd.new()
-	ctx.root.add_child(crowd)
-	crowd.pay = func(at: Vector3, cogs: int) -> void:
-		if not ctx.build.scrapless():
-			ctx.build.scrap.drop_cogs(terrain.loot_point(at, _ball_now()), cogs)
-	crowd.nip = ctx.spawner.crowd_nips if ctx.spawner != null and ctx.spawner.has_method("crowd_nips") else Callable()
-	crowd.fell = func(at: Vector3, count: int) -> void:
+	light_horde = HordeCrowd.new()
+	add_child(light_horde)
+	var ground: Object = terrain
+	light_horde.pay = func(at: Vector3, cogs: int) -> void:
+		var build: Object = ctx.build
+		var scrap: Object = ctx.build.scrap
+		if not build.call(&"scrapless"):
+			scrap.call(&"drop_cogs", ground.call(&"loot_point", at, _ball_now()), cogs)
+	var spawner: Object = ctx.spawner
+	light_horde.nip = Callable(spawner, &"crowd_nips") if spawner != null and spawner.has_method(&"crowd_nips") else Callable()
+	light_horde.fell = func(at: Vector3, count: int) -> void:
 		horde.count_fallen(count)
 		_park_sfx("clank", at, -10.0 + minf(8.0, count), 1.25)
-	crowd.came_in = horde.count_sent
-	crowd.way_in = func() -> Vector3:
-		var ball := _ball_now()
-		var speed: Vector3 = ctx.player.state.velocity
-		var ahead: Vector3 = ctx.heading()
-		var spot: Vector2 = director.spawn_spot(Vector2(ball.x, ball.z), Vector2(speed.x, speed.z), Vector2(ahead.x, ahead.z))
-		return terrain.drop_point(spot.x, spot.y, 0.0) if spot.is_finite() else Vector3.INF
-	horde.horde_called.connect(func(_at: Vector3, _asked: bool) -> void:
+	light_horde.came_in = horde.count_sent
+	light_horde.way_in = _crowd_way_in
+	var _called := horde.horde_called.connect(func(_at: Vector3, _asked: bool) -> void:
+		var crowd: Director = director
 		var gates: Array[Vector3] = []
-		for gate: Vector2 in director.horde_gates():
-			gates.append(terrain.drop_point(gate.x, gate.y, 0.0))
-		crowd.told(gates))
-	horde.horde_begun.connect(crowd.begin)
-	horde.horde_ended.connect(func(_asked: bool, _mown: int, _left: bool) -> void: crowd.leave())
+		for gate: Vector2 in crowd.horde_gates():
+			gates.append(ground.call(&"drop_point", gate.x, gate.y, 0.0))
+		light_horde.told(gates))
+	var _begun := horde.horde_begun.connect(light_horde.begin)
+	var _ended := horde.horde_ended.connect(func(_asked: bool, _mown: int, _left: bool) -> void: light_horde.leave())
+
+
+# A fresh place in the way of the ball, INF for none.
+func _crowd_way_in() -> Vector3:
+	var crowd: Director = director
+	var ground: Object = terrain
+	var told: Object = ctx
+	var ball := _ball_now()
+	var speed: Vector3 = ctx.player.state.velocity
+	var ahead: Vector3 = told.call(&"heading")
+	var spot: Vector2 = crowd.spawn_spot(Vector2(ball.x, ball.z), Vector2(speed.x, speed.z), Vector2(ahead.x, ahead.z))
+	return ground.call(&"drop_point", spot.x, spot.y, 0.0) if spot.is_finite() else Vector3.INF
 
 
 # A park starts: its own kind of light machine, and every blow and shot of the player's is told to them.
 func _enter_crowd(stage: int) -> void:
-	if crowd == null:
+	if light_horde == null:
 		_raise_crowd()
-	var here: RefCounted = terrain.map()
-	crowd.enter(LightCrowdRows.row(stage), terrain, crowd.get_world_3d().direct_space_state,
+	var ground: Object = terrain
+	var here: Object = ground.call(&"map")
+	light_horde.enter(LightCrowdRows.row(stage), ground, light_horde.get_world_3d().direct_space_state,
 		ctx.player.Tuning.RADIUS, _stage_seed + stage, float(here.call(&"sky_below")) if here.has_method(&"sky_below") else -INF)
-	ctx.crowd_struck = crowd.struck
-	ctx.crowd_shot = crowd.shot
+	ctx.crowd_struck = light_horde.struck
+	ctx.crowd_shot = light_horde.shot
 
 
 func _end_crowd() -> void:
 	ctx.crowd_struck = Callable()
 	ctx.crowd_shot = Callable()
-	if crowd != null:
-		crowd.forget()
+	if light_horde != null:
+		light_horde.forget()
 
 
 func _step_crowd(delta: float, ball: Vector3) -> void:
-	if crowd == null:
+	if light_horde == null:
 		return
-	crowd.escort(director.charging)
-	if director.rhythm_held() and not director.charging and crowd.is_on():
-		crowd.leave()
-	crowd.step(delta, ball, ctx.player.state.velocity)
-	director.light_near = crowd.is_on()
+	var crowd: Director = director
+	light_horde.escort(crowd.charging)
+	if crowd.rhythm_held() and not crowd.charging and light_horde.is_on():
+		light_horde.leave()
+	light_horde.step(delta, ball, ctx.player.state.velocity)
+	crowd.light_near = light_horde.is_on()
 
 
 ## Where a told horde lands and how much of its sign is over. Empty when none is on its way.

@@ -47,7 +47,7 @@ class Ground:
 
 	func heights(points: PackedVector2Array) -> PackedFloat64Array:
 		var out := PackedFloat64Array()
-		out.resize(points.size())
+		var _sized := out.resize(points.size())
 		for i in points.size():
 			farthest = maxf(farthest, points[i].x)
 			out[i] = -200.0 if points[i].x > edge else 0.0

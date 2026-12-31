@@ -1,4 +1,5 @@
 extends Node3D
+@warning_ignore_start("return_value_discarded")
 ## A crowd of light machines: plain numbers in packed arrays and one batch of drawings for each kind, no body and no
 ## node for any of them. They run for the ball, heap up where it is tight, climb over what stands in their way on each
 ## other's backs, come down when the foot of a heap is hit, and fly when the ball ploughs through them. The ball is only
@@ -395,7 +396,8 @@ func _look_around() -> void:
 		if blocked:
 			var ray := PhysicsRayQueryParameters3D.create(foot + Vector3.UP * OVER_M, foot + Vector3.UP * 0.2, STATIC_MASK)
 			var hit := _space.intersect_ray(ray)
-			top = (hit.position as Vector3).y - foot.y if not hit.is_empty() else OVER_M
+			var roof: Vector3 = hit.get("position", foot + Vector3.UP * OVER_M)
+			top = roof.y - foot.y
 		if top > 0.35:
 			_solid[_square(foot.x, foot.z)] = foot.y + top
 	_ask = _ask.slice(some)
@@ -412,7 +414,8 @@ func _stack() -> void:
 		var z := _z[i]
 		var c := (floori(z / CELL_M) & WRAP) * SIDE + (floori(x / CELL_M) & WRAP)
 		var below := _count[c]
-		_storey[i] = mini(below / ABREAST, HIGHEST) as int
+		@warning_ignore("integer_division")
+		_storey[i] = mini(below / ABREAST, HIGHEST)
 		_count[c] = below + 1
 		_next[i] = _head[c]
 		_head[c] = i

@@ -203,11 +203,13 @@ func _note(kind: String, row: Dictionary) -> void:
 
 # The light half of the horde: how many stand, stand near the ball, have come and fallen in this horde, and its nips.
 func _light() -> Array:
-	var crowd: Object = _game.world.get("crowd")
+	var crowd: Object = _game.world.light_horde
 	if crowd == null:
 		return [0, 0, 0, 0, 0]
 	var light: Object = crowd.get("light")
-	return [light.call("alive"), light.call("near", _game.player.ball_position(), 25.0), crowd.get("poured"), crowd.get("mown"), crowd.get("nips")]
+	var player: Object = _game.player
+	var ball: Vector3 = player.call("ball_position")
+	return [light.call("alive"), light.call("near", ball, 25.0), crowd.get("poured"), crowd.get("mown"), crowd.get("nips")]
 
 
 func _second() -> void:
