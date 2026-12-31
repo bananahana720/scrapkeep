@@ -821,7 +821,6 @@ async function main() {
 
       const shaders = exportText.match(/\.vulkan\.cache/g)?.length ?? 0;
       if (!shaders) fail("export packed no baked Vulkan shaders");
-      keepBakes(project, bakes);
       console.log("baked Vulkan shader files: " + shaders);
       await cp(stemsFrom, path.join(outDir, "music_ace"), {
         recursive: true,
@@ -863,6 +862,8 @@ async function main() {
             "\n" +
             parkText.slice(-1000),
         );
+      // quirk: gamescope exits 0 even when its Godot was killed, so a bake counts only once the program has started.
+      keepBakes(project, bakes);
       return { smoke: smokeRun, bootText: bootOutput, stemCount: stemsCopied };
     },
     { templates },
