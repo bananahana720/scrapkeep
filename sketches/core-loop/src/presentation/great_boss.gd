@@ -95,7 +95,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 		ground.lay(made)
 	fight.setup(ctx.player, ctx.camera, _sound(), ground, JSON.parse_string(FileAccess.get_file_as_string(PLAN)))
 	ctx.events.heat_laid.emit(fight.works)
-	fight.began.connect(_begin_phase)
+	var _began := fight.began.connect(_begin_phase)
 	fight.bout.kindled.connect(func(_at: Vector3) -> void: _band_stands("open"))
 	fight.bout.thrown.connect(func(_at: Vector3) -> void: _band_stands("closed"))
 	fight.bout.lands = func() -> bool: return ctx.run.big_hit(SOURCE)
@@ -217,7 +217,7 @@ func _begin_phase(which: int) -> void:
 # For the music. The first phase comes with the arena, and the climb is never told: there the band leaves by itself.
 func _tell_phase() -> void:
 	if phase > 1 and phase < BANDS:
-		ctx.events.boss_phase_changed.emit(phase, "")
+		Signal(ctx.events, "boss_phase_changed").emit(phase, "")
 
 
 func _win() -> void:
@@ -239,8 +239,9 @@ func _set_quiet(on: bool) -> void:
 
 
 func _band_stands(how: String) -> void:
-	if _sound() != null:
-		_sound().band_stands(how)
+	var sound: Object = _sound()
+	if sound != null:
+		sound.call("band_stands", how)
 
 
 func _band_leaves() -> void:

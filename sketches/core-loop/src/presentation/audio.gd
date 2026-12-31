@@ -5799,8 +5799,9 @@ func band_stands(state: String) -> void:
 
 
 func _own_band_answers() -> bool:
-	var tuning = ctx.get("tuning") if ctx != null else null
-	return radio_hold == "" and ace_playing() and tuning != null and tuning.option(Tuning.WARDEN_FORM_KEY) == "form"
+	var game: Object = ctx
+	var tuning: Object = game.get("tuning") if game != null else null
+	return radio_hold == "" and ace_playing() and tuning != null and tuning.call("option", Tuning.WARDEN_FORM_KEY) == "form"
 
 
 func _set_boss_phase_section(phase: int) -> void:

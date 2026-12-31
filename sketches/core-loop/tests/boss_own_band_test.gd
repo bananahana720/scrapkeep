@@ -16,18 +16,22 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 const Audio := preload("res://src/presentation/audio.gd")
+const Ace := preload("res://src/presentation/ace_sequencer.gd")
+const Flow := preload("res://src/core/flow.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const GreatBoss := preload("res://src/presentation/great_boss.gd")
 const GreatBout := preload("res://src/world/great_bout.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
 const LAST := 8
 const OWN := "dig-deep"
-const PARTS := ["other", "bass", "drums"]
+const PARTS: Array[String] = ["other", "bass", "drums"]
 
 var t := T.new("boss_own_band_test")
-var game
-var audio
-var ace
+var game: Game
+var audio: Audio
+var ace: Ace
 var hz := 90
 var told: Array = []
 
@@ -37,9 +41,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	if not Array(DirAccess.get_files_at("res://assets/music_ace/dig_deep")).any(func(name): return name.ends_with(".ogg")):
-		AceStub.install()
-	for rate in [60, 90, 120]:
+	if not Array(DirAccess.get_files_at("res://assets/music_ace/dig_deep")).any(func(name: String) -> bool: return name.ends_with(".ogg")):
+		var _dir := AceStub.install()
+	for rate: int in [60, 90, 120]:
 		hz = rate
 		await _fight()
 	quit(t.verdict())
@@ -57,20 +61,22 @@ func _fight() -> void:
 	audio.set_process(false)
 	Harness.boot(game)
 	await physics_frame
-	game.events.boss_arena_entered.connect(func() -> void: told.append("arena"))
-	game.events.boss_phase_changed.connect(func(phase: int, called: String) -> void: told.append([phase, called]))
-	game.flow.enter_stage(LAST, Vector3.ZERO, false)
+	var events: GameEvents = game.events
+	var flow: Flow = game.flow
+	var _r1 := events.boss_arena_entered.connect(func() -> void: told.append("arena"))
+	var _r2 := events.boss_phase_changed.connect(func(phase: int, called: String) -> void: told.append([phase, called]))
+	flow.enter_stage(LAST, Vector3.ZERO, false)
 	await physics_frame
 	told.clear()
-	game.flow.enter_boss(Vector3.ZERO)
-	var boss = _still()
-	_play(8.0)
+	flow.enter_boss(Vector3.ZERO)
+	var boss := _still()
+	var _p1 := _play(8.0)
 	ace = audio.ace
 	_check("the fight has its own band", _pack() == OWN and ace.section == "build", "%s in %s" % [_pack(), ace.section])
 
 	var mark: int = audio.cue_log_total
 	if T.plant_active("--plant-answers-nothing"):
-		game.events.boss_phase_changed.emit(2, "")
+		events.boss_phase_changed.emit(2, "")
 	var quiet := _play(8.0)
 	_check("without a word from the fight the band plays on as it did", quiet == 0.0 and ace.section == "build" and _cues(mark).is_empty(),
 		"%.2f s silent, %s, %s" % [quiet, ace.section, _cues(mark)])
@@ -83,28 +89,28 @@ func _fight() -> void:
 		boss._physics_process(1.0 / hz)
 		if T.plant_active("--plant-wavers"):
 			audio.band_stands("telegraph" if off > 10.0 else "closed")
-		_play(3.0)
+		var _p2 := _play(3.0)
 	_check("near the end of a phase the band steps back once", _entered(since) == ["telegraph"], str(_entered(since)))
 
 	mark = audio.cue_log_total
 	if T.plant_active("--plant-other-pack"):
-		var row: Dictionary = game.flow.boss_row(4)
-		game.flow.boss_row_override[4] = row.merged({"pack": ""}, true)
+		var row: Dictionary = flow.boss_row(4)
+		flow.boss_row_override[4] = row.merged({"pack": ""}, true)
 	_blow(boss, 1, GreatBout.FREE)
 	_drops()
 	_blow(boss, 2, GreatBout.HOT)
 	_drops()
 	if T.plant_active("--plant-twice"):
-		game.events.boss_phase_changed.emit(3, "")
+		events.boss_phase_changed.emit(3, "")
 	_check("phases 2 and 3 are told once each", told == [[2, ""], [3, ""]], str(told))
 	_check("the fight keeps its own band", _pack() == OWN and audio.ace == ace, _pack())
 	_check("and no sting falls into it", _stings(mark).is_empty(), str(_stings(mark)))
 
 	bout.kindled.emit(Vector3.ZERO)
-	_play(4.0)
+	var _p3 := _play(4.0)
 	_check("while the stone is hot the band holds its breath", ace.section == "open", ace.section)
 	bout.thrown.emit(Vector3.ZERO)
-	_play(3.4)
+	var _p4 := _play(3.4)
 	_check("and plays on when the water throws it", ace.section == "build", ace.section)
 
 	told.clear()
@@ -112,7 +118,7 @@ func _fight() -> void:
 	bout.landed.emit(Vector3.ZERO)
 	bout.band_burst.emit(3, Vector3.ZERO)
 	if T.plant_active("--plant-climb-told"):
-		game.events.boss_phase_changed.emit(4, "")
+		events.boss_phase_changed.emit(4, "")
 	boss.fight.climb.slowed.emit()
 	var went: Array = []
 	for i in 12 * hz:
@@ -131,11 +137,11 @@ func _fight() -> void:
 	boss.fight.begin(GreatBout.FREE)
 	told.clear()
 	if T.plant_active("--plant-too-soon"):
-		game.events.boss_phase_changed.emit(2, "")
-	game.flow.retry_stage()
+		events.boss_phase_changed.emit(2, "")
+	flow.retry_stage()
 	_check("tried again, the phase is told after the arena", told == ["arena", [2, ""]], str(told))
-	_still()
-	_play(6.0)
+	var _again := _still()
+	var _p5 := _play(6.0)
 	_check("and the own band is back", _pack() == OWN and audio.ace.section in ["drop", "build"] and audio.music_heard(), "%s in %s" % [_pack(), audio.ace.section])
 	boss.exit_arena()
 	game.free()
@@ -143,11 +149,11 @@ func _fight() -> void:
 
 
 # The blow that ends a phase, as the stone gives it.
-func _blow(boss, phase: int, next: int) -> void:
-	boss.fight.bout.state = next
+func _blow(boss: GreatBoss, phase: int, next: int) -> void:
+	boss.fight.bout.set("state", next)
 	boss.fight.bout.band_burst.emit(phase, Vector3.ZERO)
 	if T.plant_active("--plant-on-the-blow"):
-		ace.drop_now()
+		var _at := ace.drop_now()
 
 
 func _drops() -> void:
@@ -157,7 +163,7 @@ func _drops() -> void:
 	var on_bar := at >= 0 and posmod(at - ace.origin, ace.grid_bar) == 0
 	var heard := false
 	# The band needs a moment to fall silent, and takes its place again just before the drop.
-	_play(0.1)
+	var _p6 := _play(0.1)
 	for i in 4 * hz:
 		if ace.clock >= at - int(0.1 * Harmony.RATE):
 			break
@@ -166,15 +172,17 @@ func _drops() -> void:
 	var wait := float(at - from) / Harmony.RATE
 	_check("the band is silent under the blow, and drops on a bar", booked.get("section", "") == "drop" and on_bar and not heard and wait >= Audio.PHASE_BLOW_S,
 		"%s %.2f s later, on a bar %s, heard %s" % [booked.get("section", ""), wait, on_bar, heard])
-	_play(0.3)
+	var _p7 := _play(0.3)
 	_check("there the band is back", ace.section == "drop" and ace.is_heard(), ace.section)
-	_play(5.0)
+	var _p8 := _play(5.0)
 
 
-func _still():
-	game.boss.set_physics_process(false)
-	game.boss.fight.process_mode = Node.PROCESS_MODE_DISABLED
-	return game.boss
+# The boss the run is in now. game.boss stays the one the game was built with.
+func _still() -> GreatBoss:
+	var boss: GreatBoss = game.ctx.boss
+	boss.set_physics_process(false)
+	boss.fight.process_mode = Node.PROCESS_MODE_DISABLED
+	return boss
 
 
 func _step() -> void:
@@ -207,4 +215,4 @@ func _pack() -> String:
 
 
 func _check(what: String, ok: bool, seen := "") -> void:
-	t.check("%d Hz: %s" % [hz, what], ok, seen)
+	var _ok := t.check("%d Hz: %s" % [hz, what], ok, seen)
