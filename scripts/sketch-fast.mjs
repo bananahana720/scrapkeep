@@ -3337,6 +3337,8 @@ async function runMain(registerCleanup) {
       });
     if (plantWork.jobs.length > 0) {
       const plantResults = plants.results();
+      const unrun = plantWork.jobs.length - plantResults.length;
+      if (unrun > 0) stage("every planted fault ran", false, { note: `${unrun} never started` });
       receipt.plants = plantResults;
       // quirk: the plants of a test this change did not touch may have died before; only a plant that dies here is red.
       for (const row of plantResults.filter((one) => !one.caught && !changedTests.has(one.test))) {

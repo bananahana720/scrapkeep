@@ -47,10 +47,14 @@ export function workflowLimits(yaml) {
   for (const { name, text } of jobBlocks(yaml)) {
     const minutes = /^ {4}timeout-minutes: (\d+)$/m.exec(text)?.[1];
     if (minutes) limits[`job ${name} (minutes)`] = Number(minutes);
-    for (const [, label, seconds] of text.matchAll(/--label "?([^\s"]+)"? --budget (\d+)/g))
-      limits[`check ${label.replace(/\$\{\{.*/, "")} (seconds)`] = Number(seconds);
+    for (const [, quoted, plain, seconds] of text.matchAll(
+      /--label (?:"([^"]+)"|(\S+)) --budget (\d+)/g,
+    ))
+      limits[`check ${(quoted ?? plain).replace(/\$\{\{.*/, "")} (seconds)`] = Number(seconds);
     const picked = /^ +budget=\$\(\((\d+) \*/m.exec(text)?.[1];
     if (picked) limits[`game tests a machine picks in ${name} (seconds)`] = Number(picked);
+    const batch = /\bbudget=(\d+); fi$/m.exec(text)?.[1];
+    if (batch) limits[`game tests of a batch in ${name} (seconds)`] = Number(batch);
   }
   return limits;
 }
@@ -64,14 +68,22 @@ export function constantLimits(source, names) {
   return limits;
 }
 
-export function headerLimits(diff) {
+// quirk: a game test without a limit of its own has the default, so its first own limit can be a raise too.
+export function headerLimits(diff, { plain = 180, bots = 1200 } = {}) {
   const before = {};
   const after = {};
-  let file = "";
+  let name = "";
+  let isNew = false;
   for (const line of diff.split("\n")) {
-    if (line.startsWith("+++ ")) file = path.posix.basename(line.slice(4));
+    if (line.startsWith("--- ")) isNew = line === "--- /dev/null";
+    else if (line.startsWith("+++ ")) name = `${path.posix.basename(line.slice(4))} (seconds)`;
     const seconds = HEADER_RE.exec(line)?.[1];
-    if (seconds) (line[0] === "-" ? before : after)[`${file} (seconds)`] = Number(seconds);
+    if (!seconds) continue;
+    if (line[0] === "-") before[name] = Number(seconds);
+    else {
+      after[name] = Number(seconds);
+      if (!isNew) before[name] ??= /\bbots\b/.test(line) ? bots : plain;
+    }
   }
   return { before, after };
 }
@@ -81,6 +93,14 @@ export function raised(before, after, allowed = []) {
     .filter(([name, now]) => before[name] !== undefined && now > before[name])
     .filter(([name, now]) => !allowed.some((row) => row.name === name && row.to >= now))
     .map(([name, now]) => `${name}: ${before[name]} -> ${now}`);
+}
+
+export function gone(before, after, allowed = []) {
+  return Object.keys(before)
+    .filter((name) => after[name] === undefined && !allowed.some((row) => row.name === name))
+    .map(
+      (name) => `${name}: was ${before[name]}, and is no plain number any more or has another name`,
+    );
 }
 
 export function readRaised(text) {
@@ -97,14 +117,22 @@ export function readRaised(text) {
 }
 
 const WAITS =
-  /\bOS\.delay_[mu]sec\(|\bcreate_timer\(|\bawait sleep\(|\bAtomics\.wait\(|\bawait new Promise\(.*\bsetTimeout\(/;
+  /\bOS\.delay_[mu]sec\(|\bcreate_timer\(|\bawait (?:sleep|delay|setTimeout)\(|\bAtomics\.wait\(|\bawait new Promise\(.*\bsetTimeout\(|^\+\s*setTimeout\((?:resolve|done|res|r),/;
 
 export function addedWaits(diff) {
+  const lines = diff.split("\n");
+  // quirk: a line that only moved or got another indent is no new wait.
+  const old = new Set(lines.filter((line) => line[0] === "-").map((line) => line.slice(1).trim()));
   const found = [];
   let file = "";
-  for (const line of diff.split("\n")) {
+  for (const line of lines) {
     if (line.startsWith("+++ ")) file = line.slice(6);
-    else if (line.startsWith("+") && WAITS.test(line) && !/(?:#|\/\/ quirk:) waits: \S/.test(line))
+    else if (
+      line.startsWith("+") &&
+      WAITS.test(line) &&
+      !old.has(line.slice(1).trim()) &&
+      !/(?:#|\/\/ quirk:) waits: \S/.test(line)
+    )
       found.push(`${file}: ${line.slice(1).trim()}`);
   }
   return found;
@@ -124,16 +152,19 @@ export function check(base, { cwd = REPO_ROOT } = {}) {
       },
     );
   const more = [];
-  for (const file of WORKFLOWS)
-    more.push(...raised(workflowLimits(old(file)), workflowLimits(now(file)), allowed));
+  const lost = [];
+  const compare = (before, after) => {
+    more.push(...raised(before, after, allowed));
+    lost.push(...gone(before, after, allowed));
+  };
+  for (const file of WORKFLOWS) compare(workflowLimits(old(file)), workflowLimits(now(file)));
   for (const [file, names] of Object.entries(CONSTANTS))
-    more.push(
-      ...raised(constantLimits(old(file), names), constantLimits(now(file), names), allowed),
-    );
+    compare(constantLimits(old(file), names), constantLimits(now(file), names));
   const headers = headerLimits(diff(`${GAME_TESTS}*.gd`));
   more.push(...raised(headers.before, headers.after, allowed));
   return [
     ...more.map((line) => `more time than before: ${line}. Make it faster, or ask Andrew`),
+    ...lost.map((line) => `a limit is gone: ${line}. Keep it, or give it a row in ${RAISED}`),
     ...WORKFLOWS.flatMap((file) =>
       jobsWithoutLimit(now(file)).map((job) => `${file}: job ${job} has no timeout-minutes`),
     ),

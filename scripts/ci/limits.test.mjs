@@ -26,6 +26,9 @@ const FILES = [
   "scripts/ci/check-budget.mjs",
   "scripts/ci/limits-raised.tsv",
 ];
+const GAME_TEST = "sketches/core-loop/tests/old_test.gd";
+const NODE_TEST = "scripts/old.test.mjs";
+const WAIT = `await new Promise((r) => ${"setTimeout"}(r, 500));`;
 const yaml = readFileSync(path.join(REPO_ROOT, CI), "utf8");
 
 function repo(change) {
@@ -36,6 +39,9 @@ function repo(change) {
     mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
     cpSync(path.join(REPO_ROOT, file), path.join(cwd, file));
   }
+  mkdirSync(path.join(cwd, path.dirname(GAME_TEST)), { recursive: true });
+  writeFileSync(path.join(cwd, GAME_TEST), "extends SceneTree\n");
+  writeFileSync(path.join(cwd, NODE_TEST), `${WAIT}\n`);
   git("init", "-q");
   git("add", ".");
   git("commit", "-qm", "base");
@@ -88,14 +94,57 @@ test("each kind of limit is red when it goes up", () => {
       "scripts/sketch-smoke.mjs",
       "const TIMEOUT_MS = 180_000",
       "const TIMEOUT_MS = 300_000",
-      /^.*: TIMEOUT_MS: 180000 -> 300000/,
+      /: TIMEOUT_MS: 180000 -> 300000/,
     ],
   ];
+  cases.push(
+    [CI, '/2" --budget 60', '/2" --budget 600', /check node-tests- \(seconds\): 60 -> 600/],
+    [CI, "budget=1800; fi", "budget=9000; fi", /game tests of a batch.*1800 -> 9000/],
+    [
+      CI,
+      "--label lint:js --budget 5",
+      "--label lint:x --budget 50",
+      /a limit is gone: check lint:js/,
+    ],
+    [CI, "check-budget.mjs --label lint:js --budget 5 -- ", "", /a limit is gone: check lint:js/],
+    [
+      "scripts/sketch-fast.mjs",
+      "PULL_LIMIT_MS = 900_000",
+      "PULL_LIMIT_MS = 30 * 60_000",
+      /a limit is gone: PULL_LIMIT_MS/,
+    ],
+    [
+      GAME_TEST,
+      "extends",
+      "# smoke: timeout=900s\nextends",
+      /old_test\.gd \(seconds\): 180 -> 900/,
+    ],
+    [
+      CI,
+      "    timeout-minutes: 45\n",
+      "",
+      /a limit is gone: job godot-affected|has no timeout-minutes/,
+    ],
+    [NODE_TEST, WAIT, `${WAIT}\n${WAIT.replace("500", "900")}`, /waits for the clock/],
+  );
   for (const [file, from, to, says] of cases) {
     const problems = repo(({ edit }) => edit(file, from, to));
-    assert.equal(problems.length, 1, `${to}: ${problems.join("; ")}`);
-    assert.match(problems[0], says);
+    assert.ok(
+      problems.some((line) => says.test(line)),
+      `${to}: ${problems.join("; ")}`,
+    );
   }
+});
+
+test("a job that never had a time limit is red in the whole check, and CI runs the check", () => {
+  const problems = repo(({ edit }) =>
+    edit(CI, "\njobs:\n", "\njobs:\n  slow:\n    runs-on: x\n    steps: []\n"),
+  );
+  assert.match(problems.join("\n"), /job slow has no timeout-minutes/);
+  assert.match(
+    yaml,
+    /--label limits --budget \d+ -- node scripts\/ci\/limits\.mjs --base "\$PR_BASE_SHA"/,
+  );
 });
 
 test("every limit the check reads is found in today's files", () => {
@@ -124,16 +173,18 @@ test("a job without a time limit is red", () => {
 
 test("a game test's own longer limit is red, a new test's limit is not this check's", () => {
   const { before, after } = headerLimits(
-    "+++ b/tests/a_test.gd\n-# smoke: timeout=200s\n+# smoke: solo timeout=400s\n+++ b/tests/b_test.gd\n+# smoke: timeout=300s\n",
+    "--- a/tests/a_test.gd\n+++ b/tests/a_test.gd\n-# smoke: timeout=200s\n+# smoke: solo timeout=400s\n--- /dev/null\n+++ b/tests/b_test.gd\n+# smoke: timeout=300s\n",
   );
   assert.deepEqual(raised(before, after), ["a_test.gd (seconds): 200 -> 400"]);
 });
 
 test("a new fixed wait in a test is red, one with its reason is not", () => {
-  const wait = `await new Promise((r) => ${"setTimeout"}(r, 500));`;
+  const wait = WAIT;
   const diff = (line) => `+++ b/scripts/a.test.mjs\n+${line}\n`;
   assert.equal(addedWaits(diff(wait)).length, 1);
   assert.equal(addedWaits(diff(`\tOS.${"delay_msec"}(200)`)).length, 1);
   assert.deepEqual(addedWaits(diff(`${wait} // quirk: waits: the fake hangs on purpose`)), []);
+  assert.equal(addedWaits(diff(`  ${"setTimeout"}(resolve, 500);`)).length, 1);
+  assert.deepEqual(addedWaits(`-  ${wait}\n+    ${wait}\n`), []);
   assert.deepEqual(addedWaits(diff("const timer = setTimeout(() => child.kill(), 20_000);")), []);
 });
