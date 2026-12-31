@@ -28,7 +28,7 @@
    },
    "exception": {
     "tris": 29156,
-    "verts": 24036,
+    "verts": 23953,
     "draws": 4
    },
    "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"

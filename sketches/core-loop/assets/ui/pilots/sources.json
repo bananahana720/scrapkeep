@@ -90,9 +90,10 @@
 		}
 	},
 	"tally": {
-		"image": "70dcf09b7dffd3845008e9c141b6ef10df5f01592a1228d22b8edde95e861d51",
+		"image": "72d5e3c6620faf07db38ca330e50d7f4c61bc6d7bb9c5a5fc2a59d193f81242c",
 		"models": {
-			"res://assets/models/pilot_tally_anim.glb": "562847d36872f23e63782c5cbbfe91dcff5a388cca2bc1f1c5cb46fc1e85fe0f",
+			"res://assets/models/ball_tally.glb": "7db2cd1a9f0c52288f6a6aca59d4313277c7fbe8340abe8c0823ef7fcd22baac",
+			"res://assets/models/pilot_tally_craft.glb": "4b1fb3ba3a2e5c29f630da83e342921ebd0e78f4e112650c59ffc5957fed60a2",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
@@ -107,10 +108,10 @@
 		}
 	},
 	"tarn": {
-		"image": "7e839a82fcdd9879b4c745b6767f164222d1bc66da4a2ba5732863e51b019b88",
+		"image": "f2ce928323bfc02be523128c8806b3572dabdd9cbcf07c96ad64886093dad3b9",
 		"models": {
 			"res://assets/models/ball_tarn.glb": "cb4aabfeeb38f87e4aff794ea3c6af6af8126800f4a78207a256db42969285c4",
-			"res://assets/models/pilot_tarn_craft.glb": "74d1477efc68e0192ef274b8adf5815bc6032580801b931ab4268c858f5a4e0d",
+			"res://assets/models/pilot_tarn_craft.glb": "6017f1b3739c6c46864f9ac643ee5026de574f25311b600d16a48b2378f272b2",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",

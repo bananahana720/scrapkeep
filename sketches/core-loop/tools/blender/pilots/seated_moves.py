@@ -71,7 +71,10 @@ def channels(seconds, keys, loop, lead, springs):
             x = x + v * step
             row.append(x)
         row = np.array(row)[-(n + 1):]
-        out[name] = goal + np.clip(row - goal, -32, 32) * fade[:, None]
+        off = np.clip(row - goal, -32, 32) * fade[:, None]
+        if loop:  # other moves start and end in the first pose of a loop, so it is exact there
+            off = off - off[:1] * (ramp(t, seconds * 0.2, 0) + ramp(t, seconds * 0.8, seconds))[:, None]
+        out[name] = goal + off
     return t, out
 
 

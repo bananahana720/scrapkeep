@@ -3131,6 +3131,23 @@
    "exception_why": "the ball the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
   },
   {
+   "id": "ball_tally",
+   "path": "res://assets/models/ball_tally.glb",
+   "class": "shell",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd BALL",
+   "provenance": {
+    "recipe": "tools/blender/pilots/ball.py",
+    "note": "34116 triangles, 28678 vertices and 8 draws against the shell class at 11000, 11600 and 10"
+   },
+   "exception": {
+    "tris": 34116,
+    "verts": 28678,
+    "draws": 8
+   },
+   "exception_why": "the ball the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
+  },
+  {
    "id": "ball_tarn",
    "path": "res://assets/models/ball_tarn.glb",
    "class": "shell",
@@ -49159,6 +49176,22 @@
    "accepted": true
   },
   {
+   "id": "pilot_tally_craft",
+   "path": "res://assets/models/pilot_tally_craft.glb",
+   "class": "pilot",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd PILOT",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tally.py"
+   },
+   "exception": {
+    "tris": 29264,
+    "verts": 24568,
+    "draws": 5
+   },
+   "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
+  },
+  {
    "id": "pilot_tarn_anim",
    "path": "res://assets/models/pilot_tarn_anim.glb",
    "class": "pilot",
@@ -49192,7 +49225,7 @@
    },
    "exception": {
     "tris": 29156,
-    "verts": 24036,
+    "verts": 23953,
     "draws": 4
    },
    "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
@@ -63879,6 +63912,59 @@
    }
   },
   {
+   "id": "tally_fur_c.webp",
+   "path": "res://assets/textures/characters/tally_fur_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tally.py"
+   }
+  },
+  {
+   "id": "tally_fur_f.webp",
+   "path": "res://assets/textures/characters/tally_fur_f.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tally.py"
+   }
+  },
+  {
+   "id": "tally_gear_c.webp",
+   "path": "res://assets/textures/characters/tally_gear_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tally.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "tally_gear_m.webp",
+   "path": "res://assets/textures/characters/tally_gear_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tally.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "tally_gear_n.webp",
+   "path": "res://assets/textures/characters/tally_gear_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tally.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
    "id": "tarn_fur_c.webp",
    "path": "res://assets/textures/characters/tarn_fur_c.webp",
    "class": "texture",
@@ -67978,6 +68064,7 @@
   "ball_look_gyro",
   "ball_rivet",
   "ball_sable",
+  "ball_tally",
   "ball_tarn",
   "ballast_heavy_clips",
   "barge",
@@ -70688,6 +70775,7 @@
   "pilot_spool_drum",
   "pilot_tally_anim",
   "pilot_tally_anim_tripo",
+  "pilot_tally_craft",
   "pilot_tarn_anim",
   "pilot_tarn_anim_tripo",
   "pilot_tarn_craft",
@@ -71198,6 +71286,11 @@
   "tailings_lip_detail1",
   "tailings_lip_detail2",
   "tailwater_window",
+  "tally_fur_c.webp",
+  "tally_fur_f.webp",
+  "tally_gear_c.webp",
+  "tally_gear_m.webp",
+  "tally_gear_n.webp",
   "tarn_fur_c.webp",
   "tarn_fur_f.webp",
   "tarn_gear_c.webp",

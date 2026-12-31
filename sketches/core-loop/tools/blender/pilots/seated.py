@@ -217,7 +217,7 @@ class Figure:
         out = np.cross(look, up)
         back, front = [], []
         for i in range(rows):
-            v = (i / (rows - 1)) ** 0.9
+            v = 1 - (1 - i / (rows - 1)) ** 1.5  # rows close up towards the tip, so its edge is round
             k = max(0.0, 1 - max(0.0, (v - 0.42) / 0.58) ** 2) ** square
             half = wide * k * (base_wide + (1 - base_wide) * math.sin(min(1.0, v / 0.42) * math.pi / 2)) + 0.0012
             mid = base + up * tall * v - look * deep * 0.5 * math.sin(math.pi * v)
@@ -240,7 +240,7 @@ class Figure:
         ob = body.outward(body.obj("ear", pts, f))
         inside = ob.data.attributes.new("inside", "FLOAT", "POINT")
         inside.data.foreach_set("value", np.concatenate([np.zeros(n, F), [
-            float((1 - ramp(np.array([abs(j / (cols - 1) * 2 - 1)]), 0.62, 0.90)[0]) * (1 - ramp(np.array([i / (rows - 1)]), 0.72, 0.90)[0])) for i in range(rows) for j in range(cols)]]))
+            float((1 - ramp(np.array([abs(j / (cols - 1) * 2 - 1)]), 0.62, 0.90)[0]) * (1 - ramp(np.array([1 - (1 - i / (rows - 1)) ** 1.5]), 0.75, 0.92)[0])) for i in range(rows) for j in range(cols)]]))
         far = clay.points(ob.data) * v3((side, 1, 1)) - base
         self.keep(self.fur, ob, {"head": 1 - ramp(far @ up, 0.0, 0.035), side_of("ear", side): ramp(far @ up, 0.0, 0.035)}, EAR)
         return ob

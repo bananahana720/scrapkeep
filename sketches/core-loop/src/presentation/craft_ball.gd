@@ -25,6 +25,7 @@ const KITS := {
 	"runner_gunner": "rivet",
 	"remembered_cannon": "cannon",
 	"tarn": "tarn",
+	"tally": "tally",
 }
 # Values for character_eye.gdshader, by the same short name. What a row leaves out stays as the shader has it.
 const EYES := {
@@ -32,6 +33,7 @@ const EYES := {
 	"rivet": {"iris_pale": Color(0.98, 0.62, 0.16), "iris_deep": Color(0.42, 0.19, 0.05), "pupil_size": Vector2(0.27, 0.30), "iris_size": 0.60, "gaze": Vector2(0.0, -0.02)},
 	"cannon": {"iris_pale": Color(0.74, 1.0, 0.90), "iris_deep": Color(0.03, 0.34, 0.33), "eye_white": Color(0.05, 0.09, 0.10), "iris_size": 0.70, "pupil_size": Vector2(0.27, 0.27), "painted": 1.0, "glint": Vector3(-0.15, 0.20, 0.13)},
 	"tarn": {"iris_pale": Color(1.0, 0.74, 0.20), "iris_deep": Color(0.48, 0.24, 0.04), "pupil_size": Vector2(0.27, 0.28), "iris_size": 0.66, "gaze": Vector2(0.0, 0.0)},
+	"tally": {"iris_pale": Color(0.17, 0.10, 0.06), "iris_deep": Color(0.03, 0.02, 0.015), "pupil_size": Vector2(0.44, 0.46), "iris_size": 0.92, "gaze": Vector2(0.0, 0.0)},
 }
 # The far wall behind every pilot, in the colours of actor_ball_cutaway.gdshader: dark, cool and quiet, so that the pilot's
 # outline is the strongest thing in the ball. No rolling paint crosses it at any speed; the rim keeps all its colours.
@@ -46,6 +48,7 @@ const STRIPES := {
 	"cannon": Color("79c47c"),
 	"rivet": Color("b3a2e6"),
 	"tarn": Color("8fc0d8"),
+	"tally": Color("e3b3bd"),
 }
 # On the choice card the wall stands still and large behind the pilot: how far its marks step back into it there.
 const CARD_HUSH := {"cannon": 1.0 / 3.0}
