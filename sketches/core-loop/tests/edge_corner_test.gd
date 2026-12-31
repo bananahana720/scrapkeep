@@ -2,8 +2,9 @@
 # PLANT --plant-no-corner -> [16:9: the lamp is never on the gauge or the tools]
 # PLANT --plant-lamp-hops -> [60 Hz: in a turn it never hops to the other side of the spike]
 # PLANT --plant-lamp-over -> [the lamp is on no red spike], [a machine's head is on no red spike]
+# PLANT --plant-on-ball -> [60 Hz: a goal behind the player hangs its lamp clear of the ball]
 extends SceneTree
-# guards: src/ui/edge_markers.gd markers glided edge_point setup
+# guards: src/ui/edge_markers.gd markers glided edge_point setup hang_under under_ball
 
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const T := preload("res://tests/support/t.gd")
@@ -61,6 +62,7 @@ func _initialize() -> void:
 	_round_the_spike(t, wide, middle, both)
 	for hz: int in [60, 90, 120]:
 		_player_turns(t, hz, wide, middle, both)
+		_under_the_ball(t, hz, wide, both)
 	quit(t.verdict())
 
 
@@ -179,3 +181,43 @@ func _behind(t: T, hz: int, corner: Array[Rect2]) -> void:
 		behind = maxf(behind, dir.angle_to(marks.glided(row.call(dir), size, 1.0 / hz)[0].dir))
 	t.near("%d Hz: in an ordinary turn it is where the goal is" % hz, behind, 0.0, 0.001)
 	marks.free()
+
+
+# The goal is behind the player and the way to it swings from side to side, with the ball near, far, high and low in the picture.
+func _under_the_ball(t: T, hz: int, view: Rect2, corner: Array[Rect2]) -> void:
+	var size := Vector2(1600, 900)
+	var met := 0
+	var over := 0
+	var out := 0
+	var longest := 0.0
+	for place: Vector3 in [Vector3(800, 560, 95), Vector3(800, 600, 125), Vector3(870, 640, 110), Vector3(720, 580, 125)]:
+		var marks := EdgeMarkers.new()
+		marks.corner_rects = corner
+		var middle := Vector2(place.x, place.y)
+		var before := Vector2.INF
+		for frame in 4 * hz:
+			var dir := Vector2.from_angle(PI * 0.5 + 0.9 * sin(TAU * frame / (4.0 * hz)))
+			var row: Array[Dictionary] = [{"at": EdgeMarkers.edge_point(view, size * 0.5, dir, corner), "dir": dir, "scale": EdgeMarkers.LAMP_FAR}]
+			met += int(_on_ball(row[0], middle, place.z))
+			if not T.plant_active("--plant-on-ball"):
+				marks.hang_under(row, middle, place.z, size, 1.0 / hz)
+			over += int(_on_ball(row[0], middle, place.z))
+			var tip: Vector2 = row[0].at
+			out += int(tip.y > size.y - EdgeMarkers.UNDER_EDGE)
+			if before.is_finite():
+				longest = maxf(longest, before.distance_to(tip) * hz / 60.0)
+			before = tip
+		marks.free()
+	@warning_ignore("return_value_discarded")
+	t.check("%d Hz: the lamp would meet the ball in this test" % hz, met > hz, "%d times" % met)
+	@warning_ignore("return_value_discarded")
+	t.eq("%d Hz: a goal behind the player hangs its lamp clear of the ball" % hz, over, 0)
+	@warning_ignore("return_value_discarded")
+	t.eq("%d Hz: and in the picture" % hz, out, 0)
+	@warning_ignore("return_value_discarded")
+	t.check("%d Hz: it goes round the ball without a jump" % hz, longest < 40.0, "%.1f px in a sixtieth of a second" % longest)
+
+
+func _on_ball(mark: Dictionary, middle: Vector2, rim: float) -> bool:
+	var box := EdgeMarkers.lamp_box(mark.at, mark.dir, mark.scale)
+	return middle.clamp(box.position, box.end).distance_to(middle) < rim - 1.0
