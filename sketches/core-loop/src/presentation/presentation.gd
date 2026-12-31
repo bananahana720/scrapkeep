@@ -7,6 +7,7 @@ const HeatView := preload("res://src/presentation/heat_view.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
+const TornTools := preload("res://src/build/torn_tools.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const DullHit := preload("res://src/presentation/dull_hit.gd")
@@ -180,7 +181,8 @@ func setup(ctx_ref, staged := false) -> void:
 	PitHoistLook.set_park_rock(WorldSurface.rock)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
-	ctx.build.torn_tools.dress(MachineBody.part_view)
+	var tools: TornTools = ctx.build.torn_tools
+	tools.dress(MachineBody.part_view)
 	if staged:
 		await get_tree().process_frame
 	if ctx.events != null and ctx.events.has_signal("stage_entered"):
