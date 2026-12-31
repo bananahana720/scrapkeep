@@ -80,19 +80,19 @@ func _dials(hz: int) -> void:
 		dials.step(step)
 		steady = steady and dials.shoot >= last and dials.shoot <= 1.0
 		last = dials.shoot
-	_check("the picture goes over without a turn back, %d Hz" % hz, steady and last > 0.9, "%.3f" % last)
+	_check("the picture goes over without a turn back", steady and last > 0.9, "%d Hz: " % hz + "%.3f" % last)
 	var expected := 1.0 - (1.0 + FightFraming.GO_RATE * 0.5) * exp(-FightFraming.GO_RATE * 0.5)
-	_check("the way over is the same at every rate, %d Hz" % hz, absf(last - expected) < 0.001, "%.4f, expected %.4f" % [last, expected])
+	_check("the way over is the same at every rate", absf(last - expected) < 0.001, "%d Hz: " % hz + "%.4f, expected %.4f" % [last, expected])
 	var least := 1.0
 	for i in hz * 2:
 		dials.tell(false, not T.plant_active("--plant-no-wait"))
 		dials.step(step)
 		if i > hz >> 1:
 			least = minf(least, dials.shoot)
-	_check("a pause between two shots does not move the picture, %d Hz" % hz, least > 0.98, "fell to %.3f" % least)
+	_check("a pause between two shots does not move the picture", least > 0.98, "%d Hz: " % hz + "fell to %.3f" % least)
 	for i in hz * 8:
 		dials.step(step)
-	_check("after the fight the picture is back, %d Hz" % hz, dials.shoot < 0.001 and dials.fight < 0.001, "%.4f %.4f" % [dials.shoot, dials.fight])
+	_check("after the fight the picture is back", dials.shoot < 0.001 and dials.fight < 0.001, "%d Hz: " % hz + "%.4f %.4f" % [dials.shoot, dials.fight])
 
 
 func _check(label: String, ok: bool, detail := "") -> void:
@@ -137,21 +137,21 @@ func _picture(hz: int) -> void:
 	_run(told, hz, not T.plant_active("--plant-behind-ball"))
 	var before := _seen(plain)
 	var after := _seen(told)
-	_check("the ball leaves the crosshair free, %d Hz" % hz, after.ball > after.edge + 3.0, "%.1f from its middle, edge at %.1f; behind the ball %.1f and %.1f" % [after.ball, after.edge, before.ball, before.edge])
-	_check("the crosshair stays near the middle from side to side, %d Hz" % hz, after.off < 1.0, "%.2f degrees" % after.off)
-	_check("the shot's line does not move, %d Hz" % hz, told.aim_origin().is_equal_approx(plain.aim_origin()) and told.aim_forward().is_equal_approx(plain.aim_forward()), "%s %s" % [told.aim_origin(), plain.aim_origin()])
-	_check("the steering does not move, %d Hz" % hz, told.yaw == plain.yaw and told.pitch == plain.pitch, "")
+	_check("the ball leaves the crosshair free", after.ball > after.edge + 3.0, "%d Hz: " % hz + "%.1f from its middle, edge at %.1f; behind the ball %.1f and %.1f" % [after.ball, after.edge, before.ball, before.edge])
+	_check("the crosshair stays near the middle from side to side", after.off < 1.0, "%d Hz: " % hz + "%.2f degrees" % after.off)
+	_check("the shot's line does not move", told.aim_origin().is_equal_approx(plain.aim_origin()) and told.aim_forward().is_equal_approx(plain.aim_forward()), "%d Hz: " % hz + "%s %s" % [told.aim_origin(), plain.aim_origin()])
+	_check("the steering does not move", told.yaw == plain.yaw and told.pitch == plain.pitch, "%d Hz" % hz)
 	told.reduced_motion = true
 	_run(told, hz, true)
 	plain.reduced_motion = true
 	_run(plain, hz, false)
-	_check("with reduced motion the picture stays behind the ball, %d Hz" % hz, _apart(told, plain) < 0.01, "")
+	_check("with reduced motion the picture stays behind the ball", _apart(told, plain) < 0.01, "%d Hz" % hz)
 	told.reduced_motion = false
 	_values.fight_view = 0.0
 	plain.reduced_motion = false
 	_run(told, hz, true)
 	_run(plain, hz, false)
-	_check("switched off nothing changes, %d Hz" % hz, _apart(told, plain) < 0.001, "")
+	_check("switched off nothing changes", _apart(told, plain) < 0.001, "%d Hz" % hz)
 	_values.fight_view = 1.0
 	plain.free()
 	told.free()
