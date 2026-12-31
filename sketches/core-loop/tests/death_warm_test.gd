@@ -46,7 +46,7 @@ func _run() -> void:
 			var enemy: Node3D = live.get_child(0)
 			if not flash and OffShift.manner_of(kind) != "":
 				_t.eq("%s: what it will lie on is known before the blow" % kind, enemy.find_children("*", "MeshInstance3D", true, false).filter(
-					func(view): return view.mesh != null and not view.mesh is ImmediateMesh and view.is_visible_in_tree() and not view.mesh.has_meta(OffShift.POINTS_META)).map(func(view): return view.name), [])
+					func(view): return view.mesh != null and not view.mesh is ImmediateMesh and view.is_visible_in_tree() and not view.mesh.has_meta(_mark(kind, view))).map(func(view): return view.name), [])
 			if flash:
 				enemy.flash()
 				live.process_mode = Node.PROCESS_MODE_INHERIT
@@ -60,6 +60,14 @@ func _run() -> void:
 			live.free()
 	world.free()
 	quit(_t.verdict())
+
+
+# Where the points it will lie on are kept. One that falls flat may come down on any side, so it keeps others.
+func _mark(kind: String, view: MeshInstance3D) -> StringName:
+	var row: Dictionary = OffShift.MANNERS[OffShift.manner_of(kind)]
+	if not row.falls:
+		return OffShift.POINTS_META
+	return OffShift.HULL_META if view.skeleton.is_empty() else OffShift.ALL_ROUND_META
 
 
 # Every kind world 1's stages can send on the launch table (Director.kinds_sent): the list the warm
