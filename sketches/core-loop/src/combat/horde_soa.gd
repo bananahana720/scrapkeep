@@ -381,6 +381,11 @@ func _batch_index(buf: InstanceBuffer) -> int:
 	return idx
 
 
+# Every rack that has had a drone in the table since it was last cleared, some of them empty by now.
+func racks() -> Array:
+	return _swarms
+
+
 func _swarm_index(sw: Variant) -> int:
 	if sw == null:
 		return -1
