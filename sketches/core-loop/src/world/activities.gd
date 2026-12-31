@@ -35,6 +35,7 @@ const PocketFog := preload("res://src/world/events/pocket_fog.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
+const SideEnds := preload("res://src/world/side_ends.gd")
 const PocketLibrary := preload("res://src/world/pockets/pocket_library.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
@@ -595,6 +596,7 @@ static func prepare_data(path: String, map, layout: bool) -> Dictionary:
 		return {"graph": null, "pool": PackedInt32Array(), "layout": {}}
 	if int(graph.zone_count()) > 0:
 		graph.zone_nodes(0)
+		var _ends := SideEnds.of(graph)
 	return {"graph": graph, "pool": TradePockets.candidates(graph, map), "layout": PocketDraw.prepare_world(graph, map) if layout else {}}
 
 
