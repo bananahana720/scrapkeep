@@ -114,7 +114,7 @@ func _kinds_of_fight() -> void:
 	var usual: Dictionary = one.call(watch, "rogue_skip", "ram")
 	watch.blow(2.0 * FightWatch.HARD_SHARE)
 	var harder: Dictionary = one.call(watch, "rogue_skip", "ram")
-	_t.eq("at double size only a blow twice as big is a hard one", [usual.get("hit_hard"), harder.get("hit_hard")], [false, true])
+	var _told := _t.eq("at double size only a blow twice as big is a hard one", [usual.get("hit_hard"), harder.get("hit_hard")], [false, true])
 	ChallengeDials.set_rung({})
 	watch.blow(0.5)
 	_play(watch, FightWatch.LULL_S + 1.0, delta)
