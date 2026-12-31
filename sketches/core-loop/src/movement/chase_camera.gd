@@ -804,8 +804,8 @@ func weapon_kick_angles() -> Vector2:
 
 func recoil_kick_curve(back_m: float, up_m: float, side_m: float, pitch_deg: float, roll_deg: float,
 		fov_deg: float, fov_s: float, stiffness: float, damping: float, alternate_side := false) -> void:
-	var scale := _comfort_scale()
-	if scale <= 0.0:
+	var comfort := _comfort_scale()
+	if comfort <= 0.0:
 		return
 	var s := _wpn_side_sign if alternate_side else 1.0
 	if alternate_side:
@@ -813,11 +813,11 @@ func recoil_kick_curve(back_m: float, up_m: float, side_m: float, pitch_deg: flo
 	_wpn_stiff = clampf(stiffness, 80.0, 900.0)
 	_wpn_damp = clampf(damping, 6.0, 50.0)
 	# Local camera axes: +Z is back, +Y is up, +X is right.
-	var kick_v := Vector3(side_m * s, up_m, back_m) * scale
+	var kick_v := Vector3(side_m * s, up_m, back_m) * comfort
 	_wpn_pos = (_wpn_pos + kick_v * 0.45).limit_length(0.55)
 	_wpn_pos_vel += kick_v * 10.0
-	var p_rad := deg_to_rad(clampf(pitch_deg, -2.0, 2.0)) * scale
-	var r_rad := deg_to_rad(clampf(roll_deg * s, -3.5, 3.5)) * scale
+	var p_rad := deg_to_rad(clampf(pitch_deg, -2.0, 2.0)) * comfort
+	var r_rad := deg_to_rad(clampf(roll_deg * s, -3.5, 3.5)) * comfort
 	_wpn_rot.x = clampf(_wpn_rot.x + p_rad * 0.45, -0.06, 0.06)
 	_wpn_rot.y = clampf(_wpn_rot.y + r_rad * 0.45, -0.09, 0.09)
 	_wpn_rot_vel += Vector2(p_rad, r_rad) * 10.0

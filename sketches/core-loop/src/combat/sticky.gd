@@ -186,7 +186,7 @@ static func arc_points(origin: Vector3, landing: Vector3) -> PackedVector3Array:
 static func arc_points_ballistic(origin: Vector3, velocity: Vector3, max_t := 1.1, gravity := GRAVITY) -> PackedVector3Array:
 	var points := PackedVector3Array()
 	for i in ARC_POINTS + 1:
-		points.append(arc_point(origin, velocity, max_t * float(i) / float(ARC_POINTS), gravity))
+		var _added := points.append(arc_point(origin, velocity, max_t * float(i) / float(ARC_POINTS), gravity))
 	return points
 
 
@@ -375,11 +375,13 @@ func _fly(charge: Dictionary, delta: float, space: PhysicsDirectSpaceState3D) ->
 		hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(before, after, WORLD_MASK))
 	if not hit.is_empty():
 		var hit_pos: Vector3 = hit["position"]
-		var n: Vector3 = (hit.get("normal", Vector3.UP) as Vector3).normalized()
+		var raw_normal: Vector3 = hit.get("normal", Vector3.UP)
+		var n: Vector3 = raw_normal.normalized()
 		if bool(charge.get("ballistic", false)) and int(charge.get("bounces_left", 0)) > 0 \
 				and n.y < float(charge.get("stick_normal_y", 0.55)):
 			var t_hit := float(charge["t"])
-			var v_now: Vector3 = (charge["velocity"] as Vector3) + Vector3.DOWN * (g * t_hit)
+			var v_was: Vector3 = charge["velocity"]
+			var v_now: Vector3 = v_was + Vector3.DOWN * (g * t_hit)
 			var v_ref: Vector3 = v_now.bounce(n) * float(charge.get("restitution", 0.52))
 			var lift := hit_pos + n * 0.08
 			charge["origin"] = lift

@@ -83,10 +83,10 @@ func _init() -> void:
 	bench_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bench_row)
 	feel_button = ChoiceButton.new("feel", "", "New hardware rig")
-	feel_button.pressed.connect(func(): feel_toggled.emit())
+	var _feel := feel_button.pressed.connect(func() -> void: feel_toggled.emit())
 	bench_row.add_child(feel_button)
 	pilot_button = ChoiceButton.new("pilot", "", "Pilot Sable")
-	pilot_button.pressed.connect(func(): pilot_cycled.emit())
+	var _pilot := pilot_button.pressed.connect(func() -> void: pilot_cycled.emit())
 	bench_row.add_child(pilot_button)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER

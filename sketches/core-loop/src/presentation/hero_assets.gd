@@ -2232,7 +2232,7 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 	var snap: Dictionary = driver.state_snapshot() if driver != null else {}
 	if rig.has_method("apply_feel_profile"):
 		var wid := String(snap.get("weapon", ""))
-		rig.apply_feel_profile(preload("res://src/core/weapon_feel_registry.gd").profile_for(wid) if wid != "" else null)
+		rig.call("apply_feel_profile", preload("res://src/core/weapon_feel_registry.gd").profile_for(wid) if wid != "" else null)
 	if not rec.has("reduced_pref") or (_tuck_tick % 8) == 0:
 		rec["reduced_pref"] = profile != null and profile.has_method("get_setting") and bool(profile.get_setting("reduced_motion", false))
 	var reduced: bool = MotionPrefs.reduced_motion or PilotAntics.reduced_motion or bool(rec["reduced_pref"])

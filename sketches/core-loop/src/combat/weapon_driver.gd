@@ -43,7 +43,7 @@ const SHOT_SHORT_CIRCUIT := "short_circuit"
 
 var _weapon := ""
 var _trigger: String = Pattern.DEFAULT_TRIGGER
-var _feel_profile: Resource = null
+var _feel_profile: WeaponFeelProfile = null
 var _cooldown := 0.0
 var _recover_s := 0.0
 var _press_held := false
@@ -140,7 +140,7 @@ var _mech_event_kind := ""
 var _mech_intensity := 0.0
 
 
-func set_feel_profile(profile: Resource) -> void:
+func set_feel_profile(profile: WeaponFeelProfile) -> void:
 	if _feel_profile == profile:
 		return
 	var prev_mech := _active_mech()

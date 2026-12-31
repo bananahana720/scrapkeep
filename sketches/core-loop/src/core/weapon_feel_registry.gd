@@ -1,6 +1,6 @@
 extends RefCounted
 
-const ProfileScript := preload("res://src/core/weapon_feel_profile.gd")
+const WeaponFeelProfile := preload("res://src/core/weapon_feel_profile.gd")
 
 const MODE_OLD := "old"
 const MODE_NEW := "new"
@@ -31,7 +31,7 @@ const ALIASES := {
 }
 
 static var mode: String = DEFAULT_MODE
-static var _cache: Dictionary = {}
+static var _cache: Dictionary[String, WeaponFeelProfile] = {}
 static var _mode_rev: int = 0
 
 
@@ -78,23 +78,23 @@ static func profile_path(weapon_id: String) -> String:
 	return String(PROFILE_PATHS.get(cid, ""))
 
 
-static func raw_profile_for(weapon_id: String) -> Resource:
+static func raw_profile_for(weapon_id: String) -> WeaponFeelProfile:
 	var cid := canonical_id(weapon_id)
 	if not PROFILE_PATHS.has(cid):
 		return null
 	if _cache.has(cid):
-		return _cache[cid] as Resource
+		return _cache[cid]
 	var path := String(PROFILE_PATHS[cid])
 	if not ResourceLoader.exists(path):
 		return null
-	var loaded := ResourceLoader.load(path)
-	if loaded == null or loaded.get_script() != ProfileScript:
+	var loaded := ResourceLoader.load(path) as WeaponFeelProfile
+	if loaded == null:
 		return null
 	_cache[cid] = loaded
 	return loaded
 
 
-static func profile_for(weapon_id: String) -> Resource:
+static func profile_for(weapon_id: String) -> WeaponFeelProfile:
 	if not is_new():
 		return null
 	return raw_profile_for(weapon_id)
@@ -102,10 +102,10 @@ static func profile_for(weapon_id: String) -> Resource:
 
 static func reload_all() -> void:
 	_cache.clear()
-	for cid in PROFILE_PATHS:
+	for cid: String in PROFILE_PATHS:
 		var path := String(PROFILE_PATHS[cid])
 		if ResourceLoader.exists(path):
-			var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE)
-			if loaded != null and loaded.get_script() == ProfileScript:
+			var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE) as WeaponFeelProfile
+			if loaded != null:
 				_cache[cid] = loaded
 	_mode_rev += 1

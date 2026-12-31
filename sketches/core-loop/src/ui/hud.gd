@@ -3191,7 +3191,8 @@ func _build_sandbox_pill() -> void:
 
 
 func _step_sandbox_hud(size: Vector2) -> void:
-	var sb: Node = game.camp_sandbox() if game != null and game.has_method("camp_sandbox") else null
+	var host: Node = game
+	var sb: Node = host.call("camp_sandbox") if host != null and host.has_method("camp_sandbox") else null
 	var sb_live: bool = sb != null and sb.has_method("fighting") and bool(sb.call("fighting"))
 	if reticle != null and reticle.visible != sb_live:
 		reticle.visible = sb_live
@@ -3204,12 +3205,12 @@ func _step_sandbox_hud(size: Vector2) -> void:
 	var pilot_name := String(status.get("pilot_name", ""))
 	var tint: Color = status.get("pilot_color", Palette.SAND)
 	if reticle != null:
-		var combat: Variant = game.get("combat")
-		var driver: Variant = combat.get("weapon_driver") if combat != null else null
+		var combat: Object = host.get("combat")
+		var driver: Object = combat.get("weapon_driver") if combat != null else null
 		reticle.gauge = 0.0
 		reticle.meter = 0.0
 		reticle.meter_active = false
-		reticle.cadence = driver.state_snapshot() if driver != null else {}
+		reticle.cadence = driver.call("state_snapshot") if driver != null else {}
 		reticle.cadence_color = tint
 	var mode_words := "New hardware" if is_new else "Old baseline"
 	var pilot_words := pilot_name if pilot_name != "" else "Pilot"

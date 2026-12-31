@@ -1,6 +1,7 @@
 extends Node3D
 
 
+const WeaponFeelProfile := preload("res://src/core/weapon_feel_profile.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
@@ -58,7 +59,7 @@ var _cfg_heat_tint: Variant = null
 static var _mesh_cache := {}
 
 
-func apply_feel_profile(profile: Resource) -> void:
+func apply_feel_profile(profile: WeaponFeelProfile) -> void:
 	if profile == null or not bool(profile.tactile_feedback_enabled):
 		_cfg_recoil_kick = RECOIL_KICK
 		_cfg_recoil_return_s = RECOIL_RETURN_S

@@ -30,10 +30,10 @@ func setup(ctx_ref: Variant) -> void:
 	_rng.seed = SEED_INIT
 	_hw_mm = _make_pool("HardwareEject", _build_hw_mesh(), POOL_HW, 0.58, 0.36, "nb3_w2_quarry_iron")
 	_flat_mm = _make_pool("CardShardEject", _build_flat_mesh(), POOL_FLAT, 0.25, 0.55, "nb3_w3_sailcloth_canopy")
-	_hw_items.resize(POOL_HW)
+	var _sized_hw := _hw_items.resize(POOL_HW)
 	for i in POOL_HW:
 		_hw_items[i] = _empty_item()
-	_flat_items.resize(POOL_FLAT)
+	var _sized_flat := _flat_items.resize(POOL_FLAT)
 	for i in POOL_FLAT:
 		_flat_items[i] = _empty_item()
 
@@ -55,45 +55,45 @@ func reset_for_tests() -> void:
 
 func live_count() -> int:
 	var n := 0
-	for it in _hw_items:
+	for it: Dictionary in _hw_items:
 		if float(it["left"]) > 0.0:
 			n += 1
-	for it in _flat_items:
+	for it: Dictionary in _flat_items:
 		if float(it["left"]) > 0.0:
 			n += 1
 	return n
 
 
-func spawn_for_shot(profile: Resource, from: Vector3, aim_dir: Vector3, is_power := false) -> int:
+func spawn_for_shot(profile: WeaponFeelProfile, from: Vector3, aim_dir: Vector3, is_power := false) -> void:
 	if profile == null or not bool(profile.tactile_feedback_enabled):
-		return 0
+		return
 	var pool_kind := String(profile.eject_pool)
 	if pool_kind == WeaponFeelProfile.EJECT_NONE:
-		return 0
+		return
 	var count: int = int(profile.eject_power_count) if is_power else int(profile.eject_count)
 	if count <= 0:
-		return 0
+		return
 	if Density.live().sheds("bolt_tails"):
-		count = maxi(1, count / 2)
+		count = maxi(1, count >> 1)
 	if MotionPrefs.reduced_motion:
 		count = mini(count, 1)
 	var items: Array = _flat_items if pool_kind == WeaponFeelProfile.EJECT_FLAT_CARD else _hw_items
 	if items.is_empty():
-		return 0
+		return
 	var fwd := aim_dir.normalized() if aim_dir.length_squared() > 0.0001 else Vector3.FORWARD
 	var up_hint := Vector3.UP if absf(fwd.dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
 	var right := fwd.cross(up_hint).normalized()
 	var up := right.cross(fwd).normalized()
-	var basis := Basis(right, up, -fwd)
+	var frame := Basis(right, up, -fwd)
 	var side := _side_toggle
 	if bool(profile.cam_alternate_side):
 		_side_toggle = -_side_toggle
 	var local_off: Vector3 = profile.eject_fallback_local
 	local_off.x *= side
-	var spawn_origin := from + basis * local_off
+	var spawn_origin := from + frame * local_off
 	var base_vel: Vector3 = profile.eject_dir_local
 	base_vel.x *= side
-	var dir_world := (basis * base_vel).normalized() if base_vel.length_squared() > 0.0001 else (right * side + Vector3.UP * 0.6).normalized()
+	var dir_world := (frame * base_vel).normalized() if base_vel.length_squared() > 0.0001 else (right * side + Vector3.UP * 0.6).normalized()
 	var speed := float(profile.eject_speed_mps)
 	var spin := float(profile.eject_spin_rad_s)
 	var grav := float(profile.eject_gravity)
@@ -109,9 +109,10 @@ func spawn_for_shot(profile: Resource, from: Vector3, aim_dir: Vector3, is_power
 		1.0
 	)
 	var floor_y := from.y - 0.6
-	if _ctx != null and _ctx.terrain != null and _ctx.terrain.has_method("height"):
-		floor_y = float(_ctx.terrain.height(spawn_origin.x, spawn_origin.z)) + GROUND_OFFSET_M
-	var spawned := 0
+	var terrain: Object = _ctx.terrain if _ctx != null else null
+	if terrain != null and terrain.has_method("height"):
+		var ground_y: float = terrain.call("height", spawn_origin.x, spawn_origin.z)
+		floor_y = ground_y + GROUND_OFFSET_M
 	for _i in count:
 		var slot: int
 		if pool_kind == WeaponFeelProfile.EJECT_FLAT_CARD:
@@ -136,8 +137,6 @@ func spawn_for_shot(profile: Resource, from: Vector3, aim_dir: Vector3, is_power
 			"left": life * _rng.randf_range(0.85, 1.15),
 			"max_life": life,
 		}
-		spawned += 1
-	return spawned
 
 
 func _process(delta: float) -> void:
@@ -161,7 +160,8 @@ func _step_pool(items: Array, mm: MultiMesh, dt: float) -> void:
 			continue
 		var vel: Vector3 = it["vel"]
 		vel.y -= float(it["gravity"]) * dt
-		var pos: Vector3 = (it["pos"] as Vector3) + vel * dt
+		var pos: Vector3 = it["pos"]
+		pos += vel * dt
 		var floor_y := float(it["floor_y"])
 		if pos.y < floor_y:
 			pos.y = floor_y
@@ -173,16 +173,20 @@ func _step_pool(items: Array, mm: MultiMesh, dt: float) -> void:
 			else:
 				vel *= 0.4
 				vel.y = 0.0
-		var rot: Vector3 = (it["rot"] as Vector3) + (it["spin"] as Vector3) * dt
+		var rot: Vector3 = it["rot"]
+		var turn: Vector3 = it["spin"]
+		rot += turn * dt
 		it["pos"] = pos
 		it["vel"] = vel
 		it["rot"] = rot
 		var max_life := maxf(float(it["max_life"]), 0.05)
 		var fade := clampf(left / minf(max_life * 0.3, 0.14), 0.0, 1.0)
-		var sc: Vector3 = (it["scale"] as Vector3) * lerpf(0.25, 1.0, fade)
+		var sc: Vector3 = it["scale"]
+		sc *= lerpf(0.25, 1.0, fade)
 		var b := Basis.from_euler(rot) * Basis.from_scale(sc)
 		mm.set_instance_transform(vis, Transform3D(b, pos))
-		mm.set_instance_color(vis, it["color"] as Color)
+		var tone: Color = it["color"]
+		mm.set_instance_color(vis, tone)
 		vis += 1
 	mm.visible_instance_count = vis
 

@@ -1026,7 +1026,7 @@ func _check_warden_reactor_base_dps() -> void:
 
 func _run_live() -> void:
 	# Guard the Old baseline cadence contract identically; New hardware mechanics are verified by weapon_feel_prototype_test.gd.
-	WeaponFeelRegistry.set_mode(WeaponFeelRegistry.MODE_OLD)
+	var _was := WeaponFeelRegistry.set_mode(WeaponFeelRegistry.MODE_OLD)
 	while _game.flow == null:
 		await physics_frame
 	_game.ctx.calm = true

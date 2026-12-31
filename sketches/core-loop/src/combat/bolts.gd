@@ -556,12 +556,11 @@ static func eval_leg(bolt: Dictionary, t: float) -> Dictionary:
 		var tilt := deg_to_rad(float(bolt.get("arc_cant_deg", 0.0)))
 		var plane_r := right * cos(tilt) + up * sin(tilt)
 		var local_dir := dir * cos(ang) + plane_r * sin(ang)
-		var pos := origin + local_dir * rad + Vector3.DOWN * (0.5 * g * t_eff * t_eff)
+		var arc_pos := origin + local_dir * rad + Vector3.DOWN * (0.5 * g * t_eff * t_eff)
 		var da := a1 - a0
 		var dr := r1 - r0
 		var tang := (local_dir * dr + (-dir * sin(ang) + plane_r * cos(ang)) * (rad * da))
-		var tan_dir := tang.normalized() if tang.length_squared() > 0.0001 else dir
-		return {"pos": pos, "s": s, "v": v, "t_eff": t_eff, "tangent": tan_dir}
+		return {"pos": arc_pos, "s": s, "v": v, "t_eff": t_eff, "tangent": tang.normalized() if tang.length_squared() > 0.0001 else dir}
 
 	var pos := origin + dir * s + Vector3.DOWN * (0.5 * g * t_eff * t_eff)
 	var vel_vec := dir * v + Vector3.DOWN * (g * t_eff)
@@ -614,7 +613,7 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 	var survivors: Array = []
 	var spawned: Array = []
 	var index: SpatialHash = enemies if enemies is SpatialHash else null
-	for bolt in _bolts:
+	for bolt: Dictionary in _bolts:
 		if float(bolt.get("boomerang_pause", 0.0)) > 0.0:
 			bolt["age"] += delta
 			bolt["boomerang_pause"] = maxf(0.0, float(bolt["boomerang_pause"]) - delta)
@@ -674,7 +673,7 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 			if bit_ready(bolt, "split") and float(bolt["max_dist"]) - hit_used > 0.05:
 				acts = ShotBits.union(acts, ShotBits.bit("split"))
 			bolt["acts"] = acts
-			bolt.erase("face")
+			var _faceless := bolt.erase("face")
 			if on_hit.is_valid():
 				on_hit.call(bolt, target["enemy"], target["point"], target["part"])
 			bolt["acts"] = 0

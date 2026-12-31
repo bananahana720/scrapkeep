@@ -1947,8 +1947,10 @@ func camp_sandbox() -> Node:
 	var hub = camp_hub
 	if hub == null:
 		return null
-	if hub.get("root") != null:
-		var node := (hub.root as Node).get_node_or_null("CampSandbox")
+	var camp: Object = hub
+	var root_node: Node = camp.get("root")
+	if root_node != null:
+		var node := root_node.get_node_or_null("CampSandbox")
 		if node != null:
 			return node
 	return hub.get("sandbox") as Node

@@ -3,6 +3,9 @@ extends RefCounted
 const AbilityState := preload("res://src/core/ability_state.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Bolts := preload("res://src/combat/bolts.gd")
+const Effects := preload("res://src/combat/effects.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
@@ -468,13 +471,15 @@ func run_balance_result(point: Vector3, valid: bool, shot_desc := {}, source := 
 	var radius: float = Weapons.BALANCE_RADIUS * float(shot_desc.get("radius_mult", 1.0))
 	var knock: float = Weapons.LEDGER_KNOCK * float(shot_desc.get("knock_mult", 1.0))
 	var cue_color: Color = Palette.LEDGER_CREAM if paid else Palette.COPPER
-	var feel: Resource = WeaponFeelRegistry.profile_for(Weapons.LEDGER_READER) if not is_proc else null
+	var feel: WeaponFeelProfile = WeaponFeelRegistry.profile_for(Weapons.LEDGER_READER) if not is_proc else null
 	if feel != null and bool(feel.recoil_ballistics_enabled) \
 			and String(feel.delivery_mode) == WeaponFeelProfile.DELIVERY_TALLY_SLUG:
-		var ball: Vector3 = ctx.player.ball_position()
+		var pilot: PlayerBall = ctx.player
+		var ball: Vector3 = pilot.ball_position()
 		var to_target: Vector3 = point - ball
 		var dist := maxf(to_target.length(), 1.5)
-		var aim_f: Vector3 = ctx.aim_forward()
+		var host: Object = ctx
+		var aim_f: Vector3 = host.call("aim_forward")
 		var forward: Vector3 = to_target.normalized() if to_target.length_squared() > 0.0001 else aim_f.normalized()
 		var muzzle: Vector3 = ball + forward * 1.25
 		var base_spd: float = float(feel.finisher_muzzle_speed_mps) if audit_close else (
@@ -505,8 +510,10 @@ func run_balance_result(point: Vector3, valid: bool, shot_desc := {}, source := 
 			"slug_paid": paid, "slug_audit": audit_close, "slug_color": cue_color,
 			"slug_shot_desc": shot_desc.duplicate(),
 		}
-		combat.bolts.fire(slug)
-		combat.apply_weapon_recoil(feel, forward, shot_desc)
+		var guns: Bolts = combat.bolts
+		guns.fire(slug)
+		var gunner: Object = combat
+		var _kick: Variant = gunner.call("apply_weapon_recoil", feel, forward, shot_desc)
 		last_card["hits"] = 0
 		last_card["damage"] = damage
 		last_card["paid"] = paid
@@ -547,23 +554,25 @@ func resolve_stamp_impact(point: Vector3, bolt: Dictionary) -> int:
 	var cue_color: Color = bolt.get("slug_color", Palette.LEDGER_CREAM if paid else Palette.COPPER)
 	var source := String(bolt.get("source", "weapon"))
 	var hits := 0
-	for enemy in combat.get_tree().get_nodes_in_group("enemy"):
-		if not is_instance_valid(enemy) or enemy.is_dead() or not combat.in_ring(point, radius, enemy):
+	var arena: Node = combat
+	var effects: Effects = combat.effects
+	for enemy: Node3D in arena.get_tree().get_nodes_in_group("enemy"):
+		if not is_instance_valid(enemy) or bool(enemy.call("is_dead")) or not bool(arena.call("in_ring", point, radius, enemy)):
 			continue
-		ledger_hit(enemy, damage, point, knock, source)
+		var _dealt := ledger_hit(enemy, damage, point, knock, source)
 		hits += 1
 		if paid:
-			combat.effects.ring(enemy.global_position, 1.55 if audit_close else 1.35, Palette.AMBER)
-			combat.effects.spark(enemy.global_position + Vector3.UP * 1.1, Palette.AMBER)
+			effects.ring(enemy.global_position, 1.55 if audit_close else 1.35, Palette.AMBER)
+			effects.spark(enemy.global_position + Vector3.UP * 1.1, Palette.AMBER)
 		if source == "weapon":
 			_settle_ink(enemy)
-	combat.effects.ring(point, radius, cue_color)
+	effects.ring(point, radius, cue_color)
 	if paid:
-		combat.effects.ring(point, radius * 0.72, Palette.AMBER)
-		combat.effects.shockwave(point, radius, Palette.LEDGER_CREAM)
-	var hfx: Variant = _hero_fx()
+		effects.ring(point, radius * 0.72, Palette.AMBER)
+		effects.shockwave(point, radius, Palette.LEDGER_CREAM)
+	var hfx: Object = _hero_fx()
 	if hfx != null and hfx.has_method("add_tally_ledger_lock"):
-		hfx.add_tally_ledger_lock(point, radius, paid)
+		hfx.call("add_tally_ledger_lock", point, radius, paid)
 	last_card["at"] = point
 	last_card["hits"] = hits
 	last_card["damage"] = damage
@@ -572,7 +581,8 @@ func resolve_stamp_impact(point: Vector3, bolt: Dictionary) -> int:
 	last_card["banked"] = bool(bolt.get("skipped", false))
 	last_card["stamp_color"] = cue_color
 	if combat.relic_swaps != null:
-		combat.relic_swaps.on_ledger_cast(point, damage, bolt.get("slug_shot_desc", {}))
+		var swaps: Object = combat.relic_swaps
+		swaps.call("on_ledger_cast", point, damage, bolt.get("slug_shot_desc", {}))
 	return hits
 
 

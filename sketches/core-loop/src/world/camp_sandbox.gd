@@ -11,6 +11,7 @@ const Chaser := preload("res://src/combat/chaser.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const CampHub := preload("res://src/world/camp_hub.gd")
 const WeaponFeelRegistry := preload("res://src/core/weapon_feel_registry.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const PICKER := "res://src/ui/camp_enemy_picker.gd"
@@ -101,7 +102,8 @@ func bind(camp_hub) -> void:
 	combat = ctx.spawner
 	ground.floor_y = hub.socket("camp_sandbox_yard", "enemy_spawn_0").origin.y - 0.5
 	_entry = hub.socket("camp_sandbox_yard", "entry").origin
-	var yard: Node3D = hub.piece("camp_sandbox_yard")
+	var camp: CampHub = hub
+	var yard: Node3D = camp.piece("camp_sandbox_yard")
 	_yard_centre = yard.global_position if yard != null else Vector3(_entry.x, 0.0, _entry.z - 21.5)
 	_init_pilot_index()
 	hub.walk_entered.connect(_on_walk_entered)
@@ -111,7 +113,7 @@ func bind(camp_hub) -> void:
 	hub.add_station("sandbox_call_box", box.origin, "Call box", KEY, STATION_RADIUS, open_picker)
 	_bench_at = _yard_centre + Vector3(17.6, ground.floor_y, 6.0)
 	_build_feel_bench()
-	hub.add_station("sandbox_feel_bench", _bench_at, _bench_label(), KEY, STATION_RADIUS, toggle_weapon_feel)
+	camp.add_station("sandbox_feel_bench", _bench_at, _bench_label(), KEY, STATION_RADIUS, toggle_weapon_feel)
 	_build_biome_pads()
 	_picker().watch(game)
 
@@ -520,8 +522,9 @@ func _init_pilot_index() -> void:
 		_pilot_index = 0
 		return
 	var want := ""
-	if ctx != null and ctx.profile != null and ctx.profile.has_method("last_pilot"):
-		want = String(ctx.profile.last_pilot())
+	var profile: Object = ctx.profile if ctx != null else null
+	if profile != null and profile.has_method("last_pilot"):
+		want = String(profile.call("last_pilot"))
 	for i in defs.size():
 		if String(defs[i].id) == want:
 			_pilot_index = i
@@ -533,7 +536,7 @@ func pilot_defs() -> Array:
 	return ClassDef.all()
 
 
-func active_pilot() -> Resource:
+func active_pilot() -> ClassDef:
 	var defs := pilot_defs()
 	if defs.is_empty():
 		return null
@@ -563,51 +566,55 @@ func bench_position() -> Vector3:
 
 
 func set_weapon_feel_mode(mode: String) -> String:
-	var res: String = combat.set_weapon_feel_mode(mode) if combat != null and combat.has_method("set_weapon_feel_mode") else WeaponFeelRegistry.set_mode(mode)
+	var guns: Combat = combat
+	var res: String = guns.set_weapon_feel_mode(mode) if guns != null and guns.has_method("set_weapon_feel_mode") else WeaponFeelRegistry.set_mode(mode)
 	_sync_feel_bench()
 	_refresh()
 	changed.emit()
 	return res
 
 
-func toggle_weapon_feel() -> String:
-	var res := set_weapon_feel_mode(WeaponFeelRegistry.MODE_OLD if is_new_weapon_feel() else WeaponFeelRegistry.MODE_NEW)
-	if game != null and game.has_method("audio") and game.audio() != null:
-		var cue := "menu_confirm" if is_new_weapon_feel() else "menu_back"
-		game.audio().play(cue, 0.0, 1.0, "UI")
-	return res
+func toggle_weapon_feel() -> void:
+	var _mode := set_weapon_feel_mode(WeaponFeelRegistry.MODE_OLD if is_new_weapon_feel() else WeaponFeelRegistry.MODE_NEW)
+	_cue("menu_confirm" if is_new_weapon_feel() else "menu_back")
+
+
+func _cue(cue: String) -> void:
+	var host: Node = game
+	var sound: Object = host.call("audio") if host != null and host.has_method("audio") else null
+	if sound != null:
+		var _played: Variant = sound.call("play", cue, 0.0, 1.0, "UI")
 
 
 func select_pilot(pilot_id: String) -> Resource:
+	var guns: Combat = combat
 	var defs := pilot_defs()
 	for i in defs.size():
 		if String(defs[i].id) == pilot_id:
 			_pilot_index = i
 			if _weapon_armed or fighting():
 				_weapon_armed = true
-				combat.equip_sandbox_pilot(active_pilot())
-				combat.set_sandbox_firing(fighting())
+				guns.equip_sandbox_pilot(active_pilot())
+				guns.set_sandbox_firing(fighting())
 			_refresh()
 			changed.emit()
 			return active_pilot()
 	return active_pilot()
 
 
-func cycle_pilot(step := 1) -> Resource:
+func cycle_pilot(step := 1) -> void:
+	var guns: Combat = combat
 	var defs := pilot_defs()
 	if defs.is_empty():
-		return null
+		return
 	_pilot_index = posmod(_pilot_index + step, defs.size())
 	if _weapon_armed or fighting():
 		_weapon_armed = true
-		combat.equip_sandbox_pilot(active_pilot())
-		combat.set_sandbox_firing(fighting())
-	if game != null and game.has_method("audio") and game.audio() != null:
-		var cue := "menu_move"
-		game.audio().play(cue, 0.0, 1.0, "UI")
+		guns.equip_sandbox_pilot(active_pilot())
+		guns.set_sandbox_firing(fighting())
+	_cue("menu_move")
 	_refresh()
 	changed.emit()
-	return active_pilot()
 
 
 func sandbox_status() -> Dictionary:
@@ -666,41 +673,45 @@ func _sync_feel_bench() -> void:
 		_bench_new_mark.visible = is_new
 	if is_instance_valid(_bench_old_mark):
 		_bench_old_mark.visible = not is_new
-	if hub != null and hub.has_method("set_label"):
-		hub.set_label("sandbox_feel_bench", _bench_label())
+	var camp: CampHub = hub
+	if camp != null and camp.has_method("set_label"):
+		camp.set_label("sandbox_feel_bench", _bench_label())
 
 
 func _sync_sandbox_weapons() -> void:
-	if combat == null:
+	var guns: Combat = combat
+	if guns == null:
 		return
 	var live_now := fighting()
 	if live_now:
 		if not _weapon_armed:
 			_weapon_armed = true
-			combat.equip_sandbox_pilot(active_pilot())
-		combat.set_sandbox_firing(true)
+			guns.equip_sandbox_pilot(active_pilot())
+		guns.set_sandbox_firing(true)
 	elif _weapon_armed:
 		if not walking or not inside:
 			_disarm_sandbox_weapons()
 		else:
-			combat.set_sandbox_firing(false)
+			guns.set_sandbox_firing(false)
 
 
 func _disarm_sandbox_weapons() -> void:
+	var guns: Combat = combat
 	if not _weapon_armed:
-		if combat != null:
-			combat.set_sandbox_firing(false)
+		if guns != null:
+			guns.set_sandbox_firing(false)
 		return
 	_weapon_armed = false
-	if combat != null:
-		combat.equip_sandbox_pilot(null)
+	if guns != null:
+		guns.equip_sandbox_pilot(null)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not fighting():
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		var key := (event as InputEventKey).keycode
+	var press := event as InputEventKey
+	if press != null and press.pressed and not press.echo:
+		var key := press.keycode
 		if key == KEY_V or key == KEY_TAB:
 			toggle_weapon_feel()
 			get_viewport().set_input_as_handled()
@@ -724,8 +735,10 @@ func open_picker() -> void:
 	_page.clear_chosen.connect(func():
 		clear()
 		_refresh())
-	_page.feel_toggled.connect(toggle_weapon_feel)
-	_page.pilot_cycled.connect(func(): cycle_pilot(1))
+	var toggled: Signal = _page.get("feel_toggled")
+	var cycled: Signal = _page.get("pilot_cycled")
+	var _feel := toggled.connect(toggle_weapon_feel)
+	var _cycle := cycled.connect(func() -> void: cycle_pilot(1))
 	_page.closed.connect(_on_page_closed)
 	_refresh()
 	_via_screens = game.screens != null and game.screens.has_method("open_walk_page")
@@ -766,7 +779,7 @@ func _refresh() -> void:
 	if is_instance_valid(_page):
 		_page.refresh(_met(), live_count(), CAP)
 		if _page.has_method("set_bench_state"):
-			_page.set_bench_state(is_new_weapon_feel(), active_pilot_name())
+			_page.call("set_bench_state", is_new_weapon_feel(), active_pilot_name())
 
 
 func _close_page() -> void:

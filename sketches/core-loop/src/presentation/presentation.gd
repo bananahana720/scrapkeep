@@ -85,7 +85,7 @@ var juice
 var vfx
 var machine_fx
 var player_fx
-var weapon_eject: Variant
+var weapon_eject: WeaponEjectFx
 var line_view
 var dull_hit
 var grapple_rig

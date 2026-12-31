@@ -6861,7 +6861,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		var profile := WeaponFeelRegistry.profile_for(active_weapon)
 		if profile != null and profile.impact_crunch_sfx_id != "" and SfxBank.has_recipe(profile.impact_crunch_sfx_id):
 			var imp_sfx: String = profile.impact_crunch_sfx_id
-			play("weapon_impact", -6.0, _pitch_rng.randf_range(0.96, 1.05), "SFX", imp_sfx, 1)
+			var _thud := play("weapon_impact", -6.0, _pitch_rng.randf_range(0.96, 1.05), "SFX", imp_sfx, 1)
 	_pay_beat(enemy, kind)
 
 
@@ -7310,7 +7310,7 @@ func _on_shot(weapon_id: String, _from: Vector3, _to: Vector3) -> void:
 	var jitter := maxf(0.0, profile.pitch_jitter_cents)
 	if jitter > 0.0:
 		semi += _pitch_rng.randf_range(-jitter, jitter) / 100.0
-	play("shot_fired", db, Harmony.ratio(semi), "SFX", sfx_id)
+	var _fired := play("shot_fired", db, Harmony.ratio(semi), "SFX", sfx_id)
 
 
 var _gun_at := -100.0
@@ -7338,7 +7338,7 @@ func _gun_shot(pitch: float) -> void:
 		return
 	_gun_first_at = clock
 	if voice == "":
-		play("shot_fired", 0.0, pitch)
+		var _plain := play("shot_fired", 0.0, pitch)
 	else:
 		play(voice, float(MixRows.GUN["first_db"]))
 
@@ -8392,7 +8392,7 @@ func _tend_cadence() -> void:
 					and not (is_patch_phase and ev_kind == "vent_hit"):
 				var vent_sfx: String = profile.vent_misfire_sfx_id
 				var vent_pitch := 1.08 if ev_kind == "vent_hit" else (0.92 if ev_kind in ["fault", "misfire"] else 0.85)
-				play("weapon_mech", -2.0, vent_pitch, "SFX", vent_sfx, 1)
+				var _vent := play("weapon_mech", -2.0, vent_pitch, "SFX", vent_sfx, 1)
 	_cadence_prev = snap
 
 

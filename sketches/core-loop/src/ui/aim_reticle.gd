@@ -492,15 +492,15 @@ static func _patch_reading(snap: Dictionary, hit_age: float) -> String:
 
 
 static func _patch_marks(snap: Dictionary, class_color: Color, hit_age := 0.0) -> Array:
-	var reading := _patch_reading(snap, hit_age)
+	var patch_now := _patch_reading(snap, hit_age)
 	var gap := clampf(float(snap.get("phase_gap", 0.0)), 0.0, 1.0)
 	var ink := Color(UiTokens.INK, BACKING_ALPHA)
 	var bone := EventKinds.role_color("neutral")
 	var pilot := meter_fill_color(class_color)
 	var marks: Array = []
 	var jaw_x := lerpf(7.8, 13.4, gap)
-	var jaw_col := EventKinds.role_color("live") if reading == "open" else (pilot if reading == "hit" else (EventKinds.role_color("slate") if reading == "vent" else Color(bone, 0.78)))
-	var jaw_w := 2.4 if reading in ["open", "hit"] else 1.6
+	var jaw_col := EventKinds.role_color("live") if patch_now == "open" else (pilot if patch_now == "hit" else (EventKinds.role_color("slate") if patch_now == "vent" else Color(bone, 0.78)))
+	var jaw_w := 2.4 if patch_now in ["open", "hit"] else 1.6
 	for side: float in [-1.0, 1.0]:
 		var x: float = side * jaw_x
 		var pts := PackedVector2Array([
@@ -509,12 +509,12 @@ static func _patch_marks(snap: Dictionary, class_color: Color, hit_age := 0.0) -
 			Vector2(x + side * 2.8, 4.5),
 		])
 		marks.append({"shape": "poly", "role": "jaw_back", "layer": "back", "points": pts, "closed": false, "width": jaw_w + MARK_BACK, "color": ink})
-		marks.append({"shape": "poly", "role": "jaw_" + reading, "layer": "line", "points": pts, "closed": false, "width": jaw_w, "color": jaw_col})
+		marks.append({"shape": "poly", "role": "jaw_" + patch_now, "layer": "line", "points": pts, "closed": false, "width": jaw_w, "color": jaw_col})
 	var bridge_y := INSTRUMENT_R
 	var b0 := Vector2(-5.2, bridge_y)
 	var b1 := Vector2(5.2, bridge_y)
 	marks.append({"shape": "line", "role": "bridge_back", "layer": "back", "from": b0 - Vector2(1.0, 0.0), "to": b1 + Vector2(1.0, 0.0), "width": 4.4, "color": ink})
-	match reading:
+	match patch_now:
 		"open":
 			marks.append({"shape": "line", "role": "bridge_open", "layer": "line", "from": b0, "to": b1, "width": 2.6, "color": EventKinds.role_color("live")})
 		"hit":
@@ -708,12 +708,12 @@ static func _kest_reading(snap: Dictionary, hit_age: float) -> String:
 	return ""
 
 
-static func _kest_marks(reading: String, class_color: Color) -> Array:
-	if reading == "":
+static func _kest_marks(patch_now: String, class_color: Color) -> Array:
+	if patch_now == "":
 		return []
 	var ink := Color(UiTokens.INK, BACKING_ALPHA)
 	var v := PackedVector2Array([Vector2(-KEST_HALF, -KEST_TOP), Vector2(0.0, -KEST_APEX), Vector2(KEST_HALF, -KEST_TOP)])
-	if reading == "hit":
+	if patch_now == "hit":
 		var mid := Vector2(0.0, -(KEST_APEX + KEST_TOP * 2.0) / 3.0)
 		var back := PackedVector2Array()
 		for p in v:
@@ -723,7 +723,7 @@ static func _kest_marks(reading: String, class_color: Color) -> Array:
 			{"shape": "fill", "role": "snap_hit", "layer": "line", "points": v, "color": EventKinds.role_color("neutral")},
 			{"shape": "poly", "role": "snap_edge", "layer": "line", "points": v, "closed": true, "width": 1.0, "color": meter_fill_color(class_color)},
 		]
-	var open := reading == "open"
+	var open := patch_now == "open"
 	return [
 		{"shape": "poly", "role": "snap_back", "layer": "back", "points": v, "closed": false, "width": 4.5, "color": ink},
 		{"shape": "poly", "role": "snap_open" if open else "snap_spent", "layer": "line", "points": v, "closed": false,
@@ -742,13 +742,13 @@ static func _tarn_reading(snap: Dictionary) -> Array:
 	return [clampi(int(snap.get("beat", 0)), 0, 2), "hollow"]
 
 
-static func _tarn_marks(reading: Array, class_color: Color) -> Array:
+static func _tarn_marks(patch_now: Array, class_color: Color) -> Array:
 	var ink := Color(UiTokens.INK, BACKING_ALPHA)
 	var bone := EventKinds.role_color("neutral")
-	var filled := int(reading[0])
+	var filled := int(patch_now[0])
 	var marks: Array = []
 	for i in 3:
-		var state: String = ("filled" if i < filled else "hollow") if i < 2 else String(reading[1])
+		var state: String = ("filled" if i < filled else "hollow") if i < 2 else String(patch_now[1])
 		var angle: float = [PI, 0.0, -PI * 0.5][i]
 		var grow := PIP_HIT if state == "hit" else 1.0
 		marks.append({"shape": "fill", "role": "pip_back", "layer": "back",
@@ -788,10 +788,10 @@ static func _tally_reading(snap: Dictionary, hit_age: float) -> String:
 	return "rest"
 
 
-static func _tally_marks(reading: String, class_color: Color) -> Array:
+static func _tally_marks(patch_now: String, class_color: Color) -> Array:
 	var square := _square(SQUARE_HALF)
 	var marks: Array = [{"shape": "fill", "role": "square_back", "layer": "back", "points": _square(SQUARE_HALF + MARK_BACK * 0.6), "color": Color(UiTokens.INK, BACKING_ALPHA)}]
-	match reading:
+	match patch_now:
 		"open":
 			marks.append({"shape": "poly", "role": "square_open", "layer": "line", "points": square, "closed": true, "width": 2.0, "color": EventKinds.role_color("live")})
 		"hit":
@@ -821,9 +821,9 @@ static func _cannon_reading(snap: Dictionary) -> Array:
 	return ["rest", 1.0]
 
 
-static func _cannon_marks(reading: Array, class_color: Color) -> Array:
-	var state := String(reading[0])
-	var d := lerpf(BRACKET_FLUSH, BRACKET_OPEN, float(reading[1]))
+static func _cannon_marks(patch_now: Array, class_color: Color) -> Array:
+	var state := String(patch_now[0])
+	var d := lerpf(BRACKET_FLUSH, BRACKET_OPEN, float(patch_now[1]))
 	var bone := EventKinds.role_color("neutral")
 	var color: Color = bone
 	var width := 2.0
