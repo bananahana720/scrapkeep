@@ -1,6 +1,6 @@
-# smoke: solo timeout=300s
+# smoke: solo
 extends SceneTree
-# slow: rolls out of Camp on every side at three rates, up to 20 s a roll
+# slow: rolls out of Camp and round in it, at three rates
 # guards: src/world/camp_ground.gd _make_rim_solid _read _add_solid
 
 # Rule: there is one way out of Camp, and it is the one you see.
@@ -76,10 +76,13 @@ func _run() -> void:
 	_game.screen_key(KEY_K)
 	for i in 3:
 		await process_frame
-	for row: Array in UP_THE_ROCK:
-		await _up_the_rock(row)
+	await _parts()
+	quit(_t.verdict())
+
+
+# camp_rim_test.gd has the rolls up the rock and camp_over_rim_test.gd those beyond the rim, so that each ends in its time.
+func _parts() -> void:
 	await _fresh()
-	await _rock()
 	await _round()
 	await _turn_round()
 	await _pull_back()
@@ -88,8 +91,6 @@ func _run() -> void:
 	var usual := Engine.physics_ticks_per_second
 	for rate: int in RATES:
 		Engine.physics_ticks_per_second = rate
-		await _on_the_rock(rate)
-		await _over_the_rim(rate)
 		await _way_out("beside the gate at %d Hz" % rate, Vector2(15.0, Gate.GONE_Z + 8.0), Vector3(3.0, 0.0, -19.0), false)
 		await _way_out("far beside the gate, slowly, at %d Hz" % rate, Vector2(48.0, Gate.GONE_Z + 2.0), Vector3(1.0, 0.0, -4.0), false)
 		await _way_out("in the gate, slowly, at %d Hz" % rate, Vector2(0.0, -70.0), Vector3(0.0, 0.0, -2.5), true)
@@ -98,7 +99,6 @@ func _run() -> void:
 		await _press("the key %.1f m aside" % side, side, false)
 	await _press("the pad", -1.0, true)
 	await _saved_run()
-	quit(_t.verdict())
 
 
 func _rule() -> void:
