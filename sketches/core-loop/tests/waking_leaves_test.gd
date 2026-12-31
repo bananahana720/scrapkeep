@@ -105,7 +105,7 @@ func _first_mend(hz: int) -> void:
 	var ball := Vector3.BACK * 5.0
 	for n in 2:
 		crew.strike(crew.target(2), true, 0.0)
-	for tick in 5 * hz:
+	for tick in 4 * hz:
 		crew.tick(1.0 / hz, ball)
 	crew.strike(crew.target(4), true, 0.0)
 	var time := 0.0

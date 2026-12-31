@@ -17,6 +17,11 @@ const FLOOR_NAMES := ["Sweep", "Sort", "Throw out"]
 const CRACKED_CALL := "Slam the cracked plate"
 # Said the moment the second or third floor can go, and no longer than it can.
 const HOLE_CALL := "Smash through a hole"
+# Said while the crew is well on its way with a plate.
+const CREW_CALL := "Shoot the repair crew"
+# The rattle before a blow climbs through a set, and the last blow of it rattles low: then it rests.
+const SET_PITCH := 0.16
+const LAST_PITCH := 0.84
 const CALLS := ["Crack a floor plate", "Break five floor plates", "Crack plates, dodge sweeper", "Ride up the ramp"]
 const FAIR_WARN := 0.9
 const BLOW_HEIGHT := 2.2
@@ -463,7 +468,10 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 	match cue:
 		"rattle", "loose":
 			ctx.events.boss_attack_telegraphed.emit("waking_" + ("bite" if cue == "rattle" else "fall"), floors.warn)
-			_sound("grown_rattle", at + _blow_point(cue == "rattle"), 1.12)
+			var pitch := 1.12
+			if cue == "rattle":
+				pitch = LAST_PITCH if floors.ends_set() else pitch + SET_PITCH * floors.blow_of_set()
+			_sound("grown_rattle", at + _blow_point(cue == "rattle"), pitch)
 			_trace("throw_" + ("bite" if cue == "rattle" else "fall"))
 			_commit_blow(cue == "rattle")
 		"bite", "fall":
@@ -508,9 +516,17 @@ func _blow_point(bite: bool) -> Vector3:
 	return floors.lane_from if phase == 2 else floors.hump
 
 
-# Shots cannot hurt it. They chip dust off it, and it answers by showing the leaf that can.
+# Shots cannot hurt it. They chip dust off it, and it answers by showing the leaf that can. They do scatter the crew
+# that mends its plates.
 func _shot(_weapon: String, from: Vector3, to: Vector3) -> void:
 	if not active() or _finale.running() or not is_instance_valid(_sieve):
+		return
+	var scared := floors.shaken > 0.0
+	if clock - _last_chip >= 0.12 and floors.shoot_crew(from - _deck(), to - _deck()):
+		_last_chip = clock
+		if not scared:
+			_sound("swarm_scatter", _deck() + floors.work_at(), 1.25, -1.0)
+			_trace("shot_crew")
 		return
 	var at: Vector3 = _sieve.shot_meets(from, to)
 	if not at.is_finite() or clock - _last_chip < 0.12:
@@ -996,6 +1012,8 @@ func objective_text() -> String:
 		return super()
 	if phase in [2, 3] and floors != null and floors.open_now():
 		return HOLE_CALL
+	if phase == 2 and floors != null and floors.nearly_mended:
+		return CREW_CALL
 	return CRACKED_CALL if phase == 1 and floors != null and floors.leaves.has(WakingFloors.CRACK) else CALLS[phase - 1]
 
 

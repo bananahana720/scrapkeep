@@ -174,7 +174,7 @@ func _sorter(hz: int) -> void:
 		still = still and (not frozen or f.hump == before)
 		if cue != "":
 			counts[cue] = int(counts.get(cue, 0)) + 1
-	_t.eq("an untouched floor is bitten every six seconds", counts.get("bite", 0), 4)
+	_t.eq("an untouched floor is bitten once and then in twos", counts.get("bite", 0), 5)
 	_t.eq("one guide in an idle stretch at %d" % hz, counts.get("guide", 0), 1)
 	_t.check("time alone leaves every sieve intact", f.opening < 0 and f.shattered == 0)
 	_t.check("bite freezes the hump", still and counts.has("bite"))
@@ -317,7 +317,7 @@ func _marks(hz: int) -> void:
 	for tick in 20 * hz:
 		if f.tick(dt, ball) == "bite":
 			bites.append(tick * dt)
-	_t.near("a cracked floor is bitten every four and a half seconds", bites[2] - bites[1], Floors.BITE_CRACKED, 0.03)
+	_t.near("a cracked floor rests four seconds between its sets", bites[3] - bites[2], Floors.BITE_CRACKED, 0.03)
 	f.descend(1)
 	var calls := 0
 	for tick in 21 * hz:
