@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/movement/solid_watch.gd verify
 
 const T := preload("res://tests/support/t.gd")
 const Probe := preload("res://tests/support/solid_probe.gd")

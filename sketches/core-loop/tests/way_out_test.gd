@@ -3,6 +3,7 @@
 # whose boss falls by its own rules says won: "fight", one that ends with its last bolt says "bolt". Run it alone with
 # --place=NAME and --rate=60 or 90, look at it with --trace, ride it with other dice with --seed=N.
 extends SceneTree
+# guards: src/core/flow.gd physics_step
 # After the win every ball at the way out gets out, whatever the player does with the stick: forward, nothing, left or
 # right, from in front of the arches and from behind them, at 60 and 90 steps a second. STUCK is a ball that after LEAVE_S
 # is neither out nor back in the open park with a way out it can take. "Can take" is ridden: it is steered to an arch.

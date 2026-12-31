@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/contraptions.gd _machine_frame
 
 # In a park with a net the land under it is never ground to look at: there is cloud. So nothing stands down there.
 #   - no plant, no litter, no bullwheel, and on the decks no bullwheel where a ball and its camera ride a cable;

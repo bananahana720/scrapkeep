@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/presentation.gd _cut_rock _exit_tree
+# guards: src/world/park/cliff_skin.gd set_solid
 
 # THE PLAYER NEVER SEES BLACK, NEVER SEES GREY GROUND ACROSS THE PICTURE, AND NEVER LOSES THE BALL.
 # On a bank of about 30 degrees or more behind the ball, with the view up, the lens stands in the bank. Here: how it goes

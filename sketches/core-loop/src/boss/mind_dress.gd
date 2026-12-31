@@ -15,6 +15,7 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const FlatShapes := preload("res://src/core/flat_shapes.gd")
 
 const BASE := "res://assets/models/bosses/boss_mind_base.glb"
 const KIT := "res://assets/models/bosses/boss_mind_kit.glb"
@@ -189,12 +190,12 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	var yoke := MeshInstance3D.new()
 	yoke.name = "ClockYoke"
 	yoke.mesh = _cached_mesh("mind_clock_yoke", func(st: SurfaceTool):
-		_append_ring(st, Vector3.UP * 0.9, 1.58, 2.28, 0.75, 18)
-		_append_ring(st, Vector3.UP * 1.4, 1.4, 2.52, 0.36, 18)
+		FlatShapes.ring(st, Vector3.UP * 0.9, 1.58, 2.28, 0.75, 18)
+		FlatShapes.ring(st, Vector3.UP * 1.4, 1.4, 2.52, 0.36, 18)
 		for side in [-1.0, 1.0]:
-			_append_box(st, Vector3(side * 2.0, 1.4, -1.28), Vector3(0.5, 0.34, 1.5))
-			_append_box(st, Vector3(side * 1.7, 2.95, -0.75), Vector3(0.44, 3.2, 0.46))
-		_append_ring(st, Vector3.UP * 4.35, 0.7, 2.4, 0.36, 18))
+			FlatShapes.box(st, Vector3(side * 2.0, 1.4, -1.28), Vector3(0.5, 0.34, 1.5))
+			FlatShapes.box(st, Vector3(side * 1.7, 2.95, -0.75), Vector3(0.44, 3.2, 0.46))
+		FlatShapes.ring(st, Vector3.UP * 4.35, 0.7, 2.4, 0.36, 18))
 	var brass := Palette.solid(Palette.BRASS, 0.24)
 	Palette.fade_scenery(brass)
 	yoke.material_override = brass
@@ -202,8 +203,8 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	_lens_arm = MeshInstance3D.new()
 	_lens_arm.name = "LensArm"
 	_lens_arm.mesh = _cached_mesh("mind_lens_arm", func(st: SurfaceTool):
-		_append_box(st, Vector3.ZERO, Vector3(0.46, 0.45, 1.0))
-		_append_box(st, Vector3(0.0, 0.0, -0.38), Vector3(0.72, 0.7, 0.18)))
+		FlatShapes.box(st, Vector3.ZERO, Vector3(0.46, 0.45, 1.0))
+		FlatShapes.box(st, Vector3(0.0, 0.0, -0.38), Vector3(0.72, 0.7, 0.18)))
 	_lens_arm.material_override = yoke.material_override
 	kit.add_child(_lens_arm)
 	_dial = MindDial.new()
@@ -436,7 +437,7 @@ func _build_phase_assemblies() -> void:
 		_crown_halo.name = "MindPhaseCrown"
 		crown.add_child(_crown_halo)
 		var ring_mesh := _cached_mesh("mind_halo_ring", func(st: SurfaceTool):
-			_append_ring(st, Vector3.ZERO, 5.25, 5.65, 0.38, 36))
+			FlatShapes.ring(st, Vector3.ZERO, 5.25, 5.65, 0.38, 36))
 		var ring := MeshInstance3D.new()
 		ring.name = "HaloConduitRing"
 		ring.mesh = ring_mesh
@@ -475,13 +476,13 @@ func _build_phase_assemblies() -> void:
 		var iris_ring := MeshInstance3D.new()
 		iris_ring.name = "LensIrisCollar"
 		iris_ring.mesh = _cached_mesh("mind_iris_collar", func(st: SurfaceTool):
-			_append_ring(st, Vector3.ZERO, 0.85, 1.18, 0.22, 16))
+			FlatShapes.ring(st, Vector3.ZERO, 0.85, 1.18, 0.22, 16))
 		iris_ring.rotation.x = PI * 0.5
 		iris_ring.material_override = _iris_core_mat
 		iris_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shroud.add_child(iris_ring)
 		var blade_mesh := _cached_mesh("mind_iris_blade", func(st: SurfaceTool):
-			_append_box(st, Vector3.ZERO, Vector3(0.18, 0.92, 0.48)))
+			FlatShapes.box(st, Vector3.ZERO, Vector3(0.18, 0.92, 0.48)))
 		_iris_blades.clear()
 		for i in 4:
 			var angle := TAU * float(i) / 4.0
@@ -504,8 +505,8 @@ func _build_phase_assemblies() -> void:
 func _build_clock_charge() -> void:
 	var enamel := Palette.solid(Color("ffce77"), FlashGuard.spike(1.0, 2.2), false)
 	var needle := _cached_mesh("mind_minute_hand", func(st: SurfaceTool):
-		_append_box(st, Vector3(0, 1.96, 0), Vector3(0.13, 2.9, 0.12))
-		_append_box(st, Vector3(0, 3.15, 0), Vector3(0.4, 0.54, 0.16)))
+		FlatShapes.box(st, Vector3(0, 1.96, 0), Vector3(0.13, 2.9, 0.12))
+		FlatShapes.box(st, Vector3(0, 3.15, 0), Vector3(0.4, 0.54, 0.16)))
 	for i in 2:
 		var hand := MeshInstance3D.new()
 		hand.mesh = needle
@@ -516,7 +517,7 @@ func _build_clock_charge() -> void:
 		_hands.append(hand)
 	_pulse_ring = MeshInstance3D.new()
 	_pulse_ring.mesh = _cached_mesh("mind_pulse_collar", func(st: SurfaceTool):
-		_append_ring(st, Vector3.ZERO, 1.91, 2.09, 0.1, 48))
+		FlatShapes.ring(st, Vector3.ZERO, 1.91, 2.09, 0.1, 48))
 	_pulse_ring.material_override = enamel
 	_pulse_ring.rotation.x = PI * 0.5
 	_pulse_ring.position.z = 4.21
@@ -532,7 +533,7 @@ func _build_escapement() -> void:
 			PropMeshes.bevel_box(st, Vector3(5.68, 0, 0), Vector3(0.8, 0.58, 0.65), 0.08, 0.5, turn)
 			if i % 4 == 0:
 				PropMeshes.bevel_box(st, Vector3(2.45, 0, 0), Vector3(4.92, 0.4, 0.5), 0.06, 0.5, turn)
-		_append_ring(st, Vector3.ZERO, 4.76, 5.48, 0.65, 48))
+		FlatShapes.ring(st, Vector3.ZERO, 4.76, 5.48, 0.65, 48))
 	for i in 2:
 		var gear := MeshInstance3D.new()
 		gear.name = "EscapeWheel%d" % i
@@ -626,55 +627,7 @@ func phase_visual_state() -> Dictionary:
 
 
 static func _cached_mesh(key: String, builder: Callable) -> ArrayMesh:
-	if _mesh_cache.has(key):
-		return _mesh_cache[key]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	builder.call(st)
-	st.generate_normals()
-	st.generate_tangents()
-	var mesh := st.commit()
-	_mesh_cache[key] = mesh
-	return mesh
-
-
-static func _append_box(st: SurfaceTool, center: Vector3, size: Vector3) -> void:
-	var h := size * 0.5
-	_q(st, center + Vector3(-h.x, -h.y, h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(-h.x, h.y, h.z))
-	_q(st, center + Vector3(h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, h.y, -h.z), center + Vector3(h.x, h.y, -h.z))
-	_q(st, center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(h.x, h.y, h.z))
-	_q(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, h.z), center + Vector3(-h.x, h.y, h.z), center + Vector3(-h.x, h.y, -h.z))
-	_q(st, center + Vector3(-h.x, h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(-h.x, h.y, -h.z))
-	_q(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(-h.x, -h.y, h.z))
-
-
-static func _append_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs: int) -> void:
-	var hh := height * 0.5
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var c0 := cos(a0)
-		var s0 := sin(a0)
-		var c1 := cos(a1)
-		var s1 := sin(a1)
-		var ti0 := center + Vector3(c0 * r_in, hh, s0 * r_in)
-		var to0 := center + Vector3(c0 * r_out, hh, s0 * r_out)
-		var ti1 := center + Vector3(c1 * r_in, hh, s1 * r_in)
-		var to1 := center + Vector3(c1 * r_out, hh, s1 * r_out)
-		var bi0 := center + Vector3(c0 * r_in, -hh, s0 * r_in)
-		var bo0 := center + Vector3(c0 * r_out, -hh, s0 * r_out)
-		var bi1 := center + Vector3(c1 * r_in, -hh, s1 * r_in)
-		var bo1 := center + Vector3(c1 * r_out, -hh, s1 * r_out)
-		_q(st, ti0, to0, to1, ti1)
-		_q(st, bo0, bi0, bi1, bo1)
-		_q(st, to0, bo0, bo1, to1)
-		_q(st, bi0, ti0, ti1, bi1)
-
-
-static func _q(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-	for v in [a, b, c, a, c, d]:
-		st.set_uv(Vector2(v.x, v.y))
-		st.add_vertex(v)
+	return FlatShapes.mesh(_mesh_cache, key, builder)
 
 
 func show_hired() -> void:
@@ -805,17 +758,17 @@ static func attach_contact(h: Hazard) -> FloorContact:
 		Hazard.Shape.LANE:
 			mark.mesh = _cached_mesh("mind_hot_rails", func(st: SurfaceTool):
 				for side in [-0.38, 0.38]:
-					_append_box(st, Vector3(side, 0, 0), Vector3(0.16, 0.055, 1.0)))
+					FlatShapes.box(st, Vector3(side, 0, 0), Vector3(0.16, 0.055, 1.0)))
 			mark.global_position += h.heading * (h.length - h.back) * 0.5
 			mark.basis = Basis.looking_at(h.heading).scaled_local(Vector3(h.half_width, 1, h.length + h.back))
 		Hazard.Shape.ANNULUS:
 			mark.mesh = _cached_mesh("mind_hot_band", func(st: SurfaceTool):
-				_append_ring(st, Vector3.ZERO, 0.984, 1.016, 0.055, 96))
+				FlatShapes.ring(st, Vector3.ZERO, 0.984, 1.016, 0.055, 96))
 			var radius := (h.r_in + h.r_out) * 0.5
 			mark.scale = Vector3(radius, 1, radius)
 		Hazard.Shape.SECTOR:
 			mark.mesh = _cached_mesh("mind_hot_hand", func(st: SurfaceTool):
-				_append_box(st, Vector3(0.5, 0, 0), Vector3(1, 0.055, 0.66)))
+				FlatShapes.box(st, Vector3(0.5, 0, 0), Vector3(1, 0.055, 0.66)))
 			mark.scale.x = h.r_out - h.r_in
 	mark.sync()
 	return mark

@@ -1,5 +1,8 @@
 # smoke: timeout=900s
 extends SceneTree
+# guards: src/world/ground_lie.gd mesh view
+# guards: src/world/park/park_recipes.gd place_parts _lay_down
+# guards: src/world/pit_props.gd _laid_set
 
 # The low pieces of the Sinkhole where they lie in the real park, on its own uneven ground: a rolling ball keeps its speed over
 # each of them, from every side, and none throws it up. Each ball is compared with the same ball while the piece is not solid.

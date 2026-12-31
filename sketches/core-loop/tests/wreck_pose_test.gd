@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/off_shift.gd _weigh _lie
 
 # A beaten heavy machine can be told from a living one by its shape alone: one
 # side gives way, it lies on the ground, something hangs from it, nothing on it

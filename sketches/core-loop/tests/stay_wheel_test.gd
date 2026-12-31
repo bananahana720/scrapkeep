@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
 extends "res://tests/support/stay_company_rig.gd"
+# guards: src/world/stay_place.gd is_over _move_pieces
 
 const LockRows := preload("res://src/world/lock_rows.gd")
 const SluiceWheel := preload("res://src/world/sluice_wheel.gd")

@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/core/run_state.gd take_up_now
 # smoke: timeout=300s (builds one park of each world three times)
 
 const Continued := preload("res://tests/support/continued_run.gd")

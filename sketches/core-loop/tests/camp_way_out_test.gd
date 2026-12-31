@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/camp_ground.gd _make_rim_solid _read _add_solid
 
 # Rule: there is one way out of Camp, and it is the one you see.
 #   - whoever rolls out to the north, past the gate or far beside it, starts the run, and the ball keeps its

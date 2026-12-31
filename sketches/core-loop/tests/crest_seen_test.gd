@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/reward_ceremony.gd _still_driving skip _input
 
 # A beaten boss's crest comes up while the ball is still being driven. Keys that play the game leave it up until it has
 # been seen for a moment; any other key skips at once.

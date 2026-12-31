@@ -1,4 +1,6 @@
 extends "res://tests/park_hollow_lift_roll_test.gd"
+# guards: src/world/contraptions.gd instantiate_landmark _weighing
+# guards: src/world/map_gorge.gd _specs
 # smoke: solo fixed-fps=15 timeout=900s
 
 # The dam's service_lift stays down until a ball rests on it (contraptions.gd WEIGHED_LIFT). A ball that rolls across goes
