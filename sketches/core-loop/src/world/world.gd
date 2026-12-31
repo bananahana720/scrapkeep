@@ -1984,10 +1984,10 @@ func _watch_stands(ball: Vector3) -> void:
 		if at.distance_to(Vector2(ball.x, ball.z)) > float(site.wakes_m) or rogue != null or _warden_is_next(site, ball) or ctx.calm or not ctx.can_spawn():
 			continue
 		miniboss_stands.erase(site)
-		var body: Node3D = _spawn_miniboss(at)
+		var body := _spawn_miniboss(at)
 		_standing = body
 		if body != null:
-			var _joined := body.connect(&"died", func(_at: Vector3, _scrap: int) -> void: ctx.given.take(_stand_key(site)), CONNECT_ONE_SHOT)
+			var _joined := Signal(body, &"died").connect(func(_at: Vector3, _scrap: int) -> void: ctx.given.take(_stand_key(site)), CONNECT_ONE_SHOT)
 		return
 
 

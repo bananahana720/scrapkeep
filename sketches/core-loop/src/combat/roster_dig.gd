@@ -42,7 +42,7 @@ const ROWS := {
 	"five_stamp": {"stays": true, "faction": "fleet", "role": "punisher", "mechanic": "five_stamps", "telegraph": Threat.Type.LANE, "holds": false,
 		"breaks": ["speed", "smash"], "tag": "", "tests": "steer", "script": "res://src/combat/five_stamp.gd", "world": 2, "event_only": true,
 		"job": "Crushed ore for the lower galleries, day and night.",
-		"line": "Four stamps fall one after the other, each down a lane of its own, and the fifth hangs and comes late. While it stamps, its big wheel runs open at the back: ram it there and the whole mill jams."},
+		"line": "Four stamps fall one after the other, each down a lane of its own, and the fifth hangs and comes late. While it stamps, its big wheel runs open at the back. Ram it there and the whole mill jams."},
 	"pit_jaw": {"stays": true, "faction": "fleet", "role": "controller", "mechanic": "floor_jaw", "telegraph": Threat.Type.INSTANT, "holds": false,
 		"breaks": ["speed", "smash"], "tag": "", "hold": "", "tests": "steer", "script": "res://src/combat/pit_jaw.gd", "world": 2,
 		"secondary": "spring_spit", "secondary_counter": "slam_clenched_cannon",

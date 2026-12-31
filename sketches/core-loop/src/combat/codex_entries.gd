@@ -94,7 +94,7 @@ const ENTRIES := [
 		"id": "late_stamp", "name": "Stamp Duty",
 		"hint": "A mill that hangs a hammer cannot mind its wheel.",
 		"clue": "a ram on a five stamp's wheel while its stamps fall",
-		"text": "Four stamps fall one after the other, each down a lane of its own, and the fifth hangs and comes late. While it stamps, its big wheel runs open at the back: ram it there and the whole mill jams.",
+		"text": "Four stamps fall one after the other, each down a lane of its own, and the fifth hangs and comes late. While it stamps, its big wheel runs open at the back. Ram it there and the whole mill jams.",
 	},
 	{
 		"id": "slag_spill", "name": "Boil Over",

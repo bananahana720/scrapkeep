@@ -274,7 +274,7 @@ func _pose() -> void:
 		# The shaft turns while it lifts, and strains when only the late one hangs on it.
 		_shaft += passed * (PI * 1.1 if _down < STAMPS - 1 else 0.25)
 	for i in STAMPS:
-		body.slide_part(NAMES[i], Vector3.UP * _heights[i])
+		body.slide_part(NAMES[i], Vector3.UP * height_of(i))
 	body.turn_part("Camshaft", _shaft)
 	body.turn_part("BullWheel", _shaft * 0.5)
 

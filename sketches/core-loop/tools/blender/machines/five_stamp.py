@@ -65,7 +65,7 @@ def five_stamp():
     f.beam((-SIDE, -2.45, 0.72), (SIDE, -2.45, 0.72), 0.30, 0.32, "timber", ch=0.03)
     f.beam((-SIDE, -0.35, 0.66), (SIDE, -0.35, 0.66), 0.30, 0.30, "timber", ch=0.03)
     # The box the ore lies in: a back, two ends, and an iron die under each stamp. The front is open.
-    f.box((2 * SIDE - 0.5, 0.14, 0.80), (0, FRONT - 0.62, 0.62), mat="cast", ch=0.03)
+    f.box((2 * SIDE - 0.3, 0.14, 0.80), (0, FRONT - 0.62, 0.62), mat="cast", ch=0.03)
     f.box((2 * SIDE - 0.4, 1.15, 0.16), (0, FRONT, 0.22), mat="cast", ch=0.03)
     for x in STAMPS:
         f.disc((x, FRONT, 0.34), (0, 0, 1), 0.46, 0.10, 14, "steel")
@@ -113,7 +113,7 @@ def five_stamp():
         t.rod((x, FRONT, 1.20), (x, FRONT, 5.75), 0.085, 10, "steel")
         t.lathe([(0.0, 0.0), (0.0, 0.40), (0.05, 0.44), (0.42, 0.44), (0.46, 0.38), (1.00, 0.36), (1.10, 0.24), (1.16, 0.12)],
                 (x, FRONT, 0.40), (x, FRONT, 1.40), 16, "steel", smooth=40)
-        t.lathe([(0.0, 0.445), (0.0, 0.47), (0.10, 0.47), (0.10, 0.445)], (x, FRONT, 0.90), (x, FRONT, 1.9), 16, "painted", "ochre", smooth=30)
+        t.lathe([(0.0, 0.435), (0.0, 0.47), (0.10, 0.47), (0.10, 0.435)], (x, FRONT, 0.62), (x, FRONT, 1.62), 16, "painted", "ochre", smooth=30)
         t.disc((x, FRONT, 3.62), (0, 0, 1), 0.27, 0.26, 14, "brass")
         t.disc((x, FRONT, 5.72), (0, 0, 1), 0.15, 0.12, 12, "painted", "cream")
         t.grease((x, FRONT, 3.62), 0.3)

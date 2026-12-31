@@ -1819,7 +1819,7 @@
     "sketches/core-loop/src/world/water_tube.gd": 1,
     "sketches/core-loop/src/world/wish_thing.gd": 5,
     "sketches/core-loop/src/world/work_crew.gd": 2,
-    "sketches/core-loop/src/world/world.gd": 91,
+    "sketches/core-loop/src/world/world.gd": 90,
     "sketches/core-loop/src/world/zone_schema.gd": 7,
     "sketches/core-loop/src/world/zone_seed.gd": 6
   },
