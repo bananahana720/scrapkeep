@@ -368,7 +368,7 @@ func _told() -> void:
 	var step := (World as GDScript).source_code.get_slice("func _step_director(", 1).get_slice("\nfunc ", 0)
 	told = _t.check("the world asks for it every step", step.contains("\ttell_horde()"), "")
 	var ended := (World as GDScript).source_code.get_slice("func _on_stage_content_cleared(", 1).get_slice("\nfunc ", 0)
-	told = _t.check("a park that ends takes its sign along", ended.contains("\t_forget_horde()"), "")
+	told = _t.check("a park that ends takes its sign along", ended.contains("\thorde.forget(view)"), "")
 	while director.rhythm.phase != Rhythm.Phase.SIGN or signs.size() < 2:
 		var _due := director.advance(1.0 / 60.0, 0)
 		world.tell_horde()

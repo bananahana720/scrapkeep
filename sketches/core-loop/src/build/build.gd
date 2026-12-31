@@ -1694,8 +1694,8 @@ func job_paid(at: Vector3) -> void:
 
 # Every shot of the park's table was made once: the way out hangs one part more.
 func table_cleared() -> void:
-	if not ctx.given.taken(TABLE_CLEARED):
-		ctx.given.take(TABLE_CLEARED)
+	var given: ParkGiven = ctx.given
+	given.take(TABLE_CLEARED)
 
 
 # In hand, the panel goes straight to the pilot instead of on the ground.
@@ -1901,7 +1901,9 @@ func _on_flow_changed(state: String) -> void:
 	if ctx.run.override_on("warden_extra_cobalt"):
 		picks += Parts.roll_high_impact(_offer_rng("override_cobalt"), ["rare"], _class_id(), ctx.run.parts, 1, picks, prior, stage, false, tree)
 	# Every shot of the park's table was made: one more part to choose from.
-	if ctx.get("given") != null and ctx.given.taken(TABLE_CLEARED):
+	var told: Object = ctx
+	var given: ParkGiven = told.get(&"given")
+	if given != null and given.taken(TABLE_CLEARED):
 		picks += Parts.roll_high_impact(_offer_rng("park_table"), ["rare"], _class_id(), ctx.run.parts, 1, picks, prior, stage, false, tree)
 	for part_id in picks:
 		note_offered(part_id)

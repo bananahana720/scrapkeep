@@ -19,13 +19,13 @@ Checked in part by `world_momentum_test.gd`, `ball_never_held_test.gd` and `came
 
 A park plays like a pinball table on top of the fight. It is behind the dial `park.table` until a park has proved it.
 
-- **Shot:** five to eight places the park already has. The ball makes one by going through it at 14 m/s or more, and so does a machine that is thrown through it. The mouth is 12 m wide. A light is a ring of cream arrow heads while the shot is open and a closed teal band once it is made. Amber stays the goal's.
-- **Chain:** each different shot within 15 s raises the chain by one, up to x5. The same shot again adds nothing. A machine beaten gives the chain a second back.
-- **Mode, then peak:** a chain of three starts a mode. Six machines beaten in it start the peak. Each has its own time, and its end lights every shot again.
+- **Shot:** five to eight places the park already has. The ball makes one by going through it at 16 m/s or more, faster than a ball rolls by itself on the flat, and so does a machine that is thrown through it. The mouth is 12 m wide. A light is a ring of cream arrow heads while the shot is open and a closed teal band once it is made. Four lamps on posts stand round it, seen from afar, and drop like drop targets. Amber stays the goal's.
+- **Chain:** each different shot within 15 s raises the chain by one, up to x5. The same shot again adds nothing. A machine beaten gives the chain a second back. While a mode or a peak runs the chain holds.
+- **Mode, then peak:** a chain of three starts a mode and calls the horde. The player chooses when. Six machines beaten in it start the peak. Each has its own time, and its end lights every shot again.
 - **Pay:** a chain pays for the machines beaten in it, more for each step, and only when it ends. The first two peaks in a park each drop a piece for the build. Shots alone pay nothing, so nobody circles an empty park. Every shot of a park made once hangs one more part at the way out.
-- A shot never touches the ball or the camera, and no danger stands on one.
+- A shot never touches the ball or the camera, no danger stands on one, and none lies so close to the Warden's ring that a ball rolls on into it: his fight stops the hordes.
 
-`park/table_shots.json` names each park's shots, `park_shots_test.gd` checks them: all there, of two kinds or more, three of them close enough for one chain.
+`table_shots.json` names each park's shots, `park_shots_test.gd` checks them: all there, of two kinds or more, three of them close enough for one chain.
 
 ## Danger
 

@@ -64,6 +64,9 @@ const MIN_INTERVAL := 1.5
 const FIRST_SPAWN := 4.0
 const HEFT_CAP_STEP := 2
 const NEAR_FIGHTER_CAP := Cards.NEAR_FIGHTER_CAP
+# A called horde finds room for its full machines up to this many. The clock's own limit is so small early in a park that
+# no group of a horde would ever fit.
+const HORDE_ROOM := 30
 const HOLD_M := 150.0
 const CROWD_M := 300.0
 const LEAVE_M := 260.0
@@ -145,6 +148,8 @@ var _land_wait := 0
 # A fight's own limit on its crowd, from the park's data: "large" names the big machines, "large_max" how many of them
 # may be near the ball at once, "attackers" how many machines may strike at once. Empty: no limit of its own.
 var crowd := {}
+# The Warden's fight is on. His limit on the crowd above is set long before it, on the approach, and stops no horde.
+var fighting := false
 # Big machines near the ball now, counted by the world.
 var large_near := 0
 # The park's row in beacon_crowd_rows.gd. Empty: no limit.
@@ -159,6 +164,15 @@ var strike_near := false
 var pack_near := false
 # Null: groups come on the clock alone.
 var rhythm: CrowdRhythm = null
+## No fight here: the player picks a gate or flies to the next park.
+var away := false
+## The light half of the horde is still round the ball, or still pours in.
+var light_near := false
+var _called_to := Vector2.INF
+# A called horde comes from one side, not from all of them.
+var _one_side := false
+# The full machines of a horde are its danger: of two groups drawn the heavier one comes.
+var _heavy := false
 var _arrival_s := ARRIVAL
 var _last_ball := Vector2.INF
 var _horde_spots: Array = []
@@ -584,7 +598,8 @@ func _clear_of_crews(spot: Vector2) -> bool:
 		var crew: Dictionary = _crews[id]
 		var room: float = crew_beside_m if beside else crew.calm_m.in + CREW_SPARE_M
 		# In a horde's three seconds a great ball rolls round a bend and a cart can turn back.
-		room += crew.goes.length() * (_arrival_s - ARRIVAL) * BEND_SHARE
+		var goes: Vector2 = crew.goes
+		room += goes.length() * (_arrival_s - ARRIVAL) * BEND_SHARE
 		if _off_way(spot, crew.at, crew.at + crew.goes * _arrival_s) < room or (beside and _among(spot, crew)):
 			return false
 		if _arrival_s > ARRIVAL and crew.line.size() == 2 and _off_way(spot, crew.line[0], crew.line[1]) < room:
@@ -730,8 +745,30 @@ func tell_pack(spot: Vector2, ball: Vector2) -> void:
 	pack_near = pack_near or spot.distance_to(ball) <= PACK_NEAR_M
 
 
+## The next horde comes now, from the side of `at`. False while none can.
+func call_horde(at: Vector2) -> bool:
+	if rhythm == null or not rhythm.bring_forward():
+		return false
+	_called_to = at
+	return true
+
+
+## Something else has its own rule for the crowd now: a Warden, a beacon, a gate.
+func rhythm_held() -> bool:
+	return _rhythm_held()
+
+
+## Where the machines on their way under a horde's sign will stand.
+func horde_gates() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for a in arrivals:
+		if a.has("lead"):
+			out.append(a.get("exit", a.at))
+	return out
+
+
 func _rhythm_held() -> bool:
-	return charging or not _held_by.is_empty() or not crowd.is_empty()
+	return away or charging or paused or not _held_by.is_empty() or fighting
 
 
 # The horde stands at its gates while the sign lasts, set out for where the ball will be by then.
@@ -740,12 +777,18 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	_last_ball = ball
 	if quiet:
 		rhythm.rest_here()
-	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), pack_near or not arrivals.is_empty())
+	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), pack_near or light_near or not arrivals.is_empty())
 	var groups := rhythm.take_call()
 	if groups <= 0:
 		return
 	_arrival_s = CrowdRhythm.SIGN_S
 	var then := ball + velocity * (CrowdRhythm.SIGN_S - ARRIVAL)
+	if _called_to.is_finite() and _called_to.distance_to(then) > 1.0:
+		forward = then.direction_to(_called_to)
+		velocity = forward * maxf(velocity.length(), SLOW + 1.0)
+	_one_side = _called_to.is_finite()
+	_heavy = true
+	_called_to = Vector2.INF
 	var tries := groups * 3
 	var asked := groups
 	_limited = limits_at(ball)
@@ -763,6 +806,8 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 				warning["lead"] = CrowdRhythm.SIGN_S
 			_horde_spots.append_array(arrivals.slice(stood).map(func(a: Dictionary) -> Vector2: return a.at))
 	_arrival_s = ARRIVAL
+	_one_side = false
+	_heavy = false
 	if groups > 0:
 		rhythm.left_over(groups, groups == asked)
 
@@ -778,9 +823,10 @@ func take_horde(ball: Vector2) -> Vector2:
 
 
 func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive := {}) -> bool:
-	if alive + arrivals.size() >= cap():
+	var most := maxi(cap(), HORDE_ROOM) if _heavy else cap()
+	if alive + arrivals.size() >= most:
 		return false
-	var room := cap() - (alive + arrivals.size())
+	var room := most - (alive + arrivals.size())
 	if _try_home_reinforce(room, ball, _heading(velocity, forward), home_alive):
 		return true
 	if not authored.is_empty():
@@ -906,7 +952,8 @@ func _credit_advance(delta: float, alive_count: int, ball: Vector2, velocity: Ve
 		release_banked_credits("elite")
 	if float(credit_bank.get("surge", 0.0)) >= Cards.SURGE_MIN_BANK:
 		release_banked_credits("surge")
-	if _next_pack.is_empty() or _next_pack.kinds.size() > room:
+	var pack: Array = _next_pack.get("kinds", [])
+	if pack.is_empty() or pack.size() > room:
 		return
 	while room > 0:
 		if _next_pack.is_empty():
@@ -1121,6 +1168,10 @@ func on_free_side(spot: Vector2) -> bool:
 func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vector2) -> bool:
 	if _next_pack.is_empty() or _yard_pool([_next_pack]).is_empty():
 		_next_pack = _draw_authored()
+		if _heavy:
+			var other := _draw_authored()
+			if Cards.cost(other["kinds"]) > Cards.cost(_next_pack["kinds"]):
+				_next_pack = other
 	var kinds: Array = _next_pack["kinds"]
 	if room < kinds.size():
 		return false
@@ -2038,7 +2089,7 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 				if at != Vector2.INF:
 					return at
 			return Vector2.INF
-	var ahead := _rng.randf() < AHEAD_SHARE or _park_map != null and velocity.length() >= ROLLING_MS
+	var ahead := _one_side or _rng.randf() < AHEAD_SHARE or _park_map != null and velocity.length() >= ROLLING_MS
 	if ahead and _park_map != null and _corridors != null:
 		var by_line := _line_spot(ball, heading)
 		if by_line != Vector2.INF:
