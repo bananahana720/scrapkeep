@@ -32,7 +32,6 @@ const MakerSets := preload("res://src/build/maker_sets.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
-const PlayerBall := preload("res://src/movement/player_ball.gd")
 
 const DT := 1.0 / 60.0
 
@@ -418,9 +417,6 @@ func _check_hot_wire_gameplay() -> void:
 	var hp_before: float = chaser.hp
 	var pops_before: int = tender.pops
 
-	# The hot line cuts only while it swings.
-	var ball: PlayerBall = _player
-	ball.reset_to(ball_at, Vector3(16.0, 0.0, 0.0))
 	Augments.attach(_player.kit, ball_at, anchor, Vector3.BACK, null)
 	_game.ctx.events.grapple_fired.emit(anchor)
 	await _sim(3)

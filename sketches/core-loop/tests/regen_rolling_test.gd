@@ -64,10 +64,10 @@ func _rules() -> void:
 	ChallengeDials.set_overrides(REGEN_OFF)
 	_t.near("11 planted: with the dial off a parked ball heals on the dam", _healed(run, 2.0, false), RunState.REGEN_RATE * 2.0, 0.2)
 	ChallengeDials.set_overrides({})
-	# The calm dial slows healing outside a big fight, and nothing heals by itself in a fight.
+	# The calm dial slows healing outside a big fight, and a fight never heals faster than the calm around it.
 	var full: float = RunState.REGEN_RATE * 2.0
 	var told := true
-	for row: Array in [[1.0, 1.0, 0.0], [0.5, 0.5, 0.0], [0.25, 0.25, 0.0]]:
+	for row: Array in [[1.0, 1.0, 0.5], [0.5, 0.5, 0.5], [0.25, 0.25, 0.25]]:
 		ChallengeDials.set_overrides({"pilot.regen_calm_mult": row[0]}, true)
 		told = _t.near("11b calm %s heals %s outside a big fight" % [row[0], row[1]], _healed(run, 2.0, true), full * row[1], 0.2)
 		told = _t.near("11c calm %s heals %s in a big fight" % [row[0], row[2]], _healed(run, 2.0, true, true), full * row[2], 0.2)

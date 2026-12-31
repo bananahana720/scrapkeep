@@ -2846,7 +2846,7 @@ func _process(delta: float) -> void:
 		var has_boss: bool = game.boss != null and tbl.BOSS != "" and bool(flow.boss_row(world).get("built", false))
 		_status.set_status(tbl.local(run.stage), world_stages, has_boss, flow.in_arena, _threat)
 
-	_health.set_health(run.hp, run.max_hp, HullMark.held(run), run.wound())
+	_health.set_health(run.hp, run.max_hp, HullMark.held(run))
 	if run.armor_mode:
 		_armor_peak = maxf(_armor_peak, run.mass)
 		var armor_share := clampf(run.mass / _armor_peak, 0.0, 1.0)

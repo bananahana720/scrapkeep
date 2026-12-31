@@ -219,7 +219,7 @@ func _second() -> void:
 		"kills": _tally.kills, "arrived": _tally.arrived, "hits": _tally.hits, "damage": snappedf(_tally.damage, 0.1),
 		"cogs": run.cogs, "earned_cogs": run.earned_cogs, "spent_cogs": run.spent_cogs, "scrap": run.scrap,
 		"heft": snappedf(run.heft(), 0.01), "heft_class": run.heft_class(), "hp": snappedf(run.hp / run.max_hp, 0.001), "max_hp": run.max_hp,
-		"parts": run.parts.size(), "won_back": snappedf(run.metrics.get("won_back", 0.0), 0.1), "speed": snappedf(_game.player.planar_velocity().length(), 0.1),
+		"parts": run.parts.size(), "speed": snappedf(_game.player.planar_velocity().length(), 0.1),
 		"price": RingRows.base_price(run.stage, "line"), "at": [roundi(ball.x), roundi(ball.y), roundi(ball.z)],
 		"goal": _driver.goal_now(), "mended": [snappedf(_mended.calm, 0.01), snappedf(_mended.fight, 0.01)]})
 	_mended = {"calm": 0.0, "fight": 0.0}

@@ -10,16 +10,10 @@ const BIG_HIT_SHARE := 0.2
 const ARMOUR_SHARE := 0.5
 # One strike, one hit: no two big hits land on the ball closer than this.
 const BIG_HIT_GAP_S := 0.8
-# While a Warden or boss is awake nothing mends by itself. Every piece knocked off it gives this much of full health
-# back at once, and striking back wins part of the last blow back (`run_state.gd` strike_back).
-const FIGHT_MEND_SHARE := 0.0
+# While a Warden or boss is awake health mends at this share of the usual rate,
+# and every piece knocked off it gives this much of full health back at once.
+const FIGHT_MEND_SHARE := 0.5
 const PIECE_MEND_SHARE := 0.15
-# A blow leaves this much of the health it took open for this long. The ball wins it back with a ram, a slam or a timed
-# shot on the machine that dealt it, or on a heavy one. A new blow closes the old wound for good.
-const WOUND_SHARE := 0.6
-const WOUND_S := 5.0
-# A blow that took less than this share of full health is a scratch, and leaves the open wound as it is.
-const WOUND_LEAST := 0.03
 
 
 static func ordinary(share: float) -> float:
