@@ -1,14 +1,18 @@
 extends SceneTree
 
 const Continued := preload("res://tests/support/continued_run.gd")
+const Flow := preload("res://src/core/flow.gd")
+const Game := preload("res://src/game.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const Panels := preload("res://src/build/panels.gd")
+const ScrapField := preload("res://src/build/scrap_field.gd")
 const T := preload("res://tests/support/t.gd")
 
 # What lies about in a park, stands to be smashed or hangs on a rack: after Continue none of it pays twice, and the
 # luck of the next drop is the one that was coming.
 
 var _t := T.new("run_continue_loot_test")
-var _c
+var _c: Continued
 
 
 func _initialize() -> void:
@@ -104,7 +108,7 @@ func _run() -> void:
 	var given := JSON.stringify(game.ctx.given.to_doc())
 	_scribble(game.ctx.given.to_doc())
 	_t.check("the document is a copy to the last list", JSON.stringify(game.ctx.given.to_doc()) == given)
-	_t.eq("the run is as it was", _c.difference(before, _c.held()), "")
+	_t.eq("the run is as it was", Continued.difference(before, _c.held()), "")
 	_t.eq("the streams of luck go on", _streams(game.build), streams)
 	_t.eq("the dry spell goes on", game.build.dropper.dry, 9)
 	_t.check("the park is as hard as it was", game.world.director.stage_time >= 321.0, "%.1f" % game.world.director.stage_time)
@@ -131,6 +135,8 @@ func _run() -> void:
 		_t.eq("the tool is in its slot", game.combat.actives.active_id, active)
 	for stage in [1, 2, 3, 5]:
 		await _laid_once(stage)
+		if stage == 1:
+			await _hidden_elsewhere(stage)
 	_c.close()
 	quit(_t.verdict())
 
@@ -153,6 +159,29 @@ func _at_rest(game) -> bool:
 			return true
 		was = now
 	return false
+
+
+# Where the caches lie, to the tenth of a metre, and what is in them.
+func _caches(game: Game) -> Array:
+	var field: ScrapField = game.build.scrap
+	var out: Array = field.caches().map(func(cache: Dictionary) -> Array: return [Vector3(cache["foot"]).snappedf(0.1), cache["id"]])
+	out.sort()
+	return out
+
+
+# A run from a version that hid them elsewhere: its caches stay in their old places, and none is lost.
+func _hidden_elsewhere(stage: int) -> void:
+	var game: Game = _c.game
+	var places := _caches(game).map(func(row: Array) -> Vector3: return row[0] + Vector3(30.0, 0.0, 0.0))
+	_c.change_progress(func(doc: Dictionary) -> void: doc.given.kept.loot.caches = places.map(ParkGiven.spot))
+	for time: String in ["once", "twice"]:
+		var _on := _t.check("%d, hidden elsewhere, %s: Continue goes on" % [stage, time], await _c.again())
+		game = _c.game
+		await _c.built()
+		await _c.ticks(90)
+		var _kept := _t.eq("%d, hidden elsewhere, %s: they lie where the run left them" % [stage, time], _caches(game).map(func(row: Array) -> Vector3: return row[0]), places)
+		var flow: Flow = game.flow
+		flow.keep_now()
 
 
 # What a park lays out pays once, in both parks with a trail of scrap and one park of each later world: Continue twice in
@@ -178,6 +207,7 @@ func _laid_once(stage: int) -> void:
 	_t.eq("%d: a cache was picked up" % stage, [game.run.panels.size(), game.build.scrap.caches().size()], [panels + 1, caches.size() - 1])
 	gone.sort()
 	var lie := _spots(game)
+	var hidden := _caches(game)
 	game.flow.keep_now()
 	var before: Dictionary = _c.held()
 	for time in ["once", "twice"]:
@@ -187,9 +217,10 @@ func _laid_once(stage: int) -> void:
 		game = _c.game
 		await _c.built()
 		await _c.ticks(90)
-		_t.eq("%d, %s: the total stays" % [stage, time], _c.difference(before, _c.held()), "")
+		_t.eq("%d, %s: the total stays" % [stage, time], Continued.difference(before, _c.held()), "")
 		var now: Array = game.build.scrap.laid_gone()
 		now.sort()
 		_t.eq("%d, %s: what was picked up is gone" % [stage, time], now, gone)
+		var _same := _t.eq("%d, %s: the caches left lie where they lay, with the same parts" % [stage, time], _caches(game), hidden)
 		_t.eq("%d, %s: no piece more and none less lies there" % [stage, time], _spots(game), lie)
 		game.flow.keep_now()
