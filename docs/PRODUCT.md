@@ -12,13 +12,16 @@ Its taste: rule-breaking roguelite synergies, tactile mechanical gunplay, salvag
 
 ## The target
 
-The owner wants a game that is hard, but polished and fair: the pressure of a difficult Left 4 Dead 2, mechanics like Dark Souls, and the depth, complexity and visual style of The Binding of Isaac: Rebirth.
+The owner wants a game that is hard by default, but polished and fair: the pressure of a difficult Left 4 Dead 2, mechanics like Dark Souls, and the depth, complexity and visual style of The Binding of Isaac: Rebirth. With it come hordes like World War Z, music at the core like Hi-Fi Rush, and parks that loop like a Stern pinball table, with run-and-gun and hack-and-slash as the fight.
 
 What we take from each is our reading, and the owner can correct it:
 
 - **Left 4 Dead 2: a run has a pulse.** Calm, build-up, horde, special enemies, a breather and a finale follow how the player is doing, not only a clock. A horde announces itself. A breather keeps the ball rolling and is never a wait. Playing well is never quietly punished.
 - **Dark Souls: you win by learning.** Every attack is announced and has an answer. A greedy extra hit costs something. The price is a worse line, a spent charge or a lost opening, never control of the ball. The next try goes better because the player knows more.
 - **Isaac: Rebirth: every run is its own story.** Items combine into builds nobody planned, and the ball shows what it carries. Runs unlock variety, not raw strength. Depth comes from items that act on each other, not from a longer list. The style is bold and unmistakable in shape and silhouette, in our own weathered materials, without the pixels or the gore.
+- **World War Z: the crowd is one creature.** It pours in, piles up and is mown down. The many hardly hurt; the few heavy ones among them do, each with its own warning. A light machine never slows the ball.
+- **Hi-Fi Rush: the world keeps the beat, the player may.** Machines wait for the beat. A hit on it earns more, a hit off it still works. The beat never moves the ball, bends time or shortens a warning, and with the sound off the fight stays fair.
+- **Stern pinball: the park is a table.** Lit shots, modes and a peak give a run through a park its shape. They are an offer: the way on never waits for them. A fight gets harder because the player chose to stay, never because they play well.
 
 ## What every part must do
 
