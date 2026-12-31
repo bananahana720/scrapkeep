@@ -1,4 +1,4 @@
-# smoke: timeout=300s fixed-fps=90 (the real Pit, the real ball, headless)
+# smoke: solo timeout=300s fixed-fps=90 (the real Pit, the real ball, headless)
 extends SceneTree
 
 # No ball gets under a skip or a ramp of the Pit's hoist and none is pressed into the ground: with the skip up, down,
@@ -7,9 +7,11 @@ extends SceneTree
 # After `--`: `60`, `90` or `120` for the tick rate, `skip0` or `skip1`, `5` to `70` for the speed, `wait` for
 # the balls that lie beside the skip, `left` or `right` of it, `solid` for the look inside the iron,
 # `door` for the ball in the corner a slowly rising skip closes, `room` for balls put where there was room under the plate once.
-# A rate, a skip or a side that is not named runs in full. With nothing named it is the short form, UNNAMED.
+# A rate, a skip or a side that is not named runs in full. With nothing named it is the short form, UNNAMED, shared by
+# the files in SHARES.
 
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
@@ -18,6 +20,13 @@ const Hoist := preload("res://src/combat/pit_hoist.gd")
 
 const RATES := [60, 90, 120]
 const UNNAMED := ["90", "solid", "room", "door", "70"]
+# With nothing named, the skip and the parts each file plays.
+const SHARES := {
+	"pit_trap_test": [0, ["solid", "room", "70"]],
+	"pit_trap_door_test": [0, ["door"]],
+	"pit_trap_other_test": [1, ["solid", "room", "70"]],
+	"pit_trap_other_door_test": [1, ["door"]],
+}
 const SPEEDS := [5, 12, 20, 30, 45, 70]
 # At these speeds, out of a tube or a boost, it comes from the shaft and square to the lane, along the floor and from above.
 const FAST := 45
@@ -59,7 +68,7 @@ const LOWERED := [0.725, 0.6, 0.45]
 const WEDGED := 0.5
 const WEDGED_SECONDS := 1.0
 
-var t := T.new("pit_trap_test")
+var t := T.new(Shares.suite(self))
 var game
 var player
 var warden
@@ -91,11 +100,18 @@ func _initialize() -> void:
 	game.run.set_max_hp(99999.0)
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit if is_instance_valid(warden) and warden.mount_driver != null else null
+	var share: Array = SHARES[Shares.suite(self)]
 	if t.check("the Pit stands its hoist", pit != null):
+		if Shares.mine(self, SHARES.keys()) == 0:
+			# Two files to a skip.
+			var skips: Array = pit.rig.skips
+			Shares.all_there(t, SHARES.keys(), 2 * skips.size())
 		var rate := Engine.physics_ticks_per_second
 		for hz: int in _named(RATES):
 			Engine.physics_ticks_per_second = hz
 			for skip in pit.rig.skips.size():
+				if T.own_words().is_empty() and skip != share[0]:
+					continue
 				if _plays("skip%d" % (1 - skip)) and not _plays("skip%d" % skip):
 					continue
 				if _plays("solid"):
@@ -113,11 +129,11 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-static func _plays(part: String) -> bool:
-	return T.plays(part, part in UNNAMED)
+func _plays(part: String) -> bool:
+	return T.plays(part, part in UNNAMED and (part in SHARES[Shares.suite(self)][1] or part == "90"))
 
 
-static func _named(all: Array) -> Array:
+func _named(all: Array) -> Array:
 	var named := all.filter(func(one) -> bool: return _plays(str(one)))
 	return all if named.is_empty() else named
 

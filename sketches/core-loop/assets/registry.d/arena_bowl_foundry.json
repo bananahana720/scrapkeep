@@ -9,8 +9,12 @@
       "provenance": {
         "recipe": "tools/blender/bosses/arena_bowl_dress.py"
       },
-      "exception": {"tris": 9000, "verts": 16000, "draws": 8},
-      "exception_why": "Unit ARB authorizes foundry arena scenery where the Spillway kit has no rails or pour spouts. One static GLB contains the complete bowl's seven visual batches, with no physics bodies."
+      "exception": {
+        "tris": 9750,
+        "verts": 18400,
+        "draws": 8
+      },
+      "exception_why": "Unit ARB authorizes foundry arena scenery where the Spillway kit has no rails or pour spouts. One static GLB contains the complete bowl's seven visual batches, with no physics bodies. Drawn whole, in one fight; the poured, ragged edge of the slag pools brought it to 16,788 vertices, and there is about a tenth of room."
     }
   ]
 }

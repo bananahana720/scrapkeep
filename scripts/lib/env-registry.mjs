@@ -18,6 +18,7 @@ export const TOOLING_ENV_KEYS = Object.freeze([
   "JAVA",
   "MANGOHUD",
   "MANGOHUD_CONFIG",
+  "MODELS_IN_OTHER_JOB",
   "NODE_TEST_CONTEXT",
   "PATH",
   "PREPARE",

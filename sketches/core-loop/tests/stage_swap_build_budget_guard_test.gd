@@ -211,7 +211,13 @@ func _check_glaze_and_mist_paths() -> void:
 
 	var sc_root := Node3D.new()
 	holder.add_child(sc_root)
+	# Spray hangs only where water falls, and in no park as it stands does any: here it does over one wet row.
+	@warning_ignore("unsafe_method_access")
+	var wet: Dictionary = map.park["park_rows"].filter(func(row: Dictionary) -> bool: return row["landform"] in SpillwayScenery.PARK_WET and row["element"] != "anchor_field")[0]
+	wet["water_falls"] = true
 	SpillwayScenery.build_park(sc_root, map, ground, 1)
+	@warning_ignore("return_value_discarded")
+	wet.erase("water_falls")
 	var mist := sc_root.find_child("WaterMist", true, false) as MeshInstance3D
 	var mist_ok := mist != null and mist.mesh is ArrayMesh \
 		and mist.mesh.get_surface_count() == 1 \

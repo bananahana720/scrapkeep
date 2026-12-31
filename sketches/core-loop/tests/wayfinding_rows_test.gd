@@ -213,7 +213,9 @@ func _cable_rows_on_disk() -> void:
 			var home: Dictionary = homes[String(cable["to"])]
 			_t.check("%s ends beside its crew (within %.0f m)" % [id, CABLE_HOME_M], _beside_crew(home, sites, via[-1]),
 				"%s ends at %s" % [cable["id"], via[-1]])
-			if String(cable["id"]) == "powerhouse_cable":
+			@warning_ignore("return_value_discarded")
+			_t.check("%s, never laid past its start, is not beside its crew" % id, not _beside_crew(home, sites, via[0]), str(via[0]))
+			if String(cable["id"]) == "ledge_cable":
 				_t.check("a cable that stops a span early is not beside its crew", not _beside_crew(home, sites, via[-2]), str(via[-2]))
 
 
