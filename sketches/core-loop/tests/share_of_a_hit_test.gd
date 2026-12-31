@@ -97,6 +97,7 @@ func _two_parts() -> void:
 	var target := _target(["sunforged_core", "overpressure"]) as StillMachine
 	var build: Build = _game.build
 	var combat: Combat = _game.combat
+	var effects: ItemEffects = build.effects
 	var ledger: BuffLedger = _game.ctx.buffs
 	for _i in int(8.2 / Measurement.DT):
 		build._physics_process(Measurement.DT)
@@ -106,9 +107,9 @@ func _two_parts() -> void:
 	if T.plant_active("--plant-one-mark"):
 		ledger.clear()
 	var shown: Array = ledger.active_rows(8).map(func(row: Dictionary) -> String: return row["id"])
-	_t.check("a hit that another part loaded leaves the wound one waiting",
+	var _waits := _t.check("a hit that another part loaded leaves the wound one waiting",
 		"item_wound_hit" in shown and not "item_armed_hit" in shown, str(shown))
-	_t.check("and a timed shot still loads it", combat.note_shots([{"kind": WeaponDriver.SHOT_SNAP}]) and build.effects.has_armed_hit(), "")
+	var _loads := _t.check("and a timed shot still loads it", combat.note_shots([{"kind": WeaponDriver.SHOT_SNAP}]) and effects.has_armed_hit(), "")
 	target.free()
 
 
@@ -121,7 +122,7 @@ func _power(shot: Dictionary, kind: String, wait_s := 6.1) -> float:
 	for _i in int(wait_s / Measurement.DT):
 		build._physics_process(Measurement.DT)
 	if T.plant_active("--plant-by-itself"):
-		effects.timed_shot()
+		var _loaded := effects.timed_shot()
 	if not shot.is_empty():
 		var _timed := combat.note_shots([shot])
 	var before: float = target.hp
