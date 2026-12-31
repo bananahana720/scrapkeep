@@ -10,6 +10,7 @@ const T := preload("res://tests/support/t.gd")
 
 # The longest a charge may take, from the machine's arrival to its end.
 const CHARGE_S := 6.7
+const ISLANDS_STAGE := 5
 
 var t := T.new("gap_net_ground_test")
 var game: Game
@@ -37,8 +38,13 @@ func _run() -> void:
 	game.run.set_max_hp(99999.0)
 	game.presentation.juice.hit_stop_sink = func(_seconds: float) -> void: pass
 	await physics_frame
+	# The big level deck in the Islands, one of the two parks where it stands. No gap is near.
+	game.flow.force_warden = false
 	@warning_ignore("unsafe_method_access")
-	home = game.ctx.terrain.spawn_point(1)
+	game.flow.enter_stage(ISLANDS_STAGE, Vector3.ZERO, false)
+	for tick in 60:
+		await physics_frame
+	home = Vector3(5.0, 0.0, 515.0)
 	await _pass("standing on the mark", 0.0, 0.0, [GapNet.SHOCK_DAMAGE])
 	await _pass("standing beside the mark", 0.0, 3.0, [])
 	await _pass("rolling over it at 6 m/s", 6.0, 0.0, [GapNet.SHOCK_DAMAGE])
