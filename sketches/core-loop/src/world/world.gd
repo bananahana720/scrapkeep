@@ -2552,6 +2552,7 @@ func _step_director(delta: float) -> void:
 	director.charging = stands == "beacon"
 	var pack_mind: Director = director
 	pack_mind.away = stands in ["gates", "launch"]
+	pack_mind.fighting = ctx.flow.big_fight_on()
 	director.spike = director.charging or events.spike()
 	director.heft_class = ctx.run.heft_class()
 	_build_clock += delta

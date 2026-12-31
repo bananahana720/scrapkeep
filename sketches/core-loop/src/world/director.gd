@@ -151,6 +151,8 @@ var _land_wait := 0
 # A fight's own limit on its crowd, from the park's data: "large" names the big machines, "large_max" how many of them
 # may be near the ball at once, "attackers" how many machines may strike at once. Empty: no limit of its own.
 var crowd := {}
+# The Warden's fight is on. His limit on the crowd above is set long before it, on the approach, and stops no horde.
+var fighting := false
 # Big machines near the ball now, counted by the world.
 var large_near := 0
 # The park's row in beacon_crowd_rows.gd. Empty: no limit.
@@ -777,7 +779,7 @@ func _rhythm_held() -> bool:
 
 # At a gate the rhythm stands still too, but nobody else sends machines there: its rest still keeps them out.
 func _others_rule() -> bool:
-	return charging or paused or not _held_by.is_empty() or not crowd.is_empty()
+	return charging or paused or not _held_by.is_empty() or fighting
 
 
 # The horde stands at its gates while the sign lasts, set out for where the ball will be by then.

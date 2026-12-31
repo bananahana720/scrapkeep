@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_called()
 	_from_its_side()
 	_refused()
+	_near_a_sleeping_warden()
 	_by_the_clock()
 	_at_a_gate()
 	_called_though_hurt()
@@ -97,13 +98,23 @@ func _from_its_side() -> void:
 
 
 func _refused() -> void:
-	for reason: String in ["charging", "away"]:
+	for reason: String in ["charging", "away", "fighting"]:
 		_fresh()
 		_director.set(reason, true)
 		_go(1)
 		told = _t.check("no call at a beacon or a gate: %s" % reason, not _horde.call_horde(Vector3.ZERO), "")
 		_go(60 * 60)
 		told = _t.eq("and none by the clock: %s" % reason, _heard, [])
+
+
+# On the approach a Warden's limit on his crowd is already set, 300 m before the ball is there.
+func _near_a_sleeping_warden() -> void:
+	_fresh()
+	_director.near_warden({"crowd": {"large_max": 1}}, 100.0)
+	_go(1)
+	told = _t.check("a horde comes near a Warden that sleeps", _horde.call_horde(Vector3.ZERO), "")
+	var step := (World as GDScript).source_code.get_slice("func _step_director(", 1).get_slice("\nfunc ", 0)
+	told = _t.check("and none while he fights", step.contains("fighting = ctx.flow.big_fight_on()"), "")
 
 
 func _by_the_clock() -> void:
