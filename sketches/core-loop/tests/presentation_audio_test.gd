@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 
@@ -150,6 +151,7 @@ func _cues(kind: String) -> Array:
 
 # 2026-10-13: KE10 merge f725a69, K-UNITS.md:366 replaces director pressure with live
 # proximity/facing threat; the merge commits that snapshot on phrases, not the next bar.
+# A machine that is near and strikes no blow brings it only to WAITING_THREAT. music_params_ace_game_test has the blow.
 func _check_pressure(engine: MusicEngine) -> void:
 	var enemy := ThreatEnemy.new()
 	_game.add_child(enemy)
@@ -166,13 +168,13 @@ func _check_pressure(engine: MusicEngine) -> void:
 	var origin := engine.grid_origin + ceili(float(engine.bar_origin - engine.grid_origin) / engine.step_len) * engine.step_len
 	var boundary := origin + (floori(float(engine.clock - origin) / phrase) + 1) * phrase
 	_advance(engine, boundary)
-	_check("pressure sampled on transport", absf(engine.pressure - 0.9) <= 0.0001,
-		"the enemy at one tenth of threat range supplies %.4f, expected 0.9000" % engine.pressure)
+	_check("pressure sampled on transport", absf(engine.pressure - MixRows.WAITING_THREAT) <= 0.0001,
+		"an idle enemy at one tenth of threat range supplies %.4f, expected %.4f" % [engine.pressure, MixRows.WAITING_THREAT])
 	_check("pressure waits for phrase", engine.applied_pressure == before,
 		"no pending threat is applied through the sample before the phrase")
 	engine.render(1)
-	_check("pressure reaches band on phrase", absf(engine.applied_pressure - 0.9) <= 0.0001
-		and absf(float(engine.parameter_committed_values.get("threat", -1.0)) - 0.9) <= 0.0001,
+	_check("pressure reaches band on phrase", absf(engine.applied_pressure - MixRows.WAITING_THREAT) <= 0.0001
+		and absf(float(engine.parameter_committed_values.get("threat", -1.0)) - MixRows.WAITING_THREAT) <= 0.0001,
 		"live threat %.4f commits at sample %d" % [engine.applied_pressure, boundary])
 	engine.bot_skip_samples = skip
 	enemy.free()

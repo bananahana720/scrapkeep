@@ -72,6 +72,9 @@ func _initialize() -> void:
 
 	var danger := _mean_crossings(DANGER)
 	var reward := _mean_crossings(REWARD)
+	var hurt := _mean_crossings(["hurt"])
+	var arrives := _mean_crossings(["enemy_arrive"])
+	_check("a machine that arrives is no hurt", arrives > hurt * 1.4, "zero crossings per second: it %.0f, a hurt %.0f" % [arrives, hurt])
 	_check("danger is low", danger < reward * 0.6, "zero crossings per second: danger %.0f, rewards %.0f" % [danger, reward])
 
 	var ladder_ok := true

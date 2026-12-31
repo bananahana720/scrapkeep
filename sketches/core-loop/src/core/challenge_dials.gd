@@ -93,6 +93,11 @@ static func f(key: String) -> float:
 	return float(value(key)) * float(_rung.get(key, 1.0))
 
 
+## How hard blows land now: 1 is the size their rows name.
+static func blow_size() -> float:
+	return f("pilot.hurt_mult")
+
+
 static func set_rung(d: Dictionary) -> void:
 	_rung = d
 
