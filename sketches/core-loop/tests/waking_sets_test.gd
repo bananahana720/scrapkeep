@@ -15,6 +15,7 @@ const Floors := preload("res://src/boss/waking_floors.gd")
 const T := preload("res://tests/support/t.gd")
 
 var t: T
+var _hz := float(Engine.physics_ticks_per_second)
 
 
 func _initialize() -> void:
@@ -38,11 +39,11 @@ func _landings(k: int, seconds: float) -> Array[float]:
 	if k > 1:
 		f.descend(k - 1)
 	var out: Array[float] = []
-	for i in roundi(seconds * 60.0):
+	for i in roundi(seconds * _hz):
 		if T.plant_active("--plant-lone-blows"):
 			f.bites = 0
-		if f.tick(1.0 / 60.0, Vector3.BACK * 10.0) == "bite":
-			out.append(i / 60.0)
+		if f.tick(1.0 / _hz, Vector3.BACK * 10.0) == "bite":
+			out.append(i / _hz)
 	return out
 
 
@@ -83,10 +84,10 @@ func _crew() -> void:
 	var _b := t.near("a shot through a cart costs the crew its time", before - f.fitted, Floors.SHOT_SETS_BACK, 0.001)
 	var held := _mending()
 	var left := _mending()
-	for i in 20 * 60:
+	for i in 20 * int(_hz):
 		for crew: Floors in [held, left]:
-			var _cue := crew.tick(1.0 / 60.0, Vector3.BACK * 10.0)
-		if i % 45 == 0:
+			var _cue := crew.tick(1.0 / _hz, Vector3.BACK * 10.0)
+		if i % roundi(_hz * 0.75) == 0:
 			var at: Vector3 = held.brood[0]
 			var _hit := held.shoot_crew(at + Vector3(12, 1, 0), at)
 	var _c := t.eq("a crew under fire mends nothing", held.repaired, 0)
@@ -100,8 +101,8 @@ func _mending() -> Floors:
 	f.crew_shown = true
 	for tap in 2:
 		var _hit := f.strike(f.target(1), true, 0.0)
-	for i in 3 * 60:
-		var _cue := f.tick(1.0 / 60.0, Vector3.BACK * 10.0)
+	for i in 3 * int(_hz):
+		var _cue := f.tick(1.0 / _hz, Vector3.BACK * 10.0)
 	return f
 
 
@@ -109,6 +110,7 @@ func _mending() -> Floors:
 func _fired() -> void:
 	var game: Game = Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
@@ -122,8 +124,8 @@ func _fired() -> void:
 	for tap in 2:
 		var _hit := f.strike(f.target(1), true, 0.0)
 	var _a := t.eq("at first the plate names the job of the floor", String(boss.objective_text()), "Break five floor plates")
-	for i in roundi(f.mend_time() * 0.6 * 60.0):
-		var _cue := f.tick(1.0 / 60.0, Vector3.BACK * 10.0)
+	for i in roundi(f.mend_time() * 0.6 * _hz):
+		var _cue := f.tick(1.0 / _hz, Vector3.BACK * 10.0)
 	var _b := t.eq("nearly mended, it says who to shoot", String(boss.objective_text()), "Shoot the repair crew")
 	var was := f.fitted
 	var middle: Vector3 = boss.arena_center()
