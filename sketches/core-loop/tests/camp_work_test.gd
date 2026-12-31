@@ -1,3 +1,4 @@
+# PLANT --plant-throw -> [a ball that meets the one on the barrel is not thrown]
 # PLANT --plant-saved-fall -> [chaser and chaser: nobody drops like a stone when the ball is noticed, 90 Hz]
 extends SceneTree
 # guards: src/world/world.gd _step_camp_posts _read_maps _on_stage_entered
@@ -7,6 +8,8 @@ extends SceneTree
 # from neighbour to neighbour, and everybody is a full enemy again.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 const CampWork := preload("res://src/combat/camp_work.gd")
 const Acts := preload("res://src/combat/camp_acts.gd")
@@ -296,9 +299,16 @@ func _the_ball_is_not_thrown() -> void:
 			var fastest := 0.0
 			var highest := 0.0
 			for i in hz:
+				if i == 6 and T.plant_active("--plant-throw"):
+					game.player.reset_to(game.player.ball_position(), way * MEET_MPS * 1.5)
 				await physics_frame
-				fastest = maxf(fastest, game.player.state.velocity.length())
-				highest = maxf(highest, game.player.shown_position().y - from.y)
+				# What the ball gains by falling from the barrel's height to the ground is its own, not a throw.
+				var body: PlayerBall = game.player
+				var tuning: Tuning = game.tuning
+				var up: float = body.ball_position().y - from.y
+				var gained := body.state.velocity.length_squared() + 2.0 * tuning.f("gravity") * minf(up, 0.0)
+				fastest = maxf(fastest, sqrt(maxf(gained, 0.0)))
+				highest = maxf(highest, up)
 			t.check("a ball that meets the one on the barrel is not thrown, way %s, %d Hz" % [way, hz], fastest < MEET_MPS * 1.25 and highest < 4.0,
 				"%.1f m/s, %.1f m up" % [fastest, highest])
 	Engine.physics_ticks_per_second = 90
@@ -661,6 +671,11 @@ func _what_is_left_has_a_shadow(row: Dictionary) -> void:
 	var made := await _canal_pack(row, 0.0)
 	made[1][0].notice("seen")
 	await _frames(1.6)
+	# From this far off a shadow is laid once for every picture, and a slow machine takes many steps in one. So it is
+	# looked at right after the first step of a new picture, not when a rolling keg has gone on without it.
+	await process_frame
+	await physics_frame
+	await physics_frame
 	for name in ["Keg", "Barrel"]:
 		var thing: MeshInstance3D = made[0].get_node(name)
 		var blot: MeshInstance3D = thing.get_node("GroundBlot")

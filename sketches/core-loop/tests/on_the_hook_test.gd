@@ -15,10 +15,12 @@ const Roster := preload("res://src/combat/roster.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const Projectile := preload("res://src/combat/projectile.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const T := preload("res://tests/support/t.gd")
 
+const FLIGHT_S := 1.6
 const SHELF := Vector3(-45.0, 15.0, 6.0)
 const START_S := 7.0
 const HELD_S := 1.5
@@ -131,7 +133,7 @@ func _shell(hooked: bool) -> void:
 	var lobber: Node3D = _spawn("lobber", "")
 	for unit in [friend, lobber]:
 		unit.live = func(): return false
-	lobber.global_position = _ball + Vector3(0, 0, 40)
+	lobber.global_position = _ball + _open_side()
 	await physics_frame
 	if hooked:
 		_hook(friend)
@@ -139,7 +141,7 @@ func _shell(hooked: bool) -> void:
 	var from := lobber.global_position + Vector3.UP * 2.0
 	var landing: Vector3 = _ball + Vector3(0, -1.0, 0)
 	var health: float = friend.hp
-	lobber.fired.emit(from, landing, 1.6)
+	lobber.fired.emit(from, landing, FLIGHT_S)
 	var shell: Node3D = get_nodes_in_group("enemy_shot").back()
 	var on_the_way: Vector3 = from + shell.launch * 1.2 + Vector3.DOWN * 0.5 * shell.GRAVITY * 1.44
 	var stopped_early := false
@@ -156,6 +158,27 @@ func _shell(hooked: bool) -> void:
 		_t.check("a friend's shell goes by a machine that is not hooked", not stopped_early and friend.hp == health,
 			"stopped early %s, health %.0f of %.0f" % [stopped_early, friend.hp, health])
 	await _clear()
+
+
+# Where a shell can come from without a hill in its way: it bursts on the first one it meets.
+func _open_side() -> Vector3:
+	var space: PhysicsDirectSpaceState3D = root.world_3d.direct_space_state
+	for step in 16:
+		var side := Vector3(0, 0, 40).rotated(Vector3.UP, TAU * step / 16.0)
+		var from := _ball + side + Vector3.UP * 2.0
+		var to := _ball + Vector3.DOWN
+		var launch := Projectile.lob_velocity(from, to, FLIGHT_S)
+		var was := from
+		var open := true
+		for i in range(1, 30):
+			var age := FLIGHT_S * i / 30.0
+			var next := from + launch * age + Vector3.DOWN * 0.5 * Projectile.GRAVITY * age * age
+			open = open and space.intersect_ray(PhysicsRayQueryParameters3D.create(was, next, Projectile.COVER_MASK)).is_empty()
+			was = next
+		if open:
+			return side
+	_t.check("a shell has a free way to the ball from some side", false)
+	return Vector3(0, 0, 40)
 
 
 func _spawn(kind: String, affix: String) -> Node3D:
