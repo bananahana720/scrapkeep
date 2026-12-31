@@ -21,6 +21,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
 const Director := preload("res://src/world/director.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const ArrivalPlaces := preload("res://src/world/arrival_places.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const CinderHeat := preload("res://src/world/cinder_heat.gd")
@@ -218,6 +219,8 @@ var _turn_taken_in := 0
 var _class_picks_owed := 0
 var _pressure := -1.0
 const BUILD_REFRESH := 1.0
+# Physics steps from one landing to the next.
+const LAND_EVERY := 2
 var _build_clock := BUILD_REFRESH
 var _vault_pending := false
 var _was_grounded := true
@@ -226,6 +229,9 @@ var cinder_heat := CinderHeat.new()
 var _on_cinder := false
 var _director_scan_tick := 0
 var _director_alive_cached := -1
+# What stands already of the groups that are landing.
+var _landed := {}
+var _live_here := {}
 var crown_works: CrownWorks
 var _loose_chunk := false
 var _home_alive := {}
@@ -303,6 +309,8 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.reward_chosen.connect(_on_reward_chosen)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
+	var bus: GameEvents = ctx.events
+	var _heard := bus.player_blow.connect(_on_player_blow)
 	ctx.events.enemy_struck.connect(_on_enemy_struck)
 	ctx.events.line_state_changed.connect(_on_line_state_changed)
 	ctx.events.slammed.connect(_on_slammed)
@@ -707,6 +715,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_show_ride()
 	# The rest in the order in which it needs each other, one thing a picture where a cover hides it.
 	InPieces.then(terrain.use.bind(stage))
+	InPieces.then(terrain.dress_ahead)
 	InPieces.then(_know_lost_land)
 	InPieces.then(func(): _add_contraptions(stage))
 	# Only then does the ball stand where the run goes on, and nothing may be put over it.
@@ -856,6 +865,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 		CampWork.clear(get_tree())
 	if reason == "arena":
 		_loose_chunk = warden_chunk_loose()
+	_forget_horde()
 	cinder_heat.unbind_field()
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
@@ -2121,6 +2131,14 @@ func _step_cinder(delta: float, ball: Vector3) -> void:
 		ctx.run.damage(float(heat["damage"]), CinderHeat.SOURCE)
 
 
+func _on_player_blow(blow: Dictionary) -> void:
+	var crowd: Director = director
+	if crowd != null and crowd.rhythm != null:
+		var full: float = ctx.run.max_hp
+		var hull: float = blow.get("hull", 0.0)
+		crowd.rhythm.hurt(hull / maxf(1.0, full))
+
+
 func _on_enemy_killed(_kind: String, at: Vector3, _scrap: int) -> void:
 	if ctx.flow.in_stage() and codex_world.needs_kill_check():
 		_discover(codex_world.note("kill", {"at": at, "in_water": flood.submersion(at) > 0.0}))
@@ -2191,6 +2209,9 @@ func _author_director(def := {}) -> void:
 	_attackers_changed()
 	_director_scan_tick = 0
 	_director_alive_cached = -1
+	director.land_every = LAND_EVERY
+	_landed.clear()
+	_live_here.clear()
 	_pack_seen.clear()
 
 
@@ -2209,6 +2230,9 @@ func _hold_crowd() -> void:
 # How long one count of the free machines holds.
 const ATTACKERS_S := 0.1
 var _attackers := 0
+# The rhythm whose horde was told and has not begun yet. A new park has a new one.
+var _horde_told: Director.CrowdRhythm = null
+var _horde_at := Vector3.INF
 var _attackers_until := -1
 
 
@@ -2246,12 +2270,15 @@ func director_held(dismiss_left := false) -> int:
 	director.close_packs.clear()
 	var limited: bool = director.limits_at(ball)
 	director.strike_near = false
+	var crowd: Director = director
+	crowd.pack_near = false
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if not enemy is Node3D:
 			continue
 		var spot := Vector2(enemy.global_position.x, enemy.global_position.z)
+		var dead: bool = enemy.has_method("is_dead") and enemy.is_dead()
 		if dismiss_left and enemy.has_meta("pack_seq") and not enemy.has_meta("elite_pack") and not enemy.has_meta("yard_crew") \
-				and Director.leaves(spot, ball) and not (enemy.has_method("is_dead") and enemy.is_dead()):
+				and Director.leaves(spot, ball) and not dead:
 			dismiss(enemy)
 			continue
 		if activities.keeps(enemy):
@@ -2261,6 +2288,10 @@ func director_held(dismiss_left := false) -> int:
 		var named := String(kind) if kind != null else ""
 		if limited:
 			_tell_yard(enemy, named, spot, ball)
+		elif director.rhythm != null and not director.strike_near and spot.distance_to(ball) <= Director.STRIKE_M:
+			director.strike_near = _strikes(enemy)
+		if director.rhythm != null and enemy.has_meta("pack_seq") and not dead:
+			crowd.tell_pack(spot, ball)
 		if Director.holds(named, spot, ball) and (enemy.has_meta("pack_seq") or spot.distance_to(ball) <= Director.STRIKE_M):
 			held += 1
 			if director.is_large(named):
@@ -2279,9 +2310,13 @@ func _tell_yard(enemy: Node3D, kind: String, spot: Vector2, ball: Vector2) -> vo
 		return
 	if seq >= 0 and not director.close_packs.has(seq):
 		director.close_packs.append(seq)
-	# A dive or a shell at a rolling ball takes no turn, but it winds up like the rest.
-	if enemy.is_in_group(AttackBudget.ATTACKING) or (enemy.has_method("winding_up") and enemy.winding_up()):
+	if _strikes(enemy):
 		director.strike_near = true
+
+
+# A dive or a shell at a rolling ball takes no turn, but it winds up like the rest.
+func _strikes(enemy: Node3D) -> bool:
+	return enemy.is_in_group(AttackBudget.ATTACKING) or (enemy.has_method("winding_up") and enemy.winding_up())
 
 
 # The perches of the dispatchers that live and of those on their way.
@@ -2370,6 +2405,52 @@ func _step_camp_posts(ball: Vector3) -> void:
 		CampWork.gather(pack, ctx.root, ctx.player, terrain, ctx.events, Vector3(row.way.x, 0.0, row.way.y), INF, Vector2.INF, row)
 
 
+func _ball_now() -> Vector3:
+	var ball: Node = ctx.player
+	var at: Vector3 = ball.call(&"shown_position")
+	return at
+
+
+# A horde is told by the siren, by the alarm mast that goes up where its first machine lands, and by a mark at the picture's
+# edge if that place is out of sight.
+func tell_horde() -> void:
+	var crowd: Director = director
+	if crowd.rhythm == null or ctx.calm:
+		_forget_horde()
+		return
+	var bus: GameEvents = ctx.events
+	var drawn: Object = view
+	var ball := _ball_now()
+	var at := crowd.take_horde(Vector2(ball.x, ball.z))
+	if at.is_finite():
+		_horde_told = crowd.rhythm
+		var ground: Object = terrain
+		var place: Vector3 = ground.call(&"drop_point", at.x, at.y, 2.0)
+		_horde_at = place
+		bus.event_announced.emit("horde", Director.CrowdRhythm.SIGN_S, place)
+		if drawn != null:
+			drawn.call(&"show_horde", true, place)
+	elif _horde_told != null and (_horde_told != crowd.rhythm or crowd.rhythm.phase != Director.CrowdRhythm.Phase.SIGN):
+		if _horde_told == crowd.rhythm:
+			bus.event_started.emit("horde")
+		_forget_horde()
+
+
+# The horde is there, or its park is over: no sign of it stays.
+func _forget_horde() -> void:
+	if _horde_told == null:
+		return
+	_horde_told = null
+	var drawn: Object = view
+	if drawn != null:
+		drawn.call(&"show_horde", false)
+
+
+## Where a told horde lands and how much of its sign is over. Empty when none is on its way.
+func coming_horde() -> Dictionary:
+	return {"at": _horde_at, "share": _horde_told.sign_share()} if _horde_told != null else {}
+
+
 func _step_director(delta: float) -> void:
 	if crown_works != null and crown_works.quiet():
 		return
@@ -2395,12 +2476,13 @@ func _step_director(delta: float) -> void:
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
 	var due: Array = director.advance(delta, alive, Vector2(ball.x, ball.z), Vector2(v.x, v.z), Vector2(forward.x, forward.z), _home_alive)
+	tell_horde()
 	for tier in director.take_threat_rises():
 		ctx.events.threat_rose.emit(tier)
 	if not ctx.calm and not director.arrivals.is_empty():
-		var waves: Dictionary = director.warn_home_crews()
-		for id in waves:
-			ctx.destructibles.open_piece_door("camp_" + id, Director.ARRIVAL + Director.EXIT_INTERVAL * waves[id] + 0.8)
+		var out_s: Dictionary = director.warn_home_crews()
+		for id: String in out_s:
+			ctx.destructibles.open_piece_door("camp_" + id, float(out_s[id]) + Director.EXIT_INTERVAL + 0.8)
 	var warnings: Array = director.arrivals
 	if ctx.calm and not warnings.is_empty():
 		warnings = warnings.filter(func(a: Dictionary): return a.get("requested", false))
@@ -2416,60 +2498,75 @@ func _step_director(delta: float) -> void:
 				arrival.perch = perch
 	var double_shift: bool = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("half_guard_double_count")
 	view.show_arrivals(arrival_sites(warnings, double_shift))
-	var landed := {}
-	var live_here := {}
-	for spawn in arrival_sites(due, double_shift):
-		if ctx.spawner == null or (ctx.calm and not spawn.get("requested", false)):
+	for spawn: Dictionary in arrival_sites(due, double_shift):
+		_land(spawn, ball)
+	@warning_ignore("unsafe_method_access")
+	var landing: bool = director.still_landing()
+	if not landing and not _landed.is_empty():
+		_gather_landed(ball)
+	var pressure: float = minf(1.0, director.pressure(alive) + events.pressure_bonus())
+	if absf(pressure - _pressure) >= PRESSURE_STEP:
+		_pressure = pressure
+		ctx.events.pressure_changed.emit(pressure)
+
+
+func _land(spawn: Dictionary, ball: Vector3) -> void:
+	if ctx.spawner == null or (ctx.calm and not spawn.get("requested", false)):
+		return
+	var at: Vector2 = spawn["at"]
+	var kind_name: String = Director.KIND_NAMES[spawn["kind"]]
+	var affix := String(spawn.get("affix", ""))
+	var perch := Vector3.INF
+	if kind_name == "dispatcher":
+		perch = spawn["perch"] if spawn.has("perch") else ArrivalPlaces.perch(terrain, Vector3(at.x, 0.0, at.y), ctx.flow.stage(), _held_perches())
+	var point: Vector3 = terrain.drop_point(at.x, at.y, 1.0 if spawn.has("forward") else 2.4)
+	if Vector2(point.x - ball.x, point.z - ball.z).length() < Director.MIN_GAP:
+		return
+	var hp_mult := 0.5 if spawn.get("half", false) else 1.0
+	var enemy: Node3D
+	if spawn.has("rank") and ctx.spawner.has_method("muster"):
+		enemy = ctx.spawner.muster(spawn["rank"], point, affix, perch, hp_mult, director.world if affix != "" else 0)
+	elif affix != "":
+		enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult, director.world)
+	else:
+		enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult)
+	if enemy != null:
+		enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
+		if not spawn.has("forward") and point.distance_to(ball) > WORK_FROM_M:
+			_landed.get_or_add(int(spawn.get("pack", -1)), []).append(enemy)
+		if spawn.has("tag"):
+			enemy.set_meta("called_by", spawn["tag"])
+			director.note_landed(spawn["tag"])
+		if spawn.has("home"):
+			var hid := String(spawn["home"])
+			track_home_enemy(enemy, hid)
+			_live_here[int(spawn.get("pack", -1))] = true
+			if spawn.has("forward"):
+				var forward2: Vector2 = spawn.forward
+				var spot := ArrivalPlaces.beyond(enemy, point, Vector3(forward2.x, 0.0, forward2.y), get_tree().get_nodes_in_group("enemy"))
+				enemy.rally_to(spot, ArrivalPlaces.walk_seconds(point, spot))
+	if spawn.get("elite", false) and enemy != null:
+		enemy.set_meta("elite_pack", true)
+
+
+# What landed goes to work as one group, so this waits for the last of them.
+func _gather_landed(ball: Vector3) -> void:
+	for pack_id in _landed:
+		var stood: Array = _landed[pack_id]
+		var pack := stood.filter(is_instance_valid)
+		if pack.is_empty():
 			continue
-		var at: Vector2 = spawn["at"]
-		var kind_name: String = Director.KIND_NAMES[spawn["kind"]]
-		var affix := String(spawn.get("affix", ""))
-		var perch := Vector3.INF
-		if kind_name == "dispatcher":
-			perch = spawn["perch"] if spawn.has("perch") else ArrivalPlaces.perch(terrain, Vector3(at.x, 0.0, at.y), ctx.flow.stage(), _held_perches())
-		var point: Vector3 = terrain.drop_point(at.x, at.y, 1.0 if spawn.has("forward") else 2.4)
-		if Vector2(point.x - ball.x, point.z - ball.z).length() < Director.MIN_GAP:
-			continue
-		var hp_mult := 0.5 if spawn.get("half", false) else 1.0
-		var enemy: Node3D
-		if spawn.has("rank") and ctx.spawner.has_method("muster"):
-			enemy = ctx.spawner.muster(spawn["rank"], point, affix, perch, hp_mult, director.world if affix != "" else 0)
-		elif affix != "":
-			enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult, director.world)
-		else:
-			enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult)
-		if enemy != null:
-			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
-			if not spawn.has("forward") and point.distance_to(ball) > WORK_FROM_M:
-				landed.get_or_add(int(spawn.get("pack", -1)), []).append(enemy)
-			if spawn.has("tag"):
-				enemy.set_meta("called_by", spawn["tag"])
-				director.note_landed(spawn["tag"])
-			if spawn.has("home"):
-				var hid := String(spawn["home"])
-				track_home_enemy(enemy, hid)
-				live_here[int(spawn.get("pack", -1))] = true
-				if spawn.has("forward"):
-					var forward2: Vector2 = spawn.forward
-					var spot := ArrivalPlaces.beyond(enemy, point, Vector3(forward2.x, 0.0, forward2.y), get_tree().get_nodes_in_group("enemy"))
-					enemy.rally_to(spot, ArrivalPlaces.walk_seconds(point, spot))
-		if spawn.get("elite", false) and enemy != null:
-			enemy.set_meta("elite_pack", true)
-	for pack_id in landed:
-		var pack: Array = landed[pack_id]
 		var middle := Vector2.ZERO
 		for enemy in pack:
 			middle += Vector2(enemy.global_position.x, enemy.global_position.z) / pack.size()
 		var place: Vector2 = CampWork.beside_the_lane(_camp_rows(CampWork.Acts.LANES, []), middle, Vector2(ball.x, ball.z))
 		# Side on to the way the ball comes, so that the whole scene can be read.
 		var to := Vector3(ball.x - place.x, 0.0, ball.z - place.y).normalized()
-		var waits: bool = _first_pack or live_here.has(pack_id)
+		var waits: bool = _first_pack or _live_here.has(pack_id)
 		_first_pack = false
 		CampWork.gather(pack, ctx.root, ctx.player, terrain, ctx.events, -to, INF if waits else WORK_MOST_S, place)
-	var pressure: float = minf(1.0, director.pressure(alive) + events.pressure_bonus())
-	if absf(pressure - _pressure) >= PRESSURE_STEP:
-		_pressure = pressure
-		ctx.events.pressure_changed.emit(pressure)
+	_landed.clear()
+	_live_here.clear()
 
 
 func _on_reward_chosen(_part_id: String) -> void:

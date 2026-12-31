@@ -1,6 +1,6 @@
 extends SceneTree
 # smoke: solo timeout=420s fixed-fps=60
-# guards: src/world/park/park_dam.json contraption_rows
+# guards: src/world/ride_rail.gd arc
 # slow: two real parks, and each geyser throws the ball at three rates and once out of a roll
 # The geysers of the first world throw the ball up onto the ground they aim at. Nothing stands in the way of the flight,
 # and where the ball comes down it is on level enough ground to roll on.

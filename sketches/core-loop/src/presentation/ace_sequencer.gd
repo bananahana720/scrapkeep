@@ -20,6 +20,8 @@ const FLAT_SECTION := "main"
 const DUCK_DOWN := 400.0
 const PAUSE_RAMP := 2048.0
 const BAY_RAMP := 8820
+# Why the engine commits in the middle of a phrase, without a danger called.
+const WITHIN_A_PHRASE := ["ultimate", "speed", "fight"]
 const TRAVEL_UP := 0.4
 const TRAVEL_DOWN := 0.2
 const TRAVEL_THREAT := 2
@@ -1663,7 +1665,7 @@ func _run(action: Dictionary) -> void:
 				lead_returned = false
 			ultimate_lift = action.lift
 			pressure = float(parameters.get("threat", 0.0))
-			if not action.reason in ["ultimate", "speed"]:
+			if not action.reason in WITHIN_A_PHRASE:
 				_parameter_danger_floor = 1.0 if MusicRows.danger(action.reason) else 0.0
 			_follow_parameters()
 			if section != "":
@@ -1683,7 +1685,7 @@ func _run(action: Dictionary) -> void:
 					if voice.guest.is_empty():
 						targets[voice.stem] = voice.target
 				parameter_layer_log.append({"at": clock, "values": parameters.duplicate(), "released": parameter_released,
-					"danger": action.reason if not action.reason in ["ultimate", "speed"] else "", "ultimate": action.reason == "ultimate", "speed": action.reason == "speed",
+					"danger": action.reason if not action.reason in WITHIN_A_PHRASE else "", "ultimate": action.reason == "ultimate", "speed": action.reason == "speed", "fight": action.reason == "fight",
 					"other_gain": parameter_gain("other"), "targets": targets, "timing": action.timing})
 		"begin":
 			if pending.is_empty() or int(pending["serial"]) != int(action["serial"]):

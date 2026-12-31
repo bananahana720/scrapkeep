@@ -89,7 +89,7 @@ func _dials_follow_tier() -> void:
 	ChallengeDials.set_overrides({"mobs.damage_mult": 2.0})
 	t.near("rung dial multiplies an override", _dial("mobs.damage_mult"), 2.0 * float(top["mobs.damage_mult"]))
 	ChallengeDials.set_overrides({})
-	t.eq("records name the rung dials", ChallengeDials.rung(), top)
+	t.eq("records name the rung dials", ChallengeDials.rung(), RunTier.run_dials(RunTier.TOP))
 	t.eq("describe stays overrides only", ChallengeDials.describe(), {})
 	run.run_tier = RunTier.HARD
 	t.eq("rung 1 clears them", _dial("mobs.damage_mult"), base_damage)
@@ -134,7 +134,7 @@ func _production() -> void:
 	t.eq("rung 1 drops the top dials", _dial("mobs.damage_mult"), 1.0)
 	game.flow.choose_run_tier(RunTier.TOP, false)
 	game.flow._begin_run(ClassDef.all()[0])
-	t.eq("a new run starts at the base tier", ChallengeDials.rung(), {})
+	t.eq("a new run starts at the base tier, its blows doubled", ChallengeDials.rung(), {"pilot.hurt_mult": 2.0})
 	await _unlock(game)
 	_late_choice(game)
 	_shift_only(game)

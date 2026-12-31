@@ -90,6 +90,12 @@ static func lay_overlay(kind: String) -> void:
 		current.set_overlay(kind)
 
 
+# Whether this world's water is followed here, splash and all.
+static func splashes() -> bool:
+	@warning_ignore("unsafe_property_access")
+	return is_instance_valid(current) and WAKE_WORLDS.has(current.world)
+
+
 static func on_water() -> bool:
 	return is_instance_valid(current) and current.wet
 
@@ -495,8 +501,11 @@ func _rank() -> void:
 	for row in rows:
 		var a = row[1]
 		var within: bool = row[0] <= a.lod_m()
-		a.set_range(row[0], within and slots > 0)
-		if within:
+		# The slots are for what is drawn. A place that is only heard costs none.
+		var emitters: Array = a.emitters
+		var drawn := not emitters.is_empty()
+		a.set_range(row[0], within and (slots > 0 or not drawn))
+		if within and drawn:
 			slots -= 1
 		if a.has_voice() and a.slotted and not resting:
 			if not nearest.has(a.set_id):
