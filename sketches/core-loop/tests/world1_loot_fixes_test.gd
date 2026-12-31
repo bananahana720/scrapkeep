@@ -63,10 +63,10 @@ func _check_parts() -> void:
 
 
 func _check_evolutions() -> void:
-	var before = Synergies.table
+	var before: Variant = Synergies.table
 	Synergies.table = ParkDefs
 	var found := {}
-	for def in ClassDef.all():
+	for def: ClassDef in ClassDef.all():
 		for id: String in Parts.offer_pool(def.id, ItemGen.RARITIES):
 			found[id] = true
 	Synergies.table = before
@@ -77,7 +77,7 @@ func _check_evolutions() -> void:
 		var needs: Array = Synergies.all_evolutions_w52()[into]
 		if not needs.all(func(id: String) -> bool: return found.has(id)):
 			dead.append("%s needs %s" % [into, needs])
-	_t.check("every evolution can be reached in the parks", dead.is_empty(), "%s" % [dead])
+	var _reached := _t.check("every evolution can be reached in the parks", dead.is_empty(), "%s" % [dead])
 
 
 func _check_offer_pools() -> void:
