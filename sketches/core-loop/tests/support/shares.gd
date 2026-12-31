@@ -4,12 +4,24 @@ extends RefCounted
 # names them all; every other extends it, says its own limit and nothing else. Which file runs decides the share.
 const T := preload("res://tests/support/t.gd")
 const TESTS := "res://tests/"
+const NAMELESS := "a share without its file"
 
 
 # The name a test's verdict goes by: its own file's, not that of the file it extends.
 static func suite(test: Object) -> String:
 	var script: Script = test.get_script()
+	if script.resource_path == "":
+		_stop(test)
+		return NAMELESS
 	return script.resource_path.get_file().get_basename()
+
+
+# Started from its text, as a shared start does, a test has no file and cannot know its share. It would play another
+# file's checks or none, so it ends red here, before its first check.
+static func _stop(test: Object) -> void:
+	print("[a share knows its file] this test is told over several files and was started without its own; put solo in its first line: # smoke: solo -> FAIL")
+	print("%s: FAIL (1 of 1 checks)" % NAMELESS)
+	test.call_deferred("end_early" if test.has_method("end_early") else "quit", 1)
 
 
 static func mine(test: Object, files: Array) -> int:
