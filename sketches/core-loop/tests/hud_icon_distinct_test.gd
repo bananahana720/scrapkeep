@@ -46,6 +46,11 @@ func _process(_delta: float) -> bool:
 		return false
 	var hud = _game.hud
 	var gauge = hud._health
+	_game.run.hp = _game.run.max_hp * 0.8
+	_game.run.set("_wound", 10.0)
+	_game.run.set("_wound_left", 5.0)
+	hud._process(0.0)
+	_report("the gauge is told what striking back would win", gauge._wound > gauge.fraction, "open to %.2f of %.2f" % [gauge._wound, gauge.fraction])
 	var chip = hud._cogs
 	var said: Dictionary = WordBudget.count(gauge)
 	_report("the gauge says it without a word", int(said["hud"]) == 0, "%s" % [said["items"]])

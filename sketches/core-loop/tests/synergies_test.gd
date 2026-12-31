@@ -183,6 +183,10 @@ func _check_pendulum_tesla() -> void:
 	_swing_line(mid_e, 3.0)
 	_t.check("tesla_needs_a_swing", is_equal_approx(mid_e.hp, hp0)
 		and is_equal_approx(_player.abilities.slot(AbilityState.SPECIAL).recharge, ready), "hp %.1f -> %.1f" % [hp0, mid_e.hp])
+	# A ball that came far but swings nothing refills nothing.
+	_combat._pendulum_swing_origin = origin + Vector3(4.0, 0.0, 0.0)
+	_swing_line(mid_e, 3.0)
+	_t.check("tesla_refill_needs_a_swing", is_equal_approx(_player.abilities.slot(AbilityState.SPECIAL).recharge, ready))
 	_swing_line(mid_e, 16.0)
 	var hp1: float = mid_e.hp
 	var sp_after: float = _player.abilities.slot(AbilityState.SPECIAL).recharge

@@ -43,13 +43,18 @@ func _physics_process(_delta: float) -> bool:
 	_ok = _t.near("12 a plain bolt wins nothing", _struck("runner", "weapon", "--plant-plain" in OS.get_cmdline_user_args()), 0.0, 0.01) and _ok
 	_ok = _t.check("13 a timed bolt wins it back", _struck("runner", "weapon", true) > 0.0) and _ok
 	_ok = _t.near("14 an item that rams by itself wins nothing", _struck("ram", "item_proc", false), 0.0, 0.01) and _ok
+	_ok = _t.check("15 a slam wins it back", _struck("slam", "", false) > 0.0) and _ok
+	_ok = _t.near("16 a light machine that did not strike pays a ram nothing", _struck("ram", "", false, 30.0, false), 0.0, 0.01) and _ok
+	_ok = _t.check("17 an elite that did not strike pays a ram", _struck("ram", "", false, 30.0, false, true) > 0.0) and _ok
+	_ok = _t.near("18 a shell that falls on its own side wins nothing", _struck("shell", "", false, Combat.SHELL_RETURN_DAMAGE), 0.0, 0.01) and _ok
+	_ok = _t.near("19 a body knocked into another wins nothing", _struck("pin", "", false, 40.0), 0.0, 0.01) and _ok
 	_game.free()
 	quit(_t.verdict())
 	return true
 
 
 # What the ball wins back when `kind` lands on the machine that just hit it.
-func _struck(kind: String, source: String, timed: bool, force := 30.0) -> float:
+func _struck(kind: String, source: String, timed: bool, force := 30.0, dealt := true, elite := false) -> float:
 	var combat: Combat = _game.get("combat")
 	var run: RunState = _game.get("run")
 	var machine := StillMachine.new()
@@ -57,11 +62,13 @@ func _struck(kind: String, source: String, timed: bool, force := 30.0) -> float:
 	machine.max_hp = machine.hp
 	machine.collision_layer = 0
 	machine.collision_mask = 0
+	if elite:
+		machine.set_meta("elite_pack", true)
 	_game.add_child(machine)
 	machine.global_position = Measurement.BALL + Vector3.FORWARD * 5.0
 	if timed:
 		var _was := combat.note_shots([{"kind": WeaponDriver.SHOT_SNAP}])
-	var _took := _hurt(run, machine)
+	var _took := _hurt(run, machine if dealt else null)
 	var low := run.hp
 	combat.strike(machine, kind, force, "", source)
 	machine.free()
@@ -92,6 +99,7 @@ func _rule() -> void:
 	ok = _t.near("05 it pays once", run.strike_back(striker, true), 0.0, 0.01) and ok
 	took = _hurt(run, striker)
 	ok = _t.check("06 a heavy machine pays too", run.strike_back(other, true) > 0.0) and ok
+	ok = _t.near("06b seven tenths, for six seconds", DamageRule.WOUND_SHARE * 10.0 + DamageRule.WOUND_S, 13.0, 0.001) and ok
 	took = _hurt(run, striker)
 	run.damage(20.0, "again", {"by": other})
 	ok = _t.near("07 a new blow closes the old wound", run.wound(), 20.0 * DamageRule.WOUND_SHARE, 0.01) and ok
@@ -104,4 +112,11 @@ func _rule() -> void:
 		run.advance(1.0 / hz, true, not _mend)
 	ok = _t.near("09 too late, nothing is left to win", run.wound(), 0.0, 0.01) and ok
 	ok = _t.near("10 nothing mends by itself in a big fight", run.hp, low, 0.01) and ok
+	took = _hurt(run, striker)
+	ok = _t.check("10a a wound is open", run.wound() > 0.0) and ok
+	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
+	run.hp = run.max_hp * 0.5
+	run.restore()
+	run.hp = run.max_hp * 0.5
+	ok = _t.near("10b a new try starts with no wound", run.wound(), 0.0, 0.01) and ok
 	_ok = ok
