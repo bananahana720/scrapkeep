@@ -74,10 +74,9 @@ import { lintL67 } from "./signal-lifetime-check.mjs";
 import { collectProdDeadState, collectTestRefs, lintL69 } from "./dead-code-check.mjs";
 import {
   UNUSED_LIST,
-  addedByHand,
+  partFindings,
   readUnusedList,
   shrunkList,
-  unusedFindings,
   unusedPart,
 } from "./unused-names.mjs";
 import { lintFailedLoads, lintL71 } from "./runtime-footguns-check.mjs";
@@ -1278,6 +1277,7 @@ export function syncBaseline(findings, currentBaseline) {
 }
 
 const SKIP_MODEL_CHECK = "--skip-model-check";
+const SKIP_UNUSED = "--skip-unused-names";
 const MODEL_CHECK_SKIPPED =
   "models: NOT CHECKED here (--skip-model-check), nor the texture import settings (L31) of files that are not checked out; a missing file is looked up in git. The push hook and sketch:fast check them all";
 
@@ -1287,6 +1287,7 @@ export function parseLintArgs(argv) {
     writeBaseline: false,
     syncBaseline: false,
     skipModelCheck: false,
+    skipUnused: false,
     fresh: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -1295,6 +1296,7 @@ export function parseLintArgs(argv) {
     else if (argv[i] === "--sync-baseline" || argv[i] === "--update-arch-baseline")
       options.syncBaseline = true;
     else if (argv[i] === SKIP_MODEL_CHECK) options.skipModelCheck = true;
+    else if (argv[i] === SKIP_UNUSED) options.skipUnused = true;
     else if (argv[i] === "--fresh") options.fresh = true;
   }
   return options;
@@ -4033,7 +4035,7 @@ function lintInWorker(part, sketch, options, script = import.meta.url) {
 }
 
 export async function lintSketchInParallel(sketch, options = {}) {
-  const parts = asidesOf(sketch);
+  const parts = asidesOf(sketch).filter((part) => part !== "unused" || !options.skipUnused);
   // quirk: this part needs neither the options nor the other rules, so it starts while git is asked for them.
   const asides = parts.includes("unused")
     ? [lintInWorker("unused", sketch, {}, "./unused-names.mjs")]
@@ -4049,14 +4051,17 @@ export async function lintSketchInParallel(sketch, options = {}) {
 // quirk: all the lint reads. trackedAssets asks git for its list, and isleFindings for the state and the commits, so
 // quirk: that rule runs every time: a finding of its own gives a print no pass was kept with. Null when a file or git
 // quirk: cannot be read: then no pass is looked up or kept and the whole lint runs.
-export function lintPrint(sketch, { skipModelCheck = false, repo = root } = {}) {
+export function lintPrint(
+  sketch,
+  { skipModelCheck = false, skipUnused = false, repo = root } = {},
+) {
   try {
     const list = gitOptional(["ls-files", "-s", "--", `sketches/${sketch}`], { cwd: repo });
     if (!list) return null;
     return filesPrint(
       [path.join(repo, "sketches", sketch), path.join(repo, "scripts")],
       [
-        `${sketch} ${skipModelCheck}`,
+        `${sketch} ${skipModelCheck} ${skipUnused}`,
         list,
         JSON.stringify(isleFindings(path.join(repo, "sketches", sketch))),
       ],
@@ -4080,7 +4085,11 @@ async function main() {
     console.error(`sketch-lint: ${SKIP_MODEL_CHECK} does not go with a change of the baseline`);
     process.exit(2);
   }
-  const { skipModelCheck } = options;
+  if (options.skipUnused && (options.writeBaseline || options.syncBaseline)) {
+    console.error(`sketch-lint: ${SKIP_UNUSED} does not go with a change of the baseline`);
+    process.exit(2);
+  }
+  const { skipModelCheck, skipUnused } = options;
   // quirk: GitHub throws the checkout away, so a pass kept there would only cost time.
   const report = !options.writeBaseline && !options.syncBaseline && !process.env.CI;
   const passFile = path.join(root, "artifacts", "local", "sketch-lint", `${options.sketch}.json`);
@@ -4099,16 +4108,11 @@ async function main() {
     lines.push(line);
     console.log(line);
   };
-  const raw = await lintSketchInParallel(options.sketch, { skipModelCheck });
+  const raw = await lintSketchInParallel(options.sketch, { skipModelCheck, skipUnused });
   const listed = options.syncBaseline
     ? shrunkList(raw.unused ?? [], readUnusedList(root))
     : readUnusedList(root);
-  const unused = raw.unused
-    ? [
-        ...unusedFindings(raw.unused, listed),
-        ...(raw.trunkList ? addedByHand(listed, raw.trunkList) : []),
-      ]
-    : [];
+  const unused = raw.unused ? partFindings(raw, listed) : [];
   for (const { rule, rel, line, message } of unused)
     raw.push(
       finding(rule, `sketches/${options.sketch}/${rel}`, line, message, { unconditional: true }),
@@ -4166,6 +4170,7 @@ async function main() {
     );
   }
   if (skipModelCheck) say(MODEL_CHECK_SKIPPED);
+  if (skipUnused) say("L75: NOT CHECKED here, node scripts/unused-names.mjs does it");
   if (raw.models) {
     say(
       `models: ${raw.models.raised} raised, ${raw.models.stale} stale, ${raw.models.errors} errors (${raw.models.files} GLBs, ${raw.models.skippedHangingFiles} chunk/detail files skipped for L35)`,

@@ -191,6 +191,14 @@ function lintGuardProblems(text) {
       "node scripts/ci/check-budget.mjs --label sketch:ui-audit --budget 5 -- node scripts/ui-audit.mjs",
     ],
     [
+      "sketch:lint",
+      "node scripts/ci/check-budget.mjs --label sketch:lint --budget 5 -- node --min-semi-space-size=64 scripts/sketch-lint.mjs --sketch core-loop --skip-model-check --skip-unused-names",
+    ],
+    [
+      "unused-names",
+      "node scripts/ci/check-budget.mjs --label unused-names --budget 5 -- node scripts/unused-names.mjs",
+    ],
+    [
       "known-failing",
       "node scripts/ci/check-budget.mjs --label known-failing --budget 5 -- node scripts/known-failing.mjs --promotion",
     ],
@@ -315,6 +323,12 @@ test("Tier 1 CI guards in lint, model-check and godot-ready hold and catch plant
     lintGuardProblems(
       workflow.replace("node scripts/known-failing.mjs --promotion", "true"),
     ).includes("lint missing known-failing"),
+  );
+  assert.ok(
+    lintGuardProblems(
+      workflow.replace("--budget 5 -- node scripts/unused-names.mjs", "--budget 5 -- true"),
+    ).includes("lint missing unused-names"),
+    "sketch:lint leaves these names out here, so nothing else would look",
   );
   assert.ok(
     lintGuardProblems(
