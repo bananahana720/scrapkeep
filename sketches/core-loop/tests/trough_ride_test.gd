@@ -632,7 +632,9 @@ func _announced() -> void:
 		ride.front = 400.0 - gap
 		flood.show_ride(ride, ball, ride.line().tangent(400.0) * 26.0, 0.1)
 		levels.append(flood.roar())
-		var water: ShaderMaterial = (flood.get(&"_sheets") as Array)[0].get(&"material_override")
+		var sheets: Array = flood.get(&"_sheets")
+		var sheet: MeshInstance3D = sheets[0]
+		var water: ShaderMaterial = sheet.material_override
 		backs.append(float(water.get_shader_parameter("ball_back_m")) + gap)
 		for board: Transform3D in flood.boards():
 			seen += 1
