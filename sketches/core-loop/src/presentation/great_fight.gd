@@ -8,6 +8,7 @@ const GreatBout := preload("res://src/world/great_bout.gd")
 const GreatClimb := preload("res://src/world/great_climb.gd")
 const GreatGround := preload("res://src/world/great_ground.gd")
 const GreatRest := preload("res://src/world/great_rest.gd")
+const GreatStone := preload("res://src/presentation/great_stone.gd")
 const GreatShow := preload("res://src/presentation/great_show.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
@@ -28,6 +29,9 @@ const POST := Color(0.62, 0.58, 0.52)
 const RING := Color(0.95, 0.66, 0.28)
 # Half the way between two posts, from middle to middle.
 const GATE_HALF := 9.5
+# The walled ways are shut with the same brick as those of the park.
+const MOUTH: PackedScene = preload("res://assets/models/park/track_mouth.glb")
+const SILL_M := -1.0
 const POST_UP := 24.0
 const RING_WIDE := 2.6
 const UNDER_M := 3.0
@@ -43,8 +47,8 @@ var show := GreatShow.new()
 var player
 var _ground: GreatGround
 var _plan := {}
-var _skin: MeshInstance3D
-var _climb_skin: MeshInstance3D
+var _skin: Node3D
+var _climb_skin: Node3D
 var _ring: MeshInstance3D
 var _mouths: Array[MeshInstance3D] = []
 var _posts: Array[StaticBody3D] = []
@@ -276,18 +280,17 @@ func _post(at: Vector3) -> StaticBody3D:
 	return body
 
 
+# Glazed brick, laid flush in its arch and looking at the middle of the bowl.
 func _mouth_view(mouth: Array) -> MeshInstance3D:
-	var door := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 11.0
-	disc.bottom_radius = 11.0
-	disc.height = 3.0
-	door.mesh = disc
-	door.material_override = HeatView.paint(HeatView.CLAY, 0.25)
+	var gate: Node = MOUTH.instantiate()
+	var door: MeshInstance3D = gate.get_node("Brick")
+	door.owner = null
+	gate.remove_child(door)
+	gate.free()
+	door.material_override = GreatStone.FINISH
 	add_child(door)
-	var at := Vector3(mouth[0], _ground.height(mouth[0], mouth[1]) + 9.0, mouth[1]) * Vector3(1.05, 1.0, 1.05)
-	door.look_at_from_position(to_global(at), to_global(Vector3(0, at.y, 0)))
-	door.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+	var at := Vector3(mouth[0], _ground.height(mouth[0], mouth[1]) + SILL_M, mouth[1]) * Vector3(1.05, 1.0, 1.05)
+	door.look_at_from_position(to_global(at), to_global(Vector3(0, at.y, 0)), Vector3.UP, true)
 	return door
 
 

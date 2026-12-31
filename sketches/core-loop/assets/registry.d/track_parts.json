@@ -1,0 +1,92 @@
+{
+ "assets": [
+  {
+   "id": "track_mouth",
+   "path": "res://assets/models/park/track_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a gateway of pale clay blocks in the valley wall, shut with glazed brick; size [6, 27, 42]"
+   }
+  },
+  {
+   "id": "track_seesaw",
+   "path": "res://assets/models/park/track_seesaw.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a bronze beam of 60 m on a clay cradle, its near end on the ground"
+   }
+  },
+  {
+   "id": "track_gnomon",
+   "path": "res://assets/models/park/track_gnomon.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a clay stair 15 m high with two marked arcs"
+   }
+  },
+  {
+   "id": "track_star_rings",
+   "path": "res://assets/models/park/track_star_rings.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "bronze rings within rings on a round clay table"
+   }
+  },
+  {
+   "id": "track_ladle_crane",
+   "path": "res://assets/models/park/track_ladle_crane.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a timber gantry of 34 m with a clay-lined ladle on chains"
+   }
+  },
+  {
+   "id": "track_mould",
+   "path": "res://assets/models/park/track_mould.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a clay bell mould in bronze straps, and the core of the next"
+   }
+  },
+  {
+   "id": "track_great_ball",
+   "path": "res://assets/models/world_four/track_great_ball.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "res://src/presentation/great_stone.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "the great ball, 16 m across: stone, a mended crack, four riveted bands, each its own mesh"
+   }
+  },
+  {
+   "id": "track_bell",
+   "path": "res://assets/models/world_four/track_bell.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/bell_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a bell of one metre, its clapper, its gate and the cups on the gate's beam, each its own mesh"
+   }
+  }
+ ]
+}
