@@ -34,6 +34,7 @@ import { WEEKLY_FILE, weeklyNames as readWeeklyNames } from "./weekly.mjs";
 export { WEEKLY_FILE, WEEKLY_HEADER, parseWeekly } from "./weekly.mjs";
 import {
   IMPORT_TRIES,
+  askedTimeoutMs,
   binary as smokeGodotBinary,
   failingLines,
   importTry,
@@ -253,15 +254,15 @@ function callFailure(test, soloResults, ledgerRows) {
     row?.kind === "red" && soloResults.length === 0
       ? "not rerun: red row, a check failed in the first run"
       : soloResults.length === 0
-        ? "not rerun: it was stopped at a limit of over 15 minutes"
+        ? "not rerun: no verdict in the first run, and it asks for over 15 minutes"
         : `${soloPasses}/${soloResults.length} pass alone`;
-  if (row && row.kind === "flake" && soloResults.length > 0 && soloPasses === 0) {
+  if (row && row.kind === "flake" && soloPasses === 0) {
     return {
       test,
       call: "mismatch",
       alone,
       row,
-      note: `listed as a flake (owner ${row.owner}: ${row.cause}) but it failed every solo run. Read the solo log, then re-list it as red with its failing check or fix it; until then it blocks`,
+      note: `listed as a flake (owner ${row.owner}: ${row.cause}) but ${soloResults.length > 0 ? "it failed every solo run" : "it had no verdict and is too long to run again"}. Read the log, then re-list it as red with its failing check or fix it; until then it blocks`,
     };
   }
   if (row)
@@ -286,7 +287,7 @@ function callFailure(test, soloResults, ledgerRows) {
     call: "new-red",
     alone,
     row: null,
-    note: "no ledger row and it fails alone: a new red, which blocks (ruling ai)",
+    note: `no ledger row and ${soloResults.length > 0 ? "it fails alone" : "no verdict, too long to run again"}: a new red, which blocks (ruling ai)`,
   };
 }
 
@@ -326,13 +327,15 @@ export function whatFailed(runs, platform = process.platform) {
 }
 
 // quirk: a test stopped at a limit of an hour would hold the machine another hour, past the end of its job.
-export const REPEAT_LIMIT_MS = 900_000;
+const REPEAT_LIMIT_MS = 900_000;
+export const outlastsRepeat = (source) =>
+  !isBot(source) && askedTimeoutMs(source) > REPEAT_LIMIT_MS;
 
-export function soloTests(failed, ledgerRows, firstRun, limitMsOf = () => 0) {
+export function soloTests(failed, ledgerRows, firstRun, isTooLong) {
   const red = new Set(ledgerRows.filter((row) => row.kind === "red").map((row) => row.test));
   return failed.filter((test) => {
     const first = firstRun(test);
-    if (first?.timedOut && limitMsOf(test) > REPEAT_LIMIT_MS) return false;
+    if (first?.timedOut && isTooLong(test)) return false;
     return !(red.has(test) && first && !first.timedOut && first.failLines > 0);
   });
 }
@@ -1013,8 +1016,9 @@ async function run(options) {
     ...missing,
   ];
 
-  const limitMsOf = (test) =>
-    testTimeoutMs(readFileSync(path.join(sketchDir, "tests", test + ".gd"), "utf8"), scale);
+  const sourceOf = (test) => readFileSync(path.join(sketchDir, "tests", test + ".gd"), "utf8");
+  const limitMsOf = (test) => testTimeoutMs(sourceOf(test), scale);
+  const isTooLong = (test) => outlastsRepeat(sourceOf(test));
   const solo = new Map(failed.map((test) => [test, []]));
   const soloEvidence = new Map(failed.map((test) => [test, { threads: state.threads, runs: [] }]));
   const soloRun = async (test, attempt) => {
@@ -1046,7 +1050,7 @@ async function run(options) {
         }
       : null;
   };
-  for (const test of soloTests(failed, ledger.rows, firstRun, limitMsOf)) {
+  for (const test of soloTests(failed, ledger.rows, firstRun, isTooLong)) {
     for (let attempt = 1; attempt <= options.solo; attempt++) {
       await soloRun(test, attempt);
       if (solo.get(test).at(-1)) continue;
