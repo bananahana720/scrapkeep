@@ -56,12 +56,13 @@ const PARTS := {
 	],
 	# The tub with its kegs, the gate at its nose is thin.
 	"powder_car": [[Vector3(0, 1.0, 0.0), Vector3(1.8, 1.2, 2.8)], [Vector3(0, 1.45, -1.68), Vector3(0.7, 1.0, 0.6)]],
-	# The hull on its wheels, the pan at the nose, and the tail while it is down.
+	# The hull on its wheels, the claws spread at the nose, and the tail while it is down. Its end is over the ball.
 	"tail_loader": [
 		[Vector3(0, 0.74, -0.1), Vector3(2.1, 0.84, 2.5)],
-		[Vector3(0, 0.62, -1.8), Vector3(2.2, 0.6, 1.1)],
-		[Vector3(0, 1.36, 1.95), Vector3(1.0, 0.5, 1.5), "rest"],
-		[Vector3(0, 1.78, 3.2), Vector3(1.1, 0.6, 1.2), "rest"],
+		[Vector3(0, 0.75, -1.7), Vector3(2.9, 0.6, 0.8)],
+		[Vector3(0, 0.45, -2.33), Vector3(2.6, 0.7, 0.5)],
+		[Vector3(0, 1.5, 1.85), Vector3(0.95, 0.6, 1.3), "rest"],
+		[Vector3(0, 1.75, 2.7), Vector3(1.05, 0.4, 0.5), "rest"],
 		[Vector3(0, 1.3, 2.35), Vector3(1.05, 0.5, 2.4), "strike spent"],
 	],
 	# Two lamps that hang low at rest, and the three feet of its stand, which turns for a blow. After it the stand hangs
