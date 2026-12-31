@@ -38,6 +38,7 @@ import { lintSignalRed } from "./signal-red.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
 import { lintLayeredTextures } from "./layered-textures.mjs";
+import { lintGrain, lintLensOrder } from "./near-lens-paint.mjs";
 import { OLD_MAP_RULE, oldMapStarts, rawWordFilters } from "./old-maps.mjs";
 import { namedParkBranches } from "./park-names.mjs";
 import { parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
@@ -3845,6 +3846,8 @@ function lintForms(directory, relative, { skipModelCheck, trackedFiles = null })
       resources: resources.map(inside),
       scripts: srcScriptRels.map((file) => ({ rel: file, text: read(file) })),
     }),
+    ...lintGrain({ files: godotFiles, read, resources: resources.map(inside) }),
+    ...lintLensOrder({ files: godotFiles, read }),
     ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
     ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),
   ])
