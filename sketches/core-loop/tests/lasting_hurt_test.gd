@@ -97,7 +97,7 @@ func _harm(seconds: float, rate: int, frames: int, sources := [FIELD]) -> Array:
 		if tick > 0 and tick % per_frame == 0:
 			_audio.clock += 1.0 / frames
 		for source in sources:
-			_run.damage(HP_PER_S / rate, source)
+			_run.damage(HP_PER_S / rate / ChallengeDials.blow_size(), source)
 		for cue in _heard():
 			starts.append([_audio.clock, cue])
 	return starts
@@ -126,7 +126,7 @@ func _lasts(armour: bool, rate: int, frames: int) -> void:
 
 func _single() -> void:
 	_fresh()
-	_run.damage(5.0, "chaser")
+	_run.damage(5.0 / ChallengeDials.blow_size(), "chaser")
 	var heard := _heard()
 	_t.eq("a single hit: its sounds", _names(heard), _names(ONE_HIT))
 	for i in mini(heard.size(), ONE_HIT.size()):
@@ -137,10 +137,10 @@ func _single() -> void:
 func _apart() -> void:
 	for amount: float in [5.0, 0.5]:
 		_fresh()
-		_run.damage(amount, "chaser")
+		_run.damage(amount / ChallengeDials.blow_size(), "chaser")
 		var one := _names(_heard())
 		_audio.clock += 0.5
-		_run.damage(amount, "chaser")
+		_run.damage(amount / ChallengeDials.blow_size(), "chaser")
 		_t.eq("%.1f HP twice, half a second apart: two hits" % amount, [one, _names(_heard())], [_names(ONE_HIT), _names(ONE_HIT)])
 
 
@@ -148,14 +148,14 @@ func _hit_inside() -> void:
 	_fresh()
 	_harm(1.0, 90, 90)
 	_audio.clear_sound_gap()
-	_run.damage(5.0, "chaser")
+	_run.damage(5.0 / ChallengeDials.blow_size(), "chaser")
 	_t.eq("a hit in the middle of it is heard as a hit", _names(_heard()), _names(ONE_HIT))
 	_audio.clear_sound_gap()
-	_run.damage(5.0, FIELD)
+	_run.damage(5.0 / ChallengeDials.blow_size(), FIELD)
 	_t.eq("so is a real blow by the same source", _names(_heard()), _names(ONE_HIT))
 	_audio.clear_sound_gap()
 	_run.hp = 0.01
-	_run.damage(HP_PER_S / 90.0, FIELD)
+	_run.damage(HP_PER_S / 90.0 / ChallengeDials.blow_size(), FIELD)
 	_t.eq("and the tick that takes the last health", _names(_heard()), ["hurt"])
 
 
@@ -176,7 +176,7 @@ func _in_steps() -> void:
 			_audio.clock += 1.0 / rate
 			var harm: float = heat.step(1.0 / rate, true, _run.hp)["damage"]
 			if harm > 0.0:
-				_run.damage(harm, CinderHeat.SOURCE)
+				_run.damage(harm / ChallengeDials.blow_size(), CinderHeat.SOURCE)
 				steps.append(_heard())
 		_t.check("%d ticks a second: the hot floor starts as a hit" % rate, steps.size() == 4 and _names(steps[0]) == _names(ONE_HIT), str(steps))
 		_t.check("%d ticks a second: every step after it is the same clear knock" % rate,
@@ -203,5 +203,5 @@ func _new_run() -> void:
 	_events.run_started.emit("sable")
 	_audio.clear_sound_gap()
 	_heard()
-	_run.damage(HP_PER_S / 90.0, FIELD)
+	_run.damage(HP_PER_S / 90.0 / ChallengeDials.blow_size(), FIELD)
 	_t.eq("a new run knows nothing of the last one's harm", _names(_heard()), _names(ONE_HIT))

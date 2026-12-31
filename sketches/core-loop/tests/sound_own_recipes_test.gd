@@ -33,9 +33,10 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const PLANT_ID := "plant_recipe_removed"
 # Includes the Camp jukebox (lounge_flip), lap finish (lap_done_beeps) and the
 # engine of a hit booked on a slow ball (stop_rev), the timber of a falling trestle (destructible_timber),
-# the Mind's hand, guard and cabinet, and a lift that takes the ball's weight (lift_weighed),
-# and the rope of a hook that hangs loose (hook_slack).
-const CUES_PINNED := 264
+# the Mind's hand, guard and cabinet, a lift that takes the ball's weight (lift_weighed), the relief valve,
+# the rope of a hook that hangs loose (hook_slack), the part that saves a run (spare_frame),
+# six warnings of special machines (warn_disc, warn_hammer, warn_hook, warn_slab, warn_tube, warn_vent), and the gate of the world (foley_w1_gate).
+const CUES_PINNED := 272
 const CLASS_SYMBOLS := ["class_motif", "class_break", "motif_release", "mind_quote", "motif_accumulate", "motif_line", "motif_stinger"]
 # Real recipes the plant checks bake something longer than the fallback blip.
 const REAL_IDS := ["slam_boom", "found_chime", "threat_whistle", "sling_kick", "lap_start_tick"]
@@ -120,6 +121,8 @@ static func _contexts(wanted: String) -> Array:
 		var tool := Gear.for_world(1)
 		return ["find", "fit", "armed", "active"].map(func(phase): return {"tool": tool, "phase": phase})
 	var motifs: Array = ClassDef.all().map(func(d): return String(d.motif))
+	if wanted in ["world_gate", "world_contraption"]:
+		return [{"world": "1"}]
 	if wanted in CLASS_SYMBOLS:
 		return motifs.map(func(m): return {"motif": m})
 	if wanted == "faction_arrival":

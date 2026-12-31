@@ -94,6 +94,7 @@ static func reset_for_tests() -> void:
 	_override_shaders.clear()
 	_stand_in = null
 	_loose_materials.clear()
+	_square_shaders.clear()
 	_warm_textures.clear()
 	_shared_shader_binds = 0
 const SHAPE_TASKS := 2
@@ -272,9 +273,12 @@ static func _square_material(id: String) -> ShaderMaterial:
 	if not loose.shader.code.contains(LOOSE_CUT):
 		return null
 	var mat: ShaderMaterial = loose.duplicate()
-	mat.shader = Shader.new()
-	var code := loose.shader.code.replace(LOOSE_CUT, LOOSE_CUT + GROUND_CUTS)
-	mat.shader.code = code.insert(code.find("void vertex()"), GROUND_CUTS_NEED)
+	if not _square_shaders.has(loose.shader):
+		var shader := Shader.new()
+		var code := loose.shader.code.replace(LOOSE_CUT, LOOSE_CUT + GROUND_CUTS)
+		shader.code = code.insert(code.find("void vertex()"), GROUND_CUTS_NEED)
+		_square_shaders[loose.shader] = shader
+	mat.shader = _square_shaders[loose.shader]
 	mat.set_shader_parameter("cliff_mask", CliffSkin.mask(id) if CliffSkin.has_bake(id) else null)
 	mat.set_shader_parameter("lining_cover", CliffSkin.linings(id))
 	return mat
@@ -540,6 +544,8 @@ static var _generated_shader_code := ""
 static var _override_shaders: Dictionary = {}
 static var _stand_in: Shader
 static var _loose_materials: Dictionary = {}
+# By the shader of the loose ground that each is made from.
+static var _square_shaders: Dictionary[Shader, Shader] = {}
 static var _warm_textures: Dictionary = {}
 static var _shared_shader_binds := 0
 
@@ -547,6 +553,7 @@ static var _shared_shader_binds := 0
 static func prewarm_stats() -> Dictionary:
 	return {
 		"override_shaders": _override_shaders.size(),
+		"square_shaders": _square_shaders.size(),
 		"warm_textures": _warm_textures.size(),
 		"has_generated_code": not _generated_shader_code.is_empty(),
 		"shared_shader_binds": _shared_shader_binds,
@@ -572,6 +579,12 @@ static func dress_rock(root: Node) -> void:
 
 static func dress_secret(root: Node) -> void:
 	MaterialSlots.row("ground").park_surface.dress_secret(root)
+
+
+# Everything a park's ground is painted with, before that park is begun.
+static func dress_ahead(render: Node3D, id: String) -> void:
+	dress_floor(render, id)
+	var _look := _square_material(id)
 
 
 static func dress_floor(render: Node3D, id: String) -> void:

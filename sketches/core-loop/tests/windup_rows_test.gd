@@ -4,6 +4,8 @@ extends SceneTree
 # Rule: every roster kind has a valid wind-up row whose lead is its own attack's
 # phase length. Presentation reads that row from the real phase publication/state.
 const Game := preload("res://src/game.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
+const Audio := preload("res://src/presentation/audio.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -66,6 +68,9 @@ func _walk() -> void:
 				continue
 			var expected := _expected(enemy, attack)
 			_report("lead " + attack, is_equal_approx(cue.lead_seconds, expected), "row %.3f s, enemy %.3f s" % [cue.lead_seconds, expected])
+			if cue["ends_with_windup"] and cue["sound"] != EventKinds.NONE:
+				var lasts := SfxBank.stream(String(cue["sound"])).get_length()
+				_report("ends at the blow " + attack, absf(expected - lasts) <= WindupRows.LATE_S, "%s lasts %.2f s, the wind-up %.2f s" % [cue["sound"], lasts, expected])
 			_report("cue " + attack, cue.color_role in EventKinds.COLOR_ROLES and cue.shape in EventKinds.SHAPES
 				and (cue.sound == EventKinds.NONE or SfxBank.has_recipe(cue.sound)), "resolved cue has a valid role, shape and bank id")
 			if attack == EventKinds.NONE:
@@ -101,6 +106,20 @@ func _reserved(kind: String, spec: Dictionary) -> void:
 		var row := EventKinds.attack_row(attack)
 		_report("reserved " + attack, holders == [kind] and row.get("owner_kind", "") == "roster" and row.get("owner", "") == kind
 			and spec.shape == EventKinds.attack_glyph(attack), "%s reserves it; held by %s, owner %s" % [kind, holders, row.get("owner", "")])
+
+
+# Two machines that warn alike are one machine to the ear. The two fishers of the crane's crew share the winch they hang on.
+func _own_voices() -> void:
+	var named := {}
+	for kind: String in WindupRows.ROWS:
+		var row: Dictionary = WindupRows.ROWS[kind]
+		if row["sound"] != EventKinds.NONE and row["sound"] != "warn_winch":
+			_report("own voice " + kind, not named.has(row["sound"]), "%s, also of %s" % [row["sound"], named.get(row["sound"], "nobody")])
+			named[row["sound"]] = kind
+	for kind: String in ["pit_jaw", "mag_trapper", "dispatcher", "gap_net", "plated_brute", "ballast_heavy", "winch_drone", "mind_hand", "reactor_relic", "miniboss", "swarm_remnant"]:
+		_report("has a voice " + kind, WindupRows.ROWS[kind]["sound"] in named, "")
+	var cue := {"ends_with_windup": true}
+	_report("a sound shorter than its wind-up waits", is_equal_approx(WindupRows.waits_s(cue, 1.85, 1.2), 0.65) and WindupRows.waits_s(cue, 1.0, 1.4) == 0.0, "")
 
 
 func _glyphs() -> int:
@@ -140,6 +159,24 @@ func _signal_path() -> void:
 		heard = heard or cue[1] == WindupRows.ROWS["lobber"]["sound"]
 	_report("row drives sound", heard, "Lobber's early warning reaches the existing audio cue path")
 	lobber.free()
+
+
+# The one that sees or hears the ball calls out. One that is told or hit does not.
+func _notice_call() -> void:
+	@warning_ignore("unsafe_method_access")
+	var enemy: Enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(-70.0, -70.0, 2.0))
+	enemy.set_physics_process(false)
+	var audio: Audio = _game.presentation.audio
+	var called: Array[String] = []
+	for cause: String in ["seen", "told", "heard", "hit"]:
+		audio.clear_sound_gap()
+		var before := audio.cue_log_total
+		enemy.noticed.emit(cause)
+		for cue: Array in audio.cues_since(before):
+			if cue[1] == "pack_notice":
+				called.append(cause)
+	_report("who notices calls out", called == ["seen", "heard"], "pack_notice after %s" % [called])
+	enemy.free()
 
 
 func _state_path() -> void:
@@ -204,7 +241,9 @@ func _run() -> void:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	_walk()
+	_own_voices()
 	_signal_path()
+	_notice_call()
 	_state_path()
 	_game.free()
 	print("windup_rows_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))

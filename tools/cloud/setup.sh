@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs the pinned Scrapkeep cloud toolchain: Godot 4.7.2, its Linux export templates and
-# Blender 5.2.2 LTS (the PyPI bpy wheel). Idempotent: a second run only checks hashes.
+# Blender 5.2.2 LTS (the PyPI bpy wheel), and the game-development skills. Idempotent: a second run only checks hashes.
 # Two callers: paste this file into the cloud environment's Setup script field so the
 # environment cache keeps the toolchain, and .claude/hooks/session-start.sh, which runs it
 # every session as a backstop. Godot URLs and hashes match the pinned Godot 4.7.2 release.
@@ -44,4 +44,24 @@ fi
 
 if ! python3 -I -c 'import bpy, sys; sys.exit(bpy.app.version_string != "5.2.2 LTS")' 2>/dev/null; then
   python3 -m pip install --quiet --disable-pip-version-check --root-user-action=ignore bpy==5.2.2
+fi
+
+# Five plugins with game-development skills (Apache-2.0), pinned to one commit. Which one fits which work:
+# .claude/skills/pick-game-skill/SKILL.md. They are advice, so a failure here warns and never stops the setup.
+# The stamp is written after the last install, so a half-finished one is tried again at the next start.
+skills="$toolchain/gamedev-skills"
+pin=1963ef1e45628f2e7ade9acf23ef5f2cb09c0c74
+install_skills() {
+  rm -rf "$skills" "$skills.done" &&
+    git init --quiet "$skills" &&
+    git -C "$skills" fetch --quiet --depth 1 https://github.com/gamedev-skills/awesome-gamedev-agent-skills "$pin" &&
+    git -C "$skills" checkout --quiet FETCH_HEAD &&
+    claude plugin marketplace add "$skills" || return 1
+  for plugin in router godot disciplines genres workflows; do
+    claude plugin install "$plugin@awesome-gamedev-agent-skills" || return 1
+  done
+  echo "$pin" > "$skills.done"
+}
+if command -v claude >/dev/null && [ "$(cat "$skills.done" 2>/dev/null)" != "$pin" ]; then
+  install_skills || echo "scrapkeep setup: game-development skills not installed; the next start tries again" >&2
 fi

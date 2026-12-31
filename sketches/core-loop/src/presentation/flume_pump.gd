@@ -345,7 +345,7 @@ func _tower() -> void:
 	_way.scale = Vector3.ONE / SIZE
 	_way.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rig.add_child(_way)
-	_steam = Anchor.make("dig_vent")
+	_steam = Anchor.make("pump_steam")
 	_rig.add_child(_steam)
 
 

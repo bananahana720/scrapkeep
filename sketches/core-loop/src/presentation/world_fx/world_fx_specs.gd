@@ -350,6 +350,7 @@ const SETS := {
 	"dig_drill": ["dig_drill_grit", "dig_drill_sparks"],
 	"dig_ledge": ["dig_rockfall", "dig_rockfall_dust"],
 	"dig_vent": ["dig_vent_steam"],
+	"pump_steam": ["dig_vent_steam"],	# silent: the pump has its own sounds
 	"dig_lamp": ["dig_lamp_moths"],
 	"hd_cable": ["hd_cable_flutter"],
 	"landmark_dam": ["lm_dam_curtain", "lm_dam_foot_mist"],
@@ -357,6 +358,12 @@ const SETS := {
 	"landmark_headframe": ["lm_headframe_beam_dust", "lm_headframe_sheave_sparks"],
 	"landmark_sinkhole": ["lm_sinkhole_grit"],
 	"landmark_sky_island": ["lm_island_shed", "lm_island_dust_trail", "lm_island_tether_sparks"],
+	"landmark_spire": [],	# it sings and has nothing to draw
+	"heat_fire": [],	# heat_view.gd draws the fires and the pools, and the air a kiln draws
+	"heat_pool": [],
+	"rising_air": [],	# also the dust devil of park_pit, which draws itself (dust_devil.gd)
+	"isle_falls": [],	# drawn by isle_falls.gd
+	"hung_cloth": [],	# drawn by the cloth itself (smash_show.gd)
 	"relay": ["relay_charge_motes", "relay_charge_column"],
 	"secret": ["secret_glint"],
 	"camp": ["camp_fire_embers"],
@@ -438,6 +445,18 @@ const SOUNDS := {
 		"unit_m": 10.0, "reach_m": 90.0},
 	"landmark_penstock_tower": {"file": "penstock_vent", "play": "pulse", "pulse_of": "lm_penstock_vent", "db": -2.0,
 		"unit_m": 30.0, "reach_m": 260.0},
+	# The great places of worlds 2 and 3 (tools/sound/places.py), a little under the dam.
+	"landmark_headframe": {"file": "place_headframe", "play": "loop", "db": -0.5, "unit_m": 34.0, "reach_m": 260.0},
+	"landmark_sinkhole": {"file": "place_sinkhole", "play": "loop", "db": -0.5, "unit_m": 34.0, "reach_m": 260.0},
+	"dig_vent": {"file": "place_vent", "play": "loop", "db": 0.0, "quiet_db": -14.0, "unit_m": 12.0, "reach_m": 110.0},
+	"landmark_sky_island": {"file": "place_sky_island", "play": "loop", "db": -0.5, "unit_m": 34.0, "reach_m": 260.0},
+	"landmark_spire": {"file": "place_spire", "play": "loop", "db": -1.0, "unit_m": 40.0, "reach_m": 320.0},
+	"hd_cable": {"file": "place_cable", "play": "loop", "db": -1.0, "unit_m": 14.0, "reach_m": 60.0},
+	"heat_fire": {"file": "place_fire", "play": "loop", "db": 0.0, "unit_m": 13.0, "reach_m": 90.0},
+	"heat_pool": {"file": "place_pool", "play": "loop", "db": -1.0, "unit_m": 11.0, "reach_m": 75.0},
+	"rising_air": {"file": "place_rising_air", "play": "loop", "db": 0.0, "quiet_db": -14.0, "unit_m": 18.0, "reach_m": 130.0},
+	"isle_falls": {"file": "place_isle_falls", "play": "loop", "db": 0.0, "unit_m": 55.0, "reach_m": 330.0},
+	"hung_cloth": {"file": "place_sails", "play": "loop", "db": 0.0, "unit_m": 12.0, "reach_m": 90.0},
 	"camp": {"file": "camp_fire", "play": "loop", "db": 4.5, "unit_m": 7.0, "reach_m": 60.0},
 	"camp_generator": {"file": "camp_generator", "play": "loop", "db": -0.5, "unit_m": 6.0, "reach_m": 55.0},
 	"camp_stove": {"file": "camp_stove", "play": "once", "db": -4.0, "unit_m": 7.0, "reach_m": 45.0},

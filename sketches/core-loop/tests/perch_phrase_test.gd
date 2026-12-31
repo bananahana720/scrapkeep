@@ -1,6 +1,7 @@
 # smoke: fixed-fps=90
 extends SceneTree
 # PLANT --plant-calls-in-flight -> [no call begins while the hand flies]
+# PLANT --plant-behind-post -> [the post with the bolt never hides the jar]
 # PLANT --plant-forgets -> [the hand that gets up under a call still calls its jar]
 
 # What the hand calls down on the summit, on a flat floor with a ball that rolls straight: the same phrase for the same
@@ -45,6 +46,8 @@ class LessHand extends "res://src/combat/warden.gd":
 class CalledPhrase extends "res://src/world/events/perch_phrase.gd":
 	func call_now(what: int) -> void:
 		_loose(what)
+	func carry(home: Vector3, spire: Vector3, post := Vector3.INF) -> void:
+		super(home, spire, Vector3.INF if T.plant_active("--plant-behind-post") else post)
 	func shut(at: Vector3) -> void:
 		super(at)
 		if T.plant_active("--plant-forgets"):
@@ -148,6 +151,7 @@ func _run() -> void:
 		_ways_out(left)
 		_jar(left)
 		_gets_up_under_a_call(left)
+	_jar_past_the_post()
 	_fetching_four()
 	_kept_clear()
 	_coming_blow()
@@ -316,6 +320,30 @@ func _ways_out(left: int) -> void:
 		var _c := t.eq("%d left, %d Hz: every call leaves its way out" % [left, hz], shut, [])
 		var _d := t.check("%d left, %d Hz: a ball that does nothing is hit by every point and sweep" % [left, hz],
 			idle.is_empty() and hit > 0 and hurt == hit, "%s, %d hits, %d felt" % [idle, hit, hurt])
+
+
+# The bolt is taken in passing: the ball runs at the post, a little beside it or straight, and the lens behind it follows.
+func _jar_past_the_post() -> void:
+	for heading: float in [0.0, 0.5, -0.5, 1.6]:
+		for aside: float in [0.0, 3.0]:
+			var yard := Yard.new(spec, 4)
+			var _taken := yard.carry.take()
+			var run := Vector3.FORWARD.rotated(Vector3.UP, heading)
+			yard.roller.travel = run * 20.0
+			var post := yard.roller.at + run * 9.0 + run.cross(Vector3.UP) * aside
+			yard.phrase.carry(FAR_HOME, FAR_SPIRE, post)
+			var hung := yard.until_hung(0.0)
+			var nearest := INF
+			if not hung.is_empty():
+				var jar: Vector3 = hung["at"]
+				for i: int in 12:
+					var lens := yard.roller.at + run * (20.0 * i * 0.15 - 10.0)
+					if lens.slide(Vector3.UP).distance_to(post.slide(Vector3.UP)) < 4.0:
+						continue
+					var past := Geometry3D.get_closest_point_to_segment(post, Vector3(lens.x, post.y, lens.z), Vector3(jar.x, post.y, jar.z))
+					nearest = minf(nearest, past.distance_to(post))
+			var _a := t.check("the post with the bolt never hides the jar", nearest > 1.8 and nearest < INF, "heading %.1f, %.0f m aside: %.1f m" % [heading, aside, nearest])
+			yard.close()
 
 
 func _jar(left: int) -> void:

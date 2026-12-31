@@ -9,6 +9,7 @@ extends SceneTree
 #   - they sink on their open sail, they do not drop;
 #   - for the first UNTOUCHED_S neither lift nor look nor loudness changes, and the look goes before the lift;
 #   - a ride that just goes up is as high as in air that never tires;
+#   - what is heard and drawn at a column's foot falls with its air, and stands there once;
 #   - leaving the air sets nothing back, touching ground does, and every column has its own clock.
 # `TIRING` lines give each ride. Plants: --plant-tireless (the air never tires), --plant-forgetful (leaving it for
 # a moment makes it fresh).
@@ -21,6 +22,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Player := preload("res://src/movement/player_ball.gd")
 const RisingAir := preload("res://src/world/rising_air.gd")
+const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole"]
@@ -74,6 +76,8 @@ func _run() -> void:
 		var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % park))
 		rows.append_array((doc["contraption_rows"] as Array).filter(func(r: Dictionary) -> bool: return r["kind"] == "thermal"))
 	t.eq("the first four parks have three columns", rows.size(), 3)
+	_voice("park_pit", "dust_devil_floor")
+	_voice("park_sinkhole", "cave_breath")
 	var usual := Engine.physics_ticks_per_second
 	for rate: int in RATES:
 		Engine.physics_ticks_per_second = rate
@@ -86,6 +90,27 @@ func _run() -> void:
 		t.near(tiring[i].id + ": a ride that just goes up is as high as ever", tiring[i].top, endless[i].top, 1.0)
 	Engine.physics_ticks_per_second = usual
 	quit(t.verdict())
+
+
+# The effect of a park's own column, before and after its air is spent.
+func _voice(park: String, id: String) -> void:
+	var map := OneVent.new()
+	map.title = park
+	map.contraptions = rows.filter(func(row: Dictionary) -> bool: return row["id"] == id).map(
+		func(row: Dictionary) -> Dictionary: return row.merged({"at": Vector2.ZERO}, true))
+	var rig := Contraptions.new()
+	world.add_child(rig)
+	rig.setup(map, func(x: float, z: float, _y: float) -> Vector3: return Vector3(x, 0.0, z), 14.0, 26.0)
+	var effects := rig.get_children().filter(func(child: Node) -> bool: return child is Anchor)
+	if t.eq(id + " has one effect at its foot", effects.size(), 1):
+		var effect: Anchor = effects[0]
+		var fresh := effect.level
+		var air: RisingAir = rig.thermals[0]["air"]
+		air.carry(RisingAir.CARRIES_S + RisingAir.FADE_S)
+		var _facts := rig.step(0.1, Vector3(0.0, 500.0, 0.0), Vector3.ZERO, null, false)
+		var _falls := t.eq(id + ": its effect falls with its air", [fresh, effect.level], [1.0, air.shown])
+		var _spent := t.check(id + ": and the air is spent", air.shown < 0.5, "%.2f" % air.shown)
+	rig.free()
 
 
 func _judge(ride: Ride, at: String) -> void:
