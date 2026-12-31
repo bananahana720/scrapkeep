@@ -1214,23 +1214,25 @@ func hit() -> void:
 # `at` and `way` are in the world, `radius` is that of the machine.
 func dent(at: Vector3, way: Vector3, radius: float) -> void:
 	var into := skeleton.global_transform.affine_inverse()
-	var struck := _metal_at(into * at)
+	var wide: float = radius / skeleton.global_basis.get_scale().x * DENT.wide * (DENT.again if not _dent.is_empty() else 1.0)
+	var struck := _metal_at(into * at, wide)
 	if struck.is_empty() or way.is_zero_approx():
 		return
 	var bone: int = struck.bone
 	var spot: Vector3 = struck.at
 	var frame := skeleton.global_transform * skeleton.get_bone_global_pose(bone)
 	_dent = {"bone": bone, "part": _drawn_as(bone), "folds": fposmod(spot.dot(Vector3(7.0, 5.0, 3.0)), TAU), "at": spot, "way": (frame.basis.inverse() * way).normalized(),
-		"wide": radius / skeleton.global_basis.get_scale().x * DENT.wide * (DENT.again if not _dent.is_empty() else 1.0)}
+		"wide": minf(wide, struck.room)}
 	var turn := Vector3.UP.cross(into.basis * way)
 	if _head_bone >= 0 and not turn.is_zero_approx():
 		_askew = Quaternion(turn.normalized(), DENT.turn)
 	_write()
 
 
-# The metal nearest to a place on the machine: {bone, at} on that bone. A corner or an edge gives way first.
-# Only the big sheets take a dent. A wheel, a tool, a lamp or a rod behind them keeps its shape.
-func _metal_at(spot: Vector3) -> Dictionary:
+# The metal nearest to a place on the machine: {bone, at, room} on that bone. A corner or an edge gives way first.
+# Only the big sheets take a dent. A wheel, a tool, a lamp or a rod behind them keeps its shape, so the metal that
+# carries one holds: `room` is how wide a dent can be there. Where none has the room asked for, the roomiest gives way.
+func _metal_at(spot: Vector3, wide: float) -> Dictionary:
 	var sheets := []
 	var biggest := 0.0
 	for part: Array in _row.outline:
@@ -1245,16 +1247,36 @@ func _metal_at(spot: Vector3) -> Dictionary:
 		biggest = maxf(biggest, box.get_volume())
 	var best := {}
 	var least := INF
+	var roomiest := 0.0
 	for sheet: Array in sheets:
 		if float(sheet[2]) < biggest * DENT.sheet:
 			continue
 		var bone: int = sheet[0]
 		var local := skeleton.get_bone_global_pose(bone).affine_inverse() * spot
+		var mounts := _mounts_on(bone)
 		for point: Vector3 in sheet[1]:
-			if point.distance_squared_to(local) < least:
-				least = point.distance_squared_to(local)
-				best = {"bone": bone, "at": point}
+			var room := INF
+			for mount in mounts:
+				room = minf(room, point.distance_to(mount))
+			var held := minf(room, wide)
+			var off := point.distance_squared_to(local)
+			if held > roomiest or (held == roomiest and off < least):
+				roomiest = held
+				least = off
+				best = {"bone": bone, "at": point, "room": room}
 	return best
+
+
+# Where other parts are fixed to this one, in its own measure. What it only carries to throw is not fixed.
+func _mounts_on(bone: int) -> PackedVector3Array:
+	var into := skeleton.get_bone_global_pose(bone).affine_inverse()
+	var mounts := PackedVector3Array()
+	for part_name: String in _row.pieces:
+		var other := skeleton.find_bone(_row.pieces[part_name].bone)
+		if other != bone and part_name != LOAD and _hangs_on(skeleton.get_bone_name(other), skeleton.get_bone_name(bone)):
+			@warning_ignore("return_value_discarded")
+			mounts.append(into * skeleton.get_bone_global_pose(other).origin)
+	return mounts
 
 
 # A part that comes off by itself, and neither turns nor works nor is thrown.

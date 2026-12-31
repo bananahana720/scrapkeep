@@ -1,7 +1,7 @@
 # smoke: fixed-fps=60
 extends SceneTree
 
-# A hard blow of the ball leaves a dent in a big sheet, never in a wheel or a tool. It stays, it goes with the piece, and
+# A hard blow of the ball leaves a dent in a big sheet, never in a wheel or a tool, nor where a wheel is fixed. It stays, it goes with the piece, and
 # the next life starts whole. A shot leaves none.
 
 const Game := preload("res://src/game.gd")
@@ -47,6 +47,23 @@ func _dent_on(view: MeshInstance3D) -> Vector4:
 	return dent if dent is Vector4 else Vector4.ZERO
 
 
+# Struck once from each of eight sides: how near a wheel comes to the middle of a dent, in widths of the dent.
+func _wheel_nearest_a_dent(machine: MachineBody, enemy: Enemy) -> float:
+	var nearest := INF
+	for i in 8:
+		var side := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0)
+		machine.settle()
+		machine.dent(enemy.global_position + side * enemy.radius, -side, enemy.radius)
+		var spot := _dent_on(machine.skin)
+		var middle := machine.skin.global_transform * Vector3(spot.x, spot.y, spot.z)
+		var wide := spot.w * machine.skin.global_basis.get_scale().x
+		for part: Dictionary in machine.parts():
+			if part.rolls:
+				nearest = minf(nearest, (part.at as Transform3D).origin.distance_to(middle) / wide)
+	machine.settle()
+	return nearest
+
+
 # How wide the dent is, in the machine's own measure.
 func _keeps_its_dent(kind: String, size: float) -> float:
 	var ball: Vector3 = game.player.ball_position()
@@ -83,12 +100,14 @@ func _keeps_its_dent(kind: String, size: float) -> float:
 				firm = firm or part.tool or part.rolls
 		loose.free()
 	machine.settle()
+	var nearest := _wheel_nearest_a_dent(machine, enemy)
 	kind += " x%.1f" % size
 	@warning_ignore_start("return_value_discarded")
 	t.check("%s takes no dent from a shot" % kind, shot.w == 0.0)
 	t.check("%s shows a dent near the blow" % kind, spot.w > 0.0 and off < enemy.radius * 2.0, "%.2f m off, %.2f m wide" % [off, spot.w])
 	t.check("%s keeps it" % kind, is_equal_approx(later.w, spot.w))
 	t.check("%s: one piece comes off with the dent, no wheel and no tool" % kind, bent.size() == 1 and not firm, str(bent))
+	t.check("%s: no side gives way under a wheel" % kind, nearest > 0.75, "a wheel %.2f dent widths away" % nearest)
 	t.check("%s starts its next life whole" % kind, _dent_on(machine.skin).w == 0.0)
 	@warning_ignore_restore("return_value_discarded")
 	enemy.free()
