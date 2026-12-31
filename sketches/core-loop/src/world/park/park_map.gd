@@ -71,8 +71,17 @@ func bounds() -> Rect2:
 func landing_places() -> LandingPlaces:
 	if _landing_places == null:
 		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % park["map"]) if air().has("net_y") else null
-		_landing_places = LandingPlaces.new(graph, sky_below(), Vector2(landmark.x, landmark.z), gate_slots[gate_slots.size() >> 1]["at"] if not gate_slots.is_empty() else Vector2(landmark.x, landmark.z))
+		_landing_places = LandingPlaces.new(graph, sky_below(), Vector2(landmark.x, landmark.z), gate_slots[gate_slots.size() >> 1]["at"] if not gate_slots.is_empty() else Vector2(landmark.x, landmark.z), _hanging_roads())
 	return _landing_places
+
+
+# Roads laid through the open sky, straight from rim to rim: they do not blend into any ground.
+func _hanging_roads() -> Array:
+	var out := []
+	for row: Dictionary in park["park_rows"]:
+		if row["stamp"] == "lay" and row["lay"].get("blend_m", 1.0) == 0.0:
+			out.append({"path": row["lay"]["path"], "half_m": float(row["size"][2]) * 0.5})
+	return out
 
 
 func breathers() -> Array:

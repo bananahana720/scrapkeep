@@ -97,6 +97,8 @@ const TRIES_A_TICK := 4
 const APART_M := 40.0
 # How the net rolls a ball out from under a wall.
 const ROLLS := 3
+# After a deep fall there is time for one, or the ball comes back to the ground too late.
+const ROLLS_LATE := 1
 # With nothing in reach after those it goes on as often as this: a roll can end under the next wall, and to throw the ball
 # straight up and catch it again takes longer than ten rolls.
 const ROLLS_MOST := 5
@@ -554,9 +556,9 @@ func _look(ball: Vector3, velocity: Vector3) -> bool:
 				_too_close = _leapt_at if _leapt_at.is_finite() else _too_close
 				_ranked.clear()
 				return false
-		# Only decks it has already passed are left: first roll out from under this one, as often as there is a roll. With no
+		# Only decks it has already passed are left: first roll out from under this one, as often as there is a roll and time. With no
 		# other deck near there is nothing to roll out for.
-		if k == _onward_left and _onward_near and _onward_left < _spared_left and _rolls < ROLLS:
+		if k == _onward_left and _onward_near and _onward_left < _spared_left and _rolls < (ROLLS if _aloft <= ROOM_UNTIL_S else ROLLS_LATE):
 			_ranked.clear()
 			return false
 		# Only the landmark's deck is left. A slow way to another one goes before it, and so does one roll if another is

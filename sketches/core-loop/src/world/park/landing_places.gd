@@ -22,19 +22,22 @@ var gate := Vector2.INF
 # The landmark's own deck, and the last one the park's road crosses before it.
 var landmark_deck := -1
 var deck_before := -1
+# The nodes on roads that hang between two decks. Such a road belongs to neither, or the two would count as one.
+var _hung := {}
 
 
-func _init(graph, above: float, landmark: Vector2, way_out: Vector2) -> void:
+func _init(graph, above: float, landmark: Vector2, way_out: Vector2, roads: Array = []) -> void:
 	gate = way_out
 	if graph == null:
 		return
+	_hang(graph, roads)
 	var on := _decks(graph, above)
 	var last: int = graph.zone_of(ParkGraph.lattice_index(landmark.x, landmark.y))
 	var least := INF
 	for z in range(0, ParkGraph.SIDE, EVERY):
 		for x in range(0, ParkGraph.SIDE, EVERY):
 			var node: int = z * ParkGraph.SIDE + x
-			if graph.node_flags[node] & ParkGraph.OPEN and graph.py[node] > above and is_finite(graph.d_land[node]) and _roomy(graph, node):
+			if graph.node_flags[node] & ParkGraph.OPEN and graph.py[node] > above and on[node] >= 0 and is_finite(graph.d_land[node]) and _roomy(graph, node):
 				var on_last: bool = last >= 0 and graph.zone_of(node) == last
 				if on_last or not _is_rim(graph, node, last):
 					at.append(graph.position(node))
@@ -63,6 +66,18 @@ func deck_at(point: Vector3) -> int:
 			near = off
 			best = deck[i]
 	return best
+
+
+func _hang(graph, roads: Array) -> void:
+	for road: Dictionary in roads:
+		var path: Array = road["path"]
+		for i in path.size() - 1:
+			var a := Vector2(path[i][0], path[i][1])
+			var b := Vector2(path[i + 1][0], path[i + 1][1])
+			for node: int in graph.disc_nodes((a + b) * 0.5, a.distance_to(b) * 0.5 + road["half_m"]):
+				var here := Vector2(graph.px[node], graph.pz[node])
+				if here.distance_to(Geometry2D.get_closest_point_to_segment(here, a, b)) <= road["half_m"]:
+					_hung[node] = true
 
 
 # Numbers the decks from the start on, and gives the deck of each node or -1. A deck is all the ground above the open sky
@@ -123,8 +138,8 @@ func _beyond(graph, above: float, from: PackedInt32Array, on: PackedInt32Array, 
 	return out
 
 
-static func _is_deck(graph, above: float, node: int) -> bool:
-	return node < ParkGraph.SIDE * ParkGraph.SIDE and graph.node_flags[node] & ParkGraph.OPEN != 0 and graph.py[node] > above
+func _is_deck(graph, above: float, node: int) -> bool:
+	return not _hung.has(node) and node < ParkGraph.SIDE * ParkGraph.SIDE and graph.node_flags[node] & ParkGraph.OPEN != 0 and graph.py[node] > above
 
 
 static func _rolls(graph, from: int, to: int) -> bool:
@@ -134,9 +149,9 @@ static func _rolls(graph, from: int, to: int) -> bool:
 	return false
 
 
-static func _roomy(graph, node: int) -> bool:
+func _roomy(graph, node: int) -> bool:
 	for near in graph.disc_nodes(Vector2(graph.px[node], graph.pz[node]), ROOM_M):
-		if graph.node_flags[near] & ParkGraph.OPEN == 0 or absf(graph.py[near] - graph.py[node]) > LEVEL_M:
+		if _hung.has(near) or graph.node_flags[near] & ParkGraph.OPEN == 0 or absf(graph.py[near] - graph.py[node]) > LEVEL_M:
 			return false
 	return true
 

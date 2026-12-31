@@ -1337,6 +1337,8 @@ static func _isle_crown(stage_root: Node3D, state: Updater, map, ground: Callabl
 
 # Data-driven Highdraft kit along canopy terraces and cables (zero colliders, batched MultiMesh).
 const HD_DIR := "res://assets/models/world_three/"
+# How far the feet and stays of a mast reach.
+const MAST_FOOT_M := 8.0
 const HD_TILE_M := 20.0
 const HD_MIN_LINE_CLEAR_M := 14.0
 # A landing curve belongs to a deck when its edge ends this near the middle of the deck's edge.
@@ -1805,6 +1807,7 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 	var frames: Array[Transform3D] = []
 	var ropes: Array[Transform3D] = []
 	var fallback_masts: Array[Transform3D] = []
+	var roads: Array = park_data.get("park_rows", []).filter(func(row: Dictionary) -> bool: return String(row.get("stamp", "")) == "lay")
 	var has_mast_glb := ResourceLoader.exists(HD_DIR + "hd_mast.glb")
 
 	for row: Dictionary in park_data.get("park_rows", []):
@@ -1838,6 +1841,8 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 				if is_raft and side > 0.0:
 					continue
 				var p2: Vector2 = at + along * u + out_v * (half_w - 0.6)
+				if on_road(roads, p2, edge_step * 0.5):
+					continue
 				(deck_edges if is_raft else edges).append(_rim_xf(ground, map, p2, along * edge_step, out_v))
 
 		if is_raft:
@@ -1850,6 +1855,8 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 				for j in z_count:
 					var w_off := -half_w + (float(j) + 0.5) * z_step
 					var p2: Vector2 = at + out_e * (half_l - 0.6) + across * w_off
+					if on_road(roads, p2, z_step * 0.5):
+						continue
 					var py := _height(ground, map, p2.x, p2.y)
 					deck_edges.append(_oriented_xf(Vector3(p2.x, py + 0.12, p2.y), Vector3(tang_e.x, 0.0, tang_e.y), Vector3(out_e.x, 0.0, out_e.y)))
 		else:
@@ -1864,6 +1871,8 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 				if absf(w_off) < 18.0:
 					continue
 				var p2: Vector2 = at + along * (half_l - 2.2) + across * w_off
+				if on_road(roads, p2, w_step * 0.5):
+					continue
 				var p_lo: Vector2 = p2 - across * 9.0
 				var p_hi: Vector2 = p2 + across * 9.0
 				var y_lo := _height(ground, map, p_lo.x, p_lo.y)
@@ -1904,6 +1913,9 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 					prev_top = Vector3.INF
 					continue
 				var p2: Vector2 = at + along * u + across * (side * (half_w - 2.8))
+				if on_road(roads, p2, MAST_FOOT_M):
+					prev_top = Vector3.INF
+					continue
 				var base_y := _height(ground, map, p2.x, p2.y)
 				var base := Vector3(p2.x, base_y - 0.4, p2.y)
 				if curve and i == 0:
@@ -1947,6 +1959,17 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 		cord_mat.albedo_color = Color(0.42, 0.36, 0.30)
 		cord_mat.roughness = 0.92
 		_add_mm(parent, "CanopyRopes", cord, cord_mat, ropes)
+
+
+# Whether a road laid by hand runs within `room` of this spot. No rim, wall or mast stands across a road.
+static func on_road(roads: Array, at: Vector2, room: float) -> bool:
+	for row: Dictionary in roads:
+		var path: Array = row["lay"]["path"]
+		for i in path.size() - 1:
+			var near := Geometry2D.get_closest_point_to_segment(at, Vector2(path[i][0], path[i][1]), Vector2(path[i + 1][0], path[i + 1][1]))
+			if at.distance_to(near) < float(row["size"][2]) * 0.5 + room:
+				return true
+	return false
 
 
 # A tile of the rim, tilted the way the rim runs between its two ends.
