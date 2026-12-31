@@ -765,16 +765,21 @@ func _draw_drive(at: Vector2, parts: Array) -> void:
 		_draw_key(at + key.at, key.key, parts.back().cluster.x if parts.size() == 2 else DRIVE_KEY, key.down, alpha)
 
 
+# With no length yet, or no way to go, there is no triangle to draw. While the ball fills the lens its middle lands far
+# out of the picture, and so far out a triangle has no area left.
+static func _streak_shows(head: Vector2, tail: Vector2, view: Vector2) -> bool:
+	return head.distance_to(tail) >= 0.5 and Rect2(Vector2.ZERO, view).grow(STREAK_LONG).has_point(head)
+
+
 func _draw_streak(streak: Dictionary, live: Color) -> void:
 	var dir: Vector2 = streak["dir"]
 	var side := dir.orthogonal()
 	for i in [-1, 0, 1]:
 		var length: float = float(streak["length"]) * (1.0 if i == 0 else 0.6)
 		var head: Vector2 = streak["at"] + dir * float(streak["lead"]) + side * STREAK_SPREAD * 1.5 * i
-		# With no length yet, or no way to go, there is no triangle to draw.
-		if length * dir.length() < 0.5:
-			continue
 		var tail := head + dir * length
+		if not _streak_shows(head, tail, get_viewport_rect().size):
+			continue
 		var color := Color(live, float(streak["alpha"]))
 		draw_polygon(PackedVector2Array([head + side * STREAK_WIDTH * 0.5, tail, head - side * STREAK_WIDTH * 0.5]),
 			PackedColorArray([color, Color(color, 0.0), color]))
