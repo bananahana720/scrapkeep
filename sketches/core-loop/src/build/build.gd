@@ -1,6 +1,7 @@
 extends Node
 
 const Companion := preload("res://src/core/companion.gd")
+const InPieces := preload("res://src/core/in_pieces.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
@@ -1498,6 +1499,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_loot_as_left(_kept(LOOT))
 	recompute(true)
 	grant_evolutions(true)
+	InPieces.then(gates.stand_ready)
 
 
 func _kept(id: String, fallback: Variant = null) -> Variant:

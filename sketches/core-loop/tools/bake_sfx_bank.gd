@@ -31,6 +31,9 @@ func _initialize() -> void:
 				var wav := Synth.to_wav(SfxBank.from_source(id))
 				_write_wav(path, wav.data, wav.mix_rate, wav.stereo)
 				print("BAKED %s %.3f s" % [id, wav.data.size() / 2.0 / wav.mix_rate])
+				if SfxBank.STINGER_BEATS.has(id) and not SfxBank.file_backed(id):
+					var slow := Synth.to_wav(SfxBank.from_source(id, Harmony.BOSS_STEP))
+					var _bytes := _write_wav(abs_dir.path_join("%s__s%d_k0_t0.wav" % [_safe_name(id), Harmony.BOSS_STEP]), slow.data, slow.mix_rate, slow.stereo)
 			quit(0)
 			return
 	for raw_id in Audio.sound_ids():

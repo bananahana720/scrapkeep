@@ -9,6 +9,7 @@ extends Node3D
 const ROCK := preload("res://assets/materials/highdraft/isle_rock.gdshader")
 const GALLERY := preload("res://assets/materials/highdraft/isle_gallery.gdshader")
 const BANNER := preload("res://assets/materials/highdraft/isle_banner.gdshader")
+const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const IsleFalls := preload("res://src/presentation/isle_falls.gd")
 const KIT := "res://assets/models/world_three/"
 
@@ -61,6 +62,10 @@ static func dress(isle: Node3D, viewer: Vector3) -> Node3D:
 	crown._banner()
 	crown._town()
 	isle.add_child(IsleFalls.replace(isle, crown._finish(IsleFalls.FALLS)))
+	var voice := Anchor.make("isle_falls")
+	# Far below the pipe, where the water is in rags and the road is nearest.
+	voice.position = IsleFalls.place(0.0, 0.8)
+	isle.add_child(voice)
 	crown._look_at_the_air()
 	return crown
 
