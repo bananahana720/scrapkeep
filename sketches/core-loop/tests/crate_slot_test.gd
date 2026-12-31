@@ -35,8 +35,9 @@ var _used := {}
 var _messages := 0
 
 
-# A gate that always says yes: the ceremony's view of the screen with the slot request removed.
-class YesGate extends Node:
+# A gate that always says yes: the ceremony's view of the screen with the slot request removed. It is a ScreenBusy, so
+# a question the game asks anew always finds an answer here.
+class YesGate extends ScreenBusy:
 	var real: ScreenBusy
 	func ride(_key: String, _on: bool) -> void:
 		pass
@@ -48,6 +49,8 @@ class YesGate extends Node:
 		return false
 	func fighting() -> bool:
 		return real.fighting()
+	func gate_fight() -> bool:
+		return real.gate_fight()
 	func settled(hold := ScreenBusy.SETTLE) -> bool:
 		return real.settled(hold)
 	func request(_key: String, _first := false) -> void:
@@ -155,6 +158,13 @@ func _quiet_screen() -> bool:
 	return false
 
 
+# A trophy waits while a machine is near, and the ball rolls on downhill through the park while these scenes play. So
+# every machine the park sends goes at once.
+func _send_machines_off() -> void:
+	for enemy: Node in get_nodes_in_group("enemy"):
+		enemy.queue_free()
+
+
 # Watches until a reward card has come and gone beside no message, or `seconds` pass, skipping a
 # trophy once it is up. Returns {overlap: frames both were up, began: seconds to the reward card,
 # message_gone: seconds to the message leaving; -1 for never}.
@@ -163,6 +173,7 @@ func _watch(seconds: float) -> Dictionary:
 	var out := {"overlap": 0, "began": -1.0, "message_gone": -1.0}
 	var was_up := _message_up()
 	while _now() - start < seconds:
+		_send_machines_off()
 		await _frame()
 		var up := _message_up()
 		if was_up and not up and float(out["message_gone"]) < 0.0:
