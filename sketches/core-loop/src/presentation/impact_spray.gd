@@ -7,6 +7,7 @@ const SHADER := preload("res://assets/shaders/impact_spray.gdshader")
 const POOL := 3
 const LIFE := 0.78
 const PIECES := 64
+const ROWS := 6
 const PRIORITY := -3
 const STRIPE_GLOBAL := &"impact_stripe_focus"
 const STRIPE_LIFE := 0.22
@@ -33,7 +34,7 @@ func _init() -> void:
 	var mesh := MultiMesh.new()
 	mesh.transform_format = MultiMesh.TRANSFORM_3D
 	mesh.use_custom_data = true
-	mesh.mesh = QuadMesh.new()
+	mesh.mesh = _card()
 	mesh.instance_count = PIECES
 	mesh.custom_aabb = AABB(Vector3(-12, -10, -12), Vector3(24, 24, 24))
 	var rng := RandomNumberGenerator.new()
@@ -56,6 +57,20 @@ func _init() -> void:
 		_slots.append(node)
 		_ages.append(LIFE)
 		_rates.append(1.0)
+
+
+# Two halves and six rows, so that a sheet can fold and a strip can roll. One half after the other: row by row the two
+# would show through each other in teeth.
+static func _card() -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for half in 2:
+		for row in ROWS:
+			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+				var at := Vector2((half + corner.x) / 2.0, (row + corner.y) / ROWS)
+				tool.set_uv(at)
+				tool.add_vertex(Vector3(at.x - 0.5, 0.5 - at.y, 0.0))
+	return tool.commit()
 
 
 func _ready() -> void:
@@ -83,7 +98,7 @@ func fire(at: Vector3, direction: Vector3, power: float, tint: Color, governed: 
 	node.set_instance_shader_parameter("size", power * governed.y)
 	node.set_instance_shader_parameter("opacity", FlashGuard.alpha(governed.x))
 	node.set_instance_shader_parameter("heat", FlashGuard.whiten(1.0))
-	node.set_instance_shader_parameter("paint", finish.get("bare", tint))
+	node.set_instance_shader_parameter("paint", finish.get("bare", finish.get("skin", tint)))
 	node.set_instance_shader_parameter("bare", finish.has("bare"))
 	node.set_instance_shader_parameter("form", int(finish.get("form", 0)))
 	node.set_instance_shader_parameter("accent", finish.get("color", Color.WHITE))

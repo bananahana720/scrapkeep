@@ -94,8 +94,14 @@ void vertex() {
 	if (family == 0.0) {
 		card *= vec2(1.0, dust ? 0.67 : 1.0) * (0.52 + 0.32 * seed + spread * 0.65);
 	} else if (family == 1.0) {
-		float width = form == SPARK ? 1.18 : (form == ICE ? 0.84 : (form == 0 ? 0.38 : 0.58));
-		card = across * card.x * (width + 0.21 * seed) + ray * card.y * (1.78 - 0.96 * age);
+		float span = 1.78 - 0.96 * age;
+		float width = form == SPARK ? 1.18 : (form == ICE ? 0.84 : 0.58);
+		width += 0.21 * seed;
+		if (form == 0) {
+			width = 0.06 + 0.04 * seed;
+			span *= 0.35 + 0.95 * seed * seed;
+		}
+		card = across * card.x * width + ray * card.y * span;
 	} else {
 		float turn = angle + age * 7.0;
 		vec2 axis = vec2(cos(turn), sin(turn));
@@ -111,7 +117,8 @@ void vertex() {
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	vec3 ink = vec3(0.022, 0.028, 0.056);
-	vec3 hot = mix(vec3(0.55, 1.95, 2.85), vec3(4.6, 5.0, 5.4), heat);
+	// Only frost and lightning are blue. Steel on steel flashes the colour of a hot spark.
+	vec3 hot = form == ICE || form == SPARK ? mix(vec3(0.55, 1.95, 2.85), vec3(4.6, 5.0, 5.4), heat) : mix(vec3(2.2, 1.6, 0.9), vec3(4.8, 4.4, 3.6), heat);
 	vec3 color;
 	float alpha = fade;
 	if (family > 5.5) {
@@ -122,7 +129,7 @@ void fragment() {
 		float rays = 0.66 + 0.34 * pow(abs(cos(a * 8.0 + age * 1.6)), 2.2);
 		float edge_zero = smoothstep(0.90, 0.36, r);
 		float glow = pow(1.0 - r, 2.15) * rays * edge_zero;
-		vec3 tint_c = form == 0 ? vec3(0.24, 2.05, 3.55) : accent.rgb * 3.2;
+		vec3 tint_c = form == 0 ? vec3(2.2, 1.35, 0.6) : accent.rgb * 3.2;
 		color = mix(tint_c, hot * 1.45, pow(1.0 - r, 2.7));
 		alpha *= glow * 0.58 * rim_coverage(particle_view, horde_ball_view, max(horde_sight_ball.w, 1.15));
 	} else if (family > 4.5) {
@@ -133,13 +140,13 @@ void fragment() {
 		if (radius > 1.0) { discard; }
 		float a = atan(p.y, p.x + 0.00001);
 		float tooth = abs(fract(a * 2.22817 + 0.12) - 0.5) * 2.0;
-		float seam = 0.80 + 0.14 * tooth * tooth + 0.045 * sin(a * 6.0);
+		float seam = 0.80 + (form == 0 ? 0.05 : 0.14) * tooth * tooth + 0.045 * sin(a * 6.0);
 		float d = radius / seam;
-		float hole = mix(0.18, 0.92, smoothstep(0.08, 1.0, age));
+		float hole = mix(form == 0 ? 0.5 : 0.18, form == 0 ? 0.95 : 0.92, smoothstep(0.08, 1.0, age));
 		if (d > 1.0 || d < hole) { discard; }
 		float k = (d - hole) / (1.0 - hole);
 		vec3 soot = vec3(0.020, 0.030, 0.068);
-		vec3 rim_c = form == 0 ? vec3(0.18, 1.85, 3.30) : accent.rgb * 1.92;
+		vec3 rim_c = form == 0 ? vec3(1.25, 0.98, 0.68) : accent.rgb * 1.92;
 		// Thin glowing shockwave shell opening briskly from a luminous white-cyan core.
 		color = mix(soot, rim_c, smoothstep(0.08, 0.24, k));
 		color = mix(color, hot * 1.25, smoothstep(0.38, 0.62, k));
@@ -176,8 +183,7 @@ void fragment() {
 		float width = min(1.0 - p.y, (p.y + 1.0) * 2.7);
 		float edge = abs(p.x) / max(width, 0.001);
 		if (edge > 0.68) { discard; }
-		color = mix(hot, vec3(0.16, 1.65, 2.95), smoothstep(0.13, 0.36, edge));
-		color = mix(color, ink, smoothstep(0.44, 0.60, edge));
+		color = spark_tone(1.0 - age, heat);
 	} else {
 		float d = max(max(abs(p.x), abs(p.y)), abs(p.x + p.y) * 0.71);
 		if (d > 0.98) { discard; }

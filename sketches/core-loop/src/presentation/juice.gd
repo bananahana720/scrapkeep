@@ -19,6 +19,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
+const MachinePaint := preload("res://src/presentation/machine_paint.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
@@ -649,7 +650,7 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var direction := player_pos.direction_to(contact) if contact != player_pos else Vector3.FORWARD
 	_hits.append({"contact": contact, "damage": dealt, "crit": crit, "look": look, "kind": kind,
 		"stop": impact["stop"] != "none", "shake": float(impact["shake"]), "key": key, "world": at, "throw": _throw_of(kind, force), "absorbed": absorbed,
-		"enemy": enemy, "iron": WardenIron.worn_by(enemy), "dir": direction, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
+		"enemy": enemy, "iron": WardenIron.worn_by(enemy), "skin": MachinePaint.of(enemy), "dir": direction, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
 	_queue_flush()
 
 
@@ -888,7 +889,7 @@ func _flush_hits() -> Dictionary:
 			_thump(contact, float(weight["kick"]) * Thunder.share(wrecked, "kick") * grown, int(row["heavy"]["dust"]), "enemy_struck", Thunder.share(wrecked, "zoom"))
 			shake *= Thunder.share(wrecked, "shake") * grown
 		if vfx != null and vfx.has_method("impact_spray"):
-			var finish: Dictionary = lead.look.finish.merged({"bare": WardenIron.SHED}) if lead["iron"] else lead.look.finish
+			var finish: Dictionary = lead.look.finish.merged({"bare": WardenIron.SHED} if lead["iron"] else {"skin": lead["skin"]})
 			vfx.impact_spray(lead["contact"], impact_dir, float(weight["fx_scale"]) * lerpf(0.7, 1.0, share), finish)
 		# The fall of a big machine keeps its deep voice, whoever brought it down.
 		var big_fall: bool = weight.get("fact", "") == "enemy_killed" and weight.get("weight", "") in ["massive", "climax"]

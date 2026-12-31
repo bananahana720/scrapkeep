@@ -16,6 +16,9 @@ varying flat float family;
 varying flat float seed;
 varying flat float progress;
 varying flat float light;
+// A sheet of steel folds along one sharp line: the far side of the fold has a light of its own.
+varying flat float light_b;
+varying flat float strip;
 varying flat float fade;
 
 #include "res://assets/shaders/horde_effects.gdshaderinc"
@@ -28,6 +31,11 @@ void vertex() {
 	float flare = 1.0 - step(0.5, abs(family - 1.0));
 	// Wood and rock throw only pieces of themselves: no sparks, and half as many.
 	bool matter = form >= SPLINTER;
+	// Frost, lightning and slag keep their own cuts. Whatever else strikes, a machine sheds sheet, strips and sparks.
+	bool steel = !brief && (form == 0 || form == SLAM || form == FRACTURE);
+	bool spark = steel && (family > 1.5 || form == 0);
+	strip = steel && family > 2.5 ? 1.0 : 0.0;
+	chip = max(chip, strip);
 	if (matter) {
 		chip = family < 0.5 || family > 2.5 ? 1.0 : 0.0;
 		flare = 0.0;
@@ -36,7 +44,12 @@ void vertex() {
 	duration = mix(duration, mix(0.51, 0.78, seed), chip);
 	progress = clamp(age / duration, 0.0, 1.0);
 	float t = min(age, duration);
-	vec3 velocity = mat3(MODEL_MATRIX) * INSTANCE_CUSTOM.xyz * power;
+	vec3 leaves = INSTANCE_CUSTOM.xyz;
+	if (spark && chip < 0.5) {
+		// Sparks go the way the ball scraped, in a flat fan. A few fly far, most die near the blow.
+		leaves = vec3(leaves.x * 0.8, leaves.y * 0.55, leaves.z - 7.0) * (0.55 + 1.1 * seed * seed);
+	}
+	vec3 velocity = mat3(MODEL_MATRIX) * leaves * power;
 	vec3 gravity = vec3(0.0, -32.0, 0.0);
 	if (brief) {
 		// Fast procs unfurl at the contact, clear the plate, and expire before the next beat.
@@ -57,7 +70,7 @@ void vertex() {
 		velocity.y += 1.8;
 	}
 	vec3 pos;
-	if (flare > 0.5 && !brief) {
+	if (flare > 0.5 && !brief && !spark) {
 		velocity *= 0.35;
 	}
 	pos = MODEL_MATRIX[3].xyz + (velocity + gravity * (t * 0.5)) * t;
@@ -84,14 +97,35 @@ void vertex() {
 		} else if (form == RUBBLE) {
 			plate = vec2(0.20 + 0.26 * seed, 0.18 + 0.22 * fract(seed * 7.9));
 		}
-		pos += (right * q.x * plate.x + up * q.y * plate.y) * size * end;
+		light_b = light;
+		vec3 bent = vec3(0.0);
+		if (strip > 0.5) {
+			// Torn off along its length, it rolls up.
+			plate = vec2(0.13 + 0.09 * seed, 0.62 + 0.5 * fract(seed * 7.9));
+			float roll = (2.2 + 2.4 * fract(seed * 3.7)) * q.y;
+			float r = plate.y / max(0.01, 2.2 + 2.4 * fract(seed * 3.7));
+			bent = right * q.x * plate.x + up * sin(roll) * r + n * (1.0 - cos(roll)) * r;
+		} else {
+			// One large sheet, a few middling ones and crumbs. All alike is what looks made up.
+			plate *= matter ? 1.0 : (INSTANCE_ID < 4 ? 1.9 : 0.55 + 0.75 * seed * seed);
+			float fold = matter ? 0.0 : 0.45 + 0.5 * fract(seed * 5.3);
+			vec3 side = right * cos(fold);
+			bent = side * q.x * plate.x + up * q.y * plate.y - n * abs(q.x) * plate.x * sin(fold);
+			vec3 sun = normalize(eye + vec3(0.5, 0.85, -0.25));
+			light = abs(dot(normalize(n * cos(fold) + right * sin(fold)), sun));
+			light_b = abs(dot(normalize(n * cos(fold) - right * sin(fold)), sun));
+		}
+		pos += bent * size * end;
 	} else {
 		vec3 along = normalize(velocity + gravity * t);
 		vec3 side = cross(along, eye);
 		side /= max(0.001, length(side));
 		float width = mix(0.12 + seed * 0.10, 0.22 + seed * 0.21, flare);
 		float span = mix(0.56 + seed * 1.02, 1.4 + seed * 1.65, flare);
-		if (form != 0) {
+		if (spark) {
+			width = 0.045 + 0.03 * seed;
+			span = 0.35 + 1.25 * seed * seed;
+		} else if (form != 0) {
 			// Only the leading rays carry the large signature cut. Leave air for the casing.
 			if (flare > 0.5) {
 				width *= form == SPARK ? 1.60 : (form == ICE ? 1.35 : 1.15);
@@ -110,6 +144,7 @@ void vertex() {
 		span *= 1.0 - 0.72 * progress;
 		pos += (side * q.x * width + along * (q.y - 0.30) * span) * size * end;
 		light = 1.0;
+		light_b = 1.0;
 	}
 	if (matter && chip < 0.5) {
 		fade = 0.0;
@@ -139,21 +174,32 @@ void fragment() {
 		vec4 cut = cut_fragment(p, progress, seed, heat);
 		col = cut.rgb;
 		alpha *= cut.a;
+	} else if (strip > 0.5) {
+		// Bright where it was cut, the paint of the machine on the other side.
+		float rim = smoothstep(0.55, 0.8, abs(p.x));
+		vec3 skin = FRONT_FACING ? mix(vec3(0.10, 0.10, 0.11), paint.rgb, 0.7) : vec3(0.42, 0.40, 0.37);
+		col = mix(skin * (0.45 + 0.8 * light), vec3(0.92, 0.88, 0.80), rim * 0.7);
 	} else if (family < 0.5) {
 		float edge = max(max(abs(p.x), abs(p.y)), max(0.65 * p.x - 0.64 * p.y, dot(p, vec2(-0.79, 0.68))));
 		if (edge > 0.98) { discard; }
 		// Curved glossy armor shard with crisp specular bevel and glowing sheared edge.
-		vec3 enamel = mix(vec3(0.055, 0.088, 0.165), paint.rgb, 0.18 + 0.34 * seed);
-		float sheen = pow(light, 5.5);
-		col = enamel * (0.46 + light * 1.65) + vec3(0.85, 0.98, 1.25) * 1.60 * sheen;
+		bool cold = form == ICE || form == SPARK;
+		float lit = p.x < 0.0 ? light : light_b;
+		vec3 enamel = cold ? mix(vec3(0.055, 0.088, 0.165), paint.rgb, 0.18 + 0.34 * seed) : mix(vec3(0.12, 0.115, 0.11), paint.rgb, 0.45 + 0.4 * seed);
+		float sheen = pow(lit, 5.5);
+		col = cold ? enamel * (0.46 + lit * 1.65) + vec3(0.85, 0.98, 1.25) * 1.60 * sheen : enamel * (0.35 + lit) + vec3(0.22, 0.21, 0.19) * sheen;
 		if (bare) { col = paint.rgb * (0.4 + 0.4 * seed) * (0.4 + light) + vec3(0.09, 0.08, 0.07) * sheen; }
 		col = mix(col, vec3(0.014, 0.018, 0.036), step(0.82, edge));
 		float cut = step(0.60 + 0.16 * p.x, p.y);
-		vec3 torn = bare ? vec3(1.15, 1.02, 0.86) : mix(hot, vec3(0.28, 1.75, 2.95), progress);
-		col = mix(col, torn, cut);
+		vec3 torn = bare ? vec3(1.15, 1.02, 0.86) : (cold ? mix(hot, vec3(0.28, 1.75, 2.95), progress) : vec3(0.95, 0.90, 0.81));
+		// Paint cracks off along the fold.
+		col = mix(col, torn, max(cut, cold ? 0.0 : (1.0 - smoothstep(0.03, 0.09, abs(p.x))) * 0.8));
 		float rivet = distance(p, vec2(-0.47, -0.41));
 		col = mix(col, vec3(0.013, 0.018, 0.035), 1.0 - step(0.25, rivet));
 		col = mix(col, bare ? torn * 0.6 : vec3(0.72, 0.88, 0.98), 1.0 - step(0.13, rivet));
+	} else if (form == 0 || form == SLAM || form == FRACTURE) {
+		col = spark_tone(1.0 - progress, heat);
+		alpha *= (1.0 - smoothstep(0.5, 1.0, abs(p.x))) * smoothstep(-1.0, 0.2, p.y) * (1.0 - smoothstep(0.85, 1.0, p.y));
 	} else {
 		float w = max(0.0, min(1.0 - p.y, 3.2 * (p.y + 1.0)));
 		float r = abs(p.x) / max(0.01, w);
