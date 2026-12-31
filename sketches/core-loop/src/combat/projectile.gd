@@ -36,6 +36,8 @@ var terrain
 var world_root: Node
 var live := Callable()
 var lobber: Node3D
+## What flies instead of a shell, set before setup(). Empty for a shell.
+var thing: Mesh
 var claim_cluster_hit := Callable()
 var origin := Vector3.ZERO
 var landing := Vector3.ZERO
@@ -111,6 +113,9 @@ func setup(target_ref, terrain_ref, root_ref: Node, live_ref: Callable, from: Ve
 	# A built machine throws what lay in its tool.
 	var machine = lobber.get("machine") if is_instance_valid(lobber) else null
 	_shell = machine.shot() if machine != null else null
+	if thing != null:
+		_shell = MeshInstance3D.new()
+		_shell.mesh = thing
 	_stones = _shell != null
 	if not _stones:
 		_shell = MeshInstance3D.new()

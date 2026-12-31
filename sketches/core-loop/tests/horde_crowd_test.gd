@@ -3,7 +3,8 @@ extends SceneTree
 # Run: godot --headless --path sketches/core-loop --script res://tests/horde_crowd_test.gd
 # The light half of the horde on flat ground, with no scene: how many pour in and are mown down at three clock rates,
 # who is nipped, what a shot and a blow fell, what is paid, the escort, the rest, stragglers, the edge of the sky, and
-# the called horde's own room in the director.
+# the called horde's own room in the director, who is sent off when something else holds the crowd, and how far a
+# nip wears the ball down.
 # guards: src/world/horde_crowd.gd step
 # guards: src/world/horde_crowd.gd begin
 # guards: src/world/horde_crowd.gd leave
@@ -16,6 +17,8 @@ extends SceneTree
 # guards: src/combat/light_crowd.gd shot
 # guards: src/combat/light_crowd.gd blast
 # guards: src/world/director.gd _timer_pack
+# guards: src/world/horde_crowd.gd mind
+# guards: src/combat/combat.gd crowd_nips
 
 const T := preload("res://tests/support/t.gd")
 const HordeCrowd := preload("res://src/world/horde_crowd.gd")
@@ -23,6 +26,7 @@ const LightCrowd := preload("res://src/combat/light_crowd.gd")
 const Rows := preload("res://src/world/light_crowd_rows.gd")
 const Director := preload("res://src/world/director.gd")
 const Rhythm := preload("res://src/world/crowd_rhythm.gd")
+const Combat := preload("res://src/combat/combat.gd")
 
 const ROW_STAGE := 2
 # All the surges of one horde have come in by then.
@@ -60,6 +64,28 @@ class Ground:
 var _ground := Ground.new()
 
 
+# As much of a run, a flow and the context as a nip reads.
+class Run:
+	var max_hp := 100.0
+	var hp := 100.0
+
+	func shielded() -> bool:
+		return false
+
+	func damage(amount: float, _source: String, _blow := {}) -> void:
+		hp -= amount
+
+
+class Flow:
+	func in_play() -> bool:
+		return true
+
+
+class Ctx:
+	var run := Run.new()
+	var flow := Flow.new()
+
+
 func _initialize() -> void:
 	_rates()
 	_nipping()
@@ -69,6 +95,8 @@ func _initialize() -> void:
 	_strays()
 	_sky()
 	_room()
+	_held()
+	_nip_floor()
 	quit(_t.verdict())
 
 
@@ -283,3 +311,40 @@ func _room() -> void:
 	for _i in 2:
 		var _due := director.advance(1.0 / 60.0, full)
 	told = _t.check("a called horde sends full machines into a park whose own limit is full", full < Director.HORDE_ROOM and director.arrivals.size() > 0, "limit %d, %d alive, %d on the way" % [full, full, director.arrivals.size()])
+
+
+# A gate, a flight or another fight: the last few go too. And who came for a beacon stays unpaid for after it.
+func _held() -> void:
+	var few := _crowd()
+	var _came := few.light.pour(Vector3(3.0, 0.0, 0.0), 5, "chaser")
+	_stand(few, 60, 3.0)
+	for i in 60 * 12:
+		if i == 60 * 7:
+			_nips.clear()
+		few.mind(false, true)
+		_stand(few, 60, 1.0 / 60.0)
+	told = _t.check("held by something else, the last five are sent off", _came == 5 and few.light.alive() == 0, "%d of %d still there" % [few.light.alive(), _came])
+	told = _t.eq("and a still ball is not nipped after 7 s", _nips.size(), 0)
+	few.free()
+	var escort := _crowd()
+	escort.way_in = func() -> Vector3: return Vector3(34.0, 0.0, 0.0)
+	for _i in 60 * 10:
+		escort.mind(true, true)
+		_stand(escort, 60, 1.0 / 60.0)
+	escort.mind(false, false)
+	_stand(escort, 60, 1.0 / 60.0)
+	escort.struck(Vector3.ZERO, 1000.0)
+	told = _t.check("who came for a beacon pays nothing when it is over", escort.mown >= HordeCrowd.CLOCK_PAY and _paid == 0, "%d cogs for %d mown" % [_paid, escort.mown])
+	escort.free()
+
+
+func _nip_floor() -> void:
+	var combat := Combat.new()
+	var ctx := Ctx.new()
+	combat.ctx = ctx
+	for _i in 100:
+		combat.crowd_nips(HordeCrowd.NIP_HEALTH, Vector3.ZERO)
+	var floor_hp: float = ctx.run.max_hp * Combat.NIP_LEAVES
+	# The nip that crosses the line is still a whole one.
+	told = _t.check("nips wear the ball down to NIP_LEAVES of its health and no further", ctx.run.hp <= floor_hp and ctx.run.hp > floor_hp - HordeCrowd.NIP_HEALTH, "%.0f of %.0f left" % [ctx.run.hp, ctx.run.max_hp])
+	combat.free()

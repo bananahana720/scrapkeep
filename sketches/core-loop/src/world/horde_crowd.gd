@@ -53,6 +53,8 @@ var mown := 0
 var poured := 0
 var nips := 0
 var light := LightCrowd.new()
+## One of them, as it looks: what the big ones throw.
+var look: ArrayMesh
 
 var _row := {}
 var _owed := 0
@@ -61,6 +63,8 @@ var _surges := 0
 var _returns := 0.0
 var _asked := false
 var _escorts := false
+# Who came for a beacon pays nothing, also when it is over.
+var _pays := true
 var _look := 0.0
 var _gates: Array[Vector3] = []
 var _unpaid := 0
@@ -98,7 +102,9 @@ func enter(row: Dictionary, ground: Object, space: PhysicsDirectSpaceState3D, ba
 	light.setup(Callable(ground, &"heights"), space, ball_radius, seed_value, sky_below)
 	light.gait = float(_row["gait"])
 	var kind: String = _row["kind"]
-	light.dress(kind, figure(kind, float(_row["size"])), WornPaint.material())
+	look = figure(kind, float(_row["size"]))
+	look.surface_set_material(0, WornPaint.material())
+	light.dress(kind, look, WornPaint.material())
 
 
 ## Every trace of it goes at once: the park is over.
@@ -126,6 +132,7 @@ func begin(asked: bool) -> void:
 	mown = 0
 	poured = 0
 	_asked = asked
+	_pays = true
 	_owed = roundi(int(_row["most"]) * (1.0 if asked else BY_CLOCK) * ChallengeDials.f("mobs.light_crowd"))
 	_surges = SURGES
 	_returns = RETURN_S
@@ -174,11 +181,20 @@ func shot(from: Vector3, to: Vector3, wide: float, most: int) -> int:
 	return light.shot(from, to, wide, most) if light.alive() > 0 else 0
 
 
+## Told every step what else goes on: `beacon`, the ball fights a Warden there. `held`, something else has its own rule for
+## the crowd. A gate, a flight or another fight sends everybody off, also the last few.
+func mind(beacon: bool, held: bool) -> void:
+	escort(beacon)
+	if held and not beacon:
+		leave()
+
+
 ## The ball fights a Warden at its beacon: a few come and keep coming.
 func escort(on: bool) -> void:
 	if on == _escorts:
 		return
 	_escorts = on
+	_pays = _pays and not on
 	_owed = 0
 	_surges = 0
 	_returns = 0.0
@@ -276,7 +292,7 @@ static func _flat(v: Vector3) -> Vector3:
 func _on_mown(at: Vector3, count: int, _pace: float) -> void:
 	mown += count
 	_unpaid += count
-	if _escorts:
+	if not _pays:
 		_unpaid = 0
 	var price := CALLED_PAY if _asked else CLOCK_PAY
 	@warning_ignore("integer_division")

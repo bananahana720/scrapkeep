@@ -10,6 +10,9 @@ signal horde_begun(asked: bool)
 ## Beaten or left behind: the rest begins. `mown` machines fell, by whatever hand.
 signal horde_ended(asked: bool, mown: int, left_behind: bool)
 
+## So many small ones fell in one step, `at` is the middle of them.
+signal horde_mown(count: int, at: Vector3)
+
 const Director := preload("res://src/world/director.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Rhythm := preload("res://src/world/crowd_rhythm.gd")
@@ -25,6 +28,11 @@ var _mown := 0
 var _sent := 0
 
 
+## Its machines are down and the rest has not begun.
+func is_on() -> bool:
+	return _on != null
+
+
 ## Would a call bring a horde now? Not while one is coming, on or resting, not at a beacon, a Warden or a gate.
 func horde_open() -> bool:
 	return _crowd != null and _crowd.rhythm != null and _crowd.rhythm.is_open()
@@ -38,6 +46,12 @@ func call_horde(at: Vector3) -> bool:
 ## Where a told horde lands and how much of its sign is over. Empty when none is on its way.
 func coming() -> Dictionary:
 	return {"at": _at, "share": _told.sign_share()} if _told != null else {}
+
+
+## Small ones fell together in one step.
+func mow(machines: int, at: Vector3) -> void:
+	count_fallen(machines)
+	horde_mown.emit(machines, at)
 
 
 func count_fallen(machines: int) -> void:

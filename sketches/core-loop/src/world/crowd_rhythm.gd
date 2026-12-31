@@ -21,7 +21,7 @@ const FADE_MOST_S := 30.0
 const REST_S := Vector2(12.0, 20.0)
 const REST_MOST_M := 320.0
 # Groups of full machines. The many of a horde are its light ones (horde_crowd.gd), these are the danger among them.
-const HORDE_GROUPS := Vector2i(2, 5)
+const HORDE_GROUPS := Vector2i(2, 4)
 # One that the player called is never the smallest.
 const ASKED_GROUPS := 3
 const PEAK := 0.7
@@ -98,7 +98,8 @@ func advance(delta: float, engaged: bool, rolled_m: float, held := false, near :
 	_alone = 0.0 if engaged or near else _alone + delta
 	match phase:
 		Phase.BUILD:
-			if heat >= PEAK:
+			# One that was called comes, however hard the ball was hit since.
+			if heat >= PEAK and not asked:
 				_enter(Phase.FADE)
 			elif _left <= 0.0 and not quiet:
 				_enter(Phase.SIGN)

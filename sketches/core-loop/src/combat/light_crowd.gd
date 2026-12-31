@@ -353,6 +353,7 @@ func _empty() -> void:
 	_end = 0
 	_alive = 0
 	_fell = 0
+	_fell_at = Vector3.ZERO
 	_closing = 0
 	_share = 0.0
 	_ball_was = Vector3.INF

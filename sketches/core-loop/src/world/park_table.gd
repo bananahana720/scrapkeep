@@ -100,7 +100,8 @@ func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 	rules = TableRules.new(ids)
 	_show(0.0)
 	var _killed := _ctx.events.enemy_killed.connect(_on_killed)
-	var _mown := _ctx.events.crowd_mown.connect(_on_mown)
+	var horde: Horde = _world().get(&"horde")
+	var _mown := horde.horde_mown.connect(_on_mown)
 
 
 func _height(x: float, z: float) -> float:
@@ -176,7 +177,7 @@ func _on_killed(_kind: String, _at: Vector3, worth: int) -> void:
 	_tell_phase(phase)
 
 
-func _on_mown(_at: Vector3, count: int) -> void:
+func _on_mown(count: int, _at: Vector3) -> void:
 	var phase := rules.phase
 	var machines := float(count) / TableRules.LIGHT_ONES
 	rules.wreck(machines, machines)
