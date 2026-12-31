@@ -3,6 +3,11 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
+const PauseMenu := preload("res://src/ui/pause_menu.gd")
+const SettingsPages := preload("res://src/ui/settings_pages.gd")
+const VolumeRow := preload("res://src/ui/volume_row.gd")
+const Juice := preload("res://src/presentation/juice.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const T := preload("res://tests/support/t.gd")
 
 # What a player chooses in the settings works at once and is still there after a restart: rumble apart from
@@ -10,7 +15,9 @@ const T := preload("res://tests/support/t.gd")
 # before these rows keeps the pad as strong as the screen shake was, and a page goes back to how the game came.
 
 var _t := T.new("settings_choices_test")
-var _game
+var _game: Game
+
+@warning_ignore_start("return_value_discarded")
 
 
 func _initialize() -> void:
@@ -38,10 +45,15 @@ func _boot(file: String) -> void:
 
 
 func _keys(action: String) -> Array:
-	return InputMap.action_get_events(action).filter(func(e): return e is InputEventKey).map(func(e): return e.physical_keycode)
+	return InputMap.action_get_events(action).filter(func(e: InputEvent) -> bool: return e is InputEventKey).map(func(e: InputEventKey) -> Key: return e.physical_keycode)
 
 
-func _bind(page, id: String, code: Key) -> void:
+func _page() -> SettingsPages:
+	var menu: PauseMenu = _game.get_node("PauseMenu")
+	return menu.settings_page()
+
+
+func _bind(page: SettingsPages, id: String, code: Key) -> void:
 	page.press(id)
 	var event := InputEventKey.new()
 	event.physical_keycode = code
@@ -51,15 +63,15 @@ func _bind(page, id: String, code: Key) -> void:
 
 func _run() -> void:
 	await _boot('{"volumes": {}, "comfort": {"shake": 0.2}, "look": {"invert_y": 1.0}}')
-	var page = _game.get_node("PauseMenu").settings_page()
-	var juice = _game.presentation.juice
-	var camera = _game.camera
+	var page := _page()
+	var juice: Juice = _game.presentation.juice
+	var camera: ChaseCamera = _game.camera
 	_t.near("an old file rumbles as much as it shook", juice.comfort("rumble"), 0.2)
 	_t.check("an old file turns the stick over and leaves the mouse", camera.invert_y and not camera.mouse_invert_y)
 
-	page.row("shake").set_level(0.0)
+	(page.row("shake") as VolumeRow).set_level(0.0)
 	_t.near("no shake leaves the rumble", juice.comfort("rumble"), 0.2)
-	page.row("rumble").set_level(0.9)
+	(page.row("rumble") as VolumeRow).set_level(0.9)
 	_t.check("rumble has its own row", is_equal_approx(juice.comfort("rumble"), 0.9) and juice.comfort("shake") == 0.0)
 
 	var pitch: float = camera.pitch
@@ -98,7 +110,7 @@ func _run() -> void:
 	root.content_scale_factor = 1.0
 	Bindings.register_actions()
 	await _boot(file)
-	page = _game.get_node("PauseMenu").settings_page()
+	page = _page()
 	juice = _game.presentation.juice
 	camera = _game.camera
 	_t.check("after a restart all of it holds", is_equal_approx(juice.comfort("rumble"), 0.9) and juice.comfort("shake") == 0.0 and camera.mouse_invert_y

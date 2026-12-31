@@ -203,6 +203,7 @@ func _run() -> void:
 	store.load_saved()
 	var page = menu.settings_page()
 	page.refresh()
+	@warning_ignore("unsafe_method_access")
 	_t.check("the old file loads to the same values", not store.fullscreen() and store.quality() == 1 and store.reduced_motion() and store.flash_step() == 0
 		and not store.frame_smoothing() and store.wide_picture() and store.invert_y() and is_equal_approx(store.stick_sensitivity(), 3.25)
 		and is_equal_approx(store.aim_assist(), 0.75), str(store.comfort))

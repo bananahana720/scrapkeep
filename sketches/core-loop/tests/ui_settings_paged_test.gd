@@ -7,9 +7,8 @@ const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The settings page in five pages. Display (fullscreen, quality), Controls (a key row
-# and a pad row per verb, Reset keys, the fixed verbs), Look (stick speed, invert Y, dead
-# zone, mouse speed, aim assist), Sound (the three volumes) and Feel. LB and RB, Q and E or a click on a tab switch pages; the
+# The settings page in six pages: Display, Controls (a key row and a pad row per verb, Reset
+# keys, the fixed verbs), Look (speeds, inverts, dead zone, aim assist), Sound, Feel and Comfort. LB and RB, Q and E or a click on a tab switch pages; the
 # d-pad reaches every row; Look rows step by Enter, A, a click and left and right; the page
 # last shown is kept for the session and the pause menu's Settings entry opens on it.
 
@@ -84,12 +83,14 @@ func _run() -> void:
 	Push.key(root, KEY_E)
 	_t.eq("E goes to Feel", _page.current_page(), "feel")
 	Push.key(root, KEY_E)
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	_t.eq("E goes to Comfort", _page.current_page(), "comfort")
 	Push.key(root, KEY_E)
 	_t.eq("E wraps to Display", _page.current_page(), "display")
 	Push.key(root, KEY_Q)
 	_t.eq("Q wraps back to Comfort", _page.current_page(), "comfort")
 	Push.key(root, KEY_Q)
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	_t.eq("Q goes to Feel", _page.current_page(), "feel")
 	Push.key(root, KEY_Q)
 	_t.eq("Q goes to Sound", _page.current_page(), "sound")
@@ -104,12 +105,14 @@ func _run() -> void:
 	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
 	_t.eq("RB goes to Feel", _page.current_page(), "feel")
 	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	_t.eq("RB goes to Comfort", _page.current_page(), "comfort")
 	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
 	_t.eq("RB wraps to Display", _page.current_page(), "display")
 	Push.pad(root, JOY_BUTTON_LEFT_SHOULDER)
 	_t.eq("LB wraps back to Comfort", _page.current_page(), "comfort")
 	Push.pad(root, JOY_BUTTON_LEFT_SHOULDER)
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	_t.eq("LB goes to Feel", _page.current_page(), "feel")
 	Push.pad(root, JOY_BUTTON_LEFT_SHOULDER)
 	_t.eq("LB goes to Sound", _page.current_page(), "sound")
@@ -161,6 +164,7 @@ func _run() -> void:
 	_t.eq("the row reads 105 percent", _page.read("stick_sensitivity"), {"label": "Stick speed", "value": "105%", "pip": -1})
 	Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
 	_t.near("d-pad right steps it up to 110 percent", _saved().stick_sensitivity(), 2.86)
+	@warning_ignore("unsafe_method_access")
 	_game.settings_store().set_look(SettingsStore.STICK_SENSITIVITY, 7.8)
 	Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
 	_t.near("right stops at the top", _saved().stick_sensitivity(), 7.8)

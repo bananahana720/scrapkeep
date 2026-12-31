@@ -27,6 +27,8 @@ var _kit := Screens.new()
 var _held := 0
 var _measured := 0
 
+@warning_ignore_start("return_value_discarded")
+
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -43,7 +45,7 @@ func _cut_off(scope: Node) -> Array:
 	var out := []
 	for kind: String in ["BaseButton", "Label"]:
 		for piece: Control in scope.find_children("*", kind, true, false):
-			if not piece.is_visible_in_tree() or _scrolls(piece) or (piece is Label and piece.text == ""):
+			if not piece.is_visible_in_tree() or _scrolls(piece) or (piece is Label and (piece as Label).text == ""):
 				continue
 			var box := piece.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, piece.size)
 			_measured += 1
@@ -78,7 +80,7 @@ func _check_fits(name: String, scope: Node, showing: bool) -> void:
 func _seen(colour: Color, eye: Array) -> Vector3:
 	var c := colour.srgb_to_linear()
 	var light := Vector3(c.r, c.g, c.b)
-	var out := Color(eye[0].dot(light), eye[1].dot(light), eye[2].dot(light)).clamp().linear_to_srgb()
+	var out := Color(light.dot(eye[0]), light.dot(eye[1]), light.dot(eye[2])).clamp().linear_to_srgb()
 	return Vector3(out.r, out.g, out.b)
 
 
@@ -102,7 +104,7 @@ func _run() -> void:
 	_check_colours()
 
 	root.size = Vector2i(1600, 900)
-	var game = Game.new()
+	var game := Game.new()
 	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
@@ -118,7 +120,9 @@ func _run() -> void:
 	await _kit.visit(_check_fits)
 	_t.check("some page needed smaller words", _held > 0, "%d pages" % _held)
 
+	@warning_ignore("unsafe_method_access")
 	game.flow.show_title()
+	@warning_ignore("unsafe_method_access")
 	game.flow.press_start()
 	game.pick_pilot(0)
 	await _frames(5)

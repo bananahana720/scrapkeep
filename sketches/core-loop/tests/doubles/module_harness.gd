@@ -53,7 +53,7 @@ static func module(game, w: int) -> Node:
 
 
 # The body a hit lands on: the stub family's Warden, else a module's own target().
-static func target(mod):
+static func target(mod) -> Variant:
 	if mod == null:
 		return null
 	if "warden" in mod and is_instance_valid(mod.warden):
