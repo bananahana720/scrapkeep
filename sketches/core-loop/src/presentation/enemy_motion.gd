@@ -13,6 +13,7 @@ const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const ShellBurst := preload("res://src/presentation/shell_burst.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 
 const REST_SWAY := {"style": "sway", "amplitude": 0.045, "beats": 3.0}
@@ -749,6 +750,58 @@ static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := C
 		burst.fire(at, node._power, false, node._finish)
 	_open_round_ball(node)
 	return node
+
+
+# Armour torn off a machine that fights on: it tumbles, bounces and is gone.
+class FlungPlate extends Node3D:
+	const LIFE := 0.72
+	const FALL := 24.0
+	var vel := Vector3.ZERO
+	var spin := Vector3.ZERO
+	var floor_y := -INF
+	var _t := 0.0
+
+	func _physics_process(delta: float) -> void:
+		_t += delta
+		vel.y -= FALL * delta
+		global_position += vel * delta
+		if global_position.y < floor_y:
+			global_position.y = floor_y
+			vel.y = absf(vel.y) * 0.35
+			vel.x *= 0.65
+			vel.z *= 0.65
+		rotation += spin * delta
+		var fade := clampf((_t - LIFE * 0.55) / (LIFE * 0.45), 0.0, 1.0)
+		var s := maxf(0.01, 1.0 - fade)
+		scale = Vector3.ONE * s
+		if _t >= LIFE:
+			queue_free()
+
+
+# Sparks and chunks where the plate sat, and the plate flies off the machine, away from the ball. Takes the plate over.
+# Null without a plate to show, or without a world to fly in.
+static func fling_plate(plate: Node3D, at: Transform3D, machine: Node3D, stage: Node3D, ball: Vector3, land := Callable()) -> Node3D:
+	if stage == null or not machine.is_inside_tree():
+		if plate != null:
+			plate.free()
+		return null
+	var _sparks := FxLibrary.burst(stage, "brass_spark", at.origin, 14)
+	var _chunks := FxLibrary.burst(stage, "plate_chunks", at.origin, 10)
+	if plate == null:
+		return null
+	var flung := FlungPlate.new()
+	stage.add_child(flung)
+	flung.global_transform = at
+	flung.add_child(plate)
+	LoosePaint.wear(flung)
+	var out := machine.global_position - ball
+	out.y = 0.0
+	var dir := out.normalized() if out.length() > 0.1 else -machine.global_basis.z
+	flung.vel = dir * 9.5 + Vector3.UP * 8.5 + machine.global_basis.x * 2.5
+	flung.spin = Vector3(11.0, 6.5, -8.0) * motion_scale
+	if land.is_valid():
+		flung.floor_y = float(land.call(at.origin.x, at.origin.z)) + 0.15
+	return flung
 
 
 static func live_parts() -> int:

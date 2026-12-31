@@ -42,6 +42,8 @@ const WAITS := {
 	"lobber": {"puffs": true, "parts": {"LobberArm": [Vector3.BACK, 4.5, 4.4], "LobberBucket": [Vector3.BACK, -3.0, 4.4]}},
 	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 9.0, 6.2], "DispatcherMouth": [Vector3.BACK, 4.0, 3.1]}},
 	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 2.5, 5.2]}},
+	"drill_crew": {"puffs": true, "parts": {"DrillBit": [Vector3.UP, 2.5, 4.8]}},
+	"prop_crew": {"puffs": true, "parts": {"PropCanopy": [Vector3.BACK, 2.0, 5.6]}},
 }
 # It has stood at rest this long before that begins, then it grows to its full size in this time, and is gone in that.
 const WAITS_AFTER := 1.0
@@ -191,6 +193,11 @@ var number := 0
 var _gone := {}
 # Parts it has laid down somewhere for a while: not on it, but not lost either.
 var _lent := {}
+# Parts that grow back after they came off: how much of each is there, 0 to 1.
+var _growing := {}
+var _grow_s := 1.0
+# What its enemy moves by itself, on top of every pose: [turn, shift], by part.
+var _stirs := {}
 var _feet := 0.0
 # The ground it rolls on while it is tipped over: its rise along the world's X, its height under the middle, its rise
 # along Z.
@@ -478,6 +485,8 @@ func settle() -> void:
 	_burn(0.0)
 	_gone.clear()
 	_lent.clear()
+	_growing.clear()
+	_stirs.clear()
 	_up = Vector3.UP
 	_rolling = false
 	_lift = 0.0
@@ -674,6 +683,7 @@ func _physics_process(delta: float) -> void:
 	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
 	_aim(_pull())
 	_wait(delta)
+	_grow(delta)
 	_turn_head(delta)
 	_give_way(delta)
 	var red := -1.0 if _is_dazed() else (1.0 if _pose in RED else 0.0)
@@ -1016,6 +1026,9 @@ func _write() -> void:
 				off.y += _give
 			else:
 				rot = Quaternion(Vector3.UP, _give) * rot
+		if _stirs.has(bone_name):
+			rot *= _stirs[bone_name][0]
+			off += _stirs[bone_name][1]
 		if _wheels[i] != 0.0:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)
@@ -1110,8 +1123,33 @@ func _deepest(stands: Transform3D, up: Vector3, ground: float) -> float:
 
 func _write_sizes() -> void:
 	for part_name in _row.pieces:
-		_shrink(_row.pieces[part_name].bone, 0.0 if _gone.has(part_name) or _lent.has(part_name) else 1.0)
+		_shrink(_row.pieces[part_name].bone, 0.0 if _gone.has(part_name) or _lent.has(part_name) else float(_growing.get(part_name, 1.0)))
 	_shrink(String(_row.table.load), 0.0 if _gone.has(LOAD) else _load)
+
+
+# Moves one part on top of whatever pose it is in, until told otherwise: a drill that runs, a plate that rattles. Both
+# along the part's own axes at rest.
+func stir(bone_name: String, turn: Quaternion, shift := Vector3.ZERO) -> void:
+	_stirs[bone_name] = [turn, shift]
+
+
+# Has parts that came off grow out of their joints again.
+func grow_back(part_names: Array, seconds: float) -> void:
+	_grow_s = maxf(seconds, 0.001)
+	for part_name: String in part_names:
+		if _gone.erase(part_name):
+			_growing[part_name] = 0.0
+	_write_sizes()
+
+
+func _grow(delta: float) -> void:
+	if _growing.is_empty():
+		return
+	for part_name: String in _growing.keys():
+		_growing[part_name] += delta / _grow_s
+		if _growing[part_name] >= 1.0:
+			var _whole := _growing.erase(part_name)
+	_write_sizes()
 
 
 # While `away`, the part is not drawn on it, because its owner shows it somewhere else.
@@ -1157,6 +1195,7 @@ func take_off(part_name: String) -> Node3D:
 	loose.set_instance_shader_parameter("inst_number", number)
 	loose.set_instance_shader_parameter("inst_lamp", -1.0)
 	_gone[part_name] = true
+	var _stopped := _growing.erase(part_name)
 	for other in _row.pieces:
 		if not _gone.has(other) and _hangs_on(String(_row.pieces[other].bone), String(_row.pieces[part_name].bone)):
 			var hung := take_off(other)

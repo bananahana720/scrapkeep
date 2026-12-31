@@ -26,6 +26,9 @@ const ROWS := {
 	"one_jaw": {"kinds": ["pit_jaw"]},
 	"one_winch": {"kinds": ["winch_drone"]},
 	"one_anchor": {"kinds": ["anchor_crew"]},
+	"one_drill": {"kinds": ["drill_crew"]},
+	"one_swarm": {"kinds": ["lamp_swarm"]},
+	"one_prop": {"kinds": ["prop_crew"]},
 	"hooker_pack": {"kinds": ["hooker", "chaser", "chaser", "chaser", "chaser"]},
 	"jaw_pack": {"kinds": ["pit_jaw", "pit_jaw", "burrower", "burrower"]},
 }

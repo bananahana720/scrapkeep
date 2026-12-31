@@ -646,31 +646,6 @@ func _on_charge_crash(cause: String) -> void:
 		FxLibrary.burst(world_root, "steam_puff", global_position, 8)
 
 
-class FlungPlate extends Node3D:
-	const LIFE := 0.72
-	const GRAVITY := 24.0
-	var vel := Vector3.ZERO
-	var spin := Vector3.ZERO
-	var floor_y := -INF
-	var _t := 0.0
-
-	func _physics_process(delta: float) -> void:
-		_t += delta
-		vel.y -= GRAVITY * delta
-		global_position += vel * delta
-		if global_position.y < floor_y:
-			global_position.y = floor_y
-			vel.y = absf(vel.y) * 0.35
-			vel.x *= 0.65
-			vel.z *= 0.65
-		rotation += spin * delta * EnemyMotion.motion_scale
-		var fade := clampf((_t - LIFE * 0.55) / (LIFE * 0.45), 0.0, 1.0)
-		var s := maxf(0.01, 1.0 - fade)
-		scale = Vector3.ONE * s
-		if _t >= LIFE:
-			queue_free()
-
-
 func _lose_plate() -> void:
 	if _plate == null:
 		return
@@ -682,24 +657,10 @@ func _lose_plate() -> void:
 func _fling_plate() -> void:
 	if _plate == null or world_root == null or not is_inside_tree():
 		return
-	var at := _plate.global_position
-	FxLibrary.burst(world_root, "brass_spark", at, 14)
-	FxLibrary.burst(world_root, "plate_chunks", at, 10)
-	if _plate.mesh == null or _plate.mesh is PrimitiveMesh:
-		return
-	var flung := FlungPlate.new()
-	flung.name = "FlungBrutePlate"
-	world_root.add_child(flung)
-	flung.global_transform = _plate.global_transform
-	flung.add_child(_plate_shard())
-	LoosePaint.wear(flung)
-	var out := global_position - _real_ball()
-	out.y = 0.0
-	var dir := out.normalized() if out.length() > 0.1 else -global_basis.z
-	flung.vel = dir * 9.5 + Vector3.UP * 8.5 + global_basis.x * 2.5
-	flung.spin = Vector3(11.0, 6.5, -8.0)
-	if terrain != null and terrain.has_method("height"):
-		flung.floor_y = float(terrain.height(at.x, at.z)) + 0.15
+	var drawn := _plate.mesh != null and not _plate.mesh is PrimitiveMesh
+	var flung := EnemyMotion.fling_plate(_plate_shard() if drawn else null, _plate.global_transform, self, world_root, _real_ball(), _shed_floor())
+	if flung != null:
+		flung.name = "FlungBrutePlate"
 
 
 func _plate_shard() -> MeshInstance3D:

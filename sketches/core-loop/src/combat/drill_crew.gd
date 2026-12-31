@@ -22,6 +22,12 @@ const JET_SHOVE := 6.0
 const JET_BLAST_RADIUS := 3.2
 const JET_SAMPLE_STEP := 3.0
 
+# A hit that leaves the plate on shakes it: this long, so often, and so far at first (radians, metres).
+const RATTLE_S := 0.35
+const RATTLES := 5.0
+const RATTLE_TURN := 0.09
+const RATTLE_M := 0.06
+
 var plates := 1
 var plates_popped := 0
 var bores := 0
@@ -68,6 +74,7 @@ func _build_tool() -> void:
 		_crew.free()
 		_crew = null
 		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		_fit_bore_teeth(Palette.HAZARD)
 		return
 	var parts := _parts()
 	if not parts.is_empty():
@@ -116,7 +123,11 @@ func _fit_screw(body: Node3D) -> void:
 		var mount := turn * Vector3(0.0, 0.41 - 0.023 * index, -1.0 + 0.18 * index)
 		var tooth := turn * Basis(Vector3.RIGHT, 0.39)
 		thread.place(index, Transform3D(tooth.scaled(Vector3.ONE * (0.94 - index * 0.035)), mount))
-	_bore_teeth = Forge.cluster(_visual_parent(), "Cutters", 10, Palette.SODIUM)
+	_fit_bore_teeth(Palette.SODIUM)
+
+
+func _fit_bore_teeth(light: Color) -> void:
+	_bore_teeth = Forge.cluster(_visual_parent(), "Cutters", 10, light)
 	_bore_teeth.top_level = true
 	_bore_teeth.visible = false
 	for index in 10:
@@ -146,7 +157,54 @@ func _wind_turn(progress: float) -> float:
 	return warn_seconds * (3.0 * progress + 5.0 * progress * progress + 25.0 * high_gear * high_gear)
 
 
+func _withdrawal() -> float:
+	match phase:
+		Phase.WARN:
+			return clampf(_warn_progress(), 0.0, 1.0)
+		Phase.LIVE:
+			return 1.0 - clampf(_t / live_seconds, 0.0, 1.0)
+	return 0.0
+
+
+# How far the auger has turned in this phase: slow while it waits, up through the gears in the warning, down in the blow.
+func _phase_turn(withdrawal: float) -> float:
+	match phase:
+		Phase.WARN:
+			return _wind_turn(withdrawal)
+		Phase.LIVE:
+			var age := 1.0 - withdrawal
+			return _wind_turn(1.0) + live_seconds * age * (35.5 - 16.55 * age)
+	return _t * 2.4
+
+
+# The ground is cut up where the bore will come down.
+func _pose_bore_teeth(withdrawal: float, motion: float) -> void:
+	var ring := telegraph() if not _core_jet and phase != Phase.ROAM else null
+	if _bore_teeth.visible != (ring != null):
+		_bore_teeth.visible = ring != null
+	if ring != null:
+		var yaw := Basis(Vector3.UP, -_auger_spin * 0.4 * motion)
+		_bore_teeth.transform = Transform3D(yaw.scaled(Vector3.ONE * (1.0 + withdrawal * 0.52)),
+			ring.center + Vector3.UP * lerpf(-0.25, 0.06, withdrawal))
+
+
+# The body holds its poses itself. The drill's running and the plate's rattle come on top.
+func _pose_machine() -> void:
+	var body: EnemyClips.MachineBody = machine
+	var motion := _creature_motion()
+	var withdrawal := _withdrawal()
+	_auger_spin = wrapf(_spin_start + _phase_turn(withdrawal) * motion, -PI, PI) if motion > 0.0 else 0.0
+	body.stir("DrillBit", Quaternion(Vector3.BACK, _auger_spin))
+	_pose_bore_teeth(withdrawal, motion)
+	_plate_rattle = maxf(0.0, _plate_rattle - get_physics_process_delta_time() / RATTLE_S)
+	var buzz := (0.2 * withdrawal + _plate_rattle) * sin(_auger_spin * 5.0 + _plate_rattle * RATTLES * TAU) * motion
+	body.stir("DrillPlate", Quaternion(Vector3.BACK, RATTLE_TURN * buzz), Vector3(0.0, absf(buzz) * RATTLE_M, 0.0))
+
+
 func _pose() -> void:
+	if machine != null:
+		_pose_machine()
+		return
 	if _bit == null:
 		return
 	var motion := _creature_motion()
@@ -157,27 +215,20 @@ func _pose() -> void:
 			_bit.basis = _bit_rest_basis * Basis(Vector3.BACK, _auger_spin)
 		return
 	_settled = idle
-	var withdrawal := 0.0
-	if not is_dead():
-		if phase == Phase.WARN:
-			withdrawal = clampf(_warn_progress(), 0.0, 1.0)
-		elif phase == Phase.LIVE:
-			withdrawal = 1.0 - clampf(_t / live_seconds, 0.0, 1.0)
+	var withdrawal := 0.0 if is_dead() else _withdrawal()
 	var brace := withdrawal
 	var heat := 0.0
 	var drive := 0.0
 	var kick := 0.0
-	var turn := _t * 2.4
+	var turn := _phase_turn(withdrawal)
 	if phase == Phase.WARN:
 		heat = 0.32 * withdrawal + 0.68 * smoothstep(0.55, 0.94, withdrawal)
-		turn = _wind_turn(withdrawal)
 	elif phase == Phase.LIVE:
 		var age := 1.0 - withdrawal
 		brace = 1.0 - smoothstep(0.0, 0.32, age)
 		drive = (1.0 - brace) * (1.0 - 0.38 * smoothstep(0.38, 1.0, age))
 		kick = smoothstep(0.18, 0.46, age) * (1.0 - smoothstep(0.5, 1.0, age))
 		heat = 1.0 - smoothstep(0.34, 1.0, age)
-		turn = _wind_turn(1.0) + live_seconds * age * (35.5 - 16.55 * age)
 	elif recovering():
 		drive = 0.62 * smoothstep(0.16, 0.88, recover_left / recovery_seconds)
 	var chassis := _rig.pose(brace * motion, drive * motion, kick * motion, heat)
@@ -185,13 +236,7 @@ func _pose() -> void:
 	var extension := 0.42 * drive * motion - 0.25 * withdrawal
 	_bit.transform = chassis * Transform3D(_bit_rest_basis * Basis(Vector3.BACK, _auger_spin),
 		_bit_rest + Vector3.BACK * extension)
-	var ring := telegraph() if not _core_jet and phase != Phase.ROAM else null
-	if _bore_teeth.visible != (ring != null):
-		_bore_teeth.visible = ring != null
-	if ring != null:
-		var yaw := Basis(Vector3.UP, -_auger_spin * 0.4 * motion)
-		_bore_teeth.transform = Transform3D(yaw.scaled(Vector3.ONE * (1.0 + withdrawal * 0.52)),
-			ring.center + Vector3.UP * lerpf(-0.25, 0.06, withdrawal))
+	_pose_bore_teeth(withdrawal, motion)
 	if _plate != null and _plate.visible:
 		_plate_rattle = maxf(0.0, _plate_rattle - get_physics_process_delta_time() * 4.0)
 		var buzz := (0.012 * withdrawal + 0.04 * _plate_rattle) * sin(_auger_spin * 5.0) * motion
@@ -209,9 +254,10 @@ func _on_end() -> void:
 	_core_jet = false
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
+	if _bore_teeth != null:
+		_bore_teeth.visible = false
 	if _bit != null:
 		_rig.pose(0.0, 0.0, 0.0, 0.0)
-		_bore_teeth.visible = false
 		_bit.position = _bit_rest
 		_bit.basis = _bit_rest_basis
 	if _plate != null:
@@ -354,10 +400,13 @@ func shed_plate() -> bool:
 	if _plate != null:
 		_plate.visible = false
 	elif machine != null:
-		# The plate is gone for good. Nobody picks up the loose piece.
 		var loose: Node3D = machine.take_off("Part_Shield")
 		if loose != null:
-			loose.free()
+			var at := Transform3D(Basis.IDENTITY, loose.position)
+			loose.position = Vector3.ZERO
+			var flung := EnemyMotion.fling_plate(loose, at, self, world_root, _real_ball(), _shed_floor())
+			if flung != null:
+				flung.name = "FlungDrillPlate"
 	return true
 
 
