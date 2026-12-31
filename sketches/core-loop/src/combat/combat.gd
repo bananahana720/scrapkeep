@@ -130,6 +130,8 @@ const ARRIVAL_STILL_S := 20.0
 const ARRIVAL_ROLLS_MPS := 1.0
 # What items and devices do by themselves. Every other strike is the player's own.
 const BY_ITSELF := ["item_proc", "persistent_actor"]
+# How long a timed shot has to land and still wins health back.
+const TIMED_SHOT_S := 1.0
 # Falls the ball causes without a strike before them.
 const BALL_FALLS := ["air_ram", "boomerang_bat", "tear"]
 const HAND_LINE := ["latched_body", "smash_committed", "fling", "tether_fling"]
@@ -219,6 +221,7 @@ var _warden_slam_hits := 0
 var _boss_add_ids := {}
 var _forced_source := ""
 var _by_hand := false
+var _timed_until := -1.0
 var _warden_warned := {}
 var stage_defs = null
 
@@ -1241,9 +1244,23 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 		eb.note_hand()
 	var hit := door.pass_hit({"enemy": enemy, "kind": kind, "force": force, "part": part, "source": source,
 		"impact": impact, "dunk": dunk, "chip": chip, "contact": contact, "element": element})
+	if _by_hand:
+		_strike_back(enemy, String(hit["cls"]))
 	_by_hand = outer
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
+
+
+# A ram, a slam or a timed shot of the player's own wins the last blow back. Plain fire does not.
+func _strike_back(enemy: Node3D, cls: String) -> void:
+	if ctx.run.wound() <= 0.0 or not is_instance_valid(enemy):
+		return
+	var shot := cls == "weapon"
+	if shot and _timed_until < _clock or not shot and cls not in ["ram_or_contact", "drop_or_slam"]:
+		return
+	var heavy := bool(enemy.get_meta("elite_pack", false)) or enemy.has_method("is_big_body") and bool(enemy.call("is_big_body"))
+	if ctx.run.strike_back(enemy, heavy) > 0.0 and shot:
+		_timed_until = -1.0
 
 
 func _door_armour(hit: Dictionary) -> void:
@@ -7084,6 +7101,7 @@ static func _timed(shot: Dictionary) -> bool:
 func note_shots(shots: Array, in_window := false) -> bool:
 	var timed: bool = in_window or shots.any(_timed)
 	if timed or shots.any(_full_charge):
+		_timed_until = _clock + TIMED_SHOT_S
 		var items: RefCounted = ctx.build.effects
 		if items.call("timed_shot"):
 			var drawn: Effects = effects
