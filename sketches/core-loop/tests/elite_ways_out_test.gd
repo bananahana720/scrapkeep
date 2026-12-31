@@ -111,6 +111,13 @@ func _carrier(id: String, kind: String, back: Vector3) -> Node3D:
 	carrier.walk_speed = 0.0
 	@warning_ignore("unsafe_property_access", "unsafe_method_access")
 	carrier.world_root.set_meta(AttackBudget.OFF_META, true)
+	if kind == "plated_brute":
+		@warning_ignore("unsafe_method_access")
+		carrier.trigger_affix_warn(ball - carrier.global_position)
+	else:
+		# Its own attacks stay out of this.
+		@warning_ignore("unsafe_property_access")
+		carrier.attack_range = 0.0
 	return carrier
 
 
@@ -144,10 +151,6 @@ func _case(id: String, kind: String, place: String) -> void:
 		await physics_frame
 		if not is_instance_valid(carrier):
 			break
-		@warning_ignore("unsafe_property_access")
-		if mark == null and "_rest" in carrier:
-			# Its own attacks stay out of this.
-			carrier._rest = 9.0 if kind != "plated_brute" else 0.0
 		if mark == null:
 			@warning_ignore("unsafe_method_access")
 			mark = carrier.telegraph() if kind == "plated_brute" else carrier.elite_mark()

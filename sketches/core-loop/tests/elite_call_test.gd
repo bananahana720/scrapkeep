@@ -17,6 +17,7 @@ const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Brute := preload("res://src/combat/plated_brute.gd")
 const T := preload("res://tests/support/t.gd")
+const PlantLines := preload("res://tests/support/plant_lines.gd")
 const TRICK := "cave_tremor"
 # It waits so far behind the ball that the camera, which hangs behind it too, does not see it. Then it stands close by.
 const AWAY_M := 22.0
@@ -32,13 +33,7 @@ var t := T.new("elite_call_test")
 
 
 func _initialize() -> void:
-	for plant: String in PLANTS:
-		if T.plant_active(plant):
-			var script: GDScript = load(PLANTS[plant][0])
-			assert(script.source_code.contains(PLANTS[plant][1]), "the planted line is gone")
-			script.source_code = script.source_code.replace(PLANTS[plant][1], PLANTS[plant][2])
-			@warning_ignore("return_value_discarded")
-			script.reload()
+	PlantLines.lay(PLANTS)
 	_run.call_deferred()
 
 

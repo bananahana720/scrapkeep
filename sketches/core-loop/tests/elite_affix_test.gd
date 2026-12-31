@@ -4,6 +4,7 @@ extends SceneTree
 # PLANT --plant-blow-up-walls -> [probe up a wall outside tele.contains]
 # PLANT --plant-small-mark -> [stamp: a crown stands on its crest, large enough for 25 m]
 # PLANT --plant-short-post -> [arc_fence: the crown's post stands on its crest]
+# PLANT --plant-own-feet -> [cave_tremor of a hooker from 12 m lies on the ball]
 # PLANT --plant-red-crest -> [stamp: neither its crest nor its ring wears the red of a warning]
 
 const T := preload("res://tests/support/t.gd")

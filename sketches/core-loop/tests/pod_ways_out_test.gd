@@ -15,7 +15,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Pod := preload("res://src/combat/splitter_pod.gd")
 const T := preload("res://tests/support/t.gd")
-const EDGE := " - EDGE_M"
+const PlantLines := preload("res://tests/support/plant_lines.gd")
 const SEEN_S := 0.35
 const WAYS := 24
 # A ball that pushes this long and still comes on slower than this is held, also one that a pod pushes aside.
@@ -39,12 +39,7 @@ var blows := 0
 
 
 func _initialize() -> void:
-	if T.plant_active("--plant-blunt-edge"):
-		var script: GDScript = load("res://src/combat/splitter_pod.gd")
-		assert(script.source_code.contains(EDGE), "the planted line is gone")
-		script.source_code = script.source_code.replace(EDGE, "")
-		@warning_ignore("return_value_discarded")
-		script.reload()
+	PlantLines.lay({"--plant-blunt-edge": ["res://src/combat/splitter_pod.gd", " - EDGE_M", ""]})
 	_run.call_deferred()
 
 

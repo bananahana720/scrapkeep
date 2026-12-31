@@ -66,14 +66,18 @@ func _spawn():
 	return unit
 
 
-# Drive one throw by hand: commit, hold the ball in the ring, set the line state, and step until
-# the unit is back to roaming. The line flags are set again each frame so the frozen player's tick
-# cannot clear them before the landing.
-func _throw(unit, hooked: bool, gliding: bool, interrupt := false, height := 0.0) -> void:
+func _begin(unit) -> void:
 	unit._rest = 99.0
 	unit.next_attack = "line"
 	unit.phase = unit.Phase.ROAM
 	unit._warn(unit._flat_to_ball())
+
+
+# Drive one throw by hand: commit, hold the ball in the ring, set the line state, and step until
+# the unit is back to roaming. The line flags are set again each frame so the frozen player's tick
+# cannot clear them before the landing.
+func _throw(unit, hooked: bool, gliding: bool, interrupt := false, height := 0.0) -> void:
+	_begin(unit)
 	if interrupt:
 		await physics_frame
 		unit.knock(Vector3.RIGHT, 20.0)
@@ -99,8 +103,7 @@ func _run() -> void:
 	await physics_frame
 	stuck = kit.hooked
 	t.check("line fake without a drive", stuck, "kit.hooked stays true across a frozen tick: %s" % stuck)
-	unit._rest = 99.0
-	unit._warn(unit._flat_to_ball())
+	_begin(unit)
 	var open: Dictionary = facts[0] if not facts.is_empty() else {}
 	var tele = unit.telegraph()
 	t.check("E22 windup PROJECTILE", open.get("row", "") == "E22" and open.get("phase", "") == "windup" and tele != null and tele.type == Threat.Type.PROJECTILE,
@@ -195,14 +198,11 @@ func _ahead_of_the_ball() -> void:
 		var hits := []
 		@warning_ignore("unsafe_method_access", "unsafe_property_access")
 		unit.hit_player.connect(func(amount: float, _shove: Vector3) -> void: hits.append(amount))
-		@warning_ignore("unsafe_property_access")
-		unit._rest = 99.0
-		for frame in 20:
+		for frame in 5:
 			@warning_ignore("unsafe_method_access")
 			game.player.set_velocity_now(rolls + Vector3.DOWN)
 			await physics_frame
-		@warning_ignore("unsafe_method_access")
-		unit._warn(unit._flat_to_ball())
+		_begin(unit)
 		@warning_ignore("unsafe_method_access")
 		var ring: Node3D = unit.telegraph()
 		@warning_ignore("unsafe_method_access")

@@ -1,12 +1,17 @@
 # smoke: solo timeout=180s
 extends SceneTree
 
+# guards: src/combat/gap_net.gd _shock_below _string
+# PLANT --plant-no-shock -> [standing on the mark: shocks], [rolling over it at 6 m/s: shocks]
+# PLANT --plant-pushes -> [standing on the mark: no push]
+#
 # In the parks a net machine stands on level ground, with no gap to hang its net over. The red mark under the live net has
 # to mean something there: it shocks a slow ball that is on it, once, without taking its speed. A fast one goes through.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const GapNet := preload("res://src/combat/gap_net.gd")
 const T := preload("res://tests/support/t.gd")
+const PlantLines := preload("res://tests/support/plant_lines.gd")
 
 # The longest a charge may take, from the machine's arrival to its end.
 const CHARGE_S := 6.7
@@ -18,6 +23,10 @@ var home := Vector3.ZERO
 
 
 func _initialize() -> void:
+	PlantLines.lay({
+		"--plant-no-shock": ["res://src/combat/gap_net.gd", "	_shock_below(player, ball)\n", ""],
+		"--plant-pushes": ["res://src/combat/gap_net.gd", "hit_player.emit(SHOCK_DAMAGE, Vector3.ZERO)", "hit_player.emit(SHOCK_DAMAGE, Vector3.UP)"],
+	})
 	_run.call_deferred()
 
 
