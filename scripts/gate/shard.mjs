@@ -216,18 +216,23 @@ export const SUSPECT_LOAD_FACTOR = 0.5;
 export function classifyFailure(test, soloResults, ledgerRows, evidence = null, failed = null) {
   const carried = callFailure(test, soloResults, ledgerRows);
   const broken = failed?.scriptError ? [SCRIPT_ERROR] : [];
+  const redRow = carried.call === "carried" && carried.row.kind === "red";
+  const passesNowAndThen = carried.call === "new-flake" || carried.row?.kind === "flake";
   const unnamed =
-    failed && carried.call === "carried"
-      ? carried.row.kind === "red"
-        ? uncoveredChecks(carried.row, failed)
-        : broken
-      : [];
+    failed && redRow
+      ? uncoveredChecks(carried.row, failed)
+      : carried.call !== "mismatch" && passesNowAndThen
+        ? broken
+        : [];
+  const covers = carried.row?.checks?.join("; ") ?? "a test that fails now and then";
   const call =
     unnamed.length > 0
       ? {
           ...carried,
           call: "new-red",
-          note: `fails a check its row does not name: ${unnamed.join("; ")}. The row covers only ${carried.row.checks?.join("; ") ?? "a test that fails now and then"} (ruling dx): fix it, or have the coordinator add the check to the row with its cause`,
+          note: carried.row
+            ? `fails a check its row does not name: ${unnamed.join("; ")}. The row covers only ${covers} (ruling dx): fix it, or have the coordinator add the check to the row with its cause`
+            : `prints a script error (${SCRIPT_ERROR}) in the run that failed. Passing alone does not excuse it: fix it`,
         }
       : carried;
   const loadCanExplain = unnamed.every((word) => word === TIME_OUT);

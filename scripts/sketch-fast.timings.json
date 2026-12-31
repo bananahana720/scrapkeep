@@ -139,7 +139,7 @@
     "tests/beacon_crowd_live_test.gd": 20263,
     "tests/beacon_open_level_test.gd": 12500,
     "tests/bindings_table_test.gd": 5600,
-    "tests/blazing_cache_test.gd": 15400,
+    "tests/blazing_cache_test.gd": 900000,
     "tests/boarding_test.gd": 22224,
     "tests/body_run_warning_test.gd": 9200,
     "tests/boot_card_test.gd": 25800,

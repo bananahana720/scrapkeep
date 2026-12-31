@@ -261,6 +261,16 @@ test("every failed run of a listed test is read against its row, not only the la
   const flaky = [
     { test: "flaky_test", kind: "flake", owner: "a", review: "b", cause: "c", checks: null },
   ];
+  const unlisted = (text) =>
+    classifyFailure(
+      "new_test",
+      [true],
+      flaky,
+      null,
+      whatFailed([{ ok: false, text, timedOut: false }]),
+    );
+  assert.equal(unlisted(pin).call, "new-flake");
+  assert.equal(unlisted(pin + "SCRIPT ERROR: Invalid call\n").call, "new-red");
   const sometimes = (text) =>
     classifyFailure(
       "flaky_test",
