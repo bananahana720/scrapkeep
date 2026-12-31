@@ -312,14 +312,15 @@ export function whatFailed(runs, platform = process.platform) {
       : failedChecks(entry.text))
       if (!labels.includes(label)) labels.push(label);
   }
+  const prints = (pattern) =>
+    failed.some(
+      (entry) => entry.text !== null && pattern.test(withoutTeardownNoise(entry.text, platform)),
+    );
   return {
     labels,
     timedOut: failed.some((entry) => entry.timedOut),
-    errorLine: failed.some(
-      (entry) =>
-        entry.text !== null &&
-        /^(?:SCRIPT ERROR|ERROR)\b/m.test(withoutTeardownNoise(entry.text, platform)),
-    ),
+    errorLine: prints(/^ERROR\b/m),
+    scriptError: prints(/^SCRIPT ERROR\b/m),
   };
 }
 

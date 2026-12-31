@@ -14,6 +14,7 @@ export const CHECK_COLUMN = "check";
 export const CHECK_SEPARATOR = ";;";
 export const TIME_OUT = "TIME-OUT";
 export const ERROR_LINE = "ERROR-LINE";
+export const SCRIPT_ERROR = "SCRIPT-ERROR";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -109,15 +110,19 @@ export function parseLedger(text) {
   return { rows, problems, hasChecks };
 }
 
-const RESERVED = [TIME_OUT, ERROR_LINE];
+const RESERVED = [TIME_OUT, ERROR_LINE, SCRIPT_ERROR];
 const checkPattern = (named) => globToRegExp(named);
 
-export function uncoveredChecks(row, { labels = [], timedOut = false, errorLine = false } = {}) {
+export function uncoveredChecks(
+  row,
+  { labels = [], timedOut = false, errorLine = false, scriptError = false } = {},
+) {
   if (!row?.checks) return [];
   const patterns = row.checks.filter((named) => !RESERVED.includes(named)).map(checkPattern);
   const words = [
     ...(timedOut ? [TIME_OUT] : []),
-    ...(errorLine || (labels.length === 0 && !timedOut) ? [ERROR_LINE] : []),
+    ...(scriptError ? [SCRIPT_ERROR] : []),
+    ...(errorLine || (labels.length === 0 && !timedOut && !scriptError) ? [ERROR_LINE] : []),
   ];
   return [
     ...labels.filter((label) => !patterns.some((pattern) => pattern.test(label))),
