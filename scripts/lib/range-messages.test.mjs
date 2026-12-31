@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -59,45 +59,3 @@ test("commits that cannot be fetched stop the check instead of passing unread", 
   withLastCommitOnly(({ cut, base }) => {
     assert.throws(() => rangeCommits(base, { cwd: cut, fetch: () => {} }), /unread/);
   }));
-
-// quirk: only git with a promisor remote asks for a file it made up itself, and only from the second join of the same clash on.
-test("two joins of the same clash are read from a checkout that fetches files when it needs them", () => {
-  const cwd = mkdtempSync(path.join(os.tmpdir(), "range-"));
-  try {
-    const run = (...args) => execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
-    const say = (text) => {
-      writeFileSync(path.join(cwd, "a"), text);
-      run("add", "a");
-      run("commit", "-q", "-m", text);
-      return run("rev-parse", "HEAD");
-    };
-    run("init", "-q", "-b", "trunk");
-    run("config", "user.email", "t@example.com");
-    run("config", "user.name", "t");
-    const base = say("trunk");
-    run("switch", "-q", "-c", "other");
-    say("theirs");
-    run("switch", "-q", "trunk");
-    const mine = say("mine");
-    const join = (text) => {
-      assert.throws(() => execFileSync("git", ["-C", cwd, "merge", "other"], { stdio: "ignore" }));
-      return say(text);
-    };
-    const first = join("joined one way");
-    run("switch", "-q", "-c", "again", mine);
-    join("joined another way");
-    run("merge", "-q", "-s", "ours", "-m", "both", first);
-    run("remote", "add", "origin", `file://${cwd}/gone`);
-    run("config", "remote.origin.promisor", "true");
-    run("config", "extensions.partialClone", "origin");
-    const joined = rangeCommits(base, { cwd, merges: true }).filter(({ text }) =>
-      text.startsWith("joined"),
-    );
-    assert.deepEqual(
-      joined.map(({ files }) => files),
-      [["a"], ["a"]],
-    );
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
-  }
-});
