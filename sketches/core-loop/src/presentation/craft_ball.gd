@@ -6,6 +6,7 @@ extends Node3D
 
 const Surface := preload("res://src/presentation/character_surface.gd")
 const CarriedThing := preload("res://src/presentation/carried_thing.gd")
+const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const Mood := preload("res://src/presentation/craft_mood.gd")
 const Wind := preload("res://src/presentation/craft_wind.gd")
@@ -107,6 +108,7 @@ var _hook: Node3D
 var _arm: Node3D
 var _claw: Node3D
 var _gun: Node3D
+var _seat: Node3D
 var _parts: Node3D
 
 
@@ -213,6 +215,8 @@ func hush_wall() -> void:
 
 
 static func _kept(view: Node, pod: Node) -> bool:
+	if view.get_parent().has_meta(CarrierBank.BODILESS):
+		return true  # the hull lamps and the tool of the moment
 	for path in [NODE_NAME, BallLooks.PILOT_NODE, CarriedThing.NODE]:
 		var root := pod.get_node_or_null(path)
 		if root != null and root != view and root.is_ancestor_of(view):
@@ -253,6 +257,7 @@ func build(stem: String, core: Node3D) -> void:
 	_arm = model.find_child("HookArm", true, false) as Node3D
 	_claw = model.find_child("HookClaw", true, false) as Node3D
 	_gun = model.find_child("Gun", true, false) as Node3D
+	_seat = model.find_child("Seat", true, false) as Node3D
 	for part in [_arm, _claw, model.find_child("HookDrum", true, false)]:
 		if part != null:
 			part.position -= _hook.position
@@ -278,6 +283,7 @@ func _process(delta: float) -> void:
 		_quiet_latecomers()
 		_find_pilot()
 	basis = _pod.get_meta("bank_local", Basis.IDENTITY)
+	_keep_seat_level()
 	_follow_ball()
 	_run_carriages(delta)
 	if is_instance_valid(_parts):
@@ -288,6 +294,26 @@ func _process(delta: float) -> void:
 func settle() -> void:
 	_sweep = 0.0
 	_process(0.0)
+
+
+# What stands outside the shell leans away from a steep slope. The seat and its levers stay level with the pilot.
+func _keep_seat_level() -> void:
+	var level := Transform3D(basis.inverse())
+	grips.transform = level * GRIPS
+	if _seat != null:
+		_seat.transform = level
+
+
+# What the ground must not meet: the gun as it stands on the ring that aims, and the rest that leans with it.
+func bank_hull() -> Dictionary:
+	var gun := PackedVector3Array()
+	var rest := PackedVector3Array()
+	for view: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if view == _gun:
+			gun = CarrierBank.hull(Transform3D(Basis.IDENTITY, view.position) * view.mesh.get_faces())
+		elif view.name in [&"Frame", &"Ring"]:
+			rest.append_array(view.transform * view.mesh.get_faces())
+	return {"ring": gun, "brackets": CarrierBank.hull(rest)}
 
 
 func _follow_ball() -> void:
