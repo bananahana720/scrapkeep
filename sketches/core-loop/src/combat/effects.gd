@@ -31,8 +31,8 @@ const STATUS_ARC_LIFE := 0.14
 const PLATE_M := 2.5
 const PLATE_BANDS := [-0.8, 0.0, 0.8]
 const PLATE_HALF_RAD := 0.75
-const PLATE_POINTS := 7
-const PLATE_WIDTH := 0.5
+const PLATE_POINTS := 11
+const PLATE_WIDTH := 0.7
 const BOLT_LIFE := 0.4
 const BALL_RING_POINTS := 25
 const BALL_RING_WIDTH := 0.3
@@ -216,8 +216,8 @@ func shut_plate(toward: Vector3, color: Color) -> void:
 		var _sized := points.resize(PLATE_POINTS)
 		for i in PLATE_POINTS:
 			var turn := lerpf(-PLATE_HALF_RAD, PLATE_HALF_RAD, float(i) / (PLATE_POINTS - 1))
-			points[i] = way.rotated(Vector3.UP, turn) * (PLATE_M - absf(band) * 0.3) + Vector3.UP * band
-		ball_ribbon(points, color, PLATE_WIDTH)
+			points[i] = way.rotated(Vector3.UP, turn) * PLATE_M + Vector3.UP * band
+		_add_ribbon({"points": points, "color": color, "width": PLATE_WIDTH, "life": BOLT_LIFE, "on_ball": true, "upright": true})
 
 
 # A ram through a machine: a bow wave thrown to both sides and a crest over it.
@@ -476,9 +476,11 @@ func _draw_bolt(entry: Dictionary) -> void:
 		if not _thick_open:
 			_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _thick)
 			_thick_open = true
-		for side in [across, along.cross(across)]:
-			var from: Vector3 = side * half_a
-			var to: Vector3 = side * half_b
+		# A plate stands upright. Any other line is two faces crossed, so that it is thick from every side.
+		var faces := [along.cross(across)] if entry.has("upright") else [across, along.cross(across)]
+		for side: Vector3 in faces:
+			var from := side * half_a
+			var to := side * half_b
 			for corner in [a - from, a + from, b + to, a - from, b + to, b - to]:
 				_mesh.surface_set_color(color)
 				_mesh.surface_add_vertex(corner)
