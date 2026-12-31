@@ -3119,6 +3119,11 @@ func set_voices_for_tests(voices: AudioStreamPlaybackPolyphonic) -> void:
 	_sfx = voices
 
 
+# How much a sound that another node plays has to step back just now.
+func room_offset(sound: String) -> float:
+	return _room_offset(sound)
+
+
 func _room_offset(sound: String, sounding := true) -> float:
 	if SimClock.display_msec() >= _room_until_ms:
 		return 0.0
