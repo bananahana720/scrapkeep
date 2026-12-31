@@ -123,7 +123,7 @@ const CATALOGUE := {
 		"icon": "damage", "rarity": "common", "tier": 2, "family": "class", "class_id": "runner_gunner", "tags": ["speed"],
 		"punch": 4.0, "mods": {"weapon_rate": 1.35}, "cooldown_scale": 0.8},
 
-	"sunforged_core": {"maker": "waking", "touches": "fire", "name": "Sunforged Core", "verb": "Timed shots load a power hit", "text": "+22 punch, +50% weapon damage, timed shot loads a power hit, 6s",
+	"sunforged_core": {"maker": "waking", "touches": "fire", "name": "Sunforged Core", "verb": "Timed shots load a power hit", "text": "+22 punch, +50% weapon damage, timed power hit",
 		"rarity": "rare", "tier": 3, "family": "weapon", "tags": ["kinetic", "mass"], "punch": 22.0,
 		"mods": {"weapon_damage": 1.5}, "trigger": "timed",
 		"effect": {"do": "arm_hit", "every": 6.0, "bonus": 1.0, "by": "timed_shot"}},
