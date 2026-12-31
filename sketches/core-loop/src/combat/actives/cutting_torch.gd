@@ -1,7 +1,6 @@
 extends RefCounted
 
 const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
-const Effects := preload("res://src/combat/effects.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 
@@ -285,8 +284,8 @@ func show_heat(enemy: Node3D, id: int, fraction: float) -> void:
 	_glow[id] = shown
 	var hot := float(shown) / HEAT_STEPS
 	var at := enemy.global_position
-	var effects: Effects = combat.effects
-	effects.hoop(enemy, GLOW_UP, combat.enemy_hull(enemy) + lerpf(GLOW_REACH.x, GLOW_REACH.y, hot), ActiveFx.peak(GLOW_COLD.lerp(COLOR, 0.5 + 0.5 * hot)), GLOW_LINE)
+	@warning_ignore("unsafe_method_access")
+	combat.effects.hoop(enemy, GLOW_UP, combat.enemy_hull(enemy) + lerpf(GLOW_REACH.x, GLOW_REACH.y, hot), GLOW_LINE, ActiveFx.peak(GLOW_COLD.lerp(COLOR, 0.5 + 0.5 * hot)))
 	combat.effects.spark(at + Vector3.UP, ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
 	if hot >= 0.5:
 		var field = _field()

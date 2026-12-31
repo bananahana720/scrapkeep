@@ -181,7 +181,7 @@ func ribbon(points: PackedVector3Array, color: Color, width: float) -> void:
 
 # A thick ring lying flat round a machine, which shows something growing: the next one takes its place, and between the
 # two it goes wherever its machine goes.
-func hoop(on: Node3D, up: float, radius: float, color: Color, width: float) -> void:
+func hoop(on: Node3D, up: float, radius: float, width: float, color: Color) -> void:
 	for old: Dictionary in hoops_of(on):
 		_bolts.erase(old)
 	var middle := _drawn_at(on)
