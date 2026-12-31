@@ -147,6 +147,10 @@ var brindle_cobalt_offers: Array = []
 var brindle_cobalt_picked := ""
 var _cobalt_gates: Node3D = null
 var _choice_s := 0.0
+# Since the last crash a ram has stopped him once, so his bow is set against the next.
+var _bow_set := false
+# The first of his two last crashes is behind him.
+var _came_back := false
 var _prepared_ship: Requisition
 var _arrival_frame := -1
 var _samples: Node3D
@@ -411,6 +415,7 @@ func advance(delta: float) -> void:
 	if _open_to_gain():
 		works.no_gain(delta)
 	works.cooling(delta, phase, ball)
+	works.step_horns(delta)
 	_step_vents(ball)
 	_step_hazards(delta, ball)
 	if not _stands():
@@ -558,6 +563,8 @@ func _enter_phase(next: int) -> void:
 		3:
 			_next_attack = clock
 			_runs_before_fire = Rules.RUNS_PER_FIRE
+			_bow_set = false
+			_came_back = false
 			ship.shed_armour()
 			ship.cockpit_open(true, "enter_scuttle")
 			_combo_left = -1
@@ -1686,6 +1693,8 @@ func _commit_charge(cued := false) -> void:
 	ship.set_hook_brace(false)
 	ship.cue("charge_warn", h.get_instance_id())
 	works.horn(from)
+	if _runs_twice():
+		works.horn(from, Rules.SECOND_HORN)
 	_publish("boss_attack_telegraphed", ["charge_wall" if _charge.into_wall else "charge", h.warn_seconds])
 
 
@@ -1785,6 +1794,11 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 		if _charge["into_wall"]:
 			works.crash(ship.global_position + _charge.heading * half)
 			var run: float = _charge["length"]
+			_bow_set = false
+			if _runs_twice():
+				_come_back(run)
+				return
+			_came_back = false
 			_stun(ChallengeDials.punish("brindle", Rules.WALL_STUN))
 			_backout.begin(arena, ship.global_position, ship.heading, Vector2(Requisition.HULL.x, Requisition.HULL.z) * 0.5, run)
 			_discover(CodexEntries.WALL_BAIT, ship.global_position)
@@ -1802,6 +1816,20 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 				_backout.begin(arena, ship.global_position, ship.heading, hull, _charge["travelled"])
 				_backout.hurry(Rules.CHARGE_RECOVER)
 			_charge = {"state": CHARGE_RECOVER, "timer": Rules.CHARGE_RECOVER}
+
+
+# His last plate asks for two crashes in a row.
+func _runs_twice() -> bool:
+	return state == FIGHT and phase == 3 and works.last_ask(phase) and not _came_back
+
+
+# The wall does not hold him this time. He tears loose, shut, and his next run is the one that opens him.
+func _come_back(run: float) -> void:
+	_came_back = true
+	var hull := Vector2(Requisition.HULL.x, Requisition.HULL.z) * 0.5
+	_backout.begin(arena, ship.global_position, ship.heading, hull, run)
+	_backout.hurry(Rules.CHARGE_RECOVER)
+	_charge = {"state": CHARGE_RECOVER, "timer": Rules.CHARGE_RECOVER}
 
 
 # The wall is what a dodge earns: the ball has left the place it had when the lane stood still, and the
@@ -1922,7 +1950,7 @@ func _keep_dry() -> void:
 
 # What the bar counts: one pip for each ask left in this phase.
 func tally() -> Dictionary:
-	return works.tally(phase) if state == FIGHT and is_instance_valid(works) else {}
+	return works.tally(phase) if state in [FIGHT, EJECT] and is_instance_valid(works) else {}
 
 
 func stunned() -> bool:
@@ -2513,7 +2541,7 @@ func plating_for(target, kind: String, part: String) -> float:
 			if stunned():
 				return Rules.OPEN_PLATING
 			if charging():
-				return Rules.CLASH_PUNCH
+				return Rules.BOW_SET if _bow_set else Rules.CLASH_PUNCH
 			return Rules.HULL_PLATING
 		"magnet":
 			return Rules.HULL_PLATING if kind in Rules.CONTACT_KINDS else 0.0
@@ -2570,6 +2598,7 @@ func on_struck(target, kind: String, part: String, result: Dictionary) -> void:
 	if target.role == "hull" and kind == "ram" and charging() \
 			and float(result.get("punch", 0.0)) >= float(result.get("plating", INF)):
 		clashes += 1
+		_bow_set = true
 		_stun(ChallengeDials.punish("brindle", Rules.CLASH_STUN), Rules.CLASH_RAM_AFTER)
 	if state != FIGHT:
 		return
@@ -2794,11 +2823,14 @@ func _present_opening(delta: float) -> void:
 
 func plate_reading() -> Dictionary:
 	# The open cockpit takes no hit of its own, so it is never what the plate asks for.
-	var reading := {"phase": phase if active() else 0, "open": false, "stuck": active() and works.stuck()}
+	var reading := {"phase": phase if active() else 0, "open": false, "stuck": active() and works.stuck(),
+		"line": "%d%s" % [phase, works.telling()] if active() else ""}
 	# He is lured from the wall. While the wall is about to burn, or burns, that order would lead into the fire.
 	# A job is named only then: an empty one would wipe the order of a warden's fight.
 	if active() and phase == 3 and hazards.any(_heats_bank):
 		reading.job = "leave_wall"
+	elif active() and _runs_twice():
+		reading.job = "bait_twice"
 	return reading
 
 

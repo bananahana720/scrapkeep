@@ -120,7 +120,7 @@ const ROW_COLOR := {"park_first": "activity_done", "find_warden": "warden_engage
 	"mind_dodge": "warden_engaged", "mind_strike": "boss_arena_entered", "mind_over": "boss_arena_entered", "mind_side": "boss_arena_entered",
 	"mind_weight": "boss_arena_entered", "mind_behind": "boss_arena_entered", "mind_run_up": "boss_arena_entered",
 	"shoot_magnets": "boss_arena_entered", "slam_caps": "boss_arena_entered", "bait_charge": "boss_arena_entered",
-	"ram_scooter": "boss_arena_entered", "leave_wall": "boss_arena_entered"}
+	"ram_scooter": "boss_arena_entered", "leave_wall": "boss_arena_entered", "bait_twice": "boss_arena_entered"}
 const RING_ROWS := ["find_warden", "break_guard", "smash_core", "grow_return", "break_warden", "charge_beacon",
 	"ride_sheet", "line_fight", "knock_caisson", "hear_tube", "ride_tube", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 const DONE_FACTS := {"yard_won": "yard"}
@@ -3021,7 +3021,7 @@ func _physics_process(delta: float) -> void:
 		var marked: bool = Threat.warning_up(get_tree()) if row.get("help_beside_fire", false) else get_tree().get_node_count_in_group(Threat.GROUP) > 0
 		_step_guard_waits()
 		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or _fight_lost()),
-			marked, _asked_words() if _guard_waits else str(read.get("phase", "")), GUARD_LINES if _guard_waits else row.get("help_lines", 1))
+			marked, _asked_words() if _guard_waits else str(read.get("line", read.get("phase", ""))), GUARD_LINES if _guard_waits else row.get("help_lines", 1))
 	_hud_phys_tick += 1
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
 	var slow_phys: bool = not horde_on or (_hud_phys_tick % 6) == 0

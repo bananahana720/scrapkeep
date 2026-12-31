@@ -23,12 +23,16 @@ const INTRO_SECONDS := 3.0
 const HULL_PLATING := 110.0
 const CLASH_PUNCH := 150.0
 const CLASH_STUN := 2.0
-# A ball that saw the crash from the far bank rolls 40 m to him inside this window.
-const WALL_STUN := 5.0
+# A ball that saw the crash from the far bank reaches him inside this window at 10 m/s. One that dawdles does not.
+const WALL_STUN := 4.0
 # Slag keeps this far from him while he is open, and his next lane waits until he has shut.
 const OPEN_DRY_R := 14.0
 # A ram that stops his run only opens him. The next one counts, from here on. After the ram that counts he shuts this soon.
 const CLASH_RAM_AFTER := 0.4
+# He learns from it: no ball breaks a bow this thick, and only the wall takes the plate off it again.
+const BOW_SET := 900.0
+# On his last plate he runs twice: out of the first crash he comes straight back, the second one opens him. Two horns say so.
+const SECOND_HORN := 0.4
 const OPEN_AFTER_RAM := 0.6
 const SHUT_BEAT := 0.5
 # The wall burns only after this many runs, so he never lets the player wait out a fire right after an opening.
