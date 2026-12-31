@@ -123,6 +123,7 @@ func _run() -> void:
 	_t.check("Interact knows the taken sites' devices and posts", armed and devices > 0, "%d devices" % devices)
 	_t.check("Siphon has a solid body on Flume adoption", _game.ctx.destructibles.has_piece(siphon)
 		and _game.ctx.destructibles.body_of(siphon).collision_layer == 1)
+	await _drawn()
 	var taken := _signature(activities.sites)
 	await _ticks(2)
 	_t.check("the taken sites' bodies are in the physics space", _bodies_in_space(holder) > 0, "%d" % _bodies_in_space(holder))
@@ -136,9 +137,7 @@ func _run() -> void:
 	await _ticks(2)
 	_t.check("the stage 2 retry built its own sites", _game.flow.stage() == 2 and activities.last_entry_adopted == 0, "adopted %d" % activities.last_entry_adopted)
 	_t.check("Siphon also exists on Flume retry", _game.ctx.destructibles.has_piece(siphon))
-	# The flooded trough puts its spray in place with its first drawn picture.
-	for i in 3:
-		await process_frame
+	await _drawn()
 	var built := _signature(activities.sites)
 	_t.check("the taken sites equal the entry's own build node for node", taken == built and taken.size() > plan_size,
 		"%d vs %d nodes, first difference %s" % [taken.size(), built.size(), _first_difference(taken, built)])
@@ -184,6 +183,12 @@ func _bodies_in_space(node: Node) -> int:
 
 # Every node under the sites, sorted per site (staggered retry builds near-first, flight builds in plan order):
 # class, name without Godot's @ suffix, and place to the centimetre.
+# The flooded trough puts its spray in place with its first drawn picture, so both sides of the comparison get some.
+func _drawn() -> void:
+	for i in 3:
+		await process_frame
+
+
 func _signature(sites: Array) -> PackedStringArray:
 	var blocks: Array[String] = []
 	for s in sites:
