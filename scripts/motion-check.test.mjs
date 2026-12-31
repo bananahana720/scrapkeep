@@ -292,6 +292,13 @@ test("a reference set: a sourced number can fail, an estimate only tells", () =>
   assert.deepEqual([row("cadence_hz").ok, row("cadence_hz").sourced], [false, false]);
 });
 
+test("the walk of a reference finds a clip that walks under another name", () => {
+  const rig = glb({ coal_walk: good.walk });
+  const walk = { source: 1, numbers: { speed_m_s: [5, 6] } };
+  const [row] = against(rig, check(rig), { moves: { walk } }, TABLE);
+  assert.deepEqual([row.ok, row.sourced], [false, true], row.text);
+});
+
 test("a turn is applied the right way round", () => {
   const [x, y, z] = turned(turn(0, 90), [0, 1, 0]);
   assert.ok(Math.hypot(x, y, z - 1) < 1e-9);

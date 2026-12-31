@@ -14,6 +14,8 @@ const HELP = `Check how a model moves. Reads the .glb alone, without the engine,
   node scripts/motion-check.mjs assets/models/pilot_rivet_craft.glb --angles
   node scripts/motion-check.mjs assets/models/brindle.glb --against <motion.json of the references>
 
+--against holds the joints of all clips you name to the reference, so name the walk when the reference is a walk. Its move "walk"
+is compared with the first clip that walks: speed_m_s, stride_m, cadence_hz (steps a second) and planted_fraction.
 A path may be inside sketches/core-loop or anywhere else. Without clip names it checks every clip.
 What it finds, each with clip, moment and joint:
   limit     an angle outside scripts/motion-limits.json
