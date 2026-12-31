@@ -212,6 +212,7 @@ const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Flood := preload("res://src/world/flood.gd")
 const FrontRubble := preload("res://src/world/front_rubble.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const Rogue := preload("res://src/combat/rogue.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 const RESET_KEYS := [
@@ -455,6 +456,7 @@ func _reset() -> void:
 	InkOutline.reset_for_tests()
 	PreviewStage.reset_for_tests()
 	AttackBudget.reset_ally(tree)
+	Rogue._reset()
 	BackgroundLoads._reset()
 	LayeredTextures._reset()
 	AttackBudget._reset()
