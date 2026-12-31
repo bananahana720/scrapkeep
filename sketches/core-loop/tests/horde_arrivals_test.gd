@@ -146,7 +146,7 @@ func _packs(view: EventView, gate: Gates) -> void:
 	_t.check("The roster and all six packs agree on the available signs", Director.KIND_NAMES.all(
 		func(kind): return Gates.PROFILES.has(kind)) and not seen.has("linker") and seen.has_all(["dispatcher", "foreman"]))
 	var twins := _twins(RosterDig.DIG_KINDS)
-	_t.check("No two gates of the second world look the same", twins.is_empty(), str(twins))
+	var _apart := _t.check("No two gates of the second world look the same", twins.is_empty(), str(twins))
 
 
 # Two machines of one world whose gates share a sign and are about as large look the same on arrival.
