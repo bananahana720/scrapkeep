@@ -1,4 +1,4 @@
-# smoke: solo timeout=900s
+# smoke: solo timeout=360s
 extends SceneTree
 
 # Next to a Warden no other machine has a bar or a fight (world.gd _warden_is_next). In every park the player gets, at
@@ -18,6 +18,11 @@ const Hitscan := preload("res://src/combat/hitscan.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
+
+# The parks up to these stages are played by the first and the second file, all later ones by the last.
+const FILES := ["rogue_warden_ground_test", "rogue_warden_ground_middle_test", "rogue_warden_ground_late_test"]
+const UP_TO := [2, 4]
 
 # These begin the fight with a ball that only stands in the yard.
 const YARD_WAKES := ["park_pit"]
@@ -42,7 +47,7 @@ const ROLL_MPS := 25.0
 const AHEAD_M := 45.0
 const ROLL_S := 8.0
 
-var t := T.new("rogue_warden_ground_test")
+var t := T.new(Shares.suite(self))
 var game
 var source := Intent.Scripted.new()
 var hits := []
@@ -55,6 +60,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	await _start()
+	await _parks()
+	game.free()
+	quit(t.verdict())
+
+
+func _start() -> void:
 	seed(1)
 	game = Game.new()
 	game.test_mode = true
@@ -69,13 +81,20 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	game.run.set_max_hp(1.0e6)
 	game.events.player_hit.connect(func(_amount: float, by: String): hits.append(by))
-	var usual := Engine.physics_ticks_per_second
 	Engine.max_physics_steps_per_frame = 8
+
+
+func _parks() -> void:
+	var share := Shares.mine(self, FILES)
+	if share == 0:
+		Shares.all_there(t, FILES)
+	var usual := Engine.physics_ticks_per_second
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--stage="):
 			only = int(arg.get_slice("=", 1))
 	for stage in range(1, ParkDefs.PARKS.size() + 1):
-		if only != 0 and stage != only:
+		var its_share := UP_TO.filter(func(last: int) -> bool: return stage > last).size()
+		if stage != only if only != 0 else its_share != share:
 			continue
 		for hz in RATES:
 			Engine.physics_ticks_per_second = hz
@@ -96,8 +115,6 @@ func _run() -> void:
 					await _enter(stage)
 					await _gives_way(hz, kind)
 	Engine.physics_ticks_per_second = usual
-	game.free()
-	quit(t.verdict())
 
 
 func _enter(stage: int) -> void:

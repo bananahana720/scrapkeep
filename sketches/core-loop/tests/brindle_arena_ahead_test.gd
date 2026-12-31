@@ -50,7 +50,7 @@ func _run() -> void:
 	_t.check("the gates instance both models and build the bowl from every kit, at most one step a tick",
 		Requisition._ahead.size() == 2 and bowl != null and bowl.built() and BowlDress._ahead.is_empty() and steps.all(func(d): return d <= 1),
 		"%d ticks, counts %s" % [waited, counts.slice(-8)])
-	_t.check("every model read ahead is whole and the bowl is dressed", not Requisition._ahead.values().has(null)
+	_t.check("every model read ahead is whole and the bowl is dressed", Requisition._ahead.values().all(is_instance_valid)
 		and bowl.get_node_or_null("ArenaBowlDress") != null and not bowl.is_inside_tree())
 	_t.check("the gates prepare the bowl's surface textures", Arena._looks_warm)
 	_t.check("the bowl built ahead stays built on later ticks", Arena.warm_ahead() and BowlDress._ahead.is_empty())

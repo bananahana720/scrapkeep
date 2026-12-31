@@ -557,7 +557,8 @@ func _brute_plate() -> Array:
 	MachineBody.enabled = true
 	brute.world_root = _yard
 	brute.strip_plate()
-	return _worn()
+	var flung := _yard.find_child("FlungBrutePlate", true, false)
+	return flung.get_children().filter(func(one: Node) -> bool: return one is MeshInstance3D) if flung != null else []
 
 
 func _crew_roof() -> Array:

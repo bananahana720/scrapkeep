@@ -1,6 +1,7 @@
 extends RefCounted
 
 const BossHazard := preload("res://src/boss/hazard.gd")
+const OreFall := preload("res://src/combat/pit_ore_fall.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const TelegraphScript := preload("res://src/combat/telegraph.gd")
@@ -138,6 +139,10 @@ const GATE_LINE_SIDE := 6.0
 const GATE_LINE_BACK := 14.0
 const GATE_LINE_NEAR := 2.0
 const GATE_MOUTH_S := 3.0
+# Held against something for this long within this reach, the ball rolls aside for a moment and tries again.
+const GATE_STILL_S := 5.0
+const GATE_STILL_M := 2.0
+const GATE_ASIDE_S := 2.5
 const TUBE_BACK_S := 2.5
 const GATE_LINE_LEAD := 6.0
 const VAULT_SECONDS := 45.0
@@ -153,6 +158,10 @@ const CONTACT_WINDOW_S := 120.0
 const PREDICT := 0.35
 const FIELD_RADIUS := 20.0
 const ESCAPE_DIRECTIONS := 16
+# What a turned stick does to a rolling ball, in m/s2, how far from a mark is far enough, and when a jump clears it.
+const DODGE_PUSH := 17.0
+const DODGE_ROOM := 1.5
+const DODGE_JUMP_S := 0.35
 const ESCAPE_REACH := [5.0, 9.0, 13.0, 18.0]
 const PUNCH_FADE := 4.0
 const KNOCK_S := 1.5
@@ -299,6 +308,9 @@ var _gate_falls := 0
 var _hoist_lines_up := false
 # How long the ball has stood in the mouth of a gate that does not take it.
 var _gate_mouth_s := 0.0
+var _gate_still_at := Vector3.INF
+var _gate_still_s := 0.0
+var _gate_aside_s := 0.0
 var _tube_back_s := 0.0
 var _stage := 0
 var _fight_phase := "charge"
@@ -397,6 +409,8 @@ var _warden_hp_at := -1.0
 var _warden_kinds := {}
 var _hoist_run := false
 var _hoist_ram := false
+# Somebody who knows the fight asks where the ball will be when the rock lands, not where it is.
+var _times_landing := false
 var _hoist_skip := -1
 var _harpoon_held := false
 var _line_hold_off := 0.0
@@ -481,6 +495,11 @@ static func class_index_for(seed_number: int, pilot := "") -> int:
 		if roster[i].id == pilot:
 			return i
 	return -1
+
+
+# Whether each hit since the last call was warned of, for the tools that watch the bot.
+func take_told() -> Array[String]:
+	return _fair.take_told()
 
 
 # What the bot is doing now, for the tools that watch it.
@@ -2907,7 +2926,14 @@ func _rope_approach(target: Node3D, ball: Vector3, delta: float) -> void:
 
 # The Pit: line up on a free skip's ramp, hop off its crest, slam the plate, and roll on through the middle.
 func _hoist_fight(target: Node3D, delta: float) -> void:
+	_times_landing = _kit("ore_phrase")
+	_hoist_hands(target, delta)
+	_times_landing = false
+
+
+func _hoist_hands(target: Node3D, delta: float) -> void:
 	var pit = target.mount_driver.pit
+	var ore: OreFall = pit.ore
 	var ball: Vector3 = game.player.ball_position()
 	var middle: Vector3 = pit.rig.global_position
 	var walls := _ignore_walls
@@ -2936,23 +2962,35 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 	if _hoist_run and (along < HOIST_DONE or off > HOIST_LANE):
 		_hoist_run = false
 		_hoist_skip = -1
-	elif not _hoist_run and _flat(ball, start) < HOIST_START:
+	elif not _hoist_run and _flat(ball, start) < HOIST_START and not (_kit("ore_phrase") and ore.calling()):
 		_hoist_run = true
 	_goal = "hoist %s" % ("run" if _hoist_run else "line up")
+	var hung := _hung_load(ore)
+	var gun_at: Variant = target
+	if not hung.is_empty():
+		gun_at = hung
 	if not _hoist_run:
-		_hoist_lines_up = true
-		_act(start, target, delta, target)
+		_hoist_lines_up = hung.is_empty()
+		_act(start, gun_at, delta, target)
 		_hoist_lines_up = false
 		return
 	_ignore_walls = true
 	_boost_clock = maxf(_boost_clock, delta)
-	_act(middle + out * maxf(0.0, along - RUNUP), target, delta, target, false)
+	_act(middle + out * maxf(0.0, along - RUNUP), gun_at, delta, target, false)
 	_ignore_walls = walls
 	var grounded: bool = game.player.state.grounded
-	if along < HOIST_HOP and along > HOIST_HOP - 6.0 and grounded and game.player.verb_ready("jump"):
+	if along < HOIST_HOP and along > HOIST_HOP - 6.0 and _can_jump():
 		source.press["jump_pressed"] = true
 	elif along < HOIST_SLAM and along > HOIST_DONE and not grounded:
 		source.hold["brake_held"] = true
+
+
+# Somebody who knows the fight turns the gun on the load that hangs, and runs at a skip in the quiet between two phrases.
+func _hung_load(ore: OreFall) -> Dictionary:
+	var load_there := ore.hanging()
+	if load_there.is_empty() or float(load_there["age"]) < _reaction() or not _kit("ore_phrase"):
+		return {}
+	return {"at": load_there["at"]}
 
 
 func _anchor_warden(target) -> bool:
@@ -4560,6 +4598,8 @@ func _to_gate(delta: float) -> void:
 	elif side < GATE_LINE_SIDE and along > -GATE_LINE_BACK and along < -GATE_LINE_NEAR:
 		target = at + facing * (along + GATE_LINE_LEAD)
 	var ball_at: Vector3 = game.player.ball_position()
+	if _gate_rolls_aside(ball_at, at, delta):
+		return
 	if _climbing(ball_at, at) or (not _island_gates and _dips(ball_at, at)):
 		if _gate_on_top and _island_gates:
 			_gate_on_top = false
@@ -4769,6 +4809,26 @@ func _prop_footprint(body: Node) -> Rect2:
 				else:
 					box = box.expand(Vector2(corner.x, corner.z))
 	return box
+
+
+func _gate_rolls_aside(ball: Vector3, gate: Vector3, delta: float) -> bool:
+	if _gate_still_at == Vector3.INF or ball.distance_to(_gate_still_at) > GATE_STILL_M:
+		_gate_still_at = ball
+		_gate_still_s = 0.0
+	_gate_still_s += delta
+	if _gate_still_s > GATE_STILL_S and _gate_aside_s <= 0.0:
+		_gate_aside_s = GATE_ASIDE_S
+		_gate_still_at = Vector3.INF
+		_count("gate_asides")
+	if _gate_aside_s <= 0.0:
+		return false
+	_gate_aside_s -= delta
+	_goal += " aside"
+	var away := ball - gate
+	away.y = 0.0
+	var turn := 90.0 if int(_note.get("gate_asides", 0)) % 2 == 0 else -90.0
+	_act(ball + away.normalized().rotated(Vector3.UP, deg_to_rad(turn)) * 15.0, null, delta)
+	return true
 
 
 func _gate_round_props(ball: Vector3, target: Vector3, delta: float) -> Vector3:
@@ -4986,6 +5046,9 @@ func _threats() -> Array:
 			_read[id] = true
 			_count("telegraph_reads")
 		var hit_now: bool = h.contains(ball) or h.contains(ahead) or (_kit("harpoon") and high_pulse and not boss_weak and h.contains(far_ahead))
+		if _times_landing and not hit_now and h is TelegraphScript:
+			var mark: TelegraphScript = h
+			hit_now = mark.contains(ball + (far_ahead - ball) / 0.85 * mark.remaining_warn())
 		if mind_weak and not hit_now:
 			for off in [Vector3(1.2, 0.0, 0.0), Vector3(-1.2, 0.0, 0.0), Vector3(0.0, 0.0, 1.2), Vector3(0.0, 0.0, -1.2)]:
 				if h.contains(ball + off):
@@ -5092,9 +5155,41 @@ func _boss_hazard_safe(threats: Array, ball: Vector3, at: Vector3, best: Vector3
 	return true
 
 
+# Where to steer so that no mark has the ball when its time is up. With no such way left it jumps over the landing.
+func _clear_of_landings(ball: Vector3, v: Vector3, steer: Vector3) -> Vector3:
+	var goal_way := (steer - ball).slide(Vector3.UP).normalized()
+	var marks: Array[TelegraphScript] = []
+	var soonest := INF
+	for mark: Variant in _hazards():
+		if mark is TelegraphScript:
+			marks.append(mark)
+			soonest = minf(soonest, marks[-1].remaining_warn())
+	var best := goal_way
+	var best_score := -INF
+	for i in ESCAPE_DIRECTIONS:
+		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / ESCAPE_DIRECTIONS)
+		var room := DODGE_ROOM
+		for mark in marks:
+			var left := mark.remaining_warn()
+			room = minf(room, mark.gap_to(ball + v * left + dir * 0.5 * DODGE_PUSH * left * left))
+		var score := dir.dot(goal_way) + 10.0 * room
+		if score > best_score:
+			best_score = score
+			best = dir
+	if best_score < 10.0 * DODGE_ROOM - 1.0 and soonest < DODGE_JUMP_S and _can_jump():
+		source.press["jump_pressed"] = true
+	return ball + best * 20.0
+
+
+func _can_jump() -> bool:
+	return game.player.state.grounded and game.player.verb_ready("jump")
+
+
 func _escape(threats: Array, steer: Vector3, away: Node3D = null) -> Vector3:
 	var ball: Vector3 = game.player.ball_position()
 	var v: Vector3 = game.player.planar_velocity()
+	if _times_landing:
+		return _clear_of_landings(ball, v, steer)
 	var line := Vector3(v.x, 0.0, v.z).normalized() if v.length() > 1.0 else Vector3.ZERO
 	var goal := Vector3(steer.x - ball.x, 0.0, steer.z - ball.z).normalized()
 	if away != null and is_instance_valid(away) and _flat(ball, away.global_position) <= CAMP_RANGE:

@@ -4,6 +4,8 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const SwingArc := preload("res://src/combat/swing_arc.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const KiteDrone := preload("res://src/combat/kite_drone.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Aerial reach: a pilot latched on a line, well off the ground, is hit by the kite drone's dive
@@ -105,12 +107,19 @@ func _until_spent(enemy, parked: bool, release := false, budget := 900) -> Dicti
 				var goal: Vector3 = tele2.center + Vector3.UP * (tele2.reach_up * 0.5 if tele2.aerial else 0.5)
 				out["goal_off"] = enemy.global_position.distance_to(goal)
 				out["goal_ball"] = goal.distance_to(game.player.ball_position())
-				out["ball_gap"] = enemy.global_position.distance_to(game.player.ball_position())
+				out["ball_gap"] = _between(enemy, game.player.ball_position())
 			out["covered"] = _covers(enemy.telegraph())
 		if out.warned and enemy.phase == enemy.Phase.ROAM:
 			break
 		await physics_frame
 	return out
+
+
+# Metres of air between the ball and the enemy, below 0 where they overlap. The enemy is a standing capsule.
+func _between(enemy: KiteDrone, at: Vector3) -> float:
+	var spine: Vector3 = Vector3.UP * (enemy.half_height - enemy.radius)
+	var nearest := Geometry3D.get_closest_point_to_segment(at, enemy.global_position - spine, enemy.global_position + spine)
+	return at.distance_to(nearest) - Tuning.RADIUS - enemy.radius
 
 
 func _covers(tele) -> bool:
@@ -152,10 +161,10 @@ func _run() -> void:
 		and seen.desc.get("aerial", false) and is_equal_approx(seen.desc["reach"], seen.reach),
 		"aerial %s, band %.1f m, warned %.2f s, descriptor aerial %s" % [seen.aerial, seen.reach, seen.warn, seen.desc.get("aerial", false)])
 	# A dive never ends inside the ball (a stacked dive's depenetration launched it past 90 m/s):
-	# at the band middle when the ball is clear of it, at contact distance (ball 1.0 + drone 0.8) when the ball occupies it.
+	# at the band middle when the ball is clear of it, touching the ball when the ball occupies it.
 	var goal_clear: bool = seen.get("goal_ball", 0.0) > 1.9
-	var goal_ok: bool = seen.get("goal_off", 99.0) <= 0.6 if goal_clear else absf(seen.get("ball_gap", 99.0) - 1.8) <= 0.1
-	t.check("AR-1b dive goal", goal_ok, "drone %.2f m from the middle of the band, %.2f m from the ball (goal %.2f m from the ball, %s) near the end of the dive" % [seen.get("goal_off", 99.0), seen.get("ball_gap", 99.0), seen.get("goal_ball", 99.0), "clear" if goal_clear else "occupied"])
+	var goal_ok: bool = seen.get("goal_off", 99.0) <= 0.6 if goal_clear else absf(seen.get("ball_gap", 99.0)) <= 0.1
+	t.check("AR-1b dive goal", goal_ok, "drone %.2f m from the middle of the band, %.2f m of air to the ball (goal %.2f m from the ball, %s) near the end of the dive" % [seen.get("goal_off", 99.0), seen.get("ball_gap", 99.0), seen.get("goal_ball", 99.0), "clear" if goal_clear else "occupied"])
 	_drop(drone)
 
 	# 2: swinging pilots. The ball falls through the arc on its rope; the lead follows the arc.
