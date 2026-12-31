@@ -1390,7 +1390,7 @@
     "sketches/core-loop/src/core/devices.gd": 1,
     "sketches/core-loop/src/core/event_kinds.gd": 4,
     "sketches/core-loop/src/core/field_tools.gd": 10,
-    "sketches/core-loop/src/core/flow.gd": 58,
+    "sketches/core-loop/src/core/flow.gd": 57,
     "sketches/core-loop/src/core/hit_log.gd": 6,
     "sketches/core-loop/src/core/hush.gd": 1,
     "sketches/core-loop/src/core/last_day.gd": 14,
