@@ -3848,7 +3848,7 @@
     "sketches/core-loop/src/world/camp_sandbox.gd": 3,
     "sketches/core-loop/src/world/contraptions.gd": 3,
     "sketches/core-loop/src/world/enemy_camp_bodies.gd": 3,
-    "sketches/core-loop/src/world/events/fleet.gd": 4,
+    "sketches/core-loop/src/world/events/fleet.gd": 2,
     "sketches/core-loop/src/world/guide_marks.gd": 2,
     "sketches/core-loop/src/world/interactables.gd": 2,
     "sketches/core-loop/src/world/overtime.gd": 2,
