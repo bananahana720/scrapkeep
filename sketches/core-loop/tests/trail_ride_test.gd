@@ -6,6 +6,7 @@ extends SceneTree
 
 const TrailRide := preload("res://src/presentation/trail_ride.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const GroundTraces := preload("res://src/presentation/ground_traces.gd")
 const Trail := preload("res://src/core/trail.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const MorningCard := preload("res://src/ui/morning_card.gd")
@@ -69,6 +70,7 @@ func _initialize() -> void:
 	ctx.events.free()
 	_kept()
 	_gift()
+	_own_track()
 	_t.eq("every row is a park of the run and a part that does something new", Trail.parts().keys().filter(func(park: String) -> bool:
 		return not FileAccess.file_exists("res://src/world/park/%s.json" % park) or not Parts.has(Trail.parts()[park])), [])
 	for park: String in Trail.parts():
@@ -120,6 +122,16 @@ func _gift() -> void:
 	_t.eq("a new run begins with the ridden park's part on its first hook", run.start_pick_options()[0], Trail.parts()["park_dam"])
 	ride.free()
 	ctx.events.free()
+
+
+func _own_track() -> void:
+	var home := Node3D.new()
+	var tiles := GroundTraces.own_track(home, [[0, 0], [0, 100]], 2.6, Color.WHITE, func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, lift, z),
+		func(at: Vector3) -> String: return "" if at.z > 80.0 else "planks", 1)
+	var laid := tiles.filter(func(tile: Decal) -> bool: return tile != null)
+	_t.eq("the player's own track lies on one side of the old one", laid.filter(func(tile: Decal) -> bool: return absf(tile.position.x + 2.6) > 0.1).size(), 0)
+	_t.check("and only where the ground takes a mark", laid.size() == 20 and tiles.size() == 25)
+	home.free()
 
 
 # Rolls from place to place, each leg at its own speed, and gives what was told.

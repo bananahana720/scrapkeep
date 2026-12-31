@@ -83,6 +83,9 @@ const COLOURS := {
 	WALL: {1: Color(0.98, 0.94, 0.88), 2: Color(0.96, 0.95, 0.93), 3: Color(0.96, 0.96, 0.96)},
 }
 
+# picture -> the same one as a glow. Pictures never change, so nothing here has to be forgotten.
+static var _glows := {}
+
 
 static func hook(terrain) -> void:
 	terrain.stage_built.connect(_on_stage_built.bind(weakref(terrain)))
@@ -384,15 +387,37 @@ static func _lay(root: Node3D, tile: Dictionary, ground: Callable, surface: Call
 # start, null where the ground takes no mark.
 static func own_track(root: Node3D, points: Array, aside: float, ink: Color, ground: Callable, surface: Callable, world: int) -> Array[Decal]:
 	var out: Array[Decal] = []
-	for tile in _run(way(points), true, true):
-		var over: Vector2 = (tile["to"] - tile["from"]).normalized().orthogonal() * aside
-		var mark := _lay(root, {"tile": RUNS[0], "from": tile["from"] + over, "to": tile["to"] + over}, ground, surface, world)
+	var line := way(points)
+	var count := maxi(2, roundi(line.get_baked_length() / TILE_M))
+	# The marks for hard ground are too dark to glow.
+	var pale := func(at: Vector3) -> String: return "sand" if GROUNDS.has(surface.call(at)) else ""
+	for k in count:
+		var from := line.sample_baked(line.get_baked_length() * k / count)
+		var to := line.sample_baked(line.get_baked_length() * (k + 1) / count)
+		var over := (to - from).normalized().orthogonal() * aside
+		var mark := _lay(root, {"tile": RUNS[k % 2], "from": from + over, "to": to + over}, ground, pale, world)
 		if mark != null:
 			mark.modulate = ink
 			mark.albedo_mix = 1.0
-			mark.texture_emission = mark.texture_albedo
+			mark.texture_emission = _glow_of(mark.texture_albedo)
 		out.append(mark)
 	return out
+
+
+# A glow does not heed how thin its picture is at a place, so the thin places are made dark.
+static func _glow_of(picture: Texture2D) -> Texture2D:
+	if not _glows.has(picture.resource_path):
+		var drawn := picture.get_image()
+		if drawn == null or drawn.is_empty():
+			return null
+		if drawn.is_compressed():
+			drawn.decompress()
+		drawn.clear_mipmaps()
+		drawn.convert(Image.FORMAT_RGBA8)
+		drawn.premultiply_alpha()
+		drawn.generate_mipmaps()
+		_glows[picture.resource_path] = ImageTexture.create_from_image(drawn)
+	return _glows[picture.resource_path]
 
 
 # One mark for a wall that comes only while the game runs (stone_marks.gd). Whoever asks for it places it.
