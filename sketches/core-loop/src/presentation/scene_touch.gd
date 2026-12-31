@@ -53,7 +53,8 @@ func index(holders: Array[Node3D]) -> void:
 	clear()
 	for holder in holders:
 		var hit_name := String(holder.get_meta("hit_node", ""))
-		if hit_name.is_empty():
+		# The log lies still for now: it turns about its end instead of its middle, and would stop sunk into its pile.
+		if hit_name.is_empty() or String(holder.get_meta("hit_kind")) == "roll":
 			continue
 		var part := Part.new()
 		part.holder = holder
