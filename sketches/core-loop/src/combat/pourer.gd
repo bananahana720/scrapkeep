@@ -139,6 +139,12 @@ func _burn_crew() -> void:
 			_found("slag_spill", foe.global_position)
 
 
+# A fight that is called off leaves no hot slag.
+func drop_everything() -> void:
+	super()
+	slag.cool()
+
+
 func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
 	note_player_bait(kind_hit)
 	var to_ball := _flat_to_ball()
@@ -152,7 +158,7 @@ func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
 	_stagger()
 	stun_left = maxf(stun_left, BOIL_STUN)
 	_rest = maxf(_rest, BOIL_STUN)
-	_hit_crew.call_deferred(self, BOIL)
+	_hit_crew.call_deferred(self, BOIL, Vector3.ZERO, 0.0, true)
 
 
 func _pose() -> void:

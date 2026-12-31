@@ -43,8 +43,9 @@ func _crew_near(at: Vector3, reach: float) -> Array[Foe]:
 	return out
 
 
-# What it does to its own crew counts as a hit of a shell. No way: it only burns.
-func _hit_crew(foe: Foe, damage: float, way := Vector3.ZERO, force := 0.0) -> void:
+# What it does to its own crew counts as a hit of a shell. No way: it only burns. It is the player's blow, which ends the
+# quiet at the gates, only `by_ball`: a ram made it happen.
+func _hit_crew(foe: Foe, damage: float, way := Vector3.ZERO, force := 0.0, by_ball := false) -> void:
 	if way != Vector3.ZERO:
 		foe.knock(way, force)
 	var crews: Node = fleet
@@ -52,7 +53,7 @@ func _hit_crew(foe: Foe, damage: float, way := Vector3.ZERO, force := 0.0) -> vo
 		return
 	var combat: Node = crews.get("combat")
 	if combat != null:
-		combat.call(&"strike", foe, "shell", damage)
+		combat.call(&"strike", foe, "shell", damage, "", "" if by_ball else "persistent_actor")
 
 
 func _found(id: String, at: Vector3) -> void:

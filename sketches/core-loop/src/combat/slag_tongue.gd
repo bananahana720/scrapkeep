@@ -81,6 +81,12 @@ func stop() -> void:
 	set_physics_process(false)
 
 
+# It burns nobody any more, and sinks away.
+func cool() -> void:
+	if lies():
+		age = maxf(age, BURNS_S)
+
+
 # Its machine is gone. It burns nobody any more, sinks away and frees itself.
 func go_cold(world: Node) -> void:
 	ball = Callable()
