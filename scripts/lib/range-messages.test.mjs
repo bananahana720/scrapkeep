@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -59,3 +59,53 @@ test("commits that cannot be fetched stop the check instead of passing unread", 
   withLastCommitOnly(({ cut, base }) => {
     assert.throws(() => rangeCommits(base, { cwd: cut, fetch: () => {} }), /unread/);
   }));
+
+// quirk: the wrapper is a shell script, which Windows does not start as `git`.
+const noShell = { skip: process.platform === "win32" };
+
+test("a merge is read on the second try, and two failed tries stop the check", noShell, () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "range-"));
+  const before = process.env.PATH;
+  try {
+    const run = (...args) =>
+      execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    const commit = (text) => run("commit", "-q", "--allow-empty", "-m", text);
+    run("init", "-q", "-b", "trunk");
+    commit("start");
+    run("switch", "-q", "-c", "work");
+    commit("work");
+    run("switch", "-q", "trunk");
+    commit("trunk moves");
+    const base = run("rev-parse", "HEAD");
+    run("merge", "-q", "--no-ff", "-m", "join", "work");
+    const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    const left = path.join(dir, "left");
+    writeFileSync(
+      path.join(dir, "git"),
+      `#!/bin/sh
+if [ "$1" = merge-tree ] && read n < '${left}' && [ "$n" -gt 0 ]; then
+  echo $((n - 1)) > '${left}'
+  exit 128
+fi
+exec '${real}' "$@"
+`,
+      { mode: 0o755 },
+    );
+    process.env.PATH = `${dir}${path.delimiter}${before}`;
+    const readFailing = (times) => {
+      writeFileSync(left, `${times}\n`);
+      return rangeCommits(base, { cwd: dir, merges: true });
+    };
+    assert.deepEqual(
+      readFailing(1).map(({ text }) => text),
+      ["join", "work"],
+    );
+    assert.throws(() => readFailing(2), /is unread/);
+  } finally {
+    process.env.PATH = before;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
