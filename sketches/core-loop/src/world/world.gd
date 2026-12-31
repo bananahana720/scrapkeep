@@ -2236,13 +2236,15 @@ func director_held(dismiss_left := false) -> int:
 	director.close_packs.clear()
 	var limited: bool = director.limits_at(ball)
 	director.strike_near = false
-	director.pack_near = false
+	var crowd: Director = director
+	crowd.pack_near = false
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if not enemy is Node3D:
 			continue
 		var spot := Vector2(enemy.global_position.x, enemy.global_position.z)
+		var dead: bool = enemy.has_method("is_dead") and enemy.is_dead()
 		if dismiss_left and enemy.has_meta("pack_seq") and not enemy.has_meta("elite_pack") and not enemy.has_meta("yard_crew") \
-				and Director.leaves(spot, ball) and not (enemy.has_method("is_dead") and enemy.is_dead()):
+				and Director.leaves(spot, ball) and not dead:
 			dismiss(enemy)
 			continue
 		if activities.keeps(enemy):
@@ -2254,8 +2256,8 @@ func director_held(dismiss_left := false) -> int:
 			_tell_yard(enemy, named, spot, ball)
 		elif director.rhythm != null and not director.strike_near and spot.distance_to(ball) <= Director.STRIKE_M:
 			director.strike_near = _strikes(enemy)
-		if director.rhythm != null and enemy.has_meta("pack_seq") and not (enemy.has_method("is_dead") and enemy.is_dead()):
-			director.tell_pack(spot, ball)
+		if director.rhythm != null and enemy.has_meta("pack_seq") and not dead:
+			crowd.tell_pack(spot, ball)
 		if Director.holds(named, spot, ball) and (enemy.has_meta("pack_seq") or spot.distance_to(ball) <= Director.STRIKE_M):
 			held += 1
 			if director.is_large(named):

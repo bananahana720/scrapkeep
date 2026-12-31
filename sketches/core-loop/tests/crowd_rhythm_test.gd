@@ -193,7 +193,7 @@ func _drives_up() -> void:
 		lasted.append(roundi(ticks / 60.0))
 	told = _t.check("machines 90 m away are still coming, 110 m away they are left behind", lasted[0] >= 12 and lasted[1] <= 5, str(lasted))
 	var held := (World as GDScript).source_code.get_slice("func director_held(", 1).get_slice("\nfunc ", 0)
-	told = _t.check("the world tells the director where the packs are", held.contains("director.tell_pack(") and held.contains("director.pack_near = false"), "")
+	told = _t.check("the world tells the director where the packs are", held.contains("\tcrowd.tell_pack(") and held.contains("\tcrowd.pack_near = false"), "")
 
 
 # The horde whose time comes in a quiet place waits until the ball has left it.
