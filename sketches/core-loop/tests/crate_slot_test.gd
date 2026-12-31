@@ -46,6 +46,8 @@ class YesGate extends Node:
 		return false
 	func settling() -> bool:
 		return false
+	func fighting() -> bool:
+		return real.fighting()
 	func settled(hold := ScreenBusy.SETTLE) -> bool:
 		return real.settled(hold)
 	func request(_key: String, _first := false) -> void:
