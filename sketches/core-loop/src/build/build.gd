@@ -15,6 +15,7 @@ const Elements := preload("res://src/build/elements.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const PairSeat := preload("res://src/build/pair_seat.gd")
 const RamWave := preload("res://src/build/ram_wave.gd")
+const TornTools := preload("res://src/build/torn_tools.gd")
 const Parts := preload("res://src/build/parts.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -98,6 +99,7 @@ var field_rig := FieldRig.new()
 var accretion
 var pair_seat: PairSeat
 var waves: RamWave
+var torn_tools: TornTools
 var panel_shell
 var dropper = Panels.Dropper.new()
 var panel_rng := RandomNumberGenerator.new()
@@ -270,6 +272,10 @@ func setup(ctx_ref) -> void:
 	waves = RamWave.new()
 	ctx.root.add_child(waves)
 	waves.setup(ctx.terrain)
+	torn_tools = TornTools.new()
+	@warning_ignore("unsafe_method_access")
+	ctx.root.add_child(torn_tools)
+	torn_tools.setup(ctx)
 	panel_shell = PanelShell.new()
 	ctx.player.roll_node().add_child(panel_shell)
 	panel_shell.warm_views()

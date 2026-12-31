@@ -224,6 +224,22 @@ static func parts_scene(kind_name: String) -> PackedScene:
 	return load(path) if built(kind_name) and ResourceLoader.exists(path) else null
 
 
+# One part of a machine by itself, in its own paint. Null if that kind has no such part.
+static func part_view(kind_name: String, part_name: String) -> MeshInstance3D:
+	var file := parts_scene(kind_name)
+	if file == null:
+		return null
+	var all := file.instantiate()
+	var found := all.find_child(part_name, true, false) as MeshInstance3D
+	var view: MeshInstance3D = null
+	if found != null:
+		view = MeshInstance3D.new()
+		view.mesh = found.mesh
+		_dress(view)
+	all.free()
+	return view
+
+
 # feet is the height of the ground in the parent's space.
 static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) -> Node3D:
 	var row := stock(kind_name)

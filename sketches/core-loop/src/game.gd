@@ -26,6 +26,7 @@ const RUN_MOMENTS_PATH := "res://src/core/run_moments.gd"
 const Profile := preload("res://src/core/profile.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Thunder := preload("res://src/core/thunder.gd")
+const TornTools := preload("res://src/build/torn_tools.gd")
 const SaveFolder := preload("res://src/core/save_folder.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PROGRESS_PATH := "res://src/core/progress.gd"
@@ -656,6 +657,7 @@ func _read_dev_flags() -> void:
 	sandbox = sandbox or (_launch_flag(SANDBOX_FLAG) and ResourceLoader.exists(SANDBOX_PATH))
 	dev = dev or sandbox or _launch_flag("--dev")
 	Thunder.on = not _launch_flag(Thunder.FLAG)
+	TornTools.on = not _launch_flag(TornTools.FLAG)
 
 
 func _prepare_menu_core() -> void:
