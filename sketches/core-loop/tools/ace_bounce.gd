@@ -162,9 +162,10 @@ func _skips(audio) -> int:
 	return audio._music_pb.get_skips() if audio._music_pb != null else 0
 
 
-# A band on players of its own leaves the ring empty on purpose: what the ring skips then, nobody misses.
+# A band on players of its own leaves the ring empty on purpose, but for the hum of a landmark: without one, nobody
+# misses what the ring skips.
 static func ring_plays(audio: AudioDirector) -> bool:
-	return not audio.band_on_players()
+	return not audio.band_on_players() or audio.engine.landmark_live()
 
 
 func _keep_band(ace) -> void:

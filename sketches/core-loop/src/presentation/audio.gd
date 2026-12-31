@@ -1715,7 +1715,7 @@ func _pump_stall_cushion() -> void:
 		_skips_seen = _music_pb.get_skips()
 
 
-# The band plays on players of its own and leaves the ring empty on purpose.
+# The band plays on players of its own. The ring then holds only the hum of a landmark, if one is near.
 func band_on_players() -> bool:
 	return _ace_native_active() and engine.band_muted
 
