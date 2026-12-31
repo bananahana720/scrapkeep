@@ -28,7 +28,7 @@ func _initialize() -> void:
 	_refused()
 	_by_the_clock()
 	var step := (World as GDScript).source_code.get_slice("func _step_director(", 1).get_slice("\nfunc ", 0)
-	told = _t.check("no horde while the player picks a gate or flies", step.contains('away = ctx.flow.state_name() in ["gates", "launch"]'), "")
+	told = _t.check("no horde while the player picks a gate or flies", step.contains('away = stands in ["gates", "launch"]'), "")
 	var kill := (World as GDScript).source_code.get_slice("func _on_enemy_killed(", 1).get_slice("\nfunc ", 0)
 	told = _t.check("each machine that falls counts for the horde", kill.contains("horde.count_fallen(1)"), "")
 	_bus.free()

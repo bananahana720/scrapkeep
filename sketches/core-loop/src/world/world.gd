@@ -2400,9 +2400,10 @@ func coming_horde() -> Dictionary:
 func _step_director(delta: float) -> void:
 	if crown_works != null and crown_works.quiet():
 		return
-	director.charging = ctx.flow.state_name() == "beacon"
+	var stands: String = ctx.flow.state_name()
+	director.charging = stands == "beacon"
 	var pack_mind: Director = director
-	pack_mind.away = ctx.flow.state_name() in ["gates", "launch"]
+	pack_mind.away = stands in ["gates", "launch"]
 	director.spike = director.charging or events.spike()
 	director.heft_class = ctx.run.heft_class()
 	_build_clock += delta
