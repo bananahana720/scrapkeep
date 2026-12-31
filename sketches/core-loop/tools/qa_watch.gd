@@ -5,12 +5,19 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const DETAIL_M := 15.0
 const TOLD := ["fell", "wedged"]
+# A ball can also roll on and on inside a trap. This long in so small a circle, with somewhere to go and no fight that
+# holds it there, is one.
+const PEN_M := 25.0
+const PEN_S := 25.0
+const WARDEN_M := 90.0
 const TOLD_PREFIX := "play-watch: "
 
 # The longest a fight left a player without a word who found nothing to do in it.
 var unhelped_max := 0.0
 
 var _driver
+var _pen := Vector3.INF
+var _pen_s := 0.0
 var _unhelped := 0.0
 var _helped := false
 var _file: FileAccess
@@ -20,6 +27,36 @@ func setup(game, driver, path: String) -> void:
 	_driver = driver
 	_file = FileAccess.open(path, FileAccess.WRITE)
 	watch(game, _write)
+
+
+func step(delta: float) -> void:
+	super(delta)
+	if _game == null or _game.player == null or _game.flow == null or _game.run == null:
+		return
+	var player: Object = _game.player
+	var flow: Object = _game.flow
+	var ball: Vector3 = player.call("ball_position")
+	if _held(flow, ball) or not _pen.is_finite() or ball.distance_to(_pen) > PEN_M:
+		_pen = ball
+		_pen_s = 0.0
+		return
+	_pen_s += delta
+	if _pen_s >= PEN_S:
+		_emit("penned", _pen, str(flow.call("state_name")), {})
+
+
+# Reasons to stay in one place: a menu, a yard that locks its gates, the Warden, a robot that only wanders.
+func _held(flow: Object, ball: Vector3) -> bool:
+	if str(flow.call("state_name")) != "stage" or _who().get("goal", "") == "wander":
+		return true
+	var gate: Object = flow.get("gate")
+	if gate != null and gate.call("lock_active"):
+		return true
+	var warden: Variant = flow.get("warden")
+	if not is_instance_valid(warden):
+		return false
+	var body: Node3D = warden
+	return body.global_position.distance_to(ball) < WARDEN_M
 
 
 func _write(row: Dictionary) -> void:

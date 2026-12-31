@@ -92321,7 +92321,6 @@
   "tools/asset_rig_craft_audit.gd: Variable \"norms\" has no static type.": 1,
   "tools/asset_rig_craft_audit.gd: Variable \"uvs\" has no static type.": 1,
   "tools/asset_rig_craft_audit.gd: Variable \"wts\" has no static type.": 1,
-  "tools/attack_film.gd: \"for\" iterator variable \"speed\" has no static type.": 1,
   "tools/attack_film.gd: Function \"_chosen_table()\" has no static return type.": 1,
   "tools/attack_film.gd: Function \"_spawn()\" has no static return type.": 1,
   "tools/attack_film.gd: The method \"add_child()\" is not present on the inferred type \"Variant\" (but may be present on a subtype).": 2,
