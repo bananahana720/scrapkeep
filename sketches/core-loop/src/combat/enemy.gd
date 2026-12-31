@@ -69,6 +69,10 @@ const KNOCK_DECAY := 16.0
 const FAR_DOWN := 8
 # A hit shows on a machine that thinks this seldom in every third step.
 const HIT_SHOWN_STEPS := 3
+# How far ahead of its hull one in the middle rank sees a wall, and how long one that takes every step keeps to it.
+# It is asked every tenth step.
+const WALL_SEEN_M := 2.0
+const WALL_KEPT_M := 3.0
 # A machine that is bowled over comes back up with this many radians per second in the mean.
 const ROLL_BACK_RATE := 16.0
 const FLOOR_RESCUE := 30.0
@@ -473,6 +477,11 @@ var _shoulder_tick := -1
 var _parting_since := -1
 var _lod_horde_rank := 0
 var _lod_horde_active := false
+# Whether it also looks simpler than it does in a small fight. The step is shared long before that.
+var _crowd_looks := false
+# In the middle rank though it stands close: it is drawn as itself, limbs and all.
+var _whole := false
+var _asked_at := Vector3.ZERO
 var _lod_shadow_state := -1
 var _lod_last_step_tick := -1
 var _lod_manual_frame := -1
@@ -1091,6 +1100,13 @@ func knock(direction: Vector3, force: float) -> void:
 	knocks += 1
 	_apply_knock(direction, force)
 	soa_dirty = true
+	_wake_struck()
+
+
+# Struck or thrown it takes every step again, walls and all, from this one on.
+func _wake_struck() -> void:
+	if _whole and lod_tier == LodTier.MID:
+		set_lod_tier(LodTier.NEAR)
 	if _lod_mode == LodStepMode.BATCHED and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
 		_resume_lod_physics()
 
@@ -1119,8 +1135,7 @@ func redirect_knock(direction: Vector3, speed: float, lift := 0.0) -> void:
 	_knock = Vector3(dir.x * speed, maxf(_knock.y, maxf(lift, speed * 0.2)), dir.z * speed)
 	_track_knocked()
 	soa_dirty = true
-	if _lod_mode == LodStepMode.BATCHED and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
-		_resume_lod_physics()
+	_wake_struck()
 
 
 func is_field_capturable() -> bool:
@@ -1135,8 +1150,7 @@ func apply_field_velocity(planar_vel: Vector3, lift_vel := 0.0, spin_rad_s := 0.
 	_field_spin = spin_rad_s
 	_field_left = maxf(_field_left, hold_s)
 	soa_dirty = true
-	if _lod_mode == LodStepMode.BATCHED and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
-		_resume_lod_physics()
+	_wake_struck()
 
 
 func clear_field_velocity() -> void:
@@ -1232,8 +1246,8 @@ func flash() -> void:
 	if hit_is_futile({}):
 		return
 	_flush_soa_clocks()
-	var profile: Vector3 = CROWD_HITS[_unit_serial % CROWD_HITS.size()] if _lod_horde_active else SOLO_HIT
-	if _lod_horde_active and _flash == 1.0 and _hit_profile == profile and not _shader_sync_dirty and _parts_in.is_empty():
+	var profile: Vector3 = CROWD_HITS[_unit_serial % CROWD_HITS.size()] if _crowd_looks else SOLO_HIT
+	if _crowd_looks and _flash == 1.0 and _hit_profile == profile and not _shader_sync_dirty and _parts_in.is_empty():
 		return
 	_hit_profile = profile
 	_flash = 1.0
@@ -1534,8 +1548,7 @@ func take_damage(amount: float) -> float:
 		_die()
 	else:
 		flash()
-		if _lod_mode == LodStepMode.BATCHED and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
-			_resume_lod_physics()
+		_wake_struck()
 	return removed
 
 
@@ -1858,6 +1871,8 @@ func reset_for_pool() -> void:
 	_lod_separation = Vector3.ZERO
 	_lod_horde_rank = 0
 	_lod_horde_active = false
+	_crowd_looks = false
+	_whole = false
 	if is_instance_valid(_clips):
 		_clips.set_physics_process(false)
 	_disconnect_dynamic_signals()
@@ -3296,11 +3311,11 @@ func _lod_base_step(dt: float, shown := 0.0) -> void:
 	if lod_tier == LodTier.FAR:
 		return
 	_step_arrival(dt)
-	if lod_tier == LodTier.MID:
+	if lod_tier == LodTier.MID and not _whole:
 		if is_telegraphing() or kind == "lobber":
 			_facts_poll()
 		return
-	if _lod_horde_active and _lod_mode == LodStepMode.NATIVE and lod_tier == LodTier.NEAR and not _is_priority and _react_row.is_empty() and _line_lean == 0.0 and not is_telegraphing() and not _needs_active_physics():
+	if _crowd_looks and _lod_mode == LodStepMode.NATIVE and lod_tier == LodTier.NEAR and not _is_priority and _react_row.is_empty() and _line_lean == 0.0 and not is_telegraphing() and not _needs_active_physics():
 		var stride := 6 if _lod_horde_rank >= 6 else 3
 		var slot := (Engine.get_physics_frames() + _unit_serial) % stride
 		if slot == 0:
@@ -3449,7 +3464,7 @@ func _may_stand_afar() -> bool:
 
 
 func is_horde_throttled_clip() -> bool:
-	return _lod_horde_active and not _is_priority
+	return _crowd_looks and not _is_priority
 
 
 # Always drawn in full, never as one of the distant crowd.
@@ -3570,6 +3585,45 @@ func apply_outline_lod(near_outline: bool) -> void:
 			_material.next_pass = _ink_70m
 
 
+func is_whole() -> bool:
+	return _whole
+
+
+func stay_whole(on: bool) -> void:
+	if _whole == on:
+		return
+	_whole = on
+	if on and lod_tier != LodTier.NEAR:
+		set_proxy_rendered(false)
+	if lod_tier == LodTier.MID:
+		_apply_near_looks()
+		_animate_clips(on)
+
+
+# What the middle rank leaves out and nobody near the ball may lack: a wall, a throw, a fall, an attack.
+func needs_whole_step() -> bool:
+	return is_telegraphing() or is_in_group(_AttackBudget.ATTACKING) or _needs_active_physics() or is_big_body() or hangs or _falls or _knocked_speed() >= 1.0 or _wall_ahead()
+
+
+func _wall_ahead() -> bool:
+	var at := global_position
+	# One a wall holds goes nowhere, but it knows where it wants to go. In the middle rank only the table knows that.
+	var way := _lod_steer if lod_tier == LodTier.NEAR else at - _asked_at
+	_asked_at = at
+	way.y = 0.0
+	if way.length_squared() < 0.0001:
+		return false
+	var reach := radius + (WALL_KEPT_M if lod_tier == LodTier.NEAR else WALL_SEEN_M)
+	var ray := PhysicsRayQueryParameters3D.create(at, at + way.normalized() * reach, 1)
+	return not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _apply_near_looks() -> void:
+	var near := lod_tier == LodTier.NEAR or (_whole and lod_tier == LodTier.MID)
+	apply_shadow_lod(near and _casts_shadow() and (not _crowd_looks or _lod_horde_rank < 2))
+	apply_outline_lod(near and (not _crowd_looks or _lod_horde_rank < 3))
+
+
 func set_lod_tier(next_tier: int) -> void:
 	if next_tier == lod_tier:
 		return
@@ -3590,7 +3644,7 @@ func set_lod_tier(next_tier: int) -> void:
 	_cache_lod_nodes()
 	var near := lod_tier == LodTier.NEAR
 	var far := lod_tier == LodTier.FAR
-	set_proxy_rendered(not (near or _is_priority or is_telegraphing()))
+	set_proxy_rendered(not (near or _whole or _is_priority or is_telegraphing()))
 	if far and is_instance_valid(_status_rig):
 		_status_rig.visible = false
 	collision_layer = 0
@@ -3602,8 +3656,7 @@ func set_lod_tier(next_tier: int) -> void:
 	for col in _lod_colliders:
 		if is_instance_valid(col):
 			col.disabled = far
-	apply_shadow_lod(near and _casts_shadow() and (not _lod_horde_active or _lod_horde_rank < 2))
-	apply_outline_lod(near and (not _lod_horde_active or _lod_horde_rank < 3))
+	_apply_near_looks()
 	_sync_step_rate()
 
 
@@ -3644,7 +3697,7 @@ func _sync_step_rate(resume := false) -> void:
 	var attacking := is_telegraphing()
 	var near := lod_tier == LodTier.NEAR
 	var animate := attacking or _is_priority or (near and (not _lod_horde_active or _lod_horde_rank < 3))
-	_animate_clips(animate)
+	_animate_clips(animate or ((near or _whole) and not _crowd_looks))
 	if _afar and near and not attacking and _afar_from != Engine.get_physics_frames():
 		animate = false
 	if attacking and is_proxy_rendered():
@@ -3666,7 +3719,7 @@ func _sync_step_rate(resume := false) -> void:
 
 # A crew machine that is drawn whole never stands frozen among others that move.
 func _animate_clips(wanted: bool) -> void:
-	var animate := wanted or (machine != null and lod_tier == LodTier.NEAR and not is_proxy_rendered())
+	var animate := wanted or (machine != null and (lod_tier == LodTier.NEAR or _whole) and not is_proxy_rendered())
 	if is_instance_valid(_clips) and _clips.is_physics_processing() != animate:
 		_clips.set_physics_process(animate)
 
@@ -3691,19 +3744,19 @@ func _finish_lod_wake(frame: int) -> void:
 		notification(NOTIFICATION_PHYSICS_PROCESS)
 
 
-func set_lod_horde_context(rank: int, horde_active: bool, force := false) -> void:
-	if not force and _lod_horde_rank == rank and _lod_horde_active == horde_active:
+func set_lod_horde_context(rank: int, horde_active: bool, force := false, full_looks := false) -> void:
+	var simpler := horde_active and not full_looks
+	if not force and _lod_horde_rank == rank and _lod_horde_active == horde_active and _crowd_looks == simpler:
 		return
 	soa_dirty = true
 	_lod_horde_rank = rank
 	_lod_horde_active = horde_active
-	_status_dense = horde_active
+	_crowd_looks = simpler
+	_status_dense = simpler
 	if lod_tier == LodTier.FAR:
 		return
-	if lod_tier == LodTier.NEAR:
-		if _casts_shadow():
-			apply_shadow_lod(not horde_active or rank < 2)
-		apply_outline_lod(not horde_active or rank < 3)
+	if lod_tier == LodTier.NEAR or _whole:
+		_apply_near_looks()
 	_sync_step_rate()
 
 
@@ -4097,7 +4150,7 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 		return
 	_lod_pending_dt += elapsed
 	if not due:
-		if not _react_row.is_empty() and (slot_tick + _unit_serial) % HIT_SHOWN_STEPS == 0 and lod_tier == LodTier.NEAR:
+		if not _react_row.is_empty() and (slot_tick + _unit_serial) % HIT_SHOWN_STEPS == 0 and (lod_tier == LodTier.NEAR or _whole):
 			_update_reaction(maxf(0.0, _lod_pending_dt - _shown_dt))
 			_shown_dt = _lod_pending_dt
 		_lod_motion_dt = 0.0
@@ -4539,7 +4592,7 @@ func _sync_diegetic_statuses(dt: float) -> void:
 			if _status_arc_mesh != null:
 				_status_arc_mesh.clear_surfaces()
 		return
-	if is_proxy_rendered() or lod_tier != LodTier.NEAR or (_status_dense and _lod_horde_active and not _is_priority and _lod_horde_rank >= 10):
+	if is_proxy_rendered() or not (lod_tier == LodTier.NEAR or _whole) or (_status_dense and _crowd_looks and not _is_priority and _lod_horde_rank >= 10):
 		if is_instance_valid(_status_rig):
 			_status_rig.visible = false
 		return
@@ -4576,7 +4629,7 @@ func _sync_diegetic_statuses(dt: float) -> void:
 			var amat := arc_horns.material_override as StandardMaterial3D
 			if amat != null:
 				amat.emission_energy_multiplier = FlashGuard.info(1.8)
-	var arc_lines_on := arc_on and not (dense and _lod_horde_active and not _is_priority and _lod_horde_rank >= 3)
+	var arc_lines_on := arc_on and not (dense and _crowd_looks and not _is_priority and _lod_horde_rank >= 3)
 	if arc_lines != null:
 		arc_lines.visible = arc_lines_on
 		if arc_lines_on:
@@ -4600,7 +4653,7 @@ func _sync_diegetic_statuses(dt: float) -> void:
 			if smat != null:
 				smat.emission_energy_multiplier = FlashGuard.spike(0.8, 2.0 * energy_scale * pulse)
 	if target_chevron != null:
-		var show_chev := slag_on and not (dense and _lod_horde_active and not _is_priority and _lod_horde_rank >= 4)
+		var show_chev := slag_on and not (dense and _crowd_looks and not _is_priority and _lod_horde_rank >= 4)
 		target_chevron.visible = show_chev
 		if show_chev:
 			var bob := 0.10 * sin(_status_clock * 4.4) if motion_on else 0.0
@@ -4737,7 +4790,7 @@ static func warm_status_views() -> Array[Node3D]:
 
 
 func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, stagger_on := false) -> void:
-	var pool := HordePool.for_root(world_root) as HordePool if pooled_archetype and _lod_horde_active else null
+	var pool := HordePool.for_root(world_root) as HordePool if pooled_archetype and _crowd_looks else null
 	if not is_instance_valid(_status_rig):
 		_status_arc_rng.seed = 0x57A7 + int(radius * 100.0)
 		var pooled_rig: Node3D = pool.acquire_status_rig() if pool != null else null
