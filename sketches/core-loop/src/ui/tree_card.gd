@@ -1,7 +1,6 @@
 extends Button
 
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/core/flash_guard.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
@@ -9,7 +8,6 @@ const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 const JobCard := preload("res://src/ui/job_card.gd")
-const Makers := preload("res://src/ui/makers.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -49,7 +47,6 @@ var hang := Vector3.ZERO:
 			_hang_up()
 var _torn := 0.0
 var _effect := ""
-var _glint := 0.0
 var _set_piece: Label
 var _skip_prompt: ChoiceButton
 var _taken := false
@@ -114,7 +111,12 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 				_skip_prompt.grab_focus())
 		add_child(_skip_prompt)
 		_skip_prompt.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-		_skip_prompt.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+		if _art.is_empty():
+			_skip_prompt.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+		else:
+			# This offer is one poster alone. The way out of it hangs beside, level with the poster's own key.
+			_skip_prompt.grow_horizontal = Control.GROW_DIRECTION_END
+			_skip_prompt.position = Vector2(KitArt.SIZE.x + UiTokens.GAP_M, KitArt.SIZE.y - JobCard.KEY_UP - UiTokens.TARGET * 0.5)
 	if not _art.is_empty():
 		var empty := StyleBoxEmpty.new()
 		add_theme_stylebox_override("normal", empty)
@@ -123,11 +125,11 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 		add_theme_stylebox_override("focus", empty)
 		add_theme_stylebox_override("disabled", empty)
 		_comparisons = KitArt.comparisons(node, _art, world_one, shell, _piece)
-		if Makers.cards != "":
-			_clips = Control.new()
-			_clips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_clips.draw.connect(_draw_clips)
-			add_child(_clips)
+		_clips = Control.new()
+		_clips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		@warning_ignore("return_value_discarded")
+		_clips.draw.connect(_draw_clips)
+		add_child(_clips)
 		return
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -161,8 +163,8 @@ func tear(t: float) -> void:
 	_hang_up()
 
 
-func picture_rect() -> Rect2:
-	return JobCard.picture_rect(KitArt.SIZE)
+func torn() -> float:
+	return _torn
 
 
 func _side() -> float:
@@ -260,8 +262,7 @@ func node_id() -> String:
 
 func emblem() -> Dictionary:
 	if not _art.is_empty():
-		return {"rect": KitArt.SOCKET, "texture": _art.mark, "ink": _art.ink, "picture": _art.picture,
-			"family": Makers.family(String(node.get("key", "")))}
+		return {"rect": JobCard.picture_rect(KitArt.SIZE), "texture": _art.mark, "ink": _art.ink, "picture": _art.picture}
 	var icon := String(node.get("icon", ""))
 	return {"rect": Rect2((size.x - SLOT) * 0.5, 28.0, SLOT, SLOT), "texture": Icons.texture(icon), "ink": Palette.SODIUM}
 
@@ -289,12 +290,6 @@ func _text(value: String, font_size: int, tint: Color) -> Label:
 
 func _process(delta: float) -> void:
 	var focused := (is_hovered() or has_focus()) and not disabled
-	if not _art.is_empty() and has_focus() and not disabled and not UiTokens.reduced_motion and not FlashGuard.on:
-		_glint = fmod(_glint + delta, KitArt.GLINT_PERIOD)
-		queue_redraw()
-	elif _glint != 0.0:
-		_glint = 0.0
-		queue_redraw()
 	var prev_lift := _lift
 	var prev_focus := _focus_t
 	var prev_stamp := _stamp_t
@@ -321,21 +316,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if not _art.is_empty():
-		var lit := has_focus() or _taken
-		if Makers.cards != "":
-			var pose := _poster_pose()
-			var gone := smoothstep(0.62, 1.0, _torn)
-			self_modulate.a = 1.0 - gone
-			JobCard.draw(self, KitArt.SIZE, _job(), pose, _lit())
-			if _clips != null:
-				_clips.queue_redraw()
-			return
-		var breath := 0.0 if UiTokens.reduced_motion or FlashGuard.on else sin(_glint * TAU / KitArt.GLINT_PERIOD)
-		KitArt.draw_face(self, _art, node, _comparisons, key, lit, _lift, breath, tool_sign)
-		if _glint > 0.0:
-			draw_set_transform_matrix(KitArt.focus_transform(lit, _lift))
-			KitArt.glint(self, _art, _glint)
-			draw_set_transform_matrix(Transform2D.IDENTITY)
+		self_modulate.a = 1.0 - smoothstep(0.62, 1.0, _torn)
+		JobCard.draw(self, KitArt.SIZE, _job(), _poster_pose(), _lit())
+		_clips.queue_redraw()
 		return
 	var rm := UiTokens.reduced_motion
 	var focused := (is_hovered() or has_focus()) and not disabled

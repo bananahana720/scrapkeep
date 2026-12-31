@@ -59,6 +59,7 @@ static func draw(canvas: Control, size: Vector2, job: Dictionary, base: Transfor
 	_picture(canvas, picture_rect(size), job, light)
 	_rows(canvas, Rect2(MARGIN, picture_rect(size).end.y + 6.0, size.x - MARGIN * 2.0, 0.0).expand(Vector2(MARGIN, size.y - KEY_UP - 26.0)), job.rows, spot)
 	var key := Vector2(size.x * 0.5, size.y - KEY_UP)
+	@warning_ignore("return_value_discarded")
 	Keycap.draw(canvas, key, job.key, Makers.PRINT if lift > 0.5 else Makers.FLAP_INK, 34.0,
 		Makers.FOCUS if lift > 0.5 else Color("2a211b"), Color("8d7a5c"))
 	if lift > 0.0:
@@ -120,12 +121,9 @@ static func _row(canvas: Control, box: Rect2, y: float, high: float, row: Array,
 	var figures := Makers.poster_face()
 	var text := UiFonts.bold()
 	if number == "":
-		var set_words := Makers.set_lines(text, words, box.size.x - 16.0, 32)
-		var px: int = set_words.px
-		var lines: PackedStringArray = set_words.lines
-		for i in lines.size():
-			Makers.print_words(canvas, text, Vector2(box.position.x, Makers.baseline(text, px, y + (i - (lines.size() - 1) * 0.5) * px * 1.06)), lines[i], px,
-				Makers.PRINT, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+		var alone_px := Makers.fit(text, words, box.size.x - 16.0, 30)
+		Makers.print_words(canvas, text, Vector2(box.position.x, Makers.baseline(text, alone_px, y)), words, alone_px,
+			Makers.PRINT, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 		return
 	var number_px := Makers.fit(figures, number, box.size.x * 0.34, int(high))
 	var wide := figures.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, number_px).x
@@ -145,11 +143,13 @@ static func _row(canvas: Control, box: Rect2, y: float, high: float, row: Array,
 static func pencil_ring(canvas: CanvasItem, at: Vector2, reach: Vector2, amount: float, ink: Color) -> void:
 	var points := PackedVector2Array()
 	var count := maxi(2, int(44 * amount))
+	@warning_ignore_start("return_value_discarded")
 	for i in count:
 		var t := i / 43.0
 		var a := -2.2 + t * TAU * 1.08
 		var r := 1.0 + 0.05 * sin(a * 3.0 + 0.7) + 0.10 * t
 		points.append(at + Vector2(cos(a) * reach.x, sin(a) * reach.y) * r)
+	@warning_ignore_restore("return_value_discarded")
 	canvas.draw_polyline(points, Color(ink, 0.85), 3.6, true)
 	canvas.draw_polyline(points * Transform2D(0.0, Vector2(0.8, -0.9)), Color(ink, 0.45), 2.0, true)
 
@@ -160,5 +160,6 @@ static func shape(kind: String, at: Vector2, r: float) -> PackedVector2Array:
 	var reach := r * (1.18 if kind in ["square", "diamond", "arrow"] else 1.0)
 	var out := PackedVector2Array()
 	for i in sides:
+		@warning_ignore("return_value_discarded")
 		out.append(at + Vector2.from_angle(from + TAU * i / sides) * reach)
 	return out

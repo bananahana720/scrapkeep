@@ -36,8 +36,6 @@ const NUMBER := 84
 const PRINT := Color("241a14")
 # Stamp pads and grease pencils. Red stands for danger alone, amber for the goal.
 const STAMP := Color("37306b")
-# The same stamp where it lands on dark steel.
-const STAMP_PAINT := Color("d9d3f2")
 const PENCIL := Color("2b2f52")
 # A poster's one spot ink says what the part belongs to, and so does the shape that is printed in it.
 const FAMILIES := {
@@ -56,9 +54,8 @@ const STENCIL_PATH := "res://assets/fonts/ArchivoBlack-Regular.ttf"
 
 const INK_SHADER := preload("res://assets/ui/makers/ink.gdshader")
 
-# Which drawing of a panel stands: "" is the old one. Set by --makers-title= and --makers-cards= for comparing.
+# Which drawing of a panel stands: "" is the old one. Set by --makers-title= and --makers-pages= for comparing.
 static var title := ""
-static var cards := ""
 static var pages := ""
 
 static var _pictures := {}
@@ -67,7 +64,6 @@ static var _inks := {}
 
 static func read_flags() -> void:
 	title = AppShell.flag_value("--makers-title=", title)
-	cards = AppShell.flag_value("--makers-cards=", cards)
 	pages = AppShell.flag_value("--makers-pages=", pages)
 
 
@@ -75,7 +71,6 @@ static func reset_for_tests() -> void:
 	_pictures.clear()
 	_inks.clear()
 	title = ""
-	cards = ""
 	pages = ""
 
 
@@ -106,13 +101,13 @@ static func draw(canvas: CanvasItem, piece: String, rect: Rect2, light := Color.
 	var edge := (corner + pad)
 	var outer := rect.grow(pad)
 	# A small panel gets smaller rivets rather than overlapping ones.
-	var fit := minf(1.0, minf(outer.size.x, outer.size.y) / (edge * 2.0))
-	if fit < 1.0:
-		outer = rect.grow(pad * fit)
+	var small := minf(1.0, minf(outer.size.x, outer.size.y) / (edge * 2.0))
+	if small < 1.0:
+		outer = rect.grow(pad * small)
 	var src := edge * SCALE
 	var size := tex.get_size()
-	var xs := [outer.position.x, outer.position.x + edge * fit, outer.end.x - edge * fit, outer.end.x]
-	var ys := [outer.position.y, outer.position.y + edge * fit, outer.end.y - edge * fit, outer.end.y]
+	var xs := [outer.position.x, outer.position.x + edge * small, outer.end.x - edge * small, outer.end.x]
+	var ys := [outer.position.y, outer.position.y + edge * small, outer.end.y - edge * small, outer.end.y]
 	var us := [0.0, src, size.x - src, size.x]
 	var vs := [0.0, src, size.y - src, size.y]
 	for i in 3:
@@ -149,64 +144,19 @@ static func fit(font: Font, words: String, width: float, preferred: int, least :
 	return px
 
 
-# Words in at most `lines` lines, the largest size that fits.
-static func set_lines(font: Font, words: String, width: float, preferred: int, lines := 2) -> Dictionary:
-	for px in range(preferred, CAPTION - 1, -1):
-		var out := PackedStringArray([""])
-		for word in words.split(" ", false):
-			var longer := word if out[-1] == "" else out[-1] + " " + word
-			if out[-1] != "" and font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
-				out.append(word)
-			else:
-				out[-1] = longer
-		var widest := 0.0
-		for line in out:
-			widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
-		if (out.size() <= lines and widest <= width) or px == CAPTION:
-			return {"px": px, "lines": _even(font, out, px) if out.size() == 2 else out}
-	return {}
-
-
-# Two lines of about one length, so no word is left alone on the second.
-static func _even(font: Font, two: PackedStringArray, px: int) -> PackedStringArray:
-	var words := " ".join(two).split(" ")
-	var best := two
-	var least := INF
-	for cut in range(1, words.size()):
-		var pair := PackedStringArray([" ".join(words.slice(0, cut)), " ".join(words.slice(cut))])
-		var widest := 0.0
-		for line in pair:
-			widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
-		if widest < least:
-			least = widest
-			best = pair
-	return best
-
-
 # Ink on paper: the letters lie in the stock, so the light side of the press mark shows under them.
-static func print_words(canvas: CanvasItem, font: Font, at: Vector2, words: String, px: int, ink: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
-	canvas.draw_string(font, at + Vector2(0.0, 1.2), words, align, width, px, Color(1.0, 0.95, 0.82, 0.32 * ink.a))
-	canvas.draw_string(font, at, words, align, width, px, ink)
+static func print_words(canvas: CanvasItem, font: Font, at: Vector2, words: String, px: int, tone: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	canvas.draw_string(font, at + Vector2(0.0, 1.2), words, align, width, px, Color(1.0, 0.95, 0.82, 0.32 * tone.a))
+	canvas.draw_string(font, at, words, align, width, px, tone)
 
 
 # Uneven ink for a node of its own: a stamp ("wear" near 0.5) or a print on card (0.2).
 static func ink(wear: float, block := Vector2.ZERO) -> ShaderMaterial:
-	return _ink(wear, block, false, Color.BLACK)
-
-
-# A mark cut into wood and printed in one ink.
-static func woodcut(tone: Color) -> ShaderMaterial:
-	return _ink(0.16, Vector2.ZERO, true, tone)
-
-
-static func _ink(wear: float, block: Vector2, cut: bool, tone: Color) -> ShaderMaterial:
-	var key := [wear, block, cut, tone]
+	var key := [wear, block]
 	if not _inks.has(key):
 		var mat := ShaderMaterial.new()
 		mat.shader = INK_SHADER
 		mat.set_shader_parameter("wear", wear)
-		mat.set_shader_parameter("cut", cut)
-		mat.set_shader_parameter("tone", tone)
 		mat.set_shader_parameter("block", block)
 		_inks[key] = mat
 	return _inks[key]
