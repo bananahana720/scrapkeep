@@ -116,7 +116,7 @@ const ALT_LOADOUTS := {
 	"alt_cannon_lane_walk": {
 		"pilot": "remembered_cannon", "slot": "weapon", "relic": "walking_lane", "swap": "cannon_lane_walk",
 		"name": "Walking Lane", "text": "Second call walks the lane further out.",
-		"unlock": {"earned": "brindle_mark_cannon", "or_earned": "ach_cannon_time_on_target"},
+		"unlock": {"earned": "brindle_mark_cannon", "or_earned": "ach_cannon_recital"},
 	},
 	"alt_cannon_rush_wake": {
 		"pilot": "remembered_cannon", "slot": "smash", "relic": "rush_wake", "swap": "cannon_rush_wake",

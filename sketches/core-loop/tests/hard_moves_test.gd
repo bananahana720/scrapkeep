@@ -15,32 +15,38 @@ const T := preload("res://tests/support/t.gd")
 var _t := T.new("hard_moves_test")
 
 
+# Whose own kit has the move. Everybody else could not make it.
+const MOVES := {
+	"pylon_engineer": "ach_sable_parting_shot",
+	"runner_gunner": "ach_rivet_line_true",
+	"demolitions_caster": "ach_kest_tick_tick_boom",
+	"tarn": "ach_tarn_dragged",
+	"tally": "ach_tally_punch_tape",
+	"remembered_cannon": "ach_cannon_recital",
+}
+
+
 func _initialize() -> void:
 	for def: ClassDef in ClassDef.all():
-		if not ClassDef.waits_for_body(def.id):
-			_pilot(def.id)
+		if MOVES.has(def.id):
+			_pilot(def.id, MOVES[def.id], not ClassDef.waits_for_body(def.id))
+		else:
+			_t.check("%s cannot be played before there is a move" % def.id, ClassDef.waits_for_body(def.id))
 	quit(_t.verdict())
 
 
-func _pilot(pilot: String) -> void:
-	var move := _hard_move(pilot)
-	if not _t.check("%s has a hard move that opens another way to play" % pilot, move != ""):
-		return
+func _pilot(pilot: String, move: String, playable: bool) -> void:
 	var alt := MetaOptions.alt_opened_by(move)
-	var opens := "Opens %s" % MetaOptions.alt_loadout(alt)["name"]
+	var row := MetaOptions.alt_loadout(alt)
+	if not _t.eq("%s opens another way to play its own pilot" % move, row.get("pilot"), pilot):
+		return
 	var store := Profile.new("user://hard_moves_%s.json" % pilot)
 	store.load_profile()
 	_t.check("%s is shut at first" % alt, not MetaOptions.equip_alt_loadout(store, alt))
-	_t.eq("the goals page says what %s opens" % move, AchievementsPage.reading(move, store, null)["text"],
-		"%s %s." % [Achievements.row(move)["text"], opens])
+	var opens := "Opens %s" % row["name"]
+	var told: String = AchievementsPage.reading(move, store, null)["text"]
+	var secret: bool = Achievements.row(move).get("hidden", false)
+	_t.eq("the goals page says what %s opens, unless it is a secret" % move, told.ends_with(" %s." % opens), playable and not secret)
 	store.earn(move, 1.0)
 	_t.check("%s can be worn after the move" % alt, MetaOptions.equip_alt_loadout(store, alt))
-	_t.check("and its card says so", Achievements.toast_text(move).ends_with(opens))
-
-
-func _hard_move(pilot: String) -> String:
-	for id: String in Achievements.ROWS:
-		var on: String = Achievements.ROWS[id]["on"]
-		if on in ["synergy_discovered", "ultimate_landed"] and MetaOptions.alt_loadout(MetaOptions.alt_opened_by(id)).get("pilot") == pilot:
-			return id
-	return ""
+	_t.eq("and its card says so", Achievements.toast_text(move).ends_with(opens), playable)
