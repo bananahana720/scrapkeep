@@ -193,7 +193,15 @@ test("an elbow that bends backwards is named with clip, joint and moment", () =>
 
 test("a joint that jumps for one key snaps, a fast blow over several keys does not", () => {
   const jump = { hit: { seconds: 1, moves: { "hand.L": (s) => (s > 0.5 ? 40 : 0) } } };
-  assert.deepEqual(found(jump), ["hit snap hand.L"]);
+  assert.deepEqual(found(jump), ["hit snap hand.L turn"]);
+  for (const at of [0, 0.5, 1]) {
+    const off = { "hand.L": (s) => (Math.abs(s - at) < 0.5 / FPS ? 40 : 0) };
+    assert.deepEqual(
+      found({ hit: { seconds: 1, moves: off } }),
+      ["hit snap hand.L turn"],
+      `${at} s`,
+    );
+  }
   const blow = { hit: { seconds: 1, moves: { "hand.L": (s) => 60 * smooth(Math.min(1, s * 6)) } } };
   assert.deepEqual(found(blow), []);
 });
@@ -211,9 +219,9 @@ test("the new start of a loop: doubled pose, jump and broken speed", () => {
   const doubled = { ...breathe, keys: count + 2 };
   const twice = (move) => (_, i) => move(Math.min(i, count) / count);
   doubled.moves = { spine: twice((s) => 12 * wave(s)) };
-  assert.deepEqual(found({ idle_loop: doubled }), ["idle_loop loop"]);
+  assert.deepEqual(found({ idle_loop: doubled }), ["idle_loop loop holds"]);
   const open = { seconds: 2, moves: { spine: (s) => 20 * smooth(s) } };
-  assert.deepEqual(found({ idle_loop: open }), ["idle_loop loop"]);
+  assert.deepEqual(found({ idle_loop: open }), ["idle_loop loop jumps"]);
   const broken = { seconds: 2, moves: { spine: (s) => 60 * s * (1 - s) } };
   assert.deepEqual(found({ idle_loop: broken }), ["idle_loop loop spine"]);
   assert.deepEqual(found({ bow: open }), []);
@@ -246,14 +254,19 @@ test("an arm that goes through the chest, but not one that rests on it", () => {
   assert.deepEqual(found(at(0.24, 0.04)), []);
 });
 
-test("known findings are left out by clip, kind and joint only", () => {
-  const clips = { hit: { seconds: 1, moves: { "hand.L": (s) => (s > 0.5 ? 40 : 0) } } };
-  const report = check(glb(clips), { model: "boxes" });
-  assert.equal(
-    withoutKnown(structuredClone(report), { boxes: ["hit snap hand.R"] }).clips[0].faults.length,
-    1,
-  );
-  assert.equal(withoutKnown(report, { boxes: ["hit snap hand.L"] }).clips[0].faults.length, 0);
+test("a known finding is left out by clip, kind and joint, until it gets worse or is gone", () => {
+  const hit = (turn, known) => {
+    const clips = { hit: { seconds: 1, moves: { "hand.L": (s) => (s > 0.5 ? turn : 0) } } };
+    const { clips: left, gone } = withoutKnown(check(glb(clips), { model: "boxes" }), {
+      boxes: known,
+    });
+    return [left[0].faults.length, gone];
+  };
+  const listed = { "hit snap hand.L turn": 40 };
+  assert.deepEqual(hit(40, listed), [0, []]);
+  assert.deepEqual(hit(50, listed), [1, []]);
+  assert.deepEqual(hit(5, listed), [0, Object.keys(listed)]);
+  assert.deepEqual(hit(40, { "hit snap hand.R turn": 40 }), [1, ["hit snap hand.R turn"]]);
 });
 
 test("a reference set: a sourced number can fail, an estimate only tells", () => {

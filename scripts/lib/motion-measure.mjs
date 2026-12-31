@@ -113,6 +113,8 @@ export function limitFaults({ joints }, clipRow = {}) {
         faults.push({
           kind: "limit",
           joint,
+          how: `${what} below`,
+          much: min - found.min,
           at: found.minAt,
           text: `${what} ${found.min}°, least allowed ${min}°`,
         });
@@ -120,6 +122,8 @@ export function limitFaults({ joints }, clipRow = {}) {
         faults.push({
           kind: "limit",
           joint,
+          how: `${what} above`,
+          much: found.max - max,
           at: found.maxAt,
           text: `${what} ${found.max}°, most allowed ${max}°`,
         });
@@ -131,6 +135,7 @@ export function limitFaults({ joints }, clipRow = {}) {
         faults.push({
           kind: "speed",
           joint,
+          much: steps[k] / pace,
           at: at[k + 1],
           text: `turns ${round(steps[k], 0)}° between two keys (${round(steps[k] / pace, 0)}°/s, most allowed ${more.speed})`,
         });
@@ -139,19 +144,37 @@ export function limitFaults({ joints }, clipRow = {}) {
   return faults;
 }
 
-export function snapFaults({ joints }, tall) {
+export function snapFaults({ joints, poses }, tall) {
   const faults = [];
-  for (const { joint, at, steps, shifts } of joints) {
-    const search = (list, floor, say) => {
-      for (let k = 1; k < list.length - 1; k++)
-        if (list[k] > floor && list[k] > SNAP_TIMES * Math.max(list[k - 1], list[k + 1]))
-          faults.push({ kind: "snap", joint, at: at[k + 1], text: say(list[k]) });
+  for (const { joint, index, at, steps, shifts } of joints) {
+    const search = (how, list, floor, across, say) => {
+      const calm = (k, around) => {
+        const near = around.map((i) => list[i]).filter((v) => v !== undefined);
+        return near.length && list[k] > floor && list[k] > SNAP_TIMES * Math.max(...near);
+      };
+      const snap = (k, much, text) =>
+        faults.push({ kind: "snap", joint, how, much, at: at[k + 1], text });
+      for (let k = 0; k < list.length; k++) {
+        if (calm(k, [k - 1, k + 1]))
+          snap(k, list[k], `jumps ${say(list[k])} between two keys and is calm around it`);
+        const pair = [k - 1, k + 2];
+        if (
+          calm(k, pair) &&
+          calm(k + 1, pair) &&
+          across(poses[k][index], poses[k + 2][index]) < list[k] / 2
+        )
+          snap(k, list[k], `stands ${say(list[k])} off for one key and is back in the next`);
+      }
     };
-    search(steps, SNAP_DEG, (n) => `jumps ${round(n, 0)}° between two keys and is calm around it`);
+    const turn = (p, q) => apart(p.q, q.q);
+    const shift = (p, q) => size(sub(p.t, q.t));
+    search("turn", steps, SNAP_DEG, turn, (n) => `${round(n, 0)}°`);
     search(
-      shifts,
-      0.04 * tall,
-      (n) => `jumps ${round(100 * n)} cm between two keys and is calm around it`,
+      "shift",
+      shifts.map((n) => 100 * n),
+      4 * tall,
+      (p, q) => 100 * shift(p, q),
+      (n) => `${round(n)} cm`,
     );
   }
   return faults;
@@ -222,10 +245,18 @@ export function seam(rig, clip) {
 export function seamFaults(found, clip) {
   const faults = [];
   if (found.verdict === "holds")
-    faults.push({ kind: "loop", at: clip.length, text: "a pose stands still at the new start" });
+    faults.push({
+      kind: "loop",
+      how: "holds",
+      much: 0,
+      at: clip.length,
+      text: "a pose stands still at the new start",
+    });
   if (found.verdict === "jumps")
     faults.push({
       kind: "loop",
+      how: "jumps",
+      much: found.steps[1],
       at: clip.length,
       text: "the last pose does not lead into the first",
     });
@@ -234,6 +265,7 @@ export function seamFaults(found, clip) {
       faults.push({
         kind: "loop",
         joint: b.joint,
+        much: b.change,
         at: clip.length,
         text: `its speed breaks at the new start: ${b.change}°/s at once, elsewhere ${b.most} at most`,
       });
@@ -322,6 +354,7 @@ export function throughFaults(rig, clip, pairs = [], tall = 1) {
       found.push({
         kind: "through",
         joint: name,
+        much: 100 * w.depth,
         at: w.time,
         text: `sinks ${round(100 * w.depth)} cm into ${w.into}`,
       });
@@ -416,6 +449,7 @@ export function feetFaults(found, tall, most = SLIP * tall) {
     .map((f) => ({
       kind: "slip",
       joint: f.joint,
+      much: 100 * f.slip,
       at: f.at,
       text: `slips ${round(100 * f.slip)} cm while it stands on the ground, most allowed ${round(100 * most)}`,
     }));
@@ -449,6 +483,7 @@ export function gripFaults(rig, clip, grips = []) {
       faults.push({
         kind: "grip",
         joint: grip.joint,
+        much: 100 * worst.far,
         at: worst.at,
         text: `leaves its grip by ${round(100 * worst.far)} cm, most allowed ${round(100 * most)}`,
       });

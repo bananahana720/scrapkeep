@@ -18,7 +18,7 @@ A path may be inside sketches/core-loop or anywhere else. Without clip names it 
 What it finds, each with clip, moment and joint:
   limit     an angle outside scripts/motion-limits.json
   speed     a joint turns faster than its limit there
-  snap      a joint jumps ${measure.SNAP_DEG} degrees or more between two keys and is calm before and after
+  snap      a joint jumps ${measure.SNAP_DEG} degrees or more between two keys and is calm before and after, or is off for one key
   loop      where a loop starts again: a pose stands, the pose jumps, or the speed of a joint breaks.
             A last key equal to the first is right when it lies at the clip's end: the engine shows that moment once
   slip      a foot moves over the ground while it stands on it. Prints how fast the game must move a walk on the spot
@@ -31,7 +31,7 @@ side = how far it leaves the plane its hinge bends in. turn = away from the rest
   --angles   the smallest and largest of every angle and the top speed of every joint, over all clips and per clip
   --loop     treat the named clips as loops. Else those called loop, idle, move, walk, crawl or scurry
   --json     everything as JSON
-  --known    leave out what scripts/motion-known.json lists
+  --known    leave out what scripts/motion-known.json lists, unless it is worse than there
 Ends with 1 when it found something, 3 when the tool itself failed.
 
 It sees only what is in the file. What code moves, blends or bakes onto a machine shows in the game alone: scripts/clip-look.mjs
@@ -84,12 +84,24 @@ export function check(rig, { model = "", clips = [], loop = false, table = TABLE
 }
 
 export const keyOf = (clip, fault) =>
-  [clip, fault.kind, fault.joint].filter((part) => part !== undefined).join(" ");
+  [clip, fault.kind, fault.joint, fault.how].filter((part) => part !== undefined).join(" ");
+
+const WORSE = 1.1;
+const LITTLE = 0.5;
 
 export function withoutKnown(report, known = read("motion-known.json")) {
-  const rows = new Set(known[report.model] ?? []);
+  const rows = known[report.model] ?? {};
+  const seen = new Set();
   for (const clip of report.clips)
-    clip.faults = clip.faults.filter((f) => !rows.has(keyOf(clip.name, f)));
+    clip.faults = clip.faults.filter((f) => {
+      const key = keyOf(clip.name, f);
+      seen.add(key);
+      if (!(key in rows)) return true;
+      if (f.much <= Math.max(rows[key] * WORSE, rows[key] + LITTLE)) return false;
+      f.text += `; worse than the ${rows[key]} that motion-known.json lists`;
+      return true;
+    });
+  report.gone = Object.keys(rows).filter((key) => !seen.has(key));
   return report;
 }
 
