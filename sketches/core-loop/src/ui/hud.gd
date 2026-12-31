@@ -2380,6 +2380,7 @@ func objective_reading() -> Dictionary:
 	if site != null and game.world.park_lead != null and not game.world.park_lead.may_speak(site):
 		site = null
 	var lead: Dictionary = game.world.park_lead.leading() if game.world != null and game.world.park_lead != null else {}
+	var lamp := String(lead.get("key", ""))
 	# Nor does a place whose crew only woke as the ball rolled by: the lamp does not go there either.
 	@warning_ignore("unsafe_method_access")
 	if site != null and site != lead.get("site") and not activities.is_begun(site):
@@ -2421,7 +2422,7 @@ func objective_reading() -> Dictionary:
 		if to is Vector3 and not to.is_finite():
 			id = ""
 	if id in ["", Objectives.IN_TUBE]:
-		return {"id": id, "icon": "", "words": "", "color": Palette.SAND, "progress": -1.0, "distance": -1, "step": 0}
+		return {"id": id, "lamp": lamp, "icon": "", "words": "", "color": Palette.SAND, "progress": -1.0, "distance": -1, "step": 0}
 	var words := Objectives.words(id)
 	if id == "break_guard" and warden != null and warden.get("guard_words"):
 		words = warden.guard_words
@@ -2456,7 +2457,7 @@ func objective_reading() -> Dictionary:
 				words = game.ctx.boss.goal_words()
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
-	return {"id": id, "icon": icon, "words": "" if shown else words, "job": job_key, "color": color,
+	return {"id": id, "lamp": lamp, "icon": icon, "words": "" if shown else words, "job": job_key, "color": color,
 		"progress": gate.yard_fraction() if id == "break_yard_crew" and not _engaged \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
@@ -2821,8 +2822,7 @@ func _process(delta: float) -> void:
 		var goal := objective_reading()
 		var reading := plate_shown(goal)
 		_objective.remembers = _first_words_rule()
-		if game.world != null and game.world.park_lead != null:
-			first_words.lamp_shows(String(game.world.park_lead.leading().get("key", "")))
+		first_words.lamp_shows(String(goal["lamp"]))
 		if _goal_up and first_words.keeps(_order_name(reading), int(reading["step"]), _objective.saying()):
 			pass
 		elif _order_may_show(reading) and not foe_talks_over(String(reading["words"])):
