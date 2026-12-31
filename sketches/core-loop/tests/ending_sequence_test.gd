@@ -259,7 +259,8 @@ func _resume_world_check() -> void:
 	_weighs_little(seq, "resumed")
 	# From the disk against from memory, both on this machine and in this run.
 	var again := Sequence.new()
-	_game.screens.add_child(again)
+	var screens: Node = _game.screens
+	screens.add_child(again)
 	again.start(_game, {}, true)
 	_t.check("the ending takes less than %.1f times as long from the disk as with every file in hand" % COLD_AT_MOST, seq.prepare_usec < again.prepare_usec * COLD_AT_MOST,
 		"%d and %d usec" % [seq.prepare_usec, again.prepare_usec])
@@ -268,8 +269,8 @@ func _resume_world_check() -> void:
 
 
 # Work instead of time: a slow machine takes longer over the same pictures, but never builds more of them.
-func _weighs_little(seq, label: String) -> void:
-	var nodes: int = seq.find_children("*", "", true, false).size()
+func _weighs_little(seq: Sequence, label: String) -> void:
+	var nodes := seq.find_children("*", "", true, false).size()
 	_t.check("%s builds no more than its pictures" % label, nodes <= NODES_AT_MOST, "%d nodes" % nodes)
 
 

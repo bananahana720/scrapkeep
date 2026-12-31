@@ -7,6 +7,8 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
 const Stage := preload("res://src/boss/waking_stage.gd")
+const Waking := preload("res://src/boss/waking.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -121,6 +123,7 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 	var name := "side %d, %.0f m/s%s" % [side, speed, ", along the bank" if along_bank else ""]
 	var passed := {}
 	var looks: Array[Dictionary] = []
+	var player: PlayerBall = game.player
 	var clock := 0.0
 	var stood := Vector3.INF
 	var strayed := 0.0
@@ -142,7 +145,7 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 		if now == before and before < Finale.KNOCK:
 			held += 1.0 / Engine.physics_ticks_per_second
 		if now >= Finale.SPRING and now < Finale.PLACE and Engine.get_physics_frames() % 10 == 0:
-			looks.append({"eye": eye.global_transform, "ball": game.player.shown_position()})
+			looks.append({"eye": eye.global_transform, "ball": player.shown_position()})
 		if now >= Finale.SPRING and now < Finale.PLACE and not passed.has("pick") and _shown(eye, "pick"):
 			passed["pick"] = true
 			seen_at.pick += 1
@@ -175,14 +178,16 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 # Is there a place on the free deck that the ball stays clear of and that is in the picture half of the time, as the ride went?
 func _can_show(eye: Camera3D, looks: Array[Dictionary], height: float) -> bool:
 	var half := Stage.half_of(eye)
-	var middle: Vector3 = boss.arena_center()
+	var waking: Waking = boss
+	var middle := waking.arena_center()
 	for ring in 12:
 		for k in 36:
 			var at := middle + Vector3.BACK.rotated(Vector3.UP, TAU * k / 36.0) * Stage.FREE * ring / 11.0
 			at.y = height
 			var shown := 0
 			for look in looks:
-				if ((look.ball - at) * Vector3(1, 0, 1)).length() < Stage.NEAREST:
+				var ball: Vector3 = look.ball
+				if ((ball - at) * Vector3(1, 0, 1)).length() < Stage.NEAREST:
 					shown = 0
 					break
 				var there := Stage.seen_at(look.eye, half, at)

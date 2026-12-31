@@ -7,6 +7,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Arena := preload("res://src/boss/arena.gd")
+const Boss := preload("res://src/boss/boss.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -128,17 +129,18 @@ func _run() -> void:
 
 # In phase three only a run that ends on the open floor is followed up; one into the wall leaves him stuck there. He
 # makes the short run where a mast covers the ball, so it stays behind the nearest one until his lane is drawn.
-func _behind_a_mast(game, boss) -> void:
+func _behind_a_mast(game: Game, boss: Boss) -> void:
 	if boss.charge_coming():
 		return
+	var arena: Arena = boss.arena
 	var ship: Vector3 = boss.ship.global_position
 	var mast := Vector3.INF
 	for degrees: float in Arena.MAST_ANGLES:
-		var at: Vector3 = boss.arena.point_at(deg_to_rad(degrees), Arena.MAST_R)
+		var at := arena.point_at(deg_to_rad(degrees), Arena.MAST_R)
 		if at.distance_to(ship) > 14.0 and at.distance_to(ship) < mast.distance_to(ship):
 			mast = at
 	var spot: Vector3 = mast + ((mast - ship) * Vector3(1, 0, 1)).normalized() * 3.0
-	Harness.put_ball(game, Vector3(spot.x, boss.arena.ground(spot) + 1.0, spot.z))
+	Harness.put_ball(game, Vector3(spot.x, arena.ground(spot) + 1.0, spot.z))
 
 
 # Keeps the ball out by the rim, off the ship, so the fight runs on without hits.
