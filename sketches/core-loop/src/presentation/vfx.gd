@@ -35,6 +35,7 @@ const PickupFlight := preload("res://src/presentation/pickup_flight.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const RollContact := preload("res://src/presentation/roll_contact.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const RollResponse := preload("res://src/presentation/roll_response.gd")
 const RollTrack := preload("res://src/presentation/roll_track.gd")
 const RollTrail := preload("res://src/presentation/roll_trail.gd")
@@ -274,7 +275,7 @@ func setup(ctx_ref, staged := false) -> void:
 		if speed < SHOCKWAVE_MIN_SPEED:
 			return
 		var force := clampf(inverse_lerp(SHOCKWAVE_MIN_SPEED, SHOCKWAVE_FULL_SPEED, speed), 0.25, 1.0)
-		burst("dust", at + Vector3.UP * 0.2, Palette.SANDSTONE, int(round(lerpf(6.0, 12.0, force))))
+		burst("dust", at + Vector3.UP * 0.2, _motion.ground_dust(at, Palette.SANDSTONE), int(round(lerpf(6.0, 12.0, force))))
 		if force >= 0.55:
 			burst("debris", at + Vector3.UP * 0.35, Palette.CHARCOAL, int(round(lerpf(6.0, 10.0, force)))))
 	events.shot_fired.connect(_on_shot)
@@ -573,7 +574,7 @@ func impact_shockwave(at: Vector3, speed: float, normal := Vector3.UP, tint := C
 				var ray_dir := (base_right * cos(ang) + base_fwd * sin(ang) + axis * 0.48).normalized()
 				glyph("shockwave_glyph", at + axis * 0.45 + ray_dir * 0.35, 0.85, radius * 0.88, lerpf(0.14, 0.24, intensity), ray_dir, "arc", arc_tint)
 		glyph("shockwave_glyph", at + axis * 0.5, 0.7, radius * 0.62, lerpf(0.14, 0.22, intensity), Vector3.ZERO, "burst", accent)
-	burst("dust", at + axis * 0.2, Palette.SANDSTONE, int(round(lerpf(6.0, 12.0, intensity))))
+	burst("dust", at + axis * 0.2, _motion.ground_dust(at, Palette.SANDSTONE), int(round(lerpf(6.0, 12.0, intensity))))
 	if intensity >= 0.55:
 		burst("debris", at + axis * 0.35, Palette.CHARCOAL, int(round(lerpf(6.0, 10.0, intensity))))
 	spawned[kind] = int(spawned.get(kind, 0)) + 1
@@ -589,7 +590,7 @@ func anticipation_coil(at: Vector3, normal := Vector3.UP, strength := 0.35, tint
 	var axis := normal.normalized() if normal.length_squared() > 0.001 else Vector3.UP
 	var on_ground: bool = player != null and player.state.grounded and axis.dot(player.state.contact_normal) > 0.95
 	var sand: Material = _fx["roll_dust"][0].material_override if on_ground and _roll != null else null
-	_burst("dust", at + axis * (0.06 if on_ground else 0.14), Palette.SANDSTONE, int(round(lerpf(8.0, 14.0, intensity))), sand)
+	_burst("dust", at + axis * (0.06 if on_ground else 0.14), _motion.ground_dust(at, Palette.SANDSTONE), int(round(lerpf(8.0, 14.0, intensity))), sand)
 	spawned["anticipation_coil"] = int(spawned.get("anticipation_coil", 0)) + 1
 	# A hard landing already has its own low pressure ring.
 	if on_ground and player.state.planar_speed() > 6.0:
@@ -1208,7 +1209,7 @@ func _on_landed(impact: float) -> void:
 	var behind: Vector3 = player.state.velocity.slide(normal).limit_length(16.0) * 0.018
 	var at := _motion.point + normal * 0.065 - behind
 	var radius := lerpf(2.46, 2.82, smoothstep(7.0, 23.0, impact)) + _motion.weight * 0.16
-	var tone: Color = RollResponse.SPRAY[_motion.kind]
+	var tone := _motion.spray_tone()
 	glyph("landed", at, 0.95, radius, 0.27, normal, "ring", tone.lerp(Palette.LEDGER_CREAM, 0.68))
 
 
@@ -1221,7 +1222,7 @@ func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 		# The rigid-body event carries the centre. Keep the full shock radius
 		# tangent to the floor and send the surface outwards under the shell.
 		_motion.sample_floor(at, player.state)
-		var tone: Color = RollResponse.SPRAY[_motion.kind]
+		var tone := _motion.spray_tone()
 		var foot := _motion.point + _motion.normal * 0.055
 		glyph("slammed", foot, 1.05, radius, 0.32, _motion.normal, "ring", tone.lerp(Palette.LEDGER_CREAM, 0.32))
 		if _roll != null and not (camera != null and camera.get("reduced_motion") == true):
@@ -1446,8 +1447,17 @@ func _process(delta: float) -> void:
 		spawned["fx_roll_dust"] = spawned.get("fx_roll_dust", 0) + 1
 	if _track != null:
 		_track.step(delta, _motion)
-	if _glass != null:
+	var context: Object = ctx
+	var tuning: Tuning = context.get("tuning") if context != null else null
+	var look: String = tuning.option(Tuning.BALL_LOOK_KEY) if tuning != null else BallLooks.TODAY
+	if BallLooks.PLATED.has(look):
+		if _glass == null:
+			_glass = RollGlass.new()
+			var ball: PlayerBall = player
+			ball.roll_node().get_parent().add_child(_glass)
 		_glass.show_speed(_motion.speed(player.state), camera != null and camera.get("reduced_motion") == true, _motion, player.get("class_def"))
+	elif _glass != null and (_glass.visible or _glass.shows_between != RollGlass.DEFAULT_SHOWS_BETWEEN):
+		_glass.reset_coat(true)
 	_launch_boost = maxf(0.0, _launch_boost - delta)
 	_step_own(delta, shown)
 	if not is_instance_valid(_root_cached):

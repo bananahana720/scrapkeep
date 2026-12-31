@@ -2374,6 +2374,6 @@
     ],
     "seed": 5
   },
-  "pin": 211502226,
+  "pin": 1162948409,
   "notes": "ground_rows are the flat decks and the slope row each one sits on (park_islands.json); the open sky between them takes no props."
 }

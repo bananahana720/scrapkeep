@@ -155,7 +155,7 @@ const CANOPY_OPT_NUMS := ["sag", "sag_ramp_m", "end_lip_m", "end_slope", "gap_si
 const CATCH_FIELDS := {"drop": "n", "foot_slope": "n", "edge_slope": "n"}
 # A round bank inside a terrace (ParkStamps.bank_rise).
 const BANK_FIELDS := {"flat_m": "n", "round_m": "n", "slope": "n", "shelf": "n", "gap_from": "n", "gap_to": "n", "gap_ease": "n"}
-const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope", "capstan", "bitts", "windlass", "saggar_stack", "curtain_post"]
+const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope", "capstan", "bitts", "windlass", "saggar_stack", "curtain_post", "walk_rail", "drying_line", "mooring_line"]
 # How far apart the two posts of a curtain of threads stand (src/world/warp_curtain.gd).
 const CURTAIN_SPAN_M := 9.3
 # Things to smash that stand in groups: "at" is [x, z, yaw] for each, and [x, z, yaw, y] for one that hangs. Optional:

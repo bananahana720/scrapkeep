@@ -17,6 +17,8 @@ const HIDE_RUN_S := 1.5
 const AWAY_MIN := 0.0
 const BOXED_IN := 0.7
 const BOXED_AWAY := 0.6
+# Then the reaction plays in full view for this long before the animal is gone.
+const HIDE_SHOW_S := 0.55
 const HIDE_SINK_S := 0.5
 # Who ducks stays down while the danger lasts, and this much longer.
 const DUCK_CALM_S := 1.5
@@ -328,7 +330,7 @@ func _finish(m: Member, dt: float, flat: Vector2, ground: Callable, before: Vect
 	var goal := _rest_lift(m)
 	if m.state == "wander" and m.row["motion"] == "fly":
 		goal += FLIGHT_LIFT
-	if m.state == "react" and (m.react_kind == "hide" and m.t > HIDE_RUN_S):
+	if m.state == "react" and (m.react_kind == "hide" and m.t > HIDE_RUN_S + HIDE_SHOW_S):
 		goal -= SINK_M
 	if m.state == "react" and m.react_kind == "scatter":
 		if m.perch == "ceiling":
@@ -432,9 +434,9 @@ func _react_tick(m: Member, dt: float, _flat_pos: Vector2) -> float:
 		"hide":
 			m.loop = "move" if m.t <= HIDE_RUN_S else "react"
 			m.loop_speed = 1.4
-			if m.t > HIDE_RUN_S + HIDE_SINK_S and m.fade <= 0.001:
+			if m.t > HIDE_RUN_S + HIDE_SHOW_S + HIDE_SINK_S and m.fade <= 0.001:
 				_hide(m)
-			return 1.0 if m.t <= HIDE_RUN_S else 0.0
+			return 1.0 if m.t <= HIDE_RUN_S + HIDE_SHOW_S else 0.0
 		_:
 			m.loop = "move"
 			m.loop_speed = 1.4

@@ -21,6 +21,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const SkillBand := preload("res://tools/skill_band.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
+const Horde := preload("res://src/world/horde.gd")
 const HordeCrowd := preload("res://src/world/horde_crowd.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const BotKite := preload("res://tools/bot_kite.gd")
@@ -1494,7 +1495,15 @@ static func _along(line: Array, spawn: Vector3, axis: Vector2) -> float:
 	return (mid - Vector2(spawn.x, spawn.z)).dot(axis)
 
 
+# While a horde is on, its leaders throw to where the ball will be. Who reads a mark also sees that it will lie there in time.
 func _roam(delta: float) -> void:
+	var horde: Horde = game.world.horde
+	_times_landing = horde.is_on()
+	_roam_on(delta)
+	_times_landing = false
+
+
+func _roam_on(delta: float) -> void:
 	if policy in ["hold_fire", "tap_fire"]:
 		_hold_fire(game.flow.warden, delta)
 		return
@@ -3131,6 +3140,14 @@ func _swing_pump(target, delta: float) -> void:
 		_act(mark, target, delta, target)
 		return
 	_look(ball, mark, true, delta)
+	var pump: Object = driver
+	var boss: Object = target
+	if not pilot.kit.hooked and not boss.call("staggered"):
+		var lit: Dictionary = pump.call("hanging")
+		if not lit.is_empty() and float(lit["age"]) >= _reaction():
+			_look(ball, lit["at"], true, delta)
+			source.hold["fire_held"] = true
+			source.press["fire_pressed"] = true
 	var inward := to.normalized()
 	var along := Vector3(-inward.z, 0.0, inward.x)
 	var v: Vector3 = pilot.planar_velocity()
@@ -3159,7 +3176,7 @@ func _swing_pump(target, delta: float) -> void:
 		wish = along
 		# React to the payoff or the top two lamps. A fast final fuse
 		# can beat the pilot to the release on a wide swing.
-		if driver.swing.ready() and (_short_pull or driver.swing.open_seconds() >= 5.5 or driver.swing.heat >= 0.81):
+		if driver.swing.ready() and (_short_pull or driver.swing.open_seconds() >= 4.5 or driver.swing.heat >= 0.81):
 			_release_reaction += delta
 		var take_it := _release_reaction > 0.0 and _release_reaction >= _reaction()
 		if pilot.kit.anchor_body != target or take_it or (distance < 5.0 and not driver.swing.taut and not driver.swing.ready()):

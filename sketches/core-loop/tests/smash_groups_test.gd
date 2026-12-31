@@ -30,6 +30,8 @@ const SPOOLS := "halt_spools"
 const CLOTHS := "fin_cloths"
 const BASKETS := "quay_baskets"
 const KITES := "roost_deck_kites"
+# Off the straight line through a thing.
+const GRAZE_DEG := 65.0
 const PARTS := ["loom", "decks"]
 
 var _t := T.new("smash_groups_test")
@@ -172,6 +174,19 @@ func _decks() -> void:
 	_t.check("the wind takes all the screens once two are gone", groups.left_in(SCREENS) == 0, "%d left" % groups.left_in(SCREENS))
 	_t.check("and the ball goes on", screens["reached"] and screens["kept"] > 0.8, str(screens))
 
+	var lines: SmashGroups = groups
+	var bare := await _roll(Vector2(-30, 76), Vector2(0, 1), 30.0, 24.0)
+	var wash := await _roll(Vector2(-12, 76), Vector2(0, 1), 30.0, 24.0)
+	print("SMASH over open deck ", bare, " through a drying line ", wash)
+	var _gave: bool = _t.check("a drying line gives way", lines.left_in("loom_wash") == 2, "%d left" % lines.left_in("loom_wash"))
+	var _free: bool = _t.check("and takes nothing off the ball", wash["reached"] and wash["kept"] > bare["kept"] - 0.03, "%s against %s" % [wash, bare])
+	var rope := await _roll(Vector2(16, 96), Vector2(0, 1), 30.0, 25.0)
+	var _snapped: bool = _t.check("the rope over the lip snaps", lines.left_in("loom_line") == 0)
+	var _kept: bool = _t.check("and takes nothing off the ball", rope["reached"] and rope["kept"] > 0.9, str(rope))
+
+	await _grazed()
+	groups = _g.world.smash_groups
+
 	var spools := await _roll(Vector2(0, -478), Vector2(0, 1), 40.0, 60.0)
 	var ball: Vector3 = _g.player.ball_position()
 	var ahead := 0
@@ -203,6 +218,7 @@ func _decks() -> void:
 	await _ramp(groups)
 
 	_wheel_opens_for_the_camera()
+	_wash_flies()
 	# Each ball rolls along its wire. One that rolls across is caught up to a tick's way beside it, keeps that distance on
 	# the whole ride and may pass the first cover.
 	for wheel: Array in [["east_wheel", Vector2(80, 650), Vector2(85, 18)], ["west_wheel", Vector2(-140, 492), Vector2(-0.98, -0.19)]]:
@@ -224,6 +240,26 @@ func _decks() -> void:
 	groups = _g.world.smash_groups
 	_t.check("a retry finds everything whole", [SCREENS, SPOOLS, CLOTHS, BASKETS, KITES].map(func(id: String) -> int: return groups.left_in(id)) == [6, 6, 5, 6, 5])
 	_t.check("with the veil up and the deck down", groups.veil_up(CLOTHS) and not groups.tipped(BASKETS))
+
+
+# What is light turns no ball: it gives way to one that comes in flat along it, and to a slow one.
+func _grazed() -> void:
+	await _enter(true)
+	var groups: SmashGroups = _g.world.smash_groups
+	var flat := deg_to_rad(GRAZE_DEG)
+	for light: Array in [["loom_line", Vector2(0, 117), 0.0], ["loom_wash", Vector2(12, 84), 0.0], ["quay_winch_rails", Vector2(-300, 8), PI * 0.5]]:
+		var id: String = light[0]
+		var way := Vector2(0, 1).rotated(-float(light[2]) - flat)
+		var whole := groups.left_in(id)
+		var spot: Vector2 = light[1]
+		var grazed := await _roll(spot - way * 12.0, way, 30.0, 24.0)
+		print("SMASH along ", id, " ", grazed)
+		var _broken: bool = _t.check("%s gives way at a flat angle" % id, groups.left_in(id) < whole)
+		var _on: bool = _t.check("and turns no ball", grazed["reached"] and grazed["kept"] > 0.85, str(grazed))
+	await _enter(true)
+	groups = _g.world.smash_groups
+	var slow := await _roll(Vector2(-12, 84), Vector2(0, 1), 5.0, 6.0)
+	var _slow: bool = _t.check("a slow ball rolls through a drying line", slow["reached"] and groups.left_in("loom_wash") == 2, "%s, %d left" % [slow, groups.left_in("loom_wash")])
 
 
 # One roll along the edge cuts both ropes. The cage falls to the net and lands open on the deck.
@@ -419,6 +455,23 @@ func _wheel_opens_for_the_camera() -> void:
 	plain.free()
 	cover["visual"].free()
 	cover["remains"].free()
+	show.free()
+
+
+# Every cloth of a drying line leaves its rope, not only the first.
+func _wash_flies() -> void:
+	var show := SmashShow.new()
+	root.add_child(show)
+	var line: Dictionary = show.dress("drying_line", 2.0, "wash", 0)
+	var rest: Node3D = line["remains"]
+	show.add_child(rest)
+	show.broke("wash", "wash", 0, Vector3.ZERO, Vector3.BACK * 20.0)
+	for i in 90:
+		show.step(0.05)
+	var hang := rest.find_children("Cloth_*", "Node3D", true, false).filter(func(cloth: Node3D) -> bool: return cloth.visible and cloth.scale.x > 0.01)
+	var _calm: bool = _t.check("the wind takes every cloth of a drying line", hang.is_empty(), "%d still hang" % hang.size())
+	var whole: Node3D = line["visual"]
+	whole.free()
 	show.free()
 
 

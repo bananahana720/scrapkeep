@@ -1,5 +1,5 @@
 {
-  "bake_json_sha256": "2ba330ed421f7559d28941bbfa254adc30e56a3632a58dfa0a8ed22d41647f32",
+  "bake_json_sha256": "d116be6b3426c9ad099b0df8958956f87fce76dfb5f030cdecd7ec7997a8e2ab",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
@@ -8,16 +8,16 @@
     "region_c_2.bin": "b716c82b0d4b8b81aacf537d3b71cd4d00d2c07ebf388b3b520c036a329c3ddc",
     "region_c_3.bin": "66e686d61daa8a2f1b5eacfb1a7bb51891e0a88057071738da1c6b56fb87e479",
     "region_col_0.bin": "5506852ffec58cb11d683752eb0eade6d2b00ac6e1ff3120c2d1acc2a60d33c9",
-    "region_col_1.bin": "0e3bac547bcbe3fe484de1c5f6c5a223c66ef27a552cc0bed89e69c5e998eb6f",
+    "region_col_1.bin": "c1be12867596d7c86720f470bf90ded824aad52095ef430b1ed8af5b9f1ecb55",
     "region_col_2.bin": "6e9865a39bd7f692f376bdabcab1e2fd61380cd98245a47ec94a66906bbd5f61",
-    "region_col_3.bin": "8ce4750ecc4820fbf6c2fa3b701e3d5e068b48e9fcb8b1a0983735f2888c7269",
+    "region_col_3.bin": "f7a3c4dcc5c69af9ab44dc38f05b80d4c5d459f9fb21f83758e6c21e3979a66c",
     "region_h_0.bin": "4a7251800d5750d48cec886d6c47ef8fe628825bd7108258bcd2df8aafdb67f8",
-    "region_h_1.bin": "dfc51a8b50ebed1214f2a821adabb8d4fdb3fe9856faa6d6f31b2ac6a2859354",
+    "region_h_1.bin": "e7ee183c3519754d6d7cd2c926538895f655db6e7cdb55a5cd7362f704f05b8d",
     "region_h_2.bin": "450a71e5e6365323b2a948808650d64d3801525ec767f1d0adf523bad3fa326d",
-    "region_h_3.bin": "67d2eaba7fa0ee7dccf2801da8240092b51011f8565eadce68978ef0f4b1e6f7"
+    "region_h_3.bin": "1a0f93ba89994ae03a506adae7a31605d7154052243207e1231e9e18c938bb1d"
   },
   "map": "park_crown",
-  "park_sha256": "600f6d058a03d16ae1dc58d83505e47606b1adf0c7dfacbf2b0256111df9083d",
+  "park_sha256": "25a7cdb30a8fb3e67954056b9aa4c2b28813fdef4413e17c13db8529f5998a43",
   "region_size": 1024,
   "regions": [
     {
@@ -74,5 +74,5 @@
     }
   ],
   "schema": "scrapkeep-terrain3d-bake/1",
-  "tool_sha256": "5fc1602cb6f19b8e8ba19732c65ee6269489a05cf1d2c7d424a6c3a7f77f4ce5"
+  "tool_sha256": "2a6b4cc7f55e82c4688c29295a9cb109c6beaff5b2cd60e091f578ea574cf22d"
 }

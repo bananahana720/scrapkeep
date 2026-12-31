@@ -86,6 +86,12 @@ func _stronger(chips: ShotChips, effects: Node3D) -> void:
 	effects.clear()
 
 
+func chips_tone(chips: ShotChips, stuff: String) -> Color:
+	chips.clear()
+	chips.strike(stuff, Vector3.ZERO, Vector3.FORWARD, Vector3.BACK)
+	return Color(chips.last_tones[0], 1.0)
+
+
 func _wall(chips: ShotChips, effects: Node3D) -> void:
 	effects.strike("rock", Vector3.ZERO, Vector3.FORWARD, Vector3.BACK)
 	# Many hits in one picture: the first ones whole, the next fewer bits, the last none. The next picture is new.
@@ -105,6 +111,20 @@ func _wall(chips: ShotChips, effects: Node3D) -> void:
 	chips.strike("rock", Vector3.ZERO, Vector3.FORWARD, Vector3.BACK)
 	_t.check("a wall throws its bits back out of itself", chips.last.all(func(v): return v.z > 0.0 and v.y > 0.0), str(chips.last))
 	effects.strike("", Vector3.ZERO, Vector3.FORWARD, Vector3.BACK)
+	effects.clear()
+	var orange := chips_tone(chips, "rock")
+	@warning_ignore("unsafe_method_access")
+	effects.watch_ground(func(_at: Vector3) -> Color: return Color("979286"))
+	@warning_ignore("return_value_discarded")
+	_t.check("rock and ground break in the colour of their place", chips_tone(chips, "rock").s < 0.5 * orange.s
+		and chips_tone(chips, "sand").s < 0.5 * orange.s, "%s %s" % [chips_tone(chips, "rock"), orange])
+	@warning_ignore("return_value_discarded")
+	_t.check("wood keeps its own", chips_tone(chips, "wood").s > 0.5 * orange.s, str(chips_tone(chips, "wood")))
+	@warning_ignore("unsafe_method_access")
+	effects.watch_ground(func(_at: Vector3) -> Color: return Color.TRANSPARENT)
+	@warning_ignore("return_value_discarded")
+	_t.eq("ground nobody measured leaves them as they were", chips_tone(chips, "rock"), orange)
+	@warning_ignore("unsafe_method_access")
 	effects.clear()
 	effects.strike("", Vector3.ZERO, Vector3.FORWARD, Vector3.BACK)
 	_t.eq("an unknown face throws nothing", chips.live(), 0)

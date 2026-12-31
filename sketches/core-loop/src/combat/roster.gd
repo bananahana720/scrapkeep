@@ -73,7 +73,7 @@ const BASE_ROWS := {
 	"bola_thrower": {"faction": FLEET, "world": 0, "role": "punisher", "mechanic": "bola_wrap", "telegraph": T_PROJECTILE, "holds": true,
 		"breaks": ["jump", "boost", "smash", "hook"], "tag": "hold_bola", "tag_next": "tag_bola_whoop", "hold": "hold_bola", "tests": "air",
 		"line": "Throws a slow arcing bola at where you will be; it wraps you, stings, and drags you down out of the air."},
-	"plated_brute": {"stays": true, "faction": FLEET, "role": "punisher", "mechanic": "extra_plate", "telegraph": T_INSTANT, "world": 1, "holds": false,
+	"plated_brute": {"stays": true, "manner": "toppled", "faction": FLEET, "role": "punisher", "mechanic": "extra_plate", "telegraph": T_INSTANT, "world": 1, "holds": false,
 		"breaks": ["smash"], "tag": "womp", "tag_next": "tag_plate_clang", "tests": "contact",
 		"work": {"act": "door", "sound": "field_pump_relay_fit", "alert": 28.0},
 		"job": "Was a stoplog setter that shut bays with steel.",

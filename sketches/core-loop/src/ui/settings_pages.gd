@@ -19,34 +19,57 @@ signal back_requested
 const VERBS := ["jump", "fire", "harpoon", "winch", "haul", "boost", "select_1", "select_2", "select_3", "ultimate", "active", "interact"]
 const SELECT_ROW := "select_"
 const FIXED := ["roll", "look"]
-const PAGES := ["display", "controls", "look", "sound", "feel"]
-const PAGE_WORDS := {"display": "Display", "controls": "Controls", "look": "Look", "sound": "Sound", "feel": "Feel"}
+# The pad moves with its left stick, so these have a key and no button.
+const MOVES := {"move_forward": "cl_forward", "move_left": "cl_left", "move_back": "cl_back", "move_right": "cl_right"}
+const FIXED_WORDS := {"roll": "left stick", "look": "mouse, right stick"}
+const RESET := "reset_"
+const RESET_WORDS := {"display": "Reset display", "look": "Reset look", "sound": "Reset sound", "feel": "Reset feel", "comfort": "Reset comfort"}
+const RESET_DONE := "Back to how it came"
+# A held direction steps again after the first, then goes on at the second.
+const REPEAT_FROM := 0.38
+const REPEAT_S := 0.07
+const STICK_ON := 0.5
+const PAGES := ["display", "controls", "look", "sound", "feel", "comfort"]
+const PAGE_WORDS := {"display": "Display", "controls": "Controls", "look": "Look", "sound": "Sound", "feel": "Feel", "comfort": "Comfort"}
 const SOUND := [
 	{"id": "overall", "bus": "Overall", "words": "Overall volume", "glyph": "overall"},
 	{"id": "music", "bus": "Music", "words": "Music", "glyph": "music"},
 	{"id": "effects", "bus": "SFX", "words": "Effects", "glyph": "effects"},
 ]
 const MUTE_ROW := "muted"
+const SOUND_PLAIN := {"Overall": 1.0, "Music": 0.8, "SFX": 1.0}
 const FEEL := [
 	{"id": "shake", "comfort": "shake", "words": "Screen shake", "glyph": "shake"},
+	{"id": SettingsStore.RUMBLE, "comfort": SettingsStore.RUMBLE, "words": "Controller rumble", "glyph": "rumble"},
 	{"id": "hitstop", "comfort": "hitstop", "words": "Pause on hit", "glyph": "hitstop"},
 ]
 const PUNCH_ROW := SettingsStore.PUNCH
 const PUNCH_LABELS := {"comic": "Classic", "snap": "Crisp", "overdrive": "Heavy"}
 const CARDS_ROW := "ceremony"
 const TOGGLE_WORDS := {"fullscreen": "Fullscreen", "quality": "Quality", "reduced_motion": "Less motion",
-	"reduce_flashes": "Fewer flashes", "frame_smoothing": "Frame smoothing", "wide_picture": "Wide picture"}
+	"reduce_flashes": "Flashes", "frame_smoothing": "Frame smoothing", "wide_picture": "Wide picture", "vsync": "Vertical sync",
+	SettingsStore.COLOUR_HELP: "Colour help"}
+# Width is told in degrees from side to side on a 16 to 9 screen, as other games count it.
+const PLAIN_VIEW := 65.0
+const STEPPED := {
+	SettingsStore.VIEW_ADD: {"words": "Field of view", "steps": [-10.0, -5.0, 0.0, 5.0, 10.0, 15.0]},
+	SettingsStore.FRAME_LIMIT: {"words": "Frame limit", "steps": [30.0, 60.0, 90.0, 120.0, 144.0, 165.0, 240.0, 0.0]},
+	SettingsStore.TEXT_SIZE: {"words": "Text size", "steps": [1.0, 1.1, 1.2, 1.3]},
+}
 const TRIGGER_VERBS := ["fire", "harpoon"]
 const TRIGGER_PULL := 0.6
 const LOOK := [
-	{"id": SettingsStore.STICK_SENSITIVITY, "words": "Stick speed", "steps": [1.3, 1.95, 2.6, 3.25, 3.9], "per": 2.6},
-	{"id": SettingsStore.INVERT_Y, "words": "Invert Y", "steps": [0.0, 1.0], "per": 0.0},
+	{"id": SettingsStore.STICK_SENSITIVITY, "words": "Stick speed", "per": 2.6},
+	{"id": SettingsStore.INVERT_Y, "words": "Invert stick up and down", "steps": [0.0, 1.0], "per": 0.0},
 	{"id": SettingsStore.STICK_DEADZONE, "words": "Dead zone", "steps": [0.1, 0.15, 0.2, 0.25, 0.3], "per": 1.0},
-	{"id": SettingsStore.MOUSE_SENSITIVITY, "words": "Mouse speed", "steps": [0.0011, 0.00165, 0.0022, 0.00275, 0.0033], "per": 0.0022},
+	{"id": SettingsStore.MOUSE_SENSITIVITY, "words": "Mouse speed", "per": 0.0022},
+	{"id": SettingsStore.MOUSE_INVERT_Y, "words": "Invert mouse up and down", "steps": [0.0, 1.0], "per": 0.0},
 	{"id": SettingsStore.AIM_ASSIST, "words": "Aim assist", "steps": [0.0, 0.25, 0.5, 0.75, 1.0], "per": 1.0},
 ]
 const WIDTH := 620.0
 const PAGE_H := 640.0
+# What the tabs, Back and the gaps take beside the rows.
+const PAGE_ROOM := 150.0
 const CAP_W := 150.0
 const MOUSE_OK := [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]
 
@@ -64,11 +87,14 @@ var _game
 var _back_key := "key_esc"
 var _order: Array = []
 var _page_ids := {}
-var _boxes := {}
+var _boxes: Dictionary[String, VBoxContainer] = {}
 var _tabs := {}
 var _page_index := 0
 var _capturing := ""
 var _taken := ""
+var _held := ""
+var _held_s := 0.0
+var _stick := {}
 
 
 func _init() -> void:
@@ -118,6 +144,7 @@ func setup(game_ref, back_key := "key_esc") -> void:
 	_build_look()
 	_build_sound()
 	_build_feel()
+	_build_comfort()
 	_notice = Label.new()
 	_notice.add_theme_font_override("font", UiFonts.bold())
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -145,12 +172,13 @@ func setup(game_ref, back_key := "key_esc") -> void:
 	refresh()
 
 
+func _ready() -> void:
+	PageShell.hush_radio_toasts(self)
+
+
 func _build_display() -> void:
-	for id in ["fullscreen", "quality", "reduced_motion", "reduce_flashes", "frame_smoothing", "wide_picture"]:
-		_add_plain(id, "display")
-		if SettingsStore.HELPERS.has(id):
-			rows[id].focus_entered.connect(_show_helper.bind(String(SettingsStore.HELPERS[id])))
-			rows[id].focus_exited.connect(_show_helper.bind(""))
+	for id in ["fullscreen", "quality", SettingsStore.VIEW_ADD, SettingsStore.VSYNC, SettingsStore.FRAME_LIMIT, "frame_smoothing", "wide_picture"]:
+		_add_helped(id, "display")
 	_helper = Label.new()
 	_helper.add_theme_font_override("font", UiFonts.bold())
 	_helper.custom_minimum_size = Vector2(WIDTH, 0.0)
@@ -160,6 +188,20 @@ func _build_display() -> void:
 	_helper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_helper.visible = false
 	_boxes["display"].add_child(_helper)
+	_add_plain(RESET + "display", "display")
+
+
+func _build_comfort() -> void:
+	for id: String in [SettingsStore.TEXT_SIZE, SettingsStore.COLOUR_HELP, "reduced_motion", "reduce_flashes"]:
+		_add_helped(id, "comfort")
+	_add_plain(RESET + "comfort", "comfort")
+
+
+func _add_helped(id: String, page: String) -> void:
+	_add_plain(id, page)
+	if SettingsStore.HELPERS.has(id):
+		rows[id].focus_entered.connect(_show_helper.bind(String(SettingsStore.HELPERS[id])))
+		rows[id].focus_exited.connect(_show_helper.bind(""))
 
 
 func _show_helper(words: String) -> void:
@@ -177,44 +219,74 @@ func notice_text() -> String:
 	return _notice.text if _notice.visible else ""
 
 
+func _build_moves() -> void:
+	var group := VBoxContainer.new()
+	group.add_theme_constant_override("separation", 0)
+	group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boxes["controls"].add_child(group)
+	var words := HBoxContainer.new()
+	words.add_theme_constant_override("separation", UiTokens.GAP_S)
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	group.add_child(words)
+	var caps := HBoxContainer.new()
+	caps.add_theme_constant_override("separation", UiTokens.GAP_S)
+	caps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	group.add_child(caps)
+	for id: String in MOVES:
+		var name_label := _name_label(_caption(id), 0.0)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.add_child(name_label)
+		_seat_bind(id, caps, 0.0)
+
+
+func _seat_bind(id: String, pair: HBoxContainer, width: float) -> void:
+	var button := _bind_button(id)
+	button.custom_minimum_size = Vector2(width, UiTokens.TARGET)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows[id] = button
+	_page_ids["controls"].append(id)
+	pair.add_child(button)
+
+
+func _name_label(words: String, width: float) -> Label:
+	var name_label := Label.new()
+	name_label.text = words
+	name_label.custom_minimum_size = Vector2(width, SettingRow.LABEL_H)
+	name_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	name_label.add_theme_font_override("font", UiFonts.bold())
+	name_label.add_theme_font_size_override("font_size", UiTokens.BODY)
+	name_label.add_theme_color_override("font_color", UiTokens.TEXT)
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return name_label
+
+
 func _build_controls() -> void:
+	_build_moves()
 	for verb in VERBS:
 		var group := VBoxContainer.new()
 		group.add_theme_constant_override("separation", 0)
 		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_boxes["controls"].add_child(group)
-		var name_label := Label.new()
-		name_label.text = _caption(verb)
-		name_label.custom_minimum_size = Vector2(WIDTH, SettingRow.LABEL_H)
-		name_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		name_label.add_theme_font_override("font", UiFonts.bold())
-		name_label.add_theme_font_size_override("font_size", UiTokens.BODY)
-		name_label.add_theme_color_override("font_color", UiTokens.TEXT)
-		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		group.add_child(name_label)
+		group.add_child(_name_label(_caption(verb), WIDTH))
 		var pair := HBoxContainer.new()
 		pair.add_theme_constant_override("separation", UiTokens.GAP_S)
 		pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		group.add_child(pair)
 		for id in [verb, "pad_" + verb]:
-			var button := _bind_button(id)
-			button.custom_minimum_size = Vector2(CAP_W, UiTokens.TARGET)
-			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			rows[id] = button
-			_page_ids["controls"].append(id)
-			pair.add_child(button)
+			_seat_bind(id, pair, CAP_W)
 	_add_plain("reset", "controls")
 	for verb in FIXED:
 		_add_fixed(verb)
 
 
 func _build_look() -> void:
-	for spec in LOOK:
+	for spec: Dictionary in LOOK:
 		_add_plain(String(spec["id"]), "look")
+	_add_plain(RESET + "look", "look")
 
 
 func _build_sound() -> void:
-	for spec in SOUND:
+	for spec: Dictionary in SOUND:
 		var row := VolumeRow.new(spec["bus"], spec["words"], spec["glyph"], WIDTH)
 		row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		row.stack(SettingRow.LABEL_H)
@@ -223,10 +295,11 @@ func _build_sound() -> void:
 		_page_ids["sound"].append(spec["id"])
 		_boxes["sound"].add_child(row)
 	_add_plain(MUTE_ROW, "sound")
+	_add_plain(RESET + "sound", "sound")
 
 
 func _build_feel() -> void:
-	for spec in FEEL:
+	for spec: Dictionary in FEEL:
 		var row := VolumeRow.new(spec["comfort"], spec["words"], spec["glyph"], WIDTH)
 		row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		row.stack(SettingRow.LABEL_H)
@@ -236,20 +309,26 @@ func _build_feel() -> void:
 		_boxes["feel"].add_child(row)
 	_add_plain(PUNCH_ROW, "feel")
 	_add_plain(CARDS_ROW, "feel")
+	_add_plain(RESET + "feel", "feel")
 
 
 static func apply_saved(game) -> void:
-	var store = game.settings_store()
+	var store: SettingsStore = game.settings_store()
 	store.load_saved()
 	for bus in store.volumes:
 		_set_bus(game, bus, store.volumes[bus])
 	for id in store.comfort:
 		if id == MUTE_ROW:
-			var audio = game.audio()
-			if audio != null and audio.has_method("set_muted"):
-				audio.set_muted(float(store.comfort[id]) >= 0.5)
+			_set_muted(game, float(store.comfort[id]) >= 0.5)
 		else:
 			_set_comfort(game, id, store.comfort[id])
+	_set_comfort(game, SettingsStore.RUMBLE, store.rumble_level())
+
+
+static func _set_muted(game: Variant, on: bool) -> void:
+	var audio: Variant = game.audio()
+	if audio != null and audio.has_method("set_muted"):
+		audio.set_muted(on)
 
 
 static func _set_bus(game, bus: String, level: float) -> void:
@@ -274,8 +353,15 @@ func _on_feel(level: float, spec: Dictionary) -> void:
 		_set_bus(_game, spec["bus"], level)
 		_store().set_volume(spec["bus"], level)
 	else:
+		if spec["comfort"] == SettingsStore.SHAKE and not _store().comfort.has(SettingsStore.RUMBLE):
+			# From here on the two go their own ways, also after a restart.
+			_store().set_comfort(SettingsStore.RUMBLE, _store().rumble_level())
 		_set_comfort(_game, spec["comfort"], level)
 		_store().set_comfort(spec["comfort"], level)
+		var juice: Object = _juice(_game)
+		if spec["comfort"] == SettingsStore.RUMBLE and juice != null:
+			juice.call("try_rumble")
+			return
 	var audio = _game.audio()
 	if audio != null and audio.has_method("play"):
 		audio.play("flow_changed", 0.0, Harmony.ratio(Harmony.pentatonic_step(int(level * 8.0))), "UI")
@@ -283,7 +369,7 @@ func _on_feel(level: float, spec: Dictionary) -> void:
 
 func _show_sound() -> void:
 	var audio = _game.audio()
-	for spec in SOUND:
+	for spec: Dictionary in SOUND:
 		var level := float(_store().volumes.get(spec["bus"], 1.0))
 		if audio != null:
 			if spec["bus"] == "Overall" and "master_volume" in audio:
@@ -294,14 +380,14 @@ func _show_sound() -> void:
 	var is_muted := float(_store().comfort.get(MUTE_ROW, 0.0)) >= 0.5
 	if audio != null and "muted" in audio:
 		is_muted = bool(audio.muted)
-	rows[MUTE_ROW].show_row("Mute", "On" if is_muted else "Off", SettingRow.ON if is_muted else SettingRow.OFF)
+	_row(MUTE_ROW).show_row("Mute", "On" if is_muted else "Off", SettingRow.ON if is_muted else SettingRow.OFF)
 
 
 func _show_feel() -> void:
 	_show_sound()
 	var juice = _juice(_game)
-	for spec in FEEL:
-		var level: float = _store().comfort.get(spec["comfort"], 1.0)
+	for spec: Dictionary in FEEL:
+		var level: float = _store().rumble_level() if spec["comfort"] == SettingsStore.RUMBLE else _store().comfort.get(spec["comfort"], 1.0)
 		if juice != null and juice.has_method("comfort"):
 			level = juice.comfort(spec["comfort"])
 		rows[spec["id"]].show_level(level)
@@ -309,19 +395,19 @@ func _show_feel() -> void:
 	if juice != null and juice.has_method("comfort"):
 		punch_level = juice.comfort(PUNCH_ROW)
 	var mode := SettingsStore.punch_mode_of(punch_level)
-	rows[PUNCH_ROW].show_row("Hit punch", String(PUNCH_LABELS.get(mode, PUNCH_LABELS["snap"])))
+	_row(PUNCH_ROW).show_row("Hit punch", String(PUNCH_LABELS.get(mode, PUNCH_LABELS["snap"])))
 	var ceremony = _game.presentation.get("ceremony") if _game.presentation != null else null
-	rows[CARDS_ROW].show_row("Reward cards", "short" if ceremony != null and ceremony.short else "full")
+	_row(CARDS_ROW).show_row("Reward cards", "short" if ceremony != null and ceremony.short else "full")
 
 
-func _step_punch(direction: int, wrap: bool) -> void:
+func _step_punch(direction: int, around: bool) -> void:
 	var steps := SettingsStore.PUNCH_LEVELS
 	var level: float = _store().punch_level()
 	var at := 0
 	for i in steps.size():
 		if absf(float(steps[i]) - level) < absf(float(steps[at]) - level):
 			at = i
-	at = posmod(at + direction, steps.size()) if wrap else clampi(at + direction, 0, steps.size() - 1)
+	at = posmod(at + direction, steps.size()) if around else clampi(at + direction, 0, steps.size() - 1)
 	var next_level := float(steps[at])
 	_set_comfort(_game, PUNCH_ROW, next_level)
 	_store().set_comfort(PUNCH_ROW, next_level)
@@ -351,8 +437,12 @@ func _tab_button(page: String) -> Button:
 	return button
 
 
-func _store() -> Variant:
+func _store() -> SettingsStore:
 	return _game.settings_store()
+
+
+func _row(id: String) -> SettingRow:
+	return rows[id]
 
 
 func row(id: String) -> Control:
@@ -397,7 +487,11 @@ func _hold_height() -> void:
 		tallest = maxf(tallest, box.get_combined_minimum_size().y + UiTokens.GAP_S * 2)
 		box.visible = shown
 	for id in PAGES:
-		_scrolls[id].custom_minimum_size.y = minf(tallest, PAGE_H)
+		_scrolls[id].custom_minimum_size.y = minf(tallest, minf(PAGE_H, _screen_h() - PAGE_ROOM))
+
+
+func _screen_h() -> float:
+	return get_viewport_rect().size.y if is_inside_tree() else 900.0
 
 
 func focused_id() -> String:
@@ -426,6 +520,8 @@ func _tab_pressed(index: int) -> void:
 
 static func action_of(row: String) -> String:
 	var bare := row_of(row)
+	if MOVES.has(bare):
+		return MOVES[bare]
 	var n := _select_number(bare)
 	if n > 0:
 		return String(Bindings.SELECT_ACTIONS[n - 1])
@@ -438,6 +534,8 @@ static func row_of(id: String) -> String:
 
 static func verb_of(id: String) -> String:
 	var bare := row_of(id)
+	if MOVES.has(bare):
+		return "roll"
 	return "select" if _select_number(bare) > 0 else bare
 
 
@@ -497,23 +595,29 @@ func refresh() -> void:
 	_show_toggle("fullscreen", store.fullscreen())
 	_show_quality(store.quality() == 1)
 	_show_toggle("reduced_motion", store.reduced_motion())
-	_show_toggle("reduce_flashes", store.reduce_flashes())
+	_show_flashes()
+	_show_toggle(SettingsStore.VSYNC, store.shown(SettingsStore.VSYNC) >= 0.5)
+	_show_toggle(SettingsStore.COLOUR_HELP, store.shown(SettingsStore.COLOUR_HELP) >= 0.5)
+	for id: String in STEPPED:
+		_show_stepped(id)
 	_show_toggle("frame_smoothing", store.frame_smoothing())
 	_show_toggle("wide_picture", store.wide_picture())
+	for id: String in MOVES:
+		_rebuild(id)
 	for verb in VERBS:
 		_rebuild(verb)
 		_rebuild("pad_" + verb)
-	for spec in LOOK:
+	for spec: Dictionary in LOOK:
 		_show_look(spec)
 	_show_feel()
 	show_page(last_page)
 
 
 func _add_plain(id: String, page: String) -> void:
-	var button := SettingRow.new(id, "", "Reset keys" if id == "reset" else id.capitalize())
+	var button := SettingRow.new(id, "", "Reset keys" if id == "reset" else String(RESET_WORDS.get(id.trim_prefix(RESET), id.capitalize())))
 	button.set_hand(UiTokens.Hand.ROGUE)
 	button.custom_minimum_size = Vector2(WIDTH, UiTokens.TARGET)
-	if id != "reset":
+	if not id.begins_with("reset"):
 		button.stack()
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(press.bind(id))
@@ -536,7 +640,7 @@ func _bind_button(id: String) -> Button:
 func _add_fixed(verb: String) -> void:
 	var button := SettingRow.new(verb, "", "")
 	button.set_hand(UiTokens.Hand.ROGUE)
-	button.show_row(Bindings.display_name(verb), Bindings.label(verb))
+	button.show_row(Bindings.display_name(verb), FIXED_WORDS[verb])
 	button.disabled = true
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -552,7 +656,7 @@ func _rebuild(id: String) -> void:
 	var had_focus := old.has_focus()
 	var parent := old.get_parent()
 	var fresh := _bind_button(id)
-	fresh.custom_minimum_size = Vector2(CAP_W, UiTokens.TARGET)
+	fresh.custom_minimum_size = old.custom_minimum_size
 	fresh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(fresh)
 	parent.move_child(fresh, old.get_index())
@@ -563,19 +667,101 @@ func _rebuild(id: String) -> void:
 		focus(id)
 
 
+# A speed goes from a tenth to three times the usual, finely below twice it.
+static func look_steps(spec: Dictionary) -> Array:
+	if spec.has("steps"):
+		return spec["steps"]
+	var percent := range(10, 200, 5) + range(200, 301, 10)
+	return percent.map(func(share: int) -> float: return float(spec["per"]) * share / 100.0)
+
+
 func _look_spec(id: String) -> Dictionary:
-	for spec in LOOK:
+	for spec: Dictionary in LOOK:
 		if spec["id"] == id:
 			return spec
 	return {}
 
 
 func _show_toggle(id: String, on: bool) -> void:
-	rows[id].show_row(TOGGLE_WORDS[id], "", SettingRow.ON if on else SettingRow.OFF)
+	_row(id).show_row(TOGGLE_WORDS[id], "", SettingRow.ON if on else SettingRow.OFF)
 
 
 func _show_quality(low: bool) -> void:
-	rows["quality"].show_row(TOGGLE_WORDS["quality"], "low" if low else "high")
+	_row("quality").show_row(TOGGLE_WORDS["quality"], "low" if low else "high")
+
+
+func _show_flashes() -> void:
+	_row("reduce_flashes").show_row(TOGGLE_WORDS["reduce_flashes"], SettingsStore.FLASHES[_store().flash_step()])
+
+
+func _step_flashes(direction: int, around: bool) -> void:
+	var step := _stepped(_store().flash_step(), direction, SettingsStore.FLASHES.size(), around)
+	_store().set_comfort(SettingsStore.REDUCE_FLASHES, SettingsStore.FLASH_LEVELS[step])
+	_game.set_reduce_flashes(step > 0, step == 1)
+	_show_flashes()
+
+
+static func _stepped(at: int, direction: int, count: int, around: bool) -> int:
+	return posmod(at + direction, count) if around else clampi(at + direction, 0, count - 1)
+
+
+static func _nearest(steps: Array, value: float) -> int:
+	var at := 0
+	for i in steps.size():
+		if absf(float(steps[i]) - value) < absf(float(steps[at]) - value):
+			at = i
+	return at
+
+
+static func wide_degrees(add: float) -> int:
+	return roundi(rad_to_deg(2.0 * atan(tan(deg_to_rad(PLAIN_VIEW + add) * 0.5) * 16.0 / 9.0)))
+
+
+func _show_stepped(id: String) -> void:
+	var value: float = _store().shown(id)
+	var words := "%d°" % wide_degrees(value)
+	if id == SettingsStore.FRAME_LIMIT:
+		words = "none" if value <= 0.0 else "%d a second" % int(value)
+	elif id == SettingsStore.TEXT_SIZE:
+		words = "%d%%" % roundi(value * 100.0)
+	_row(id).show_row(STEPPED[id].words, words)
+
+
+func _step_display(id: String, direction: int, around: bool) -> void:
+	var steps: Array = STEPPED[id].steps
+	var value: float = _store().shown(id)
+	_store().set_display(id, steps[_stepped(_nearest(steps, value), direction, steps.size(), around)])
+	if id == SettingsStore.TEXT_SIZE:
+		_hold_height()
+	_show_stepped(id)
+
+
+# One page back to how the game came. The game hears it from the store and shows it at once. The keys have their own.
+func reset_page(page: String) -> void:
+	var store := _store()
+	match page:
+		"display":
+			store.forget([SettingsStore.FULLSCREEN, SettingsStore.QUALITY, SettingsStore.FRAME_SMOOTHING, SettingsStore.WIDE_PICTURE], [], [],
+				[SettingsStore.VIEW_ADD, SettingsStore.VSYNC, SettingsStore.FRAME_LIMIT])
+		"comfort":
+			store.forget([SettingsStore.REDUCED_MOTION, SettingsStore.REDUCE_FLASHES], [], [], [SettingsStore.TEXT_SIZE, SettingsStore.COLOUR_HELP])
+		"look":
+			store.forget([], SettingsStore.LOOK_DEFAULTS.keys(), [])
+		"sound":
+			store.forget([MUTE_ROW], [], SOUND.map(func(spec: Dictionary) -> String: return spec["bus"]))
+			for spec: Dictionary in SOUND:
+				_set_bus(_game, spec["bus"], SOUND_PLAIN[spec["bus"]])
+			_set_muted(_game, false)
+		"feel":
+			store.forget([SettingsStore.SHAKE, SettingsStore.RUMBLE, "hitstop", SettingsStore.PUNCH, CARDS_ROW], [], [])
+			for spec: Dictionary in FEEL:
+				_set_comfort(_game, spec["comfort"], 1.0)
+			_set_comfort(_game, PUNCH_ROW, SettingsStore.PUNCH_DEFAULT)
+			var ceremony: Variant = _game.presentation.get("ceremony") if _game.presentation != null else null
+			if ceremony != null:
+				ceremony.short = false
+	refresh()
+	_say(RESET + page, RESET_DONE, false)
 
 
 func read(id: String) -> Dictionary:
@@ -590,21 +776,16 @@ func read(id: String) -> Dictionary:
 func _show_look(spec: Dictionary) -> void:
 	var value := float(_store().look.get(spec["id"], SettingsStore.LOOK_DEFAULTS[spec["id"]]))
 	if float(spec["per"]) <= 0.0:
-		rows[spec["id"]].show_row(spec["words"], "", SettingRow.ON if value >= 0.5 else SettingRow.OFF)
+		_row(spec["id"]).show_row(spec["words"], "", SettingRow.ON if value >= 0.5 else SettingRow.OFF)
 	else:
-		rows[spec["id"]].show_row(spec["words"], "%d%%" % roundi(value / float(spec["per"]) * 100.0))
+		_row(spec["id"]).show_row(spec["words"], "%d%%" % roundi(value / float(spec["per"]) * 100.0))
 
 
-func _step_look(id: String, direction: int, wrap: bool) -> void:
+func _step_look(id: String, direction: int, around: bool) -> void:
 	var spec := _look_spec(id)
-	var steps: Array = spec["steps"]
+	var steps := look_steps(spec)
 	var value := float(_store().look.get(id, SettingsStore.LOOK_DEFAULTS[id]))
-	var at := 0
-	for i in steps.size():
-		if absf(float(steps[i]) - value) < absf(float(steps[at]) - value):
-			at = i
-	at = posmod(at + direction, steps.size()) if wrap else clampi(at + direction, 0, steps.size() - 1)
-	_store().set_look(id, float(steps[at]))
+	_store().set_look(id, steps[_stepped(_nearest(steps, value), direction, steps.size(), around)])
 	_game.apply_look()
 	_show_look(spec)
 
@@ -613,6 +794,7 @@ func press(id: String) -> void:
 	_clear_notice()
 	if _capturing != "":
 		return
+	var lower: bool = rows.get(id) is SettingRow and _row(id).take_lower()
 	match id:
 		"fullscreen":
 			var on: bool = not _store().fullscreen()
@@ -630,10 +812,17 @@ func press(id: String) -> void:
 			_game.set_reduced_motion(calm)
 			_show_toggle("reduced_motion", calm)
 		"reduce_flashes":
-			var dim: bool = not _store().reduce_flashes()
-			_store().set_comfort(SettingsStore.REDUCE_FLASHES, 1.0 if dim else 0.0)
-			_game.set_reduce_flashes(dim)
-			_show_toggle("reduce_flashes", dim)
+			_step_flashes(-1 if lower else 1, not lower)
+		SettingsStore.VSYNC:
+			var wait: bool = _store().shown(SettingsStore.VSYNC) < 0.5
+			_store().set_display(SettingsStore.VSYNC, 1.0 if wait else 0.0)
+			_show_toggle(SettingsStore.VSYNC, wait)
+		SettingsStore.COLOUR_HELP:
+			var apart: bool = _store().shown(SettingsStore.COLOUR_HELP) < 0.5
+			_store().set_display(SettingsStore.COLOUR_HELP, 1.0 if apart else 0.0)
+			_show_toggle(SettingsStore.COLOUR_HELP, apart)
+		SettingsStore.VIEW_ADD, SettingsStore.FRAME_LIMIT, SettingsStore.TEXT_SIZE:
+			_step_display(id, -1 if lower else 1, not lower)
 		"frame_smoothing":
 			var smooth: bool = not _store().frame_smoothing()
 			_store().set_comfort(SettingsStore.FRAME_SMOOTHING, 1.0 if smooth else 0.0)
@@ -654,11 +843,10 @@ func press(id: String) -> void:
 				was_muted = bool(audio.muted)
 			var next_muted := not was_muted
 			_store().set_comfort(MUTE_ROW, 1.0 if next_muted else 0.0)
-			if audio != null and audio.has_method("set_muted"):
-				audio.set_muted(next_muted)
+			_set_muted(_game, next_muted)
 			_show_sound()
 		PUNCH_ROW:
-			_step_punch(1, true)
+			_step_punch(-1 if lower else 1, not lower)
 		CARDS_ROW:
 			_toggle_cards()
 		"back":
@@ -666,8 +854,10 @@ func press(id: String) -> void:
 			return
 		_:
 			if not _look_spec(id).is_empty():
-				_step_look(id, 1, true)
-			elif row_of(id) in VERBS:
+				_step_look(id, -1 if lower else 1, not lower)
+			elif id.begins_with(RESET):
+				reset_page(id.trim_prefix(RESET))
+			elif row_of(id) in VERBS or MOVES.has(id):
 				_capturing = id
 				rows[id].set_waiting(true)
 				_say(id, _ask_words(id), false)
@@ -675,8 +865,7 @@ func press(id: String) -> void:
 
 
 func _caption(id: String) -> String:
-	var bare := row_of(id)
-	return Bindings.display_name(bare)
+	return Bindings.display_name(MOVES.get(row_of(id), row_of(id)))
 
 
 func _clear_notice() -> void:
@@ -768,16 +957,16 @@ func handle(event: InputEvent) -> bool:
 			_move(-1)
 		elif code == KEY_S or code == KEY_DOWN:
 			_move(1)
+		elif code == KEY_A or code == KEY_LEFT:
+			_nudge(-1)
+		elif code == KEY_D or code == KEY_RIGHT:
+			_nudge(1)
 		elif event.echo:
 			pass
 		elif code == KEY_Q:
 			_tab_pressed(_page_index - 1)
 		elif code == KEY_E:
 			_tab_pressed(_page_index + 1)
-		elif code == KEY_A or code == KEY_LEFT:
-			_nudge(-1)
-		elif code == KEY_D or code == KEY_RIGHT:
-			_nudge(1)
 		elif code == KEY_ESCAPE:
 			_clear_notice()
 			back_requested.emit()
@@ -785,28 +974,14 @@ func handle(event: InputEvent) -> bool:
 			_accept()
 		return true
 	if event is InputEventJoypadMotion:
-		for pair in [["ui_up", -1], ["ui_down", 1]]:
-			if event.is_action_pressed(pair[0], true):
-				_move(pair[1])
-				return true
-		for pair in [["ui_left", -1], ["ui_right", 1]]:
-			if event.is_action_pressed(pair[0], true):
-				_nudge(pair[1])
-				return true
-		return false
+		return _stick_moved(event)
 	if event is InputEventJoypadButton and event.pressed:
 		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
 			_tab_pressed(_page_index - 1)
 		elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 			_tab_pressed(_page_index + 1)
-		elif event.is_action_pressed("ui_up", true):
-			_move(-1)
-		elif event.is_action_pressed("ui_down", true):
-			_move(1)
-		elif event.is_action_pressed("ui_left"):
-			_nudge(-1)
-		elif event.is_action_pressed("ui_right"):
-			_nudge(1)
+		elif _direction_of(event) != "":
+			_hold(_direction_of(event))
 		elif event.is_action_pressed("ui_accept"):
 			_accept()
 		elif event.is_action_pressed("ui_cancel"):
@@ -865,23 +1040,54 @@ func _held_elsewhere(row: String, event: InputEvent) -> bool:
 func _commit(id: String, event: InputEvent) -> void:
 	_capturing = ""
 	var verb := verb_of(id)
+	_free_arrow(id, event)
 	if _held_elsewhere(row_of(id), event):
 		_taken = id
 		rows[id].refuse()
 		var holder := _holder_words(row_of(id), event)
 		var kind := "key" if event is InputEventKey else "button"
 		var line := "%s uses that %s. Press the cap again for another" % [holder, kind]
-		if VERBS.any(func(other): return _caption(other) == holder):
+		if (VERBS + MOVES.keys()).any(func(other): return _caption(other) == holder):
 			line += ", or move %s first" % holder
 		_say(id, line + ".", true)
 		return
 	var action := action_of(row_of(id))
 	if event is InputEventJoypadMotion:
 		_hand_over_trigger(verb, event.axis)
-	_store().merge_binding(action, [event])
+	_store().merge_binding(action, [event] + _arrow_beside(id, event))
 	_game.apply_binding(action, _store().binding_events(action))
 	_notice.visible = false
 	_rebuild(id)
+
+
+# The arrow key a direction holds beside its own, as long as nothing else took it.
+func _arrow_beside(id: String, event: InputEvent) -> Array:
+	if not MOVES.has(id):
+		return []
+	var arrow := InputEventKey.new()
+	arrow.physical_keycode = Bindings.VERBS["roll"]["actions"][MOVES[id]]["keys"][1]
+	return [] if arrow.is_match(event) or _held_elsewhere(id, arrow) else [arrow]
+
+
+# That arrow is a spare: it goes to whoever asks for it.
+func _free_arrow(id: String, event: InputEvent) -> void:
+	if not event is InputEventKey:
+		return
+	var wanted := (event as InputEventKey).physical_keycode
+	for move: String in MOVES:
+		var held := InputMap.action_get_events(MOVES[move]).filter(func(one: InputEvent) -> bool: return one is InputEventKey)
+		if move == id or held.size() < 2:
+			continue
+		var own: InputEventKey = held[0]
+		if own.physical_keycode == wanted:
+			continue
+		if held.any(func(one: InputEventKey) -> bool: return one.physical_keycode == wanted):
+			_keep_binding(MOVES[move], own)
+
+
+func _keep_binding(action: String, event: InputEvent) -> void:
+	_store().merge_binding(action, [event])
+	_game.apply_binding(action, [event])
 
 
 func _trigger_axis(action: String) -> int:
@@ -900,8 +1106,7 @@ func _hand_over_trigger(verb: String, axis: int) -> void:
 		var moved := InputEventJoypadMotion.new()
 		moved.axis = leaving
 		moved.axis_value = 1.0
-		_store().merge_binding(other_action, [moved])
-		_game.apply_binding(other_action, [moved])
+		_keep_binding(other_action, moved)
 		_rebuild("pad_" + other)
 
 
@@ -911,14 +1116,88 @@ func _move(direction: int) -> void:
 	rows[_order[index]].grab_focus()
 
 
+const DIRECTIONS := ["ui_up", "ui_down", "ui_left", "ui_right"]
+
+
+static func _direction_of(event: InputEvent) -> String:
+	for action: String in DIRECTIONS:
+		if event.is_action_pressed(action, true):
+			return action
+	return ""
+
+
+# A stick sends many events on its way out: only the first one past the middle is a push.
+func _stick_moved(event: InputEventJoypadMotion) -> bool:
+	var action := _direction_of(event)
+	if action == "" and absf(event.axis_value) >= STICK_ON:
+		return false
+	var was: String = _stick.get(event.axis, "")
+	_stick[event.axis] = action
+	if action == "":
+		return false
+	if action != was:
+		_hold(action)
+	return true
+
+
+func _hold(action: String) -> void:
+	_held = action
+	_held_s = -REPEAT_FROM
+	_go(action)
+
+
+func _go(action: String) -> void:
+	match action:
+		"ui_up":
+			_move(-1)
+		"ui_down":
+			_move(1)
+		"ui_left":
+			_nudge(-1)
+		"ui_right":
+			_nudge(1)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		_stick.clear()
+
+
+# The pad has no key repeat of its own.
+func _process(delta: float) -> void:
+	if _held == "":
+		return
+	if _capturing != "" or not is_visible_in_tree() or not Input.is_action_pressed(_held):
+		_held = ""
+		return
+	_held_s += delta
+	while _held_s >= REPEAT_S:
+		_held_s -= REPEAT_S
+		_go(_held)
+
+
 func _nudge(direction: int) -> void:
 	var id := focused_id()
 	if id == PUNCH_ROW:
 		_step_punch(direction, false)
+	elif id == "reduce_flashes":
+		_step_flashes(direction, false)
+	elif STEPPED.has(id):
+		_step_display(id, direction, false)
+	elif _page_index == PAGES.find("controls") and rows.get(id) is ChoiceButton and rows[id].about_key:
+		_beside(id, direction)
 	elif not _look_spec(id).is_empty():
 		_step_look(id, direction, false)
 	elif rows.get(id) is VolumeRow:
 		rows[id].step(direction)
+
+
+func _beside(id: String, direction: int) -> void:
+	var cap: Control = rows[id]
+	var caps := cap.get_parent() as Control
+	var next := cap.get_index() + direction
+	if next >= 0 and next < caps.get_child_count():
+		(caps.get_child(next) as Control).grab_focus()
 
 
 func _accept() -> void:

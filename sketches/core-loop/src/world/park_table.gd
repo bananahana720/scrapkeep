@@ -33,8 +33,17 @@ const LAMP_M := 1.9
 const DROP_M := 5.4
 const RAIL_M := 0.4
 const DROP_S := 0.18
+# Under every rail hang as many lamps as the chain can have steps. So many burn as it has.
+const STEP_LAMP_M := 1.2
+const STEP_GAP_M := 1.8
+const STEP_UNDER_M := 1.5
+# The rail gets shorter in so many steps.
+const RAIL_STEPS := 60
 const FLASH_S := 0.35
 const BEAT_S := 0.5
+# A called horde comes from where the ball rolls to, so that it is met and not left behind.
+const AHEAD_M := 400.0
+const ROLLS_MPS := 3.0
 
 # One place and what is drawn there. Without a picture the lights are missing.
 class Shot:
@@ -46,6 +55,13 @@ class Shot:
 	var lit: MeshInstance3D
 	var dark: MeshInstance3D
 	var targets: Array[Node3D] = []
+	var rails: Array[MeshInstance3D] = []
+	var rail_m: Array[float] = []
+	# The lamps of the chain, step by step: the first MOST belong to the first rail.
+	var steps: Array[MeshInstance3D] = []
+	# How wide it was drawn last, and whether as a lit one.
+	var wide := 0.0
+	var drawn_lit := false
 
 
 var rules: TableRules
@@ -53,6 +69,10 @@ var _ctx: Context
 var _shots: Array[Shot] = []
 var _last_ball := Vector3.INF
 var _clock := 0.0
+# The mode that runs has not had its horde yet.
+var _owes_horde := false
+var _shown_steps := -1
+var _shown_time := -1
 var _iron := _paint(Color(0.2, 0.2, 0.22))
 var _lamp_lit := _paint(Palette.LEDGER_CREAM)
 var _lamp_made := _paint(Palette.ARC)
@@ -86,13 +106,14 @@ func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 		if draw:
 			shot.lit = _light(shot.at, _heads(shot.at))
 			shot.dark = _light(shot.at, _band(shot.at))
-			shot.targets = _targets(shot.at)
+			shot.targets = _targets(shot)
 		_shots.append(shot)
 		ids.append(shot.id)
 	rules = TableRules.new(ids)
 	_show(0.0)
 	var _killed := _ctx.events.enemy_killed.connect(_on_killed)
-	var _mown := _ctx.events.crowd_mown.connect(_on_mown)
+	var horde: Horde = _world().get(&"horde")
+	var _mown := horde.horde_mown.connect(_on_mown)
 
 
 func _height(x: float, z: float) -> float:
@@ -121,14 +142,22 @@ func _physics_process(delta: float) -> void:
 			_shoot(shot)
 		# A slow ball that speeds up inside has still not made the shot: it has to come in fast.
 		shot.inside = inside
+	var combat := _ctx.spawner
+	if combat != null and combat.has_method(&"thrown_flown"):
+		var flown: Array[PackedVector3Array] = combat.call(&"thrown_flown", delta)
+		for way in flown:
+			thrown(way[0], way[1])
 	var phase := rules.phase
 	var reached := rules.mult
-	var pay := rules.tick(delta)
+	# Taking the part at the way out ends the chain with its pay. Later is too late: a park has ways out that end it at once.
+	var leaves: String = _ctx.flow.call(&"state_name")
+	var pay := rules.end() if leaves == "launch" else rules.tick(delta)
 	if reached > 0 and rules.mult == 0:
 		if pay > 0.0:
 			var _cogs: int = _ctx.build.call(&"give_cogs", ball, pay)
 		_ctx.events.table_chain_ended.emit(reached, pay)
 	_tell_phase(phase)
+	_call_owed(ball)
 	_show(delta)
 
 
@@ -160,7 +189,7 @@ func _on_killed(_kind: String, _at: Vector3, worth: int) -> void:
 	_tell_phase(phase)
 
 
-func _on_mown(_at: Vector3, count: int) -> void:
+func _on_mown(count: int, _at: Vector3) -> void:
 	var phase := rules.phase
 	var machines := float(count) / TableRules.LIGHT_ONES
 	rules.wreck(machines, machines)
@@ -174,17 +203,53 @@ func _world() -> Node:
 func _tell_phase(before: String) -> void:
 	if rules.phase != before:
 		_ctx.events.table_phase.emit(rules.phase)
-		# The horde keeps its own siren, rest and limits. While it rests the mode runs with the machines that are there.
 		if rules.phase == TableRules.MODE:
-			var horde: Horde = _world().get(&"horde")
-			var _comes := horde.call_horde(_ctx.player.shown_position())
-		if rules.phase == TableRules.PEAK and not _ctx.given.taken(PIECE % rules.peaks) and rules.peaks <= TableRules.PIECES:
-			_ctx.given.take(PIECE % rules.peaks)
+			_owes_horde = true
+		if rules.phase == TableRules.PEAK:
+			_pay_piece()
+
+
+# The next piece the park still owes: a run that was continued counts its peaks from nothing.
+func _pay_piece() -> void:
+	for i in TableRules.PIECES:
+		if not _ctx.given.taken(PIECE % (i + 1)):
+			_ctx.given.take(PIECE % (i + 1))
 			var _paid: Variant = _ctx.build.call(&"job_paid", _ctx.player.shown_position())
+			return
+
+
+# The horde keeps its own siren, rest and limits. One that can not come yet comes as soon as it can while the mode runs.
+func _call_owed(ball: Vector3) -> void:
+	if not _owes_horde:
+		return
+	if rules.phase != TableRules.MODE:
+		_owes_horde = false
+		return
+	var rolls := _ctx.player.state.velocity.slide(Vector3.UP)
+	var way: Vector3 = rolls if rolls.length() > ROLLS_MPS else _ctx.heading()
+	var horde: Horde = _world().get(&"horde")
+	_owes_horde = not horde.call_horde(ball + way.normalized() * AHEAD_M)
+
+
+# What the chain is worth and how long it lasts can be read at every open gate, where the player looks anyway.
+func _show_chain() -> void:
+	var time := ceili(rules.time_share() * RAIL_STEPS)
+	if rules.mult != _shown_steps:
+		_shown_steps = rules.mult
+		for shot in _shots:
+			for i in shot.steps.size():
+				shot.steps[i].material_override = _lamp_made if i % TableRules.MOST < rules.mult else _iron
+	if time != _shown_time:
+		_shown_time = time
+		for shot in _shots:
+			for i in shot.rails.size():
+				var long := shot.rail_m[i] * maxf(0.02, float(time) / RAIL_STEPS)
+				shot.rails[i].basis = shot.rails[i].basis.orthonormalized() * Basis.from_scale(Vector3(RAIL_M, RAIL_M, long))
 
 
 func _show(delta: float) -> void:
 	_clock += delta
+	_show_chain()
 	var beat := 0.06 * sin(TAU * _clock / BEAT_S) if rules.phase == TableRules.PEAK else 0.0
 	for shot in _shots:
 		if shot.lit == null:
@@ -196,8 +261,13 @@ func _show(delta: float) -> void:
 		var view: MeshInstance3D = shot.lit if lit else shot.dark
 		# The band closes from outside as the ball goes through.
 		var wide: float = 1.0 + 0.2 * shot.flash + beat
+		var stands := 1.0 if lit else 0.0
+		if shot.wide == wide and shot.drawn_lit == lit and shot.up == stands:
+			continue
+		shot.wide = wide
+		shot.drawn_lit = lit
 		view.scale = Vector3(wide, 1.0, wide)
-		shot.up = move_toward(shot.up, 1.0 if lit else 0.0, delta / DROP_S)
+		shot.up = move_toward(shot.up, stands, delta / DROP_S)
 		for target: Node3D in shot.targets:
 			target.position.y = lerpf(-DROP_M, 0.0, shot.up)
 			for part: int in [1, 3]:
@@ -206,7 +276,8 @@ func _show(delta: float) -> void:
 
 # Drop targets: posts round the mouth with a lamp on top, seen from afar over a crest where the ground light is not. The
 # ball rolls between them; none is solid. They drop as the shot is made and come up again with the next chain.
-func _targets(at: Vector3) -> Array[Node3D]:
+func _targets(shot: Shot) -> Array[Node3D]:
+	var at := shot.at
 	var out: Array[Node3D] = []
 	for i in TARGETS:
 		var turn := TAU * (i + 0.5) / TARGETS
@@ -227,6 +298,13 @@ func _targets(at: Vector3) -> Array[Node3D]:
 		var way: Vector3 = (out[(i + 1) % TARGETS].get_parent() as Node3D).position - here
 		var rail := _part(out[i], BoxMesh.new(), Vector3(RAIL_M, RAIL_M, way.length()), 0.0, _lamp_lit)
 		rail.transform = Transform3D(Basis.looking_at(way) * Basis.from_scale(rail.scale), way * 0.5 + Vector3.UP * TARGET_M)
+		shot.rail_m.append(way.length())
+		shot.rails.append(rail)
+		var along := way.normalized()
+		for step in TableRules.MOST:
+			var lamp := _part(out[i], SphereMesh.new(), Vector3.ONE * STEP_LAMP_M, 0.0, _iron)
+			lamp.position = way * 0.5 + along * STEP_GAP_M * (step - (TableRules.MOST - 1) * 0.5) + Vector3.UP * (TARGET_M - STEP_UNDER_M)
+			shot.steps.append(lamp)
 	return out
 
 

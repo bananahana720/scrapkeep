@@ -69,6 +69,9 @@ signal mounted(at: Vector3, banked_speed: float)
 signal dismounted(velocity: Vector3)
 
 signal enemy_spawned(enemy: Node3D, kind: String)
+# The player threw the machine that the ball rammed last. `enemy` is null once its wreck is all there is.
+@warning_ignore("unused_signal")
+signal machine_thrown(enemy: Node3D, from: Vector3, way: Vector3, on_beat: bool)
 signal enemy_struck(enemy: Node3D, kind: String, force: float)
 signal shot_fired(weapon_id: String, from: Vector3, to: Vector3)
 signal special_used(special_id: String, at: Vector3)
@@ -83,9 +86,6 @@ signal event_started(event_id: String)
 signal event_ended(event_id: String, outcome: String)
 signal event_progress(event_id: String, fraction: float)
 signal launched(velocity: Vector3)
-# Light machines of a horde fell at one place.
-@warning_ignore("unused_signal")
-signal crowd_mown(at: Vector3, count: int)
 # A park that plays as a table (world/park_table.gd): a lit shot was made and the chain stands at `mult`; the mode or the
 # peak has begun ("mode", "peak") or is over (""); the chain ended and paid.
 @warning_ignore("unused_signal")

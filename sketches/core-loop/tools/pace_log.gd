@@ -11,6 +11,7 @@ extends "res://tools/bot_run.gd"
 # Takes every option of bot_run.gd. Writes pace-<seed>.ndjson next to bots.ndjson.
 
 const RingRows := preload("res://src/core/ring_rows.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const STEP_TICKS := 90
 const LOOK_TICKS := 9
@@ -20,6 +21,10 @@ const LUMP_HP := 0.5
 var _pace: FileAccess
 var _tick := 0
 var _machines := {}
+# Every blow a machine started, by kind, and the blows a fast ball shrugged off.
+var _starts := {}
+var _glanced := 0
+var _striking := {}
 var _tally := {"kills": 0, "hits": 0, "damage": 0.0, "arrived": 0}
 var _seen_cogs := 0
 var _why := {}
@@ -47,6 +52,7 @@ func _physics_process(delta: float) -> bool:
 	_tick += 1
 	_keep_health()
 	_tell_blows()
+	_count_starts()
 	_earned()
 	if _tick % LOOK_TICKS == 0:
 		_look()
@@ -91,6 +97,7 @@ func _listen(events) -> void:
 		_tally.damage += amount
 		_put({"k": "hurt", "amount": snappedf(amount, 0.1), "source": source}))
 	var bus: Object = events
+	var _missed := bus.connect("blow_glanced", func(_from: Vector3) -> void: _glanced += 1)
 	var _heard := bus.connect("player_blow", func(blow: Dictionary) -> void:
 		_blows.append({"k": "blow", "amount": snappedf(blow.amount, 0.1), "hull": snappedf(blow.hull, 0.01), "armoured": snappedf(blow.armoured, 0.01),
 			"source": blow.source, "attack": blow.attack, "big": _big_fight()}))
@@ -110,6 +117,18 @@ func _listen(events) -> void:
 	events.beacon_unsealed.connect(func(_stage: int) -> void: _put({"k": "beat", "of": "warden_beaten"}))
 	events.flow_changed.connect(func(state: String) -> void: _put({"k": "beat", "of": "flow", "state": state}))
 	events.boss_defeated.connect(func() -> void: _put({"k": "beat", "of": "boss_beaten"}))
+
+
+# A machine that has a turn to strike now and had none a step ago starts a blow.
+func _count_starts() -> void:
+	var now := {}
+	for enemy in get_nodes_in_group(AttackBudget.ATTACKING):
+		var id := enemy.get_instance_id()
+		now[id] = true
+		if not _striking.has(id) and _machines.has(id):
+			var kind: String = _machines[id].kind
+			_starts[kind] = int(_starts.get(kind, 0)) + 1
+	_striking = now
 
 
 func _tell_blows() -> void:
@@ -224,7 +243,7 @@ func _second() -> void:
 			alive += 1
 			if node.global_position.distance_to(ball) < 40.0:
 				close += 1
-	_put({"k": "tick", "state": _game.flow.state_name(),
+	_put({"k": "tick", "starts": _starts.duplicate(), "glanced": _glanced, "thrown": _game.world.horde_leaders.thrown, "wanting": _game.world.horde_leaders.wanting, "state": _game.flow.state_name(),
 		"alive": alive, "close": close, "near": _game.world.director_held(), "coming": director.arrivals.size(),
 		"cap": director.cap(), "interval": snappedf(director.interval(), 0.01), "banked": director.banked,
 		"kills": _tally.kills, "arrived": _tally.arrived, "hits": _tally.hits, "damage": snappedf(_tally.damage, 0.1),

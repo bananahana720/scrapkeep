@@ -185,6 +185,7 @@ func _next() -> void:
 	seed(_seeds[_index])
 	_game = Game.new()
 	_game.test_mode = true
+	_game.music_leads = true
 	_game.table = _table()
 	_game.run_store_path = _out.path_join("entrance.json")
 	root.add_child(_game)

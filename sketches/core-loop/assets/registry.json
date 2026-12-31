@@ -3083,33 +3083,120 @@
    "id": "ball_cannon",
    "path": "res://assets/models/ball_cannon.glb",
    "class": "shell",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd BALL (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd BALL",
    "provenance": {
     "recipe": "tools/blender/pilots/ball.py",
-    "note": "34316 triangles, 28786 vertices and 8 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
-   }
+    "note": "34316 triangles, 28774 vertices and 8 draws against the shell class at 11000, 11600 and 10"
+   },
+   "exception": {
+    "tris": 34316,
+    "verts": 28774,
+    "draws": 8
+   },
+   "exception_why": "the ball the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
+  },
+  {
+   "id": "ball_kest",
+   "path": "res://assets/models/ball_kest.glb",
+   "class": "shell",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd BALL",
+   "provenance": {
+    "recipe": "tools/blender/pilots/ball.py",
+    "note": "34194 triangles, 28732 vertices and 8 draws against the shell class at 11000, 11600 and 10"
+   },
+   "exception": {
+    "tris": 34194,
+    "verts": 28732,
+    "draws": 8
+   },
+   "exception_why": "the ball the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
+  },
+  {
+   "id": "ball_patch",
+   "path": "res://assets/models/ball_patch.glb",
+   "class": "shell",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd BALL",
+   "provenance": {
+    "recipe": "tools/blender/pilots/ball.py",
+    "note": "34194 triangles, 28732 vertices and 8 draws against the shell class at 11000, 11600 and 10"
+   },
+   "exception": {
+    "tris": 34194,
+    "verts": 28732,
+    "draws": 8
+   },
+   "exception_why": "the ball the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
   },
   {
    "id": "ball_rivet",
    "path": "res://assets/models/ball_rivet.glb",
    "class": "shell",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd BALL (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd BALL",
    "provenance": {
-    "recipe": "tools/blender/pilots/ball.py"
-   }
+    "recipe": "tools/blender/pilots/ball.py",
+    "note": "34316 triangles, 28774 vertices and 8 draws against the shell class at 11000, 11600 and 10"
+   },
+   "exception": {
+    "tris": 34316,
+    "verts": 28774,
+    "draws": 8
+   },
+   "exception_why": "the ball the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
   },
   {
    "id": "ball_sable",
    "path": "res://assets/models/ball_sable.glb",
    "class": "shell",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd BALL (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd BALL",
    "provenance": {
     "recipe": "tools/blender/pilots/ball.py",
-    "note": "67620 triangles, 59598 vertices and 10 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
-   }
+    "note": "34316 triangles, 28774 vertices and 8 draws against the shell class at 11000, 11600 and 10"
+   },
+   "exception": {
+    "tris": 34316,
+    "verts": 28774,
+    "draws": 8
+   },
+   "exception_why": "the ball the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
+  },
+  {
+   "id": "ball_tally",
+   "path": "res://assets/models/ball_tally.glb",
+   "class": "shell",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd BALL",
+   "provenance": {
+    "recipe": "tools/blender/pilots/ball.py",
+    "note": "34116 triangles, 28678 vertices and 8 draws against the shell class at 11000, 11600 and 10"
+   },
+   "exception": {
+    "tris": 34116,
+    "verts": 28678,
+    "draws": 8
+   },
+   "exception_why": "the ball the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
+  },
+  {
+   "id": "ball_tarn",
+   "path": "res://assets/models/ball_tarn.glb",
+   "class": "shell",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd BALL",
+   "provenance": {
+    "recipe": "tools/blender/pilots/ball.py",
+    "note": "34116 triangles, 28678 vertices and 8 draws against the shell class at 11000, 11600 and 10"
+   },
+   "exception": {
+    "tris": 34116,
+    "verts": 28678,
+    "draws": 8
+   },
+   "exception_why": "the ball the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
   },
   {
    "id": "barge",
@@ -54593,12 +54680,18 @@
    "id": "pilot_cannon_craft",
    "path": "res://assets/models/pilot_cannon_craft.glb",
    "class": "pilot",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd PILOT (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd PILOT",
    "provenance": {
     "recipe": "tools/blender/pilots/cannon.py",
-    "note": "32526 triangles, 28265 vertices and 4 draws against the pilot class at 12000, 8100 and 5: it needs lower levels of detail or a decided exception before it can ship"
-   }
+    "note": "32526 triangles, 28265 vertices and 4 draws against the pilot class at 12000, 8100 and 5"
+   },
+   "exception": {
+    "tris": 32526,
+    "verts": 28265,
+    "draws": 4
+   },
+   "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
   },
   {
    "path": "res://assets/models/pilot_kest_anim.glb",
@@ -54617,6 +54710,22 @@
     "note": "Tripo Studio HD Model (H3.1, text to 3D, 45 Pro credits) on Andrew's paid Pro account (Tripo terms 5.2: the outputs belong to the account holder); fitted onto the authored Kest skeleton and clips by tools/tripo/pilot_fit.py and tools/tripo/pilot_touch.py, skin weights worked out on the new mesh (refit 14 November 2026); one skinned mesh of 8,200 triangles, texture baked to vertex colour; the prompt was typed in Studio and is in the account's history, not in the repository; the counts are in the README's pilot table. sha256 2ba7b804ce64202e34d73d48df5e67840ca467b01b2672875a2cc1ec3a7b3bf4"
    },
    "accepted": true
+  },
+  {
+   "id": "pilot_kest_craft",
+   "path": "res://assets/models/pilot_kest_craft.glb",
+   "class": "pilot",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd PILOT",
+   "provenance": {
+    "recipe": "tools/blender/pilots/kest.py"
+   },
+   "exception": {
+    "tris": 32174,
+    "verts": 28177,
+    "draws": 4
+   },
+   "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
   },
   {
    "id": "pilot_patch_anim",
@@ -54643,6 +54752,22 @@
    "accepted": true
   },
   {
+   "id": "pilot_patch_craft",
+   "path": "res://assets/models/pilot_patch_craft.glb",
+   "class": "pilot",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd PILOT",
+   "provenance": {
+    "recipe": "tools/blender/pilots/patch.py"
+   },
+   "exception": {
+    "tris": 30578,
+    "verts": 25496,
+    "draws": 4
+   },
+   "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
+  },
+  {
    "path": "res://assets/models/pilot_rivet_anim.glb",
    "class": "pilot",
    "ships": true,
@@ -54664,11 +54789,17 @@
    "id": "pilot_rivet_craft",
    "path": "res://assets/models/pilot_rivet_craft.glb",
    "class": "pilot",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd PILOT (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd PILOT",
    "provenance": {
     "recipe": "tools/blender/pilots/rivet.py"
-   }
+   },
+   "exception": {
+    "tris": 42986,
+    "verts": 36060,
+    "draws": 5
+   },
+   "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
   },
   {
    "path": "res://assets/models/pilot_sable_anim.glb",
@@ -54692,12 +54823,18 @@
    "id": "pilot_sable_craft",
    "path": "res://assets/models/pilot_sable_craft.glb",
    "class": "pilot",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd PILOT (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd PILOT",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py",
-    "note": "35676 triangles, 29023 vertices and 6 draws against the pilot class at 12000, 8100 and 5: it needs lower levels of detail or a decided exception before it can ship"
-   }
+    "note": "37722 triangles, 30988 vertices and 6 draws against the pilot class at 12000, 8100 and 5"
+   },
+   "exception": {
+    "tris": 37722,
+    "verts": 30988,
+    "draws": 6
+   },
+   "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
   },
   {
    "id": "pilot_tally_anim",
@@ -54723,6 +54860,22 @@
    "accepted": true
   },
   {
+   "id": "pilot_tally_craft",
+   "path": "res://assets/models/pilot_tally_craft.glb",
+   "class": "pilot",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd PILOT",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tally.py"
+   },
+   "exception": {
+    "tris": 29264,
+    "verts": 24571,
+    "draws": 5
+   },
+   "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
+  },
+  {
    "id": "pilot_tarn_anim",
    "path": "res://assets/models/pilot_tarn_anim.glb",
    "class": "pilot",
@@ -54744,6 +54897,22 @@
     "note": "Tripo Studio HD Model (H3.1, text to 3D, 45 Pro credits) on Andrew's paid Pro account (Tripo terms 5.2: the outputs belong to the account holder); fitted onto the authored Tarn skeleton and clips by tools/tripo/pilot_fit.py and tools/tripo/pilot_touch.py, skin weights worked out on the new mesh (refit 14 November 2026), 18 clips synced from authored pilot_tarn_anim.glb by tools/tripo/sync_pilot_clips.py; two skinned meshes (Pilot and Cap) of 8,546 triangles together, texture baked to vertex colour; the prompt was typed in Studio and is in the account's history, not in the repository; the counts are in the README's pilot table. sha256 2a5af47dabc88319ee926471c7639733ac3c3550a92f9192c56e5b6581930a39"
    },
    "accepted": true
+  },
+  {
+   "id": "pilot_tarn_craft",
+   "path": "res://assets/models/pilot_tarn_craft.glb",
+   "class": "pilot",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd PILOT",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tarn.py"
+   },
+   "exception": {
+    "tris": 29156,
+    "verts": 23953,
+    "draws": 4
+   },
+   "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
   },
   {
    "id": "foreman_kindness_pillar",
@@ -69497,8 +69666,8 @@
    "id": "cannon_fur_c.webp",
    "path": "res://assets/textures/characters/cannon_fur_c.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/cannon.py"
    }
@@ -69507,8 +69676,8 @@
    "id": "cannon_fur_f.webp",
    "path": "res://assets/textures/characters/cannon_fur_f.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/cannon.py"
    }
@@ -69517,8 +69686,8 @@
    "id": "cannon_gear_c.webp",
    "path": "res://assets/textures/characters/cannon_gear_c.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/cannon.py",
     "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
@@ -69528,8 +69697,8 @@
    "id": "cannon_gear_m.webp",
    "path": "res://assets/textures/characters/cannon_gear_m.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/cannon.py",
     "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
@@ -69539,8 +69708,8 @@
    "id": "cannon_gear_n.webp",
    "path": "res://assets/textures/characters/cannon_gear_n.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/cannon.py",
     "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
@@ -69567,11 +69736,117 @@
    }
   },
   {
+   "id": "kest_fur_c.webp",
+   "path": "res://assets/textures/characters/kest_fur_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/kest.py"
+   }
+  },
+  {
+   "id": "kest_fur_f.webp",
+   "path": "res://assets/textures/characters/kest_fur_f.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/kest.py"
+   }
+  },
+  {
+   "id": "kest_gear_c.webp",
+   "path": "res://assets/textures/characters/kest_gear_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/kest.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "kest_gear_m.webp",
+   "path": "res://assets/textures/characters/kest_gear_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/kest.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "kest_gear_n.webp",
+   "path": "res://assets/textures/characters/kest_gear_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/kest.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "patch_fur_c.webp",
+   "path": "res://assets/textures/characters/patch_fur_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/patch.py"
+   }
+  },
+  {
+   "id": "patch_fur_f.webp",
+   "path": "res://assets/textures/characters/patch_fur_f.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/patch.py"
+   }
+  },
+  {
+   "id": "patch_gear_c.webp",
+   "path": "res://assets/textures/characters/patch_gear_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/patch.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "patch_gear_m.webp",
+   "path": "res://assets/textures/characters/patch_gear_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/patch.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "patch_gear_n.webp",
+   "path": "res://assets/textures/characters/patch_gear_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/patch.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
    "id": "rivet_fur_c.webp",
    "path": "res://assets/textures/characters/rivet_fur_c.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/rivet.py"
    }
@@ -69580,8 +69855,8 @@
    "id": "rivet_fur_f.webp",
    "path": "res://assets/textures/characters/rivet_fur_f.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/rivet.py"
    }
@@ -69590,8 +69865,8 @@
    "id": "rivet_gear_c.webp",
    "path": "res://assets/textures/characters/rivet_gear_c.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/rivet.py",
     "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
@@ -69601,8 +69876,8 @@
    "id": "rivet_gear_m.webp",
    "path": "res://assets/textures/characters/rivet_gear_m.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/rivet.py",
     "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
@@ -69612,8 +69887,8 @@
    "id": "rivet_gear_n.webp",
    "path": "res://assets/textures/characters/rivet_gear_n.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/rivet.py",
     "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
@@ -69623,8 +69898,8 @@
    "id": "sable_fur_c.webp",
    "path": "res://assets/textures/characters/sable_fur_c.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py"
    }
@@ -69633,8 +69908,8 @@
    "id": "sable_fur_f.webp",
    "path": "res://assets/textures/characters/sable_fur_f.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py"
    }
@@ -69643,8 +69918,8 @@
    "id": "sable_gear_c.webp",
    "path": "res://assets/textures/characters/sable_gear_c.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py",
     "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
@@ -69654,8 +69929,8 @@
    "id": "sable_gear_m.webp",
    "path": "res://assets/textures/characters/sable_gear_m.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py",
     "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
@@ -69665,10 +69940,116 @@
    "id": "sable_gear_n.webp",
    "path": "res://assets/textures/characters/sable_gear_n.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "tally_fur_c.webp",
+   "path": "res://assets/textures/characters/tally_fur_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tally.py"
+   }
+  },
+  {
+   "id": "tally_fur_f.webp",
+   "path": "res://assets/textures/characters/tally_fur_f.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tally.py"
+   }
+  },
+  {
+   "id": "tally_gear_c.webp",
+   "path": "res://assets/textures/characters/tally_gear_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tally.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "tally_gear_m.webp",
+   "path": "res://assets/textures/characters/tally_gear_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tally.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "tally_gear_n.webp",
+   "path": "res://assets/textures/characters/tally_gear_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tally.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "tarn_fur_c.webp",
+   "path": "res://assets/textures/characters/tarn_fur_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tarn.py"
+   }
+  },
+  {
+   "id": "tarn_fur_f.webp",
+   "path": "res://assets/textures/characters/tarn_fur_f.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tarn.py"
+   }
+  },
+  {
+   "id": "tarn_gear_c.webp",
+   "path": "res://assets/textures/characters/tarn_gear_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tarn.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "tarn_gear_m.webp",
+   "path": "res://assets/textures/characters/tarn_gear_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tarn.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "tarn_gear_n.webp",
+   "path": "res://assets/textures/characters/tarn_gear_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
+   "provenance": {
+    "recipe": "tools/blender/pilots/tarn.py",
     "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
    }
   },
@@ -72808,6 +73189,281 @@
    }
   },
   {
+   "id": "makers_arrow.webp",
+   "path": "res://assets/ui/makers/arrow.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_board.webp",
+   "path": "res://assets/ui/makers/board.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_board_box.webp",
+   "path": "res://assets/ui/makers/board_box.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_case.webp",
+   "path": "res://assets/ui/makers/case.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_clip.webp",
+   "path": "res://assets/ui/makers/clip.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_flap.webp",
+   "path": "res://assets/ui/makers/flap.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_glass.webp",
+   "path": "res://assets/ui/makers/glass.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_glass_box.webp",
+   "path": "res://assets/ui/makers/glass_box.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_lamp.webp",
+   "path": "res://assets/ui/makers/lamp.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_ledger.webp",
+   "path": "res://assets/ui/makers/ledger.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_nail.webp",
+   "path": "res://assets/ui/makers/nail.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_name.webp",
+   "path": "res://assets/ui/makers/name.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_note.webp",
+   "path": "res://assets/ui/makers/note.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_plate.webp",
+   "path": "res://assets/ui/makers/plate.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_plate_b.webp",
+   "path": "res://assets/ui/makers/plate_b.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_plate_c.webp",
+   "path": "res://assets/ui/makers/plate_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_pocket.webp",
+   "path": "res://assets/ui/makers/pocket.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_post.webp",
+   "path": "res://assets/ui/makers/post.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_poster.webp",
+   "path": "res://assets/ui/makers/poster.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_shade.webp",
+   "path": "res://assets/ui/makers/shade.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_switch.webp",
+   "path": "res://assets/ui/makers/switch.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_switch_box.webp",
+   "path": "res://assets/ui/makers/switch_box.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_tag.webp",
+   "path": "res://assets/ui/makers/tag.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_timecard.webp",
+   "path": "res://assets/ui/makers/timecard.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
+   "id": "makers_well.webp",
+   "path": "res://assets/ui/makers/well.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/makers.gd",
+   "provenance": {
+    "recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py",
+    "note": "A lit piece the signs, cards and pages are put together from"
+   }
+  },
+  {
    "id": "pilot_portrait_demolitions_caster.png",
    "path": "res://assets/ui/pilots/demolitions_caster.png",
    "class": "texture",
@@ -73819,6 +74475,7 @@
   "ball_cradle",
   "ball_cradle_lod1",
   "ball_cradle_lod2",
+  "ball_kest",
   "ball_look_bell",
   "ball_look_cutaway",
   "ball_look_cutaway_c2",
@@ -73827,8 +74484,11 @@
   "ball_look_cutaway_c5",
   "ball_look_cutaway_cockpit",
   "ball_look_gyro",
+  "ball_patch",
   "ball_rivet",
   "ball_sable",
+  "ball_tally",
+  "ball_tarn",
   "ballast_heavy_clips",
   "barge",
   "barge_detail1",
@@ -76128,6 +76788,11 @@
   "jar_d_lod2",
   "jolt_layer_clips",
   "keeper_flag",
+  "kest_fur_c.webp",
+  "kest_fur_f.webp",
+  "kest_gear_c.webp",
+  "kest_gear_m.webp",
+  "kest_gear_n.webp",
   "kicker_wedge",
   "kicker_wedge_detail1",
   "kicker_wedge_detail2",
@@ -76377,6 +77042,31 @@
   "machine_toller_far.glb",
   "machine_toller_parts.glb",
   "mag_trapper_clips",
+  "makers_arrow.webp",
+  "makers_board.webp",
+  "makers_board_box.webp",
+  "makers_case.webp",
+  "makers_clip.webp",
+  "makers_flap.webp",
+  "makers_glass.webp",
+  "makers_glass_box.webp",
+  "makers_lamp.webp",
+  "makers_ledger.webp",
+  "makers_nail.webp",
+  "makers_name.webp",
+  "makers_note.webp",
+  "makers_plate.webp",
+  "makers_plate_b.webp",
+  "makers_plate_c.webp",
+  "makers_pocket.webp",
+  "makers_post.webp",
+  "makers_poster.webp",
+  "makers_shade.webp",
+  "makers_switch.webp",
+  "makers_switch_box.webp",
+  "makers_tag.webp",
+  "makers_timecard.webp",
+  "makers_well.webp",
   "mend_ward_post",
   "mesa_lip_kicker",
   "mesa_lip_kicker_12x4x300",
@@ -76726,6 +77416,11 @@
   "part_tread_plating_tripo",
   "part_vent_baffle_tripo",
   "part_winch_pawl_tripo",
+  "patch_fur_c.webp",
+  "patch_fur_f.webp",
+  "patch_gear_c.webp",
+  "patch_gear_m.webp",
+  "patch_gear_n.webp",
   "patch_husk_sticker",
   "penstock_run",
   "penstock_run_detail1",
@@ -76786,9 +77481,11 @@
   "pilot_cannon_anim_tripo",
   "pilot_cannon_craft",
   "pilot_kest_anim_tripo",
+  "pilot_kest_craft",
   "pilot_mirror_fin",
   "pilot_patch_anim",
   "pilot_patch_anim_tripo",
+  "pilot_patch_craft",
   "pilot_pinion_wing",
   "pilot_portrait_demolitions_caster.png",
   "pilot_portrait_line_splicer.png",
@@ -76806,8 +77503,10 @@
   "pilot_spool_drum",
   "pilot_tally_anim",
   "pilot_tally_anim_tripo",
+  "pilot_tally_craft",
   "pilot_tarn_anim",
   "pilot_tarn_anim_tripo",
+  "pilot_tarn_craft",
   "pine_wood",
   "pipeline_rail",
   "pipeline_rail_detail1",
@@ -77328,6 +78027,16 @@
   "tailings_lip_detail1",
   "tailings_lip_detail2",
   "tailwater_window",
+  "tally_fur_c.webp",
+  "tally_fur_f.webp",
+  "tally_gear_c.webp",
+  "tally_gear_m.webp",
+  "tally_gear_n.webp",
+  "tarn_fur_c.webp",
+  "tarn_fur_f.webp",
+  "tarn_gear_c.webp",
+  "tarn_gear_m.webp",
+  "tarn_gear_n.webp",
   "thermal_air",
   "thermal_vent",
   "ticket_stand",

@@ -8,10 +8,16 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Flood := preload("res://src/presentation/flume_flood.gd")
 const Driver := preload("res://src/combat/warden_flume.gd")
 const Booms := preload("res://src/combat/flume_booms.gd")
+const ReliefValve := preload("res://src/combat/relief_valve.gd")
 const Wreck := preload("res://src/combat/flume_wreck.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
+# The relief valve hangs beside the neck, on the right hand of whoever looks at the pump, clear of the wheel.
+const VALVE_BESIDE := 8.5
+const VALVE_UP := 8.0
+const VALVE_GROWN := 1.4
+const VALVE_PIPE := 0.4
 const Tuning := preload("res://src/movement/tuning.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -395,6 +401,61 @@ func _outline(horn: Node3D) -> MeshInstance3D:
 	return lines
 
 
+var valve := ReliefValve.new()
+# The warning that sounds for the water to come.
+var _whistle := {}
+var _flood_call := {}
+
+
+func _hang_valve() -> void:
+	add_child(valve)
+	valve.visible = false
+	var pipe := CylinderMesh.new()
+	pipe.top_radius = VALVE_PIPE
+	pipe.bottom_radius = VALVE_PIPE
+	var reach := VALVE_BESIDE / VALVE_GROWN
+	pipe.height = reach - ReliefValve.SIZE
+	pipe.material = _iron
+	var stub := MeshInstance3D.new()
+	stub.mesh = pipe
+	valve.add_child(stub)
+	stub.position = Vector3(0.0, (reach + ReliefValve.SIZE) * 0.5, -ReliefValve.SIZE * 0.55)
+
+
+func _pose_valve(driver: Driver, ball: Vector3, dt: float) -> void:
+	valve.visible = driver.swing.phase == 2
+	valve.turn(dt, driver.valve_turns())
+	var way := (ball - global_position).slide(Vector3.UP)
+	var out := way.normalized() if way.length() > 0.1 else Vector3.FORWARD
+	var aside := Vector3.UP.cross(out)
+	var turn := Basis(out.cross(aside), -aside, out).orthonormalized().scaled(Vector3.ONE * VALVE_GROWN)
+	valve.global_transform = Transform3D(turn, global_position + Vector3.UP * VALVE_UP + aside * VALVE_BESIDE)
+
+
+# What whistled does not come.
+func _hush() -> void:
+	if not _whistle.is_empty() and is_instance_valid(Anchor.WorldSound.audio):
+		var audio: Object = Anchor.WorldSound.audio
+		audio.call("end_attack_warning", _whistle, true)
+	_whistle = {}
+
+
+# Nothing more comes of what was called: a piece is lost, the pump has fallen or the player.
+func _silence() -> void:
+	_hush()
+	if not _flood_call.is_empty() and is_instance_valid(Anchor.WorldSound.audio):
+		var audio: Object = Anchor.WorldSound.audio
+		audio.call("end_attack_warning", _flood_call, true)
+	_flood_call = {}
+
+
+# A shot has ended the marks: a white breath at the wheel, and the whistle stops.
+func shut_valve() -> void:
+	valve.shut()
+	_hush()
+	var _breath := FxLibrary.burst(self, "slam_dust", valve.at(), 24, Color.WHITE, Vector3.UP, true)
+
+
 func build(w) -> void:
 	name = "FlumePump"
 	top_level = true
@@ -412,6 +473,7 @@ func build(w) -> void:
 	for node in [_lid, _frame, _arm]:
 		_rig.add_child(node)
 	_tower()
+	_hang_valve()
 	_low_meshes.clear()
 	_ball = w.fleet.ctx.player
 	pose(w, w.mount_driver)
@@ -468,6 +530,9 @@ func pose(w, driver) -> void:
 	_pose_mark(w, pressure)
 	_flood.pose(pressure, driver.clock)
 	_boil(pressure, dt)
+	if is_instance_valid(_ball):
+		var ball: Vector3 = _ball.call("shown_position")
+		_pose_valve(driver, ball, dt)
 	if camera != null:
 		_look_through(camera, dt)
 
@@ -851,7 +916,7 @@ func cue(event: String, driver) -> void:
 	match event:
 		"warn":
 			if is_instance_valid(Anchor.WorldSound.audio):
-				Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", driver.pressure.strike, Pressure.WARN, null, 0.7, -3.0, false, "warden")
+				_whistle = Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", driver.pressure.strike, Pressure.WARN, null, 0.7, -3.0, false, "warden")
 		"burst": _blast.burst(driver.pressure.strike, Pressure.RADIUS)
 		"vent":
 			_play("boiler_burst", _cap.global_position)
@@ -884,7 +949,14 @@ func cue(event: String, driver) -> void:
 			_play("warden_gate_clunk", bent, 1.0, 9.0)
 			FxLibrary.burst(self, "brass_spark", bent + Vector3.UP * 1.5, 16)
 			FxLibrary.burst(self, "steam_puff", bent, 8)
-		"rise": _play("sluice_gush_roar", global_position + Vector3.UP, 0.8)
+		"hush": _hush()
+		"silence": _silence()
+		"rise":
+			_play("sluice_gush_roar", global_position + Vector3.UP, 0.8)
+			# The whole floor burns when it is full, wherever the player looks: it is called like every other blow, deeper.
+			if is_instance_valid(Anchor.WorldSound.audio):
+				var audio: Object = Anchor.WorldSound.audio
+				_flood_call = audio.call("attack_warning", "sluice_valve_warning", global_position + Vector3.UP, Pressure.RISE, null, 0.5, -3.0, false, "warden")
 		"ride": _play("sluice_gush_roar", _steam.global_position)
 		"chunk", "win": _play("destructible_timber", _lid.global_position)
 		"offer": _play("warden_gate_clunk", _lid.global_position)
@@ -956,6 +1028,7 @@ func _tear_off(index: int) -> void:
 
 
 func break_span(phase: int, root: Node3D, live := 0, wreck: Wreck = null) -> void:
+	_silence()
 	_tear_off(live)
 	if phase == 2:
 		var snap := _pipe.create_tween()
@@ -966,6 +1039,7 @@ func break_span(phase: int, root: Node3D, live := 0, wreck: Wreck = null) -> voi
 	if phase != 3:
 		return
 	_ended = true
+	valve.hide()
 	process_priority = AFTER_LENS
 	_spent.show()
 	# The wreck stands while the player rides out, and goes with the park whichever way they leave.

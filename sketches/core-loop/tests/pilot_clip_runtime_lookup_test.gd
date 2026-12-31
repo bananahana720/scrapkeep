@@ -4,6 +4,7 @@ const Mecha := preload("res://src/presentation/mecha_motion.gd")
 const Game := preload("res://src/game.gd")
 const Hero := preload("res://src/presentation/hero_assets.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 const CAST_CONTROLS := {
 	"pylon_engineer": {"cast_special": "GaugeLever", "cast_line": "SpoolBrake"},
@@ -25,6 +26,9 @@ func _run() -> void:
 	game.test_mode = true
 	root.add_child(game)
 	game.ctx.calm = true
+	# The look whose balls draw the levers that a cast's hand has to meet; a hand-built ball draws none of them.
+	var switches: Tuning = game.ctx.tuning
+	var _set: bool = switches.set_option(Tuning.BALL_LOOK_KEY, "cutaway")
 	game.flow.press_start()
 	game.flow.choose_class(1)
 	await process_frame

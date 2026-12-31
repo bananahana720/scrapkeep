@@ -28,7 +28,9 @@ const RATES := [60, 90, 120]
 const TICK := 0.0125
 const STAGE := 5
 const NEXT_DECK := Rect2(-70.0, -514.0, 140.0, 130.0)
-const LIP := Vector3(0.0, 102.5, -640.0)
+# Over open sky, 40 m beside the stepping stone that stands in the first jump.
+const BESIDE_THE_STONE_X := 40.0
+const LIP := Vector3(BESIDE_THE_STONE_X, 102.5, -640.0)
 const ROUND_DECK := Vector2(0.0, 520.0)
 const ROUND_DECK_M := 206.0
 const ON_THE_LOOM := Vector2(-17.0, 60.0)
@@ -186,7 +188,7 @@ func _thrown_once() -> void:
 	await _lands("far from any cliff", Vector3(200.0, 60.0, -640.0), Vector3(6.0, 0.0, 34.0))
 	await _lands("with every deck behind it", Vector3(110.0, 60.0, -690.0), Vector3(40.0, 0.0, 0.0))
 	await _lands("against the cliff of the next deck", Vector3(30.0, 60.0, -560.0), Vector3(0.0, 0.0, 34.0))
-	await _lands("under a high deck", Vector3(0.0, 29.9, -590.0), Vector3(0.0, -40.0, -50.0))
+	await _lands("under a high deck", Vector3(BESIDE_THE_STONE_X, 29.9, -590.0), Vector3(0.0, -40.0, -50.0))
 
 
 # A start on which a cable takes the ball before the second on the deck is over is counted, and its speed is not judged.
@@ -433,9 +435,9 @@ func _lets_go() -> void:
 func _loses_the_fallen() -> void:
 	_g.ctx.calm = false
 	_start(Vector3(0.0, 82.0, -440.0), Vector3.ZERO)
-	await _pays_for_a_fall("falls beside the player's deck", Vector3(0.0, 20.0, -560.0), true)
+	await _pays_for_a_fall("falls beside the player's deck", Vector3(BESIDE_THE_STONE_X, 20.0, -560.0), true)
 	_start(Vector3(0.0, 300.0, -560.0), Vector3.ZERO)
-	await _pays_for_a_fall("falls while the player is in the air", Vector3(0.0, 20.0, -590.0), false)
+	await _pays_for_a_fall("falls while the player is in the air", Vector3(BESIDE_THE_STONE_X, 20.0, -590.0), false)
 	_g.ctx.calm = true
 
 

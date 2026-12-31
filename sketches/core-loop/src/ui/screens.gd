@@ -4,12 +4,15 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const RESULTS_ODDS_PATH := "res://src/ui/results_odds.gd"
 const BUILD_READOUT_PATH := "res://src/ui/build_readout.gd"
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const SettingsStore := preload("res://src/ui/settings_store.gd")
 
 const Palette := preload("res://src/core/palette.gd")
 const SUMMARY_ROWS_PATH := "res://src/ui/summary_rows.gd"
 const EVENT_KINDS_PATH := "res://src/core/event_kinds.gd"
 const ICONS_PATH := "res://src/ui/icons.gd"
 const Wordmark := preload("res://src/ui/wordmark.gd")
+const Makers := preload("res://src/ui/makers.gd")
+const TitleSign := preload("res://src/ui/title_sign.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const LineScroll := preload("res://src/ui/line_scroll.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
@@ -187,6 +190,7 @@ var _guard := 0.0
 var _tween: Tween
 var _stamp_tween: Tween
 var _title_shade: ShaderMaterial
+var _sign: TitleSign
 var _play_plate: Wordmark.PlayPlate
 var _title_more: Wordmark.MoreChoices
 var _title_sparks: Wordmark.Sparks
@@ -219,6 +223,11 @@ func setup(game_ref) -> void:
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_veil)
+	Makers.read_flags()
+	if Makers.title != "":
+		_sign = TitleSign.new()
+		_sign.hide()
+		add_child(_sign)
 	_title_shade = Wordmark.sidebar()
 	_title_sparks = Wordmark.Sparks.new(true)
 	_title_sparks.hide()
@@ -1914,6 +1923,13 @@ func _show(title: String, color: Color, body: String) -> void:
 	_body.add_theme_font_size_override("font_size", UiTokens.CAPTION if named else UiTokens.LABEL)
 	if named:
 		_body.custom_minimum_size.x = 400.0
+		if _sign != null:
+			_body.add_theme_font_size_override("font_size", Makers.CAPTION)
+			_body.add_theme_color_override("font_color", Makers.PRINT)
+			_body.add_theme_constant_override("outline_size", 0)
+	elif _sign != null:
+		_body.remove_theme_color_override("font_color")
+		_body.remove_theme_constant_override("outline_size")
 	else:
 		_balance(_body, BODY_WIDTH)
 	if named != (_body.get_index() > _refusal.get_index()):
@@ -1941,8 +1957,16 @@ func _action(id: String, key: String, words: String) -> void:
 	button.pad_key = "pad_a" if _state == "title" and primary else String(PAD_ACTIONS.get(_state, {}).get(id, ""))
 	if _state in END_STATES and id in ["new", "again"]:
 		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
-		Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
+		if Makers.pages == "":
+			Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
 		button.title_row(true)
+		if Makers.pages != "":
+			button.custom_minimum_size = Wordmark.BUTTON
+			var plate := PageShell.attach_plate_backing(button, UiTokens.Hand.KEEPER)
+			plate.primary_chrome = true
+			plate.show()
+			for word: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+				button.add_theme_color_override(word, Makers.PRINT)
 	elif primary:
 		_primary_action_text = words
 		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
@@ -1953,8 +1977,12 @@ func _action(id: String, key: String, words: String) -> void:
 	if _state == "title":
 		button.custom_minimum_size.x = Wordmark.BUTTON.x
 		button.title_row(primary)
-		if not primary:
+		if not primary and _sign == null:
 			button.draw.connect(Wordmark.draw_latch.bind(button))
+		if _sign != null:
+			if primary and _play_plate != null:
+				_play_plate.hide()
+			TitleSign.dress(button, primary)
 	_actions.add_child(button)
 
 
@@ -2117,17 +2145,25 @@ func _run_ledger() -> void:
 	var links := PackedStringArray(build.synergies)
 	for link in build.cross_synergies:
 		links.append(link.name)
-	var plate := UiTokens.plate(Palette.COPPER, 2)
-	plate.bg_color = Palette.CHARCOAL.lerp(Palette.COPPER, 0.09)
-	plate.border_width_left = 5
+	var plate: StyleBox
+	var chosen: StyleBox
+	if Makers.pages != "":
+		plate = PageShell.hand_nine_patch(UiTokens.Hand.KEEPER)
+		chosen = PageShell.hand_nine_patch(UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_M, Color(1.35, 1.3, 1.2))
+	else:
+		var flat := UiTokens.plate(Palette.COPPER, 2)
+		flat.bg_color = Palette.CHARCOAL.lerp(Palette.COPPER, 0.09)
+		flat.border_width_left = 5
+		plate = flat
+		var bright: StyleBoxFlat = flat.duplicate()
+		bright.border_color = UiTokens.TEXT
+		chosen = bright
 	_recap.add_theme_stylebox_override("panel", plate)
 	# A won run's box is as tall as what is in it: its page has a comic page and three buttons to hold.
 	var held := 0.0 if game.flow.run_won else LEDGER_WINDOW + plate.get_margin(SIDE_TOP) + plate.get_margin(SIDE_BOTTOM)
 	_recap.custom_minimum_size = Vector2(396.0, held)
 	_recap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var scroll := LineScroll.new()
-	var chosen: StyleBoxFlat = plate.duplicate()
-	chosen.border_color = UiTokens.TEXT
 	scroll.focus_entered.connect(func(): _recap.add_theme_stylebox_override("panel", chosen))
 	scroll.focus_exited.connect(func(): _recap.add_theme_stylebox_override("panel", plate))
 	_recap.add_child(scroll)
@@ -2343,6 +2379,14 @@ func _layout_backdrop() -> void:
 	if _state == "dead":
 		_veil.color = Color(Palette.CHARCOAL.darkened(0.42), 0.90)
 	_veil.material = _title_shade if title else null
+	if _sign != null:
+		_sign.visible = title
+		if title:
+			_veil.color = Color.TRANSPARENT
+			_veil.material = null
+			_title_sparks.hide()
+			_wordmark.hide()
+			_sign.carry(_actions, _body)
 	if title:
 		_fit_name()
 	else:
@@ -2364,7 +2408,10 @@ func _layout_backdrop() -> void:
 
 func _fit_name() -> void:
 	if _state == "title" and _actions.visible and not _walking:
-		Wordmark.fit_menu(_content, _title, _title_more.visible)
+		if _sign != null:
+			TitleSign.fit(_content, _title)
+		else:
+			Wordmark.fit_menu(_content, _title, _title_more.visible)
 
 
 func _clamp_content() -> void:
@@ -2376,10 +2423,34 @@ func _clamp_content() -> void:
 		_content.offset_bottom = _content.offset_top
 
 
+# The player's text size, as far as the open page fits the screen. A page only ever gets smaller while it is open, so a
+# page that answers the screen's size cannot swing to and fro.
+func _fit_text() -> void:
+	if game.text_size <= 1.0:
+		return
+	var open := _content.is_visible_in_tree()
+	var page := 0
+	if open:
+		for child: Node in _content.get_children():
+			if child is Control and (child as Control).visible:
+				page = hash([page, child.get_instance_id()])
+	if page != _text_page or game.text_size != _text_wish:
+		_text_page = page
+		_text_wish = game.text_size
+		SettingsStore.hold_text_size(get_tree().root, _text_wish, _text_wish)
+	if not open:
+		return
+	var need := _content.get_combined_minimum_size() + Vector2(0.0, UiTokens.GAP_XL)
+	var screen := _screen()
+	var fit := minf(screen.x / maxf(need.x, 1.0), screen.y / maxf(need.y, 1.0))
+	if fit < 1.0:
+		SettingsStore.hold_text_size(get_tree().root, _text_wish, get_tree().root.content_scale_factor * fit)
+
+
 func _fit_actions() -> void:
 	var title := _state == "title"
-	_actions.custom_minimum_size.x = Wordmark.BUTTON.x if title else minf(_screen().x, NARROW_W) - 2.0 * SIDE
-	_actions.add_theme_constant_override("v_separation", 6 if title else ACTION_GAP)
+	_actions.custom_minimum_size.x = (TitleSign.WIDTH if _sign != null else Wordmark.BUTTON.x) if title else minf(_screen().x, NARROW_W) - 2.0 * SIDE
+	_actions.add_theme_constant_override("v_separation", (TitleSign.POST_ROW_GAP if _sign != null and Makers.title == "post" else 6) if title else ACTION_GAP)
 
 
 func _screen() -> Vector2:
@@ -2387,9 +2458,12 @@ func _screen() -> Vector2:
 
 
 var _screens_play_accum := 0.0
+var _text_page := 0
+var _text_wish := 1.0
 
 
 func _process(delta: float) -> void:
+	_fit_text()
 	if _state == "title" and game.gameplay_ready() and not overlay_open():
 		game.flow.serve_owed_supper()
 	var tree := get_tree() if is_inside_tree() else null
