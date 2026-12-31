@@ -1,3 +1,5 @@
+import path from "node:path";
+
 // quirk: The cheapest planted fault: a function the change adds does nothing. A check that is worth its name turns red.
 
 const BLANK = {
@@ -33,12 +35,19 @@ export function blankOf(gives) {
 
 // quirk: The functions that the change adds. The ones the test calls by name come first.
 export function addedFunctions(files, source) {
+  const bare = source.replace(/^\s*(?:#|\/\/).*$/gm, "");
   return files
     .flatMap(({ file, old, now }) => {
+      // quirk: two scripts can have a function of the same name; only one that the test loads counts as called.
+      const isLoaded = bare.includes(path.posix.basename(file));
       const before = new Set(heads(file, old).map(({ name }) => name));
       return heads(file, now)
         .filter(({ name }) => !before.has(name))
-        .map(({ name }) => ({ file, name, isNamed: new RegExp(`\\b${name}\\b`).test(source) }));
+        .map(({ name }) => ({
+          file,
+          name,
+          isNamed: isLoaded && new RegExp(`\\.${name}\\b|\\b${name}\\(`).test(bare),
+        }));
     })
     .toSorted((a, b) => Number(b.isNamed) - Number(a.isNamed));
 }
@@ -56,9 +65,15 @@ const noticed = (run) =>
   !run.ok && !run.timedOut && !/Parse Error|SyntaxError|Failed to load/.test(run.output ?? "");
 
 // quirk: "deaf" means that it calls some by name and notices none, "none" that there was nothing to ask.
-export async function plantEmpty(name, functions, { runOne, plant, log, most = 3 }) {
+export async function plantEmpty(
+  name,
+  functions,
+  { runOne, plant, log, most = 3, limitMs = Infinity },
+) {
   let isDeaf = false;
+  const until = Date.now() + limitMs;
   for (const fault of functions.slice(0, most)) {
+    if (Date.now() > until) break;
     const putBack = plant(fault);
     let run;
     try {

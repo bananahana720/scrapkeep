@@ -408,6 +408,7 @@ async function proveCode(values, { root, base, files, commits }) {
           return (putBack = () => writeFileSync(whole, text));
         },
         log: console.log,
+        limitMs: MAX_TOTAL_MS - spent,
       })
     : "none";
   if (answer === "red") {

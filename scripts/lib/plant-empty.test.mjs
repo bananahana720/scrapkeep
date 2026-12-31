@@ -7,11 +7,18 @@ const old = "func turn() -> void:\n\tspin()\n";
 const now = `${old}\n\nstatic func speed_of(a: Dictionary = {}) -> float: # fast\n\treturn 2.0\n\n\nfunc hidden():\n\tpass\n`;
 
 test("only functions the change adds are asked, those the test calls first", () => {
-  const found = addedFunctions([{ file: rig, old, now }], "check(Rig.speed_of() > 1.0)");
+  const found = addedFunctions(
+    [
+      { file: "src/other.gd", old: "", now: "func speed_of():\n\tpass\n" },
+      { file: rig, old, now },
+    ],
+    'const Rig := preload("res://src/rig.gd")\n# hidden() is not called\ncheck(Rig.speed_of() > 1.0)',
+  );
   assert.deepEqual(
     found.map(({ name, isNamed }) => [name, isNamed]),
     [
       ["speed_of", true],
+      ["speed_of", false],
       ["hidden", false],
     ],
   );
