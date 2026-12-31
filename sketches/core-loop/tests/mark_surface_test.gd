@@ -183,7 +183,7 @@ func _place(name: String, ground, at: Vector3) -> void:
 func _place_ring(world: Node, ground, at: Vector3) -> Node3D:
 	var hazard := Hazard.new()
 	hazard.ground = func(p: Vector3) -> float: return Telegraph.ground_under(ground, p)
-	hazard.color = Palette.BRASS
+	hazard.struck_by = "brindle"
 	hazard.commit_annulus("shown", Threat.Type.INSTANT, at, Vector2(0.0, 9.0), 3.5, 2.0, 0.5)
 	world.add_child(hazard)
 	return hazard

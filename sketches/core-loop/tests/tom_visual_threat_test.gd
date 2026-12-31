@@ -91,7 +91,6 @@ func _check_threat_winner_and_traps() -> void:
 
 	var h := Hazard.new()
 	h.ground = func(_p: Vector3) -> float: return 0.0
-	h.color = Palette.BRASS
 	h.commit_annulus("slag_teeth", Threat.Type.INSTANT, Vector3.ZERO, Vector2(3.2, 7.8), 1.8, 2.5, 4.0)
 	_world.add_child(h)
 	var d_a: Dictionary = h.descriptor()

@@ -107,6 +107,9 @@ const LENS_FULL := 3.0
 const RAIL_ALPHA := 0.7
 const OWNER_STEP := PI / 6.0
 const OWNER_SPACING := 4.0
+# How far a tooth goes in from the rim, and half its width. Never out: nothing hits there.
+const OWNER_IN := 2.0
+const OWNER_HALF := 0.3
 
 const HAZE_FILL := 1.15
 const LIVE_SCORCH := 0.4
@@ -1022,7 +1025,7 @@ static func _owner_ticks(d: Dictionary, grow: float) -> PackedVector3Array:
 		var along := -float(d["back"])
 		while along <= float(d["length"]):
 			for side in [-1.0, 1.0]:
-				_seg(tris, _lane_at(d, along, side * (half - 0.8)), _lane_at(d, along, side * (half + 0.4)), 0.2 + grow)
+				_seg(tris, _lane_at(d, along, side * (half - OWNER_IN)), _lane_at(d, along, side * half), OWNER_HALF + grow)
 			along += OWNER_SPACING
 		return tris
 	var c: Vector3 = d["centre"]
@@ -1031,14 +1034,14 @@ static func _owner_ticks(d: Dictionary, grow: float) -> PackedVector3Array:
 	var a1: float = d["a1"]
 	if d.has("fine_lines") and int(d["type"]) == Type.WAVE and not is_full(d):
 		# Only the stop stays on the rim for the entire sweep.
-		return _spoke(c, a1, r - 1.2, r + 0.4, 0.2 + grow)
+		return _spoke(c, a1, r - OWNER_IN, r, OWNER_HALF + grow)
 	var count := int(floor(absf(a1 - a0) / OWNER_STEP + 0.001))
 	var sweep := signf(a1 - a0) if a1 != a0 else 1.0
 	for i in count + (0 if is_full(d) else 1):
 		var a := a0 + sweep * OWNER_STEP * i
 		if _is_open(d.get("open", []), a):
 			continue
-		_seg(tris, _at(c, a, r - 1.2), _at(c, a, r + 0.4), 0.2 + grow)
+		_seg(tris, _at(c, a, r - OWNER_IN), _at(c, a, r), OWNER_HALF + grow)
 	return tris
 
 
