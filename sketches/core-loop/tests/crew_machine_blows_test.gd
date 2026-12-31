@@ -1,17 +1,19 @@
 extends SceneTree
 # smoke: fixed-fps=60
 # guards: src/combat/toller.gd _commit _go_live _shake_pack on_struck _pose
-# guards: src/combat/pourer.gd _commit _go_live _on_burned _burn_crew
-# guards: src/combat/slag_tongue.gd contains step
+# guards: src/combat/pourer.gd _commit _go_live _on_burned _burn_crew _die
+# guards: src/combat/slag_tongue.gd contains _physics_process go_cold
 # guards: src/combat/tail_loader.gd _wants_attack _commit _bury on_struck
-# guards: src/combat/crew_machine.gd _crew_near _hit_crew
+# guards: src/combat/crew_machine.gd _crew_near _hit_crew _step_counter
 
 # Three machines that also hit their own crew. Each plays its real loop against a ball that lies still:
 # - toller: a ram while the bell stands mouth up starts the warning, its mark stays up, and the bell is down one second
 #   later at 60, 90 and 120 Hz;
 # - pourer: the warning runs to its end, the slag burns the ball, and slag that stopped glowing burns nobody;
 # - tail loader: it only commits to a ball behind it, and a ram on its nose jams it, one on its tail does not;
-# - each blow costs another machine that stands in it health.
+# - each blow costs another machine that stands in it health;
+# - far down a crowd, where a machine is stepped on few ticks, slag cools and a bell rings itself up as fast as alone;
+# - a pourer that is broken over its slag leaves it cold, and the slag goes by itself.
 
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const T := preload("res://tests/support/t.gd")
@@ -25,6 +27,13 @@ const AWAY := 9.0
 const FOE_AT := 5.5
 const LIMIT_S := 9.0
 const WARN_S := 1.0
+# The slag burns so long and is gone so long after it ran out.
+const BURNS_S := 4.0
+const GONE_S := 5.0
+# This place in a crowd is stepped on every fifth tick or fewer.
+const CROWD_RANK := 5
+# More than one such step.
+const SPARE_S := 0.3
 
 var _t := T.new("crew_machine_blows_test")
 var _arena := Node3D.new()
@@ -34,6 +43,8 @@ var _holds := Holds.new()
 var _fleet := Fleet.new()
 var _ball_at := Vector3(0.0, 1.0, 0.0)
 var _hits := 0
+# The machine that stands far down a crowd.
+var _crowded: Node3D
 
 
 class FlatGround extends RefCounted:
@@ -96,6 +107,8 @@ func _play() -> void:
 	Engine.physics_ticks_per_second = 60
 	await _pourer()
 	await _loader()
+	await _crowd()
+	await _broken_pourer()
 	_arena.free()
 	quit(_t.verdict())
 
@@ -103,6 +116,8 @@ func _play() -> void:
 func _tick() -> void:
 	_ball.global_position = _ball_at
 	await physics_frame
+	if is_instance_valid(_crowded):
+		_crowded.step_near_due(1.0 / Engine.physics_ticks_per_second, Engine.get_physics_frames())
 
 
 # Plays on until it is so. False when it never came.
@@ -229,3 +244,53 @@ func _loader() -> void:
 	_t.eq("tail loader: jammed, it throws nothing", [unit.throws, _hits], [0, 0])
 	_ball_at = home
 	await _clear([unit])
+
+
+func _into_crowd(unit: Node3D) -> void:
+	unit.set_lod_horde_context(CROWD_RANK, true)
+	_crowded = unit
+
+
+# Seconds until it is so.
+func _seconds(done: Callable) -> float:
+	var from := Engine.get_physics_frames()
+	var _came: bool = await _until(done)
+	return float(Engine.get_physics_frames() - from) / Engine.physics_ticks_per_second
+
+
+func _crowd() -> void:
+	var unit := _attacker("pourer")
+	var poured: bool = await _until(func() -> bool: return unit.pours > 0)
+	var slag: Node3D = unit.slag
+	_into_crowd(unit)
+	var lit: bool = await _until(func() -> bool: return slag.contains(_ball_at))
+	var seldom: bool = await _until(func() -> bool: return not unit.is_physics_processing(), 2.0)
+	var cold: float = slag.age + await _seconds(func() -> bool: return not slag.contains(_ball_at))
+	_t.check("crowd: the pourer is not stepped on every tick", poured and lit and seldom)
+	_t.near("crowd: seconds until the slag is cold", cold, BURNS_S, SPARE_S)
+	_t.near("crowd: seconds until the slag is gone", cold + await _seconds(func() -> bool: return not slag.lies()), GONE_S, SPARE_S)
+	await _clear([unit])
+
+	var took := []
+	for crowd: bool in [false, true]:
+		unit = _attacker("toller")
+		if crowd:
+			_into_crowd(unit)
+		took.append(await _seconds(func() -> bool: return unit.swing == unit.Swing.STANDS))
+		await _clear([unit])
+	_t.near("crowd: seconds until a toller stands mouth up, as alone", took[1], took[0], SPARE_S)
+
+
+func _broken_pourer() -> void:
+	var unit := _attacker("pourer")
+	var slag: Node3D = unit.slag
+	var id := slag.get_instance_id()
+	var burnt: bool = await _until(func() -> bool: return _hits > 0 and slag.contains(_ball_at))
+	unit.take_damage(unit.max_hp * 10.0)
+	if is_instance_valid(unit):
+		unit.queue_free()
+	await _tick()
+	var left := is_instance_valid(slag)
+	_t.check("broken pourer: its slag lies on, cold", burnt and left and slag.lies() and not slag.contains(_ball_at))
+	var gone: bool = await _until(func() -> bool: return not is_instance_id_valid(id), 2.0)
+	_t.check("broken pourer: the slag frees itself", left and gone)
