@@ -26,11 +26,7 @@ func _initialize() -> void:
 	t.eq("no script named", T.unmet_fixed_fps(PackedStringArray(["godot"])), 0)
 	if OS.get_name() == "Linux":
 		t.check("this run's own command is readable", T.command_line().has("--path"), str(T.command_line()))
-		_write(MEMBER, """extends SceneTree
-# smoke: fixed-fps=90
-
-var t: RefCounted = load("res://tests/support/t.gd").new("asks_test")
-""")
+		_write(MEMBER, "extends SceneTree\n# smoke: fixed-fps=90\n\nvar t: RefCounted = load('res://tests/support/t.gd').new('asks_test')\n")
 		var said: Array[String] = []
 		var code := OS.execute(OS.get_executable_path(), ["--headless", "--quit-after", "600", "--path", ProjectSettings.globalize_path("res://"),
 			"--script", ProjectSettings.globalize_path(MEMBER)], said, true)
