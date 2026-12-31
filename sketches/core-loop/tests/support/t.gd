@@ -48,6 +48,7 @@ var skips := 0
 var known_failures := 0
 var newly_passing := 0
 var _errors := ScriptErrors.new()
+var _listening := true
 
 
 # The runner looks for the name in front of the verdict: without one a green test counts as ended early.
@@ -275,7 +276,10 @@ static func planted_errors(source: String) -> int:
 
 
 func verdict() -> int:
-	OS.remove_logger(_errors)
+	# A test may ask twice, and the engine calls a second removal an error.
+	if _listening:
+		OS.remove_logger(_errors)
+		_listening = false
 	if refused:
 		return DID_NOT_RUN
 	var short := too_few(checks + skips + known_failures + newly_passing, _held(), OS.get_cmdline_user_args())
