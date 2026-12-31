@@ -300,6 +300,7 @@ var _prev_window_state := WeaponDriver.WINDOW_IDLE
 var _pendulum_zapped := {}
 var _pendulum_swing_charged := false
 var _pendulum_swing_origin := Vector3.INF
+var _pendulum_line := HotWire.new()
 var _thermobaric_pins := {}
 var _pulled_recent := {}
 var _long_barrel_ready_at := -INF
@@ -6915,6 +6916,7 @@ func _reset_w47_c2_state(clear_counts := false) -> void:
 	_pendulum_zapped.clear()
 	_pendulum_swing_charged = false
 	_pendulum_swing_origin = Vector3.INF
+	_pendulum_line.let_go()
 	_thermobaric_pins.clear()
 	_pulled_recent.clear()
 	_long_barrel_ready_at = -INF
@@ -7066,6 +7068,7 @@ func _on_grapple_released_w47() -> void:
 	_pendulum_zapped.clear()
 	_pendulum_swing_charged = false
 	_pendulum_swing_origin = Vector3.INF
+	_pendulum_line.let_go()
 	_on_grapple_released_muts()
 	if not _cannon_piton.is_empty():
 		_detonate_cannon_piton()
@@ -7173,25 +7176,28 @@ func _on_world_fact_w47(kind: String, at: Vector3) -> void:
 		_note_cross("demolition_derby", {"at": at, "radius": radius, "hits": hits})
 
 
-func _step_cross_synergies(_delta: float, enemies: Array) -> void:
-	_step_pendulum_tesla(enemies)
+func _step_cross_synergies(delta: float, enemies: Array) -> void:
+	_step_pendulum_tesla(enemies, delta)
 	_step_thermobaric_pins(enemies)
 	_step_pack_relay(enemies)
 
 
-func _step_pendulum_tesla(enemies: Array) -> void:
+# The line shocks what the player swings it through, never what it only pulls on or lies against.
+func _step_pendulum_tesla(enemies: Array, delta: float) -> void:
 	var kit = ctx.player.kit
 	if not kit.hooked:
 		if not _pendulum_zapped.is_empty():
 			_pendulum_zapped.clear()
 		_pendulum_swing_charged = false
 		_pendulum_swing_origin = Vector3.INF
+		_pendulum_line.let_go()
 		return
 	if not _has_cross_synergy("pendulum_tesla"):
 		return
 	var row := Synergies.cross_system_row("pendulum_tesla")
 	var a: Vector3 = ctx.player.ball_position()
 	var b: Vector3 = kit.anchor
+	_pendulum_line.follow(a, b, delta)
 	if not _pendulum_swing_origin.is_finite():
 		_pendulum_swing_origin = a
 	if a.distance_squared_to(b) < 0.25:
@@ -7207,13 +7213,13 @@ func _step_pendulum_tesla(enemies: Array) -> void:
 		if _pendulum_zapped.has(id):
 			continue
 		var closest := Geometry3D.get_closest_point_to_segment(enemy.global_position, a, b)
-		if closest.distance_to(enemy.global_position) > width + _hull(enemy):
+		if closest.distance_to(enemy.global_position) > width + _hull(enemy) or _pendulum_line.speed_at(closest) < HotWire.CUTS_AT:
 			continue
 		_pendulum_zapped[id] = true
 		effects.arc(closest, enemy.global_position + Vector3.UP * 0.5, color)
 		_hit(enemy, SYNERGY, dmg, enemy.global_position - closest, 3.0, "", "item_proc", "proc")
 		zapped_now += 1
-	var swept_far: bool = a.distance_to(_pendulum_swing_origin) >= 3.0
+	var swept_far: bool = a.distance_to(_pendulum_swing_origin) >= 3.0 and _pendulum_line.speed_at(a) >= HotWire.CUTS_AT
 	if not _pendulum_swing_charged and (zapped_now > 0 or swept_far):
 		_pendulum_swing_charged = true
 		var share := float(row.get("special_charge_share", 0.15))

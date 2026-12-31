@@ -169,7 +169,7 @@ func _check_pendulum_tesla() -> void:
 	_set_parts(["long_spool"])
 	_player.kit.hooked = true
 	_player.kit.anchor = origin + Vector3(10.0, 0.0, 0.0)
-	_combat._step_pendulum_tesla([mid_e])
+	_swing_line(mid_e, 12.0)
 	_t.check("tesla_control_no_zap", is_equal_approx(mid_e.hp, hp0), "hp=%.1f" % mid_e.hp)
 
 	# With Pendulum Tesla (Anchor + Arc): cable zaps swept enemy once & charges Special +15%.
@@ -177,18 +177,33 @@ func _check_pendulum_tesla() -> void:
 	_player.abilities.spend(AbilityState.SPECIAL)
 	var sp_before: float = _player.abilities.slot(AbilityState.SPECIAL).recharge
 	var sp_full: float = _player.abilities.cooldown_of(AbilityState.SPECIAL)
-	_combat._step_pendulum_tesla([mid_e])
+	var ready: float = _player.abilities.slot(AbilityState.SPECIAL).recharge
+	# A line that only hangs there or drifts is no swing.
+	_swing_line(mid_e, 0.0)
+	_swing_line(mid_e, 3.0)
+	_t.check("tesla_needs_a_swing", is_equal_approx(mid_e.hp, hp0)
+		and is_equal_approx(_player.abilities.slot(AbilityState.SPECIAL).recharge, ready), "hp %.1f -> %.1f" % [hp0, mid_e.hp])
+	_swing_line(mid_e, 16.0)
 	var hp1: float = mid_e.hp
 	var sp_after: float = _player.abilities.slot(AbilityState.SPECIAL).recharge
 	_t.check("tesla_zaps_swept_enemy", hp1 < hp0, "hp %.1f -> %.1f" % [hp0, hp1])
 	_t.check("tesla_charges_special_15pct", is_equal_approx(sp_after - sp_before, sp_full * 0.15),
 		"sp_before=%.3f sp_after=%.3f full=%.3f" % [sp_before, sp_after, sp_full])
 	# Second tick on same swing does NOT zap same enemy again or double-charge Special.
-	_combat._step_pendulum_tesla([mid_e])
+	_swing_line(mid_e, 16.0)
 	_t.check("tesla_once_per_swing", is_equal_approx(mid_e.hp, hp1) and is_equal_approx(_player.abilities.slot(AbilityState.SPECIAL).recharge, sp_after),
 		"hp=%.1f sp=%.3f" % [mid_e.hp, _player.abilities.slot(AbilityState.SPECIAL).recharge])
 	_player.kit.hooked = false
 	_game.ctx.events.grapple_released.emit()
+
+
+# Two ticks of the line with its hooked end crossing it at "speed" m/s; half of that where the machine stands.
+func _swing_line(machine: Node3D, speed: float) -> void:
+	var rest: Vector3 = _player.kit.anchor
+	_combat._step_pendulum_tesla([machine], 1.0 / 60.0)
+	_player.kit.anchor = rest + Vector3(0.0, 0.0, speed / 60.0)
+	_combat._step_pendulum_tesla([machine], 1.0 / 60.0)
+	_player.kit.anchor = rest
 
 
 func _check_ricochet_canyon() -> void:
