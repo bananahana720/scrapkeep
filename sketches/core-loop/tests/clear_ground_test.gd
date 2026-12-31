@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/dig_scenery.gd _leave_clear build_park _put
 
 # A small place may ask for clear ground around it (clear_m in set_rows). The park's scattered rock is built twice, once
 # with the wish and once without:

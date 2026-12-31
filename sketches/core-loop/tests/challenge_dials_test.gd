@@ -1,5 +1,8 @@
 # smoke: solo (the dials as pure rules, then the Waking and the Mind on the real ball)
 extends SceneTree
+# guards: src/boss/boss_model.gd clear_around
+# guards: src/boss/mind_dress.gd _process
+# guards: src/boss/mind_gloves.gd _process
 
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")

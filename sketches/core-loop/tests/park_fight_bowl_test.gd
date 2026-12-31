@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/build/scrap_field.gd lay_again
 
 # Owner map point 8a (10 Nov 2026; map-audit section G): a fight floor sits lower than its rim.
 # For each world 1 fight site the test measures the ground at the site's ring radius, in BOWL_DIRS

@@ -10,10 +10,10 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const WAVE := preload("res://assets/ui/signs/ways/wave.svg")
-const WORDS := {"early": "Too early", "late": "Too late", "slow": "Too slow", "off": "Off the wave", "past": "Past the drum"}
+const WORDS := {"early": "Too early", "late": "Too late", "slow": "Too slow", "off": "Missed the wave", "stay": "Stay on the wave", "past": "Past the drum", "side": "Wrong side"}
 const SHOWN_S := 2.0
 const FADE_S := 0.15
-const BOX := Vector2(208.0, 66.0)
+const BOX := Vector2(232.0, 66.0)
 const ICON := 50.0
 const PAD := 9.0
 const FONT := UiTokens.LABEL
@@ -146,8 +146,12 @@ func _draw() -> void:
 			_faster(icon, ink)
 		"off":
 			_beside(icon, ink)
+		"stay":
+			_on_top(icon, ink)
 		"past":
 			_under(icon, ink)
+		"side":
+			_round(icon, ink)
 	var font := UiFonts.bold()
 	var from := icon.end.x + PAD
 	var line := _at.get_center().y + (font.get_ascent(FONT) - font.get_descent(FONT)) * 0.5
@@ -180,6 +184,12 @@ func _faster(box: Rect2, ink: Color) -> void:
 		draw_polyline(PackedVector2Array([tip + Vector2(-8.0, -11.0), tip, tip + Vector2(-8.0, 11.0)]), ink, LINE, true)
 
 
+# The ball right on the crest.
+func _on_top(box: Rect2, ink: Color) -> void:
+	draw_texture_rect(WAVE, Rect2(box.position + Vector2(6.0, 14.0), Vector2.ONE * 38.0), false, Color(1.0, 1.0, 1.0, ink.a))
+	draw_circle(box.position + Vector2(21.0, 9.0), 8.0, ink, true, -1.0, true)
+
+
 func _beside(box: Rect2, ink: Color) -> void:
 	draw_texture_rect(WAVE, Rect2(box.position + Vector2(-2.0, 12.0), Vector2.ONE * 38.0), false, Color(1.0, 1.0, 1.0, ink.a))
 	draw_circle(box.position + Vector2(42.0, 12.0), 7.0, ink, true, -1.0, true)
@@ -195,3 +205,16 @@ func _under(box: Rect2, ink: Color) -> void:
 	draw_line(Vector2(box.position.x + 14.0, y), tip, ink, LINE, true)
 	draw_polyline(PackedVector2Array([tip + Vector2(-7.0, -7.0), tip, tip + Vector2(-7.0, 7.0)]), ink, LINE, true)
 	draw_circle(Vector2(box.position.x + 9.0, y), 6.0, ink, true, -1.0, true)
+
+
+# The drum with its shutters down, and the way round it to the other end.
+func _round(box: Rect2, ink: Color) -> void:
+	var drum := Rect2(box.position + Vector2(15.0, 21.0), Vector2(22.0, 22.0))
+	draw_rect(drum, ink, false, LINE)
+	for i in 2:
+		var x := drum.end.x - 6.0 * (i + 1)
+		draw_line(Vector2(x, drum.position.y), Vector2(x, drum.end.y), ink, 2.4)
+	var high := box.position.y + 9.0
+	var tip := Vector2(box.position.x + 5.0, box.position.y + 34.0)
+	draw_polyline(PackedVector2Array([Vector2(box.end.x - 4.0, box.position.y + 34.0), Vector2(box.end.x - 4.0, high), Vector2(tip.x, high), tip]), ink, LINE, true)
+	draw_polyline(PackedVector2Array([tip + Vector2(-6.0, -8.0), tip, tip + Vector2(6.0, -8.0)]), ink, LINE, true)

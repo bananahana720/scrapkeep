@@ -40,6 +40,9 @@ var look_from := Vector3.ZERO
 var view_aim := {}
 var shown_aim := {}
 var shown_tick := 0
+# The last target a picture showed, and when. A picture without one leaves it.
+var seen_aim := {}
+var seen_tick := 0
 var grip := ""
 var pole_time := 0.0
 var rewind_left := 0.0
@@ -246,11 +249,23 @@ func clear_runtime() -> void:
 	lock_half = false
 	view_aim = {}
 	shown_aim = {}
+	seen_aim = {}
 	rewind_left = 0.0
 	movement_buffer = 0.0
 	forget_press()
 	slam_buffer = 0.0
 	facts.clear()
+
+
+# A new picture: what its hook's mark is on, nothing while the rope holds.
+func note_picture() -> void:
+	shown_aim = {} if hooked else view_aim
+	shown_tick = Engine.get_physics_frames()
+	if hooked:
+		seen_aim = {}
+	elif int(shown_aim.get("state", Augments.AIM_NONE)) != Augments.AIM_NONE:
+		seen_aim = shown_aim
+		seen_tick = shown_tick
 
 
 # Neither a press that waits nor an empty throw is left.

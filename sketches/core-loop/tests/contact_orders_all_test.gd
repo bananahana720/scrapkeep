@@ -86,6 +86,11 @@ class FakeState extends PhysicsDirectBodyState3DExtension:
 	func _get_contact_collider_shape(_index: int) -> int:
 		return 0
 
+	# From the machine's middle to the ball, as two round hulls touch.
+	func _get_contact_local_normal(index: int) -> Vector3:
+		var body: Node3D = listed[index]
+		return (origin - body.global_position).normalized()
+
 	func _get_transform() -> Transform3D:
 		return Transform3D(Basis.IDENTITY, origin)
 
@@ -143,7 +148,7 @@ func _boot() -> Node:
 	game.player.source = Intent.Scripted.new()
 	game.flow.press_start()
 	game.flow.choose_class(0)
-	for i in 54:
+	for i in 20:
 		await physics_frame
 	game.run.set_max_hp(100.0)
 	game.run.hp = 100.0
@@ -154,7 +159,7 @@ func _boot() -> Node:
 	for enemy in get_nodes_in_group("enemy"):
 		if not enemy.get("kind") in ["warden", "vault"]:
 			enemy.queue_free()
-	for i in 18:
+	for i in 8:
 		await physics_frame
 	return game
 
@@ -209,6 +214,13 @@ func _label(value) -> String:
 	return "freed"
 
 
+# A machine used as a key goes by its name in the set: its number and address are new in every game.
+func _key(key: Variant) -> Variant:
+	if typeof(key) == TYPE_INT:
+		return _tags.get(key, key)
+	return _label(key) if typeof(key) == TYPE_OBJECT else key
+
+
 func _plain(value):
 	match typeof(value):
 		TYPE_FLOAT:
@@ -224,9 +236,9 @@ func _plain(value):
 		TYPE_DICTIONARY:
 			var out := {}
 			var keys: Array = value.keys()
-			keys.sort_custom(func(a, b): return str(a) < str(b))
+			keys.sort_custom(func(a, b): return str(_key(a)) < str(_key(b)))
 			for key in keys:
-				var shown = _tags.get(key, key) if typeof(key) == TYPE_INT else key
+				var shown = _key(key)
 				# A blow names the global tick it fell on (c7d58f44ac); fresh games start on different ones.
 				out[str(shown)] = Engine.get_physics_frames() - int(value[key]) if str(key) == "frame" else _plain(value[key])
 			return out
@@ -247,7 +259,7 @@ func _dump(prefix: String, object: Object, into: Dictionary) -> void:
 		var name: String = info["name"]
 		var value = object.get(name)
 		# Fresh games start on different global ticks. Compare how many ticks ago each action ran.
-		if name in ["_placed_at", "_spin_set_tick", "_rolled_on_step", "shown_tick"] and int(value) >= 0:
+		if name in ["_placed_at", "_spin_set_tick", "_rolled_on_step", "shown_tick", "seen_tick"] and int(value) > 0:
 			value = Engine.get_physics_frames() - int(value)
 		if value is Object and not (value is Node3D):
 			continue

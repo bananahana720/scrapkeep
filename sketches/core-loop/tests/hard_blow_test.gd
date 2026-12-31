@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/audio.gd _fight_part _in_fight
 
 # Rule: a hard blow of the ball in a fight is one heavy sound. It keeps its own pitch however far the guard has
 # climbed, and the softer hits still climb. It keeps its level under a warning that began before it, while a warning

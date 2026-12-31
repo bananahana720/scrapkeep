@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lintShaderText, screenSlopes, unevenCorners } from "./shader-text.mjs";
+import { lintShaderText, screenSlopes, unevenCorners, zeroDepths } from "./shader-text.mjs";
 
 const patch = (corner) => `float patch_of(vec2 p) {
 	vec2 cell = floor(p);
@@ -48,4 +48,16 @@ test("only shader files are read and each finding says what a player sees", () =
   const [found] = lintShaderText(["a.gdshaderinc"], read);
   assert.equal(found.rule, "L42");
   assert.match(found.message, /player sees/);
+});
+
+test("a literal zero as clip depth is found, in shader files and in script strings", () => {
+  assert.deepEqual(zeroDepths("POSITION = vec4(seen.xy, 0.0, seen.w);\nPOSITION.z = 0.0;"), [1, 2]);
+  const fine = [
+    "POSITION = vec4(VERTEX.xy, 1.0, 1.0);",
+    "POSITION = vec4(2.0, 2.0, 2.0, 1.0);",
+    "POSITION = vec4(seen.xy, CLIP_SPACE_FAR * seen.w, seen.w);",
+  ];
+  assert.deepEqual(zeroDepths(fine.join("\n")), []);
+  const [found] = lintShaderText(["a.gd"], () => 'const CODE := """\nPOSITION.z = 0.0;\n"""');
+  assert.deepEqual([found.rule, found.line], ["L74", 2]);
 });

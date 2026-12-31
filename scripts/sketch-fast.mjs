@@ -69,6 +69,14 @@ import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
 import { userDataEnv } from "./lib/godot-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 import { CONTRACT_PACKS, matchContractPacks, normalizeContractPath } from "./ci/contract-packs.mjs";
+import {
+  changedParts,
+  deadGuards,
+  functionsOf,
+  rankTests,
+  readTests,
+  unfoundTests,
+} from "./ci/change-fit.mjs";
 
 export {
   BATCH_MAX_MS,
@@ -90,6 +98,15 @@ export const DEFAULT_ESTIMATE_MS = 180_000;
 export const UNKNOWN_BOT_NAME = /^(bot_.*|.*_sweep_.*)\.gd$/;
 export const HUB_TESTS = 25;
 export const CANARY_COUNT = 4;
+// quirk: the tests that fit the change best run whatever else is asked for: the first few always, more while their time lasts.
+export const FIT_ALWAYS = 5;
+export const FIT_BUDGET_MS = 60_000;
+export const FIT_MAX_MS = 150_000;
+export const FIT_UNTIMED_MS = 20_000;
+export const COVER_PLANT_MS = 90_000;
+
+export const GITHUB_SLOWNESS = 1.68;
+export const NEW_TEST_MAX_MS = 60_000;
 const HELP = `Usage: npm run sketch:fast [-- <flags>]
 
 Runs the Godot tests, the lint and the docs checks that what you changed calls for.
@@ -107,7 +124,11 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --receipt <name>   name of the result file (default fast)
   --ci-godot-only    leave the Node stages to CI
   --pre <number>     also the tests of this pull request
-  --fold-timings <receipt.json ...>   take test times from receipts`;
+  --fold-timings <receipt.json ...>   take test times from receipts
+
+The tests that share the most rare words with the changed functions run first. A test they would not lead to names
+what it guards near its top:  # guards: src/combat/warden.gd on_struck
+A new test has ${NEW_TEST_MAX_MS / 1000} s; a slower one says why near its top:  # slow: <why>`;
 
 export const ALWAYS = [
   "tests/save_fuzz_test.gd",
@@ -586,8 +607,42 @@ export function canaries(index, timings, count = CANARY_COUNT) {
     .map(([test]) => test);
 }
 
+// quirk: chosen by git history of 46 repairs with a test: the shortest first ran the right test for 18, the best fit for 33.
+export function addFitting(
+  picked,
+  ranked,
+  { timings, width, solo = () => false, bots = () => false },
+) {
+  let spent = 0;
+  let count = 0;
+  for (const { test } of ranked) {
+    if (bots(test)) continue;
+    const ms = timings[test] ?? FIT_UNTIMED_MS;
+    if (ms > FIT_MAX_MS) continue;
+    const cost = solo(test) ? ms : ms / width;
+    if (count >= FIT_ALWAYS && spent + cost > FIT_BUDGET_MS) continue;
+    count += 1;
+    spent += cost;
+    const prior = picked.get(test);
+    picked.set(test, {
+      tier: 2,
+      ...prior,
+      fits: count,
+      why: prior?.required ? prior.why : `fits the change best, place ${count}`,
+    });
+  }
+  return count;
+}
+
 export function estimate(timings, test) {
   return timings[test] ?? DEFAULT_ESTIMATE_MS;
+}
+
+const LONG_HEADER_RE = /^# smoke:.*\btimeout=(\d+)s/m;
+
+export function outlastsPull(source, timedMs, limitMs = testTimeoutMs(source, 1, timedMs, {})) {
+  const asked = Number(LONG_HEADER_RE.exec(source)?.[1] ?? 0) * 1000;
+  return timedMs === undefined ? asked > limitMs : timedMs * GITHUB_SLOWNESS > limitMs;
 }
 
 export function plan({
@@ -598,33 +653,39 @@ export function plan({
   solo = () => false,
   bots: knownBots = () => false,
   allowBots = false,
+  tooLong = () => false,
 }) {
   const bots = (row) =>
     row.required !== true &&
     !allowBots &&
     (knownBots(row.test) ||
       (timings[row.test] === undefined && UNKNOWN_BOT_NAME.test(path.posix.basename(row.test))));
-  const priorityRank = (row) => (row.required === true ? 0 : row.tier === 0 ? 1 : 2);
+  const priorityRank = (row) => (row.required === true ? 0 : row.fits ? 1 : row.tier === 0 ? 2 : 3);
   const rows = [...picked].map(([test, row]) => ({ test, ...row, ms: estimate(timings, test) }));
   const botRows = rows.filter((row) => bots(row));
+  // quirk: a test no pull request has the time for would end without a verdict each time; the full run has it.
+  const longRows = rows.filter(
+    (row) => !bots(row) && !row.required && row.why !== "changed" && tooLong(row.test),
+  );
   const runnable = rows
-    .filter((row) => !bots(row))
+    .filter((row) => !bots(row) && !longRows.includes(row))
     .sort(
       (a, b) =>
         priorityRank(a) - priorityRank(b) ||
+        (a.fits ?? 0) - (b.fits ?? 0) ||
         a.tier - b.tier ||
         a.ms - b.ms ||
         a.test.localeCompare(b.test),
     );
   const kept = [];
-  const deferred = [];
+  const deferred = [...longRows];
   let spent = 0;
   let budgetSpent = 0;
   for (const row of runnable) {
     const cost = solo(row.test) ? row.ms : row.ms / width;
     const isRequired = row.required === true;
-    const isPinned = isRequired || row.tier === 0;
-    const chargesBudget = !isRequired || timings[row.test] !== undefined;
+    const isPinned = isRequired || Boolean(row.fits) || row.tier === 0;
+    const chargesBudget = !(isRequired || row.fits) || timings[row.test] !== undefined;
     if (isPinned || budgetSpent + cost <= budgetMs) {
       kept.push(row);
       spent += cost;
@@ -743,6 +804,32 @@ export function shardPlantJobs(jobs, shard = null, timings = {}) {
     total,
   );
   return packed[index - 1].tests.map((key) => byKey.get(key));
+}
+
+export function plantNote(rows) {
+  const dead = rows.filter((row) => row.was_dead).length;
+  return `${rows.length - dead} plant${rows.length - dead === 1 ? "" : "s"} caught${dead ? `, ${dead} dead before this change` : ""}`;
+}
+
+export function coveringPlants(picked, plantsOf, timings) {
+  let left = COVER_PLANT_MS;
+  const first = [...picked]
+    .filter(([test, row]) => row.fits <= FIT_ALWAYS && timings[test] !== undefined)
+    .sort((a, b) => timings[a[0]] - timings[b[0]]);
+  return first.flatMap(([test]) => {
+    const cost = plantsOf(test) * timings[test];
+    if (cost === 0 || cost > left) return [];
+    left -= cost;
+    return [test];
+  });
+}
+
+export function undeclaredPlants(source, base = "") {
+  const asked = (text) =>
+    new Set([...text.matchAll(/plant_active\("(--plant[\w-]*)"\)/g)].map((match) => match[1]));
+  const declared = new Set(parsePlantDirectives(source).flatMap((row) => row.args ?? []));
+  const before = asked(base);
+  return [...asked(source)].filter((flag) => !declared.has(flag) && !before.has(flag));
 }
 
 export function collectPlantWork(tests, readSource, { shard = null, timings = {} } = {}) {
@@ -1100,6 +1187,83 @@ export function placeholderIncrease(baseRows, headRows) {
 
 function git(args, cwd = root) {
   return gitExec(args, { cwd });
+}
+
+const FIT_FILE_RE = /\.(?:gd|gdshader|gdshaderinc|tscn|tres|json|godot)$/;
+const FIT_FILES = 400;
+
+export function guardsOnly(diff) {
+  const same = diff
+    .split(/^diff --git a\//m)
+    .slice(1)
+    .filter((part) => {
+      const at = part.indexOf("\n@@");
+      const lines = part.slice(at).match(/^[+-].*$/gm) ?? [];
+      return at > 0 && lines.every((line) => /^[+-]# guards: /.test(line));
+    });
+  return new Set(same.map((part) => part.slice(SKETCH.length + 1, part.indexOf(" b/"))));
+}
+
+// quirk: a tool, a test or a list of assets says little about what broke, so only the game's own files speak.
+export function readChanges(base, changed, { cwd = root, head = "HEAD" } = {}) {
+  const files = changed.filter(
+    (rel) =>
+      FIT_FILE_RE.test(rel) && !/^(?:tests|tools)\//.test(rel) && !/^assets\/registry/.test(rel),
+  );
+  const kept = files.slice(0, FIT_FILES);
+  if (kept.length === 0) return [];
+  // quirk: a pull request's checkout has no old files; one diff over all of them fetches them in one go.
+  const paths = kept.map((rel) => `${SKETCH}/${rel}`);
+  const whole =
+    gitOptional(["diff", "-U0", "--no-ext-diff", "--no-renames", base, head, "--", ...paths], {
+      cwd,
+    }) ?? "";
+  const diffs = new Map(
+    whole
+      .split(/^diff --git a\//m)
+      .slice(1)
+      .map((part) => [part.slice(SKETCH.length + 1, part.indexOf(" b/")), part]),
+  );
+  const at = (ref, rel) =>
+    gitOptional(["show", `${ref}:${SKETCH}/${rel}`], { cwd, trim: false }) ?? "";
+  return kept.map((rel) => ({
+    rel,
+    diff: diffs.get(rel) ?? "",
+    old: at(base, rel),
+    now: at(head, rel),
+  }));
+}
+
+export function slowNewTests(results, isNew, sourceOfTest) {
+  return results
+    .filter(({ test, ok, ms }) => ok && isNew.has(test) && ms > NEW_TEST_MAX_MS)
+    .filter(({ test }) => !/^# slow: \S+/m.test(sourceOfTest(test)))
+    .map(({ test, ms }) => `${test} took ${Math.round(ms / 1000)} s`);
+}
+
+export function guardFindings(index, known, changes, { touched, isNew }) {
+  const own = touched.filter((rel) => /^tests\/[^/]+_test\.gd$/.test(rel) && index.files.has(rel));
+  const scripts = changes.filter(({ rel }) => rel.endsWith(".gd") && index.files.has(rel));
+  const part = changedParts(scripts).find(
+    ({ rel, name }) =>
+      name && functionsOf(index.files.get(rel) ?? "").some((one) => one.name === name),
+  );
+  const example = part ? `, such as "# guards: ${part.rel} ${part.name}"` : "";
+  const texts = index.tests.map((test) => [test, index.files.get(test)]);
+  return [
+    ...deadGuards(texts, (rel) => index.files.get(rel)).map(
+      ({ test, rel, name }) =>
+        `${test}: its "# guards:" line names ${rel} ${name}, which is gone; name what does that work now`,
+    ),
+    ...unfoundTests(known, scripts, {
+      added: own.filter((rel) => isNew.has(rel)),
+      edited: own.filter((rel) => !isNew.has(rel)),
+      places: FIT_ALWAYS,
+    }).map(
+      (test) =>
+        `${test}: a later change to the code it guards would not run it; add a line naming the function${example}`,
+    ),
+  ];
 }
 
 function readTimings() {
@@ -2160,6 +2324,20 @@ async function runMain(registerCleanup) {
     ? []
     : git(["diff", "--name-only", diffBase, "HEAD"]).split("\n").filter(Boolean);
   const changed = classify(changedPaths);
+  const touchedTests = changed.godot.filter(isTopLevelTest);
+  const newTests = new Set(
+    touchedTests.length > 0
+      ? git(["diff", "--name-only", "--diff-filter=A", diffBase, "HEAD", "--", `${SKETCH}/tests`])
+          .split("\n")
+          .map((file) => file.slice(SKETCH.length + 1))
+      : [],
+  );
+  const reworded = guardsOnly(
+    touchedTests.length > 0
+      ? git(["diff", "-U0", "--no-ext-diff", diffBase, "HEAD", "--", `${SKETCH}/tests/*.gd`])
+      : "",
+  );
+  changed.godot = changed.godot.filter((rel) => !reworded.has(rel));
   const packOnlyPaths = changedPaths.filter(
     (file) => !file.startsWith(`${SKETCH}/`) && matchContractPacks([file]).length > 0,
   );
@@ -2415,6 +2593,33 @@ async function runMain(registerCleanup) {
     if (selectionPaths.length > 0)
       for (const test of canaries(index, timings))
         if (!selection.picked.has(test)) selection.picked.set(test, { tier: 3, why: "canary" });
+    const known = readTests(index.tests.map((test) => [test, index.files.get(test)]));
+    const changes = readChanges(diffBase, changed.godot);
+    if (!options.shard || options.shard.index === 1) {
+      const lost = guardFindings(index, known, changes, {
+        touched: touchedTests.filter((rel) => !isBot(sourceOf(sketchDir, rel))),
+        isNew: newTests,
+      });
+      for (const test of touchedTests)
+        for (const flag of undeclaredPlants(
+          index.files.get(test) ?? "",
+          gitOptional(["show", `${diffBase}:${SKETCH}/${test}`], { trim: false }) ?? "",
+        ))
+          lost.push(
+            `${test}: nothing ever runs ${flag}; add "# PLANT ${flag} -> [the check it turns red]"`,
+          );
+      for (const line of lost) log(`  ${line}`);
+      stage("tests say what they guard and what turns them red", lost.length === 0, {
+        note: lost.length ? `${lost.length} to say` : undefined,
+        findings: lost,
+      });
+    }
+    addFitting(selection.picked, rankTests(known, changedParts(changes)), {
+      timings,
+      width,
+      solo: (test) => isSolo(sourceOf(sketchDir, test)),
+      bots: (test) => isBot(sourceOf(sketchDir, test)),
+    });
     lanePlan = plan({
       picked: selection.picked,
       timings,
@@ -2422,6 +2627,7 @@ async function runMain(registerCleanup) {
       width,
       solo: (test) => isSolo(sourceOf(sketchDir, test)),
       bots: (test) => isBot(sourceOf(sketchDir, test)),
+      tooLong: (test) => outlastsPull(sourceOf(sketchDir, test), timings[test]),
     });
   }
   const changedTests = new Set(
@@ -2581,8 +2787,9 @@ async function runMain(registerCleanup) {
     })
   )
     finish();
+  const readPlants = (test) => parsePlantDirectives(sourceOf(sketchDir, test)).length;
   const plantWork = collectPlantWork(
-    changedTests,
+    new Set([...changedTests, ...coveringPlants(selection.picked, readPlants, timings)]),
     (test) => {
       const full = path.join(sketchDir, test);
       return existsSync(full) ? sourceOf(sketchDir, test) : null;
@@ -2994,6 +3201,14 @@ async function runMain(registerCleanup) {
       xpasses: receipt.ledger_xpasses,
     });
   }
+  if (!namedMode && results.some(({ test }) => newTests.has(test))) {
+    const slow = slowNewTests(results, newTests, (test) => sourceOf(sketchDir, test));
+    stage("new tests are quick", slow.length === 0, {
+      note: slow.length
+        ? `${slow.join(", ")}; ${NEW_TEST_MAX_MS / 1000} s is the limit, or say why near its top: # slow: <why>`
+        : undefined,
+    });
+  }
   if (prRed) {
     log(prRed.tail);
     stage("tests", false, {
@@ -3048,11 +3263,29 @@ async function runMain(registerCleanup) {
         ),
       );
       receipt.plants = plantResults;
-      const uncaught = plantResults.filter((row) => !row.caught);
+      // quirk: the plants of a test this change did not touch may have died before; only a plant that dies here is red.
+      for (const row of plantResults.filter((one) => !one.caught && !changedTests.has(one.test))) {
+        const baseSketch = await ensureBaseReady();
+        if (!baseSketch) break;
+        const job = plantWork.jobs.find((one) => one.test === row.test && one.flag === row.flag);
+        const run = await runGodot(
+          baseSketch,
+          job.test,
+          limitFor(job.test),
+          undefined,
+          null,
+          job.args,
+        );
+        row.was_dead = !judgePlantRun(run, job.checks).caught;
+        log(
+          `  plant ${row.test} ${row.flag} on the merge base: ${row.was_dead ? "not caught there either, so not this change" : "caught"}`,
+        );
+      }
+      const uncaught = plantResults.filter((row) => !row.caught && !row.was_dead);
       stage("plants caught", uncaught.length === 0, {
         note: uncaught.length
           ? `uncaught plant reported: ${uncaught.map((row) => `${row.test} ${row.flag}`).join("; ")}`
-          : `${plantResults.length} plant${plantResults.length === 1 ? "" : "s"} caught`,
+          : plantNote(plantResults),
         plants: plantResults,
         ...(uncaught.length && uncaught.every((row) => row.stopped) ? { no_verdict: true } : {}),
       });

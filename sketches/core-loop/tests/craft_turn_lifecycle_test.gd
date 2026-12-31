@@ -1,4 +1,8 @@
 extends SceneTree
+# guards: src/movement/intent.gd clear
+# guards: src/presentation/codex_banner.gd _process quiet
+# guards: src/ui/workshop.gd setup _sync_pick
+# guards: src/ui/hud.gd quiet
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

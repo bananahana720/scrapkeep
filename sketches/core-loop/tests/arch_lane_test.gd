@@ -1,5 +1,6 @@
 # smoke: solo fixed-fps=90 timeout=900s (every arch of two parks is really rolled at)
 extends SceneTree
+# guards: src/world/water_tube.gd _bank _shape
 
 # The ground in front of every arch of a won Pit or Sinkhole is free: a ball that rolls at one with forward held, from
 # 20 m or 9 m away and up to 2 m beside its middle, slowly or at a run, is never stopped, held up or pushed aside and
@@ -126,7 +127,8 @@ func _creep(place: String, arch: int, back: bool, mps: float) -> void:
 	var way: Vector3 = offer["facing"] * (-1.0 if back else 1.0)
 	var line: Vector3 = offer["at"]
 	var id: String = offer["part_id"]
-	var from: Vector3 = line - way * 0.15
+	# Half a second before the line: an arch gives nothing to a ball with the hand off that has not headed for it a moment.
+	var from: Vector3 = line - way * mps * 0.5
 	player.reset_to(game.ctx.terrain.drop_point(from.x, from.z, player.tuning.RADIUS + 0.02), way * mps)
 	# A tick for the arch to see the ball there: what counts is its roll, not how it was put down.
 	await physics_frame

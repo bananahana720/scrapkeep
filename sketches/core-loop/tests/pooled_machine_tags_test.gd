@@ -1,5 +1,7 @@
 # smoke: fixed-fps=60
 extends SceneTree
+# guards: src/combat/dispatcher.gd _go_live _take_on
+# guards: src/combat/enemy.gd _release_status_rig_to_pool
 
 # In a crowd a dead machine is kept and sent in again as a new one (src/combat/horde_pool.gd). The new one must not
 # belong to whoever had the old one: a place to stay counts the machines it called, a dispatcher the ones it dropped.

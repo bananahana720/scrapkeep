@@ -1,4 +1,5 @@
 extends "res://tests/slope_ram_test.gd"
+# guards: src/movement/player_ball.gd _stomping _strike_body _meets_in_passing
 # smoke: solo fixed-fps=60 timeout=300s
 
 # A jump that comes down on a machine stomps it, though the machine is an upright box and the ball meets its side.

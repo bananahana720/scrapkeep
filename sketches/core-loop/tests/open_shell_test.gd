@@ -1,5 +1,7 @@
 # smoke: timeout=60s
 extends SceneTree
+# guards: src/presentation/pipe_look.gd channel
+# guards: src/presentation/riveted_iron.gd point
 
 const OpenShell := preload("res://src/presentation/open_shell.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")

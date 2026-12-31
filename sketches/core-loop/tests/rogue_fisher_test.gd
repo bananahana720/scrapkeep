@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/combat/rogue.gd way_off past_the_ball strike_push
+# guards: src/combat/rogue_fisher.gd _drop_load _step_throw carries
 
 const Game := preload("res://src/game.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
@@ -643,11 +645,11 @@ func _lets_a_ball_go(hz: int) -> void:
 	other.free()
 
 
-# A closed gate across the ball's way: the mark lies on the near side of it, and is shown for 0.9 s at the
+# A closed gate across the ball's way: the mark lies on the near side of it, and is shown for 1.8 s at the
 # least. Too close to the gate for that, it does not throw. Without the rule the mark lies behind it.
 func _aims_in_sight(hz: int) -> void:
 	var wall := _gate()
-	for row in [[44.0, "", true], [28.0, "", true], [44.0, "blind", true], [16.0, "", false]]:
+	for row in [[56.0, "", true], [52.0, "", true], [56.0, "blind", true], [28.0, "", false], [16.0, "", false]]:
 		var rogue := _crane()
 		rogue.started = true
 		await _rolls_at_a_gate(rogue, wall, row[0])
@@ -666,7 +668,7 @@ func _aims_in_sight(hz: int) -> void:
 				rogue.step_sim(1.0 / hz)
 				warned += 1.0 / hz
 			if row[1] == "":
-				_check(off >= 2.0 and warned >= Aim.LEAST_S - 0.001, "%d Hz: its mark lies %.1f m before the gate, shown for %.2f s" % [hz, off, warned])
+				_check(off >= 2.0 and warned >= Aim.LEAST_HURTS_S - 0.001, "%d Hz: its mark lies %.1f m before the gate, shown for %.2f s" % [hz, off, warned])
 			else:
 				_check(off < 0.0, "%d Hz: (control) without the rule it lies %.1f m behind it" % [hz, -off])
 		View.plant = ""
@@ -760,6 +762,9 @@ func _finds_nowhere(hz: int) -> void:
 	var rogue := _crane()
 	rogue.started = true
 	_ball_at(rogue, 20.0)
+	# The picture shows the ball, as it does in play.
+	@warning_ignore("unsafe_method_access")
+	game.camera.snap(Vector3(0.0, 0.0, 1.0))
 	View.plant = "nowhere"
 	rogue.begin_act(rogue.Act.LEAP)
 	var seconds := 0.0

@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/cave_vault.gd _sheet _plan
+# guards: src/presentation/dig_fx.gd _notification
 
 # Rule: a park that goes away while its cave roof is still being planned ends the plan at once and without an
 # error, and a park that is only taken out of the tree and put back gets the whole roof.
