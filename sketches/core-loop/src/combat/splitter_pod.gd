@@ -189,7 +189,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 
 func _go_live() -> void:
 	blasts += 1
-	var ring := telegraph()
+	var ring := telegraph() as Telegraph
 	var ball := _real_ball()
 	if ring != null and ring.contains(ball) and ((ball - ring.center) * Vector3(1.0, 0.0, 1.0)).length() <= ring.radius - EDGE_M:
 		var out: Vector3 = ball - global_position

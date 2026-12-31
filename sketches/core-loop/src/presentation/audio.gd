@@ -3937,6 +3937,7 @@ func _warn_threat(node) -> void:
 				else:
 					play(kind, db, 1.0, "SFX", layer, layer_prio)
 		if not added.is_empty() and threat.has_method("seconds_until_hit"):
+			@warning_ignore("return_value_discarded")
 			threat.tree_exiting.connect(_hush_layers.bind(threat, added, clock), CONNECT_ONE_SHOT)
 	if main_prio >= 2 and fight_mix().has("event_duck"):
 		engine.duck.callv(fight_mix()["event_duck"])
@@ -3953,6 +3954,7 @@ func _warn_threat(node) -> void:
 
 # What a machine adds to the warning of its mark goes with a mark that is called off, like the warning itself.
 func _hush_layers(threat: Node, added: Array[Dictionary], heard: float) -> void:
+	@warning_ignore("unsafe_method_access")
 	if threat.seconds_until_hit(clock - heard) <= WarningQueue.CALLED_OFF_S:
 		return
 	for handle in added:

@@ -3,6 +3,7 @@ extends "res://src/combat/creature_counter.gd"
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
 const IslandEdge := preload("res://src/combat/island_edge.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 
 const FLIGHT := 1.1
 const RING_RADIUS := 2.6
@@ -206,11 +207,12 @@ func _wants_attack(to_ball: Vector3) -> bool:
 
 
 # A ball on the ground has no line to cut: the disc comes down where it is rolling to.
-func _rolls(player) -> bool:
+func _rolls(player: PlayerBall) -> bool:
 	return player != null and player.state.on_floor() and not player.kit.hooked
 
 
 func _landing() -> Vector3:
+	@warning_ignore("unsafe_method_access")
 	return _ball() + target.planar_velocity() * (PRIMARY_WARN + FLIGHT)
 
 
@@ -298,12 +300,14 @@ func _live(_delta: float) -> bool:
 	if player == null:
 		return false
 	if aim == "landing":
+		@warning_ignore("unsafe_method_access")
 		if ring.contains(ball) and player.state.grounded:
 			landing_hits += 1
 			hit_player.emit(LANDING_DAMAGE, Vector3.ZERO)
 		else:
 			_dodge(ball)
 		return false
+	@warning_ignore("unsafe_method_access")
 	if not ring.contains(ball):
 		return false
 	if player.kit.hooked and not player.kit.gliding and not _over_gap(ball):
@@ -321,6 +325,7 @@ func _live(_delta: float) -> bool:
 func _dodge(ball: Vector3) -> void:
 	dodged += 1
 	if fleet != null:
+		@warning_ignore("unsafe_method_access")
 		fleet.discover("line_cut", ball)
 
 

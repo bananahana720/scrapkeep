@@ -21,8 +21,8 @@ const INTO_IT := 0.35
 const GONE_S := 0.25
 const OFF_M := 9.0
 
-var game
-var audio
+var game: Game
+var audio: Node
 var t: T
 var ball := Vector3.ZERO
 var unseen := []
@@ -37,6 +37,7 @@ func _run() -> void:
 
 
 func start_game() -> void:
+	@warning_ignore("unsafe_method_access")
 	t = T.new(get_script().resource_path.get_file().get_basename())
 	for word in OS.get_cmdline_user_args():
 		if word.begins_with("--hz="):
@@ -50,12 +51,17 @@ func start_game() -> void:
 	game.ctx.calm = true
 	game.ctx.rng.seed = 11
 	game.player.source = Intent.Scripted.new()
+	@warning_ignore("unsafe_method_access")
 	game.flow.press_start()
+	@warning_ignore("unsafe_method_access")
 	game.flow.choose_class(0)
-	game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
+	game.presentation.juice.hit_stop_sink = func(_seconds: float) -> void: pass
 	audio = game.presentation.audio
+	@warning_ignore("unsafe_method_access")
 	audio.bake_now()
+	@warning_ignore("unsafe_property_access")
 	audio.allow_spatial_without_live_output = true
+	@warning_ignore("unsafe_method_access")
 	ball = game.ctx.terrain.drop_point(169.0, 481.0, 1.05)
 
 
@@ -81,13 +87,14 @@ func call_off_elites() -> void:
 func _all_attacked() -> void:
 	unseen = unseen.filter(func(called: String) -> bool: return not called.ends_with(WAYS[3]))
 	var others := unseen.filter(func(called: String) -> bool: return not called.get_slice(",", 0) in SILENT_KINDS)
+	@warning_ignore("return_value_discarded")
 	t.eq("every other machine did attack", others, [])
 	_clear()
 	game.free()
 
 
 func _clear() -> void:
-	for group in ["enemy", "enemy_shot", "telegraph"]:
+	for group: String in ["enemy", "enemy_shot", "telegraph"]:
 		for node in get_nodes_in_group(group):
 			if is_instance_valid(node):
 				node.free()
@@ -98,31 +105,39 @@ func _clear() -> void:
 func _case(kind: String, affix: String, how: String) -> void:
 	_clear()
 	var rate := Engine.physics_ticks_per_second
+	@warning_ignore("unsafe_method_access")
 	game.run.set_max_hp(99999.0)
+	@warning_ignore("unsafe_method_access")
 	game.player.reset_to(ball)
+	@warning_ignore("unsafe_method_access")
 	var foe: Node3D = game.ctx.spawner.spawn_enemy(kind, game.ctx.terrain.drop_point(ball.x + OFF_M, ball.z, 1.8))
 	if foe == null:
 		unseen.append(kind + ", not made")
 		return
 	if affix != "":
+		@warning_ignore("return_value_discarded")
 		Affixes.apply_to_enemy(foe, affix)
 	var called := ("%s %s, %s" % [affix, kind, how]).strip_edges()
 	var marks := {}
 	var began_seq := -1
 	for frame in int(LIMIT_S * rate):
+		@warning_ignore("unsafe_method_access")
 		game.camera.snap(Vector3.RIGHT)
 		game.player.source.hold = {"brake_held": true}
 		if "hp" in foe:
+			@warning_ignore("unsafe_property_access")
 			foe.hp = 1.0e6
 		await physics_frame
 		if not is_instance_valid(foe):
 			break
-		var mark = _mark_of(foe, affix)
+		var mark: Variant = _mark_of(foe, affix)
+		@warning_ignore("unsafe_method_access")
 		var facts: Dictionary = foe.attack_facts() if affix == "" and mark == null and foe.has_method("attack_facts") else {}
 		var winding: bool = facts.get("phase", "") == "windup"
 		if mark == null and not winding:
 			began_seq = _newest_sound() if began_seq < 0 or marks.is_empty() else began_seq
 			continue
+		@warning_ignore("unsafe_method_access")
 		marks[mark.get_instance_id() if mark != null else -int(facts["instance"])] = true
 		if float(facts["progress"] if winding else mark.progress) < INTO_IT or (how == WAYS[3] and marks.size() < 2):
 			continue
@@ -133,7 +148,8 @@ func _case(kind: String, affix: String, how: String) -> void:
 
 # The mark that warns, of an elite only its own trick.
 func _mark_of(foe: Node3D, affix: String) -> Node3D:
-	var mark = foe.telegraph() if foe.has_method("telegraph") else null
+	@warning_ignore("unsafe_method_access")
+	var mark: Variant = foe.telegraph() if foe.has_method("telegraph") else null
 	if not is_instance_valid(mark) or (affix != "" and mark.mechanic_tag != Affixes.ROWS[affix]["mechanic_tag"]):
 		return null
 	return mark
@@ -141,35 +157,44 @@ func _mark_of(foe: Node3D, affix: String) -> Node3D:
 
 func _newest_sound() -> int:
 	var newest := 0
-	for slot in audio.spatial_slots():
+	@warning_ignore("unsafe_method_access")
+	for slot: Dictionary in audio.spatial_slots():
 		newest = maxi(newest, int(slot["seq"]))
 	return newest
 
 
 func _call_off(called: String, foe: Node3D, how: String, began_seq: int) -> void:
+	@warning_ignore("unsafe_method_access", "unsafe_property_access")
 	var marks := get_nodes_in_group("telegraph").filter(func(mark: Node) -> bool: return mark.is_hostile() and mark.progress < 1.0)
 	var ended_seq := _newest_sound()
 	if T.plant_active("--plant-sound"):
-		for mark in marks:
-			for link in mark.tree_exiting.get_connections():
+		for mark: Node in marks:
+			for link: Dictionary in mark.tree_exiting.get_connections():
 				mark.tree_exiting.disconnect(link["callable"])
 	match how:
 		"killed":
+			@warning_ignore("unsafe_property_access")
 			foe.hp = 1.0
+			@warning_ignore("unsafe_method_access")
 			foe.take_damage(1.0e7)
 		"taken away":
 			foe.queue_free()
 		_:
+			@warning_ignore("unsafe_method_access")
 			foe.drop_everything()
 	foe = null
 	for frame in int(GONE_S * Engine.physics_ticks_per_second):
 		await physics_frame
 	if T.plant_active("--plant-mark"):
 		marks.append(Telegraph.ring(root, game.ctx.terrain, 0, ball, 5.0, 2.0))
-	marks = marks.filter(func(mark) -> bool: return is_instance_valid(mark) and mark.is_inside_tree() and mark.visible)
+	@warning_ignore("unsafe_method_access")
+	marks = marks.filter(func(mark: Variant) -> bool: return is_instance_valid(mark) and mark.is_inside_tree() and mark.visible)
+	@warning_ignore("return_value_discarded")
 	t.eq("%s: no mark stays" % called, marks.size(), 0)
 	var sounds := []
-	for slot in audio.spatial_slots():
+	@warning_ignore("unsafe_method_access")
+	for slot: Dictionary in audio.spatial_slots():
 		if int(slot["seq"]) > began_seq and int(slot["seq"]) <= ended_seq and slot["playing"] and slot["player"].playing and String(slot["kind"]).begins_with("threat"):
 			sounds.append("%s/%s" % [slot["kind"], slot["sound"]])
+	@warning_ignore("return_value_discarded")
 	t.eq("%s: no sound goes on" % called, sounds, [])

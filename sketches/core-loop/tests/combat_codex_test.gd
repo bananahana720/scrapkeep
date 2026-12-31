@@ -218,9 +218,12 @@ func _w9_tricks() -> void:
 	cutter.phase = cutter.Phase.LIVE
 	cutter._go_live()
 	cutter._t = cutter.FLIGHT + 0.01
+	@warning_ignore("unsafe_method_access")
 	_game.player.reset_to(home + Vector3(8.0, 0.0, 0.0))
 	cutter._live(0.0)
+	@warning_ignore("unsafe_method_access")
 	_game.player.reset_to(home)
+	@warning_ignore("unsafe_property_access")
 	_report("line_cut", _combat.discovered.has("line_cut") and cutter.dodged == 1,
 		"a ball that left the landing ring dodged the cutter (dodged %d)" % cutter.dodged)
 

@@ -403,45 +403,55 @@ func _non_brute_attacks() -> void:
 # and one of the sixteen ways out of it has to be short enough for the warning. The armoured machine leads its pack and
 # draws every mark bigger.
 func _reaches_from_afar() -> void:
-	for id in ["stamp", "rail"] + Affixes.BIOME_AFFIXES.values().reduce(func(all, ids): return all + ids, []):
+	for id: String in ["stamp", "rail"] + Affixes.BIOME_AFFIXES.values().reduce(func(all: Array, ids: Array) -> Array: return all + ids, []):
 		var row: Dictionary = Affixes.row(id)
 		var brute_only: bool = id in Affixes.IDS
-		for kind in ["plated_brute"] if brute_only else ["hooker", "plated_brute"]:
-			for away in [6.0, 12.0, 17.0].filter(func(m: float) -> bool: return m <= (6.0 if kind == "plated_brute" else Affixes.range_of(row))):
+		for kind: String in ["plated_brute"] if brute_only else ["hooker", "plated_brute"]:
+			for away: float in [6.0, 12.0, 17.0].filter(func(m: float) -> bool: return m <= (6.0 if kind == "plated_brute" else Affixes.range_of(row))):
 				await _reaches_from(id, row, kind, away)
 	_clear()
 
 
 func _reaches_from(id: String, row: Dictionary, kind: String, away: float) -> void:
 	var said := "%s of a %s from %.0f m" % [id, kind, away]
+	@warning_ignore("unsafe_method_access")
 	game.player.reset_to(ball_at)
+	@warning_ignore("unsafe_method_access")
 	var carrier: Node3D = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(ball_at.x + away, ball_at.z, 1.8))
+	@warning_ignore("return_value_discarded")
 	Affixes.apply_to_enemy(carrier, id, row.biome)
+	@warning_ignore("unsafe_method_access")
 	carrier.take_rank({"size": PackMuster.size_of(kind, true), "lead": true})
+	@warning_ignore("unsafe_property_access")
 	carrier.walk_speed = 0.0
 	if kind == "plated_brute":
+		@warning_ignore("unsafe_method_access")
 		carrier.trigger_affix_warn(game.player.shown_position() - carrier.global_position)
-	var tele = null
+	var tele: Variant = null
 	for tick in TRIO_WAIT:
+		@warning_ignore("unsafe_method_access")
 		tele = carrier.telegraph() if kind == "plated_brute" else carrier.elite_mark()
 		if tele != null:
 			break
 		await physics_frame
 	if tele != null and T.plant_active("--plant-own-feet") and (row.has("lean") or row.has("aside")):
 		tele.center = carrier.global_position
+	@warning_ignore("unsafe_method_access")
 	var at: Vector3 = game.player.shown_position()
+	@warning_ignore("return_value_discarded", "unsafe_method_access")
 	t.check("%s lies on the ball" % said, tele != null and tele.contains(at))
 	var ways := range(16).map(func(n: int) -> float:
 		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * n / 16.0)
 		for step in 40:
+			@warning_ignore("unsafe_method_access")
 			if tele == null or not tele.contains(at + way * step * 0.25):
 				return step * 0.25
 		return INF)
 	var tenths := clampf(((tele.warn_seconds if tele != null else 0.0) - SEEN_S) * 10.0, 0.0, BRAKED_M.size() - 1.01)
 	var made := lerpf(BRAKED_M[int(tenths)], BRAKED_M[int(tenths) + 1], fmod(tenths, 1.0))
+	@warning_ignore("return_value_discarded")
 	t.check("%s can be left from the brakes" % said, ways.min() <= made, "%.2f m to go, %.2f m made" % [ways.min(), made])
 	carrier.free()
-
 
 
 func _solo(id: String, world: int) -> void:
@@ -467,7 +477,9 @@ func _solo(id: String, world: int) -> void:
 				# The machine aims from where it stood when its tick began, at the ball as it is in that tick.
 				# The lane is laid toward the ball's roll SEEK_LEAD_S ahead, scaled by the stage's crew lead: world 1
 				# crews lead at half since wave 37 (ChallengeDials.LEAD_W1, ruling cu); a lead of 0 aims at the ball.
+				@warning_ignore("unsafe_method_access")
 				var lead := PackPressure.lead_now(enemy.spec.get("pressure", {}), enemy.target)
+				@warning_ignore("unsafe_method_access")
 				var aim: Vector3 = (PackPressure.predict(enemy.target, Brute.SEEK_LEAD_S * lead) if lead > 0.0 else enemy.target.ball_position()) - sample.stood
 				aim.y = 0.0
 				sample["aim"] = aim.normalized())
@@ -550,6 +562,7 @@ func _geometry(id: String, tele, sample: Dictionary) -> void:
 			t.near("committed geometry %s %s" % [id, key], tele.get("reach_up" if key == "reach" else key), want[key])
 	var centre: Vector3 = sample.target if id == "stamp" else sample.origin
 	if id == "stamp":
+		@warning_ignore("unsafe_method_access")
 		centre -= (sample.target - sample.origin).slide(Vector3.UP).normalized() * want.radius * want.lean
 	if id == "rearblast":
 		centre -= sample.facing * want.offset

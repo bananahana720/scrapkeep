@@ -3157,7 +3157,7 @@
     "sketches/core-loop/src/combat/effects.gd": 1,
     "sketches/core-loop/src/combat/elite_affixes.gd": 1,
     "sketches/core-loop/src/combat/enemy_model_kit.gd": 1,
-    "sketches/core-loop/src/combat/enemy.gd": 22,
+    "sketches/core-loop/src/combat/enemy.gd": 21,
     "sketches/core-loop/src/combat/fight_phases.gd": 2,
     "sketches/core-loop/src/combat/foreman.gd": 2,
     "sketches/core-loop/src/combat/habits.gd": 1,

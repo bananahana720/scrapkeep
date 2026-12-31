@@ -5,6 +5,9 @@ const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
+# How long a throw at a ball on the ground may take, from the machine's arrival to its landing.
+const LONGEST_S := 10.0
+
 var game
 var t := T.new("enemy_line_cutter_test")
 var ball := Vector3.ZERO
@@ -119,6 +122,7 @@ func _run() -> void:
 	var last: Dictionary = facts[facts.size() - 1] if not facts.is_empty() else {}
 	t.check("knock breaks the wind-up", unit.phase == unit.Phase.ROAM and unit.throws == before and last.get("phase", "") == "cancelled",
 		"phase %d throws %d last fact '%s'" % [unit.phase, unit.throws, last.get("phase", "")])
+	@warning_ignore("unsafe_method_access")
 	unit.free()
 	await _on_the_ground()
 	game.free()
@@ -127,30 +131,38 @@ func _run() -> void:
 
 # A ball on the ground without a line is thrown at as well: the disc comes down where it is, and only one that stays is hit.
 func _on_the_ground() -> void:
-	for leaves in [false, true]:
+	for leaves: bool in [false, true]:
+		@warning_ignore("unsafe_method_access")
 		game.player.set_frozen(false)
+		@warning_ignore("unsafe_method_access")
 		game.player.reset_to(ball)
 		game.player.source.hold = {"brake_held": true}
 		await _frames(30)
-		var unit = _spawn()
+		var unit: Node3D = _spawn()
 		var hits := []
-		unit.hit_player.connect(func(amount: float, _shove: Vector3): hits.append(amount))
+		@warning_ignore("unsafe_method_access", "unsafe_property_access")
+		unit.hit_player.connect(func(amount: float, _shove: Vector3) -> void: hits.append(amount))
 		var warned := -1
 		var on_ball := false
 		var air := 0
-		for frame in 900:
+		for frame in int(LONGEST_S * Engine.physics_ticks_per_second):
 			await physics_frame
+			@warning_ignore("unsafe_method_access")
 			air += int(warned < 0 and not game.player.state.on_floor())
 			if warned < 0 and not facts.is_empty():
 				warned = frame
+				@warning_ignore("unsafe_method_access")
 				on_ball = unit.telegraph().contains(game.player.shown_position())
 			if warned >= 0 and leaves:
 				game.player.source.hold = {"move": Vector2.DOWN}
+			@warning_ignore("unsafe_property_access")
 			if warned >= 0 and unit.phase == unit.Phase.ROAM:
 				break
 		var who := "a ball that rolls off" if leaves else "a standing ball"
+		@warning_ignore("return_value_discarded", "unsafe_property_access")
 		t.check("%s on the ground is thrown at" % who, warned >= 0 and air == 0 and unit.aim == "landing" and on_ball,
 			"frame %d, %d frames off the floor, aim %s, mark on the ball %s" % [warned, air, unit.aim, on_ball])
+		@warning_ignore("return_value_discarded", "unsafe_property_access")
 		t.eq("%s is hit" % who, hits, [] if leaves else [unit.LANDING_DAMAGE])
 		game.player.source.hold = {}
 		unit.free()
