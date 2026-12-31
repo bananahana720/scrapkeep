@@ -69,10 +69,10 @@ static func _strand_mesh() -> ArrayMesh:
 	for strand in BRANCHES + 1:
 		var steps := RIBBON_STEPS if strand == 0 else BRANCH_STEPS
 		for segment in steps:
-			for corner in [0, 1, 2, 2, 1, 3]:
+			for corner: int in [0, 1, 2, 2, 1, 3]:
 				surface.add_vertex(Vector3((segment + float(corner >> 1)) / steps, 2.0 * (corner % 2) - 1.0, strand))
 	for flare in 2:
-		for corner in [0, 1, 2, 2, 1, 3]:
+		for corner: int in [0, 1, 2, 2, 1, 3]:
 			surface.add_vertex(Vector3(2.0 * (corner >> 1) - 1.0, 2.0 * (corner % 2) - 1.0, -1.0 - flare))
 	surface.index()
 	return surface.commit()

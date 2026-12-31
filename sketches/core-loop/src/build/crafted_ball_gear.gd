@@ -95,7 +95,7 @@ static func synergy_contact_mesh(tint: Color, teeth: int) -> ArrayMesh:
 		var z := stride * (i + 0.5 - 0.5 * teeth)
 		add_beveled_box(st, Transform3D(Basis.IDENTITY, Vector3(1.185, 0.0, z)),
 			Vector3(0.068, 0.095, stride - 0.016), 0.009, tint, tint.lightened(0.24))
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		var axle := Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(1.187, 0.0, 0.14 * side))
 		add_cylinder(st, axle, 0.021, 0.026, 0.031, 6, steel, brass)
 	var mesh := _finish(st, "CraftSynergyContact")
@@ -127,7 +127,7 @@ static func vane_mesh(form: String) -> ArrayMesh:
 	var live := Color(Color.WHITE, _LIVE)
 	st.set_uv2(Vector2.ZERO)
 	# The clevis on the ball: two cheeks, the pin between them, and the barrel that swings on it.
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		add_beveled_box(st, Transform3D(Basis.IDENTITY, Vector3(-0.03, 0.098 * side, 0.0)), Vector3(0.21, 0.034, 0.17), 0.012, iron, steel)
 	add_cylinder(st, Transform3D.IDENTITY, 0.042, 0.042, 0.27, 8, brass, steel)
 	_arm_ring(st, 0.0, 0.40, 0.075, 0.066, 10, iron, steel)
@@ -140,11 +140,11 @@ static func vane_mesh(form: String) -> ArrayMesh:
 	match form:
 		"arc":
 			# A coil between two glazed insulators, and a two-pronged fork the spark stands in.
-			for x in [0.47, 0.60]:
+			for x: float in [0.47, 0.60]:
 				_arm_ring(st, x - 0.014, x + 0.014, 0.085, 0.085, 12, glaze, glaze)
 			for turn in 4:
 				add_torus(st, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.50 + 0.024 * turn, 0.0, 0.0)), 0.056, 0.014, 12, 6, copper, copper)
-			for side in [-1.0, 1.0]:
+			for side: float in [-1.0, 1.0]:
 				_arm_rod(st, Vector3(0.60, 0.035 * side, 0.0), Vector3(0.68, 0.105 * side, 0.0), 0.024, 0.021, steel)
 				_arm_rod(st, Vector3(0.68, 0.105 * side, 0.0), Vector3(0.79, 0.075 * side, 0.0), 0.021, 0.009, steel)
 				_arm_rod(st, Vector3(0.775, 0.079 * side, 0.0), Vector3(ARM_REACH, 0.062 * side, 0.0), 0.013, 0.008, live)
@@ -168,7 +168,7 @@ static func vane_mesh(form: String) -> ArrayMesh:
 			_arm_ring(st, 0.50, 0.57, 0.070, 0.070, 10, rubber, rubber)
 			add_beveled_box(st, Transform3D(Basis.IDENTITY, Vector3(0.665, 0.0, 0.0)), Vector3(0.19, 0.22, 0.22), 0.026, iron, steel)
 			add_beveled_box(st, Transform3D(Basis.IDENTITY, Vector3(0.775, 0.0, 0.0)), Vector3(0.05, 0.17, 0.17), 0.016, steel, steel)
-			for side in [-1.0, 1.0]:
+			for side: float in [-1.0, 1.0]:
 				add_beveled_box(st, Transform3D(Basis.IDENTITY, Vector3(0.66, 0.113 * side, 0.0)), Vector3(0.10, 0.012, 0.05), 0.004, live, live)
 	var mesh := _finish(st, "CraftVane_" + form)
 	_mesh_cache[key] = mesh
