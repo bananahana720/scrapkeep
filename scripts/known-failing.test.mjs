@@ -24,7 +24,7 @@ import {
 
 const script = fileURLToPath(new URL("./known-failing.mjs", import.meta.url));
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
-const MOST_RED_ROWS = 88;
+const MOST_RED_ROWS = 79;
 const header = LEDGER_HEADER.join("\t");
 const row = (name, kind = "red", review = "2026-11-23", added = "2026-11-09") =>
   [name, kind, "why it fails", "testing lane", added, review].join("\t");
@@ -315,14 +315,28 @@ function sourceWithExtended(name, seen = new Set()) {
   return [text, ...others].join("\n");
 }
 
+test("a row for an error line does not cover a script error, and one for a script error covers only that", () => {
+  const rowFor = (check) => parseLedger(checked(row("a_test") + "\t" + check)).rows[0];
+  assert.deepEqual(uncoveredChecks(rowFor("ERROR-LINE"), { errorLine: true }), []);
+  assert.deepEqual(uncoveredChecks(rowFor("ERROR-LINE"), { errorLine: true, scriptError: true }), [
+    "SCRIPT-ERROR",
+  ]);
+  assert.deepEqual(uncoveredChecks(rowFor("SCRIPT-ERROR"), { scriptError: true }), []);
+  assert.deepEqual(uncoveredChecks(rowFor("SCRIPT-ERROR"), { errorLine: true }), ["ERROR-LINE"]);
+});
+
 test("the checked-in ledger has the check column, and every named check is text its test can print", () => {
   const { rows, hasChecks } = parseLedger(readFileSync(path.join(repoRoot, LEDGER_FILE), "utf8"));
   assert.equal(hasChecks, true);
   const red = rows.filter((entry) => entry.kind === "red");
   for (const entry of red) {
+    assert.ok(
+      existsSync(path.join(repoRoot, "sketches/core-loop/tests", entry.test + ".gd")),
+      `${entry.test}: a listed test has a file`,
+    );
     const source = sourceWithExtended(entry.test + ".gd");
     for (const named of entry.checks.filter(
-      (check) => check !== "TIME-OUT" && check !== "ERROR-LINE",
+      (check) => !["TIME-OUT", "ERROR-LINE", "SCRIPT-ERROR"].includes(check),
     )) {
       const piece = named
         .split(/\d+|\*|: /)
