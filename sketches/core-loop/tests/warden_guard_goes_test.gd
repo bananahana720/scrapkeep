@@ -26,6 +26,8 @@ const MOVES_M := 1.0
 const KNOCK_MPS := 3.0
 const IN_RING_M := 5.0
 const STRAYS_M := 3.0
+# The spawn itself is level this far round.
+const LEVEL_M := 8
 const BESIDE := Vector3(12.0, 0.0, 0.0)
 
 const LAMP := "lamp_swarm"
@@ -65,7 +67,7 @@ func _run() -> void:
 	await _pass(0.5)
 	_game.run.set_max_hp(100000.0)
 	_combat = _game.ctx.spawner
-	_ball = LevelGround.near_spawn(_game.ctx.terrain)
+	_ball = LevelGround.near_spawn(_game.ctx.terrain, 1, LEVEL_M)
 	_game.player.reset_to(_ball, Vector3.ZERO)
 	await _pass(1.0)
 	_level = _game.player.ball_position()

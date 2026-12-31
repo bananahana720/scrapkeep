@@ -1635,6 +1635,10 @@ func shed_shell() -> void:
 
 
 func _exit_tree() -> void:
+	# Its parts have left the tree already: the glow of a hit ends here and is not painted on them again.
+	if _flash > 0.0:
+		_flash = 0.0
+		_apply_rest_look()
 	set_proxy_rendered(false)
 	# The paint of a hit must not outlive the plates it lies on.
 	_struck_cream.lift()
