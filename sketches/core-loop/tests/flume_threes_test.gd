@@ -7,6 +7,7 @@ extends SceneTree
 # PLANT --plant-beaten-slips -> [the line that bites holds what was beaten for good]
 # PLANT --plant-calls -> [the call lasts from the first mark to the last burst]
 # PLANT --plant-deaf -> [the shot ends the three, once]
+# PLANT --plant-died-on -> [the call of the flood ends with the player]
 # PLANT --plant-everywhere -> [no threes in this round]
 # PLANT --plant-hush-deaf -> [the whistle ends when he lies open]
 # PLANT --plant-hold -> [a ball that circles on the line is spared]
@@ -203,7 +204,7 @@ class BadPump extends Pump:
 	# Only these calls reach the ears: the rest of the game keeps its own sound.
 	func cue(event: String, driver: Variant) -> void:
 		var before: Variant = Sound.audio
-		if T.plant_active("--plant-hush-deaf") and event == "hush":
+		if T.plant_active("--plant-died-on") and event == "silence" or T.plant_active("--plant-hush-deaf") and event == "hush":
 			return
 		if event in ["warn", "hush", "silence"] or (event == "rise" and not T.plant_active("--plant-rise-mute")):
 			Sound.audio = ears
@@ -723,6 +724,16 @@ func _flood() -> void:
 	driver.pressure.change(sites.call("pump_loop", driver.pressure.origin))
 	await _frames(2)
 	var _a := t.eq("the pump: the flood's rise is called like a blow", pump.ears.lasts.slice(before), [Pressure.RISE])
+	var called := pump.ears.begun
+	var events: GameEvents = game.ctx.events
+	# Only the pump hears of it here: the whole game would end the fight.
+	for heard: Dictionary in events.player_died.get_connections():
+		var hears: Callable = heard["callable"]
+		if hears.get_object() == driver:
+			hears.call()
+	var _b := t.check("the pump: the call of the flood ends with the player", pump.ears.ended.has([called, true]))
+	driver.pressure.change(sites.call("pump_loop", driver.pressure.origin))
+	await _frames(2)
 
 
 func _ends() -> void:

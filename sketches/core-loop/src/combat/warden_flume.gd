@@ -99,7 +99,6 @@ var clock := 0.0
 var _view
 # How long the relief valve has turned.
 var _valve_s := 0.0
-var _silent := false
 var valve_shuts := 0
 const VALVE_SHUTS := "relief_valve_shut"
 var _released := false
@@ -363,16 +362,14 @@ func step(w, dt: float) -> void:
 		gate.step(dt, ctx.player.shown_position() - pressure.origin, ctx.player.state.velocity,
 				ctx.flow.engaged() and ctx.run.hp > 0.0 and w.hp > 0.0)
 	if not ctx.flow.engaged() or w.hp <= 0.0:
-		if not _silent:
-			_silent = true
-			_cue(w, "silence")
 		return
-	_silent = false
 	if clock == 0.0:
 		pressure.approach(ctx.player.shown_position(), ctx.player.planar_velocity())
 		ctx.events.line_state_changed.connect(_line_state.bind(w))
 		var events: GameEvents = ctx.events
 		var _heard := events.shot_fired.connect(_shot.bind(w))
+		# The fight stands still from here on, so what was called never comes.
+		var _ends := events.player_died.connect(_cue.bind(w, "silence"))
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
 		_log(w, "start")
@@ -728,6 +725,7 @@ func on_exit(w) -> void:
 		events.line_state_changed.disconnect(_line_state.bind(w))
 		var bus: GameEvents = events
 		bus.shot_fired.disconnect(_shot.bind(w))
+		bus.player_died.disconnect(_cue.bind(w, "silence"))
 		if _trace:
 			events.player_hit.disconnect(_record_hit.bind(w))
 
