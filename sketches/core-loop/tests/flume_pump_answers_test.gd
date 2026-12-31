@@ -553,7 +553,7 @@ func _glass() -> void:
 			rising = not rising
 		was = now
 		most = maxf(most, now)
-	t.check("the skirt thins as the ball goes in and out of sight", most > 0.5, "%.2f" % most)
+	var _thins := t.check("the skirt thins as the ball goes in and out of sight", most > 0.5, "%.2f" % most)
 	t.eq("glass does not flicker", turns, 0)
 
 
