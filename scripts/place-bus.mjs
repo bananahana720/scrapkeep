@@ -1,15 +1,15 @@
 import { stripGdLineComment } from "./sketch-lint-arch.mjs";
 
-// Who may sit on the plain "SFX" bus, by file and by what the line sets.
+// quirk: who may sit on the plain "SFX" bus, by file and by what the line sets.
 export const PLAIN_SFX = {
-  "src/presentation/audio.gd": ["p.bus"], // the pool's default: each play sets its lane
+  "src/presentation/audio.gd": ["p.bus"], // quirk: the pool's default: each play sets its lane
   "src/presentation/tube_sound.gd": ["one.bus"],
   "src/presentation/great_show.gd": ["_air.bus"],
-  "src/presentation/mix_rows.gd": ["lane_bus"], // the fallback before the lanes are made
+  "src/presentation/mix_rows.gd": ["lane_bus"], // quirk: the fallback before the lanes are made
 };
 
 const PLAIN = /&?"SFX"/;
-// "SFX" only as the fallback of another lane is no choice of "SFX".
+// quirk: "SFX" only as the fallback of another lane is no choice of "SFX".
 const OTHER_FIRST = /"(?:SfxWarn|Ambient)"/;
 const ALIAS = /^const\s+(\w+)\s*(?::\s*\w+\s*)?:?=\s*&?"SFX"/gm;
 
