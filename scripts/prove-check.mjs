@@ -358,8 +358,9 @@ async function proveCode(values, { root, base, files, commits }) {
   };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
-  const { runGodot } = tries.some(isGameTest) ? await import("./sketch-fast.mjs") : {};
-  const { testTimeoutMs } = tries.some(isGameTest) ? await import("./sketch-smoke.mjs") : {};
+  const { pullTimeoutMs, runGodot } = tries.some(isGameTest)
+    ? await import("./sketch-fast.mjs")
+    : {};
   const runOne = (name) => {
     if (name === "sketch:lint")
       return runNode(
@@ -369,11 +370,7 @@ async function proveCode(values, { root, base, files, commits }) {
       );
     if (!isGameTest(name)) return runNode(root, ["--test", "--test-reporter=tap", name], 60_000);
     const source = readFileSync(path.join(root, name), "utf8");
-    return runGodot(
-      path.join(root, SKETCH),
-      name.slice(SKETCH.length + 1),
-      testTimeoutMs(source, 1),
-    );
+    return runGodot(path.join(root, SKETCH), name.slice(SKETCH.length + 1), pullTimeoutMs(source));
   };
   const { isProven, isWeak, seen, spent } = await prove(tries, {
     runOne,

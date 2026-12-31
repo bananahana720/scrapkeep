@@ -22,6 +22,7 @@ const SPARK_REACH := 0.95
 const BEAM_WIDTH := 0.30
 const FLAIR_WIDTH := 0.20
 const BOLT_CORNERS := 7
+const HOOP_SEGMENTS := 28
 const BIT_LIFE := 0.16
 const PAYOFF_LIFE := 0.3
 const BIT_CAP := 12
@@ -197,6 +198,46 @@ func ribbon(points: PackedVector3Array, color: Color, width: float) -> void:
 	set_process(true)
 
 
+# A thick ring lying flat round a machine, which shows something growing: the next one takes its place, and between the
+# two it goes wherever its machine goes.
+func hoop(on: Node3D, up: float, radius: float, width: float, color: Color) -> void:
+	for old: Dictionary in hoops_of(on):
+		_bolts.erase(old)
+	var middle := _drawn_at(on)
+	var points := PackedVector3Array()
+	for i in HOOP_SEGMENTS + 1:
+		var _full := points.append(middle + Vector3.UP * up + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / HOOP_SEGMENTS) * radius)
+	ribbon(points, color, width)
+	var latest: Dictionary = _bolts.back()
+	latest["on"] = weakref(on)
+	latest["middle"] = middle
+
+
+func hoops_of(on: Node3D) -> Array:
+	return _bolts.filter(func(entry: Dictionary) -> bool: return _carried_by(entry) == on)
+
+
+static func _carried_by(entry: Dictionary) -> Node3D:
+	var whose: WeakRef = entry.get("on")
+	return whose.get_ref() if whose != null else null
+
+
+static func _drawn_at(on: Node3D) -> Vector3:
+	return on.get_global_transform_interpolated().origin
+
+
+func _carry_hoops() -> void:
+	for entry: Dictionary in _bolts:
+		var on := _carried_by(entry)
+		if on == null or not on.is_inside_tree():
+			continue
+		var middle := _drawn_at(on)
+		var was: Vector3 = entry["middle"]
+		var points: PackedVector3Array = entry["points"]
+		entry["points"] = Transform3D(Basis.IDENTITY, middle - was) * points
+		entry["middle"] = middle
+
+
 # A ram through a machine: a bow wave thrown to both sides and a crest over it.
 func bow_wave(at: Vector3, way: Vector3, reach: float, color: Color, crest: Color) -> void:
 	var side := Vector3(-way.z, 0.0, way.x)
@@ -298,6 +339,7 @@ func _process(delta: float) -> void:
 		_beams = _age(_beams, delta)
 	if not _bolts.is_empty():
 		_bolts = _age(_bolts, delta)
+		_carry_hoops()
 	if not _flair.is_empty():
 		_flair = _age(_flair, delta)
 	_draw_strokes()
