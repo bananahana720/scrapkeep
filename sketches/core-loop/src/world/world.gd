@@ -139,6 +139,8 @@ var pipe_works: Node3D
 var last_miniboss_at := Vector3.INF
 # The crew's mini-bosses that still stand where the park has them.
 var miniboss_stands: Array[Dictionary] = []
+# The one that has woken, while it fights.
+var _standing: Node3D
 var rogue_plan := {}
 # The plan the rogue that is out now came from.
 var _rogue_met := {}
@@ -1983,13 +1985,14 @@ func _watch_stands(ball: Vector3) -> void:
 			continue
 		miniboss_stands.erase(site)
 		var body: Node3D = _spawn_miniboss(at)
+		_standing = body
 		if body != null:
 			var _joined := body.connect(&"died", func(_at: Vector3, _scrap: int) -> void: ctx.given.take(_stand_key(site)), CONNECT_ONE_SHOT)
 		return
 
 
 func _watch_rogue(ball: Vector3) -> void:
-	if not RogueDirector.wakes(rogue_plan, ball) or _warden_is_next(rogue_plan.get("place", {}), ball):
+	if is_instance_valid(_standing) or not RogueDirector.wakes(rogue_plan, ball) or _warden_is_next(rogue_plan.get("place", {}), ball):
 		return
 	var plan: Dictionary = rogue_plan
 	rogue_plan = {}

@@ -121,7 +121,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 func _plan() -> void:
 	var gap := GAP_FAST if second else GAP
 	var late := (rounds * 2 + _unit_serial) % STAMPS
-	var hang := 2 if second else 1
+	var hanging := 2 if second else 1
 	order.clear()
 	falls_at.clear()
 	for k in STAMPS:
@@ -129,7 +129,7 @@ func _plan() -> void:
 	var at := warn_seconds
 	for k in STAMPS:
 		if k > 0:
-			at += (HANGS_FAST if second else HANGS) if k >= STAMPS - hang else gap
+			at += (HANGS_FAST if second else HANGS) if k >= STAMPS - hanging else gap
 		falls_at.append(at)
 	live_seconds = at - warn_seconds + 0.45
 
@@ -192,6 +192,9 @@ func _fill_lanes() -> void:
 
 func _blow(stamp: int) -> void:
 	blows += 1
+	# The picture is a step behind the blow: the stamp is down when it lands.
+	_heights[stamp] = 0.0
+	body.slide_part(NAMES[stamp], Vector3.ZERO)
 	var _nods := body.answer("strike")
 	if _all:
 		if _down < STAMPS:
@@ -247,7 +250,7 @@ func take_damage(amount: float) -> float:
 		second = true
 		body.burst("crack_debris", global_position + Vector3.UP * 4.0, 20)
 		if is_instance_valid(_reaction_bus) and _reaction_bus.has_signal("fight_phase_changed"):
-			_reaction_bus.emit_signal("fight_phase_changed", kind, 2, 2)
+			_reaction_bus.fight_phase_changed.emit(kind, 2, 2)
 	return removed
 
 
