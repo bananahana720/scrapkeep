@@ -6,6 +6,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Combat := preload("res://src/combat/combat.gd")
 const LoadSlot := preload("res://tools/load_slot.gd")
 const LightCrowdRows := preload("res://src/world/light_crowd_rows.gd")
 
@@ -26,6 +27,7 @@ var _counts: Array[String] = ["0", "24", "64", "128", "256"]
 var _light := 0
 var _seconds := 6.0
 var _fire := false
+var _music := true
 var _out := ""
 var _recording := false
 var _drawn := false
@@ -45,6 +47,9 @@ func _initialize() -> void:
 			"--stage": _stage = int(value)
 			"--seconds": _seconds = float(value)
 			"--fire": _fire = true
+			"--near": Combat.HORDE_NEAR_CAP = int(value)
+			"--hz": Engine.physics_ticks_per_second = int(value)
+			"--no-music": _music = false
 			"--out": _out = value
 			"--counts":
 				_counts.clear()
@@ -121,6 +126,9 @@ func _run() -> void:
 	if _stage > 1:
 		_game.flow.enter_stage(_stage, Vector3.ZERO, false)
 	_game.world.director.paused = true
+	if not _music:
+		# Without a sound card the music is mixed in script, which no player pays for.
+		_game.presentation.audio.set_process(false)
 	var built := Time.get_ticks_msec() + (int(BUILT_S * 1000.0) if _drawn else 0)
 	while Time.get_ticks_msec() < built:
 		await process_frame
