@@ -324,6 +324,9 @@ void fragment() {
 	EMISSION += col * (1.0 - metal * 0.6) * hall_firelight(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	EMISSION += hall_mirror(spot, (INV_VIEW_MATRIX * vec4(calm, 0.0)).xyz,
 		(INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz, max(ROUGHNESS, 0.16 * film)) * mix(1.0 + damp * 2.0, 0.35 + 1.1 * travel, film);
+	vec4 walls = vec4(hall_ambient, hall_dim(spot));
+	RADIANCE = walls;
+	IRRADIANCE = walls;
 	AO = open * (1.0 - grime * 0.3);
 	AO_LIGHT_AFFECT = mix(0.95, 0.25, smoothstep(0.35, 0.6, open));
 }
