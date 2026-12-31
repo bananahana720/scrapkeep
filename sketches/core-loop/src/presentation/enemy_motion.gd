@@ -1019,7 +1019,8 @@ func _physics_process(delta: float) -> void:
 	var world := global_transform
 	for piece in _pieces:
 		var mi: MeshInstance3D = piece.node
-		var sinks: bool = "sinks" in piece
+		# One that never came to lie has no ground to go into, so it goes like the others.
+		var sinks: bool = "sinks" in piece and piece.landed
 		var size := 1.0 if sinks else left
 		if piece.landed:
 			if sinks:
