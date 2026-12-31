@@ -39,7 +39,7 @@ static func path(id: String) -> String:
 
 # Where a sound of a place goes: the lane of small effects, so that it steps back in a fight and goes dull with a hurt.
 static func sfx_bus() -> String:
-	return PlaceBus.small()
+	return PlaceBus.LANE
 
 
 static func stream(id: String) -> AudioStreamWAV:

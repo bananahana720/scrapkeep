@@ -33,7 +33,7 @@ func setup() -> void:
 				effect.resource_name = MARK
 				AudioServer.add_bus_effect(bus, effect)
 			mine = _marked(bus)
-		_effects[place] = mine.map(func(i): return AudioServer.get_bus_effect(bus, i))
+		_effects[place] = mine.map(func(i: int) -> AudioEffect: return AudioServer.get_bus_effect(bus, i))
 	_on = true
 	stop()
 
@@ -85,13 +85,13 @@ func _apply() -> void:
 		low.cutoff_hz = OPEN_HZ * pow(float(MixRows.HURT_DULL["hz"]) / OPEN_HZ, dull)
 		level.volume_db = float(MixRows.HURT_DULL["db"]) * dull + (float(MixRows.HURT_DULL["bad_db"]) * bad if place == MixRows.OTHERS_BUS else 0.0)
 		var bus := AudioServer.get_bus_index(place)
-		for i in _marked(bus):
+		for i: int in _marked(bus):
 			AudioServer.set_bus_effect_enabled(bus, i, on)
 
 
 # By the mark, not the place: a recorder puts its tap in front.
 static func _marked(bus: int) -> Array:
-	return range(AudioServer.get_bus_effect_count(bus)).filter(func(i): return AudioServer.get_bus_effect(bus, i).resource_name == MARK)
+	return range(AudioServer.get_bus_effect_count(bus)).filter(func(i: int) -> bool: return AudioServer.get_bus_effect(bus, i).resource_name == MARK)
 
 
 ## Bus name to {hz, db, on}, as the buses have it.
@@ -100,5 +100,5 @@ func snapshot() -> Dictionary:
 	for place: String in _effects:
 		var bus := AudioServer.get_bus_index(place)
 		out[place] = {"hz": _effects[place][0].cutoff_hz, "db": _effects[place][1].volume_db,
-			"on": _marked(bus).any(func(i): return AudioServer.is_bus_effect_enabled(bus, i))}
+			"on": _marked(bus).any(func(i: int) -> bool: return AudioServer.is_bus_effect_enabled(bus, i))}
 	return out

@@ -647,7 +647,7 @@ static func break_open(
 			var p := AudioStreamPlayer3D.new()
 			p.name = "FrontBreakSfx"
 			p.stream = stream
-			p.bus = PlaceBus.small()
+			p.bus = PlaceBus.LANE
 			p.volume_db = -4.0
 			p.unit_size = 18.0
 			p.max_distance = 80.0

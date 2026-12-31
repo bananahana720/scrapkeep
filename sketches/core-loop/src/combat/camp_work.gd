@@ -310,7 +310,7 @@ func _add_sound(trade: String) -> void:
 	_sound = AudioStreamPlayer3D.new()
 	_sound.name = "WorkSound"
 	_sound.stream = _streams.get(trade)
-	_sound.bus = PlaceBus.small()
+	_sound.bus = PlaceBus.LANE
 	_sound.volume_db = -12.0
 	_sound.unit_size = 30.0
 	_sound.max_distance = DRAWN_M

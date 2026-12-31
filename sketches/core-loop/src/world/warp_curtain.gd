@@ -448,7 +448,7 @@ func _build() -> void:
 	_brush.stream = BRUSH_SFX
 	_brush.unit_size = 10.0
 	_brush.max_distance = 45.0
-	_brush.bus = PlaceBus.small()
+	_brush.bus = PlaceBus.LANE
 	add_child(_brush)
 
 

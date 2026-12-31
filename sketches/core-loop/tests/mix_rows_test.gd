@@ -89,9 +89,10 @@ func _buses() -> void:
 	_check("master ends on its ceiling", last is AudioEffectHardLimiter and is_equal_approx(last.ceiling_db, MixRows.MASTER_CEILING_DB), "effects %d" % count)
 	_check("master compresses first", count >= 2 and AudioServer.get_bus_effect(master, 0) is AudioEffectCompressor)
 	var sfx := AudioServer.get_bus_index("SFX")
-	for lane in MixRows.LANES:
-		var bus := AudioServer.get_bus_index(MixRows.LANES[lane]["bus"])
-		_check("lane %s passes on untouched outside a fight" % lane, bus > sfx and AudioServer.get_bus_send(bus) == StringName(MixRows.LANES[lane].get("send", "SFX"))
+	for lane: String in MixRows.LANES:
+		var row: Dictionary = MixRows.LANES[lane]
+		var bus := AudioServer.get_bus_index(row["bus"])
+		_check("lane %s passes on untouched outside a fight" % lane, bus > sfx and AudioServer.get_bus_send(bus) == StringName(row.get("send", "SFX"))
 			and AudioServer.get_bus_volume_db(bus) == 0.0 and range(AudioServer.get_bus_effect_count(bus)).all(func(i):
 				var shelf := AudioServer.get_bus_effect(bus, i) as AudioEffectLowShelfFilter
 				return shelf != null and shelf.gain == 1.0))

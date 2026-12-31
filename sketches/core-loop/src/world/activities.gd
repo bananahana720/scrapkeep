@@ -1949,7 +1949,7 @@ func _find_sound(id: String, reach: float) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.name = "FindTell"
 	p.stream = SfxBank.loop_stream(id)
-	p.bus = PlaceBus.small()
+	p.bus = PlaceBus.LANE
 	p.volume_db = SfxBank.trim_db(id)
 	p.unit_size = reach * 0.25
 	p.max_distance = reach

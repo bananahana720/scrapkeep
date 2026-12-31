@@ -49,7 +49,7 @@ export function lintPlaceBus(rels, read) {
           rule: "L75",
           rel,
           line,
-          message: `${what} puts a sound on plain "SFX", so it stays loud in a fight and clear through a hurt. Use PlaceBus.small(), or MixRows.lane_bus("warn") for a warning`,
+          message: `${what} puts a sound on plain "SFX", so it stays loud in a fight and clear through a hurt. Use PlaceBus.LANE, or MixRows.lane_bus("warn") for a warning`,
         })),
     );
 }

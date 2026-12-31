@@ -163,6 +163,7 @@ func _hurt() -> void:
 	_is_hurt(0.1)
 	_t.eq("a hurt that begins after a hard blow leaves it whole", _turned_down(own), {})
 	for sound: String in own:
+		@warning_ignore("unsafe_method_access")
 		var bus := AudioServer.get_bus_index(MixRows.lane_bus(_audio.cue_lane("enemy_struck", sound)))
 		_t.eq("%s passes beside the filter of a hurt" % sound, AudioServer.get_bus_send(bus), &"SFX")
 	_audio.reset_room_for_tests()

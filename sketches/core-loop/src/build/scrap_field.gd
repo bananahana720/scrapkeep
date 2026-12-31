@@ -1200,7 +1200,7 @@ func drop_panel(at: Vector3, panel_id: String, jackpot := false, cache := false)
 		var chime := AudioStreamPlayer3D.new()
 		chime.name = "CacheChime"
 		chime.stream = SfxBank.loop_stream("panel_cache")
-		chime.bus = PlaceBus.small()
+		chime.bus = PlaceBus.LANE
 		chime.volume_db = SfxBank.trim_db("panel_cache")
 		chime.unit_size = 10.0
 		chime.max_distance = CACHE_HEAR
