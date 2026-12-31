@@ -126,7 +126,7 @@ const ROWS := {
 		"at_least": {"pieces": 3}, "count": 1, "reward": {"cosmetic": "paint_any_overflow"}},
 	# --- pylon_engineer (Sable): P-C Sable adds its grant rows here ---
 	"ach_sable_cable_runs": {"name": "Cable Runner", "text": "Land three Cable Runs in one run.", "on": "synergy_discovered", "where": {"synergy_id": "sable_cable_runs"}, "count": 1, "reward": {"cosmetic": "trail_sable_cable"}},
-	"ach_sable_parting_shot": {"name": "Parting Shot", "text": "Shoot down a machine within a second of slinging.", "on": "synergy_discovered", "where": {"synergy_id": "parting_shot"}, "count": 1, "reward": {"cosmetic": "decal_sable_spool"}},
+	"ach_sable_parting_shot": {"name": "Parting Shot", "text": "Slingshot, then shoot down a machine within a second.", "on": "synergy_discovered", "where": {"synergy_id": "parting_shot"}, "count": 1, "reward": {"cosmetic": "decal_sable_spool"}},
 	"ach_sable_switchback": {"name": "Switchback", "text": "Bank Shot off a stake your Cable Run left.", "on": "synergy_discovered", "where": {"synergy_id": "switchback"}, "count": 1, "hidden": true, "reward": {"cosmetic": "shell_sable_felt"}},
 	# --- end pylon_engineer ---
 	# --- runner_gunner (Rivet): P-C Rivet adds its grant rows here ---
