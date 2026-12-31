@@ -21,6 +21,9 @@ const Ore := preload("res://src/combat/pit_ore_fall.gd")
 const Fight := preload("res://src/combat/pit_fight.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
+const BallBody := preload("res://src/movement/player_ball.gd")
+const FlowRun := preload("res://src/core/flow.gd")
+const Ground := preload("res://src/world/terrain.gd")
 
 # Which file plays which parts when none is named. A named part runs from any of them. Every file wakes the Warden
 # first: he wakes at the first ball that comes near, and that roll would not compare with the later ones.
@@ -397,15 +400,19 @@ func _wakes() -> void:
 	await physics_frame
 	var asleep: bool = not game.flow.engaged() and pit.job(warden) == ""
 	# Within the reach of his ore, outside his own. The first load would hang after 4 s.
+	var ball: BallBody = player
+	var flow: FlowRun = game.flow
+	var terrain: Ground = game.ctx.terrain
 	var beside: Vector3 = rig.global_position + out * (Fight.CALL_REACH + 12.0)
-	beside.y = game.ctx.terrain.height(beside.x, beside.z) + 1.05
+	beside.y = terrain.height(beside.x, beside.z) + 1.05
+	var ore: Ore = pit.ore
 	var fell := 0
 	for i in 5 * Engine.physics_ticks_per_second:
-		player.reset_to(beside)
+		ball.reset_to(beside)
 		await physics_frame
-		fell = maxi(fell, pit.ore.falls.size())
-	t.check("while he sleeps no ore falls", fell == 0 and not game.flow.engaged(), "%d loads" % fell)
-	player.reset_to(far)
+		fell = maxi(fell, ore.falls.size())
+	var _held := t.check("while he sleeps no ore falls", fell == 0 and not flow.engaged(), "%d loads" % fell)
+	ball.reset_to(far)
 	await physics_frame
 	game.ctx.calm = false
 	locks.row = LockRows.row("park_pit")
