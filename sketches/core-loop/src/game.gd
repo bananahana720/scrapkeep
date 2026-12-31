@@ -635,7 +635,8 @@ func choose_save_folder() -> void:
 		_save_beside(SANDBOX_DIR)
 	elif tuning != null and tuning.sitting_earned():
 		_save_beside("user://sitting-earned")
-	else:
+	elif storage_dir == "user://":
+		# Whoever starts the game may have set a folder already: that one stays.
 		var odd := SaveFolder.odd_flag(AppShell.cli_args())
 		if odd != "":
 			print("SCRAPKEEP_SAVE %s because of %s. %s plays on the real save." % [SaveFolder.DIR, odd, SaveFolder.REAL])
