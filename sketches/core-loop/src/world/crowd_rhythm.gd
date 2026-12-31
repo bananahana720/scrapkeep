@@ -8,8 +8,10 @@ enum Phase { BUILD, SIGN, HORDE, FADE, REST }
 const BUILD_S := Vector2(16.0, 28.0)
 # The first horde of a park comes sooner, or a ball that rolls straight for the Warden would never meet one.
 const FIRST_S := Vector2(9.0, 13.0)
-# In a park whose shots call the horde the clock waits this many times as long, so that the call is the player's.
-const SHOTS_WAIT := 2.5
+# In a park whose shots call the horde the clock waits this many times as long, so that the call is the player's: longer
+# before the first one, whose wait is short.
+const SHOTS_FIRST := 2.5
+const SHOTS_WAIT := 1.5
 const SIGN_S := 3.0
 const HORDE_MOST_S := 14.0
 # A ball that has left the horde behind for this long gets its rest at once, not after an empty fight.
@@ -59,8 +61,12 @@ func is_open() -> bool:
 ## The park plays as a table: told once, as its shots stand.
 func shots_call() -> void:
 	if not _shots_call and phase == Phase.BUILD:
-		_left *= SHOTS_WAIT
+		_left *= _shots_wait()
 	_shots_call = true
+
+
+func _shots_wait() -> float:
+	return SHOTS_WAIT if hordes > 0 else SHOTS_FIRST
 
 
 ## Brings the next horde forward: its sign goes up with the next step. False while it can not come.
@@ -160,7 +166,7 @@ func _enter(next: Phase) -> void:
 	match next:
 		Phase.BUILD:
 			var wait := BUILD_S if hordes > 0 else FIRST_S
-			_left = _rng.randf_range(wait.x, wait.y)
+			_left = _rng.randf_range(wait.x, wait.y) * (_shots_wait() if _shots_call else 1.0)
 			_rest_s = 0.0
 			asked = false
 		Phase.SIGN:

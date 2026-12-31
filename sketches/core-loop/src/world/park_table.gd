@@ -35,6 +35,9 @@ const RAIL_M := 0.4
 const DROP_S := 0.18
 const FLASH_S := 0.35
 const BEAT_S := 0.5
+# A called horde comes from where the ball rolls to, so that it is met and not left behind.
+const AHEAD_M := 400.0
+const ROLLS_MPS := 3.0
 
 # One place and what is drawn there. Without a picture the lights are missing.
 class Shot:
@@ -46,6 +49,9 @@ class Shot:
 	var lit: MeshInstance3D
 	var dark: MeshInstance3D
 	var targets: Array[Node3D] = []
+	# How wide it was drawn last, and whether as a lit one.
+	var wide := 0.0
+	var drawn_lit := false
 
 
 var rules: TableRules
@@ -53,6 +59,8 @@ var _ctx: Context
 var _shots: Array[Shot] = []
 var _last_ball := Vector3.INF
 var _clock := 0.0
+# The mode that runs has not had its horde yet.
+var _owes_horde := false
 var _iron := _paint(Color(0.2, 0.2, 0.22))
 var _lamp_lit := _paint(Palette.LEDGER_CREAM)
 var _lamp_made := _paint(Palette.ARC)
@@ -121,14 +129,22 @@ func _physics_process(delta: float) -> void:
 			_shoot(shot)
 		# A slow ball that speeds up inside has still not made the shot: it has to come in fast.
 		shot.inside = inside
+	var combat := _ctx.spawner
+	if combat != null and combat.has_method(&"thrown_flown"):
+		var flown: Array[PackedVector3Array] = combat.call(&"thrown_flown", delta)
+		for way in flown:
+			thrown(way[0], way[1])
 	var phase := rules.phase
 	var reached := rules.mult
-	var pay := rules.tick(delta)
+	var leaves: String = _ctx.flow.call(&"state_name")
+	# The ride out ends the chain with its pay: nothing earned stays behind in a park.
+	var pay := rules.end() if leaves == "launch" else rules.tick(delta)
 	if reached > 0 and rules.mult == 0:
 		if pay > 0.0:
 			var _cogs: int = _ctx.build.call(&"give_cogs", ball, pay)
 		_ctx.events.table_chain_ended.emit(reached, pay)
 	_tell_phase(phase)
+	_call_owed(ball)
 	_show(delta)
 
 
@@ -174,13 +190,32 @@ func _world() -> Node:
 func _tell_phase(before: String) -> void:
 	if rules.phase != before:
 		_ctx.events.table_phase.emit(rules.phase)
-		# The horde keeps its own siren, rest and limits. While it rests the mode runs with the machines that are there.
 		if rules.phase == TableRules.MODE:
-			var horde: Horde = _world().get(&"horde")
-			var _comes := horde.call_horde(_ctx.player.shown_position())
-		if rules.phase == TableRules.PEAK and not _ctx.given.taken(PIECE % rules.peaks) and rules.peaks <= TableRules.PIECES:
-			_ctx.given.take(PIECE % rules.peaks)
+			_owes_horde = true
+		if rules.phase == TableRules.PEAK:
+			_pay_piece()
+
+
+# The next piece the park still owes: a run that was continued counts its peaks from nothing.
+func _pay_piece() -> void:
+	for i in TableRules.PIECES:
+		if not _ctx.given.taken(PIECE % (i + 1)):
+			_ctx.given.take(PIECE % (i + 1))
 			var _paid: Variant = _ctx.build.call(&"job_paid", _ctx.player.shown_position())
+			return
+
+
+# The horde keeps its own siren, rest and limits. One that can not come yet comes as soon as it can while the mode runs.
+func _call_owed(ball: Vector3) -> void:
+	if not _owes_horde:
+		return
+	if rules.phase != TableRules.MODE:
+		_owes_horde = false
+		return
+	var rolls := _ctx.player.state.velocity.slide(Vector3.UP)
+	var way: Vector3 = rolls if rolls.length() > ROLLS_MPS else _ctx.heading()
+	var horde: Horde = _world().get(&"horde")
+	_owes_horde = not horde.call_horde(ball + way.normalized() * AHEAD_M)
 
 
 func _show(delta: float) -> void:
@@ -196,8 +231,13 @@ func _show(delta: float) -> void:
 		var view: MeshInstance3D = shot.lit if lit else shot.dark
 		# The band closes from outside as the ball goes through.
 		var wide: float = 1.0 + 0.2 * shot.flash + beat
+		var stands := 1.0 if lit else 0.0
+		if shot.wide == wide and shot.drawn_lit == lit and shot.up == stands:
+			continue
+		shot.wide = wide
+		shot.drawn_lit = lit
 		view.scale = Vector3(wide, 1.0, wide)
-		shot.up = move_toward(shot.up, 1.0 if lit else 0.0, delta / DROP_S)
+		shot.up = move_toward(shot.up, stands, delta / DROP_S)
 		for target: Node3D in shot.targets:
 			target.position.y = lerpf(-DROP_M, 0.0, shot.up)
 			for part: int in [1, 3]:

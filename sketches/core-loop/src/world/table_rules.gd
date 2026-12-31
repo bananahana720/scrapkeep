@@ -78,13 +78,12 @@ func tick(delta: float) -> float:
 	if phase != NONE:
 		phase_left_s -= delta
 		if phase_left_s <= 0.0:
-			phase = NONE
-			return _end_chain()
+			return end()
 	# While the mode or its peak runs the chain holds: the player may fight.
 	if mult == 0 or phase != NONE:
 		return 0.0
 	left_s -= delta
-	return _end_chain() if left_s <= 0.0 else 0.0
+	return end() if left_s <= 0.0 else 0.0
 
 
 func lit(id: String) -> bool:
@@ -95,8 +94,10 @@ func all_made() -> bool:
 	return not ids.is_empty() and made.size() == ids.size()
 
 
-func _end_chain() -> float:
+# Ends chain, mode and peak now, and gives what the chain pays.
+func end() -> float:
 	var pay := pot
+	phase = NONE
 	pot = 0.0
 	mult = 0
 	left_s = 0.0

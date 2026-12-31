@@ -151,6 +151,17 @@ func _in_park() -> void:
 	table.thrown(high + Vector3.LEFT * 20.0, high + Vector3.LEFT * 10.0)
 	table.thrown(high + Vector3.LEFT * 10.0, high + Vector3.RIGHT * 10.0)
 	_ok = t.eq("a thrown machine that flies through makes the next one", told, [[shot.id, 1], [other.id, 2]])
+	_paid = table.rules.end()
+	var fifth := table.shots()[5]
+	var mid: Vector3 = fifth.at + Vector3.UP * 3.0
+	var combat: Node = g.ctx.spawner
+	var hulks: Array = combat.get(&"_hulks")
+	hulks.append({"at": mid + Vector3.LEFT * 12.0, "vel": Vector3.RIGHT * 40.0, "radius": 1.0, "left": 1.1, "hit": {}, "mult": 1.0, "thrown": true})
+	for _i in 30:
+		await physics_frame
+	_ok = t.eq("the table sees a thrown wreck fly", told.size(), 3)
+	_paid = table.rules.end()
+	_ok = table.rules.shoot(shot.id) and table.rules.shoot(other.id)
 	g.ctx.calm = false
 	for _i in 3:
 		await physics_frame
