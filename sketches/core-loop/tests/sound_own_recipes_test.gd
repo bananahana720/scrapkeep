@@ -36,7 +36,7 @@ const PLANT_ID := "plant_recipe_removed"
 # the Mind's hand, guard and cabinet,
 # the rope of a hook that hangs loose (hook_slack), the part that saves a run (spare_frame),
 # six warnings of special machines (warn_disc, warn_hammer, warn_hook, warn_slab, warn_tube, warn_vent), and the gate of the world (foley_w1_gate).
-const CUES_PINNED := 269
+const CUES_PINNED := 270
 const CLASS_SYMBOLS := ["class_motif", "class_break", "motif_release", "mind_quote", "motif_accumulate", "motif_line", "motif_stinger"]
 # Real recipes the plant checks bake something longer than the fallback blip.
 const REAL_IDS := ["slam_boom", "found_chime", "threat_whistle", "sling_kick", "lap_start_tick"]

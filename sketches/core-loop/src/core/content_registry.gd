@@ -86,7 +86,7 @@ const TABLES := {
 const GOLDEN_HASHES := {
 	"achievements.ROWS": "c2a08a89b9d3a90f11f08aa49c9f351f92255c1633946ebeb4bfc85b8093bafe",
 	"cosmetics.ROWS": "c9891d6c630fa0127927ee3d725b9864e825d4d446d529f23663ae8a4f920390",
-	"event_kinds.ROWS": "c11646a5cd3e54bf23de9c4fae5632bb874e6e2da35e18c77a363d89c2360ff0",
+	"event_kinds.ROWS": "67ae4f1e5fff2120c87635c2aa361497b2172b4e94c35e1b60676db2ca66cf65",
 	"event_kinds.LINE_ROWS": "e12a4f23c3424e0652113f27beea0fbb9b1cc6e18729c1d8a7983dd9f94eeee6",
 	"event_kinds.STATE_ROWS": "3593d9d4f1a83b2869b23f84f4075ebb33a27a4e57cce85846153c1ef54acb85",
 	"event_kinds.CAUSE_ROWS": "0fe73f39536de2cfd33f1abd6ba55e3bd83f164e690d782e03623ff347b280cf",
