@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60
 extends SceneTree
+# guards: src/ui/screen_busy.gd _name_fight _enemy_fighting _end_named_fights
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

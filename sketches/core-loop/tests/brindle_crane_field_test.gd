@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/boss/boss.gd _marked_hit
+# guards: src/presentation/arena_bowl_lighting.gd mount step
 
 # PLANT --plant-short-sweep -> [60 Hz live arcs join the moving mast to the committed floor endpoints]
 # PLANT --plant-parking-snap -> [60 Hz arm 0 follows through before parking]

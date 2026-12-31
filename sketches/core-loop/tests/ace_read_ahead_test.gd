@@ -1,5 +1,6 @@
 # smoke: solo timeout=180s
 extends SceneTree
+# guards: src/presentation/audio.gd _process
 
 const Game := preload("res://src/game.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")

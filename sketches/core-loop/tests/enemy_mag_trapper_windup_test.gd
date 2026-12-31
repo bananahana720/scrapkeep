@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/mag_trapper.gd _go_live
 
 # PLANT --plant-deployed -> [W1-126 one disc seats at the committed centre]
 # PLANT --plant-floating -> [W1-126 one disc seats at the committed centre]

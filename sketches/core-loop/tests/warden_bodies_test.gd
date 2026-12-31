@@ -1,5 +1,7 @@
 # smoke: timeout=360s
 extends SceneTree
+# guards: src/combat/enemy.gd dies_in_crowd _die
+# guards: src/combat/warden.gd dies_in_crowd
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

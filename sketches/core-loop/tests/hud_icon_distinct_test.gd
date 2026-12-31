@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/dev/dev_fight.gd _cmd_hull register_extra
+# guards: src/ui/instruments/cog_counter.gd _init
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

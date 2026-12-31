@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/grapple_sockets.gd _step_signals
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")

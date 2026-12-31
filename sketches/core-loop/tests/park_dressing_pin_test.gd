@@ -1,5 +1,6 @@
 # smoke: timeout=300s (builds every park stage synchronously)
 extends SceneTree
+# guards: src/presentation/set_dressing.gd map_rows _place_world_piece plan
 
 # SWAP-HITCH-2 moved the set dressing's placement draw into a static plan() a worker can run. The
 # draw must stay the one the old builder made, draw for draw, or every park stage's clutter moves.

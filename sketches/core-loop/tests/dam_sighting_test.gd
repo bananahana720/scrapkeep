@@ -1,5 +1,6 @@
 # smoke: solo timeout=300s
 extends SceneTree
+# guards: src/core/flow.gd _warden_before_the_eyes _warden_in_view
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

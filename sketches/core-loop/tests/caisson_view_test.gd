@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/caisson_rig.gd clear_view leave_view _process
 # smoke: solo timeout=180s fixed-fps=60
 # The Sinkhole's fight takes the Warden's parts off their layers while they stand in the view of the ball. However the fight
 # ends, they get them back: when he is set aside, when his place is left and at the last blow. What somebody else has

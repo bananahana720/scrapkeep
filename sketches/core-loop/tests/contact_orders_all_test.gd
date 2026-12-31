@@ -57,9 +57,9 @@ const SETS := [
 const CONTROL_SETS := [["heavy", "heavy"], ["heavy", "heavy", "stomp"]]
 # Fields left out of the comparison, pinned by name: they differ between two fresh games run
 # through the SAME order (17 Nov). A field that differs there and is not listed fails the test.
-# player._roll and kit.shown_tick are written by _process and kit.look_from is the camera's place (render
+# player._roll, kit.shown_tick and kit.seen_tick are written by _process and kit.look_from is the camera's place (render
 # frames, so their timing is not the game's state); the rest are the run's clocks and start pick, drawn fresh per game.
-const NOISE := ["kit.look_from", "kit.shown_tick", "player._roll", "run._snapshot", "run._stage_starts", "run.start_pick"]
+const NOISE := ["kit.look_from", "kit.shown_tick", "kit.seen_tick", "player._roll", "run._snapshot", "run._stage_starts", "run.start_pick"]
 # A pickup before any damage (a hazard here) lets the scrap absorb part of it (run_state.gd _damage_armored); the
 # game orders them by process order, not by a physics server list, so this pair is not part of
 # the "same state" claim. The test pins that the comparison can see it.

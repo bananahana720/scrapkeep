@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/moss_bubble.gd _process
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

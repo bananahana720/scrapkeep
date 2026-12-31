@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/destructibles.gd hit_piece
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

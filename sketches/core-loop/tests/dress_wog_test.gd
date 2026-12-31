@@ -1,4 +1,6 @@
 extends "res://tests/dress_material_test.gd"
+# guards: src/world/contraptions.gd step_sightline_motion begin
+# guards: src/world/hoop_fade.gd _compute_alpha
 
 const Scenery := preload("res://src/presentation/spillway_scenery.gd")
 const Reach := preload("res://src/world/map_reach.gd")
