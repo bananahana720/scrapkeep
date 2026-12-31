@@ -1459,7 +1459,7 @@
     "sketches/core-loop/src/experimental/live_world_actors.gd": 16,
     "sketches/core-loop/src/game.gd": 66,
     "sketches/core-loop/src/movement/augment_kit.gd": 3,
-    "sketches/core-loop/src/movement/augments.gd": 148,
+    "sketches/core-loop/src/movement/augments.gd": 147,
     "sketches/core-loop/src/movement/ball_rules.gd": 56,
     "sketches/core-loop/src/movement/chase_camera.gd": 7,
     "sketches/core-loop/src/movement/contact.gd": 1,
