@@ -12,6 +12,7 @@ const Pump := preload("res://src/combat/warden_flume.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
+const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const MOST_CORNERS := 150
 const ARENA_STAGES := [2, 4, 6]
 
@@ -97,9 +98,10 @@ func _scan(top: Node, place: String) -> void:
 			continue
 		for id in body.get_shape_owners():
 			for i in body.shape_owner_get_shape_count(id):
-				var shape := body.shape_owner_get_shape(id, i) as ConvexPolygonShape3D
-				if shape != null:
-					_note(shape.points, "%s %s" % [place, body.name])
+				# A closed mesh brings its faces along, and no cut searches them.
+				var corners := ShapeBounds.corners_to_search(body.shape_owner_get_shape(id, i))
+				if not corners.is_empty():
+					_note(corners, "%s %s" % [place, body.name])
 
 
 func _note(points: PackedVector3Array, place: String) -> void:

@@ -1566,9 +1566,9 @@ func _search_new_bodies() -> void:
 		for owner in body.get_shape_owners():
 			var at: Vector3 = (body.global_transform * body.shape_owner_get_transform(owner)).origin
 			for i in body.shape_owner_get_shape_count(owner):
-				var shape := body.shape_owner_get_shape(owner, i) as ConvexPolygonShape3D
-				if shape != null:
-					found.append([from.distance_squared_to(at), shape.points])
+				var corners := ShapeBounds.corners_to_search(body.shape_owner_get_shape(owner, i))
+				if not corners.is_empty():
+					found.append([from.distance_squared_to(at), corners])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	var lists: Array[PackedVector3Array] = []
 	for row: Array in found:
@@ -1607,9 +1607,9 @@ func warm_cycle() -> void:
 		var shape := item[0] as Shape3D
 		if shape is HeightMapShape3D:
 			continue
-		var convex := shape as ConvexPolygonShape3D
-		if convex != null and not SectorCarver.convex_kept(convex.points):
-			near.append(convex.points)
+		var corners := ShapeBounds.corners_to_search(shape)
+		if not corners.is_empty() and not SectorCarver.convex_kept(corners):
+			near.append(corners)
 			continue
 		_terrain_entry(shape, item[1] as Transform3D)
 	ahead.search(near)
