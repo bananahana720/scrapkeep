@@ -446,10 +446,11 @@ func _wakes() -> void:
 			member.queue_free()
 	game.ctx.calm = true
 	# A hit from outside CALL_REACH opens the fight without a call. His ore must not stay up for it.
-	pit._called = false
+	var fight: Fight = pit
+	fight._called = false
 	ball.reset_to(beside)
 	await physics_frame
-	var job_at_72: String = pit.job(warden)
+	var job_at_72 := fight.job(warden)
 	var loads := 0
 	for i in 8 * Engine.physics_ticks_per_second:
 		ball.reset_to(beside)
