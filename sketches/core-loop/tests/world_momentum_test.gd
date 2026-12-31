@@ -94,6 +94,7 @@ const HELD_ELSEWHERE := {
 	"world/pinball/kickout_saucer_toy.gd:_kick_ball": "pinball_toybox_test",
 	"world/pinball/pop_bumper_toy.gd:_step_player": "pinball_toybox_test",
 	"world/pinball/slingshot_toy.gd:_step_player": "pinball_toybox_test",
+	"experimental/dynamic_setpieces.gd:_launch_from_pad": "experimental_live_game_test",
 }
 
 # A throwing machine is a wall that gives speed: it turns the ball off its face, so it has rules of its own (`_machine_throws`).
@@ -430,10 +431,10 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# `file:function` of every call that pushes the ball, the player's own moves aside.
+# `file:function` of every call that pushes the ball, the player's own moves aside. A push written as call("add_velocity") counts too.
 func _find_places() -> Dictionary:
 	var found := {}
-	var pushes := RegEx.create_from_string("\\.(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\\(")
+	var pushes := RegEx.create_from_string("\\.(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\\(|\\bcall(_deferred)?\\(\"(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\"")
 	var declares := RegEx.create_from_string("^(static )?func (\\w+)")
 	for path: String in _scripts("res://src"):
 		var rel: String = path.trim_prefix("res://src/")
