@@ -2686,7 +2686,8 @@ func _process(delta: float) -> void:
 		_passed_rogue = null
 		_seat_boss_plate()
 	_hud_last_pframe = pf
-	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > CrowdPace.FROM
+	var about: int = game.combat.spatial_hash.size() if game.combat != null else 0
+	var horde_on := about > CrowdPace.FROM
 	var flow = game.flow
 	var playing: bool = flow != null and flow.in_play()
 	var field = game.world.strike_field() if playing else null
@@ -2698,11 +2699,10 @@ func _process(delta: float) -> void:
 	_hud_mid_accum += delta
 	_hud_slow_accum += delta
 	var step_dt := delta
-	var dense: bool = horde_on and game.combat.horde_active()
 	if horde_on and playing and _hud_poll_tick > 0 and delta > 0.0:
 		_hud_fast_accum += delta
 		# Short of a horde every other picture or third still brings them along.
-		var max_wait := HUD_FAST_WAIT_S if not dense else 0.095 if (phys_ticks >= 2 and AudioServer.get_driver_name() != "Dummy") else HUD_MAX_WAIT_S
+		var max_wait := HUD_FAST_WAIT_S if about <= CrowdPace.HORDE_FROM else 0.095 if (phys_ticks >= 2 and AudioServer.get_driver_name() != "Dummy") else HUD_MAX_WAIT_S
 		if _hud_fast_accum < max_wait and (ran_phys or _hud_fast_accum < HUD_FAST_WAIT_S):
 			return
 		step_dt = _hud_fast_accum
@@ -3026,7 +3026,8 @@ func _physics_process(delta: float) -> void:
 		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or _fight_lost()),
 			marked, _asked_words() if _guard_waits else str(read.get("phase", "")), GUARD_LINES if _guard_waits else row.get("help_lines", 1))
 	_hud_phys_tick += 1
-	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > CrowdPace.FROM
+	var about: int = game.combat.spatial_hash.size() if game.combat != null else 0
+	var horde_on := about > CrowdPace.FROM
 	var slow_phys: bool = not horde_on or (_hud_phys_tick % 6) == 0
 	if slow_phys:
 		var activities = game.world.activities if game.world != null else null

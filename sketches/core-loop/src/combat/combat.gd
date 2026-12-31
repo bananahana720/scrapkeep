@@ -535,10 +535,10 @@ func setup(ctx_ref) -> void:
 	ctx.spawner = self
 	ctx.root.set_meta("combat_reaction_dispatch", true)
 	ctx.root.set_meta("horde_active", false)
-	ctx.root.set_meta("crowd_paced", false)
+	CrowdPace.tell(ctx.root, 0)
 	if is_inside_tree() and get_tree() != null and get_tree().root != null:
 		get_tree().root.set_meta("horde_active", false)
-		get_tree().root.set_meta("crowd_paced", false)
+		CrowdPace.tell(get_tree().root, 0)
 	horde_pool.setup(ctx.root)
 	_arc_ring()
 	AttackBudget.set_spatial_query(_query_spatial_units)
@@ -882,10 +882,10 @@ func _exit_tree() -> void:
 	if ctx != null and is_instance_valid(ctx.root):
 		ctx.root.remove_meta("combat_reaction_dispatch")
 		ctx.root.remove_meta("horde_active")
-		ctx.root.remove_meta("crowd_paced")
+		CrowdPace.forget(ctx.root)
 	if is_inside_tree() and get_tree() != null and get_tree().root != null and get_tree().root.has_meta("horde_active"):
 		get_tree().root.remove_meta("horde_active")
-		get_tree().root.remove_meta("crowd_paced")
+		CrowdPace.forget(get_tree().root)
 	spatial_hash.clear()
 	_enemy_group_dirty = true
 	_enemy_group_count = -1
@@ -2229,14 +2229,13 @@ func _physics_process(delta: float) -> void:
 		_sync_enemy_hash()
 	var enemies_pre := spatial_hash.all()
 	var horde_active := enemies_pre.size() > HORDE_NEAR_CAP
-	var paced := enemies_pre.size() > CrowdPace.FROM
 	if ctx != null and is_instance_valid(ctx.root):
 		ctx.root.set_meta("horde_active", horde_active)
-		ctx.root.set_meta("crowd_paced", paced)
+		CrowdPace.tell(ctx.root, enemies_pre.size())
 	if is_inside_tree() and get_tree() != null and get_tree().root != null:
 		if bool(get_tree().root.get_meta("horde_active", false)) != horde_active or not get_tree().root.has_meta("horde_active"):
 			get_tree().root.set_meta("horde_active", horde_active)
-		get_tree().root.set_meta("crowd_paced", paced)
+		CrowdPace.tell(get_tree().root, enemies_pre.size())
 	_step_horde_lod(delta, enemies_pre)
 	horde_pool.step_scatter(delta)
 	var ball_now: Vector3 = ctx.player.ball_position()

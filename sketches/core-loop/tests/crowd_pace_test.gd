@@ -12,6 +12,8 @@ const T := preload("res://tests/support/t.gd")
 
 const PICTURES := 60
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_cast", "untyped_declaration")
+
 var _t := T.new("crowd_pace_test")
 var _game: Variant
 

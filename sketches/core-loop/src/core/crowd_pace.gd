@@ -5,3 +5,12 @@ extends RefCounted
 
 const FROM := 8
 const HORDE_FROM := 24
+
+
+static func tell(holder: Node, about: int) -> void:
+	holder.set_meta("crowd_paced", about > FROM)
+
+
+static func forget(holder: Node) -> void:
+	if holder.has_meta("crowd_paced"):
+		holder.remove_meta("crowd_paced")
