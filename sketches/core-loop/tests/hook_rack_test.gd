@@ -453,7 +453,9 @@ func _judge_slope() -> void:
 
 
 func _glows(mesh: Mesh) -> bool:
-	return range(mesh.get_surface_count()).any(func(i: int) -> bool: return (mesh.surface_get_material(i) as StandardMaterial3D).emission_enabled)
+	return range(mesh.get_surface_count()).any(func(i: int) -> bool:
+		var mat := mesh.surface_get_material(i) as StandardMaterial3D
+		return mat != null and mat.emission_enabled)
 
 
 # The outline a piece shows on its hook.
