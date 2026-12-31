@@ -471,7 +471,8 @@ func _in_bowl(at: Vector3) -> Vector3:
 	for i: int in [lit, alternate]:
 		if i < 0:
 			continue
-		var into: Vector3 = (ways[i].first.z * Vector3(1, 0, 1)).normalized()
+		var along: Vector3 = ways[i].first.z
+		var into := along.slide(Vector3.UP).normalized()
 		var short := (mouth(i) - place) * Vector3(1, 0, 1)
 		var beside := (short - into * short.dot(into)).length()
 		if beside < LAST_RUN_M:

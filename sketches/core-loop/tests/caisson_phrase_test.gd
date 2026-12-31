@@ -379,7 +379,7 @@ static func _loose(yard: Yard, what: int) -> Array[Dictionary]:
 # Balls on their way into the lit mouth, straight or at a slant: nothing comes down or up on the last ten metres.
 func _last_run(hz: int) -> void:
 	var yard := Yard.new(3, hz)
-	var into := yard.fight.ways[0].first.z as Vector3
+	var into: Vector3 = yard.fight.ways[0].first.z
 	var lip := yard.fight.mouth(0) * Vector3(1, 0, 1)
 	var on_it: Array[String] = []
 	var made := 0
