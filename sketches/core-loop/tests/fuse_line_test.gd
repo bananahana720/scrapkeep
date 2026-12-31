@@ -1,0 +1,134 @@
+extends SceneTree
+# smoke: timeout=60s
+
+# A line of fuel drums goes off one after another. Three rows that set each other off, with a fuse:
+#   the first is broken, the next stands until its fuse has burned, then the third follows, and none comes twice;
+#   a row without a fuse still takes its neighbour along at once;
+#   a drum with a blast hurts the machine beside it once and not the one farther off;
+#   the park is torn down while a fuse burns, and nothing in the next one breaks.
+# And in the Flume's own rows every line reaches its last piece from either end.
+
+const Destructibles := preload("res://src/world/destructibles.gd")
+const BLAST_M := 6.0
+const TICK := 1.0 / 60.0
+const FUSE_S := 0.09
+
+var _t := preload("res://tests/support/t.gd").new("fuse_line_test")
+
+
+class Machine extends Node3D:
+	var hp := 100.0
+	var half_height := 0.0
+	var last_damage_source := ""
+	var kind := "chaser"
+
+	func is_dead() -> bool:
+		return hp <= 0.0
+
+	func knock(_way: Vector3, _force: float) -> void:
+		pass
+
+	func take_damage(amount: float) -> void:
+		hp -= amount
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _row(id: String, x: float, sets_off: Array, fuse_s: float) -> Dictionary:
+	return {"id": id, "tier": 1, "at": [x, 1.0, 0.0], "size": [1.7, 2.0, 1.7], "sets_off": sets_off, "fuse_s": fuse_s}
+
+
+func _build(mod: Destructibles, rows: Array) -> void:
+	mod.build(rows, {"root": root, "no_visuals": true})
+	mod.finish_build()
+
+
+func _break(mod: Destructibles, id: String) -> void:
+	var _hit := mod.hit_piece(id, "damage", INF, Vector3.ZERO, Vector3.RIGHT, 0.0)
+
+
+func _wait(mod: Destructibles, seconds: float) -> void:
+	for i in ceili(seconds / TICK):
+		mod.on_ball(Vector3(0.0, 500.0, 0.0), Vector3.ZERO, 1, TICK)
+
+
+func _broken(mod: Destructibles, ids: Array) -> int:
+	return ids.filter(func(id: String) -> bool: return mod.state_of(id) == "shattered").size()
+
+
+func _run() -> void:
+	var mod := Destructibles.new()
+	root.add_child(mod)
+	var line := ["a", "b", "c"]
+	var rows := [_row("a", 0.0, ["b"], FUSE_S), _row("b", 40.0, ["a", "c"], FUSE_S), _row("c", 80.0, ["b"], FUSE_S)]
+	_build(mod, rows)
+	var breaks: Array[int] = [0]
+	var _err := mod.piece_shattered.connect(func(_bounds: AABB) -> void: breaks[0] += 1)
+	_break(mod, "a")
+	_t.check("only the first goes at once", _broken(mod, line) == 1, "%d broken" % _broken(mod, line))
+	_wait(mod, FUSE_S + TICK)
+	_t.check("then the second, alone", _broken(mod, line) == 2, "%d broken" % _broken(mod, line))
+	_wait(mod, FUSE_S + TICK)
+	_t.check("then the third", _broken(mod, line) == 3, "%d broken" % _broken(mod, line))
+	_wait(mod, 1.0)
+	_t.check("and each only once", breaks[0] == 3, "%d breaks" % breaks[0])
+
+	_build(mod, [_row("a", 0.0, ["b"], 0.0), _row("b", 40.0, [], 0.0)])
+	_break(mod, "a")
+	_t.check("without a fuse both go at once", _broken(mod, ["a", "b"]) == 2)
+
+	_build(mod, rows)
+	_break(mod, "a")
+	_build(mod, rows)
+	_wait(mod, 1.0)
+	_t.check("a fuse does not burn on into the next park", _broken(mod, line) == 0, "%d broken" % _broken(mod, line))
+	_blast(mod)
+	mod.teardown()
+	mod.free()
+	_flume_lines()
+	quit(_t.verdict())
+
+
+func _machine(x: float) -> Machine:
+	var machine := Machine.new()
+	machine.add_to_group("enemy")
+	root.add_child(machine)
+	machine.position = Vector3(x, 0.0, 0.0)
+	return machine
+
+
+func _blast(mod: Destructibles) -> void:
+	var near := _machine(BLAST_M - 1.5)
+	var far := _machine(BLAST_M + 1.5)
+	var drum := _row("a", 0.0, [], 0.0)
+	drum["blast_m"] = BLAST_M
+	_build(mod, [drum])
+	_break(mod, "a")
+	_wait(mod, 1.0)
+	_t.check("the drum hurts the machine beside it, once", is_equal_approx(near.hp, 100.0 - Destructibles.DRUM_DAMAGE), "%.0f" % near.hp)
+	_t.check("and not the one farther off", far.hp == 100.0, "%.0f" % far.hp)
+	near.free()
+	far.free()
+
+
+func _flume_lines() -> void:
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_flume.json"))
+	var next := {}
+	for row: Dictionary in park["destructible_rows"]:
+		if row.has("fuse_s"):
+			next[row["id"]] = row["sets_off"]
+	var lines := {}
+	for id: String in next:
+		var line := id.rstrip("0123456789")
+		lines[line] = int(lines.get(line, 0)) + 1
+	_t.check("the Flume has lines of them", lines.size() >= 8, "%d" % lines.size())
+	for id: String in next:
+		var reached := [id]
+		for at: String in reached:
+			for other: String in next.get(at, []):
+				if other not in reached:
+					reached.append(other)
+		var line := id.rstrip("0123456789")
+		_t.check("%s sets off its whole line" % id, reached.size() == int(lines[line]), "%d of %d" % [reached.size(), lines[line]])

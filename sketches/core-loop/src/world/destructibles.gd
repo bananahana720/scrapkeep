@@ -71,6 +71,9 @@ const SHARD_LIFE := Vector2(0.7, 1.2)
 const SHARD_CARRY := 0.5
 const SHARD_LIFT := 3.0
 const PUFF_LIFE := 0.6
+# A fuel drum: two of them bring down a common machine, one does not.
+const DRUM_DAMAGE := 40.0
+const DRUM_TOSS := 12.0
 
 # The source of a break by an automatic shot. Its shrapnel is nobody's hand.
 const BY_ITSELF := "item_proc"
@@ -129,6 +132,7 @@ var _consumables_paid := 0
 var _shrapnel_hits := 0
 var _chain_breaks := 0
 var _clock := 0.0
+var _fuses: Array[Dictionary] = []
 var _prev := Vector3.ZERO
 var _have_prev := false
 var _floor_gave := false
@@ -237,6 +241,8 @@ class Piece extends RefCounted:
 	var spark_scale := 1.0
 	# Pieces that go up with this one.
 	var sets_off: Array = []
+	var fuse_s := 0.0
+	var blast_m := 0.0
 	var lamp_lit := true
 
 
@@ -400,6 +406,7 @@ func prepare_reap() -> void:
 		dust_holder.queue_free()
 	_camp_fx_ready = false
 	_break_gaps.clear()
+	_fuses.clear()
 	_last_ball_pos = Vector3.INF
 	_ctx = null
 	_tuning = null
@@ -464,6 +471,7 @@ func teardown() -> void:
 	_camp_fx_ready = false
 	_spray_calls = 0
 	_break_gaps.clear()
+	_fuses.clear()
 	_last_ball_pos = Vector3.INF
 	_queue.clear()
 	_shard_meshes.clear()
@@ -918,6 +926,7 @@ func flying_material() -> StandardMaterial3D:
 
 func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 1.0 / 60.0) -> void:
 	_clock += dt
+	_burn_fuses()
 	_last_heft = heft_class
 	_last_ball_pos = ball_pos
 	var from := ball_pos
@@ -1281,13 +1290,41 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 		p.on_break.call(p.id, p.centre)
 	if p.family == "charge_jar" and not radial and chain_depth == 0 and source in ["", "smash", "ram"]:
 		jar_smashed.emit(p.centre)
-	for id in p.sets_off:
-		hit_piece(id, "blast", INF, p.centre, (_pieces[id] as Piece).centre - p.centre if _pieces.has(id) else Vector3.UP, speed, false, "blast")
+	if p.blast_m > 0.0:
+		_blow_up(p)
+	if p.fuse_s > 0.0:
+		_fuses.append({"at": _clock + p.fuse_s, "from": p, "speed": speed})
+	else:
+		_set_off(p, speed)
 	piece_shattered.emit(p.bounds)
 	if is_instance_valid(_events) and _events.has_signal("world_fact"):
 		_events.emit_signal("world_fact", "piece_shattered", at)
 	if high_energy and chain_depth < CHAIN_MAX_DEPTH:
 		_propagate_chain(p, at, dir, speed, radial, resolved_heft, chain_depth + 1)
+
+
+# A fuel drum hurts the machines beside it, never the ball: a shot at the right moment takes a crowd that rolls past a line of them.
+func _blow_up(p: Piece) -> void:
+	var at := p.centre
+	if is_instance_valid(_events) and _events.has_signal("world_fact"):
+		var _sent := _events.emit_signal("world_fact", "fuel_drum_blew", at)
+	if not is_inside_tree():
+		return
+	var _struck := HazardHits.strike(get_tree(), func(feet: Vector3) -> bool: return feet.distance_to(at) < p.blast_m, "fuel_drum", DRUM_DAMAGE,
+		DRUM_TOSS, {}, func(feet: Vector3) -> Vector3: return Vector3(feet.x - at.x, 2.0, feet.z - at.z))
+
+
+func _set_off(p: Piece, speed: float) -> void:
+	for id: String in p.sets_off:
+		var _hit := hit_piece(id, "blast", INF, p.centre, (_pieces[id] as Piece).centre - p.centre if _pieces.has(id) else Vector3.UP, speed, false, "blast")
+
+
+# A row with `fuse_s` sets off its neighbours that much later, so a line of them goes off one after another.
+func _burn_fuses() -> void:
+	for fuse: Dictionary in _fuses.duplicate():
+		if _clock >= float(fuse["at"]):
+			_fuses.erase(fuse)
+			_set_off(fuse["from"], fuse["speed"])
 
 
 func _disarm(p: Piece) -> void:
@@ -1611,6 +1648,8 @@ func _register(row: Dictionary) -> Piece:
 		if part is Node3D:
 			LoosePaint.prepare(part, self)
 	p.sets_off = row.get("sets_off", [])
+	p.fuse_s = float(row.get("fuse_s", 0.0))
+	p.blast_m = float(row.get("blast_m", 0.0))
 	p.door_axis = String(row.get("door_axis", "y"))
 	p.spin_axis = (row.get("spin_axis", Vector3.UP) as Vector3).normalized()
 	p.dust_kind = String(row.get("dust_kind", ""))
