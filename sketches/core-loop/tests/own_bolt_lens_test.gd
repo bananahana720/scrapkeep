@@ -1,5 +1,5 @@
 extends SceneTree
-# guards: src/combat/effects.gd _process _draw_bolt
+# guards: src/combat/effects.gd _process _draw_bolt _across bolt
 
 # The ball's own thick lightning, passing the camera: it fades away towards the lens and is nowhere wider in the
 # picture than a thirtieth of it. Far off it keeps its full width.
@@ -7,6 +7,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Effects := preload("res://src/combat/effects.gd")
 const Strokes := preload("res://src/combat/effect_strokes.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const WIDTH := 0.5
 
@@ -71,4 +72,94 @@ func _run() -> void:
 		behind.arc(Vector3(-1.0, 0.0, -8.0), Vector3(1.0, 0.0, -8.0), Color.WHITE)
 	await process_frame
 	var _fits := _t.eq("a crowd of arcs fills its batch and no more", arcs.multimesh.visible_instance_count, Strokes.ROOM[Strokes.Kind.ARC])
+	await _pieces_join()
+	await _bolt_lives()
+	await _bolt_is_mild()
+	_lightning_clears_the_lens()
+	_short_arc_is_slim()
 	quit(_t.verdict())
+
+
+func _fresh() -> Effects:
+	var effects := Effects.new()
+	root.add_child(effects)
+	effects.setup()
+	await process_frame
+	return effects
+
+
+# Every piece of a thick line begins at the two corners where the one before it ended, and a closed ring's first piece
+# at those of its last.
+func _pieces_join() -> void:
+	var effects := await _fresh()
+	var sides := 8
+	var points := PackedVector3Array()
+	for i in sides + 1:
+		var _full := points.append(Vector3(0.0, -2.0, -12.0) + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / sides) * 3.0)
+	effects.ribbon(points, Color.WHITE, WIDTH)
+	await process_frame
+	var view: MeshInstance3D = effects.get_child(0)
+	var mesh: ImmediateMesh = view.mesh
+	var corners: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	# A piece is two strips of six corners, the sheath and then its core.
+	var whole := _t.eq("a closed ring draws all its pieces", corners.size(), sides * 12)
+	if not whole:
+		return
+	var gap := 0.0
+	var seam := 0.0
+	for piece in sides:
+		for strip: int in [0, 6]:
+			var ends := piece * 12 + strip
+			var begins := (piece + 1) % sides * 12 + strip
+			var apart := maxf(corners[ends + 5].distance_to(corners[begins]), corners[ends + 2].distance_to(corners[begins + 1]))
+			if piece == sides - 1:
+				seam = maxf(seam, apart)
+			else:
+				gap = maxf(gap, apart)
+	var _joined := _t.check("neighbouring pieces share their corners", gap < 0.001, "%.4f m apart" % gap)
+	var _closed := _t.check("a closed ring has no gap at its seam", seam < 0.001, "%.4f m apart" % seam)
+
+
+# A thick bolt is a lightning stroke that outlives a thin arc.
+func _bolt_lives() -> void:
+	var effects := await _fresh()
+	var arcs: MultiMeshInstance3D = effects.get_node("Strokes/Strokes%d" % Strokes.Kind.ARC)
+	effects.bolt(Vector3(-1.0, 0.0, -8.0), Vector3(1.0, 0.0, -8.0), Color.WHITE, WIDTH)
+	effects._process(0.0)
+	var _drawn := _t.eq("a thick bolt is drawn as one arc stroke", arcs.multimesh.visible_instance_count, 1)
+	effects._process(Effects.BOLT_LIFE - 0.05)
+	var _stays := _t.eq("it is still there just before its own life ends", arcs.multimesh.visible_instance_count, 1)
+	effects._process(0.1)
+	var _gone := _t.eq("and gone just after", arcs.multimesh.visible_instance_count, 0)
+
+
+# One step of a rocket's trail is a line, not a blot; a long arc keeps its full width.
+func _short_arc_is_slim() -> void:
+	var step := Effects.arc_width(Vector3.ZERO, Vector3(0.4, 0.0, 0.0))
+	var _slim := _t.check("a short arc is no wider than its share of its length", step > 0.0 and step <= 0.4 * Effects.ARC_SLIM + 0.0001, "%.3f m" % step)
+	var _wide := _t.near("a long arc keeps its full width", Effects.arc_width(Vector3.ZERO, Vector3(10.0, 0.0, 0.0)), Effects.ARC_WIDTH, 0.001)
+
+
+# With flashes reduced, a bolt half spent is no brighter than a thick line half spent.
+func _bolt_is_mild() -> void:
+	var effects := await _fresh()
+	var line := await _fresh()
+	var before := FlashGuard.on
+	FlashGuard.on = true
+	effects.bolt(Vector3(-1.0, 0.0, -8.0), Vector3(1.0, 0.0, -8.0), Color.WHITE, WIDTH)
+	line.ribbon(PackedVector3Array([Vector3(-1.0, 0.0, -8.0), Vector3(1.0, 0.0, -8.0)]), Color.WHITE, WIDTH)
+	effects._process(Effects.BOLT_LIFE * 0.5)
+	line._process(Effects.BOLT_LIFE * 0.5)
+	var shines := effects.brightest()
+	var allowed := line.brightest()
+	FlashGuard.on = before
+	var _mild := _t.check("with flashes reduced a bolt is no brighter than a thick line", shines > 0.0 and shines <= allowed + 0.001, "%.3f, line %.3f" % [shines, allowed])
+
+
+# Headless draws no shader, so its text is read: lightning fades where the thick lines do.
+func _lightning_clears_the_lens() -> void:
+	var code := Strokes.SHADER.code
+	var _same := _t.check("lightning fades at the lens where thick lines do",
+		code.contains("const vec2 LENS = vec2(%.1f, %.1f);" % [Effects.LENS_GONE_M, Effects.LENS_WHOLE_M]))
+	var fades := RegEx.create_from_string("clear = kind == KIND_ARC \\? smoothstep\\(LENS\\.x, LENS\\.y,[\\s\\S]*ALPHA = [^;]*\\bclear\\b")
+	var _used := _t.check("and that fade is in what is drawn", fades.search(code) != null)

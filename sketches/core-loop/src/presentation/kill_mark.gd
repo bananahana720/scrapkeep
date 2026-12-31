@@ -5,7 +5,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 
 const POOL := 4
-const LIFE := 0.155
+const LIFE := 0.18
 ## The middle of the burst and the combo ring is left open, as a share of the mark, so the machine shows.
 const BURST_HOLE := 0.36
 const RING_HOLE := 0.74
@@ -36,6 +36,7 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform vec4 accent : source_color = vec4(1.0);
 uniform float alpha = 1.0;
 uniform float heat = 0.0;
+uniform float white = 1.0;
 uniform float turn = 0.0;
 uniform float punch = 0.0;
 uniform float progress = 0.0;
@@ -77,13 +78,13 @@ vec4 rays(vec2 p, float count, float seed, float thick, vec3 hot, vec3 cool) {
 		float i = mod(floor(s) + n, count);
 		float own = hash(i + seed);
 		float mid = floor(s) + n + 0.5 + (hash(i + seed + 40.0) - 0.5) * 0.8;
-		float reach = mix(0.52, 1.0, own * own);
+		float reach = mix(0.66, 1.0, own * own);
 		float run = 1.0 - pow(1.0 - clamp(progress * mix(1.7, 1.1, own), 0.0, 1.0), 2.5);
 		float head = mix(burst_hole + 0.06, reach, run);
-		float tail = mix(burst_hole, reach * 0.94, pow(progress, 1.4));
+		float tail = mix(burst_hole, reach * 0.94, pow(progress, 2.4));
 		float along = clamp((r - tail) / max(0.02, head - tail), 0.0, 1.0);
 		float off = abs(s - mid) / count * 6.28318 * r;
-		float width = thick * mix(0.6, 1.4, hash(i + seed + 90.0)) * (1.0 - 0.75 * along);
+		float width = thick * mix(0.6, 1.4, hash(i + seed + 90.0)) * (1.0 - 0.75 * along) * mix(0.25, 1.0, smoothstep(0.0, 0.3, along));
 		float body = (1.0 - smoothstep(width * 0.35, width, off)) * step(tail, r) * step(r, head) * smoothstep(0.0, 0.2, along + 0.05);
 		float glow = (1.0 - smoothstep(0.0, width * 4.0, off)) * step(tail, r) * step(r, head) * 0.30;
 		vec3 colour = mix(cool, hot, body * (1.0 - 0.55 * along) * (1.0 - 0.6 * progress));
@@ -98,10 +99,10 @@ vec4 burst(vec2 p) {
 	if (r < burst_hole * 0.9) {
 		return vec4(0.0);
 	}
-	vec4 lit = rays(p, mix(15.0, 23.0, punch), 3.0, 0.050 + 0.014 * punch, mix(tint.rgb * 1.6, vec3(2.4), 0.45), tint.rgb * 1.25);
+	vec4 lit = rays(p, mix(11.0, 15.0, punch), 3.0, 0.125 + 0.025 * punch, mix(tint.rgb * 1.25, mix(tint.rgb * 1.6, vec3(2.4), 0.45), white), tint.rgb * 1.25);
 	float front = mix(burst_hole, 0.94, 1.0 - pow(1.0 - progress, 2.0));
 	float lump = 0.05 * sin(atan(p.y, p.x) * 7.0 + 2.0) + 0.03 * sin(atan(p.y, p.x) * 17.0);
-	float soot = (1.0 - smoothstep(0.0, 0.17, abs(r - front + 0.10 + lump))) * 0.34 * (1.0 - progress) * smoothstep(burst_hole * 0.9, burst_hole * 1.1, r);
+	float soot = (1.0 - smoothstep(0.0, 0.17, abs(r - front + 0.10 + lump))) * 0.45 * (1.0 - progress) * smoothstep(burst_hole * 0.9, burst_hole * 1.1, r);
 	float flash = (1.0 - smoothstep(0.0, 0.30, r - burst_hole)) * smoothstep(burst_hole * 0.9, burst_hole, r) * heat * 0.8;
 	vec4 c = vec4(INK, soot);
 	c = mix(c, vec4(mix(tint.rgb * 1.3, vec3(2.0), 0.5), 1.0), flash);
@@ -347,6 +348,7 @@ func _draw(slot: Dictionary) -> void:
 	node.basis = Basis.IDENTITY.scaled(Vector3.ONE * slot["size"] * float(look["scale"]) * _cap_for(node, slot["size"] * float(look["scale"])))
 	var mat: ShaderMaterial = slot["mat"]
 	mat.set_shader_parameter("heat", look["heat"])
+	mat.set_shader_parameter("white", FlashGuard.whiten(1.0))
 	mat.set_shader_parameter("alpha", float(look["alpha"]) * float(slot["alpha"]))
 	mat.set_shader_parameter("progress", t)
 	var spin_mult := 0.0 if reduced_motion else (1.4 if mode == MODE_FUSION else (0.5 if mode == MODE_SHOCKWAVE else 1.0))
