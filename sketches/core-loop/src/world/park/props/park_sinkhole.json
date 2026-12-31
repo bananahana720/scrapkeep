@@ -1912,8 +1912,8 @@
    "id": "gr5_gear_drop",
    "template": "gear_drop",
    "at": [
-    35.0,
-    -5.0
+    32.0,
+    -2.0
    ],
    "yaw_deg": -170.0,
    "near": "great_room: gear dropped on the way in from the east"
