@@ -127,6 +127,8 @@ var _home_boss: Node = null
 var _pieces := {}
 var _world := 0
 var _exit_ride
+# Whether a piece hangs within the ball's reach. The racks say so.
+var piece_in_reach := Callable()
 # The ride that ended last. Its spray opens in the next place.
 var _ended_ride
 # Lets a ball with its card out of a park that holds it. Null where the park's row asks for none.
@@ -290,6 +292,15 @@ func choice_points() -> Array[Vector3]:
 	if choice_open():
 		out.assign(_boss_module().choice_points())
 	return out
+
+
+# Where the ball may leave a won hall while the scene of the win still plays, INF when there is no such place.
+func won_way_out() -> Vector3:
+	if not roams():
+		return Vector3.INF
+	var boss := _boss_module()
+	@warning_ignore("unsafe_method_access")
+	return boss.way_on() if boss != null and boss.has_method("way_on") else Vector3.INF
 
 
 # Such a win on the ground of the fight: the player goes on rolling there, the trophy comes in while they do,
@@ -1927,7 +1938,7 @@ func physics_step(delta: float) -> void:
 	if state == LAUNCH and not _launched and _exit_net != null and _caught_by_net(delta):
 		return
 	if riding_exit() and state in [GATES, LAUNCH]:
-		if _exit_ride.step(delta, ctx.player, ctx.build.gates.offers, state == LAUNCH):
+		if _exit_ride.step(delta, ctx.player, ctx.build.gates.offers, state == LAUNCH, piece_in_reach.is_valid() and piece_in_reach.call()):
 			var crest: Vector3 = _exit_ride.leaving(ctx.player.state.velocity, ctx.player)
 			ctx.events.launched.emit(crest)
 			_finish_stage(crest)

@@ -110,6 +110,18 @@ func _plant(script: GDScript, good: String, bad: String) -> void:
 
 
 func _run() -> void:
+	await _start()
+	await _one_by_one()
+	await _late_smash()
+	await _tried_again()
+	await _fought()
+	await _songs()
+	await _waiting()
+	await _left()
+	quit(_t.verdict())
+
+
+func _start() -> void:
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -136,14 +148,6 @@ func _run() -> void:
 	# This crew says its hello once: the stays below are without it.
 	_enter()
 	await _step(8.0)
-	await _one_by_one()
-	await _late_smash()
-	await _tried_again()
-	await _fought()
-	await _songs()
-	await _waiting()
-	await _left()
-	quit(_t.verdict())
 
 
 func _enter(retry := false) -> void:
