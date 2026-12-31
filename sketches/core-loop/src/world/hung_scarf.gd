@@ -51,7 +51,9 @@ func setup(pilot: String, floor_y: float) -> void:
 	round_post.outer_radius = KNOT_R
 	round_post.rings = 14
 	round_post.ring_segments = 8
-	knot.mesh = round_post
+	var tied := ArrayMesh.new()
+	tied.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, round_post.get_mesh_arrays())
+	knot.mesh = tied
 	knot.scale.y = KNOT_HIGH_M / 0.13
 	knot.rotation = Vector3(0.18, 0.0, 0.12)
 	var plain := StandardMaterial3D.new()
