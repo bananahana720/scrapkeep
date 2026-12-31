@@ -638,11 +638,11 @@ export function estimate(timings, test) {
   return timings[test] ?? DEFAULT_ESTIMATE_MS;
 }
 
+const BROKEN_OFF_SHARE = 0.01;
 const LONG_HEADER_RE = /^# smoke:.*\btimeout=(\d+)s/m;
 
 export function outlastsPull(source, timedMs, limitMs = testTimeoutMs(source, 1, timedMs, {})) {
   const asked = Number(LONG_HEADER_RE.exec(source)?.[1] ?? 0) * 1000;
-  // A listed time below a hundredth of what the test asks for comes from a run that broke off, so it says nothing.
   return timedMs === undefined || timedMs * 100 < asked
     ? asked > limitMs
     : timedMs * GITHUB_SLOWNESS > limitMs;
