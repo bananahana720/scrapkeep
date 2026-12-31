@@ -7,8 +7,7 @@ const SPRAY := 0.32
 const EVERY := 2.5
 # In the first round, for a ball that only rolls: time to look at the pump and find the wheel.
 const ROLLS_EVERY := 5.0
-# A lost piece buys the player this long to look at it before the next mark is laid, and the music's drop
-# for it is out before the next whistle.
+# A lost piece buys the player this long to look at it before the next mark is laid.
 const REST := 1.4
 # From the second round on the marks come in threes, one right after the other, and then a quiet: the time to take the
 # wheel or a cap. The third lies before the cap the ball rolls at, so nobody simply rams on through.

@@ -5,6 +5,7 @@ import { checkNodeArch, formatNodeArchFindings } from "./check-node-arch.mjs";
 import { checkPythonAsync, formatPythonFindings } from "./check-python.mjs";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { validateLocalMarkdownLinks } from "./lib/markdown.mjs";
+import { checkWorkflows } from "./workflow-check.mjs";
 
 async function exists(file) {
   try {
@@ -51,6 +52,13 @@ export async function checkProject(root = REPO_ROOT) {
     0,
     "Broken local Markdown file links:\n" +
       failures.map((f) => `${f.file}:${f.line} -> ${f.message}`).join("\n"),
+  );
+  const workflows = checkWorkflows(root);
+  assert.equal(
+    workflows.length,
+    0,
+    "Unsafe workflow lines:\n" +
+      workflows.map((f) => `${f.file}:${f.line} ${f.message}`).join("\n"),
   );
   const nodeArch = checkNodeArch(root);
   assert.equal(

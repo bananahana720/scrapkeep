@@ -47,7 +47,7 @@ export const DEV_FLAGS = [
 ];
 
 export const VALID_TABLES = new Set(["park", "alpha", "slice", "default"]);
-export const VALID_BALL_LOOKS = new Set(["today", "gyro", "bell", "cutaway"]);
+export const VALID_BALL_LOOKS = new Set(["today", "gyro", "bell", "cutaway", "forged"]);
 export const VALID_MODELS = new Set(["authored", "tripo", "tripo-all"]);
 
 export const RECIPES = {
@@ -2112,7 +2112,7 @@ Options:
   --out <dir>        Output directory for receipts and shots
   --home <dir>       Isolated HOME/XDG scratch directory (must be under artifacts/local/)
   --table <name>     Stage table: park | alpha | slice | default
-  --ball-look <name> Ball look variant: today | gyro | bell | cutaway
+  --ball-look <name> Ball look variant: today | gyro | bell | cutaway | forged
   --models <name>    Model variant set: authored | tripo | tripo-all
   --seed <n>         Deterministic route seed
   --size <WxH>       Viewport resolution for drawn/windowed mode (default: 1280x720)

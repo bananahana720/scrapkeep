@@ -1,14 +1,14 @@
 extends SceneTree
 
 # smoke: timeout=200s
-# What a card to choose from says with keys and pictures (tree_card.gd, kit_art.gd):
+# What a card to choose from says with keys and pictures (tree_card.gd, job_card.gd):
 #   - the only key cap drawn on a card is the one that picks it, on any upgrade and any craft turn of any pilot,
 #     with keyboard and pad;
 #   - a craft turn shows the tool it changes, and it is the very picture the display has for that tool; where the hint
 #     in play names a number, it is the tool with that number;
 #   - the running game hands the cards that picture.
 #
-#   --plant-card-key   the card draws the keys of the move again (kit_art.gd is changed before it is used)
+#   --plant-card-key   the card draws the keys of the move again (job_card.gd is changed before it is used)
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -20,6 +20,7 @@ const Bindings := preload("res://src/core/bindings.gd")
 const CraftTurns := preload("res://src/core/craft_turns.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
+const JobCard := preload("res://src/ui/job_card.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const TreeCard := preload("res://src/ui/tree_card.gd")
@@ -36,10 +37,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	if T.plant_active("--plant-card-key"):
-		var script: GDScript = KitArt
-		var head := "	draw_tool(canvas, sign)\n"
+		var script: GDScript = JobCard
+		var head := "	var key := Vector2(size.x * 0.5, size.y - KEY_UP)\n"
 		_t.check("the plant finds its place", script.source_code.contains(head))
-		script.source_code = script.source_code.replace(head, head + "	Keycap.draw(canvas, TOOL_AT, \"key_2\", Palette.SAND)\n")
+		script.source_code = script.source_code.replace(head, head + "	Keycap.draw(canvas, size * 0.5, \"key_2\", Color.WHITE)\n")
 		script.reload()
 	Keycap.witness = func(canvas: CanvasItem, key: String):
 		_caps[canvas] = _caps.get(canvas, []) + [key]

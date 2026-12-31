@@ -21,9 +21,9 @@ Audited against Scrapkeep `t3/trunk` (`sketches/core-loop/`):
 
 ## 2. Kinetic Playfield Catalog (Zero Decorative Props)
 
-Every playfield element below directly drives both player combat positioning and enemy physics. The **Top 4** are implemented and playable in `sketches/core-loop/scenes/debug/pinball_toybox.tscn`; the remaining 3+ designs are specified for Stage/Park expansion.
+Every playfield element below directly drives both player combat positioning and enemy physics. The **Top 4** are implemented and playable in `sketches/core-loop/src/dev/pinball_toybox.tscn`; the remaining 3+ designs are specified for Stage/Park expansion.
 
-### Top 4 Implemented in `scenes/debug/pinball_toybox.tscn`
+### Top 4 Implemented in `src/dev/pinball_toybox.tscn`
 
 1. **Giant Pop Bumper (`PopBumperToy` · `pop_bumper_default.tres`)** — *Bounce & Ricochet*
    - Omnidirectional solenoid mushroom bell (`core_radius = 1.65 m`, `trigger_radius = 2.05 m`, `blast_radius = 5.8 m`).
@@ -55,7 +55,7 @@ Every playfield element below directly drives both player combat positioning and
 
 ## 3. Running & Tuning the Toybox Prototype
 
-1. Open `sketches/core-loop/scenes/debug/pinball_toybox.tscn` in Godot 4.7.2 and press **F6** (Run Current Scene).
+1. Open `sketches/core-loop/src/dev/pinball_toybox.tscn` in Godot 4.7.2 and press **F6** (Run Current Scene).
 2. Tune any impulse, lift, blast radius, chain multiplier, or cooldown directly in the `.tres` presets under `sketches/core-loop/resources/pinball/`:
    - `pop_bumper_default.tres`
    - `slingshot_default.tres`

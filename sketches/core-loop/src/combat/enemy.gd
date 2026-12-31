@@ -29,6 +29,7 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const _Sight := preload("res://src/combat/sight.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const Thunder := preload("res://src/core/thunder.gd")
 const IronExit := preload("res://src/combat/iron_exit.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
@@ -90,6 +91,12 @@ const SKIRT_S := Vector2(0.6, 4.0)
 const SQUARE_ON := 0.95
 # How far before its own edge a machine that walks stops at open sky.
 const EDGE_KEEP_M := 1.5
+# A deck's side reaches the sky within this.
+const CLIFF_SIDE_M := 3.0
+# It steps down onto a bridge from as high as this.
+const LEDGE_DOWN_M := 12.0
+# CELL_SIZE of horde_soa.gd, which tells a machine when it comes into another square.
+const FIRM_SQUARE_M := 8.0
 const PLAYER_BAIT_WINDOW := 4.0
 const ARRIVAL_LEAD_S := 0.68
 # One that is near the ball so long without having been in view makes itself heard, and may strike this long after. Those
@@ -194,6 +201,7 @@ var _sky_line := -INF
 # The last deck it stood on, for the kinds that are never rung out.
 var _last_deck := Vector3.INF
 var _in_tube_cb := Callable()
+var _firm_cb := Callable()
 var _skirt := Vector3.ZERO
 var _skirt_left := 0.0
 var _skirt_next := SKIRT_S.x
@@ -622,6 +630,9 @@ func on_reaction_hit(hit: String, _force: float) -> void:
 	note_player_bait(hit)
 	if is_instance_valid(_clips) and _impact_look.has("beat"):
 		_clips.hold_contact(_impact_look.beat.hold)
+		if Thunder.on and Thunder.is_ball(hit) and _impact_look.through and int(_impact_look.beat.rank) >= 2 and _clips.has_method("dent"):
+			@warning_ignore("unsafe_method_access")
+			_clips.dent(_impact_look.at, global_position - _reaction_ball(), radius)
 	if _reaction_handed:
 		_reaction_handed = false
 		return
@@ -816,6 +827,20 @@ func winding_up() -> bool:
 	return not WindupRows.state_facts(self).is_empty()
 
 
+# How far the wind-up is, 0 to 1, or -1 when there is none. The blow itself is no wind-up any more.
+func windup_share() -> float:
+	if _dead or not winding_up():
+		return -1.0
+	var phase := attack_phase_now()
+	if phase != "" and phase != PHASE_WINDUP:
+		return -1.0
+	var mark := telegraph()
+	# Some marks lie there as a standing hazard and have no progress.
+	var shown: Variant = mark.get("progress") if is_instance_valid(mark) else null
+	var progress: float = attack_progress() if shown == null else float(shown)
+	return progress if progress < 1.0 else -1.0
+
+
 func wreck_direction() -> Vector3:
 	return _death_direction()
 
@@ -871,6 +896,8 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	terrain = terrain_ref
 	_terrain_height_cb = Callable(terrain, "height") if terrain != null else Callable()
 	_sky_line = terrain.sky_below() if terrain != null and terrain.has_method("sky_below") else -INF
+	var land: Object = terrain
+	_firm_cb = Callable(land, "firm_square") if land != null and land.has_method("firm_square") else Callable()
 	_last_deck = Vector3.INF
 	_skirt_left = 0.0
 	_skirt_next = SKIRT_S.x
@@ -2441,7 +2468,8 @@ func _move_distant(delta: float, horizontal: Vector3) -> void:
 	pos.x += next_velocity.x * delta
 	pos.z += next_velocity.z * delta
 	var floor_y: float = _ground_below(pos) + half_height if terrain != null else pos.y
-	if floor_y < _sky_line:
+	# Under a bridge's ends the deck's side is far below, yet over the sky line.
+	if _sky_line > -INF and floor_y < pos.y - 0.05:
 		floor_y = maxf(floor_y, _bridge_under(pos) + half_height)
 	if next_velocity.y > 0.0 or pos.y > floor_y + 0.05:
 		next_velocity.y -= GRAVITY * delta
@@ -2505,14 +2533,28 @@ func _short_of_sky(way: Vector3, delta: float) -> Vector3:
 # Whether a deck or a bridge lies there. A bridge may climb as steeply as a machine can walk, 45 degrees.
 func _carried_at(off: Vector3, climb: float) -> bool:
 	var at := global_position + off
-	return terrain.height(at.x, at.z) >= _sky_line or _bridge_under(at, climb) > -INF
+	return (_land_height(at) >= _sky_line and not _is_cliff_side(at, off, climb)) or _bridge_under(at, climb) > -INF
+
+
+# A deck's side falls to the sky over a metre or two, and the upper part of it lies over the sky line. Whoever steps on it
+# slides off the park. A ledge with deck below it is none, nor is one with a bridge.
+func _is_cliff_side(at: Vector3, off: Vector3, climb: float) -> bool:
+	if _land_height(at) > global_position.y - half_height - climb:
+		return false
+	var past := off + off.normalized() * CLIFF_SIDE_M
+	var there := global_position + past
+	return _land_height(there) < _sky_line and _bridge_under(there, climb, LEDGE_DOWN_M) == -INF
+
+
+func _land_height(at: Vector3) -> float:
+	return terrain.height(at.x, at.z)
 
 
 # The height of something solid close under its feet at that place, or up to `climb` over them, or -INF.
-func _bridge_under(at: Vector3, climb := 0.0) -> float:
+func _bridge_under(at: Vector3, climb := 0.0, down := RING_OUT_DROP * 0.5) -> float:
 	if not is_inside_tree():
 		return -INF
-	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * climb, at + Vector3.DOWN * (half_height + RING_OUT_DROP * 0.5), 1)
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * climb, at + Vector3.DOWN * (half_height + down), 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	return (hit["position"] as Vector3).y if not hit.is_empty() else -INF
 
@@ -2852,7 +2894,7 @@ func _paint_flash() -> void:
 	var w := FlashGuard.whiten(light)
 	var energy := FlashGuard.spike(0.0, light * 2.0 * _hit_profile.y)
 	var emit_c := EventKinds.role_color("neutral")
-	var spot := to_global(_flash_spot) if is_inside_tree() else _flash_spot
+	var spot := cream_spot()
 	var reach_m := hit_cream_reach()
 	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, energy, Vector4(spot.x, spot.y, spot.z, reach_m))
 	if _too_big_to_repaint():
@@ -2862,6 +2904,11 @@ func _paint_flash() -> void:
 		_material.emission_enabled = true
 		_material.emission = emit_c
 		_material.emission_energy_multiplier = energy
+
+
+# The middle of a hit's cream, in the world.
+func cream_spot() -> Vector3:
+	return to_global(_flash_spot) if is_inside_tree() else _flash_spot
 
 
 func hit_cream_reach() -> float:
@@ -3780,9 +3827,22 @@ func _spaced_approach(desired: Vector3, tick: int) -> Vector3:
 	return (desired - forward * yield_to_front + side * across).limit_length(speed)
 
 
-# The crowd's bulk step knows the ground by its height alone. Over open sky and in a tube a machine takes its own steps.
+# The crowd's bulk step knows the ground by its height alone. Near open sky and in a tube a machine takes its own steps.
 func _floor_is_height() -> bool:
-	return _standard_far_move and _sky_line == -INF and not (_in_tube_cb.is_valid() and _in_tube_cb.call(global_position))
+	return _standard_far_move and (_sky_line == -INF or on_firm_ground()) and not (_in_tube_cb.is_valid() and _in_tube_cb.call(global_position))
+
+
+# In a park over open sky: far enough from every edge that its step cannot reach one. The bulk step asks again whenever
+# it comes into another square, and it can only be told of that with a place in the index.
+func on_firm_ground() -> bool:
+	if _movement_index == null or not _firm_cb.is_valid():
+		return false
+	var at := global_position
+	return at.y >= _sky_line and _firm_cb.call(floori(at.x / FIRM_SQUARE_M), floori(at.z / FIRM_SQUARE_M), FIRM_SQUARE_M, _sky_line)
+
+
+func over_open_sky() -> bool:
+	return _sky_line > -INF
 
 
 func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> int:

@@ -7,6 +7,7 @@ const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const Director := preload("res://src/world/director.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const MachinePaint := preload("res://src/presentation/machine_paint.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 
 var _t := T.new("death_warm_test")
@@ -33,6 +34,8 @@ func _run() -> void:
 		census.absorb(warm)
 		BakeWarm.glow_warm(warm)
 		census.absorb(warm)
+		@warning_ignore("return_value_discarded")
+		_t.check("%s: its paint is known before the blow" % kind, MachinePaint.known(kind))
 		var standins := warm.get_children().filter(func(child): return child is MeshInstance3D)
 		_t.check("%s: the preview draws only the body and its own break-up" % kind, standins.is_empty() and warm.has_node("LooseParts" if own > 0 else "DeathScatter"))
 		_t.check("%s: the preview draws every piece" % kind, own == 0 or warm.get_node("LooseParts").get_child_count() == own, str(own))
@@ -43,7 +46,7 @@ func _run() -> void:
 			var enemy: Node3D = live.get_child(0)
 			if not flash and OffShift.manner_of(kind) != "":
 				_t.eq("%s: what it will lie on is known before the blow" % kind, enemy.find_children("*", "MeshInstance3D", true, false).filter(
-					func(view): return view.mesh != null and not view.mesh is ImmediateMesh and view.is_visible_in_tree() and not view.mesh.has_meta(OffShift.POINTS_META)).map(func(view): return view.name), [])
+					func(view): return view.mesh != null and not view.mesh is ImmediateMesh and view.is_visible_in_tree() and not view.mesh.has_meta(_mark(kind, view))).map(func(view): return view.name), [])
 			if flash:
 				enemy.flash()
 				live.process_mode = Node.PROCESS_MODE_INHERIT
@@ -57,6 +60,14 @@ func _run() -> void:
 			live.free()
 	world.free()
 	quit(_t.verdict())
+
+
+# Where the points it will lie on are kept. One that falls flat may come down on any side, so it keeps others.
+func _mark(kind: String, view: MeshInstance3D) -> StringName:
+	var row: Dictionary = OffShift.MANNERS[OffShift.manner_of(kind)]
+	if not row.falls:
+		return OffShift.POINTS_META
+	return OffShift.HULL_META if view.skeleton.is_empty() else OffShift.ALL_ROUND_META
 
 
 # Every kind world 1's stages can send on the launch table (Director.kinds_sent): the list the warm

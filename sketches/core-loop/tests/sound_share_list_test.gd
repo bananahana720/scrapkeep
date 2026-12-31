@@ -54,6 +54,8 @@ const SHARED := {
 	"lightning_strike": {"count": 2, "why": "lightning striking, from the charge or the mark: one strike; both risks"},
 	"crater_crump_sub_boom": {"count": 2, "why": "a crater made, by a reactor landing or an impact: one crump and sub; both risks"},
 	"rebound_spring_snap": {"count": 2, "why": "the ball sprung off something, an enemy or a shield: one spring snap"},
+	"bomb_blast_1": {"count": 2, "why": "a charge going off: the ball's own bomb and a drum of fuel it sets off"},
+	"line_load": {"count": 2, "why": "a load that is ready to go: the line skill and the core; both pay"},
 	"callout_chime": {"count": 4, "why": "the callout card's chime for a lesson (scrap, gates, notes, a wall bait); the card's words say which"},
 	"shop_bell": {"count": 2, "why": "the shop bell for a buy and for a charge"},
 	"bench_clank": {"count": 3, "why": "the bench: a reroll and a sale, and a rack that keeps its piece because the cogs are short"},

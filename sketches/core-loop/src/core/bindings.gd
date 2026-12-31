@@ -60,6 +60,10 @@ const SELECT_ACTIONS := ["cl_bay_1", "cl_bay_2", "cl_bay_3"]
 const UI_PAD := {"ui_accept": JOY_BUTTON_A, "ui_cancel": JOY_BUTTON_B}
 const DISPLAY_NAMES := {
 	"roll": "Move",
+	"cl_forward": "Forward",
+	"cl_left": "Left",
+	"cl_back": "Back",
+	"cl_right": "Right",
 	"look": "Look",
 	"jump": "Jump",
 	"fire": "Fire",

@@ -40,7 +40,7 @@
         {"kind": "test", "ref": "ui_text_floor_test.gd"},
         {"kind": "test", "ref": "ui_tokens_test.gd"}
       ],
-      "gap": "No text size setting. Text drawn by presentation scripts outside src/ui, or sized by its own arithmetic as the keycap letters were (UF-05), is not on the scale."
+      "gap": "Text size goes from 100 to 130 %, and a page grows only as far as it fits the screen. Text drawn by presentation scripts outside src/ui, or sized by its own arithmetic as the keycap letters were (UF-05), is not on the scale."
     },
     {
       "id": "P5", "name": "Every input answers at once",
