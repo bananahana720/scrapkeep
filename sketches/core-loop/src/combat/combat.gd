@@ -1244,7 +1244,7 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 	_sync_tick_counters()
 	_tick_strikes += 1
 	var outer := _by_hand
-	var live_jumps := _spend_live_mark(enemy) if is_contact_kind and source == "" else 0
+	var live_jumps := _spend_live_mark(_marked_near(enemy)) if is_contact_kind and source == "" else 0
 	var struck_at := enemy.global_position
 	_by_hand = outer or not (source in BY_ITSELF or _classify_source(kind, source if source != "" else _forced_source) in BY_ITSELF)
 	if _by_hand and eb != null:
@@ -2847,6 +2847,8 @@ func stamp_ballistic_bolt(rec: Dictionary, feel: WeaponFeelProfile, shot_desc: D
 		rec["pierce_on_weakpoint"] = int(feel.pierce_on_weakpoint)
 	if int(feel.timed_ram_jumps) > 0 and timed_shot(shot_desc):
 		rec["live_mark_jumps"] = int(feel.timed_ram_jumps)
+	elif int(feel.timed_ram_jumps) > 0 and kind == WeaponDriver.SHOT_CHARGED:
+		rec["live_mark_jumps"] = 1
 	rec["pierce_speed_keep"] = float(feel.pierce_speed_keep)
 	rec["pierce_damage_keep"] = float(feel.pierce_damage_keep)
 	rec["pierce_plating_shred_bonus"] = float(feel.pierce_plating_shred_bonus)
@@ -5369,8 +5371,27 @@ func live_mark_left(enemy: Node3D) -> float:
 	return maxf(0.0, float(row.get("live_until", -INF)) - _clock)
 
 
+# A ram beside a marked machine sets its mark off as well, so nobody has to turn back for it.
+func _marked_near(enemy: Node3D) -> Node3D:
+	if live_mark_left(enemy) > 0.0:
+		return enemy
+	var best: Node3D = null
+	var best_m := LIVE_MARK_RANGE_M
+	for row: Dictionary in _exposed.values():
+		if float(row.get("live_until", -INF)) <= _clock:
+			continue
+		var held := instance_from_id(int(row["id"])) as Node3D
+		if not is_instance_valid(held) or _is_down(held):
+			continue
+		var far := held.global_position.distance_to(enemy.global_position)
+		if far < best_m:
+			best_m = far
+			best = held
+	return best
+
+
 func _spend_live_mark(enemy: Node3D) -> int:
-	if _exposed.is_empty() or live_mark_left(enemy) <= 0.0:
+	if enemy == null or _exposed.is_empty() or live_mark_left(enemy) <= 0.0:
 		return 0
 	var row: Dictionary = _exposed[_arc_key(enemy.get_instance_id())]
 	row["live_until"] = -INF
