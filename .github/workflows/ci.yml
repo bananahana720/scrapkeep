@@ -630,8 +630,8 @@ jobs:
           if [[ "${GODOT_SHARDS:-1}" -gt 1 ]]; then
             shard_args=(--shard "${MATRIX_SHARD}/${GODOT_SHARDS}")
           fi
-          # Of 41 faults that 450 s a machine found on 31 Dec, 260 s find 34 in half the time, and 19 of 20 red runs stay
-          # red. A batch (8 machines) runs before every join and keeps all of its tests.
+          # Measured on 37 runs of 31 Dec: 260 s a machine still find 39 of the 41 faults that 450 s found, with 61 % of
+          # the work, and every red run stays red. A batch (8 machines) runs before every join and keeps its 1800 s.
           budget=$((260 * ${GODOT_SHARDS:-1}))
           if [[ "${GODOT_SHARDS:-1}" -ge 8 ]]; then budget=1800; fi
           node scripts/ci/check-budget.mjs --label godot-affected --budget 1320 -- \
