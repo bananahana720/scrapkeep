@@ -1,17 +1,11 @@
 {
-  "bake_sha256": "6cdd19b8cd6193bcddde65136e7c6c6a82ccc8c00b7fceafe47d2baf1b8d218a",
+  "bake_sha256": "04702a43d16b1abf486aa0a7b1fec8f0884e10d012c70fc0973b2fac4e5cb3a0",
   "beacon_ok": true,
   "breaches": [
     {
       "action": "log",
       "detail": "no clear ray from the door to a line node within 240 m",
       "pocket": "rim_cache",
-      "rule": "sight"
-    },
-    {
-      "action": "log",
-      "detail": "no clear ray from the door to a line node within 240 m",
-      "pocket": "incline_cache",
       "rule": "sight"
     }
   ],
@@ -29,15 +23,15 @@
     "sight_ok": 4064,
     "under": 0
   },
-  "full_visit_m": 1726,
-  "full_visit_ratio": "1.588",
+  "full_visit_m": 1715,
+  "full_visit_ratio": "1.577",
   "graph_sha256": "1d4440acc1afb2b1e3081b156dc56fb59fa9f9ec330a4d41d423b065e3d23ede",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2431,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "0b23e5f5f2cdf03e1e962a236002d4dc9729ba6b977dcf844fa1fd59890bcbc2",
+  "park_sha256": "11b7b0a7d83c7ffccf570d61e2271f2a6d7fcc65729ecac65bd0f7e42dc7ee78",
   "pockets": [
     {
       "clear_ring": [],
@@ -122,17 +116,18 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 140,
-      "d_spawn": 961,
-      "detour_m": 87,
+      "d_landmark": 137,
+      "d_spawn": 965,
+      "detour_m": 95,
       "door_at": [
-        8,
+        0,
         440
       ],
-      "door_m": 87,
+      "door_m": 95,
       "flags": [
         "open",
-        "door_ok"
+        "door_ok",
+        "sight_ok"
       ],
       "id": "incline_cache",
       "kind": "cracked_cache",
@@ -143,7 +138,7 @@
         "rare"
       ],
       "role": "skill",
-      "sight_ok": false,
+      "sight_ok": true,
       "site": "construction_incline"
     },
     {
@@ -210,7 +205,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.588
+      "value": 1.577
     }
   ],
   "tool_sha256": "e176f76a8a8a2f5bace59c389a7ce0d01454f06ae5a4d02acc606025702ff63b",
