@@ -77,6 +77,12 @@ const BIOME_AFFIXES := {
 }
 const PLATED := "plated"
 const RANGE_M := 18.0
+# A way out goes on this far behind the edge: as far as the middle of a ball stays off a corner, 1.41 of its radius.
+const CLEAR_M := 1.45
+# The ways out that a ring may leave, as turns from the way back, the first that is open. Out of a corner one goes along a
+# wall and past the machine, before the one straight at it.
+const LEAN_WAYS: Array[float] = [0.0, -PI * 0.5, PI * 0.5, -PI * 0.75, PI * 0.75, PI]
+const ASIDE_WAYS: Array[float] = [PI * 0.5, -PI * 0.5, 0.0, PI * 0.75, -PI * 0.75, PI]
 const NORMAL_MIN_STAGE := 2
 const NORMAL_MIN_TIME := 45.0
 const ROWS := {
@@ -98,7 +104,7 @@ const ROWS := {
 	"arc_fence": {"name": "Arc-fence Spillway Elite", "behaviour": "arc_fence", "stat": "walk_speed",
 		"stats": {"walk_speed": [3.6, 4.0, 4.4]}, "cap": 4.4,
 		"telegraph": Threat.Type.LANE, "warn_seconds": 0.75, "mechanic_tag": "zap_hum",
-		"length": 12.0, "width": 2.6, "reach": 2.4, "damage": 10.0, "spatial": true, "cue_color": Palette.ARC,
+		"length": 12.0, "width": 2.6, "lean": 0.5, "reach": 2.4, "damage": 10.0, "spatial": true, "cue_color": Palette.ARC,
 		"biome": 1, "shape_carrier": "dipole_pylon", "glyph": "bolt", "caption": "Arc Fence", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"slag_wake": {"name": "Slag-wake Spillway Elite", "behaviour": "slag_wake", "stat": "slam_shove",
 		"stats": {"slam_shove": [10.5, 12.0, 13.5]}, "cap": 13.5,
@@ -147,14 +153,27 @@ static func row(id: String) -> Dictionary:
 	return ROWS.get(id, {})
 
 
-# Where the ring of a trick is laid. Most carriers fight from ten metres off and further, so a ring round their own feet
-# would never reach anybody. It lies on the ball but off its middle, in shares of its radius, so that a ball that starts
-# from its brakes has one way out it can make: `lean` towards the machine leaves the way back, `aside` the one to the side.
-# `drawn_m` is the radius as it is drawn: a big carrier draws a bigger ring.
-static func ring_at(r: Dictionary, machine: Vector3, ball: Vector3, drawn_m: float) -> Vector3:
-	var out := (ball - machine) * Vector3(1.0, 0.0, 1.0)
-	var way := out.normalized()
-	return ball + (way.cross(Vector3.UP) * float(r.get("aside", 0.0)) - way * float(r.get("lean", 0.0))) * drawn_m
+# Where the mark of a trick is laid, as {at, along}. Most carriers fight from ten metres off and further, so a ring round
+# their own feet would never reach anybody. It lies on the ball but off its middle, in shares of its radius, so that a ball
+# that starts from its brakes has one way out it can make: `lean` towards the machine leaves the way back, `aside` the one
+# to the side. Where a wall or a drop shuts that way, the mark leaves another one: `rolls` says whether the ball can roll
+# that far. `drawn_m` is the radius as it is drawn: a big carrier draws a bigger ring. A fence has half its width for a
+# radius and runs `along`, across the way out. Its `at` is where it begins.
+static func laid(r: Dictionary, machine: Vector3, ball: Vector3, drawn_m: float, rolls := Callable()) -> Dictionary:
+	var back := ((ball - machine) * Vector3(1.0, 0.0, 1.0)).normalized()
+	if back == Vector3.ZERO:
+		back = Vector3.FORWARD
+	var share := float(r.get("lean", r.get("aside", 0.0)))
+	var turns: Array = LEAN_WAYS if r.has("lean") else ASIDE_WAYS
+	var out := back.rotated(Vector3.UP, turns[0])
+	if rolls.is_valid():
+		for turn: float in turns:
+			var way := back.rotated(Vector3.UP, turn)
+			if rolls.call(ball, ball + way * (drawn_m * (1.0 - share) + CLEAR_M)):
+				out = way
+				break
+	var along := out.cross(Vector3.UP)
+	return {"at": ball - out * share * drawn_m - along * float(r.get("length", 0.0)) * 0.5, "along": along}
 
 
 # How near the ball has to be for a trick to start. A lane that begins at the machine reaches no further than it is long.

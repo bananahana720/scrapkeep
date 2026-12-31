@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Weapons := preload("res://src/combat/weapons.gd")
+const WayOut := preload("res://src/combat/way_out.gd")
 
 const REACH := {"chaser": 40.0, "lobber": 75.0, "miniboss": 40.0}
 const DEFAULT_REACH := 40.0
@@ -39,6 +40,11 @@ func shown_position() -> Vector3:
 
 func planar_velocity() -> Vector3:
 	return player.planar_velocity() if sees() else Vector3.ZERO
+
+
+# Whether the ball can roll on level enough ground from one place to another. A ray or two for each metre.
+func can_roll(from: Vector3, to: Vector3) -> bool:
+	return WayOut.can_roll(from, to, player.active_body())
 
 
 func add_external_accel(accel: Vector3) -> void:

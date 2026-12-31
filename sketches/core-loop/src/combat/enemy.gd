@@ -1893,6 +1893,11 @@ func _flat_to_ball() -> Vector3:
 	return to
 
 
+# Where the mark of an elite's trick is laid. Ask once for each mark: it looks for walls round the ball.
+func _trick_laid(row: Dictionary, drawn_m: float) -> Dictionary:
+	return _EliteAffixes.laid(row, global_position, _ball(), drawn_m, target.can_roll if target.has_method("can_roll") else Callable())
+
+
 # Something a pack does at its nest until one of them notices the ball. The
 # scene moves the body; nothing here does while it lasts.
 func can_work() -> bool:
@@ -3186,11 +3191,12 @@ func _step_elite_attack(dt: float) -> void:
 	var at := global_position
 	if row.telegraph == Threat.Type.LANE:
 		if row.behaviour == "arc_fence":
-			heading = Vector3(-heading.z, 0.0, heading.x)
-			at = _ball() - heading * float(row.length) * 0.5
+			var fence := _trick_laid(row, float(row.width) * 0.5)
+			heading = fence.along
+			at = fence.at
 		_elite_warn = Telegraph.lane(world_root, terrain, row.telegraph, at, heading, row.length, row.width, row.reach)
 	else:
-		at = at - heading * float(row.offset) if row.has("offset") else _EliteAffixes.ring_at(row, at, _ball(), row.radius)
+		at = at - heading * float(row.offset) if row.has("offset") else _trick_laid(row, row.radius).at
 		_elite_warn = Telegraph.ring(world_root, terrain, row.telegraph, at, row.radius, row.reach)
 	_elite_warn.mechanic_tag = row.mechanic_tag
 	_elite_warn.warn_seconds = row.warn_seconds
