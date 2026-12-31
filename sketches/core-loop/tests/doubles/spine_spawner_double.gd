@@ -123,7 +123,7 @@ func pending_strike_source() -> String:
 	return ""
 
 
-func nearest_enemies(at: Vector3, reach: float, limit: int, exclude: Array = []) -> Array[Node3D]:
+func nearest_enemies(_at: Vector3, _reach: float, _limit: int, _exclude: Array = []) -> Array[Node3D]:
 	return []
 
 
