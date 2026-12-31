@@ -1,11 +1,11 @@
 {
-  "bake_sha256": "ce54ea3413f9e91abeb8269b4a56a2e171acc27e35e809aa99142cddbc97c755",
+  "bake_sha256": "0218bcdcfa6e4302212be10ddecf9f07cd946e95494d155740a711891bbb92b7",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 852035,
-  "edges": 304010,
+  "bytes": 852875,
+  "edges": 304012,
   "files": {
-    "deposits.bin": "c41f03f2f12b3de31c9bedbd70054e5650a5fb538997551b1763fcd3004bedb1"
+    "deposits.bin": "0c5b582fb6173e1b7d5b73d7ce51082c25697b987793df92952fc324cdf10bde"
   },
   "first_failed": "",
   "flags": {
@@ -18,13 +18,13 @@
   },
   "full_visit_m": 1761,
   "full_visit_ratio": "1.923",
-  "graph_sha256": "555de4e8e0c470b200a5d1ee4069e4716ef151eaed27dafb9a443993ec7593f5",
+  "graph_sha256": "2edfbf70c9d22b80fdfcbb25684d02a92bc38f2b6e972932d603dcf82b69ea1a",
   "line_errors": [],
   "line_path_nodes": 109,
   "longest_est_m": 3347,
   "map": "park_pit",
   "nodes": 40433,
-  "park_sha256": "b638401b13a898d4a97c36cb147b1f505fa4c5e5dd307f5a4a15875beb068a9d",
+  "park_sha256": "f1aa022f4d60c9f094d6c2c1e9ab6f12278e63e6e34b1890ec8f24a2465fc8a4",
   "pockets": [
     {
       "clear_ring": [],
@@ -190,20 +190,14 @@
     }
   ],
   "reward_ratio": "0.784",
-  "ride_edges": 6,
+  "ride_edges": 7,
   "routes": {
     "barge_ramp": [],
-    "conveyor_line": [
-      "collar_dish -> tipple_deck: no path"
-    ],
+    "conveyor_line": [],
     "east_benches": [],
     "floor_bowl": [],
-    "headframe_legs": [
-      "headframe_leg_swing_w -> tipple_deck: no path"
-    ],
-    "hoist_roof_line": [
-      "hoist_house -> tipple_deck: no path"
-    ],
+    "headframe_legs": [],
+    "hoist_roof_line": [],
     "hoist_yard": [],
     "main": [],
     "tailings_slide": [],
@@ -274,6 +268,14 @@
         "viable": true
       },
       {
+        "cost": 937.7,
+        "d_landmark": 64.1,
+        "name": "tipple_deck",
+        "on_route": true,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 840.2,
         "d_landmark": 84.0,
         "name": "ore_pile_sw",
@@ -282,7 +284,7 @@
         "viable": false
       },
       {
-        "cost": 832.8,
+        "cost": 833.0,
         "d_landmark": 110.0,
         "name": "ore_pile_mid",
         "on_route": false,
@@ -429,7 +431,7 @@
     "count": 137,
     "crossings": {
       "drop": 85,
-      "ride": 5,
+      "ride": 6,
       "walk": 247
     },
     "hidden": [

@@ -156,7 +156,8 @@ func step(warden, delta: float) -> void:
 		# A lift can be built after the fight has begun.
 		if _crews_held:
 			_still_lifts(warden, true)
-	ore.step(delta, away <= ENGAGE_REACH, hoist.phase)
+	# He sleeps nearer than his ore reaches: until he is awake none falls.
+	ore.step(delta, _called and away <= ENGAGE_REACH, hoist.phase)
 
 
 func on_chunk_lost(warden, left: int) -> void:

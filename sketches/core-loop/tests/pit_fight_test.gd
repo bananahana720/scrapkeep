@@ -396,6 +396,17 @@ func _wakes() -> void:
 	player.reset_to(far)
 	await physics_frame
 	var asleep: bool = not game.flow.engaged() and pit.job(warden) == ""
+	# Within the reach of his ore, outside his own. The first load would hang after 4 s.
+	var beside: Vector3 = rig.global_position + out * (Fight.CALL_REACH + 12.0)
+	beside.y = game.ctx.terrain.height(beside.x, beside.z) + 1.05
+	var fell := 0
+	for i in 5 * Engine.physics_ticks_per_second:
+		player.reset_to(beside)
+		await physics_frame
+		fell = maxi(fell, pit.ore.falls.size())
+	t.check("while he sleeps no ore falls", fell == 0 and not game.flow.engaged(), "%d loads" % fell)
+	player.reset_to(far)
+	await physics_frame
 	game.ctx.calm = false
 	locks.row = LockRows.row("park_pit")
 	locks.call_wave(0, rig.global_position + out * CREW_OUT)
