@@ -695,6 +695,7 @@ func _stand_apart(way: Vector3, delta: float) -> Vector3:
 			_stands_left = STANDS_S
 	if _stands_left <= 0.0 or _movement_index == null:
 		return way
+	@warning_ignore("unsafe_method_access")
 	var push: Vector3 = _movement_index.separation_for(global_position, radius * 2.0 + 1.0, 0.0, self, way.normalized())
 	push.y = 0.0
 	if push.length() < 0.05:

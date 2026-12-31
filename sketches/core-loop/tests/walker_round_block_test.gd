@@ -1,9 +1,11 @@
 # smoke: fixed-fps=90
 extends SceneTree
+@warning_ignore_start("unsafe_method_access")
 
 # A chaser whose straight way to a ball at rest ends square against something solid goes round it. Before this guard
 # it pushed against the block for as long as the ball lay there, just out of its own reach, and never attacked.
 
+const Context := preload("res://src/core/context.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -22,7 +24,7 @@ const EDGE_RAD := 0.1
 const RATES := [60, 90, 120]
 
 var _t := T.new("walker_round_block_test")
-var _game
+var _game: Game
 var _ball := Vector3.ZERO
 
 
@@ -61,6 +63,7 @@ func _attacks_from_the_edge(far: float, side: float) -> float:
 
 # Two that wait and drift the same way meet a wall one behind the other. For how many of the last ticks they stand in one place.
 func _in_one_place(side: float) -> int:
+	var ctx: Context = _game.ctx
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	await _frames(Engine.physics_ticks_per_second * 2)
@@ -73,7 +76,7 @@ func _in_one_place(side: float) -> int:
 	var pair: Array[Chaser] = []
 	for i in 3:
 		var at := from - along * 0.4 * i
-		var unit: Chaser = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.z, 1.8))
+		var unit: Chaser = ctx.spawner.spawn_enemy("chaser", ctx.terrain.drop_point(at.x, at.z, 1.8))
 		# Every second one turns the other way: that one goes.
 		if i == 1:
 			unit.free()
@@ -95,6 +98,7 @@ func _in_one_place(side: float) -> int:
 
 
 func _block(at: Vector3, way: Vector3, wide_m: float) -> StaticBody3D:
+	var ctx: Context = _game.ctx
 	var block := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -102,13 +106,14 @@ func _block(at: Vector3, way: Vector3, wide_m: float) -> StaticBody3D:
 	shape.shape = box
 	block.add_child(shape)
 	root.add_child(block)
-	block.global_transform = Transform3D(Basis.looking_at(way), Vector3(at.x, _game.ctx.terrain.height(at.x, at.z), at.z))
+	block.global_transform = Transform3D(Basis.looking_at(way), Vector3(at.x, ctx.terrain.height(at.x, at.z), at.z))
 	return block
 
 
 # Puts a chaser there and takes it and the block away again.
 func _winds_up_after(from: Vector3, block: StaticBody3D) -> float:
-	var unit = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(from.x, from.z, 1.8))
+	var ctx: Context = _game.ctx
+	var unit = ctx.spawner.spawn_enemy("chaser", ctx.terrain.drop_point(from.x, from.z, 1.8))
 	unit.hp = 1000000.0
 	var after := -1.0
 	for tick in int(WAIT_S * Engine.physics_ticks_per_second):
@@ -135,8 +140,9 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(99999.0)
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
-	var spawn: Vector3 = _game.ctx.terrain.spawn_point(1)
-	_ball = _game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
+	var ctx: Context = _game.ctx
+	var spawn: Vector3 = ctx.terrain.spawn_point(1)
+	_ball = ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
 		await _pass("%d Hz: " % hz)
