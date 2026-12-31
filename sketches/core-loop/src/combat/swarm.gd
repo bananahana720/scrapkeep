@@ -14,6 +14,7 @@ const ROW_GAP := 1.5
 const STANDOFF := 16.0
 const RACK_GAP := SPACING * 3.5
 const BANK_TICKS := 8
+const BODY_PAD := 2.5
 const GUARD_RADIUS := 9.0
 const FORM_SPEED := 9.0
 const IN_SLOT := 1.0
@@ -270,15 +271,8 @@ func _post(ball: Vector3) -> Vector3:
 func _clearance(side: Vector3) -> float:
 	if fleet == null or fleet.get("combat") == null or fleet.combat.get("spatial_hash") == null:
 		return 0.0
-	var seen := {}
 	var lateral := 0.0
-	for body in fleet.combat.spatial_hash.query_radius(centre, RACK_GAP + ROW_GAP * 2.0):
-		if not body.get("is_swarm"):
-			continue
-		var peer = body.swarm
-		if peer == null or peer == self or seen.has(peer):
-			continue
-		seen[peer] = true
+	for peer: Variant in _racks_near():
 		var offset: Vector3 = centre - peer.centre
 		offset.y = 0.0
 		var gap := offset.length()
@@ -288,6 +282,45 @@ func _clearance(side: Vector3) -> float:
 		var sign_side := signf(cross) if absf(cross) > 0.15 else signf(_order - peer._order)
 		lateral += sign_side * (RACK_GAP - gap)
 	return clampf(lateral, -RACK_GAP, RACK_GAP)
+
+
+# The other racks with a living drone near this one's middle. In a crowd the table that steps it knows the racks, and to
+# look through those few costs far less than to go through every machine that stands here.
+func _racks_near() -> Array:
+	var reach := RACK_GAP + ROW_GAP * 2.0
+	var known: Array = []
+	if fleet.combat is Object:
+		var combat: Object = fleet.combat
+		if combat.has_method("crowd_table"):
+			var table: Object = combat.call("crowd_table")
+			known = table.call("racks")
+	var near := []
+	if self in known:
+		for rack: Object in known:
+			var middle: Vector3 = rack.get("centre")
+			if rack != self and _flat_sq(middle) < RACK_GAP * RACK_GAP and rack.call("has_drone_near", centre, reach + BODY_PAD):
+				near.append(rack)
+		return near
+	for body: Node3D in fleet.combat.spatial_hash.query_radius(centre, reach, BODY_PAD):
+		var rack: Variant = body.get("swarm") if body.get("is_swarm") else null
+		if rack != null and rack != self and not rack in near:
+			near.append(rack)
+	return near
+
+
+func has_drone_near(at: Vector3, reach: float) -> bool:
+	for drone: Variant in drones:
+		if not is_instance_valid(drone):
+			continue
+		var body: Node3D = drone
+		var off := body.global_position - at
+		if off.x * off.x + off.z * off.z <= reach * reach and not body.call("is_dead"):
+			return true
+	return false
+
+
+func _flat_sq(at: Vector3) -> float:
+	return Vector2(centre.x - at.x, centre.z - at.z).length_squared()
 
 
 func _radius() -> float:
