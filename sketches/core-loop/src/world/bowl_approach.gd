@@ -6,6 +6,7 @@ const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
+const RoadsideRows := preload("res://src/world/roadside_rows.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 
 
@@ -63,6 +64,7 @@ var _puffs: Array = []
 var _smoke_clock := 0.0
 var _furnace_home := Vector3.ZERO
 var _piece_models: Array = []
+var _kit := {}
 
 
 func setup(context) -> void:
@@ -73,12 +75,12 @@ func setup(context) -> void:
 	set_process(false)
 
 
-static func plan(points: PackedVector2Array, gaps: Array, clear_of: Array, ground: Callable, anchors := {}) -> Dictionary:
+static func plan(points: PackedVector2Array, gaps: Array, clear_of: Array, ground: Callable, anchors := {}, kit := {}) -> Dictionary:
 	var out := {"racks": [], "bridge": {}}
 	var total := 0.0
 	for i in range(1, points.size()):
 		total += points[i].distance_to(points[i - 1])
-	var floor_m := maxf(STEP_M, total - LAST_M)
+	var floor_m := maxf(STEP_M, total - float(kit.get("last_m", LAST_M)))
 	var d := total - STEP_M
 	while d >= floor_m and out["bridge"].is_empty():
 		if _suits(points, d - PLATE_DEEP_M, d + PLATE_DEEP_M, GANTRY_WIDE_M * 0.5, gaps, clear_of, ground, anchors):
@@ -89,7 +91,7 @@ static func plan(points: PackedVector2Array, gaps: Array, clear_of: Array, groun
 		d -= STEP_M
 	var run := CRATE_STEP_M * (CRATES - 1)
 	var next: float = (float(out["bridge"]["along"]) if not out["bridge"].is_empty() else total) - RACK_EVERY_M * 0.5
-	while out["racks"].size() < RACKS and next - run >= floor_m:
+	while out["racks"].size() < int(kit.get("racks", RACKS)) and next - run >= floor_m:
 		var from := next - run
 		if _suits(points, from, next, RACK_SIDE_M, gaps, clear_of, ground, anchors):
 			var first := SurveyPosts.along(points, from)
@@ -181,7 +183,7 @@ static func plan_for(map, ground: Callable, placer: ParkRecipes.Placer = null) -
 			if not anchors.has(cell):
 				anchors[cell] = []
 			anchors[cell].append(post)
-	return plan(trail["points"], trail.get("gaps", []), clear_of, ground, anchors)
+	return plan(trail["points"], trail.get("gaps", []), clear_of, ground, anchors, RoadsideRows.of(trail))
 
 
 static func stand_in(home: Vector3, radius: float, eye: Vector3, far: float) -> Transform3D:
@@ -205,10 +207,9 @@ func build(stage: int, planned: Dictionary) -> void:
 	var map = ctx.terrain.map_for(stage)
 	if planned.is_empty():
 		return
+	_kit = RoadsideRows.of(map.scrap_trail)
 	_rng.seed = hash([ctx.rng.seed, ctx.run.run_seed, stage, "bowl_approach"])
-	if _piece_models.is_empty() and ResourceLoader.exists(PIECES % "a"):
-		for k in 4:
-			_piece_models.append(load(PIECES % "abcd"[k]))
+	_piece_models = piece_paths(_kit).filter(func(path: String) -> bool: return ResourceLoader.exists(path)).map(func(path: String) -> Resource: return load(path))
 	for row in planned["racks"]:
 		var yaw: float = atan2(row["heading"].x, row["heading"].y)
 		var rack := _rack()
@@ -237,13 +238,15 @@ func build(stage: int, planned: Dictionary) -> void:
 		node.rotation.y = atan2(heading.x, heading.y)
 		bridge = {"node": node, "at": planned["bridge"]["at"], "heading": heading, "side": 0.0, "weighed": ctx.given.taken(BRIDGE_ID),
 			"board": node.get_meta("board")}
+	set_physics_process(true)
+	if not _kit.is_empty():
+		return
 	var smoke: Vector2 = map.approach["smoke"]
 	furnace = _furnace()
 	add_child(furnace)
 	var edge := ParkTerrain.HALF - 10.0
 	_furnace_home = Vector3(smoke.x, ctx.terrain.height(clampf(smoke.x, -edge, edge), clampf(smoke.y, -edge, edge)), smoke.y)
 	furnace.global_position = _furnace_home
-	set_physics_process(true)
 	set_process(true)
 
 
@@ -297,8 +300,13 @@ func _weigh(ball: Vector3, velocity: Vector3, fast: bool) -> void:
 	var board = bridge["board"]
 	if board != null:
 		board.text = str(roundi(weighed))
-		board.modulate = Palette.AMBER
+		board.modulate = Palette.AMBER if _kit.is_empty() else Palette.LEDGER
 	_throw(ball, velocity.normalized(), pay(weighed))
+
+
+# The models a crate of this roadside bursts into.
+static func piece_paths(kit: Dictionary) -> Array:
+	return kit.get("pieces", ["a", "b", "c", "d"].map(func(k: String) -> String: return PIECES % k))
 
 
 static func pay(heft: float) -> int:
@@ -317,12 +325,15 @@ func _burst(row: Dictionary, index: int, ball: Vector3, velocity: Vector3) -> vo
 	_throw(ball, velocity.normalized(), CRATE_SCRAP)
 	var crate: Node3D = row["crates"][index]
 	var way := velocity.normalized()
-	if ResourceLoader.exists(PIECES % "a"):
+	if not _piece_models.is_empty():
 		crate.hide()
-		for k in 4:
+		for k in _piece_models.size():
 			var piece := Node3D.new()
 			add_child(piece)
-			ModelKit.whole(PIECES % "abcd"[k], piece)
+			if _kit.is_empty():
+				ModelKit.whole(_piece_models[k].resource_path, piece)
+			else:
+				var _model := SurveyPosts.stand({"model": _piece_models[k].resource_path, "scale": 1.0}, _kit["world"], piece)
 			LoosePaint.wear(piece)
 			piece.global_position = crate.global_position + Vector3.UP * CRATE_M * 0.5
 			var out := (way + Vector3.UP.cross(way) * (float(k) - 1.5) * 0.5 + Vector3.UP * (0.4 + 0.2 * (k % 2))).normalized()
@@ -364,6 +375,9 @@ func _box(size: Vector3, at: Vector3, color: Color, parent: Node3D, glow := 0.0,
 
 func _crate() -> Node3D:
 	var crate := Node3D.new()
+	if not _kit.is_empty():
+		var _model := SurveyPosts.stand(_kit["crate"], _kit["world"], crate)
+		return crate
 	if ModelKit.whole(CRATE, crate) != null:
 		PropMeshes.weather_node_materials(crate, 2.2)
 		return crate
@@ -374,6 +388,9 @@ func _crate() -> Node3D:
 
 func _rack() -> Node3D:
 	var rack := Node3D.new()
+	if not _kit.is_empty():
+		var _model := SurveyPosts.stand(_kit["rack"], _kit["world"], rack)
+		return rack
 	if ModelKit.whole(RACK, rack) != null:
 		PropMeshes.weather_node_materials(rack, 2.8)
 		return rack
@@ -389,7 +406,9 @@ func _rack() -> Node3D:
 
 func _gantry() -> Node3D:
 	var gantry := Node3D.new()
-	if ModelKit.whole(GANTRY, gantry) == null:
+	if not _kit.is_empty():
+		var _model := SurveyPosts.stand(_kit["gate"], _kit["world"], gantry)
+	elif ModelKit.whole(GANTRY, gantry) == null:
 		for x in [-GANTRY_WIDE_M * 0.5, GANTRY_WIDE_M * 0.5]:
 			_box(Vector3(1.0, GANTRY_TALL_M, 1.6), Vector3(x, GANTRY_TALL_M * 0.5, 0.0), Palette.RUST, gantry)
 		_box(Vector3(GANTRY_WIDE_M + 1.0, 1.6, 1.6), Vector3(0.0, GANTRY_TALL_M - 0.8, 0.0), Palette.RUST, gantry)
@@ -402,7 +421,8 @@ func _gantry() -> Node3D:
 			view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	var plate_node := MeshInstance3D.new()
 	plate_node.mesh = PropMeshes.weighbridge_plate(Vector3(PLATE_HALF_M * 2.0, 0.12, PLATE_DEEP_M * 2.0))
-	plate_node.material_override = PropMeshes.weathered_material(Palette.AMBER.lerp(Palette.COPPER, 0.25), 0.66, 0.38, 0.0, "weigh_plate")
+	plate_node.material_override = PropMeshes.weathered_material(Palette.AMBER.lerp(Palette.COPPER, 0.25), 0.66, 0.38, 0.0, "weigh_plate") if _kit.is_empty() \
+		else PropMeshes.weathered_material(Palette.LEDGER, 0.66, 0.38, 0.0, "weigh_plate_cream")
 	plate_node.position = Vector3(0.0, PLATE_TOP_M, 0.0)
 	gantry.add_child(plate_node)
 	var board := Label3D.new()

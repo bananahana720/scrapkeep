@@ -433,8 +433,9 @@ func _fight(tag: String) -> void:
 	# Whatever is out when he falls: here a rogue that fights and is in the picture.
 	var at: Vector3 = warden.global_position
 	_put(at + Vector3(40.0, 0.0, 0.0))
-	var rogue := _rogue_at(at + Vector3(60.0, 0.0, 0.0))
+	# It comes in the last tick of his fight: one that is out before that is sent home at once.
 	await physics_frame
+	var rogue := _rogue_at(at + Vector3(60.0, 0.0, 0.0))
 	_game.flow.unseal()
 	var beaten: String = Objectives.done_words("warden")
 	_t.eq(tag + "(premise) his fall is said", _game.hud.plate_shown()["words"], beaten)

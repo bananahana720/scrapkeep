@@ -1,4 +1,4 @@
-"""Water and steam, synthesized: the Spillway's world effects (BACKLOG FX-09) and the closed water tube.
+"""Water, steam and mine works, synthesized: the world effects of the Spillway (BACKLOG FX-09) and the Dig, and the closed water tube.
 
     python3 -I world_sfx.py <assets/audio/world>
 
@@ -22,6 +22,13 @@ no pulse on the 129 BPM grid.
                              inside it. The tube shows as three broad humps too wide to be a note
   tube_ring.wav      0.45 s  one ring of the tube going by: a soft push of air
   tube_open.wav       1.9 s  the air letting go as the tube ends: a wide breath over a low heave
+  headframe_rope.wav  6.0 s  loop: the hoist rope running over its wheel, one turn of the wheel long
+  headframe_creak.wav 1.4 s  the wheel's bearing giving once a turn: dry timber and iron, sinking
+  cave_vent.wav       5.0 s  loop: steam out of a grate, two soft breaths long
+  ore_trolley.wav     4.0 s  loop: an ore carrier on its rail, iron wheels rumbling over the joints
+  lake_lap.wav        9.0 s  loop: still water licking at stone, more silence than water
+  sinkhole_breath.wav 8.0 s  loop: air going down a very deep hole
+  cave_splash.wav     1.1 s  spill_splash in the dark: lower, its bright spray gone, a short tail of rock
 
 Loops are made periodic (noise shaped in one FFT over the whole loop, every modulation a whole
 number of cycles, pops wrapped round the end), so they repeat without a seam. One-shots peak at
@@ -208,6 +215,87 @@ def tube_open():
     return breath + heave * 0.8
 
 
+def headframe_rope():
+    r = rng("headframe_rope")
+    n = round(6.0 * SR)
+    whirr = shaped(n, r, 160, 850, -2.0) * lfo(n, 1, 0.22) * lfo(n, 62, 0.28, 0.6)
+    drum = shaped(n, r, 45, 170, -1.0) * lfo(n, 2, 0.25, 1.4)
+    return whirr + drum * 0.7
+
+
+def headframe_creak():
+    """A dry bearing sticks and slips: soft knocks that come slower and slower, heard through the frame."""
+    r = rng("headframe_creak")
+    n = round(1.4 * SR)
+    out = np.zeros(n)
+    at = 0.03
+    while at < 1.05:
+        k = round(0.12 * SR)
+        t = np.arange(k) / SR
+        knock = sum(g * np.sin(2 * np.pi * hz * r.uniform(0.985, 1.015) * t) * np.exp(-t / d)
+                    for hz, g, d in ((128, 0.8, 0.030), (287, 1.0, 0.018), (455, 0.5, 0.011)))
+        knock += shaped(k, r, 250, 1400, -2.0) * np.exp(-t / 0.006) * 0.5
+        swell = np.sin(np.pi * np.clip(at / 1.1, 0, 1)) ** 0.7
+        place(out, at, knock * swell * r.uniform(0.7, 1.0))
+        at += 1 / (34 - 15 * at) * r.uniform(0.92, 1.08)
+    return out
+
+
+def cave_vent():
+    r = rng("cave_vent")
+    n = round(5.0 * SR)
+    jet = shaped(n, r, 420, 3400, -3.0) * lfo(n, 2, 0.45) * lfo(n, 7, 0.12, 0.9)
+    throat = shaped(n, r, 90, 420, -1.5) * lfo(n, 2, 0.30, 0.5)
+    return jet + throat * 0.6
+
+
+def ore_trolley():
+    r = rng("ore_trolley")
+    n = round(4.0 * SR)
+    out = shaped(n, r, 40, 330, -2.0) * lfo(n, 3, 0.18) + shaped(n, r, 500, 1700, -3.0) * lfo(n, 38, 0.4) * 0.30
+    # Two axles over each joint of the rail.
+    for joint in (0.31, 1.36, 2.29, 3.38):
+        for axle, loud in ((0.0, 0.42), (0.13, 0.32)):
+            k = round(0.16 * SR)
+            t = np.arange(k) / SR
+            place(out, joint + axle, (np.sin(2 * np.pi * 88 * t) * np.exp(-t / 0.035)
+                  + shaped(k, r, 200, 1300) * np.exp(-t / 0.012) * 0.6) * env(k, 0.003, 0.05) * loud, wrap=True)
+    return out
+
+
+def lake_lap():
+    r = rng("lake_lap")
+    n = round(9.0 * SR)
+    out = shaped(n, r, 90, 700, -3.0) * lfo(n, 2, 0.4) * 0.16
+    for at, loud in ((0.4, 0.8), (1.5, 0.55), (2.3, 0.9), (3.7, 0.65), (4.5, 1.0), (5.9, 0.6), (6.8, 0.85), (8.0, 0.7)):
+        k = round(r.uniform(0.75, 1.1) * SR)
+        place(out, at, shaped(k, r, 160, 1300, -3.0) * env(k, 0.16, 0.55) * loud * 0.46, wrap=True)
+        for _ in range(r.integers(1, 4)):
+            place(out, at + r.uniform(0.15, 0.6), drop(r.uniform(420, 820), 0.07, r) * loud * r.uniform(0.05, 0.12), wrap=True)
+    return out
+
+
+def sinkhole_breath():
+    r = rng("sinkhole_breath")
+    n = round(8.0 * SR)
+    air = shaped(n, r, 60, 700, -3.0) * lfo(n, 1, 0.35) * lfo(n, 3, 0.12, 1.7)
+    return humps(air, ((110, 5.0, 0.35), (240, 4.0, 0.30))) + shaped(n, r, 900, 2200, -3.0) * lfo(n, 2, 0.5, 0.8) * 0.10
+
+
+def cave_splash():
+    n = round(1.1 * SR)
+    dry = np.zeros(n)
+    splash = spill_splash()
+    low = np.interp(np.arange(round(len(splash) * 1.25)) / 1.25, np.arange(len(splash)), splash)
+    dry[:min(n, len(low))] = low[:n]
+    # The echo is padded to twice the length, so it cannot come round to the front.
+    tail = shaped(n, rng("cave_splash"), 150, 1100, -2.0) * decay(n, 0.22) * env(n, 0.02, 0.3)
+    wet = np.fft.irfft(np.fft.rfft(dry, 2 * n) * np.fft.rfft(tail, 2 * n), 2 * n)[:n]
+    spec = np.fft.rfft(np.concatenate([dry + wet / np.abs(wet).max() * 0.35, np.zeros(n)]))
+    f = np.fft.rfftfreq(2 * n, 1 / SR)
+    return np.fft.irfft(spec / (1 + (f / 1300) ** 4), 2 * n)[:n]
+
+
 def halved(x):
     """A loop at half the rate, exact because the loop is periodic."""
     n = len(x)
@@ -234,7 +322,10 @@ def write(path, x, loop=False, rate=SR):
 SOUNDS = (("spill_splash", spill_splash, False), ("spill_wake", spill_wake, True), ("spill_falls", spill_falls, True),
           ("dam_curtain", dam_curtain, True), ("steam_breath", steam_breath, False),
           ("penstock_vent", penstock_vent, False), ("flood_foam", flood_foam, True),
-          ("tube_water", tube_water, True, SR // 2), ("tube_ring", tube_ring, False), ("tube_open", tube_open, False))
+          ("tube_water", tube_water, True, SR // 2), ("tube_ring", tube_ring, False), ("tube_open", tube_open, False),
+          ("headframe_rope", headframe_rope, True), ("headframe_creak", headframe_creak, False),
+          ("cave_vent", cave_vent, True), ("ore_trolley", ore_trolley, True), ("lake_lap", lake_lap, True),
+          ("sinkhole_breath", sinkhole_breath, True), ("cave_splash", cave_splash, False))
 
 
 def main(argv):

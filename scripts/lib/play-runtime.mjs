@@ -94,7 +94,7 @@ export function shareShaders(out, env, store = shaderStore) {
 
 export function launch(
   out,
-  { size, game, engine = [], headless = false, sink, fps = 60, shaders },
+  { size, game, engine = [], headless = false, sink, fps = 60, shaders, checkout = root },
 ) {
   mkdirSync(out, { recursive: true });
   claimState(path.join(out, "state"));
@@ -103,6 +103,7 @@ export function launch(
   if (!headless) shareShaders(out, env, shaders);
   const spec = buildGodotLaunchSpec({
     godotBin: requireGodotBinary(),
+    sketchDir: path.join(checkout, "sketches/core-loop"),
     mode: headless ? "headless" : "drawn",
     size,
     engineArgs: engine,
@@ -133,7 +134,7 @@ export function launch(
     return spawn(cmd.command, cmd.args, {
       env: cmd.env,
       detached: true,
-      cwd: root,
+      cwd: checkout,
       stdio: ["ignore", log, log],
     });
   } finally {

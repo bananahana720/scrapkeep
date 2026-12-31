@@ -1,19 +1,23 @@
 extends RefCounted
 # The great ball's fight in the hands of whoever drives it by orders: key 7 goes on to the next phase, key 5 to the end of the
-# climb, 0 puts the ball at the start of the phase, and the log says what the picture and the sound tell a player.
+# climb, 0 puts the ball at the start of the phase, 8 stands a machine in front of the ball, and the log says what the picture and
+# the sound tell a player.
 
 const GreatBout := preload("res://src/world/great_bout.gd")
 const GreatFight := preload("res://src/presentation/great_fight.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 
 const BEHIND_M := 15.0
 const SPEED := 14.0
+const AHEAD_M := 12.0
 
-var game
+var game: Variant
 var fight: GreatFight
 var _was := {}
 
 
-func _init(game_ref, fight_ref) -> void:
+func _init(game_ref: Variant, fight_ref: GreatFight) -> void:
 	game = game_ref
 	fight = fight_ref
 	_tell()
@@ -29,7 +33,20 @@ func step() -> void:
 	if _fresh(KEY_5):
 		fight.begin(GreatBout.THROWN, 0)
 		put(fight.start_behind(BEHIND_M), 6.0)
+	if _fresh(KEY_8):
+		_stand_machine()
 	tell_where()
+
+
+# To see how a machine reads in this light; the fight itself has none.
+func _stand_machine() -> void:
+	var player: PlayerBall = game.player
+	var camera: ChaseCamera = game.camera
+	var spawner: Object = game.ctx.spawner
+	var at := player.shown_position() - camera.yaw_basis().z * AHEAD_M
+	var machine: Node3D = spawner.call("spawn_enemy", "pit_jaw", at + Vector3.UP * 2.0)
+	if machine != null:
+		machine.set_physics_process(false)
 
 
 func put(at: Array, speed: float) -> void:
@@ -61,7 +78,7 @@ func tell_where() -> void:
 func _tell() -> void:
 	fight.began.connect(func(which):
 		print("[heat] PHASE %d" % (which + 1)))
-	fight.struck.connect(func(_hot): print("[heat] STRUCK at ", fight.to_local(game.player.shown_position()).round()))
+	fight.bout.struck.connect(func(_v): print("[heat] STRUCK at ", fight.to_local(game.player.shown_position()).round()))
 	fight.bout.pushed.connect(func(strength, on_beat, steamed, _v):
 		print("[heat] PUSH %.2f%s%s, off %.1f, %.0f m/s" % [strength, " BEAT" if on_beat else "", " STEAM" if steamed else "", fight.bout.off, fight.bout.speed.length()]))
 	fight.bout.opened.connect(func(mouth, _at): print("[heat] MOUTH %d open" % (mouth + 1)))
@@ -74,7 +91,8 @@ func _tell() -> void:
 	fight.home.connect(func(): print("[heat] HOME"))
 	fight.daylight.connect(func(): print("[heat] DAYLIGHT"))
 	fight.rest.drew_breath.connect(func(): print("[heat] BREATH"))
-	fight.rest.thrown.connect(func(_v): print("[heat] THROWN UP"))
+	fight.rest.thrown.connect(func(_v: Vector3) -> void: print("[heat] THROWN UP"))
 	fight.gone_up.connect(func():
-		var off: Vector3 = game.player.shown_position() - fight.stone_at()
+		var player: PlayerBall = game.player
+		var off: Vector3 = player.shown_position() - fight.stone_at()
 		print("[heat] THROUGH THE HOLE %.0f m off its middle" % Vector2(off.x, off.z).length()))

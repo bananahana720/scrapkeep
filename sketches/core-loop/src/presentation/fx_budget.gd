@@ -52,6 +52,9 @@ const ROWS := {
 		"what": "Rivet's muzzle flashes and spent casings, one MultiMesh each; CASINGS alive at most"},
 	"thermal_column": {"unit": "draws", "owner": "res://src/presentation/highdraft_fx.gd",
 		"read": "thermal_views", "worlds": "highdraft", "per": "thermal column", "what": "a thermal's motes and streaks multimeshes"},
+	"weapon_eject": {"unit": "draws", "owner": "res://src/presentation/weapon_eject_fx.gd",
+		"const": "DRAWS", "more": {"nodes": "POOL_TOTAL"}, "worlds": "all",
+		"what": "pooled weapon casings, copper spark beads, chads, and scrap shards"},
 }
 
 const BEAM_LAYERS := 2

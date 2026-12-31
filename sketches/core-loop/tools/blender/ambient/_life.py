@@ -302,6 +302,45 @@ class Critter:
             p.paint(cap0, SLOT, c0)
             p.paint(cap1, SLOT, c1)
 
+    def blade(self, bone, colors, sections, down=0.0):
+        """A closed thin wing lofted root to tip. sections: [(x, y, lead, trail, thick)] along Godot X: the front edge at `lead`
+        and the back edge at `trail` on Z. colors: (upper side, back half of the upper side, under side). `down` bows the
+        middle of the chord up, as a wing that holds air."""
+        p = self.part(bone)
+        with p.region(bevel=0, subsurf=0, detail=1):
+            rings = []
+            for x, y, lead, trail, thick in sections:
+                mid = lead + (trail - lead) * 0.42
+                bow = down * (trail - lead)
+                rings.append([p.bm.verts.new(_B @ Vector(q)) for q in (
+                    (x, y, lead), (x, y + bow + thick / 2, mid), (x, y, trail), (x, y + bow - thick / 2, mid))])
+            sides = [[], [], [], []]
+            for a, b in zip(rings, rings[1:]):
+                for j in range(4):
+                    sides[j].append(p.bm.faces.new((a[j], a[(j + 1) % 4], b[(j + 1) % 4], b[j])))
+            ends = [p.bm.faces.new(rings[0]), p.bm.faces.new(rings[-1])]
+            bmesh.ops.recalc_face_normals(p.bm, faces=[f for side in sides for f in side] + ends)
+            p.paint(sides[0] + ends, SLOT, self.col(colors[0]))
+            p.paint(sides[1], SLOT, self.col(colors[1]))
+            p.paint(sides[2] + sides[3], SLOT, self.col(colors[2]))
+
+    def skin(self, bone, color, rows, thick=0.003):
+        """A closed sheet of skin between bones. rows: the same number of Godot points in each row; the sheet is `thick` along Z."""
+        p = self.part(bone)
+        with p.region(bevel=0, subsurf=0, detail=1):
+            front, back = ([[p.bm.verts.new(_B @ (Vector(q) + Vector((0, 0, z)))) for q in row] for row in rows] for z in (-thick / 2, thick / 2))
+            faces = []
+            n, m = len(rows), len(rows[0])
+            for i in range(n - 1):
+                for j in range(m - 1):
+                    for g in (front, back):
+                        faces.append(p.bm.faces.new((g[i][j], g[i][j + 1], g[i + 1][j + 1], g[i + 1][j])))
+            rim = [(0, j) for j in range(m)] + [(i, m - 1) for i in range(1, n)] + [(n - 1, j) for j in range(m - 2, -1, -1)] + [(i, 0) for i in range(n - 2, 0, -1)]
+            for a, b in zip(rim, rim[1:] + rim[:1]):
+                faces.append(p.bm.faces.new((front[a[0]][a[1]], front[b[0]][b[1]], back[b[0]][b[1]], back[a[0]][a[1]])))
+            bmesh.ops.recalc_face_normals(p.bm, faces=faces)
+            p.paint(faces, SLOT, self.col(color))
+
     def frustum(self, bone, color, a, b, r0, r1, sides=12, subsurf=0):
         """Closed watertight tapered cylinder/frustum from Godot point a (radius r0) to b (radius r1)."""
         p = self.part(bone)
@@ -570,3 +609,17 @@ class Critter:
         if a["stills"]:
             self.stills(a["stills"])
         return stats
+
+
+def pair(left, right, pitch=0.0, yaw=0.0, roll=0.0):
+    """One pose for a left and a right limb: yaw turns both back, roll lifts both."""
+    return {left: {"rot": (pitch, yaw, -roll)}, right: {"rot": (pitch, -yaw, roll)}}
+
+
+def tracks(frames):
+    """[(frame at 30 a second, {bone: pose})] -> bone -> [(seconds, pose)], as cycle() and oneshot() want it."""
+    out = {}
+    for at, poses in frames:
+        for bone, pose in poses.items():
+            out.setdefault(bone, []).append((round(at / FPS, 4), pose))
+    return out

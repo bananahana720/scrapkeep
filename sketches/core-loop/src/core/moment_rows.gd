@@ -60,6 +60,7 @@ const ROWS := {
 	"gave_away": {"rank": 55, "wait": 20.0, "earlier_park": true},
 	"cage_thanks": {"rank": 75, "wait": 8.0, "set_piece": true, "alone": true, "named_only": true},
 	"bell_answer": {"rank": 72, "wait": 8.0, "set_piece": true},
+	"trail_ridden": {"rank": 73, "wait": 12.0, "set_piece": true},
 	"supper": {"rank": 71, "wait": 30.0, "set_piece": true},
 	"radio_back": {"rank": 76, "wait": 4.0, "set_piece": true},
 	"present_used": {"rank": 56, "wait": 4.0, "set_piece": true},
