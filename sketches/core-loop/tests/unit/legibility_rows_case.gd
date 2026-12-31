@@ -36,7 +36,6 @@ const LIVE_ALLOWED := {
 	"ultimate_ready": "the meter's ready cue by design: live mint means the ultimate works now (SKILL-BAR.md section 4)",
 	"ultimate_started": "the set piece in flight, the ultimate verb working (SKILL-BAR.md section 7, unit B3)",
 	"ultimate_peak": "the set piece's peak, the same verb (SKILL-BAR.md section 7, unit B3)",
-	"death_averted": "the player's own part saves them: teal is mine, and amber stays with the goal",
 }
 # Scrap, rewards and rides: the world offering or paying.
 const PAYING := {"ROWS": ["scrap_collected", "core_gained", "stage_cleared", "run_ended", "beacon_unsealed", "launched"],
