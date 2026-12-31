@@ -1,0 +1,164 @@
+{
+ "assets": [
+  {
+   "id": "scene_flume_bridge_bell",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_bell.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "Flume bridge 1.96 m bronze warning bell with Hit_bell and Hit_clapper pivots under a pitched timber gable."
+   },
+   "exception": {
+    "tris": 3512,
+    "verts": 7026,
+    "draws": 8
+   },
+   "exception_why": "Three separate articulated nodes (static frame, Hit_bell, Hit_clapper) across bronze patina, brass, timber grey, and steel pipe slots."
+  },
+  {
+   "id": "scene_flume_bridge_bell_lod1",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_bell_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "LOD1 of flume_bridge_bell preserving Hit_bell and Hit_clapper."
+   },
+   "exception": {
+    "verts": 4994,
+    "draws": 8
+   },
+   "exception_why": "Three separate articulated nodes (static frame, Hit_bell, Hit_clapper) across 4 material slots."
+  },
+  {
+   "id": "scene_flume_bridge_bell_lod2",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_bell_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "LOD2 of flume_bridge_bell preserving Hit_bell and Hit_clapper."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Three separate articulated nodes (static frame, Hit_bell, Hit_clapper) across 4 material slots."
+  },
+  {
+   "id": "scene_flume_bridge_hut",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_hut.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "Weathered 3.4 x 6.0 m Flume bridge crew hut with hinged Hut_door, tin roof sheets, washing line, and SmokeEmit."
+   },
+   "exception": {
+    "draws": 7
+   },
+   "exception_why": "Static hut plus hinged Hut_door node across timber, tin rust, steel pipe, and canvas cream slots."
+  },
+  {
+   "id": "scene_flume_bridge_hut_lod1",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_hut_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "LOD1 of flume_bridge_hut."
+   },
+   "exception": {
+    "draws": 7
+   },
+   "exception_why": "Static hut plus hinged Hut_door node across 4 PBR slots."
+  },
+  {
+   "id": "scene_flume_bridge_hut_lod2",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_hut_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "LOD2 of flume_bridge_hut."
+   },
+   "exception": {
+    "draws": 7
+   },
+   "exception_why": "Static hut plus hinged Hut_door node across 4 PBR slots."
+  },
+  {
+   "id": "scene_flume_bridge_hut_broken",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_hut_broken.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "18-piece splintered break set (Piece_*) for flume_bridge_hut."
+   },
+   "exception": {
+    "draws": 29
+   },
+   "exception_why": "18 independently breakable Piece_* nodes with splintered timber, tin roof, and steel stovepipe surfaces."
+  },
+  {
+   "id": "scene_flume_bridge_hut_broken_lod1",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_hut_broken_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "LOD1 of flume_bridge_hut_broken."
+   },
+   "exception": {
+    "draws": 29
+   },
+   "exception_why": "18 independently breakable Piece_* nodes across timber, tin roof, and steel slots."
+  },
+  {
+   "id": "scene_flume_bridge_hut_broken_lod2",
+   "path": "res://assets/models/park/scenes/flume/flume_bridge_hut_broken_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "LOD2 of flume_bridge_hut_broken."
+   },
+   "exception": {
+    "draws": 29
+   },
+   "exception_why": "18 independently breakable Piece_* nodes across timber, tin roof, and steel slots."
+  },
+  {
+   "id": "scene_bronze_patina",
+   "path": "res://assets/textures/scenes/bronze_patina.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "Vertical verdigris rainwater patina texture for the Flume bridge bell."
+   }
+  },
+  {
+   "id": "scene_tin_rust",
+   "path": "res://assets/textures/scenes/tin_rust.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_bridge.py",
+    "note": "Faded rusty corrugated tin roof texture for the Flume bridge crew hut."
+   }
+  }
+ ]
+}
