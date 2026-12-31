@@ -147,7 +147,7 @@ var brindle_cobalt_offers: Array = []
 var brindle_cobalt_picked := ""
 var _cobalt_gates: Node3D = null
 var _choice_s := 0.0
-# Since the last crash a ram has stopped him once, so his bow is set against the next.
+# Since the last crash a ram has stopped him once, so his bow is set against the next. On his last plate it always is.
 var _bow_set := false
 # The first of his two last crashes is behind him.
 var _came_back := false
@@ -2541,7 +2541,7 @@ func plating_for(target, kind: String, part: String) -> float:
 			if stunned():
 				return Rules.OPEN_PLATING
 			if charging():
-				return Rules.BOW_SET if _bow_set else Rules.CLASH_PUNCH
+				return Rules.BOW_SET if _bow_set or works.last_ask(phase) else Rules.CLASH_PUNCH
 			return Rules.HULL_PLATING
 		"magnet":
 			return Rules.HULL_PLATING if kind in Rules.CONTACT_KINDS else 0.0
@@ -2824,7 +2824,7 @@ func _present_opening(delta: float) -> void:
 func plate_reading() -> Dictionary:
 	# The open cockpit takes no hit of its own, so it is never what the plate asks for.
 	var reading := {"phase": phase if active() else 0, "open": false, "stuck": active() and works.stuck(),
-		"line": "%d%s" % [phase, works.telling()] if active() else ""}
+		"line": "%d%s" % [phase, works.telling(phase)] if active() else ""}
 	# He is lured from the wall. While the wall is about to burn, or burns, that order would lead into the fire.
 	# A job is named only then: an empty one would wipe the order of a warden's fight.
 	if active() and phase == 3 and hazards.any(_heats_bank):

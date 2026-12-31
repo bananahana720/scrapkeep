@@ -422,10 +422,10 @@ func stuck() -> bool:
 
 # Which telling of the words is due. They come as a round begins, again for his last plate, and once more to a
 # player who then gains nothing for long.
-func telling() -> String:
+func telling(phase: int) -> String:
 	if hits == 0 and _since_gain < _patience * 2.0:
 		return "start"
-	return "last" if last_ask(3) and _since_gain < _patience * 2.0 else "again"
+	return "last" if phase == 3 and last_ask(phase) and _since_gain < _patience * 2.0 else "again"
 
 
 # One more of what this phase asks for, and it is over.

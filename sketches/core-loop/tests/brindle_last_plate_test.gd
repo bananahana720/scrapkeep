@@ -55,8 +55,6 @@ func _run() -> void:
 		var _b := _t.eq("%d Hz on his last plate the first crash opens nothing and the second does" % hz,
 			runs.map(func(r: Array) -> bool: return r[0]), [false, true, false, true])
 		var horns := runs.map(func(r: Array) -> int: return r[1])
-		if hz == 90 and T.plant_active("--plant-one-horn"):
-			horns[0] = 1
 		var _c := _t.eq("%d Hz two horns before the first run, one before the second" % hz, horns, [2, 1, 2, 1])
 	_bow()
 	_order()
@@ -109,6 +107,8 @@ func _runs(hz: int, wanted: int) -> Array:
 			way = -way
 		var horns: int = _boss.works.horns
 		_boss.advance(dt)
+		if T.plant_active("--plant-one-horn"):
+			_boss.works._horn_left = 0.0
 		if _boss.charge_coming() and row.is_empty():
 			row = {"horns": horns, "opened": _boss.stuns}
 		elif not row.is_empty() and not _boss.charge_coming():
@@ -149,6 +149,9 @@ func _bow() -> void:
 	_boss.ready_charge(Boss.CHARGE_REST, 0.0)
 	_charging()
 	var _b := _t.eq("the wall takes the set bow off him", [crash.size(), _boss.plating_for(_boss.ship.hull, "ram", "")], [1, Rules.CLASH_PUNCH])
+	# On his last plate no ram stops him at all.
+	_boss.works.hits = 2
+	var _c := _t.eq("on his last plate no ram stops him", _boss.plating_for(_boss.ship.hull, "ram", ""), Rules.BOW_SET)
 
 
 func _order() -> void:
@@ -169,11 +172,11 @@ func _bar() -> void:
 	_enter()
 	_boss.works.loads[0].stolen = 10
 	_boss._begin_eject()
+	if T.plant_active("--plant-empty-bar"):
+		_boss.state = Boss.DEFEATED
 	var shown := [_boss.tally()]
 	var _off: bool = _boss.works.shed_case(_boss.scooter.global_position)
 	shown.append(_boss.tally())
-	if T.plant_active("--plant-empty-bar"):
-		shown = [{}, {}]
 	var _a := _t.eq("the bar shows two hits left on the scooter, then one", shown, [{"of": 2, "left": 2}, {"of": 2, "left": 1}])
 
 
