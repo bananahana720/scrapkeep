@@ -391,7 +391,8 @@ func _next_card() -> void:
 	if _cards.is_empty():
 		return
 	if not may_show_card():
-		_busy().stand_in_line("find:" + String(_cards[0]["part"]))
+		var busy: ScreenBusy = _busy()
+		busy.stand_in_line("find:" + String(_cards[0]["part"]))
 		return
 	if not _take_slot(_cards[0]):
 		return
@@ -544,7 +545,8 @@ func _on_card_lost(key: String) -> void:
 		# Taken down for a ride or a fall, or for a warning before it was read, it comes back afterwards.
 		if (_busy().held_back() or _busy().gift_unread(key)) and view.card.has("find"):
 			_cards.push_front(view.card["find"])
-			_busy().give_back(key)
+			var busy: ScreenBusy = _busy()
+			busy.give_back(key)
 		_slot = ""
 		view.card = {}
 

@@ -439,7 +439,7 @@ func take(key: String, rank := Rank.FIND) -> bool:
 func done(key: String) -> void:
 	_waiting.erase(key)
 	_asked.erase(key)
-	_in_line.erase(key)
+	var _was := _in_line.erase(key)
 	_firsts.erase(key)
 	if _holder == key:
 		_holder = ""

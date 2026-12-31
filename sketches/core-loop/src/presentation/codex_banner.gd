@@ -1,5 +1,6 @@
 extends Control
 
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const Palette := preload("res://src/core/palette.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
@@ -230,7 +231,8 @@ func _wait_again(item: Array) -> void:
 	# It counts as seen already, so it has to say itself which kind of card it is.
 	item[4] = _style_name
 	_queue.push_front(item)
-	_busy.give_back(item[6])
+	var busy: ScreenBusy = _busy
+	busy.give_back(String(item[6]))
 
 
 func showing() -> bool:
