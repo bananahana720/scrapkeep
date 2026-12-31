@@ -1615,7 +1615,7 @@ class Painter:
 			code += "#include \"res://assets/shaders/horde_lane.gdshaderinc\"\n"
 		else:
 			code += "#include \"res://assets/shaders/telegraph_mark.gdshaderinc\"\n"
-		var shader := _shaders.get(code) as Shader
+		var shader: Shader = _shaders.get(code)
 		if shader == null:
 			shader = Shader.new()
 			shader.code = code

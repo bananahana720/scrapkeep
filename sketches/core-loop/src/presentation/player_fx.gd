@@ -68,7 +68,7 @@ static func reset_for_tests() -> void:
 
 
 static func _shader(code: String) -> Shader:
-	var shader := _shaders.get(code) as Shader
+	var shader: Shader = _shaders.get(code)
 	if shader == null:
 		shader = Shader.new()
 		shader.code = code
