@@ -223,6 +223,9 @@ func _way_in(game: Game, marks: EdgeMarkers, plate: Vector3, way: Vector3, name:
 	var early := []
 	var gaps := []
 	var blind := 0
+	var blind_run := 0
+	var longest_blind := 0
+	var frames := 0
 	var far := FROM_M
 	while far > TO_M:
 		far -= SPEED / hz
@@ -234,12 +237,17 @@ func _way_in(game: Game, marks: EdgeMarkers, plate: Vector3, way: Vector3, name:
 		clear = now
 		_step(marks, hz)
 		var read := _strength(marks)
+		frames += 1
 		# Put down beside a rock, the lens can start so close to the ball that the ball itself is out of the picture. The
 		# mark makes way for the ball there, with or without its memory.
 		var ball: Vector3 = game.player.shown_position()
 		if read == "none" and (cam.is_position_behind(ball) or not cam.get_viewport().get_visible_rect().has_point(cam.unproject_position(ball))):
 			blind += 1
-		elif read == "none":
+			blind_run += 1
+			longest_blind = maxi(longest_blind, blind_run)
+			continue
+		blind_run = 0
+		if read == "none":
 			gaps.append("%.1f m: in the picture %s, targets %d, engaged %s, open %s, panels %d" % [far,
 				not cam.is_position_behind(plate) and cam.get_viewport().get_visible_rect().has_point(cam.unproject_position(plate)),
 				marks.targets().size(), marks.engaged, marks.foe_open, marks.avoid_rects().size()])
@@ -250,7 +258,9 @@ func _way_in(game: Game, marks: EdgeMarkers, plate: Vector3, way: Vector3, name:
 				early.append("%.1f m to %s after %.2f s" % [far, read, float(steady) / hz])
 			shown = read
 	_t.check("each change follows a real covering or clearing, " + name, early.is_empty(), "; ".join(early))
-	_t.check("(premise) the lens leaves the ball out for two frames at most, " + name, blind <= 2, "%d frames" % blind)
+	# Every frame here is a new place, so each rock on the way can do it once.
+	_t.check("(premise) the lens leaves the ball out for one frame at a time and one in fifty at most, " + name, longest_blind <= 1 and blind * 50 <= frames,
+		"%d of %d frames, %d in a row" % [blind, frames, longest_blind])
 	_t.check("the mark is there in every frame, " + name, gaps.is_empty(), "%d frames, first: %s" % [gaps.size(), "; ".join(gaps.slice(0, 3))])
 	print("%s: the line of sight changed %d times, the mark %d times" % [name, flips, changes])
 	return Vector2i(flips, changes)
