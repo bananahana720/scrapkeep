@@ -673,7 +673,8 @@ func _hang_bells(stage: int, rows: Array) -> void:
 	var ground_root: Node3D = land.call("geometry_root", stage)
 	ground_root.add_child(track_bells)
 	track_bells.hang(ctx.player, rows, Callable(terrain, "height"))
-	ctx.events.hang_bells(track_bells)
+	var bus: Object = ctx.events
+	bus.call("hang_bells", track_bells)
 
 
 func strike_field() -> Variant:

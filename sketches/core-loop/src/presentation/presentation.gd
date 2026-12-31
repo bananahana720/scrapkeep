@@ -223,7 +223,7 @@ func setup(ctx_ref, staged := false) -> void:
 			ball.add_child(show)
 			show.setup(ctx.player, ctx.camera, audio)
 			show.follow(ball)
-			ball.flattened.connect(show.flattened)
+			var _flat := ball.flattened.connect(show.flattened)
 			var groove := GrooveView.new()
 			ball.add_child(groove)
 			groove.lay(ball.path, Callable(ctx.terrain, "height")))
