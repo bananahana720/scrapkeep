@@ -59,14 +59,14 @@ def tail_loader():
     b.box((1.72, 0.18, 0.30), (0, 1.12, 0.60), mat="cast", ch=0.03)
     # The motor on one side and the oil tank on the other, so the two sides never look alike.
     b.lathe([(0, 0), (0, 0.25), (0.08, 0.30), (0.78, 0.30), (0.86, 0.25), (0.86, 0)], (-0.68, -0.72, 1.30), (-0.68, 0.3, 1.30), 18, "cast")
-    for i in range(0 if kit.COARSE else 6):
-        b.disc((-0.68, -0.58 + i * 0.11, 1.30), (0, 1, 0), 0.335, 0.03, 18, "cast", bore=0.26, ch=0.006)
+    for i in range(0 if kit.COARSE else 4):
+        b.disc((-0.68, -0.54 + i * 0.16, 1.30), (0, 1, 0), 0.335, 0.03, 18, "cast", bore=0.26, ch=0.006)
     b.box((0.44, 0.82, 0.42), (0.68, -0.30, 1.28), mat="painted", paint="slate", ch=0.05)
     b.disc((0.68, -0.30, 1.52), (0, 0, 1), 0.10, 0.08, 12, "brass")
     b.lathe([(0, 0.075), (0.46, 0.075), (0.46, 0.11), (0.56, 0.11), (0.56, 0.06)], (0.68, 0.0, 1.46), None, 10, "rust")
     m.socket("Exhaust", (0.68, 0.0, 2.04), "LoaderBody", (0, 0, 1))
     for s, y in ((-1, 0.10), (-1, 0.22)):
-        b.tube([(-0.62, 0.02, 1.42), (-0.50, 0.30 + y * 0.4, 1.62), (-0.36, 0.62 + y, 1.40), (-0.42, 0.40, 1.06)], 0.045, 7, "rubber", steps=4)
+        b.tube([(-0.62, 0.02, 1.42), (-0.50, 0.30 + y * 0.4, 1.62), (-0.36, 0.62 + y, 1.40), (-0.42, 0.40, 1.06)], 0.045, 6, "rubber", steps=3)
     # The fork that carries the tail.
     for s in (-1, 1):
         b.plate([(-0.24, 0.0), (0.24, 0.0), (0.12, 0.44), (-0.12, 0.44)], 0.09,
@@ -100,11 +100,11 @@ def tail_loader():
         for s in (-1, 1):
             t.plate([(-0.30, -0.14), (LONG, -0.14), (LONG, 0.20), (2.2, 0.32), (0.5, 0.32), (-0.30, 0.10)], 0.07,
                     Matrix(((0, 0, 1, s * 0.44), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))), "painted", "slate", 0.015,
-                    holes=[] if kit.COARSE else [kit.circle(0.07, 10, (y, 0.06)) for y in (0.8, 1.35, 1.9, 2.45)])
+                    holes=[] if kit.COARSE else [kit.circle(0.08, 8, (y, 0.06)) for y in (0.95, 1.9)])
             t.beam((s * 0.44, 0.45, 0.335), (s * 0.44, 2.3, 0.335), 0.10, 0.05, "painted", "cream", ch=0.01)
         t.box((0.82, LONG + 0.2, 0.05), (0, LONG / 2 - 0.05, -0.02), mat="cast", ch=0.01)
         for i in range(5 if kit.COARSE else 11):
-            t.beam((-0.38, 0.05 + i * (0.6 if kit.COARSE else 0.275), 0.03), (0.38, 0.05 + i * (0.6 if kit.COARSE else 0.275), 0.03), 0.07, 0.06, "steel", ch=0.01)
+            t.beam((-0.38, 0.05 + i * (0.6 if kit.COARSE else 0.275), 0.03), (0.38, 0.05 + i * (0.6 if kit.COARSE else 0.275), 0.03), 0.07, 0.06, "steel", ch=0.0)
         for y in (-0.22, LONG - 0.02):
             t.rod((-0.52, y, 0.0), (0.52, y, 0.0), 0.12, 12, "cast")
         for y in (0.9, 1.7, 2.5):
