@@ -50,6 +50,11 @@ static func ends(place: Dictionary, ball: Vector3) -> bool:
 	return place.has("ends_past_z") and ball.z > float(place.ends_past_z)
 
 
+# Whether its place says how far it follows, and the ball has rolled on past that.
+static func lets_go(place: Dictionary, ball: Vector3) -> bool:
+	return place.has("lets_go_m") and Vector2(ball.x, ball.z).distance_to(Vector2(place.at[0], place.at[1])) > float(place.lets_go_m)
+
+
 static func wakes(plan_row: Dictionary, ball: Vector3) -> bool:
 	if plan_row.is_empty():
 		return false

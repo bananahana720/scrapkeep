@@ -579,11 +579,21 @@ func pay_chain(at: Vector3) -> float:
 	return float(paid["mult"])
 
 
+# The shell is about to go off and the brake key would empty it now: on a line or a mount that key does something else.
+func wants_vent() -> bool:
+	return redline.fuse_left() > 0.0 and not kit.hooked and not kit.mounted
+
+
 func in_set_piece() -> bool:
 	if not set_piece_phase.is_valid():
 		return false
 	var phase := String(set_piece_phase.call())
 	return phase != "idle" and phase != ""
+
+
+# Whether a launch is carrying the ball right now, whatever the player holds.
+func in_launch() -> bool:
+	return set_piece_phase.is_valid() and String(set_piece_phase.call()) == "flight"
 
 
 func fit_class(def: Resource) -> void:
@@ -1027,7 +1037,8 @@ func _physics_process(delta: float) -> void:
 		abilities.refund(AbilityState.SPECIAL, delta * (tree.knob("mounted_recharge") - 1.0))
 	state.tick_timers(delta)
 	_tick_speed_bank(delta)
-	if intent.jump_pressed:
+	# The flight of an ultimate goes its own way: a jump there would move nothing and only use up the spare one.
+	if intent.jump_pressed and not (in_set_piece() and String(set_piece_phase.call()) == "flight"):
 		state.jump_buffer = FeelTuning.live().jump_buffer
 	_step_kest_wall_kick(delta)
 	_step_kest_air_draw(delta)

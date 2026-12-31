@@ -21,6 +21,7 @@ const CONSUMABLE_SLOTS_DEFAULT := 1
 const CONSUMABLE_SLOTS_MAX := 2
 const ONE_SHOT_GUARD := true
 const SCRIPTED_KILL := 9999.0
+const GROWN_BLOW_SHARE := 2.0 / 3.0
 const REGEN_DELAY := 5.0
 const REGEN_RATE := 6.0
 const ESCAPE_LOW_HULL := 0.25
@@ -840,6 +841,8 @@ func damage(amount: float, source: String, blow := {}) -> void:
 		return
 	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
 		return
+	if amount < SCRIPTED_KILL:
+		amount = _sized(amount)
 	if defend_hook.is_valid():
 		amount = float(defend_hook.call(amount, hp))
 	if armor_mode:
@@ -855,6 +858,12 @@ func damage(amount: float, source: String, blow := {}) -> void:
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:
 		events.player_died.emit()
+
+
+# The hurt dial's blow. A bigger dial never lifts one past GROWN_BLOW_SHARE of full health: a third past armour.
+func _sized(amount: float) -> float:
+	var grown: float = amount * ChallengeDials.f("pilot.hurt_mult")
+	return grown if grown <= amount else maxf(amount, minf(grown, max_hp * GROWN_BLOW_SHARE))
 
 
 ## Whether the blow being told took the last health: it ended the run, or a death save caught it.

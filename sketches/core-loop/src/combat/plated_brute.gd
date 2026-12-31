@@ -63,6 +63,7 @@ var _charge_hit_player := false
 var _charge_crashed := false
 var _absorb := false
 var _plate: MeshInstance3D
+var _bare_ears: MeshInstance3D
 var windup_pose_enabled := true
 var _windup_rig: Skeleton3D
 var _boots: BruteStride
@@ -144,6 +145,7 @@ func _reset_tool_for_pool() -> void:
 	_contacts.hide()
 	if is_instance_valid(_plate):
 		_plate.visible = true
+		_bare_ears.visible = false
 	_pose()
 
 
@@ -213,6 +215,14 @@ func _build_tool() -> void:
 	_visual_parent().add_child(_plate)
 	_plate.skin = _crew.skin
 	_plate.skeleton = _plate.get_path_to(_windup_rig)
+	# Built hidden with the rest, so that nothing new has to be prepared in a fight.
+	_bare_ears = MeshInstance3D.new()
+	_bare_ears.name = "BruteEars"
+	_bare_ears.mesh = parts["ears"]
+	_bare_ears.visible = false
+	_visual_parent().add_child(_bare_ears)
+	_bare_ears.skin = _crew.skin
+	_bare_ears.skeleton = _bare_ears.get_path_to(_windup_rig)
 	_snarl = BruteMask.Snarl.new(_windup_rig)
 	var crack := _add_crack(_plate, GLYPH_AT, GLYPH_SIZE)
 	crack.name = "PlateCrack"
@@ -234,6 +244,11 @@ static func _parts() -> Dictionary:
 	var skin: Skin = source.skin.duplicate()
 	var body := BruteStride.split_boots(source.mesh, rig, skin)
 	var mask := BruteMask.new().build(rig, skin)
+	var enamel := BruteMask.boar_finishes(PLATE_CLOSED)
+	var ears := BruteMask.new().bare_ears(skin)
+	var ear_paint := Palette.solid(PLATE_CLOSED, 0.0, false)
+	BruteMask.finish(ear_paint, enamel)
+	ears.surface_set_material(0, ear_paint)
 	for surface in body.get_surface_count():
 		var surface_material := body.surface_get_material(surface)
 		if surface_material == null and not _warned_asset:
@@ -254,7 +269,7 @@ static func _parts() -> Dictionary:
 	var packed_rig := PackedScene.new()
 	packed_rig.pack(rig)
 	rig.free()
-	_shared = {"body": body, "plates": mask, "enamel": BruteMask.boar_finishes(PLATE_CLOSED), "patch": BruteMask.Contacts.patch(),
+	_shared = {"body": body, "plates": mask, "enamel": enamel, "ears": ears, "patch": BruteMask.Contacts.patch(),
 		"flash": flash, "rig": packed_rig, "skin": skin}
 	scene.free()
 	return _shared
@@ -603,14 +618,17 @@ func strip_plate() -> bool:
 	return strip_outer_plate()
 
 
+# Torn off by the flail on the line.
+func shed_plate() -> bool:
+	return strip_outer_plate()
+
+
 func strip_outer_plate() -> bool:
 	if plates <= 0:
 		return false
 	plates = 0
 	plates_popped += 1
-	if _plate != null:
-		_fling_plate()
-		_plate.visible = false
+	_lose_plate()
 	if fleet != null:
 		fleet.discover("plate_peel", global_position)
 	return true
@@ -651,6 +669,14 @@ class FlungPlate extends Node3D:
 		scale = Vector3.ONE * s
 		if _t >= LIFE:
 			queue_free()
+
+
+func _lose_plate() -> void:
+	if _plate == null:
+		return
+	_fling_plate()
+	_plate.visible = false
+	_bare_ears.visible = true
 
 
 func _fling_plate() -> void:
@@ -706,9 +732,7 @@ func on_struck(hit_kind: String, _part: String, result: Dictionary) -> void:
 		plates -= 1
 		plates_popped += 1
 		_absorb = true
-		if _plate != null:
-			_fling_plate()
-			_plate.visible = false
+		_lose_plate()
 
 
 func absorbs_hit(result: Dictionary) -> bool:
