@@ -12,6 +12,8 @@ extends SceneTree
 #    no breather. A ball parked in one gets BREATH_S of quiet and then packs come as before. A tick the room cannot
 #    take stays banked, and so does an authored pack the room is short of. Credit income keeps accruing inside.
 #    Planted: with the breather gone, packs are placed inside.
+#    That is a director without a horde rhythm. In a park the rhythm puts the ticks of a breather aside for the next horde
+#    instead (crowd_rhythm.gd let_through). A horde has four groups in any case, so only the fifth tick makes it bigger.
 
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
