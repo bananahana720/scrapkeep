@@ -230,7 +230,8 @@ const CROWD_SOUNDS := ["weapon_zap", "hit_thwack", "clank", "scrap_tick", "cog_t
 	"dash_whoosh", "near_whoosh", "bomb_blast_1", "bomb_blast_2", "bomb_blast_3", "rarity_tick", "panel_note", "shell_spring", "land_thud", "hop",
 	"pin_double_thwack", "rebound_spring_snap", "kest_snare_crack", "cracked_wall_crumble",
 	"synergy_hit", "breach_crack",
-	"hit_tick", "reclaim_tick", "shot_click", "cable_click", "near_air", "land_tap", "boost_air", "ball_blow", "kill_crack", "timber_crack"]
+	"hit_tick", "reclaim_tick", "shot_click", "cable_click", "near_air", "land_tap", "boost_air", "ball_blow", "kill_crack", "timber_crack",
+	"foley_w1_gate", "foley_w1_contraption", "foley_w2_gate", "foley_w2_contraption", "foley_w3_gate", "foley_w3_contraption", "foley_w4_gate", "foley_w4_contraption"]
 # What gives way to what: a warning to nothing, a blow of the ball to warnings, everything else to both.
 const RANK_WARNING := 2
 const RANK_BLOW := 1
@@ -257,7 +258,17 @@ const FIGHT_PARTS := {
 	"panel_note": {"share": true},
 	"weapon_zap": {"as": "shot_click", "share": true},
 	"clank": {"share": true},
+	"foley_w1_gate": {"share": true},
+	"foley_w1_contraption": {"share": true},
+	"foley_w2_gate": {"share": true},
+	"foley_w2_contraption": {"share": true},
+	"foley_w3_gate": {"share": true},
+	"foley_w3_contraption": {"share": true},
+	"foley_w4_gate": {"share": true},
+	"foley_w4_contraption": {"share": true},
 	"strike_deflected/clank": {"share_shots": true},
+	# The count of the winch: the player times a move by it.
+	"ride_sheet/foley_w1_contraption": {},
 	"synergy_hit": {"share": true},
 	"shot_pierce/breach_crack": {"as": "hit_tick", "share": true},
 	"hit_tick": {"share": true},

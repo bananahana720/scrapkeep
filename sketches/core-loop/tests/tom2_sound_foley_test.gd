@@ -194,6 +194,10 @@ func _check_world_foley() -> void:
 	for world: int in [1, 2, 3, 4]:
 		tunes[SfxBank.world_stinger(world)] = SfxBank.samples(SfxBank.world_stinger(world))
 		var _likes := _t.eq("a gate and a lift of world %d sound like it" % world, _gate_and_lift({"world": world}), ["foley_w%d_gate" % world, "foley_w%d_contraption" % world])
+		for id in _gate_and_lift({"world": world}):
+			var _mixed := _t.eq("%s stands in a fight where the clank does: its part, down in a crowd, one voice, a gap" % id,
+				[MixRows.fight_part("world_fact", id), id in MixRows.CROWD_SOUNDS, MixRows.VOICE_LIMIT.get(id), MixRows.MIN_GAP_MS.has(id)],
+				[MixRows.fight_part("world_fact", "clank"), true, 1, true])
 		for kind in FoleyAudio.WORLD_FOLEY_KINDS:
 			var id := FoleyAudio.world_foley_id(world, kind)
 			_t.check("world foley %s has recipe and trim" % id, SfxBank.has_recipe(id) and SfxBank.TRIM_DB.has(id))
