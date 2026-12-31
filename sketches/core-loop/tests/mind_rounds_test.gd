@@ -12,6 +12,7 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
+const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const MindGuard := preload("res://src/boss/mind_guard.gd")
 
 const CAP_SECONDS := 420.0
@@ -125,6 +126,11 @@ func _play(who: String) -> void:
 				for attack in mind.attacks:
 					var h = attack["hazards"][0]
 					if h.is_done() or h.age < react:
+						continue
+					if attack["family"] == "rush":
+						# The gloves are about to clap shut: one blow, then out.
+						if out.length() < MindAttacks.CLAP_REACH + 2.0 and (mind.just_struck() or not mind.guard_open() or out.length() > 6.0):
+							danger = out
 						continue
 					var off: float = h.lane_lateral(ball)
 					if absf(off) < h.half_width + 2.0 and h.lane_along(ball) > -2.0:
