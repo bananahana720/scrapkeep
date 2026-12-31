@@ -420,7 +420,7 @@ func _on_synergy(id: String, category: String, _first_time: bool) -> void:
 		return
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
-	if Engine.is_in_physics_frame() and ((_root_cached != null and bool(_root_cached.get_meta("horde_active", false))) or (ctx != null and ctx.flow != null and ctx.flow.in_play())):
+	if Engine.is_in_physics_frame() and ((_root_cached != null and bool(_root_cached.get_meta("crowd_paced", false))) or (ctx != null and ctx.flow != null and ctx.flow.in_play())):
 		add_ring.call_deferred(id, CodexStyle.category_color(category))
 		return
 	add_ring(id, CodexStyle.category_color(category))
@@ -462,7 +462,7 @@ func _on_cause_fired(id: String, target: Node3D, at: Vector3) -> void:
 		return
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
-	if _root_cached != null and bool(_root_cached.get_meta("horde_active", false)):
+	if _root_cached != null and bool(_root_cached.get_meta("crowd_paced", false)):
 		if _clock - _shot_glyph_at < 0.05:
 			return
 	var where := at
@@ -478,7 +478,7 @@ func _on_found() -> void:
 func _on_element(_element: String, _material: String, behaviour: String, at: Vector3) -> void:
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
-	var horde_on := _root_cached != null and bool(_root_cached.get_meta("horde_active", false))
+	var horde_on := _root_cached != null and bool(_root_cached.get_meta("crowd_paced", false))
 	if horde_on and _clock - _elem_glyph_at < 0.06:
 		return
 	if horde_on:
@@ -566,7 +566,7 @@ func impact_shockwave(at: Vector3, speed: float, normal := Vector3.UP, tint := C
 		var base_fwd := base_right.cross(axis).normalized()
 		if not is_instance_valid(_root_cached):
 			_root_cached = ctx.get("root") if ctx != null else null
-		var sw_horde := _root_cached != null and bool(_root_cached.get_meta("horde_active", false))
+		var sw_horde := _root_cached != null and bool(_root_cached.get_meta("crowd_paced", false))
 		if not sw_horde:
 			for k in 3:
 				var ang := float(k) * (TAU / 3.0) + 0.35
@@ -1017,7 +1017,7 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	var resolved_class := priority_class if priority_class != "" else Density.class_of_kind(kind)
 	var is_governed := resolved_class in Density.GOVERNED_CLASSES
 	var root_node = ctx.get("root") if ctx != null else null
-	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("crowd_paced", false))
 	var threat := in_threat_window()
 	if is_governed and (threat or horde_on):
 		if horde_on:
@@ -1248,7 +1248,7 @@ func _on_dismounted(velocity: Vector3) -> void:
 
 func _on_shot(_weapon: String, from: Vector3, to: Vector3) -> void:
 	var root_node = ctx.get("root") if ctx != null else null
-	if root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false)):
+	if root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("crowd_paced", false)):
 		if _clock - _shot_glyph_at < 0.045:
 			return
 		_shot_glyph_at = _clock
@@ -1337,7 +1337,7 @@ func _on_wreck(kind: String, at: Vector3, value: int) -> void:
 	var weight: Dictionary = tags.get("wreck", {}) if tags is Dictionary else {}
 	if weight.is_empty():
 		weight = ImpactLook.death(kind, tags is Dictionary and tags.get("elite", false))
-	var split := 0.0 if ctx.root.get_meta("horde_active", false) else EnemyMotion.split_time(kind)
+	var split := 0.0 if ctx.root.get_meta("crowd_paced", false) else EnemyMotion.split_time(kind)
 	_pickup_flight.note_wreck(at, _clock, float(weight.fx_scale), split)
 
 
@@ -1345,13 +1345,13 @@ func _on_cogs(amount: int, _total: int) -> void:
 	if camera != null and camera.get("reduced_motion") == true:
 		return
 	# Cog receipts have no position. A matching scrap receipt supplies the origin.
-	_pickup_flight.credit(player.shown_position(), 0, amount, bool(ctx.root.get_meta("horde_active", false)), _clock)
+	_pickup_flight.credit(player.shown_position(), 0, amount, bool(ctx.root.get_meta("crowd_paced", false)), _clock)
 
 
 func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
 	var frame := Engine.get_process_frames()
 	var root_node = ctx.get("root") if ctx != null else null
-	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("crowd_paced", false))
 	var fly: bool = not (camera != null and camera.get("reduced_motion") == true) and at.distance_squared_to(player.shown_position()) <= 36.0
 	if fly:
 		_pickup_flight.credit(at, amount, 0, horde_on, _clock)
@@ -1453,7 +1453,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
 	var root_node = _root_cached
-	var horde_on := root_node != null and bool(root_node.get_meta("horde_active", false))
+	var horde_on := root_node != null and bool(root_node.get_meta("crowd_paced", false))
 	var step_delta := delta
 	if horde_on:
 		_horde_step_accum += delta
@@ -1835,7 +1835,7 @@ func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Materi
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
 	var root_node = _root_cached
-	var horde_on := root_node != null and bool(root_node.get_meta("horde_active", false))
+	var horde_on := root_node != null and bool(root_node.get_meta("crowd_paced", false))
 	var threat := in_threat_window()
 	if threat or horde_on:
 		_sync_vfx_bucket()
@@ -1905,7 +1905,7 @@ func play_fx(kind: String, at: Vector3, tint := Color.TRANSPARENT, variant := ""
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
 	var root_node = _root_cached
-	var horde_on := root_node != null and bool(root_node.get_meta("horde_active", false))
+	var horde_on := root_node != null and bool(root_node.get_meta("crowd_paced", false))
 	var threat := in_threat_window()
 	if threat or horde_on:
 		_sync_vfx_bucket()
@@ -1978,7 +1978,7 @@ func kill_look(at: Vector3, scale: float, pilot := Color.TRANSPARENT) -> void:
 	var fx := FxLibrary.effects("enemy_killed")
 	var threat := in_threat_window()
 	var root_node = ctx.get("root") if ctx != null else null
-	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("crowd_paced", false))
 	if threat or horde_on:
 		_sync_vfx_bucket()
 	var fx_cap := HORDE_FX_THREAT_CAP if threat else HORDE_FX_CAP

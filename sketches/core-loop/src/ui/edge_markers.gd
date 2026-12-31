@@ -1686,7 +1686,7 @@ func _process(delta: float) -> void:
 	_step_arch_seen(delta)
 	var combat = game.get("combat")
 	var sh = combat.get("spatial_hash") if combat != null else null
-	var horde_cap = combat.get("HORDE_NEAR_CAP") if combat != null else null
+	var horde_cap = combat.get("PACED_FROM") if combat != null else null
 	var horde_on: bool = sh != null and horde_cap != null and sh.size() > int(horde_cap)
 	if horde_on and delta > 0.0:
 		_markers_accum += delta

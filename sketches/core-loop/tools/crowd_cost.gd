@@ -29,6 +29,7 @@ var _seconds := 6.0
 var _fire := false
 var _music := true
 var _near_cap := 24
+var _paced := 8
 var _out := ""
 var _recording := false
 var _drawn := false
@@ -49,6 +50,7 @@ func _initialize() -> void:
 			"--seconds": _seconds = float(value)
 			"--fire": _fire = true
 			"--near": _near_cap = int(value)
+			"--paced": _paced = int(value)
 			"--hz": Engine.physics_ticks_per_second = int(value)
 			"--no-music": _music = false
 			"--out": _out = value
@@ -128,6 +130,7 @@ func _run() -> void:
 		_game.flow.enter_stage(_stage, Vector3.ZERO, false)
 	_game.world.director.paused = true
 	_game.combat.HORDE_NEAR_CAP = _near_cap
+	_game.combat.PACED_FROM = _paced
 	if not _music:
 		# Without a sound card the music is mixed in script, which no player pays for.
 		_game.presentation.audio.set_process(false)

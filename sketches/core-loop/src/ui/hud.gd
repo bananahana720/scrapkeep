@@ -2685,7 +2685,7 @@ func _process(delta: float) -> void:
 		_passed_rogue = null
 		_seat_boss_plate()
 	_hud_last_pframe = pf
-	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
+	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.PACED_FROM
 	var flow = game.flow
 	var playing: bool = flow != null and flow.in_play()
 	var field = game.world.strike_field() if playing else null
@@ -3023,7 +3023,7 @@ func _physics_process(delta: float) -> void:
 		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or _fight_lost()),
 			marked, _asked_words() if _guard_waits else str(read.get("phase", "")), GUARD_LINES if _guard_waits else row.get("help_lines", 1))
 	_hud_phys_tick += 1
-	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
+	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.PACED_FROM
 	var slow_phys: bool = not horde_on or (_hud_phys_tick % 6) == 0
 	if slow_phys:
 		var activities = game.world.activities if game.world != null else null

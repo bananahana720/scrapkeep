@@ -738,7 +738,7 @@ func _should_defer_save() -> bool:
 	if not Engine.is_in_physics_frame() or not is_inside_tree():
 		return false
 	var root_node = get_tree().root if get_tree() != null else null
-	return root_node != null and bool(root_node.get_meta("horde_active", false))
+	return root_node != null and bool(root_node.get_meta("crowd_paced", false))
 
 
 func has_pending_io() -> bool:
@@ -798,7 +798,7 @@ func _process(delta: float) -> void:
 		_set_pending_save(false)
 		return
 	var root_node = get_tree().root if is_inside_tree() and get_tree() != null else null
-	if root_node != null and bool(root_node.get_meta("horde_active", false)):
+	if root_node != null and bool(root_node.get_meta("crowd_paced", false)):
 		_pending_save_idle = 0.0
 		return
 	_pending_save_idle += maxf(0.0, delta)

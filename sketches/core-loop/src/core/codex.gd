@@ -423,7 +423,7 @@ func _horde_active() -> bool:
 		return false
 	var flow_ctx = flow.get("ctx")
 	var root_node = flow_ctx.get("root") if flow_ctx != null else flow.get("root")
-	return root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	return root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("crowd_paced", false))
 
 
 func _should_defer_io() -> bool:
