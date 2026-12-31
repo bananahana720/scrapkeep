@@ -6,8 +6,6 @@ import { REPO_ROOT } from "./lib/cli.mjs";
 import { readGlb } from "./lib/glb-motion.mjs";
 import { check, keyOf, withoutKnown } from "./motion-check.mjs";
 
-// Every model in the game that moves. Left out: the parts of the companion put together (its parts are read alone) and the
-// raw models the pilots were made from.
 const ASSETS = path.join(REPO_ROOT, "sketches/core-loop/assets");
 const files = readdirSync(ASSETS, { recursive: true })
   .filter((f) => f.endsWith(".glb") && !/assembled|_tripo/.test(f))

@@ -4,10 +4,8 @@ import { Rig, turned } from "./lib/glb-motion.mjs";
 import { against } from "./lib/motion-against.mjs";
 import { check, keyOf, TABLE, withoutKnown } from "./motion-check.mjs";
 
-// A person of boxes, 1.8 m tall, that breathes, waves and walks as it should. Every test plants one fault in it.
 const FPS = 24;
 const JOINTS = [
-  // name, parent, place from the parent, the box around it: middle and size
   ["pelvis", -1, [0, 0.9, 0], [0, 0.1, 0], [0.3, 0.3, 0.2]],
   ["spine", 0, [0, 0.25, 0], [0, 0.15, 0], [0.34, 0.4, 0.22]],
   ["head", 1, [0, 0.45, 0], [0, 0.12, 0], [0.2, 0.24, 0.2]],
@@ -25,7 +23,6 @@ const turn = (axis, degrees) => {
   return [...[0, 1, 2].map((i) => (i === axis ? Math.sin(half) : 0)), Math.cos(half)];
 };
 
-// Each moves `joint` by a key a picture: `at(share)` gives degrees about x, or a place.
 function glb(clips) {
   const parts = [];
   const accessors = [];
@@ -139,7 +136,6 @@ function glb(clips) {
 
 const wave = (share) => Math.sin(2 * Math.PI * share);
 const smooth = (x) => x * x * (3 - 2 * x);
-// One foot of a walk on the spot: on the ground for 60 % of the time and carried back at SPEED, then lifted forwards.
 const step =
   (x, late, slip = () => 0) =>
   (share) => {
@@ -212,7 +208,6 @@ test("a joint that is too fast is found, and a clip may allow more", () => {
 
 test("the new start of a loop: doubled pose, jump and broken speed", () => {
   const count = 2 * FPS;
-  // The closing pose comes one key early and stands.
   const doubled = { ...breathe, keys: count + 2 };
   const twice = (move) => (_, i) => move(Math.min(i, count) / count);
   doubled.moves = { spine: twice((s) => 12 * wave(s)) };
@@ -221,7 +216,6 @@ test("the new start of a loop: doubled pose, jump and broken speed", () => {
   assert.deepEqual(found({ idle_loop: open }), ["idle_loop loop"]);
   const broken = { seconds: 2, moves: { spine: (s) => 60 * s * (1 - s) } };
   assert.deepEqual(found({ idle_loop: broken }), ["idle_loop loop spine"]);
-  // Nobody loops this one.
   assert.deepEqual(found({ bow: open }), []);
 });
 

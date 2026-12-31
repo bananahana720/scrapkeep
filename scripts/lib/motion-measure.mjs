@@ -15,20 +15,15 @@ import {
 
 const DEG = 180 / Math.PI;
 const AXES = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
-// A joint that covers this many degrees between two keys, and this many times what it does right before and after, snaps.
 export const SNAP_DEG = 25;
 export const SNAP_TIMES = 4;
-// The new start of a loop: how the pose may step there, against the steps around it and in the rest of the clip.
 const HOLD = 0.2;
 const BESIDE = 0.6;
 const JUMP = 1.5;
 const STILL = 0.12;
-// The turning speed of a joint may change across the new start as much as it does elsewhere in the clip, and a bit.
 const BREAK_TIMES = 1.5;
 const BREAK_DEG = 1.5;
-// How far a hand or an arm may sink into the body before it shows, as a share of the model's height.
 export const SINK = 0.03;
-// A foot on the ground may slip this far during one step, as a share of the model's height.
 export const SLIP = 0.02;
 const NEAR_GROUND = 0.003;
 const POINTS = 220;
@@ -52,16 +47,11 @@ export function tableFor(rig, table, model) {
   };
 }
 
-// The moments of a clip that are looked at: its own keys.
 export function moments(clip) {
   const n = Math.max(1, Math.round(clip.length / clip.step));
   return Array.from({ length: n + 1 }, (_, i) => (i * clip.length) / n);
 }
 
-// Every joint that turns: all its angles over the clip.
-//   turn  away from the rest pose, whichever way           x y z  the same about one axis of the joint
-//   bend  between this bone and the one before it, 0 = in one line; below 0 it bends the wrong way
-//   side  how far the bone leaves the plane its hinge lets it bend in
 export function angles(rig, clip, rows) {
   const rest = rig.local(null, 0);
   const at = moments(clip);
@@ -175,11 +165,9 @@ const spin = (a, b) => {
   return long ? [d[0], d[1], d[2]].map((n) => (s * n * turn) / long) : [0, 0, 0];
 };
 
-// What plays where the clip starts again. The engine shows time `length` and time 0 as one moment.
 export function seam(rig, clip) {
   const { step, length } = clip;
   const wrap = (t) => ((t % length) + length) % length;
-  // The pose at the very end is the last one before the new start.
   const pose = (k) => rig.local(clip, k === 0 ? 0 : wrap(k * step));
   const gap = (a, b) => {
     let most = 0;
@@ -197,11 +185,9 @@ export function seam(rig, clip) {
   for (let k = -8; k < 8; k++) steps.push(gap(pose(k), pose(k + 1)));
   const usual = [...steps.slice(0, 6), ...steps.slice(10)].sort((a, b) => a - b)[6];
   const inside = steps.slice(6, 10);
-  // A clip may beat or pause of its own, as a pointing hand does: only what it does nowhere else is a fault.
   const others = [];
   for (let k = 2; (k + 3) * step < length; k++) others.push(gap(pose(k), pose(k + 1)));
   const most = Math.max(STILL * 4, ...others);
-  // One step stands still while the ones beside it go on. A clip that eases to a rest and out of it does not do that.
   const stops = (list, i) =>
     list[i] < usual * HOLD && Math.min(list[i - 1], list[i + 1]) > usual * BESIDE;
   const pauses = others.some((_, i) => i > 0 && i < others.length - 1 && stops(others, i));
@@ -254,7 +240,6 @@ export function seamFaults(found, clip) {
   return faults;
 }
 
-// The moment each part of an arm turns fastest. Loose parts follow: shoulder, elbow, wrist.
 export function armOrder({ joints }, chains = []) {
   const out = [];
   for (const chain of chains)
@@ -292,7 +277,6 @@ function spread(list, most) {
   return Array.from({ length: most }, (_, i) => list[Math.floor((i * list.length) / most)]);
 }
 
-// Parts that sink into the body. What already lies inside in the rest pose is built that way and does not count.
 export function throughFaults(rig, clip, pairs = [], tall = 1) {
   const { joint, triangles } = rig.surface;
   const found = [];
@@ -345,8 +329,6 @@ export function throughFaults(rig, clip, pairs = [], tall = 1) {
   return found;
 }
 
-// The feet of a walk. A walk on the spot moves its planted feet backwards at one speed: the game has to move the body
-// forwards at just that speed. What a planted foot does beside that is a slip.
 export function feet(rig, clip, names = [], tall = 1) {
   if (!names.length) return null;
   const { joint } = rig.surface;
@@ -364,7 +346,6 @@ export function feet(rig, clip, names = [], tall = 1) {
       });
   });
   if (!found.length) return null;
-  // The ground is where the lowest points of the feet are most of the time.
   const lows = found
     .flatMap((f) =>
       f.places.map((p) => {
@@ -440,7 +421,6 @@ export function feetFaults(found, tall, most = SLIP * tall) {
     }));
 }
 
-// A hand that holds something: how far it leaves its grip. `on` is the joint that carries the grip; without it the seat.
 export function gripFaults(rig, clip, grips = []) {
   const faults = [];
   for (const grip of grips) {
@@ -476,7 +456,6 @@ export function gripFaults(rig, clip, grips = []) {
   return faults;
 }
 
-// Stretches in which a hand stands still: where a grip could be written down.
 export function restsOf(rig, clip, names, tall) {
   const at = moments(clip);
   const worlds = at.map((t) => rig.world(rig.local(clip, t)));

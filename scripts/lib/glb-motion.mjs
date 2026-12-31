@@ -1,8 +1,5 @@
 import { readFileSync } from "node:fs";
 
-// Reads a .glb and moves it without the engine: joints, clips and skinned surfaces.
-// Lengths are in metres of the file, angles in degrees, quaternions are [x, y, z, w].
-
 const READ = {
   5120: ["getInt8", 1, 127],
   5121: ["getUint8", 1, 255],
@@ -41,12 +38,10 @@ export function turned(q, v) {
   const c = cross(q, t);
   return [v[0] + q[3] * t[0] + c[0], v[1] + q[3] * t[1] + c[1], v[2] + q[3] * t[2] + c[2]];
 }
-// The angle between two turns.
 export function apart(a, b) {
   const d = times(back(a), b);
   return 2 * DEG * Math.atan2(Math.hypot(d[0], d[1], d[2]), Math.abs(d[3]));
 }
-// How far `q` turns about `axis`, from -180 to 180.
 export function about(q, axis) {
   const s = q[3] < 0 ? -1 : 1;
   return 2 * DEG * Math.atan2(s * dot(q, axis), s * q[3]);
@@ -181,11 +176,9 @@ export class Rig {
         steps: s.interpolation === "STEP",
       });
     }
-    // Nobody keys faster than 60 a second: closer keys are two values at one moment.
     return { name: a.name, length, step: Math.max(1 / 60, Math.min(step, 1 / 20)), tracks };
   }
 
-  // Every node's own place at `time`; without a clip, as the file rests.
   local(clip, time) {
     const pose = this.nodes.map((n) => ({ t: n.t, q: n.q, s: n.s }));
     for (const track of clip?.tracks ?? []) {
@@ -217,7 +210,6 @@ export class Rig {
     return out;
   }
 
-  // The drawn surface: points held by up to four joints each, and triangles. `joint` is the one that holds a point most.
   get surface() {
     if (this.skin) return this.skin;
     const points = [];
@@ -264,7 +256,6 @@ export class Rig {
     return this.skin;
   }
 
-  // Where the points `which` of the surface are, one after the other.
   skinned(world, which) {
     const { points, holds, shares } = this.surface;
     const out = new Float64Array(which.length * 3);
@@ -303,8 +294,6 @@ function nearest(p, a, b, c) {
   return Math.min(edge(a, b), edge(b, c), edge(c, a));
 }
 
-// The body is many closed shells that overlap, with a few holes: the shells crossed on the way out of a point are counted
-// along two lines, and both must say inside. `places` and `points` hold x, y, z one after the other.
 export function insideOf(places, faces, points) {
   const count = points.length / 3;
   const crossed = [new Int32Array(count), new Int32Array(count)];
@@ -351,8 +340,6 @@ export function insideOf(places, faces, points) {
   return crossed[0].map((n, i) => (n > 0 && crossed[1][i] > 0 ? 1 : 0));
 }
 
-// How far the point `p` is from the surface, and the triangle that is nearest. Answers null as soon as a corner is
-// nearer than `least`: then the point does not lie deeper than that.
 export function depthOf(places, faces, p, least = 0) {
   for (let i = 0; i < places.length; i += 3)
     if (Math.hypot(places[i] - p[0], places[i + 1] - p[1], places[i + 2] - p[2]) < least)

@@ -52,7 +52,6 @@ export function check(rig, { model = "", clips = [], loop = false, table = TABLE
   const out = { model, family: rows.family, tall, clips: [] };
   for (const clip of rig.clips.values()) {
     if (clips.length && !clips.includes(clip.name)) continue;
-    // A pose of one moment has nothing that moves.
     if (!clip.length) continue;
     const own = rows.clips[clip.name] ?? {};
     const found = measure.angles(rig, clip, rows.joints);
@@ -84,7 +83,6 @@ export function check(rig, { model = "", clips = [], loop = false, table = TABLE
   return out;
 }
 
-// One row for a fault, without its numbers: they may change while the fault stays.
 export const keyOf = (clip, fault) =>
   [clip, fault.kind, fault.joint].filter((part) => part !== undefined).join(" ");
 

@@ -1,8 +1,5 @@
 import { bare, tableFor } from "./motion-measure.mjs";
 
-// Compares a report with the numbers of a reference set (motion.json). The reference names joints and moves in plain words:
-// "names" in motion-limits.json says which joint and which angle they are here, such as "barrel": "harpoon:x" or, the other way
-// round, "harpoon:-x"; "moves" does the same for clips.
 export function against(rig, report, reference, table) {
   const rows = tableFor(rig, table, report.model);
   const out = [];
