@@ -280,13 +280,6 @@ func _test_structured_and_fight(game, console) -> void:
 	_t.check("warden command answers cleanly", console.commands.run_one("warden") != "", "")
 	_t.check("beacon status succeeds in stage", console.commands.run_one_detailed("beacon").ok, "")
 	_t.check("flood command answers cleanly", console.commands.run_one("flood") != "", "")
-	if not game.world.events.park_states().is_empty():
-		var rows: Dictionary = console.commands.run_one_detailed("event").data
-		var ready: Array = rows.keys().filter(func(id: String): return rows[id] == "waiting")
-		_t.check("event lists what this park has", not ready.is_empty(), str(rows))
-		_t.check("event refuses a name this park does not have", console.commands.run_one("event nonsense").begins_with("!"), "")
-		var called: Dictionary = game.world.events.park_states().filter(func(state: Dictionary): return state.row.id == ready[0])[0]
-		_t.check("event calls one", console.commands.run_one_detailed("event " + ready[0]).ok and int(called.pending) == 1, ready[0])
 
 	console.run("freeze")
 	_t.check("freeze pauses the tree without zeroing Engine.time_scale", paused and Engine.time_scale > 0.0, "")

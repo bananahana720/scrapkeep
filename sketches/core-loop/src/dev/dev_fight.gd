@@ -369,7 +369,6 @@ func register_extra(commands) -> void:
 	commands.add("warden", "[engage|stagger|chip|break|skip [n]]", "inspect or drive the stage Warden", _cmd_warden)
 	commands.add("beacon", "[unseal]", "inspect or unseal the stage beacon", _cmd_beacon)
 	commands.add("flood", "[on|off]", "inspect or toggle the stage flood cycle", _cmd_flood)
-	commands.add("event", "[id]", "start one of this park's events as if its time had come, or list them with their phase", _cmd_event)
 	commands.add("press", "<action> [strength]", "hold a player action down through the real input path (forward, jump, boost, harpoon...)", _cmd_press)
 	commands.add("release", "[action|all]", "let go of a held player action, or every one", _cmd_release)
 	commands.add("mouse", "<dx> <dy>", "move the mouse by a relative amount through the real input path", _cmd_mouse)
@@ -1044,25 +1043,6 @@ func _cmd_flood(args: Array[String]) -> Variant:
 	var sy: float = f.surface_y()
 	return {"ok": true, "text": "flood %s (surface_y=%.2f)" % [phase_name, sy],
 		"data": {"phase": phase_name, "elapsed": float(f.cycle.elapsed), "surface_y": sy if is_finite(sy) else null, "visible": bool(f.visible)}}
-
-
-func _cmd_event(args: Array[String]) -> Variant:
-	if game.world == null or game.world.events == null:
-		return "!no park yet"
-	var director = game.world.events
-	var phases := {}
-	for state: Dictionary in director.park_states():
-		if not state.weather:
-			var shut := bool(state.row.get("off", false)) and not bool(state.row.get("by_hand", false))
-			phases[String(state.row.id)] = "off" if shut else director.PHASE_NAMES[int(state.phase)]
-	if args.is_empty():
-		return {"ok": true, "text": "\n".join(phases.keys().map(func(k: String): return "%s %s" % [k, phases[k]])), "data": phases}
-	var called := _resolve_id(args[0], phases.keys())
-	if called == "":
-		return "!this park has: %s" % ", ".join(phases.keys())
-	if not director.trigger_event(called):
-		return "!%s does not start: it is %s" % [called, phases[called]]
-	return {"ok": true, "text": "%s is called" % called, "data": {"id": called}}
 
 
 static func _resolve_id(raw: String, pool: Array) -> String:
