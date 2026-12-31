@@ -91,6 +91,20 @@ static var _live: Resource = null
 ## How fast it goes there and back, in shares a second.
 @export_range(1.0, 60.0, 0.5) var shoulder_rate := 0.0
 
+@export_group("In a fight and while shooting")
+## 1: the picture follows the fight. 0: it does not.
+@export_range(0.0, 1.0, 1.0) var fight_view := 0.0
+## Metres farther back while a fight is on.
+@export_range(0.0, 5.0, 0.1) var fight_out_m := 0.0
+## How far the lens rises in a fight, in radians.
+@export_range(0.0, 0.21, 0.01) var fight_lift := 0.0
+## Metres to the right of the ball while the player shoots.
+@export_range(0.0, 4.0, 0.05) var shoot_side_m := 0.0
+## Metres up while the player shoots.
+@export_range(0.0, 3.0, 0.05) var shoot_up_m := 0.0
+## Metres from the lens at which a target has the crosshair in the middle of the picture.
+@export_range(10.0, 80.0, 1.0) var shoot_meet_m := 30.0
+
 
 # The one copy that the game reads.
 static func live() -> Resource:

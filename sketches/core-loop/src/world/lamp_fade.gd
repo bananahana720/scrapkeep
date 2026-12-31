@@ -69,11 +69,12 @@ func _process(delta: float) -> void:
 			continue
 		var foot := at * Vector3(0.0, LAMP_FOOT_M, 0.0)
 		var top := at * Vector3(0.0, LAMP_TOP_M, 0.0)
-		var seen := _post_seen(_eye, _ball, foot, top, LAMP_R_M)
+		var now := _post_seen(_eye, _ball, foot, top, LAMP_R_M)
+		var seen := now
 		if _rolls:
 			seen = minf(seen, _post_seen(_eye_ahead, _ball_ahead, foot, top, LAMP_R_M))
 			_calm[i] = 0.0 if seen < _shown[i] or (_shown[i] < 1.0 and _is_ahead(at.origin)) else _calm[i] + _step_s
-			seen = _stepped(_shown[i], seen, _calm[i])
+			seen = _stepped(_shown[i], seen, _calm[i], now)
 		_show_lamp(i, seen)
 	_show_thin()
 
