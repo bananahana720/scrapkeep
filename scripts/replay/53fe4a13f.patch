@@ -1,0 +1,12 @@
+diff --git a/sketches/core-loop/src/world/park/park_crown.json b/sketches/core-loop/src/world/park/park_crown.json
+index 4edd67b8ed..aed2a45845 100644
+--- a/sketches/core-loop/src/world/park/park_crown.json
++++ b/sketches/core-loop/src/world/park/park_crown.json
+@@ -2,6 +2,7 @@
+  "schema": "scrapkeep-park/1",
+  "map": "park_crown",
+  "size_m": 1600,
++ "far_rooms": false,
+  "air": {"sail": false, "net_y": 18.0, "throw_up": 98.0, "throw_out": 26.0},
+  "time_of_day": "dusk",
+  "spawn": {

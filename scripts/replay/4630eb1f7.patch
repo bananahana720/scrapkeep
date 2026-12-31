@@ -1,0 +1,223 @@
+diff --git a/sketches/core-loop/src/boss/requisition.gd b/sketches/core-loop/src/boss/requisition.gd
+index 8a6a5f86d1..0707d059bc 100644
+--- a/sketches/core-loop/src/boss/requisition.gd
++++ b/sketches/core-loop/src/boss/requisition.gd
+@@ -1152,7 +1152,8 @@ func _build_phase_assemblies() -> void:
+ 			var angle := TAU * float(k) / 4.0
+ 			var pivot := Node3D.new()
+ 			pivot.name = "CapShutterPivot%d_%d" % [i, k]
+-			pivot.rotation.y = angle
++			# A turn of -angle points the leaf's +X at (cos, 0, sin), away from the core.
++			pivot.rotation.y = -angle
+ 			pivot.position = Vector3(cos(angle) * 0.78, 0.04, sin(angle) * 0.78)
+ 			holder.add_child(pivot)
+ 			var leaf := MeshInstance3D.new()
+diff --git a/sketches/core-loop/src/combat/chaser.gd b/sketches/core-loop/src/combat/chaser.gd
+index b021930f71..694c07076c 100644
+--- a/sketches/core-loop/src/combat/chaser.gd
++++ b/sketches/core-loop/src/combat/chaser.gd
+@@ -963,7 +963,7 @@ func _air_parry(kill_now: bool) -> void:
+ 			fwd = _flat(player.ball_position() - global_position)
+ 		if fwd.length() < 0.1:
+ 			fwd = Vector3.FORWARD
+-		var step := maxf(get_physics_process_delta_time(), 1.0 / 90.0)
++		var step := maxf(get_physics_process_delta_time(), 1.0 / Engine.physics_ticks_per_second)
+ 		if player.has_method("add_external_accel"):
+ 			player.add_external_accel((fwd.normalized() * AIR_PARRY_KICK + Vector3.UP * 3.0) / step)
+ 		if player.has_method("refresh_air"):
+diff --git a/sketches/core-loop/src/combat/hooker.gd b/sketches/core-loop/src/combat/hooker.gd
+index d3e4fc6e3c..09584eaf2a 100644
+--- a/sketches/core-loop/src/combat/hooker.gd
++++ b/sketches/core-loop/src/combat/hooker.gd
+@@ -303,7 +303,7 @@ func _grant_catapult(method: String) -> void:
+ 			dir = _flat(player.ball_position() - global_position)
+ 		if dir.length() < 0.1:
+ 			dir = Vector3.FORWARD
+-		var step := maxf(get_physics_process_delta_time(), 1.0 / 90.0)
++		var step := maxf(get_physics_process_delta_time(), 1.0 / Engine.physics_ticks_per_second)
+ 		if player.has_method("add_external_accel"):
+ 			player.add_external_accel((dir.normalized() * delta_speed + Vector3.UP * CATAPULT_LIFT) / step)
+ 		if player.has_method("refresh_air"):
+diff --git a/sketches/core-loop/src/combat/tally_kit.gd b/sketches/core-loop/src/combat/tally_kit.gd
+index 74ced671f3..b38da2d876 100644
+--- a/sketches/core-loop/src/combat/tally_kit.gd
++++ b/sketches/core-loop/src/combat/tally_kit.gd
+@@ -2,6 +2,7 @@ extends RefCounted
+ 
+ const AbilityState := preload("res://src/core/ability_state.gd")
+ const DamageDoor := preload("res://src/combat/damage_door.gd")
++const FlashGuard := preload("res://src/core/flash_guard.gd")
+ const Hitscan := preload("res://src/combat/hitscan.gd")
+ const Palette := preload("res://src/core/palette.gd")
+ const Pattern := preload("res://src/combat/pattern.gd")
+@@ -661,7 +662,7 @@ func step_ink() -> void:
+ 		if enemy == null or not is_instance_valid(enemy) or DamageDoor.dead(enemy) or left <= 0.0:
+ 			_drop_ink(id)
+ 		elif is_instance_valid(row["mark"]):
+-			row["mark"].visible = left > 0.75 or int(left * 8.0) % 2 == 0
++			row["mark"].visible = left > 0.75 or FlashGuard.blink(int(left * 8.0) % 2 == 0)
+ 
+ 
+ func _drop_ink(id: int) -> void:
+diff --git a/sketches/core-loop/src/core/craft_prop_meshes.gd b/sketches/core-loop/src/core/craft_prop_meshes.gd
+index efc931f920..70616b828c 100644
+--- a/sketches/core-loop/src/core/craft_prop_meshes.gd
++++ b/sketches/core-loop/src/core/craft_prop_meshes.gd
+@@ -55,7 +55,7 @@ static func apply_paint(root: Node3D) -> int:
+ 
+ 
+ static func weathered_material(color: Color, roughness := 0.74, metallic := 0.24, emission_energy := 0.0, tag := "", use_plate := true, tile_m := 3.2) -> StandardMaterial3D:
+-	var key := "mat:%s:%.2f:%.2f:%.2f:%s:%s:%.2f" % [color.to_html(true), roughness, metallic, emission_energy, tag, str(use_plate), tile_m]
++	var key := "mat:%s:%.2f:%.2f:%.2f:%s:%s:%.2f:%d" % [color.to_html(true), roughness, metallic, emission_energy, tag, str(use_plate), tile_m, int(FlashGuard.on)]
+ 	if _mat_cache.has(key):
+ 		return _mat_cache[key]
+ 	var mat := StandardMaterial3D.new()
+@@ -814,9 +814,10 @@ void fragment() {
+ 
+ 
+ static func salvage_wear_material(base_color: Color, edge_color: Color, emit_color: Color, roughness := 0.66, metallic := 0.38, emit_energy := 0.0, tag := "", tile_m := 2.4) -> ShaderMaterial:
+-	var key := "wear:%s:%s:%s:%.2f:%.2f:%.2f:%s:%.2f" % [
++	var safe_emit := FlashGuard.emit(emit_energy) if emit_energy > 0.0 else emit_energy
++	var key := "wear:%s:%s:%s:%.2f:%.2f:%.2f:%s:%.2f:%d" % [
+ 		base_color.to_html(false), edge_color.to_html(false), emit_color.to_html(false),
+-		roughness, metallic, emit_energy, tag, tile_m
++		roughness, metallic, emit_energy, tag, tile_m, int(FlashGuard.on)
+ 	]
+ 	if _mat_cache.has(key):
+ 		return _mat_cache[key]
+@@ -831,7 +832,7 @@ static func salvage_wear_material(base_color: Color, edge_color: Color, emit_col
+ 	mat.set_shader_parameter("emit_color", emit_color)
+ 	mat.set_shader_parameter("base_roughness", roughness)
+ 	mat.set_shader_parameter("base_metallic", metallic)
+-	mat.set_shader_parameter("emit_energy", emit_energy)
++	mat.set_shader_parameter("emit_energy", safe_emit)
+ 	mat.set_shader_parameter("tile_scale", 1.0 / maxf(0.25, tile_m))
+ 	var plate := Palette.look_texture("rusted-salvaged-plate-worn", true)
+ 	if plate != null:
+diff --git a/sketches/core-loop/src/core/progress.gd b/sketches/core-loop/src/core/progress.gd
+index 4517983622..c6f15067c3 100644
+--- a/sketches/core-loop/src/core/progress.gd
++++ b/sketches/core-loop/src/core/progress.gd
+@@ -115,11 +115,12 @@ func setup(events, run, profile, now := Callable(), codex = null) -> void:
+ func backfill_rewards() -> int:
+ 	if _profile == null:
+ 		return 0
++	var active: Dictionary = _active_rows if not _active_rows.is_empty() else (Achievements.all_rows() if rows == Achievements.ROWS else rows)
+ 	var owed: Array = []
+-	for id in rows:
++	for id in active:
+ 		if not _profile.earned(id):
+ 			continue
+-		var reward: Dictionary = rows[id].get("reward", {})
++		var reward: Dictionary = active[id].get("reward", {})
+ 		for kind in reward:
+ 			if _paid_in_memory(id, String(kind), String(reward[kind])):
+ 				_grant_reward_now(id, String(kind), String(reward[kind]))
+diff --git a/sketches/core-loop/src/movement/rigid_ball.gd b/sketches/core-loop/src/movement/rigid_ball.gd
+index 0dadc407b4..0363c17928 100644
+--- a/sketches/core-loop/src/movement/rigid_ball.gd
++++ b/sketches/core-loop/src/movement/rigid_ball.gd
+@@ -274,7 +274,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
+ 
+ 		if intent.brake_held and state.grounded:
+ 			body_state.apply_central_force(-state.velocity.normalized() * FeelTuning.live().brake_resistance * mass)
+-			body_state.angular_velocity *= 0.92
++			body_state.angular_velocity *= pow(0.92, delta * 90.0)
+ 		elif state.grounded:
+ 			body_state.apply_central_force(-state.velocity.normalized() * tuning.f("rolling_resistance") * mass)
+ 
+diff --git a/sketches/core-loop/src/presentation/world_look.gd b/sketches/core-loop/src/presentation/world_look.gd
+index 275df50e3b..4c78b0e9ea 100644
+--- a/sketches/core-loop/src/presentation/world_look.gd
++++ b/sketches/core-loop/src/presentation/world_look.gd
+@@ -995,7 +995,7 @@ class NightShift extends Node3D:
+ 					var material := view.get_active_material(s) as StandardMaterial3D
+ 					if material != null and material.emission_enabled and mesh.surface_get_name(s) == SEAM_SURFACE and not seen.has(material):
+ 						seen[material] = true
+-						rows.append({"object": material, "values": {"emission_energy_multiplier": _seams}})
++						rows.append({"object": material, "values": {"emission_energy_multiplier": FlashGuard.emit(_seams)}})
+ 			if not rows.is_empty() and _environment != null:
+ 				load("res://src/presentation/graphics_preset.gd").set_lighting(self, _environment, {}, rows, SEAM_SLOT)
+ 			if not rows.is_empty() or _tries >= SEAM_TRIES:
+diff --git a/sketches/core-loop/src/ui/radio_dial.gd b/sketches/core-loop/src/ui/radio_dial.gd
+index 8739eb35ab..3db218113d 100644
+--- a/sketches/core-loop/src/ui/radio_dial.gd
++++ b/sketches/core-loop/src/ui/radio_dial.gd
+@@ -304,7 +304,7 @@ func _process(delta: float) -> void:
+ 			want = clampf(float(engine.layer_gain(METER[i])), 0.0, 1.0)
+ 			var beat: int = maxi(1, engine.beat_len())
+ 			want *= 0.75 + 0.25 * (1.0 - float(engine.clock % beat) / beat)
+-		_bars[i] = move_toward(_bars[i], want, delta * 6.0)
++		_bars[i] = move_toward(_bars[i], want, step * 6.0)
+ 	var want := target_size()
+ 	size = size.lerp(want, clampf(step * 4.0, 0.0, 1.0))
+ 	if size.distance_to(want) < 0.5:
+diff --git a/sketches/core-loop/src/ui/radio_page.gd b/sketches/core-loop/src/ui/radio_page.gd
+index 3907747945..09b847bd93 100644
+--- a/sketches/core-loop/src/ui/radio_page.gd
++++ b/sketches/core-loop/src/ui/radio_page.gd
+@@ -231,7 +231,7 @@ func refresh(profile, radio) -> void:
+ 	_fill(_tape, _tape_rows, read["ids"], true, read["ids"], active_track)
+ 	tune_button.text = "On the radio" if tape_live else "Play on the radio"
+ 	if focused != "":
+-		focus(focused[0] == "t", focused.substr(2))
++		focus(focused[0] == "t", focused.substr(2), true)
+ 	_suppress_focus_audio = false
+ 
+ 
+@@ -287,17 +287,21 @@ func focused_id() -> String:
+ 	return ""
+ 
+ 
+-func focus(on_tape: bool, id: String) -> void:
++func focus(on_tape: bool, id: String, quiet := false) -> void:
+ 	var rows := _tape_rows if on_tape else _rows
+ 	if rows.has(id):
+-		_focus_row.call_deferred(rows[id])
++		_focus_row.call_deferred(rows[id], quiet)
+ 	elif not _rows.is_empty():
+-		_focus_row.call_deferred(_rows.values()[0])
++		_focus_row.call_deferred(_rows.values()[0], quiet)
+ 
+ 
+-func _focus_row(row: Button) -> void:
+-	if is_instance_valid(row) and row.is_visible_in_tree():
+-		row.grab_focus()
++func _focus_row(row, quiet := false) -> void:
++	if is_instance_valid(row) and row is Control and (row as Control).is_visible_in_tree():
++		var was := _suppress_focus_audio
++		if quiet:
++			_suppress_focus_audio = true
++		(row as Control).grab_focus()
++		_suppress_focus_audio = was
+ 
+ 
+ func focus_first() -> void:
+diff --git a/sketches/core-loop/src/world/overtime.gd b/sketches/core-loop/src/world/overtime.gd
+index 2335e050b3..c118224ec7 100644
+--- a/sketches/core-loop/src/world/overtime.gd
++++ b/sketches/core-loop/src/world/overtime.gd
+@@ -201,6 +201,7 @@ func cash() -> bool:
+ 		_pot.visible = false
+ 	if _pot_next != null:
+ 		_pot_next.visible = false
++	_dress_pot()
+ 	changed.emit(state, rings)
+ 	return true
+ 
+@@ -786,6 +787,7 @@ func _dress_pot() -> void:
+ 	if _guide_arc != null:
+ 		_guide_arc.visible = state == "offered"
+ 	if _pot_prompt != null:
++		_pot_prompt.visible = state == "offered"
+ 		var detail := "POT · RING"
+ 		if rings == 1:
+ 			detail = "POT · 1 PANEL"
+@@ -797,6 +799,7 @@ func _dress_pot() -> void:
+ 		_pot_prompt.position.y = 4.95 + float(rings) * 0.75
+ 		_pot_prompt.modulate = Palette.SODIUM if rings >= 3 else (Palette.BRASS if rings > 0 else Palette.LEDGER_CREAM)
+ 	if _bell_prompt != null:
++		_bell_prompt.visible = state == "offered"
+ 		_bell_prompt.text = "BELL MAX" if rings >= MAX_RINGS else "BELL %d/%d · %s" % [rings, MAX_RINGS, next_reward()]
+ 
+ 

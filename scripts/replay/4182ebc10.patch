@@ -1,0 +1,38 @@
+diff --git a/sketches/core-loop/src/presentation/ace_sequencer.gd b/sketches/core-loop/src/presentation/ace_sequencer.gd
+index 578a61c67b..fc492cb981 100644
+--- a/sketches/core-loop/src/presentation/ace_sequencer.gd
++++ b/sketches/core-loop/src/presentation/ace_sequencer.gd
+@@ -768,7 +768,7 @@ static func guard_state(was: String, posture: float, staggered: bool) -> String:
+ 
+ 
+ # from: the drop waits until this frame and then for an even part of a bar, per_bar of them to one.
+-func follow_guard(posture: float, staggered: bool, landed: bool, from := -1, per_bar := 2) -> int:
++func follow_guard(posture: float, staggered: bool, landed: bool, from := -1, per_bar := 4) -> int:
+ 	if mode != "warden":
+ 		return -1
+ 	var state := guard_state(warden_state, posture, staggered)
+@@ -781,7 +781,7 @@ func follow_guard(posture: float, staggered: bool, landed: bool, from := -1, per
+ 
+ 
+ # With a from the band is silent up to the drop: no fill leads into it.
+-func drop_now(from := -1, per_bar := 2) -> int:
++func drop_now(from := -1, per_bar := 4) -> int:
+ 	if flat or mode in ["off", "menu"] or (mode == "piece" and not piece_after_drop and section in ["break", "return", "home"]):
+ 		return -1
+ 	if mode == "piece" and pending.get("section", "") == "break":
+diff --git a/sketches/core-loop/src/presentation/warden_music.gd b/sketches/core-loop/src/presentation/warden_music.gd
+index 4c2deb6d31..f477fc2b24 100644
+--- a/sketches/core-loop/src/presentation/warden_music.gd
++++ b/sketches/core-loop/src/presentation/warden_music.gd
+@@ -103,8 +103,9 @@ const ROWS := {
+ }
+ 
+ # A hard blow of the ball takes a phase off the Warden: it stands alone, the band is silent, and the drop
+-# comes at the first even part of a bar this long after it. The blow that beats the Warden is not one of these.
+-const PHASE_RETURN := {"wait_s": 0.6, "per_bar": 2}
++# comes on the first beat this long after it. A half bar could put it on the warning a Warden gives 1.5 s after the
++# blow. The blow that beats the Warden is not one of these.
++const PHASE_RETURN := {"wait_s": 0.6, "per_bar": 4}
+ 
+ # A test's rows, in place of ROWS.
+ static var stand_in := {}

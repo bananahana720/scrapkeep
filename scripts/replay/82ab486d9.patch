@@ -1,0 +1,231 @@
+diff --git a/sketches/core-loop/src/boss/mind.gd b/sketches/core-loop/src/boss/mind.gd
+index 32c208dc6d..3bce17b581 100644
+--- a/sketches/core-loop/src/boss/mind.gd
++++ b/sketches/core-loop/src/boss/mind.gd
+@@ -12,6 +12,7 @@ const MindBeat := preload("res://src/boss/mind_beat.gd")
+ const MindGuard := preload("res://src/boss/mind_guard.gd")
+ const MindRoom := preload("res://src/boss/mind_room.gd")
+ const MindGloves := preload("res://src/boss/mind_gloves.gd")
++const WrongWay := preload("res://src/boss/mind_wrong_way.gd")
+ const MindRest := preload("res://src/boss/mind_rest.gd")
+ const ClockHand := preload("res://src/boss/mind_clock_hand.gd")
+ const MindBelow := preload("res://src/boss/mind_below.gd")
+@@ -740,8 +741,8 @@ func _step_bend(delta: float) -> void:
+ 	_bend = lerpf(_bend, turn, 1.0 - exp(-delta / BEND_SECONDS))
+ 
+ 
+-# The first phase marks where the ball is. From the second on the hand and the glove both strike where it is going, so a
+-# ball that only rolls on is never safe. Steer, brake or jump.
++# The first phase marks where the ball is. From the second on the hand strikes where it is going, so a ball that only
++# rolls on is never safe. Steer, brake or jump.
+ func _commit_hand() -> void:
+ 	var ball: Vector3 = ctx.player.ball_position()
+ 	var center := _hub()
+@@ -777,8 +778,8 @@ func _hub() -> Vector3:
+ 	return Vector3(pad.global_position.x, _top(), pad.global_position.z)
+ 
+ 
+-# The glove strikes after the hand, unless the hand has just hit the ball. The first time it opens in the second phase
+-# the glove holds back too: a newcomer learns there that the way in is free.
++# The glove strikes after the hand, unless the hand has just hit the ball, and never on the way in that is free. The first
++# time it opens in the second phase the glove holds back too. A hand that burns on the free way goes out with the opening.
+ func _open() -> void:
+ 	hand.slam()
+ 	room.burst_under(hand)
+@@ -787,10 +788,23 @@ func _open() -> void:
+ 	_opened_in = phase
+ 	var ball: Vector3 = ctx.player.ball_position()
+ 	var warn := (SLAP_LANDS - BANG) * beat.seconds
++	var center := _hub()
++	var from := _flat(ball - center)
++	var asked := WrongWay.ways_in(guard.cover, from, room.ramps())
++	for attack in attacks:
++		var h = attack["hazards"][0]
++		attack["brief"] = asked.any(func(line: PackedVector2Array) -> bool:
++			return WrongWay.apart(line, _flat(h.heading * WrongWay.FROM_R), _flat(h.heading * h.length)) < h.half_width + float(ctx.tuning.RADIUS))
+ 	if phase >= 2 and guard.gloves > 0 and not holds and not _is_landing(ball) and _may_strike(warn):
+-		var center := _hub()
+-		var out := _way_ahead(center, warn)
+-		_lay(MindAttacks.glove_slap(center, out if out != Vector3.ZERO else hand.heading, warn), ball, BANG, SLAP_LANDS)
++		var there := ahead_of(ball, ctx.player.planar_velocity(), warn, center, _bend)
++		var strike := WrongWay.strike(guard.cover, from, _flat(there - center), room.ramps())
++		if not strike.is_empty():
++			var way := Vector3(strike["way"].x, 0.0, strike["way"].y)
++			_lay(MindAttacks.glove_slap(center + way * strike["near"], way, warn, strike["far"] - strike["near"]), ball, BANG, SLAP_LANDS)
++
++
++static func _flat(at: Vector3) -> Vector2:
++	return Vector2(at.x, at.z)
+ 
+ 
+ # Whether the ball had already set off for the machine: rolling at it from near by, or in the air and there in time.
+@@ -1011,6 +1025,8 @@ func _step_attacks() -> void:
+ 		if not is_instance_valid(h):
+ 			attacks.erase(attack)
+ 			continue
++		if attack.get("over", false):
++			h.finish()
+ 		var gone := delta
+ 		# A clock that is held open does not hold up the slap: it still lands the same number of counts later.
+ 		if attack["from"] == BANG and beat.held():
+@@ -1024,6 +1040,7 @@ func _step_attacks() -> void:
+ 			_hit_at = clock
+ 			landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})
+ 			ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", 1.0, phase))
++		attack["over"] = h.is_live() and attack.get("brief", false)
+ 		if h.is_done():
+ 			h.queue_free()
+ 			attacks.erase(attack)
+diff --git a/sketches/core-loop/src/boss/mind_gloves.gd b/sketches/core-loop/src/boss/mind_gloves.gd
+index b2774e4b01..f6f78dd42a 100644
+--- a/sketches/core-loop/src/boss/mind_gloves.gd
++++ b/sketches/core-loop/src/boss/mind_gloves.gd
+@@ -58,6 +58,8 @@ const SLAP_FALLS_AT := 0.86
+ const SLAP_TIP := 3.5
+ const SLAP_STAYS := 0.35
+ const SLAP_SETTLE := 9.0
++# An arrow this near a strike's edge points through it.
++const ARROW_CLEAR := 1.2
+ 
+ signal landed(at)
+ 
+@@ -238,6 +240,8 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
+ 	_from_above.position.y = 8.6 + bob
+ 	_from_sides.visible = open and cover != MindGuard.SIDES and not lone
+ 	_from_sides.scale = Vector3.ONE + Vector3(1.0, 0.0, 1.0) * 0.12 * bob
++	for arrow: Node3D in _from_sides.get_children():
++		arrow.visible = not _under_slap(arrow.global_position)
+ 	_from_behind.visible = lone
+ 	_from_behind.position = -facing * (ARROW_R + bob) + Vector3.UP * 0.4
+ 	_from_behind.rotation.y = atan2(-facing.z, facing.x)
+@@ -250,6 +254,16 @@ func lone_at() -> Vector3:
+ 	return _hands[0].position if not _hands.is_empty() else Vector3.ZERO
+ 
+ 
++func _under_slap(at: Vector3) -> bool:
++	return is_instance_valid(_slap) and _slap.lane_along(at) > -ARROW_CLEAR and _slap.lane_along(at) < _slap.length \
++		and absf(_slap.lane_lateral(at)) < _slap.half_width + ARROW_CLEAR
++
++
++# The arrows on the floor that point in from the sides.
++func side_arrows() -> Array[Node]:
++	return _from_sides.get_children()
++
++
+ # The arrow that lies behind the last glove and points at the open side.
+ func back_arrow() -> Node3D:
+ 	return _from_behind
+diff --git a/sketches/core-loop/src/boss/mind_room.gd b/sketches/core-loop/src/boss/mind_room.gd
+index e15936f75b..acdee870b8 100644
+--- a/sketches/core-loop/src/boss/mind_room.gd
++++ b/sketches/core-loop/src/boss/mind_room.gd
+@@ -417,6 +417,15 @@ func raise_kickers(up: bool) -> void:
+ 	_kick_want = 1.0 if up else 0.0
+ 
+ 
++# The flat ways out from the middle to the ramps, once they stand.
++func ramps() -> Array[Vector2]:
++	var out: Array[Vector2] = []
++	if _kick >= 1.0:
++		for body in _kickers:
++			out.append(Vector2(body.transform.basis.x.x, body.transform.basis.x.z))
++	return out
++
++
+ func kickers_up() -> bool:
+ 	return _kick_want > 0.0
+ 
+diff --git a/sketches/core-loop/src/boss/mind_wrong_way.gd b/sketches/core-loop/src/boss/mind_wrong_way.gd
+new file mode 100644
+index 0000000000..c45558447e
+--- /dev/null
++++ b/sketches/core-loop/src/boss/mind_wrong_way.gd
+@@ -0,0 +1,81 @@
++extends RefCounted
++
++# Where the glove strikes while the Mind stands open: never on the way in that the fight asks for, always on the one that
++# does not work, nearest to where the ball is going. So the red shows the way too. Flat, seen from the clock's middle.
++
++const MindGuard := preload("res://src/boss/mind_guard.gd")
++const MindAttacks := preload("res://src/boss/mind_attacks.gd")
++const MindRoom := preload("res://src/boss/mind_room.gd")
++
++# All ways in meet at the machine, so a strike begins this far out. Between and on the ramps it ends before their foot.
++const FROM_R := 6.5
++const TO_R := 20.0
++const MOUTH_R := MindRoom.KICK_OUT + 2.0
++# Here the ball touches the machine.
++const MEETS_R := 3.4
++# The middle of a strike keeps this far from a way in: half its width, and the ball with a little room.
++const CLEAR := MindAttacks.SLAP_HALF + 1.6
++# A ball picks a ramp or a gap no further round than this.
++const PICKS := deg_to_rad(60.0)
++# With no way covered the strike lands so far beside the straight line, ahead of a ball that rolls on round the clock.
++const BESIDE := Vector2(deg_to_rad(65.0), deg_to_rad(110.0))
++
++
++# The strike as {"way", "near", "far"}, for a ball at `ball` that would be at `there` when it lands. `ramps` are the ways
++# out to the ramps that stand. Empty when no place is clear.
++static func strike(cover: String, ball: Vector2, there: Vector2, ramps: Array[Vector2]) -> Dictionary:
++	if cover == "" or ramps.is_empty():
++		var turn := ball.angle_to(there)
++		var side := 1.0 if turn >= 0.0 else -1.0
++		return {"way": ball.normalized().rotated(side * clampf(absf(turn), BESIDE.x, BESIDE.y)), "near": FROM_R, "far": MindAttacks.SLAP_REACH}
++	var places := ramps.duplicate() if cover == MindGuard.TOP else gaps(ramps)
++	places.sort_custom(func(a: Vector2, b: Vector2) -> bool: return absf(there.angle_to(a)) < absf(there.angle_to(b)))
++	var asked := ways_in(cover, ball, ramps)
++	for way: Vector2 in places:
++		if asked.all(func(line: PackedVector2Array) -> bool: return apart(line, way * FROM_R, way * TO_R) >= CLEAR):
++			return {"way": way, "near": FROM_R, "far": TO_R}
++	return {}
++
++
++# The lines a ball at `ball` takes when it does as it is told: straight in, over a ramp, or in between two.
++static func ways_in(cover: String, ball: Vector2, ramps: Array[Vector2]) -> Array[PackedVector2Array]:
++	var straight := PackedVector2Array([ball, ball.normalized() * MEETS_R])
++	if cover == "" or ramps.is_empty():
++		return [straight]
++	var out: Array[PackedVector2Array] = []
++	if cover == MindGuard.SIDES:
++		for ramp in ramps:
++			if absf(ball.angle_to(ramp)) <= PICKS:
++				out.append(PackedVector2Array([ball, ramp * MEETS_R] if _before(ball, ramp) else [ball, ramp * MOUTH_R, ramp * MEETS_R]))
++		return out
++	if ramps.all(func(ramp: Vector2) -> bool: return apart(straight, ramp * MindRoom.KICK_IN, ramp * MindRoom.KICK_OUT) > MindRoom.KICK_HALF + MindRoom.KICK_UP):
++		return [straight]
++	for gap in gaps(ramps):
++		if absf(ball.angle_to(gap)) <= PICKS:
++			out.append(PackedVector2Array([ball, gap * minf(ball.length(), MOUTH_R), gap * MEETS_R]))
++	return out
++
++
++# The flat floor halfway between each two ramps.
++static func gaps(ramps: Array[Vector2]) -> Array[Vector2]:
++	var ring := ramps.duplicate()
++	ring.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.angle() < b.angle())
++	var out: Array[Vector2] = []
++	for i in ring.size():
++		var turn := fposmod(ring[(i + 1) % ring.size()].angle() - ring[i].angle(), TAU)
++		out.append(ring[i].rotated((turn if turn > 0.0 else TAU) * 0.5))
++	return out
++
++
++# Metres between a line and the stretch from `a` to `b`.
++static func apart(line: PackedVector2Array, a: Vector2, b: Vector2) -> float:
++	var least := INF
++	for i in line.size() - 1:
++		var near := Geometry2D.get_closest_points_between_segments(line[i], line[i + 1], a, b)
++		least = minf(least, near[0].distance_to(near[1]))
++	return least
++
++
++# Whether the ball is on the ramp or straight before it.
++static func _before(ball: Vector2, ramp: Vector2) -> bool:
++	return ball.dot(ramp) >= MindRoom.KICK_IN and absf(ball.dot(ramp.orthogonal())) <= MindRoom.KICK_HALF
+diff --git a/sketches/core-loop/src/boss/mind_wrong_way.gd.uid b/sketches/core-loop/src/boss/mind_wrong_way.gd.uid
+new file mode 100644
+index 0000000000..aa4123c56c
+--- /dev/null
++++ b/sketches/core-loop/src/boss/mind_wrong_way.gd.uid
+@@ -0,0 +1 @@
++uid://dxxvn1omb0ekh

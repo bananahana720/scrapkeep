@@ -10,5 +10,6 @@ git add sketches
 git -c core.hooksPath=/dev/null -c user.name=replay -c user.email=replay@example.invalid commit -qm "old fault $fault back"
 node scripts/sketch-lint.mjs --sketch core-loop --skip-model-check > "$out/$fault.lint.txt" 2>&1 && lint=green || lint=RED
 node scripts/sketch-fast.mjs --base "$start" --budget 450 --width 4 --ci-godot-only > "$out/$fault.tests.txt" 2>&1 && tests=green || tests=RED
-{ echo "RESULT $fault lint $lint tests $tests"; grep -E "^(FAIL|NO VERDICT)|pr-red|base-red|new failing|^sketch:fast" "$out/$fault.tests.txt" | cut -c1-400; } | tee "$out/$fault.result.txt"
+node scripts/ready.mjs --full --base "$start" > "$out/$fault.ready.txt" 2>&1 && ready=green || ready=RED
+{ echo "RESULT $fault lint $lint tests $tests ready $ready"; grep -E "^  \[|^ready:" "$out/$fault.ready.txt" | cut -c1-300 | head -12; grep -vE "words|pass" "$out/$fault.lint.txt" | cut -c1-300 | head -8; grep -E "^(FAIL|NO VERDICT)|pr-red|base-red|new failing|^sketch:fast" "$out/$fault.tests.txt" | cut -c1-400; } | tee "$out/$fault.result.txt"
 git switch -q --detach "$start"

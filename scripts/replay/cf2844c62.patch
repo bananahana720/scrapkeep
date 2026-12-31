@@ -1,0 +1,28 @@
+diff --git a/sketches/core-loop/src/world/water_tube.gd b/sketches/core-loop/src/world/water_tube.gd
+index 93ac3a7989..52436b764d 100644
+--- a/sketches/core-loop/src/world/water_tube.gd
++++ b/sketches/core-loop/src/world/water_tube.gd
+@@ -58,8 +58,8 @@ const LENS_BEHIND_M := 24.0
+ const LENS_BESIDE_M := 30.0
+ const SIGHT_AT := [0.35, 0.55, 0.7, 0.82, 0.92]
+ const BALL_R := 1.0
+-# At 46 m/s fewer than three rings of lamps pass in a second.
+-const LAMP_GAP_M := 16.0
++# At 55 m/s, faster than a boosted ball leaves, fewer than three rings of lamps pass in a second.
++const LAMP_GAP_M := 20.0
+ const LAMP_AHEAD_M := 26.0
+ const LAMP_RISE := 5.0
+ const LAMP_FADE := 0.4
+diff --git a/sketches/core-loop/src/world/water_tube.gdshader b/sketches/core-loop/src/world/water_tube.gdshader
+index f89e97bf63..87c14688a7 100644
+--- a/sketches/core-loop/src/world/water_tube.gdshader
++++ b/sketches/core-loop/src/world/water_tube.gdshader
+@@ -18,7 +18,7 @@ uniform float lit = 0.0;
+ // Metres down the tube where the ball is: the lamps round it light the wall between them.
+ uniform float ride = -1000.0;
+ // Metres between two lamps.
+-uniform float lamp_gap = 16.0;
++uniform float lamp_gap = 20.0;
+ // 1 for the iron collar round an end, with its own ring of steady lamps.
+ uniform float collar = 0.0;
+ uniform float collar_m = 100.0;

@@ -1,0 +1,45 @@
+diff --git a/sketches/core-loop/src/presentation/still_lake.gd b/sketches/core-loop/src/presentation/still_lake.gd
+index 4e56dac679..2a0286277c 100644
+--- a/sketches/core-loop/src/presentation/still_lake.gd
++++ b/sketches/core-loop/src/presentation/still_lake.gd
+@@ -58,12 +58,12 @@ const CALM_STEP := 3.6
+ const STIR_M := 18.0
+ const STIR_FADES := Vector2(2.5, 6.0)
+ const LAMP_SIZES := [0.7, 1.1, 1.8]
+-const POST_LAMP_M := 1.15
++const POST_LAMP_M := 2.1
+ # Metres a second, metres the swell is long, seconds to die away, how far it swings the lamps above (0 to 1).
+ const RING_STEP := Vector4(2.4, 0.9, 1.1, 0.0)
+ const RING_LANDING := Vector4(6.5, 2.6, 1.3, 0.4)
+ 
+-## Where the low lamps on the shore hang. The cave's own pool of real lights lights the ground there.
++## Where the lamps of the mooring posts hang, just above a rolling ball. The cave's own pool of real lights lights the ground there.
+ var shore_lamps: Array[Vector3] = []
+ 
+ var _row: Dictionary
+@@ -561,10 +561,10 @@ func _raise_posts(hooks: Array[Transform3D], notes: Array[Color]) -> void:
+ 		var base := Vector3(foot.x, _level - 0.3, foot.y)
+ 		var inward := Vector3(-out.x, 0.0, -out.y)
+ 		var side := inward.cross(Vector3.UP)
+-		var top := base + Vector3.UP * rng.randf_range(2.3, 3.0) + side * rng.randf_range(-0.35, 0.35) + inward * rng.randf_range(-0.1, 0.3)
++		var top := base + Vector3.UP * rng.randf_range(3.4, 3.9) + side * rng.randf_range(-0.35, 0.35) + inward * rng.randf_range(-0.1, 0.3)
+ 		var arm := base.lerp(top, 0.82)
+ 		var tip := arm + inward * 0.75 + Vector3.UP * 0.1
+-		var hook := Vector3(tip.x, minf(tip.y, _level + POST_LAMP_M + 0.6), tip.z)
++		var hook := Vector3(tip.x, minf(tip.y, _level + POST_LAMP_M + 0.45), tip.z)
+ 		st.set_custom(0, Color(hook.x, hook.y - 0.45, hook.z, 1.0))
+ 		st.set_color(Color(0.34, 0.25, 0.17))
+ 		_beam(st, base, top, 0.13)
+diff --git a/sketches/core-loop/src/presentation/still_lake_shore.gdshader b/sketches/core-loop/src/presentation/still_lake_shore.gdshader
+index 33a225eff6..ed8734e98a 100644
+--- a/sketches/core-loop/src/presentation/still_lake_shore.gdshader
++++ b/sketches/core-loop/src/presentation/still_lake_shore.gdshader
+@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled;
+ // Posts and stones at the edge of the still lake, lit by the one lamp that hangs over them. CUSTOM0 is where it hangs.
+ uniform float level = 0.0;
+ uniform vec3 flame : source_color = vec3(1.0, 0.62, 0.30);
+-uniform float burn = 0.75;
++uniform float burn = 1.1;
+ // The trace of light the cave leaves on a side turned away from its lamp, so that it still reads as wood.
+ uniform vec3 cave = vec3(0.030, 0.023, 0.017);
+ varying vec3 place;

@@ -1,0 +1,14 @@
+diff --git a/sketches/core-loop/src/presentation/audio.gd b/sketches/core-loop/src/presentation/audio.gd
+index cfda19bebb..bd71146e03 100644
+--- a/sketches/core-loop/src/presentation/audio.gd
++++ b/sketches/core-loop/src/presentation/audio.gd
+@@ -6157,7 +6157,8 @@ static func miniboss_tune(kind: String) -> String:
+ # Its fight is won: the tune ends on its own last bar.
+ func _end_miniboss() -> void:
+ 	if is_instance_valid(_miniboss):
+-		end_moment("miniboss", str(_miniboss.get_instance_id()))
++		var key := str(_miniboss.get_instance_id())
++		end_moment("miniboss", key)
+ 	if engine.track == "miniboss":
+ 		engine.miniboss_drop()
+ 		_miniboss = null
