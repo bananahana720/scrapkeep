@@ -131,7 +131,7 @@ func _run() -> void:
 	crown_row = _with(crown_row, {"hazards": ["needle_kites"]})
 	var by_hand := _with(pit_good, {"route": "tailings_slide", "hazards": ["tailings_slump"], "reward": "tailings_bench_east"})
 	var by_hand_says := RiskSites.validate(_with_risk(sites["park_pit"], [by_hand]), pit_park, null)
-	t.check("an off event the player starts by hand is a danger", not by_hand_says.any(func(m: String) -> bool: return m.contains("hazard")), str(by_hand_says))
+	var _by_hand_ok := t.check("an off event the player starts by hand is a danger", not by_hand_says.any(func(m: String) -> bool: return m.contains("hazard")), str(by_hand_says))
 	var waymarked: Dictionary = crown_park.duplicate(true)
 	waymarked["waymarks"].append("kite_raft")
 	_red("hazard whose site is a waymark turns red", RiskSites.validate(_with_risk(sites["park_crown"], [crown_row]), waymarked, null), true, "needle_kites is on the shared path")
