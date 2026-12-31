@@ -59,7 +59,8 @@ func _run() -> void:
 	ride.set_physics_process(false)
 	_roll_way(ride, 1)
 	_t.eq("a finished ride is told once", told, ["dam_slot_track"])
-	_t.eq("and kept with its track", Trail.kept(profile).get("park_dam", {}).get("track"), "dam_slot_track")
+	var kept: Dictionary = Trail.kept(profile).get("park_dam", {})
+	_t.eq("and kept with its track", kept.get("track"), "dam_slot_track")
 	var progress: Progress = ctx.progress
 	_t.check("it waits to be written to disk", progress.has_pending_io())
 	_t.check("its line is lit and the other is not", ride.lit(1) > 10 and ride.lit(0) == 0)
