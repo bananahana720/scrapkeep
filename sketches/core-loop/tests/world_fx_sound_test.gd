@@ -180,7 +180,18 @@ func _runtime() -> void:
 
 	# Drained water hides its foam: the voice moves to the next piece.
 	near_foam.visible = false
+	# Seven cloths nearer than the plume, one more than there are slots.
+	var cloths: Array[Node3D] = []
+	for i in 7:
+		var cloth: Node3D = Anchor.make("hung_cloth")
+		stage.add_child(cloth)
+		cloth.position = Vector3(0, 0, -2)
+		cloths.append(cloth)
 	fx._rank()
+	@warning_ignore("return_value_discarded", "unsafe_property_access")
+	t.check("what is only heard takes no slot from what is drawn", falls.slotted and cloths[0].slotted)
+	for cloth in cloths:
+		cloth.free()
 	await process_frame
 	t.check("a hidden foam piece falls silent", not near_foam.voiced and not near_foam.sound.playing)
 	t.check("the next piece takes the flood's voice", far_foam.voiced and far_foam.sound.playing)
