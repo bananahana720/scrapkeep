@@ -1,5 +1,8 @@
 # PLANT --plant=stuck -> [after a warning that keeps its level]
 extends SceneTree
+# guards: src/presentation/audio.gd _on_player_blow
+# guards: src/presentation/mix_rows.gd room_db
+# guards: src/presentation/sfx_bank.gd whip_notes
 
 # Exercises the spatial pool on Dummy with a live Camera3D and real THREAT_ROWS kinds.
 

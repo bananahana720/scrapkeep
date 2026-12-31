@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { copySave, shareShaders, userDir } from "./play-runtime.mjs";
+import { agentPlayFlags, copySave, root, shareShaders, userDir } from "./play-runtime.mjs";
 
 test("two sessions share compiled shaders, and a copied save leaves them behind", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "play-runtime-"));
@@ -43,4 +43,18 @@ test("two sessions share compiled shaders, and a copied save leaves them behind"
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("an agent's session plays on the save it was given, not on the folder for developer flags", () => {
+  const rule = readFileSync(path.join(root, "sketches/core-loop/src/core/save_folder.gd"), "utf8");
+  const real = /^const REAL := "(--[a-z-]+)"$/m.exec(rule)?.[1];
+  assert.ok(real, "save_folder.gd names the flag that asks for the save itself");
+  assert.ok(agentPlayFlags("/out").includes(real));
+  assert.deepEqual(agentPlayFlags("/out", { stage: "7", ground: "heat" }), [
+    real,
+    "--agent-play=/out",
+    "--ground=heat",
+    "--begin-stage=7",
+    "--table=beyond",
+  ]);
 });

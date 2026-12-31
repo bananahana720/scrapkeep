@@ -1,5 +1,6 @@
 # smoke: timeout=600s (the live Mind in the parks, fifteen times)
 extends SceneTree
+# guards: src/boss/mind.gd mount_offset
 
 # The Mind's room is left in its last phase in every way there is: the run is given up, a new one starts at once, the ball
 # falls, or the machine does. No script may fail at that, neither at once nor in the seconds after. The module may also be

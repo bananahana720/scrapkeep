@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/key_glyphs.gd record_use _take_down step
 
 const HurtMark := preload("res://src/ui/hurt_mark.gd")
 const T := preload("res://tests/support/t.gd")

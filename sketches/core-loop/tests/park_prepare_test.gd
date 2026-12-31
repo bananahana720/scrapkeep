@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/contraptions.gd _set_bite_enabled
 
 # Rule (KB4b, the KB4 merge's follow-up in docs/decisions.tsv): the next park stage's build
 # starts when the current stage's Warden is engaged (world.gd hears warden_engaged and calls

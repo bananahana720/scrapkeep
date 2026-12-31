@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/laid_part.gd _paint
 # smoke: timeout=240s fixed-fps=60
 # A drawn node lets go of its surface paint before the renderer lets go of the node. When nobody else holds
 # that paint, the renderer looks up a freed one and prints `Parameter "material" is null`.

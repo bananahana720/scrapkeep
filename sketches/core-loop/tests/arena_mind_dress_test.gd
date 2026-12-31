@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/boss/mind_gloves.gd _over_the_sight offer held_out
 
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")

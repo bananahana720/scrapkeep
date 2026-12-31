@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/highdraft_scenery.gd _place_hd_batch
 
 # smoke: fixed-fps=60
 # What counts in the Islands' last fight and what does not: a drum answers a blow with a dead thud, a wheel shows how many

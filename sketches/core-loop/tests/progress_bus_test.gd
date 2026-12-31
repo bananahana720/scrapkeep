@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/ui/radio_page.gd _focus_row
+# guards: src/core/craft_prop_meshes.gd salvage_wear_material
+# guards: src/core/progress.gd backfill_rewards
 
 const Game := preload("res://src/game.gd")
 const Profile := preload("res://src/core/profile.gd")

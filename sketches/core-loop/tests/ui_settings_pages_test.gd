@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/ui/field_notes.gd _tab_color short_tab_name
+# guards: src/ui/boss_plate.gd rogue_label
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

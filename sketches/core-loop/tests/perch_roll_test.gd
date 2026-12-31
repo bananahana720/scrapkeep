@@ -1,6 +1,8 @@
 # smoke: fixed-fps=120
 # PLANT --plant-wide-circle -> [roll turn at 14 m/s 60 Hz]
 extends SceneTree
+# guards: src/combat/warden_mind.gd start_relay aim
+# guards: src/world/events/perch_relay.gd start
 
 # The answers to the Crown Warden's circle, given 0.18 s after it appears by a ball at 14 to 28 m/s. Rolling on is hit. A
 # turn and a boost leave the circle with room to spare, a jump passes over it, and from 20 m/s the brake gets out too.

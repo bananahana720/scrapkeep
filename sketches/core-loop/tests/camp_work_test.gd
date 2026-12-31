@@ -1,5 +1,7 @@
 # PLANT --plant-saved-fall -> [chaser and chaser: nobody drops like a stone when the ball is noticed, 90 Hz]
 extends SceneTree
+# guards: src/world/world.gd _step_camp_posts _read_maps _on_stage_entered
+# guards: src/combat/enemy.gd _turn_body should_step_lod _lod_base_step
 
 # A pack at its nest is at work until it notices the ball. Then the news goes
 # from neighbour to neighbour, and everybody is a full enemy again.

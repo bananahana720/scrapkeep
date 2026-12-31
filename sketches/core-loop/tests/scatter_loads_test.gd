@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/scatter.gd chunk_batches
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const Scatter := preload("res://src/world/scatter.gd")

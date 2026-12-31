@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/hud.gd _step_cards _on_card_lost
 
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")

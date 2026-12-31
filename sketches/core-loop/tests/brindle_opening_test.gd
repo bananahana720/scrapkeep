@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/boss/boss.gd _commit_charge
+# guards: src/boss/brindle_works.gd pull_up
 # The charge phase keeps its promise of an opening: a crash alone takes nothing, a ram while he is open takes a pip
 # and a plate, and then he shuts, for a green window in which blows do nothing would be a lie. Dry ground round him for as long as he is open, time enough to reach him from the far
 # bank, no next lane until he has shut, no run that stops a step from the wall, and none that ends
