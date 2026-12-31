@@ -356,6 +356,11 @@ func has_hit(carrier: Node3D, speed: float) -> void:
 		enemy.end_throw()
 
 
+# The wreck is done, and its body breaks up where it is.
+func breaks_up(hulk: Dictionary) -> void:
+	var _whole: bool = hulk.erase("whole")
+
+
 # Whether a thrown wreck meets a wall in this step.
 func meets_wall(hulk: Dictionary, delta: float) -> bool:
 	if not hulk.has("thrown"):
