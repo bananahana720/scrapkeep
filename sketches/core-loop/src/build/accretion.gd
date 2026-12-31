@@ -635,14 +635,14 @@ static func standing(rise: float, half_width: float) -> float:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_TRANSFORM_CHANGED and is_inside_tree() and _ring == Vector2.ZERO and not _pieces.is_empty():
+	if what == NOTIFICATION_TRANSFORM_CHANGED and _ring == Vector2.ZERO and not _pieces.is_empty():
 		_pass_ring()
 
 
 func _pass_ring() -> void:
 	if carrier != null and not is_instance_valid(_weapon_ring):
 		_weapon_ring = carrier.find_child("WeaponRing", true, false) as Node3D
-	var ring_up := _weapon_ring.global_basis.y if _weapon_ring != null else Vector3.UP
+	var ring_up := _weapon_ring.global_basis.y if _weapon_ring != null and _weapon_ring.is_inside_tree() else Vector3.UP
 	var up := (global_basis.inverse() * ring_up).normalized()
 	for i in _pieces.size():
 		var part := _pieces[i]
