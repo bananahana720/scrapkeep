@@ -158,11 +158,9 @@ export function rangeCommits(
     // quirk: 1 is git could not settle all of it, and left its marks in the files.
     const isRead = (ran) => ran.status === 0 || ran.status === 1;
     let ran = gitRun(join, { cwd });
-    // quirk: with two merge bases git makes a base of its own, and in a clone without old files it asks GitHub for that
-    // too. The base it made stays, so the second try finds it.
+    // quirk: with two merge bases and no old files here, git asks GitHub for a base it made itself. A second try finds it.
     if (!isRead(ran)) ran = gitRun(join, { cwd });
-    if (!isRead(ran))
-      throw new Error(`the merge ${sha} is unread: ${(ran.stderr || "").trim()}`);
+    if (!isRead(ran)) throw new Error(`the merge ${sha} is unread: ${(ran.stderr || "").trim()}`);
     const [made] = ran.stdout.split("\n");
     return gitExec(
       ["-c", "core.quotePath=false", "diff-tree", "-r", "--no-renames", "--name-only", made, sha],
