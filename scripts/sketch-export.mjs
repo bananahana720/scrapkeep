@@ -22,6 +22,7 @@ import {
   hasValidUidCache,
   writeImportStamp,
 } from "./import-stamp.mjs";
+import { bakeKey, clearStaleBakes, keepBakes } from "./lib/bake-stamp.mjs";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import {
   configuredXdgDataHome,
@@ -785,10 +786,10 @@ async function main() {
         await symlink(path.join(project, file), path.join(staging, file));
       }
       await copyFile(path.join(project, "project.godot"), path.join(staging, "project.godot"));
-      await writeFile(
-        path.join(staging, "export_presets.cfg"),
-        args.selfPlay ? selfPlayPresetText(presetText) : presetText,
-      );
+      const packedPresets = args.selfPlay ? selfPlayPresetText(presetText) : presetText;
+      await writeFile(path.join(staging, "export_presets.cfg"), packedPresets);
+      const bakes = bakeKey(project, { presetText: packedPresets, godot: godotIdentity(binary) });
+      console.log("shaders baked earlier: " + clearStaleBakes(project, bakes));
       const spec = hardenGamescopeLaunch(
         {
           command: "gamescope",
@@ -820,6 +821,7 @@ async function main() {
 
       const shaders = exportText.match(/\.vulkan\.cache/g)?.length ?? 0;
       if (!shaders) fail("export packed no baked Vulkan shaders");
+      keepBakes(project, bakes);
       console.log("baked Vulkan shader files: " + shaders);
       await cp(stemsFrom, path.join(outDir, "music_ace"), {
         recursive: true,
