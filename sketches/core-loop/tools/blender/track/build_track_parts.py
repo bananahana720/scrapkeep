@@ -673,7 +673,19 @@ def seesaw():
         lift = lambda x: 0.025 + 0.05 * (abs(x) / 1.6 if abs(x) < 1.6 else 1.0) + (max(0.0, abs(x) - 1.6) * 0.193)
         verts = [g(*at(x, lift(x), z + dz)) for x, dz in rim]
         p.take(verts, [[0, 1, 4, 5], [1, 2, 3, 4]], "track_lamp", 1.1)
-    p.box(at(0, 0.0, half - 0.12), (7.2, 0.5, 0.3), "track_lamp", pitch=-lean, bevel=0.05, tone=1.1)
+    # Whoever comes at the raised end sees its belly: arrows there point to the foot, where the way up begins.
+    for i in range(7):
+        z = half - 3.5 - i * 5.0
+
+        def belly(x, z):
+            k = min(1.0, (z + half) / 7.0)
+            depth = 0.12 + (1.7 * math.sin(math.pi * min(1.0, max(0.0, (z + half) / SEESAW_M))) + 0.15) * k
+            return -(depth + (0.1 - depth) * max(0.0, abs(x) - 0.9) / 2.7) * k - 0.02
+
+        rim = [(-2.6, 1.1), (-0.9, -0.2), (0.0, -0.9), (0.9, -0.2), (2.6, 1.1), (2.6, 0.0), (0.9, -1.3), (0.0, -2.0), (-0.9, -1.3), (-2.6, 0.0)]
+        verts = [g(*at(x, belly(x, z + dz), z + dz)) for x, dz in rim]
+        p.take(verts, [[0, 1, 8, 9], [1, 2, 7, 8], [2, 3, 6, 7], [3, 4, 5, 6]], "track_lamp", 1.1)
+    p.box(at(0, 0.0, half - 0.12), (7.2, 0.7, 0.3), "track_lamp", pitch=-lean, bevel=0.05, tone=1.1)
     # Before its foot the ground is laid with slabs as wide as a road, flush, and paler towards the beam.
     p.box((0, -0.55, -half - 3.2), (9.2, 1.0, 8.0), "track_dark", bevel=0.0)
     for i in range(3):

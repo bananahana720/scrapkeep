@@ -7,6 +7,7 @@ extends SceneTree
 # gives it, once. Then the real park: it rides there, and one round is long enough to win it.
 
 const Game := preload("res://src/game.gd")
+const HungPrizes := preload("res://src/world/hung_prizes.gd")
 const BallPrize := preload("res://src/world/ball_prize.gd")
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatRound := preload("res://src/world/great_round.gd")
@@ -99,7 +100,8 @@ func _park() -> void:
 	game.events.prizes_hung.connect(func(prizes) -> void: hung.append(prizes))
 	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
 	await physics_frame
-	t.check("one rides on the great ball of the great track", hung.size() == 1 and hung[0].prizes.size() == 1)
+	var ids := hung.map(func(prizes: HungPrizes) -> Array: return prizes.prizes.map(func(p: Dictionary) -> String: return p.id))
+	t.check("one rides on the great ball of the great track, and one hangs over a siding", ids == [["great_ball"], ["arch_water"]], str(ids))
 	var stone: GreatRound = game.world.great_ball
 	var p: Dictionary = hung[0].prizes[0]
 	var from: float = stone.path.wait_for(CROSSING, 0.0)
