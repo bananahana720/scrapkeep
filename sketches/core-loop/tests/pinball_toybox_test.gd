@@ -152,7 +152,7 @@ func _step_physics(seconds: float) -> void:
 
 
 func _run() -> void:
-	var t := T.new("pinball_toybox")
+	var t := T.new("pinball_toybox_test")
 	if t.refused:
 		return
 

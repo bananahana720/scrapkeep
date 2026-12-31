@@ -26,7 +26,13 @@
    "provenance": {
     "recipe": "tools/blender/world_one/works_sluice.py",
     "note": "Procedural vertex-coloured canal check gate (W1-93 looping worker): static channel, piers and hoist deck, a lifting leaf with its rising stem, and a handwheel, as separately driven nodes."
-   }
+   },
+   "exception": {
+    "tris": 5050,
+    "verts": 9000,
+    "draws": 4
+   },
+   "exception_why": "Drawn whole. The gate leaf and the handwheel move on their own beside the two-material frame; about a tenth of room."
   },
   {
    "id": "works_conveyor",
@@ -37,7 +43,16 @@
    "provenance": {
     "recipe": "tools/blender/world_one/works_conveyor.py",
     "note": "Procedural vertex-coloured batch-plant bucket conveyor (W1-93 looping worker): static truss, hopper, head tower and pile, and loaded and empty bucket templates the runtime copies along the belt."
-   }
+   },
+   "not_drawn": [
+    "HeapSolid"
+   ],
+   "exception": {
+    "tris": 4200,
+    "verts": 10760,
+    "draws": 4
+   },
+   "exception_why": "The cups travel on their own, full and empty, beside the frame and the heap, so four draws; about a tenth of room."
   }
  ]
 }
