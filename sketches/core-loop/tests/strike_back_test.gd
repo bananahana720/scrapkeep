@@ -9,7 +9,7 @@ const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A blow leaves part of the health it took open for a few seconds. The machine that dealt it or a heavy one pays it back,
-# once, and never more than that one blow. Then in the game: a ram and a timed bolt pay, plain fire and an item do not.
+# once, and never more than that one blow. Then in the game: a fast ram and a timed bolt pay, plain fire and an item do not.
 # `--plant-free` pays for any machine, `--plant-mend` mends in a big fight, `--plant-plain` times every bolt.
 
 
@@ -38,7 +38,8 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	_started = true
 	Measurement.prepare(_game)
-	_ok = _t.check("11 a ram wins the health back", _struck("ram", "", false) > 0.0) and _ok
+	_ok = _t.check("11 a ram wins the health back", _struck("ram", "", false, 30.0) > 0.0) and _ok
+	_ok = _t.near("11b a slow ram wins nothing", _struck("ram", "", false, 10.0), 0.0, 0.01) and _ok
 	_ok = _t.near("12 a plain bolt wins nothing", _struck("runner", "weapon", "--plant-plain" in OS.get_cmdline_user_args()), 0.0, 0.01) and _ok
 	_ok = _t.check("13 a timed bolt wins it back", _struck("runner", "weapon", true) > 0.0) and _ok
 	_ok = _t.near("14 an item that rams by itself wins nothing", _struck("ram", "item_proc", false), 0.0, 0.01) and _ok
@@ -48,7 +49,7 @@ func _physics_process(_delta: float) -> bool:
 
 
 # What the ball wins back when `kind` lands on the machine that just hit it.
-func _struck(kind: String, source: String, timed: bool) -> float:
+func _struck(kind: String, source: String, timed: bool, force := 30.0) -> float:
 	var combat: Combat = _game.get("combat")
 	var run: RunState = _game.get("run")
 	var machine := StillMachine.new()
@@ -62,7 +63,7 @@ func _struck(kind: String, source: String, timed: bool) -> float:
 		var _was := combat.note_shots([{"kind": WeaponDriver.SHOT_SNAP}])
 	var _took := _hurt(run, machine)
 	var low := run.hp
-	combat.strike(machine, kind, 20.0, "", source)
+	combat.strike(machine, kind, force, "", source)
 	machine.free()
 	return run.hp - low
 

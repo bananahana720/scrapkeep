@@ -286,7 +286,7 @@ const ENTRIES := [
 		"id": "strike_back", "name": "Strike Back",
 		"hint": "Whoever dents you still has some of your health.",
 		"clue": "a blow taken + a quick ram on the machine that dealt it",
-		"text": "Ram, slam or time a shot on the machine that hit you within 5 seconds. You win back most of that blow. Any heavy machine will do.",
+		"text": "Ram at speed, slam or time a shot on the machine that hit you within 5 seconds. You win back most of that blow. Any heavy machine will do.",
 	},
 	{
 		"id": "armour_plated", "name": "Plated",
