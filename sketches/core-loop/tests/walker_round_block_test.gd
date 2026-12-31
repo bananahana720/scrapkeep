@@ -5,6 +5,7 @@ extends SceneTree
 # A chaser whose straight way to a ball at rest ends square against something solid goes round it. Before this guard
 # it pushed against the block for as long as the ball lay there, just out of its own reach, and never attacked.
 
+const Context := preload("res://src/core/context.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -35,18 +36,22 @@ func _attacks_after(block_m: float, way: Vector3) -> float:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	await _frames(Engine.physics_ticks_per_second)
-	var terrain = _game.ctx.terrain
+	var ctx: Context = _game.ctx
+	var terrain := ctx.terrain
 	var block: StaticBody3D = null
 	if block_m > 0.0:
 		block = StaticBody3D.new()
 		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = Vector3(block_m, 30.0, 1.0)
+		var box := BoxShape3D.new()
+		box.size = Vector3(block_m, 30.0, 1.0)
+		shape.shape = box
 		block.add_child(shape)
 		root.add_child(block)
 		var at := _ball + way * BLOCK_AT
+		@warning_ignore("unsafe_method_access")
 		block.global_transform = Transform3D(Basis.looking_at(way), Vector3(at.x, terrain.height(at.x, at.z), at.z))
 	var from := _ball + way * FROM
+	@warning_ignore("unsafe_method_access")
 	var unit = _game.combat.spawn_enemy("chaser", terrain.drop_point(from.x, from.z, 1.8))
 	unit.hp = 1000000.0
 	var after := -1.0
