@@ -35,6 +35,7 @@ const PipeLook := preload("res://src/presentation/pipe_look.gd")
 const WindowLamps := preload("res://src/presentation/window_lamps.gd")
 const PitHoistRig := preload("res://src/combat/pit_hoist_rig.gd")
 const PitPlateGlass := preload("res://src/presentation/pit_plate_glass.gd")
+const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const Neighbours := preload("res://src/presentation/neighbours.gd")
@@ -448,8 +449,9 @@ func _on_node_added(node: Node) -> void:
 		_read_windups.call_deferred(node)
 	if node.get_script() == PipeWorks:
 		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground, _take_raised(rows)))
-	if node.get_script() == PitHoistRig:
-		node.built.connect(func() -> void: PitPlateGlass.lay(node))
+	var hoist := node as PitHoistRig
+	if hoist != null:
+		SignalLifetime.listen(hoist, hoist.built, PitPlateGlass.lay.bind(hoist))
 
 
 # The plates of the first park, made while something else is on the screen. Whoever builds that park takes them.

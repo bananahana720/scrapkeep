@@ -9,4 +9,4 @@ const PitHoistRig := preload("res://src/combat/pit_hoist_rig.gd")
 
 static func lay(rig: PitHoistRig) -> void:
 	var fills: Array[Vector3] = [Vector3(PitHoistRig.PLATE_R, -0.2, 0.2)]
-	HoopFade.attach_drums(rig.plate, fills).lies = rig.plate_lies
+	HoopFade.attach_drums(rig.plate, fills, rig.plate_lies)

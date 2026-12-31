@@ -71,9 +71,9 @@ func _run() -> void:
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cam.make_current()
 	root.add_child(rig)
-	rig.built.connect(func() -> void: Glass.lay(rig))
 	rig.build(DECK, [0, 90], Flat.new(), hoist)
-	plate = _find_plate()
+	Glass.lay(rig)
+	plate = rig.plate
 	if t.check("the cage has its floor plate", plate != null):
 		own = plate.get_active_material(0)
 		await _lie()
@@ -84,7 +84,7 @@ func _run() -> void:
 	await process_frame
 	HoopFade.reset_for_tests()
 	OS.remove_logger(errors)
-	t.check("no error is printed", errors.told.is_empty(), "; ".join(PackedStringArray(errors.told.slice(0, 3))))
+	_check("no error is printed", errors.told.is_empty(), "; ".join(PackedStringArray(errors.told.slice(0, 3))))
 	quit(t.verdict())
 
 
@@ -114,11 +114,11 @@ func _hang(up: float) -> void:
 				if not _wears_own():
 					bare.append(k)
 		far = minf(far, await _settle(middle + out * 12.0 + Vector3.UP * 4.0, DECK + out * 60.0 + Vector3.UP))
-	t.check("%s: thin before the ball" % id, most <= THIN, "at most %.2f seen" % most)
-	t.check("%s: thinned, it still throws its shadow" % id, unshaded == 0, "%d without" % unshaded)
-	t.check("%s: whole again beside the ball" % id, least >= HoopFade.EXIT_FADE, "least %.3f" % least)
-	t.check("%s: it wears its own paint again" % id, bare.is_empty(), "not from sides %s" % [bare])
-	t.check("%s: whole with the ball far off" % id, far >= HoopFade.EXIT_FADE, "least %.3f" % far)
+	_check("%s: thin before the ball" % id, most <= THIN, "at most %.2f seen" % most)
+	_check("%s: thinned, it still throws its shadow" % id, unshaded == 0, "%d without" % unshaded)
+	_check("%s: whole again beside the ball" % id, least >= HoopFade.EXIT_FADE, "least %.3f" % least)
+	_check("%s: it wears its own paint again" % id, bare.is_empty(), "not from sides %s" % [bare])
+	_check("%s: whole with the ball far off" % id, far >= HoopFade.EXIT_FADE, "least %.3f" % far)
 
 
 # The lens glides close over the plate and stops there, with the ball on it, beyond it and far off.
@@ -134,14 +134,22 @@ func _lie() -> void:
 					_stand(middle + out * maxf(0.5, 12.0 - step * 0.5) + Vector3.UP * 0.6, ball)
 					await process_frame
 					least = minf(least, _seen())
-		t.check("it lies %.1f m up: whole in every picture" % up, least >= HoopFade.EXIT_FADE and _wears_own(), "least %.3f" % least)
+		_check("it lies %.1f m up: whole in every picture" % up, least >= HoopFade.EXIT_FADE and _wears_own(), "least %.3f" % least)
+
+
+func _check(what: String, ok: bool, detail := "") -> void:
+	var _ok := t.check(what, ok, detail)
+
+
+func _fade() -> HoopFade:
+	return plate.get_node(^"PostFade") as HoopFade
 
 
 func _raise(up: float) -> void:
 	hoist.height = up
 	rig.pose()
 	if T.plant_active("--plant-never-lies"):
-		plate.get_node("PostFade").lies = Callable()
+		_fade()._lying = Callable()
 
 
 func _settle(lens: Vector3, ball: Vector3) -> float:
@@ -149,9 +157,9 @@ func _settle(lens: Vector3, ball: Vector3) -> float:
 	for k in SETTLED:
 		await process_frame
 	if T.plant_active("--plant-stays-thin"):
-		plate.get_node("PostFade").hold(HoopFade.OCC_MIN_ALPHA)
+		_fade().hold(HoopFade.OCC_MIN_ALPHA)
 	if T.plant_active("--plant-never-thins"):
-		plate.get_node("PostFade").hold(1.0)
+		_fade().hold(1.0)
 	return _seen()
 
 
@@ -160,19 +168,9 @@ func _stand(lens: Vector3, ball: Vector3) -> void:
 	cam.look_at_from_position(lens, ball, Vector3.UP if absf(lens.direction_to(ball).y) < 0.99 else Vector3.FORWARD)
 
 
-# The flat round thing in the cage, by its shape: 0.4 m thick, as wide as the hatch.
-func _find_plate() -> MeshInstance3D:
-	for part in rig.cage.get_children():
-		if part is MeshInstance3D and part.mesh != null:
-			var size: Vector3 = part.mesh.get_aabb().size
-			if size.y < 0.5 and size.x > Rig.HATCH and size.z > Rig.HATCH:
-				return part
-	return null
-
-
 # As much as is drawn. What nothing thins is drawn whole.
 func _seen() -> float:
-	var asked = plate.get_instance_shader_parameter("hoop_alpha")
+	var asked: Variant = plate.get_instance_shader_parameter("hoop_alpha")
 	var paint := plate.get_active_material(0) as BaseMaterial3D
 	var drawn := paint.albedo_color.a if paint.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA else 1.0
 	return maxf(asked, drawn) if asked != null and drawn < 1.0 else drawn
