@@ -56,7 +56,7 @@ func _run() -> void:
 		_rule.went_off.connect(func(_kind: String, link: int) -> void: _order.append(link))
 		await _quiet_one()
 		await _early_and_late()
-		await _late_blast()
+		await _late_finds_all()
 		await _row_of_them()
 		await _by_a_real_ram()
 		await _in_the_blow()
@@ -114,8 +114,8 @@ func _early_and_late() -> void:
 		await _clear(pack)
 
 
-# Only a chain that began late in a wind-up also reaches whoever stands behind the machine that goes off.
-func _late_blast() -> void:
+# Only in a chain that began late in a wind-up do the machines turn right round to whoever is left.
+func _late_finds_all() -> void:
 	_t.check("one part of the wind-up is worth the most", not SetOff.late(Rows.LATE - 0.01) and SetOff.late(Rows.LATE), "")
 	for late: bool in [false, true]:
 		var pack := _line(3)

@@ -26,21 +26,27 @@ const KINDS := {
 	"jolt_layer": "burst", "swatter": "burst",
 }
 
-# Hit in its wind-up a machine sets off this many. In the last part of the wind-up, from LATE on, that many, and each of
-# them also blasts round where it stood, BLAST_M wide.
+# Hit in its wind-up a machine sets off this many. In the last part of the wind-up, from LATE on, that many, and each blow
+# of the chain goes farther, wider and hits harder by LATE_REACH and LATE_FORCE.
 const LINKS := Vector2i(4, 8)
 const LATE := 0.6
-const BLAST_M := 7.0
-const BLAST_SPEED := 26.0
+const LATE_REACH := 1.5
+const LATE_FORCE := 3.0
+# One blow meets its machines one after the other, at least so far apart, or nobody sees who struck whom.
+const APART_S := 0.12
 # By the ball's speed (movement/speed_tier.gd: walk, cruise, fast, blazing): so many go off when it hits one that does
 # not wind up.
 const FAST_LINKS := [0, 0, 3, 5]
 # Between a machine being met and its own blow going off.
-const BEAT_S := 0.2
+const BEAT_S := 0.3
 # How far a machine set off by another turns to reach the next one.
 const TURNS_DEG := 40.0
 # The first one leaves the way it was hit by less: which side it is hit from is the player's choice.
 const FIRST_TURNS_DEG := 15.0
+# In a chain that began late every machine finds the next one, wherever it stands.
+const LATE_TURNS_DEG := 180.0
+# So much a way counts that leads on from the ball. One more machine that a blow meets counts 1.
+const AHEAD_WORTH := 0.75
 # How far round the ball the machines are looked at, how many at most, and how often.
 const LOOK_M := 34.0
 const LOOK_MOST := 48
@@ -50,6 +56,17 @@ const LOOK_S := 0.1
 # {} for a kind that nothing sets off: Wardens, bosses' pieces, and whoever fights alone.
 static func row(kind: String) -> Dictionary:
 	return FORMS.get(KINDS.get(kind, ""), {})
+
+
+# The row of a chain that began late.
+static func late_row(kind: String) -> Dictionary:
+	var out := row(kind).duplicate()
+	for key: String in ["length", "wide", "radius"]:
+		if out.has(key):
+			out[key] = float(out[key]) * LATE_REACH
+	if not out.is_empty():
+		out.damage = float(out.damage) * LATE_FORCE
+	return out
 
 
 static func form(kind: String) -> String:
