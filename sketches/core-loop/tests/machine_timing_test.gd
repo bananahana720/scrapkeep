@@ -1,5 +1,6 @@
 # smoke: solo timeout=120s fixed-fps=120
 extends SceneTree
+# PLANT --plant-at-once -> [chaser: each part is fastest after what carries it]
 # guards: src/presentation/machine_body.gd _aim _blow _keep_time _lateness _landing
 
 # A machine is heavy, so a blow runs out from its foot to its tool and never moves all of it at once.
