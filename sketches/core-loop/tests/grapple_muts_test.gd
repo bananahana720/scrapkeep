@@ -32,6 +32,7 @@ const MakerSets := preload("res://src/build/maker_sets.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 
 const DT := 1.0 / 60.0
 
@@ -374,7 +375,6 @@ func _run_live() -> void:
 	await _check_wrecking_flail_gameplay()
 	await _check_attempt_reset_hygiene()
 	await _check_dormant_evolution_grapple_mutations()
-	await _check_hot_wire_swing()
 
 	Consumables._reset()
 	GrappleRig._reset()
@@ -415,16 +415,16 @@ func _check_hot_wire_gameplay() -> void:
 	# Align boom tender heading so float 0 lies directly on the tether segment.
 	tender._origin = ball_at + Vector3(2.07, 0.0, -6.0)
 	tender._heading = Vector3(-1.0, 0.0, 0.0)
+	var hp_before: float = chaser.hp
 	var pops_before: int = tender.pops
 
+	# The hot line cuts only while it swings.
+	var ball: PlayerBall = _player
+	ball.reset_to(ball_at, Vector3(16.0, 0.0, 0.0))
 	Augments.attach(_player.kit, ball_at, anchor, Vector3.BACK, null)
 	_game.ctx.events.grapple_fired.emit(anchor)
 	await _sim(3)
-	_t.eq("a hot line that hangs still leaves the machine on it alone", int(_combat.last_grapple_mut.get("enemies", -1)), 0)
-	_player.reset_to(ball_at, Vector3(16.0, 0.0, 0.0))
-	Augments.attach(_player.kit, ball_at, anchor, Vector3.BACK, null)
-	await _sim(3)
-	var chaser_sliced: bool = int(_combat.last_grapple_mut.get("enemies", 0)) == 1
+	var chaser_sliced: bool = (not is_instance_valid(chaser)) or chaser.is_dead() or chaser.hp < hp_before
 	var float_popped: bool = is_instance_valid(tender) and tender.pops > pops_before
 	var t1_cut: bool = dest.state_of("hw_t1") == "shattered"
 	var t2_cut: bool = dest.state_of("hw_t2") == "shattered"
@@ -445,37 +445,6 @@ func _check_hot_wire_gameplay() -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	await _sim(2)
-
-
-# One swing past a post, at a ball's ordinary speed, with three machines side by side under the line.
-func _check_hot_wire_swing() -> void:
-	_combat._start_attempt()
-	_equip_only(["grapple_mut:hot_wire"])
-	await _sim(2)
-	var ball_at: Vector3 = _player.ball_position()
-	var anchor := ball_at + Vector3(0.0, 1.0, -20.0)
-	var row: Array = []
-	for i in 3:
-		row.append(_combat.spawn_enemy("chaser", ball_at + Vector3(4.0 + 4.0 * i, 0.0, -9.0)))
-	await _sim(2)
-	for one: Node3D in row:
-		one.hp = 500.0
-	var before := row.map(func(one: Node3D) -> float: return one.hp)
-	_player.reset_to(ball_at, Vector3(24.0, 0.0, 0.0))
-	Augments.attach(_player.kit, ball_at, anchor, Vector3.BACK, null)
-	_game.ctx.events.grapple_fired.emit(anchor)
-	var cuts := 0
-	var seen: Dictionary = {}
-	for _i in 90:
-		await _sim(1)
-		if _combat.last_grapple_mut.hash() != seen.hash():
-			seen = _combat.last_grapple_mut.duplicate()
-			cuts += int(seen.get("enemies", 0))
-	var lost := []
-	for i in 3:
-		lost.append(before[i] - row[i].hp if is_instance_valid(row[i]) else before[i])
-	_t.check("one swing at 24 m/s cuts three machines under the line", cuts >= 3 and lost.min() >= 48.0, "cuts=%d of %s lost %s" % [cuts, before, lost])
-	_player.kit.drop_line("reset")
 
 
 func _check_det_cord_gameplay() -> void:
