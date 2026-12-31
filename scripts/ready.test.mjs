@@ -20,6 +20,7 @@ import { answer, callLines, decide, writtenRoots } from "../.agents/hooks/ready-
 import { checkReady } from "./hooks/pre-push.mjs";
 import { closedBadlyAfterImport, isCleanImportPass } from "./import-stamp.mjs";
 import {
+  FILES_READ,
   BROKEN,
   WARNING_DEFAULTS,
   addedRows,
@@ -1745,4 +1746,11 @@ process.stdout.write("READY begins\\nREADY done: scripts\\nREADY end, 0 failed\\
     rmSync(root, { recursive: true, force: true });
     rmSync(receipts, { recursive: true, force: true });
   }
+});
+
+test("every scene, resource and shader is read, and an include only through the shaders that use it", () => {
+  const read = ["a.tscn", "a.tres", "a.gdshader", "a.gdshaderinc", "a.gd"].filter((file) =>
+    FILES_READ.test(file),
+  );
+  assert.deepEqual(read, ["a.tscn", "a.tres", "a.gdshader"]);
 });

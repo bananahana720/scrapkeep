@@ -10,6 +10,36 @@ const LEAST_SHARE := 0.5
 
 static var _parts := {}
 
+
+# Hears every script error from the moment the test has its T. The engine only prints them, so a test whose function
+# broke off half-way used to pass unless the program that started it read the whole output.
+class ScriptErrors extends Logger:
+	var _lock := Mutex.new()
+	var _first := ""
+	var _count := 0
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != ERROR_TYPE_SCRIPT:
+			return
+		_lock.lock()
+		if _count == 0:
+			_first = "%s:%d %s" % [file, line, rationale if rationale != "" else code]
+		_count += 1
+		_lock.unlock()
+
+	func count() -> int:
+		_lock.lock()
+		var now := _count
+		_lock.unlock()
+		return now
+
+	func first() -> String:
+		_lock.lock()
+		var now := _first
+		_lock.unlock()
+		return now
+
+
 var refused := false
 var suite := ""
 var checks := 0
@@ -17,11 +47,13 @@ var failures := 0
 var skips := 0
 var known_failures := 0
 var newly_passing := 0
+var _errors := ScriptErrors.new()
 
 
 # The runner looks for the name in front of the verdict: without one a green test counts as ended early.
 func _init(suite_name: String) -> void:
 	suite = suite_name
+	OS.add_logger(_errors)
 	var wanted := unmet_fixed_fps(command_line())
 	if wanted > 0:
 		refused = true
@@ -231,7 +263,18 @@ func _stray() -> PackedStringArray:
 		return texts[game], _parts.keys())
 
 
+# The script errors a test says it plants, in its first five lines. The runner reads the same words.
+static func planted_errors(source: String) -> int:
+	var header := RegEx.create_from_string("^#\\s*smoke:.*\\bscript-errors=(\\d+)\\b")
+	for line in source.split("\n").slice(0, 5):
+		var found := header.search(line)
+		if found:
+			return int(found.get_string(1))
+	return 0
+
+
 func verdict() -> int:
+	OS.remove_logger(_errors)
 	if refused:
 		return DID_NOT_RUN
 	var short := too_few(checks + skips + known_failures + newly_passing, _held(), OS.get_cmdline_user_args())
@@ -248,6 +291,11 @@ func verdict() -> int:
 	if newly_passing > 0:
 		notes.append("%d xpass" % newly_passing)
 	var extra := ", " + ", ".join(notes) if not notes.is_empty() else ""
+	var path := _file()
+	var errors := _errors.count()
+	if errors != (planted_errors(FileAccess.get_file_as_string(path)) if path != "" else 0):
+		print("%s: FAIL (%d of %d checks%s, %d script errors, first %s)" % [suite, failures, checks, extra, errors, _errors.first()])
+		return 1
 	if failures == 0:
 		print("%s: PASS (%d checks%s)" % [suite, checks, extra])
 		return 0

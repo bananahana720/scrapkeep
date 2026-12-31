@@ -225,6 +225,7 @@ test("every failed run of a listed test is read against its row, not only the la
     labels: ["stage 1 draw", "pin within 2 s"],
     timedOut: true,
     errorLine: false,
+    scriptError: false,
   });
   assert.equal(classifyFailure("red_test", [false], named, null, mixed).call, "new-red");
   const retried = whatFailed([
@@ -251,13 +252,12 @@ test("every failed run of a listed test is read against its row, not only the la
       { ok: false, text: pin + "ERROR: resumed after await\n", timedOut: false },
       { ok: true, text: other, timedOut: false },
     ]),
-    { labels: ["pin within 2 s"], timedOut: false, errorLine: true },
+    { labels: ["pin within 2 s"], timedOut: false, errorLine: true, scriptError: false },
   );
-  assert.equal(
-    whatFailed([{ ok: false, text: pin + "SCRIPT ERROR: Invalid call\n", timedOut: false }])
-      .errorLine,
-    true,
-  );
+  const broken = whatFailed([
+    { ok: false, text: pin + "SCRIPT ERROR: Invalid call\n", timedOut: false },
+  ]);
+  assert.deepEqual([broken.errorLine, broken.scriptError], [false, true]);
   const shutdown =
     pin +
     "ERROR: 2 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.\n";
