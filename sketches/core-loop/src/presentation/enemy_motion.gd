@@ -14,6 +14,7 @@ const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const ShellBurst := preload("res://src/presentation/shell_burst.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 
 const REST_SWAY := {"style": "sway", "amplitude": 0.045, "beats": 3.0}
@@ -773,6 +774,29 @@ static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := C
 		burst.fire(at, node._power, false, node._finish)
 	_open_round_ball(node)
 	return node
+
+
+# How hard armour is thrown, as if a ball at this speed had carried it along.
+const PLATE_RUSH := 18.0
+
+
+# Sparks and chunks where the plate sat, and the plate flies off the machine, away from the ball. Takes the plate over.
+# Null without a plate to show, or without a world to fly in.
+static func fling_plate(plate: Node3D, at: Transform3D, machine: Node3D, stage: Node3D, ball: Vector3, land := Callable()) -> Node3D:
+	if stage == null or not machine.is_inside_tree():
+		if plate != null:
+			plate.free()
+		return null
+	var _sparks := FxLibrary.burst(stage, "brass_spark", at.origin, 14)
+	var _chunks := FxLibrary.burst(stage, "plate_chunks", at.origin, 10)
+	if plate == null:
+		return null
+	plate.transform = at
+	var out := machine.global_position - ball
+	out.y = 0.0
+	var dir := out.normalized() if out.length() > 0.1 else -machine.global_basis.z
+	# It leaves with the blow and lies on the ground like every other part.
+	return fling_parts([{"node": plate, "weight": 1.0, "rolls": false}], stage, dir, land, PLATE_RUSH)
 
 
 static func live_parts() -> int:
