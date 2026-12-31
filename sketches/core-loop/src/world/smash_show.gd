@@ -9,6 +9,7 @@ const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const LidNet := preload("res://src/world/lid_net.gd")
 const FiredClay := preload("res://src/world/fired_clay.gd")
+const KilnStuff := preload("res://src/world/kiln_stuff.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const WarpCurtain := preload("res://src/world/warp_curtain.gd")
 const DYE := preload("res://assets/materials/highdraft/dye_run.gdshader")
@@ -175,9 +176,9 @@ func dress(kind: String, half_height: float, id: String, index: int, world_at: V
 		_models[id] = {"kind": kind, "rest": Node3D.new()}
 		return {"visual": Node3D.new(), "remains": _models[id]["rest"]}
 	if look.has("boxes"):
-		var fallen := _boxes(BOX_M, look["boxes"], half_height)
+		var fallen := KilnStuff.saggars(BOX_M, look["boxes"], index, half_height, true)
 		_models[id] = {"kind": kind, "rest": fallen}
-		return {"visual": _boxes(BOX_M, look["boxes"], half_height), "remains": fallen}
+		return {"visual": KilnStuff.saggars(BOX_M, look["boxes"], index, half_height), "remains": fallen}
 	if kind == "wind_screen":
 		var whole_s := _wind_screen(index, half_height)
 		var rest_s := _wind_screen(index, half_height)

@@ -90,6 +90,8 @@ var ball
 # Seeded by whoever builds this, so a run fires its kilns in the same order each time.
 var chance := RandomNumberGenerator.new()
 var rows: Array[Dictionary] = []
+# The height of the ground at x, z, for what is drawn on it. Whoever builds these works in a park hands it over.
+var land := Callable()
 var _rest := 0.0
 var _slam_s := 0.0
 

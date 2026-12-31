@@ -7,6 +7,8 @@ const BallLamp := preload("res://src/presentation/ball_lamp.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FiredClay := preload("res://src/world/fired_clay.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const KilnRoad := preload("res://src/presentation/kiln_road.gd")
+const KilnBodies := preload("res://src/presentation/kiln_bodies.gd")
 
 const GREY := Color(0.42, 0.42, 0.44)
 const FIRE := Color(1.0, 0.52, 0.16)
@@ -21,9 +23,6 @@ const FLAME_MPS := 6.0
 const EYE_REST := 0.12
 const EYE_BARS := 7
 const EYE_DEPTH := Color(0.10, 0.22, 0.20)
-const BELTS := 7
-# The ones below it would bar the door.
-const FIRST_BELT := 2
 # Lights outlive a stage, so there are always the same few, and they go to what burns nearest to the ball.
 const LIGHTS := 6
 const LIGHTS_EVERY_S := 0.2
@@ -37,10 +36,6 @@ var _views: Array[Node3D] = []
 var _lights: Array[OmniLight3D] = []
 var _wait := 0.0
 var _burnt := {}
-var _brick: StandardMaterial3D
-var _iron: StandardMaterial3D
-var _hot_iron: StandardMaterial3D
-var _brick_inside: StandardMaterial3D
 var _lamp := BallLamp.new()
 var _shell: MeshInstance3D
 var _shell_look: ShaderMaterial
@@ -71,6 +66,8 @@ func show_works(ball_ref, from: HeatWorks) -> void:
 	works.add_child(_on)
 	for r in works.rows:
 		_views.append(_view(r))
+		if r.kind == "draught" and works.land.is_valid():
+			_on.add_child(KilnRoad.over(r, works.land))
 	works.thrown.connect(func(at: Vector3, heat: float, _velocity: Vector3) -> void:
 		_trail_s = TRAIL_S
 		_puff(at, heat))
@@ -89,6 +86,8 @@ func _view(r: Dictionary) -> Node3D:
 		return _bed(r)
 	if r.kind == "bottle":
 		return _bottle(r)
+	if r.kind == "gate" and works.rows.any(func(kiln: Dictionary) -> bool: return kiln.kind == "bottle" and HeatWorks.within(kiln, r.frame.origin)):
+		return _wicket(r)
 	var view := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = r.size
@@ -236,7 +235,7 @@ func _fuse(r: Dictionary) -> Node3D:
 	return rope
 
 
-# A kiln that is being fired: its hearths burn high one after another, a bottle's belts glow from the lowest up, and
+# A kiln that is being fired: its hearths burn high one after another, and
 # its draught carries twice the sparks. A door the beat shook loose has fire behind it.
 func _show_share(r: Dictionary, view: Node3D) -> void:
 	match r.kind:
@@ -246,12 +245,6 @@ func _show_share(r: Dictionary, view: Node3D) -> void:
 			FlashGuard.set_emission(view.material_override, EYE_REST, EYE_REST + 3.0 * r.share)
 		"draught":
 			view.get_child(0).speed_scale = HeatWorks.pull(r)
-		"bottle":
-			var belts := view.get_child(0).get_children()
-			for i in belts.size():
-				var iron := _hot_iron if r.share * belts.size() > i else _iron
-				if belts[i].material_override != iron:
-					belts[i].material_override = iron
 		"melt":
 			if view.get_child_count() > 0:
 				view.get_child(-1).emitting = r.get("ajar", 0.0) > 0.0
@@ -278,47 +271,22 @@ static func burnt_bits(r: Dictionary) -> int:
 	return r.line.size() - 1
 
 
-# Child 0 is the part that bursts, child 1 the stump that stays.
 func _bottle(r: Dictionary) -> Node3D:
-	if _brick == null:
-		_brick = paint(CLAY, 0.0)
-		_brick.cull_mode = BaseMaterial3D.CULL_DISABLED
-		# Drawn only from within: the wall between the camera and the ball is not there.
-		_brick_inside = paint(CLAY, 0.0)
-		_iron = paint(SOOT, 0.0)
-		_hot_iron = paint(FIRE, 2.2)
-	var holder := Node3D.new()
-	holder.top_level = true
-	_on.add_child(holder)
-	holder.global_transform = r.frame
-	for rings: Array in [[HeatWorks.STUMP_RINGS, HeatWorks.BOTTLE.size() - 1], [0, HeatWorks.STUMP_RINGS]]:
-		var skin := SurfaceTool.new()
-		skin.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for p in HeatWorks.bottle_faces(r.size, rings[0], rings[1]):
-			skin.add_vertex(p)
-		skin.generate_normals()
-		var wall := MeshInstance3D.new()
-		wall.mesh = skin.commit()
-		wall.material_override = _brick
-		holder.add_child(wall)
-	for i in BELTS:
-		var up := (i + 0.6) / BELTS
-		var out_m := 0.0
-		for k in range(1, HeatWorks.BOTTLE.size()):
-			var low: Array = HeatWorks.BOTTLE[k - 1]
-			var high: Array = HeatWorks.BOTTLE[k]
-			if up >= low[1] and up <= high[1]:
-				out_m = lerpf(low[0], high[0], (up - low[1]) / (high[1] - low[1])) * r.size.x * 0.5
-		var ring := TorusMesh.new()
-		ring.inner_radius = out_m - 0.1
-		ring.outer_radius = out_m + 0.35
-		var belt := MeshInstance3D.new()
-		belt.mesh = ring
-		belt.position.y = (up - 0.5) * r.size.y
-		belt.material_override = _iron
-		belt.visible = i >= FIRST_BELT
-		holder.get_child(0).add_child(belt)
-	return holder
+	var kiln := KilnBodies.new()
+	_on.add_child(kiln)
+	kiln.top_level = true
+	kiln.global_transform = r.frame
+	kiln.build(r)
+	return kiln
+
+
+# A gate in the door of a kiln is that door, bricked up.
+func _wicket(r: Dictionary) -> Node3D:
+	var view := KilnBodies.wicket(r.size)
+	_on.add_child(view)
+	view.top_level = true
+	view.global_transform = r.frame * view.transform
+	return view
 
 
 # What gives light now: [place, colour, energy, range].
@@ -530,13 +498,5 @@ func _process(delta: float) -> void:
 			"melt", "gate", "bubble":
 				view.visible = not r.open
 			"bottle":
-				view.get_child(0).visible = not r.open
-				# Whoever is inside sees out.
-				var inside := HeatWorks.within(r, at)
-				var brick := _brick_inside if inside else _brick
-				if view.get_child(0).material_override != brick:
-					for wall: MeshInstance3D in view.get_children():
-						wall.material_override = brick
-					for belt: MeshInstance3D in view.get_child(0).get_children():
-						belt.visible = not inside and belt.get_index() >= FIRST_BELT
+				(view as KilnBodies).show_now(at, delta)
 		_show_share(r, view)
