@@ -38,7 +38,17 @@ func _initialize() -> void:
 		off["rings"] >= int(WearTrail.LIFE / WearTrail.PULSE) and off["peak"] > FlashGuard.INFO_SHARE + EPS, str(off))
 	_t.check("02 on: no ring or arc draws above the information share", on["peak"] <= FlashGuard.INFO_SHARE + EPS, str(on))
 	_t.check("03 on: the pulse is no faster than 3 Hz", on["gap"] >= FlashGuard.MIN_PERIOD - TICK - EPS, str(on))
+	var _held := _t.check("04 on: a stroke asked for at full strength is held to the information share", _bare_peak(true) <= FlashGuard.INFO_SHARE + EPS
+		and _bare_peak(false) > FlashGuard.INFO_SHARE + EPS, "%.2f" % _bare_peak(true))
+	FlashGuard.on = false
 	quit(_t.verdict())
+
+
+# The brightest of the short strokes when a caller asks for full strength and has not looked at the setting itself.
+func _bare_peak(reduce: bool) -> float:
+	FlashGuard.on = reduce
+	var full := {"color": Color.WHITE, "life": 1.0, "span": 1.0}
+	return maxf(maxf(Effects.arc_alpha(full), Effects.ring_alpha(full)), maxf(Effects.spark_alpha(full), Effects.beam_alpha(full)))
 
 
 # One patch over its whole life: rings drawn, the brightest mark and the shortest gap between rings.
