@@ -13,6 +13,7 @@ const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const ClassKit := preload("res://src/ui/class_kit.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const BallGauge := preload("res://src/ui/ball_gauge.gd")
+const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -280,6 +281,9 @@ func _look_at_tools(delta: float) -> void:
 		# What stands at the thing is not said twice, also in a frame where this display has not heard of the asking yet.
 		if tool.slot == AbilityState.SMASH and _game.hud.first_steps.asking() and _game.hud.first_steps.key_at_thing():
 			tool.key = 0.0
+		# Nor beside the sign for a shell about to go off: it stands where a tool's key would.
+		if _cooling():
+			tool.key = 0.0
 		# No key under dark glass: a press would do nothing.
 		if not tool.is_lit():
 			tool.key = 0.0
@@ -290,6 +294,11 @@ func _look_at_tools(delta: float) -> void:
 		bolted.emit(reading.clunked)
 		if _game.presentation != null and _game.presentation.audio != null:
 			_game.presentation.audio.play("ability_ready", 2.0, 0.9, "UI", "anchor_clunk")
+
+
+func _cooling() -> bool:
+	var keys := _game.hud.key_glyphs as KeyGlyphs
+	return keys != null and keys.cooling()
 
 
 # Is the ball in the sun? One ray, ten times a second.

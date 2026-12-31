@@ -744,6 +744,11 @@ func calls_first() -> bool:
 	return shown.any(func(prompt): return prompt["verb"] == urgent or prompt["verb"] in RETICLE_VERBS)
 
 
+# The shell is about to go off: the player has only the fuse's time, and reads one key.
+func cooling() -> bool:
+	return visible and shown.any(func(prompt: Dictionary) -> bool: return prompt["verb"] == VENT)
+
+
 func shown_glyphs() -> Array[String]:
 	var out: Array[String] = []
 	if not visible:
