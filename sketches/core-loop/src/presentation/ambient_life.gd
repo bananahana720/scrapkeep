@@ -630,13 +630,17 @@ func _pose(node: Node3D, m: AmbientPool.Member) -> void:
 	if _loop_now.get(m.id, "") != m.loop:
 		var rises: bool = local and _loop_now.get(m.id, "") == "react"
 		_loop_now[m.id] = m.loop
-		var clip := _clip(player, String(AmbientKinds.LOOPS[m.loop]))
-		if clip != "":
-			player.play(clip, STAND_UP_S if rises else 0.0)
+		show_loop(player, m.loop, rises)
 	elif m.loop == "react" and not player.is_playing() and player.assigned_animation != "" \
 			and player.get_animation(player.assigned_animation).length > AmbientKinds.REACT_HOLD_S:
 		player.play(player.assigned_animation)
 		player.seek(AmbientKinds.REACT_HOLD_S, true)
+
+
+static func show_loop(player: AnimationPlayer, loop: String, rises: bool) -> void:
+	var clip := _clip(player, String(AmbientKinds.LOOPS[loop]))
+	if clip != "":
+		player.play(clip, STAND_UP_S if rises else 0.0)
 
 
 static func _clip(player: AnimationPlayer, want: String) -> String:
