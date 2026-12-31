@@ -32,6 +32,8 @@ const PLAN_AFTER_STEPS := 2
 const PLAN_BUDGET_USEC := 1500
 
 # How long somebody who ducked takes to sit or stand up again, and the share of the squeeze that goes each frame.
+# A reaction starts from the step the animal was in: a toad comes down from its hop, it does not drop in one frame.
+const START_S := 0.1
 const STAND_UP_S := 0.45
 const STAND_UP_RATE := 0.05
 
@@ -640,7 +642,7 @@ func _pose(node: Node3D, m: AmbientPool.Member) -> void:
 static func show_loop(player: AnimationPlayer, loop: String, rises: bool) -> void:
 	var clip := _clip(player, String(AmbientKinds.LOOPS[loop]))
 	if clip != "":
-		player.play(clip, STAND_UP_S if rises else 0.0)
+		player.play(clip, STAND_UP_S if rises else (START_S if loop == "react" else 0.0))
 
 
 static func _clip(player: AnimationPlayer, want: String) -> String:
