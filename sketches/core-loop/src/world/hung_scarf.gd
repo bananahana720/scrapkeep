@@ -8,7 +8,7 @@ const Cloth := preload("res://src/world/hung_scarf.gdshader")
 
 # The cloth each pilot wears, and its stripes. A pilot without a row leaves the keeper's scarf that every cage has.
 const WORN := {
-	"runner_gunner": {"cloth": Color("36522b"), "stripe": Color("7d8a62")},
+	"runner_gunner": {"cloth": Color("36522b"), "stripe": Color("6b7654")},
 }
 # [length, width, how far the wind lifts it] of the two ends, in metres and radians.
 const ENDS := [[3.4, 0.95, 0.95], [1.3, 0.6, 0.12]]

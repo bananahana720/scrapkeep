@@ -35,6 +35,7 @@ const LOOSE_M := 0.8
 const TORN_M := 5.0
 const STRANDS := 5
 const STRAND_M := 0.9
+const STRAND_END_M := 0.02
 const SPARKS := 9
 const SPARK_S := 0.45
 const LAMP := Palette.ANCIENT
@@ -313,8 +314,8 @@ static func _strands(st: SurfaceTool, spots: Array[Spot]) -> void:
 		var from := root.at + side * spread * GROUND_R
 		var to := from - root.way * STRAND_M * (1.0 - 0.45 * absf(sin(k * 2.3))) + side * spread * 1.1
 		var corners := []
-		for spot: Array in [[from, 0.03], [to, 0.01], [to, -0.01], [from, -0.03]]:
-			corners.append([spot[0] + side * spot[1] + root.out * HIGH_M, root.out, Vector2(TORN_M, 0.5)])
+		for spot: Array in [[from, 0.03, HIGH_M], [to, 0.01, STRAND_END_M], [to, -0.01, STRAND_END_M], [from, -0.03, HIGH_M]]:
+			corners.append([spot[0] + side * spot[1] + root.out * spot[2], root.out, Vector2(TORN_M, 0.5)])
 		_quad(st, corners, [root, root, root, root], STRAND)
 
 
