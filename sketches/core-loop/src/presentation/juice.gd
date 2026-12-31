@@ -122,6 +122,8 @@ const RUMBLE := {
 	"launched": {"weak": 0.35, "strong": 0.65, "ms": 140},
 }
 const RUMBLE_FLOOR := 0.05
+const TRY_RUMBLE := Vector2(0.45, 0.75)
+const TRY_RUMBLE_S := 0.22
 const CARVE_PITCH_SPEED := 14.0
 
 const ANSWERED_DB := -10.0
@@ -150,6 +152,7 @@ var bump_answered: Callable
 var shell := 1.0
 var stop_scale := 1.0
 var shake_scale := 1.0
+var rumble_scale := 1.0
 var punch_scale := SettingsStore.PUNCH_DEFAULT
 var multi_log: Array = []
 var rumble_log: Array = []
@@ -415,6 +418,8 @@ func set_comfort(id: String, level: float) -> void:
 			shake_scale = level
 			if camera != null:
 				camera.motion_scale = level
+		SettingsStore.RUMBLE:
+			rumble_scale = level
 		"hitstop":
 			stop_scale = level
 		SettingsStore.PUNCH:
@@ -433,6 +438,8 @@ func comfort(id: String) -> float:
 	match id:
 		"shake":
 			return shake_scale
+		SettingsStore.RUMBLE:
+			return rumble_scale
 		"hitstop":
 			return stop_scale
 		SettingsStore.PUNCH:
@@ -1335,7 +1342,7 @@ func rumble(fact: String, share := 1.0) -> void:
 	var row: Dictionary = RUMBLE.get(fact, {})
 	if row.is_empty():
 		return
-	var scale := clampf(share, 0.0, 1.0) * shake_scale
+	var scale := clampf(share, 0.0, 1.0) * rumble_scale
 	var weak := float(row["weak"]) * scale
 	var strong := float(row["strong"]) * scale
 	var seconds := float(row["ms"]) / 1000.0
@@ -1354,6 +1361,14 @@ func rumble(fact: String, share := 1.0) -> void:
 	rumble_log.append([fact, weak, strong, seconds, true])
 	for device in Input.get_connected_joypads():
 		Input.start_joy_vibration(device, weak, strong, seconds)
+
+
+# What the pad does at this level, felt on the settings page.
+func try_rumble() -> void:
+	if rumble_scale <= 0.0:
+		return
+	for device in Input.get_connected_joypads():
+		Input.start_joy_vibration(device, TRY_RUMBLE.x * rumble_scale, TRY_RUMBLE.y * rumble_scale, TRY_RUMBLE_S)
 
 
 func rumbling() -> String:

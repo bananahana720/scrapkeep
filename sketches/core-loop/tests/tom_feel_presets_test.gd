@@ -227,8 +227,12 @@ func _run() -> void:
 	for lvl in [0.0, 0.5, 1.0]:
 		_juice.set_comfort("punch", lvl)
 		_juice.set_comfort("shake", 0.0)
-		_t.check("comfort(shake)==0 zeroes all motion and rumble in %s" % _juice.punch_mode(),
+		@warning_ignore("unsafe_method_access")
+		_juice.set_comfort("rumble", 0.0)
+		_t.check("comfort(shake)==0 and comfort(rumble)==0 zero all motion and rumble in %s" % _juice.punch_mode(),
 			_check_comfort_zero_gate(_cam, _juice))
+		@warning_ignore("unsafe_method_access")
+		_juice.set_comfort("rumble", 1.0)
 		_juice.set_comfort("shake", 1.0)
 		_juice.set_comfort("hitstop", 0.0)
 		_reset_motion()
