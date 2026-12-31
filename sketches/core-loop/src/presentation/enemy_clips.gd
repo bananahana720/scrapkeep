@@ -655,7 +655,7 @@ func follow_hulk(hulk: Dictionary) -> void:
 const WHOLE_TURNS := 0.6
 const SETTLES_S := 0.25
 # A wreck that combat forgot must not hang in the air.
-const WHOLE_MOST_S := 4.0
+const WHOLE_MOST_S := 9.0
 
 
 func _stays_whole() -> bool:

@@ -6807,6 +6807,9 @@ func _wire_throw() -> void:
 	machine_throw.heft = heft
 	machine_throw.meets = func(enemy: Node3D) -> bool: return _pinnable(enemy) and enemy.get("weight") != null
 	machine_throw.tell = events.machine_thrown.emit
+	machine_throw.find = func(effect: String) -> bool: return not _verb(effect).is_empty()
+	machine_throw.walled = events.enemy_walled.emit
+	var _heard := events.enemy_walled.connect(machine_throw.live_walled)
 	var _linked := events.enemy_struck.connect(_ring_rammed)
 
 
@@ -6852,8 +6855,17 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 			hulk["at"] += vel * delta
 			live.append(hulk)
 			continue
-		if speed <= Weapons.PIN_MIN_SPEED or float(hulk["left"]) <= 0.0 or machine_throw.meets_wall(hulk, delta):
-			machine_throw.breaks_up(hulk)
+		var over: bool = speed <= Weapons.PIN_MIN_SPEED or float(hulk["left"]) <= 0.0
+		if not over and machine_throw.meets_wall(hulk, delta):
+			over = not machine_throw.bounces(hulk, delta)
+			if not over:
+				live.append(hulk)
+				continue
+		if over:
+			if machine_throw.comes_back(hulk):
+				live.append(hulk)
+			else:
+				machine_throw.breaks_up(hulk)
 			continue
 		var heading := vel / speed
 		var at: Vector3 = hulk["at"]
