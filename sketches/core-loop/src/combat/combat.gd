@@ -97,7 +97,7 @@ const Footing := preload("res://src/combat/footing.gd")
 # How far under a new machine a floor may be that carries it, and how level that floor is.
 const FOOTHOLD_M := 4.0
 const FOOTHOLD_UP := 0.5
-static var HORDE_NEAR_CAP := 24
+var HORDE_NEAR_CAP := 24
 const CROWD_PER_BOLT := 2
 const CROWD_PER_LINE := 40
 const NIP_LEAVES := 0.2

@@ -6,7 +6,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const Combat := preload("res://src/combat/combat.gd")
 const LoadSlot := preload("res://tools/load_slot.gd")
 const LightCrowdRows := preload("res://src/world/light_crowd_rows.gd")
 
@@ -28,6 +27,7 @@ var _light := 0
 var _seconds := 6.0
 var _fire := false
 var _music := true
+var _near_cap := 24
 var _out := ""
 var _recording := false
 var _drawn := false
@@ -47,7 +47,7 @@ func _initialize() -> void:
 			"--stage": _stage = int(value)
 			"--seconds": _seconds = float(value)
 			"--fire": _fire = true
-			"--near": Combat.HORDE_NEAR_CAP = int(value)
+			"--near": _near_cap = int(value)
 			"--hz": Engine.physics_ticks_per_second = int(value)
 			"--no-music": _music = false
 			"--out": _out = value
@@ -126,6 +126,7 @@ func _run() -> void:
 	if _stage > 1:
 		_game.flow.enter_stage(_stage, Vector3.ZERO, false)
 	_game.world.director.paused = true
+	_game.combat.HORDE_NEAR_CAP = _near_cap
 	if not _music:
 		# Without a sound card the music is mixed in script, which no player pays for.
 		_game.presentation.audio.set_process(false)
