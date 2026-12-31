@@ -276,7 +276,9 @@ func _step_player(player: Node3D, enemies: Array) -> void:
 			and pre_flat.normalized().dot(post_flat.normalized()) < 0.35 and player.has_method("match_roll"):
 		player.call("match_roll")
 
-	drop(_detonate_enemy_blast(enemies, _cfg.blast_radius_m, 1.0, 0.0))
+	# A ball that is only shoved against it sets off nothing: the player has to bring the speed.
+	if pre_flat.length() >= THROWN_MPS:
+		drop(_detonate_enemy_blast(enemies, _cfg.blast_radius_m, 1.0, 0.0))
 	_trigger_visual(1.0)
 	_say_player_launched(dv, "pop_bumper")
 	_say_triggered("player_contact", center + Vector3.UP * 1.4)

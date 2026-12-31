@@ -399,6 +399,19 @@ func _test_live_scene_and_all_four_toys(t: T) -> void:
 	_check(t, "the timed ride goes higher and stays in the bowl",
 		float(tops[true]) > float(tops[false]) + 1.0 and float(tops[true]) < 7.0, str(tops))
 
+	# 6d. The resting blade is as solid as it looks, from both sides
+	var along: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(flipper_cfg.rest_angle_deg) * signf(fl.handedness))
+	var across := along.cross(Vector3.UP)
+	var middle: Vector3 = fl.global_position + fl.global_basis * (along * flipper_cfg.blade_length_m * 0.6)
+	for side: float in [-1.0, 1.0]:
+		fl.reset_toy()
+		var out: Vector3 = fl.global_basis * across * side
+		var runs := fl.trigger_count
+		arena.player.reset_to(middle + out * 4.5 + Vector3.UP, -out * 10.0)
+		await _step_physics(0.9)
+		var ended: float = (arena.player.ball_position() - middle).dot(out)
+		_check(t, "the resting blade stops or throws a ball from side %+.0f" % side, ended > 0.0 or fl.trigger_count > runs, "%.1f m, thrown %d" % [ended, fl.trigger_count - runs])
+
 	# 7. KickoutSaucer swallow, shot overload, living bowling ball, player breakout & re-entry hysteresis
 	var saucer: KickoutSaucerToy = arena.get_node("Toys/KickoutSaucer") as KickoutSaucerToy
 	saucer.reset_toy()

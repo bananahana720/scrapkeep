@@ -26,6 +26,8 @@ var phase: int = Phase.IDLE
 var _cfg: ArenaFlipperConfig
 var _phase_t: float = 0.0
 var _angle_rad: float = 0.0
+var _blade_home := true
+var _blade_moved_at := -2
 var _rest_rad: float = 0.0
 var _apex_rad: float = 0.0
 var _struck_ids: Dictionary = {}
@@ -308,6 +310,7 @@ func _reset_toy_state() -> void:
 	_plate_pressed = false
 	_plate_latched = false
 	_player_boost_window = 0.0
+	_blade_home = true
 	_apply_blade_transform(_rest_rad, true)
 	if is_instance_valid(_shot_switch):
 		_shot_switch.reset_target()
@@ -325,13 +328,16 @@ func _step_toy_physics(delta: float, player: Node3D, enemies: Array) -> void:
 
 	match phase:
 		Phase.IDLE:
-			_apply_blade_transform(_rest_rad, not has_ball or _ball_clear_of_blade(ball_pos, _rest_rad))
+			# It waits to turn solid until the ball is out of it, and then stays solid.
+			_blade_home = _blade_home or not has_ball or _ball_clear_of_blade(ball_pos, _rest_rad)
+			_apply_blade_transform(_rest_rad, _blade_home)
 		Phase.SNAPPING:
 			var prev_angle := _angle_rad
 			_phase_t += delta
 			var u := clampf(_phase_t / maxf(_cfg.snap_duration_s, 0.001), 0.0, 1.0)
 			var eased := 1.0 - pow(1.0 - u, 3.0)
 			_angle_rad = lerpf(_rest_rad, _apex_rad, eased)
+			_blade_home = false
 			_apply_blade_transform(_angle_rad, false)
 			_sweep_actors(prev_angle, _angle_rad, player, ball_pos, ball_vel, enemies)
 			if _phase_t >= _cfg.snap_duration_s:
@@ -585,8 +591,11 @@ func _ball_clear_of_blade(ball_pos: Vector3, angle: float) -> bool:
 
 func _apply_blade_transform(angle: float, solid: bool) -> void:
 	if is_instance_valid(_blade_body):
+		# A blade that turns solid in the step it swings would hit the ball at the speed of its jump.
+		if absf(angle_difference(_blade_body.rotation.y, angle)) > 0.001:
+			_blade_moved_at = Engine.get_physics_frames()
 		_blade_body.rotation.y = angle
-		_blade_body.collision_layer = 1 if solid else 0
+		_blade_body.collision_layer = 1 if solid and Engine.get_physics_frames() > _blade_moved_at + 1 else 0
 
 
 func _recovery_ratio() -> float:
