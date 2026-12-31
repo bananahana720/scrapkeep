@@ -91,6 +91,8 @@ class Contacts extends Node3D:
 	var _radius: float
 	var _span: float
 	var _patches: Array[Transform3D] = []
+	# Its machine is so near the lens that it is not drawn. A patch alone is a black hole that belongs to nothing.
+	var _host_gone := false
 
 	static func patch() -> BoxMesh:
 		var box := BoxMesh.new()
@@ -112,6 +114,10 @@ class Contacts extends Node3D:
 		set_notify_transform(true)
 		visibility_changed.connect(_sync)
 		parent.add_child(self)
+		if parent.has_signal(&"lens_took"):
+			parent.connect(&"lens_took", func(gone: bool) -> void:
+				_host_gone = gone
+				_sync())
 
 	func _enter_tree() -> void:
 		_sync()
@@ -129,7 +135,7 @@ class Contacts extends Node3D:
 		_batch = null
 
 	func _sync() -> void:
-		if not is_inside_tree() or not is_visible_in_tree():
+		if _host_gone or not is_inside_tree() or not is_visible_in_tree():
 			_detach()
 			return
 		if is_instance_valid(_batch):

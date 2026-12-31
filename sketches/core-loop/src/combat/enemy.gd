@@ -121,6 +121,7 @@ signal hit_player(amount: float, shove: Vector3)
 signal died(at: Vector3, scrap_value: int)
 signal noticed(cause: String)
 signal attack_phase(facts: Dictionary)
+signal lens_took(gone: bool)
 
 const LAUNCH_SHOVE := 14.0
 
@@ -223,7 +224,11 @@ var part_drums: Array[bool] = []
 var body_reach := 0.0
 var _part_reach := 0.0
 # Too near to the lens to be drawn. It fights and is hit as ever, but no mark may hang on it.
-var gone_at_lens := false
+var gone_at_lens := false:
+	set(value):
+		if gone_at_lens != value:
+			gone_at_lens = value
+			lens_took.emit(value)
 # A ranked body is scaled whole, so its hull, hit shape and far batch agree.
 var body_size := 1.0
 var mark_size := 1.0

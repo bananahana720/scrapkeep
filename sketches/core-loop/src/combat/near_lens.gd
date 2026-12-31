@@ -1,7 +1,7 @@
 extends RefCounted
 # Near the lens it is all or nothing. A machine this near is gone, with its flash, and of several that stand in line
-# before the ball only the last one is drawn: half open they are one fog of dots. Its shadow
-# stays, and one line round all of it while the picture holds it, so the player knows that something stands there. The
+# before the ball only the last one is drawn: half open they are one fog of dots. Its shadow from the sun
+# stays, the dark patch under its feet goes, and one line round all of it while the picture holds it, so the player knows that something stands there. The
 # line of the two that strike first is red and wider, and their lamps stay lit; rings are drawn apart from the machine. Only the drawing changes: it moves, strikes and is hit as ever.
 
 const Enemy := preload("res://src/combat/enemy.gd")

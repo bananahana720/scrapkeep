@@ -11,6 +11,7 @@ extends SceneTree
 # PLANT --plant=itself -> [asked, what was hidden is there in the next picture]: nobody asks to be left alone in that check
 # PLANT --plant=net -> [its net is drawn whole]: the net of the net machine goes with it
 # PLANT --plant=own -> [a part with a rule of its own stays while the rest goes]: the mark of a part with a rule of its own is not set
+# PLANT --plant=patch -> [plated_brute: gone at the lens, it leaves no dark patch on the ground]: the patch does not hear of it
 # PLANT --plant=off -> [60 Hz: at 4 m it is gone within an eighth of a second]: nothing goes
 
 const T := preload("res://tests/support/t.gd")
@@ -21,6 +22,7 @@ const Enemy := preload("res://src/combat/enemy.gd")
 const NearLens := preload("res://src/combat/near_lens.gd")
 const Cover := preload("res://src/combat/horde_cover.gd")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const SalvageCast := preload("res://src/combat/salvage_cast.gd")
 const Sockets := preload("res://src/presentation/grapple_sockets.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
@@ -70,6 +72,7 @@ func _run() -> void:
 		await physics_frame
 	await _in_the_fight()
 	await _net_stays()
+	await _patch_goes("plated_brute")
 	# From here on the rule is stepped by hand, high over the park.
 	_game.combat.set_process(false)
 	_game.combat.near_lens.clear()
@@ -455,6 +458,28 @@ func _net_stays() -> void:
 		return piece.is_visible_in_tree() and not near.hides(piece) and not _game.combat.view_cover.covers(piece) and piece.get_instance_shader_parameter(NearLens.VALUE) in [null, Vector2(1.0, 0.0)])
 	_t.check("the net machine at the lens goes", near.kept(machine).x == 0.0, str(near.kept(machine)))
 	_t.check("its net is drawn whole", pieces.size() > 1 and whole.size() == pieces.size(), "%d of %d pieces" % [whole.size(), pieces.size()])
+	machine.queue_free()
+	await physics_frame
+
+
+# The patches under the feet hang on the picture, not on the machine: they are given out and taken back.
+func _patch_goes(kind: String) -> void:
+	var lens: Camera3D = _game.ctx.camera.cam
+	var machine: Enemy = _game.combat.spawn_enemy(kind, _game.player.shown_position() + Vector3(6.0, 1.0, 0.0))
+	machine.process_mode = Node.PROCESS_MODE_DISABLED
+	var patch: SalvageCast.Contacts = machine.get_node("TreadContacts")
+	if T.plant_active("--plant=patch"):
+		for link: Dictionary in machine.get_signal_connection_list("lens_took"):
+			machine.disconnect("lens_took", link.callable)
+	var seen: Array[bool] = []
+	for before: bool in [false, true, false]:
+		for i in 40:
+			machine.global_position = lens.global_position.lerp(_game.player.shown_position(), 0.3) if before else lens.global_position + lens.global_basis.x * 40.0
+			patch.project(Transform3D.IDENTITY, Vector3.UP, Vector3.LEFT, Vector3.RIGHT)
+			await process_frame
+		seen.append(patch.multimesh != null)
+	_t.check("%s: gone at the lens, it leaves no dark patch on the ground" % kind, not seen[1])
+	_t.check("%s: drawn, it has its patch" % kind, seen[0] and seen[2], str(seen))
 	machine.queue_free()
 	await physics_frame
 
