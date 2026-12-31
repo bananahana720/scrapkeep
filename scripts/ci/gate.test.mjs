@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { REPO_ROOT } from "../lib/cli.mjs";
 import { classifyAffected } from "./affected.mjs";
@@ -94,12 +95,15 @@ function evaluate(expression, { github, inputs = {}, needs }) {
 const event = (event_name, ref, more) => ({
   github: { event_name, ref, base_ref: "", head_ref: "", event: {}, ...more },
 });
-const pull = (base, head, draft = false) =>
-  event("pull_request", "refs/pull/7/merge", {
+// quirk: what the event says about draft can be old, so here it always says the opposite of what GitHub answers.
+const pull = (base, head, draft = false) => ({
+  ...event("pull_request", "refs/pull/7/merge", {
     base_ref: base,
     head_ref: head,
-    event: { pull_request: { base: { ref: base }, head: { ref: head }, draft } },
-  });
+    event: { pull_request: { base: { ref: base }, head: { ref: head }, draft: !draft } },
+  }),
+  draft,
+});
 const dispatch = (full_suite) => ({
   ...event("workflow_dispatch", "refs/heads/t3/trunk"),
   inputs: { full_suite },
@@ -128,14 +132,15 @@ const CHANGES = {
   unrelated: classifyAffected(["LICENSE"]),
 };
 
-const asOutputs = (result) =>
-  Object.fromEntries(Object.entries(result).map(([key, value]) => [key, String(value)]));
+const asOutputs = (result, { draft = false } = {}) =>
+  Object.fromEntries(
+    Object.entries({ ...result, draft }).map(([key, value]) => [key, String(value)]),
+  );
 const runOf = ({ github, inputs }) => ({
   event: github.event_name,
   ref: github.ref,
   baseRef: github.base_ref,
   headRef: github.head_ref,
-  draft: github.event.pull_request?.draft === true,
   fullSuite: inputs?.full_suite === true,
 });
 
@@ -144,7 +149,7 @@ function ifProblems(text) {
   const jobs = readJobs(text);
   for (const [where, situation] of Object.entries(SITUATIONS)) {
     for (const [what, result] of Object.entries(CHANGES)) {
-      const outputs = asOutputs(result);
+      const outputs = asOutputs(result, situation);
       const context = { ...situation, needs: { changes: { result: "success", outputs } } };
       for (const name of JOBS) {
         const runs = Boolean(evaluate(jobKey(jobs[name], "if") ?? "true", context));
@@ -163,6 +168,8 @@ function gateNeeds(results = {}, outputs = {}) {
   for (const name of JOBS) needs[name] = { result: results[name] ?? "success", outputs: {} };
   return needs;
 }
+const needsIn = (where, results) =>
+  gateNeeds(results, { draft: String(SITUATIONS[where].draft ?? false) });
 const judge = (needs, where = "pull request into the trunk") =>
   judgeGate({ needs, run: runOf(SITUATIONS[where]) });
 const whereNeeded = (name) => (name === "godot-full" ? "merge queue" : undefined);
@@ -209,8 +216,8 @@ test("the if: of every job says the same as the gate, and a wrong one is caught"
     ["godot-ready", "changes.outputs.ready ==", "changes.outputs.raedy =="],
     ["godot-ready", "github.ref == 'refs/heads/t3/trunk'", "github.ref == 'refs/heads/trunk'"],
     ["godot-affected", "&& !(github.event_name", "&& (github.event_name"],
-    ["godot-affected", "&& github.event.pull_request.draft &&", "&& false &&"],
-    ["godot-affected", ".draft && github.base_ref != 'main')", ".draft)"],
+    ["godot-affected", "&& needs.changes.outputs.draft == 'true' &&", "&& false &&"],
+    ["godot-affected", "draft == 'true' && github.base_ref != 'main')", "draft == 'true')"],
   ]) {
     const problems = ifProblems(planted(from, to));
     assert.ok(problems.length > 0, `${to} is caught`);
@@ -219,9 +226,9 @@ test("the if: of every job says the same as the gate, and a wrong one is caught"
 });
 
 test("a draft runs the quick checks only, says so in the gate's name, and marking it ready runs the rest", () => {
-  const everything = asOutputs(CHANGES.everything);
+  const outputsOf = (where) => asOutputs(CHANGES.everything, SITUATIONS[where]);
   const jobsOf = (where) =>
-    JOBS.filter((name) => jobWanted(name, runOf(SITUATIONS[where]), everything));
+    JOBS.filter((name) => jobWanted(name, runOf(SITUATIONS[where]), outputsOf(where)));
   const ready = jobsOf("pull request into the trunk");
   assert.deepEqual(
     jobsOf("draft into the trunk"),
@@ -232,15 +239,57 @@ test("a draft runs the quick checks only, says so in the gate's name, and markin
   assert.match(workflow, /^ {4}types: \[opened, synchronize, reopened, ready_for_review\]$/m);
 
   const name = jobKey(readJobs(workflow)["ci-gate"], "name");
-  const [, runName] = workflow.match(/^run-name: (.*)$/m);
   for (const [where, situation] of Object.entries(SITUATIONS))
     assert.equal(
-      String(evaluate(runName, { ...situation })).startsWith("Draft, quick checks only"),
+      evaluate(name, { ...situation, needs: { changes: { outputs: outputsOf(where) } } }) !==
+        "CI gate",
       where === "draft into the trunk",
       where,
     );
-  for (const [where, situation] of Object.entries(SITUATIONS))
-    assert.equal(evaluate(name, situation) !== "CI gate", where === "draft into the trunk", where);
+});
+
+test("whether it is a draft is asked of GitHub when the run starts, and no answer is red", () => {
+  const step = readJobs(workflow)
+    .changes.split(/\n {6}- /)
+    .find((text) => text.includes("id: draft"));
+  assert.match(
+    readJobs(workflow).changes,
+    /^ {6}draft: \$\{\{ steps\.draft\.outputs\.draft \}\}$/m,
+  );
+  assert.doesNotMatch(workflow, /pull_request\.draft/);
+  const script = step
+    .slice(step.indexOf("run: |\n") + 7)
+    .replace(/\$\{\{ github\.repository \}\}/, "me/it");
+  const folder = mkdtempSync(path.join(tmpdir(), "gate-draft-"));
+  const ask = (number, answer) => {
+    const out = path.join(folder, "out");
+    writeFileSync(out, "");
+    writeFileSync(
+      path.join(folder, "gh"),
+      `#!/bin/sh\n[ "$2" = repos/me/it/pulls/7 ] && ${answer}\n`,
+      {
+        mode: 0o755,
+      },
+    );
+    const { status } = spawnSync("bash", ["-c", script], {
+      env: {
+        ...process.env,
+        PATH: `${folder}:${process.env.PATH}`,
+        PR_NUMBER: number,
+        GITHUB_OUTPUT: out,
+      },
+    });
+    return [status, readFileSync(out, "utf8")];
+  };
+  try {
+    assert.deepEqual(ask("7", "echo true"), [0, "draft=true\n"]);
+    assert.deepEqual(ask("7", "echo false"), [0, "draft=false\n"]);
+    assert.deepEqual(ask("", "echo true"), [0, "draft=false\n"]);
+    for (const answer of ["exit 1", "echo null", "echo"])
+      assert.deepEqual(ask("7", answer), [1, ""]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test("every output the gate asks for is the one of the same name in changes", () => {
@@ -286,7 +335,7 @@ test("the gate is green when a job was skipped for a good reason", () => {
   };
   for (const [name, places] of Object.entries(goodSkips)) {
     for (const where of places)
-      assert.deepEqual(judge(gateNeeds({ [name]: "skipped" }), where).problems, [], where);
+      assert.deepEqual(judge(needsIn(where, { [name]: "skipped" }), where).problems, [], where);
   }
 });
 
@@ -327,7 +376,7 @@ const gateStep = gateBlock.slice(gateBlock.indexOf("- name: Require every job"))
 const stepEnv = [...gateStep.matchAll(/^ {10}([A-Z_]+): (.*)$/gm)].map((found) => found.slice(1));
 
 function runGate(where, skipped) {
-  const context = { ...SITUATIONS[where], needs: gateNeeds({ [skipped]: "skipped" }) };
+  const context = { ...SITUATIONS[where], needs: needsIn(where, { [skipped]: "skipped" }) };
   const env = { ...process.env };
   for (const [name, expression] of stepEnv) env[name] = String(evaluate(expression, context) ?? "");
   return spawnSync(process.execPath, ["scripts/ci/gate.mjs"], {

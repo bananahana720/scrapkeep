@@ -10,7 +10,7 @@ const isStagePromotion = (run) =>
 
 // quirk: 5 of 6 minutes of a pull request go to these tests, so a draft waits for them until it is marked ready.
 // quirk: not into main: its branch rule asks for this gate, and the green of a draft would still stand when it is marked ready.
-const isDraft = (run) => isPull(run) && run.draft && run.baseRef !== "main";
+const isDraft = (run, outputs) => isPull(run) && outputs.draft === "true" && run.baseRef !== "main";
 
 // quirk: this repeats the `if:` of every job in ci.yml on purpose, so an `if:` that goes wrong alone turns the gate red.
 export const JOB_RULES = {
@@ -24,7 +24,8 @@ export const JOB_RULES = {
   },
   "godot-affected": {
     asks: "godot",
-    on: (run) => (isPull(run) || isPush(run)) && !isStagePromotion(run) && !isDraft(run),
+    on: (run, outputs) =>
+      (isPull(run) || isPush(run)) && !isStagePromotion(run) && !isDraft(run, outputs),
   },
   "godot-full": {
     on: (run) =>
@@ -34,7 +35,7 @@ export const JOB_RULES = {
 
 export function jobWanted(name, run, outputs) {
   const { asks, on = () => true } = JOB_RULES[name];
-  return on(run) && (!asks || outputs[asks] === "true");
+  return on(run, outputs) && (!asks || outputs[asks] === "true");
 }
 
 export function judgeGate({ needs, run }) {
@@ -61,20 +62,18 @@ export function judgeGate({ needs, run }) {
 }
 
 if (isMain(import.meta.url)) {
-  const { NEEDS, EVENT_NAME, REF, BASE_REF, HEAD_REF, DRAFT, FULL_SUITE } = process.env;
-  const { problems, notes } = judgeGate({
-    needs: JSON.parse(NEEDS),
-    run: {
-      event: EVENT_NAME,
-      ref: REF,
-      baseRef: BASE_REF ?? "",
-      headRef: HEAD_REF ?? "",
-      draft: DRAFT === "true",
-      fullSuite: FULL_SUITE === "true",
-    },
-  });
+  const { NEEDS, EVENT_NAME, REF, BASE_REF, HEAD_REF, FULL_SUITE } = process.env;
+  const needs = JSON.parse(NEEDS);
+  const run = {
+    event: EVENT_NAME,
+    ref: REF,
+    baseRef: BASE_REF ?? "",
+    headRef: HEAD_REF ?? "",
+    fullSuite: FULL_SUITE === "true",
+  };
+  const { problems, notes } = judgeGate({ needs, run });
   for (const line of notes) console.log(line);
-  if (DRAFT === "true" && BASE_REF !== "main")
+  if (isDraft(run, needs.changes?.outputs ?? {}))
     console.log(
       "A draft does not run the affected Godot tests, nor prove its check in the game. When it is finished: gh pr ready <number>, or in the cloud gh api -X POST repos/<owner>/<repo>/pulls/<number>/ccr/ready_for_review",
     );

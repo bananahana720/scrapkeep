@@ -1,5 +1,4 @@
 name: CI
-run-name: ${{ github.event_name == 'pull_request' && format('{0}{1}', github.event.pull_request.draft && github.base_ref != 'main' && 'Draft, quick checks only - ' || '', github.event.pull_request.title) || '' }}
 
 on:
   pull_request:
@@ -48,6 +47,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      draft: ${{ steps.draft.outputs.draft }}
       full: ${{ steps.select.outputs.full }}
       lint: ${{ steps.select.outputs.lint }}
       docs: ${{ steps.select.outputs.docs }}
@@ -68,6 +68,22 @@ jobs:
           sparse-checkout-cone-mode: false
           fetch-tags: false
           persist-credentials: false
+
+      # The event can be older than the state: a push and "ready for review" right after it, or an hour in the queue.
+      - name: Ask whether the pull request is a draft now
+        id: draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          draft=false
+          if [[ -n "$PR_NUMBER" ]]; then
+            draft="$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}" --jq .draft)"
+          fi
+          [[ "$draft" == true || "$draft" == false ]]
+          printf 'draft=%s\n' "$draft" >> "$GITHUB_OUTPUT"
 
       - name: Classify diff
         id: select
@@ -493,7 +509,7 @@ jobs:
       needs.changes.outputs.godot == 'true'
       && (github.event_name == 'pull_request' || github.event_name == 'push')
       && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && startsWith(github.event.pull_request.head.ref, 'stage/'))
-      && !(github.event_name == 'pull_request' && github.event.pull_request.draft && github.base_ref != 'main')
+      && !(github.event_name == 'pull_request' && needs.changes.outputs.draft == 'true' && github.base_ref != 'main')
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     # A clean import on a push takes up to 20 minutes by itself.
     timeout-minutes: 45
@@ -707,7 +723,7 @@ jobs:
 
   ci-gate:
     # Into main the name stays the one that the branch rule asks for.
-    name: ${{ github.event.pull_request.draft && github.base_ref != 'main' && 'CI gate for a draft (mark it ready to run the affected Godot tests)' || 'CI gate' }}
+    name: ${{ needs.changes.outputs.draft == 'true' && github.base_ref != 'main' && 'CI gate for a draft (mark it ready to run the affected Godot tests)' || 'CI gate' }}
     needs: [changes, lint, docs, node-tests, model-check, godot-ready, godot-affected, godot-full]
     # A newer push cancels this run. With always() the gate still waited for a free machine then, up to 21 minutes, and
     # the newer run waited behind it. Into main it stays: there the gate is a required check, and a skipped one passes.
@@ -732,6 +748,5 @@ jobs:
           REF: ${{ github.ref }}
           BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
-          DRAFT: ${{ github.event.pull_request.draft }}
           FULL_SUITE: ${{ inputs.full_suite }}
         run: node scripts/ci/gate.mjs
