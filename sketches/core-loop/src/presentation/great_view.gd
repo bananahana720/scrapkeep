@@ -106,7 +106,7 @@ func show_signs(from: GreatBall, heard: Callable, ball_where: Callable, ground: 
 func show_ball(shaken: Callable, roads: Array) -> void:
 	shake = shaken
 	var view := GreatStone.make()
-	stone.body().add_child(view)
+	stone.body().skin.add_child(view)
 	GreatStone.show(view, GreatStone.BANDS.size(), 0.0, 0.0)
 	_grinds = true
 	var _heard := stone.knocked.connect(_knock)

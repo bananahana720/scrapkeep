@@ -80,7 +80,7 @@ func follow(stone: GreatBall) -> void:
 	dress(stone.body())
 	_eyes = HeatView.paint(HeatView.SOOT, 0.0)
 	for side: float in [-1.0, 1.0]:
-		stone.body().add_child(_eye(side))
+		stone.body().skin.add_child(_eye(side))
 	stone.knocked.connect(knock)
 
 

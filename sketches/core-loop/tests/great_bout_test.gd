@@ -222,15 +222,16 @@ func _initialize() -> void:
 	for i in 120:
 		bout.step(1.0 / 90)
 	var jump := 0.0
-	var turned: Basis = bout.body().global_basis
+	var turned: Basis = bout.body().skin.global_basis
 	for i in 20 * 90:
 		if i % 300 == 0:
 			_run_at(hand, bout, bout.speed.cross(Vector3.UP), 28.0)
 		else:
 			hand.at.y = 500
 		bout.step(1.0 / 90)
-		jump = maxf(jump, turned.get_rotation_quaternion().angle_to(bout.body().global_basis.get_rotation_quaternion()) * 90.0)
-		turned = bout.body().global_basis
+		jump = maxf(jump, turned.get_rotation_quaternion().angle_to(bout.body().skin.global_basis.get_rotation_quaternion()) * 90.0)
+		turned = bout.body().skin.global_basis
+	t.check("the solid itself does not turn, so nobody on top is struck faster than it rolls", bout.body().global_basis.is_equal_approx(bout.global_basis) and not turned.is_equal_approx(bout.global_basis))
 	t.check("its skin never jerks, however it is pushed", jump < 10.0, "%.1f rad/s" % jump)
 	hand.at.y = 500
 	for i in 120:
