@@ -20,6 +20,9 @@ extends RefCounted
 # PLANT --plant-blind-to-the-stick -> [120 Hz: a ball that overshoots and turns keeps its goal]
 # PLANT --plant-rest-is-rolling -> [90 Hz: a ball that rests past it keeps its goal, and short rolls do not add up]
 # PLANT --plant-rolls-off -> [120 Hz: a ball that rolls back to it by itself keeps its goal]
+# PLANT --plant-no-way-back -> [60 Hz: a ball that comes back by a road that first leads away keeps its goal]
+# PLANT --plant-lets-the-stick-go -> [90 Hz: a stick held against the roll keeps a goal that lies aside]
+# PLANT --plant-stays-on-bends -> [120 Hz: a ball that rolls on over that road lets go soon, also with the stick a little aside]
 # PLANT --plant-no-other -> [120 Hz: another thing the player has begun takes the lamp]
 # PLANT --plant-forgets-what-it-left -> [90 Hz: what the lamp leaves for the Warden it has left]
 # PLANT --plant-nearer-is-enough -> [60 Hz: another thing that is only near does not]
@@ -36,6 +39,9 @@ const RATES := [60, 90, 120]
 # Metres on, every half second, of a real ball on flat ground at 40 m/s from the moment the stick is held back.
 const TOP := 40.0
 const TURN_M := [0.0, 19.4, 37.8, 55.0, 70.3, 81.0, 83.5, 79.7, 74.0, 68.4]
+const SLIDE_M := [0.0, 13.7, 26.7, 38.8, 49.5, 55.0, 54.6, 50.2]
+# Two seconds at 28 m/s from where the winding road leads away, and what a stick held aside may delay it.
+const ON_BENDS_M := 85.0
 
 
 # One ride: the ball's place on the road as a function of time, the things beside it, and what is done or fought when.
@@ -43,6 +49,10 @@ class Ride extends RefCounted:
 	var things := {}
 	# Which way along the road the player presses at a time: 1 onward, -1 back. Without it no key is held.
 	var steers := Callable()
+	# How far aside of the road that press is, in radians.
+	var aside := 0.0
+	# Where a place along the road lies. Without it the road is straight.
+	var bends := Callable()
 	var done_at := {}
 	var won_at := {}
 	var begun_at := {}
@@ -62,6 +72,7 @@ class Ride extends RefCounted:
 	func go(row: Dictionary, tps: int, seconds: float, where: Callable) -> Ride:
 		var choice := ParkFirst.new(row)
 		var last := ""
+		var least := INF
 		for tick in int(seconds * tps):
 			var now := tick / float(tps)
 			if not choice.due(1.0 / tps):
@@ -69,9 +80,10 @@ class Ride extends RefCounted:
 			var along: float = where.call(now)
 			farthest = maxf(farthest, along)
 			var before: float = where.call(now - 0.05)
-			var ball := {"at": Vector3(0.0, 0.0, along), "velocity": Vector3(0.0, 0.0, (along - before) / 0.05),
-				"steers": Vector3(0.0, 0.0, steers.call(now) if steers.is_valid() else 0.0),
-				"left": ROAD_M - along, "warden_m": ROAD_M - along, "fight": now >= fight.x and now < fight.y}
+			least = minf(least, ROAD_M - along)
+			var ball := {"at": _place(along), "velocity": (_place(along) - _place(before)) / 0.05,
+				"steers": _ahead(along).rotated(Vector3.UP, aside) * (steers.call(now) if steers.is_valid() else 0.0),
+				"left": least if T.plant_active("--plant-no-way-back") else ROAD_M - along, "warden_m": ROAD_M - along, "fight": now >= fight.x and now < fight.y}
 			if forgets and choice.is_over():
 				choice = ParkFirst.new(row)
 			choice.look(ball, _on_offer(ball, 0.0 if clings else now))
@@ -82,6 +94,12 @@ class Ride extends RefCounted:
 				places.append(along)
 				times.append(now)
 		return self
+
+	func _place(along: float) -> Vector3:
+		return bends.call(along) if bends.is_valid() else Vector3(0.0, 0.0, along)
+
+	func _ahead(along: float) -> Vector3:
+		return (_place(along + 0.1) - _place(along - 0.1)).normalized()
 
 	func _on_offer(ball: Dictionary, now: float) -> Array:
 		var out := []
@@ -104,6 +122,7 @@ func run(t) -> void:
 		_ends(t, tps)
 		_left_over(t, tps)
 		_holding(t, tps)
+		_on_bends(t, tps)
 	_same_everywhere(t)
 
 
@@ -297,6 +316,60 @@ func _holding(t: Variant, tps: int) -> void:
 		near.meet(100.0)
 	@warning_ignore("unsafe_method_access")
 	t.eq(hz + "what the lamp leaves for the Warden it has left", [held, near.has_left(held)], ["prize", true])
+
+
+# A road that turns back beside "a": 70 m past it, it comes down again 30 m aside and goes on the other way. From 340 m on it leads
+# away from "a", and so does the way back from there up to the turn.
+static func _hairpin(along: float) -> Vector3:
+	return Vector3(clampf(along - 255.0, 0.0, 30.0), 0.0, minf(along, 540.0 - along))
+
+
+# A road that leaves "a" to the side for 100 m and then goes on beside it.
+static func _corner(along: float) -> Vector3:
+	return Vector3(clampf(along - 200.0, 0.0, 100.0), 0.0, minf(along, 200.0) + maxf(0.0, along - 300.0))
+
+
+func _on_bends(t: T, tps: int) -> void:
+	var hz := "%d Hz: " % tps
+	# 130 m past it by road and back, pressing along the road all the while.
+	var turns := 330.0 / FAST
+	var back := Ride.new().thing("a", 200.0)
+	back.bends = _hairpin
+	back.steers = func(now: float) -> float: return 1.0 if now < turns else -1.0
+	@warning_ignore("return_value_discarded")
+	back.go(_row(), tps, turns + 6.0, func(now: float) -> float: return _rolling(now) if now < turns else 330.0 - 20.0 * (now - turns))
+	@warning_ignore("return_value_discarded")
+	t.eq(hz + "a ball that comes back by a road that first leads away keeps its goal", back.changes, ["a"])
+	# It slides on for 2.5 s with the stick held back, 30 degrees off, on the side away from the thing.
+	var slides := 300.0 / FAST
+	var held := Ride.new().thing("a", 200.0)
+	held.bends = _corner
+	held.aside = -PI / 6.0
+	held.steers = func(now: float) -> float: return -1.0 if now >= slides and not T.plant_active("--plant-lets-the-stick-go") else 0.0
+	@warning_ignore("return_value_discarded")
+	held.go(_row(), tps, slides + 3.0, func(now: float) -> float: return _rolling(now) if now < slides else 300.0 + _slid(now - slides))
+	@warning_ignore("return_value_discarded")
+	t.eq(hz + "a stick held against the roll keeps a goal that lies aside", held.changes, ["a"])
+	var row := _row({"on_m": INF} if T.plant_active("--plant-stays-on-bends") else {})
+	var on := []
+	for aside: float in [0.0, 0.5, -0.5]:
+		var ride := Ride.new().thing("a", 200.0)
+		ride.bends = _hairpin
+		ride.aside = aside
+		ride.steers = func(_now: float) -> float: return 1.0
+		@warning_ignore("return_value_discarded")
+		ride.go(row, tps, 18.0, _rolling)
+		var let_go: float = ride.places.back()
+		on.append([ride.changes, let_go > 390.0 and let_go < 340.0 + ON_BENDS_M])
+	@warning_ignore("return_value_discarded")
+	t.eq(hz + "a ball that rolls on over that road lets go soon, also with the stick a little aside", on, [[["a", ""], true], [["a", ""], true], [["a", ""], true]])
+
+
+# Metres on of a ball at 28 m/s, measured like TURN_M.
+static func _slid(since: float) -> float:
+	var half := since * 2.0
+	var i := mini(int(half), SLIDE_M.size() - 2)
+	return lerpf(SLIDE_M[i], SLIDE_M[i + 1], half - i)
 
 
 # A prize left from before the run was closed: the lamp leads there from wherever the ball starts, also back.
