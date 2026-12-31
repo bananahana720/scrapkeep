@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/grapple_mark.gd _half_mesh _piece _bow
 
 # The grapple's mark on a wall: it keeps its share of the picture at any distance, never
 # covers the ball, tells aim from hold by shape, and its lamp dies near the lens.

@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/class_kit.gd slot_verb _shared
 
 const Icons := preload("res://src/ui/icons.gd")
 

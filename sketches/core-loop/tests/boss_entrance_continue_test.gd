@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/dev/agent_play.gd _near
+# guards: src/world/world.gd _on_stage_content_cleared
 
 const Game := preload("res://src/game.gd")
 const RunStore := preload("res://src/core/run_store.gd")

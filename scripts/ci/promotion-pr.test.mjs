@@ -70,7 +70,7 @@ test("godot-affected budget matches sketch-fast default and leaves 180s job time
 
   const tightTimeout = job.replace(/timeout-minutes:\s*\d+/, "timeout-minutes: 15");
   const tightErrors = validateGodotAffectedBudget(tightTimeout, minBudgetS);
-  assert.ok(tightErrors.some((msg) => /timeout 900s < budget 900s \+ 180s/.test(msg)));
+  assert.ok(tightErrors.some((msg) => /timeout 900s < budget 1320s \+ 180s/.test(msg)));
 });
 
 test("ci-gate accepts a skipped godot-affected and the merge queue still runs godot-full", () => {
@@ -83,7 +83,7 @@ test("ci-gate accepts a skipped godot-affected and the merge queue still runs go
 test("workflow concurrency isolates pushes by run_id and godot-affected wires CI speed flags", () => {
   assert.match(
     workflow,
-    /group: ci-\$\{\{ github\.workflow \}\}-\$\{\{ github\.event_name == 'pull_request' && format\('pr-\{0\}', github\.event\.pull_request\.number\) \|\| github\.run_id \}\}/,
+    /group: ci-\$\{\{ github\.workflow \}\}-\$\{\{ github\.event_name == 'pull_request' && format\('pr-\{0\}', github\.event\.pull_request\.number\) \|\| github\.event_name == 'workflow_dispatch' && inputs\.full_suite && 'full-suite' \|\| github\.run_id \}\}/,
   );
   const job = jobBlock("godot-affected");
   assert.match(
@@ -98,15 +98,15 @@ test("workflow concurrency isolates pushes by run_id and godot-affected wires CI
   assert.match(job, /uses: actions\/cache\/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9/);
 });
 
-test("ci workflow avoids fetch-depth 0, shards node-tests to 4 with shard-1 ffmpeg, and shards godot-full to 16", () => {
+test("ci workflow avoids fetch-depth 0, shards node-tests to 4 with shard-1 ffmpeg, and shards godot-full to 12", () => {
   assert.doesNotMatch(workflow, /fetch-depth:\s*0\b/);
   const nodeJob = jobBlock("node-tests");
   assert.match(nodeJob, /shard:\s*\[1,\s*2,\s*3,\s*4\]/);
   assert.match(nodeJob, /--shard "\$\{\{ matrix\.shard \}\}\/4"/);
   assert.equal((nodeJob.match(/if:\s*matrix\.shard == 1/g) ?? []).length, 3);
   const fullJob = jobBlock("godot-full");
-  assert.match(fullJob, /shard:\s*\[1,\s*2,.*16\]/);
-  assert.match(fullJob, /--shard "\$\{\{ matrix\.shard \}\}\/16"/);
+  assert.match(fullJob, /shard:\s*\[1,\s*2,.*12\]/);
+  assert.match(fullJob, /--shard "\$\{\{ matrix\.shard \}\}\/12"/);
   assert.match(jobBlock("godot-affected"), /-godot-import-v3-/);
   assert.match(fullJob, /-godot-import-v3-/);
   const setupGodot = readFileSync(

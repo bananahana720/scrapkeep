@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/combat/combat.gd _range_ping _fire
+# guards: src/build/panels.gd element_of
 
 const Attachments := preload("res://src/build/attachments.gd")
 const Weapons := preload("res://src/combat/weapons.gd")

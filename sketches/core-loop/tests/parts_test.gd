@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/combat.gd _fire
 
 # W47-C2: six Tier-1 common-part micro-mutations (SOUTHWEST-SONIC-MECHA-NORTHSTAR §4.3, REBASELINE §7).
 # Checks table admission & Tier-1 budget integrity, then verifies each micro-mutation in live combat

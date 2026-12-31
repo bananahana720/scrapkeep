@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/juice.gd _flush_hits
 
 const Game := preload("res://src/game.gd")
 const DamageFamilies := preload("res://src/combat/damage_families.gd")

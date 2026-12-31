@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/plain_shapes.gd coat piece
+# guards: src/presentation/barrow_show.gd _make_drops
 
 # What the racing wheelbarrow carries (barrow_show.gd): beaten, it throws out four big things that come down ahead of the
 # ball, bounce with a clatter, never sink into the ground, and lie still while the ball can still see them.

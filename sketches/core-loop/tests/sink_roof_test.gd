@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/daylight.gd shaft
+# guards: src/world/world.gd _park_sfx
 
 # The Sinkhole's roof on six timbers, in the real park with the real ball and physics tick.
 # 1. Each slab, brought down at two speeds with a light and a heavy ball: the ball never drops below

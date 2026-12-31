@@ -1,6 +1,7 @@
 # PLANT --plant-no-glide -> [and never across the picture]
 # PLANT --plant-no-corner -> [the lamp is never on the gauge or the tools]
 extends SceneTree
+# guards: src/ui/edge_markers.gd markers glided edge_point setup
 
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const T := preload("res://tests/support/t.gd")

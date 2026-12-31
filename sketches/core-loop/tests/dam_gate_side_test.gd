@@ -1,5 +1,6 @@
 # smoke: solo fixed-fps=90 timeout=300s
 extends SceneTree
+# guards: src/presentation/dam_winch.gd pose
 
 # Only the end of the drum that faces the yard ever opens, because the water carries a ball only from there. A ball
 # between the water and the gates finds the other end shut and a blow on it answered like any other that costs the

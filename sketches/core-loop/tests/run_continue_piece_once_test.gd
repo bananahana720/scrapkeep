@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/core/flow.gd resume_run _keep_found_pieces
+# guards: src/world/activities.gd _enter_stage
 # smoke: timeout=240s
 
 const Continued := preload("res://tests/support/continued_run.gd")

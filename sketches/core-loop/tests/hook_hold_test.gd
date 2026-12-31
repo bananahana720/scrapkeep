@@ -1,5 +1,7 @@
 # smoke: solo timeout=240s fixed-fps=90 (hooks the pump's wheel: let go early, held to the end, and lost)
 extends SceneTree
+# guards: src/movement/player_ball.gd _publish_end
+# guards: src/presentation/line_view.gd _on_line_state _on_slack
 
 # A hook that comes off with its work not done says so once, and why. One that was let go as meant never does. The rope shows
 # the same: undone it is dull, hangs through and falls, done it is drawn home. And the mark at the wheel says how long to hold.

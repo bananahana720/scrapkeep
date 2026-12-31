@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/boss/mind_room.gd _kicker
+# guards: src/boss/mind_weight.gd down
 
 const MindRoom := preload("res://src/boss/mind_room.gd")
 const MindBelow := preload("res://src/boss/mind_below.gd")

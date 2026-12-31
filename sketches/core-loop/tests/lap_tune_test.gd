@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/audio.gd sample_run_parameters _begin_lap _tend_set _on_flow_changed _end_lap
 
 # PLANT --plant-no-tune -> [the ride: the park tune plays]
 

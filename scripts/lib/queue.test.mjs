@@ -22,14 +22,14 @@ import { outerLimit, queueTicket } from "./queue.mjs";
 const QUEUE = pathToFileURL(path.join(import.meta.dirname, "queue.mjs")).href;
 const JOB = { cores: 3, kind: "import", label: "import" };
 
-async function fakeHome(run, { kinds = true, memory = false } = {}) {
+async function fakeHome(run, { kinds = true, memory = false, limits = false } = {}) {
   const home = mkdtempSync(path.join(os.tmpdir(), "queue-"));
   const cpuq = path.join(home, ".local", "bin", "cpuq");
   mkdirSync(path.dirname(cpuq), { recursive: true });
   writeFileSync(
     cpuq,
     `#!/usr/bin/env bash
-# ${kinds ? "--kind) " : ""}${memory ? "--gb) " : ""}
+# ${kinds ? "--kind) " : ""}${memory ? "--gb) " : ""}${limits ? "--limit) " : ""}
 echo "$*" > "$HOME/ticket"
 while [ "$1" != "--" ]; do shift; done; shift
 trap ': ' EXIT
@@ -98,6 +98,18 @@ test("an older queue that knows no kinds is not given one", async () => {
     },
     { kinds: false },
   );
+});
+
+test("a timing job asks to run alone, and an older queue gets it as a drawn job", async () => {
+  const kind = (home) => {
+    const { args } = queueTicket(
+      { cores: 4, kind: "timing", label: "frametime" },
+      { env: {}, home, command: ["node"] },
+    );
+    return args[args.indexOf("--kind") + 1];
+  };
+  await fakeHome((home) => assert.equal(kind(home), "timing"), { limits: true });
+  await fakeHome((home) => assert.equal(kind(home), "drawn"));
 });
 
 test("a script starts itself again through the queue and keeps its arguments and exit code", async () => {
