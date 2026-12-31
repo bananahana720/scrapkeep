@@ -134,10 +134,10 @@ class Piece:
         faces += [[12 + i, 12 + (i + 1) % 6, 18] for i in range(6)]
         self.take(verts, faces, mat, 1.08)
 
-    def finish(self, ao=True, grain=0.10, outward=False):
-        """`outward`: a skin on a ball round the origin, where an open strip cannot tell its own outside."""
+    def finish(self, ao=True, grain=0.10, outward=False, inward=False):
+        """`outward`: a skin on a ball round the origin, where an open strip cannot tell its own outside. `inward`: one seen from within."""
         bmesh.ops.recalc_face_normals(self.bm, faces=list(self.bm.faces))
-        if outward:
+        if outward or inward:
             seen = set()
             for start in self.bm.faces:
                 if start in seen:
@@ -154,7 +154,7 @@ class Piece:
                                 todo.append(o)
                 # A closed piece looks away from its own middle, an open one away from the ball's.
                 shut = all(len(e.link_faces) == 2 for f in island for e in f.edges)
-                if not shut and sum((f.calc_center_median()).dot(f.normal) for f in island) < 0:
+                if not shut and (sum((f.calc_center_median()).dot(f.normal) for f in island) < 0) != inward:
                     bmesh.ops.reverse_faces(self.bm, faces=island)
         self.bm.normal_update()
         shade = {}
@@ -434,10 +434,35 @@ def bell_frame():
 
 # --- walled mouths ---
 
+ARCH_M = 11.0
+
+
+def glazed_wall(rng):
+    """The bricks that shut a mouth, laid in bond: where, how big, of what and how dark each one is."""
+    arch = spring = ARCH_M
+    tall, long = 0.95, 2.7
+    y, k = -1.9, 0
+    while y < spring + arch:
+        half = arch if y + tall < spring else math.sqrt(max(0.0, arch ** 2 - (y + tall - spring) ** 2))
+        x = -half + (0.0 if k % 2 else -long * 0.5)
+        while x < half:
+            a, b = max(x, -half), min(x + long, half)
+            if b - a > 0.25:
+                out = 0.5 - 0.0016 * ((a + b) * 0.5) ** 2 * 1.4 + rng.uniform(-0.05, 0.05)
+                # One brick in twelve was put back from another firing.
+                other = rng.random()
+                mat = "track_clay" if other < 0.05 else "track_glaze"
+                tone = 0.45 if other > 0.94 else rng.uniform(0.72, 1.05)
+                yield ((a + b) * 0.5, y + tall * 0.5, out), (b - a - 0.05, tall - 0.05, 0.9), mat, tone
+            x += long
+        y += tall
+        k += 1
+
+
 def mouth():
     """A gateway in the valley wall, 24 m clear and 24 m high, shut with glazed brick. It looks along +z."""
     p = Piece("Mouth")
-    arch, spring = 11.0, 11.0
+    arch = spring = ARCH_M
     rng = random.Random(3)
     # The jambs: courses of big pale blocks, each a little further back than the one below.
     for s in (-1, 1):
@@ -478,23 +503,8 @@ def mouth():
     p.finish()
 
     wall = Piece("Brick", smooth_deg=30)
-    tall, long = 0.95, 2.7
-    y, k = -1.9, 0
-    while y < spring + arch:
-        half = arch if y + tall < spring else math.sqrt(max(0.0, arch ** 2 - (y + tall - spring) ** 2))
-        x = -half + (0.0 if k % 2 else -long * 0.5)
-        while x < half:
-            a, b = max(x, -half), min(x + long, half)
-            if b - a > 0.25:
-                out = 0.5 - 0.0016 * ((a + b) * 0.5) ** 2 * 1.4 + rng.uniform(-0.05, 0.05)
-                # One brick in twelve was put back from another firing.
-                other = rng.random()
-                mat = "track_clay" if other < 0.05 else "track_glaze"
-                tone = 0.45 if other > 0.94 else rng.uniform(0.72, 1.05)
-                wall.box(((a + b) * 0.5, y + tall * 0.5, out), (b - a - 0.05, tall - 0.05, 0.9), mat, bevel=0.07, tone=tone)
-            x += long
-        y += tall
-        k += 1
+    for at, size, mat, tone in glazed_wall(rng):
+        wall.box(at, size, mat, bevel=0.07, tone=tone)
     wall.box((0, 9.9, -0.35), (arch * 2 - 0.5, 23.5, 0.3), "track_dark", bevel=0.0)
     wall.finish()
     solid("mouth", [((0, 11.5, -1.6), (41, 27, 4.4), 0, 0, 0), ((-12.6, 0.75, 3.0), (2.3, 5.5, 2.3), 0.4, 0, 0), ((12.6, 0.75, 3.0), (2.3, 5.5, 2.3), 0.4, 0, 0)])
@@ -713,10 +723,10 @@ PARTS = {
 }
 
 
-def main():
-    for name in ARGS[1:] or PARTS:
+def main(parts=PARTS):
+    for name in ARGS[1:] or parts:
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        for build in PARTS[name]:
+        for build in parts[name]:
             build()
         path = os.path.join(OUT, name + ".glb")
         bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_apply=False, export_vertex_color="ACTIVE",
@@ -725,4 +735,5 @@ def main():
         print("built", name, tris, os.path.getsize(path) // 1024, "kB")
 
 
-main()
+if __name__ == "__main__":
+    main()

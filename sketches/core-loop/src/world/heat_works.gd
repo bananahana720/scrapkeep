@@ -123,8 +123,8 @@ static func rows_of(plan: Dictionary, at := Vector3.ZERO) -> Array:
 		if f.kind == "blue":
 			row["top"] = 1.4
 		out.append(row)
-	for f in plan.get("pools", []):
-		out.append({"kind": "pool", "at": [f.x, f.y, f.z], "size": [f.w, 1.0, f.l]})
+	for f: Dictionary in plan.get("pools", []):
+		out.append({"kind": "pool", "id": f.get("id", ""), "at": [f.x, f.y, f.z], "size": [f.w, 1.0, f.l]})
 	for f in plan.get("glass", []):
 		out.append({"kind": "melt", "form": "glass", "at": [f.x, f.y, f.z], "size": [f.w, 1.2, f.l], "yaw_deg": f.yaw, "back_s": 6.0})
 	for f in plan.get("draughts", []):

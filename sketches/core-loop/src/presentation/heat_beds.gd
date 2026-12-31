@@ -22,6 +22,8 @@ const INNER_BIT_M := 3.0
 const OUT_LOW := 0.9
 const HOT := Vector3(1.6, 0.5, 0.07)
 const EMBER := Vector3(0.3, 0.05, 0.01)
+# The bed of water too deep to see its salt.
+const DARK_BED := Color(0.17, 0.25, 0.31)
 const BLUE_LOOK := {"hot": Vector3(0.1, 0.32, 1.7), "cool": Vector3(0.006, 0.02, 0.24), "low_fire": Vector3(0.25, 0.55, 1.8), "high_fire": Vector3(0.03, 0.08, 1.0)}
 
 
@@ -49,9 +51,12 @@ static func _row(r: Dictionary) -> Dictionary:
 
 
 # `still` is water that nothing stirs: it mirrors the night, and its white bed shows along the shore.
-static func pool(r: Dictionary, still := false) -> MeshInstance3D:
+static func pool(r: Dictionary, still := false, deep := false) -> MeshInstance3D:
 	var out := _bed(r, POOL)
-	(out.material_override as ShaderMaterial).set_shader_parameter("still", 1.0 if still else 0.0)
+	var look: ShaderMaterial = out.material_override
+	look.set_shader_parameter("still", 1.0 if still else 0.0)
+	if deep:
+		look.set_shader_parameter("white_bed", DARK_BED)
 	return out
 
 

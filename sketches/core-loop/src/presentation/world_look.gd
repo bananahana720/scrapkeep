@@ -75,11 +75,11 @@ const ARENAS := {
 		"seam_accent": Palette.ANCIENT, "air": {},
 		"grade": {"top": Color("4654a8"), "horizon": Color("ffaa62"), "recolor": 0.54, "highlight": 2.2,
 			"glow": Color("c8682c"), "energy": 0.96}},
-	# The last of the evening, low and warm: the fires, the ring and the glowing stone are the brightest things in it.
-	"great": {"name": "great", "sky": "dome", "background": Color("3a4468"),
-		"ambient": Color("8289b0"), "energy": 0.42, "ground_fill": 0.16, "horizon_fill": 0.24, "exposure": 1.10, "saturation": 1.20,
-		"fog": {"color": Color("2a2c42"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0},
-		"sun_color": Color("ffb27a"), "sun_energy": 0.95, "sun_rotation": Vector3(-20.0, 62.0, 0.0),
+	# The hour before morning, blue and clear: the fires, the ring and the glowing stone are the brightest things in it.
+	"great": {"name": "great", "sky": "dome", "background": Color("141c33"),
+		"ambient": Color("8d9bc0"), "energy": 0.85, "ground_fill": 0.16, "horizon_fill": 0.24, "exposure": 1.12, "saturation": 1.10,
+		"fog": {"color": Color("1b2744"), "density": 0.0010, "light_energy": 0.5, "sun_scatter": 0.0},
+		"sun_color": Color("c2cdea"), "sun_energy": 1.5, "sun_rotation": Vector3(-42.0, 62.0, 0.0),
 		"sun_visible": true, "fill": 0.20, "fill_pitch": -40.0, "fill_color": Color("6b7cc0"), "air": {}},
 }
 const BOWL_SCRIPT := "res://src/boss/arena.gd"

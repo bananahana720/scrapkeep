@@ -62,7 +62,7 @@ func show_works(ball_ref, from: HeatWorks, ground := Callable()) -> void:
 	_burnt = {}
 	_glass = GlassWorks.new()
 	works.add_child(_glass)
-	_glass.dress(works, ground)
+	_glass.dress(works, works.land if works.land.is_valid() else ground)
 	_on = Node3D.new()
 	works.add_child(_on)
 	for r in works.rows:
@@ -126,7 +126,7 @@ func _view(r: Dictionary) -> Node3D:
 
 
 func _bed(r: Dictionary) -> Node3D:
-	return _lay(HeatBeds.pool(r, GlassWorks.SaltPans.is_pan(r)) if r.kind == "pool" else HeatBeds.fire(r), r.frame)
+	return _lay(HeatBeds.pool(r, GlassWorks.SaltPans.is_pan(r), GlassWorks.SaltPans.is_deep(r)) if r.kind == "pool" else HeatBeds.fire(r), r.frame)
 
 
 func _lay(view: Node3D, at: Transform3D) -> Node3D:
