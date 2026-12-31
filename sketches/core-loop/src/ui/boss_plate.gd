@@ -107,7 +107,12 @@ func active() -> bool:
 	if not is_instance_valid(_warden):
 		return false
 	var fights: bool = rogue() or (_warden.has_method("fight") and _warden.fight() == "posture")
-	return fights and not _warden.is_dead() and _warden.get("sent_home") != true
+	return fights and (not _warden.is_dead() or _plays_on()) and _warden.get("sent_home") != true
+
+
+# The machine itself is a wreck, but its fight still counts something, like the seat that ran from it.
+func _plays_on() -> bool:
+	return _warden.has_method("fight_plays_on") and _warden.fight_plays_on()
 
 
 # `here`: the machine is in the picture this frame. `away_m`: how far the ball is from its home. A fight's
@@ -134,7 +139,7 @@ func in_mind() -> bool:
 
 # All its parts are broken. A boss with phases may stand so between two of them.
 func _beaten() -> bool:
-	return _phases == null and active() and not rogue() and _warden.chunks_left() <= 0
+	return _phases == null and active() and not rogue() and _warden.chunks_left() <= 0 and not _plays_on()
 
 
 func hand() -> int:
@@ -525,7 +530,7 @@ func open_left() -> float:
 
 
 func body() -> Node3D:
-	return _warden if active() else null
+	return _warden if active() and not _plays_on() else null
 
 
 # What the edge of the picture points at: a rogue only while it fights.
