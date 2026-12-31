@@ -6,8 +6,6 @@ extends SceneTree
 # PLANT --plant-slow-release -> [60 Hz discharge lasts exactly one beat]
 # PLANT --plant-open-socket -> [60 Hz a closed socket stops inviting hits]
 # PLANT --plant-full-flash -> [60 Hz comfort settings reach the eruption and socket]
-# PLANT --plant-frozen-jaws -> [60 Hz the gauge tracks the ball as the jaws open and close]
-# PLANT --plant-steered-lane -> [60 Hz a dodge cannot steer the gauge off a committed lane]
 # PLANT --plant-one-family -> [each Warden family and the miniboss gather a distinct pattern]
 # PLANT --plant-early-cast -> [preparing the first strike never shows a live attack at entry]
 # PLANT --plant-lingering-sample -> [the warmup draw is released before combat]
