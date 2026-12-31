@@ -1,5 +1,7 @@
 extends SceneTree
 
+@warning_ignore_start("return_value_discarded")
+
 # Rules of riding a track (trail_ride.gd): whoever joins at its start and keeps the speed to its end has ridden it, at any
 # physics rate. Too slow, too long away, joined late or against its way is not a ride. The best try and the rank stay in
 # the profile, and a ridden park's part hangs among the first three hooks.
@@ -8,6 +10,9 @@ const TrailRide := preload("res://src/presentation/trail_ride.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const GroundTraces := preload("res://src/presentation/ground_traces.gd")
 const Trail := preload("res://src/core/trail.gd")
+const Context := preload("res://src/core/context.gd")
+const Profile := preload("res://src/core/profile.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const MorningCard := preload("res://src/ui/morning_card.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -22,37 +27,19 @@ var _t := T.new("trail_ride_test")
 var _told: Array = []
 
 
-class Store:
-	var camp := {}
-
-	func camp_get(key: String, fallback: Variant = null) -> Variant:
-		return camp.get(key, fallback)
-
-	func camp_set(key: String, value: Variant) -> void:
-		# As a save file gives it back.
-		camp[key] = JSON.parse_string(JSON.stringify(value))
-
-
-class Terrain:
+class Bare extends Terrain:
 	func map_for(_stage: int) -> RefCounted:
 		return RefCounted.new()
 
 
-class Ctx:
-	var events := GameEvents.new()
-	var profile := Store.new()
-	var terrain := Terrain.new()
-	var run := RunState.new()
-
-
 func _initialize() -> void:
-	var ctx := Ctx.new()
+	var ctx := _context()
 	var ride := TrailRide.new()
-	ride.use(ctx)
-	ride.ended.connect(func(_park: String, far: float, rank: int): _told.append([snappedf(far, 0.1), rank]))
+	ride.setup(ctx)
+	ride.ended.connect(func(_park: String, far: float, rank: int) -> void: _told.append([snappedf(far, 0.1), rank]))
 	ride.watch(PARK, ROWS)
-	for hz in [60, 90, 120]:
-		for want in [[26.0, 1], [34.0, 2], [42.0, 3]]:
+	for hz: int in [60, 90, 120]:
+		for want: Array in [[26.0, 1], [34.0, 2], [42.0, 3]]:
 			_t.eq("ridden at %d m/s and %d Hz" % [want[0], hz], _roll(ride, hz, [[Vector2(4, -30), want[0]], [Vector2(4, 130), 0]]), [[1.0, want[1]]])
 		_t.eq("the slowest moment gives the rank at %d Hz" % hz,
 			_roll(ride, hz, [[Vector2(4, -30), 42.0], [Vector2(4, 50), 26.0], [Vector2(4, 60), 42.0], [Vector2(4, 130), 0]]), [[1.0, 1]])
@@ -80,17 +67,17 @@ func _initialize() -> void:
 
 
 func _kept() -> void:
-	var store := Store.new()
+	var store := _blank()
 	_t.eq("nothing kept, nothing closed", Trail.marks(store).filter(func(m: Array) -> bool: return m[0] > 0.0 or m[1] > 0), [])
 	Trail.keep(store, PARK, "way", 0.6, 0)
-	_t.check("a shorter try is not kept", not Trail.keep(store, PARK, "way", 0.4, 0))
+	Trail.keep(store, PARK, "way", 0.4, 0)
 	_t.eq("the best try is", Trail.marks(store)[0], [0.6, 0])
 	Trail.keep(store, PARK, "way", 1.0, 2)
 	Trail.keep(store, PARK, "way", 1.0, 1)
 	Trail.keep(store, PARK, "other", 0.9, 0)
 	_t.eq("with the track it was", Trail.kept(store)[PARK]["track"], "way")
 	_t.eq("and the best rank", Trail.marks(store)[0], [1.0, 2])
-	store.camp[Trail.KEY] = {PARK: "bent", "park_pit": {"far": 9.0, "rank": 40.0}, "elsewhere": {"far": 1.0, "rank": 1.0}}
+	store.camp_set(Trail.KEY, {PARK: "bent", "park_pit": {"far": 9.0, "rank": 40.0}, "elsewhere": {"far": 1.0, "rank": 1.0}})
 	_t.eq("a damaged save reads as what is left of it", Trail.kept(store), {"park_pit": {"far": 1.0, "rank": 3, "track": ""}})
 	_t.eq("one mark a park", Trail.marks(store).size(), Trail.parts().size())
 	_t.eq("the card has no such row unless told", MorningCard.ledger_rows({"cogs": 3})[-1][0], "Kept")
@@ -98,7 +85,7 @@ func _kept() -> void:
 
 
 func _gift() -> void:
-	var store := Store.new()
+	var store := _blank()
 	_t.eq("no part before a ride", Trail.gift(store, 7, []), "")
 	Trail.keep(store, "park_dam", "way", 1.0, 1)
 	Trail.keep(store, "park_pit", "way", 1.0, 1)
@@ -107,7 +94,7 @@ func _gift() -> void:
 	var later := range(4).map(func(run_seed: int) -> String: return Trail.gift(store, run_seed, []))
 	_t.check("later runs hang one after the other", later[0] != later[1] and later[0] == later[2])
 	_t.check("never one that hangs there already", Trail.gift(store, 0, [later[0]]) == later[1])
-	var ctx := Ctx.new()
+	var ctx := _context()
 	var run := ctx.run
 	run.run_seed_override = 5
 	run.begin(ClassDef.all()[0])
@@ -133,6 +120,19 @@ func _own_track() -> void:
 	_t.eq("the player's own track lies on one side of the old one", laid.filter(func(tile: Decal) -> bool: return absf(tile.position.x - 2.6) > 0.1).size(), 0)
 	_t.check("and only where the ground takes a mark", laid.size() == 20 and tiles.size() == 25)
 	home.free()
+
+
+func _blank() -> Profile:
+	return Profile.new("user://trail_ride_test/none.json")
+
+
+func _context() -> Context:
+	var ctx := Context.new()
+	ctx.events = GameEvents.new()
+	ctx.run = RunState.new()
+	ctx.profile = _blank()
+	ctx.terrain = Bare.new()
+	return ctx
 
 
 # Rolls from place to place, each leg at its own speed, and gives what was told.

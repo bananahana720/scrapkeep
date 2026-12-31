@@ -83,8 +83,6 @@ const COLOURS := {
 	WALL: {1: Color(0.98, 0.94, 0.88), 2: Color(0.96, 0.95, 0.93), 3: Color(0.96, 0.96, 0.96)},
 }
 
-# picture -> the same one as a glow. Pictures never change, so nothing here has to be forgotten.
-static var _glows := {}
 
 
 static func hook(terrain) -> void:
@@ -230,7 +228,8 @@ static func _holds(trough: Trough, points: Array) -> bool:
 
 # What a line of `points` lies on in this park: `floor` gives its point at x, z and lift, `surface` its name there.
 static func bed_of(points: Array, park: Dictionary, ground: Callable, surface: Callable) -> Dictionary:
-	var inside: Array = park.get("chute_rows", []).map(FlumeChute.trough_of).filter(_holds.bind(points))
+	var chutes: Array = park.get("chute_rows", [])
+	var inside := chutes.map(FlumeChute.trough_of).filter(_holds.bind(points))
 	if inside.is_empty():
 		return {"floor": ground, "surface": surface}
 	return {"floor": _in_trough.bind(inside[0]), "surface": func(_at: Vector3) -> String: return PLANKS}
@@ -389,6 +388,7 @@ static func own_track(root: Node3D, points: Array, aside: float, ink: Color, gro
 	var out: Array[Decal] = []
 	var line := way(points)
 	var count := maxi(2, roundi(line.get_baked_length() / TILE_M))
+	var glows: Dictionary[String, Texture2D] = {}
 	# The marks for hard ground are too dark to glow.
 	var pale := func(at: Vector3) -> String: return "sand" if GROUNDS.has(surface.call(at)) else ""
 	for k in count:
@@ -399,25 +399,25 @@ static func own_track(root: Node3D, points: Array, aside: float, ink: Color, gro
 		if mark != null:
 			mark.modulate = ink
 			mark.albedo_mix = 1.0
-			mark.texture_emission = _glow_of(mark.texture_albedo)
+			mark.texture_emission = _glow_of(mark.texture_albedo, glows)
 		out.append(mark)
 	return out
 
 
 # A glow does not heed how thin its picture is at a place, so the thin places are made dark.
-static func _glow_of(picture: Texture2D) -> Texture2D:
-	if not _glows.has(picture.resource_path):
+static func _glow_of(picture: Texture2D, glows: Dictionary[String, Texture2D]) -> Texture2D:
+	if not glows.has(picture.resource_path):
 		var drawn := picture.get_image()
 		if drawn == null or drawn.is_empty():
 			return null
-		if drawn.is_compressed():
-			drawn.decompress()
+		if drawn.is_compressed() and drawn.decompress() != OK:
+			return null
 		drawn.clear_mipmaps()
 		drawn.convert(Image.FORMAT_RGBA8)
 		drawn.premultiply_alpha()
-		drawn.generate_mipmaps()
-		_glows[picture.resource_path] = ImageTexture.create_from_image(drawn)
-	return _glows[picture.resource_path]
+		var _made := drawn.generate_mipmaps()
+		glows[picture.resource_path] = ImageTexture.create_from_image(drawn)
+	return glows[picture.resource_path]
 
 
 # One mark for a wall that comes only while the game runs (stone_marks.gd). Whoever asks for it places it.
