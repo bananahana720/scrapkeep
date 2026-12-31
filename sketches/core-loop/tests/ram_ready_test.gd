@@ -55,8 +55,28 @@ func _cases() -> void:
 		_game.events.stage_entered.emit(1, false)
 		t.check("d %d: the next park shuts them all" % hz, not RamReady.ready_for_ram(left))
 		left.queue_free()
+	await _looks()
 	await _shots()
 	t.check("a it was opened often enough to judge", ready.opened >= 6, "%d" % ready.opened)
+
+
+# f: the plate and the smoke fit the machine, whatever scale its body has, and only the nearest machines burn.
+func _looks() -> void:
+	var low := await _one_ram() * 0.5
+	var open := []
+	for i in RamReady.BURNING + 2:
+		open.append(await _hurt("turret", low))
+	var enemy: Node3D = open[0]
+	var lid := enemy.get_node("LooseLid") as Node3D
+	var smoke := lid.get_node("Smoke") as CPUParticles3D
+	t.near("f the plate has the size of the machine", lid.global_basis.get_scale().x, float(enemy.get("radius")) * RamReady.DRAWN, 0.02)
+	t.near("f the smoke is measured in metres", smoke.global_basis.get_scale().x, 1.0, 0.02)
+	t.check("f and its puffs keep the size they are given", (smoke.mesh.surface_get_material(0) as BaseMaterial3D).billboard_keep_scale)
+	await _quiet(0.1)
+	t.eq("f only the nearest burn", open.filter(func(one): return one.get_node("LooseLid/Smoke").emitting).size(), RamReady.BURNING)
+	for one in open:
+		one.queue_free()
+	await _quiet(0.1)
 
 
 func _shots() -> void:
