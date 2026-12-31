@@ -68,7 +68,7 @@ func deck_at(point: Vector3) -> int:
 	return best
 
 
-func _hang(graph, roads: Array) -> void:
+func _hang(graph: RefCounted, roads: Array) -> void:
 	for road: Dictionary in roads:
 		var path: Array = road["path"]
 		for i in path.size() - 1:
