@@ -9,6 +9,10 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const Counter := preload("res://src/combat/counter.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _game
@@ -224,11 +228,14 @@ func _own_heading(kind: String) -> void:
 # must not swing away with it.
 func _keeps_to_mark() -> void:
 	# The ball stands, or it rolls off down the slope before the brute's first blow.
-	var before: Vector3 = _game.player.ball_position()
-	_game.player.reset_to(_game.ctx.terrain.drop_point(-20.0, -20.0, 1.0))
-	_game.player.set_physics_process(false)
-	var ball: Vector3 = _game.player.ball_position()
-	var brute: Node3D = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(ball.x + 5.0, ball.z, 1.0))
+	var player: PlayerBall = _game.player
+	var terrain: Terrain = _game.ctx.terrain
+	var before: Vector3 = player.ball_position()
+	player.reset_to(terrain.drop_point(-20.0, -20.0, 1.0))
+	player.set_physics_process(false)
+	var ball: Vector3 = player.ball_position()
+	var fight: Combat = _game.combat
+	var brute: Counter = fight.spawn_enemy("plated_brute", terrain.drop_point(ball.x + 5.0, ball.z, 1.0))
 	var body: Node3D = brute.find_child("BruteBody", true, false)
 	brute.rotation.y = _yaw_to_ball(brute) + PI * 0.5
 	var lag := 0.0
@@ -249,13 +256,14 @@ func _keeps_to_mark() -> void:
 	var apart := absf(angle_difference(_drawn_yaw(body), brute.rotation.y))
 	var _agree := _t.check("solid and model agree at the hit", brute.phase == brute.Phase.LIVE and apart < deg_to_rad(5.0), "%.1f deg apart" % rad_to_deg(apart))
 	brute.free()
-	_game.player.set_physics_process(true)
-	_game.player.reset_to(before)
+	player.set_physics_process(true)
+	player.reset_to(before)
 	await _frames(2)
 
 
 func _yaw_to_ball(enemy: Node3D) -> float:
-	var way: Vector3 = _game.player.ball_position() - enemy.global_position
+	var player: PlayerBall = _game.player
+	var way := player.ball_position() - enemy.global_position
 	return atan2(way.x, way.z)
 
 
