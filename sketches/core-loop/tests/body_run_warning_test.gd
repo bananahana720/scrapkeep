@@ -245,7 +245,7 @@ func _reach_pin(kind: String, enemy) -> void:
 	enemy.set_physics_process(false)
 	enemy._clear_telegraph()
 	if kind == "chaser":
-		enemy._begin_windup(Vector3.FORWARD * enemy.hit_reach())
+		enemy._begin_windup(Vector3.FORWARD * (enemy.radius + 1.4))
 	else:
 		# Since MG-11 the charge aims where a still ball is, not along the heading it is handed, so the ball
 		# waits ahead on the line the probes below use.
