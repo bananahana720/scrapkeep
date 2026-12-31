@@ -220,6 +220,8 @@ func _runtime() -> void:
 class FakeEvents extends Node:
 	signal stage_entered(stage: int, retry: bool)
 	signal flow_changed(state: String)
+	@warning_ignore("unused_signal")
+	signal world_fact(kind: String, at: Vector3)
 	signal event_started(event_id: String)
 	signal event_ended(event_id: String, outcome: String)
 	signal event_progress(event_id: String, fraction: float)

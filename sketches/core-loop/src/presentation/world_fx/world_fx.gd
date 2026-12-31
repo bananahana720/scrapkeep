@@ -4,6 +4,7 @@ const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const Grain := preload("res://src/presentation/world_fx/world_fx_grain.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const WorldSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 
 const RANK_SECONDS := 0.25
@@ -52,6 +53,7 @@ var _shallows: Node3D
 var _shallows_host: Node3D
 var _ctx
 var _wake_wait := 0.0
+var _blink_wait := 0.0
 var _last_ball := Vector3.INF
 var _splash_cool := 0.0
 var wake_sound: AudioStreamPlayer3D
@@ -76,6 +78,9 @@ static func hook(ctx) -> Node3D:
 	ctx.events.event_started.connect(fx._on_event_started.bind(ctx))
 	ctx.events.event_progress.connect(fx._on_event_progress.bind(ctx))
 	ctx.events.event_ended.connect(fx._on_event_ended.bind(ctx))
+	var bus: Object = ctx.events
+	var fact: Signal = bus.get(&"world_fact")
+	var _heard := fact.connect(Callable(fx, &"_on_world_fact"))
 	load("res://src/presentation/graphics_preset.gd").register_dressing_host(fx)
 	return fx
 
@@ -193,6 +198,10 @@ func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 		_relay = null
 	bind(ctx.camera, ctx.player)
 	set_resting(false)
+	# Built before the fight, so the first drum of a park costs no more than the tenth.
+	if WAKE_WORLDS.has(next_world):
+		_prepare("drum_blast")
+		_prepare("drum_blink")
 
 
 func _on_flow_changed(state: String) -> void:
@@ -284,6 +293,16 @@ static func _relay_foot(ctx, model) -> Vector3:
 	return Vector3(model.relay.x, y, model.relay.y)
 
 
+func _on_world_fact(kind: String, at: Vector3) -> void:
+	if kind != "fuel_drum_blew":
+		return
+	play("drum_blast", at)
+	# A line of drums burns down faster than three a second, and that often nothing may flash.
+	if not FlashGuard.on and _blink_wait <= 0.0:
+		_blink_wait = FlashGuard.MIN_PERIOD
+		play("drum_blink", at)
+
+
 func _on_event_started(id: String, ctx) -> void:
 	if id != RELAY_ID:
 		return
@@ -362,10 +381,16 @@ func _add(id: String) -> GPUParticles3D:
 	return p
 
 
+# How many of one burst can hang in the air at once.
+static func pool_of(id: String) -> int:
+	var spec: Dictionary = Specs.SPECS[id]
+	return int(spec.get("pool", BURST_POOL))
+
+
 func _pool(id: String) -> Array:
 	if not _bursts.has(id):
 		var pool: Array[GPUParticles3D] = []
-		for i in BURST_POOL:
+		for i in pool_of(id):
 			pool.append(_add(id))
 		_bursts[id] = pool
 		_next[id] = 0
@@ -375,7 +400,7 @@ func _pool(id: String) -> Array:
 func _burst(id: String) -> GPUParticles3D:
 	var pool := _pool(id)
 	var i: int = _next[id]
-	_next[id] = (i + 1) % BURST_POOL
+	_next[id] = (i + 1) % pool.size()
 	return pool[i]
 
 
@@ -419,6 +444,7 @@ func _process(delta: float) -> void:
 		_wfx_accum = 0.0
 	else:
 		_wfx_accum = 0.0
+	_blink_wait -= delta
 	_follow()
 	_step_wake(delta)
 	_rank_wait -= delta

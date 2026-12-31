@@ -18,7 +18,6 @@ signal landed(target: Node3D)
 
 # Fire is teal as well, "mine": red is danger only, and the shape of the tip tells fire from electric.
 const TINTS := {"arc": Color("28f6db"), "frost": Color("57afff"), "heat": Color("28f6db"), "kinetic": Color("ffae38")}
-const HINGES := {"arc": 0.38, "frost": -0.16, "heat": -0.32, "kinetic": 0.20}
 const CASTS := {
 	"scrap_rocket": ["heat", "heat", "heat"],
 	"silo_battery": ["kinetic", "heat"],
@@ -42,6 +41,18 @@ const HIT_FORMS := {
 	"rocket": "heat", "silo": "kinetic", "torch": "heat", "lift_pulse": "arc",
 	"quake": "kinetic", "lance": "frost", "slag_mortar": "heat", "magnet_sling": "arc",
 }
+## Where an arm lies when it rests, how far it cocks, and where it points when nothing is aimed at, in radians from
+## straight out of the ball's side toward the front.
+const STOWED := -0.95
+const COCKED := -1.30
+const AHEAD := 0.75
+## An arm cannot turn further than its clevis lets it.
+const REACH_ANGLE := Vector2(0.15, 1.35)
+## When the blow has run out: the rod is home, the arm swings back.
+const HELD := 0.23
+const REST := Vector4(STOWED, 0.0, 0.0, 0.0)
+const SPRING_S := 0.045
+const SPRING_HZ := 11.0
 const VANE_SHADER: Shader = preload("res://assets/shaders/active_fx_vane.gdshader")
 
 var ctx
@@ -75,6 +86,7 @@ var _tucked := false
 static func _vane_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = VANE_SHADER
+	material.set_shader_parameter(&"slide", Gear.ARM_SLIDE)
 	return material
 
 
@@ -261,6 +273,29 @@ func _ignite(form: String) -> void:
 			_surge = maxf(_surge, 0.48)
 
 
+## One blow of an arm: its angle, how far the rod is out, how hot its live part is, and how far it has left the ball.
+## The arm cocks, whips round and rings on its spring; the rod is thrown out a moment later and comes home last.
+static func strike(age: float, aim: float) -> Vector4:
+	if age < 0.0 or age >= RECOVERY:
+		return REST
+	var cock := smoothstep(0.0, WINDUP * 0.72, age)
+	var whip := smoothstep(WINDUP * 0.72, WINDUP, age)
+	var after := maxf(0.0, age - WINDUP)
+	var ring := exp(-after / SPRING_S) * sin(TAU * SPRING_HZ * after) * 0.42
+	var home := smoothstep(HELD, RECOVERY, age)
+	var turn := lerpf(lerpf(STOWED, COCKED, cock), aim, whip * whip) + (ring if after > 0.0 else 0.0)
+	var rod := smoothstep(WINDUP * 0.85, WINDUP + 0.015, age) * (1.0 - 0.7 * smoothstep(0.02, 0.09, after)) * (1.0 - smoothstep(HELD, RECOVERY - 0.03, age))
+	var heat := maxf(0.55 * cock * (1.0 - whip), whip * exp(-after / 0.11))
+	return Vector4(lerpf(turn, STOWED, home), rod, heat, smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(RECOVERY - 0.08, RECOVERY, age)))
+
+
+func _aim_angle(center: Vector3, yaw: Basis, side: float) -> float:
+	if not _aim.is_finite():
+		return AHEAD
+	var way := (_aim - center) * yaw
+	return clampf(atan2(-way.z, maxf(0.0, way.x * side)), REACH_ANGLE.x, REACH_ANGLE.y)
+
+
 func _process(delta: float) -> void:
 	if not ctx.flow.in_play() or not ctx.run.alive() or not ctx.player.is_visible_in_tree():
 		visible = false
@@ -323,36 +358,29 @@ func step(delta: float, center: Vector3, yaw: Basis, _speed: float) -> void:
 			var vane := _vanes[socket]
 			var firing := socket == _socket and _age < RECOVERY
 			var enamel := _form if firing else form
-			var hinge_angle: float = HINGES[enamel]
-			var age := _age if firing else follow
 			var weight := 1.0 if firing else (0.0 if paired or relaying else echo)
-			var snap := smoothstep(WINDUP - 0.033, WINDUP + 0.012, age)
-			var wind := weight * smoothstep(0.0, WINDUP - 0.025, age) * (1.0 - snap)
-			var kick := weight * snap * (1.0 - smoothstep(WINDUP + 0.065, RECOVERY, age))
+			var side := 1.0 if index == 0 else -1.0
 			if _vane_forms[socket] != enamel:
 				_vane_forms[socket] = enamel
 				vane.mesh = Gear.vane_mesh(enamel)
 				vane.set_instance_shader_parameter(&"enamel", TINTS[enamel])
-				vane.set_instance_shader_parameter(&"motif", Vector2(hinge_angle, Field.WAVE_FORMS[enamel]))
-			var pull := wind * motion
-			var fire := kick * motion
-			var length := 0.56 - 0.06 * slot - 0.22 * pull + 1.54 * fire
-			var hinge := Vector3(1.07 + spread + 0.38 * fire, 0.0, -0.04 + 0.38 * pull - 0.55 * fire)
-			var pivot := mount.rotated(Vector3.BACK, hinge_angle * (pull - 0.86 * fire))
-			var mirror := Vector3(1.0 if index == 0 else -1.0, 1.0, 1.0)
-			var scale_vane := Vector3(length, 0.80 + 0.84 * pull + 0.69 * fire, 1.0)
-			var pose := Transform3D(pivot * Basis.from_scale(scale_vane), mount * hinge).scaled(mirror)
+			var beat := strike(_age if firing else follow, _aim_angle(center, yaw, side) if firing else AHEAD) if weight > 0.0 else REST
+			var turn := lerpf(STOWED, beat.x, weight * motion)
+			# A hand-built ball keeps its arms inside until they strike.
+			var out := beat.w if _tucked else 1.0
+			if motion == 0.0:
+				out = roundf(out)
+			var hinge := Vector3(lerpf(0.42, 1.03, out) + spread, 0.0, 0.0)
+			var pose := Transform3D(mount * Basis(Vector3.UP, turn), mount * hinge).scaled(Vector3(side, 1.0, 1.0))
 			if vane.transform != pose:
 				vane.transform = pose
-			vane.visible = not _tucked or wind + kick > 0.0
-			var light := maxf(power, maxf(wind, kick))
-			var drive := Vector4(_clock if fire > 0.0 else 0.0, fire, light, intensity)
+			vane.visible = out > 0.0
+			var drive := Vector4(beat.y * weight * motion, maxf(power, beat.z * weight), intensity, 0.0)
 			if _drives[socket] != drive:
 				_drives[socket] = drive
 				vane.set_instance_shader_parameter(&"drive", drive)
 	if relaying and _age >= WINDUP:
-		var point: Vector2 = Gear.VANE_TIPS[_form][2]
-		var tip := _vanes[_socket].global_transform * Vector3(point.x, point.y, point.x * 0.31)
+		var tip := _vanes[_socket].global_transform * Vector3(Gear.ARM_REACH + Gear.ARM_SLIDE * _drives[_socket].x, 0.0, 0.0)
 		_relay.step(_age - WINDUP, tip, _form, TINTS[_form], center)
 	if _age >= RECOVERY and not _relaying():
 		_form = ""
