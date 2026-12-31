@@ -284,7 +284,8 @@ func _stick(r: Dictionary, tick: int, hz: int, slow: bool) -> Vector2:
 	# The Pit's air can throw a ball far to one side of its arch. One that would come over the row beside it, through a
 	# neighbour's arch, brakes first.
 	var toward: Vector3 = r.dir * signf(delta.dot(r.dir))
-	if lead < 0.0 and not r.back and absf(delta.dot(r.dir)) < BRAKE_M + BRAKE_S * r.ball.planar_velocity().dot(toward):
+	var ball: Player = r.ball
+	if lead < 0.0 and not r.back and absf(delta.dot(toward)) < BRAKE_M + BRAKE_S * ball.planar_velocity().dot(toward):
 		return Vector2(-toward.x, toward.z)
 	wish += toward * lead
 	if tick % hz == 0:

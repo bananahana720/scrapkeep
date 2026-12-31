@@ -15,6 +15,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Gates := preload("res://src/build/reward_gates.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARKS := {"pit": 3, "sinkhole": 4}
@@ -150,9 +151,11 @@ func _creep(place: String, arch: int, back: bool, mps: float) -> void:
 	var told := "%s of %s, %.2f m/s at the slowest, %.2f m/s before the card and %.2f after, %s" % [cards, id, least, before, after, "it was over the line" if over else "it never came over the line"]
 	# It is set rolling from rest within one step.
 	if back and mps <= Gates.THROWN_MS2 / hz:
-		var past: float = (player.shown_position() - line).dot(way)
-		t.check(label + ": the ground rolls it back, so no card and the arches stay open", given and cards.is_empty() and game.build.gates.is_open(), told)
-		t.check(label + ": it still comes over the line", past > 0.0, "%.2f m past it, %s" % [past, told])
+		var gates: Gates = game.build.gates
+		var ball: PlayerBall = player
+		var past := (ball.shown_position() - line).dot(way)
+		var _open := t.check(label + ": the ground rolls it back, so no card and the arches stay open", given and cards.is_empty() and gates.is_open(), told)
+		var _over := t.check(label + ": it still comes over the line", past > 0.0, "%.2f m past it, %s" % [past, told])
 		return
 	t.check(label + ": it gets that arch's card", given and cards == [id], told)
 	t.check(label + ": it is not stopped for it", after >= before * KEEPS, told)
