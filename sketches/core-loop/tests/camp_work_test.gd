@@ -299,11 +299,11 @@ func _the_ball_is_not_thrown() -> void:
 			var fastest := 0.0
 			var highest := 0.0
 			for i in hz:
+				var body: PlayerBall = game.player
 				if i == 6 and T.plant_active("--plant-throw"):
-					game.player.reset_to(game.player.ball_position(), way * MEET_MPS * 1.5)
+					body.reset_to(body.ball_position(), way * MEET_MPS * 1.5)
 				await physics_frame
 				# What the ball gains by falling from the barrel's height to the ground is its own, not a throw.
-				var body: PlayerBall = game.player
 				var tuning: Tuning = game.tuning
 				var up: float = body.ball_position().y - from.y
 				var gained := body.state.velocity.length_squared() + 2.0 * tuning.f("gravity") * minf(up, 0.0)

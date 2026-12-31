@@ -177,7 +177,7 @@ func _open_side() -> Vector3:
 			was = next
 		if open:
 			return side
-	_t.check("a shell has a free way to the ball from some side", false)
+	var _none := _t.check("a shell has a free way to the ball from some side", false)
 	return Vector3(0, 0, 40)
 
 

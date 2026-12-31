@@ -144,7 +144,8 @@ func _run() -> void:
 		"state %s, %d offers" % [flow.state_name(), _offers.size()])
 	if not _offers.is_empty():
 		_game.build.gates.emit_signal("chosen", _offers[0]["part_id"])
-	await _until(func() -> bool: return _chosen != "" and String(flow.state_name()) == "launch")
+	await _until(func() -> bool: return _chosen != "")
+	await _frames(SETTLE)
 	_t.check("reward taken", _chosen != "" and _game.run.parts.has(_chosen) and flow.state_name() == "launch",
 		"took %s, parts %s, state %s" % [_chosen, _game.run.parts, flow.state_name()])
 
