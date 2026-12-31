@@ -51,6 +51,7 @@ func _run() -> void:
 	_lost_plate()
 	for hz in [60, 90, 120]:
 		_flash(hz)
+	await _returned_machine()
 	_game.free()
 	await process_frame
 	quit(_t.verdict())
@@ -359,6 +360,26 @@ func _flash(hz: int) -> void:
 		released.size() == ranks.size() and released.values().max() - released.values().min() > hz * 0.04, str(released.values()))
 	_t.check("No stale hit returns with a distant rig at %d Hz" % hz, ranks.all(
 		func(e): return e.crowd_tint() == Color.WHITE and e.flash_amount() == 0.0))
+
+
+func _returned_machine() -> void:
+	var unit := _spawn("chaser")
+	unit.set_hitstop_frozen(false)
+	unit.set_lod_tier(Enemy.LodTier.NEAR)
+	unit.flash()
+	var parts := unit.shader_instances()
+	var glows := func(part: GeometryInstance3D) -> bool:
+		var paint: Variant = part.get_instance_shader_parameter("inst_flash_albedo")
+		return paint is Vector4 and (paint as Vector4).w > 0.0
+	var lit := parts.any(glows)
+	var holder := unit.get_parent()
+	holder.remove_child(unit)
+	holder.add_child(unit)
+	for tick in 60:
+		await physics_frame
+	var _ok := _t.check("A hit machine taken out of the tree and put back loses its white", lit and unit.flash_amount() == 0.0 and not parts.any(glows), str([lit, unit.flash_amount()]))
+	_game.combat.spatial_hash.remove(unit)
+	unit.free()
 
 
 func _clears_lens(body: Enemy, rig: Node3D) -> bool:
