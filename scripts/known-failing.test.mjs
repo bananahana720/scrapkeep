@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -303,15 +303,24 @@ test("a star never stands for a kill or an error line, and a check of stars alon
   assert.match(bad.problems[0].message, /a check of stars alone covers every check/);
 });
 
+// A test can print text of a script in tests/ that it extends or preloads.
+function testSource(name, seen = new Set()) {
+  const file = path.join(repoRoot, "sketches/core-loop/tests", name);
+  if (seen.has(name) || !existsSync(file)) return "";
+  seen.add(name);
+  const text = readFileSync(file, "utf8");
+  const others = [
+    ...text.matchAll(/^(?:extends |.*preload\().*?res:\/\/tests\/([\w/]+\.gd)/gm),
+  ].map((match) => testSource(match[1], seen));
+  return [text, ...others].join("\n");
+}
+
 test("the checked-in ledger has the check column, and every named check is text its test can print", () => {
   const { rows, hasChecks } = parseLedger(readFileSync(path.join(repoRoot, LEDGER_FILE), "utf8"));
   assert.equal(hasChecks, true);
   const red = rows.filter((entry) => entry.kind === "red");
   for (const entry of red) {
-    const source = readFileSync(
-      path.join(repoRoot, "sketches/core-loop/tests", entry.test + ".gd"),
-      "utf8",
-    );
+    const source = testSource(entry.test + ".gd");
     for (const named of entry.checks.filter(
       (check) => check !== "TIME-OUT" && check !== "ERROR-LINE",
     )) {
@@ -363,6 +372,6 @@ test("findLedgerXpasses flags passing red rows, ignores flake rows, and normaliz
       checkedIn.map((entry) => entry.test),
       checkedIn,
     ),
-    [],
+    checkedIn.filter((entry) => entry.kind === "red"),
   );
 });
