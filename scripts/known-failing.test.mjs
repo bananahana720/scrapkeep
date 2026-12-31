@@ -303,15 +303,14 @@ test("a star never stands for a kill or an error line, and a check of stars alon
   assert.match(bad.problems[0].message, /a check of stars alone covers every check/);
 });
 
-// A test can print text of a script in tests/ that it extends or preloads.
-function testSource(name, seen = new Set()) {
+function sourceWithExtended(name, seen = new Set()) {
   const file = path.join(repoRoot, "sketches/core-loop/tests", name);
   if (seen.has(name) || !existsSync(file)) return "";
   seen.add(name);
   const text = readFileSync(file, "utf8");
   const others = [
     ...text.matchAll(/^(?:extends |.*preload\().*?res:\/\/tests\/([\w/]+\.gd)/gm),
-  ].map((match) => testSource(match[1], seen));
+  ].map((match) => sourceWithExtended(match[1], seen));
   return [text, ...others].join("\n");
 }
 
@@ -320,7 +319,7 @@ test("the checked-in ledger has the check column, and every named check is text 
   assert.equal(hasChecks, true);
   const red = rows.filter((entry) => entry.kind === "red");
   for (const entry of red) {
-    const source = testSource(entry.test + ".gd");
+    const source = sourceWithExtended(entry.test + ".gd");
     for (const named of entry.checks.filter(
       (check) => check !== "TIME-OUT" && check !== "ERROR-LINE",
     )) {
