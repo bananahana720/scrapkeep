@@ -390,6 +390,16 @@ function lintCalls(file, text, view, re, message) {
     .map(([i]) => ({ rule: "L71", path: file, line: i + 1, message }));
 }
 
+export function lintFailedLoads(file, text, view = makeLazyLines(text)) {
+  return lintCalls(
+    file,
+    text,
+    view,
+    HAS_NULL_RE,
+    "a failed load or find_child is an empty object, which this passes over; ask list.all(is_instance_valid)",
+  );
+}
+
 export function lintL71(file, rel, text) {
   const hasException =
     text.includes("_collision_exception_with") && rel.startsWith("src/") && rel !== HOLD_FILE;
@@ -412,16 +422,7 @@ export function lintL71(file, rel, text) {
         "the ball would remember this body after it is freed; use the ball's exceptions.hold(body) and .let_go(body) instead",
       ),
     );
-  if (hasNull)
-    out.push(
-      ...lintCalls(
-        file,
-        text,
-        view,
-        HAS_NULL_RE,
-        "a failed load or find_child is an empty object, which this passes over; ask list.all(is_instance_valid)",
-      ),
-    );
+  if (hasNull) out.push(...lintFailedLoads(file, text, view));
   if (hasSurface) out.push(...lintImmediateMesh(file, text, view));
   if (hasDisable) out.push(...lintProcessModeDisabled(file, rel, text, view));
   if (hasQueueFree) out.push(...lintUnparentedQueueFree(file, text, view));

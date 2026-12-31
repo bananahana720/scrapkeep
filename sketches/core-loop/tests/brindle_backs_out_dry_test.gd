@@ -1,4 +1,5 @@
 extends SceneTree
+# slow: he crashes and backs out from three sides, 10 s of play each
 # guards: src/boss/boss.gd _keep_dry
 # guards: src/boss/bank_flood.gd widen
 # He backs out of the wall while he is still open, and burning slag never comes near him on the way.
