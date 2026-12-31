@@ -74,6 +74,10 @@ const PUFF_LIFE := 0.6
 
 # The source of a break by an automatic shot. Its shrapnel is nobody's hand.
 const BY_ITSELF := "item_proc"
+# Blasts of a gun, a charge or a device. Everything else that breaks a piece is the ball's work, the park's or a machine's.
+const GUN_BLASTS := ["weapon", "rapid_laser", "forked_lead", "arc_caster", "pylon_turret", "sticky_charge", "claw_sweep", "ledger_reader",
+	"cannon_lane", "cannon_rail", "cannon_mortar", "sticky", "slag_mortar", "scrap_rocket", "silo_battery", "gyro_foundry", "det_cord", "cap_charge",
+	"quake_knock", "second_bell"]
 const SHRAPNEL_M := 2.5
 const SHRAPNEL_MAX := 3
 const SHRAPNEL_COS := 0.7071
@@ -147,6 +151,8 @@ var _combat: Object = null
 var _cue: Callable = Callable()
 var _sfx: Callable = Callable()
 var _weight: Callable = Callable()
+# While a gun breaks something, and whatever that sets off.
+var _by_gun := false
 var _spray: Callable = Callable()
 var _events: Object = null
 var _enemies: Callable = Callable()
@@ -605,7 +611,10 @@ func on_damage(at: Vector3, radius: float, amount: float, source := "damage", di
 		var near := _closest(p, at)
 		if at.distance_to(near) > maxf(radius, 0.5):
 			continue
+		var outer := _by_gun
+		_by_gun = true
 		var res := hit_piece(p.id, "damage", amount * BOLT_CAMP_MULT, near, push, cruise, false, source)
+		_by_gun = outer
 		if bool(res["hit"]):
 			return p.id
 	return ""
@@ -1092,6 +1101,13 @@ func on_taut_swing(ball_pos: Vector3, velocity: Vector3, heft_class: int, tier_b
 
 
 func on_blast(at: Vector3, radius: float, source: String, tier_bonus: int = 1, heft_class: int = -1) -> void:
+	var outer := _by_gun
+	_by_gun = source in GUN_BLASTS
+	_blast(at, radius, source, tier_bonus, heft_class)
+	_by_gun = outer
+
+
+func _blast(at: Vector3, radius: float, source: String, tier_bonus: int, heft_class: int) -> void:
 	var heft := heft_class if heft_class >= 0 else _last_heft
 	var effective := TIER_MAX if source == Consumables.CAP_CHARGE else heft + clampi(tier_bonus, 0, 1)
 	var cruise := _live_cruise()
@@ -1139,6 +1155,14 @@ func on_hurled_enemy(from: Vector3, to: Vector3, heft_class: int, radius: float 
 
 
 func on_rail_breach(from: Vector3, to: Vector3, half_width: float, max_tier: int = 3, source: String = "cannon_air_rail") -> Array[String]:
+	var outer := _by_gun
+	_by_gun = true
+	var broken := _breach(from, to, half_width, max_tier, source)
+	_by_gun = outer
+	return broken
+
+
+func _breach(from: Vector3, to: Vector3, half_width: float, max_tier: int, source: String) -> Array[String]:
 	var broken: Array[String] = []
 	if _pieces.is_empty():
 		return broken
@@ -1274,7 +1298,10 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 			else:
 				_sfx.call(mat_sfx, at)
 		if _weight.is_valid():
-			_weight.call(p.tier, at)
+			if _weight.get_argument_count() >= 3:
+				_weight.call(p.tier, at, _by_gun)
+			else:
+				_weight.call(p.tier, at)
 	_shrapnel(p, at, dir, speed, radial, high_energy, source)
 	_pay(p)
 	if p.on_break.is_valid():

@@ -5,6 +5,7 @@ extends RefCounted
 # are drawn in the same one. So the game moves in the dark for a picture (`moves`), then the driver makes what is new
 # beside the cover, then the park is shown for a single picture (`shows`) and is dark until the driver has nothing left.
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const WorkerLine := preload("res://src/core/worker_line.gd")
 const LOOKS := 4
 
@@ -12,6 +13,9 @@ enum { MOVE, ASK, MADE, SHOWN, REST }
 
 var shows := false
 var moves := false
+# A look that took no longer than this found a driver that knows the park already: then no other look is needed. 0: all.
+var quick_ms := 0
+var _began := 0
 var _step := ASK
 var _looked := 0
 var _line := WorkerLine.new()
@@ -30,6 +34,7 @@ func enough(first_draws: Node, rooms: bool) -> bool:
 			_step = ASK
 		ASK:
 			moves = false
+			_began = SimClock.display_msec()
 			first_draws.mark(rooms)
 			_step = MADE
 		MADE:
@@ -42,6 +47,6 @@ func enough(first_draws: Node, rooms: bool) -> bool:
 			_step = REST
 		REST:
 			if _line.answers():
-				_looked += 1
+				_looked = LOOKS if SimClock.display_msec() - _began <= quick_ms else _looked + 1
 				_step = MOVE
 	return _looked >= LOOKS

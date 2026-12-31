@@ -17,7 +17,6 @@ const OFF := {
 # Off rows a player's own machine starts: trigger_event() takes these and no other off row.
 const BY_HAND := {
 	"park_pit": ["tailings_slump"],
-	"park_crown": ["gauntlet_dropship"],
 }
 
 # Events that come only once the park's Warden is down, whatever the layout says starts them.

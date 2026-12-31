@@ -58,7 +58,7 @@ func _run() -> void:
 		waited += 1
 	var steps := range(1, sizes.size()).map(func(i): return sizes[i] - sizes[i - 1])
 	_t.check("the gates rebuilt every kit part ahead, at most one a tick, before the module exists",
-		Dress._kit_ahead.size() == Dress.PARTS.size() and steps.all(func(d): return d <= 1) and not Dress._kit_ahead.values().has(null) and not flow._row_modules.has(MIND),
+		Dress._kit_ahead.size() == Dress.PARTS.size() and steps.all(func(d): return d <= 1) and Dress._kit_ahead.values().all(is_instance_valid) and not flow._row_modules.has(MIND),
 		"%d ticks, last sizes %s" % [sizes.size() - 1, sizes.slice(-8)])
 	_t.check("prepare_arena paints the sky panorama on a worker", Dress._panorama_task >= 0, str(Dress._panorama_task))
 	if Dress._panorama_task >= 0:
