@@ -113,13 +113,13 @@ func _own_machines() -> void:
 		for pack in row["packs"]:
 			_t.check(_name + "stage %d pack %s holds only machines of world %d" % [stage, pack["id"], row["world"]],
 				_all_from(pack["kinds"], int(row["world"])), str(pack["kinds"]))
-			for kind in pack["kinds"]:
+			for kind: String in pack["kinds"]:
 				_t.check(_name + "%s has a nemesis axis" % kind, Nemesis.KIND_AXES.has(kind))
 	_t.check(_name + "control: a Linker is no machine of world 2", not _all_from(["drill_crew", "linker"], 2))
 
 
 func _all_from(kinds: Array, world: int) -> bool:
-	return kinds.all(func(kind): return int(Roster.row(String(kind)).get("world", 0)) == world)
+	return kinds.all(func(kind: String): return int(Roster.row(kind).get("world", 0)) == world)
 
 
 func _budget() -> void:
