@@ -2,7 +2,6 @@ extends RefCounted
 
 # The beat of the music, for whatever plays along with it. The sound service answers `heard`; everybody else asks here.
 # Without music, or with the dial at 0, there is no beat and nothing waits for one.
-const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 
 # A blow this much before or after a beat counts as on it.
 const EARLY_S := 0.035
@@ -60,7 +59,7 @@ static func stretched(ahead: float, parts := 1) -> float:
 # longer than one, so a ball that keeps changing the distance cannot hold it back. `full` says that beat has its blows.
 static func may_start(id: int, ahead: float, tick: float, parts := 1, full := false) -> bool:
 	if not leads_blows() or (on_grid(ahead, parts) and not full):
-		_waits.erase(id)
+		var _had: bool = _waits.erase(id)
 		return true
 	var second := float(Engine.physics_ticks_per_second)
 	var wait: Vector2 = _waits.get(id, Vector2(tick, tick))
@@ -70,5 +69,5 @@ static func may_start(id: int, ahead: float, tick: float, parts := 1, full := fa
 	_waits[id] = wait
 	if tick - wait.x < now().y * second:
 		return false
-	_waits.erase(id)
+	var _had: bool = _waits.erase(id)
 	return true

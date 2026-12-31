@@ -6,11 +6,11 @@ extends SceneTree
 # Machines strike on the beat of the music. One that is ready waits for it, never longer than one beat, and its warning
 # is never shorter than before. Without music, or with the dial at 0, nobody waits. At most two blows fall on one beat.
 
+@warning_ignore_start("return_value_discarded")
 const T := preload("res://tests/support/t.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
-const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 
 const TEMPOS: Array[float] = [129.0, 172.0]
 const RATES: Array[int] = [60, 90, 120]
@@ -24,6 +24,7 @@ var _began := 0
 
 
 func _initialize() -> void:
+	@warning_ignore("missing_await")
 	_run()
 
 
