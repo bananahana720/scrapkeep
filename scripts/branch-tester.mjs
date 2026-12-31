@@ -312,7 +312,8 @@ function makeTester(flags) {
         try {
           process.kill(-child.pid, signal);
         } catch (error) {
-          if (error.code !== "ESRCH") throw error;
+          // quirk: macOS answers EPERM for a group whose last processes have just ended.
+          if (!["ESRCH", "EPERM"].includes(error.code)) throw error;
         }
       };
       const stop = (reason) => {
