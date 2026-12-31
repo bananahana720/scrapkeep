@@ -8,7 +8,7 @@ extends SceneTree
 # The gate crane chooses its blows by itself, so it is also stopped twice while it is about to begin one: before a throw
 # and before a cast.
 # Each of the FILES meets its share of the kinds. `--part=1/4` meets a quarter of them, `--only=chaser` one.
-# PLANT --plant-no-peace -> [starts no blow for eight seconds]
+# PLANT --plant-no-peace -> [chaser, stopped in its windup: starts no blow for eight seconds], [chaser, stopped in its strike: none lands]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Roster := preload("res://src/combat/roster.gd")
