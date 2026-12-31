@@ -28,7 +28,7 @@ const STUFFS := {
 	"fired_brick": ["brick", Color(0.95, 0.68, 0.52), 0.4, 0.0, 1.0],
 	"soot_brick": ["brick", Color(0.46, 0.36, 0.32), 0.4, 0.0, 1.0],
 	"lava_old": ["brick", Color(0.34, 0.35, 0.38), 0.13, 0.0, 1.0],
-	"salt": ["sand", Color(1.8, 2.7, 4.6), 0.5, 0.0, 1.0],
+	"salt": ["sand", Color(2.2, 3.3, 5.8), 0.5, 0.0, 1.0],
 	"lamp_pale": ["timber", LAMP, 0.2, 0.0, 0.5],
 	"clay": ["timber", Color(0.95, 0.80, 0.50), 1.6, 0.0, 1.0],
 }
@@ -83,6 +83,10 @@ static func stuff(slot: String) -> Material:
 	look.set_shader_parameter("metal", row[3])
 	look.set_shader_parameter("rough", row[4])
 	look.set_shader_parameter("lens_fade", LoosePaint.WHOLE)
+	if slot == "salt":
+		# It stays white: no ash and no soot settles on it.
+		look.set_shader_parameter("dust", Color(0.86, 0.90, 0.92))
+		look.set_shader_parameter("sooty", 0.12)
 	if slot == "lamp_pale":
 		look.set_shader_parameter("glow", LAMP * LAMP_GLOWS)
 	return look

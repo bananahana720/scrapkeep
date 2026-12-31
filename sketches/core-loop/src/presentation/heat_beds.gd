@@ -48,8 +48,11 @@ static func _row(r: Dictionary) -> Dictionary:
 	return r.row
 
 
-static func pool(r: Dictionary) -> MeshInstance3D:
-	return _bed(r, POOL)
+# `still` is water that nothing stirs: it mirrors the night, and its white bed shows along the shore.
+static func pool(r: Dictionary, still := false) -> MeshInstance3D:
+	var out := _bed(r, POOL)
+	(out.material_override as ShaderMaterial).set_shader_parameter("still", 1.0 if still else 0.0)
+	return out
 
 
 # `more` is 0 at rest and 1 when the kiln it belongs to is fired.

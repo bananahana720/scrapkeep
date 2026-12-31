@@ -127,7 +127,7 @@ func _view(r: Dictionary) -> Node3D:
 
 
 func _bed(r: Dictionary) -> Node3D:
-	return _lay(HeatBeds.pool(r) if r.kind == "pool" else HeatBeds.fire(r), r.frame)
+	return _lay(HeatBeds.pool(r, GlassWorks.SaltPans.is_pan(r)) if r.kind == "pool" else HeatBeds.fire(r), r.frame)
 
 
 func _lay(view: Node3D, at: Transform3D) -> Node3D:

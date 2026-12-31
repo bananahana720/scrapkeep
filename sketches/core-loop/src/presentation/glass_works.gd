@@ -6,6 +6,7 @@ const HeatWorks := preload("res://src/world/heat_works.gd")
 const GlassWare := preload("res://src/presentation/glass_ware.gd")
 const GlassHall := preload("res://src/presentation/glass_hall.gd")
 const GlassEye := preload("res://src/presentation/glass_eye.gd")
+const SaltPans := preload("res://src/presentation/salt_pans.gd")
 const GATHER := preload("res://assets/models/kilns/glass_gather.glb")
 const MOLTEN := preload("res://assets/shaders/molten_glass.gdshader")
 
@@ -38,6 +39,9 @@ func dress(works: HeatWorks, ground: Callable) -> void:
 	_hall.name = "GlassHall"
 	add_child(_hall)
 	_hall.dress(works.rows, ground)
+	var pans := SaltPans.new()
+	add_child(pans)
+	pans.dress(works.rows, ground)
 	var stands: Array[Transform3D] = []
 	for r in works.rows:
 		if r.kind == "bubble":

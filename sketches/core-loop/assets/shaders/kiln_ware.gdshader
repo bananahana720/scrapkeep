@@ -16,6 +16,7 @@ uniform float relief = 1.0;
 uniform float metal;
 uniform float rough = 1.0;
 uniform float dusty = 0.55;
+uniform float sooty = 0.8;
 uniform vec3 glow : source_color = vec3(0.0);
 
 varying vec3 at;
@@ -41,7 +42,7 @@ void fragment() {
 	float ragged = scan.g - 0.4;
 	float soot = smoothstep(0.35, 0.9, COLOR.b + ragged * 0.6);
 	float ash = smoothstep(0.35, 0.95, COLOR.r + ragged * 0.7);
-	vec3 base = mix(scan * tint, vec3(0.022, 0.020, 0.021), soot * 0.8);
+	vec3 base = mix(scan * tint, vec3(0.022, 0.020, 0.021), soot * sooty);
 	ALBEDO = mix(base, dust, ash * dusty);
 	METALLIC = metal * (1.0 - ash * dusty);
 	ROUGHNESS = clamp(laid(grain).r * rough + 0.25 * soot, 0.08, 1.0);
