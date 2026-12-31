@@ -26,6 +26,6 @@ func _initialize() -> void:
 				most = maxf(most, booms.horn_point(i).distance_to(places[i]) / STEP)
 				places[i] = booms.horn_point(i)
 		var swings := Booms.LEAN_BACK * Booms.REACH + Booms.LIFT_BACK
-		t.check("horn %d takes over: none jumps" % other, most <= swings, "%.0f m/s at most, a boom swings %.0f" % [most, swings])
-		t.check("horn %d takes over: the first is back over its foot" % other, is_zero_approx(booms.horn_yaw(0)) and is_zero_approx(booms.lifted(0)), "%.2f rad" % booms.horn_yaw(0))
+		var _ok := t.check("horn %d takes over: none jumps" % other, most <= swings, "%.0f m/s at most, a boom swings %.0f" % [most, swings])
+		_ok = t.check("horn %d takes over: the first is back over its foot" % other, is_zero_approx(booms.horn_yaw(0)) and is_zero_approx(booms.lifted(0)), "%.2f rad" % booms.horn_yaw(0))
 	quit(t.verdict())
