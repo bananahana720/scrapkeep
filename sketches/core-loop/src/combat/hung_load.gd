@@ -1,0 +1,62 @@
+extends RefCounted
+
+# A load that a boss lets down on a rope beside the way to him: it drops, jerks, swings there within a player's reach,
+# and is let go. Shoot it while it hangs. All shares are of its warning, from 0 to 1.
+
+const Look := preload("res://src/combat/pit_hoist_look.gd")
+
+const WARN := 2.2
+const FROM_M := 34.0
+const AT_M := 9.0
+const HANGS := 0.2
+const LETS_GO := 0.76
+const JERK := 1.6
+# It swings there and back in about a second, less far every time, and tips under its bail as it does.
+const SWING := 1.7
+const SWAY := 6.5
+const CALMS := 1.1
+const TILT := 0.3
+const TIPS_LATE := 0.6
+const TIP := 0.5
+# It hangs half way to the boss, but no nearer to the ball and no farther from it than this.
+const NEAR := 14.0
+const FAR := 28.0
+# How near to it a shot has to pass.
+const SHOT_REACH := 3.0
+
+
+# Beside the straight way from the ball to `him`, so it hangs in the picture and never between ball and lens.
+static func beside(ball: Vector3, him: Vector3, aside: float) -> Vector3:
+	var way := (him - ball).slide(Vector3.UP)
+	var ahead := way.normalized() if way.length() > 0.01 else Vector3.FORWARD
+	return ball + ahead * clampf(way.length() * 0.5, NEAR, FAR) + ahead.cross(Vector3.UP) * aside
+
+
+# How high over its landing it is.
+static func height(share: float) -> float:
+	if share < HANGS:
+		var run := share / HANGS
+		return lerpf(FROM_M, AT_M, run * run)
+	var since := (share - HANGS) / (LETS_GO - HANGS)
+	# The rope goes taut: down past its place, up over it, and still.
+	var jerk := -JERK * sin(since * TAU) * exp(-3.0 * since) if since < 1.0 else 0.0
+	var let_go := maxf(0.0, (share - LETS_GO) / (1.0 - LETS_GO))
+	return AT_M * (1.0 - let_go * let_go) + jerk
+
+
+# Puts it where it is at this share over `at`, the place of its middle once it is down. Its rope hangs from far above:
+# the foot swings with the bail and the rope stays upright.
+static func pose(load_node: Node3D, at: Vector3, share: float) -> void:
+	var since := maxf(0.0, share - HANGS) * WARN
+	var calm := exp(-CALMS * since)
+	load_node.global_position = at + Vector3(SWING * calm * sin(since * SWAY), height(share), 0.0)
+	var tips := TIP * maxf(0.0, share - LETS_GO) / (1.0 - LETS_GO)
+	load_node.rotation = Vector3(0.0, 0.0, TILT * calm * sin(since * SWAY - TIPS_LATE) * minf(1.0, since * 4.0) + tips)
+	var rope := load_node.get_node_or_null("Rope") as Node3D
+	if rope != null:
+		rope.global_transform = Transform3D(Basis.IDENTITY, load_node.to_global(Vector3.UP * Look.BAIL_UP) + Vector3.UP * Look.HANG_ROPE * 0.5)
+
+
+# Whether a shot from one point to another passes it.
+static func struck(load_at: Vector3, from: Vector3, to: Vector3) -> bool:
+	return Geometry3D.get_closest_point_to_segment(load_at, from, to).distance_to(load_at) <= SHOT_REACH
