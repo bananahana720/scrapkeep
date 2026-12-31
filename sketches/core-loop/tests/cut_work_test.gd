@@ -28,10 +28,11 @@ func _run() -> void:
 
 	var work := CutWork.new(ORIGIN, cells, hull, {"faces": ground})
 	_t.check("it is not done at once, and the asker goes on", not work.done(false))
-	for _i: int in 400:
+	# The same work over again passes the time: at least one worker is as fast as this thread.
+	for _i: int in 30:
 		if work.done(false):
 			break
-		OS.delay_msec(5)
+		SectorCarver.new().carve(ORIGIN, cells, [], hull, {"faces": ground})
 	_t.check("asked now and then, it gets done", work.done(false))
 	_t.check("the same cells as one carver gives", var_to_str(work.lit_cells()) == var_to_str(plain))
 	_t.check("and the same shadows", var_to_str(work.shadows) == var_to_str(shadows))
