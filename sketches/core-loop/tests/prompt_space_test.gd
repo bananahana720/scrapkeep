@@ -1,12 +1,40 @@
+# PLANT --plant-at-the-foot -> [on a tall piece of the park the spot itself, not its foot]
+# PLANT --plant-before-camera -> [the camera moves late in the frame: the key stands where that picture wants it]
 extends SceneTree
 
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 
 
 # From the middle of the mark to the key's edge: the ring's own reach and a little air.
 const NEAR_PX := 70.0
+
+
+# Nothing else is on the screen.
+class Bare:
+	extends KeyGlyphs
+
+	func _machines(_cam: Camera3D, _ball: Vector3) -> Array[Rect2]:
+		return []
+
+	func _find_words() -> Array[Rect2]:
+		return []
+
+
+# The camera is moved to its place in the frame, then the picture is judged.
+class Late:
+	extends Node
+	var does: Callable
+
+	func _init(when: int, what: Callable) -> void:
+		process_priority = when
+		does = what
+
+	func _process(_delta: float) -> void:
+		does.call()
 
 
 class Controls:
@@ -17,6 +45,9 @@ class Controls:
 	func in_play() -> bool:
 		return true
 
+	func in_set_piece() -> bool:
+		return false
+
 	func uses(_verb: String) -> int:
 		return 0
 
@@ -24,8 +55,20 @@ class Controls:
 		return ball
 
 
+# No red on the screen: this test is about the captions.
+class NoRed:
+	func rooms() -> Array[Rect2]:
+		return []
+
+	func rect() -> Rect2:
+		return Rect2()
+
+
 class Display:
 	var stop_warning = null
+	var stop_ring := NoRed.new()
+	var danger_mark := NoRed.new()
+	var hurt_mark := NoRed.new()
 
 	func gauge_rects() -> Array[Rect2]:
 		return []
@@ -39,7 +82,7 @@ class Play:
 	var hud := Display.new()
 	var flow := camera
 	var player := camera
-	var events := camera
+	var events: Object = camera
 
 
 func _initialize() -> void:
@@ -80,6 +123,7 @@ func _run() -> void:
 					var clear := rects.size() == 1 and not rects[0].intersects(hull) and not rects[0].intersects(aim) and area.encloses(rects[0])
 					t.check("%s clears the hull and sight at %s, %.1f m, hook %s" % [verb, resolution, depth, anchor], clear, str(rects))
 	_beside_its_mark(t, prompts, game, viewport, cam)
+	await _after_the_camera(t, game, viewport, cam)
 	prompts.free()
 	viewport.free()
 	quit(t.verdict())
@@ -114,6 +158,10 @@ func _beside_its_mark(t, prompts, game, viewport: SubViewport, cam: Camera3D) ->
 	t.eq("on a machine it takes the ring's place, not the spot the aim touches", KeyGlyphs.hook_mark({"point": touched, "body": machine}), machine.global_position)
 	t.eq("on an eye the eye's", KeyGlyphs.hook_mark({"point": touched, "socket": Vector3.ONE}), Vector3.ONE)
 	t.eq("on a wall the spot itself", KeyGlyphs.hook_mark({"point": touched}), touched)
+	if not T.plant_active("--plant-at-the-foot"):
+		machine.add_to_group(Augments.WORLD_ANCHOR_GROUP)
+	@warning_ignore("unsafe_method_access")
+	t.eq("on a tall piece of the park the spot itself, not its foot", KeyGlyphs.hook_mark({"point": touched, "body": machine}), touched)
 	machine.free()
 
 
@@ -123,3 +171,48 @@ func _gap(prompts, cam: Camera3D, mark: Vector2) -> float:
 		"points": {"harpoon": cam.project_position(mark, 20.0)}})
 	var rect: Rect2 = prompts.word_rects()[0]
 	return mark.distance_to(mark.clamp(rect.position, rect.end))
+
+
+# The camera backs off from a rock within the frame: the ball it saw before is drawn nowhere.
+func _after_the_camera(t: T, game: Play, viewport: SubViewport, cam: Camera3D) -> void:
+	viewport.size = Vector2i(1600, 900)
+	# As the game's own: it is where it was put, in this same frame.
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var place := cam.global_transform
+	game.player.ball = cam.project_position(Vector2(800.0, 536.0), 9.0)
+	var hook := cam.project_position(Vector2(838.0, 450.0), 40.0)
+	var told := {"ready": {"harpoon": true}, "line": "", "charging": false, "mounted": false, "airborne": false, "winching": false,
+		"points": {"harpoon": hook}}
+	var prompts := Bare.new()
+	var fresh := Bare.new()
+	fresh.game = game
+	fresh.profile = game.camera
+	var events: Node = GameEvents.new()
+	game.events = events
+	viewport.add_child(prompts)
+	prompts.setup(game, game.camera)
+	# This test tells it what to say.
+	prompts.set_physics_process(false)
+	if T.plant_active("--plant-before-camera"):
+		prompts.process_priority = 0
+	prompts.new_run()
+	prompts.step(0.016, told)
+	var frames: Array[int] = [0]
+	var off := []
+	var near := Late.new(-100, func() -> void: cam.global_transform = place.translated_local(Vector3.FORWARD * (4.0 + frames[0] % 3)))
+	var back := Late.new(110, func() -> void: cam.global_transform = place.translated_local(Vector3.RIGHT * 0.2 * (frames[0] % 5)))
+	var judge := Late.new(2000, func() -> void:
+		frames[0] += 1
+		fresh.new_run()
+		fresh.step(0.016, told)
+		if prompts.last_rects().is_empty() or prompts.last_rects() != fresh.word_rects():
+			off.append([prompts.last_rects(), fresh.word_rects()]))
+	for node: Node in [near, back, judge]:
+		viewport.add_child(node)
+	for i in 12:
+		await process_frame
+	var _late := t.check("the camera moves late in the frame: the key stands where that picture wants it", frames[0] >= 10 and off.is_empty(),
+		"%d of %d off, first %s" % [off.size(), frames[0], off.slice(0, 1)])
+	prompts.free()
+	fresh.free()
+	events.free()

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { deserialize, serialize } from "node:v8";
 import { fileURLToPath } from "node:url";
 import {
   CANONICAL_IDS,
@@ -62,7 +63,10 @@ import {
   lintL55,
   lintOrphanUids,
   lintSketch,
+  lintPrint,
   lintSketchInParallel,
+  lintWithFirstHalf,
+  writeFirstHalf,
   loadCanonicalIds,
   parseBatchDriverRefs,
   parseBatchDriverVars,
@@ -770,6 +774,8 @@ test("the baseline silences listed offenders and shrinks only", () => {
     L71: {},
     L72: {},
     L73: {},
+    L78r: {},
+    L78a: {},
   });
 });
 
@@ -861,6 +867,25 @@ test("the lint on several threads finds what it finds on one", async () => {
   const alone = coreLoopFindings();
   assert.ok(new Set(alone.map((item) => item.rule)).size > 5);
   assert.deepEqual(await lintSketchInParallel("core-loop"), alone);
+});
+test("the lint in two halves finds what it finds in one, and takes no half of another run", async () => {
+  const folder = mkdtempSync(path.join(os.tmpdir(), "lint-half-"));
+  try {
+    const file = path.join(folder, "half");
+    await writeFirstHalf("core-loop", {}, file);
+    assert.deepEqual(await lintWithFirstHalf("core-loop", {}, file), coreLoopFindings());
+    await assert.rejects(
+      lintWithFirstHalf("core-loop", { skipUnused: true }, file),
+      /first half of another run/,
+    );
+    await assert.rejects(lintWithFirstHalf("core-loop", {}, `${file}-gone`), /ENOENT/);
+    const { stamp, half } = deserialize(readFileSync(file));
+    assert.equal(stamp, lintPrint("core-loop"), "a changed file gives another print");
+    writeFileSync(file, serialize({ stamp: `${stamp}x`, half }));
+    await assert.rejects(lintWithFirstHalf("core-loop", {}, file), /a file has changed since/);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 const realNames = readFileSync(
   path.join(path.dirname(fileURLToPath(import.meta.url)), "sketch-lint-names.json"),
@@ -1376,6 +1401,12 @@ test("syncBaseline strictly ratchets downward and refuses any raised count, new 
   assert.equal(parseLintArgs(["--sketch", "core-loop", "--sync-baseline"]).syncBaseline, true);
   assert.equal(parseLintArgs(["--sketch", "core-loop"]).skipModelCheck, false);
   assert.equal(parseLintArgs(["--sketch", "core-loop", "--skip-model-check"]).skipModelCheck, true);
+  assert.equal(parseLintArgs(["--first-half", "a"]).firstHalf, "a");
+  assert.equal(parseLintArgs(["--second-half", "a"]).secondHalf, "a");
+  for (const argv of [["--first-half"], ["--second-half", "--sketch", "core-loop"]])
+    assert.throws(() => parseLintArgs(argv), /needs the name of its file/);
+  assert.equal(parseLintArgs(["--sketch", "core-loop"]).skipUnused, false);
+  assert.equal(parseLintArgs(["--sketch", "core-loop", "--skip-unused-names"]).skipUnused, true);
   assert.equal(
     parseLintArgs(["--sketch", "core-loop", "--update-arch-baseline"]).syncBaseline,
     true,

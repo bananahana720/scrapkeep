@@ -17,6 +17,11 @@ const ROOM_CLEAR_M := 7.0
 const ROOM_CROWD_COST := 4.0
 const ROOM_LET_GO := 4.0
 const ROOM_SEAM := 4.0
+const ROOM_PACE := 20.0
+const ROOM_HASTE := [1.0, 2.0, 4.0]
+const ROOM_BLINDS := 2
+# A shorter way in one picture is no jump.
+const ROOM_JUMP_M := 2.0
 # The arms feel the rock again only from their next physics step, so the eye waits for them.
 const ROOM_SETTLE_S := 0.05
 # On the ceiling, with the view turned far to a side or steeply down, no place in the room has the
@@ -28,12 +33,16 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CameraTuning := preload("res://src/movement/camera_tuning.gd")
+const FightFraming := preload("res://src/movement/fight_framing.gd")
 const SENSITIVITY := 0.0022
 const STICK_YAW := 2.6
 const STICK_PITCH := 1.6
 const AIM_ASSIST_SLOW := 0.8
 const FALL_SPEED := -8.0
 const BIAS_LIMIT := 0.21
+const SIDE_IN_RATE := 18.0
+const SIDE_OUT_RATE := 3.0
+const ROOM_GATE_RATE := 3.0
 const PROFILE_EASE := 5.0
 const GLANCE_SECONDS := 0.9
 const GLANCE_PITCH := -0.16
@@ -288,6 +297,9 @@ var _drop_age := INF  # Seconds since that changed.
 var _stone := 0.0  # How far the sky and the far land behind that bank are stone.
 var _room_seam := Vector3.ZERO
 var _room_settle := 0.0
+var _room_lags := false
+# In so many pictures this walk has kept a ball hidden that a jump would show.
+var _room_blinds := 0
 var _query := PhysicsShapeQueryParameters3D.new()
 var _lens_query := PhysicsShapeQueryParameters3D.new()
 # The side of a hull the lens last stood on: 1 right, -1 left, 0 none yet.
@@ -303,6 +315,9 @@ var _look_hold := 0.0
 var _wall_ray := PhysicsRayQueryParameters3D.new()
 var _floor_ray := PhysicsRayQueryParameters3D.new()
 var _exit_side := 0.0
+var _framing := FightFraming.new()
+var _outside := 1.0  # 0 in a room, where the lens has a place of its own, 1 outside, and eased between the two.
+var _side_room := 1.0  # How much of the way beside the ball is free for the lens.
 # How long this picture lasts. The final picture pass eases by the same step as the chase itself.
 var _picture_s := 0.0
 
@@ -449,6 +464,9 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 	_kick_vel = Vector3.ZERO
 	_bank_kick = 0.0
 	_glance_subject = null
+	_framing.clear()
+	_side_room = 1.0
+	_outside = 1.0
 	if is_inside_tree():
 		reset_physics_interpolation()
 		if arm != null and arm.is_inside_tree():
@@ -479,6 +497,7 @@ func forget_lens() -> void:
 	_opened = 0.0
 	_room_seam = Vector3.ZERO
 	_room_settle = 0.0
+	_room_lags = false
 
 
 func glance_at(subject: Node3D, seconds := GLANCE_SECONDS) -> void:
@@ -797,6 +816,36 @@ func _roll_framing(speed: float) -> float:
 	return smoothstep(3.0, 12.0, speed) * level * (1.0 - shoulder_blend)
 
 
+# Whether the player shoots and whether a fight is on. Only the picture answers; the line of the shot stays where it is.
+func follow_fight(shooting: bool, fighting: bool) -> void:
+	_framing.tell(shooting, fighting)
+
+
+func _framed(share: float) -> float:
+	var still := reduced_motion or MotionPrefs.reduced_motion
+	return 0.0 if still else share * values.fight_view * smoothstep(0.0, 1.0, _outside) * (1.0 - shoulder_blend)
+
+
+# While the player shoots the lens stands beside the ball and not behind it, so the ball does not cover what they shoot at.
+# A wall there keeps it nearer.
+func _beside_ball(pivot: Vector3, right: Vector3, shoot: float, delta: float) -> Vector3:
+	if shoot <= 0.0 or not is_inside_tree():
+		_side_room = 1.0
+		return Vector3.ZERO
+	var way := right * values.shoot_side_m + Vector3.UP * values.shoot_up_m
+	var space := get_world_3d().direct_space_state
+	_query.transform = Transform3D(Basis.IDENTITY, pivot)
+	_query.motion = Vector3.ZERO
+	var share := 0.0
+	# A cast that starts inside something finds nothing in its way.
+	if space.get_rest_info(_query).is_empty():
+		_query.motion = way
+		var free := space.cast_motion(_query)
+		share = free[0] if free.size() > 0 else 1.0
+	_side_room = lerpf(_side_room, share, 1.0 - exp(-(SIDE_IN_RATE if share < _side_room else SIDE_OUT_RATE) * delta))
+	return way * shoot * _side_room
+
+
 # Follow the open side of an approaching bank before velocity turns at contact.
 # Ignore level ground and a head-on wall with no clear exit.
 func _bank_exit(ball: Vector3, travel: Vector3, right: Vector3) -> float:
@@ -869,17 +918,23 @@ func _process(delta: float) -> void:
 	var flat_vel := Vector3(velocity.x, 0.0, velocity.z)
 	var flat_speed := flat_vel.length()
 	_follow_sight(delta, ball, flat_vel, shoulder, fraction)
+	_framing.step(delta)
+	_outside = move_toward(_outside, 0.0 if room() != null else 1.0, ROOM_GATE_RATE * delta)
+	var shoot := _framed(_framing.shoot)
+	var fight := _framed(_framing.fight)
 	var rolling := _roll_framing(flat_speed)
+	# What leads the lens into a turn would slide the crosshair over the picture, so it rests while the player shoots.
+	var leading := rolling * (1.0 - shoot)
 	# At cruise, the pivot needs to catch the ball before it can lead the turn.
 	var follow_rate := lerpf(values.follow_slow, values.follow_fast, fraction) + values.roll_follow * rolling
 	var follow := 1.0 - exp(-follow_rate * delta)
 	var lead_target := Vector3.ZERO
 	if not reduced_motion and not MotionPrefs.reduced_motion:
 		var lead := values.look_ahead_m * smoothstep(values.look_ahead_from, values.look_ahead_full, flat_speed)
-		lead_target = flat_vel.normalized() * lerpf(lead, values.roll_lead_m, rolling) * (1.0 - shoulder_blend)
-	var lead_rate := lerpf(values.look_ahead_rate, values.roll_lead_rate, rolling)
+		lead_target = flat_vel.normalized() * lerpf(lead, values.roll_lead_m, leading) * (1.0 - shoulder_blend)
+	var lead_rate := lerpf(values.look_ahead_rate, values.roll_lead_rate, leading)
 	# Slide the pivot into the exit. Yaw also drives steering, so leave it to the player.
-	var automatic := rolling > 0.0 and _look_hold <= 0.0 and not glancing() and shoulder_target <= 0.0
+	var automatic := leading > 0.0 and _look_hold <= 0.0 and not glancing() and shoulder_target <= 0.0
 	_look_hold = maxf(0.0, _look_hold - delta)
 	var load_gain := 0.0
 	var carve := 0.0
@@ -891,7 +946,7 @@ func _process(delta: float) -> void:
 			var bank_side: float = target.state.contact_normal.dot(right)
 			if bank_side * turn > 0.0:
 				turn += bank_side * 0.27
-		var weight := rolling * smoothstep(0.12, 0.44, absf(turn)) * _comfort_scale()
+		var weight := leading * smoothstep(0.12, 0.44, absf(turn)) * _comfort_scale()
 		lead_target += right * signf(turn) * values.turn_lead_m * weight
 		lead_rate += 8.0 * weight
 		if target.state.carving and target.state.grounded:
@@ -900,13 +955,15 @@ func _process(delta: float) -> void:
 		# Begin the slide farther out and ease progressively into and out of the exit lead.
 		var exit_rate := 1.0 / (values.exit_approach_s if absf(side) > absf(_exit_side) else values.exit_release_s)
 		_exit_side = move_toward(_exit_side, side, exit_rate * delta)
-		var exit_weight := absf(_exit_side) * rolling * _comfort_scale()
+		var exit_weight := absf(_exit_side) * leading * _comfort_scale()
 		lead_target += right * (signf(_exit_side) * values.exit_lead_m - lead_target.dot(right)) * exit_weight
 		lead_rate += 1.2 * exit_weight
 	else:
 		_exit_side = 0.0
 	_look_ahead = _look_ahead.lerp(lead_target, maxf(1.0 - exp(-lead_rate * delta), shoulder_blend))
-	var anchor: Vector3 = _inside(ball + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend + _subject_offset(ball, right))
+	var aside := _subject_offset(ball, right)
+	aside += _beside_ball(ball + Vector3.UP * 0.8 + aside, right, shoot, delta)
+	var anchor: Vector3 = _inside(ball + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend + aside)
 	global_position = global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))
 	var ease := 1.0 - exp(-values.zoom_rate * delta)
 	var speed_arm := lerpf(values.rest_arm, values.fast_arm, fraction)
@@ -932,6 +989,9 @@ func _process(delta: float) -> void:
 	# Keep launch clearance snappy through the opening gate instead of lagging back.
 	speed_arm += 0.48 * load_gain
 	bias_target = lerpf(bias_target, -values.roll_lift, rolling)
+	# A fight is seen from farther back and higher up, and the lens stays up there while the player shoots.
+	speed_arm += values.fight_out_m * fight
+	bias_target -= values.fight_lift * maxf(fight, shoot) * (1.0 - rolling)
 	_place_arm(arm, speed_arm, bias_target, ease, profile_ease, delta)
 	_punch = move_toward(_punch, 0.0, _punch_decay * delta)
 	var feel: Dictionary = FEEL_PRESETS[feel_mode]
@@ -973,7 +1033,9 @@ func _process(delta: float) -> void:
 		_kick = _kick.lerp(Vector3.ZERO, 1.0 - exp(-float(feel["kick_return"]) * delta))
 	var jitter := Vector3(_shake_rng.randf_range(-1.0, 1.0), _shake_rng.randf_range(-1.0, 1.0), 0.0) * _shake * 0.22
 	cam.position = jitter + cam.get_parent().global_basis.inverse() * _kick
-	cam.rotation = Vector3(pitch - arm.rotation.x, 0.0, clampf(_roll + _bank_kick, -roll_cap, roll_cap) + jitter.x * 0.1)
+	# Turned in a little, the lens has the crosshair in the middle of the picture for a target at shoot_meet_m.
+	var turned_in := atan(values.shoot_side_m * _side_room * shoot / values.shoot_meet_m)
+	cam.rotation = Vector3(pitch - arm.rotation.x, turned_in, clampf(_roll + _bank_kick, -roll_cap, roll_cap) + jitter.x * 0.1)
 	if room() != null:
 		cam.global_position = _inside(cam.global_position)
 	else:
@@ -1041,7 +1103,7 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 	_ease_room(ball, floor_at)
 	if way != LensWay.ROOM:
 		# The step out of a room is the room's own to walk off.
-		if _lens_way != LensWay.ROOM and _room_seam == Vector3.ZERO:
+		if _lens_way != LensWay.ROOM and _room_seam == Vector3.ZERO and not _room_lags:
 			_lens_lags = _lens_lags or way != _lens_way
 			_follow_lens(ball, floor_at, way)
 		if not _in_rock:
@@ -1200,6 +1262,38 @@ func _ease_room(ball: Vector3, floor_at: Callable) -> void:
 			if floor_at.is_valid():
 				at.y = maxf(at.y, minf(cam.global_position.y, float(floor_at.call(at.x, at.z)) + CAM_FLOOR_CLEARANCE))
 			cam.global_position = at
+	_walk_through_mouth(ball)
+
+
+# The wall of a room can hold the lens metres from where it was as the ball goes in or out. Over such a jump the lens goes
+# at a pace instead, as long as a ball it could see at the end stays in sight. A ball that came out hidden waits a picture
+# or two for the lens at its fastest.
+func _walk_through_mouth(ball: Vector3) -> void:
+	var walks := _room_lags
+	_room_lags = false
+	if not walks:
+		_room_blinds = 0
+	if not _room_eye.is_finite() or (_room_seam == Vector3.ZERO and not walks):
+		return
+	var view := cam.global_basis
+	var goal := view.inverse() * (cam.global_position - ball)
+	if not walks and _room_eye.distance_to(goal) < ROOM_JUMP_M:
+		return
+	var in_sight := _sees(cam.global_position, ball)
+	for haste: float in ROOM_HASTE:
+		var next := _room_eye.move_toward(goal, ROOM_PACE * haste * _picture_step())
+		if next == goal:
+			return
+		var at := ball + view * next
+		if not in_sight or _sees(at, ball):
+			_room_lags = true
+			cam.global_position = at
+			return
+	_room_blinds += 1
+	var fastest: float = ROOM_PACE * ROOM_HASTE[-1] * _picture_step()
+	if room() == null and _room_blinds <= ROOM_BLINDS and _room_eye.distance_to(goal) < fastest * ROOM_BLINDS + ROOM_JUMP_M and not _sees(ball + view * _room_eye, ball):
+		_room_lags = true
+		cam.global_position = ball + view * _room_eye.move_toward(goal, fastest)
 
 
 # Outside a room the lens goes to its new place at FOLLOW_PACE at most, so nothing the ground or a wall does

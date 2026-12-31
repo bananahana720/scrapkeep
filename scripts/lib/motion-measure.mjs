@@ -288,18 +288,20 @@ export function armOrder({ joints }, chains = []) {
   return out;
 }
 
-export function height(rig) {
+export function box(rig) {
   const { joint } = rig.surface;
-  if (!joint.length) return 1;
-  const world = rig.world(rig.local(null, 0));
-  const p = rig.skinned(world, [...joint.keys()]);
-  let [low, high] = [Infinity, -Infinity];
-  for (let i = 1; i < p.length; i += 3) {
-    low = Math.min(low, p[i]);
-    high = Math.max(high, p[i]);
+  if (!joint.length) return null;
+  const p = rig.skinned(rig.world(rig.local(null, 0)), [...joint.keys()]);
+  const low = [Infinity, Infinity, Infinity];
+  const high = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < p.length; i++) {
+    low[i % 3] = Math.min(low[i % 3], p[i]);
+    high[i % 3] = Math.max(high[i % 3], p[i]);
   }
-  return high - low;
+  return { size: high.map((v, i) => v - low[i]), lowest: low[1] };
 }
+
+export const height = (rig) => box(rig)?.size[1] ?? 1;
 
 const named = (rig, names) =>
   rig.nodes.map((n) => names.includes(n.name) || names.includes(bare(n.name)));

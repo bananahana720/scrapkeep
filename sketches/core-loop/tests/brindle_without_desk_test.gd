@@ -6,6 +6,7 @@ const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const Figure := preload("res://src/presentation/brindle_figure.gd")
 const Jobs := preload("res://src/core/brindle_jobs.gd")
 const T := preload("res://tests/support/t.gd")
+const PLAIN_NULL = null
 
 var _t := T.new("brindle_without_desk_test")
 var _failed_load
@@ -59,7 +60,7 @@ func _run() -> void:
 	Engine.print_error_messages = false
 	_failed_load = BackgroundLoads.take("res://tests/no_such_file.res")
 	Engine.print_error_messages = true
-	_t.check("a failed load is not what Array.has(null) looks for", _failed_load == null and not [_failed_load].has(null))
+	_t.check("Array.has passes over a failed load when it looks for null", _failed_load == null and not [_failed_load].has(PLAIN_NULL))
 	for map in Jobs.ROWS:
 		var whole := _files(map)
 		for path in whole:
