@@ -106,6 +106,10 @@ export const FIT_UNTIMED_MS = 20_000;
 export const COVER_PLANT_MS = 90_000;
 
 export const GITHUB_SLOWNESS = 1.68;
+
+// quirk: the recorded times are the PC's, so a pull request's budget in GitHub's seconds holds fewer of them.
+export const budgetMsOf = ({ budgetS, ciGodotOnly }) =>
+  (budgetS * 1000) / (ciGodotOnly ? GITHUB_SLOWNESS : 1);
 export const NEW_TEST_MAX_MS = 60_000;
 const HELP = `Usage: npm run sketch:fast [-- <flags>]
 
@@ -2623,7 +2627,7 @@ async function runMain(registerCleanup) {
     lanePlan = plan({
       picked: selection.picked,
       timings,
-      budgetMs: options.budgetS * 1000,
+      budgetMs: budgetMsOf(options),
       width,
       solo: (test) => isSolo(sourceOf(sketchDir, test)),
       bots: (test) => isBot(sourceOf(sketchDir, test)),
@@ -2660,7 +2664,7 @@ async function runMain(registerCleanup) {
     estimate_ms: lanePlan.estimateMs,
   };
   log(
-    `selected ${lanePlan.parallel.length + lanePlan.solo.length} tests (${lanePlan.solo.length} solo)${options.shard ? ` [shard ${options.shard.index}/${options.shard.total}]` : ""}, about ${Math.round(lanePlan.estimateMs / 1000)}s at width ${width}; ${lanePlan.deferred.length} past the budget go to the staging full gate; ${receipt.selection.bot_shards.length} for the bot shards`,
+    `selected ${lanePlan.parallel.length + lanePlan.solo.length} tests (${lanePlan.solo.length} solo)${options.shard ? ` [shard ${options.shard.index}/${options.shard.total}]` : ""}, about ${Math.round((lanePlan.estimateMs * options.budgetS) / budgetMsOf(options))}s at width ${width}; ${lanePlan.deferred.length} past the budget go to the staging full gate; ${receipt.selection.bot_shards.length} for the bot shards`,
   );
   if ((selection.contractPacks ?? []).length > 0)
     log(
