@@ -13,6 +13,8 @@ const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Counter := preload("res://src/combat/counter.gd")
+const PitJaw := preload("res://src/combat/pit_jaw.gd")
+const FloorRule := preload("res://src/combat/floor_rule.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _game
@@ -32,6 +34,7 @@ func _run() -> void:
 	for kind in ["anchor_crew", "deflector"]:
 		await _own_heading(kind)
 	await _keeps_to_mark()
+	await _forgets_old_mark()
 	await _walking()
 	EnemyMotion.headless_idle = false
 	quit(_t.verdict())
@@ -259,6 +262,58 @@ func _keeps_to_mark() -> void:
 	player.set_physics_process(true)
 	player.reset_to(before)
 	await _frames(2)
+
+
+# A pit jaw turns to the ball for its bite and to nothing for its spit. What the bite was aimed at is no mark for the spit.
+func _forgets_old_mark() -> void:
+	var player: PlayerBall = _game.player
+	var before := player.ball_position()
+	await _stand_ball(-20.0, -20.0)
+	var fight: Combat = _game.combat
+	var terrain: Terrain = _game.ctx.terrain
+	var ball := player.ball_position()
+	var jaw: PitJaw = fight.spawn_enemy("pit_jaw", terrain.drop_point(ball.x + 8.0, ball.z, 1.0))
+	jaw.next_attack = "bite"
+	await _until_phase(jaw, Counter.Phase.WARN)
+	var old := _yaw_to_ball(jaw)
+	await _until_phase(jaw, Counter.Phase.ROAM)
+	jaw.next_attack = "spring_spit"
+	# While it rests the ball goes a quarter of the way round it.
+	var side := Vector3(sin(old + PI * 0.5), 0.0, cos(old + PI * 0.5)) * 8.0
+	await _stand_ball(jaw.global_position.x + side.x, jaw.global_position.z + side.z)
+	await _until_phase(jaw, Counter.Phase.WARN)
+	var start := _drawn_yaw(jaw.reaction_pivot)
+	var turned := absf(angle_difference(old, start))
+	var _round := _t.check("a jaw begins its spit with its model far from where it bit", jaw.phase == Counter.Phase.WARN and jaw.clenched
+		and turned > deg_to_rad(45.0), "%.0f deg from it" % rad_to_deg(turned))
+	var strayed := 0.0
+	while jaw.phase == Counter.Phase.WARN:
+		strayed = maxf(strayed, absf(angle_difference(start, _drawn_yaw(jaw.reaction_pivot))))
+		await physics_frame
+	var _stays := _t.check("and does not turn back there during the warning", strayed < deg_to_rad(10.0), "%.1f deg at most" % rad_to_deg(strayed))
+	jaw.free()
+	player.set_physics_process(true)
+	player.reset_to(before)
+	await _frames(2)
+
+
+# Puts the ball there and keeps it where it touches the floor.
+func _stand_ball(x: float, z: float) -> void:
+	var player: PlayerBall = _game.player
+	var terrain: Terrain = _game.ctx.terrain
+	player.set_physics_process(true)
+	player.reset_to(terrain.drop_point(x, z, 1.0))
+	for i in 120:
+		await physics_frame
+		if FloorRule.on_floor(player.state):
+			break
+	player.set_physics_process(false)
+
+
+func _until_phase(enemy: Counter, phase: Counter.Phase) -> void:
+	var last := Engine.get_physics_frames() + 15 * Engine.physics_ticks_per_second
+	while enemy.phase != phase and Engine.get_physics_frames() < last:
+		await physics_frame
 
 
 func _yaw_to_ball(enemy: Node3D) -> float:
