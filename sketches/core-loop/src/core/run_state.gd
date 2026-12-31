@@ -293,8 +293,10 @@ func begin(chosen_class: Resource) -> void:
 		_tallies[key] = 0
 	stage_time = 0.0
 	since_damage = 99.0
-	_big_hit_wait = 0.0
+	_wound = 0.0
 	_wound_left = 0.0
+	_wound_by = 0
+	_big_hit_wait = 0.0
 	retries = 0
 	over = false
 	anomalies.clear()
@@ -1438,6 +1440,9 @@ func restore() -> void:
 	_parts_ref.bind_run(self)
 	stage_time = 0.0
 	since_damage = 99.0
+	_wound = 0.0
+	_wound_left = 0.0
+	_wound_by = 0
 	_big_hit_wait = 0.0
 	retries += 1
 	over = false
@@ -1917,6 +1922,9 @@ func from_entrance_doc(doc) -> bool:
 	over = false
 	stage_time = 0.0
 	since_damage = 99.0
+	_wound = 0.0
+	_wound_left = 0.0
+	_wound_by = 0
 	_big_hit_wait = 0.0
 	_stage_starts = {}
 	part_offers = doc.get("part_offers", {}).duplicate()
