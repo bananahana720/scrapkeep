@@ -1737,10 +1737,21 @@ func _place_rib_caches() -> void:
 		spots.append(at if ground == null else ground)
 	_caches_pending = false
 	var waiting: Variant = _caches_before()
-	for at in spots:
+	var on_field: ScrapField = scrap
+	var left: Array[Vector3] = []
+	if waiting is Array:
+		for foot: Variant in waiting:
+			left.append(ParkGiven.at_spot(foot, Vector3.INF))
+	for at: Vector3 in spots:
 		var panel := Panels.draw(rng, _class_id())
-		if not waiting is Array or waiting.any(func(foot): return ParkGiven.at_spot(foot, Vector3.INF).distance_to(at) < CACHE_SAME_M):
-			scrap.drop_panel(at, panel, false, true)
+		var same := func(foot: Vector3) -> bool: return foot.distance_to(at) < CACHE_SAME_M
+		if not waiting is Array or left.any(same):
+			on_field.drop_panel(at, panel, false, true)
+		left = left.filter(func(foot: Vector3) -> bool: return not same.call(foot))
+	# A run closed when the park drew other places keeps its caches where they lay.
+	for foot: Vector3 in left:
+		if foot.is_finite():
+			on_field.drop_panel(foot, Panels.draw(rng, _class_id()), false, true)
 
 
 const CACHE_SAME_M := 1.0

@@ -16,11 +16,11 @@ const Dress := preload("res://src/world/stocktake_dress.gd")
 # (d) a cleared floor opens the gate and the ring turns the live colour; staying through it brings count 2's
 #     machines and the ring turns back; a floor cleared with the ball outside the ring banks nothing;
 # (e) rolling in and out through the open gate after count 2 ends the yard won and pays exactly pay(2): its
-#     scrap, and one part of the listed grade on a pickup in the ball's path;
+#     amount in cogs (no loose scrap beside a part), and one part of the listed grade on a pickup in the ball's path;
 # (f) a fresh yard left with the gate shut forfeits after out_s and pays nothing;
 # (g) a ball destroyed inside forfeits a fresh yard;
 # (h) on a short rule whose count 2 is twice as strong, the yard's own count 2 machine has twice a plain machine's
-#     health, and leaving after it banks the core and scrap at the gate and three parts, each its own, on the pickup;
+#     health, and leaving after it banks the core and cogs at the gate and three parts, each its own, on the pickup;
 # (i) across run seeds both rows are drawn, and one seed always draws the same row.
 
 const SEED := 23
@@ -198,6 +198,7 @@ func _counts(spec: Dictionary) -> void:
 	_t.check("a floor cleared from outside opens the gate and banks nothing", rule.gate_open and not s.done and _ended.is_empty(), "gate %s done %s" % [rule.gate_open, s.done])
 	await _hold(_centre(s))
 	var scrap_before: int = _game.run.scrap
+	var cogs_before: int = _game.run.cogs
 	var parts_before: Array = _game.run.parts.duplicate()
 	await _hold(_outside(s))
 	var pay: Dictionary = SurvivalCount.new().pay(2)
@@ -210,8 +211,8 @@ func _counts(spec: Dictionary) -> void:
 	var grades: Array = gained.map(func(part): return Parts.rarity_of(part))
 	await _frames(Engine.physics_ticks_per_second)
 	_t.check("leaving through the open gate ends the yard won, its gate sunk", _ended == ["won"] and s.done and s.yard_dress.gate_sunk(), str(_ended))
-	_t.check("it pays exactly pay(2): the scrap and each listed part grade", _game.run.scrap - scrap_before == int(pay["scrap"]) and grades == pay["rarities"],
-		"scrap %d of %d, grades %s of %s" % [_game.run.scrap - scrap_before, pay["scrap"], grades, pay["rarities"]])
+	_t.check("it pays exactly pay(2): its amount in cogs, no loose scrap, and each listed part grade", _game.run.cogs - cogs_before == int(pay["scrap"]) and _game.run.scrap == scrap_before and grades == pay["rarities"],
+		"cogs %d of %d, scrap %d, grades %s of %s" % [_game.run.cogs - cogs_before, pay["scrap"], _game.run.scrap - scrap_before, grades, pay["rarities"]])
 
 
 func _walks_out() -> void:
@@ -284,12 +285,14 @@ func _later_count() -> void:
 	await _hold(_centre(s))
 	await _hold(_centre(s))
 	var scrap_before: int = _game.run.scrap
+	var cogs_before: int = _game.run.cogs
 	var cores_before: int = _game.run.bonus_cores
 	var parts_before: int = _game.run.parts.size()
 	await _hold(_outside(s))
 	var cores_at_gate: int = _game.run.bonus_cores - cores_before
 	# Read where each lands: a killed machine's own drop, picked up on the way, is not the yard's pay.
 	var scrap_at_gate: int = _game.run.scrap - scrap_before
+	var cogs_at_gate: int = _game.run.cogs - cogs_before
 	var gained: Array = s.pickup_parts.duplicate()
 	var pickup_at: Vector3 = s.pickup.global_position if s.pickup != null else Vector3.INF
 	for frame in 40:
@@ -302,9 +305,9 @@ func _later_count() -> void:
 	for part in gained:
 		distinct[part] = true
 		held = held and gained.count(part) == 1 and _game.run.parts.slice(parts_before).has(part)
-	_t.check("a later count banks its core, its scrap and every part, each its own", _ended == ["won"] and cores_at_gate == 1
-		and scrap_at_gate == 50 and grades == ["common", "rare", "rare"] and distinct.size() == 3 and held,
-		"ended %s cores %d scrap %d grades %s parts %s" % [_ended, cores_at_gate, scrap_at_gate, grades, gained])
+	_t.check("a later count banks its core, its cogs and every part, each its own", _ended == ["won"] and cores_at_gate == 1
+		and cogs_at_gate == 50 and scrap_at_gate == 0 and grades == ["common", "rare", "rare"] and distinct.size() == 3 and held,
+		"ended %s cores %d cogs %d scrap %d grades %s parts %s" % [_ended, cores_at_gate, cogs_at_gate, scrap_at_gate, grades, gained])
 
 
 # Across run seeds both of the dam's rows are drawn, and one seed always draws the same row.

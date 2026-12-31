@@ -1,5 +1,7 @@
 extends SceneTree
 
+# guards: src/ui/hud.gd _name_blind_buy
+# slow: the real auction, then two ways to buy, each once under a card and once in a fight, and every name stands its whole time
 # Whoever pays for a part unseen is told at the ball which one it was: at once, or as soon as the fight is quiet.
 # A card on the screen does not hold the name back, and finds that come after it do not push it out of the row.
 # A part never seen before has a card of its own, which names it, and an ordinary find still waits for the card that is up.
@@ -32,6 +34,9 @@ const LATER_FINDS: Array[String] = ["loose_trigger", "magnet_spool", "loose_trig
 const NEW := "patch_tether"
 const A_CARD := "a card"
 const PLANT := "--plant-just-a-find"
+
+# The name and the line under it, read at a glance: two seconds at full strength, not counting the fade.
+const READ_S := 2.5
 
 var _t := T.new("blind_buy_name_test")
 var _game: Game
@@ -180,6 +185,8 @@ func _the_auction() -> void:
 	_expect("the auction: the part has had its card before", not _presentation.has_find_card(part), part)
 	var took: float = await _until_named(part, SOON_S)
 	_expect("the auction: a known part is named at once", took <= SOON_S, "%.2f s" % took)
+	await _sim(READ_S)
+	_expect("the auction: and its words stand long enough to read", _named(part), "after %.1f s" % READ_S)
 
 
 func _under_a_card(source: String) -> void:
@@ -190,7 +197,7 @@ func _under_a_card(source: String) -> void:
 	_expect("%s: a card does not hold the name back" % source, took <= SOON_S, "%.2f s" % took)
 	_expect("%s: and the name takes no card's place" % source, _busy.showing() != Hud.PART_KEY, _busy.showing())
 	_busy.done(A_CARD)
-	await _sim(PartName.SHOW_SECONDS + 0.2)
+	await _sim(PartName.UNREAD_SECONDS + 0.2)
 	_expect("%s: the ball is clear again" % source, not _name.visible)
 
 

@@ -13,8 +13,8 @@ extends SceneTree
 # The picture is one 1600x900 canvas that is scaled to the window, so 1280x720 and 1920x1080 show these same boxes.
 # PLANT --plant-no-wait -> [no words lie on others]
 # PLANT --plant-unknown -> [every box with words is known]
-# PLANT --plant-never-back -> [what waited comes once the gates are gone]
-# PLANT --plant-old-news -> [the message that waited is read once the gates are gone]
+# PLANT --plant-never-back -> [park 1: what waited comes once the gates are gone]
+# PLANT --plant-old-news -> [park 1: the message that waited is read once the gates are gone]
 # PLANT --plant-on-gauges -> [a gate's name stands above the gauges]
 
 const Game := preload("res://src/game.gd")
@@ -119,8 +119,11 @@ func _run() -> void:
 		_t.check("the %s was on the screen" % name, _seen.has(name), str(_seen))
 	var hud = _game.hud
 	var under: bool = hud.find_children("*", "CanvasItem", true, false).all(func(item: CanvasItem) -> bool:
-		return item == hud.danger_mark or item == hud.hurt_mark or item.z_index < hud.danger_mark.z_index)
-	_t.check("the red marks are drawn over every sign of the HUD", under and hud.hurt_mark.z_index == hud.danger_mark.z_index)
+		return item == hud.danger_mark or item == hud.hurt_mark or item == hud.stop_ring.spikes or item.z_index < hud.danger_mark.z_index)
+	@warning_ignore("return_value_discarded")
+	_t.check("the red marks are drawn over every sign of the HUD", under and hud.hurt_mark.z_index == hud.danger_mark.z_index and hud.stop_ring.spikes.z_index == hud.danger_mark.z_index)
+	@warning_ignore("return_value_discarded")
+	_t.check("the marks at the edge know where the red spikes stand", hud.edge_markers.danger_rooms == hud.stop_ring.rooms)
 	quit(_t.verdict())
 
 

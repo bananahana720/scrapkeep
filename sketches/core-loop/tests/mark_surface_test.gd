@@ -3,15 +3,15 @@ extends SceneTree
 
 # Every ground warning, on flat ground, on a 30 degree slope and inside a pipe: the lit floor and
 # the floor that really hits are the same floor, and no flat part of it floats or is buried.
-# PLANT --plant-wider-hit -> [the hit reaches further than the mark]
-# PLANT --plant-light-thin -> [the light keeps to a thin level band]
-# PLANT --plant-sunk-part -> [a flat part of a mark lies under the ground]
+# PLANT --plant-wider-hit -> [every spot that hits is lit]
+# PLANT --plant-light-thin -> [every spot that hits is lit]
+# PLANT --plant-sunk-part -> [no flat part floats or is buried]
 # Then two places of the Flume, its Warden's pit and a cliff's foot, where marks once stood up
 # the walls: light and paint stop where the blow stops, and nothing stands up from the floor. The
 # way out's arrows lie on the floor there too.
-# PLANT --plant-uncapped -> [paint laid on the bare ground height]
-# PLANT --plant-rails -> [a look that stands posts and rails on the outline]
-# PLANT --plant-uncut-arrows -> [arrows that run on up the wall, turned to the camera]
+# PLANT --plant-uncapped -> [it stops where the blow stops]
+# PLANT --plant-rails -> [nothing stands up from the floor]
+# PLANT --plant-uncut-arrows -> [no arrow stands up]
 
 const T := preload("res://tests/support/t.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
