@@ -457,6 +457,14 @@ export function feetFaults(found, tall, most = SLIP * tall) {
     }));
 }
 
+export function holdsOf(holds = {}, clip) {
+  const slack = clip.step / 2;
+  return Object.entries(holds).flatMap(([joint, { at, most_m, clips }]) => {
+    const spans = clips[clip.name] === "all" ? [[0, clip.length]] : (clips[clip.name] ?? []);
+    return spans.map(([from, to]) => ({ joint, at, most_m, from: from - slack, to: to + slack }));
+  });
+}
+
 export function gripFaults(rig, clip, grips = []) {
   const faults = [];
   for (const grip of grips) {
@@ -464,7 +472,7 @@ export function gripFaults(rig, clip, grips = []) {
     const on = grip.on ? rig.node(grip.on) : -1;
     if (hand < 0 || (grip.on && on < 0))
       throw new Error(`no joint ${grip.joint} or ${grip.on} for a grip`);
-    let first;
+    let first = grip.at;
     let worst = { far: 0, at: 0 };
     for (const time of moments(clip)) {
       if (time < grip.from - 1e-4 || time > (grip.to ?? clip.length) + 1e-4) continue;

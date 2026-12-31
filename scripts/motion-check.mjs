@@ -24,7 +24,7 @@ What it finds, each with clip, moment and joint:
   loop      where a loop starts again: a pose stands, the pose jumps, or the speed of a joint breaks.
             A last key equal to the first is right when it lies at the clip's end: the engine shows that moment once
   slip      a foot moves over the ground while it stands on it. Prints how fast the game must move a walk on the spot
-  grip      a hand leaves what it holds (grips are written down per clip in the limits file)
+  grip      a hand leaves what it holds (grips are written down per clip in the limits file, holds per model: where and when)
   through   a hand or forearm sinks into the body. What is built that way in the rest pose does not count
 It only tells, and does not judge: how big the model is and where its lowest point lies, clips or not; the order in which shoulder, elbow and wrist are fastest (loose parts follow).
 
@@ -78,7 +78,10 @@ export function check(rig, { model = "", clips = [], loop = false, table = TABLE
         ...measure.snapFaults(found, tall),
         ...(seam ? measure.seamFaults(seam, clip) : []),
         ...measure.feetFaults(walk, tall, own.slip_m),
-        ...measure.gripFaults(rig, clip, own.grips),
+        ...measure.gripFaults(rig, clip, [
+          ...(own.grips ?? []),
+          ...measure.holdsOf(rows.holds, clip),
+        ]),
         ...measure.throughFaults(rig, clip, rows.through, tall),
       ],
     });

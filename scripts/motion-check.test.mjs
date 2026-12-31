@@ -246,6 +246,23 @@ test("a hand that leaves its grip", () => {
   assert.deepEqual(grip(0, 0.05), []);
 });
 
+test("a hand has to be at its lever at the times that are written down", () => {
+  const table = structuredClone(TABLE);
+  const clips = { ride: { seconds: 1, moves: { "lower_arm.L": (s) => -20 * smooth(s) } } };
+  const rig = glb(clips);
+  const m = rig.world(rig.local(rig.clips.get("ride"), 0))[rig.node("hand.L")];
+  const hold = (times, off = 0) => {
+    const at = [m[12] + off, m[13], m[14]];
+    table.models.boxes = { holds: { "hand.L": { at, most_m: 0.012, clips: { ride: times } } } };
+    return found(clips, table, { model: "boxes" });
+  };
+  assert.deepEqual(hold("all"), ["ride grip hand.L"]);
+  assert.deepEqual(hold([[0, 0.05]]), []);
+  assert.deepEqual(hold([[1, 1]]), ["ride grip hand.L"]);
+  assert.deepEqual(hold([[0, 0.05]], 0.02), ["ride grip hand.L"]);
+  assert.deepEqual(hold(undefined, 0.02), []);
+});
+
 test("an arm that goes through the chest, but not one that rests on it", () => {
   const at = (x, z) => ({
     hug: { seconds: 1, moves: { "hand.L": (s) => [x * smooth(s), -0.2, 0.16 + z * smooth(s)] } },
