@@ -2671,6 +2671,11 @@ func _step_danger(playing: bool) -> void:
 	danger_mark.visible = danger_mark.shown() and not stop_ring.shown()
 
 
+# Whether it let the last picture pass without bringing its instruments up to date.
+func let_one_pass() -> bool:
+	return _hud_fast_accum > 0.0
+
+
 func _process(delta: float) -> void:
 	if game == null:
 		return

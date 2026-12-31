@@ -68,6 +68,5 @@ func _refreshes(most: int) -> int:
 			enemy.queue_free()
 		if i < 10:
 			continue
-		# It gathers time only while it lets a picture pass.
-		n += int(_game.hud._hud_fast_accum == 0.0)
+		n += int(not _game.hud.let_one_pass())
 	return n
