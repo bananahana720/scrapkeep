@@ -10,6 +10,7 @@ const T := preload("res://tests/support/t.gd")
 const ROWS := [
 	{"id": "way", "kind": "track", "points": [[0, 100], [0, 180]]},
 	{"id": "wait", "kind": "stop", "at": [60, 0], "yaw_deg": 0, "beside": "glove", "beside_at": [61, 0]},
+	{"id": "way_in", "kind": "chalk", "points": [[-90, 100], [-90, 180]]},
 ]
 
 var _t := T.new("trace_sight_test")
@@ -64,7 +65,7 @@ func _initialize() -> void:
 	_roll(sight, Vector2(60, -60), Vector2(60, 20), 24.0)
 	_t.eq("with what lies beside it", _told, [["trace_seen", {"by": "stop", "beside": "glove", "id": "wait"}]])
 
-	for miss in [["too far beside the way", Vector2(75, -60), Vector2(75, 60)], ["only ever behind the ball", Vector2(62, 1), Vector2(62, 60)]]:
+	for miss in [["a chalk line tells of nobody", Vector2(-90, 0), Vector2(-90, 200)], ["too far beside the way", Vector2(75, -60), Vector2(75, 60)], ["only ever behind the ball", Vector2(62, 1), Vector2(62, 60)]]:
 		ctx.events.run_started.emit("")
 		ctx.events.stage_entered.emit(1, false)
 		_told.clear()
