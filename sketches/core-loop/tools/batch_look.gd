@@ -22,6 +22,7 @@ const RUN_MPS := 38.0
 const RAM_MPS := 30.0
 const HIGH_M := 55.0
 const DROP_M := 25.0
+const FADE := 360
 const POST_M := 2.5
 const HEADINGS := 12
 const MOST_BREAKS := 4
@@ -601,8 +602,9 @@ func _film_lap(name: String) -> void:
 		_fail("the place did not stand")
 		return
 	lap.begin(Vector3.ZERO)
-	await _play(10)
 	lap.set_process(false)
+	# The arena's air and its name card fade first.
+	await _play(FADE)
 	var home: Vector3 = lap.home_point()
 	for row: Array in [["lap", "the last place of a won run", 0.0, -0.1], ["lap-high", "the same place from high above", HIGH_M, -0.25]]:
 		_begin(row[0], row[1])
