@@ -33,6 +33,8 @@ const SHAPE_NODE := "Shape"
 const SHAPE_SIZE := 0.14
 # Its foot goes into the shell, so that a round or thin one does not float.
 const SHAPE_SUNK := 0.1
+# A tall one is made smaller, or it reaches into the room of the weapon ring and its arch.
+const SHAPE_TALLEST := 0.54
 const SHAPE_ON_FOOT := 0.13
 const FOOT_UNDER_SHAPE := 0.7
 # The first parts on a level ring are the ones a player reads a build by: larger, so that they break the ball's outline.
@@ -666,7 +668,9 @@ static func _worn_shape(mesh: Mesh) -> MeshInstance3D:
 	view.set_surface_override_material(0, WornPaint.on_ball())
 	view.set_meta("no_ink", true)
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	view.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * SHAPE_SIZE), Vector3.UP * (-mesh.get_aabb().position.y * SHAPE_SIZE - SHAPE_SUNK))
+	var box := mesh.get_aabb()
+	var size := minf(SHAPE_SIZE, SHAPE_TALLEST / maxf(box.size.y, 0.001))
+	view.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * size), Vector3.UP * (-box.position.y * size - SHAPE_SUNK))
 	return view
 
 
