@@ -5,6 +5,8 @@ extends Control
 # on it, the name goes. Beside a gate's name it moves along the beam until the two are apart.
 
 const Palette := preload("res://src/core/palette.gd")
+const Makers := preload("res://src/ui/makers.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const RackWords := preload("res://src/ui/rack_words.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
@@ -21,8 +23,17 @@ const BACK_BALL_PX := 30.0
 # so it goes, and comes back once it needs to move no farther than ASIDE_BACK.
 const ASIDE := 0.6
 const ASIDE_BACK := 0.45
+# The receipt stays this long after a buy, and the stamp is down after the first part of it.
+const PAID := "PAID"
+const PAID_S := 0.85
+const STAMP_S := 0.09
+const STAMP_PX := 30
 
-var racks: Node3D
+var racks: Node3D:
+	set(value):
+		racks = value
+		if racks != null and racks.has_signal("bought") and not racks.bought.is_connected(_on_bought):
+			racks.bought.connect(_on_bought)
 var playing := Callable()
 var ball_box := Callable()
 var plate: WorldPrompt
@@ -32,6 +43,8 @@ var _under := false
 var _off := false
 # How far the name has moved along the beam; INF while no place there is free.
 var _aside := 0.0
+var _paid := INF
+var _hung: Control
 
 
 func _init() -> void:
@@ -43,9 +56,47 @@ func _init() -> void:
 	plate.visible = false
 	plate.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	add_child(plate)
+	plate.ledger = Makers.cards != ""
+	if plate.ledger:
+		_hung = Control.new()
+		_hung.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hung.draw.connect(_draw_hung)
+		plate.add_child(_hung)
 
 
-func _process(_delta: float) -> void:
+func _on_bought(row: Dictionary) -> void:
+	if _hung != null and plate.visible and _named == [row["kind"], row["id"]]:
+		# The ball itself says what it got; only the stamped tag stays.
+		_paid = 0.0
+		plate.self_modulate.a = 0.0
+		_hung.queue_redraw()
+
+
+# The stamp comes down on the plate's end once the piece is paid.
+func _draw_hung() -> void:
+	if _paid >= PAID_S:
+		return
+	var down := 1.0 if UiTokens.reduced_motion else clampf(_paid / STAMP_S, 0.0, 1.0)
+	var press := lerpf(1.8, 1.0, down * down)
+	var font := Makers.poster_face()
+	var ink := Color(Makers.STAMP_PAINT, 0.96 * down)
+	var wide := font.get_string_size(PAID, HORIZONTAL_ALIGNMENT_LEFT, -1, STAMP_PX).x
+	_hung.draw_set_transform(plate.size * 0.5, -0.12, Vector2.ONE * press)
+	var frame := Rect2(-wide * 0.5 - 13.0, -23.0, wide + 26.0, 46.0)
+	_hung.draw_rect(frame, Color(Makers.PRINT, 0.82 * down))
+	_hung.draw_rect(frame.grow(-4.0), ink, false, 3.0)
+	_hung.draw_string(font, Vector2(-wide * 0.5, Makers.baseline(font, STAMP_PX, 0.0)), PAID, HORIZONTAL_ALIGNMENT_LEFT, -1, STAMP_PX, ink)
+	_hung.draw_set_transform(Vector2.ZERO)
+
+
+func _process(delta: float) -> void:
+	if _paid < PAID_S:
+		_paid += delta
+		_hung.queue_redraw()
+		if _paid < PAID_S:
+			plate.visible = (not playing.is_valid() or playing.call()) and not (ball_box.is_valid() and on_ball(rect_kept(), ball_box.call(), _off))
+			return
+		plate.self_modulate.a = 1.0
 	var what: Dictionary = racks.ahead() if racks != null and (not playing.is_valid() or playing.call()) else {}
 	var cam := get_viewport().get_camera_3d()
 	if what.is_empty() or cam == null or cam.is_position_behind(what["top"]):
@@ -127,8 +178,14 @@ static func on_ball(name_rect: Rect2, ball: Rect2, was: bool) -> bool:
 	return ball.has_area() and name_rect.intersects(ball.grow(BACK_BALL_PX if was else OFF_BALL_PX))
 
 
+func rect_kept() -> Rect2:
+	return Rect2(plate.position, plate.size)
+
+
 func rect() -> Rect2:
-	return Rect2(plate.position, plate.size) if plate.visible else Rect2()
+	if not plate.visible:
+		return Rect2()
+	return rect_kept()
 
 
 func keep_clear_rects() -> Array[Rect2]:

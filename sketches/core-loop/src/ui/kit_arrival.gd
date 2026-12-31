@@ -3,6 +3,7 @@ extends Control
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
+const Makers := preload("res://src/ui/makers.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 
@@ -60,6 +61,8 @@ func spread() -> float:
 
 
 func _draw() -> void:
+	if Makers.cards != "":
+		return
 	var seat := size * 0.5
 	var at := seat
 	var side := SEAL
