@@ -51,7 +51,8 @@ func _all() -> void:
 			_t.check(label + "off the beat it is thrown too", off.threw == [false], str(off.threw))
 			_t.check(label + "and stops in the first machine", off.row >= 1 and off.first and off.row < beat.row and off.wrecked < beat.wrecked, "%d met, %d wrecked" % [off.row, off.wrecked])
 		await _thrown_back(hz)
-		await _turned_away(hz)
+		for launch: float in [RAM_MPS, 13.0]:
+			await _turned_away(hz, launch)
 	_window()
 
 
@@ -112,7 +113,7 @@ func _play(hz: int, side: float, since: float, does: String) -> Dictionary:
 
 
 # The ball turns round right after the ram. The wreck flies out and is gone, and a press after that throws nothing.
-func _turned_away(hz: int) -> void:
+func _turned_away(hz: int, launch: float) -> void:
 	_source.hold = {}
 	_game.player.reset_to(_spot("open"))
 	_clear_away()
@@ -124,16 +125,20 @@ func _turned_away(hz: int) -> void:
 	_game.player.reset_to(spot, Vector3(0.0, 0.0, RAM_MPS))
 	var rang := false
 	var gone := false
+	var was := Vector3.INF
 	for i in 2 * hz:
 		await physics_frame
 		var ring: RefCounted = _game.combat.machine_throw.ringing
 		if ring != null and not rang:
 			rang = true
-			_threw.clear()
+			ring.wreck["vel"] = Vector3(0.0, 0.0, launch)
 			_game.player.reset_to(_game.player.ball_position(), Vector3(0.0, 0.0, -RAM_MPS))
-		elif ring != null and ring.wreck.get("left", 1.0) <= 0.0:
-			gone = true
-	_t.check("%d Hz, no ring is left round a wreck that is gone" % hz, rang and not gone, "rang %s, left behind %s" % [rang, gone])
+		elif ring != null:
+			var at: Vector3 = ring.wreck["at"]
+			# Combat moves every wreck it still has.
+			gone = gone or at == was
+			was = at
+	_t.check("%d Hz, no ring is left round a wreck that left at %.0f m/s and is gone" % [hz, launch], rang and not gone, "rang %s, left behind %s" % [rang, gone])
 
 
 # A heavy machine that lives throws the ball back. It is not pulled after the ball, and the ball meets it once.

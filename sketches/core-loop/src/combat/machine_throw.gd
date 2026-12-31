@@ -213,10 +213,11 @@ func _ride(delta: float, sight: Vector3) -> void:
 	var hulk := ringing.wreck
 	var speed: Vector3 = hulk["vel"]
 	var left: float = hulk["left"]
+	if not hulk.has("rides") and left > delta * 2.0 and speed.length() > Weapons.PIN_MIN_SPEED + 1.0:
+		return
 	if not _ahead():
-		if hulk.has("rides") or left <= delta * 2.0:
-			_let_go()
-	elif hulk.has("rides") or left <= delta * 2.0 or speed.length() <= Weapons.PIN_MIN_SPEED + 1.0:
+		_let_go()
+	else:
 		hulk["rides"] = true
 		hulk["left"] = 1.0
 		hulk["vel"] = _along(delta, sight)

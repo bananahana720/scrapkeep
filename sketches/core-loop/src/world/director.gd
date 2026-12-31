@@ -586,7 +586,7 @@ func _clear_of_crews(spot: Vector2) -> bool:
 		# In a horde's three seconds a great ball rolls round a bend and a cart can turn back.
 		var goes: Vector2 = crew.goes
 		room += goes.length() * (_arrival_s - ARRIVAL) * BEND_SHARE
-		if _off_way(spot, crew.at, crew.at + crew.goes * _arrival_s) < room or (beside and _among(spot, crew)):
+		if _off_way(spot, crew.at, crew.at + goes * _arrival_s) < room or (beside and _among(spot, crew)):
 			return false
 		if _arrival_s > ARRIVAL and crew.line.size() == 2 and _off_way(spot, crew.line[0], crew.line[1]) < room:
 			return false
@@ -907,8 +907,8 @@ func _credit_advance(delta: float, alive_count: int, ball: Vector2, velocity: Ve
 		release_banked_credits("elite")
 	if float(credit_bank.get("surge", 0.0)) >= Cards.SURGE_MIN_BANK:
 		release_banked_credits("surge")
-	var next_kinds: Array = _next_pack.get("kinds", [])
-	if _next_pack.is_empty() or next_kinds.size() > room:
+	var waiting: Array = _next_pack.get("kinds", [])
+	if _next_pack.is_empty() or waiting.size() > room:
 		return
 	while room > 0:
 		if _next_pack.is_empty():

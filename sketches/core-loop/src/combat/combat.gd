@@ -6814,7 +6814,7 @@ func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> Dictionary:
 		if "of" in held and held["of"] == enemy.get_instance_id():
 			if "thrown" in held:
 				return {}
-			held["vel"] = Vector3(direction.x, 0.0, direction.z).normalized() * speed
+			held["vel"] = Vector3(direction.x, 0.0, direction.z).normalized() * maxf(speed, Weapons.PIN_MIN_SPEED + 1.0)
 			return held
 	if _hulks_full():
 		return {}
