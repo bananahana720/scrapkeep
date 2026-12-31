@@ -326,7 +326,7 @@ func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> vo
 	_t.check("%s: up on every sampled tick short of the reach (%d sampled)" % [kind, up_samples], up_samples >= 1 and up_ok)
 	# A lunge at a stopped ball is over the moment it lands, so no tick is left to sample; `_arrival` holds
 	# the mark down there. The charge runs on past the ball.
-	var over_at_hit: bool = kind == "chaser" and enemy.state != in_run and enemy._landed
+	var over_at_hit: bool = kind == "chaser" and enemy.state != in_run and enemy.landed_attack == "lunge"
 	_t.check("%s: down on every sampled tick the reach covers the ball, the lane still there (%d sampled)" % [kind, down_samples],
 		down_ok and (down_samples >= 1 or over_at_hit), "over at the hit %s" % over_at_hit)
 	_t.check("%s: on every run tick the descriptor's body_reach is the owner's hit reach %.2f (%d sampled)" % [kind, want_reach, reach_samples], reach_samples >= 1 and reach_ok)
