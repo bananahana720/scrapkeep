@@ -1658,14 +1658,14 @@ func _kick(delta: float) -> void:
 		_ground = ctx.terrain.ground_callable(ctx.terrain.stage)
 		kicks.index(instances, kickable, views.filter(func(v): return v is MultiMeshInstance3D))
 	var height := func(x: float, z: float) -> float: return (_ground.call(x, z, 0.0) as Vector3).y
-	for kick: Dictionary in kicks.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS, height):
+	var ball: Vector3 = ctx.player.shown_position()
+	for kick: Dictionary in kicks.step(delta, ball, ctx.player.state.velocity, Tuning.RADIUS, height):
 		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["stuff"])
 	if not heaves.indexed:
 		heaves.index(instances, heavable, views)
-	for heave: Dictionary in heaves.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS):
+	for heave: Dictionary in heaves.step(delta, ball, ctx.player.state.velocity, Tuning.RADIUS):
 		prop_heaved.emit(heave["at"], heave["what"], heave["speed"], heave["stuff"])
-	touch.reduced_motion = kicks.reduced_motion
-	_say_struck(touch.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS))
+	_say_struck(touch.step(delta, ball, ctx.player.state.velocity, Tuning.RADIUS))
 
 
 func _say_struck(struck: Array[Dictionary]) -> void:
@@ -1868,10 +1868,8 @@ func _take() -> void:
 				"hit_kind": String(srow.get("hit_kind", "")),
 				"hit_axis": String(srow.get("hit_axis", "x")),
 			}
-			if srow.has("y"):
-				clean["y"] = float(srow["y"])
-			if srow.has("hit_pitch"):
-				clean["hit_pitch"] = float(srow["hit_pitch"])
+			var given: Dictionary = srow
+			clean.merge({"y": given.get("y"), "hit_pitch": given.get("hit_pitch", 1.0)})
 			if srow.has("needle_full_deg"):
 				clean["needle_full_deg"] = float(srow.get("needle_full_deg", 0.0))
 			if srow.has("needle_empty_deg"):

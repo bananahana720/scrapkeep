@@ -1,7 +1,9 @@
 extends RefCounted
 
 # The part of a story scene that moves answers the ball and the player's shots: a bell swings, a log rolls, a needle
-# whirls, washing flaps. It has no body, so the ball keeps its speed.
+# whirls, washing flaps. It has no body, so the ball keeps its speed. A blow on a part that still moves adds to its swing.
+
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const MIN_SPEED := 4.0
 const FULL_SPEED := 30.0
@@ -20,7 +22,6 @@ const ROLL_FADE := 1.1
 const STILL := 0.004
 const REDUCED := 0.35
 
-var reduced_motion := false
 var _parts: Array[Part] = []
 
 
@@ -33,9 +34,10 @@ class Part extends RefCounted:
 	var box := AABB()
 	var middle := Vector3.ZERO
 	var reach := 0.0
-	var far := 0.0
-	var way := 1.0
-	var turned := 0.0
+	# How far it is turned and how fast it turns, in radians.
+	var angle := 0.0
+	var speed := 0.0
+	var moves := false
 	var since := INF
 
 
@@ -44,7 +46,7 @@ func clear() -> void:
 
 
 func moving() -> int:
-	return _parts.filter(func(p: Part) -> bool: return p.far > 0.0).size()
+	return _parts.filter(func(p: Part) -> bool: return p.moves).size()
 
 
 func index(holders: Array[Node3D]) -> void:
@@ -79,8 +81,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, radius: float) -> Arra
 	var struck: Array[Dictionary] = []
 	for part in _parts:
 		part.since += delta
-		if part.far > 0.0:
-			_turn(part)
+		if part.moves:
+			_turn(part, delta)
 		var speed := velocity.length()
 		if speed >= MIN_SPEED and part.since >= AGAIN_S and ball.distance_to(part.middle) <= part.reach + radius:
 			var at := part.holder.to_local(ball)
@@ -108,27 +110,26 @@ func _strike(part: Part, push: Vector3, speed: float) -> Dictionary:
 	# What hangs is pushed at its foot, what lies is pushed over its top.
 	var arm := Vector3.UP if part.kind == "roll" else Vector3.DOWN
 	var way := arm.cross(local).dot(part.axis)
-	part.way = -1.0 if way < 0.0 else 1.0
-	part.far = share * (REDUCED if reduced_motion else 1.0)
+	var most := TAU * ROLL_TURNS_S
+	if part.kind != "roll":
+		most = float(SWINGS[part.kind]["far"]) * TAU * float(SWINGS[part.kind]["hz"])
+	most *= REDUCED if MotionPrefs.reduced_motion else 1.0
+	part.speed = clampf(part.speed + (-most if way < 0.0 else most) * share, -most, most)
+	part.moves = true
 	part.since = 0.0
 	return {"at": part.middle, "kind": part.kind, "speed": speed, "pitch": float(part.holder.get_meta("hit_pitch", 1.0))}
 
 
-func _turn(part: Part) -> void:
-	var t := part.since
-	var angle := 0.0
-	var left := 0.0
+func _turn(part: Part, delta: float) -> void:
 	if part.kind == "roll":
-		left = part.far * exp(-t * ROLL_FADE)
-		angle = part.turned + part.way * part.far * TAU * ROLL_TURNS_S * (1.0 - exp(-t * ROLL_FADE)) / ROLL_FADE
+		part.speed *= exp(-ROLL_FADE * delta)
+		part.moves = absf(part.speed) > STILL
 	else:
 		var swing: Dictionary = SWINGS[part.kind]
-		left = part.far * exp(-t * float(swing["fade"]))
-		angle = part.way * left * float(swing["far"]) * sin(t * TAU * float(swing["hz"]))
-	if left < STILL:
-		part.far = 0.0
-		part.turned = angle if part.kind == "roll" else 0.0
-		angle = part.turned
+		var pace := TAU * float(swing["hz"])
+		part.speed = (part.speed - pace * pace * part.angle * delta) * exp(-2.0 * float(swing["fade"]) * delta)
+		part.moves = absf(part.speed) > STILL * pace or absf(part.angle) > STILL
+	part.angle = part.angle + part.speed * delta if part.moves or part.kind == "roll" else 0.0
 	for i in part.nodes.size():
 		if is_instance_valid(part.nodes[i]):
-			part.nodes[i].basis = part.rests[i] * Basis(part.axis, angle)
+			part.nodes[i].basis = part.rests[i] * Basis(part.axis, part.angle)

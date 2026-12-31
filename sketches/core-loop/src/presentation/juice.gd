@@ -339,7 +339,8 @@ func on_prop_kicked(at: Vector3, mode: String, speed: float, stuff: String) -> v
 func on_scene_struck(at: Vector3, kind: String, speed: float, pitch: float) -> void:
 	var row: Dictionary = EventKinds.juice("scene_struck")[kind]
 	if audio != null:
-		audio.play_at("scene_struck", at, _span(row["db"], collision_share(EventKinds.juice("scene_struck"), speed)), pitch * float(row["pitch"]), "SFX", String(row["sound"]))
+		var voice: Node = audio
+		voice.call(&"play_at", "scene_struck", at, _span(row["db"], collision_share(EventKinds.juice("scene_struck"), speed)), pitch * float(row["pitch"]), "SFX", String(row["sound"]))
 
 
 # A truck, a hut or an engine goes up under the ball, and comes down behind it.

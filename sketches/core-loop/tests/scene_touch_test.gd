@@ -3,6 +3,7 @@ extends SceneTree
 # The part of a story scene that moves answers the ball and a shot, comes to rest again, and is within a rider's reach.
 # guards: src/presentation/scene_touch.gd step, src/presentation/scene_touch.gd shot, src/presentation/park_scenes.gd attach_for_map
 
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ParkScenes := preload("res://src/presentation/park_scenes.gd")
 const SceneTouch := preload("res://src/presentation/scene_touch.gd")
@@ -60,12 +61,33 @@ func _answers(touch: SceneTouch, holder: Node3D) -> void:
 	_check(touch.shot(middle - way * 9.0 + Vector3.UP * 9.0, middle + way * 9.0 + Vector3.UP * 9.0).is_empty(), "%s: a shot over it moves nothing" % id)
 	_check(touch.shot(middle - way * 2.0, middle + way * 2.0).size() == 1, "%s: a shot strikes it" % id)
 	_plays_out(touch, parts, rest, kind, id + " after the shot")
+	var usual := _under_fire(touch, near, middle, way, 1)
+	var hammered := _under_fire(touch, near, middle, way, 12)
+	_check(hammered <= usual * SceneTouch.FULL_SPEED / SceneTouch.SHOT_SPEED * 1.05, "%s: under steady fire it never jumps (%.2f rad a tick, %.2f after one shot)" % [id, hammered, usual])
+	MotionPrefs.reduced_motion = true
+	var calm := _under_fire(touch, near, middle, way, 1)
+	MotionPrefs.reduced_motion = false
+	_check(calm < usual * 0.5, "%s: with reduced motion it moves less (%.2f of %.2f)" % [id, calm, usual])
+
+
+# The furthest it turns in one tick while so many shots hit it, half a second apart.
+func _under_fire(touch: SceneTouch, part: Node3D, middle: Vector3, way: Vector3, shots: int) -> float:
+	var most := 0.0
+	var last := part.basis.get_rotation_quaternion()
+	for i in 900 + shots * 30:
+		if i % 30 == 0 and i < shots * 30:
+			var _struck := touch.shot(middle - way * 2.0, middle + way * 2.0)
+		var _none := touch.step(STEP, Vector3.UP * 900.0, Vector3.ZERO, Tuning.RADIUS)
+		var now := part.basis.get_rotation_quaternion()
+		most = maxf(most, last.angle_to(now))
+		last = now
+	return most
 
 
 func _plays_out(touch: SceneTouch, parts: Array[Node], rest: Basis, kind: String, label: String) -> void:
 	var furthest := 0.0
 	for i in 900:
-		touch.step(STEP, Vector3.UP * 900.0, Vector3.ZERO, Tuning.RADIUS)
+		var _none := touch.step(STEP, Vector3.UP * 900.0, Vector3.ZERO, Tuning.RADIUS)
 		furthest = maxf(furthest, (parts[0] as Node3D).basis.get_rotation_quaternion().angle_to(rest.get_rotation_quaternion()))
 	var same := parts.all(func(part: Node3D) -> bool: return part.basis.is_equal_approx((parts[0] as Node3D).basis))
 	_check(furthest > 0.2, "%s: it moves (%.2f rad)" % [label, furthest])
