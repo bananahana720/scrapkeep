@@ -1,7 +1,7 @@
 extends RefCounted
 # Near the lens it is all or nothing. A machine this near is gone, with its flash, and of several that stand in line
 # before the ball only the last one is drawn: half open they are one fog of dots. Its shadow from the sun
-# stays, the dark patch under its feet goes, and one line round all of it while the picture holds it, so the player knows that something stands there. The
+# stays, the dark patch under its feet shrinks away with it, and one line round all of it while the picture holds it, so the player knows that something stands there. The
 # line of the two that strike first is red and wider, and their lamps stay lit; rings are drawn apart from the machine. Only the drawing changes: it moves, strikes and is hit as ever.
 
 const Enemy := preload("res://src/combat/enemy.gd")
@@ -215,6 +215,7 @@ func _let_go(id: int) -> void:
 	var host := instance_from_id(id) as Enemy if is_instance_id_valid(id) else null
 	if host != null:
 		host.gone_at_lens = false
+		host.left_at_lens = 1.0
 	_states.erase(id)
 
 
@@ -348,6 +349,7 @@ func _carry(body: Enemy, view: Camera3D, goes: bool, warns: bool, delta: float) 
 	_show(body, state)
 	_line(body, state, view, delta)
 	body.gone_at_lens = state.shown == Vector2.ZERO
+	body.left_at_lens = state.shown.x
 	if state.hold <= 0.0 and state.shown == Vector2(1.0, 0.0):
 		_states.erase(id)
 

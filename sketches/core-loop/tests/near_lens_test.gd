@@ -12,6 +12,7 @@ extends SceneTree
 # PLANT --plant=net -> [its net is drawn whole]: the net of the net machine goes with it
 # PLANT --plant=own -> [a part with a rule of its own stays while the rest goes]: the mark of a part with a rule of its own is not set
 # PLANT --plant=patch -> [plated_brute: gone at the lens, it leaves no dark patch on the ground]: the patch does not hear of it
+# PLANT --plant=pops -> [plated_brute: its patch shrinks and grows as it fades]: the patch hears only that it is gone
 # PLANT --plant=off -> [60 Hz: at 4 m it is gone within an eighth of a second]: nothing goes
 
 const T := preload("res://tests/support/t.gd")
@@ -469,17 +470,29 @@ func _patch_goes(kind: String) -> void:
 	var machine: Enemy = _game.combat.spawn_enemy(kind, _game.player.shown_position() + Vector3(6.0, 1.0, 0.0))
 	machine.process_mode = Node.PROCESS_MODE_DISABLED
 	var patch: SalvageCast.Contacts = machine.get_node("TreadContacts")
-	if T.plant_active("--plant=patch"):
-		for link: Dictionary in machine.get_signal_connection_list("lens_took"):
-			machine.disconnect("lens_took", link.callable)
+	if T.plant_active("--plant=patch") or T.plant_active("--plant=pops"):
+		for link: Dictionary in machine.get_signal_connection_list("lens_left"):
+			machine.disconnect("lens_left", link.callable)
+			if T.plant_active("--plant=pops"):
+				var _late := machine.connect("lens_left", func(share: float) -> void: link.callable.call(ceilf(share)))
 	var seen: Array[bool] = []
+	# It follows its machine in every picture, going and coming back.
+	var off := 0.0
+	var between := 0
+	var full := 0.0
 	for before: bool in [false, true, false]:
 		for i in 40:
 			machine.global_position = lens.global_position.lerp(_game.player.shown_position(), 0.3) if before else lens.global_position + lens.global_basis.x * 40.0
 			patch.project(Transform3D.IDENTITY, Vector3.UP, Vector3.LEFT, Vector3.RIGHT)
 			await process_frame
+			var share: float = _game.combat.near_lens.kept(machine).x
+			full = maxf(full, patch.patch_pose(0).basis.x.length())
+			var wide := patch.patch_pose(0).basis.x.length() / full
+			off = maxf(off, absf(wide - share) if patch.multimesh != null else share)
+			between += int(wide > 0.05 and wide < 0.95)
 		seen.append(patch.multimesh != null)
 	var _left := _t.check("%s: gone at the lens, it leaves no dark patch on the ground" % kind, not seen[1])
+	var _with := _t.check("%s: its patch shrinks and grows as it fades" % kind, off < 0.01 and between >= 4, "%.2f apart at most, %d pictures on the way" % [off, between])
 	var _kept := _t.check("%s: drawn, it has its patch" % kind, seen[0] and seen[2], str(seen))
 	machine.queue_free()
 	await physics_frame

@@ -91,8 +91,9 @@ class Contacts extends Node3D:
 	var _radius: float
 	var _span: float
 	var _patches: Array[Transform3D] = []
-	# Its machine is so near the lens that it is not drawn. A patch alone is a black hole that belongs to nothing.
-	var _host_gone := false
+	# How much of its machine the lens leaves. A patch alone is a black hole that belongs to nothing, so it shrinks away
+	# with it.
+	var _left := 1.0
 
 	static func patch() -> BoxMesh:
 		var box := BoxMesh.new()
@@ -114,9 +115,9 @@ class Contacts extends Node3D:
 		set_notify_transform(true)
 		visibility_changed.connect(_sync)
 		parent.add_child(self)
-		if parent.has_signal(&"lens_took"):
-			var _heard := Signal(parent, &"lens_took").connect(func(gone: bool) -> void:
-				_host_gone = gone
+		if parent.has_signal(&"lens_left"):
+			var _heard := Signal(parent, &"lens_left").connect(func(share: float) -> void:
+				_left = share
 				_sync())
 
 	func _enter_tree() -> void:
@@ -135,7 +136,7 @@ class Contacts extends Node3D:
 		_batch = null
 
 	func _sync() -> void:
-		if _host_gone or not is_inside_tree() or not is_visible_in_tree():
+		if _left <= 0.0 or not is_inside_tree() or not is_visible_in_tree():
 			_detach()
 			return
 		if is_instance_valid(_batch):
@@ -159,7 +160,7 @@ class Contacts extends Node3D:
 			batch.free()
 
 	func patch_pose(index: int) -> Transform3D:
-		return _patches[index]
+		return _patches[index].scaled_local(Vector3(_left, 1.0, _left))
 
 	func _place(index: int, pose: Transform3D) -> void:
 		if _patches[index].is_equal_approx(pose):
