@@ -176,6 +176,7 @@ func _tell_sent(at: Vector3) -> void:
 
 
 func _go_live() -> void:
+	_handle = 0.0
 	var mark := _mark()
 	if keg == null or mark == null:
 		return
@@ -241,8 +242,8 @@ func _feed() -> void:
 				_full[i + 1] = false
 				_short[i] = PLACE_M
 				_turned[i] = _turned[i + 1]
-		_lift += passed
-		if not _full[2] and _lift >= LIFTS_EVERY:
+		_lift = _lift + passed if not _full[2] else 0.0
+		if _lift >= LIFTS_EVERY:
 			_lift = 0.0
 			_full[2] = true
 			_short[2] = TUB_M
