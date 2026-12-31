@@ -14,6 +14,8 @@ const RING_STEP_M := 5.0
 const SPACING_M := 3.2
 const SETTLE_TICKS := 90
 const TURN_TICKS := 270
+# A park goes on building itself for some 14 s after the start. Drawn runs wait for that.
+const BUILT_S := 20.0
 
 var _game: Game
 var _slots: Array[LoadSlot] = []
@@ -116,6 +118,9 @@ func _run() -> void:
 	if _stage > 1:
 		_game.flow.enter_stage(_stage, Vector3.ZERO, false)
 	_game.world.director.paused = true
+	var built := Time.get_ticks_msec() + (int(BUILT_S * 1000.0) if _drawn else 0)
+	while Time.get_ticks_msec() < built:
+		await process_frame
 	for _i in SETTLE_TICKS:
 		await physics_frame
 	for enemy in get_nodes_in_group("enemy"):
