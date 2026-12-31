@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lintL71 } from "./runtime-footguns-check.mjs";
+import { lintFailedLoads, lintL71 } from "./runtime-footguns-check.mjs";
 
 test("L71a catches unguarded dynamic ImmediateMesh.surface_begin and allows guarded/lazy/fixed draws", () => {
   const bad = [
@@ -255,5 +255,17 @@ test("L71d: outside exception_hold.gd nobody changes the exceptions of something
       "\t# _ball.add_collision_exception_with(w)\n\thull.add_collision_exception_with(ball)",
     ),
     [],
+  );
+});
+
+test("L71e: a failed load in a list is not looked for with null", () => {
+  const lines = (text) => lintL71("src/a.gd", "src/a.gd", text).map((f) => f.line);
+  assert.deepEqual(lines("\tif not rings.has(null):\n\tif a.find(null) < 0:"), [1, 2]);
+  assert.deepEqual(lines("\tif rings.all(is_instance_valid): # not rings.has(null)"), []);
+  assert.deepEqual(lines("\treturn weights.get(key, null)"), []);
+  const inTest = lintFailedLoads("tests/a_test.gd", "extends SceneTree\n\tif blades.has(null):");
+  assert.deepEqual(
+    inTest.map((f) => [f.rule, f.line]),
+    [["L71", 2]],
   );
 });
