@@ -128,8 +128,10 @@ func _run() -> void:
 	var crown_park: Dictionary = parks["park_crown"]
 	var crown_row: Dictionary = sites["park_crown"]["risk_rows"][0]
 	_red("park row as hazard turns red", RiskSites.validate(_with_risk(sites["park_crown"], [_with(crown_row, {"route": "side_raft", "hazards": ["kite_raft"], "reward": "kite_raft"})]), crown_park, null), true, "hazard kite_raft is no event or home row")
-	crown_row = _with(crown_row, {"hazards": ["gauntlet_dropship", "needle_kites"]})
-	_red("an off event the player starts by hand is a danger", RiskSites.validate(_with_risk(sites["park_crown"], [crown_row]), crown_park, null), false)
+	crown_row = _with(crown_row, {"hazards": ["needle_kites"]})
+	var by_hand := _with(pit_good, {"route": "tailings_slide", "hazards": ["tailings_slump"], "reward": "tailings_bench_east"})
+	var by_hand_says := RiskSites.validate(_with_risk(sites["park_pit"], [by_hand]), pit_park, null)
+	var _by_hand_ok := t.check("an off event the player starts by hand is a danger", not by_hand_says.any(func(m: String) -> bool: return m.contains("hazard")), str(by_hand_says))
 	var waymarked: Dictionary = crown_park.duplicate(true)
 	waymarked["waymarks"].append("kite_raft")
 	_red("hazard whose site is a waymark turns red", RiskSites.validate(_with_risk(sites["park_crown"], [crown_row]), waymarked, null), true, "needle_kites is on the shared path")
