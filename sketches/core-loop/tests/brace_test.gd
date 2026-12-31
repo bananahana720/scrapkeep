@@ -61,6 +61,9 @@ func _run() -> void:
 	flow.enter_stage(2, Vector3.ZERO, false)
 	await _ticks(60)
 	_t.check("(b) a young run has none", _post(world) == null)
+	var before := RunHabit.of(run.extra)
+	ctx.events.enemy_struck.emit(null, "ram", 30.0)
+	_t.eq("(a) a blow that nobody took counts for nothing", RunHabit.of(run.extra), before)
 	RunHabit.note(run.extra, RunHabit.RAM, RunHabit.LEAST)
 	for stage: int in range(2, ParkDefs.COUNT + 1):
 		var map := _map(ctx, stage)
