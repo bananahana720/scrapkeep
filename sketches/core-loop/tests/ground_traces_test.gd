@@ -217,7 +217,8 @@ func _dam_chalk_checks() -> void:
 	var _c1 := _t.eq("the Dam has its chalk line", chalk.size(), 1)
 	if chalk.is_empty():
 		return
-	var line: Array = (chalk[0] as Dictionary)["points"]
+	var drawn: Dictionary = chalk[0]
+	var line: Array = drawn["points"]
 	var from: Array = line[0]
 	var to: Array = line[-1]
 	var _c2 := _t.check("it starts by the engine", Vector2(float(from[0]) - 114.0, float(from[1]) + 262.0).length() < 25.0, str(from))
