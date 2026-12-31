@@ -81,19 +81,20 @@ func _initialize() -> void:
 
 func _kept() -> void:
 	var store := Store.new()
-	_t.eq("nothing kept, nothing closed", Trail.marks(store).filter(func(m: Array) -> bool: return m[1] > 0.0 or m[2] > 0), [])
+	_t.eq("nothing kept, nothing closed", Trail.marks(store).filter(func(m: Array) -> bool: return m[0] > 0.0 or m[1] > 0), [])
 	Trail.keep(store, PARK, "way", 0.6, 0)
 	_t.check("a shorter try is not kept", not Trail.keep(store, PARK, "way", 0.4, 0))
-	_t.eq("the best try is", Trail.marks(store)[0], ["trail", 0.6, 0])
+	_t.eq("the best try is", Trail.marks(store)[0], [0.6, 0])
 	Trail.keep(store, PARK, "way", 1.0, 2)
 	Trail.keep(store, PARK, "way", 1.0, 1)
 	Trail.keep(store, PARK, "other", 0.9, 0)
 	_t.eq("with the track it was", Trail.kept(store)[PARK]["track"], "way")
-	_t.eq("and the best rank", Trail.marks(store)[0], ["trail", 1.0, 2])
+	_t.eq("and the best rank", Trail.marks(store)[0], [1.0, 2])
 	store.camp[Trail.KEY] = {PARK: "bent", "park_pit": {"far": 9.0, "rank": 40.0}, "elsewhere": {"far": 1.0, "rank": 1.0}}
 	_t.eq("a damaged save reads as what is left of it", Trail.kept(store), {"park_pit": {"far": 1.0, "rank": 3, "track": ""}})
-	_t.eq("the card has no such row unless told", MorningCard.ledger_rows({"cogs": 3}).size(), 1)
-	_t.eq("and one mark a park when it is", MorningCard.ledger_rows({"cogs": 3, "trail": Trail.marks(store)})[-1][1].size(), Trail.parts().size())
+	_t.eq("one mark a park", Trail.marks(store).size(), Trail.parts().size())
+	_t.eq("the card has no such row unless told", MorningCard.ledger_rows({"cogs": 3})[-1][0], "Kept")
+	_t.eq("and one when it is", MorningCard.ledger_rows({"cogs": 3, "trail": Trail.marks(store)})[-1][0], "Trail")
 
 
 func _gift() -> void:
@@ -129,7 +130,7 @@ func _own_track() -> void:
 	var tiles := GroundTraces.own_track(home, [[0, 0], [0, 100]], 2.6, Color.WHITE, func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, lift, z),
 		func(at: Vector3) -> String: return "" if at.z > 80.0 else "planks", 1)
 	var laid := tiles.filter(func(tile: Decal) -> bool: return tile != null)
-	_t.eq("the player's own track lies on one side of the old one", laid.filter(func(tile: Decal) -> bool: return absf(tile.position.x + 2.6) > 0.1).size(), 0)
+	_t.eq("the player's own track lies on one side of the old one", laid.filter(func(tile: Decal) -> bool: return absf(tile.position.x - 2.6) > 0.1).size(), 0)
 	_t.check("and only where the ground takes a mark", laid.size() == 20 and tiles.size() == 25)
 	home.free()
 

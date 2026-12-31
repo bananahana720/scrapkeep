@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/launch_take.gd _process _rested
+# guards: src/core/flow.gd _play_ride_take
 # smoke: fixed-fps=60 timeout=300s
 # The way from a fallen boss into the next world is covered by the picture that covers the way between two parks.
 # - It starts only when the win is over and its words are said, and one time only.

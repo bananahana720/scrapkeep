@@ -3,6 +3,7 @@
 # ROWS hash 2177221709 -> 2713794742; one new row, weight_lifted; every older row as it was.
 # PLANT --plant-unused-warden -> [voices by reference]
 extends SceneTree
+# guards: src/presentation/arena_waking_machine.gd warm_models
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")

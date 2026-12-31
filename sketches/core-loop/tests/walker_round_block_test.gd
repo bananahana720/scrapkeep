@@ -1,5 +1,6 @@
 # smoke: fixed-fps=90
 extends SceneTree
+# guards: src/combat/enemy.gd _round_block _setup_common _move_body
 
 # A chaser whose straight way to a ball at rest ends square against something solid goes round it. Before this guard
 # it pushed against the block for as long as the ball lay there, just out of its own reach, and never attacked.

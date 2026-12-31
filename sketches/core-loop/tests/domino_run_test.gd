@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/domino_view.gd _meshes
 
 # The Flume's run of slabs (domino_run.gd, domino_fall.gd) and the first trough (flume_chute.gd), on the baked
 # ground with no drawn world.

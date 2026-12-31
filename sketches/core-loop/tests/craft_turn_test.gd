@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/movement/augments.gd _ride_sling _line_cut
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

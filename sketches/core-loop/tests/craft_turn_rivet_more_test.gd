@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/combat/rivet_turns.gd _on_struck _shift_on _step_gears
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

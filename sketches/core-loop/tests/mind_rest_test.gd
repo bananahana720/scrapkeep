@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/hud.gd setup
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")

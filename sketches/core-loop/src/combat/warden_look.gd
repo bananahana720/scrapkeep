@@ -7,6 +7,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const FlatShapes := preload("res://src/core/flat_shapes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const JAW_COUNT := 4
@@ -448,126 +449,59 @@ func _update_guard_seams() -> void:
 
 
 func _cached_mesh(key: String, builder: Callable) -> ArrayMesh:
-	if _mesh_cache.has(key):
-		return _mesh_cache[key]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	builder.call(st)
-	st.generate_normals()
-	st.generate_tangents()
-	var mesh := st.commit()
-	_mesh_cache[key] = mesh
-	return mesh
+	return FlatShapes.mesh(_mesh_cache, key, builder)
 
 
 func _bevel_mesh(key: String, size: Vector3, _bevel: float) -> ArrayMesh:
 	return _cached_mesh(key, func(st: SurfaceTool):
-		_append_box(st, Vector3.ZERO, size))
+		FlatShapes.box(st, Vector3.ZERO, size))
 
 
 func _collar_mesh() -> ArrayMesh:
 	return _cached_mesh("warden_collar", func(st: SurfaceTool):
-		_append_cyl(st, Vector3.ZERO, COLLAR_RADIUS, COLLAR_RADIUS - 0.25, COLLAR_HEIGHT, 14))
+		FlatShapes.cylinder(st, Vector3.ZERO, COLLAR_RADIUS, COLLAR_RADIUS - 0.25, COLLAR_HEIGHT, 14))
 
 
 func _deck_mesh() -> ArrayMesh:
 	return _cached_mesh("warden_deck", func(st: SurfaceTool):
-		_append_cyl(st, Vector3.ZERO, COLLAR_RADIUS - 0.18, COLLAR_RADIUS - 0.24, DECK_HEIGHT - COLLAR_HEIGHT, 14))
+		FlatShapes.cylinder(st, Vector3.ZERO, COLLAR_RADIUS - 0.18, COLLAR_RADIUS - 0.24, DECK_HEIGHT - COLLAR_HEIGHT, 14))
 
 
 func _band_mesh() -> ArrayMesh:
 	return _cached_mesh("warden_band", func(st: SurfaceTool):
-		_append_ring(st, Vector3.ZERO, JAW_RADIUS - 0.35, JAW_RADIUS + 0.35, 0.42, 16))
+		FlatShapes.ring(st, Vector3.ZERO, JAW_RADIUS - 0.35, JAW_RADIUS + 0.35, 0.42, 16))
 
 
 func _jaw_shield_mesh() -> ArrayMesh:
 	return _cached_mesh("warden_jaw_shield", func(st: SurfaceTool):
-		_append_box(st, Vector3.ZERO, JAW_SIZE)
-		_append_box(st, Vector3(0.0, JAW_SIZE.y * 0.30, JAW_SIZE.z * 0.44), Vector3(JAW_SIZE.x * 0.84, 0.34, 0.22))
-		_append_box(st, Vector3(0.0, -JAW_SIZE.y * 0.28, JAW_SIZE.z * 0.44), Vector3(JAW_SIZE.x * 0.84, 0.34, 0.22)))
+		FlatShapes.box(st, Vector3.ZERO, JAW_SIZE)
+		FlatShapes.box(st, Vector3(0.0, JAW_SIZE.y * 0.30, JAW_SIZE.z * 0.44), Vector3(JAW_SIZE.x * 0.84, 0.34, 0.22))
+		FlatShapes.box(st, Vector3(0.0, -JAW_SIZE.y * 0.28, JAW_SIZE.z * 0.44), Vector3(JAW_SIZE.x * 0.84, 0.34, 0.22)))
 
 
 func _jaw_lip_mesh() -> ArrayMesh:
 	return _cached_mesh("warden_jaw_lip", func(st: SurfaceTool):
-		_append_box(st, Vector3.ZERO, Vector3(1.4, 0.6, JAW_SIZE.x + 0.3)))
+		FlatShapes.box(st, Vector3.ZERO, Vector3(1.4, 0.6, JAW_SIZE.x + 0.3)))
 
 
 func _core_emitter_mesh() -> ArrayMesh:
 	return _cached_mesh("warden_core_emitter", func(st: SurfaceTool):
-		_append_cyl(st, Vector3.ZERO, CORE_RADIUS * 0.82, CORE_RADIUS * 0.82, CORE_RADIUS * 1.35, 10)
-		_append_ring(st, Vector3(0.0, 0.38, 0.0), CORE_RADIUS * 0.68, CORE_RADIUS * 0.96, 0.24, 10)
-		_append_ring(st, Vector3(0.0, -0.38, 0.0), CORE_RADIUS * 0.68, CORE_RADIUS * 0.96, 0.24, 10))
+		FlatShapes.cylinder(st, Vector3.ZERO, CORE_RADIUS * 0.82, CORE_RADIUS * 0.82, CORE_RADIUS * 1.35, 10)
+		FlatShapes.ring(st, Vector3(0.0, 0.38, 0.0), CORE_RADIUS * 0.68, CORE_RADIUS * 0.96, 0.24, 10)
+		FlatShapes.ring(st, Vector3(0.0, -0.38, 0.0), CORE_RADIUS * 0.68, CORE_RADIUS * 0.96, 0.24, 10))
 
 
 func _core_cage_mesh() -> ArrayMesh:
 	return _cached_mesh("warden_core_cage", func(st: SurfaceTool):
-		_append_ring(st, Vector3(0.0, CORE_RADIUS * 0.72, 0.0), CORE_RADIUS * 0.56, CORE_RADIUS * 1.06, 0.28, 12)
-		_append_ring(st, Vector3(0.0, -CORE_RADIUS * 0.72, 0.0), CORE_RADIUS * 0.56, CORE_RADIUS * 1.06, 0.28, 12))
+		FlatShapes.ring(st, Vector3(0.0, CORE_RADIUS * 0.72, 0.0), CORE_RADIUS * 0.56, CORE_RADIUS * 1.06, 0.28, 12)
+		FlatShapes.ring(st, Vector3(0.0, -CORE_RADIUS * 0.72, 0.0), CORE_RADIUS * 0.56, CORE_RADIUS * 1.06, 0.28, 12))
 
 
 func _shutter_fin_mesh() -> ArrayMesh:
 	return _cached_mesh("warden_shutter_fin", func(st: SurfaceTool):
-		_append_box(st, Vector3.ZERO, Vector3(0.22, CORE_RADIUS * 1.48, 0.84)))
+		FlatShapes.box(st, Vector3.ZERO, Vector3(0.22, CORE_RADIUS * 1.48, 0.84)))
 
 
 func _badge_outline_mesh() -> ArrayMesh:
 	return _cached_mesh("warden_badge_outline", func(st: SurfaceTool):
-		_append_ring(st, Vector3.ZERO, BADGE_RADIUS + 0.25, BADGE_RADIUS + 0.40, 0.12, 24))
-
-
-static func _append_box(st: SurfaceTool, center: Vector3, size: Vector3) -> void:
-	var h := size * 0.5
-	_q(st, center + Vector3(-h.x, -h.y, h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(-h.x, h.y, h.z))
-	_q(st, center + Vector3(h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, h.y, -h.z), center + Vector3(h.x, h.y, -h.z))
-	_q(st, center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(h.x, h.y, h.z))
-	_q(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, h.z), center + Vector3(-h.x, h.y, h.z), center + Vector3(-h.x, h.y, -h.z))
-	_q(st, center + Vector3(-h.x, h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(-h.x, h.y, -h.z))
-	_q(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(-h.x, -h.y, h.z))
-
-
-static func _append_cyl(st: SurfaceTool, center: Vector3, r_bot: float, r_top: float, height: float, segs: int) -> void:
-	var hh := height * 0.5
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var b0 := center + Vector3(cos(a0) * r_bot, -hh, sin(a0) * r_bot)
-		var b1 := center + Vector3(cos(a1) * r_bot, -hh, sin(a1) * r_bot)
-		var t1 := center + Vector3(cos(a1) * r_top, hh, sin(a1) * r_top)
-		var t0 := center + Vector3(cos(a0) * r_top, hh, sin(a0) * r_top)
-		_q(st, b0, b1, t1, t0)
-		_t(st, center + Vector3(0.0, hh, 0.0), t0, t1)
-		_t(st, center + Vector3(0.0, -hh, 0.0), b1, b0)
-
-
-static func _append_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs: int) -> void:
-	var hh := height * 0.5
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var c0 := cos(a0)
-		var s0 := sin(a0)
-		var c1 := cos(a1)
-		var s1 := sin(a1)
-		var ti0 := center + Vector3(c0 * r_in, hh, s0 * r_in)
-		var to0 := center + Vector3(c0 * r_out, hh, s0 * r_out)
-		var ti1 := center + Vector3(c1 * r_in, hh, s1 * r_in)
-		var to1 := center + Vector3(c1 * r_out, hh, s1 * r_out)
-		var bi0 := center + Vector3(c0 * r_in, -hh, s0 * r_in)
-		var bo0 := center + Vector3(c0 * r_out, -hh, s0 * r_out)
-		var bi1 := center + Vector3(c1 * r_in, -hh, s1 * r_in)
-		var bo1 := center + Vector3(c1 * r_out, -hh, s1 * r_out)
-		_q(st, ti0, to0, to1, ti1)
-		_q(st, bo0, bi0, bi1, bo1)
-		_q(st, to0, bo0, bo1, to1)
-		_q(st, bi0, ti0, ti1, bi1)
-
-
-static func _q(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-	_t(st, a, b, c)
-	_t(st, a, c, d)
-
-
-static func _t(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
-	for v in [a, b, c]:
-		st.set_uv(Vector2(v.x, v.y))
-		st.add_vertex(v)
+		FlatShapes.ring(st, Vector3.ZERO, BADGE_RADIUS + 0.25, BADGE_RADIUS + 0.40, 0.12, 24))

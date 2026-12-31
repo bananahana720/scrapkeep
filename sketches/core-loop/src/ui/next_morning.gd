@@ -9,8 +9,6 @@ extends CanvasLayer
 
 const MorningCard := preload("res://src/ui/morning_card.gd")
 const MorningSlip := preload("res://src/ui/morning_slip.gd")
-const AbilitySlots := preload("res://src/ui/ability_slots.gd")
-const ToolMeaning := preload("res://src/ui/instruments/tool_meaning.gd")
 const LastHit := preload("res://src/ui/last_hit.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const Trail := preload("res://src/core/trail.gd")
@@ -18,8 +16,6 @@ const LastDay := preload("res://src/core/last_day.gd")
 const KeyGate := preload("res://src/ui/key_gate.gd")
 const MossMornings := preload("res://src/core/moss_mornings.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-const ClassKit := preload("res://src/ui/class_kit.gd")
-const AbilityState := preload("res://src/core/ability_state.gd")
 
 enum { OFF, HELD, CARD, LIFT, PAGE }
 
@@ -157,8 +153,7 @@ func _free_pilots() -> Array[String]:
 	return out
 
 
-# What the last death left to say: its `line`, the `cogs` and `parts` that went with the run and the pictures of the
-# `tools` that stayed. After a launch only the line is known. Empty when nothing ever ended a run.
+# What the last death left to say: its `line` and the `cogs`, `parts` and `panels` that went with the run. After a launch only the line is known. Empty when nothing ever ended a run.
 func last_words() -> Dictionary:
 	var row := LastDay.last_hit(game.ctx.profile)
 	if row.is_empty():
@@ -181,13 +176,7 @@ func note_read() -> void:
 
 # The old run is still there, with all it had.
 func _take_stock() -> void:
-	var tools := []
-	var moves_by := ClassKit.slot_verb(AbilityState.MOVEMENT, game.run.class_def)
-	for entry in AbilitySlots.new().slots(game) + [AbilitySlots.ultimate_slot(game)]:
-		# What a rack lent goes with the run.
-		if not entry.has("gear_mark"):
-			tools.append(ToolMeaning.sign_for(entry, moves_by))
-	_ledger = {"cogs": game.run.cogs, "parts": game.run.parts.size() + game.run.panels.size(), "tools": tools}
+	_ledger = {"cogs": game.run.cogs, "parts": game.run.parts.size(), "panels": game.run.panels.size()}
 	_unread = true
 
 

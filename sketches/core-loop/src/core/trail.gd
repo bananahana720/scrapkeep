@@ -76,4 +76,4 @@ static func gift_taken_up(profile: RefCounted) -> void:
 # One entry a park, in order: how far, and the rank.
 static func marks(profile: RefCounted) -> Array:
 	var all := kept(profile)
-	return parts().keys().map(func(park: String) -> Array: return ["trail", all.get(park, {}).get("far", 0.0), all.get(park, {}).get("rank", 0)])
+	return parts().keys().map(func(park: String) -> Array: return [all.get(park, {}).get("far", 0.0), all.get(park, {}).get("rank", 0)])
