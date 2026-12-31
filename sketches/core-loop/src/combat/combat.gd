@@ -1,5 +1,6 @@
 extends Node
 
+const RunState := preload("res://src/core/run_state.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
@@ -140,6 +141,8 @@ const ARRIVAL_STILL_S := 20.0
 const ARRIVAL_ROLLS_MPS := 1.0
 # What items and devices do by themselves. Every other strike is the player's own.
 const BY_ITSELF := ["item_proc", "persistent_actor"]
+# How long a timed shot has to land and still wins health back.
+const TIMED_SHOT_S := 1.0
 # Falls the ball causes without a strike before them.
 const BALL_FALLS := ["air_ram", "boomerang_bat", "tear"]
 const HAND_LINE := ["latched_body", "smash_committed", "fling", "tether_fling"]
@@ -234,6 +237,7 @@ var _warden_slam_hits := 0
 var _boss_add_ids := {}
 var _forced_source := ""
 var _by_hand := false
+var _timed_until := -1.0
 var _warden_warned := {}
 var stage_defs = null
 
@@ -318,6 +322,7 @@ var _prev_window_state := WeaponDriver.WINDOW_IDLE
 var _pendulum_zapped := {}
 var _pendulum_swing_charged := false
 var _pendulum_swing_origin := Vector3.INF
+var _pendulum_line := HotWire.new()
 var _thermobaric_pins := {}
 var _pulled_recent := {}
 var _long_barrel_ready_at := -INF
@@ -1271,12 +1276,33 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 		"impact": impact, "dunk": dunk, "chip": chip, "contact": contact, "element": element})
 	if eb != null and is_instance_valid(eb) and eb.is_dead() and not kind in ["ram", "pin"]:
 		_take_wreck(eb)
+	if _by_hand:
+		_strike_back(enemy, kind, String(hit["cls"]), force)
 	_by_hand = outer
 	if live_jumps > 0:
 		_ram_the_live_mark(enemy, struck_at, _dealt_of(hit), live_jumps)
 	_judged = hit["result"]
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
+
+
+# A ram at full roll, a slam or a timed or fully charged shot wins the last blow back. Plain fire does not: only what
+# lands within TIMED_SHOT_S of such a shot.
+func _strike_back(enemy: Node3D, kind: String, cls: String, force: float) -> void:
+	var run: RunState = ctx.run
+	if run.wound() <= 0.0 or not is_instance_valid(enemy):
+		return
+	var shot := cls == "weapon"
+	var tuning: Tuning = ctx.tuning
+	var fast := kind in CONTACT_KINDS and cls == "ram_or_contact" and SpeedTier.of(force, tuning.tier_cruise()) >= SpeedTier.FAST
+	if shot and _timed_until < _clock or not shot and cls != "drop_or_slam" and not fast:
+		return
+	var heavy := bool(enemy.get_meta("elite_pack", false)) or enemy.has_method("is_big_body") and bool(enemy.call("is_big_body"))
+	if run.strike_back(enemy, heavy) <= 0.0:
+		return
+	_discover("strike_back", enemy.global_position)
+	if shot:
+		_timed_until = -1.0
 
 
 func _door_armour(hit: Dictionary) -> void:
@@ -7631,6 +7657,7 @@ func _reset_w47_c2_state(clear_counts := false) -> void:
 	_pendulum_zapped.clear()
 	_pendulum_swing_charged = false
 	_pendulum_swing_origin = Vector3.INF
+	_pendulum_line.let_go()
 	_thermobaric_pins.clear()
 	_pulled_recent.clear()
 	_long_barrel_ready_at = -INF
@@ -7782,6 +7809,7 @@ func _on_grapple_released_w47() -> void:
 	_pendulum_zapped.clear()
 	_pendulum_swing_charged = false
 	_pendulum_swing_origin = Vector3.INF
+	_pendulum_line.let_go()
 	_on_grapple_released_muts()
 	if not _cannon_piton.is_empty():
 		_detonate_cannon_piton()
@@ -7822,6 +7850,7 @@ static func _timed(shot: Dictionary) -> bool:
 func note_shots(shots: Array, in_window := false) -> bool:
 	var timed: bool = in_window or shots.any(_timed)
 	if timed or shots.any(_full_charge):
+		_timed_until = _clock + TIMED_SHOT_S
 		var items: RefCounted = ctx.build.effects
 		if items.call("timed_shot"):
 			var drawn: Effects = effects
@@ -7888,25 +7917,28 @@ func _on_world_fact_w47(kind: String, at: Vector3) -> void:
 		_note_cross("demolition_derby", {"at": at, "radius": radius, "hits": hits})
 
 
-func _step_cross_synergies(_delta: float, enemies: Array) -> void:
-	_step_pendulum_tesla(enemies)
+func _step_cross_synergies(delta: float, enemies: Array) -> void:
+	_step_pendulum_tesla(enemies, delta)
 	_step_thermobaric_pins(enemies)
 	_step_pack_relay(enemies)
 
 
-func _step_pendulum_tesla(enemies: Array) -> void:
+# The line shocks what the player swings it through, never what it only pulls on or lies against.
+func _step_pendulum_tesla(enemies: Array, delta: float) -> void:
 	var kit = ctx.player.kit
 	if not kit.hooked:
 		if not _pendulum_zapped.is_empty():
 			_pendulum_zapped.clear()
 		_pendulum_swing_charged = false
 		_pendulum_swing_origin = Vector3.INF
+		_pendulum_line.let_go()
 		return
 	if not _has_cross_synergy("pendulum_tesla"):
 		return
 	var row := Synergies.cross_system_row("pendulum_tesla")
 	var a: Vector3 = ctx.player.ball_position()
 	var b: Vector3 = kit.anchor
+	_pendulum_line.follow(a, b, delta)
 	if not _pendulum_swing_origin.is_finite():
 		_pendulum_swing_origin = a
 	if a.distance_squared_to(b) < 0.25:
@@ -7922,13 +7954,13 @@ func _step_pendulum_tesla(enemies: Array) -> void:
 		if _pendulum_zapped.has(id):
 			continue
 		var closest := Geometry3D.get_closest_point_to_segment(enemy.global_position, a, b)
-		if closest.distance_to(enemy.global_position) > width + _hull(enemy):
+		if closest.distance_to(enemy.global_position) > width + _hull(enemy) or _pendulum_line.speed_at(closest) < HotWire.CUTS_AT:
 			continue
 		_pendulum_zapped[id] = true
 		effects.arc(closest, enemy.global_position + Vector3.UP * 0.5, color)
 		_hit(enemy, SYNERGY, dmg, enemy.global_position - closest, 3.0, "", "item_proc", "proc")
 		zapped_now += 1
-	var swept_far: bool = a.distance_to(_pendulum_swing_origin) >= 3.0
+	var swept_far: bool = a.distance_to(_pendulum_swing_origin) >= 3.0 and _pendulum_line.speed_at(a) >= HotWire.CUTS_AT
 	if not _pendulum_swing_charged and (zapped_now > 0 or swept_far):
 		_pendulum_swing_charged = true
 		var share := float(row.get("special_charge_share", 0.15))
