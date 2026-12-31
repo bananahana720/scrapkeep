@@ -149,6 +149,8 @@ const WRECK_CLEAR_M := 1.0
 const BURST_TRIES := 24
 const WRECKS_KEPT := 8
 const GROUND_LOOKS_PER_STEP := 12
+# A Warden's hundreds of pieces come out over several steps, always ahead of the looks at the ground they wait for.
+const LAID_A_STEP := 48
 const WORLD_MASK := 1
 const WORN_STEEL := Color("80838a")
 const WORN_BRASS := Color("7f6b47")
@@ -165,6 +167,8 @@ var _wrecks: Array[Vector2] = []
 var _fall_clock := 1.0
 var _fall_ends := 0.0
 var _looks: Array[PickupItem] = []
+# What a long line still has to lay: [is it a gear, its place, from where it bursts, its number].
+var _to_lay: Array[Array] = []
 var _ball_at := Vector3.INF
 var _ball_was := Vector3.INF
 static var _ground_plates := {}
@@ -544,6 +548,7 @@ func laid_gone() -> Array:
 # What fell and was not picked up: scrap and cogs with their amount, plates with their name. A spill that fades by itself
 # is not among it, nor what the stage lays out again.
 func lying() -> Array:
+	_lay(_to_lay.size())
 	# A piece saved before its ground is looked up would come back in the air.
 	var budget := ground_looks_per_step
 	ground_looks_per_step = _looks.size()
@@ -1062,6 +1067,7 @@ func clear() -> void:
 	_idle_step = 0
 	_idle_cursor = 0
 	_looks.clear()
+	_to_lay.clear()
 	_ball_at = Vector3.INF
 	_ball_was = Vector3.INF
 	_sync_multimeshes()
@@ -1069,6 +1075,7 @@ func clear() -> void:
 
 # Scrap pieces and recovery clusters on the field; gears and panels are counted apart.
 func count() -> int:
+	_lay(_to_lay.size())
 	return _items.size() - _cogs.size() - _panels.size()
 
 
@@ -1086,6 +1093,7 @@ func panel_value() -> int:
 # Vacuums pickups within `radius` of the line segment [from, to] toward `from` by `step_dist`,
 # marking them caught so the normal magnet pull completes collection without exposing _items/_caught.
 func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: float) -> int:
+	_lay(_to_lay.size())
 	var pulled := 0
 	for item in _items:
 		if not is_instance_valid(item) or (item is PickupItem and (item as PickupItem).held_until > _fall_clock):
@@ -1276,11 +1284,13 @@ func clear_caches() -> void:
 
 
 func cog_count() -> int:
+	_lay(_to_lay.size())
 	return _cogs.size()
 
 
 # The cogs the field's gears hold.
 func cog_value() -> int:
+	_lay(_to_lay.size())
 	var total := 0
 	for v in _cogs.values():
 		total += int(v)
@@ -1317,13 +1327,28 @@ func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int, w
 		var t := (i + 0.5) / float(maxi(1, amount))
 		var spot := at + flat * length * t + side * (wide if wide <= COG_LINE_SIDE else lerpf(-wide, wide, fposmod(i * 0.618034, 1.0)))
 		# A Warden's line reaches far: each piece drops onto its own place in it.
-		if wide > COG_LINE_SIDE:
-			_burst(_add_cog(spot + Vector3.UP * FALL_FROM, 1), at, spot, i)
-		else:
-			_burst(_add_cog(spot + Vector3.UP * FALL_FROM, 1), spot, spot)
-	_fold_gears()
+		_to_lay.append([true, spot, at if wide > COG_LINE_SIDE else spot, i if wide > COG_LINE_SIDE else -1])
+	if _to_lay.size() <= LAID_A_STEP:
+		_lay(LAID_A_STEP)
 	_batch_depth -= 1
 	_sync_multimeshes()
+
+
+# The next `most` pieces of the lines that are still coming out.
+func _lay(most: int) -> void:
+	if _to_lay.is_empty():
+		return
+	begin_batch()
+	var now := _to_lay.slice(0, most)
+	_to_lay = _to_lay.slice(most)
+	for row in now:
+		var spot: Vector3 = row[1]
+		var from: Vector3 = row[2]
+		var n: int = row[3]
+		_burst(_add_cog(spot + Vector3.UP * FALL_FROM, 1) if row[0] else _add(spot), from, spot, n)
+	_fold_pieces()
+	_fold_gears()
+	end_batch()
 
 
 # Live recovery clusters, and the scrap they hold.
@@ -1397,6 +1422,7 @@ func _finish_drop() -> void:
 
 # Pieces still falling, or waiting for their ground.
 func airborne() -> int:
+	_lay(_to_lay.size())
 	var total := 0
 	for item in _items:
 		if item is PickupItem and _in_flight(item as PickupItem):
@@ -1414,6 +1440,7 @@ func _hold(item: PickupItem) -> void:
 # The round is over: what is caught of the pieces and gears that waited counts now. One place for
 # each unit of scrap comes back, and the gears' values stand in `cog_values`, as after a step.
 func settle_bursts() -> Array[Vector3]:
+	_lay(_to_lay.size())
 	var taken: Array[Vector3] = []
 	cog_values.clear()
 	for item in _items.duplicate():
@@ -1439,6 +1466,7 @@ func settle_bursts() -> Array[Vector3]:
 # Every scrap piece and gear as it is now: where it is, where it comes to lie, how far its shape reaches under it,
 # whether it is on its way to the ball and whether it shines.
 func loose() -> Array[Dictionary]:
+	_lay(_to_lay.size())
 	var out: Array[Dictionary] = []
 	for item in _items:
 		if item is PickupItem:
@@ -1640,12 +1668,10 @@ func drop_line(at: Vector3, heading: Vector3, length: float, amount: int, rng: R
 	for i in amount:
 		var t := (i + 0.5) / float(maxi(1, amount))
 		var spot := at + flat * length * t + Vector3(rng.randf_range(-wide, wide), FALL_FROM, rng.randf_range(-wide, wide))
-		if wide > LINE_WIDE_M:
-			# So many pieces so far apart would stand in the air like a sheet until each has its ground.
-			_burst(_add(spot), at, spot, i)
-		else:
-			_burst(_add(spot), Vector3(spot.x, at.y, spot.z), spot)
-	_fold_pieces()
+		# So many pieces so far apart would stand in the air like a sheet until each has its ground.
+		_to_lay.append([false, spot, at if wide > LINE_WIDE_M else Vector3(spot.x, at.y, spot.z), i if wide > LINE_WIDE_M else -1])
+	if _to_lay.size() <= LAID_A_STEP:
+		_lay(LAID_A_STEP)
 	_batch_depth -= 1
 	_sync_multimeshes()
 
@@ -1657,6 +1683,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	_ball_at = ball
 	var flying := _fall_clock < _fall_ends
 	_fall_clock += delta
+	_lay(LAID_A_STEP)
 	_look_down()
 	# The last tick past the end is told to the shader too, so nothing stays short of its place.
 	if flying or _fall_clock < _fall_ends:
