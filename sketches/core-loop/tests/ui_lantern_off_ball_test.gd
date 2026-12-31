@@ -8,8 +8,12 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Flow := preload("res://src/core/flow.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const T := preload("res://tests/support/t.gd")
 
+# What is bolted to the ball reaches this far out: rails, tools, the lamps for its health.
+const BOLTED_ON := 1.3
 const SWEEP := 0.7
 const FRAMES := 240
 # A turn of the camera reaches the marks one frame later.
@@ -33,11 +37,13 @@ func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
 	_game.ctx.calm = true
-	_game.flow.press_start()
-	_game.flow.choose_class(0)
+	var flow: Flow = _game.flow
+	flow.press_start()
+	flow.choose_class(0)
 	for i in 120:
 		await process_frame
 	var found := await _behind()
+	var player: PlayerBall = _game.player
 	var below := 0
 	var over := 0
 	for i in FRAMES:
@@ -47,9 +53,9 @@ func _run() -> void:
 		if not box.has_area():
 			continue
 		var cam: Camera3D = _game.camera.cam
-		var ball: Vector3 = _game.player.shown_position()
+		var ball: Vector3 = player.shown_position()
 		var middle := cam.unproject_position(ball)
-		var rim := middle.distance_to(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS))
+		var rim := middle.distance_to(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS * BOLTED_ON))
 		below += int(absf(box.get_center().x - middle.x) < rim)
 		over += int(middle.clamp(box.position, box.end).distance_to(middle) < rim - LATE_PX)
 	@warning_ignore("return_value_discarded")
@@ -76,7 +82,8 @@ func _behind() -> float:
 
 
 func _lantern() -> Rect2:
-	for mark: Dictionary in _game.hud.edge_markers.shown():
+	var marks: EdgeMarkers = _game.hud.edge_markers
+	for mark: Dictionary in marks.shown():
 		if mark.has("at") and not mark.has("head"):
 			var hung: Vector2 = EdgeMarkers.HUNG_SIZE * float(mark.scale)
 			var tip: Vector2 = mark.at
