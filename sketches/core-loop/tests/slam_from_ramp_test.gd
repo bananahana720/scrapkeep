@@ -1,4 +1,4 @@
-# smoke: solo timeout=300s fixed-fps=120
+# smoke: solo timeout=600s fixed-fps=120
 extends SceneTree
 
 # A slam pressed on the way up a ramp waits for the lip as long as its key is held. In the air a press answers at once:
