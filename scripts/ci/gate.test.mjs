@@ -292,22 +292,47 @@ test("whether it is a draft is asked of GitHub when the run starts, and no answe
   }
 });
 
-test("a closed pull request takes the place of its own CI run, on no machine and without a gate", () => {
+test("a closed pull request ends its own CI run, but one joined when ready keeps it", () => {
   const letGo = read(".github/workflows/let-go.yml");
-  const groupOf = (text) => text.match(/^ {2}group: (.*)$/m)[1];
-  const fill = (text, context) =>
-    text.replace(/\$\{\{(.*?)\}\}/g, (_, expression) => evaluate(expression, context));
-  const [, name] = workflow.match(/^name: (.*)$/m);
-  const github = { ...pull("t3/trunk", "some-work").github, workflow: name, run_id: 9 };
-  github.event = { pull_request: { number: 7 } };
-  assert.equal(fill(groupOf(workflow), { github }), "ci-CI-pr-7");
-  assert.equal(fill(groupOf(letGo), { github }), "ci-CI-pr-7");
-  assert.match(letGo, /^ {4}types: \[closed\]$/m);
-  assert.match(letGo, /^ {2}cancel-in-progress: true$/m);
-  const jobs = Object.values(readJobs(letGo));
-  assert.deepEqual(
-    jobs.map((block) => [jobKey(block, "if"), /gate/i.test(jobKey(block, "name"))]),
-    [["false", false]],
+  const groupOf = (text, github) =>
+    text
+      .match(/^ {2}group: (.*)$/m)[1]
+      .replace(/\$\{\{(.*?)\}\}/g, (_, expression) => evaluate(expression, { github }));
+  const workflowName = workflow.match(/^name: (.*)$/m)[1];
+  for (const [number, merged, draft, ends] of [
+    [7, false, true, true],
+    [8, false, false, true],
+    [9, true, true, true],
+    [10, true, false, false],
+  ]) {
+    const { github } = pull("t3/trunk", "some-work");
+    Object.assign(github, { workflow: workflowName, run_id: 99 });
+    github.event = { pull_request: { number, merged, draft } };
+    assert.equal(groupOf(workflow, github), `ci-CI-pr-${number}`);
+    assert.equal(groupOf(letGo, github), ends ? `ci-CI-pr-${number}` : "let-go-99");
+  }
+  assert.deepEqual(brokenValues(letGo), []);
+  const settings = letGo.replace(/^ *#.*\n/gm, "").replace(/^ {2}group: .*\n/m, "");
+  assert.equal(
+    settings.slice(settings.indexOf("\non:")),
+    `
+on:
+  pull_request:
+    types: [closed]
+
+concurrency:
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  let-go:
+    name: Nothing to run
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: 'true'
+`,
   );
 });
 
