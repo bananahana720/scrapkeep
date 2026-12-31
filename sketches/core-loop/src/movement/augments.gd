@@ -84,6 +84,10 @@ const FACE_REACH := 1.5
 const FACE_MAX_TILT := 0.866
 const FACE_RAYS := 8
 const SLAM_RAMP := 4.0
+# A ball that comes down with less speed along the ground than this came straight down.
+const SKID_WAY_MPS := 1.0
+# How far up the ground has to face for the player to take it for level: a slope of 25 degrees at most.
+const SKID_LEVEL := 0.906
 const SLAM_RADIUS := 9.0
 const SLAM_KNOCK := 26.0
 const RAM_KNOCK := 24.0
@@ -192,7 +196,7 @@ static func apply(kit, state, tuning, intent, aim: Basis, body_state, keys: Vari
 	_claw_pull(kit, tuning, intent, aim, body_state)
 	_surge(kit, tuning, intent, aim, body_state)
 	_recoil(kit, tuning, intent, aim, body_state)
-	_slam(kit, state, tuning, intent, body_state, step)
+	_slam(kit, state, tuning, intent, aim, body_state, step)
 	if kit.plant_time > 0.0:
 		return
 	_glide(kit, state, tuning, intent, aim, body_state, step)
@@ -593,13 +597,13 @@ static func spend_slam(kit) -> void:
 	kit.brake_from_ground = true
 
 
-static func _slam(kit, state, tuning, intent, body_state, step: float) -> void:
+static func _slam(kit, state, tuning, intent, view: Basis, body_state, step: float) -> void:
 	var v: Vector3 = body_state.linear_velocity
 	if kit.slamming:
 		if state.grounded:
 			kit.slamming = false
 			kit.slam_buffer = 0.0
-			_plant(kit, state, tuning, body_state)
+			_plant(kit, state, tuning, view, body_state)
 			_hold_plant(kit, state, intent, body_state, step)
 			return
 		kit.slam_fall = maxf(0.0, -v.y)
@@ -620,7 +624,7 @@ static func _slam(kit, state, tuning, intent, body_state, step: float) -> void:
 		kit.slam_velocity = v
 
 
-static func _plant(kit, state, tuning, body_state) -> void:
+static func _plant(kit, state, tuning, view: Basis, body_state) -> void:
 	var n: Vector3 = state.contact_normal
 	var flat := pow(clampf(n.dot(Vector3.UP), 0.0, 1.0), tuning.f("slam_flat_exp"))
 	var hit: Vector3 = kit.slam_velocity
@@ -640,14 +644,16 @@ static func _plant(kit, state, tuning, body_state) -> void:
 	kit.slam_flat = flat
 	state.impact = maxf(state.impact, kit.slam_fall * flat)
 	if kit.smash_flavour == "skid":
-		_skid(kit, n, hit, into, body_state)
+		_skid(kit, n, hit, into, view, body_state)
 
 
-static func _skid(kit, n: Vector3, hit: Vector3, into: float, body_state) -> void:
+# The skid goes on the way the ball came down. A ball that came straight down skids where the player looks: its own front
+# has rolled anywhere by then, and a slope too slight to see would choose the way. A steep one still sends it downhill.
+static func _skid(kit, n: Vector3, hit: Vector3, into: float, view: Basis, body_state) -> void:
 	var along := hit - n * into
 	var forward := Vector3(along.x, 0.0, along.z)
-	if forward.length_squared() < 0.01:
-		forward = Vector3(-body_state.transform.basis.z.x, 0.0, -body_state.transform.basis.z.z)
+	if forward.length() < SKID_WAY_MPS or (n.y > SKID_LEVEL and Vector2(hit.x, hit.z).length() < SKID_WAY_MPS):
+		forward = Vector3(-view.z.x, 0.0, -view.z.z)
 	forward = forward.normalized() if forward.length_squared() > 0.0001 else Vector3.FORWARD
 	forward = (forward - n * forward.dot(n)).normalized()
 	var speed: float = along.length() + maxf(0.0, -into) * kit.knob("skid_keep")
