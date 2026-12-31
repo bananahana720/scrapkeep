@@ -22,15 +22,15 @@ func how_far() -> int:
 	return _looked * REST + _step
 
 
-# Ask once a picture. `first_draws` is the node of that name, `rooms` says that a room with a light of its own stands.
-func enough(first_draws: Node, rooms: bool) -> bool:
+# Ask once a picture. `first_draws` is the node of that name.
+func enough(first_draws: Node) -> bool:
 	match _step:
 		MOVE:
 			moves = true
 			_step = ASK
 		ASK:
 			moves = false
-			first_draws.mark(rooms)
+			first_draws.mark()
 			_step = MADE
 		MADE:
 			if first_draws.settled():

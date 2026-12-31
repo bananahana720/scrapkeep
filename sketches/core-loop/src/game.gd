@@ -2551,7 +2551,7 @@ func _step_continue(stage: int) -> bool:
 		if first_draws != null and not _first_start:
 			if _looks == null:
 				_looks = ParkLooks.new()
-			var enough := _looks.enough(first_draws, presentation.has_lit_room())
+			var enough := _looks.enough(first_draws)
 			cover_park(false)
 			sync_holds()
 			if not enough and not no_progress.is_over([_looks.how_far()], _driver_busy()):
@@ -2742,7 +2742,7 @@ func _dam_drawn() -> bool:
 					effects.prepare_view()
 				if ctx.run.start_pick_pending():
 					first_draws.stand(ctx.build.racks.gift_view())
-				first_draws.mark(presentation.has_lit_room())
+				first_draws.mark()
 			if first_draws.settled():
 				_boot("first_draws_settled")
 				_show_first_draws()
