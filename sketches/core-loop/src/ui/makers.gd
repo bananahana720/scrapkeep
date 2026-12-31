@@ -35,7 +35,6 @@ const NAME := 40
 const NUMBER := 84
 
 const PRINT := Color("241a14")
-const PRINT_SOFT := Color("4a382a")
 # Stamp pads and grease pencils. Red stands for danger alone, amber for the goal.
 const STAMP := Color("37306b")
 # The same stamp where it lands on dark steel.
@@ -54,7 +53,6 @@ const LAMP := Color("ffb347")
 const FOCUS := Color("fff3d6")
 
 const STENCIL_PATH := "res://assets/fonts/ArchivoBlack-Regular.ttf"
-const COMPANY_PATH := "res://assets/fonts/IBMPlexSans-SemiBold.ttf"
 
 const INK_SHADER := preload("res://assets/ui/makers/ink.gdshader")
 
@@ -85,10 +83,6 @@ static func reset_for_tests() -> void:
 
 static func poster_face() -> Font:
 	return UiFonts.face_at(STENCIL_PATH)
-
-
-static func company_face() -> Font:
-	return UiFonts.face_at(COMPANY_PATH)
 
 
 static func picture(piece: String) -> Texture2D:

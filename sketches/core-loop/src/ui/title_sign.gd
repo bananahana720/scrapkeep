@@ -222,13 +222,13 @@ class Row extends Control:
 	# at the last one while nothing is.
 	func _move_arrow(lit: bool, delta: float) -> bool:
 		var post := host.get_parent()
-		if lit or (primary and not is_instance_valid(post.get_meta(&"arrow_row", null))):
-			var last = post.get_meta(&"arrow_row", null)
+		var last: Variant = post.get_meta(&"arrow_row") if post.has_meta(&"arrow_row") else null
+		if lit or (primary and not is_instance_valid(last)):
 			if last != self and is_instance_valid(last):
 				last.let_go()
 				post.set_meta(&"arrow_moves", not UiTokens.reduced_motion)
 			post.set_meta(&"arrow_row", self)
-		var here: bool = post.get_meta(&"arrow_row", null) == self
+		var here: bool = post.has_meta(&"arrow_row") and post.get_meta(&"arrow_row") == self
 		# On its way it passes behind the plates it leaves, so no word is ever covered.
 		z_index = int(here != bool(post.get_meta(&"arrow_moves", false)))
 		host.z_index = z_index

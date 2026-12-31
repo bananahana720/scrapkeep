@@ -28,6 +28,7 @@ func _initialize() -> void:
 
 
 func _begin() -> void:
+	# old map: an order names the park it draws, a page outside a fight needs none
 	game = load("res://src/game.gd").new()
 	game.test_mode = true
 	root.add_child(game)

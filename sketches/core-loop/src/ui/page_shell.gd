@@ -145,19 +145,25 @@ class PlateBacking extends Node2D:
 			return
 		var plate_box := _cached_box(hand, state)
 		draw_scaled_box(self, plate_box, rect)
-		var is_alert: bool = bool(host.get("alert")) if "alert" in host else false
-		var is_waiting: bool = bool(host.get("waiting")) if "waiting" in host else false
-		if is_alert:
-			_draw_corner_safe_frame(rect, UiTokens.ALERT, 2.5, false)
-		elif is_waiting:
-			_draw_corner_safe_frame(rect, Palette.AMBER, 2.5, false)
-		elif active_tab:
-			_draw_tab_active_accent(rect)
-		elif state == "focus" or state == "hover" or highlighted:
+		if _draw_standing(rect):
+			return
+		if state == "focus" or state == "hover" or highlighted:
 			var default_hi := Palette.ANCIENT if hand == UiTokens.Hand.OLD_WORKS else Palette.AMBER
 			var focus_c := accent_override if accent_override.a > 0.0 else default_hi
 			var rim := focus_c if (state == "focus" or highlighted) else Color(Palette.SAND, 0.72)
 			_draw_corner_safe_frame(rect, rim, 2.2 if (state == "focus" or highlighted) else 1.5, state == "focus")
+
+	# What the host is, whatever the hand does to it.
+	func _draw_standing(rect: Rect2) -> bool:
+		if "alert" in host and host.get("alert"):
+			_draw_corner_safe_frame(rect, UiTokens.ALERT, 2.5, false)
+		elif "waiting" in host and host.get("waiting"):
+			_draw_corner_safe_frame(rect, Palette.AMBER, 2.5, false)
+		elif active_tab:
+			_draw_tab_active_accent(rect)
+		else:
+			return false
+		return true
 
 	# A panel is a board in its frame; whatever can be pressed is a plate screwed onto it.
 	func _draw_made(rect: Rect2, state: String) -> void:
@@ -172,12 +178,7 @@ class PlateBacking extends Node2D:
 			Makers.draw(self, "plate", rect, Color(tone.r * 1.05, tone.g * 0.72, tone.b * 0.34))
 		else:
 			Makers.draw(self, "glass" if company else ("switch" if pressable else "board"), rect, tone)
-		if "alert" in host and host.get("alert"):
-			_draw_corner_safe_frame(rect, UiTokens.ALERT, 2.5, false)
-		elif "waiting" in host and host.get("waiting"):
-			_draw_corner_safe_frame(rect, Palette.AMBER, 2.5, false)
-		elif active_tab:
-			_draw_tab_active_accent(rect)
+		_draw_standing(rect)
 		if state == "focus" or highlighted:
 			Makers.draw_focus(self, rect.grow(-4.0), 7.0)
 		elif state == "hover":
