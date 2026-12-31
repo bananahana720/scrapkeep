@@ -38,14 +38,14 @@ const FINDS := {
 }
 
 var t := T.new("jukebox_whole_fight_test")
-var _audio
+var _audio: Rig
 
 
 class FakeCtx:
 	extends RefCounted
 	var events: Node
-	var tuning = null
-	var run = null
+	var tuning: RefCounted = null
+	var run: RefCounted = null
 
 
 class Rig:
@@ -59,11 +59,13 @@ class Ear:
 	var plays := ""
 	func music_state() -> Dictionary:
 		return {"mode": "play", "track": "", "section": "", "lounge": false, "zone": "", "pack": plays}
+	func listen(seconds: float) -> void:
+		_tend_ear(seconds)
 
 
 func _initialize() -> void:
 	LeadIn.install()
-	for id in LEADS:
+	for id: String in LEADS:
 		LeadIn.stand_in(id, LEADS[id])
 	_run.call_deferred()
 
@@ -91,31 +93,31 @@ func _run() -> void:
 
 
 func _finds() -> void:
-	for pack in TuneRows.FOUND_WITH:
-		for id in TuneRows.FOUND_WITH[pack]:
+	for pack: String in TuneRows.FOUND_WITH:
+		for id: String in TuneRows.FOUND_WITH[pack]:
 			t.check("%s, found with %s, is a record on the shelf" % [id, pack], not TuneRows.row(id).is_empty())
-	for pack in FINDS:
+	for pack: String in FINDS:
 		t.eq("hearing %s finds its records, once" % pack, _heard(pack), FINDS[pack])
 	t.eq("a record put on at the jukebox finds nothing", _heard(FINAL, RECORD), [])
-	for boss in PhaseMusic.ANTHEM_PHASES:
+	for boss: String in PhaseMusic.ANTHEM_PHASES:
 		var last: String = PhaseMusic.ANTHEM_PHASES[boss][2]
 		t.check("fixture: %s is on disk and is the last phase" % last, PhaseMusic.final_plan(boss, PhaseMusic.available)["track"] == last)
 		var found := _heard(last)
-		t.check("%s leads to a record on the shelf" % last, not found.is_empty() and found.all(func(id): return not TuneRows.row(id).is_empty()), str(found))
+		t.check("%s leads to a record on the shelf" % last, not found.is_empty() and found.all(func(id: String) -> bool: return not TuneRows.row(id).is_empty()), str(found))
 
 
 # What the ear reports of a pack that plays: nothing within three seconds, then its records, and no second time.
 func _heard(pack: String, on_jukebox := "") -> Array:
 	var ear := Ear.new()
 	var found := []
-	ear.tune_heard.connect(func(id: String): found.append(id))
+	ear.tune_heard.connect(func(id: String) -> void: found.append(id))
 	ear.plays = pack
 	ear.spinning = on_jukebox
-	ear._tend_ear(3.0)
+	ear.listen(3.0)
 	if not found.is_empty():
 		found.append("too early")
 	for i in 4:
-		ear._tend_ear(3.0)
+		ear.listen(3.0)
 	ear.free()
 	return found
 
@@ -123,7 +125,7 @@ func _heard(pack: String, on_jukebox := "") -> Array:
 func _whole_round() -> void:
 	_audio.spin(RECORD)
 	var parts := _play(4 * SONG + STEP * 30)
-	t.eq("the record plays opening, heavy, heavier and the opening again", parts.map(func(p): return p.pack).slice(0, 4), [OPENING, HEAVY, FINAL, OPENING])
+	t.eq("the record plays opening, heavy, heavier and the opening again", parts.map(func(p: Dictionary) -> String: return p.pack).slice(0, 4), [OPENING, HEAVY, FINAL, OPENING])
 	for i in mini(parts.size(), 4):
 		t.check("part %d comes in on the top of its build" % (i + 1), parts[i].opened == LeadIn.ENTRY, str(parts[i]))
 		if i > 0:
@@ -136,7 +138,7 @@ func _stopped() -> void:
 	_until_waiting()
 	_audio.stop_spin()
 	var parts := _play(SONG + STEP * 60)
-	t.check("stopping the record while its next part waits ends it", parts.all(func(p): return not LEADS.has(p.pack)) and not LEADS.has(_pack()) and _audio.spinning == "",
+	t.check("stopping the record while its next part waits ends it", parts.all(func(p: Dictionary) -> bool: return not LEADS.has(p.pack)) and not LEADS.has(_pack()) and _audio.spinning == "",
 		"%s, then %s" % [parts, _pack()])
 
 
@@ -145,19 +147,19 @@ func _replaced() -> void:
 	_until_waiting()
 	_audio.spin(OTHER)
 	var parts := _play(SONG + STEP * 60)
-	t.check("another record put on while a part waits plays instead of it", _audio.spinning == OTHER and not LEADS.has(_pack()) and parts.all(func(p): return not LEADS.has(p.pack)),
+	t.check("another record put on while a part waits plays instead of it", _audio.spinning == OTHER and not LEADS.has(_pack()) and parts.all(func(p: Dictionary) -> bool: return not LEADS.has(p.pack)),
 		"%s, then %s" % [parts, _pack()])
 	_audio.spin(RECORD)
 	_until_waiting()
 	_audio.spin(RECORD)
 	parts = _play(SONG + STEP * 60)
-	t.eq("the same record put on again while a part waits starts over", parts.map(func(p): return p.pack), [OPENING, HEAVY])
+	t.eq("the same record put on again while a part waits starts over", parts.map(func(p: Dictionary) -> String: return p.pack), [OPENING, HEAVY])
 
 
 func _radio() -> void:
 	_audio.spin(RECORD, true)
 	var parts := _play(2 * SONG)
-	t.eq("the radio stays on the one pack", parts.map(func(p): return p.pack), [OPENING])
+	t.eq("the radio stays on the one pack", parts.map(func(p: Dictionary) -> String: return p.pack), [OPENING])
 	_audio.stop_spin()
 
 
@@ -184,10 +186,10 @@ func _play(frames: int) -> Array:
 	var parts := []
 	var until: int = _audio.engine.clock + frames
 	var seen := _entry()
-	var drums = _drums()
+	var drums: Ace.Voice = _drums()
 	var gain := 0.0
 	var full := 0.0
-	var before = null
+	var before: Ace.Voice = null
 	while _audio.engine.clock < until:
 		_step()
 		var now := _entry()
@@ -210,7 +212,7 @@ func _play(frames: int) -> Array:
 
 # The band and the frame its latest section began on.
 func _entry() -> Array:
-	var ace = _audio.ace
+	var ace: Ace = _audio.ace
 	if ace != null:
 		for i in range(ace.events_log.size() - 1, -1, -1):
 			if ace.events_log[i][0] == "enter":
@@ -218,9 +220,9 @@ func _entry() -> Array:
 	return [0, -1]
 
 
-func _drums():
+func _drums() -> Ace.Voice:
 	if _audio.ace != null:
-		for v in _audio.ace.voices:
+		for v: Ace.Voice in _audio.ace.voices:
 			if v.stem == "drums":
 				return v
 	return null

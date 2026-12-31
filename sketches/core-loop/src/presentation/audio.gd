@@ -2505,7 +2505,7 @@ func _tend_ear(delta: float) -> void:
 		tune_heard.emit(id)
 	# A finale can unlock a take without adding a second copy of its parent record.
 	var pack := _pack_ear.listen(state.pack, delta)
-	for record in TuneRows.FOUND_WITH.get(pack, []):
+	for record: String in TuneRows.FOUND_WITH.get(pack, []):
 		tune_heard.emit(record)
 	if pack == "" or not TuneRows.row(pack).is_empty() or ctx == null or ctx.get("root") == null:
 		return
@@ -2600,7 +2600,7 @@ func _tend_spin_side() -> void:
 	if end < 0 or end - ace.clock > _SPIN_PART_AHEAD:
 		return
 	_spin_part = (_spin_part + 1) % _spin_side.size()
-	_ace_named(_spin_side[_spin_part], end, true, true, _START_RECORD)
+	var _build := _ace_named(_spin_side[_spin_part], end, true, true, _START_RECORD)
 	ace.let_go_at_start()
 	_log_cue(["jukebox", _spin_side[_spin_part], "song_end", end, 1.0])
 	_read_next_part()

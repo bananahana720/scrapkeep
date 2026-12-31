@@ -93,7 +93,7 @@ static func final_plan(boss: String, avail: Callable) -> Dictionary:
 static func record_side(boss: String, opening: String, avail: Callable) -> Array:
 	var side: Array = [opening]
 	if ANTHEM_PHASES.has(boss) and opening == String(ANTHEM_PHASES[boss][0]):
-		for track in [track_for_phase(boss, 2, avail), String(final_plan(boss, avail)["track"])]:
+		for track: String in [track_for_phase(boss, 2, avail), String(final_plan(boss, avail)["track"])]:
 			if track != "" and not track in side:
 				side.append(track)
 	return side
