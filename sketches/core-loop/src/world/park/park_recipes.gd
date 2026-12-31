@@ -717,7 +717,7 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 	if kind in ["dam", "penstock_tower"] and not node.has_meta("landmark_proxy"):
 		DamRig.attach(node, RecipeProps)
 	if kind == "headframe":
-		HeadframeRig.attach(node)
+		HeadframeRig.attach(node, RecipeProps.headframe_creak)
 	return node
 
 

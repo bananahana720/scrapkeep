@@ -13,10 +13,11 @@ var _views: Array[MeshInstance3D] = []
 var _rests: Array[Basis] = []
 var _axles: Array[Vector3] = []
 var _turn := 0.0
+var _creak := Callable()
 
 
 # Nothing to turn, no rig.
-static func attach(landmark: Node3D) -> Node:
+static func attach(landmark: Node3D, creak := Callable()) -> Node:
 	var rig = load("res://src/world/park/headframe_rig.gd").new()
 	for view in landmark.get_children():
 		for wheel: String in WHEELS:
@@ -27,6 +28,7 @@ static func attach(landmark: Node3D) -> Node:
 	if rig._views.is_empty():
 		rig.free()
 		return null
+	rig._creak = creak
 	rig.name = "HeadframeRig"
 	landmark.add_child(rig)
 	return rig
@@ -44,6 +46,10 @@ func _process(delta: float) -> void:
 
 
 func advance(delta: float) -> void:
+	var was := _turn
 	_turn = fposmod(_turn + delta * TAU / (CALM_TURN_SECONDS if MotionPrefs.reduced_motion else TURN_SECONDS), TAU)
 	for i in _views.size():
 		_views[i].transform.basis = _rests[i] * Basis(_axles[i], _turn)
+	# The bearing gives once a turn, where the wheel comes round.
+	if _turn < was and _creak.is_valid() and _views[0].is_visible_in_tree():
+		_creak.call(_views[0].global_position)

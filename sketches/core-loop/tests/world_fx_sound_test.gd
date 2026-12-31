@@ -11,6 +11,13 @@ const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const WorldSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 const Grain := preload("res://src/presentation/world_fx/world_fx_grain.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+
+# Each sound of the Dig beside the Spillway's sound of the same standing: never louder, wherever the ear is.
+const NOT_OVER := {"landmark_headframe": "landmark_dam", "headframe_creak": "landmark_penstock_tower", "landmark_sinkhole": "landmark_dam",
+	"cave_vent": "spill_powerhouse", "ore_trolley": "spill_falls", "still_lake": "spill_flood"}
 
 # The ambience register (tools/ace/world_sfx.py): one-shots peak at -6.1 dBFS like the ambient life,
 # loops sit at -26 dBFS RMS. A little slack for 16-bit rounding.
@@ -42,6 +49,8 @@ func _initialize() -> void:
 func _run() -> void:
 	_table()
 	_files()
+	_places()
+	_levels()
 	_falloff()
 	t.check("the sound director takes a world cue (audio.gd note_cue)",
 		(load("res://src/presentation/audio.gd") as Script).get_script_method_list().any(func(m): return m["name"] == "note_cue"))
@@ -97,11 +106,48 @@ func _files() -> void:
 			t.check("%s puff is shorter than its fastest pulse" % key, s.get_length() < fastest, "%.2f s vs %.2f s" % [s.get_length(), fastest])
 
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration", "integer_division", "unused_parameter")
+func _places() -> void:
+	for def in ParkDefs.DEFS:
+		# The Crown still names a rope it no longer has.
+		if int(def["world"]) == 3:
+			continue
+		var map := String(def["map"])
+		var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map))
+		var stands: Array = file.get("contraption_rows", []).map(func(row): return row["id"])
+		for spot in Specs.places_for_park(map, "recipe"):
+			if spot.has("contraption"):
+				t.check("%s: %s stands at a contraption of the park" % [map, spot["set"]], stands.has(spot["contraption"]), str(spot["contraption"]))
+
+
+func _rms_db(key: String) -> float:
+	var data := WorldSound.pcm(String(Specs.SOUNDS[key]["file"])).data
+	var sum := 0.0
+	for i in data.size() / 2:
+		sum += (data.decode_s16(i * 2) / 32768.0) ** 2
+	return linear_to_db(sqrt(sum / (data.size() / 2)))
+
+
+func _levels() -> void:
+	for key in NOT_OVER:
+		var row: Dictionary = Specs.SOUNDS[key]
+		var bar: Dictionary = Specs.SOUNDS[NOT_OVER[key]]
+		var own := _rms_db(key) + float(row["db"])
+		var most := _rms_db(NOT_OVER[key]) + float(bar["db"])
+		var over := []
+		for m in [1.0, 5.0, 10.0, 20.0, 40.0, 80.0, 160.0]:
+			if own + WorldSound.falloff_db(m, row["unit_m"], row["reach_m"]) > maxf(most + WorldSound.falloff_db(m, bar["unit_m"], bar["reach_m"]), WorldSound.SILENT_DB):
+				over.append(m)
+		t.check("%s stays at or under %s" % [key, NOT_OVER[key]], over.is_empty(), "%.1f to %.1f, over at %s m" % [own, most, over])
+	t.near("the rope's loop is one turn of its wheel", WorldSound.stream("landmark_headframe").get_length(), HeadframeRig.TURN_SECONDS, 0.01)
+
+
 func _falloff() -> void:
 	t.near("inside unit_m a voice is at its row level", WorldSound.falloff_db(5.0, 10.0, 100.0), 0.0)
 	t.near("twice unit_m is 6 dB down", WorldSound.falloff_db(20.0, 10.0, 100.0), -6.02, 0.01)
 	t.check("the last metre is quiet before the cut", WorldSound.falloff_db(99.0, 10.0, 100.0) < -55.0)
 	t.check("past reach_m it is silent", WorldSound.falloff_db(120.0, 10.0, 100.0) <= -80.0)
+@warning_ignore_restore("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration", "integer_division", "unused_parameter")
 
 
 func _runtime() -> void:
@@ -234,6 +280,44 @@ func _runtime() -> void:
 	t.eq("a roof without the set's voice stays silent", fake.count("steam_breath"), muted)
 	house.queue_free()
 
+	@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration", "integer_division", "unused_parameter")
+	# What is only heard has nothing to draw, so it takes no place from what is seen.
+	var lake := Anchor.make("still_lake")
+	stage.add_child(lake)
+	lake.position = Vector3(0, 0, -4)
+	await process_frame
+	fx.prepare_view()
+	t.check("a sound with nothing to see plays", lake.emitters.is_empty() and lake.sound.playing)
+	lake.queue_free()
+	var seen: Array = range(Specs.ANCHOR_SLOTS).map(func(i): return Anchor.make("spill_pool"))
+	var heard := Anchor.make("ore_trolley")
+	for a in seen + [heard]:
+		stage.add_child(a)
+		a.position = Vector3(0, 0, -5) if a == heard else Vector3(0, 0, -20)
+	await process_frame
+	fx.prepare_view()
+	t.check("and leaves every place to what is seen", heard.slotted and seen.all(func(a): return a.slotted))
+	for a in seen + [heard]:
+		a.queue_free()
+
+	# The headframe's bearing gives once in every turn of the wheel, at any frame rate.
+	for hz in [60, 90, 120]:
+		var frame := Node3D.new()
+		var wheel := MeshInstance3D.new()
+		wheel.name = "sheave_l"
+		wheel.mesh = BoxMesh.new()
+		frame.add_child(wheel)
+		stage.add_child(frame)
+		frame.position = Vector3(0, 0, -20)
+		var rig := HeadframeRig.attach(frame, RecipeProps.headframe_creak)
+		rig.set_process(false)
+		var creaks := fake.count("headframe_creak")
+		for i in roundi(2.5 * HeadframeRig.TURN_SECONDS * hz):
+			rig.advance(1.0 / hz)
+		t.eq("two and a half turns, two creaks at %d Hz" % hz, fake.count("headframe_creak") - creaks, 2)
+		frame.free()
+
+	@warning_ignore_restore("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration", "integer_division", "unused_parameter")
 	# The splash sounds once per hook, louder for a harder entry; resting skips it.
 	var splashes := fake.count("spill_splash")
 	fx.play("ball_splash", Vector3(0, 0, -6), Color.TRANSPARENT, 1.3)
