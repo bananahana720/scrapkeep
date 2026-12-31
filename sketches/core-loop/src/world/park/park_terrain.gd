@@ -582,7 +582,7 @@ static func dress_secret(root: Node) -> void:
 # Everything a park's ground is painted with, before that park is begun.
 static func dress_ahead(render: Node3D, id: String) -> void:
 	dress_floor(render, id)
-	_square_material(id)
+	var _look := _square_material(id)
 
 
 static func dress_floor(render: Node3D, id: String) -> void:
