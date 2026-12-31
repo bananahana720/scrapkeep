@@ -27,6 +27,7 @@ The build has to carry tools/: npm run sketch:export -- --self-play
 no game has shown for ${LEAST_S} s is then entered on its own; --saves names a folder with runs called stage1, stage2 and so on for that.
 Start it through the queue as a job that runs alone, with a limit above the minutes:
   ~/.local/bin/cpuq --cores 4 --kind timing --limit 40 --name speed -- node scripts/speed-survey.mjs run ...
+Exits with 1 when a game did not end well or a part is missing; the table is written all the same.
 Limits: 99 % of the pictures within ${LIMIT.p99} ms, none over ${LIMIT.worst} ms.`;
 
 export function parse(text) {
@@ -57,6 +58,7 @@ export function sum(rows) {
     p50: cut(at(ms, 0.5)),
     p99: cut(at(ms, 0.99)),
     worst: cut(ms.at(-1)),
+    within: at(ms, 0.99) <= LIMIT.p99 && ms.at(-1) <= LIMIT.worst,
     over_limit: ms.filter((value) => value > LIMIT.worst).length,
     stops: ms.filter((value) => value > 50).length,
     slowest_1_percent: Object.fromEntries(
@@ -121,7 +123,7 @@ export function report({ parks, places, stops }) {
     return `${s.physics_ms} | ${s.script_ms} | ${s.render_cpu_ms} | ${s.gpu_ms} | ${s.machines} | ${s.draws}`;
   };
   const enough = (one) => (one.seconds < LEAST_S && one.kind !== "arrival" ? " (short)" : "");
-  const good = (one) => (one.p99 <= LIMIT.p99 && one.worst <= LIMIT.worst ? "yes" : "no");
+  const good = (one) => (one.within ? "yes" : "no");
   return [
     "| Park | Part | Seconds | Middle ms | p99 ms | Longest ms | Over 16.7 | Within the limit | Physics | Script | Drawing, processor | Graphics card | Machines | Draws |",
     "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
@@ -184,12 +186,12 @@ async function play(own, name, given) {
   const save = own.saves && given.stage ? path.join(own.saves, "stage" + given.stage) : null;
   const saved = Boolean(save && existsSync(save));
   claimState(path.join(out, "state"));
-  const env = buildGodotStateEnv(path.join(out, "state"));
+  const env = buildGodotStateEnv(path.join(out, "state"), { baseEnv: process.env });
   ensureGodotStateDirs(env);
   if (saved) copySave(savePath(save), path.join(userDir(out), "self-play-speed"));
   shareShaders(out, env);
   // quirk: without a sound output the music is worked out in script, which costs time in every picture.
-  const sink = own.sound ? await privateSink({ ...process.env, ...env }) : null;
+  const sink = own.sound ? await privateSink(env) : null;
   if (sink)
     Object.assign(env, { PULSE_SINK: sink.name, PULSE_PROP: "application.id=scrapkeep-capture" });
   const spec = hardenGamescopeLaunch(
@@ -211,32 +213,57 @@ async function play(own, name, given) {
     },
     env,
   );
-  const log = openSync(path.join(out, "play.log"), "w");
   const load = os.loadavg()[0];
+  let ended;
   try {
-    const child = spawn(spec.command, spec.args, {
+    ended = await watch(spec.command, spec.args, {
       env: spec.env,
-      detached: true,
-      stdio: ["ignore", log, log],
+      log: path.join(out, "play.log"),
+      seconds: given.seconds + 30,
+      started: (pid) => sink?.own(pid),
     });
-    sink?.own(child.pid);
-    const stop = () => process.kill(-child.pid, "SIGTERM");
-    const clock = setTimeout(stop, (given.seconds + 30) * 1000);
-    for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, stop);
-    const [code, signal] = await once(child, "exit");
-    clearTimeout(clock);
-    for (const one of ["SIGINT", "SIGTERM"]) process.off(one, stop);
-    const said = readFileSync(path.join(out, "play.log"), "utf8").split("\n");
-    console.log(
-      `${name}: exit ${code ?? signal}, load before ${load.toFixed(1)}. ${said.filter((line) => line.startsWith("self-play:")).at(-1) ?? ""}`,
-    );
-    return {
-      rows: existsSync(csv) ? parse(readFileSync(csv, "utf8")) : [],
-      stopped: signal !== null,
-    };
   } finally {
-    closeSync(log);
     await sink?.close();
+  }
+  const said = readFileSync(path.join(out, "play.log"), "utf8").split("\n");
+  const last = said.filter((line) => line.startsWith("self-play:")).at(-1) ?? "";
+  console.log(`${name}: ${ended.how}, load before ${load.toFixed(1)}. ${last}`);
+  return { ...ended, rows: existsSync(csv) ? parse(readFileSync(csv, "utf8")) : [] };
+}
+
+// Runs one program to its end. "stopped" means that somebody asked this script to stop, however the program then ended.
+export async function watch(command, args, { env, log, seconds, started }) {
+  const to = openSync(log, "w");
+  const child = spawn(command, args, { env, detached: true, stdio: ["ignore", to, to] });
+  let stopped = false;
+  let late = false;
+  const end = () => {
+    if (child.pid && child.exitCode === null && child.signalCode === null)
+      process.kill(-child.pid, "SIGTERM");
+  };
+  const stop = () => {
+    stopped = true;
+    end();
+  };
+  const clock = setTimeout(() => {
+    late = true;
+    end();
+  }, seconds * 1000);
+  for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, stop);
+  try {
+    const exited = once(child, "exit");
+    if (child.pid) started?.(child.pid);
+    const [code, signal] = await exited;
+    const how = stopped
+      ? "stopped from outside"
+      : late
+        ? "ended by the clock"
+        : `exit ${code ?? signal}`;
+    return { stopped, failed: stopped || late || code !== 0, how };
+  } finally {
+    clearTimeout(clock);
+    for (const signal of ["SIGINT", "SIGTERM"]) process.off(signal, stop);
+    closeSync(to);
   }
 }
 
@@ -247,12 +274,14 @@ async function run(argv) {
   const left = () => (end - Date.now()) / 1000 - 40;
   let rows = [];
   let stop = false;
+  const failed = [];
   const go = async (name, given, most = Infinity) => {
     const seconds = Math.min(left(), most);
     if (stop || seconds < 90) return;
     const one = await play(own, name, { ...given, seconds });
     rows = rows.concat(one.rows);
     stop = one.stopped;
+    if (one.failed) failed.push(name);
   };
   for (const seed of own.seeds) {
     if (missing(rows, own.stages).length === 0) break;
@@ -265,9 +294,16 @@ async function run(argv) {
   const open = missing(rows, own.stages);
   const halls = [...Array(own.stages).keys()].map((i) => i + 1).filter((stage) => stage % 2 === 0);
   const unseen = halls.filter((stage) => !rows.some((r) => r.stage === stage && r.kind === "boss"));
-  if (unseen.length) console.log(`No boss hall seen after park ${unseen.join(", ")}`);
-  if (open.length)
-    console.log(`Not seen for ${LEAST_S} s in both play and Warden fight: park ${open.join(", ")}`);
+  const faults = [
+    failed.length ? `Did not end well: ${failed.join(", ")}` : "",
+    open.length
+      ? `Not seen for ${LEAST_S} s in both play and Warden fight: park ${open.join(", ")}`
+      : "",
+    unseen.length ? `No boss hall seen after park ${unseen.join(", ")}` : "",
+  ].filter(Boolean);
+  if (faults.length === 0) return;
+  console.log(faults.join("\n"));
+  process.exitCode = 1;
 }
 
 function finish(out, rows) {
