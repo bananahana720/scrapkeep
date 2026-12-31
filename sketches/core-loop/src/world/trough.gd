@@ -91,6 +91,9 @@ var _apron := PackedFloat32Array()
 class Line extends RefCounted:
 	const NEAR_SEGMENTS := 5
 	const NEAR_M := 12.0
+	# So many pieces share one box in the search of the whole line. The slack is far more than rounding ever takes.
+	const BOX_PIECES := 12
+	const BOX_SLACK_M := 0.5
 	const ARC_STEPS := 20
 	const LIE_REACH := 2
 	const LIE_DOWN_M := 30.0
@@ -99,6 +102,7 @@ class Line extends RefCounted:
 	var points := PackedVector3Array()
 	var runs := PackedFloat32Array()
 	var total := 0.0
+	var _boxes: Array[Rect2] = []
 
 	func _init(corners: Array, bend_radius: float, ease_m := 0.0, lead := PackedVector3Array()) -> void:
 		points = lead + _eased(_resample(_rounded(corners, bend_radius)), ease_m)
@@ -106,6 +110,7 @@ class Line extends RefCounted:
 			points = _resample(points)
 		runs.resize(points.size())
 		_measure()
+		_box_up()
 
 	# From here to there the floor falls away under a flying ball, and stays that much lower to the end.
 	func step_down(from: float, to: float, drop_m: float) -> void:
@@ -227,17 +232,42 @@ class Line extends RefCounted:
 
 	# x: metres along, y: metres to the right of the floor line, z: metres above it.
 	func locate(p: Vector3) -> Vector3:
-		var out := _locate(p, maxi(_near - NEAR_SEGMENTS, 0), mini(_near + NEAR_SEGMENTS, points.size() - 1))
+		var out := _locate(p, range(maxi(_near - NEAR_SEGMENTS, 0), mini(_near + NEAR_SEGMENTS, points.size() - 1)))
 		var floor_at := at(out.x)
 		if Vector2(p.x - floor_at.x, p.z - floor_at.z).length() > NEAR_M:
-			out = _locate(p, 0, points.size() - 1)
+			out = locate_anywhere(p)
 		_near = _index(out.x)
 		return out
 
-	func _locate(p: Vector3, from: int, to: int) -> Vector3:
+	# Seen from above no point ever moves, whatever step_down, lie_on and rise_from do to the heights.
+	func _box_up() -> void:
+		for from in range(0, points.size() - 1, BOX_PIECES):
+			var box := Rect2(points[from].x, points[from].z, 0.0, 0.0)
+			for i in range(from + 1, mini(from + BOX_PIECES, points.size() - 1) + 1):
+				box = box.expand(Vector2(points[i].x, points[i].z))
+			_boxes.append(box)
+
+	# The same for the whole line, wherever the last question was. Only boxes that can hold the nearest piece are searched.
+	func locate_anywhere(p: Vector3) -> Vector3:
+		var spot := Vector2(p.x, p.z)
+		var least := INF
+		var gaps := PackedFloat32Array()
+		var _sized := gaps.resize(_boxes.size())
+		for k in _boxes.size():
+			var box := _boxes[k]
+			gaps[k] = spot.distance_to(spot.clamp(box.position, box.end))
+			# The line runs through the whole box, so its nearest point is no further than this.
+			least = minf(least, Vector2(points[k * BOX_PIECES].x, points[k * BOX_PIECES].z).distance_to(spot))
+		var pieces: Array[int] = []
+		for k in _boxes.size():
+			if gaps[k] <= least + BOX_SLACK_M:
+				pieces.append_array(range(k * BOX_PIECES, mini((k + 1) * BOX_PIECES, points.size() - 1)))
+		return _locate(p, pieces)
+
+	func _locate(p: Vector3, pieces: Array) -> Vector3:
 		var best := INF
 		var out := Vector3.ZERO
-		for i in range(from, to):
+		for i: int in pieces:
 			var a := points[i]
 			var ab := Vector2(points[i + 1].x - a.x, points[i + 1].z - a.z)
 			var ap := Vector2(p.x - a.x, p.z - a.z)
@@ -351,7 +381,7 @@ func inside_half(d: float) -> float:
 # it lies that far outside. What is over the floor counts as inside at any height, what stands under the trough does not.
 # It is asked of the trough as it was built, broken bridge and fallen spans included.
 func room_inside(place: Vector3) -> float:
-	var at := line._locate(place, 0, line.points.size() - 1)
+	var at := line.locate_anywhere(place)
 	var past_end := (place - line.at(line.total)).dot(line.tangent(line.total))
 	return minf(minf(half_width(at.x) - absf(at.y), at.z + UNDER_FLOOR_M), minf(at.x - mouth_m, -past_end))
 
@@ -359,7 +389,7 @@ func room_inside(place: Vector3) -> float:
 # This place, or the nearest one beside the trough when a body of this radius would stand in it, on it or under it.
 # Before the mouth the way in stays free too. Heights are left as they were.
 func beside(place: Vector3, body_radius: float) -> Vector3:
-	var at := line._locate(place, 0, line.points.size() - 1)
+	var at := line.locate_anywhere(place)
 	var before := (line.at(mouth_m) - place).dot(line.tangent(mouth_m)) if at.x <= mouth_m else 0.0
 	var past := (place - line.at(line.total)).dot(line.tangent(line.total))
 	var free := half_width(maxf(at.x, mouth_m)) + body_radius

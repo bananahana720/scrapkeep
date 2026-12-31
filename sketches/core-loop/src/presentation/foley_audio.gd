@@ -13,6 +13,7 @@ const TRIM_DB := {"lift_cage_arrive": -4.0, "zipline_whine": -6.0, "zipline_snap
 const WARN_LIFT := {"cave_in_rumble": 0.83, "prop_crew_strain": 0.65}
 const UNIT_SIZE := 12.0
 const MAX_DISTANCE := 80.0
+const WORLDS := 4
 const WORLD_FOLEY_KINDS := ["valve", "gate", "contraption"]
 
 static var _streams := {}
@@ -23,7 +24,7 @@ static func reset_for_tests() -> void:
 
 
 static func world_foley_id(world: int, kind: String) -> String:
-	var w := clampi(world, 1, 3)
+	var w := clampi(world, 1, WORLDS)
 	var k := kind if kind in WORLD_FOLEY_KINDS else "contraption"
 	return "foley_w%d_%s" % [w, k]
 

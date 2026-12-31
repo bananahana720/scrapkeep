@@ -7,11 +7,22 @@ extends "res://tests/machine_falls_on_ball_test.gd"
 # alone, and a faster one loses no more than in a ram of the same machine standing at that speed. The slopes are steep:
 # a ball let go at rest may be at ram speed when it gets there, so the speed is read at the meeting.
 
-# --scene=race or canal, --speed=, --hz= pick a part. With --plant-solid no body gives way.
+# --scene=race or canal, --speed=, --hz= pick a part; what is not named stays this file's own. With --plant-solid no body
+# gives way.
 # PLANT --plant-solid
 
 const CampWork := preload("res://src/combat/camp_work.gd")
 const Acts := preload("res://src/combat/camp_acts.gd")
+const Shares := preload("res://tests/support/shares.gd")
+# One run of all of it takes too long. The names of the files, and the scene and clock rate each of them plays.
+const SHARES := {
+	"camp_tumble_test": ["race 90"],
+	"camp_tumble_race_60_test": ["race 60"],
+	"camp_tumble_race_120_test": ["race 120"],
+	"camp_tumble_canal_60_test": ["canal 60"],
+	"camp_tumble_canal_90_test": ["canal 90"],
+	"camp_tumble_canal_120_test": ["canal 120"],
+}
 
 const RACE_BALL := Vector2(124.0, 170.0)
 const RACE_SPEED := 30.0
@@ -37,15 +48,27 @@ const MACHINES := 4
 const RAM_SPEED := 14.0
 
 var _ram_share := {}
-var scenes := ["race", "canal"]
+var scenes := []
 
 
 func _suite() -> String:
-	return "camp_tumble_test"
+	return Shares.suite(self)
 
 
 func _all() -> void:
 	speeds = ALL_SPEEDS
+	var file := _suite()
+	if file == "camp_tumble_test":
+		var parts := []
+		for scene: String in ["race", "canal"]:
+			for hz: int in [60, 90, 120]:
+				parts.append("%s %d" % [scene, hz])
+		Shares.check_whole(_t, SHARES, parts)
+		var _one := _t.check("each file plays one part", SHARES.values().all(func(share: Array) -> bool: return share.size() == 1))
+	var mine: String = SHARES[file][0]
+	scenes = [mine.get_slice(" ", 0)]
+	if rates.size() > 1:
+		rates = [int(mine.get_slice(" ", 1))]
 	for word in OS.get_cmdline_user_args():
 		if word.begins_with("--scene="):
 			scenes = [word.trim_prefix("--scene=")]

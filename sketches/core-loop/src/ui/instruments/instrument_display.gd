@@ -18,6 +18,8 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 
+# The flag is heard once, a moment after the blow that sprang it, so that the blow does not cover it.
+const LOW_SAYS_S := 0.35
 # How long the light takes to follow the ball into a shadow.
 const LIGHT_S := 0.35
 const SHADE_TICKS := 9
@@ -59,6 +61,8 @@ var _aloft_s := 0.0
 var _rest_due := false
 # Seconds at Camp with the gauge up, below 0 elsewhere.
 var _camp_s := -1.0
+var _low_said := false
+var _low_s := 0.0
 var _camp_up := Needle.new(1.6, 0.75)
 var _lit_since := 0.0
 var _lit_from := Vector3.ZERO
@@ -173,6 +177,7 @@ func _show(delta: float) -> void:
 	reading.plates = _gauge.plates_on() if _gauge.armour >= 0.0 else 0
 	reading.beds = _gauge.beds()
 	reading.set_health(_gauge.filled(), _gauge.cap, _gauge.lost(), _gauge.gift_glow())
+	_say_low(delta)
 	_feel_the_ride(delta)
 	reading.swing(delta)
 	_since += delta
@@ -294,6 +299,17 @@ func look_at_tools(delta: float) -> void:
 		bolted.emit(reading.clunked)
 		if _game.presentation != null and _game.presentation.audio != null:
 			_game.presentation.audio.play("ability_ready", 2.0, 0.9, "UI", "anchor_clunk")
+
+
+func _say_low(delta: float) -> void:
+	_low_s = _low_s + delta if reading.low else 0.0
+	if not reading.low:
+		_low_said = false
+	elif not _low_said and _low_s >= LOW_SAYS_S:
+		_low_said = true
+		if _game.presentation != null and _game.presentation.audio != null:
+			@warning_ignore("unsafe_method_access")
+			_game.presentation.audio.play("hull_low", 0.0, 1.0, "UI", "hull_low")
 
 
 func _cooling() -> bool:

@@ -641,7 +641,7 @@ func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
 			at = ground.call(spec.from.x, spec.from.z, 0)
 			if map.has_method("sky_below") and at.y < map.sky_below():
 				# A rope that hangs over the cloud has no ground for its machine.
-				RecipeProps.place_effect(self, map.title, "contraption", spec.id, spec.from)
+				var _made := RecipeProps.place_effect(self, map.title, "contraption", spec.id, spec.from)
 				return
 			width = 1.45
 			height = 1.8
@@ -677,7 +677,7 @@ func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
 	var scale := 0.58 if recipe == "gauge" else 0.42
 	_skin_views(spec, recipe, frame, Transform3D(Basis.from_scale(Vector3.ONE * scale), offset), "base", false)
 	if spec.kind in ["thermal", "cable"]:
-		RecipeProps.place_effect(self, map.title, "contraption", spec.id, spec.from if spec.kind == "cable" else item.base)
+		item["effects"] = RecipeProps.place_effect(self, map.title, "contraption", spec.id, spec.from if spec.kind == "cable" else item.base)
 
 
 # A lift eases out quadratically and returns linearly. Scale both
@@ -3182,7 +3182,8 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 		devil.position = base
 		devil.build(float(spec["radius"]), float(spec["height"]), FxLibrary.erosion_atlas())
 		add_child(devil)
-		return {"spec": spec, "base": base, "air": RisingAir.new(spec), "looks": devil.looks}
+		return {"spec": spec, "base": base, "air": RisingAir.new(spec), "looks": devil.looks,
+			"effects": RecipeProps.place_effect(self, map.title, "contraption", spec["id"], base)}
 	var column := MeshInstance3D.new()
 	var th := float(spec["height"])
 	column.mesh = PropMeshes.fluted_plume_column(float(spec["radius"]) * 0.5, float(spec["radius"]) * 1.3, th)
@@ -3220,6 +3221,8 @@ func _show_air(t: Dictionary, delta: float) -> void:
 		for look: ShaderMaterial in t["looks"]:
 			look.set_shader_parameter("shown", air.shown)
 			look.set_shader_parameter("lag_s", air.lag_s)
+		for effect: Node3D in t.get("effects", []):
+			effect.call("set_level", air.shown)
 
 
 # A vent may open in a piece of the park, such as a plate over a hole, that stands a little over the ground and is

@@ -32,3 +32,15 @@ static func mine(test: Object, files: Array) -> int:
 static func all_there(t: T, files: Array, shares := files.size()) -> void:
 	var missing := files.filter(func(file: String) -> bool: return not FileAccess.file_exists(TESTS + file + ".gd"))
 	var _whole := t.eq("every share has its file", [files.size(), missing], [shares, []])
+
+
+# For a test that names what each file plays, {file: [parts]}: no part is lost, none is played twice, every file is there.
+static func check_whole(t: T, shares: Dictionary, parts: Array) -> void:
+	var run := []
+	for file: String in shares:
+		run.append_array(shares[file])
+	run.sort()
+	var all := parts.duplicate()
+	all.sort()
+	var _whole := t.eq("the files together play every part once", run, all)
+	all_there(t, shares.keys())
