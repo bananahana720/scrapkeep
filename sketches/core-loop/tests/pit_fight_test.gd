@@ -414,7 +414,7 @@ func _wakes() -> void:
 		"%d landed, %d leaving, lock %s" % [crew.size(), locks.leaving().size(), locks.lock_state])
 	# Out of sight a leaving machine is taken away, so its last place counts.
 	var gained := []
-	gained.resize(crew.size())
+	var _sized := gained.resize(crew.size())
 	gained.fill(0.0)
 	for tick in 2 * Engine.physics_ticks_per_second:
 		await physics_frame
