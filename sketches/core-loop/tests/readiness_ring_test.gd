@@ -17,7 +17,7 @@ const RATES := {1: 60, 2: 90, 3: 120, 4: 60, 5: 90, 6: 120}
 const FADED_S := Beacon.RING_FADE_S + 0.2
 # Near enough to see the line, and on the Dam, whose fight starts 82 m from the Warden, still before the fight.
 const OUTSIDE_M := 40.0
-# The rows of the Dam, the Pit and the Crown say so: in the first two the fight starts far outside the line. In the
+# The rows of the Dam, the Pit and the Crown say so: in the first two the fight starts outside the line, the Pit's at 60 m. In the
 # Flume the pump owns the floor and takes the line away.
 const WITHOUT := ["park_dam", "park_flume", "park_pit", "park_crown"]
 
