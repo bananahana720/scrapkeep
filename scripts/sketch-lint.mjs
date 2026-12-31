@@ -5,6 +5,7 @@ import { sideOf } from "./asset-preset.mjs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { checkPreset, openedFiles } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
+import { lintDeviceRoom } from "./lib/device-room.mjs";
 import { bareCover, measureLinings, offGround, readTrianglesFlat } from "./lib/linings.mjs";
 import { parkIds, staleMaps } from "./park-bakes.mjs";
 import { runModelCheck } from "./model-check.mjs";
@@ -3803,6 +3804,13 @@ function lintPromises(directory, relative) {
         { unconditional: true },
       ),
     );
+  }
+  const parks = path.join(directory, "src/world/park");
+  for (const name of existsSync(parks) ? readdirSync(parks) : []) {
+    if (!/^park_\w+\.json$/.test(name)) continue;
+    const file = `${relative}/src/world/park/${name}`;
+    const text = readFileSync(path.join(parks, name), "utf8");
+    findings.push(...lintDeviceRoom({ path: file, text }));
   }
   const seenSrcRels = new Set();
   for (const file of srcFiles) {
