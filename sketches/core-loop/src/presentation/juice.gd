@@ -1029,7 +1029,7 @@ func _flush_kills() -> void:
 	_kills.clear()
 	if Thunder.on:
 		_break_crowd(now)
-	for mark in [4, 8] if Thunder.on else [2, 4, 8]:
+	for mark in [4, 8] if Thunder.on and _ball_wrecks > 0 else [2, 4, 8]:
 		if before < mark and _multi_size >= mark:
 			_log_push(multi_log, [mark, now])
 			if not Thunder.on:
