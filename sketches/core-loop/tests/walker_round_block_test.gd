@@ -38,30 +38,8 @@ func _attacks_after(block_m: float, way: Vector3) -> float:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	await _frames(Engine.physics_ticks_per_second)
-	var terrain = _game.ctx.terrain
-	var block: StaticBody3D = null
-	if block_m > 0.0:
-		block = StaticBody3D.new()
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = Vector3(block_m, 30.0, 1.0)
-		block.add_child(shape)
-		root.add_child(block)
-		var at := _ball + way * BLOCK_AT
-		block.global_transform = Transform3D(Basis.looking_at(way), Vector3(at.x, terrain.height(at.x, at.z), at.z))
-	var from := _ball + way * FROM
-	var unit = _game.combat.spawn_enemy("chaser", terrain.drop_point(from.x, from.z, 1.8))
-	unit.hp = 1000000.0
-	var after := -1.0
-	for tick in int(WAIT_S * Engine.physics_ticks_per_second):
-		await _frames(1)
-		if unit.state_name() == "windup":
-			after = float(tick) / Engine.physics_ticks_per_second
-			break
-	unit.free()
-	if block != null:
-		block.free()
-	return after
+	var block := _block(_ball + way * BLOCK_AT, way, block_m) if block_m > 0.0 else null
+	return await _winds_up_after(_ball + way * FROM, block)
 
 
 # Seconds until a chaser winds up that stands this far from the ball, just beside the way out, with a wall on the side it
@@ -74,17 +52,25 @@ func _attacks_from_the_edge(far: float, side: float) -> float:
 	var yaw := LandingBook.exit_yaw() + side * (LandingBook.exit_half() + EDGE_RAD)
 	var out := Vector3(sin(yaw), 0.0, cos(yaw))
 	var along := Vector3(out.z, 0.0, -out.x) * side
-	var terrain = _game.ctx.terrain
 	var from := _ball + out * far
-	var wall := StaticBody3D.new()
+	return await _winds_up_after(from, _block(from + along * 1.6, along, 4.0))
+
+
+func _block(at: Vector3, way: Vector3, wide_m: float) -> StaticBody3D:
+	var block := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(4.0, 30.0, 1.0)
-	wall.add_child(shape)
-	root.add_child(wall)
-	var at := from + along * 1.6
-	wall.global_transform = Transform3D(Basis.looking_at(along), Vector3(at.x, terrain.height(at.x, at.z), at.z))
-	var unit = _game.combat.spawn_enemy("chaser", terrain.drop_point(from.x, from.z, 1.8))
+	var box := BoxShape3D.new()
+	box.size = Vector3(wide_m, 30.0, 1.0)
+	shape.shape = box
+	block.add_child(shape)
+	root.add_child(block)
+	block.global_transform = Transform3D(Basis.looking_at(way), Vector3(at.x, _game.ctx.terrain.height(at.x, at.z), at.z))
+	return block
+
+
+# Puts a chaser there and takes it and the block away again.
+func _winds_up_after(from: Vector3, block: StaticBody3D) -> float:
+	var unit = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(from.x, from.z, 1.8))
 	unit.hp = 1000000.0
 	var after := -1.0
 	for tick in int(WAIT_S * Engine.physics_ticks_per_second):
@@ -93,7 +79,8 @@ func _attacks_from_the_edge(far: float, side: float) -> float:
 			after = float(tick) / Engine.physics_ticks_per_second
 			break
 	unit.free()
-	wall.free()
+	if block != null:
+		block.free()
 	return after
 
 
@@ -131,4 +118,5 @@ func _pass(rate: String) -> void:
 	for far: float in [8.0, 11.0]:
 		for side: float in [-1.0, 1.0]:
 			var late: float = await _attacks_from_the_edge(far, side)
+			@warning_ignore("return_value_discarded")
 			_t.check(rate + "a wall beside it, %.0f m off at the edge of the way out, does not hold it, %d" % [far, side], late >= 0.0, "%.2f s" % late)
