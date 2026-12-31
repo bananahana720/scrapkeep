@@ -326,7 +326,7 @@ func _step_toy_physics(delta: float, player: Node3D, enemies: Array) -> void:
 
 	match phase:
 		Phase.IDLE:
-			_apply_blade_transform(_rest_rad, true)
+			_apply_blade_transform(_rest_rad, not has_ball or _ball_clear_of_blade(ball_pos, _rest_rad))
 		Phase.SNAPPING:
 			var prev_angle := _angle_rad
 			_phase_t += delta

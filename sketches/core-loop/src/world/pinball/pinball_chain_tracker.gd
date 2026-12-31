@@ -65,6 +65,8 @@ func enemy_chain_count(enemy: Node3D) -> int:
 func on_enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, into_speed: float) -> Dictionary:
 	if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and bool(enemy.is_dead())):
 		return {}
+	if into_speed < KineticToyBase.THROWN_MPS:
+		return {}
 	var eid := enemy.get_instance_id()
 	var row: Dictionary = _enemy_chains.get(eid, {"hits": 0, "timer": 0.0})
 	row["hits"] = int(row["hits"]) + 1
@@ -152,8 +154,8 @@ func step(delta: float, enemies: Array) -> Array[Dictionary]:
 		var flat := Vector3(cvel.x, 0.0, cvel.z)
 		var speed := flat.length()
 		if carrier.has_method("knocked_speed"):
-			speed = maxf(speed, float(carrier.knocked_speed()))
-		if speed < Weapons.PIN_MIN_SPEED or flat.length_squared() < 0.25:
+			speed = float(carrier.knocked_speed())
+		if speed < maxf(Weapons.PIN_MIN_SPEED, KineticToyBase.THROWN_MPS) or flat.length_squared() < 0.25:
 			continue
 
 		var heading := flat.normalized()

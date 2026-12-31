@@ -20,6 +20,7 @@ const Chaser := preload("res://src/combat/chaser.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const KineticToyBase := preload("res://src/world/pinball/kinetic_toy_base.gd")
 const ArenaFlipperToy := preload("res://src/world/pinball/arena_flipper_toy.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const PinballChainTracker := preload("res://src/world/pinball/pinball_chain_tracker.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
@@ -31,11 +32,15 @@ const ARENA_HALF_L := 34.0
 # Higher than any toy throws the ball: the flipper tops out at 15 m/s up and a jump adds to it, about 6.6 m in all.
 const WALL_HEIGHT := 8.0
 const WALL_THICK := 2.4
+const RAM_REACH_M := 2.5
+const RAM_AGAIN_S := 0.5
+const RAM_DAMAGE_PER_MPS := 1.0
 const SHOT_COOLDOWN_S := 0.16
 const SHOT_SPEED := 86.0
 const SHOT_RANGE := 90.0
-const SHOT_DAMAGE := 12.0
-const SHOT_KNOCK := 9.0
+const SHOT_DAMAGE := 6.0
+# Less than a throw: shots push a machine about, only a ram or a toy throws it.
+const SHOT_KNOCK := 6.0
 const AUDIO_POOL_SIZE := 10
 
 const INITIAL_SQUAD_POSITIONS: Array[Vector3] = [
@@ -82,6 +87,7 @@ var tracker: PinballChainTracker = PinballChainTracker.new()
 var audio_cue_log: Array[Dictionary] = []
 
 var _toys: Array[KineticToyBase] = []
+var _ram_cd: Dictionary[int, float] = {}
 var _collider_to_toy: Dictionary = {}
 var _shared_chain_state: Dictionary = {}
 var _shared_corner_history: Array = []
@@ -250,6 +256,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if is_instance_valid(player) and is_instance_valid(camera):
 		player.drive_basis = camera.yaw_basis()
+	var ball_at: Vector3 = player.ball_position()
+	if absf(ball_at.x) > ARENA_HALF_W + WALL_THICK or absf(ball_at.z) > ARENA_HALF_L + WALL_THICK:
+		reset_ball()  # leapt over the rim: this is a test bowl, so back to the start
 	_step_player_fire(delta)
 
 	var alive := live_enemies()
@@ -261,6 +270,7 @@ func _physics_process(delta: float) -> void:
 	for toy in _toys:
 		toy.step_toy(delta, player, alive)
 
+	_step_ram(delta, alive)
 	var pin_events := tracker.step(delta, alive)
 	for ev in pin_events:
 		var at: Vector3 = ev["at"]
@@ -270,6 +280,27 @@ func _physics_process(delta: float) -> void:
 
 	_prune_dead_enemies()
 	_update_hud(alive.size())
+
+
+# The run's ram stands in here in short, and like it needs cruising speed: the ball drives a machine on along the line it came in, as fast as the ball rolls.
+# That aim is what the bowl is for: the ram sends the machine into a bumper, a wall or the next machine.
+func _step_ram(delta: float, alive: Array[Node3D]) -> void:
+	for id: int in _ram_cd.keys():
+		_ram_cd[id] = float(_ram_cd[id]) - delta
+		if _ram_cd[id] <= 0.0:
+			_ram_cd.erase(id)
+	var speed: float = player.planar_velocity().length()
+	if player.speed_tier() < SpeedTier.CRUISE:
+		return
+	var way: Vector3 = player.planar_velocity() / speed
+	for enemy in alive:
+		var to: Vector3 = enemy.global_position - player.ball_position()
+		var flat := Vector3(to.x, 0.0, to.z)
+		if _ram_cd.has(enemy.get_instance_id()) or absf(to.y) > 2.0 or flat.length() > RAM_REACH_M or flat.dot(way) <= 0.0:
+			continue
+		_ram_cd[enemy.get_instance_id()] = RAM_AGAIN_S
+		enemy.call("redirect_knock", (way + flat.normalized()).normalized(), speed, 3.0)
+		enemy.call("take_damage", speed * RAM_DAMAGE_PER_MPS)
 
 
 func _step_player_fire(delta: float) -> void:

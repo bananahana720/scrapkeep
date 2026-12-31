@@ -284,7 +284,8 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 
 	# 2. Verify .tres config tunability (PopBumper enemy_impulse & cooldown_s)
 	var bumper: PopBumperToy = arena.get_node("Toys/BumperSouth") as PopBumperToy
-	var _e_default: Node3D = arena.spawn_enemy_at(bumper.global_position + Vector3(0.0, 0.0, 2.2), 4.0)
+	var _e_default: CharacterBody3D = arena.spawn_enemy_at(bumper.global_position + Vector3(0.0, 0.0, 2.2), 4.0) as CharacterBody3D
+	_e_default.call("redirect_knock", Vector3.FORWARD, 20.0, 0.0)
 	var default_box := {"spd": 0.0}
 	var cap_default := func(_toy, _e, imp: Vector3, _dmg: float, _st: int) -> void:
 		default_box["spd"] = Vector2(imp.x, imp.z).length()
@@ -297,7 +298,8 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 	boosted_cfg.cooldown_s = 0.07
 	bumper.setup_toy(boosted_cfg, {}, [])
 	arena.clear_enemies()
-	var _e_boosted: Node3D = arena.spawn_enemy_at(bumper.global_position + Vector3(0.0, 0.0, 2.2), 4.0)
+	var _e_boosted: CharacterBody3D = arena.spawn_enemy_at(bumper.global_position + Vector3(0.0, 0.0, 2.2), 4.0) as CharacterBody3D
+	_e_boosted.call("redirect_knock", Vector3.FORWARD, 20.0, 0.0)
 	var boosted_box := {"spd": 0.0}
 	var cap_boosted := func(_toy, _e, imp: Vector3, _dmg: float, _st: int) -> void:
 		boosted_box["spd"] = Vector2(imp.x, imp.z).length()
@@ -344,7 +346,7 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 	await _step_physics(0.25)
 	var post_dir: Vector3 = s_bolt["dir"]
 	t.check("Slingshot force-ricochets bolt into front hemisphere with boosted damage",
-		int(s_bolt.get("slingshot_ricochets", 0)) >= 1 and float(s_bolt["damage"]) > 16.0 and post_dir.dot(f_n) >= 0.2,
+		int(s_bolt.get("slingshot_ricochets", 0)) >= 1 and float(s_bolt["damage"]) > arena.SHOT_DAMAGE * 1.4 and post_dir.dot(f_n) >= 0.2,
 		"rics=%d dmg=%.1f dot=%.2f" % [int(s_bolt.get("slingshot_ricochets", 0)), float(s_bolt["damage"]), post_dir.dot(f_n)])
 	t.check("Slingshot front-hemisphere ricochet ignores enemy behind slingshot",
 		float(rear_enemy.get("hp")) >= 230.0, "rear_hp=%.1f front_hp=%.1f" % [float(rear_enemy.get("hp")), float(front_enemy.get("hp"))])
@@ -427,17 +429,18 @@ func _test_live_scene_and_all_four_toys(t) -> void:
 	# 7c. What walks into a bumper is only bounced; what is thrown into it is hurt
 	var cap: Node3D = arena.get_node("Toys").get_children().filter(func(x: Node3D) -> bool: return x is PopBumperToy)[0]
 	var hurt := {}
-	for came: float in [5.0, 20.0]:
+	for came: float in [5.0, 12.0, 24.0]:
 		cap.reset_toy()
 		var walker := FakeEnemy.new()
 		arena.add_child(walker)
 		walker.global_position = cap.global_position + Vector3(1.0, 1.0, 0.0)
-		walker.velocity = Vector3(-came, 0.0, 0.0)
+		walker.set("_knock_vel", Vector3(-came, 0.0, 0.0))
 		cap.step_toy(1.0 / Engine.physics_ticks_per_second, null, [walker])
 		t.check("a bumper throws a machine that comes at %.0f m/s" % came, walker.knocks == 1)
 		hurt[came] = 80.0 - walker.hp
 		walker.free()
-	t.check("only a thrown machine is hurt", hurt[5.0] == 0.0 and hurt[20.0] > 0.0, str(hurt))
+	t.check("only a thrown machine is hurt", hurt[5.0] == 0.0 and hurt[12.0] > 0.0, str(hurt))
+	t.check("a machine thrown twice as hard is hurt twice as much", absf(hurt[24.0] - 2.0 * hurt[12.0]) < 0.1, str(hurt))
 
 	# 8. Multi-toy Chain + Bowling + Native Wall-Slam Integration
 	arena.respawn_squad()

@@ -371,7 +371,9 @@ func _step_enemies(delta: float, enemies: Array, face: Dictionary) -> void:
 
 
 func _fling_enemy(enemy: Node3D, n_out: Vector3, force_mult: float) -> void:
-	var hurts := force_mult > 1.0 or _was_thrown(enemy)
+	if force_mult <= 1.0 and not _was_thrown(enemy):
+		_nudge_off(enemy, n_out)
+		return
 	var fling_dir := n_out
 	if enemy.get("velocity") is Vector3:
 		var ev := Vector3(enemy.velocity.x, 0.0, enemy.velocity.z)
@@ -381,6 +383,7 @@ func _fling_enemy(enemy: Node3D, n_out: Vector3, force_mult: float) -> void:
 				fling_dir = (n_out * (1.0 - _cfg.enemy_tangent_blend) + refl * _cfg.enemy_tangent_blend).normalized()
 	var oc_f := _cfg.overcharge_force_mult if _overcharge_left > 0.0 else 1.0
 	var oc_d := _cfg.overcharge_damage_mult if _overcharge_left > 0.0 else 1.0
+	var worth := _throw_worth(enemy)
 	var res := PinMath.launch_enemy_chain(
 		enemy,
 		fling_dir,
@@ -396,8 +399,8 @@ func _fling_enemy(enemy: Node3D, n_out: Vector3, force_mult: float) -> void:
 		_cfg.max_chain_stacks
 	)
 	var stacks := int(res["stacks"])
-	var dmg := (_cfg.contact_damage + float(stacks) * _cfg.chain_damage_step) * oc_d
-	var dealt := _apply_enemy_damage(enemy, dmg, "slingshot") if hurts else 0.0
+	var dmg := (_cfg.contact_damage + float(stacks) * _cfg.chain_damage_step) * oc_d * worth
+	var dealt := _apply_enemy_damage(enemy, dmg, "slingshot")
 	enemy_launched.emit(self, enemy, res["velocity"] as Vector3, dealt, stacks)
 
 

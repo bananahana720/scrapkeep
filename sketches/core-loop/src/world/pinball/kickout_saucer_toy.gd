@@ -349,6 +349,13 @@ func _eject_enemy(enemy: Node3D) -> void:
 	var dmg_mult := _cfg.overload_damage_mult if overloaded else 1.0
 	if enemy.has_method("clear_field_velocity"):
 		enemy.clear_field_velocity()
+	_mark_reentry(enemy)
+	if not overloaded:
+		# Only a shot fires the machine in it down the lane. Unshot, it lets go.
+		_nudge_off(enemy, dir)
+		saucer_ejected.emit(self, "enemy", dir * NUDGE_MPS, false)
+		_finish_cycle()
+		return
 	var res := PinMath.launch_enemy_chain(
 		enemy,
 		dir,
@@ -368,7 +375,6 @@ func _eject_enemy(enemy: Node3D) -> void:
 	var stacks := int(res["stacks"])
 	var dmg := (_cfg.contact_damage + float(stacks) * _cfg.chain_damage_step) * dmg_mult
 	var dealt := _apply_enemy_damage(enemy, dmg, "kickout_saucer")
-	_mark_reentry(enemy)
 	_active_bowlers.append({
 		"enemy": weakref(enemy),
 		"left": _cfg.lane_bowl_duration_s,

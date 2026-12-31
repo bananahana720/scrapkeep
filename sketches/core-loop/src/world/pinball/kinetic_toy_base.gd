@@ -21,6 +21,8 @@ signal shell_deflected(toy: KineticToyBase, shell: Node3D, at: Vector3)
 
 # Faster than any machine walks.
 const THROWN_MPS := 9.0
+const THROW_WORTH_MOST := 3.0
+const NUDGE_MPS := 7.0
 
 var toy_kind: String = "toy"
 var trigger_count: int = 0
@@ -185,13 +187,24 @@ static func _player_active(player: Node3D) -> bool:
 	return true
 
 
-# What the player throws at a toy gets hurt; what only walks into one is bounced and no more, or the bowl would play itself.
+# What the player throws at a toy gets hurt; what only walks into one is nudged off, slower than a throw, or the bowl would play itself.
 # Ask before the toy launches it, while it still has the speed it came with.
 static func _was_thrown(enemy: Node3D) -> bool:
-	var came := Vector3.ZERO
-	if enemy.get("velocity") is Vector3:
-		came = enemy.velocity
-	return Vector2(came.x, came.z).length() >= THROWN_MPS or (enemy.has_method("knocked_speed") and float(enemy.knocked_speed()) >= THROWN_MPS)
+	# Its own lunge is fast too, so only the speed of a knock counts.
+	return enemy.has_method("knocked_speed") and float(enemy.call("knocked_speed")) >= THROWN_MPS
+
+
+# The harder it was thrown in, the more the toy hurts it, so a fast aimed ram beats a push.
+# Ask before the launch, like _was_thrown.
+static func _throw_worth(enemy: Node3D) -> float:
+	if not enemy.has_method("knocked_speed"):
+		return 1.0
+	return clampf(float(enemy.call("knocked_speed")) / THROWN_MPS, 1.0, THROW_WORTH_MOST)
+
+
+static func _nudge_off(enemy: Node3D, away: Vector3) -> void:
+	if enemy.has_method("redirect_knock"):
+		enemy.redirect_knock(away, NUDGE_MPS, 2.0)
 
 
 static func _apply_enemy_damage(enemy: Node3D, damage: float, source_tag: String) -> float:

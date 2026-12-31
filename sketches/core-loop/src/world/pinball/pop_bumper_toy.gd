@@ -392,12 +392,15 @@ func _detonate_enemy_blast(enemies: Array, blast_r: float, force_mult: float, bo
 
 
 func _launch_single_enemy(enemy: Node3D, near: Vector3, force_mult: float, bonus_dmg: float, set_off := true) -> void:
-	var hurts := set_off or _was_thrown(enemy)
 	var away := Vector3(near.x - global_position.x, 0.0, near.z - global_position.z)
 	away = away.normalized() if away.length_squared() > 1e-4 else Vector3.FORWARD
+	if not set_off and not _was_thrown(enemy):
+		_nudge_off(enemy, away)
+		return
 	var oc_f := _cfg.overcharge_force_mult if _overcharge_left > 0.0 else 1.0
 	var oc_d := _cfg.overcharge_damage_mult if _overcharge_left > 0.0 else 1.0
 
+	var worth := _throw_worth(enemy)
 	var res := PinMath.launch_enemy_chain(
 		enemy,
 		away,
@@ -413,8 +416,8 @@ func _launch_single_enemy(enemy: Node3D, near: Vector3, force_mult: float, bonus
 		_cfg.max_chain_stacks
 	)
 	var stacks := int(res["stacks"])
-	var dmg := (_cfg.contact_damage + float(stacks) * _cfg.chain_damage_step + bonus_dmg) * force_mult * oc_d
-	var dealt := _apply_enemy_damage(enemy, dmg, "pop_bumper") if hurts else 0.0
+	var dmg := (_cfg.contact_damage + float(stacks) * _cfg.chain_damage_step + bonus_dmg) * force_mult * oc_d * worth
+	var dealt := _apply_enemy_damage(enemy, dmg, "pop_bumper")
 	enemy_launched.emit(self, enemy, res["velocity"] as Vector3, dealt, stacks)
 
 
