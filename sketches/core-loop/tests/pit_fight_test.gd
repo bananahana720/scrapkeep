@@ -9,7 +9,6 @@ extends SceneTree
 # Before all that, balls roll over the lid he waits under, and nobody is hit.
 # `-- hz=60` runs another clock. `-- lid`, `-- skip0`, `-- skip1`, `-- fast`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry`, `-- blows` or `-- fight` runs one part.
 
-const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const T := preload("res://tests/support/t.gd")
 const Shares := preload("res://tests/support/shares.gd")
 const Game := preload("res://src/game.gd")
