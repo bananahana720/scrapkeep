@@ -58,6 +58,7 @@ func _all() -> void:
 		await _thrown_back(hz)
 		for mps: float in [12.0, 24.0, 34.0]:
 			await _wreck_rides(hz, mps)
+		await _play_ends(hz)
 		for launch: float in [RAM_MPS, 13.0]:
 			await _turned_away(hz, launch)
 	_window()
@@ -161,6 +162,39 @@ func _wreck_rides(hz: int, mps: float) -> void:
 	EnemyClips.headless = false
 	_t.check("%d Hz, at %.0f m/s the wreck's ring lasts" % [hz, mps], rang >= 1.1 and behind == 0, "%.2f s, %d steps behind the ball" % [rang, behind])
 	_t.check("%d Hz, at %.0f m/s its body rides with it in one piece" % [hz, mps], off < 1.6, "%.1f m apart at most" % off)
+
+
+# Play ends while a thrown wreck flies: its body breaks up and does not hang in the air.
+func _play_ends(hz: int) -> void:
+	EnemyClips.headless = true
+	_source.hold = {}
+	_game.player.reset_to(_spot("open"))
+	_clear_away()
+	var spot := _spot("open")
+	var first := _still(spot + Vector3(0.0, 0.0, 9.0))
+	first.hp = 5.0
+	var body: Array[Node] = []
+	first.died.connect(func(_at: Vector3, _worth: int) -> void: body.append(first.seated_clips()))
+	for i in 2:
+		await physics_frame
+	_game.player.reset_to(spot, Vector3(0.0, 0.0, RAM_MPS))
+	_threw.clear()
+	var since := 0
+	for i in 3 * hz:
+		await physics_frame
+		since = since + 1 if not body.is_empty() else 0
+		if since == int(0.6 * hz):
+			_source.press = {"fire_pressed": true}
+		if not _threw.is_empty():
+			break
+	await physics_frame
+	var flew: bool = not body.is_empty() and is_instance_valid(body[0]) and (body[0].get_parent() as Node3D).is_visible_in_tree()
+	_game.combat.machine_throw.clear()
+	for i in int(0.2 * hz):
+		await physics_frame
+	var hangs: bool = is_instance_valid(body[0]) and (body[0].get_parent() as Node3D).is_visible_in_tree() if not body.is_empty() else true
+	EnemyClips.headless = false
+	_t.check("%d Hz, when play ends a thrown wreck does not hang in the air" % hz, flew and not hangs, "flew %s, hangs %s" % [flew, hangs])
 
 
 # The ball turns round right after the ram. The wreck flies out and is gone, and a press after that throws nothing.
