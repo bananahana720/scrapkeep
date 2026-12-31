@@ -1,5 +1,6 @@
 extends "res://tests/thunder_test.gd"
 
+const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const RamReady := preload("res://src/presentation/ram_ready.gd")
 
 # The guns open a machine and the ball finishes it (src/presentation/ram_ready.gd):
@@ -9,6 +10,7 @@ const RamReady := preload("res://src/presentation/ram_ready.gd")
 #   d  the lid shuts when the machine is mended and when the next park begins, and it takes no health
 #   g  its colours are neither danger nor goal
 #   h  the plate hangs on the metal of every kind
+#   i  the shape of the metal is worked out before the fight
 #   e  a shot ticks on the pad, but never over the feel of a ram
 
 const FULL := 400.0
@@ -91,6 +93,15 @@ func _colours() -> void:
 
 # h: on every kind the plate hangs on metal that is drawn, and stays there when that part moves.
 func _hangs() -> void:
+	for kind in ["lobber", "hooker"]:
+		var holder := BakeWarm.spawn_view(load("res://src/combat/%s.gd" % kind), _game, _game.player, null)
+		BakeWarm.death_warm(holder)
+		var enemy: Node3D = _game.ctx.spawner.spawn_enemy(kind, _game.player.ball_position() + FAR * 3.0 + Vector3.UP * 12.0)
+		var bare := RamReady.metal_views(enemy).filter(func(row): return not row[0].mesh.has_meta(RamReady.SHAPE))
+		t.check("i %s: its shape is known before the fight" % kind, not RamReady.metal_views(enemy).is_empty() and bare.is_empty(), str(bare))
+		holder.queue_free()
+		enemy.queue_free()
+		await physics_frame
 	for kind in ["chaser", "lobber", "hooker", "mag_trapper", "plated_brute", "netcaster", "gyro_jammer", "swatter", "winch_drone"]:
 		var enemy: Node3D = _game.ctx.spawner.spawn_enemy(kind, _game.player.ball_position() + FAR * 3.0 + Vector3.UP * 12.0)
 		await _quiet(0.1)

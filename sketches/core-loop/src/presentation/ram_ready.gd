@@ -14,6 +14,7 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
 const MARK := &"ram_ready"
+const SHAPE := &"ram_ready_shape"
 # The torn plate, in shares of the body's radius.
 const SHELL_R := 0.98
 const SHELL_ARC := deg_to_rad(62.0)
@@ -227,7 +228,7 @@ func _hold(lid: Dictionary) -> void:
 
 
 # What is drawn of its body: every view and the way from its body into it.
-static func _metal_views(enemy: Node3D) -> Array:
+static func metal_views(enemy: Node3D) -> Array:
 	var into := enemy.global_transform.affine_inverse()
 	var own := enemy.get_node_or_null(^"LooseLid")
 	var out := []
@@ -238,6 +239,18 @@ static func _metal_views(enemy: Node3D) -> Array:
 	return out
 
 
+# Building the shape of a mesh takes milliseconds, so it is done once, before the fight (BakeWarm.death_warm).
+static func _shape_of(mesh: Mesh) -> TriangleMesh:
+	if not mesh.has_meta(SHAPE):
+		mesh.set_meta(SHAPE, mesh.generate_triangle_mesh())
+	return mesh.get_meta(SHAPE)
+
+
+static func warm(enemy: Node3D) -> void:
+	if enemy.has_method("fight") and enemy.call("fight") == "":
+		metal_of(enemy)
+
+
 # Where a line through the body first meets metal: its part, the place on it, and the same place on the body.
 static func _meets(views: Array, from: Vector3, to: Vector3) -> Dictionary:
 	var hit := {}
@@ -246,7 +259,7 @@ static func _meets(views: Array, from: Vector3, to: Vector3) -> Dictionary:
 		var view: MeshInstance3D = row[0]
 		var place: Transform3D = row[1]
 		var back := place.affine_inverse()
-		var met := view.mesh.generate_triangle_mesh().intersect_segment(back * from, back * to)
+		var met := _shape_of(view.mesh).intersect_segment(back * from, back * to)
 		if met.is_empty():
 			continue
 		var spot: Vector3 = met["position"]
@@ -274,7 +287,7 @@ static func _body_box(enemy: Node3D, views: Array) -> AABB:
 
 # The part and the place on it where the plate hangs, on the machine's right side.
 static func metal_of(enemy: Node3D) -> Dictionary:
-	var views := _metal_views(enemy)
+	var views := metal_views(enemy)
 	var box := _body_box(enemy, views)
 	var best := {}
 	var most := -INF
@@ -293,7 +306,7 @@ static func metal_of(enemy: Node3D) -> Dictionary:
 
 # Where it burns, on its body.
 static func seam_of(enemy: Node3D) -> Vector3:
-	var views := _metal_views(enemy)
+	var views := metal_views(enemy)
 	var box := _body_box(enemy, views)
 	var size := _body_radius(enemy) * DRAWN
 	var best := SEAM * size
