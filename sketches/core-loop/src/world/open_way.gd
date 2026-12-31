@@ -32,10 +32,10 @@ const UP_M := 1.0
 # looked for while the blow lands.
 static func listen(ctx: Context, seen: Callable) -> void:
 	var events: GameEvents = ctx.events
-	events.player_blow.connect(_look.bind(ctx, seen))
+	events.player_blow.connect(look_back.bind(ctx, seen))
 
 
-static func _look(blow: Dictionary, ctx: Context, seen: Callable) -> void:
+static func look_back(blow: Dictionary, ctx: Context, seen: Callable) -> void:
 	var run: RunState = ctx.run
 	if not run.took_last_health():
 		return
