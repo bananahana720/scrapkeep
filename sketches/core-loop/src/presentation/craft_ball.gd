@@ -97,6 +97,8 @@ var _stem := ""
 var _wall := {}
 var _stripe := Color.TRANSPARENT
 var _outside: Array[ShaderMaterial] = []
+# Held until the views are gone: the engine reads a view's own materials once more while it takes the view down.
+var _seat_metal: ShaderMaterial
 var _pilot: Array[ShaderMaterial] = []
 var _forged := {}
 var _sweep := 0.0
@@ -243,7 +245,9 @@ func build(stem: String, core: Node3D) -> void:
 		for i in view.get_surface_override_material_count():
 			view.set_surface_override_material(i, mat)
 		mat.set_shader_parameter("by_side", view.name == &"Frame")
-		if view.name != &"Seat":
+		if view.name == &"Seat":
+			_seat_metal = mat
+		else:
 			_outside.append(mat)
 	_hook = model.find_child("Hook", true, false) as Node3D
 	_arm = model.find_child("HookArm", true, false) as Node3D
