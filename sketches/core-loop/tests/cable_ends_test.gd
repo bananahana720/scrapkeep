@@ -4,7 +4,7 @@ extends SceneTree
 # at that end, on a mast or on none, never hides the ball: what lies between the two is thin, and what the lens flies
 # through is gone. When the lens has left, everything is whole again in its own paint.
 # PLANT --plant-untied -> [stage 2, forecourt_headhouse_zip, on a mast: nothing at its end hides the ball]
-# PLANT --plant-stays-thin -> [its end is whole when the lens has left]
+# PLANT --plant-stays-thin -> [stage 1, bend_cable, on a mast: its end is whole when the lens has left]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
