@@ -58,6 +58,10 @@ class Answers:
 			var far := enemy.global_position.distance_to(ball)
 			if absf(enemy.global_position.y - ball.y) > 4.0 or far > nearest or (ringing and (far < 6.0 or enemy.get_instance_id() == held.get("id"))):
 				continue
+			# A machine behind a wall would have the robot push against that wall for good.
+			var sight := PhysicsRayQueryParameters3D.create(ball, enemy.global_position + Vector3.UP, 1)
+			if not player.get_world_3d().direct_space_state.intersect_ray(sight).is_empty():
+				continue
 			nearest = far
 			best = enemy
 		if best == null:
