@@ -2654,7 +2654,6 @@
     "sketches/core-loop/tests/spillway_zone_test.gd": 1,
     "sketches/core-loop/tests/spine_brake_slam_test.gd": 1,
     "sketches/core-loop/tests/spine_codex_test.gd": 1,
-    "sketches/core-loop/tests/spine_crush_test.gd": 1,
     "sketches/core-loop/tests/spine_heft_test.gd": 1,
     "sketches/core-loop/tests/spine_live_test.gd": 1,
     "sketches/core-loop/tests/spine_shove_retry_test.gd": 1,
