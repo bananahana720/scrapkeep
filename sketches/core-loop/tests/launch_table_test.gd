@@ -31,7 +31,7 @@ func _initialize() -> void:
 	_t.check("a bare launch picks the park table", _pick(false, "") == ParkDefs)
 	var _r1 := _t.eq("with every stage there is once the launch goes beyond the first six", ParkDefs.COUNT, (ParkDefs.ALL if Game.LAUNCH_BEYOND else ParkDefs.PARKS).size())
 	if not Game.LAUNCH_BEYOND:
-		_t.check("and the signs of the stages being built stay out of the run", not ParkDefs.worlds().any(func(world: int) -> bool: return Worlds.row(world).has("foe_signs")))
+		var _r3 := _t.check("and the signs of the stages being built stay out of the run", not ParkDefs.worlds().any(func(world: int) -> bool: return Worlds.row(world).has("foe_signs")))
 	_t.check("a test with no table keeps the legacy maps", _pick(true, "") == StageDefs)
 	_t.check("--table=default still reaches the legacy maps from a launch", _pick(false, "default") == StageDefs)
 	var _r2 := _t.check("a test can still pick the park table", _pick(true, "park") == ParkDefs)
