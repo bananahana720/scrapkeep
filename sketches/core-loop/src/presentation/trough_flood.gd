@@ -13,8 +13,14 @@ const FALL := preload("res://src/world/trough_fall.gdshader")
 
 # Water bursts over the rims this far in front of the head, so the rider sees it overtake before it arrives.
 const RIM_AHEAD_M := 26.0
+# The spray of the head and the jets on the rims take turns, one a frame, the head every other time, unless the water has run
+# this much further since.
+const TURNS := [0, 1, 0, 2]
+const LAGS_M := 3.0
 const HEARD_FROM_M := 170.0
-const HEAD_UP_M := 2.5
+# The spray leaves the crest this far over the boards, and leans up the outside wall with it.
+const HEAD_UP_M := 3.9
+const HEAD_BACK_M := 2.0
 # The broken edge drips from the moment it breaks, and pours while the flood goes over it.
 const DRIP := 0.4
 # How much faster than the ball the water has to run before it splashes past it.
@@ -37,9 +43,12 @@ var _trough: Trough
 var _shell: ShaderMaterial
 var _sheets: Array[MeshInstance3D] = []
 var _fall: MeshInstance3D
+var _told: Array[Dictionary] = [{}, {}]
 var _drift: FloodDrift
 var _head: Node3D
 var _rims: Array[Node3D] = []
+var _placed_m := [INF, INF, INF]
+var _turn := 0
 var _lip: Node3D
 var _splash: Node3D
 var _dust: Array[Node3D] = []
@@ -122,26 +131,43 @@ static func _facing(along: Vector3) -> Basis:
 	return Basis(Vector3.UP.cross(along).normalized(), along.cross(Vector3.UP.cross(along)).normalized(), along.normalized())
 
 
+# Setting an anchor walks through all its emitters, so it only hears what changes.
+static func _tell(anchor: Node3D, level: float, paused := false) -> void:
+	var ends := level <= 0.0 or level >= 1.0
+	if anchor.paused != paused or absf(anchor.level - clampf(level, 0.0, 1.0)) > (0.0 if ends else 0.01):
+		anchor.set_level(level, paused)
+
+
 # Follows the ride for one drawn frame. A null ride is a dry trough.
 func show_ride(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float) -> void:
 	var live := ride != null and ride.phase == TroughRide.RUNNING
 	for i in 2:
-		_sheets[i].material_override.set_shader_parameter("front_m", _front_of(i, ride) if live else DRY_M)
-	_sheets[0].material_override.set_shader_parameter("gone_m", _gone(ride) if live else Vector2.ZERO)
+		_wet(i, "front_m", _front_of(i, ride) if live else DRY_M)
+	_wet(0, "gone_m", _gone(ride) if live else Vector2.ZERO)
 	_shell.set_shader_parameter("front_m", ride.trough_front if live else DRY_M)
+	var at_m := 0.0
 	if live:
-		var slip := velocity.dot(ride.line().tangent(ride.line().locate(ball).x)) - FLOW_MPS
+		at_m = ride.line().locate(ball).x
+		var slip := velocity.dot(ride.line().tangent(at_m)) - FLOW_MPS
 		_slip = lerpf(_slip, slip, 1.0 - exp(-4.0 * delta))
-		for sheet in _sheets:
-			sheet.material_override.set_shader_parameter("slip_mps", _slip)
+		for i in 2 if ride.on_ground_line else 1:
+			_sheets[i].material_override.set_shader_parameter("slip_mps", _slip)
+			_sheets[i].material_override.set_shader_parameter("ball_back_m", ride.front - at_m)
 	if live:
-		_drift.show_ride(ride, ball, delta)
-	elif not still():
+		_drift.show_ride(ride, ball, at_m, delta)
+	elif not _drift.is_still():
 		_drift.still()
-	_show_head(ride if live and ride.front < ride.line().total else null, ball)
+	_show_head(ride if live and ride.front < ride.line().total else null, at_m)
 	_show_fall(ride, live, delta)
 	_show_dust(ride)
-	_show_splash(ride if live else null, ball, velocity, delta)
+	_show_splash(ride if live else null, ball, at_m, velocity, delta)
+
+
+# A setting costs the same whether it changes or not, so the water only hears what does.
+func _wet(sheet: int, what: StringName, value: Variant) -> void:
+	if _told[sheet].get(what) != value:
+		_told[sheet][what] = value
+		_sheets[sheet].material_override.set_shader_parameter(what, value)
 
 
 # Where the water of a sheet starts. The flood in the trough runs on after the ball has gone on below, as long as any of it stands.
@@ -156,22 +182,38 @@ func _gone(ride: TroughRide) -> Vector2:
 	return Vector2(0.0 if ride.on_ground_line else _trough.spans[0].x, ride.gone_until())
 
 
-func _show_head(ride: TroughRide, ball: Vector3) -> void:
+func _show_head(ride: TroughRide, ball_m: float) -> void:
 	if ride == null:
+		_placed_m.fill(INF)
 		for anchor in [_head] + _rims:
-			anchor.set_level(0.0, true)
+			_tell(anchor, 0.0, true)
 		return
 	var over := ride.line()
-	var near := 1.0 - clampf(absf(over.locate(ball).x - ride.front) / HEARD_FROM_M, 0.0, 1.0)
-	_head.transform = Transform3D(_facing(over.tangent(ride.front)), over.at(ride.front) + Vector3.UP * HEAD_UP_M)
-	_head.set_level(near)
+	var near := 1.0 - clampf(absf(ball_m - ride.front) / HEARD_FROM_M, 0.0, 1.0)
+	_turn = (_turn + 1) % TURNS.size()
+	if _is_due(0, ride.front):
+		var crest := maxf(ride.front - HEAD_BACK_M, 0.0)
+		var facing := _facing(over.tangent(crest))
+		var lean := 0.0 if ride.on_ground_line else _trough.lean(crest)
+		var foot := over.at(crest) if ride.on_ground_line else _trough.on_wall(crest, lean)
+		var off_wall := Vector3.UP * cos(lean) - over.side(crest) * sin(lean)
+		_head.transform = Transform3D(facing.rotated(facing.z, lean * signf(over.side(crest).dot(facing.x))), foot + off_wall * HEAD_UP_M)
+		_tell(_head, near)
 	var d := minf(ride.front + RIM_AHEAD_M, over.total)
-	var arcs := _trough.arcs(d)
 	for i in 2:
+		if not _is_due(i + 1, ride.front):
+			continue
 		var way := i * 2.0 - 1.0
-		var at := over.at(d) + over.side(d) * TroughRide.GROUND_HALF_M * way if ride.on_ground_line else _trough.on_wall(d, arcs[i] * way)
+		var at := over.at(d) + over.side(d) * TroughRide.GROUND_HALF_M * way if ride.on_ground_line else _trough.on_wall(d, _trough.arcs(d)[i] * way)
 		_rims[i].transform = Transform3D(_facing(over.tangent(d)), at)
-		_rims[i].set_level(near, d < _trough.mouth_m)
+		_tell(_rims[i], near, d < _trough.mouth_m)
+
+
+func _is_due(part: int, front: float) -> bool:
+	if TURNS[_turn] != part and absf(front - _placed_m[part]) < LAGS_M:
+		return false
+	_placed_m[part] = front
+	return true
 
 
 func _show_fall(ride: TroughRide, live: bool, delta: float) -> void:
@@ -183,27 +225,28 @@ func _show_fall(ride: TroughRide, live: bool, delta: float) -> void:
 		want = maxf(DRIP, TroughRide.depth_behind(back) / TroughRide.BODY_DEEP_M) if back < TroughRide.BODY_M else 0.0
 	_flow = move_toward(_flow, minf(want, 1.0), delta * 1.5)
 	_fall.material_override.set_shader_parameter("flow", _flow)
-	_lip.set_level(_flow, _flow < 0.02)
+	_tell(_lip, _flow, _flow < 0.02)
 
 
 # Dust bursts out of the joints of the bridge, over the rim on the side the rider sees.
 func _show_dust(ride: TroughRide) -> void:
 	for i in _dust.size():
 		var late := ride.breaking_s - DUST_S[i] if ride != null and ride.breaking_s >= 0.0 else -1.0
-		_dust[i].set_level(clampf(1.0 - late / DUST_FOR_S, 0.0, 1.0) if late >= 0.0 else 0.0, late < 0.0 or late > DUST_FOR_S)
+		_tell(_dust[i], clampf(1.0 - late / DUST_FOR_S, 0.0, 1.0) if late >= 0.0 else 0.0, late < 0.0 or late > DUST_FOR_S)
 
 
-func _show_splash(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float) -> void:
+func _show_splash(ride: TroughRide, ball: Vector3, ball_m: float, velocity: Vector3, delta: float) -> void:
 	_splash_wait -= delta
 	var caught := ride != null and ride.caught
-	var along := ride.line().tangent(ride.line().locate(ball).x) if caught else Vector3.BACK
+	var along := ride.line().tangent(ball_m) if caught else Vector3.BACK
 	var slip := TroughRide.FRONT_MPS - velocity.dot(along)
 	if caught and not _was_caught and _splash_wait <= 0.0:
 		_splash_wait = SPLASH_AGAIN_S
 		WorldFx.fire("surge_splash", ball)
 	_was_caught = caught
-	_splash.transform = Transform3D(_facing(along), ball)
-	_splash.set_level(clampf(slip / TroughRide.FRONT_MPS, 0.0, 1.0), not caught or slip < SPLASH_SLIP_MPS)
+	if caught:
+		_splash.transform = Transform3D(_facing(along), ball)
+	_tell(_splash, clampf(slip / TroughRide.FRONT_MPS, 0.0, 1.0), not caught or slip < SPLASH_SLIP_MPS)
 
 
 # The deck bends while the bridge breaks, and the water on it and off its edge goes with it.
@@ -221,7 +264,7 @@ func show_lift(at: Vector3, wanted: bool) -> void:
 	var armed := at != Vector3.INF
 	if armed:
 		_way_back.position = at
-	_way_back.set_level((1.0 if wanted else LIFT_IDLE) if armed else 0.0, not armed)
+	_tell(_way_back, (1.0 if wanted else LIFT_IDLE) if armed else 0.0, not armed)
 
 
 # 0 to 1: how high the lift's plume stands.
@@ -229,9 +272,9 @@ func plume() -> float:
 	return 0.0 if _way_back.paused else _way_back.level
 
 
-# Nothing sprays, pours or roars.
+# Nothing drifts, sprays, pours or roars.
 func still() -> bool:
-	return ([_head, _splash] + _rims + ([_lip] if _lip != null else [])).all(func(a): return a.paused)
+	return _drift.is_still() and ([_head, _splash] + _rims + ([_lip] if _lip != null else [])).all(func(a): return a.paused)
 
 
 # 0 to 1: how much of its roar and spray the head of the water has now.
@@ -240,6 +283,15 @@ func roar() -> float:
 
 
 # Where the jets over the two rims stand.
+func boards() -> Array[Transform3D]:
+	return _drift.boards()
+
+
+# How far behind the front the water takes the ball to be, below 0 while it has yet to come.
+func ball_back() -> float:
+	return _sheets[0].material_override.get_shader_parameter("ball_back_m")
+
+
 func jets() -> Array:
 	return _rims.map(func(a): return a.position)
 
