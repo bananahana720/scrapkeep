@@ -278,8 +278,29 @@ func _look_at_gun() -> void:
 	for part: String in LOW:
 		var seen := await _sweep(pod, held, tall.filter(func(id: String) -> bool: return id != part).slice(0, 2) + [part], false)
 		var _above := checks.check("%s at the bottom stays off the ground, whichever way the gun points" % part, seen.adrift < 0.01 and seen.poses == LOW_STEPS and seen.low > GROUND_M, "%.3f m from the middle" % seen.low)
+	_look_at_return(held, ball.global_basis, tall.slice(0, Accretion.MAX_PIECES))
 	ball.free()
 	painter.free()
+
+
+# The old rolling ball may still send its last level after the parts have left the ring. They come back to the same places.
+func _look_at_return(held: Accretion, level: Basis, parts: Array) -> void:
+	held.show_build(0.0, parts, [])
+	for piece in held.pieces():
+		piece.scale = Vector3.ONE
+	held.hold_level(level, 0.0)
+	var before: Array[Vector3] = []
+	for piece in held.pieces():
+		before.append(piece.global_position)
+	held.leave_ring()
+	held.hold_level(level, 0.0)
+	var late := held.pieces().filter(func(piece: Node3D) -> bool: return piece.has_meta(Accretion.INNER_EDGE)).size()
+	held.stand_on_ring(CraftBall.RING_R, CraftBall.RING_Y)
+	held.hold_level(level, 0.0)
+	var off := 0.0
+	for i in before.size():
+		off = maxf(off, held.pieces()[i].global_position.distance_to(before[i]))
+	var _back := checks.check("parts that left the ring come back to the same places", before.size() == Accretion.MAX_PIECES and late >= Accretion.LEAD_PIECES and off < 0.001, "%.3f m off, %d measured in between" % [off, late])
 
 
 # From the camera behind the ball the shell is a circle of 1 m. A part inside it is lost against the paint.
