@@ -140,7 +140,17 @@ func _in_park() -> void:
 	var bus: GameEvents = g.events
 	var _b := bus.table_shot.connect(func(id: String, _at: Vector3, mult: int) -> void: told.append([id, mult]))
 	var shot := table.shots()[3]
-	await _roll_through(shot.at, 13.0)
+	# From the edge of the mouth, or it would stop before it and prove nothing.
+	var edge := shot.at + Vector3.LEFT * (ParkTable.REACH_M + 1.0)
+	edge.y = _ground().call(&"height", edge.x, edge.z)
+	edge.y += 1.2
+	var slow: PlayerBall = g.player
+	slow.reset_to(edge, Vector3.RIGHT * 14.0)
+	var came_in := false
+	for _k in 40:
+		await physics_frame
+		came_in = came_in or ParkTable.within(shot.at, slow.shown_position())
+	_ok = t.check("the slow ball rolls into the mouth", came_in)
 	_ok = t.eq("a slow ball makes no shot", told, [])
 	await _enter()
 	table = _table()
