@@ -2431,15 +2431,23 @@ func _round_block(way: Vector3, delta: float) -> Vector3:
 
 # It walks as far as the deck or the bridge goes. An attack under way and a knock still carry it over the rim.
 func _short_of_sky(way: Vector3, delta: float) -> Vector3:
-	if _sky_line == -INF or (way.x == 0.0 and way.z == 0.0):
+	if _sky_line == -INF or (way.x == 0.0 and way.z == 0.0) or is_in_group(_AttackBudget.ATTACKING):
 		return way
 	var flat := Vector3(way.x, 0.0, way.z)
 	var reach := radius + maxf(EDGE_KEEP_M, flat.length() * delta)
-	var ahead := global_position + flat.normalized() * reach
-	# A bridge may climb as steeply as a machine can walk, 45 degrees.
-	if terrain.height(ahead.x, ahead.z) >= _sky_line or _bridge_under(ahead, reach) > -INF or is_in_group(_AttackBudget.ATTACKING):
+	var dir := flat.normalized()
+	if _carried_at(dir * reach, reach):
 		return way
-	return Vector3.ZERO
+	# Others beside it or a circle round the ball lead it over the side: then straight at the ball. One that
+	# keeps away from the ball stands.
+	var straight := _flat_to_ball().normalized()
+	return straight * flat.length() if straight.dot(dir) > -0.5 and _carried_at(straight * reach, reach) else Vector3.ZERO
+
+
+# Whether a deck or a bridge lies there. A bridge may climb as steeply as a machine can walk, 45 degrees.
+func _carried_at(off: Vector3, climb: float) -> bool:
+	var at := global_position + off
+	return terrain.height(at.x, at.z) >= _sky_line or _bridge_under(at, climb) > -INF
 
 
 # The height of something solid close under its feet at that place, or up to `climb` over them, or -INF.
