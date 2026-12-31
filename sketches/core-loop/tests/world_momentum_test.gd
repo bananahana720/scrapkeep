@@ -77,7 +77,10 @@ const OWN_MOVES := ["game.gd", "movement/player_ball.gd", "combat/combat.gd", "c
 	"world/activities.gd:_watch_surge"]
 # A push that only adds speed along the ball's own way.
 # hook_rack_test drives the rack at 24 m/s and holds both its speed and its heading.
-const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug", "build/hook_racks.gd:_touch"]
+const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug", "build/hook_racks.gd:_touch",
+	# bash_toy_through_test sends a real ball through each toy; world_bash_toys_test holds the wind.
+	"boss/bash_toy_base.gd:_trigger_core_jackpot", "boss/lockhouse_bash_toy.gd:_hit_core",
+	"boss/gale_loom_bash_toy.gd:_step_toy", "boss/kiln_heart_bash_toy.gd:_step_toy"]
 
 # `carry` there is no push: it works out a path, takes a thing along or moves the great ball's own body.
 const OTHER_THINGS := ["combat/ball_sense.gd:sense", "world/wish_thing.gd:_take", "world/great_ball.gd:_place",
