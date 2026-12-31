@@ -282,6 +282,7 @@ var _bg_queue: Array[String] = []
 var _bg_inflight := ""
 var _bg_loaded := {}
 var _hooked_scenery := {}
+var _scenery_asked := {}
 var _bake_warm_hooked := false
 var _boss_ready := false
 var notes
@@ -942,6 +943,7 @@ func _setup_gameplay_world() -> void:
 	world.lead_stood.connect(_on_lead_stood)
 	_prepare_waiting_park()
 	ctx.events.stage_entered.connect(_dispatch_scenery_stage_entered)
+	ctx.events.stage_entered.connect(_read_next_world_scenery)
 	ctx.events.world_entered.connect(_ensure_world_scenery)
 	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
 	ctx.events.flow_changed.connect(_on_flow_changed_world_hooks)
@@ -1258,6 +1260,7 @@ func _prepare_world() -> void:
 	var initial_world: int = int(start_worlds[0]) if not start_worlds.is_empty() else 1
 	_ensure_world_scenery(initial_world)
 	ctx.events.stage_entered.connect(_dispatch_scenery_stage_entered)
+	ctx.events.stage_entered.connect(_read_next_world_scenery)
 	ctx.events.world_entered.connect(_ensure_world_scenery)
 	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
 	ctx.events.flow_changed.connect(_on_flow_changed_world_hooks)
@@ -1494,6 +1497,7 @@ func _settle_bg_loads() -> void:
 	BackgroundLoads.drop(_bg_inflight)
 	_bg_inflight = ""
 	_bg_queue.clear()
+	BackgroundLoads.drop_claims(_scenery_asked)
 
 
 func _notification(what: int) -> void:
@@ -1551,13 +1555,25 @@ func _ensure_world_scenery(world_id: int) -> void:
 	var key := Worlds.scenery_of(world_id)
 	if key == "" or not SCENERY_PATHS.has(key) or _hooked_scenery.has(key):
 		return
-	var script: Script = load(SCENERY_PATHS[key]) as Script
+	var path: String = SCENERY_PATHS[key]
+	var script := BackgroundLoads.take_claimed(_scenery_asked, path) as Script
+	if script == null:
+		script = load(path) as Script
 	if script == null:
 		return
 	_hooked_scenery[key] = script
 	script.call("hook", ctx, false)
 	if key == "spillway_scenery" and camera != null and camera.reduced_motion:
 		script.call("set_water_calm", true)
+
+
+# Asked for as the park before it begins: read as the Warden's fight starts, one picture waits for it.
+func _read_next_world_scenery(stage: int, _retry := false) -> void:
+	if stage < 1 or stage >= ctx.terrain.maps.size():
+		return
+	var key := Worlds.scenery_of(ctx.stages.world_of(stage + 1))
+	if SCENERY_PATHS.has(key) and not _hooked_scenery.has(key):
+		BackgroundLoads.claim(_scenery_asked, SCENERY_PATHS[key])
 
 
 func hooked_scenery() -> Array:
