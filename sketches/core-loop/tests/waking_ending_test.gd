@@ -127,12 +127,14 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 	var turned := 0.0
 	var stirred := 0.0
 	var hit_at: Vector3 = boss.machine_at()
+	var middle: Vector3 = boss.arena_center()
 	var ways: Array[Vector3] = []
 	var eyes: Array[Transform3D] = []
 	while boss.scene_running() and boss.seating() < Finale.KNOCK + 0.5 and clock < 25.0:
 		var before: float = boss.seating()
+		var ball: Vector3 = (game.player.shown_position() - middle) * Vector3(1, 0, 1)
 		if T.plant_active("--plant-old-place"):
-			boss.stage_at = (game.player.shown_position() - boss.arena_center()) * Vector3(1, 0, 1) + way * 20.0
+			boss.stage_at = ball + way * 20.0
 		if T.plant_active("--plant-behind"):
 			boss.stage_at = way * -Stage.FREE
 		await physics_frame
@@ -142,9 +144,9 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 		if now == before and before < Finale.KNOCK:
 			held += 1.0 / Engine.physics_ticks_per_second
 		if now >= Finale.GO + Finale.GLIDE and now < Finale.PLACE:
-			ways.append((game.player.shown_position() - boss.arena_center()) * Vector3(1, 0, 1))
+			ways.append(ball)
 			if now >= Finale.SPRING:
-				eyes.append(Transform3D(Basis.IDENTITY, -boss.arena_center()) * eye.global_transform)
+				eyes.append(Transform3D(Basis.IDENTITY, -middle) * eye.global_transform)
 		if now >= Finale.SPRING and now < Finale.PLACE and not passed.has("pick") and _shown(eye, "pick"):
 			passed["pick"] = true
 			seen_at.pick += 1
