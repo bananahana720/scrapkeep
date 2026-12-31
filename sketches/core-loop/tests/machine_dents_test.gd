@@ -89,6 +89,7 @@ func _keeps_its_dent(kind: String, size: float) -> float:
 	for i in 10:
 		await physics_frame
 	var later := _dent_on(machine.skin)
+	var told: Variant = machine.skin.get_instance_shader_parameter("inst_dent_part")
 	var bent := PackedStringArray()
 	var firm := false
 	for part: Dictionary in machine.parts():
@@ -111,6 +112,7 @@ func _keeps_its_dent(kind: String, size: float) -> float:
 	t.check("%s takes no dent from a shot" % kind, shot.w == 0.0)
 	t.check("%s shows a dent near the blow" % kind, spot.w > 0.0 and off < enemy.radius * 2.0, "%.2f m off, %.2f m wide" % [off, spot.w])
 	t.check("%s keeps it" % kind, is_equal_approx(later.w, spot.w))
+	t.check("%s: the paint is told which part is bent" % kind, told != null, str(told))
 	t.check("%s: one piece comes off with the dent, no wheel and no tool" % kind, bent.size() == 1 and not firm, str(bent))
 	t.check("%s: no side gives way under a wheel" % kind, round_about.x > 1.5, "a wheel %.2f dent widths away" % round_about.x)
 	t.check("%s: the dent stays on the struck side" % kind, round_about.y > -0.25, "%.2f of its radius towards the blow" % round_about.y)
