@@ -554,15 +554,19 @@ func _finds() -> void:
 	var spikes := _game.hud.stop_ring.boxes
 	spikes.append(Rect2(hook[0].position + Vector2(-60.0, 4.0), Vector2(160.0, 20.0)))
 	var past := _keys.word_rects()
+	@warning_ignore("return_value_discarded")
 	_t.check("the hook's key is off the red spike", past.size() == 1 and not past[0].intersects(spikes[0]), "%s, spike %s" % [past, spikes])
 	spikes[0] = Rect2(0.0, 0.0, hook[0].get_center().x, 900.0)
+	@warning_ignore("return_value_discarded")
 	_t.eq("a spike all round leaves the hook without a key", _keys.word_rects().size(), 0)
 	var comes := 0
 	for i in 60:
 		spikes[0].size.x = hook[0].position.x + (3.0 if i % 2 == 0 else -3.0)
 		comes += _keys.word_rects().size()
+	@warning_ignore("return_value_discarded")
 	_t.eq("and it does not flicker while the spike trembles at its edge", comes, 0)
 	spikes.clear()
+	@warning_ignore("return_value_discarded")
 	_t.eq("it is back in its place once the spike is gone", _keys.word_rects(), hook)
 	# The key that says shoot waits for the words.
 	_keys.new_run()

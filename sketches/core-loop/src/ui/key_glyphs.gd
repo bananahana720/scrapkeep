@@ -850,7 +850,7 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 		if verb in LEAVES_FINDS and KeyRoom.blocked(item.rect.grow(KeyRoom.ROOM if waited else 0.0), _find_words()):
 			_covered[verb] = true
 			return false
-		if verb not in [PULL, urgent] and KeyRoom.blocked(item.rect.grow(KeyRoom.ROOM if waited else 0.0), _reds()):
+		if verb not in [PULL, urgent] and _under_red(item.rect, waited):
 			_covered[verb] = true
 			return false
 		return true
@@ -970,6 +970,10 @@ func _spikes() -> Array[Rect2]:
 	for room in rooms:
 		out.append(room.grow((PLATE_PAD + InstrumentKit.TAG_ROOM) * URGENT_SCALE))
 	return out
+
+
+func _under_red(rect: Rect2, waited: bool) -> bool:
+	return KeyRoom.blocked(rect.grow(KeyRoom.ROOM if waited else 0.0), _reds())
 
 
 # Nothing red is ever under a key: not the marks, and not the spikes for the machines the player has not seen.
