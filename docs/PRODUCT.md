@@ -21,6 +21,8 @@ Its taste: rule-breaking roguelite synergies, tactile mechanical gunplay, salvag
 7. **There is a why.** The place, machines, goals and signs belong to one world, and the player can work out what a place was without reading.
 8. **A promise is kept.** Cards, signs and key hints say exactly what happens. If the words and the game differ, that is a bug.
 9. **Growth shows.** Weight, kit and pilot change visibly. Wild and accidental synergies are welcome.
+10. **Skill decides.** Timing, reflexes, aim, a good line and a quick decision win more than the build does. The same build is clearly stronger in skilled hands, and no build plays the fight for the player.
+11. **Builds are a sandbox with rules.** Players combine parts in ways we did not plan. The rules underneath stay the same everywhere, so practice and intuition pay off.
 
 ## What we do not make
 
@@ -47,6 +49,8 @@ A big effect gives way when it hides a danger or costs too much frame time.
 ## How we decide
 
 - **Build it rough and play it.** A playable sketch beats a design page. Pitch several different ideas before building one or two.
+- **Tweak rather than close.** Code is cheap. When a mechanic does not fit yet, remix or refine it until it works with the whole game.
+- **Balance by asking more of the player.** When something is too strong, first tie its strength to timing, aim, position or a choice. Lower the number only if that fails.
 - **Rebuild rather than polish.** If it still looks or feels off after a few tweaks, throw it out.
 - **Green tests are a floor.** They show that nothing known broke, not that it is good. Somebody who did not build it plays it and judges it.
 - **Take the creative lead.** Bring the owner only these: the core movement fantasy, reversing a decision, cutting major content, money, accounts, `main`, and what stands under [stop and ask](SECURITY.md#stop-and-ask-the-owner). Come with a recommendation and keep other work moving.
