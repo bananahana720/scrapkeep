@@ -1,5 +1,8 @@
 # smoke: fixed-fps=90
 extends SceneTree
+# guards: src/combat/boom_tender.gd _wants_attack
+# guards: src/combat/counter.gd _wants_attack
+# guards: src/combat/lobber.gd _step_attack
 
 # In a big crowd a new machine starts in the middle rank, which is moved without a physics sweep. A lobber that came
 # in like that never counted as standing on the floor: it stood there in full view and did not fire a single shot.

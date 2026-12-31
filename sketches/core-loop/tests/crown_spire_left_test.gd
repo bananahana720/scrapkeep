@@ -1,5 +1,8 @@
 # smoke: solo fixed-fps=90 timeout=300s
 extends "res://tests/warden_fall_clear_test.gd"
+# guards: src/world/events/perch_relay.gd _take_place stand_won
+# guards: src/world/events/perch_rig.gd hold let_go raise_posts
+# guards: src/world/events/strike_field.gd release
 
 # What stands on the Crown before, between and after its fights, in the whole game. The Warden sits in a cup before the
 # fight begins. The stone of the opened spire and of its road never closes round a ball. A new try finds the spire

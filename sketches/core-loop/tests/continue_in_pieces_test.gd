@@ -1,5 +1,6 @@
 # smoke: timeout=1500s (six parks, each continued twice, and one Continue for every way to end in between)
 extends SceneTree
+# guards: src/game.gd _end_going_on
 
 # Continue behind the moving cover does its work a piece a picture. In every park it must end in the very state that
 # the same Continue in one go ends in, and it must really be divided. A game that ends between two pieces loses nothing.

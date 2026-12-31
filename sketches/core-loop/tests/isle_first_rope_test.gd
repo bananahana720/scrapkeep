@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60 timeout=300s
 extends SceneTree
+# guards: src/combat/island_rope.gd build low_end part
 
 # The foot of the first rope stands in the cloud, 26 m under the bowl. The rope that whips from there meets the ball in the
 # bowl all the same, and a ball that jumps it goes free. Real balls on the real ground, with the fight's own mark.

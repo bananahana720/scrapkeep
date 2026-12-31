@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/core/class_def.gd all
+# guards: src/world/map_spillway.gd _init
 
 const Spillway := preload("res://src/world/map_spillway.gd")
 const Dig := preload("res://src/world/map_dig.gd")

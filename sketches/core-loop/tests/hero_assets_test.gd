@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/hero_assets.gd add_fairlead mount_weapon _split
 # 2026-10-10 (PD-0): the glass-hull check becomes a lattice check for Hoberman shells (Core
 # outer radius 0.95 to 0.985, no glass slot; Pod > Gyro and Pod > Dome > Pilot kept), run on
 # the neutral fixture shell; the three VD-01 glass shells keep the glass check until their P-D

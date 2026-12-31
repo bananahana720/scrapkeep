@@ -1,4 +1,7 @@
 extends "res://tests/machine_falls_on_ball_test.gd"
+# guards: src/combat/enemy.gd _ball_is_slow
+# guards: src/combat/camp_work.gd _play
+# guards: src/combat/chaser.gd _keeps_charging
 # smoke: solo fixed-fps=60 timeout=300s
 
 # A chaser's charge on a ball too slow to ram gives the ball its written shove and no more: the body carries 32 m/s and

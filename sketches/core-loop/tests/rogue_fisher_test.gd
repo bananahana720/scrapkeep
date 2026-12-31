@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/combat/rogue.gd way_off past_the_ball strike_push
+# guards: src/combat/rogue_fisher.gd _drop_load _step_throw carries
 
 const Game := preload("res://src/game.gd")
 const Rogue := preload("res://src/combat/rogue.gd")

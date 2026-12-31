@@ -1,7 +1,6 @@
-extends VBoxContainer
+extends "res://src/ui/menu_page.gd"
 
 const Palette := preload("res://src/core/palette.gd")
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
@@ -11,7 +10,6 @@ const PilotStory := preload("res://src/core/pilot_story.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 
 
 const STATUS_TEXT := {"none": "", "unencountered": "Unencountered", "new": "New", "available": "Available"}
@@ -27,7 +25,6 @@ const MARKS := {
 }
 const WIDTH := 1152.0
 const SERIAL := 81
-const OPEN_FADE := 0.12
 const DETAIL_FADE := 0.10
 const AXIS_NAMES := {
 	"chronic_gambler": "Risk taker",
@@ -65,9 +62,6 @@ var trail_rows := {}
 var tab_buttons := {}
 var active_tab := "entries"
 var detail: Label
-var back: Button
-var audio = null
-var last_audio_cue := ""
 
 var _list: VBoxContainer
 var _scroll: ScrollContainer
@@ -81,8 +75,6 @@ var _profile
 var _sitting := false
 var _pages: Array = []
 var _focus_ring: Array[Control] = []
-var _menu_sounds := MenuSounds.new()
-var _open_tween: Tween
 var _detail_tween: Tween
 var _suppress_focus_audio := false
 
@@ -233,11 +225,6 @@ func _ready() -> void:
 	PageShell.hush_radio_toasts(self)
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_VISIBILITY_CHANGED and visible and is_inside_tree():
-		_play_open_transition()
-
-
 func _schematic(category: String, mark: Array) -> void:
 	_stamp.texture = Icons.shape(mark[0])
 	_stamp.modulate = mark[1]
@@ -248,19 +235,6 @@ func _discovery(count: int, total: int) -> void:
 	_progress.visible = total > 0
 	_progress.max_value = maxi(total, 1)
 	_progress.value = count
-
-
-func _play_open_transition() -> void:
-	if _open_tween != null:
-		_open_tween.kill()
-		_open_tween = null
-	if UiTokens.reduced_motion:
-		modulate.a = 1.0
-		return
-	modulate.a = 0.78
-	_open_tween = create_tween()
-	_open_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_open_tween.tween_property(self, "modulate:a", 1.0, OPEN_FADE)
 
 
 func _pulse_detail() -> void:
@@ -274,34 +248,6 @@ func _pulse_detail() -> void:
 	_detail_tween = create_tween()
 	_detail_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_detail_tween.tween_property(_detail_panel, "modulate:a", 1.0, DETAIL_FADE)
-
-
-func _resolve_audio() -> Variant:
-	if audio != null and audio.has_method("play"):
-		return audio
-	var node := get_parent()
-	while node != null:
-		var g = node.get("game")
-		if g != null and g.has_method("audio"):
-			var a = g.audio()
-			if a != null and a.has_method("play"):
-				audio = a
-				return audio
-		var direct = node.get("audio")
-		if direct != null and direct.has_method("play"):
-			audio = direct
-			return audio
-		node = node.get_parent()
-	return null
-
-
-func _play_ui(cue: String) -> void:
-	last_audio_cue = cue
-	var target = _resolve_audio()
-	if target == null:
-		return
-	var pitch := _menu_sounds.tactile_pitch(cue)
-	target.play(cue, 0.0, pitch, "UI", cue, 0 if cue == "menu_move" else 1)
 
 
 func refresh(codex, profile, sitting := false, pages: Array = []) -> void:

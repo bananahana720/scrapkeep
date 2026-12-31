@@ -1,5 +1,7 @@
 # smoke: fixed-fps=90 (the live gates and speech clearance are sampled after counted frames)
 extends SceneTree
+# guards: src/ui/screen_busy.gd signs_wait trophy_up
+# guards: src/build/build.gd setup
 
 # PF-22 (wave 42 film): the reward gates' names sat in a detached 2D row below the gates, the row changed
 # from frame to frame, and nothing said which part was taken. A gate now owns its name: a screen prompt
