@@ -176,6 +176,7 @@ test("a run fetches GitHub's merge, posts the result once and a stale merge is n
     for (const name of ["package.json", "package-lock.json"])
       writeFileSync(path.join(dir, "src", name), "{}");
     writeFileSync(path.join(dir, "src/scripts/import-stamp.mjs"), "");
+    writeFileSync(path.join(dir, "src/scripts/import-store.mjs"), 'console.log("own.png");');
     writeFileSync(
       path.join(dir, "src/scripts/sketch-fast.mjs"),
       `import { mkdirSync, writeFileSync } from "node:fs";
@@ -241,6 +242,19 @@ process.exit(1);
     assert.equal(posted.trim().split("\n").length, 1);
     assert.ok(posted.includes(`repos/${repo}/statuses/${head}`), posted);
     assert.ok(posted.includes("state=failure") && posted.includes(CONTEXT), posted);
+
+    // quirk: what an earlier branch or a run that was killed leaves behind.
+    const clone = path.join(dir, "work/repo");
+    const sketch = path.join(clone, "sketches/core-loop");
+    mkdirSync(sketch, { recursive: true });
+    for (const name of ["own.png", "stray.png"]) writeFileSync(path.join(sketch, name), "");
+    writeFileSync(path.join(clone, ".git/index.lock"), "");
+    rmSync(path.join(dir, "posted"));
+    const again = run();
+    assert.equal(again.status, 0, again.stderr);
+    assert.ok(existsSync(path.join(dir, "posted")), "a leftover lock stopped the run");
+    assert.ok(existsSync(path.join(sketch, "own.png")), "a picture of a present model is gone");
+    assert.ok(!existsSync(path.join(sketch, "stray.png")), "a picture without its model stayed");
 
     rmSync(path.join(dir, "posted"));
     answer(pull(7));

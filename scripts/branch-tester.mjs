@@ -31,6 +31,7 @@ const PACKAGES = ["package.json", "package-lock.json"];
 const RED_STAGES = new Set(["tests", "plants read", "plants caught"]);
 const TICK_MS = 60_000;
 const RUN_LIMIT_MS = 45 * 60_000;
+const WHOLE_LIMIT_MS = 4 * 3_600_000;
 const TRIES = 2;
 const LEAST_FREE_GB = 25;
 const FRESH_MS = 24 * 3_600_000;
@@ -147,14 +148,16 @@ export function sandboxProfile({ dir, home, readable }) {
 
 // quirk: without the override the engine asks the keychain for certificates at every start, and prints an error when refused.
 // quirk: a hook writes it, so that the checkout of the merge base gets it too.
+// quirk: an import unpacks a model's pictures beside it. Those of a model that is gone have to go, or they turn the next branch red.
 // quirk: all of this runs inside the sandbox: the clone is branch code's to change, so nothing outside may trust it.
 const INSIDE = `set -euo pipefail
 dir=$1; node=$2; slots=$3; run=$4
 rm -rf "$TMPDIR"; mkdir -p "$TMPDIR" "$HOME"
 : > "$TMPDIR/started-$run"
 cd "$dir/work"
-[ -e repo/.git/HEAD ] || { rm -rf repo; git clone -q --shared --no-checkout "$dir/mirror.git" repo; }
+git --git-dir=repo/.git rev-parse >/dev/null 2>&1 || { rm -rf repo; git clone -q --shared --no-checkout "$dir/mirror.git" repo; }
 cd repo
+rm -f .git/*.lock
 mkdir -p .git/hooks .git/info
 cat > .git/hooks/post-checkout <<'HOOK'
 #!/bin/sh
@@ -165,7 +168,12 @@ chmod +x .git/hooks/post-checkout
 echo '/${SKETCH}/override.cfg' > .git/info/exclude
 git fetch -q --no-tags origin +${MERGE_REF}:${MERGE_REF}
 git checkout -q --force --detach ${MERGE_REF}
-git clean -fdq -e '*.png' -e '*.jpg' -e '*.webp' -e '*.res' -e '*.import'
+keep=(-e '*.import')
+pictures=$("$node" scripts/import-store.mjs pictures ${SKETCH})
+while IFS= read -r file; do
+  [ -z "$file" ] || keep+=(-e "/${SKETCH}/$file")
+done <<< "$pictures"
+git clean -fdq "\${keep[@]}"
 rm -rf artifacts/local
 git worktree prune
 git ls-files -z --others --ignored --exclude-standard -- '${SKETCH}/*.import' |
@@ -413,10 +421,12 @@ function makeTester(flags) {
       closeSync(out);
       // quirk: the time counts from the start of the run, not from its place in the queue.
       let startedAt = null;
+      const spawnedAt = Date.now();
       const started = path.join(work, "tmp", `started-${run}`);
       const look = setInterval(() => {
         if (!startedAt && existsSync(started)) startedAt = Date.now();
-        if (startedAt && Date.now() - startedAt > RUN_LIMIT_MS) stop("time limit");
+        const ran = startedAt ? Date.now() - startedAt : 0;
+        if (ran > RUN_LIMIT_MS || Date.now() - spawnedAt > WHOLE_LIMIT_MS) stop("time limit");
         else if (!stillWanted(pull)) stop("a newer push");
       }, TICK_MS);
       child.on("error", (error) => {
