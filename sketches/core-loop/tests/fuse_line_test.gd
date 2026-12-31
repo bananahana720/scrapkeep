@@ -13,6 +13,7 @@ extends SceneTree
 
 const Destructibles := preload("res://src/world/destructibles.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const BLAST_M := 6.0
 const TICK := 1.0 / 60.0
 const FUSE_S := 0.09
@@ -34,6 +35,10 @@ class Machine extends Node3D:
 
 	func take_damage(amount: float) -> void:
 		hp -= amount
+
+
+func _check(label: String, passed: bool, detail := "") -> void:
+	var _ok: Variant = _t.check(label, passed, detail)
 
 
 func _initialize() -> void:
@@ -71,29 +76,29 @@ func _run() -> void:
 	var breaks: Array[int] = [0]
 	var _err := mod.piece_shattered.connect(func(_bounds: AABB) -> void: breaks[0] += 1)
 	_break(mod, "a")
-	_t.check("only the first goes at once", _broken(mod, line) == 1, "%d broken" % _broken(mod, line))
+	_check("only the first goes at once", _broken(mod, line) == 1, "%d broken" % _broken(mod, line))
 	_wait(mod, FUSE_S + TICK)
-	_t.check("then the second, alone", _broken(mod, line) == 2, "%d broken" % _broken(mod, line))
+	_check("then the second, alone", _broken(mod, line) == 2, "%d broken" % _broken(mod, line))
 	_wait(mod, FUSE_S + TICK)
-	_t.check("then the third", _broken(mod, line) == 3, "%d broken" % _broken(mod, line))
+	_check("then the third", _broken(mod, line) == 3, "%d broken" % _broken(mod, line))
 	_wait(mod, 1.0)
-	_t.check("and each only once", breaks[0] == 3, "%d breaks" % breaks[0])
+	_check("and each only once", breaks[0] == 3, "%d breaks" % breaks[0])
 
 	_build(mod, [_row("a", 0.0, ["b"], 0.0), _row("b", 40.0, [], 0.0)])
 	_break(mod, "a")
-	_t.check("without a fuse both go at once", _broken(mod, ["a", "b"]) == 2)
+	_check("without a fuse both go at once", _broken(mod, ["a", "b"]) == 2)
 
 	_build(mod, rows)
 	_break(mod, "a")
 	_build(mod, rows)
 	_wait(mod, 1.0)
-	_t.check("a fuse does not burn on into the next park", _broken(mod, line) == 0, "%d broken" % _broken(mod, line))
+	_check("a fuse does not burn on into the next park", _broken(mod, line) == 0, "%d broken" % _broken(mod, line))
 	_blast(mod)
 	_shot(mod)
 	_lid(mod)
-	_flash(mod)
 	mod.teardown()
 	mod.free()
+	_flash()
 	_flume_lines()
 	quit(_t.verdict())
 
@@ -114,8 +119,8 @@ func _blast(mod: Destructibles) -> void:
 	_build(mod, [drum])
 	_break(mod, "a")
 	_wait(mod, 1.0)
-	_t.check("the drum hurts the machine beside it, once", is_equal_approx(near.hp, 100.0 - Destructibles.DRUM_DAMAGE), "%.0f" % near.hp)
-	_t.check("and not the one farther off", far.hp == 100.0, "%.0f" % far.hp)
+	_check("the drum hurts the machine beside it, once", is_equal_approx(near.hp, 100.0 - Destructibles.DRUM_DAMAGE), "%.0f" % near.hp)
+	_check("and not the one farther off", far.hp == 100.0, "%.0f" % far.hp)
 	near.free()
 	far.free()
 
@@ -134,12 +139,12 @@ func _shot(mod: Destructibles) -> void:
 		row["shot_breaks"] = true
 	_build(mod, rows + [_row("boss_part", 240.0, [], 0.0)])
 	var _own := mod.on_damage(Vector3(-0.9, 1.0, 0.0), 1.0, 5.0, Destructibles.BY_ITSELF, Vector3.RIGHT)
-	_t.check("a companion's shot leaves it whole", _broken(mod, ["a"]) == 0)
+	_check("a companion's shot leaves it whole", _broken(mod, ["a"]) == 0)
 	for x: float in [0.0, 80.0, 120.0, 160.0, 200.0, 240.0]:
 		var _hit := mod.on_damage(Vector3(x - 0.9, 1.0, 0.0), 1.0, 5.0, "damage", Vector3.RIGHT)
-	_t.check("the player's own shot breaks it", _broken(mod, ["a"]) == 1)
-	_t.check("but nothing heavier, and nothing that asks for a slam or a drop", _broken(mod, ["heavy", "gate", "grate", "plate"]) == 0)
-	_t.check("nor a light piece that some fight or event built", _broken(mod, ["boss_part"]) == 0)
+	_check("the player's own shot breaks it", _broken(mod, ["a"]) == 1)
+	_check("but nothing heavier, and nothing that asks for a slam or a drop", _broken(mod, ["heavy", "gate", "grate", "plate"]) == 0)
+	_check("nor a light piece that some fight or event built", _broken(mod, ["boss_part"]) == 0)
 
 
 # The Flume's own drum row, drawn.
@@ -160,8 +165,8 @@ func _lid(mod: Destructibles) -> void:
 	for each: MeshInstance3D in mod.find_children("Hull", "MeshInstance3D", true, false):
 		if each.is_visible_in_tree():
 			hull = each
-	_t.check("the open hull stays, low enough to roll over", hull != null and (hull.global_transform * hull.get_aabb()).end.y < 0.5)
-	_t.check("and the lid is loose", lid != null and lid.is_visible_in_tree())
+	_check("the open hull stays, low enough to roll over", hull != null and (hull.global_transform * hull.get_aabb()).end.y < 0.5)
+	_check("and the lid is loose", lid != null and lid.is_visible_in_tree())
 	if lid == null:
 		return
 	var top := 0.0
@@ -170,27 +175,27 @@ func _lid(mod: Destructibles) -> void:
 		mod._process(TICK)
 		top = maxf(top, lid.global_position.y)
 		still = lid.global_position.y
-	_t.check("it flies up", top > 6.0 and top < 12.0, "%.1f m" % top)
-	_t.check("and comes down flat on a slope", absf(still - 0.4 * lid.global_position.x) < 0.3 and absf(lid.global_basis.y.normalized().y) > 0.95, "%.2f m up, %.2f" % [still, lid.global_basis.y.normalized().y])
+	_check("it flies up", top > 6.0 and top < 12.0, "%.1f m" % top)
+	_check("and comes down flat on a slope", absf(still - 0.4 * lid.global_position.x) < 0.3 and absf(lid.global_basis.y.normalized().y) > 0.95, "%.2f m up, %.2f" % [still, lid.global_basis.y.normalized().y])
 
 
 # Three drums inside a third of a second: one white flash, and none for a player who asked for fewer.
-func _flash(mod: Destructibles) -> void:
+func _flash() -> void:
 	for spare: bool in [false, true]:
+		var fx := WorldFx.install(root, 1)
 		FlashGuard.on = spare
-		var rows := [_row("a", 0.0, [], 0.0), _row("b", 40.0, [], 0.0), _row("c", 80.0, [], 0.0)]
-		for row: Dictionary in rows:
-			row["blast_m"] = BLAST_M
-		mod.build(rows, {"root": root})
-		mod.finish_build()
-		var flashes := {}
-		for id: String in ["a", "b", "c"]:
-			_break(mod, id)
-			flashes[mod.get(&"_blinked_at")] = true
-			_wait(mod, 0.1)
+		var flashes := 0
+		for i in 3:
+			fx.call(&"_on_world_fact", "fuel_drum_blew", Vector3.ZERO)
+			var bursts: Dictionary = fx.get(&"_bursts")
+			var pool: Array = bursts.get("drum_blink", [])
+			for each: GPUParticles3D in pool:
+				flashes += int(each.emitting)
+				each.emitting = false
+			fx.call(&"_process", 0.1)
 		FlashGuard.on = false
-		flashes.erase(-INF)
-		_t.check("no flash at all" if spare else "one flash for three drums", flashes.size() == (0 if spare else 1), "%d" % flashes.size())
+		_check("no flash at all" if spare else "one flash for three drums", flashes == (0 if spare else 1), "%d" % flashes)
+		fx.free()
 
 
 func _flume_lines() -> void:
@@ -203,7 +208,7 @@ func _flume_lines() -> void:
 	for id: String in next:
 		var line := id.rstrip("0123456789")
 		lines[line] = int(lines.get(line, 0)) + 1
-	_t.check("the Flume has lines of them", lines.size() >= 8, "%d" % lines.size())
+	_check("the Flume has lines of them", lines.size() >= 8, "%d" % lines.size())
 	for id: String in next:
 		var reached := [id]
 		for at: String in reached:
@@ -211,4 +216,4 @@ func _flume_lines() -> void:
 				if other not in reached:
 					reached.append(other)
 		var line := id.rstrip("0123456789")
-		_t.check("%s sets off its whole line" % id, reached.size() == int(lines[line]), "%d of %d" % [reached.size(), lines[line]])
+		_check("%s sets off its whole line" % id, reached.size() == int(lines[line]), "%d of %d" % [reached.size(), lines[line]])

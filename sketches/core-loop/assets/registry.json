@@ -58541,8 +58541,8 @@
    "exception_why": "Uses sluice_iron and signal_orange (2 draws)."
   },
   {
-   "id": "yard_drum_blown",
-   "path": "res://assets/models/world_one/yard_drum_blown.glb",
+   "id": "yard_drum_chunks",
+   "path": "res://assets/models/world_one/yard_drum_chunks.glb",
    "class": "prop",
    "ships": true,
    "loader": "src/world/park/park_flume.json (fuel drum after it went off)",
@@ -71587,8 +71587,8 @@
   "yard_crate",
   "yard_crate_broken",
   "yard_drum",
-  "yard_drum_blown",
   "yard_drum_broken",
+  "yard_drum_chunks",
   "yard_mooring_eye",
   "yard_rope",
   "yard_rope_end",

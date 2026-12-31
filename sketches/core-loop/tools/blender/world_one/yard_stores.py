@@ -3,7 +3,7 @@
   - yard_crate_broken.glb (<= 0.48 m high, <= 500 T, 1 D: timber)
   - yard_drum.glb         (1.7 x 2.3 x 1.7 m, <= 500 T, 2 D: sluice_iron + signal_orange)
   - yard_drum_broken.glb  (<= 0.48 m high, <= 500 T, 1 D: sluice_iron)
-  - yard_drum_blown.glb   (Hull <= 0.48 m high once open, Lid and Strip fly, <= 700 T, 3 D: sluice_iron)
+  - yard_drum_chunks.glb   (Hull <= 0.48 m high once open, Lid and Strip fly, <= 700 T, 3 D: sluice_iron)
 
 Run:
   nice -n 10 blender -b --threads 2 --python-exit-code 1 \
@@ -123,10 +123,10 @@ def _wall_shade(row, rows):
     return fl.C_RUST if along < 0.86 else C_TAR
 
 
-def build_drum_blown():
+def build_drum_chunks():
     """What a fuel drum leaves when it goes off: the wall splits at its seam and opens out, the lid and one torn strip fly."""
     yc.setup_yard_slots()
-    root = common.empty("yard_drum_blown")
+    root = common.empty("yard_drum_chunks")
     hull = Part("Hull")
     gcyl(hull, "sluice_iron", 0.85, 0.80, 0.12, (0.0, 0.06, 0.0), C_SOOT, segs=16)
     # The seam faces +Z. No two petals are the same length, and the gap where the strip tore out stays open.
@@ -171,7 +171,7 @@ def build_drum_blown():
         grid.append(row)
     _sheet(strip, grid, lambda r, c: _wall_shade(r + 1, 8))
     yc.finish_yard(strip, (-0.72, 1.1, -0.30), parent=root, weather=False, route_grain=False)
-    yc.export_yard(root, "yard_drum_blown", max_tris=700, max_draws=3)
+    yc.export_yard(root, "yard_drum_chunks", max_tris=700, max_draws=3)
 
 
 if __name__ == "__main__":
@@ -179,4 +179,4 @@ if __name__ == "__main__":
     build_crate_broken()
     build_drum()
     build_drum_broken()
-    build_drum_blown()
+    build_drum_chunks()

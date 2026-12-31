@@ -9,7 +9,6 @@ const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -176,7 +175,6 @@ var _puff_mesh: Mesh = null
 var _shards: Array = []
 var _puffs: Array = []
 var _camp_debris: Array = []
-var _blinked_at := -INF
 # The ground's height at (x, z), where whoever builds the pieces knows it.
 var _height := Callable()
 var _dust_clouds: Array = []
@@ -1320,14 +1318,9 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 # A fuel drum hurts the machines beside it, never the ball: a shot at the right moment takes a crowd that rolls past a line of them.
 func _blow_up(p: Piece) -> void:
 	var at := p.centre
-	if not _no_visuals:
-		WorldFx.fire("drum_blast", at)
-		# A line of drums burns down faster than three a second, and that often nothing may flash.
-		if not FlashGuard.on and _clock - _blinked_at >= FlashGuard.MIN_PERIOD:
-			_blinked_at = _clock
-			WorldFx.fire("drum_blink", at)
 	if is_instance_valid(_events) and _events.has_signal("world_fact"):
-		var _sent := _events.emit_signal("world_fact", "fuel_drum_blew", at)
+		var fact: Signal = _events.get(&"world_fact")
+		fact.emit("fuel_drum_blew", at)
 	if not is_inside_tree():
 		return
 	var _struck := HazardHits.strike(get_tree(), func(feet: Vector3) -> bool: return feet.distance_to(at) < p.blast_m, "fuel_drum", DRUM_DAMAGE,
@@ -1667,9 +1660,6 @@ func _register(row: Dictionary) -> Piece:
 	if p.blast_m > 0.0:
 		for part: Dictionary in p.fly_parts:
 			part.merge(BLOWN.get(part["node"], {}), true)
-		if not _no_visuals:
-			WorldFx.prepare("drum_blast")
-			WorldFx.prepare("drum_blink")
 	for spec: Variant in p.fly_parts:
 		var part: Node = p.visual.find_child(String(spec.get("node", "")), true, false) if spec is Dictionary and is_instance_valid(p.visual) else null
 		if part is Node3D:
@@ -2234,7 +2224,6 @@ func last_shattered_id() -> String:
 func _bind(ctx: Variant) -> void:
 	_no_visuals = bool(_ctx_get(ctx, "no_visuals", false))
 	_height = _ctx_get(ctx, "height", Callable())
-	_blinked_at = -INF
 	scrap_cap = int(_ctx_get(ctx, "scrap_cap", SCRAP_CAP))
 	cog_cap = int(_ctx_get(ctx, "cog_cap", COG_CAP))
 	var raw_ctx: Variant = (ctx as Dictionary).get("ctx", ctx) if ctx is Dictionary else ctx

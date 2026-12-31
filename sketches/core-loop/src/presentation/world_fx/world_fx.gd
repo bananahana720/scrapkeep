@@ -4,6 +4,7 @@ const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const Grain := preload("res://src/presentation/world_fx/world_fx_grain.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const WorldSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 
 const RANK_SECONDS := 0.25
@@ -52,6 +53,7 @@ var _shallows: Node3D
 var _shallows_host: Node3D
 var _ctx
 var _wake_wait := 0.0
+var _blink_wait := 0.0
 var _last_ball := Vector3.INF
 var _splash_cool := 0.0
 var wake_sound: AudioStreamPlayer3D
@@ -73,6 +75,7 @@ static func hook(ctx) -> Node3D:
 	var fx := install(ctx.root, -1, false, preferred)
 	ctx.events.stage_entered.connect(fx._on_stage_entered.bind(ctx))
 	ctx.events.flow_changed.connect(fx._on_flow_changed)
+	ctx.events.world_fact.connect(fx._on_world_fact)
 	ctx.events.event_started.connect(fx._on_event_started.bind(ctx))
 	ctx.events.event_progress.connect(fx._on_event_progress.bind(ctx))
 	ctx.events.event_ended.connect(fx._on_event_ended.bind(ctx))
@@ -187,6 +190,10 @@ func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 		_relay = null
 	bind(ctx.camera, ctx.player)
 	set_resting(false)
+	# Built before the fight, so the first drum of a park costs no more than the tenth.
+	if WAKE_WORLDS.has(next_world):
+		_prepare("drum_blast")
+		_prepare("drum_blink")
 
 
 func _on_flow_changed(state: String) -> void:
@@ -276,6 +283,16 @@ static func _relay_model(ctx) -> Variant:
 static func _relay_foot(ctx, model) -> Vector3:
 	var y: float = ctx.terrain.height(model.relay.x, model.relay.y) if ctx.get("terrain") != null else 0.0
 	return Vector3(model.relay.x, y, model.relay.y)
+
+
+func _on_world_fact(kind: String, at: Vector3) -> void:
+	if kind != "fuel_drum_blew":
+		return
+	play("drum_blast", at)
+	# A line of drums burns down faster than three a second, and that often nothing may flash.
+	if not FlashGuard.on and _blink_wait <= 0.0:
+		_blink_wait = FlashGuard.MIN_PERIOD
+		play("drum_blink", at)
 
 
 func _on_event_started(id: String, ctx) -> void:
@@ -419,6 +436,7 @@ func _process(delta: float) -> void:
 		_wfx_accum = 0.0
 	else:
 		_wfx_accum = 0.0
+	_blink_wait -= delta
 	_follow()
 	_step_wake(delta)
 	_rank_wait -= delta
