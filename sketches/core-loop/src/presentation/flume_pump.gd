@@ -404,6 +404,7 @@ func _outline(horn: Node3D) -> MeshInstance3D:
 var valve := ReliefValve.new()
 # The warning that sounds for the water to come.
 var _whistle := {}
+var _flood_call := {}
 
 
 func _hang_valve() -> void:
@@ -934,7 +935,11 @@ func cue(event: String, driver) -> void:
 			_play("warden_gate_clunk", bent, 1.0, 9.0)
 			FxLibrary.burst(self, "brass_spark", bent + Vector3.UP * 1.5, 16)
 			FxLibrary.burst(self, "steam_puff", bent, 8)
-		"rise": _play("sluice_gush_roar", global_position + Vector3.UP, 0.8)
+		"rise":
+			_play("sluice_gush_roar", global_position + Vector3.UP, 0.8)
+			# The whole floor burns when it is full, wherever the player looks: it is called like every other blow, deeper.
+			if is_instance_valid(Anchor.WorldSound.audio):
+				_flood_call = Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", global_position + Vector3.UP, Pressure.RISE, null, 0.5, -3.0, false, "warden")
 		"ride": _play("sluice_gush_roar", _steam.global_position)
 		"chunk", "win": _play("destructible_timber", _lid.global_position)
 		"offer": _play("warden_gate_clunk", _lid.global_position)
@@ -1017,6 +1022,10 @@ func break_span(phase: int, root: Node3D, live := 0, wreck: Wreck = null) -> voi
 		return
 	_ended = true
 	valve.hide()
+	if not _flood_call.is_empty() and is_instance_valid(Anchor.WorldSound.audio):
+		var audio: Object = Anchor.WorldSound.audio
+		audio.call("end_attack_warning", _flood_call, true)
+	_flood_call = {}
 	process_priority = AFTER_LENS
 	_spent.show()
 	# The wreck stands while the player rides out, and goes with the park whichever way they leave.
