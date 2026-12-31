@@ -19,8 +19,8 @@ const SQUARES := SIDE * SIDE
 const ABREAST := 2
 const STOREY_M := 0.62
 const HIGHEST := 7
-const RUN_MPS := 9.5
-const AWAY_MPS := 14.0
+const RUN_MPS := 12.5
+const AWAY_MPS := 16.0
 const SPREAD := 1.7
 const TURN_RATE := 9.0
 const DECIDE_EVERY := 3
@@ -46,6 +46,8 @@ const LOOKS_A_STEP := 32
 const KNEE_M := 0.7
 const OVER_M := 7.0
 const FLOATS := 16
+# What flies knocks this far around itself.
+const WRECK_REACH_M := 1.4
 
 enum { NONE, RUNS, FLIES, LIES, LEAVES }
 
@@ -66,6 +68,8 @@ var limit := LIMIT:
 var _heights := Callable()
 var _space: PhysicsDirectSpaceState3D
 var _ball_radius := 1.0
+# Ground lower than this is the open sky. Nobody runs out over it, but who is thrown there falls.
+var _sky := -INF
 var _rng := RandomNumberGenerator.new()
 var _batches: Dictionary[String, Batch] = {}
 var _kinds: Array[Batch] = []
@@ -126,8 +130,9 @@ func _init() -> void:
 
 ## `heights` answers the ground under many points at once: PackedVector2Array -> PackedFloat64Array. Without `space`
 ## the crowd knows no walls.
-func setup(heights: Callable, space: PhysicsDirectSpaceState3D, ball_radius: float, seed_value := 1) -> void:
+func setup(heights: Callable, space: PhysicsDirectSpaceState3D, ball_radius: float, seed_value := 1, sky_below := -INF) -> void:
 	_heights = heights
+	_sky = sky_below
 	_space = space
 	_ball_radius = ball_radius
 	_rng.seed = seed_value
@@ -221,6 +226,18 @@ func leave() -> void:
 			_left[i] = LEAVE_S + SINK_S
 
 
+## Takes away, without a trace, whoever runs farther than `radius` from `at`. Answers how many, so that they can come
+## in again where the ball is now.
+func take_strays(at: Vector3, radius: float) -> int:
+	var gone := 0
+	for i: int in range(_end - 1, -1, -1):
+		if _state[i] == RUNS and Vector2(_x[i] - at.x, _z[i] - at.z).length_squared() > radius * radius:
+			_alive -= 1
+			_remove(i)
+			gone += 1
+	return gone
+
+
 func clear() -> void:
 	_empty()
 
@@ -239,6 +256,38 @@ func blast(at: Vector3, radius: float, push: Vector3) -> int:
 	var down := _fell - before
 	_tell(push.length())
 	return down
+
+
+## A shot that flew from `from` to `to`: the first `most` it meets fall, the nearest first. Answers how many.
+func shot(from: Vector3, to: Vector3, wide: float, most: int) -> int:
+	var before := _fell
+	var way := to - from
+	var long := way.length()
+	if long < 0.01 or most <= 0 or _alive == 0:
+		return 0
+	var steps := ceili(long / CELL_M)
+	for n: int in steps + 1:
+		var at := from + way * (float(n) / steps)
+		for i in _those_around(at, wide + HALF_WIDTH_M):
+			if _state[i] != RUNS and _state[i] != LEAVES:
+				continue
+			var off := Vector3(_x[i] - at.x, _y[i] + HALF_WIDTH_M - at.y, _z[i] - at.z)
+			if off.length() > wide + HALF_WIDTH_M + CELL_M * 0.5:
+				continue
+			_throw(i, way / long * 9.0 + Vector3.UP * 4.0)
+			if _fell - before >= most:
+				return _fell - before
+	return _fell - before
+
+
+## A full machine that was thrown goes through the crowd like a ball of its own. Answers how many it took along.
+func run_over(at: Vector3, speed: Vector3) -> int:
+	var before := _fell
+	for i in _those_around(at, WRECK_REACH_M + HALF_WIDTH_M):
+		var off := Vector3(_x[i] - at.x, _y[i] + HALF_WIDTH_M - at.y, _z[i] - at.z)
+		if (_state[i] == RUNS or _state[i] == LEAVES) and off.length() <= WRECK_REACH_M + HALF_WIDTH_M:
+			_throw(i, speed * _rng.randf_range(0.7, 1.1) + Vector3.UP * _rng.randf_range(2.0, 5.0))
+	return _fell - before
 
 
 ## One step of `delta` seconds. The caller says where the ball is and how fast it goes.
@@ -486,7 +535,7 @@ func _decide(ball_velocity: Vector3) -> void:
 			var i := whose[n]
 			var ground := grounds[n]
 			# A cliff is a wall too: who meets one stays below it until a heap reaches its edge.
-			if _state[i] == RUNS and ground > _y[i] + STEP_UP_M:
+			if (_state[i] == RUNS and ground > _y[i] + STEP_UP_M) or (ground < _sky and _state[i] != FLIES):
 				_wx[i] = -_vx[i]
 				_wz[i] = -_vz[i]
 			else:

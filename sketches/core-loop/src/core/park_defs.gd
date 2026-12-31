@@ -317,13 +317,16 @@ const PACKS_KILNS := [
 	{"id": "kilns_jaws", "kinds": ["pit_jaw", "pit_jaw", "chaser"]},
 ]
 
+# "light_crowd" is who the many small machines of a park's horde are (horde_crowd.gd). "kind": the machine whose far
+# figure they wear, "size": how large against it, so that a light one is never taken for the full machine that strikes,
+# "most": how many come in a horde the player called. The clock's horde is smaller.
 const PARKS := [
-	{"map": "park_dam", "readiness_ring": false},
-	{"map": "park_flume", "name": "The Flume"},
-	{"map": "park_pit", "packs": PACKS_DIG_BASE, "readiness_ring": false},
-	{"map": "park_sinkhole", "packs": PACKS_DEEP_BASE},
-	{"map": "park_islands", "packs": PACKS_DRAFT_BASE},
-	{"map": "park_crown", "packs": PACKS_CROWN_BASE, "readiness_ring": false},
+	{"map": "park_dam", "light_crowd": {"kind": "chaser", "size": 0.55, "most": 160}, "readiness_ring": false},
+	{"map": "park_flume", "light_crowd": {"kind": "chaser", "size": 0.55, "most": 200}, "name": "The Flume"},
+	{"map": "park_pit", "light_crowd": {"kind": "burrower", "size": 0.5, "most": 220}, "packs": PACKS_DIG_BASE, "readiness_ring": false},
+	{"map": "park_sinkhole", "light_crowd": {"kind": "burrower", "size": 0.5, "most": 260}, "packs": PACKS_DEEP_BASE},
+	{"map": "park_islands", "light_crowd": {"kind": "lamp_swarm", "size": 0.45, "most": 220}, "packs": PACKS_DRAFT_BASE},
+	{"map": "park_crown", "light_crowd": {"kind": "lamp_swarm", "size": 0.45, "most": 280}, "packs": PACKS_CROWN_BASE, "readiness_ring": false},
 ]
 
 # Stages that are being built. `in_run` keeps a row out of every run, of the title and of all that loads for them: only
@@ -333,9 +336,9 @@ const BEYOND_BASE := {"world": 4, "threat": 1.4, "big_hit": 1.6, "in_run": false
 	"beacon_seconds": 25.0, "beacon_radius": 30.0, "warden_plating": 190.0, "warden_hp": 1400.0, "warden_lesson": "",
 	"warden_hint": "Break its guard, then smash the core.", "packs": PACKS_CROWN_BASE, "elite": ELITE_HIGHDRAFT, "warden_variant": "choir"}
 const BEYOND := [
-	{"stage": 7, "name": "The Kilns", "map": "park_kilns", "music": {"ace": "secret_highdraft_rain"}, "warden_family": "", "warden_variant": "",
+	{"stage": 7, "name": "The Kilns", "map": "park_kilns", "light_crowd": {"kind": "ramp_flipper", "size": 0.5, "most": 300}, "music": {"ace": "secret_highdraft_rain"}, "warden_family": "", "warden_variant": "",
 		"ancient": "", "packs": PACKS_KILNS, "elite": DIG_ELITE, "beacon_seconds": 12.0},
-	{"stage": 8, "name": "The Great Track", "map": "park_track", "music": {"theme": 2, "ace": "secret_highdraft_rain"}},
+	{"stage": 8, "name": "The Great Track", "map": "park_track", "light_crowd": {"kind": "ramp_flipper", "size": 0.5, "most": 340}, "music": {"theme": 2, "ace": "secret_highdraft_rain"}},
 ]
 
 static var DEFS: Array

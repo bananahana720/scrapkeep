@@ -22,6 +22,7 @@ const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
 const Director := preload("res://src/world/director.gd")
 const Horde := preload("res://src/world/horde.gd")
+const HordeCrowd := preload("res://src/world/horde_crowd.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ArrivalPlaces := preload("res://src/world/arrival_places.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
@@ -128,6 +129,8 @@ var flood
 var director
 ## The one horde of the game: its call, its signals.
 var horde := Horde.new()
+## Its light half.
+var crowd: HordeCrowd
 var events
 var _lost_land: LostLand
 # Where the events stand that are announced or on, by their id.
@@ -761,6 +764,7 @@ func _start_director(stage: int, retry: bool) -> void:
 	baited_kill_log.clear()
 	HazardHits.set_baited_kill_handler(_on_baited_hazard_kill)
 	_host_neutral_works(stage, map)
+	_enter_crowd(stage)
 	InPieces.then(func(): _start_events(def, stage))
 
 
@@ -864,6 +868,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 	if reason == "arena":
 		_loose_chunk = warden_chunk_loose()
 	horde.forget(view)
+	_end_crowd()
 	cinder_heat.unbind_field()
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
@@ -2401,6 +2406,61 @@ func tell_horde() -> void:
 	horde.step(director, Vector2(ball.x, ball.z), Callable(ground, &"drop_point"), ctx.events, view, ctx.calm)
 
 
+# The horde's light machines, once for the whole game: they come when its siren ends and run when its rest begins.
+func _raise_crowd() -> void:
+	crowd = HordeCrowd.new()
+	ctx.root.add_child(crowd)
+	crowd.pay = func(at: Vector3, cogs: int) -> void:
+		if not ctx.build.scrapless():
+			ctx.build.scrap.drop_cogs(terrain.loot_point(at, _ball_now()), cogs)
+	crowd.nip = ctx.spawner.crowd_nips if ctx.spawner != null and ctx.spawner.has_method("crowd_nips") else Callable()
+	crowd.fell = func(at: Vector3, count: int) -> void:
+		horde.count_fallen(count)
+		_park_sfx("clank", at, -10.0 + minf(8.0, count), 1.25)
+	crowd.came_in = horde.count_sent
+	crowd.way_in = func() -> Vector3:
+		var ball := _ball_now()
+		var speed: Vector3 = ctx.player.state.velocity
+		var ahead: Vector3 = ctx.heading()
+		var spot: Vector2 = director.spawn_spot(Vector2(ball.x, ball.z), Vector2(speed.x, speed.z), Vector2(ahead.x, ahead.z))
+		return terrain.drop_point(spot.x, spot.y, 0.0) if spot.is_finite() else Vector3.INF
+	horde.horde_called.connect(func(_at: Vector3, _asked: bool) -> void:
+		var gates: Array[Vector3] = []
+		for gate: Vector2 in director.horde_gates():
+			gates.append(terrain.drop_point(gate.x, gate.y, 0.0))
+		crowd.told(gates))
+	horde.horde_begun.connect(crowd.begin)
+	horde.horde_ended.connect(func(_asked: bool, _mown: int, _left: bool) -> void: crowd.leave())
+
+
+# A park starts: its own kind of light machine, and every blow and shot of the player's is told to them.
+func _enter_crowd(stage: int) -> void:
+	if crowd == null:
+		_raise_crowd()
+	var here: RefCounted = terrain.map()
+	crowd.enter(ctx.flow.stage_def().get("light_crowd", {}), terrain, crowd.get_world_3d().direct_space_state,
+		ctx.player.Tuning.RADIUS, _stage_seed + stage, float(here.call(&"sky_below")) if here.has_method(&"sky_below") else -INF)
+	ctx.crowd_struck = crowd.struck
+	ctx.crowd_shot = crowd.shot
+
+
+func _end_crowd() -> void:
+	ctx.crowd_struck = Callable()
+	ctx.crowd_shot = Callable()
+	if crowd != null:
+		crowd.forget()
+
+
+func _step_crowd(delta: float, ball: Vector3) -> void:
+	if crowd == null:
+		return
+	crowd.escort(director.charging)
+	if director.rhythm_held() and not director.charging and crowd.is_on():
+		crowd.leave()
+	crowd.step(delta, ball, ctx.player.state.velocity)
+	director.light_near = crowd.is_on()
+
+
 ## Where a told horde lands and how much of its sign is over. Empty when none is on its way.
 func coming_horde() -> Dictionary:
 	return horde.coming()
@@ -2430,6 +2490,7 @@ func _step_director(delta: float) -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	_step_camp_race(ball)
 	_step_camp_posts(ball)
+	_step_crowd(delta, ball)
 	var v: Vector3 = ctx.player.state.velocity
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")

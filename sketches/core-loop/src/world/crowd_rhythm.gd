@@ -6,6 +6,8 @@ extends RefCounted
 enum Phase { BUILD, SIGN, HORDE, FADE, REST }
 
 const BUILD_S := Vector2(16.0, 28.0)
+# The first horde of a park comes sooner, or a ball that rolls straight for the Warden would never meet one.
+const FIRST_S := Vector2(9.0, 13.0)
 const SIGN_S := 3.0
 const HORDE_MOST_S := 14.0
 # A ball that has left the horde behind for this long gets its rest at once, not after an empty fight.
@@ -14,9 +16,10 @@ const LEFT_BEHIND_S := 4.0
 const FADE_MOST_S := 30.0
 const REST_S := Vector2(12.0, 20.0)
 const REST_MOST_M := 320.0
-const HORDE_GROUPS := Vector2i(4, 10)
+# Groups of full machines. The many of a horde are its light ones (horde_crowd.gd), these are the danger among them.
+const HORDE_GROUPS := Vector2i(2, 5)
 # One that the player called is never the smallest.
-const ASKED_GROUPS := 6
+const ASKED_GROUPS := 3
 const PEAK := 0.7
 const CALM := 0.3
 const DECAY_PER_S := 0.06
@@ -146,7 +149,8 @@ func _enter(next: Phase) -> void:
 	phase = next
 	match next:
 		Phase.BUILD:
-			_left = _rng.randf_range(BUILD_S.x, BUILD_S.y)
+			var wait := BUILD_S if hordes > 0 else FIRST_S
+			_left = _rng.randf_range(wait.x, wait.y)
 			_rest_s = 0.0
 			asked = false
 		Phase.SIGN:

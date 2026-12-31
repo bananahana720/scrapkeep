@@ -201,6 +201,15 @@ func _note(kind: String, row: Dictionary) -> void:
 		"hp": row.hp, "plating": row.plating, "pack": row.pack, "spawned_at": row.at, "worth": roundi(row.pay * float(_game.flow.stage_def().get("kill_scrap", 1.0))), "elite": row.elite, "heft": row.heft})
 
 
+# The light half of the horde: how many stand, stand near the ball, have come and fallen in this horde, and its nips.
+func _light() -> Array:
+	var crowd: Object = _game.world.get("crowd")
+	if crowd == null:
+		return [0, 0, 0, 0, 0]
+	var light: Object = crowd.get("light")
+	return [light.call("alive"), light.call("near", _game.player.ball_position(), 25.0), crowd.get("poured"), crowd.get("mown"), crowd.get("nips")]
+
+
 func _second() -> void:
 	var run = _game.run
 	var director = _game.world.director
@@ -221,5 +230,6 @@ func _second() -> void:
 		"heft": snappedf(run.heft(), 0.01), "heft_class": run.heft_class(), "hp": snappedf(run.hp / run.max_hp, 0.001), "max_hp": run.max_hp,
 		"parts": run.parts.size(), "speed": snappedf(_game.player.planar_velocity().length(), 0.1),
 		"price": RingRows.base_price(run.stage, "line"), "at": [roundi(ball.x), roundi(ball.y), roundi(ball.z)],
+		"light": _light(), "phase": director.rhythm.phase if director.rhythm != null else -1,
 		"goal": _driver.goal_now(), "mended": [snappedf(_mended.calm, 0.01), snappedf(_mended.fight, 0.01)]})
 	_mended = {"calm": 0.0, "fight": 0.0}
