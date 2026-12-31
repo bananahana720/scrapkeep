@@ -40,7 +40,6 @@ var tool_sign: Texture2D:
 var _art := {}
 var _comparisons: Array = []
 var _piece := ""
-var _print: Control
 var _clips: Control
 # What the line does to a hanging poster: how far off its place it is, and how it swings (x, y, turn).
 var hang := Vector3.ZERO:
@@ -125,7 +124,6 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 		add_theme_stylebox_override("disabled", empty)
 		_comparisons = KitArt.comparisons(node, _art, world_one, shell, _piece)
 		if Makers.cards != "":
-			_print = JobCard.print_picture(self, KitArt.SIZE, _job())
 			_clips = Control.new()
 			_clips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_clips.draw.connect(_draw_clips)
@@ -150,7 +148,7 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 
 
 func _job() -> Dictionary:
-	return {"id": node_id(), "name": accessibility_name, "family": String(node.get("key", "")), "rows": _comparisons, "mark": _art.mark,
+	return {"id": node_id(), "name": accessibility_name, "family": String(node.get("key", "")), "rows": _comparisons, "picture": _art.picture,
 		"key": KitArt.pick_key(key, has_focus() or _taken), "sign": tool_sign}
 
 
@@ -164,7 +162,7 @@ func tear(t: float) -> void:
 
 
 func picture_rect() -> Rect2:
-	return JobCard.layout(KitArt.SIZE, _job()).picture
+	return JobCard.picture_rect(KitArt.SIZE)
 
 
 func _side() -> float:
@@ -263,7 +261,7 @@ func node_id() -> String:
 func emblem() -> Dictionary:
 	if not _art.is_empty():
 		return {"rect": KitArt.SOCKET, "texture": _art.mark, "ink": _art.ink, "picture": _art.picture,
-			"part": Makers.part(node_id()), "family": Makers.family(String(node.get("key", "")))}
+			"family": Makers.family(String(node.get("key", "")))}
 	var icon := String(node.get("icon", ""))
 	return {"rect": Rect2((size.x - SLOT) * 0.5, 28.0, SLOT, SLOT), "texture": Icons.texture(icon), "ink": Palette.SODIUM}
 
@@ -329,11 +327,6 @@ func _draw() -> void:
 			var gone := smoothstep(0.62, 1.0, _torn)
 			self_modulate.a = 1.0 - gone
 			JobCard.draw(self, KitArt.SIZE, _job(), pose, _lit())
-			if _print != null:
-				_print.rotation = pose.get_rotation()
-				_print.scale = pose.get_scale()
-				_print.position = pose * (_print.get_meta(&"at") as Vector2)
-				_print.visible = _torn <= 0.0
 			if _clips != null:
 				_clips.queue_redraw()
 			return

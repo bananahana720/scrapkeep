@@ -10,7 +10,6 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
 const DIR := "res://assets/ui/makers/"
-const PARTS_DIR := "res://assets/ui/parts/"
 # How many picture pixels one panel pixel has, and the room round a piece for its shadow (panel pixels).
 const SCALE := 2.0
 const PAD := 24.0
@@ -50,7 +49,8 @@ const FAMILIES := {
 	"line": {"ink": Color("44525f"), "shape": "circle"},
 }
 const FLAP_INK := Color("f3ead3")
-const LAMP := Color("ffb347")
+# Lamplight is pale: amber means the goal.
+const LAMP := Color("ffe3bd")
 const FOCUS := Color("fff3d6")
 
 const STENCIL_PATH := "res://assets/fonts/ArchivoBlack-Regular.ttf"
@@ -64,7 +64,6 @@ static var cards := ""
 static var pages := ""
 
 static var _pictures := {}
-static var _parts := {}
 static var _inks := {}
 
 
@@ -76,7 +75,6 @@ static func read_flags() -> void:
 
 static func reset_for_tests() -> void:
 	_pictures.clear()
-	_parts.clear()
 	_inks.clear()
 	title = ""
 	cards = ""
@@ -96,14 +94,6 @@ static func picture(piece: String) -> Texture2D:
 		var path := DIR + piece + ".webp"
 		_pictures[piece] = load(path) if ResourceLoader.exists(path) else null
 	return _pictures[piece]
-
-
-# The real part a card is about, rendered from the game's own model, or null when it has none yet.
-static func part(id: String) -> Texture2D:
-	if not _parts.has(id):
-		var path := PARTS_DIR + id + ".png"
-		_parts[id] = load(path) if ResourceLoader.exists(path) else null
-	return _parts[id]
 
 
 # A piece with its body on `rect`; its shadow falls outside. Corners keep their size.
@@ -202,12 +192,6 @@ static func _even(font: Font, two: PackedStringArray, px: int) -> PackedStringAr
 # Ink on paper: the letters lie in the stock, so the light side of the press mark shows under them.
 static func print_words(canvas: CanvasItem, font: Font, at: Vector2, words: String, px: int, ink: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
 	canvas.draw_string(font, at + Vector2(0.0, 1.2), words, align, width, px, Color(1.0, 0.95, 0.82, 0.32 * ink.a))
-	canvas.draw_string(font, at, words, align, width, px, ink)
-
-
-# Paint on steel: a dark lip under the letters.
-static func paint_words(canvas: CanvasItem, font: Font, at: Vector2, words: String, px: int, ink: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
-	canvas.draw_string(font, at + Vector2(0.0, 1.6), words, align, width, px, Color(0.0, 0.0, 0.0, 0.55 * ink.a))
 	canvas.draw_string(font, at, words, align, width, px, ink)
 
 
