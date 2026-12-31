@@ -50,6 +50,7 @@ var _yaw := 0.0
 var _aim := NAN
 var _catching := false
 var _root_yaw := NAN
+var _held_root_yaw := 0.0
 var _felt := Vector3.ZERO
 var _tilt := Vector3.ZERO
 var _travel := 0.0
@@ -216,9 +217,11 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 		if not _has_held or bucket != _step_bucket:
 			_held_turn = raw_turn
 			_held_tilt = raw_tilt
+			_held_root_yaw = root_yaw
 			_step_bucket = bucket
 			_has_held = true
-		turn = _held_turn
+		# The held pose keeps its place in the world. Without this it would ride along with a body that turns, and jump back.
+		turn = _held_turn if whole else Transform3D(Basis(Vector3.UP, angle_difference(root_yaw, _held_root_yaw))) * _held_turn
 		tilt = _held_tilt
 
 

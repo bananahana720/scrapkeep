@@ -373,10 +373,10 @@ func _look_along_miss() -> bool:
 	return _look_on > 0.0
 
 
-# The body turns to its mark during the warning. The model of one that may have looked on goes there ahead of it, to the
-# end of the warning, whatever becomes of its part meanwhile.
+# The body turns to its mark during the warning, slower than the model already faced the ball. So the model goes there
+# ahead of it, or it would swing away from the ball first.
 func _look_at_mark() -> void:
-	if _keeps_to_mark and _gait != null and is_finite(_aim_yaw):
+	if _gait != null and is_finite(_aim_yaw):
 		_gait.aim(_aim_yaw)
 
 
