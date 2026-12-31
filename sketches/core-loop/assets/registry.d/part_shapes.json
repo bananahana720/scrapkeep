@@ -10,7 +10,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 3050
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_backwash.glb",
@@ -22,7 +26,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 3050
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_ballast_drum.glb",
@@ -58,7 +66,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 4500
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_basalt_ram.glb",
@@ -226,7 +238,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2800
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_drop_weight.glb",
@@ -274,7 +290,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2150
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_fast_hands.glb",
@@ -322,7 +342,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2950
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_galvanic_rounds.glb",
@@ -346,7 +370,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 3900
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_glide_vane.glb",
@@ -370,7 +398,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2750
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_grip_tread.glb",
@@ -382,7 +414,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 4350
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_hairline_fracture.glb",
@@ -406,7 +442,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2100
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_helix_drill.glb",
@@ -430,7 +470,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2750
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_hot_rivets.glb",
@@ -454,7 +498,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2150
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_jet_vent.glb",
@@ -466,7 +514,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2450
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_last_word.glb",
@@ -490,7 +542,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2600
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_load_dividend.glb",
@@ -526,7 +582,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2250
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_loose_trigger.glb",
@@ -550,7 +610,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 4700
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_magnet_spool.glb",
@@ -574,7 +638,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2650
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_overcharge_coil.glb",
@@ -598,7 +666,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2250
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_par_chip.glb",
@@ -646,7 +718,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2150
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_quick_spool.glb",
@@ -658,7 +734,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2950
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_ram_plow.glb",
@@ -730,7 +810,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 4400
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_scrap_armor.glb",
@@ -754,7 +838,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2500
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_slack_coil.glb",
@@ -778,7 +866,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2150
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_slag_pike.glb",
@@ -910,7 +1002,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2300
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_ten_pin.glb",
@@ -922,7 +1018,11 @@
     "recipe": "tools/blender/parts/build.py",
     "source": "original",
     "note": "one mesh for the hook, the way to the ball and the ball"
-   }
+   },
+   "exception": {
+    "tris": 2300
+   },
+   "exception_why": "A part a player wins, seen close on the hook, on its way and on the ball: one draw, one mesh, no shadow on the ball. The whole build is what costs, and it is measured in whole games."
   },
   {
    "id": "part_shape_thin_pickings.glb",

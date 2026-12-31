@@ -10,6 +10,7 @@ extends "res://tests/rivet_kit_test.gd"
 # 2026-11-13 (board #934): a wedge not searched yet is searched on the terrain worker. On the main
 # thread the warm-up meeting a stage's new wedges held one tick for 400 to 900 ms on the 4080.
 
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const PLACEMENTS := 24
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
@@ -20,7 +21,7 @@ const MISSES_PER_CYCLE_MAX := 1
 
 func _initialize() -> void:
 	_t = T.new("rivet_warm_hitch_test")
-	_expected_checks = 30
+	_expected_checks = 34
 	super._initialize()
 
 
@@ -78,6 +79,7 @@ func _run() -> void:
 	_new_wedge_off_main()
 	await _shape_queries()
 	await _live_colliders()
+	await _closed_mesh_unsearched()
 	_finish()
 
 
@@ -244,3 +246,53 @@ func _live_colliders() -> void:
 	shared.size.x = 10.0
 	_t.eq("a shared shape invalidates every affected body", _kit.world_shapes_in(edge, true).size(), 12)
 	group.queue_free()
+
+
+# A closed mesh brings its faces along: neither a new body nor the warm-up may search its corners.
+func _closed_mesh_unsearched() -> void:
+	var lower := PackedVector3Array()
+	var upper := PackedVector3Array()
+	var plain := PackedVector3Array()
+	for i in 8:
+		var a := TAU * float(i) / 8.0 + 0.0291
+		lower.append_array([Vector3(cos(a) * 2.3, 0.0, sin(a) * 2.3)])
+		upper.append_array([Vector3(cos(a) * 1.6, 1.3, sin(a) * 1.6)])
+		plain.append_array([Vector3(cos(a) * 1.9, 0.0, sin(a) * 1.9), Vector3(cos(a) * 1.2, 1.1, sin(a) * 1.2)])
+	var triangles := PackedVector3Array()
+	for i in 8:
+		var j := (i + 1) % 8
+		triangles.append_array(PackedVector3Array([lower[i], lower[j], upper[j], lower[i], upper[j], upper[i]]))
+	for i in range(1, 7):
+		triangles.append_array(PackedVector3Array([lower[0], lower[i + 1], lower[i], upper[0], upper[i], upper[i + 1]]))
+	var closed := ShapeBounds.closed_mesh(triangles)
+	var ordinary := ConvexPolygonShape3D.new()
+	ordinary.points = plain
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	var closed_col := CollisionShape3D.new()
+	closed_col.shape = closed
+	body.add_child(closed_col)
+	var ordinary_col := CollisionShape3D.new()
+	ordinary_col.shape = ordinary
+	body.add_child(ordinary_col)
+	var kit: Kit = _kit
+	var ball: PlayerBall = _player
+	var game: Node = _game
+	kit.terrain.finish()
+	var faces := TerrainFaces.new()
+	kit.terrain = faces
+	var _shapes := kit.world_shapes_in(AABB(ball.ball_position(), Vector3.ONE), true)
+	game.add_child(body)
+	body.global_position = ball.ball_position() + Vector3(6.0, 0.0, -6.0)
+	await physics_frame
+	kit.step(1.0 / Engine.physics_ticks_per_second)
+	kit.ahead.join()
+	var _a := _t.check("a new body's ordinary convex shape is searched ahead", SectorCarver.convex_kept(ordinary.points))
+	var _b := _t.check("a new body's closed mesh is not searched", not SectorCarver.convex_kept(closed.points))
+	kit.warm_cycle()
+	kit.ahead.join()
+	var _c := _t.check("the warm-up does not search a closed mesh", not SectorCarver.convex_kept(closed.points))
+	var entry: Dictionary = faces.cached(closed, body.global_transform)
+	var _d := _t.check("the warm-up builds the closed mesh's terrain from its own triangles", not entry.is_empty() and faces.readable(entry))
+	faces.finish()
+	body.queue_free()

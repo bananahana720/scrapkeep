@@ -1,15 +1,17 @@
 extends SceneTree
 # guards: src/ui/hud.gd needed_more _offer_toast _step_toast
-# smoke: fixed-fps=60 timeout=1500s (the lines follow the game's clock, and eleven starts are played)
+# smoke: fixed-fps=60 timeout=360s (the lines follow the game's clock)
 
 # A pilot's first words, in a real start through the menu and the launch take, in the parks a player gets, with a
 # ball that never stops. Sable starts from an empty save. The others join later, so their save has one run in it.
+# This file plays the plain rides. opening_line_<pilot>_<share>_test.gd play the rest, a few minutes each, so that all end in time.
 #   --only=sable   plays one of them
-#   --part=ride    plays only the plain ride below, --part=find only the find's card, --part=crew only the crew's line
-#                  behind it, --part=staged everything but the plain ride
-#   --words=owed   with --part=find, only the ride with the first words still to come, --words=heard only the one in which
+#   --part=ride    plays only that part, or several: --part=told,crew. PARTS has them all: the plain ride below, the find's
+#                  card of a part that is told of or of one picked up (found), the crew's line behind it, a fight that begins
+#                  under the words (attack) or before them (fight), a scene that takes them down, and a first run lost
+#                  before them (early) or under them
+#   --words=owed   with told or found, only the ride with the first words still to come, --words=heard only the one in which
 #                  they were heard, --words=same only the one in which they and the find fall due in the same frame
-#   --card=found   with --part=find, only the card of a part picked up, --card=told only the one that is told of
 #   - A find made in a fight shows its card after it. With the first words still owed it comes behind them by itself, once,
 #     for its full time, and at most 6 seconds later than for a player who has heard them, whose card comes in the first calm. A
 #     part really picked up counts as waiting only once that calm is there: a line begun before it is read first.
@@ -27,11 +29,11 @@ extends SceneTree
 #   - A save whose first run ended after 5 seconds, or under the first line, hears that line in the next.
 #   - They are said once. Only when a scene that wants everybody quiet took them down do they come again.
 #
-# PLANT --plant-like-any-line -> [Sable: the line stands to the end, whatever begins]
-# PLANT --plant-no-fight -> [Sable waits while the fight is on]
-# PLANT --plant-find-lost -> [Sable: the find's card comes behind the first words]
-# PLANT --plant-find-cut -> [Sable: and has its full time]
-# PLANT --plant-anybody-first -> [Sable: a crew's line waits behind the find, though the first words are owed]
+# PLANT --only=sable --part=attack --plant-like-any-line -> [Sable: the line stands to the end, whatever begins]
+# PLANT --only=sable --part=fight --plant-no-fight -> [Sable waits while the fight is on]
+# PLANT --only=sable --part=told --plant-find-lost -> [Sable: the find's card comes behind the first words]
+# PLANT --only=sable --part=told --plant-find-cut -> [Sable: and has its full time]
+# PLANT --only=sable --part=crew --plant-anybody-first -> [Sable: a crew's line waits behind the find, though the first words are owed]
 # PLANT --plant-old-rest -> [Sable: the first words of a plain ride are up in time]
 # PLANT --plant-old-rest -> [Rivet: the first words of a plain ride are up in time]
 
@@ -55,6 +57,7 @@ const STEP := 1.0 / 30.0
 const SLOW := 6.0
 const PUSH := 12.0
 const PILOTS := ["Sable", "Rivet", "Cannon"]
+const PARTS := ["open", "ride", "told", "found", "crew", "attack", "fight", "scene", "early", "under"]
 const LOST_AFTER_S := 150.0
 const FIGHT_AFTER_S := 0.3
 const FIGHT_S := 75.0
@@ -63,6 +66,8 @@ const LANDED_S := 3.0
 const ROUND_M := 25.0
 const AGAIN_S := 45.0
 const FRAME_S := 0.05
+# Only an exchange of blows is a fight to the cards and the pilot.
+const BLOW_EVERY_S := 0.1
 const RIDE_WITHIN_S := {"Sable": 25.0}
 const RIDE_AT_LATEST_S := 40.0
 const AFTER_FIGHT_S := 5.0
@@ -76,9 +81,9 @@ const FOUND_PART := "load_dividend"
 # The crew's line and the first words in the ride in which both wait: the crew's patience with the opening ends just
 # before the fight does, and its line then waits longer than the card needs. The rest outlasts the crew's own gap and the
 # calm a card asks for, and there is time for all three.
-const CREW_FIGHT_S := 70.0
+const CREW_FIGHT_S := 36.0
 const CREW_REST_S := 20.0
-const CREW_FROM_S := 44.0
+const CREW_FROM_S := 10.0
 const REST_FROM_S := 10.0
 const CREW_WATCHED_S := 60.0
 const CREW_MOMENT := "crew_brought_down"
@@ -89,7 +94,8 @@ const FIND := "find:test"
 # No warning waits longer than this behind the words.
 const DANGER_WITHIN_S := 8.0
 
-var _t := T.new("opening_line_test")
+@warning_ignore("unsafe_cast")
+var _t := T.new((get_script() as Script).resource_path.get_file().get_basename())
 var _game
 var _bubble
 var _clock := 0.0
@@ -98,6 +104,7 @@ var _fighting := false
 # The messages still due when the line has gone.
 var _messages: Array[String] = []
 var _machine: Node3D
+var _blow_at := -INF
 # The spot the ball is kept round, once there is one.
 var _home := Vector3.INF
 # A find's card asks for the screen on every frame, and keeps it once it has it.
@@ -181,7 +188,10 @@ func _fight(on: bool) -> void:
 	if on:
 		var ball: Vector3 = _game.player.shown_position()
 		_machine = _game.ctx.spawner.spawn_enemy("chaser", ball + Vector3(20.0, 2.0, 0.0))
+		_blow_at = -INF
 	elif is_instance_valid(_machine):
+		@warning_ignore("unsafe_method_access")
+		_game.events.enemy_struck.emit(_machine, "shot", 0.0)
 		_machine.remove_from_group("enemy")
 		_machine.queue_free()
 
@@ -198,6 +208,10 @@ func _play_frame() -> void:
 		_game.ctx.screen_busy.claim(FIND, ScreenBusy.Rank.FIND)
 	if _fighting and is_instance_valid(_machine):
 		_machine.global_position = ball.shown_position() + Vector3(20.0, 2.0, 0.0)
+		if _clock - _blow_at >= BLOW_EVERY_S:
+			_blow_at = _clock
+			@warning_ignore("unsafe_method_access")
+			_game.events.enemy_struck.emit(_machine, "shot", 0.0)
 	await process_frame
 	_clock += _game.get_process_delta_time()
 
@@ -249,36 +263,64 @@ func _stands(disturbed: bool) -> Array:
 	return [_clock - from, whole]
 
 
+# The parts this file plays, and with which pilots. The files opening_line_<pilot>_<share>_test.gd play the others.
+func _parts() -> Array:
+	return ["open", "ride"]
+
+
+func _pilots() -> Array:
+	return PILOTS
+
+
 func _run() -> void:
-	var only := ""
-	var part := ""
+	var parts := _parts()
+	var who := _pilots()
 	var words := ""
-	var cards: Array = FIND_FULL_S.keys()
 	for word in OS.get_cmdline_user_args():
 		if word.begins_with("--part="):
-			part = word.trim_prefix("--part=")
+			parts = word.trim_prefix("--part=").split(",")
 		if word.begins_with("--only="):
-			only = word.trim_prefix("--only=")
+			who = [word.trim_prefix("--only=").capitalize()]
 		if word.begins_with("--words="):
 			words = word.trim_prefix("--words=")
-		if word.begins_with("--card="):
-			cards = [word.trim_prefix("--card=")]
-	var pilots := {}
+	@warning_ignore("return_value_discarded")
+	_t.check("fixture: known parts", not parts.is_empty() and parts.all(func(part: String) -> bool: return part in PARTS), str(parts))
+	if "open" in parts:
+		await _before_any_ride()
 	var classes := ClassDef.all()
+	var played := 0
 	for i in classes.size():
-		var who: String = classes[i].display_name
-		if who in PILOTS and (only == "" or only == who.to_lower()):
-			pilots[i] = who
-	if part == "find":
-		for index in pilots:
-			for card in cards:
-				await _find_behind_the_words(index, pilots[index], card, words)
-	if part == "crew":
-		for index in pilots:
-			await _crew_behind_the_find(index, pilots[index])
-	if part in ["find", "crew"]:
-		quit(_t.verdict())
-		return
+		var pilot: String = classes[i].display_name
+		if pilot in who:
+			played += 1
+			for part: String in parts:
+				await _play_part(part, i, pilot, words)
+	@warning_ignore("return_value_discarded")
+	_t.eq("fixture: every pilot asked for has played", played, who.size())
+	quit(_t.verdict())
+
+
+func _play_part(part: String, index: int, who: String, words: String) -> void:
+	match part:
+		"ride":
+			await _plain_ride(index, who)
+		"told", "found":
+			await _find_behind_the_words(index, who, part, words)
+		"crew":
+			await _crew_behind_the_find(index, who)
+		"attack":
+			await _under_attack(index, who)
+		"fight":
+			await _after_the_fight(index, who)
+		"scene":
+			await _after_a_scene(index)
+		"early":
+			await _lost_early(index, who, false)
+		"under":
+			await _lost_early(index, who, true)
+
+
+func _before_any_ride() -> void:
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -297,25 +339,6 @@ func _run() -> void:
 	_t.check("the longest first line is gone before a warning or a Warden's name has waited too long",
 		longest < minf(DANGER_WITHIN_S, FlourishPlayer.QUEUE_WAIT), "%.2f s" % longest)
 	_t.eq("an empty save opens one pilot", open, ["Sable"])
-	if part != "staged":
-		for index in pilots:
-			await _plain_ride(index, pilots[index])
-	if part != "ride":
-		for index in pilots:
-			for card in cards:
-				await _find_behind_the_words(index, pilots[index], card, "")
-			await _crew_behind_the_find(index, pilots[index])
-	if part == "ride":
-		quit(_t.verdict())
-		return
-	for index in pilots:
-		await _under_attack(index, pilots[index])
-		await _after_the_fight(index, pilots[index])
-	await _after_a_scene(pilots.keys()[0])
-	for index in pilots:
-		await _lost_early(index, pilots[index], false)
-	await _lost_early(pilots.keys()[0], pilots.values()[0], true)
-	quit(_t.verdict())
 
 
 # Nothing is staged: the park's own machines, the stick held forward, and a turn only where the ball stands still.
@@ -323,7 +346,8 @@ func _plain_ride(index: int, who: String) -> void:
 	await _start(index)
 	_game.ctx.calm = false
 	var told: Array[String] = []
-	_bubble.said.connect(func(mood: String): told.append("%.1f %s up" % [_clock, mood]))
+	@warning_ignore("return_value_discarded")
+	_bubble.said.connect(func(mood: String): told.append("%.1f %s up (%s)" % [_clock, mood, _bubble.text]))
 	var due: float = RIDE_WITHIN_S.get(who, RIDE_AT_LATEST_S)
 	var fighting := false
 	var stuck := 0.0
@@ -472,6 +496,9 @@ func _crew_behind_the_find(index: int, who: String) -> void:
 		await _play_frame()
 		if card_at == INF and banner.showing():
 			card_at = _clock
+		# All three have come: what follows is not judged.
+		if card_at < INF and [CREW_MOMENT, "opening"].all(func(moment: String) -> bool: return order.any(func(said: Array) -> bool: return said[0] == moment)):
+			break
 	var crew := order.filter(func(said): return said[0] == CREW_MOMENT)
 	var told := "%s, fight over at %.2f, card at %.2f" % [order.map(func(said): return said.slice(0, 2)), from, card_at]
 	print("CREW %s: %s" % [who, told])

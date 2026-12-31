@@ -335,7 +335,8 @@ func _sample_rim(label: String, expected_drop: float) -> void:
 	var roof_view: MeshInstance3D = roof_body.get_child(0)
 	var faces := PackedVector3Array()
 	var collider_faces := ground_collider_faces.duplicate()
-	for roof_collider in roof_body.get_children():
+	var roof_lid := roof_body.get_node("Lid") as Node3D
+	for roof_collider in roof_body.get_children() + roof_lid.get_children():
 		if roof_collider is CollisionShape3D:
 			for v in roof_collider.shape.get_faces():
 				collider_faces.append(roof_collider.global_transform * v)
@@ -347,6 +348,7 @@ func _sample_rim(label: String, expected_drop: float) -> void:
 	var tiles = w.terrain.park_ground(1)
 	var included: Array = range(tiles.tile_count()).map(func(k): return tiles.tile_shapes(k)[0].get_parent())
 	included.append(roof_body)
+	included.append(roof_lid)
 	var excluded: Array[RID] = []
 	for body in w.find_children("*", "CollisionObject3D", true, false):
 		if not included.has(body):

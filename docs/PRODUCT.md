@@ -4,15 +4,25 @@ What Scrapkeep is, who it is for, and how to choose when two good things collide
 
 ## What it is
 
-You are a wrecking ball with momentum, in a place that rewards curiosity. Scrapkeep is a single-player 3D role-playing roguelite: roll, bank, launch, grapple and smash through open parks, build a pilot's kit, and beat the machines that run the place.
+You are a wrecking ball with momentum, in a place that rewards curiosity. Scrapkeep is a single-player 3D wrecking-ball run-and-gun roguelite with role-playing growth: roll, bank, launch, grapple, shoot on the move and smash through open parks, build a pilot's kit, and beat the machines that run the place.
 
-The target is a finished alpha of about 90 minutes over several runs together, with 45 to 55 minutes for one won run. It must be good enough to impress somebody who makes games for a living. Its first player is the owner, who judges whether it is fun. We judge whether it is ready to be played.
+The target is a finished alpha of at least 90 minutes over several runs together, with 45 to 55 minutes for one won run. It must be good enough to impress somebody who makes games for a living. Its first player is the owner, who judges whether it is fun. We judge whether it is ready to be played.
 
 Its taste: rule-breaking roguelite synergies, tactile mechanical gunplay, salvage and tinkering energy, high-risk greed, and crunchy retro-tech and analog feedback.
 
+## The target
+
+The owner wants a game that is hard, but polished and fair: the pressure of a difficult Left 4 Dead 2, mechanics like Dark Souls, and the depth, complexity and visual style of The Binding of Isaac: Rebirth.
+
+What we take from each is our reading, and the owner can correct it:
+
+- **Left 4 Dead 2: a run has a pulse.** Calm, build-up, horde, special enemies, a breather and a finale follow how the player is doing, not only a clock. A horde announces itself. A breather keeps the ball rolling and is never a wait. Playing well is never quietly punished.
+- **Dark Souls: you win by learning.** Every attack is announced and has an answer. A greedy extra hit costs something. The price is a worse line, a spent charge or a lost opening, never control of the ball. The next try goes better because the player knows more.
+- **Isaac: Rebirth: every run is its own story.** Items combine into builds nobody planned, and the ball shows what it carries. Runs unlock variety, not raw strength. Depth comes from items that act on each other, not from a longer list. The style is bold and unmistakable in shape and silhouette, in our own weathered materials, without the pixels or the gore.
+
 ## What every part must do
 
-1. **Momentum is the game.** Speed is earned, kept and spent as a weapon. A feature that works best when the ball stands still is the wrong feature.
+1. **Momentum is the game.** Speed is earned, kept and spent as a weapon. A feature that works best when the ball stands still is the wrong feature. Ramming and shooting on the move are two skills, each worth mastering, and the best play uses both.
 2. **Places invite, they do not funnel.** At speed the player can spot something exciting, reach it on a line that feels good, and carry the speed back into the run.
 3. **Smashing matters.** It opens a route, reveals a secret or changes a fight.
 4. **Every choice changes how you play.** An upgrade changes how the player moves, aims, positions or takes risks, and it is felt within seconds. If only the damage number moved, it is not finished.
@@ -21,6 +31,8 @@ Its taste: rule-breaking roguelite synergies, tactile mechanical gunplay, salvag
 7. **There is a why.** The place, machines, goals and signs belong to one world, and the player can work out what a place was without reading.
 8. **A promise is kept.** Cards, signs and key hints say exactly what happens. If the words and the game differ, that is a bug.
 9. **Growth shows.** Weight, kit and pilot change visibly. Wild and accidental synergies are welcome.
+10. **Skill is rewarded.** Timing, reflexes, aim, a good line and a quick decision make the same build clearly stronger.
+11. **Builds are a sandbox with rules.** Players combine parts in ways we did not plan. The rules underneath stay the same everywhere, so practice and intuition pay off.
 
 ## What we do not make
 
@@ -47,7 +59,9 @@ A big effect gives way when it hides a danger or costs too much frame time.
 ## How we decide
 
 - **Build it rough and play it.** A playable sketch beats a design page. Pitch several different ideas before building one or two.
-- **Rebuild rather than polish.** If it still looks or feels off after a few tweaks, throw it out.
+- **Tweak rather than close.** Code is cheap. A mechanic that does not fit yet stays: remix or refine it until it works with the whole game.
+- **Balance by asking more of the player.** When something is too strong, first tie its strength to timing, aim, position or a choice. Lower the number only if that fails.
+- **Rebuild rather than polish.** If one version still looks or feels off after a few tweaks, throw that version out and build the idea another way.
 - **Green tests are a floor.** They show that nothing known broke, not that it is good. Somebody who did not build it plays it and judges it.
 - **Take the creative lead.** Bring the owner only these: the core movement fantasy, reversing a decision, cutting major content, money, accounts, `main`, and what stands under [stop and ask](SECURITY.md#stop-and-ask-the-owner). Come with a recommendation and keep other work moving.
 - **Do not guess at taste after the fact.** If a repair would also change strength or feel, ship the repair alone and propose the rest with numbers.

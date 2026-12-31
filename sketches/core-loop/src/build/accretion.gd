@@ -16,11 +16,12 @@ signal stood_on_ring(piece: Node3D)
 # Where the parts stand, the best seen first: degrees from the back to the right, and how far below the ring.
 # The first three frame the pilot's window. The gaps are where the wheels and the arms' feet are.
 const RING_PLACES := [
-	Vector2(59.0, 0.0), Vector2(-59.0, 0.0), Vector2(0.0, 0.47),
-	Vector2(30.0, 0.38), Vector2(-30.0, 0.38), Vector2(84.0, 0.0), Vector2(-84.0, 0.0),
+	Vector2(59.0, 0.0), Vector2(-59.0, 0.0), Vector2(0.0, 0.49),
+	Vector2(36.0, 0.38), Vector2(-36.0, 0.38), Vector2(84.0, 0.0), Vector2(-84.0, 0.0),
 	Vector2(62.0, 0.42), Vector2(-62.0, 0.42), Vector2(110.0, 0.0), Vector2(-110.0, 0.0),
 	Vector2(95.0, 0.45), Vector2(-95.0, 0.45), Vector2(132.0, 0.0), Vector2(-132.0, 0.0),
-	Vector2(121.0, 0.3), Vector2(-121.0, 0.3), Vector2(163.0, 0.0), Vector2(-163.0, 0.0),
+	Vector2(121.0, 0.35), Vector2(-121.0, 0.35), Vector2(163.0, 0.0), Vector2(-163.0, 0.0),
+	Vector2(150.0, 0.4), Vector2(-150.0, 0.4), Vector2(106.0, 0.65), Vector2(-106.0, 0.65), Vector2(76.0, 0.68), Vector2(-76.0, 0.68),
 ]
 # In front of the ball a part stands farther out, or it would come through the wall behind the pilot.
 const RING_FRONT := 1.12
@@ -32,10 +33,16 @@ const SHAPE_NODE := "Shape"
 const SHAPE_SIZE := 0.14
 # Its foot goes into the shell, so that a round or thin one does not float.
 const SHAPE_SUNK := 0.1
+# A tall one is made smaller, or it reaches into the room of the weapon ring and its arch.
+const SHAPE_TALLEST := 0.54
+const SHAPE_ON_FOOT := 0.13
 const FOOT_UNDER_SHAPE := 0.7
 # The first parts on a level ring are the ones a player reads a build by: larger, so that they break the ball's outline.
 const LEAD_PIECES := 3
-const LEAD_SIZE := 1.4
+const LEAD_SIZE := 1.9
+# They stand off the shell and lean out, so that the ball's own rim and arms do not cover them.
+const LEAD_OUT := 1.14
+const LEAD_LEAN := deg_to_rad(40.0)
 # On the ring a shape leans out from the ball, and its face turns up to the camera behind it.
 const RING_LEAN := deg_to_rad(24.0)
 const RING_TIP := deg_to_rad(38.0)
@@ -288,6 +295,8 @@ func hold_level(level: Basis) -> void:
 
 static func _enlarge(view: Node3D, index: int) -> void:
 	var shape := view.get_node_or_null(SHAPE_NODE) as Node3D
+	if shape != null and view.get_children().any(func(child: Node) -> bool: return String(child.name).begins_with("Foot_")):
+		shape.position.y -= SHAPE_ON_FOOT  # the hand-built ball takes the foot away
 	if shape != null and index < LEAD_PIECES:
 		shape.transform = shape.transform.scaled(Vector3.ONE * LEAD_SIZE)
 
@@ -296,14 +305,15 @@ func _stand(piece: Node3D, index: int) -> void:
 	var place: Vector2 = RING_PLACES[index % RING_PLACES.size()]
 	var turn := deg_to_rad(place.x)
 	var out := Vector3(sin(turn), 0.0, cos(turn))
-	var stretch := RING_FRONT if out.z < 0.0 else sqrt(1.0 - place.y * place.y * 0.6)
+	var lead := index < LEAD_PIECES
+	var stretch := (RING_FRONT if out.z < 0.0 else (LEAD_OUT if lead else 1.0)) * sqrt(1.0 - place.y * place.y * 0.8)
 	piece.position = _level * (out * _ring.x * stretch + Vector3.UP * (_ring.y - place.y))
-	piece.basis = (_level * (_facing(out) if piece.get_node_or_null(SHAPE_NODE) == null else _shown_to_camera(turn))).scaled(piece.scale)
+	piece.basis = (_level * (_facing(out) if piece.get_node_or_null(SHAPE_NODE) == null else _shown_to_camera(turn, LEAD_LEAN if lead else RING_LEAN))).scaled(piece.scale)
 
 
 # Upright as it hung on the hook, whichever side of the ball it is on.
-static func _shown_to_camera(turn: float) -> Basis:
-	return Basis(Vector3.RIGHT, -RING_TIP) * Basis(Vector3.BACK, -sin(turn) * RING_LEAN) * Basis(Vector3.UP, PI)
+static func _shown_to_camera(turn: float, lean: float) -> Basis:
+	return Basis(Vector3.RIGHT, -RING_TIP) * Basis(Vector3.BACK, -sin(turn) * lean) * Basis(Vector3.UP, PI)
 
 
 # A hand-built ball keeps its size, so nothing on it moves out with the weight.
@@ -633,7 +643,7 @@ static func piece(part_id: String) -> Node3D:
 		if shape_foot != null:
 			shape_foot.scale = Vector3.ONE * FOOT_UNDER_SHAPE
 			root.add_child(shape_foot)
-			(root.get_node(SHAPE_NODE) as Node3D).position.y += SHAPE_SUNK + 0.03
+			(root.get_node(SHAPE_NODE) as Node3D).position.y += SHAPE_ON_FOOT
 		return root
 	var crafted := MeshInstance3D.new()
 	crafted.name = CRAFTED_NODE
@@ -658,7 +668,9 @@ static func _worn_shape(mesh: Mesh) -> MeshInstance3D:
 	view.set_surface_override_material(0, WornPaint.on_ball())
 	view.set_meta("no_ink", true)
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	view.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * SHAPE_SIZE), Vector3.UP * (-mesh.get_aabb().position.y * SHAPE_SIZE - SHAPE_SUNK))
+	var box := mesh.get_aabb()
+	var size := minf(SHAPE_SIZE, SHAPE_TALLEST / maxf(box.size.y, 0.001))
+	view.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * size), Vector3.UP * (-box.position.y * size - SHAPE_SUNK))
 	return view
 
 

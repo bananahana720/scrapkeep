@@ -9,6 +9,7 @@ const PanelShell := preload("res://src/build/panel_shell.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const SignMeshes := preload("res://src/core/sign_meshes.gd")
+const PlaceBus := preload("res://src/core/place_bus.gd")
 const PICKUP_GLB := "res://assets/models/world_one/scrap_pickups.glb"
 const PICKUP_VARIANTS := ["BentPlate", "GearSegment", "PipeStub", "BoltCluster"]
 const COG_PART := "Cog"
@@ -1199,7 +1200,7 @@ func drop_panel(at: Vector3, panel_id: String, jackpot := false, cache := false)
 		var chime := AudioStreamPlayer3D.new()
 		chime.name = "CacheChime"
 		chime.stream = SfxBank.loop_stream("panel_cache")
-		chime.bus = "SFX"
+		chime.bus = PlaceBus.LANE
 		chime.volume_db = SfxBank.trim_db("panel_cache")
 		chime.unit_size = 10.0
 		chime.max_distance = CACHE_HEAR

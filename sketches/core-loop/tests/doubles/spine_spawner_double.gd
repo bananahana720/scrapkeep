@@ -59,6 +59,10 @@ func setup(ctx_ref) -> void:
 	name = "SpawnerDouble"
 
 
+func read_ahead(_kind: String) -> void:
+	pass
+
+
 func spawn_enemy(kind: String, at: Vector3, _affix_id := "") -> Node3D:
 	var enemy := DoubleEnemy.new()
 	enemy.kind = kind
