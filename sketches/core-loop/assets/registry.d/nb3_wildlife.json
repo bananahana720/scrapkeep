@@ -35,11 +35,11 @@
   {
    "path": "res://assets/models/ambient/dusk_quail.glb",
    "kind": "dusk_quail",
-   "tris": 2908,
-   "verts": 2770,
+   "tris": 2932,
+   "verts": 2824,
    "draws": 1,
-   "joints": 6,
-   "sha256": "fe83533528d6dea7dea15c75785aea2ef141b9c8258b28ad4aaa66bfafd7eb15",
+   "joints": 10,
+   "sha256": "771b6880b66572ea38528d5e81890ed04ab08d0f107881eca6515dcad52adf86",
    "reference": "NB3 PR-01B ambient_dusk_quail_ref.png"
   },
   {
