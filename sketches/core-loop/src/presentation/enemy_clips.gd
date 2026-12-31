@@ -663,8 +663,11 @@ func _recoil_time(age: float) -> float:
 func _goes_down() -> Vector3:
 	if _falls_to == Vector3.ZERO:
 		var out := _death_direction.cross(Vector3.UP)
-		var player: Node3D = _stay.get("player")
-		var ball: Vector3 = player.call("shown_position") if is_instance_valid(player) else _launch_from - out
+		# A freed ball cannot be put into a typed name, so it is asked about first.
+		var ball := _launch_from - out
+		if is_instance_valid(_stay.get("player")):
+			var player: Node3D = _stay.get("player")
+			ball = player.call("shown_position")
 		var from := _launch_from - ball
 		_falls_to = (_death_direction + out * (1.0 if from.dot(out) >= 0.0 else -1.0)).slide(Vector3.UP).normalized()
 	return _falls_to
