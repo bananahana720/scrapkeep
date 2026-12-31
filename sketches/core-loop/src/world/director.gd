@@ -582,7 +582,7 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 		_timer += interval()
 		ticks += 1
 	if rhythm != null and not _rhythm_held() and ticks > 0:
-		ticks = rhythm.let_through(ticks)
+		ticks = rhythm.let_through(ticks, quiet)
 		if ticks == 0:
 			return due
 	if rhythm != null and rhythm.phase != CrowdRhythm.Phase.BUILD and not _rhythm_held():

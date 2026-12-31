@@ -8,6 +8,8 @@ enum Phase { BUILD, SIGN, HORDE, FADE, REST }
 const BUILD_S := Vector2(16.0, 28.0)
 const SIGN_S := 3.0
 const HORDE_MOST_S := 14.0
+# A ball that has left the horde behind for this long gets its rest at once, not after an empty fight.
+const LEFT_BEHIND_S := 4.0
 const FADE_MOST_S := 12.0
 const REST_S := Vector2(12.0, 20.0)
 const REST_MOST_M := 320.0
@@ -25,7 +27,7 @@ var owed := 0
 var called := 0
 var hordes := 0
 var _left := 0.0
-var _turn := false
+var _alone := 0.0
 var _rolled := 0.0
 var _rest_s := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -49,6 +51,7 @@ func advance(delta: float, engaged: bool, rolled_m: float, held := false) -> voi
 	if held and phase != Phase.SIGN:
 		return
 	_left -= delta
+	_alone = 0.0 if engaged else _alone + delta
 	match phase:
 		Phase.BUILD:
 			if _left <= 0.0 or heat >= PEAK:
@@ -57,7 +60,7 @@ func advance(delta: float, engaged: bool, rolled_m: float, held := false) -> voi
 			if _left <= 0.0:
 				_enter(Phase.HORDE)
 		Phase.HORDE:
-			if _left <= 0.0 or heat >= PEAK:
+			if _left <= 0.0 or heat >= PEAK or _alone >= LEFT_BEHIND_S:
 				_enter(Phase.FADE)
 		Phase.FADE:
 			if _left <= 0.0 or (heat <= CALM and not engaged):
@@ -69,25 +72,22 @@ func advance(delta: float, engaged: bool, rolled_m: float, held := false) -> voi
 				_enter(Phase.BUILD)
 
 
-## The ball is in one of the park's quiet places: the rest is there. A horde that has been announced still comes.
+## The ball is in one of the park's quiet places: a fight that is over rests there. The clock of the next horde runs on,
+## or a park with many quiet places would never see one.
 func rest_here() -> void:
-	if phase == Phase.BUILD or phase == Phase.FADE:
+	if phase == Phase.FADE:
 		_enter(Phase.REST)
 
 
-## How many of the clock's groups come now. The rest is put aside for the horde: every second one while it builds, all of
-## them later. After the shortest rest nothing more is put aside, so a longer rest does not end in a bigger horde.
-func let_through(groups: int) -> int:
-	if phase != Phase.BUILD:
-		if phase != Phase.FADE and _rest_s < REST_S.x:
-			_put_aside(groups)
-		return 0
-	var come := 0
-	for _i in groups:
-		_turn = not _turn
-		come += int(_turn)
-	_put_aside(groups - come)
-	return come
+## How many of the clock's groups come now: all of them while it builds, none later. What a horde and the rest hold back
+## is put aside for the next horde, up to the shortest rest, so a longer rest does not end in a bigger one. So is what
+## falls due while the ball is in a `quiet` place.
+func let_through(groups: int, quiet := false) -> int:
+	if phase == Phase.BUILD and not quiet:
+		return groups
+	if quiet or phase != Phase.FADE and _rest_s < REST_S.x:
+		_put_aside(groups)
+	return 0
 
 
 func _put_aside(groups: int) -> void:
@@ -129,6 +129,7 @@ func _enter(next: Phase) -> void:
 			hordes += 1
 		Phase.HORDE:
 			_left = HORDE_MOST_S
+			_alone = 0.0
 		Phase.FADE:
 			_left = FADE_MOST_S
 		Phase.REST:

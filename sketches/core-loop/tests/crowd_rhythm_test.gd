@@ -38,6 +38,7 @@ func _initialize() -> void:
 	_quiet_place()
 	_director()
 	_long_rest()
+	_never_empty()
 	_no_room()
 	_signs_run_out()
 	_camp_crew()
@@ -84,7 +85,8 @@ func _held() -> bool:
 	return rhythm.phase == Rhythm.Phase.BUILD
 
 
-# A quiet place of the park is a rest of the rhythm: what it holds back waits for the next horde and does not come at once.
+# In a quiet place of the park nobody comes: what it holds back waits for the next horde and does not come at once. The
+# clock of that horde runs on, or a park with many quiet places would stay empty.
 func _quiet_place() -> void:
 	var after := []
 	for on: bool in [false, true]:
@@ -96,7 +98,8 @@ func _quiet_place() -> void:
 			var _due := director.advance(1.0 / 90.0, 0)
 		told = _t.eq("nobody is sent to a quiet place, rhythm %s" % on, director.arrivals.size(), 0)
 		if on:
-			told = _t.eq("it is a rest", director.rhythm.phase, Rhythm.Phase.REST)
+			told = _t.eq("the way to the next horde goes on there", director.rhythm.phase, Rhythm.Phase.BUILD)
+			told = _t.check("and gets what the place held back", director.rhythm.owed > 0, str(director.rhythm.owed))
 		var came := 0
 		for _i in 2 * 90:
 			came += director.advance(1.0 / 90.0, 0, Vector2(100.0, 0.0)).size()
@@ -140,6 +143,7 @@ func _long_rest() -> void:
 	for heat: float in [0.0, 0.29]:
 		var rhythm := Rhythm.new(7)
 		rhythm.heat = heat
+		rhythm.phase = Rhythm.Phase.FADE
 		rhythm.rest_here()
 		var ticks := 0
 		while rhythm.phase == Rhythm.Phase.REST:
@@ -151,6 +155,24 @@ func _long_rest() -> void:
 		lasted.append(roundi(ticks / 60.0))
 	told = _t.eq("a rest lasts longer after a harder time", lasted, [12, 20])
 	told = _t.eq("and puts no more aside", aside[1], aside[0])
+
+
+# While it builds the groups come at the clock's own pace: half of them held back left whole parks empty. A ball that rolls
+# away from a horde gets its rest after four seconds, not after the time an empty fight would take.
+func _never_empty() -> void:
+	var rhythm := Rhythm.new(7)
+	told = _t.eq("every group of the clock comes while it builds", [rhythm.let_through(1), rhythm.let_through(2), rhythm.owed], [1, 2, 0])
+	var waited := []
+	for near: bool in [true, false]:
+		var horde := Rhythm.new(7)
+		var ticks := 0
+		while horde.phase != Rhythm.Phase.HORDE:
+			horde.advance(1.0 / 60.0, false, 0.0)
+		while horde.phase != Rhythm.Phase.REST:
+			horde.advance(1.0 / 60.0, near, 0.0)
+			ticks += 1
+		waited.append(roundi(ticks / 60.0))
+	told = _t.eq("a fought horde takes its time, one left behind is over after four seconds", waited, [26, 4])
 
 
 # A horde that finds the park full is not told and not lost: it comes once there is room.
