@@ -8,7 +8,7 @@ const Bake := preload("res://tools/park_bake.gd")
 const Gate := preload("res://src/world/camp_gate.gd")
 const PARK_ASSETS := "res://assets/park"
 
-var _t
+var _t: T
 
 
 func _initialize() -> void:
@@ -59,7 +59,7 @@ func _slits(ground: PackedFloat32Array, from_z := -INF) -> Array:
 	var out := []
 	var depths := Bake.slit_depths(ground)
 	for k in depths.size():
-		if depths[k] > Bake.SLIT_M and out.size() < 5 and (k / Bake.SIDE) * 2 - 800 >= from_z:
+		if depths[k] > Bake.SLIT_M and out.size() < 5 and float(k) / Bake.SIDE * 2.0 - 800.0 >= from_z:
 			out.append("%.1f m at (%d, %d)" % [depths[k], (k % Bake.SIDE) * 2 - 800, (k / Bake.SIDE) * 2 - 800])
 	return out
 
