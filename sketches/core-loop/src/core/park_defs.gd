@@ -9,6 +9,9 @@ const SYNERGIES := AlphaDefs.SYNERGIES
 const PARTS := AlphaDefs.PARTS
 const BURDEN_PARTS := AlphaDefs.BURDEN_PARTS
 const EARNED_PARTS := ["spare_frame"]
+# The parts that came after the first list. `patch_tether` stays out: all it does is add to the damage.
+const LATER_PARTS := ["boomerang_spool", "orbital_flywheel", "prism_splitter", "debt_collector", "slag_furnace",
+	"basalt_ram", "storm_capacitor"]
 # What rock a park is cut from, a row of cliff_shape.gd ROCKS. The rest are sandstone. Bake its walls anew after a change.
 const ROCK_OF := {"park_pit": "bench", "park_sinkhole": "basalt", "park_islands": "granite", "park_crown": "granite"}
 const PACKS := AlphaDefs.PACKS
@@ -416,7 +419,7 @@ static func synergy_in_play(synergy_id: String) -> bool:
 
 
 static func part_in_play(part_id: String) -> bool:
-	return _in_lists(part_id, [PARTS, BURDEN_PARTS, EARNED_PARTS])
+	return _in_lists(part_id, [PARTS, BURDEN_PARTS, EARNED_PARTS, LATER_PARTS])
 
 
 static func packs() -> Array:
