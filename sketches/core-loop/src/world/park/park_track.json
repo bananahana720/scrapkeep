@@ -14,7 +14,7 @@
     {"id": "the_top", "name": "The Top Station", "rect": [-520, 200, 1040, 370], "grade": "crown_spire"}
   ],
   "cable_rows": [],
-  "landmark": {"id": "top_station", "kind": "spire", "at": [0, 492], "size": [24, 60, 24], "yaw_deg": 0, "recipe": "greybox:anchor_field", "budget": "hero_landmark", "sight_top": [0, 172, 492], "sight_share": 0.5, "beacon": [0, 462], "reach_m": 60, "warden": {"family": "mind", "mounting": "spires", "anchor": [34, 122, 466], "path": [[34, 122, 466], [-34, 122, 466], [-30, 122, 508]], "bowl_floor": 112, "hardpoints": 3, "harpoon_anchor": true}, "bay_dock": {"at": [0, 530], "facing_deg": 0}, "gate_slots": [{"at": [-20, 540], "facing_deg": 0}, {"at": [0, 540], "facing_deg": 0}, {"at": [20, 540], "facing_deg": 0}], "light": "", "music": "landmark_hum", "fragment": ""},
+  "landmark": {"id": "top_station", "kind": "spire", "at": [0, 492], "size": [24, 60, 24], "yaw_deg": 0, "recipe": "greybox:anchor_field", "budget": "hero_landmark", "sight_top": [0, 172, 492], "sight_share": 0.5, "beacon": [0, 462], "reach_m": 60, "warden": {"family": "mind", "mounting": "spires", "anchor": [24, 122, 466], "path": [[24, 122, 466], [-24, 122, 466], [0, 122, 446]], "bowl_floor": 112, "falls": true, "plate_name": "Track Warden", "hardpoints": 3, "harpoon_anchor": true}, "bay_dock": {"at": [0, 530], "facing_deg": 0}, "gate_slots": [{"at": [-20, 540], "facing_deg": 0}, {"at": [0, 540], "facing_deg": 0}, {"at": [20, 540], "facing_deg": 0}], "light": "", "music": "landmark_hum", "fragment": ""},
   "waymarks": ["drop_in", "crossing", "star_hill", "landmark"],
   "routes": [
     {"id": "main", "to": "landmark", "via": ["fall", "crossing", "hill_road", "star_hill", "north_road", "top_yard"], "from": "drop_in"},

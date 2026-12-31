@@ -1,6 +1,7 @@
 extends Node
 
 const SimClock := preload("res://src/core/sim_clock.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
@@ -240,6 +241,8 @@ func _receive() -> bool:
 		var stone = world.great_ball if world != null else null
 		if is_instance_valid(stone):
 			response["state"] += ", great ball %s %.0f m/s%s" % [stone.centre().round(), stone.now.speed, " waits" if stone.waiting() else ""]
+		var run: RunState = get_parent().get("run")
+		response["state"] += ", health %d of %d" % [roundi(run.hp), roundi(run.max_hp)]
 		response["play"] = _read()
 	if _begin_stage > 0:
 		response["note"] = "Not in park %d yet: use wait 4 again." % _begin_stage

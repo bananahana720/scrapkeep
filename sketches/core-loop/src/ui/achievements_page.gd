@@ -388,6 +388,9 @@ static func reading(id: String, profile, progress) -> Dictionary:
 	var hidden := bool(data.get("hidden", false)) and not earned
 	var out := {"earned": earned, "name": HIDDEN_NAME if hidden else String(data["name"]),
 		"text": HIDDEN_TEXT if hidden else String(data["text"]), "note": ""}
+	var opens := Achievements.opens_text(id)
+	if not hidden and opens != "":
+		out["text"] += " %s." % opens
 	if earned:
 		var at: int = progress.earned_at(id) if progress != null else 0
 		out["note"] = Time.get_date_string_from_unix_time(at) if at > 0 else "Earned"

@@ -18,6 +18,8 @@ uniform float body_deep_m = 2.6;
 uniform sampler2DArray boards_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray boards_nr : filter_linear_mipmap_anisotropic, repeat_enable;
 
+// Some metres ahead of the water its spray has wetted the boards as high as the water behind this much of its front will stand.
+const float WETS_AS_M = 3.0;
 const float SPRAY_M = 26.0;
 const float STAVE_M = 0.2;
 const float BOARD_M = 2.0;
@@ -211,8 +213,8 @@ void fragment() {
 	float reached = ahead_m - (cloud(at_m * vec2(1.7, 0.6)) - 0.5) * 9.0;
 	float drops = smoothstep(0.55, 0.62, cloud(at_m * vec2(11.0, 8.0)) + 0.35 * (1.0 - smoothstep(4.0, SPRAY_M, reached))) * (1.0 - smoothstep(SPRAY_M * 0.6, SPRAY_M, reached)) * smoothstep(-12.0, 0.0, reached);
 	float torn = (cloud(vec2(at_m.y * 0.55, 5.0)) - 0.5) * 1.3 + (cloud(vec2(at_m.y * 3.7, at_m.x * 0.8)) - 0.5) * 0.7;
-	float strip = smoothstep(-0.08, 0.08, wet_over(at_m.x, at_m.y, max(-ahead_m, 0.0)) + torn);
-	float wet = max((1.0 - smoothstep(-2.0, 4.0, reached)) * strip, drops * 0.8) * (1.0 - smoothstep(body_m, body_m + 200.0, -ahead_m));
+	float strip = smoothstep(-0.08, 0.08, wet_over(at_m.x, at_m.y, max(-ahead_m, WETS_AS_M)) + torn);
+	float wet = max((1.0 - smoothstep(3.0, 9.0, reached)) * strip, drops * 0.8) * (1.0 - smoothstep(body_m, body_m + 200.0, -ahead_m));
 	wet *= FRONT_FACING ? 0.0 : 1.0;
 	vec3 colour = mix(wood, iron_tint, iron);
 	rough = mix(rough, 0.55 + iron_nr.a * 0.3, iron);

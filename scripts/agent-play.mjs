@@ -51,7 +51,7 @@ Start accepts --ground heat for a grey test ground above the park, --ground roun
 to push it uphill, or --ground <name> for the one in artifacts/local/grounds. There 0 starts again, 9 changes the lane,
 8 the ground.
 Start accepts --beyond for the stages no run reaches yet; --beyond --ground track is the great track,
---beyond --ground door goes through its last door into the fight. There 7 is the next phase, 5 the end of the climb.
+--beyond --ground door enters its boss arena. There 7 is the next phase, 5 the end of the climb.
 Start accepts --stage 7 to begin a new run in that stage, also in one that no run reaches yet.
 Use --at=x,z,heading,speed on act to set the ball down at a place first, facing that way (degrees; 0 is +z, 90 is -x)
 and rolling at that speed. It is for looking at one place and is no proof that a player gets there.

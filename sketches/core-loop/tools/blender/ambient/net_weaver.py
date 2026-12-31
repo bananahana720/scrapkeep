@@ -20,7 +20,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bmesh
 from mathutils import Vector
-from _life import Critter, _B, _m
+from _life import Critter, _B, _m, pair, tracks
 
 life = Critter("net_weaver")
 
@@ -139,9 +139,11 @@ for s in (-1, 1):
 
 # Soft sloped kimono sleeves tucked cleanly inside back & shoulder silhouette + smooth concentric wrist cuffs
 for s, bone in ((-1, "arm_l"), (1, "arm_r")):
-    life.capsule(bone, "smock", (0.158 * s, 0.456, -0.048), (0.158 * s, 0.336, -0.262), 0.064, 0.058, subsurf=0, u=10, v=6)
-    life.ellipsoid(bone, "smock_shade", (0.158 * s, 0.334, -0.265), (0.062, 0.058, 0.056), subsurf=0, u=9, v=5)
-    life.ellipsoid(bone, "rings", (0.154 * s, 0.312, -0.308), (0.052, 0.044, 0.054), subsurf=0, u=8, v=5)
+    fore = "fore" + bone[3:]
+    life.capsule(bone, "smock", (0.158 * s, 0.456, -0.048), (0.172 * s, 0.386, -0.160), 0.064, 0.060, subsurf=0, u=10, v=6)
+    life.capsule(fore, "smock", (0.172 * s, 0.386, -0.160), (0.158 * s, 0.336, -0.262), 0.060, 0.056, subsurf=0, u=10, v=6)
+    life.ellipsoid(fore, "smock_shade", (0.158 * s, 0.334, -0.265), (0.062, 0.058, 0.056), subsurf=0, u=9, v=5)
+    life.ellipsoid(fore, "rings", (0.154 * s, 0.312, -0.308), (0.052, 0.044, 0.054), subsurf=0, u=8, v=5)
 
 # Hero hook 2: soft curved woven hemp-rope hammock slung cleanly forward of the waist sash (4.5+ cm clear, ZERO green clip!)
 np_ = life.part("net")
@@ -226,8 +228,10 @@ life.rig([
     ("root", (0, 0, 0), None),
     ("body", (0, 0.2, 0.0), "root"),
     ("head", (0, 0.56, -0.02), "body"),
-    ("arm_l", (-0.24, 0.5, -0.02), "body"),
-    ("arm_r", (0.24, 0.5, -0.02), "body"),
+    ("arm_l", (-0.158, 0.456, -0.048), "body"),
+    ("arm_r", (0.158, 0.456, -0.048), "body"),
+    ("fore_l", (-0.172, 0.386, -0.160), "arm_l"),
+    ("fore_r", (0.172, 0.386, -0.160), "arm_r"),
     ("net", (0, 0.24, -0.31), "body"),
     ("tail", (0.12, 0.16, 0.22), "root"),
     ("tail_tip", (0.4, 0.15, -0.37), "tail"),
@@ -248,41 +252,43 @@ life.cycle("idle", 2.5, {
     "tail_tip": [(0, REST), (0.6, {"rot": (0, 10, 4)}), (1.3, {"rot": (0, -12, -4)}), (1.9, {"rot": (0, 6, 2)})],
 })
 
-UP = -150
-life.cycle("move", 1.8, {
-    "arm_r": [(0, REST), (0.35, {"rot": (UP, 0, 0), "loc": (0, 0.0, 0)}), (0.6, {"rot": (UP, 0, 22)}), (0.85, {"rot": (UP, 0, -12)}),
-              (1.1, {"rot": (UP, 0, 22)}), (1.35, {"rot": (UP, 0, -12)}), (1.55, {"rot": (UP * 0.6, 0, 0)})],
-    "arm_l": [(0, REST), (0.7, {"rot": (6, 0, 0)}), (1.2, {"rot": (-3, 0, 0)})],
-    "body": [(0, REST), (0.6, {"rot": (0, 0, -3), "scale": (1, 1.02, 1)}), (1.2, {"rot": (0, 0, 3)})],
-    "head": [(0, REST), (0.35, {"rot": (-6, 0, 7)}), (1.0, {"rot": (-3, 0, -6)}), (1.5, {"rot": (-5, 0, 5)})],
-    "net": [(0, REST), (0.7, {"rot": (3, 0, 2)}), (1.2, {"rot": (-2, 0, -2)})],
-    "tail": [(0, REST), (0.7, {"rot": (0, 5, 0)}), (1.2, {"rot": (0, -4, 0)})],
-    "tail_tip": [(0, REST), (0.3, {"rot": (-8, 0, 0)}), (0.55, {"rot": (-8, 0, 18)}), (0.8, {"rot": (-8, 0, -18)}),
-                 (1.05, {"rot": (-8, 0, 18)}), (1.3, {"rot": (-8, 0, -18)}), (1.55, {"rot": (-4, 0, 0)})],
-})
 
-CURL = {
-    "body": {"loc": (0, -0.07, 0.0), "rot": (-34, 0, 0), "scale": (1.1, 0.88, 1.1)},
-    "head": {"loc": (0, -0.02, -0.03), "rot": (-38, 0, 0)},
-    "arm_l": {"loc": (0.03, -0.02, -0.02), "rot": (-10, 0, 14)},
-    "arm_r": {"loc": (-0.03, -0.02, -0.02), "rot": (-10, 0, -14)},
-    "net": {"loc": (0, -0.06, 0.0), "rot": (-20, 0, 0), "scale": 0.8},
-    "tail": {"rot": (0, 40, 0)},
-    "tail_tip": {"rot": (0, 80, 0)},
-}
-BREATH = {"body": {"loc": (0, -0.07, 0.0), "rot": (-34, 0, 0), "scale": (1.12, 0.9, 1.12)}}
-START = {
-    "body": {"scale": (1, 1.05, 1), "loc": (0, 0.02, 0)},
-    "head": {"rot": (10, 0, 0), "loc": (0, 0.02, 0)},
-    "arm_l": {"rot": (-30, 0, 6)},
-    "arm_r": {"rot": (-30, 0, -6)},
-    "net": {"rot": (-6, 0, 0)},
-    "tail": {"rot": (0, -8, 0)},
-    "tail_tip": {"rot": (-30, 0, 0)},
-}
-react = {}
-for bone, curled in CURL.items():
-    react[bone] = [(0, REST), (0.12, START[bone]), (0.55, curled), (0.8, curled), (1.4, BREATH.get(bone, curled)), (2.0, curled)]
-life.oneshot("react", 2.0, react, loop_from=0.8)
+
+def pose(lean=0.0, sink=0.0, tilt=0.0, head=0.0, look=0.0, cock=0.0, breath=0.0, arm=0.0, out=0.0, bend=0.0, both=0.0, fold=0.0,
+         net=(0.0, 0.0, 0.0), net_turn=0.0, tail=0.0, tip=0.0, flick=0.0):
+    """arm, out and bend wave the right arm: shoulder up, elbow out, forearm up. both and fold lift the two arms over the head."""
+    arms = pair("arm_l", "arm_r", pitch=both)
+    arms["arm_r"] = {"rot": (both + arm, -out, 0)}
+    return {
+        "body": {"loc": (0, -sink, 0), "rot": (-lean, 0, tilt), "scale": (1, 1 + breath, 1)},
+        "head": {"rot": (head, look, cock)},
+        **arms,
+        "fore_l": {"rot": (fold, 0, 0)},
+        "fore_r": {"rot": (fold + bend, 0, 0)},
+        "net": {"loc": net, "rot": (net_turn, 0, 0)},
+        "tail": {"rot": (0, tail, 0)},
+        "tail_tip": {"rot": (flick, tip, 0)},
+    }
+
+
+# Sees you: head first, then the shoulder, the elbow, and the hand last. The left hand keeps the net.
+life.cycle("move", 1.8, tracks([
+    (0, pose()), (4, pose(head=7, look=-5, tip=3)), (9, pose(head=8, look=-7, cock=-3, tilt=-2, arm=20, out=54, bend=36, tail=2, tip=8)),
+    (15, pose(head=8, look=-7, cock=-6, tilt=-3, arm=34, out=78, bend=84, breath=0.015, tail=4, tip=2)),
+    (20, pose(head=9, look=-6, cock=-2, tilt=-2, arm=36, out=80, bend=52, breath=0.02, tail=3, tip=-9)),
+    (25, pose(head=8, look=-7, cock=-7, tilt=-4, arm=34, out=78, bend=94, breath=0.015, tail=1, tip=-3)),
+    (30, pose(head=9, look=-6, cock=-3, tilt=-2, arm=36, out=80, bend=54, breath=0.02, tail=-2, tip=8)),
+    (35, pose(head=7, look=-6, cock=-5, tilt=-3, arm=30, out=72, bend=84, breath=0.01, tail=-4, tip=10)),
+    (40, pose(head=3, look=-3, cock=-1, tilt=-1, arm=8, out=30, bend=30, tail=-3, tip=0)), (43, pose(head=-3, arm=-3, bend=-4, tail=-1, tip=-5)),
+    (48, pose(head=-1, tip=-3)),
+]))
+
+# Folds over the net, arms over the head, and the tail comes round in front.
+CURL = dict(lean=38, sink=0.05, head=-26, both=96, fold=34, net=(0.0, 0.165, 0.085), net_turn=38, tail=40, tip=76)
+life.oneshot("react", 2.0, tracks([
+    (0, pose()), (3, pose(lean=-5, sink=-0.012, head=12, both=6, tail=-8, flick=-20)),
+    (9, pose(lean=18, sink=0.02, head=-14, both=42, fold=14, net=(0.0, 0.08, 0.04), net_turn=18, tail=16, tip=30, flick=-6)),
+    (17, pose(**{**CURL, "lean": 41, "tail": 43})), (24, pose(**CURL)), (42, pose(**{**CURL, "lean": 36.5, "breath": 0.02, "tip": 73})), (60, pose(**CURL)),
+]), loop_from=0.8)
 
 life.finish()

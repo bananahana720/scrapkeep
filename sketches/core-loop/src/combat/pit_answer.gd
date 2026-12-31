@@ -132,6 +132,12 @@ func keep_clear(eye: Vector3, ball: Vector3) -> void:
 	_hook.visible = _hook_age < HOOK_SECONDS and not _hook_in_way
 
 
+# The hook no longer helps, so its sign goes at once.
+func drop_hook() -> void:
+	_hook_age = INF
+	_hook.visible = false
+
+
 func hook_shown() -> bool:
 	return _hook.visible
 

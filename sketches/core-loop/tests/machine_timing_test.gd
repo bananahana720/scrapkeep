@@ -1,5 +1,6 @@
 # smoke: solo timeout=120s fixed-fps=120
 extends SceneTree
+# PLANT --plant-at-once -> [chaser: each part is fastest after what carries it]
 # guards: src/presentation/machine_body.gd _aim _blow _keep_time _lateness _landing
 
 # A machine is heavy, so a blow runs out from its foot to its tool and never moves all of it at once.
@@ -172,7 +173,9 @@ func _strike(kind: String) -> void:
 		var way := _apart(poses[drawn][tool], poses[done][tool])
 		var early := _apart(poses[drawn][tool], poses[hit - 1][tool])
 		var there := range(hit, hit + HZ).filter(func(tick: int) -> bool: return _apart(poses[tick][tool], poses[done][tool]) < 0.1 * way)
-		var _still := _t.check("%s: its tool stays drawn back until the hit" % kind, early < 0.02 * way, "%.3f of %.3f" % [early, way])
+		# A machine that strikes with its whole frame trembles with it as it holds.
+		var trembles: float = 2.0 * MachineBody.TREMBLE if tool == row.root else 0.0
+		var _still := _t.check("%s: its tool stays drawn back until the hit" % kind, early < 0.02 * way + trembles, "%.3f of %.3f" % [early, way])
 		var _there := _t.check("%s: its tool is there in time" % kind, (there[0] - hit) / float(HZ) <= MachineBody.REACH.strike + 1.5 / HZ, "%.0f ms after the hit" % ((there[0] - hit) * 1000.0 / HZ))
 	var allowed := minf(lows[drawn], lows[-1])
 	var deepest: float = lows.slice(drawn).min()

@@ -20,7 +20,8 @@ const COSTUME := "Costume"
 ## What a broken wall leaves is named after the wall, with this behind it.
 const RUBBLE := "_rubble"
 
-# size: the solid box, its foot on the floor. parts: a model whose Part nodes fly off when it breaks.
+# size: the solid box, its foot on the floor. parts: a model whose Part nodes fly off when it breaks. A kit without hp
+# goes by its tier alone. lies: it leans with a road that rises or falls along its own length.
 const KITS := {
 	"lamp_post": {"model": "sink_lamp_post", "remains": "sink_lamp_post_stump", "size": Vector3(0.9, 4.2, 0.9),
 		"hp": 30.0, "tier": 2, "family": "timber", "dust": "timber", "scrap": 2, "lamp": Vector3(0.0, 3.05, 1.04)},
@@ -38,6 +39,13 @@ const KITS := {
 		"hp": 1.0e12, "tier": 4, "family": "masonry", "dust": "rock", "scrap": 0},
 	"crew_cache": {"model": "", "remains": "", "size": Vector3(1.6, 1.3, 1.6), "hp": 30.0, "tier": 1, "family": "scrap",
 		"dust": "iron", "scrap": 18},
+	"barricade": {"model": "pit_barricade", "remains": "pit_barricade_broken", "size": Vector3(4.0, 2.6, 1.4),
+		"hp": 0.0, "tier": 1, "family": "wood", "dust": "timber", "scrap": -1, "lies": true, "parts": "pit_barricade_broken", "stays": ["Stumps"],
+		"part_names": ["Slab1", "Slab2", "Slab3", "Slab4", "Slab5", "Slab6", "Slab7", "Slab8", "Struts1", "Struts2"]},
+	"log_rick": {"model": "pit_log_rick", "remains": "pit_log_rick_broken", "size": Vector3(3.6, 2.4, 3.2),
+		"hp": 0.0, "tier": 1, "family": "wood", "dust": "timber", "scrap": -1, "lies": true},
+	"ore_cart": {"model": "pit_ore_cart", "remains": "pit_ore_cart_broken", "size": Vector3(3.0, 2.4, 4.0),
+		"hp": 0.0, "tier": 1, "family": "scrap", "dust": "iron", "scrap": -1, "lies": true},
 	"pump_house": {"model": "pit_pump_housing", "remains": "pit_pump_housing_broken", "size": Vector3(3.6, 3.0, 3.0),
 		"hp": 70.0, "tier": 3, "family": "scrap", "dust": "iron", "scrap": 8, "noisy": true},
 }
@@ -144,9 +152,14 @@ static func _filled(row: Dictionary, height: Callable, draw: bool, standing: Dic
 	var x := float(at[0])
 	var z := float(at[at.size() - 1])
 	var y := float(at[1]) if at.size() == 3 else float(height.call(x, z))
-	var out := {"id": row.id, "tier": kit.tier, "at": Vector3(x, y + size.y * 0.5, z), "size": size,
+	var out := {"id": row.id, "tier": int(row.get("tier", kit.tier)), "at": Vector3(x, y + size.y * 0.5, z), "size": size,
 		"yaw_deg": float(row.get("yaw_deg", 0.0)), "hp": float(row.get("hp", kit.hp)), "family": kit.family,
 		"dust_kind": kit.dust, "scrap_reward": int(row.get("scrap_reward", kit.scrap))}
+	if kit.has("lies"):
+		var ahead := Vector2(0.0, size.z * 0.5).rotated(-deg_to_rad(float(out.yaw_deg)))
+		var fall := float(height.call(x - ahead.x, z - ahead.y)) - float(height.call(x + ahead.x, z + ahead.y))
+		out["pitch_deg"] = rad_to_deg(atan2(fall, size.z))
+		out["at"] = Vector3(x, y, z) + Basis(Vector3.UP, deg_to_rad(float(out.yaw_deg))) * Basis(Vector3.RIGHT, atan2(fall, size.z)) * Vector3(0.0, size.y * 0.5, 0.0)
 	if kit.has("noisy"):
 		standing[row.id] = out.at
 		out["on_break"] = func(id: String, _at: Vector3) -> void:
@@ -183,7 +196,11 @@ static func _filled(row: Dictionary, height: Callable, draw: bool, standing: Dic
 	out["visual"] = visual
 	var remains := Node3D.new()
 	remains.name = String(row.id) + "_remains"
-	_model(remains, kit.remains, drop)
+	var left := _model(remains, kit.remains, drop)
+	if kit.has("stays"):
+		for part: Node in left.find_children("*", "MeshInstance3D", true, false):
+			if String(part.name) not in kit.stays:
+				part.free()
 	LoosePaint.wear_left(remains)
 	out["remains"] = remains
 	return out

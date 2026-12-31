@@ -820,6 +820,9 @@ func _draw_streak(streak: Dictionary, live: Color) -> void:
 	for i in [-1, 0, 1]:
 		var length: float = float(streak["length"]) * (1.0 if i == 0 else 0.6)
 		var head: Vector2 = streak["at"] + dir * float(streak["lead"]) + side * STREAK_SPREAD * 1.5 * i
+		# With no length yet, or no way to go, there is no triangle to draw.
+		if length * dir.length() < 0.5:
+			continue
 		var tail := head + dir * length
 		var color := Color(live, float(streak["alpha"]))
 		draw_polygon(PackedVector2Array([head + side * STREAK_WIDTH * 0.5, tail, head - side * STREAK_WIDTH * 0.5]),

@@ -62,6 +62,10 @@ var _coat := Color.TRANSPARENT
 var _dust := DustRows.PLAIN
 var _elapsed := 0.0
 var _drips_until := 0.0
+# The hook of the water the ball is in (world_fx_specs.gd HOOKS), or nothing.
+var _water := ""
+var _dry_at := 0.0
+var _came_in := Vector3.ZERO
 var _terrain
 var _world
 var _player
@@ -87,6 +91,9 @@ func setup(ctx) -> void:
 
 func clear() -> void:
 	_elapsed = 0.0
+	_drips_until = 0.0
+	_dry_at = 0.0
+	_came_in = Vector3.ZERO
 	kind = SAND
 	_dust = DustRows.PLAIN
 	point = Vector3.ZERO
@@ -134,7 +141,19 @@ func step(delta: float, at: Vector3, state: BallState) -> void:
 	_elapsed += delta
 	_actions(delta, state)
 	sample_floor(at, state)
+	_splash(state)
 	_finish(delta, state)
+
+
+# Going into a pool or the lake throws a crown. A hop, or an edge of the painted water, does not make it a new one.
+func _splash(state: BallState) -> void:
+	if _water != "":
+		if _elapsed >= _dry_at:
+			# Landing has already taken the fall out of the ball's speed.
+			WorldFx.enter_pool(_water, point,
+					Vector3(state.velocity.x, minf(state.velocity.y, _came_in.y), state.velocity.z), spray_tone())
+		_dry_at = _elapsed + DRIP_S
+	_came_in = state.velocity
 
 
 func glint() -> Color:
@@ -202,6 +221,7 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 	point = at - normal * Tuning.RADIUS
 	contact = state.grounded
 	imprint = false
+	_water = ""
 	firm = false
 	paved = false
 	gust = Vector3.ZERO
@@ -241,6 +261,7 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 	if map != null and LakeRows.wet(str(map.get("title")), Vector2(at.x, at.z), height):
 		kind = WATER
 		on_lake = true
+		_water = "cave_splash"
 		point.y = height + SpillwayWake.FILM_M
 		return
 	# The thin wash covers dry ground without changing its gameplay material.
@@ -264,7 +285,12 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 		if land != null and land.has_method("finish_at"):
 			surface = land.finish_at(point, surface)
 	# A pool of pit or cave water is only a film on the ground. The ball throws dark drops and leaves rings, no tread.
-	if state.on_floor() and (MineWater.touch(at, state.planar_speed()) or CavePool.touch(at, state.planar_speed())):
+	if state.on_floor():
+		if MineWater.touch(at, state.planar_speed()):
+			_water = "pool_splash"
+		elif CavePool.touch(at, state.planar_speed()):
+			_water = "cave_splash"
+	if _water != "":
 		_drips_until = _elapsed + DRIP_S
 	if _elapsed < _drips_until:
 		in_pool = true

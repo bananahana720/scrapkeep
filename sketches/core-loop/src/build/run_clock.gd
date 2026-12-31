@@ -64,7 +64,7 @@ func fight_seconds() -> float:
 
 
 func quick_break() -> bool:
-	var limit: float = QUICK_BREAK_SECONDS[stage - 1] if stage >= 1 and stage <= QUICK_BREAK_SECONDS.size() else 0.0
+	var limit: float = QUICK_BREAK_SECONDS[mini(stage, QUICK_BREAK_SECONDS.size()) - 1] if stage >= 1 else 0.0
 	var fight := fight_seconds()
 	return limit > 0.0 and fight >= 0.0 and fight <= limit
 

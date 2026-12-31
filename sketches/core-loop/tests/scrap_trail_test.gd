@@ -1,13 +1,14 @@
 extends SceneTree
 
-# Scrap on the beat along the floor line of the dam and the flume (ruling cd, Andrew 9 Nov 2026): one piece every 9.8 m
+# Scrap on the beat along the floor line of the parks of worlds 1 and 2 (ruling cd, 9 Nov 2026): one piece every 9.8 m
 # of ground rolled, two beats at the 14 m/s cruise at 172 BPM, in eight-piece phrases with four empty beats between,
 # from the drop-in to the Warden's engage ring; no gears or extra hoops.
 #   lay-out   scrap_field.gd trail_spots on made ground: the spacing, the phrases and the rest on the flat; the same
 #             rolled distance up a slope; no piece on a ledge's face and none in a gap, with the beat kept; a phrase the
 #             line ends inside left out; the same answer twice, with no rng to draw.
-#   maps      park_map.gd scrap_trail for the dam and the flume: the line's floor row, from the spawn through the camp to
-#             the engage ring, a gap for each built kicker the line crosses; only ring_rows place hoops;
+#   maps      park_map.gd scrap_trail for the dam, the flume, the pit and the sinkhole: the line's floor row (or the
+#             scrap row's own points), from the spawn through the row THROUGH names to the engage ring, a gap for each
+#             built kicker, launcher's flight, water tube and standing load the line crosses; only ring_rows place hoops;
 #             the other parks and a floor line with no scrap row carry no trail.
 #   schema    park_schema.gd validate_lines takes the scrap row, and a planted bad row turns it red.
 #   fold      drops past the scrap cap fold into each other and leave the trail's pieces where they were laid.
@@ -24,8 +25,11 @@ const T := preload("res://tests/support/t.gd")
 
 const SPACING := 9.8
 const TRAIL := {"spacing_m": SPACING, "phrase": 8, "rest": 4}
-const WORLD_1 := {"park_dam": "domes_camp", "park_flume": "siphon_camp"}
-const OTHER_PARKS := ["park_pit", "park_sinkhole", "park_islands", "park_crown", "park_test"]
+# The row each trail leads through: a camp, in the pit the last of the hills it drops down, in the sinkhole the tube.
+const THROUGH := {"park_dam": "domes_camp", "park_flume": "siphon_camp", "park_pit": "fall_hill_5_a", "park_sinkhole": "tube_mouth"}
+# What a world 2 trail must leave free: the cart on the rim, the middle of the water tube, the flight of the vent it leads into.
+const KEPT_FREE := {"park_pit": [Vector2(0.0, -280.0)], "park_sinkhole": [Vector2(0.0, -200.0), Vector2(-53.6, 47.9)]}
+const OTHER_PARKS := ["park_islands", "park_crown", "park_test"]
 const CRUISE := 14.0
 const TICK := 1.0 / 90.0
 
@@ -92,7 +96,7 @@ func _lay_out() -> void:
 
 
 func _maps() -> void:
-	for id: String in WORLD_1:
+	for id: String in THROUGH:
 		var map = ParkMap.new("res://src/world/park/%s.json" % id)
 		var trail: Dictionary = map.scrap_trail
 		if not t.check("%s carries a scrap trail" % id, map.ok and trail.get("points", PackedVector2Array()).size() > 2):
@@ -102,11 +106,18 @@ func _maps() -> void:
 			is_equal_approx(trail["spacing_m"], SPACING) and trail["phrase"] == 8 and trail["rest"] == 4, str(trail.keys()))
 		t.check("%s: the trail starts at the drop-in" % id, points[0].is_equal_approx(map.spawn), str(points[0]))
 		t.near("%s: and ends on the engage ring" % id, points[-1].distance_to(map.beacon), map.reach_m, 0.01)
-		var camp: Vector2 = ParkMap.place_of(map.park, WORLD_1[id])
-		t.check("%s: it leads through the camp" % id, camp in points, str(camp))
-		t.check("%s: a gap for each built kicker the line crosses" % id,
-			_gaps_match(map.park.park_rows, points, trail.gaps), str(trail.gaps))
-		t.check("planted: a gap across the whole trail fails", not _gaps_match(map.park.park_rows, points, [[0.0, INF]]))
+		var through: Vector2 = ParkMap.place_of(map.park, THROUGH[id])
+		t.check("%s: it leads through %s" % [id, THROUGH[id]], _off_line(points, through) < 0.5, "%.1f m off" % _off_line(points, through))
+		var blocks: Array = ParkMap.trail_blocks(map.park)
+		t.check("%s: a gap for each thing in the way that the line crosses" % id,
+			_gaps_match(blocks, points, trail.gaps), str(trail.gaps))
+		t.check("planted: a gap across the whole trail fails", not _gaps_match(blocks, points, [[0.0, INF]]))
+		var gaps: Array = trail["gaps"]
+		for free: Vector2 in KEPT_FREE.get(id, []):
+			var here := _along(points, free)
+			@warning_ignore("return_value_discarded")
+			t.check("%s: no piece lies at %s" % [id, free], _off_line(points, free) < 0.5
+				and gaps.any(func(g: Array) -> bool: return here > g[0] + 1.0 and here < g[1] - 1.0), "%.0f m along, gaps %s" % [here, trail.gaps])
 		t.eq("%s: no secondary scrap lines" % id, map.scrap_lines.size(), 0)
 	for id: String in OTHER_PARKS:
 		var map = ParkMap.new("res://src/world/park/%s.json" % id)
@@ -116,11 +127,12 @@ func _maps() -> void:
 
 
 func _schema() -> void:
-	for id: String in WORLD_1:
+	for id: String in THROUGH:
 		var park: Dictionary = ParkSchema.read_file("res://src/world/park/%s.json" % id)["data"]
 		var lines: Dictionary = ParkSchema.read_file(ParkMap.LINES_PATH % id)["data"]
 		t.eq("%s lines pass the schema with their scrap row" % id, ParkSchema.validate_lines(lines, park), [])
-		for bad: Dictionary in [{"spacing_m": 0, "phrase": 8, "rest": 4}, {"spacing_m": 9.8, "phrase": 0, "rest": 4}, {"spacing_m": 9.8, "phrase": 8.5, "rest": 4}, {"spacing_m": 9.8, "phrase": 8}]:
+		for bad: Dictionary in [{"spacing_m": 0, "phrase": 8, "rest": 4}, {"spacing_m": 9.8, "phrase": 0, "rest": 4}, {"spacing_m": 9.8, "phrase": 8.5, "rest": 4}, {"spacing_m": 9.8, "phrase": 8},
+			TRAIL.merged({"roadside": "dam"}), TRAIL.merged({"waypoints": [[0, 0], "landmark"]})]:
 			var planted := lines.duplicate(true)
 			planted["floor"]["scrap"] = bad
 			var errors: Array = ParkSchema.validate_lines(planted, park)
@@ -175,8 +187,28 @@ func _ladder() -> void:
 	t.check("at a 7 m/s walk nothing climbs: the window carries the run", walk.size() == 24 and walk.max() == 0, str(walk))
 
 
-func _gaps_match(rows: Array, points: PackedVector2Array, gaps: Array) -> bool:
-	var ramps := rows.filter(func(r): return r.element == "kicker" and r.get("stamp", "") == "")
+static func _off_line(points: PackedVector2Array, at: Vector2) -> float:
+	var best := INF
+	for i in range(1, points.size()):
+		best = minf(best, at.distance_to(Geometry2D.get_closest_point_to_segment(at, points[i - 1], points[i])))
+	return best
+
+
+# Metres along the line of the point nearest `at`.
+static func _along(points: PackedVector2Array, at: Vector2) -> float:
+	var best := INF
+	var along := 0.0
+	var out := 0.0
+	for i in range(1, points.size()):
+		var on := Geometry2D.get_closest_point_to_segment(at, points[i - 1], points[i])
+		if on.distance_to(at) < best:
+			best = on.distance_to(at)
+			out = along + points[i - 1].distance_to(on)
+		along += points[i - 1].distance_to(points[i])
+	return out
+
+
+func _gaps_match(ramps: Array, points: PackedVector2Array, gaps: Array) -> bool:
 	var along := 0.0
 	var entries := 0
 	var inside := false

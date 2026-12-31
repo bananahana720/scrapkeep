@@ -10,6 +10,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const Parts := preload("res://src/build/parts.gd")
+const HotWire := preload("res://src/combat/hot_wire.gd")
 const BITE_SPARK_TIME := 0.24
 # A ray of the bite's star is this long before it is scaled, and at most this share of its distance to the lens: a bite
 # close by never covers the ball.
@@ -33,6 +34,9 @@ const MIN_PX := 6.0
 const REF_HEIGHT := 1080.0
 const SLACK_RADIUS := 0.115
 const TAUT_RADIUS := 0.2
+# A hot line that swings fast enough to cut is this much thicker, and burns in its full colour.
+const CUTTING_THICK := 1.7
+const CUTTING_BRIGHT := 0.0
 const TAUT_LIGHTEN := 0.4
 const TAUT_MIN_PX := 16.0
 const TAUT_MAX_PX := 26.0
@@ -123,6 +127,7 @@ var _sag := 0.0
 var cable_taut := false
 var cable_tension := 0.0
 var cable_radius := SLACK_RADIUS
+var _hot_wire := HotWire.new()
 var cable_origin := Vector3.ZERO
 var cable_tip := Vector3.ZERO
 var cast_progress := 1.0
@@ -875,6 +880,8 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 	var flight_tip := Vector3.ZERO
 	var flight_dir := _dry_dir
 	var flight_live := false
+	if not kit.hooked or cast_progress < 1.0 or _line_mutation != "hot_wire":
+		_hot_wire.let_go()
 	if kit.hooked:
 		var arrived := _advance_cast(toward, _cast_duration if smash else delta)
 		_dry_age = -1.0
@@ -901,7 +908,11 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		elif smash:
 			color = EventKinds.line_color("smash_committed").lightened(FlashGuard.whiten(1.0 - clampf(_smash_age / SMASH_FLASH, 0.0, 1.0)))
 		elif _line_mutation == "hot_wire":
-			color = Parts.GRAPPLE_MUTATIONS.hot_wire.color.lightened(0.16 + 0.28 * cable_tension)
+			_hot_wire.follow(centre, kit.anchor, delta)
+			var swings := _hot_wire.lit()
+			color = Parts.GRAPPLE_MUTATIONS.hot_wire.color.lightened(CUTTING_BRIGHT if swings else 0.16 + 0.28 * cable_tension)
+			if swings:
+				cable_radius *= CUTTING_THICK
 		var slack := maxf(kit.rope - gap - TAUT_MARGIN, 0.0)
 		var target_sag := 0.0 if taut else minf(sqrt(3.0 * slack * gap / 8.0), MAX_SAG)
 		if casting:

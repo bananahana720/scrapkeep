@@ -1,9 +1,12 @@
 extends Node3D
 
 # The stone the Warden drops: granite off the mountain's keel in a hemp net, hung on an iron eye. Its shadow grows on the
-# ground from the first moment, the stone follows, slow at first, and breaks into pieces that lie there and sink.
+# ground from the first moment. The stone comes down on its line, hangs there within a player's reach with cream targets on
+# it, is let go and breaks into pieces that lie there and sink. Shot while it hangs it breaks up there.
 # It is only drawn. The ring on the ground decides who is hit, and a ball rolls through the pieces.
 
+const HungLoad := preload("res://src/combat/hung_load.gd")
+const Look := preload("res://src/combat/pit_hoist_look.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Rock := preload("res://assets/shaders/ballast_rock.gdshader")
 const Scan := preload("res://assets/shaders/island_scan.gdshader")
@@ -11,7 +14,9 @@ const SKIN := "res://assets/textures/pbr/%s_%s.png"
 const RADIUS := 2.4
 # What is no larger than this thins as if it were: a cloud of bits before the lens is one thing.
 const SMALL_M := 4.0
-const DROP_M := 26.0
+const DROP_M := HungLoad.FROM_M
+# The bucket's cream targets fit round the stone at this scale.
+const TARGETS := 1.45
 const SHADE_M := Vector2(3.6, 6.4)
 const SHADE_ALPHA := Vector2(0.8, 0.95)
 const WEIGHT := 24.0
@@ -22,6 +27,7 @@ const LIE_S := 2.0
 const SINK_S := 0.6
 
 var _whole: Node3D
+var _line_shape := Look.hang_rope_mesh()
 var _shade := Decal.new()
 var _pieces: Array[Node3D] = []
 var _flights: Array[Dictionary] = []
@@ -33,6 +39,7 @@ static var _shapes := {}
 var _age := INF
 var _warn := 0.0
 var _broken := -1.0
+var _from := Vector3.ZERO
 
 
 static func reset_for_tests() -> void:
@@ -43,6 +50,9 @@ func _init() -> void:
 	name = "Ballast"
 	_whole = netted()
 	add_child(_whole)
+	var targets := Look.view(Look.bucket_plates(), null)
+	targets.scale = Vector3.ONE * TARGETS
+	_whole.add_child(targets)
 	# While it falls it has one shadow, the one that lies where it lands. The sun's would lie far off to the side.
 	for part: GeometryInstance3D in _whole.get_children():
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -96,10 +106,19 @@ func fall(spot: Vector3, way: Vector3, warn: float) -> void:
 	_hide()
 	_whole.visible = true
 	_shade.visible = true
+	if not _whole.has_node("Rope"):
+		var rope := Look.view(_line_shape, scanned("w1_mooring_rope", 0.0))
+		rope.name = "Rope"
+		_whole.add_child(rope)
 	_whole.rotation = Vector3.ZERO
 	advance(0.0)
 	_whole.reset_physics_interpolation()
 	_shade.reset_physics_interpolation()
+
+
+# Where the stone hangs while a shot can reach it, or INF.
+func hangs_at() -> Vector3:
+	return _whole.global_position if _age < _warn else Vector3.INF
 
 
 # The blow it falls for does not come.
@@ -109,8 +128,11 @@ func call_back() -> void:
 		_hide()
 
 
-# Where it lands it breaks, and each piece flies to a place of its own on the ground.
-func shatter(terrain) -> void:
+# Where it lands it breaks, and each piece flies to a place of its own on the ground. One that is shot breaks where it hangs.
+func shatter(terrain, in_the_air := false) -> void:
+	_from = _whole.global_position if in_the_air else _spot + Vector3.UP * 1.2
+	var high := maxf(0.0, _from.y - _spot.y - 1.2)
+	HungLoad.free_rope(_whole)
 	_age = INF
 	_broken = 0.0
 	_hide()
@@ -118,7 +140,7 @@ func shatter(terrain) -> void:
 	for i in _pieces.size():
 		var row: Array = PIECES[i]
 		var push := _way.rotated(Vector3.UP, deg_to_rad(row[1])) * float(row[2])
-		var seconds: float = 2.0 * row[3] / WEIGHT
+		var seconds: float = 2.0 * row[3] / WEIGHT + sqrt(2.0 * high / WEIGHT)
 		var end := _spot + push * seconds
 		end.y = terrain.height(end.x, end.z) + float(row[0]) * 0.5
 		_flights.append({"push": push, "up": row[3], "seconds": seconds, "end": end})
@@ -136,8 +158,9 @@ func advance(delta: float) -> void:
 		return
 	_age += delta
 	var t := minf(_age / _warn, 1.0)
-	_whole.global_position = _spot + Vector3.UP * (RADIUS * 0.8 + DROP_M * (1.0 - t * t))
-	_whole.rotation = Vector3(0.5 * t, 0.9 * t, 0.2)
+	HungLoad.pose(_whole, _spot + Vector3.UP * RADIUS * 0.8, t, RADIUS + 0.9)
+	if t >= HungLoad.LETS_GO:
+		HungLoad.free_rope(_whole)
 	var wide := lerpf(SHADE_M.x, SHADE_M.y, t)
 	_shade.size = Vector3(wide, 6.0, wide)
 	_shade.global_position = _spot
@@ -151,8 +174,7 @@ func _scatter(delta: float) -> void:
 		var row := _flights[i]
 		var piece := _pieces[i]
 		var t := minf(_broken / row.seconds, 1.0)
-		var from := _spot + Vector3.UP * 1.2
-		piece.global_position = from.lerp(row.end, t) + Vector3.UP * (4.0 * t * (1.0 - t) * row.up * row.seconds * 0.25)
+		piece.global_position = _from.lerp(row.end, t) + Vector3.UP * (4.0 * t * (1.0 - t) * row.up * row.seconds * 0.25)
 		if t < 1.0:
 			piece.rotate(row.push.normalized().cross(Vector3.DOWN), 7.0 * delta)
 		var sunk: float = clampf((_broken - row.seconds - LIE_S) / SINK_S, 0.0, 1.0)

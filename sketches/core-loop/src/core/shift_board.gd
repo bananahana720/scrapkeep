@@ -52,7 +52,7 @@ const CARDS := [
 
 const SEED_KINDS := ["stage_variant", "run_modifier"]
 const SEEDS := {
-	"dam_night_shift": {"kind": "stage_variant", "gate": "brindle_routed",
+	"dam_night_shift": {"kind": "stage_variant", "gate": "first_warden",
 		"text": "The dam at night has floodlights, a fuller crew, one more cage."},
 	"flume_backwash": {"kind": "stage_variant", "gate": "mark_rivet",
 		"text": "The flume runs backwards, and the weir becomes the drop-in."},

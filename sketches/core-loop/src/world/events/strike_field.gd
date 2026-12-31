@@ -2,6 +2,7 @@ extends Node3D
 
 const Relay := preload("res://src/world/events/perch_relay.gd")
 const Strike := preload("res://src/world/events/carried_strike.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Parts := preload("res://src/world/crown_parts.gd")
@@ -189,6 +190,9 @@ func _engage(stage: int) -> void:
 	_world.ctx.events.beacon_unsealed.connect(relay.won.unbind(1))
 	relay.posts = _posts
 	relay.start(hand, carry, _world.terrain, _world.terrain.park_rows(stage))
+	var events: GameEvents = _world.ctx.events
+	var _heard := events.shot_fired.connect(relay.phrase.shot)
+	var _felt := events.enemy_struck.connect(relay.rammed)
 	if _world.warden_chunk_loose():
 		hand.receive_strike()
 
