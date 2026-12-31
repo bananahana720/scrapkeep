@@ -60,6 +60,18 @@ func _causes(t) -> void:
 	t.check("in four tenths of a second", is_equal_approx(Gauge.GIFT_S, 0.4) and gauge.gift_glow() == 0.0)
 	gauge.free()
 
+	gauge = _gauge_at(80.0)
+	gauge.set_health(50.0, 100.0, 0.0, 18.0)
+	for i in 180:
+		gauge.set_health(50.0, 100.0, 0.0, 18.0)
+		gauge._process(1.0 / 60.0)
+	t.near("what striking back would win stays lit", gauge.lost().y, 0.68, 0.001)
+	for i in 60:
+		gauge.set_health(50.0, 100.0, 0.0)
+		gauge._process(1.0 / 60.0)
+	t.check("and goes out when it is too late", gauge.lost() == Vector2.ZERO)
+	gauge.free()
+
 	gauge = _gauge_at(60.0)
 	_give(gauge, Vector2(800.0, 300.0))
 	gauge.set_health(75.0, 100.0, 0.0)

@@ -1259,7 +1259,10 @@ func _strike_back(enemy: Node3D, cls: String) -> void:
 	if shot and _timed_until < _clock or not shot and cls not in ["ram_or_contact", "drop_or_slam"]:
 		return
 	var heavy := bool(enemy.get_meta("elite_pack", false)) or enemy.has_method("is_big_body") and bool(enemy.call("is_big_body"))
-	if ctx.run.strike_back(enemy, heavy) > 0.0 and shot:
+	if ctx.run.strike_back(enemy, heavy) <= 0.0:
+		return
+	_discover("strike_back", enemy.global_position)
+	if shot:
 		_timed_until = -1.0
 
 

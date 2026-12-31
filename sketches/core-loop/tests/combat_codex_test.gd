@@ -213,6 +213,14 @@ func _w9_tricks() -> void:
 	_combat.strike(rig, "test_bolt", 40.0, "", "weapon")
 	_report("armour_plated", _combat.discovered.has("armour_plated"), "a full hit on a plated drill crew reads it")
 
+	var striker: Node3D = _w9_spawn("line_cutter", home + Vector3(14.0, 0.0, 6.0))
+	var run = _game.run
+	run.hp = run.max_hp
+	run.damage(run.max_hp * 0.2, "test", {"by": striker})
+	var open: float = run.wound()
+	_combat.strike(striker, "ram", 14.0)
+	_report("strike_back", _combat.discovered.has("strike_back"), "a ram on the machine that just hit the ball wins health back (%.1f open)" % open)
+
 	var cutter: Node3D = _w9_spawn("line_cutter", home + Vector3(-10.0, 0.0, 8.0))
 	cutter._warn(_w9_to(cutter))
 	cutter.phase = cutter.Phase.LIVE
