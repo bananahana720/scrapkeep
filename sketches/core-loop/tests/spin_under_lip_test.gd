@@ -34,6 +34,7 @@ func _run() -> void:
 	var lip := PackedVector2Array([Vector2(-60.0, 0.0)])
 	for i in STEPS + 1:
 		var a := TURN * i / STEPS
+		@warning_ignore("return_value_discarded")
 		lip.append(Vector2(sin(a), 1.0 - cos(a)) * BEND)
 	_solid(Vector3.ZERO, lip)
 	for y: float in [0.0, ROOF]:
