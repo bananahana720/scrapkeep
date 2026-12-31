@@ -1,9 +1,11 @@
 extends SceneTree
 # No park ground holds a slit: a gap one or two grid points wide and deeper than SLIT_M. Two stamps laid edge to edge
-# leave one at the seam, and a ball of 1 m radius falls in. The bake fills them (tools/park_bake.gd close_slits).
+# leave one at the seam, and a ball of 1 m radius falls in. The bake fills them (close_slits in
+# tools/park_bake.gd, and in tools/camp_land.py for Camp).
 
 const T := preload("res://tests/support/t.gd")
 const Bake := preload("res://tools/park_bake.gd")
+const Gate := preload("res://src/world/camp_gate.gd")
 const PARK_ASSETS := "res://assets/park"
 
 var _t
@@ -18,6 +20,8 @@ func _initialize() -> void:
 			continue
 		maps += 1
 		_t.eq("%s has no slit" % map_id, _slits(_ground(path)), [])
+	# What the ball rolls on up there is a file of its own. North of this line it has left Camp and the run has begun.
+	_t.eq("camp's solid beyond the rim has no slit", _slits(_ground(PARK_ASSETS + "/camp/rim.bin"), Gate.FAR_GONE_Z), [])
 	_t.check("found the park bakes", maps >= 7, str(maps))
 	_planted()
 	quit(_t.verdict())
@@ -51,11 +55,11 @@ func _at(i: int, j: int) -> int:
 	return j * Bake.SIDE + i
 
 
-func _slits(ground: PackedFloat32Array) -> Array:
+func _slits(ground: PackedFloat32Array, from_z := -INF) -> Array:
 	var out := []
 	var depths := Bake.slit_depths(ground)
 	for k in depths.size():
-		if depths[k] > Bake.SLIT_M and out.size() < 5:
+		if depths[k] > Bake.SLIT_M and out.size() < 5 and (k / Bake.SIDE) * 2 - 800 >= from_z:
 			out.append("%.1f m at (%d, %d)" % [depths[k], (k % Bake.SIDE) * 2 - 800, (k / Bake.SIDE) * 2 - 800])
 	return out
 
