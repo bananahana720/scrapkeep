@@ -34,6 +34,9 @@ const DEEPEST := 0.34
 const AGAIN_S := 0.35
 const JUMP_S := 0.45
 const LIFT := 0.35
+# A ball so near, or there within so many seconds, may meet the skin before a machine far down a crowd has its next turn.
+const WAKES_M := 8.0
+const WAKES_S := 0.35
 const BOOM_RADIUS := 9.0
 const BOOM_DAMAGE := 16.0
 const BOOM_THROW := 7.0
@@ -69,6 +72,8 @@ var _throw := Vector3.ZERO
 var _held_s := -1.0
 var _pushed := 0.0
 var _along := Vector3.ZERO
+# Asked for while the skin still holds the ball: it is taken as the skin lets go.
+var _jump_asked := false
 var _was_tipped := LIES
 var _skin: MeshInstance3D
 var _look := ShaderMaterial.new()
@@ -166,6 +171,16 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 		_take_ball()
 
 
+func _needs_active_physics() -> bool:
+	if super() or _held_s >= 0.0:
+		return true
+	var player: Object = _player()
+	if player == null:
+		return false
+	var speed: Vector3 = player.get("state").velocity
+	return _real_ball().distance_to(global_position) < WAKES_M + speed.length() * WAKES_S
+
+
 # The skin meets the ball a step before the barrel would.
 func _take_ball() -> void:
 	var player: Object = _player()
@@ -186,6 +201,8 @@ func _take_ball() -> void:
 	_throw = _along + way * maxf(LEAST_THROW, into * KEEPS)
 	_pushed = clampf(into / 24.0, 0.4, 1.0)
 	_held_s = 0.0
+	_jump_asked = false
+	_listen(true)
 	# Where on the skin, seen from before it: left and right are the drum's own.
 	var spot := (from - way * off) / grown(SKIN_RADIUS)
 	var right := global_basis.orthonormalized().x
@@ -205,12 +222,17 @@ func _hold_ball(delta: float) -> void:
 		_swings = 0.0
 		player.call(&"set_velocity_now", _along - _faces() * deep * PI / PRESS_S * cos(PI * _held_s / PRESS_S))
 		return
-	_held_s = -1.0
+	_let_go()
 	_again = AGAIN_S
 	_jump_left = JUMP_S
 	_swings = DEEPEST * _pushed * TAU * SKIN_HZ
-	player.call(&"set_velocity_now", _throw)
-	_listen(true)
+	if _jump_asked:
+		_on_jumped(false)
+
+
+func _let_go() -> void:
+	_held_s = -1.0
+	_player().call(&"set_velocity_now", _throw)
 
 
 # Every hit of the ball on the skin goes through the crew round it, louder the faster it came.
@@ -237,18 +259,28 @@ func _listen(on: bool) -> void:
 
 
 func _on_jumped(_air: bool) -> void:
-	if _jump_left <= 0.0 or _dead:
+	if _dead:
+		return
+	if _held_s >= 0.0:
+		_jump_asked = true
+		return
+	if _jump_left <= 0.0:
 		return
 	_jump_left = 0.0
 	var player: Object = _player()
 	var flat := _throw * Vector3(1.0, 0.0, 1.0)
 	var way := (flat.normalized() + Vector3.UP * LIFT).normalized() if flat.length() > 2.0 else Vector3.UP
-	var fast := Augments.vault_exit(_throw.length(), player.get("tuning").f("jump_speed"))
+	var fast := Augments.vault_exit(_throw.length(), _jump_speed(player))
 	player.call(&"end_smash")
 	player.call(&"set_velocity_now", way * fast)
 	vaults += 1
-	holds.gift_refund()
+	var _given: Variant = holds.call(&"gift_refund")
 	_discover("drum_vault", player.call(&"ball_position"))
+
+
+func _jump_speed(player: Object) -> float:
+	var tuning: Object = player.get("tuning")
+	return tuning.call(&"f", "jump_speed")
 
 
 func _kick(depth: float) -> void:
@@ -294,7 +326,10 @@ static func _heaves(at: float) -> float:
 	return 1.0 + 0.08 * cos(PI * (at - 0.7) / 0.3 * 0.5) * (1.0 - (at - 0.7) / 0.3)
 
 
+# A drum that breaks under the ball still gives it back what it brought.
 func _die() -> void:
+	if _held_s >= 0.0 and _player() != null:
+		_let_go()
 	_listen(false)
 	_skin.visible = false
 	super()
