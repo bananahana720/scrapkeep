@@ -49,7 +49,7 @@
    "verts": 4155,
    "draws": 1,
    "joints": 14,
-   "sha256": "f972fb9533c215be943de518f272428ced463dc0c8f86e9f160e3a27190f9104",
+   "sha256": "603c170c48aa946d8b3c483813f2c1afb930ef0063bfc708c0f9a84d6c38081d",
    "reference": "NB3 PR-01B ambient_horned_lizard_ref.png"
   },
   {
@@ -89,7 +89,7 @@
    "verts": 4080,
    "draws": 1,
    "joints": 15,
-   "sha256": "4681e900e5d5ccc41c066ca501c8164bc0f07ddddc3a9360071e4844ad466440",
+   "sha256": "5243f2d836df5c3e26b8b25e649d8a37933c2cea6103c4950d17a27c18a86be6",
    "reference": "NB3 PR-01B ambient_puddle_toad_ref.png"
   },
   {

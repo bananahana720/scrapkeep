@@ -138,7 +138,7 @@ def step(phase):
     if p < 0.5:
         return (SWEEP * (1 - 4 * p), 0.0, 0.0)
     q = (p - 0.5) * 2
-    return (-SWEEP * math.cos(math.pi * q), 26 * math.sin(math.pi * q), 30 * math.sin(math.pi * q))
+    return (-SWEEP * math.cos(math.pi * q), 30 * math.sin(math.pi * q), 3 * math.sin(math.pi * q))
 
 
 frames = []
