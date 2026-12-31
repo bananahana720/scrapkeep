@@ -824,7 +824,8 @@ func _open_wound(hull: float, by: Variant) -> void:
 		return
 	_wound = hull * DamageRule.WOUND_SHARE
 	_wound_left = DamageRule.WOUND_S
-	_wound_by = (by as Object).get_instance_id() if is_instance_valid(by) else 0
+	var dealer: Object = by if is_instance_valid(by) else null
+	_wound_by = dealer.get_instance_id() if dealer != null else 0
 
 
 ## The health that striking back would win now, 0 when no wound is open.
@@ -1312,6 +1313,7 @@ func enter_stage(index: int) -> void:
 
 func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: float) -> void:
 	stage_time = 0.0
+	_wound_left = 0.0
 	_big_hit_wait = 0.0
 	_snapshot = {
 		"stage": stage,

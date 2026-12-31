@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const RunState := preload("res://src/core/run_state.gd")
 const MomentWatch := preload("res://src/core/moment_watch.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
@@ -2856,7 +2857,8 @@ func _process(delta: float) -> void:
 		var has_boss: bool = game.boss != null and tbl.BOSS != "" and bool(flow.boss_row(world).get("built", false))
 		_status.set_status(tbl.local(run.stage), world_stages, has_boss, flow.in_arena, _threat)
 
-	_health.set_health(run.hp, run.max_hp, HullMark.held(run), run.wound())
+	var hurt_run: RunState = run
+	_health.set_health(hurt_run.hp, hurt_run.max_hp, HullMark.held(run), hurt_run.wound())
 	if run.armor_mode:
 		_armor_peak = maxf(_armor_peak, run.mass)
 		var armor_share := clampf(run.mass / _armor_peak, 0.0, 1.0)
