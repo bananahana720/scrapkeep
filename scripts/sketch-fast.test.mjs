@@ -3476,6 +3476,7 @@ test("a test no pull request has time for goes to the full run, unless it is the
   const long = "# smoke: timeout=600s\nextends SceneTree\n";
   assert.equal(outlastsPull(long, undefined), true);
   assert.equal(outlastsPull(long, 40_000), false);
+  assert.equal(outlastsPull(long, 416), true, "a time from a run that broke off");
   assert.equal(outlastsPull(long, 300_000), true);
   assert.equal(outlastsPull("extends SceneTree\n", undefined), false);
   const picked = new Map([
