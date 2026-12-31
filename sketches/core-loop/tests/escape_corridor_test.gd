@@ -73,7 +73,7 @@ func _run() -> void:
 	# GP4-1, vent: a shove away from the hitter.
 	_seat(["escape_vent", "ram_prow"])
 	_fresh_stage()
-	run.hp = 30.0
+	run.hp = 44.0  # room for two blows of a run, the first past the escape line
 	_game.player.set_velocity_now(Vector3(4.0, 0.0, 0.0))
 	await _ticks(2)
 	await process_frame
@@ -82,7 +82,7 @@ func _run() -> void:
 	_t.eq("body lamp ready", body.escape_cue(), "ready")
 	var before: Vector3 = _game.player.planar_velocity()
 	_hit()
-	_t.near("hit leaves 0.2 hull", run.hp / run.max_hp, 0.2, 0.01)
+	_t.near("hit leaves 0.24 hull", run.hp / run.max_hp, 0.24, 0.01)
 	_t.eq("vent acts on the hit", _acts, [["escape_vent", "shove"]])
 	_t.eq("one window", _windows, 1)
 	_t.eq("acting", combat.escape_phase(), "acting")
@@ -128,7 +128,7 @@ func _run() -> void:
 	# GP4-1, rail: a slick lane along the ball's travel.
 	_seat(["escape_rail", "ram_prow"])
 	_fresh_stage()
-	run.hp = 30.0
+	run.hp = 44.0  # room for two blows of a run, the first past the escape line
 	_game.player.set_velocity_now(Vector3(6.0, 0.0, 0.0))
 	await _ticks(2)
 	_hit()

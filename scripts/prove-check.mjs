@@ -42,7 +42,7 @@ export const isNodeTest = (file) => /^scripts\/.+\.test\.mjs$/.test(file);
 export const isGameCode = (file) =>
   /^sketches\/core-loop\/(?!tests\/|addons\/).+\.(?:gd|gdshader|gdshaderinc)$/.test(file);
 export const isToolCode = (file) =>
-  /^scripts\/.+\.(?:mjs|js|py|sh)$/.test(file) && !isNodeTest(file);
+  /^(?:scripts|tools\/cloud)\/.+\.(?:mjs|js|py|sh)$/.test(file) && !isNodeTest(file);
 export const isGameData = (file) =>
   /^sketches\/core-loop\/(?:src\/.+\.(?:json|tscn|tres|heights)|assets\/park\/.+\.(?:json|tres|res|bin))$/.test(
     file,

@@ -90,6 +90,17 @@ static func final_plan(boss: String, avail: Callable) -> Dictionary:
 	return {"track": "", "hype": false}
 
 
+# What a boss's own record plays, in order: the opening, each harder phase and the last one, as the fight
+# does. A pack that is not on disk is left out.
+static func record_side(boss: String, opening: String, avail: Callable) -> Array:
+	var side: Array = [opening]
+	if ANTHEM_PHASES.has(boss) and opening == String(ANTHEM_PHASES[boss][0]):
+		for track: String in [track_for_phase(boss, 2, avail), String(final_plan(boss, avail)["track"])]:
+			if track != "" and not track in side:
+				side.append(track)
+	return side
+
+
 static func drop_plan(now: int, next_bar_at: int, bar: int, rate: int) -> Dictionary:
 	var lead := roundi(SfxBank.HYPE_DROP_LEAD_SECONDS * rate)
 	var drop := next_bar_at

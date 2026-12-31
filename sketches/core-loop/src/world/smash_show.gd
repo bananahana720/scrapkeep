@@ -111,6 +111,8 @@ var _spinning: Array[Node3D] = []
 var _wheel_paints := {}
 var _thread_box: BoxMesh
 var _warp_box: BoxMesh
+static var _wind_maker: Callable
+
 var _cloth_mats: Array[ShaderMaterial] = []
 var _screen_mats: Array[ShaderMaterial] = []
 var _screen_wood: StandardMaterial3D
@@ -163,6 +165,21 @@ func sway(delta: float, ball: Vector3, going: Vector3) -> void:
 			curtain.step(delta, ball, going, eye.global_position if eye != null else ball)
 
 
+# What gives a hung cloth its voice. The picture owns it, so it falls silent as the cloth is torn off.
+static func set_wind_maker(maker: Callable) -> void:
+	_wind_maker = maker
+
+
+static func reset_for_tests() -> void:
+	_wind_maker = Callable()
+
+
+static func _give_wind(cloth: Node3D) -> void:
+	if _wind_maker.is_valid():
+		var wind: Node3D = _wind_maker.call()
+		cloth.add_child(wind)
+
+
 # The whole and the broken picture of one piece, hung at the middle of its box.
 func dress(kind: String, half_height: float, id: String, index: int, world_at: Vector3 = Vector3.INF) -> Dictionary:
 	var look: Dictionary = LOOKS[kind]
@@ -170,6 +187,7 @@ func dress(kind: String, half_height: float, id: String, index: int, world_at: V
 		var line := _cloth_line(index, world_at)
 		var torn := _cloth_line(index, world_at)
 		_models[id] = {"kind": kind, "rest": torn}
+		_give_wind(line)
 		return {"visual": line, "remains": torn}
 	if look.has("curtain"):
 		_models[id] = {"kind": kind, "rest": Node3D.new()}
@@ -182,6 +200,9 @@ func dress(kind: String, half_height: float, id: String, index: int, world_at: V
 		var whole_s := _wind_screen(index, half_height)
 		var rest_s := _wind_screen(index, half_height)
 		_models[id] = {"kind": kind, "rest": rest_s}
+		# One in three speaks for the row.
+		if index % 3 == 0:
+			_give_wind(whole_s)
 		return {"visual": whole_s, "remains": rest_s}
 	var whole := _picture(look, half_height, index)
 	var rest: Node3D

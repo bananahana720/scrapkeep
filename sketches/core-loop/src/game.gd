@@ -253,6 +253,7 @@ var screens
 var radio_deck
 var launch_take
 var _park_ahead: Node
+var _ahead_script: Script
 var _ahead_stage := 0
 # Prepared for the park that is being entered in pieces: the last of them needs it still.
 var _park_ahead_used: Node
@@ -1601,6 +1602,9 @@ func _dispatch_scenery_stage_entered(stage: int, retry: bool) -> void:
 			_park_ahead_used = _park_ahead
 			_park_ahead = null
 		_drop_work_ahead()
+	# Read here, under the cover, and held: the work itself begins as the Warden wakes.
+	if _ahead_script == null:
+		_ahead_script = load(PARK_AHEAD_PATH)
 	if ctx.terrain != null:
 		load(FAR_LAND_PATH).stand(ctx.terrain.geometry_root(stage), String(ctx.stages.of(stage).get("map", "")), ctx.terrain.environment)
 		if ctx.terrain.has_signal("stage_built") and not ctx.terrain.stage_built.is_connected(_stand_land_ahead):

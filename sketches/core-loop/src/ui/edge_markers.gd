@@ -129,6 +129,7 @@ const WAVE := "wave"
 # A blow that is coming outside of the picture: a red ring that fills like its mark on the floor.
 const BLOW := "blow"
 const BLOW_STEPS := 0.05
+const HORDE := "horde"
 const WAVE_SIGN := preload("res://assets/ui/signs/ways/wave.svg")
 # The place where a fight's bolt lies has the same bolt at the edge that marks it in the picture.
 const BOLT := "bolt"
@@ -239,6 +240,7 @@ var _clock_s := 0.0
 # For each mark in the picture {key, at, seen, since}: whether it is drawn as in sight, and when that last was so.
 var _sights: Array[Dictionary] = []
 var _blow_away := false
+var _horde_away := false
 var _water_runs := false
 var _called_at := -INF
 var _foe_covered := false
@@ -286,6 +288,9 @@ func setup(game_ref) -> void:
 
 
 func note_incoming(event_id: String, seconds: float, at: Vector3) -> void:
+	# A horde is a danger and no place to go: it has the red mark at the edge, and its own mast in the picture.
+	if event_id == HORDE:
+		return
 	if seconds > 0.0 and at.is_finite():
 		_incoming[event_id] = {"at": at, "offer_left": seconds} if event_id in EventDirector.PARTICIPATORY else {"at": at}
 	else:
@@ -308,11 +313,15 @@ func held_ids() -> Array:
 	return _incoming.keys().filter(func(id): return not _incoming[id].has("offer_left"))
 
 
+func _world() -> Variant:
+	return game.get("world") if game != null else null
+
+
 func incoming_targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for id in _incoming:
 		var target := {"at": _incoming[id]["at"], "kind": "event_announced", "icon": "obj_event", "mark": true}
-		var world = game.get("world") if game != null else null
+		var world = _world()
 		var tone: Variant = world.events.harmless_tone(id) if world != null and world.events != null else null
 		if tone != null:
 			target["color"] = tone
@@ -923,6 +932,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			away.append(met)
 		elif point_out and is_instance_valid(foe):
 			_stand_head_beside(out, cam, view, taken, ball_at)
+	var horde := _horde_mark(cam, screen, inner_screen)
+	if not horde.is_empty():
+		away.append(horde)
 	var slid_now := {}
 	var turned_now := {}
 	var ball: Vector3 = game.player.shown_position()
@@ -1088,6 +1100,20 @@ func _blow_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	var seen := not cam.is_position_behind(at) and (inner if _blow_away else screen).has_point(cam.unproject_position(at))
 	_blow_away = not seen
 	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": BLOW, "swell": 1.0, "share": snappedf(coming.share, BLOW_STEPS)}
+
+
+# A horde that comes in out of the picture has the same red mark as a boss's blow, also beside a Warden: the ring is full
+# when it lands.
+func _horde_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
+	var world: Object = _world() if _world() is Object else null
+	var coming: Dictionary = world.call(&"coming_horde") if world != null and world.has_method("coming_horde") else {}
+	if coming.is_empty():
+		_horde_away = false
+		return {}
+	var at: Vector3 = coming.at
+	var seen := not cam.is_position_behind(at) and (inner if _horde_away else screen).has_point(cam.unproject_position(at))
+	_horde_away = not seen
+	return {} if seen else {"at": at, "kind": "event_announced", "icon": "", "head": BLOW, "swell": 1.0, "share": snappedf(coming.share, BLOW_STEPS)}
 
 
 static func _swell(since: float) -> float:

@@ -4,6 +4,7 @@ const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const GreatShow := preload("res://src/presentation/great_show.gd")
 const PrizeView := preload("res://src/presentation/prize_view.gd")
+const HeatSounds := preload("res://src/presentation/heat_sounds.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const StokerView := preload("res://src/presentation/stoker_view.gd")
 const SweeperView := preload("res://src/presentation/sweeper_view.gd")
@@ -53,6 +54,7 @@ const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Hunts := preload("res://src/build/hunts.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Daylight := preload("res://src/presentation/daylight.gd")
@@ -64,9 +66,11 @@ const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const Stoplogs := preload("res://src/world/stoplogs.gd")
+const SmashShow := preload("res://src/world/smash_show.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
 const PitHoistLook := preload("res://src/combat/pit_hoist_look.gd")
 const DestructibleVisuals := preload("res://src/presentation/destructible_visuals.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
@@ -193,6 +197,7 @@ func setup(ctx_ref, staged := false) -> void:
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
 	PieceSurfaces.set_material_for(_piece_material)
 	Stoplogs.set_foam_maker(WorldFxAnchor.make.bind("spill_flood"))
+	SmashShow.set_wind_maker(WorldFxAnchor.make.bind("hung_cloth"))
 	PieceSurfaces.set_visual_builder(DestructibleVisuals.build)
 	TroughCourse.set_flood_view(Callable(TroughFlood, "new"))
 	TroughCourse.set_timber_view(Callable(TroughTimber, "new"))
@@ -223,6 +228,13 @@ func setup(ctx_ref, staged := false) -> void:
 				view.show_signs(one.stone, _hear_crew, ctx.player.shown_position, Callable(ctx.terrain, "height"))
 				view.show_ball(ctx.camera.shake, one.roads)
 				SweeperView.new().show_crew(one.crew, _hear_crew, ctx.camera.shake, i + 1))
+		var heat_sounds := HeatSounds.new()
+		add_child(heat_sounds)
+		@warning_ignore("unsafe_method_access")
+		var ball_at := func() -> Vector3: return ctx.player.shown_position()
+		heat_sounds.setup(ball_at, audio.play_at)
+		@warning_ignore("unsafe_method_access", "return_value_discarded")
+		ctx.events.heat_laid.connect(heat_sounds.listen)
 		ctx.events.great_ball_rolls.connect(func(ball: Node3D) -> void:
 			var show := GreatShow.new()
 			ball.add_child(show)
@@ -578,8 +590,29 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 	_windups_shown[key] = shown
 	if cue.sound != EventKinds.NONE and not (enemy.has_method("mark_warns") and enemy.mark_warns()):
 		var heard_at: Vector3 = enemy.global_position if cue.heard_from_body else facts.at
-		shown.warning = audio.attack_warning(cue.sound, heard_at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null,
-			1.0, 0.0, cue.ends_with_windup)
+		var said := func(left: float) -> Dictionary:
+			return audio.attack_warning(cue.sound, heard_at, left, enemy.telegraph() if enemy.has_method("telegraph") else null,
+				1.0, 0.0, cue.ends_with_windup)
+		var waits := WindupRows.waits_s(cue, remaining, SfxBank.stream(cue.sound).get_length())
+		if waits > 0.0:
+			shown.later = {"in": waits, "left": remaining - waits, "say": said, "by": weakref(enemy)}
+		else:
+			shown.warning = said.call(remaining)
+
+
+func _say_later(delta: float) -> void:
+	for shown: Dictionary in _windups_shown.values():
+		var later: Dictionary = shown.get("later", {})
+		if later.is_empty():
+			continue
+		later["in"] = float(later["in"]) - delta
+		if float(later["in"]) > 0.0:
+			continue
+		shown["later"] = {}
+		var by: WeakRef = later["by"]
+		var say: Callable = later["say"]
+		if by.get_ref() != null:
+			shown["warning"] = say.call(float(later["left"]))
 
 
 # A wind-up that was `called_off` takes its sign and its sound away with it.
@@ -599,13 +632,14 @@ func windups_shown() -> int:
 	return _windups_shown.size()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if ctx == null or not ctx.flow.in_play():
 		_windup_states.clear()
 		_phase_windups.clear()
 		for key in _windups_shown.keys():
 			_end_windup(key, false)
 		return
+	_say_later(delta)
 	if not _boils_wired and ctx.spawner != null and ctx.spawner.get("boils") != null:
 		_boils_wired = true
 		ctx.spawner.boils.rumbled.connect(_on_boil_rumbled)
@@ -666,6 +700,16 @@ func wire_optional() -> void:
 
 func _on_enemy_windups(enemy: Node3D, _kind: String) -> void:
 	_read_windups(enemy)
+	var fighter := enemy as Enemy
+	if fighter != null and not fighter.noticed.is_connected(_on_noticed):
+		var _error := fighter.noticed.connect(_on_noticed.bind(enemy))
+
+
+# The one that saw or heard you calls out. Whom it tells says nothing: one call for a pack.
+func _on_noticed(cause: String, enemy: Node3D) -> void:
+	if cause in ["seen", "heard"]:
+		@warning_ignore("unsafe_method_access")
+		var _heard: bool = audio.play_at("world_fact", enemy.global_position, 0.0, 1.0, "SFX", "pack_notice")
 
 
 func _dismiss_banner() -> void:

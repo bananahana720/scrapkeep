@@ -437,7 +437,7 @@ func _watch_gates(gates: Node) -> void:
 	for piece: String in ["Arch", "GlyphPlate1", topper_name("common"), topper_name("rare"), topper_name("relic")]:
 		var _read := mesh_named(GATE_PATH, piece)
 	_watch_host_child(gates, _on_gate_child)
-	for child in gates.get_children():
+	for child in gates.get_children(true):
 		_on_gate_child(child)
 
 
@@ -3021,15 +3021,12 @@ func _tuck_chunks() -> void:
 			batch.refresh()
 
 
+# The gate itself says how rare it is, so the unseen one that stands ready is dressed as well.
 func _dress_gate(gate) -> void:
 	if not is_instance_valid(gate) or not (gate is Node3D) or not gate.is_inside_tree() or gate.has_node("HeroArch"):
 		return
 	var gate_node := gate as Node3D
-	var gates := gate_node.get_parent()
-	var rarity := ""
-	for offer in gates.offers:
-		if (offer["at"] as Vector3).distance_to(gate.global_position) < 0.01:
-			rarity = offer["rarity"]
+	var rarity := String(gate_node.get_meta("rarity", ""))
 	if rarity == "":
 		return
 	var arch_mesh := mesh_named(GATE_PATH, "Arch")

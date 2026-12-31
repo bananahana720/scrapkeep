@@ -216,6 +216,17 @@ const ROWS := [
 ]
 
 const BOSSES := ["brindle", "waking", "mind"]
+# The fight packs that no record is named after, and the records a player finds by hearing each: the
+# phase plays its anthem, and the older recording of the same moment goes on the shelf.
+const FOUND_WITH := {
+	"anthem-brindle": ["brindle-p1-requisition"],
+	"anthem-brindle-heavy": ["brindle-p2-furnace"],
+	"anthem-brindle-heavier": ["brindle-p3-scuttle", "euro-brindle-p3"],
+	"anthem-waking-heavier": ["waking-final", "euro-waking-final"],
+	"anthem-mind-heavier": ["mind-final", "euro-mind-final"],
+	"anthem-champion": ["euro-champion"],
+	"anthem-champion-heavy": ["euro-champion"],
+}
 const SECRETS := "res://src/core/secrets.gd"
 
 

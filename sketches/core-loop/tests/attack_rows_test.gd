@@ -2,6 +2,8 @@
 # ROWS hash 1435315606 -> 997489691; merged impact voice rows, not a design number.
 # ROWS hash 2177221709 -> 2713794742; one new row, weight_lifted; every older row as it was.
 # ROWS hash 2713794742 -> 155985789; reward_offered says "prize arch" in place of "gate", nothing else.
+# ROWS hash 155985789 -> 437197163; one new row, death_averted; every older row as it was.
+# ROWS hash 437197163 -> 425923732; death_averted in the colour of what is the player's own; every older row as it was.
 # PLANT --plant-unused-warden -> [voices by reference]
 extends SceneTree
 # guards: src/presentation/arena_waking_machine.gd warm_models
@@ -37,7 +39,7 @@ const DOC := "res://design-v3/research/attack-reads/ATTACK-READS.md"
 const THREAT_ROWS_HASH := 3044848514
 const FIELDS_HASH := 4081964357
 # ROWS again for the crews of a stage (crews_laid).
-const ROWS_HASH := 588214480
+const ROWS_HASH := 2004200126
 # E04 is the one enemy row whose committed lane differs from its roster row's telegraph
 # (the roster names the miniboss's leap, INSTANT).
 const ROSTER_TELEGRAPH_EXEMPT := ["E04"]
