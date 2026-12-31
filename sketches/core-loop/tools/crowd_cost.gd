@@ -10,6 +10,7 @@ const LoadSlot := preload("res://tools/load_slot.gd")
 const LightCrowdRows := preload("res://src/world/light_crowd_rows.gd")
 
 const KINDS := ["chaser", "chaser", "swarm_remnant", "lobber", "chaser", "swarm_remnant", "mag_trapper", "plated_brute"]
+const RACK := 6
 const FIRST_RING_M := 13.0
 const RING_STEP_M := 5.0
 const SPACING_M := 3.2
@@ -21,7 +22,7 @@ const BUILT_S := 20.0
 var _game: Game
 var _slots: Array[LoadSlot] = []
 var _stage := 1
-# Full machines, and light ones after a plus: 48+300. Fewer full ones than in the entry before is not possible.
+# Full machines, every drone of a rack counted, and light ones after a plus: 48+300. Fewer full ones than in the entry before is not possible.
 var _counts: Array[String] = ["0", "24", "64", "128", "256"]
 var _light := 0
 var _seconds := 6.0
@@ -145,8 +146,8 @@ func _run() -> void:
 		_light = int(entry.get_slice("+", 1)) if entry.contains("+") else 0
 		_game.world.light_horde.light.clear()
 		_game.player.reset_to(home, Vector3.ZERO)
-		while _slots.size() < count:
-			_add(home)
+		while _bodies() < count:
+			_add(home, count - _bodies())
 		_recording = false
 		for i in SETTLE_TICKS:
 			await _one_tick(hands, home, i)
@@ -156,18 +157,20 @@ func _run() -> void:
 		_recording = true
 		var i := 0
 		var near := 0.0
+		var bodies := 0.0
 		while i < _seconds * Engine.physics_ticks_per_second:
 			await _one_tick(hands, home, i)
 			near += _near(30.0)
+			bodies += _bodies()
 			i += 1
 		_recording = false
-		var row := {"stage": _stage, "machines": count, "light": _light_alive(), "alive": LoadSlot.living(_slots), "within_30_m": snappedf(near / i, 0.1),
+		var row := {"stage": _stage, "machines": count, "light": _light_alive(), "alive": snappedf(bodies / i, 0.1), "within_30_m": snappedf(near / i, 0.1),
 			"native": _game.combat.crowd_table().is_native_active(),
 			"tick_ms": _stats(_steps)}
 		for key: String in _rows:
 			row[key] = _stats(_rows[key])
 		report.append(row)
-		print("CROWD park %d machines %s alive %d near %.0f | picture %s | step %s | rest %s | gpu %s | draws %s" % [_stage, "%d+%d" % [count, _light_alive()],
+		print("CROWD park %d machines %s alive %.1f near %.0f | picture %s | step %s | rest %s | gpu %s | draws %s" % [_stage, "%d+%d" % [count, _light_alive()],
 			row["alive"], row["within_30_m"], _short(row["frame_ms"]), _short(row["tick_ms"]), _short(row["rest_ms"]),
 			_short(row["gpu_ms"]), _short(row["draws"])])
 	if _out != "":
@@ -200,7 +203,12 @@ func _light_alive() -> int:
 	return _game.world.light_horde.light.alive()
 
 
-func _add(home: Vector3) -> void:
+# What the game steps, not what the tool put there: one rack brings a drone for each of its places.
+func _bodies() -> int:
+	return _game.combat.spatial_hash.size()
+
+
+func _add(home: Vector3, room: int) -> void:
 	var left := _slots.size()
 	var radius := FIRST_RING_M
 	while left >= int(TAU * radius / SPACING_M):
@@ -209,6 +217,8 @@ func _add(home: Vector3) -> void:
 	var angle := left * SPACING_M / radius
 	var off := Vector3(cos(angle), 0.0, sin(angle)) * radius
 	var kind: String = KINDS[_slots.size() % KINDS.size()]
+	if kind == "swarm_remnant" and room < RACK:
+		kind = "chaser"
 	_slots.append(LoadSlot.new(_game.ctx.spawner.spawn_enemy(kind, _ground(home + off)), kind, off))
 
 
@@ -219,8 +229,8 @@ func _ground(at: Vector3) -> Vector3:
 func _near(reach: float) -> int:
 	var ball: Vector3 = _game.player.ball_position()
 	var n := 0
-	for slot in _slots:
-		if is_instance_valid(slot.node) and slot.node.global_position.distance_to(ball) < reach:
+	for enemy: Node3D in get_nodes_in_group("enemy"):
+		if enemy.global_position.distance_to(ball) < reach:
 			n += 1
 	return n
 
