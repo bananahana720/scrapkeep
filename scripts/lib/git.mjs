@@ -158,8 +158,7 @@ export function rangeCommits(
     // quirk: 1 is git could not settle all of it, and left its marks in the files.
     const settled = (run) => run.status === 0 || run.status === 1;
     let ran = gitRun(join, { cwd });
-    // quirk: with two common ancestors git joins those first and may ask GitHub for what it has just written itself. By
-    // the second time that lies on the disk.
+    // quirk: with two common ancestors git joins those first and may ask GitHub for what it has just written; by then it lies there.
     if (!settled(ran)) ran = gitRun(join, { cwd });
     if (!settled(ran)) throw new Error(`the merge ${sha} is unread: ${(ran.stderr || "").trim()}`);
     const [made] = ran.stdout.split("\n");
