@@ -4072,18 +4072,24 @@ export async function lintSketchInParallel(sketch, options = {}) {
   return joinedParts(sketch, await readParts(sketch, options, () => true, true));
 }
 
-const halfStamp = (sketch, { skipModelCheck = false, skipUnused = false }) =>
-  `${sketch} ${skipModelCheck} ${skipUnused} ${gitOptional(["rev-parse", "HEAD"], { cwd: root })}`;
+function halfStamp(sketch, options) {
+  const print = lintPrint(sketch, options);
+  if (!print) throw new Error("sketch-lint: git or a file cannot be read, so no half can be told");
+  return print;
+}
 
 export async function writeFirstHalf(sketch, options, file) {
+  const stamp = halfStamp(sketch, options);
   const half = await readParts(sketch, options, (part) => FIRST_PARTS.has(part), true);
-  writeFileSync(file, serialize({ stamp: halfStamp(sketch, options), half }));
+  writeFileSync(file, serialize({ stamp, half }));
 }
 
 export async function lintWithFirstHalf(sketch, options, file) {
   const { stamp, half } = deserialize(readFileSync(file));
   if (stamp !== halfStamp(sketch, options))
-    throw new Error(`sketch-lint: ${file} holds the first half of another run`);
+    throw new Error(
+      `sketch-lint: ${file} holds the first half of another run, or a file has changed since`,
+    );
   const rest = await readParts(sketch, options, (part) => !FIRST_PARTS.has(part), false);
   return joinedParts(sketch, {
     scripts: half.scripts,
@@ -4135,6 +4141,10 @@ async function main() {
   const { skipModelCheck, skipUnused, firstHalf, secondHalf } = options;
   if ((firstHalf || secondHalf) && (options.writeBaseline || options.syncBaseline)) {
     console.error("sketch-lint: a half does not go with a change of the baseline");
+    process.exit(2);
+  }
+  if (firstHalf && secondHalf) {
+    console.error(`sketch-lint: ${FIRST_HALF} and ${SECOND_HALF} are two calls`);
     process.exit(2);
   }
   if (firstHalf) {

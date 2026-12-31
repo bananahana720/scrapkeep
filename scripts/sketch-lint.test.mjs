@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { deserialize, serialize } from "node:v8";
 import { fileURLToPath } from "node:url";
 import {
   CANONICAL_IDS,
@@ -62,6 +63,7 @@ import {
   lintL55,
   lintOrphanUids,
   lintSketch,
+  lintPrint,
   lintSketchInParallel,
   lintWithFirstHalf,
   writeFirstHalf,
@@ -877,6 +879,10 @@ test("the lint in two halves finds what it finds in one, and takes no half of an
       /first half of another run/,
     );
     await assert.rejects(lintWithFirstHalf("core-loop", {}, `${file}-gone`), /ENOENT/);
+    const { stamp, half } = deserialize(readFileSync(file));
+    assert.equal(stamp, lintPrint("core-loop"), "a changed file gives another print");
+    writeFileSync(file, serialize({ stamp: `${stamp}x`, half }));
+    await assert.rejects(lintWithFirstHalf("core-loop", {}, file), /a file has changed since/);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
