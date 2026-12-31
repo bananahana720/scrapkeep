@@ -3447,6 +3447,39 @@ test("a change to the game is read on both sides; a change to a test is not one"
   assert.match(read("# guards: src/rig.gd turn_wheel\n")[0], /turn_wheel, which is gone/);
 });
 
+test("--guards-only starts no game, and a guards line that names a gone function is exit 1", (t) => {
+  const scripts = path.dirname(fileURLToPath(import.meta.url));
+  const repo = realpathSync(mkdtempSync(path.join(os.tmpdir(), "guards-only-")));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const run = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });
+  mkdirSync(path.join(repo, "sketches/core-loop/tests"), { recursive: true });
+  mkdirSync(path.join(repo, "sketches/core-loop/src"));
+  cpSync(scripts, path.join(repo, "scripts"), { recursive: true });
+  writeFileSync(path.join(repo, "sketches/core-loop/src/rig.gd"), "func spin():\n\tpass\n");
+  run("init", "-q", "-b", "trunk");
+  for (const [guards, status] of [
+    ["spin", 0],
+    ["turn", 1],
+  ]) {
+    writeFileSync(
+      path.join(repo, "sketches/core-loop/tests/one_test.gd"),
+      `extends SceneTree\n# guards: src/rig.gd ${guards}\n`,
+    );
+    run("add", ".");
+    run("-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "-m", guards);
+    const res = spawnSync(
+      process.execPath,
+      [path.join(repo, "scripts/sketch-fast.mjs"), "--guards-only", "--base", "HEAD"],
+      { cwd: repo, encoding: "utf8", env: { ...process.env, GODOT_BIN: "/no/engine" } },
+    );
+    assert.equal(res.status, status, res.stderr + res.stdout);
+    assert.doesNotMatch(res.stdout, /^selected /m);
+  }
+  const workflow = readFileSync(path.join(scripts, "../.github/workflows/ci.yml"), "utf8");
+  const lint = workflow.split(/^ {2}(?=\S)/m).find((job) => job.startsWith("lint:"));
+  assert.match(lint, /sketch-fast\.mjs --guards-only --base "\$PR_BASE_SHA"/);
+});
+
 test("a test that only gained a guards line is not a changed test", () => {
   const part = (name, lines) =>
     `diff --git a/sketches/core-loop/tests/${name} b/sketches/core-loop/tests/${name}\n--- a/x\n+++ b/x\n${lines}\n`;
