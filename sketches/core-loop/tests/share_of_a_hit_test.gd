@@ -8,7 +8,9 @@ extends SceneTree
 # PLANT --plant-by-itself -> [a wound power hit waits for a timed shot]
 # PLANT --plant-one-mark -> [a hit that another part loaded leaves the wound one waiting]
 # PLANT --plant-any-charge -> [half a charge does not load it]
+# PLANT --plant-left-behind -> [the ring goes along with the ball]
 
+const Effects := preload("res://src/combat/effects.gd")
 const T := preload("res://tests/support/t.gd")
 const Measurement := preload("res://tools/pattern_dps.gd")
 const Triggers := preload("res://src/build/triggers.gd")
@@ -89,6 +91,7 @@ func _timed_power() -> void:
 	_near("a timed shot loads the next ram", _power(snap, "ram"), 1.0)
 	_near("a timed shot loads the next bolt", _power(snap, "weapon"), 1.0)
 	_two_parts()
+	_ring_rides()
 	_near("a timed shot before the clock has wound it loads nothing", _power(snap, "ram", 3.0), 0.0)
 
 
@@ -111,6 +114,29 @@ func _two_parts() -> void:
 		"item_wound_hit" in shown and not "item_armed_hit" in shown, str(shown))
 	var _loads := _t.check("and a timed shot still loads it", combat.note_shots([{"kind": WeaponDriver.SHOT_SNAP}]) and effects.has_armed_hit(), "")
 	target.free()
+
+
+# The ring that says it is loaded stays round a ball at speed.
+func _ring_rides() -> void:
+	var place: Array[Vector3] = [Vector3.ZERO]
+	var drawn := Effects.new()
+	drawn.setup()
+	# A view of its own, without a camera that could cut the line off.
+	var view := SubViewport.new()
+	root.add_child(view)
+	view.add_child(drawn)
+	drawn.watch_ball(func() -> Vector3: return place[0])
+	if T.plant_active("--plant-left-behind"):
+		drawn.ring(place[0], 2.4, Color.WHITE)
+	else:
+		drawn.ball_ring(2.4, Color.WHITE)
+	drawn._process(0.03)
+	place[0] = Vector3(0.0, 0.0, 20.0)
+	drawn._process(0.03)
+	var lines := drawn.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var box := lines.mesh.get_aabb()
+	var _rides := _t.check("the ring goes along with the ball", box.size.x > 4.0 and box.get_center().distance_to(place[0]) < 1.0, str(box))
+	view.free()
 
 
 # The share the power part adds to the blow after `shot`. No shot: the clock alone.
