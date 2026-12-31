@@ -638,8 +638,9 @@ function engineCapture(args, env, outDir, platform, quiet) {
 }
 
 if (isMain(import.meta.url)) {
-  if (!process.argv.includes("--help")) {
-    await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "frametime" });
+  // quirk: reading an old log measures nothing, so it must not stop everybody else.
+  if (!process.argv.some((arg) => /^--(?:help|log|bench)(?:=|$)/.test(arg))) {
+    await enterQueue({ cores: CORES.timing, kind: "timing", label: "frametime" });
   }
   try {
     process.exitCode = main(
