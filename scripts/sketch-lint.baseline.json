@@ -4297,7 +4297,6 @@
     "sketches/core-loop/assets/shaders/ground_light.gdshader": 1,
     "sketches/core-loop/assets/shaders/horde_lane.gdshaderinc": 1,
     "sketches/core-loop/assets/shaders/impact_cut.gdshaderinc": 1,
-    "sketches/core-loop/assets/shaders/impact_spray.gdshader": 1,
     "sketches/core-loop/src/boot/boot.gd": 1,
     "sketches/core-loop/src/boot/title_reveal.gd": 1,
     "sketches/core-loop/src/boss/arena.gd": 2,
