@@ -34,7 +34,7 @@ const WALKS_S := 4.0
 const FROM_M := 9.0
 # A little less than the room the machines leave.
 const ROOM_M := 14.0
-const PASSES_M := 3.5
+const PASSES_M := 4.6
 const JERK_MPS2 := 40.0
 const LUNGE_MPS := 30.0
 const WALKS_MPS := 6.0
@@ -49,6 +49,7 @@ var combat: Combat
 var ball: PlayerBall
 var ground: Terrain
 var foe: EnemyBase
+var ours: Array[EnemyBase] = []
 var spot := Vector3.ZERO
 
 
@@ -102,10 +103,10 @@ func _check(what: String, good: bool, note := "") -> void:
 
 
 func _shops(label: String) -> void:
-	for other: Node in get_nodes_in_group("enemy"):
-		other.queue_free()
+	ours.clear()
 	await _wait(0.1)
 	foe = combat.spawn_enemy("chaser", ground.drop_point(spot.x + FROM_M, spot.z, 1.5))
+	ours.append(foe)
 	foe.max_hp = 1.0e6
 	foe.hp = 1.0e6
 	if T.plant_active("--plant-crowded"):
@@ -139,6 +140,7 @@ func _backs_off(label: String) -> void:
 	foe.global_position = ground.drop_point(stall.x + 2.0, stall.z, 1.5)
 	foe.velocity = Vector3.ZERO
 	ball.reset_to(ground.drop_point(stall.x + 7.0, stall.z, ball.tuning.RADIUS + 0.05))
+	var place := ball.ball_position()
 	# The rest of its last drive is let go of first.
 	await _ticks(Engine.physics_ticks_per_second >> 1)
 	var least := INF
@@ -148,6 +150,9 @@ func _backs_off(label: String) -> void:
 		if T.plant_active("--plant-hasty"):
 			spot = Vector3.INF
 			foe.keep_off(stall, ROOM_M)
+		# It lies on a slope, and rolling away it would ram somebody.
+		ball.reset_to(place, Vector3.ZERO)
+		_alone()
 		await physics_frame
 		jerk = maxf(jerk, ((foe.velocity - went) * Vector3(1.0, 0.0, 1.0)).length() * Engine.physics_ticks_per_second)
 		went = foe.velocity
@@ -179,6 +184,7 @@ func _each_its_place(label: String) -> void:
 		one.max_hp = 1.0e6
 		one.hp = 1.0e6
 		group.append(one)
+		ours.append(one)
 		hulls.append(one.quiet_hull())
 		if T.plant_active("--plant-heap"):
 			one.body_reach = -4.0
@@ -199,12 +205,22 @@ func _each_its_place(label: String) -> void:
 	_check(label + "none slides along the edge", creep < CREEPS_MPS, "%.1f m in a second" % creep)
 	combat.stall_near = racks
 	for one in group:
+		ours.erase(one)
 		one.queue_free()
 	await _ticks(2)
 
 
+# The park's own machines keep arriving, and a blow at one of them ends the quiet.
+func _alone() -> void:
+	for node: Node in get_nodes_in_group("enemy"):
+		var other := node as EnemyBase
+		if other != null and other not in ours:
+			other.queue_free()
+
+
 func _ticks(count: int) -> void:
 	for i in count:
+		_alone()
 		await physics_frame
 
 
@@ -220,4 +236,5 @@ func _wait(seconds: float) -> void:
 	for i in roundi(seconds * Engine.physics_ticks_per_second):
 		if spot != Vector3.ZERO and i % maxi(1, Engine.physics_ticks_per_second >> 1) == 0:
 			ball.reset_to(spot, Vector3.ZERO)
+			_alone()
 		await physics_frame
