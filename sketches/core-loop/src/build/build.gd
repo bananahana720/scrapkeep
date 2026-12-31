@@ -16,6 +16,7 @@ const Accretion := preload("res://src/build/accretion.gd")
 const PairSeat := preload("res://src/build/pair_seat.gd")
 const RamWave := preload("res://src/build/ram_wave.gd")
 const Parts := preload("res://src/build/parts.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const Hunts := preload("res://src/build/hunts.gd")
@@ -48,6 +49,7 @@ const RIVETED_SHELL := "riveted_shell"
 const RIVETED_ARMOUR := HotwireRules.RIVETED_ARMOUR
 const RIVETED_SHARE := HotwireRules.RIVETED_SHARE
 const RIVETED_AIR_FACTOR := HotwireRules.RIVETED_AIR_FACTOR
+const SHELL_SHUT_RING_M := 2.4
 const SHELL_VAULT_WINDOW := 2.0
 const SHELL_AIR_FACTOR_VAULT := 1.25
 const SHELL_AIR_FACTOR_SPRINT := 1.0
@@ -168,6 +170,7 @@ var _shots: Array[Vector3] = []
 var _rod_budget := ROD_PER_SECOND
 var _shrapnel_budget := SHRAPNEL_PER_SECOND
 var _shell_window := 0.0
+var _shell_shut_left := 0.0
 var _air_seen := 0.0
 var _air_rest := 0.0
 var _sprint_seen := false
@@ -1009,8 +1012,19 @@ func shell_scrap_per_hp() -> float:
 	return SHELL_SCRAP_PER_HP / (RIVETED_ARMOUR if shell_held() else 1.0)
 
 
+## The held shell is shut while the ball rolls fast, and only then takes its bigger part of a hit.
+func shell_shut() -> bool:
+	return _shell_shut_left > 0.0 and shell_held()
+
+
 func shell_armour_share() -> float:
-	return RIVETED_SHARE if shell_held() else DamageRule.ARMOUR_SHARE
+	return RIVETED_SHARE if shell_shut() else DamageRule.ARMOUR_SHARE
+
+
+func _step_shell_shut(delta: float) -> void:
+	var tier: int = ctx.player.state.tier
+	_shell_shut_left = HotwireRules.RIVETED_LINGER_S if tier >= SpeedTier.FAST else maxf(0.0, _shell_shut_left - delta)
+	ctx.run.armour_share = shell_armour_share()
 
 
 func _on_warden_broken_hotwire(_stage: int) -> void:
@@ -1403,6 +1417,7 @@ func _on_run_started(_class_id_value: String) -> void:
 	_fired.clear()
 	_mass_hp = 0.0
 	_shell_window = 0.0
+	_shell_shut_left = 0.0
 	_air_seen = 0.0
 	_air_rest = 0.0
 	_hotwire_id = ""
@@ -2032,6 +2047,8 @@ func _grant_companion_stub() -> void:
 
 func _on_armor_hit(_removed: float, spill: int, _source: String) -> void:
 	_redraw_force = true
+	if shell_shut():
+		_combat.effects.ring(ctx.player.ball_position(), SHELL_SHUT_RING_M, Palette.ARC)
 	if scrapless():
 		ctx.run.metrics["destroyed"] += spill
 		_redraw()
@@ -2168,6 +2185,7 @@ func _physics_process(delta: float) -> void:
 		if _shell_window <= 0.0:
 			_shell_window = 0.0
 			_refresh_air_mod()
+	_step_shell_shut(delta)
 	var sprinting_now := _sprinting()
 	if sprinting_now != _sprint_seen:
 		_sprint_seen = sprinting_now

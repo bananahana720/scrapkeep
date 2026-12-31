@@ -47,6 +47,15 @@ func _sim(seconds: float) -> void:
 		await physics_frame
 
 
+# `--plant-always` keeps the shell shut at any speed, as it was before.
+func _roll(speed: float, seconds: float) -> void:
+	for i in int(round(seconds * Engine.physics_ticks_per_second)):
+		_player.reset_to(_player.ball_position(), Vector3(speed, 0.0, 0.0))
+		await physics_frame
+		if "--plant-always" in OS.get_cmdline_user_args():
+			_game.run.armour_share = Build.RIVETED_SHARE
+
+
 func _ratio() -> float:
 	return _game.tuning.f("air_control") / _game.tuning.base("air_control")
 
@@ -110,19 +119,30 @@ func _run() -> void:
 		and run.max_hp == before["max_hp"] and moved.is_empty() and _cues.is_empty(),
 		"mass %.0f, hp %.0f, max hp %.0f, moved %s, cues %s" % [run.mass, run.hp, run.max_hp, moved, _cues])
 	var hp_before: float = run.hp
+	await _roll(0.0, 1.0)
+	_t.check("held but slow: armour takes the usual half", is_equal_approx(run.armour_share, DamageRule.ARMOUR_SHARE), "share %.2f" % run.armour_share)
+	run.grant_start_mass(before["mass"] - run.mass)
+	run.hp = hp_before
+	await _roll(30.0, 0.1)
+	run.grant_start_mass(before["mass"] - run.mass)
+	_t.check("held and fast: armour takes three quarters of a hit", is_equal_approx(run.armour_share, 0.75), "share %.2f" % run.armour_share)
 	run.damage(12.0, "t")
-	_t.check("held: armour takes three quarters of a hit", is_equal_approx(run.armour_share, 0.75), "share %.2f" % run.armour_share)
 	_t.check("a 12 HP hit on 200 mass costs 22.5 scrap and 3 HP", is_equal_approx(run.mass, 177.5) and is_equal_approx(run.hp, hp_before - 3.0),
 		"mass %.1f, hp %.0f" % [run.mass, run.hp])
+	_player.reset_to(_player.ball_position(), Vector3.ZERO)
+	await _sim(0.15)
+	_t.check("a ram that stops the ball is still a fast blow", is_equal_approx(run.armour_share, 0.75), "share %.2f" % run.armour_share)
 	build.recompute()
 	build.recompute()
 	_t.check("it survives a recompute", is_equal_approx(run.armour_share, 0.75) and is_equal_approx(run.scrap_per_hp, 2.5) and is_equal_approx(_ratio(), 0.5625),
 		"cost %.2f, air x%.4f" % [run.scrap_per_hp, _ratio()])
+	await _roll(0.0, 0.6)
+	_t.check("then it opens again", is_equal_approx(run.armour_share, DamageRule.ARMOUR_SHARE), "share %.2f" % run.armour_share)
 	_t.check("a held shell is never offered again", Parts.hotwire_offer(true, run.parts, 1).is_empty(), "offer %s" % [Parts.hotwire_offer(true, run.parts, 1)])
 
 	# 3. The card says those numbers.
 	var line := String(Parts.def(SHELL).verb)
-	_t.check("the card's words are the fitted numbers", "75%" in line and "not 50%" in line and "25%" in line, "gate card line '%s'" % line)
+	_t.check("the card's words are the fitted numbers", "At speed" in line and "75%" in line and "not 50%" in line and "25%" in line, "gate card line '%s'" % line)
 
 	# 4. An inversion lifts the held shell and drops back to its resting factor.
 	_game.tuning.set_option("world_one_builds", "on")
