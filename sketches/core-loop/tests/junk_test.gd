@@ -197,6 +197,13 @@ func _two(hz: int) -> void:
 		await _wreck(kind, "slam")
 	t.eq("e %d the newest two weapons" % hz, _junk.live(), ["burst", "pull"])
 	t.eq("e %d a slam fires none" % hz, _fired, [])
+	await _fresh(false, true)
+	await _wreck("chaser", "slam")
+	_game.ctx.spawner.strike(_machine("plated_brute", Vector3(0.0, 0.0, -30.0)), "ram", FAST_MPS)
+	await _wait(0.4)
+	t.eq("e %d one alone waits for the second" % hz, [_fired, _junk.live()], [[], ["spear"]])
+	await _wreck("lobber", "slam")
+	await _wreck("mag_trapper", "slam")
 	var rolls: Vector3 = _game.player.state.velocity
 	_game.ctx.spawner.strike(_machine("plated_brute", Vector3(0.0, 0.0, -30.0)), "ram", FAST_MPS)
 	await _wait(0.1)
@@ -230,6 +237,7 @@ func _ring_met(first: String, second: String) -> int:
 func _reaches(hz: int) -> void:
 	await _fresh(false, true)
 	await _wreck("chaser", "slam")
+	await _wreck("lobber", "slam", 1)
 	var ahead := _machine("plated_brute", Vector3(0.0, 0.0, -40.0))
 	await _wait(0.05)
 	_game.ctx.spawner.strike(_machine("plated_brute", Vector3(0.0, 0.0, -30.0)), "ram", FAST_MPS)
@@ -237,6 +245,7 @@ func _reaches(hz: int) -> void:
 	t.check("e %d the spear hurts the machine ahead" % hz, ahead.hp < 500.0, str(ahead.hp))
 	await _fresh(false, true)
 	await _wreck("mag_trapper", "slam")
+	await _wreck("chaser", "slam", 1)
 	var pulled := _machine("chaser", Vector3(8.0, 0.0, -30.0))
 	await _wait(0.05)
 	_game.ctx.spawner.strike(_machine("plated_brute", Vector3(0.0, 0.0, -30.0)), "ram", FAST_MPS)
@@ -252,6 +261,7 @@ func _timed(hz: int) -> void:
 	for late: bool in [false, true]:
 		await _fresh(false, true)
 		await _wreck("lobber", "slam")
+		await _wreck("lobber", "slam", 1)
 		_game.ctx.calm = false
 		var enemy: Node3D = _game.ctx.spawner.spawn_enemy("chaser", _game.player.ball_position() + Vector3(0.0, 0.0, -7.0))
 		enemy.hp = 500.0
@@ -263,10 +273,10 @@ func _timed(hz: int) -> void:
 				break
 		t.check("e %d it winds up (%.2f)" % [hz, share], share > 0.0)
 		_game.ctx.spawner.strike(enemy, "ram", FAST_MPS)
-		await _wait(0.1)
+		await _wait(0.5)
 		_game.ctx.calm = true
-		t.eq("e %d the weapon fires" % hz, _fired.size(), 1)
-		t.eq("e %d and stays only for good timing" % hz, _junk.live(), ["burst"] if late else [])
+		t.eq("e %d the weapons fire" % hz, _fired.size(), 2)
+		t.eq("e %d and stays only for good timing" % hz, _junk.live(), ["burst", "burst"] if late else [])
 
 
 func _order(hz: int) -> void:
@@ -275,6 +285,7 @@ func _order(hz: int) -> void:
 	t.check("f %d a pull first brings the burst more (%d against %d)" % [hz, gathered, scattered], gathered >= scattered + 2)
 	await _fresh(false, true)
 	await _wreck("lobber", "slam")
+	await _wreck("lobber", "slam", 1)
 	for i in 3:
 		_machine("chaser", Vector3(0.0, 0.0, -30.0) + Vector3(2.0 + i, 0.0, 0.0), 1.0)
 	_game.ctx.spawner.strike(_machine("plated_brute", Vector3(0.0, 0.0, -30.0)), "ram", FAST_MPS)
@@ -289,8 +300,8 @@ func _joined(hz: int) -> void:
 		await _wreck("chaser", "slam", i)
 	t.eq("h %d the wreck of the slam that pays counts too" % hz, [_paid.map(func(row): return row[0]), _junk.count()], [[2], 0])
 	await _fresh(true, true)
-	for i in 3:
-		await _wreck("chaser", "stomp", i)
+	for i in 4:
+		await _wreck("chaser", "stomp", i % 4)
 	_paid.clear()
 	_fired.clear()
 	var had: int = _junk.count()

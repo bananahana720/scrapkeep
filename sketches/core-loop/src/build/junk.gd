@@ -3,8 +3,8 @@ extends Node3D
 # On trial, two rules about what a wreck leaves on the ball. Both are off unless somebody turns them on.
 # Rattle: a machine the ball wrecks at speed clamps a piece to it. A slam that strikes a machine pays for all of them, the
 # more the better each; a blow that costs something tears them off; a slow ball sheds them.
-# Last two: the ball wears the weapons of the last two machines it wrecked, and its next ram or stomp fires both, the
-# older one first. The second goes off where the first one ended.
+# Last two: the ball wears the weapons of the last two machines it wrecked, and once it has two its next ram or stomp fires both, the
+# older one first. One alone waits for the second. The second goes off where the first one ended.
 # A ram that meets a machine in the later half of its wind-up fires the weapons and keeps them.
 # With both on the weapons are the newest two pieces, and the rest of the load makes them reach further.
 # Neither ever touches how the ball rolls or where the player looks.
@@ -197,7 +197,7 @@ func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	_struck[id] = {"at": _clock, "fast": _fast()}
 	if kind == "slam" and rattle and not _load.is_empty():
 		_pay_due = true
-	elif kind in FIRES and last_two and not live().is_empty():
+	elif kind in FIRES and last_two and live().size() == LIVE:
 		_fire(enemy)
 
 
@@ -310,7 +310,7 @@ func _physics_process(delta: float) -> void:
 
 func _watch() -> void:
 	_wound.clear()
-	if live().is_empty():
+	if live().size() < LIVE:
 		return
 	for enemy: Node3D in ctx.spawner.nearest_enemies(ctx.player.ball_position(), WATCH.reach, WATCH.most):
 		if enemy.has_method("windup_share") and enemy.windup_share() >= TIMED_FROM:
