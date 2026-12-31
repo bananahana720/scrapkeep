@@ -433,7 +433,7 @@ func _process(delta: float) -> void:
 	for piece: Dictionary in _lying:
 		piece.view.rotate_y(LIES.turn * delta)
 		for view: MeshInstance3D in piece.parts:
-			view.set_instance_shader_parameter("inst_flash_albedo", Color(Palette.LEDGER_CREAM, 0.16 + 0.14 * sin(_clock * LIES.pulse)))
+			view.set_instance_shader_parameter("inst_flash_albedo", Color(Palette.LEDGER_CREAM, 0.12 + 0.08 * sin(_clock * LIES.pulse)))
 	for shot: Dictionary in _flying.duplicate():
 		shot.age += delta
 		var view: Node3D = shot.view
