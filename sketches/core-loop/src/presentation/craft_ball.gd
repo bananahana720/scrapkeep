@@ -97,7 +97,7 @@ var _stem := ""
 var _wall := {}
 var _stripe := Color.TRANSPARENT
 var _outside: Array[ShaderMaterial] = []
-# Held until the views are gone: the engine reads a view's own materials once more while it takes the view down.
+# quirk: unused: held until the views are gone, for the engine reads a view's own materials once more while it takes the view down.
 var _seat_metal: ShaderMaterial
 var _pilot: Array[ShaderMaterial] = []
 var _forged := {}
