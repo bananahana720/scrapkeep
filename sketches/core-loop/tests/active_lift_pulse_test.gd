@@ -249,6 +249,27 @@ func _run() -> void:
 	var punch_base: float = kind.damage()
 	_t.check("20e punch is part of the hit", is_equal_approx(punch_base, (Pulse.BASE_DAMAGE + float(_game.ctx.build.punch_bonus())) * _game.tuning.mod("weapon_damage")))
 
+	# --- The front that is seen: it ages, and runs out as far as the pulse strikes -------------
+	kind.clear()
+	kind._draw(kind.cone(0))
+	var wave: Dictionary = kind._waves[0]
+	var span: float = wave["span"]
+	var front_view: MeshInstance3D = wave["node"]
+	var look: ShaderMaterial = front_view.material_override
+	# A front that never ages keeps this and fails below.
+	look.set_shader_parameter(&"age", -1.0)
+	kind.step(span * 0.5)
+	var half_age: float = look.get_shader_parameter(&"age")
+	kind.step(span * 0.49)
+	var last_age: float = look.get_shader_parameter(&"age")
+	var _ages := _t.check("20f the front ages from 0 to 1 over its life", absf(half_age - 0.5) < 0.01 and absf(last_age - 0.99) < 0.01,
+		"%.2f, then %.2f" % [half_age, last_age])
+	var farthest := 0.0
+	for corner: Vector3 in front_view.mesh.get_faces():
+		farthest = maxf(farthest, _flat(front_view.global_transform * corner, front_view.global_position))
+	var _reaches := _t.near("20g the front ends where the pulse's reach ends", farthest, Pulse.RANGE, 0.1)
+	kind.clear()
+
 	# --- A new run clears it ------------------------------------------------------------------
 	_rack.charges = 1
 	_rack.press()

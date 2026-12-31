@@ -1,5 +1,5 @@
 extends SceneTree
-# guards: src/combat/effects.gd _process _draw_bolt
+# guards: src/combat/effects.gd _process _draw_bolt _across bolt
 
 # The ball's own thick lightning, passing the camera: it fades away towards the lens and is nowhere wider in the
 # picture than a thirtieth of it. Far off it keeps its full width.
@@ -71,4 +71,58 @@ func _run() -> void:
 		behind.arc(Vector3(-1.0, 0.0, -8.0), Vector3(1.0, 0.0, -8.0), Color.WHITE)
 	await process_frame
 	var _fits := _t.eq("a crowd of arcs fills its batch and no more", arcs.multimesh.visible_instance_count, Strokes.ROOM[Strokes.Kind.ARC])
+	await _pieces_join()
+	await _bolt_lives()
 	quit(_t.verdict())
+
+
+func _fresh() -> Effects:
+	var effects := Effects.new()
+	root.add_child(effects)
+	effects.setup()
+	await process_frame
+	return effects
+
+
+# Every piece of a thick line begins at the two corners where the one before it ended, and a closed ring's first piece
+# at those of its last.
+func _pieces_join() -> void:
+	var effects := await _fresh()
+	var sides := 8
+	var points := PackedVector3Array()
+	for i in sides + 1:
+		var _full := points.append(Vector3(0.0, -2.0, -12.0) + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / sides) * 3.0)
+	effects.ribbon(points, Color.WHITE, WIDTH)
+	await process_frame
+	var mesh: ImmediateMesh = effects.get_child(0).mesh
+	var corners: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	# A piece is two strips of six corners, the sheath and then its core.
+	var whole := _t.eq("a closed ring draws all its pieces", corners.size(), sides * 12)
+	if not whole:
+		return
+	var gap := 0.0
+	var seam := 0.0
+	for piece in sides:
+		for strip: int in [0, 6]:
+			var ends := piece * 12 + strip
+			var begins := (piece + 1) % sides * 12 + strip
+			var apart := maxf(corners[ends + 5].distance_to(corners[begins]), corners[ends + 2].distance_to(corners[begins + 1]))
+			if piece == sides - 1:
+				seam = maxf(seam, apart)
+			else:
+				gap = maxf(gap, apart)
+	var _joined := _t.check("neighbouring pieces share their corners", gap < 0.001, "%.4f m apart" % gap)
+	var _closed := _t.check("a closed ring has no gap at its seam", seam < 0.001, "%.4f m apart" % seam)
+
+
+# A thick bolt is a lightning stroke that outlives a thin arc.
+func _bolt_lives() -> void:
+	var effects := await _fresh()
+	var arcs: MultiMeshInstance3D = effects.get_node("Strokes/Strokes%d" % Strokes.Kind.ARC)
+	effects.bolt(Vector3(-1.0, 0.0, -8.0), Vector3(1.0, 0.0, -8.0), Color.WHITE, WIDTH)
+	effects._process(0.0)
+	var _drawn := _t.eq("a thick bolt is drawn as one arc stroke", arcs.multimesh.visible_instance_count, 1)
+	effects._process(Effects.BOLT_LIFE - 0.05)
+	var _stays := _t.eq("it is still there just before its own life ends", arcs.multimesh.visible_instance_count, 1)
+	effects._process(0.1)
+	var _gone := _t.eq("and gone just after", arcs.multimesh.visible_instance_count, 0)

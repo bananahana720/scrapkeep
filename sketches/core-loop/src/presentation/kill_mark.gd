@@ -5,7 +5,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 
 const POOL := 4
-const LIFE := 0.155
+const LIFE := 0.18
 ## The middle of the burst and the combo ring is left open, as a share of the mark, so the machine shows.
 const BURST_HOLE := 0.36
 const RING_HOLE := 0.74
@@ -98,12 +98,17 @@ vec4 burst(vec2 p) {
 	if (r < burst_hole * 0.9) {
 		return vec4(0.0);
 	}
-	vec4 lit = rays(p, mix(15.0, 23.0, punch), 3.0, 0.050 + 0.014 * punch, mix(tint.rgb * 1.6, vec3(2.4), 0.45), tint.rgb * 1.25);
+	vec4 lit = rays(p, mix(11.0, 17.0, punch), 3.0, 0.080 + 0.020 * punch, mix(tint.rgb * 1.6, vec3(2.4), 0.45), tint.rgb * 1.25);
 	float front = mix(burst_hole, 0.94, 1.0 - pow(1.0 - progress, 2.0));
 	float lump = 0.05 * sin(atan(p.y, p.x) * 7.0 + 2.0) + 0.03 * sin(atan(p.y, p.x) * 17.0);
-	float soot = (1.0 - smoothstep(0.0, 0.17, abs(r - front + 0.10 + lump))) * 0.34 * (1.0 - progress) * smoothstep(burst_hole * 0.9, burst_hole * 1.1, r);
+	float soot = (1.0 - smoothstep(0.0, 0.17, abs(r - front + 0.10 + lump))) * 0.55 * (1.0 - progress) * smoothstep(burst_hole * 0.9, burst_hole * 1.1, r);
 	float flash = (1.0 - smoothstep(0.0, 0.30, r - burst_hole)) * smoothstep(burst_hole * 0.9, burst_hole, r) * heat * 0.8;
 	vec4 c = vec4(INK, soot);
+	// The blow itself: one bright torn edge that runs ahead of the soot.
+	float a = atan(p.y, p.x);
+	float torn = 0.022 * sin(a * 9.0 + 1.0) + 0.014 * sin(a * 23.0);
+	float lip = (1.0 - smoothstep(0.0, mix(0.075, 0.02, progress), abs(r - front - torn))) * (1.0 - progress * progress);
+	c = mix(c, vec4(mix(tint.rgb * 1.3, vec3(2.0), 0.45 * lip), 1.0), lip * 0.9);
 	c = mix(c, vec4(mix(tint.rgb * 1.3, vec3(2.0), 0.5), 1.0), flash);
 	return vec4(mix(c.rgb, lit.rgb, lit.a), max(c.a, lit.a));
 }
