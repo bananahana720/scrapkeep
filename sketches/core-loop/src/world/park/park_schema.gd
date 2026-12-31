@@ -883,8 +883,8 @@ static func _sunk_row(out: Array, id: String, row: Dictionary) -> void:
 
 
 static func _feed_line(out: Array, id: String, row: Dictionary) -> void:
-	var line = row["feed"]
-	if not line is Array or line.size() < 2 or not line.all(func(p): return _is_vec(p, 2)):
+	var line: Array = row["feed"] if row["feed"] is Array else []
+	if line.size() < 2 or not line.all(func(p): return _is_vec(p, 2)):
 		_add(out, id, "points", "feed must be two or more [x, z] points, from the engine to a leg of the beam")
 		return
 	var end := Vector2(line[-1][0], line[-1][1])

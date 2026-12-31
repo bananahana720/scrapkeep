@@ -5,6 +5,8 @@ extends Node3D
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Cloth := preload("res://src/world/hung_scarf.gdshader")
+const WEAVE_NORMAL := preload("res://assets/textures/pbr/nb3_w3_sailcloth_canopy_normal.png")
+const WEAVE_ROUGH := preload("res://assets/textures/pbr/nb3_w3_sailcloth_canopy_roughness.png")
 
 # The cloth each pilot wears, and its stripes. A pilot without a row leaves the keeper's scarf that every cage has.
 const WORN := {
@@ -55,6 +57,9 @@ func setup(pilot: String, floor_y: float) -> void:
 	var plain := StandardMaterial3D.new()
 	plain.albedo_color = worn[pilot].cloth
 	plain.roughness = 0.95
+	plain.roughness_texture = WEAVE_ROUGH
+	plain.normal_enabled = true
+	plain.normal_texture = WEAVE_NORMAL
 	knot.material_override = plain
 	knot.visibility_range_end = SEEN_M
 	add_child(knot)

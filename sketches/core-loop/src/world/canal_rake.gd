@@ -291,7 +291,7 @@ func _on_machine_ended(how: String, _at: Vector3) -> void:
 	if _chain != null:
 		_chain.visible = false
 	if how == "let_go":
-		if not _power:
+		if not has_power():
 			_pace = 0.0
 		_hang_load()
 		return

@@ -5,7 +5,7 @@ extends SceneTree
 #   opened   the pilot's own cloth, which is dark and far from the goal's amber, with no body;
 #   again    after a retry of the park it hangs there at once;
 #   rammed   it is still shown when the cage is broken, and the knot has come down with its post;
-#   guest    in a cage where somebody else sat, the keeper's scarf hangs instead.
+#   nobody's a pilot without a cloth of its own leaves the keeper's scarf.
 # Planted fault, which must fail: "plant_bare" takes the pilot's row out of the table of cloths.
 
 const Game := preload("res://src/game.gd")
@@ -50,7 +50,11 @@ func _run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.ctx.calm = true
+	HungScarf.worn = {}
 	var cage = await _fresh()
+	_t.check("a pilot without a cloth of its own leaves the keeper's", _scarf(cage) != null and not _scarf(cage) is HungScarf)
+	HungScarf.reset_for_tests()
+	cage = await _fresh()
 	var scarf := _scarf(cage)
 	_t.check("the Dam's cage carries the pilot's own scarf", scarf is HungScarf)
 	_t.check("nothing of it shows while the cage is locked", not scarf.is_visible_in_tree())
@@ -66,14 +70,10 @@ func _run() -> void:
 	_t.check("the cage is still open when the park is built again", cage.spent)
 	_t.check("and its scarf shows at once", _scarf(cage).is_visible_in_tree())
 	var knot := _scarf(cage).global_position.y
-	cage._break_apart(Vector3.BACK, 20.0, Vector3(0.0, 0.0, -4.0))
-	await _seconds(2.0)
+	var rescue = _game.world.rescue
+	rescue.note_wreck("rivet", Vector3.BACK)
+	cage = await _fresh()
 	_t.check("it still shows on the broken cage", _scarf(cage).is_visible_in_tree())
 	_t.check("and the knot has come down with its post", _scarf(cage).global_position.y < knot - 1.0, "%.2f of %.2f" % [_scarf(cage).global_position.y, knot])
-	var rescue = _game.world.rescue
-	rescue.forget()
-	rescue._sat["rivet"] = {"kind": "vole", "who": "somebody"}
-	cage = await _fresh()
-	_t.check("where somebody else sat, it is not the pilot's", _scarf(cage) != null and not _scarf(cage) is HungScarf)
 	_game.free()
 	quit(_t.verdict())
