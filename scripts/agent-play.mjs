@@ -117,7 +117,7 @@ async function main() {
       process.kill(-child.pid, "SIGTERM");
       process.exit(143);
     };
-    process.on("SIGTERM", leave).on("SIGINT", leave);
+    process.on("SIGTERM", leave).on("SIGINT", leave).on("SIGHUP", leave);
     try {
       await waitForReady(out, { timeoutMs: startMs, pid: child.pid });
       const first = await pictures(out, { size: values.size, fps: +values.fps });

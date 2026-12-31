@@ -80,6 +80,7 @@ async function main(argv) {
   };
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
+  process.on("SIGHUP", stop);
   child = launch(out, { size, engine, game });
   if (child.spawnargs.includes("opengl3"))
     console.warn(

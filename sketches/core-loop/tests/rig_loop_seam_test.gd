@@ -12,6 +12,7 @@ extends SceneTree
 # LOOPS is the hand-kept list. found_loops() adds what the game loops by a rule: clips named *_loop or imported as
 # looping, the wildlife (all but react), Brindle's own list, a machine's idle and move, sails, fans and rising air.
 # LOOP_SETTERS holds every script that sets a clip to loop: a new one is red until its clips are covered here.
+# It does not see a new clip in a script that is already on the list: add that one to LOOPS by hand.
 # Looped clips in LOOPS come from special_rig.gd CLIPS, linker.gd:48, mind_hand.gd:265, the
 # hero_assets.gd idle replay and BossModel.loop_clip (boss_model.gd:72, LOOP_LINEAR): Brindle's
 # idle_roll (requisition.gd:253) and the scooter's chase (requisition.gd:321), and the Mind
@@ -54,7 +55,9 @@ const KNOWN := {
 }
 
 const ARM := "one arm turns 4 to 6 degrees for the one picture at the start: only the first key has no hand contact solved in"
-# Loops found by rule that fail today. The craft ball and the menus show the _craft files, the rest of the game _anim.
+const ARM_BONES := ["upper_arm.L", "upper_arm.R", "lower_arm.L", "lower_arm.R", "hand.L", "hand.R"]
+const ARM_DEG := 12.5
+# Loops found by rule that fail today, each only for turns of ARM_BONES up to ARM_DEG. The craft ball and the menus show the _craft files, the rest of the game _anim.
 const KNOWN_FOUND := {
 	"pilot_cannon_anim idle_loop": ARM, "pilot_cannon_anim_tripo idle_loop": ARM, "pilot_cannon_craft idle_loop": ARM,
 	"pilot_patch_anim idle_loop": ARM, "pilot_patch_anim_tripo idle_loop": ARM, "pilot_rivet_craft idle_loop": ARM,
@@ -115,9 +118,20 @@ func _is_transform(anim: Animation, i: int) -> bool:
 	return ty == Animation.TYPE_POSITION_3D or ty == Animation.TYPE_ROTATION_3D or ty == Animation.TYPE_SCALE_3D
 
 
-# Returns {"tracks": n, "failures": [strings]}.
+# What a KNOWN_FOUND row does not cover: another bone, a move instead of a turn, or a larger turn than today's.
+func _not_excused(worst: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for path: String in worst:
+		var bone := path.get_slice(":", path.get_slice_count(":") - 1)
+		if not (bone in ARM_BONES and worst[path]["turns"] and worst[path]["size"] <= ARM_DEG):
+			out.append("%s %.3f" % [path, worst[path]["size"]])
+	return out
+
+
+# Returns {"tracks": n, "failures": [strings], "worst": {track: {"turns": bool, "size": number}}}.
 func compare(anim: Animation) -> Dictionary:
 	var failures: Array = []
+	var worst := {}
 	var tracks := 0
 	var length := anim.length
 	var frames := int(round(length / DT))
@@ -140,6 +154,7 @@ func compare(anim: Animation) -> Dictionary:
 			unit = "scale"
 		if gap > limit:
 			failures.append("%s seam %.5f %s > %s" % [path, gap, unit, limit])
+			worst[path] = {"turns": kind == Animation.TYPE_ROTATION_3D, "size": gap}
 		# The largest frame-to-frame velocity change inside the clip (no wrap).
 		var steps: Array[Vector3] = []
 		var prev = first
@@ -154,7 +169,8 @@ func compare(anim: Animation) -> Dictionary:
 		if jump > maxf(SEAM_HARSHER * inside, VEL_FLOOR[kind]):
 			failures.append("%s velocity jump %.5f %s/frame > %.1f x the clip's own %.5f (floor %s)" % [path, jump, unit,
 				SEAM_HARSHER, inside, VEL_FLOOR[kind]])
-	return {"tracks": tracks, "failures": failures}
+			worst[path] = {"turns": kind == Animation.TYPE_ROTATION_3D, "size": maxf(gap, jump)}
+	return {"tracks": tracks, "failures": failures, "worst": worst}
 
 
 func _files(folder: String, ending: String) -> Array[String]:
@@ -203,10 +219,13 @@ func _check_found() -> void:
 				continue
 			seen += 1
 			var label := path.get_file().get_basename() + " " + clip
-			var fails: Array = compare(anim)["failures"]
+			var result := compare(anim)
+			var fails: Array = result["failures"]
 			if KNOWN_FOUND.has(label):
 				known.append(label)
 				var _ok := t.check(label + " still has its KNOWN_FOUND failure (remove the row once fixed)", not fails.is_empty())
+				var other := _not_excused(result["worst"])
+				var _only := t.check(label + " fails only in its arms, no worse than known", other.is_empty(), str(other))
 			elif not fails.is_empty():
 				var _ok := t.check(label + " loops seamlessly", false, " | ".join(PackedStringArray(fails.slice(0, 4))))
 		model.free()
@@ -269,6 +288,12 @@ func _run() -> void:
 	t.check("control flags the planted rotation seam", text.contains("seam_rot seam"), text)
 	t.check("control flags the planted velocity jump", text.contains("kink_pos velocity"), text)
 	t.check("control passes the clean tracks, the stepped one included", not text.contains("clean_"), text)
+
+	var arm := {"turns": true, "size": ARM_DEG}
+	var _covers := t.check("a known row covers the arm's turn it was written for", _not_excused({"Rig/Skeleton3D:hand.L": arm}).is_empty())
+	var _no_more := t.check("a known row covers no hips, no larger turn and no move", _not_excused({"Rig/Skeleton3D:hips": arm,
+		"Rig/Skeleton3D:hand.L": {"turns": true, "size": ARM_DEG + 0.1},
+		"Rig/Skeleton3D:hand.R": {"turns": false, "size": 0.01}}).size() == 3)
 
 	for row in LOOPS:
 		var path: String = row[0]
