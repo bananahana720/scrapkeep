@@ -38,6 +38,7 @@ class _MockBuild:
 func _run() -> void:
 	_check_crafted_meshes()
 	_check_accretion_no_primitives()
+	_check_rolling_parts_pass_ring()
 	_check_weapon_rig_and_driver()
 	_check_six_pilot_rig_clearance()
 	_check_single_source_shot_kick()
@@ -198,6 +199,51 @@ func _check_accretion_no_primitives() -> void:
 		"ring_clips=%s arch_clips=%s max_r=%.3f" % [ring_clips, arch_clips, max_part_r])
 	var tip := max_part_r * acc.scale.x
 	_t.check("reach() holds the furthest part, with little to spare", acc.reach() >= tip and acc.reach() <= tip + 0.35, "%.3f m, furthest point %.3f m" % [acc.reach(), tip])
+	acc.free()
+
+
+func _check_rolling_parts_pass_ring() -> void:
+	var acc := Accretion.new()
+	acc.setup()
+	root.add_child(acc)
+	var parts := ["magnet_coil", "focus_lens", "sunforged_core", "runner_overclock",
+		"ram_plow", "gatling_heart", "magnet_coil", "focus_lens"]
+	acc.show_build(140.0, parts, [], 3)
+	for _i in 80:
+		acc._process(1.0 / 60.0)
+	var still := acc.basis
+	var at_ring := 0
+	var farthest := 0.0
+	var clips := {}
+	var near_top := 0
+	var folded_on_top := 0
+	for step in 24:
+		acc.basis = Basis(Vector3.RIGHT, TAU * step / 24.0) * still
+		acc.notification(Node3D.NOTIFICATION_TRANSFORM_CHANGED)
+		for piece: Node3D in acc.pieces():
+			if (piece.global_position - acc.global_position).normalized().y > 0.9:
+				near_top += 1
+				if absf(piece.scale.y - piece.scale.x) > 0.02:
+					folded_on_top += 1
+			for mi: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+				var holder := String(mi.get_parent().name)
+				if String(mi.name).begins_with("Foot") or holder.begins_with("Foot_") or holder.begins_with("Halo_"):
+					continue
+				var xf := mi.global_transform
+				for s in mi.mesh.get_surface_count():
+					var verts: PackedVector3Array = mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+					for v in verts:
+						var q := xf * v
+						if absf(q.y) < 0.04:
+							at_ring += 1
+							var r := Vector2(q.x, q.z).length()
+							farthest = maxf(farthest, r)
+							if r > 1.08:
+								clips[String(piece.name)] = true
+	var _seen_1 := _t.check("parts on a rolling shell pass under the level weapon ring", at_ring > 0 and clips.is_empty(),
+		"farthest=%.2f m vertices=%d parts=%s" % [farthest, at_ring, clips.keys()])
+	var _seen_2 := _t.check("parts away from the weapon ring stand at full height", near_top > 0 and folded_on_top == 0,
+		"near_top=%d folded=%d" % [near_top, folded_on_top])
 	acc.free()
 
 

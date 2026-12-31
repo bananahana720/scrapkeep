@@ -268,8 +268,10 @@ func setup(ctx_ref) -> void:
 	accretion = Accretion.new()
 	ctx.player.roll_node().add_child(accretion)
 	accretion.setup()
+	var mount: Node3D = ctx.player.pod_mount()
+	accretion.carrier = mount
 	pair_seat = PairSeat.new()
-	ctx.player.pod_mount().add_child(pair_seat)
+	mount.add_child(pair_seat)
 	pair_seat.closed.connect(_on_pair_closed)
 	waves = RamWave.new()
 	ctx.root.add_child(waves)
