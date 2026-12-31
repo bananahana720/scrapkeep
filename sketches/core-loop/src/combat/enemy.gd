@@ -103,7 +103,7 @@ static var _last_call := {}
 const RING_OUT_KEPT := ["warden", "vault", "miniboss", "reactor_relic", "swarm_remnant", "mind_hand",
 	"foreman", "dispatcher", "splitter", "linker", "rogue_crane", "rogue_skip", "rogue_tender"]
 static var _ring_out_kept := _as_set(RING_OUT_KEPT)
-const _NON_ORDINARY := {"warden": true, "vault": true, "miniboss": true, "rogue_crane": true, "rogue_skip": true, "rogue_tender": true}
+const _NON_ORDINARY := {"warden": true, "vault": true, "miniboss": true, "rogue_crane": true, "rogue_skip": true, "rogue_tender": true, "five_stamp": true}
 const PLATE_CLOSED := Color("3b403d")
 const PLATE_GLOW_LIVE := 1.8
 const PLATE_GLOW_SLATE := 0.5

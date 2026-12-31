@@ -11236,6 +11236,42 @@
    }
   },
   {
+   "id": "machine_five_stamp.glb",
+   "path": "res://assets/models/machines/five_stamp.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in five_stamp.json"
+   }
+  },
+  {
+   "id": "machine_five_stamp_far.glb",
+   "path": "res://assets/models/machines/five_stamp_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_five_stamp_parts.glb",
+   "path": "res://assets/models/machines/five_stamp_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_foreman.glb",
    "path": "res://assets/models/machines/foreman.glb",
    "class": "enemy",
@@ -71770,6 +71806,9 @@
   "machine_drill_crew.glb",
   "machine_drill_crew_far.glb",
   "machine_drill_crew_parts.glb",
+  "machine_five_stamp.glb",
+  "machine_five_stamp_far.glb",
+  "machine_five_stamp_parts.glb",
   "machine_foreman.glb",
   "machine_foreman_far.glb",
   "machine_foreman_parts.glb",

@@ -91,6 +91,12 @@ const ENTRIES := [
 		"text": "Its skin throws back whatever comes at it, and a beat on its back clears the road before it. Jump the moment it throws you and you take the throw along. Every hit on the skin booms through its own crew.",
 	},
 	{
+		"id": "late_stamp", "name": "Stamp Duty",
+		"hint": "A mill that hangs a hammer cannot mind its wheel.",
+		"clue": "a ram on a five stamp's wheel while its stamps fall",
+		"text": "Four stamps fall one after the other, each down a lane of its own, and the fifth hangs and comes late. While it stamps, its big wheel runs open at the back: ram it there and the whole mill jams.",
+	},
+	{
 		"id": "slag_spill", "name": "Boil Over",
 		"hint": "A full pot is heaviest when it is half tipped.",
 		"clue": "a ram from behind on a pourer that tips, or its own crew in its slag",
@@ -416,6 +422,7 @@ const DETECTORS := {
 	"bore_breach": {"kind": "drill_crew", "script": "res://src/combat/drill_crew.gd"},
 	"bell_tip": {"kind": "toller", "script": "res://src/combat/toller.gd"},
 	"drum_vault": {"kind": "big_drum", "script": "res://src/combat/big_drum.gd"},
+	"late_stamp": {"kind": "five_stamp", "script": "res://src/combat/five_stamp.gd"},
 	"slag_spill": {"kind": "pourer", "script": "res://src/combat/pourer.gd"},
 	"keg_back": {"kind": "powder_car", "script": "res://src/combat/powder_car.gd"},
 	"belt_throw": {"kind": "tail_loader", "script": "res://src/combat/tail_loader.gd"},
@@ -488,6 +495,7 @@ const FLAVOUR := {
 	"bore_breach": {"speaker": "kest", "text": "Dropped straight onto a live drill rig. Saved us two timber props."},
 	"bell_tip": {"speaker": "dig_crew", "text": "It is waiting for its moment. Give it a different one."},
 	"drum_vault": {"speaker": "dig_crew", "text": "It throws harder the harder it is hit. So hit it hard."},
+	"late_stamp": {"speaker": "dig_crew", "text": "Five beats to the bar. It only ever plays four of them on time."},
 	"slag_spill": {"speaker": "dig_crew", "text": "Hot stuff does not care whose boots it finds."},
 	"keg_back": {"speaker": "dig_crew", "text": "Powder does not care who rolled it. Mind which way it is going."},
 	"belt_throw": {"speaker": "dig_crew", "text": "It loads at the front and empties at the back. Stand accordingly."},

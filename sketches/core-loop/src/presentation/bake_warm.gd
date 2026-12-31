@@ -138,7 +138,7 @@ const WORLD_KITS := {
 	],
 	3: [
 		preload("res://src/combat/kite_drone.gd"), preload("res://src/combat/gap_net.gd"),
-		preload("res://src/combat/toller.gd"), preload("res://src/combat/big_drum.gd"),
+		preload("res://src/combat/toller.gd"), preload("res://src/combat/five_stamp.gd"), preload("res://src/combat/big_drum.gd"),
 		preload("res://src/combat/gyro_jammer.gd"), preload("res://src/combat/deflector.gd"),
 		preload("res://src/combat/line_cutter.gd"), preload("res://src/combat/anchor_crew.gd"),
 		preload("res://src/combat/ballast_heavy.gd"), preload("res://src/combat/plated_brute.gd"),

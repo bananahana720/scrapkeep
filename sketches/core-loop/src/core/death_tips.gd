@@ -23,6 +23,7 @@ const ROWS := {
 	"E42": "When a toller's stay cracks, count one second and jump.",
 	"E43": "Slag burns as long as it glows. Jump it, or go round behind the pot.",
 	"E44": "When a powder car lets a keg go, ram the keg. It flies the way you roll.",
+	"E47": "Four stamps fall in turn and the fifth comes late. Wait for it, or ram the wheel at the back while it hangs.",
 	"E46": "A big drum clears the road before it. Come from its side, or jump as its skin throws you.",
 	"B02": "Jump the slag ring, or cross it on a water vent.",
 	"B03": "Leave the charge lane sideways. A lane that ends in the rim wall stuns him open.",

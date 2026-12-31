@@ -662,6 +662,8 @@ const ATTACK_ROWS := {
 		"pose": "e44_handle_up", "warn": "atk_e44_warn", "release": "atk_e44_release", "floor": "B", "open": []},
 	"E46": {"label": "Big drum beat", "group": "enemy", "owner_kind": "roster", "owner": "big_drum", "allegiance": "hostile", "threat": "threat_lane", "glyph": "bar", "color": Palette.HAZARD,
 		"pose": "e46_drum_up", "warn": "atk_e46_warn", "release": "atk_e46_release", "floor": "B", "open": []},
+	"E47": {"label": "Five stamp lanes", "group": "enemy", "owner_kind": "roster", "owner": "five_stamp", "allegiance": "hostile", "threat": "threat_lane", "glyph": "bar", "color": Palette.HAZARD,
+		"pose": "e47_stamps_up", "warn": "atk_e47_warn", "release": "atk_e47_release", "floor": "B", "open": []},
 	"W01": {"label": "Warden pulse", "group": "warden", "owner_kind": "faction", "owner": "reactor", "allegiance": "hostile", "threat": "threat_instant", "glyph": "ring", "color": Palette.HAZARD,
 		"pose": "w01_vents_lift", "warn": "atk_w01_warn", "release": "atk_w01_release", "floor": "B", "open": []},
 	"W02": {"label": "Hive Warden pulse", "group": "warden", "owner_kind": "faction", "owner": "swarm", "allegiance": "hostile", "threat": "threat_instant", "glyph": "ring", "color": Palette.HAZARD,

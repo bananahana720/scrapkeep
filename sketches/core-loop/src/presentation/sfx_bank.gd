@@ -61,7 +61,7 @@ const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
 	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
-	"warn_burrow", "warn_bore", "warn_belt", "warn_keg", "warn_stay", "warn_pour", "warn_drum", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "lob_draw", "leave_spot",
+	"warn_burrow", "warn_bore", "warn_belt", "warn_keg", "warn_stay", "warn_pour", "warn_drum", "warn_stamps", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "lob_draw", "leave_spot",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
 	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject",
@@ -124,7 +124,7 @@ const TRIM_DB := {
 	"vault_rise": -6.0, "vault_drop": -2.0, "synergy_hit": -10.0,
 	"slow_dip": -9.0, "slow_rise": -9.0,
 	"threat_tick": -9.2, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -8.2, "threat_tear": -8.5, "stop_rev": -3.1,
-	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_belt": -8.5, "warn_keg": -8.5, "warn_stay": -8.0, "warn_pour": -8.0, "warn_drum": -8.0, "bell_toll": -6.0, "warn_lure": -7.0,
+	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_belt": -8.5, "warn_keg": -8.5, "warn_stay": -8.0, "warn_pour": -8.0, "warn_drum": -8.0, "warn_stamps": -8.0, "bell_toll": -6.0, "warn_lure": -7.0,
 	"warn_cut": -13.5, "warn_winch": -10.9, "warn_dive": -7.2,
 	"warn_tether": -6.6, "warn_flap": -10.0, "warn_reel": -6.0,
 	"flank_call": -6.0, "boil_rumble": -10.4,
@@ -1396,6 +1396,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _warn_pour()
 		"warn_drum":
 			return _warn_drum()
+		"warn_stamps":
+			return _warn_stamps()
 		"bell_toll":
 			return _bell_toll()
 		"warn_lure":
@@ -2502,6 +2504,16 @@ static func _warn_belt() -> PackedFloat32Array:
 		parts.append([_bite(1500.0 + 260.0 * i, 900.0, 0.05), Synth.seconds(at), 0.75 + 0.05 * i])
 		parts.append([_fm(0.07, _hz(48 + 2 * i), 2.76, 2.2, 32.0), Synth.seconds(at), 0.35])
 		at += 0.115 - 0.009 * i
+	return _mix(parts, true)
+
+
+# Five iron collars go up a cam, one after the other, each a little higher.
+static func _warn_stamps() -> PackedFloat32Array:
+	var parts := [[_noise(0.9, 140.0, 420.0, 0.5, 0.3), 0, 0.5]]
+	for i in 5:
+		var at := 0.13 * i
+		parts.append([_bite(340.0 + 60.0 * i, 180.0, 0.09), Synth.seconds(at), 0.7])
+		parts.append([_tone(0.34, _hz(33 + 2 * i), _hz(38 + 2 * i), "saw", 1.0), Synth.seconds(at), 0.22])
 	return _mix(parts, true)
 
 

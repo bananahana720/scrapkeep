@@ -3,6 +3,7 @@ extends Node
 const AppShell := preload("res://src/core/app_shell.gd")
 const OwnJobs := preload("res://src/core/own_jobs.gd")
 const Activities := preload("res://src/world/activities.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
@@ -6201,7 +6202,7 @@ func _miniboss_survivor() -> Node3D:
 
 
 static func is_miniboss(kind: String) -> bool:
-	return kind == "miniboss" or Rogue.ROWS.has(kind)
+	return kind in ParkDefs.MINIBOSSES.values() or Rogue.ROWS.has(kind)
 
 
 static func miniboss_tune(kind: String) -> String:

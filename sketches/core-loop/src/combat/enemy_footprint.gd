@@ -101,6 +101,14 @@ const PARTS := {
 	"gap_net": [[Vector3(-0.20, 1.13, 0.24), Vector3(3.0, 1.29, 1.68)]],
 	# The posts on their wheels, the mallets behind, and the barrel: on its back on the road, on its rim for a beat. Its skin
 	# gives way, so the solid lies deeper than the picture there.
+	# The two sides of its frame, the row of stamps, the bull wheel, and the deck between them.
+	"five_stamp": [
+		[Vector3(-3.15, 1.3, -0.5), Vector3(0.8, 2.4, 4.5)],
+		[Vector3(3.15, 1.3, -0.5), Vector3(0.8, 2.4, 4.5)],
+		[Vector3(0, 2.9, 0.95), Vector3(5.6, 5.4, 0.9)],
+		[Vector3(0.6, 1.98, -1.55), Vector3(1.1, 2.9, 2.9)],
+		[Vector3(0, 0.6, -1.0), Vector3(5.6, 0.5, 3.0)],
+	],
 	"big_drum": [
 		[Vector3(-1.72, 0.95, -0.1), Vector3(0.5, 1.2, 3.0)],
 		[Vector3(1.72, 0.95, -0.1), Vector3(0.5, 1.2, 3.0)],

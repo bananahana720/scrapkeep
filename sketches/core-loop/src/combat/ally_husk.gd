@@ -122,6 +122,11 @@ const PROFILES := {
 		"zone_shape": "lane", "zone_length": 11.0, "zone_width": 3.6, "at_target": false,
 		"radius": 1.3, "half_height": 1.3,
 	},
+	"five_stamp": {
+		"base_damage": 18.0, "speed": 3.4, "range": 16.0, "warn": 0.95, "live": 0.30, "rest": 2.20,
+		"zone_shape": "lane", "zone_length": 18.0, "zone_width": 5.0, "at_target": false,
+		"radius": 2.2, "half_height": 2.4,
+	},
 	"pourer": {
 		"base_damage": 11.0, "speed": 4.0, "range": 11.0, "warn": 0.80, "live": 0.30, "rest": 1.45,
 		"zone_shape": "lane", "zone_length": 11.0, "zone_width": 3.0, "at_target": false,

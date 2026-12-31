@@ -161,6 +161,7 @@ const CHASSIS := {
 	"tail_loader": {"chassis": "crawler", "move_class": "ground", "lead_size": 1.35, "crew_size": 1.1, "threat_feature": "Long belt tail rising over its back with a load of rock running up it"},
 	"pourer": {"chassis": "crawler", "move_class": "ground", "lead_size": 1.3, "crew_size": 1.0, "threat_feature": "A glowing pot that tips over its front lip"},
 	"big_drum": {"chassis": "crawler", "move_class": "ground", "lead_size": 1.25, "crew_size": 1.0, "threat_feature": "A drum as tall as itself that tips its skin up to face the ball"},
+	"five_stamp": {"chassis": "heavy", "move_class": "ground", "lead_size": 1.0, "crew_size": 1.0, "threat_feature": "Five iron stamps that rise over their frame, one of them late to fall"},
 	"toller": {"chassis": "crawler", "move_class": "ground", "lead_size": 1.3, "crew_size": 1.0, "threat_feature": "A bronze bell standing mouth up on its frame"},
 	"line_cutter": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Cutter ring spinning up at its rim"},
 	"anchor_crew": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Winch post with the line paid out along its lane"},

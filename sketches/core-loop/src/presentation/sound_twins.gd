@@ -188,7 +188,7 @@ const ACT := [
 		"also": [{"script": "res://src/combat/elite_affixes.gd", "fn": "step_affix_rig", "token": "badge.visible = u > 0.0", "what": "The warning appears above the equipment."}]},
 	{"facts": ["windup:lobber", "windup:hooker", "windup:ramp_flipper", "windup:boom_tender", "windup:rogue_crane"], "traced": true, "what": "the enemy's windup glyph in its shape and hazard colour, drawn on the same call as the sound",
 		"script": "res://src/presentation/presentation.gd", "fn": "_show_windup", "token": "vfx.glyph(\"enemy_spawned\", facts.at"},
-	{"facts": ["windup:burrower", "windup:drill_crew", "windup:lamp_swarm", "windup:line_cutter", "windup:anchor_crew", "windup:kite_drone", "windup:tail_loader", "windup:powder_car", "windup:toller", "windup:pourer", "windup:big_drum"], "traced": false, "what": "the enemy's windup glyph in its shape and hazard colour, drawn on the same call as the sound",
+	{"facts": ["windup:burrower", "windup:drill_crew", "windup:lamp_swarm", "windup:line_cutter", "windup:anchor_crew", "windup:kite_drone", "windup:tail_loader", "windup:powder_car", "windup:toller", "windup:pourer", "windup:big_drum", "windup:five_stamp"], "traced": false, "what": "the enemy's windup glyph in its shape and hazard colour, drawn on the same call as the sound",
 		"script": "res://src/presentation/presentation.gd", "fn": "_show_windup", "token": "vfx.glyph(\"enemy_spawned\", facts.at"},
 	{"facts": ["bank:bell_toll"], "traced": true, "what": "the bell itself: it swings to its height on the same clock that sounds it",
 		"script": "res://src/combat/toller.gd", "fn": "_pose", "token": "body.turn_part(\"Bell\", turned)"},

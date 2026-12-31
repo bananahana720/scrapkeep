@@ -3,7 +3,7 @@ extends "res://src/core/stage_table.gd"
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
 
-const MINIBOSSES := {1: "miniboss", 2: "rogue_skip", 3: "rogue_tender"}
+const MINIBOSSES := {1: "miniboss", 2: "five_stamp", 3: "rogue_tender"}
 const BOSS := AlphaDefs.BOSS
 const SYNERGIES := AlphaDefs.SYNERGIES
 const PARTS := AlphaDefs.PARTS

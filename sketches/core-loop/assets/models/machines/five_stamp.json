@@ -1,0 +1,355 @@
+{
+ "parts": {
+  "StampFrame": [
+   "",
+   0.0,
+   0.8,
+   0.4
+  ],
+  "WheelFL": [
+   "StampFrame",
+   -3.47,
+   0.56,
+   -1.35
+  ],
+  "WheelFR": [
+   "StampFrame",
+   3.47,
+   0.56,
+   -1.35
+  ],
+  "WheelRL": [
+   "StampFrame",
+   -3.47,
+   0.56,
+   2.05
+  ],
+  "WheelRR": [
+   "StampFrame",
+   3.47,
+   0.56,
+   2.05
+  ],
+  "Look": [
+   "StampFrame",
+   -3.15,
+   6.3,
+   -1.25
+  ],
+  "Camshaft": [
+   "StampFrame",
+   0.0,
+   3.75,
+   -0.18
+  ],
+  "BullWheel": [
+   "StampFrame",
+   0.6,
+   1.98,
+   1.55
+  ],
+  "Stamp1": [
+   "StampFrame",
+   -2.4,
+   0.4,
+   -0.95
+  ],
+  "Stamp2": [
+   "StampFrame",
+   -1.2,
+   0.4,
+   -0.95
+  ],
+  "Stamp3": [
+   "StampFrame",
+   0.0,
+   0.4,
+   -0.95
+  ],
+  "Stamp4": [
+   "StampFrame",
+   1.2,
+   0.4,
+   -0.95
+  ],
+  "Stamp5": [
+   "StampFrame",
+   2.4,
+   0.4,
+   -0.95
+  ]
+ },
+ "poses": {
+  "rest": {},
+  "notice": {
+   "StampFrame": [
+    0,
+    0,
+    0,
+    -0.00873,
+    0.0,
+    -0.0,
+    0.99996
+   ]
+  },
+  "gather": {
+   "StampFrame": [
+    0,
+    0,
+    0,
+    0.00873,
+    0.0,
+    -0.0,
+    0.99996
+   ]
+  },
+  "windup": {
+   "StampFrame": [
+    0,
+    0,
+    0.05,
+    0.01309,
+    0.0,
+    -0.0,
+    0.99991
+   ]
+  },
+  "strike": {
+   "StampFrame": [
+    0,
+    -0.04,
+    -0.03,
+    -0.00873,
+    0.0,
+    -0.0,
+    0.99996
+   ]
+  },
+  "spent": {},
+  "work": {},
+  "off": {
+   "StampFrame": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    -0.00873,
+    0.99996
+   ]
+  },
+  "crouch": {
+   "StampFrame": [
+    0,
+    -0.06,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ]
+  },
+  "stumble": {
+   "StampFrame": [
+    0,
+    0.1,
+    0,
+    -0.02677,
+    0.01835,
+    -0.03443,
+    0.99888
+   ]
+  },
+  "wave": {
+   "StampFrame": [
+    0,
+    0.02,
+    0,
+    0.0,
+    0.0,
+    -0.01309,
+    0.99991
+   ]
+  },
+  "brace": {
+   "StampFrame": [
+    0,
+    -0.05,
+    0.05,
+    -0.00873,
+    0.0,
+    -0.0,
+    0.99996
+   ]
+  },
+  "hang": {
+   "StampFrame": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    -0.05234,
+    0.99863
+   ]
+  },
+  "lean": {
+   "StampFrame": [
+    0.05,
+    0.08,
+    0,
+    0.0,
+    0.0,
+    -0.0349,
+    0.99939
+   ]
+  },
+  "hop": {
+   "StampFrame": [
+    0,
+    0.12,
+    0,
+    -0.01745,
+    0.0,
+    -0.0,
+    0.99985
+   ]
+  },
+  "open": {
+   "StampFrame": [
+    0,
+    0.1,
+    0,
+    0.0,
+    0.0,
+    -0.04362,
+    0.99905
+   ]
+  },
+  "dragged": {
+   "StampFrame": [
+    0,
+    0.06,
+    0,
+    0.02618,
+    0.0,
+    -0.0,
+    0.99966
+   ]
+  }
+ },
+ "rolls": {
+  "WheelFL": 0.56,
+  "WheelFR": 0.56,
+  "WheelRL": 0.56,
+  "WheelRR": 0.56
+ },
+ "load": "",
+ "sprung": "",
+ "breaks": [
+  {
+   "name": "Part_BullWheel",
+   "bone": "BullWheel",
+   "weight": 3.0,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_Camshaft",
+   "bone": "Camshaft",
+   "weight": 2.2,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Part_Stamp1",
+   "bone": "Stamp1",
+   "weight": 1.2,
+   "rolls": false,
+   "tool": true,
+   "heart": [
+    0.0,
+    2.69,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_Stamp4",
+   "bone": "Stamp4",
+   "weight": 1.2,
+   "rolls": false,
+   "tool": true,
+   "heart": [
+    0.0,
+    2.69,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_WheelL",
+   "bone": "WheelFL",
+   "weight": 0.6,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_WheelR",
+   "bone": "WheelRR",
+   "weight": 0.6,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "look",
+   "bone": "Look",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0546,
+    0.2577
+   ]
+  }
+ ],
+ "sockets": {
+  "WarningLamp": [
+   "Look",
+   0.0,
+   -0.0365,
+   -0.166,
+   0.0,
+   -0.2149,
+   -0.9766
+  ],
+  "Exhaust": [
+   "StampFrame",
+   3.15,
+   4.95,
+   -1.35,
+   0.0,
+   1.0,
+   -0.0
+  ]
+ }
+}
