@@ -23,6 +23,7 @@ const Flood := preload("res://src/world/flood.gd")
 const Director := preload("res://src/world/director.gd")
 const Horde := preload("res://src/world/horde.gd")
 const HordeCrowd := preload("res://src/world/horde_crowd.gd")
+const LightCrowdRows := preload("res://src/world/light_crowd_rows.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ArrivalPlaces := preload("res://src/world/arrival_places.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
@@ -2438,7 +2439,7 @@ func _enter_crowd(stage: int) -> void:
 	if crowd == null:
 		_raise_crowd()
 	var here: RefCounted = terrain.map()
-	crowd.enter(ctx.flow.stage_def().get("light_crowd", {}), terrain, crowd.get_world_3d().direct_space_state,
+	crowd.enter(LightCrowdRows.row(stage), terrain, crowd.get_world_3d().direct_space_state,
 		ctx.player.Tuning.RADIUS, _stage_seed + stage, float(here.call(&"sky_below")) if here.has_method(&"sky_below") else -INF)
 	ctx.crowd_struck = crowd.struck
 	ctx.crowd_shot = crowd.shot

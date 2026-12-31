@@ -83,7 +83,7 @@ func _init() -> void:
 	var _b := light.touched_ball.connect(_on_touched)
 
 
-## A park begins: `row` is its "light_crowd" (park_defs.gd), empty for one without. `ground` answers heights() and drop_point().
+## A park begins: `row` is that of light_crowd_rows.gd. `ground` answers heights() and drop_point().
 func enter(row: Dictionary, ground: Object, space: PhysicsDirectSpaceState3D, ball_radius: float, seed_value: int, sky_below := -INF) -> void:
 	_row = row
 	_ground = ground
