@@ -2794,12 +2794,12 @@ func _present_opening(delta: float) -> void:
 
 func plate_reading() -> Dictionary:
 	# The open cockpit takes no hit of its own, so it is never what the plate asks for.
-	return {"phase": phase if active() else 0, "open": false, "stuck": active() and works.stuck(), "job": _job()}
-
-
-# He is lured from the wall. While the wall is about to burn, or burns, that order would lead into the fire.
-func _job() -> String:
-	return "leave_wall" if active() and phase == 3 and hazards.any(_heats_bank) else ""
+	var reading := {"phase": phase if active() else 0, "open": false, "stuck": active() and works.stuck()}
+	# He is lured from the wall. While the wall is about to burn, or burns, that order would lead into the fire.
+	# A job is named only then: an empty one would wipe the order of a warden's fight.
+	if active() and phase == 3 and hazards.any(_heats_bank):
+		reading.job = "leave_wall"
+	return reading
 
 
 static func _heats_bank(h: Variant) -> bool:
