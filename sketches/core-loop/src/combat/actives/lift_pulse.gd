@@ -16,6 +16,7 @@ const BONUS_KNOCK := 0.2
 const ECHO_GAP := 0.2
 const ECHO_SHARE := 0.6
 const FAN_RADIUS := 1.6
+const WAVE_S := 0.24
 # Of the fan: how far out and how high, in shares of its reach and in metres.
 const FAN_ROWS: Array[Vector2] = [Vector2(0.55, 0.06), Vector2(0.74, 0.16), Vector2(0.88, 0.32), Vector2(1.0, 0.62)]
 const FAN_SHADER: Shader = preload("res://assets/shaders/shock_fan.gdshader")
@@ -244,4 +245,4 @@ func _spawn_shock_wave(origin: Vector3, forward: Vector3, reach: float, half_rad
 		combat.add_child(coil)
 		coil.global_position = origin + Vector3.UP * 0.25
 		coil.rotation.y = atan2(-forward.x, -forward.z)
-	_waves.append({"look": mat, "node": node, "coil": coil, "left": 0.24, "span": 0.24, "reach": reach})
+	_waves.append({"look": mat, "node": node, "coil": coil, "left": WAVE_S, "span": WAVE_S, "reach": reach})

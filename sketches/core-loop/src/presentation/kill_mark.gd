@@ -77,13 +77,13 @@ vec4 rays(vec2 p, float count, float seed, float thick, vec3 hot, vec3 cool) {
 		float i = mod(floor(s) + n, count);
 		float own = hash(i + seed);
 		float mid = floor(s) + n + 0.5 + (hash(i + seed + 40.0) - 0.5) * 0.8;
-		float reach = mix(0.52, 1.0, own * own);
+		float reach = mix(0.66, 1.0, own * own);
 		float run = 1.0 - pow(1.0 - clamp(progress * mix(1.7, 1.1, own), 0.0, 1.0), 2.5);
 		float head = mix(burst_hole + 0.06, reach, run);
-		float tail = mix(burst_hole, reach * 0.94, pow(progress, 1.4));
+		float tail = mix(burst_hole, reach * 0.94, pow(progress, 2.4));
 		float along = clamp((r - tail) / max(0.02, head - tail), 0.0, 1.0);
 		float off = abs(s - mid) / count * 6.28318 * r;
-		float width = thick * mix(0.6, 1.4, hash(i + seed + 90.0)) * (1.0 - 0.75 * along);
+		float width = thick * mix(0.6, 1.4, hash(i + seed + 90.0)) * (1.0 - 0.75 * along) * mix(0.25, 1.0, smoothstep(0.0, 0.3, along));
 		float body = (1.0 - smoothstep(width * 0.35, width, off)) * step(tail, r) * step(r, head) * smoothstep(0.0, 0.2, along + 0.05);
 		float glow = (1.0 - smoothstep(0.0, width * 4.0, off)) * step(tail, r) * step(r, head) * 0.30;
 		vec3 colour = mix(cool, hot, body * (1.0 - 0.55 * along) * (1.0 - 0.6 * progress));
@@ -98,17 +98,12 @@ vec4 burst(vec2 p) {
 	if (r < burst_hole * 0.9) {
 		return vec4(0.0);
 	}
-	vec4 lit = rays(p, mix(11.0, 17.0, punch), 3.0, 0.080 + 0.020 * punch, mix(tint.rgb * 1.6, vec3(2.4), 0.45), tint.rgb * 1.25);
+	vec4 lit = rays(p, mix(11.0, 15.0, punch), 3.0, 0.125 + 0.025 * punch, mix(tint.rgb * 1.6, vec3(2.4), 0.45), tint.rgb * 1.25);
 	float front = mix(burst_hole, 0.94, 1.0 - pow(1.0 - progress, 2.0));
 	float lump = 0.05 * sin(atan(p.y, p.x) * 7.0 + 2.0) + 0.03 * sin(atan(p.y, p.x) * 17.0);
-	float soot = (1.0 - smoothstep(0.0, 0.17, abs(r - front + 0.10 + lump))) * 0.55 * (1.0 - progress) * smoothstep(burst_hole * 0.9, burst_hole * 1.1, r);
+	float soot = (1.0 - smoothstep(0.0, 0.17, abs(r - front + 0.10 + lump))) * 0.45 * (1.0 - progress) * smoothstep(burst_hole * 0.9, burst_hole * 1.1, r);
 	float flash = (1.0 - smoothstep(0.0, 0.30, r - burst_hole)) * smoothstep(burst_hole * 0.9, burst_hole, r) * heat * 0.8;
 	vec4 c = vec4(INK, soot);
-	// The blow itself: one bright torn edge that runs ahead of the soot.
-	float a = atan(p.y, p.x);
-	float torn = 0.022 * sin(a * 9.0 + 1.0) + 0.014 * sin(a * 23.0);
-	float lip = (1.0 - smoothstep(0.0, mix(0.075, 0.02, progress), abs(r - front - torn))) * (1.0 - progress * progress);
-	c = mix(c, vec4(mix(tint.rgb * 1.3, vec3(2.0), 0.45 * lip), 1.0), lip * 0.9);
 	c = mix(c, vec4(mix(tint.rgb * 1.3, vec3(2.0), 0.5), 1.0), flash);
 	return vec4(mix(c.rgb, lit.rgb, lit.a), max(c.a, lit.a));
 }
