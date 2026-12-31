@@ -649,6 +649,7 @@ func _save_beside(dir: String) -> void:
 func _read_dev_flags() -> void:
 	sandbox = sandbox or (_launch_flag(SANDBOX_FLAG) and ResourceLoader.exists(SANDBOX_PATH))
 	dev = dev or sandbox or _launch_flag("--dev")
+	Thunder.on = _launch_flag(Thunder.FLAG)
 
 
 func _prepare_menu_core() -> void:
@@ -1153,7 +1154,6 @@ func _prepare_run() -> void:
 	if not test_mode:
 		AppShell.apply()
 	_read_dev_flags()
-	Thunder.on = _launch_flag(Thunder.FLAG)
 	# Replays need the tick clock before the title park chooses how to build.
 	if dev and _launch_flag("--dev-replay"):
 		SimClock.ticks = true
