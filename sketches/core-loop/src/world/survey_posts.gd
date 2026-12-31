@@ -246,11 +246,12 @@ func _knock(row: Dictionary, index: int, velocity: Vector3) -> void:
 	row["down"][index] = true
 	row["hit"] += 1
 	var post: Node3D = row["posts"][index]
-	var beacon_mat: StandardMaterial3D = post.get_meta("beacon_mat", null)
+	# A mine's post has neither a beacon nor a lamp of its own.
+	var beacon_mat: StandardMaterial3D = post.get_meta("beacon_mat") if post.has_meta("beacon_mat") else null
 	if beacon_mat != null:
 		beacon_mat.albedo_color = Palette.CHARCOAL
 		beacon_mat.emission_enabled = false
-	var lamp: MeshInstance3D = post.get_meta("lamp", null)
+	var lamp: MeshInstance3D = post.get_meta("lamp") if post.has_meta("lamp") else null
 	if lamp != null:
 		lamp.material_override = Palette.solid(Palette.CHARCOAL)
 	var axis := Vector3.UP.cross(velocity.normalized()).normalized()
