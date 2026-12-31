@@ -7,6 +7,8 @@ const SHADER := preload("res://assets/shaders/impact_spray.gdshader")
 const POOL := 3
 const LIFE := 0.78
 const PIECES := 64
+# A strip is torn off along its length and rolls up; it takes so many bends.
+const BENDS := 6
 const PRIORITY := -3
 const STRIPE_GLOBAL := &"impact_stripe_focus"
 const STRIPE_LIFE := 0.22
@@ -63,8 +65,8 @@ func _ready() -> void:
 	set_process(false)
 
 
-# Every piece carries a card for a spark and a scrap of plate; the shader folds away the one it does not need (UV2.x = 1
-# is the plate). The scrap is torn from sheet metal: five uneven corners, bent once across, with a thickness.
+# Every piece carries a card for a spark, a scrap of plate (UV2.x = 1) and a strip (UV2.y = 1); the shader folds away the
+# two it does not need. The scrap is torn from sheet metal: five uneven corners, bent once across, with a thickness.
 static func piece_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -89,6 +91,13 @@ static func piece_mesh() -> ArrayMesh:
 		_scrap_face(st, sole, low[next], low[i], 0.0)
 		_scrap_face(st, top[i], low[i], low[next], 1.0)
 		_scrap_face(st, top[i], low[next], top[next], 1.0)
+	st.set_uv2(Vector2.DOWN)
+	st.set_normal(Vector3.BACK)
+	for row in BENDS:
+		for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+			var at := Vector2(corner.x, (row + corner.y) / BENDS)
+			st.set_uv(at)
+			st.add_vertex(Vector3(at.x - 0.5, 0.5 - at.y, 0.0))
 	return st.commit()
 
 
@@ -121,7 +130,8 @@ func fire(at: Vector3, direction: Vector3, power: float, tint: Color, governed: 
 	node.set_instance_shader_parameter("size", power * governed.y)
 	node.set_instance_shader_parameter("opacity", FlashGuard.alpha(governed.x))
 	node.set_instance_shader_parameter("heat", FlashGuard.whiten(1.0))
-	node.set_instance_shader_parameter("paint", finish.get("bare", tint))
+	node.set_instance_shader_parameter("paint", finish.get("bare", finish.get("skin", tint)))
+	node.set_instance_shader_parameter("own_paint", finish.has("skin"))
 	node.set_instance_shader_parameter("bare", finish.has("bare"))
 	node.set_instance_shader_parameter("form", int(finish.get("form", 0)))
 	node.set_instance_shader_parameter("accent", finish.get("color", Color.WHITE))

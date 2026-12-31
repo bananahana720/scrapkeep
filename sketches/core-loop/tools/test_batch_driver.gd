@@ -81,6 +81,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const EliteAttachmentMaterials := preload("res://src/combat/elite_attachment_materials.gd")
+const MachinePaint := preload("res://src/presentation/machine_paint.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const PartShapes := preload("res://src/build/part_shapes.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
@@ -345,6 +346,7 @@ func _reset() -> void:
 	if tree.physics_interpolation != smoothing:
 		tree.physics_interpolation = smoothing
 	GroundTouch.reset_for_tests()
+	MachinePaint.reset_for_tests()
 	CameraTuning.reset_for_tests()
 	FeelTuning.reset_for_tests()
 	FrameArrivals.reset_for_tests()

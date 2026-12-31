@@ -32,6 +32,7 @@ const ArrivalGates := preload("res://src/world/arrival_gates.gd")
 const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const BallBreak := preload("res://src/presentation/ball_break.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
+const MachinePaint := preload("res://src/presentation/machine_paint.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const RamReady := preload("res://src/presentation/ram_ready.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
@@ -1634,6 +1635,7 @@ static func death_warm(holder: Node3D) -> void:
 	var body := holder.get_child(0) as Node3D if holder.get_child_count() > 0 else null
 	if body != null and body.get("kind") is String:
 		RamReady.warm(body)
+		var _paint := MachinePaint.of(body)
 		var stays := OffShift.manner_of(body.kind) != ""
 		if stays:
 			OffShift.warm_body(body)
