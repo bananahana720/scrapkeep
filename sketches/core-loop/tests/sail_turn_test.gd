@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/movement/ball_rules.gd at_rest level_way wish_direction
 
 # Under an open sail a hand on W flies where it looks, and every other key flies as before.
 # PLANT --plant-stiff-sail -> [W carries the flight to where the player looks]

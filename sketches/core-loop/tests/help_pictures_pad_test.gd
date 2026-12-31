@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/screens.gd _focus_title_primary _layout_backdrop toggle_help
 
 const Game := preload("res://src/game.gd")
 const Push := preload("res://tests/workshop/push.gd")

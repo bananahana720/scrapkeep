@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/first_steps.gd _teach_turn
 # smoke: timeout=420s
 
 const Game := preload("res://src/game.gd")

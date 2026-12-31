@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/daylight.gd _beam shaft
 
 # Stage 4, park_sinkhole (design-v3/park/stages/4-park_sinkhole.md, K-UNITS KD4). Pinned
 # 2026-10-12, merged greybox continuation. The committed bake and graph are fresh for the park file; the

@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/mix_rows.gd fight_part room_db
+# guards: src/presentation/audio.gd _fight_part
 
 # Rule: while a fight is on, its effects follow the rows of mix_rows.gd FIGHT_PARTS. Small sounds share one place in
 # every half beat, none starts with a warning, a stand-in replaces the full sound, and a blow or a warning always

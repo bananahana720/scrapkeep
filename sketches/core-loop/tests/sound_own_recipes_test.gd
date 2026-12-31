@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/core/event_kinds.gd reward_row
+# guards: src/presentation/sfx_bank.gd _bake
 
 const T := preload("res://tests/support/t.gd")
 const Gear := preload("res://src/core/field_tools.gd")

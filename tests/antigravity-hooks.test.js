@@ -996,6 +996,7 @@ test("lets GitHub reads through and asks for every GitHub call that can change s
     "for r in 1 2; do gh api repos/owner/repo/actions/runs/$r -q .status; done",
     'state=$(gh api "repos/owner/$repo" --jq .name); echo "$state"',
     "gh api \\\n  repos/owner/repo",
+    'state="$(gh api repos/owner/repo)"',
     "gh repo list owner --limit 5",
     "gh api repos/{owner}/{repo}/pulls",
   ]) {
@@ -1033,6 +1034,17 @@ test("lets GitHub reads through and asks for every GitHub call that can change s
     "gh repo sync owner/repo",
     "gh repo $verb owner/repo",
     "gh repo",
+    'bash -c "gh api repos/o/r/labels/x --jq \\".a | .b\\" -X DELETE"',
+    'bash -c "gh api repos/o/r/labels/x --jq \\".a | .b\\" -f name=y"',
+    "G='gh api'; $G -X DELETE repos/o/r/git/refs/heads/x",
+    "G='gh api'; $G repos/o/r/issues -f title=x",
+    "alias g='gh api'; g repos/o/r/issues -f title=x",
+    'C="gh api repos/o/r/issues"; $C -f title=x',
+    "alias g='gh api repos/o/r/issues'; g -f title=x",
+    "E='x -X DELETE'; gh api repos/o/r/labels/$E",
+    "E='x -f name=y'; gh api repos/o/r/labels/$E",
+    "gh api repos/o/r > >(cat) -X DELETE",
+    "gh api repos/o/r > >(cat) -f name=y",
   ]) {
     assert.equal(decide(cmd), "ask", `Expected ask for: ${cmd}`);
   }
@@ -1147,6 +1159,11 @@ test("lets other linked worktrees of the same repository be edited, not the main
       `git -C ${sibling} pull --rebase --autostash`,
       `git -C ${sibling} pull --rebase=merges`,
       `git -C ${sibling} pull -r`,
+      `git -C ${sibling} apply -R p.diff`,
+      `git -C ${sibling} apply --reverse p.diff`,
+      `echo x > ${sibling}/out/../src/app.js`,
+      `echo x > ${sibling}/.agents/hooks/safety-gate.mjs`,
+      `echo x > ${sibling}/.claude/settings.json`,
     ]) {
       assert.equal(shell(cmd), "ask", `Expected ask for: ${cmd}`);
     }
@@ -1155,6 +1172,7 @@ test("lets other linked worktrees of the same repository be edited, not the main
       path.join(foreign, "src/app.js"),
       path.join(sibling, "out/app.js"),
       path.join(sibling, ".git"),
+      path.join(sibling, ".claude/settings.json"),
     ]) {
       assert.equal(edit(file), "ask", `Expected ask for editing ${file}`);
     }

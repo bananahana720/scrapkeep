@@ -89,7 +89,7 @@ void vertex() {
 	brightest = peak;
 	vec4 seen = PROJECTION_MATRIX * vec4(mat3(VIEW_MATRIX) * VERTEX * 100.0, 1.0);
 	// As deep as the lens can draw. It goes first of the see-through things, so smoke stands before it.
-	POSITION = vec4(seen.xy, 0.0, seen.w);
+	POSITION = vec4(seen.xy, CLIP_SPACE_FAR * seen.w, seen.w);
 }
 
 vec3 scan_at(vec2 at) {

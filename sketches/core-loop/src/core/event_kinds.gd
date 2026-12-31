@@ -1031,6 +1031,8 @@ const CEREMONY_SOURCES := ["gate", "boss", "vault", "cache", "cage", "warden", "
 const CHOSEN_SOURCES := ["start_pick", "gate", "boss_cobalt", "shop", "station", "tri_terminal", "fabricator", "part_press", "alt_loadout"]
 const REWARD_RUNGS := {"common": 0, "rare": 4, "relic": 5, "evolved": 7, "evolution": 7}
 const REWARD_RUNG_CUES := {"rare": "rung_coil"}
+# Paid for without knowing which part comes out.
+const BLIND_BUYS := ["salvage_auction", "trade_chest"]
 
 
 static func reward_row(tier: String) -> Dictionary:

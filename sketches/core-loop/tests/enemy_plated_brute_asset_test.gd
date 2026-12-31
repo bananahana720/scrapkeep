@@ -39,7 +39,7 @@ func _initialize() -> void:
 func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
-	print("%s %s" % ["PASS" if ok else "FAIL", label])
+	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 # Triangles, surfaces (colour-pass draws) and alpha of the meshes that render, the crack skipped.
@@ -281,7 +281,8 @@ func _check_moves() -> void:
 			apart = maxf(apart, (pot.global_transform * point).distance_to(ears.global_transform * point))
 	EnemyClips.headless = false
 	_check(stirred > 0.01, "the clips move the pot (%.2f m)" % stirred)
-	_check(apart < 0.001, "the ears go with the pot (%.3f m apart)" % apart)
+	print("ears and pot at most %.3f m apart" % apart)
+	_check(apart < 0.001, "the ears go with the pot")
 
 
 # What stays blue on the bare machine says that it is the same boar. It stands above the pot like ears, covers next to

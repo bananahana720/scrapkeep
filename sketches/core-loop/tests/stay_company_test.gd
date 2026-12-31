@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
 extends "res://tests/support/stay_company_rig.gd"
+# guards: src/world/director.gd call_off on_the_way
 
 # The machines are the price of a stay (src/world/stay_place.gd), so they have to come: in every park with a place, at
 # every step, in a park that is already full, and again when the ball stood where they wanted to land. A step nobody can

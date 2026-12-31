@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/boss/colossal_boss.gd _vent
+# guards: src/presentation/arena_waking_dress.gd reset_for_tests
 
 # VX3: the three dark places (the Waking pit rig, a pylon wall segment, the cracked cache)
 # on every quality preset. Light count and total energy sit inside the recorded ranges, and

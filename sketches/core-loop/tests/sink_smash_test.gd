@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/world.gd _wake_false_lamp
 
 # The Sinkhole's nests and smash points, in the real park.
 # 1. Each nest's machine, hit hard, takes the nest and its kind out of the stage.

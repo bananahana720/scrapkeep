@@ -37,6 +37,7 @@ const UiProfile := preload("res://src/ui/ui_profile.gd")
 const MetTools := preload("res://src/ui/met_tools.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
+const Flow := preload("res://src/core/flow.gd")
 const PartName := preload("res://src/ui/part_name.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
 const RackName := preload("res://src/ui/rack_name.gd")
@@ -172,6 +173,9 @@ var _parts_unsaid: Array[String] = []
 # Names that waited are not read out in a long row over the driving. A tool's name is never dropped
 # for it, the oldest part's is.
 const NAMES_WAITING_MAX := 3
+# Parts paid for unseen. Whoever paid is told what it was: these wait for a fight, but for no card, and are never dropped
+# for the number that wait.
+var _bought_unsaid: Array[String] = []
 var rack_name: RackName
 var danger_mark
 var hurt_mark
@@ -701,7 +705,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	SignalWire.listen_part_shown(game.events, func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
 			if Hunts.pair_of(part_id) == "":
-				_name_part(part_id)
+				_name_part(part_id, source in EventKinds.BLIND_BUYS)
 		elif source == StartPicks.SOURCE and launch_card.showing() and launch_card.title == game.ctx.stages.of(game.run.stage).name:
 			launch_card.stamp_part(EquipmentMarks.for_id(part_id))
 		elif source == StartPicks.SOURCE and first_words.name_left():
@@ -1658,6 +1662,8 @@ func _step_cards() -> void:
 	_sync_objective()
 	if _corner_chip is RadioDial and not (_corner_chip.visible and _corner_chip.swollen()):
 		_busy.done(RADIO_KEY)
+	if not part_name.bought:
+		_name_blind_buy()
 	if part_name.visible and part_name.bought:
 		_busy.done(PART_KEY)
 	elif part_name.visible and (_busy.gives_way(PART_KEY, part_name.rect()) or not _busy.holds(PART_KEY)):
@@ -1677,6 +1683,17 @@ func _name_next() -> void:
 		part_name.show_part(_parts_unsaid[0])
 
 
+# Said the way a piece hit off a rack is, with what it does.
+func _name_blind_buy() -> void:
+	var busy: ScreenBusy = _busy
+	var flow: Flow = game.flow
+	if _bought_unsaid.is_empty() or not flow.in_play() or busy.fighting() or busy.held_back():
+		return
+	var at_ball: PartName = part_name
+	at_ball.show_bought(RackWords.of({"id": _bought_unsaid.pop_front()}))
+	_seat_part_name()
+
+
 func _trim_waiting_names() -> void:
 	while not _parts_unsaid.is_empty() and _tools_unsaid.size() + _parts_unsaid.size() > NAMES_WAITING_MAX:
 		_parts_unsaid.pop_front()
@@ -1685,6 +1702,7 @@ func _trim_waiting_names() -> void:
 func _drop_waiting_names() -> void:
 	_tools_unsaid.clear()
 	_parts_unsaid.clear()
+	_bought_unsaid.clear()
 
 
 # A fitted tool's name asks for the card like any other and waits its turn. One taken down early asks again.
@@ -1744,13 +1762,16 @@ func _toast_top() -> float:
 	return ScreenRegions.rect("toasts", _screen_size()).position.y + 2.0
 
 
-func _name_part(part_id: String) -> void:
+func _name_part(part_id: String, blind_buy := false) -> void:
 	var presentation = game.get("presentation")
 	# A find's card says its name.
 	if presentation != null and presentation.has_find_card(part_id):
 		return
 	if _busy == null:
 		part_name.show_part(part_id)
+		return
+	if blind_buy:
+		_bought_unsaid.append(part_id)
 		return
 	_parts_unsaid.append(part_id)
 	_trim_waiting_names()
