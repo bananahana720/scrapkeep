@@ -191,6 +191,6 @@ func _draw_slide(strength: float) -> void:
 	for line: Array in [[0.98, 0.0, 5.0], [1.12, 0.25, 3.0]]:
 		var from := _dir.angle() + SLID_SPAN * (gone - 0.6 + float(line[1]))
 		var to := from + SLID_SPAN * lerpf(0.7, 0.3, gone)
-		var round := _px * float(line[0]) + 4.0
-		draw_arc(_at, round, from, to, STEPS, Color(Palette.CHARCOAL, 0.8 * strength), float(line[2]) + 4.0, true)
-		draw_arc(_at, round, from, to, STEPS, Color(Palette.SAND, strength), float(line[2]), true)
+		var rim := _px * float(line[0]) + 4.0
+		draw_arc(_at, rim, from, to, STEPS, Color(Palette.CHARCOAL, 0.8 * strength), float(line[2]) + 4.0, true)
+		draw_arc(_at, rim, from, to, STEPS, Color(Palette.SAND, strength), float(line[2]), true)

@@ -4304,6 +4304,7 @@ func _connect_all(events) -> void:
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
 	events.blow_glanced.connect(_on_blow_glanced)
+	@warning_ignore("unsafe_method_access")
 	events.death_averted.connect(_on_death_averted)
 	events.player_died.connect(_on_died)
 	events.enemy_killed.connect(_on_kill)
@@ -5497,6 +5498,7 @@ func _side_play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound := ""
 
 
 func _on_death_averted(_hp: float) -> void:
+	@warning_ignore("return_value_discarded")
 	play("death_averted")
 
 
