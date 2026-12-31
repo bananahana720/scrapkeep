@@ -35,6 +35,8 @@ const FACE := "ffe6a6"
 const EYE_WIDE := 1.75
 # Its relief valve sits beside it, on the right hand of whoever looks up at it, on a pipe out of the shell.
 const VALVE_BESIDE := 10.0
+# Its pipe leans down this far, so it hangs clear of the bar with his name at the top of the screen.
+const VALVE_LEANS := deg_to_rad(35.0)
 # He hangs far behind the yard, so his valve is larger than a pipe's.
 const VALVE_GROWN := 1.8
 const VALVE_PIPE := 0.42
@@ -283,7 +285,7 @@ func _pose_valve(w: Object, driver: Object, dt: float) -> void:
 	var ball: Vector3 = player.call("shown_position")
 	var way := (ball - _core.global_position).slide(Vector3.UP)
 	var out := way.normalized() if way.length() > 0.1 else Vector3.FORWARD
-	var aside := Vector3.UP.cross(out)
+	var aside := Vector3.UP.cross(out).rotated(out, -VALVE_LEANS)
 	var turn := Basis(out.cross(aside), -aside, out).orthonormalized().scaled(Vector3.ONE * VALVE_GROWN)
 	valve.global_transform = Transform3D(turn, _core.global_position + aside * VALVE_BESIDE)
 

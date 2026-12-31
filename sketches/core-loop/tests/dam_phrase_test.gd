@@ -22,6 +22,7 @@ extends SceneTree
 # PLANT --plant-rush -> [called sooner, no blow in the open water]
 # PLANT --plant-slow -> [the water opens sooner and runs 5 s or longer]
 # PLANT --plant-valve -> [the valve turns from the first beat to the last blow]
+# PLANT --plant-valve-level -> [the valve hangs well below his eye, clear of the bar with his name]
 # PLANT --plant-valve-stays -> [the valve hangs in the fight and is gone when he falls]
 # PLANT --plant-whistles-on -> [the shot valve calls off the whistle that sounds, and only then]
 # PLANT --plant-wide -> [the foot beat lies before the foot and spares a ball 16 m before it]
@@ -161,6 +162,14 @@ class View extends Winch:
 		super(at, seconds, pitch)
 		var held: Yard = yard.get_ref()
 		held.whistled(at, Phrase.FOOT if pitch < 1.0 else Phrase.AIMED)
+
+	func _pose_valve(w: Object, driver: Object, dt: float) -> void:
+		super(w, driver, dt)
+		if T.plant_active("--plant-valve-level"):
+			valve.global_position.y = _core.global_position.y
+
+	func below_eye() -> float:
+		return _core.global_position.y - valve.global_position.y
 
 	func shut_valve() -> void:
 		if T.plant_active("--plant-whistles-on"):
@@ -760,6 +769,8 @@ func _whistle_ends(hz: int) -> void:
 func _falls(hz: int) -> void:
 	var yard := _turning(2, hz)
 	var hung := yard.view.valve.is_visible_in_tree()
+	var low := yard.view.below_eye()
+	var _b := t.check("%d Hz: the valve hangs well below his eye, clear of the bar with his name" % hz, low > 4.5, "%.1f m" % low)
 	yard.view.dress()
 	var world := Node3D.new()
 	root.add_child(world)

@@ -461,6 +461,7 @@ static func _arm_outline(scene: Node, bones: Skeleton3D, arm: String, underside:
 static func _lateness(row: Dictionary, bones: Skeleton3D) -> PackedFloat32Array:
 	var late := PackedFloat32Array()
 	var most := 1.0
+	var moving: Array[int] = []
 	for i in bones.get_bone_count():
 		var rank := 0.0
 		var up := bones.get_bone_parent(i)
@@ -470,6 +471,10 @@ static func _lateness(row: Dictionary, bones: Skeleton3D) -> PackedFloat32Array:
 		var _full := late.append(rank)
 		if _moves(row, i):
 			most = maxf(most, rank)
+			moving.append(i)
+	# With nothing else to set off before it, the one part that moves is the tool.
+	if moving.size() == 1:
+		late[moving[0]] = most
 	for i in late.size():
 		late[i] = LATE.get(row.names[i], minf(1.0, late[i] / most))
 	return late
