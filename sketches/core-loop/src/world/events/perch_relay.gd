@@ -65,6 +65,8 @@ const COLD := Color("637485")
 
 var active := false
 var phrase: Phrase
+# Where the hand lies, until it gets up.
+var _lies_at := Vector3.INF
 var pull_beside_m := PULL_BESIDE_M
 # How far the road may begin from the spire's middle on the way to the gates.
 var road_last_m := INF
@@ -333,7 +335,10 @@ func step(delta: float, ball: Vector3) -> void:
 	var carrying: bool = _carry.seconds_left() > 0.0
 	# The hand stays on the post it was called to, or the ball would chase it round the bowl.
 	_hand.mount_driver.waits = carrying or _wanted(ball)
+	_gets_up()
 	if not destination.is_finite():
+		_hand.mount_driver.conducts = phrase.calling()
+		phrase.step(delta)
 		return
 	if carrying:
 		_call(delta)
@@ -353,6 +358,20 @@ func step(delta: float, ball: Vector3) -> void:
 			_show_feet()
 	elif _inside(ball, destination, FOOT) if destination != _center else _in_lane(ball):
 		_deliver(ball, destination)
+
+
+func _gets_up() -> void:
+	if _hand.mount_driver.phase == "down":
+		_lies_at = _hand.global_position
+	elif _lies_at.is_finite():
+		phrase.shut(_lies_at)
+		_lies_at = Vector3.INF
+
+
+# A ram on the hand while it is down keeps it quiet until the ball has the next bolt.
+func struck(enemy: Node3D, kind: String, _force: float) -> void:
+	if active and enemy == _hand and kind == "ram" and _hand.staggered():
+		phrase.dazed = true
 
 
 # Each hop takes the bolt to another post. It lies still until the first delivery, and later while the ball comes for it.

@@ -59,6 +59,9 @@ const JAR_SCALE := 1.5
 const JAR_SITS := 2.0 * JAR_SCALE
 # The bucket's cream targets fit round the jar at this scale.
 const TARGETS := 0.93
+# The strikes round the place the hand gets up from: one behind the ball that reaches over the middle, one on each side.
+const BEHIND := 3.0
+const ROUND_HIM := 7.5
 # A strike whose edge comes this near to where the ball will be is one to warn of.
 const COMES_NEAR := 3.0
 
@@ -66,6 +69,8 @@ var strikes: Array[Dictionary] = []
 var landed := 0
 var hits := 0
 var jars_shot := 0
+# A ball rammed the hand while it lay: it calls nothing until the ball has the next bolt.
+var dazed := false
 
 var _hand: Hand
 var _bolt: Strike
@@ -96,6 +101,8 @@ func _run() -> Vector3:
 # The ball comes for the bolt that lies at `source`. True when the hand has something to say to that.
 func fetch(source: Vector3, home: Vector3, spire: Vector3) -> bool:
 	var calls: Array = FETCH[_left()]
+	if dazed:
+		return false
 	if not calls.is_empty() and not is_same(calls, _calls):
 		_begin(calls, [source, home, spire])
 	return not calls.is_empty()
@@ -103,6 +110,7 @@ func fetch(source: Vector3, home: Vector3, spire: Vector3) -> bool:
 
 # The ball has the bolt. `home` is the place that waits for it, `spire` the middle of the bowl.
 func carry(home: Vector3, spire: Vector3) -> void:
+	dazed = false
 	_begin(CARRY[_left()], [home, home, spire])
 
 
@@ -116,6 +124,14 @@ func _begin(calls: Array, keep_off: Array[Vector3]) -> void:
 
 func _left() -> int:
 	return clampi(_hand.chunks_left(), 1, 4)
+
+
+# The hand gets up from `at`: strikes come down round it. The way straight on is free, staying is not.
+func shut(at: Vector3) -> void:
+	var run := _run()
+	var ahead := run.normalized() if run.length() > 0.1 else Vector3.FORWARD
+	for k in 3:
+		_mark(at - ahead.rotated(Vector3.UP, TAU * k / 3.0) * (ROUND_HIM if k > 0 else BEHIND), WARN)
 
 
 # He has nothing more to call. What is on its way still comes.
@@ -145,30 +161,38 @@ func hanging() -> Dictionary:
 	return {}
 
 
-# The next strike that lands where the ball will be, and how far its mark has filled. Empty while none does.
+# The next strike that lands on the ball if it rolls on, or else the next one that comes near it, and how far its mark
+# has filled. Empty while none does.
 func coming_blow() -> Dictionary:
 	var next := {}
 	var soonest := INF
+	var next_hits := false
 	var ball := _ball()
 	var run := _run()
 	for strike: Dictionary in strikes:
 		var warn: float = strike["warn"]
 		var age: float = strike["age"]
 		var at: Vector3 = strike["at"]
-		if warn - age < soonest and (ball + run * (warn - age) - at).slide(Vector3.UP).length() < RADIUS + COMES_NEAR:
-			soonest = warn - age
+		var left := warn - age
+		var miss := (ball + run * left - at).slide(Vector3.UP).length()
+		var on_it := miss < RADIUS
+		if miss >= RADIUS + COMES_NEAR or (next_hits and not on_it):
+			continue
+		if left < soonest or (on_it and not next_hits):
+			soonest = left
+			next_hits = on_it
 			next = {"at": at, "share": clampf(age / warn, 0.0, 1.0)}
 	return next
 
 
 # A player's shot from one point to another. One that passes the jar breaks it up there.
-func shot(_weapon: String, from: Vector3, to: Vector3) -> void:
+func shot(weapon: String, from: Vector3, to: Vector3) -> void:
 	for strike: Dictionary in strikes:
 		if strike["jar"] == null:
 			continue
 		var jar: Node3D = strike["jar"]
 		var jar_at := jar.global_position
-		if HungLoad.struck(jar_at, from, to):
+		if HungLoad.struck(jar_at, from, to, weapon):
 			jars_shot += 1
 			clear()
 			_bolt.refill()

@@ -1498,6 +1498,10 @@ func _roam(delta: float) -> void:
 	match policy:
 		"skipper":
 			var target: Vector3 = game.world.strike_target()
+			if _kit("boss_phrase") and _lying_hand(warden):
+				_goal = "ram the fallen hand"
+				_drive(warden.global_position, null, delta)
+				return
 			if target.is_finite():
 				_goal = "carry lightning"
 				var field = game.world.strike_field()
@@ -1535,6 +1539,14 @@ func _roam(delta: float) -> void:
 
 
 # Somebody who knows the hand keeps out of its strikes on the way, and shoots the jar while it hangs.
+# The hand lies within reach and nobody has rammed it yet.
+func _lying_hand(warden: Node3D) -> bool:
+	var field = game.world.strike_field()
+	if warden == null or field == null or field.relay == null or not field.relay.active or field.relay.phrase.dazed:
+		return false
+	return warden.mount_driver.phase in ["knocked", "down"] and _flat(game.player.ball_position(), warden.global_position) < 45.0
+
+
 func _through_phrase(target: Vector3, phrase: PerchPhrase, delta: float) -> void:
 	var jar := phrase.hanging()
 	var gun_at: Variant = null

@@ -179,6 +179,7 @@ func _engage(stage: int) -> void:
 	relay.start(hand, carry, _world.terrain, _world.terrain.park_rows(stage))
 	var events: GameEvents = _world.ctx.events
 	var _heard := events.shot_fired.connect(relay.phrase.shot)
+	var _felt := events.enemy_struck.connect(relay.struck)
 	if _world.warden_chunk_loose():
 		hand.receive_strike()
 
