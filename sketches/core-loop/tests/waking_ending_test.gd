@@ -1,6 +1,7 @@
 # smoke: timeout=600s
 # PLANT --plant-late-answer -> [the first sound comes within a second of the last blow], [the first light comes within a second of the last blow], [the machine gives way within a second of the last blow]
 # PLANT --plant-still-fights -> [nothing in the hall looks like a target after the win]
+# PLANT --plant-behind -> [the machine is seen picking up its bolt whenever a free place is in the picture]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -14,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 # leaves the last bolt to six sides, and rolls along the bank from six places. The machine moves aside to
 # free ground, clear of the bank all round, and does not move from there. The bolts hop when some of them
 # are in the picture, or a second later. The view is never turned.
-# --plant-old-place puts it where it used to stand: beyond the ball along the view, wall or no wall.
+# --plant-behind puts it behind the view. --plant-old-place puts it where it used to stand: beyond the ball along the view, wall or no wall.
 #
 # Evidence limit: points on the screen, headless. Whether something stands before them is for the film.
 
@@ -25,6 +26,8 @@ var game
 var boss
 var waited_out := {"pick": 0, "knock": 0}
 var seen_at := {"pick": 0, "knock": 0}
+# Rides in which any free place would have shown the machine picking up its bolt.
+var could_be_seen := 0
 
 
 func _initialize() -> void:
@@ -41,8 +44,10 @@ func _run() -> void:
 	for side in 6:
 		await _roll_on(side, 26.0 if side % 2 == 0 else 14.0, false)
 		await _roll_on(side, 24.0 if side % 2 == 1 else 12.0, true)
-	# The ball rolls away over the whole hall and nobody turns the view after the machine.
-	t.check("the machine is seen picking up its bolt in a third of the rides", seen_at.pick >= 4, "%d of 12" % seen_at.pick)
+	# The ball rolls away over the whole hall and nobody turns the view after the machine. So some rides show it nowhere:
+	# every place in the picture is one the ball rolls through. In all the others it has to be seen.
+	t.check("the machine is seen picking up its bolt whenever a free place is in the picture", could_be_seen >= 3 and seen_at.pick >= could_be_seen,
+		"%d seen, %d could be" % [seen_at.pick, could_be_seen])
 	t.check("the hop of the bolts is seen, or comes after a second", seen_at.knock >= 8 and seen_at.knock + waited_out.knock == 12, "seen %d, waited out %d" % [seen_at.knock, waited_out.knock])
 	t.check("every check was reached", t.checks == 55, "%d of 55" % t.checks)
 	game.free()
@@ -122,16 +127,24 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 	var turned := 0.0
 	var stirred := 0.0
 	var hit_at: Vector3 = boss.machine_at()
+	var ways: Array[Vector3] = []
+	var eyes: Array[Transform3D] = []
 	while boss.scene_running() and boss.seating() < Finale.KNOCK + 0.5 and clock < 25.0:
 		var before: float = boss.seating()
 		if T.plant_active("--plant-old-place"):
 			boss.stage_at = (game.player.shown_position() - boss.arena_center()) * Vector3(1, 0, 1) + way * 20.0
+		if T.plant_active("--plant-behind"):
+			boss.stage_at = way * -Stage.FREE
 		await physics_frame
 		clock += 1.0 / Engine.physics_ticks_per_second
 		turned = maxf(turned, absf(angle_difference(yaw, game.ctx.camera.yaw)))
 		var now: float = boss.seating()
 		if now == before and before < Finale.KNOCK:
 			held += 1.0 / Engine.physics_ticks_per_second
+		if now >= Finale.GO + Finale.GLIDE and now < Finale.PLACE:
+			ways.append((game.player.shown_position() - boss.arena_center()) * Vector3(1, 0, 1))
+			if now >= Finale.SPRING:
+				eyes.append(Transform3D(Basis.IDENTITY, -boss.arena_center()) * eye.global_transform)
 		if now >= Finale.SPRING and now < Finale.PLACE and not passed.has("pick") and _shown(eye, "pick"):
 			passed["pick"] = true
 			seen_at.pick += 1
@@ -150,11 +163,25 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 					var out := place + Vector3.BACK.rotated(Vector3.UP, TAU * i / 24.0) * (Stage.BODY + Stage.CLEAR)
 					rock = maxf(rock, boss.ground_height_at(out) - boss.ground_height_at(boss.arena_center()))
 			strayed = maxf(strayed, Vector2(place.x - stood.x, place.z - stood.z).length())
+	could_be_seen += int(_can_be_seen(ways, eyes, Stage.half_of(eye)))
 	t.check("it stands clear of the bank: %s" % name, rock < LEVEL and stood.is_finite(), "the ground round it rises %.2f m" % rock)
 	t.check("the blow finds it where it stood, and it does not stir: %s" % name, stirred < 0.05, "%.2f m" % stirred)
 	t.check("once aside it stands still: %s" % name, strayed < 0.05, "%.2f m" % strayed)
 	t.check("the view is left alone: %s" % name, turned < 0.02, "%.3f rad" % turned)
 	print("RIDE %s: pick %s, knock %s after %.1f s, whole %.1f s, place %.0f m out" % [name, passed.get("pick"), passed.get("knock"), held, clock, Vector2(stood.x - boss.arena_center().x, stood.z - boss.arena_center().z).length()])
+
+
+# Whether any place clear of the bank and of the ball's whole way was in the picture for half a second in all.
+func _can_be_seen(ways: Array[Vector3], eyes: Array[Transform3D], half: Vector2) -> bool:
+	for ring: float in Stage.RINGS:
+		for i in Stage.SPOKES:
+			var at := Vector3(sin(TAU * i / Stage.SPOKES), 0.0, cos(TAU * i / Stage.SPOKES)) * Stage.FREE * ring
+			if ways.any(func(ball: Vector3) -> bool: return ball.distance_to(at) < Stage.NEAREST):
+				continue
+			var shown := eyes.filter(func(eye: Transform3D) -> bool: return Stage.in_picture(eye, half, at + Vector3.UP * Stage.FACE_UP))
+			if shown.size() * 2 >= Engine.physics_ticks_per_second:
+				return true
+	return false
 
 
 # Asked of the camera itself, not of the rule the scene goes by.
