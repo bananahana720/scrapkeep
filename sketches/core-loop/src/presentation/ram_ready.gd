@@ -57,7 +57,7 @@ const ROOFS := [Vector2(0.3, 0.0), Vector2(0.0, 0.0), Vector2(0.15, 0.3), Vector
 const BURNING := 4
 const PUFF_LEAN := Vector3(0.9, 0.0, 0.5)
 # It burns where it leaves the body, pale: red is danger and amber is the goal.
-const FLAME := Color(1.75, 1.2, 0.58, 1.0)
+const FLAME := Color(1.75, 1.3, 0.75, 1.0)
 # Bare metal, dark on its face and pale where it tore.
 const FACE := Palette.STEEL_PLATE
 const TEAR := Palette.LEDGER_CREAM
