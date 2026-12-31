@@ -70,7 +70,7 @@ func _run() -> void:
 
 	_t.eq("five pages", SettingsPages.PAGES, ["display", "controls", "look", "sound", "feel"])
 	_t.eq("the session starts on Display", _page.current_page(), "display")
-	_t.eq("Display holds fullscreen, quality, reduced motion, reduce flashes, frame smoothing, wide picture and Back", _page.page_ids(), ["fullscreen", "quality", "reduced_motion", "reduce_flashes", "frame_smoothing", "wide_picture", "back"])
+	_t.eq("Display holds its nine settings, its reset and Back", _page.page_ids(), ["fullscreen", "quality", "view_add", "reduced_motion", "reduce_flashes", "vsync", "frame_limit", "frame_smoothing", "wide_picture", "reset_display", "back"])
 	_t.check("the title's page is shown with its first row focused", screens.settings_open() and _page.focused_id() == "fullscreen", "focus %s" % _page.focused_id())
 	_t.check("only the shown page's rows are visible", _page.row("fullscreen").is_visible_in_tree() and not _page.row("jump").is_visible_in_tree() and not _page.row("aim_assist").is_visible_in_tree(), "visibility")
 
@@ -109,7 +109,7 @@ func _run() -> void:
 	_t.eq("LB goes to Look", _page.current_page(), "look")
 	Push.pad(root, JOY_BUTTON_LEFT_SHOULDER)
 	_t.eq("LB goes to Controls", _page.current_page(), "controls")
-	_t.eq("a switch focuses the new page's first row", _page.focused_id(), "jump")
+	_t.eq("a switch focuses the new page's first row", _page.focused_id(), "move_forward")
 	_t.eq("the run did not start under the page", _game.flow.state_name(), "title")
 
 	# A click on a tab switches too.
@@ -124,13 +124,13 @@ func _run() -> void:
 	# B2, design-v3/SKILL-BAR.md section 6): the special's rows retired; the pick's three keys
 	# (select_1 to select_3) and the ultimate each have a key row and a pad row.
 	var want := {
-		"display": ["fullscreen", "quality", "reduced_motion", "reduce_flashes", "frame_smoothing", "wide_picture", "back"],
-		"controls": ["jump", "pad_jump", "fire", "pad_fire", "harpoon", "pad_harpoon", "winch", "pad_winch", "haul", "pad_haul", "boost", "pad_boost",
+		"display": ["fullscreen", "quality", "view_add", "reduced_motion", "reduce_flashes", "vsync", "frame_limit", "frame_smoothing", "wide_picture", "reset_display", "back"],
+		"controls": ["move_forward", "move_left", "move_back", "move_right", "jump", "pad_jump", "fire", "pad_fire", "harpoon", "pad_harpoon", "winch", "pad_winch", "haul", "pad_haul", "boost", "pad_boost",
 			"select_1", "pad_select_1", "select_2", "pad_select_2", "select_3", "pad_select_3", "ultimate", "pad_ultimate",
 			"active", "pad_active", "interact", "pad_interact", "reset", "back"],
-		"look": ["stick_sensitivity", "invert_y", "stick_deadzone", "mouse_sensitivity", "aim_assist", "back"],
-		"sound": ["overall", "music", "effects", "muted", "back"],
-		"feel": ["shake", "hitstop", "punch", "ceremony", "back"],
+		"look": ["stick_sensitivity", "invert_y", "stick_deadzone", "mouse_sensitivity", "mouse_invert_y", "aim_assist", "reset_look", "back"],
+		"sound": ["overall", "music", "effects", "muted", "reset_sound", "back"],
+		"feel": ["shake", "rumble", "hitstop", "punch", "ceremony", "reset_feel", "back"],
 	}
 	for index in SettingsPages.PAGES.size():
 		var name: String = SettingsPages.PAGES[index]
@@ -147,25 +147,26 @@ func _run() -> void:
 	_page.focus_first()
 	var camera = _game.camera
 	Push.key(root, KEY_ENTER)
-	_t.near("Enter steps stick speed from 2.6 to 3.25", _saved().stick_sensitivity(), 3.25)
-	_t.near("the camera takes it at once", camera.stick_sensitivity, 3.25)
-	_t.eq("the row reads 125 percent", _page.read("stick_sensitivity"), {"label": "Stick speed", "value": "125%", "pip": -1})
+	_t.near("Enter steps stick speed from 100 to 105 percent", _saved().stick_sensitivity(), 2.73)
+	_t.near("the camera takes it at once", camera.stick_sensitivity, 2.73)
+	_t.eq("the row reads 105 percent", _page.read("stick_sensitivity"), {"label": "Stick speed", "value": "105%", "pip": -1})
 	Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
-	_t.near("d-pad right steps it up to 3.9", _saved().stick_sensitivity(), 3.9)
+	_t.near("d-pad right steps it up to 110 percent", _saved().stick_sensitivity(), 2.86)
+	_game.settings_store().set_look(SettingsStore.STICK_SENSITIVITY, 7.8)
 	Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
-	_t.near("right stops at the top", _saved().stick_sensitivity(), 3.9)
+	_t.near("right stops at the top", _saved().stick_sensitivity(), 7.8)
 	Push.key(root, KEY_A)
-	_t.near("A steps it down", _saved().stick_sensitivity(), 3.25)
+	_t.near("A steps it down", _saved().stick_sensitivity(), 7.54)
 	Push.key(root, KEY_ENTER)
 	Push.key(root, KEY_ENTER)
-	_t.near("Enter wraps from the top to the bottom", _saved().stick_sensitivity(), 1.3)
+	_t.near("Enter wraps from the top to the bottom", _saved().stick_sensitivity(), 0.26)
 	Push.pad(root, JOY_BUTTON_DPAD_DOWN)
 	_t.eq("down moves to invert", _page.focused_id(), "invert_y")
 	Push.pad(root, JOY_BUTTON_A)
-	_t.check("A toggles invert Y", _saved().invert_y() and camera.invert_y and _page.read("invert_y") == {"label": "Invert Y", "value": "", "pip": 1}, "read %s" % _page.read("invert_y"))
+	_t.check("A toggles invert Y", _saved().invert_y() and camera.invert_y and _page.read("invert_y") == {"label": "Invert stick up and down", "value": "", "pip": 1}, "read %s" % _page.read("invert_y"))
 	Push.click(root, _page.row("mouse_sensitivity"))
-	_t.near("a click steps mouse speed", _saved().mouse_sensitivity(), 0.00275)
-	_t.near("the camera takes the mouse speed", camera.mouse_sensitivity, 0.00275)
+	_t.near("a click steps mouse speed", _saved().mouse_sensitivity(), 0.00231)
+	_t.near("the camera takes the mouse speed", camera.mouse_sensitivity, 0.00231)
 	Push.click(root, _page.row("stick_deadzone"))
 	_t.near("a click steps the dead zone to 0.25", _saved().stick_deadzone(), 0.25)
 	_t.near("the deadzone reaches the look actions", InputMap.action_get_deadzone("cl_look_left"), 0.25)
@@ -205,7 +206,7 @@ func _run() -> void:
 	Push.click(root, menu.row("settings"))
 	await _settle(0.5)
 	var pause_page = menu.settings_page()
-	_t.check("the pause menu's Settings opens the last page", menu.settings_open() and pause_page.current_page() == "controls" and pause_page.focused_id() == "jump", "page %s focus %s" % [pause_page.current_page(), pause_page.focused_id()])
+	_t.check("the pause menu's Settings opens the last page", menu.settings_open() and pause_page.current_page() == "controls" and pause_page.focused_id() == "move_forward", "page %s focus %s" % [pause_page.current_page(), pause_page.focused_id()])
 	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
 	_t.check("RB works in the pause menu", pause_page.current_page() == "look" and menu.settings_open(), "page %s" % pause_page.current_page())
 	Push.key(root, KEY_ESCAPE)

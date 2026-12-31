@@ -18,7 +18,7 @@ const T := preload("res://tests/support/t.gd")
 # Planted cases: a row that carries a colon string, a pip that does not follow its setting, and a pip that
 # differs from its ring by tint alone must each be caught, so a clean scan is not a blind scan.
 
-const TOGGLES := {"fullscreen": "fullscreen", "reduced_motion": "reduced_motion", "reduce_flashes": "reduce_flashes",
+const TOGGLES := {"fullscreen": "fullscreen", "reduced_motion": "reduced_motion",
 	"frame_smoothing": "frame_smoothing", "wide_picture": "wide_picture"}
 
 var _t := T.new("settings_rows_test")
@@ -203,11 +203,11 @@ func _run() -> void:
 	store.load_saved()
 	var page = menu.settings_page()
 	page.refresh()
-	_t.check("the old file loads to the same values", not store.fullscreen() and store.quality() == 1 and store.reduced_motion() and not store.reduce_flashes()
+	_t.check("the old file loads to the same values", not store.fullscreen() and store.quality() == 1 and store.reduced_motion() and store.flash_step() == 0
 		and not store.frame_smoothing() and store.wide_picture() and store.invert_y() and is_equal_approx(store.stick_sensitivity(), 3.25)
 		and is_equal_approx(store.aim_assist(), 0.75), str(store.comfort))
 	_t.check("the rows show the old file's values", _follows(_read(page, "fullscreen"), false) and _follows(_read(page, "reduced_motion"), true)
-		and _follows(_read(page, "reduce_flashes"), false) and _follows(_read(page, "frame_smoothing"), false) and _follows(_read(page, "wide_picture"), true)
+		and _read(page, "reduce_flashes")["value"] == "full" and _follows(_read(page, "frame_smoothing"), false) and _follows(_read(page, "wide_picture"), true)
 		and _read(page, "quality")["value"] == "low" and _follows(_read(page, "invert_y"), true)
 		and _read(page, "stick_sensitivity")["value"] == "125%" and _read(page, "aim_assist")["value"] == "75%", str(_read(page, "quality")))
 	if FileAccess.file_exists(file):

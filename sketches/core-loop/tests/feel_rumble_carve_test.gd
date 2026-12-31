@@ -5,8 +5,8 @@ const RigidBall := preload("res://src/movement/rigid_ball.gd")
 
 # Systems audit pass C (docs/systems-audit/mechanics/): the pad's half of the feel and the
 # carve's bus fact, in the real game. A near miss, a hit taken, a slam and a carve each ask the
-# pad for their RUMBLE row; a weaker fact under a stronger one is dropped; the Screen shake
-# comfort row at zero stills the pad. A carve held past CARVE_MIN_S publishes carved once when it
+# pad for their RUMBLE row; a weaker fact under a stronger one is dropped; the Controller
+# rumble row at zero stills the pad, the Screen shake row leaves it. A carve held past CARVE_MIN_S publishes carved once when it
 # ends, a seam hop publishes nothing, and juice answers carved with its sound and a tap.
 
 var _game
@@ -69,8 +69,13 @@ func _rumbles() -> void:
 	_juice.set_comfort("shake", 0.0)
 	_juice.rumble("beacon_unsealed")
 	row = _juice.rumble_log.back()
-	_check("Screen shake at zero stills the pad", not row[4] and float(row[2]) == 0.0, "beacon_unsealed at shake 0: %s" % [row])
+	_check("Screen shake at zero leaves the pad its rumble", row[0] == "beacon_unsealed" and row[4] and float(row[2]) > 0.5, "beacon_unsealed at shake 0: %s" % [row])
 	_juice.set_comfort("shake", 1.0)
+	_juice.set_comfort("rumble", 0.0)
+	_juice.rumble("beacon_unsealed")
+	row = _juice.rumble_log.back()
+	_check("Controller rumble at zero stills the pad", not row[4] and float(row[2]) == 0.0, "beacon_unsealed at rumble 0: %s" % [row])
+	_juice.set_comfort("rumble", 1.0)
 	_juice.rumble("no_such_fact")
 	_check("an unlisted fact asks nothing", _juice.rumble_log.back()[0] != "no_such_fact", "last row %s" % [_juice.rumble_log.back()])
 

@@ -1093,7 +1093,7 @@ func _finish_gameplay_ready() -> void:
 	_gameplay_ready = true
 	_gameplay_setup_step = -1
 	set_reduced_motion(_reduced_motion_cached)
-	set_reduce_flashes(FlashGuard.on)
+	set_reduce_flashes(FlashGuard.on, FlashGuard.soft)
 	_boot("gameplay_ready")
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
@@ -2860,9 +2860,14 @@ func apply_saved_display(args: Array = []) -> void:
 	if launches_fullscreen(saved.fullscreen(), Array(AppShell.cli_args())):
 		set_fullscreen(true)
 	set_reduced_motion(saved.reduced_motion())
-	set_reduce_flashes(saved.reduce_flashes())
+	set_reduce_flashes(saved.reduce_flashes(), saved.flash_step() == 1)
 	set_frame_smoothing(saved.frame_smoothing())
 	set_wide_picture(saved.wide_picture())
+	# Only what the player chose: a start that asks the engine for its own pace keeps it.
+	if saved.display.has(SettingsStore.VSYNC):
+		set_vsync(saved.shown(SettingsStore.VSYNC) >= 0.5)
+	if saved.display.has(SettingsStore.FRAME_LIMIT):
+		set_frame_limit(int(saved.shown(SettingsStore.FRAME_LIMIT)))
 
 
 func set_quality(level: int) -> void:
@@ -2952,8 +2957,9 @@ func _tell_comfort_followers() -> void:
 		get_tree().call_group(MotionPrefs.FOLLOWERS, "comfort_changed")
 
 
-func set_reduce_flashes(on: bool) -> void:
+func set_reduce_flashes(on: bool, soft := false) -> void:
 	FlashGuard.on = on
+	FlashGuard.soft = on and soft
 	_tell_comfort_followers()
 	if is_inside_tree() and ResourceLoader.has_cached(FX_LIBRARY_PATH):
 		var fx_lib := load(FX_LIBRARY_PATH) as Script
@@ -2968,6 +2974,17 @@ func set_frame_smoothing(on: bool) -> void:
 		if arg == "--smoothing=0" or arg == "--smoothing=1":
 			smooth = arg == "--smoothing=1"
 	_smooth(smooth)
+
+
+func set_vsync(on: bool) -> void:
+	if test_mode or not _windowed():
+		return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if on else DisplayServer.VSYNC_DISABLED)
+
+
+# 0 is no limit.
+func set_frame_limit(frames: int) -> void:
+	Engine.max_fps = frames
 
 
 func set_wide_picture(on: bool) -> void:

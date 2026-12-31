@@ -52,9 +52,14 @@ func _settings() -> void:
 	# RF-2: the Display page row turns it on, saves it and applies it at once.
 	var page = _game.get_node("PauseMenu").settings_page()
 	_t.check("RF-2 the page lists a Reduce flashes row", page.row("reduce_flashes") != null, "rows")
-	_t.eq("RF-2 the row reads off", page.read("reduce_flashes"), {"label": "Fewer flashes", "value": "", "pip": 0})
+	_t.eq("RF-2 the row reads off", page.read("reduce_flashes"), {"label": "Flashes", "value": "full", "pip": -1})
 	page.press("reduce_flashes")
-	_t.eq("RF-2 the row reads on", page.read("reduce_flashes"), {"label": "Fewer flashes", "value": "", "pip": 1})
+	_t.eq("RF-2 one press reads softer", page.read("reduce_flashes"), {"label": "Flashes", "value": "softer", "pip": -1})
+	var softer := FlashGuard.alpha(1.0)
+	_t.check("RF-2 softer dims and stops strobes", FlashGuard.on and softer < 1.0 and FlashGuard.blink(false), "alpha %.2f" % softer)
+	page.press("reduce_flashes")
+	_t.eq("RF-2 the next reads least", page.read("reduce_flashes"), {"label": "Flashes", "value": "least", "pip": -1})
+	_t.check("RF-2 least is dimmer than softer", FlashGuard.alpha(1.0) < softer, "alpha %.2f" % FlashGuard.alpha(1.0))
 	_t.check("RF-2 the store holds it and the guard is on", _game.settings_store().reduce_flashes() and FlashGuard.on, "store")
 	_t.check("RF-2 reduced motion is untouched", not _game.settings_store().reduced_motion(), "separate setting")
 
