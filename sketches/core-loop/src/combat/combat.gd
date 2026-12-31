@@ -1415,6 +1415,11 @@ func _door_plates(hit: Dictionary) -> void:
 
 func _door_health(hit: Dictionary) -> void:
 	hit["removed"] = DamageDoor.health(hit["enemy"], hit["result"]["dealt"], hit["hp_before"])
+	# The ball lights a machine up at the contact, and so does every blow that reaches its health.
+	var told: Dictionary = hit["result"]
+	if told.get("futile", false) and hit["enemy"] is EnemyBase:
+		var struck: EnemyBase = hit["enemy"]
+		struck.put_out()
 	if hit.has("previous_look") and is_instance_valid(hit.enemy):
 		hit.enemy.exchange_impact(hit.previous_look)
 
