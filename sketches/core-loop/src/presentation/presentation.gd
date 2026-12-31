@@ -183,6 +183,7 @@ func setup(ctx_ref, staged := false) -> void:
 	PieceSurfaces.set_visual_builder(DestructibleVisuals.build)
 	TroughCourse.set_flood_view(Callable(TroughFlood, "new"))
 	TroughCourse.set_timber_view(Callable(TroughTimber, "new"))
+	TroughTimber.read_models()
 	EnemyCampBodies.set_rock_applier(CampSurfaces.dress_rock)
 	PitHoistLook.set_park_rock(WorldSurface.rock)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
