@@ -7,6 +7,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 
 var t := T.new("invariant_runtime_test")
 var game
@@ -44,4 +45,9 @@ func _run() -> void:
 	var entry = game.ctx.run.snapshot_value("entry_position")
 	t.check("a non-finite ball goes back to the stage entry", at.is_finite() and entry is Vector3 and at.distance_to(entry) < 6.0,
 		"ball %s entry %s" % [at, entry])
+	var player: PlayerBall = game.player
+	player.reset_to(Vector3(1.0, -INF, 1.0))
+	var drawn := player.visual_root().global_position
+	var _ok := t.check("a refused reset leaves the drawing on the ball", drawn.is_equal_approx(player.ball_position()),
+		"drawn %s ball %s" % [drawn, player.ball_position()])
 	quit(t.verdict())

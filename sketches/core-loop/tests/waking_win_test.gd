@@ -1,8 +1,8 @@
 # smoke: timeout=900s
-# PLANT --plant-late-blow -> [the blow lands in the tick of the hit at 60 Hz, the blow lands in the tick of the hit at 90 Hz, the blow lands in the tick of the hit at 120 Hz]
-# PLANT --plant-hasty -> [a ball thrown out at once is taken on once the blow has been seen at 60 Hz, a ball thrown out at once is taken on once the blow has been seen at 90 Hz, a ball thrown out at once is taken on once the blow has been seen at 120 Hz]
-# PLANT --plant-kept -> [whoever does nothing is out within ten seconds of the way out opening at 60 Hz, whoever does nothing is out within ten seconds of the way out opening at 90 Hz, whoever does nothing is out within ten seconds of the way out opening at 120 Hz]
-# PLANT --plant-late-win -> [the word of the win stands within three seconds at 60 Hz, the word of the win stands within three seconds at 90 Hz, the word of the win stands within three seconds at 120 Hz, the trophy is up within four seconds at 60 Hz, the trophy is up within four seconds at 90 Hz, the trophy is up within four seconds at 120 Hz, the way out stands open with the word at 60 Hz, the way out stands open with the word at 90 Hz, the way out stands open with the word at 120 Hz]
+# PLANT --plant-late-blow -> [the blow lands in the tick of the hit at 60 Hz], [the blow lands in the tick of the hit at 90 Hz], [the blow lands in the tick of the hit at 120 Hz]
+# PLANT --plant-hasty -> [a ball thrown out at once is taken on once the blow has been seen at 60 Hz], [a ball thrown out at once is taken on once the blow has been seen at 90 Hz], [a ball thrown out at once is taken on once the blow has been seen at 120 Hz]
+# PLANT --plant-kept -> [whoever does nothing is out within ten seconds of the way out opening at 60 Hz], [whoever does nothing is out within ten seconds of the way out opening at 90 Hz], [whoever does nothing is out within ten seconds of the way out opening at 120 Hz]
+# PLANT --plant-late-win -> [the word of the win stands within three seconds at 60 Hz], [the word of the win stands within three seconds at 90 Hz], [the word of the win stands within three seconds at 120 Hz], [the trophy is up within four seconds at 60 Hz], [the trophy is up within four seconds at 90 Hz], [the trophy is up within four seconds at 120 Hz], [the way out stands open with the word at 60 Hz], [the way out stands open with the word at 90 Hz], [the way out stands open with the word at 120 Hz]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")

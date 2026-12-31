@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lintL71 } from "./runtime-footguns-check.mjs";
+import { lintFailedLoads, lintL71 } from "./runtime-footguns-check.mjs";
 
 test("L71a catches unguarded dynamic ImmediateMesh.surface_begin and allows guarded/lazy/fixed draws", () => {
   const bad = [
@@ -236,5 +236,36 @@ test("L71c catches unparented queue_free() patterns (take_off, not is_inside_tre
   assert.deepEqual(
     lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", cleanBareAddChild),
     [],
+  );
+});
+
+test("L71d: outside exception_hold.gd nobody changes the exceptions of something called a ball or body()", () => {
+  const lines = (rel, text) => lintL71(rel, rel, text).map((f) => [f.rule, f.path, f.line]);
+  const old = "func install(w):\n\tw.target.body().add_collision_exception_with(w)\n";
+  assert.deepEqual(lines("src/combat/warden_islands.gd", old), [
+    ["L71", "src/combat/warden_islands.gd", 2],
+  ]);
+  assert.deepEqual(lines("src/a.gd", "\t_ball.remove_collision_exception_with(w)"), [
+    ["L71", "src/a.gd", 1],
+  ]);
+  assert.deepEqual(lines("src/movement/exception_hold.gd", old), []);
+  assert.deepEqual(
+    lines(
+      "src/a.gd",
+      "\t# _ball.add_collision_exception_with(w)\n\thull.add_collision_exception_with(ball)",
+    ),
+    [],
+  );
+});
+
+test("L71e: a failed load in a list is not looked for with null", () => {
+  const lines = (text) => lintL71("src/a.gd", "src/a.gd", text).map((f) => f.line);
+  assert.deepEqual(lines("\tif not rings.has(null):\n\tif a.find(null) < 0:"), [1, 2]);
+  assert.deepEqual(lines("\tif rings.all(is_instance_valid): # not rings.has(null)"), []);
+  assert.deepEqual(lines("\treturn weights.get(key, null)"), []);
+  const inTest = lintFailedLoads("tests/a_test.gd", "extends SceneTree\n\tif blades.has(null):");
+  assert.deepEqual(
+    inTest.map((f) => [f.rule, f.line]),
+    [["L71", 2]],
   );
 });

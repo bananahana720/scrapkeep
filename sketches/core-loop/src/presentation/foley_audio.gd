@@ -1,6 +1,7 @@
 extends RefCounted
 
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const PlaceBus := preload("res://src/core/place_bus.gd")
 
 const DIR := "res://assets/audio/foley/"
 const WHINE_LEAD := 2.0
@@ -36,8 +37,9 @@ static func path(id: String) -> String:
 	return DIR + id + ".wav"
 
 
+# Where a sound of a place goes: the lane of small effects, so that it steps back in a fight and goes dull with a hurt.
 static func sfx_bus() -> String:
-	return "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	return PlaceBus.LANE
 
 
 static func stream(id: String) -> AudioStreamWAV:
