@@ -5,6 +5,7 @@ extends Node3D
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatRest := preload("res://src/world/great_rest.gd")
+const GreatStone := preload("res://src/presentation/great_stone.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 
 const DUST := Color(0.62, 0.52, 0.42, 0.34)
@@ -127,10 +128,8 @@ func flattened(at: Vector3) -> void:
 
 
 # Puts the skin and its glow on a great ball. `look` changes them.
-func dress(on: Node3D) -> MeshInstance3D:
-	var view := MeshInstance3D.new()
-	view.mesh = _worn_ball()
-	view.material_override = _stone_look()
+func dress(on: Node3D) -> Node3D:
+	var view := GreatStone.make()
 	on.add_child(view)
 	view.add_child(_light(2.2, GLOW_M))
 	var hot := _light(0.0, GLOW_M)
@@ -139,11 +138,8 @@ func dress(on: Node3D) -> MeshInstance3D:
 	return view
 
 
-static func look(view: MeshInstance3D, bands: int, hot: bool, loose: bool) -> void:
-	var skin: ShaderMaterial = view.material_override
-	skin.set_shader_parameter("bands", bands)
-	skin.set_shader_parameter("heat", 1.0 if hot else 0.0)
-	skin.set_shader_parameter("loose", 1.0 if loose else 0.0)
+static func look(view: Node3D, bands: int, hot: bool, loose: bool) -> void:
+	GreatStone.show(view, bands, 1.0 if hot else 0.0, 1.0 if loose else 0.0)
 	view.get_node("Hot").light_energy = GLOW_HOT if hot else 0.0
 
 
@@ -349,27 +345,3 @@ func cloud_from(at: Vector3, count: int, size: Vector2, colour: Color, fade: Col
 	out.global_position = at
 	out.emitting = true
 	out.finished.connect(out.queue_free)
-
-
-static func _worn_ball() -> ArrayMesh:
-	var whole := SphereMesh.new()
-	whole.radius = GreatBall.RADIUS
-	whole.height = GreatBall.RADIUS * 2.0
-	whole.radial_segments = 48
-	whole.rings = 32
-	var arrays := whole.get_mesh_arrays()
-	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	for i in points.size():
-		points[i].y = maxf(points[i].y, -(GreatBall.RADIUS - GreatBall.FLAT_M))
-	arrays[Mesh.ARRAY_VERTEX] = points
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return out
-
-
-# Bands of worn bronze, so its turning can be seen, and the flat side bright from use.
-static func _stone_look() -> ShaderMaterial:
-	var look := ShaderMaterial.new()
-	look.shader = Shader.new()
-	look.shader.code = "shader_type spatial;\n#include \"res://assets/shaders/chase_clearance.gdshaderinc\"\nuniform float loose = 0.0;\nuniform float heat = 0.0;\nuniform float bands = 4.0;\nvarying vec3 p;\nvoid vertex() { p = VERTEX; }\nvoid fragment() {\n\tif (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }\n\tfloat band = step(abs(p.x), 1.2) * step(0.5, bands) + step(abs(p.x - 5.0), 0.5) * step(1.5, bands) + step(abs(p.x + 5.0), 0.5) * step(2.5, bands) + step(abs(p.z), 0.5) * 0.7 * step(3.5, bands);\n\tfloat worn = smoothstep(-6.7, -7.0, p.y);\n\tALBEDO = mix(mix(vec3(0.42, 0.38, 0.33), vec3(0.55, 0.36, 0.16), clamp(band, 0.0, 1.0)), vec3(0.85, 0.8, 0.7), worn);\n\tROUGHNESS = mix(0.85, 0.3, max(worn, clamp(band, 0.0, 1.0) * 0.8));\n\tEMISSION = vec3(0.5, 0.42, 0.3) * loose * clamp(band, 0.0, 1.0) + vec3(1.6, 0.5, 0.1) * heat;\n}"
-	return look
