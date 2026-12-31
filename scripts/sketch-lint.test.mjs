@@ -2569,6 +2569,7 @@ test("F11 rule IDs are unique across L40/L40b and L61/L61b", () => {
   assert.equal(OLD_MAP_RULE, "L61");
   const lintSrc = readFileSync(new URL("./sketch-lint.mjs", import.meta.url), "utf8");
   assert.match(lintSrc, /glibcFindings\(directory\)[\s\S]{0,120}finding\("L61b"/);
+  assert.match(lintSrc, /findings\.push\(\.\.\.lintEventRows\(events, kinds\)\)/);
 });
 
 test("L4+ lintOrphanUids catches orphan .uid files unconditionally and passes paired files", () => {

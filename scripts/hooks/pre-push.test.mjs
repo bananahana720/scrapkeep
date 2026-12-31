@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -434,4 +434,21 @@ test("the trunk takes only a commit whose gate is green, or a written reason", (
   const [sent, words] = check(trunk, "red", "off_shift_test is red on the trunk too");
   assert.equal(sent, true);
   assert.match(words, /off_shift_test is red on the trunk too/);
+});
+
+test("the trunk's gate is asked for every ref, never for a deletion, and the hook does ask", () => {
+  const trunk = "refs/heads/t3/trunk";
+  const none = "0".repeat(40);
+  const asked = [];
+  const ask = (sha) => {
+    asked.push(sha[0]);
+    return { state: sha[0] === "a" ? "green" : "red", names: [] };
+  };
+  const text = [`x ${"a".repeat(40)} ${trunk} ${none}`, `y ${"b".repeat(40)} ${trunk} ${none}`];
+  assert.equal(checkTrunkGate(text.join("\n"), { reason: "", ask, errLog: () => {} }), false);
+  assert.deepEqual(asked, ["a", "b"]);
+  assert.equal(checkTrunkGate(`(delete) ${none} ${trunk} ${none}`, { reason: "", ask }), true);
+  assert.deepEqual(asked, ["a", "b"]);
+  const body = readFileSync(HOOK, "utf8").split("if (isMain(import.meta.url))")[1];
+  assert.match(body, /if \(!checkTrunkGate\(pushed\)\) process\.exit\(1\);/);
 });

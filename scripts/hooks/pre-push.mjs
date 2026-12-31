@@ -215,7 +215,8 @@ export function checkTrunkGate(
     }
     ok = false;
     errLog(`pre-push[gate]: ${said}. Nothing was sent to the trunk.`);
-    errLog("Wait for green. If only reds of the trunk itself are left, name them:");
+    errLog("Still running: wait. Red: cure it. No run: open a pull request that joins cleanly.");
+    errLog("Only when nothing but reds of the trunk itself is left, name them and push again with");
     errLog('TRUNK_WITHOUT_GATE="<which tests are red, and why this push does not cause them>"');
   }
   return ok;

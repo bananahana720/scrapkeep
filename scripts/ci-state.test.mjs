@@ -1,43 +1,63 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { judgeRuns, readRuns, saySha } from "./ci-state.mjs";
+import { exitOf, judgeRuns, readRuns, saySha } from "./ci-state.mjs";
 
-const run = (name, conclusion, status = "completed") => ({ name, status, conclusion });
+const job = (name, conclusion, status = "completed") => ({ name, status, conclusion });
+const run = (id, event, jobs, status = "completed") => ({ id, event, status, jobs });
+const gate = job("CI gate", "success");
+const state = (...runs) => judgeRuns(runs).state;
 
-test("only a finished green gate with nothing red or running beside it is green", () => {
-  const state = (...runs) => judgeRuns(runs).state;
-  assert.equal(state(run("CI gate", "success"), run("Lint", "success")), "green");
-  assert.equal(state(run("CI gate", "success"), run("Model checks", "skipped")), "green");
-  assert.equal(state(run("CI gate", "failure")), "red");
-  assert.equal(state(run("CI gate", "cancelled")), "red");
-  assert.equal(state(run("CI gate", "success"), run("CI gate", "failure")), "red");
-  assert.equal(
-    state(run("CI gate", "success"), run("Godot affected tests (3/8)", "failure")),
-    "red",
-  );
-  assert.equal(state(run("CI gate", "success"), run("Node", null, "in_progress")), "running");
-  assert.equal(state(run("CI gate", null, "queued")), "running");
+test("green needs the finished gate of a pull request with nothing red or running beside it", () => {
+  assert.equal(state(run(1, "pull_request", [gate, job("Model checks", "skipped")])), "green");
+  assert.equal(state(run(1, "pull_request", [job("CI gate", "failure")])), "red");
+  assert.equal(state(run(1, "pull_request", [gate, job("Godot (3/8)", "failure")])), "red");
+  assert.equal(state(run(1, "pull_request", [gate, job("Godot (3/8)", "cancelled")])), "red");
+  assert.equal(state(run(1, "pull_request", [gate, job("Node", null, "queued")])), "running");
+  assert.equal(state(run(1, "pull_request", [], "queued")), "running");
+  assert.equal(state(run(1, "pull_request", [job("CI gate for a draft", "success")])), "missing");
+  assert.equal(state(run(1, "pull_request", [job("CI gate", "skipped")])), "missing");
   assert.equal(state(), "missing");
+});
+
+test("the gate of a bare push or a hand start proves no game test", () => {
+  assert.equal(state(run(1, "push", [gate])), "missing");
+  assert.equal(state(run(1, "workflow_dispatch", [gate])), "missing");
   assert.equal(
-    state(run("CI gate for a draft (mark it ready to run the affected Godot tests)", "success")),
-    "missing",
+    state(run(1, "pull_request", [gate]), run(2, "push", [job("Ready", "failure")])),
+    "red",
   );
 });
 
-test("a red job is named", () => {
-  const found = judgeRuns([run("Node unit tests (1/4)", "failure"), run("Lint", null, "queued")]);
-  assert.match(saySha("a".repeat(40), found), /RED \(Node unit tests \(1\/4\)\)/);
+test("a newer run replaces an older one of its kind, in any order", () => {
+  const old = run(1, "pull_request", [job("Godot (1/4)", "cancelled")]);
+  const next = run(2, "pull_request", [gate]);
+  assert.equal(state(old, next), "green");
+  assert.equal(state(next, old), "green");
+});
+
+test("a red job is named, and only green ends with 0", () => {
+  const found = judgeRuns([run(1, "pull_request", [job("Node unit tests (1/4)", "failure")])]);
+  assert.match(saySha("a".repeat(40), found), /RED \(Node unit tests \(1\/4\)\)$/);
+  assert.match(saySha("a".repeat(40), { state: "running", names: [] }), /NOT DONE$/);
+  assert.deepEqual(
+    ["green", "red", "running", "missing"].map((it) => exitOf({ state: it })),
+    [0, 1, 1, 1],
+  );
 });
 
 test("all pages are read, and no answer is no green", () => {
-  const rows = (count) =>
-    JSON.stringify(
-      Array.from({ length: count }, () => ({ ...run("x", "success"), app: "github-actions" })),
-    );
-  const pages = [rows(100), rows(3)];
-  assert.equal(readRuns("a", { spawn: () => ({ status: 0, stdout: pages.shift() }) }).length, 103);
+  const spawn = (_cmd, [, route]) => {
+    const page = Number(/[?&]page=(\d+)/.exec(route)[1]);
+    const rows = route.includes("/jobs?")
+      ? Array.from({ length: page === 1 ? 100 : 3 }, () => gate)
+      : [{ id: 7, event: "pull_request", status: "completed" }];
+    return { status: 0, stdout: JSON.stringify(rows) };
+  };
+  assert.equal(readRuns("a", { spawn })[0].jobs.length, 103);
   assert.throws(
     () => readRuns("a", { spawn: () => ({ status: 1, stderr: "403" }) }),
     /did not answer: 403/,
   );
+  const gone = { status: 0, stdout: "[]", error: new Error("no gh") };
+  assert.throws(() => readRuns("a", { spawn: () => gone }), /did not answer: no gh/);
 });

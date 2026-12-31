@@ -9,27 +9,35 @@ const REPO = "bananahana720/scrapkeep";
 const GATE = "CI gate";
 const FINE = new Set(["success", "skipped", "neutral"]);
 
-// quirk: one commit can have a gate of its pull request and one of its push. The later one may still find what the first did not.
+// quirk: only a pull request's run plays the affected game tests; the gate of a bare push is green without them, and a
+// quirk: draft's gate has another name. A newer run replaces an older one, whose cancelled jobs stay on the commit for ever.
 export function judgeRuns(runs) {
-  const gates = runs.filter((run) => run.name === GATE);
-  const open = runs.filter((run) => run.status !== "completed").map((run) => run.name);
-  const red = runs
-    .filter((run) => run.status === "completed" && !FINE.has(run.conclusion))
-    .map((run) => run.name);
-  if (gates.some((run) => run.status === "completed" && run.conclusion !== "success") || red.length)
-    return { state: "red", names: red };
-  if (open.length) return { state: "running", names: open };
-  if (!gates.length) return { state: "missing", names: [] };
-  return { state: "green", names: [] };
+  const newest = new Map();
+  for (const run of runs) {
+    const held = newest.get(run.event);
+    if (!held || run.id > held.id) newest.set(run.event, run);
+  }
+  const pull = newest.get("pull_request");
+  const looked = [pull, newest.get("push")].filter(Boolean);
+  const jobs = looked.flatMap((run) => run.jobs);
+  const ended = jobs.filter((job) => job.status === "completed");
+  const red = ended.filter((job) => !FINE.has(job.conclusion)).map((job) => job.name);
+  if (red.length) return { state: "red", names: red };
+  const open = jobs.filter((job) => job.status !== "completed").map((job) => job.name);
+  if (open.length || looked.some((run) => run.status !== "completed"))
+    return { state: "running", names: open };
+  const gate = pull?.jobs.find((job) => job.name === GATE);
+  return { state: gate?.conclusion === "success" ? "green" : "missing", names: [] };
 }
 
 export function saySha(sha, { state, names }) {
-  const list = [...new Set(names)].slice(0, 6).join(", ");
+  const list = names.length ? ` (${[...new Set(names)].slice(0, 6).join(", ")})` : "";
   const words = {
     green: "the gate is green",
-    red: `the gate is RED (${list})`,
-    running: `GitHub is NOT DONE (${list})`,
-    missing: "the gate never ran: a draft or a conflict with the trunk starts no game tests",
+    red: `GitHub's tests are RED${list}`,
+    running: `GitHub's tests are NOT DONE${list}`,
+    missing:
+      "no pull request ran the game tests on it: a draft or a conflict with the trunk starts none",
   };
   return `ci:state: ${sha.slice(0, 10)}: ${words[state]}`;
 }
@@ -41,18 +49,29 @@ function askGitHub(route, filter, { spawn = spawnSync } = {}) {
   return ran.stdout.trim();
 }
 
-export function readRuns(sha, options) {
-  const runs = [];
+function readAll(route, filter, options) {
+  const all = [];
   for (let page = 1; ; page++) {
-    const part = askGitHub(
-      `repos/${REPO}/commits/${sha}/check-runs?per_page=100&page=${page}`,
-      "[.check_runs[] | {name, status, conclusion, app: .app.slug}]",
-      options,
-    );
-    const rows = JSON.parse(part);
-    runs.push(...rows.filter((run) => run.app === "github-actions"));
-    if (rows.length < 100) return runs;
+    const rows = JSON.parse(askGitHub(`${route}per_page=100&page=${page}`, filter, options));
+    all.push(...rows);
+    if (rows.length < 100) return all;
   }
+}
+
+export function readRuns(sha, options) {
+  const runs = readAll(
+    `repos/${REPO}/actions/workflows/ci.yml/runs?head_sha=${sha}&`,
+    "[.workflow_runs[] | {id, event, status}]",
+    options,
+  );
+  return runs.map((run) => ({
+    ...run,
+    jobs: readAll(
+      `repos/${REPO}/actions/runs/${run.id}/jobs?`,
+      "[.jobs[] | {name, status, conclusion}]",
+      options,
+    ),
+  }));
 }
 
 function shaOf(word) {
@@ -66,12 +85,16 @@ function shaOf(word) {
   throw new Error(`${word} is no pull request, no full SHA and no commit here`);
 }
 
+export function exitOf({ state }) {
+  return state === "green" ? 0 : 1;
+}
+
 if (isMain(import.meta.url)) {
   try {
     const sha = shaOf(process.argv[2] ?? "HEAD");
     const found = judgeRuns(readRuns(sha));
     console.log(saySha(sha, found));
-    process.exitCode = found.state === "green" ? 0 : 1;
+    process.exitCode = exitOf(found);
   } catch (error) {
     console.error(`ci:state: ${error.message}`);
     process.exitCode = 2;
