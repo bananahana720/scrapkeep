@@ -115,7 +115,7 @@ class Contacts extends Node3D:
 		visibility_changed.connect(_sync)
 		parent.add_child(self)
 		if parent.has_signal(&"lens_took"):
-			parent.connect(&"lens_took", func(gone: bool) -> void:
+			var _heard := Signal(parent, &"lens_took").connect(func(gone: bool) -> void:
 				_host_gone = gone
 				_sync())
 

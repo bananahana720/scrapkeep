@@ -462,6 +462,7 @@ func _net_stays() -> void:
 	await physics_frame
 
 
+@warning_ignore_start("unsafe_method_access")
 # The patches under the feet hang on the picture, not on the machine: they are given out and taken back.
 func _patch_goes(kind: String) -> void:
 	var lens: Camera3D = _game.ctx.camera.cam
@@ -478,10 +479,11 @@ func _patch_goes(kind: String) -> void:
 			patch.project(Transform3D.IDENTITY, Vector3.UP, Vector3.LEFT, Vector3.RIGHT)
 			await process_frame
 		seen.append(patch.multimesh != null)
-	_t.check("%s: gone at the lens, it leaves no dark patch on the ground" % kind, not seen[1])
-	_t.check("%s: drawn, it has its patch" % kind, seen[0] and seen[2], str(seen))
+	var _left := _t.check("%s: gone at the lens, it leaves no dark patch on the ground" % kind, not seen[1])
+	var _kept := _t.check("%s: drawn, it has its patch" % kind, seen[0] and seen[2], str(seen))
 	machine.queue_free()
 	await physics_frame
+@warning_ignore_restore("unsafe_method_access")
 
 
 # Six stand round the ball, 5 m from it and then in a ring 5 m across. The lens is low, 5 m behind the ball, and looks
