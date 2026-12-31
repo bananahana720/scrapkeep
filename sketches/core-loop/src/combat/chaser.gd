@@ -675,7 +675,7 @@ func _circle(to_ball: Vector3) -> Vector3:
 # off through the way out and miss its turn. One that still stands in the way out may go round to leave it.
 func _round_block(way: Vector3, delta: float) -> Vector3:
 	var to_ball := _flat_to_ball()
-	if state == State.CHASE and LandingBook.slow() and to_ball.length() < LandingBook.EXIT_REACH and way.dot(to_ball.normalized()) < way.length() * 0.5 and not LandingBook.in_exit(global_position):
+	if state == State.CHASE and LandingBook.slow() and to_ball.length() < LUNGE_RANGE and way.dot(to_ball.normalized()) < way.length() * 0.5 and not LandingBook.in_exit(global_position):
 		_skirt_left = 0.0
 		return way
 	return super(way, delta)
