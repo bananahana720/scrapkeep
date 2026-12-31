@@ -9,7 +9,9 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FiredClay := preload("res://src/world/fired_clay.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const KilnRoad := preload("res://src/presentation/kiln_road.gd")
+const BlastDust := preload("res://src/world/blast_dust.gd")
 const KilnBodies := preload("res://src/presentation/kiln_bodies.gd")
+const KilnDoor := preload("res://src/presentation/kiln_door.gd")
 
 const GREY := Color(0.42, 0.42, 0.44)
 const FIRE := Color(1.0, 0.52, 0.16)
@@ -18,7 +20,12 @@ const WAX := Color(0.78, 0.66, 0.40)
 const CLAY := Color(0.95, 0.68, 0.52)
 const SOOT := Color(0.03, 0.028, 0.03)
 const TRAIL_S := 0.67
-const STEAM_THIN_M := Vector2(6.0, 26.0)
+# How large the steam of a cold ball is and that of a white one, and how many clouds of it there can be at once.
+const STEAM_SCALE := Vector2(0.45, 1.15)
+const CLOUDS := 3
+# It bursts where the ball is so long after, or its whole show would be behind the camera.
+const STEAM_AHEAD_S := 0.4
+const STEAM_AHEAD_M := 14.0
 const FLAME_MPS := 6.0
 # Lights outlive a stage, so there are always the same few, and they go to what burns nearest to the ball.
 const LIGHTS := 6
@@ -40,6 +47,7 @@ var _shell_look: ShaderMaterial
 var _sparks: GPUParticles3D
 var _trail: GPUParticles3D
 var _trail_s := 0.0
+var _clouds: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -51,6 +59,7 @@ func _ready() -> void:
 		_lights.append(light)
 	add_child(_lamp)
 	_dress_ball()
+	_dress_steam()
 
 
 # Everything that belongs to `from` hangs under it and goes when it goes.
@@ -69,12 +78,11 @@ func show_works(ball_ref, from: HeatWorks, ground := Callable()) -> void:
 		_views.append(_view(r))
 		if r.kind == "draught" and works.land.is_valid():
 			_on.add_child(KilnRoad.over(r, works.land))
-	works.thrown.connect(func(at: Vector3, heat: float, _velocity: Vector3) -> void:
+	works.thrown.connect(func(at: Vector3, heat: float, velocity: Vector3) -> void:
 		_trail_s = TRAIL_S
-		_puff(at, heat))
-	works.burst.connect(func(at: Vector3) -> void:
-		for i in 5:
-			_puff(at + Vector3(sin(i * TAU / 5.0) * 7.0, 0.0, cos(i * TAU / 5.0) * 7.0), 1.0))
+		_steam(at + (Vector3(velocity.x, 0.0, velocity.z) * STEAM_AHEAD_S).limit_length(STEAM_AHEAD_M), heat))
+	# What was in the kiln goes up out of its stump.
+	works.burst.connect(func(at: Vector3) -> void: _steam(at, 1.0))
 
 
 func _view(r: Dictionary) -> Node3D:
@@ -126,7 +134,7 @@ func _view(r: Dictionary) -> Node3D:
 
 
 func _bed(r: Dictionary) -> Node3D:
-	return _lay(HeatBeds.pool(r, GlassWorks.SaltPans.is_pan(r)) if r.kind == "pool" else HeatBeds.fire(r), r.frame)
+	return _lay(HeatBeds.pool(r, GlassWorks.SaltPans.is_pan(r)) if r.kind == "pool" else HeatBeds.fire(r, works.land), r.frame)
 
 
 func _lay(view: Node3D, at: Transform3D) -> Node3D:
@@ -245,11 +253,9 @@ func _bottle(r: Dictionary) -> Node3D:
 
 # A gate in the door of a kiln is that door, bricked up.
 func _wicket(r: Dictionary) -> Node3D:
-	var view := KilnBodies.wicket(r.size)
-	_on.add_child(view)
-	view.top_level = true
-	view.global_transform = r.frame * view.transform
-	return view
+	var door := KilnDoor.new()
+	door.build(r)
+	return _lay(door, r.frame)
 
 
 # What gives light now: [place, colour, energy, range].
@@ -365,30 +371,25 @@ static func _embers(size: Vector3) -> GPUParticles3D:
 	return out
 
 
-func _puff(at: Vector3, heat: float) -> void:
-	var out := cloud(70, 1.6, Vector2(5, 5), Color(0.95, 0.97, 1.0, 0.3), Color(0.8, 0.86, 0.95, 0.0))
-	out.one_shot = true
-	out.explosiveness = 0.94
-	# Steam between the camera and the ball is thin, so the flight it gives stays in sight.
-	var look: StandardMaterial3D = (out.draw_pass_1 as QuadMesh).material
-	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	look.distance_fade_min_distance = STEAM_THIN_M.x
-	look.distance_fade_max_distance = STEAM_THIN_M.y
-	var way: ParticleProcessMaterial = out.process_material
-	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	way.emission_sphere_radius = 1.5
-	way.direction = Vector3.UP
-	way.spread = 62.0
-	way.initial_velocity_min = 5.0 + 6.0 * heat
-	way.initial_velocity_max = 10.0 + 18.0 * heat
-	way.damping_min = 8.0
-	way.damping_max = 14.0
-	way.gravity = Vector3(0, 2, 0)
-	add_child(out)
-	out.top_level = true
-	out.global_position = at
-	out.emitting = true
-	out.finished.connect(out.queue_free)
+# The steam of a ball that is quenched, the oldest cloud used again.
+func _steam(at: Vector3, heat: float) -> void:
+	var one: Dictionary = _clouds.pop_front()
+	_clouds.append(one)
+	one.on.global_position = at + Vector3.DOWN * 0.7
+	one.on.scale = Vector3.ONE * lerpf(STEAM_SCALE.x, STEAM_SCALE.y, minf(1.0, heat))
+	var steam: BlastDust = one.steam
+	steam.stand_on(at.y - 1.0)
+	one.t = 0.0
+
+
+func _dress_steam() -> void:
+	for i in CLOUDS:
+		var on := Node3D.new()
+		add_child(on)
+		on.top_level = true
+		var steam := BlastDust.new()
+		steam.build_steam(on, i + 1)
+		_clouds.append({"on": on, "steam": steam, "t": BlastDust.GONE_S})
 
 
 func _dress_ball() -> void:
@@ -449,6 +450,11 @@ func _process(delta: float) -> void:
 		_wait = LIGHTS_EVERY_S
 		_share_lights(at)
 	_glass.show_now(delta, at)
+	for one in _clouds:
+		if one.t < BlastDust.GONE_S:
+			one.t += delta
+			var steam: BlastDust = one.steam
+			steam.pose(one.t)
 	for i in _views.size():
 		var r: Dictionary = works.rows[i]
 		var view := _views[i]
@@ -461,7 +467,10 @@ func _process(delta: float) -> void:
 					_burn(r, view)
 				continue
 			"melt", "gate", "bubble":
-				view.visible = not r.open
+				if view is KilnDoor:
+					(view as KilnDoor).show_now(delta)
+				else:
+					view.visible = not r.open
 			"bottle":
 				(view as KilnBodies).show_now(at, delta)
 		_show_share(r, view)

@@ -27,6 +27,18 @@ const CREST_TO_M := 620.0
 const CREST_BIT_M := 4.0
 const CREST_FALL := Vector2(20.0, 26.0)
 const FAR_M := 130.0
+# Its holes glow in a row of so many along each side, from here to there as the model has them.
+const EMBER := preload("res://assets/shaders/ember_row.gdshader")
+const HOLES := 10
+const HOLES_FROM := Vector3(-18.4, 2.0, 4.6)
+const HOLES_TO := Vector3(12.4, 9.6, 4.6)
+# More such rows are cut into the wall under them, climbing with it: so many, each of so many holes this far apart, on heights
+# between these. A hole in a wall is no solid.
+const WALL_ROWS := 17
+const WALL_HOLES := Vector2i(5, 9)
+const WALL_HOLE_M := 5.5
+const WALL_CLIMB_M := 1.1
+const WALL_HIGH := Vector2(70.0, 122.0)
 
 
 # The middles of the chambers that fit along that draught, lowest first. Empty for a draught in the open.
@@ -99,7 +111,9 @@ static func over(r: Dictionary, land: Callable) -> Node3D:
 	for part in parts:
 		_stand(out, part[0], part[1])
 	if not parts.is_empty():
-		_stand(out, FAR_KILN, crests(land))
+		var on_crest := crests(land)
+		_stand(out, FAR_KILN, on_crest)
+		out.add_child(_glow(embers(on_crest, land)))
 	return out
 
 
@@ -122,9 +136,52 @@ static func crests(land: Callable) -> Array[Transform3D]:
 					next += way * CREST_BIT_M
 				# Some climb to the left and some to the right, and no two are of one size.
 				var along := Basis(Vector3.UP, turn + (PI if odd > 0.5 else 0.0))
-				out.append(Transform3D(along.scaled(Vector3.ONE * (0.8 + 0.5 * odd)), at))
+				out.append(Transform3D(along.scaled(Vector3.ONE * (1.15 + 0.6 * odd)), at))
 				break
 			far += CREST_BIT_M
+	return out
+
+
+# Where fire is seen from afar: in the holes of the kilns on the crest, on the side toward the park, and in the rows cut into the wall.
+static func embers(on_crest: Array[Transform3D], land: Callable) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for at in on_crest:
+		var inward := -1.0 if at.basis.z.dot(at.origin) > 0.0 else 1.0
+		for i in HOLES:
+			var p := HOLES_FROM.lerp(HOLES_TO, float(i) / (HOLES - 1))
+			var _hole := out.append(at * Vector3(p.x, p.y, p.z * inward))
+	for i in range(1, WALL_ROWS):
+		var odd := fposmod(sin(i * 5.7) * 437.5, 1.0)
+		var other := fposmod(odd * 71.3, 1.0)
+		var high := lerpf(WALL_HIGH.x, WALL_HIGH.y, other)
+		var turn := TAU * (i + 0.7 * odd) / WALL_ROWS
+		for k in WALL_HOLES.x + int(odd * (WALL_HOLES.y - WALL_HOLES.x)):
+			var here := turn + k * WALL_HOLE_M / 340.0
+			var climb := high + k * WALL_CLIMB_M * (1.0 if odd > 0.5 else -1.0)
+			var way := Vector3(sin(here), 0.0, cos(here))
+			var far := CREST_FROM_M - 60.0
+			while far < CREST_TO_M and land.call(way.x * far, way.z * far) < climb:
+				far += 1.0
+			if far < CREST_TO_M:
+				var _hole := out.append(way * (far - 0.8) + Vector3.UP * climb)
+	return out
+
+
+static func _glow(places: PackedVector3Array) -> MultiMeshInstance3D:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = QuadMesh.new()
+	many.instance_count = places.size()
+	for i in places.size():
+		many.set_instance_transform(i, Transform3D(Basis.IDENTITY, places[i]))
+	var look := ShaderMaterial.new()
+	look.shader = EMBER
+	var out := MultiMeshInstance3D.new()
+	out.name = "Embers"
+	out.multimesh = many
+	out.material_override = look
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.top_level = true
 	return out
 
 

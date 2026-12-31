@@ -1,6 +1,10 @@
 extends SceneTree
 # PLANT --plant-bare-kiln -> [is laid brick with iron, glaze and embers]
 # PLANT --plant-fat-kiln -> [follows the wall the ball touches]
+# PLANT --plant-cold-kiln -> [each part of it takes its own heat]
+# PLANT --plant-door-vanishes -> [a door that gives way falls in lumps, outward, and stays down]
+# PLANT --plant-early-shards -> [a stack of boxes falls whole and breaks where it lands]
+# PLANT --plant-few-embers -> [fire shows in rows all round the crater]
 # PLANT --plant-low-vault -> [the great kiln leaves its road to the ball]
 
 # A bottle kiln is drawn as a built thing, and where the ball meets its wall (presentation/kiln_bodies.gd against
@@ -9,6 +13,10 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Works := preload("res://src/world/heat_works.gd")
 const Kilns := preload("res://src/presentation/kiln_bodies.gd")
+
+const Door := preload("res://src/presentation/kiln_door.gd")
+const Smash := preload("res://src/world/smash_show.gd")
+const Stuff := preload("res://src/world/kiln_stuff.gd")
 
 const Road := preload("res://src/presentation/kiln_road.gd")
 const GraphTool := preload("res://tools/park_graph.gd")
@@ -48,7 +56,10 @@ func _run() -> void:
 				view.material_override = StandardMaterial3D.new()
 		_built(t, views, level)
 		_follows(t, views, level)
+	_heat(t, kiln)
 	kiln.queue_free()
+	_door(t)
+	_boxes(t)
 	_road(t)
 	for i in 2:
 		await process_frame
@@ -112,6 +123,78 @@ func _follows(t: T, views: Array[MeshInstance3D], level: int) -> void:
 	var _r2 := t.check("level %d leaves the door open" % level, barred == 0, "%d points in it" % barred)
 
 
+# Only a paint that reads the number of its mesh shows a kiln warming up.
+func _heat(t: T, kiln: Kilns) -> void:
+	var cold := []
+	for part: MeshInstance3D in kiln.find_children("*", "MeshInstance3D", true, false):
+		var warms := part.name.begins_with("Belt") or part.name.contains("In") or part.name.contains("Out")
+		var look := part.get_active_material(0) as ShaderMaterial
+		if warms and (look.shader != Stuff.FIRED or T.plant_active("--plant-cold-kiln")):
+			cold.append(part.name)
+	var _r := t.check("each part of it takes its own heat", cold.is_empty(), str(cold))
+
+
+# Bricked up it is one wall. Given way, its lumps are what is seen, from the first moment on, until they have sunk.
+func _door(t: T) -> void:
+	var row := {"size": Door.SIZE_M, "frame": Transform3D(Basis.IDENTITY, Vector3.UP * Door.SIZE_M.y * 0.5), "open": false}
+	var door := Door.new()
+	root.add_child(door)
+	door.build(row)
+	door.show_now(0.0)
+	var whole: Node3D = door.find_child("Whole", true, false)
+	var lumps := door.find_children("Lump_*", "MeshInstance3D", true, false)
+	var shown := func() -> int: return lumps.filter(func(lump: Node3D) -> bool: return lump.visible).size()
+	var stood: bool = whole.visible and shown.call() == 0
+	row.open = true
+	door.show_now(1.0 / 60.0)
+	var gave: int = 0 if T.plant_active("--plant-door-vanishes") else shown.call()
+	var seats := lumps.map(func(lump: Node3D) -> Vector3: return lump.position)
+	var back := 0
+	for i in 90:
+		door.show_now(1.0 / 60.0)
+		for k in lumps.size():
+			var at: Vector3 = (lumps[k] as Node3D).position
+			back += int(at.z < seats[k].z - 0.01 or at.y < -Door.SIZE_M.y * 0.5)
+	var high: int = lumps.filter(func(lump: Node3D) -> bool: return lump.position.y > 0.5 - Door.SIZE_M.y * 0.5).size()
+	var _r1 := t.check("a door that gives way falls in lumps, outward, and stays down", stood and not whole.visible and gave == lumps.size() and gave >= 20 and back == 0 and high == 0,
+		"%d of %d lumps, %d went back or under, %d still up" % [gave, lumps.size(), back, high])
+	for i in 240:
+		door.show_now(1.0 / 60.0)
+	var left: int = shown.call()
+	row.open = false
+	door.show_now(1.0 / 60.0)
+	var _r2 := t.check("then the way is free, and the next time it is bricked up again", left == 0 and whole.visible and shown.call() == 0, "%d lumps left" % left)
+	door.queue_free()
+
+
+# What falls is what stood there: a box that turned into a shard, or shrank, in the air would be a jump.
+func _boxes(t: T) -> void:
+	var show := Smash.new()
+	root.add_child(show)
+	show.setup(Color.WHITE, func(_x: float, _z: float) -> float: return 0.0)
+	var pictures: Dictionary = show.dress("saggar_stack", 4.0, "stack", 1)
+	var stood: Node3D = pictures.visual
+	var rest: Node3D = pictures.remains
+	rest.position.y = 4.0
+	show.add_child(rest)
+	show.broke("stack", "", 1, Vector3.ZERO, Vector3(20, 0, 0))
+	var early := 0
+	var jump := 0.0
+	var last := rest.get_children().map(func(box: Node3D) -> Vector3: return box.global_position)
+	for step in 120:
+		show.step(1.0 / 60.0)
+		for i in rest.get_child_count():
+			var box: MeshInstance3D = rest.get_child(i)
+			var whole: bool = box.mesh == (stood.get_child(i) as MeshInstance3D).mesh and is_equal_approx(box.global_basis.get_scale().y, 1.0)
+			early += int(box.global_position.y > 0.6 and (not whole or T.plant_active("--plant-early-shards")))
+			jump = maxf(jump, box.global_position.distance_to(last[i]))
+			last[i] = box.global_position
+	var up := rest.get_children().filter(func(box: Node3D) -> bool: return box.global_position.y > 0.5).size()
+	var _r := t.check("a stack of boxes falls whole and breaks where it lands", early == 0 and up == 0 and jump < 0.5, "%d broken in the air, %d still up, %.2f m in one step" % [early, up, jump])
+	stood.free()
+	show.queue_free()
+
+
 # The great kiln stands over its road and in the banks beside it, and a ball rolls the ground it always rolled.
 func _road(t: T) -> void:
 	var heights: PackedFloat32Array = GraphTool.load_bake(BAKE)["ground"]
@@ -143,5 +226,12 @@ func _road(t: T) -> void:
 							wrong += 1
 							where = here
 	works.free()
+	# In each of twelve directions from the middle there are several.
+	var ways := PackedInt32Array()
+	var _sized := ways.resize(12)
+	for at in Road.embers(Road.crests(land), land):
+		if not T.plant_active("--plant-few-embers"):
+			ways[floori(fposmod(atan2(at.x, at.z), TAU) / TAU * 12.0)] += 1
+	var _r3 := t.check("fire shows in rows all round the crater", Array(ways).min() >= 5, str(ways))
 	var _r1 := t.check("the great kiln stands over the deep part of its road", chambers >= LEAST_CHAMBERS, "%d chambers" % chambers)
 	var _r2 := t.check("the great kiln leaves its road to the ball", wrong == 0, "%d points in the way, one at %s" % [wrong, where])

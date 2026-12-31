@@ -4,8 +4,10 @@ extends RefCounted
 
 const FiredClay := preload("res://src/world/fired_clay.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
+const SHARD := &"shard"
 const SAGGARS := preload("res://assets/models/kilns/saggars.glb")
 const BRICK := preload("res://assets/shaders/kiln_brick.gdshader")
+const FIRED := preload("res://assets/shaders/kiln_fired.gdshader")
 const IRON_ALBEDO := preload("res://assets/textures/pbr/nb3_w1_sluice_iron_albedo.png")
 const IRON_NORMAL := preload("res://assets/textures/pbr/nb3_w1_sluice_iron_normal.png")
 const IRON_ROUGHNESS := preload("res://assets/textures/pbr/nb3_w1_sluice_iron_roughness.png")
@@ -30,6 +32,8 @@ const STUFF := {
 	"glazed_brick_brown": {"tint": Color(0.34, 0.17, 0.07), "scan": 0.25, "rough": 0.22, "relief": 0.35},
 	"iron_belt": {"tint": Color(0.62, 0.6, 0.6), "metal": 0.7, "tile_m": 2.0, "relief": 1.0, "glow": Vector2(0.0, 2.2), "of": "iron"},
 	"iron_frame": {"tint": Color(0.62, 0.6, 0.6), "metal": 0.7, "tile_m": 2.0, "relief": 1.0, "of": "iron"},
+	"fire_bar": {"tint": Color(0.42, 0.38, 0.37), "metal": 0.55, "tile_m": 2.0, "relief": 1.2, "glow": Vector2(0.10, 0.0), "of": "iron"},
+	"coal": {"tint": Color(0.055, 0.055, 0.065), "scan": 0.5, "rough": 0.6, "tile_m": 1.3, "relief": 1.4, "of": "clay"},
 	"clay": {"tint": Color(0.60, 0.42, 0.29), "scan": 0.6, "tile_m": 2.6, "relief": 1.4, "of": "clay"},
 	# No box is fired like the next.
 	"clay_pale": {"tint": Color(0.74, 0.58, 0.43), "scan": 0.6, "tile_m": 2.6, "relief": 1.4, "of": "clay"},
@@ -47,13 +51,15 @@ static func reset_for_tests() -> void:
 	_paints.clear()
 
 
-static func paint(slot: String) -> ShaderMaterial:
-	if _paints.has(slot):
-		return _paints[slot]
+# `fired`: its meshes take heat, each its own ("heat").
+static func paint(slot: String, fired := false) -> ShaderMaterial:
+	var own := slot + ("!" if fired else "")
+	if _paints.has(own):
+		return _paints[own]
 	var stuff: Dictionary = STUFF[slot]
 	var scan: Array = SCANS[stuff.get("of", "brick")]
 	var out := ShaderMaterial.new()
-	out.shader = BRICK
+	out.shader = FIRED if fired else BRICK
 	out.resource_name = slot
 	out.set_shader_parameter("pigment", scan[0])
 	out.set_shader_parameter("bumps", scan[1])
@@ -64,19 +70,19 @@ static func paint(slot: String) -> ShaderMaterial:
 		if key != "of":
 			out.set_shader_parameter(key, stuff[key])
 	out.set_shader_parameter(LoosePaint.FIELD, LoosePaint.WHOLE)
-	_paints[slot] = out
+	_paints[own] = out
 	return out
 
 
-static func dress(root: Node) -> void:
+static func dress(root: Node, fired := false) -> void:
 	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		for i in view.mesh.get_surface_count():
-			view.set_surface_override_material(i, paint(view.mesh.surface_get_material(i).resource_name))
+			view.set_surface_override_material(i, paint(view.mesh.surface_get_material(i).resource_name, fired))
 
 
-# A stack of clay boxes, `count` high, about the middle of its solid. Nobody sets the next one down quite straight. `fallen`: as
-# they lie once it has gone over, some of them in half.
-static func saggars(size: Vector3, count: int, index: int, half_height: float, fallen := false) -> Node3D:
+# A stack of clay boxes, `count` high, about the middle of its solid. Nobody sets the next one down quite straight. `falls`: one
+# that goes over, and each box knows the shard that is left of it (SHARD).
+static func saggars(size: Vector3, count: int, index: int, half_height: float, falls := false) -> Node3D:
 	var out := Node3D.new()
 	var model := SAGGARS.instantiate()
 	var kinds := model.find_children("Saggar_*", "MeshInstance3D", true, false)
@@ -85,8 +91,6 @@ static func saggars(size: Vector3, count: int, index: int, half_height: float, f
 		var odd := fposmod(sin(index * 7.1 + i * 12.9) * 437.5, 1.0)
 		# Mostly lidded, some open, one in seven cracked. The top one wears a lid.
 		var kind := 0 if odd < 0.5 or i == count - 1 else (1 if odd < 0.85 else 2)
-		if fallen and odd > 0.4:
-			kind = 3
 		var view := MeshInstance3D.new()
 		view.mesh = (kinds[kind] as MeshInstance3D).mesh
 		for s in view.mesh.get_surface_count():
@@ -97,6 +101,8 @@ static func saggars(size: Vector3, count: int, index: int, half_height: float, f
 		view.position = Vector3(cos(way) * lean, (i + 0.5) * size.y * 1.05 - half_height, sin(way) * lean)
 		view.rotation = Vector3((odd - 0.5) * 0.03, PI * 0.5 * (i % 4) + (odd - 0.5) * 0.12, 0.0)
 		view.visibility_range_end = SAGGARS_SEEN_M
+		if falls:
+			view.set_meta(SHARD, (kinds[3] as MeshInstance3D).mesh)
 		out.add_child(view)
 	model.free()
 	return out
