@@ -14,11 +14,13 @@ const RIM := 40.0
 # The fifth blow opens a cap and tears the horn off. The line opens it in one swing.
 const RAM := 0.2
 const WAITS := 0.99
+# From here on the ring looks full, the sign asks for the release, and whoever lets go now has the cap open.
+const NEARLY := 0.95
 const HELP := 20.0
 const REVERSE := 2.8
 const CREST := 3.1
 # Without a wave the wheel is down again this long after it went up in the last round.
-const LONGEST_UP := 4.0
+const LONGEST_UP := 5.6
 # In the second round the wheel climbs this far, in this time, once the line turns the pump the right way.
 const CLIMB := 8.0
 const CLIMB_TIME := 1.0
@@ -52,7 +54,7 @@ var _extra := 0.0
 
 
 func fuse_seconds() -> float:
-	return maxf(LAST_STRAND, FUSE - 0.30 * (phase - 1))
+	return FUSE - 0.30 * float(phase == 2)
 
 
 # How far round the pump opens a cap.
@@ -117,6 +119,11 @@ func ready() -> bool:
 	return hooked and lift >= 1.0
 
 
+# Whether letting go now opens the cap.
+func counts() -> bool:
+	return hooked and lift >= NEARLY
+
+
 # How far the pull on this line has come, whatever the pawl kept from the ones before it.
 func pull_share() -> float:
 	return clampf((lift - _held_from) / (1.0 - _held_from), 0.0, 1.0) if hooked and _held_from < 1.0 else 0.0
@@ -160,9 +167,10 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 	var radius := offset.length()
 	if not attached:
 		if hooked:
-			var opened := ready() and released
+			var opened := released and counts()
 			_clear_line()
 			if opened:
+				lift = 1.0
 				return Beat.OPEN
 			lift = minf(lift, 0.8)
 			return Beat.EARLY
