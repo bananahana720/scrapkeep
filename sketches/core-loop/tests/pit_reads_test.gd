@@ -11,6 +11,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Rig := preload("res://src/combat/pit_hoist_rig.gd")
+const Fight := preload("res://src/combat/pit_fight.gd")
 const Ore := preload("res://src/combat/pit_ore_fall.gd")
 
 const RATES := [60, 90, 120]
@@ -195,6 +196,28 @@ func _pass(hz: int, row: Array) -> void:
 		t.check("%s: the cage moves at once" % id, cage >= 0.0 and cage <= CAGE_WITHIN, "%.2f s" % cage)
 
 
+# The next slam opens the machine, or it sinks out of the harpoon's reach.
+func _hook_sign_goes(hz: int, rig: Rig, hoist: Hoist, far: Vector3) -> void:
+	var told: T = t
+	var _same := told.eq("the sign and the harpoon share one height", Hoist.HOOK_FROM, Fight.GRAB_HEIGHT)
+	for change: String in ["open", "low"]:
+		hoist.height = Hoist.LEVEL * 0.8
+		hoist.speed = 0.0
+		hoist.open_left = 0.0
+		rig.refuse(far, true)
+		await physics_frame
+		var shown := rig.hook_shown()
+		hoist.open_left = 3.0 if change == "open" else 0.0
+		hoist.height = Hoist.LEVEL if change == "open" else Hoist.HOOK_FROM - 0.5
+		await physics_frame
+		await physics_frame
+		var _gone := told.check("the hook's sign goes at once when the machine is %s, at %d Hz" % [change, hz], shown and not rig.hook_shown())
+		rig.refuse(far, true)
+		await physics_frame
+		var _none := told.check("and none comes while it is %s, at %d Hz" % [change, hz], not rig.hook_shown())
+	hoist.open_left = 0.0
+
+
 # The raised machine shut: the first shot and the first ram that take nothing are answered, and the hook's sign shows.
 func _refusals(hz: int) -> void:
 	_fresh(false)
@@ -221,24 +244,7 @@ func _refusals(hz: int) -> void:
 				game.ctx.spawner.strike(warden, blow, 40.0)
 		said.append(heard.count("hoist_tap") if warden.chunks_left() == chunks else -1)
 		hooks.append(rig.hook_shown())
-	t.eq("the sign and the harpoon share one height", Hoist.HOOK_FROM, pit.GRAB_HEIGHT)
-	# The next slam opens it, or it sinks out of the harpoon's reach.
-	for change: String in ["open", "low"]:
-		pit.hoist.height = Hoist.LEVEL * 0.8
-		pit.hoist.speed = 0.0
-		pit.hoist.open_left = 0.0
-		rig.refuse(far, true)
-		await physics_frame
-		var shown: bool = rig.hook_shown()
-		pit.hoist.open_left = 3.0 if change == "open" else 0.0
-		pit.hoist.height = Hoist.LEVEL if change == "open" else Hoist.HOOK_FROM - 0.5
-		await physics_frame
-		await physics_frame
-		t.check("the hook's sign goes at once when the machine is %s, at %d Hz" % [change, hz], shown and not rig.hook_shown())
-		rig.refuse(far, true)
-		await physics_frame
-		t.check("and none comes while it is %s, at %d Hz" % [change, hz], not rig.hook_shown())
-	pit.hoist.open_left = 0.0
+	await _hook_sign_goes(hz, rig, pit.hoist, far)
 	t.eq("the first shot and the first ram that take nothing say so, the next ones at once do not, at %d Hz" % hz, said, [1, 0, 1, 0])
 	pit.on_chunk_lost(warden, 3)
 	heard.clear()
