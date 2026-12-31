@@ -1,7 +1,8 @@
-extends "res://tests/rivet_full_cut_late_test.gd"
+extends "res://tests/rivet_full_cut_late_test.gd"  # old map: none, it sets the table to park itself
 
 # In a player's game nobody waits for the workers of a Full Cut. When they are late, the cut lands CUT_LATEST ticks
 # after the blow on whoever stands in it with nothing between, once, and its scar follows when they are done.
+
 
 
 func _initialize() -> void:
@@ -27,6 +28,9 @@ func _run() -> void:
 	wall.add_child(collision)
 	_game.add_child(wall)
 	wall.global_position = at + Vector3.RIGHT * 9.0
+	# The first cut here reads the shapes of the ground, on workers of its own.
+	_kit.full_cut(at, Vector3.LEFT, 1.0)
+	_kit.full_cut(at, Vector3.RIGHT, 1.0)
 	await _fresh()
 	_kit.cut_ticks = Kit.CUT_TICKS
 	_kit.cuts_wait = false
@@ -34,12 +38,6 @@ func _run() -> void:
 	var hidden := _enemy("chaser", 14.0)
 	hidden.set_physics_process(false)
 	await physics_frame
-
-	# The first cut here reads the shapes of the ground, on workers of its own.
-	_kit.full_cut(at, Vector3.LEFT, 1.0)
-	_kit.full_cut(at, Vector3.RIGHT, 1.0)
-	_kit._clear()
-	_struck.clear()
 
 	var gate := Semaphore.new()
 	var held: Array[int] = []
