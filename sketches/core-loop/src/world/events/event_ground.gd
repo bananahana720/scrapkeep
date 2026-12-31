@@ -16,6 +16,7 @@ const WATER_FILLS_FROM := 0.1
 const RIM_UNDER_M := 0.03
 # Ground this little under the water counts as dry, so rounding draws no sheet that only touches it.
 const WATER_THIN_M := 0.001
+const MARK_LIFT_M := 0.15
 
 
 class Surface:
@@ -225,6 +226,30 @@ static func edge_shapes(half: Vector2) -> Array:
 		_rectangle(Vector2(-half.x, inset.y), half),
 		_rectangle(Vector2(-half.x, -inset.y), Vector2(-inset.x, inset.y)),
 		_rectangle(Vector2(inset.x, -inset.y), Vector2(half.x, inset.y))]
+
+
+# The sign of a place where something is about to stand: a thin fill named `fill_name`, so the ground stays readable
+# inside, and a rimmed line round it named "Footprint". `surfaces` are those two; mark_arrays() makes them flat over
+# the ground. Both lie clear of it, or the fill breaks into patches.
+static func footprint_mark(geometry: Dictionary, fill_name: String, surfaces: Array) -> Node3D:
+	var mark := Node3D.new()
+	var meshes: Array = surfaces.map(func(surface: Surface) -> ArrayMesh:
+		return surface.mesh if surface.mesh != null else surface.finish().mesh)
+	var mesh := MeshInstance3D.new()
+	mesh.name = fill_name
+	mesh.mesh = meshes[0]
+	mesh.material_override = Palette.unshaded(Palette.HAZARD)
+	see_through(mesh.material_override as StandardMaterial3D)
+	mesh.position = Vector3.UP * MARK_LIFT_M
+	mark.add_child(mesh)
+	var line := MeshInstance3D.new()
+	line.name = "Footprint"
+	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	line.mesh = meshes[1]
+	line.material_override = edge_line(Palette.HAZARD, geometry)
+	line.position = Vector3.UP * (MARK_LIFT_M + 0.02)
+	mark.add_child(line)
+	return mark
 
 
 static func edge_line(tone: Color, geometry: Dictionary) -> ShaderMaterial:
@@ -854,6 +879,8 @@ static func plan_overlays(world, items: Array) -> Dictionary:
 	var work := func() -> void:
 		for item: Dictionary in items:
 			out[item.id] = overlay_surface_arrays(ground, item.kind, item.geometry)
+			if item.get("marked", false):
+				out[item.id + "_mark"] = mark_arrays(ground, item.geometry)
 	var reach := {}
 	for item: Dictionary in items:
 		reach[item.id] = _rect_bounds(item.geometry.at, item.geometry.half, item.geometry.yaw)
@@ -874,6 +901,19 @@ static func planned_overlay(world, plan: Dictionary, id: String) -> Dictionary:
 	if surface.mesh == null:
 		surface.finish()
 	return {"surface": surface}
+
+
+# The fill and the line of footprint_mark(), as the plan of an item with "marked" holds them. Empty: draw them now.
+static func planned_mark(world: Variant, plan: Dictionary, id: String) -> Array:
+	if planned_overlay(world, plan, id).is_empty():
+		return []
+	var made: Dictionary = plan["out"]
+	return made.get(id + "_mark", [])
+
+
+static func mark_arrays(world: Variant, geometry: Dictionary) -> Array:
+	return [[_rectangle(-geometry.half, geometry.half)], edge_shapes(geometry.half)].map(func(shapes: Array) -> Surface:
+		return project_surface_arrays(world, geometry, shapes))
 
 
 static func _overlay_under(world, reach: Rect2) -> bool:
