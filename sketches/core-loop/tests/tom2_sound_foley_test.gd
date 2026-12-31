@@ -190,14 +190,29 @@ func _check_element_onsets() -> void:
 
 func _check_world_foley() -> void:
 	var renders := {}
-	for world in [1, 2, 3]:
+	var tunes := {}
+	for world: int in [1, 2, 3, 4]:
+		tunes[SfxBank.world_stinger(world)] = SfxBank.samples(SfxBank.world_stinger(world))
+		var _likes := _t.eq("a gate and a lift of world %d sound like it" % world, _gate_and_lift({"world": world}), ["foley_w%d_gate" % world, "foley_w%d_contraption" % world])
+		for id in _gate_and_lift({"world": world}):
+			var _mixed := _t.eq("%s stands in a fight where the clank does: its part, down in a crowd, one voice, a gap" % id,
+				[MixRows.fight_part("world_fact", id), id in MixRows.CROWD_SOUNDS, MixRows.VOICE_LIMIT.get(id), MixRows.MIN_GAP_MS.has(id)],
+				[MixRows.fight_part("world_fact", "clank"), true, 1, true])
 		for kind in FoleyAudio.WORLD_FOLEY_KINDS:
 			var id := FoleyAudio.world_foley_id(world, kind)
 			_t.check("world foley %s has recipe and trim" % id, SfxBank.has_recipe(id) and SfxBank.TRIM_DB.has(id))
 			var wav := FoleyAudio.world_foley_stream(world, kind)
 			_t.check("world foley %s streams non-silent" % id, wav != null and Synth.wav_peak(wav) >= 0.1)
 			renders[id] = SfxBank.samples(id)
-	_t.eq("all 9 World 1/2/3 valve/gate/contraption foley cues are distinct", validate_acoustic_set(renders), [])
+	var _own := _t.eq("each of 4 worlds has its own valve, gate and contraption", renders.size(), 12)
+	_t.eq("all 12 valve/gate/contraption foley cues are distinct", validate_acoustic_set(renders), [])
+	var _greeted := _t.eq("each of 4 worlds has its own arrival tune", tunes.size(), 4)
+	var _apart := _t.eq("all 4 arrival tunes are distinct", validate_acoustic_set(tunes), [])
+	var _clanks := _t.eq("with no world they clank", _gate_and_lift({"world": 0}) + _gate_and_lift({}), ["clank", "clank", "clank", "clank"])
+
+
+func _gate_and_lift(context: Dictionary) -> Array[String]:
+	return [Rows.sound("gate_unbarred", context), Rows.sound("lift_weighed", context)]
 
 
 func _check_planted_traps() -> void:

@@ -283,6 +283,8 @@ static func seat_park(map_id: String, stands: Array) -> Dictionary:
 					row[6] = drawn_y
 				else:
 					row = [row[0], row[1], row[2], row[3], row[4], hang, drawn_y]
+			elif row.size() > 6: # The drawn rock is the ground here now: a height from an older bake would hang it in the air.
+				row[6] = snappedf(cliff_y, 0.01)
 			slots[i] = row
 			_occ_add(occ[tier], sx, sz)
 			seated_count += 1

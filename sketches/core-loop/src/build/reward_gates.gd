@@ -164,6 +164,8 @@ var _ids: Array = []
 var _held: Array = []
 var _last_side := {}
 var _gates: Array[Node3D] = []
+var _never_seen: Node3D = null
+const READY_PART := "magnet_coil"
 var _spin := 0.0
 var _waiting := false
 var _heading := Vector3.FORWARD
@@ -230,6 +232,21 @@ func _make_ready() -> void:
 	for rarity: String in ["common", "rare", "relic"]:
 		var _made := _gate_topper_mesh(rarity)
 	var _frame := CraftMeshes.weathered_material(Palette.STEEL, 0.56, 0.42, 0.18, "gate_frame", true)
+
+
+# One whole gate, never seen, stands from the way into the first park on. Its paint is in the world with it, so the
+# graphics driver has read it before the first fight is won, and not in that picture.
+func stand_ready() -> void:
+	if _never_seen != null or _terrain == null:
+		return
+	# A relic wears all that any gate wears.
+	var offer := _build_offer_record(READY_PART, Vector3.ZERO, Vector3.FORWARD).merged({"rarity": "relic", "hotwired": true}, true)
+	_never_seen = _build_gate(Vector3.ZERO, Vector3.FORWARD, offer)
+	_never_seen.get_node("Name").free()
+	_never_seen.visible = false
+	# Whoever goes through the gates does not meet it.
+	remove_child(_never_seen)
+	add_child(_never_seen, false, Node.INTERNAL_MODE_BACK)
 
 
 # Stands the gates up where a ball at `ball` going `heading` sees them and can roll into each. Where no such place is,
@@ -1264,6 +1281,7 @@ func _build_gate(at: Vector3, facing: Vector3, offer: Dictionary) -> Node3D:
 	gate.set_meta("pulse", offer["synergy"] != "")
 	gate.set_meta("state", "ready")
 	gate.set_meta("tint", tint)
+	gate.set_meta("rarity", offer["rarity"])
 	gate.set_meta("frame_mat", frame_mat)
 	gate.set_meta("strip_mat", strip_mat)
 	gate.set_meta("topper_mat", topper_mat)

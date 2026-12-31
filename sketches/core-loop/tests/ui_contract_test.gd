@@ -19,7 +19,7 @@ const EventDirector := preload("res://src/world/event_director.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 # Every kind the HUD toasts (ruling cx: a Warden break, a rout and a core toast no longer all fire).
-const EXPECTED_TOASTS: Array[String] = ["run_ended", "player_died", "milestone_won", "event_announced", "boss_phase_changed"]
+const EXPECTED_TOASTS: Array[String] = ["run_ended", "death_averted", "player_died", "milestone_won", "event_announced", "boss_phase_changed"]
 
 # The v2 W1 contract holds together:
 #   - CONTRACTS.md's Icons section lists exactly the registry's ids, every id resolves

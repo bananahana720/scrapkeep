@@ -262,13 +262,16 @@ static func prism(at: Vector3, sides: int, r0: float, r1: float, y0: float, y1: 
 	return planes
 
 
-static func place_effect(parent: Node3D, map_id: String, key: String, id: String, at := Vector3.ZERO) -> void:
+static func place_effect(parent: Node3D, map_id: String, key: String, id: String, at := Vector3.ZERO) -> Array[Node3D]:
+	var made: Array[Node3D] = []
 	for spot in Specs.places_for_park(map_id, "recipe"):
 		if spot.get(key) != id:
 			continue
 		var anchor := Anchor.make(spot["set"])
 		anchor.position = at + spot.get("local", Vector3.ZERO)
 		parent.add_child(anchor)
+		made.append(anchor)
+	return made
 
 
 static func place_landmark_effects(parent: Node3D, model: Node, origin: Vector3) -> void:

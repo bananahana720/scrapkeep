@@ -7,9 +7,11 @@ const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
 const EventView := preload("res://src/world/event_view.gd")
 const Gates := preload("res://src/world/arrival_gates.gd")
+const HordeMast := preload("res://src/world/horde_mast.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 var _t := T.new("horde_arrivals_test")
+var _told := true
 
 
 class Ground:
@@ -47,11 +49,38 @@ func _run() -> void:
 		_packs(view, gate)
 		_double_shift(view, gate)
 		_crests(view, gate)
+		_alarm(view)
 		view.clear()
 		_t.eq("A stage change clears live warnings", gate.multimesh.visible_instance_count, 0)
 	view.free()
 	MotionPrefs.reduced_motion = previous
 	quit(_t.verdict())
+
+
+# A called horde: its gates rise during the whole sign, and a mast that can be seen over every gate stands till it lands.
+func _alarm(view: EventView) -> void:
+	var director := Director.new(5)
+	director.rhythm = Director.CrowdRhythm.new(5)
+	while director.take_horde(Vector2.ZERO) == Vector2.INF:
+		var _due := director.advance(1.0 / 60.0, 0)
+	for _i in 90:
+		var _due := director.advance(1.0 / 60.0, 0)
+	_told = _t.near("halfway through a horde's sign its gates are half up", Gates.elapsed_share(director.arrivals[-1]), 0.5, 0.02)
+	view.show_horde(true, Vector3(40.0, 6.0, 0.0))
+	var masts := view.get_children().filter(func(node: Node) -> bool: return node is HordeMast)
+	_told = _t.eq("one mast goes up", masts.size(), 1)
+	var mast: HordeMast = masts[0]
+	for _i in 30:
+		mast.step(1.0 / 60.0)
+	_told = _t.check("it is up within half a second, behind the first gate", mast.visible and mast.up == 1.0 and mast.position.is_equal_approx(Vector3(44.0, 4.0, 0.0)), "%s %s" % [mast.up, mast.position])
+	_told = _t.eq("nobody can run into it", mast.find_children("*", "CollisionObject3D", true, false).size(), 0)
+	view.show_horde(false)
+	for _i in 60:
+		mast.step(1.0 / 60.0)
+	_told = _t.check("it is gone when the horde is there", not mast.visible)
+	view.show_horde(true, Vector3(40.0, 6.0, 0.0))
+	view.clear()
+	_told = _t.check("and gone with its park", not mast.visible)
 
 
 func _wave(view: EventView, batch: MultiMesh, ground: Ground, hz: int) -> void:
