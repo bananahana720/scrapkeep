@@ -319,7 +319,6 @@ export function parseArgs(argv) {
     base: "origin/t3/trunk",
     budgetS: 900,
     dryRun: false,
-    guardsOnly: false,
     list: false,
     receipt: "fast",
     width: null,
