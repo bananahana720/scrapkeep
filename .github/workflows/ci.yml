@@ -1,7 +1,10 @@
 name: CI
+run-name: ${{ github.event_name == 'pull_request' && format('{0}{1}', github.event.pull_request.draft && github.base_ref != 'main' && 'Draft, quick checks only - ' || '', github.event.pull_request.title) || '' }}
 
 on:
   pull_request:
+    # A draft gets the quick checks. ready_for_review starts the run that also plays the affected Godot tests.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
       - main
@@ -490,6 +493,7 @@ jobs:
       needs.changes.outputs.godot == 'true'
       && (github.event_name == 'pull_request' || github.event_name == 'push')
       && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && startsWith(github.event.pull_request.head.ref, 'stage/'))
+      && !(github.event_name == 'pull_request' && github.event.pull_request.draft && github.base_ref != 'main')
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     # A clean import on a push takes up to 20 minutes by itself.
     timeout-minutes: 45
@@ -702,7 +706,8 @@ jobs:
           fi
 
   ci-gate:
-    name: CI gate
+    # Into main the name stays the one that the branch rule asks for.
+    name: ${{ github.event.pull_request.draft && github.base_ref != 'main' && 'CI gate for a draft (mark it ready to run the affected Godot tests)' || 'CI gate' }}
     needs: [changes, lint, docs, node-tests, model-check, godot-ready, godot-affected, godot-full]
     # A newer push cancels this run. With always() the gate still waited for a free machine then, up to 21 minutes, and
     # the newer run waited behind it. Into main it stays: there the gate is a required check, and a skipped one passes.
@@ -727,5 +732,6 @@ jobs:
           REF: ${{ github.ref }}
           BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
+          DRAFT: ${{ github.event.pull_request.draft }}
           FULL_SUITE: ${{ inputs.full_suite }}
         run: node scripts/ci/gate.mjs
