@@ -79,8 +79,9 @@ func landing_places() -> LandingPlaces:
 func _hanging_roads() -> Array:
 	var out := []
 	for row: Dictionary in park["park_rows"]:
-		if row["stamp"] == "lay" and row["lay"].get("blend_m", 1.0) == 0.0:
-			out.append({"path": row["lay"]["path"], "half_m": float(row["size"][2]) * 0.5})
+		var lay: Dictionary = row.get("lay", {})
+		if not lay.is_empty() and lay.get("blend_m", 1.0) == 0.0:
+			out.append({"path": lay["path"], "half_m": float(row["size"][2]) * 0.5})
 	return out
 
 

@@ -1807,7 +1807,8 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 	var frames: Array[Transform3D] = []
 	var ropes: Array[Transform3D] = []
 	var fallback_masts: Array[Transform3D] = []
-	var roads: Array = park_data.get("park_rows", []).filter(func(row: Dictionary) -> bool: return String(row.get("stamp", "")) == "lay")
+	var rows: Array = park_data.get("park_rows", [])
+	var roads: Array = rows.filter(func(row: Dictionary) -> bool: return String(row.get("stamp", "")) == "lay")
 	var has_mast_glb := ResourceLoader.exists(HD_DIR + "hd_mast.glb")
 
 	for row: Dictionary in park_data.get("park_rows", []):

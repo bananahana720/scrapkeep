@@ -375,11 +375,13 @@ func _roads_stay_open() -> void:
 	var scene := Node3D.new()
 	root.add_child(scene)
 	var terrain := Terrain.new(CROWN_PARK)
+	@warning_ignore("missing_await")
 	terrain.build(scene)
-	var map = terrain.map_for(1)
+	var map: RefCounted = terrain.map_for(1)
+	var park: Dictionary = map.get("park")
 	var scenery := Scenery.build_park(terrain.geometry_root(1), map, null, terrain.ground_callable(1))
 	var roads := {}
-	for row: Dictionary in map.park["park_rows"]:
+	for row: Dictionary in park["park_rows"]:
 		if String(row.get("stamp", "")) == "lay":
 			var line := PackedVector2Array()
 			for point: Array in row["lay"]["path"]:
@@ -410,7 +412,9 @@ func _roads_stay_open() -> void:
 					for strip: PackedVector2Array in roads[id]:
 						if not Geometry2D.intersect_polygons(outline, strip).is_empty():
 							across.append("%s at (%.0f, %.0f) on %s" % [kind, placed.origin.x, placed.origin.z, id])
+	@warning_ignore("return_value_discarded")
 	_t.check("crown park: all four kinds of rigging and the roads are there to measure", kinds == RIGGING.size() and not roads.is_empty(), "%d kinds, %d pieces, %d roads" % [kinds, pieces, roads.size()])
+	@warning_ignore("return_value_discarded")
 	_t.check("crown park: no mast, rim tile or end wall stands across a road", across.is_empty(), ", ".join(across))
 	scene.free()
 
