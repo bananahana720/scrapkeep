@@ -257,7 +257,7 @@ func _stern() -> void:
 	for rivet: Vector2 in [Vector2(0.68, 0.79), Vector2(0.68, 0.09), Vector2(-0.68, 0.79), Vector2(-0.68, 0.09)]:
 		var head := PackedVector3Array()
 		for point in _ring(rivet.x, rivet.y, 0.075, 0.075, 5):
-			head.append(Vector3(point.x, point.y, -0.815))
+			var _took := head.append(Vector3(point.x, point.y, -0.815))
 		head.reverse()
 		_face(head, BRASS)
 
@@ -371,7 +371,7 @@ func _cast(outline: Array[Vector2], back: float, front: float, paint: int, bevel
 	block.back = back
 	block.front = front - bevel * 0.42
 	for point in outline:
-		block.outline.append(Vector2(point.x * _side, point.y))
+		var _took := block.outline.append(Vector2(point.x * _side, point.y))
 	super(outline, back, front, paint, bevel, edge)
 	block.last = _indices.size()
 	_blocks.append(block)
