@@ -5,6 +5,7 @@ extends "res://tools/look_walk.gd"
 # so that a rock that moved does not move the lens with it.
 #   --bosses=brindle   the arena of this boss instead of stages   --places=lap   where a won run ends
 #   --moments=ram,break   only moments whose name starts so
+# old map: none, scripts/batch-look.mjs passes --table=beyond, the parks a player gets and the ones behind them
 #   --sparse   draw only what is saved (no graphics card)
 
 @warning_ignore_start("untyped_declaration", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "unsafe_cast", "return_value_discarded")
