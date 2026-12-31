@@ -33,6 +33,7 @@ var _went := 0
 var _bands: Array = []
 var _skips_before := 0
 var _skips_seen := 0
+var _skips_idle := 0
 var _skip_rows: Array = []
 
 
@@ -122,7 +123,10 @@ func _physics_process(delta: float) -> bool:
 	_keep_band(audio.ace)
 	var skips := _skips(audio)
 	if skips > _skips_seen:
-		_skip_rows.append([snappedf(_now(), 0.01), skips - _skips_seen])
+		if _ring_plays(audio):
+			_skip_rows.append([snappedf(_now(), 0.01), skips - _skips_seen])
+		else:
+			_skips_idle += skips - _skips_seen
 		_skips_seen = skips
 	_slow_window()
 	if _end_at < 0.0 and _driver.tick(delta):
@@ -156,6 +160,11 @@ func _go_to_stage() -> void:
 
 func _skips(audio) -> int:
 	return audio._music_pb.get_skips() if audio._music_pb != null else 0
+
+
+# A band on players of its own leaves the ring empty on purpose: what the ring skips then, nobody misses.
+static func _ring_plays(audio: AudioDirector) -> bool:
+	return not (audio._ace_native_active() and audio.engine.band_muted)
 
 
 func _keep_band(ace) -> void:
@@ -253,7 +262,7 @@ func _finish() -> void:
 		"set_plans": _plan_rows(audio.set_director.plans),
 		"policy": _driver.policy, "outcome": _driver.outcome, "stage": _game.run.stage, "tail": _tail,
 		"ace_loaded": ace != null, "ace_missing": audio.ace_missing, "only": String(_settings.get("only", "")),
-		"music_skips": _skips(audio) - _skips_before if audio._music_pb != null else -1, "music_skips_before": _skips_before, "music_skip_rows": _skip_rows,
+		"music_skips": _skips(audio) - _skips_before - _skips_idle if audio._music_pb != null else -1, "music_skips_before": _skips_before, "ring_idle_skips": _skips_idle, "music_skip_rows": _skip_rows,
 		"ace_bands": _bands.size(), "ace_misses": misses if ace != null else -1, "ace_short_reads": short_reads if ace != null else -1,
 		"ace_render_ms_per_second": snappedf(render_usec / 1000.0 / maxf(rendered / RATE, 0.001), 0.01) if ace != null else -1.0,
 		"note": "section times are the render head in seconds from the recording's start; the ring and device add about 75 ms",
