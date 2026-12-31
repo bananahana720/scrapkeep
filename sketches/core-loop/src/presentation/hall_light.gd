@@ -42,6 +42,11 @@ func _exit_tree() -> void:
 	_give_back()
 
 
+## Whether the air is changed now.
+func holds() -> bool:
+	return _air != null
+
+
 ## 0 outside, 1 from BLEND_M inside the walls on. The shader's hall_dim is the same sum.
 func inside(at: Vector3) -> float:
 	if not room.has_point(at):
