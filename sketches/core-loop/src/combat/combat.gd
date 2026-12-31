@@ -6372,8 +6372,21 @@ func ground_mark(source: String) -> Dictionary:
 	return boils.mark() if source == "silt_boil" else {}
 
 
+# The armour shell shuts on the side the blow came from. A blow from all sides has no side to shut.
+func _show_shell(blow: Dictionary) -> void:
+	var side: Vector3 = blow["side"]
+	var build: Node = ctx.build
+	if side == Vector3.INF or build == null or not build.call("shell_saves", blow):
+		return
+	var roller: Node = ctx.player
+	var ball: Vector3 = roller.call("ball_position")
+	var drawn: Effects = effects
+	drawn.shut_plate(ball, side - ball, Palette.ARC)
+
+
 # The blow the ball just took, however it was dealt.
 func _on_player_blow(blow: Dictionary) -> void:
+	_show_shell(blow)
 	last_player_hit = blow
 	# A boss's blow never passes _on_player_hit, and the pack keeps its distance
 	# from it too.

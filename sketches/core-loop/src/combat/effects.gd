@@ -28,6 +28,11 @@ const QUAKE_SEGMENTS := 32
 const PRESS_POP := 0.4
 const STATUS_ARC_CAP := 18
 const STATUS_ARC_LIFE := 0.14
+const PLATE_M := 2.5
+const PLATE_BANDS := [-0.8, 0.0, 0.8]
+const PLATE_HALF_RAD := 0.75
+const PLATE_POINTS := 7
+const PLATE_WIDTH := 0.5
 const BOLT_LIFE := 0.4
 const BOLT_CAP := 16
 const BOLT_ALPHA := 0.9
@@ -176,6 +181,24 @@ func ribbon(points: PackedVector3Array, color: Color, width: float) -> void:
 		_bolts.pop_front()
 	_bolts.append({"points": points, "color": color, "width": width, "life": BOLT_LIFE})
 	set_process(true)
+
+
+# A curved plate that shuts beside the ball on the side `toward` points to: three bands, one above the other.
+func shut_plate(ball: Vector3, toward: Vector3, color: Color) -> void:
+	var way := Vector3(toward.x, 0.0, toward.z).normalized()
+	if way == Vector3.ZERO:
+		return
+	for band in PLATE_BANDS:
+		var points := PackedVector3Array()
+		for i in PLATE_POINTS:
+			var turn := lerpf(-PLATE_HALF_RAD, PLATE_HALF_RAD, float(i) / (PLATE_POINTS - 1))
+			points.append(ball + way.rotated(Vector3.UP, turn) * (PLATE_M - absf(band) * 0.3) + Vector3.UP * band)
+		ribbon(points, color, PLATE_WIDTH)
+
+
+## Rings that stand now. A ring means a loaded blow, so other signs must not add one.
+func ring_count() -> int:
+	return _rings.size()
 
 
 # A ram through a machine: a bow wave thrown to both sides and a crest over it.

@@ -49,7 +49,8 @@ const RIVETED_SHELL := "riveted_shell"
 const RIVETED_ARMOUR := HotwireRules.RIVETED_ARMOUR
 const RIVETED_SHARE := HotwireRules.RIVETED_SHARE
 const RIVETED_AIR_FACTOR := HotwireRules.RIVETED_AIR_FACTOR
-const SHELL_SHUT_RING_M := 2.4
+# What scrap must pay of one blow before the shell shows its plate, in health: a harm that goes on asks 1 or 2 a tick.
+const SHELL_SIGN_FROM_HP := 4.0
 const SHELL_VAULT_WINDOW := 2.0
 const SHELL_AIR_FACTOR_VAULT := 1.25
 const SHELL_AIR_FACTOR_SPRINT := 1.0
@@ -1015,6 +1016,11 @@ func shell_scrap_per_hp() -> float:
 ## The held shell is shut while the ball rolls fast, and only then takes its bigger part of a hit.
 func shell_shut() -> bool:
 	return _shell_shut_left > 0.0 and shell_held()
+
+
+## Whether the shut shell took a blow worth a sign, and not one more tick of a harm that goes on.
+func shell_saves(blow: Dictionary) -> bool:
+	return shell_shut() and float(blow["armoured"]) >= SHELL_SIGN_FROM_HP
 
 
 func shell_armour_share() -> float:
@@ -2047,11 +2053,6 @@ func _grant_companion_stub() -> void:
 
 func _on_armor_hit(_removed: float, spill: int, _source: String) -> void:
 	_redraw_force = true
-	if shell_shut():
-		var fight: Node = _combat
-		var drawn: Node = fight.get("effects")
-		var ball: Node = ctx.player
-		drawn.call("ring", ball.call("ball_position"), SHELL_SHUT_RING_M, Palette.ARC)
 	if scrapless():
 		ctx.run.metrics["destroyed"] += spill
 		_redraw()

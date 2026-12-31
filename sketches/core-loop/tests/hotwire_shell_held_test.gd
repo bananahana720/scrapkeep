@@ -2,6 +2,7 @@ extends SceneTree
 # smoke: timeout=180s
 
 const Game := preload("res://src/game.gd")
+const Effects := preload("res://src/combat/effects.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -46,6 +47,17 @@ func _initialize() -> void:
 func _sim(seconds: float) -> void:
 	for i in int(round(seconds * Engine.physics_ticks_per_second)):
 		await physics_frame
+
+
+# How many marks and rings a blow from the side adds.
+func _blow(amount: float) -> Vector2i:
+	var fight: Node = _game.combat
+	var drawn: Effects = fight.get("effects")
+	drawn.clear()
+	var purse: RunState = _game.run
+	var ball: PlayerBall = _player
+	purse.damage(amount, "t", {"side": ball.ball_position() + Vector3(9.0, 0.0, 0.0)})
+	return Vector2i(drawn.live_mark_count(), drawn.ring_count())
 
 
 func _put(velocity: Vector3) -> void:
@@ -127,8 +139,12 @@ func _run() -> void:
 	var hp_before: float = run.hp
 	await _roll(0.0, 1.0)
 	var _slow := _t.check("held but slow: armour takes the usual half", is_equal_approx(run.armour_share, DamageRule.ARMOUR_SHARE), "share %.2f" % run.armour_share)
+	var _dark := _t.eq("a slow blow shows no plate", _blow(12.0), Vector2i.ZERO)
 	run.hp = hp_before
 	await _roll(30.0, 0.1)
+	var _quiet := _t.eq("a harm that goes on shows none either", _blow(1.0), Vector2i.ZERO)
+	var _plate := _t.eq("a fast blow shows one plate, and no ring: that is the loaded blow's sign", _blow(12.0), Vector2i(Effects.PLATE_BANDS.size(), 0))
+	run.hp = hp_before
 	var purse: RunState = run
 	purse.grant_start_mass(before["mass"])
 	_t.check("held and fast: armour takes three quarters of a hit", is_equal_approx(run.armour_share, 0.75), "share %.2f" % run.armour_share)
