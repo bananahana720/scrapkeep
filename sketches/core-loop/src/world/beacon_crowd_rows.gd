@@ -7,6 +7,7 @@ extends RefCounted
 const ROWS := {
 	"park_kilns": {"groups": 4, "from_m": 480.0, "free": {"toward": Vector2(0.0, 531.0), "open_deg": 70.0},
 		"start_m": Vector2(14.0, 32.0)},
+	"park_track": {"groups": 3, "from_m": 110.0},
 }
 
 

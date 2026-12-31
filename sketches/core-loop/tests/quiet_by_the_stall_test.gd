@@ -4,7 +4,7 @@ extends SceneTree
 # After a win a strike ends the quiet at once. By an open stall it comes back once nobody was struck for five seconds,
 # no sooner, and the machines leave the stall's room. A touch at walking pace ends no quiet, a ram at speed or by a tool does. The
 # stall is a stand-in, so nothing has to be hung or bought; that the racks answer in the real game is checked first.
-# `--hz=60` plays at one tick rate only.
+# A machine that hits its own crew ends no quiet either, unless a ram made it. `--hz=60` plays at one tick rate only.
 # PLANT --plant-unwired -> [the racks tell the fight where a stall is open]
 # PLANT --plant-no-stall -> [60 Hz: the quiet comes back by the stall], [60 Hz: a touch at walking pace ends no quiet]
 # PLANT --plant-bump-ends -> [60 Hz: a touch at walking pace ends no quiet]
@@ -13,6 +13,7 @@ extends SceneTree
 # PLANT --plant-hasty -> [60 Hz: it goes round the ball], [60 Hz: it starts without a jerk]
 # PLANT --plant-heap -> [60 Hz: no machine stands in another at the edge]
 # PLANT --plant-strolls -> [60 Hz: none slides along the edge]
+# PLANT --plant-crew-is-yours -> [a machine that hits its own crew ends no quiet]
 # PLANT --plant-kit-bumps -> [60 Hz: a tool that rams from a ball at rest ends the quiet]
 const Game := preload("res://src/game.gd")
 const Flow := preload("res://src/core/flow.gd")
@@ -87,6 +88,7 @@ func _run() -> void:
 			continue
 		Engine.physics_ticks_per_second = hz
 		await _shops("%d Hz: " % hz)
+	await _crew_hits_crew()
 	game.free()
 	quit(t.verdict())
 
@@ -132,6 +134,20 @@ func _shops(label: String) -> void:
 	combat.strike(foe, "ram", RAM_MPS, "", "" if T.plant_active("--plant-kit-bumps") else "special")
 	await physics_frame
 	_check(label + "a tool that rams from a ball at rest ends the quiet", not AttackBudget.at_peace())
+
+
+# After the last strike the quiet comes back by the stall, long after the gates came up.
+func _crew_hits_crew() -> void:
+	var bell: EnemyBase = combat.spawn_enemy("toller", ground.drop_point(spot.x + FROM_M, spot.z + FROM_M, 1.8))
+	ours.append(bell)
+	await _wait(SOONER_S + BACK_S)
+	var quiet := AttackBudget.at_peace()
+	var before := foe.hp
+	var _own: Variant = bell.call(&"_hit_crew", foe, RAM_MPS, Vector3.ZERO, 0.0, T.plant_active("--plant-crew-is-yours"))
+	_check("a machine that hits its own crew ends no quiet", quiet and foe.hp < before and AttackBudget.at_peace())
+	before = foe.hp
+	var _yours: Variant = bell.call(&"_hit_crew", foe, RAM_MPS, Vector3.ZERO, 0.0, true)
+	_check("a crew hit that a ram made ends it", foe.hp < before and not AttackBudget.at_peace())
 
 
 # With the ball right on its way out it backs off without a jerk, and goes round the ball.

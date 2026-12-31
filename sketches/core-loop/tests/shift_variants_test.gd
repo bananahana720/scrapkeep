@@ -3,9 +3,9 @@ extends SceneTree
 # Shift variants (W46-08, src/core/shift_variants.gd):
 # - Fresh/unstamped profile opens no variants, plays none, leaves run.extra clean and keeps
 #   20-seed base run hashes identical.
-# - Stamping first_warden opens overtime, brindle_routed opens dam_night_shift, mark_sable
+# - Stamping first_warden opens overtime and dam_night_shift, mark_sable
 #   opens crew_short; stamping mark_rivet does NOT open unbuilt flume_backwash.
-# - First run after a variant opens plays its guaranteed debut and records the debut stat;
+# - Each run plays the guaranteed debut of one open variant, the night first, and records the debut stat;
 #   later runs draw deterministically from run_seed; Continue keeps saved variants without
 #   re-rolling or consuming new debuts; bot runs never draw or consume debuts.
 # - Each built variant changes exactly what its ShiftBoard.SEEDS line says:
@@ -124,11 +124,8 @@ func _check_fresh_and_hashes() -> void:
 func _check_unlocks_and_draws() -> void:
 	var p := _fresh_profile("unlocks")
 	p.earn("warden_broken", 1000)
-	_t.eq("first_warden opens overtime", ShiftVariants.open_for(p), [ShiftVariants.OVERTIME])
+	_t.eq("first_warden opens overtime and the night", ShiftVariants.open_for(p), [ShiftVariants.OVERTIME, ShiftVariants.DAM_NIGHT_SHIFT])
 	_t.check("overtime debut needed before first shift", ShiftVariants.debut_needed(ShiftVariants.OVERTIME, p))
-
-	p.earn("brindle_routed", 1001)
-	_t.eq("brindle_routed adds dam_night_shift", ShiftVariants.open_for(p), [ShiftVariants.OVERTIME, ShiftVariants.DAM_NIGHT_SHIFT])
 
 	p.earn("brindle_mark_sable", 1002)
 	_t.eq("mark_sable adds crew_short", ShiftVariants.open_for(p), [ShiftVariants.OVERTIME, ShiftVariants.DAM_NIGHT_SHIFT, ShiftVariants.CREW_SHORT])
@@ -142,11 +139,16 @@ func _check_unlocks_and_draws() -> void:
 	_t.eq("bot run plays no variants", ShiftVariants.resolve_run(p, 42, [], true), [])
 	_t.check("bot run left debut intact", ShiftVariants.debut_needed(ShiftVariants.OVERTIME, p))
 
-	# First real run consumes debuts and guarantees all newly opened variants play.
-	var debuts := ShiftVariants.consume_debuts(p, false)
-	_t.eq("first run consumes all three debuts", debuts, [ShiftVariants.OVERTIME, ShiftVariants.DAM_NIGHT_SHIFT, ShiftVariants.CREW_SHORT])
-	_t.check("debut cleared after consumption", not ShiftVariants.debut_needed(ShiftVariants.OVERTIME, p))
-	_t.eq("debut run plays all newly opened variants", ShiftVariants.resolve_run(p, 7, debuts, false), debuts)
+	# The runs that follow play one new variant each, whatever else is open.
+	for id: String in [ShiftVariants.DAM_NIGHT_SHIFT, ShiftVariants.OVERTIME, ShiftVariants.CREW_SHORT]:
+		var debuts := ShiftVariants.consume_debuts(p, false)
+		_t.eq("one debut a run: %s" % id, debuts, [id])
+		var plays := ShiftVariants.resolve_run(p, 7, debuts, false)
+		var early := false
+		for other: String in plays:
+			early = early or ShiftVariants.debut_needed(other, p)
+		_t.eq("%s plays and what waits for its own run does not" % id, [id in plays, early], [true, false])
+	_t.eq("then nothing is new", ShiftVariants.consume_debuts(p, false), [])
 
 	# Subsequent runs draw deterministically from run_seed (both hits and misses across 50 seeds).
 	var hits := 0
@@ -183,7 +185,7 @@ func _check_board_ui() -> void:
 	for e in entries:
 		by_id[e["id"]] = e
 	_t.eq("overtime sits under Warden Breaker", by_id[ShiftVariants.OVERTIME]["rung_name"], "Warden Breaker")
-	_t.eq("dam_night_shift sits under Brindle Routed", by_id[ShiftVariants.DAM_NIGHT_SHIFT]["rung_name"], "Brindle Routed")
+	_t.eq("dam_night_shift sits under Warden Breaker", by_id[ShiftVariants.DAM_NIGHT_SHIFT]["rung_name"], "Warden Breaker")
 	_t.eq("crew_short sits under Sable's Mark", by_id[ShiftVariants.CREW_SHORT]["rung_name"], "Sable's Mark")
 	_t.check("fresh board variants start locked", not bool(by_id[ShiftVariants.OVERTIME]["open"]) and not bool(by_id[ShiftVariants.DAM_NIGHT_SHIFT]["open"]) and not bool(by_id[ShiftVariants.CREW_SHORT]["open"]))
 
@@ -380,15 +382,15 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.show_title()
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
-			_t.eq("live flow debut activates overtime", ShiftVariants.active(_game.ctx.run), [ShiftVariants.OVERTIME])
-			_t.check("live flow debut records seen stat on profile", int(prof.stat(ShiftVariants.debut_stat(ShiftVariants.OVERTIME))) == 1)
-			# Stamp another rung mid-run, return to title, and Continue: saved run keeps overtime only
+			_t.eq("live flow debut activates the night", ShiftVariants.active(_game.ctx.run), [ShiftVariants.DAM_NIGHT_SHIFT])
+			_t.check("live flow debut records seen stat on profile", int(prof.stat(ShiftVariants.debut_stat(ShiftVariants.DAM_NIGHT_SHIFT))) == 1)
+			# Stamp another rung mid-run, return to title, and Continue: saved run keeps the night only
 			# and does not consume the new rung's debut.
-			prof.earn("brindle_routed", 1001)
+			prof.earn("brindle_mark_sable", 1001)
 			_game.flow.show_title()
 			_t.check("resume_run succeeds with saved shift_variants", _game.flow.resume_run())
-			_t.eq("Continue keeps original run's shift_variants", ShiftVariants.active(_game.ctx.run), [ShiftVariants.OVERTIME])
-			_t.check("Continue does not consume newly stamped rung's debut", ShiftVariants.debut_needed(ShiftVariants.DAM_NIGHT_SHIFT, prof))
+			_t.eq("Continue keeps original run's shift_variants", ShiftVariants.active(_game.ctx.run), [ShiftVariants.DAM_NIGHT_SHIFT])
+			_t.check("Continue does not consume newly stamped rung's debut", ShiftVariants.debut_needed(ShiftVariants.CREW_SHORT, prof))
 			_game.flow.store = null
 			_game.bot_driven = was_bot
 			_phase = 5

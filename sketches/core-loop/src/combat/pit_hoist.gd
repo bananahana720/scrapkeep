@@ -16,6 +16,8 @@ const GUARDED_SHARE := 0.15
 const CATCH_SHARE := 0.92
 # A slam that counts lifts the cage at least this far once the swarm is on, so the skip drops where you can see it.
 const SLAM_RISE := 3.6
+# From this height on the harpoon has the cage.
+const HOOK_FROM := 5.0
 const HANG := 1.0
 const SINK := 3.0
 const OPEN_SECONDS := 4.5
@@ -133,6 +135,11 @@ func slam_speed() -> float:
 
 func is_open() -> bool:
 	return open_left > 0.0
+
+
+# Whether the harpoon is the way to take a piece now. Once it is open any blow is, and the open ring says that alone.
+func wants_hook() -> bool:
+	return phase < Phase.PROP and height >= HOOK_FROM and not is_open()
 
 
 # The ball is away: the open window's clock runs from now.

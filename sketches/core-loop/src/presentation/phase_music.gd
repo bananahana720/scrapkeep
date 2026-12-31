@@ -30,8 +30,10 @@ static func theme_of(id: String) -> String:
 	return id.replace("-", "_")
 
 
+# A zone's band ("2-2") lies under its own name, which only its music row knows.
 static func manifest_of(id: String) -> String:
-	return "res://assets/music_ace/%s/manifest.json" % theme_of(id)
+	var row: Dictionary = MusicRows.ROWS.get(id, {})
+	return String(row.get("ace_manifest", "res://assets/music_ace/%s/manifest.json" % theme_of(id)))
 
 
 static var _on_disk := {}

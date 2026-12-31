@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/dig_scenery.gd build_park build _park_carts
 
 # A decorative arch can hide a rider as effectively as a collider. Trace the exported
 # surfaces over the live ground, including the side routes and the far rims.
@@ -42,6 +43,7 @@ const SUMP_RAYS := {
 }
 
 # From the drop-in to the first big drop in both parks.
+const RAIL_OVER_LAMP_M := 16.0
 const APPROACH_M := 420
 # A thin rail may cross the view for a quarter of a second at cruise speed.
 const RAIL_BLINK_M := 5
@@ -330,6 +332,33 @@ static func _longest_hidden(line: Curve2D, ground: Callable, sight: Vector3, roc
 	return longest
 
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
+# The nearest carrier that is drawn is the one that is heard, and a line that stands is silent.
+func _check_rumble(id: String, room: Node3D, fx: Node, bins: MultiMesh, lamps: Array) -> void:
+	var eye := Camera3D.new()
+	root.add_child(eye)
+	eye.current = true
+	eye.global_position = room.to_global(lamps[0].origin + Vector3(9, -22, 4))
+	var rumble := room.get_node_or_null("WorldFx_ore_trolley") as Node3D
+	if t.check(id + " its carriers are heard", rumble != null):
+		var off := 0
+		for s in 60:
+			fx.drive_advanced.emit(s * 0.7)
+			var count := bins.visible_instance_count if bins.visible_instance_count >= 0 else bins.instance_count
+			var ear := room.to_local(eye.global_position)
+			var least := INF
+			for i in count:
+				least = minf(least, (lamps[i].origin + Vector3.UP * 7.5).distance_to(ear))
+			off += int(absf(rumble.position.distance_to(ear) - least) > 3.0)
+		t.check(id + " the nearest carrier is the one heard", off == 0, "%d of 60 off" % off)
+		room._process(0.01)
+		var rolling := rumble.visible
+		room._process(1.0)
+		t.check(id + " a line that stands is silent", rolling and not rumble.visible)
+	eye.free()
+@warning_ignore_restore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
+
+
 func _check_tram(id: String, room: Node3D, fx: Node, ground: Callable, cages: int) -> void:
 	var rail := room.find_child("GantryRail", true, false) as MeshInstance3D
 	var wheels := room.get_node_or_null("Wheelsets") as MultiMeshInstance3D
@@ -347,20 +376,38 @@ func _check_tram(id: String, room: Node3D, fx: Node, ground: Callable, cages: in
 	var track := TriangleMesh.new()
 	track.create_from_faces(line)
 	_check_carts(id, room, fx, track, cages == 0)
+	_check_rumble(id, room, fx, bins.multimesh, pools.volumes)
 	var area := AABB(pools.volumes[0].origin, Vector3.ZERO)
 	var misses := 0
+	var open := 0
 	var clearance := INF
 	for s in 340:
 		fx.drive_advanced.emit(s * .5)
 		var base: Vector3 = pools.volumes[0].origin
-		var below: Vector3 = ground.call(base.x, base.z, 0.0)
-		clearance = minf(clearance, base.y - below.y)
+		if not _in_the_wall(base, ground):
+			var below: Vector3 = ground.call(base.x, base.z, 0.0)
+			clearance = minf(clearance, base.y - below.y)
+			open += 1
 		area = area.expand(base)
 		if track.intersect_segment(base + Vector3.UP * 5.8, base + Vector3.UP * 9.0).is_empty():
 			misses += 1
 	t.check(id + " the ore stays under the rail through the return bends", misses == 0, str(misses))
-	t.check(id + " the swinging loads stay above the player", clearance > 15.0, str(clearance))
+	if cages == 0:
+		var _clear := t.check(id + " the swinging loads stay above the player", clearance > 15.0 and open > 200, "%.1f m, %d of 340 in the open" % [clearance, open])
+	else:
+		# The whole loop, without the cave's gaps in it, dips to the park's floor in the halls the cave closes off.
+		var _seen := t.check(id + " planted: loads that hang low are seen", clearance < 5.0, "%.1f m" % clearance)
 	t.check(id + " ore travels from the high district to the lower mine", area.size.x > 500 and area.size.z > 800 and area.size.y > 16, str(area.size))
+
+
+# Where the rail runs into the cave's wall, rock stands higher than the rail within a cart's length, and nobody is there.
+static func _in_the_wall(base: Vector3, ground: Callable) -> bool:
+	for i in 32:
+		var off := Vector2.from_angle(TAU * i / 16.0) * (2.5 if i < 16 else 5.0)
+		var rock: Vector3 = ground.call(base.x + off.x, base.z + off.y, 0.0)
+		if rock.y > base.y + RAIL_OVER_LAMP_M:
+			return true
+	return false
 
 
 # In the cave the rail has gaps where nobody sees it, and no cart may hang in one.

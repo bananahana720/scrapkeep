@@ -153,7 +153,9 @@ const PLATE_NUDGES := {
 }
 
 const WORLD_CODEX := {1: ["spillway_turbine_seep", "spillway_shift_radio", "spillway_flume_seep", "spillway_crew_radio",
-	"spillway_gallery_cache", "flume_weir_cache", "flume_grade_cache", "spillway_clock_door"]}
+	"spillway_gallery_cache", "flume_weir_cache", "flume_grade_cache", "spillway_clock_door"],
+	2: ["dig_pit_seep", "dig_hoist_radio", "dig_cenote_seep", "dig_tube_radio",
+	"pit_adit_valve_cache", "pit_sealed_portal_cache", "sinkhole_crosscut_cache", "sinkhole_drift_valve_cache"]}
 const STAGE_WORLD_CODEX := {
 	1: ["spillway_turbine_seep", "spillway_shift_radio", "spillway_flume_seep", "spillway_crew_radio",
 		"spillway_gallery_cache", "flume_weir_cache", "flume_grade_cache", "spillway_clock_door"],

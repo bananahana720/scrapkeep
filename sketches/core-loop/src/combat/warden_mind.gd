@@ -21,7 +21,7 @@ const KNOCK_SECONDS := 1.0
 const FALL_ACCEL_FRACTION := 0.6
 const CLIMB_SECONDS := 2.0
 # A hand pulled down by a delivery lies this long before it climbs back.
-const LIE_SECONDS := 0.7
+const LIE_SECONDS := 1.2
 # The share of the climb that only goes up.
 const CLIMB_UP_FIRST := 0.4
 const BOWL_DROP := 30.0
@@ -71,7 +71,16 @@ var _room := LENS_DROP
 var _waiting := false
 # The relay sets this while the ball carries the bolt or comes for it: the hand stays on its post.
 var waits := false
+# While the ball carries the bolt its relay calls the strikes, and the hand starts none of its own.
+var conducts := false
+# Which strike he calls just now (perch_phrase.gd), 0 for none, and how long ago he began.
+var sign_shown := 0
+var sign_age := 0.0
+# Asks the relay what it has called down on the ball, for the mark at the edge of the picture.
+var blow_named := Callable()
 var _relay := false
+# The row's "falls": a hand broken on its post drops as well, for a yard with nothing to climb to it.
+var _falls := false
 var _departed := -1
 var _hub := Vector3.ZERO
 # With one piece left the hand flees to its last stand, behind the posts in perch_offsets. It never hops on from there.
@@ -89,6 +98,7 @@ func install(warden) -> void:
 func mount_offset(warden, clock: float) -> Vector3:
 	var delta := maxf(0.0, clock - _clock)
 	_clock = clock
+	sign_age += delta
 	if not _ready:
 		_read(warden)
 	match _mounting:
@@ -162,9 +172,18 @@ func strike_ground(hand, ring, cross_mark = null) -> void:
 		hand.landed_attack = ""
 
 
+func coming_blow() -> Dictionary:
+	return blow_named.call() if blow_named.is_valid() else {}
+
+
+func show_sign(what: int, since: float) -> void:
+	sign_shown = what
+	sign_age = since
+
+
 func charge_allowed(warden) -> bool:
 	if _relay:
-		return not _waiting and phase == "perched" and perch_clock + MARK_S + 0.05 < _cycle
+		return not conducts and not _waiting and phase == "perched" and perch_clock + MARK_S + 0.05 < _cycle
 	return _mounting != "spires" or phase == "perched"
 
 
@@ -205,7 +224,7 @@ func on_stagger(warden, open: bool) -> void:
 	if _mounting == "under_island":
 		_falter_target = 1.0 if open else 0.0
 	elif _mounting == "spires":
-		if open and (phase == "flight" or phase == "climb" or (_pull.is_finite() and phase == "perched")):
+		if open and (phase == "flight" or phase == "climb" or (phase == "perched" and (_falls or _pull.is_finite()))):
 			var under := _pull if _pull.is_finite() else _offset
 			_pull = Vector3.INF
 			under.y = maxf(floor_offset, _ground_offset(warden, under))
@@ -226,6 +245,7 @@ func _read(warden) -> void:
 	var spec: Dictionary = warden.spec if warden.spec is Dictionary else {}
 	_relay = spec.get("strike_relay", false)
 	_waiting = _relay
+	_falls = spec.get("falls", false)
 	var path = spec.get("path", [])
 	var first = null
 	if path is Array and path.size() >= 2:

@@ -1558,7 +1558,7 @@ func off_shift_facts() -> Dictionary:
 # "harpoon") or any node of the model.
 func shed_part(part_name: String, direction := Vector3.ZERO) -> bool:
 	if is_instance_valid(machine):
-		return _shed_machine_part(part_name, direction)
+		return shed_machine_parts([part_name], direction)
 	if not is_instance_valid(_clips) or not _clips.has_method("part_named"):
 		return false
 	var part: Node3D = _clips.part_named(part_name)
@@ -1571,13 +1571,13 @@ func shed_part(part_name: String, direction := Vector3.ZERO) -> bool:
 	return true
 
 
-func _shed_machine_part(part_name: String, direction: Vector3) -> bool:
+# Several parts of a crew machine at once, each on its own way. `speed` is how fast what tore them off was going.
+func shed_machine_parts(part_names: Array, direction := Vector3.ZERO, speed := 0.0) -> bool:
+	var loose := []
 	for row in machine.parts():
-		if row.name == part_name:
-			var loose: Node3D = machine.take_off(part_name)
-			return loose != null and EnemyMotion.fling_parts([{"node": loose, "weight": row.weight, "rolls": row.rolls}],
-				get_parent(), _shed_way(direction), _shed_floor()) != null
-	return false
+		if row.name in part_names:
+			loose.append({"node": machine.take_off(row.name), "weight": row.weight, "rolls": row.rolls})
+	return EnemyMotion.fling_parts(loose, get_parent(), _shed_way(direction), _shed_floor(), speed) != null
 
 
 func _shed_way(direction: Vector3) -> Vector3:

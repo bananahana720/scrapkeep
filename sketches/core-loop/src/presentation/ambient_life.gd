@@ -31,6 +31,10 @@ const COVER_DY_M := 0.5
 const PLAN_AFTER_STEPS := 2
 const PLAN_BUDGET_USEC := 1500
 
+# How long somebody who ducked takes to sit or stand up again, and the share of the squeeze that goes each frame.
+const STAND_UP_S := 0.45
+const STAND_UP_RATE := 0.05
+
 var ctx
 var map_id := ""
 var pool: AmbientPool
@@ -568,13 +572,14 @@ func _pose(node: Node3D, m: AmbientPool.Member) -> void:
 			view.visible = show_views
 	var motion_on := EnemyMotion.motion_scale > 0.0 and not MotionPrefs.reduced_motion
 	var startled := m.state == "flee" or m.state == "react"
-	if motion_on and startled:
-		var pulse := minf(1.0, float(_startle_pulse.get(m.id, 0.0)) + 0.16)
+	var local := String(m.row.get("role", "")) == "local"
+	var rising: bool = local and not startled and float(_startle_pulse.get(m.id, 0.0)) > STAND_UP_RATE
+	if motion_on and (startled or rising):
+		var pulse := minf(1.0, float(_startle_pulse.get(m.id, 0.0)) + (-STAND_UP_RATE if rising else 0.16))
 		_startle_pulse[m.id] = pulse
 		var mscale := EnemyMotion.motion_scale
-		var role := String(m.row.get("role", "critter"))
 		var motion := String(m.row.get("motion", "walk"))
-		if role == "local":
+		if local:
 			# Civilians hunker/brace cleanly into their baked duck-cover animation without critter hopping.
 			var brace := 0.05 * pulse * mscale
 			node.scale = Vector3(1.0 + brace * 0.7, 1.0 - brace, 1.0 + brace * 0.7)
@@ -623,14 +628,19 @@ func _pose(node: Node3D, m: AmbientPool.Member) -> void:
 	var speed_boost := (1.0 + clampf(_last_player_speed / 36.0, 0.0, 0.45)) if (motion_on and startled) else 1.0
 	player.speed_scale = m.loop_speed * speed_boost
 	if _loop_now.get(m.id, "") != m.loop:
+		var rises: bool = local and _loop_now.get(m.id, "") == "react"
 		_loop_now[m.id] = m.loop
-		var clip := _clip(player, String(AmbientKinds.LOOPS[m.loop]))
-		if clip != "":
-			player.play(clip)
+		show_loop(player, m.loop, rises)
 	elif m.loop == "react" and not player.is_playing() and player.assigned_animation != "" \
 			and player.get_animation(player.assigned_animation).length > AmbientKinds.REACT_HOLD_S:
 		player.play(player.assigned_animation)
 		player.seek(AmbientKinds.REACT_HOLD_S, true)
+
+
+static func show_loop(player: AnimationPlayer, loop: String, rises: bool) -> void:
+	var clip := _clip(player, String(AmbientKinds.LOOPS[loop]))
+	if clip != "":
+		player.play(clip, STAND_UP_S if rises else 0.0)
 
 
 static func _clip(player: AnimationPlayer, want: String) -> String:
