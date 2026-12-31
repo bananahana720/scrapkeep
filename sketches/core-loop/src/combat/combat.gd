@@ -12,6 +12,8 @@ const Warden := preload("res://src/combat/warden.gd")
 const Vault := preload("res://src/combat/vault.gd")
 const CodexEntries := preload("res://src/combat/codex_entries.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
@@ -114,6 +116,13 @@ const WARDEN_FELL_S := 8.0
 # While the gates stand the peace is given again in pieces this long. A strike this soon after the win still belongs to it.
 const GATES_PEACE_S := 0.5
 const GATES_FIRST_S := 1.5
+# By an open stall whoever fights may shop again once they have struck nobody for this long. Long enough for those they
+# struck to answer: resting between two blows does not keep them quiet.
+const STALL_REST_S := 5.0
+const STALL_NEAR_M := 22.0
+const STALL_KEEP_M := 28.0
+# How far from the stall the machines stand back in the quiet: past the reach a piece is bought from, and a roll more.
+const STALL_ROOM_M := 16.0
 const ARRIVAL_S := 8.0
 const ARRIVAL_STILL_S := 20.0
 const ARRIVAL_ROLLS_MPS := 1.0
@@ -439,6 +448,11 @@ var _arriving := false
 # The gates stand and the player has struck nobody since the win. Counted from when they came up.
 var _gates_quiet := false
 var _gates_stood_s := -1.0
+# The nearest open stall within so many metres of a place, or Vector3.INF. The racks say so.
+var stall_near := Callable()
+# The stall the machines stand back from.
+var _stall := Vector3.INF
+var _unstruck_s := 0.0
 var _awaits_roll := false
 var _hit_attack := ""
 var _hit_big := 0.0
@@ -681,10 +695,11 @@ func setup(ctx_ref) -> void:
 	ctx.events.harpoon_smashed.connect(_on_mutation_smash)
 	ctx.events.slammed.connect(_ground_fault)
 	ctx.events.enemy_struck.connect(_dispatch_reaction_hit)
-	ctx.events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, _force: float):
+	ctx.events.enemy_struck.connect(func(_enemy: Node3D, kind: String, _force: float):
 		if _by_hand:
 			_end_arrival()
-			_break_gates_quiet())
+			if not _is_bump(kind):
+				_break_gates_quiet())
 	ctx.events.line_state_changed.connect(_dispatch_reaction_line)
 	ctx.events.slammed.connect(_on_slam_crack)
 	ctx.events.dismounted.connect(_on_dismounted_sentry)
@@ -6229,11 +6244,17 @@ func warden_fell(at: Vector3) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if enemy is EnemyBase and enemy.kind != "warden":
 			enemy.drop_everything()
-			if is_instance_valid(enemy.machine):
-				enemy.machine.daze(at, func() -> bool: return AttackBudget.at_peace())
+	_all_look_at(at)
 	for shot in get_tree().get_nodes_in_group("enemy_shot"):
 		if shot.has_method("call_off"):
 			shot.call_off()
+
+
+# Their lamps go out and their heads turn to `at`, for as long as the peace lasts.
+func _all_look_at(at: Vector3) -> void:
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if enemy is EnemyBase and is_instance_valid(enemy.machine):
+			enemy.machine.daze(at, func() -> bool: return AttackBudget.at_peace())
 
 
 # Whoever comes into a park sees it and feels the ball before anybody strikes: the peace is counted from the first
@@ -6269,11 +6290,13 @@ func _end_arrival() -> void:
 
 
 # After a win nobody starts a blow for as long as the gates stand, so the player may read them, also after a Continue
-# there. It ends with the way out, or when the player strikes a machine first.
+# there. It ends with the way out, or when the player strikes a machine first. By an open stall it comes back once the
+# player has struck nobody for a while, and there the machines stand back from the stall.
 func _watch_gates(delta: float) -> void:
 	if not ctx.flow.calm():
 		_gates_quiet = false
 		_gates_stood_s = -1.0
+		_stand_back_from(Vector3.INF)
 		return
 	if _gates_stood_s < 0.0:
 		_gates_stood_s = 0.0
@@ -6281,11 +6304,45 @@ func _watch_gates(delta: float) -> void:
 		if not AttackBudget.at_peace():
 			warden_fell(ctx.player.shown_position())
 	_gates_stood_s += delta
+	_unstruck_s += delta
+	var player: PlayerBall = ctx.player
+	var ball := player.ball_position()
+	var stall := Vector3.INF
+	if stall_near.is_valid():
+		stall = stall_near.call(ball, STALL_KEEP_M if _stall.is_finite() else STALL_NEAR_M)
+	if not _gates_quiet and stall.is_finite() and _unstruck_s >= STALL_REST_S:
+		_gates_quiet = true
+		warden_fell(ball)
 	if _gates_quiet:
 		AttackBudget.make_peace(GATES_PEACE_S)
+	_stand_back_from(stall if _gates_quiet else Vector3.INF)
+
+
+# The machine gives way, not the ball: they back out of the stall's room, and stand at its edge with their heads to it.
+func _stand_back_from(stall: Vector3) -> void:
+	if not stall.is_finite() and not _stall.is_finite():
+		return
+	if stall.is_finite() and stall != _stall:
+		_all_look_at(stall)
+	_stall = stall
+	for foe: Node in get_tree().get_nodes_in_group("enemy"):
+		var enemy := foe as EnemyBase
+		if enemy != null and enemy.kind != "warden":
+			enemy.stand_back(stall, STALL_ROOM_M)
+
+
+# By the quiet stall, a ball that rolls no faster than a walk and touches a machine has bumped into it, or it into the
+# ball. That is no attack.
+# A tool of the kit may strike as a ram too, from a ball at rest: that is one.
+func _is_bump(kind: String) -> bool:
+	var player: PlayerBall = ctx.player
+	var tuning: Tuning = ctx.tuning
+	var came := player.pre_contact_velocity()
+	return _stall.is_finite() and kind == "ram" and _pending.get("source", "") == "ram_or_contact" and SpeedTier.of(Vector2(came.x, came.z).length(), tuning.tier_cruise()) == SpeedTier.WALK
 
 
 func _break_gates_quiet() -> void:
+	_unstruck_s = 0.0
 	if _gates_quiet and _gates_stood_s > GATES_FIRST_S:
 		_gates_quiet = false
 		AttackBudget.end_peace()

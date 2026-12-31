@@ -1302,6 +1302,7 @@ func _prepare_presentation() -> void:
 
 	flow.setup(ctx, beacon)
 	flow.piece_in_reach = build.racks.in_reach
+	combat.stall_near = build.racks.open_near
 	if not test_mode or run_store_path != "":
 		flow.store = RunStore.new(run_store_path if run_store_path != "" else storage_dir.path_join("run.json"))
 	events.flow_changed.connect(_on_flow_changed)
