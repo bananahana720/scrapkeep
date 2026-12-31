@@ -63,6 +63,8 @@ const LEDGE_M := 3.0
 # The slag is laid in rows, and a row may stand out over the edge a little.
 const ROW_M := 0.6
 const BLOWS_APART_S := 12.0
+# Their tricks, which tests/combat_codex_test.gd leaves to this test.
+const PAGES := ["bell_tip", "slag_spill", "belt_throw", "keg_back"]
 
 var _t := T.new("crew_machine_blows_test")
 var _arena := Node3D.new()
@@ -126,9 +128,10 @@ class Strikes extends Node:
 
 class Fleet extends Node:
 	var combat := Strikes.new()
+	var known: Array[String] = []
 
-	func discover(_id: String, _at: Vector3) -> void:
-		pass
+	func discover(id: String, _at: Vector3) -> void:
+		known.append(id)
 
 
 func _initialize() -> void:
@@ -167,6 +170,8 @@ func _play() -> void:
 	await _jam_with_rocks_out()
 	await _boiled()
 	await _called_off()
+	for id in PAGES:
+		_check("the logbook hears of %s" % id, id in _fleet.known)
 	_arena.free()
 	quit(_t.verdict())
 
