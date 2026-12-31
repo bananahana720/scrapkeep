@@ -6,6 +6,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Effects := preload("res://src/combat/effects.gd")
+const Strokes := preload("res://src/combat/effect_strokes.gd")
 
 const WIDTH := 0.5
 
@@ -60,8 +61,9 @@ func _run() -> void:
 	behind.arc(Vector3(-1.0, 0.0, -8.0), Vector3(1.0, 0.0, -8.0), Color.WHITE)
 	await process_frame
 	var drawn: ImmediateMesh = behind.get_child(0).mesh
-	# A surface left open would take the arc's points into the thick line's, which fades near the lens.
-	var thin: StandardMaterial3D = drawn.surface_get_material(0) if drawn.get_surface_count() == 1 else null
-	_t.check("a line wholly behind the lens leaves the arc drawn", thin != null
-		and thin.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED, "%d surfaces" % drawn.get_surface_count())
+	# Nothing of the thick line is drawn, so its surface was never opened; the arc stands in the batch of the short strokes.
+	var arcs: MultiMeshInstance3D = behind.get_node("Strokes/Strokes%d" % Strokes.Kind.ARC)
+	_t.check("a line wholly behind the lens leaves the arc drawn", drawn.get_surface_count() == 0
+		and arcs.multimesh.visible_instance_count == 1 and arcs.is_visible_in_tree() and arcs.material_override is ShaderMaterial,
+		"%d surfaces, %d arcs" % [drawn.get_surface_count(), arcs.multimesh.visible_instance_count])
 	quit(_t.verdict())

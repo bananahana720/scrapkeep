@@ -149,8 +149,6 @@ func _commit() -> void:
 		var lane := {"kind": "line", "from": from, "to": _reach(from, dir), "width": WIDTH, "fill": 0.0 if guiding else 1.0}
 		lanes.append(lane)
 		ctx.player.indicator.set_shape(LAYER % i, ctx.player.yours(lane.duplicate()))
-		if not guiding:
-			combat.effects.arc(from + Vector3.UP * LIFT, lane["to"] + Vector3.UP * LIFT, ActiveFx.peak(COLOR))
 	_draw_beams_3d()
 	_update_nozzle_view(from)
 
