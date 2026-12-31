@@ -2794,7 +2794,16 @@ func _present_opening(delta: float) -> void:
 
 func plate_reading() -> Dictionary:
 	# The open cockpit takes no hit of its own, so it is never what the plate asks for.
-	return {"phase": phase if active() else 0, "open": false, "stuck": active() and works.stuck()}
+	return {"phase": phase if active() else 0, "open": false, "stuck": active() and works.stuck(), "job": _job()}
+
+
+# He is lured from the wall. While the wall is about to burn, or burns, that order would lead into the fire.
+func _job() -> String:
+	return "leave_wall" if active() and phase == 3 and hazards.any(_heats_bank) else ""
+
+
+static func _heats_bank(h) -> bool:
+	return is_instance_valid(h) and h is BankFlood and h.age < h.warn_seconds + h.live_seconds - BankFlood.CRUST_S
 
 
 # Whether the player could gain something now: not while he is down, turns to the next phase or warns.

@@ -1,7 +1,7 @@
 extends SceneTree
 # The small answers of the fight: a wheel just missed strikes a spark, a ram on the shut hull lands
 # like iron, metal that looks dead is dead, the lens stays out of his hull and the wedge that points
-# at a hit never covers a panel the player is reading.
+# at a hit never covers a panel the player is reading. The order to lure him leads nobody into the fire.
 # PLANT --plant-silent-wheel -> [90 Hz a wheel just missed answers once]
 # PLANT --plant-soft-hull -> [a ram on the shut hull is answered]
 # PLANT --plant-black-burn -> [90 Hz the bank burns only while it glows]
@@ -12,6 +12,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Poured := preload("res://tests/support/poured.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Works := preload("res://src/boss/brindle_works.gd")
+const Objectives := preload("res://src/core/objectives.gd")
 const BankFlood := preload("res://src/boss/bank_flood.gd")
 const View := preload("res://src/boss/brindle_view.gd")
 const T := preload("res://tests/support/t.gd")
@@ -41,11 +42,35 @@ func _run() -> void:
 	await physics_frame
 	_hull()
 	_lens()
+	_order()
 	for hz in [60, 90, 120]:
 		_wheel(hz)
 		_crust(hz)
 	_game.free()
 	quit(_t.verdict())
+
+
+# The order to lure him from the wall must not stand while the wall is about to burn, or burns.
+func _order() -> void:
+	_boss.jump_to_phase(3)
+	var said := [_said()]
+	var mark := BankFlood.new()
+	mark.ground = _boss.arena.ground
+	Works.heat_bank(mark, _boss.arena, _boss.arena.point_at(0.7, 50.0, 1.05), Vector3.ZERO)
+	_boss.arena.add_child(mark)
+	_boss.hazards.append(mark)
+	for seconds: float in [0.1, mark.warn_seconds, mark.live_seconds]:
+		for i in ceili(seconds * 60.0):
+			mark.step(1.0 / 60.0)
+		said.append(_said())
+	_t.eq("the order leads off the wall from the warning until the fire is out", said, ["bait_charge", "leave_wall", "leave_wall", "bait_charge"])
+	_boss.hazards.erase(mark)
+	mark.free()
+
+
+func _said() -> String:
+	var reading: Dictionary = _boss.plate_reading()
+	return Objectives.choose({"state": "boss"}.merged(reading, true))
 
 
 func _wheel(hz: int) -> void:
