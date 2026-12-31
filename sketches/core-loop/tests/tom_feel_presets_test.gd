@@ -134,9 +134,10 @@ func _run() -> void:
 	_t.check("unlisted rapid primary weapon squashes the ball by its recoil and leaves the camera and the pad to the ball's own hits",
 		is_zero_approx(first_kick) and first_squash >= Juice.SHOT_MICRO_RECOIL * 0.9 and shot_rumbles == 0,
 		"kick=%.4f squash=%.4f rumbles=%d" % [first_kick, first_squash, shot_rumbles])
+	_juice._squash = 0.0
 	for _i in 6:
 		_game.events.shot_fired.emit("unlisted_rapid_gun", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
-	_t.near("rapid burst inside 70ms cooldown does not stack recoil", _recoil(), first_squash, 0.0001)
+	_t.near("a rapid burst inside the 70ms cooldown squashes the ball only once", _recoil(), 0.0, 0.0001)
 	_reset_motion()
 	_juice._last_shot_feel_ms = SimClock.msec() - 80
 	_game.events.shot_fired.emit("unlisted_rapid_gun", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
