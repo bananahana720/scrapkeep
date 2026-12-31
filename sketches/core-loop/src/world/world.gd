@@ -89,6 +89,7 @@ const KitDressing := preload("res://src/world/kit_dressing.gd")
 const StayPlace := preload("res://src/world/stay_place.gd")
 const HomeRide := preload("res://src/world/home_ride.gd")
 const WardenRelease := preload("res://src/world/warden_release.gd")
+const ParkTable := preload("res://src/world/park_table.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 const PartGuard := preload("res://src/world/part_guard.gd")
 const HungLine := preload("res://src/world/hung_line.gd")
@@ -1021,7 +1022,7 @@ func _host_park_works(map) -> void:
 	_release_park_works()
 	if not "park" in map:
 		return
-	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease, PartGuard]:
+	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease, PartGuard, ParkTable]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
 			InPieces.then(func(): host_work(kind, row))
