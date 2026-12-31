@@ -747,7 +747,7 @@ func _step_bend(delta: float) -> void:
 # The first phase marks where the ball is. From the second on the hand strikes where it is going, so a ball that only
 # rolls on is never safe. Steer, brake or jump.
 func _commit_hand() -> void:
-	var ball: Vector3 = ctx.player.ball_position()
+	var ball := _ball()
 	var center := _hub()
 	var warn := (BANG - MARK) * beat.seconds
 	var out := _way_ahead(center, warn) if phase >= 2 else way_ahead(center, ball, ball)
@@ -775,6 +775,10 @@ func _is_landing(ball: Vector3) -> bool:
 	return attacks.any(func(attack: Dictionary) -> bool:
 		var h = attack["hazards"][0]
 		return is_instance_valid(h) and not h.is_done() and (attack["landed"] or h.contains(ball) or h.contains(ball.lerp(on, 0.5)) or h.contains(on)))
+
+
+func _ball() -> Vector3:
+	return ctx.player.ball_position()
 
 
 func _hub() -> Vector3:
@@ -826,9 +830,7 @@ func _on_the_way() -> bool:
 func _mark_clap() -> void:
 	var warn := (ceilf(beat.position + CLAP_COUNTS) - beat.position) * beat.seconds
 	if phase >= CLAPS_FROM and phase < LAST_PHASE and _may_strike(warn):
-		var player: Object = ctx.player
-		var ball: Vector3 = player.call("ball_position")
-		_lay(MindAttacks.clap(_hub(), warn), ball, -1, -1)
+		_lay(MindAttacks.clap(_hub(), warn), _ball(), -1, -1)
 
 
 func _shut() -> void:
