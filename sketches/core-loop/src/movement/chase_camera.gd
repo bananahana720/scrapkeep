@@ -1215,6 +1215,7 @@ func _ease_room(ball: Vector3, floor_at: Callable) -> void:
 func _walk_through_mouth(ball: Vector3) -> void:
 	if not _room_eye.is_finite() or (_room_seam == Vector3.ZERO and not _room_lags):
 		_room_lags = false
+		_room_blind = 0.0
 		return
 	var view := cam.global_basis
 	var goal := view.inverse() * (cam.global_position - ball)
