@@ -7,6 +7,7 @@ const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
 const EventView := preload("res://src/world/event_view.gd")
 const Gates := preload("res://src/world/arrival_gates.gd")
+const RosterDig := preload("res://src/combat/roster_dig.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 var _t := T.new("horde_arrivals_test")
@@ -144,6 +145,20 @@ func _packs(view: EventView, gate: Gates) -> void:
 		_t.check("Every authored crew and elite has a full lead on stage %d" % stage, missed.is_empty(), str(missed))
 	_t.check("The roster and all six packs agree on the available signs", Director.KIND_NAMES.all(
 		func(kind): return Gates.PROFILES.has(kind)) and not seen.has("linker") and seen.has_all(["dispatcher", "foreman"]))
+	var twins := _twins(RosterDig.DIG_KINDS)
+	_t.check("No two gates of the second world look the same", twins.is_empty(), str(twins))
+
+
+# Two machines of one world whose gates share a sign and are about as large look the same on arrival.
+func _twins(kinds: Array) -> Array[String]:
+	var twins: Array[String] = []
+	for i in kinds.size():
+		for j in range(i + 1, kinds.size()):
+			var a: Dictionary = Gates.PROFILES[kinds[i]]
+			var b: Dictionary = Gates.PROFILES[kinds[j]]
+			if a.sign == b.sign and absf(a.size.x / b.size.x - 1.0) < 0.15 and absf(a.size.y / b.size.y - 1.0) < 0.15:
+				twins.append("%s %s" % [kinds[i], kinds[j]])
+	return twins
 
 
 func _crests(view: EventView, gate: Gates) -> void:
