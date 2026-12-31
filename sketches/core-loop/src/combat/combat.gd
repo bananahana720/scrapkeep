@@ -3151,6 +3151,9 @@ func _on_bolt_flight(bolt: Dictionary, from: Vector3, to: Vector3) -> bool:
 	_last_flight_breaks_props = bool(bolt.get("breaks_props", false)) and String(bolt.get("source", "")) == "weapon"
 	_last_flight_break_radius = float(bolt.get("prop_break_radius", 2.2))
 	_last_flight_weapon = String(bolt.get("weapon_id", "weapon"))
+	var told: Callable = ctx.shot_passed
+	if told.is_valid() and String(bolt.get("source", "")) == "weapon":
+		told.call(from, to)
 	if not bool(bolt.get("hoar", false)) or String(bolt.get("source", "")) != "weapon":
 		return false
 	var field = _field()
