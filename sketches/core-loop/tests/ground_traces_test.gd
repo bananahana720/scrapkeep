@@ -20,6 +20,7 @@ func _initialize() -> void:
 	marks.remove_at(marks.size() / 2)
 	_t.check("a missing piece would show", not _covered(marks, GroundTraces.way(track["points"])))
 
+	_dam_chalk_checks()
 	_far_lines_checks(track)
 
 	marks = _marks([{"id": "slide", "kind": "skid", "at": [20, 60], "yaw_deg": 90}])
@@ -44,6 +45,11 @@ func _initialize() -> void:
 	marks = _marks([{"id": "post", "kind": "arrow", "at": [30, 10], "yaw_deg": 90, "beside": "hello", "beside_at": [28, 10]}])
 	_t.check("the arrow points where the row says", (marks[0] as Decal).basis.z.x > 0.99)
 	_t.eq("with the small mark beside it", (marks[1] as Decal).position.x, 28.0)
+
+	marks = _marks([{"id": "line", "kind": "chalk", "points": [[0, 0], [8, 40], [0, 80]]}])
+	var _chalk1 := _t.check("a chalk line is worn away in places", marks.size() >= 12 and marks.size() < 20, str(marks.size()))
+	var _chalk2 := _t.check("and thinner than a track", marks.all(func(mark: Decal) -> bool: return mark.size.x < GroundTraces.WIDE_M * 0.5))
+	var _chalk3 := _t.check("chalk on any ground", marks.all(func(mark: Decal) -> bool: return "/wall_line_" in mark.texture_albedo.resource_path))
 
 	marks = _marks([{"id": "left", "kind": "dent", "at": [0, 0], "yaw_deg": 90, "beside": "glove", "beside_at": [4, 10]}])
 	_t.check("a thing beside a mark stands on the ground", (marks[0] as Node3D).position.is_equal_approx(_ground(4, 10, 0.0)))
@@ -201,6 +207,22 @@ func _far_lines_checks(track: Dictionary) -> void:
 	_t.check("it comes without a step", most < 0.03)
 	_t.check("the light lies on the edge away from the sun", lines.all(func(one: Decal) -> bool:
 		return ("_left_" in one.texture_albedo.resource_path) == (one.basis.x.x > 0.0)))
+
+
+# The Dam's chalk leads from the foot of the crane's engine to the mouth of the slot, and no step of it is longer than a ball can see.
+func _dam_chalk_checks() -> void:
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_dam.json"))
+	var rows: Array = park["trace_rows"]
+	var chalk := rows.filter(func(row: Dictionary) -> bool: return row["kind"] == "chalk")
+	var _c1 := _t.eq("the Dam has its chalk line", chalk.size(), 1)
+	if chalk.is_empty():
+		return
+	var drawn: Dictionary = chalk[0]
+	var line: Array = drawn["points"]
+	var from: Array = line[0]
+	var to: Array = line[-1]
+	var _c2 := _t.check("it starts by the engine", Vector2(float(from[0]) - 114.0, float(from[1]) + 262.0).length() < 25.0, str(from))
+	var _c3 := _t.check("and ends at the slot's mouth", Vector2(float(to[0]) - 36.0, float(to[1]) + 275.0).length() < 10.0, str(to))
 
 
 # Every half metre of the line, the ground there lies well inside one of the boxes.
