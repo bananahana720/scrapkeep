@@ -122,7 +122,7 @@ func _plays(who: String) -> void:
 							due = now + 0.05
 				continue
 			least = minf(least, _game.player.state.velocity.slide(Vector3.UP).length())
-			if target == null and now >= minf(due, met + 0.6) - 1.0 / 60.0:
+			if target == null and now >= minf(due, met + 0.6) - 1.0 / Engine.physics_ticks_per_second:
 				var ball: Vector3 = _game.player.ball_position()
 				var near := field.filter(func(e: Node3D) -> bool:
 					if not is_instance_valid(e) or e.is_dead():

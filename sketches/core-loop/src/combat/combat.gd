@@ -6144,15 +6144,18 @@ func _wire_throw() -> void:
 	machine_throw.heft = heft
 	machine_throw.meets = func(enemy: Node3D) -> bool: return _pinnable(enemy) and enemy.get("weight") != null
 	machine_throw.tell = events.machine_thrown.emit
-	var _linked := events.enemy_struck.connect(func(enemy: Node3D, kind: String, _force: float) -> void:
-		if kind == "ram" and enemy is EnemyBase:
-			machine_throw.rammed(enemy as EnemyBase))
+	var _linked := events.enemy_struck.connect(_ring_rammed)
+
+
+func _ring_rammed(enemy: Node3D, kind: String, _force: float) -> void:
+	if kind == "ram" and enemy is EnemyBase:
+		machine_throw.rammed(enemy as EnemyBase)
 
 
 func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> Dictionary:
 	# A body leaves one wreck. A later blow in the same tick only sends it another way.
 	for held: Dictionary in _hulks:
-		if held.get("of", 0) == enemy.get_instance_id():
+		if "of" in held and held["of"] == enemy.get_instance_id():
 			if "thrown" in held:
 				return {}
 			held["vel"] = Vector3(direction.x, 0.0, direction.z).normalized() * speed
@@ -6205,7 +6208,7 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 					continue
 				hulk["hit"][victim.get_instance_id()] = true
 				_pin(victim, to, speed, float(hulk["mult"]))
-				if hulk.get("once", false):
+				if "once" in hulk and hulk["once"]:
 					hulk["left"] = 0.0
 					break
 				hulk_pins += 1
