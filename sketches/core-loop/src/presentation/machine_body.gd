@@ -1217,8 +1217,8 @@ func dent(at: Vector3, way: Vector3, radius: float) -> void:
 		return
 	var bone: int = struck.bone
 	var spot: Vector3 = struck.at
-	var seat := skeleton.global_transform * skeleton.get_bone_global_pose(bone)
-	_dent = {"bone": bone, "part": _drawn_as(bone), "folds": fposmod(spot.dot(Vector3(7.0, 5.0, 3.0)), TAU), "at": spot, "way": (seat.basis.inverse() * way).normalized(),
+	var frame := skeleton.global_transform * skeleton.get_bone_global_pose(bone)
+	_dent = {"bone": bone, "part": _drawn_as(bone), "folds": fposmod(spot.dot(Vector3(7.0, 5.0, 3.0)), TAU), "at": spot, "way": (frame.basis.inverse() * way).normalized(),
 		"wide": radius * DENT.wide * (DENT.again if not _dent.is_empty() else 1.0)}
 	var turn := Vector3.UP.cross(into.basis * way)
 	if _head_bone >= 0 and not turn.is_zero_approx():
