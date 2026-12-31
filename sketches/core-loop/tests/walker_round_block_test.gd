@@ -6,10 +6,13 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const Chaser := preload("res://src/combat/chaser.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const T := preload("res://tests/support/t.gd")
 
 const FROM := 15.0
+const RING_M := 6.0
 const BLOCK_AT := 11.5
 const WAIT_S := 14.0
 
@@ -54,6 +57,41 @@ func _attacks_from_the_edge(far: float, side: float) -> float:
 	var along := Vector3(out.z, 0.0, -out.x) * side
 	var from := _ball + out * far
 	return await _winds_up_after(from, _block(from + along * 1.6, along, 4.0))
+
+
+# Two that wait and drift the same way meet a wall one behind the other. For how many of the last ticks they stand in one place.
+func _in_one_place(side: float) -> int:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	await _frames(Engine.physics_ticks_per_second * 2)
+	LandingBook.lead_out(Vector3.LEFT)
+	var yaw := LandingBook.exit_yaw() + side * PI * 0.5
+	var out := Vector3(sin(yaw), 0.0, cos(yaw))
+	var along := Vector3(out.z, 0.0, -out.x) * side
+	var from := _ball + out * RING_M
+	var block := _block(from + along * 1.6, along, 8.0)
+	var pair: Array[Chaser] = []
+	for i in 3:
+		var at := from - along * 0.4 * i
+		var unit: Chaser = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.z, 1.8))
+		# Every second one turns the other way: that one goes.
+		if i == 1:
+			unit.free()
+			continue
+		unit.hp = 1000000.0
+		pair.append(unit)
+	var close := 0
+	var ticks := 3 * Engine.physics_ticks_per_second
+	for tick in ticks:
+		# Nobody's turn comes, so they only wait.
+		AttackBudget.make_peace(1.0)
+		await _frames(1)
+		close += int(tick > ticks / 2.0 and pair[0].global_position.distance_to(pair[1].global_position) < 1.0)
+	for unit in pair:
+		unit.free()
+	block.free()
+	AttackBudget.end_peace()
+	return close
 
 
 func _block(at: Vector3, way: Vector3, wide_m: float) -> StaticBody3D:
@@ -120,3 +158,7 @@ func _pass(rate: String) -> void:
 			var late: float = await _attacks_from_the_edge(far, side)
 			@warning_ignore("return_value_discarded")
 			_t.check(rate + "a wall beside it, %.0f m off at the edge of the way out, does not hold it, %d" % [far, side], late >= 0.0, "%.2f s" % late)
+	for side: float in [-1.0, 1.0]:
+		var close: int = await _in_one_place(side)
+		@warning_ignore("return_value_discarded")
+		_t.check(rate + "two that wait by a wall do not stand in one place, %d" % side, close == 0, "%d ticks" % close)
