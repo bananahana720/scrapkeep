@@ -295,6 +295,10 @@ func _runtime() -> void:
 		for i in roundi(2.5 * HeadframeRig.TURN_SECONDS * hz):
 			rig.advance(1.0 / hz)
 		t.eq("two and a half turns, two creaks at %d Hz" % hz, fake.count("headframe_creak") - creaks, 2)
+		frame.hide()
+		rig.advance(HeadframeRig.TURN_SECONDS * 0.999)
+		rig.advance(HeadframeRig.TURN_SECONDS * 0.999)
+		t.eq("none while its park is hidden, at %d Hz" % hz, fake.count("headframe_creak") - creaks, 2)
 		frame.free()
 
 	@warning_ignore_restore("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "untyped_declaration", "integer_division", "unused_parameter")
