@@ -79,5 +79,5 @@ func _initialize() -> void:
 			var burn := float(floor_heat.step(DT, true, run.hp)["damage"])
 			if burn > 0.0:
 				run.damage(burn, CinderHeat.SOURCE)
-		t.near("a run at %.1f health stands on the floor for a minute and keeps FLOOR_HP" % start, run.hp, CinderHeat.FLOOR_HP, 0.01)
+		var _kept := t.near("a run at %.1f health stands on the floor for a minute and keeps FLOOR_HP" % start, run.hp, CinderHeat.FLOOR_HP, 0.01)
 	quit(t.verdict())
