@@ -30,6 +30,10 @@ func _playing(rec: Dictionary, clip: String) -> bool:
 	return rec.animator.is_playing() and rec.animator.current_animation == clip
 
 
+# The hand-built figure's clips are baked at another rate and may end up to one frame early.
+const ONE_FRAME_S := 1.0 / 30.0 + 0.001
+
+
 func _rest_end(rec: Dictionary) -> void:
 	Trigger.finish(rec)
 	_t.check("one-shot returns to idle_loop", _playing(rec, "idle_loop"))
@@ -73,7 +77,7 @@ func _run() -> void:
 		var animation: Animation = rec.animator.get_animation(clip) if present else null
 		_t.check("loop suffix " + clip, animation != null and (animation.loop_mode != Animation.LOOP_NONE) == String(clip).ends_with("_loop"))
 		if ends.has(clip):
-			_t.check("end frame " + clip, animation != null and absf(animation.length - (float(ends[clip]) - 1.0) / 30.0) < 0.001)
+			_t.check("end frame " + clip, animation != null and absf(animation.length - (float(ends[clip]) - 1.0) / 30.0) < ONE_FRAME_S)
 	if not Trigger.missing_clips(rec.animator, true).is_empty():
 		_done(game)
 		return

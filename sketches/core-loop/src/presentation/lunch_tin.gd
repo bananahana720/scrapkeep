@@ -1,8 +1,8 @@
 extends Node3D
 
 # The second lunch's tin in the ball: closed, being eaten (the lid opens and a ring closes
-# on it) or gone. It sits where the ball's model has a part `lunch` or `Tin2`; a `Tin2` is
-# the tin itself, anywhere else the camp's tin stands there.
+# on it) or gone. It sits where the ball's model has a part `lunch` or `Tin2`; a `Tin2` with
+# a mesh is the tin itself, anywhere else the camp's tin stands there.
 
 const SecondLunch := preload("res://src/core/second_lunch.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -88,7 +88,7 @@ func _seat() -> void:
 
 
 static func _is_tin(part) -> bool:
-	return part != null and is_instance_valid(part) and String(part.name) == "Tin2"
+	return part != null and is_instance_valid(part) and String(part.name) == "Tin2" and not (part as Node).find_children("*", "MeshInstance3D", true, false).is_empty()
 
 
 func _build_box() -> void:

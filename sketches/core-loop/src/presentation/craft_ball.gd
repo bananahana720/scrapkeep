@@ -261,7 +261,8 @@ func build(stem: String, core: Node3D) -> void:
 	_arm = model.find_child("HookArm", true, false) as Node3D
 	_claw = model.find_child("HookClaw", true, false) as Node3D
 	_gun = model.find_child("Gun", true, false) as Node3D
-	model.find_child("Seat", true, false).reparent(_level, false)
+	for part: String in ["Seat", "lunch", "Tin2"]:
+		model.find_child(part, true, false).reparent(_level, false)
 	for part in [_arm, _claw, model.find_child("HookDrum", true, false)]:
 		if part != null:
 			part.position -= _hook.position
