@@ -34,6 +34,19 @@ func _coloured(node: Node) -> int:
 	return count
 
 
+# The surfaces of a hand-built pilot that are not drawn by a character shader. One without any surface counts as bare.
+func _bare(node: Node) -> Array:
+	var bare := []
+	var surfaces := 0
+	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		for s in view.mesh.get_surface_count() if view.mesh != null else 0:
+			surfaces += 1
+			var mat := view.get_active_material(s) as ShaderMaterial
+			if mat == null or mat.shader == null or not mat.shader.resource_path.contains("/character_"):
+				bare.append("%s %d" % [view.name, s])
+	return bare if surfaces > 0 else ["no surface at all"]
+
+
 func _cage_check(cage, pilot_file: String) -> void:
 	_check(cage != null, "real stage builds rescue cage")
 	if cage == null:
@@ -64,7 +77,7 @@ func _cage_check(cage, pilot_file: String) -> void:
 	var pilot := cage.find_child("AnimatedPilot", true, false) as Node3D
 	_check(pilot != null and pilot.scene_file_path.ends_with(pilot_file), "correct existing pilot is seated")
 	if pilot != null:
-		_check(_coloured(pilot) > 0, "pilot consumes vertex-colour materials")
+		_check(_bare(pilot) == [], "every surface of the hand-built pilot wears its own painted material")
 		_check(is_equal_approx(cage._pilot.rotation.y, PI), "pilot faces the gate opening")
 	_check(cage.family == "ally" and cage._signal.emission.is_equal_approx(Interactables.color("ally")), "ally role is retained")
 	_check(not cage.spent and not cage.breaking and cage._bars.visible, "locked gate is visible")
@@ -109,7 +122,7 @@ func _run() -> void:
 	game.events.rescue_completed.connect(func(quest: String): rescued.append(quest))
 	game.flow.press_start()
 	game.flow.choose_class(0)
-	for row in [[1, "rivet", "pilot_rivet_anim.glb"], [3, "dig", "pilot_kest_anim.glb"]]:
+	for row in [[1, "rivet", "pilot_rivet_craft.glb"], [3, "dig", "pilot_kest_craft.glb"]]:
 		game.world.rescue._done.clear()
 		game.flow.enter_stage(row[0], Vector3.ZERO, false)
 		await process_frame
