@@ -159,7 +159,8 @@ export function rangeCommits(
         { text: text.trim(), files: files.split("\n").filter(Boolean) },
       ]),
   );
-  return list()
-    .map((sha) => said.get(sha))
-    .filter(Boolean);
+  return list(...(merges ? [] : ["--no-merges"])).map((sha) => {
+    if (!said.has(sha)) throw new Error(`the message of ${sha} is unread`);
+    return said.get(sha);
+  });
 }
