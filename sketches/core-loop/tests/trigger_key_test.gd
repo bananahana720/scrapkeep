@@ -1,6 +1,8 @@
 # smoke: timeout=240s fixed-fps=120 (one tick a frame at most)
 extends SceneTree
 
+# guards: src/ui/key_glyphs.gd _trigger_works
+# slow: a real game, with the trigger jammed, emptied and working again in turn
 # The trigger's key on a far machine asks for a press that does something: it waits while the tool in hand is jammed
 # or empty, and comes back when the trigger works again.
 const Game := preload("res://src/game.gd")

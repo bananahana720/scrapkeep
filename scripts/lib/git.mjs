@@ -108,7 +108,11 @@ export function gitMetadata(cwd = REPO_ROOT) {
 }
 
 // quirk: GitHub checks a pull request out with its last commit only, and git log then hides the others without a word.
-export function rangeCommits(base, { cwd = REPO_ROOT, steps = [50, 500], fetch = gitRun } = {}) {
+// quirk: with merges, a merge names only the files somebody changed by hand while joining, not what git joined itself.
+export function rangeCommits(
+  base,
+  { cwd = REPO_ROOT, steps = [50, 500], fetch = gitRun, merges = false } = {},
+) {
   const isCut = () => {
     if (gitExec(["rev-parse", "--is-shallow-repository"], { cwd }) !== "true") return false;
     const ends = gitExec(["rev-parse", "--git-path", "shallow"], { cwd });
@@ -124,7 +128,12 @@ export function rangeCommits(base, { cwd = REPO_ROOT, steps = [50, 500], fetch =
   }
   if (isCut())
     throw new Error(`the commits since ${base} are not all here, so their messages are unread`);
-  const shape = ["--no-merges", "--no-renames", "--name-only", "--format=%x01%B%x00"];
+  const shape = [
+    merges ? "--remerge-diff" : "--no-merges",
+    "--no-renames",
+    "--name-only",
+    "--format=%x01%B%x00",
+  ];
   return gitExec(["-c", "core.quotePath=false", "log", ...shape, `${base}..HEAD`], { cwd })
     .split("\x01")
     .slice(1)
