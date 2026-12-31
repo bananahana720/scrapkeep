@@ -308,10 +308,12 @@ func _live(_delta: float) -> bool:
 		return false
 	if aim == "landing":
 		@warning_ignore("unsafe_method_access")
+		var gap: float = ring.gap_to(ball)
+		@warning_ignore("unsafe_method_access")
 		if ring.contains(ball) and player.state.grounded:
 			landing_hits += 1
 			hit_player.emit(LANDING_DAMAGE, Vector3.ZERO)
-		elif _was_on_mark or ring.gap_to(ball) <= CLOSE_M:
+		elif _was_on_mark or gap <= CLOSE_M:
 			_dodge(ball)
 		return false
 	@warning_ignore("unsafe_method_access")

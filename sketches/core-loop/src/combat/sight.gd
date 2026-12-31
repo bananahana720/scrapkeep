@@ -44,6 +44,7 @@ func planar_velocity() -> Vector3:
 
 # Whether the ball can roll on level enough ground from one place to another. A ray or two for each metre.
 func can_roll(from: Vector3, to: Vector3) -> bool:
+	@warning_ignore("unsafe_method_access")
 	return WayOut.can_roll(from, to, player.active_body())
 
 

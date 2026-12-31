@@ -59,6 +59,7 @@ func _run() -> void:
 	var ball: Vector3 = game.ctx.terrain.drop_point(169.0, 481.0, 1.05)
 	var rate := float(Engine.physics_ticks_per_second)
 	var now := [0.0, INF]
+	@warning_ignore("unsafe_method_access")
 	game.events.world_fact.connect(func(fact: String, at: Vector3) -> void:
 		if fact == "machine_calls" and at.distance_to(ball) < AWAY_M * 1.5:
 			now[1] = minf(now[1], now[0]))

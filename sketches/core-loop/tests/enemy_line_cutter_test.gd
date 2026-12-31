@@ -8,6 +8,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
@@ -66,6 +67,7 @@ func _spawn():
 	return unit
 
 
+@warning_ignore("untyped_declaration")
 func _begin(unit) -> void:
 	unit._rest = 99.0
 	unit.next_attack = "line"
@@ -203,13 +205,13 @@ func _ahead_of_the_ball() -> void:
 			game.player.set_velocity_now(rolls + Vector3.DOWN)
 			await physics_frame
 		_begin(unit)
-		@warning_ignore("unsafe_method_access")
-		var ring: Node3D = unit.telegraph()
+		@warning_ignore("unsafe_method_access", "unsafe_cast")
+		var ring := unit.telegraph() as Telegraph
 		@warning_ignore("unsafe_method_access")
 		var from: Vector3 = game.player.ball_position()
 		if T.plant_active("--plant-aims-here"):
 			ring.center = Vector3(from.x, ring.center.y, from.z)
-		var ahead: Vector3 = (ring.center - from).slide(Vector3.UP)
+		var ahead: Vector3 = (ring.center - from) * Vector3(1.0, 0.0, 1.0)
 		@warning_ignore("return_value_discarded", "unsafe_property_access")
 		t.near("the mark lies where the ball rolls to", ahead.distance_to(rolls * (unit.PRIMARY_WARN + unit.FLIGHT)), 0.0, 0.5)
 		for frame in int(LONGEST_S * Engine.physics_ticks_per_second):
@@ -250,7 +252,7 @@ func _four_cutters() -> void:
 		unit.hp = 100000.0
 		crew.append(unit)
 	if T.plant_active("--plant-all-throw"):
-		@warning_ignore("unsafe_property_access")
+		@warning_ignore("unsafe_property_access", "unsafe_method_access")
 		crew[0].world_root.set_meta(AttackBudget.OFF_META, true)
 	var most := 0
 	for frame in int(ROUND_S * Engine.physics_ticks_per_second):

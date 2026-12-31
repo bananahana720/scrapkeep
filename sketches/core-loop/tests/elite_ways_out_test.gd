@@ -163,7 +163,7 @@ func _case(id: String, kind: String, place: String) -> void:
 				mark.center = start - back * mark.radius * float(Affixes.row(id)["lean"])
 			if T.plant_active("--plant-small-ring"):
 				mark.radius *= 0.6
-		@warning_ignore("unsafe_property_access")
+		@warning_ignore("unsafe_property_access", "unsafe_method_access")
 		if not is_instance_valid(mark) or mark.is_queued_for_deletion() or (kind == "plated_brute" and carrier.phase != carrier.Phase.WARN):
 			break
 		age += 1
@@ -176,6 +176,7 @@ func _case(id: String, kind: String, place: String) -> void:
 		@warning_ignore("unsafe_method_access")
 		others = [PI * 0.5, PI, PI * 1.5].filter(func(turn: float) -> bool: return not mark.contains(start + gone.rotated(Vector3.UP, turn)))
 		if age > int(SEEN_S * rate):
+			@warning_ignore("unsafe_method_access")
 			var way: Vector3 = game.combat.near_miss.escape().get("dir", (end - start).normalized())
 			game.player.source.hold = {"move": Vector2(way.x, -way.z)}
 	@warning_ignore("return_value_discarded")
