@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const MorningCard := preload("res://src/ui/morning_card.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -371,13 +372,12 @@ func _last_time() -> String:
 	if said.is_empty():
 		return ""
 	var gone := PackedStringArray()
-	for pair in [["cogs", "cog"], ["parts", "part"]]:
-		var count := int(said.get(pair[0], 0))
-		if count > 0:
-			gone.append("%d %s" % [count, pair[1] if count == 1 else pair[0]])
+	for what: String in MorningCard.ONE:
+		if int(said.get(what, 0)) > 0:
+			gone.append(MorningCard.counted(what, said[what]))
 	var text := "[color=#%s][b]What broke you last[/b][/color]\n%s" % [Palette.AMBER.to_html(false), said.line]
 	if not gone.is_empty():
-		text += "\nGone: %s. Kept: your own tools." % " and ".join(gone)
+		text += "\nGone: %s. Kept: %s." % [", ".join(gone), MorningCard.KEPT]
 	return text + "\n\n"
 
 

@@ -1,4 +1,8 @@
 extends SceneTree
+# guards: src/ui/screens.gd start_ending_prelude
+# guards: src/game.gd _listen_for_progress _run_play_action
+# guards: src/presentation/reward_ceremony.gd _drop_finds _reset
+# guards: src/core/flow.gd _begin_ending
 
 const Game := preload("res://src/game.gd")
 const RunStore := preload("res://src/core/run_store.gd")

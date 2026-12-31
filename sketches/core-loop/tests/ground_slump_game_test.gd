@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/park/park_terrain.gd overlay_material
+# guards: src/world/events/event_ground.gd prepare_overlay
 
 const Sample := preload("res://tests/support/park_sample.gd")
 const Game := preload("res://src/game.gd")

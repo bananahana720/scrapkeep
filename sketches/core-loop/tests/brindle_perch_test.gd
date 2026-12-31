@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/arena_bowl_lighting.gd step mount
+# guards: src/presentation/brindle_perch.gd travel
 
 const Perch := preload("res://src/presentation/brindle_perch.gd")
 const River := preload("res://src/presentation/brindle_river.gd")

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { REPO_ROOT } from "./cli.mjs";
 
-export const CORES = Object.freeze({ import: 3, fast: 4, headless: 2, drawn: 4 });
+export const CORES = Object.freeze({ import: 3, fast: 4, headless: 2, drawn: 4, timing: 4 });
 export const LEAST_LIMIT_S = 2 * 3600;
 export const NEVER_STARTED = 75;
 const UNITS = { "": 1, s: 1, m: 60, h: 3600, d: 86400 };
@@ -63,11 +63,13 @@ export function queueTicket(
   const program = queueProgram(env, home);
   if (!program) return null;
   const text = readFileSync(program, "utf8");
+  // quirk: only a queue with time limits can let a timing job run alone; an older one gets it as a drawn job.
+  const known = kind === "timing" && !text.includes("--limit)") ? "drawn" : kind;
   return {
     program,
     args: [
       ...["--cores", String(cores), "--name", jobName(label, root)],
-      ...(text.includes("--kind)") ? ["--kind", kind] : []),
+      ...(text.includes("--kind)") ? ["--kind", known] : []),
       ...(gb && text.includes("--gb") ? ["--gb", String(gb)] : []),
       "--",
       ...command,

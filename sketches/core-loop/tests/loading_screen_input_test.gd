@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/game.gd _on_settling_changed pause_wanted _setup_gameplay_controls
 
 # A player who presses keys under the loading screen.
 # - While it is up the start card is hidden and a key takes nothing from it; the same key afterwards does.

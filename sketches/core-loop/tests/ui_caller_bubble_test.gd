@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/hud.gd _process
 # smoke: timeout=120s
 
 const ClearScreen := preload("res://tests/support/clear_screen.gd")

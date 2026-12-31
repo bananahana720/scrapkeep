@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/audio.gd _connect_all
 # PLANT --plant-company -> [nothing of the lamp_swarm hangs about the ball]
 # PLANT --plant-box-gap -> [the gap to a long part is the one to its metal]
 

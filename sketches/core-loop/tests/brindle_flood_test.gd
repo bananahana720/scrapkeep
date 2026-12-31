@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/boss/brindle_works.gd _mount
+# guards: src/boss/crane_load.gd build
+# guards: src/presentation/brindle_parts.gd mount
 
 const Rider := preload("res://src/presentation/brindle_rider.gd")
 const Arena := preload("res://src/boss/arena.gd")

@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/hero_assets.gd add_fairlead
 
 const Accretion := preload("res://src/build/accretion.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")

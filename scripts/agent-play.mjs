@@ -4,7 +4,15 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isPidAlive, parseSize, sendMailboxRequest, waitForReady } from "./dev-console.mjs";
-import { copySave, launch, local, savePath, userDir } from "./lib/play-runtime.mjs";
+import {
+  agentPlayFlags,
+  copySave,
+  launch,
+  local,
+  savePath,
+  simpleName as name,
+  userDir,
+} from "./lib/play-runtime.mjs";
 import { fps, parseInputs } from "./lib/play-input.mjs";
 import { pictures, PendingFrame } from "./lib/play-movie.mjs";
 import { reach } from "./lib/play-reach.mjs";
@@ -50,11 +58,6 @@ Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..s
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
 Sessions live in artifacts/local/first-player. Stop leaves play.avi with sound, inputs and notes in seconds, and save/.`;
 
-function name(value) {
-  if (!/^[a-zA-Z0-9][\w-]*$/.test(value ?? ""))
-    throw new Error("Use a simple name with letters, digits, - or _");
-  return value;
-}
 async function main() {
   const {
     values,
@@ -98,13 +101,7 @@ async function main() {
     const child = launch(out, {
       size: values.size,
       engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", values.fps],
-      game: [
-        "--agent-play=" + out,
-        ...(values.yard ? ["--yard=" + values.yard, "--yard-seed=" + values.seed] : []),
-        ...(values.ground ? ["--ground=" + name(values.ground)] : []),
-        ...(values.stage ? ["--begin-stage=" + name(values.stage)] : []),
-        ...(values.beyond || values.stage ? ["--table=beyond"] : []),
-      ],
+      game: agentPlayFlags(out, values),
     });
     child.unref();
     try {
