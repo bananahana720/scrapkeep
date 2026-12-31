@@ -63,6 +63,8 @@ import {
   lintOrphanUids,
   lintSketch,
   lintSketchInParallel,
+  lintWithFirstHalf,
+  writeFirstHalf,
   loadCanonicalIds,
   parseBatchDriverRefs,
   parseBatchDriverVars,
@@ -864,6 +866,21 @@ test("the lint on several threads finds what it finds on one", async () => {
   assert.ok(new Set(alone.map((item) => item.rule)).size > 5);
   assert.deepEqual(await lintSketchInParallel("core-loop"), alone);
 });
+test("the lint in two halves finds what it finds in one, and takes no half of another run", async () => {
+  const folder = mkdtempSync(path.join(os.tmpdir(), "lint-half-"));
+  try {
+    const file = path.join(folder, "half");
+    await writeFirstHalf("core-loop", {}, file);
+    assert.deepEqual(await lintWithFirstHalf("core-loop", {}, file), coreLoopFindings());
+    await assert.rejects(
+      lintWithFirstHalf("core-loop", { skipUnused: true }, file),
+      /first half of another run/,
+    );
+    await assert.rejects(lintWithFirstHalf("core-loop", {}, `${file}-gone`), /ENOENT/);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
 const realNames = readFileSync(
   path.join(path.dirname(fileURLToPath(import.meta.url)), "sketch-lint-names.json"),
   "utf8",
@@ -1378,6 +1395,10 @@ test("syncBaseline strictly ratchets downward and refuses any raised count, new 
   assert.equal(parseLintArgs(["--sketch", "core-loop", "--sync-baseline"]).syncBaseline, true);
   assert.equal(parseLintArgs(["--sketch", "core-loop"]).skipModelCheck, false);
   assert.equal(parseLintArgs(["--sketch", "core-loop", "--skip-model-check"]).skipModelCheck, true);
+  assert.equal(parseLintArgs(["--first-half", "a"]).firstHalf, "a");
+  assert.equal(parseLintArgs(["--second-half", "a"]).secondHalf, "a");
+  for (const argv of [["--first-half"], ["--second-half", "--sketch", "core-loop"]])
+    assert.throws(() => parseLintArgs(argv), /needs the name of its file/);
   assert.equal(parseLintArgs(["--sketch", "core-loop"]).skipUnused, false);
   assert.equal(parseLintArgs(["--sketch", "core-loop", "--skip-unused-names"]).skipUnused, true);
   assert.equal(

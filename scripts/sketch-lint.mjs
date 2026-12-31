@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { deserialize, serialize } from "node:v8";
 import { sideOf } from "./asset-preset.mjs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { checkPreset, openedFiles } from "./export-include-check.mjs";
@@ -1277,6 +1278,10 @@ export function syncBaseline(findings, currentBaseline) {
 
 const SKIP_MODEL_CHECK = "--skip-model-check";
 const SKIP_UNUSED = "--skip-unused-names";
+// quirk: on a machine with two cores the whole lint takes too long for one line of the lint job. The first call reads
+// quirk: half of it and judges nothing, the second reads the rest, joins both and judges everything at once.
+const FIRST_HALF = "--first-half";
+const SECOND_HALF = "--second-half";
 const MODEL_CHECK_SKIPPED =
   "models: NOT CHECKED here (--skip-model-check), nor the texture import settings (L31) of files that are not checked out; a missing file is looked up in git. The push hook and sketch:fast check them all";
 
@@ -1287,6 +1292,8 @@ export function parseLintArgs(argv) {
     syncBaseline: false,
     skipModelCheck: false,
     skipUnused: false,
+    firstHalf: null,
+    secondHalf: null,
     fresh: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -1296,7 +1303,12 @@ export function parseLintArgs(argv) {
       options.syncBaseline = true;
     else if (argv[i] === SKIP_MODEL_CHECK) options.skipModelCheck = true;
     else if (argv[i] === SKIP_UNUSED) options.skipUnused = true;
-    else if (argv[i] === "--fresh") options.fresh = true;
+    else if (argv[i] === FIRST_HALF || argv[i] === SECOND_HALF) {
+      const key = argv[i] === FIRST_HALF ? "firstHalf" : "secondHalf";
+      options[key] = argv[++i];
+      if (!options[key] || options[key].startsWith("--"))
+        throw new Error("sketch-lint: a half needs the name of its file");
+    } else if (argv[i] === "--fresh") options.fresh = true;
   }
   return options;
 }
@@ -4030,18 +4042,53 @@ function lintInWorker(part, sketch, options, script = import.meta.url) {
   });
 }
 
-export async function lintSketchInParallel(sketch, options = {}) {
-  const parts = asidesOf(sketch).filter((part) => part !== "unused" || !options.skipUnused);
+const FIRST_PARTS = new Set(["forms", "records"]);
+
+async function readParts(sketch, options, isWanted, withScripts) {
+  const parts = asidesOf(sketch).filter(
+    (part) => isWanted(part) && (part !== "unused" || !options.skipUnused),
+  );
   // quirk: this part needs neither the options nor the other rules, so it starts while git is asked for them.
-  const asides = parts.includes("unused")
-    ? [lintInWorker("unused", sketch, {}, "./unused-names.mjs")]
-    : [];
+  const early = parts.includes("unused")
+    ? lintInWorker("unused", sketch, {}, "./unused-names.mjs")
+    : null;
   const shared = sharedLintOptions(sketch, options);
-  for (const part of parts) if (part !== "unused") asides.push(lintInWorker(part, sketch, shared));
-  const rest = Promise.all(asides);
+  const rest = Promise.all(
+    parts.map((part) => (part === "unused" ? early : lintInWorker(part, sketch, shared))),
+  );
   rest.catch(() => {});
-  const mainState = lintScripts(sketch);
-  return joined(mainState, await rest);
+  const scripts = withScripts ? lintScripts(sketch) : null;
+  const read = await rest;
+  return { scripts, asides: Object.fromEntries(parts.map((part, at) => [part, read[at]])) };
+}
+
+const joinedParts = (sketch, { scripts, asides }) =>
+  joined(
+    scripts,
+    asidesOf(sketch).flatMap((part) => asides[part] ?? []),
+  );
+
+export async function lintSketchInParallel(sketch, options = {}) {
+  return joinedParts(sketch, await readParts(sketch, options, () => true, true));
+}
+
+const halfStamp = (sketch, { skipModelCheck = false, skipUnused = false }) =>
+  `${sketch} ${skipModelCheck} ${skipUnused} ${gitOptional(["rev-parse", "HEAD"], { cwd: root })}`;
+
+export async function writeFirstHalf(sketch, options, file) {
+  const half = await readParts(sketch, options, (part) => FIRST_PARTS.has(part), true);
+  writeFileSync(file, serialize({ stamp: halfStamp(sketch, options), half }));
+}
+
+export async function lintWithFirstHalf(sketch, options, file) {
+  const { stamp, half } = deserialize(readFileSync(file));
+  if (stamp !== halfStamp(sketch, options))
+    throw new Error(`sketch-lint: ${file} holds the first half of another run`);
+  const rest = await readParts(sketch, options, (part) => !FIRST_PARTS.has(part), false);
+  return joinedParts(sketch, {
+    scripts: half.scripts,
+    asides: { ...half.asides, ...rest.asides },
+  });
 }
 
 // quirk: all the lint reads. trackedAssets asks git for its list, and isleFindings for the state and the commits, so
@@ -4085,9 +4132,20 @@ async function main() {
     console.error(`sketch-lint: ${SKIP_UNUSED} does not go with a change of the baseline`);
     process.exit(2);
   }
-  const { skipModelCheck, skipUnused } = options;
+  const { skipModelCheck, skipUnused, firstHalf, secondHalf } = options;
+  if ((firstHalf || secondHalf) && (options.writeBaseline || options.syncBaseline)) {
+    console.error("sketch-lint: a half does not go with a change of the baseline");
+    process.exit(2);
+  }
+  if (firstHalf) {
+    await writeFirstHalf(options.sketch, options, firstHalf);
+    console.log(
+      `sketch-lint: first half read, NOTHING JUDGED yet: ${SECOND_HALF} does it, ${Date.now() - started}ms`,
+    );
+    process.exit(0);
+  }
   // quirk: GitHub throws the checkout away, so a pass kept there would only cost time.
-  const report = !options.writeBaseline && !options.syncBaseline && !process.env.CI;
+  const report = !secondHalf && !options.writeBaseline && !options.syncBaseline && !process.env.CI;
   const passFile = path.join(root, "artifacts", "local", "sketch-lint", `${options.sketch}.json`);
   const print = report ? lintPrint(options.sketch, options) : null;
   const before = print && !options.fresh ? passBefore(passFile, print) : null;
@@ -4104,7 +4162,10 @@ async function main() {
     lines.push(line);
     console.log(line);
   };
-  const raw = await lintSketchInParallel(options.sketch, { skipModelCheck, skipUnused });
+  const parts = { skipModelCheck, skipUnused };
+  const raw = secondHalf
+    ? await lintWithFirstHalf(options.sketch, parts, secondHalf)
+    : await lintSketchInParallel(options.sketch, parts);
   const listed = options.syncBaseline
     ? shrunkList(raw.unused ?? [], readUnusedList(root))
     : readUnusedList(root);
