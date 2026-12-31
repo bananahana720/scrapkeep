@@ -949,7 +949,7 @@ func _opening_line(starter := false) -> bool:
 func _first_words_next() -> bool:
 	@warning_ignore("unsafe_cast")
 	var lines := (game.ctx as Object).get("lines") as MomentWatch
-	return lines != null and lines.director.first_words_next()
+	return lines != null and lines.first_words_next()
 
 
 func _moss_speaking() -> bool:

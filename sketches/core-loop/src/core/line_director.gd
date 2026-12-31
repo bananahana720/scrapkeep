@@ -411,7 +411,7 @@ func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
 func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 	var pair_waits := _pair_waits(scene)
 	var owed := first_call_due(scene)
-	var first_waits: bool = owed and _waiting.keys().any(_is_first_call)
+	var first_waits := _first_words_wait(scene)
 	var candidates: Array = []
 	# Whoever is passed over for another's turn says so, should their wait run out.
 	for moment in _waiting:
@@ -690,14 +690,24 @@ func first_call_due(scene: Dictionary) -> bool:
 	return false
 
 
-# A pilot's first words are next: nothing but a fight, a jump or the screen keeps them now.
-func first_words_next() -> bool:
-	return _rest <= 0.0 and not _hushed() and _waiting.keys().any(func(m: String) -> bool:
-		return _is_first_call(m) and _place_age >= float(_row_of(m).get("after_arrival", 0.0)))
+# A pilot's first words are next: nothing but a fight, a jump or the screen keeps them now. Only words that can be said
+# here count, and none after the first: a card that made way for those would never see them go.
+func first_words_next(scene: Dictionary) -> bool:
+	return _rest <= 0.0 and not _hushed() and _first_words_wait(scene, true)
 
 
-static func _is_first_call(moment: String) -> bool:
-	return bool(_row_of(moment).get("first_call", false))
+# Whether a pilot who has said nothing yet has words waiting that fit. `in_time`: and may be said this long after arrival.
+func _first_words_wait(scene: Dictionary, in_time := false) -> bool:
+	for moment: String in _first_calls(String(scene.get("pilot", ""))):
+		var rule := _row_of(moment)
+		if not _waiting.has(moment) or in_time and _place_age < float(rule.get("after_arrival", 0.0)):
+			continue
+		_look_round(scene)
+		var facts := _facts_of(moment, scene)
+		for row: Dictionary in _in_turn(moment, rule, scene):
+			if _fits(row, rule, facts, scene):
+				return true
+	return false
 
 
 static func _row_of(moment: String) -> Dictionary:

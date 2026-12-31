@@ -610,7 +610,7 @@ func _first_words() -> void:
 	director.notice("opening")
 	director.notice("flight_long")
 	@warning_ignore("return_value_discarded")
-	_t.check("first words are not next before their time", not director.first_words_next())
+	_t.check("first words are not next before their time", not director.first_words_next(_scene()))
 	@warning_ignore("return_value_discarded")
 	_t.eq("a remark is not said ahead of waiting first words", _play(director, 3.0), [])
 	@warning_ignore("return_value_discarded")
@@ -618,17 +618,17 @@ func _first_words() -> void:
 	@warning_ignore("return_value_discarded")
 	_play(director, 6.0)
 	@warning_ignore("return_value_discarded")
-	_t.check("first words are not next when none wait", not director.first_words_next())
+	_t.check("first words are not next when none wait", not director.first_words_next(_scene()))
 	director.notice("opening")
 	@warning_ignore("return_value_discarded")
-	_t.check("waiting first words are next once their time has come", director.first_words_next())
+	_t.check("waiting first words are next once their time has come", director.first_words_next(_scene()))
 	director.quiet = func() -> bool: return true
 	@warning_ignore("return_value_discarded")
-	_t.check("but not in a hush", not director.first_words_next())
+	_t.check("but not in a hush", not director.first_words_next(_scene()))
 	director.quiet = Callable()
 	director.spoke()
 	@warning_ignore("return_value_discarded")
-	_t.check("nor in the rest after other words", not director.first_words_next())
+	_t.check("nor in the rest after other words", not director.first_words_next(_scene()))
 
 
 # A boss's last word is chosen in its arena and said in the next park.
