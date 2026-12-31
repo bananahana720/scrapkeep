@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Thunder := preload("res://src/core/thunder.gd")
 const T := preload("res://tests/support/t.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
@@ -223,7 +224,10 @@ func _juice_impact_zoom() -> void:
 	juice.reset_stops()
 	juice._on_harpoon_bit(null, Vector3.ZERO)
 	juice.reset_stops()
+	# Here only how the zoom looks; that it belongs to the ball's own blow is thunder_test's.
+	Thunder.on = false
 	juice._on_weak_point("hatch_0")
+	Thunder.reset_for_tests()
 	_t.check("harpoon bite and boss weak point trigger crisp 2-frame zoom punches within hitstop clamp",
 		cam.punches.size() == 3 and float(cam.punches[1][0]) < 0.0 and float(cam.punches[2][0]) < 0.0
 		and is_equal_approx(float(cam.punches[1][1]), Juice.IMPACT_ZOOM_S)
