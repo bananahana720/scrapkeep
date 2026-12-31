@@ -156,7 +156,7 @@ export function rangeCommits(
       `${sha}^2`,
     ];
     const ran = gitRun(join, { cwd });
-    // 1: git could not settle all of it, and left its marks in the files.
+    // quirk: 1 is git could not settle all of it, and left its marks in the files.
     if (ran.status !== 0 && ran.status !== 1)
       throw new Error(`the merge ${sha} is unread: ${(ran.stderr || "").trim()}`);
     const [made] = ran.stdout.split("\n");
