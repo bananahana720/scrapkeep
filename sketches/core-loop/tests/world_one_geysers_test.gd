@@ -8,6 +8,9 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
+const Context := preload("res://src/core/context.gd")
+const Flow := preload("res://src/core/flow.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -37,18 +40,20 @@ func _run() -> void:
 	player.source = Intent.Scripted.new()
 	for i in 3:
 		await process_frame
-	_game.flow.press_start()
-	_game.flow.choose_class(1)
+	var flow: Flow = _game.flow
+	var ctx: Context = _game.ctx
+	flow.press_start()
+	flow.choose_class(1)
 	for i in 3:
 		await process_frame
 	var before := Engine.physics_ticks_per_second
 	for stage: int in GEYSERS:
 		if stage != 1:
-			_game.flow.enter_stage(stage, Vector3(0.0, 0.0, 14.0), false)
+			flow.enter_stage(stage, Vector3(0.0, 0.0, 14.0), false)
 		for part: Node in [_game.world.activities, _game.world.rescue, _game.world.interact]:
 			part.call("finish_build")
-		_game.run.set_max_hp(1.0e7)
-		var map: ParkMap = _game.ctx.terrain.map_for(stage)
+		ctx.run.set_max_hp(1.0e7)
+		var map: ParkMap = (ctx.terrain as Terrain).map_for(stage)
 		var rows: Array = map.park["contraption_rows"]
 		for id: String in GEYSERS[stage]:
 			var row: Dictionary = rows.filter(func(one: Dictionary) -> bool: return one["id"] == id)[0]
@@ -66,14 +71,15 @@ func _throw(who: String, row: Dictionary, hz: int, speed: float, climbs: float) 
 	var player: PlayerBall = _game.player
 	var at := Vector2(float(row["at"][0]), float(row["at"][1]))
 	var aim := Vector3(float(row["target"][0]), float(row["target"][1]), float(row["target"][2]))
-	var mouth: Vector3 = _game.ctx.terrain.drop_point(at.x, at.y, 1.2)
+	var terrain: Terrain = _game.ctx.terrain
+	var mouth: Vector3 = terrain.drop_point(at.x, at.y, 1.2)
 	var way := (aim - mouth).slide(Vector3.UP).normalized()
 	# The park round it stands before the ball comes down, and the geyser has its full charge again.
 	for i in 4 * hz:
 		_hold_fire()
 		player.reset_to(mouth + Vector3.UP * 14.0)
 		await physics_frame
-	var from: Vector3 = _game.ctx.terrain.drop_point(at.x - way.x * speed * 0.4, at.y - way.z * speed * 0.4, 1.2)
+	var from: Vector3 = terrain.drop_point(at.x - way.x * speed * 0.4, at.y - way.z * speed * 0.4, 1.2)
 	player.reset_to(from, way * speed)
 	var top := -INF
 	var touched := 0
