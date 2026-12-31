@@ -477,6 +477,43 @@ static func quench_vent_basin(radius: float) -> ArrayMesh:
 	)
 
 
+# The still water in a vent of the bowl. Its shader reads the place on the disc, no picture coordinates.
+static func bowl_vent_pool(radius: float) -> ArrayMesh:
+	return _cached("bowl_vent_pool:%.2f" % radius, func(surfaces: Dictionary, order: Array[String]):
+		_bevel_cyl(_slot_st(surfaces, order, "pool"), Vector3.ZERO, radius, radius, 0.02, 48, 0.004)
+	)
+
+
+# The pale iron frame that lies round it, bolted down.
+static func bowl_vent_rim(inner: float, outer: float) -> ArrayMesh:
+	return _cached("bowl_vent_rim:%.2f:%.2f" % [inner, outer], func(surfaces: Dictionary, order: Array[String]):
+		var st := _slot_st(surfaces, order, "rim")
+		_bevel_ring(st, Vector3.ZERO, inner, outer, 0.154, 48, 0.036, 0.4)
+		_bolt_ring(st, Vector3(0.0, 0.085, 0.0), (inner + outer) * 0.5, 12, 0.055, 0.04)
+	)
+
+
+# The work lamp on a crane mast. Surface 0 is the glass, surface 1 its iron cap, foot and guard bars.
+static func bowl_mast_lamp(radius: float) -> ArrayMesh:
+	return _cached("bowl_mast_lamp:%.2f" % radius, func(surfaces: Dictionary, order: Array[String]):
+		_bevel_cyl(_slot_st(surfaces, order, "glass"), Vector3.ZERO, radius * 0.86, radius * 0.78, radius * 2.0, 12, radius * 0.24)
+		var iron := _slot_st(surfaces, order, "iron")
+		_bevel_cyl(iron, Vector3.UP * radius * 1.12, radius * 1.12, radius * 0.7, radius * 0.34, 12, radius * 0.08)
+		_bevel_cyl(iron, Vector3.DOWN * radius * 1.08, radius * 0.8, radius, radius * 0.24, 12, radius * 0.06)
+		for i in 4:
+			var a := TAU * (i + 0.5) / 4.0
+			_bevel_box(iron, Vector3(cos(a), 0.0, sin(a)) * radius * 1.0, Vector3(radius * 0.12, radius * 2.1, radius * 0.12), radius * 0.03)
+	)
+
+
+# One flat sheet that faces up: stone behind the bowl's bank, where the bank is cut away before the lens.
+static func bowl_bank_lining(side: float) -> ArrayMesh:
+	return _cached("bowl_bank_lining:%.2f" % side, func(surfaces: Dictionary, order: Array[String]):
+		var h := side * 0.5
+		_add_quad(_slot_st(surfaces, order, "stone"), Vector3(-h, 0.0, -h), Vector3(h, 0.0, -h), Vector3(h, 0.0, h), Vector3(-h, 0.0, h), Vector3.UP, Color.WHITE)
+	)
+
+
 static func dispatch_mast_assembly(height: float, width: float, deck_size: Vector3) -> ArrayMesh:
 	var key := "dispatch_mast:%.2f:%.2f:%.2f:%.2f:%.2f" % [height, width, deck_size.x, deck_size.y, deck_size.z]
 	return _cached(key, func(surfaces: Dictionary, order: Array[String]):

@@ -2,6 +2,7 @@ extends RefCounted
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const Props := preload("res://src/core/craft_prop_meshes.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -622,27 +623,16 @@ func _surfaces(arena: Node3D) -> void:
 		if vent.get_node_or_null("DarkWaterPool") == null:
 			var pool := MeshInstance3D.new()
 			pool.name = "DarkWaterPool"
-			var disc := CylinderMesh.new()
-			disc.top_radius = 2.09
-			disc.bottom_radius = 2.09
-			disc.height = 0.02
-			disc.radial_segments = 64
-			pool.mesh = disc
+			pool.mesh = EnemyBossCraft.bowl_vent_pool(2.09)
 			pool.material_override = water_mat
 			pool.position = Vector3.UP * 0.011
 			pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			vent.add_child(pool)
 			var rim := MeshInstance3D.new()
 			rim.name = "LightFrameRim"
-			var torus := TorusMesh.new()
-			torus.inner_radius = 2.66
-			torus.outer_radius = 2.94
-			torus.rings = 64
-			torus.ring_segments = 16
-			rim.mesh = torus
+			rim.mesh = EnemyBossCraft.bowl_vent_rim(2.66, 2.94)
 			rim.material_override = rim_mat
 			rim.position = Vector3.UP * 0.045
-			rim.scale.y = 0.55
 			rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			vent.add_child(rim)
 	var ramps: Array[Transform3D] = []
@@ -673,16 +663,14 @@ func _surfaces(arena: Node3D) -> void:
 					# Low pale work lamp at ball height (no orange — orange is strictly for things that hurt!).
 					var lamp_bulb := MeshInstance3D.new()
 					lamp_bulb.name = "MastLamp"
-					var bm := SphereMesh.new()
-					bm.radius = 0.22
-					bm.height = 0.44
-					lamp_bulb.mesh = bm
+					lamp_bulb.mesh = EnemyBossCraft.bowl_mast_lamp(0.22)
 					var lmat := StandardMaterial3D.new()
 					lmat.albedo_color = Color("eef2f0")
 					lmat.emission_enabled = true
 					lmat.emission = Color("e8edf0")
 					lmat.emission_energy_multiplier = FlashGuard.emit(1.9)
-					lamp_bulb.material_override = lmat
+					lamp_bulb.set_surface_override_material(0, lmat)
+					lamp_bulb.set_surface_override_material(1, mast_mat)
 					lamp_bulb.position = Vector3(0.0, -float(rules.MAST_HEIGHT) * 0.5 + 3.1, 1.15)
 					lamp_bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					view.add_child(lamp_bulb)

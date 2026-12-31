@@ -8,6 +8,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 # Keep the last wet seam inside the marked runoff at 41.75 m.
 const WATER_EDGE := 41.5
+const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const Parts := preload("res://src/presentation/brindle_parts.gd")
 const Perch := preload("res://src/presentation/brindle_perch.gd")
 var chair := Perch.new()
@@ -24,9 +25,7 @@ static func line_bank(bank: MeshInstance3D) -> void:
 	lining.name = "BankLining"
 	# A second copy of the sloping surface clips the near plane on a
 	# tight bank turn. Keep the backing below even the lowest lens.
-	var slab := PlaneMesh.new()
-	slab.size = Vector2.ONE * bank.mesh.get_aabb().size.x * 1.25
-	lining.mesh = slab
+	lining.mesh = EnemyBossCraft.bowl_bank_lining(bank.mesh.get_aabb().size.x * 1.25)
 	var stone := StandardMaterial3D.new()
 	stone.albedo_color = Color("77716c")
 	stone.roughness = 0.96
