@@ -1245,11 +1245,12 @@ func _metal_at(spot: Vector3) -> Dictionary:
 	for sheet: Array in sheets:
 		if float(sheet[2]) < biggest * DENT.sheet:
 			continue
-		var local := skeleton.get_bone_global_pose(sheet[0] as int).affine_inverse() * spot
+		var bone: int = sheet[0]
+		var local := skeleton.get_bone_global_pose(bone).affine_inverse() * spot
 		for point: Vector3 in sheet[1]:
 			if point.distance_squared_to(local) < least:
 				least = point.distance_squared_to(local)
-				best = {"bone": sheet[0], "at": point}
+				best = {"bone": bone, "at": point}
 	return best
 
 
@@ -1273,7 +1274,8 @@ func _drawn_as(bone: int) -> int:
 
 
 func _dent_stand() -> Transform3D:
-	return skeleton.global_transform * skeleton.get_bone_global_pose(_dent.bone as int)
+	var bone: int = _dent.bone
+	return skeleton.global_transform * skeleton.get_bone_global_pose(bone)
 
 
 # The dent stays on its part however that moves. `into` leads from the bone to what is drawn.

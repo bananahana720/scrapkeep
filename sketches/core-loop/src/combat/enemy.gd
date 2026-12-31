@@ -599,6 +599,7 @@ func on_reaction_hit(hit: String, _force: float) -> void:
 	if is_instance_valid(_clips) and _impact_look.has("beat"):
 		_clips.hold_contact(_impact_look.beat.hold)
 		if Thunder.on and Thunder.is_ball(hit) and _impact_look.through and int(_impact_look.beat.rank) >= 2 and _clips.has_method("dent"):
+			@warning_ignore("unsafe_method_access")
 			_clips.dent(_impact_look.at, global_position - _reaction_ball(), radius)
 	if _reaction_handed:
 		_reaction_handed = false
