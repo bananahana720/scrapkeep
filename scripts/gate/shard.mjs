@@ -13,6 +13,7 @@ import path from "node:path";
 
 import {
   LEDGER_FILE,
+  SCRIPT_ERROR,
   TIME_OUT,
   findLedgerXpasses,
   judgeFailures,
@@ -214,16 +215,19 @@ export const SUSPECT_LOAD_FACTOR = 0.5;
 
 export function classifyFailure(test, soloResults, ledgerRows, evidence = null, failed = null) {
   const carried = callFailure(test, soloResults, ledgerRows);
+  const broken = failed?.scriptError ? [SCRIPT_ERROR] : [];
   const unnamed =
-    failed && carried.call === "carried" && carried.row.kind === "red"
-      ? uncoveredChecks(carried.row, failed)
+    failed && carried.call === "carried"
+      ? carried.row.kind === "red"
+        ? uncoveredChecks(carried.row, failed)
+        : broken
       : [];
   const call =
     unnamed.length > 0
       ? {
           ...carried,
           call: "new-red",
-          note: `fails a check its row does not name: ${unnamed.join("; ")}. The row covers only ${carried.row.checks.join("; ")} (ruling dx): fix it, or have the coordinator add the check to the row with its cause`,
+          note: `fails a check its row does not name: ${unnamed.join("; ")}. The row covers only ${carried.row.checks?.join("; ") ?? "a test that fails now and then"} (ruling dx): fix it, or have the coordinator add the check to the row with its cause`,
         }
       : carried;
   const loadCanExplain = unnamed.every((word) => word === TIME_OUT);

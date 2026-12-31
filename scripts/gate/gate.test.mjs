@@ -258,6 +258,20 @@ test("every failed run of a listed test is read against its row, not only the la
     { ok: false, text: pin + "SCRIPT ERROR: Invalid call\n", timedOut: false },
   ]);
   assert.deepEqual([broken.errorLine, broken.scriptError], [false, true]);
+  const flaky = [
+    { test: "flaky_test", kind: "flake", owner: "a", review: "b", cause: "c", checks: null },
+  ];
+  const sometimes = (text) =>
+    classifyFailure(
+      "flaky_test",
+      [true],
+      flaky,
+      null,
+      whatFailed([{ ok: false, text, timedOut: false }]),
+    );
+  assert.equal(sometimes(pin).call, "carried");
+  assert.equal(sometimes(pin + "SCRIPT ERROR: Invalid call\n").call, "new-red");
+  assert.match(sometimes("SCRIPT ERROR: Invalid call\n").note, /SCRIPT-ERROR/);
   const shutdown =
     pin +
     "ERROR: 2 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.\n";

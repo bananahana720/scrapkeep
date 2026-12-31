@@ -70,6 +70,7 @@ func _file(path: String) -> void:
 		material.shader = resource
 		var said := _shaders.take()
 		ready.check_quiet("%s compiles: %s" % [path, said], said == "")
+		ready.check_quiet("%s has a shader in it" % path, (resource as Shader).code.strip_edges() != "")
 		return
 	if not resource is PackedScene:
 		_exports(path, resource, null)

@@ -237,7 +237,7 @@ func _snap(rec: Dictionary, clacker: MeshInstance3D) -> void:
 	var mortar := (rec.pod as Node3D).get_node_or_null("WeaponRing/Mortar") as Node3D
 	var blades := [(rec.pod as Node3D).find_child("VaneL_Blade", true, false) as Node3D,
 		(rec.pod as Node3D).find_child("VaneR_Blade", true, false) as Node3D]
-	if mortar == null or blades.has(null):
+	if mortar == null or not blades.all(is_instance_valid):
 		for i in 3:
 			_t.check("snap skipped", false, "Mortar %s, blades %s" % [mortar, blades])
 		return
