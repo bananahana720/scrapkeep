@@ -129,7 +129,8 @@ func _run() -> void:
 	var _slow := _t.check("held but slow: armour takes the usual half", is_equal_approx(run.armour_share, DamageRule.ARMOUR_SHARE), "share %.2f" % run.armour_share)
 	run.hp = hp_before
 	await _roll(30.0, 0.1)
-	run.call("grant_start_mass", before["mass"] - run.mass)
+	var purse: RunState = run
+	purse.grant_start_mass(before["mass"])
 	_t.check("held and fast: armour takes three quarters of a hit", is_equal_approx(run.armour_share, 0.75), "share %.2f" % run.armour_share)
 	run.damage(12.0, "t")
 	_t.check("a 12 HP hit on 200 mass costs 22.5 scrap and 3 HP", is_equal_approx(run.mass, 177.5) and is_equal_approx(run.hp, hp_before - 3.0),
