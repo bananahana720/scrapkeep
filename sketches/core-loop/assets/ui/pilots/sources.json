@@ -107,9 +107,10 @@
 		}
 	},
 	"tarn": {
-		"image": "d191b20e50355b0dc0a68509cfabf075b44a77b46c63254a05768a1351c1e2e1",
+		"image": "7e839a82fcdd9879b4c745b6767f164222d1bc66da4a2ba5732863e51b019b88",
 		"models": {
-			"res://assets/models/pilot_tarn_anim.glb": "7514e4b06362d64c3d1c902c35cc72f8044d004d69840e4d07574df9c02e7cbf",
+			"res://assets/models/ball_tarn.glb": "cb4aabfeeb38f87e4aff794ea3c6af6af8126800f4a78207a256db42969285c4",
+			"res://assets/models/pilot_tarn_craft.glb": "74d1477efc68e0192ef274b8adf5815bc6032580801b931ab4268c858f5a4e0d",
 			"res://assets/models/world_one/ball_look_cutaway.glb": "8a6efb68360db046918503b0e344c361291d9b10d421b1cdbe84c1c1ab19228c",
 			"res://assets/models/world_one/ball_look_cutaway_c2.glb": "4431a4894f446fc1e32c43b66de7eb5816025021f912d2ef465cd1c38bcea8a9",
 			"res://assets/models/world_one/ball_look_cutaway_c3.glb": "885d4517bea299e5cc64231ed8cdf9a277519fd580757bfbe989b1e8b2cf865d",
