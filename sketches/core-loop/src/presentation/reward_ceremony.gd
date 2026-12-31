@@ -388,7 +388,13 @@ func _hold_card(find: Dictionary) -> void:
 func _next_card() -> void:
 	_release_slot()
 	view.card = {}
-	if _cards.is_empty() or not may_show_card() or not _take_slot(_cards[0]):
+	if _cards.is_empty():
+		return
+	if not may_show_card():
+		var busy: ScreenBusy = _busy()
+		busy.stand_in_line("find:" + String(_cards[0]["part"]))
+		return
+	if not _take_slot(_cards[0]):
 		return
 	var find: Dictionary = _cards.pop_front()
 	_show_card(find, int(now_ms.call()), false)
@@ -539,6 +545,8 @@ func _on_card_lost(key: String) -> void:
 		# Taken down for a ride or a fall, or for a warning before it was read, it comes back afterwards.
 		if (_busy().held_back() or _busy().gift_unread(key)) and view.card.has("find"):
 			_cards.push_front(view.card["find"])
+			var busy: ScreenBusy = _busy()
+			busy.give_back(key)
 		_slot = ""
 		view.card = {}
 

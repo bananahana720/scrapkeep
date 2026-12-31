@@ -371,7 +371,7 @@ func _eye(t) -> void:
 
 
 # On a round hill a flat sheet stood in the air at its corners, and in a trough its ends were under the ground.
-func _sheets(t) -> void:
+func _sheets(t: T) -> void:
 	for shape: Array in [["hill", -0.02], ["trough", 0.02]]:
 		var ground := func(x: float, z: float) -> float: return 10.0 + shape[1] * (x * x + z * z)
 		for kind: String in ["fire", "pool"]:
@@ -381,9 +381,18 @@ func _sheets(t) -> void:
 			for p: Vector3 in row.sheet.points:
 				over = maxf(over, p.y - ground.call(p.x, p.z))
 				under = minf(under, p.y - ground.call(p.x, p.z))
-			t.check("%s on a %s: no edge in the air" % [kind, shape[0]], over <= Works.SHEET_UP_M + 0.001, "%.2f" % over)
+			var _r1 := t.check("%s on a %s: no edge in the air" % [kind, shape[0]], over <= Works.SHEET_UP_M + 0.001, "%.2f" % over)
 			if kind == "fire":
-				t.check("fire on a %s: none of it is buried" % shape[0], under > 0.0, "%.2f" % under)
+				var _r2 := t.check("fire on a %s: none of it is buried" % shape[0], under > 0.0, "%.2f" % under)
 			var level: Array = Array(row.sheet.points).map(func(p: Vector3) -> float: return p.y)
 			if kind == "pool" and shape[0] == "trough":
-				t.check("water in a trough is level", level.max() - level.min() < 0.001)
+				var _r3 := t.check("water in a trough is level", level.max() - level.min() < 0.001)
+	# A plan's fires burn in level boxes. Drawn as such they cut through a slope and stood out of it as wedges.
+	var climb := func(_x: float, z: float) -> float: return 3.0 + 0.2 * z
+	var plan := {"fires": [{"kind": "red", "x": 4, "y": 7.0, "z": 20, "w": 14, "l": 16}], "pools": []}
+	var bed: Dictionary = Works.laid(Works.rows_of(plan), climb)[0]
+	var off := 0.0
+	for p: Vector3 in bed.sheet.points:
+		off = maxf(off, absf(p.y - climb.call(p.x, p.z) - Works.SHEET_UP_M))
+	var points: PackedVector3Array = bed.sheet.points
+	var _r4 := t.check("a plan's fire is drawn on its slope", points.size() > 20 and off < 0.001, "%.2f" % off)

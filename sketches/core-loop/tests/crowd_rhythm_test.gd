@@ -225,12 +225,15 @@ func _no_room() -> void:
 
 # The sign ends when its three seconds are over, also if a beacon or a Warden takes the crowd over meanwhile.
 func _signs_run_out() -> void:
-	for hold: String in ["charging", "paused"]:
+	for hold: String in ["charging", "paused", "near a crew"]:
 		var director := Director.new(5)
 		director.rhythm = Rhythm.new(5)
 		while director.rhythm.phase != Rhythm.Phase.SIGN:
 			var _due := director.advance(1.0 / 60.0, 0)
-		director.set(hold, true)
+		if hold == "near a crew":
+			director.mind_the_crews(1.0 / 60.0, [{"id": "crew", "at": Vector2.ZERO, "calm_m": {"in": 40.0, "out": 50.0}}], Vector2.ZERO)
+		else:
+			director.set(hold, true)
 		for _i in 190:
 			var _due := director.advance(1.0 / 60.0, 0)
 		told = _t.eq("%s: the sign runs out" % hold, director.rhythm.phase, Rhythm.Phase.HORDE)

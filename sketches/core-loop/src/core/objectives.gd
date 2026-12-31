@@ -36,6 +36,7 @@ const ROWS := {
 	"shoot_magnets": {"glyph": "fac_fleet", "words": "Swing loads into the furnace"},
 	"slam_caps": {"glyph": "fac_fleet", "words": "Roll over the valves"},
 	"bait_charge": {"glyph": "fac_fleet", "words": "Lure him into the wall"},
+	"leave_wall": {"glyph": "cat_mobility", "words": "Roll down off the wall"},
 	"ram_scooter": {"glyph": "fac_fleet", "words": "Ram the Admiral's scooter"},
 }
 

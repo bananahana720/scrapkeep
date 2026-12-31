@@ -66,6 +66,7 @@ var _rank := Rank.NOTE
 var _kept := false
 var _clock := 0.0
 var _asked := {}
+var _in_line := {}
 var _flow = null
 var _carry = null
 var _ride_tail := 0.0
@@ -246,8 +247,7 @@ func _hush() -> void:
 		return
 	var before := _holder
 	_holder = ""
-	lost.emit(before)
-	_gift_gone(before)
+	_lose(before)
 
 
 func busy() -> bool:
@@ -318,8 +318,7 @@ func claim(key: String, rank: Rank) -> bool:
 	_holder = key
 	_rank = rank
 	if before != "" and before != key:
-		lost.emit(before)
-		_gift_gone(before)
+		_lose(before)
 	return true
 
 
@@ -373,10 +372,29 @@ func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:
 	return claim(key, rank)
 
 
+# Keeps a gift's place among the gifts while none may come yet. It is no asking: talk and notes go on meanwhile.
+func stand_in_line(key: String) -> void:
+	request(key)
+	_in_line[key] = _clock
+
+
+func _gift_before(key: String) -> bool:
+	for older in _waiting:
+		if older == key:
+			return false
+		if _clock - float(_in_line.get(older, -1000.0)) <= ASK_WINDOW:
+			return true
+	return false
+
+
 # The same for a small gift's card. `earned`: the player worked for this one, so it does not wait out the rest.
 func may_show_gift(key: String, earned := false) -> bool:
 	if key != _holder and (view_first or _gift_rest > 0.0 and not earned):
 		_asked.erase(key)
+		stand_in_line(key)
+		return false
+	if key != _holder and _gift_rest <= 0.0 and _gift_before(key):
+		stand_in_line(key)
 		return false
 	if not may_show(key, FIND_HOLD):
 		return false
@@ -405,6 +423,15 @@ func gift_unread(key: String) -> bool:
 	return key == _gift and _gift_up < GIFT_READ_S
 
 
+# Whoever owned the card hears of it. A gift nobody can have read goes back to the front of the line.
+func _lose(key: String) -> void:
+	var unread := gift_unread(key)
+	lost.emit(key)
+	if unread:
+		give_back(key)
+	_gift_gone(key)
+
+
 func _gift_gone(key: String) -> void:
 	if key != "" and key == _gift:
 		_gift_rest = GIFT_REST_S
@@ -419,6 +446,7 @@ func take(key: String, rank := Rank.FIND) -> bool:
 func done(key: String) -> void:
 	_waiting.erase(key)
 	_asked.erase(key)
+	var _was := _in_line.erase(key)
 	_firsts.erase(key)
 	if _holder == key:
 		_holder = ""
@@ -465,6 +493,7 @@ func drop_all() -> void:
 	_starter = ""
 	_waiting.clear()
 	_asked.clear()
+	_in_line.clear()
 	_firsts.clear()
 	_ride_tail = 0.0
 	_flying = 0.0

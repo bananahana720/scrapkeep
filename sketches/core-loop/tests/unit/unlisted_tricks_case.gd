@@ -26,7 +26,8 @@ func run(t) -> void:
 	t.check("a player without them is not shown the unlisted tricks", not unlisted.any(func(id): return id in shown), str(shown.size()))
 	if T.plant_active("--plant-lost-page"):
 		shown.erase("counter_ram")
-	var homeless: Array = ids.filter(func(id): return PackMuster.homeless(String(CombatCodex.DETECTORS.get(id, {}).get("kind", ""))))
+	var kind_of := func(id: String) -> String: return String(CombatCodex.DETECTORS.get(id, {}).get("kind", ""))
+	var homeless: Array = ids.filter(func(id: String) -> bool: return PackMuster.homeless(kind_of.call(id)) or kind_of.call(id) in CombatCodex.NOT_YET)
 	var grounded: Array = CombatCodex.ENTRIES.filter(func(row): return ClassDef.waits_for_body(String(row.get("kit", "")))).map(func(row): return row["id"])
 	t.eq("nothing else is left out", ids.filter(func(id): return not id in shown and not id in unlisted and not id in homeless and not id in grounded), [])
 	t.eq("and all of those are", homeless.filter(func(id): return id in shown), [])

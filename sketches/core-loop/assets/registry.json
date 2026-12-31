@@ -11452,6 +11452,78 @@
    }
   },
   {
+   "id": "machine_pourer.glb",
+   "path": "res://assets/models/machines/pourer.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in pourer.json"
+   }
+  },
+  {
+   "id": "machine_pourer_far.glb",
+   "path": "res://assets/models/machines/pourer_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_pourer_parts.glb",
+   "path": "res://assets/models/machines/pourer_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_powder_car.glb",
+   "path": "res://assets/models/machines/powder_car.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in powder_car.json"
+   }
+  },
+  {
+   "id": "machine_powder_car_far.glb",
+   "path": "res://assets/models/machines/powder_car_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_powder_car_parts.glb",
+   "path": "res://assets/models/machines/powder_car_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_prop_crew.glb",
    "path": "res://assets/models/machines/prop_crew.glb",
    "class": "enemy",
@@ -11514,6 +11586,78 @@
   {
    "id": "machine_ramp_flipper_parts.glb",
    "path": "res://assets/models/machines/ramp_flipper_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_tail_loader.glb",
+   "path": "res://assets/models/machines/tail_loader.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in tail_loader.json"
+   }
+  },
+  {
+   "id": "machine_tail_loader_far.glb",
+   "path": "res://assets/models/machines/tail_loader_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_tail_loader_parts.glb",
+   "path": "res://assets/models/machines/tail_loader_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_toller.glb",
+   "path": "res://assets/models/machines/toller.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in toller.json"
+   }
+  },
+  {
+   "id": "machine_toller_far.glb",
+   "path": "res://assets/models/machines/toller_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_toller_parts.glb",
+   "path": "res://assets/models/machines/toller_parts.glb",
    "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
@@ -52758,6 +52902,61 @@
    "exception_why": "One in the game, passed at a few metres; the moving parts are surfaces of their own."
   },
   {
+   "id": "w4_brush",
+   "path": "res://assets/models/world_four/w4_brush.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/sweeper_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_four/build_world4_crews.py",
+    "note": "World 4 sweepers 6 m rotating round brush: smooth bronze hub, 36 uneven tapered bristle tufts reaching ground, twin-arm push yoke with rear casters."
+   }
+  },
+  {
+   "id": "w4_coal_cart",
+   "path": "res://assets/models/world_four/w4_coal_cart.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/stoker_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_four/build_world4_crews.py",
+    "note": "World 4 stokers coal cart: 2x2x3 m bronze hopper, 4 spoked wheels, rear push bar, irregular non-emissive dark brown/soot coal heap."
+   }
+  },
+  {
+   "id": "w4_stoker",
+   "path": "res://assets/models/world_four/w4_stoker.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/stoker_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_four/build_world4_crews.py",
+    "note": "World 4 stoker crew body: clay kiln-skittle, bronze joints/neck collar, ash sleeves, arched crown lantern rod, dark brown belly hopper."
+   }
+  },
+  {
+   "id": "w4_stoker_shovel",
+   "path": "res://assets/models/world_four/w4_stoker_shovel.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/stoker_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_four/build_world4_crews.py",
+    "note": "World 4 stoker crew body carrying a coal shovel low at the side."
+   }
+  },
+  {
+   "id": "w4_sweeper",
+   "path": "res://assets/models/world_four/w4_sweeper.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/sweeper_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_four/build_world4_crews.py",
+    "note": "World 4 groove sweeper body: 1.9 m wide flared bristle skirt, clay torso, ash mantle, bronze hoop, brow lamp +4 cm forward, soft tail lamp."
+   }
+  },
+  {
    "id": "ambush_altar",
    "path": "res://assets/models/world_one/ambush_altar.glb",
    "class": "prop",
@@ -63631,6 +63830,34 @@
    }
   },
   {
+   "id": "pit_tipple_gate",
+   "path": "res://assets/models/world_two/pit_tipple_gate.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/scene_set.gd (set_rows in src/world/park/props/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_tipple_gate.py",
+    "note": "Timber tipple over the haul road, 21 m between its posts and 9 m clear, with a rope wheel, a winch and a hanging bucket. Whole as one mesh, and again in the parts it comes apart into."
+   },
+   "exception": {
+    "tris": 15000,
+    "verts": 32000,
+    "draws": 40
+   },
+   "exception_why": "Holds the gateway twice, whole and in loose parts, and never draws both. Untouched it draws one mesh of about 7,100 triangles and one bucket."
+  },
+  {
+   "id": "pit_windrow",
+   "path": "res://assets/models/world_two/pit_windrow.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/kit_dressing.gd (dressing_rows in src/world/park/park_pit.json)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_windrow.py",
+    "note": "48 m of graded spoil with cobbles, laid over the bank beside the haul road and nowhere more than 0.30 m above it (8,106 tris, 1 draw)."
+   }
+  },
+  {
    "id": "sink_caisson_plate",
    "path": "res://assets/models/world_two/sink_caisson_plate.glb",
    "class": "park_large",
@@ -71608,12 +71835,24 @@
   "machine_plated_brute.glb",
   "machine_plated_brute_far.glb",
   "machine_plated_brute_parts.glb",
+  "machine_pourer.glb",
+  "machine_pourer_far.glb",
+  "machine_pourer_parts.glb",
+  "machine_powder_car.glb",
+  "machine_powder_car_far.glb",
+  "machine_powder_car_parts.glb",
   "machine_prop_crew.glb",
   "machine_prop_crew_far.glb",
   "machine_prop_crew_parts.glb",
   "machine_ramp_flipper.glb",
   "machine_ramp_flipper_far.glb",
   "machine_ramp_flipper_parts.glb",
+  "machine_tail_loader.glb",
+  "machine_tail_loader_far.glb",
+  "machine_tail_loader_parts.glb",
+  "machine_toller.glb",
+  "machine_toller_far.glb",
+  "machine_toller_parts.glb",
   "mag_trapper_clips",
   "mend_ward_post",
   "mesa_lip_kicker",
@@ -72085,6 +72324,8 @@
   "pit_pump_housing_broken",
   "pit_shored_brow",
   "pit_shored_brow_fallen",
+  "pit_tipple_gate",
+  "pit_windrow",
   "plank_numbers_atlas",
   "plant_w1_bark_grey_n_png",
   "plant_w1_bark_grey_png",
@@ -72984,6 +73225,11 @@
   "w3_tarred_rope_albedo.png",
   "w3_tarred_rope_normal.png",
   "w3_tarred_rope_roughness.png",
+  "w4_brush",
+  "w4_coal_cart",
+  "w4_stoker",
+  "w4_stoker_shovel",
+  "w4_sweeper",
   "waking_broom",
   "waking_chute",
   "waking_climb_bolt",

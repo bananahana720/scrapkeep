@@ -1682,11 +1682,15 @@ func _ahead() -> Vector3:
 	return ahead.normalized() if ahead.length_squared() > 0.0001 else Vector3.FORWARD
 
 
-# The tips of a gun with two arms over the ball, where the player sees them now; empty when the ball wears none.
+# The tips of a gun with two arms over or beside the ball, left first, where the player sees them now; empty when the
+# ball wears none.
 func gun_mouths() -> PackedVector3Array:
-	var left := _marker("Emitter_L")
-	var right := _marker("Emitter_R")
-	return PackedVector3Array([left.global_position, right.global_position]) if left != null and right != null else PackedVector3Array()
+	for pair: Array in [["Emitter_L", "Emitter_R"], ["LaserMuzzle_L", "LaserMuzzle_R"]]:
+		var left := _marker(pair[0])
+		var right := _marker(pair[1])
+		if left != null and right != null:
+			return PackedVector3Array([left.global_position, right.global_position])
+	return PackedVector3Array()
 
 
 func _marker(id: String) -> Node3D:

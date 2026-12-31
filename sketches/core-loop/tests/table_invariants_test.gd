@@ -26,7 +26,6 @@ const Achievements := preload("res://src/core/achievements.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const T := preload("res://tests/support/t.gd")
 
-const WORLD_ONE_PARKS := ["res://src/world/park/park_dam.json", "res://src/world/park/park_flume.json"]
 const LOOK_CALL := "look_texture\\(\"([A-Za-z0-9_.-]+)\""
 
 var _t := T.new("table_invariants_test")
@@ -41,7 +40,7 @@ func _initialize() -> void:
 	_run_tiers()
 	_shift_board_pilots()
 	_rogues_are_bosses()
-	_world_one_secrets()
+	_world_secrets()
 	_nemesis_axes()
 	_relic_cooldowns()
 	_park_scores()
@@ -128,20 +127,25 @@ func _rogues_are_bosses() -> void:
 		_t.check("rogue %s counts as a boss for elements" % id, id in Elements.BOSS_KINDS)
 
 
-# The camp's "Spillway secrets: N of 8" counts WORLD_CODEX[1]; each id needs something in world 1
-# that files it (a field find, the clock door, or a park contraption's codex row).
-func _world_one_secrets() -> void:
-	var filed := {}
-	for id in Secrets.FINDS:
-		var find: Dictionary = Secrets.FINDS[id]
-		if int(find.get("world", 0)) == 1 and find.get("codex") is Dictionary:
-			filed[String(find["codex"].get("id", ""))] = id
-	if Secrets.DOOR.get("codex") is Dictionary and int(Secrets.DOOR.get("world", 0)) == 1:
-		filed[String(Secrets.DOOR["codex"].get("id", ""))] = "door"
-	for path in WORLD_ONE_PARKS:
-		_collect_codex(JSON.parse_string(FileAccess.get_file_as_string(path)), path.get_file(), filed)
-	for id in Secrets.WORLD_CODEX[1]:
-		_t.check("Spillway secret %s is filed by something in world 1" % id, filed.has(id), str(filed.keys()))
+# The camp counts WORLD_CODEX; each id needs something in its own world that files it (a field find, the clock
+# door, or a park contraption's codex row), and nothing that files one may be left out of the count.
+func _world_secrets() -> void:
+	for world: int in Secrets.WORLD_CODEX:
+		var filed := {}
+		for find: Dictionary in Secrets.all_finds().values() + [Secrets.DOOR]:
+			if int(find["world"]) == world:
+				filed[String(find["codex"]["id"])] = find["map"]
+		for row: Dictionary in ParkDefs.DEFS:
+			if int(row["world"]) == world:
+				var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % row["map"]))
+				_collect_codex(park["contraption_rows"], String(row["map"]), filed)
+		var counted := Array(Secrets.WORLD_CODEX[world])
+		counted = counted.duplicate()
+		var found: Array = filed.keys()
+		counted.sort()
+		found.sort()
+		@warning_ignore("return_value_discarded")
+		_t.eq("world %d counts exactly the secrets its parks file" % world, counted, found)
 
 
 func _collect_codex(node, where: String, filed: Dictionary) -> void:

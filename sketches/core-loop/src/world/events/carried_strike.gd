@@ -99,6 +99,12 @@ func jump() -> bool:
 	return true
 
 
+# The bolt that is on the ball burns afresh.
+func refill() -> void:
+	if _left > 0.0:
+		_left = FUSE_S
+
+
 func spend() -> bool:
 	if _left <= 0.0:
 		return false

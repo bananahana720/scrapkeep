@@ -179,6 +179,7 @@ func _run() -> void:
 	_t.check("stage_content_cleared hides the node", not life.visible)
 
 	await _unfit()
+	_stands_up()
 
 	# Source: nothing here publishes an event, deals damage or opens a collision layer.
 	for path in SOURCES:
@@ -249,6 +250,28 @@ func _unfit() -> void:
 	shelf.free()
 	high.free()
 	roof.free()
+
+
+# Somebody of the camp who ducked rises over STAND_UP_S and never snaps upright in one frame.
+func _stands_up() -> void:
+	var row := AmbientKinds.row("weir_keeper")
+	var node := (load(String(row["model"])) as PackedScene).instantiate()
+	root.add_child(node)
+	var player: AnimationPlayer = node.find_children("*", "AnimationPlayer", true, false)[0]
+	var skeleton: Skeleton3D = node.find_children("*", "Skeleton3D", true, false)[0]
+	var body := skeleton.find_bone("body")
+	var seen: Array[Quaternion] = []
+	for step: Array in [["idle", 0.0, false], ["react", 1.0, false], ["idle", 0.017, true], ["", 0.6, false]]:
+		if step[0] != "":
+			AmbientLife.show_loop(player, String(step[0]), bool(step[2]))
+		player.advance(float(step[1]))
+		seen.append(skeleton.get_bone_pose_rotation(body))
+	var ducked := seen[0].angle_to(seen[1])
+	var turned := seen[1].angle_to(seen[2])
+	var left := seen[0].angle_to(seen[3])
+	var _smooth := _t.check("a ducked keeper does not snap upright", ducked > 0.3 and turned < 0.1, "ducked %.3f, first frame %.3f rad" % [ducked, turned])
+	var _upright := _t.check("the keeper is upright after 0.6 s", left < 0.05, "%.3f rad left" % left)
+	node.free()
 
 
 func _alive(life: Node) -> int:

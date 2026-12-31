@@ -51,6 +51,7 @@ const MusicArbiter := preload("res://src/presentation/music_arbiter.gd")
 const MelodyLease := preload("res://src/presentation/melody_lease.gd")
 const SfxBudget := preload("res://src/presentation/sfx_budget.gd")
 const MusicDsp := preload("res://src/presentation/music_dsp.gd")
+const WeaponFeelRegistry := preload("res://src/core/weapon_feel_registry.gd")
 const HurtDull := preload("res://src/presentation/hurt_dull.gd")
 const CHIRP_COOLDOWN := 0.75
 const CHIRP_LOG_CAP := 256
@@ -5841,6 +5842,10 @@ func _on_boss_phase() -> void:
 
 func _on_boss_phase_with(phase) -> void:
 	var next := int(phase)
+	if String(_boss_row().get("pack", "")) != "":
+		if next > 1:
+			_own_band_drops()
+		return
 	if next <= 1:
 		_boss_phase = maxi(next, 1)
 		_set_boss_phase_section(_boss_phase)
@@ -5850,6 +5855,29 @@ func _on_boss_phase_with(phase) -> void:
 		return
 	_boss_phase = next
 	_trigger_boss_phase(_boss_phase)
+
+
+# A boss with a band of its own ("pack" in its row) keeps it through its phases, and with it its mix: no other pack and no
+# sting. The band is silent under the blow that ends a phase, and its drop falls on the first bar after that.
+func _own_band_drops() -> void:
+	if not _own_band_answers():
+		return
+	var at: int = ace.follow_guard(0.0, false, true, _heard_sample(ace.clock) + int(PHASE_BLOW_S * Harmony.RATE), 1)
+	if at >= 0:
+		_log_cue(["boss_phase_music", "own_drop", "bar", at, 1.0])
+		_make_drop_room(at)
+
+
+# For a fight without a guard: its band steps back ("telegraph"), holds its breath ("open") or plays on ("closed").
+func band_stands(state: String) -> void:
+	if _own_band_answers() and ace.mode == "warden" and ace.warden_state != state:
+		ace.set_warden_state(state)
+
+
+func _own_band_answers() -> bool:
+	var game: Object = ctx
+	var tuning: Object = game.get("tuning") if game != null else null
+	return radio_hold == "" and ace_playing() and tuning != null and tuning.call("option", Tuning.WARDEN_FORM_KEY) == "form"
 
 
 func _set_boss_phase_section(phase: int) -> void:
@@ -6935,6 +6963,14 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		_kick_music(force, "force_from")
 	if contact and _live_sfx_voices() < 6:
 		_grown_layers(db)
+	elif not contact and _live_sfx_voices() < 8 and kind in ["arc", "runner", "turret", "sticky", "claw", "ledger", "cannon"]:
+		var active_weapon := String(_weapon_cadence().get("weapon", ""))
+		if active_weapon == "" and ctx != null and ctx.run != null and ctx.run.class_def != null:
+			active_weapon = String(ctx.run.class_def.weapon_id)
+		var profile := WeaponFeelRegistry.profile_for(active_weapon)
+		if profile != null and profile.impact_crunch_sfx_id != "" and SfxBank.has_recipe(profile.impact_crunch_sfx_id):
+			var imp_sfx: String = profile.impact_crunch_sfx_id
+			var _thud := play("weapon_impact", -6.0, _pitch_rng.randf_range(0.96, 1.05), "SFX", imp_sfx, 1)
 	_pay_beat(enemy, kind)
 
 
@@ -7085,6 +7121,9 @@ func book_on_beat(sound: String, ahead: float, db := 0.0) -> int:
 	engine.schedule_stinger_at(sound, at, db, true)
 	return at
 
+
+# How long the blow that ends a phase is heard: `crater_crump_sub_boom` as low as great_show.gd plays it.
+const PHASE_BLOW_S := 1.0
 
 const PLAY_OFF_LEAD_S := 0.9
 const PLAY_OFF: Array[Dictionary] = [{"drums": 0.0}, {"drums": 0.0, "bass": 0.0}, {"drums": 0.0, "bass": 0.0, "other": 0.4},
@@ -7420,6 +7459,7 @@ func _on_active_heat(active_id: String, _at: Vector3, fraction: float) -> void:
 
 
 var _cadence_shot_frame := -1
+var _shot_alt := 0
 
 
 func _on_shot(weapon_id: String, _from: Vector3, _to: Vector3) -> void:
@@ -7430,12 +7470,36 @@ func _on_shot(weapon_id: String, _from: Vector3, _to: Vector3) -> void:
 		_tend_cadence()
 	if not _admit_horde_event("shot_fired", 2 if _live_sfx_voices() < 8 else 1):
 		return
-	var cents := _pitch_rng.randf_range(-25.0, 25.0) / 100.0
-	var pitch := Harmony.ratio(WEAPON_PITCH.get(weapon_id, 0.0) + cents)
-	if _gun_in_rhythm():
-		_gun_shot(pitch)
-	else:
-		play("shot_fired", Thunder.gun_db(), pitch)
+	var profile := WeaponFeelRegistry.profile_for(weapon_id)
+	if profile == null or profile.fire_sfx_id == "" or not SfxBank.has_recipe(profile.fire_sfx_id):
+		var cents := _pitch_rng.randf_range(-25.0, 25.0) / 100.0
+		var pitch := Harmony.ratio(WEAPON_PITCH.get(weapon_id, 0.0) + cents)
+		if _gun_in_rhythm():
+			_gun_shot(pitch)
+		else:
+			play("shot_fired", Thunder.gun_db(), pitch)
+		return
+	var snap := _weapon_cadence()
+	var last_shot := String(snap.get("last_shot", ""))
+	var sfx_id: String = profile.fire_sfx_id
+	var db: float = profile.fire_db_offset
+	var semi := 0.0
+	if last_shot == "misfire" and profile.vent_misfire_sfx_id != "" and SfxBank.has_recipe(profile.vent_misfire_sfx_id):
+		sfx_id = profile.vent_misfire_sfx_id
+		semi -= 1.0
+	elif last_shot in ["hot", "charged", "overcharge", "beat_3", "paid", "audit_close", "rail", "snap", "snap_airburst", "phase_snap", "short_circuit"]:
+		if profile.power_fire_sfx_id != "" and not profile.power_fire_sfx_id.begins_with("cadence_") and SfxBank.has_recipe(profile.power_fire_sfx_id):
+			sfx_id = profile.power_fire_sfx_id
+		else:
+			db += 1.2
+			semi += 0.75
+	_shot_alt = (_shot_alt + 1) % 2
+	if profile.alt_shot_semitones != 0.0 and _shot_alt == 1:
+		semi += profile.alt_shot_semitones
+	var jitter := maxf(0.0, profile.pitch_jitter_cents)
+	if jitter > 0.0:
+		semi += _pitch_rng.randf_range(-jitter, jitter) / 100.0
+	var _fired := play("shot_fired", db + Thunder.gun_db(), Harmony.ratio(semi), "SFX", sfx_id)
 
 
 var _gun_at := -100.0
@@ -7463,7 +7527,7 @@ func _gun_shot(pitch: float) -> void:
 		return
 	_gun_first_at = clock
 	if voice == "":
-		play("shot_fired", Thunder.gun_db(), pitch)
+		var _plain := play("shot_fired", Thunder.gun_db(), pitch)
 	else:
 		play(voice, float(MixRows.GUN["first_db"]) + Thunder.gun_db())
 
@@ -8420,6 +8484,7 @@ const VOICE_TTS := "tts"
 const VOICE_DEFAULT_SUBPATHS := ["artifacts/local/w46-audio/voice", "artifacts/local/w46-audio", "res://assets/audio/voice"]
 
 var _cadence_prev := {}
+var _mech_event_seen := 0
 var _rail_ids := {}
 var _rail_wired_buffs: Object = null
 var _visited_sites_seen := {}
@@ -8452,14 +8517,19 @@ func _tend_cadence() -> void:
 	var snap := _weapon_cadence()
 	if snap.is_empty():
 		_cadence_prev.clear()
+		_mech_event_seen = 0
 		return
 	var trigger := String(snap.get("trigger", ""))
 	var weapon := String(snap.get("weapon", ""))
-	if trigger == "" or trigger == "hold_auto":
+	var mech_kind := String(snap.get("mechanic_kind", "legacy"))
+	var is_patch_phase := trigger == "hold_auto" and bool(snap.get("mechanical_mode", false)) and mech_kind == "phase_snap"
+	if trigger == "" or (trigger == "hold_auto" and not is_patch_phase):
 		_cadence_prev = snap
+		_mech_event_seen = int(snap.get("mech_event_seq", 0))
 		return
 	if _cadence_prev.is_empty() or String(_cadence_prev.get("trigger", "")) != trigger or String(_cadence_prev.get("weapon", "")) != weapon:
 		_cadence_prev = snap
+		_mech_event_seen = int(snap.get("mech_event_seq", 0))
 		return
 	var prev_win := String(_cadence_prev.get("window", "idle"))
 	var win := String(snap.get("window", "idle"))
@@ -8506,6 +8576,30 @@ func _tend_cadence() -> void:
 				play_cadence("cadence_cannon_rail")
 			elif was_painted and not painted and prev_stage == "barrage" and float(snap.get("recover", 0.0)) > 0.0:
 				play_cadence("cadence_cannon_barrage")
+		"hold_auto":
+			var prev_rhythm := String(_cadence_prev.get("rhythm_state", "idle"))
+			var rhythm := String(snap.get("rhythm_state", "idle"))
+			var prev_vent := String(_cadence_prev.get("vent_state", "idle"))
+			var vent := String(snap.get("vent_state", "idle"))
+			if rhythm == "open" and prev_rhythm != "open":
+				play_cadence("cadence_patch_bridge_open")
+			elif (rhythm == "hit" and prev_rhythm != "hit") \
+					or (int(snap.get("combo_count", 0)) > int(_cadence_prev.get("combo_count", 0)) \
+					and String(snap.get("last_shot", "")) in ["phase_snap", "short_circuit"]):
+				play_cadence("cadence_patch_splice_hit")
+			elif vent == "hit" and prev_vent != "hit":
+				play_cadence("cadence_patch_vent")
+	var seq := int(snap.get("mech_event_seq", 0))
+	if bool(snap.get("mechanical_mode", false)) and seq > _mech_event_seen:
+		_mech_event_seen = seq
+		var ev_kind := String(snap.get("mech_event_kind", ""))
+		var profile := WeaponFeelRegistry.profile_for(weapon)
+		if profile != null and profile.vent_misfire_sfx_id != "" and SfxBank.has_recipe(profile.vent_misfire_sfx_id):
+			if ev_kind in ["fault", "misfire", "vent_hit", "vent_miss"] \
+					and not (is_patch_phase and ev_kind == "vent_hit"):
+				var vent_sfx: String = profile.vent_misfire_sfx_id
+				var vent_pitch := 1.08 if ev_kind == "vent_hit" else (0.92 if ev_kind in ["fault", "misfire"] else 0.85)
+				var _vent := play("weapon_mech", -2.0, vent_pitch, "SFX", vent_sfx, 1)
 	_cadence_prev = snap
 
 

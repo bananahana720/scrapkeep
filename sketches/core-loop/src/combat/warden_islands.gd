@@ -2,6 +2,8 @@ extends RefCounted
 
 const Moorings := preload("res://src/combat/island_moorings.gd")
 const Rope := preload("res://src/combat/island_rope.gd")
+const HungLoad := preload("res://src/combat/hung_load.gd")
+const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -61,7 +63,7 @@ const BEYOND_M := 35.0
 const OFF_LEAST_M := 160.0
 const OFF_RISE := 22.0
 const OFF_DROP := 93.0
-const PLUCK_WARN := 0.9
+const PLUCK_WARN := 1.0
 const LANE_M := 365.0
 const LANE_PAST_M := 15.0
 # The floor stays quiet from a cut until the Warden was hit or missed, and so long after that.
@@ -70,9 +72,13 @@ const QUIET_S := 1.2
 # nothing falls under a ball that rides a cable. A hop lower than this does not count as leaving the ground.
 const DOWN_S := 1.5
 const DOWN_M := 8.0
-# Rope and stone take turns. Between the end of one warning and the start of the next the floor is quiet: longer
-# after the first cut than after the second.
-const BETWEEN_S: Array[float] = [3.5, 2.5]
+# Rope and stone take turns, and two of them are one phrase. After the first cut the stone comes this long after the rope
+# has struck. After the second the rope is thrown while the stone still hangs, this long after it. Then the floor is quiet.
+const BETWEEN_S: Array[float] = [3.5, 3.3]
+const STONE_AFTER_S := 0.5
+const ROPE_AFTER_S := 1.8
+# Shoot the stone while it hangs: it breaks up there, the rope that would come with it stays, and the quiet is longer.
+const EARNED_S := 3.0
 # Standing still is no shelter. A ball that creeps for so long gets one rope after another, and from the third on they
 # come faster. It can jump a rope but hardly leave the stone's ring, so no stone falls on it. Rolling is the way out.
 const CREEPS_MPS := 4.0
@@ -80,7 +86,13 @@ const STANDS_S := 2.0
 const PRESS_S := 1.5
 const ROLLS_MPS := 8.0
 const ROLLS_S := 1.0
-const BALLAST_WARN := 1.15
+const BALLAST_WARN := HungLoad.WARN
+# The stone hangs over the ball's way, so far ahead at most.
+const STONE_FAR_M := 55.0
+# A blow that falls this near to where the ball will be is one to warn of.
+const COMES_NEAR_M := 3.0
+const STONE_HANGS := "hoist_ore_hung"
+const STONE_SHOT := "hoist_ore"
 # What each blow is called when it was the last one (core/event_kinds.gd).
 const ATTACK_IDS := {"pluck": "W08", "ballast": "W09"}
 # The stone comes down so far ahead of the middle of its ring, where the ball sees it land.
@@ -145,6 +157,7 @@ var ram_mps := RAM
 var palm_height := PALM_HEIGHT
 # Ropes thrown since the last stone.
 var ropes_running := 0
+var stones_shot := 0
 # Whether a line still brings him stones.
 var _fed := true
 
@@ -163,6 +176,9 @@ var _knocked := PackedFloat32Array([INF, INF, INF])
 var thuds := 0
 var _thudded := INF
 var _speed_before := Vector3.ZERO
+var _facts := Signal()
+var _terrain: Object
+var _ball_at := Vector3.ZERO
 var _view: Moorings
 var _rig
 var _lean := Vector3.ZERO
@@ -279,6 +295,12 @@ func install(w) -> void:
 	w.add_child(_view)
 	_view.build(w.terrain, FEET, TOPS, HOLDS)
 	_view.hang_hoops(WHEELS)
+	if w.fleet != null:
+		var events: Object = w.fleet.events()
+		_facts = events.get("world_fact")
+		var shots: Signal = events.get("shot_fired")
+		SignalLifetime.listen(_view, shots, shot)
+		_terrain = w.terrain
 	for wheel: Dictionary in WHEELS:
 		for side: float in [-1.0, 1.0]:
 			posts.append({"first": wheel.first, "at": wheel.mouth + wheel.way.normalized().cross(Vector3.UP) * POSTS_M * side})
@@ -297,6 +319,7 @@ func step(w, delta: float) -> void:
 	var v: Vector3 = p.state.velocity
 	var before := _speed_before
 	_speed_before = v
+	_ball_at = at
 	_rock(delta)
 	if _fall > 0.0:
 		_fall += delta
@@ -438,6 +461,7 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	var rope := middle.slide(Vector3.UP) - CENTRE
 	_lean_side = across * (-1.0 if rope.dot(across) > 0.0 else 1.0)
 	_clear_marks()
+	_start_phrase()
 	if cuts() == 1:
 		_clear_the_floor(w)
 	_missed = false
@@ -453,12 +477,21 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	_sound(w, "warn_tether", at, 0.85)
 
 
+# Asks the fleet of this moment: one given after install is told too.
+func _tell(fleet: Object, fact: String, at: Vector3) -> void:
+	if fleet == null:
+		return
+	var events: Object = fleet.call("events")
+	var facts: Signal = events.get("world_fact")
+	facts.emit(fact, at)
+
+
 # The rope is struck and not the Warden: what is seen and told of it stands at the rope, and nothing at him.
 func _tell_cut(w, at: Vector3, way: Vector3) -> void:
 	_view.burst("cut", at, way, way, w.terrain)
 	if w.fleet == null:
 		return
-	w.fleet.events().world_fact.emit(ROPE_SNAPS, at)
+	_tell(w.fleet, ROPE_SNAPS, at)
 	var ctx = w.fleet.ctx
 	if ctx != null and ctx.flow != null and ctx.flow.has_method("begin_fight"):
 		ctx.flow.begin_fight()
@@ -789,8 +822,8 @@ static func whip_mark(parent: Node, terrain, string: int, at: Vector3, v: Vector
 	return Telegraph.lane(parent, terrain, Threat.Type.LANE, FEET[string], aim, maxf(LANE_M, aim.length() + LANE_PAST_M), 13.0, 3.5, PLUCK_WARN, true)
 
 
-static func ballast_mark(parent: Node, terrain, at: Vector3, v: Vector3) -> Node3D:
-	return Telegraph.ring(parent, terrain, Threat.Type.INSTANT, at + v.slide(Vector3.UP) * BALLAST_WARN, 7.5, 4.0)
+static func ballast_mark(parent: Node, terrain, at: Vector3, v: Vector3) -> Telegraph:
+	return Telegraph.ring(parent, terrain, Threat.Type.INSTANT, at + (v.slide(Vector3.UP) * BALLAST_WARN).limit_length(STONE_FAR_M), 7.5, 4.0)
 
 
 func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
@@ -806,21 +839,69 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 	if _reload > 0.00001 or _down < down_s:
 		return
 	var string := _next_string if _next_string >= 0 and not gone[_next_string] else _next_rope(0)
-	var warn := PLUCK_WARN
-	var pause: float = between_s[clampi(cuts() - 1, 0, 1)]
+	var pause := PLUCK_WARN + _pause()
 	# Without stones his ropes come one after the other, at the same pace.
 	if string >= 0 and (_stands or ropes_running == 0 or not _has_stones(w)):
 		_throw_rope(w, string, at, v)
 		ropes_running += 1
 		if _stands and ropes_running >= 2:
-			pause = press_s
+			pause = PLUCK_WARN + press_s
+		elif cuts() == 1 and not _stands and _has_stones(w):
+			pause = PLUCK_WARN + STONE_AFTER_S
 	elif _still <= 0.65 and _has_stones(w):
 		_drop_stone(w, at, v)
 		ropes_running = 0
-		warn = BALLAST_WARN
+		pause = ROPE_AFTER_S if cuts() > 1 else BALLAST_WARN + _pause()
 	else:
 		return
-	_reload = warn + pause
+	_reload = pause
+
+
+func _pause() -> float:
+	return between_s[clampi(cuts() - 1, 0, 1)]
+
+
+# A phrase starts with the rope after the first cut and with the stone after the second.
+func _start_phrase() -> void:
+	ropes_running = 0 if cuts() < 2 else 1
+
+
+# The stone while a shot can reach it and how long it has come down, or an empty dictionary.
+func hanging() -> Dictionary:
+	for row: Dictionary in _hazards:
+		if row.kind == "ballast" and _view.stone_at().is_finite():
+			return {"at": _view.stone_at(), "age": row.age}
+	return {}
+
+
+# A player's shot from one point to another. One that passes the stone while it hangs breaks it up there and ends the phrase.
+func shot(weapon: String, from: Vector3, to: Vector3) -> void:
+	var stone := _view.stone_at()
+	if not stone.is_finite() or not HungLoad.struck(stone, from, to, weapon):
+		return
+	stones_shot += 1
+	_view.break_stone(_terrain)
+	_clear_marks()
+	_start_phrase()
+	_reload = _pause() + EARNED_S
+	_facts.emit(STONE_SHOT, stone)
+
+
+# The next blow that falls on the ball if it rolls on, and how far its mark has filled. Empty while none does.
+func coming_blow() -> Dictionary:
+	var next := {}
+	var soonest := INF
+	for row: Dictionary in _hazards:
+		var left: float = row.seconds - row.age
+		var there := _ball_at + _speed_before * left
+		var mark: Telegraph = row.mark
+		var middle := mark.center
+		if row.kind == "pluck":
+			middle += mark.dir * (there - middle).dot(mark.dir)
+		if left < soonest and mark.contains(there.move_toward(middle, COMES_NEAR_M)):
+			soonest = left
+			next = {"at": there if row.kind == "pluck" else mark.center, "share": clampf(row.age / row.seconds, 0.0, 1.0)}
+	return next
 
 
 # Does the ball stand? Only one that has been down for a while can, and only rolling on for a while ends it.
@@ -831,7 +912,8 @@ func _watch_pace(pace: float, delta: float) -> void:
 		_stands = _still >= STANDS_S
 	elif _rolls >= ROLLS_S or _down < down_s:
 		_stands = false
-		_reload = maxf(_reload, between_s[clampi(cuts() - 1, 0, 1)] + (0.0 if _hazards.is_empty() else PLUCK_WARN))
+		_start_phrase()
+		_reload = maxf(_reload, _pause() + (0.0 if _hazards.is_empty() else PLUCK_WARN))
 
 
 func _throw_rope(w, string: int, at: Vector3, v: Vector3) -> void:
@@ -860,8 +942,8 @@ func _drop_stone(w, at: Vector3, v: Vector3) -> void:
 	var spot: Vector3 = ring.center + way * STONE_AHEAD
 	spot.y = w.terrain.height(spot.x, spot.z)
 	_view.drop_ballast(spot, way, BALLAST_WARN)
-	# The line it hung on parts high up, over the place where it will land. Then the ground is marked.
-	_sound(w, "zipline_snap", at.move_toward(spot + Vector3.UP * Moorings.Ballast.DROP_M, HEARD_M), 0.8, "threat_instant")
+	# It stops with a jerk on its line. The line is heard to part when it lets go.
+	_tell(w.fleet, STONE_HANGS, spot + Vector3.UP * HungLoad.AT_M)
 	_sound(w, "warn_tether", ring.center, 1.3)
 
 
@@ -881,6 +963,9 @@ func _step_marks(w, at: Vector3, v: Vector3, delta: float) -> void:
 			if not row.tight and row.age >= row.seconds - Moorings.Lash.TIGHT_S:
 				row.tight = true
 				_twang(w, mark, at, TIGHTER)
+		elif not row.tight and t >= HungLoad.LETS_GO:
+			row.tight = true
+			_sound(w, "zipline_snap", _view.stone_at(), 0.8, "threat_instant")
 		if t < 1.0:
 			continue
 		var spot := _break_on(w, row, at, v)
