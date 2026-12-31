@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const MomentWatch := preload("res://src/core/moment_watch.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -949,8 +950,16 @@ func _opening_line(starter := false) -> bool:
 	# actually in progress should defer a discovery and its musical cue.
 	var presentation = game.get("presentation")
 	var crew = presentation.get("flourish") if presentation != null else null
-	return _moss_speaking() or (crew != null and crew.playing and crew.id == "cold_open"
+	return _moss_speaking() or _first_words_next() or (crew != null and crew.playing and crew.id == "cold_open"
 		and crew.clock > 0.0 and crew.reading())
+
+
+# After a fight a pilot's first words go before a find that only waits. A find's wait is the shorter one, so without
+# this it would always win.
+func _first_words_next() -> bool:
+	@warning_ignore("unsafe_cast")
+	var lines := (game.ctx as Object).get("lines") as MomentWatch
+	return lines != null and lines.first_words_next()
 
 
 func _moss_speaking() -> bool:
@@ -1927,6 +1936,18 @@ func _order_may_show(reading: Dictionary) -> bool:
 	return may or done
 
 
+# What to do is being read off the line now.
+func order_up() -> bool:
+	return _objective != null and _objective.words != "" and _objective.saying() and _objective.is_visible_in_tree()
+
+
+# In a named fight a new order waits until whoever speaks has done. One that is up already stands, and the talk waits
+# for it (moss_bubble.gd _has_room): there is one thing to read.
+func foe_talks_over(words: String) -> bool:
+	var busy: ScreenBusy = _busy
+	return busy != null and busy.named_fight() and busy.showing() == "moss" and words != _objective.words
+
+
 # A job's line counts while the ball is at it. Each new number in it is the same order, and the line stands.
 static func _order_name(reading: Dictionary) -> String:
 	return String(reading["job"]) if reading.get("job", "") != "" and reading["words"] != "" else String(reading["words"])
@@ -2802,7 +2823,7 @@ func _process(delta: float) -> void:
 		_objective.remembers = _first_words_rule()
 		if _goal_up and first_words.keeps(_order_name(reading), int(reading["step"]), _objective.saying()):
 			pass
-		elif _order_may_show(reading):
+		elif _order_may_show(reading) and not foe_talks_over(String(reading["words"])):
 			_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
 		else:
 			_objective.set_objective("", "", Palette.SAND)

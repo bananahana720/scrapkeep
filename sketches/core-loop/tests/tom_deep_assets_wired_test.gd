@@ -22,6 +22,8 @@ const Contraptions := preload("res://src/world/contraptions.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const OffscreenWindow := preload("res://tools/offscreen_window.gd")
 
+# A far machine has its turn within a second.
+const FAR_WAIT_TICKS := 60
 const FORGED_CLIP_KINDS := [
 	"dispatcher", "foreman", "linker", "miniboss",
 	"reactor_relic", "splitter", "swarm_remnant", "vault",
@@ -99,7 +101,14 @@ func _check_18_skeletal_clips() -> void:
 			var enemy = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(-100.0, -90.0, 2.0))
 			enemy.hp = 100000.0
 			await _frames(2)
-			var driver = enemy._clips
+			# It stands far from the ball, where a machine is stepped only now and then.
+			for i in FAR_WAIT_TICKS:
+				@warning_ignore("unsafe_method_access")
+				if enemy.seated_clips() != null:
+					break
+				await _frames(1)
+			@warning_ignore("unsafe_method_access")
+			var driver = enemy.seated_clips()
 			var mode_tag := "rig" if special_mode else "std"
 			_t.check("%s (%s) seats baked GLB EnemyClips" % [kind, mode_tag],
 				driver != null and not driver._procedural and not driver._joints.is_empty())

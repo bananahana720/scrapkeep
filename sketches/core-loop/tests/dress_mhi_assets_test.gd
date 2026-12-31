@@ -3,10 +3,13 @@ extends SceneTree
 const DEFAULT_DIR := "res://assets/models/highdraft"
 const LAND_CAP := [8000, 24000, 1]
 const PROP_CAP := [400, 450, 1]  # 2026-10-18 polish: was [270, 610, 1]; prop class cap 2000 / 4600
+const ISLAND_NODE := "IslandStone"
+# Half the width along x, which the game scales to the island's radius, and how deep the keel hangs.
+const ISLANDS := {"island_small": [14.345, 8.36], "island_medium": [18.789, 8.51], "island_large": [22.33, 9.65]}
 const PIECES := {
-	"island_small": ["StoneTop", "OffsetKeel"],
-	"island_medium": ["StoneTop", "TwinKeel", "TwinKeel_l", "TwinKeel_r"],
-	"island_large": ["StoneTop", "LobeKeel", "LobeKeel_1", "LobeKeel_2", "LobeKeel_3"],
+	"island_small": [],
+	"island_medium": [],
+	"island_large": [],
 	"island_rim": ["Nosing", "Fascia"],
 	"island_rib": ["Beam", "BearingFoot"],
 	"bridge_skin": ["TopBay", "EdgeStrip_l", "EdgeStrip_r"],
@@ -14,9 +17,9 @@ const PIECES := {
 	"barge_skin": ["Top", "Belt"],
 }
 const SOCKETS := {
-	"island_small": {"rim_n": Vector3(0, 0, -14), "rim_e": Vector3(14, 0, 0), "rim_s": Vector3(0, 0, 14), "rim_w": Vector3(-14, 0, 0), "fan_l": Vector3(-6, -3, 0), "fan_r": Vector3(6, -3, 0), "frame_root": Vector3(0, -1.2, 0)},
-	"island_medium": {"rim_n": Vector3(0, 0, -18), "rim_e": Vector3(18, 0, 0), "rim_s": Vector3(0, 0, 18), "rim_w": Vector3(-18, 0, 0), "fan_l": Vector3(-8, -3, 0), "fan_r": Vector3(8, -3, 0), "frame_root": Vector3(0, -1.2, 0)},
-	"island_large": {"rim_n": Vector3(0, 0, -22), "rim_e": Vector3(22, 0, 0), "rim_s": Vector3(0, 0, 22), "rim_w": Vector3(-22, 0, 0), "fan_1": Vector3(10, -3, 0), "fan_2": Vector3(-5, -3, 8.660254), "fan_3": Vector3(-5, -3, -8.660254), "frame_root": Vector3(0, -1.2, 0)},
+	"island_small": {},
+	"island_medium": {},
+	"island_large": {},
 	"island_rim": {"join_l": Vector3(-2, 0, 0), "join_r": Vector3(2, 0, 0), "cable_foot": Vector3(0, -1, 0)},
 	"island_rib": {"join_a": Vector3.ZERO, "join_b": Vector3(4, 0, 0)},
 	"bridge_skin": {"bay_n": Vector3(0, 0, -2), "bay_s": Vector3(0, 0, 2), "rim_l": Vector3(-4, 0, 0), "rim_r": Vector3(4, 0, 0)},
@@ -59,7 +62,8 @@ func _test_asset(path: String, asset: String) -> void:
 		return
 	var land := asset in ["island_small", "island_medium", "island_large"]
 	var cap: Array = LAND_CAP if land else PROP_CAP
-	var family := "stone" if land else "steel"
+	# The islands are one mesh node the game reads by name (highdraft_scenery.gd _island_mesh); the rest hangs under a named root.
+	var family := "world_rock" if land else "steel"
 	var raw: Dictionary = state.json
 	_check(raw.get("meshes", []).size() == 1, "%s one mesh definition, no hidden variants" % asset)
 	for mesh: Dictionary in raw.get("meshes", []):
@@ -77,7 +81,11 @@ func _test_asset(path: String, asset: String) -> void:
 		_check(not names.has(name), "%s unique node %s" % [asset, name])
 		names[name] = node
 		_check(not node.has("camera"), "%s no exported camera" % asset)
-	for required: String in [asset] + PIECES[asset] + SOCKETS[asset].keys():
+	if land:
+		var node: Dictionary = names.get(ISLAND_NODE, {})
+		_check(names.size() == 1 and node.has("mesh"), "%s is one mesh node %s, no hidden ones" % [asset, ISLAND_NODE])
+		_check(not ["matrix", "translation", "rotation", "scale"].any(func(key: String) -> bool: return node.has(key)), "%s identity root pivot" % asset)
+	for required: String in [] if land else [asset] + PIECES[asset] + SOCKETS[asset].keys():
 		_check(names.has(required), "%s named node %s exists" % [asset, required])
 		if names.has(required):
 			_check(not names[required].has("mesh"), "%s %s preserved as an empty marker" % [asset, required])
@@ -120,10 +128,13 @@ func _test_asset(path: String, asset: String) -> void:
 			if mat != null:
 				if not mat.vertex_color_use_as_albedo:
 					print("MHI_INTEGRATION_NOTE %s: shared material must enable vertex_color_use_as_albedo; this Godot import leaves it disabled" % asset)
-				var expected_roughness := 0.95 if land else 0.8
+				var expected_roughness := 0.9 if land else 0.8
 				_check(absf(mat.roughness - expected_roughness) < 0.001, "%s shared family roughness" % asset)
 				var texture := mat.albedo_texture
-				_check(texture != null and texture.get_width() <= 2048 and texture.get_height() <= 2048, "%s reused texture within 2048 px" % asset)
+				if land:
+					_check(texture == null, "%s carries no texture, only its vertex tint" % asset)
+				else:
+					_check(texture != null and texture.get_width() <= 2048 and texture.get_height() <= 2048, "%s reused texture within 2048 px" % asset)
 			for v in positions:
 				var at := mesh_node.global_transform * v
 				all_points.append(at)
@@ -150,23 +161,17 @@ func _test_asset(path: String, asset: String) -> void:
 func _geometry(asset: String, bounds: AABB, points: Array[Vector3]) -> void:
 	print("MHI_BOUNDS %s min=%s max=%s" % [asset, bounds.position, bounds.end])
 	if asset in ["island_small", "island_medium", "island_large"]:
-		var diameter: float = {"island_small": 28.0, "island_medium": 36.0, "island_large": 44.0}[asset]
-		_check(bounds.size.is_equal_approx(Vector3(diameter, 8, diameter)), "%s exact disk diameter and 8 m keel depth" % asset)
-		_check(absf(bounds.end.y) < 0.0001 and absf(bounds.position.y + 8) < 0.0001, "%s top at Y0 and keel bottom Y-8" % asset)
-		var disk_ok := true
-		var slab_ring := 0
-		var top_edge := 0
-		var max_disk_radius := 0.0
+		var half: float = ISLANDS[asset][0]
+		_check(absf(bounds.size.x * 0.5 - half) < 0.01, "%s half its width is %.3f m" % [asset, half])
+		_check(absf(bounds.end.y) < 0.0001 and absf(bounds.position.y + ISLANDS[asset][1]) < 0.01, "%s top at Y0 and keel bottom Y-%.2f" % [asset, ISLANDS[asset][1]])
+		var sectors := {}
+		var tops := 0
 		for point in points:
-			if point.y >= -1.2001:
-				max_disk_radius = maxf(max_disk_radius, Vector2(point.x, point.z).length())
-				# Godot's imported vertex compression moves the rim by less than 1 mm.
-				disk_ok = disk_ok and Vector2(point.x, point.z).length() <= diameter / 2 + 0.002 and point.y <= 0.0001
-				if absf(point.y + 1.2) < 0.0001:
-					slab_ring += 1
-				if absf(point.y) < 0.0001 and absf(Vector2(point.x, point.z).length() - diameter / 2) < 0.002:
-					top_edge += 1
-		_check(disk_ok and top_edge >= 128 and slab_ring >= 128, "%s full circular flat disk with 1.2 m slab, radius=%.6f, top=%d, bottom=%d" % [asset, max_disk_radius, top_edge, slab_ring])
+			if absf(point.y) < 0.0001:
+				tops += 1
+				if Vector2(point.x, point.z).length() > half * 0.8:
+					sectors[int(floorf((atan2(point.z, point.x) + PI) / TAU * 16.0)) % 16] = true
+		_check(sectors.size() == 16, "%s flat top reaches the rim all round, sectors=%d, top=%d" % [asset, sectors.size(), tops])
 	elif asset in ["bridge_skin", "return_ramp_skin"]:
 		_check(bounds.size.is_equal_approx(Vector3(8, 0.15, 4)) and absf(bounds.end.y) < 0.0001, "%s 8 x 0.15 x 4 bay, flush top Y0" % asset)
 	elif asset == "barge_skin":

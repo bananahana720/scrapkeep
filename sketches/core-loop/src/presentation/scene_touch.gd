@@ -1,6 +1,6 @@
 extends RefCounted
 
-# The part of a story scene that moves answers the ball and the player's shots: a bell swings, a log rolls, a needle
+# The part of a story scene that moves answers the ball and the player's shots: a bell swings, a beam tips over its edge and falls back, a needle
 # whirls, washing flaps. It has no body, so the ball keeps its speed. A blow on a part that still moves adds to its swing.
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -16,9 +16,9 @@ const SWINGS := {
 	"ring": {"hz": 0.8, "fade": 0.55, "far": 1.05},
 	"snap": {"hz": 1.7, "fade": 1.3, "far": 1.15},
 	"spin": {"hz": 1.3, "fade": 0.9, "far": 5.5},
+	# A square beam that lies flat tips up over one lower edge, falls back and does the same over the other.
+	"roll": {"hz": 1.1, "fade": 1.0, "far": 0.75},
 }
-const ROLL_TURNS_S := 1.6
-const ROLL_FADE := 1.1
 const STILL := 0.004
 const REDUCED := 0.35
 
@@ -28,12 +28,14 @@ var _parts: Array[Part] = []
 class Part extends RefCounted:
 	var holder: Node3D
 	var nodes: Array[Node3D] = []
-	var rests: Array[Basis] = []
+	var rests: Array[Transform3D] = []
 	var kind := ""
 	var axis := Vector3.RIGHT
 	var box := AABB()
 	var middle := Vector3.ZERO
 	var reach := 0.0
+	# The part's own shape: what lies turns over its lower edges, what hangs about its origin.
+	var body := AABB()
 	# How far it is turned and how fast it turns, in radians.
 	var angle := 0.0
 	var speed := 0.0
@@ -53,8 +55,7 @@ func index(holders: Array[Node3D]) -> void:
 	clear()
 	for holder in holders:
 		var hit_name := String(holder.get_meta("hit_node", ""))
-		# The log lies still for now: it turns about its end instead of its middle, and would stop sunk into its pile.
-		if hit_name.is_empty() or String(holder.get_meta("hit_kind")) == "roll":
+		if hit_name.is_empty():
 			continue
 		var part := Part.new()
 		part.holder = holder
@@ -63,9 +64,11 @@ func index(holders: Array[Node3D]) -> void:
 		# The farther levels of a model may carry a number after the name.
 		for node: Node3D in holder.find_children(hit_name + "*", "Node3D", true, false):
 			part.nodes.append(node)
-			part.rests.append(node.basis)
+			part.rests.append(node.transform)
 		if part.nodes.is_empty():
 			continue
+		if part.kind == "roll" and part.nodes[0] is MeshInstance3D:
+			part.body = (part.nodes[0] as MeshInstance3D).get_aabb()
 		part.box = _box_of(holder, part.nodes[0]).grow(GRACE_M)
 		part.middle = holder.global_transform * part.box.get_center()
 		part.reach = part.box.size.length() * 0.5
@@ -111,9 +114,7 @@ func _strike(part: Part, push: Vector3, speed: float) -> Dictionary:
 	# What hangs is pushed at its foot, what lies is pushed over its top.
 	var arm := Vector3.UP if part.kind == "roll" else Vector3.DOWN
 	var way := arm.cross(local).dot(part.axis)
-	var most := TAU * ROLL_TURNS_S
-	if part.kind != "roll":
-		most = float(SWINGS[part.kind]["far"]) * TAU * float(SWINGS[part.kind]["hz"])
+	var most := float(SWINGS[part.kind]["far"]) * TAU * float(SWINGS[part.kind]["hz"])
 	most *= REDUCED if MotionPrefs.reduced_motion else 1.0
 	part.speed = clampf(part.speed + (-most if way < 0.0 else most) * share, -most, most)
 	part.moves = true
@@ -122,15 +123,23 @@ func _strike(part: Part, push: Vector3, speed: float) -> Dictionary:
 
 
 func _turn(part: Part, delta: float) -> void:
-	if part.kind == "roll":
-		part.speed *= exp(-ROLL_FADE * delta)
-		part.moves = absf(part.speed) > STILL
-	else:
-		var swing: Dictionary = SWINGS[part.kind]
-		var pace := TAU * float(swing["hz"])
-		part.speed = (part.speed - pace * pace * part.angle * delta) * exp(-2.0 * float(swing["fade"]) * delta)
-		part.moves = absf(part.speed) > STILL * pace or absf(part.angle) > STILL
-	part.angle = part.angle + part.speed * delta if part.moves or part.kind == "roll" else 0.0
+	var swing: Dictionary = SWINGS[part.kind]
+	var pace := TAU * float(swing["hz"])
+	part.speed = (part.speed - pace * pace * part.angle * delta) * exp(-2.0 * float(swing["fade"]) * delta)
+	part.moves = absf(part.speed) > STILL * pace or absf(part.angle) > STILL
+	part.angle = part.angle + part.speed * delta if part.moves else 0.0
+	var turned := Transform3D(Basis(part.axis, part.angle), Vector3.ZERO)
+	var edge := _edge(part)
+	turned.origin = edge - turned.basis * edge
 	for i in part.nodes.size():
 		if is_instance_valid(part.nodes[i]):
-			part.nodes[i].basis = part.rests[i] * Basis(part.axis, part.angle)
+			part.nodes[i].transform = part.rests[i] * turned
+
+
+# The lower edge it tips over, on the side it turns to, so no corner goes into what it lies on.
+static func _edge(part: Part) -> Vector3:
+	if not part.body.has_volume():
+		return Vector3.ZERO
+	var side := part.axis.cross(Vector3.UP) * signf(part.angle)
+	var half := part.body.size * 0.5
+	return part.body.get_center() + side * absf(half.dot(side)) + Vector3.DOWN * half.y
