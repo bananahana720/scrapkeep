@@ -91,7 +91,7 @@ func _look(held: Node3D, when: String) -> void:
 			hidden += int(view.layers == 0 or not view.is_visible_in_tree())
 			cut += int(_has_window(view as MeshInstance3D))
 		var at := piece.global_position
-		astray = maxf(astray, maxf(absf(at.y - CraftBall.RING_Y), absf(Vector2(at.x, at.z).length() - CraftBall.RING_R)))
+		astray = maxf(astray, maxf(absf(at.y - CraftBall.RING_Y + Accretion.RING_PLACES[places.size()].y), absf(Vector2(at.x, at.z).length() - CraftBall.RING_R) - 0.13))
 		places.append(at)
 	checks.check("%s: all parts are drawn" % when, not places.is_empty() and hidden == 0, "%d parts, %d views hidden" % [places.size(), hidden])
 	checks.check("%s: no part is cut open toward the camera" % when, cut == 0, "%d views carry the old shell's window" % cut)

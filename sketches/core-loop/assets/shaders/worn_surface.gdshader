@@ -17,6 +17,8 @@ uniform sampler2D digits : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 dust_color : source_color = vec3(0.52, 0.33, 0.21);
 uniform float dust_amount : hint_range(0.0, 1.0) = 0.6;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
+// A part of the ball never opens to show the ball.
+uniform bool on_ball = false;
 // In a crowd the lamp is part of the one mesh. It burns there too.
 uniform vec3 lamp_warm : source_color = vec3(1.0, 0.88, 0.62);
 
@@ -61,7 +63,7 @@ void vertex() {
 
 void fragment() {
 	// The light sees it whole: its shadow says that something stands there.
-	if (!IN_SHADOW_PASS && sight_open(VERTEX, VIEW, ball_view, FRAGCOORD.xy, near_kept, 0.0)) {
+	if (!IN_SHADOW_PASS && !on_ball && sight_open(VERTEX, VIEW, ball_view, FRAGCOORD.xy, near_kept, 0.0)) {
 		discard;
 	}
 	float row = UV2.x * 16.0;
