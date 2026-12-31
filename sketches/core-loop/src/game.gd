@@ -360,6 +360,7 @@ class _MenuCtx extends RefCounted:
 	var root: Node3D
 	var screen_busy: Node
 	var dev := false
+	var on_beat := true
 	var codex: Node
 	var run_log: Node
 	var progress: Node

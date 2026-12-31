@@ -52,9 +52,9 @@ func _tick(speed := 20.0) -> void:
 
 
 # Seconds until the machine gets its turn, asking every tick.
-func _wait_of(unit: Node3D, lead: float) -> float:
+func _wait_of(unit: Node3D, lead: float, drives := 0.0) -> float:
 	var from := _clock()
-	while not AttackBudget.ask(unit, lead):
+	while not AttackBudget.ask(unit, lead + drives, true, lead):
 		await _tick()
 		if _clock() - from > 5.0:
 			return INF
@@ -94,7 +94,8 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = hz
 	await physics_frame
 	await _runs_from_it()
-	await _two_on_a_beat()
+	await _two_on_a_beat(0.0)
+	await _two_on_a_beat(0.4)
 	await _slow_ball()
 	await _nobody_waits()
 	MusicBeat.heard = Callable()
@@ -116,7 +117,8 @@ func _runs_from_it() -> void:
 	unit.free()
 
 
-func _two_on_a_beat() -> void:
+# `drives` is how much later than its strike a blow arrives, as a charge does.
+func _two_on_a_beat(drives: float) -> void:
 	await _fresh()
 	var units: Array[Node3D] = []
 	var lands: Array[float] = []
@@ -124,12 +126,12 @@ func _two_on_a_beat() -> void:
 		units.append(_unit())
 	# The longest warnings ask first, so all four would come down together.
 	for i in 4:
-		var _waited := await _wait_of(units[i], 2.0 - i * _beat)
+		var _waited := await _wait_of(units[i], 2.0 - i * _beat, drives)
 		lands.append(_clock() + 2.0 - i * _beat)
 	var most := 0
 	for at in lands:
 		most = maxi(most, lands.filter(func(other: float) -> bool: return absf(other - at) < 0.1).size())
-	_t.check("at most two blows on one beat", most <= AttackBudget.ON_ONE_BEAT, str(lands))
+	_t.check("at most two strike on one beat, arriving %.1f s later" % drives, most <= AttackBudget.ON_ONE_BEAT, str(lands))
 	for unit in units:
 		unit.free()
 

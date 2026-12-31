@@ -17,6 +17,8 @@ const MAX_VOLLEY_JOIN := 2
 const BEAT_LINE := 2
 # So many blows may fall on one beat, whoever strikes.
 const ON_ONE_BEAT := 2
+# Two strikes this close are seen as one beat.
+const SAME_BEAT_S := 0.1
 const ATTACKING := "attack_budget"
 const WAITING := "attack_budget_wait"
 const OFF_META := "attack_budget_off"
@@ -45,6 +47,8 @@ static var _volley_count := 0
 static var _hold_until := -INF
 static var _peace_until := -INF
 static var _coming_in := {}
+# The tick each machine that was let go strikes on, by id.
+static var _strikes := {}
 
 
 static func _reset() -> void:
@@ -55,6 +59,7 @@ static func _reset() -> void:
 	_peace_until = -INF
 	_coming_in.clear()
 	MusicBeat.clear_waits()
+	_strikes.clear()
 	LandingBook._reset()
 	WaitingPlaces._reset()
 
@@ -66,6 +71,7 @@ static func reset_tree(tree: SceneTree) -> void:
 	_peace_until = -INF
 	_coming_in.clear()
 	MusicBeat.clear_waits()
+	_strikes.clear()
 	LandingBook._reset()
 	WaitingPlaces._reset()
 	if tree == null:
@@ -248,8 +254,19 @@ static func ask(unit: Node, lead := 0.0, hurts := true, strike := -1.0) -> bool:
 
 
 static func _on_beat(unit: Node, tree: SceneTree, strike: float) -> bool:
-	return MusicBeat.may_start(unit.get_instance_id(), strike, LandingBook.now(),
-		2 if tree.get_node_count_in_group(WAITING) > BEAT_LINE else 1, LandingBook.landing_near(strike) >= ON_ONE_BEAT)
+	var now := LandingBook.now()
+	var at := now + LandingBook.ticks(strike)
+	var near := 0
+	for id: int in _strikes.keys():
+		var other: float = _strikes[id]
+		if other < now:
+			var _over: bool = _strikes.erase(id)
+		elif id != unit.get_instance_id() and absf(other - at) <= LandingBook.ticks(SAME_BEAT_S):
+			near += 1
+	if not MusicBeat.may_start(unit.get_instance_id(), strike, now, 2 if tree.get_node_count_in_group(WAITING) > BEAT_LINE else 1, near >= ON_ONE_BEAT):
+		return false
+	_strikes[unit.get_instance_id()] = at
+	return true
 
 
 static func _ask_slow(unit: Node, tree: SceneTree, lead: float) -> bool:
