@@ -127,7 +127,7 @@ func _rows_that_come_late(holder: Node3D, map: Object, ground: Callable) -> void
 		steps += 1
 		if not pass_.step(false):
 			break
-	t.check("every row is dressed, also the last to come", steps < 2000 and not rows.get_children().any(bare),
+	var _all: bool = t.check("every row is dressed, also the last to come", steps < 2000 and not rows.get_children().any(bare),
 		"%d of %d bare after %d steps" % [rows.get_children().filter(bare).size(), rows.get_child_count(), steps])
 	stage_root.free()
 
