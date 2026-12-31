@@ -390,35 +390,6 @@ func search(sources: PackedInt32Array, reverse := false, cutoff := INF, stop_at 
 	return dist
 
 
-# Whether the road from one node to another is at most this long. It looks towards the goal first and drops every way
-# that can no longer make it, so it costs a small part of `search`.
-func within(source: int, goal: int, most: float) -> bool:
-	var dist := {source: 0.0}
-	var end := Vector2(px[goal], pz[goal])
-	_hd = PackedFloat32Array()
-	_hn = PackedInt32Array()
-	_push(Vector2(px[source], pz[source]).distance_to(end), source)
-	var done := {}
-	while not _hn.is_empty():
-		var a := _hn[0]
-		_pop()
-		if a == goal:
-			return true
-		if done.has(a):
-			continue
-		done[a] = true
-		var here: float = dist[a]
-		for e in range(off[a], off[a + 1]):
-			var b := to[e]
-			var d := here + length[e]
-			if d < float(dist.get(b, INF)):
-				var whole := d + Vector2(px[b], pz[b]).distance_to(end)
-				if whole <= most:
-					dist[b] = d
-					_push(whole, b)
-	return false
-
-
 func search_prev(source: int) -> Dictionary:
 	var n := px.size()
 	var dist := PackedFloat32Array()

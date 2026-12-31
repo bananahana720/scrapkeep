@@ -6,6 +6,7 @@ extends Node
 const ParkFirst := preload("res://src/core/park_first.gd")
 const GoalStops := preload("res://src/core/goal_stops.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
+const RoadWithin := preload("res://src/world/road_within.gd")
 const Activities := preload("res://src/world/activities.gd")
 
 # The activity sites a ball can use without stopping.
@@ -144,7 +145,7 @@ func _behind_rock(offer: Dictionary, ball: Vector3) -> bool:
 	var straight := _ground(ball).distance_to(_ground(offer.at))
 	if offer.kind == "guard" or straight > ROUND_NEAR_M:
 		return false
-	return not _graph.within(_graph.nearest(_ground(ball)), _graph.nearest(_ground(offer.at)), straight * ROUND_SHARE + ROUND_M)
+	return not RoadWithin.holds(_graph, _ground(ball), _ground(offer.at), straight * ROUND_SHARE + ROUND_M)
 
 
 # A stop is done when the ball has been in its box, and dropped when the ball has rolled past it by another way.
