@@ -3,6 +3,7 @@ extends SceneTree
 # Pictures of a throw from the player's camera: the ball rams a machine, the mark closes in, a press on the beat throws
 # the machine at a row of three. One picture for each tenth of a second into --pictures.
 # --off: the press comes half a beat late.
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Game := preload("res://src/game.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -13,7 +14,7 @@ const MusicBeat := preload("res://src/core/music_beat.gd")
 
 const FROM := Vector2(-55.0, -30.0)
 const MPS := 24.0
-const EVERY := 6
+const EVERY := 6.0
 const BEAT_S := 0.465
 const PRESS_AT_BEAT := 2
 
@@ -97,11 +98,11 @@ func _run() -> void:
 			if _since >= press:
 				pressed = true
 				_source.press = {"fire_pressed": true}
-				print("PRESSED at picture %d" % (i / EVERY))
-		if i % EVERY == 0 and i > 12:
+				print("PRESSED at picture %d" % [floori(i / EVERY)])
+		if i % int(EVERY) == 0 and i > 12:
 			RenderingServer.render_loop_enabled = true
 			await RenderingServer.frame_post_draw
-			var _saved := root.get_texture().get_image().save_jpg(_pictures.path_join("%03d.jpg" % (i / EVERY)), 0.9)
+			var _saved := root.get_texture().get_image().save_jpg(_pictures.path_join("%03d.jpg" % [floori(i / EVERY)]), 0.9)
 			RenderingServer.render_loop_enabled = false
 		if met >= 0 and i > met + 130:
 			break

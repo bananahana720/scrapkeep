@@ -253,7 +253,7 @@ func setup(ctx_ref, staged := false) -> void:
 	armour_marks.setup(ctx)
 	var throw_mark := ThrowMark.new()
 	add_child(throw_mark)
-	throw_mark.setup(ctx)
+	throw_mark.setup(ctx.spawner.machine_throw)
 	warning_lamps = WarningLamps.new()
 	add_child(warning_lamps)
 	warning_lamps.setup(ctx)

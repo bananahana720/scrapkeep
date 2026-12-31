@@ -87,6 +87,7 @@ const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const MachineThrow := preload("res://src/combat/machine_throw.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const HordeSoA := preload("res://src/combat/horde_soa.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
@@ -262,7 +263,7 @@ var _rocket_left := 0.0
 var rocket_cooldown_scale := 1.0
 var _pinned := {}
 var _hulks: Array = []
-var machine_throw := MachineThrow.new(self)
+var machine_throw := MachineThrow.new()
 var pins := 0
 var _proc_ready := {}
 var _echo := {}
@@ -699,9 +700,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.harpoon_smashed.connect(_on_mutation_smash)
 	ctx.events.slammed.connect(_ground_fault)
 	ctx.events.enemy_struck.connect(_dispatch_reaction_hit)
-	ctx.events.enemy_struck.connect(func(enemy: Node3D, kind: String, _force: float) -> void:
-		if kind == "ram" and enemy is EnemyBase and ChallengeDials.f("beat.answer") > 0.0:
-			machine_throw.rammed(enemy as EnemyBase))
+	_wire_throw()
 	ctx.events.enemy_struck.connect(func(_enemy: Node3D, kind: String, _force: float):
 		if _by_hand:
 			_end_arrival()
@@ -2220,7 +2219,7 @@ func _physics_process(delta: float) -> void:
 	var p: Resource = _patterns.get(weapon)
 	var cadence_rate: float = _rate(weapon) if not is_cards and not is_lob and p != null else 0.0
 	# Before any tool goes off, or the same press would wreck the machine that it is to throw.
-	_step_throw(delta)
+	machine_throw.step(delta)
 	if intent.fire_pressed and ctx.player.gun_silent():
 		_refuse_cast(AbilityState.WEAPON, "jammed")
 	if intent.fire_pressed and _carrying():
@@ -6085,12 +6084,8 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 				break
 
 
-func pin_damage(speed: float) -> float:
-	return minf(Weapons.PIN_CAP, Weapons.PIN_BASE + Weapons.PIN_PER_SPEED * speed)
-
-
 func _pin(victim: Node3D, to: Vector3, speed: float, mult := 1.0) -> void:
-	var damage := pin_damage(speed) * mult
+	var damage := MachineThrow.pin_damage(speed) * mult
 	pins += 1
 	ctx.events.enemy_pinned.emit(victim, damage)
 	victim.knock(to + Vector3.UP * 0.2, speed * Weapons.PIN_CARRY * float(victim.weight))
@@ -6098,8 +6093,8 @@ func _pin(victim: Node3D, to: Vector3, speed: float, mult := 1.0) -> void:
 	strike(victim, "pin", damage)
 	if is_instance_valid(victim) and victim.is_dead():
 		var hulk := bowl_hulk(victim, to, speed * Weapons.PIN_CARRY)
-		if not hulk.is_empty() and machine_throw.takes(victim as EnemyBase, ctx.player.ball_position(), ctx.player.state.velocity):
-			machine_throw.wrecked(victim, hulk)
+		if not hulk.is_empty() and machine_throw.takes(victim as EnemyBase):
+			machine_throw.wrecked(victim as EnemyBase, hulk)
 
 
 # What a dead leader leaves behind hits harder than a knocked body, and rolls no further bodies on.
@@ -6125,9 +6120,10 @@ func bowl_body(at: Vector3, velocity: Vector3, radius: float) -> void:
 
 # A machine that a blow wrecks close before the ball is as good as rammed.
 func _take_wreck(enemy: EnemyBase) -> void:
-	if not machine_throw.takes(enemy, ctx.player.ball_position(), ctx.player.state.velocity):
+	if not machine_throw.takes(enemy):
 		return
-	var way: Vector3 = ctx.player.state.velocity.slide(Vector3.UP)
+	var rolls: Vector3 = machine_throw.player.state.velocity
+	var way := rolls.slide(Vector3.UP)
 	var hulk := bowl_hulk(enemy, way, maxf(way.length(), Weapons.PIN_MIN_SPEED + 1.0))
 	if not hulk.is_empty():
 		machine_throw.wrecked(enemy, hulk)
@@ -6135,22 +6131,38 @@ func _take_wreck(enemy: EnemyBase) -> void:
 
 func _bowl_rammed(enemy: Node3D, direction: Vector3, speed: float) -> void:
 	var hulk := bowl_hulk(enemy, direction, speed)
-	if not hulk.is_empty() and ChallengeDials.f("beat.answer") > 0.0:
-		machine_throw.wrecked(enemy, hulk)
+	if not hulk.is_empty():
+		machine_throw.wrecked(enemy as EnemyBase, hulk)
 
 
-# The first press after a ram, of anything that strikes: held fire is none.
-func _step_throw(delta: float) -> void:
-	machine_throw.step(delta, ctx.player.struck_out, ctx.aim_forward(), ctx.player.ball_position(), ctx.player.state.velocity)
+func _wire_throw() -> void:
+	var events: GameEvents = ctx.events
+	machine_throw.player = ctx.player
+	machine_throw.looks = Callable(ctx, "aim_forward")
+	machine_throw.strike = strike
+	machine_throw.wreck = bowl_hulk
+	machine_throw.heft = heft
+	machine_throw.meets = func(enemy: Node3D) -> bool: return _pinnable(enemy) and enemy.get("weight") != null
+	machine_throw.tell = events.machine_thrown.emit
+	var _linked := events.enemy_struck.connect(func(enemy: Node3D, kind: String, _force: float) -> void:
+		if kind == "ram" and enemy is EnemyBase:
+			machine_throw.rammed(enemy as EnemyBase))
 
 
 func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> Dictionary:
+	# A body leaves one wreck. A later blow in the same tick only sends it another way.
+	for held: Dictionary in _hulks:
+		if held.get("of", 0) == enemy.get_instance_id():
+			if "thrown" in held:
+				return {}
+			held["vel"] = Vector3(direction.x, 0.0, direction.z).normalized() * speed
+			return held
 	if _hulks_full():
 		return {}
 	var flat := Vector3(direction.x, 0.0, direction.z)
 	if speed <= Weapons.PIN_MIN_SPEED or flat.length_squared() < 0.0001 or not is_instance_valid(enemy) or enemy.get("swarm") != null:
 		return {}
-	var hulk := {"at": enemy.global_position, "vel": flat.normalized() * speed, "radius": _hull(enemy),
+	var hulk := {"at": enemy.global_position, "vel": flat.normalized() * speed, "radius": _hull(enemy), "of": enemy.get_instance_id(),
 		"left": Weapons.HULK_SECONDS, "hit": {enemy.get_instance_id(): true}, "mult": heft()}
 	_hulks.append(hulk)
 	var clips := (enemy as EnemyBase).seated_clips() if enemy is EnemyBase else null
@@ -6170,7 +6182,7 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 		var vel: Vector3 = hulk["vel"]
 		var speed := vel.length()
 		hulk["left"] = float(hulk["left"]) - delta
-		if hulk.has("rides"):
+		if "rides" in hulk:
 			hulk["at"] += vel * delta
 			live.append(hulk)
 			continue

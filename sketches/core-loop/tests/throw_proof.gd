@@ -5,6 +5,7 @@ extends "res://tests/graze_test.gd"
 # - aims_beat / aims_off: aim with a hand's error, press on the beat with a hand's error, or half a beat beside it.
 # - random: looks and presses anywhere. masher: aims, presses from the first moment on. never: does not press.
 # --player=NAME, --trials=N, --tempo=BPM, --speed=MPS
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Hands := preload("res://src/movement/intent.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
 
@@ -103,7 +104,6 @@ func _plays(who: String) -> void:
 		var dist := 0.0
 		var health := {}
 		var least := INF
-		var least_never := false
 		for i in 180:
 			await physics_frame
 			var now := _clock()

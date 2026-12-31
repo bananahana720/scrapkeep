@@ -7,6 +7,7 @@ extends "res://tests/graze_test.gd"
 # through several machines and wrecks them, off the beat it stops in the first. Held fire throws nothing, and the ball
 # keeps the speed that it has without the throw.
 # PLANT --plant-off -> [a press after a ram throws the machine]: the dial beat.answer stands at 0
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Hands := preload("res://src/movement/intent.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
 const RAM_MPS := 24.0
@@ -86,9 +87,11 @@ func _play(hz: int, side: float, since: float, does: String) -> Dictionary:
 			continue
 		if i == met + due:
 			var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(side))
+			var rings: Object = _game.combat.machine_throw.ringing
+			var from: Vector3 = rings.at() if rings != null else _game.player.ball_position() + Vector3.BACK * 4.0
 			for n in 3:
-				ids.append(_still(_game.player.ball_position() + way * (9.0 + ROW_M * n)).get_instance_id())
-			_game.camera.snap(way)
+				ids.append(_still(from + way * (6.0 + ROW_M * n)).get_instance_id())
+			_game.camera.snap((instance_from_id(ids[0]).global_position - _game.player.ball_position()).slide(Vector3.UP))
 		if i == met + due + 1 and does == "press":
 			_source.press = {"fire_pressed": true}
 		if i == met + due + int(0.2 * hz):

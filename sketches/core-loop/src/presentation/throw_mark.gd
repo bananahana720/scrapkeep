@@ -4,17 +4,18 @@ extends MeshInstance3D
 # Without music there is no beat, and the ring stands still.
 const Palette := preload("res://src/core/palette.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
+const MachineThrow := preload("res://src/combat/machine_throw.gd")
 const MARK := preload("res://assets/shaders/throw_mark.gdshader")
 const PRIORITY := 7
 const WIDE := 2.0
 const LAST_S := 0.25
 
-var ctx: Object
+var throws: MachineThrow
 var _paint := ShaderMaterial.new()
 
 
-func setup(ctx_ref: Object) -> void:
-	ctx = ctx_ref
+func setup(throws_ref: MachineThrow) -> void:
+	throws = throws_ref
 	name = "ThrowMark"
 	_dress(self, _paint)
 	hide()
@@ -45,15 +46,12 @@ static func closing() -> float:
 
 
 func _process(_delta: float) -> void:
-	var throws: Object = ctx.spawner.machine_throw
-	var held: Dictionary = throws.ringing
-	visible = not held.is_empty() and ctx.flow.in_play()
+	var held := throws.ringing
+	visible = held != null and (held.lives() or not held.wreck.is_empty())
 	if not visible:
 		return
-	global_position = throws.at()
-	var hulk: Dictionary = held["hulk"]
-	var wide: float = hulk["radius"] if not hulk.is_empty() else held["enemy"].radius
-	_paint.set_shader_parameter("size", maxf(wide, 0.8) * WIDE)
+	global_position = held.at()
+	_paint.set_shader_parameter("size", maxf(held.radius(), 0.8) * WIDE)
 	_paint.set_shader_parameter("closes", closing())
 	_paint.set_shader_parameter("met", 1.0 if MusicBeat.on_time() else 0.0)
-	_paint.set_shader_parameter("shows", clampf(float(held["left"]) / LAST_S, 0.0, 1.0))
+	_paint.set_shader_parameter("shows", clampf(held.left / LAST_S, 0.0, 1.0))

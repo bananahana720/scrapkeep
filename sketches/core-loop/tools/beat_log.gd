@@ -6,6 +6,7 @@ extends "res://tools/pace_log.gd"
 # --answers=beat|off|random also answers each ram with a fresh press: on the next beat, between two, or anywhere. Without
 # it only the player's own presses throw. --rams=1 steers it into the nearest light machine, and looks at the next one
 # while a machine rings: the usual players shoot and hardly ever ram. "thrown" and "pinned" rows say what came of it.
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded")
 const Intent := preload("res://src/movement/intent.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
 
@@ -28,8 +29,8 @@ class Answers:
 		hand.call("poll", out)
 		if rams:
 			_hunt(out)
-		var held: Dictionary = game.get("combat").machine_throw.ringing
-		if held.is_empty():
+		var held: Object = game.get("combat").machine_throw.ringing
+		if held == null:
 			_ringing = null
 			return
 		if not is_same(held, _ringing):
@@ -47,15 +48,15 @@ class Answers:
 		var throws: Object = game.get("combat").machine_throw
 		var player: Node3D = game.get("player")
 		var ball: Vector3 = player.call("ball_position")
-		var held: Dictionary = throws.get("ringing")
-		var ringing := not held.is_empty()
+		var held: Object = throws.get("ringing")
+		var ringing := held != null
 		var best: Node3D = null
 		var nearest := 30.0 if ringing else 60.0
 		for enemy: Node3D in game.get_tree().get_nodes_in_group("enemy"):
 			if not enemy.has_method("lets_through") or not enemy.call("lets_through") or enemy.call("is_dead"):
 				continue
 			var far := enemy.global_position.distance_to(ball)
-			if absf(enemy.global_position.y - ball.y) > 4.0 or far > nearest or (ringing and (far < 6.0 or is_same(enemy, held["enemy"]))):
+			if absf(enemy.global_position.y - ball.y) > 4.0 or far > nearest or (ringing and (far < 6.0 or enemy.get_instance_id() == held.get("id"))):
 				continue
 			nearest = far
 			best = enemy
