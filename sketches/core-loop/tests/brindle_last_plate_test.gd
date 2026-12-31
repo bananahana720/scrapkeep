@@ -189,7 +189,8 @@ func _bar() -> void:
 	if T.plant_active("--plant-empty-bar"):
 		_boss.state = Boss.DEFEATED
 	var plate := BossPlate.new()
-	plate.leaves = _game.flow.bar_rule()
+	var flow: Object = _game.flow
+	plate.leaves = flow.call("bar_rule")
 	plate.bind(_boss.ship.hull)
 	var shown := [_left_on(plate)]
 	var _off: bool = _boss.works.shed_case(_boss.scooter.global_position)

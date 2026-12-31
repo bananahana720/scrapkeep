@@ -112,7 +112,7 @@ func active() -> bool:
 
 # The machine itself is a wreck, but its fight still counts something, like the seat that ran from it.
 func _plays_on() -> bool:
-	return _warden.has_method("fight_plays_on") and _warden.fight_plays_on()
+	return _warden.has_method("fight_plays_on") and bool(_warden.call("fight_plays_on"))
 
 
 # `here`: the machine is in the picture this frame. `away_m`: how far the ball is from its home. A fight's
