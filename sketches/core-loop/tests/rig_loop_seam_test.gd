@@ -12,13 +12,14 @@ extends SceneTree
 # LOOPS is the hand-kept list. found_loops() adds what the game loops by a rule: clips named *_loop or imported as
 # looping, the wildlife (all but react), Brindle's own list, a machine's idle and move, sails, fans and rising air.
 # LOOP_SETTERS holds every script that sets a clip to loop: a new one is red until its clips are covered here.
+# It does not see a new clip in a script that is already on the list: add that one to LOOPS by hand.
 # Looped clips in LOOPS come from special_rig.gd CLIPS, linker.gd:48, mind_hand.gd:265, the
 # hero_assets.gd idle replay and BossModel.loop_clip (boss_model.gd:72, LOOP_LINEAR): Brindle's
 # idle_roll (requisition.gd:253) and the scooter's chase (requisition.gd:321), and the Mind
 # kit's attention (mind_dress.gd:93). The Waking's `sleeping` is not here: the fight
 # never plays it, and it is a held 3 s base pose, not a loop (waking.py:56 gives it zero key-pose seconds). Mirrors tools/blender/rig_pose_audit.py section 5.
 # Real seam failures are findings. A failure that exists on the shipped clips today is listed in
-# KNOWN or KNOWN_FOUND below with its cause; the test then requires it to still fail, so fixing the clip while
+# KNOWN below with its cause; the test then requires it to still fail, so fixing the clip while
 # leaving its row fails the test as stale (the table ratchets down). Anything else that fails
 # is red.
 
@@ -53,8 +54,6 @@ const LOOPS := [
 const KNOWN := {
 }
 
-# Loops found by rule that fail today, with their cause. Empty: the pilots' idle arms were the last.
-const KNOWN_FOUND := {}
 const LOOP_SETTERS := ["boss/boss_model.gd", "combat/linker.gd", "presentation/ambient_life.gd", "presentation/brindle_figure.gd",
 	"presentation/craft_ball.gd", "presentation/hero_assets.gd", "presentation/highdraft_scenery.gd", "presentation/special_rig.gd"]
 const SCENERY_LOOPS := {"prop_sail.glb": ["wind", "wind_loop"], "prop_fan.glb": ["spin", "spin_loop"], "thermal_air.glb": ["rise", "rise_loop"]}
@@ -175,7 +174,6 @@ func _is_loop(path: String, clip: String, anim: Animation) -> bool:
 
 func _check_found() -> void:
 	var seen := 0
-	var known: Array[String] = []
 	for path in _files("res://assets", ".glb"):
 		# Reading the names first keeps thousands of still models from being loaded.
 		var head := FileAccess.open(path, FileAccess.READ)
@@ -197,14 +195,10 @@ func _check_found() -> void:
 			seen += 1
 			var label := path.get_file().get_basename() + " " + clip
 			var fails: Array = compare(anim)["failures"]
-			if KNOWN_FOUND.has(label):
-				known.append(label)
-				var _ok := t.check(label + " still has its KNOWN_FOUND failure (remove the row once fixed)", not fails.is_empty())
-			elif not fails.is_empty():
+			if not fails.is_empty():
 				var _ok := t.check(label + " loops seamlessly", false, " | ".join(PackedStringArray(fails.slice(0, 4))))
 		model.free()
 	var _enough := t.check("the rule finds the game's loops", seen >= 140, str(seen))
-	var _all := t.check("every KNOWN_FOUND row was visited", known.size() == KNOWN_FOUND.size(), str(known))
 
 
 func _planted() -> Animation:

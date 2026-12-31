@@ -154,8 +154,8 @@ export async function played(child) {
     end();
     process.exit(143);
   };
-  process.on("exit", end).on("SIGTERM", stop).on("SIGINT", stop);
+  process.on("exit", end).on("SIGTERM", stop).on("SIGINT", stop).on("SIGHUP", stop);
   const [code] = await once(child, "exit");
-  process.off("exit", end).off("SIGTERM", stop).off("SIGINT", stop);
+  process.off("exit", end).off("SIGTERM", stop).off("SIGINT", stop).off("SIGHUP", stop);
   return code;
 }
