@@ -11,6 +11,7 @@ const STRIKE_DAMAGE := {
 	"ram": [14.0, 1.3],
 	"slam": [0.0, 1.2],
 }
+const CONTACT_KINDS := ["stomp", "ram", "slam"]
 const CRUISE_TIER := 1
 const CHASER_HP := 80.0
 
@@ -52,6 +53,11 @@ class DoubleEnemy:
 
 	func resting_place() -> Callable:
 		return Callable()
+
+
+# What a blow would do, asked before it lands: this stand-in promises nothing.
+func resolve(_enemy: Node3D, _kind: String, _force: float) -> Dictionary:
+	return {"dealt": 0.0}
 
 
 func setup(ctx_ref) -> void:
