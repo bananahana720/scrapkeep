@@ -21,7 +21,7 @@ const RING_PLACES := [
 	Vector2(62.0, 0.42), Vector2(-62.0, 0.42), Vector2(110.0, 0.0), Vector2(-110.0, 0.0),
 	Vector2(95.0, 0.45), Vector2(-95.0, 0.45), Vector2(132.0, 0.0), Vector2(-132.0, 0.0),
 	Vector2(121.0, 0.35), Vector2(-121.0, 0.35), Vector2(163.0, 0.0), Vector2(-163.0, 0.0),
-	Vector2(150.0, 0.4), Vector2(-150.0, 0.4), Vector2(106.0, 0.65), Vector2(-106.0, 0.65), Vector2(76.0, 0.75), Vector2(-76.0, 0.75),
+	Vector2(150.0, 0.4), Vector2(-150.0, 0.4), Vector2(106.0, 0.65), Vector2(-106.0, 0.65), Vector2(76.0, 0.68), Vector2(-76.0, 0.68),
 ]
 # In front of the ball a part stands farther out, or it would come through the wall behind the pilot.
 const RING_FRONT := 1.12
