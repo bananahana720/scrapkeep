@@ -1113,10 +1113,11 @@ func won_goal() -> bool:
 
 
 func _step_arch_seen(delta: float) -> void:
-	if get_tree().paused or not arch_unseen():
+	var arches := gate_points if not gate_points.is_empty() else _arches_after_boss()
+	if arches.is_empty() or get_tree().paused or not arch_unseen():
 		return
 	var cam := _projection_camera()
-	for at in gate_points if not gate_points.is_empty() else _arches_after_boss():
+	for at in arches:
 		var arch := at + Vector3.UP * ARCH_MIDDLE_M
 		if not cam.is_position_behind(arch) and get_viewport_rect().has_point(cam.unproject_position(arch)) and in_sight(cam, arch):
 			_arch_seen_s += delta
