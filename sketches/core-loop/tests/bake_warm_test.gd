@@ -55,8 +55,8 @@ class FakeFxCtx extends RefCounted:
 	var player: Node3D
 	var camera: Node = null
 	var root: Node3D
-	var run = null
-	var spawner = null
+	var run: Object = null
+	var spawner: Object = null
 
 
 func _initialize() -> void:
@@ -424,13 +424,15 @@ func _check_ring_line() -> void:
 
 func _material_by_code(node: Node, code: String) -> ShaderMaterial:
 	for child in node.get_children():
-		if child is GeometryInstance3D and child.material_override is ShaderMaterial:
-			var mat := child.material_override as ShaderMaterial
+		var view := child as GeometryInstance3D
+		if view != null and view.material_override is ShaderMaterial:
+			var mat: ShaderMaterial = view.material_override
 			if mat.shader != null and mat.shader.code == code:
 				return mat
 	return null
 
 
+@warning_ignore_start("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 # PLANT --plant-shader-copy -> [ElementField warm and live materials share one shader across preview free], [PlayerFx warm rim and live aura/rim/flash share cached shaders], [ShotChips warm and live pools share one preloaded shader], [BlastWeight warm and live pools share one preloaded shader]
 func _check_shader_reuse() -> void:
 	var copy_plant := T.plant_active("--plant-shader-copy")
@@ -633,6 +635,7 @@ func _check_shader_reuse() -> void:
 	for v in bw_warm:
 		v.free()
 	bw_live.free()
+@warning_ignore_restore("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 
 
 func _event_enemies(ctx: Context, warmer: BakeWarm) -> void:

@@ -202,12 +202,14 @@ func _run() -> void:
 	ThreadGuard.violations = 2
 	ThreadGuard.last_violation = "planted"
 	PlayerFx.rect_tests = 11
+	@warning_ignore_start("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 	var pfx_warm_before := PlayerFx.warm_views_part(1)
 	var pfx_rim_before: Shader = null
 	for view in pfx_warm_before:
 		if view is MeshInstance3D and view.material_override is ShaderMaterial:
 			pfx_rim_before = (view.material_override as ShaderMaterial).shader
 		view.free()
+	@warning_ignore_restore("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 	ParkProps.file_overrides = {"a": "b"}
 	ParkProps.far_reads = 5
 	ParkProps._meshes["res://fake.glb"] = BoxMesh.new()
@@ -217,6 +219,7 @@ func _run() -> void:
 	ParkProps._stand_ins_stamp = 4
 	Threat.set_look("classic")
 	Threat.Painter._held_looks["plain"] = StandardMaterial3D.new()
+	@warning_ignore_start("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 	var threat_shader_before: Shader = Threat.Painter.mark_material("fill", true, Threat.PRIORITY, false).shader
 	Threat.Painter._warmed = true
 	var ef_warm_before := ElementField.extra_warm_views_part(1)
@@ -225,6 +228,7 @@ func _run() -> void:
 		view.free()
 	t.check("shader caches populate before reset", pfx_rim_before != null
 		and threat_shader_before != null and ef_bolt_before != null)
+	@warning_ignore_restore("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 	Projectile._held_rim = StandardMaterial3D.new()
 	# Dirty W46-T3 statics: world, screens, background-task caches, arena ahead builds, warnings and overrides.
 	HazardHits.plants = ["skip_enemies"]
@@ -339,6 +343,7 @@ func _run() -> void:
 	t.check("Threat resets look, held looks, materials and warmed", Threat.Painter._look == ""
 		and Threat.Painter._held_looks.is_empty() and Threat.Painter._materials.is_empty()
 		and Threat.Painter.materials_built == 0 and not Threat.Painter._warmed)
+	@warning_ignore_start("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 	var pfx_warm_after := PlayerFx.warm_views_part(1)
 	var pfx_rim_after: Shader = null
 	for view in pfx_warm_after:
@@ -355,6 +360,7 @@ func _run() -> void:
 		pfx_rim_after != null and pfx_rim_after != pfx_rim_before
 		and ef_bolt_after != null and ef_bolt_after != ef_bolt_before
 		and threat_shader_after != null and threat_shader_after != threat_shader_before)
+	@warning_ignore_restore("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 	PlayerFx.reset_for_tests()
 	ElementField.reset_for_tests()
 	Threat.reset_for_tests()

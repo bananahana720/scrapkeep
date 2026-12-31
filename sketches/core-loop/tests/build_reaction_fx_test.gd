@@ -68,6 +68,7 @@ func _check_loadout() -> void:
 	checks.eq("shapes remain distinct without tint", shapes.size(), 4)
 
 
+@warning_ignore_start("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 # PLANT --plant-shader-copy -> [warm and live vanes share one shader], [warm and live fusion dynamos share one shader]
 func _check_shared_shaders() -> void:
 	var copy_plant := T.plant_active("--plant-shader-copy")
@@ -137,6 +138,7 @@ func _check_shared_shaders() -> void:
 		view.free()
 	node_a.free()
 	node_b.free()
+@warning_ignore_restore("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 
 
 func _check_casts() -> void:

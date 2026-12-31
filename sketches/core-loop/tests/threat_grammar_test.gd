@@ -658,6 +658,7 @@ func _check_warm_up() -> void:
 	var stable: bool = cache.size() == warmed_size and Threat.Painter.materials_built == built
 	_report("warm-up covers every mark key", holder != null and listed and warmed_size == keys.size() and stable,
 		"warm_up built %d materials, exactly warm_keys() (%d listed, all present: %s); five telegraphs through 25%%, 50%%, 95%% and live built %d more" % [warmed_size, keys.size(), listed, Threat.Painter.materials_built - built])
+	@warning_ignore_start("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 	var unique_rids := {}
 	var unique_codes := {}
 	for key in keys:
@@ -665,6 +666,7 @@ func _check_warm_up() -> void:
 		if smat != null and smat.shader != null and smat.shader.get_rid().is_valid():
 			unique_rids[smat.shader.get_rid().get_id()] = smat.shader
 			unique_codes[smat.shader.code] = true
+	@warning_ignore_restore("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 	var fill_ungov := Threat.Painter.mark_material("fill", Threat.striped(), Threat.PRIORITY, false)
 	var fill_gov := Threat.Painter.mark_material("fill", Threat.striped(), Threat.PRIORITY, true)
 	var line_under := Threat.Painter.mark_material("", false, Threat.LINE_UNDER_PRIORITY, false)

@@ -1447,7 +1447,7 @@ func _cone_mesh(length: float, half: float) -> ArrayMesh:
 
 
 static func _fx_material(code: String) -> ShaderMaterial:
-	var shader := _fx_shaders.get(code) as Shader
+	var shader: Shader = _fx_shaders.get(code)
 	if shader == null:
 		shader = Shader.new()
 		shader.code = code
