@@ -38,7 +38,8 @@ static func listen(with: RefCounted) -> void:
 # During the signal, combat still knows what the blow does and what dealt it.
 static func _note(enemy: Node3D, kind: String, force: float, ctx: Context) -> void:
 	var combat := ctx.spawner as Combat
-	if combat == null:
+	# A blow may be told of when nobody is left to have taken it.
+	if combat == null or not is_instance_valid(enemy):
 		return
 	var way := RunHabit.RAM if kind == "ram" else RunHabit.SHOT if combat.pending_strike_source() == "weapon" else ""
 	if way == "":
