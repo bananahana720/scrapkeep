@@ -6,6 +6,7 @@ const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const TreeCard := preload("res://src/ui/tree_card.gd")
 const Makers := preload("res://src/ui/makers.gd")
 const CraftTurns := preload("res://src/core/craft_turns.gd")
+const KitArt := preload("res://src/ui/kit_art.gd")
 const KitArrival := preload("res://src/ui/kit_arrival.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const KitTransfer := preload("res://src/ui/kit_transfer.gd")
@@ -23,7 +24,6 @@ signal later
 signal swap_requested
 
 const FADE_OUT := 0.16
-const POP := KitTransfer.POP
 const CARD_GAP := 36.0
 const PART_ICONS := 6
 const PART_ICON := 26.0
@@ -53,60 +53,12 @@ var _generation := 0
 var _transfer := KitTransfer.new()
 
 
+# The place stays in sight: evening falls over it, and one lamp burns over the line.
 class _Backdrop:
 	extends Control
 
-	var anchor := Vector2.ZERO
-	var glow_tex: Texture2D = null
-
 	func _draw() -> void:
-		if Makers.cards != "":
-			# The place stays in sight: evening falls over it, and one lamp burns over the line.
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0.040, 0.030, 0.045, 0.46))
-			return
-		# Warm workshop shade letting the sunlit canyon read through around the edges.
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.075, 0.085, 0.78))
-		var focus := size * Vector2(0.5, 0.50)
-		var base_at := anchor if anchor != Vector2.ZERO else size * Vector2(0.5, 0.78)
-		if glow_tex != null:
-			var wide := Vector2(size.x * 0.94, size.y * 0.98)
-			draw_texture_rect(glow_tex, Rect2(focus - wide * 0.5, wide), false, Color(Palette.SODIUM, 0.28))
-			var low := Vector2(size.x * 0.54, size.y * 0.6)
-			draw_texture_rect(glow_tex, Rect2(base_at - low * 0.5, low), false, Color(Palette.COPPER, 0.22))
-		# Subtle drafting rings & sweeping workshop light arcs compose the reward as an authored ceremony.
-		var r := minf(size.x, size.y) * 0.45
-		draw_arc(focus, r, 0.0, TAU, 72, Color(Palette.SODIUM, 0.24), 2.2, true)
-		draw_arc(focus, r * 0.80, 0.0, TAU, 64, Color(Palette.COPPER, 0.20), 1.6, true)
-		draw_arc(focus, r * 0.62, -PI * 0.75, -PI * 0.25, 32, Color(Palette.SODIUM, 0.26), 2.4, true)
-		draw_arc(focus, r * 0.62, PI * 0.25, PI * 0.75, 32, Color(Palette.SODIUM, 0.22), 2.0, true)
-		for i in 12:
-			var a := TAU * i / 12.0 + 0.12
-			draw_line(focus + Vector2.from_angle(a) * r * 0.94, focus + Vector2.from_angle(a) * r * 1.07, Color(Palette.SODIUM, 0.26), 1.8, true)
-		for side in [-1.0, 1.0]:
-			var fan := Vector2(size.x * 0.5 + side * r * 1.18, focus.y)
-			draw_colored_polygon(PackedVector2Array([
-				focus + Vector2(side * 40.0, -24.0),
-				fan + Vector2(0.0, -140.0),
-				fan + Vector2(0.0, 140.0),
-				focus + Vector2(side * 40.0, 24.0),
-			]), Color(Palette.SODIUM, 0.06))
-		# Delicate lower ceremony rules flanking the footer button for unified collector framing.
-		var rule_y := size.y * 0.91
-		for side in [-1.0, 1.0]:
-			var inner := Vector2(size.x * 0.5 + side * 96.0, rule_y)
-			var outer := Vector2(size.x * 0.5 + side * 340.0, rule_y)
-			draw_line(inner, outer, Color(Palette.COPPER, 0.42), 1.5, true)
-			draw_colored_polygon(PackedVector2Array([
-				inner + Vector2(0, -4), inner + Vector2(4, 0), inner + Vector2(0, 4), inner + Vector2(-4, 0)
-			]), Color(Palette.SODIUM, 0.55))
-		# Warm vertical anchor shaft linking the ball spot below to the composed reward stage.
-		var shaft_w := 76.0
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(base_at.x - shaft_w, base_at.y),
-			Vector2(base_at.x + shaft_w, base_at.y),
-			Vector2(focus.x + shaft_w * 2.4, focus.y),
-			Vector2(focus.x - shaft_w * 2.4, focus.y),
-		]), Color(Palette.SODIUM, 0.16))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.040, 0.030, 0.045, 0.46))
 
 
 # The line the posters hang from, and the lamp over it.
@@ -117,23 +69,18 @@ class _Line:
 	const SAG := 16.0
 
 	var hung: Callable
-	var glow_tex: Texture2D
-
 	func _process(_delta: float) -> void:
 		if is_visible_in_tree():
 			queue_redraw()
 
 	func _draw() -> void:
-		if Makers.cards == "":
-			return
 		var tops: Array = hung.call()
 		if tops.is_empty():
 			return
 		var middle := size.x * 0.5
 		var lamp := Vector2(middle, maxf(40.0, tops[0].y - 104.0))
-		if glow_tex != null:
-			var pool := Vector2(size.x * 0.86, size.y * 1.15)
-			draw_texture_rect(glow_tex, Rect2(lamp + Vector2(-pool.x * 0.5, 20.0 - pool.y * 0.36), pool), false, Color(Makers.LAMP, 0.34))
+		var pool := Vector2(size.x * 0.86, size.y * 1.15)
+		draw_texture_rect(KitArt.GLOW, Rect2(lamp + Vector2(-pool.x * 0.5, 20.0 - pool.y * 0.36), pool), false, Color(Makers.LAMP, 0.34))
 		draw_line(Vector2(middle, 0.0), lamp, Color("15110e"), 4.0, true)
 		var rope := PackedVector2Array([Vector2(-10.0, tops[0].y - 54.0)])
 		for i in tops.size():
@@ -492,12 +439,7 @@ func _play_in(list: Array) -> void:
 	var host := get_parent()
 	_dealing = list
 	_arrival.launch(host.game.player if host != null and host.get("game") != null else null)
-	if _veil is _Backdrop:
-		_veil.anchor = _arrival.origin
-		_veil.glow_tex = load("res://assets/ui/kit_glow.svg")
-		_veil.queue_redraw()
-		_line.glow_tex = _veil.glow_tex
-		_line.modulate.a = 1.0
+	_line.modulate.a = 1.0
 	set_process_input(_arrival.opening())
 	_deal(0.0)
 
@@ -518,28 +460,7 @@ func _deal(delta: float) -> void:
 	_veil.modulate.a = lerpf(0.28, 1.0, smoothstep(0.0, KitArrival.SPLIT, _arrival.elapsed))
 	var t := _arrival.spread()
 	_foot.modulate.a = smoothstep(0.28, 1.0, t)
-	if Makers.cards != "":
-		_let_down(_arrival.elapsed / KitArrival.SETTLE)
-		return
-	for i in _dealing.size():
-		var card: Control = _dealing[i]
-		# Stagger reveal slightly so cards fan out in crisp sequence while staying anchored on the seam.
-		var delay := float(i) * 0.14
-		var local_t := clampf((t - delay) / maxf(0.1, 1.0 - delay), 0.0, 1.0)
-		card.modulate.a = smoothstep(0.0, 0.42, local_t)
-		if t <= 0.0 or t >= 1.0:
-			card.pivot_offset = card.custom_minimum_size * 0.5
-			card.scale = Vector2.ONE
-			card.rotation = 0.0
-			continue
-		var hinge := (0.5 * (_dealing.size() - 1) - i) * (card.size.x + CARD_GAP)
-		card.pivot_offset = card.size * 0.5 + Vector2.RIGHT * hinge
-		var spread := 1.0 - pow(1.0 - local_t, 3.0) + 0.06 * sin(local_t * PI)
-		card.scale = Vector2(0.12, 0.32).lerp(Vector2.ONE, spread)
-		card.rotation = signf(hinge) * 0.13 * (1.0 - spread)
-	if not _arrival.opening():
-		_dealing = []
-		set_process_input(false)
+	_let_down(_arrival.elapsed / KitArrival.SETTLE)
 
 
 # The line comes down with its posters, passes its place a little and swings out.
@@ -589,21 +510,13 @@ func _play_out(chosen_index: int) -> void:
 	var list := cards()
 	for i in list.size():
 		var card: Control = list[i]
-		if i == chosen_index:
-			if not UiTokens.reduced_motion:
-				_send_to_bar(card)
-				if Makers.cards != "":
-					_tween.tween_method(card.tear, 0.0, 1.0, FADE_OUT * 1.45)
-					continue
-			var pop := 1.0 if UiTokens.reduced_motion else POP
-			_tween.tween_property(card, "scale", Vector2.ONE * pop, FADE_OUT * 0.45).set_trans(UiTokens.hand(UiTokens.Hand.KEEPER).trans).set_ease(Tween.EASE_OUT)
-			var dissolve := FADE_OUT if UiTokens.reduced_motion else 0.085
-			_tween.tween_property(card, "modulate:a", 0.0, dissolve).set_delay(FADE_OUT * 0.45).set_ease(Tween.EASE_IN)
+		if UiTokens.reduced_motion:
+			_tween.tween_property(card, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)
+		elif i == chosen_index:
+			_send_to_bar(card)
+			_tween.tween_method(card.tear, 0.0, 1.0, FADE_OUT * 1.45)
 		else:
-			if Makers.cards != "" and not UiTokens.reduced_motion:
-				_tween.tween_property(card, "hang", Vector3(0.0, -card.size.y - 260.0, 0.10), FADE_OUT * 1.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-				continue
-			_tween.tween_property(card, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+			_tween.tween_property(card, "hang", Vector3(0.0, -card.size.y - 260.0, 0.10), FADE_OUT * 1.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT * 1.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_line, "modulate:a", 0.0, FADE_OUT * 1.45).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_arrival, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)

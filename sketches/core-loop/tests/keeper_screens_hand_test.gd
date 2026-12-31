@@ -362,14 +362,14 @@ func _motion() -> void:
 			bubble.hush()
 	MossBubble.reduced_motion = false
 	for still in [false, true]:
-		var peak: float = await _taken_pop(still)
-		_t.check("the tree pick's taken card %s" % ("holds its size with less motion" if still else "pops with motion on"),
-			(peak <= 1.0001) == still, "peak scale %.3f" % peak)
+		var torn: float = await _taken_tear(still)
+		_t.check("the tree pick's taken card %s" % ("stays on its line with less motion" if still else "is torn off its line with motion on"),
+			(torn <= 0.0) == still, "torn %.3f" % torn)
 	UiTokens.reduced_motion = false
 
 
-# The largest the taken card grows as the tree pick closes on it.
-func _taken_pop(still: bool) -> float:
+# How far the taken card is torn off its line as the tree pick closes on it.
+func _taken_tear(still: bool) -> float:
 	var host := Node.new()
 	root.add_child(host)
 	var pick := TreePick.new()
@@ -379,14 +379,14 @@ func _taken_pop(still: bool) -> float:
 	UiTokens.reduced_motion = false
 	pick.open("pylon_engineer", 1, nodes, [], Palette.COPPER)
 	await _frames(2)
-	var taken: Control = pick.cards()[0]
+	var taken: TreeCard = pick.cards()[0]
 	UiTokens.reduced_motion = still
 	pick.close(0)
-	# Half a second of the engine's own frame time: the pop and the fade both end inside it.
+	# Half a second of the engine's own frame time: the tear and the fade both end inside it.
 	var peak := 0.0
 	var waited := 0.0
 	while waited < 0.5:
-		peak = maxf(peak, taken.scale.x)
+		peak = maxf(peak, taken.torn())
 		await process_frame
 		waited += root.get_process_delta_time()
 	host.queue_free()

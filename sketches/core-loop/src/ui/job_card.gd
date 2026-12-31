@@ -120,12 +120,9 @@ static func _row(canvas: Control, box: Rect2, y: float, high: float, row: Array,
 	var figures := Makers.poster_face()
 	var text := UiFonts.bold()
 	if number == "":
-		var set_words := Makers.set_lines(text, words, box.size.x - 16.0, 32)
-		var px: int = set_words.px
-		var lines: PackedStringArray = set_words.lines
-		for i in lines.size():
-			Makers.print_words(canvas, text, Vector2(box.position.x, Makers.baseline(text, px, y + (i - (lines.size() - 1) * 0.5) * px * 1.06)), lines[i], px,
-				Makers.PRINT, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+		var alone_px := Makers.fit(text, words, box.size.x - 16.0, 30)
+		Makers.print_words(canvas, text, Vector2(box.position.x, Makers.baseline(text, alone_px, y)), words, alone_px,
+			Makers.PRINT, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 		return
 	var number_px := Makers.fit(figures, number, box.size.x * 0.34, int(high))
 	var wide := figures.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, number_px).x

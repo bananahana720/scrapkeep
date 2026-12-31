@@ -273,16 +273,10 @@ func _initialize() -> void:
 		and pair_card.skip_prompt_text() == "", "prompt \"%s\"" % late_card.skip_prompt_text())
 	await process_frame
 	await process_frame
-	var box: Control = late_card.get_child(0)
-	var sum := 0.0
-	var shown := 0
-	for label in box.get_children():
-		if label.visible:
-			sum += label.get_combined_minimum_size().y
-			shown += 1
-	sum += 6.0 * (shown - 1)
-	var room: float = TreeCard.HEIGHT - 14.0 - (box.global_position.y - late_card.global_position.y)
-	t.check("7 the prompt fits the card", sum <= room, "%d lines, %.1f of %.1f px" % [shown, sum, room])
+	var prompt: Rect2 = late_card.swap_button().get_global_rect()
+	var poster: Rect2 = late_card.get_global_rect()
+	t.check("7 the prompt hangs beside the poster, on none of its words, level with its key", prompt.position.x >= poster.end.x
+		and prompt.size.x + poster.size.x * 0.5 < 640.0 and absf(prompt.get_center().y - poster.end.y + 38.0) < 8.0, str(prompt))
 	late_card.queue_free()
 	pair_card.queue_free()
 	var skipper = _fresh("tarn", true, null)

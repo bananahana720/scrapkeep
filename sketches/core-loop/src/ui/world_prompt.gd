@@ -353,7 +353,8 @@ func shown_extent() -> Vector2:
 	return _extent_of(title_size(), shown_lines(), minf(text_width() + 8.0, ScreenRegions.PROMPT_WIDTH))
 
 
-# The words lie on a riveted plate of the shop's.
+# The words lie on a riveted plate of the shop's, dark enough to read them in the sun.
+const LEDGER_TONE := Color(0.50, 0.52, 0.56)
 var ledger := false
 
 
@@ -395,10 +396,9 @@ func _draw_owned(font: Font, color: Color, outline: Color, extent: Vector2) -> v
 	if _equipment != null:
 		var plate := Rect2(Vector2(-3, -3), extent + Vector2(6, 6))
 		if ledger:
-			Makers.draw(self, "ledger", plate.grow_individual(20.0, 8.0, 20.0, 8.0))
+			Makers.draw(self, "ledger", plate.grow_individual(18.0, 12.0, 18.0, 14.0), LEDGER_TONE)
 		else:
 			draw_colored_polygon(UiDraw.chamfer_poly(plate, 6.0), Color("07111de3"))
-		if not ledger:
 			draw_line(Vector2(4, extent.y + 2), extent + Vector2(-4, 2), color, 2.0)
 	var y := 0.0
 	var names := maxi(1, name_rows.size())
