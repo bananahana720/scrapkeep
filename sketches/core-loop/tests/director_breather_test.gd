@@ -139,6 +139,11 @@ static func _staged(row: Dictionary) -> Director:
 	return d
 
 
+# The beats that wait: in the bank of the clock, or with the horde that is to come, which takes them over in a park.
+static func _put_aside(d: Director) -> int:
+	return d.banked + (d.rhythm.owed if d.rhythm != null else 0)
+
+
 func _live_wiring() -> void:
 	for i in [0, 1]:
 		var row: Dictionary = ParkDefs.DEFS[i]
@@ -157,7 +162,7 @@ func _live_wiring() -> void:
 		print("[breather] %s %s: %d line nodes inside with no crew home in the window" % [row.map, b["id"], n])
 		t.check("%s: it covers line nodes where the director's own packs land" % row.map, n >= FREE_MIN, "%d" % n)
 		var placed := _run(d, Director.BREATH_S - 0.5, b["at"])
-		t.check("%s: with the ball at its centre, ticks bank and none place" % row.map, d.banked > 0 and placed == 0, "%d banked, %d placed" % [d.banked, placed])
+		t.check("%s: with the ball at its centre, ticks bank and none place" % row.map, _put_aside(d) > 0 and placed == 0, "%d put aside, %d placed" % [_put_aside(d), placed])
 		var open := _staged(row)
 		open.breathers = []
 		t.check("planted: %s with no breather places packs from the same spot" % row.map, _run(open, Director.BREATH_S - 0.5, b["at"]) > 0)
@@ -171,12 +176,12 @@ func _live_wiring() -> void:
 				continue
 			d2.breathers = [{"id": "held", "at": held[0], "radius_m": 60.0}]
 			_run(d2, Director.BREATH_S - 0.5, held[0])
-			t.eq("and a ball there banks nothing: the crew home keeps its fight", d2.banked, 0)
+			t.eq("and a ball there banks nothing: the crew home keeps its fight", _put_aside(d2), 0)
 			var d3 := _staged(row)
 			d3.breathers = d2.breathers
 			d3.homes.clear()
 			_run(d3, Director.BREATH_S - 0.5, held[0])
-			t.check("planted: the same circle with no crew home banks its beats", d3.banked > 0, "%d" % d3.banked)
+			t.check("planted: the same circle with no crew home banks its beats", _put_aside(d3) > 0, "%d" % _put_aside(d3))
 
 
 func _banks_and_pays_back() -> void:
