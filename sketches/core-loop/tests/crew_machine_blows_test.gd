@@ -1,0 +1,231 @@
+extends SceneTree
+# smoke: fixed-fps=60
+# guards: src/combat/toller.gd _commit _go_live _shake_pack on_struck _pose
+# guards: src/combat/pourer.gd _commit _go_live _on_burned _burn_crew
+# guards: src/combat/slag_tongue.gd contains step
+# guards: src/combat/tail_loader.gd _wants_attack _commit _bury on_struck
+# guards: src/combat/crew_machine.gd _crew_near _hit_crew
+
+# Three machines that also hit their own crew. Each plays its real loop against a ball that lies still:
+# - toller: a ram while the bell stands mouth up starts the warning, its mark stays up, and the bell is down one second
+#   later at 60, 90 and 120 Hz;
+# - pourer: the warning runs to its end, the slag burns the ball, and slag that stopped glowing burns nobody;
+# - tail loader: it only commits to a ball behind it, and a ram on its nose jams it, one on its tail does not;
+# - each blow costs another machine that stands in it health.
+
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const T := preload("res://tests/support/t.gd")
+const KINDS := {
+	"toller": preload("res://src/combat/toller.gd"),
+	"pourer": preload("res://src/combat/pourer.gd"),
+	"tail_loader": preload("res://src/combat/tail_loader.gd"),
+	"chaser": preload("res://src/combat/chaser.gd"),
+}
+const AWAY := 9.0
+const FOE_AT := 5.5
+const LIMIT_S := 9.0
+const WARN_S := 1.0
+
+var _t := T.new("crew_machine_blows_test")
+var _arena := Node3D.new()
+var _ground := FlatGround.new()
+var _ball := Ball.new()
+var _holds := Holds.new()
+var _fleet := Fleet.new()
+var _ball_at := Vector3(0.0, 1.0, 0.0)
+var _hits := 0
+
+
+class FlatGround extends RefCounted:
+	func height(_x: float, _z: float) -> float:
+		return 0.0
+
+	func drop_point(x: float, z: float, lift := 0.0) -> Vector3:
+		return Vector3(x, lift, z)
+
+
+class Ball extends Node3D:
+	var class_def: Object = null
+
+	func ball_position() -> Vector3:
+		return global_position
+
+	func planar_velocity() -> Vector3:
+		return Vector3.ZERO
+
+
+class Holds extends Node:
+	signal released(source_id: int, kind: String, reason: String)
+	const PLAYER_BREAKS: Array[String] = []
+	var player: Node3D
+
+	func held(_unit: Node) -> bool:
+		return false
+
+
+class Strikes extends Node:
+	func strike(foe: Node3D, _kind: String, damage: float) -> void:
+		foe.take_damage(damage)
+
+
+class Fleet extends Node:
+	var combat := Strikes.new()
+
+	func discover(_id: String, _at: Vector3) -> void:
+		pass
+
+
+func _initialize() -> void:
+	root.add_child(_arena)
+	# No machine waits for its turn to strike.
+	_arena.set_meta(AttackBudget.OFF_META, true)
+	var floor_body := StaticBody3D.new()
+	var plane := CollisionShape3D.new()
+	plane.shape = WorldBoundaryShape3D.new()
+	floor_body.add_child(plane)
+	_fleet.add_child(_fleet.combat)
+	_holds.player = _ball
+	for node: Node in [floor_body, _ball, _holds, _fleet]:
+		_arena.add_child(node)
+	_play.call_deferred()
+
+
+func _play() -> void:
+	for hz: int in [60, 90, 120]:
+		await _toller(hz)
+	Engine.physics_ticks_per_second = 60
+	await _pourer()
+	await _loader()
+	_arena.free()
+	quit(_t.verdict())
+
+
+func _tick() -> void:
+	_ball.global_position = _ball_at
+	await physics_frame
+
+
+# Plays on until it is so. False when it never came.
+func _until(done: Callable, seconds := LIMIT_S) -> bool:
+	for i in int(seconds * Engine.physics_ticks_per_second):
+		if done.call():
+			return true
+		await _tick()
+	return done.call()
+
+
+func _spawn(kind: String, x := AWAY) -> Node3D:
+	var unit: Node3D = KINDS[kind].new()
+	_arena.add_child(unit)
+	unit.global_position = Vector3(x, 1.2, 0.0)
+	unit.setup(_ball, _ground, _arena, Callable(), 1.0, {"kind": kind, "holds": _holds, "fleet": _fleet})
+	return unit
+
+
+func _attacker(kind: String) -> Node3D:
+	var unit := _spawn(kind)
+	unit.prime_attack()
+	_hits = 0
+	unit.hit_player.connect(func(_amount: float, _shove: Vector3) -> void: _hits += 1)
+	return unit
+
+
+# Another machine that only stands there, between this one and the ball.
+func _bystander(unit: Node3D) -> Node3D:
+	var way: Vector3 = ((_ball_at - unit.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
+	var foe := _spawn("chaser")
+	foe.set_physics_process(false)
+	foe.global_position = unit.global_position + way * FOE_AT
+	return foe
+
+
+func _hurt(foe: Variant) -> bool:
+	return not is_instance_valid(foe) or foe.is_dead() or foe.hp < foe.max_hp
+
+
+func _clear(units: Array) -> void:
+	for unit: Variant in units:
+		if is_instance_valid(unit):
+			unit.queue_free()
+	await _tick()
+
+
+func _toller(hz: int) -> void:
+	Engine.physics_ticks_per_second = hz
+	var unit := _attacker("toller")
+	var stood: bool = await _until(func() -> bool: return unit.swing == unit.Swing.STANDS)
+	_t.check("toller %d Hz: rings itself up to the stay, no warning yet" % hz, stood and unit.phase == unit.Phase.ROAM)
+	var foe := _bystander(unit)
+	unit.on_struck("ram", "", {})
+	for i in 2:
+		await _tick()
+	_t.check("toller %d Hz: a ram while it stands starts the warning early" % hz, unit.phase == unit.Phase.WARN)
+	var ticks := roundi(unit._t * hz)
+	var marked := true
+	var last := PI
+	while unit.phase == unit.Phase.WARN and ticks < hz * 3:
+		marked = marked and unit.telegraph() != null
+		last = unit.turned
+		await _tick()
+		ticks += 1
+	_t.check("toller %d Hz: the wave mark is there all through the warning" % hz, marked)
+	_t.near("toller %d Hz: seconds from the crack to the blow" % hz, float(ticks) / hz, WARN_S, 1.5 / hz)
+	# One tick before the blow it has at most two ticks of its top speed left to turn.
+	_t.check("toller %d Hz: the bell comes down with the blow" % hz, unit.tolls == 1 and absf(last) <= 4.0 * unit.PACE / hz, "tolls %d, %.2f left" % [unit.tolls, last])
+	var _done: bool = await _until(func() -> bool: return unit.phase == unit.Phase.ROAM)
+	_t.eq("toller %d Hz: the ring hits the ball once" % hz, _hits, 1)
+	_t.check("toller %d Hz: the ring hurts another machine" % hz, _hurt(foe))
+	await _clear([unit, foe])
+
+
+func _pourer() -> void:
+	var unit := _attacker("pourer")
+	var warned: bool = await _until(func() -> bool: return unit.phase == unit.Phase.WARN)
+	var foe := _bystander(unit)
+	var poured: bool = await _until(func() -> bool: return unit.pours > 0, 2.0)
+	_t.check("pourer: warns, then pours", warned and poured, "warned %d" % unit.warned)
+	var slag: Node3D = unit.slag
+	var _burnt: bool = await _until(func() -> bool: return _hits > 0 and _hurt(foe), 2.0)
+	_t.check("pourer: the slag burns a ball on it", _hits > 0 and slag.contains(_ball_at))
+	_t.check("pourer: the slag hurts another machine", _hurt(foe))
+	var cold: bool = await _until(func() -> bool: return slag.age >= slag.BURNS_S)
+	var before := _hits
+	_t.check("pourer: cold slag still lies there and holds nobody", cold and slag.lies() and not slag.contains(_ball_at))
+	var _sunk: bool = await _until(func() -> bool: return not slag.lies())
+	_t.eq("pourer: cold slag burns no ball", _hits, before)
+	await _clear([unit, foe])
+
+
+func _loader() -> void:
+	var unit := _attacker("tail_loader")
+	var to_ball: Vector3 = _ball_at - unit.global_position
+	var early := []
+	for turn: float in [PI * 0.5, PI]:
+		for i in 30:
+			unit.rotation.y = atan2(to_ball.x, to_ball.z) + turn
+			await _tick()
+			if unit.phase != unit.Phase.ROAM:
+				early.append(turn)
+				break
+	_t.eq("tail loader: no throw at a ball beside it or at its nose", [unit.is_on_floor(), early], [true, []])
+	unit.rotation.y = atan2(to_ball.x, to_ball.z)
+	var warned: bool = await _until(func() -> bool: return unit.phase == unit.Phase.WARN)
+	var foe := _bystander(unit)
+	unit.on_struck("ram", "", {})
+	_t.check("tail loader: a ram on its tail does not jam it", warned and unit.jams == 0 and unit.phase == unit.Phase.WARN)
+	var threw: bool = await _until(func() -> bool: return unit.throws > 0, 2.0)
+	_t.check("tail loader: the rock hits the ball and another machine", threw and _hits == 1 and _hurt(foe), "hits %d" % _hits)
+	await _clear([unit, foe])
+
+	unit = _attacker("tail_loader")
+	warned = await _until(func() -> bool: return unit.phase == unit.Phase.WARN)
+	var home := _ball_at
+	_ball_at = unit.global_position * 2.0 - _ball_at
+	_ball_at.y = home.y
+	await _tick()
+	unit.on_struck("ram", "", {})
+	_t.check("tail loader: a ram on its nose jams it", warned and unit.jams == 1 and unit.stunned() and unit.telegraph() == null)
+	var _threw: bool = await _until(func() -> bool: return unit.throws > 0, unit.WARN + 0.3)
+	_t.eq("tail loader: jammed, it throws nothing", [unit.throws, _hits], [0, 0])
+	_ball_at = home
+	await _clear([unit])
