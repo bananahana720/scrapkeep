@@ -1569,9 +1569,11 @@ func _ensure_world_scenery(world_id: int) -> void:
 
 # Asked for as the park before it begins: read as the Warden's fight starts, one picture waits for it.
 func _read_next_world_scenery(stage: int, _retry := false) -> void:
+	@warning_ignore("unsafe_method_access")
 	if stage < 1 or stage >= ctx.terrain.maps.size():
 		return
-	var key := Worlds.scenery_of(ctx.stages.world_of(stage + 1))
+	@warning_ignore("unsafe_method_access")
+	var key := Worlds.scenery_of(int(ctx.stages.world_of(stage + 1)))
 	if SCENERY_PATHS.has(key) and not _hooked_scenery.has(key):
 		BackgroundLoads.claim(_scenery_asked, SCENERY_PATHS[key])
 

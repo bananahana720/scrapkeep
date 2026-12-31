@@ -593,7 +593,9 @@ static func dress_floor(render: Node3D, id: String) -> void:
 		LayeredTextures.hold(render.assets, looks_bytes(render.assets))
 		# Terrain3D compiles its shader five times as it gets new looks. An empty one stands in until it has them.
 		if shader != null:
+			@warning_ignore("unsafe_property_access")
 			material.shader_override = _stand_in_shader()
+			@warning_ignore("unsafe_property_access")
 			material.shader_override_enabled = true
 		render.assets = ground_assets(ids, metres, ground)
 	if shader != null:

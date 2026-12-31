@@ -9,6 +9,8 @@ const Worlds := preload("res://src/core/worlds.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_call_argument")
+
 var _t: T = T.new("scenery_read_ahead_test")
 
 

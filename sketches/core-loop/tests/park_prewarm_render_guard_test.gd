@@ -137,12 +137,15 @@ func _run() -> void:
 		and int(ParkTerrain.prewarm_stats()["override_shaders"]) == count_before_return)
 
 	# Terrain3D compiles the shader it has five times as it takes new looks: 0.25 s with the real one.
+	@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 	var spare: Node3D = ParkTerrain.make_render(w, "Spare", String(terrain.maps[0].title))
 	var stood_in: Array[bool] = []
 	spare.assets_changed.connect(func() -> void: stood_in.append(spare.material.shader_override.code.length() < 100))
 	ParkTerrain.dress_floor(spare, String(terrain.maps[2].title))
 	_t.eq("it holds an empty shader while it takes them", stood_in, [true] as Array[bool])
 	_t.check("and the park's own shader after", is_same(spare.material.shader_override, pit_shader) and spare.material.shader_override_enabled)
+
+	@warning_ignore_restore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 
 	# 4. reset_for_tests clears static caches for --shuffle determinism.
 	w.free()
