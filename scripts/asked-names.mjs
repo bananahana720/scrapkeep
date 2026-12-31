@@ -209,12 +209,36 @@ function prefetchMissingBlobs(root, specs) {
   }
 }
 
+// quirk: git walks the folders again for every <commit>:<path>, 2 ms each beside thousands of tests. From this many
+// quirk: files of one commit on, one listing of the whole commit names them all in less time.
+const LIST_FROM = 50;
+
+function listedOids(root, specs) {
+  const byRev = Map.groupBy(new Set(specs), (spec) =>
+    spec.slice(0, Math.max(0, spec.indexOf(":"))),
+  );
+  const oids = new Map();
+  for (const [rev, asked] of byRev) {
+    if (!rev || asked.length < LIST_FROM) continue;
+    const listed = gitOptional(["ls-tree", "-r", "-z", "--full-tree", rev], { cwd: root });
+    if (listed === null) continue;
+    const wanted = new Set(asked);
+    for (const row of listed.split("\0")) {
+      const [meta, file] = row.split(/\t(.*)/s);
+      if (wanted.has(`${rev}:${file}`)) oids.set(`${rev}:${file}`, meta.split(" ")[2]);
+    }
+  }
+  return oids;
+}
+
 export function blobs(root, specs) {
   if (!specs.length) return new Map();
-  prefetchMissingBlobs(root, specs);
+  const oids = listedOids(root, specs);
+  const asked = specs.map((spec) => oids.get(spec) ?? spec);
+  prefetchMissingBlobs(root, asked);
   const ran = spawnSync("git", ["cat-file", "--batch"], {
     cwd: root,
-    input: `${specs.join("\n")}\n`,
+    input: `${asked.join("\n")}\n`,
     maxBuffer: 512 * 1024 * 1024,
   });
   if (ran.error || ran.status !== 0) throw new Error("git cat-file failed");
