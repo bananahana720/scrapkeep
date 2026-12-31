@@ -7,7 +7,7 @@ teardrop comma-plume. 0.32 m tall to the plume crest, facing Godot -Z, origin on
 
 Bones: root, body (tail and layered wings ride it), head (mask, face arcs, beak, eyes), plume (child of head), and for each
 side leg_ (down to the heel), shin_ and toes_.
-Clips: idle (2.0 s: breathing, two pecks at the ground), move (1.2 s: five strides of 0.38 m, a run low on bent legs; the
+Clips: idle (2.0 s: breathing, two pecks at the ground), move (1.2 s: four strides of 0.48 m, a run low on bent legs; the
 body stays level and the head holds still), react (2.0 s: stretches up to look, then sits down on its folded legs with the
 neck drawn in; the hold from 0.8 s only breathes).
 
@@ -158,8 +158,9 @@ life.cycle("idle", 2.0, tracks([
     (46, pose(nod=8, look=-16, breath=0.012, plume=6)), (54, pose(nod=3, look=-12, plume=-2)),
 ]))
 
-# Five strides a clip at 1.6 m a second. A foot stands for less than a third of its stride and goes back as fast as the quail runs.
-STRIDES, STRIDE, DUTY = 5, 0.384, 0.30
+# Four strides a clip at 1.6 m a second: nine poses for each, so no joint has to jump. A foot stands for a quarter of its
+# stride, goes back as fast as the quail runs, and lands BACK behind the farthest it could reach, or the leg would snap straight.
+STRIDES, STRIDE, DUTY, BACK, LOW = 4, 0.48, 0.26, 0.02, 0.022
 
 
 def step(phase):
@@ -167,17 +168,17 @@ def step(phase):
     half = STRIDE * DUTY / 2
     if p < DUTY:
         off = max(0.0, (p / DUTY - 0.6) / 0.4)
-        return (0.021 * off * off, -half + STRIDE * p, 32 * off * off)
+        return (0.021 * off * off, BACK - half + STRIDE * p, 32 * off * off)
     q = (p - DUTY) / (1 - DUTY)
     ease = q * q * (3 - 2 * q)
-    return (0.021 * (1 - q) ** 2 + 0.040 * math.sin(math.pi * q ** 0.75), half - 2 * half * ease, 32 * (1 - ease) + 24 * math.sin(math.pi * q) * (1 - q))
+    return (0.021 * (1 - q) ** 2 + 0.040 * math.sin(math.pi * q ** 0.75), BACK + half - 2 * half * ease, 32 * (1 - ease) + 24 * math.sin(math.pi * q) * (1 - q))
 
 
 frames = []
 for i in range(36):
     f = i / 36 * STRIDES
     bob = math.cos(2 * math.tau * (f - DUTY / 2))
-    frames.append((i, pose(y=-0.012 - 0.004 * bob, pitch=-9, yaw=3 * math.sin(math.tau * f), roll=3 * math.cos(math.tau * (f - DUTY / 2)), neck=(0.004 * bob, -0.004), nod=-2,
+    frames.append((i, pose(y=-LOW - 0.004 * bob, pitch=-9, yaw=3 * math.sin(math.tau * f), roll=3 * math.cos(math.tau * (f - DUTY / 2)), neck=(0.004 * bob, -0.004), nod=-2,
                            plume=14 + 5 * math.cos(2 * math.tau * (f - 0.3)), left=step(f), right=step(f + 0.5))))
 life.cycle("move", 1.2, tracks(frames))
 
