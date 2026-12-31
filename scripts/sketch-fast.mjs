@@ -954,6 +954,7 @@ export function failingChecks(output) {
   ].sort();
 }
 
+// quirk: a test prints what its child games printed; its own verdict comes last and counts its own checks only.
 export function parseSkipsAndXfails(output) {
   const clean = String(output ?? "").replace(/\r/g, "");
   const lines = clean.split("\n").map((line) => line.trim());
@@ -967,6 +968,8 @@ export function parseSkipsAndXfails(output) {
     const xp = /^XPASS\s+\[([^\]]+)\]/.exec(line);
     if (xp) xpasses.push(xp[1]);
   }
+  const verdict = lines.findLast((line) => /^\w+: (?:PASS|FAIL) \(.*checks/.test(line));
+  if (verdict && !verdict.includes(" xpass")) xpasses.length = 0;
   return { skips, xfails, xpasses };
 }
 
