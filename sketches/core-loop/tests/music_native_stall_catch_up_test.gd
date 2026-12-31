@@ -127,6 +127,7 @@ func _hum_after_a_stall(hz: int) -> void:
 	t.check("%s: after a %.1f s stall the hum's ring holds only the newest frames" % [label, STALLS_USEC[0] / 1000000.0],
 		engine.landmark_live() and audio.ace_playing() and queued > 0 and queued <= RING_FRAMES + RING_PAD,
 		"hum %s under the band %s, ring %d frames, want 1 to %d" % [engine.landmark_live(), audio.ace_playing(), queued, RING_FRAMES + RING_PAD])
+	@warning_ignore("unsafe_method_access")
 	var _hum := t.check("%s: a recording counts the ring's skips while the hum plays under the band" % label,
 		audio.band_on_players() and engine.landmark_live() and Bounce.ring_plays(audio))
 	game.queue_free()
