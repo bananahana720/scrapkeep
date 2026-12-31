@@ -89,7 +89,7 @@ func _physics_process(delta: float) -> void:
 			_fetch_left_over(open, left)
 		_pass_stops(ball, left)
 		if part.is_empty() or _fetching():
-			_choice.look({"at": ball, "velocity": ctx.player.planar_velocity(), "left": left,
+			_choice.look({"at": ball, "velocity": ctx.player.planar_velocity(), "steers": ctx.player.drive_heading(), "left": left,
 				"warden_m": warden_m, "fight": _fight_on(), "waits": not part.is_empty(),
 				"behind_rock": _behind_rock.bind(ball)}, open)
 	if not part.is_empty() and not met and not _fetching():
