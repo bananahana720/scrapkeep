@@ -125,8 +125,8 @@ func _data() -> void:
 	# 2026-10-18 (w17 fix): ten with 3059e90's Highdraft ballast heavy and gap net; was 8.
 	var declared: Array = Roster.world_kinds(2) + Roster.world_kinds(3)
 	# Twelve with the swarm remnant and the mind hand, which now name their worlds.
-	# Fifteen with the tail loader, the powder car and the toller.
-	# The Fleet preloads the two ancients. The other thirteen name a script in their row.
+	# Sixteen with the tail loader, the powder car, the toller and the big drum.
+	# The Fleet preloads the two ancients. The other fourteen name a script in their row.
 	var mismatched: Array = []
 	var built: Array = []
 	for id in declared:
@@ -135,7 +135,7 @@ func _data() -> void:
 			built.append(id)
 		if Roster.built(id) != has_script:
 			mismatched.append(id)
-	_report("declared kinds are built exactly when their script exists", declared.size() == 15 and mismatched.is_empty(), "declared %s; built %s; mismatched %s" % [declared, built, mismatched])
+	_report("declared kinds are built exactly when their script exists", declared.size() == 16 and mismatched.is_empty(), "declared %s; built %s; mismatched %s" % [declared, built, mismatched])
 
 
 func _physics_process(_delta: float) -> bool:

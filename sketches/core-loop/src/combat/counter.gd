@@ -56,7 +56,7 @@ const CREW_HALF := 1.1
 const HEAD_RADIUS := 0.38
 # Their solid parts lie where they are drawn, so solid and picture turn as one, also while they only watch the ball.
 # A turn that would press a part into the ball waits.
-const TURNS_WHOLE := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew", "lamp_swarm", "tail_loader", "powder_car", "toller", "pourer"]
+const TURNS_WHOLE := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew", "lamp_swarm", "tail_loader", "powder_car", "toller", "pourer", "big_drum"]
 # So long after a blow its pose stays (SPENT_HOLD in machine_body.gd).
 const SPENT_S := 0.6
 # So near the ball two machines hold it between them, so far off the second is looked for, and so fast they part.

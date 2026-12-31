@@ -2,7 +2,7 @@ extends RefCounted
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const HIGHDRAFT_KINDS := ["line_cutter", "kite_drone", "ballast_heavy", "gap_net", "toller"]
+const HIGHDRAFT_KINDS := ["line_cutter", "kite_drone", "ballast_heavy", "gap_net", "toller", "big_drum"]
 
 const FITTINGS := {
 	"line_cutter": {"style": "Shears", "hinge": Vector3(0.43, 1.31, 0.17), "open": -0.39, "sweep": 0.95},
@@ -43,6 +43,10 @@ const ROWS := {
 		"breaks": ["ram"], "tag": "", "tests": "air", "script": "res://src/combat/toller.gd", "world": 3,
 		"job": "Rang the changes of shift from the park tower.",
 		"line": "Rings itself up until it stands on its head. When the stay cracks, count one second and jump the ring. Or ram the stay, and let the ring lay its own crew flat."},
+	"big_drum": {"faction": "fleet", "role": "controller", "mechanic": "skin_throw", "telegraph": Threat.Type.LANE, "holds": false,
+		"breaks": ["jump"], "tag": "", "tests": "contact", "script": "res://src/combat/big_drum.gd", "world": 3,
+		"job": "Led the processions along the high road.",
+		"line": "Its skin throws back whatever comes at it, and a beat on its back clears the road before it. Jump the moment it throws you and you take the throw along. Every hit on the skin booms through its own crew."},
 }
 
 

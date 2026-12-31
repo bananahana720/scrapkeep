@@ -1,0 +1,298 @@
+{
+ "parts": {
+  "DrumFrame": [
+   "",
+   0.0,
+   0.5,
+   -0.0
+  ],
+  "WheelFL": [
+   "DrumFrame",
+   -1.84,
+   0.36,
+   -1.05
+  ],
+  "WheelFR": [
+   "DrumFrame",
+   1.84,
+   0.36,
+   -1.05
+  ],
+  "WheelRL": [
+   "DrumFrame",
+   -1.84,
+   0.36,
+   1.25
+  ],
+  "WheelRR": [
+   "DrumFrame",
+   1.84,
+   0.36,
+   1.25
+  ],
+  "Look": [
+   "DrumFrame",
+   -1.64,
+   2.36,
+   -0.16
+  ],
+  "Drum": [
+   "DrumFrame",
+   0.0,
+   1.74,
+   -0.0
+  ],
+  "MalletL": [
+   "DrumFrame",
+   -0.52,
+   0.66,
+   1.42
+  ],
+  "MalletR": [
+   "DrumFrame",
+   0.52,
+   0.66,
+   1.42
+  ]
+ },
+ "poses": {
+  "rest": {},
+  "notice": {
+   "DrumFrame": [
+    0,
+    0,
+    0,
+    -0.01745,
+    0.0,
+    -0.0,
+    0.99985
+   ]
+  },
+  "gather": {
+   "DrumFrame": [
+    0,
+    0,
+    0,
+    0.01745,
+    0.0,
+    -0.0,
+    0.99985
+   ]
+  },
+  "windup": {
+   "DrumFrame": [
+    0,
+    0,
+    0.04,
+    0.02181,
+    0.0,
+    -0.0,
+    0.99976
+   ]
+  },
+  "strike": {
+   "DrumFrame": [
+    0,
+    -0.02,
+    -0.05,
+    -0.02181,
+    0.0,
+    -0.0,
+    0.99976
+   ]
+  },
+  "spent": {},
+  "work": {},
+  "off": {
+   "DrumFrame": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    -0.01745,
+    0.99985
+   ]
+  },
+  "crouch": {
+   "DrumFrame": [
+    0,
+    -0.06,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ]
+  },
+  "stumble": {
+   "DrumFrame": [
+    0,
+    0.08,
+    0,
+    -0.04536,
+    0.0371,
+    -0.05073,
+    0.99699
+   ]
+  },
+  "wave": {
+   "DrumFrame": [
+    0,
+    0.03,
+    0,
+    0.0,
+    0.0,
+    -0.02618,
+    0.99966
+   ]
+  },
+  "brace": {
+   "DrumFrame": [
+    0,
+    -0.05,
+    0.05,
+    -0.01745,
+    0.0,
+    -0.0,
+    0.99985
+   ]
+  },
+  "hang": {
+   "DrumFrame": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    -0.10453,
+    0.99452
+   ]
+  },
+  "lean": {
+   "DrumFrame": [
+    0.08,
+    0.1,
+    0,
+    0.0,
+    0.0,
+    -0.06976,
+    0.99756
+   ]
+  },
+  "hop": {
+   "DrumFrame": [
+    0,
+    0.16,
+    0,
+    -0.02618,
+    0.0,
+    -0.0,
+    0.99966
+   ]
+  },
+  "open": {
+   "DrumFrame": [
+    0,
+    0.12,
+    0,
+    0.0,
+    0.0,
+    -0.08716,
+    0.99619
+   ]
+  },
+  "dragged": {
+   "DrumFrame": [
+    0,
+    0.06,
+    0,
+    0.05234,
+    0.0,
+    -0.0,
+    0.99863
+   ]
+  }
+ },
+ "rolls": {
+  "WheelFL": 0.36,
+  "WheelFR": 0.36,
+  "WheelRL": 0.36,
+  "WheelRR": 0.36
+ },
+ "load": "",
+ "sprung": "",
+ "breaks": [
+  {
+   "name": "Part_Drum",
+   "bone": "Drum",
+   "weight": 2.4,
+   "rolls": true,
+   "tool": true,
+   "heart": [
+    0.19,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_MalletL",
+   "bone": "MalletL",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": true,
+   "heart": [
+    0.0,
+    0.5875,
+    0.01
+   ]
+  },
+  {
+   "name": "Part_WheelL",
+   "bone": "WheelFL",
+   "weight": 0.3,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    -0.0169,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_WheelR",
+   "bone": "WheelRR",
+   "weight": 0.3,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0169,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "look",
+   "bone": "Look",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0014,
+    0.1836
+   ]
+  }
+ ],
+ "sockets": {
+  "WarningLamp": [
+   "Look",
+   0.0,
+   -0.0047,
+   -0.0949,
+   0.0,
+   -0.0499,
+   -0.9988
+  ]
+ }
+}

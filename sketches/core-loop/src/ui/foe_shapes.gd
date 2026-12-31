@@ -67,6 +67,7 @@ const PICTURES := {
 	"swatter": preload("res://assets/ui/signs/foes/swatter.png"),
 	"powder_car": preload("res://assets/ui/signs/foes/powder_car.svg"),
 	"tail_loader": preload("res://assets/ui/signs/foes/tail_loader.svg"),
+	"big_drum": preload("res://assets/ui/signs/foes/big_drum.svg"),
 	"toller": preload("res://assets/ui/signs/foes/toller.svg"),
 	"pourer": preload("res://assets/ui/signs/foes/pourer.svg"),
 	"thing": preload("res://assets/ui/signs/foes/thing.svg"),

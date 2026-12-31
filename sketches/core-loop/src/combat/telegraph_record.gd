@@ -118,6 +118,8 @@ const ROWS := {
 		"recovery_before": 0.0, "reason": "The lip glows as the pot tips: 1.2 s to leave a strip three metres wide. It lies for 4 s and cools from its edges."},
 	"E44": {"kind": "powder_car", "pre_shoot": 1.7, "cooldown": 1.5, "radius": 4.6, "length": 0.0, "marker": "circle", "band": "area_burst",
 		"recovery_before": 0.0, "reason": "The keg rolls for 0.8 s and lies for 0.7 s: long enough to leave the ring, or to take a run at the keg."},
+	"E46": {"kind": "big_drum", "pre_shoot": 1.2, "cooldown": 2.8, "radius": 2.2, "length": 13.0, "marker": "line", "band": "ray",
+		"recovery_before": 0.0, "reason": "The drum heaves itself upright in 0.6 s, the mallets draw back and fall: time to leave the road before it, or to ride at the skin on purpose."},
 }
 
 const ACTIVE_SECONDS := {
@@ -155,6 +157,7 @@ const ACTIVE_SECONDS := {
 	"E42": 1.38,
 	"E43": 0.8,
 	"E44": 0.12,
+	"E46": 2.6,
 }
 
 const SPECIAL_WINDOWS := {

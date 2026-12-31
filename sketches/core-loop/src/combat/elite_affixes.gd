@@ -43,6 +43,7 @@ const MACHINE_MOUNT_Y := {
 	"powder_car": 0.75,
 	"toller": 2.9,
 	"pourer": 1.9,
+	"big_drum": 2.4,
 	"burrower": 2.05,
 	"prop_crew": 3.40,
 	"lamp_swarm": 2.35,

@@ -683,6 +683,42 @@
     "source": "original",
     "note": "the named parts that can come off, each about its own middle"
    }
+  },
+  {
+   "id": "machine_big_drum.glb",
+   "path": "res://assets/models/machines/big_drum.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in big_drum.json"
+   }
+  },
+  {
+   "id": "machine_big_drum_far.glb",
+   "path": "res://assets/models/machines/big_drum_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_big_drum_parts.glb",
+   "path": "res://assets/models/machines/big_drum_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
   }
  ]
 }

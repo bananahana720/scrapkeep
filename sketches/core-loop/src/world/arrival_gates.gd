@@ -30,6 +30,7 @@ const PROFILES := {
 	"burrower": {"size": Vector2(1.2, 1.7), "light": Color("ffb65c"), "sign": Sign.TEETH},
 	"drill_crew": {"size": Vector2(1.27, 3.14), "light": Color("f3c878"), "sign": Sign.BARREL},
 	"toller": {"size": Vector2(1.7, 3.3), "light": Color("c9a866"), "sign": Sign.BRACE},
+	"big_drum": {"size": Vector2(1.75, 2.7), "light": Color("b9c6d8"), "sign": Sign.RING},
 	"pourer": {"size": Vector2(1.6, 2.6), "light": Color("f2c3ae"), "sign": Sign.FORK},
 	"powder_car": {"size": Vector2(1.4, 2.4), "light": Color("dccab4"), "sign": Sign.RING},
 	"tail_loader": {"size": Vector2(1.5, 2.2), "light": Color("d9b48a"), "sign": Sign.FORK},

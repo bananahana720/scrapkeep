@@ -99,6 +99,15 @@ const PARTS := {
 	],
 	"ballast_heavy": [[Vector3(0, 0.84, 0.115), Vector3(3.22, 1.28, 2.62)]],
 	"gap_net": [[Vector3(-0.20, 1.13, 0.24), Vector3(3.0, 1.29, 1.68)]],
+	# The posts on their wheels, the mallets behind, and the barrel: on its back on the road, on its rim for a beat. Its skin
+	# gives way, so the solid lies deeper than the picture there.
+	"big_drum": [
+		[Vector3(-1.72, 0.95, -0.1), Vector3(0.5, 1.2, 3.0)],
+		[Vector3(1.72, 0.95, -0.1), Vector3(0.5, 1.2, 3.0)],
+		[Vector3(0, 0.75, -1.5), Vector3(1.6, 0.8, 0.5)],
+		[Vector3(0, 1.5, 0.0), Vector3(2.5, 0.9, 2.05), "rest"],
+		[Vector3(0, 1.6, -0.17), Vector3(2.5, 1.3, 1.1), "windup strike spent"],
+	],
 	# The frame on its castors with the bell in it. The bell mouth up stands over a ball.
 	"toller": [[Vector3(0, 0.95, 0), Vector3(2.9, 1.3, 2.7)]],
 	# The car. The pot hangs inside its towers.

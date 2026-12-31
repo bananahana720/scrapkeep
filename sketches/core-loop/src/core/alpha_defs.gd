@@ -149,6 +149,7 @@ const PACKS_CROWN_BASE := [
 	{"id": "plate_press_crown", "kinds": ["ballast_heavy", "line_cutter", "line_cutter"]},
 	{"id": "crown_toll", "kinds": ["toller", "line_cutter", "line_cutter"]},
 	{"id": "crown_peal", "kinds": ["toller", "toller", "kite_drone"]},
+	{"id": "crown_drum", "kinds": ["big_drum", "toller", "line_cutter"]},
 ]
 const ELITE_SPILLWAY := {"id": "elite", "kinds": ["plated_brute", "hooker", "boom_tender"]}
 const DIG_ELITE := {"id": "dig_elite", "kinds": ["drill_crew", "drill_crew", "pit_jaw"]}

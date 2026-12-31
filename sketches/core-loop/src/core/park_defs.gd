@@ -50,12 +50,15 @@ const PACKS_DRAFT_BASE := [
 	{"id": "draft_guard", "kinds": ["gap_net", "anchor_crew", "kite_drone"]},
 	{"id": "draft_dispatch", "kinds": ["ballast_heavy", "gap_net", "line_cutter"]},
 	{"id": "draft_shift", "kinds": ["gap_net", "anchor_crew", "line_cutter"]},
+	{"id": "draft_drum", "kinds": ["big_drum", "line_cutter", "line_cutter"]},
+	{"id": "draft_march", "kinds": ["big_drum", "anchor_crew", "kite_drone"]},
 ]
 const PACKS_CROWN_BASE := [
 	{"id": "crown_cut", "kinds": ["line_cutter", "kite_drone", "gap_net"]},
 	{"id": "crown_anchor", "kinds": ["anchor_crew", "ballast_heavy", "line_cutter"]},
 	{"id": "crown_toll", "kinds": ["toller", "line_cutter", "line_cutter"]},
 	{"id": "crown_peal", "kinds": ["toller", "toller", "kite_drone"]},
+	{"id": "crown_drum", "kinds": ["big_drum", "toller", "line_cutter"]},
 	{"id": "crown_kites", "kinds": ["kite_drone", "kite_drone", "gap_net", "ballast_heavy"]},
 	{"id": "crown_linked", "kinds": ["ballast_heavy", "line_cutter", "line_cutter", "kite_drone"]},
 	{"id": "crown_guard", "kinds": ["anchor_crew", "kite_drone", "kite_drone"]},
