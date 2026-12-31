@@ -44,4 +44,8 @@ func _run() -> void:
 	var entry = game.ctx.run.snapshot_value("entry_position")
 	t.check("a non-finite ball goes back to the stage entry", at.is_finite() and entry is Vector3 and at.distance_to(entry) < 6.0,
 		"ball %s entry %s" % [at, entry])
+	game.player.reset_to(Vector3(1.0, -INF, 1.0))
+	var drawn: Vector3 = game.player.visual_root().global_position
+	t.check("a refused reset leaves the drawing on the ball", drawn.is_equal_approx(game.player.ball_position()),
+		"drawn %s ball %s" % [drawn, game.player.ball_position()])
 	quit(t.verdict())
