@@ -17,7 +17,9 @@ const FRONT_M := 15.0
 # How much longer than the straight line the road to the next thing may be, looked at only this near.
 const ROUND_SHARE := 1.6
 const ROUND_M := 20.0
-const ROUND_NEAR_M := 120.0
+const ROUND_NEAR_M := 300.0
+# A stop this near when the lamp moves on is one the ball has as good as reached: it leads nowhere.
+const AT_STOP_M := 20.0
 
 var ctx
 var _choice: ParkFirst
@@ -89,9 +91,13 @@ func _physics_process(delta: float) -> void:
 			_fetch_left_over(open, left)
 		_pass_stops(ball, left)
 		if part.is_empty() or _fetching():
+			var was: String = _choice.leading().get("key", "")
 			_choice.look({"at": ball, "velocity": ctx.player.planar_velocity(), "steers": ctx.player.drive_heading(), "left": left,
 				"warden_m": warden_m, "fight": _fight_on(), "waits": not part.is_empty(),
 				"behind_rock": _behind_rock.bind(ball)}, open)
+			if was != "" and was != _choice.leading().get("key", "") and _stops.at().is_finite() \
+					and _stops.at().distance_to(_ground(ball)) < AT_STOP_M:
+				_stops.skip()
 	if not part.is_empty() and not met and not _fetching():
 		_part = {"kind": part.kind, "key": "part:" + part.kind, "at": part.at, "site": null, "left": _graph.d_landmark(_ground(part.at))}
 	var stop := _stop_before(leading())
@@ -132,15 +138,13 @@ func _fight_on() -> bool:
 	return ctx.flow.big_fight_on() or (ctx.flow.gate != null and ctx.flow.gate.lock_active())
 
 
-# Near, but by road a long way round. A guard comes down to the ball. What is farther off would cost a search of the whole
-# park, and the row's `aside_m` rules most of it out.
+# Not far, but by road a long way round. A guard comes down to the ball. The first thing of a stay, and the Islands', may lie farther
+# off than this; there the row's `aside_m` rules most of it out.
 func _behind_rock(offer: Dictionary, ball: Vector3) -> bool:
 	var straight := _ground(ball).distance_to(_ground(offer.at))
 	if offer.kind == "guard" or straight > ROUND_NEAR_M:
 		return false
-	var there: int = _graph.nearest(_ground(offer.at))
-	var most := straight * ROUND_SHARE + ROUND_M
-	return _graph.search(PackedInt32Array([_graph.nearest(_ground(ball))]), false, most, there)[there] > most
+	return not _graph.within(_graph.nearest(_ground(ball)), _graph.nearest(_ground(offer.at)), straight * ROUND_SHARE + ROUND_M)
 
 
 # A stop is done when the ball has been in its box, and dropped when the ball has rolled past it by another way.

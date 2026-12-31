@@ -13,7 +13,7 @@ extends RefCounted
 #   near_m, pass_s     a ball this close has not passed it, and a pass must last this long. The time in which the ball
 #                      rolls back towards it does not count.
 #   on_m, on_s         a ball that rolls on, away from it, for this long has left it, from this much farther on. While the
-#                      player steers back, or the ball rests, it has not: a fast one needs four seconds and 80 m to turn.
+#                      player steers back, or the ball rests, it has not: a fast one needs three seconds and 80 m to turn.
 #   begun_m, begun_s   another thing the ball is this near to, and that the player has begun, takes the lamp after this
 #                      long, unless the ball is as near to the one shown.
 #   aside_m            how much longer the way to the Warden may become.
@@ -146,7 +146,7 @@ func _rolls_to(ball: Dictionary, offer: Dictionary) -> bool:
 func _rolls_from(ball: Dictionary, offer: Dictionary) -> bool:
 	var roll := _flat(ball.velocity)
 	var way := _flat(offer.at - ball.at)
-	return roll.length() >= _row.roll_mps and roll.dot(way) < 0.0 and _flat(ball.get("steers", Vector3.ZERO)).dot(way) <= 0.0
+	return roll.length() >= _row.roll_mps and roll.dot(way) < 0.0 and _flat(ball.steers).dot(way) <= 0.0
 
 
 func _let_go() -> void:
