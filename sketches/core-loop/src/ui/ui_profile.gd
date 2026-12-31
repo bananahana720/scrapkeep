@@ -102,7 +102,7 @@ func save() -> void:
 	if _retry_load:
 		return
 	var loop := Engine.get_main_loop()
-	if loop is SceneTree and (loop as SceneTree).root != null and bool((loop as SceneTree).root.get_meta("horde_active", false)):
+	if loop is SceneTree and (loop as SceneTree).root != null and bool((loop as SceneTree).root.get_meta("crowd_paced", false)):
 		return
 	flush_pending()
 

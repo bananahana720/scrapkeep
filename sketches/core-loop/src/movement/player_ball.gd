@@ -1923,7 +1923,7 @@ func _process(delta: float) -> void:
 	_visual_root.global_basis = Basis.IDENTITY
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
-	var horde_on := root != null and bool(root.get_meta("horde_active", false))
+	var horde_on := root != null and bool(root.get_meta("crowd_paced", false))
 	if not horde_on:
 		_pb_vis_accum = 0.0
 		_update_augment_visuals(shown.origin)

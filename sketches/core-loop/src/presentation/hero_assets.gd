@@ -1,5 +1,6 @@
 extends Node
 
+const CrowdPace := preload("res://src/core/crowd_pace.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const SeatedPose := preload("res://src/presentation/seated_pose.gd")
@@ -896,7 +897,7 @@ func _process(delta: float) -> void:
 		_combat_cached = ctx.get("spawner") if ctx != null else null
 	var combat = _combat_cached
 	var sh = combat.get("spatial_hash") if combat != null else null
-	var horde_on: bool = sh != null and sh.size() > 24
+	var horde_on: bool = sh != null and sh.size() > CrowdPace.FROM
 	var run_anim := true
 	var anim_dt := delta
 	var ran_phys := false
@@ -2141,7 +2142,7 @@ func sync_weapon_rig(pod: Node3D, shot_bits_mask: int, part_ids: Array) -> Node3
 				var bare_core := Node.new()
 				BallLooks.dress(ball_look(), {"core": bare_core, "pod": ring_mount})
 				bare_core.free()
-				var horde_on := is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("horde_active", false))
+				var horde_on := is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("crowd_paced", false))
 				if not horde_on:
 					InkOutline.apply(ring_mount, "pilot")
 			rig.mark_cutaway_dressed()

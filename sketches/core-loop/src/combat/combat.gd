@@ -87,6 +87,7 @@ const LandingBook := preload("res://src/combat/landing_book.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LAUNCH_CLEAR_M := 8.0
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
+const CrowdPace := preload("res://src/core/crowd_pace.gd")
 const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
@@ -97,7 +98,7 @@ const Footing := preload("res://src/combat/footing.gd")
 # How far under a new machine a floor may be that carries it, and how level that floor is.
 const FOOTHOLD_M := 4.0
 const FOOTHOLD_UP := 0.5
-const HORDE_NEAR_CAP := 24
+const HORDE_NEAR_CAP := CrowdPace.HORDE_FROM
 const DEFAULT_LOD_PRESET := "A"
 const HORDE_MID_CAP := 14
 const LOD_PRESETS := {
@@ -534,8 +535,10 @@ func setup(ctx_ref) -> void:
 	ctx.spawner = self
 	ctx.root.set_meta("combat_reaction_dispatch", true)
 	ctx.root.set_meta("horde_active", false)
+	ctx.root.set_meta("crowd_paced", false)
 	if is_inside_tree() and get_tree() != null and get_tree().root != null:
 		get_tree().root.set_meta("horde_active", false)
+		get_tree().root.set_meta("crowd_paced", false)
 	horde_pool.setup(ctx.root)
 	_arc_ring()
 	AttackBudget.set_spatial_query(_query_spatial_units)
@@ -879,8 +882,10 @@ func _exit_tree() -> void:
 	if ctx != null and is_instance_valid(ctx.root):
 		ctx.root.remove_meta("combat_reaction_dispatch")
 		ctx.root.remove_meta("horde_active")
+		ctx.root.remove_meta("crowd_paced")
 	if is_inside_tree() and get_tree() != null and get_tree().root != null and get_tree().root.has_meta("horde_active"):
 		get_tree().root.remove_meta("horde_active")
+		get_tree().root.remove_meta("crowd_paced")
 	spatial_hash.clear()
 	_enemy_group_dirty = true
 	_enemy_group_count = -1
@@ -2224,11 +2229,14 @@ func _physics_process(delta: float) -> void:
 		_sync_enemy_hash()
 	var enemies_pre := spatial_hash.all()
 	var horde_active := enemies_pre.size() > HORDE_NEAR_CAP
+	var paced := enemies_pre.size() > CrowdPace.FROM
 	if ctx != null and is_instance_valid(ctx.root):
 		ctx.root.set_meta("horde_active", horde_active)
+		ctx.root.set_meta("crowd_paced", paced)
 	if is_inside_tree() and get_tree() != null and get_tree().root != null:
 		if bool(get_tree().root.get_meta("horde_active", false)) != horde_active or not get_tree().root.has_meta("horde_active"):
 			get_tree().root.set_meta("horde_active", horde_active)
+		get_tree().root.set_meta("crowd_paced", paced)
 	_step_horde_lod(delta, enemies_pre)
 	horde_pool.step_scatter(delta)
 	var ball_now: Vector3 = ctx.player.ball_position()

@@ -1,5 +1,6 @@
 extends Control
 
+const CrowdPace := preload("res://src/core/crowd_pace.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -577,7 +578,7 @@ func vault_anchor() -> Vector3:
 	if not is_inside_tree():
 		return Vector3.INF
 	var enemies: Array = game.combat.spatial_hash.query_radius(game.player.shown_position(), 22.0) \
-		if game != null and game.get("combat") != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP \
+		if game != null and game.get("combat") != null and game.combat.spatial_hash.size() > CrowdPace.FROM \
 		else get_tree().get_nodes_in_group("enemy")
 	for enemy in enemies:
 		if is_instance_valid(enemy) and enemy.get("kind") == "deflector" and enemy.has_method("vault_anchor"):
@@ -1168,7 +1169,7 @@ func _physics_process(delta: float) -> void:
 		if phase in ULTIMATE_EXITS and profile.uses("ultimate") <= RETIRE_AFTER["ultimate"]:
 			shown.append(ULTIMATE_EXITS[phase])
 		return
-	var horde_on: bool = game.get("combat") != null and game.combat.spatial_hash.size() > 24
+	var horde_on: bool = game.get("combat") != null and game.combat.spatial_hash.size() > CrowdPace.FROM
 	if horde_on:
 		_phys_accum += delta
 		if _phys_accum < 0.064:
@@ -1261,7 +1262,7 @@ func _process(_delta: float) -> void:
 	var phys_ticks := pf - _kg_last_pframe
 	var ran_phys := phys_ticks != 0
 	_kg_last_pframe = pf
-	var horde_on: bool = game != null and game.get("combat") != null and game.combat.spatial_hash.size() > 24
+	var horde_on: bool = game != null and game.get("combat") != null and game.combat.spatial_hash.size() > CrowdPace.FROM
 	var skip_cap := 2 if phys_ticks >= 2 else 1
 	if horde_on and ran_phys and _kg_skip_streak < skip_cap and _as_laid():
 		_kg_skip_streak += 1
