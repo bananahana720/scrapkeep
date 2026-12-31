@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/director.gd _yard_spot _over_a_wall
 
 # Nobody is set down on top of a wall over the ball: a machine walks towards the ball, steps over the edge and drops past
 # the player's head. In the Sinkhole one fell a hundred metres that way.

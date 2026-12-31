@@ -14,6 +14,7 @@ const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const KeyRoom := preload("res://src/ui/key_room.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
@@ -487,6 +488,9 @@ func step(delta: float, view: Dictionary) -> void:
 		candidates.append({"verb": lesson, "state": "", "word": ""})
 	if lock.is_finite() and ready["boost"] and urgent == "":
 		candidates = candidates.filter(func(prompt): return prompt["verb"] == "boost")
+	if not view.get("too_hot", false):
+		# The next fuse looks for the best place again.
+		var _had_place := _place.erase(VENT)
 	# Only a pull that is under way goes first: a Warden that merely offers one costs nothing, the shell does.
 	if view.get("too_hot", false) and urgent == "" and not pull.get("on", false):
 		_points[VENT] = _points["boost"]
@@ -572,6 +576,26 @@ func _far_machine(delta: float) -> Vector3:
 				_prey = enemy
 	# Between two looks the machine can have left the world.
 	return _prey.global_position if is_instance_valid(_prey) and _prey.is_inside_tree() else Vector3.INF
+
+
+# The hook's key stays on a target the aim has just slipped off, as long as a press there still takes it.
+func _hold_hook(view: Dictionary) -> void:
+	if view["ready"]["harpoon"] or not _was_drawn.has("harpoon") or not game.player is PlayerBall:
+		return
+	var ball: PlayerBall = game.player
+	var aim := ball.hook_slipped()
+	if not aim.is_empty():
+		view["ready"]["harpoon"] = true
+		view["points"]["harpoon"] = hook_mark(aim)
+
+
+# With an empty or jammed tool in hand a press does nothing, and no key asks for one.
+func _trigger_works() -> bool:
+	if not game.player is PlayerBall:
+		return true
+	var ball: PlayerBall = game.player
+	var tools: AbilityState = ball.abilities
+	return tools.ready(tools.selected)
 
 
 func _forget_pull(of: Node3D) -> void:
@@ -844,12 +868,10 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 			names.append("under")
 		var never := _never(cam, ball)
 		_escape = _escape_place(places, names, taken, never, area.end.y)
-		item.rect = KeyRoom.lowered(places[names.find(_escape)], never, area.end.y)
+		item.rect = _off_spikes(places, names, taken, never, area)
 		return true
 	var kept := names.find(_place.get(verb, ""))
-	var spot := KeyRoom.pick(places, kept, taken)
-	if spot < 0 and verb == VENT:
-		spot = _over_a_machine(places, kept, taken, cam, ball)
+	var spot := _hot_place(places, kept, taken, cam, ball) if verb == VENT else KeyRoom.pick(places, kept, taken)
 	if spot < 0:
 		_place.erase(verb)
 		_covered[verb] = true
@@ -859,9 +881,10 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 	return true
 
 
-# The shell goes off in a crowd as well, so its key would rather lie across a machine than be missing. It stays where it is,
-# or takes the place that covers least. Marks, words and the machine about to strike it still leaves alone.
-func _over_a_machine(places: Array[Rect2], kept: int, taken: Array[Rect2], cam: Camera3D, ball: Vector3) -> int:
+# The shell goes off in a crowd as well, and the player has only the fuse's time to read this one. So it stands still: a machine
+# that passes behind it does not move it, and it would rather lie across one than be missing. Only the ball, a mark, a word, a
+# gauge or the machine about to strike sends it away, to a free place or the one that covers least.
+func _hot_place(places: Array[Rect2], kept: int, taken: Array[Rect2], cam: Camera3D, ball: Vector3) -> int:
 	var never := _never(cam, ball)
 	@warning_ignore("unsafe_method_access")
 	never.append_array(game.hud.first_steps.last_rects())
@@ -869,7 +892,9 @@ func _over_a_machine(places: Array[Rect2], kept: int, taken: Array[Rect2], cam: 
 	never.append_array(_tools())
 	if kept >= 0 and not KeyRoom.blocked(places[kept], never):
 		return kept
-	var spot := KeyRoom.least(places, taken, never)
+	var spot := KeyRoom.pick(places, -1, taken + never)
+	if spot < 0:
+		spot = KeyRoom.least(places, taken, never)
 	return -1 if KeyRoom.blocked(places[spot], never) else spot
 
 
@@ -904,12 +929,54 @@ func _escape_place(places: Array[Rect2], names: Array, taken: Array[Rect2], neve
 	return names[KeyRoom.least(places, taken, never)]
 
 
+# The place the escape key has, off the red spikes: they show a machine the player has not seen. It takes another place only
+# when a spike lies on the one it has, and keeps that. With none free it goes past the spike, on one side for as long as it has to.
+func _off_spikes(places: Array[Rect2], names: Array, taken: Array[Rect2], never: Array[Rect2], area: Rect2) -> Rect2:
+	var spikes := _spikes()
+	var low: Array[Rect2] = []
+	for place in places:
+		low.append(KeyRoom.lowered(place, never, area.end.y))
+	var own := low[names.find(_escape)]
+	if not KeyRoom.blocked(own, spikes):
+		_past_spike = 0.0
+		return own
+	var all := never + spikes
+	var spot := KeyRoom.least(low, taken, all)
+	if not KeyRoom.blocked(low[spot], all):
+		_escape = names[spot]
+		_past_spike = 0.0
+		return low[spot]
+	var sides: Array[float] = [_past_spike, -_past_spike]
+	if _past_spike == 0.0:
+		var right_px := _past(own, own.position.x, all, 1.0) - own.position.x
+		var left_px := own.position.x - _past(own, own.position.x, all, -1.0)
+		var first := 1.0 if right_px <= left_px else -1.0
+		sides = [first, -first]
+	for side in sides:
+		var aside := Rect2(Vector2(_past(own, own.position.x, all, side), own.position.y), own.size)
+		if area.encloses(aside):
+			_past_spike = side
+			return aside
+	return own
+
+
+# With the air the plate of the big key takes round it.
+func _spikes() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	@warning_ignore("unsafe_method_access")
+	var rooms: Array[Rect2] = game.hud.stop_ring.rooms()
+	for room in rooms:
+		out.append(room.grow((PLATE_PAD + InstrumentKit.TAG_ROOM) * URGENT_SCALE))
+	return out
+
+
 func _machines(cam: Camera3D, ball: Vector3) -> Array[Rect2]:
 	if not is_inside_tree():
 		return []
 	var out := KeyRoom.machines(cam, ball, get_tree().get_nodes_in_group("enemy"))
 	out.append_array(game.hud.first_steps.last_rects())
 	out.append_array(_red_marks())
+	out.append_array(_spikes())
 	out.append_array(_find_words())
 	out.append_array(_tools())
 	return out
@@ -1018,6 +1085,8 @@ var urgent := ""
 # Where that key stands, the machines that have sent it away, and how long no hit has been closing.
 var _escape := ""
 var _escaped := {}
+# On which side of a red spike it stands while there is no other place for it, 1 or -1.
+var _past_spike := 0.0
 var _escape_rest := 0.0
 var _phys_accum := 0.0
 
@@ -1056,11 +1125,12 @@ func _physics_process(delta: float) -> void:
 		delta += _phys_accum
 		_phys_accum = 0.0
 	var view := view_of(game.player)
+	_hold_hook(view)
 	view["fight"] = fight_live(game.flow)
 	var busy = game.ctx.get("screen_busy")
 	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
 	var prey := _far_machine(delta)
-	if prey.is_finite():
+	if prey.is_finite() and _trigger_works():
 		view["prey"] = prey
 	view["hump"] = _hump_ahead()
 	view["boost_lock"] = _lock_ahead()

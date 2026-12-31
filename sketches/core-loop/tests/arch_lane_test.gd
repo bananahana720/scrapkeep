@@ -1,5 +1,6 @@
 # smoke: solo fixed-fps=90 timeout=900s (every arch of two parks is really rolled at)
 extends SceneTree
+# guards: src/world/water_tube.gd _bank _shape
 
 # The ground in front of every arch of a won Pit or Sinkhole is free: a ball that rolls at one with forward held, from
 # 20 m or 9 m away and up to 2 m beside its middle, slowly or at a run, is never stopped, held up or pushed aside and

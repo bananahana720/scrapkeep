@@ -11,6 +11,7 @@ const Rogue := preload("res://src/combat/rogue.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Vault := preload("res://src/combat/vault.gd")
 const CodexEntries := preload("res://src/combat/codex_entries.gd")
+const Context := preload("res://src/core/context.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -835,6 +836,14 @@ func setup(ctx_ref) -> void:
 	elif env_outline == "single":
 		EnemyModelKit.single_pass_outline_enabled = true
 	_declare_codex()
+
+
+# They join the tree in setup(). Without it nobody else frees them.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for kit: Node in [patch, sable, rivet_turns, cannon_turns]:
+			if is_instance_valid(kit) and kit.get_parent() == null:
+				kit.free()
 
 
 func _exit_tree() -> void:
@@ -2140,6 +2149,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var playing: bool = ctx.flow.in_play()
 	ctx.camera.shoulder_target = 1.0 if playing and ctx.player.kit.mounted else 0.0
+	var seen: Context = ctx
+	seen.tell_camera(playing)
 	if not playing or ctx.run.class_def == null:
 		return
 	_clock += delta
@@ -8775,10 +8786,10 @@ func _collect_pack_relay_nodes() -> Array[Vector3]:
 	return nodes
 
 
-# The body on the hook, if it is one to hit. A hanging load, a mast or a valve only holds the line.
+# The body on the hook, if it is one to hit. A hanging load, a mast, a stake or a valve only holds the line.
 func _hooked_foe() -> Node3D:
 	var body = ctx.player.kit.anchor_body
-	return body if is_instance_valid(body) and not body.is_in_group(Augments.WORLD_ANCHOR_GROUP) else null
+	return body if DamageDoor.takes_blows(body) and not body.is_in_group(Augments.WORLD_ANCHOR_GROUP) else null
 
 
 func _pick_pack_relay_target(origin: Vector3, reach: float, enemies: Array) -> Node3D:

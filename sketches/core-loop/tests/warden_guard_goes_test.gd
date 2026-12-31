@@ -1,5 +1,7 @@
 # smoke: solo timeout=300s fixed-fps=120
 extends SceneTree
+# guards: src/presentation/machine_body.gd daze _physics_process
+# guards: src/combat/combat.gd warden_fell
 
 # When a Warden falls his fight is over. The guard he brought goes dark, drops and is gone within a second, without
 # pay. The crews of the park live on, but what they had begun is called off, and for eight seconds they have their lamps
@@ -26,6 +28,8 @@ const MOVES_M := 1.0
 const KNOCK_MPS := 3.0
 const IN_RING_M := 5.0
 const STRAYS_M := 3.0
+# The spawn itself is level this far round.
+const LEVEL_M := 8
 const BESIDE := Vector3(12.0, 0.0, 0.0)
 
 const LAMP := "lamp_swarm"
@@ -65,7 +69,7 @@ func _run() -> void:
 	await _pass(0.5)
 	_game.run.set_max_hp(100000.0)
 	_combat = _game.ctx.spawner
-	_ball = LevelGround.near_spawn(_game.ctx.terrain)
+	_ball = LevelGround.near_spawn(_game.ctx.terrain, 1, LEVEL_M)
 	_game.player.reset_to(_ball, Vector3.ZERO)
 	await _pass(1.0)
 	_level = _game.player.ball_position()

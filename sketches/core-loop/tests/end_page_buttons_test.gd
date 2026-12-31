@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/screens.gd _run_ledger _fit_comic _end_on_a_line
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

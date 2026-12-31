@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/presentation/world23_chunk_craft.gd get_thermal_mote_mesh
+# guards: src/presentation/highdraft_fx.gd _build_thermal_shader
+# guards: src/presentation/world_fx/world_fx_specs.gd reset_for_tests
 
 # Regression guard for diegetic guide marks across all six shipped parks:
 # - Every landing mark and mouth mark conforms tightly to ground (<= MAX_FLOAT_M above terrain).

@@ -1,5 +1,6 @@
 # smoke: solo timeout=360s (two fixed-90-fps children in parallel; bots fight the Waking with its own attacks; two runs, 240 s simulated budget each)
 extends SceneTree
+# guards: src/boss/waking.gd enter_arena _physics_process
 
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")

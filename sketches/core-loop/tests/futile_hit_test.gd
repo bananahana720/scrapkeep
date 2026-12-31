@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/presentation/audio.gd _is_futile _on_deflected _on_struck
+# guards: src/presentation/machine_fx.gd _on_struck
+# guards: src/presentation/dull_hit.gd _on_deflected setup
 
 # A hit that changes nothing at all: no spray, no stop, no shake, but a pale puff and a scuff where it struck, and for
 # a heavy blow a bump of at most a third. It is heard as one dull sound and never pays as a hit on the beat. The same blow on the

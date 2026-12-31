@@ -1,5 +1,6 @@
 # smoke: timeout=600s fixed-fps=90
 extends SceneTree
+# guards: src/presentation/great_boss.gd enter_arena
 # The rules hits on the ball share. Every script that lands a marked blow is
 # found by reading the source, and each one that pushes is fired at a ball
 # rolling 8, 14 and 24 m/s: the ball keeps its speed and line. The rogue's and

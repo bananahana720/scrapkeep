@@ -25,6 +25,7 @@ const RUN_TELEMETRY_PATH := "res://src/dev/run_telemetry.gd"
 const RUN_MOMENTS_PATH := "res://src/core/run_moments.gd"
 const Profile := preload("res://src/core/profile.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const SaveFolder := preload("res://src/core/save_folder.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PROGRESS_PATH := "res://src/core/progress.gd"
 const SHIFT_BOARD_PATH := "res://src/core/shift_board.gd"
@@ -634,6 +635,11 @@ func choose_save_folder() -> void:
 		_save_beside(SANDBOX_DIR)
 	elif tuning != null and tuning.sitting_earned():
 		_save_beside("user://sitting-earned")
+	else:
+		var odd := SaveFolder.odd_flag(AppShell.cli_args())
+		if odd != "":
+			print("SCRAPKEEP_SAVE %s because of %s. %s plays on the real save." % [SaveFolder.DIR, odd, SaveFolder.REAL])
+			_save_beside(SaveFolder.DIR)
 
 
 # A save folder of its own that starts with the player's settings.
@@ -1295,6 +1301,7 @@ func _prepare_presentation() -> void:
 		return ctx.spawner.would_crush(enemy, kind, force)
 
 	flow.setup(ctx, beacon)
+	flow.piece_in_reach = build.racks.in_reach
 	combat.stall_near = build.racks.open_near
 	if not test_mode or run_store_path != "":
 		flow.store = RunStore.new(run_store_path if run_store_path != "" else storage_dir.path_join("run.json"))

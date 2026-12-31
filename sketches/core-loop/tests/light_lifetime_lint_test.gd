@@ -3,6 +3,8 @@
 # PLANT --plant-old-look -> [the Dig is lit by its own row: sky, colour and strength]: the look of the park is never applied
 # PLANT --plant-wrong-sky -> [the Dig wears its own sky]
 extends SceneTree
+# guards: src/presentation/world_look.gd _on_stage_entered
+# guards: src/presentation/park_scenes.gd reset_cache attach_for_map
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
