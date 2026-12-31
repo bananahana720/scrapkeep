@@ -21,6 +21,13 @@ var step := 0
 const SAY_S := 4.0
 const FADE_S := 0.5
 var _left := 0.0
+# While this holds, a line taken away and given back unchanged is no news: it goes on where it was and is not read twice.
+var remembers := false:
+	set(on):
+		if remembers and not on:
+			_last = [words, done, step]
+		remembers = on
+var _last := []
 # While nobody can see the line, on a ride or behind a card, its time does not run out.
 var unseen := false
 # While something else on the screen could be taken for the goal, the line stays, and is read once more after it.
@@ -39,8 +46,11 @@ func _init() -> void:
 func set_objective(icon: String, text: String, tint: Color, broken := -1.0, distance := -1, finished := "", live := 0) -> void:
 	if icon == icon_id and text == words and tint == color and broken == progress and distance == metres and finished == done and live == step:
 		return
-	if text != words or finished != done or live != step:
-		say()
+	var asked := [text, finished, live]
+	if text != "" or not remembers:
+		if asked != _last:
+			say()
+		_last = asked
 	done = finished
 	step = live
 	icon_id = icon
@@ -57,12 +67,17 @@ func say() -> void:
 	modulate.a = 1.0
 
 
+# Whatever comes next is new, the same words too.
+func forget() -> void:
+	_last = []
+
+
 func saying() -> bool:
 	return _left > 0.0
 
 
 func _process(delta: float) -> void:
-	if _left <= 0.0 or unseen or not is_visible_in_tree():
+	if _left <= 0.0 or unseen or words == "" and remembers or not is_visible_in_tree():
 		return
 	_left = maxf(0.0, _left - delta)
 	_show()
