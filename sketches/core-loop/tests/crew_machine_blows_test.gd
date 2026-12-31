@@ -4,16 +4,21 @@ extends SceneTree
 # guards: src/combat/pourer.gd _commit _go_live _on_burned _burn_crew _die
 # guards: src/combat/slag_tongue.gd contains _physics_process go_cold
 # guards: src/combat/tail_loader.gd _wants_attack _commit _bury on_struck
+# guards: src/combat/powder_car.gd _go_live _try_send _where_sent _wants_attack _feed _die _work_gate_and_handle
+# guards: src/combat/powder_keg.gd send _blow
 # guards: src/combat/crew_machine.gd _crew_near _hit_crew _step_counter
 
-# Three machines that also hit their own crew. Each plays its real loop against a ball that lies still:
+# Four machines that also hit their own crew. Each plays its real loop against a ball that lies still:
 # - toller: a ram while the bell stands mouth up starts the warning, its mark stays up, and the bell is down one second
 #   later at 60, 90 and 120 Hz;
 # - pourer: the warning runs to its end, the slag burns the ball, and slag that stopped glowing burns nobody;
 # - tail loader: it only commits to a ball behind it, and a ram on its nose jams it, one on its tail does not;
 # - each blow costs another machine that stands in it health;
 # - far down a crowd, where a machine is stepped on few ticks, slag cools and a bell rings itself up as fast as alone;
-# - a pourer that is broken over its slag leaves it cold, and the slag goes by itself.
+# - a pourer that is broken over its slag leaves it cold, and the slag goes by itself;
+# - powder car: the keg is home before the blow and the handle is down with it; a fast ball sends the loose keg onto a
+#   machine in its way and pays nothing, a slow one does not; a broken car spills its kegs over its crew alone; an empty
+#   rack throws nothing until a keg has rolled to the front, in a crowd as well.
 
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const T := preload("res://tests/support/t.gd")
@@ -22,6 +27,9 @@ const Foe := preload("res://src/combat/enemy.gd")
 const Toller := preload("res://src/combat/toller.gd")
 const Pourer := preload("res://src/combat/pourer.gd")
 const TailLoader := preload("res://src/combat/tail_loader.gd")
+const PowderCar := preload("res://src/combat/powder_car.gd")
+const PowderKeg := preload("res://src/combat/powder_keg.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Slag := preload("res://src/combat/slag_tongue.gd")
 const AWAY := 9.0
@@ -35,6 +43,14 @@ const GONE_S := 5.0
 const CROWD_RANK := 5
 # More than one such step.
 const SPARE_S := 0.3
+# A keg that lies still, and a handle that is home, are off by no more than this.
+const HOME_M := 0.02
+const KEGS := 3
+const FAST := Vector3(0.0, 0.0, 12.0)
+const SLOW := Vector3(0.0, 0.0, 3.0)
+# So near that a keg that flew on past it would not reach it.
+const IN_THE_WAY_M := 4.0
+const SPILL_GONE_S := 2.0
 
 var _t := T.new("crew_machine_blows_test")
 var _arena := Node3D.new()
@@ -58,12 +74,22 @@ class FlatGround extends RefCounted:
 
 class Ball extends Node3D:
 	var class_def: Object = null
+	var speed := Vector3.ZERO
 
 	func ball_position() -> Vector3:
 		return global_position
 
 	func planar_velocity() -> Vector3:
-		return Vector3.ZERO
+		return speed
+
+
+# The car, that also tells how high its handle stands and whether a keg stands ready in front.
+class Car extends PowderCar:
+	func handle_up() -> float:
+		return _handle
+
+	func keg_in_front() -> bool:
+		return _full[0] and _short[0] <= 0.0
 
 
 class Holds extends Node:
@@ -111,6 +137,13 @@ func _play() -> void:
 	await _loader()
 	await _crowd()
 	await _broken_pourer()
+	for hz: int in [60, 90, 120]:
+		await _powder_blow(hz)
+	Engine.physics_ticks_per_second = 60
+	await _keg_sent(FAST)
+	await _keg_sent(SLOW)
+	await _broken_car()
+	await _empty_rack()
 	_arena.free()
 	quit(_t.verdict())
 
@@ -317,3 +350,92 @@ func _broken_pourer() -> void:
 	_check("broken pourer: its slag lies on, cold", burnt and left and slag.lies() and not slag.contains(_ball_at))
 	var gone: bool = await _until(func() -> bool: return not is_instance_id_valid(id), 2.0)
 	_check("broken pourer: the slag frees itself", left and gone)
+
+
+func _powder_blow(hz: int) -> void:
+	Engine.physics_ticks_per_second = hz
+	var car := Car.new()
+	_attacker(car, "powder_car")
+	var warned: bool = await _until(func() -> bool: return car.phase == car.Phase.WARN)
+	var foe := _bystander(car)
+	var off := INF
+	while car.phase == car.Phase.WARN:
+		var mark := car.telegraph() as Telegraph
+		if car.keg != null and mark != null:
+			off = ((car.keg.global_position - mark.center) * Vector3(1.0, 0.0, 1.0)).length()
+		await _tick()
+	_check("powder car %d Hz: the keg lies in the middle of its mark before the blow" % hz, warned and off <= HOME_M, "%.3f m off" % off)
+	_check("powder car %d Hz: the handle is down in the tick of the blow" % hz, car.phase == car.Phase.LIVE and car.handle_up() <= HOME_M, "%.3f m up" % car.handle_up())
+	var _done: bool = await _until(func() -> bool: return car.phase == car.Phase.ROAM)
+	_eq("powder car %d Hz: the blow hits the ball once" % hz, _hits, 1)
+	_check("powder car %d Hz: the blow hurts another machine" % hz, _hurt(foe))
+	await _clear([car, foe])
+
+
+# A ball that touches the keg where it lies, at this speed, with another machine in its way.
+func _keg_sent(speed: Vector3) -> void:
+	var car := Car.new()
+	_attacker(car, "powder_car")
+	var home := _ball_at
+	var lies: bool = await _until(func() -> bool: return car.keg != null and car.attack_progress() > 0.7)
+	var foe := _bystander(car)
+	foe.global_position = car.keg.global_position + speed.normalized() * IN_THE_WAY_M
+	_ball_at = car.keg.global_position
+	_ball.speed = speed
+	for i in 3:
+		await _tick()
+	if speed == FAST:
+		_check("fast ball: it sends the keg, and the car is stunned", lies and car.sent == 1 and car.stunned() and car.telegraph() == null)
+		var _came: bool = await _until(func() -> bool: return _hurt(foe), 1.5)
+		_check("fast ball: the keg goes off on the machine in its way", _hurt(foe))
+		_eq("fast ball: it is not hurt and keeps its speed", [_hits, _ball.speed], [0, FAST])
+	else:
+		_check("slow ball: it does not send the keg", lies and car.sent == 0 and car.keg != null and not car.stunned())
+	_ball_at = home
+	_ball.speed = Vector3.ZERO
+	car.break_attack()
+	await _clear([car, foe])
+
+
+# Kegs and their rings that lie in the world by themselves.
+func _loose() -> int:
+	return _arena.get_children().filter(func(node: Node) -> bool: return node is PowderKeg or node is Telegraph).size()
+
+
+func _broken_car() -> void:
+	var car := Car.new()
+	_attacker(car, "powder_car")
+	var home := _ball_at
+	var foe := _bystander(car)
+	foe.global_position = car.global_position + Vector3(0.0, 0.0, 2.5)
+	_ball_at = car.global_position + Vector3(0.0, 0.0, -2.5)
+	var others := _loose()
+	var _dealt: Variant = car.take_damage(car.max_hp * 10.0)
+	var spilled := [car.spilled, _loose() - others]
+	_eq("broken car: every keg comes down, each with its ring", spilled, [KEGS, KEGS * 2])
+	var _gone: bool = await _until(func() -> bool: return false, SPILL_GONE_S)
+	_check("broken car: the kegs hurt another machine", _hurt(foe))
+	_eq("broken car: they do not hurt the ball", _hits, 0)
+	_eq("broken car: nothing of it stays", [is_instance_valid(car), _loose()], [false, others])
+	_ball_at = home
+	await _clear([foe])
+
+
+# Seconds between the warnings, the last one after the rack ran empty.
+func _empty_rack() -> void:
+	var waits: Array[float] = []
+	for crowd: bool in [false, true]:
+		var car := Car.new()
+		_attacker(car, "powder_car")
+		if crowd:
+			_into_crowd(car)
+		for i in KEGS:
+			var _thrown: bool = await _until(func() -> bool: return car.kegs_out > i)
+			var _over: bool = await _until(func() -> bool: return car.phase == car.Phase.ROAM)
+		var ready := [car.keg_in_front(), car.warned]
+		waits.append(await _seconds(func() -> bool: return car.warned > KEGS))
+		_eq("empty rack%s: no keg in front, no warning" % (" in a crowd" if crowd else ""), ready, [false, KEGS])
+		_check("empty rack%s: it warns again when a keg stands in front, no sooner" % (" in a crowd" if crowd else ""),
+			car.warned > KEGS and car.keg_in_front() and waits[-1] > car.rest_seconds + SPARE_S, "after %.2f s" % waits[-1])
+		await _clear([car])
+	_near("empty rack: the wait in a crowd, as alone", waits[1], waits[0], SPARE_S)
