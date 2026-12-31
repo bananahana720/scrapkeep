@@ -296,3 +296,9 @@ test("a turn is applied the right way round", () => {
   const [x, y, z] = turned(turn(0, 90), [0, 1, 0]);
   assert.ok(Math.hypot(x, y, z - 1) < 1e-9);
 });
+
+test("the size of a model and where its lowest point lies", () => {
+  const { box } = check(glb(good));
+  assert.ok(Math.abs(box.size[1] - 1.8) < 0.1, `${box.size}`);
+  assert.ok(Math.abs(box.lowest) < 0.05, `${box.lowest}`);
+});

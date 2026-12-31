@@ -24,7 +24,7 @@ What it finds, each with clip, moment and joint:
   slip      a foot moves over the ground while it stands on it. Prints how fast the game must move a walk on the spot
   grip      a hand leaves what it holds (grips are written down per clip in the limits file)
   through   a hand or forearm sinks into the body. What is built that way in the rest pose does not count
-It only tells, and does not judge: the order in which shoulder, elbow and wrist are fastest (loose parts follow).
+It only tells, and does not judge: how big the model is and where its lowest point lies, clips or not; the order in which shoulder, elbow and wrist are fastest (loose parts follow).
 
 The angles, in degrees: bend = between this bone and the one before it, 0 is straight, below 0 bends the wrong way.
 side = how far it leaves the plane its hinge bends in. turn = away from the rest pose. x y z = the same about one axis of the joint.
@@ -48,8 +48,9 @@ export function check(rig, { model = "", clips = [], loop = false, table = TABLE
     if (!rig.clips.has(name))
       throw new Error(`no clip '${name}'. It has: ${[...rig.clips.keys()].join(", ")}`);
   const rows = measure.tableFor(rig, table, model);
+  const box = measure.box(rig);
   const tall = measure.height(rig);
-  const out = { model, family: rows.family, tall, clips: [] };
+  const out = { model, family: rows.family, tall, box, clips: [] };
   for (const clip of rig.clips.values()) {
     if (clips.length && !clips.includes(clip.name)) continue;
     if (!clip.length) continue;
@@ -135,6 +136,15 @@ function print(report, withAngles) {
   console.log(
     `${report.model}: ${report.clips.length} clips, ${count || "no"} finding${count === 1 ? "" : "s"} (limits for: ${report.family})`,
   );
+  if (report.box) {
+    const [wide, high, deep] = report.box.size.map((n) => n.toFixed(2));
+    const low = report.box.lowest;
+    const foot =
+      Math.abs(low) < 0.005 ? "at" : `${Math.abs(low).toFixed(2)} m ${low < 0 ? "under" : "above"}`;
+    console.log(
+      ` ${wide} m wide, ${high} m high, ${deep} m deep at rest (the ball is 2 m across); its lowest point is ${foot} its origin`,
+    );
+  }
   if (withAngles) {
     console.log(" all clips together, in brackets the clips of the smallest and the largest");
     for (const line of angleLines(report.clips)) console.log(line);
