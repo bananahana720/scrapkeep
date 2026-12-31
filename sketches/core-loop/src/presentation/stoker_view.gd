@@ -14,6 +14,7 @@ const COAL_CART_SCENE: PackedScene = preload("res://assets/models/world_four/w4_
 const BRONZE := Color(0.62, 0.42, 0.18)
 const CLAY := Color(0.55, 0.32, 0.22)
 const COAL := Color(1.0, 0.36, 0.08)
+# danger: the burning load that lands there
 const RED := Color("#ff3420")
 const DUST := Color(0.62, 0.52, 0.42, 0.34)
 const RUMBLE_EVERY_S := 0.9
@@ -22,7 +23,7 @@ const GOES_DOWN_S := 2.0
 const SMOKE := Color(0.66, 0.50, 0.40, 0.55)
 const SMOKE_UP := 8.0
 const TORN := 1.7
-const EMBER := Color(1.0, 0.72, 0.30)
+const EMBER := Color(1.0, 0.84, 0.56)
 # Further away than this nothing of it is drawn or heard.
 const SEEN_M := 420.0
 # A cloud is thin so close to the eye that it never covers the picture.

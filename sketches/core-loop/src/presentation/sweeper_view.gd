@@ -11,7 +11,6 @@ const BRUSH_SCENE: PackedScene = preload("res://assets/models/world_four/w4_brus
 const BRONZE := StokerView.BRONZE
 const CLAY := StokerView.CLAY
 const BRISTLE := Color(0.80, 0.68, 0.42)
-const TAIL := Color(1.0, 0.62, 0.28)
 const DUST := StokerView.DUST
 # Light dust: seen against the dark from far off, and it goes before them. Thin, so that it hides neither the road nor what comes.
 const CLOUD := Color(0.72, 0.62, 0.50, 0.16)

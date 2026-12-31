@@ -32,11 +32,6 @@ func setup(from: GreatPath, road: Dictionary, at_metre: float, middle: Vector3) 
 		_edge_s[i] = path.wait_on_lap(marks[i], path.wait_on_lap(marks[i] - off, 0.0))
 
 
-# Seconds until it is on the road, 0 while it is.
-func free_for(clock: float) -> float:
-	return 0.0 if passing(clock) else path.wait_at(metre, clock) - _half_s
-
-
 func passing(clock: float) -> bool:
 	return path.wait_at(metre, clock - _half_s) <= _half_s * 2.0
 

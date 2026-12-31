@@ -6,6 +6,7 @@ render_mode unshaded, shadows_disabled, cull_disabled, depth_draw_never, skip_ve
 
 uniform float high_m = 3.0;
 uniform vec3 low_fire = vec3(1.7, 0.78, 0.2);
+// danger: a ball that stays in the fire too long is burnt
 uniform vec3 high_fire = vec3(1.0, 0.2, 0.03);
 uniform float motion = 1.0;
 // Thin so close to the eye that it never stands before the ball.
