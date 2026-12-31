@@ -12,8 +12,8 @@ func _physics_process(delta: float) -> bool:
 	var over := super(delta)
 	if _game != null and _game.events != null and _beat_out == null and _driver != null:
 		_beat_out = FileAccess.open(_out.path_join("beat-%d.ndjson" % _seeds[_index]), FileAccess.WRITE)
-		var bus: EventBus = _game.events
-		var _linked := bus.enemy_spawned.connect(func(enemy: Node3D, _kind: String) -> void:
+		var bus: Object = _game.events
+		var _linked := bus.connect("enemy_spawned", func(enemy: Node3D, _kind: String) -> void:
 			if enemy.has_signal("attack_phase") and not enemy.is_connected("attack_phase", _note_blow):
 				var _joined := enemy.connect("attack_phase", _note_blow))
 	return over

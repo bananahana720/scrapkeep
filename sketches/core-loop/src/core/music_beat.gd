@@ -59,7 +59,7 @@ static func stretched(ahead: float, parts := 1) -> float:
 # longer than one, so a ball that keeps changing the distance cannot hold it back. `full` says that beat has its blows.
 static func may_start(id: int, ahead: float, tick: float, parts := 1, full := false) -> bool:
 	if not leads_blows() or (on_grid(ahead, parts) and not full):
-		var _had: bool = _waits.erase(id)
+		var _done: bool = _waits.erase(id)
 		return true
 	var second := float(Engine.physics_ticks_per_second)
 	var wait: Vector2 = _waits.get(id, Vector2(tick, tick))
@@ -69,5 +69,5 @@ static func may_start(id: int, ahead: float, tick: float, parts := 1, full := fa
 	_waits[id] = wait
 	if tick - wait.x < now().y * second:
 		return false
-	var _had: bool = _waits.erase(id)
+	var _gave_up: bool = _waits.erase(id)
 	return true
