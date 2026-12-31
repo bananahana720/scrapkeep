@@ -37,7 +37,7 @@ const FREE_SPIN := 9.0
 # crooked the head sits after it. `sheet`: the least size of a part that takes one, in shares of the biggest.
 # What is thrown, and the collar in the sand that a digger comes out of.
 const NO_SHEET := [LOAD, "BurrowMarker"]
-const DENT := {"wide": 0.7, "deep": 0.6, "again": 1.3, "turn": 0.22, "sheet": 0.3}
+const DENT := {"wide": 0.7, "deep": 0.6, "again": 1.3, "turn": 0.22, "sheet": 0.3, "reach": 1.6, "small": 2.0}
 # Off balance, this wheel turns in the air.
 const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
 # What stands in one place is never quite still while it waits: these parts swing to and fro by so many degrees round an
@@ -1215,24 +1215,24 @@ func hit() -> void:
 func dent(at: Vector3, way: Vector3, radius: float) -> void:
 	var into := skeleton.global_transform.affine_inverse()
 	var wide: float = radius / skeleton.global_basis.get_scale().x * DENT.wide * (DENT.again if not _dent.is_empty() else 1.0)
-	var struck := _metal_at(into * at, wide)
+	var struck := _metal_at(into * at, (into.basis * way).normalized(), wide)
 	if struck.is_empty() or way.is_zero_approx():
 		return
 	var bone: int = struck.bone
 	var spot: Vector3 = struck.at
 	var frame := skeleton.global_transform * skeleton.get_bone_global_pose(bone)
 	_dent = {"bone": bone, "part": _drawn_as(bone), "folds": fposmod(spot.dot(Vector3(7.0, 5.0, 3.0)), TAU), "at": spot, "way": (frame.basis.inverse() * way).normalized(),
-		"wide": minf(wide, struck.room)}
+		"wide": struck.wide}
 	var turn := Vector3.UP.cross(into.basis * way)
 	if _head_bone >= 0 and not turn.is_zero_approx():
 		_askew = Quaternion(turn.normalized(), DENT.turn)
 	_write()
 
 
-# The metal nearest to a place on the machine: {bone, at, room} on that bone. A corner or an edge gives way first.
+# The metal nearest to a place on the machine: {bone, at, wide} on that bone. A corner or an edge gives way first.
 # Only the big sheets take a dent. A wheel, a tool, a lamp or a rod behind them keeps its shape, so the metal that
-# carries one holds: `room` is how wide a dent can be there. Where none has the room asked for, the roomiest gives way.
-func _metal_at(spot: Vector3, wide: float) -> Dictionary:
+# carries one holds: near it the dent is small, or it lands a little further off, but always on the side that was struck.
+func _metal_at(spot: Vector3, way: Vector3, wide: float) -> Dictionary:
 	var sheets := []
 	var biggest := 0.0
 	for part: Array in _row.outline:
@@ -1243,27 +1243,29 @@ func _metal_at(spot: Vector3, wide: float) -> Dictionary:
 		var box := AABB(points[0], Vector3.ZERO)
 		for point in points:
 			box = box.expand(point)
-		sheets.append([part[0], points, box.get_volume()])
+		sheets.append([part[0], points, box.get_volume(), box.get_center()])
 		biggest = maxf(biggest, box.get_volume())
 	var best := {}
 	var least := INF
-	var roomiest := 0.0
 	for sheet: Array in sheets:
 		if float(sheet[2]) < biggest * DENT.sheet:
 			continue
 		var bone: int = sheet[0]
-		var local := skeleton.get_bone_global_pose(bone).affine_inverse() * spot
+		var into := skeleton.get_bone_global_pose(bone).affine_inverse()
+		var local := into * spot
+		var inward := into.basis * way
+		var middle: Vector3 = sheet[3]
 		var mounts := _mounts_on(bone)
 		for point: Vector3 in sheet[1]:
-			var room := INF
+			if (point - middle).dot(inward) > 0.0:
+				continue
+			var held := wide
 			for mount in mounts:
-				room = minf(room, point.distance_to(mount))
-			var held := minf(room, wide)
-			var off := point.distance_squared_to(local)
-			if held > roomiest or (held == roomiest and off < least):
-				roomiest = held
-				least = off
-				best = {"bone": bone, "at": point, "room": room}
+				held = minf(held, point.distance_to(mount) / DENT.reach)
+			var cost := point.distance_to(local) + (wide - held) * DENT.small
+			if cost < least:
+				least = cost
+				best = {"bone": bone, "at": point, "wide": held}
 	return best
 
 

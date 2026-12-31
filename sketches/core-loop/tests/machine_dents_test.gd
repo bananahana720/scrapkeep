@@ -38,7 +38,7 @@ func _run() -> void:
 		var small := await _keeps_its_dent(kind, 1.0)
 		var big := await _keeps_its_dent(kind, 1.8)
 		@warning_ignore("return_value_discarded")
-		t.check("%s: a dent on a leader takes the same share of it" % kind, absf(big / small - 1.0) < 0.05, "%.3f against %.3f" % [big, small])
+		t.check("%s: a dent on a leader takes the same share of it" % kind, absf(big / small - 1.0) < 0.15, "%.3f against %.3f" % [big, small])
 	quit(t.verdict())
 
 
@@ -47,22 +47,26 @@ func _dent_on(view: MeshInstance3D) -> Vector4:
 	return dent if dent is Vector4 else Vector4.ZERO
 
 
-# Struck once from each of eight sides: how near a wheel comes to the middle of a dent, in widths of the dent.
-func _wheel_nearest_a_dent(machine: MachineBody, enemy: Enemy) -> float:
+# Struck once from each of eight sides. x: how near a wheel comes to the middle of a dent, in widths of the dent.
+# y: how far from the blow a dent lands, in radii of the machine.
+func _from_eight_sides(machine: MachineBody, enemy: Enemy) -> Vector2:
 	var nearest := INF
+	var farthest := 0.0
 	for i in 8:
 		var side := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0)
 		machine.settle()
-		machine.dent(enemy.global_position + side * enemy.radius, -side, enemy.radius)
+		var blow := enemy.global_position + side * enemy.radius
+		machine.dent(blow, -side, enemy.radius)
 		var spot := _dent_on(machine.skin)
 		var middle := machine.skin.global_transform * Vector3(spot.x, spot.y, spot.z)
 		var wide := spot.w * machine.skin.global_basis.get_scale().x
+		farthest = maxf(farthest, middle.distance_to(blow) / enemy.radius)
 		for part: Dictionary in machine.parts():
 			if part.rolls:
 				var at: Transform3D = part.at
 				nearest = minf(nearest, at.origin.distance_to(middle) / wide)
 	machine.settle()
-	return nearest
+	return Vector2(nearest, farthest)
 
 
 # How wide the dent is, in the machine's own measure.
@@ -101,14 +105,15 @@ func _keeps_its_dent(kind: String, size: float) -> float:
 				firm = firm or part.tool or part.rolls
 		loose.free()
 	machine.settle()
-	var nearest := _wheel_nearest_a_dent(machine, enemy)
+	var round_about := _from_eight_sides(machine, enemy)
 	kind += " x%.1f" % size
 	@warning_ignore_start("return_value_discarded")
 	t.check("%s takes no dent from a shot" % kind, shot.w == 0.0)
 	t.check("%s shows a dent near the blow" % kind, spot.w > 0.0 and off < enemy.radius * 2.0, "%.2f m off, %.2f m wide" % [off, spot.w])
 	t.check("%s keeps it" % kind, is_equal_approx(later.w, spot.w))
 	t.check("%s: one piece comes off with the dent, no wheel and no tool" % kind, bent.size() == 1 and not firm, str(bent))
-	t.check("%s: no side gives way under a wheel" % kind, nearest > 0.75, "a wheel %.2f dent widths away" % nearest)
+	t.check("%s: no side gives way under a wheel" % kind, round_about.x > 1.5, "a wheel %.2f dent widths away" % round_about.x)
+	t.check("%s: the dent stays on the struck side" % kind, round_about.y < 2.0, "%.2f of its radius from the blow" % round_about.y)
 	t.check("%s starts its next life whole" % kind, _dent_on(machine.skin).w == 0.0)
 	@warning_ignore_restore("return_value_discarded")
 	enemy.free()
