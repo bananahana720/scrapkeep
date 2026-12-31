@@ -488,6 +488,9 @@ func step(delta: float, view: Dictionary) -> void:
 		candidates.append({"verb": lesson, "state": "", "word": ""})
 	if lock.is_finite() and ready["boost"] and urgent == "":
 		candidates = candidates.filter(func(prompt): return prompt["verb"] == "boost")
+	if not view.get("too_hot", false):
+		# The next fuse looks for the best place again.
+		var _had_place := _place.erase(VENT)
 	# Only a pull that is under way goes first: a Warden that merely offers one costs nothing, the shell does.
 	if view.get("too_hot", false) and urgent == "" and not pull.get("on", false):
 		_points[VENT] = _points["boost"]
@@ -868,9 +871,7 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 		item.rect = _off_spikes(places, names, taken, never, area)
 		return true
 	var kept := names.find(_place.get(verb, ""))
-	var spot := KeyRoom.pick(places, kept, taken)
-	if spot < 0 and verb == VENT:
-		spot = _over_a_machine(places, kept, taken, cam, ball)
+	var spot := _hot_place(places, kept, taken, cam, ball) if verb == VENT else KeyRoom.pick(places, kept, taken)
 	if spot < 0:
 		_place.erase(verb)
 		_covered[verb] = true
@@ -880,9 +881,10 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 	return true
 
 
-# The shell goes off in a crowd as well, so its key would rather lie across a machine than be missing. It stays where it is,
-# or takes the place that covers least. Marks, words and the machine about to strike it still leaves alone.
-func _over_a_machine(places: Array[Rect2], kept: int, taken: Array[Rect2], cam: Camera3D, ball: Vector3) -> int:
+# The shell goes off in a crowd as well, and the player has only the fuse's time to read this one. So it stands still: a machine
+# that passes behind it does not move it, and it would rather lie across one than be missing. Only the ball, a mark, a word, a
+# gauge or the machine about to strike sends it away, to a free place or the one that covers least.
+func _hot_place(places: Array[Rect2], kept: int, taken: Array[Rect2], cam: Camera3D, ball: Vector3) -> int:
 	var never := _never(cam, ball)
 	@warning_ignore("unsafe_method_access")
 	never.append_array(game.hud.first_steps.last_rects())
@@ -890,7 +892,9 @@ func _over_a_machine(places: Array[Rect2], kept: int, taken: Array[Rect2], cam: 
 	never.append_array(_tools())
 	if kept >= 0 and not KeyRoom.blocked(places[kept], never):
 		return kept
-	var spot := KeyRoom.least(places, taken, never)
+	var spot := KeyRoom.pick(places, -1, taken + never)
+	if spot < 0:
+		spot = KeyRoom.least(places, taken, never)
 	return -1 if KeyRoom.blocked(places[spot], never) else spot
 
 
