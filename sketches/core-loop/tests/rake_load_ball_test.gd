@@ -2,7 +2,7 @@ extends SceneTree
 # smoke: fixed-fps=90 timeout=300s
 
 # The Dam's rake drops its scrap and the ball dashes under it, in the real game at 60, 90 and 120 Hz. The engine is broken, the ball
-# stands 12.5 m from the landing place, the machine on the magnet is killed, and the ball dashes at once or a little later:
+# waits 12.5 m from the landing place, comes to 8 m, the machine on the magnet is killed, and the ball dashes at once or a little later:
 #   it loses no hit points, is not pushed into the ground and is not slowed;
 #   the load is never inside it for more than the tick in which they meet, and in at least one dash they do meet.
 # Planted fault, which must fail: "plant_hurt" lets the landing cost hit points.
@@ -14,7 +14,9 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 const ENGINE := "activity_camp_domes_camp"
 const OFF_M := 12.5
-const DELAYS_S: Array[float] = [0.0, 0.5, 0.65]
+# The load is on the ground a quarter of a second after it is let go, so the dash that meets it starts closer.
+const DASH_FROM_M := 8.0
+const DELAYS_S: Array[float] = [0.0, 0.05, 0.12]
 const WATCH_S := 2.5
 const SLOWED_MPS := 3.0
 
@@ -56,9 +58,9 @@ func _gap(rake: CanalRake, ball: Vector3) -> float:
 	return off.distance_to(off.clamp(CanalRake.LOAD_M * -0.5, CanalRake.LOAD_M * 0.5))
 
 
-func _stand_off(rake: CanalRake) -> void:
+func _stand_off(rake: CanalRake, off_m: float) -> void:
 	var land := rake.load_point()
-	var z := land.z - OFF_M
+	var z := land.z - off_m
 	_game.camera.snap(Vector3.BACK)
 	_game.player.reset_to(Vector3(land.x, _game.ctx.terrain.height(land.x, z) + Tuning.RADIUS, z))
 
@@ -67,11 +69,11 @@ func _dash_under(hz: int, delay: float) -> Dictionary:
 	await _fresh()
 	var rake := _rake()
 	var pieces = _game.ctx.destructibles
-	_stand_off(rake)
+	_stand_off(rake, OFF_M)
 	await _ticks(hz)
 	pieces.hit_piece(ENGINE, "damage", INF, pieces.bounds_of(ENGINE).get_center(), Vector3.DOWN, 0.0)
 	await _ticks(hz * 4)
-	_stand_off(rake)
+	_stand_off(rake, DASH_FROM_M)
 	await _ticks(2)
 	_dashes = 0
 	_landed = 0
@@ -124,7 +126,7 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(99999.0)
 	_game.ctx.events.world_fact.connect(_on_fact)
-	_game.ctx.events.dashed.connect(func(_way: Vector3) -> void: _dashes += 1)
+	_game.ctx.events.boosted.connect(func(_way: Vector3) -> void: _dashes += 1)
 	_game.ctx.events.player_hit.connect(func(amount: float, source: String) -> void: _hits.append([source, amount]))
 	var rate := Engine.physics_ticks_per_second
 	for hz: int in [60, 90, 120]:

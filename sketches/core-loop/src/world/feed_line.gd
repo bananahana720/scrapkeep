@@ -126,7 +126,8 @@ func drain(delta: float) -> bool:
 	var had_power := _dark < _long
 	_go_dark(maxf(_dark, 0.0) + _long / DARK_S * delta)
 	if had_power and _dark >= _long and material_override != null and is_inside_tree() and not MotionPrefs.reduced_motion:
-		create_tween().tween_property(material_override, "shader_parameter/spark", 1.0, SPARK_S).from(0.01)
+		var spark := func(share: float) -> void: material_override.set_shader_parameter("spark", share)
+		create_tween().tween_method(spark, 0.01, 1.0, SPARK_S)
 	return _dark < _long
 
 
