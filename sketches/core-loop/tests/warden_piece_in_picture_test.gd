@@ -37,6 +37,8 @@ const PIECES := 3
 
 var t := T.new("warden_piece_in_picture_test")
 var world := Node3D.new()
+# He lights his body only in a fight. During the flights there is none, so that he strikes at nobody.
+var fighting := false
 var tuning := Tuning.new()
 var player: Ball
 var camera: ChaseCamera
@@ -200,9 +202,15 @@ func _lamps(hook: HeroAssets, warden: Warden) -> void:
 	var last: Dictionary = pieces.back()
 	var lamps: Dictionary = last.lamps
 	watch.start()
+	var own: StandardMaterial3D = hook.warden_of(warden).materials.ancient_enamel
+	var rest := own.emission_energy_multiplier
+	fighting = true
 	warden.open_guard(Fight.WINDOW)
 	for i in 20:
 		await physics_frame
+	fighting = false
+	var _lit := t.check("his own body lights up when his guard opens, and not the hidden twins in its place", own.emission_energy_multiplier > rest + 1.0,
+		"%.2f, and %.2f before" % [own.emission_energy_multiplier, rest])
 	warden.apply_posture_hit(warden.judge_hit("ram", THROWN.length(), false, 9))
 	var flew := 0
 	var apart := 0
@@ -307,7 +315,7 @@ func _beside(warden: Warden) -> Vector3:
 func _warden() -> Warden:
 	var warden := Warden.new()
 	world.add_child(warden)
-	warden.setup(player, Floor.new(), world, func() -> bool: return false, 1.0,
+	warden.setup(player, Floor.new(), world, func() -> bool: return fighting, 1.0,
 		{"family": "swarm", "variant": "brood", "stage": 4, "harpoon_anchor": true, "mount_driver": null})
 	warden.global_position = AWAY
 	return warden

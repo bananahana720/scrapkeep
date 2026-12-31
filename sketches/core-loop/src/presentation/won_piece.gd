@@ -211,12 +211,12 @@ static func view_of(mesh: Mesh) -> MeshInstance3D:
 
 
 # A hidden twin of a piece that will fly. Whatever stands in the stage while it loads is made ready by the driver behind the
-# cover. Without it the first piece on a new computer stops the picture for over a second.
-static func stand_ready(mesh: Mesh, body: Node3D) -> void:
+# cover. It hangs beside his body and not in it: he dresses all that is in it, and would light the twin in place of himself.
+static func stand_ready(mesh: Mesh, warden: Node3D) -> void:
 	var twin := view_of(mesh)
 	twin.name = "LooseTwin"
 	twin.visible = false
-	body.add_child(twin)
+	warden.add_child(twin)
 
 
 # `lamps`: his own paint and the copy of it on the piece. `at` is where the ball met him, `out` the way the piece looked on him.
