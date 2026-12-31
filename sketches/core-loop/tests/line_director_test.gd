@@ -213,6 +213,7 @@ func _initialize() -> void:
 	_cage()
 	_boss()
 	_arrival()
+	_first_words()
 	_farewell()
 	_scenes()
 	_after_a_scene()
@@ -325,7 +326,7 @@ func _late_is_gone() -> void:
 	for hz in HZ:
 		var director := _director([_row("a", "flight_long")])
 		var let_go: Array = []
-		director.dropped.connect(func(moment: String, why: String): let_go.append("%s: %s" % [moment, why]))
+		director.dropped.connect(func(moment: String, why: String) -> void: let_go.append("%s: %s" % [moment, why]))
 		director.notice("flight_long")
 		var said := _play(director, 3.0, _scene({"aloft": true}), 1.0 / hz)
 		said.append_array(_play(director, 60.0, _scene(), 1.0 / hz))
@@ -567,7 +568,8 @@ func _arrival() -> void:
 		director.notice("opening")
 		said.append_array(_play(director, 0.1, scene))
 	_t.eq("the opening is heard before it", said, ["open"])
-	_t.eq("which keeps a few seconds off the opening", _play(director, 5.0, scene), [])
+	@warning_ignore("return_value_discarded")
+	_t.eq("which leaves the opening its quiet", _play(director, 13.0, scene), [])
 	_t.eq("and then does not sit out the whole rest", _play(director, 3.0, scene), ["down"])
 	director = _director(rows)
 	director.enter_place()
@@ -594,6 +596,39 @@ func _arrival() -> void:
 		director = _director(hints, seed_of_run)
 		director.notice("warden_dry")
 		_t.eq("the plainest hint is heard first (run seed %d)" % seed_of_run, _play(director, 0.1, scene), ["plain"])
+
+
+# Owed first words that are still waiting keep a remark back, and say when they are next.
+func _first_words() -> void:
+	var director := _director([_row("open", "opening", "sable"), _row("far", "flight_long")])
+	var let_go: Array = []
+	@warning_ignore("return_value_discarded")
+	director.dropped.connect(func(moment: String, why: String) -> void: let_go.append("%s: %s" % [moment, why]))
+	director.enter_place()
+	@warning_ignore("return_value_discarded")
+	_play(director, 11.0)
+	director.notice("opening")
+	director.notice("flight_long")
+	@warning_ignore("return_value_discarded")
+	_t.check("first words are not next before their time", not director.first_words_next())
+	@warning_ignore("return_value_discarded")
+	_t.eq("a remark is not said ahead of waiting first words", _play(director, 3.0), [])
+	@warning_ignore("return_value_discarded")
+	_t.check("and it was held for the opening", "flight_long: opening" in let_go, str(let_go))
+	@warning_ignore("return_value_discarded")
+	_play(director, 6.0)
+	@warning_ignore("return_value_discarded")
+	_t.check("first words are not next when none wait", not director.first_words_next())
+	director.notice("opening")
+	@warning_ignore("return_value_discarded")
+	_t.check("waiting first words are next once their time has come", director.first_words_next())
+	director.quiet = func() -> bool: return true
+	@warning_ignore("return_value_discarded")
+	_t.check("but not in a hush", not director.first_words_next())
+	director.quiet = Callable()
+	director.spoke()
+	@warning_ignore("return_value_discarded")
+	_t.check("nor in the rest after other words", not director.first_words_next())
 
 
 # A boss's last word is chosen in its arena and said in the next park.

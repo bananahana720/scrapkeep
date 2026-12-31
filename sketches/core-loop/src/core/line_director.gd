@@ -331,7 +331,7 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	# a moment that names the quiet it needs.
 	if blocker == "resting":
 		alone = _waiting.keys().filter(func(m): return MOMENTS[m].get("boss", false) \
-			or (MOMENTS[m].has("gap") and _since_said >= float(MOMENTS[m].gap)))
+			or (MOMENTS[m].has("gap") and _since_said >= _gap_after_last(m)))
 		if not alone.is_empty():
 			blocker = _blocker(scene, true)
 	if blocker == "":
@@ -351,10 +351,10 @@ func _look_round(scene: Dictionary) -> void:
 		scene.erase("whole")
 
 
-# A patient moment's wait does not run while a fight, an opening still owed or a line on air holds it.
+# A patient moment's wait does not run while a fight, an opening still owed or just said, or a line on air holds it.
 func _held_back(moment: String, scene: Dictionary) -> bool:
 	return float(_waiting[moment].held) < float(MOMENTS[moment].get("patient", 0.0)) \
-		and (scene.get("fighting", false) or scene.get("speaking", false) or first_call_due(scene))
+		and (scene.get("fighting", false) or scene.get("speaking", false) or first_call_due(scene) or _since_said < _quiet_after_last())
 
 
 # What stands in the way of any line at all, or "".
@@ -411,6 +411,7 @@ func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
 func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 	var pair_waits := _pair_waits(scene)
 	var owed := first_call_due(scene)
+	var first_waits: bool = owed and _waiting.keys().any(_is_first_call)
 	var candidates: Array = []
 	# Whoever is passed over for another's turn says so, should their wait run out.
 	for moment in _waiting:
@@ -424,7 +425,8 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 		elif _answered and _is_answer(rule):
 			why = "answered"
 		elif owed and (moment == "pair_setup" or rule.get("greeting", false) \
-				or float(_waiting[moment].held) < float(rule.get("patient", 0.0))):
+				or float(_waiting[moment].held) < float(rule.get("patient", 0.0))) \
+				or first_waits and not _before_first_words(rule):
 			why = "opening"
 		elif _place_age < float(rule.get("after_arrival", 0.0)):
 			why = "arrived"
@@ -472,6 +474,21 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 				dropped.emit(moment, "outranked" if fitted else String(_waiting[moment].why))
 			_waiting.erase(moment)
 	return row
+
+
+# A pilot's first words wait for room on the screen. A remark meanwhile would put a whole rest before them, so only
+# what cannot wait goes first: a warning, a boss, a line owed as it happens, or a crew that has waited long enough.
+static func _before_first_words(rule: Dictionary) -> bool:
+	return _leads(rule) or rule.has("patient") or rule.get("in_fight", false) or rule.get("boss", false) or rule.get("alone", false)
+
+
+# The quiet a moment that names its own needs after the last line.
+func _gap_after_last(moment: String) -> float:
+	return maxf(float(MOMENTS[moment].gap), _quiet_after_last())
+
+
+func _quiet_after_last() -> float:
+	return float(_row_of(String(_last.get("moment", ""))).get("quiet_after", 0.0))
 
 
 static func _leads(rule: Dictionary) -> bool:
@@ -671,6 +688,20 @@ func first_call_due(scene: Dictionary) -> bool:
 			if _needs_hold(row, MOMENTS[moment], facts):
 				return true
 	return false
+
+
+# A pilot's first words are next: nothing but a fight, a jump or the screen keeps them now.
+func first_words_next() -> bool:
+	return _rest <= 0.0 and not _hushed() and _waiting.keys().any(func(m: String) -> bool:
+		return _is_first_call(m) and _place_age >= float(_row_of(m).get("after_arrival", 0.0)))
+
+
+static func _is_first_call(moment: String) -> bool:
+	return bool(_row_of(moment).get("first_call", false))
+
+
+static func _row_of(moment: String) -> Dictionary:
+	return MOMENTS.get(moment, {})
 
 
 func _first_calls(pilot: String) -> Array:

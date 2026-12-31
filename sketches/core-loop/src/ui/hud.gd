@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const MomentWatch := preload("res://src/core/moment_watch.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -940,8 +941,15 @@ func _opening_line(starter := false) -> bool:
 	# actually in progress should defer a discovery and its musical cue.
 	var presentation = game.get("presentation")
 	var crew = presentation.get("flourish") if presentation != null else null
-	return _moss_speaking() or (crew != null and crew.playing and crew.id == "cold_open"
+	return _moss_speaking() or _first_words_next() or (crew != null and crew.playing and crew.id == "cold_open"
 		and crew.clock > 0.0 and crew.reading())
+
+
+# After a fight a pilot's first words go before a find that only waits. A find's quiet is over sooner, so it is told.
+func _first_words_next() -> bool:
+	@warning_ignore("unsafe_cast")
+	var lines := (game.ctx as Object).get("lines") as MomentWatch
+	return lines != null and lines.director.first_words_next()
 
 
 func _moss_speaking() -> bool:

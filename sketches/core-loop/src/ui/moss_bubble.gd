@@ -1,5 +1,6 @@
 extends Control
 
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const InPieces := preload("res://src/core/in_pieces.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -759,16 +760,19 @@ func open_for_line(urgent: bool, in_fight := false, past_marks := false) -> bool
 # A pilot's first words go before a find that only waits: after a fight those come one behind the other, until
 # the next fight is there. Nobody else's line does.
 func open_for_first_words() -> bool:
-	return _has_room(false, false, false)
+	@warning_ignore("unsafe_cast")
+	var busy := _busy() as ScreenBusy
+	return _has_room(false, false, false, busy != null and busy.calm_for(CALL_BREATHE_S))
 
 
-func _has_room(urgent: bool, in_fight: bool, past_marks: bool) -> bool:
+# `breathed`: the breath after a fight is had already. The first words count it from the last blow, as a find's card does.
+func _has_room(urgent: bool, in_fight: bool, past_marks: bool, breathed := false) -> bool:
 	if not (urgent or past_marks) and WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
 		return false
 	# The gap between two attacks is too short to read in: a quiet line waits for a breath without either.
 	if not urgent and not _voice_free():
 		return false
-	if not (urgent or in_fight or past_marks) and minf(_breathe_quiet, _mark_quiet) < CALL_BREATHE_S:
+	if not (urgent or in_fight or past_marks) and minf(INF if breathed else _breathe_quiet, _mark_quiet) < CALL_BREATHE_S:
 		return false
 	var opening = _game.get("opening")
 	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
