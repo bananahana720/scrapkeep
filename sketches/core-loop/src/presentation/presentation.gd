@@ -80,6 +80,7 @@ const TroughTimber := preload("res://src/presentation/trough_timber.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const BeatShake := preload("res://src/presentation/beat_shake.gd")
+const WeaponEjectFx := preload("res://src/presentation/weapon_eject_fx.gd")
 
 
 var _cliff_cut := Vector4.ZERO
@@ -95,6 +96,7 @@ var juice
 var vfx
 var machine_fx
 var player_fx
+var weapon_eject: WeaponEjectFx
 var line_view
 var dull_hit
 var grapple_rig
@@ -256,6 +258,9 @@ func setup(ctx_ref, staged := false) -> void:
 	await player_fx.setup(ctx, vfx, staged)
 	if staged:
 		await get_tree().process_frame
+	weapon_eject = WeaponEjectFx.new()
+	add_child(weapon_eject)
+	weapon_eject.setup(ctx)
 	audio.hit_on_beat.connect(player_fx.on_beat_hit)
 	line_view = LineView.new()
 	add_child(line_view)
@@ -263,6 +268,7 @@ func setup(ctx_ref, staged := false) -> void:
 		line_view.setup(ctx.player, ctx.camera.cam, ctx.events, ctx.spawner.relic_swaps.active_vfx_snapshot().chords)
 	juice.audio = audio
 	juice.vfx = vfx
+	juice.weapon_eject = weapon_eject
 	dull_hit = DullHit.new()
 	add_child(dull_hit)
 	dull_hit.setup(ctx, juice)

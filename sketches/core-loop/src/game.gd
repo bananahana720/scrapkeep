@@ -1973,11 +1973,15 @@ func overtime_active() -> bool:
 
 
 func camp_sandbox() -> Node:
-	if _menu_step <= RUN_MENU_STEPS:
-		return null
 	var hub = camp_hub
 	if hub == null:
 		return null
+	var camp: Object = hub
+	var root_node: Node = camp.get("root")
+	if root_node != null:
+		var node := root_node.get_node_or_null("CampSandbox")
+		if node != null:
+			return node
 	return hub.get("sandbox") as Node
 
 
@@ -2073,9 +2077,18 @@ func _physics_process(delta: float) -> void:
 	if _hands_on != flow.hands_on():
 		_on_flow_changed(flow.state_name())
 	if flow.hands_on():
+		if keyboard != null:
+			keyboard.sandbox_firing = false
 		if not _first_control_said and keyboard != null and not bot_driven:
 			_say_first_control()
 		_aim_old = true
+	else:
+		var sb: Node = camp_sandbox()
+		var sb_live: bool = sb != null and sb.has_method("fighting") and bool(sb.call("fighting"))
+		if keyboard != null:
+			keyboard.sandbox_firing = sb_live
+		if sb_live:
+			_aim_old = true
 	if experimental_bridge != null and not get_tree().paused:
 		experimental_bridge.live_step(delta)
 
@@ -2382,6 +2395,7 @@ func _on_flow_changed(_state: String) -> void:
 	_hands_on = playing
 	if keyboard != null:
 		keyboard.walk = false
+		keyboard.sandbox_firing = false
 	sync_holds()
 	capture_mouse(playing and not menu_held() and not pause_wanted())
 	if playing:
@@ -2396,6 +2410,8 @@ func walk_input(live: bool) -> void:
 	if keyboard != null:
 		keyboard.enabled = live
 		keyboard.walk = live
+		if not live:
+			keyboard.sandbox_firing = false
 	capture_mouse(live)
 
 

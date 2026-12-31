@@ -34,9 +34,9 @@ const PLANT_ID := "plant_recipe_removed"
 # Includes the Camp jukebox (lounge_flip), lap finish (lap_done_beeps) and the
 # engine of a hit booked on a slow ball (stop_rev), the timber of a falling trestle (destructible_timber),
 # the Mind's hand, guard and cabinet, three more of the bosses' signs (event_kinds.gd WORLD_ROWS),
-# the rope of a hook that hangs loose (hook_slack), the part that saves a run (spare_frame),
+# the rope of a hook that hangs loose (hook_slack), Patch's three Phase Snap cadence cues, the part that saves a run (spare_frame),
 # six warnings of special machines (warn_disc, warn_hammer, warn_hook, warn_slab, warn_tube, warn_vent), and the gate of the world (foley_w1_gate).
-const CUES_PINNED := 272
+const CUES_PINNED := 275
 const CLASS_SYMBOLS := ["class_motif", "class_break", "motif_release", "mind_quote", "motif_accumulate", "motif_line", "motif_stinger"]
 # Real recipes the plant checks bake something longer than the fallback blip.
 const REAL_IDS := ["slam_boom", "found_chime", "threat_whistle", "sling_kick", "lap_start_tick"]

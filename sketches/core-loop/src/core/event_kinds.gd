@@ -992,6 +992,9 @@ const UI_ROWS := {
 	"cadence_cannon_lock": {"group": "combat", "color": Palette.SAND, "shape": "lane", "sound": "cadence_cannon_lock", "hud": "", "objective": "", "priority": 1},
 	"cadence_cannon_rail": {"group": "combat", "color": ClassDef.CANNON_COLOR, "shape": "lane", "sound": "cadence_cannon_rail", "hud": "", "objective": "", "priority": 1},
 	"cadence_cannon_barrage": {"group": "combat", "color": Palette.SLATE, "shape": "lane", "sound": "cadence_cannon_barrage", "hud": "", "objective": "", "priority": 1},
+	"cadence_patch_bridge_open": {"group": "combat", "color": Palette.SAND, "shape": "bar", "sound": "cadence_patch_bridge_open", "hud": "", "objective": "", "priority": 1},
+	"cadence_patch_splice_hit": {"group": "combat", "color": ClassDef.PATCH_COLOR, "shape": "burst", "sound": "cadence_patch_splice_hit", "hud": "", "objective": "", "priority": 1},
+	"cadence_patch_vent": {"group": "combat", "color": Palette.SLATE, "shape": "bar", "sound": "cadence_patch_vent", "hud": "", "objective": "", "priority": 1},
 	"rail_rise": {"group": "flow", "color": Palette.SAND, "shape": "bar", "sound": "rail_rise", "hud": "", "objective": "", "priority": 1},
 	"rail_sink": {"group": "flow", "color": Palette.SLATE, "shape": "bar", "sound": "rail_sink", "hud": "", "objective": "", "priority": 1},
 }
