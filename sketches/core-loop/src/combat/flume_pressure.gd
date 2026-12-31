@@ -168,9 +168,15 @@ func calls(phase: int) -> bool:
 
 # The valve was shot: what is marked does not come, and nothing new for a while.
 func call_off() -> void:
+	open_up()
+	_cool += SHUT_QUIET
+
+
+# He lies open: the opening is earned, so the three end with it and the next ones wait for a whole quiet.
+func open_up() -> void:
 	warning = 0.0
 	_row = 0
-	_cool = QUIET + SHUT_QUIET
+	_cool = QUIET
 	_wait_anew()
 
 

@@ -3096,6 +3096,12 @@ func _swing_pump(target, delta: float) -> void:
 		_act(mark, target, delta, target)
 		return
 	_look(ball, mark, true, delta)
+	if not pilot.kit.hooked and not target.staggered():
+		var lit: Dictionary = driver.hanging()
+		if not lit.is_empty() and float(lit["age"]) >= _reaction():
+			_look(ball, lit["at"], true, delta)
+			source.hold["fire_held"] = true
+			source.press["fire_pressed"] = true
 	var inward := to.normalized()
 	var along := Vector3(-inward.z, 0.0, inward.x)
 	var v: Vector3 = pilot.planar_velocity()

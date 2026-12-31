@@ -395,6 +395,9 @@ func step(w, dt: float) -> void:
 			_log(w, _after.pop_front().event)
 	_watch_way(dt, offset, v)
 	_hold_helpers(w, swing.hooked or swing.unproven() or swing.phase == 3 or w.staggered())
+	var lies_open: bool = w.staggered()
+	if lies_open and pressure.calls(swing.phase):
+		pressure.open_up()
 	_water(w, dt, ball, v)
 	_touch_skirt(w, offset, v)
 	var attached := _line_on(w)

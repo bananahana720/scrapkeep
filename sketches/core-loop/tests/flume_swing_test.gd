@@ -227,12 +227,12 @@ func _rest(hz: int) -> void:
 		t.near("%d Hz rest after a piece lost at %.1f s" % [hz, before], quiet, Pressure.REST, 2.01 / hz)
 
 
-# Marks come in one steady beat. While the ball is out of sight none is laid, one already on the floor goes on, and the
+# Marks come in one steady beat, in the second round in threes with a quiet behind (flume_threes_test has those). While the ball is out of sight none is laid, one already on the floor goes on, and the
 # next is there with its full warning as soon as the ball is seen again.
 func _beat_of_marks(hz: int) -> void:
 	var dt := 1.0 / hz
 	var aside := Vector3.RIGHT * 20.0
-	for phase in [1, 2, 3]:
+	for phase in [1, 3]:
 		for on_line: bool in [true, false]:
 			var every := Pressure.ROLLS_EVERY if phase == 1 and not on_line else Pressure.EVERY
 			var p := Pressure.new()
