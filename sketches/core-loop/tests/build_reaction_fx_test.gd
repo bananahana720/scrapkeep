@@ -2,6 +2,7 @@ extends SceneTree
 
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const Vanes := preload("res://src/presentation/active_fx.gd")
+const Relay := preload("res://src/presentation/active_fx_relay.gd")
 const Gear := preload("res://src/build/crafted_ball_gear.gd")
 const Field := preload("res://src/build/element_field.gd")
 const Elements := preload("res://src/build/elements.gd")
@@ -85,7 +86,7 @@ func _check_casts() -> void:
 				mirrored = mirrored and not left.visible
 				continue
 			pattern.append(right.mesh.resource_name)
-			mirrored = mirrored and left.visible and right.mesh == left.mesh and right.position.x > 0.95 and is_equal_approx(left.position.x, -right.position.x)
+			mirrored = mirrored and left.visible and right.mesh == left.mesh and Vector2(right.position.x, right.position.y).length() > 0.95 and is_equal_approx(left.position.x, -right.position.x)
 		checks.check("paired cast outside the cockpit: " + id, mirrored and rig.visible and rig.global_position == CENTER and not pattern.is_empty())
 		patterns["/".join(pattern)] = true
 	checks.eq("each active has its own silhouette", patterns.size(), ActiveDefs.ROWS.size())
@@ -108,7 +109,7 @@ func _check_casts() -> void:
 	var pose := vane.transform
 	rig.step(0.20, CENTER, Basis.IDENTITY, 0.0)
 	var drive: Vector4 = vane.get_instance_shader_parameter(&"drive")
-	checks.check("reduced cast holds still and caps light", pose == vane.transform and drive.y == 0.0 and is_equal_approx(drive.w, FlashGuard.INFO_SHARE))
+	checks.check("reduced cast holds still and caps light", pose == vane.transform and drive.x == 0.0 and is_equal_approx(drive.z, FlashGuard.INFO_SHARE))
 	events.stage_content_cleared.emit("reset")
 	rig.step(0.0, CENTER, Basis.IDENTITY, 0.0)
 	checks.check("clear cancels mid-cast", not rig.visible)
@@ -118,7 +119,7 @@ func _check_casts() -> void:
 	FlashGuard.on = false
 
 
-# The leap is its arc and its tip, and it tells each machine it reaches exactly once.
+# The leap is one strand, its forks and the light at its ends, and it tells each machine it reaches exactly once.
 func _check_landing() -> void:
 	var events := GameEvents.new()
 	var rig := Vanes.new()
@@ -144,9 +145,14 @@ func _check_landing() -> void:
 			for vertex: Vector3 in relay.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 				parts = maxf(parts, vertex.z)
 	checks.check("the leap lands once on each machine, with no disc, claws or ring of its own",
-		reached == [first, second] and is_equal_approx(parts, 1.0), "%d landings, last part %.0f" % [reached.size(), parts])
+		reached == [first, second] and is_equal_approx(parts, Relay.BRANCHES), "%d landings, last part %.0f" % [reached.size(), parts])
 	for node in [rig, first, second, events]:
 		node.free()
+
+
+# How far an arm points behind the ball: 1 straight back, -1 straight ahead.
+func _behind(arm: MeshInstance3D) -> float:
+	return arm.transform.basis.x.z
 
 
 func _check_relay(hz: int) -> void:
@@ -179,13 +185,13 @@ func _check_relay(hz: int) -> void:
 		var center := CENTER + Vector3.BACK * (float(tick) / hz) * 12.0
 		rig.step(1.0 / hz, center, Basis.IDENTITY, 35.0)
 		if tick == roundi(hz * 0.06):
-			checks.check("windup compresses one vane before launch" + suffix, not relay.visible and left.scale.abs().x < right.scale.abs().x - 0.06)
+			checks.check("windup cocks one arm back before launch" + suffix, not relay.visible and _behind(left) > _behind(right) + 0.08)
 		elif tick == roundi(hz * 0.16):
 			launch = relay.global_position
 			var fired: Vector4 = left.get_instance_shader_parameter(&"drive")
 			var idle: Vector4 = (left if plant else right).get_instance_shader_parameter(&"drive")
-			checks.check("only firing vane extends and streams" + suffix, left.scale.abs().x > right.scale.abs().x + 0.6 and fired.y > 0.9 and idle.y < 0.3)
-			checks.check("bolt departs from firing side" + suffix, relay.visible and launch.x < CENTER.x - 1.6 and (launch + relay.get_instance_shader_parameter(&"span")).is_equal_approx(anchor))
+			checks.check("only the firing arm swings round and throws its rod" + suffix, _behind(left) < _behind(right) - 1.0 and fired.x > 0.3 and fired.y > 0.5 and idle.x == 0.0 and idle.y < 0.3)
+			checks.check("bolt departs from firing side" + suffix, relay.visible and launch.x < CENTER.x - 1.1 and (launch + relay.get_instance_shader_parameter(&"span")).is_equal_approx(anchor))
 			first.free()
 			second.free()
 		elif tick == roundi(hz * 0.27):
@@ -197,8 +203,8 @@ func _check_relay(hz: int) -> void:
 			var beat: Vector3 = relay.get_instance_shader_parameter(&"beat")
 			checks.check("second hop skips duplicates and keeps both contacts" + suffix, relay.visible and relay.global_position.is_equal_approx(anchor) and (relay.global_position + relay.get_instance_shader_parameter(&"span")).is_equal_approx(destination) and beat.x < 1.0)
 			if plant:
-				left.scale *= 1.4
-			checks.check("vane recovers before second impact" + suffix, left.scale.abs().is_equal_approx(right.scale.abs()) and left.get_instance_shader_parameter(&"drive").y < 0.3)
+				left.basis = left.basis * Basis(Vector3.UP, 0.4)
+			checks.check("vane recovers before second impact" + suffix, is_equal_approx(_behind(left), _behind(right)) and left.get_instance_shader_parameter(&"drive").x == 0.0)
 		elif tick == roundi(hz * 0.63):
 			if plant:
 				relay.visible = true
@@ -246,14 +252,13 @@ func _check_salvo(hz: int) -> void:
 		rig.step(1.0 / hz, CENTER, Basis.IDENTITY, 0.0)
 		if tick == roundi(0.135 * hz):
 			var trailing := first if plant else last
-			checks.check("salvo winds rear pair while front kicks" + suffix, first.get_instance_shader_parameter(&"drive").y > 0.95 and trailing.get_instance_shader_parameter(&"drive").y < 0.1)
+			checks.check("salvo winds rear pair while front kicks" + suffix, first.get_instance_shader_parameter(&"drive").x > 0.5 and trailing.get_instance_shader_parameter(&"drive").x < 0.1)
 		elif tick == roundi(0.22 * hz):
-			var motif: Vector2 = last.get_instance_shader_parameter(&"motif")
-			checks.check("rear pair releases with flame curl" + suffix, last.get_instance_shader_parameter(&"drive").y > 0.7 and motif.y == Field.WAVE_FORMS.heat)
+			checks.check("rear pair strikes with its burner" + suffix, last.get_instance_shader_parameter(&"drive").x > 0.5 and last.mesh == Gear.vane_mesh("heat"))
 	if plant:
 		events.active_fired.emit("scrap_rocket", CENTER, 1)
 		rig.step(0.14, CENTER, Basis.IDENTITY, 0.0)
-	checks.check("tails settle before stowing" + suffix, first.get_instance_shader_parameter(&"drive").y == 0.0 and last.get_instance_shader_parameter(&"drive").y < 0.05)
+	checks.check("tails settle before stowing" + suffix, first.get_instance_shader_parameter(&"drive").x == 0.0 and last.get_instance_shader_parameter(&"drive").x < 0.05)
 	rig.free()
 	events.free()
 
@@ -299,7 +304,7 @@ func _check_dynamo(hz: int) -> void:
 		if tick == roundi(0.15 * hz):
 			if T.plant_active("--plant-idle-bolt"):
 				vane.scale *= 2.0
-			checks.check("boost keeps compact quiet fins at %d Hz" % hz, vane.scale.x < 0.85 and idle == vane.get_instance_shader_parameter(&"drive"))
+			checks.check("boost keeps compact quiet fins at %d Hz" % hz, vane.scale.x < 1.01 and _behind(vane) > 0.7 and idle == vane.get_instance_shader_parameter(&"drive"))
 	var target := Node3D.new()
 	root.add_child(target)
 	target.add_to_group("enemy")
@@ -339,13 +344,13 @@ func _check_dynamo(hz: int) -> void:
 			var wakes := []
 			for index in [0, 2, 4]:
 				wakes.append(rig.get_child(index).get_instance_shader_parameter(&"drive"))
-			checks.check("only matching fins answer without another shot" + suffix, wakes[0].z > 0.15 and wakes[1].z == 0.0 and wakes[2].z > 0.15 and wakes[0].y == 0.0 and wakes[2].y == 0.0 and rig.get_child_count() == 6)
+			checks.check("only matching fins answer without another shot" + suffix, wakes[0].y > 0.15 and wakes[1].y == 0.0 and wakes[2].y > 0.15 and wakes[0].x == 0.0 and wakes[2].x == 0.0 and rig.get_child_count() == 6)
 			target.global_position += Vector3.RIGHT * 20.0
 			other.free()
 		elif tick == roundi(1.38 * hz):
 			if plant:
 				zone.set_instance_shader_parameter(&"strike", strike)
-			checks.check("empty field keeps its rim without ghost hits" + suffix, zone.visible and zone.get_instance_shader_parameter(&"strike") == Vector3.ZERO and rig.get_child(0).get_instance_shader_parameter(&"drive").y == 0.0)
+			checks.check("empty field keeps its rim without ghost hits" + suffix, zone.visible and zone.get_instance_shader_parameter(&"strike") == Vector3.ZERO and rig.get_child(0).get_instance_shader_parameter(&"drive").x == 0.0)
 			MotionPrefs.reduced_motion = not plant
 			FlashGuard.on = not plant
 		elif tick == roundi(1.85 * hz):
