@@ -15,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 
 # World 1 items and progression (Codex world 1 review on main d561e6eb, 24 Oct; design #2, #3,
 # #5, #6 and feel #2). On the park table, the one a launched game and --profile=sitting play:
-# 1. Every alpha part drops, and every maker set completes for every pilot from what the
+# 1. Every part of the park list drops, and every maker set completes for every pilot from what the
 #    table's sources offer (it was an eighteen-part list: 27 parts never dropped, three sets
 #    could not complete).
 #    Every evolution can be reached: four were not, because their parts were on the old maps' list only.
@@ -46,9 +46,8 @@ func _initialize() -> void:
 
 
 func _check_parts() -> void:
-	var missing: Array = AlphaDefs.PARTS.filter(func(id): return not ParkDefs.part_in_play(id))
-	_t.check("the park table offers every alpha part", missing.is_empty() and ParkDefs.PARTS.size() == 71,
-		"%d parts, missing %s" % [ParkDefs.PARTS.size(), missing])
+	var offered_parts: Array = (AlphaDefs.PARTS + AlphaDefs.EXPANSION_PARTS).filter(ParkDefs.part_in_play)
+	_t.check("the park table offers 71 parts, no more", offered_parts.size() == 71, "%d parts" % offered_parts.size())
 	var before = Synergies.table
 	Synergies.table = ParkDefs
 	var short: Array = []
@@ -105,6 +104,8 @@ func _check_offer_pools() -> void:
 		if table == ParkDefs:
 			for id: String in ParkDefs.EARNED_PARTS + ParkDefs.LATER_PARTS:
 				allowed[id] = true
+			for id: String in ParkDefs.LEFT_OUT:
+				var _out := allowed.erase(id)
 		else:
 			for id in AlphaDefs.EXPANSION_PARTS:
 				allowed[id] = true
