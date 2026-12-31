@@ -5,12 +5,14 @@ extends SceneTree
 # _park_capacity). Per row: it telegraphs and does nothing live before it lands; it lands within
 # the run; the stage spawner gets one call for its miniboss kind at the site; its swap overlay
 # (effect.swap) is in terrain.overlays and its body is visible after land; the started fact
-# answers its routes. The spawner records calls and validates kinds against combat's own tables.
+# answers its routes. While it telegraphs, a mark lies over its footprint on the ground; the mark
+# is gone at land, and at end or release without a landing. The spawner records calls and validates kinds against combat's own tables.
 # Combat AI and physics are outside this bounded handler test. No natural handler is installed.
 
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/event_director.gd")
 const Ancient := preload("res://src/world/events/ancient.gd")
+const EventGround := preload("res://src/world/events/event_ground.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -22,8 +24,8 @@ const BAR := 240.0 / 172.0
 const FAR := Vector3(1000.0, 1.0, 1000.0)
 const MAX_STEPS := 6000
 const ROW_COUNT := 6
-# Fixture, rejecting spawner, ten checks per row, route totals and count guard.
-const EXPECTED_CHECKS := 66
+# Fixture, rejecting spawner, fourteen checks per row, two unlanded marks, route totals and count guard.
+const EXPECTED_CHECKS := 92
 
 var t := T.new("park_events_ancient_test")
 var closes_total := 0
@@ -99,6 +101,8 @@ func _run() -> void:
 	reject.fleet.free()
 	for row in rows:
 		_drive(row, fixture.park_rows, fixture.routes_by_row[row.id])
+	for action: String in ["end", "release"]:
+		_drop_unlanded(action, rows[0], fixture.park_rows)
 	t.eq("route closes counted across the six rows", closes_total, 2)
 	t.eq("route opens counted across the six rows", opens_total, 2)
 	t.eq("test runs its expected check count", t.checks + 1, EXPECTED_CHECKS)
@@ -118,6 +122,64 @@ func _site(park_sites: Array, id: String) -> Dictionary:
 		if site.id == id:
 			return site
 	return {}
+
+
+func _mark(ancient: Node) -> Node3D:
+	for child in ancient.get_children():
+		if child.has_node("Stir"):
+			return child
+	return null
+
+
+@warning_ignore_start("return_value_discarded")
+# The fill and the line, while the machine telegraphs: shown, on the ground, over the whole footprint.
+func _check_mark(row_id: String, ancient: Node, terrain: FakeTerrain, site: Dictionary) -> void:
+	var mark := _mark(ancient)
+	var shown := mark != null and mark.visible
+	var worst := 0.0
+	var area := 0.0
+	for name: String in ["Stir", "Footprint"]:
+		var part: MeshInstance3D = mark.get_node_or_null(name) if mark != null else null
+		if part == null or not part.visible or part.mesh == null or part.mesh.get_surface_count() == 0:
+			shown = false
+			continue
+		var vertices: PackedVector3Array = part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for vertex in vertices:
+			var at: Vector3 = mark.position + part.position + vertex
+			worst = maxf(worst, absf(at.y - terrain.height(at.x, at.z) - EventGround.MARK_LIFT_M))
+		if name == "Stir":
+			for k in range(0, vertices.size(), 3):
+				var a := vertices[k + 1] - vertices[k]
+				var b := vertices[k + 2] - vertices[k]
+				area += absf(a.x * b.z - a.z * b.x) * 0.5
+	var half := ParkMap.footprint_half_extents(site)
+	t.check("%s telegraph shows a mark" % row_id, shown)
+	t.check("%s mark lies on the ground" % row_id, shown and worst <= 0.5, "worst %.2f m" % worst)
+	t.check("%s mark covers the footprint" % row_id, area >= 0.98 * 4.0 * half.x * half.y, "area %.1f half %s" % [area, half])
+
+
+func _drop_unlanded(action: String, row: Dictionary, park_sites: Array) -> void:
+	var map := ParkMap.new()
+	map.park = {"map": "fixture", "event_rows": [row], "weather_rows": [],
+		"park_rows": [_site(park_sites, str(row.site))], "routes": []}
+	var world := FakeWorld.new()
+	world.terrain = FakeTerrain.new(map)
+	var ctx := FakeCtx.new()
+	world.ctx = ctx
+	var ancient := Ancient.new()
+	ancient.setup(world)
+	ancient.handle("telegraph", row, {})
+	var marked := _mark(ancient) != null
+	if action == "end":
+		ancient.handle("end", row, {})
+	else:
+		ancient.release()
+	t.check("%s without landing removes the mark" % action, marked and _mark(ancient) == null, "marked=%s" % marked)
+	if action == "end":
+		ancient.release()
+	ancient.free()
+	ctx.root.free()
+	ctx.events.free()
 
 
 func _drive(row: Dictionary, park_sites: Array, routes: Array) -> void:
@@ -148,7 +210,8 @@ func _drive(row: Dictionary, park_sites: Array, routes: Array) -> void:
 		for fact in facts:
 			if fact.id != row.id:
 				continue
-			if fact.kind == "announced":
+			if fact.kind == "announced" and not announced:
+				_check_mark(row.id, ancient, terrain, site_row)
 				announced = true
 			elif fact.kind == "started" and landed_fact == null:
 				landed_fact = fact
@@ -165,6 +228,7 @@ func _drive(row: Dictionary, park_sites: Array, routes: Array) -> void:
 	var kind := str(row.effect.get("miniboss", ""))
 	t.check("%s telegraphs and then lands" % row.id, announced and landed, "announced=%s landed=%s" % [announced, landed])
 	t.check("%s is silent before land" % row.id, not early)
+	t.check("%s mark is gone once landed" % row.id, landed and _mark(ancient) == null)
 	t.check("%s lands within the run" % row.id, landed, "steps cap %d" % MAX_STEPS)
 	var spawned_kind := calls.size() == 1 and str(calls[0].kind) == kind
 	t.check("%s spawns one %s at land" % [row.id, kind], spawned_kind, "spawn calls %d" % calls.size())

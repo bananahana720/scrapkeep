@@ -1,6 +1,8 @@
-# smoke: timeout=240s fixed-fps=120 (one tick a frame at most, so a slip of one tick is seen at every rate)
+# smoke: timeout=420s fixed-fps=120 (one tick a frame at most, so a slip of one tick is seen at every rate)
 extends SceneTree
 
+# guards: src/movement/harpoon.gd slipped
+# slow: one press at every tick after the slip, for slips of several widths
 # The hook's key is a promise: while it stands there, a press hooks. The aim slips off a target for a moment, and the key
 # stays on it exactly as long as the press still takes that target (harpoon.gd, slipped).
 #   - For slips of several widths the press is made at every tick after the slip, one press a time.

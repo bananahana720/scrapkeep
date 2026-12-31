@@ -459,12 +459,13 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	if _rigid.is_inside_tree():
 		_rigid.reset_physics_interpolation()
 	if _visual_root != null:
+		# The body refuses a point that is no number and stays where it is. The drawing stays with it.
 		if _visual_root.is_inside_tree():
-			_visual_root.global_position = point
+			_visual_root.global_position = _rigid.global_position
 			_visual_root.global_basis = Basis.IDENTITY
 			_visual_root.reset_physics_interpolation()
 		else:
-			_visual_root.position = point
+			_visual_root.position = _rigid.position
 			_visual_root.basis = Basis.IDENTITY
 
 
@@ -1664,6 +1665,11 @@ var _line_pull := {}
 static func _pull_on(target) -> Dictionary:
 	var pull: Dictionary = target.held_pull() if is_instance_valid(target) and target.has_method("held_pull") else {}
 	return pull if pull.get("on", false) else {}
+
+
+# The way a held pull lets the ball go, level. Zero while the ball is on none.
+func pull_way() -> Vector3:
+	return _pull_on(_line_target).get("round", Vector3.ZERO) if _line_standing else Vector3.ZERO
 
 
 func _publish_end() -> void:

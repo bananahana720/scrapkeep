@@ -49,6 +49,7 @@ const ThreadGuard := preload("res://src/core/thread_guard.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const ElementField := preload("res://src/build/element_field.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -201,6 +202,14 @@ func _run() -> void:
 	ThreadGuard.violations = 2
 	ThreadGuard.last_violation = "planted"
 	PlayerFx.rect_tests = 11
+	@warning_ignore_start("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
+	var pfx_warm_before := PlayerFx.warm_views_part(1)
+	var pfx_rim_before: Shader = null
+	for view in pfx_warm_before:
+		if view is MeshInstance3D and view.material_override is ShaderMaterial:
+			pfx_rim_before = (view.material_override as ShaderMaterial).shader
+		view.free()
+	@warning_ignore_restore("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 	ParkProps.file_overrides = {"a": "b"}
 	ParkProps.far_reads = 5
 	ParkProps._meshes["res://fake.glb"] = BoxMesh.new()
@@ -210,7 +219,16 @@ func _run() -> void:
 	ParkProps._stand_ins_stamp = 4
 	Threat.set_look("classic")
 	Threat.Painter._held_looks["plain"] = StandardMaterial3D.new()
+	@warning_ignore_start("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
+	var threat_shader_before: Shader = Threat.Painter.mark_material("fill", true, Threat.PRIORITY, false).shader
 	Threat.Painter._warmed = true
+	var ef_warm_before := ElementField.extra_warm_views_part(1)
+	var ef_bolt_before: Shader = ((ef_warm_before[0] as MeshInstance3D).material_override as ShaderMaterial).shader
+	for view in ef_warm_before:
+		view.free()
+	t.check("shader caches populate before reset", pfx_rim_before != null
+		and threat_shader_before != null and ef_bolt_before != null)
+	@warning_ignore_restore("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
 	Projectile._held_rim = StandardMaterial3D.new()
 	# Dirty W46-T3 statics: world, screens, background-task caches, arena ahead builds, warnings and overrides.
 	HazardHits.plants = ["skip_enemies"]
@@ -325,6 +343,27 @@ func _run() -> void:
 	t.check("Threat resets look, held looks, materials and warmed", Threat.Painter._look == ""
 		and Threat.Painter._held_looks.is_empty() and Threat.Painter._materials.is_empty()
 		and Threat.Painter.materials_built == 0 and not Threat.Painter._warmed)
+	@warning_ignore_start("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
+	var pfx_warm_after := PlayerFx.warm_views_part(1)
+	var pfx_rim_after: Shader = null
+	for view in pfx_warm_after:
+		if view is MeshInstance3D and view.material_override is ShaderMaterial:
+			pfx_rim_after = (view.material_override as ShaderMaterial).shader
+		view.free()
+	var ef_warm_after := ElementField.extra_warm_views_part(1)
+	var ef_bolt_after: Shader = ((ef_warm_after[0] as MeshInstance3D).material_override as ShaderMaterial).shader
+	for view in ef_warm_after:
+		view.free()
+	Threat.set_look("classic")
+	var threat_shader_after: Shader = Threat.Painter.mark_material("fill", true, Threat.PRIORITY, false).shader
+	t.check("PlayerFx, ElementField and Threat clear cached shaders on reset",
+		pfx_rim_after != null and pfx_rim_after != pfx_rim_before
+		and ef_bolt_after != null and ef_bolt_after != ef_bolt_before
+		and threat_shader_after != null and threat_shader_after != threat_shader_before)
+	@warning_ignore_restore("return_value_discarded", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "untyped_declaration", "missing_await")
+	PlayerFx.reset_for_tests()
+	ElementField.reset_for_tests()
+	Threat.reset_for_tests()
 	t.eq("Projectile._held_rim resets to null", Projectile._held_rim, null)
 	t.check("HazardHits resets plants, kill counters and handler", HazardHits.plants.is_empty()
 		and HazardHits.baited_kills == 0 and HazardHits.ambient_kills == 0 and not HazardHits.on_baited_kill.is_valid())
