@@ -211,10 +211,12 @@ func _solid_under() -> bool:
 	return not root.world_3d.direct_space_state.intersect_ray(ray).is_empty()
 
 
-# Boost and jumps against the rock.
+# Boost and jumps against the rock. A ball that slides along it with its speed may roll out of the way out, but only
+# through its mouth and past the far line: a run that starts anywhere else was not meant.
 func _rock() -> void:
 	var thrown_back := []
 	var too_far := []
+	var strayed := []
 	for row: Array in AT_THE_ROCK:
 		var turn := deg_to_rad(row[1])
 		var way := Vector3(sin(turn), 0.0, -cos(turn))
@@ -225,6 +227,16 @@ func _rock() -> void:
 			_game.camera.snap(way)
 			_press_on(i)
 			await physics_frame
+			if _game.launch_take.busy() or _game.flow.state_name() != "title":
+				last = _here()
+				if not _rolled_out(last):
+					strayed.append([row, last.round()])
+				await _ride_out()
+				_game.flow.show_title()
+				for n in 3:
+					await process_frame
+				await _walk_in()
+				break
 			if _here().distance_to(last) > 8.0:
 				thrown_back.append([row, last.round()])
 				break
@@ -234,7 +246,11 @@ func _rock() -> void:
 	_source.hold = {}
 	_t.check("nobody is put back at the sides", thrown_back.is_empty(), str(thrown_back))
 	_t.check("the rock holds a ball at full boost", too_far.is_empty(), str(too_far))
-	_t.eq("and none of that starts a run", _game.flow.state_name(), "title")
+	_t.check("and none of that starts a run beside the way out", strayed.is_empty() and _game.flow.state_name() == "title", "%s, %s" % [strayed, _game.flow.state_name()])
+
+
+func _rolled_out(at: Vector3) -> bool:
+	return at.x > Gate.MOUTH_X[0] and at.x < Gate.MOUTH_X[1] and at.z < Gate.FAR_GONE_Z
 
 
 # The player pushes at the rock, not on: only the slope under the ball points that push to the north.
