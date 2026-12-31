@@ -72,6 +72,11 @@ func forget() -> void:
 	_eaten = Vector3.ZERO
 
 
+# How long a jump still counts after a slam.
+func window_left() -> float:
+	return _window
+
+
 func in_air() -> Array[Node3D]:
 	return _up
 
@@ -236,10 +241,10 @@ func _drop_all() -> void:
 
 # A ring that closes on the ball for as long as the jump counts, and up there the ring a slam would catch.
 func _show() -> void:
-	_hoop.visible = _window > 0.0
+	_hoop.visible = window_left() > 0.0
 	_hoop.scale = Vector3.ONE * (1.2 + 3.0 * _window / p("window"))
 	_hoop_mat.albedo_color.a = 0.9
-	_spot.visible = not _up.is_empty()
+	_spot.visible = not in_air().is_empty()
 	if _spot.visible:
 		_spot.global_position = landing() + Vector3.UP * 0.15
 		_spot.scale = Vector3(p("catch_radius"), 1.0, p("catch_radius"))

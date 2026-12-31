@@ -124,7 +124,7 @@ func _floor() -> void:
 	var pack := _crowd(8, 5.0)
 	await _ticks(3)
 	await _slam()
-	_t.check("floor: a slam opens the moment to jump", it._window > 0.0, "%.2f s" % it._window)
+	_t.check("floor: a slam opens the moment to jump", it.window_left() > 0.0, "%.2f s" % it.window_left())
 	_source.press["jump_pressed"] = true
 	var top := 0.0
 	var after := Vector3.ZERO

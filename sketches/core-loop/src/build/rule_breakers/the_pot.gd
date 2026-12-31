@@ -304,7 +304,7 @@ func _look() -> void:
 	var near := Geometry3D.get_closest_point_to_segment(global_position, eye, ctx.player.ball_position())
 	var off := minf(near.distance_to(global_position), eye.distance_to(global_position) - EYE_M)
 	_clear = off < _radius * 1.1 + CLEAR_M + (CLEAR_MORE_M if _clear else 0.0)
-	_rock.visible = not _clear
+	_rock.visible = not seen_through()
 
 
 func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
