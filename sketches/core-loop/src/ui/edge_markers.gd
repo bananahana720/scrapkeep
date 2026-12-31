@@ -125,6 +125,9 @@ const BOLT := "bolt"
 # Water that starts to run out of the picture calls once: its sign swells and is itself again.
 const CALL_S := 0.35
 const CALL_SWELLS := 0.5
+# A mark at the edge goes this far round it at most to be off a red spike, looked for in these steps.
+const ROUND_MOST := 1.2
+const ROUND_STEP := 0.04
 const HEAD_DISC := 29.0
 const HEAD_PX := 42.0
 const NUMBER_FONT := UiTokens.HEADING
@@ -164,6 +167,8 @@ var _in_spray := false
 var keep_clear: Array[Rect2] = []
 # The words of the finds at the gates: no mark lies on them.
 var find_words := Callable()
+# What the red spikes round the ball cover (stop_ring.gd): a mark at the edge goes round them.
+var danger_rooms := Callable()
 var _off_words := false
 var sign_rects: Array[Rect2] = []
 # The gauge and the tools, which stand in the bottom left corner.
@@ -193,6 +198,8 @@ var _targets_overlays: Array = []
 var _targets_cache: Array[Dictionary] = []
 var _shown: Array[Dictionary] = []
 var _slide := {}
+# How far round the edge each mark there stands aside for danger, in radians.
+var _turned := {}
 var _lamp_way := Vector2.ZERO
 var _crew_led: Node3D
 var _incoming := {}
@@ -828,6 +835,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	_off_words = off_words
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
+	var danger: Array[Rect2] = []
+	if danger_rooms.is_valid():
+		danger = danger_rooms.call()
+	taken.append_array(danger)
 	# Making way for a sign must not push a mark onto the gauge or the tools.
 	for piece in corner_rects:
 		taken.append(piece.grow(CORNER_ROOM))
@@ -884,6 +895,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		elif point_out and is_instance_valid(foe):
 			_stand_head_beside(out, cam, view, taken, ball_at)
 	var slid_now := {}
+	var turned_now := {}
 	var ball: Vector3 = game.player.shown_position()
 	for target in away:
 		var at: Vector3 = target["at"]
@@ -896,12 +908,16 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			dir = cam.unproject_position(at) - centre
 		dir = dir.normalized()
 		var near := clampf((ball.distance_to(at) - NEAR) / (FAR - NEAR), 0.0, 1.0)
-		var tip := edge_point(view, centre, dir, corner_rects)
 		var span := lerpf(MAX_SIZE, MIN_SIZE, near)
 		if target.has("job_step"):
 			span = maxf(span, MARK_MIN)
-		var round_corner := tip != _on_edge(view, centre, dir)
 		var key := _latch_key(target)
+		var turn := round_danger(view, centre, dir, span, corner_rects, danger, _turned.get(key, 0.0), target.has("head"))
+		if turn != 0.0:
+			turned_now[key] = turn
+		var stands := dir.rotated(turn)
+		var tip := edge_point(view, centre, stands, corner_rects)
+		var round_corner := tip != _on_edge(view, centre, stands)
 		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, held_slide(view, _slide.get(key, Vector2.INF), tip), target.has("head"))
 		tip += _edge_tangent(view, tip) * offset
 		if offset != 0.0:
@@ -919,6 +935,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			out.back()["swell"] = target.swell
 			out.back()["share"] = target.get("share", 0.0)
 	_slide = slid_now
+	_turned = turned_now
 	return out
 
 
@@ -1231,6 +1248,35 @@ static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, si
 		if is_finite(best):
 			return best
 	return clampf(held, low, high)
+
+
+# How far round the edge, in radians, a mark stands from its own place so that it lies on no red spike. It stays where it
+# went until its own place has air again. With spikes everywhere it stays too: they lie on top of it.
+static func round_danger(view: Rect2, centre: Vector2, dir: Vector2, span: float, corner: Array[Rect2], danger: Array[Rect2], held: float, head: bool) -> float:
+	if danger.is_empty():
+		return 0.0
+	var clear := func(aside: float, gap: float) -> bool:
+		var tip := edge_point(view, centre, dir.rotated(aside), corner)
+		var foot := edge_footprint(tip, dir, span, head)
+		if not head:
+			# The lamp behind its arrow, at its largest.
+			var lamp := HUNG_SIZE * LAMP_FAR
+			foot = foot.merge(Rect2(tip - dir * LAMP_POINT * LAMP_FAR - lamp * 0.5, lamp))
+		return not danger.any(func(room: Rect2) -> bool: return room.grow(gap).intersects(foot))
+	if clear.call(0.0, 0.0 if held == 0.0 else ARROW_HOLD):
+		return 0.0
+	if held != 0.0 and clear.call(held, 0.0):
+		return held
+	var first := -1.0 if held < 0.0 else 1.0
+	# A mark that stands aside keeps to that side of the spike while there is any place on it, or it would hop across in a turn.
+	for ways: Array in [[first], [-first]] if held != 0.0 else [[first, -first]]:
+		var turn := ROUND_STEP
+		while turn <= ROUND_MOST:
+			for way: float in ways:
+				if clear.call(turn * way, ARROW_HOLD):
+					return turn * way
+			turn += ROUND_STEP
+	return held
 
 
 static func _edge_skip(box: Rect2, signs: Array[Rect2], along: Vector2) -> float:

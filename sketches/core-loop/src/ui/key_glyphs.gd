@@ -865,7 +865,7 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 			names.append("under")
 		var never := _never(cam, ball)
 		_escape = _escape_place(places, names, taken, never, area.end.y)
-		item.rect = KeyRoom.lowered(places[names.find(_escape)], never, area.end.y)
+		item.rect = _off_spikes(places, names, taken, never, area)
 		return true
 	var kept := names.find(_place.get(verb, ""))
 	var spot := KeyRoom.pick(places, kept, taken)
@@ -925,12 +925,53 @@ func _escape_place(places: Array[Rect2], names: Array, taken: Array[Rect2], neve
 	return names[KeyRoom.least(places, taken, never)]
 
 
+# The place the escape key has, off the red spikes: they show a machine the player has not seen. It takes another place only
+# when a spike lies on the one it has, and keeps that. With none free it goes past the spike, on one side for as long as it has to.
+func _off_spikes(places: Array[Rect2], names: Array, taken: Array[Rect2], never: Array[Rect2], area: Rect2) -> Rect2:
+	var spikes := _spikes()
+	var low: Array[Rect2] = []
+	for place in places:
+		low.append(KeyRoom.lowered(place, never, area.end.y))
+	var own := low[names.find(_escape)]
+	if not KeyRoom.blocked(own, spikes):
+		_past_spike = 0.0
+		return own
+	var all := never + spikes
+	var spot := KeyRoom.least(low, taken, all)
+	if not KeyRoom.blocked(low[spot], all):
+		_escape = names[spot]
+		_past_spike = 0.0
+		return low[spot]
+	var sides: Array[float] = [_past_spike, -_past_spike]
+	if _past_spike == 0.0:
+		var right_px := _past(own, own.position.x, all, 1.0) - own.position.x
+		var left_px := own.position.x - _past(own, own.position.x, all, -1.0)
+		sides = [1.0, -1.0] if right_px <= left_px else [-1.0, 1.0]
+	for side in sides:
+		var aside := Rect2(Vector2(_past(own, own.position.x, all, side), own.position.y), own.size)
+		if area.encloses(aside):
+			_past_spike = side
+			return aside
+	return own
+
+
+# With the air the plate of the big key takes round it.
+func _spikes() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	@warning_ignore("unsafe_method_access")
+	var rooms: Array[Rect2] = game.hud.stop_ring.rooms()
+	for room in rooms:
+		out.append(room.grow((PLATE_PAD + InstrumentKit.TAG_ROOM) * URGENT_SCALE))
+	return out
+
+
 func _machines(cam: Camera3D, ball: Vector3) -> Array[Rect2]:
 	if not is_inside_tree():
 		return []
 	var out := KeyRoom.machines(cam, ball, get_tree().get_nodes_in_group("enemy"))
 	out.append_array(game.hud.first_steps.last_rects())
 	out.append_array(_red_marks())
+	out.append_array(_spikes())
 	out.append_array(_find_words())
 	out.append_array(_tools())
 	return out
@@ -1039,6 +1080,8 @@ var urgent := ""
 # Where that key stands, the machines that have sent it away, and how long no hit has been closing.
 var _escape := ""
 var _escaped := {}
+# On which side of a red spike it stands while there is no other place for it, 1 or -1.
+var _past_spike := 0.0
 var _escape_rest := 0.0
 var _phys_accum := 0.0
 
