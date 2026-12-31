@@ -188,6 +188,8 @@ async function play(own, name, given) {
   ensureGodotStateDirs(env);
   if (saved) copySave(savePath(save), path.join(userDir(out), "self-play-speed"));
   shareShaders(out, env);
+  // quirk: with gamescope's own layer the driver has no picture without a limit, whatever the game asks for.
+  env.DISABLE_GAMESCOPE_WSI = "1";
   // quirk: without a sound output the music is worked out in script, which costs time in every picture.
   const sink = own.sound ? await privateSink(env) : null;
   if (sink)
@@ -197,7 +199,8 @@ async function play(own, name, given) {
       command: "gamescope",
       wrapper: "gamescope",
       args: [
-        ...["--backend", "headless", "-W", "1920", "-H", "1080", "-w", "1920", "-h", "1080", "--"],
+        ...["--backend", "headless", "-W", "1920", "-H", "1080", "-w", "1920", "-h", "1080"],
+        ...["-r", "1000", "--immediate-flips", "--"],
         path.resolve(own.exe),
         ...[
           "--audio-driver",
@@ -225,8 +228,14 @@ async function play(own, name, given) {
   }
   const said = readFileSync(path.join(out, "play.log"), "utf8").split("\n");
   const last = said.filter((line) => line.startsWith("self-play:")).at(-1) ?? "";
+  const limited = said.some((line) => line.includes("Falling back to V-Sync mode Enabled"));
+  if (limited) console.log(`${name}: the picture limiter stayed on, so its times say nothing.`);
   console.log(`${name}: ${ended.how}, load before ${load.toFixed(1)}. ${last}`);
-  return { ...ended, rows: existsSync(csv) ? parse(readFileSync(csv, "utf8")) : [] };
+  return {
+    ...ended,
+    failed: ended.failed || limited,
+    rows: existsSync(csv) ? parse(readFileSync(csv, "utf8")) : [],
+  };
 }
 export async function watch(command, args, { env, log, seconds, started }) {
   const to = openSync(log, "w");
