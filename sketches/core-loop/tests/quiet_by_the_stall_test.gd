@@ -4,7 +4,7 @@ extends SceneTree
 # After a win a strike ends the quiet at once. By an open stall it comes back once nobody was struck for five seconds,
 # no sooner, and the machines leave the stall's room. A touch at walking pace ends no quiet, a ram at speed or by a tool does. The
 # stall is a stand-in, so nothing has to be hung or bought; that the racks answer in the real game is checked first.
-# `--hz=60` plays at one tick rate only.
+# `--hz=60` plays at one tick rate only, and a planted fault plays at the first one: that is where its check stands.
 # PLANT --plant-unwired -> [the racks tell the fight where a stall is open]
 # PLANT --plant-no-stall -> [60 Hz: the quiet comes back by the stall], [60 Hz: a touch at walking pace ends no quiet]
 # PLANT --plant-bump-ends -> [60 Hz: a touch at walking pace ends no quiet]
@@ -95,7 +95,14 @@ func _asked(hz: int) -> bool:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--hz="):
 			return int(arg.trim_prefix("--hz=")) == hz
-	return true
+	return hz == RATES[0] or not _planted()
+
+
+func _planted() -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--plant-"):
+			return true
+	return false
 
 
 func _check(what: String, good: bool, note := "") -> void:
