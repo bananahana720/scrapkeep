@@ -710,6 +710,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_show_ride()
 	# The rest in the order in which it needs each other, one thing a picture where a cover hides it.
 	InPieces.then(terrain.use.bind(stage))
+	InPieces.then(terrain.dress_ahead)
 	InPieces.then(_know_lost_land)
 	InPieces.then(func(): _add_contraptions(stage))
 	# Only then does the ball stand where the run goes on, and nothing may be put over it.
