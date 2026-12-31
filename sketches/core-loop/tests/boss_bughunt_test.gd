@@ -231,7 +231,7 @@ func _bare_hull_crane_damage_check() -> void:
 	if not _t.eq("W46-S1 bare-hull check starts in phase 1", _boss.phase, 1):
 		return
 	_boss._next_attack = _boss.clock + 100.0
-	var expected: float = ChallengeDials.damage("brindle", DamageRule.marked(float(_game.flow.boss_row(1).big_hit)), 1) * _game.run.blow_size()
+	var expected: float = ChallengeDials.damage("brindle", DamageRule.marked(float(_game.flow.boss_row(1).big_hit)), 1) * ChallengeDials.blow_size()
 	for i in 2:
 		_game.run.mass = 0.0
 		_game.run.scrap = 0

@@ -103,12 +103,12 @@ static func hit_share(stage: int) -> float:
 
 ## What a blow shows and sounds like on the ball of `run`: see DamageRule.hurt. Ask while the blow is being told.
 static func hurt_of(run, blow: Dictionary) -> DamageRule.Hurt:
-	return DamageRule.hurt(float(blow["hull"]), ordinary_hit(int(run.stage), float(run.blow_size())), run.took_last_health())
+	return DamageRule.hurt(float(blow["hull"]), ordinary_hit(int(run.stage)), run.took_last_health())
 
 
-## What an ordinary hit of `stage` costs the ball in a run whose blows are `size` times their rows (RunState.blow_size).
-static func ordinary_hit(stage: int, size: float) -> float:
-	return DamageRule.ordinary(hit_share(stage)) * size
+## What an ordinary hit of `stage` costs the ball now, at the size blows have.
+static func ordinary_hit(stage: int) -> float:
+	return DamageRule.ordinary(hit_share(stage)) * ChallengeDials.blow_size()
 
 
 static func slow() -> bool:

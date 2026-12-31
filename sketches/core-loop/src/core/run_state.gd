@@ -860,14 +860,9 @@ func damage(amount: float, source: String, blow := {}) -> void:
 		events.player_died.emit()
 
 
-## How hard blows land in this run: 1 is the size their rows name.
-func blow_size() -> float:
-	return ChallengeDials.f("pilot.hurt_mult")
-
-
 # The hurt dial's blow. A bigger dial never lifts one past GROWN_BLOW_SHARE of full health: a third past armour.
 func _sized(amount: float) -> float:
-	var grown := amount * blow_size()
+	var grown := amount * ChallengeDials.blow_size()
 	return grown if grown <= amount else maxf(amount, minf(grown, max_hp * GROWN_BLOW_SHARE))
 
 

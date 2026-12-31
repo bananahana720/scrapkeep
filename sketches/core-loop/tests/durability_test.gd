@@ -60,7 +60,7 @@ func _unit_checks() -> void:
 	run.armor_hit.connect(func(removed: float, spill: int, _s: String): spills.append([removed, spill]))
 	var hits := []
 	run.events.player_hit.connect(func(a: float, _s: String): hits.append(a))
-	run.damage(12.0 / run.blow_size(), "t")
+	run.damage(12.0 / ChallengeDials.blow_size(), "t")
 	_check("damage order", run.mass == 40.0 and is_equal_approx(run.hp, 94.0) and hits == [12.0] and is_equal_approx(run.metrics["hull_damage"], 6.0),
 		"12 on 100 scrap: mass %.0f, hp %.1f, hit event %s (the whole hit), hull damage %.0f" % [run.mass, run.hp, hits, run.metrics["hull_damage"]])
 	_check("75/25 split", spills == [[60.0, 45]] and is_equal_approx(run.metrics["destroyed"], 15.0) and is_equal_approx(run.metrics["hit_loss"], 60.0),
@@ -68,7 +68,7 @@ func _unit_checks() -> void:
 	# Scrap too thin for its half passes the rest to the hull.
 	var thin := _run(true)
 	thin.grant_start_mass(100.0)
-	thin.damage(30.0 / thin.blow_size(), "t")
+	thin.damage(30.0 / ChallengeDials.blow_size(), "t")
 	_check("scrap runs out", thin.mass == 0.0 and is_equal_approx(thin.hp, 80.0),
 		"30 on 100 scrap: mass %.0f, hp %.1f" % [thin.mass, thin.hp])
 	# A light hit moves the hull too, and fires player_hit with its whole size, so items,
@@ -77,7 +77,7 @@ func _unit_checks() -> void:
 	soft.grant_start_mass(100.0)
 	var soft_hits := []
 	soft.events.player_hit.connect(func(a: float, _s: String): soft_hits.append(a))
-	soft.damage(4.0 / soft.blow_size(), "t")
+	soft.damage(4.0 / ChallengeDials.blow_size(), "t")
 	_check("light hit", soft.mass == 80.0 and soft.hp == 98.0 and soft_hits == [4.0] and soft.metrics["hull_damage"] == 2.0,
 		"4 on 100 scrap: mass %.0f, hp %.0f, hit events %s, hull damage %.0f" % [soft.mass, soft.hp, soft_hits, soft.metrics["hull_damage"]])
 	# A deflect plate glances a hit off inside the order: scrap untouched, the hit still heard.
@@ -86,11 +86,11 @@ func _unit_checks() -> void:
 	glance.deflect_hook = func(_source: String) -> bool: return true
 	var glance_hits := []
 	glance.events.player_hit.connect(func(a: float, _s: String): glance_hits.append(a))
-	glance.damage(12.0 / glance.blow_size(), "t")
+	glance.damage(12.0 / ChallengeDials.blow_size(), "t")
 	var no_glance := _run(true)
 	no_glance.grant_start_mass(100.0)
 	no_glance.deflect_hook = func(_source: String) -> bool: return false
-	no_glance.damage(12.0 / no_glance.blow_size(), "t")
+	no_glance.damage(12.0 / ChallengeDials.blow_size(), "t")
 	_check("deflect before scrap", glance.mass == 100.0 and glance.hp == 100.0 and glance_hits == [12.0]
 			and no_glance.mass == 40.0 and no_glance.hp == 94.0 and glance.metrics["hit_loss"] == 0.0,
 		"glanced 12: mass %.0f (want 100), hit events %s; no glance: mass %.0f (want 40)" % [glance.mass, glance_hits, no_glance.mass])
@@ -103,40 +103,40 @@ func _unit_checks() -> void:
 			return after
 		ward_used[0] = true
 		return 20.0
-	ward.damage(50.0 / ward.blow_size(), "t")
+	ward.damage(50.0 / ChallengeDials.blow_size(), "t")
 	var held: float = ward.hp
-	ward.damage(50.0 / ward.blow_size(), "t")
+	ward.damage(50.0 / ChallengeDials.blow_size(), "t")
 	_check("ward inside the order", held == 20.0 and not ward.alive(),
 		"lethal hit held hull at %.0f, the second hit (ward spent) leaves hp %.0f" % [held, ward.hp])
 	# Mitigation runs first: half of 12 is 6, and the scrap takes half of that.
 	var mit := _run(true)
 	mit.grant_start_mass(100.0)
 	mit.mitigation = 0.5
-	mit.damage(12.0 / mit.blow_size(), "t")
+	mit.damage(12.0 / ChallengeDials.blow_size(), "t")
 	_check("mitigation first", mit.mass == 70.0 and mit.hp == 97.0, "12 at 50%% reduction on 100 scrap: mass %.0f, hp %.0f" % [mit.mass, mit.hp])
 	# A brace window joins the passive reduction before the scrap layer, per source.
 	var brace := _run(true)
 	brace.grant_start_mass(100.0)
 	brace.mitigation = 0.5
 	brace.brace_hook = func(source: String) -> float: return 0.5 if source == "spike" else 0.0
-	brace.damage(16.0 / brace.blow_size(), "spike")
+	brace.damage(16.0 / ChallengeDials.blow_size(), "spike")
 	var other := _run(true)
 	other.grant_start_mass(100.0)
 	other.brace_hook = brace.brace_hook
-	other.damage(16.0 / other.blow_size(), "saw")
+	other.damage(16.0 / ChallengeDials.blow_size(), "saw")
 	_check("brace before scrap", brace.mass == 80.0 and brace.hp == 98.0 and other.mass == 20.0 and other.hp == 92.0,
 		"16 at 50%% passive + 50%% brace: mass %.0f (want 80); other source: mass %.0f (want 20)" % [brace.mass, other.mass])
 	# The spiral is observable: drops are counted apart from rises, and heft is logged per hit.
 	var spiral := _run(true)
 	spiral.grant_start_mass(400.0)
-	spiral.damage(40.0 / spiral.blow_size(), "t")
+	spiral.damage(40.0 / ChallengeDials.blow_size(), "t")
 	_check("spiral metrics", spiral.metrics["class_drops"] >= 1 and spiral.metrics["heft_at_hits"].size() == 1
 			and spiral.metrics["min_heft"] > 0.0 and spiral.metrics["min_heft"] == spiral.heft(),
 		"drops %d, heft at hits %s, min heft %.2f" % [spiral.metrics["class_drops"], spiral.metrics["heft_at_hits"], spiral.metrics["min_heft"]])
 	# Hull regeneration never regenerates scrap, and wear never touches the hull.
 	var regen := _run(true, true)
 	regen.grant_start_mass(100.0)
-	regen.damage(25.0 / regen.blow_size(), "t")
+	regen.damage(25.0 / ChallengeDials.blow_size(), "t")
 	regen.since_damage = 99.0
 	regen.advance(4.0)
 	var mass_after_regen := regen.mass
@@ -151,7 +151,7 @@ func _unit_checks() -> void:
 	base.mitigation = 0.9
 	var base_hits := []
 	base.events.player_hit.connect(func(a: float, _s: String): base_hits.append(a))
-	base.damage(12.0 / base.blow_size(), "t")
+	base.damage(12.0 / ChallengeDials.blow_size(), "t")
 	base.wear_on = true
 	base.wear_step(60.0, 14.0, 14.0, true)
 	var expect_heft := 1.0 + 100.0 / 450.0 + 0.2
@@ -309,7 +309,7 @@ func _armor_game_checks() -> void:
 	# A hit spills clusters into the field and the gauge on the HUD loses plates.
 	var spill_from: float = run.mass
 	var hull_from: float = run.hp
-	run.damage(10.0 / run.blow_size(), "test")
+	run.damage(10.0 / ChallengeDials.blow_size(), "test")
 	_check("hit spills", build.scrap.recovery_count() >= 1 and build.scrap.recovery_count() <= 6 and run.mass < spill_from
 			and build.scrap.recovery_value() == int(round((spill_from - run.mass) * 0.75))
 			and is_equal_approx(hull_from - run.hp, (spill_from - run.mass) / run.scrap_per_hp),
@@ -364,7 +364,7 @@ func _armor_game_checks() -> void:
 	_check("armour heft is scrap alone", heft_from_scrap and is_equal_approx(run.heft(), 1.0 + run.mass / 450.0),
 		"a part adds no heft in armour mode: heft %.4f" % run.heft())
 	# The run log carries the metrics in armour mode.
-	run.damage(5.0 / run.blow_size(), "test")
+	run.damage(5.0 / ChallengeDials.blow_size(), "test")
 	_game.run_log._write("lost")
 	var line := _last_line(_game.run_log.storage_dir.path_join("runs.ndjson"))
 	var parsed = JSON.parse_string(line) if line != "" else null
@@ -388,7 +388,7 @@ func _item_and_arena_checks() -> void:
 	var hull_before: float = run.hp
 	var hull_metric: float = run.metrics["hull_damage"]
 	var light_from: float = run.mass
-	run.damage(3.0 / run.blow_size(), "test")
+	run.damage(3.0 / ChallengeDials.blow_size(), "test")
 	var posted := false
 	for c in build.bus.pending:
 		if c.kind == build.Triggers.Kind.ON_DAMAGE_TAKEN:
@@ -408,7 +408,7 @@ func _item_and_arena_checks() -> void:
 	var mass_free := true
 	for i in 200:
 		var before: float = run.mass
-		run.damage(1.0 / run.blow_size(), "test")
+		run.damage(1.0 / ChallengeDials.blow_size(), "test")
 		if run.mass == before:
 			glanced += 1
 		else:
@@ -421,7 +421,7 @@ func _item_and_arena_checks() -> void:
 	build.recompute()
 	run.mass = 0.0
 	run.hp = 30.0
-	run.damage(50.0 / run.blow_size(), "test")
+	run.damage(50.0 / ChallengeDials.blow_size(), "test")
 	var ward_hp: float = run.hp
 	_check("ward item in the order", is_equal_approx(ward_hp, run.max_hp * 0.2) and run.alive(),
 		"lethal hit at 30 hull, ward held it at %.1f (floor %.1f)" % [ward_hp, run.max_hp * 0.2])
@@ -439,7 +439,7 @@ func _item_and_arena_checks() -> void:
 	var destroyed_before: float = run.metrics["destroyed"]
 	var arena_before: float = run.metrics["arena_destroyed"]
 	var mass_pre: float = run.mass
-	run.damage(10.0 / run.blow_size(), "brindle_charge")
+	run.damage(10.0 / ChallengeDials.blow_size(), "brindle_charge")
 	var lost: float = mass_pre - run.mass
 	flow.state = saved_state
 	_check("no uncollectable spill in the arena", lost > 0.0 and build.scrap.recovery_count() == 0
@@ -453,7 +453,7 @@ func _off_game_checks() -> void:
 	run.add_part("boost_coil", "test")
 	run.add_scrap(90, Vector3.ZERO)
 	var hp_before: float = run.hp
-	run.damage(12.0 / run.blow_size(), "test")
+	run.damage(12.0 / ChallengeDials.blow_size(), "test")
 	var mass_before: float = run.mass
 	_check("off: damage path", not run.armor_mode and is_equal_approx(run.hp, hp_before - 12.0) and run.mass == mass_before and _game.build.scrap.recovery_count() == 0,
 		"12 damage: hp %.0f -> %.0f, mass %.0f untouched, no spill" % [hp_before, run.hp, run.mass])

@@ -110,7 +110,7 @@ func _run() -> void:
 		and run.max_hp == before["max_hp"] and moved.is_empty() and _cues.is_empty(),
 		"mass %.0f, hp %.0f, max hp %.0f, moved %s, cues %s" % [run.mass, run.hp, run.max_hp, moved, _cues])
 	var hp_before: float = run.hp
-	run.damage(12.0 / run.blow_size(), "t")
+	run.damage(12.0 / ChallengeDials.blow_size(), "t")
 	_t.check("held: armour takes three quarters of a hit", is_equal_approx(run.armour_share, 0.75), "share %.2f" % run.armour_share)
 	_t.check("a 12 HP hit on 200 mass costs 22.5 scrap and 3 HP", is_equal_approx(run.mass, 177.5) and is_equal_approx(run.hp, hp_before - 3.0),
 		"mass %.1f, hp %.0f" % [run.mass, run.hp])

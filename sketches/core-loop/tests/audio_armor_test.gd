@@ -1,6 +1,5 @@
 extends SceneTree
 
-const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")

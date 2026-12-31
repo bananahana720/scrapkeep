@@ -42,9 +42,6 @@ class Run extends RefCounted:
 	var stage := 1
 	var last := false
 
-	func blow_size() -> float:
-		return 1.0
-
 	func took_last_health() -> bool:
 		return last or "--plant-one-size" in OS.get_cmdline_user_args()
 
