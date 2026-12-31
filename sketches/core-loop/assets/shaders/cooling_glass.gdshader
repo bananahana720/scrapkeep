@@ -10,10 +10,13 @@ uniform bool flies = false;
 // How much stands in the way where one looks straight through it.
 uniform float body = 0.30;
 
+// The heat of what is left on the pipe. It goes from the edge in: the thick foot is the last to go dark.
+instance uniform float warm = 0.0;
+
 varying float heat;
 
 void vertex() {
-	heat = flies ? COLOR.r : 0.0;
+	heat = flies ? COLOR.r : clamp(warm * 1.6 - 0.6 * smoothstep(-0.45, 0.2, VERTEX.y), 0.0, 1.0);
 }
 
 void fragment() {

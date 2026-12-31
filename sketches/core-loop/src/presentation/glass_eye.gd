@@ -4,6 +4,7 @@ extends RefCounted
 const GlassWare := preload("res://src/presentation/glass_ware.gd")
 const GroundLie := preload("res://src/world/ground_lie.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const HeatWorks := preload("res://src/world/heat_works.gd")
 const KIT := preload("res://assets/models/kilns/yard_eye.glb")
 const GLASS := preload("res://assets/shaders/eye_glass.gdshader")
 
@@ -15,6 +16,8 @@ const ROUND := 72
 const DEEP := 16
 const REST := 0.12
 const BLOW := 3.0
+# The light is at the rim so long after a blow.
+const RUNS_S := 0.18
 
 
 static func view(r: Dictionary, ground: Callable) -> Node3D:
@@ -27,6 +30,8 @@ static func view(r: Dictionary, ground: Callable) -> Node3D:
 	look.shader = GLASS
 	look.set_shader_parameter("radius", r.size.x * 0.5)
 	look.set_shader_parameter("light", REST)
+	look.set_shader_parameter("share", 0.0)
+	look.set_shader_parameter("runs", HeatWorks.EYE_FADE_S / RUNS_S)
 	out.material_override = look
 	var ring := MeshInstance3D.new()
 	var iron: Mesh = GlassWare.parts(KIT)["Ring"]
@@ -70,5 +75,10 @@ static func _round(radius: float) -> ArrayMesh:
 static func burn(view_of: GeometryInstance3D, share: float) -> void:
 	var look: ShaderMaterial = view_of.material_override
 	var light := FlashGuard.spike(REST, REST + BLOW * share)
+	var before: float = look.get_shader_parameter("share")
+	if share != before:
+		if share > before:
+			look.set_shader_parameter("peak", share)
+		look.set_shader_parameter("share", share)
 	if look.get_shader_parameter("light") != light:
 		look.set_shader_parameter("light", light)

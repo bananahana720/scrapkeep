@@ -26,6 +26,8 @@ const CLOUDS := 3
 # It bursts where the ball is so long after, or its whole show would be behind the camera.
 const STEAM_AHEAD_S := 0.4
 const STEAM_AHEAD_M := 14.0
+# How hot a ball steams as much as a bubble that bursts.
+const POPS := 0.0
 const FLAME_MPS := 6.0
 # Lights outlive a stage, so there are always the same few, and they go to what burns nearest to the ball.
 const LIGHTS := 6
@@ -83,6 +85,7 @@ func show_works(ball_ref, from: HeatWorks, ground := Callable()) -> void:
 		_steam(at + (Vector3(velocity.x, 0.0, velocity.z) * STEAM_AHEAD_S).limit_length(STEAM_AHEAD_M), heat))
 	# What was in the kiln goes up out of its stump.
 	works.burst.connect(func(at: Vector3) -> void: _steam(at, 1.0))
+	var _steams := works.popped.connect(_steam.bind(POPS))
 
 
 func _view(r: Dictionary) -> Node3D:
