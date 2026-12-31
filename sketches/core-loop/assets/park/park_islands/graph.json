@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "aa09a8875b61a555038e1e6624ec0f859f3de43346819f4ffb3d488918d36bf6",
+  "bake_sha256": "83dd5115f80fefdae66e09be3bec0923f43b07d5b4d30a6797e3b7ae03c1e04b",
   "beacon_ok": true,
   "breaches": [
     {
@@ -15,41 +15,47 @@
       "rule": "sight"
     },
     {
-      "action": "move",
-      "detail": "166 m from saddle_seam, want at least 200",
+      "action": "log",
+      "detail": "detour unreachable m from the line to the pay point, want 150 to 600",
       "pocket": "bounty_ore_bench",
-      "rule": "door_to_door"
+      "rule": "detour"
     },
     {
-      "action": "move",
-      "detail": "166 m from bounty_ore_bench, want at least 200",
-      "pocket": "saddle_seam",
-      "rule": "door_to_door"
+      "action": "log",
+      "detail": "reward detour 318 m is not larger than the risk's unreachable m",
+      "pocket": "cache_east_wing",
+      "rule": "detour_order"
+    },
+    {
+      "action": "fix",
+      "detail": "the larger detour (unreachable m) pays common, rare, want rare only",
+      "pocket": "bounty_ore_bench",
+      "rule": "pay"
     }
   ],
-  "bytes": 175942,
-  "edges": 38912,
+  "bytes": 177145,
+  "edges": 39006,
   "files": {
-    "deposits.bin": "28a6d9bacadf2e1b0eb20e3386c59a01d17ed5b7d71d92ecee3dc3927e0ec434"
+    "deposits.bin": "8abd03d65e71de8b3c603f218709c73ed1519cb0405681d18ac1ab33a73463ed"
   },
   "first_failed": "",
   "flags": {
     "deck": 0,
-    "door_ok": 4295,
+    "door_ok": 4310,
     "line": 239,
-    "open": 5213,
-    "sight_ok": 5880,
-    "under": 35188
+    "open": 5228,
+    "sight_ok": 5895,
+    "under": 35173
   },
-  "full_visit_m": 2442,
-  "full_visit_ratio": "1.893",
-  "graph_sha256": "cf1ca2dd09513cdbf4d85b39127dd6664c4b359c6e0420d9d1a2c0040e7af110",
+  "full_visit_m": -1,
+  "full_visit_ratio": "unreachable",
+  "graph_sha256": "122a09084ce35e4bfe5453c135286358e467ca1078f1aae95dc0c9b44100e1ee",
   "line_errors": [],
   "line_path_nodes": 93,
   "longest_est_m": 1738,
   "map": "park_islands",
   "nodes": 40401,
-  "park_sha256": "75b085340a4a0a6b58d559bcdd6873ba1a018f80c3f514f570d750baedb13df6",
+  "park_sha256": "2c6fad8ec20ec75fe63572e7589d9681b7254ff826eeb1b42afc63f948e69031",
   "pockets": [
     {
       "clear_ring": [],
@@ -106,21 +112,21 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 620,
-      "d_spawn": 981,
-      "detour_m": 269,
+      "d_landmark": 712,
+      "d_spawn": -1,
+      "detour_m": -1,
       "door_at": [
-        -248,
-        40
+        -328,
+        -48
       ],
-      "door_m": 269,
+      "door_m": -1,
       "flags": [
         "open",
         "door_ok"
       ],
       "id": "bounty_ore_bench",
       "kind": "hauler_bounty",
-      "nearest_door": 166,
+      "nearest_door": 297,
       "nearest_door_id": "saddle_seam",
       "pay_named": "",
       "pay_rarities": [
@@ -257,7 +263,7 @@
       ],
       "id": "saddle_seam",
       "kind": "cracked_wall",
-      "nearest_door": 166,
+      "nearest_door": 297,
       "nearest_door_id": "bounty_ore_bench",
       "pay_named": "",
       "pay_rarities": [],
@@ -266,7 +272,7 @@
       "site": "loom_deck"
     }
   ],
-  "reward_ratio": "0.761",
+  "reward_ratio": "unreachable",
   "ride_edges": 28,
   "routes": {
     "east": [],
@@ -290,9 +296,9 @@
   "targets": [
     {
       "name": "full_visit_ratio",
-      "ok": true,
+      "ok": false,
       "target": "at most 3.0",
-      "value": 1.893
+      "value": -1.0
     }
   ],
   "tool_sha256": "5ca780e3211241522b79e7dc0eba4ca6ecdc0d0a9239d9dabebe0fddd7be1c1d",
@@ -331,6 +337,14 @@
         "viable": false
       },
       {
+        "cost": 786.9,
+        "d_landmark": 612.5,
+        "name": "race_pier",
+        "on_route": false,
+        "rank": 2,
+        "viable": true
+      },
+      {
         "cost": 293.7,
         "d_landmark": 1027.7,
         "name": "tram_head",
@@ -363,11 +377,11 @@
         "viable": true
       }
     ],
-    "count": 54,
+    "count": 55,
     "crossings": {
       "drop": 13,
       "ride": 25,
-      "walk": 63
+      "walk": 64
     },
     "hidden": [
       {
