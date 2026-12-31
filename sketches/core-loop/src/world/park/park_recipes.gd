@@ -710,7 +710,7 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 		tag_cover(node, row)
 	node.name = "Landmark_%s" % String(row.get("id", "landmark"))
 	node.set_meta("landmark_kind", kind)
-	RecipeProps.place_effect(node, park.get("map", ""), "landmark", kind)
+	var _made := RecipeProps.place_effect(node, park.get("map", ""), "landmark", kind)
 	if kind == "sky_island":
 		IsleRig.attach(node, null if node.has_meta("landmark_proxy") else _tip_shape(row))
 		node.add_to_group(MOVING_GROUP)

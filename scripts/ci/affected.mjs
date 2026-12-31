@@ -9,6 +9,9 @@ import { matchContractPacks } from "./contract-packs.mjs";
 const GODOT_PATTERN = /^sketches\/core-loop\//;
 const GODOT_MEDIUM_THRESHOLD = 4;
 const GODOT_SHARD_THRESHOLD = 8;
+// quirk: a batch of 300 files gave each of 4 machines about an hour of tests, and GitHub stops the job at 45 minutes.
+// quirk: 8 leaves 12 of the 20 machines to everyone else.
+const GODOT_BATCH_THRESHOLD = 60;
 const GODOT_PARK_PATTERN = /^sketches\/core-loop\/(?:.*\/)?(?:parks?\/|park_[^/]*$)/;
 const GODOT_HUB_PATTERN =
   /^sketches\/core-loop\/(?:src\/game\.gd|src\/movement\/(?:intent|tuning|augments)\.gd|src\/core\/(?:palette|class_def|event_kinds|game_events|run_state|ability_state|profile|park_defs|stage_defs|sim_clock)\.gd|src\/build\/(?:parts|part_offers)\.gd|src\/combat\/(?:threat_grammar|warden|roster|weapons)\.gd|src\/world\/(?:terrain|director|world)\.gd|src\/presentation\/(?:sfx_bank|harmony|audio|hero_assets)\.gd|tests\/support\/.*\.gd|tools\/bot_driver\.gd)$/;
@@ -45,7 +48,8 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
     (godotFiles.length >= GODOT_SHARD_THRESHOLD ||
       godotFiles.some((f) => GODOT_PARK_PATTERN.test(f) || GODOT_HUB_PATTERN.test(f)));
   const godotMedium = godot && !godotWide && godotFiles.length >= GODOT_MEDIUM_THRESHOLD;
-  const godot_shards = godotWide ? 4 : godotMedium ? 2 : 1;
+  const godotBatch = godotFiles.length >= GODOT_BATCH_THRESHOLD;
+  const godot_shards = godotBatch ? 8 : godotWide ? 4 : godotMedium ? 2 : 1;
   const godot_matrix = JSON.stringify(Array.from({ length: godot_shards }, (_, i) => i + 1));
   const node = workflowTouched || godot || files.some((f) => NODE_PATTERN.test(f));
   const docs = workflowTouched || files.some((f) => DOCS_PATTERN.test(f));

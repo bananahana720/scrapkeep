@@ -8,9 +8,12 @@ extends SceneTree
 # Rivet's bar reads ab_rivet_weapon, ab_rivet_special, ab_rivet_line, ab_rivet_move, ab_rivet_smash.
 
 const Game := preload("res://src/game.gd")
+const Audio := preload("res://src/presentation/audio.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
+const BallGauge := preload("res://src/ui/ball_gauge.gd")
+const InstrumentDisplay := preload("res://src/ui/instruments/instrument_display.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 
@@ -23,7 +26,8 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 #     feed) makes the special active and fills its gauge, which the HUD hands to the reticle
 #     ring; letting go fires it and puts the slot to cooling;
 #   - a malformed record empties the bar instead of drawing it;
-#   - a slot whose cooldown ends swells once, and the pips and swell wear the class shape.
+#   - a slot whose cooldown ends swells once, and the pips and swell wear the class shape;
+#   - low health is heard once, a moment after the flag, and again only after it was over.
 
 const PILOTS := ["sable", "rivet", "kest"]
 # The bar is slots 1, 2 and 3 on the number keys, then the move and the slam on the keys that
@@ -35,6 +39,7 @@ const KEYS := {"sable": ["key_1", "key_2", "key_3", "key_rmb", "key_ctrl"],
 # so its F chip follows the five class slots (active_rack.gd slot_record).
 const ACTIVE_CHIP := {"id": "active_scrap_rocket", "icon": "cat_damage", "key": "key_f"}
 const CHARGE_TICKS := 45
+const FRAME_S := 0.0125
 
 var _game
 var _source
@@ -121,6 +126,7 @@ func _physics_process(_delta: float) -> bool:
 						% [special["state"], special["cooldown_frac"], special["charges"], special["gauge"], _game.hud.reticle.gauge])
 				_check_malformed()
 				_check_pulse()
+				_check_low_hull()
 				print("ui_ability_slots_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 				quit(0 if _failures == 0 else 1)
 				return true
@@ -151,6 +157,27 @@ func _check_pulse() -> void:
 	bar.free()
 	_report("ready pulse", before == 0.0 and after > 0.0 and smash == 0.0 and motif == "chevron",
 		"a cooldown ending swells for %.2f s; leaving the ground does not (%.2f); the bar wears the %s motif" % [after, smash, motif])
+
+
+# Health share, seconds there, and how often hull_low is heard in that time.
+func _check_low_hull() -> void:
+	var gauge := BallGauge.new()
+	var bar := AbilityBar.new()
+	var display := InstrumentDisplay.new()
+	for part: Control in [gauge, bar, display]:
+		root.add_child(part)
+	display.setup(_game, gauge, bar)
+	var heard: Array[int] = []
+	var audio: Audio = _game.presentation.audio
+	for step: Array in [[1.0, 0.5, 0], [0.26, 0.5, 0], [0.24, 0.3, 0], [0.24, 0.1, 1], [0.24, 2.0, 0], [0.34, 0.5, 0], [0.24, 0.5, 0], [0.36, 0.1, 0], [0.24, 0.5, 1]]:
+		gauge.set_health(step[0], 1.0, 0.0)
+		var before := audio.cue_log_total
+		for i in roundi(float(step[1]) / FRAME_S):
+			display._process(FRAME_S)
+		heard.append(audio.cues_since(before).filter(func(cue: Array) -> bool: return cue[1] == "hull_low").size() - int(step[2]))
+	_report("low hull heard once", heard.all(func(off: int) -> bool: return off == 0), "too many or too few by step: %s" % [heard])
+	for part: Control in [display, bar, gauge]:
+		part.free()
 
 
 static func _field(list: Array, key: String) -> Array:

@@ -21,7 +21,7 @@ func _initialize() -> void:
 	run.grant_start_mass(100.0)
 	run.mitigation = 0.005
 	# The armour takes its share of a hit: enough of one for that share to cost all but half a unit.
-	run.damage(10.0 / DamageRule.ARMOUR_SHARE, "probe")
+	run.damage(10.0 / DamageRule.ARMOUR_SHARE / ChallengeDials.blow_size(), "probe")
 	_check(is_equal_approx(run.mass, 0.5), "a mitigated hit leaves mass 0.5, got %s" % run.mass)
 	for i in 3600:
 		run.wear_step(1.0 / 60.0, 14.0, 14.0, true)

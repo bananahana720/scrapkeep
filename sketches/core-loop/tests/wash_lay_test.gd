@@ -29,6 +29,10 @@ func _run() -> void:
 	_land = Terrain.new(ParkDefs)
 	var world := Node3D.new()
 	root.add_child(world)
+	# Terrain3D follows the active camera; without one it prints an ERROR line.
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.make_current()
 	await _land.build(world)
 	_land.use(PARK)
 	var map = _land.map_for(PARK)

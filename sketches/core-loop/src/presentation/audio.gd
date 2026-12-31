@@ -403,6 +403,9 @@ var _virtual_usec := 0.0
 var _ear := TuneEar.new()
 var _pack_ear := TuneEar.new()
 var spinning := ""
+# The packs the boss record on the jukebox plays in turn, and which of them plays.
+var _spin_side: Array = []
+var _spin_part := 0
 var spin_detent := 2
 var _spin_restore := Callable()
 var _spin_replaced := false
@@ -422,6 +425,9 @@ const _START_OTHER := 0
 const _START_OPENING := 1
 const _START_PHASE := 2
 const _START_RECORD := 3
+
+# How long before a part of a boss record ends the next one is put on, in samples.
+const _SPIN_PART_AHEAD := 2 * Harmony.RATE
 
 const _BAND_NONE := 0
 const _BAND_STAGE := 1
@@ -1429,6 +1435,8 @@ var _on_keepalive_thread := false
 var _stage_warm_pumps := 0
 var _last_pumped_frames := 0
 var _node_add_ticks := 0
+# The band was told of the fight that goes on.
+var _fought := false
 var _cached_run_parameters := {}
 var _deferred_landmark_approach := -1.0
 
@@ -1540,6 +1548,7 @@ func _process(delta: float) -> void:
 		_follow_escalation()
 	if mid_poll:
 		_tend_set()
+		_tend_spin_side()
 		_tend_ear(_ear_accum)
 		_ear_accum = 0.0
 		_tend_babble()
@@ -2373,11 +2382,9 @@ func _stage_theme(stage: int) -> int:
 
 
 func _boss_row() -> Dictionary:
-	var stages = ctx.get("stages") if ctx != null else null
-	var run = ctx.get("run") if ctx != null else null
-	if stages == null or run == null:
+	var world := _world_now()
+	if world == 0:
 		return {}
-	var world: int = stages.world_of(int(run.stage))
 	var flow = ctx.get("flow")
 	return flow.boss_row(world) if flow != null and flow.has_method("boss_row") else Worlds.boss_of(world)
 
@@ -2498,6 +2505,8 @@ func _tend_ear(delta: float) -> void:
 		tune_heard.emit(id)
 	# A finale can unlock a take without adding a second copy of its parent record.
 	var pack := _pack_ear.listen(state.pack, delta)
+	for record: String in TuneRows.FOUND_WITH.get(pack, []):
+		tune_heard.emit(record)
 	if pack == "" or not TuneRows.row(pack).is_empty() or ctx == null or ctx.get("root") == null:
 		return
 	var deck = ctx.root.get("radio_deck")
@@ -2527,6 +2536,7 @@ func spin(id: String, live := false, row: Dictionary = {}, at := -1) -> bool:
 		_spin_restore = Callable()
 		_spin_replaced = false
 	spinning = id
+	_spin_side = []
 	engine.cancel_pending()
 	var start := maxi(at, engine.clock)
 	if ace_playing():
@@ -2543,7 +2553,12 @@ func spin(id: String, live := false, row: Dictionary = {}, at := -1) -> bool:
 		_ensure_full_band_bakes()
 		var boss := String(source["boss"])
 		engine.force_track(boss, MusicRows.stage_theme(boss), "1", true)
-		_ace_named(String(source.get("pack", boss)), start, true, true, _START_OTHER if live else _START_RECORD)
+		var opening := String(source.get("pack", boss))
+		_ace_named(opening, start, true, true, _START_OTHER if live else _START_RECORD)
+		if not live:
+			_spin_side = PhaseMusic.record_side(boss, opening, pack_available)
+			_spin_part = 0
+			_read_next_part()
 		return true
 	var zone := String(source["zone"])
 	var zone_theme := MusicRows.stage_theme(zone)
@@ -2576,6 +2591,26 @@ func spin(id: String, live := false, row: Dictionary = {}, at := -1) -> bool:
 	return true
 
 
+# A boss's record at the jukebox plays the whole fight: each phase runs once to its last note, the next
+# comes in on its build, and after the last phase the record goes round again.
+func _tend_spin_side() -> void:
+	if _spin_side.size() < 2 or not ace_playing() or not ace.pending.is_empty():
+		return
+	var end := ace.song_end()
+	if end < 0 or end - ace.clock > _SPIN_PART_AHEAD:
+		return
+	_spin_part = (_spin_part + 1) % _spin_side.size()
+	var _build := _ace_named(_spin_side[_spin_part], end, true, true, _START_RECORD)
+	ace.let_go_at_start()
+	_log_cue(["jukebox", _spin_side[_spin_part], "song_end", end, 1.0])
+	_read_next_part()
+
+
+func _read_next_part() -> void:
+	if _spin_side.size() > 1:
+		read_ace_ahead(MusicRows.resolve(_spin_side[(_spin_part + 1) % _spin_side.size()])["ace_manifest"])
+
+
 func set_spin_detent(detent: int) -> void:
 	spin_detent = clampi(detent, 0, SPIN_ENERGY.size() - 1)
 
@@ -2595,6 +2630,7 @@ func _release_spin() -> void:
 	if spinning == "":
 		return
 	spinning = ""
+	_spin_side = []
 	if _spin_replaced:
 		engine.set_parameter_source(_spin_restore)
 		_spin_restore = Callable()
@@ -3048,7 +3084,7 @@ var _roomed := {}
 var _room_for := ""
 var _room_until_ms := -1
 var _room_scanned_ms := -100000
-var _cue_context := {"motif": ""}
+var _cue_context := {"motif": "", "world": 0}
 const HORDE_SFX_TICK_CAP := 2
 const HORDE_MOOK_TICK_CAP := 1
 const HORDE_GATED_ENEMY_KINDS := ["enemy_rebounded", "enemy_pinned", "swarm_scattered", "tenacity_gained",
@@ -3756,7 +3792,15 @@ func call_end() -> void:
 func cue_context() -> Dictionary:
 	if _cue_context["motif"] != _motif:
 		_cue_context["motif"] = _motif
+	_cue_context["world"] = _world_now()
 	return _cue_context
+
+
+# 0 without a run.
+func _world_now() -> int:
+	var stages = ctx.get("stages") if ctx != null else null
+	var run = ctx.get("run") if ctx != null else null
+	return int(stages.world_of(int(run.stage))) if stages != null and run != null else 0
 
 
 func _admit_horde_event(kind: String, cap := HORDE_MOOK_TICK_CAP) -> bool:
@@ -4312,6 +4356,8 @@ func _connect_all(events) -> void:
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
 	events.blow_glanced.connect(_on_blow_glanced)
+	@warning_ignore("unsafe_method_access")
+	events.death_averted.connect(_on_death_averted)
 	events.player_died.connect(_on_died)
 	events.enemy_killed.connect(_on_kill)
 	events.pack_offshift.connect(func(_kind: String, at: Vector3):
@@ -4352,6 +4398,7 @@ func _connect_all(events) -> void:
 	events.ultimate_landed.connect(_on_ultimate_landed)
 	events.ultimate_cancelled.connect(_on_ultimate_cancelled)
 	events.line_skill_loaded.connect(func(_id: String, _seconds: float): play("line_skill_loaded"))
+	var _heard: Variant = _listen_optional(events, "core_loaded", _on_core_loaded)
 	events.line_skill_fired.connect(_sable_bank)
 	events.stage_content_cleared.connect(func(_reason: String): _sable_bank_wait = false)
 	events.player_died.connect(func(): _sable_bank_wait = false)
@@ -5505,6 +5552,11 @@ func _side_play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound := ""
 		play(kind, db, pitch, bus, sound, priority)
 
 
+func _on_death_averted(_hp: float) -> void:
+	@warning_ignore("return_value_discarded")
+	play("death_averted")
+
+
 func _on_blow_glanced(from: Vector3) -> void:
 	_blow_from = from
 	_side_play("blow_glanced")
@@ -5544,7 +5596,7 @@ func _on_player_hit(amount: float, source: String) -> void:
 # Whether this is one more tick of a harm that lasts, and not a hit (MixRows.HURT_GOES_ON).
 func _harm_goes_on(amount: float, source: String) -> bool:
 	var row: Dictionary = MixRows.HURT_GOES_ON["sources"].get(source, MixRows.HURT_GOES_ON)
-	return amount <= float(row["tick_hp"]) and _harm_at.has(source) and clock - float(_harm_at[source]) <= float(row["within_s"])
+	return amount <= float(row["tick_hp"]) * ChallengeDials.blow_size() and _harm_at.has(source) and clock - float(_harm_at[source]) <= float(row["within_s"])
 
 
 func _tell_harm() -> void:
@@ -5557,7 +5609,7 @@ func _tell_harm() -> void:
 
 func _ordinary_hit() -> float:
 	var run = ctx.get("run")
-	return DamageRule.ordinary(LandingBook.hit_share(int(run.stage) if run != null else 1))
+	return LandingBook.ordinary_hit(int(run.stage) if run != null else 1)
 
 
 func _little_hurt_db() -> float:
@@ -7091,6 +7143,10 @@ func _on_posture_fight(enemy: Node3D) -> bool:
 	return enemy.has_method("fight") and enemy.fight() == "posture"
 
 
+func _on_core_loaded(_at: Vector3) -> void:
+	var _voice: Variant = play("core_loaded")
+
+
 func _posture_note_ratio(enemy: Node3D) -> float:
 	var midis := SfxBank.break_midis(POSTURE_PHRASE)
 	var quarter := clampi(int(enemy.posture() / POSTURE_QUARTER), 0, midis.size() - 1)
@@ -7575,6 +7631,12 @@ func sample_run_parameters() -> Dictionary:
 	elif is_inside_tree():
 		enemies = get_tree().get_nodes_in_group("enemy")
 	var values := {"threat": run_threat(at, forward, enemies, parameter_threat_weights, parameter_threat_range)}
+	var fights := _blows_traded()
+	if not fights:
+		values["threat"] = minf(values["threat"], MixRows.WAITING_THREAT)
+	elif not _fought:
+		engine.parameters_fight_met()
+	_fought = fights
 	values["speed"] = ctx.player.speed_fraction()
 	values["chain"] = chain_fader(int(ctx.player.chain.combo) if ctx.player.get("chain") != null else 0)
 	var map_id: String = ctx.flow.stage_def().get("map", "")
@@ -7611,6 +7673,13 @@ func _armour_reading() -> Dictionary:
 	# A run reads as low on armour only once it has built some to lose.
 	_parameter_armour_built = _parameter_armour_built or armour >= MusicEngine.ARMOUR_STRIP_AT
 	return {"armour": armour} if _parameter_armour_built else {}
+
+
+# Machines that stand or work near the ball are no fight yet, however many (screen_busy.gd says what is one).
+func _blows_traded() -> bool:
+	var game: Object = ctx
+	var busy: Node = game.get("screen_busy")
+	return busy == null or bool(busy.call("fighting"))
 
 
 static func chain_fader(links: int) -> float:
