@@ -670,7 +670,8 @@ func _surfaces(arena: Node3D) -> void:
 					lmat.emission = Color("e8edf0")
 					lmat.emission_energy_multiplier = FlashGuard.emit(1.9)
 					lamp_bulb.set_surface_override_material(0, lmat)
-					lamp_bulb.set_surface_override_material(1, mast_mat)
+					# Bare iron: the mast's own steel paints by vertex colour, and the lamp's would come out orange.
+					lamp_bulb.set_surface_override_material(1, _calm_steel(Color("34363a"), 0.52, 0.66))
 					lamp_bulb.position = Vector3(0.0, -float(rules.MAST_HEIGHT) * 0.5 + 3.1, 1.15)
 					lamp_bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					view.add_child(lamp_bulb)
