@@ -93,8 +93,8 @@ func _sail_over(speed: float, wait: float) -> Vector3:
 func _key_rules() -> void:
 	var keys: Object = _g.hud.key_glyphs
 	keys.teach(SAIL, "jump", "ab_kest_glide", Vector3.INF, true)
-	_t.check("the key waits for no voice line and no other key", keys._lesson_now(0.0, {"hushed": true}, false) == SAIL)
-	_t.check("its track says: hold", keys._holds(SAIL))
+	_t.check("the key waits for no voice line and no other key", keys.lesson_now(0.0, {"hushed": true}, false) == SAIL)
+	_t.check("its track says: hold", keys.holds(SAIL))
 	keys.forget(SAIL)
 	var net: Object = _g.world.catch_net
 	var was: String = net.state

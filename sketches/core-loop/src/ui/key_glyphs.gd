@@ -323,7 +323,7 @@ func _take_down(id: String) -> void:
 	shown = shown.filter(func(prompt: Dictionary) -> bool: return prompt["verb"] != id)
 
 
-func _lesson_now(delta: float, view: Dictionary, alone: bool) -> String:
+func lesson_now(delta: float, view: Dictionary, alone: bool) -> String:
 	for id: String in _lessons.keys():
 		if profile.uses(id) > 0:
 			_lessons.erase(id)
@@ -526,7 +526,7 @@ func step(delta: float, view: Dictionary) -> void:
 	if not pull.is_empty() and urgent == "" and (pull["on"] or not lunch_asks):
 		_points[PULL] = pull["at"]
 		candidates = [{"verb": PULL, "state": "", "word": pull["word"]}]
-	var lesson := _lesson_now(delta, view, candidates.is_empty())
+	var lesson := lesson_now(delta, view, candidates.is_empty())
 	if lesson != "":
 		_points[lesson] = _lessons[lesson].at if _lessons[lesson].at.is_finite() else _points["boost"]
 		if _lessons[lesson].pressing and urgent == "":
@@ -1204,7 +1204,7 @@ func _placements() -> Array:
 			continue
 		if prompt["verb"] in RETICLE_VERBS:
 			var gap := (cam.get_viewport().get_visible_rect().size * 0.5 + Vector2(0.0, AimReticle.meter_radius())).round()
-			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"] if prompt["verb"] in WORDED else "", "glyph": _glyph(prompt["verb"]), "hold": _holds(prompt["verb"]), "icon": ""})
+			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"] if prompt["verb"] in WORDED else "", "glyph": _glyph(prompt["verb"]), "hold": holds(prompt["verb"]), "icon": ""})
 			continue
 		var verb: String = prompt.verb
 		var by_ball := (_lessons.has(verb) and not on_thing(verb)) or (verb in BALL_VERBS and not on_thing(verb)) \
@@ -1218,7 +1218,7 @@ func _placements() -> Array:
 			at += PULL_OFFSET if verb == PULL else THING_OFFSET
 		var alone := on_thing(verb)
 		out.append({"verb": verb, "at": at, "anchor_x": anchor_x, "word": prompt["word"] if verb in WORDED else "",
-			"glyph": _glyph(verb), "hold": _holds(verb), "face": _drawn_face() if verb == PULL else {}, "icon": "" if alone or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
+			"glyph": _glyph(verb), "hold": holds(verb), "face": _drawn_face() if verb == PULL else {}, "icon": "" if alone or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
 	if not out.is_empty():
 		_clear_sight(cam, ball, out)
 	return out.filter(func(item: Dictionary): return not item.get("off", false))
@@ -1277,7 +1277,7 @@ func _drawn_face() -> Dictionary:
 
 
 # The track under a key says: hold it.
-func _holds(verb: String) -> bool:
+func holds(verb: String) -> bool:
 	return verb in [PULL, "bail", "sail"] or (verb == "winch" and _line == "world")
 
 
