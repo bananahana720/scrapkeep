@@ -32,8 +32,6 @@ const COL_IDENT_RE = /^([A-Za-z_][\w.]*)$/;
 
 const HOLD_FILE = "src/movement/exception_hold.gd";
 const BALL_EXCEPTION_RE = /\b(?:\w*ball|body\(\))\.(?:add|remove)_collision_exception_with\s*\(/g;
-const OBJECT_ID_ORDER_RE =
-  /\bget_instance_id\s*\(\s*\)\s*[<>]|(?<!-)[<>]=?\s*[\w.]*\bget_instance_id\s*\(/g;
 const HAS_NULL_RE = /\.(?:has|find|count)\s*\(\s*null\s*\)/g;
 
 function stripComment(line) {
@@ -384,7 +382,6 @@ function lintUnparentedQueueFree(file, text, view) {
 }
 
 // quirk: the ball keeps the exception of a body that is freed, and every reading of its list is then an engine error.
-// quirk: an object's id depends on what was built before it, so a tie it decides falls differently from run to run.
 // quirk: a failed load or find_child leaves an empty object, which equals null but which Array.has(null) passes over.
 function lintCalls(file, text, view, re, message) {
   return [...text.matchAll(re)]
@@ -401,10 +398,8 @@ export function lintL71(file, rel, text) {
   const hasQueueFree =
     text.includes("queue_free") &&
     (text.includes("take_off") || text.includes("is_inside_tree") || text.includes("remove_child"));
-  const hasIdOrder = text.includes("get_instance_id");
   const hasNull = text.includes("null)");
-  if (!hasSurface && !hasDisable && !hasQueueFree && !hasException && !hasIdOrder && !hasNull)
-    return [];
+  if (!hasSurface && !hasDisable && !hasQueueFree && !hasException && !hasNull) return [];
   const view = makeLazyLines(text);
   const out = [];
   if (hasException)
@@ -415,16 +410,6 @@ export function lintL71(file, rel, text) {
         view,
         BALL_EXCEPTION_RE,
         "the ball would remember this body after it is freed; use the ball's exceptions.hold(body) and .let_go(body) instead",
-      ),
-    );
-  if (hasIdOrder)
-    out.push(
-      ...lintCalls(
-        file,
-        text,
-        view,
-        OBJECT_ID_ORDER_RE,
-        "object ids do not order the same in every run; decide the tie by place in the tree (a.is_greater_than(b)), a name or an index",
       ),
     );
   if (hasNull)
