@@ -188,11 +188,12 @@ func shut_plate(ball: Vector3, toward: Vector3, color: Color) -> void:
 	var way := Vector3(toward.x, 0.0, toward.z).normalized()
 	if way == Vector3.ZERO:
 		return
-	for band in PLATE_BANDS:
+	for band: float in PLATE_BANDS:
 		var points := PackedVector3Array()
+		var _sized := points.resize(PLATE_POINTS)
 		for i in PLATE_POINTS:
 			var turn := lerpf(-PLATE_HALF_RAD, PLATE_HALF_RAD, float(i) / (PLATE_POINTS - 1))
-			points.append(ball + way.rotated(Vector3.UP, turn) * (PLATE_M - absf(band) * 0.3) + Vector3.UP * band)
+			points[i] = ball + way.rotated(Vector3.UP, turn) * (PLATE_M - absf(band) * 0.3) + Vector3.UP * band
 		ribbon(points, color, PLATE_WIDTH)
 
 
