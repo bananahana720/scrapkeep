@@ -98,13 +98,14 @@ func _run() -> void:
 	for i in 20:
 		ball.at.z += 0.4
 		view._process(1.0 / 60.0)
-	var push: Variant = pictures[4].get_instance_shader_parameter("push")
-	t.check("hot glass swings aside from a ball that goes by", push is Vector3 and push.x < -0.03, str(push))
+	var glass: GeometryInstance3D = pictures[4]
+	var push: Variant = glass.get_instance_shader_parameter("push")
+	var _aside := t.check("hot glass swings aside from a ball that goes by", push is Vector3 and push.x < -0.03, str(push))
 	var puffs := _steam(view)
 	ball.at = Vector3(0, 1, 300)
 	go.call(0.1)
 	t.check("a burst bubble is gone", not pictures[4].visible)
-	t.check("and steams where it was", _steam(view) == puffs + 1, "%d clouds before, %d after" % [puffs, _steam(view)])
+	var _steams := t.check("and steams where it was", _steam(view) == puffs + 1, "%d clouds before, %d after" % [puffs, _steam(view)])
 	ball.at = Vector3(0, 1, 200)
 	works.rows[3].wait = 0.05
 	go.call(0.2)

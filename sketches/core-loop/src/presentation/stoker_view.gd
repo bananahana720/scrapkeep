@@ -433,7 +433,8 @@ func _mind_the_bar(i: int, view: Dictionary, one: Dictionary, body: CrewBody, de
 	if i < 2 and crew.state != Stokers.TIPPED and crew.state != Stokers.RUNAWAY and one.winds <= 0.0:
 		var right := crew.cart_way.cross(Vector3.UP)
 		var off: Vector3 = one.at - crew.cart_at
-		var mine: float = (crew.row.spots[i] as Array)[0]
+		var spot: Array = crew.row.spots[i]
+		var mine: float = spot[0]
 		near = absf(off.dot(right) - mine) < 0.45 and absf(off.dot(crew.cart_way) + 2.7) < 0.4 and crew.cart_way.dot(one.way) > 0.8
 		for k in 2:
 			var bar := Vector3(clampf(mine + BAR.x * (2 * k - 1), -0.80, 0.80), BAR.y, BAR.z)
@@ -471,7 +472,9 @@ func _duck(i: int, view: Dictionary, body: CrewBody) -> void:
 
 # A ball that glows is what they work for. All look, the one with free hands claps.
 func _look_at_the_ball(i: int, view: Dictionary, body: CrewBody, delta: float) -> void:
-	var there: Vector3 = body.root.affine_inverse() * crew.to_local(crew.ball.shown_position())
+	var ball: Object = crew.ball
+	var seen: Vector3 = ball.call("shown_position")
+	var there: Vector3 = body.root.affine_inverse() * crew.to_local(seen)
 	var glows: bool = crew.works.glow.value > GLOWS and there.length() < WATCHES_M and crew.state != Stokers.BRACE and view.load <= 0.0 and view.act >= DONE
 	view.glad = move_toward(view.glad, float(glows), delta / 0.3)
 	var sees: bool = glows or view.load > 0.0 or view.act < DONE or view.minds > 0.5
@@ -521,7 +524,7 @@ func _let_fly(view: Dictionary) -> void:
 
 
 func _shovel_pose(view: Dictionary, body: CrewBody, delta: float) -> void:
-	_keys.resize(10)
+	var _size := _keys.resize(10)
 	if view.act < DONE:
 		CrewBody.keyed(SHOVELS, view.act, _keys)
 	else:
@@ -548,7 +551,7 @@ func _shovel_pose(view: Dictionary, body: CrewBody, delta: float) -> void:
 
 
 func _hurl_pose(view: Dictionary, body: CrewBody) -> void:
-	_keys.resize(10)
+	var _size := _keys.resize(10)
 	CrewBody.keyed(HURLS, view.act, _keys)
 	var most := 1.0 - smoothstep(0.2, DONE, view.act)
 	body.hips_yaw = lerpf(body.hips_yaw, _keys[0] * (RUNNING if body.feet.walking else 1.0), most)
@@ -569,8 +572,9 @@ func _lay_shovel(view: Dictionary, one: Dictionary, body: CrewBody) -> void:
 	var over: Vector3 = view.over
 	var beside := Vector3.UP.cross(over).normalized()
 	var flung: Dictionary = one.flung
+	var lands: Vector3 = flung.to
 	var left := pow(1.0 - minf(1.0, float(view.lies) / ROLLS_S), 2.0)
-	var spot: Vector3 = _grounded((flung.to as Vector3) - beside * 0.35 * float(view.side) + over * 0.75) + Vector3.UP * 0.10
+	var spot: Vector3 = _grounded(lands - beside * 0.35 * float(view.side) + over * 0.75) + Vector3.UP * 0.10
 	var flat := Transform3D(Basis(Vector3.UP, atan2(beside.x, beside.z) + 2.5 * left), spot)
 	var drop: Transform3D = view.drop
 	var at := drop.interpolate_with(flat, 1.0 - left)
@@ -587,17 +591,17 @@ func _load_at(view: Dictionary) -> Vector3:
 
 
 func _show_load(view: Dictionary, body: CrewBody) -> void:
-	var load := body.piece("Load")
+	var coal := body.piece("Load")
 	# It shows when the blade or the hand comes up with it.
-	load.visible = view.load > 0.5
-	if not load.visible:
+	coal.visible = view.load > 0.5
+	if not coal.visible:
 		return
 	if body.has_tool:
 		var tool := body.held
-		load.transform = Transform3D(tool.basis, tool * Vector3(0.0, 0.12, -BLADE_M))
+		coal.transform = Transform3D(tool.basis, tool * Vector3(0.0, 0.12, -BLADE_M))
 	else:
 		var hand := body.piece("HandR").transform
-		load.transform = Transform3D(hand.basis, hand * Vector3(0.0, 0.05, -0.20))
+		coal.transform = Transform3D(hand.basis, hand * Vector3(0.0, 0.05, -0.20))
 
 
 # --- struck ---
@@ -636,13 +640,13 @@ func _tumble(view: Dictionary, one: Dictionary, delta: float) -> void:
 	var falls := smoothstep(0.0, LIES_DOWN_S, t)
 	var rises := smoothstep(0.1, 0.85, up)
 	var lying := Basis(tips.get_rotation_quaternion().slerp(turned.get_rotation_quaternion(), falls))
-	var basis := Basis(lying.get_rotation_quaternion().slerp(stood.get_rotation_quaternion(), rises))
+	var turn := Basis(lying.get_rotation_quaternion().slerp(stood.get_rotation_quaternion(), rises))
 	var arc := 4.0 * t / FLIES_S * (1.0 - t / FLIES_S) if t < FLIES_S else 0.0
 	var hop := 0.13 * sin(PI * (t - FLIES_S) / 0.22) if t > FLIES_S and t < FLIES_S + 0.22 else 0.0
 	var low := lerpf(MIDDLE_M, THICK_M, falls)
 	var middle := ground + Vector3.UP * (lerpf(low, MIDDLE_M - 0.20 * sin(PI * up), rises) + FLIES_M * arc + hop)
 	body.floor_y = ground.y
-	body.root = Transform3D(basis, middle - basis * (Vector3.UP * MIDDLE_M))
+	body.root = Transform3D(turn, middle - turn * (Vector3.UP * MIDDLE_M))
 	_flail(one, body, t, up)
 	if one.down <= 0.0:
 		view.lies = 0.0
@@ -685,9 +689,11 @@ func _flail(one: Dictionary, body: CrewBody, t: float, up: float) -> void:
 # A pot in the air, and on the ground the ring it will come down in: it closes as the pot falls.
 func _show_pots() -> void:
 	var row: Dictionary = crew.row
+	var first: CrewBody = _folk[0].body
+	var coal: MeshInstance3D = first.piece("Load")
 	while _pots.size() < crew.pots.size():
 		var pot := MeshInstance3D.new()
-		pot.mesh = (_folk[0].body as CrewBody).piece("Load").mesh
+		pot.mesh = coal.mesh
 		pot.scale = Vector3.ONE * 1.3
 		add_child(pot)
 		_pots.append(pot)

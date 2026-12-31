@@ -79,8 +79,6 @@ var head := Transform3D.IDENTITY
 var torso := Transform3D.IDENTITY
 var _delta := 0.0
 var _nodes: Dictionary[String, Node3D] = {}
-var _hang: Array[Node3D] = []
-var _bell: Node3D
 var _lamp_tilt := Vector2.ZERO
 var _lamp_swing := Vector2.ZERO
 var _was := Vector3.ZERO
@@ -113,11 +111,11 @@ func dress(model: Node3D, prefix: String, measures: Dictionary, on: Node3D) -> v
 
 
 func _take(model: Node3D, prefix: String, part: String, on: Node3D) -> void:
-	var piece: Node3D = model.find_child("%s_%s" % [prefix, part], true, false)
-	piece.owner = null
-	piece.get_parent().remove_child(piece)
-	on.add_child(piece)
-	_nodes[part] = piece
+	var found: Node3D = model.find_child("%s_%s" % [prefix, part], true, false)
+	found.owner = null
+	found.get_parent().remove_child(found)
+	on.add_child(found)
+	_nodes[part] = found
 
 
 func piece(part: String) -> Node3D:
@@ -371,10 +369,12 @@ func _swing(delta: float) -> void:
 static func keyed(rows: Array, t: float, into: PackedFloat32Array) -> void:
 	var last := rows.size() - 1
 	var n := 0
-	while n < last - 1 and t > (rows[n + 1] as Array)[0]:
+	var a: Array = rows[0]
+	var b: Array = rows[1]
+	while n < last - 1 and t > b[0]:
 		n += 1
-	var a: Array = rows[n]
-	var b: Array = rows[n + 1]
+		a = b
+		b = rows[n + 1]
 	var long: float = b[0] - a[0]
 	var u: float = clampf((t - a[0]) / long, 0.0, 1.0)
 	for k in into.size():

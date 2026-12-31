@@ -91,20 +91,20 @@ static func _bodies(view: Node3D, prefix: String) -> Array[Body]:
 	var out: Array[Body] = []
 	var of: Dictionary[Node, Body] = {}
 	for part: MeshInstance3D in view.find_children(prefix + "_*", "MeshInstance3D", true, false):
-		var root: Node = part
-		while root.get_parent() != view:
-			root = root.get_parent()
-		if not of.has(root):
-			of[root] = Body.new()
-			out.append(of[root])
+		var top: Node = part
+		while top.get_parent() != view:
+			top = top.get_parent()
+		if not of.has(top):
+			of[top] = Body.new()
+			out.append(of[top])
 		var name_of := String(part.name).trim_prefix(prefix + "_")
-		of[root].pieces[name_of] = part
+		of[top].pieces[name_of] = part
 		var low := part.mesh.get_aabb().position.y + 0.03
 		var sole := PackedVector3Array()
 		for corner in part.mesh.get_faces():
 			if corner.y < low and not sole.has(corner):
 				var _more := sole.append(corner)
-		of[root].soles[name_of] = sole
+		of[top].soles[name_of] = sole
 	return out
 
 
@@ -202,8 +202,8 @@ func _check_stokers() -> void:
 		_ball.state.velocity = Vector3(-14.0 * sin(a), 0.0, 14.0 * cos(a))
 		_step_stokers(crew, view, folk)
 		for k in folk.size():
-			var load: MeshInstance3D = folk[k].pieces.get("Load")
-			lit[k] = lit[k] + DT if load != null and load.is_visible_in_tree() else 0.0
+			var coal: MeshInstance3D = folk[k].pieces.get("Load")
+			lit[k] = lit[k] + DT if coal != null and coal.is_visible_in_tree() else 0.0
 		_count_grips(folk[crew.row.shovel.who], _threw)
 	_tell("stokers who throw")
 	var least := INF
