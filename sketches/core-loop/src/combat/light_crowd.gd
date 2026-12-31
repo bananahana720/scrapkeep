@@ -46,6 +46,11 @@ const LOOKS_A_STEP := 32
 const KNEE_M := 0.7
 const OVER_M := 7.0
 const FLOATS := 16
+# A run: they lean into it and hop from step to step, each in a time of its own.
+const STRIDES_PER_S := 2.6
+const LEAN := 0.16
+const ROCK := 0.13
+const HOP_M := 0.16
 # What flies knocks this far around itself.
 const WRECK_REACH_M := 1.4
 
@@ -65,6 +70,9 @@ var limit := LIMIT:
 	set(value):
 		limit = clampi(value, 0, LIMIT)
 
+## How much they hop and rock as they run: 1 on legs, little on tracks.
+var gait := 1.0
+
 var _heights := Callable()
 var _space: PhysicsDirectSpaceState3D
 var _ball_radius := 1.0
@@ -77,6 +85,7 @@ var _free := PackedInt32Array()
 var _end := 0
 var _alive := 0
 var _tick := 0
+var _clock := 0.0
 var _ball := Vector3.ZERO
 var _ball_was := Vector3.INF
 var _place := Vector3.ZERO
@@ -299,6 +308,7 @@ func run_over(at: Vector3, speed: Vector3) -> int:
 ## One step of `delta` seconds. The caller says where the ball is and how fast it goes.
 func step(delta: float, ball: Vector3, ball_velocity: Vector3) -> void:
 	_tick += 1
+	_clock += delta
 	_ball_was = ball if _ball_was == Vector3.INF or _ball_was.distance_squared_to(ball) > 400.0 else _ball
 	_ball = ball
 	if _end == 0:
@@ -684,9 +694,17 @@ func _draw_one(i: int, batch: Batch) -> void:
 		size = clampf(_left[i] / SINK_S, 0.01, 1.0)
 	var up := size
 	var tip := 0.0
+	var hop := 0.0
 	if state == FLIES or state == LIES:
 		up = cos(_turn[i]) * size
 		tip = sin(_turn[i]) * size
+	else:
+		var vigour := minf(fast / RUN_MPS, 1.0)
+		var stride := (_clock * STRIDES_PER_S * (0.85 + 0.3 * _lot[i]) + _lot[i] * 7.0) * PI
+		var lean := (LEAN + ROCK * gait * sin(stride * 2.0)) * vigour
+		up = cos(lean) * size
+		tip = sin(lean) * size
+		hop = absf(sin(stride)) * HOP_M * gait * vigour
 	var now := batch.now
 	now[o] = fz * size
 	now[o + 1] = fx * tip
@@ -695,7 +713,7 @@ func _draw_one(i: int, batch: Batch) -> void:
 	now[o + 4] = 0.0
 	now[o + 5] = up
 	now[o + 6] = -tip
-	now[o + 7] = _y[i]
+	now[o + 7] = _y[i] + hop
 	now[o + 8] = -fx * size
 	now[o + 9] = fz * tip
 	now[o + 10] = fz * up

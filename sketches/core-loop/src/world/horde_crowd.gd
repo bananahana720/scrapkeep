@@ -97,6 +97,7 @@ func enter(row: Dictionary, ground: Object, space: PhysicsDirectSpaceState3D, ba
 	if _row.is_empty():
 		return
 	light.setup(Callable(ground, &"heights"), space, ball_radius, seed_value, sky_below)
+	light.gait = float(_row["gait"])
 	var kind: String = _row["kind"]
 	light.dress(kind, figure(kind, float(_row["size"])), WornPaint.material())
 
