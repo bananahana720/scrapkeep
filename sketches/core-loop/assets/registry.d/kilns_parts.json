@@ -145,6 +145,17 @@
     "draws": 9
    },
    "exception_why": "Four boxes in one file, each two or three draws; a stack holds eight of them."
+  },
+  {
+   "id": "kilns_far_kiln",
+   "path": "res://assets/models/kilns/far_kiln.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/far_kiln.py",
+    "note": "A small climbing kiln on the crest of the crater, seen from the park; all of them are one MultiMesh."
+   }
   }
  ]
 }

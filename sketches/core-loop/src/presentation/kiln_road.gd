@@ -18,6 +18,14 @@ const FITS_M := 0.3
 const RIM := Vector2(17.0, 16.5)
 const SEEK_M := 2.0
 const LEAST := 2
+# Its small sisters stand on the crest of the wall round the park, where no ball gets to: so many ways out from the middle are
+# searched, between these distances, for a crest that falls so far toward the park within so many metres.
+const FAR_KILN: Array[PackedScene] = [preload("res://assets/models/kilns/far_kiln.glb")]
+const CREST_WAYS := 24
+const CREST_FROM_M := 330.0
+const CREST_TO_M := 620.0
+const CREST_BIT_M := 4.0
+const CREST_FALL := Vector2(20.0, 26.0)
 const FAR_M := 130.0
 
 
@@ -87,8 +95,36 @@ static func body(r: Dictionary, land: Callable) -> Array[Array]:
 static func over(r: Dictionary, land: Callable) -> Node3D:
 	var out := Node3D.new()
 	out.name = "KilnRoad"
-	for part in body(r, land):
+	var parts := body(r, land)
+	for part in parts:
 		_stand(out, part[0], part[1])
+	if not parts.is_empty():
+		_stand(out, FAR_KILN, crests(land))
+	return out
+
+
+static func crests(land: Callable) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	# None over the great kiln itself.
+	for i in range(1, CREST_WAYS):
+		var odd := fposmod(sin(i * 12.9) * 437.5, 1.0)
+		var turn := TAU * (i + 0.6 * odd) / CREST_WAYS
+		var way := Vector3(sin(turn), 0.0, cos(turn))
+		var far := CREST_FROM_M
+		while far < CREST_TO_M:
+			var at := way * far
+			at.y = land.call(at.x, at.z)
+			var before := way * (far - CREST_FALL.x)
+			if at.y - land.call(before.x, before.z) > CREST_FALL.y:
+				var next := way * (far + CREST_BIT_M)
+				while land.call(next.x, next.z) > at.y:
+					at = Vector3(next.x, land.call(next.x, next.z), next.z)
+					next += way * CREST_BIT_M
+				# Some climb to the left and some to the right, and no two are of one size.
+				var along := Basis(Vector3.UP, turn + (PI if odd > 0.5 else 0.0))
+				out.append(Transform3D(along.scaled(Vector3.ONE * (0.8 + 0.5 * odd)), at))
+				break
+			far += CREST_BIT_M
 	return out
 
 

@@ -10496,6 +10496,17 @@
    "exception_why": "Brick, soot, iron, glaze and embers are paints of one shader; all chambers are one MultiMesh for each."
   },
   {
+   "id": "kilns_far_kiln",
+   "path": "res://assets/models/kilns/far_kiln.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/far_kiln.py",
+    "note": "A small climbing kiln on the crest of the crater, seen from the park; all of them are one MultiMesh."
+   }
+  },
+  {
    "id": "kilns_kiln_wicket",
    "path": "res://assets/models/kilns/kiln_wicket.glb",
    "class": "park_large",
@@ -70220,6 +70231,7 @@
   "kilns_dragon_mouth_lod1",
   "kilns_dragon_step",
   "kilns_dragon_step_lod1",
+  "kilns_far_kiln",
   "kilns_kiln_wicket",
   "kilns_saggars",
   "kite_drone_clips",
