@@ -20,8 +20,6 @@ const STAGES := [
 ]
 # How late a hit may run before its booking has to move.
 const LATE_S := 0.05
-# Two hits this close are heard as one beat.
-const SAME_BEAT_S := 0.1
 const UNDER_ATTACK_S := 2.0
 const SLOW_SPEED := 4.0
 const SLOW_AFTER := 0.25
@@ -275,16 +273,6 @@ static func pending() -> int:
 	for entry in _entries.values():
 		if entry.tick > t:
 			count += 1
-	return count
-
-
-# How many hits are booked for the beat that comes `ahead` seconds from now.
-static func landing_near(ahead: float) -> int:
-	var at := now() + ticks(ahead)
-	var count := 0
-	for entry: Dictionary in _entries.values():
-		var tick: float = entry.tick
-		count += int(absf(tick - at) <= ticks(SAME_BEAT_S))
 	return count
 
 
