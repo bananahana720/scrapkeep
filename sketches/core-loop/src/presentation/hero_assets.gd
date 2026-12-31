@@ -3735,6 +3735,7 @@ func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictiona
 			for part in skel.get_bone_children(cell):
 				bones.append(skel.get_bone_name(part))
 		var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat)
+		var lamps := {}
 		for i in mesh.get_surface_count():
 			var lamp := mesh.surface_get_material(i) as StandardMaterial3D
 			if lamp == null or lamp == coat:
@@ -3743,7 +3744,8 @@ func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictiona
 				worn[lamp] = WonPieces.coat_of(lamp, LOOSE_M)
 				PaintKeep.hold(worn[lamp])
 			mesh.surface_set_material(i, worn[lamp])
-		out.append({"mesh": mesh, "coat": coat, "faces": faces})
+			lamps[lamp] = worn[lamp]
+		out.append({"mesh": mesh, "coat": coat, "faces": faces, "lamps": lamps})
 	return out
 
 
@@ -3752,6 +3754,7 @@ func _fly_piece(warden: Warden, lost: Dictionary) -> void:
 	if lens == null or not warden.target is WonPieces.Ball:
 		return
 	var ball: WonPieces.Ball = warden.target
+	WonPieces.shine(lost.lamps)
 	var piece := WonPieces.new()
 	add_child(piece)
 	piece.fly(lost.mesh, lost.coat, lost.faces, ball, warden.nearest_point(ball.shown_position()), lens, Callable(warden.terrain, "height"))

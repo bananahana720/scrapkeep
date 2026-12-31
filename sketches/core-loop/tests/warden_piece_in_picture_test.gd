@@ -181,11 +181,27 @@ func _run() -> void:
 			_check("%d Hz, view %s, %d left" % [hz, view, run.left], run, plain)
 			flight += 1
 	Engine.physics_ticks_per_second = rate
+	_lamps(hook, dressed[1])
 	node_added.disconnect(watch.added)
 	world.queue_free()
 	await process_frame
 	await process_frame
 	quit(t.verdict())
+
+
+# Only his last piece has lamps on it, and it leaves with the light they have at that moment.
+func _lamps(hook: HeroAssets, warden: Warden) -> void:
+	var pieces: Array = hook.warden_of(warden).pieces
+	var last: Dictionary = pieces.back()
+	var lamps: Dictionary = last.lamps
+	var same := 0
+	HeroAssets.WonPieces.shine(lamps)
+	for lamp: StandardMaterial3D in lamps:
+		var copy: StandardMaterial3D = lamps[lamp]
+		same += int(copy.emission == lamp.emission and copy.albedo_color == lamp.albedo_color
+			and copy.emission_energy_multiplier == lamp.emission_energy_multiplier)
+	var count := lamps.size()
+	var _ok := t.check("the lamps on his last piece shine as his own do at the break", count > 0 and same == count, "%d of %d" % [same, count])
 
 
 func _check(id: String, run: Dictionary, plain: Dictionary) -> void:

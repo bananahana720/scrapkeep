@@ -202,6 +202,16 @@ static func coat_of(paint: BaseMaterial3D, size: float) -> BaseMaterial3D:
 	return coat
 
 
+# A piece leaves with the light his lamps have at that moment, which his guard and the setting for reduced flashes have
+# changed since they were copied. `lamps`: his own paint and the copy on the piece.
+static func shine(lamps: Dictionary) -> void:
+	for lamp: StandardMaterial3D in lamps:
+		var copy: StandardMaterial3D = lamps[lamp]
+		copy.albedo_color = lamp.albedo_color
+		copy.emission = lamp.emission
+		var _set := FlashGuard.set_emission(copy, lamp.emission_energy_multiplier, lamp.emission_energy_multiplier)
+
+
 # `at` is where the ball met him, `out` the way the piece looked on him.
 func fly(mesh: Mesh, coat: BaseMaterial3D, out: Vector3, ball: Ball, at: Vector3, lens: Camera3D, floor_at: Callable) -> void:
 	name = "WonPiece"
