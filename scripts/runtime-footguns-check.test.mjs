@@ -257,3 +257,19 @@ test("L71d: outside exception_hold.gd nobody changes the exceptions of something
     [],
   );
 });
+
+test("L71e: no tie is decided by an object's id", () => {
+  const lines = (text) => lintL71("src/a.gd", "src/a.gd", text).map((f) => [f.path, f.line]);
+  const tie = "\tif gap == mine and other.get_instance_id() < rig.get_instance_id():";
+  assert.deepEqual(lines(`func a():\n${tie}`), [["src/a.gd", 2]]);
+  assert.deepEqual(lines("\treturn 5 > a.b.get_instance_id()"), [["src/a.gd", 1]]);
+  assert.deepEqual(lines("func id(b) -> int:\n\treturn b.get_instance_id()"), []);
+  assert.deepEqual(lines("\tif a.get_instance_id() == b.get_instance_id(): # a < b"), []);
+});
+
+test("L71f: a failed load in a list is not looked for with null", () => {
+  const lines = (text) => lintL71("src/a.gd", "src/a.gd", text).map((f) => f.line);
+  assert.deepEqual(lines("\tif not rings.has(null):\n\tif a.find(null) < 0:"), [1, 2]);
+  assert.deepEqual(lines("\tif rings.all(is_instance_valid): # not rings.has(null)"), []);
+  assert.deepEqual(lines("\treturn weights.get(key, null)"), []);
+});

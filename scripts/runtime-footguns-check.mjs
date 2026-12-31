@@ -32,6 +32,9 @@ const COL_IDENT_RE = /^([A-Za-z_][\w.]*)$/;
 
 const HOLD_FILE = "src/movement/exception_hold.gd";
 const BALL_EXCEPTION_RE = /\b(?:\w*ball|body\(\))\.(?:add|remove)_collision_exception_with\s*\(/g;
+const OBJECT_ID_ORDER_RE =
+  /\bget_instance_id\s*\(\s*\)\s*[<>]|(?<!-)[<>]=?\s*[\w.]*\bget_instance_id\s*\(/g;
+const HAS_NULL_RE = /\.(?:has|find|count)\s*\(\s*null\s*\)/g;
 
 function stripComment(line) {
   const hashIdx = line.indexOf("#");
@@ -381,17 +384,13 @@ function lintUnparentedQueueFree(file, text, view) {
 }
 
 // quirk: the ball keeps the exception of a body that is freed, and every reading of its list is then an engine error.
-function lintBallException(file, text, view) {
-  return [...text.matchAll(BALL_EXCEPTION_RE)]
+// quirk: an object's id depends on what was built before it, so a tie it decides falls differently from run to run.
+// quirk: a failed load or find_child leaves an empty object, which equals null but which Array.has(null) passes over.
+function lintCalls(file, text, view, re, message) {
+  return [...text.matchAll(re)]
     .map((match) => [view.locate(match.index), match[0]])
     .filter(([i, call]) => view.ensure() && view.codeAt(i).includes(call))
-    .map(([i]) => ({
-      rule: "L71",
-      path: file,
-      line: i + 1,
-      message:
-        "the ball would remember this body after it is freed; use the ball's exceptions.hold(body) and .let_go(body) instead",
-    }));
+    .map(([i]) => ({ rule: "L71", path: file, line: i + 1, message }));
 }
 
 export function lintL71(file, rel, text) {
@@ -402,10 +401,42 @@ export function lintL71(file, rel, text) {
   const hasQueueFree =
     text.includes("queue_free") &&
     (text.includes("take_off") || text.includes("is_inside_tree") || text.includes("remove_child"));
-  if (!hasSurface && !hasDisable && !hasQueueFree && !hasException) return [];
+  const hasIdOrder = text.includes("get_instance_id");
+  const hasNull = text.includes("null)");
+  if (!hasSurface && !hasDisable && !hasQueueFree && !hasException && !hasIdOrder && !hasNull)
+    return [];
   const view = makeLazyLines(text);
   const out = [];
-  if (hasException) out.push(...lintBallException(file, text, view));
+  if (hasException)
+    out.push(
+      ...lintCalls(
+        file,
+        text,
+        view,
+        BALL_EXCEPTION_RE,
+        "the ball would remember this body after it is freed; use the ball's exceptions.hold(body) and .let_go(body) instead",
+      ),
+    );
+  if (hasIdOrder)
+    out.push(
+      ...lintCalls(
+        file,
+        text,
+        view,
+        OBJECT_ID_ORDER_RE,
+        "object ids do not order the same in every run; decide the tie by place in the tree (a.is_greater_than(b)), a name or an index",
+      ),
+    );
+  if (hasNull)
+    out.push(
+      ...lintCalls(
+        file,
+        text,
+        view,
+        HAS_NULL_RE,
+        "a failed load or find_child is an empty object, which this passes over; ask list.all(is_instance_valid)",
+      ),
+    );
   if (hasSurface) out.push(...lintImmediateMesh(file, text, view));
   if (hasDisable) out.push(...lintProcessModeDisabled(file, rel, text, view));
   if (hasQueueFree) out.push(...lintUnparentedQueueFree(file, text, view));
