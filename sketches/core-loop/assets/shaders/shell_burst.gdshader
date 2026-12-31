@@ -118,7 +118,7 @@ void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	vec3 ink = vec3(0.022, 0.028, 0.056);
 	// Only frost and lightning are blue. Steel on steel flashes the colour of a hot spark.
-	vec3 hot = form == ICE || form == SPARK ? mix(vec3(0.55, 1.95, 2.85), vec3(4.6, 5.0, 5.4), heat) : mix(vec3(2.2, 1.6, 0.9), vec3(4.8, 4.4, 3.6), heat);
+	vec3 hot = form == ICE || form == SPARK ? mix(vec3(0.55, 1.95, 2.85), vec3(4.6, 5.0, 5.4), heat) : mix(vec3(2.3, 1.85, 1.2), vec3(4.8, 4.4, 3.6), heat);
 	vec3 color;
 	float alpha = fade;
 	if (family > 5.5) {
@@ -129,7 +129,7 @@ void fragment() {
 		float rays = 0.66 + 0.34 * pow(abs(cos(a * 8.0 + age * 1.6)), 2.2);
 		float edge_zero = smoothstep(0.90, 0.36, r);
 		float glow = pow(1.0 - r, 2.15) * rays * edge_zero;
-		vec3 tint_c = form == 0 ? vec3(2.2, 1.35, 0.6) : accent.rgb * 3.2;
+		vec3 tint_c = form == 0 ? vec3(2.2, 1.2, 0.45) : accent.rgb * 3.2;
 		color = mix(tint_c, hot * 1.45, pow(1.0 - r, 2.7));
 		alpha *= glow * 0.58 * rim_coverage(particle_view, horde_ball_view, max(horde_sight_ball.w, 1.15));
 	} else if (family > 4.5) {
