@@ -292,6 +292,11 @@ func broken() -> bool:
 	return state != SEALED
 
 
+# An open box to the eye. A balloon's basket has no wall, and a hidden place has a front of its own.
+func box_stands_open() -> bool:
+	return broken() and _wall != null and _front_state.is_empty()
+
+
 # The ball's speed into the wall's outer face, in m/s.
 func _approach() -> float:
 	var v: Vector3 = ctx.player.state.velocity
