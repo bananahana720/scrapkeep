@@ -238,6 +238,7 @@ static func footprint_mark(geometry: Dictionary, fill_name: String, surfaces: Ar
 	var mesh := MeshInstance3D.new()
 	mesh.name = fill_name
 	mesh.mesh = meshes[0]
+	# danger: the machine that lands or breaks through here throws whatever stands on it
 	mesh.material_override = Palette.unshaded(Palette.HAZARD)
 	see_through(mesh.material_override as StandardMaterial3D)
 	mesh.position = Vector3.UP * MARK_LIFT_M
@@ -246,6 +247,7 @@ static func footprint_mark(geometry: Dictionary, fill_name: String, surfaces: Ar
 	line.name = "Footprint"
 	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	line.mesh = meshes[1]
+	# danger: the rim of the same place
 	line.material_override = edge_line(Palette.HAZARD, geometry)
 	line.position = Vector3.UP * (MARK_LIFT_M + 0.02)
 	mark.add_child(line)

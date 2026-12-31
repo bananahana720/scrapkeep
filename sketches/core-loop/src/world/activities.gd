@@ -35,6 +35,7 @@ const PocketFog := preload("res://src/world/events/pocket_fog.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
+const SideEnds := preload("res://src/world/side_ends.gd")
 const PocketLibrary := preload("res://src/world/pockets/pocket_library.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
@@ -564,8 +565,14 @@ static func shared_graph(path: String) -> Variant:
 
 
 static func _adopt_graph(path: String, graph) -> void:
-	if graph != null and _shared_graphs.get(path) == null:
+	if graph == null:
+		return
+	var played: ParkGraph = _shared_graphs.get(path)
+	if played == null:
 		_shared_graphs[path] = graph
+	else:
+		# Somebody read the park before the worker was done, and holds on to that reading.
+		SideEnds.hand_over(graph, played)
 
 
 func _prepare_map(map) -> void:
@@ -596,6 +603,7 @@ static func prepare_data(path: String, map, layout: bool) -> Dictionary:
 		return {"graph": null, "pool": PackedInt32Array(), "layout": {}}
 	if int(graph.zone_count()) > 0:
 		graph.zone_nodes(0)
+		var _ends := SideEnds.of(graph)
 	return {"graph": graph, "pool": TradePockets.candidates(graph, map), "layout": PocketDraw.prepare_world(graph, map) if layout else {}}
 
 
@@ -605,6 +613,10 @@ func _entry_data(map) -> Dictionary:
 	var graph = shared_graph(graph_path(id))
 	if not _prep.has(id):
 		_prep[id] = {"pool": TradePockets.candidates(graph, map) if graph != null else PackedInt32Array(), "layout": {}}
+		# Nobody made this park ready: the slow search belongs to its entry, not to the ball already rolling.
+		var read: ParkGraph = graph
+		if read != null and read.zone_count() > 0:
+			var _ends := SideEnds.of(read)
 	return _prep[id]
 
 
@@ -2985,8 +2997,6 @@ func pump_loop(origin: Vector3) -> SurgeCourse.SurgeRun:
 	for i in 49:
 		route.append(centre + mouth.rotated(-TAU * i / 48.0) * 26.0)
 	var surge := SurgeCourse.SurgeRun.new({"route": route, "ring": route[0]}, 24.0)
-	surge.front_start = -1.5 * surge.front_speed
-	surge.begin()
 	return surge
 
 

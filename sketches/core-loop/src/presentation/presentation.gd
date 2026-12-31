@@ -336,7 +336,7 @@ func setup(ctx_ref, staged := false) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		_read_windups(enemy)
 	add_child(WindowLamps.new())
-	for works in get_tree().get_nodes_in_group(PipeWorks.GROUP):
+	for works: PipeWorks in get_tree().get_nodes_in_group(PipeWorks.GROUP).filter(_is_ours):
 		PipeLook.dress(works, works.plan()[0], works.plan()[1])
 
 
@@ -458,10 +458,16 @@ func _exit_tree() -> void:
 	drop_raised()
 
 
+# Two games can stand in one tree. Each dresses its own works, or they would be dressed twice.
+func _is_ours(node: Node) -> bool:
+	var game: Node = ctx.root
+	return game.is_ancestor_of(node)
+
+
 func _on_node_added(node: Node) -> void:
 	if node.has_signal("attack_phase"):
 		_read_windups.call_deferred(node)
-	if node.get_script() == PipeWorks:
+	if node.get_script() == PipeWorks and _is_ours(node):
 		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground, _take_raised(rows)))
 
 
@@ -833,6 +839,8 @@ func _sync_dressing() -> void:
 	park_props.setup(ctx)
 	park_props.prop_kicked.connect(juice.on_prop_kicked)
 	park_props.prop_heaved.connect(juice.on_prop_heaved)
+	var props: ParkProps = park_props
+	var _joined := props.scene_struck.connect(juice.on_scene_struck)
 	if not is_instance_valid(work_machines):
 		work_machines = WorkMachines.new()
 		add_child(work_machines)

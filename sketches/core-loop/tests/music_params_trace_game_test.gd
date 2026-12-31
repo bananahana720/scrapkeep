@@ -6,6 +6,7 @@ const Bot := preload("res://tools/bot_driver.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Music := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 
 var t := T.new("music_params_trace_game_test")

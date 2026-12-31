@@ -14,6 +14,22 @@ const ATLAS := "res://assets/models/park/scenes/dam/dam_scene_atlas_%s.png"
 # Above 1 so that a vertex colour, which stops at 1, can hold the palest tint; build_dam_scenes.py divides by it.
 const ALBEDO_SCALE := 1.5
 
+# Fallback PBR slots for scene models that are not packed into a park's scene_atlas (e.g. Flume bridge).
+# Slot -> [normal_rough_stem, albedo_stem ("" = solid tint), albedo_color, roughness, metallic, uv_scale, cull_disabled]
+const PBR_SLOTS := {
+	"scene_timber_long": ["w1_timber_beam", "w1_timber_beam", Color(0.95, 0.88, 0.78), 0.88, 0.0, Vector3(0.75, 0.75, 1.0), false],
+	"scene_timber_grey": ["w1_timber_beam", "w1_timber_beam", Color(0.68, 0.69, 0.71), 0.94, 0.0, Vector3(0.75, 0.75, 1.0), false],
+	"scene_wood_sawn": ["w1_timber_beam", "w1_timber_beam", Color(1.48, 1.34, 1.06), 0.90, 0.0, Vector3(1.1, 1.1, 1.0), false],
+	"scene_steel_pipe": ["nb3_w1_hot_steel", "nb3_w1_hot_steel", Color(0.46, 0.43, 0.41), 0.62, 0.78, Vector3(0.9, 0.9, 1.0), false],
+	"scene_paint_teal": ["nb3_w1_hot_steel", "", Color(0.24, 0.41, 0.40), 0.68, 0.14, Vector3(0.8, 0.8, 1.0), false],
+	"scene_red_lead": ["nb3_w1_hot_steel", "nb3_w1_hot_steel", Color(0.62, 0.36, 0.28), 0.82, 0.24, Vector3(1.1, 1.1, 1.0), false],
+	"scene_canvas_cream": ["nb3_w3_sailcloth_canopy", "", Color(0.95, 0.92, 0.84), 0.94, 0.0, Vector3(0.65, 0.65, 1.0), true],
+	"scene_canvas_blue": ["nb3_w3_sailcloth_canopy", "", Color(0.44, 0.56, 0.70), 0.94, 0.0, Vector3(0.65, 0.65, 1.0), true],
+	"scene_brass": ["", "w3_cast_bronze", Color(0.76, 0.62, 0.40), 0.62, 0.72, Vector3(1.2, 1.2, 1.0), false],
+	"scene_bronze_patina": ["", "scenes/bronze_patina", Color(1.0, 1.0, 1.0), 0.78, 0.50, Vector3(1.0, 1.0, 1.0), false],
+	"scene_tin_rust": ["", "scenes/tin_rust", Color(1.0, 1.0, 1.0), 0.80, 0.45, Vector3(1.0, 1.0, 1.0), false],
+}
+
 const LOD_RANGES := [
 	[0.0, 48.0, 0.0, 6.0],
 	[48.0, 110.0, 6.0, 8.0],
@@ -54,7 +70,9 @@ static func attach_for_map(parent: Node3D, map_id: String, rows: Array, ground: 
 			continue
 		var x := float(at_arr[0])
 		var z := float(at_arr[1])
-		var y: float = (ground.call(x, z, 0.0) as Vector3).y if ground.is_valid() else 0.0
+		var given: Dictionary = row
+		var high: Variant = given.get("y")
+		var y: float = high if high != null else (ground.call(x, z, 0.0) as Vector3).y if ground.is_valid() else 0.0
 		var holder := Node3D.new()
 		holder.name = "Scene_" + sid
 		holder.position = Vector3(x, y, z)
@@ -63,6 +81,7 @@ static func attach_for_map(parent: Node3D, map_id: String, rows: Array, ground: 
 		holder.set_meta("hit_node", String(row.get("hit_node", "")))
 		holder.set_meta("hit_kind", String(row.get("hit_kind", "")))
 		holder.set_meta("hit_axis", String(row.get("hit_axis", "x")))
+		holder.set_meta("hit_pitch", given.get("hit_pitch", 1.0))
 		if row.has("needle_full_deg"):
 			holder.set_meta("needle_full_deg", float(row.get("needle_full_deg", 0.0)))
 		if row.has("needle_empty_deg"):
@@ -214,27 +233,54 @@ static func _dress_instance(root: Node, lod: int) -> void:
 static func _pbr_material(slot: String) -> StandardMaterial3D:
 	if _mat_cache.has(slot):
 		return _mat_cache[slot]
-	if slot != ATLAS_SLOT:
+	if slot == ATLAS_SLOT:
+		var atlas_mat := StandardMaterial3D.new()
+		atlas_mat.resource_name = slot
+		atlas_mat.albedo_color = Color(ALBEDO_SCALE, ALBEDO_SCALE, ALBEDO_SCALE)
+		atlas_mat.albedo_texture = load(ATLAS % "albedo")
+		atlas_mat.vertex_color_use_as_albedo = true
+		atlas_mat.vertex_color_is_srgb = true
+		atlas_mat.normal_enabled = true
+		atlas_mat.normal_texture = load(ATLAS % "normal")
+		atlas_mat.normal_scale = 0.72
+		var orm: Texture2D = load(ATLAS % "orm")
+		atlas_mat.roughness = 1.0
+		atlas_mat.roughness_texture = orm
+		atlas_mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		atlas_mat.metallic = 1.0
+		atlas_mat.metallic_texture = orm
+		atlas_mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+		# Edge-on faces would otherwise drop to a mip where the atlas's bands run together.
+		atlas_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		# The cloth was drawn from both sides.
+		atlas_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_mat_cache[slot] = atlas_mat
+		return atlas_mat
+	if not PBR_SLOTS.has(slot):
 		return null
+	var spec: Array = PBR_SLOTS[slot]
+	var nr_stem := String(spec[0])
+	var alb_stem := String(spec[1])
 	var mat := StandardMaterial3D.new()
 	mat.resource_name = slot
-	mat.albedo_color = Color(ALBEDO_SCALE, ALBEDO_SCALE, ALBEDO_SCALE)
-	mat.albedo_texture = load(ATLAS % "albedo")
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.normal_enabled = true
-	mat.normal_texture = load(ATLAS % "normal")
-	mat.normal_scale = 0.72
-	var orm: Texture2D = load(ATLAS % "orm")
-	mat.roughness = 1.0
-	mat.roughness_texture = orm
-	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-	mat.metallic = 1.0
-	mat.metallic_texture = orm
-	mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-	# Edge-on faces would otherwise drop to a mip where the atlas's bands run together.
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	# The cloth was drawn from both sides.
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = spec[2]
+	mat.roughness = float(spec[3])
+	mat.metallic = float(spec[4])
+	mat.uv1_scale = spec[5]
+	if bool(spec[6]):
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if not alb_stem.is_empty():
+		var alb := ("res://assets/textures/%s.png" % alb_stem) if alb_stem.begins_with("scenes/") else ("res://assets/textures/pbr/%s_albedo.png" % alb_stem)
+		if ResourceLoader.exists(alb):
+			mat.albedo_texture = load(alb)
+	if not nr_stem.is_empty():
+		var nrm := "res://assets/textures/pbr/%s_normal.png" % nr_stem
+		var rgh := "res://assets/textures/pbr/%s_roughness.png" % nr_stem
+		if ResourceLoader.exists(nrm):
+			mat.normal_enabled = true
+			mat.normal_texture = load(nrm)
+			mat.normal_scale = 0.72
+		if ResourceLoader.exists(rgh):
+			mat.roughness_texture = load(rgh)
 	_mat_cache[slot] = mat
 	return mat
