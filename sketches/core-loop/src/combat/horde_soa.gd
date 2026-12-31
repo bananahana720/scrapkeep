@@ -3,6 +3,8 @@ extends RefCounted
 # So many machines take every step in full, the ones nearest to the ball. A horde pays for the rest like for a distant one,
 # and those of them that stand near are still drawn whole.
 const FULL_STEPS := 8
+# So near to the ball each does, however many they are: here they touch it, hold it and make way for it.
+const FULL_WITHIN_M := 8.0
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -178,6 +180,7 @@ var _rank_keys := PackedInt64Array()
 # Persistent Combat roster bookkeeping
 var _node_to_idx: Dictionary = {}
 var _last_enemy_count := -1
+var _full_within := FULL_WITHIN_M
 var _last_rank_tick := -100
 var _last_rank_ball := Vector3.INF
 var _last_uncloaked := true
@@ -723,7 +726,7 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 		horde_pool: RefCounted, spatial_hash: RefCounted,
 		out_candidates: Array[EnemyBase], out_mid_list: Array, out_plated: Array) -> void:
 	var tick := Engine.get_physics_frames()
-	var horde_on := enemies.size() > mini(near_cap, FULL_STEPS)
+	var horde_on := enemies.size() > near_cap
 
 	# 1. Step existing SoA roster first (matching Combat order: step before re-rank)
 	if count > 0:
@@ -736,6 +739,9 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 	var do_rank := count == 0 or elapsed >= 10 or _last_rank_ball.distance_squared_to(ball) > 25.0 \
 		or (count_changed and (elapsed >= 4 or n_enemies <= near_cap))
 	if do_rank:
+		# The next sorting comes after ten steps, or once the ball has gone five metres.
+		var pace := _last_rank_ball.distance_to(ball) / maxi(elapsed, 1)
+		_full_within = FULL_WITHIN_M + minf(pace * 10.0, 5.0 + pace) + pace if elapsed < 60 else FULL_WITHIN_M
 		_last_rank_tick = tick
 		_last_rank_ball = ball
 	var do_proxies := (tick & 3) == 0 or count_changed or do_rank
@@ -1006,6 +1012,7 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 	var whole_used := 0
 	var mid_used := 0
 	var full_cap := mini(near_cap, FULL_STEPS)
+	var full_d2 := _full_within * _full_within
 	for rk in _rank_keys:
 		var idx := int(rk & 0xFFFF)
 		var eb := nodes[idx]
@@ -1021,7 +1028,7 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 			near_used += 1
 		elif near_used + whole_used < near_cap and (d2 <= near_p2 or ((prev == EnemyBase.LodTier.NEAR or eb.is_whole()) and d2 <= near_d2)):
 			rank_now = near_used + whole_used
-			if near_used < full_cap or eb.needs_whole_step():
+			if near_used < full_cap or d2 < full_d2 or eb.needs_whole_step():
 				next_tier = EnemyBase.LodTier.NEAR
 				near_used += 1
 			else:
@@ -1041,7 +1048,7 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 			eb.set_lod_tier(next_tier)
 		if next_tier != EnemyBase.LodTier.NEAR and not horde_pool.has_dressing(eb.kind):
 			eb.set_proxy_rendered(false)
-		eb.set_lod_horde_context(rank_now, horde_on, tier_changed, n_en <= near_cap)
+		eb.set_lod_horde_context(rank_now, horde_on, tier_changed)
 		if next_tier == EnemyBase.LodTier.NEAR:
 			_near_indices.append(idx)
 			if tier_changed:
