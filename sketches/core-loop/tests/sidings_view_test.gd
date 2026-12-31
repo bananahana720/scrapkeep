@@ -68,10 +68,15 @@ func _flat(_x: float, _z: float) -> float:
 	return 0.0
 
 
+# The bed bends away behind the arch, as those of the sidings do.
+func _bend(behind: float) -> float:
+	return 0.004 * behind * behind
+
+
 func _bricks() -> void:
 	var wall := BrickFall.new()
 	root.add_child(wall)
-	wall.build(_flat, MPS)
+	wall.build(_flat, MPS, _bend)
 	wall.burst()
 	wall.set_process(false)
 	var count := BrickFall.courses().size()
@@ -92,12 +97,12 @@ func _bricks() -> void:
 			jump = maxf(jump, at.distance_to(last) / tick)
 			last = at
 			# The great ball rolls on along -z. A brick that has begun to fly must be out of its way.
-			var ball := Vector3(0.0, GreatBody.RADIUS, GreatBody.RADIUS - MPS * since)
+			var ball := Vector3(_bend(maxf(0.0, MPS * since - GreatBody.RADIUS)), GreatBody.RADIUS, GreatBody.RADIUS - MPS * since)
 			hit = hit or (since > 0.05 and at.distance_to(ball) < GreatBody.RADIUS - 2.0)
 		struck += 1 if hit else 0
 		if T.plant_active("--plant-on-bed"):
 			last.x *= 0.3
-		if absf(last.x) < 11.0:
+		if absf(last.x - _bend(maxf(0.0, -last.z))) < 10.5:
 			on_bed += 1
 		ends[last.snapped(Vector3.ONE * 0.05)] = true
 	var _a := t.check("no brick comes to lie where the great ball rolls", on_bed == 0, "%d of %d" % [on_bed, count])

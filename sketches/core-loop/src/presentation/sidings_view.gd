@@ -168,7 +168,11 @@ func _view(which: int) -> Points:
 		var wall := BrickFall.new()
 		add_child(wall)
 		wall.transform = Transform3D(Basis(Vector3.UP, _angle(-one.way)), one.at)
-		wall.build(_height, float(siding.line.at_time(siding.line.time_at(one.row.wall_m)).speed))
+		var metre: float = one.row.wall_m
+		var bend := func(behind: float) -> float:
+			var middle: Vector3 = siding.line.along(metre + behind).at
+			return (wall.transform.affine_inverse() * middle).x
+		wall.build(_height, float(siding.line.at_time(siding.line.time_at(metre)).speed), bend)
 		out.wall = wall
 	return out
 

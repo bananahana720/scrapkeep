@@ -18,6 +18,8 @@ const BLOW_MPS := 70.0
 const BLOW_UP_M := 7.0
 const FALL := 26.0
 const BOUNCE := 0.28
+# On its hop it goes on by about this share of its flight.
+const SLIDES := 0.04
 const FEEL_S := 0.04
 const LONGEST_S := 4.0
 # Beside the bed, from its middle. And past its place along the way.
@@ -54,8 +56,9 @@ func _ready() -> void:
 	set_process(false)
 
 
-# `speed` is how fast the great ball will come through. Where every brick will fly to is worked out here, long before.
-func build(ground: Callable, speed: float) -> void:
+# `speed` is how fast the great ball will come through, `bend` how far to the side of the arch the bed's middle lies so many
+# metres behind it. Where every brick will fly to is worked out here, long before.
+func build(ground: Callable, speed: float, bend: Callable) -> void:
 	_height = ground
 	var model: Node = BrickModel.instantiate()
 	_many.transform_format = MultiMesh.TRANSFORM_3D
@@ -88,7 +91,7 @@ func build(ground: Callable, speed: float) -> void:
 	# They fly out of the box they stand in.
 	bricks.custom_aabb = AABB(Vector3(-30, -8, -90), Vector3(60, 45, 100))
 	add_child(bricks)
-	_plan(speed)
+	_plan(speed, bend)
 
 
 # Every brick as x from, x to and the height of its middle, each course half a brick on from the last, cut at the arch.
@@ -117,7 +120,7 @@ func burst() -> void:
 	set_process(true)
 
 
-func _plan(speed: float) -> void:
+func _plan(speed: float, bend: Callable) -> void:
 	var chance := RandomNumberGenerator.new()
 	chance.seed = 7
 	for i in _from.size():
@@ -136,6 +139,7 @@ func _plan(speed: float) -> void:
 			ahead *= 0.2
 			rest = side * chance.randf_range(LIES_M.x, LIES_M.x + 3.0)
 		var level := (up + sqrt(maxf(up * up + 2.0 * FALL * at.y, 1.0))) / FALL
+		rest += float(bend.call(ahead * level * (1.0 + SLIDES)))
 		var velocity := Vector3((rest - at.x) / level, up, -ahead)
 		var takes := _lands_after(at, velocity)
 		var _a := _goes.append(goes)
