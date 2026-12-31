@@ -52,12 +52,14 @@ const LEAD_LEAN := deg_to_rad(40.0)
 const RING_LEAN := deg_to_rad(24.0)
 const RING_TIP := deg_to_rad(38.0)
 const MAX_PIECES := 24
-# The gun of the hand-built ball runs round on that ring, on one foot at each side and one in front. A part steps out of
-# the way of a foot: this far out and down, in metres, whole within the first angle and not at all beyond the second.
-const GUN_FEET: Array[float] = [PI / 2.0, -PI / 2.0, PI]
-const ASIDE_M := Vector2(0.24, 0.14)
+# The gun of the hand-built ball runs round on that ring, on one foot at each side and one in front: where each foot is,
+# and how far from the middle it ends. A part steps out past a foot that comes near, whole within the first angle and
+# not at all beyond the second. It never steps farther than ASIDE_MOST, or it would no longer belong to the ball.
+const GUN_FEET: Array[Vector2] = [Vector2(PI / 2.0, 1.2), Vector2(-PI / 2.0, 1.2), Vector2(PI, 1.34)]
 const ASIDE_NEAR := deg_to_rad(18.0)
 const ASIDE_FAR := deg_to_rad(30.0)
+const ASIDE_MOST := 0.42
+const INNER_EDGE := "inner_edge"
 const CHUNK_PER_ROOT_SCRAP := 2.2
 const CHUNK_SEAT := 1.02
 # On a hand-built ball the scrap lies on the rolling paint. Seated lower, the paint cuts it into dark splinters.
@@ -297,8 +299,8 @@ func stand_on_ring(radius: float, height: float) -> void:
 		if first:
 			_pieces[i].scale = Vector3.ONE * _pieces[i].scale.x
 			_enlarge(_pieces[i], i)
-		_stand(_pieces[i], i)
 		stood_on_ring.emit(_pieces[i])
+		_stand(_pieces[i], i)
 	for i in _chunks.size():
 		_chunks[i].position = chunk_point(i)
 	_sync_chunk_materials(_is_horde_active())
@@ -334,14 +336,26 @@ func hold_level(level: Basis, gun_turn := NAN) -> void:
 		_stand(_pieces[i], i)
 
 
-# How far a part at this bearing has to step aside for the feet of a gun turned this far, from 0 to 1.
-static func in_the_way(turn: float, gun_turn: float) -> float:
-	if not is_finite(gun_turn):
-		return 0.0
-	var nearest := PI
-	for foot in GUN_FEET:
-		nearest = minf(nearest, absf(angle_difference(turn, gun_turn + foot)))
-	return 1.0 - smoothstep(ASIDE_NEAR, ASIDE_FAR, nearest)
+# How far out a part at this bearing steps for a gun turned this far, if its inner edge is this far from the middle.
+static func step_aside(turn: float, inner: float, gun_turn: float) -> float:
+	var step := 0.0
+	if is_finite(gun_turn):
+		for foot in GUN_FEET:
+			var near := 1.0 - smoothstep(ASIDE_NEAR, ASIDE_FAR, absf(angle_difference(turn, gun_turn + foot.x)))
+			step = maxf(step, clampf(foot.y - inner, 0.0, ASIDE_MOST) * near)
+	return step
+
+
+# From the middle of a part to its edge on the ball's side, by the boxes of its shapes. Measured once for each part.
+static func _inner_edge(piece: Node3D, facing: Basis, out: Vector3) -> float:
+	if not piece.has_meta(INNER_EDGE):
+		var edge := 0.0
+		for view: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+			var box := _box_in(piece, view)
+			for i in 8:
+				edge = minf(edge, (facing * box.get_endpoint(i)).dot(out))
+		piece.set_meta(INNER_EDGE, edge)
+	return piece.get_meta(INNER_EDGE)
 
 
 static func _enlarge(view: Node3D, index: int) -> void:
@@ -358,9 +372,12 @@ func _stand(piece: Node3D, index: int) -> void:
 	var out := Vector3(sin(turn), 0.0, cos(turn))
 	var lead := index < LEAD_PIECES
 	var stretch := (RING_FRONT if out.z < 0.0 else (LEAD_OUT if lead else 1.0)) * sqrt(1.0 - place.y * place.y * 0.8)
-	var aside := ASIDE_M * (in_the_way(turn, _gun_turn) if lead or place.y == 0.0 else 0.0)  # the lower row hangs under the feet
-	piece.position = _level * (out * (_ring.x * stretch + aside.x) + Vector3.UP * (_ring.y - place.y - aside.y))
-	piece.basis = (_level * (_facing(out) if piece.get_node_or_null(SHAPE_NODE) == null else _shown_to_camera(turn, LEAD_LEAN if lead else RING_LEAN))).scaled(piece.scale)
+	var facing := _facing(out) if piece.get_node_or_null(SHAPE_NODE) == null else _shown_to_camera(turn, LEAD_LEAN if lead else RING_LEAN)
+	var from_middle := _ring.x * stretch
+	if is_finite(_gun_turn) and (lead or place.y == 0.0):  # the lower row hangs under the feet
+		from_middle += step_aside(turn, from_middle + _inner_edge(piece, facing, out) * piece.scale.x, _gun_turn)
+	piece.position = _level * (out * from_middle + Vector3.UP * (_ring.y - place.y))
+	piece.basis = (_level * facing).scaled(piece.scale)
 
 
 # Upright as it hung on the hook, whichever side of the ball it is on.
@@ -585,22 +602,28 @@ func _append_piece(index: int, part_id: String, chunk_dirs: Array[Vector3], piec
 		piece.scale = Vector3.ONE * POP_SCALE
 	if _ring != Vector2.ZERO:
 		_enlarge(piece, index)
-		_stand(piece, index)
-		stood_on_ring.emit(piece)
 	add_child(piece)
+	if _ring != Vector2.ZERO:
+		stood_on_ring.emit(piece)
+		_stand(piece, index)  # last: it measures the piece at the size it is drawn
 	_pieces.append(piece)
 	var _added := _piece_sizes.append(_half_width(piece))
+
+
+# The box of a view as its part sees it. The part need not be in the tree yet.
+static func _box_in(of: Node3D, view: MeshInstance3D) -> AABB:
+	var at := view.transform
+	var up := view.get_parent() as Node3D
+	while up != of:
+		at = up.transform * at
+		up = up.get_parent() as Node3D
+	return at * view.mesh.get_aabb()
 
 
 static func _half_width(of: Node3D) -> float:
 	var out := 0.0
 	for view: MeshInstance3D in of.find_children("*", "MeshInstance3D", true, false):
-		var at := view.transform
-		var up := view.get_parent() as Node3D
-		while up != of:
-			at = up.transform * at
-			up = up.get_parent() as Node3D
-		var box := at * view.mesh.get_aabb()
+		var box := _box_in(of, view)
 		out = maxf(out, Vector2(maxf(absf(box.position.x), absf(box.end.x)), maxf(absf(box.position.z), absf(box.end.z))).length())
 	return out
 
@@ -612,7 +635,7 @@ static func standing(rise: float, half_width: float) -> float:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_TRANSFORM_CHANGED and _ring == Vector2.ZERO and not _pieces.is_empty():
+	if what == NOTIFICATION_TRANSFORM_CHANGED and is_inside_tree() and _ring == Vector2.ZERO and not _pieces.is_empty():
 		_pass_ring()
 
 
