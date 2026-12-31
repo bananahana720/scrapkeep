@@ -23,6 +23,17 @@ function readJobs(text) {
   return jobs;
 }
 
+const jobLines = (text) =>
+  text
+    .slice(text.indexOf("\njobs:\n") + 7)
+    .split("\n")
+    .filter((line) => /^ {2}[^\s#]/.test(line));
+
+const triggers = (text) =>
+  [...text.match(/^on:\n((?: {2}.*\n|\n)+)/m)[1].matchAll(/^ {2}([\w-]+):/gm)].map(
+    ([, name]) => name,
+  );
+
 function jobKey(block, key) {
   const [, first, more] =
     block.match(new RegExp(`^ {4}${key}:(.*)\\n((?: {6}.*\\n|\\n)*)`, "m")) ?? [];
@@ -48,6 +59,13 @@ function wiringProblems(text) {
   }
   for (const name of JOBS) if (!jobs[name]) problems.push(`the row ${name} has no job`);
   if (jobKey(gate, "if") !== "always()") problems.push("ci-gate does not always run");
+  if (/^ {6,8}(?:- )?(?:if|continue-on-error):/m.test(gate))
+    problems.push("a step of ci-gate can be passed over");
+  for (const line of jobLines(text))
+    if (!/^ {2}[\w-]+:$/.test(line)) problems.push(`cannot read the job line "${line.trim()}"`);
+  for (const name of triggers(text))
+    if (!Object.values(SITUATIONS).some(({ github }) => github.event_name === name))
+      problems.push(`the gate was never tried on the event ${name}`);
   return problems;
 }
 
@@ -83,6 +101,7 @@ const SITUATIONS = {
   "pull request into the trunk": pull("t3/trunk", "some-work"),
   "pull request into main": pull("main", "some-work"),
   "stage promotion": pull("main", "stage/x"),
+  "stage promotion, capital letter": pull("main", "Stage/x"),
   "push to main": event("push", "refs/heads/main"),
   "push to the trunk": event("push", "refs/heads/t3/trunk"),
   "push to a stage": event("push", "refs/heads/stage/x"),
@@ -149,6 +168,17 @@ test("every job of ci.yml is wired into the gate, and a forgotten one is caught"
   ]);
   assert.deepEqual(wiringProblems(planted("    if: always()\n    runs-on", "    runs-on")), [
     "ci-gate does not always run",
+  ]);
+  const step = "      - name: Require every job this run needed\n";
+  for (const line of ["if: github.event_name == 'push'", "continue-on-error: true"])
+    assert.deepEqual(wiringProblems(planted(step, `${step}        ${line}\n`)), [
+      "a step of ci-gate can be passed over",
+    ]);
+  assert.deepEqual(wiringProblems(planted("\n  ci-gate:\n", '\n  "new-job":\n\n  ci-gate:\n')), [
+    'cannot read the job line ""new-job":"',
+  ]);
+  assert.deepEqual(wiringProblems(planted("  merge_group:\n", "  merge_group:\n  schedule:\n")), [
+    "the gate was never tried on the event schedule",
   ]);
 });
 

@@ -4,8 +4,9 @@ import { isMain } from "../lib/cli.mjs";
 
 const isPull = (run) => run.event === "pull_request";
 const isPush = (run) => run.event === "push";
+// quirk: GitHub's own startsWith ignores case.
 const isStagePromotion = (run) =>
-  isPull(run) && run.baseRef === "main" && run.headRef.startsWith("stage/");
+  isPull(run) && run.baseRef === "main" && run.headRef.toLowerCase().startsWith("stage/");
 
 // quirk: this repeats the `if:` of every job in ci.yml on purpose, so an `if:` that goes wrong alone turns the gate red.
 export const JOB_RULES = {
