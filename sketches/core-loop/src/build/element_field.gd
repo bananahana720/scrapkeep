@@ -196,6 +196,7 @@ static var _steam_vent_meshes := {}
 static var _rime_base_mat: StandardMaterial3D
 static var _arc_zone_mat: StandardMaterial3D
 static var _steam_vent_mat: StandardMaterial3D
+static var _fx_shaders := {}
 
 
 static func reset_for_tests() -> void:
@@ -205,6 +206,7 @@ static func reset_for_tests() -> void:
 	_rime_base_mat = null
 	_arc_zone_mat = null
 	_steam_vent_mat = null
+	_fx_shaders.clear()
 
 
 static func _reset() -> void:
@@ -1445,9 +1447,13 @@ func _cone_mesh(length: float, half: float) -> ArrayMesh:
 
 
 static func _fx_material(code: String) -> ShaderMaterial:
+	var shader := _fx_shaders.get(code) as Shader
+	if shader == null:
+		shader = Shader.new()
+		shader.code = code
+		_fx_shaders[code] = shader
 	var material := ShaderMaterial.new()
-	material.shader = Shader.new()
-	material.shader.code = code
+	material.shader = shader
 	return material
 
 
