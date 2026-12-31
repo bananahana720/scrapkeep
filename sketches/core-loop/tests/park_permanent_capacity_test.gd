@@ -5,6 +5,9 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Director := preload("res://src/world/event_director.gd")
 const T := preload("res://tests/support/t.gd")
+# The park of the test leaves 10 to 14 s between two events of its clock.
+const PAUSE_S := 28
+
 var t := T.new("park_permanent_capacity_test")
 var game
 var started := []
@@ -93,8 +96,7 @@ func _run() -> void:
 	t.check("completed permanent fills release scheduling capacity", game.world.events._park_capacity(candidate))
 	# Capacity is now free; the pending on-bar row lands through the ordinary loop, once the park's own pause between
 	# two events of the clock is over.
-	var pause_s := float(Vector2i(game.world.events._park_gap_s).y)
-	for i in ceili(2.0 * pause_s):
+	for i in PAUSE_S:
 		if started.size() > Director.PARK_GROUND_CAP:
 			break
 		await _advance_for(live[0], 1.0)

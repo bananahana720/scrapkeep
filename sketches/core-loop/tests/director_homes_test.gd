@@ -256,7 +256,7 @@ func _from_live_home(arrival: Dictionary, homes: Array) -> bool:
 	for home in homes:
 		housed = housed or (not home.dormant and home.enemy == kind and _window_home(home))
 	for home in homes:
-		if home.dormant or (housed and home.enemy != kind):
+		if home.dormant or not _window_home(home) or (housed and home.enemy != kind):
 			continue
 		var site: Dictionary = _sites[home.site]
 		var ahead: float = _graph.d_landmark(_ball) - _graph.d_landmark(_at(site))
