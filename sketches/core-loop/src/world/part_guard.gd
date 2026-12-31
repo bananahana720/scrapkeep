@@ -139,7 +139,7 @@ func is_begun() -> bool:
 
 
 func _stand() -> void:
-	guard = _ctx.spawner.spawn_enemy(String(_row.enemy), _post, "", Vector3.INF, _row.health) if _row.has("health") else _ctx.spawner.spawn_enemy(String(_row.enemy), _post)
+	guard = _ctx.spawner.spawn_enemy(String(_row.enemy), _post, "", Vector3.INF, float(_row.get("health", 1.0)))
 	if guard == null:
 		return
 	state = WORN

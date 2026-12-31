@@ -22,6 +22,7 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const PartGuard := preload("res://src/world/part_guard.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Player := preload("res://src/movement/player_ball.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Progress := preload("res://src/core/progress.gd")
 const World := preload("res://src/world/world.gd")
@@ -96,7 +97,8 @@ func _keeps(profile: Profile) -> void:
 func _stands(game: Game, stage: int) -> void:
 	var ctx: Context = game.ctx
 	var profile: Profile = ctx.profile
-	var map: ParkMap = ctx.terrain.map_for(stage)
+	var terrain: Terrain = ctx.terrain
+	var map: ParkMap = terrain.map_for(stage)
 	var name := str(map.park["map"])
 	for fell: Vector2 in [map.spawn, map.beacon, (map.spawn + map.beacon) * 0.5, Vector2(900.0, 900.0)]:
 		var spot := LeftPost.place(map, fell)
@@ -109,16 +111,16 @@ func _stands(game: Game, stage: int) -> void:
 	flow.enter_stage(stage, Vector3.ZERO, false)
 	await _ticks(60)
 	var world: World = game.world
-	var posts := world.guards().filter(func(post: PartGuard) -> bool: return post.name == "Guard_" + LeftPost.ID)
+	var posts := world.guards().filter(func(it: PartGuard) -> bool: return it.name == "Guard_" + LeftPost.ID)
 	if not _t.check("(c) %s has one that wears it" % name, posts.size() == 1):
 		return
 	var post: PartGuard = posts[0]
 	var there := LeftPost.place(map, at)
-	var ground: Vector3 = ctx.terrain.drop_point(there.x, there.y, 0.0)
+	var ground := terrain.drop_point(there.x, there.y, 0.0)
 	var tilt := 0.0
 	for turn: int in 8:
 		var foot := there + Vector2.from_angle(TAU * turn / 8.0) * FEET_M
-		var under: Vector3 = ctx.terrain.drop_point(foot.x, foot.y, 0.0)
+		var under := terrain.drop_point(foot.x, foot.y, 0.0)
 		tilt = maxf(tilt, absf(under.y - ground.y))
 	_t.check("(c) %s: level" % name, tilt <= TILT_M, "%.2f m" % tilt)
 	var player: Player = ctx.player

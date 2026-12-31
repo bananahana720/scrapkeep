@@ -1,5 +1,7 @@
 extends RefCounted
 
+@warning_ignore_start("return_value_discarded")
+
 # The part that stays where the ball last broke. In every later run a heavy local machine stands there and wears it
 # (world/part_guard.gd), until somebody takes it back. The next death with a part on the ball leaves another one, and the
 # old one is gone.
