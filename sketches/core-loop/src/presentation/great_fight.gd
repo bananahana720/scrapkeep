@@ -63,7 +63,8 @@ func setup(player_ref, camera, audio, ground: GreatGround, plan: Dictionary) -> 
 	var land := func(x: float, z: float) -> float: return at.y + _ground.height(x - at.x, z - at.z)
 	works.setup(player, HeatWorks.laid(HeatWorks.rows_of(plan, at), land))
 	works.thrown.connect(func(_at: Vector3, _heat: float, v: Vector3) -> void: _throw(v))
-	rest.gravity = player.tuning.f("gravity")
+	var tuning: Object = player.tuning
+	rest.gravity = tuning.call("f", "gravity")
 	bout.gravity = rest.gravity
 	add_child(show)
 	show.setup(player, camera, audio)

@@ -51,7 +51,8 @@ func _run() -> void:
 	boss.fight.bout.band_burst.emit(2, Vector3.ZERO)
 	t.check("each phase takes a band and is remembered", boss.phase == 3 and boss.pieces_left() == 2)
 	var hp: float = game.run.hp
-	t.check("the ball in its way is hurt, once for one blow", boss.fight.bout.lands.call() and (game.run.hp < hp or game.run.armor_mode) and not boss.fight.bout.lands.call())
+	var lands: Callable = boss.fight.bout.lands
+	t.check("the ball in its way is hurt, once for one blow", lands.call() and (game.run.hp < hp or game.run.armor_mode) and not lands.call())
 	if T.plant_active("--plant-forget"):
 		boss.exit_arena()
 	flow.retry_stage()

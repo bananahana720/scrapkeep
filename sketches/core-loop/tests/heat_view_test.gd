@@ -104,7 +104,7 @@ func _run() -> void:
 
 # What is drawn of a fire ends where it begins to burn, on level ground and on a slope: the coals, and the flames all along
 # the inside of their edge. Plant: --plant-wide-fire draws it a metre wider.
-func _edges(t) -> void:
+func _edges(t: T) -> void:
 	var slope := func(x: float, z: float) -> float: return 20.0 + 0.2 * x - 0.15 * z
 	for row: Dictionary in [{"kind": "fire", "at": [10, 1, 5], "size": [20, 4, 12], "yaw_deg": 30},
 			Works.on_ground({"kind": "fire", "at": [40, -60], "size": [16, 4, 12], "yaw_deg": -40, "y": null}, slope)]:
@@ -130,10 +130,12 @@ func _edges(t) -> void:
 				works.step(1.0 / 60.0)
 				wrong += int((works.glow.value > 0.0) != (side < 0.0))
 			bare += int(not Array(feet).any(func(foot: Vector3) -> bool: return foot.distance_to(p) < FLAME_NEAR_M))
-		t.check("the drawn edge of a fire %s is where it begins to burn" % where, seen > 80 and wrong == 0, "%d of %d wrong" % [wrong, seen])
-		t.check("flames stand all along it, %s" % where, bare == 0, "%d places without" % bare)
-		t.check("and none stands where it does not burn, %s" % where, Array(feet).all(func(foot: Vector3) -> bool: return absf(foot.x) < half.x and absf(foot.z) < half.z))
+		var _r1 := t.check("the drawn edge of a fire %s is where it begins to burn" % where, seen > 80 and wrong == 0, "%d of %d wrong" % [wrong, seen])
+		var _r2 := t.check("flames stand all along it, %s" % where, bare == 0, "%d places without" % bare)
+		var _r3 := t.check("and none stands where it does not burn, %s" % where, Array(feet).all(func(foot: Vector3) -> bool: return absf(foot.x) < half.x and absf(foot.z) < half.z))
 		var bed := Beds.fire(drawn)
-		t.check("the coals end there too, %s" % where, (bed.material_override.get_shader_parameter("half_m") as Vector2).is_equal_approx(Vector2(half.x, half.z)))
+		var coals: ShaderMaterial = bed.material_override
+		var half_m: Vector2 = coals.get_shader_parameter("half_m")
+		var _r4 := t.check("the coals end there too, %s" % where, half_m.is_equal_approx(Vector2(half.x, half.z)))
 		bed.free()
 		works.free()

@@ -707,8 +707,11 @@ func _earn(id: String, row: Dictionary) -> void:
 # What comes together with a row that is earned. Asked again when a run goes on: its save may be older than the pair.
 func _earn_along(id: String) -> void:
 	for other: String in Achievements.with(id):
-		if _active_rows.has(other) and _profile.earned(id) and not _profile.earned(other):
-			_profile.set_stat(STAT_PREFIX + other, maxf(_profile.stat(STAT_PREFIX + other), float(_active_rows[other].get("count", 1))))
+		var profile: Object = _profile
+		if _active_rows.has(other) and profile.call("earned", id) and not profile.call("earned", other):
+			var entry: Dictionary = _active_rows[other]
+			var held: float = profile.call("stat", STAT_PREFIX + other)
+			profile.call("set_stat", STAT_PREFIX + other, maxf(held, float(entry.get("count", 1))))
 			_earn(other, _active_rows[other])
 
 

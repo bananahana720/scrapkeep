@@ -5,6 +5,8 @@ extends RefCounted
 
 const GreatBout := preload("res://src/world/great_bout.gd")
 const GreatFight := preload("res://src/presentation/great_fight.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 
 const BEHIND_M := 15.0
 const SPEED := 14.0
@@ -38,8 +40,11 @@ func step() -> void:
 
 # To see how a machine reads in this light; the fight itself has none.
 func _stand_machine() -> void:
-	var at: Vector3 = game.player.shown_position() - game.camera.yaw_basis().z * AHEAD_M
-	var machine: Node3D = game.ctx.spawner.spawn_enemy("pit_jaw", at + Vector3.UP * 2.0)
+	var player: PlayerBall = game.player
+	var camera: ChaseCamera = game.camera
+	var spawner: Object = game.ctx.spawner
+	var at := player.shown_position() - camera.yaw_basis().z * AHEAD_M
+	var machine: Node3D = spawner.call("spawn_enemy", "pit_jaw", at + Vector3.UP * 2.0)
 	if machine != null:
 		machine.set_physics_process(false)
 
@@ -86,7 +91,8 @@ func _tell() -> void:
 	fight.home.connect(func(): print("[heat] HOME"))
 	fight.daylight.connect(func(): print("[heat] DAYLIGHT"))
 	fight.rest.drew_breath.connect(func(): print("[heat] BREATH"))
-	fight.rest.thrown.connect(func(_v): print("[heat] THROWN UP"))
+	fight.rest.thrown.connect(func(_v: Vector3) -> void: print("[heat] THROWN UP"))
 	fight.gone_up.connect(func():
-		var off: Vector3 = game.player.shown_position() - fight.stone_at()
+		var player: PlayerBall = game.player
+		var off: Vector3 = player.shown_position() - fight.stone_at()
 		print("[heat] THROUGH THE HOLE %.0f m off its middle" % Vector2(off.x, off.z).length()))

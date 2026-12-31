@@ -184,7 +184,8 @@ func step(delta: float) -> bool:
 		return true
 	clock += delta
 	if _untold and ctx.lines != null:
-		ctx.lines.hush(HUSH_S)
+		var lines: Object = ctx.lines
+		lines.call("hush", HUSH_S)
 	crater.animate(delta)
 	var ball: Vector3 = ctx.player.ball_position()
 	var at := ball - centre()

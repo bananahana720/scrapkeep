@@ -90,6 +90,7 @@ func _initialize() -> void:
 	if not T.plant_active("--plant-one-weight"):
 		heavy.gravity = HEAVY
 	var lifted := _run(heavy, 90, 14.0, near, true, HEAVY)
-	t.check("a heavier ball comes through as well, and weighs nothing from there on", lifted.said.count("throw") == 1 and lifted.said.count("through") == 1
+	var said: Array = lifted.said
+	var _r1 := t.check("a heavier ball comes through as well, and weighs nothing from there on", said.count("throw") == 1 and said.count("through") == 1
 		and absf(heavy.step(1.0 / 90, UNDER, Vector3.ZERO).y - HEAVY) < 0.01, str(lifted.said))
 	quit(t.verdict())

@@ -257,7 +257,8 @@ func _beside_a_crew(row: Dictionary) -> void:
 	for id: String in CrewDefs.at_work(row.map):
 		var place: Dictionary = CrewDefs.PLACES[id]
 		for share: float in [0.0, 0.5, 1.0]:
-			var at: Vector2 = place.from.lerp(place.to, share)
+			var from: Vector2 = place.from
+			var at: Vector2 = from.lerp(place.to, share)
 			for turn in 4:
 				var y := _yard(row, turn)
 				if at.distance_to(y.beacon) > near.y + place.crew.calm_m.out:
@@ -270,7 +271,8 @@ func _beside_a_crew(row: Dictionary) -> void:
 				var told := {"id": id, "at": at, "calm_m": place.crew.calm_m}
 				if not _planted("in-the-line"):
 					told.merge({"line": [place.from, place.to], "folk": [at, ran]})
-				y.d.mind_the_crews(STEP, [told], y.ball, true)
+				var director: Director = y.d
+				director.mind_the_crews(STEP, [told], y.ball, true)
 				y.run(20.0)
 				for pack in y.packs.values():
 					groups += 1
@@ -281,15 +283,15 @@ func _beside_a_crew(row: Dictionary) -> void:
 						line_m = minf(line_m, Geometry2D.get_closest_point_to_segment(m[1], place.from, place.to).distance_to(m[1]))
 						folk_m = minf(folk_m, ran.distance_to(m[1]))
 					far += int(first > near.y + Director.PACK_SPREAD)
-	_t.check("with a crew at work beside it a group starts as near the beacon", groups > 0 and far * 10 <= groups, "%d of %d further off" % [far, groups])
-	_t.check("and not among the crew", close >= Director.CREW_BESIDE_M, "%.1f m" % close)
-	_t.check("nor where its cart goes to and fro, nor on one of them wherever they stand", line_m >= Director.CREW_LINE_M and folk_m >= Director.CREW_FOLK_M, "%.1f and %.1f m" % [line_m, folk_m])
+	var _r1 := _t.check("with a crew at work beside it a group starts as near the beacon", groups > 0 and far * 10 <= groups, "%d of %d further off" % [far, groups])
+	var _r2 := _t.check("and not among the crew", close >= Director.CREW_BESIDE_M, "%.1f m" % close)
+	var _r3 := _t.check("nor where its cart goes to and fro, nor on one of them wherever they stand", line_m >= Director.CREW_LINE_M and folk_m >= Director.CREW_FOLK_M, "%.1f and %.1f m" % [line_m, folk_m])
 
 
 func _on_side(y: Yard, way: Vector2, open_deg: float) -> int:
 	var n := 0
-	for pack in y.packs.values():
-		for m in pack:
+	for pack: Array in y.packs.values():
+		for m: Array in pack:
 			var off: Vector2 = m[1] - y.beacon
 			n += int(off.length() <= Director.YARD_M and absf(way.angle_to(off)) <= deg_to_rad(open_deg) * 0.5)
 	return n

@@ -35,10 +35,10 @@ func carry(delta: float, at: Vector3, way: Vector3) -> void:
 	transform = Transform3D(Basis(Vector3.UP, atan2(way.x, way.z)), at)
 	var moved := at - _last if _last.is_finite() else Vector3.ZERO
 	_last = at
-	for id in _rest.keys():
+	for id: int in _rest.keys():
 		_rest[id] -= delta
 		if _rest[id] <= 0.0:
-			_rest.erase(id)
+			var _rested := _rest.erase(id)
 	if not is_inside_tree():
 		return
 	var goes := Vector3(moved.x, 0.0, moved.z) / maxf(delta, 0.0001)
@@ -57,7 +57,7 @@ func _tell(machine: CharacterBody3D) -> void:
 		_told[id] = true
 	elif not near and _told.has(id):
 		machine.set_collision_mask_value(LAYER, false)
-		_told.erase(id)
+		var _was := _told.erase(id)
 
 
 func _put_aside(machine: CharacterBody3D, goes: Vector3) -> void:
@@ -73,4 +73,4 @@ func _put_aside(machine: CharacterBody3D, goes: Vector3) -> void:
 		return
 	_rest[id] = PUSH_REST_S
 	var right := goes.normalized().cross(Vector3.UP)
-	machine.knock(right * (1.0 if off.dot(right) >= 0.0 else -1.0) + goes.normalized() * 0.3, PUSH)
+	machine.call("knock", right * (1.0 if off.dot(right) >= 0.0 else -1.0) + goes.normalized() * 0.3, PUSH)

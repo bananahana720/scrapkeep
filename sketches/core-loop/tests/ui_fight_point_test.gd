@@ -410,7 +410,7 @@ func _past_a_sign(plain: Node3D) -> void:
 			_marks.sign_rects.assign([Rect2(free + aside, Vector2.ZERO).grow(50.0)])
 			var head: Dictionary = _shown(plain)[0]
 			var body := Rect2(head.at - head.dir * (EdgeMarkers.HEAD_DISC + EdgeMarkers.HEAD_POINT), Vector2.ZERO).grow(EdgeMarkers.HEAD_DISC).expand(head.at)
-			moved += int(head.at.distance_to(free) > 1.0)
+			moved += int(free.distance_to(head.at) > 1.0)
 			close += int(_marks.corner_rects.any(func(piece: Rect2): return piece.grow(EdgeMarkers.CORNER_ROOM - 0.5).intersects(body)))
 	_t.check("a head makes way for a sign at the edge", moved > 100, "%d times" % moved)
 	_t.eq("and keeps %d px of air from the gauge and the tools as it does" % EdgeMarkers.CORNER_ROOM, close, 0)
@@ -609,22 +609,22 @@ func _aims(guided: Node3D) -> void:
 	_marks.objective_id = "ram_scooter"
 	_t.eq("a boss in its fight names its place", _marks.targets().size(), 1)
 	arena.fights = false
-	_t.eq("a fallen boss names none", _marks.targets().size(), 0)
+	var _r1 := _t.eq("a fallen boss names none", _marks.targets().size(), 0)
 
 	warden.mount_driver.places = [Vector3(60.0, 0.0, 0.0)]
-	_t.eq("out of the picture a thing to hit has no mark", _shown(warden, true, "slam_skip").size(), 0)
+	var _r2 := _t.eq("out of the picture a thing to hit has no mark", _shown(warden, true, "slam_skip").size(), 0)
 	guided.place = Vector3(6.0, 0.0, -20.0)
 	_t.check("a place to go to is not a thing to hit", not _shown(guided).any(func(m): return m.get("here", false)))
 
 	var dam := WardenDam.new()
 	dam.count.time = dam.count.COUNT + 0.1
-	_t.eq("the dam's drum cannot be reached from beside the falling water", dam.plate_targets(Core.new()).size(), 0)
+	var _r3 := _t.eq("the dam's drum cannot be reached from beside the falling water", dam.plate_targets(Core.new()).size(), 0)
 	dam.riding = true
 	_t.check("on the falling water the drum is the thing to hit", dam.sheet_live()
 		and dam.plate_targets(Core.new()).map(func(t): return t.at) == [Vector3(1.0, 2.0, 3.0)])
 	var broken := Core.new()
 	broken.hp = 0.0
-	_t.eq("after the last piece the clock stands still and the drum is no target", [dam.sheet_live(), dam.plate_targets(broken).size()], [true, 0])
+	var _r4 := _t.eq("after the last piece the clock stands still and the drum is no target", [dam.sheet_live(), dam.plate_targets(broken).size()], [true, 0])
 
 
 class Core:
@@ -637,15 +637,15 @@ class Core:
 func _offers(warden: Node3D) -> void:
 	var calls := func(distance: float, event: Vector3) -> bool:
 		warden.global_position = Vector3(0.0, 1.0, -distance)
-		_shown(warden, false)
+		var _r5 := _shown(warden, false)
 		_marks.note_incoming("rockfall", 5.0, event)
 		return _marks.targets().any(func(t): return t.kind == "event_announced")
 	var ahead := Vector3(40.0, 1.0, -400.0)
 	_t.check("far from the Warden an event is shown", calls.call(500.0, ahead))
 	_t.check("near it nothing else calls", not calls.call(190.0, ahead))
 	_t.check("nor a little further out again", not calls.call(230.0, ahead))
-	_t.check("well away from it the event is back", calls.call(250.0, ahead))
-	_t.check("a place far behind is not offered", not calls.call(500.0, Vector3(0.0, 1.0, 310.0)))
-	_t.check("nor a little nearer", not calls.call(500.0, Vector3(0.0, 1.0, 280.0)))
-	_t.check("one nearer behind is", calls.call(500.0, Vector3(0.0, 1.0, 250.0)))
-	_t.check("and stays when it falls back a little", calls.call(500.0, Vector3(0.0, 1.0, 280.0)))
+	var _r6 := _t.check("well away from it the event is back", calls.call(250.0, ahead))
+	var _r7 := _t.check("a place far behind is not offered", not calls.call(500.0, Vector3(0.0, 1.0, 310.0)))
+	var _r8 := _t.check("nor a little nearer", not calls.call(500.0, Vector3(0.0, 1.0, 280.0)))
+	var _r9 := _t.check("one nearer behind is", calls.call(500.0, Vector3(0.0, 1.0, 250.0)))
+	var _r10 := _t.check("and stays when it falls back a little", calls.call(500.0, Vector3(0.0, 1.0, 280.0)))

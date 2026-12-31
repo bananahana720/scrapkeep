@@ -44,7 +44,8 @@ func passing(clock: float) -> bool:
 # 1 when it comes from the right of somebody who goes along `way`, -1 from the left.
 func side(clock: float) -> int:
 	var there := path.where(clock - _half_s + path.wait_at(metre, clock - _half_s))
-	return 1 if there.way.dot(way.cross(Vector3.UP)) < 0.0 else -1
+	var goes: Vector3 = there.way
+	return 1 if goes.dot(way.cross(Vector3.UP)) < 0.0 else -1
 
 
 # Whether the sign on that side of the road (1 right, -1 left) shows: first the one it comes from, then the other.

@@ -52,17 +52,19 @@ func setup(ball_ref: Variant, path: GreatPath, defs: Dictionary, height: Callabl
 	ground = height
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var way_of_working: Dictionary = defs.manners[rng.randi_range(0, defs.manners.size() - 1)]
+	var manners: Array = defs.manners
+	var way_of_working: Dictionary = manners[rng.randi_range(0, manners.size() - 1)]
 	manner = way_of_working.manner
 	walk.hand = 1 if rng.randf() < 0.5 else -1
-	walk.setup(path, defs.walk.merged(way_of_working), from, to, rng.randf_range(from, to), 1 if rng.randf() < 0.5 else -1, 1 if rng.randf() < 0.5 else -1, roads)
+	var walk_rows: Dictionary = defs.walk
+	walk.setup(path, walk_rows.merged(way_of_working), from, to, rng.randf_range(from, to), 1 if rng.randf() < 0.5 else -1, 1 if rng.randf() < 0.5 else -1, roads)
 	spin = 1 if rng.randf() < 0.5 else -1
 	reset()
 
 
 func reset() -> void:
 	standing.clear()
-	for spot in row.spots:
+	for spot: float in row.spots:
 		standing.append(true)
 	_pushes.clear()
 	_rest = 0.0
@@ -113,7 +115,7 @@ func step(delta: float, at: float) -> void:
 	_rest = maxf(0.0, _rest - delta)
 	_skirt_rest = maxf(0.0, _skirt_rest - delta)
 	carried = maxf(0.0, carried - delta)
-	var here := to_local(ball.ball_position())
+	var here := to_local(_ball_at())
 	var velocity: Vector3 = global_basis.inverse() * ball.state.velocity
 	_warn(here, velocity)
 	_meet_skirts(here, velocity)
@@ -224,7 +226,7 @@ func _hop(here: Vector3, velocity: Vector3, off: Vector3, closing: float) -> voi
 	var on := maxf(0.0, row.skirt.on - closing)
 	var to_brush := _flat(brush_at() - here)
 	var takes := maxf(to_brush.dot(look) - row.skirt.short_m, 1.0) / maxf(closing + on, 1.0)
-	var falls: float = ball.tuning.f("gravity")
+	var falls := _gravity()
 	var up := clampf(falls * 0.5 * takes, row.skirt.onto_up if riding else row.skirt.least_up, row.skirt.up)
 	var change := way * on
 	if riding:
@@ -244,9 +246,26 @@ static func _costs_nothing(velocity: Vector3, change: Vector3) -> Vector3:
 
 # --- on the brush ---
 
+func _ball_at() -> Vector3:
+	var body: Object = ball
+	return body.call("ball_position")
+
+
+func _gravity() -> float:
+	var tuning: Object = ball.tuning
+	return tuning.call("f", "gravity")
+
+
+func _accel(accel: Vector3) -> void:
+	var body: Object = ball
+	body.call("add_external_accel", accel)
+
+
 # Which way the ball is driven, zero when nobody drives it.
 func _driven() -> Vector3:
-	return global_basis.inverse() * ball.drive_heading()
+	var body: Object = ball
+	var heading: Vector3 = body.call("drive_heading")
+	return global_basis.inverse() * heading
 
 
 func _ride(here: Vector3, velocity: Vector3) -> void:
@@ -279,9 +298,9 @@ func _ride(here: Vector3, velocity: Vector3) -> void:
 	var deep: float = brush.y + row.brush.tall + Tuning.RADIUS - here.y
 	if deep <= 0.0:
 		return
-	var up := clampf(deep * row.ride.stiff - velocity.y * row.ride.damp + ball.tuning.f("gravity"), 0.0, row.ride.most)
+	var up := clampf(deep * row.ride.stiff - velocity.y * row.ride.damp + _gravity(), 0.0, row.ride.most)
 	var on := clampf((row.walk.speed - velocity.dot(look)) * row.ride.on, 0.0, row.ride.on_most)
-	ball.add_external_accel(global_basis * (Vector3.UP * up + look * on))
+	_accel(global_basis * (Vector3.UP * up + look * on))
 	_guide(here, velocity, brush, row.ride.side, row.ride.turn_most)
 
 
@@ -289,7 +308,7 @@ func _ride(here: Vector3, velocity: Vector3) -> void:
 func _catch(here: Vector3, velocity: Vector3) -> void:
 	for push in _pushes:
 		velocity += push.change * (push.left / push.over)
-	var falls: float = ball.tuning.f("gravity")
+	var falls := _gravity()
 	var at := here
 	var left := 0.0
 	for i in 3:
@@ -316,7 +335,7 @@ func _guide(here: Vector3, velocity: Vector3, to: Vector3, side_most: float, tur
 	var bite := turn.dot(right)
 	if absf(bite) < 0.1:
 		return
-	ball.add_external_accel(global_basis * (turn * clampf(want / bite / 0.12, -turn_most, turn_most)))
+	_accel(global_basis * (turn * clampf(want / bite / 0.12, -turn_most, turn_most)))
 
 
 func on_brush(here: Vector3) -> bool:
@@ -326,7 +345,7 @@ func on_brush(here: Vector3) -> bool:
 
 # They step off with the brush, and whoever is on it goes along.
 func _toss() -> void:
-	var here := to_local(ball.ball_position())
+	var here := to_local(_ball_at())
 	if not on_brush(here):
 		return
 	riding = false
@@ -351,5 +370,5 @@ func _pay_out(delta: float) -> void:
 	for push in _pushes:
 		var part := minf(delta, push.left)
 		push.left -= part
-		ball.add_external_accel(global_basis * (push.change * (part / (push.over * delta))))
-	_pushes = _pushes.filter(func(push): return push.left > 0.00001)
+		_accel(global_basis * (push.change * (part / (push.over * delta))))
+	_pushes = _pushes.filter(func(push: Dictionary) -> bool: return push.left > 0.00001)

@@ -9,13 +9,18 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
+const Flow := preload("res://src/core/flow.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const World := preload("res://src/world/world.gd")
 const LAST := 8
 const SABLE := "pylon_engineer"
 const THREE := ["turn_s_standing", "turn_s_fence", "turn_s_home"]
 const UP := Vector3.UP * 30.0
 
 var t := T.new("last_turn_at_door_test")
-var game
+var game: Game
 
 
 func _initialize() -> void:
@@ -30,47 +35,63 @@ func _run() -> void:
 	await process_frame
 	Harness.boot(game)
 	await physics_frame
-	var ids: Array = game.flow.classes.map(func(c): return c.id)
+	var classes: Array = _flow().classes
+	var ids: Array = classes.map(func(c: ClassDef) -> Variant: return c.id)
 	await _start(ids.find(SABLE), THREE, LAST)
-	var tree = game.player.tree
-	t.check("in the last park nothing is offered yet", Array(tree.turns) == THREE and not tree.turn_pending(), str(tree.turns))
-	var place: Vector3 = game.player.ball_position()
-	game.player.reset_to(place + UP)
-	game.flow.unseal()
+	var tree := _tree()
+	var _r1 := t.check("in the last park nothing is offered yet", Array(tree.turns) == THREE and not tree.turn_pending(), str(tree.turns))
+	var place: Vector3 = _player().ball_position()
+	_player().reset_to(place + UP)
+	_flow().unseal()
 	if T.plant_active("--plant-never"):
-		game.events.flow_changed.emit("stage") # the world takes the way out for shut again
+		var changed: Signal = game.events.flow_changed
+		changed.emit("stage") # the world takes the way out for shut again
 	if T.plant_active("--plant-in-the-air"):
-		game.world.offer_last_turn()
+		var world: World = game.world
+		var _r2 := world.offer_last_turn()
 	await _ticks(3)
-	t.check("a ball in the air is not held up", game.flow.state == game.flow.GATES and not game.player.state.grounded and not tree.turn_pending())
-	game.player.reset_to(place)
-	await _until(func(): return tree.turn_pending())
-	t.check("the way out is open: the last turn is offered", tree.turn_pending() and tree.next_depth() == -4, "depth %d" % tree.next_depth())
-	tree.pick("turn_s_storm")
+	var _r3 := t.check("a ball in the air is not held up", game.flow.state == game.flow.GATES and not game.player.state.grounded and not tree.turn_pending())
+	_player().reset_to(place)
+	await _until(func() -> bool: return tree.turn_pending())
+	var _r4 := t.check("the way out is open: the last turn is offered", tree.turn_pending() and tree.next_depth() == -4, "depth %d" % tree.next_depth())
+	var _r5 := tree.pick("turn_s_storm")
 	await _ticks(20)
-	t.check("once", not tree.turn_pending() and tree.turns.size() == 4, str(tree.turns))
+	var _r6 := t.check("once", not tree.turn_pending() and tree.turns.size() == 4, str(tree.turns))
 
 	await _start(ids.find(SABLE), THREE, 6)
-	game.flow.unseal()
+	_flow().unseal()
 	await _ticks(60)
-	t.check("not at the door of the world before", not game.player.tree.turn_pending())
+	var _r7 := t.check("not at the door of the world before", not _tree().turn_pending())
 	await _start(ids.find("tarn"), [], LAST)
 	await _ticks(10) # the turns it has earned on the way are dealt first
 	var had: int = game.player.tree.turns_allowed
-	game.flow.unseal()
+	_flow().unseal()
 	await _ticks(60)
-	t.check("nor for a pilot without one", game.player.tree.turns_allowed == had, "%d" % had)
-	game.free()
+	var _r8 := t.check("nor for a pilot without one", game.player.tree.turns_allowed == had, "%d" % had)
+	var node: Node = game
+	node.free()
 	quit(t.verdict())
 
 
 func _start(pilot: int, turns: Array, stage: int) -> void:
-	game.flow.show_title()
-	game.flow.press_start()
-	game.flow.choose_class(pilot)
-	game.player.tree.restore_turns(turns)
-	game.flow.enter_stage(stage, Vector3.ZERO, false)
-	await _until(func(): return game.player.state.grounded)
+	_flow().show_title()
+	_flow().press_start()
+	_flow().choose_class(pilot)
+	_tree().restore_turns(turns)
+	_flow().enter_stage(stage, Vector3.ZERO, false)
+	await _until(func() -> bool: return game.player.state.grounded)
+
+
+func _flow() -> Flow:
+	return game.flow
+
+
+func _player() -> PlayerBall:
+	return game.player
+
+
+func _tree() -> UpgradeTree:
+	return game.player.tree
 
 
 func _ticks(count: int) -> void:

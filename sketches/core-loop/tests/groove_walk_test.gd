@@ -43,7 +43,9 @@ class ByMarks:
 		var wait := path.wait_for(at, clock)
 		for i in 3:
 			var there := path.where(clock + wait)
-			wait += (at - there.at).dot(there.way) / maxf(there.speed, 1.0)
+			var mark_at: Vector3 = there.at
+			var way: Vector3 = there.way
+			wait += (at - mark_at).dot(way) / maxf(there.speed, 1.0)
 		return fposmod(wait, path.lap_s())
 
 
@@ -58,31 +60,32 @@ func _initialize() -> void:
 		var early := INF
 		var passes := 0
 		var steps := 0
-		ends[rate] = []
+		var ran: Array = []
+		ends[rate] = ran
 		for start in STARTS:
 			var told := _walk(path, rate, start)
 			least = minf(least, told.least)
 			early = minf(early, told.early)
 			passes += told.passes
 			steps += told.steps
-			ends[rate].append(told.end)
-		t.check("nobody stands in the groove when the great ball passes, %d Hz" % rate, least > AIR, "nearest %.2f m" % least)
-		t.check("the great ball did come by, %d Hz" % rate, passes >= STARTS, "%d times" % passes)
-		t.check("they are off the groove %.1f s before it, %d Hz" % [SEEN_S, rate], early >= SEEN_S - 0.05, "%.2f s" % early)
-		t.check("one step for one pass, %d Hz" % rate, steps == passes, "%d steps, %d passes" % [steps, passes])
+			ran.append(told.end)
+		var _r1 := t.check("nobody stands in the groove when the great ball passes, %d Hz" % rate, least > AIR, "nearest %.2f m" % least)
+		var _r2 := t.check("the great ball did come by, %d Hz" % rate, passes >= STARTS, "%d times" % passes)
+		var _r3 := t.check("they are off the groove %.1f s before it, %d Hz" % [SEEN_S, rate], early >= SEEN_S - 0.05, "%.2f s" % early)
+		var _r4 := t.check("one step for one pass, %d Hz" % rate, steps == passes, "%d steps, %d passes" % [steps, passes])
 	var worst := 0.0
 	for start in STARTS:
 		worst = maxf(worst, maxf(absf(ends[60][start] - ends[90][start]), absf(ends[90][start] - ends[120][start])))
-	t.check("60, 90 and 120 Hz work the same stretch", worst < 1.5, "%.2f m apart after %.0f s" % [worst, WATCHED_S])
+	var _r5 := t.check("60, 90 and 120 Hz work the same stretch", worst < 1.5, "%.2f m apart after %.0f s" % [worst, WATCHED_S])
 	for stretch: Vector2 in [STRETCH, STRETCH_TOO_SLOW]:
 		var walk := GrooveWalk.new()
 		walk.setup(path, CrewDefs.SWEEPERS.walk, stretch.x * path.lap_m(), stretch.y * path.lap_m(), 0.0, 1, 1)
-		t.eq("a stretch where the great ball is slower than they are is refused, %.0f %%" % (stretch.x * 100.0), walk.fits(), stretch == STRETCH)
+		var _r6 := t.eq("a stretch where the great ball is slower than they are is refused, %.0f %%" % (stretch.x * 100.0), walk.fits(), stretch == STRETCH)
 	var few := GreatPath.new()
 	few.setup(FEW_MARKS)
-	t.check("they know when it comes wherever they stand, many marks", _beat_misses(path) < 0.1, "%.2f m off at worst" % _beat_misses(path))
-	t.check("they know when it comes wherever they stand, few marks", _beat_misses(few) < 0.1, "%.2f m off at worst" % _beat_misses(few))
-	t.check("the same start ends at the same place", _walk(path, 90, 5).end == _walk(path, 90, 5).end)
+	var _r7 := t.check("they know when it comes wherever they stand, many marks", _beat_misses(path) < 0.1, "%.2f m off at worst" % _beat_misses(path))
+	var _r8 := t.check("they know when it comes wherever they stand, few marks", _beat_misses(few) < 0.1, "%.2f m off at worst" % _beat_misses(few))
+	var _r9 := t.check("the same start ends at the same place", _walk(path, 90, 5).end == _walk(path, 90, 5).end)
 	quit(t.verdict())
 
 
@@ -95,7 +98,7 @@ func _beat_misses(path: GreatPath) -> float:
 		walk.gone = path.lap_m() * i / PLACES
 		for k in 5:
 			var clock := path.lap_s() * (0.13 + 0.41 * k)
-			worst = maxf(worst, path.where(clock + walk.beat_in(clock)).at.distance_to(path.along(walk.gone).at))
+			worst = maxf(worst, Vector3(path.where(clock + walk.beat_in(clock)).at).distance_to(path.along(walk.gone).at))
 	return worst
 
 
@@ -108,7 +111,7 @@ func _walk(path: GreatPath, rate: int, start: int) -> Dictionary:
 	var walk := GrooveWalk.new()
 	# Every way of working in turn.
 	var manners: Array = CrewDefs.SWEEPERS.manners
-	var row: Dictionary = CrewDefs.SWEEPERS.walk.merged(manners[start / 2 % manners.size()])
+	var row: Dictionary = CrewDefs.SWEEPERS.walk.merged(manners[floori(start / 2.0) % manners.size()])
 	if T.plant_active("--plant-late-step"):
 		row.lead_s = 0.0
 	if T.plant_active("--plant-by-luck"):
@@ -133,7 +136,7 @@ func _walk(path: GreatPath, rate: int, start: int) -> Dictionary:
 		if walk.out > 0.99 and not was_off:
 			off_at = clock
 		was_off = walk.out > 0.99
-		var gap: float = path.along(walk.gone).at.distance_to(stone)
+		var gap: float = Vector3(path.along(walk.gone).at).distance_to(stone)
 		if gap > near_before and nearer and near_before < 3.0:
 			told.passes += 1
 			told.early = minf(told.early, clock - off_at + CrewDefs.SWEEPERS.walk.step_s if was_off else 0.0)

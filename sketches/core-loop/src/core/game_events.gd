@@ -204,6 +204,10 @@ var environment_baited_kill: Signal
 var lunch_eaten: Signal
 
 
+func lay_crews(crews: Node3D) -> void:
+	crews_laid.emit(crews)
+
+
 func _init() -> void:
 	# A build under test says so when somebody sends a moment that has no row.
 	if OS.is_debug_build():

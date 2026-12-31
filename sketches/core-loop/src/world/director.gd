@@ -530,9 +530,10 @@ func mind_the_crews(delta: float, rows: Array, ball: Vector2, big_fight := false
 		var goes: Vector2 = (row.at - last.at) / maxf(delta, 0.0001)
 		var folk: Array = row.get("folk", [])
 		var stood: Array = last.get("folk", [])
+		var at: Vector2 = row.at
 		_crews[row.id] = {"at": row.at, "then": row.at + goes.limit_length(CREW_FASTEST) * ARRIVAL, "calm_m": row.calm_m,
 			"line": row.get("line", []), "folk": folk, "stood": stood if stood.size() == folk.size() else folk, "over": maxf(delta, 0.0001),
-			"near": not big_fight and row.at.distance_to(ball) < (row.calm_m.out if last.near else row.calm_m.in)}
+			"near": not big_fight and at.distance_to(ball) < (row.calm_m.out if last.near else row.calm_m.in)}
 
 
 func near_a_crew() -> bool:
@@ -553,7 +554,8 @@ func _clear_of_crews(spot: Vector2) -> bool:
 func _among(spot: Vector2, crew: Dictionary) -> bool:
 	if crew.line.size() == 2 and _off_way(spot, crew.line[0], crew.line[1]) < CREW_LINE_M:
 		return true
-	for i in crew.folk.size():
+	var folk: Array = crew.folk
+	for i: int in folk.size():
 		var goes: Vector2 = (crew.folk[i] - crew.stood[i]) / crew.over
 		if _off_way(spot, crew.folk[i], crew.folk[i] + goes.limit_length(CREW_FASTEST) * ARRIVAL) < CREW_FOLK_M:
 			return true
@@ -630,7 +632,7 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	if not _held_request.is_empty():
 		var held := _held_request
 		_held_request = {}
-		request_arrivals(held.kind, held.count, ball, _heading(velocity, forward), held.affix)
+		var _came := request_arrivals(held.kind, held.count, ball, _heading(velocity, forward), held.affix)
 	var quiet := _breathe(delta, ball, _heading(velocity, forward))
 	_breathing = quiet
 	if not quiet and _park_map != null:
@@ -1748,7 +1750,7 @@ func _over_a_wall(spot: Vector2, ball: Vector2) -> bool:
 func _park_safe(spot: Vector2, ball: Vector2) -> bool:
 	if not _clear_of_crews(spot) or in_breather(spot) or _over_sky(spot) or on_free_side(spot):
 		return false
-	for line in _corridors.pilot_lines():
+	for line: Array in _corridors.pilot_lines():
 		for i in range(1, line.size()):
 			var point := {"at": [spot.x, spot.y], "size": [0.0, 0.0, 0.0], "yaw_deg": 0.0}
 			if _park_map.footprint_contains(point, line[i - 1], _corridors.PARK_CORRIDOR_M, line[i]):
@@ -1874,7 +1876,7 @@ func compose() -> Array:
 		total += pack_weight(id, axes)
 	var pick := _rng.randf() * total
 	var chosen: String = open[-1]
-	for id in open:
+	for id: String in open:
 		pick -= pack_weight(id, axes)
 		if pick <= 0.0:
 			chosen = id

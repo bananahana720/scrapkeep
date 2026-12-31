@@ -94,7 +94,8 @@ func _wanted_pace(delta: float) -> float:
 	var to := to_global(_meets) - at
 	to.y = 0.0
 	var left := path.wait_for(_meets, clock)
-	var coming: float = ball.state.velocity.dot(to.normalized())
+	var velocity: Vector3 = ball.state.velocity
+	var coming := velocity.dot(to.normalized())
 	if _waited > LONGEST_WAIT_S or left > path.lap_s() * 0.5 or (_lets_by and coming < 0.0 and to.length() > PAST_M) or (not _lets_by and at.distance_to(centre()) < NEAR_M):
 		go()
 		return 1.0

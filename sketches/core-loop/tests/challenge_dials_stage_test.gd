@@ -146,7 +146,7 @@ func _run() -> void:
 	_t.near("planted: at identity the dam's cycle is the base cycle", Warden.pulse_cycle(1), Warden.PULSE_CYCLE, 0.001)
 	# Warden: the pulse on a stage 1 and a stage 3 Warden.
 	ChallengeDials.set_overrides({"warden.pulse_damage_by_stage": [2, 1, 1, 1, 1, 1], "warden.pulse_cycle_by_stage": [1, 1, 0.5, 1, 1, 1]})
-	for stage in [1, 3]:
+	for stage: int in [1, 3]:
 		var amount := _pulse_at(stage)
 		_t.near("stage %d pulse with warden.pulse_damage_by_stage [2,1,..]" % stage, amount, DamageRule.marked() * (2.0 if stage == 1 else 1.0))
 	_t.near("stage 1 pulse cycle is unmoved", Warden.pulse_cycle(1), Warden.PULSE_CYCLE)

@@ -14,6 +14,11 @@ const GreatRound := preload("res://src/world/great_round.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const Flow := preload("res://src/core/flow.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const STAGE := 8
 const MEETS := Vector3(0, 0, -345)
 var t := T.new("great_round_test")
@@ -37,8 +42,12 @@ class Crew:
 # Down the way in at a speed that is held, or that changes evenly from the first to the second. The ball goes on rails: what
 # counts here is only where the stone is when they come.
 func _first_pass(game: Game, spawn: Vector3, fast: Vector2) -> void:
-	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
-	game.player.set_frozen(false)
+	var flow: Flow = game.flow
+	var player: PlayerBall = game.player
+	var events: GameEvents = game.events
+	var terrain: Terrain = game.world.terrain
+	flow.enter_stage(STAGE, Vector3.ZERO, false)
+	player.set_frozen(false)
 	var stone: GreatRound = game.world.great_ball
 	if T.plant_active("--plant-by-the-clock"):
 		stone.go()
@@ -48,21 +57,21 @@ func _first_pass(game: Game, spawn: Vector3, fast: Vector2) -> void:
 	var at := spawn
 	var hits: Array[String] = []
 	var heard := func(blow: Dictionary) -> void: hits.append(blow.source)
-	game.events.player_blow.connect(heard)
+	var _r1 := events.player_blow.connect(heard)
 	var nearest := INF
 	var ahead := false
 	var stood := false
 	while at.z < MEETS.z + 60.0:
 		var speed := lerpf(fast.x, fast.y, clampf(inverse_lerp(spawn.z, MEETS.z, at.z), 0.0, 1.0))
 		at.z += speed * tick
-		at.y = game.world.terrain.height(at.x, at.z) + 1.3
-		game.player.reset_to(at, Vector3.BACK * speed)
+		at.y = terrain.height(at.x, at.z) + 1.3
+		player.reset_to(at, Vector3.BACK * speed)
 		await physics_frame
 		nearest = minf(nearest, at.distance_to(stone.centre()))
 		if at.z < MEETS.z and stone.centre().x > 12.0:
 			ahead = true
 		stood = stood or (at.z > MEETS.z - 5.0 and stone.now.speed < 1.0)
-	game.events.player_blow.disconnect(heard)
+	events.player_blow.disconnect(heard)
 	var says := "%.0f to %.0f m/s" % [fast.x, fast.y] if fast.x != fast.y else "%.0f m/s" % fast.x
 	t.check("at %s it is across in front of them, or lets them by" % says, nearest > 12.0 and not hits.has(GreatRound.SOURCE) and (ahead or stood),
 		"%.0f m, %s, %s" % [nearest, "ahead" if ahead else "let by" if stood else "neither", hits])
@@ -82,12 +91,14 @@ func _run() -> void:
 	await physics_frame
 	var hand := Intent.Scripted.new()
 	game.player.source = hand
-	game.flow.enter_stage(1, Vector3.ZERO, false)
+	var flow: Flow = game.flow
+	var player: PlayerBall = game.player
+	flow.enter_stage(1, Vector3.ZERO, false)
 	await physics_frame
 	t.check("no other park has it", game.world.great_ball == null)
-	game.player.set_frozen(true)
-	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
-	game.player.set_frozen(true)
+	player.set_frozen(true)
+	flow.enter_stage(STAGE, Vector3.ZERO, false)
+	player.set_frozen(true)
 	await physics_frame
 	var stone: GreatRound = game.world.great_ball
 	t.check("its own park has it, and its fires", stone != null and game.world.heat_works != null and game.world.heat_works.rows.size() == 6)
@@ -151,7 +162,8 @@ func _run() -> void:
 		game.player.reset_to(stands, Vector3.ZERO)
 		await physics_frame
 	# Whatever hit them before is long over.
-	game.run.advance(1.0)
+	var run: RunState = game.run
+	run.advance(1.0)
 	var fastest := 0.0
 	for i in 100:
 		await physics_frame
@@ -160,6 +172,6 @@ func _run() -> void:
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await physics_frame
 	await physics_frame
-	t.check("it goes with its stage", not is_instance_valid(stone) and game.world.great_ball == null)
+	var _r2 := t.check("it goes with its stage", not is_instance_valid(stone) and game.world.great_ball == null)
 	game.free()
 	quit(t.verdict())

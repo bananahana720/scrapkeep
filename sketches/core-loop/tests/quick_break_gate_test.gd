@@ -72,8 +72,8 @@ func _clock_rules() -> void:
 		clock.warden_broken()
 		_t.check("stage %d refuses over its %.0f s limit" % [stage_idx, limit], not clock.quick_break(), str(clock.fight_seconds()))
 	var last: float = RunClock.QUICK_BREAK_SECONDS[-1]
-	for beyond in [7, 8]:
-		for over in [-0.5, 0.5]:
+	for beyond: int in [7, 8]:
+		for over: float in [-0.5, 0.5]:
 			clock.enter_stage(beyond)
 			clock.warden_engaged()
 			clock.stage_seconds = last + over
@@ -167,6 +167,6 @@ func _four_on_slots() -> void:
 	_t.eq("four arches stand on the dam's three-slot row, centred at its spacing", xs, [-24.0, -8.0, 8.0, 24.0])
 	_t.check("on the row", zs.all(func(z): return z == 528.0) and plan.get("fixed", false), str(zs))
 	ground.edge = 17.0
-	_t.check("a row past an island's edge takes the ordinary placement", not gates._slot_plan(4).get("fixed", false),
+	var _r1 := _t.check("a row past an island's edge takes the ordinary placement", not gates._slot_plan(4).get("fixed", false),
 		str(gates._slot_plan(4)))
 	gates.free()

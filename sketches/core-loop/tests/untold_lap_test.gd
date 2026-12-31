@@ -28,16 +28,21 @@ func _run() -> void:
 	await physics_frame
 	var told := _said(game, 6)
 	t.check("for the third world the ride shows its lines", told.size() >= 6 and told.has(VictoryLap.CRASH) and told.has(VictoryLap.BANNER), str(told))
-	t.check("and a pilot may speak in it", not game.ctx.lines.hushed())
+	t.check("and a pilot may speak in it", not _hushed(game))
 	var untold := _said(game, 6 if T.plant_active("--plant-old-lines") else 8)
 	t.check("with an empty log the ride shows no lines", untold.is_empty(), str(untold))
 	if T.plant_active("--plant-talk"):
 		await _wait(AFTER_S)
-	t.check("and no pilot speaks in it", game.ctx.lines.hushed())
+	var _r1 := t.check("and no pilot speaks in it", _hushed(game))
 	await _wait(AFTER_S)
-	t.check("soon after it they may again", not game.ctx.lines.hushed())
+	var _r2 := t.check("soon after it they may again", not _hushed(game))
 	game.free()
 	quit(t.verdict())
+
+
+func _hushed(game: Game) -> bool:
+	var lines: Node = game.ctx.lines
+	return lines.call("hushed")
 
 
 func _wait(seconds: float) -> void:
@@ -60,7 +65,7 @@ func _line_goes_first(lap: Node3D) -> void:
 			read_s += tick
 		if dark.color.a >= 0.9:
 			over_black = maxf(over_black, line.modulate.a)
-	t.check("the last line stands for a second and is gone before the picture is dark", read_s >= 1.0 and over_black <= 0.0,
+	var _r3 := t.check("the last line stands for a second and is gone before the picture is dark", read_s >= 1.0 and over_black <= 0.0,
 		"stands %.2f s, %.2f of it over the dark" % [read_s, over_black])
 
 

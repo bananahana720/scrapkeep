@@ -11,6 +11,7 @@ const BallSense := preload("res://src/combat/ball_sense.gd")
 const Sweepers := preload("res://src/world/sweepers.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const CrewDefs := preload("res://src/world/crew_defs.gd")
+const HeatWorks := preload("res://src/world/heat_works.gd")
 
 signal wound_up(who: int, to: Vector3)
 signal thrown(who: int, from: Vector3, to: Vector3, seconds: float)
@@ -38,7 +39,7 @@ const LOOKS := 30
 
 var row := {}
 var ball: Variant
-var works: Variant
+var works: HeatWorks
 var ground: Callable
 var state := WORK
 var clock := 0.0
@@ -133,7 +134,8 @@ static func _flat(v: Vector3) -> Vector3:
 func step(delta: float) -> void:
 	clock += delta
 	_rest = maxf(0.0, _rest - delta)
-	var here := to_local(ball.ball_position())
+	var body: Object = ball
+	var here: Vector3 = to_local(body.call("ball_position"))
 	var velocity: Vector3 = global_basis.inverse() * ball.state.velocity
 	_look(here, velocity)
 	_feel_the_curve(delta, _flat(velocity))
@@ -144,7 +146,7 @@ func step(delta: float) -> void:
 		fire.left -= delta
 		if fire.left <= 0.0:
 			works.remove(fire.built)
-	fires = fires.filter(func(fire): return fire.left > 0.0)
+	fires = fires.filter(func(fire: Dictionary) -> bool: return fire.left > 0.0)
 	_pay_out(delta)
 
 
@@ -287,7 +289,8 @@ func _run_on(delta: float, here: Vector3, velocity: Vector3) -> void:
 	cart_at = _on_ground(cart_at + cart_way * _run * delta)
 	_meet_cart(here, velocity, _run)
 	# Across the slope it only turns: what counts is whether the ground falls, not whether it falls ahead.
-	var far: bool = _flat(cart_at - _ends[0]).length() >= row.runaway.get("as_far_m", INF)
+	var runaway: Dictionary = row.runaway
+	var far: bool = _flat(cart_at - _ends[0]).length() >= runaway.get("as_far_m", INF)
 	if state == RUNAWAY and (clock >= _until or far or slope.length() < row.runaway.falls * 0.5 or _cold(cart_at, TIPS_BEFORE_M)):
 		_tip(cart_way * _run, 0.0, here)
 
@@ -339,7 +342,8 @@ func _off_the_line(at: Vector3, here: Vector3, velocity: Vector3, metres: float,
 
 static func _fly(flung: Dictionary, delta: float) -> Vector3:
 	flung.gone = minf(flung.gone + delta, flung.whole)
-	return (flung.from as Vector3).lerp(flung.to, ease(flung.gone / flung.whole, 0.5))
+	var from: Vector3 = flung.from
+	return from.lerp(flung.to, ease(flung.gone / flung.whole, 0.5))
 
 
 # Tipped by a ball that is `here`, or by itself, then nothing closes in on it.
@@ -348,7 +352,9 @@ func _tip(velocity: Vector3, closing: float, here: Vector3) -> void:
 	_cart_flung = {}
 	if closing > 0.0:
 		_cart_flung = _off_the_line(cart_at, here, velocity, row.flung.cart_m, 1 if _flat(cart_at - here).dot(_flat(velocity).cross(Vector3.UP)) >= 0.0 else -1)
-		tip_side = 1 if (_cart_flung.to - _cart_flung.from).dot(cart_way.cross(Vector3.UP)) >= 0.0 else -1
+		var flung_to: Vector3 = _cart_flung.to
+		var flung_from: Vector3 = _cart_flung.from
+		tip_side = 1 if (flung_to - flung_from).dot(cart_way.cross(Vector3.UP)) >= 0.0 else -1
 		if _cold(_cart_flung.to, row.cart.size[2] * 0.5):
 			_cart_flung.to = cart_at
 	state = TIPPED
@@ -382,8 +388,10 @@ func _spills(way: Vector3, here: Vector3) -> Vector3:
 # Whether nothing of theirs may burn here.
 func _cold(at: Vector3, margin := COLD_M) -> bool:
 	var there := Vector2(at.x, at.z)
-	return row.get("cold", []).any(func(spot: Dictionary) -> bool: return there.distance_to(spot.at) < spot.radius_m + margin) \
-		or row.get("doors", []).any(func(door: Dictionary) -> bool: return CrewDefs.off_the_door(door, there) < margin + CORNER_M)
+	var cold: Array = row.get("cold", [])
+	var doors: Array = row.get("doors", [])
+	return cold.any(func(spot: Dictionary) -> bool: return there.distance_to(spot.at) < spot.radius_m + margin) \
+		or doors.any(func(door: Dictionary) -> bool: return CrewDefs.off_the_door(door, there) < margin + CORNER_M)
 
 
 # HeatWorks speaks world metres.
@@ -402,23 +410,23 @@ func _step_pots(delta: float, here: Vector3, velocity: Vector3) -> void:
 		if pot.left <= 0.0:
 			_burn(pot.to, Vector3.BACK, Vector3(row.fire.across, row.fire.tall, row.fire.across), row.fire.burns_s)
 			landed.emit(pot.to)
-	pots = pots.filter(func(pot): return pot.left > 0.0)
+	pots = pots.filter(func(pot: Dictionary) -> bool: return pot.left > 0.0)
 	for i in folk.size():
 		if folk[i].winds <= 0.0:
 			continue
 		folk[i].winds -= delta
 		if folk[i].winds <= 0.0:
-			var to := aim(here, velocity, folk[i].at)
+			var toward := aim(here, velocity, folk[i].at)
 			# It turned away or is past: the pot stays in the hand.
-			if not to.is_finite():
+			if not toward.is_finite():
 				_pot_in = minf(_pot_in, row.pots.again_s)
 				continue
-			pots.append({"from": folk[i].at + Vector3.UP * row.tall, "to": to, "left": row.pots.fly_s})
-			thrown.emit(i, pots[-1].from, to, row.pots.fly_s)
+			pots.append({"from": folk[i].at + Vector3.UP * row.tall, "to": toward, "left": row.pots.fly_s})
+			thrown.emit(i, pots[-1].from, toward, row.pots.fly_s)
 	_pot_in -= delta
 	if _pot_in > 0.0 or state == BRACE or state == RUNAWAY or _flat(here - cart_at).length() > maxf(row.pots.sees_m, _flat(velocity).length() * row.pots.sees_s):
 		return
-	var free := range(folk.size()).filter(func(i): return folk[i].down <= 0.0 and (i > 1 or state == TIPPED))
+	var free := range(folk.size()).filter(func(i: int) -> bool: return folk[i].down <= 0.0 and (i > 1 or state == TIPPED))
 	if free.is_empty():
 		return
 	var who: int = free[_rng.randi_range(0, free.size() - 1)]
@@ -465,7 +473,8 @@ func aim(here: Vector3, velocity: Vector3, from: Vector3) -> Vector3:
 # Where a pot is on its way, 0 to 1.
 static func on_the_way(pot: Dictionary, whole: float) -> Vector3:
 	var t: float = 1.0 - pot.left / whole
-	return (pot.from as Vector3).lerp(pot.to, t) + Vector3.UP * 5.0 * sin(PI * t)
+	var from: Vector3 = pot.from
+	return from.lerp(pot.to, t) + Vector3.UP * 5.0 * sin(PI * t)
 
 
 # --- the four ---
@@ -475,7 +484,8 @@ func _step_folk(delta: float, here: Vector3, velocity: Vector3) -> void:
 		var one := folk[i]
 		if one.down > 0.0:
 			one.down -= delta
-			if not one.flung.is_empty():
+			var flung: Dictionary = one.flung
+			if not flung.is_empty():
 				one.at = _on_ground(_fly(one.flung, delta))
 			continue
 		var place := _spot(row.braced[i] if _behind_it() else (row.chase[i] if state == RUNAWAY else row.spots[i]))
@@ -519,7 +529,8 @@ func _after_it(i: int, place: Vector3, here: Vector3) -> Vector3:
 # The cart in front of them takes the ball first. From anywhere else they go over, and the ball feels nothing.
 func _bowl(i: int, here: Vector3, velocity: Vector3) -> void:
 	var one := folk[i]
-	var off := here - (one.at as Vector3)
+	var stands: Vector3 = one.at
+	var off := here - stands
 	var speed := _flat(velocity).length()
 	if speed < 3.0 or off.y - Tuning.RADIUS > row.tall or _flat(off).length() > row.wide * 0.5 + Tuning.RADIUS + speed * 0.02:
 		return
@@ -537,5 +548,6 @@ func _pay_out(delta: float) -> void:
 	for push in _pushes:
 		var part := minf(delta, push.left)
 		push.left -= part
-		ball.add_external_accel(global_basis * (push.change * (part / (push.over * delta))))
-	_pushes = _pushes.filter(func(push): return push.left > 0.00001)
+		var body: Object = ball
+		body.call("add_external_accel", global_basis * (push.change * (part / (push.over * delta))))
+	_pushes = _pushes.filter(func(push: Dictionary) -> bool: return push.left > 0.00001)

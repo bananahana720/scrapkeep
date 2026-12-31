@@ -35,11 +35,17 @@ static func fire(r: Dictionary) -> MeshInstance3D:
 	flames.material_override = _look(TONGUE)
 	flames.custom_aabb = bed.mesh.get_aabb().grow(FLAME_M * (1.0 + FIRED_MORE))
 	bed.add_child(flames)
-	if r.row.has("top"):
+	if _row(r).has("top"):
 		for shade: String in BLUE_LOOK:
-			(bed if shade in ["hot", "cool"] else flames).material_override.set_shader_parameter(shade, BLUE_LOOK[shade])
+			var part: GeometryInstance3D = (bed as GeometryInstance3D) if shade in ["hot", "cool"] else (flames as GeometryInstance3D)
+			var look: ShaderMaterial = part.material_override
+			look.set_shader_parameter(shade, BLUE_LOOK[shade])
 	burn_high(bed, r, 0.0)
 	return bed
+
+
+static func _row(r: Dictionary) -> Dictionary:
+	return r.row
 
 
 static func pool(r: Dictionary) -> MeshInstance3D:
@@ -49,7 +55,8 @@ static func pool(r: Dictionary) -> MeshInstance3D:
 # `more` is 0 at rest and 1 when the kiln it belongs to is fired.
 static func burn_high(bed: Node3D, r: Dictionary, more: float) -> void:
 	var high := minf(FLAME_M, minf(r.size.x, r.size.z) * FLAME_SHARE) * (1.0 + FIRED_MORE * more)
-	var look: ShaderMaterial = bed.get_node("Flames").material_override
+	var flames: GeometryInstance3D = bed.get_node("Flames")
+	var look: ShaderMaterial = flames.material_override
 	if look.get_shader_parameter("high_m") != high:
 		look.set_shader_parameter("high_m", high)
 
@@ -58,7 +65,8 @@ static func burn_high(bed: Node3D, r: Dictionary, more: float) -> void:
 static func go_down(bed: Node3D, r: Dictionary, left: float) -> void:
 	burn_high(bed, r, (left - 1.0) * OUT_LOW / FIRED_MORE)
 	if left < 1.0:
-		bed.material_override.set_shader_parameter("hot", EMBER.lerp(HOT, left))
+		var coals: ShaderMaterial = (bed as GeometryInstance3D).material_override
+		coals.set_shader_parameter("hot", EMBER.lerp(HOT, left))
 
 
 # Once round where it begins to burn, on the ground, in the bed's own metres, `inside` it.
@@ -73,7 +81,7 @@ static func edge(r: Dictionary, bit_m: float, inside := Callable()) -> PackedVec
 		var bits := maxi(1, roundi(from.distance_to(to) / bit_m))
 		for i in bits:
 			var p: Vector2 = from.lerp(to, (i + 0.5) / bits) + inward * (inside.call() if inside.is_valid() else 0.0)
-			out.append(_on_ground(r, ground, p))
+			var _added := out.append(_on_ground(r, ground, p))
 	return out
 
 
@@ -91,7 +99,7 @@ static func feet(r: Dictionary) -> PackedVector3Array:
 		while z < half.y:
 			var p := Vector2(x, z) + Vector2(chance.randf(), chance.randf()) * INNER_BIT_M
 			if absf(p.x) < half.x and absf(p.y) < half.y:
-				out.append(_on_ground(r, ground, p))
+				var _added := out.append(_on_ground(r, ground, p))
 			z += INNER_BIT_M
 		x += INNER_BIT_M
 	return out
@@ -115,18 +123,18 @@ static func _stand(r: Dictionary) -> MultiMesh:
 
 
 static func _bits(r: Dictionary) -> Vector2i:
-	return r.row.sheet.bits if r.row.has("sheet") else Vector2i.ONE
+	return r.row.sheet.bits if _row(r).has("sheet") else Vector2i.ONE
 
 
 # The points of the ground it lies on, in its own metres, row by row.
 static func _points(r: Dictionary) -> PackedVector3Array:
-	if r.row.has("sheet"):
+	if _row(r).has("sheet"):
 		return r.inverse * r.row.sheet.points
 	var top: float = HeatWorks.SUNK_M[r.kind] - r.size.y * 0.5 + HeatWorks.SHEET_UP_M
 	var out := PackedVector3Array()
 	for z: float in [-0.5, 0.5]:
 		for x: float in [-0.5, 0.5]:
-			out.append(Vector3(x * r.size.x, top, z * r.size.z))
+			var _added := out.append(Vector3(x * r.size.x, top, z * r.size.z))
 	return out
 
 
@@ -142,12 +150,13 @@ static func _on_ground(r: Dictionary, ground: PackedVector3Array, p: Vector2) ->
 
 static func _bed(r: Dictionary, shader: Shader) -> MeshInstance3D:
 	var out := MeshInstance3D.new()
-	out.mesh = _skin(_points(r), _bits(r), r.row.sheet.over if r.row.has("sheet") else PackedFloat32Array())
+	out.mesh = _skin(_points(r), _bits(r), r.row.sheet.over if _row(r).has("sheet") else PackedFloat32Array())
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	out.material_override = _look(shader)
-	out.material_override.set_shader_parameter("half_m", Vector2(r.size.x, r.size.z) * 0.5)
+	var look := _look(shader)
+	out.material_override = look
+	look.set_shader_parameter("half_m", Vector2(r.size.x, r.size.z) * 0.5)
 	# Under the flames and the steam that stand on it.
-	out.material_override.render_priority = -1
+	look.render_priority = -1
 	return out
 
 
@@ -168,7 +177,7 @@ static func _skin(ground: PackedVector3Array, bits: Vector2i, over: PackedFloat3
 	for j in bits.y:
 		for i in bits.x:
 			var at := j * (bits.x + 1) + i
-			for k in [at, at + 1, at + bits.x + 1, at + 1, at + bits.x + 2, at + bits.x + 1]:
+			for k: int in [at, at + 1, at + bits.x + 1, at + 1, at + bits.x + 2, at + bits.x + 1]:
 				skin.add_index(k)
 	skin.generate_normals()
 	return skin.commit()

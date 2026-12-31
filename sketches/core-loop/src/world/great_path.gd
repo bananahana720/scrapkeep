@@ -44,7 +44,7 @@ func where(clock: float) -> Dictionary:
 	var into := t - times[i - 1]
 	var gone := clampf(speeds[i - 1] * into + 0.5 * pull * into * into, 0.0, long)
 	return {"at": points[i - 1].lerp(points[i], gone / long), "way": points[i - 1].direction_to(points[i]),
-		"speed": speeds[i - 1] + pull * into, "gone": laps * lap_m() + metres[i - 1] + gone, "back": returns and i > points.size() / 2}
+		"speed": speeds[i - 1] + pull * into, "gone": laps * lap_m() + metres[i - 1] + gone, "back": returns and i > points.size() >> 1}
 
 
 # The spot so many metres along the first lap.
@@ -83,7 +83,7 @@ func takes(metres_more: float, clock: float) -> float:
 # The mark of the lap nearest to a place, in metres. On a way there and back the one of the way there.
 func nearest(place: Vector3) -> float:
 	var best := 0
-	for i in (points.size() + 1) / 2 if returns else points.size():
+	for i in (points.size() + 1) >> 1 if returns else points.size():
 		if points[i].distance_squared_to(place) < points[best].distance_squared_to(place):
 			best = i
 	return metres[best]

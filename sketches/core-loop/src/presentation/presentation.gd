@@ -154,7 +154,8 @@ func light_hole(ride: Node, on: bool) -> void:
 func _hear_crew(at: Vector3, db: float, pitch: float, sound: String) -> void:
 	var here: Vector3 = ctx.player.shown_position()
 	var far := maxf(0.0, at.distance_to(here) - CREW_HEARD_M)
-	audio.play_at("boss_phase_changed", here + (at - here).limit_length(CREW_HEARD_M), db - far / CREW_FAINTER_M, pitch, "SFX", sound)
+	var sounds: Object = audio
+	sounds.call("play_at", "boss_phase_changed", here + (at - here).limit_length(CREW_HEARD_M), db - far / CREW_FAINTER_M, pitch, "SFX", sound)
 
 
 func setup(ctx_ref, staged := false) -> void:
@@ -204,10 +205,12 @@ func setup(ctx_ref, staged := false) -> void:
 		add_child(heat_view)
 		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
 		SignalLifetime.listen(self, ctx.events.crews_laid, func(crews: Node3D) -> void:
-			for i in crews.crews.size():
-				StokerView.new().show_crew(crews.crews[i], _hear_crew, i + 1)
-			for i in crews.rounds.size():
-				var one: Dictionary = crews.rounds[i]
+			var at_work: Array = crews.get("crews")
+			for i: int in at_work.size():
+				StokerView.new().show_crew(at_work[i], _hear_crew, i + 1)
+			var rounds: Array = crews.get("rounds")
+			for i: int in rounds.size():
+				var one: Dictionary = rounds[i]
 				var view := GreatView.new()
 				view.show_signs(one.stone, _hear_crew, ctx.player.shown_position, Callable(ctx.terrain, "height"))
 				view.show_ball(ctx.camera.shake, one.roads)
@@ -400,7 +403,8 @@ func _process(_delta: float) -> void:
 	else:
 		_last_eye = Vector3.INF
 	if _last_eye.is_finite():
-		_indoors.update(ctx.camera.get_world_3d().direct_space_state, ctx.camera.cam.global_position, ctx.player.shown_position(), _delta)
+		var player: Object = ctx.player
+		_indoors.update(ctx.camera.get_world_3d().direct_space_state, ctx.camera.cam.global_position, player.call("shown_position"), _delta)
 	else:
 		_indoors.show_all()
 	var passes: float = ctx.camera.passes_ground() if ctx != null and ctx.camera != null and _last_eye.is_finite() else 0.0

@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const WardenScript := preload("res://src/combat/warden.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const Habits := preload("res://src/combat/habits.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -388,8 +389,8 @@ func _flight() -> void:
 	var under := func(): return warden.global_position + Vector3(10.0, 0.0, 0.0)
 	var takeoffs := []
 	var landings := []
-	driver.took_off.connect(func(from: int, to: int): takeoffs.append([_tick, from, to]))
-	driver.landed.connect(func(perch: int): landings.append([_tick, perch]))
+	driver.took_off.connect(func(from: int, to: int) -> void: takeoffs.append([_tick, from, to]))
+	driver.landed.connect(func(perch: int) -> void: landings.append([_tick, perch]))
 	var start := _tick
 	var charges := 0
 	var charges_in_flight := 0
@@ -555,18 +556,19 @@ func _falls_from_post() -> void:
 	var row: Dictionary = _hung_row()["warden"]
 	var extra := {"path": row["path"], "falls": row.get("falls", false)}
 	if T.plant_active("--plant-stays-up"):
-		extra.erase("falls")
-	var warden := _spawn(6, "choir", Vector3(-300.0, 0.0, 0.0), extra)
+		var _r1 := extra.erase("falls")
+	var warden: WardenScript = _spawn(6, "choir", Vector3(-300.0, 0.0, 0.0), extra)
 	if not _driver_ok(warden, "falls: the drop"):
 		warden.queue_free()
 		return
 	var drop: float = float(row["path"][0][1]) - float(row["bowl_floor"])
 	warden.home += Vector3.UP * drop
-	var driver = warden.mount_driver
-	var far := func(): return warden.home + Vector3(0.0, 0.0, 200.0)
+	var driver: Variant = warden.mount_driver
+	var far := func() -> Vector3: return warden.home + Vector3(0.0, 0.0, 200.0)
 	_step(warden, _ticks(0.5), far)
 	var on_post: bool = driver.phase == "perched"
-	var ground: float = _game.ctx.terrain.height(warden.global_position.x, warden.global_position.z)
+	var terrain: Terrain = _game.ctx.terrain
+	var ground: float = terrain.height(warden.global_position.x, warden.global_position.z)
 	var staggered := _stagger(warden)
 	var from := _tick
 	var down := -1
@@ -578,12 +580,12 @@ func _falls_from_post() -> void:
 			down = _tick - from
 		elif down >= 0 and not low:
 			rose = true
-	t.check("falls: a hand broken on its post is on the ground within 1 s and stays", on_post and staggered and down >= 0
+	var _r2 := t.check("falls: a hand broken on its post is on the ground within 1 s and stays", on_post and staggered and down >= 0
 			and down <= _ticks(KNOCK_S) + 1 and not rose,
 		"on its post %s, staggered %s, down after %d ticks (limit %d), rose early %s, now %.1f m over the ground" % [on_post,
 			staggered, down, _ticks(KNOCK_S) + 1, rose, warden.global_position.y - ground])
 	_step(warden, _ticks(CLIMB_S) + 2, far)
-	t.check("falls: it is back on its post 2 s after it closes", driver.phase == "perched"
+	var _r3 := t.check("falls: it is back on its post 2 s after it closes", driver.phase == "perched"
 			and warden.global_position.distance_to(warden.home) < 0.05,
 		"phase %s, %.2f m from the post" % [driver.phase, warden.global_position.distance_to(warden.home)])
 	warden.queue_free()
@@ -592,7 +594,8 @@ func _falls_from_post() -> void:
 # The way from each post to the next stays outside the tower, with room for the hand itself.
 func _ways_clear_the_tower() -> void:
 	var mark := _hung_row()
-	var posts: Array = mark["warden"]["path"].map(func(p): return Vector2(p[0], p[2]))
+	var path: Array = mark["warden"]["path"]
+	var posts: Array = path.map(func(p: Array) -> Vector2: return Vector2(p[0], p[2]))
 	if T.plant_active("--plant-behind-tower"):
 		posts[2] = Vector2(-30.0, 508.0)
 	var half := Vector2(mark["size"][0], mark["size"][2]) * 0.5
@@ -600,7 +603,8 @@ func _ways_clear_the_tower() -> void:
 	var least := INF
 	for i in posts.size():
 		for step in 101:
-			var at: Vector2 = posts[i].lerp(posts[(i + 1) % posts.size()], step / 100.0)
+			var post: Vector2 = posts[i]
+			var at: Vector2 = post.lerp(posts[(i + 1) % posts.size()], step / 100.0)
 			least = minf(least, at.distance_to(at.clamp(tower.position, tower.end)))
-	t.check("falls: no flight between the posts touches the tower", posts.size() == 3 and least >= WardenScript.RADIUS + 5.0,
+	var _r4 := t.check("falls: no flight between the posts touches the tower", posts.size() == 3 and least >= WardenScript.RADIUS + 5.0,
 		"nearest %.1f m, wanted %.1f" % [least, WardenScript.RADIUS + 5.0])

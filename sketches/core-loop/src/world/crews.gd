@@ -3,6 +3,7 @@ extends Node3D
 # nothing counts them, and they stay where they work. No pack is sent near them (director.gd mind_the_crews).
 
 const CrewDefs := preload("res://src/world/crew_defs.gd")
+const HeatWorks := preload("res://src/world/heat_works.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Stokers := preload("res://src/world/stokers.gd")
 const CartBody := preload("res://src/world/cart_body.gd")
@@ -37,7 +38,8 @@ func setup(ball: Variant, works: Variant, places: Array, height: Callable, seed_
 		var crew := Stokers.new()
 		add_child(crew)
 		var row := CrewDefs.crew_at(id)
-		row.doors = works.doors(CrewDefs.DOOR_FREE_M)
+		var heat: HeatWorks = works
+		row.doors = heat.doors(CrewDefs.DOOR_FREE_M)
 		crew.setup(ball, works, row, height, _on_ground(place.from, height), _on_ground(place.to, height), hash("%s:%d" % [id, seed_value]))
 		crews.append(crew)
 		var cart := CartBody.new(crew.row.cart.size)
@@ -55,8 +57,8 @@ func roll(ball: Variant, ids: Array, height: Callable, seed_value: int) -> void:
 		stone.set_physics_process(false)
 		stone.setup(ball, GrooveRound.rows(row.round, height), 0.0, true)
 		stone.clock = fposmod(own * 0.001, stone.path.lap_s())
-		stone.pushed.connect(func(push: Vector3) -> void: thrown.emit(push, row.hurts if stone.now.speed > GreatBall.THROW_FROM else 0.0))
-		stone.body().let_go.connect(func(velocity: Vector3) -> void: thrown.emit(velocity - ball.state.velocity, 0.0))
+		var _pushed := stone.pushed.connect(func(push: Vector3) -> void: thrown.emit(push, row.hurts if stone.now.speed > GreatBall.THROW_FROM else 0.0))
+		var _let_go := stone.body().let_go.connect(func(velocity: Vector3) -> void: thrown.emit(velocity - ball.state.velocity, 0.0))
 		var roads: Array[GreatCrossing] = []
 		var strips := []
 		for road: Dictionary in row.roads:
@@ -81,8 +83,10 @@ func whereabouts() -> Array[Dictionary]:
 		row.folk = crews[i].folk.map(func(one: Dictionary) -> Vector2: return _over_ground(one.at))
 		out.append(row)
 	for i in rounds.size():
-		out.append(_whereabouts("sweepers %d" % i, to_global(rounds[i].crew.body_at(1)), rounds[i].crew.row.calm_m))
-		out.append(_whereabouts("great ball %d" % i, rounds[i].stone.centre(), rounds[i].calm_m))
+		var crew: Sweepers = rounds[i].crew
+		var stone: GreatBall = rounds[i].stone
+		out.append(_whereabouts("sweepers %d" % i, to_global(crew.body_at(1)), crew.row.calm_m))
+		out.append(_whereabouts("great ball %d" % i, stone.centre(), rounds[i].calm_m))
 	return out
 
 
@@ -98,7 +102,7 @@ func _fight_near(crew: Stokers) -> Vector3:
 	for machine in get_tree().get_nodes_in_group("enemy"):
 		if not machine is Node3D:
 			continue
-		var at := crew.to_local(machine.global_position)
+		var at := crew.to_local((machine as Node3D).global_position)
 		if Vector2(at.x - crew.cart_at.x, at.z - crew.cart_at.z).length() < crew.row.watch.near_m:
 			sum += at
 			n += 1
@@ -113,7 +117,8 @@ static func _whereabouts(id: String, at: Vector3, calm_m: Dictionary) -> Diction
 func _run_over(one: Dictionary) -> void:
 	var stone: GreatBall = one.stone
 	if stone.now.speed < GreatBall.THROW_FROM:
-		one.struck.clear()
+		var struck: Dictionary = one.struck
+		struck.clear()
 		return
 	var at := stone.centre()
 	var way: Vector3 = stone.global_basis * stone.now.way
@@ -121,17 +126,17 @@ func _run_over(one: Dictionary) -> void:
 	var aside := func(from: Vector3) -> Vector3:
 		var side := Vector3.UP.cross(way).normalized()
 		return side * (1.0 if GreatBall.outward(from - at, way, later).dot(side) >= 0.0 else -1.0) + way * 0.5 + Vector3.UP * 0.35
-	HazardHits.strike(get_tree(), func(feet: Vector3) -> bool: return at.distance_to(feet + Vector3.UP) < GreatBall.RADIUS + REACH_M,
+	var _hits := HazardHits.strike(get_tree(), func(feet: Vector3) -> bool: return at.distance_to(feet + Vector3.UP) < GreatBall.RADIUS + REACH_M,
 		"great_ball", one.runs_over.damage, one.runs_over.throws, one.struck, aside)
-	for id in one.struck:
+	for id: int in one.struck:
 		if not one.struck[id]:
 			continue
 		# Hit just now. By its weight alone a heavy one would hardly move.
 		one.struck[id] = false
-		var machine: Variant = instance_from_id(id)
+		var machine := instance_from_id(id) as Node3D
 		if is_instance_valid(machine) and machine.is_in_group("enemy") and machine.has_method("knock"):
 			var weight: float = machine.get("weight") if machine.get("weight") != null else 1.0
-			machine.knock(aside.call(machine.global_position), one.runs_over.throws * sqrt(weight))
+			machine.call("knock", aside.call(machine.global_position), one.runs_over.throws * sqrt(weight))
 
 
 static func _on_ground(at: Vector2, height: Callable) -> Vector3:
@@ -150,6 +155,8 @@ func _physics_process(delta: float) -> void:
 		crews[i].step(delta)
 		carts[i].carry(delta, crews[i].cart_at, crews[i].cart_way)
 	for one in rounds:
-		one.stone.step(delta)
-		one.crew.step(delta, one.stone.clock)
+		var crew: Sweepers = one.crew
+		var stone: GreatBall = one.stone
+		stone.step(delta)
+		crew.step(delta, stone.clock)
 		_run_over(one)

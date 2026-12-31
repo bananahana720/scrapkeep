@@ -62,21 +62,23 @@ func show_crew(from: Stokers, heard: Callable, seed_value: int) -> void:
 	hear = heard
 	_rng.seed = seed_value
 	crew.add_child(self)
-	crew.braced.connect(func(): _hear(crew.cart_at, 2.0, 1.1, "guard_creak"))
-	crew.wound_up.connect(func(who, _to): _hear(crew.folk[who].at, 2.0, 1.4, "crater_hold"))
-	crew.thrown.connect(func(_who, at, _to, _s): _hear(at, 2.0, 1.2, "smash_whistle"))
-	crew.landed.connect(func(at):
+	var _braced := crew.braced.connect(func() -> void: _hear(crew.cart_at, 2.0, 1.1, "guard_creak"))
+	var _wound := crew.wound_up.connect(func(who: int, _to: Vector3) -> void: _hear(crew.folk[who].at, 2.0, 1.4, "crater_hold"))
+	var _thrown := crew.thrown.connect(func(_who: int, at: Vector3, _to: Vector3, _s: float) -> void: _hear(at, 2.0, 1.2, "smash_whistle"))
+	var _landed := crew.landed.connect(func(at: Vector3) -> void:
 		_hear(at, 4.0, 1.2, "destructible_masonry")
 		_dust(at, 14, 6.0, 70.0))
-	crew.tipped.connect(func(at, _way, _closing):
+	var _tipped := crew.tipped.connect(func(at: Vector3, _way: Vector3, _closing: float) -> void:
 		_hear(at, 6.0, 0.9, "pins_crash")
 		_dust(at, 40, 9.0, 80.0))
-	crew.ran_away.connect(func(): _hear(crew.cart_at, 4.0, 1.3, "guard_creak"))
-	crew.startled.connect(func(): _hear(crew.folk[crew.row.shovel.who].at, 0.0, 1.2, "clank"))
-	crew.righted.connect(func(): _hear(crew.cart_at, 3.0, 0.8, "clank"))
-	crew.knocked_over.connect(func(who, velocity):
+	var _ran := crew.ran_away.connect(func() -> void: _hear(crew.cart_at, 4.0, 1.3, "guard_creak"))
+	var _startled := crew.startled.connect(func() -> void: _hear(crew.folk[crew.row.shovel.who].at, 0.0, 1.2, "clank"))
+	var _righted := crew.righted.connect(func() -> void: _hear(crew.cart_at, 3.0, 0.8, "clank"))
+	var _over := crew.knocked_over.connect(func(who: int, velocity: Vector3) -> void:
 		var flung: Dictionary = crew.folk[who].flung
-		_folk[who].over = (Vector3(velocity.x, 0.0, velocity.z).normalized() * 0.4 + (flung.to - flung.from).normalized()).normalized()
+		var start: Vector3 = flung.from
+		var end: Vector3 = flung.to
+		_folk[who].over = (Vector3(velocity.x, 0.0, velocity.z).normalized() * 0.4 + (end - start).normalized()).normalized()
 		_hear(crew.folk[who].at, 4.0, BELLS[who % BELLS.size()], "bay_bell_ring"))
 	_dress()
 
@@ -105,7 +107,7 @@ static func dust(on: Node3D, at: Vector3, count: int, speed: float, way: Vector3
 	how.damping_max = speed
 	how.gravity = Vector3.ZERO
 	out.position = at
-	out.finished.connect(out.queue_free)
+	var _done := out.finished.connect(out.queue_free)
 	on.add_child(out)
 	out.emitting = true
 
@@ -276,7 +278,9 @@ func _step_one(view: Dictionary, one: Dictionary, delta: float) -> void:
 		view.fell = move_toward(view.fell, 1.0 if one.down > row.up_s else 0.0, delta / (0.22 if one.down > row.up_s else row.up_s))
 	else:
 		view.fell = move_toward(view.fell, 0.0, delta / 0.2)
-	var axis: Vector3 = (view.root.basis.inverse() * Vector3.UP.cross(view.over)).normalized()
+	var root: Node3D = view.root
+	var over: Vector3 = view.over
+	var axis: Vector3 = (root.basis.inverse() * Vector3.UP.cross(over)).normalized()
 	# While machines fight near by they stoop behind the cart, and now one and now another looks out beside it.
 	view.minds = move_toward(view.minds, float(crew.state == Stokers.WATCH and one.speed < 1.0 and one.winds <= 0.0), delta / 0.25)
 	var peers: float = sin(crew.clock * 1.6 + view.at_rest) * 0.3 * view.minds
@@ -320,12 +324,12 @@ func _show_pots() -> void:
 
 func _show_fires() -> void:
 	for i in range(_shown_fires.size() - 1, -1, -1):
-		if not crew.fires.any(func(fire): return is_same(fire.built, _shown_fires[i])):
+		if not crew.fires.any(func(fire: Dictionary) -> bool: return is_same(fire.built, _shown_fires[i])):
 			burning[i].queue_free()
 			burning.remove_at(i)
 			_shown_fires.remove_at(i)
 	for fire in crew.fires:
-		if not _shown_fires.any(func(known): return is_same(known, fire.built)):
+		if not _shown_fires.any(func(known: Variant) -> bool: return is_same(known, fire.built)):
 			burning.append(_bed(fire.built))
 			_shown_fires.append(fire.built)
 		for i in _shown_fires.size():

@@ -74,13 +74,18 @@ static func inside(row: Dictionary, at: Vector3) -> float:
 	return row.radius_m - Vector2(at.x, at.z).distance_to(row.at) if at.y > row.y[0] and at.y < row.y[1] else 0.0
 
 
+func _ball_at() -> Vector3:
+	var body: Object = ball
+	return body.call("ball_position")
+
+
 func _watch(row: Dictionary, delta: float) -> void:
-	var stayed: float = clampf(_stayed.get(row.id, 0.0) + (delta if inside(row, ball.ball_position()) > 0.0 else -delta), 0.0, OPENS_S)
+	var stayed: float = clampf(_stayed.get(row.id, 0.0) + (delta if inside(row, _ball_at()) > 0.0 else -delta), 0.0, OPENS_S)
 	_stayed[row.id] = stayed
 	if stayed >= OPENS_S:
 		_open[row.id] = true
 	elif stayed <= 0.0:
-		_open.erase(row.id)
+		var _was := _open.erase(row.id)
 
 
 func _walk_out(unit: Node3D, row: Dictionary, delta: float) -> void:
@@ -88,7 +93,7 @@ func _walk_out(unit: Node3D, row: Dictionary, delta: float) -> void:
 	var out := (off.normalized() if off.length() > 0.01 else Vector2.DOWN) * minf(inside(row, unit.global_position), OUT_MPS * delta)
 	var step := Vector3(out.x, 0.0, out.y)
 	for i in BENDS:
-		var wall: KinematicCollision3D = unit.move_and_collide(step)
+		var wall: KinematicCollision3D = unit.call("move_and_collide", step)
 		if wall == null:
 			return
 		step = wall.get_remainder().slide(wall.get_normal())
@@ -96,7 +101,7 @@ func _walk_out(unit: Node3D, row: Dictionary, delta: float) -> void:
 
 # Everybody at the wall of a place the ball is in: beside its door, or in once it is open.
 func _lead(row: Dictionary, delta: float) -> void:
-	var at: Vector3 = ball.ball_position()
+	var at := _ball_at()
 	var to: Dictionary = door.call(row.at) if inside(row, at) > 0.0 else {}
 	if to.is_empty() or Vector2(at.x, at.z).distance_to(row.at) >= to.wall_m:
 		return
@@ -107,7 +112,8 @@ func _lead(row: Dictionary, delta: float) -> void:
 		# The one that was there first goes first if two have as far to go.
 		left[there[i]] = way_left(_off(there[i], row), to) + i * 0.001
 	there.sort_custom(func(a: Node3D, b: Node3D) -> bool: return left[a] < left[b])
-	var guests: Array = _guests.get(row.id, []).filter(func(unit) -> bool: return is_instance_valid(unit) and left.has(unit))
+	var last: Array = _guests.get(row.id, [])
+	var guests: Array = last.filter(func(unit: Variant) -> bool: return is_instance_valid(unit) and left.has(unit))
 	for unit: Node3D in there:
 		if open(row.id) and guests.size() < most_in and not guests.has(unit):
 			guests.append(unit)
@@ -115,9 +121,10 @@ func _lead(row: Dictionary, delta: float) -> void:
 	var door_free := true
 	var waiting := [0, 0]
 	var stands_m: float = AT_WALL_M if open(row.id) else row.radius_m - to.wall_m + 0.2
+	var way: Vector2 = to.way
 	for unit: Node3D in there:
 		var off := _off(unit, row)
-		var side := side_of(off if absf(to.way.angle_to(off)) < BACK_RAD else _off(there[0], row), to)
+		var side := side_of(off if absf(way.angle_to(off)) < BACK_RAD else _off(there[0], row), to)
 		if guests.has(unit) and is_in(off, to):
 			continue
 		if guests.has(unit) and door_free:
@@ -128,13 +135,13 @@ func _lead(row: Dictionary, delta: float) -> void:
 		else:
 			var n: int = waiting[int(side > 0.0)]
 			waiting[int(side > 0.0)] = n + 1
-			_send(unit, row, _round(off, to.way.rotated(side * (WAIT_RAD + n * NEXT_RAD)), side, to, stands_m))
+			_send(unit, row, _round(off, way.rotated(side * (WAIT_RAD + n * NEXT_RAD)), side, to, stands_m))
 
 
 func _send(unit: Node3D, row: Dictionary, next: Vector2) -> void:
 	var spot: Vector2 = row.at + next
 	var far := spot.distance_to(Vector2(unit.global_position.x, unit.global_position.z))
-	unit.rally_to(Vector3(spot.x, unit.global_position.y, spot.y), maxf(far, 0.1) / LED_MPS)
+	unit.call("rally_to", Vector3(spot.x, unit.global_position.y, spot.y), maxf(far, 0.1) / LED_MPS)
 
 
 static func _off(unit: Node3D, row: Dictionary) -> Vector2:
@@ -143,31 +150,40 @@ static func _off(unit: Node3D, row: Dictionary) -> Vector2:
 
 static func _walks(unit: Node3D) -> bool:
 	return unit.has_method("rally_to") and not SiltBoil.set_piece(unit) \
-		and Roster.CHASSIS.get(str(unit.get("kind")), {}).get("move_class", "") == "ground"
+		and _chassis(unit).get("move_class", "") == "ground"
+
+
+static func _chassis(unit: Node3D) -> Dictionary:
+	return Roster.CHASSIS.get(str(unit.get("kind")), {})
 
 
 # On which side of the door a machine is, as the sign of the turn from the door to it.
 static func side_of(off: Vector2, to: Dictionary) -> float:
-	return 1.0 if to.way.angle_to(off) >= 0.0 else -1.0
+	var way: Vector2 = to.way
+	return 1.0 if way.angle_to(off) >= 0.0 else -1.0
 
 
 static func is_in(off: Vector2, to: Dictionary) -> bool:
-	return off.length() < to.wall_m and off.dot(to.way) < to.wall_m - IN_M
+	var way: Vector2 = to.way
+	return off.length() < to.wall_m and off.dot(way) < to.wall_m - IN_M
 
 
 # How far a machine has to go to be in, about: to the door along the wall, then through it.
 static func way_left(off: Vector2, to: Dictionary) -> float:
-	return 0.0 if is_in(off, to) else absf(to.way.angle_to(off)) * (to.wall_m + ROUND_M) + maxf(0.0, off.length() - to.wall_m + IN_M)
+	var way: Vector2 = to.way
+	return 0.0 if is_in(off, to) else absf(way.angle_to(off)) * (to.wall_m + ROUND_M) + maxf(0.0, off.length() - to.wall_m + IN_M)
 
 
 # Where a machine goes next to get in along the jamb on `side`, as `off` from the middle too.
 static func way_in(off: Vector2, to: Dictionary, side: float) -> Vector2:
-	var across: Vector2 = to.way.rotated(side * PI * 0.5)
+	var way: Vector2 = to.way
+	var wall_m: float = to.wall_m
+	var across := way.rotated(side * PI * 0.5)
 	var lane: float = to.half_m - JAMB_M
 	var beside := off.dot(across) - lane
-	if off.dot(to.way) > 0.0 and ((beside < CATCHES_M and beside > -LANE_M) or off.length() < to.wall_m):
-		return to.way * (to.wall_m - IN_M - 1.0) + across * lane
-	return _round(off, (to.way * (to.wall_m + ROUND_M) + across * lane).normalized(), side, to, ROUND_M)
+	if off.dot(way) > 0.0 and ((beside < CATCHES_M and beside > -LANE_M) or off.length() < wall_m):
+		return way * (wall_m - IN_M - 1.0) + across * lane
+	return _round(off, (way * (wall_m + ROUND_M) + across * lane).normalized(), side, to, ROUND_M)
 
 
 # One bite along the wall towards `dir`, never across the back from one side to the other.
@@ -175,5 +191,6 @@ static func _round(off: Vector2, dir: Vector2, side: float, to: Dictionary, end_
 	var turn := off.angle_to(dir)
 	if absf(turn) < BITE_RAD:
 		return dir * (to.wall_m + end_m)
-	var on := signf(turn) if absf(to.way.angle_to(off)) < BACK_RAD else -side
+	var way: Vector2 = to.way
+	var on := signf(turn) if absf(way.angle_to(off)) < BACK_RAD else -side
 	return off.normalized().rotated(on * BITE_RAD) * (to.wall_m + ROUND_M)

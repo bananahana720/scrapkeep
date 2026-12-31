@@ -133,7 +133,8 @@ func _wanted(clock: float) -> float:
 func get_under(place: Vector3, ahead: float, seconds: float) -> void:
 	var look := heading()
 	var left := maxf(seconds, 0.03)
-	_under_pace = clampf(((place - path.along(gone).at).dot(look) - ahead) / left, 0.0, row.rushed)
+	var here: Vector3 = path.along(gone).at
+	_under_pace = clampf(((place - here).dot(look) - ahead) / left, 0.0, row.rushed)
 	var then: Vector3 = path.along(clampf(gone + _under_pace * facing * left, _from, _to)).at + look * ahead
 	_under_beside = clampf((place - then).dot(aside()), -row.reach_m, row.reach_m)
 

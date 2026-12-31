@@ -47,7 +47,7 @@ class Rows:
 class Ball:
 	var at := Vector3.ZERO
 	var state := {"velocity": Vector3.ZERO}
-	var kit = null
+	var kit: Variant = null
 	var tuning := Rows.new()
 	var pull := Vector3.ZERO
 
@@ -77,26 +77,26 @@ func _initialize() -> void:
 			var told := _run(rate, 60.0, -speed, 0.8)
 			lost = minf(lost, told.lost)
 			ends["%d at %d" % [speed, rate]] = told.beside
-			_t.check("from the front it goes off to its side, %d m/s, %d Hz" % [speed, rate], _heard.has("swept") and not _heard.has("bounced") and not _heard.has("broke") and told.beside > 5.0, "%.1f m" % told.beside)
+			var _r1 := _t.check("from the front it goes off to its side, %d m/s, %d Hz" % [speed, rate], _heard.has("swept") and not _heard.has("bounced") and not _heard.has("broke") and told.beside > 5.0, "%.1f m" % told.beside)
 		for speed: float in [15.0, 25.0]:
 			for beside: float in [-1.5, 0.0, 2.0]:
 				var told := _run(rate, -20.0, speed, beside)
 				lost = minf(lost, told.lost)
-				_t.check("from behind, not driven, it stays on the brush, %d m/s, %.1f m beside, %d Hz" % [speed, beside, rate], _heard.has("bounced") and told.ridden > 1.5 and not _heard.has("swept"), "%.2f s on it" % told.ridden)
+				var _r2 := _t.check("from behind, not driven, it stays on the brush, %d m/s, %.1f m beside, %d Hz" % [speed, beside, rate], _heard.has("bounced") and told.ridden > 1.5 and not _heard.has("swept"), "%.2f s on it" % told.ridden)
 		var driven := _run(rate, -20.0, 15.0, 0.0, Vector3.BACK)
-		_t.check("driven on it leaves at the front, %d Hz" % rate, driven.ridden > 0.1 and driven.ridden < 1.5 and driven.ahead > CrewDefs.SWEEPERS.brush.ahead, "%.2f s on it, %.1f m ahead" % [driven.ridden, driven.ahead])
+		var _r3 := _t.check("driven on it leaves at the front, %d Hz" % rate, driven.ridden > 0.1 and driven.ridden < 1.5 and driven.ahead > CrewDefs.SWEEPERS.brush.ahead, "%.2f s on it, %.1f m ahead" % [driven.ridden, driven.ahead])
 		var lifted := _run(rate, -8.0, 15.0, 0.0, Vector3.ZERO, STONE_COMES_S)
 		lost = minf(lost, lifted.lost)
-		_t.check("on the brush at the step it is on the rim when the great ball passes, %d Hz" % rate, _heard.has("tossed") and lifted.rim > GreatBall.RADIUS + 2.0 and lifted.rim < 16.0, "%.1f m off the groove, %s" % [lifted.rim, _heard])
+		var _r4 := _t.check("on the brush at the step it is on the rim when the great ball passes, %d Hz" % rate, _heard.has("tossed") and lifted.rim > GreatBall.RADIUS + 2.0 and lifted.rim < 16.0, "%.1f m off the groove, %s" % [lifted.rim, _heard])
 		var hard := _run(rate, -40.0, 45.0, 0.0)
 		lost = minf(lost, hard.lost)
-		_t.check("a hard one breaks and the ball rolls on, %d Hz" % rate, _heard.has("broke") and hard.speed >= 45.0 - 0.01, str(_heard))
-		_t.check("no push takes speed from the ball, %d Hz" % rate, lost > -0.001, str(lost))
+		var _r5 := _t.check("a hard one breaks and the ball rolls on, %d Hz" % rate, _heard.has("broke") and hard.speed >= 45.0 - 0.01, str(_heard))
+		var _r6 := _t.check("no push takes speed from the ball, %d Hz" % rate, lost > -0.001, str(lost))
 		_check_catch(rate)
-	for speed in [15, 25, 40]:
+	for speed: int in [15, 25, 40]:
 		var a: float = ends["%d at 60" % speed]
 		var b: float = ends["%d at 120" % speed]
-		_t.check("the shove is the same at 60 and 120 Hz, %d m/s" % speed, absf(a - b) < 1.2, "%.2f and %.2f m" % [a, b])
+		var _r7 := _t.check("the shove is the same at 60 and 120 Hz, %d m/s" % speed, absf(a - b) < 1.2, "%.2f and %.2f m" % [a, b])
 	quit(_t.verdict())
 
 
@@ -111,8 +111,8 @@ func _check_catch(rate: int) -> void:
 				var told := _run(rate, from[0], from[1], 0.0, Vector3.ZERO, STONE_GONE_S, way, met, from[2], CATCH_S)
 				off = maxf(off, told.off)
 				least = minf(least, told.ridden)
-		_t.check("the brush is under the ball when it comes down, %s, %d Hz" % [way.manner, rate], off < NEAR_M, "%.2f m off its middle at worst" % off)
-		_t.check("and carries it for %.0f s, %s, %d Hz" % [RIDES_S, way.manner, rate], least >= RIDES_S, "%.2f s at least" % least)
+		var _r8 := _t.check("the brush is under the ball when it comes down, %s, %d Hz" % [way.manner, rate], off < NEAR_M, "%.2f m off its middle at worst" % off)
+		var _r9 := _t.check("and carries it for %.0f s, %s, %d Hz" % [RIDES_S, way.manner, rate], least >= RIDES_S, "%.2f s at least" % least)
 
 
 # The ball starts so many metres ahead of the crew, `beside` its middle, and rolls along +z.
@@ -122,18 +122,18 @@ func _run(rate: int, ahead: float, speed: float, beside: float, drive := Vector3
 	path.setup(ROUND)
 	var ball := Ball.new()
 	var crew: Sweepers = Stubborn.new() if T.plant_active("--plant-swing-on") else Sweepers.new()
-	var ground := func(_x, z): return -falls * z
+	var ground := func(_x: float, z: float) -> float: return -falls * z
 	root.add_child(crew)
 	crew.setup(ball, path, CrewDefs.SWEEPERS, ground, 100.0, 500.0, 3)
 	crew.walk.setup(path, CrewDefs.SWEEPERS.walk.merged(way), 100.0, 500.0, met, 1, 1)
 	for heard: String in ["swept", "bounced", "broke"]:
-		crew.connect(heard, func(_a, _b): _heard[heard] = true)
+		var _r10 := crew.connect(heard, func(_a: Variant, _b: Variant) -> void: _heard[heard] = true)
 	ball.at = Vector3(beside, 1.0 - falls * (met + ahead), met + ahead)
 	ball.state.velocity = Vector3(0, -falls * speed, speed)
 	ball.drive = drive
-	crew.tossed.connect(func(): _heard["tossed"] = true)
+	var _r11 := crew.tossed.connect(func() -> void: _heard["tossed"] = true)
 	var told := {"lost": 0.0, "beside": 0.0, "ridden": 0.0, "speed": 0.0, "ahead": 0.0, "rim": 0.0, "off": INF}
-	crew.landed.connect(func(off): told.off = off if told.off == INF else maxf(told.off, off))
+	var _r12 := crew.landed.connect(func(off: float) -> void: told.off = off if told.off == INF else maxf(told.off, off))
 	var dt := 1.0 / rate
 	for i in int(watched_s * rate):
 		ball.pull = Vector3.ZERO

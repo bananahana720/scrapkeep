@@ -4,6 +4,7 @@ extends "res://src/dev/ground_yard.gd"
 
 const CrewDefs := preload("res://src/world/crew_defs.gd")
 const Sweepers := preload("res://src/world/sweepers.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const GreatView := preload("res://src/presentation/great_view.gd")
 const SweeperView := preload("res://src/presentation/sweeper_view.gd")
 
@@ -32,22 +33,24 @@ var _crew_view: SweeperView
 func _lay() -> Array:
 	name = "round"
 	var rows := super()
-	starts = SWEEP_LANES.map(func(_lane): return [Vector3.ZERO, Vector3.FORWARD])
-	_rides = SWEEP_LANES.map(func(_lane): return [])
+	starts = SWEEP_LANES.map(func(_lane: Variant) -> Array: return [Vector3.ZERO, Vector3.FORWARD])
+	_rides = SWEEP_LANES.map(func(_lane: Variant) -> Array: return [])
 	stone.set_physics_process(false)
 	crew = Sweepers.new()
 	add_child(crew)
-	crew.hushed.connect(func(): _tell("the brush falls silent"))
-	crew.stepped_off.connect(func(): _tell("STEP OFF, the ball is here in %.2f s" % crew.walk.beat_in(stone.clock)))
-	crew.stepped_back.connect(func(): _tell("back on"))
-	crew.swept.connect(func(side, closing): _tell("SWEPT to their %s, closing %.0f, ball %.0f" % ["right" if side > 0 else "left", closing, game.player.state.velocity.length()]))
-	crew.bounced.connect(func(who, closing): _tell("over the head of %d, closing %.0f" % [who, closing]))
-	crew.broke.connect(func(who, velocity): _tell("BROKE %d at %.0f" % [who, velocity.length()]))
-	crew.tossed.connect(func(): _tell("tossed off with the brush"))
-	crew.landed.connect(func(off): _tell("down on the brush, %.1f m from its middle" % off))
+	var _hushed := crew.hushed.connect(func() -> void: _tell("the brush falls silent"))
+	var _stepped_off := crew.stepped_off.connect(func() -> void: _tell("STEP OFF, the ball is here in %.2f s" % crew.walk.beat_in(stone.clock)))
+	var _stepped_back := crew.stepped_back.connect(func() -> void: _tell("back on"))
+	var _swept := crew.swept.connect(func(side: int, closing: float) -> void:
+		var velocity: Vector3 = game.player.state.velocity
+		_tell("SWEPT to their %s, closing %.0f, ball %.0f" % ["right" if side > 0 else "left", closing, velocity.length()]))
+	var _bounced := crew.bounced.connect(func(who: int, closing: float) -> void: _tell("over the head of %d, closing %.0f" % [who, closing]))
+	var _broke := crew.broke.connect(func(who: int, velocity: Vector3) -> void: _tell("BROKE %d at %.0f" % [who, velocity.length()]))
+	var _tossed := crew.tossed.connect(func() -> void: _tell("tossed off with the brush"))
+	var _landed := crew.landed.connect(func(off: float) -> void: _tell("down on the brush, %.1f m from its middle" % off))
 	for view in get_children():
 		if view is MeshInstance3D:
-			view.layers |= SHADED
+			(view as MeshInstance3D).layers |= SHADED
 	GreatView.new().show_signs(stone, _show.hear, game.player.shown_position, height, SHADED)
 	_new_crew()
 	return rows
@@ -61,7 +64,7 @@ func _new_crew() -> void:
 		_crew_view.queue_free()
 	_crew_view = SweeperView.new()
 	_crew_view.show_crew(crew, _show.hear, game.camera.shake, seed_value)
-	for part in _crew_view.find_children("*", "MeshInstance3D", true, false):
+	for part: VisualInstance3D in _crew_view.find_children("*", "MeshInstance3D", true, false):
 		part.layers |= SHADED
 
 
@@ -92,7 +95,9 @@ func place() -> void:
 		next = stone.path.along(there).at - spot
 		way = Vector3(next.x, 0.0, next.z).normalized()
 	spot.y = height(spot.x, spot.z) + Tuning.RADIUS + 0.1
-	game.player.reset_to(to_global(spot), way * row.speed)
+	var player: PlayerBall = game.player
+	var speed: float = row.speed
+	player.reset_to(to_global(spot), way * speed)
 	game.camera.yaw = atan2(-way.x, -way.z)
 	game.camera.pitch = -0.16
 	_tell("lane %d, seed %d: %s. They work %s" % [lane, seed_value, row.say, crew.manner])

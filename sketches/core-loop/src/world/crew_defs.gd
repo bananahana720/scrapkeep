@@ -194,16 +194,20 @@ static func off_the_door(door: Dictionary, at: Vector2) -> float:
 # The rows of the crew at a place: the crew's own, with what is different there.
 static func crew_at(id: String) -> Dictionary:
 	var place: Dictionary = PLACES[id]
-	var row: Dictionary = place.crew.duplicate(true)
+	var crew: Dictionary = place.crew
+	var row: Dictionary = crew.duplicate(true)
 	row.merge(place.get("differs", {}), true)
-	row.runaway.merge(place.get("runs", {}), true)
-	row.cold = KEEP_OUT[place.map].filter(func(spot: Dictionary) -> bool: return not spot.get("fires", false))
+	var runaway: Dictionary = row.runaway
+	runaway.merge(place.get("runs", {}), true)
+	var spots: Array = KEEP_OUT[place.map]
+	row.cold = spots.filter(func(spot: Dictionary) -> bool: return not spot.get("fires", false))
 	return row
 
 
 # Where no pack walks in.
 static func no_packs(map: String) -> Array:
-	return KEEP_OUT.get(map, []).filter(func(spot: Dictionary) -> bool: return spot.get("packs", false))
+	var spots: Array = KEEP_OUT.get(map, [])
+	return spots.filter(func(spot: Dictionary) -> bool: return spot.get("packs", false))
 
 
 # The places of a map where a crew is at work.

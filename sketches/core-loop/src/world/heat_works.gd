@@ -196,7 +196,7 @@ static func _sheet(row: Dictionary, foot: float, ground: Callable) -> Dictionary
 			if row.kind == "pool":
 				p.y = minf(p.y, foot)
 			points.append(p + Vector3.UP * SHEET_UP_M)
-			over.append(p.y + SHEET_UP_M - ground.call(p.x, p.z))
+			var _added := over.append(p.y + SHEET_UP_M - ground.call(p.x, p.z))
 	return {"bits": bits, "points": points, "over": over}
 
 

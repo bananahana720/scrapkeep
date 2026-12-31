@@ -109,7 +109,7 @@ func show_ball(shaken: Callable, roads: Array) -> void:
 	_look.set_shader_parameter("loose", 0.35)
 	view.material_override = _look
 	stone.body().add_child(view)
-	stone.knocked.connect(_knock)
+	var _heard := stone.knocked.connect(_knock)
 	for road: GreatCrossing in roads:
 		_set_signs(road)
 
@@ -195,7 +195,8 @@ func _bar() -> MeshInstance3D:
 func _show_roads(delta: float) -> void:
 	var rings := {}
 	for one in signs:
-		var on: bool = one.road.shows(one.side, stone.clock)
+		var road: GreatCrossing = one.road
+		var on := road.shows(one.side, stone.clock)
 		if on and one.shown == 0.0:
 			_hear(to_global(one.post.position) + Vector3.UP * SIGN_UP_M, 5.0, 0.9, "clank")
 		one.shown = move_toward(one.shown, 1.0 if on else 0.0, delta / SIGN_SWINGS_S)
@@ -285,7 +286,8 @@ func _process(delta: float) -> void:
 	_show_roads(delta)
 	var here := to_local(ball_at.call())
 	var pass_by := _next_pass(here)
-	var off: float = stone.path.along(pass_by.x).at.distance_to(here)
+	var there: Vector3 = stone.path.along(pass_by.x).at
+	var off := there.distance_to(here)
 	_grit.visible = off < GRIT_SEEN_M
 	if _grit.visible:
 		_show_grit(pass_by)

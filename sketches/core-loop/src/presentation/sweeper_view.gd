@@ -37,7 +37,7 @@ var _fan: GPUParticles3D
 var _cloud_ahead: GPUParticles3D
 var _pieces: Array[RigidBody3D] = []
 var _swish_in := 0.0
-var _takes_it := PAT
+var _takes_it: int = PAT
 var _since_swept := INF
 var _gap := Vector3.INF
 var _rng := RandomNumberGenerator.new()
@@ -49,12 +49,12 @@ func show_crew(from: Sweepers, heard: Callable, shaken: Callable, seed_value: in
 	shake = shaken
 	_rng.seed = seed_value
 	crew.add_child(self)
-	crew.stepped_off.connect(func(): _hear(crew.body_at(1), 3.0, 1.0, "guard_creak"))
-	crew.stood.connect(func(): _hear(crew.body_at(1), 6.0, 0.8, "kest_low_thump"))
-	crew.landed.connect(func(_off): _hear(crew.brush_at(), 3.0, 0.9, "clank"))
-	crew.swept.connect(_on_swept)
-	crew.bounced.connect(_on_bounced)
-	crew.broke.connect(_on_broke)
+	var _off_it := crew.stepped_off.connect(func() -> void: _hear(crew.body_at(1), 3.0, 1.0, "guard_creak"))
+	var _stood := crew.stood.connect(func() -> void: _hear(crew.body_at(1), 6.0, 0.8, "kest_low_thump"))
+	var _landed := crew.landed.connect(func(_off: float) -> void: _hear(crew.brush_at(), 3.0, 0.9, "clank"))
+	var _swept := crew.swept.connect(_on_swept)
+	var _bounced := crew.bounced.connect(_on_bounced)
+	var _broke := crew.broke.connect(_on_broke)
 	_dress()
 
 
@@ -65,7 +65,7 @@ func _hear(at: Vector3, db: float, pitch: float, sound: String) -> void:
 
 # What lies in front of the brush goes off to the side like everything else.
 func _sweep_pieces() -> void:
-	_pieces = _pieces.filter(func(piece): return is_instance_valid(piece))
+	_pieces = _pieces.filter(func(piece: Variant) -> bool: return is_instance_valid(piece))
 	if not crew.walk.on_the_groove():
 		return
 	var brush := crew.brush_at()
@@ -81,7 +81,8 @@ func _box(size: Vector3, at: Vector3, colour: Color, glow := 0.0) -> MeshInstanc
 
 func _dress() -> void:
 	var row: Dictionary = CrewDefs.SWEEPERS
-	for i in row.spots.size():
+	var spots: Array = row.spots
+	for i: int in spots.size():
 		var root := Node3D.new()
 		var body := Node3D.new()
 		root.add_child(body)
@@ -157,7 +158,8 @@ func _process(delta: float) -> void:
 		_habit(one, t)
 		_take_it(one, i)
 		# The one time they look at anything: where one of them stood.
-		var to_gap: Vector3 = one.root.global_basis.inverse() * (_gap - one.root.global_position) if looks and _gap.is_finite() else Vector3.FORWARD
+		var root: Node3D = one.root
+		var to_gap: Vector3 = root.global_basis.inverse() * (_gap - root.global_position) if looks and _gap.is_finite() else Vector3.FORWARD
 		one.head.rotation.y = lerp_angle(one.head.rotation.y, atan2(-to_gap.x, -to_gap.z), minf(1.0, delta * 14.0))
 	var up: float = crew.upright()
 	var tip := Basis(Vector3.RIGHT, deg_to_rad(CrewDefs.SWEEPERS.brush.upright_deg) * up)
@@ -215,7 +217,7 @@ func _step_fan(delta: float) -> void:
 		_hear(crew.brush_at(), -4.0 + 8.0 * crew.warning, 1.3 + 0.5 * crew.warning, "rock_grind_dust_hiss")
 
 
-func _on_swept(side: int, closing: float) -> void:
+func _on_swept(side: int, _closing: float) -> void:
 	var at := crew.brush_at()
 	_hear(at, 4.0, 0.9, "tele_crane_sweep")
 	StokerView.dust(self, at, 50, 16.0, crew.walk.heading().cross(Vector3.UP) * side + Vector3.UP * 0.4, 35.0)
@@ -253,4 +255,4 @@ func _on_broke(who: int, velocity: Vector3) -> void:
 		piece.linear_velocity = velocity * _rng.randf_range(0.05, 0.2) + look * _rng.randf_range(12.0, 17.0) + Vector3(_rng.randf_range(-3, 3), _rng.randf_range(2, 6), _rng.randf_range(-3, 3))
 		piece.angular_velocity = Vector3(_rng.randf_range(-6, 6), 0, _rng.randf_range(-6, 6))
 		_pieces.append(piece)
-		get_tree().create_timer(PIECES_S).timeout.connect(piece.queue_free)
+		var _gone := get_tree().create_timer(PIECES_S).timeout.connect(piece.queue_free)

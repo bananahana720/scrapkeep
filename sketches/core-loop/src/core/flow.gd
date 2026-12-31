@@ -2088,7 +2088,8 @@ func _on_boss_defeated() -> void:
 # What the profile has seen for good once this boss is beaten: the "seen" of its row.
 func _note_seen_in_win() -> void:
 	var seen := String(boss_row(ctx.stages.world_of(ctx.run.stage)).get("seen", ""))
-	if seen != "" and ctx.profile != null and ctx.profile.mark_seen(seen):
+	var profile: Object = ctx.profile
+	if seen != "" and profile != null and profile.call("mark_seen", seen):
 		_save_profile("profile_seen_save")
 
 
@@ -2321,7 +2322,8 @@ func _play_seam_take() -> bool:
 	var root = ctx.root
 	var taken := _taken_part
 	_taken_part = ""
-	if root == null or not root.has_method("play_launch_take") or (ctx.stages.is_run_last(ctx.run.stage) and _world_boss(ctx.stages.world_of(ctx.run.stage)) == null):
+	var stages: Object = ctx.stages
+	if root == null or not root.has_method("play_launch_take") or (ctx.stages.is_run_last(ctx.run.stage) and _world_boss(stages.call("world_of", ctx.run.stage)) == null):
 		return false
 	return root.play_launch_take(_cut_under_cover, _flight_over, _next_drawn, LAUNCH_FLIGHT, taken)
 

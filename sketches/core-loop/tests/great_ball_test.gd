@@ -106,7 +106,7 @@ func _check_after(t: T) -> void:
 		var pushes: Array[Vector3] = []
 		stone.pushed.connect(func(push: Vector3) -> void:
 			pushes.append(push)
-			hand.state.velocity += push if not T.plant_active("--plant-caught-up") else stone.throw_off(Vector3.BACK, 28.0, hand.at - stone.centre()))
+			hand.state.velocity += push if not T.plant_active("--plant-caught-up") else GreatBall.throw_off(Vector3.BACK, 28.0, hand.at - stone.centre()))
 		var near := INF
 		var again := T.plant_active("--plant-pulls-after")
 		for i in 5 * 90:
@@ -189,26 +189,26 @@ func _check_hook(t: T, rate: int) -> void:
 		top = maxf(top, now.y)
 		off_skin = maxf(off_skin, absf(now.distance_to(stone.centre()) - GreatBall.RADIUS))
 	t.check("%d Hz: hooked at the back, the line goes up with the skin and lets go near the top" % rate, hand.let_go == 1 and spent < 1.0 and top > first.y + 6.0, "%.2f s, %.1f m up" % [spent, top - first.y])
-	t.check("%d Hz: the spot stays on the skin, and moves as fast as it says" % rate, off_skin < 0.01 and expect.distance_to(stone.body().anchor_point(first)) < 1.5, "%.2f m apart" % expect.distance_to(stone.body().anchor_point(first)))
-	t.check("%d Hz: it lets you fly up, no faster on than you came" % rate, flown.size() == 1 and flown[0].y > 20.0 and absf(flown[0].z - 60.0) < 0.01, str(flown))
+	var _r1 := t.check("%d Hz: the spot stays on the skin, and moves as fast as it says" % rate, off_skin < 0.01 and expect.distance_to(stone.body().anchor_point(first)) < 1.5, "%.2f m apart" % expect.distance_to(stone.body().anchor_point(first)))
+	var _r2 := t.check("%d Hz: it lets you fly up, no faster on than you came" % rate, flown.size() == 1 and flown[0].y > 20.0 and absf(flown[0].z - 60.0) < 0.01, str(flown))
 	hand.state.velocity = Vector3(0, 0, 14)
 	var side: Vector3 = hook.call(Vector3(1, 0.3, 0.2))
-	t.check("%d Hz: hooked at the side, it holds the chain hole there" % rate, side.distance_to(stone.centre() + Vector3(GreatBall.RADIUS, 0, 0)) < 0.01, str(side - stone.centre()))
+	var _r3 := t.check("%d Hz: hooked at the side, it holds the chain hole there" % rate, side.distance_to(stone.centre() + Vector3(GreatBall.RADIUS, 0, 0)) < 0.01, str(side - stone.centre()))
 	for i in 3 * rate:
 		stone.step(1.0 / rate)
 	var towed: Vector3 = stone.body().anchor_point(side) - stone.centre()
-	t.check("%d Hz: and is towed at the ball's own speed, for as long as you like" % rate, hand.let_go == 0 and towed.distance_to(Vector3(GreatBall.RADIUS, 0, 0)) < 0.01 and stone.body().anchor_velocity().distance_to(Vector3(0, 0, 20)) < 0.01)
+	var _r4 := t.check("%d Hz: and is towed at the ball's own speed, for as long as you like" % rate, hand.let_go == 0 and towed.distance_to(Vector3(GreatBall.RADIUS, 0, 0)) < 0.01 and stone.body().anchor_velocity().distance_to(Vector3(0, 0, 20)) < 0.01)
 	hook.call(Vector3(0.1, 0, 1))
-	t.check("%d Hz: hooked in front it never pulls you under it" % rate, absf((stone.body().anchor_point(first) - stone.centre()).x) > 7.9)
+	var _r5 := t.check("%d Hz: hooked in front it never pulls you under it" % rate, absf((stone.body().anchor_point(first) - stone.centre()).x) > 7.9)
 	var thrown: Array[Vector3] = []
-	stone.pushed.connect(func(push: Vector3) -> void: thrown.append(hand.state.velocity + push))
+	var _r6 := stone.pushed.connect(func(push: Vector3) -> void: thrown.append(hand.state.velocity + push))
 	for run: float in [14.0, 0.0]:
 		hook.call(Vector3(1, 0.3, 0.2))
 		hand.state.velocity = Vector3(0, 0, run)
 		hand.at = stone.centre() + Vector3(3, -7, 4)
 		stone.step(1.0 / rate)
-		t.check("%d Hz: in front of it, rolling %.0f, the line lets go" % [rate, run], hand.let_go == 1)
-	t.check("%d Hz: and only the one it runs down is thrown clear" % rate, thrown.size() == 1)
+		var _r7 := t.check("%d Hz: in front of it, rolling %.0f, the line lets go" % [rate, run], hand.let_go == 1)
+	var _r8 := t.check("%d Hz: and only the one it runs down is thrown clear" % rate, thrown.size() == 1)
 	hand.kit = {"hooked": false, "anchor_body": null}
 	# Everything it is asked of whoever rolls in front of it, a moment before they touch.
 	var meet := func(came: Vector3) -> Vector3:
@@ -224,8 +224,9 @@ func _check_hook(t: T, rate: int) -> void:
 		var flat := Vector3(goes.x, 0, goes.z)
 		# What did not go into the stone keeps its line as well.
 		var line := came if came.z >= 0.0 else Vector3(came.x, 0, 0)
-		t.check("%d Hz: whoever is thrown goes on at least as fast as they came, along their own way" % rate, goes.is_finite() and goes.y > 10.0
+		var _r9 := t.check("%d Hz: whoever is thrown goes on at least as fast as they came, along their own way" % rate, goes.is_finite() and goes.y > 10.0
 			and flat.length() > came.length() - 0.01 and flat.dot(line.normalized()) > line.length() * 0.9 - 0.01, "%s to %s" % [came, goes])
 	stone.lands = func() -> bool: return false
-	t.check("%d Hz: a blow that does not count throws nobody" % rate, not meet.call(Vector3(30, 0, 0)).is_finite(), str(thrown))
+	var slow: Vector3 = meet.call(Vector3(30, 0, 0))
+	var _r10 := t.check("%d Hz: a blow that does not count throws nobody" % rate, not slow.is_finite(), str(thrown))
 	stone.free()

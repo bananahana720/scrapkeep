@@ -4,6 +4,8 @@ extends "res://src/dev/ground_yard.gd"
 
 const CrewDefs := preload("res://src/world/crew_defs.gd")
 const Stokers := preload("res://src/world/stokers.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const StokerView := preload("res://src/presentation/stoker_view.gd")
 
 const FLAT := Vector2(660, -660)
@@ -28,8 +30,8 @@ var _was_heat := 0.0
 func _lay() -> Array:
 	name = "round"
 	var rows := super()
-	starts = LANES.map(func(_lane): return [Vector3.ZERO, Vector3.FORWARD])
-	_rides = LANES.map(func(_lane): return [])
+	starts = LANES.map(func(_lane: Variant) -> Array: return [Vector3.ZERO, Vector3.FORWARD])
+	_rides = LANES.map(func(_lane: Variant) -> Array: return [])
 	return rows
 
 
@@ -51,18 +53,22 @@ func _new_crew() -> void:
 	crew = Stokers.new()
 	add_child(crew)
 	var yard: Dictionary = CrewDefs.PLACES.top_yard
-	var half: float = 0.5 * (SLOPE_LINE_M if row.at == SLOPE else yard.from.distance_to(yard.to))
+	var from: Vector2 = yard.from
+	var to: Vector2 = yard.to
+	var half: float = 0.5 * (SLOPE_LINE_M if row.at == SLOPE else from.distance_to(to))
 	crew.setup(game.player, works, yard.crew, height, _grounded(mid - way * half), _grounded(mid + way * half), seed_value)
 	StokerView.new().show_crew(crew, _show.hear, seed_value)
-	crew.braced.connect(func(): _tell("BEHIND THE CART"))
-	crew.thrown.connect(func(who, _from, _to, _s): _tell("pot from %d" % who))
-	crew.ran_away.connect(func(): _tell("THE CART GETS AWAY"))
-	crew.shoved.connect(func(side): _tell("SHOVED %d" % side))
-	crew.knocked_over.connect(func(who, velocity): _tell("%d goes over at %.0f" % [who, velocity.length()]))
-	crew.tipped.connect(func(_at, _way, closing):
-		_tell("TIPPED, closing %.0f, ball %.0f" % [closing, game.player.state.velocity.length()])
+	var _braced := crew.braced.connect(func() -> void: _tell("BEHIND THE CART"))
+	var _thrown := crew.thrown.connect(func(who: int, _from: Vector3, _to: Vector3, _s: float) -> void: _tell("pot from %d" % who))
+	var _ran := crew.ran_away.connect(func() -> void: _tell("THE CART GETS AWAY"))
+	var _shoved := crew.shoved.connect(func(side: int) -> void: _tell("SHOVED %d" % side))
+	var _knocked := crew.knocked_over.connect(func(who: int, velocity: Vector3) -> void: _tell("%d goes over at %.0f" % [who, velocity.length()]))
+	var _tipped := crew.tipped.connect(func(_at: Vector3, _way: Vector3, closing: float) -> void:
+		var velocity: Vector3 = game.player.state.velocity
+		_tell("TIPPED, closing %.0f, ball %.0f" % [closing, velocity.length()])
 		if closing > 0.0:
-			game.camera.shake(0.3, 0.3))
+			var camera: ChaseCamera = game.camera
+			camera.shake(0.3, 0.3))
 
 
 func _grounded(at: Vector3) -> Vector3:
@@ -78,7 +84,9 @@ func place() -> void:
 	# The cart starts at the middle of its line and heads for the ball or away from it, as the seed says.
 	var spot := _grounded(crew.cart_at + from) + Vector3.UP * (Tuning.RADIUS + 0.1)
 	var way := Vector3(-from.x, 0.0, -from.z).normalized()
-	game.player.reset_to(to_global(spot), way * row.speed)
+	var player: PlayerBall = game.player
+	var speed: float = row.speed
+	player.reset_to(to_global(spot), way * speed)
 	game.camera.yaw = atan2(-way.x, -way.z)
 	game.camera.pitch = -0.16
 	_tell("lane %d, seed %d: %s" % [lane, seed_value, row.say])

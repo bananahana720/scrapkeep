@@ -4,6 +4,10 @@ extends RefCounted
 
 const GreatBout := preload("res://src/world/great_bout.gd")
 const GreatClimb := preload("res://src/world/great_climb.gd")
+const GreatBoss := preload("res://src/presentation/great_boss.gd")
+const GreatFight := preload("res://src/presentation/great_fight.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const BotDriver := preload("res://tools/bot_driver.gd")
 
 # It comes from this far behind the stone, seen from where the stone should go.
 const RUN_UP_M := 14.0
@@ -22,22 +26,22 @@ const FIRE_BELOW_M := 45.0
 const FIRE_HEAT := 0.6
 const OUT_OF_LINE_M := 3.0
 
-var driver
+var driver: BotDriver
 var _boost_wait := 0.0
 
 
-func _init(driver_ref) -> void:
+func _init(driver_ref: BotDriver) -> void:
 	driver = driver_ref
 
 
-func step(boss, delta: float) -> void:
+func step(boss: GreatBoss, delta: float) -> void:
 	_boost_wait -= delta
-	var fight = boss.fight
-	if not boss.active() or not is_instance_valid(fight) or fight.over():
+	if not boss.active() or not is_instance_valid(boss.fight) or boss.fight.over():
 		driver.set_goal("great wait")
 		driver.source.hold = {}
 		return
-	var player = driver.game.player
+	var fight: GreatFight = boss.fight
+	var player: PlayerBall = driver.game.player
 	var here: Vector3 = fight.to_local(player.ball_position())
 	if fight.phase == GreatBout.THROWN:
 		_climb(fight, here, player.planar_velocity(), delta)
@@ -45,7 +49,7 @@ func step(boss, delta: float) -> void:
 		_bout(fight, here, player.planar_velocity(), delta)
 
 
-func _bout(fight, here: Vector3, rolling: Vector3, delta: float) -> void:
+func _bout(fight: GreatFight, here: Vector3, rolling: Vector3, delta: float) -> void:
 	var bout: GreatBout = fight.bout
 	driver.set_goal("great phase %d" % (int(fight.phase) + 1))
 	var stone := _flat(bout.centre())
@@ -78,7 +82,7 @@ func _push_way(bout: GreatBout, stone: Vector3, on: Vector3) -> Vector3:
 	return best
 
 
-func _climb(fight, here: Vector3, rolling: Vector3, delta: float) -> void:
+func _climb(fight: GreatFight, here: Vector3, rolling: Vector3, delta: float) -> void:
 	var climb: GreatClimb = fight.climb
 	driver.set_goal("great climb")
 	var stone := _flat(climb.centre())
@@ -98,7 +102,7 @@ func _climb(fight, here: Vector3, rolling: Vector3, delta: float) -> void:
 	_roll(way.normalized(), minf(26.0, 8.0 + way.length()), rolling, fight.to_global(climb.centre() + up * 20.0), false, delta)
 
 
-func _fire_below(fight, stone: Vector3, up: Vector3) -> Vector3:
+func _fire_below(fight: GreatFight, stone: Vector3, up: Vector3) -> Vector3:
 	for row: Dictionary in fight.works.rows:
 		var at := _flat(row.frame.origin)
 		var below := (stone - at).dot(up)
@@ -108,8 +112,8 @@ func _fire_below(fight, stone: Vector3, up: Vector3) -> Vector3:
 
 
 func _roll(way: Vector3, fast: float, rolling: Vector3, look: Vector3, boosts: bool, delta: float) -> void:
-	var source = driver.source
-	var player = driver.game.player
+	var source := driver.source
+	var player: PlayerBall = driver.game.player
 	driver.look_at_point(player.ball_position(), look, false, delta)
 	var missing := way * fast - _flat(rolling)
 	var push := missing if missing.length() > 4.0 else way

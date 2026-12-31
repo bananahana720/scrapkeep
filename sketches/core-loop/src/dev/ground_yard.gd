@@ -107,7 +107,7 @@ func _roll(rows: Array) -> void:
 	stone = GreatBall.new()
 	add_child(stone)
 	stone.setup(game.player, rows.map(func(q): return [q[0], q[2], q[1], q[3]]))
-	stone.pushed.connect(func(push):
+	stone.pushed.connect(func(push: Vector3) -> void:
 		print("[heat] STRUCK at ", to_local(game.player.shown_position()).round())
 		_throw(game.player.state.velocity + push))
 	_show = GreatShow.new()

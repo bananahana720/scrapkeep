@@ -14,7 +14,7 @@ const Util := preload("res://tools/alpha_gate/probe_util.gd")
 const MOVING := ["entry_position", "entry_velocity", "camera_yaw", "run_time", "hp", "wear_accum"]
 
 # A game stands there, before anything is asked of it.
-signal booted(game)
+signal booted(game: Game)
 
 var tree: SceneTree
 var path := ""
@@ -243,8 +243,9 @@ func close() -> void:
 	game = null
 	if not _forgotten.is_empty():
 		var doc: Dictionary = JSON.parse_string(_profile.get_string_from_utf8())
-		for id in _forgotten:
-			doc.achievements.erase(id)
+		var achievements: Dictionary = doc.achievements
+		for id: String in _forgotten:
+			var _e := achievements.erase(id)
 		_profile = JSON.stringify(doc).to_utf8_buffer()
 		_forgotten = []
 

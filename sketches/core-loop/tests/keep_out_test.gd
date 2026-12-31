@@ -16,6 +16,12 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const KeepOut := preload("res://src/world/keep_out.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const HeatWorks := preload("res://src/world/heat_works.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const T := preload("res://tests/support/t.gd")
 const PLACE := {"id": "a", "at": Vector2(10, 0), "radius_m": 13.0, "y": [-2.0, 12.0]}
 const MIDDLE := Vector3(10, 0, 0)
@@ -168,7 +174,7 @@ func _opens(rate: int) -> void:
 	hand.at = Vector3(10, 0, 60)
 	var stepped_out: bool = run.call(KeepOut.OPENS_S - 0.5)
 	var long_gone: bool = run.call(1.0)
-	t.check("%d Hz: it opens to the packs once the ball has stayed, and closes when it has been away as long" % rate,
+	var _r1 := t.check("%d Hz: it opens to the packs once the ball has stayed, and closes when it has been away as long" % rate,
 		not early and late and stepped_out and not long_gone, str([early, late, stepped_out, long_gone]))
 	keeper.free()
 
@@ -209,15 +215,15 @@ func _door(rate: int) -> void:
 	var beside := runners.filter(func(runner: Runner) -> bool:
 		var from := Vector2(runner.global_position.x - MIDDLE.x, runner.global_position.z - MIDDLE.z)
 		return from.length() > WALL_M and from.length() < WALL_M + 3.0 and absf(from.angle_to(way)) > DOOR_HALF * 1.8).size()
-	t.check("%d Hz: nobody is led in while it is closed" % rate, shut and not told)
-	t.check("%d Hz: from behind they find the door once it is open" % rate, led >= 2, "%d in" % led)
-	t.check("%d Hz: two are in and the others wait beside the door" % rate, led == 2 and beside == runners.size() - 2, "%d in, %d beside" % [led, beside])
-	t.check("%d Hz: what stands on its post stays there" % rate, not post.told.is_finite())
+	var _r2 := t.check("%d Hz: nobody is led in while it is closed" % rate, shut and not told)
+	var _r3 := t.check("%d Hz: from behind they find the door once it is open" % rate, led >= 2, "%d in" % led)
+	var _r4 := t.check("%d Hz: two are in and the others wait beside the door" % rate, led == 2 and beside == runners.size() - 2, "%d in, %d beside" % [led, beside])
+	var _r5 := t.check("%d Hz: what stands on its post stays there" % rate, not post.told.is_finite())
 	# Out of the door again, nobody is sent into an empty place.
 	hand.at = Vector3(10, 0, 60)
 	runners[0].global_position = MIDDLE + Vector3(0, 0, 14)
 	keeper._physics_process(1.0 / rate)
-	t.check("%d Hz: nobody is led in to a ball that has left" % rate, keeper.open("a") and not runners[0].told.is_finite())
+	var _r6 := t.check("%d Hz: nobody is led in to a ball that has left" % rate, keeper.open("a") and not runners[0].told.is_finite())
 	for node: Node in [post, keeper] + runners:
 		node.free()
 
@@ -232,39 +238,44 @@ func _kilns() -> void:
 	await physics_frame
 	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
 	await physics_frame
-	var foot := Vector3(FOOT.x, game.world.terrain.height(FOOT.x, FOOT.z) + 1.5, FOOT.z)
+	var terrain: Terrain = game.world.terrain
+	var heat: HeatWorks = game.world.heat_works
+	var foot := Vector3(FOOT.x, terrain.height(FOOT.x, FOOT.z) + 1.5, FOOT.z)
 	var keepers: Array = game.world.heat_works.get_children().filter(func(n: Node) -> bool: return n is KeepOut)
-	t.check("the Kilns have three such places", keepers.size() == 1 and keepers[0].rows.size() == 3)
+	var _r7 := t.check("the Kilns have three such places", keepers.size() == 1 and keepers[0].rows.size() == 3)
 	var floors: Array[String] = []
 	for r: Dictionary in game.world.heat_works.rows:
 		if r.kind != "bottle":
 			continue
 		var low: Vector3 = r.frame * Vector3(0.0, r.size.y * -0.5, 0.0)
 		for row: Dictionary in keepers[0].rows:
-			if row.at.distance_to(Vector2(low.x, low.z)) < 1.0 and row.y[0] < low.y - 1.0 and row.y[0] > low.y - 6.0 and row.y[1] > low.y + 8.0:
+			if Vector2(row.at).distance_to(Vector2(low.x, low.z)) < 1.0 and row.y[0] < low.y - 1.0 and row.y[0] > low.y - 6.0 and row.y[1] > low.y + 8.0:
 				floors.append(row.id)
-		print("bottle %s stands at %.1f, the ground there %.1f" % [r.id, low.y, game.world.terrain.height(low.x, low.z)])
-	t.check("each on the floor its bottle stands on", floors.size() == 3, str(floors))
-	var doors: Array = keepers[0].rows.map(func(row: Dictionary) -> bool: return not game.world.heat_works.door(row.at).is_empty())
-	t.check("the first bottle's gate is shut, the others' doors stand open", doors == [false, true, true], str(doors))
+		print("bottle %s stands at %.1f, the ground there %.1f" % [r.id, low.y, terrain.height(low.x, low.z)])
+	var _r8 := t.check("each on the floor its bottle stands on", floors.size() == 3, str(floors))
+	var places: Array = keepers[0].rows
+	var doors: Array = places.map(func(row: Dictionary) -> bool: return not Dictionary(heat.door(row.at)).is_empty())
+	var _r9 := t.check("the first bottle's gate is shut, the others' doors stand open", doors == [false, true, true], str(doors))
 	if T.plant_active("--plant-follows"):
 		keepers[0].setup([], game.player)
 	game.player.set_frozen(false)
 	var pack: Array[Node3D] = []
+	var combat: Combat = game.combat
 	for i in 4:
-		pack.append(game.combat.spawn_enemy("chaser", foot + Vector3(-6.0 + 4.0 * i, 0.5, -24.0)))
+		pack.append(combat.spawn_enemy("chaser", foot + Vector3(-6.0 + 4.0 * i, 0.5, -24.0)))
 	var near := await _stand(game, foot, pack, SECONDS)
-	t.check("they do come for the ball", near < 22.0, "%.1f m" % near)
-	t.check("the packs of the Kilns stay out of the foot of a bottle, with the ball in it", near > 12.5, "%.1f m" % near)
+	var _r10 := t.check("they do come for the ball", near < 22.0, "%.1f m" % near)
+	var _r11 := t.check("the packs of the Kilns stay out of the foot of a bottle, with the ball in it", near > 12.5, "%.1f m" % near)
 	for unit in pack:
 		if is_instance_valid(unit):
 			unit.queue_free()
 	await _in_at_the_door(game, foot, keepers[0])
 	# The machines of the place itself, with nobody sent for the test. Slingers within 28 m scatter low and hit the wall.
 	var hits: Array[String] = []
-	game.events.player_blow.connect(func(blow: Dictionary) -> void: hits.append(blow.source))
+	var events: GameEvents = game.events
+	var _r12 := events.player_blow.connect(func(blow: Dictionary) -> void: hits.append(blow.source))
 	await _stand(game, foot + Vector3.UP * (70.0 if T.plant_active("--plant-safe") else 0.0), [], ALONE_S, TAU / LOOK_ROUND_S)
-	t.check("machines outside reach whoever stays in there", not hits.is_empty(), str(hits))
+	var _r13 := t.check("machines outside reach whoever stays in there", not hits.is_empty(), str(hits))
 	game.free()
 
 
@@ -273,12 +284,14 @@ func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 	if T.plant_active("--plant-lost"):
 		keeper.door = Callable()
 	var pack: Array[Node3D] = []
+	var combat: Combat = game.combat
 	for i in 4:
-		pack.append(game.combat.spawn_enemy("chaser", foot + Vector3(-6.0 + 4.0 * i, 0.5, 20.0)))
+		pack.append(combat.spawn_enemy("chaser", foot + Vector3(-6.0 + 4.0 * i, 0.5, 20.0)))
 	var struck := [0]
-	var count := func(_a = null, _b = null) -> void: struck[0] += 1
-	game.events.player_blow.connect(count)
-	game.events.near_miss.connect(count)
+	var count := func(_a: Variant = null, _b: Variant = null) -> void: struck[0] += 1
+	var events: GameEvents = game.events
+	var _r14 := events.player_blow.connect(count)
+	var _r15 := events.near_miss.connect(count)
 	var before := INF
 	while not keeper.open("second bottle"):
 		before = minf(before, await _stand(game, foot, pack, 0.5, TAU / LOOK_ROUND_S))
@@ -293,14 +306,14 @@ func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 	while waited < IN_AND_AT_THEM_S and struck[0] == 0:
 		after = minf(after, await _stand(game, foot, pack, 0.5, TAU / LOOK_ROUND_S))
 		waited += 0.5
-	t.check("they wait outside until it opens", before > WALL_M + 0.5, "%.1f m" % before)
-	t.check("behind the wall they come round and in at the door, and strike", after < WALL_M and struck[0] > 0, "%.1f m, %.1f s" % [after, waited])
+	var _r16 := t.check("they wait outside until it opens", before > WALL_M + 0.5, "%.1f m" % before)
+	var _r17 := t.check("behind the wall they come round and in at the door, and strike", after < WALL_M and struck[0] > 0, "%.1f m, %.1f s" % [after, waited])
 	await _stand(game, foot, pack, 5.0)
-	t.check("never more than two are in", _most_in <= 2, "%d" % _most_in)
-	t.check("the ball always has a way out one and a half times as wide as it is", _looked > 50 and _stuck == 0,
+	var _r18 := t.check("never more than two are in", _most_in <= 2, "%d" % _most_in)
+	var _r19 := t.check("the ball always has a way out one and a half times as wide as it is", _looked > 50 and _stuck == 0,
 		"%d of %d looks without one %s, %d with a straight one" % [_stuck, _looked, _stuck_by, _straight])
-	game.events.player_blow.disconnect(count)
-	game.events.near_miss.disconnect(count)
+	events.player_blow.disconnect(count)
+	events.near_miss.disconnect(count)
 	for unit in pack:
 		if is_instance_valid(unit):
 			unit.queue_free()
@@ -309,15 +322,17 @@ func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 # Holds the ball there, unhurt, and gives how near one of them came to it.
 func _stand(game: Game, foot: Vector3, pack: Array[Node3D], seconds: float, turn := 0.0) -> float:
 	var nearest := INF
+	var player: PlayerBall = game.player
+	var run: RunState = game.run
 	for i in roundi(seconds * Engine.physics_ticks_per_second):
-		if game.player.ball_position().distance_to(foot) > 1.5:
-			game.player.reset_to(foot, Vector3.ZERO)
+		if player.ball_position().distance_to(foot) > 1.5:
+			player.reset_to(foot, Vector3.ZERO)
 		game.run.hp = game.run.max_hp
 		game.camera.yaw += turn / Engine.physics_ticks_per_second
 		if i % Engine.physics_ticks_per_second == 0:
-			game.run.advance(1.0)
+			run.advance(1.0)
 		await physics_frame
-		_look(foot, i % (Engine.physics_ticks_per_second / 10) == 0)
+		_look(foot, i % floori(Engine.physics_ticks_per_second / 10.0) == 0)
 		for unit in pack:
 			if is_instance_valid(unit):
 				nearest = minf(nearest, Vector2(unit.global_position.x - foot.x, unit.global_position.z - foot.z).length())

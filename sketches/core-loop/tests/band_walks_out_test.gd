@@ -24,17 +24,18 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	if not Array(DirAccess.get_files_at("res://assets/music_ace/anthem_mind")).any(func(name): return name.ends_with(".ogg")):
-		AceStub.install()
-	for hz in [60, 90, 120]:
+	if not Array(DirAccess.get_files_at("res://assets/music_ace/anthem_mind")).any(func(name: String) -> bool: return name.ends_with(".ogg")):
+		var _r1 := AceStub.install()
+	for hz: int in [60, 90, 120]:
 		var usual := _leave(hz, [])
-		t.eq("%d Hz: the drums leave first, then the bass, then the rest" % hz, usual.order, DRUMS_FIRST)
+		var _r2 := t.eq("%d Hz: the drums leave first, then the bass, then the rest" % hz, usual.order, DRUMS_FIRST)
 		var great := _leave(hz, DRUMS_FIRST if T.plant_active("--plant-drums-first") else GreatBoss.LEAVES)
-		t.eq("%d Hz: for the great ball the drums are the last to go" % hz, great.order, ["other", "bass", "drums"])
+		var _r3 := t.eq("%d Hz: for the great ball the drums are the last to go" % hz, great.order, ["other", "bass", "drums"])
 		for row: Dictionary in [usual, great]:
-			t.check("%d Hz: they leave a bar apart, the first on a bar" % hz, row.at.size() == 3 and row.at[0] == row.bar_at and row.at[1] - row.at[0] == row.bar and row.at[2] - row.at[1] == row.bar,
+			var at: Array = row.at
+			var _r4 := t.check("%d Hz: they leave a bar apart, the first on a bar" % hz, at.size() == 3 and row.at[0] == row.bar_at and row.at[1] - row.at[0] == row.bar and row.at[2] - row.at[1] == row.bar,
 				"%s, a bar is %d, the next was at %d" % [row.at, row.bar, row.bar_at])
-			t.check("%d Hz: then nobody plays, and the bars still count" % hz, row.silent and row.counts)
+			var _r5 := t.check("%d Hz: then nobody plays, and the bars still count" % hz, row.silent and row.counts)
 	quit(t.verdict())
 
 
@@ -56,13 +57,15 @@ func _leave(hz: int, leaves: Array[String]) -> Dictionary:
 		audio.band_walks_out()
 	else:
 		audio.band_walks_out(leaves)
+	var order: Array = out.order
+	var went: Array = out.at
 	var booked: Array = audio.ace.actions.filter(func(a: Dictionary) -> bool: return a.type == "trim")
 	for i in hz * 12:
 		_play(audio, hz, 1.0 / hz)
 		for stem: String in DRUMS_FIRST:
-			if audio.ace.trims.get(stem, 1.0) == 0.0 and stem not in out.order:
-				out.order.append(stem)
-				out.at.append(booked.filter(func(a: Dictionary) -> bool: return a.trims.has(stem))[0].at)
+			if audio.ace.trims.get(stem, 1.0) == 0.0 and stem not in order:
+				order.append(stem)
+				went.append(booked.filter(func(a: Dictionary) -> bool: return Dictionary(a.trims).has(stem))[0].at)
 	out["silent"] = not audio.music_heard()
 	out["counts"] = audio.ace_playing()
 	audio.free()
@@ -71,5 +74,5 @@ func _leave(hz: int, leaves: Array[String]) -> Dictionary:
 
 func _play(audio: Audio, hz: int, seconds: float) -> void:
 	for i in roundi(seconds * hz):
-		audio.ace.step_native(Harmony.RATE / hz)
+		audio.ace.step_native(floori(float(Harmony.RATE) / hz))
 		audio.engine.clock = audio.ace.clock

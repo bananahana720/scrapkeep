@@ -38,28 +38,29 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-func _check(t, row: Dictionary) -> void:
-	var round_row: Dictionary = row.round.duplicate()
+func _check(t: T, row: Dictionary) -> void:
+	var shape: Dictionary = row.round
+	var round_row: Dictionary = shape.duplicate()
 	var path := GreatPath.new()
-	path.setup(GrooveRound.rows(round_row, func(_x, _z): return 34.0), true)
+	path.setup(GrooveRound.rows(round_row, func(_x: float, _z: float) -> float: return 34.0), true)
 	var half := path.lap_m() * 0.5
 	var rest := GreatBall.turned(half + (GreatBall.TURN_M * 0.5 if T.plant_active("--plant-half-turn") else 0.0))
-	t.check("it comes to rest on its flat side at both ends", absf(rest) < 0.01 and absf(GreatBall.turned(path.lap_m())) < 0.01, "%.3f" % rest)
+	var _r1 := t.check("it comes to rest on its flat side at both ends", absf(rest) < 0.01 and absf(GreatBall.turned(path.lap_m())) < 0.01, "%.3f" % rest)
 	var end := path.where(path.lap_s() * 0.5)
-	t.check("and there it is slow", end.speed < 2.0, "%.1f m/s" % end.speed)
+	var _r2 := t.check("and there it is slow", end.speed < 2.0, "%.1f m/s" % end.speed)
 	for rate: int in [60, 90, 120]:
 		_check_skin(t, path, rate)
 	var off := 0.0
 	for i in path.points.size():
 		off = maxf(off, absf(Vector2(path.points[i].x, path.points[i].z).distance_to(round_row.at) - round_row.radius_m))
-	t.check("all of its way is in the groove", off < 0.05, "%.2f m off" % off)
+	var _r3 := t.check("all of its way is in the groove", off < 0.05, "%.2f m off" % off)
 	for i in 40:
 		var gone := half * (i + 0.5) / 40.0
 		var clock := path.lap_s() * fposmod(i * 0.37, 1.0)
 		var wait := path.wait_at(gone, clock)
-		var there := path.where(clock + wait).at as Vector3
+		var there: Vector3 = path.where(clock + wait).at
 		if there.distance_to(path.along(gone).at) > 0.1 or absf(path.wait_at(half * 2.0 - gone, clock) - wait) > 0.001:
-			t.check("it is where it says, on both ways", false, "%.1f m" % there.distance_to(path.along(gone).at))
+			var _r4 := t.check("it is where it says, on both ways", false, "%.1f m" % there.distance_to(path.along(gone).at))
 	for road: Dictionary in row.roads:
 		_check_road(t, row, path, road)
 		for deg: float in ROADS_DEG:
@@ -67,7 +68,7 @@ func _check(t, row: Dictionary) -> void:
 
 
 # A whole lap, tick by tick: what touches the ball is moved by its skin.
-func _check_skin(t, path: GreatPath, rate: int) -> void:
+func _check_skin(t: T, path: GreatPath, rate: int) -> void:
 	var fastest := 0.0
 	var was := Basis.IDENTITY
 	for i in ceili(path.lap_s() * rate) + 2:
@@ -76,7 +77,7 @@ func _check_skin(t, path: GreatPath, rate: int) -> void:
 		if i > 0:
 			fastest = maxf(fastest, (was.inverse() * basis).get_rotation_quaternion().get_angle() * rate * GreatBall.RADIUS)
 		was = basis
-	t.check("it rolls back without turning round, %d Hz" % rate, fastest < SolidWatch.LIMIT_MPS, "skin at most %.0f m/s" % fastest)
+	var _r5 := t.check("it rolls back without turning round, %d Hz" % rate, fastest < SolidWatch.LIMIT_MPS, "skin at most %.0f m/s" % fastest)
 
 
 func _crossing(row: Dictionary, path: GreatPath, road: Dictionary) -> GreatCrossing:
@@ -89,7 +90,7 @@ func _crossing(row: Dictionary, path: GreatPath, road: Dictionary) -> GreatCross
 
 
 # By its place alone, not by what the crossing says of itself.
-func _check_signs(t, row: Dictionary, path: GreatPath, road: Dictionary) -> void:
+func _check_signs(t: T, row: Dictionary, path: GreatPath, road: Dictionary) -> void:
 	var crossing := _crossing(row, path, road)
 	var right: Vector3 = crossing.way.cross(Vector3.UP)
 	var dt := 1.0 / 120.0
@@ -102,7 +103,8 @@ func _check_signs(t, row: Dictionary, path: GreatPath, road: Dictionary) -> void
 	for i in int(path.lap_s() * 2.0 / dt):
 		var clock := i * dt
 		var there := path.where(clock)
-		var off: float = absf((there.at - crossing.at).dot(right)) - GreatBall.RADIUS - road.half_m
+		var there_at: Vector3 = there.at
+		var off: float = absf((there_at - crossing.at).dot(right)) - GreatBall.RADIUS - road.half_m
 		for side: int in up:
 			if not crossing.shows(side, clock):
 				up[side] = INF
@@ -115,15 +117,16 @@ func _check_signs(t, row: Dictionary, path: GreatPath, road: Dictionary) -> void
 			for side: int in up:
 				least = minf(least, clock - up[side])
 		was = off
-	t.check("both signs are up %.1f s and more before the great ball is at the road, %.0f degrees" % [WARNED_S, road.deg], arrived >= 3 and least >= WARNED_S and gone_on == 0,
+	var _r6 := t.check("both signs are up %.1f s and more before the great ball is at the road, %.0f degrees" % [WARNED_S, road.deg], arrived >= 3 and least >= WARNED_S and gone_on == 0,
 		"%.2f s, %d times, at %.0f to %.0f m/s" % [least, arrived, speeds.x, speeds.y])
 
 
-func _check_road(t, row: Dictionary, path: GreatPath, road: Dictionary) -> void:
+func _check_road(t: T, row: Dictionary, path: GreatPath, road: Dictionary) -> void:
 	var crossing := _crossing(row, path, road)
 	var bearing := deg_to_rad(road.deg)
-	var there := Vector2(crossing.at.x, crossing.at.z) - row.round.at as Vector2
-	t.check("the crossing lies on the road", there.distance_to(Vector2(sin(bearing), cos(bearing)) * row.round.radius_m) < 0.5, str(there))
+	var middle: Vector2 = row.round.at
+	var there := Vector2(crossing.at.x, crossing.at.z) - middle
+	var _r7 := t.check("the crossing lies on the road", there.distance_to(Vector2(sin(bearing), cos(bearing)) * row.round.radius_m) < 0.5, str(there))
 	var dt := 1.0 / 120.0
 	var shown := {-1: -1.0, 1: -1.0}
 	var wrong := 0
@@ -150,22 +153,22 @@ func _check_road(t, row: Dictionary, path: GreatPath, road: Dictionary) -> void:
 			free += dt
 		if now and not was and i > 0:
 			passes += 1
-			var from := path.where(clock - 0.5).at as Vector3
+			var from: Vector3 = path.where(clock - 0.5).at
 			var came := 1 if (from - crossing.at).dot(crossing.way.cross(Vector3.UP)) > 0.0 else -1
 			if shown[came] < 0.0 or shown[came] > shown[-came]:
 				wrong += 1
 			least_free = minf(least_free, free)
 			free = 0.0
 		was = now
-	t.check("it comes by", passes >= 3, "%d times in %.0f s" % [passes, path.lap_s() * 2.0])
-	t.eq("first the sign on the side it comes from, and only the great ball is ever on the road", wrong, 0)
-	t.check("the road is free nearly always", busy / (path.lap_s() * 2.0) < 0.05 and least_free > 0.0, "taken %.1f %% of the time" % (100.0 * busy / (path.lap_s() * 2.0)))
+	var _r8 := t.check("it comes by", passes >= 3, "%d times in %.0f s" % [passes, path.lap_s() * 2.0])
+	var _r9 := t.eq("first the sign on the side it comes from, and only the great ball is ever on the road", wrong, 0)
+	var _r10 := t.check("the road is free nearly always", busy / (path.lap_s() * 2.0) < 0.05 and least_free > 0.0, "taken %.1f %% of the time" % (100.0 * busy / (path.lap_s() * 2.0)))
 	for rate: int in [60, 90, 120]:
 		var told := _crew(row, path, crossing, road, rate)
-		t.check("nobody of the crew stands beside the groove on the road, %d Hz" % rate, told.aside > road.half_m, "%.1f m from its middle at least" % told.aside)
-		t.check("nobody of the crew is on the road when the great ball is, %d Hz" % rate, told.with_it > road.half_m, "%.1f m" % told.with_it)
-		t.check("nobody is in the groove when it comes by, %d Hz" % rate, told.air > 0.25, "%.2f m of air" % told.air)
-		t.check("and they do brush the road, %d Hz" % rate, told.over >= STARTS, "%d times over it" % told.over)
+		var _r11 := t.check("nobody of the crew stands beside the groove on the road, %d Hz" % rate, told.aside > road.half_m, "%.1f m from its middle at least" % told.aside)
+		var _r12 := t.check("nobody of the crew is on the road when the great ball is, %d Hz" % rate, told.with_it > road.half_m, "%.1f m" % told.with_it)
+		var _r13 := t.check("nobody is in the groove when it comes by, %d Hz" % rate, told.air > 0.25, "%.2f m of air" % told.air)
+		var _r14 := t.check("and they do brush the road, %d Hz" % rate, told.over >= STARTS, "%d times over it" % told.over)
 
 
 # How near to the middle of the road somebody comes: standing aside, and while the great ball is on it.
@@ -178,7 +181,8 @@ func _crew(row: Dictionary, path: GreatPath, crossing: GreatCrossing, road: Dict
 	for start in STARTS:
 		var manners: Array = row.crew.manners
 		var walk := GrooveWalk.new()
-		walk.setup(path, row.crew.walk.merged(manners[start % manners.size()]), from, to, lerpf(from, to, (start + 0.5) / STARTS), 1 if start % 2 == 0 else -1, 1 if start % 3 == 0 else -1, strips)
+		var pace: Dictionary = row.crew.walk
+		walk.setup(path, pace.merged(manners[start % manners.size()]), from, to, lerpf(from, to, (start + 0.5) / STARTS), 1 if start % 2 == 0 else -1, 1 if start % 3 == 0 else -1, strips)
 		if start == 0 and rate == 60 and not walk.fits():
 			told.air = -1.0
 		var clock := path.lap_s() * start / STARTS

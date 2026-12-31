@@ -2111,7 +2111,8 @@ static func summary_chips(s: Dictionary, stage_count: int) -> Array:
 
 func _run_ledger() -> void:
 	var run = game.run
-	var world := Worlds.row(game.ctx.stages.world_of(run.stage))
+	var stages: Object = game.ctx.stages
+	var world := Worlds.row(stages.call("world_of", run.stage))
 	var build: Dictionary = (load(BUILD_READOUT_PATH) as Script).call("describe", run.parts, run.extra)
 	var links := PackedStringArray(build.synergies)
 	for link in build.cross_synergies:

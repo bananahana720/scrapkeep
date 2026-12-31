@@ -382,7 +382,8 @@ func _wire_terrain() -> void:
 	ctx.events.warden_engaged.connect(_prepare_after)
 	ctx.events.flow_changed.connect(func(state: String):
 		if state != "launch":
-			_door_choice_waits = state == "gates" and ctx.stages.is_world_last(ctx.run.stage)
+			var stages: Object = ctx.stages
+			_door_choice_waits = state == "gates" and stages.call("is_world_last", ctx.run.stage)
 		if state == "gates" or state == "victory":
 			_prepare_after(ctx.run.stage))
 
@@ -593,7 +594,8 @@ func _lay_heat(stage: int, m) -> void:
 
 
 func _set_crews_to_work(stage: int) -> void:
-	var map := String(ctx.flow.stage_def().get("map", ""))
+	var flow: Object = ctx.flow
+	var map := String(flow.call("stage_def").get("map", ""))
 	var places: Array = Crews.CrewDefs.at_work(map)
 	var rounds: Array = Crews.CrewDefs.rounds(map)
 	if places.is_empty() and rounds.is_empty():
@@ -603,9 +605,11 @@ func _set_crews_to_work(stage: int) -> void:
 	crews.setup(ctx.player, heat_works, places, Callable(terrain, "height"), ctx.run.run_seed)
 	crews.roll(ctx.player, rounds, Callable(terrain, "height"), ctx.run.run_seed)
 	crews.thrown.connect(func(push: Vector3, hurts: float) -> void:
-		ctx.player.add_velocity(push)
+		var player: Object = ctx.player
+		player.call("add_velocity", push)
 		ctx.run.damage(hurts, "great_ball"))
-	ctx.events.crews_laid.emit(crews)
+	var bus: Object = ctx.events
+	bus.call("lay_crews", crews)
 
 
 func _hang_prizes(m) -> void:
@@ -638,12 +642,15 @@ func _roll_great_ball(stage: int, m) -> void:
 	if row.is_empty() or ctx.player == null:
 		return
 	great_ball = GreatRound.new()
-	terrain.geometry_root(stage).add_child(great_ball)
+	var land: Object = terrain
+	var ground_root: Node3D = land.call("geometry_root", stage)
+	ground_root.add_child(great_ball)
 	great_ball.roll(ctx.player, ctx.run, m.park, row)
 	great_ball.pushed.connect(func(push: Vector3) -> void:
 		ctx.player.end_smash()
-		ctx.player.add_velocity(push))
-	great_ball.body().let_go.connect(func(velocity: Vector3) -> void:
+		var player: Object = ctx.player
+		player.call("add_velocity", push))
+	var _let_go := great_ball.body().let_go.connect(func(velocity: Vector3) -> void:
 		ctx.player.end_smash()
 		ctx.player.set_velocity_now(velocity, "great_ball"))
 	ctx.events.great_ball_rolls.emit(great_ball)
@@ -769,7 +776,8 @@ func _start_director(stage: int, retry: bool) -> void:
 	var drawn: int = ctx.rng.randi()
 	if not retry or _stage_seed == 0:
 		_stage_seed = drawn
-	var def: Dictionary = RunTier.stage_row(ctx.flow.stage_def(), ctx.run.selected_run_tier())
+	var flow: Object = ctx.flow
+	var def: Dictionary = RunTier.stage_row(flow.call("stage_def"), ctx.run.selected_run_tier())
 	var map = terrain.map()
 	baited_kills = 0
 	baited_kill_log.clear()
@@ -1537,7 +1545,8 @@ func _host_neutral_works(stage: int, map) -> void:
 	_release_neutral_works()
 	var works := NeutralWorks.new()
 	works.name = "NeutralWorks"
-	ctx.root.add_child(works)
+	var root: Node = ctx.root
+	root.add_child(works)
 	var built := works.build(_stage_seed, stage, map, {
 		"terrain": terrain,
 		"height": Callable(terrain, "height"),
@@ -2120,7 +2129,8 @@ func _step_cinder(delta: float, ball: Vector3) -> void:
 		if heat["fact"] == CinderHeat.COOL_FACT:
 			contraptions[ctx.flow.stage()].steam(ball)
 	if float(heat["damage"]) > 0.0:
-		ctx.run.damage(float(heat["damage"]), CinderHeat.SOURCE)
+		var run: Object = ctx.run
+		run.call("damage", float(heat["damage"]), CinderHeat.SOURCE)
 
 
 func _on_enemy_killed(_kind: String, at: Vector3, _scrap: int) -> void:
@@ -2396,10 +2406,12 @@ func _step_director(delta: float) -> void:
 	var v: Vector3 = ctx.player.state.velocity
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
-	var big_fight: bool = ctx.flow.state_name() in Crews.BIG_FIGHTS
+	var flow: Object = ctx.flow
+	var big_fight: bool = flow.call("state_name") in Crews.BIG_FIGHTS
 	if is_instance_valid(crews):
 		crews.big_fight = big_fight
-	director.mind_the_crews(delta, crews.whereabouts() if is_instance_valid(crews) else [], Vector2(ball.x, ball.z), big_fight)
+	var pack_director: Director = director
+	pack_director.mind_the_crews(delta, crews.whereabouts() if is_instance_valid(crews) else [], Vector2(ball.x, ball.z), big_fight)
 	var due: Array = director.advance(delta, alive, Vector2(ball.x, ball.z), Vector2(v.x, v.z), Vector2(forward.x, forward.z), _home_alive)
 	for tier in director.take_threat_rises():
 		ctx.events.threat_rose.emit(tier)
@@ -2569,7 +2581,8 @@ func _contraption_fact(fact: Dictionary) -> void:
 	match fact["kind"]:
 		"ride":
 			ride = fact["ride"]
-			ctx.player.end_smash()
+			var player: Object = ctx.player
+			player.call("end_smash")
 			ctx.player.set_velocity_now(ride.velocity_at(0.0))
 		"fact":
 			if fact.has("loud") and ctx.root.get("presentation") != null:
@@ -2654,7 +2667,7 @@ func _watch_layer(delta: float, ball: Vector3) -> void:
 	elif _glide_clock > 0.0:
 		via = "glide_drop"
 	if via != "":
-		ctx.events.world_fact.emit("ride_" + via, ball)
+		Signal(ctx.events, "world_fact").emit("ride_" + via, ball)
 
 
 func _open_pick(stage: int) -> void:
@@ -2687,13 +2700,15 @@ func owed_picks() -> Dictionary:
 func owe_picks(left: Variant) -> void:
 	if not left is Dictionary:
 		return
+	var saved: Dictionary = left
 	_class_picks_owed = maxi(0, int(left.get("owed", 0)))
 	_picks_waiting.clear()
 	if left.get("turned", false):
 		_turn_taken_in = ctx.run.stage
-	for stage in left.get("opened", []):
+	for stage in saved.get("opened", []):
 		_picks_opened[int(stage)] = true
-	for stage in left.get("waiting", []):
+	var waiting: Array = saved.get("waiting", [])
+	for stage in waiting:
 		if not int(stage) in _picks_waiting:
 			_picks_waiting.append(int(stage))
 
@@ -2733,7 +2748,7 @@ func park_opens() -> bool:
 func _offer_at_door() -> void:
 	if _door_choice_waits and _pick_calm() and not WhyCallout.warden_fight_live(ctx.flow):
 		_door_choice_waits = false
-		offer_last_turn()
+		var _offered := offer_last_turn()
 
 
 # The last turn is chosen at the door of the last fight. Whoever owns that door calls this.

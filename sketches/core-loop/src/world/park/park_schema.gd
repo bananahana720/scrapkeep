@@ -1477,7 +1477,8 @@ static func _rows(out: Array, park: Dictionary, table: String, spec: Dictionary)
 		if not row is Dictionary:
 			_add(out, label, "type", "row is not an object")
 			continue
-		var id = row.get("id")
+		var fields: Dictionary = row
+		var id = fields.get("id")
 		var name: String = id if id is String and id != "" else label
 		if by_id.has(name):
 			_add(out, name, "duplicate", "id repeats in " + table)
@@ -1542,7 +1543,8 @@ static func _fields(out: Array, id: String, value, spec: Dictionary) -> bool:
 		var want = spec[key]
 		var got = value[key]
 		if want is Array:
-			if not want.has(got):
+			var list: Array = want
+			if not list.has(got):
 				_add(out, id, "enum", "%s %s is not in its list" % [key, str(got)])
 				ok = false
 		elif not _typed(got, want):

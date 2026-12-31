@@ -329,7 +329,8 @@ static func hook(ctx_ref) -> void:
 # The ending is built in one frame after the last fight. Its files are fetched and its shaders
 # made at the arena door, so the fight covers the loading and the compiling.
 func queue_ending() -> void:
-	if _scheduled.has("ending") or not ctx.stages.is_run_last(ctx.run.stage) or not Worlds.is_final(ctx.stages.world_of(ctx.run.stage)):
+	var stages: Object = ctx.stages
+	if _scheduled.has("ending") or not stages.call("is_run_last", ctx.run.stage) or not Worlds.is_final(ctx.stages.world_of(ctx.run.stage)):
 		return
 	_scheduled["ending"] = true
 	var shaders := {}
