@@ -114,7 +114,7 @@ func _bury(fan: Mark) -> void:
 			buried += 1
 			_hit_crew(other, PACK_DAMAGE, _heading + Vector3.UP * 0.35, PACK_THROW)
 	if buried > before:
-		_found("belt_throw", _marked)
+		_discover("belt_throw", _marked)
 
 
 func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
@@ -133,7 +133,7 @@ func _jam() -> void:
 		rock.visible = false
 	body.show_load(0.0)
 	body.burst("crack_debris", global_position - global_basis.orthonormalized().z * 1.6 + Vector3.UP, 16)
-	_found("belt_throw", global_position)
+	_discover("belt_throw", global_position)
 	_stagger()
 	stun_left = maxf(stun_left, JAM_STUN)
 	_rest = maxf(_rest, JAM_STUN)

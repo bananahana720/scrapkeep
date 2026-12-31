@@ -56,7 +56,7 @@ func _hit_crew(foe: Foe, damage: float, way := Vector3.ZERO, force := 0.0, by_ba
 		combat.call(&"strike", foe, "shell", damage, "", "" if by_ball else "persistent_actor")
 
 
-func _found(id: String, at: Vector3) -> void:
+func _discover(id: String, at: Vector3) -> void:
 	var crews: Node = fleet
 	if crews != null:
 		crews.call(&"discover", id, at)

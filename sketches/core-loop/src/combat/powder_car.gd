@@ -172,7 +172,7 @@ func _where_sent(speed: Vector3) -> Vector3:
 
 
 func _tell_sent(at: Vector3) -> void:
-	_found("keg_back", at)
+	_discover("keg_back", at)
 
 
 func _go_live() -> void:

@@ -252,6 +252,8 @@ func _w9_tricks() -> void:
 		if is_instance_valid(node):
 			node.queue_free()
 
+	_crew_machine_tricks(home)
+
 	# A rammed prop drops its roof on the drill crew sheltering under it. The roof lands
 	# after its warning, so it reports beside the shell (step 3).
 	var shoring: Node3D = _w9_spawn("prop_crew", home + Vector3(-16.0, 0.0, -12.0))
@@ -276,6 +278,35 @@ func _w9_tricks() -> void:
 	var away := Vector3(0.0, 0.0, -4.0)
 	_game.player.reset_to(home + away, away.normalized() * 1.2 * ctx.tuning.f("cruise"))
 	_clock = 0.0
+
+
+# The machines that hit their own crew. tests/crew_machine_blows_test.gd plays their whole blows.
+func _crew_machine_tricks(home: Vector3) -> void:
+	var tail: Node3D = _w9_spawn("tail_loader", home + Vector3(14.0, 0.0, 14.0))
+	tail.phase = tail.Phase.WARN
+	tail._heading = -_w9_to(tail).normalized()
+	tail.on_struck("ram", "", {})
+	_report("belt_throw", _combat.discovered.has("belt_throw") and tail.jams == 1, "a ram on a tail loader's open nose (jams %d)" % tail.jams)
+	var pot: Node3D = _w9_spawn("pourer", home + Vector3(-14.0, 0.0, 14.0))
+	pot.phase = pot.Phase.WARN
+	pot._heading = -_w9_to(pot).normalized()
+	pot.on_struck("ram", "", {})
+	_report("slag_spill", _combat.discovered.has("slag_spill") and pot.boiled == 1, "a ram from behind on a pourer that tips (boiled %d)" % pot.boiled)
+	var car: Node3D = _w9_spawn("powder_car", home + Vector3(-14.0, 0.0, -14.0))
+	car._tell_sent(car.global_position)
+	_report("keg_back", _combat.discovered.has("keg_back"), "a keg sent back went off among its crew")
+	var bell: Node3D = _w9_spawn("toller", home + Vector3(30.0, 0.0, 30.0))
+	var mate: Node3D = _w9_spawn("chaser", bell.global_position + Vector3(4.0, 0.0, 0.0))
+	bell._tips = true
+	bell._warn(_w9_to(bell))
+	bell.phase = bell.Phase.LIVE
+	bell._go_live()
+	for i in 40:
+		bell._live(1.0 / 60.0)
+	_report("bell_tip", _combat.discovered.has("bell_tip") and bell.toppled >= 1, "a rammed bell's ring laid its own crew flat (%d)" % bell.toppled)
+	for node in [tail, pot, car, bell, mate]:
+		if is_instance_valid(node):
+			node.queue_free()
 
 
 func _w9_after_move() -> void:
