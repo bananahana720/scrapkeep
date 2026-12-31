@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/combat/caisson_rig.gd loosen
+# guards: src/combat/pit_ore_fall.gd _mark
 # smoke: solo timeout=600s
 
 # Every mark and every named warning that a Warden's fight makes says that a Warden strikes it, so its warning is never

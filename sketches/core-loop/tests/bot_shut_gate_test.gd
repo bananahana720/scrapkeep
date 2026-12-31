@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60 timeout=240s (the Pit at three clocks; waits are counted in physics ticks)
 extends SceneTree
+# guards: src/build/reward_gates.gd in_mouth inside_arch step
 
 # The bot takes a part from a gate it stood in when the gates rose. In the Pit the Warden breaks with the ball
 # rolling at gate 0, the gate the skipper picks, so the ball is in that gate's mouth before it has stood READY_S.

@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/radio_deck.gd _place_caches
+# guards: src/core/flow.gd new_run
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

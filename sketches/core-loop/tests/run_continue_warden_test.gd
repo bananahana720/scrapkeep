@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/combat/warden_dam.gd _pay_timber step
+# guards: src/core/flow.gd _place_beacon _set_state
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const T := preload("res://tests/support/t.gd")

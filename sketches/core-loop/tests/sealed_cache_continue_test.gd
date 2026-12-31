@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/contraptions.gd _drop_wall _turn_open _stand_unsealed
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const T := preload("res://tests/support/t.gd")

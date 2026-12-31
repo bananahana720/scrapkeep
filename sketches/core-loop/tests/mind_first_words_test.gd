@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/boss/mind.gd enter_arena
+# guards: src/core/moment_watch.gd _end_fight_lines step setup
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")

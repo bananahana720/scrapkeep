@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/dig_scenery.gd _bank_end_lamp_place _build_pit_waylamps _add_lip_signal _lip_lamp_places
 
 # The Pit is an open mine. Its start and its road lie under the sky, and nothing
 # that is only drawn may hide the rider, the lip of a bank or the headframe.

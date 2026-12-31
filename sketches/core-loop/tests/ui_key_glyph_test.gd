@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/ui/key_glyphs.gd record_use step new_run
 
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const Game := preload("res://src/game.gd")

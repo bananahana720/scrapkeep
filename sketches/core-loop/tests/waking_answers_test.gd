@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/boss/waking.gd _breathe
+# guards: src/ui/edge_markers.gd _told_place _face_of head_of
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")

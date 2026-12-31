@@ -1,4 +1,7 @@
 extends SceneTree
+# guards: src/core/flow.gd _take_up_charge _world_module _charge _entrance_doc
+# guards: src/world/world.gd owed_picks
+# guards: src/core/ultimate_meter.gd take_up
 # smoke: timeout=300s (nine games are built one after the other: 161 s run alone in a cloud VM with four cores)
 
 const Continued := preload("res://tests/support/continued_run.gd")

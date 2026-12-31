@@ -1,5 +1,7 @@
 # smoke: fixed-fps=90 timeout=900s (six parks, one won fight each at three clocks)
 extends SceneTree
+# guards: src/ui/edge_markers.gd _beside_names _step_mast _gate_ahead markers glided
+# guards: src/world/goal_mast.gd _arch_pole
 
 # After a won fight the goal line asks for a gate, and the amber goal lamp has to say where one is. In every park,
 # from the moment the line asks and wherever the ball lies round the fight's place, looking at the gates or away

@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/events/event_ground.gd water_surface _levels
+# guards: src/world/events/natural.gd _deep_m
 
 # Water lies level. Every flood that a park's events bring is laid over that park's baked ground, as deep as its row lets
 # it rise. (a) across its flow it has one height, and a basin has one height altogether; (b) along its flow it only falls;

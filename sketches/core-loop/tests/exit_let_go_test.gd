@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60 timeout=600s (nine wins, or a share with --park=NAME)
 extends SceneTree
+# guards: src/build/reward_gates.gd _read_drift _takes_back step
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

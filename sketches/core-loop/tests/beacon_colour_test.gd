@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/core/beacon.gd _ring_line setup _dig_roster
 # 2026-10-09 (w12 VX-SWAP): the beacon is the authored lantern; its frame's steel ring and cap join the parts read here, measured cause: an unset state_tint renders the shader's mint key.
 
 const Game := preload("res://src/game.gd")
