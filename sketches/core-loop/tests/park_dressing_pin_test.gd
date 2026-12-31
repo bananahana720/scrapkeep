@@ -72,9 +72,11 @@ const LitterKits := preload("res://src/presentation/litter_kits.gd")
 # and its keep-outs. All 13 Sinkhole batches remain. The other five pins are unchanged.
 # 2026-12-26 all six re-recorded: since 22 December the rubble and tufts are real pieces in cells of 100 m, each with its
 # own batch, where one clutter kind was one batch for the whole park. The parks' ground moved with them.
+# 2026-12-31 stages 1 and 2 re-recorded: new geysers, higher canyon walls, ribs with a real edge and a rock behind the
+# Flume's east bluff rebake both grounds, so their litter lies elsewhere. Stages 3 to 6 came out byte for byte the same.
 const PINS := {
-	1: ["park_dam", 923],
-	2: ["park_flume", 1245],
+	1: ["park_dam", 940],
+	2: ["park_flume", 1226],
 	3: ["park_pit", 1010],
 	4: ["park_sinkhole", 888],
 	5: ["park_islands", 767],
