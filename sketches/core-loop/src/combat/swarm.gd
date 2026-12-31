@@ -107,6 +107,19 @@ func recovering() -> bool:
 	return recover_left > 0.0
 
 
+## From the lock to the end of the dive every drone of the rack shows the attack, not only the one that holds the mark.
+func striking() -> bool:
+	return state == State.LOCKED or state == State.DIVING
+
+
+func _row_of(index: int) -> int:
+	var row := 0
+	while row < rows.size() - 1 and index >= int(rows[row]):
+		index -= int(rows[row])
+		row += 1
+	return row
+
+
 func flying_high() -> bool:
 	return state == State.SCATTERED or (state == State.FORMING and _rest > 0.0)
 
@@ -138,6 +151,10 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 	if frame == _frame:
 		return
 	_frame = frame
+	for i in drones.size():
+		if is_instance_valid(drones[i]):
+			@warning_ignore("unsafe_method_access")
+			drones[i].strike_pose(delta, _row_of(i))
 	if recovering():
 		recover_left = maxf(0.0, recover_left - delta)
 		_rest = maxf(0.0, _rest - delta)
