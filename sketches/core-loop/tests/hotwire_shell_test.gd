@@ -53,13 +53,13 @@ func _run(armor: bool, shell_cost: float, share := DamageRule.ARMOUR_SHARE) -> R
 func _initialize() -> void:
 	# The order in isolation: 12 HP post-mitigation on 200 mass.
 	var base := _run(true, RunState.SCRAP_PER_HP)
-	base.damage(12.0, "t")
+	base.damage(12.0 / ChallengeDials.blow_size(), "t")
 	_check("base cost", is_equal_approx(base.mass, 140.0) and is_equal_approx(base.hp, 94.0),
 		"12 on 200 at 10/HP: mass %.0f, hp %.0f" % [base.mass, base.hp])
 	var shell := _run(true, 5.0)
 	var spills := []
 	shell.armor_hit.connect(func(removed: float, spill: int, _s: String): spills.append([removed, spill]))
-	shell.damage(12.0, "t")
+	shell.damage(12.0 / ChallengeDials.blow_size(), "t")
 	_check("shell cost", is_equal_approx(shell.mass, 170.0) and is_equal_approx(shell.hp, 94.0) and is_equal_approx(shell.metrics["hull_damage"], 6.0),
 		"12 on 200 at 5/HP: mass %.0f (30 removed), hp %.0f, hull damage %.0f" % [shell.mass, shell.hp, shell.metrics["hull_damage"]])
 	_check("shell spill", spills == [[30.0, 23]] and is_equal_approx(shell.metrics["destroyed"], 7.0),
@@ -67,17 +67,17 @@ func _initialize() -> void:
 	# Past the scrap layer: armour's half of 20 is 10, but 30 mass at 5/HP holds 6, so 14 reach the hull.
 	var thin := _run(true, 5.0)
 	thin.mass = 30.0
-	thin.damage(20.0, "t")
+	thin.damage(20.0 / ChallengeDials.blow_size(), "t")
 	_check("shell overflow", thin.mass == 0.0 and is_equal_approx(thin.hp, 86.0),
 		"20 on 30 at 5/HP: mass %.0f, hp %.0f (6 absorbed, 14 to the hull)" % [thin.mass, thin.hp])
 	# The part itself: three quarters of a hit, at half the scrap for each HP.
 	var held := _run(true, 5.0 / HotwireRules.RIVETED_ARMOUR, HotwireRules.RIVETED_SHARE)
-	held.damage(12.0, "t")
+	held.damage(12.0 / ChallengeDials.blow_size(), "t")
 	_check("riveted cost", is_equal_approx(held.mass, 177.5) and is_equal_approx(held.hp, 97.0),
 		"12 on 200 with the part: mass %.1f (22.5 removed), hp %.0f" % [held.mass, held.hp])
 	var worn := _run(true, 5.0 / HotwireRules.RIVETED_ARMOUR, HotwireRules.RIVETED_SHARE)
 	worn.mass = 30.0
-	worn.damage(20.0, "t")
+	worn.damage(20.0 / ChallengeDials.blow_size(), "t")
 	_check("riveted overflow", worn.mass == 0.0 and is_equal_approx(worn.hp, 92.0),
 		"20 on 30 with the part: mass %.0f, hp %.0f (12 absorbed, 8 to the hull)" % [worn.mass, worn.hp])
 	# Air control maths through the real rules.
@@ -164,7 +164,7 @@ func _game_checks() -> void:
 		and is_equal_approx(tuning.f("air_control"), air_off * 0.75),
 		"two recomputes %.4f; with a x%.2f part %.4f; part removed %.4f" % [twice, part_mod, with_part, tuning.f("air_control")])
 	# Real damage through the game's run object.
-	run.damage(12.0, "t")
+	run.damage(12.0 / ChallengeDials.blow_size(), "t")
 	_check("game damage order", is_equal_approx(run.mass, 170.0) and is_equal_approx(run.hp, hp_before - 6.0),
 		"12 on 200: mass %.0f, hp %.0f" % [run.mass, run.hp])
 	# Off again: back to base cost and air.
@@ -178,7 +178,7 @@ func _game_checks() -> void:
 	build.recompute()
 	var hp_now: float = run.hp
 	var mass_now: float = run.mass
-	run.damage(12.0, "t")
+	run.damage(12.0 / ChallengeDials.blow_size(), "t")
 	_check("armour off: no upside", is_equal_approx(run.hp, hp_now - 12.0) and run.mass == mass_now,
 		"12 damage goes to the hull (hp %.0f), mass %.0f untouched" % [run.hp, run.mass])
 

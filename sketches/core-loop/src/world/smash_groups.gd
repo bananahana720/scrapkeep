@@ -14,12 +14,12 @@ const TipLid := preload("res://src/world/tip_lid.gd")
 const PIECES := {
 	"warp_frame": {"size": Vector3(8.7, 12.6, 2.2), "tier": 1, "family": "wood"},
 	"dye_vat": {"size": Vector3(3.4, 2.5, 3.4), "tier": 1, "family": "wood"},
-	"wind_screen": {"size": Vector3(5.0, 4.0, 0.8), "tier": 1, "family": "wood"},
+	"wind_screen": {"size": Vector3(5.0, 4.0, 0.8), "tier": 1, "family": "cloth"},
 	# "rolls": how thick it is as it rolls away from the ball that hit it.
 	"rope_spool": {"size": Vector3(2.0, 3.0, 3.0), "tier": 1, "family": "wood", "rolls": 1.5},
-	"cloth_line": {"size": Vector3(54.0, 13.0, 1.0), "tier": 1, "family": "wood"},
+	"cloth_line": {"size": Vector3(54.0, 13.0, 1.0), "tier": 1, "family": "cloth"},
 	"stone_basket": {"size": Vector3(2.8, 3.4, 2.8), "tier": 1, "family": "wood"},
-	"deck_kite": {"size": Vector3(5.0, 1.8, 3.5), "tier": 1, "family": "wood"},
+	"deck_kite": {"size": Vector3(5.0, 1.8, 3.5), "tier": 1, "family": "cloth"},
 	"wheel_cover": {"size": Vector3(6.6, 2.4, 6.6), "tier": 1, "family": "wood"},
 	"cage_rope": {"size": Vector3(1.2, 8.0, 1.2), "tier": 1, "family": "wood"},
 	"capstan": {"size": Vector3(3.7, 1.62, 1.84), "tier": 1, "family": "wood"},

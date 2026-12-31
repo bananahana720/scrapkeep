@@ -51,17 +51,19 @@ const STINGER_BEATS := {
 	"stinger_world": 2,
 	"stinger_world_down5": 2,
 	"stinger_world_up5": 2,
+	"stinger_world_down7": 2,
 }
 
 const REV_SECONDS := 1.3
 const WORLD_STINGER := "stinger_world"
-const WORLD_STEPS := [0, -5, 5]
+const WORLD_STEPS := [0, -5, 5, -7]
 
 const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
 	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
-	"warn_burrow", "warn_bore", "warn_belt", "warn_keg", "warn_stay", "warn_pour", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "lob_draw", "leave_spot",
+	"warn_burrow", "warn_bore", "warn_belt", "warn_keg", "warn_stay", "warn_pour", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "warn_jaw", "warn_disc", "warn_tube", "warn_net", "warn_slab", "warn_ballast", "warn_hook", "warn_lens", "warn_vent", "warn_hammer", "warn_rack",
+	"lob_draw", "leave_spot",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
 	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject",
@@ -83,8 +85,9 @@ const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_r
 	"core_slam", "ultimate_land", "kest_demo_knock", "rivet_skid_plate",
 	"active_cutting_torch", "active_magnet_sling", "bat_return_clang",
 	"foley_w3_valve", "foley_w3_gate", "foley_w3_contraption",
+	"foley_w4_valve", "foley_w4_gate", "foley_w4_contraption",
 	"sluice_siren_two_tone", "ride_cable_clink", "cable_click", "steam_whistle_rise", "reactor_vent_sine_plume",
-	"lounge_flip", "bay_bell_ring", "hour_bell", "hour_bell_tap", "hour_bell_cracked", "marble_tick_ladder", "lap_start_tick", "lap_done_beeps", "menu_move", "menu_confirm", "menu_back",
+	"lounge_flip", "bay_bell_ring", "spare_frame", "hour_bell", "hour_bell_tap", "hour_bell_cracked", "marble_tick_ladder", "lap_start_tick", "lap_done_beeps", "menu_move", "menu_confirm", "menu_back",
 	"ultimate_ready", "found_twinkle", "beacon_open_chime", "callout_warden_chime",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
 	"fleet_anvil_brass_drop", "steam_whistle_percussion_drop", "ancient_family_drop", "companion_chirp_escape",
@@ -127,6 +130,7 @@ const TRIM_DB := {
 	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_belt": -8.5, "warn_keg": -8.5, "warn_stay": -8.0, "warn_pour": -8.0, "bell_toll": -6.0, "warn_lure": -7.0,
 	"warn_cut": -13.5, "warn_winch": -10.9, "warn_dive": -7.2,
 	"warn_tether": -6.6, "warn_flap": -10.0, "warn_reel": -6.0,
+	"warn_jaw": -6.9, "warn_disc": -12.8, "warn_tube": -9.4, "warn_net": -10.9, "warn_slab": -12.1, "warn_ballast": -8.1, "warn_hook": -10.8, "warn_lens": -9.4, "warn_vent": -12.5, "warn_hammer": -11.1, "warn_rack": -10.3,
 	"flank_call": -6.0, "boil_rumble": -10.4,
 	"breach_crack": -4.0,
 	"sable_arpeggio": -3.0, "rivet_hihat_roll": -3.0, "kest_low_thump": -2.0, "tarn_latch_tear": -3.0, "tally_balance_due": -3.0, "cannon_recall": -3.0, "patch_splice_snap": -3.0,
@@ -169,7 +173,7 @@ const TRIM_DB := {
 	"sluice_siren_two_tone": -6.0, "ride_rolling_metal": -9.0, "ride_bowl_carve": -9.0, "ride_drop_swoop": -8.0,
 	"ride_ledge_scuff": -10.0, "ride_hop_lift": -10.0, "ride_cable_clink": -9.0, "ride_sheet_swell": -9.0,
 	"steam_whistle_rise": -8.0, "reactor_vent_sine_plume": -7.0, "cannon_bang_rail_whoosh": -3.0, "sluice_gush_roar": -5.0,
-	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "hour_bell": -1.0, "hour_bell_tap": -1.0, "hour_bell_cracked": -6.0, "below_long": 2.0, "below_short": 0.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "lap_done_beeps": -8.0, "pins_crash": -5.0,
+	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "spare_frame": -3.0, "hour_bell": -1.0, "hour_bell_tap": -1.0, "hour_bell_cracked": -6.0, "below_long": 2.0, "below_short": 0.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "lap_done_beeps": -8.0, "pins_crash": -5.0,
 	"menu_move": -13.0, "menu_confirm": -10.0, "menu_back": -10.0, "ultimate_ready": -5.0,
 	"found_twinkle": -8.0, "verb_fail": -9.0, "gauge_dry_click": -10.0,
 	"drop_thud": -7.0, "fender_skin": -3.0, "drop_whiff": -11.0, "guard_creak": -6.0, "beacon_open_chime": -9.0, "callout_warden_chime": -8.0,
@@ -220,6 +224,9 @@ const TRIM_DB := {
 	"cave_in_debris": -3.0, "prop_crew_presence": -14.0, "prop_crew_strain": -4.0, "prop_crew_collapse": -2.0,
 	"destructible_wood": -6.0, "destructible_scrap": -5.0, "destructible_masonry": -3.0, "destructible_steel": -3.5,
 	"destructible_timber": -5.5, "destructible_brick": -3.0, "destructible_glass": -5.5, "destructible_rock": -2.0,
+	"pack_notice": -5.0, "hull_low": -5.0,
+	"steam_throw": -4.0, "glass_run": -6.0, "fire_catch": -6.0, "wax_fizz": -9.0, "clay_bubble": -7.0,
+	"destructible_cloth": -5.0, "destructible_bale": -4.0, "destructible_dials": -5.0,
 	"ballast_brace_tell": -4.0, "ballast_brace_slam": -2.0, "gap_net_charge_tell": -6.0, "gap_net_charge_live": -4.0,
 	"ring_out_fall": -8.0, "armor_holds": 0.0, "armor_gives": -3.0,
 	"deep_beat": 4.0,
@@ -227,7 +234,7 @@ const TRIM_DB := {
 	"beat_shake_w2_1": -8.0, "beat_shake_w2_2": -6.0,
 	"beat_shake_w3_1": -8.0, "beat_shake_w3_2": -6.0,
 	"beat_shake_w4_1": -8.0, "beat_shake_w4_2": -6.0,
-	"stinger_world": -5.0, "stinger_world_down5": -5.0, "stinger_world_up5": -5.0,
+	"stinger_world": -5.0, "stinger_world_down5": -5.0, "stinger_world_up5": -5.0, "stinger_world_down7": -5.0,
 	"kindness_chime": -6.0, "sluice_valve_warning": -9.7, "sluice_valve_open": -3.0,
 	"quick_sync_horn": -5.0, "shift_over_sigh": -5.0,
 	"cadence_rivet_notch_open": -11.0, "cadence_rivet_notch_hit": -6.0, "cadence_rivet_spent": -11.0,
@@ -239,8 +246,9 @@ const TRIM_DB := {
 	"rail_rise": -10.0, "rail_sink": -11.0,
 	"site_flip": -7.0,
 	"foley_w1_valve": -6.0, "foley_w1_gate": -5.0, "foley_w1_contraption": -7.0,
-	"foley_w2_valve": -6.0, "foley_w2_gate": -5.0, "foley_w2_contraption": -7.0,
+	"foley_w2_valve": -6.0, "foley_w2_gate": -1.5, "foley_w2_contraption": -7.0,
 	"foley_w3_valve": -6.0, "foley_w3_gate": -5.0, "foley_w3_contraption": -7.0,
+	"foley_w4_valve": -6.0, "foley_w4_gate": -5.0, "foley_w4_contraption": -3.0,
 }
 const BREAK_PHRASES := [
 	{"notes": ["D4", "F4", "A4", "D5"], "gaps": [0.16, 0.16, 0.16], "chord_gap": 0.3},
@@ -1195,8 +1203,10 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"pylon_eject":
 			return _boing()
 		"enemy_arrive":
-			return _mix([[_tone(0.16, _hz(40), _hz(40), "saw_dark", 6.0), 0, 1.0],
-				[_tone(0.2, _hz(41), _hz(41), "saw_dark", 6.0), Synth.seconds(0.14), 1.0]])
+			# Two feet find the ground, the second higher, and the motor winds up. It was two low notes, as deep and dull as a hurt.
+			return _mix([[_bite(1500.0, 1100.0, 0.05), 0, 0.6], [_fm(0.12, _hz(52), 1.41, 1.5, 22.0), 0, 0.8],
+				[_bite(2000.0, 1500.0, 0.05), Synth.seconds(0.12), 0.7], [_fm(0.12, _hz(59), 1.41, 1.5, 22.0), Synth.seconds(0.12), 0.9],
+				[_fm_sweep(0.2, _hz(52), _hz(64), 1.5, 9.0), Synth.seconds(0.14), 0.5]], true)
 		"hit_thwack":
 			return _mix([[_noise(0.14, 1300.0, 700.0, 30.0), 0, 0.8], [_tone(0.14, 230.0, 85.0, "sine", 26.0), 0, 1.0]], true)
 		"weapon_zap":
@@ -1262,7 +1272,7 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"stinger_stage":
 			return Synth.render_score([[0, 0, 2, "kick", 1.0], [0, 0, 2, "open_hat", 0.6], [0, 62, 2, "keys", 0.5],
 				[0, 65, 2, "keys", 0.5], [0, 69, 2, "keys", 0.5], [0, 72, 2, "keys", 0.5], [0, 74, 2, "lead", 0.6]], 0.5)
-		"stinger_world", "stinger_world_down5", "stinger_world_up5":
+		"stinger_world", "stinger_world_down5", "stinger_world_up5", "stinger_world_down7":
 			for world in range(1, WORLD_STEPS.size() + 1):
 				if world_stinger(world) == id:
 					return Synth.render_score(_score_world(WORLD_STEPS[world - 1]), 0.6)
@@ -1331,8 +1341,36 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _armor_crack()
 		"bat_return_clang":
 			return _bat_return_clang()
-		"destructible_wood", "destructible_scrap", "destructible_masonry", "destructible_steel", "destructible_timber", "destructible_brick", "destructible_glass", "destructible_rock":
+		"destructible_wood", "destructible_scrap", "destructible_masonry", "destructible_steel", "destructible_timber", "destructible_brick", "destructible_glass", "destructible_rock", "destructible_cloth", "destructible_bale", "destructible_dials":
 			return _destructible(id.trim_prefix("destructible_"))
+		"pack_notice":
+			# "Hm? HEY": a small voice that stops short, then jumps up.
+			return _mix([[_fm_sweep(0.09, _hz(64), _hz(67), 1.8, 14.0), 0, 0.6], [_bite(1500.0, 1200.0, 0.03), 0, 0.3],
+				[_fm_sweep(0.2, _hz(69), _hz(76), 2.4, 9.0), Synth.seconds(0.15), 1.0], [_bite(2400.0, 1900.0, 0.04), Synth.seconds(0.15), 0.35]])
+		"hull_low":
+			# The flag springs up with a click, and two bells step down.
+			return _mix([[_noise(0.02, 4200.0, 2600.0, 120.0, 0.001), 0, 0.7], [_fm(0.1, 640.0, 3.1, 1.6, 30.0, 5.0), 0, 0.5],
+				[_cut(_n("bell", 77), 0.3), Synth.seconds(0.07), 0.8], [_cut(_n("bell", 70), 0.55), Synth.seconds(0.24), 1.0]])
+		"steam_throw":
+			# A knock of the lid, and it blows upward.
+			return _mix([[_tone(0.12, 170.0, 80.0, "sine", 18.0), 0, 0.7], [_noise(0.5, 900.0, 4200.0, 4.5, 0.03), 0, 1.0],
+				[_noise(0.3, 3800.0, 5400.0, 7.0, 0.05), Synth.seconds(0.08), 0.5]])
+		"fire_catch":
+			return _mix([[_noise(0.4, 380.0, 1500.0, 6.0, 0.05), 0, 1.0], [_tone(0.3, 95.0, 160.0, "sine", 8.0), 0, 0.5],
+				[_noise(0.03, 3600.0, 2600.0, 60.0), Synth.seconds(0.13), 0.5], [_noise(0.03, 4200.0, 3000.0, 60.0), Synth.seconds(0.24), 0.35]])
+		"glass_run":
+			# Glass that gives way soft: three drops that sag as they fall.
+			return _mix([[_fm(0.26, 1480.0, 1.41, 0.9, 11.0, -9.0), 0, 0.8], [_fm(0.24, 1110.0, 1.41, 0.9, 12.0, -10.0), Synth.seconds(0.09), 0.7],
+				[_fm(0.26, 830.0, 1.41, 0.9, 12.0, -12.0), Synth.seconds(0.19), 0.6], [_noise(0.3, 2600.0, 1100.0, 8.0, 0.03), 0, 0.3]])
+		"wax_fizz":
+			var fizz: Array = [[_noise(0.6, 4200.0, 5400.0, 4.0, 0.03), 0, 0.6]]
+			var spit := RandomNumberGenerator.new()
+			spit.seed = 77
+			for i in 9:
+				fizz.append([_noise(0.02, spit.randf_range(2200.0, 5000.0), 2000.0, 90.0, 0.001), Synth.seconds(spit.randf_range(0.0, 0.5)), spit.randf_range(0.5, 1.0)])
+			return _mix(fizz)
+		"clay_bubble":
+			return _mix([[_tone(0.11, 330.0, 880.0, "sine", 16.0), 0, 1.0], [_noise(0.02, 2400.0, 1600.0, 80.0, 0.001), Synth.seconds(0.075), 0.5]])
 		"chunk_low":
 			return _mix([[_tone(0.55, 120.0, 36.0, "sine", 7.0), 0, 1.0], [_tone(0.3, 75.0, 40.0, "square_dark", 12.0), 0, 0.3],
 				[_noise(0.08, 700.0, 200.0, 40.0), 0, 0.5]])
@@ -1410,6 +1448,28 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _warn_flap()
 		"warn_reel":
 			return _warn_reel()
+		"warn_jaw":
+			return _warn_jaw()
+		"warn_disc":
+			return _warn_disc()
+		"warn_tube":
+			return _warn_tube()
+		"warn_net":
+			return _warn_net()
+		"warn_slab":
+			return _warn_slab()
+		"warn_ballast":
+			return _warn_ballast()
+		"warn_hook":
+			return _warn_hook()
+		"warn_lens":
+			return _warn_lens()
+		"warn_vent":
+			return _warn_vent()
+		"warn_hammer":
+			return _warn_hammer()
+		"warn_rack":
+			return _warn_rack()
 		"flank_call":
 			return _flank_call()
 		"boil_rumble":
@@ -1598,6 +1658,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _sluice_gush_roar()
 		"lounge_flip":
 			return _lounge_flip()
+		"spare_frame":
+			return _spare_frame()
 		"bay_bell_ring":
 			return _bay_bell_ring()
 		"below_long":
@@ -1646,7 +1708,7 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _beacon_open_chime()
 		"callout_warden_chime":
 			return _callout_warden_chime()
-		"foley_w1_valve", "foley_w1_gate", "foley_w1_contraption", "foley_w2_valve", "foley_w2_gate", "foley_w2_contraption", "foley_w3_valve", "foley_w3_gate", "foley_w3_contraption":
+		"foley_w1_valve", "foley_w1_gate", "foley_w1_contraption", "foley_w2_valve", "foley_w2_gate", "foley_w2_contraption", "foley_w3_valve", "foley_w3_gate", "foley_w3_contraption", "foley_w4_valve", "foley_w4_gate", "foley_w4_contraption":
 			return _world_foley_recipe(id)
 	var cadence := _cadence_rail_flip(id)
 	if not cadence.is_empty():
@@ -2305,6 +2367,30 @@ static func _destructible(family: String) -> PackedFloat32Array:
 				[_noise(0.28, 1600.0, 420.0, 11.0, 0.001), Synth.seconds(0.08), 0.48],
 				[_noise(0.24, 1200.0, 280.0, 9.0, 0.001), Synth.seconds(0.22), 0.32],
 			])
+		"cloth":
+			# It tears faster and faster, and what is left beats twice in the wind.
+			var tear: Array = [[_noise(0.03, 4200.0, 2400.0, 60.0, 0.001), 0, 1.1]]
+			var at := 0.015
+			var gap := 0.026
+			while at < 0.24:
+				tear.append([_noise(0.02, 2200.0 + 9000.0 * at, 1800.0 + 6000.0 * at, 80.0, 0.001), Synth.seconds(at), 0.85])
+				at += gap
+				gap *= 0.93
+			for flap: Array in [[0.25, 0.75], [0.4, 0.45]]:
+				tear.append([_noise(0.12, 700.0, 380.0, 16.0, 0.015), Synth.seconds(float(flap[0])), float(flap[1]) * 1.4])
+				tear.append([_noise(0.05, 2600.0, 1500.0, 40.0, 0.004), Synth.seconds(float(flap[0])), float(flap[1]) * 0.6])
+			return _mix(tear)
+		"bale":
+			# A soft weight, a cord that parts, and straw that settles.
+			return _mix([[_tone(0.18, 150.0, 62.0, "sine", 14.0), 0, 0.9], [_noise(0.14, 620.0, 300.0, 16.0, 0.004), 0, 1.0],
+				[_fm(0.05, 1150.0, 1.4, 2.0, 60.0), Synth.seconds(0.03), 0.45], [_noise(0.36, 3400.0, 1900.0, 8.0, 0.05), Synth.seconds(0.06), 0.55],
+				[_noise(0.16, 2600.0, 1700.0, 16.0, 0.03), Synth.seconds(0.26), 0.3]])
+		"dials":
+			# A tin box, and its little glasses one by one.
+			var box: Array = [[_fm(0.16, 520.0, 2.76, 2.4, 20.0), 0, 0.8], [_noise(0.09, 2800.0, 1200.0, 34.0, 0.001), 0, 0.9]]
+			for i in 5:
+				box.append([_fm(0.11, [3100.0, 4300.0, 3600.0, 5100.0, 4600.0][i], 2.41, 0.8, 32.0), Synth.seconds(0.05 + 0.055 * i), 0.4 - 0.05 * i])
+			return _mix(box)
 		"scrap":
 			return _mix([[_clank(), 0, 0.85], [_noise(0.24, 4600.0, 1600.0, 14.0), 0, 0.55], [_tone(0.22, 185.0, 72.0, "square_dark", 14.0), 0, 0.45]])
 		"masonry":
@@ -2585,6 +2671,129 @@ static func _warn_reel() -> PackedFloat32Array:
 		parts.append([_bite(2000.0 + 300.0 * i, 1500.0, 0.05), Synth.seconds(0.11 * i), 0.9 + 0.025 * i])
 	parts.append([_fm(0.3, _hz(70), 2.0, 1.2, 4.0, 6.0), Synth.seconds(0.5), 0.3])
 	return _mix(parts)
+
+
+# The eleven below are as long as the wind-up of their machine, and their last hit ends at the blow: a wind-up row with
+# `ends_with_windup` starts a shorter one that much later. Each has a rhythm of its own.
+static func _knock(hz: float, body_midi: float, ratio := 2.3) -> PackedFloat32Array:
+	return _mix([[_noise(0.05, hz, hz * 0.6, 40.0, 0.001), 0, 1.0], [_fm(0.06, _hz(body_midi), ratio, 3.0, 40.0), 0, 0.5]])
+
+
+static func _on_times(times: Array, hit: PackedFloat32Array, gain := 1.0, grows := 0.0) -> Array:
+	var parts := []
+	for i in times.size():
+		parts.append([hit, Synth.seconds(float(times[i])), gain + grows * i])
+	return parts
+
+
+# Two pairs of teeth part, a dead second half of the breath, and it bites.
+static func _warn_jaw() -> PackedFloat32Array:
+	var tooth := _knock(3000.0, 82, 2.7)
+	var parts := _on_times([0.0, 0.07, 0.36, 0.43], tooth, 0.9)
+	parts.append([_noise(0.2, 1300.0, 3200.0, 0.0, 0.16), Synth.seconds(0.48), 0.45])
+	parts.append([_knock(4200.0, 70, 3.1), Synth.seconds(0.94), 1.3])
+	return _mix(parts, true)
+
+
+# The disc spins up in a swung rhythm, long and short, then leaves with a ring.
+static func _warn_disc() -> PackedFloat32Array:
+	var parts := []
+	var at: Array[float] = [0.0, 0.25, 0.37, 0.62, 0.74]
+	for i in at.size():
+		parts.append([_noise(0.11, 1700.0 + 350.0 * i, 2600.0 + 450.0 * i, 9.0, 0.02), Synth.seconds(at[i]), 0.9])
+		parts.append([_tone(0.1, _hz(50 + i), _hz(53 + i), "saw_dark", 9.0), Synth.seconds(at[i]), 0.1])
+	parts.append([_bite(3600.0, 2400.0, 0.08), 0, 1.4])
+	parts.append([_fm(0.13, _hz(89), 2.4, 2.0, 9.0, -7.0), Synth.seconds(0.96), 0.7])
+	parts.append([_bite(4600.0, 2200.0, 0.08), Synth.seconds(0.96), 0.9])
+	return _mix(parts, true)
+
+
+# The can rattles up the tube, nothing while it falls, and two knocks count it down.
+static func _warn_tube() -> PackedFloat32Array:
+	var can := _knock(1900.0, 77, 1.5)
+	var parts := [[_noise(0.36, 1600.0, 4600.0, 0.0, 0.3), 0, 0.3]]
+	for i in 4:
+		parts.append([_bite(2000.0 + 500.0 * i, 1800.0 + 400.0 * i, 0.05), Synth.seconds(0.1 * i), 1.1])
+		parts.append([_fm(0.09, _hz(72 + 4 * i), 1.5, 1.5, 24.0), Synth.seconds(0.1 * i), 0.4])
+	parts.append_array([[can, Synth.seconds(0.8), 0.7], [can, Synth.seconds(1.0), 0.8],
+		[_noise(0.14, 4200.0, 1800.0, 0.0, 0.1), Synth.seconds(1.06), 0.5]])
+	return _mix(parts, true)
+
+
+# Two throws of the arm, the second higher, then the weights clack together.
+static func _warn_net() -> PackedFloat32Array:
+	var parts := [[_bite(3200.0, 2200.0), 0, 1.2], [_noise(0.32, 1700.0, 3000.0, 3.0, 0.12), 0, 1.0], [_noise(0.32, 2200.0, 4800.0, 3.0, 0.12), Synth.seconds(0.38), 1.0]]
+	parts.append_array(_on_times([0.8, 0.85, 0.9, 0.95], _knock(3400.0, 86, 2.1), 0.5, 0.1))
+	return _mix(parts, true)
+
+
+# A latch, a slab dragged up, a held breath at the top, then the fall of it.
+static func _warn_slab() -> PackedFloat32Array:
+	var parts := [[_bite(4000.0, 2600.0, 0.08), 0, 1.8], [_knock(2200.0, 60, 1.41), 0, 0.8],
+		[_tone(0.5, _hz(38), _hz(45), "saw_dark", 0.5), Synth.seconds(0.14), 0.12]]
+	for i in 9:
+		parts.append([_noise(0.06, 1400.0 + 160.0 * i, 1200.0 + 160.0 * i, 14.0, 0.004), Synth.seconds(0.14 + 0.055 * i), 0.55 + 0.03 * i])
+	parts.append([_noise(0.16, 1000.0, 5200.0, 0.0, 0.15), Synth.seconds(0.94), 1.1])
+	return _mix(parts, true)
+
+
+# Two snorts, then three hoof-hard knocks that run into the blow.
+static func _warn_ballast() -> PackedFloat32Array:
+	var snort := _noise(0.2, 2400.0, 1100.0, 8.0, 0.02)
+	var parts := _on_times([0.0, 0.32], snort, 1.1)
+	parts.append_array(_on_times([0.0, 0.32], _tone(0.18, _hz(43), _hz(36), "saw_dark", 8.0), 0.3))
+	parts.append_array(_on_times([0.71, 0.85, 0.99], _knock(1700.0, 58, 1.41), 0.9, 0.2))
+	return _mix(parts, true)
+
+
+# The drum runs out ever slower, and the hook clinks once.
+static func _warn_hook() -> PackedFloat32Array:
+	var parts := []
+	var at := 0.0
+	var gap := 0.028
+	while at < 0.72:
+		parts.append([_noise(0.022, 4400.0 - 2200.0 * at, 3000.0 - 1500.0 * at, 70.0, 0.001), Synth.seconds(at), 0.9])
+		at += gap
+		gap *= 1.115
+	parts.append([_bite(2800.0, 2000.0, 0.08), 0, 1.4])
+	parts.append([_fm(0.12, _hz(94), 2.76, 1.5, 22.0), Synth.seconds(0.87), 0.28])
+	parts.append([_bite(5200.0, 3800.0, 0.03), Synth.seconds(0.87), 0.5])
+	return _mix(parts, true)
+
+
+# An eye that narrows on you: a double click like a heart, twice, and one hard shutter.
+static func _warn_lens() -> PackedFloat32Array:
+	var click := _mix([[_bite(4200.0, 2800.0, 0.09), 0, 1.0], [_fm(0.07, _hz(91), 1.9, 2.0, 30.0), 0, 0.35]])
+	var parts := _on_times([0.0, 0.15, 0.6, 0.75], click, 1.1)
+	parts.append([_noise(0.2, 2400.0, 5200.0, 0.0, 0.18), Synth.seconds(1.1), 0.35])
+	parts.append([_bite(5600.0, 2600.0, 0.07), Synth.seconds(1.33), 0.85])
+	return _mix(parts, true)
+
+
+# Three gasps of steam, each longer than the last and closer to the next, then it chokes.
+static func _warn_vent() -> PackedFloat32Array:
+	return _mix([[_bite(2700.0, 2000.0, 0.08), 0, 1.6], [_noise(0.34, 4200.0, 2400.0, 6.0, 0.015), 0, 1.0],
+		[_noise(0.5, 2200.0, 3000.0, 3.0, 0.08), Synth.seconds(0.8), 0.9],
+		[_noise(0.74, 1700.0, 5600.0, 0.0, 0.66), Synth.seconds(1.5), 0.5],
+		[_tone(0.74, _hz(38), _hz(46), "saw_dark", 0.0), Synth.seconds(1.5), 0.1],
+		[_knock(2400.0, 53, 1.41), Synth.seconds(2.34), 0.8]], true)
+
+
+# It sinks on its legs, kicks off, hangs in the air, and comes down with a double knock nobody else has at the end.
+static func _warn_hammer() -> PackedFloat32Array:
+	return _mix([[_bite(3400.0, 2400.0, 0.08), 0, 1.2], [_noise(0.4, 3000.0, 1000.0, 2.0, 0.02), 0, 0.8],
+		[_tone(0.4, _hz(50), _hz(38), "saw_dark", 1.0), 0, 0.15],
+		[_knock(2800.0, 57, 1.41), Synth.seconds(0.48), 1.0],
+		[_knock(2200.0, 62, 1.41), Synth.seconds(1.25), 0.8], [_knock(3200.0, 55, 1.41), Synth.seconds(1.34), 1.05]], true)
+
+
+# Loose ticks fall into one snap, and then they count: three, two, one.
+static func _warn_rack() -> PackedFloat32Array:
+	var parts := _on_times([0.0, 0.09, 0.13, 0.24, 0.31, 0.45], _noise(0.04, 3200.0, 2400.0, 25.0, 0.001), 1.7)
+	parts.append([_knock(3800.0, 75, 2.0), Synth.seconds(0.6), 0.85])
+	parts.append_array(_on_times([0.86, 0.98, 1.1], _noise(0.07, 2600.0, 3600.0, 12.0, 0.004), 0.9, 0.15))
+	parts.append_array(_on_times([0.86, 0.98, 1.1], _tone(0.07, _hz(58), _hz(63), "square_dark", 12.0), 0.12))
+	return _mix(parts, true)
 
 
 static func _flank_call() -> PackedFloat32Array:
@@ -3292,6 +3501,17 @@ static func _lounge_flip() -> PackedFloat32Array:
 		parts.append([_cut(_n("keys", note[0]), note[2]), Synth.seconds(note[1]), 0.62])
 	for chord_midi in [50, 57, 65, 69]:
 		parts.append([_cut(_n("keys", chord_midi), 0.48, 1800), Synth.seconds(0.68), 0.22])
+	return _mix(parts)
+
+
+# Saved by the bell: a new frame latches, and a ring bell strikes twice.
+static func _spare_frame() -> PackedFloat32Array:
+	var parts := [[_bite(1800.0, 900.0, 0.05), 0, 0.7], [_tone(0.1, 180.0, 90.0, "sine", 30.0), 0, 0.8]]
+	for strike: Array in [[0.12, 0.8, 9.0], [0.3, 1.0, 4.5]]:
+		var at := Synth.seconds(strike[0])
+		parts.append([_noise(0.01, 5000.0, 4000.0, 200.0, 0.001), at, 0.35])
+		parts.append([_cut(_n("bell", 86), 0.7), at, 0.6 * float(strike[1])])
+		parts.append([_fm(0.7, _hz(86), 2.76, 1.6, strike[2]), at, 0.6 * float(strike[1])])
 	return _mix(parts)
 
 
@@ -4193,5 +4413,25 @@ static func _world_foley_recipe(id: String) -> PackedFloat32Array:
 				[_fm(0.28, _hz(76), 2.0, 1.1, 10.0), 0, 0.8],
 				[_cut(_n("chime", 83), 0.32), Synth.seconds(0.06), 0.72],
 				[_tone(0.3, _hz(50), _hz(52), "sine", 7.0), 0, 0.55],
+			])
+		# World 4 is fired clay over fire: a dry clink of tile, then the heat breathes out.
+		"foley_w4_valve":
+			return _mix([
+				[_fm(0.09, 1180.0, 1.53, 1.1, 42.0), 0, 0.8],
+				[_fm(0.09, 1420.0, 1.53, 1.0, 42.0), Synth.seconds(0.07), 0.7],
+				[_noise(0.5, 420.0, 1500.0, 4.0, 0.08), Synth.seconds(0.1), 0.9],
+			])
+		"foley_w4_gate":
+			return _mix([
+				[_noise(0.22, 900.0, 380.0, 9.0, 0.01), 0, 0.7],
+				[_fm(0.12, 760.0, 1.53, 1.3, 30.0), Synth.seconds(0.1), 0.8],
+				[_tone(0.5, 92.0, 41.0, "sine", 6.0), Synth.seconds(0.16), 0.95],
+				[_noise(0.6, 260.0, 1300.0, 3.6, 0.12), Synth.seconds(0.18), 0.8],
+			], true)
+		"foley_w4_contraption":
+			return _mix([
+				[_fm(0.1, 640.0, 1.53, 1.6, 34.0), 0, 0.82],
+				[_fm(0.1, 860.0, 1.53, 1.2, 38.0), Synth.seconds(0.06), 0.66],
+				[_tone(0.2, 132.0, 74.0, "sine", 13.0), Synth.seconds(0.05), 0.85],
 			])
 	return PackedFloat32Array()

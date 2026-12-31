@@ -6,6 +6,7 @@ const Bot := preload("res://tools/bot_driver.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Music := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 
 var t := T.new("music_params_trace_game_test")
@@ -258,6 +259,8 @@ func _release_fixture() -> void:
 	root.add_child(enemy)
 	enemy.add_to_group("enemy")
 	enemy.global_position = game.player.ball_position() + game.ctx.aim_forward() * 0.1
+	var events: GameEvents = game.events
+	events.player_hit.emit(1.0, "chaser")
 	var restored: Dictionary = audio.sample_run_parameters()
 	t.check("next stage fixture has regained armour and positive feeds", restored.get("armour", 0.0) == 1.0 and restored.get("approach", 0.0) == 1.0 and restored.get("threat", 0.0) > 0.8, str(restored))
 	var recovery_deadline: int = engine.clock + engine.step_len * Harmony.STEPS_PER_BAR * Harmony.PHRASE_BARS * 2

@@ -56,12 +56,13 @@ const FIGHT_MIXES := {
 const HURT_DULL := {"hz": 500.0, "db": -4.0, "bad_db": -10.0, "hold_s": 0.35, "back_s": 0.25, "gap_s": 1.5}
 
 # What low health sounds like.
-#   from, until   low below this share of full health, and no longer low from that share on
+#   from, until   low below this share of full health, and no longer low from that share on. The flag on the gauge
+#                 (instrument_reading.gd) goes by the same two, so what is seen, the hull_low sound and the music agree
 #   moment        falling to low closes the music alone, a low-pass on its bus (music_dsp.gd): how far down, how long,
 #                 the way back, which is shorter than a bar of any band. Then the music is whole again
 #   gap_s         falling to low again sooner than this closes nothing
 # Thin armour does nothing here: it can last for minutes, and the band leaves out its lead for it (ace_sequencer.gd).
-const LOW_HEALTH := {"from": 0.3, "until": 0.35, "gap_s": 5.0,
+const LOW_HEALTH := {"from": 0.25, "until": 0.35, "gap_s": 5.0,
 	"moment": {"hz": 700.0, "hold_s": 1.5, "back_s": 1.0}}
 
 
@@ -87,7 +88,7 @@ const LANES := {
 		"armor_crack", "armor_deflect", "armor_holds", "armor_gives", "breach_crack", "cracked_wall_crumble",
 		"chunk_low", "kest_snare_crack",
 		"grown_crack", "grown_sub", "grown_tail", "grown_rattle", "line_bite", "line_hum",
-		"hurt", "hurt_little", "blow_slid", "blow_taken_1", "blow_taken_2"]},
+		"hurt", "hurt_little", "blow_slid", "blow_taken_1", "blow_taken_2", "spare_frame"]},
 }
 
 
@@ -155,6 +156,8 @@ const BOSS_BREATH := {
 const FIGHT_STATES := ["combat", "miniboss", "boss_1", "boss_2", "boss_3", "boss_4"]
 const COMBAT_ON := 0.4
 const COMBAT_OFF := 0.25
+# Machines that are near and strike no blow bring the music this far: it leans in, and a fight that is over does not cut it off.
+const WAITING_THREAT := 0.35
 
 
 static func combat_after(was: bool, pressure: float) -> bool:
@@ -205,6 +208,17 @@ const MAKE_ROOM := {
 	"warn_tether": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_flap": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_reel": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_jaw": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_disc": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_tube": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_net": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_slab": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_ballast": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_hook": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_lens": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_vent": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_hammer": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_rack": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 }
 
 
@@ -224,7 +238,8 @@ const CROWD_SOUNDS := ["weapon_zap", "hit_thwack", "clank", "scrap_tick", "cog_t
 	"dash_whoosh", "near_whoosh", "bomb_blast_1", "bomb_blast_2", "bomb_blast_3", "rarity_tick", "panel_note", "shell_spring", "land_thud", "hop",
 	"pin_double_thwack", "rebound_spring_snap", "kest_snare_crack", "cracked_wall_crumble",
 	"synergy_hit", "breach_crack",
-	"hit_tick", "reclaim_tick", "shot_click", "cable_click", "near_air", "land_tap", "boost_air", "ball_blow", "kill_crack", "timber_crack"]
+	"hit_tick", "reclaim_tick", "shot_click", "cable_click", "near_air", "land_tap", "boost_air", "ball_blow", "kill_crack", "timber_crack",
+	"foley_w1_gate", "foley_w1_contraption", "foley_w2_gate", "foley_w2_contraption", "foley_w3_gate", "foley_w3_contraption", "foley_w4_gate", "foley_w4_contraption"]
 # What gives way to what: a warning to nothing, a blow of the ball to warnings, everything else to both.
 const RANK_WARNING := 2
 const RANK_BLOW := 1
@@ -251,7 +266,17 @@ const FIGHT_PARTS := {
 	"panel_note": {"share": true},
 	"weapon_zap": {"as": "shot_click", "share": true},
 	"clank": {"share": true},
+	"foley_w1_gate": {"share": true},
+	"foley_w1_contraption": {"share": true},
+	"foley_w2_gate": {"share": true},
+	"foley_w2_contraption": {"share": true},
+	"foley_w3_gate": {"share": true},
+	"foley_w3_contraption": {"share": true},
+	"foley_w4_gate": {"share": true},
+	"foley_w4_contraption": {"share": true},
 	"strike_deflected/clank": {"share_shots": true},
+	# The count of the winch: the player times a move by it.
+	"ride_sheet/foley_w1_contraption": {},
 	"synergy_hit": {"share": true},
 	"shot_pierce/breach_crack": {"as": "hit_tick", "share": true},
 	"hit_tick": {"share": true},
@@ -449,9 +474,10 @@ const PACK_CALL_APART_S := 20.0
 # But a pack that arrives this near to the ball always calls.
 const PACK_CALL_NEAR_M := 40.0
 const VOICE_DEFAULT := 3
-const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwack": 3, "kill_pop": 3, "enemy_arrive": 2, "beacon_hum": 1, "sluice_siren_two_tone": 1, "steam_whistle_rise": 1, "ride_cable_clink": 2, "ride_rolling_metal": 1,
+const VOICE_LIMIT := {"pack_notice": 1, "weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwack": 3, "kill_pop": 3, "enemy_arrive": 2, "beacon_hum": 1, "sluice_siren_two_tone": 1, "steam_whistle_rise": 1, "ride_cable_clink": 2, "ride_rolling_metal": 1,
 	"synergy_hit": 1, "breach_crack": 2, "bomb_blast_1": 1, "bomb_blast_2": 1, "bomb_blast_3": 1, "shell_spring": 1, "rebound_spring_snap": 1, "boss_weak_hit": 2,
 	"hop": 2, "land_thud": 2, "hurt": 2, "hurt_little": 2, "blow_slid": 1, "babble": 1, "rarity_tick": 2, "panel_note": 3, "clank": 2, "grapple_clink": 2,
+	"foley_w1_gate": 1, "foley_w1_contraption": 1, "foley_w2_gate": 1, "foley_w2_contraption": 1, "foley_w3_gate": 1, "foley_w3_contraption": 1, "foley_w4_gate": 1, "foley_w4_contraption": 1,
 	"swarm_buzz": 2, "kill_chain_tier": 1, "achievement_chime": 1, "rescue_fanfare": 1,
 	"menu_move": 2, "menu_confirm": 1, "menu_back": 1, "verb_fail": 1, "gauge_dry_click": 1, "marble_tick_ladder": 3,
 	"drop_thud": 1, "fender_skin": 2, "drop_whiff": 1, "guard_creak": 1, "beacon_open_chime": 1, "callout_warden_chime": 1,
@@ -462,12 +488,14 @@ const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwa
 	"kindness_chime": 1, "quick_sync_horn": 1, "shift_over_sigh": 1,
 	"ball_blow": 3, "last_blow": 3, "kill_crack": 3, "timber_crack": 2, "hit_tick": 1, "reclaim_tick": 1, "shot_click": 1, "cable_click": 1, "near_air": 1, "land_tap": 1, "boost_air": 1, "smash_breath": 1,
 	"rail_rise": 1, "rail_sink": 1}
-const MIN_GAP_MS := {"weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 75, "land_thud": 80, "kill_pop": 45,
+const MIN_GAP_MS := {"pack_notice": 1500, "weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 75, "land_thud": 80, "kill_pop": 45,
 	"synergy_hit": 380, "breach_crack": 160, "shell_spring": 220, "rebound_spring_snap": 220, "boss_weak_hit": 140,
 	"hurt": 90, "hurt_little": 90, "blow_slid": 150, "armor_deflect": 150, "hop": 40, "womp": 45, "armor_holds": 150, "armor_gives": 150, "mind_sable": 600, "mind_rivet": 600, "mind_kest": 600, "mind_tarn": 600, "mind_tally": 600, "mind_cannon": 600, "mind_patch": 600,
 	"grapple_clink": 60, "ride_cable_clink": 60, "ride_rolling_metal": 250, "ride_hop_lift": 60, "ride_ledge_scuff": 60, "line_bite": 60, "slam_boom": 60, "core_slam": 60,
 	"grown_sub": 60, "grown_crack": 60, "grown_tail": 120, "grown_rattle": 120,
-	"achievement_chime": 400, "rescue_fanfare": 400, "clank": 140, "bat_return_clang": 70, "rarity_tick": 45,
+	"achievement_chime": 400, "rescue_fanfare": 400, "clank": 140,
+	"foley_w1_gate": 400, "foley_w1_contraption": 400, "foley_w2_gate": 400, "foley_w2_contraption": 400, "foley_w3_gate": 400, "foley_w3_contraption": 400, "foley_w4_gate": 400, "foley_w4_contraption": 400,
+	"bat_return_clang": 70, "rarity_tick": 45,
 	"menu_move": 45, "menu_confirm": 90, "menu_back": 90, "verb_fail": 150, "gauge_dry_click": 120, "marble_tick_ladder": 60,
 	"ball_blow": 75, "kill_crack": 45, "timber_crack": 60, "hit_tick": 75, "reclaim_tick": 60, "shot_click": 120, "cable_click": 110, "near_air": 120, "land_tap": 80,
 	"rail_rise": 250, "rail_sink": 250,
