@@ -11,7 +11,7 @@
     "note": "Bottle kiln along the wall the ball touches: whole, its lining, seven belts, the torn edge and ten slabs of the burst one."
    },
    "exception": {
-    "tris": 36681,
+    "tris": 37805,
     "draws": 39
    },
    "exception_why": "One file holds every state of the kiln. In play near by: outside, inside and belts, or stump, torn edge and slabs, never all. Three kilns stand in a park."
@@ -51,11 +51,17 @@
    "path": "res://assets/models/kilns/kiln_wicket.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "src/presentation/kiln_bodies.gd",
+   "loader": "src/presentation/kiln_door.gd",
    "provenance": {
     "recipe": "tools/blender/kilns/bottle_kiln.py",
-    "note": "A kiln's door bricked up for a firing."
-   }
+    "note": "A kiln's door bricked up for a firing, brick by brick, and the 30 lumps it breaks into."
+   },
+   "exception": {
+    "draws": 64,
+    "tris": 10500,
+    "verts": 24000
+   },
+   "exception_why": "One file holds the whole door and its lumps, never seen together. One such door stands in a park."
   },
   {
    "id": "kilns_dragon_step",
@@ -156,6 +162,21 @@
     "recipe": "tools/blender/kilns/far_kiln.py",
     "note": "A small climbing kiln on the crest of the crater, seen from the park; all of them are one MultiMesh."
    }
+  },
+  {
+   "id": "kilns_hearth",
+   "path": "res://assets/models/kilns/hearth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/hearths.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/hearth.py",
+    "note": "A brick of a hearth's rim and 2 m of a fire bar, each near and far, and a coal hole with its lid laid back."
+   },
+   "exception": {
+    "draws": 7
+   },
+   "exception_why": "Five pieces that are laid each by themselves, in four stuffs."
   }
  ]
 }

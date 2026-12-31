@@ -334,40 +334,40 @@ def torn(cols):
 
 
 def pieces(level):
-    """The crown in ten slabs, each about its own middle; the node carries where it was."""
+    """The whole crown in ten pieces, the neck in one, each about its own middle; the node carries where it was. They share their
+    torn edges, so in the first moment they are the crown."""
     out = []
-    rows = [(STUMP_Y, 9.5, 5), (9.5, 15.0, 3), (15.0, 21.0, 2)]
+    rows = [(STUMP_Y, 12.0, 4), (12.0, 17.0, 3), (17.0, 21.5, 2), (21.5, HEIGHT, 1)]
+    turns, steps = 24, 3
+
+    def torn(row, j):
+        return 0.0 if row == len(rows) else (0.3 if row == 0 else 1.5) * (kc.hn(31 + row, j % turns) - 0.5)
     k = 0
-    for y0, y1, n in rows:
+    for r, (y0, y1, n) in enumerate(rows):
+        cuts = turns // n
         for i in range(n):
-            a0, a1 = [DOOR_A + (math.tau - 2.0 * DOOR_A) * (i + e) / n for e in (0.02, 0.98)]
             part = kc.Part(f"Piece_{k}", HEIGHT * 0.5)
-            cuts = 6
             ym = (y0 + y1) * 0.5
-            mid = at((a0 + a1) * 0.5, ym, radius(ym) * 0.8)
+            mid = at(math.tau * (i + 0.5) / n, ym, radius(ym) * (0.8 if n > 1 else 0.1))
+
+            def spot(j, step, off):
+                turn = math.tau * j / turns
+                y = y0 + torn(r, j) + (y1 + torn(r + 1, j) - y0 - torn(r, j)) * step / steps
+                return tuple(p - o for p, o in zip(at(turn, y, radius(y) + off), mid)), turn, y
             for c in range(cuts):
-                b0, b1 = a0 + (a1 - a0) * c / cuts, a0 + (a1 - a0) * (c + 1) / cuts
-                jag = [1.4 * (kc.hn(31 + k, c + e) - 0.5) for e in (0, 1)]
-                jag_low = [1.0 * (kc.hn(41 + k, c + e) - 0.5) for e in (0, 1)]
-                m = (math.sin((b0 + b1) * 0.5), 0.0, math.cos((b0 + b1) * 0.5))
-                ring = []
-                for b, up, low in ((b0, jag[0], jag_low[0]), (b1, jag[1], jag_low[1])):
-                    ring.append((b, y0 + low, y1 + up))
+                j = i * cuts + c
+                m = (math.sin(math.tau * (j + 0.5) / turns), 0.0, math.cos(math.tau * (j + 0.5) / turns))
                 for off, slot, s in ((0.05, "fired_brick", 1.0), (-0.45, "soot_brick", -1.0)):
-                    q = [(ring[0][0], ring[0][1]), (ring[1][0], ring[1][1]), (ring[1][0], ring[1][2]), (ring[0][0], ring[0][2])]
-                    part.face(slot, [tuple(p - o for p, o in zip(at(b, y, radius(y) + off), mid)) for b, y in q], tuple(v * s for v in m),
-                              [(b * RADIUS, y) for b, y in q], [(0.0, 0.0, soot(b, y) if s > 0 else 0.7) for b, y in q])
-                for e, way in ((2, (0, 1, 0)), (1, (0, -1, 0))):
-                    q = [at(ring[0][0], ring[0][e], radius(ring[0][e]) + 0.05), at(ring[1][0], ring[1][e], radius(ring[1][e]) + 0.05),
-                         at(ring[1][0], ring[1][e], radius(ring[1][e]) - 0.45), at(ring[0][0], ring[0][e], radius(ring[0][e]) - 0.45)]
-                    part.face("fired_brick", [tuple(p - o for p, o in zip(c3, mid)) for c3 in q], way)
-                for e, b in ((0, b0), (1, b1)):
-                    if (e == 0 and c > 0) or (e == 1 and c < cuts - 1):
-                        continue
-                    r3 = ring[e]
-                    q = [at(b, r3[1], radius(r3[1]) + 0.05), at(b, r3[2], radius(r3[2]) + 0.05), at(b, r3[2], radius(r3[2]) - 0.45), at(b, r3[1], radius(r3[1]) - 0.45)]
-                    s = -1.0 if e == 0 else 1.0
-                    part.face("fired_brick", [tuple(p - o for p, o in zip(c3, mid)) for c3 in q], (math.cos(b) * s, 0.0, -math.sin(b) * s))
+                    for step in range(steps):
+                        q = [spot(j, step, off), spot(j + 1, step, off), spot(j + 1, step + 1, off), spot(j, step + 1, off)]
+                        part.face(slot, [e[0] for e in q], tuple(v * s for v in m), [(e[1] * RADIUS, e[2]) for e in q],
+                                  [(0.0, 0.0, soot(e[1], e[2]) if s > 0 else 0.7) for e in q])
+                for step, way in ((steps, (0, 1, 0)), (0, (0, -1, 0))):
+                    part.face("fired_brick", [spot(j, step, 0.05)[0], spot(j + 1, step, 0.05)[0], spot(j + 1, step, -0.45)[0], spot(j, step, -0.45)[0]], way)
+            for j, s in ((i * cuts, -1.0), ((i + 1) * cuts, 1.0)) if n > 1 else ():
+                turn = math.tau * j / turns
+                for step in range(steps):
+                    part.face("fired_brick", [spot(j, step, 0.05)[0], spot(j, step + 1, 0.05)[0], spot(j, step + 1, -0.45)[0], spot(j, step, -0.45)[0]], (math.cos(turn) * s, 0.0, -math.sin(turn) * s))
             out.append((part, mid))
             k += 1
     return out
@@ -422,37 +422,123 @@ def kiln(level, out_dir):
     kc.save(root, "bottle_kiln" + level["tag"], out_dir)
 
 
+def daub(part, x0, x1, y0, y1, z, seed):
+    """A smear of clay, thick in the middle, its edge drawn out by the hand that spread it."""
+    nx, ny = max(2, round((x1 - x0) / 0.22)), max(2, round((y1 - y0) / 0.22))
+
+    def p(i, j):
+        u, v = i / nx, j / ny
+        rim = min(u, 1.0 - u, 0.5) * 2.0 * min(v, 1.0 - v, 0.5) * 2.0
+        k = seed * 37 + i * 13 + j
+        # The rim itself lies in the brick.
+        out = -0.03 if rim < 1e-6 else 0.02 + 0.05 * kc.hn(5, k) * min(1.0, 3.0 * rim)
+        pull = 0.09 * (kc.hn(7, k) - 0.5)
+        return (x0 + (x1 - x0) * u + pull, y0 + (y1 - y0) * v + 0.09 * (kc.hn(9, k) - 0.5), z + out)
+    for i in range(nx):
+        for j in range(ny):
+            q = (p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1))
+            part.face("clay", q, (0, 0, 1), None, (0.25 * kc.hn(3, i * 7 + j), 0.0, 0.1 + 0.25 * j / ny))
+
+
+# The door in the wall is 7.4 m wide. Its fill stands back from the ring of the arch, as in every kiln that was ever walled up.
+FILL_Z, FILL_DEEP = 0.24, 0.62
+PEEP = (0.35, 0.35, 0.36, 0.34)
+CHUNKS = (5, 6)
+
+
+def fill_top(x):
+    """How high the fill reaches over the middle of the 7.4 m box."""
+    k = max(0.0, 1.0 - (x / 3.7) ** 2)
+    return 3.7 - 0.30 + 0.30 * math.sqrt(k)
+
+
 def wicket(out_dir):
-    """The door bricked up for a firing, 7.4 x 7.4 x 1.2 m about its middle: rough courses, clay daubed over, two iron bars."""
+    """The door bricked up for a firing, 7.4 x 7.4 x 1.2 m about its middle: Whole, and the lumps it breaks into, Lump_0 and so on,
+    each about its own middle. Brick by brick, laid dry by whoever was in a hurry, the joint round the arch closed with clay."""
     kc.reset()
     root = kc.make_root("kiln_wicket")
-    part = kc.Part("Wicket", HEIGHT * 0.5)
-    part.block("fired_brick", (0, HEIGHT * 0.5, 0), (7.36, 7.36, 0.9), 0.0, 0.0, (0.1, 0.0, 0.35))
-    k = 0
-    for row in range(15):
-        y = -3.45 + row * 0.49
-        x = -3.7 + (0.45 if row % 2 else 0.0)
-        while x < 3.65:
-            w = min(0.9, 3.7 - x)
+    whole = kc.Part("Whole")
+    lumps = [[] for _ in range(CHUNKS[0] * CHUNKS[1])]
+    k, y = 0, -3.7
+    row = 0
+    while y < 3.7:
+        x = -3.7 - (0.28 if row % 2 else 0.0)
+        while x < 3.7:
+            w = 0.56 if kc.hn(71, k) > 0.12 else 0.28
             k += 1
-            if w > 0.2 and kc.hn(71, k) > 0.08:
-                for s in (-1.0, 1.0):
-                    part.block("fired_brick", (x + w * 0.5, HEIGHT * 0.5 + y, s * (0.48 + 0.05 * kc.hn(73 + s, k))), (w - 0.05, 0.44, 0.16), 0.0 if s > 0 else math.pi, 0.0,
-                               (0.15 * kc.hn(75, k), 0.0, 0.15 + 0.6 * kc.hn(77, k) * (row / 14.0)), True)
-            x += 0.9
-    for s in (-1.0, 1.0):
-        for y in (-1.9, 1.6):
-            part.block("iron_frame", (0, HEIGHT * 0.5 + y, s * 0.59), (7.4, 0.36, 0.08))
-            for i in range(9):
-                part.block("iron_frame", (-3.2 + i * 0.8, HEIGHT * 0.5 + y, s * 0.64), (0.15, 0.15, 0.06), 0.0, 0.78)
-        for x, y in ((-1.6, 0.0), (1.6, 0.0), (0.0, 2.6)):
-            part.block("ember_hole", (x, HEIGHT * 0.5 + y, s * 0.56), (0.42, 0.42, 0.1))
-    part.build(root)
+            a, b = max(x, -3.68), min(x + w, 3.68)
+            x += w
+            top = min(y + COURSE, fill_top((a + b) * 0.5))
+            if b - a < 0.08 or top - y < 0.06:
+                continue
+            # Cut to fit round the spy hole.
+            if abs((y + top) * 0.5 - PEEP[1]) < PEEP[3] * 0.5 + 0.12:
+                left, right = PEEP[0] - PEEP[2] * 0.5 - 0.13, PEEP[0] + PEEP[2] * 0.5 + 0.13
+                if a < left < b:
+                    b = left
+                elif left <= a < right:
+                    a = right
+                if b - a < 0.08:
+                    continue
+            mid = ((a + b) * 0.5, (y + top) * 0.5)
+            proud = 0.05 * (kc.hn(73, k) - 0.5) + (0.07 if kc.hn(74, k) > 0.94 else 0.0)
+            # Smoke has come through where the joints are open, most under the arch.
+            col = (0.12 * kc.hn(75, k), 0.0, min(1.0, 0.1 + 0.35 * kc.hn(77, k) + 0.4 * max(0.0, mid[1] / 3.7) ** 2))
+            slot = "fired_brick" if kc.hn(79, k) > 0.1 else "soot_brick"
+            size = (b - a - 0.028, top - y - 0.026, 0.2)
+            part_at = (mid[0], mid[1], FILL_Z - 0.1 + proud)
+            whole.block(slot, part_at, size, 0.012 * (kc.hn(81, k) - 0.5), 0.02 * (kc.hn(83, k) - 0.5), col, True)
+            # A lump takes the bricks whose middles are in its share of the wall, so its edge is toothed.
+            c = min(CHUNKS[0] - 1, int((mid[0] + 3.7) / 7.4 * CHUNKS[0]))
+            r = min(CHUNKS[1] - 1, int((mid[1] + 3.7) / 7.4 * CHUNKS[1]))
+            lumps[r * CHUNKS[0] + c].append((slot, part_at, size, col))
+        y += COURSE
+        row += 1
+    # Dark behind the joints, and behind that the lining that takes the fire.
+    n = 14
+    for i in range(n):
+        x0, x1 = -3.68 + 7.36 * i / n, -3.68 + 7.36 * (i + 1) / n
+        for z, way, slot, soot in ((FILL_Z - 0.17, 1.0, "fired_brick", 1.0), (FILL_Z - FILL_DEEP, -1.0, "soot_brick", 0.6)):
+            whole.face(slot, ((x0, -3.7, z), (x1, -3.7, z), (x1, fill_top(x1), z), (x0, fill_top(x0), z)), (0, 0, way), None, (0.0, 0.0, soot))
+    whole.face("soot_brick", ((-3.68, -3.7, FILL_Z - 0.17), (3.68, -3.7, FILL_Z - 0.17), (3.68, -3.7, FILL_Z - FILL_DEEP), (-3.68, -3.7, FILL_Z - FILL_DEEP)), (0, -1, 0), None, (0.0, 0.0, 0.6))
+    # The clay all round under the arch and down the jambs, and over what was mended.
+    for i in range(12):
+        a, b = -3.72 + 7.44 * i / 12, -3.72 + 7.44 * (i + 1) / 12
+        top = fill_top((a + b) * 0.5)
+        daub(whole, a - 0.06, b + 0.06, top - 0.24 - 0.16 * kc.hn(91, i), top + 0.05, FILL_Z + 0.01, i)
+    for side in (-1, 1):
+        for i in range(9):
+            y0 = -3.7 + 7.1 * i / 9
+            deep = 0.22 + 0.2 * kc.hn(93 + side, i)
+            xs = sorted((side * 3.72, side * (3.72 - deep)))
+            daub(whole, xs[0], xs[1], y0 - 0.05, y0 + 0.85, FILL_Z + 0.01, 20 + i + 20 * side)
+    for i, (x, y0, wx, wy) in enumerate(((-2.1, 1.1, 1.5, 0.5), (1.9, -1.4, 1.1, 0.9), (-1.2, -2.3, 1.7, 0.45), (2.2, 1.9, 0.9, 0.7))):
+        daub(whole, x - wx * 0.5, x + wx * 0.5, y0, y0 + wy, FILL_Z + 0.02, 70 + i)
+    # The spy hole: four bricks round it, the fire at its end, the clay plug that shuts it set down on the ledge under it.
+    sx, sy, sw, sh = PEEP
+    whole.block("ember_hole", (sx, sy, FILL_Z - 0.16), (sw, sh, 0.04), 0.0, 0.0, (0, 0, 0.0))
+    for x, y0, w, h in ((sx, sy + sh * 0.5 + 0.07, sw + 0.34, 0.14), (sx, sy - sh * 0.5 - 0.07, sw + 0.42, 0.14), (sx - sw * 0.5 - 0.07, sy, 0.14, sh), (sx + sw * 0.5 + 0.07, sy, 0.14, sh)):
+        whole.block("soot_brick", (x, y0, FILL_Z - 0.01), (w, h, 0.26), 0.0, 0.0, (0.1, 0.0, 0.9))
+    whole.block("clay", (sx + 0.02, sy - sh * 0.5 - 0.05, FILL_Z + 0.17), (0.3, 0.22, 0.13), 0.2, 0.08, (0.2, 0.0, 0.3))
+    # Where the clay has cracked the fire shows: a few thin joints, low down.
+    for i in range(7):
+        x, y0 = -3.1 + 6.1 * kc.hn(95, i), -3.7 + COURSE * (2 + int(9 * kc.hn(97, i)))
+        whole.block("ember_hole", (x, y0, FILL_Z - 0.05), (0.3 + 0.35 * kc.hn(99, i), 0.022, 0.1), 0.0, 0.0, (0, 0, 0))
+    whole.build(root)
+    for i, bricks in enumerate(lumps):
+        if not bricks:
+            continue
+        mid = [sum(b[1][a] for b in bricks) / len(bricks) for a in range(2)]
+        lump = kc.Part(f"Lump_{i}")
+        for m, (slot, at_, size, col) in enumerate(bricks):
+            lump.block(slot, (at_[0] - mid[0], at_[1] - mid[1], 0.05 * (kc.hn(101, m) - 0.5)), (size[0], size[1], 0.42 if kc.hn(103, m + i) > 0.25 else 0.2), 0.0, 0.0, col)
+        lump.build(root).location = kc.g(mid[0], mid[1], FILL_Z - 0.2)
     kc.save(root, "kiln_wicket", out_dir)
 
 
 if __name__ == "__main__":
     to = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else None
-    for lvl in LEVELS:
-        kiln(lvl, to)
+    if "--door-only" not in sys.argv:
+        for lvl in LEVELS:
+            kiln(lvl, to)
     wicket(to)

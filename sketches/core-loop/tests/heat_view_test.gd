@@ -1,5 +1,7 @@
 extends SceneTree
 
+# PLANT --plant-kerb -> [a hearth is level with the ground]
+# PLANT --plant-new-steam -> [steam makes nothing new]
 # PLANT --plant-dark-hall -> [light falls into the hall from both sides and from above]
 
 # What the player sees follows what the heat works do (presentation/heat_view.gd): glass that let go is gone and comes
@@ -10,6 +12,7 @@ const T := preload("res://tests/support/t.gd")
 const Works := preload("res://src/world/heat_works.gd")
 const View := preload("res://src/presentation/heat_view.gd")
 const Beds := preload("res://src/presentation/heat_beds.gd")
+const Hearths := preload("res://src/presentation/hearths.gd")
 const Kilns := preload("res://src/presentation/kiln_bodies.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -83,7 +86,7 @@ func _run() -> void:
 	ball.at = Vector3(0, 1, 200)
 	go.call(2.0)
 	t.check("then it is back, and the gate is open", pictures[0].visible and not pictures[2].visible)
-	var belt: MeshInstance3D = kiln.get_node("Crown/Belt_3")
+	var belt: MeshInstance3D = kiln.get_node("Hoops/Belt_3")
 	var cold: float = belt.get_instance_shader_parameter("heat")
 	works.rows[4].due = 0.0
 	go.call(1.5)
@@ -102,7 +105,14 @@ func _run() -> void:
 	works.reset()
 	go.call(0.1)
 	t.check("a retry finds everything whole", pictures[0].visible and pictures[2].visible and kiln.get_node("Crown").visible and View.burnt_bits(works.rows[1]) == 0)
+	var made := view.get_child_count()
+	for i in 5:
+		works.thrown.emit(Vector3(i, 1, 0), 1.0, Vector3.UP)
+		if T.plant_active("--plant-new-steam"):
+			view.add_child(Node3D.new())
+	t.check("steam makes nothing new", view.get_child_count() == made)
 	_edges(t)
+	_hearth(t)
 	_hall(t)
 	view.queue_free()
 	works.queue_free()
@@ -148,6 +158,29 @@ func _edges(t: T) -> void:
 		var _r4 := t.check("the coals end there too, %s" % where, half_m.is_equal_approx(Vector2(half.x, half.z)))
 		bed.free()
 		works.free()
+
+
+# In a park a fire is a hearth: bricks all round it, bars over it, a coal hole outside, and a ball rolls over all of it.
+func _hearth(t: T) -> void:
+	var slope := func(x: float, z: float) -> float: return 20.0 + 0.1 * x - 0.08 * z
+	var works := Works.new()
+	works.setup(null, [Works.on_ground({"kind": "fire", "at": [40, -60], "size": [34, 4, 26], "yaw_deg": -40, "y": null}, slope)])
+	var r: Dictionary = works.rows[0]
+	var bed := Beds.fire(r, slope)
+	var parts := bed.get_node_or_null("Hearth")
+	var built: bool = parts != null and parts.get_child_count() >= 5 and (bed.material_override as ShaderMaterial).get_shader_parameter("rooms") == Vector2(Hearths.rooms(r.size))
+	var over := Beds.sheet_over(r, slope)
+	var rim := 0
+	var proud := 0.0
+	for at: Transform3D in Hearths.bricks(r.size, over):
+		var top: Vector3 = r.frame * (at.origin + Vector3.UP * (0.1 if T.plant_active("--plant-kerb") else 0.0))
+		proud = maxf(proud, top.y - slope.call(top.x, top.z))
+		rim += int(absf(at.origin.x) > r.size.x * 0.5 or absf(at.origin.z) > r.size.z * 0.5)
+	var round_m: float = 2.0 * (r.size.x + r.size.z)
+	var _r1 := t.check("a fire in a park is a hearth somebody built", built and rim > round_m / 0.3 and Hearths.hatches(r.size, over).size() >= 2, "%d bricks round %.0f m" % [rim, round_m])
+	var _r2 := t.check("a hearth is level with the ground", proud <= 0.1, "%.3f m" % proud)
+	bed.free()
+	works.free()
 
 
 # How much light a glass gives off, whatever it is painted with.

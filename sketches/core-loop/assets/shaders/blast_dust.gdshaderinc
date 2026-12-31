@@ -13,6 +13,8 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_dis
 uniform sampler2D lattice : filter_linear, repeat_enable;
 uniform float clock = -1.0;
 uniform float drag = 1.1;
+// How high the place lies that such heights are counted from.
+uniform float foot_y = 0.0;
 // Whether the bed is under water, and whether this cloud is what is thrown up there or what is left on dry ground.
 uniform float flooded = 0.0;
 uniform float splashes = 0.0;
@@ -73,8 +75,8 @@ void fragment() {
 	soft = smoothstep(0.0, radius * 0.7, behind);
 #endif
 	// By its height alone, so that neither the ground nor water, which is no part of the depth, cuts it off flat.
-	float over = (INV_VIEW_MATRIX * vec4(puff_view, 1.0)).y - stands_on.x;
-	soft *= mix(1.0, smoothstep(0.0, radius * 0.6, over), stands_on.y);
+	float over = (INV_VIEW_MATRIX * vec4(puff_view, 1.0)).y - foot_y - stands_on.x;
+	soft *= mix(1.0, smoothstep(0.0, radius * 0.6, over), min(1.0, stands_on.y));
 	// The ball and the pilot stay clear.
 	float clear = horde_coverage(puff_view, horde_ball_view);
 	ALBEDO = seen;
