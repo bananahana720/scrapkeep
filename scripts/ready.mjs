@@ -74,6 +74,7 @@ export const MEASURING = 4;
 const SKETCH = DEFAULT_SKETCH;
 const WARNINGS = "scripts/ready-warnings.json";
 const PLAYER = "res://tests/support/ready_play.gd";
+export const FILES_READ = /\.(?:tscn|tres|gdshader)$/;
 const FPS = 30;
 const FIGHT_S = 10;
 const OTHER_PARKS = [2, 3, 4, 5, 6];
@@ -1366,7 +1367,7 @@ export async function main(
       .filter((file) => file.startsWith(`${SKETCH}/`) && ending.test(file))
       .map((file) => file.slice(SKETCH.length + 1));
   const scripts = listScripts(sketchDir);
-  const scenes = inSketch(/\.(?:tscn|tres)$/);
+  const scenes = inSketch(FILES_READ);
   const folder = path.join(root, "artifacts", "local", "ready-check");
   mkdirSync(folder, { recursive: true });
   const work = mkdtempSync(path.join(folder, "run-"));
