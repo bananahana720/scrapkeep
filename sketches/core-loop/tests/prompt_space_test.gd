@@ -55,8 +55,20 @@ class Controls:
 		return ball
 
 
+# Nothing red is on the screen.
+class NoRed:
+	func rect() -> Rect2:
+		return Rect2()
+
+	func rooms() -> Array[Rect2]:
+		return []
+
+
 class Display:
 	var stop_warning = null
+	var danger_mark := NoRed.new()
+	var hurt_mark := NoRed.new()
+	var stop_ring := NoRed.new()
 
 	func gauge_rects() -> Array[Rect2]:
 		return []
