@@ -90,7 +90,7 @@ func _run() -> void:
 	await _ticks(0.1)
 	_check_lid()
 	if share == 0:
-		_t.eq("every Warden has its file", [FILES.size(), Shares.missing(FILES)], [CASES.size(), []])
+		Shares.all_there(_t, FILES, CASES.size())
 	for case in CASES:
 		if only == case.mounting:
 			# The rolls come first. The flights take minutes, and a Warden set up after them has vanished half way.

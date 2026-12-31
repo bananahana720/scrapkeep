@@ -63,7 +63,7 @@ func _run() -> void:
 	seed(1)
 	var share := Shares.mine(self, FILES)
 	if share == 0:
-		t.eq("every share has its file", Shares.missing(FILES), [])
+		Shares.all_there(t, FILES)
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"

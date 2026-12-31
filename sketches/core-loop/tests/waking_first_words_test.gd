@@ -35,7 +35,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	if Shares.mine(self, FILES) == 0:
-		_t.eq("every share has its file", Shares.missing(FILES), [])
+		Shares.all_there(_t, FILES)
 		for start in 3:
 			await _start("start %d, nothing pressed" % (start + 1), false)
 		await _start("an attack at once", true)
