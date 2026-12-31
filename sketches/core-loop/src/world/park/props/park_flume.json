@@ -1838,7 +1838,7 @@
    "template": "mini_scrub",
    "at": [
     -301.6,
-    -227
+    -229
    ],
    "yaw_deg": 65,
    "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
@@ -2088,7 +2088,7 @@
    "template": "chalk_fork",
    "at": [
     -303,
-    -190
+    -188
    ],
    "yaw_deg": 45,
    "near": "butte gap fork: keeper chalk, the canal doubled, the trestles beside it"
