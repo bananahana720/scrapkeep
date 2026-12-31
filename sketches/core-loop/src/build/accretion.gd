@@ -52,6 +52,12 @@ const LEAD_LEAN := deg_to_rad(40.0)
 const RING_LEAN := deg_to_rad(24.0)
 const RING_TIP := deg_to_rad(38.0)
 const MAX_PIECES := 24
+# The gun of the hand-built ball runs round on that ring, on one foot at each side and one in front. A part steps out of
+# the way of a foot: this far out and down, in metres, whole within the first angle and not at all beyond the second.
+const GUN_FEET: Array[float] = [PI / 2.0, -PI / 2.0, PI]
+const ASIDE_M := Vector2(0.24, 0.14)
+const ASIDE_NEAR := deg_to_rad(18.0)
+const ASIDE_FAR := deg_to_rad(30.0)
 const CHUNK_PER_ROOT_SCRAP := 2.2
 const CHUNK_SEAT := 1.02
 # On a hand-built ball the scrap lies on the rolling paint. Seated lower, the paint cuts it into dark splinters.
@@ -99,6 +105,7 @@ var _shown_scale_lattice := false
 var lattice := false
 # Radius and height of a level ring the parts stand on; zero while they ride the rolling shell.
 var _ring := Vector2.ZERO
+var _gun_turn := NAN
 # How far the ring is turned against this node, which rolls.
 var _level := Basis.IDENTITY
 static var _layout := {}
@@ -320,10 +327,21 @@ func refresh_materials() -> void:
 
 
 # This node rolls with the shell. The parts turn back by the same amount.
-func hold_level(level: Basis) -> void:
+func hold_level(level: Basis, gun_turn := NAN) -> void:
 	_level = global_basis.orthonormalized().inverse() * level.orthonormalized()
+	_gun_turn = gun_turn
 	for i in _pieces.size():
 		_stand(_pieces[i], i)
+
+
+# How far a part at this bearing has to step aside for the feet of a gun turned this far, from 0 to 1.
+static func in_the_way(turn: float, gun_turn: float) -> float:
+	if not is_finite(gun_turn):
+		return 0.0
+	var nearest := PI
+	for foot in GUN_FEET:
+		nearest = minf(nearest, absf(angle_difference(turn, gun_turn + foot)))
+	return 1.0 - smoothstep(ASIDE_NEAR, ASIDE_FAR, nearest)
 
 
 static func _enlarge(view: Node3D, index: int) -> void:
@@ -340,7 +358,8 @@ func _stand(piece: Node3D, index: int) -> void:
 	var out := Vector3(sin(turn), 0.0, cos(turn))
 	var lead := index < LEAD_PIECES
 	var stretch := (RING_FRONT if out.z < 0.0 else (LEAD_OUT if lead else 1.0)) * sqrt(1.0 - place.y * place.y * 0.8)
-	piece.position = _level * (out * _ring.x * stretch + Vector3.UP * (_ring.y - place.y))
+	var aside := ASIDE_M * (in_the_way(turn, _gun_turn) if lead or place.y == 0.0 else 0.0)  # the lower row hangs under the feet
+	piece.position = _level * (out * (_ring.x * stretch + aside.x) + Vector3.UP * (_ring.y - place.y - aside.y))
 	piece.basis = (_level * (_facing(out) if piece.get_node_or_null(SHAPE_NODE) == null else _shown_to_camera(turn, LEAD_LEAN if lead else RING_LEAN))).scaled(piece.scale)
 
 

@@ -278,10 +278,10 @@ func _process(delta: float) -> void:
 		_quiet_latecomers()
 		_find_pilot()
 	basis = _pod.get_meta("bank_local", Basis.IDENTITY)
-	if is_instance_valid(_parts):
-		_parts.hold_level(global_basis)
 	_follow_ball()
 	_run_carriages(delta)
+	if is_instance_valid(_parts):
+		_parts.hold_level(global_basis, _gun.basis.get_euler().y if _gun != null else NAN)
 
 
 # For a still, where no frame runs: everything a frame sets, once.

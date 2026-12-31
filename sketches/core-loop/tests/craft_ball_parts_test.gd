@@ -13,6 +13,8 @@ const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const CarriedThing := preload("res://src/presentation/carried_thing.gd")
 const Wishes := preload("res://src/core/camp_wishes.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const PartShapes := preload("res://src/build/part_shapes.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const HELD := 9
@@ -24,6 +26,11 @@ const SLOW_MPS := 3.0
 const LEADS := [["ram_plow", "ballast_drum", "drop_weight"], ["gatling_heart", "long_barrel", "barrage_spring"]]
 const PAST_SHELL_M := 1.38
 const GROUND_M := -1.0
+# The gun is measured below its barrel, in cells this wide and high. A part may touch its skin this deep.
+const GUN_BELOW_M := 0.6
+const CELL := Vector2(deg_to_rad(3.0), 0.04)
+const SKIN_M := 0.015
+const GUN_STEPS := 36
 
 var checks := T.new("craft_ball_parts_test")
 
@@ -70,22 +77,23 @@ func _run() -> void:
 	CraftBall.take_over({"core": core, "pod": pod, "pilot": "pylon_engineer"})
 	held.show_build(MASS, Parts.ids().slice(0, HELD), [], HEFT)
 	await _roll(shell, core)
-	_look(held, "picked up before the roll")
+	_look(held, "picked up before the roll", pod)
 	held.show_build(MASS, Parts.ids().slice(0, HELD + 1), [], HEFT)
 	await _roll(shell, core)
-	_look(held, "one more picked up on the way")
+	_look(held, "one more picked up on the way", pod)
 	_look_at_scrap(held, shell)
 	_look_at_paint(glass)
 	checks.check("the last part counts too", held.piece_count() == HELD + 1, str(held.piece_count()))
 	held.show_build(MASS, Parts.ids().slice(0, Accretion.MAX_PIECES), [], HEFT)
 	await _roll(shell, core)
-	_look(held, "as many as are ever drawn")
+	_look(held, "as many as are ever drawn", pod)
 	for leads: Array in LEADS:
 		held.show_build(MASS, leads, [], HEFT)
 		await _roll(shell, core)
 		_look_at_leads(held.pieces(), leads)
 	mount.free()
 	_look_at_held_ready()
+	await _look_at_gun()
 	await _look_at_stripes()
 	await _look_at_carried_thing()
 	quit(checks.verdict())
@@ -114,7 +122,16 @@ func _has_window(view: MeshInstance3D) -> bool:
 	return false
 
 
-func _look(held: Node3D, when: String) -> void:
+# The step a part takes out of the way of the gun's feet. The lower row takes none.
+func _aside(index: int, at: Vector3, gun_turn: float) -> Vector3:
+	if index >= Accretion.LEAD_PIECES and Accretion.RING_PLACES[index].y > 0.0:
+		return Vector3.ZERO
+	var step := Accretion.ASIDE_M * Accretion.in_the_way(atan2(at.x, at.z), gun_turn)
+	return Vector3(at.x, 0.0, at.z).normalized() * step.x + Vector3.DOWN * step.y
+
+
+func _look(held: Node3D, when: String, pod: Node3D) -> void:
+	var gun: Node3D = pod.find_child("Gun", true, false)
 	var hidden := 0
 	var cut := 0
 	var astray := 0.0
@@ -124,9 +141,10 @@ func _look(held: Node3D, when: String) -> void:
 			hidden += int(view.layers == 0 or not view.is_visible_in_tree())
 			cut += int(_has_window(view as MeshInstance3D))
 		var at := piece.global_position
-		# On the ring or on the rim below it, against the shell and off the ground.
-		astray = maxf(astray, maxf(at.y - CraftBall.RING_Y, -0.95 - at.y))
-		astray = maxf(astray, maxf(1.05 - at.length(), at.length() - 1.27))
+		# On the ring or on the rim below it, against the shell and off the ground, but for the step aside.
+		var home := at - _aside(places.size(), at, gun.global_basis.get_euler().y)
+		astray = maxf(astray, maxf(home.y - CraftBall.RING_Y, -0.95 - home.y))
+		astray = maxf(astray, maxf(1.05 - home.length(), home.length() - 1.27))
 		places.append(at)
 	checks.check("%s: all parts are drawn" % when, not places.is_empty() and hidden == 0, "%d parts, %d views hidden" % [places.size(), hidden])
 	checks.check("%s: no part is cut open toward the camera" % when, cut == 0, "%d views carry the old shell's window" % cut)
@@ -136,6 +154,88 @@ func _look(held: Node3D, when: String) -> void:
 		for j in i:
 			nearest = minf(nearest, places[i].distance_to(places[j]))
 	checks.check("%s: each has a place of its own" % when, nearest > 0.2, "%.3f m apart" % nearest)
+
+
+func _corners(view: MeshInstance3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in view.mesh.get_surface_count():
+		out.append_array(view.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+	return view.global_transform * out
+
+
+func _cell(at: Vector3) -> Vector2i:
+	return Vector2i((Vector2(atan2(at.x, at.z), at.y) / CELL).floor())
+
+
+# The nearest and the farthest the gun comes to the middle, for each cell round the ball.
+func _room_of(gun: MeshInstance3D) -> Dictionary[Vector2i, Vector2]:
+	var room: Dictionary[Vector2i, Vector2] = {}
+	for at in _corners(gun):
+		if at.y < GUN_BELOW_M:
+			var cell := _cell(at)
+			var far := Vector2(at.x, at.z).length()
+			var was: Vector2 = room.get(cell, Vector2(far, far))
+			room[cell] = Vector2(minf(was.x, far), maxf(was.y, far))
+	return room
+
+
+func _depth_in(room: Dictionary[Vector2i, Vector2], piece: Node3D) -> float:
+	var deep := 0.0
+	for view: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+		for at in _corners(view):
+			var wall: Vector2 = room.get(_cell(at), Vector2.ZERO)
+			var far := Vector2(at.x, at.z).length()
+			deep = maxf(deep, minf(far - wall.x, wall.y - far))
+	return deep
+
+
+# The gun runs round on the ring the parts stand on. The tallest parts are the first to be in its way.
+func _look_at_gun() -> void:
+	var painter := HeroAssets.new()
+	root.add_child(painter)
+	var tuning := Tuning.new()
+	tuning.apply_args(PackedStringArray(["--ball-look=" + CraftBall.LOOK]))
+	painter.ctx = {"tuning": tuning}
+	var ball := Node3D.new()
+	root.add_child(ball)
+	var rolling := Node3D.new()
+	ball.add_child(rolling)
+	var pod: Node3D = painter.fit_shell_into(rolling, "tarn", "", 1, {"class": Color.WHITE}, ball).pod
+	var shell := Node3D.new()
+	rolling.add_child(shell)
+	var held := Accretion.new()
+	shell.add_child(held)
+	held.setup()
+	var tall := Parts.ids().filter(func(id: String) -> bool: return PartShapes.own_mesh(id) != null)
+	tall.sort_custom(func(a: String, b: String) -> bool: return PartShapes.own_mesh(a).get_aabb().size.y > PartShapes.own_mesh(b).get_aabb().size.y)
+	held.show_build(0.0, tall.slice(0, Accretion.MAX_PIECES), [])
+	var left := SETTLE_S
+	while left > 0.0:
+		await process_frame
+		left -= root.get_process_delta_time()
+	var gun: MeshInstance3D = pod.find_child("Gun", true, false)
+	var ring: Node3D = pod.get_node("WeaponRing")
+	var struck := 0
+	var deepest := 0.0
+	var adrift := 0.0
+	var fewest := INF
+	for step in GUN_STEPS:
+		var turn := TAU * step / GUN_STEPS
+		ring.basis = Basis(Vector3.UP, turn)
+		await process_frame
+		await process_frame
+		adrift = maxf(adrift, absf(angle_difference(gun.global_basis.get_euler().y, turn)))
+		var room := _room_of(gun)
+		fewest = minf(fewest, room.size())
+		for piece in held.pieces():
+			var deep := _depth_in(room, piece)
+			struck += int(deep > SKIN_M)
+			deepest = maxf(deepest, deep)
+	var poses := held.piece_count() * GUN_STEPS
+	checks.check("the gun is turned all the way round while it is measured", adrift < 0.01 and fewest > 100, "%.3f rad off, %d cells at least" % [adrift, fewest])
+	checks.check("no part stands in the gun, whichever way it points", poses == Accretion.MAX_PIECES * GUN_STEPS and struck == 0, "%d of %d poses, %.3f m deep" % [struck, poses, deepest])
+	ball.free()
+	painter.free()
 
 
 # From the camera behind the ball the shell is a circle of 1 m. A part inside it is lost against the paint.
