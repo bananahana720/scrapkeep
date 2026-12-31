@@ -156,6 +156,8 @@ const BOSS_BREATH := {
 const FIGHT_STATES := ["combat", "miniboss", "boss_1", "boss_2", "boss_3", "boss_4"]
 const COMBAT_ON := 0.4
 const COMBAT_OFF := 0.25
+# Machines that are near and strike no blow bring the music this far: it leans in, and a fight that is over does not cut it off.
+const WAITING_THREAT := 0.35
 
 
 static func combat_after(was: bool, pressure: float) -> bool:

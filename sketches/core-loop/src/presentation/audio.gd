@@ -1423,6 +1423,8 @@ var _on_keepalive_thread := false
 var _stage_warm_pumps := 0
 var _last_pumped_frames := 0
 var _node_add_ticks := 0
+# The band was told of the fight that goes on.
+var _fought := false
 var _cached_run_parameters := {}
 var _deferred_landmark_approach := -1.0
 
@@ -7499,6 +7501,12 @@ func sample_run_parameters() -> Dictionary:
 	elif is_inside_tree():
 		enemies = get_tree().get_nodes_in_group("enemy")
 	var values := {"threat": run_threat(at, forward, enemies, parameter_threat_weights, parameter_threat_range)}
+	var fights := _blows_traded()
+	if not fights:
+		values["threat"] = minf(values["threat"], MixRows.WAITING_THREAT)
+	elif not _fought:
+		engine.parameters_fight_met()
+	_fought = fights
 	values["speed"] = ctx.player.speed_fraction()
 	values["chain"] = chain_fader(int(ctx.player.chain.combo) if ctx.player.get("chain") != null else 0)
 	var map_id: String = ctx.flow.stage_def().get("map", "")
@@ -7535,6 +7543,13 @@ func _armour_reading() -> Dictionary:
 	# A run reads as low on armour only once it has built some to lose.
 	_parameter_armour_built = _parameter_armour_built or armour >= MusicEngine.ARMOUR_STRIP_AT
 	return {"armour": armour} if _parameter_armour_built else {}
+
+
+# Machines that stand or work near the ball are no fight yet, however many (screen_busy.gd says what is one).
+func _blows_traded() -> bool:
+	var game: Object = ctx
+	var busy: Node = game.get("screen_busy")
+	return busy == null or bool(busy.call("fighting"))
 
 
 static func chain_fader(links: int) -> float:
