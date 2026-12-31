@@ -13,7 +13,6 @@ import {
   renameSync,
   rmSync,
   statfsSync,
-  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
@@ -25,6 +24,11 @@ import { withGodotBin } from "./lib/godot-runtime.mjs";
 export const CONTEXT = "Game tests, early answer";
 export const BASE = "t3/trunk";
 const SKETCH = "sketches/core-loop";
+const TRUNK_REF = "refs/heads/t3/trunk";
+const MERGE_REF = "refs/tester/merge";
+const PACKAGES = ["package.json", "package-lock.json"];
+// quirk: the others (import, engine, quarantine dates, a test's time) also turn red from this computer's own state.
+const RED_STAGES = new Set(["tests", "boot", "plants read", "plants caught"]);
 const TICK_MS = 60_000;
 const RUN_LIMIT_MS = 45 * 60_000;
 const TRIES = 2;
@@ -36,16 +40,19 @@ const SHA = /^[0-9a-f]{40}$/;
 const HELP = `Usage: node scripts/branch-tester.mjs --repo <owner/name> --dir <folder> --godot <file> [flags]
 
 Tests the open pull requests of a repository on this computer, one after another, and posts each result as a commit
-status. It takes only branches of the repository itself, never a fork's. Fetching and posting happen outside the
-sandbox; whatever comes from the branch runs inside it, without a network and without this account's files.
+status. It takes only branches of the repository itself, never a fork's. Asking GitHub, fetching and posting happen
+outside the sandbox and never touch a file that branch code can write. All else runs inside it, without a network and
+without this account's files.
 
   --queue <file>       the program that hands out game places here, called as: <file> --slots N --name X -- command
   --slots <n>          games at once (default 8)
   --test-godot <file>  the engine for headless tests
   --only <number>      test this pull request once and stop
+  --from <address>     fetch from here instead of GitHub (for the test)
   --no-post            write the result to results.tsv and post nothing
 
-A file named "off" in <folder> pauses it. <folder>/repo is its own clone and must exist.`;
+In <folder>: a file named "off" pauses it; mirror.git holds the commits, packages the npm packages of the trunk, and work
+is all that branch code can write. work may be deleted while nothing runs.`;
 
 const newestFirst = (a, b) => (a.updated_at < b.updated_at ? 1 : -1);
 
@@ -77,6 +84,7 @@ export function verdictOf(receipt, { sha }) {
   const minutes = Math.max(1, Math.round(receipt.wall_ms / 60_000));
   const count = Array.isArray(receipt.results) ? receipt.results.length : 0;
   const red = receipt.stages.filter((row) => row.ok !== true && row.no_verdict !== true);
+  if (red.some((row) => !RED_STAGES.has(row.name))) return null;
   if (red.length) {
     const said = red.map((row) => `${row.name}${row.pr_red ? `: ${row.pr_red}` : ""}`).join("; ");
     return { state: "failure", description: plain(`Red after ${minutes} min. ${said}`) };
@@ -92,33 +100,66 @@ const plain = (text) => text.replace(/[^\w ./:;,()-]/g, " ").slice(0, 139);
 const quoted = (file) => JSON.stringify(file);
 
 export function sandboxProfile({ dir, home, readable }) {
-  const repo = path.join(dir, "repo");
-  const git = path.join(repo, ".git");
-  const writable = [repo, path.join(dir, "home"), path.join(dir, "tmp")];
+  const work = path.join(dir, "work");
   const subpaths = (files) => files.map((file) => `(subpath ${quoted(file)})`).join(" ");
   const parents = new Set();
-  for (const file of [dir, ...readable])
+  for (const file of [work, ...readable])
     for (let at = path.dirname(file); at.startsWith(home); at = path.dirname(at)) parents.add(at);
+  const programs = ["/usr/bin/open", "/usr/bin/osascript", "/bin/launchctl", "/usr/bin/security"];
+  const services = [
+    "com.apple.SecurityServer",
+    "com.apple.securityd.xpc",
+    "com.apple.coreservices.appleevents",
+    "com.apple.coreservices.launchservicesd",
+    "com.apple.pasteboard.1",
+  ];
   return `(version 1)
 (allow default)
-(deny network*)
+(deny network* job-creation lsopen appleevent-send user-preference-write)
 (deny signal)
 (allow signal (target same-sandbox))
-(deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript") (literal "/bin/launchctl") (literal "/usr/bin/security") (literal "/usr/bin/crontab") (literal "/usr/bin/at"))
-(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name "com.apple.coreservices.appleevents") (global-name "com.apple.coreservices.launchservicesd") (global-name "com.apple.pasteboard.1"))
-(deny file-read* (subpath ${quoted(home)}) (subpath "/Volumes"))
+(deny process-exec ${programs.map((file) => `(literal ${quoted(file)})`).join(" ")})
+(deny mach-lookup ${services.map((name) => `(global-name ${quoted(name)})`).join(" ")})
+(deny file-read* ${subpaths([home, "/Volumes"])})
 (allow file-read-metadata ${[...parents].map((file) => `(literal ${quoted(file)})`).join(" ")})
-(allow file-read* ${subpaths([...writable, ...readable])})
+(allow file-read* ${subpaths([work, path.join(dir, "mirror.git"), path.join(dir, "packages"), ...readable])})
 (deny file-write*)
-(allow file-write* (subpath "/dev") ${subpaths(writable)})
-(deny file-write* ${[...writable, git].map((file) => `(literal ${quoted(file)})`).join(" ")} (literal ${quoted(path.join(git, "config"))}) ${subpaths([path.join(git, "hooks"), path.join(git, "info")])})
+(allow file-write* (subpath "/dev") ${subpaths([work])})
+(deny file-write* (literal ${quoted(work)}))
+(deny file-link ${subpaths([home])})
+(allow file-link ${subpaths([work])})
 `;
 }
 
-export function testCommand({ dir, profile, node, godot, testGodot, slots, pathText }) {
+// quirk: all of this runs inside the sandbox: the clone is branch code's to change, so nothing outside may trust it.
+const INSIDE = `set -euo pipefail
+dir=$1; node=$2; slots=$3; run=$4
+rm -rf "$TMPDIR"; mkdir -p "$TMPDIR" "$HOME"
+: > "$TMPDIR/started-$run"
+cd "$dir/work"
+[ -e repo/.git/HEAD ] || { rm -rf repo; git clone -q --shared --no-checkout "$dir/mirror.git" repo; }
+cd repo
+git fetch -q --no-tags origin +${MERGE_REF}:${MERGE_REF}
+git checkout -q --force --detach ${MERGE_REF}
+git clean -fdq -e '*.png' -e '*.jpg' -e '*.webp' -e '*.res' -e '*.import'
+rm -rf artifacts/local
+git worktree prune
+git ls-files -z --others --ignored --exclude-standard -- '${SKETCH}/*.import' |
+  while IFS= read -r -d '' file; do
+    case $file in */.godot/*) continue ;; esac
+    [ -e "\${file%.import}" ] || rm -f "$file"
+  done
+rm -rf node_modules; ln -s "$dir/packages/node_modules" node_modules
+"$node" scripts/import-stamp.mjs import
+exec "$node" scripts/sketch-fast.mjs --base HEAD^1 --budget ${260 * 4} --width "$slots" --ci-godot-only
+`;
+
+export function testCommand({ dir, profile, node, godot, testGodot, slots, run, pathText }) {
   const env = withGodotBin(godot, {
-    HOME: path.join(dir, "home"),
-    TMPDIR: path.join(dir, "tmp"),
+    HOME: path.join(dir, "work", "home"),
+    TMPDIR: path.join(dir, "work", "tmp"),
+    SCRAPKEEP_LOCK_DIR: path.join(dir, "work", "tmp"),
+    SCRAPKEEP_QUIET_DIR: path.join(dir, "work", "tmp"),
     PATH: pathText,
     LANG: "en_US.UTF-8",
     CI: "1",
@@ -132,15 +173,14 @@ export function testCommand({ dir, profile, node, godot, testGodot, slots, pathT
     "/usr/bin/env",
     "-i",
     ...Object.entries(env).map(([key, value]) => `${key}=${value}`),
+    "/bin/bash",
+    "-c",
+    INSIDE,
+    "branch-tester",
+    dir,
     node,
-    "scripts/sketch-fast.mjs",
-    "--base",
-    "HEAD^1",
-    "--budget",
-    String(260 * 4),
-    "--width",
     String(slots),
-    "--ci-godot-only",
+    run,
   ];
 }
 
@@ -154,6 +194,7 @@ function parseFlags(argv) {
     "--queue": "queue",
     "--slots": "slots",
     "--only": "only",
+    "--from": "from",
   };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--no-post") flags.post = false;
@@ -169,17 +210,23 @@ function parseFlags(argv) {
 
 function makeTester(flags) {
   const dir = realpathSync(flags.dir);
-  const repoDir = path.join(dir, "repo");
+  const mirror = path.join(dir, "mirror.git");
+  const packages = path.join(dir, "packages");
+  const work = path.join(dir, "work");
   const stateFile = path.join(dir, "state.json");
   const logs = path.join(dir, "logs");
-  // quirk: git and npm run outside the sandbox, so their home is a folder that branch code cannot write.
   const outer = path.join(dir, "outer-home");
-  for (const folder of [logs, outer, path.join(dir, "home")])
-    mkdirSync(folder, { recursive: true });
+  for (const folder of [logs, outer, packages, work]) mkdirSync(folder, { recursive: true });
   const say = (line) => console.log(`${new Date().toISOString()} ${line}`);
 
   const gh = (args) =>
-    JSON.parse(execFileSync("gh", ["api", ...args], { encoding: "utf8", maxBuffer: 1 << 28 }));
+    JSON.parse(
+      execFileSync("gh", ["api", ...args], {
+        encoding: "utf8",
+        maxBuffer: 1 << 28,
+        timeout: 120_000,
+      }),
+    );
   const openPulls = () => {
     const found = [];
     for (let page = 1; ; page++) {
@@ -189,27 +236,20 @@ function makeTester(flags) {
     }
   };
 
-  // quirk: branch code could have written into .git, so no hook, watcher, filter or login of this account is offered to it.
   const git = (...args) =>
-    execFileSync(
-      "git",
-      ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "credential.helper="]
-        .concat(["--git-dir", path.join(repoDir, ".git"), "--work-tree", repoDir])
-        .concat(args),
-      {
-        cwd: repoDir,
-        encoding: "utf8",
-        maxBuffer: 1 << 28,
-        stdio: ["ignore", "pipe", "inherit"],
-        env: {
-          PATH: process.env.PATH,
-          HOME: outer,
-          GIT_CONFIG_GLOBAL: "/dev/null",
-          GIT_TERMINAL_PROMPT: "0",
-          GIT_CONFIG_NOSYSTEM: "1",
-        },
+    execFileSync("git", ["-c", "credential.helper=", "--git-dir", mirror, ...args], {
+      cwd: dir,
+      encoding: "utf8",
+      maxBuffer: 1 << 28,
+      timeout: 3_600_000,
+      stdio: ["ignore", "pipe", "inherit"],
+      env: {
+        PATH: process.env.PATH,
+        HOME: outer,
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_TERMINAL_PROMPT: "0",
       },
-    ).trim();
+    });
 
   const readState = () => {
     try {
@@ -227,37 +267,33 @@ function makeTester(flags) {
   };
 
   // quirk: GitHub's own merge of the branch into the trunk, as its machines test it: first parent the trunk, second the branch.
-  const checkOut = (pull) => {
-    git("fetch", "-q", "--no-tags", "origin", `+refs/pull/${pull.number}/merge:refs/tester/merge`);
-    const [, , second] = git("rev-list", "--parents", "-n", "1", "refs/tester/merge").split(" ");
-    if (second !== pull.head.sha) return false;
-    git("checkout", "-q", "--force", "--detach", "refs/tester/merge");
-    const kinds = ["png", "jpg", "webp", "res", "import"];
-    git("clean", "-fdq", ...kinds.flatMap((kind) => ["-e", `*.${kind}`]));
-    // quirk: branch code can turn a folder into a link that leads out of the clone.
-    const artifacts = path.join(repoDir, "artifacts");
-    if (existsSync(artifacts) && realpathSync(artifacts) !== artifacts)
-      throw new Error("artifacts leads out of the clone");
-    rmSync(path.join(artifacts, "local"), { recursive: true, force: true });
-    rmSync(path.join(dir, "tmp"), { recursive: true, force: true });
-    mkdirSync(path.join(dir, "tmp"));
-    git("worktree", "prune");
-    const ignored = git("ls-files", "-z", "--others", "--ignored", "--exclude-standard", SKETCH);
-    for (const file of ignored.split("\0")) {
-      if (!file.endsWith(".import") || file.includes("/.godot/")) continue;
-      const full = path.join(repoDir, file);
-      if (!existsSync(full.slice(0, -".import".length))) unlinkSync(full);
-    }
-    return true;
+  const fetchMerge = (pull) => {
+    if (!existsSync(mirror)) git("init", "-q", "--bare", mirror);
+    git(
+      ...["fetch", "-q", "--no-tags", flags.from ?? `https://github.com/${flags.repo}`],
+      ...[`+${TRUNK_REF}:${TRUNK_REF}`, `+refs/pull/${pull.number}/merge:${MERGE_REF}`],
+    );
+    const line = git("rev-list", "--parents", "-n", "1", MERGE_REF).trim();
+    const [merge, trunk, branch] = line.split(" ");
+    if (branch !== pull.head.sha)
+      throw new Error(`GitHub has no merge of ${pull.head.sha} with the trunk yet`);
+    git("merge-base", "--is-ancestor", trunk, TRUNK_REF);
+    return { merge, trunk };
   };
 
-  const installPackages = () => {
-    const lock = readFileSync(path.join(repoDir, "package-lock.json"));
-    const want = createHash("sha256").update(lock).digest("hex");
+  // quirk: npm needs a network and runs outside the sandbox, so it only ever sees the package files of the trunk.
+  const installPackages = ({ merge, trunk }) => {
+    if (git("diff", "--name-only", trunk, merge, "--", ...PACKAGES).trim())
+      throw new Error("it changes the npm packages; GitHub's machines test that");
+    const files = PACKAGES.map((name) => [name, git("show", `${trunk}:${name}`)]);
+    const want = createHash("sha256").update(JSON.stringify(files)).digest("hex");
     const mark = path.join(dir, "packages.sha256");
     if (existsSync(mark) && readFileSync(mark, "utf8") === want) return;
+    rmSync(mark, { force: true });
+    for (const [name, text] of files) writeFileSync(path.join(packages, name), text);
     execFileSync("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], {
-      cwd: repoDir,
+      cwd: packages,
+      timeout: 600_000,
       stdio: ["ignore", "ignore", "inherit"],
       env: { PATH: process.env.PATH, HOME: outer },
     });
@@ -265,7 +301,7 @@ function makeTester(flags) {
   };
 
   const readReceipt = () => {
-    const folder = path.join(repoDir, "artifacts", "local", "receipts");
+    const folder = path.join(work, "repo", "artifacts", "local", "receipts");
     try {
       const name = readdirSync(folder).find((file) => /^fast-[\w-]+\.json$/.test(file));
       return JSON.parse(readFileSync(path.join(folder, name), "utf8"));
@@ -285,6 +321,7 @@ function makeTester(flags) {
 
   const play = (pull, logFile) =>
     new Promise((resolve) => {
+      const run = String(Date.now());
       const profile = path.join(dir, "sandbox.sb");
       const readable = [
         flags.godot.replace(/\.app\/.*$/, ".app"),
@@ -298,6 +335,7 @@ function makeTester(flags) {
         godot: flags.godot,
         testGodot: flags.testGodot,
         slots: flags.slots,
+        run,
         pathText: process.env.PATH,
       });
       const line = flags.queue
@@ -328,14 +366,18 @@ function makeTester(flags) {
       };
       process.on("SIGTERM", leave);
       child = spawn(program, args, {
-        cwd: repoDir,
+        cwd: work,
         detached: true,
         stdio: ["ignore", out, out],
       });
       closeSync(out);
-      const limit = setTimeout(() => stop("time limit"), RUN_LIMIT_MS);
+      // quirk: the time counts from the start of the run, not from its place in the queue.
+      let startedAt = null;
+      const started = path.join(work, "tmp", `started-${run}`);
       const look = setInterval(() => {
-        if (!stillWanted(pull)) stop("a newer push");
+        if (!startedAt && existsSync(started)) startedAt = Date.now();
+        if (startedAt && Date.now() - startedAt > RUN_LIMIT_MS) stop("time limit");
+        else if (!stillWanted(pull)) stop("a newer push");
       }, TICK_MS);
       child.on("error", (error) => {
         why ??= error.message;
@@ -343,7 +385,6 @@ function makeTester(flags) {
       child.on("close", () => {
         end("SIGKILL");
         process.off("SIGTERM", leave);
-        clearTimeout(limit);
         clearInterval(look);
         resolve(why);
       });
@@ -359,17 +400,15 @@ function makeTester(flags) {
 
   const testOne = async (pull) => {
     const { sha } = pull.head;
-    if (!checkOut(pull)) throw new Error(`GitHub has no merge of ${sha} with the trunk yet`);
+    const commits = fetchMerge(pull);
+    installPackages(commits);
     count(sha);
-    const merge = git("rev-parse", "HEAD");
-    installPackages();
     const began = Date.now();
     const logFile = path.join(logs, `${new Date().toISOString().replace(/[:.]/g, "-")}-${sha}.log`);
     say(`#${pull.number}: ${sha} starts`);
     const why = await play(pull, logFile);
     const receipt = why ? null : readReceipt();
-    const verdict = verdictOf(receipt, { sha: merge });
-    if (verdict || receipt?.ok === true) count(sha, TRIES);
+    const verdict = verdictOf(receipt, { sha: commits.merge });
     const row = [
       new Date(began).toISOString(),
       pull.number,
@@ -381,6 +420,7 @@ function makeTester(flags) {
     appendFileSync(path.join(dir, "results.tsv"), `${row.join("\t")}\n`);
     say(`#${pull.number}: ${row.slice(3).join(", ")}`);
     if (verdict && flags.post) post(sha, verdict);
+    if (verdict || receipt?.ok === true) count(sha, TRIES);
     for (const file of readdirSync(logs).sort().slice(0, -LOGS_KEPT)) rmSync(path.join(logs, file));
   };
 

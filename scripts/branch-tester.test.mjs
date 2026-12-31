@@ -76,13 +76,21 @@ test("only a verdict on this very commit is posted", () => {
   assert.equal(judge(receipt([{ name: "tests", ok: true }], { results: [] })), null);
   assert.equal(judge(receipt([{ name: "tests", ok: false, no_verdict: true }])), null);
   assert.equal(judge(receipt([{ name: "tests", ok: true }], { ok: false })), null);
+  for (const name of ["import", "godot", "quarantine", "new tests are quick"])
+    assert.equal(
+      judge(receipt([{ name, ok: false }])),
+      null,
+      `${name} can be this computer's fault`,
+    );
 });
 
 test("a red names the test, and the published text stays short and plain", () => {
   const red = judge(receipt([{ name: "tests", ok: false, pr_red: "tests/a_test.gd" }]));
   assert.equal(red.state, "failure");
   assert.match(red.description, /tests: tests\/a_test\.gd/);
-  const odd = judge(receipt([{ name: `<b>@all\n${"x".repeat(400)}`, ok: false }])).description;
+  const odd = judge(
+    receipt([{ name: "tests", ok: false, pr_red: `<b>@all\n${"x".repeat(400)}` }]),
+  ).description;
   assert.ok(odd.length < 140 && !/[<>@\n]/.test(odd), odd);
 });
 
@@ -93,6 +101,7 @@ test("the branch's code gets no login, token or home of this account", () => {
     node: "/n",
     godot: "/g",
     slots: 8,
+    run: "1",
     pathText: "/bin",
   });
   assert.deepEqual(command.slice(0, 5), [
@@ -102,14 +111,14 @@ test("the branch's code gets no login, token or home of this account", () => {
     "/usr/bin/env",
     "-i",
   ]);
-  assert.ok(command.includes("HOME=/w/home"));
+  assert.ok(command.includes("HOME=/w/work/home"));
   assert.ok(!command.some((word) => /TOKEN|SSH_AUTH/.test(word)));
 });
 
 function inWorkshop(work) {
   const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "branch-tester-")));
   try {
-    for (const name of ["bin", "origin", "work/scripts"])
+    for (const name of ["bin", "origin", "src/scripts"])
       mkdirSync(path.join(dir, name), { recursive: true });
     work(dir);
   } finally {
@@ -120,28 +129,34 @@ function inWorkshop(work) {
 test("the sandbox holds", { skip: process.platform !== "darwin" }, () =>
   inWorkshop((home) => {
     const dir = path.join(home, "tester");
-    mkdirSync(path.join(dir, "repo/.git/hooks"), { recursive: true });
-    mkdirSync(path.join(dir, "home"));
-    mkdirSync(path.join(dir, "tmp"));
+    for (const name of ["work", "mirror.git", "packages"])
+      mkdirSync(path.join(dir, name), { recursive: true });
     writeFileSync(path.join(home, "secret"), "x");
-    writeFileSync(path.join(dir, "repo/.git/config"), "");
+    writeFileSync(path.join(dir, "mirror.git/config"), "");
     const profile = path.join(dir, "sandbox.sb");
     writeFileSync(profile, sandboxProfile({ dir, home, readable: [] }));
     const runs = (script) =>
-      spawnSync("/usr/bin/sandbox-exec", ["-f", profile, "/bin/sh", "-c", script], {
-        cwd: path.join(dir, "repo"),
+      spawnSync("/usr/bin/sandbox-exec", ["-f", profile, "/bin/bash", "-c", script], {
+        cwd: path.join(dir, "work"),
       }).status === 0;
-    assert.ok(runs("echo a > file && cat file && mkdir -p .git/worktrees/x && echo a > ../tmp/t"));
+    assert.ok(runs("echo a > file && cat file && ln file second && cat ../mirror.git/config"));
     assert.ok(runs("sleep 5 & kill $!"), "it may end its own processes");
     assert.ok(!runs(`cat ${home}/secret`), "reads the account's files");
-    assert.ok(!runs(`echo a > ${dir}/state.json`), "writes beside the clone");
+    assert.ok(!runs(`ln ${home}/secret own`), "links the account's files into its folder");
+    assert.ok(!runs(`ln -s ${home}/secret soft && cat soft`), "reads through a link");
+    assert.ok(!runs(`echo a > ${dir}/state.json`), "writes beside its folder");
     assert.ok(!runs(`echo a > ${dir}/sandbox.sb`), "changes its own rules");
-    assert.ok(!runs("echo a >> .git/config"), "changes git's settings");
-    assert.ok(!runs("echo a > .git/hooks/post-checkout"), "leaves a hook");
-    assert.ok(!runs("mv .git git2"), "swaps the git folder");
-    assert.ok(!runs(`mv ${dir}/repo ${dir}/tmp/repo`), "swaps the clone");
+    assert.ok(!runs("echo a >> ../mirror.git/config"), "changes what the outer git reads");
+    assert.ok(!runs("echo a > ../packages/x"), "changes the packages");
+    assert.ok(!runs(`mv ${dir}/work ${dir}/other`), "swaps its folder");
     assert.ok(!runs("/usr/bin/curl -sm 5 https://github.com"), "reaches the network");
     assert.ok(!runs("/usr/bin/security list-keychains"), "asks the keychain");
+    assert.ok(
+      !runs("cp /usr/bin/security s && ./s find-generic-password -s none -w || ./s list-keychains"),
+    );
+    assert.ok(!runs("cp /bin/launchctl l && ./l submit -l branch-tester-probe -- /usr/bin/true"));
+    assert.ok(!runs("cp /usr/bin/open o && ./o -g -j -a Calculator"), "starts an app");
+    assert.ok(!runs("defaults write branch.tester.probe a 1"), "writes preferences");
     assert.ok(!runs(`kill -0 ${process.pid}`), "signals others");
   }),
 );
@@ -162,9 +177,11 @@ test("a run fetches GitHub's merge, posts the result once and a stale merge is n
         },
       }).trim();
     sh("origin", "git init -q --bare -b t3/trunk .");
-    writeFileSync(path.join(dir, "work/package-lock.json"), "{}");
+    for (const name of ["package.json", "package-lock.json"])
+      writeFileSync(path.join(dir, "src", name), "{}");
+    writeFileSync(path.join(dir, "src/scripts/import-stamp.mjs"), "");
     writeFileSync(
-      path.join(dir, "work/scripts/sketch-fast.mjs"),
+      path.join(dir, "src/scripts/sketch-fast.mjs"),
       `import { mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
@@ -174,18 +191,17 @@ writeFileSync("artifacts/local/receipts/fast-x.json", JSON.stringify({ head, ok:
 process.exit(1);
 `,
     );
-    sh("work", "git init -q -b t3/trunk . && git add . && git commit -qm base");
+    sh("src", "git init -q -b t3/trunk . && git add . && git commit -qm base");
     sh(
-      "work",
+      "src",
       "git push -q ../origin t3/trunk && git switch -qc branch && echo a > new && git add new",
     );
     sh(
-      "work",
+      "src",
       "git commit -qm change && git switch -q t3/trunk && git merge -q --no-ff -m m branch",
     );
-    sh("work", "git push -q ../origin HEAD:refs/pull/7/merge");
-    const head = sh("work", "git rev-parse branch");
-    sh(".", "git clone -q --no-checkout origin repo");
+    sh("src", "git push -q ../origin HEAD:refs/pull/7/merge");
+    const head = sh("src", "git rev-parse branch");
 
     const tool = (name, text) => {
       writeFileSync(path.join(dir, "bin", name), text);
@@ -203,7 +219,16 @@ process.exit(1);
       spawnSync(
         process.execPath,
         [path.join(REPO_ROOT, "scripts/branch-tester.mjs"), "--repo", repo, "--dir", dir].concat([
-          ...["--godot", process.execPath, "--queue", path.join(dir, "bin/queue"), "--only", "7"],
+          ...[
+            "--godot",
+            process.execPath,
+            "--queue",
+            path.join(dir, "bin/queue"),
+            "--only",
+            "7",
+            "--from",
+            path.join(dir, "origin"),
+          ],
         ]),
         {
           encoding: "utf8",
