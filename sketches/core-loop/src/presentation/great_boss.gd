@@ -6,6 +6,9 @@ extends Node3D
 const Arena := preload("res://src/boss/arena.gd")
 const GreatBout := preload("res://src/world/great_bout.gd")
 const GreatFight := preload("res://src/presentation/great_fight.gd")
+const GreatRows := preload("res://src/world/great_rows.gd")
+const GreatSidings := preload("res://src/world/great_sidings.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const GreatGround := preload("res://src/world/great_ground.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
@@ -80,11 +83,25 @@ static func _work_out() -> void:
 	_made = made
 
 
+# What the run has opened on the round that leads here.
+func _open_sidings() -> Array[bool]:
+	var out: Array[bool] = []
+	var flow: Object = ctx.flow
+	var given: ParkGiven = ctx.given
+	var def: Dictionary = flow.call("stage_def")
+	var ball: Dictionary = GreatRows.of(String(def.get("map", ""))).get("ball", {})
+	for siding: Dictionary in ball.get("sidings", []):
+		out.append(given != null and given.taken(GreatSidings.name_of(String(siding.id))))
+	return out
+
+
 func enter_arena(entry_velocity: Vector3) -> void:
 	var from := phase - 1 if _again else GreatBout.GROOVE
 	exit_arena()
 	prepare_arena()
 	settle_arena()
+	if _made.is_empty():
+		_work_out()
 	ground = GreatGround.new()
 	fight = GreatFight.new()
 	ctx.root.add_child(fight)
@@ -94,6 +111,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	for made in _made:
 		ground.lay(made)
 	fight.setup(ctx.player, ctx.camera, _sound(), ground, JSON.parse_string(FileAccess.get_file_as_string(PLAN)))
+	fight.light_climb(_open_sidings())
 	ctx.events.heat_laid.emit(fight.works)
 	var _began := fight.began.connect(_begin_phase)
 	fight.bout.kindled.connect(func(_at: Vector3) -> void: _band_stands("open"))

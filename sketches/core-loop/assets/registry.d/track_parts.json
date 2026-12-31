@@ -8,7 +8,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/track/build_track_parts.py",
-    "note": "a gateway of pale clay blocks in the valley wall, shut with glazed brick; size [6, 27, 42]"
+    "note": "a gateway of pale clay blocks over a siding, 22 m clear; size [6, 27, 42]"
    }
   },
   {
@@ -86,6 +86,28 @@
    "provenance": {
     "recipe": "tools/blender/track/build_track_parts.py",
     "note": "a bell of one metre, its clapper, its gate and the cups on the gate's beam, each its own mesh"
+   }
+  },
+  {
+   "id": "track_brick",
+   "path": "res://assets/models/world_four/track_brick.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/sidings_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "the glazed brick that shuts a gateway: whole, and one brick by itself with the dark sheet between them"
+   }
+  },
+  {
+   "id": "track_points",
+   "path": "res://assets/models/world_four/track_points.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/sidings_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "the points of a siding: post, turning hand, a link of the tongue, its mark, a lamp on a rod and a flame, each its own mesh"
    }
   }
  ]

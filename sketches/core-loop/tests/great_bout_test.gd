@@ -231,7 +231,7 @@ func _initialize() -> void:
 		bout.step(1.0 / 90)
 		jump = maxf(jump, turned.get_rotation_quaternion().angle_to(bout.body().skin.global_basis.get_rotation_quaternion()) * 90.0)
 		turned = bout.body().skin.global_basis
-	t.check("the solid itself does not turn, so nobody on top is struck faster than it rolls", bout.body().global_basis.is_equal_approx(bout.global_basis) and not turned.is_equal_approx(bout.global_basis))
+	var _solid := t.check("the solid itself does not turn, so nobody on top is struck faster than it rolls", bout.body().global_basis.is_equal_approx(bout.global_basis) and not turned.is_equal_approx(bout.global_basis))
 	t.check("its skin never jerks, however it is pushed", jump < 10.0, "%.1f rad/s" % jump)
 	hand.at.y = 500
 	for i in 120:

@@ -219,15 +219,11 @@ func _show_shadow() -> void:
 		patch.modulate = Color(1, 1, 1, lerpf(SHADOW_DARK.y, SHADOW_DARK.x, far))
 
 
-# The mark of the lap nearest to the player as it is passed next, and in how many seconds. Below 0 just after a pass.
+# The mark nearest to the player that is passed next or was just now, and in how many seconds. Below 0 just after a pass.
 func _next_pass(here: Vector3) -> Vector2:
-	var lap := stone.path.lap_s()
 	var out := Vector2(0.0, INF)
-	var mark := stone.path.nearest(here)
-	for m: float in [mark, stone.path.lap_m() - mark] if stone.path.returns else [mark]:
-		var wait := stone.path.wait_on_lap(m, stone.clock)
-		if wait > lap * 0.5:
-			wait -= lap
+	for m in stone.path.marks_near(here):
+		var wait := stone.path.passes(m, stone.clock)
 		if absf(wait) < absf(out.y):
 			out = Vector2(m, wait)
 	return out

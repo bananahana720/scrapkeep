@@ -1,7 +1,7 @@
 extends Node3D
 # Bells in a row, each in a gate of timber that a ball rolls through. Its clapper hangs down to where the ball comes, so whoever
 # rolls into it rings it. Nothing of a bell is solid, only the legs of its gate: it rings and the ball rolls on as it was.
-# A bell that has rung once stays "lit" for as long as its stage stands. It moves no points: the great ball has one way only.
+# Each says in "sets" what it moves, and is "lit" for as long as that is what counts, see light().
 #
 # `rows` are great_rows.gd "bells".
 
@@ -10,6 +10,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 # `hard` 0 to 1 is how hard, `way` where the ball was going.
 signal rung(which: int, hard: float, way: Vector3)
+signal lamps_changed
 
 # The clapper's foot over the ground, and how wide it is over the mouth of its bell.
 const FOOT_UP_M := 1.25
@@ -27,7 +28,7 @@ const LEG_THICK := 0.10
 const REST_S := 0.45
 const HARD_AT := 40.0
 
-# Each: "at" on the ground, "mouth_m", "hung_m" how high it hangs, "size" of its gate, "turn", "note", "lit", "rest".
+# Each: "at" on the ground, "mouth_m", "hung_m" how high it hangs, "size" of its gate, "turn", "note", "sets", "lit", "rest".
 var bells: Array[Dictionary] = []
 var _ball: PlayerBall
 var _was := Vector3.INF
@@ -41,7 +42,7 @@ func hang(ball_ref: PlayerBall, rows: Array, ground: Callable) -> void:
 		at.y = ground.call(at.x, at.z)
 		var hung: float = LIP_UP_M + (LIP_UP + TALL) * float(row.mouth_m)
 		var one := {"at": at, "mouth_m": float(row.mouth_m), "hung_m": hung, "size": hung / HUNG_AT, "turn": Basis(Vector3.UP, deg_to_rad(row.yaw_deg)),
-			"note": int(row.note), "lit": false, "rest": 0.0}
+			"note": int(row.note), "sets": String(row.sets), "lit": false, "rest": 0.0}
 		bells.append(one)
 		for side: float in [-1.0, 1.0]:
 			stand_leg(one, side)
@@ -61,6 +62,13 @@ func stand_leg(bell: Dictionary, side: float) -> void:
 
 func foot(bell: Dictionary) -> Vector3:
 	return bell.at + Vector3.UP * FOOT_UP_M
+
+
+# The lamps of all bells that set this burn, and no others.
+func light(sets: String) -> void:
+	for bell in bells:
+		bell.lit = bell.sets == sets
+	lamps_changed.emit()
 
 
 func _physics_process(delta: float) -> void:
@@ -84,5 +92,4 @@ func step(delta: float) -> void:
 		if velocity.length() < 1.0:
 			continue
 		bell.rest = REST_S
-		bell.lit = true
 		rung.emit(i, clampf(velocity.length() / HARD_AT, 0.15, 1.0), velocity.normalized())

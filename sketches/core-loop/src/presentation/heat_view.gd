@@ -118,7 +118,7 @@ func _view(r: Dictionary) -> Node3D:
 				gap.emitting = false
 				view.add_child(gap)
 		"draught":
-			view.add_child(_embers(r.size))
+			view.add_child(embers(r.size))
 		"gate":
 			color = SOOT if r.row.get("form", "") == "post" else CLAY
 		"lamp":
@@ -360,7 +360,7 @@ static func flames(size: Vector3, blue: bool) -> GPUParticles3D:
 
 
 # Air is seen by what it carries: sparks along the whole draught, faster than a ball rolls.
-static func _embers(size: Vector3) -> GPUParticles3D:
+static func embers(size: Vector3) -> GPUParticles3D:
 	var out := cloud(int(clampf(size.x * size.z * 0.06, 40.0, 320.0)), 1.5, Vector2(0.4, 0.4), Color(1.0, 0.7, 0.3, 0.9), Color(1.0, 0.25, 0.05, 0.0))
 	var way: ParticleProcessMaterial = out.process_material
 	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX

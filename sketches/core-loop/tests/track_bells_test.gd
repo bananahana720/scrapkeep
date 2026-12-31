@@ -1,9 +1,10 @@
 extends SceneTree
 
 # PLANT --plant-dumb -> [each bell rings once, in the order they hang]
+# PLANT --plant-dark -> [the lamps of the bells burn whose siding is set, and no others]
 # PLANT --plant-wall -> [the ball rolls through all nine and keeps its speed]
 
-# The bells of the great track: a ball that rolls through their gates rings each once, lights it, and is not slowed.
+# The bells of the great track: a ball that rolls through their gates rings each once and is not slowed. Lamps burn on the bells of the siding that is set.
 # guards: src/world/track_bells.gd src/presentation/bell_view.gd src/presentation/groove_view.gd src/presentation/great_stone.gd
 
 const GreatRows := preload("res://src/world/great_rows.gd")
@@ -37,7 +38,9 @@ func _flat(_x: float, _z: float) -> float:
 
 
 func _run() -> void:
-	var rows: Array = GreatRows.of("park_track").bells
+	var all: Array = GreatRows.of("park_track").bells
+	# The stair. The others hang one by one beside the sidings.
+	var rows := all.slice(0, 9)
 	var ball := Ball.new()
 	var bells := TrackBells.new()
 	root.add_child(bells)
@@ -82,7 +85,16 @@ func _run() -> void:
 	var falls := range(1, heard.size()).all(func(i: int) -> bool: return heard[i] < heard[i - 1])
 	var _note := t.check("every one a note lower than the one before", heard.size() == rows.size() and falls, str(heard))
 	var _free := t.check("the ball rolls through all nine and keeps its speed", free)
-	var _lit := t.check("and each stays lit", bells.bells.all(func(bell: Dictionary) -> bool: return bell.lit))
+	var dark := bells.bells.all(func(bell: Dictionary) -> bool: return not bell.lit)
+	if not T.plant_active("--plant-dark"):
+		bells.light("water")
+	var burning := bells.bells.filter(func(bell: Dictionary) -> bool: return bell.lit).map(func(bell: Dictionary) -> String: return bell.sets)
+	var _lit := t.check("the lamps of the bells burn whose siding is set, and no others", dark and burning == ["water", "water", "water"], str(burning))
+	bells.light("")
+	var _out := t.check("and go out with it", bells.bells.all(func(bell: Dictionary) -> bool: return not bell.lit))
+	for id: String in ["wind", "water", "hoist"]:
+		var _sets := t.check("each siding has bells on the stair and one in its yard", rows.filter(func(row: Dictionary) -> bool: return row.sets == id).size() == 3
+			and all.slice(9).filter(func(row: Dictionary) -> bool: return row.sets == id).size() == 1, id)
 	var _laid := t.check("a ball that is put down beside a bell does not ring it", _put_down(bells, ball) == 0)
 
 	var stone := GreatStone.make()

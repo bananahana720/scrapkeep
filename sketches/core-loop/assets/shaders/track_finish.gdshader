@@ -16,6 +16,9 @@ const vec4 SKIN[FINISHES] = { vec4(0.0, 0.90, 0.42, 0.34), vec4(0.0, 0.90, 0.60,
 // Metres of a patch.
 const float PATCH_M[FINISHES] = { 2.4, 2.0, 0.9, 0.5, 1.3, 0.5, 1.0 };
 const int GLAZE = 4;
+// Pale marks and flames keep a little light of their own, so that they are read at night.
+const int LAMP = 5;
+const float LAMP_KEEPS = 0.45;
 // danger: the great stone while it is hot and rolls at the ball
 const vec3 GLOW = vec3(1.0, 0.13, 0.01);
 
@@ -75,4 +78,7 @@ void fragment() {
 	ROUGHNESS = clamp(mix(skin.y, skin.z, worn) + 0.18 * (small - 0.5), 0.05, 1.0);
 	SPECULAR = 0.4;
 	EMISSION = GLOW * heat * (1.3 + 1.6 * corner) + rubbed * loose * 0.55;
+	if (finish == LAMP) {
+		EMISSION += look * LAMP_KEEPS;
+	}
 }

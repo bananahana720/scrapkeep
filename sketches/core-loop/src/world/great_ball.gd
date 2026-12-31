@@ -66,8 +66,13 @@ var _thrown := false
 
 
 func setup(ball_ref, rows: Array, start_s := 0.0, there_and_back := false) -> void:
-	ball = ball_ref
 	path.setup(rows, there_and_back)
+	put(ball_ref, start_s)
+
+
+# Puts it on `path` as that is.
+func put(ball_ref: Object, start_s := 0.0) -> void:
+	ball = ball_ref
 	clock = start_s
 	_thrown = false
 	now = path.where(clock)

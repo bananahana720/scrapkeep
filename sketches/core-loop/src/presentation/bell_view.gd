@@ -1,6 +1,6 @@
 extends Node3D
-# The bells of world/track_bells.gd as they are seen and heard. A rung bell rocks, its clapper swings, and the cups on its beam
-# burn from then on. At rest nothing here costs anything.
+# The bells of world/track_bells.gd as they are seen and heard. A rung bell rocks and its clapper swings. On its beam
+# stand low black wicks, and tall flames while its siding is set. At rest nothing here costs anything.
 
 const TrackBells := preload("res://src/world/track_bells.gd")
 const GreatStone := preload("res://src/presentation/great_stone.gd")
@@ -9,7 +9,7 @@ const BELL: PackedScene = preload("res://assets/models/world_four/track_bell.glb
 
 const SEEN_M := 520.0
 const LAMP := Color(1.0, 0.93, 0.76)
-const LAMP_LIT := 0.8
+const LAMP_LIT := 1.5
 # The clapper swings out this far and is still after so long. The bell itself follows it a little.
 const SWINGS := 0.62
 const ROCKS := 0.16
@@ -33,16 +33,18 @@ func show_bells(bells: TrackBells, heard: Callable) -> void:
 	for bell in bells.bells:
 		_views.append(_view(bell))
 	var _heard := bells.rung.connect(_ring)
+	var _lamps := bells.lamps_changed.connect(_light)
+	_light()
 	set_process(false)
 
 
-# Children: "Frame", "Lamps", and under "Hung" the bell and its clapper.
+# Children: "Frame", "Lamps", "Flames", and under "Hung" the bell and its clapper.
 func _view(bell: Dictionary) -> Node3D:
 	var out: Node3D = BELL.instantiate()
 	GreatStone.dress(out)
 	add_child(out)
 	out.transform = Transform3D(bell.turn, bell.at)
-	for id: String in ["Frame", "Lamps"]:
+	for id: String in ["Frame", "Lamps", "Flames"]:
 		var part: Node3D = out.get_node(id)
 		part.scale = Vector3.ONE * bell.size
 	var hung: Node3D = out.get_node("Bell")
@@ -51,16 +53,20 @@ func _view(bell: Dictionary) -> Node3D:
 	var clapper: Node3D = out.get_node("Clapper")
 	clapper.position.y = bell.hung_m
 	clapper.scale = Vector3.ONE * (bell.hung_m - TrackBells.FOOT_UP_M)
+	(out.get_node("Flames") as MeshInstance3D).material_override = _lit
 	for part: MeshInstance3D in out.find_children("*", "MeshInstance3D", true, false):
 		part.visibility_range_end = SEEN_M
 	return out
 
 
+func _light() -> void:
+	for i in _views.size():
+		(_views[i].get_node("Flames") as MeshInstance3D).visible = _bells.bells[i].lit
+
+
 func _ring(which: int, hard: float, way: Vector3) -> void:
 	var bell := _bells.bells[which]
 	var view := _views[which]
-	var lamps: MeshInstance3D = view.get_node("Lamps")
-	lamps.material_override = _lit
 	_going[which] = {"since": 0.0, "hard": hard, "axis": (view.basis.inverse() * way).cross(Vector3.DOWN).normalized()}
 	set_process(true)
 	var at := _bells.to_global(bell.at + Vector3.UP * bell.hung_m * 0.7)
