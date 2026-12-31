@@ -815,6 +815,9 @@ func _flush_hits() -> Dictionary:
 		if Thunder.moves(hit["kind"]):
 			by_ball = true
 			shake = maxf(shake, maxf(base_shake, lerpf(THROW_SHAKE[0], THROW_SHAKE[1], throw_share(throw)) if throw >= 0.0 else 0.0))
+		elif hit["stop"]:
+			# A bomb or a special's blast is no gunfire: it shakes a little, without a kick or a zoom.
+			shake = maxf(shake, base_shake * float(Thunder.BLAST_SHAKE))
 		crit = crit or hit["crit"]
 		shear = shear or bool(hit.get("shear", false))
 		var enemy_ref = hit.get("enemy")
@@ -875,7 +878,9 @@ func _flush_hits() -> Dictionary:
 		if vfx != null and vfx.has_method("impact_spray"):
 			var finish: Dictionary = lead.look.finish.merged({"bare": WardenIron.SHED}) if lead["iron"] else lead.look.finish
 			vfx.impact_spray(lead["contact"], impact_dir, float(weight["fx_scale"]) * lerpf(0.7, 1.0, share), finish)
-		if audio != null and weight["body"] != "" and by_ball:
+		# The fall of a big machine keeps its deep voice, whoever brought it down.
+		var big_fall: bool = weight.get("fact", "") == "enemy_killed" and weight.get("weight", "") in ["massive", "climax"]
+		if audio != null and weight["body"] != "" and (by_ball or big_fall):
 			audio.play("enemy_struck", weight["body_db"], weight["body_ratio"], "SFX", weight["body"])
 		if by_ball:
 			rumble("ram", lerpf(0.45, 1.0, share) * Thunder.share(wrecked, "pad"))

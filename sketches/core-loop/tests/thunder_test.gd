@@ -13,7 +13,7 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
 # The ball owns the thunder (src/core/thunder.gd):
-#   a  switched off, which it is at the start, a shot and a gun's kill move camera and pad as before
+#   a  switched off a shot and a gun's kill move camera and pad as before
 #   b  switched on, neither does, whatever it hits or wrecks
 #   c  the ball's own hits always do: a wreck more than a knock, and never more than with the switch off
 #   d  four wrecks of the ball close together break a crowd, once; three do not, and four of a gun do not
@@ -44,7 +44,7 @@ func _run() -> void:
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
-	t.check("a off at the start", not Thunder.on)
+	t.check("a on at the start", Thunder.on)
 	_game.ctx.calm = true
 	_game.flow.press_start()
 	_game.flow.choose_class(0)

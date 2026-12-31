@@ -655,7 +655,7 @@ func _save_beside(dir: String) -> void:
 func _read_dev_flags() -> void:
 	sandbox = sandbox or (_launch_flag(SANDBOX_FLAG) and ResourceLoader.exists(SANDBOX_PATH))
 	dev = dev or sandbox or _launch_flag("--dev")
-	Thunder.on = _launch_flag(Thunder.FLAG)
+	Thunder.on = not _launch_flag(Thunder.FLAG)
 
 
 func _prepare_menu_core() -> void:
