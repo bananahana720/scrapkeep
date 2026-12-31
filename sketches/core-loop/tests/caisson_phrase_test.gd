@@ -9,6 +9,7 @@ extends SceneTree
 # pieces, every blow warned and escapable, the relief valve, the mark at the edge, and nothing while he lies open.
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 const Fight := preload("res://src/combat/caisson_fight.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
@@ -50,15 +51,6 @@ class Ground:
 		return Vector3(x, up, z)
 
 
-class Events:
-	@warning_ignore("unused_signal")
-	signal world_fact(name: String, at: Vector3)
-	@warning_ignore("unused_signal")
-	signal caisson_roof(at: Vector3)
-	@warning_ignore("unused_signal")
-	signal caisson_knock(at: Vector3, speed: float)
-
-
 class Brood:
 	var home: Variant
 	func alive() -> Array:
@@ -77,8 +69,8 @@ class Ctx:
 
 class Fleet:
 	var ctx := Ctx.new()
-	var bus := Events.new()
-	func events() -> Events:
+	var bus := GameEvents.new()
+	func events() -> GameEvents:
 		return bus
 	func spawn_guard(_at: Vector3, _from: Vector3) -> Brood:
 		return Brood.new()
@@ -282,6 +274,7 @@ class Yard:
 		return false
 
 	func close() -> void:
+		boss.fleet.bus.free()
 		arena.free()
 
 
