@@ -6,7 +6,7 @@ What Scrapkeep is, who it is for, and how to choose when two good things collide
 
 You are a wrecking ball with momentum, in a place that rewards curiosity. Scrapkeep is a single-player 3D wrecking-ball run-and-gun roguelite with role-playing growth: roll, bank, launch, grapple, shoot on the move and smash through open parks, build a pilot's kit, and beat the machines that run the place.
 
-The target is a finished alpha of about 90 minutes over several runs together, with 45 to 55 minutes for one won run. It must be good enough to impress somebody who makes games for a living. Its first player is the owner, who judges whether it is fun. We judge whether it is ready to be played.
+The target is a finished alpha of at least 90 minutes over several runs together, with 45 to 55 minutes for one won run. It must be good enough to impress somebody who makes games for a living. Its first player is the owner, who judges whether it is fun. We judge whether it is ready to be played.
 
 Its taste: rule-breaking roguelite synergies, tactile mechanical gunplay, salvage and tinkering energy, high-risk greed, and crunchy retro-tech and analog feedback.
 
