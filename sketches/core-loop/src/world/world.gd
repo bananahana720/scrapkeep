@@ -2378,6 +2378,7 @@ func tell_horde() -> void:
 	if crowd.rhythm == null or ctx.calm:
 		return
 	var bus: GameEvents = ctx.events
+	var drawn: Object = view
 	var ball := _ball_now()
 	var at := crowd.take_horde(Vector2(ball.x, ball.z))
 	if at.is_finite():
@@ -2386,14 +2387,14 @@ func tell_horde() -> void:
 		var place: Vector3 = ground.call(&"drop_point", at.x, at.y, 2.0)
 		_horde_at = place
 		bus.event_announced.emit("horde", Director.CrowdRhythm.SIGN_S, place)
-		if view != null:
-			view.call(&"show_horde", true, place)
+		if drawn != null:
+			drawn.call(&"show_horde", true, place)
 	elif _horde_told != null and (_horde_told != crowd.rhythm or crowd.rhythm.phase != Director.CrowdRhythm.Phase.SIGN):
 		if _horde_told == crowd.rhythm:
 			bus.event_started.emit("horde")
 		_horde_told = null
-		if view != null:
-			view.call(&"show_horde", false)
+		if drawn != null:
+			drawn.call(&"show_horde", false)
 
 
 ## Where a told horde lands and how much of its sign is over. Empty when none is on its way.

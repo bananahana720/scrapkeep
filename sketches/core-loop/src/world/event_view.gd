@@ -326,12 +326,14 @@ func show_horde(coming: bool, gate := Vector3.ZERO) -> void:
 		_horde_mast = HordeMast.new()
 		add_child(_horde_mast)
 	var way := gate
-	if player != null:
-		var ball: Vector3 = player.call(&"shown_position")
+	var seen_from: Object = player
+	if seen_from != null:
+		var ball: Vector3 = seen_from.call(&"shown_position")
 		way -= ball
 	way.y = 0.0
 	var spot: Vector3 = gate + way.normalized() * MAST_BEHIND_M
-	var ground: Vector3 = terrain.call(&"drop_point", spot.x, spot.z, 0.0)
+	var land: Object = terrain
+	var ground: Vector3 = land.call(&"drop_point", spot.x, spot.z, 0.0)
 	_horde_mast.raise_at(ground)
 
 
