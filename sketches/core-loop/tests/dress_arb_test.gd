@@ -81,8 +81,55 @@ func _check_lining(arena: Node3D) -> void:
 	t.check("the lining behind the bank shows brick", picture != null and picture.get_width() > 0)
 
 
+# The colour a player sees on a lamp's iron cage, vertex paint included: orange is for things that hurt.
+func _check_lamp_cages(arena: Node3D) -> void:
+	var lamps := arena.find_children("MastLamp", "MeshInstance3D", true, false)
+	var loud := PackedStringArray()
+	for lamp: MeshInstance3D in lamps:
+		# The cage arrives in the world's see-through paint; a plain material is read the same way.
+		var material := lamp.get_active_material(1)
+		var colour := Color.WHITE
+		var lit := false
+		var painted := false
+		var screen_colours := false
+		if material is StandardMaterial3D:
+			var plain: StandardMaterial3D = material
+			colour = plain.albedo_color
+			lit = plain.emission_enabled
+			painted = plain.vertex_color_use_as_albedo
+			screen_colours = plain.vertex_color_is_srgb
+		elif material is ShaderMaterial:
+			var paint_of: ShaderMaterial = material
+			if paint_of.shader != ClearViewProps.PAINT:
+				loud += PackedStringArray(["a material this check cannot read"])
+				continue
+			colour = paint_of.get_shader_parameter("paint")
+			lit = paint_of.get_shader_parameter("energy") != 0.0
+			painted = paint_of.get_shader_parameter("vertex_paint")
+			screen_colours = paint_of.get_shader_parameter("vertex_srgb")
+		else:
+			loud += PackedStringArray(["a material this check cannot read"])
+			continue
+		if lit:
+			loud += PackedStringArray(["lit"])
+			continue
+		var paints := [Color.WHITE]
+		if painted:
+			paints = Array(lamp.mesh.surface_get_arrays(1)[Mesh.ARRAY_COLOR])
+		var base := colour.srgb_to_linear()
+		for paint: Color in paints:
+			var shown := (base * (paint.srgb_to_linear() if screen_colours else paint)).linear_to_srgb()
+			if shown.v > 0.83 or shown.s > 0.65:
+				loud += PackedStringArray(["#" + shown.to_html(false)])
+				break
+	@warning_ignore("return_value_discarded")
+	t.check("mast lamp cages show a muted, unlit colour", not lamps.is_empty() and loud.is_empty(),
+		"%d lamps, loud: %s" % [lamps.size(), ", ".join(loud)])
+
+
 func _check_dress(arena: Node3D, dressing: Node3D) -> void:
 	_check_lining(arena)
+	_check_lamp_cages(arena)
 	for part in Dress.FOUNDRY_PARTS + ["SpillwayRimStone"]:
 		t.check("foundry part exists: " + part, dressing.get_node_or_null(part) != null)
 	var stone_count := 0

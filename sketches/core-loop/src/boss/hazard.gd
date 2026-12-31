@@ -5,6 +5,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
 const Reach := preload("res://src/combat/reach.gd")
+const Roster := preload("res://src/combat/roster.gd")
 
 enum Shape { SECTOR, ANNULUS, LANE }
 enum { WARN, LIVE, DONE }
@@ -60,7 +61,12 @@ var warning_only := false
 var owner_voice := ""
 var mechanic_tag := ""
 # The kind of the machine whose blow this marks (Roster), empty for one of the world.
-var struck_by := ""
+var struck_by := "":
+	set(kind):
+		struck_by = kind
+		_of_boss = Roster.is_boss(kind)
+# A boss strikes here, not a machine: dark teeth stand across its rim. A shape, so it reads without colour too.
+var _of_boss := false
 var prev_fraction := 0.0
 
 var _painter
@@ -402,7 +408,7 @@ static func _flat(v: Vector3) -> Vector3:
 
 
 func descriptor() -> Dictionary:
-	var d := {"type": type, "tone": Palette.HAZARD if color == Palette.BRASS else color, "centre": centre, "reach": reach, "progress": fill_fraction(),
+	var d := {"type": type, "tone": color, "centre": centre, "reach": reach, "progress": fill_fraction(),
 		"live": state == LIVE}
 	if tall:
 		d["tall"] = true
@@ -428,8 +434,8 @@ func descriptor() -> Dictionary:
 			d.merge({"form": "lane", "dir": heading, "back": back, "length": length, "half_width": half_width})
 			if lane_front >= 0.0:
 				d["front_m"] = lane_front
-	if color == Palette.BRASS:
-		d["owner"] = Palette.BRASS
+	if _of_boss:
+		d["owner"] = Palette.CHARCOAL
 	if type == Threat.Type.WAVE:
 		d["front"] = front()
 	return d
@@ -440,7 +446,7 @@ func threat_kind() -> String:
 
 
 func is_hostile() -> bool:
-	return color == Palette.BRASS or Threat.stance(color) == "hostile"
+	return Threat.stance(color) == "hostile"
 
 
 func threat_at() -> Vector3:
