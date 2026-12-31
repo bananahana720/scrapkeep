@@ -1,22 +1,25 @@
-"""The Spillway dusk quail (ambient life record, ambient_kinds.gd "dusk_quail"; NB3 Tier-1 earth-tone rebuild).
+"""The Spillway dusk quail (ambient life record, ambient_kinds.gd "dusk_quail").
 
 A plump upright-chested desert quail in warm dove-taupe and shaded umber feathers with a soft buff belly, crisp cream
 throat bib and California-quail cheek/eyebrow arcs framing a dark umber face mask, layered scalloped folded wings, a
 short tapered wedge tail, thin taupe legs with 3 splayed forward toes + rear hallux, and the signature forward-curling
 teardrop comma-plume. 0.32 m tall to the plume crest, facing Godot -Z, origin on the ground.
 
-Bones: root, body (tail and layered wings ride it), head (mask, face arcs, beak, eyes), plume (child of head), leg_l, leg_r.
-Clips: idle (2.0 s: breathing, head bob and two pecks), move (1.2 s: brisk scurry), react (2.0 s: alert flick, crouch
-and flatten, plume laid back; seamless hold loop from 0.8 s).
+Bones: root, body (tail and layered wings ride it), head (mask, face arcs, beak, eyes), plume (child of head), and for each
+side leg_ (down to the heel), shin_ and toes_.
+Clips: idle (2.0 s: breathing, two pecks at the ground), move (1.2 s: five strides of 0.38 m, a run on straight legs; the
+body stays level and the head holds still), react (2.0 s: stretches up to look, then sits down on its folded legs with the
+neck drawn in and the plume laid back; the hold from 0.8 s only breathes).
 
   blender -b --threads 2 --python-exit-code 1 -P tools/blender/ambient/dusk_quail.py -- [--out FILE] [--stills DIR]
 """
 from pathlib import Path
+import math
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bmesh
-from _life import Critter, _B, _m
+from _life import Critter, _B, _m, tracks
 
 life = Critter("dusk_quail")
 
@@ -83,65 +86,105 @@ life.tube("plume", "plume",
            (0, 0.305, -0.104), (0, 0.290, -0.115)],
           [0.0120, 0.0102, 0.0094, 0.0124, 0.0172, 0.0132], sides=7, subsurf=1, cap=0.95)
 
-# Thin dark-taupe legs with feathered thigh cuffs + 3 splayed forward toes & rear hallux grounded at y = 0
-for s, bone in ((-1, "leg_l"), (1, "leg_r")):
-    x = 0.030 * s
-    life.ellipsoid(bone, "belly", (x, 0.066, 0.004), (0.020, 0.018, 0.020), subsurf=0, u=7, v=4)
-    life.capsule(bone, "leg", (x, 0.062, 0.004), (x, 0.009, -0.004), 0.0078, 0.0062, subsurf=0, u=6, v=4)
-    life.capsule(bone, "leg", (x, 0.007, -0.004), (x, 0.006, -0.034), 0.0052, 0.0038, subsurf=0, u=6, v=4)
-    life.capsule(bone, "leg", (x, 0.007, -0.004), (x + 0.014 * s, 0.006, -0.028), 0.0046, 0.0034, subsurf=0, u=5, v=4)
-    life.capsule(bone, "leg", (x, 0.007, -0.004), (x - 0.011 * s, 0.006, -0.028), 0.0046, 0.0034, subsurf=0, u=5, v=4)
-    life.capsule(bone, "leg", (x, 0.007, -0.004), (x, 0.006, 0.014), 0.0048, 0.0035, subsurf=0, u=5, v=4)
+# The body stands this much higher than it was modelled: a quail shows its legs.
+LIFT = 0.020
+for bone in ("body", "head", "plume"):
+    bm = life.part(bone).bm
+    bmesh.ops.translate(bm, verts=bm.verts[:], vec=(0, 0, LIFT))
 
+# Legs: a feathered drumstick back to the heel, a thin shank forward to the toes. (height, z) of hip, heel, toe joint
+HIP, HEEL, TOE = (0.112, 0.000), (0.060, 0.026), (0.010, 0.000)
+bones = []
+for s, side in ((-1, "l"), (1, "r")):
+    x = 0.030 * s
+    life.capsule("leg_" + side, "belly", (x, 0.102, 0.005), (x, 0.071, 0.0205), 0.024, 0.0115, subsurf=0, u=8, v=5)
+    life.capsule("leg_" + side, "leg", (x, 0.074, 0.019), (x, *HEEL), 0.0082, 0.0070, subsurf=0, u=6, v=4)
+    life.capsule("shin_" + side, "leg", (x, *HEEL), (x, *TOE), 0.0070, 0.0058, subsurf=0, u=6, v=4)
+    for dx, dz, r in ((0, -0.038, 0.0050), (0.018, -0.030, 0.0045), (-0.015, -0.030, 0.0045), (0, 0.016, 0.0045)):
+        life.capsule("toes_" + side, "leg", (x, 0.007, 0), (x + dx * s, 0.005, dz), r, r * 0.72, subsurf=0, u=5, v=3)
+    bones += [("leg_" + side, (x, *HIP), "body"), ("shin_" + side, (x, *HEEL), "leg_" + side), ("toes_" + side, (x, *TOE), "shin_" + side)]
+
+PIVOT = (0.118 + LIFT, 0.0)
 life.rig([
     ("root", (0, 0, 0), None),
-    ("body", (0, 0.118, 0.0), "root"),
-    ("head", (0, 0.2, -0.055), "body"),
-    ("plume", (0, 0.252, -0.068), "head"),
-    ("leg_l", (-0.030, 0.066, 0.004), "root"),
-    ("leg_r", (0.030, 0.066, 0.004), "root"),
-])
+    ("body", (0, *PIVOT), "root"),
+    ("head", (0, 0.2 + LIFT, -0.055), "body"),
+    ("plume", (0, 0.252 + LIFT, -0.068), "head"),
+] + bones)
 
-REST = {}
 
-life.cycle("idle", 2.0, {
-    "body": [(0, REST), (0.5, {"scale": (1, 1.025, 1)}), (1.0, {"rot": (-7, 0, 0), "scale": (1, 1.0, 1)}),
-             (1.3, {"rot": (-3, 0, 0)}), (1.5, {"rot": (-7, 0, 0)}), (1.75, {"scale": (1, 1.02, 1)})],
-    "head": [(0, REST), (0.3, {"rot": (10, 0, 0), "loc": (0, 0.004, 0.002)}), (0.6, {"rot": (6, 0, 4)}),
-             (0.9, {"rot": (8, 0, 0)}), (1.0, {"rot": (-42, 0, 0), "loc": (0, -0.012, -0.012)}),
-             (1.12, {"rot": (6, 0, 0)}), (1.3, {"rot": (-38, 0, 0), "loc": (0, -0.01, -0.01)}),
-             (1.45, {"rot": (4, 0, -3)}), (1.7, {"rot": (2, 0, 0)})],
-    "plume": [(0, REST), (0.5, {"rot": (-6, 0, 5)}), (1.0, {"rot": (14, 0, 0)}), (1.12, {"rot": (-10, 0, -4)}),
-              (1.5, {"rot": (6, 0, 3)})],
-})
+def turned(v, deg):
+    a = math.radians(deg)
+    return (v[0] * math.cos(a) - v[1] * math.sin(a), v[0] * math.sin(a) + v[1] * math.cos(a))
 
-half = 2 / 30.0
-legs = {"leg_l": [], "leg_r": []}
-body, head, plume = [], [], []
-for i in range(18):
-    t = round(i * half, 4)
-    swing = 50 if i % 2 == 0 else -50
-    legs["leg_l"].append((t, {"rot": (swing, 0, 0)}))
-    legs["leg_r"].append((t, {"rot": (-swing, 0, 0)}))
-    body.append((t, {"loc": (0, 0.012 if i % 2 == 0 else 0.0, 0), "rot": (-9, 0, 3 if i % 4 < 2 else -3)}))
-    head.append((t, {"rot": (6 if i % 2 == 0 else -2, 0, 0)}))
-    plume.append((t, {"rot": (18 + (5 if i % 2 == 0 else -3), 0, 0)}))
-life.cycle("move", 1.2, {"body": body, "head": head, "plume": plume, **legs})
 
-DUCK = {
-    "body": {"loc": (0, -0.05, 0.004), "rot": (0, 0, 0), "scale": (1.16, 0.55, 1.1)},
-    "head": {"loc": (0, -0.03, 0.02), "rot": (-18, 0, 0)},
-    "plume": {"rot": (72, 0, 0), "loc": (0, 0, 0.004)},
-    "leg_l": {"scale": (1, 0.4, 1), "loc": (0, -0.012, 0)},
-    "leg_r": {"scale": (1, 0.4, 1), "loc": (0, -0.012, 0)},
-}
-BREATH = {"body": {"loc": (0, -0.05, 0.004), "rot": (0, 0, 0), "scale": (1.17, 0.575, 1.11)}}
-react = {}
-for bone in ("body", "head", "plume", "leg_l", "leg_r"):
-    ducked = DUCK[bone]
-    react[bone] = [(0, REST), (0.1, {"scale": (1, 1.06, 1)} if bone == "body" else
-                                   ({"rot": (14, 0, 0)} if bone in ("head", "plume") else REST)),
-                   (0.55, ducked), (0.8, ducked), (1.4, BREATH.get(bone, ducked)), (2.0, ducked)]
-life.oneshot("react", 2.0, react, loop_from=0.8)
+def turn_of(rest, now):
+    return (math.degrees(math.atan2(now[1], now[0]) - math.atan2(rest[1], rest[0])) + 180) % 360 - 180
+
+
+def reach(side, y, pitch, up, along, toe):
+    """The turns of one leg that put the toe joint `up` over and `along` behind its standing place, under a body that has
+    moved by y and pitch. toe: how far the toes hang down."""
+    hip = turned((HIP[0] - PIVOT[0], HIP[1] - PIVOT[1]), pitch)
+    hip = (hip[0] + PIVOT[0] + y, hip[1] + PIVOT[1])
+    upper, lower = (HEEL[0] - HIP[0], HEEL[1] - HIP[1]), (TOE[0] - HEEL[0], TOE[1] - HEEL[1])
+    a, b = math.hypot(*upper), math.hypot(*lower)
+    to = (TOE[0] + up - hip[0], TOE[1] + along - hip[1])
+    far = math.hypot(*to)
+    d = min(max(far, abs(a - b) + 1e-4), (a + b) * 0.9995)
+    dy, dz = to[0] / far, to[1] / far
+    on = (a * a - b * b + d * d) / (2 * d)
+    off = math.sqrt(max(a * a - on * on, 0.0))  # the heel bends back
+    heel = (dy * on + dz * off, dz * on - dy * off)
+    first, second = turn_of(upper, heel), turn_of(lower, (dy * d - heel[0], dz * d - heel[1]))
+    return {"leg_" + side: {"rot": (first - pitch, 0, 0)}, "shin_" + side: {"rot": (second - first, 0, 0)},
+            "toes_" + side: {"rot": (-second - toe, 0, 0)}}
+
+
+def pose(y=0.0, pitch=0.0, yaw=0.0, roll=0.0, neck=(0.0, 0.0), nod=0.0, look=0.0, plume=0.0, breath=0.0, left=(0.0, 0.0, 0.0), right=(0.0, 0.0, 0.0)):
+    """neck: how far the head goes up and back. nod: plus lifts the beak. left, right: up, along, toe of each foot."""
+    return {
+        "body": {"loc": (0, y, 0), "rot": (pitch, yaw, roll), "scale": (1 + breath, 1 + breath, 1)},
+        "head": {"loc": (0, neck[0], neck[1]), "rot": (nod - pitch, look - yaw, -roll)},
+        "plume": {"rot": (plume, 0, 0)},
+        **reach("l", y, pitch, *left), **reach("r", y, pitch, *right),
+    }
+
+
+life.cycle("idle", 2.0, tracks([
+    (0, pose()), (8, pose(nod=6, look=14, breath=0.015, plume=-4)), (15, pose(nod=4, look=18, plume=2)), (22, pose(pitch=-6, nod=-6, look=4, plume=4)),
+    (27, pose(y=-0.018, pitch=-34, neck=(-0.004, -0.008), nod=-62, plume=16)), (30, pose(y=-0.012, pitch=-28, neck=(0, -0.002), nod=-40, plume=-6)),
+    (33, pose(y=-0.020, pitch=-36, neck=(-0.004, -0.010), nod=-66, plume=16)), (40, pose(pitch=-8, nod=2, look=-6, plume=-10)),
+    (46, pose(nod=8, look=-16, breath=0.012, plume=6)), (54, pose(nod=3, look=-12, plume=-2)),
+]))
+
+# Five strides a clip at 1.6 m a second. A foot stands for less than a third of its stride and goes back as fast as the quail runs.
+STRIDES, STRIDE, DUTY = 5, 0.384, 0.30
+
+
+def step(phase):
+    p = phase % 1.0
+    half = STRIDE * DUTY / 2
+    if p < DUTY:
+        off = max(0.0, (p / DUTY - 0.6) / 0.4)
+        return (0.021 * off * off, -half + STRIDE * p, 32 * off * off)
+    q = (p - DUTY) / (1 - DUTY)
+    ease = q * q * (3 - 2 * q)
+    return (0.021 * (1 - q) ** 2 + 0.040 * math.sin(math.pi * q ** 0.75), half - 2 * half * ease, 32 * (1 - ease) + 24 * math.sin(math.pi * q) * (1 - q))
+
+
+frames = []
+for i in range(36):
+    f = i / 36 * STRIDES
+    bob = math.cos(2 * math.tau * (f - DUTY / 2))
+    frames.append((i, pose(y=-0.012 - 0.004 * bob, pitch=-9, yaw=3 * math.sin(math.tau * f), roll=3 * math.cos(math.tau * (f - DUTY / 2)), neck=(0.004 * bob, -0.004), nod=-2,
+                           plume=14 + 5 * math.cos(2 * math.tau * (f - 0.3)), left=step(f), right=step(f + 0.5))))
+life.cycle("move", 1.2, tracks(frames))
+
+SIT = dict(y=-0.056, pitch=4, neck=(-0.026, 0.016), nod=-4, plume=58)
+life.oneshot("react", 2.0, tracks([
+    (0, pose()), (4, pose(y=0.004, pitch=8, neck=(0.012, 0), nod=8, look=10, plume=-12)), (8, pose(y=0.003, pitch=8, neck=(0.012, 0), nod=6, look=-14, plume=-6)),
+    (15, pose(**{**SIT, "y": -0.060, "plume": 66})), (20, pose(**SIT)), (24, pose(**SIT)), (42, pose(**{**SIT, "breath": 0.03})), (57, pose(**SIT)), (60, pose(**SIT)),
+]), loop_from=0.8)
 
 life.finish()

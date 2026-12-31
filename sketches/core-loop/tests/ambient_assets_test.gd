@@ -28,9 +28,10 @@ const HOOF_LOW := -0.02
 const WALKERS := {
 	"pit_burro": {"bends": ["shin_fl", "shin_fr", "shin_bl", "shin_br"], "swing": 0.4, "low": -0.01},
 	"puddle_toad": {"bends": ["hand_l", "hand_r", "shin_l", "shin_r"], "swing": 0.4, "low": -0.01},
+	"dusk_quail": {"bends": ["shin_l", "shin_r"], "swing": 0.4, "low": -0.01},
 	"horned_lizard": {"bends": ["shin_fl", "shin_fr", "shin_bl", "shin_br"], "swing": 0.3, "low": -0.01},
 }
-const LEG_PARTS := ["leg", "shin", "hoof", "foot", "arm", "hand"]
+const LEG_PARTS := ["leg", "shin", "hoof", "foot", "toes", "arm", "hand"]
 const STEPS := 30
 # A hoof counts as landed under this height, in metres; two hooves land at least this many steps apart.
 const HOOF_DOWN := 0.01
