@@ -292,6 +292,25 @@ test("whether it is a draft is asked of GitHub when the run starts, and no answe
   }
 });
 
+test("a closed pull request takes the place of its own CI run, on no machine and without a gate", () => {
+  const letGo = read(".github/workflows/let-go.yml");
+  const groupOf = (text) => text.match(/^ {2}group: (.*)$/m)[1];
+  const fill = (text, context) =>
+    text.replace(/\$\{\{(.*?)\}\}/g, (_, expression) => evaluate(expression, context));
+  const [, name] = workflow.match(/^name: (.*)$/m);
+  const github = { ...pull("t3/trunk", "some-work").github, workflow: name, run_id: 9 };
+  github.event = { pull_request: { number: 7 } };
+  assert.equal(fill(groupOf(workflow), { github }), "ci-CI-pr-7");
+  assert.equal(fill(groupOf(letGo), { github }), "ci-CI-pr-7");
+  assert.match(letGo, /^ {4}types: \[closed\]$/m);
+  assert.match(letGo, /^ {2}cancel-in-progress: true$/m);
+  const jobs = Object.values(readJobs(letGo));
+  assert.deepEqual(
+    jobs.map((block) => [jobKey(block, "if"), /gate/i.test(jobKey(block, "name"))]),
+    [["false", false]],
+  );
+});
+
 test("every output the gate asks for is the one of the same name in changes", () => {
   const { changes } = readJobs(workflow);
   for (const { asks } of Object.values(JOB_RULES)) {
