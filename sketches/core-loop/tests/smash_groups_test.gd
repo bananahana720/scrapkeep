@@ -469,8 +469,9 @@ func _wash_flies() -> void:
 	for i in 90:
 		show.step(0.05)
 	var hang := rest.find_children("Cloth_*", "Node3D", true, false).filter(func(cloth: Node3D) -> bool: return cloth.visible and cloth.scale.x > 0.01)
-	_t.check("the wind takes every cloth of a drying line", hang.is_empty(), "%d still hang" % hang.size())
-	line["visual"].free()
+	var _calm: bool = _t.check("the wind takes every cloth of a drying line", hang.is_empty(), "%d still hang" % hang.size())
+	var whole: Node3D = line["visual"]
+	whole.free()
 	show.free()
 
 
