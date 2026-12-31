@@ -71,3 +71,12 @@ func has_tubes() -> bool:
 
 func in_tube(point: Vector3) -> bool:
 	return has_tubes() and ctx.terrain.in_tube(point)
+
+
+# Whether a machine in this square needs nothing but the ground's height for its step (terrain.gd).
+func firm_square(cx: int, cz: int, size: float, least: float) -> bool:
+	return not (is_instance_valid(ctx.flow) and ctx.flow.in_arena) and ctx.terrain.has_method("firm_square") and ctx.terrain.firm_square(cx, cz, size, least)
+
+
+func firm_key() -> Vector3i:
+	return ctx.terrain.firm_key() if ctx.terrain.has_method("firm_key") else Vector3i.ZERO

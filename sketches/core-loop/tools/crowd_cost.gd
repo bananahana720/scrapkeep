@@ -141,6 +141,7 @@ func _run() -> void:
 			i += 1
 		_recording = false
 		var row := {"stage": _stage, "machines": count, "alive": LoadSlot.living(_slots), "within_30_m": snappedf(near / i, 0.1),
+			"native": _game.combat.crowd_table().is_native_active(),
 			"tick_ms": _stats(_steps)}
 		for key: String in _rows:
 			row[key] = _stats(_rows[key])
