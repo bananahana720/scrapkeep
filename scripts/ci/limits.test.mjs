@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { REPO_ROOT } from "../lib/cli.mjs";
+import {
+  addedWaits,
+  check,
+  constantLimits,
+  headerLimits,
+  jobsWithoutLimit,
+  raised,
+  readRaised,
+  workflowLimits,
+} from "./limits.mjs";
+
+const CI = ".github/workflows/ci.yml";
+const LET_GO = ".github/workflows/let-go.yml";
+const FILES = [
+  CI,
+  LET_GO,
+  "scripts/sketch-fast.mjs",
+  "scripts/sketch-smoke.mjs",
+  "scripts/ci/check-budget.mjs",
+  "scripts/ci/limits-raised.tsv",
+];
+const yaml = readFileSync(path.join(REPO_ROOT, CI), "utf8");
+
+function repo(change) {
+  const cwd = mkdtempSync(path.join(os.tmpdir(), "limits-"));
+  const git = (...args) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd });
+  for (const file of FILES) {
+    mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
+    cpSync(path.join(REPO_ROOT, file), path.join(cwd, file));
+  }
+  git("init", "-q");
+  git("add", ".");
+  git("commit", "-qm", "base");
+  const edit = (file, from, to) => {
+    const full = path.join(cwd, file);
+    const text = readFileSync(full, "utf8");
+    assert.ok(text.includes(from), `${file} holds ${from}`);
+    writeFileSync(full, text.replace(from, to));
+  };
+  change?.({ cwd, edit });
+  git("add", ".");
+  git("commit", "-qm", "change", "--allow-empty");
+  try {
+    return check("HEAD^1", { cwd });
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+test("a change that raises no limit is green, and a lower limit is too", () => {
+  assert.deepEqual(repo(), []);
+  assert.deepEqual(
+    repo(({ edit }) => edit(CI, "timeout-minutes: 45", "timeout-minutes: 20")),
+    [],
+  );
+});
+
+test("each kind of limit is red when it goes up", () => {
+  const cases = [
+    [CI, "timeout-minutes: 45", "timeout-minutes: 60", /job godot-affected \(minutes\): 45 -> 60/],
+    [
+      CI,
+      "--label lint:js --budget 5",
+      "--label lint:js --budget 9",
+      /check lint:js \(seconds\): 5 -> 9/,
+    ],
+    [
+      CI,
+      "budget=$((260 *",
+      "budget=$((450 *",
+      /game tests a machine picks in godot-affected.*260 -> 450/,
+    ],
+    [
+      "scripts/sketch-fast.mjs",
+      "PULL_LIMIT_MS = 900_000",
+      "PULL_LIMIT_MS = 990_000",
+      /PULL_LIMIT_MS: 900000 -> 990000/,
+    ],
+    [
+      "scripts/sketch-smoke.mjs",
+      "const TIMEOUT_MS = 180_000",
+      "const TIMEOUT_MS = 300_000",
+      /^.*: TIMEOUT_MS: 180000 -> 300000/,
+    ],
+  ];
+  for (const [file, from, to, says] of cases) {
+    const problems = repo(({ edit }) => edit(file, from, to));
+    assert.equal(problems.length, 1, `${to}: ${problems.join("; ")}`);
+    assert.match(problems[0], says);
+  }
+});
+
+test("every limit the check reads is found in today's files", () => {
+  assert.ok(Object.keys(workflowLimits(yaml)).length > 25);
+  assert.ok("game tests a machine picks in godot-affected (seconds)" in workflowLimits(yaml));
+  for (const [file, name] of [
+    ["scripts/sketch-fast.mjs", "PULL_LONG_MS"],
+    ["scripts/sketch-smoke.mjs", "MAX_BOT_TIMEOUT_MS"],
+    ["scripts/ci/check-budget.mjs", "REMEASURE_MAX_S"],
+  ])
+    assert.ok(constantLimits(readFileSync(path.join(REPO_ROOT, file), "utf8"), [name])[name], name);
+});
+
+test("a yes from Andrew covers the limit it names, and nothing above it", () => {
+  const allowed = readRaised("name\tto\tyes\ncheck lint:js (seconds)\t8\thttps://claude.ai/x\n");
+  const before = { "check lint:js (seconds)": 5 };
+  assert.deepEqual(raised(before, { "check lint:js (seconds)": 8 }, allowed), []);
+  assert.equal(raised(before, { "check lint:js (seconds)": 9 }, allowed).length, 1);
+  assert.throws(() => readRaised("name\tto\tyes\ncheck lint:js (seconds)\t8\tbecause\n"), /link/);
+});
+
+test("a job without a time limit is red", () => {
+  assert.deepEqual(jobsWithoutLimit(yaml), []);
+  assert.deepEqual(jobsWithoutLimit("jobs:\n  slow:\n    runs-on: x\n    steps: []\n"), ["slow"]);
+});
+
+test("a game test's own longer limit is red, a new test's limit is not this check's", () => {
+  const { before, after } = headerLimits(
+    "+++ b/tests/a_test.gd\n-# smoke: timeout=200s\n+# smoke: solo timeout=400s\n+++ b/tests/b_test.gd\n+# smoke: timeout=300s\n",
+  );
+  assert.deepEqual(raised(before, after), ["a_test.gd (seconds): 200 -> 400"]);
+});
+
+test("a new fixed wait in a test is red, one with its reason is not", () => {
+  const wait = "await new Promise((r) => setTimeout(r, 500));"; // waits: only a text here
+  const diff = (line) => `+++ b/scripts/a.test.mjs\n+${line}\n`;
+  assert.equal(addedWaits(diff(wait)).length, 1);
+  assert.equal(addedWaits(diff("\tOS.delay_msec(200)")).length, 1);
+  assert.deepEqual(addedWaits(diff(`${wait} // waits: the fake hangs on purpose`)), []);
+  assert.deepEqual(addedWaits(diff("const timer = setTimeout(() => child.kill(), 20_000);")), []);
+});

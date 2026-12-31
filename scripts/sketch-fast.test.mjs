@@ -59,6 +59,7 @@ import {
   seedBaseImport,
   settleLedgerFlake,
   indexFromFiles,
+  idleWork,
   lanePool,
   nodeTestsFor,
   selectStage1NodeTests,
@@ -1118,6 +1119,40 @@ test("plan orders parallel tier 0 and tier > 0 longest-first (LPT) with determin
     out.deferred.map((r) => r.test),
     ["tests/t1_over_budget_test.gd"],
   );
+});
+
+test("planted faults run in the lanes the tests leave free, and stop with them", async () => {
+  const inLane = lanePool(2);
+  const order = [];
+  let letGo;
+  const longTest = inLane(() => new Promise((resolve) => (letGo = resolve))).then(() =>
+    order.push("long test"),
+  );
+  const plants = idleWork(["a", "b"], {
+    inLane,
+    shouldStop: () => false,
+    run: async (job) => {
+      order.push(job);
+      return job;
+    },
+  });
+  await plants.work();
+  letGo();
+  await longTest;
+  assert.deepEqual(order, ["a", "b", "long test"]);
+  assert.deepEqual(plants.results(), ["a", "b"]);
+
+  let stop = false;
+  const cut = idleWork(["a", "b"], {
+    inLane,
+    shouldStop: () => stop,
+    run: async (job) => {
+      stop = true;
+      return job;
+    },
+  });
+  await Promise.all([cut.work(), cut.work()]);
+  assert.deepEqual(cut.results(), ["a"]);
 });
 
 test("runBootTask overlaps with parallel tests in lanePool and stops queued work cleanly on boot failure", async () => {
