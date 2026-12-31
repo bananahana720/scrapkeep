@@ -8,7 +8,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Every active obeys Reduce flashes (#94; the sitting watch list's line on actives). A source
-# scan of src/combat/actives (subfolders too) fails on any combat.effects arc, ring, spark or beam
+# scan of src/combat/actives (subfolders too) fails on any combat.effects arc, ring, hoop, spark or beam
 # call, or chain colour handed to combat._chain, whose colour skips ActiveFx.peak, and on any other
 # use of effects (an alias, a call by name), so a new active that ignores the setting fails here.
 # combat.effects draws every mark at its colour's alpha. Then a real Game fires all six actives
@@ -55,7 +55,7 @@ static func _unguarded(path: String) -> Array:
 	var text := FileAccess.get_file_as_string(path)
 	var line_of := func(at: int) -> String: return "%s:%d" % [path.get_file(), text.substr(0, at).count("\n") + 1]
 	var uses := RegEx.create_from_string("effects\\b")
-	var draw := RegEx.create_from_string("^effects\\.(arc|ring|spark|beam)\\(")
+	var draw := RegEx.create_from_string("^effects\\.(arc|ring|hoop|spark|beam)\\(")
 	for m in uses.search_all(text):
 		var start := m.get_start()
 		var d := draw.search(text.substr(start, 24))

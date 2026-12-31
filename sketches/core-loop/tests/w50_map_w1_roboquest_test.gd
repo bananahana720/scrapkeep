@@ -242,7 +242,7 @@ func _check_dam() -> void:
 		float(rhythm_r["longest_heavy_s"]) <= DAM_HEAVY_MAX_S, "%.1f s" % float(rhythm_r["longest_heavy_s"]))
 	t.check("park_dam combined W50 bar holds", _dam_bars_ok(census, rhythm_r))
 
-	var sight_r := Sight.measure(park, bake["ground"], bake["holes"])
+	var sight_r := Sight.measure(park, bake["ground"], bake["holes"], g)
 	var line_sight_r := Sight.line_sight(_flags_of(g))
 	var open_sight := float(park["landmark"]["sight_share"])
 	t.check("park_dam open landmark sight >= %.2f" % open_sight, float(sight_r["share"]) >= open_sight, "%.4f" % float(sight_r["share"]))
@@ -272,12 +272,15 @@ func _check_dam() -> void:
 	var shortcuts := (park.get("destructible_rows", []) as Array).filter(func(r): return bool(r.get("shortcut", false)))
 	t.eq("park_dam keeps authored destructible shortcut", shortcuts.size(), 1)
 
-	for c in _aerial_cables(park):
+	for c: Dictionary in _aerial_cables(park):
 		var end := Vector3(float(c["to"][0]), float(c["to"][1]), float(c["to"][2]))
 		t.check("park_dam cable %s clears ground >= %.2f m" % [c["id"], CableEnds.MIN_OVER_M],
 			CableEnds.end_clear(end, ground), "%.2f m" % (end.y - float(ground.call(end.x, end.z))))
 		var f: Array = c["from"]
 		var from_over := float(f[1]) - float(ground.call(float(f[0]), float(f[2])))
+		# A hung ring is out of a rolling ball's reach on purpose: only the hook takes it, up in the air.
+		if c.get("hung", false):
+			continue
 		t.check("park_dam cable %s from reachable from ground" % c["id"],
 			_cable_from_reachable(c, ground), "over=%.2f m r=%.1f" % [from_over, float(c["radius"])])
 
@@ -350,7 +353,7 @@ func _check_flume() -> void:
 	for key in FLUME_ACTIVITIES:
 		t.check("park_flume preserves activity key %s" % key, act_ids.has(key), str(act_ids))
 
-	var sight_r := Sight.measure(park, bake["ground"], bake["holes"])
+	var sight_r := Sight.measure(park, bake["ground"], bake["holes"], g)
 	var line_sight_r := Sight.line_sight(_flags_of(g))
 	t.check("park_flume open landmark sight >= %.2f" % SIGHT_MIN, float(sight_r["share"]) >= SIGHT_MIN, "%.4f" % float(sight_r["share"]))
 	t.check("park_flume line landmark sight >= %.2f" % SIGHT_MIN, float(line_sight_r["share"]) >= SIGHT_MIN, "%.4f" % float(line_sight_r["share"]))

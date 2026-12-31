@@ -453,7 +453,9 @@ func _judge_slope() -> void:
 
 
 func _glows(mesh: Mesh) -> bool:
-	return range(mesh.get_surface_count()).any(func(i: int) -> bool: return (mesh.surface_get_material(i) as StandardMaterial3D).emission_enabled)
+	return range(mesh.get_surface_count()).any(func(i: int) -> bool:
+		var mat := mesh.surface_get_material(i) as StandardMaterial3D
+		return mat != null and mat.emission_enabled)
 
 
 # The outline a piece shows on its hook.
@@ -581,7 +583,7 @@ func _planar() -> float:
 func _report(label: String, ok: bool, line: String) -> void:
 	if not ok:
 		_failures += 1
-	print("%s %s: %s" % ["ok  " if ok else "FAIL", label, line])
+	print("[%s] %s -> %s" % [label, line, "PASS" if ok else "FAIL"])
 
 
 func _finish() -> bool:

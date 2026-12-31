@@ -35,6 +35,7 @@ const PocketFog := preload("res://src/world/events/pocket_fog.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
+const SideEnds := preload("res://src/world/side_ends.gd")
 const PocketLibrary := preload("res://src/world/pockets/pocket_library.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
@@ -54,6 +55,7 @@ const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const SurgeCourse := preload("res://src/world/surge_course.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
+const PlaceBus := preload("res://src/core/place_bus.gd")
 # How far outside the wing of a trough's mouth its sign stands.
 const SIGN_BESIDE_M := 2.5
 const EventDirector := preload("res://src/world/event_director.gd")
@@ -563,8 +565,14 @@ static func shared_graph(path: String) -> Variant:
 
 
 static func _adopt_graph(path: String, graph) -> void:
-	if graph != null and _shared_graphs.get(path) == null:
+	if graph == null:
+		return
+	var played: ParkGraph = _shared_graphs.get(path)
+	if played == null:
 		_shared_graphs[path] = graph
+	else:
+		# Somebody read the park before the worker was done, and holds on to that reading.
+		SideEnds.hand_over(graph, played)
 
 
 func _prepare_map(map) -> void:
@@ -595,6 +603,7 @@ static func prepare_data(path: String, map, layout: bool) -> Dictionary:
 		return {"graph": null, "pool": PackedInt32Array(), "layout": {}}
 	if int(graph.zone_count()) > 0:
 		graph.zone_nodes(0)
+		var _ends := SideEnds.of(graph)
 	return {"graph": graph, "pool": TradePockets.candidates(graph, map), "layout": PocketDraw.prepare_world(graph, map) if layout else {}}
 
 
@@ -604,6 +613,10 @@ func _entry_data(map) -> Dictionary:
 	var graph = shared_graph(graph_path(id))
 	if not _prep.has(id):
 		_prep[id] = {"pool": TradePockets.candidates(graph, map) if graph != null else PackedInt32Array(), "layout": {}}
+		# Nobody made this park ready: the slow search belongs to its entry, not to the ball already rolling.
+		var read: ParkGraph = graph
+		if read != null and read.zone_count() > 0:
+			var _ends := SideEnds.of(read)
 	return _prep[id]
 
 
@@ -1948,7 +1961,7 @@ func _find_sound(id: String, reach: float) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.name = "FindTell"
 	p.stream = SfxBank.loop_stream(id)
-	p.bus = "SFX"
+	p.bus = PlaceBus.LANE
 	p.volume_db = SfxBank.trim_db(id)
 	p.unit_size = reach * 0.25
 	p.max_distance = reach
@@ -2984,8 +2997,6 @@ func pump_loop(origin: Vector3) -> SurgeCourse.SurgeRun:
 	for i in 49:
 		route.append(centre + mouth.rotated(-TAU * i / 48.0) * 26.0)
 	var surge := SurgeCourse.SurgeRun.new({"route": route, "ring": route[0]}, 24.0)
-	surge.front_start = -1.5 * surge.front_speed
-	surge.begin()
 	return surge
 
 
@@ -2996,7 +3007,7 @@ func _build_surge(s: Site, spec: Dictionary) -> void:
 	if spec.has("trough"):
 		var ride := TroughCourse.new()
 		s.add_child(ride)
-		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and not AppShell.headless())
+		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds())
 		s.course = ride
 		# In the middle of the mouth the sign would stand in front of the way in.
 		var beside := ride.trough.beside_mouth(SIGN_BESIDE_M)

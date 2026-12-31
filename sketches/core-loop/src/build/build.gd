@@ -17,6 +17,7 @@ const PairSeat := preload("res://src/build/pair_seat.gd")
 const RamWave := preload("res://src/build/ram_wave.gd")
 const TornTools := preload("res://src/build/torn_tools.gd")
 const Parts := preload("res://src/build/parts.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const Hunts := preload("res://src/build/hunts.gd")
@@ -49,6 +50,8 @@ const RIVETED_SHELL := "riveted_shell"
 const RIVETED_ARMOUR := HotwireRules.RIVETED_ARMOUR
 const RIVETED_SHARE := HotwireRules.RIVETED_SHARE
 const RIVETED_AIR_FACTOR := HotwireRules.RIVETED_AIR_FACTOR
+# What scrap must pay of one blow before the shell shows its plate, in health: a harm that goes on asks 1 or 2 a tick.
+const SHELL_SIGN_FROM_HP := 4.0
 const SHELL_VAULT_WINDOW := 2.0
 const SHELL_AIR_FACTOR_VAULT := 1.25
 const SHELL_AIR_FACTOR_SPRINT := 1.0
@@ -170,6 +173,7 @@ var _shots: Array[Vector3] = []
 var _rod_budget := ROD_PER_SECOND
 var _shrapnel_budget := SHRAPNEL_PER_SECOND
 var _shell_window := 0.0
+var _shell_shut_left := 0.0
 var _air_seen := 0.0
 var _air_rest := 0.0
 var _sprint_seen := false
@@ -1015,8 +1019,24 @@ func shell_scrap_per_hp() -> float:
 	return SHELL_SCRAP_PER_HP / (RIVETED_ARMOUR if shell_held() else 1.0)
 
 
+## The held shell is shut while the ball rolls fast, and only then takes its bigger part of a hit.
+func shell_shut() -> bool:
+	return _shell_shut_left > 0.0 and shell_held()
+
+
+## Whether the shut shell took a blow worth a sign, and not one more tick of a harm that goes on.
+func shell_saves(blow: Dictionary) -> bool:
+	return shell_shut() and float(blow["armoured"]) >= SHELL_SIGN_FROM_HP
+
+
 func shell_armour_share() -> float:
-	return RIVETED_SHARE if shell_held() else DamageRule.ARMOUR_SHARE
+	return RIVETED_SHARE if shell_shut() else DamageRule.ARMOUR_SHARE
+
+
+func _step_shell_shut(delta: float) -> void:
+	var tier: int = ctx.player.state.tier
+	_shell_shut_left = HotwireRules.RIVETED_LINGER_S if tier >= SpeedTier.FAST else maxf(0.0, _shell_shut_left - delta)
+	ctx.run.armour_share = shell_armour_share()
 
 
 func _on_warden_broken_hotwire(_stage: int) -> void:
@@ -1409,6 +1429,7 @@ func _on_run_started(_class_id_value: String) -> void:
 	_fired.clear()
 	_mass_hp = 0.0
 	_shell_window = 0.0
+	_shell_shut_left = 0.0
 	_air_seen = 0.0
 	_air_rest = 0.0
 	_hotwire_id = ""
@@ -1743,10 +1764,21 @@ func _place_rib_caches() -> void:
 		spots.append(at if ground == null else ground)
 	_caches_pending = false
 	var waiting: Variant = _caches_before()
-	for at in spots:
+	var on_field: ScrapField = scrap
+	var left: Array[Vector3] = []
+	if waiting is Array:
+		for foot: Variant in waiting:
+			left.append(ParkGiven.at_spot(foot, Vector3.INF))
+	for at: Vector3 in spots:
 		var panel := Panels.draw(rng, _class_id())
-		if not waiting is Array or waiting.any(func(foot): return ParkGiven.at_spot(foot, Vector3.INF).distance_to(at) < CACHE_SAME_M):
-			scrap.drop_panel(at, panel, false, true)
+		var same := func(foot: Vector3) -> bool: return foot.distance_to(at) < CACHE_SAME_M
+		if not waiting is Array or left.any(same):
+			on_field.drop_panel(at, panel, false, true)
+		left = left.filter(func(foot: Vector3) -> bool: return not same.call(foot))
+	# A run closed when the park drew other places keeps its caches where they lay.
+	for foot: Vector3 in left:
+		if foot.is_finite():
+			on_field.drop_panel(foot, Panels.draw(rng, _class_id()), false, true)
 
 
 const CACHE_SAME_M := 1.0
@@ -2174,6 +2206,7 @@ func _physics_process(delta: float) -> void:
 		if _shell_window <= 0.0:
 			_shell_window = 0.0
 			_refresh_air_mod()
+	_step_shell_shut(delta)
 	var sprinting_now := _sprinting()
 	if sprinting_now != _sprint_seen:
 		_sprint_seen = sprinting_now
