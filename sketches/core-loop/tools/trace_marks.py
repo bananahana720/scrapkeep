@@ -24,6 +24,7 @@ TILES = {"run_a": (4.3, 256), "run_b": (4.3, 256), "start": (4.3, 256), "skid_a"
 # Marks that stand alone: metres across, metres along, pixels each way.
 SINGLES = {"scratch": (2.4, 5.0, 256, 256), "dent": (4.0, 4.0, 256, 256)}
 WALL = {"knock_a": (2.2, 2.2, 256, 256), "knock_b": (2.2, 2.2, 256, 256), "knock_c": (2.2, 2.2, 256, 256), "arrow": (1.0, 2.0, 128, 256), "hello": (1.0, 1.0, 128, 128),
+        "line_a": (0.8, 4.0, 128, 256), "line_b": (0.8, 4.0, 128, 256),
         "crack_a": (2.4, 2.4, 256, 256), "crack_b": (2.4, 2.4, 256, 256), "split": (4.2, 4.2, 512, 512)}
 SMALL = {"boot_print": (1.0, 1.6, 128, 192), "grease": (2.4, 2.4, 192, 192)}
 # A track once more, for a look from far away: "left" and "right" say which edge of each wheel line has the light.
@@ -312,6 +313,20 @@ def chalk(tile, rng):
     return tone, np.maximum(0.96 * chalked, 0.55 * wiped), np.zeros_like(UU), np.ones_like(UU), np.full_like(UU, 0.95)
 
 
+def chalk_line(tile, rng):
+    """A piece of a line drawn by a walking hand on the ground, and rubbed out where wheels went over it. Both ends lie in the middle."""
+    way = np.sin(np.pi * VV / LONG_M) * (0.05 * np.sin(VV * 1.7 + rng.uniform(0, 6.28)) + 0.03 * np.sin(VV * 4.1 + rng.uniform(0, 6.28)))
+    half = 0.13 * (1.0 + 0.18 * noise(rng, 0.5, 0.7))
+    drawn = 1.0 - step(0.75, 1.1, np.abs(UU - way) / half + 0.18 * noise(rng, 0.05, 0.07))
+    grain = np.clip(0.78 + 0.55 * noise(rng, 0.025, 0.05) + 0.45 * noise(rng, 0.15, 0.4), 0.0, 1.0)
+    rubbed = np.zeros_like(UU)
+    for middle, slant in ((rng.uniform(0.9, 1.4), 0.5), (rng.uniform(2.5, 3.1), -0.35)):
+        far = np.abs(VV - middle - slant * UU + 0.05 * noise(rng, 0.2, 0.2))
+        rubbed = np.maximum(rubbed, 1.0 - step(0.13, 0.24, far))
+    chalked = drawn * grain * (1.0 - 0.85 * rubbed)
+    return np.full_like(UU, 0.86), 0.9 * chalked, np.zeros_like(UU), np.ones_like(UU), np.full_like(UU, 0.95)
+
+
 def pressed(tile, rng):
     """One hit from above in soft ground: "dent" where a ball came down hard, "boot_print" two soles one after the other."""
     lumps = pitted(rng, 0.14) + 0.4 * pitted(rng, 0.04)
@@ -370,7 +385,8 @@ GROUNDS = {
     "dust": {**dict.fromkeys(TILES, dust), "scratch": scratch(dust), "dent": pressed, "boot_print": pressed, "grease": grease},
     "hard": {**dict.fromkeys(TILES, hard), "scratch": scratch(hard), "grease": grease},
     "far": dict.fromkeys(FAR, far),
-    "wall": {"knock_a": knock, "knock_b": knock, "knock_c": knock, "arrow": chalk, "hello": chalk, "crack_a": crack, "crack_b": crack, "split": crack},
+    "wall": {"knock_a": knock, "knock_b": knock, "knock_c": knock, "arrow": chalk, "hello": chalk, "crack_a": crack, "crack_b": crack, "split": crack,
+             "line_a": chalk_line, "line_b": chalk_line},
 }
 
 

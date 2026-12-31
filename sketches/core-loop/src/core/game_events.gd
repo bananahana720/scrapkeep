@@ -35,6 +35,9 @@ signal player_hit(amount: float, source: String)
 signal player_blow(blow: Dictionary)
 # A strike slid off a ball at speed: it cost nothing. `from` is where the attacker stands, like `side` in player_blow.
 signal blow_glanced(from: Vector3)
+# A spare frame took a blow that would have ended the run, once a run. `hp` is what is left.
+@warning_ignore("unused_signal")
+signal death_averted(hp: float)
 signal escape_window(seconds: float)
 signal player_died
 signal enemy_killed(kind: String, at: Vector3, scrap_value: int)
@@ -167,6 +170,8 @@ signal prompt_shown(verb: String)
 signal cause_armed(id: String)
 signal cause_fired(id: String, target: Node3D, at: Vector3)
 signal posture_changed(enemy: Node3D, posture: float, staggered: bool)
+@warning_ignore("unused_signal")
+signal core_loaded(at: Vector3)
 signal activity_done(id: String, at: Vector3)
 signal achievement_earned(id: String)
 signal rescue_completed(quest_id: String)

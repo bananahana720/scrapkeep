@@ -37,8 +37,8 @@ const SEEDS := [11, 5]
 const NEAR_M := 400.0
 const RIDE_MPS := 28.0
 const LOOK_M := 15.0
-# A pass takes 120 m of road and four seconds, 8.3 s at this speed. On a bend a place ahead can lie aside for a moment as well.
-const BEHIND_S := 11.0
+# A ball that rolls on lets go 60 m of road and two seconds past a place, 4.2 s at this speed. The rest is for bends.
+const BEHIND_S := 5.0
 # How much longer than the straight line the road to a place may be.
 const ROUND_SHARE := 1.6
 const ROUND_M := 20.0
@@ -118,7 +118,7 @@ func _ride(stage: int, id: String, run_seed: int) -> void:
 	if T.plant_active("--plant-looks-back"):
 		row.merge({"ahead_m": -INF, "aside_m": INF, "roll_mps": INF, "take_m": INF, "leave_m": INF, "passes": 9, "most": 9}, true)
 	if T.plant_active("--plant-holds-on"):
-		row.pass_m = INF
+		row.merge({"pass_m": INF, "on_m": INF}, true)
 	lead.begin(id, row)
 	var start: Vector3 = _game.player.shown_position()
 	for i in 60:

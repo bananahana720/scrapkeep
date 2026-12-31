@@ -148,7 +148,7 @@ func _run() -> void:
 	var purse: RunState = run
 	purse.grant_start_mass(before["mass"])
 	_t.check("held and fast: armour takes three quarters of a hit", is_equal_approx(run.armour_share, 0.75), "share %.2f" % run.armour_share)
-	run.damage(12.0, "t")
+	run.damage(12.0 / ChallengeDials.blow_size(), "t")
 	_t.check("a 12 HP hit on 200 mass costs 22.5 scrap and 3 HP", is_equal_approx(run.mass, 177.5) and is_equal_approx(run.hp, hp_before - 3.0),
 		"mass %.1f, hp %.0f" % [run.mass, run.hp])
 	_put(Vector3.ZERO)

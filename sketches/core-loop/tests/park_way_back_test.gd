@@ -38,7 +38,7 @@ const SLOWEST := 12.0
 const OFFERS := ["home_rows", "activity_rows", "rescue_rows", "contraption_rows", "event_rows", "survival_rows"]
 # In the Dam: beyond the east wall, at the outer foot of the east and of the west wall; then the crest where the trebuchet
 # lets a ball down, the crest over the hall, the rim road and the yard.
-const BEHIND := [Vector3(352, 101, 660), Vector3(326, 101, 660), Vector3(-321, 101, 420)]
+const BEHIND := [Vector3(352, 101, 660), Vector3(334, 101, 660), Vector3(-321, 101, 420)]
 const PARK := [Vector3(55, 102, 644), Vector3(0, 133, 740), Vector3(40, 101, 700), Vector3(110, 54, 300), Vector3(0, 1, 545)]
 # On the land above, two metres from the round shaft, a hundred metres deep.
 const LIPS := {"park_sinkhole": Vector2(-16.0, 416.0)}

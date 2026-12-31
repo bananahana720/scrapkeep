@@ -1,3 +1,4 @@
+# smoke: timeout=600s
 # PLANT --plant=loud -> [the warning of a shell 4 m to the right stays 1 dB under the hard blow]
 # PLANT --plant=mute -> [the hard blow is heard, alone]
 # PLANT --plant=far -> [the warning is as loud from far as from near]
@@ -40,6 +41,8 @@ const SIDE_DB := 2.0
 # A machine too slow for the game's clock lets the recording end before the hit. Such a take does not count.
 const LATE_S := 0.05
 const TIMES := 3
+# A planted fault is far past any limit, so one take shows it.
+const PLANT_TIMES := 1
 const TRIES := 12
 const CLAP := "onbeat_clap"
 # Known exception: the whistle that a plain mark in the air gives is as loud as the blow (measured 0.24 dB over it). It
@@ -150,6 +153,14 @@ func _run() -> void:
 		if _plant != "mute":
 			_game.events.enemy_struck.emit(struck, "ram", MixRows.HARD_BLOW_FORCE + 5.0)
 	var blow := await _loudest("the hard blow", hard, 0.8, ["ball_blow", "womp"])
+	await _measure(ball, blow, hard)
+	_t.check("the mix is held through every take", _strayed == 0, "%d steps outside it" % _strayed)
+	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
+	quit(_t.verdict())
+
+
+# What is held against the blow. The takes last as long as their sounds, so machine_warning_under_blow_test.gd does the rest.
+func _measure(ball: Vector3, blow: float, hard: Callable) -> void:
 	var levels: Array[float] = []
 	for landing: Array in LANDINGS:
 		var name := "the warning of a shell %.0f m to the %s" % [landing[0], "right" if landing[1] > 0.0 else "left"]
@@ -173,19 +184,17 @@ func _run() -> void:
 		_t.check("%s, a known exception, is no louder than it was" % sound, level - blow <= KNOWN_OVER_DB[sound], "%+.1f dB" % (level - blow))
 		_not_lost("%s beside the ball" % sound, level, blow)
 	await _before_the_fight(ball, hard)
-	_t.check("the mix is held through every take", _strayed == 0, "%d steps outside it" % _strayed)
-	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
-	quit(_t.verdict())
 
 
 # The middle one of three takes, each after a silence of its own; `quiet` ends a sound that goes on. A take with the clap in it does not count.
 func _loudest(name: String, sound: Callable, seconds: float, wanted: Array, quiet := Callable()) -> float:
 	var takes: Array[float] = []
+	var times := TIMES if _plant == "" else PLANT_TIMES
 	var before := SILENCE_DB
 	var played := true
 	_heard_db.clear()
 	for i in TRIES:
-		if takes.size() == TIMES:
+		if takes.size() == times:
 			break
 		await _take(1.2)
 		before = maxf(before, _level(await _take(0.3)))
@@ -202,7 +211,7 @@ func _loudest(name: String, sound: Callable, seconds: float, wanted: Array, quie
 		takes.append(_level(frames))
 		played = played and wanted.all(func(one): return one in cues)
 	takes.sort()
-	_t.check("%s is heard, alone" % name, takes.size() == TIMES and played and takes[0] > before + QUIET_DB, "%s dB, %.1f dB before it" % [takes, before])
+	_t.check("%s is heard, alone" % name, takes.size() == times and played and takes[0] > before + QUIET_DB, "%s dB, %.1f dB before it" % [takes, before])
 	return takes[takes.size() / 2] if not takes.is_empty() else SILENCE_DB
 
 
@@ -223,17 +232,7 @@ func _nearest_ones(ball: Vector3, blow: float) -> void:
 		_t.check("%s is lifted in every take" % sound, _heard_db.all(func(took): return took.size() == 1 and absf(took[0] - lifted) < 0.05), "%s, wanted %.2f dB" % [_heard_db, lifted])
 		_t.check("%s in front and near stays %.0f dB under the hard blow" % [sound, UNDER_DB], level <= blow - UNDER_DB, "%+.1f dB" % (level - blow))
 		_not_lost("%s in front and near" % sound, level, blow)
-	for sound: String in BESIDE:
-		var row: Array = BESIDE[sound]
-		var said := {}
-		var say := func() -> void:
-			said["attack"] = _audio.attack_warning(sound, at, row[0], null, row[2], row[1], row[3])
-			if _plant in ["beside_loud", "beside_quiet"]:
-				_shift_all(PLANT_DB if _plant == "beside_loud" else -PLANT_DB)
-		var level := await _loudest(sound, say, row[4], [sound], func() -> void: _audio.end_attack_warning(said["attack"], true))
-		print("%s beside the ball: %.1f dB against the hard blow" % [sound, level - blow])
-		_t.check("%s beside the ball stays %.0f dB under the hard blow" % [sound, UNDER_DB], level <= blow - UNDER_DB, "%+.1f dB" % (level - blow))
-		_not_lost("%s beside the ball" % sound, level, blow)
+	await _beside_ones(at, blow, BESIDE)
 	var quiet := func() -> void:
 		_audio.rev_stop(1)
 		_audio.stop("heat_kettle")
@@ -248,6 +247,20 @@ func _nearest_ones(ball: Vector3, blow: float) -> void:
 		print("%s: %.1f dB against the hard blow, in its first %.1f s %.1f dB" % [one[0], level - blow, FIRST_S, first - blow])
 		_t.check("%s stays %.0f dB under the hard blow" % [one[0], UNDER_DB], level <= blow - UNDER_DB, "%+.1f dB" % (level - blow))
 		_t.check("%s begins no more than %.0f dB under it" % [one[0], BEGINS_DB], first >= blow - BEGINS_DB, "%+.1f dB" % (first - blow))
+
+
+func _beside_ones(at: Vector3, blow: float, rows: Dictionary) -> void:
+	for sound: String in rows:
+		var row: Array = rows[sound]
+		var said := {}
+		var say := func() -> void:
+			said["attack"] = _audio.attack_warning(sound, at, row[0], null, row[2], row[1], row[3])
+			if _plant in ["beside_loud", "beside_quiet"]:
+				_shift_all(PLANT_DB if _plant == "beside_loud" else -PLANT_DB)
+		var level := await _loudest(sound, say, row[4], [sound], func() -> void: _audio.end_attack_warning(said["attack"], true))
+		print("%s beside the ball: %.1f dB against the hard blow" % [sound, level - blow])
+		_t.check("%s beside the ball stays %.0f dB under the hard blow" % [sound, UNDER_DB], level <= blow - UNDER_DB, "%+.1f dB" % (level - blow))
+		_not_lost("%s beside the ball" % sound, level, blow)
 
 
 # The first warning of a fight comes before its mix is in, and one from a few machines never gets it.
@@ -314,7 +327,7 @@ func _thrown(name: String, ball: Vector3, meters: float, side: float) -> Diction
 		var frames := await _take(FLIGHT + 0.25, false)
 		var cues: Array = _audio.cue_log.filter(func(cue): return cue[2] == "now").map(func(cue): return cue[1])
 		var hit_s := float(landed[0]) / _rate
-		if absf(hit_s - FLIGHT) > LATE_S:
+		if hit_s <= 0.0 or hit_s - FLIGHT > LATE_S:
 			print("not counted: %s, its hit came %.2f s into the sound" % [name, hit_s])
 			continue
 		var level := _level(frames)

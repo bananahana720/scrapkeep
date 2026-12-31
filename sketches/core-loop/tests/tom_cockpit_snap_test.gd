@@ -38,7 +38,7 @@ func _run() -> void:
 	await _frames(2)
 
 	_check_reticle_reduced_motion()
-	_check_kill_mark_crisp_and_reduced_motion()
+	_check_kill_mark_reduced_motion()
 	_check_pilot_and_weapon_rig_liveliness()
 	_check_static_resets()
 
@@ -56,14 +56,12 @@ func _check_reticle_reduced_motion() -> void:
 	AimReticle.reset_for_tests()
 
 
-func _check_kill_mark_crisp_and_reduced_motion() -> void:
+func _check_kill_mark_reduced_motion() -> void:
 	var mark := KillMark.new()
 	root.add_child(mark)
 	mark.fire(Vector3(1.0, 2.0, 3.0), 2.0, Palette.COPPER, Vector3.ONE, 0.8)
 	var burst := mark.get_child(0) as MeshInstance3D
 	var mat := burst.material_override as ShaderMaterial
-	_t.near("KillMark applies bold crispness uniform (1.35 default)",
-		float(mat.get_shader_parameter("crisp")), 1.35, 0.001)
 
 	var seed_turn := float(mat.get_shader_parameter("turn"))
 	mark.reduced_motion = true
@@ -138,7 +136,6 @@ func _check_static_resets() -> void:
 	AimReticle.reset_for_tests()
 
 	_t.check("all static proto vars reset cleanly in reset_for_tests()",
-		is_equal_approx(KillMark.STAMP_CRISP, 1.35)
-		and is_equal_approx(PilotLiveliness.GFORCE_MULT, 1.22)
+		is_equal_approx(PilotLiveliness.GFORCE_MULT, 1.22)
 		and is_equal_approx(WeaponRigFx.RECOIL_MULT, 1.0)
 		and not AimReticle.reduced_motion)

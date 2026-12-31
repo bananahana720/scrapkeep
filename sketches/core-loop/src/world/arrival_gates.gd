@@ -91,7 +91,7 @@ func present(arrivals: Array, terrain, toward: Vector3) -> void:
 			_anchors[i] = Transform3D(basis_at, origin)
 		var profile: Dictionary = PROFILES[kind]
 		var size: Vector2 = profile.size
-		var elapsed := 1.0 - float(warning.left) / Director.ARRIVAL
+		var elapsed := elapsed_share(warning)
 		var delay := fposmod(at.x * 0.17 + at.y * 0.31, 0.2)
 		var rise := 1.0 if MotionPrefs.reduced_motion else smoothstep(delay, 0.86, elapsed)
 		var radius := lerpf(2.25, size.x, rise)
@@ -110,6 +110,11 @@ func present(arrivals: Array, terrain, toward: Vector3) -> void:
 	for id in _crowns:
 		_crowns[id].multimesh.visible_instance_count = int(drawn.get(id, 0))
 		_crowns[id].visible = drawn.has(id)
+
+
+## How far a warning has come, from 0 to 1. A horde has its own, longer time.
+static func elapsed_share(warning: Dictionary) -> float:
+	return 1.0 - float(warning.left) / float(warning.get("lead", Director.ARRIVAL))
 
 
 static func _anchor(kind: String, terrain, at: Vector2, warning := {}) -> Vector3:

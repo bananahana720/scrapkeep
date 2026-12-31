@@ -1,11 +1,11 @@
 {
-  "bake_sha256": "c605cd947c97e204d7fd4325312c8bfe21f414530e1c88516170d7464ec67b69",
+  "bake_sha256": "ece87cf427a32059a4cbd1acfbbfbf594b00b8b1b605c318885c928e9db21d67",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 989068,
-  "edges": 299174,
+  "bytes": 990141,
+  "edges": 299077,
   "files": {
-    "deposits.bin": "8577a020ea38c94f120b1415a49fdbe524962d42b2fb85ed3db0081a2267523e"
+    "deposits.bin": "4c8b5fb9e3164615f97f36669db8b6003d4727784278049bdf62a96a7c711c56"
   },
   "first_failed": "",
   "flags": {
@@ -13,18 +13,18 @@
     "door_ok": 39895,
     "line": 429,
     "open": 40653,
-    "sight_ok": 8253,
+    "sight_ok": 8255,
     "under": 0
   },
   "full_visit_m": 2042,
   "full_visit_ratio": "1.416",
-  "graph_sha256": "688825e987fad4672b9b1feb7df18db3785f3e896652368bc60e21958ae53736",
+  "graph_sha256": "0368406aa579d858c50469d6afff62272856eea6664427e86d2dadf982406eac",
   "line_errors": [],
   "line_path_nodes": 137,
-  "longest_est_m": 3835,
+  "longest_est_m": 5341,
   "map": "park_flume",
   "nodes": 40715,
-  "park_sha256": "9767707b6effaa63da60ace7f552078b5b5d96495b39f9913bc62797622a6007",
+  "park_sha256": "faa9534ef2034f46971d65793b194f8a5c60ad0cfe84c9fbee5f1357ec4cbb84",
   "pockets": [
     {
       "clear_ring": [],
@@ -190,7 +190,7 @@
     }
   ],
   "reward_ratio": "0.703",
-  "ride_edges": 16,
+  "ride_edges": 18,
   "routes": {
     "annex_ramp_line": [],
     "canal_lower": [],
@@ -209,12 +209,12 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1442,
-    "farther_share": "0.110",
+    "farther_share": "0.120",
     "ok": true,
     "run": true
   },
   "spawn_beacon_m": 1442,
-  "spawn_beacon_share": "0.376",
+  "spawn_beacon_share": "0.270",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -288,7 +288,7 @@
       },
       {
         "cost": 143.8,
-        "d_landmark": 1282.6,
+        "d_landmark": 1282.3,
         "name": "mesa_entry_kicker",
         "on_route": true,
         "rank": 0,
@@ -304,7 +304,7 @@
       },
       {
         "cost": 33.9,
-        "d_landmark": 1430.0,
+        "d_landmark": 1429.7,
         "name": "weir_gatehouse",
         "on_route": false,
         "rank": 0,
@@ -319,11 +319,11 @@
         "viable": false
       }
     ],
-    "count": 126,
+    "count": 127,
     "crossings": {
-      "drop": 78,
-      "ride": 8,
-      "walk": 239
+      "drop": 71,
+      "ride": 9,
+      "walk": 249
     },
     "hidden": [
       {

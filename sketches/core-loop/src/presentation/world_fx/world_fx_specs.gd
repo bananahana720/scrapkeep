@@ -72,6 +72,22 @@ const SPECS := {
 		"damping": [0.6, 1.0], "turb": [0.8, 0.5], "size": [1.6, 4.8], "emit": {"sphere": 0.5}, "colour": ["STEAM", "SMOKE"],
 		"alpha": 0.6, "grow": "grow", "near_m": 4.0, "lod_m": 260.0, "low": 0.5,
 		"impostor": {"size": 10.0, "alpha": 0.16, "colour": "STEAM", "lift": 5.0}},
+	# A fuel drum goes off: a white blink, a ball of fire that rolls up, sparks, and black smoke that stays longest. Six in a
+	# row burn at once.
+	"drum_blink": {"attach": "burst", "shape": "dot", "blend": "add",
+		"max": 2, "life": 0.13, "speed": [0.0, 0.0], "spread": 0.0, "explosive": 1.0,
+		"size": [4.6, 5.6], "colour": "FOAM", "alpha": 0.9, "glow": 1.6, "grow": "puff", "near_m": 6.0, "low": 1.0},
+	"drum_fire": {"attach": "burst", "shape": "dot", "blend": "mix", "pool": 6,
+		"max": 18, "life": 0.75, "speed": [3.0, 10.0], "dir": Vector3.UP, "spread": 80.0, "gravity": 4.0, "damping": [10.0, 14.0],
+		"explosive": 0.9, "size": [2.4, 4.6], "emit": {"sphere": 0.8}, "colour": "EMBER", "alpha": 1.0, "glow": 1.2,
+		"grow": "puff", "near_m": 6.0, "low": 0.6},
+	"drum_smoke": {"attach": "burst", "shape": "dot", "blend": "mix", "pool": 6,
+		"max": 18, "life": 2.2, "speed": [0.5, 9.0], "dir": Vector3.UP, "spread": 20.0, "gravity": 1.6, "damping": [2.0, 3.0],
+		"explosive": 0.75, "size": [3.2, 5.8], "emit": {"sphere": 1.0}, "colour": "SOOT", "alpha": 0.95, "grow": "grow",
+		"near_m": 8.0, "low": 0.5},
+	"drum_sparks": {"attach": "burst", "shape": "streak", "blend": "add", "width": 0.14, "pool": 6,
+		"max": 16, "life": 0.8, "speed": [9.0, 19.0], "dir": Vector3.UP, "spread": 72.0, "gravity": -15.0, "explosive": 0.95,
+		"size": [0.5, 1.2], "colour": ["FOAM", "EMBER"], "alpha": 1.0, "glow": 1.7, "near_m": 4.0, "low": 0.5},
 	"spill_powerhouse_soot": {"attach": "anchor", "shape": "dot", "blend": "mix",
 		"max": 10, "life": 5.0, "speed": [0.8, 1.4], "dir": Vector3(0.3, 1, 0.1), "spread": 15.0, "gravity": 0.25,
 		"turb": [0.5, 0.4], "size": [0.9, 2.6], "emit": {"sphere": 0.4}, "colour": ["SOOT", "SMOKE"],
@@ -334,6 +350,7 @@ const SETS := {
 	"dig_drill": ["dig_drill_grit", "dig_drill_sparks"],
 	"dig_ledge": ["dig_rockfall", "dig_rockfall_dust"],
 	"dig_vent": ["dig_vent_steam"],
+	"pump_steam": ["dig_vent_steam"],	# silent: the pump has its own sounds
 	"dig_lamp": ["dig_lamp_moths"],
 	"hd_cable": ["hd_cable_flutter"],
 	"landmark_dam": ["lm_dam_curtain", "lm_dam_foot_mist"],
@@ -341,6 +358,12 @@ const SETS := {
 	"landmark_headframe": ["lm_headframe_beam_dust", "lm_headframe_sheave_sparks"],
 	"landmark_sinkhole": ["lm_sinkhole_grit"],
 	"landmark_sky_island": ["lm_island_shed", "lm_island_dust_trail", "lm_island_tether_sparks"],
+	"landmark_spire": [],	# it sings and has nothing to draw
+	"heat_fire": [],	# heat_view.gd draws the fires and the pools, and the air a kiln draws
+	"heat_pool": [],
+	"rising_air": [],	# also the dust devil of park_pit, which draws itself (dust_devil.gd)
+	"isle_falls": [],	# drawn by isle_falls.gd
+	"hung_cloth": [],	# drawn by the cloth itself (smash_show.gd)
 	"relay": ["relay_charge_motes", "relay_charge_column"],
 	"secret": ["secret_glint"],
 	"camp": ["camp_fire_embers"],
@@ -377,6 +400,8 @@ const HOOKS := {
 	"ball_splash": {"effects": ["spill_splash_crown", "spill_splash_ring"]},
 	"surge_splash": {"effects": ["spill_surge_crown"]},
 	"water_burst": {"effects": ["spill_burst_drops", "spill_burst_skirt"]},
+	"drum_blast": {"effects": ["drum_fire", "drum_sparks", "drum_smoke"]},
+	"drum_blink": {"effects": ["drum_blink"]},
 	"relay_quarter": {"effects": ["relay_ring_tick"]},
 	"relay_stake": {"effects": ["relay_stake_flare", "relay_stake_sparks"]},
 	"relay_full": {"effects": ["relay_full_burst", "relay_full_ring"]},
@@ -420,6 +445,18 @@ const SOUNDS := {
 		"unit_m": 10.0, "reach_m": 90.0},
 	"landmark_penstock_tower": {"file": "penstock_vent", "play": "pulse", "pulse_of": "lm_penstock_vent", "db": -2.0,
 		"unit_m": 30.0, "reach_m": 260.0},
+	# The great places of worlds 2 and 3 (tools/sound/places.py), a little under the dam.
+	"landmark_headframe": {"file": "place_headframe", "play": "loop", "db": -0.5, "unit_m": 34.0, "reach_m": 260.0},
+	"landmark_sinkhole": {"file": "place_sinkhole", "play": "loop", "db": -0.5, "unit_m": 34.0, "reach_m": 260.0},
+	"dig_vent": {"file": "place_vent", "play": "loop", "db": 0.0, "quiet_db": -14.0, "unit_m": 12.0, "reach_m": 110.0},
+	"landmark_sky_island": {"file": "place_sky_island", "play": "loop", "db": -0.5, "unit_m": 34.0, "reach_m": 260.0},
+	"landmark_spire": {"file": "place_spire", "play": "loop", "db": -1.0, "unit_m": 40.0, "reach_m": 320.0},
+	"hd_cable": {"file": "place_cable", "play": "loop", "db": -1.0, "unit_m": 14.0, "reach_m": 60.0},
+	"heat_fire": {"file": "place_fire", "play": "loop", "db": 0.0, "unit_m": 13.0, "reach_m": 90.0},
+	"heat_pool": {"file": "place_pool", "play": "loop", "db": -1.0, "unit_m": 11.0, "reach_m": 75.0},
+	"rising_air": {"file": "place_rising_air", "play": "loop", "db": 0.0, "quiet_db": -14.0, "unit_m": 18.0, "reach_m": 130.0},
+	"isle_falls": {"file": "place_isle_falls", "play": "loop", "db": 0.0, "unit_m": 55.0, "reach_m": 330.0},
+	"hung_cloth": {"file": "place_sails", "play": "loop", "db": 0.0, "unit_m": 12.0, "reach_m": 90.0},
 	"camp": {"file": "camp_fire", "play": "loop", "db": 4.5, "unit_m": 7.0, "reach_m": 60.0},
 	"camp_generator": {"file": "camp_generator", "play": "loop", "db": -0.5, "unit_m": 6.0, "reach_m": 55.0},
 	"camp_stove": {"file": "camp_stove", "play": "once", "db": -4.0, "unit_m": 7.0, "reach_m": 45.0},

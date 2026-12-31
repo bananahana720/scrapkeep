@@ -18,6 +18,7 @@ const MATERIAL_ALIAS := {
 	"glass": "glass", "window": "glass", "pane": "glass", "skylight": "glass",
 	"rock": "rock", "stone": "rock", "boulder": "rock", "ore": "rock",
 	"steel": "steel", "iron": "steel", "plate": "steel", "rivet": "steel", "scrap": "scrap",
+	"cloth": "cloth", "storm_kite": "cloth", "freight_bale": "bale", "meter_cabinet": "dials",
 }
 const SFX_PREFIX := "destructible_"
 

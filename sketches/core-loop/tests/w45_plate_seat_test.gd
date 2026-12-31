@@ -42,6 +42,8 @@ const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 
 const MAPS := ["park_dam", "park_flume"]
+# The Dam's vents and boiler swap their ground. The Flume's flood and sluice only bring water.
+const SWAP_EVENTS := {"park_dam": 2, "park_flume": 0}
 const FLOAT_M := 0.04
 const RIM := 16
 const BALL_H := Tuning.RADIUS * 2.0
@@ -428,6 +430,7 @@ func _events(map_id: String, game, stage: int) -> void:
 			_seat_checks(label, String(specs[i]["fragment"]), game, acts.plates[i], visuals)
 	print("SWAPS %s drove %d" % [map_id, swaps])
 	_swaps += swaps
+	t.check("%s swaps ground in as many events as its layout is meant to" % map_id, swaps == int(SWAP_EVENTS[map_id]), "%d, meant %d" % [swaps, SWAP_EVENTS[map_id]])
 
 
 # The ground moved: the game's own ticks re-seat the plates after terrain's settle; one more far watch makes sure.
@@ -700,4 +703,4 @@ func _look() -> void:
 	t.check("the unread face stands apart from its rim", DefenceBars.cie76(Palette.AMBER, Palette.CHARCOAL) >= APART)
 	var spent := DefenceBars.cie76(Palette.COPPER, Palette.AMBER)
 	print("LOOK read face=%.1f from unread, %.1f from rim" % [spent, DefenceBars.cie76(Palette.COPPER, Palette.CHARCOAL)])
-	t.check("the read face differs from the unread face", spent >= READ_APART, "%.1f" % spent)
+	var _apart: bool = t.check("the read face differs from the unread face", spent >= READ_APART, "%.1f" % spent)
