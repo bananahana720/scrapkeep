@@ -221,7 +221,7 @@ func _run() -> void:
 	var tin: LunchTin = player.pod_mount().get_node("LunchTin")
 	await process_frame
 	_t.check("the run starts with a closed tin in the ball", tin.tin_showing() and not tin.lid_open() and not tin.ring_showing())
-	_check_brace(tin, player.pod_mount().find_child("HeroPod", true, false) as MeshInstance3D)
+	_check_brace(tin, tin.get_parent().find_child("HeroPod", true, false) as MeshInstance3D)
 	var eaten := [0]
 	ctx.events.lunch_eaten.connect(func():
 		eaten[0] += 1
@@ -322,7 +322,7 @@ func _check_brace(tin: LunchTin, pod: MeshInstance3D) -> void:
 		for side in Geometry3D.build_box_planes(box.size * 0.5):
 			cut = Geometry3D.clip_polygon(cut, side)
 		through += int(not cut.is_empty())
-	_t.check("the tin, open and shut, is clear of the pod's brace", box.has_volume() and through == 0,
+	var _ok := _t.check("the tin, open and shut, is clear of the pod's brace", box.has_volume() and through == 0,
 		"%d triangles in %s" % [through, box])
 
 
