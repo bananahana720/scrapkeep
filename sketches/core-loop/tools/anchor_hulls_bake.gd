@@ -8,7 +8,7 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 
 
 func _initialize() -> void:
-	var lines := PackedStringArray()
+	var lines: Array[String] = []
 	var fits: Dictionary = ParkRecipes.anchor_fit_table().get("fits", {})
 	for recipe: String in ParkRecipes.ANCHOR_KITS:
 		for path: String in ParkRecipes.anchor_paths(recipe):
@@ -28,7 +28,7 @@ func _initialize() -> void:
 
 # To a tenth of a millimetre: finer than anybody rolls, and the file stays small.
 func _flat(points: PackedVector3Array) -> Array:
-	var out := []
+	var out: Array[float] = []
 	for point in points:
 		for axis in 3:
 			out.append(snappedf(point[axis], 0.0001))

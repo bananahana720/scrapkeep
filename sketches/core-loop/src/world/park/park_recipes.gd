@@ -1963,9 +1963,8 @@ static func anchor_hulls(row: Dictionary, fit: Array, variant := -1) -> Array:
 	var key := anchor_hull_key(path, float(row["size"][1]))
 	_anchor_hull_lock.lock()
 	if not _anchor_hulls.has(key):
-		_anchor_hulls[key] = _baked_hulls(key, fit)
-		if _anchor_hulls[key].is_empty():
-			_anchor_hulls[key] = work_out_hulls(path, float(row["size"][1]), fit)
+		var baked := _baked_hulls(key, fit)
+		_anchor_hulls[key] = work_out_hulls(path, float(row["size"][1]), fit) if baked.is_empty() else baked
 	var out: Array = _anchor_hulls[key]
 	_anchor_hull_lock.unlock()
 	return out
@@ -1978,17 +1977,19 @@ static func anchor_hull_key(path: String, tall: float) -> String:
 # Empty where the file does not know this post at this height.
 static func _baked_hulls(key: String, fit: Array) -> Array:
 	if not _anchor_hulls.has(BAKED_HULLS):
-		var parsed = JSON.parse_string(FileAccess.get_file_as_string(ANCHOR_HULLS_PATH)) if FileAccess.file_exists(ANCHOR_HULLS_PATH) else null
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ANCHOR_HULLS_PATH)) if FileAccess.file_exists(ANCHOR_HULLS_PATH) else null
 		_anchor_hulls[BAKED_HULLS] = parsed if parsed is Dictionary else {}
-	var rows: Array = _anchor_hulls[BAKED_HULLS].get(key, [])
+	var file: Dictionary = _anchor_hulls[BAKED_HULLS]
+	var rows: Array = file.get(key, [])
 	if rows.size() != fit.size():
 		return []
 	return rows.map(func(flat: Array) -> ConvexPolygonShape3D:
 		if flat.is_empty():
 			return null
 		var points := PackedVector3Array()
-		for i in range(0, flat.size(), 3):
-			points.append(Vector3(flat[i], flat[i + 1], flat[i + 2]))
+		var _size := points.resize(flat.size() / 3)
+		for i in points.size():
+			points[i] = Vector3(flat[i * 3], flat[i * 3 + 1], flat[i * 3 + 2])
 		var hull := ConvexPolygonShape3D.new()
 		hull.points = points
 		return hull)
