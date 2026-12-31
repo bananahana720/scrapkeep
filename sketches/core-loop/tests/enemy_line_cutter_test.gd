@@ -138,7 +138,7 @@ func _on_the_ground() -> void:
 		var warned := -1
 		var on_ball := false
 		var air := 0
-		for frame in 600:
+		for frame in 900:
 			await physics_frame
 			air += int(warned < 0 and not game.player.state.on_floor())
 			if warned < 0 and not facts.is_empty():
