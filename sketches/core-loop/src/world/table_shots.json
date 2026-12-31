@@ -4,7 +4,7 @@
 		{"id": "lane_east", "at": [46, 363]},
 		{"id": "lane_haul", "at": [133, 378]},
 		"apron_kicker",
-		"ring_line",
+		{"id": "yard_west", "at": [-45, 492]},
 		"apron_overlook_geyser",
 		"pool_geyser"
 	],

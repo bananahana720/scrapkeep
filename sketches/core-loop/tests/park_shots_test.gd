@@ -19,6 +19,7 @@ const TableRules := preload("res://src/world/table_rules.gd")
 const STAGE := 1
 # What a ball rolls at when it presses on, for the way between two shots. Estimate, kept low.
 const CRUISE_MPS := 18.0
+const TURN_M := 20.0
 
 var t := T.new("park_shots_test")
 var g
@@ -93,6 +94,10 @@ func _rows(map_id: String) -> void:
 				nearest = minf(nearest, a.at.distance_to(b.at))
 				near += int(a.at.distance_to(b.at) <= CRUISE_MPS * TableRules.LINK_S)
 		most_together = maxi(most_together, near + 1)
+	var warden := Vector2(park.landmark.beacon[0], park.landmark.beacon[1])
+	for shot in shots:
+		t.check("%s %s: a ball that made it has a second to turn before the Warden's ring" % [map_id, shot.id],
+			shot.at.distance_to(warden) - ParkTable.REACH_M - float(park.landmark.reach_m) >= TURN_M, "%.0f m" % shot.at.distance_to(warden))
 	t.check("%s: two kinds or more" % map_id, kinds.size() >= 2)
 	t.check("%s: no two shots share ground" % map_id, nearest > ParkTable.REACH_M * 2.0, "%.0f m" % nearest)
 	t.check("%s: three within one chain of each other" % map_id, most_together >= TableRules.MODE_SHOTS, str(most_together))
@@ -108,6 +113,7 @@ func _in_park() -> void:
 	g.flow.press_start()
 	g.flow.choose_class(0)
 	await physics_frame
+	ChallengeDials.set_overrides({ParkTable.DIAL: 0.0})
 	await _enter()
 	t.check("with the dial at 0 there is no table", _table() == null)
 	ChallengeDials.set_overrides({ParkTable.DIAL: 1.0})
@@ -143,7 +149,7 @@ func _in_park() -> void:
 		await physics_frame
 	t.eq("the third shot of a chain starts the mode and calls the horde", [table.rules.phase, called], [TableRules.MODE, [true]])
 	g.ctx.calm = true
-	ChallengeDials.set_overrides({})
+	ChallengeDials.set_overrides({ParkTable.DIAL: 0.0})
 	await _enter()
 	told.clear()
 	var bare := await _roll_through(shot.at, 30.0)
