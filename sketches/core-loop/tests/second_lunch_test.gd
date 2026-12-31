@@ -22,6 +22,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Runtime := preload("res://src/combat/consumables_runtime.gd")
+const LunchTin := preload("res://src/presentation/lunch_tin.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("second_lunch_test")
@@ -217,9 +218,10 @@ func _run() -> void:
 	var ctx = _game.ctx
 	var run = ctx.run
 	var combat = ctx.spawner
-	var tin: Node3D = player.pod_mount().get_node("LunchTin")
+	var tin: LunchTin = player.pod_mount().get_node("LunchTin")
 	await process_frame
-	_t.check("the run starts with a closed tin in the ball", tin.tin_showing() and not tin.ring_showing())
+	_t.check("the run starts with a closed tin in the ball", tin.tin_showing() and not tin.lid_open() and not tin.ring_showing())
+	_check_brace(tin, tin.get_parent().find_child("HeroPod", true, false) as MeshInstance3D)
 	var eaten := [0]
 	ctx.events.lunch_eaten.connect(func():
 		eaten[0] += 1
@@ -255,12 +257,12 @@ func _run() -> void:
 	await _sim(36)
 	await process_frame
 	await process_frame
-	_t.check("holding: the lid opens and the ring closes on the tin", tin.ring_showing() and tin.lid_angle() != 0.0)
+	_t.check("holding: the lid opens and the ring closes on the tin", tin.ring_showing() and tin.lid_open())
 	Input.action_release(Bindings.CONSUMABLE_ACTION)
 	await _sim(3)
 	await process_frame
 	await process_frame
-	_t.check("let go early: closed again", not tin.ring_showing() and tin.tin_showing() and eaten[0] == 0)
+	_t.check("let go early: closed again", not tin.ring_showing() and tin.tin_showing() and not tin.lid_open() and eaten[0] == 0)
 
 	run.add_consumable(Consumables.CAP_CHARGE)
 	player.reset_to(player.shown_position() + Vector3.UP * 30.0, Vector3(14.0, 0.0, 0.0))
@@ -297,6 +299,31 @@ func _run() -> void:
 
 	_game.free()
 	quit(_t.verdict())
+
+
+# One box round the tin shut and open, against the pod's own triangles. Only long ones count: they
+# are the brace, and the pod's small parts may brush the box.
+func _check_brace(tin: LunchTin, pod: MeshInstance3D) -> void:
+	var into := pod.global_transform.affine_inverse()
+	var box := AABB()
+	for view: MeshInstance3D in tin.find_children("*", "MeshInstance3D", true, false):
+		# The ring is drawn in code; the tin's two models are not.
+		if view.mesh is ArrayMesh:
+			var one := into * view.global_transform * view.get_aabb()
+			box = box.merge(one) if box.has_volume() else one
+	var faces := pod.mesh.get_faces()
+	var through := 0
+	for i in range(0, faces.size(), 3):
+		var cut := faces.slice(i, i + 3)
+		if maxf(cut[0].distance_to(cut[1]), maxf(cut[1].distance_to(cut[2]), cut[2].distance_to(cut[0]))) < 0.4:
+			continue
+		for k in 3:
+			cut[k] -= box.get_center()
+		for side in Geometry3D.build_box_planes(box.size * 0.5):
+			cut = Geometry3D.clip_polygon(cut, side)
+		through += int(not cut.is_empty())
+	var _ok := _t.check("the tin, open and shut, is clear of the pod's brace", box.has_volume() and through == 0,
+		"%d triangles in %s" % [through, box])
 
 
 func _key_down(pad: bool, down: bool) -> void:

@@ -3,6 +3,7 @@ extends RefCounted
 # Every box with words, a sign or a picture that can stand on the screen while a park is played, and who gives way where
 # two would lie on each other: danger, then a choice the player must read, then the goal, then hints, then talk.
 
+const RewardView := preload("res://src/ui/reward_view.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 
 enum Rank { DANGER, CHOICE, GOAL, GAUGE, HINT, TALK }
@@ -102,6 +103,10 @@ static func strangers(game, boxes: Array[Dictionary]) -> Array[String]:
 	known.append_array([game.hud.key_glyphs, game.hud.first_steps])
 	# The instruments draw what these two hold.
 	known.append_array([game.hud.card_nodes()["health"], game.hud.card_nodes()["tools"]])
+	# A find's card still names its words in the last frames of its fade, when nobody can see it.
+	var find: RewardView = game.presentation.ceremony.view
+	if find.card_alpha() <= SEEN:
+		known.append(find)
 	var out: Array[String] = []
 	_search(game, known, out)
 	return out
