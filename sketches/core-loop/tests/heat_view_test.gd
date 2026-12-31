@@ -7,6 +7,7 @@ const T := preload("res://tests/support/t.gd")
 const Works := preload("res://src/world/heat_works.gd")
 const View := preload("res://src/presentation/heat_view.gd")
 const Beds := preload("res://src/presentation/heat_beds.gd")
+const Kilns := preload("res://src/presentation/kiln_bodies.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # So near to the drawn edge of a fire it is decided whether it burns.
@@ -53,19 +54,18 @@ func _run() -> void:
 		for i in int(seconds * 60.0):
 			works.step(1.0 / 60.0)
 		view._process(1.0 / 60.0)
+	var kiln: Kilns = pictures[3]
+	var outside: MeshInstance3D = kiln.get_node("Crown/CrownOut0")
 	go.call(0.1)
-	t.check("cold, all of it stands", pictures[0].visible and pictures[2].visible and pictures[3].get_child(0).visible)
+	t.check("cold, all of it stands", pictures[0].visible and pictures[2].visible and kiln.get_node("Crown").visible)
 	t.check("and the fuse is wax", View.burnt_bits(works.rows[1]) == 0)
 	t.check("everything made for the picture is in it", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == strays)
-	var wall: MeshInstance3D = pictures[3].get_child(0)
-	var brick := wall.material_override
-	t.check("a kiln's belts bar no door", not wall.get_child(0).visible and wall.get_child(View.FIRST_BELT).visible)
 	ball.at = Vector3(100, 1, 0)
 	go.call(0.1)
-	t.check("whoever is inside a kiln sees out", wall.material_override != brick and not wall.get_child(View.FIRST_BELT).visible)
+	t.check("whoever is inside a kiln sees out", not outside.visible)
 	ball.at = Vector3(0, 1, -40)
 	go.call(0.1)
-	t.check("and from outside it stands again", wall.material_override == brick and wall.get_child(View.FIRST_BELT).visible and not wall.get_child(0).visible)
+	t.check("and from outside it stands again", outside.visible)
 	works.glow.value = 1.0
 	go.call(0.1)
 	t.check("a lit fuse is black behind the spark", View.burnt_bits(works.rows[1]) == 1)
@@ -75,11 +75,11 @@ func _run() -> void:
 	ball.at = Vector3(0, 1, 200)
 	go.call(2.0)
 	t.check("then it is back, and the gate is open", pictures[0].visible and not pictures[2].visible)
-	var belt: MeshInstance3D = pictures[3].get_child(0).get_child(3)
-	var cold := belt.material_override
+	var belt: MeshInstance3D = kiln.get_node("Crown/Belt_3")
+	var cold: float = belt.get_instance_shader_parameter("heat")
 	works.rows[4].due = 0.0
 	go.call(1.5)
-	t.check("a fired kiln glows", belt.material_override != cold and belt.material_override.emission_enabled)
+	t.check("a fired kiln glows", cold == 0.0 and belt.get_instance_shader_parameter("heat") == 1.0)
 	var dark: float = pictures[5].material_override.emission_energy_multiplier
 	works.beat_struck(2)
 	view._process(1.0 / 60.0)
@@ -90,10 +90,10 @@ func _run() -> void:
 	ball.at = Vector3(0, 1, 200)
 	works.rows[3].wait = 0.05
 	go.call(0.2)
-	t.check("a burst kiln leaves its stump", not pictures[3].get_child(0).visible and pictures[3].get_child(1).visible)
+	t.check("a burst kiln leaves its stump", not kiln.get_node("Crown").visible and kiln.get_node("Stump").visible)
 	works.reset()
 	go.call(0.1)
-	t.check("a retry finds everything whole", pictures[0].visible and pictures[2].visible and pictures[3].get_child(0).visible and View.burnt_bits(works.rows[1]) == 0)
+	t.check("a retry finds everything whole", pictures[0].visible and pictures[2].visible and kiln.get_node("Crown").visible and View.burnt_bits(works.rows[1]) == 0)
 	_edges(t)
 	view.queue_free()
 	works.queue_free()

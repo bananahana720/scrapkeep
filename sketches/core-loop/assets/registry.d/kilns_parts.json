@@ -1,0 +1,61 @@
+{
+ "assets": [
+  {
+   "id": "kilns_bottle_kiln",
+   "path": "res://assets/models/kilns/bottle_kiln.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_bodies.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/bottle_kiln.py",
+    "note": "Bottle kiln along the wall the ball touches: whole, its lining, seven belts, the torn edge and ten slabs of the burst one."
+   },
+   "exception": {
+    "tris": 36681,
+    "draws": 39
+   },
+   "exception_why": "One file holds every state of the kiln. In play near by: outside, inside and belts, or stump, torn edge and slabs, never all. Three kilns stand in a park."
+  },
+  {
+   "id": "kilns_bottle_kiln_lod1",
+   "path": "res://assets/models/kilns/bottle_kiln_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_bodies.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/bottle_kiln.py",
+    "note": "The same from 60 m on."
+   },
+   "exception": {
+    "draws": 11
+   },
+   "exception_why": "Two halves, so the upper one can burst, each with its lining, in the six stuffs the kiln is made of."
+  },
+  {
+   "id": "kilns_bottle_kiln_lod2",
+   "path": "res://assets/models/kilns/bottle_kiln_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_bodies.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/bottle_kiln.py",
+    "note": "The same from 150 m on."
+   },
+   "exception": {
+    "draws": 11
+   },
+   "exception_why": "Two halves, so the upper one can burst, each with its lining, in the six stuffs the kiln is made of."
+  },
+  {
+   "id": "kilns_kiln_wicket",
+   "path": "res://assets/models/kilns/kiln_wicket.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_bodies.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/bottle_kiln.py",
+    "note": "A kiln's door bricked up for a firing."
+   }
+  }
+ ]
+}
