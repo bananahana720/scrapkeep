@@ -111,6 +111,8 @@ export const GITHUB_SLOWNESS = 1.68;
 export const budgetMsOf = ({ budgetS, ciGodotOnly }) =>
   (budgetS * 1000) / (ciGodotOnly ? GITHUB_SLOWNESS : 1);
 export const NEW_TEST_MAX_MS = 60_000;
+export const PULL_LONG_MS = 360_000;
+export const PULL_LIMIT_MS = 900_000;
 const HELP = `Usage: npm run sketch:fast [-- <flags>]
 
 Runs the Godot tests, the lint and the docs checks that what you changed calls for.
@@ -644,7 +646,17 @@ export function estimate(timings, test) {
 
 const LONG_HEADER_RE = /^# smoke:.*\btimeout=(\d+)s/m;
 
-export function outlastsPull(source, timedMs, limitMs = testTimeoutMs(source, 1, timedMs, {})) {
+export function pullTimeoutMs(source, timedMs, env = process.env) {
+  const limit = testTimeoutMs(source, 1, timedMs, env);
+  return isBot(source) || env.SMOKE_LONG_LIMITS === "1" ? limit : Math.min(PULL_LIMIT_MS, limit);
+}
+
+const pullChoiceMs = (source, timedMs) =>
+  isBot(source)
+    ? testTimeoutMs(source, 1, timedMs, {})
+    : Math.min(PULL_LONG_MS, testTimeoutMs(source, 1, timedMs, {}));
+
+export function outlastsPull(source, timedMs, limitMs = pullChoiceMs(source, timedMs)) {
   const asked = Number(LONG_HEADER_RE.exec(source)?.[1] ?? 0) * 1000;
   return timedMs === undefined ? asked > limitMs : timedMs * GITHUB_SLOWNESS > limitMs;
 }
@@ -2905,7 +2917,7 @@ async function runMain(registerCleanup) {
       }
       receipt.failed_runs.push(kept);
     });
-  const limitFor = (test) => testTimeoutMs(sourceOf(sketchDir, test), 1, timings[test]);
+  const limitFor = (test) => pullTimeoutMs(sourceOf(sketchDir, test), timings[test]);
   const godot = (dir, test, timeoutMs, onChild, skip = () => false) =>
     inLane(() =>
       shouldStop() || skip()

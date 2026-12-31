@@ -41,6 +41,7 @@ import {
   soloEnvironment,
   soloSettles,
   soloTests,
+  outlastsRepeat,
   failedChecks,
   whatFailed,
 } from "./shard.mjs";
@@ -149,6 +150,18 @@ test("a failure is carried only with a ledger row, and blocks when it fails alon
   assert.equal(classifyFailure("fresh_test", [false, false], ledger).call, "new-red");
 });
 
+test("a long test that had no verdict is not started again, and blocks whatever its row says", () => {
+  assert.equal(outlastsRepeat("# smoke: solo timeout=1200s\n"), true);
+  assert.equal(outlastsRepeat("# smoke: timeout=900s\n"), false);
+  assert.equal(outlastsRepeat("# smoke: bots timeout=2400s\n"), false);
+  const stopped = { labels: [], timedOut: true, errorLine: false };
+  const named = ledger.map((row) => (row.kind === "red" ? { ...row, checks: ["a check"] } : row));
+  for (const name of ["red_test", "wobble_test", "fresh_test"]) {
+    const failure = classifyFailure(name, [], named, { threads: 4, runs: [] }, stopped);
+    assert.equal(shardVerdict([failure]).ok, false, `${name} ends ${failure.call}`);
+  }
+});
+
 test("a failed test with a red row is carried from its first run and is not rerun alone", () => {
   const failedACheck = () => ({ timedOut: false, failLines: 1 });
   assert.deepEqual(soloTests(["red_test", "wobble_test", "fresh_test"], ledger, failedACheck), [
@@ -156,12 +169,27 @@ test("a failed test with a red row is carried from its first run and is not reru
     "fresh_test",
   ]);
   assert.deepEqual(
-    soloTests(["red_test"], ledger, () => ({ timedOut: true, failLines: 0 })),
+    soloTests(
+      ["red_test"],
+      ledger,
+      () => ({ timedOut: true, failLines: 0 }),
+      () => false,
+    ),
     ["red_test"],
   );
   assert.deepEqual(
     soloTests(["red_test"], ledger, () => ({ timedOut: false, failLines: 0 })),
     ["red_test"],
+  );
+  assert.deepEqual(
+    soloTests(
+      ["red_test"],
+      ledger,
+      () => ({ timedOut: true, failLines: 0 }),
+      () => true,
+    ),
+    [],
+    "a test stopped at a long limit is not started again",
   );
   assert.deepEqual(
     soloTests(["red_test"], ledger, () => null),
