@@ -10,6 +10,8 @@ extends SceneTree
 #   - a mast fades as one piece in its own paint: at the lens, and where it stands before the ball
 #   - a hoop that starts to thin looks as it did a moment ago, live and dead, in sun and in shade, and the ball's glass
 #     behind it stays whole. From there it thins from picture to picture, also at a ride's speed. Drawn, this is measured on the picture; headless, on the paints.
+#   - of two parks' machines in the tree, neither one that was never stepped nor one that was left after its steps makes a thing
+#     before the ball of the park in play whole
 # PLANT --plant-unlit -> [a hoop that starts to thin keeps its paint]
 # PLANT --plant-no-shade -> [a hoop that is gone at the lens still has its shadow]
 # PLANT --plant-uneven -> [it thins evenly before a bright sky]
@@ -18,6 +20,7 @@ extends SceneTree
 # PLANT --plant-no-calm -> [a ball flies through: it does not flicker]
 # PLANT --plant-depth-first -> [a mast before the ball thins as one piece: the ball's glass comes first, then its depth, then its colour]
 # PLANT --plant-post-left-out -> [a mast before the ball thins as one piece]
+# PLANT --plant-other-wipes -> [the park with the ball first: the mast stays thin], [the park with the ball last: the mast stays thin]
 
 const T := preload("res://tests/support/t.gd")
 const EvenFade := preload("res://src/core/even_fade.gd")
@@ -26,6 +29,8 @@ const MAST_MODEL := "res://assets/models/grapple/zip_anchor_mast.glb"
 const IRON := "res://assets/materials/highdraft/iron_mast.tres"
 const IRON_THIN := preload("res://assets/materials/highdraft/iron_mast_fade.gdshader")
 const AppShell := preload("res://src/core/app_shell.gd")
+const Contraptions := preload("res://src/world/contraptions.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
 const ASH := "res://assets/materials/highdraft/ash_hoop.tres"
 const TICKS := 90.0
 const RINGS_R := 5.5
@@ -36,6 +41,14 @@ const JUST_THINS := Vector3(RINGS_R, 0.5, 4.05)
 const ZIP_RING_MODEL := "res://assets/models/grapple/zip_shackle_ring.glb"
 
 var _t := T.new("hoop_fade_test")
+
+
+# Planted: takes the ball's place away after the parks have had their say.
+class Wiper:
+	extends Node
+
+	func _process(_delta: float) -> void:
+		HoopFade.set_ball(Vector3.ZERO, 0.0)
 
 
 func _initialize() -> void:
@@ -128,6 +141,7 @@ func _run() -> void:
 	ring.free()
 	await _check_mast(holder, cam)
 	await _check_ride(holder, cam)
+	await _check_two_parks(holder, cam)
 	for paint: String in ["", ASH]:
 		await _check_paint(holder, cam, paint)
 
@@ -184,6 +198,94 @@ func _check_ride(holder: Node3D, cam: Camera3D) -> void:
 		_t.check("%s: it is thin when the ball is behind it" % row[0], behind < 0.4, "%.2f seen" % behind)
 	ring.free()
 	mast.free()
+
+
+func _ask(what: String, ok: bool, detail := "") -> void:
+	var _ok := _t.check(what, ok, detail)
+
+
+# Another park stands ready, or was left, while this one is played: only the one in play is stepped.
+func _check_two_parks(holder: Node3D, cam: Camera3D) -> void:
+	var map := ParkMap.new("res://src/world/park/park_pit.json")
+	map.contraptions = []
+	var mast := (load(MAST_MODEL) as PackedScene).instantiate() as Node3D
+	mast.position = Vector3(0.0, -4.0, 0.0)
+	holder.add_child(mast)
+	HoopFade.attach_post(mast, 1.2, 10.0)
+	var view := mast.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var ball := Vector3(0.0, 1.0, -6.0)
+	cam.look_at_from_position(Vector3(0.0, 1.0, 12.0), ball, Vector3.UP)
+	for first: bool in [true, false]:
+		var order := "the park with the ball %s" % ("first" if first else "last")
+		var played := _park_of(holder, map)
+		var ready := _park_of(holder, map)
+		if not first:
+			holder.move_child(ready, played.get_index())
+		var wiper: Wiper = null
+		if T.plant_active("--plant-other-wipes"):
+			wiper = Wiper.new()
+			holder.add_child(wiper)
+		var most := await _most_seen(view, 20, 30, played, ball)
+		_ask("%s: the mast stays thin" % order, most < 0.4, "at most %.2f seen" % most)
+		# Another park comes to stand ready, and goes again.
+		var fresh := _park_of(holder, map)
+		most = await _most_seen(view, 0, 20, played, ball)
+		fresh.free()
+		most = maxf(most, await _most_seen(view, 0, 20, played, ball))
+		_ask("%s: a park that comes and goes leaves the mast thin" % order, most < 0.4, "at most %.2f seen" % most)
+		var _facts := played.step(1.0 / 60.0, Vector3.INF, Vector3.ZERO, null, false)
+		await _most_seen(view, 0, 40)
+		_ask("%s: the ball is lost, the mast is whole" % order, _seen(view) >= HoopFade.EXIT_FADE, "%.2f seen" % _seen(view))
+		await _most_seen(view, 0, 30, played, ball)
+		var thinned := _seen(view)
+		played.free()
+		await _most_seen(view, 0, 40)
+		_ask("%s: that park is freed, the mast is whole" % order, thinned < 0.4 and _seen(view) >= HoopFade.EXIT_FADE, "%.2f seen, then %.2f" % [thinned, _seen(view)])
+		ready.free()
+		if wiper != null:
+			wiper.free()
+		await _check_left_park(holder, map, view, ball, first)
+	mast.free()
+
+
+# A park that was played is left in the tree with its last ball, far from where the ball now is.
+func _check_left_park(holder: Node3D, map: ParkMap, view: MeshInstance3D, ball: Vector3, first: bool) -> void:
+	var order := "a left park, the one in play %s" % ("first" if first else "last")
+	var left := _park_of(holder, map)
+	var played := _park_of(holder, map)
+	if first:
+		holder.move_child(played, left.get_index())
+	var _facts := left.step(1.0 / 60.0, Vector3(40.0, 1.0, -6.0), Vector3.ZERO, null, false)
+	await _most_seen(view, 0, 3)
+	var most := await _most_seen(view, 20, 30, played, ball)
+	_ask("%s: the mast thins and stays thin" % order, most < 0.4, "at most %.2f seen" % most)
+	left.free()
+	var whole := 0
+	for k in 30:
+		if await _most_seen(view, 0, 1, played, ball) >= 0.4:
+			whole += 1
+	_ask("%s: freeing it costs one picture at most" % order, whole <= 1, "%d pictures not thin" % whole)
+	played.free()
+	await _most_seen(view, 0, 40)
+
+
+func _park_of(holder: Node3D, map: ParkMap) -> Contraptions:
+	var park := Contraptions.new()
+	holder.add_child(park)
+	park.setup(map, func(x: float, z: float, _lift := 0.0) -> Vector3: return Vector3(x, -20.0, z), 14.0, 26.0)
+	return park
+
+
+# The most that is seen in any of `pictures`, after `first` more. `played` is stepped with `ball` before each.
+func _most_seen(view: MeshInstance3D, first: int, pictures: int, played: Contraptions = null, ball := Vector3.INF) -> float:
+	var most := 0.0
+	for k in first + pictures:
+		if played != null:
+			var _facts := played.step(1.0 / 60.0, ball, Vector3.ZERO, null, false)
+		await process_frame
+		if k >= first:
+			most = maxf(most, _seen(view))
+	return most
 
 
 func _ring_of(holder: Node3D, paint: String) -> Node3D:
