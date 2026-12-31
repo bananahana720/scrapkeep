@@ -145,7 +145,7 @@ func _run() -> void:
 	var moving: float = flame.get_shader_parameter(&"alive")
 	FlashGuard.on = true
 	await _sim(0.05)
-	_t.check("09b with flashes reduced the flame stands still", moving == 1.0 and flame.get_shader_parameter(&"alive") == 0.0)
+	var _still := _t.check("09b with flashes reduced the flame stands still", moving == 1.0 and flame.get_shader_parameter(&"alive") == 0.0)
 	FlashGuard.on = false
 	await _sim(Torch.BEAM_SECONDS + 0.15)
 	_t.check("10 a machine in the lane is cut", front.hp < 9999.0, "hp %.1f" % front.hp)
