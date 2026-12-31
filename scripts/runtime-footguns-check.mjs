@@ -387,7 +387,7 @@ function lintBallException(file, text, view) {
     .filter(([i, call]) => view.ensure() && view.codeAt(i).includes(call))
     .map(([i]) => ({
       rule: "L71",
-      file,
+      path: file,
       line: i + 1,
       message:
         "the ball would remember this body after it is freed; use the ball's exceptions.hold(body) and .let_go(body) instead",
