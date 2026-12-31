@@ -9,6 +9,7 @@ extends SceneTree
 # - a heavy ball is lower and fuller
 # - every ground has its own loop, one ground sounds after a change, firm cloud rolls as rock, concrete as concrete
 # - at an even speed it sinks and comes back at a change; it steps back for a warning; it lies in the lane's bus
+# - rolling fast into water splashes once where world_fx.gd follows no water, and not where it does
 # - its files loop with no join and hold little below 95 Hz and between 1 and 5 kHz
 # - Presentation makes it
 # Plant: a file with a hum and a cut join fails both measures.
@@ -18,6 +19,7 @@ const RollSound := preload("res://src/presentation/roll_sound.gd")
 const RollResponse := preload("res://src/presentation/roll_response.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 
 const STEP_S := 1.0 / 60.0
 const KINDS := [RollResponse.SAND, RollResponse.SLICK, RollResponse.TAILINGS, RollResponse.BASALT,
@@ -58,6 +60,9 @@ class FakePlayer:
 	func frozen() -> bool:
 		return held
 
+	func shown_position() -> Vector3:
+		return Vector3(18.0, 2.0, -40.0)
+
 
 class FakeFlow:
 	extends RefCounted
@@ -91,6 +96,7 @@ func _run() -> void:
 	_grounds()
 	_rest_and_room()
 	_process_gate()
+	_splashes()
 	_files()
 	var source := FileAccess.get_file_as_string("res://src/presentation/presentation.gd")
 	t.check("Presentation makes it, adds it and sets it up", source.contains("RollSound.new()")
@@ -244,6 +250,35 @@ func _process_gate() -> void:
 	for i in 20:
 		sound._process(STEP_S)
 	t.eq("a room with its own rolling keeps it", sound.sounding(), {})
+	sound.free()
+
+
+# Rolls from sand into water and stays there. Whether that splashed.
+func _enters(sound: RollSound, speed: float, seconds := 0.1) -> bool:
+	for kind: int in [RollResponse.SAND, RollResponse.WATER]:
+		sound.motion.set("kind", kind)
+		_go(sound, speed, seconds)
+	var splash := root.get_node_or_null("WorldSound_ball_splash")
+	if splash == null:
+		return false
+	splash.free()
+	return true
+
+
+func _splashes() -> void:
+	# The checks above rolled into water too.
+	for old in root.find_children("WorldSound_*", "", false, false):
+		old.free()
+	var sound := _make()
+	t.check("slowly into a pool is no splash", not _enters(sound, 6.5))
+	t.check("at 7 m/s it is one", _enters(sound, 7.0))
+	t.check("the next pool within a second is silent", not _enters(sound, 20.0))
+	_go(sound, 20.0, 2.0)
+	t.check("staying in the water is silent", root.get_node_or_null("WorldSound_ball_splash") == null)
+	for world: int in [1, 2]:
+		var fx := WorldFx.install(root, world)
+		t.eq("world %d: splashes here only where the water is not followed" % world, _enters(sound, 20.0, 1.2), world == 2)
+		fx.free()
 	sound.free()
 
 

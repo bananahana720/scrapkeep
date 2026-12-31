@@ -595,7 +595,8 @@ static func tile_fit(row: Dictionary, ends: Dictionary, tile: Dictionary, ground
 	return {"ok": true, "reason": "", "count": n, "stretch": stretch, "copies": copies}
 
 
-static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish := Callable(), ridden := Callable()) -> Node3D:
+# With `later` the pieces that have to lie on the ground are left to it.
+static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish := Callable(), ridden := Callable(), later: Laid = null) -> Node3D:
 	var recipe := String(row.get("recipe", ""))
 	if recipe == "":
 		return null
@@ -654,7 +655,7 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 	for key in ["mid", "far"]:
 		if p.has(key):
 			parts[key] = _load(p[key])
-	var node := place_parts(row, parts, parent, ground, publish, ridden)
+	var node := place_parts(row, parts, parent, ground, publish, ridden, later)
 	if budget == "hero_landmark":
 		for scene: Node in parts["base"]:
 			RecipeProps.place_landmark_effects(node, scene, ride_frame(row)["origin"])
@@ -706,7 +707,7 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 		tag_cover(node, row)
 	node.name = "Landmark_%s" % String(row.get("id", "landmark"))
 	node.set_meta("landmark_kind", kind)
-	RecipeProps.place_effect(node, park.get("map", ""), "landmark", kind)
+	var _made := RecipeProps.place_effect(node, park.get("map", ""), "landmark", kind)
 	if kind == "sky_island":
 		IsleRig.attach(node, null if node.has_meta("landmark_proxy") else _tip_shape(row))
 		node.add_to_group(MOVING_GROUP)
@@ -738,7 +739,7 @@ static func _tip_shape(row: Dictionary) -> CollisionShape3D:
 	return out
 
 
-static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, ground := Callable(), publish := Callable(), ridden := Callable()) -> Node3D:
+static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, ground := Callable(), publish := Callable(), ridden := Callable(), later: Laid = null) -> Node3D:
 	var node := _node(row, parent, ground)
 	var body := _body(node)
 	var at_origin := Transform3D(Basis.IDENTITY, ride_frame(row)["origin"])
@@ -832,7 +833,10 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 				_range(view, 0.0, float(sr[0]), float(sr[1]))
 				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if baked and fits_seat(row) and DRAPED.has(String(row.get("recipe", ""))) and ground.is_valid():
-		drape(node, row, at_origin, ground)
+		if later == null:
+			drape(node, row, at_origin, ground)
+		else:
+			(later as Laid).take(node, row, at_origin, ground)
 	if ROWS.get(String(row.get("recipe", "")), {}).get("lies", false) and ground.is_valid():
 		_lay_down(node, body, at_origin, ground)
 	if row.recipe == "viga_pivot":
@@ -879,48 +883,108 @@ static func wash_profile(x: float, width: float, depth: float) -> float:
 
 
 static func drape(node: Node3D, row: Dictionary, at_origin: Transform3D, ground: Callable) -> void:
-	var frame := row_transform(row, ground)
-	var width := float(row["size"][2])
-	var depth := float(row["size"][1])
-	var back := at_origin.affine_inverse()
+	for job in drape_jobs(node, row, at_origin, ground):
+		job.lay()
+		job.hang()
+
+
+# One for every piece of this row that has to lie on the ground. With `read` the arrays of a picture that many rows
+# share are read back from the graphics card only once.
+static func drape_jobs(node: Node3D, row: Dictionary, at_origin: Transform3D, ground: Callable, read := {}) -> Array[Drape]:
+	var jobs: Array[Drape] = []
 	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", false, false):
 		# The stamped ground carries the hot seam across overlapping troughs.
 		# Drawing their coplanar skins on top makes the seam flicker.
 		if row.recipe == "lava_channel" and row.get("stamp") == "wash":
 			view.hide()
 			continue
-		var mesh := view.mesh
-		if mesh == null:
+		if view.mesh == null:
 			continue
-		var out := ArrayMesh.new()
-		var overrides := []
-		for i in mesh.get_surface_count():
-			var arrays := mesh.surface_get_arrays(i)
+		if not read.has(view.mesh):
+			read[view.mesh] = range(view.mesh.get_surface_count()).map(view.mesh.surface_get_arrays)
+		var job := Drape.new()
+		job.view = view
+		var shared: Array = read[view.mesh]
+		job.surfaces = shared.map(func(arrays: Array) -> Array: return arrays.duplicate())
+		job.at = view.transform
+		# Its corners will hold where it lies, and whoever lifts it on the way still does.
+		view.transform = Transform3D.IDENTITY
+		job.frame = row_transform(row, ground)
+		job.back = at_origin.affine_inverse()
+		job.width = float(row["size"][2])
+		job.depth = float(row["size"][1])
+		job.stones = String(view.name).contains("_levee") or String(view.name).contains("_detail")
+		job.ground = ground
+		jobs.append(job)
+	return jobs
+
+
+# Pieces that a park being laid out has yet to lay on the ground: a worker does it, out of sight.
+class Laid:
+	const Self := preload("res://src/world/park/park_recipes.gd")
+
+	var jobs: Array[Drape] = []
+	var _read := {}
+
+	func take(node: Node3D, row: Dictionary, at_origin: Transform3D, ground: Callable) -> void:
+		for job in Self.drape_jobs(node, row, at_origin, ground, _read):
+			job.shown = job.view.visible
+			job.view.hide()
+			jobs.append(job)
+
+
+# A picture on its way to lie on the ground.
+class Drape:
+	const Self := preload("res://src/world/park/park_recipes.gd")
+
+	var view: MeshInstance3D
+	var surfaces: Array
+	var at: Transform3D
+	var frame: Transform3D
+	var back: Transform3D
+	var width := 0.0
+	var depth := 0.0
+	var stones := false
+	var shown := true
+	var ground: Callable
+
+	# Every corner goes down to the ground under it. Safe on a worker.
+	func lay() -> void:
+		for arrays: Array in surfaces:
+			# Rows of one kind share what was read.
 			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			verts = verts.duplicate()
 			var beds := PackedVector3Array()
 			beds.resize(verts.size())
 			for k in verts.size():
-				var v := view.transform * verts[k]
+				var v := at * verts[k]
 				var p := back * v
 				var w := frame * v
 				w.y = float(ground.call(w.x, w.z))
 				beds[k] = w
-				v.y = w.y - frame.origin.y + p.y - wash_profile(p.x, width, depth)
+				v.y = w.y - frame.origin.y + p.y - Self.wash_profile(p.x, width, depth)
 				verts[k] = v
 			arrays[Mesh.ARRAY_VERTEX] = verts
 			if arrays[Mesh.ARRAY_INDEX] != null:
-				arrays[Mesh.ARRAY_INDEX] = untorn(arrays[Mesh.ARRAY_INDEX], beds,
-					String(view.name).contains("_levee") or String(view.name).contains("_detail"))
-				if (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
-					continue
+				arrays[Mesh.ARRAY_INDEX] = Self.untorn(arrays[Mesh.ARRAY_INDEX], beds, stones)
+
+	func hang() -> void:
+		if not is_instance_valid(view):
+			return
+		var mesh := view.mesh
+		var out := ArrayMesh.new()
+		var overrides := []
+		for i in surfaces.size():
+			var arrays: Array = surfaces[i]
+			if arrays[Mesh.ARRAY_INDEX] != null and (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
+				continue
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			out.surface_set_material(out.get_surface_count() - 1, mesh.surface_get_material(i))
 			overrides.append(view.get_surface_override_material(i))
 		view.mesh = out
 		for i in overrides.size():
-			if overrides[i] != null:
-				view.set_surface_override_material(i, overrides[i])
-		view.transform = Transform3D.IDENTITY
+			view.set_surface_override_material(i, overrides[i])
+		view.visible = shown
 
 
 ## The faces of a draped piece that lie on ground a road can lie on. Over a step in the rock the drape pulls a face into
@@ -2078,11 +2142,11 @@ static func _anchor_mesh(path: String, recipe: String = "") -> Array:
 	return out
 
 
-static func place_row(row: Dictionary, parent: Node3D, ground := Callable(), publish := Callable(), zones: Array = [], posts = null, lift := 0.0, ridden := Callable()) -> Node3D:
+static func place_row(row: Dictionary, parent: Node3D, ground := Callable(), publish := Callable(), zones: Array = [], posts = null, lift := 0.0, ridden := Callable(), later: Laid = null) -> Node3D:
 	var recipe := String(row.get("recipe", ""))
 	if is_anchor_field(row):
 		return place_anchor_field(row, parent, ground, zones, ANCHOR_PITCH_M, posts)
-	var node := place(row, parent, seat(row, ground), publish, ridden)
+	var node := place(row, parent, seat(row, ground), publish, ridden, later)
 	if node != null and lift > 0.0:
 		_lift_drawn(node, lift)
 	if node != null and row.has("rider"):
@@ -2256,6 +2320,10 @@ class Placer extends Node3D:
 	var _lifts := {}
 	var _trestles: IndustrialKit
 	var _task := -1
+	# Null where the whole park is laid out at once.
+	var _later: Laid = null
+	# Given up: what lies on the worker is not needed any more.
+	var _left := false
 
 	func is_ready() -> bool:
 		return phase == Phase.READY
@@ -2276,6 +2344,7 @@ class Placer extends Node3D:
 		_skinned = CliffSkin.has_bake(String(park.get("map", "")))
 		if threaded:
 			_headless = AppShell.headless()
+			_later = Laid.new()
 			_task = WorkerThreadPool.add_task(_prepare_rows, false, "park layout and model paths")
 		else:
 			_prepare_rows()
@@ -2320,11 +2389,22 @@ class Placer extends Node3D:
 		if _task != -1:
 			WorkerThreadPool.wait_for_task_completion(_task)
 			_task = -1
+		if _later != null and not _left:
+			for job in _later.jobs:
+				job.hang()
+			_later.jobs.clear()
+
+	func _lay_all() -> void:
+		for job in _later.jobs:
+			if _left:
+				return
+			job.lay()
 
 	func finish() -> void:
 		_wait_for_rows()
 		while phase == Phase.LOADING:
 			_poll_loading(true)
+		_later = null
 		while phase == Phase.BUILDING:
 			_build_step(-1)
 
@@ -2332,6 +2412,7 @@ class Placer extends Node3D:
 		set_process(phase == Phase.LOADING or phase == Phase.BUILDING)
 
 	func _exit_tree() -> void:
+		_left = true
 		_wait_for_rows()
 		for path: String in _pending:
 			BackgroundLoads.drop(path)
@@ -2364,6 +2445,8 @@ class Placer extends Node3D:
 						if visible_now or step_budget > 0:
 							var b0 := Time.get_ticks_usec()
 							_build_step(b0 + step_budget)
+							if not _later.jobs.is_empty():
+								_task = WorkerThreadPool.add_task(_lay_all, false, "park rows on the ground")
 							BuildBudget.record(Time.get_ticks_usec() - b0)
 		if main_load:
 			main_load_usec_max = maxi(main_load_usec_max, Time.get_ticks_usec() - t0)
@@ -2423,7 +2506,7 @@ class Placer extends Node3D:
 			var r0 := Time.get_ticks_usec()
 			var holder := Node3D.new()
 			var row: Dictionary = _rows[_next]
-			var deck := Self.place_row(row, holder, _ground, _publish, _zones, _posts.get(_next), float(_lifts.get(_next, 0.0)), _ridden)
+			var deck := Self.place_row(row, holder, _ground, _publish, _zones, _posts.get(_next), float(_lifts.get(_next, 0.0)), _ridden, _later)
 			if deck != null:
 				Self.wear_ground(deck, ParkTerrain.loose_ground_material(String(_park.get("map", ""))))
 			if deck != null and _skinned and Self.rock_over_ground(row):
@@ -2440,6 +2523,8 @@ class Placer extends Node3D:
 			row_usec_max = maxi(row_usec_max, last)
 			_next += 1
 			added += 1
+		if _later != null and not _later.jobs.is_empty():
+			return
 		if not _landmark.is_empty() and landmark == null:
 			if deadline >= 0 and added > 0:
 				return

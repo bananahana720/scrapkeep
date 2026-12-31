@@ -101,7 +101,7 @@ func step(delta: float, on_cinder: bool, hp: float) -> Dictionary:
 	_pulse += delta
 	if _pulse >= TICK_S:
 		_pulse -= TICK_S
-		var amount := minf(BURN_HP_PER_S * TICK_S, maxf(0.0, hp - FLOOR_HP))
+		var amount := minf(BURN_HP_PER_S * TICK_S, maxf(0.0, hp - FLOOR_HP) / ChallengeDials.blow_size())
 		out["damage"] = amount
 		burned += amount
 	return out

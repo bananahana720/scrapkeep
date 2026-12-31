@@ -284,7 +284,8 @@ func _after() -> void:
 		"%d pieces, the highest %.2f m up" % [_pieces(cage), _highest(cage)])
 	var wreck := cage.find_child("Wreck", true, false) as Node
 	_t.eq("and not the sparks of the rescue E just made", wreck.find_children("*", "MeshInstance3D", true, false).filter(
-		func(piece: MeshInstance3D): return piece.mesh.get_aabb().get_shortest_axis_size() < 0.001).size(), 0)
+		# The keeper's scarf hangs on a post of the wreck; its cloth is as flat as a spark.
+		func(piece: MeshInstance3D): return piece.mesh.get_aabb().get_shortest_axis_size() < 0.001 and piece.get_parent().name != &"KeeperScarf").size(), 0)
 	_t.eq("without a second rescue", _rescued, ["rivet"])
 
 	_rescued.clear()

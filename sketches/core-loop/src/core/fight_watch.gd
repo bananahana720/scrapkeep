@@ -13,7 +13,7 @@ const NEAR_M := 30.0
 const LULL_S := 6.0
 # How long after the last fall the word is that it is over.
 const AFTER_S := 1.0
-# One blow taking this much of a full hull is a hard one.
+# One blow taking this much of a full hull is a hard one, while blows land at the size of their rows.
 const HARD_SHARE := 0.25
 
 var _in: Array = []
@@ -43,7 +43,7 @@ func struck(enemy: Node3D) -> void:
 func blow(share: float) -> void:
 	_lull = 0.0
 	_hurt = true
-	_hard = _hard or share >= HARD_SHARE
+	_hard = _hard or share >= HARD_SHARE * ChallengeDials.blow_size()
 
 
 # A machine of `kind` fell near the ball to `move`; `around` are the machines close by.

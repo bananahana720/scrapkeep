@@ -28,6 +28,11 @@ const STEPS := 14
 const EDGE := 4.0
 # Torn outer edge, one bite for each step.
 const TEETH: Array[float] = [0.0, 0.5, 0.34, 0.86, 0.6, 1.0, 0.72, 0.96, 0.66, 1.0, 0.58, 0.8, 0.3, 0.46, 0.0]
+# One that slid off and cost nothing: two pale lines round the shell, and no scrape.
+const SLID_SECONDS := 0.32
+# A crowd that grazes the ball draws them again this long after they began, at the earliest.
+const SLID_AGAIN_S := 0.8
+const SLID_SPAN := deg_to_rad(70.0)
 const HOT_S := 0.16
 const FADE_S := 0.18
 
@@ -38,6 +43,8 @@ var _weight := 0.0
 var _big := false
 var _level := DamageRule.Hurt.LOT
 var _age := SECONDS
+var _slid := false
+var _since_slid := INF
 # Since it last lit up: a heavier blow turns a fresh scrape round without lighting it again.
 var _lit := INF
 var _at := Vector2.ZERO
@@ -60,6 +67,7 @@ func setup(camera_rig, player) -> void:
 
 
 func _process(delta: float) -> void:
+	_since_slid += delta
 	if shown() and _player != null:
 		step(delta, _rig.cam if _rig != null else null, _player.shown_position())
 
@@ -68,16 +76,33 @@ func _process(delta: float) -> void:
 # greater step or a dearer one of the same step takes its place. True when this one shows: from the next step on, which
 # knows where the ball is.
 func strike(way: Vector3, weight: float, big := false, level := DamageRule.Hurt.LOT) -> bool:
-	if way.length_squared() < 0.0001 or (shown() and (level < _level or (level == _level and weight <= _weight))):
+	if way.length_squared() < 0.0001 or (shown() and not _slid and (level < _level or (level == _level and weight <= _weight))):
 		return false
 	_way = way.normalized()
 	_weight = weight
 	_big = big
 	_level = level
+	_slid = false
 	if level != DamageRule.Hurt.NONE and _lit >= FlashGuard.MIN_PERIOD:
 		_lit = 0.0
 	_age = 0.0
 	return true
+
+
+# A blow that slid off, from `way`. Any that cost something takes its place.
+func slide(way: Vector3) -> bool:
+	if way.length_squared() < 0.0001 or shown() or _since_slid < SLID_AGAIN_S:
+		return false
+	_way = way.normalized()
+	_weight = 0.0
+	_slid = true
+	_since_slid = 0.0
+	_age = 0.0
+	return true
+
+
+func slid() -> bool:
+	return _slid and shown()
 
 
 func shown() -> bool:
@@ -90,7 +115,7 @@ static func seconds_of(level: int) -> float:
 
 ## How long this one stays.
 func seconds() -> float:
-	return seconds_of(_level)
+	return SLID_SECONDS if _slid else seconds_of(_level)
 
 
 func span() -> float:
@@ -145,6 +170,9 @@ func shape(depth: float, half: float, grow := 0.0) -> PackedVector2Array:
 
 func _draw() -> void:
 	var strength := FlashGuard.info(1.0) * clampf((seconds() - _age) / FADE_S, 0.0, 1.0)
+	if _slid:
+		_draw_slide(strength)
+		return
 	var lot := _level == DamageRule.Hurt.LOT
 	var thick := 1.0 if lot else LITTLE_DEPTH
 	var colour := Palette.SLATE if _level == DamageRule.Hurt.NONE else Palette.HAZARD
@@ -160,3 +188,14 @@ func _draw() -> void:
 		var to := from - _dir * _px * (0.34 if side < 0.0 else 0.22) * (1.0 if lot else LITTLE_SPAN)
 		draw_line(from, to, Color(Palette.CHARCOAL, 0.8 * strength), 7.0 * thick, true)
 		draw_line(from, to, Color(colour, strength), 3.5 * thick, true)
+
+
+# They run round the rim, one ahead of the other, and off the ball at the end.
+func _draw_slide(strength: float) -> void:
+	var gone := _age / SLID_SECONDS
+	for line: Array in [[0.98, 0.0, 5.0], [1.12, 0.25, 3.0]]:
+		var from := _dir.angle() + SLID_SPAN * (gone - 0.6 + float(line[1]))
+		var to := from + SLID_SPAN * lerpf(0.7, 0.3, gone)
+		var rim := _px * float(line[0]) + 4.0
+		draw_arc(_at, rim, from, to, STEPS, Color(Palette.CHARCOAL, 0.8 * strength), float(line[2]) + 4.0, true)
+		draw_arc(_at, rim, from, to, STEPS, Color(Palette.SAND, strength), float(line[2]), true)
