@@ -130,6 +130,8 @@ func _bank_racks(hz: int, by_table: bool) -> void:
 	_t.check("Each six-drone triangle stays assembled at %d Hz%s" % [hz, " by the table" if by_table else ""], error < 1.0, str(error))
 	for drone in drones:
 		drone.track_movement(null)
+	# The racks hold the table and the table holds them.
+	table.known.clear()
 	grid.clear()
 	stage.free()
 
