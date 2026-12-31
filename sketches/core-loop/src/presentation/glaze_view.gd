@@ -26,8 +26,9 @@ const RATES := {"crouch": 9.0, "forward": 7.0, "sway": 5.0, "pitch": 9.0, "full"
 	"flue_in": 9.0, "tail_side": 7.0, "tail_up": 6.0, "sits": 3.0, "flying": 9.0}
 # A step: when a foot is so far from where it should stand it is lifted and put down there, one after another.
 const STEP_FROM_M := 0.55
-const STEP_S := 0.34
-const STEP_UP_M := 0.38
+const STEP_S := 0.48
+const FOOT_BACK := 8.0
+const STEP_UP_M := 0.30
 const EMBER_DIES_S := 1.2
 const TAIL_LATE_S := 0.09
 # A blow rocks it like a weight on a spring.
@@ -48,6 +49,7 @@ var answer := 0.0
 var _aim := {}
 var _now := {}
 var _feet: Array[Vector3] = []
+var _loose: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _steps: Array[Dictionary] = [{}, {}, {}, {}]
 var _tail: Array[float] = []
 var _rock := Vector2.ZERO
@@ -274,7 +276,7 @@ func _set_aim(state: StringName, t: float, k: float) -> void:
 			a.look = phrase.side * 0.80
 			a.full = smoothstep(0.0, 0.85, k)
 			a.nod = 0.62 * smoothstep(0.0, 0.8, k)
-			a.forward = -0.55 * smoothstep(0.0, 0.8, k)
+			a.forward = -0.42 * smoothstep(0.0, 0.8, k)
 			a.crouch = 0.18 * smoothstep(0.3, 1.0, k)
 			a.sway = -0.22 * phrase.side
 			a.jaw = 0.10 + 0.14 * k
@@ -285,8 +287,8 @@ func _set_aim(state: StringName, t: float, k: float) -> void:
 			a.look = phrase.side * (0.80 + 0.32 * sin((k - 0.25) * TAU * 0.75))
 			a.full = 1.0 - smoothstep(0.1, 0.9, k)
 			a.nod = -0.28
-			a.forward = 0.55
-			a.crouch = 0.35
+			a.forward = 0.34
+			a.crouch = 0.46
 			a.jaw = GlazePose.JAW_OPEN
 			a.tail_up = 0.5
 			a.sway = 0.03 * sin(t * 31.0)
@@ -384,8 +386,8 @@ func _set_aim(state: StringName, t: float, k: float) -> void:
 			a.pitch = lerpf(-0.5, 0.2, k)
 			a.nod = 0.3
 		&"sit":
-			a.sits = smoothstep(0.4, 1.2, t)
-			a.crouch = 0.35 * (1.0 - smoothstep(0.0, 0.5, t))
+			a.sits = smoothstep(GlazePhrase.TURNS_BACK_S - 0.3, GlazePhrase.TURNS_BACK_S + 1.0, t)
+			a.crouch = 0.35 * (1.0 - smoothstep(0.0, 0.5, t)) + 0.15 * (1.0 - a.sits)
 			a.mane = 0.35
 			a.nod = 0.16 + 0.05 * _wave(_clock, 4.6)
 			a.look = 0.45 * _wave(_clock, 11.0)
@@ -403,8 +405,8 @@ func _curl(pose: GlazePose, state: StringName, t: float) -> void:
 	var head := 0.0
 	match state:
 		&"curl":
-			aft = _shuts(t, 0.12, 0.46)
-			chest = _shuts(t, 0.38, 0.78)
+			aft = _shuts(t, 0.05, 0.46)
+			chest = _shuts(t, 0.20, 0.82)
 			head = _shuts(t, 0.62, 0.95)
 			_knock(t, [0.46, 0.95])
 		&"sleep", &"roll", &"swerve", &"cross", &"run", &"home":
@@ -458,33 +460,49 @@ func _drag_tail(pose: GlazePose, delta: float) -> void:
 		pose.tail_late[i] = _tail[mini(_tail.size() - 1, roundi(back * i))]
 
 
+# A fore foot and the hind foot across from it step together. The other two carry it so long.
+func _pair_stands(other: int) -> bool:
+	return _steps[1].is_empty() and _steps[2].is_empty() if other == 1 else _steps[0].is_empty() and _steps[3].is_empty()
+
+
+# On its feet, and none of them on its way.
+func stands() -> bool:
+	return not phrase.curled() and body.pose.curl_aft < 0.01 and body.pose.curl_chest < 0.01 and body.pose.flying < 0.01 and body.pose.lift < 0.01 and _steps.all(func(s: Dictionary) -> bool: return s.is_empty())
+
+
 # Feet stay where they were put on the ground. A foot that is left too far from its place takes a step.
 func _stand(pose: GlazePose, delta: float) -> void:
-	var up := phrase.curled() and phrase.state != &"curl" or pose.flying > 0.5 or pose.lift > 0.3
+	var up := phrase.curled() and phrase.state != &"curl" or pose.flying > 0.5 or (pose.lift > 0.02 and phrase.state != &"sit")
 	var frame := Transform3D(Basis(Vector3.UP, rotation.y), global_position)
-	var busy := _steps.any(func(s: Dictionary) -> bool: return not s.is_empty())
 	for i in 4:
 		var home := pose.home(i)
 		if phrase.state == &"stun":
 			home += Vector3(0.75 * signf(home.x), 0.0, 0.5 if i < 2 else -0.4)
 		var place := frame * home
-		place.y = ground.call(place.x, place.z) + home.y + maxf(0.0, pose.lift if phrase.state == &"sit" else 0.0)
-		if up or not _feet[i].is_finite():
+		place.y = ground.call(place.x, place.z) + home.y + (maxf(0.0, pose.lift) if up or phrase.state == &"sit" else 0.0)
+		if not _feet[i].is_finite():
 			_feet[i] = place
+			_loose[i] = home
+		elif up:
+			# Off the ground a foot comes from where it stood to where it belongs.
+			_loose[i] = _loose[i].lerp(home, 1.0 - exp(-FOOT_BACK * delta))
+			_feet[i] = frame * _loose[i]
+			_feet[i].y += place.y - frame.origin.y - home.y
 			_steps[i] = {}
 		elif not _steps[i].is_empty():
 			var step := _steps[i]
 			step.t += delta / STEP_S
 			var k: float = minf(1.0, step.t)
 			var from: Vector3 = step.from
-			_feet[i] = from.lerp(place, smoothstep(0.0, 1.0, k)) + Vector3.UP * STEP_UP_M * sin(k * PI)
+			_feet[i] = from.lerp(place, smoothstep(0.0, 1.0, k)) + Vector3.UP * STEP_UP_M * (1.0 - 0.6 * pose.sits) * sin(k * PI)
 			pose.foot_pitch[i] = 0.5 * sin(k * PI)
 			if k >= 1.0:
 				_steps[i] = {}
-		elif not busy and _feet[i].distance_to(place) > STEP_FROM_M:
+		elif _feet[i].distance_to(place) > STEP_FROM_M and _pair_stands(1 if i == 0 or i == 3 else 0):
 			_steps[i] = {"t": 0.0, "from": _feet[i]}
-			busy = true
 		pose.foot_at[i] = frame.affine_inverse() * _feet[i]
+		if not up:
+			_loose[i] = pose.foot_at[i]
 
 
 func puff_dust(at: Vector3, count: int) -> void:

@@ -3,6 +3,8 @@ extends SceneTree
 
 # PLANT --plant-any-heat -> [a ball of its own heat takes no plate]
 # PLANT --plant-short-mark -> [every blow is marked at least a second ahead]
+# PLANT --plant-skates -> [a foot that stands does not slide]
+# PLANT --plant-snaps -> [no joint jumps]
 # PLANT --plant-no-out -> [every mark can be left in time]
 
 # The glazed Warden of the open yard (combat/warden_glaze.gd, glaze_phrase.gd): the same phrase for the same plates left, a
@@ -13,6 +15,7 @@ const T := preload("res://tests/support/t.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Glaze := preload("res://src/combat/warden_glaze.gd")
 const Phrase := preload("res://src/combat/glaze_phrase.gd")
+const View := preload("res://src/presentation/glaze_view.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const Works := preload("res://src/world/heat_works.gd")
 
@@ -27,6 +30,11 @@ const STEERS := 17.0
 const RUNS := 26.0
 const LEAVES_MPS := 14.0
 const SEEDS := [3, 11, 29, 47]
+# A bone may turn so far in one picture of 1/90 s, and a foot that stands may move so far in it.
+const TURNS_RAD := 0.30
+# The steam shoots it up off bent legs: they are straight at once.
+const SHOT_UP_RAD := 0.60
+const SLIDES_M := 0.012
 const LONGEST_S := 300.0
 # So many marked blows break a ball with a full hull.
 const HOLDS := roundi(1.0 / DamageRule.BIG_HIT_SHARE)
@@ -144,6 +152,7 @@ func _run() -> void:
 	for rate: int in RATES:
 		_heat(rate)
 	_choke()
+	_body()
 	_robots()
 	quit(_t.verdict())
 
@@ -245,6 +254,62 @@ func _choke() -> void:
 	var _ok11 := _t.check("three full shots send the breath back", yard.fight.phrase.state == &"backfire" and yard.fight.choked == 1, yard.fight.phrase.state)
 	var _ok12 := _t.check("and the fan's mark is gone", yard.fight.threats() == 0)
 	yard.free_all()
+
+
+# --- its body -------------------------------------------------------------------------------------
+
+# Every part of the phrase with every number of plates, as drawn: where it stands its feet hold, and no joint jumps.
+func _body() -> void:
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	var slid := {}
+	var turned := {}
+	var yard := Node3D.new()
+	root.add_child(yard)
+	for plates: int in [4, 2, 1, 0]:
+		var phrase := _new_phrase(maxi(1, plates), MIDDLE)
+		var view := View.new()
+		yard.add_child(view)
+		view.set_process(false)
+		view.setup(phrase, func(_x: float, _z: float) -> float: return 0.0)
+		if plates == 0:
+			phrase.lose_plate()
+		var last: Dictionary[StringName, Transform3D] = {}
+		var was := Transform3D.IDENTITY
+		var before := phrase.state
+		for i in roundi(45.0 / delta):
+			phrase.step(delta, MIDDLE + Vector3(30.0 * sin(i * delta), 1.0, -30.0))
+			view.ball = MIDDLE + Vector3(30.0 * sin(i * delta), 1.0, -30.0)
+			view.show_now(delta, 0.0)
+			if i % 40 == 7 and T.plant_active("--plant-snaps"):
+				view.body.pose.shown[&"Head"] *= Transform3D(Basis(Vector3.UP, 0.6), Vector3.ZERO)
+			var rolls := phrase.state in [&"roll", &"swerve", &"cross", &"run", &"home"] or before in [&"roll", &"swerve", &"cross", &"run", &"home"]
+			for bone: StringName in view.body.pose.shown:
+				var up := view.body.skeleton.get_bone_parent(view.body.skeleton.find_bone(bone))
+				if up < 0 or last.is_empty():
+					continue
+				var parent := StringName(view.body.skeleton.get_bone_name(up))
+				var here := (view.body.pose.shown[parent].affine_inverse() * view.body.pose.shown[bone]).basis.get_rotation_quaternion()
+				var there := (last[parent].affine_inverse() * last[bone]).basis.get_rotation_quaternion()
+				_worst(turned, "%s %.1f, %s" % [phrase.state, phrase.t, bone], here.angle_to(there), SHOT_UP_RAD if phrase.state == &"thrown" and phrase.t < 0.06 else TURNS_RAD)
+			if not last.is_empty() and not rolls and view.stands():
+				for foot: StringName in View.GlazePose.FEET:
+					var moved := (view.global_transform * view.body.pose.shown[foot].origin - was * last[foot].origin).slide(Vector3.UP).length()
+					if T.plant_active("--plant-skates"):
+						moved += 0.02
+					_worst(slid, "%s, %s" % [phrase.state, foot], moved, SLIDES_M)
+			last = view.body.pose.shown.duplicate()
+			was = view.global_transform
+			before = phrase.state
+		view.free()
+	yard.free()
+	var _still := _t.check("a foot that stands does not slide", slid.is_empty(), "metres in one picture %s" % slid)
+	var _smooth := _t.check("no joint jumps", turned.is_empty(), "radians in one picture %s" % turned)
+
+
+# Keeps the most of what is over its limit.
+static func _worst(of: Dictionary, what: String, much: float, most: float) -> void:
+	if much > most:
+		of[what] = maxf(snappedf(much, 0.001), of.get(what, 0.0))
 
 
 # --- the robots -----------------------------------------------------------------------------------

@@ -25,6 +25,8 @@ const LONG := {&"sleep": INF, &"wake": 1.4, &"stand": 0.4, &"turn": 1.0, &"breat
 const CURLED: Array[StringName] = [&"sleep", &"curl", &"roll", &"swerve", &"cross", &"run", &"home"]
 const FLIES: Array[StringName] = [&"leap", &"thrown", &"hop"]
 
+# On its post it turns round, step by step, before it sits.
+const TURNS_BACK_S := 3.4
 const ROLL_MPS := 18.0
 const GOES_S := 0.5
 const BRAKES_M := 10.0
@@ -394,5 +396,5 @@ func place(more := 0.0) -> Dictionary:
 			out.at = from.lerp(to, k) + Vector3.UP * (gate_up * k + 4.0 * HOP_UP_M * k * (1.0 - k))
 		&"sit":
 			out.at = from + Vector3.UP * gate_up
-			out.yaw = lerp_angle(yaw, _towards(from, middle), smoothstep(0.0, 1.5, t))
+			out.yaw = lerp_angle(yaw, _towards(from, middle), smoothstep(0.0, TURNS_BACK_S, t))
 	return out

@@ -85,8 +85,8 @@ func solve() -> void:
 	var any := maxf(curl_aft, curl_chest)
 	var stand: Vector3 = rest[MIDDLE] + Vector3(sway, lift - crouch, forward)
 	# Sitting: the hips go down and the chest stays up on straight forelegs.
-	var slope := -0.62 * sits + pitch
-	stand.y -= 0.55 * sits
+	var slope := -0.40 * sits + pitch
+	stand.y -= 0.66 * sits
 	var top := Vector3(0.0, WHEEL_M + lift, 0.0)
 	var wheel := Transform3D(Basis(Vector3.BACK, lean) * Basis(Vector3.RIGHT, spin), top) * Transform3D(Basis.IDENTITY, Vector3(0.0, SPINE_M, 0.0))
 	wheel.origin += Vector3(sin(lean) * -0.9, (cos(lean) - 1.0) * 0.4, 0.0)
@@ -169,19 +169,22 @@ func _leg(i: int) -> void:
 	var tucked := curl_chest if fore else curl_aft
 	var planted := Transform3D(Basis(Vector3.RIGHT, foot_pitch[i]), foot_at[i])
 	if sits > 0.0 and not fore:
-		planted.origin = planted.origin.lerp(home(i) + Vector3(0.25 * side, 0.0, 1.25), sits)
+		planted.origin = planted.origin.lerp(home(i) + Vector3(0.35 * side, lift, 1.85), sits)
 	var free := shown[MIDDLE].orthonormalized()
 	free = Transform3D(free.basis * Basis(Vector3.RIGHT, -0.7 if fore else 0.9), free * REACH[i])
-	var goal := planted.interpolate_with(free, flying)
 	var folded := Transform3D(carrier.basis * Basis(Vector3.RIGHT, 1.2 if fore else -1.0), carrier * TUCK[i])
-	goal = goal.interpolate_with(folded, smoothstep(0.0, 1.0, tucked))
+	var fold := smoothstep(0.0, 1.0, tucked)
+	# Between two places the foot swings round the hip under the body, never through it.
+	var at := _swung(carrier, hip, _swung(carrier, hip, planted.origin, free.origin, flying), folded.origin, fold)
+	var goal := Transform3D(planted.interpolate_with(free, flying).interpolate_with(folded, fold).basis, at)
 	var a: float = rest[LOWS[i]].distance_to(rest[LEGS[i]])
 	var b: float = rest[FEET[i]].distance_to(rest[LOWS[i]])
 	var line := goal.origin - hip
 	var far := clampf(line.length(), absf(a - b) + 0.08, a + b - 0.01)
 	line = line.normalized()
-	# An elbow points back and a knee points forward, a little outwards.
-	var pole := carrier.basis * Vector3(0.22 * side, 0.0, -1.0 if fore else 1.0)
+	# An elbow points back and a knee points forward, a little outwards. It turns with the leg, so a leg that is stretched out
+	# ahead or behind has it below.
+	var pole := line.cross(carrier.basis.x).normalized() * (-1.0 if fore else 1.0) + carrier.basis.x * 0.22 * side
 	pole = (pole - line * pole.dot(line)).normalized()
 	var along := (a * a - b * b + far * far) / (2.0 * far)
 	var off := sqrt(maxf(0.0, a * a - along * along))
@@ -190,6 +193,19 @@ func _leg(i: int) -> void:
 	shown[LEGS[i]] = Transform3D(_turned(rest[LOWS[i]] - rest[LEGS[i]], knee - hip, pole, fore), hip)
 	shown[LOWS[i]] = Transform3D(_turned(rest[FEET[i]] - rest[LOWS[i]], ankle - knee, pole, fore), knee)
 	shown[FEET[i]] = Transform3D(goal.basis.orthonormalized(), ankle)
+
+
+# From one place to the next about the hip: how far it is swung, how long the leg is and how far out it stands, each on its own.
+static func _swung(carrier: Transform3D, hip: Vector3, from: Vector3, to: Vector3, k: float) -> Vector3:
+	if k <= 0.0:
+		return from
+	if k >= 1.0:
+		return to
+	var a := (from - hip) * carrier.basis
+	var b := (to - hip) * carrier.basis
+	var turn := lerpf(atan2(a.z, -a.y), atan2(b.z, -b.y), k)
+	var far := lerpf(Vector2(a.y, a.z).length(), Vector2(b.y, b.z).length(), k)
+	return hip + carrier.basis * Vector3(lerpf(a.x, b.x, k), -far * cos(turn), far * sin(turn))
 
 
 # The turn that takes a bone from its rest line to `now`, with its bending side kept towards the pole.
