@@ -2515,17 +2515,21 @@ func _short_of_sky(way: Vector3, delta: float) -> Vector3:
 # Whether a deck or a bridge lies there. A bridge may climb as steeply as a machine can walk, 45 degrees.
 func _carried_at(off: Vector3, climb: float) -> bool:
 	var at := global_position + off
-	return (terrain.height(at.x, at.z) >= _sky_line and not _is_cliff_side(at, off, climb)) or _bridge_under(at, climb) > -INF
+	return (_land_height(at) >= _sky_line and not _is_cliff_side(at, off, climb)) or _bridge_under(at, climb) > -INF
 
 
 # A deck's side falls to the sky over a metre or two, and the upper part of it lies over the sky line. Whoever steps on it
 # slides off the park. A ledge with deck below it is none, nor is one with a bridge.
 func _is_cliff_side(at: Vector3, off: Vector3, climb: float) -> bool:
-	if terrain.height(at.x, at.z) > global_position.y - half_height - climb:
+	if _land_height(at) > global_position.y - half_height - climb:
 		return false
 	var past := off + off.normalized() * CLIFF_SIDE_M
 	var there := global_position + past
-	return terrain.height(there.x, there.z) < _sky_line and _bridge_under(there, climb, LEDGE_DOWN_M) == -INF
+	return _land_height(there) < _sky_line and _bridge_under(there, climb, LEDGE_DOWN_M) == -INF
+
+
+func _land_height(at: Vector3) -> float:
+	return terrain.height(at.x, at.z)
 
 
 # The height of something solid close under its feet at that place, or up to `climb` over them, or -INF.
