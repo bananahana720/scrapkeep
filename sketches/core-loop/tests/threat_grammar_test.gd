@@ -1,3 +1,4 @@
+# PLANT --plant-long-teeth -> [a boss's teeth on a narrow lane keep apart in the middle]
 # PLANT --plant-nobody -> [brindle: his warning is his]
 extends SceneTree
 
@@ -224,6 +225,18 @@ func _check_stances() -> void:
 		var h := _struck(kind)
 		_report("no boss's teeth on the field of '%s'" % kind, _mark(h.descriptor(), "owner").is_empty(), "")
 		h.free()
+	if T.plant_active("--plant-long-teeth"):
+		Threat.owner_share = 1.25
+	var narrow: Node3D = Telegraph.lane(_world, _ground, Threat.Type.LANE, Vector3(0.0, 0.0, 40.0), Vector3.RIGHT, 11.0, 3.2)
+	var nd: Dictionary = narrow.descriptor()
+	nd["owner"] = Palette.CHARCOAL
+	var nearest := INF
+	var tris: PackedVector3Array = _mark(nd, "owner")["tris"]
+	for at in tris:
+		nearest = minf(nearest, absf(at.z - 40.0))
+	_report("a boss's teeth on a narrow lane keep apart in the middle", nearest > 0.7 and nearest < 1.2,
+		"%.2f m from the middle of a lane 1.6 m to each side" % nearest)
+	narrow.free()
 	for node in [lift, mine]:
 		node.free()
 
