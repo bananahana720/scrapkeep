@@ -27,6 +27,7 @@ export async function reach(stage, name) {
   const stop = () => bot?.kill();
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
+  process.once("SIGHUP", stop);
   bot = launch(out, {
     headless: true,
     engine: ["--fixed-fps", "30"],
@@ -67,6 +68,7 @@ export async function reach(stage, name) {
   } finally {
     process.off("SIGTERM", stop);
     process.off("SIGINT", stop);
+    process.off("SIGHUP", stop);
     stop();
   }
 }

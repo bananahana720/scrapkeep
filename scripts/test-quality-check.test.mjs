@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lintL73 } from "./test-quality-check.mjs";
+import { lintL73, lintOwnEnd } from "./test-quality-check.mjs";
 
 test("L73a flags unparenthesized mixed and/or in assertions (including outer parens and multiline) and allows parenthesized conditions", () => {
   const bad = [
@@ -142,4 +142,15 @@ test("L73d flags >=600 frame spin-loops and >=300 unconditional frame spin-loops
     "\t\tawait tree.physics_frame",
   ].join("\n");
   assert.deepEqual(lintL73("tests/a_test.gd", clean), []);
+});
+
+test("L73 flags a test that ends by its own count, because it passes over a script error", () => {
+  const own = "extends SceneTree\nfunc _run():\n\tquit(0 if _failures == 0 else 1)\n";
+  assert.deepEqual(
+    lintOwnEnd("tests/a_test.gd", own).map((f) => [f.rule, f.line]),
+    [["L73", 3]],
+  );
+  assert.deepEqual(lintOwnEnd("tests/a_test.gd", "func _run():\n\tquit(_t.verdict())\n"), []);
+  assert.deepEqual(lintOwnEnd("tests/a_test.gd", "# quit(0)\nextends SceneTree\n"), []);
+  assert.deepEqual(lintOwnEnd("tests/support/walk.gd", own), []);
 });

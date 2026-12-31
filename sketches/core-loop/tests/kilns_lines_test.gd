@@ -46,7 +46,7 @@ const SHARES := {
 	"kilns_lines_ring_hot_test": ["ring_hot", "ring_hot_back"],
 }
 
-var _t := T.new(Shares.file_of(self))
+var _t := T.new(Shares.suite(self))
 var _g
 var _full := false
 var _trace := false
@@ -55,8 +55,8 @@ var _throws := 0
 
 
 func _initialize() -> void:
-	_only = SHARES[Shares.file_of(self)]
-	if Shares.file_of(self) == "kilns_lines_test":
+	_only = SHARES[Shares.suite(self)]
+	if Shares.suite(self) == "kilns_lines_test":
 		Shares.check_whole(_t, SHARES, LINES.keys())
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--full":

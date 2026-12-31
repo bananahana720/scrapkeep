@@ -12,7 +12,8 @@ const BANK_BEND := 5.0
 const BANK_TURN := deg_to_rad(40.0)
 const BANK_CURL := 2.2
 const BANK_LIP := deg_to_rad(165.0)
-const BANK_STEPS := Vector2i(8, 16)
+# The tight bend is cut fine: on coarse facets a climbing ball hops off the rim for a tick, and its next touch brakes it.
+const BANK_STEPS := Vector2i(8, 32)
 
 # A ball that is thrown out over the lip, as by a kick off the wall, is turned back in before the outer edge.
 # One steady push does it, the same on its way out and on its way back, so it comes back with the speed it had.
@@ -20,9 +21,12 @@ const BANK_STEPS := Vector2i(8, 16)
 const EDGE := 35.9
 const FROM := 31.0
 const LEAST_ROOM := 0.6
+# From this speed a ball that touches the slope behind the lip is led back too: along the edge it would roll out of the hall.
+const RACING := 8.0
 
 # The push begins this high above the deck, over the lip.
 var above := lip_height() + 0.8
+var racing := RACING
 # The most speed it went out with, and the push that turns it.
 var _owed := 0.0
 var _push := 0.0

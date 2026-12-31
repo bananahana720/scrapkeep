@@ -34,8 +34,8 @@ const HOLD_S := 5.0
 const MARGIN_S := 1.0
 const CALM_WITHIN_S := 15.0
 const QUIET_S := 0.5
-# On level ground, short of the arches.
-const REST_Z := 115.0
+# On level ground, and so far from the arches that no name on them lies where the card goes: it would wait for them.
+const REST_Z := 60.0
 const FIRST_FIGHT := ["settle", "hold", "repeat_fight", "open"]
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 const PLATING: float = SliceDefs.DEFS[0]["warden_plating"]
