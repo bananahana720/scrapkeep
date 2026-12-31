@@ -3,7 +3,7 @@ extends Node3D
 # A park played as a pinball table: it watches the ball go through the shots of table_rows.gd, counts by table_rules.gd,
 # lights the ground at each shot and pays. It puts no force on the ball and brings no machine.
 # A lit shot is a ring of cream arrow heads that point in, set flush like the inserts of a playfield. A made one is a
-# closed teal band. While the peak runs every light beats.
+# closed teal band. While the peak runs every light swells and shrinks.
 
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -12,7 +12,6 @@ const TableRules := preload("res://src/world/table_rules.gd")
 
 const DIAL := "park.table"
 const PIECE := "park_table_piece_%d"
-const CLEARED := "park_table_cleared"
 # A mouth 12 m wide: a ball at speed can aim for it, and so can a throw.
 const REACH_M := 6.0
 const HIGH_M := 8.0
@@ -27,7 +26,7 @@ const FLASH_S := 0.35
 const BEAT_S := 0.5
 
 var rules: TableRules
-var _ctx
+var _ctx: Variant
 var _shots: Array[Dictionary] = []
 var _last_ball := Vector3.INF
 var _clock := 0.0
@@ -40,7 +39,7 @@ static func rows_in(park: Dictionary) -> Array:
 	return [] if shots.is_empty() else [{"shots": shots}]
 
 
-func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
+func setup(ctx_ref: Variant, row: Dictionary, draw: bool) -> void:
 	name = "ParkTable"
 	top_level = true
 	_ctx = ctx_ref
@@ -104,8 +103,8 @@ func _shoot(shot: Dictionary) -> void:
 	shot.flash = 1.0
 	_ctx.events.table_shot.emit(shot.id, shot.at, rules.mult)
 	_tell_phase(phase)
-	if rules.all_made() and not _ctx.given.taken(CLEARED):
-		_ctx.given.take(CLEARED)
+	if rules.all_made():
+		_ctx.build.table_cleared()
 
 
 func _on_killed(_kind: String, _at: Vector3, worth: int) -> void:
@@ -124,7 +123,7 @@ func _tell_phase(before: String) -> void:
 
 func _show(delta: float) -> void:
 	_clock += delta
-	var beat := 0.75 + 0.25 * cos(TAU * _clock / BEAT_S) if rules.phase == TableRules.PEAK else 1.0
+	var beat := 0.06 * sin(TAU * _clock / BEAT_S) if rules.phase == TableRules.PEAK else 0.0
 	for shot in _shots:
 		if not shot.has("lit"):
 			return
@@ -133,9 +132,9 @@ func _show(delta: float) -> void:
 		shot.lit.visible = lit
 		shot.dark.visible = not lit
 		var view: MeshInstance3D = shot.lit if lit else shot.dark
-		view.transparency = 1.0 - beat
 		# The band closes from outside as the ball goes through.
-		view.scale = Vector3(1.0 + 0.2 * shot.flash, 1.0, 1.0 + 0.2 * shot.flash)
+		var wide: float = 1.0 + 0.2 * shot.flash + beat
+		view.scale = Vector3(wide, 1.0, wide)
 
 
 func _light(at: Vector3, mesh: ArrayMesh, color: Color) -> MeshInstance3D:

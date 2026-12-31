@@ -4314,8 +4314,7 @@ func _connect_all(events) -> void:
 	events.blow_glanced.connect(_on_blow_glanced)
 	events.player_died.connect(_on_died)
 	events.enemy_killed.connect(_on_kill)
-	# One note more of the phrase for every shot of the chain, the whole phrase at its top.
-	events.table_shot.connect(func(_id: String, _at: Vector3, mult: int): cannon_line(mult))
+	events.table_shot.connect(_on_table_shot)
 	events.pack_offshift.connect(func(_kind: String, at: Vector3):
 		if _admit_horde_event("pack_offshift", 1):
 			play_at("pack_offshift", at))
@@ -7984,6 +7983,11 @@ func cannon_family(family: String, onbeat := false, kind := "cannon_live") -> vo
 	if note < 0:
 		return
 	_cannon_cue(kind, [note], _cannon_beat_delay() if onbeat else 0.0)
+
+
+# One note more of the phrase for every shot of a park's table in one chain, the whole phrase at its top.
+func _on_table_shot(_id: String, _at: Vector3, mult: int) -> void:
+	cannon_line(mult)
 
 
 func cannon_line(combo: int) -> void:

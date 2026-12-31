@@ -25,7 +25,7 @@ A park plays like a pinball table on top of the fight. It is behind the dial `pa
 - **Pay:** a chain pays for the machines beaten in it, more for each step, and only when it ends. The first two peaks in a park each drop a piece for the build. Shots alone pay nothing, so nobody circles an empty park. Every shot of a park made once hangs one more part at the way out.
 - A shot never touches the ball or the camera, and no danger stands on one.
 
-`table_rows.gd` names each park's shots, `park_shots_test.gd` checks them: all there, of two kinds or more, three of them close enough for one chain.
+`park/table_shots.json` names each park's shots, `park_shots_test.gd` checks them: all there, of two kinds or more, three of them close enough for one chain.
 
 ## Danger
 

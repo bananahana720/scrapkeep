@@ -1,23 +1,20 @@
 extends RefCounted
 
-# The shots of each park that plays as a pinball table, by map (rules: docs/DESIGN.md, "The park as a table").
+# The shots of each park that plays as a pinball table stand in park/table_shots.json, by map (rules: docs/DESIGN.md, "The park as a table").
 # A shot is the id of a row the park already has: its place comes from that row, so a row that moves takes its shot
 # along. A lane between rocks has no row; it is written
 # {id, at}, with at as [x, z] on the ground or [x, y, z] in the air. park_shots_test asks for five to eight, all in the park, of two kinds or more, and three close together.
-const TABLES := {
-	# Three lanes fall down the slope into the yard before the wall. The yard holds the other four.
-	"park_dam": [
-		{"id": "lane_west", "at": [-33, 363]}, {"id": "lane_east", "at": [46, 363]}, {"id": "lane_haul", "at": [133, 378]},
-		"apron_kicker", "apron_overlook_geyser", "ring_bend", "pool_geyser",
-	],
-	"park_flume": ["flume_slabs", "ring_line", "weir_surge", "mesa_geyser", "siphon_camp", "weir_valve", "gorge_geyser"],
-}
+const FILE := "res://src/world/park/table_shots.json"
 const SECTIONS := ["contraption_rows", "activity_rows", "ring_rows", "domino_rows", "trough_rows", "survival_rows", "park_rows"]
 const LANE := "lane"
 
 
+static func tables() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(FILE))
+
+
 static func of(map_id: String) -> Array:
-	return TABLES.get(map_id, [])
+	return tables().get(map_id, [])
 
 
 # The shots of a park: {id, kind (the section its row stands in), at (seen from above)}. One whose row is gone is left out.

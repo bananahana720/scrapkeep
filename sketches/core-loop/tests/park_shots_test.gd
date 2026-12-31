@@ -33,7 +33,7 @@ func _initialize() -> void:
 func _run() -> void:
 	seed(5)
 	_rules()
-	for map_id: String in TableRows.TABLES:
+	for map_id: String in TableRows.tables():
 		_rows(map_id)
 	await _in_park()
 	quit(t.verdict())
