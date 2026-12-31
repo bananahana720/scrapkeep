@@ -217,10 +217,23 @@ func new_run() -> void:
 
 func _on_line_state(state: String, _target, _at: Vector3, _cause: String) -> void:
 	match state:
-		"latched_world", "latched_body":
+		"latched_world":
+			if not game.flow.in_play():
+				return
+			var pending: Array[String] = []
+			@warning_ignore("unsafe_method_access")
+			if profile.uses("harpoon") < _use_cap("harpoon"):
+				pending.append("harpoon")
+			@warning_ignore("unsafe_method_access")
+			var track_letgo: bool = profile.uses(LETGO) < _use_cap(LETGO)
+			if track_letgo:
+				pending.append(LETGO)
+			_record_profile_uses(pending)
+			@warning_ignore("unsafe_method_access")
+			_letgo_latch = profile.uses(LETGO) if track_letgo else 0
+			_reset_use_state("harpoon")
+		"latched_body":
 			record_use("harpoon")
-			if state == "latched_world" and game.flow.in_play():
-				_letgo_latch = profile.add_use(LETGO)
 		"smash_committed":
 			record_use("smash")
 
@@ -229,14 +242,25 @@ static func verb_of_use(use: String) -> String:
 	return "winch" if use == "smash" else use
 
 
-func record_use(use: String) -> void:
-	if not game.flow.in_play():
+static func _use_cap(use: String) -> int:
+	# ULTIMATE_EXITS checks uses("ultimate") <= RETIRE_AFTER["ultimate"], so one extra count retires it cleanly.
+	return int(RETIRE_AFTER.get(use, 1)) + (1 if use == "ultimate" else 0)
+
+
+func _record_profile_uses(actions: Array[String]) -> void:
+	if actions.is_empty():
 		return
-	if use == SHOOT:
-		if not retired(SHOOT):
-			profile.add_use(SHOOT)
+	@warning_ignore("unsafe_method_access")
+	if actions.size() > 1 and profile.has_method("add_uses"):
+		@warning_ignore("unsafe_method_access")
+		profile.add_uses(actions)
 		return
-	profile.add_use(use)
+	for action: String in actions:
+		@warning_ignore("unsafe_method_access")
+		profile.add_use(action)
+
+
+func _reset_use_state(use: String) -> void:
 	var verb := verb_of_use(use)
 	_unused[verb] = 0.0
 	_revived[verb] = false
@@ -248,6 +272,19 @@ func record_use(use: String) -> void:
 		_boost_rest = BOOST_REST
 	if _lessons.has(use):
 		_take_down(use)
+
+
+func record_use(use: String) -> void:
+	if not game.flow.in_play():
+		return
+	if use == SHOOT:
+		if not retired(SHOOT):
+			profile.add_use(SHOOT)
+		return
+	@warning_ignore("unsafe_method_access")
+	if profile.uses(use) < _use_cap(use):
+		profile.add_use(use)
+	_reset_use_state(use)
 
 
 # Shows the key of a new move beside the ball: the player's own key for `action`, with the picture
