@@ -16,6 +16,7 @@ const WATER_FILLS_FROM := 0.1
 const RIM_UNDER_M := 0.03
 # Ground this little under the water counts as dry, so rounding draws no sheet that only touches it.
 const WATER_THIN_M := 0.001
+const MARK_LIFT_M := 0.15
 
 
 class Surface:
@@ -225,6 +226,32 @@ static func edge_shapes(half: Vector2) -> Array:
 		_rectangle(Vector2(-half.x, inset.y), half),
 		_rectangle(Vector2(-half.x, -inset.y), Vector2(-inset.x, inset.y)),
 		_rectangle(Vector2(inset.x, -inset.y), Vector2(half.x, inset.y))]
+
+
+# The sign of a place where something is about to stand: a thin fill named `fill_name`, so the ground stays readable
+# inside, and a rimmed line round it named "Footprint". `surfaces` are those two; mark_arrays() makes them flat over
+# the ground. Both lie clear of it, or the fill breaks into patches.
+static func footprint_mark(geometry: Dictionary, fill_name: String, surfaces: Array) -> Node3D:
+	var mark := Node3D.new()
+	var meshes: Array = surfaces.map(func(surface: Surface) -> ArrayMesh:
+		return surface.mesh if surface.mesh != null else surface.finish().mesh)
+	var mesh := MeshInstance3D.new()
+	mesh.name = fill_name
+	mesh.mesh = meshes[0]
+	# danger: the machine that lands or breaks through here throws whatever stands on it
+	mesh.material_override = Palette.unshaded(Palette.HAZARD)
+	see_through(mesh.material_override as StandardMaterial3D)
+	mesh.position = Vector3.UP * MARK_LIFT_M
+	mark.add_child(mesh)
+	var line := MeshInstance3D.new()
+	line.name = "Footprint"
+	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	line.mesh = meshes[1]
+	# danger: the rim of the same place
+	line.material_override = edge_line(Palette.HAZARD, geometry)
+	line.position = Vector3.UP * (MARK_LIFT_M + 0.02)
+	mark.add_child(line)
+	return mark
 
 
 static func edge_line(tone: Color, geometry: Dictionary) -> ShaderMaterial:
@@ -509,14 +536,19 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 	var view := MeshInstance3D.new()
 	view.material_override = look
 	bare.add_child(view)
-	var roof := {"body": bare, "baseline": surface, "surface": surface}
+	# All that sinks is one body and sinks as a whole. A single shape moved within its body has the engine build that body
+	# anew, for every cell in every step.
+	var lid := StaticBody3D.new()
+	lid.name = "Lid"
+	bare.add_child(lid)
+	var roof := {"body": bare, "lid": lid, "baseline": surface, "surface": surface}
 	var steps: Array[Callable] = [func() -> void:
 		var normals := PackedVector3Array()
 		for corner: Vector3 in surface.vertices:
 			normals.append(_grid_normal(heights, corner))
 		view.mesh = mesh_surface(surface, normals).mesh]
 	for k in range(0, surface.vertices.size(), 6):
-		steps.append(func() -> void: bare.add_child(_roof_cell_collider(surface.vertices.slice(k, k + 6))))
+		steps.append(func() -> void: lid.add_child(_roof_cell_collider(surface.vertices.slice(k, k + 6))))
 	var rim := PackedVector3Array()
 	for cell: Vector2i in retained:
 		steps.append(func() -> void:
@@ -529,7 +561,6 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 			var turned: bool = holes[cell.y * ParkTerrain.CELLS + cell.x] == GroundSquares.TURNED
 			var faces := PackedVector3Array([a, b, d, a, d, c] if turned else [a, b, c, b, d, c])
 			var collider := _roof_cell_collider(faces)
-			collider.set_meta("retained", true)
 			bare.add_child(collider)
 			rim.append_array(faces))
 	steps.append(func() -> void: bare.add_child(_roof_rim(heights, rim, surface.vertices, look)))
@@ -641,7 +672,6 @@ static func _roof_cell_collider(faces: PackedVector3Array) -> CollisionShape3D:
 	shape.set_faces(local)
 	collider.shape = shape
 	collider.position = origin
-	collider.set_meta("home", origin)
 	return collider
 
 
@@ -698,11 +728,12 @@ static func lower_roof(roof: Dictionary, drop: float) -> void:
 		if drop > 0.0 and not roof.has("loose") and roof.body.is_inside_tree():
 			roof["loose"] = CaveSides.loose(roof.body.get_tree(), baseline)
 		CaveSides.sink(roof.get("loose", []), drop)
-	for collider in roof.body.get_children():
-		if collider is CollisionShape3D:
-			if collider.has_meta("home"):
-				collider.position = collider.get_meta("home") + (Vector3.ZERO if collider.has_meta("retained") else Vector3.DOWN * drop)
-			else:
+	if roof.has("lid"):
+		var lid: Node3D = roof.lid
+		lid.position = Vector3.DOWN * drop
+	else:
+		for collider in roof.body.get_children():
+			if collider is CollisionShape3D:
 				collider.position = Vector3.DOWN * drop
 	var moved: Callable = roof.get("moved", Callable())
 	if moved.is_valid():
@@ -854,6 +885,8 @@ static func plan_overlays(world, items: Array) -> Dictionary:
 	var work := func() -> void:
 		for item: Dictionary in items:
 			out[item.id] = overlay_surface_arrays(ground, item.kind, item.geometry)
+			if item.get("marked", false):
+				out[item.id + "_mark"] = mark_arrays(ground, item.geometry)
 	var reach := {}
 	for item: Dictionary in items:
 		reach[item.id] = _rect_bounds(item.geometry.at, item.geometry.half, item.geometry.yaw)
@@ -874,6 +907,19 @@ static func planned_overlay(world, plan: Dictionary, id: String) -> Dictionary:
 	if surface.mesh == null:
 		surface.finish()
 	return {"surface": surface}
+
+
+# The fill and the line of footprint_mark(), as the plan of an item with "marked" holds them. Empty: draw them now.
+static func planned_mark(world: Variant, plan: Dictionary, id: String) -> Array:
+	if planned_overlay(world, plan, id).is_empty():
+		return []
+	var made: Dictionary = plan["out"]
+	return made.get(id + "_mark", [])
+
+
+static func mark_arrays(world: Variant, geometry: Dictionary) -> Array:
+	return [[_rectangle(-geometry.half, geometry.half)], edge_shapes(geometry.half)].map(func(shapes: Array) -> Surface:
+		return project_surface_arrays(world, geometry, shapes))
 
 
 static func _overlay_under(world, reach: Rect2) -> bool:

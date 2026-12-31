@@ -21,5 +21,9 @@
   "res://assets/textures/traces/hard_skid_a_colour.png",
   "res://assets/textures/traces/hard_skid_a_surface.png",
   "res://assets/textures/traces/hard_skid_b_colour.png",
-  "res://assets/textures/traces/hard_skid_b_surface.png"
+  "res://assets/textures/traces/hard_skid_b_surface.png",
+  "res://assets/textures/traces/wall_line_a_colour.png",
+  "res://assets/textures/traces/wall_line_a_surface.png",
+  "res://assets/textures/traces/wall_line_b_colour.png",
+  "res://assets/textures/traces/wall_line_b_surface.png"
 ]

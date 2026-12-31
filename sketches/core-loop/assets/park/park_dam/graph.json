@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "28538a0a14b4e328564ce294a64d8c6a7394330e7a344aae5de2df2cb8d9a7da",
+  "bake_sha256": "90d417e091c05530d9f89a5896e97e5905fb99c9f0d29a63178380f879db5658",
   "beacon_ok": true,
   "breaches": [
     {
@@ -7,18 +7,12 @@
       "detail": "no clear ray from the door to a line node within 240 m",
       "pocket": "rim_cache",
       "rule": "sight"
-    },
-    {
-      "action": "log",
-      "detail": "no clear ray from the door to a line node within 240 m",
-      "pocket": "incline_cache",
-      "rule": "sight"
     }
   ],
-  "bytes": 1138202,
-  "edges": 307093,
+  "bytes": 1134902,
+  "edges": 306719,
   "files": {
-    "deposits.bin": "cb28ac504ad035d042507fb72e064161b93efccc8ba02bdef84f09f2cba012b9"
+    "deposits.bin": "cae95e79bcc59140db39d37a39c42d92afc2b4086c145be9a6696332fa834843"
   },
   "first_failed": "",
   "flags": {
@@ -26,18 +20,18 @@
     "door_ok": 40172,
     "line": 157,
     "open": 40413,
-    "sight_ok": 4103,
+    "sight_ok": 4064,
     "under": 0
   },
-  "full_visit_m": 1726,
-  "full_visit_ratio": "1.588",
-  "graph_sha256": "258b24947986d6dc135256a6e73b8726df0f225036ef9161429236d04da8a8b2",
+  "full_visit_m": 1715,
+  "full_visit_ratio": "1.577",
+  "graph_sha256": "1d4440acc1afb2b1e3081b156dc56fb59fa9f9ec330a4d41d423b065e3d23ede",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2431,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "a019d44e4cc98fcc087556d8fc84f6d3dc8e0d22704f6ff702fc2602cb6492ec",
+  "park_sha256": "63a42104cba452088c88a85a04c27af1e1329129fbf910b8d71d7939c1834d2a",
   "pockets": [
     {
       "clear_ring": [],
@@ -122,17 +116,18 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 140,
-      "d_spawn": 961,
-      "detour_m": 87,
+      "d_landmark": 137,
+      "d_spawn": 965,
+      "detour_m": 95,
       "door_at": [
-        8,
+        0,
         440
       ],
-      "door_m": 87,
+      "door_m": 95,
       "flags": [
         "open",
-        "door_ok"
+        "door_ok",
+        "sight_ok"
       ],
       "id": "incline_cache",
       "kind": "cracked_cache",
@@ -143,7 +138,7 @@
         "rare"
       ],
       "role": "skill",
-      "sight_ok": false,
+      "sight_ok": true,
       "site": "construction_incline"
     },
     {
@@ -173,7 +168,7 @@
     }
   ],
   "reward_ratio": "0.994",
-  "ride_edges": 14,
+  "ride_edges": 15,
   "routes": {
     "bucket_flight": [],
     "canal_run": [],
@@ -195,7 +190,7 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1087,
-    "farther_share": "0.092",
+    "farther_share": "0.095",
     "ok": true,
     "run": true
   },
@@ -210,10 +205,10 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.588
+      "value": 1.577
     }
   ],
-  "tool_sha256": "e176f76a8a8a2f5bace59c389a7ce0d01454f06ae5a4d02acc606025702ff63b",
+  "tool_sha256": "5ca780e3211241522b79e7dc0eba4ca6ecdc0d0a9239d9dabebe0fddd7be1c1d",
   "zones": {
     "anchors": [
       {
@@ -321,10 +316,10 @@
         "viable": true
       }
     ],
-    "count": 122,
+    "count": 124,
     "crossings": {
-      "drop": 78,
-      "ride": 10,
+      "drop": 84,
+      "ride": 11,
       "walk": 210
     },
     "hidden": [

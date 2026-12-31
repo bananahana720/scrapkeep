@@ -8,6 +8,9 @@ const Palette := preload("res://src/core/palette.gd")
 const ShopShapes := preload("res://src/build/shop_shapes.gd")
 const KindShapes := preload("res://src/build/kind_shapes.gd")
 const Parts := preload("res://src/build/parts.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
+# The thing itself, made by tools/blender/parts: one mesh for the hook, the way to the ball and the ball.
+const OWN_GLB := "res://assets/models/part_shapes/%s.glb"
 
 # The piece's own colour. The shape alone must do without it.
 const OWN := {
@@ -18,10 +21,33 @@ const OWN := {
 }
 const TEETH := 8
 
+static var _own_meshes := {}
+
+
+static func reset_for_tests() -> void:
+	_own_meshes.clear()
+
+
+static func has_own(id: String) -> bool:
+	return ResourceLoader.exists(OWN_GLB % id)
+
+
+# The part's own mesh in worn paint, about 4.4 m across with its middle at zero, or null.
+static func own_mesh(id: String) -> Mesh:
+	if not has_own(id):
+		return null
+	if not _own_meshes.has(id):
+		var scene := (load(OWN_GLB % id) as PackedScene).instantiate()
+		_own_meshes[id] = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		scene.free()
+	var mesh: Mesh = _own_meshes[id]
+	mesh.surface_set_material(0, WornPaint.material())
+	return mesh
+
 
 # Which shape a piece hangs as: its own, or that of its kind.
 static func look_of(id: String) -> String:
-	if OWN.has(id) or ShopShapes.OWN.has(id):
+	if has_own(id) or OWN.has(id) or ShopShapes.OWN.has(id):
 		return id
 	var kind := Parts.icon_of(id)
 	return kind if KindShapes.OWN.has(kind) else "cat_utility"

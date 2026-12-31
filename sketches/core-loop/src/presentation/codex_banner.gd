@@ -489,7 +489,7 @@ static func ingredients(id: String) -> Array:
 	var pair := Synergies.evolution_pair(id)
 	if pair.size() == 2:
 		var parts := pair.map(EquipmentAtlas.for_id)
-		return [] if parts.has(null) else parts
+		return parts if parts.all(is_instance_valid) else []
 	var maker := String(Synergies.row(id).get("maker", ""))
 	if maker != "":
 		var seal := EquipmentAtlas.for_id("maker:" + maker)

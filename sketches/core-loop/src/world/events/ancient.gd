@@ -22,7 +22,8 @@ func setup(world_ref) -> void:
 		if row.kind == "machine_eruption":
 			var site := _site(row)
 			if not site.is_empty():
-				items.append({"id": str(row.id), "kind": row.kind, "geometry": _geometry(site, Vector3(float(site.at[0]), 0.0, float(site.at[1])))})
+				items.append({"id": str(row.id), "kind": row.kind, "marked": true,
+					"geometry": _geometry(site, Vector3(float(site.at[0]), 0.0, float(site.at[1])))})
 	if world.terrain.has_method("worker_builds") and world.terrain.worker_builds():
 		_pending_plan_items = items
 		_plan_wait = 2
@@ -61,6 +62,12 @@ func _prepare(row: Dictionary) -> void:
 	var at := Vector3(x, world.terrain.height(x, z), z)
 	var record := {"site": site, "at": at, "overlay": null, "geometry": _geometry(site, at)}
 	_overlay_map = EventGround.prepare_overlay(world, self, row, record, Callable(), EventGround.planned_overlay(world, _plan, str(row.id)))
+	# Nothing else on the ground says where the machine will break through.
+	var surfaces := EventGround.planned_mark(world, _plan, str(row.id))
+	if surfaces.is_empty():
+		surfaces = EventGround.mark_arrays(world, record.geometry)
+	record["mark"] = EventGround.footprint_mark(record.geometry, "Stir", surfaces)
+	add_child(record["mark"])
 	_prepared[row.id] = record
 
 
@@ -77,6 +84,7 @@ static func _geometry(site: Dictionary, at: Vector3) -> Dictionary:
 
 func _land(row: Dictionary, ctx: Dictionary) -> void:
 	var record: Dictionary = _prepared[row.id]
+	_lift_mark(record)
 	EventGround.set_overlay(world, row, record, true)
 	var kind := str(row.effect.get("miniboss", ""))
 	var spawner = world.ctx.spawner
@@ -95,7 +103,15 @@ static func crew_for(kind: String, home: int, stage: int) -> Array[Dictionary]:
 
 func _end(row: Dictionary) -> void:
 	if _prepared.has(row.id):
+		_lift_mark(_prepared[row.id])
 		EventGround.set_overlay(world, row, _prepared[row.id], false)
+
+
+func _lift_mark(record: Dictionary) -> void:
+	var mark: Node3D = record.get("mark")
+	if mark != null:
+		mark.free()
+		record["mark"] = null
 
 
 func release() -> void:

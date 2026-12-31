@@ -63,6 +63,10 @@ func clear_ground(_kind: String) -> Dictionary:
 	return {}
 
 
+func read_ahead(_kind: String) -> void:
+	pass
+
+
 func spawn_enemy(kind: String, at: Vector3, _affix_id := "") -> Node3D:
 	var marker := Marker.new()
 	marker.kind = kind

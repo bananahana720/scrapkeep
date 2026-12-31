@@ -1,9 +1,12 @@
 extends SceneTree
+# smoke: fixed-fps=90 (the lamps dip for a tenth of a second, and a slow machine would step over them)
 
 const Game := preload("res://src/game.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const GaugeFace := preload("res://src/ui/instruments/gauge_face.gd")
+const T := preload("res://tests/support/t.gd")
+const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Palette := preload("res://src/core/palette.gd")
 
@@ -39,6 +42,8 @@ var _lamps := {}
 
 
 func _initialize() -> void:
+	if T.new("ui_redraw_gate_test").refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -82,6 +87,11 @@ func _told(what: String) -> float:
 	return (_face.material as ShaderMaterial).get_shader_parameter(what)
 
 
+# No rattle, no tool still on its way back from the ball, and the dash has gone dim.
+func _at_rest(reading: Reading) -> bool:
+	return reading.rattle.still(0.0) and not reading.lively and reading.wake < Reading.ASLEEP + 0.02
+
+
 # The gauge in its two long states, `LONG` seconds each, however many frames that is.
 func _gauge_at_work(delta: float) -> bool:
 	var run = _game.run
@@ -109,7 +119,7 @@ func _gauge_at_work(delta: float) -> bool:
 		_late_s = -1.0
 		run.hp = run.max_hp * 0.2
 		return false
-	_report("little left", faces == 0 and _lamps.size() > 3, "the face drew %d times in %.2f s, its lamps showed %d steps" % [faces, _late_s, _lamps.size()])
+	_report("little left", faces == 0 and _lamps.size() > 6, "the face drew %d times in %.2f s, its lamps showed %d steps" % [faces, _late_s, _lamps.size()])
 	return true
 
 
@@ -154,7 +164,7 @@ func _process(delta: float) -> bool:
 		var rack = _game.ctx.spawner.get("actives") if _game.ctx != null and _game.ctx.spawner != null else null
 		if rack != null:
 			rack.rack(ActiveDefs.STARTER, true)
-	if _frame == WARM and _waited < RATTLES_AT_MOST and not hud.instrument_display.reading.rattle.still(0.0):
+	if _frame == WARM and _waited < RATTLES_AT_MOST and not _at_rest(hud.instrument_display.reading):
 		_waited += 1
 		_frame -= 1
 		return false

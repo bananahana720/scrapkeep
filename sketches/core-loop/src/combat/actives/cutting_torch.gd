@@ -2,7 +2,9 @@ extends RefCounted
 
 const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const BEAM_SECONDS := 1.6
 const BONUS_SECONDS := 0.25
@@ -13,12 +15,19 @@ const BURN := 60.0
 const CUT_DAMAGE := 7.5
 const FAN_DEG := 12.0
 const HEAT_STEPS := 8
-const GLOW_REACH := 1.6
+# The ring closes round the machine as it heats: metres off its hull, cold and hot.
+const GLOW_REACH := Vector2(2.2, 0.6)
+const GLOW_LINE := 0.3
+const GLOW_UP := 0.7
 const GLOW_COLD := Palette.VERDIGRIS
 const LIFT := 0.5
 const KNOCK := 0.0
 # Teal, "mine", like the pilot's own lightning: red is danger only, and amber is the goal.
 const COLOR := Color("28f6db")
+const FLAME := preload("res://assets/shaders/torch_flame.gdshader")
+const CARD: Array[Vector2] = [Vector2(0, -1), Vector2(0, 1), Vector2(1, -1), Vector2(1, -1), Vector2(0, 1), Vector2(1, 1)]
+const GUIDE_VALVE := 0.35
+const GUIDE_FLAME := 1.5
 const KIND := "torch"
 const IMPACT := "runner"
 const SOURCE := "special"
@@ -145,8 +154,6 @@ func _commit() -> void:
 		var lane := {"kind": "line", "from": from, "to": _reach(from, dir), "width": WIDTH, "fill": 0.0 if guiding else 1.0}
 		lanes.append(lane)
 		ctx.player.indicator.set_shape(LAYER % i, ctx.player.yours(lane.duplicate()))
-		if not guiding:
-			combat.effects.arc(from + Vector3.UP * LIFT, lane["to"] + Vector3.UP * LIFT, ActiveFx.peak(COLOR))
 	_draw_beams_3d()
 	_update_nozzle_view(from)
 
@@ -180,18 +187,17 @@ func _ensure_beam_view() -> void:
 	_beam_view.name = "CuttingTorchBeams"
 	_beam_view.mesh = _beam_mesh
 	_beam_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mat := ShaderMaterial.new()
+	mat.shader = FLAME
 	mat.render_priority = 1
+	mat.set_shader_parameter(&"tint", COLOR)
 	_beam_view.material_override = mat
 	_beam_view.top_level = true
 	combat.add_child(_beam_view)
 
 
+# One flame per lane: two crossed corners of a card that the shader turns to the eye, and a card where it bites.
+# The normal is the way the flame goes. Colour: r is the bite, g how open the valve is.
 func _draw_beams_3d() -> void:
 	_ensure_beam_view()
 	if _beam_mesh == null:
@@ -199,10 +205,9 @@ func _draw_beams_3d() -> void:
 	_beam_mesh.clear_surfaces()
 	if lanes.is_empty():
 		return
-	var ink := ActiveFx.peak(Color(Palette.CHARCOAL.r, Palette.CHARCOAL.g, Palette.CHARCOAL.b, 0.55 if guiding else 0.90))
-	var sheath := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.40 if guiding else 0.78))
-	var inner := ActiveFx.peak(Color(COLOR.lerp(Color.WHITE, 0.5), 0.48 if guiding else 0.88))
-	var core := ActiveFx.peak(Color(COLOR.lerp(Color.WHITE, 0.95), 0.58 if guiding else 0.96))
+	(_beam_view.material_override as ShaderMaterial).set_shader_parameter(&"light", ActiveFx.peak(Color.WHITE).a)
+	var still := MotionPrefs.reduced_motion or FlashGuard.on
+	(_beam_view.material_override as ShaderMaterial).set_shader_parameter(&"alive", 0.0 if still else 1.0)
 	_beam_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for lane in lanes:
 		var a: Vector3 = (lane["from"] as Vector3) + Vector3.UP * LIFT
@@ -210,32 +215,22 @@ func _draw_beams_3d() -> void:
 		var span := b - a
 		if span.length_squared() < 0.001:
 			continue
-		var side := span.normalized().cross(Vector3.UP)
-		side = side.normalized() if side.length_squared() > 0.0001 else Vector3.RIGHT
-		var half_w: float = float(lane["width"]) * 0.5
-		var ink_w := half_w * 1.14
-		var inner_w := half_w * 0.72
-		var core_w := half_w * (0.28 if guiding else 0.40)
-		_beam_quad(a - side * ink_w - Vector3.UP * 0.02, a + side * ink_w - Vector3.UP * 0.02,
-			b + side * ink_w - Vector3.UP * 0.02, b - side * ink_w - Vector3.UP * 0.02, ink)
-		_beam_quad(a - side * half_w, a + side * half_w, b + side * half_w, b - side * half_w, sheath)
-		_beam_quad(a - side * inner_w + Vector3.UP * 0.02, a + side * inner_w + Vector3.UP * 0.02,
-			b + side * inner_w + Vector3.UP * 0.02, b - side * inner_w + Vector3.UP * 0.02, inner)
-		_beam_quad(a - side * core_w + Vector3.UP * 0.045, a + side * core_w + Vector3.UP * 0.045,
-			b + side * core_w + Vector3.UP * 0.045, b - side * core_w + Vector3.UP * 0.045, core)
+		var valve := GUIDE_VALVE if guiding else 1.0
+		# While it is only lit, a short flame stands at the nozzle and the line on the ground shows the way.
+		var tip := a + span * (GUIDE_FLAME / maxf(GUIDE_FLAME, span.length())) if guiding else b
+		for corner: Vector2 in CARD:
+			_flame_corner(a.lerp(tip, corner.x), span, Vector2(a.distance_to(tip) * corner.x, corner.y), Color(0.0, valve, corner.x))
 		if not guiding:
-			var up_w := Vector3.UP * (half_w * 0.55)
-			_beam_quad(a - up_w, a + up_w, b + up_w, b - up_w, sheath)
+			for corner: Vector2 in CARD:
+				_flame_corner(b, span, Vector2(corner.x * 2.0 - 1.0, corner.y), Color(1.0, valve, 0.0))
 	_beam_mesh.surface_end()
 
 
-func _beam_quad(a0: Vector3, a1: Vector3, b1: Vector3, b0: Vector3, col: Color) -> void:
-	_beam_mesh.surface_set_color(col); _beam_mesh.surface_add_vertex(a0)
-	_beam_mesh.surface_set_color(col); _beam_mesh.surface_add_vertex(a1)
-	_beam_mesh.surface_set_color(col); _beam_mesh.surface_add_vertex(b1)
-	_beam_mesh.surface_set_color(col); _beam_mesh.surface_add_vertex(a0)
-	_beam_mesh.surface_set_color(col); _beam_mesh.surface_add_vertex(b1)
-	_beam_mesh.surface_set_color(col); _beam_mesh.surface_add_vertex(b0)
+func _flame_corner(at: Vector3, way: Vector3, uv: Vector2, color: Color) -> void:
+	_beam_mesh.surface_set_normal(way.normalized())
+	_beam_mesh.surface_set_uv(uv)
+	_beam_mesh.surface_set_color(color)
+	_beam_mesh.surface_add_vertex(at)
 
 
 func _reach(from: Vector3, dir: Vector3) -> Vector3:
@@ -270,18 +265,19 @@ func _cut(delta: float) -> void:
 			heat = 0.0
 			_glow.erase(id)
 		elif bite > CUT_DAMAGE * _burn / BURN:
-			_show_heat(enemy, id, heat / bite)
+			show_heat(enemy, id, heat / bite)
 		_heat[id] = heat
 
 
-func _show_heat(enemy: Node3D, id: int, fraction: float) -> void:
+func show_heat(enemy: Node3D, id: int, fraction: float) -> void:
 	var shown := floori(fraction * HEAT_STEPS)
 	if shown <= int(_glow.get(id, 0)):
 		return
 	_glow[id] = shown
 	var hot := float(shown) / HEAT_STEPS
 	var at := enemy.global_position
-	combat.effects.ring(at + Vector3.UP * 0.3, combat.enemy_hull(enemy) + GLOW_REACH * (1.0 - hot), ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
+	@warning_ignore("unsafe_method_access")
+	combat.effects.hoop(enemy, GLOW_UP, combat.enemy_hull(enemy) + lerpf(GLOW_REACH.x, GLOW_REACH.y, hot), GLOW_LINE, ActiveFx.peak(GLOW_COLD.lerp(COLOR, 0.5 + 0.5 * hot)))
 	combat.effects.spark(at + Vector3.UP, ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
 	if hot >= 0.5:
 		var field = _field()

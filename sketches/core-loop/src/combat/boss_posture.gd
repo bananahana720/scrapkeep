@@ -15,6 +15,10 @@ const DRAIN_RATE := 12.0
 const STAGGER_SECONDS := 4.0
 const CHUNKS := 4
 const HEAVY_CHUNKS := 2
+# What is shot into the open core loads the next breaking blow. At one and a half platings of punch it takes two pieces,
+# but never the last one with another. Only a fight whose row says `loads` does this.
+const LOAD_FULL := 1.5
+const LOAD_EPS := 0.001
 const SHATTER_TIER := 2
 const FULL := 100.0
 const HOLD_CAP := FULL - 0.5
@@ -61,6 +65,8 @@ var staggers := 0
 var heavy_stagger := false
 var glances := 0
 var machine_open := false
+var stored := 0.0
+var loads := false
 
 
 # Only something other than a blow can open a guard that has reached the cap. It drains there between two blows, so what
@@ -93,6 +99,7 @@ func _init(numbers := {}) -> void:
 	heavy_ratio = float(numbers.get("heavy_ratio", 0.0))
 	ranged_heft_scale = float(numbers.get("ranged_heft_scale", 0.0))
 	ranged_speed_floor = float(numbers.get("ranged_speed_floor", 0.15))
+	loads = bool(numbers.get("loads", false))
 	drain_engaged_pause = bool(numbers.get("drain_engaged_pause", false))
 
 
@@ -133,6 +140,8 @@ func judge(hit: Dictionary) -> Dictionary:
 				return result
 			result["part"] = String(hit.get("point", "core"))
 			_judge_core(result, hit)
+		elif loads and not contact and plating > 0.0:
+			result["load"] = maxf(0.0, punch) / plating / LOAD_FULL
 		return result
 	if circuit and punch <= 0.0:
 		return result
@@ -179,6 +188,8 @@ func _judge_core(result: Dictionary, hit: Dictionary) -> void:
 	if smash or fast_ram or machine_open or (cracked and crack_stagger < staggers):
 		var max_hp := float(hit.get("max_hp", 0.0))
 		var take := mini(chunks, HEAVY_CHUNKS) if heavy_stagger and String(hit.get("kind", "")) == "ram" and (smash or fast_ram) else 1
+		if loaded():
+			take = maxi(take, clampi(chunks - 1, 1, HEAVY_CHUNKS))
 		result["shatter"] = true
 		result["take"] = take
 		result["dealt"] = maxf(0.0, float(hit.get("hp", 0.0)) - max_hp * (chunks - take) / CHUNKS)
@@ -199,6 +210,7 @@ func apply(result: Dictionary, frame: int) -> void:
 		elif result.get("crack", false) and not cracked:
 			cracked = true
 			crack_stagger = staggers
+		stored = minf(1.0, stored + float(result.get("load", 0.0)))
 		return
 	var gain := float(result.get("gain", 0.0))
 	if gain <= 0.0:
@@ -259,8 +271,13 @@ func step(delta: float) -> void:
 		posture = maxf(0.0, posture - drain_rate * drain_rate_scale * draining)
 
 
+func loaded() -> bool:
+	return staggered and stored >= 1.0 - LOAD_EPS
+
+
 func _end_stagger() -> void:
 	staggered = false
+	stored = 0.0
 	machine_open = false
 	stagger_left = 0.0
 	posture = 0.0

@@ -1,4 +1,5 @@
 # smoke: fixed-fps=60
+# slow: every card stays up for its own seconds before the next one may come
 extends "res://tests/first_ten_seconds_test.gd"
 # guards: src/ui/radio_dial.gd swell forget drop fold
 # guards: src/ui/hud.gd _open_radio
