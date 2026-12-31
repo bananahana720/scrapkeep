@@ -28,7 +28,7 @@ const RETICLE_VERBS := ["ultimate", "recall", "bail"]
 # These have one place only, and wait while a find is to be read there. A way out never waits.
 const LEAVES_FINDS := ["ultimate", SHOOT]
 # The line's keys go above or below a find's words, as far as this from what they name. With no room there
-# they stay on the words: the hook is never without its key.
+# they stay on the words. Only danger takes the hook its key.
 const LINE_KEYS := ["harpoon", "winch"]
 const LINE_REACH := 96.0
 const ULTIMATE_EXITS := {
@@ -850,6 +850,9 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 		if verb in LEAVES_FINDS and KeyRoom.blocked(item.rect.grow(KeyRoom.ROOM if waited else 0.0), _find_words()):
 			_covered[verb] = true
 			return false
+		if verb not in [PULL, urgent] and _under_red(item.rect, waited):
+			_covered[verb] = true
+			return false
 		return true
 	var rect: Rect2 = item.rect
 	var places: Array[Rect2] = [rect]
@@ -899,7 +902,7 @@ func _hot_place(places: Array[Rect2], kept: int, taken: Array[Rect2], cam: Camer
 
 
 func _beside_finds(verb: String, rect: Rect2, area: Rect2, sight: Rect2) -> Rect2:
-	var words := _find_words()
+	var words := _find_words() + _reds()
 	var places: Array[Rect2] = [rect]
 	var names := ["own"]
 	for way: String in ["below", "above"]:
@@ -967,6 +970,17 @@ func _spikes() -> Array[Rect2]:
 	for room in rooms:
 		out.append(room.grow((PLATE_PAD + InstrumentKit.TAG_ROOM) * URGENT_SCALE))
 	return out
+
+
+func _under_red(rect: Rect2, waited: bool) -> bool:
+	return KeyRoom.blocked(rect.grow(KeyRoom.ROOM if waited else 0.0), _reds())
+
+
+# Nothing red is ever under a key: not the marks, and not the spikes for the machines the player has not seen.
+func _reds() -> Array[Rect2]:
+	@warning_ignore("unsafe_method_access")
+	var rooms: Array[Rect2] = game.hud.stop_ring.rooms()
+	return _red_marks() + rooms
 
 
 func _machines(cam: Camera3D, ball: Vector3) -> Array[Rect2]:
