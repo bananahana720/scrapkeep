@@ -3099,6 +3099,14 @@ func _swing_pump(target, delta: float) -> void:
 		_act(mark, target, delta, target)
 		return
 	_look(ball, mark, true, delta)
+	var pump: Object = driver
+	var boss: Object = target
+	if not pilot.kit.hooked and not boss.call("staggered"):
+		var lit: Dictionary = pump.call("hanging")
+		if not lit.is_empty() and float(lit["age"]) >= _reaction():
+			_look(ball, lit["at"], true, delta)
+			source.hold["fire_held"] = true
+			source.press["fire_pressed"] = true
 	var inward := to.normalized()
 	var along := Vector3(-inward.z, 0.0, inward.x)
 	var v: Vector3 = pilot.planar_velocity()
@@ -3127,7 +3135,7 @@ func _swing_pump(target, delta: float) -> void:
 		wish = along
 		# React to the payoff or the top two lamps. A fast final fuse
 		# can beat the pilot to the release on a wide swing.
-		if driver.swing.ready() and (_short_pull or driver.swing.open_seconds() >= 5.5 or driver.swing.heat >= 0.81):
+		if driver.swing.ready() and (_short_pull or driver.swing.open_seconds() >= 4.5 or driver.swing.heat >= 0.81):
 			_release_reaction += delta
 		var take_it := _release_reaction > 0.0 and _release_reaction >= _reaction()
 		if pilot.kit.anchor_body != target or take_it or (distance < 5.0 and not driver.swing.taut and not driver.swing.ready()):

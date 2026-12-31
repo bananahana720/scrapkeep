@@ -114,10 +114,27 @@ static func seconds_left(rec: Dictionary) -> float:
 	return animator.current_animation_length - animator.current_animation_position
 
 
+static func _same_place(a: Transform3D, b: Transform3D) -> bool:
+	return a.origin.distance_to(b.origin) < 0.0001 and range(3).all(func(i: int) -> bool: return a.basis[i].distance_to(b.basis[i]) < 0.001)
+
+
+static func _seated_size(animator: AnimationPlayer, bone: String) -> Vector3:
+	if animator != null and animator.has_animation("idle_loop"):
+		var idle := animator.get_animation("idle_loop")
+		for track in idle.get_track_count():
+			if idle.track_get_type(track) == Animation.TYPE_SCALE_3D and idle.track_get_path(track).get_concatenated_subnames() == bone:
+				return idle.scale_track_interpolate(track, 0.0)
+	return Vector3.ONE
+
+
 static func bones_at_rest(pilot: Node) -> bool:
-	for skeleton in pilot.find_children("*", "Skeleton3D", true, false):
+	var animator: AnimationPlayer = pilot.find_children("*", "AnimationPlayer", true, false).front()
+	for skeleton: Skeleton3D in pilot.find_children("*", "Skeleton3D", true, false):
 		for bone in skeleton.get_bone_count():
-			if not skeleton.get_bone_pose(bone).is_equal_approx(skeleton.get_bone_rest(bone)):
+			var pose: Transform3D = skeleton.get_bone_pose(bone)
+			var rest: Transform3D = skeleton.get_bone_rest(bone)
+			rest.basis = rest.basis.scaled_local(_seated_size(animator, skeleton.get_bone_name(bone)))
+			if not _same_place(pose, rest):
 				return false
 	return true
 

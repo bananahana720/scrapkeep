@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
+const FirstSteps := preload("res://src/ui/first_steps.gd")
 
 # The plating lesson (ui/first_steps.gd "plate", W1-68) on a fresh profile, with a plated brute
 # at plating 30 in front of the ball:
@@ -12,12 +13,18 @@ const UiProfile := preload("res://src/ui/ui_profile.gd")
 #     speed lines from the ball, pointing away from the target, with no word on screen;
 #   - the lines are longer for a hit that fell further short, and go after PLATE_SHOW seconds;
 #   - a deflection off a target with no tint (a Warden's guard) teaches nothing;
+#   - a line whose head lies far out of the picture, where its triangle has no area left, is not drawn;
 #   - the first ram that beats the plating retires it for good, and a later glance shows nothing.
 
 const AHEAD := 9.0
 
 class Untinted:
 	extends Node3D
+
+
+class Lines extends FirstSteps:
+	static func shows(head: Vector2, tail: Vector2) -> bool:
+		return _streak_shows(head, tail, Vector2(1280.0, 720.0))
 
 
 var _game
@@ -77,6 +84,7 @@ func _physics_process(_delta: float) -> bool:
 	if _step == 6:
 		_game.camera._process(0.016)
 		_game.hud._process(0.016)
+		_check_streaks()
 		_check()
 		return false
 	# The rim's beat runs on the enemy's own physics ticks: let a second of them pass.
@@ -87,6 +95,20 @@ func _physics_process(_delta: float) -> bool:
 	print("first_steps_plate_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
 	return true
+
+
+func _check_streaks() -> void:
+	var dir := Vector2.from_angle(deg_to_rad(37.0))
+	var far := dir * 1e5
+	var middle := Vector2(640.0, 360.0)
+	_report("a speed line far out has no triangle and does not show", not _has_triangle(far, dir) and not Lines.shows(far, far + dir * 30.0), "head at %s" % far)
+	_report("one in the picture has a triangle and shows", _has_triangle(middle, dir) and Lines.shows(middle, middle + dir * 30.0), "head at %s" % middle)
+	_report("one with no length does not show", not Lines.shows(middle, middle), "head at %s" % middle)
+
+
+func _has_triangle(head: Vector2, dir: Vector2) -> bool:
+	var side := dir.orthogonal() * 4.0
+	return not Geometry2D.triangulate_polygon(PackedVector2Array([head + side, head + dir * 30.0, head - side])).is_empty()
 
 
 func _streak(lessons) -> Dictionary:

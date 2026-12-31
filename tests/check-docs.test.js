@@ -309,3 +309,44 @@ test("invalid package.json fails check:docs instead of silently skipping npm scr
   );
   assert.ok(hit, brokenPkg.stdout);
 });
+
+test("a guide that names a script, test or scene that is gone fails check:docs, in any folder", async () => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-docs-named-"));
+  try {
+    const docsRoot = path.join(temporary, "repo");
+    await cp(path.join(fixtures, "base"), docsRoot, { recursive: true });
+    await mkdir(path.join(docsRoot, "scripts/build"), { recursive: true });
+    await mkdir(path.join(docsRoot, ".claude/skills/look"), { recursive: true });
+    await writeFile(path.join(docsRoot, "package.json"), '{"scripts":{}}');
+    await writeFile(path.join(docsRoot, "scripts/build/here.mjs"), "");
+    await writeFile(
+      path.join(docsRoot, ".claude/skills/look/SKILL.md"),
+      "Run `node scripts/build/here.mjs` or here.mjs, then make <file>.gd, `artifacts/local/out.py`, `npm run a:*`.\n\nThen `gone_test.gd` and `npm run gone`.\n\nOr `res://src/lost.gd` and `./scripts/lost.mjs`.\n",
+    );
+    const child = spawnSync(
+      process.execPath,
+      [
+        path.join(root, "scripts/check-docs.mjs"),
+        "--root",
+        docsRoot,
+        "--report",
+        path.join(temporary, "r.json"),
+      ],
+      { encoding: "utf8", timeout: 10000 },
+    );
+    const { findings } = JSON.parse(await readFile(path.join(temporary, "r.json"), "utf8"));
+    const found = findings.filter((f) => f.file.endsWith("SKILL.md")).map((f) => [f.check, f.line]);
+    assert.deepEqual(
+      found,
+      [
+        ["npm-scripts", 3],
+        ["named-files", 3],
+        ["named-files", 5],
+        ["named-files", 5],
+      ],
+      child.stdout,
+    );
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
