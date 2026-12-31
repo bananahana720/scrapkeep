@@ -41,6 +41,16 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# What comes before the last fight takes minutes, and this fault is made in it.
+	if T.plant_active("--plant-never-home"):
+		_long(true)
+		await _c.start(8)
+		await _gates(8)
+		var _in := await _again()
+		await _fight()
+		_c.close()
+		quit(_t.verdict())
+		return
 	# The six stages first: the longer table stays once it has been asked for.
 	await _c.start(6)
 	Harness.enter_world(_c.game, 3)
