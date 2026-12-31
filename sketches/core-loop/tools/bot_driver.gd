@@ -22,6 +22,9 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const SkillBand := preload("res://tools/skill_band.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
+const Horde := preload("res://src/world/horde.gd")
+const HordeCrowd := preload("res://src/world/horde_crowd.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const BotKite := preload("res://tools/bot_kite.gd")
 const BotGreat := preload("res://tools/bot_great.gd")
 const BotFairness := preload("res://tools/bot_fairness.gd")
@@ -68,6 +71,9 @@ const STAGE_LIMIT := 240.0
 const PARK_MIND_LIMIT := 480.0
 const GATE_LIMIT := 90.0
 const BOSS_LIMIT := 600.0
+const MOW_FEWEST := 8
+const MOW_SQUARE_M := 9.0
+const MOW_SQUARES := 4
 const STUCK_SPEED := 2.5
 const STUCK_SECONDS := 2.0
 const DETOUR_SECONDS := 1.4
@@ -261,6 +267,8 @@ var tree_picks: Array[String] = []
 var late_offer_policy := ""
 var relay_stake := 0
 var ring_policy := ""
+# Rolls at the thickest part of a horde's light crowd as long as there is one, see _mow().
+var mows := false
 var _ring_time := {}
 var _ring_skip := {}
 const RING_CHASE_LIMIT := 25.0
@@ -1488,7 +1496,15 @@ static func _along(line: Array, spawn: Vector3, axis: Vector2) -> float:
 	return (mid - Vector2(spawn.x, spawn.z)).dot(axis)
 
 
+# While a horde is on, its leaders throw to where the ball will be. Who reads a mark also sees that it will lie there in time.
 func _roam(delta: float) -> void:
+	var horde: Horde = game.world.horde
+	_times_landing = horde.is_on()
+	_roam_on(delta)
+	_times_landing = false
+
+
+func _roam_on(delta: float) -> void:
 	if policy in ["hold_fire", "tap_fire"]:
 		_hold_fire(game.flow.warden, delta)
 		return
@@ -1512,6 +1528,8 @@ func _roam(delta: float) -> void:
 		_fight(crew, delta)
 		return
 	if ring_policy != "" and _chase_stage_ring(delta):
+		return
+	if mows and _mow(delta):
 		return
 	match policy:
 		"skipper":
@@ -1555,6 +1573,30 @@ func _roam(delta: float) -> void:
 			kite.step(delta, policy == "terrain")
 		_:
 			_random(warden, delta)
+
+
+# The square with the most of them that the ball reaches without turning on the spot. False when too few are there.
+func _mow(delta: float) -> bool:
+	var crowd: HordeCrowd = game.world.light_horde
+	if crowd == null or crowd.light.alive() < MOW_FEWEST:
+		return false
+	var player: PlayerBall = game.player
+	var ball := player.ball_position()
+	var ahead := player.planar_velocity().normalized()
+	var best := 0.0
+	var there := ball
+	for x: int in range(-MOW_SQUARES, MOW_SQUARES + 1):
+		for z: int in range(-MOW_SQUARES, MOW_SQUARES + 1):
+			var off := Vector3(x, 0.0, z) * MOW_SQUARE_M
+			var worth: float = crowd.light.near(ball + off, MOW_SQUARE_M * 0.6) * (1.0 + 0.5 * off.normalized().dot(ahead))
+			if worth > best:
+				best = worth
+				there = ball + off + off.normalized() * MOW_SQUARE_M
+	if best < MOW_FEWEST * 0.5:
+		return false
+	_goal = "mow"
+	_drive_clear(there, null, delta)
+	return true
 
 
 # Somebody who knows the hand keeps out of its strikes on the way, and shoots the jar while it hangs.

@@ -6,6 +6,12 @@ extends RefCounted
 enum Phase { BUILD, SIGN, HORDE, FADE, REST }
 
 const BUILD_S := Vector2(16.0, 28.0)
+# The first horde of a park comes sooner, or a ball that rolls straight for the Warden would never meet one.
+const FIRST_S := Vector2(9.0, 13.0)
+# In a park whose shots call the horde the clock waits this many times as long, so that the call is the player's: longer
+# before the first one, whose wait is short.
+const SHOTS_FIRST := 2.5
+const SHOTS_WAIT := 1.5
 const SIGN_S := 3.0
 const HORDE_MOST_S := 14.0
 # A ball that has left the horde behind for this long gets its rest at once, not after an empty fight.
@@ -14,7 +20,10 @@ const LEFT_BEHIND_S := 4.0
 const FADE_MOST_S := 30.0
 const REST_S := Vector2(12.0, 20.0)
 const REST_MOST_M := 320.0
-const HORDE_GROUPS := Vector2i(4, 10)
+# Groups of full machines. The many of a horde are its light ones (horde_crowd.gd), these are the danger among them.
+const HORDE_GROUPS := Vector2i(2, 4)
+# One that the player called is never the smallest.
+const ASKED_GROUPS := 3
 const PEAK := 0.7
 const CALM := 0.3
 const DECAY_PER_S := 0.06
@@ -27,9 +36,15 @@ var heat := 0.0
 var owed := 0
 var called := 0
 var hordes := 0
+# The horde that comes next, or is on, was called and not brought by the clock.
+var asked := false
+# The ball was hurt so badly in this horde that nobody new comes and its leaders stop throwing.
+var spent := false
 var _left := 0.0
+var _shots_call := false
 var _alone := 0.0
 var _quiet := false
+var _shut := false
 var _rolled := 0.0
 var _rest_s := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -38,6 +53,31 @@ var _rng := RandomNumberGenerator.new()
 func _init(seed_value: int) -> void:
 	_rng.seed = seed_value
 	_enter(Phase.BUILD)
+
+
+## Could a horde be called now?
+func is_open() -> bool:
+	return phase == Phase.BUILD and not asked and not _shut and heat < PEAK
+
+
+## The park plays as a table: told once, as its shots stand.
+func shots_call() -> void:
+	if not _shots_call and phase == Phase.BUILD:
+		_left *= _shots_wait()
+	_shots_call = true
+
+
+func _shots_wait() -> float:
+	return SHOTS_WAIT if hordes > 0 else SHOTS_FIRST
+
+
+## Brings the next horde forward: its sign goes up with the next step. False while it can not come.
+func bring_forward() -> bool:
+	if not is_open():
+		return false
+	asked = true
+	_left = 0.0
+	return true
 
 
 # `share` is the part of full health a blow took.
@@ -51,15 +91,18 @@ func hurt(share: float) -> void:
 func advance(delta: float, engaged: bool, rolled_m: float, held := false, near := false) -> void:
 	var quiet := _quiet
 	_quiet = false
+	_shut = held or quiet
 	if not engaged:
 		heat = maxf(0.0, heat - DECAY_PER_S * delta)
 	if held and phase != Phase.SIGN:
 		return
+	spent = spent or (phase in [Phase.HORDE, Phase.FADE] and heat >= PEAK)
 	_left -= delta
 	_alone = 0.0 if engaged or near else _alone + delta
 	match phase:
 		Phase.BUILD:
-			if heat >= PEAK:
+			# One that was called comes, however hard the ball was hit since.
+			if heat >= PEAK and not asked:
 				_enter(Phase.FADE)
 			elif _left <= 0.0 and not quiet:
 				_enter(Phase.SIGN)
@@ -126,11 +169,14 @@ func _enter(next: Phase) -> void:
 	phase = next
 	match next:
 		Phase.BUILD:
-			_left = _rng.randf_range(BUILD_S.x, BUILD_S.y)
+			var wait := BUILD_S if hordes > 0 else FIRST_S
+			_left = _rng.randf_range(wait.x, wait.y) * (_shots_wait() if _shots_call else 1.0)
 			_rest_s = 0.0
+			asked = false
 		Phase.SIGN:
 			_left = SIGN_S
-			called = maxi(HORDE_GROUPS.x, owed)
+			spent = false
+			called = maxi(ASKED_GROUPS if asked else HORDE_GROUPS.x, owed)
 			owed = 0
 			hordes += 1
 		Phase.HORDE:

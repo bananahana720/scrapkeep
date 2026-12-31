@@ -39,6 +39,7 @@ const SHARED := {
 	"shatter": {"count": 2, "why": "something broken: a hold and a guard chunk (the cloak and the wall have their own since wave 44)"},
 	"hold_pit": {"count": 2, "why": "a hold starting and the held state it sets; both are the one risk"},
 	"ui_tick": {"count": 6, "why": "the neutral tick for a small prompt or page change; these rows are not facts the player acts on"},
+	"special_fire": {"count": 3, "why": "the cannon's phrase: the ball's own shot, a lit shot made at the park's table and the mode it starts; each one the player's doing"},
 	"line_bite": {"count": 2, "why": "the harpoon biting: a body latched and a chain link"},
 	"dry_tick": {"count": 4, "why": "a nothing-happened click: an expired line skill, a cancelled ultimate, a dry fire and a chain miss"},
 	"line_zip": {"count": 2, "why": "the line letting go or ending: one zip"},
