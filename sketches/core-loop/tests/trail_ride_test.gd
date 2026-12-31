@@ -33,6 +33,10 @@ class Bare extends Terrain:
 
 
 func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
 	var ctx := _context()
 	var ride := TrailRide.new()
 	ride.setup(ctx)
@@ -50,6 +54,10 @@ func _initialize() -> void:
 			_roll(ride, hz, [[Vector2(0, -30), 26.0], [Vector2(0, 50), 26.0], [Vector2(90, 60), 0]]), [[0.5, 0]])
 	_t.eq("joined late is no ride", _roll(ride, 60, [[Vector2(30, 40), 26.0], [Vector2(0, 45), 26.0], [Vector2(0, 130), 0]]), [])
 	_t.eq("nor is the way back", _roll(ride, 60, [[Vector2(0, 130), 26.0], [Vector2(0, -30), 0]]), [])
+	_told.clear()
+	ride.step(Vector2(0, 2), Vector2(0, 26), 1.0 / 60.0)
+	ride.step(Vector2(0, 99), Vector2(0, 26), 1.0 / 60.0)
+	_t.eq("nor being set down at its end", _told, [])
 	_t.eq("nor a plain roll", _roll(ride, 60, [[Vector2(0, -30), 20.0], [Vector2(0, 130), 0]]), [])
 	ride.watch("park_slag_bowl", ROWS)
 	_t.eq("nor a place without a row", _roll(ride, 60, [[Vector2(0, -30), 26.0], [Vector2(0, 130), 0]]), [])
@@ -90,7 +98,7 @@ func _gift() -> void:
 	Trail.keep(store, "park_dam", "way", 1.0, 1)
 	Trail.keep(store, "park_pit", "way", 1.0, 1)
 	_t.eq("the newest comes first", Trail.gift(store, 0, []), Trail.parts()["park_pit"])
-	Trail.gift_taken_up(store)
+	store.camp_set(Trail.NEWEST, "")
 	var later := range(4).map(func(run_seed: int) -> String: return Trail.gift(store, run_seed, []))
 	_t.check("later runs hang one after the other", later[0] != later[1] and later[0] == later[2])
 	_t.check("never one that hangs there already", Trail.gift(store, 0, [later[0]]) == later[1])
@@ -103,13 +111,24 @@ func _gift() -> void:
 	run.hold_in_start_pick("frost_vane", 0)
 	_t.eq("a park's own gift and this one hang side by side", run.start_pick_options(), ["frost_vane", before[1], "double_feed"])
 	Trail.keep(ctx.profile, "park_dam", "way", 1.0, 1)
-	var ride := TrailRide.new()
-	ride.setup(ctx)
 	run.begin(ClassDef.all()[0])
-	ctx.events.stage_entered.emit(1, false)
+	Trail.begin(ctx.profile, run)
 	_t.eq("a new run begins with the ridden park's part on its first hook", run.start_pick_options()[0], Trail.parts()["park_dam"])
-	ride.free()
+	_t.eq("and it is the newest no longer", (ctx.profile as Profile).camp_get(Trail.NEWEST), "")
 	ctx.events.free()
+	var mine := _blank()
+	var other := _blank()
+	Trail.keep(mine, "park_dam", "way", 0.3, 0)
+	Trail.keep(other, "park_dam", "way", 1.0, 2)
+	Trail.keep(other, "park_pit", "way", 0.5, 0)
+	for pair: Array in [[mine, other], [other, mine]]:
+		var both := _blank()
+		both.set_camp(Profile.merge(_doc_of(pair[0]), _doc_of(pair[1]))["camp"])
+		_t.eq("two copies of a save keep the better ride of each park", Trail.marks(both).slice(0, 3), [[1.0, 2], [0.0, 0], [0.5, 0]])
+
+
+func _doc_of(store: Profile) -> Dictionary:
+	return {"options": [], "achievements": {}, "stats": {}, "equipped": {}, "camp": store.camp()}
 
 
 func _own_track() -> void:

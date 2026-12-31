@@ -7,6 +7,7 @@ extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Profile := preload("res://src/core/profile.gd")
+const RunState := preload("res://src/core/run_state.gd")
 
 const KEY := "trail"
 const NEWEST := "trail_new"
@@ -76,8 +77,15 @@ static func gift(profile: Profile, run_seed: int, offered: Array) -> String:
 	return part_of[newest if won.has(newest) else str(won[posmod(run_seed, won.size())])]
 
 
-static func gift_taken_up(profile: Profile) -> void:
-	profile.camp_set(NEWEST, "")
+# A new run hangs it on its first hook, before the run is written down for Continue. A park's own standing gift hangs on
+# the last one.
+static func begin(profile: Profile, run: RunState) -> void:
+	if profile == null or not run.start_pick_pending():
+		return
+	var part := gift(profile, run.run_seed, run.start_pick_options())
+	if part != "":
+		run.hold_in_start_pick(part, 0)
+		profile.camp_set(NEWEST, "")
 
 
 # One [how far, rank] a park, in order.

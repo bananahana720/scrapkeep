@@ -11,7 +11,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Context := preload("res://src/core/context.gd")
 const Profile := preload("res://src/core/profile.gd")
-const RunState := preload("res://src/core/run_state.gd")
+const Progress := preload("res://src/core/progress.gd")
 const Flow := preload("res://src/core/flow.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkGround := preload("res://src/world/park/park_terrain.gd")
@@ -84,8 +84,6 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	watch(str(park.get("map", "")), rows)
 	for line in _lines:
 		_draw(line, stage, park)
-	if stage == 1:
-		_hang_gift()
 
 
 func watch(park: String, rows: Array) -> void:
@@ -101,16 +99,18 @@ func watch(park: String, rows: Array) -> void:
 			_lines.append(Line.new(row))
 
 
-# One of the first three hooks. A park's own standing gift hangs on the last one.
-func _hang_gift() -> void:
-	var run: RunState = _ctx.run
-	var profile: Profile = _ctx.profile
-	if not run.start_pick_pending():
-		return
-	var part := Trail.gift(profile, run.run_seed, run.start_pick_options())
-	if part != "":
-		run.hold_in_start_pick(part, 0)
-		Trail.gift_taken_up(profile)
+# The places along each track that can be ridden here, for a tool or a test.
+func places() -> Array:
+	return _lines.map(func(line: Line) -> PackedVector2Array: return line.way.get_baked_points())
+
+
+func rides(index: int) -> bool:
+	return _lines[index].rides
+
+
+# How many tiles of the player's own track lie there.
+func lit(index: int) -> int:
+	return _lines[index].tiles.filter(func(tile: Decal) -> bool: return tile != null and tile.visible).size()
 
 
 func _physics_process(delta: float) -> void:
@@ -135,6 +135,10 @@ func step(at: Vector2, velocity: Vector2, delta: float) -> void:
 			line.reach = along
 			line.away_s = 0.0
 			line.slowest = speed
+		# Set down farther along, it has not ridden what lies between.
+		if beside and along - line.reach > BESIDE_M + speed * (line.away_s + delta) * 2.0:
+			line.rides = false
+			continue
 		line.slowest = minf(line.slowest, speed)
 		if beside and along > line.reach:
 			line.reach = along
@@ -152,6 +156,9 @@ func _end(line: Line, far: float, rank: int) -> void:
 	line.rides = false
 	var profile: Profile = _ctx.profile
 	Trail.keep(profile, _park, line.id, far, rank)
+	if rank > 0 and _ctx.progress is Progress:
+		var progress: Progress = _ctx.progress
+		progress.keep_profile()
 	ended.emit(_park, far, rank)
 	if rank > 0:
 		_ctx.events.moment_seen.emit("trail_ridden", {"by": "track", "id": line.id})
