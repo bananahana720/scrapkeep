@@ -1,3 +1,4 @@
+# smoke: timeout=600s
 # PLANT --plant=loud -> [the warning of a shell 4 m to the right stays 1 dB under the hard blow]
 # PLANT --plant=mute -> [the hard blow is heard, alone]
 # PLANT --plant=far -> [the warning is as loud from far as from near]
@@ -13,7 +14,6 @@
 # PLANT --plant=near_quiet -> [warn_winch in front and near is no more than 12 dB under the hard blow]
 # PLANT --plant=beside_quiet -> [threat_tick beside the ball is no more than 12 dB under the hard blow], [warn_bore beside the ball is no more than 12 dB under the hard blow]
 # PLANT --plant=calm_quiet -> [warn_winch before the fight's mix is in is no more than 12 dB under the hard blow]
-# smoke: timeout=600s
 extends SceneTree
 
 # Rule: "leave this spot" at the moment of its hit is at least 1 dB quieter than the ball's own hard blow, equally loud
