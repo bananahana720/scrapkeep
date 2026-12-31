@@ -76,8 +76,6 @@ const HIVE_POD_DULL := 0.75
 const HIVE_SUNK_M := 0.7
 # A little longer than his last clip, which lasts 3 s.
 const HIVE_LIES_OVER_S := 3.1
-# A view is asked for in the first picture it stands in.
-const LENS_PAINT_S := 0.1
 # He is whole from this far off the lens and gone at the nearer distance, so he never fills the picture.
 const HIVE_LENS_M := Vector2(7.0, 11.0)
 const WARDEN_REACTOR_PULSE_EXTRA := {"dam_face": "gates_open", "flume": "pour"}
@@ -2866,6 +2864,19 @@ static func chunk_name(index: int) -> String:
 	return "chunk_large_%d" % (index % 3)
 
 
+# Views that only ask the driver for a paint, for a few pictures. Their paints go after them: the renderer still looks
+# at a paint while its view goes.
+class LensPaint extends Node3D:
+	const PICTURES := 3
+	var kept: Array[StandardMaterial3D] = []
+	var _left := PICTURES
+
+	func _process(_delta: float) -> void:
+		_left -= 1
+		if _left <= 0:
+			queue_free()
+
+
 class ChunkBatch extends InstanceBuffer:
 	var loose_mesh: Mesh
 
@@ -4702,7 +4713,8 @@ func _clear_lens(rec: Dictionary) -> void:
 # Each view stands unseen for a moment, on his own bones: a mesh that bends is another job for the driver.
 func _ask_lens_paint(body: Node3D, enamel: StandardMaterial3D, burnt: StandardMaterial3D) -> void:
 	var asked := {}
-	var views: Array[MeshInstance3D] = []
+	var bent: Array[Array] = []
+	var paints := LensPaint.new()
 	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 		var mesh := part.mesh as ArrayMesh
 		if mesh == null:
@@ -4719,21 +4731,17 @@ func _ask_lens_paint(body: Node3D, enamel: StandardMaterial3D, burnt: StandardMa
 				view.visible = false
 				view.mesh = mesh
 				view.skin = part.skin
-				view.set_surface_override_material(i, _lens_faded(look))
-				PaintKeep.hold(view.get_surface_override_material(i) as StandardMaterial3D)
-				# Not among his own parts, which others count and paint.
-				add_child(view, true)
+				var faded := _lens_faded(look)
+				view.set_surface_override_material(i, faded)
+				PaintKeep.hold(faded)
+				paints.kept.append(faded)
+				paints.add_child(view, true)
 				if part.skin != null:
-					view.skeleton = view.get_path_to(part.get_node(part.skeleton))
-				views.append(view)
-	if views.is_empty():
-		return
-	# A tween goes with this node. An await would come back to one that is gone.
-	var leaving := func() -> void:
-		for view in views:
-			view.queue_free()
-	@warning_ignore("return_value_discarded")
-	create_tween().tween_callback(leaving).set_delay(LENS_PAINT_S)
+					bent.append([view, part.get_node(part.skeleton)])
+	# Not among his own parts, which others count and paint.
+	add_child(paints)
+	for pair: Array in bent:
+		(pair[0] as MeshInstance3D).skeleton = (pair[0] as Node).get_path_to(pair[1] as Node)
 
 
 # Where he is clear his shadow is, too. It would lie over the ball's own.
