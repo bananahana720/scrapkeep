@@ -20,7 +20,7 @@ It cannot tell a fault from a blow: a hit or a flash is a pop too. It names wher
 pops.jpg shows one row for each, the strongest first: two pictures before, the moment itself, two after, and the
 moment again up close. Open it.
 
-  --from, --to   seconds of the film to read, at most a minute
+  --from, --to   seconds of the film to read, at most a minute. The first and the last step are not judged: start a bit early
   --most         how many to show (8)
   --out          folder for pops.jpg (artifacts/local/film-check/<film>)
   --json         everything as JSON
@@ -56,7 +56,7 @@ export function read(film, { from = 0, to = from + LONGEST } = {}) {
   const fps = rate(film);
   const grey = ffmpeg([
     ...["-ss", String(from), "-t", String(to - from), "-i", film],
-    ...["-vf", `scale=${WIDE}:${HIGH}:flags=area,format=gray`, "-f", "rawvideo", "-"],
+    ...["-vf", `fps=${fps},scale=${WIDE}:${HIGH}:flags=area,format=gray`, "-f", "rawvideo", "-"],
   ]);
   const size = WIDE * HIGH;
   return Array.from({ length: Math.floor(grey.length / size) }, (_, i) => ({
@@ -73,7 +73,11 @@ function draw(film, { from, to }, found, out) {
   const wanted = [...new Set(found.flatMap((p) => p.near))].sort((a, b) => a - b);
   ffmpeg([
     ...["-ss", String(from), "-t", String(to - from), "-i", film, "-fps_mode", "passthrough"],
-    ...["-vf", `select='${wanted.map((n) => `eq(n,${n})`).join("+")}'`, path.join(parts, "%d.png")],
+    ...[
+      "-vf",
+      `fps=${rate(film)},select='${wanted.map((n) => `eq(n,${n})`).join("+")}'`,
+      path.join(parts, "%d.png"),
+    ],
   ]);
   const picture = (n) => path.join(parts, `${wanted.indexOf(n) + 1}.png`);
   found.forEach(({ near, box: [x0, y0, x1, y1] }, i) => {
