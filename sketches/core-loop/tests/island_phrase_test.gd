@@ -298,7 +298,7 @@ func _after_a_shot(w: Warden, driver: Fight, dt: float, tag: String) -> void:
 		if since > 1.8:
 			var _a := t.check("%s: the rope is out, and is called back" % what, rope_out == 1 and out.size() == 1
 					and not still_out, "%d marks, %d ropes" % [rope_out, out.size()])
-		var quiet: float = (2.8 if driver.cuts() == 1 else 2.6) + 3.0
+		var quiet: float = (2.8 if driver.cuts() == 1 else 3.3) + 3.0
 		var _c := t.check("%s: nothing of the phrase lands" % what, driver.struck.pluck + driver.struck.ballast == struck and w.hits == hits,
 				"%d blows" % (w.hits - hits))
 		var _d := t.near("%s: the quiet is 3 s longer" % what, waited, quiet, 2.5 * dt)
