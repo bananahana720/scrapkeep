@@ -2059,14 +2059,16 @@ func quiet_hull() -> float:
 func _own_place(away: Vector3) -> Vector3:
 	var push := Vector3.ZERO
 	for near: Node3D in _AttackBudget.nearby_units(global_position, APART_LOOK_M, get_tree()):
-		if near == self or not near.has_method("quiet_hull") or near.is_dead():
+		if near == self or not near.has_method("quiet_hull") or near.call("is_dead"):
 			continue
+		var hull: float = near.call("quiet_hull")
+		var serial: int = near.call("lod_slot_id")
 		var off := (global_position - near.global_position) * Vector3(1, 0, 1)
 		var gap := off.length()
-		var least := quiet_hull() + float(near.quiet_hull()) + APART_M
+		var least := quiet_hull() + hull + APART_M
 		if gap >= least:
 			continue
-		var side := off / gap if gap > 0.1 else away.cross(Vector3.UP) * (1.0 if _unit_serial > int(near.lod_slot_id()) else -1.0)
+		var side := off / gap if gap > 0.1 else away.cross(Vector3.UP) * (1.0 if _unit_serial > serial else -1.0)
 		push += side * (least - gap) * BACKS_OFF / APART_M
 	push -= away * minf(0.0, push.dot(away))
 	var ball := (global_position - _ball()) * Vector3(1, 0, 1)
