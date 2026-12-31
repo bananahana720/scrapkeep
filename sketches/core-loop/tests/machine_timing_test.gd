@@ -59,7 +59,8 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = HZ
 	for kind: String in MachineBody.BUILT:
 		await _strike(kind)
-		if MachineBody.stock(kind).poses.has("gather"):
+		var poses: Dictionary = MachineBody.stock(kind).poses
+		if poses.has("gather"):
 			await _from_crouch(kind)
 	quit(_t.verdict())
 
