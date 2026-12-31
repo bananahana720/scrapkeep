@@ -9,7 +9,8 @@ extends SceneTree
 #   (b) a young run and a first park have no such machine; later the steel is against the way that did more;
 #   (c) from the front the steel stops that way and nothing else, from behind it stops nothing;
 #   (d) at half the machine's health the steel is gone, and it goes with the machine and with the park;
-#   (e) its post stays clear of the one that holds the last run's part.
+#   (e) its post stays clear of the one that holds the last run's part, and of all that the park itself works with;
+#   (f) a blow the steel stops is told as one that did nothing.
 
 const AnswerPost := preload("res://src/world/answer_post.gd")
 const Brace := preload("res://src/combat/brace.gd")
@@ -29,7 +30,10 @@ const Terrain := preload("res://src/world/terrain.gd")
 const World := preload("res://src/world/world.gd")
 const T := preload("res://tests/support/t.gd")
 
+const SEEDS := 25
+
 var _t := T.new("brace_test")
+var _told := {}
 
 
 func _initialize() -> void:
@@ -63,12 +67,26 @@ func _run() -> void:
 		var spot := AnswerPost.row_in(ctx, map, none)
 		if not _t.check("(e) %s has a place" % map.park["map"], not spot.is_empty()):
 			continue
+		var devices := LeftPost.devices(map)
+		var close: Array[String] = []
+		for seed_now: int in SEEDS:
+			run.run_seed = seed_now
+			var row := AnswerPost.row_in(ctx, map, none)
+			var stands := Vector2(row["at"][0], row["at"][1]) if not row.is_empty() else Vector2.INF
+			for row_hot: Dictionary in LeftPost.heat(map):
+				if stands.is_finite() and LeftPost.burns(row_hot, stands):
+					close.append("%d at %s" % [seed_now, row_hot["id"]])
+			for device: Vector2 in devices:
+				if stands.distance_to(device) < LeftPost.FROM_DEVICE_M:
+					close.append("%d at %s" % [seed_now, device])
+		_t.check("(e) %s: clear of the park's own machines" % map.park["map"], not devices.is_empty() and close.is_empty(), str(close.slice(0, 5)))
 		var first := Vector2(spot["at"][0], spot["at"][1])
 		var other := AnswerPost.row_in(ctx, map, [first])
 		_t.check("(e) %s: clear of the other post" % map.park["map"], other.is_empty() \
 				or Vector2(other["at"][0], other["at"][1]).distance_to(first) >= LeftPost.FROM_GUARD_M)
 	for way: String in [RunHabit.RAM, RunHabit.SHOT]:
 		run.extra.erase(RunHabit.KEY)
+		run.extra.erase(RunHabit.ANSWERED)
 		RunHabit.note(run.extra, way, RunHabit.LEAST)
 		flow.enter_stage(2, Vector3.ZERO, false)
 		await _ticks(60)
@@ -85,6 +103,10 @@ func _counts() -> void:
 	RunHabit.note(extra, RunHabit.RAM, RunHabit.LEAST * 0.7)
 	var back: Dictionary = JSON.parse_string(JSON.stringify(extra))
 	_t.eq("(a) the way that did more, also from a save", RunHabit.most(back), RunHabit.RAM)
+	_t.eq("(b) a park keeps the habit it met", [RunHabit.answered(back, 2)], [RunHabit.RAM])
+	RunHabit.note(back, RunHabit.SHOT, RunHabit.LEAST * 9.0)
+	back = JSON.parse_string(JSON.stringify(back))
+	_t.eq("(b) also when the run is continued with another, and the next park asks anew", [RunHabit.answered(back, 2), RunHabit.answered(back, 3)], [RunHabit.RAM, RunHabit.SHOT])
 	for broken: Variant in [7, [], {"ram": "x"}, {"ram": -9999.0}]:
 		_t.eq("(a) damaged: %s" % str(broken), RunHabit.most({RunHabit.KEY: broken}), "")
 
@@ -118,7 +140,14 @@ func _stops(game: Game, way: String) -> void:
 	_t.check("(c) %s: a slam and a throw go past" % way, not steel.blocks("slam") and not steel.blocks("pin"))
 	var full := guard.hp
 	var sums := RunHabit.of(run.extra)
+	var tell := func(enemy: Node3D, _kind: String, _force: float) -> void: _told = combat.pending_strike_result(enemy).duplicate()
+	ctx.events.enemy_struck.connect(tell)
+	# The ball lights a machine up at the contact, before the hit is judged.
+	guard.flash()
+	_t.check("(f) %s: it can light up" % way, guard.crowd_flash() > 0.0)
 	_blow(combat, guard, way)
+	_t.check("(f) %s: told as nothing" % way, _told.get("futile", false), str(_told))
+	_t.eq("(f) %s: and it does not stay lit" % way, guard.crowd_flash(), 0.0)
 	_t.near("(c) %s: the steel stops it" % way, guard.hp, full, 0.01)
 	_t.near("(a) %s: a stopped blow does not count" % way, RunHabit.of(run.extra)[way], sums[way], 0.01)
 	player.reset_to(guard.global_position - front)
@@ -126,6 +155,8 @@ func _stops(game: Game, way: String) -> void:
 	player.reset_to(guard.global_position + front)
 	var other := RunHabit.SHOT if way == RunHabit.RAM else RunHabit.RAM
 	_blow(combat, guard, other)
+	_t.check("(f) %s: the other hand is told as a hit" % way, not _told.get("futile", false), str(_told))
+	ctx.events.enemy_struck.disconnect(tell)
 	_t.check("(c) %s: the other hand hurts it" % way, guard.hp < full, "%.1f of %.1f" % [guard.hp, full])
 	_t.check("(a) %s: and counts" % way, RunHabit.of(run.extra)[other] > sums[other])
 	guard.hp = guard.max_hp * 0.4

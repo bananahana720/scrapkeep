@@ -9,6 +9,7 @@ const Activities := preload("res://src/world/activities.gd")
 const Context := preload("res://src/core/context.gd")
 const Flow := preload("res://src/core/flow.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const GreatRows := preload("res://src/world/great_rows.gd")
 const GuardRows := preload("res://src/world/guard_rows.gd")
 const LeftDays := preload("res://src/core/left_days.gd")
 const LastPart := preload("res://src/build/last_part.gd")
@@ -28,6 +29,8 @@ const FROM_ARRIVAL_M := 110.0
 const FROM_WARDEN_M := 120.0
 const FROM_RACK_M := 72.0
 const FROM_GUARD_M := 110.0
+# From what the park itself works with: a launcher, a lift, where a tram is boarded, a door, a station.
+const FROM_DEVICE_M := 18.0
 const FEET_M := 8.1
 const LEVEL_M := 1.4
 
@@ -80,18 +83,61 @@ static func place(map: ParkMap, fell: Vector2, taken: Array[Vector2] = []) -> Ve
 		away.append(Vector3(hangs.x, hangs.y, FROM_RACK_M))
 	for row: Dictionary in GuardRows.of(park):
 		away.append(Vector3(row["at"][0], row["at"][1], FROM_GUARD_M))
+	for device: Vector2 in devices(map):
+		away.append(Vector3(device.x, device.y, FROM_DEVICE_M))
 	for post: Vector2 in taken:
 		away.append(Vector3(post.x, post.y, FROM_GUARD_M))
+	var hot := heat(map)
 	var best := Vector2.INF
 	var nearest := INF
 	for node: int in graph.node_count():
 		var at := Vector2(graph.px[node], graph.pz[node])
 		var gap := at.distance_squared_to(fell)
 		if gap < nearest and away.all(func(it: Vector3) -> bool: return at.distance_to(Vector2(it.x, it.y)) >= it.z) \
-				and is_finite(graph.d_spawn_node(node)) and SafeGround.good(graph, map.play_rect, node) and _level(graph, node, at):
+				and is_finite(graph.d_spawn_node(node)) and SafeGround.good(graph, map.play_rect, node) and _level(graph, node, at) \
+				and not hot.any(func(row: Dictionary) -> bool: return burns(row, at)):
 			nearest = gap
 			best = at
 	return best
+
+
+# Where something of the park's own stands, starts or ends.
+static func devices(map: ParkMap) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for rows: Array in [map.contraptions, map.activity_sites, map.rescue_sites]:
+		for row: Dictionary in rows:
+			for part: Variant in [row, row.get("door"), row.get("cache")]:
+				if part is Dictionary:
+					var piece: Dictionary = part
+					for key: String in ["at", "from", "to", "a", "b"]:
+						_add_place(out, piece.get(key))
+	return out
+
+
+# The hearths and the pools that throw the ball, which are far larger than a point.
+static func heat(map: ParkMap) -> Array:
+	var rows: Array = map.park.get("heat_rows", GreatRows.of(str(map.park["map"])).get("heat", []))
+	return rows.filter(func(row: Dictionary) -> bool: return row.has("at"))
+
+
+static func burns(row: Dictionary, at: Vector2) -> bool:
+	if not row.has("size"):
+		return at.distance_to(Vector2(row["at"][0], row["at"][1])) < FROM_DEVICE_M
+	var half := Vector2(row["size"][0], row["size"][2]) * 0.5
+	return ParkMap.footprint_contains(row, at, FROM_DEVICE_M, Vector2.INF, half)
+
+
+static func _add_place(out: Array[Vector2], at: Variant) -> void:
+	if at is Vector2:
+		out.append(at)
+	elif at is Vector3:
+		var high: Vector3 = at
+		out.append(Vector2(high.x, high.z))
+	elif at is Array:
+		var row: Array = at
+		var x: float = row[0]
+		var z: float = row[-1]
+		out.append(Vector2(x, z))
 
 
 static func _level(graph: ParkGraph, node: int, at: Vector2) -> bool:
