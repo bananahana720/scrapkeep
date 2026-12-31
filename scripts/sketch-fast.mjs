@@ -106,7 +106,16 @@ export const FIT_UNTIMED_MS = 20_000;
 export const COVER_PLANT_MS = 90_000;
 
 export const GITHUB_SLOWNESS = 1.68;
+
+// quirk: the recorded times are the PC's, so a pull request's budget in GitHub's seconds holds fewer of them.
+export const budgetMsOf = ({ budgetS, ciGodotOnly }) =>
+  (budgetS * 1000) / (ciGodotOnly ? GITHUB_SLOWNESS : 1);
 export const NEW_TEST_MAX_MS = 60_000;
+// quirk: the minute is the PC's; GitHub's machines take longer over the same test.
+export const newTestLimitMs = ({ ciGodotOnly }) =>
+  NEW_TEST_MAX_MS * (ciGodotOnly ? GITHUB_SLOWNESS : 1);
+export const PULL_LONG_MS = 360_000;
+export const PULL_LIMIT_MS = 900_000;
 const HELP = `Usage: npm run sketch:fast [-- <flags>]
 
 Runs the Godot tests, the lint and the docs checks that what you changed calls for.
@@ -641,7 +650,17 @@ export function estimate(timings, test) {
 const BROKEN_OFF_SHARE = 0.01;
 const LONG_HEADER_RE = /^# smoke:.*\btimeout=(\d+)s/m;
 
-export function outlastsPull(source, timedMs, limitMs = testTimeoutMs(source, 1, timedMs, {})) {
+export function pullTimeoutMs(source, timedMs, env = process.env) {
+  const limit = testTimeoutMs(source, 1, timedMs, env);
+  return isBot(source) || env.SMOKE_LONG_LIMITS === "1" ? limit : Math.min(PULL_LIMIT_MS, limit);
+}
+
+const pullChoiceMs = (source, timedMs) =>
+  isBot(source)
+    ? testTimeoutMs(source, 1, timedMs, {})
+    : Math.min(PULL_LONG_MS, testTimeoutMs(source, 1, timedMs, {}));
+
+export function outlastsPull(source, timedMs, limitMs = pullChoiceMs(source, timedMs)) {
   const asked = Number(LONG_HEADER_RE.exec(source)?.[1] ?? 0) * 1000;
   return timedMs === undefined || timedMs < asked * BROKEN_OFF_SHARE
     ? asked > limitMs
@@ -1249,9 +1268,10 @@ export function readChanges(base, changed, { cwd = root, head = "HEAD" } = {}) {
   }));
 }
 
-export function slowNewTests(results, isNew, sourceOfTest) {
+export function slowNewTests(results, isNew, sourceOfTest, options) {
+  const limitMs = newTestLimitMs(options);
   return results
-    .filter(({ test, ok, ms }) => ok && isNew.has(test) && ms > NEW_TEST_MAX_MS)
+    .filter(({ test, ok, ms }) => ok && isNew.has(test) && ms > limitMs)
     .filter(({ test }) => !/^# slow: \S+/m.test(sourceOfTest(test)))
     .map(({ test, ms }) => `${test} took ${Math.round(ms / 1000)} s`);
 }
@@ -2638,7 +2658,7 @@ async function runMain(registerCleanup) {
     lanePlan = plan({
       picked: selection.picked,
       timings,
-      budgetMs: options.budgetS * 1000,
+      budgetMs: budgetMsOf(options),
       width,
       solo: (test) => isSolo(sourceOf(sketchDir, test)),
       bots: (test) => isBot(sourceOf(sketchDir, test)),
@@ -2675,7 +2695,7 @@ async function runMain(registerCleanup) {
     estimate_ms: lanePlan.estimateMs,
   };
   log(
-    `selected ${lanePlan.parallel.length + lanePlan.solo.length} tests (${lanePlan.solo.length} solo)${options.shard ? ` [shard ${options.shard.index}/${options.shard.total}]` : ""}, about ${Math.round(lanePlan.estimateMs / 1000)}s at width ${width}; ${lanePlan.deferred.length} past the budget go to the staging full gate; ${receipt.selection.bot_shards.length} for the bot shards`,
+    `selected ${lanePlan.parallel.length + lanePlan.solo.length} tests (${lanePlan.solo.length} solo)${options.shard ? ` [shard ${options.shard.index}/${options.shard.total}]` : ""}, about ${Math.round((lanePlan.estimateMs * options.budgetS) / budgetMsOf(options))}s at width ${width}; ${lanePlan.deferred.length} past the budget go to the staging full gate; ${receipt.selection.bot_shards.length} for the bot shards`,
   );
   if ((selection.contractPacks ?? []).length > 0)
     log(
@@ -2916,7 +2936,7 @@ async function runMain(registerCleanup) {
       }
       receipt.failed_runs.push(kept);
     });
-  const limitFor = (test) => testTimeoutMs(sourceOf(sketchDir, test), 1, timings[test]);
+  const limitFor = (test) => pullTimeoutMs(sourceOf(sketchDir, test), timings[test]);
   const godot = (dir, test, timeoutMs, onChild, skip = () => false) =>
     inLane(() =>
       shouldStop() || skip()
@@ -3217,10 +3237,10 @@ async function runMain(registerCleanup) {
     });
   }
   if (!namedMode && results.some(({ test }) => newTests.has(test))) {
-    const slow = slowNewTests(results, newTests, (test) => sourceOf(sketchDir, test));
+    const slow = slowNewTests(results, newTests, (test) => sourceOf(sketchDir, test), options);
     stage("new tests are quick", slow.length === 0, {
       note: slow.length
-        ? `${slow.join(", ")}; ${NEW_TEST_MAX_MS / 1000} s is the limit, or say why near its top: # slow: <why>`
+        ? `${slow.join(", ")}; ${Math.round(newTestLimitMs(options) / 1000)} s is the limit, or say why near its top: # slow: <why>`
         : undefined,
     });
   }

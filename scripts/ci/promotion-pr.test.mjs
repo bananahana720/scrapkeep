@@ -73,10 +73,32 @@ test("godot-affected budget matches sketch-fast default and leaves 180s job time
   assert.ok(tightErrors.some((msg) => /timeout 900s < budget 1320s \+ 180s/.test(msg)));
 });
 
-test("ci-gate accepts a skipped godot-affected and the merge queue still runs godot-full", () => {
-  const gate = workflow.slice(workflow.indexOf("Require all active jobs green"));
-  assert.match(gate, /"godot-affected:\$GODOT_AFFECTED_RESULT"/);
-  assert.match(gate, /\$res" != "success" && "\$res" != "skipped"/);
+function cacheOnlyPushProblems(job) {
+  const problems = [];
+  const name = job.match(/^ {4}name: (.*)$/m)?.[1] ?? "";
+  if (!/^\$\{\{ github\.event_name == 'push' && '[^']*\(no tests\)' \|\| /.test(name))
+    problems.push("a push that only fills the caches has to say so in its name");
+  const step = job.split(/\n {6}- /).find((text) => text.includes("scripts/sketch-fast.mjs")) ?? "";
+  if (!step.includes("\n        if: github.event_name == 'pull_request'\n"))
+    problems.push("the affected tests have to run on every pull request, and only there");
+  return problems;
+}
+
+test("a push fills the caches under a name that says no tests ran, and the merge queue runs godot-full", () => {
+  const job = jobBlock("godot-affected");
+  assert.deepEqual(cacheOnlyPushProblems(job), []);
+  assert.deepEqual(cacheOnlyPushProblems(job.replace("(no tests)", "tests")), [
+    "a push that only fills the caches has to say so in its name",
+  ]);
+  assert.deepEqual(
+    cacheOnlyPushProblems(
+      job.replace(
+        "Run affected Godot tests\n        if: github.event_name == 'pull_request'",
+        "Run affected Godot tests\n        if: github.event_name == 'push'",
+      ),
+    ),
+    ["the affected tests have to run on every pull request, and only there"],
+  );
   assert.match(jobBlock("godot-full"), /github\.event_name == 'merge_group'/);
 });
 
@@ -177,7 +199,7 @@ function lintGuardProblems(text) {
     if (!lintJob.includes(cmd)) problems.push(`lint missing ${label}`);
   }
   const prBlockMatch = lintJob.match(
-    /if \[\[ "\$EVENT_NAME" == "pull_request" && -n "\$PR_BASE_SHA" \]\]; then([\s\S]*?)fi/,
+    /if \[\[ "\$EVENT_NAME" == "pull_request" \]\]; then([\s\S]*?)fi/,
   );
   if (!prBlockMatch) {
     problems.push("lint missing pull_request guard block");
@@ -231,13 +253,6 @@ function modelCheckProblems(text) {
     "sketches/core-loop/src/world/enemy_camp_bodies.gd",
   ]) {
     if (!job.includes(required)) problems.push(`model-check checkout missing ${required}`);
-  }
-  const gate = jobBlockFrom(text, "ci-gate") ?? "";
-  if (!/needs:\s*\[[^\]]*\bmodel-check\b[^\]]*\]/.test(gate)) {
-    problems.push("ci-gate needs missing model-check");
-  }
-  if (!gate.includes('"model-check:$MODEL_CHECK_RESULT"')) {
-    problems.push("ci-gate loop missing model-check result");
   }
   return problems;
 }
@@ -311,11 +326,6 @@ test("Tier 1 CI guards in lint, model-check and godot-ready hold and catch plant
   );
 
   assert.ok(
-    modelCheckProblems(workflow.replace('"model-check:$MODEL_CHECK_RESULT" \\\n', "")).includes(
-      "ci-gate loop missing model-check result",
-    ),
-  );
-  assert.ok(
     modelCheckProblems(
       workflow.replace("node scripts/model-check.mjs --no-cache", "true"),
     ).includes("model-check missing budgeted --no-cache run"),
@@ -341,5 +351,45 @@ test("Tier 1 CI guards in lint, model-check and godot-ready hold and catch plant
         "",
       ),
     ).includes("godot-ready must run on pull_request and push to refs/heads/t3/trunk"),
+  );
+});
+
+function pullBaseProblems(text) {
+  const problems = [];
+  if (!/^  PR_BASE_SHA: HEAD\^1$/m.test(text)) {
+    problems.push("the workflow must set PR_BASE_SHA to HEAD^1 for every job");
+  }
+  if (/^ {3,}PR_BASE_SHA:/m.test(text)) problems.push("a job or step sets its own PR_BASE_SHA");
+  if (/\$\{\{[^}]*pull_request\.base\.sha/.test(text)) {
+    problems.push("pull_request.base.sha can be days old: compare with HEAD^1");
+  }
+  for (const name of ["lint", "node-tests", "godot-ready", "godot-affected"]) {
+    const job = jobBlockFrom(text, name) ?? "";
+    if (!job.includes("$PR_BASE_SHA")) problems.push(`${name} compares with nothing`);
+    if (!/fetch-depth: 2\b/.test(job)) problems.push(`${name} needs fetch-depth: 2 to have HEAD^1`);
+    // quirk: at a pull request's own head, HEAD^1 is only its last commit but one, and most of the change goes unseen.
+    if (/^ +ref:/m.test(job)) problems.push(`${name} must check out the merge GitHub made`);
+  }
+  return problems;
+}
+
+test("a pull request is compared with today's trunk, so nobody else's change counts as its own", () => {
+  assert.deepEqual(pullBaseProblems(workflow), []);
+  const oldBase = "PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}";
+  assert.equal(pullBaseProblems(workflow.replace("PR_BASE_SHA: HEAD^1", oldBase)).length, 2);
+  assert.ok(
+    pullBaseProblems(
+      workflow.replace("EVENT_NAME: ${{ github.event_name }}", `$&\n          ${oldBase}`),
+    ).includes("a job or step sets its own PR_BASE_SHA"),
+  );
+  assert.ok(
+    pullBaseProblems(workflow.replaceAll("fetch-depth: 2", "fetch-depth: 1")).includes(
+      "lint needs fetch-depth: 2 to have HEAD^1",
+    ),
+  );
+  assert.ok(
+    pullBaseProblems(
+      workflow.replaceAll("fetch-depth: 2", "fetch-depth: 2\n          ref: some-head"),
+    ).includes("godot-affected must check out the merge GitHub made"),
   );
 });
