@@ -1,5 +1,5 @@
 extends SceneTree
-# guards: src/world/park/park_recipes.gd drape_jobs untorn
+# guards: src/world/park/park_recipes.gd drape_jobs
 
 # A park is laid out behind the fight before it. Its washes lie on the ground corner by corner, and a worker lays them
 # there, so that they cost the picture nothing.

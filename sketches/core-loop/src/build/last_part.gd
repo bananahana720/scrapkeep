@@ -1,5 +1,7 @@
 extends RefCounted
 
+@warning_ignore_start("return_value_discarded")
+
 # The part that stays where the ball last broke. In every later run a heavy local machine stands there and wears it
 # (world/part_guard.gd), until somebody takes it back. The next death with a part on the ball leaves another one, and the
 # old one is gone.
@@ -7,6 +9,9 @@ extends RefCounted
 const Hunts := preload("res://src/build/hunts.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Profile := preload("res://src/core/profile.gd")
+
+const KEY := "left"
 
 
 # The rarest one on the ball, and of those the one bolted on last. "" when it wears none that can lie about.
@@ -19,20 +24,22 @@ static func pick(worn: Array[String]) -> String:
 	return best
 
 
-# The row to keep (core/left_days.gd). `at` is where the ball was, or not finite for a boss's bowl, which has no place in the
-# park. Empty when nothing stays.
-static func row_of(worn: Array[String], map: String, at: Vector3) -> Dictionary:
+# `at` is where the ball was, or not finite for a boss's bowl, which has no place in the park.
+static func leave(profile: Profile, worn: Array[String], map: String, at: Vector3) -> void:
 	var part := pick(worn)
-	if part == "" or not maps().has(map):
-		return {}
+	if profile == null or part == "" or not maps().has(map):
+		return
+	var doc := profile.days()
 	var row := {"part": part, "map": map}
 	if at.is_finite():
 		row["at"] = [snappedf(at.x, 0.1), snappedf(at.z, 0.1)]
-	return row
+	doc[KEY] = row
+	profile.set_days(doc)
 
 
 # {"part", "map", "at": a Vector2, not finite when the ball broke in a boss's bowl}, or an empty one. A damaged row counts as none.
-static func read(saved: Variant) -> Dictionary:
+static func left(profile: Profile) -> Dictionary:
+	var saved: Variant = profile.days().get(KEY) if profile != null else null
 	if not saved is Dictionary:
 		return {}
 	var row: Dictionary = saved
@@ -50,6 +57,14 @@ static func read(saved: Variant) -> Dictionary:
 			var z: float = spot[1]
 			at = Vector2(x, z)
 	return {"part": part, "map": map, "at": at}
+
+
+static func take_back(profile: Profile) -> void:
+	if profile == null:
+		return
+	var doc := profile.days()
+	doc.erase(KEY)
+	profile.set_days(doc)
 
 
 # Whether this pilot can wear it. Another pilot's own part waits for that pilot.

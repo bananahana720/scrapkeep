@@ -4,11 +4,9 @@ extends Node3D
 # `wears` names a part, or "missing_half" for the half a hole on the ball asks for; without a hole it is
 # an ordinary part. The part comes off when it is hooked, or the guard is beaten or rammed from behind,
 # and flies to the ball.
-# A row with `braced` names the way to fight its steel stops (combat/brace.gd).
 # A row with `yours` holds what the last run left (left_post.gd): it is lined in teal, and no rack sells it for that.
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const Brace := preload("res://src/combat/brace.gd")
 const GuardRows := preload("res://src/world/guard_rows.gd")
 const Hunts := preload("res://src/build/hunts.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -146,8 +144,6 @@ func _stand() -> void:
 		return
 	state = WORN
 	guard.died.connect(func(_at: Vector3, _scrap: int): _come_off(), CONNECT_ONE_SHOT)
-	if _row.has("braced"):
-		Brace.fit(guard, _ctx.spawner, _ctx.player, String(_row.braced), _draw)
 	_dress()
 
 
@@ -188,8 +184,6 @@ func _exit_tree() -> void:
 	_end_line()
 	if state == WORN and is_instance_valid(guard):
 		guard.look_on_after_miss(0.0)
-		if _row.has("braced"):
-			Brace.take_off(guard)
 
 
 func _end_line() -> void:

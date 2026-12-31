@@ -12,7 +12,6 @@ const MorningSlip := preload("res://src/ui/morning_slip.gd")
 const LastHit := preload("res://src/ui/last_hit.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const Trail := preload("res://src/core/trail.gd")
-const LeftDays := preload("res://src/core/left_days.gd")
 const LastPart := preload("res://src/build/last_part.gd")
 const Parts := preload("res://src/build/parts.gd")
 const LastDay := preload("res://src/core/last_day.gd")
@@ -164,7 +163,7 @@ func last_words() -> Dictionary:
 	var said := _ledger.duplicate()
 	said["line"] = MossMornings.line(row)
 	said["trail"] = Trail.marks(game.ctx.profile)
-	var left := LastPart.read(LeftDays.row(game.ctx))
+	var left := LastPart.left(game.ctx.profile)
 	if not left.is_empty():
 		said["fetch"] = Parts.display_name(left["part"])
 	return said
