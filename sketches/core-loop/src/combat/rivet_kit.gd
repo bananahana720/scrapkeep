@@ -18,6 +18,7 @@ const TerrainFaces := preload("res://src/combat/terrain_faces.gd")
 const FaceSearch := preload("res://src/combat/face_search.gd")
 const Winch := preload("res://src/combat/island_winch.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
+const CutWork := preload("res://src/combat/cut_work.gd")
 const CutterBlade := preload("res://src/combat/cutter_blade.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const ChainState := preload("res://src/combat/chain.gd")
@@ -948,8 +949,6 @@ func _peak_aim() -> Vector3:
 const CUT_TICKS := LATE_TICKS
 var cut_ticks := CUT_TICKS
 var _cuts_due: Array = []
-var _cuts_stop: Array[bool] = [false]
-const CUT_WORKERS := 8
 
 
 func full_cut(at: Vector3, dir: Vector3, heft: float) -> int:
@@ -960,56 +959,10 @@ func full_cut(at: Vector3, dir: Vector3, heft: float) -> int:
 		var cells := _commit_terrain(at, sector["cells"], shadows, sector["hull"])
 		return _land_cut(_sector_shape(sector, cells, shadows), at, heft)
 	var found := _terrain_near(at, sector["cells"])
-	var out := {}
-	var job := {"due": Engine.get_physics_frames() + cut_ticks, "sector": sector, "at": at, "heft": heft, "out": out, "group": -1,
-		"record": combat.ultimate.current_record() if combat.ultimate != null else {}}
-	job["task"] = WorkerThreadPool.add_task(_find_shadows.bind(at, sector["cells"], sector["hull"], found, out), true, "rivet full cut")
-	_cuts_due.append(job)
+	_cuts_due.append({"due": Engine.get_physics_frames() + cut_ticks, "sector": sector, "at": at, "heft": heft,
+		"work": CutWork.new(at, sector["cells"], sector["hull"], found),
+		"record": combat.ultimate.current_record() if combat.ultimate != null else {}})
 	return 0
-
-
-static func _find_shadows(origin: Vector3, cells: Array, hull: Array, found: Dictionary, out: Dictionary) -> void:
-	var shadows: Array = []
-	var faces: Array = found.get("merged", found["faces"])
-	out["cuts"] = SectorCarver.cuts(origin, TerrainFaces.merge(faces), cells, shadows, hull)
-	out["shadows"] = shadows
-	out["unreadable"] = found.has("unreadable")
-
-
-static func _shade_one(index: int, origin: Vector3, cells: Array, cut_list: Array, lit: Array, stop: Array[bool]) -> void:
-	if not stop[0]:
-		lit[index] = SectorCarver.new().shade_cell(origin, SectorCarver.cell_cuts(cut_list, cells[index]), [cells[index]])
-
-
-# On rugged ground a cut takes one worker seconds, so its cells are shared out. True once all are done.
-func _cut_done(job: Dictionary, wait: bool) -> bool:
-	var out: Dictionary = job["out"]
-	var cells: Array = job["sector"]["cells"]
-	var task: int = job["task"]
-	if task >= 0:
-		if not wait and not WorkerThreadPool.is_task_completed(task):
-			return false
-		WorkerThreadPool.wait_for_task_completion(task)
-		job["task"] = -1
-		var lit: Array = []
-		lit.resize(cells.size())
-		out["lit"] = lit
-		job["group"] = WorkerThreadPool.add_group_task(_shade_one.bind(job["at"], cells, out["cuts"], lit, _cuts_stop), cells.size(), CUT_WORKERS, true, "rivet full cut")
-	var group: int = job["group"]
-	if group >= 0:
-		if not wait and not WorkerThreadPool.is_group_task_completed(group):
-			return false
-		WorkerThreadPool.wait_for_group_task_completion(group)
-		job["group"] = -1
-	return true
-
-
-static func _cut_cells(out: Dictionary) -> Array:
-	var all: Array = []
-	if not out["unreadable"]:
-		for lit: Array in out["lit"]:
-			all.append_array(lit)
-	return all
 
 
 func _land_cut(shape: Dictionary, at: Vector3, heft: float) -> int:
@@ -1022,27 +975,28 @@ func _land_cut(shape: Dictionary, at: Vector3, heft: float) -> int:
 	return hits
 
 
-# A game that counts ticks waits for the worker, so the cut lands on the same tick every time. A player's game
-# does not stand still for it: there a cut that takes longer lands when it is done.
-func _step_cuts(now := Engine.get_physics_frames(), wait := SimClock.ticks or AppShell.headless()) -> void:
+# A game that counts ticks waits for the workers, so the cut lands on the same tick every time. A player's game
+# does not stand still for them: there a cut that takes longer lands when it is done.
+func _step_cuts(now := Engine.get_physics_frames()) -> void:
 	for job: Dictionary in _cuts_due:
-		var _started := _cut_done(job, false)
+		var early: CutWork = job["work"]
+		var _handed_out := early.done(false)
+	var wait := SimClock.ticks or AppShell.headless()
 	while not _cuts_due.is_empty() and now >= int(_cuts_due[0]["due"]):
-		if not _cut_done(_cuts_due[0], wait):
+		var work: CutWork = _cuts_due[0]["work"]
+		if not work.done(wait):
 			return
 		var job: Dictionary = _cuts_due.pop_front()
-		var out: Dictionary = job["out"]
-		var hits := _land_cut(_sector_shape(job["sector"], _cut_cells(out), out["shadows"]), job["at"], job["heft"])
+		var hits := _land_cut(_sector_shape(job["sector"], work.lit_cells(), work.shadows), job["at"], job["heft"])
 		var record: Dictionary = job["record"]
 		if not record.is_empty():
 			record["volley_hits"] = int(record.get("volley_hits", 0)) + hits
 
 
 func _drop_cuts() -> void:
-	_cuts_stop[0] = true
 	for job: Dictionary in _cuts_due:
-		var _ended := _cut_done(job, true)
-	_cuts_stop = [false]
+		var work: CutWork = job["work"]
+		work.drop()
 	_cuts_due = []
 
 

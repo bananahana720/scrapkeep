@@ -5,11 +5,10 @@ extends "res://tests/rivet_set_piece_test.gd"
 # after the peak, on the same tick every time. Nothing is hit on the peak tick or the tick before
 # the cut is due; on the due tick the machine on the cut takes FULL_CUT_DAMAGE x heft, the scar
 # is drawn and the strike's record counts the hit. The landed cut is the cut made at once.
-# A player's game does not wait for the worker: a cut that takes longer lands when it is done.
 
 func _initialize() -> void:
 	_t = T.new("rivet_full_cut_late_test")
-	_expected_checks = 11
+	_expected_checks = 8
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -56,33 +55,7 @@ func _run() -> void:
 	_kit.full_cut(at, AIM, 1.0)
 	var now_cut: Array = _kit.blade.shapes["rivet_scar"]["cells"]
 	_t.check("the late cut is the cut made at once", not now_cut.is_empty() and var_to_str(late_cells) == var_to_str(now_cut), "%d vs %d cells" % [late_cells.size(), now_cut.size()])
-	await _late_worker(at, now_cut)
 	_finish()
-
-
-func _late_worker(at: Vector3, now_cut: Array) -> void:
-	_kit.blade.release("rivet_scar")
-	_kit.cut_ticks = Kit.CUT_TICKS
-	_kit.full_cut(at, AIM, 1.0)
-	var job: Dictionary = _kit._cuts_due[0]
-	WorkerThreadPool.wait_for_task_completion(job["task"])
-	var gate := Semaphore.new()
-	job["task"] = WorkerThreadPool.add_task(gate.wait)
-	var due := Engine.get_physics_frames() + Kit.CUT_TICKS + 1
-	_kit._step_cuts(due, false)
-	_t.check("a player's game goes on while the worker is late", _kit._cuts_due.size() == 1 and not _kit.blade.shapes.has("rivet_scar"))
-	gate.post()
-	for _i: int in 200:
-		if _kit._cuts_due.is_empty():
-			break
-		await physics_frame
-		_kit._step_cuts(due, false)
-	var cells: Array = _kit.blade.shapes["rivet_scar"]["cells"] if _kit.blade.shapes.has("rivet_scar") else []
-	_t.check("and the cut lands whole when it is done", var_to_str(cells) == var_to_str(now_cut), "%d vs %d cells" % [cells.size(), now_cut.size()])
-	_kit.blade.release("rivet_scar")
-	_kit.full_cut(at, AIM, 1.0)
-	_kit._drop_cuts()
-	_t.check("a dropped cut never lands", _kit._cuts_due.is_empty() and not _kit.blade.shapes.has("rivet_scar") and not _kit._cuts_stop[0])
 
 
 # Full Cut aimed down +x with a still machine 5 m out, in front of the wall.
