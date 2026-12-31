@@ -54,8 +54,9 @@ const PARTS := {
 		[Vector3(0, 1.0, 3.7), Vector3(0.8, 0.7, 1.3), "strike"],
 		[Vector3(0, 1.0, 4.98), Vector3(0.36, 0.4, 1.26), "strike"],
 	],
-	# Two lamps that hang low at rest, and the three feet of its stand, which turns for a blow. After it the stand hangs
-	# over, with a lamp low on one side.
+	# Two lamps that hang low at rest, and the three feet of its stand, which turns for a blow. After it the stand
+	# rocks back on two of them, and two lamps hang low
+	# enough to meet the ball.
 	"lamp_swarm": [
 		[Vector3(0.3, 2.05, -1.5), Vector2(0.4, 0.8), "rest"],
 		[Vector3(-1.42, 2.1, 0.58), Vector2(0.4, 0.8), "rest"],
@@ -65,8 +66,11 @@ const PARTS := {
 		[Vector3(-0.84, 0.7, 0), Vector3(0.36, 0.5, 0.36), "windup strike"],
 		[Vector3(0.42, 0.7, -0.73), Vector3(0.36, 0.5, 0.36), "windup strike"],
 		[Vector3(0.42, 0.7, 0.73), Vector3(0.36, 0.5, 0.36), "windup strike"],
-		[Vector3(-0.84, 1.05, -0.92), Vector2(0.4, 0.9), "spent"],
-		[Vector3(-0.6, 0.8, 0.6), Vector2(0.4, 0.6), "spent"],
+		[Vector3(0.84, 0.7, 0.04), Vector3(0.36, 0.5, 0.36), "spent"],
+		[Vector3(-0.5, 0.7, 0.6), Vector3(0.36, 0.5, 0.36), "spent"],
+		[Vector3(-0.3, 0.95, -0.84), Vector3(0.36, 0.5, 0.36), "spent"],
+		[Vector3(0.88, 1.55, -0.07), Vector2(0.35, 0.8), "spent"],
+		[Vector3(-0.33, 1.75, -0.62), Vector2(0.4, 0.8), "spent"],
 	],
 	# The barrel and the wheels. Round, because they go round with the picture: swing_to().
 	"chaser": [

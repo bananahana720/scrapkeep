@@ -10,6 +10,7 @@ extends SceneTree
 #   in one   what carries something real, which the fight drops from where it is drawn, moves in one piece as before
 #   set off  out of the crouch before a wind-up no part jumps, and no wheel leaves the ground that neither pose lifts
 #   ground   on the way no part goes deeper than in the poses it moves between
+#   spent    when its blow is spent nothing of it is buried, and the lamp stand stands on two of its three feet or more
 # Planted fault, which must turn it red: --plant-at-once moves all parts together.
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
@@ -23,6 +24,9 @@ const THROW_FROM_S := 0.2
 const MOVES := 0.06
 const DEEPER_M := 0.04
 const STEP_M := 0.08
+const BURIED_M := 0.07
+# These go deeper today. They may not go deeper still.
+const BURIED_TODAY: Dictionary[String, float] = {"lobber": 0.10, "ramp_flipper": 0.21, "burrower": 0.13, "prop_crew": 0.29}
 
 
 class Crew extends CharacterBody3D:
@@ -178,7 +182,33 @@ func _strike(kind: String) -> void:
 	var allowed := minf(lows[drawn], lows[-1])
 	var deepest: float = lows.slice(drawn).min()
 	var _ground := _t.check("%s: no part of it goes into the ground on the way" % kind, deepest >= allowed - DEEPER_M, "%.3f m, its poses reach %.3f m" % [deepest, allowed])
+	# Up to the last moment of its spent pose.
+	body.phase = ""
+	for tick in roundi(MachineBody.SPENT_HOLD * HZ) - 3:
+		await physics_frame
+	await process_frame
+	_check_spent(machine)
 	body.free()
+
+
+func _check_spent(machine: MachineBody) -> void:
+	var low := _lowest(machine)
+	var limit: float = BURIED_TODAY.get(machine.kind, BURIED_M)
+	var _buried := _t.check("%s: spent, no part of it is buried" % machine.kind, machine.clip == "spent" and low >= -limit, "%.3f m in %s" % [low, machine.clip])
+	if machine.kind != "lamp_swarm":
+		return
+	# Its three feet lie a third of a turn apart, so each spot it stands on belongs to one of them.
+	var row: Dictionary = MachineBody.stock(machine.kind)
+	var lows := PackedFloat32Array([INF, INF, INF])
+	for foot: Array in row.feet:
+		var bone: int = foot[0]
+		var place: Vector3 = foot[1]
+		var rest := machine.skeleton.get_bone_global_rest(bone)
+		var at := machine.skeleton.get_bone_global_pose(bone) * rest.affine_inverse() * (rest.origin + place)
+		var which := posmod(roundi(atan2(place.z, -place.x) / TAU * 3.0), 3)
+		lows[which] = minf(lows[which], at.y)
+	var standing := Array(lows).filter(func(y: float) -> bool: return absf(y) <= BURIED_M).size()
+	var _stands := _t.check("%s: spent, it stands on two feet or more" % machine.kind, standing >= 2, "feet at %s m" % [lows])
 
 
 # Metres and radians together: a part a metre long moves about as far by either.
