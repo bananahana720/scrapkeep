@@ -14681,12 +14681,12 @@
     ],
     "max": [
      12,
-     52.1416,
+     48.48,
      57
     ],
     "size": [
      24,
-     52.6765,
+     49.0149,
      114
     ]
    }
@@ -14709,12 +14709,12 @@
     ],
     "max": [
      12,
-     50.2319,
+     42.0839,
      54.8906
     ],
     "size": [
      24,
-     50.6957,
+     42.5477,
      106.1365
     ]
    }
@@ -14731,19 +14731,19 @@
    },
    "bounds": {
     "min": [
-     -11.7649,
-     -0.3789,
+     -11.7912,
+     -0.4132,
      -56.975
     ],
     "max": [
-     11.9095,
-     52.1087,
-     56.9731
+     11.7779,
+     20.1003,
+     56.8996
     ],
     "size": [
-     23.6744,
-     52.4876,
-     113.9481
+     23.5691,
+     20.5135,
+     113.8746
     ]
    }
   },
@@ -59961,6 +59961,28 @@
    }
   },
   {
+   "id": "yard_drum_chunks",
+   "path": "res://assets/models/world_one/yard_drum_chunks.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/park/park_flume.json (fuel drum after it went off)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [
+     4.6,
+     2.43,
+     4.6
+    ],
+    "note": "Hull split at its seam and opened out, under 0.5 m high; Lid and Strip fly off."
+   },
+   "exception": {
+    "tris": 700,
+    "verts": 1600,
+    "draws": 3
+   },
+   "exception_why": "Hull stays while Lid and Strip fly on their own (3 draws)."
+  },
+  {
    "id": "yard_mooring_eye",
    "path": "res://assets/models/world_one/yard_mooring_eye.glb",
    "class": "prop",
@@ -67838,6 +67860,50 @@
    }
   },
   {
+   "id": "trace_wall_line_a_colour.png",
+   "path": "res://assets/textures/traces/wall_line_a_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_line_a_surface.png",
+   "path": "res://assets/textures/traces/wall_line_a_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_line_b_colour.png",
+   "path": "res://assets/textures/traces/wall_line_b_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_wall_line_b_surface.png",
+   "path": "res://assets/textures/traces/wall_line_b_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
    "id": "trace_wall_split_colour.png",
    "path": "res://assets/textures/traces/wall_split_colour.png",
    "class": "texture",
@@ -72758,6 +72824,10 @@
   "trace_wall_knock_c_colour.png",
   "trace_wall_knock_c_normal.png",
   "trace_wall_knock_c_surface.png",
+  "trace_wall_line_a_colour.png",
+  "trace_wall_line_a_surface.png",
+  "trace_wall_line_b_colour.png",
+  "trace_wall_line_b_surface.png",
   "trace_wall_split_colour.png",
   "trace_wall_split_normal.png",
   "trace_wall_split_surface.png",
@@ -73147,6 +73217,7 @@
   "yard_crate_broken",
   "yard_drum",
   "yard_drum_broken",
+  "yard_drum_chunks",
   "yard_mooring_eye",
   "yard_rope",
   "yard_rope_end",

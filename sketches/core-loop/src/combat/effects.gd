@@ -2,6 +2,7 @@ extends Node3D
 
 const BlastWeight := preload("res://src/combat/blast_weight.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
+const Strokes := preload("res://src/combat/effect_strokes.gd")
 const Density := preload("res://src/presentation/density.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -12,8 +13,15 @@ const PRIORITY := 1
 const ARC_LIFE := 0.16
 const RING_LIFE := 0.24
 const SPARK_LIFE := 0.12
-const ARC_SEGMENTS := 7
-const RING_SEGMENTS := 40
+# Widths in metres of the stroke with its glow; the hot core is a third of it.
+const ARC_WIDTH := 0.44
+const HULL_ARC_WIDTH := 0.18
+const RING_WIDTH := 0.42
+const SPARK_WIDTH := 0.15
+const SPARK_REACH := 0.95
+const BEAM_WIDTH := 0.30
+const FLAIR_WIDTH := 0.20
+const BOLT_CORNERS := 7
 const HOOP_SEGMENTS := 28
 const BIT_LIFE := 0.16
 const PAYOFF_LIFE := 0.3
@@ -55,7 +63,7 @@ var _flair: Array = []
 var _mesh: ImmediateMesh
 # The thick lines' surface is opened by the first piece drawn: one with no point in it cannot be closed.
 var _thick_open := false
-var _thin: StandardMaterial3D
+var _strokes: Strokes
 var _thick: StandardMaterial3D
 var _weight: BlastWeight
 var _chips: ShotChips
@@ -74,10 +82,13 @@ func setup() -> void:
 	var view := MeshInstance3D.new()
 	view.mesh = _mesh
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_thin = _material()
-	_thick = _material(true)
+	_thick = _material()
 	view.top_level = true
 	add_child(view)
+	_strokes = Strokes.new()
+	_strokes.name = "Strokes"
+	add_child(_strokes)
+	_strokes.build()
 	_weight = BlastWeight.new()
 	_weight.name = "BlastWeight"
 	add_child(_weight)
@@ -89,7 +100,7 @@ func setup() -> void:
 	set_process(false)
 
 
-static func _material(fades_at_lens := false) -> StandardMaterial3D:
+static func _material() -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
@@ -97,30 +108,23 @@ static func _material(fades_at_lens := false) -> StandardMaterial3D:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.render_priority = PRIORITY
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if fades_at_lens:
-		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-		mat.distance_fade_min_distance = LENS_GONE_M
-		mat.distance_fade_max_distance = LENS_WHOLE_M
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mat.distance_fade_min_distance = LENS_GONE_M
+	mat.distance_fade_max_distance = LENS_WHOLE_M
 	return mat
 
 
 static func warm_views() -> Array[Node3D]:
 	var view := MeshInstance3D.new()
 	var im := ImmediateMesh.new()
-	im.surface_begin(Mesh.PRIMITIVE_LINES, _material())
-	im.surface_set_color(Color.WHITE)
-	im.surface_add_vertex(Vector3.ZERO)
-	im.surface_set_color(Color.WHITE)
-	im.surface_add_vertex(Vector3.UP * 0.5)
-	im.surface_end()
-	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _material(true))
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _material())
 	for corner in [Vector3.ZERO, Vector3.UP * 0.5, Vector3.RIGHT * 0.5]:
 		im.surface_set_color(Color.WHITE)
 		im.surface_add_vertex(corner)
 	im.surface_end()
 	view.mesh = im
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var out: Array[Node3D] = [view]
+	var out: Array[Node3D] = [view, _warm_strokes()]
 	var weight := BlastWeight.new()
 	out.append_array(weight.warm_views())
 	weight.free()
@@ -130,8 +134,23 @@ static func warm_views() -> Array[Node3D]:
 	return out
 
 
+static func _warm_strokes() -> Node3D:
+	var strokes := Strokes.new()
+	strokes.build()
+	strokes.begin()
+	for kind: Strokes.Kind in Strokes.Kind.values():
+		strokes.add(kind, Vector3.ZERO, Vector3.UP * 0.5, 0.1, Color.WHITE, 1.0, 0.5)
+	strokes.end()
+	return strokes
+
+
+# One place in the shader's table of chance, so every stroke has a shape of its own and keeps it.
+func _seed() -> float:
+	return floorf(_arc_rng.randf_range(0.0, 512.0))
+
+
 func arc(from: Vector3, to: Vector3, color: Color) -> void:
-	_arcs.append({"from": from, "to": to, "color": color, "life": ARC_LIFE})
+	_arcs.append({"from": from, "to": to, "color": color, "life": ARC_LIFE, "width": ARC_WIDTH, "seed": _seed()})
 	set_process(true)
 
 
@@ -149,17 +168,17 @@ func hull_filaments(center: Vector3, hull_radius: float, hull_half_height: float
 		var to := center + Vector3(cos(a1) * r, _arc_rng.randf_range(-h * 0.4, h * 0.5), sin(a1) * r)
 		var base := primary if i % 2 == 0 else accent
 		var tint := Color(base.r, base.g, base.b, FlashGuard.info(governed.x))
-		_arcs.append({"from": from, "to": to, "color": tint, "life": governed.z})
+		_arcs.append({"from": from, "to": to, "color": tint, "life": governed.z, "width": HULL_ARC_WIDTH, "seed": _seed()})
 	set_process(true)
 
 
 func ring(at: Vector3, radius: float, color: Color) -> void:
-	_rings.append({"at": at, "radius": radius, "color": color, "life": RING_LIFE})
+	_rings.append({"at": at, "radius": radius, "color": color, "life": RING_LIFE, "seed": _seed()})
 	set_process(true)
 
 
 func spark(at: Vector3, color: Color) -> void:
-	_sparks.append({"at": at, "color": color, "life": SPARK_LIFE})
+	_sparks.append({"at": at, "color": color, "life": SPARK_LIFE, "seed": _seed()})
 	set_process(true)
 
 
@@ -172,8 +191,8 @@ func beam(from: Vector3, to: Vector3, color: Color, life: float) -> void:
 func bolt(from: Vector3, to: Vector3, color: Color, width: float) -> void:
 	var points := PackedVector3Array([from])
 	var jitter := minf(1.6, from.distance_to(to) * 0.08)
-	for i in range(1, ARC_SEGMENTS):
-		points.append(from.lerp(to, float(i) / ARC_SEGMENTS)
+	for i in range(1, BOLT_CORNERS):
+		points.append(from.lerp(to, float(i) / BOLT_CORNERS)
 			+ Vector3(_arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0)) * jitter)
 	points.append(to)
 	ribbon(points, color, width)
@@ -344,6 +363,7 @@ func clear() -> void:
 	_rings.clear()
 	_sparks.clear()
 	_mesh.clear_surfaces()
+	_strokes.clear()
 	set_process(false)
 
 
@@ -365,57 +385,70 @@ func _process(delta: float) -> void:
 		_carry_hoops()
 	if not _flair.is_empty():
 		_flair = _age(_flair, delta)
-	if _arcs.is_empty() and _rings.is_empty() and _sparks.is_empty() and _beams.is_empty() and _bolts.is_empty() and _flair.is_empty():
+	_draw_strokes()
+	if live_mark_count() == 0:
 		_mesh.clear_surfaces()
 		_mesh_accum = 0.0
 		set_process(false)
 		return
-	var total := _arcs.size() + _rings.size() + _sparks.size() + _beams.size() + _bolts.size() + _flair.size()
-	if total > 0:
-		_mesh_accum += delta
-		if _mesh_accum < 0.022 and _mesh.get_surface_count() > 0:
-			return
-		_mesh_accum = 0.0
-	else:
-		_mesh_accum = 0.0
+	_mesh_accum += delta
+	if _mesh_accum < 0.022 and _mesh.get_surface_count() > 0:
+		return
+	_mesh_accum = 0.0
 	_mesh.clear_surfaces()
 	for entry in _bolts:
 		_draw_bolt(entry)
 	if _thick_open:
 		_mesh.surface_end()
 		_thick_open = false
-	if total == _bolts.size():
-		return
-	_mesh.surface_begin(Mesh.PRIMITIVE_LINES, _thin)
-	for entry in _arcs:
-		_draw_arc(entry)
-	for entry in _rings:
-		_draw_ring(entry)
-	for entry in _sparks:
-		_draw_spark(entry)
-	for entry in _beams:
-		_line(entry["from"], entry["to"], Color(entry["color"], beam_alpha(entry)))
-	for entry in _flair:
+
+
+func _draw_strokes() -> void:
+	_strokes.begin()
+	for entry: Dictionary in _arcs:
+		var from: Vector3 = entry["from"]
+		_strokes.add(Strokes.Kind.ARC, from, entry["to"] - from, entry["width"], Color(entry["color"], arc_alpha(entry)), entry["seed"], _spent(entry, ARC_LIFE))
+	for entry: Dictionary in _rings:
+		_strokes.add(Strokes.Kind.RING, entry["at"] + Vector3.UP * 0.4, Vector3.RIGHT * float(entry["radius"]), RING_WIDTH,
+			Color(entry["color"], ring_alpha(entry)), entry["seed"], _spent(entry, RING_LIFE))
+	for entry: Dictionary in _sparks:
+		_strokes.add(Strokes.Kind.SPARK, entry["at"], Vector3.RIGHT * SPARK_REACH, SPARK_WIDTH,
+			Color(entry["color"], spark_alpha(entry)), entry["seed"], _spent(entry, SPARK_LIFE))
+	for entry: Dictionary in _beams:
+		var from: Vector3 = entry["from"]
+		_strokes.add(Strokes.Kind.LINE, from, entry["to"] - from, BEAM_WIDTH, Color(entry["color"], beam_alpha(entry)), 0.0, 0.0)
+	for entry: Dictionary in _flair:
 		var alpha := flair_alpha(entry)
-		for seg in flair_lines(entry):
-			_line(seg[0], seg[1], Color(seg[2], alpha))
-	_mesh.surface_end()
+		for seg: Array in flair_lines(entry):
+			var from: Vector3 = seg[0]
+			_strokes.add(Strokes.Kind.LINE, from, seg[1] - from, FLAIR_WIDTH, Color(seg[2], alpha), 0.0, 0.0)
+	_strokes.end()
+
+
+static func _spent(entry: Dictionary, life: float) -> float:
+	return 1.0 - clampf(entry["life"] / life, 0.0, 1.0)
+
+
+# With flashes reduced no stroke shines above the share for signs. Many callers have already dimmed theirs, so this is a
+# ceiling and not a second share.
+static func _mild(alpha: float) -> float:
+	return minf(alpha, FlashGuard.info(1.0))
 
 
 static func arc_alpha(entry: Dictionary) -> float:
-	return entry["color"].a * clampf(entry["life"] / ARC_LIFE, 0.0, 1.0)
+	return _mild(entry["color"].a * clampf(entry["life"] / ARC_LIFE, 0.0, 1.0))
 
 
 static func ring_alpha(entry: Dictionary) -> float:
-	return entry["color"].a * 0.7 * clampf(entry["life"] / RING_LIFE, 0.0, 1.0)
+	return _mild(entry["color"].a * 0.7 * clampf(entry["life"] / RING_LIFE, 0.0, 1.0))
 
 
 static func spark_alpha(entry: Dictionary) -> float:
-	return entry["color"].a * 0.9
+	return _mild(entry["color"].a * 0.9)
 
 
 static func beam_alpha(entry: Dictionary) -> float:
-	return entry["color"].a * clampf(entry["life"] / entry["span"], 0.0, 1.0)
+	return _mild(entry["color"].a * clampf(entry["life"] / entry["span"], 0.0, 1.0))
 
 
 static func bolt_alpha(entry: Dictionary) -> float:
@@ -450,29 +483,6 @@ static func _age(list: Array, delta: float) -> Array:
 		if entry["life"] > 0.0:
 			kept.append(entry)
 	return kept
-
-
-func _line(a: Vector3, b: Vector3, color: Color) -> void:
-	_mesh.surface_set_color(color)
-	_mesh.surface_add_vertex(a)
-	_mesh.surface_set_color(color)
-	_mesh.surface_add_vertex(b)
-
-
-func _draw_arc(entry: Dictionary) -> void:
-	var from: Vector3 = entry["from"]
-	var to: Vector3 = entry["to"]
-	var color := Color(entry["color"], arc_alpha(entry))
-	var span := to - from
-	var jitter := minf(1.2, span.length() * 0.08)
-	var previous := from
-	for i in range(1, ARC_SEGMENTS + 1):
-		var t := float(i) / ARC_SEGMENTS
-		var point := from + span * t
-		if i < ARC_SEGMENTS:
-			point += Vector3(_arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0)) * jitter
-		_line(previous, point, color)
-		previous = point
 
 
 # Two crossed ribbons, so it has the same width from every side.
@@ -526,28 +536,6 @@ func _draw_bolt(entry: Dictionary) -> void:
 			for corner in [a - from, a + from, b + to, a - from, b + to, b - to]:
 				_mesh.surface_set_color(color)
 				_mesh.surface_add_vertex(corner)
-
-
-func _draw_ring(entry: Dictionary) -> void:
-	var life := clampf(entry["life"] / RING_LIFE, 0.0, 1.0)
-	var radius: float = entry["radius"] * lerpf(1.0, 0.55, life)
-	var color := Color(entry["color"], ring_alpha(entry))
-	var at: Vector3 = entry["at"] + Vector3.UP * 0.4
-	var previous := at + Vector3(radius, 0.0, 0.0)
-	for i in range(1, RING_SEGMENTS + 1):
-		var angle := TAU * i / RING_SEGMENTS
-		var point := at + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
-		_line(previous, point, color)
-		previous = point
-
-
-func _draw_spark(entry: Dictionary) -> void:
-	var at: Vector3 = entry["at"]
-	var size := 0.5 * clampf(entry["life"] / SPARK_LIFE, 0.0, 1.0) + 0.15
-	var color := Color(entry["color"], spark_alpha(entry))
-	_line(at - Vector3.RIGHT * size, at + Vector3.RIGHT * size, color)
-	_line(at - Vector3.UP * size, at + Vector3.UP * size, color)
-	_line(at - Vector3.BACK * size, at + Vector3.BACK * size, color)
 
 
 static func flair_lines(entry: Dictionary) -> Array:
