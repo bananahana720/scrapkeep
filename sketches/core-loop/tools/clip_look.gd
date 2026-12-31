@@ -4,13 +4,15 @@ extends "res://tools/anim_clip_capture.gd"
 # Always writes seam.json: how far the pose moves in each step of 1/60 s around the place where the clip starts again,
 # against the steps on either side of that. With a screen it also saves slow/ (the whole clip and its new start at a
 # quarter of the speed, while the view turns from one side of the front to the other), seam/ (the pictures around the new start)
-# and keys/ (each moment of --at from the front, three-quarters and the side).
+# and keys/ (each moment of --at from the front, three-quarters and the side), or with --every only every/ (each of those moments
+# from the front, from its left and from its right).
 
 const DT := 1.0 / 60.0
 const SLOW := 0.25
 const FILM_FPS := 30.0
 const SWING_DEG := 40.0
 const KEY_VIEWS := [0.0, 45.0, 90.0]
+const EVERY_VIEWS := [0.0, -90.0, 90.0]
 const NEAR := 2
 const FAR := 8
 const HOLD := 0.2
@@ -23,6 +25,7 @@ var _out := ""
 var _front := 180.0
 # Seconds into the clip. Empty: five moments spread over it.
 var _at: PackedFloat64Array = []
+var _every := false
 
 
 func _initialize() -> void:
@@ -33,6 +36,7 @@ func _initialize() -> void:
 		elif a.begins_with("--clip="): clip = a.trim_prefix("--clip=")
 		elif a.begins_with("--out="): _out = a.trim_prefix("--out=")
 		elif a.begins_with("--front="): _front = float(a.trim_prefix("--front="))
+		elif a == "--every": _every = true
 		elif a.begins_with("--at="): _at = a.trim_prefix("--at=").split_floats(",", false)
 	if _out.is_empty() or not ResourceLoader.exists(glb):
 		_stop("clip_look: needs --out=<folder> and --glb=<existing res path>")
@@ -125,7 +129,12 @@ func _film(model: Node3D, clip: String, animation: Animation) -> void:
 	var bounds := _reach(model, animation.length)
 	var centre := bounds.get_center()
 	var camera := _stage(bounds)
-	for folder: String in ["slow", "seam", "keys"]:
+	if _every:
+		await _shoot_views(camera, centre, bounds, EVERY_VIEWS, "every")
+		print("clip_look: %d keys" % _at.size())
+		quit(0)
+		return
+	for folder: String in ["slow", "seam"]:
 		var _made := DirAccess.make_dir_recursive_absolute(_out.path_join(folder))
 	var step := SLOW / FILM_FPS
 	var count := ceili((animation.length + 0.25) / step)
@@ -138,12 +147,18 @@ func _film(model: Node3D, clip: String, animation: Animation) -> void:
 	if _at.is_empty():
 		for i in 5:
 			var _more := _at.append(animation.length * i / 5.0)
-	for i in _at.size():
-		for view in KEY_VIEWS.size():
-			_aim(camera, centre, bounds, _front + KEY_VIEWS[view])
-			await _shoot(_at[i], "keys/%d.jpg" % (i * KEY_VIEWS.size() + view))
+	await _shoot_views(camera, centre, bounds, KEY_VIEWS, "keys")
 	print("clip_look: %d pictures, keys at %s s" % [count, ", ".join(Array(_at).map(func(at: float) -> String: return "%.2f" % at))])
 	quit(0)
+
+
+# Each moment of --at, from every one of `views`.
+func _shoot_views(camera: Camera3D, centre: Vector3, bounds: AABB, views: Array, folder: String) -> void:
+	var _made := DirAccess.make_dir_recursive_absolute(_out.path_join(folder))
+	for i in _at.size():
+		for view in views.size():
+			_aim(camera, centre, bounds, _front + float(views[view]))
+			await _shoot(_at[i], "%s/%d.jpg" % [folder, i * views.size() + view])
 
 
 # The box around the whole clip. A skinned mesh reports the box of its rest pose, so its bones are asked instead.
