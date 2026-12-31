@@ -131,14 +131,14 @@ BOLT = [(0.55, 2.1), (-1.25, -0.25), (-0.15, -0.25), (-0.65, -2.1), (1.25, 0.45)
 
 def static_burr(s):
     """A burr with spikes all round."""
-    s.ball(0.95, mat="cast", segs=16)
+    s.ball(1.1, mat="painted", paint="cobalt", segs=20)
     for i in range(12):
-        s.spike(turn(30 * i) * 0.75, turn(30 * i) * (2.15 if i % 2 == 0 else 1.6), 0.27, "painted", "frost")
+        s.spike(turn(30 * i) * 0.75, turn(30 * i) * (2.15 if i % 2 == 0 else 1.6), 0.27, "brass")
     for k in (-1, 1):
         for i in range(4):
             w = turn(90 * i + 45)
-            s.spike((w.x * 0.5, w.y * 0.5, 0.55 * k), (w.x * 1.0, w.y * 1.0, 1.35 * k), 0.22, "painted", "frost")
-        s.spike((0, 0, 0.7 * k), (0, 0, 1.6 * k), 0.24, "painted", "frost")
+            s.spike((w.x * 0.5, w.y * 0.5, 0.55 * k), (w.x * 1.0, w.y * 1.0, 1.35 * k), 0.22, "brass")
+        s.spike((0, 0, 0.7 * k), (0, 0, 1.6 * k), 0.24, "brass")
 
 
 def frost_barb(s):

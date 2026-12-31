@@ -52,6 +52,9 @@ func _run() -> void:
 	_look_at_scrap(held, shell)
 	_look_at_paint(glass)
 	checks.check("the last part counts too", held.piece_count() == HELD + 1, str(held.piece_count()))
+	held.show_build(MASS, Parts.ids().slice(0, Accretion.MAX_PIECES), [], HEFT)
+	await _roll(shell, core)
+	_look(held, "as many as are ever drawn")
 	mount.free()
 	await _look_at_stripes()
 	await _look_at_carried_thing()
@@ -91,11 +94,13 @@ func _look(held: Node3D, when: String) -> void:
 			hidden += int(view.layers == 0 or not view.is_visible_in_tree())
 			cut += int(_has_window(view as MeshInstance3D))
 		var at := piece.global_position
-		astray = maxf(astray, maxf(absf(at.y - CraftBall.RING_Y + Accretion.RING_PLACES[places.size()].y), absf(Vector2(at.x, at.z).length() - CraftBall.RING_R) - 0.13))
+		# On the ring or on the rim below it, against the shell and off the ground.
+		astray = maxf(astray, maxf(at.y - CraftBall.RING_Y, -0.95 - at.y))
+		astray = maxf(astray, maxf(1.05 - at.length(), at.length() - 1.27))
 		places.append(at)
 	checks.check("%s: all parts are drawn" % when, not places.is_empty() and hidden == 0, "%d parts, %d views hidden" % [places.size(), hidden])
 	checks.check("%s: no part is cut open toward the camera" % when, cut == 0, "%d views carry the old shell's window" % cut)
-	checks.check("%s: they stand on the level ring" % when, astray < 0.01, "%.3f m off" % astray)
+	checks.check("%s: they stand on the ring or the rim below it" % when, astray < 0.01, "%.3f m off" % astray)
 	var nearest := INF
 	for i in places.size():
 		for j in i:
