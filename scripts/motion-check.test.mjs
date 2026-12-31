@@ -255,8 +255,8 @@ test("an arm that goes through the chest, but not one that rests on it", () => {
 });
 
 test("a known finding is left out by clip, kind and joint, until it gets worse or is gone", () => {
-  const hit = (turn, known) => {
-    const clips = { hit: { seconds: 1, moves: { "hand.L": (s) => (s > 0.5 ? turn : 0) } } };
+  const hit = (degrees, known) => {
+    const clips = { hit: { seconds: 1, moves: { "hand.L": (s) => (s > 0.5 ? degrees : 0) } } };
     const { clips: left, gone } = withoutKnown(check(glb(clips), { model: "boxes" }), {
       boxes: known,
     });
