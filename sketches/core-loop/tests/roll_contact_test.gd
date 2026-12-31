@@ -525,8 +525,8 @@ func _bank_spray(hz: int, contact: RollContact, centre: Vector3, normal: Vector3
 	for rock: bool in [false, true]:
 		foot += state.velocity * dt
 		roll.kind = RollResponse.CLOUD
-		roll.firm = rock
 		roll.step(dt, foot + normal, state)
+		roll.firm = rock
 		@warning_ignore("return_value_discarded")
 		contact.step(dt, foot + normal, state, roll)
 		var spray: Vector4 = contact.get_instance_shader_parameter("spray")
