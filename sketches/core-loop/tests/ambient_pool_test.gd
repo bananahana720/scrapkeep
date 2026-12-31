@@ -14,6 +14,8 @@ const T := preload("res://tests/support/t.gd")
 const SEED := 20261019
 const DT := 0.1
 const FAR := Vector3(100.0, 0.0, 0.0)
+# Faster than this the legs only flicker.
+const LEGS_MOST := 3.0
 
 var _t := T.new("ambient_pool_test")
 
@@ -57,6 +59,7 @@ func _run_for(pool: AmbientPool, seconds: float, input: Dictionary) -> void:
 func _run() -> void:
 	_cap()
 	_flee()
+	_legs()
 	_react()
 	_boss()
 	_return()
@@ -130,6 +133,31 @@ func _flee() -> void:
 	var spot := Vector2(keeper.members[0].pos.x, keeper.members[0].pos.z)
 	_run_for(keeper, 2.0, _input(Vector3(2.0, 0.0, 0.0)))
 	_t.check("weir_keeper stays put with the ball beside it", spot.distance_to(Vector2(keeper.members[0].pos.x, keeper.members[0].pos.z)) < 0.01)
+
+
+# The move clip is made for the walk: whoever runs moves the legs as much faster as the body, or the feet slide.
+func _legs() -> void:
+	for kind: String in AmbientKinds.KINDS:
+		var row := AmbientKinds.row(kind)
+		var walk := float(row["speed"])
+		if row["motion"] == "fly" or walk <= 0.0 or float(row["flee_speed"]) <= 0.0:
+			continue
+		var pool := _pool([_home(kind)])
+		_run_for(pool, 3.0, _input(FAR))
+		var m: AmbientPool.Member = pool.members[0]
+		var ball := Vector3(float(row["flee_m"]) * 0.6, 0.0, 0.0)
+		var seen := {"flee": 0, "react": 0}
+		var slide := 0.0
+		var legs := 0.0
+		for i in 20:
+			var before := Vector2(m.pos.x, m.pos.z)
+			pool.step(DT, _input(ball, [] if i < 5 else [ball]))
+			if m.loop == "move" and (m.state == "flee" or (m.state == "react" and m.react_kind == "hide")):
+				seen[m.state] += 1
+				slide = maxf(slide, absf(before.distance_to(Vector2(m.pos.x, m.pos.z)) / DT - m.loop_speed * walk))
+				legs = maxf(legs, m.loop_speed)
+		var _fit := _t.check("%s sets its feet as fast as it runs" % kind, seen["flee"] > 0 and seen["react"] > 0 and slide < 0.01, "%.2f m/s of slide, %s steps" % [slide, seen])
+		var _calm := _t.check("%s runs with legs that can be followed" % kind, legs > 0.0 and legs <= LEGS_MOST, "%.1f times the walk" % legs)
 
 
 func _react() -> void:
