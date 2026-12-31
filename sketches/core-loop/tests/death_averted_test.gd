@@ -9,6 +9,7 @@ const Game := preload("res://src/game.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const Presentation := preload("res://src/presentation/presentation.gd")
 const Context := preload("res://src/core/context.gd")
+const Hud := preload("res://src/ui/hud.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("death_averted_test")
@@ -42,6 +43,7 @@ func _process(_delta: float) -> bool:
 	ctx.run.damage(1.0e6, "test")
 	_t.check("fixture: the run goes on", ctx.run.hp > 0.0 and ctx.run.death_save_spent)
 	_t.eq("the blow it catches is heard once and seen as a star and a ring", told.call(), [1, 2])
+	_t.check("and told in words", "death_averted" in Hud.toast_kinds() and Hud.toast_text("death_averted") != "", Hud.toast_text("death_averted"))
 	_game.free()
 	quit(_t.verdict())
 	return true

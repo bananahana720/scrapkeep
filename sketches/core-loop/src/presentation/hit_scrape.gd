@@ -30,6 +30,8 @@ const EDGE := 4.0
 const TEETH: Array[float] = [0.0, 0.5, 0.34, 0.86, 0.6, 1.0, 0.72, 0.96, 0.66, 1.0, 0.58, 0.8, 0.3, 0.46, 0.0]
 # One that slid off and cost nothing: two pale lines round the shell, and no scrape.
 const SLID_SECONDS := 0.32
+# A crowd that grazes the ball draws them again this long after they began, at the earliest.
+const SLID_AGAIN_S := 0.8
 const SLID_SPAN := deg_to_rad(70.0)
 const HOT_S := 0.16
 const FADE_S := 0.18
@@ -42,6 +44,7 @@ var _big := false
 var _level := DamageRule.Hurt.LOT
 var _age := SECONDS
 var _slid := false
+var _since_slid := INF
 # Since it last lit up: a heavier blow turns a fresh scrape round without lighting it again.
 var _lit := INF
 var _at := Vector2.ZERO
@@ -64,6 +67,7 @@ func setup(camera_rig, player) -> void:
 
 
 func _process(delta: float) -> void:
+	_since_slid += delta
 	if shown() and _player != null:
 		step(delta, _rig.cam if _rig != null else null, _player.shown_position())
 
@@ -87,11 +91,12 @@ func strike(way: Vector3, weight: float, big := false, level := DamageRule.Hurt.
 
 # A blow that slid off, from `way`. Any that cost something takes its place.
 func slide(way: Vector3) -> bool:
-	if way.length_squared() < 0.0001 or shown():
+	if way.length_squared() < 0.0001 or shown() or _since_slid < SLID_AGAIN_S:
 		return false
 	_way = way.normalized()
 	_weight = 0.0
 	_slid = true
+	_since_slid = 0.0
 	_age = 0.0
 	return true
 

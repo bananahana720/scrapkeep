@@ -313,7 +313,7 @@ func _tower() -> void:
 			lamp.rotation.y = angle
 			_lamps.append(lamp)
 			_lenses.append(lamp.find_child("Lens", true, false))
-	_steam = Anchor.make("dig_vent")
+	_steam = Anchor.make("pump_steam")
 	_rig.add_child(_steam)
 
 

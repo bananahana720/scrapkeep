@@ -334,6 +334,7 @@ const SETS := {
 	"dig_drill": ["dig_drill_grit", "dig_drill_sparks"],
 	"dig_ledge": ["dig_rockfall", "dig_rockfall_dust"],
 	"dig_vent": ["dig_vent_steam"],
+	"pump_steam": ["dig_vent_steam"],	# silent: the pump has its own sounds
 	"dig_lamp": ["dig_lamp_moths"],
 	"hd_cable": ["hd_cable_flutter"],
 	"landmark_dam": ["lm_dam_curtain", "lm_dam_foot_mist"],
