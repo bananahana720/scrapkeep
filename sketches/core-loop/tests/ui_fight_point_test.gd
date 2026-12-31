@@ -327,7 +327,7 @@ func _behind_the_ball(plain: Node3D, hz: int) -> void:
 	var rim := _cam.unproject_position(ball).distance_to(_cam.unproject_position(ball + _cam.global_basis.x * EdgeMarkers.Tuning.RADIUS))
 	plain.global_position = beyond.call(0.0)
 	_marks.foe_signs = T.plant_active("--plant-signs-everywhere")
-	_t.eq("%d Hz: a stage without these signs shows none for it" % hz, _shown(plain).size(), 0)
+	var _none := _t.eq("%d Hz: a stage without these signs shows none for it" % hz, _shown(plain).size(), 0)
 	_marks.foe_signs = true
 	_marks.foe_open = T.plant_active("--plant-ball-unseen")
 	var changes := 0
