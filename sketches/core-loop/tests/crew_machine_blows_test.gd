@@ -1,9 +1,9 @@
 extends SceneTree
 # smoke: fixed-fps=60
-# guards: src/combat/toller.gd _commit _go_live _shake_pack on_struck _pose
+# guards: src/combat/toller.gd _commit _go_live _shake_pack on_struck _pose _swing
 # guards: src/combat/pourer.gd _commit _go_live _on_burned _burn_crew _die
-# guards: src/combat/slag_tongue.gd contains _physics_process go_cold
-# guards: src/combat/tail_loader.gd _wants_attack _commit _bury on_struck
+# guards: src/combat/slag_tongue.gd run_out _lay contains _physics_process go_cold
+# guards: src/combat/tail_loader.gd _wants_attack _commit _bury on_struck _jam
 # guards: src/combat/powder_car.gd _go_live _try_send _where_sent _wants_attack _feed _die _work_gate_and_handle
 # guards: src/combat/powder_keg.gd send _blow
 # guards: src/combat/crew_machine.gd _crew_near _hit_crew _step_counter
@@ -18,7 +18,9 @@ extends SceneTree
 # - a pourer that is broken over its slag leaves it cold, and the slag goes by itself;
 # - powder car: the keg is home before the blow and the handle is down with it; a fast ball sends the loose keg onto a
 #   machine in its way and pays nothing, a slow one does not; a broken car spills its kegs over its crew alone; an empty
-#   rack throws nothing until a keg has rolled to the front, in a crowd as well.
+#   rack throws nothing until a keg has rolled to the front, in a crowd as well;
+# - slag lies and burns only where its mark lay, not on a ledge; a toller left alone strikes again and again without a
+#   long wait; a tail loader jammed with its rocks in the air shows none.
 
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const T := preload("res://tests/support/t.gd")
@@ -51,6 +53,12 @@ const SLOW := Vector3(0.0, 0.0, 3.0)
 # So near that a keg that flew on past it would not reach it.
 const IN_THE_WAY_M := 4.0
 const SPILL_GONE_S := 2.0
+# The ground is so much higher from here on, away from the machine.
+const LEDGE_X := 2.0
+const LEDGE_M := 3.0
+# The slag is laid in rows, and a row may stand out over the edge a little.
+const ROW_M := 0.6
+const BLOWS_APART_S := 12.0
 
 var _t := T.new("crew_machine_blows_test")
 var _arena := Node3D.new()
@@ -65,8 +73,10 @@ var _crowded: Crew
 
 
 class FlatGround extends RefCounted:
-	func height(_x: float, _z: float) -> float:
-		return 0.0
+	var ledge := 0.0
+
+	func height(x: float, _z: float) -> float:
+		return ledge if x < LEDGE_X else 0.0
 
 	func drop_point(x: float, z: float, lift := 0.0) -> Vector3:
 		return Vector3(x, lift, z)
@@ -144,6 +154,9 @@ func _play() -> void:
 	await _keg_sent(SLOW)
 	await _broken_car()
 	await _empty_rack()
+	await _slag_at_a_ledge()
+	await _toller_left_alone()
+	await _jam_with_rocks_out()
 	_arena.free()
 	quit(_t.verdict())
 
@@ -439,3 +452,67 @@ func _empty_rack() -> void:
 			car.warned > KEGS and car.keg_in_front() and waits[-1] > car.rest_seconds + SPARE_S, "after %.2f s" % waits[-1])
 		await _clear([car])
 	_near("empty rack: the wait in a crowd, as alone", waits[1], waits[0], SPARE_S)
+
+
+func _slag_at_a_ledge() -> void:
+	var home := _ball_at
+	_ground.ledge = LEDGE_M
+	_ball_at = home + Vector3.UP * LEDGE_M
+	var unit := Pourer.new()
+	_attacker(unit, "pourer")
+	var _warned: bool = await _until(func() -> bool: return unit.phase == unit.Phase.WARN)
+	var mark := unit.telegraph() as Telegraph
+	var in_strip := mark != null and mark.center.distance_to(home) < mark.length
+	var marked := mark != null and mark.contains(_ball_at)
+	var slag: Slag = unit.slag
+	var _ran: bool = await _until(func() -> bool: return slag.lies() and slag.front() >= slag.length, 3.0)
+	for i in 30:
+		await _tick()
+	_eq("ledge: a ball on it is in the strip, outside the mark, and is not burned", [in_strip, marked, slag.contains(_ball_at), _hits], [true, false, false, 0])
+	var picture := slag.get_child(0) as MeshInstance3D
+	var least := INF
+	for corner in picture.mesh.get_faces():
+		least = minf(least, slag.from.x + corner.x)
+	_check("ledge: no slag lies on it", least >= LEDGE_X - ROW_M and least < slag.from.x, "as far as %.2f" % least)
+	_ball_at = home + Vector3.RIGHT * (LEDGE_X + 2.0)
+	for i in 3:
+		await _tick()
+	_check("ledge: a ball before it is burned", slag.contains(_ball_at) and _hits > 0, "hits %d" % _hits)
+	_ground.ledge = 0.0
+	_ball_at = home
+	await _clear([unit])
+
+
+func _toller_left_alone() -> void:
+	var bell := Toller.new()
+	_attacker(bell, "toller")
+	var apart: Array[float] = []
+	var _first: bool = await _until(func() -> bool: return bell.tolls > 0)
+	for blow: int in [2, 3]:
+		var from := Engine.get_physics_frames()
+		var _next: bool = await _until(func() -> bool: return bell.tolls >= blow, BLOWS_APART_S * 2.0)
+		apart.append(float(Engine.get_physics_frames() - from) / Engine.physics_ticks_per_second)
+	_check("toller left alone: strikes again soon", bell.tolls == 3 and apart.max() <= BLOWS_APART_S, "%.2f s and %.2f s apart" % apart)
+	await _clear([bell])
+
+
+func _rocks_shown(unit: TailLoader) -> int:
+	return unit.find_children("Rock*", "MeshInstance3D", true, false).filter(func(rock: MeshInstance3D) -> bool: return rock.visible).size()
+
+
+func _jam_with_rocks_out() -> void:
+	var unit := TailLoader.new()
+	_attacker(unit, "tail_loader")
+	var home := _ball_at
+	var late := 1.0 - 0.2 / unit.WARN
+	var _late: bool = await _until(func() -> bool: return unit.phase == unit.Phase.WARN and unit.attack_progress() >= late)
+	var out := _rocks_shown(unit)
+	_ball_at = unit.global_position * 2.0 - home
+	_ball_at.y = home.y
+	await _tick()
+	unit.on_struck("ram", "", {})
+	await _tick()
+	_check("tail loader: jammed with its rocks in the air, it shows none", out == 3 and unit.jams == 1 and _rocks_shown(unit) == 0,
+		"%d in the air, %d after" % [out, _rocks_shown(unit)])
+	_ball_at = home
+	await _clear([unit])
