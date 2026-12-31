@@ -479,6 +479,8 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 
 # Asks the fleet of this moment: one given after install is told too.
 func _tell(fleet: Object, fact: String, at: Vector3) -> void:
+	if fleet == null:
+		return
 	var events: Object = fleet.call("events")
 	var facts: Signal = events.get("world_fact")
 	facts.emit(fact, at)

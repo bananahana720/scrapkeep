@@ -131,8 +131,10 @@ func _left() -> int:
 func shut(at: Vector3) -> void:
 	var run := _run()
 	var ahead := run.normalized() if run.length() > 0.1 else Vector3.FORWARD
-	# The next bolt has no place yet, and the last one's place is of no more use.
-	_keep_off = []
+	# With no call running the next bolt has no place yet, and the last one's place is of no more use. A ball that has
+	# the bolt already keeps its places free, and the calls go on with them.
+	if _calls.is_empty():
+		_keep_off = []
 	for k in 3:
 		_mark(at - ahead.rotated(Vector3.UP, TAU * k / 3.0) * (ROUND_HIM if k > 0 else BEHIND), WARN)
 

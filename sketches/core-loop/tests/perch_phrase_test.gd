@@ -43,6 +43,10 @@ class LessHand extends "res://src/combat/warden.gd":
 class CalledPhrase extends "res://src/world/events/perch_phrase.gd":
 	func call_now(what: int) -> void:
 		_loose(what)
+	func shut(at: Vector3) -> void:
+		super(at)
+		if T.plant_active("--plant-forgets"):
+			_keep_off = []
 
 
 # One floor, one hand, one rolling ball and his phrase. `marks` holds every strike as it was marked.
@@ -130,6 +134,7 @@ func _run() -> void:
 		_phrases(left)
 		_ways_out(left)
 		_jar(left)
+		_gets_up_under_a_call(left)
 	_fetching_four()
 	_kept_clear()
 	_coming_blow()
@@ -322,6 +327,23 @@ func _jar(left: int) -> void:
 	var fed_right := fed_from.distance_to(at) < 0.01
 	var _c := t.check("%d left: and the bolt burns afresh, fed from the jar" % left, full == Strike.FUSE_S and fed_right,
 		"%.2f s, %s" % [full, yard.feeds])
+	yard.close()
+
+
+# The hand gets up while the ball has the bolt already: its call goes on, and the bolt's place stays free.
+func _gets_up_under_a_call(left: int) -> void:
+	var yard := Yard.new(spec, left)
+	yard.phrase.carry(FAR_HOME, FAR_SPIRE)
+	yard.play(0.3)
+	yard.phrase.shut(yard.roller.at)
+	var round_him := yard.phrase.strikes.size()
+	var hung := yard.until_hung(1.0)
+	var _a := t.check("%d left: the hand that gets up under a call still calls its jar" % left, round_him == 3 and not hung.is_empty(),
+		"%d strikes round it, jar %s" % [round_him, hung])
+	yard.phrase.clear()
+	yard.phrase.carry(yard.roller.at, FAR_SPIRE)
+	yard.phrase.shut(yard.roller.at)
+	var _b := t.eq("%d left: and strikes nothing where the bolt goes" % left, yard.phrase.strikes.size(), 0)
 	yard.close()
 
 
