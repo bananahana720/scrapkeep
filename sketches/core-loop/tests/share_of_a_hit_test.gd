@@ -6,6 +6,7 @@ extends SceneTree
 
 # A power hit that a timed shot loads is wound by the clock, and lands with the hit after the shot, ram or bolt.
 # PLANT --plant-by-itself -> [a wound power hit waits for a timed shot]
+# PLANT --plant-one-mark -> [a hit that another part loaded leaves the wound one waiting]
 # PLANT --plant-any-charge -> [half a charge does not load it]
 
 const T := preload("res://tests/support/t.gd")
@@ -14,6 +15,7 @@ const Triggers := preload("res://src/build/triggers.gd")
 const Build := preload("res://src/build/build.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const ItemEffects := preload("res://src/build/item_effects.gd")
+const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const MakerBonuses := preload("res://src/build/maker_bonuses.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -86,7 +88,28 @@ func _timed_power() -> void:
 	_near("a full charge loads the next ram", _power(full, "ram"), 1.0)
 	_near("a timed shot loads the next ram", _power(snap, "ram"), 1.0)
 	_near("a timed shot loads the next bolt", _power(snap, "weapon"), 1.0)
+	_two_parts()
 	_near("a timed shot before the clock has wound it loads nothing", _power(snap, "ram", 3.0), 0.0)
+
+
+# Overpressure loads its own hit after 8 s. It lands first; the wound one still shows, and still waits for its shot.
+func _two_parts() -> void:
+	var target := _target(["sunforged_core", "overpressure"]) as StillMachine
+	var build: Build = _game.build
+	var combat: Combat = _game.combat
+	var ledger: BuffLedger = _game.ctx.buffs
+	for _i in int(8.2 / Measurement.DT):
+		build._physics_process(Measurement.DT)
+	combat.strike(target, "ram", RAM_MPS)
+	for _i in SETTLE_TICKS:
+		build._physics_process(Measurement.DT)
+	if T.plant_active("--plant-one-mark"):
+		ledger.clear()
+	var shown: Array = ledger.active_rows(8).map(func(row: Dictionary) -> String: return row["id"])
+	_t.check("a hit that another part loaded leaves the wound one waiting",
+		"item_wound_hit" in shown and not "item_armed_hit" in shown, str(shown))
+	_t.check("and a timed shot still loads it", combat.note_shots([{"kind": WeaponDriver.SHOT_SNAP}]) and build.effects.has_armed_hit(), "")
+	target.free()
 
 
 # The share the power part adds to the blow after `shot`. No shot: the clock alone.

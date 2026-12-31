@@ -455,6 +455,7 @@ func reset_stage() -> void:
 	for pin_id in _pin_until:
 		_clear_buff("item_" + String(pin_id))
 	_clear_buff("item_armed_hit")
+	_clear_buff("item_wound_hit")
 	_clear_buff("item_rebound_crit")
 	_clear_buff("item_brace")
 	_clear_buff("item_drone")
@@ -586,17 +587,25 @@ func resolve(c, draw: float) -> void:
 
 
 # A shot in its window, or let go at full charge. It loads the hit the clock has wound: whatever lands next, bolt or ram.
-func timed_shot() -> void:
+func timed_shot() -> bool:
 	if _wound_hit <= 0.0:
-		return
-	_armed_hit = maxf(_armed_hit, _wound_hit)
+		return false
+	_arm(_wound_hit)
 	_wound_hit = 0.0
-	_show_wound(2)
+	_clear_buff("item_wound_hit")
+	return true
 
 
-func _show_wound(steps: int) -> void:
-	_post_buff("item_armed_hit", {"icon": "cat_damage", "tone": Palette.AMBER, "duration_s": 0.0,
-		"kind": BuffLedger.KIND_COUNT, "stacks": steps, "max_stacks": 2})
+func _arm(bonus: float) -> void:
+	_armed_hit = maxf(_armed_hit, bonus)
+	_post_buff("item_armed_hit", {
+		"icon": "cat_damage",
+		"tone": Palette.AMBER,
+		"duration_s": 0.0,
+		"kind": BuffLedger.KIND_COUNT,
+		"stacks": 1,
+		"max_stacks": 1,
+	})
 
 
 func has_armed_hit() -> bool:
@@ -641,35 +650,18 @@ func _apply(id: String, d: Resource, fx: Dictionary, c, power: float, draw: floa
 			return true
 		"arm_hit":
 			if String(fx.get("by", "")) == "timed_shot":
-				if _armed_hit > 0.0:
-					return false
 				_wound_hit = maxf(_wound_hit, power)
-				_show_wound(1)
+				_post_buff("item_wound_hit", {"icon": "trg_timed", "tone": Palette.ARC, "duration_s": 0.0,
+					"kind": BuffLedger.KIND_COUNT, "stacks": 1, "max_stacks": 1})
 				return true
-			_armed_hit = maxf(_armed_hit, power)
-			_post_buff("item_armed_hit", {
-				"icon": "cat_damage",
-				"tone": Palette.AMBER,
-				"duration_s": 0.0,
-				"kind": BuffLedger.KIND_COUNT,
-				"stacks": 1,
-				"max_stacks": 1,
-			})
+			_arm(power)
 			return true
 		"last_word":
 			if _last_word_used or ctx.run.hp > ctx.run.max_hp * fx.get("below", 0.25) or not ctx.run.alive():
 				return false
 			_last_word_used = true
 			_last_word_pending = true
-			_armed_hit = maxf(_armed_hit, power)
-			_post_buff("item_armed_hit", {
-				"icon": "cat_damage",
-				"tone": Palette.AMBER,
-				"duration_s": 0.0,
-				"kind": BuffLedger.KIND_COUNT,
-				"stacks": 1,
-				"max_stacks": 1,
-			})
+			_arm(power)
 			return true
 		"speed":
 			return _surge(power, fx.get("max_speed", 45.0), c)

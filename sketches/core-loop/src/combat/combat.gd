@@ -6992,7 +6992,8 @@ func note_shots(shots: Array, in_window := false) -> bool:
 	var timed: bool = in_window or shots.any(_timed)
 	if timed or shots.any(_full_charge):
 		var items: RefCounted = ctx.build.effects
-		items.call("timed_shot")
+		if items.call("timed_shot"):
+			effects.ring(ctx.player.ball_position(), 2.4, Palette.ARC)
 	return timed
 
 
