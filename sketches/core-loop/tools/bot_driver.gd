@@ -2940,19 +2940,27 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 		_hoist_run = true
 	_goal = "hoist %s" % ("run" if _hoist_run else "line up")
 	if not _hoist_run:
-		_hoist_lines_up = true
-		_act(start, target, delta, target)
+		var hung = _hung_load(pit)
+		_hoist_lines_up = hung == null
+		_act(start, target if hung == null else hung, delta, target)
 		_hoist_lines_up = false
 		return
 	_ignore_walls = true
 	_boost_clock = maxf(_boost_clock, delta)
-	_act(middle + out * maxf(0.0, along - RUNUP), target, delta, target, false)
+	var hung = _hung_load(pit)
+	_act(middle + out * maxf(0.0, along - RUNUP), target if hung == null else hung, delta, target, false)
 	_ignore_walls = walls
 	var grounded: bool = game.player.state.grounded
 	if along < HOIST_HOP and along > HOIST_HOP - 6.0 and grounded and game.player.verb_ready("jump"):
 		source.press["jump_pressed"] = true
 	elif along < HOIST_SLAM and along > HOIST_DONE and not grounded:
 		source.hold["brake_held"] = true
+
+
+# Somebody who knows the fight turns the gun on the load that hangs.
+func _hung_load(pit):
+	var hung: Dictionary = pit.ore.hanging()
+	return {"at": hung["at"]} if not hung.is_empty() and float(hung["age"]) >= _reaction() and _kit("hung_load") else null
 
 
 func _anchor_warden(target) -> bool:

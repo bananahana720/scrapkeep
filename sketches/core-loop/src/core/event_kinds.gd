@@ -1129,6 +1129,7 @@ const WORLD_ROWS := {
 	"hoist_miss": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "hoist_miss", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"hoist_nudge": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "hoist_nudge", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"hoist_creak": {"group": "event", "color": Palette.SANDSTONE, "shape": "wave", "sound": "guard_creak", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hoist_ore_hung": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "line_twang", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_ore": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "rockfall_boom", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_snap": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "chain_crash", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_prop_crack": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "breach_crack", "sound_next": "", "hud": "", "objective": "", "priority": 2},

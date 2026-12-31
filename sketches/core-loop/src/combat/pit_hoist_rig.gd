@@ -863,6 +863,13 @@ func make_load() -> Node3D:
 	return pile
 
 
+# What a load that does not fall at once hangs on.
+func hang_rope() -> Node3D:
+	var rope := Look.view(Look.hang_rope_mesh(), _look.rope(), Vector3.UP * Look.HANG_ROPE * 0.5)
+	rope.name = "Rope"
+	return rope
+
+
 func shatter_rock(rock: Node3D) -> void:
 	if not is_instance_valid(rock):
 		return

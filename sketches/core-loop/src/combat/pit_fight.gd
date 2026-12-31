@@ -116,6 +116,7 @@ func open(warden) -> void:
 	warden.weight = BALL_WEIGHT_UNDER
 	if warden.fleet != null:
 		SignalLifetime.listen(rig, warden.fleet.events().slammed, _on_slammed.bind(warden))
+		SignalLifetime.listen(rig, warden.fleet.events().shot_fired, ore.shot)
 		SignalLifetime.listen(rig, warden.fleet.events().enemy_struck, _on_struck.bind(warden))
 		rig.watch(warden.fleet.ctx.camera)
 	SignalLifetime.listen(rig, warden.tree_exiting, _hold_crews.bind(warden, false))

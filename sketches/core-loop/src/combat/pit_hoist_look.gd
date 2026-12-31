@@ -7,6 +7,9 @@ const Palette := preload("res://src/core/palette.gd")
 
 const SHEAVE_UP := 116.0
 const ROPE_RADIUS := 0.16
+# The rope over a hanging load runs up out of the picture.
+const HANG_ROPE := 60.0
+const TARGET_SIDES := 20
 const CAGE_SIDES := 8
 const CAGE_BARS := 3.2
 const CAGE_PITCH := 2.6
@@ -270,10 +273,12 @@ static func _slab(faces: PackedVector3Array, quad: Array, thick: float) -> void:
 static func warm_views() -> Array[Node3D]:
 	var cue := view(ore_warning(), null)
 	cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return [cue]
+	var target := view(ore_target(), null)
+	target.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return [cue, target]
 
 
-static func ore_warning() -> ArrayMesh:
+static func _sign_paint() -> StandardMaterial3D:
 	var paint := Palette.unshaded(Color.WHITE)
 	# It stands in the air, so near the lens it would hide the ball: gone at 5 m, whole from 10 m on.
 	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
@@ -282,6 +287,37 @@ static func ore_warning() -> ArrayMesh:
 	paint.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 	paint.vertex_color_use_as_albedo = true
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return paint
+
+
+# The sign on a load that hangs: a cream target, for "hit here".
+static func ore_target() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(_sign_paint())
+	for ring: Array in [[1.9, 1.35, Palette.CHARCOAL, 0.0], [1.8, 1.45, Palette.LEDGER_CREAM, 0.02],
+			[0.7, 0.0, Palette.CHARCOAL, 0.02], [0.6, 0.0, Palette.LEDGER_CREAM, 0.04]]:
+		st.set_color(ring[2])
+		for k in TARGET_SIDES:
+			var a := Vector2.from_angle(TAU * k / TARGET_SIDES)
+			var b := Vector2.from_angle(TAU * (k + 1) / TARGET_SIDES)
+			for p: Vector2 in [a * ring[0], b * ring[0], b * ring[1], a * ring[0], b * ring[1], a * ring[1]]:
+				st.add_vertex(Vector3(p.x, p.y, ring[3]))
+	return st.commit()
+
+
+static func hang_rope_mesh() -> CylinderMesh:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = ROPE_RADIUS
+	mesh.bottom_radius = ROPE_RADIUS
+	mesh.height = HANG_ROPE
+	mesh.radial_segments = 6
+	mesh.rings = 0
+	return mesh
+
+
+static func ore_warning() -> ArrayMesh:
+	var paint := _sign_paint()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_material(paint)
