@@ -96,6 +96,8 @@ const ACT := [
 		"also": [{"what": "the counter ring the Warden lays on its second emit", "script": "res://src/combat/warden.gd", "fn": "_step_counter", "token": "_counter_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, radius_m)"}, {"what": "the relic's own vent ring", "script": "res://src/combat/reactor_relic.gd", "fn": "_commit", "token": "_commit_ring(Threat.Type.INSTANT, aim, VENT_RADIUS"}]},
 	{"facts": ["ROWS:line_skill_loaded", "LINE_ROWS:locked"], "traced": true, "what": "the ring biting the wall where the hook will land, or the lock bracket on anything that moves (the HOOK word on the key retires after the first bite, so the mark is the lasting twin)",
 		"script": "res://src/presentation/line_view.gd", "fn": "_draw_lock", "token": "_bracket_material.albedo_color = EventKinds.role_color(\"cream\")"},
+	{"facts": ["ROWS:core_loaded"], "traced": true, "what": "the brackets round the open core stand close together and its sparks fly once more",
+		"script": "res://src/combat/warden.gd", "fn": "_apply_posture", "token": "_discharge.burst(CoreDischarge.Beat.OPEN)"},
 	{"facts": ["ROWS:ultimate_ready", "UI_ROWS:ability_ready"], "traced": true, "what": "the slot's ready swell on the ability bar",
 		"script": "res://src/ui/ability_bar.gd", "fn": "update_slots", "token": "_pulses[id] = PULSE_SECONDS"},
 	{"facts": ["THREAT_ROWS:threat_instant", "THREAT_ROWS:threat_wave", "THREAT_ROWS:threat_projectile", "THREAT_ROWS:threat_lane"], "traced": true, "what": "a boss Hazard's floor mark, repainted each step in the shared threat grammar",

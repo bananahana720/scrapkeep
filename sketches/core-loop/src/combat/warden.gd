@@ -422,7 +422,7 @@ func _step_encounter(delta: float) -> void:
 	_step_choir(delta)
 	# A fight with a light of its own for the place to hit wants no second one.
 	var own_light: bool = mount_driver != null and mount_driver.has_method("open_point")
-	_discharge.step(delta, charge_fraction(), staggered() and not own_light, open_share())
+	_discharge.step(delta, charge_fraction(), staggered() and not own_light, open_share(), _posture.stored)
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
 
@@ -1467,6 +1467,7 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 	var before := _posture_signature()
 	var was_staggered := _posture.staggered
 	var chunks_before: int = _posture.chunks
+	var was_loaded: bool = _posture.loaded()
 	_posture.apply(result, Engine.get_physics_frames())
 	if _posture.cracked and result.get("crack", false) and _is_mounted_flume():
 		_armed = float(result["dealt"])
@@ -1477,6 +1478,10 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 			fleet.discover("warden_shatter", global_position)
 	if _posture.staggered and not was_staggered:
 		_begin_stagger()
+	if _posture.loaded() and not was_loaded:
+		_discharge.burst(CoreDischarge.Beat.OPEN)
+		if fleet != null:
+			fleet.events().core_loaded.emit(family_point_at())
 	_publish_posture(before)
 	_hook_posture()
 
