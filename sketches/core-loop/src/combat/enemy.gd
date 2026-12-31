@@ -251,6 +251,10 @@ const BACKS_OFF := 5.0
 const BACKS_OFF_MPS2 := 10.0
 const SLOWS_M := 3.0
 const ROUND_BALL_M := 12.0
+# Past the edge it stands: over so many metres its own way fades in again. Two of them leave so much between their hulls.
+const EDGE_M := 8.0
+const APART_M := 1.0
+const APART_LOOK_M := 9.0
 var _stall := Vector3.INF
 var _stall_room := 0.0
 var _backs := Vector3.ZERO
@@ -2034,15 +2038,41 @@ func _backs_off(desired: Vector3, delta: float) -> Vector3:
 	var out := (global_position - _stall) * Vector3(1, 0, 1)
 	var far := out.length()
 	var away := out / far if far > 0.1 else Vector3.BACK
-	var want := desired - away * minf(0.0, desired.dot(away))
+	var want := (desired - away * minf(0.0, desired.dot(away))) * clampf((far - _stall_room) / EDGE_M - 0.25, 0.0, 1.0)
 	if far < _stall_room:
 		want = _way_back(away) * BACKS_OFF * clampf((_stall_room + 0.5 - far) / SLOWS_M, 0.0, 1.0)
+	want = (want + _own_place(away)).limit_length(BACKS_OFF)
 	if not _backing:
 		_backing = true
 		# A lunge that the quiet broke off is not carried on.
 		_backs = Vector3(velocity.x, 0.0, velocity.z).limit_length(BACKS_OFF)
 	_backs = _backs.move_toward(want, BACKS_OFF_MPS2 * delta)
 	return _backs
+
+
+# How far its hull reaches from its middle.
+func quiet_hull() -> float:
+	return maxf(body_reach, radius)
+
+
+# Out of the hulls beside it, never towards the stall or a ball nearby. Nothing once each has its place.
+func _own_place(away: Vector3) -> Vector3:
+	var push := Vector3.ZERO
+	for near: Node3D in _AttackBudget.nearby_units(global_position, APART_LOOK_M, get_tree()):
+		if near == self or not near.has_method("quiet_hull") or near.is_dead():
+			continue
+		var off := (global_position - near.global_position) * Vector3(1, 0, 1)
+		var gap := off.length()
+		var least := quiet_hull() + float(near.quiet_hull()) + APART_M
+		if gap >= least:
+			continue
+		var side := off / gap if gap > 0.1 else away.cross(Vector3.UP) * (1.0 if _unit_serial > int(near.lod_slot_id()) else -1.0)
+		push += side * (least - gap) * BACKS_OFF / APART_M
+	push -= away * minf(0.0, push.dot(away))
+	var ball := (global_position - _ball()) * Vector3(1, 0, 1)
+	if ball.length() < ROUND_BALL_M:
+		push -= ball.normalized() * minf(0.0, push.dot(ball.normalized()))
+	return push
 
 
 # Away from the stall, and the nearer the ball is, the more away from it. Never nearer to the ball: it goes round.
