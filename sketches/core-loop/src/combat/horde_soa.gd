@@ -1,5 +1,8 @@
 extends RefCounted
 
+# So many machines take every step in full, the ones nearest to the ball. A horde pays for the rest like for a distant one,
+# and those of them that stand near are still drawn whole.
+const FULL_STEPS := 8
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -720,7 +723,7 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 		horde_pool: RefCounted, spatial_hash: RefCounted,
 		out_candidates: Array[EnemyBase], out_mid_list: Array, out_plated: Array) -> void:
 	var tick := Engine.get_physics_frames()
-	var horde_on := enemies.size() > near_cap
+	var horde_on := enemies.size() > mini(near_cap, FULL_STEPS)
 
 	# 1. Step existing SoA roster first (matching Combat order: step before re-rank)
 	if count > 0:
@@ -818,7 +821,7 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 					_native_stepper.call("set_slot_sep", idx, sep_x[idx], sep_z[idx])
 					if horde_on:
 						_native_stepper.call("set_slot_shoulder", idx, shoulder_x[idx], shoulder_z[idx], shoulder_tick[idx])
-			var want_proxy: bool = horde_pool.has_dressing(eb.kind) and not (eb.is_shadow_caster_kind() or eb.is_telegraphing())
+			var want_proxy: bool = horde_pool.has_dressing(eb.kind) and not (eb.is_whole() or eb.is_shadow_caster_kind() or eb.is_telegraphing())
 			if want_proxy != eb.is_proxy_rendered():
 				eb.set_proxy_rendered(want_proxy)
 				_pull_node(idx, eb, player_ref, flow_cb, uncloaked)
@@ -1000,7 +1003,9 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 
 	_rank_keys.sort()
 	var near_used := 0
+	var whole_used := 0
 	var mid_used := 0
+	var full_cap := mini(near_cap, FULL_STEPS)
 	for rk in _rank_keys:
 		var idx := int(rk & 0xFFFF)
 		var eb := nodes[idx]
@@ -1009,14 +1014,19 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 		var is_prio := (flags[idx] & FLAG_PRIORITY) != 0
 		var next_tier := EnemyBase.LodTier.MID
 		var rank_now := 999
+		var whole := false
 		if is_prio:
 			next_tier = EnemyBase.LodTier.NEAR
 			rank_now = near_used
 			near_used += 1
-		elif near_used < near_cap and (d2 <= near_p2 or (prev == EnemyBase.LodTier.NEAR and d2 <= near_d2)):
-			next_tier = EnemyBase.LodTier.NEAR
-			rank_now = near_used
-			near_used += 1
+		elif near_used + whole_used < near_cap and (d2 <= near_p2 or ((prev == EnemyBase.LodTier.NEAR or eb.is_whole()) and d2 <= near_d2)):
+			rank_now = near_used + whole_used
+			if near_used < full_cap or eb.needs_whole_step():
+				next_tier = EnemyBase.LodTier.NEAR
+				near_used += 1
+			else:
+				whole = true
+				whole_used += 1
 		else:
 			var far_by_dist := d2 >= far_d2 or (prev == EnemyBase.LodTier.FAR and d2 >= far_p2)
 			var far_by_cap := mid_used >= mid_cap
@@ -1026,11 +1036,12 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 				next_tier = EnemyBase.LodTier.MID
 				mid_used += 1
 		var tier_changed := next_tier != prev
+		eb.stay_whole(whole)
 		if tier_changed:
 			eb.set_lod_tier(next_tier)
 		if next_tier != EnemyBase.LodTier.NEAR and not horde_pool.has_dressing(eb.kind):
 			eb.set_proxy_rendered(false)
-		eb.set_lod_horde_context(rank_now, horde_on, tier_changed)
+		eb.set_lod_horde_context(rank_now, horde_on, tier_changed, n_en <= near_cap)
 		if next_tier == EnemyBase.LodTier.NEAR:
 			_near_indices.append(idx)
 			if tier_changed:
