@@ -3,16 +3,19 @@ extends SceneTree
 # The real PlayerBall against the Pit's throwing machines on a flat floor, played by the stand-ins of throw_player.gd.
 # (a) from the foot of the road over 15 entry angles: everybody gets two hits, and the whole line goes to the one who plays:
 #     forward < look, forward < steer < timed, with the bounds in GOAL, and no machine turns the fourth throw;
-# (b) no throw leaves the ball slower than it came, whoever plays and however badly timed.
+# (b) no throw leaves the ball slower than it came, whoever plays and however badly timed. A boost of the player's own in the
+#     tick after it is taken out again: with a key held against the roll it goes that way (Rules.boost_way) and costs speed.
 # (c) from the foot of the truck ramp, straight down the pit and fast, with the bounds in RAMP_GOAL.
 # `--part=goal|60|90|120|weight|nohelp|mash|ramp` runs one share, `--part=rampmore` prints the ramp at other rates,
 #     weights and lanes, `--part=rampmiss` the way of a ball that passes the first machine, `--rows=<file>` another layout.
 # PLANT --plant-help -> [the fourth throw is the player's alone], [no keys seldom finish]: (a) every hit gets the full help, the fourth throw too
 # PLANT --plant-moved -> [steering finishes more], [two hits for forward]: (ramp) the second machine stands 10 m beside its place: W alone misses it, steering does not pay
+# PLANT --plant-weak -> [buffer never costs speed]: every throw gives the ball 10 m/s too little
 # Evidence limit: flat floor, no park, no feel. The stand-ins say what the rules allow, not what is fun.
 
 const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Machines := preload("res://src/world/throw_machines.gd")
@@ -49,6 +52,8 @@ var _machines
 var _rows: Array
 var _least := {}
 var _last_bend := 0.0
+# What the player's own boost gave the ball since the last look at it.
+var _own_boost := Vector3.ZERO
 var _quiet_s := QUIET_S
 var _trail := ""
 var _part := ""
@@ -86,6 +91,7 @@ func _run() -> void:
 	_player = PlayerBall.new()
 	_world.add_child(_player)
 	_player.setup(Tuning.new(), events, Vector3(0.0, 1.0, -300.0))
+	events.boosted.connect(func(way: Vector3) -> void: _own_boost += way * FeelTuning.live().boost_impulse)
 	_player.source = _source
 	if T.plant_active("--plant-moved"):
 		_rows[1]["at"][1] -= 10.0
@@ -228,7 +234,8 @@ func _shot(speed: float, angle: float, who: String, n: int) -> Array:
 		if _part == "rampmiss" and i % int(0.5 / tick) == 0:
 			_trail += " %.0f,%.0f/%.0f" % [at.x, at.z, v.length()]
 		if not hits.is_empty() and i == hits[-1]["tick"] + 1:
-			hits[-1]["left"] = v.length()
+			hits[-1]["left"] = (v - _own_boost).length()
+		_own_boost = Vector3.ZERO
 		var aim: Vector3 = _player.held_heading()
 		var hit: Dictionary = _machines.step(tick, at, v, aim if aim.length() > 0.1 else -_player.drive_basis.z, _player.intent.shift_pressed)
 		quiet += tick
@@ -242,7 +249,8 @@ func _shot(speed: float, angle: float, who: String, n: int) -> Array:
 				hit["tick"] = i
 				hits.append(hit)
 				quiet = 0.0
-			_player.add_velocity(hit["velocity"] - v)
+			var push: Vector3 = hit["velocity"] - v
+			_player.add_velocity(push - hit["velocity"].normalized() * 10.0 if T.plant_active("--plant-weak") else push)
 		elif quiet > _quiet_s or (hits.size() >= 4 and quiet > 0.2):
 			break
 		hands.play(tick, at, v, _player.drive_basis, hits.size(), quiet)
