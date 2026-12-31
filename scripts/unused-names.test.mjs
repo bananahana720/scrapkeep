@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addedByHand, findUnused, shrunkList, unusedFindings } from "./unused-names.mjs";
+import {
+  addedByHand,
+  findUnused,
+  partFindings,
+  shrunkList,
+  unusedFindings,
+} from "./unused-names.mjs";
 
 const found = (src, elsewhere = {}) =>
   findUnused({
@@ -154,4 +160,13 @@ test("a function that writes another object's property is no lead", () => {
       'var text := ""\nfunc paint(l: Label) -> void:\n\tl.text = "x"\nfunc _ready() -> void:\n\tpaint($L)\n',
   };
   assert.deepEqual(names(src), ["text"]);
+});
+
+test("the whole lint and the line of its own say the same: unused names, and names put on the list by hand", () => {
+  const unused = [{ rel: "src/a.gd", name: "idle", line: 3, why: "nothing uses it" }];
+  const listed = { "src/b.gd": ["sneaked"] };
+  const rows = (trunkList) =>
+    partFindings({ unused, trunkList }, listed).map(({ rule, rel }) => `${rule} ${rel}`);
+  assert.deepEqual(rows(null), ["L75 src/a.gd", "BASELINE src/b.gd"]);
+  assert.deepEqual(rows({}), ["L75 src/a.gd", "BASELINE src/b.gd", "L75 src/b.gd"]);
 });
