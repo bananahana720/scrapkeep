@@ -224,6 +224,9 @@ var _folded := 0.0
 var _launch_height := 0.0
 var _stay := {}
 var _resting := -1.0
+var _whole_s := 0.0
+var _turned := 0.0
+var _settled := 0.0
 var _off_shift: Node3D
 var _machine: Node3D
 
@@ -647,6 +650,21 @@ func follow_hulk(hulk: Dictionary) -> void:
 	_folded = 0.0
 
 
+const WHOLE_TURNS := 0.6
+const SETTLES_S := 0.25
+# A wreck that combat forgot must not hang in the air.
+const WHOLE_MOST_S := 4.0
+
+
+func _stays_whole() -> bool:
+	return not _split and _hulk.has("whole") and _whole_s < WHOLE_MOST_S
+
+
+# Where the body of a dead machine is while it is in one piece, or INF.
+func whole_at() -> Vector3:
+	return _holder.global_position if _dying and not _split and is_instance_valid(_holder) else Vector3.INF
+
+
 # Catch the artwork in recoil, then release into the split. The body
 # and the damaging hulk keep following their ordinary physics paths.
 func _recoil_time(age: float) -> float:
@@ -660,8 +678,8 @@ func _recoil_time(age: float) -> float:
 func _roll_hulk(progress: float) -> void:
 	# A body that stays is too heavy to be tossed: it slides on its feet.
 	var toss := EnemyMotion.motion_scale if _stay.is_empty() else 0.0
-	var lift := 4.0 * progress * (1.0 - progress) * _launch_height * toss
-	var turn := Basis(Vector3.UP.cross(_death_direction), TAU * progress * toss)
+	var lift := 4.0 * progress * (1.0 - progress) * _launch_height * toss * (1.0 - smoothstep(0.0, 1.0, _settled))
+	var turn := Basis(Vector3.UP.cross(_death_direction), TAU * (progress + _turned) * toss)
 	var pivot := EnemyMotion.HULK_PIVOT
 	var at: Vector3 = _hulk["at"]
 	var release := minf(_split_at, 0.135)
@@ -712,6 +730,14 @@ func _physics_process(delta: float) -> void:
 	if _dying:
 		var speed := (_hulk["vel"] as Vector3).length() if not _hulk.is_empty() else 0.0
 		var death_len := PROCEDURAL_DEATH_LENGTH if _procedural or _machine != null else float(lib.anims.death.length)
+		_whole_s += delta
+		if _stays_whole():
+			# One the player has rung or thrown turns over slowly in one piece, and breaks up where it ends.
+			_death_age = minf(_death_age, minf(_split_at, death_len) - delta * 2.0)
+			_turned += delta * WHOLE_TURNS * EnemyMotion.motion_scale
+			# Its toss is over once it rides, so it hangs in its ring and not above it.
+			if _hulk.has("rides") or _hulk.has("thrown"):
+				_settled = minf(1.0, _settled + delta / SETTLES_S)
 		_death_age += delta
 		var pose := _recoil_time(_death_age)
 		if not _split:

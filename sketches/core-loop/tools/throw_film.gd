@@ -2,7 +2,7 @@ extends SceneTree
 
 # Pictures of a throw from the player's camera: the ball rams a machine, the mark closes in, a press on the beat throws
 # the machine at a row of three. One picture for each tenth of a second into --pictures.
-# --off: the press comes half a beat late.
+# --off: the press comes half a beat late. --wreck: the ram wrecks the machine, so its wreck is thrown.
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Game := preload("res://src/game.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -76,6 +76,8 @@ func _run() -> void:
 	var row: Array[Node3D] = []
 	for n in 3:
 		row.append(_machine(FROM.x + 36.0 + 4.0 * n, FROM.y + 8.0 + 2.6 * n))
+	if "--wreck" in OS.get_cmdline_user_args():
+		first.hp = 5.0
 	await physics_frame
 	_game.player.reset_to(_spot(FROM.x, FROM.y, 1.0), Vector3(MPS, 0.0, 0.0))
 	var met := -1

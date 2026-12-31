@@ -6846,6 +6846,8 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 			live.append(hulk)
 			continue
 		if speed <= Weapons.PIN_MIN_SPEED or float(hulk["left"]) <= 0.0 or machine_throw.meets_wall(hulk, delta):
+			# Its body breaks up here.
+			hulk.erase("whole")
 			continue
 		var heading := vel / speed
 		var at: Vector3 = hulk["at"]

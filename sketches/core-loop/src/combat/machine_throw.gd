@@ -105,6 +105,7 @@ func rammed(enemy: EnemyBase) -> void:
 	if not on() or not enemy.lets_through() or enemy.is_dead() or enemy.global_position.distance_to(player.ball_position()) > Tuning.RADIUS + enemy.radius + TOUCHES_M:
 		return
 	_ring(enemy, {})
+	enemy.keeps_body = true
 	# It starts no blow of its own while the player has it.
 	AttackBudget.clock_out(enemy, ringing.left)
 	if not enemy.died.is_connected(_ended):
@@ -132,6 +133,8 @@ func _ring(enemy: EnemyBase, hulk: Dictionary) -> void:
 	ringing.enemy = enemy
 	ringing.id = enemy.get_instance_id()
 	ringing.wreck = hulk
+	if not hulk.is_empty():
+		hulk["whole"] = true
 	ringing.left = MusicBeat.past_a_beat(RING_S)
 
 
@@ -141,9 +144,12 @@ func _let_go() -> void:
 	if ringing.held:
 		_set_down(ringing)
 		_make_way(ringing)
+	if is_instance_valid(ringing.enemy):
+		ringing.enemy.keeps_body = false
 	if ringing.wreck.has("rides"):
 		ringing.wreck["left"] = 0.0
 		var _rode: bool = ringing.wreck.erase("rides")
+	var _whole: bool = ringing.wreck.erase("whole")
 	ringing = null
 
 
@@ -171,6 +177,13 @@ func step(delta: float) -> void:
 func _ahead() -> bool:
 	var rolls := player.state.velocity.slide(Vector3.UP)
 	return rolls.length() > ROLLS_MPS and (ringing.at() - player.ball_position()).dot(rolls) > 0.0
+
+
+# Whether the ball is about to run past a wreck that flies slower than it rolls.
+func _caught_up(flies: Vector3) -> bool:
+	var rolls := player.state.velocity.slide(Vector3.UP)
+	var way := rolls.normalized()
+	return flies.dot(way) < rolls.length() and (ringing.at() - player.ball_position()).dot(way) < Tuning.RADIUS + ringing.radius() + GAP_M
 
 
 # One that nobody threw falls beside the ball's way, or the ball would ram it a second time.
@@ -208,12 +221,13 @@ func _ride_alive(delta: float, sight: Vector3) -> void:
 	enemy.velocity.y = clampf((player.ball_position().y + OVER_M - enemy.global_position.y) / CATCH_UP_S, -CATCH_UP_MPS, CATCH_UP_MPS)
 
 
-# A wreck rides once its own flight has run out. Combat moves it by its velocity, and it hits nothing meanwhile.
+# A wreck rides once its own flight has run out or the ball has caught up with it. Combat moves it by its velocity, and it
+# hits nothing meanwhile. Its body stays whole until it is thrown and hits, or the ring ends.
 func _ride(delta: float, sight: Vector3) -> void:
 	var hulk := ringing.wreck
 	var speed: Vector3 = hulk["vel"]
 	var left: float = hulk["left"]
-	if not hulk.has("rides") and left > delta * 2.0 and speed.length() > Weapons.PIN_MIN_SPEED + 1.0:
+	if not hulk.has("rides") and left > delta * 2.0 and speed.length() > Weapons.PIN_MIN_SPEED + 1.0 and not _caught_up(speed):
 		return
 	if not _ahead():
 		_let_go()
@@ -286,6 +300,8 @@ func _wreck_rides() -> void:
 	ringing.wreck = wreck.call(ringing.enemy, going, maxf(going.length(), Weapons.PIN_MIN_SPEED + 1.0))
 	if ringing.wreck.is_empty():
 		ringing = null
+	else:
+		ringing.wreck["whole"] = true
 
 
 func _send(hulk: Dictionary, velocity: Vector3, on_beat: bool) -> void:
@@ -293,6 +309,7 @@ func _send(hulk: Dictionary, velocity: Vector3, on_beat: bool) -> void:
 	hulk["vel"] = velocity
 	hulk["left"] = FLIES_S
 	hulk["thrown"] = true
+	hulk["whole"] = true
 	hulk["once"] = not on_beat
 	hulk["mult"] = mult * (BEAT_HITS if on_beat else 1.0)
 

@@ -64,7 +64,7 @@ func _still(at: Vector3) -> Node3D:
 
 func _plays(who: String) -> void:
 	var luck := RandomNumberGenerator.new()
-	var sum := {"thrown": 0, "beat": 0, "hit": 0, "bodies": 0, "wrecked": 0, "hurt": 0.0, "slowed": 0, "rode": 0}
+	var sum := {"thrown": 0, "beat": 0, "hit": 0, "bodies": 0, "wrecked": 0, "hurt": 0.0, "slowed": 0, "rode": 0, "nobody": 0}
 	var last := [false, false]
 	var note := func(_e: Node3D, _f: Vector3, _w: Vector3, on_beat: bool) -> void:
 		last[0] = true
@@ -131,8 +131,11 @@ func _plays(who: String) -> void:
 					return to.length() >= 8.0 and to.length() <= 14.0 and to.angle_to(Vector3.BACK) < deg_to_rad(70.0))
 				if near.is_empty():
 					print("NOBODY near %s" % (ball - spot))
+					sum["nobody"] += 1
 					break
 				target = near[int(picks * near.size())]
+				# What the ram itself did to the field is no throw.
+				struck.clear()
 				dist = (target.global_position - ball).slide(Vector3.UP).length()
 				for e in field:
 					if is_instance_valid(e):
@@ -163,6 +166,6 @@ func _plays(who: String) -> void:
 	_game.events.machine_thrown.disconnect(note)
 	_game.events.enemy_pinned.disconnect(pinned)
 	var n := maxf(1.0, sum["rode"])
-	print("PROOF %s: %d plays, thrown %d, on beat %d, its machine hit %.0f %%, machines hit %.2f, wrecked %.2f, damage %.0f, ball slowed %d" % [who, sum["rode"], sum["thrown"], sum["beat"],
-		100.0 * sum["hit"] / n, sum["bodies"] / n, sum["wrecked"] / n, sum["hurt"] / n, sum["slowed"]])
+	print("PROOF %s: %d plays, thrown %d, on beat %d, its machine hit %.0f %%, machines hit %.2f, wrecked %.2f, damage %.0f, ball slowed %d, nobody near %d" % [who, sum["rode"], sum["thrown"], sum["beat"],
+		100.0 * sum["hit"] / n, sum["bodies"] / n, sum["wrecked"] / n, sum["hurt"] / n, sum["slowed"], sum["nobody"]])
 	_t.check(who + " played", sum["rode"] > 0)

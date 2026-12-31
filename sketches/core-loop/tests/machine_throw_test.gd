@@ -10,6 +10,7 @@ extends "res://tests/graze_test.gd"
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Hands := preload("res://src/movement/intent.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const RAM_MPS := 24.0
 const BEAT_S := 0.4
 const WAIT_S := 0.3
@@ -51,6 +52,8 @@ func _all() -> void:
 			_t.check(label + "off the beat it is thrown too", off.threw == [false], str(off.threw))
 			_t.check(label + "and stops in the first machine", off.row >= 1 and off.first and off.row < beat.row and off.wrecked < beat.wrecked, "%d met, %d wrecked" % [off.row, off.wrecked])
 		await _thrown_back(hz)
+		for mps: float in [12.0, 24.0, 34.0]:
+			await _wreck_rides(hz, mps)
 		for launch: float in [RAM_MPS, 13.0]:
 			await _turned_away(hz, launch)
 	_window()
@@ -110,6 +113,43 @@ func _play(hz: int, side: float, since: float, does: String) -> Dictionary:
 	var struck := ids.filter(func(id: int) -> bool: return id in _hit)
 	return {"threw": _threw.duplicate(), "row": struck.size(), "first": not ids.is_empty() and ids[0] in struck, "going": going,
 		"wrecked": struck.filter(func(id: int) -> bool: return not is_instance_id_valid(id) or instance_from_id(id).is_dead()).size()}
+
+
+# A machine that the ram wrecks rides before the ball in one piece until its ring ends, however fast the ball is.
+func _wreck_rides(hz: int, mps: float) -> void:
+	EnemyClips.headless = true
+	_source.hold = {}
+	_game.player.reset_to(_spot("open"))
+	_clear_away()
+	var spot := _spot("open")
+	var first := _still(spot + Vector3(0.0, 0.0, 9.0))
+	first.hp = 5.0
+	var body: Array[Node] = []
+	first.died.connect(func(_at: Vector3, _worth: int) -> void: body.append(first.seated_clips()))
+	for i in 2:
+		await physics_frame
+	_game.player.reset_to(spot, Vector3(0.0, 0.0, mps))
+	var rang := 0.0
+	var off := 0.0
+	var behind := 0
+	for i in 3 * hz:
+		await physics_frame
+		var ring: RefCounted = _game.combat.machine_throw.ringing
+		if ring == null or ring.wreck.is_empty():
+			if rang > 0.0:
+				break
+			continue
+		rang += 1.0 / hz
+		if not body.is_empty() and is_instance_valid(body[0]):
+			# The toss of the ram is over by then.
+			if rang > 0.8 or body[0].whole_at() == Vector3.INF:
+				off = maxf(off, body[0].whole_at().distance_to(ring.at()))
+		else:
+			off = INF
+		behind += int(ring.at().z < _game.player.ball_position().z)
+	EnemyClips.headless = false
+	_t.check("%d Hz, at %.0f m/s the wreck's ring lasts" % [hz, mps], rang >= 1.1 and behind == 0, "%.2f s, %d steps behind the ball" % [rang, behind])
+	_t.check("%d Hz, at %.0f m/s its body rides with it in one piece" % [hz, mps], off < 1.6, "%.1f m apart at most" % off)
 
 
 # The ball turns round right after the ram. The wreck flies out and is gone, and a press after that throws nothing.
