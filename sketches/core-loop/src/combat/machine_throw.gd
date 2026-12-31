@@ -83,6 +83,7 @@ var looks: Callable
 var player: PlayerBall
 var ringing: Ring
 var _flying := {}
+var _sent: Array[Dictionary] = []
 var _clock := 0.0
 var _wall := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WALLS)
 
@@ -98,6 +99,10 @@ static func pin_damage(speed: float) -> float:
 func clear() -> void:
 	_let_go()
 	_flying.clear()
+	# Combat moves no wreck now, so none may hang in the air.
+	for hulk in _sent:
+		breaks_up(hulk)
+	_sent.clear()
 
 
 # A ram, told before it does its damage.
@@ -114,7 +119,7 @@ func rammed(enemy: EnemyBase) -> void:
 
 # Whether a machine that ends here is the player's to throw.
 func takes(enemy: EnemyBase) -> bool:
-	if not on() or enemy == null or not enemy.lets_through():
+	if not on() or enemy == null or not enemy.lets_through() or enemy.body_stays():
 		return false
 	var to := enemy.global_position - player.ball_position()
 	var way := player.state.velocity.slide(Vector3.UP)
@@ -123,7 +128,7 @@ func takes(enemy: EnemyBase) -> bool:
 
 # `hulk` is what combat rolls on of a wrecked machine.
 func wrecked(enemy: EnemyBase, hulk: Dictionary) -> void:
-	if on() and enemy != null and enemy.lets_through():
+	if on() and enemy != null and enemy.lets_through() and not enemy.body_stays():
 		_ring(enemy, hulk)
 
 
@@ -155,6 +160,8 @@ func _let_go() -> void:
 
 func step(delta: float) -> void:
 	_clock += delta
+	if not _sent.is_empty():
+		_sent = _sent.filter(func(hulk: Dictionary) -> bool: return hulk.has("whole"))
 	for id: int in _flying.keys():
 		var flight: Flight = _flying[id]
 		if _clock > flight.until or not is_instance_id_valid(id):
@@ -287,6 +294,8 @@ func _flies_on(enemy: EnemyBase, flight: Flight) -> void:
 	var hulk: Dictionary = wreck.call(enemy, flight.going, flight.going.length())
 	if not hulk.is_empty():
 		_send(hulk, flight.going, flight.on_beat)
+		if enemy.body_stays():
+			breaks_up(hulk)
 
 
 # So does one that ends while it rings: its wreck rings on.
@@ -294,6 +303,10 @@ func _wreck_rides() -> void:
 	if ringing.held:
 		player.put_down(ringing.enemy)
 		ringing.held = false
+	if ringing.enemy.body_stays():
+		# It lies down by itself. Only alive can it be thrown.
+		ringing = null
+		return
 	var going := ringing.enemy.velocity.slide(Vector3.UP)
 	if going.length() < 0.1:
 		going = player.state.velocity.slide(Vector3.UP)
@@ -310,6 +323,7 @@ func _send(hulk: Dictionary, velocity: Vector3, on_beat: bool) -> void:
 	hulk["left"] = FLIES_S
 	hulk["thrown"] = true
 	hulk["whole"] = true
+	_sent.append(hulk)
 	hulk["once"] = not on_beat
 	hulk["mult"] = mult * (BEAT_HITS if on_beat else 1.0)
 

@@ -2376,6 +2376,11 @@ func _come_onto_ball() -> void:
 
 
 # Whether it stays solid where a common machine would let the ball pass (fast_solids.gd).
+# Beaten, its body lies down where it is and later leaves. All others fly apart.
+func body_stays() -> bool:
+	return OffShift.manner_of(kind) != ""
+
+
 func is_big_body() -> bool:
 	return _Roster.is_warden_or_boss(kind)
 
