@@ -198,7 +198,8 @@ func hull_filaments(center: Vector3, hull_radius: float, hull_half_height: float
 # A bolt is an attack and stays; the oldest thin arc makes room.
 func _drop_oldest_arc() -> void:
 	for i in _arcs.size():
-		if not (_arcs[i] as Dictionary).has("span"):
+		var entry: Dictionary = _arcs[i]
+		if not entry.has("span"):
 			_arcs.remove_at(i)
 			return
 
