@@ -157,6 +157,9 @@ const SHRED_GRACE := 1.5
 const SHRED_FLOOR := 0.5
 const PROW_SHOVE := 12.0
 const PROW_STAGGER := 0.8
+# A shot let go while rolling fast hits harder and flies thicker, one entry per speed tier.
+const ROLL_SHOT_DAMAGE: Array[float] = [1.0, 1.0, 1.5, 2.0]
+const ROLL_SHOT_WIDTH: Array[float] = [1.0, 1.0, 1.8, 2.6]
 const SPRING_WINDOW := 3.0
 const SPRING_MULT := 1.5
 const RAKE_DELAY := 0.25
@@ -193,6 +196,8 @@ const CANNON_BRACKET_M := 3.0
 var ctx
 var fleet
 var bolts
+# What came of the last strike.
+var _judged := {}
 var effects
 var ground
 var volleys := 0
@@ -1241,6 +1246,7 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 	var hit := door.pass_hit({"enemy": enemy, "kind": kind, "force": force, "part": part, "source": source,
 		"impact": impact, "dunk": dunk, "chip": chip, "contact": contact, "element": element})
 	_by_hand = outer
+	_judged = hit["result"]
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
 
@@ -2624,6 +2630,8 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 	elif source == "weapon":
 		pierce_chip = int(p.pierce) > 0
 		breaks_props = bool(p.breaks_props)
+	if source == "weapon":
+		damage *= ROLL_SHOT_DAMAGE[_ball_tier()]
 	reach *= range_mult
 	var sprung := source == "weapon" and spring_armed()
 	if sprung:
@@ -2786,7 +2794,7 @@ static func pike_bolt(record: Dictionary, volley_size: int, row: Dictionary) -> 
 	out["damage"] = minf(one * volley_size, one * float(row.get("cap_mult", 6.0)))
 	out["max_dist"] = float(record["max_dist"]) * float(row.get("range_mult", 1.25))
 	out["radius"] = float(record["radius"]) * PIKE_RADIUS_MULT
-	out["width_scale"] = PIKE_RADIUS_MULT
+	out["width_scale"] = float(record.get("width_scale", 1.0)) * PIKE_RADIUS_MULT
 	out["color"] = ShotBits.TABLE["pierce"]["color"]
 	out["bits"] = fused_bits(int(record.get("bits", 0)))
 	return out
@@ -3106,6 +3114,11 @@ func _draw_shape(shape: Dictionary, color: Color) -> void:
 				effects.beam(apex, apex + edge * float(shape["length"]), color, Effects.RING_LIFE)
 
 
+func _ball_tier() -> int:
+	var ball: PlayerBall = ctx.player
+	return ball.speed_tier()
+
+
 func _bolt_record(weapon: String, p: Resource, entry: Dictionary, muzzle: Vector3, reach: float, damage: float, source: String, bits := 0) -> Dictionary:
 	var record := {
 		"origin": muzzle, "fired_from": muzzle, "dir": entry["dir"], "speed": p.speed, "max_dist": reach,
@@ -3123,6 +3136,9 @@ func _bolt_record(weapon: String, p: Resource, entry: Dictionary, muzzle: Vector
 			record.chain_jumps = 1
 			record.chain_range = Pattern.TRANSFORMERS.chain_arc.min.chain_range
 			record.chain_falloff = record.spiral_falloff
+	if source == "weapon":
+		record["ball_tier"] = _ball_tier()
+		record["width_scale"] = ROLL_SHOT_WIDTH[_ball_tier()]
 	_evolve_record(record, p)
 	if orbitals != null:
 		orbitals.stamp_bolt(record, p)
@@ -3287,6 +3303,12 @@ func _rake_return(rake: Dictionary) -> void:
 		bolts.fire(bolt)
 
 
+static func _did_something(judged: Dictionary) -> bool:
+	var dealt: float = judged.get("dealt", 0.0)
+	var gain: float = judged.get("gain", 0.0)
+	return not judged.get("futile", false) and (dealt > 0.0 or gain > 0.0)
+
+
 func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -> void:
 	effects.spark(point, bolt["color"])
 	var from: Vector3 = enemy.global_position
@@ -3319,12 +3341,16 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 	var face: Vector3 = (enemy as EnemyBase).armour_at(point, bolt["dir"]) if enemy is EnemyBase else point
 	bolt["face"] = face
 	var feels: bool = not (enemy is EnemyBase and (enemy as EnemyBase).hit_is_futile({}))
+	_judged = {}
 	_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip, face, element)
 	if bolt.has("charge") and is_instance_valid(enemy) and enemy is EnemyBase:
 		(enemy as EnemyBase).deepen_shot(float(bolt["charge"]))
+	if _did_something(_judged) and String(bolt.get("source", "weapon")) == "weapon":
+		var flying: Bolts = bolts
+		flying.tick(bolt, face)
 	if feels and String(bolt.get("source", "weapon")) == "weapon" and is_instance_valid(enemy) and enemy is EnemyBase:
 		effects.strike("metal", face, bolt["dir"], Vector3.ZERO, float(EventKinds.force_class((enemy as EnemyBase).weight)["chips"]),
-			float((EventKinds.SHOT_FORCE.get(bolt["kind"], {}) as Dictionary).get("sparks", 1.0)) * (1.0 + float(bolt.get("charge", 0.0))), Bolts.spark_tone(bolt))
+			float((EventKinds.SHOT_FORCE.get(bolt["kind"], {}) as Dictionary).get("sparks", 1.0)) * (1.0 + float(bolt.get("charge", 0.0))) * float(bolt.get("width_scale", 1.0)), Bolts.spark_tone(bolt))
 	if String(bolt.get("source", "weapon")) == "weapon":
 		ctx.player.feed_sprint()
 	if long_barrel_stagger and is_instance_valid(enemy) and not enemy.is_dead() and enemy.has_method("react"):

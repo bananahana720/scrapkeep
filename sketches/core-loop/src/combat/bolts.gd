@@ -7,6 +7,7 @@ const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const BOLT_SHADER := preload("res://assets/shaders/bolt_projectile.gdshader")
 
@@ -22,11 +23,11 @@ const SPENT_S := 0.05
 const MIN_STREAK := 0.8
 # How a gun's shot looks where it differs: times as wide, share as long, its own tone. "mouth" is how high over the ball
 # the gun's visible mouth sits; a gun that has one shows a light there, leaves a "trail" that many metres wide from
-# there to the contact, and throws light off a machine it hits, both in the tone "light". Rivet's is a slug from the
-# two side guns, Sable's a thin line from each of her two prongs. "stay" is how long that line stands after the contact, all
-# but its last moment at full strength, and then it starts where the prongs are now, for the ball has rolled on.
+# there to the contact, and throws light off a machine it hits, both in the tone "light". Rivet's is a slug from one of
+# the two side guns, Sable's a thin line from each of her two prongs. "stay" is how long that line stands after the contact, all
+# but its last moment at full strength, and then it starts where the mouths are now, for the ball has rolled on.
 const LOOKS := {
-	"rapid_laser": {"wide": 2.0, "long": 0.45, "tone": Palette.SAND, "mouth": 0.0, "trail": 0.16, "light": Palette.LEDGER_CREAM},
+	"rapid_laser": {"wide": 2.0, "long": 0.45, "tone": Palette.SAND, "mouth": 0.0, "trail": 0.16, "stay": 0.1, "light": Palette.LEDGER_CREAM},
 	"arc_caster": {"mouth": 1.4, "trail": 0.07, "stay": 0.1, "light": Palette.ARC},
 }
 const LINES := 8
@@ -96,6 +97,46 @@ void fragment() {
 	ALPHA = COLOR.a * step(sqrt(p.x) * 0.35 + p.x * 0.65 + p.y, 1.0) * shot_coverage(VERTEX, horde_ball_view);
 }
 """
+# The ticks round the point where a shot bit: four that jump apart and fade, eight and larger for a shot let go at speed,
+# in the colour of what is the player's own, edged in ink so they stand off any paint.
+# The ball hides the way of a shot fired straight ahead, so this is what tells the player that it landed. Their size is
+# a share of the screen's height, so they read at any distance. A shot that a machine shrugs off draws none.
+const TICKS := 6
+const TICK_S := 0.22
+const TICK_TALL := 0.065
+const TICK_FAST := 1.4
+const TICK_SHARE_M := 2.0
+const TICK_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+varying flat vec2 state;
+void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	state = INSTANCE_CUSTOM.xy;
+	vec3 at = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
+	float tall = 2.0 * max(-at.z, 0.05) / abs(PROJECTION_MATRIX[1][1]);
+	float half_size = length(MODEL_MATRIX[1].xyz) * tall;
+	MODELVIEW_MATRIX = mat4(1.0);
+	VERTEX = at + vec3((UV.x - 0.5) * 2.0 * half_size, (0.5 - UV.y) * 2.0 * half_size, 0.0);
+}
+float mark(vec2 p, float turn, float gone, float rim) {
+	p = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * p;
+	p = abs(p);
+	p = p.x > p.y ? p : p.yx;
+	float inner = mix(0.3, 0.62, gone);
+	float edge = 0.09 * (1.0 - smoothstep(inner, 1.0, p.x) * 0.7);
+	return step(inner - rim, p.x) * step(p.x, inner + 0.3 + rim) * step(p.y, edge + rim);
+}
+void fragment() {
+	vec2 p = vec2(UV.x - 0.5, 0.5 - UV.y) * 2.0;
+	float gone = 1.0 - (1.0 - state.x) * (1.0 - state.x);
+	float on = max(mark(p, 0.7854, gone, 0.0), state.y * mark(p, 0.0, gone, 0.0));
+	float ink = max(mark(p, 0.7854, gone, 0.055), state.y * mark(p, 0.0, gone, 0.055));
+	ALBEDO = COLOR.rgb * on;
+	ALPHA = COLOR.a * ink * (1.0 - smoothstep(0.55, 1.0, state.x)) * shot_coverage(VERTEX, horde_ball_view);
+}
+"""
 const ALPHA_FULL := 0.9
 const ALPHA_CROWDED := 0.4
 const CROWD_START := 16
@@ -138,6 +179,8 @@ var _spent: Array = []
 var _lines: MultiMesh
 var _lights: Array = []
 var _light_view: MultiMesh
+var _ticks: Array = []
+var _tick_view: MultiMesh
 var _dark_for := 0.0
 var _wall_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WORLD_MASK)
 var _multimesh: MultiMesh
@@ -233,6 +276,10 @@ func setup() -> void:
 	var light_view := _flat_view(LIGHTS, LIGHT_SHADER)
 	_light_view = light_view.multimesh
 	add_child(light_view)
+	var tick_view := _flat_view(TICKS, TICK_SHADER)
+	(tick_view.material_override as ShaderMaterial).render_priority = PRIORITY
+	_tick_view = tick_view.multimesh
+	add_child(tick_view)
 
 
 static func _flat_view(count: int, code: String) -> MultiMeshInstance3D:
@@ -261,7 +308,7 @@ static func _flat_view(count: int, code: String) -> MultiMeshInstance3D:
 # Each flat material on one instance, for the warm-up behind the loading cover.
 static func warm_views() -> Array[Node3D]:
 	var out: Array[Node3D] = []
-	for code: String in [LINE_SHADER, LIGHT_SHADER]:
+	for code: String in [LINE_SHADER, LIGHT_SHADER, TICK_SHADER]:
 		var view := _flat_view(1, code)
 		view.multimesh.visible_instance_count = 1
 		view.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
@@ -292,6 +339,8 @@ func _mouths(bolt: Dictionary, from_arms: bool) -> PackedVector3Array:
 	var arms := PackedVector3Array()
 	if from_arms and gun_mouths.is_valid():
 		arms = gun_mouths.call()
+	if arms.size() == 2 and bolt.has("mouth_side"):
+		return PackedVector3Array([arms[int(bolt["mouth_side"])]])
 	return arms if not arms.is_empty() else PackedVector3Array([bolt["line_from"]])
 
 
@@ -307,6 +356,23 @@ func _light(bolt: Dictionary) -> void:
 	if _lights.size() >= LIGHTS:
 		_lights.pop_front()
 	_lights.append({"at": bolt["line_from"], "tone": _light_tone(bolt), "left": MOUTH_S})
+
+
+# Marks the place where the bolt bit. The bolts of one volley share a mark.
+func tick(bolt: Dictionary, at: Vector3) -> void:
+	var fast := int(bolt.get("ball_tier", SpeedTier.WALK)) >= SpeedTier.FAST
+	for held: Dictionary in _ticks:
+		var held_at: Vector3 = held["at"]
+		if held["age"] <= 0.0 and held_at.distance_squared_to(at) < TICK_SHARE_M * TICK_SHARE_M:
+			held["fast"] = held["fast"] or fast
+			return
+	if _ticks.size() >= TICKS:
+		_ticks.pop_front()
+	_ticks.append({"at": at, "fast": fast, "age": 0.0})
+
+
+func ticks() -> Array:
+	return _ticks
 
 
 # What a hit of this bolt throws up has the pilot's own colour, whatever bits it carries.
@@ -334,12 +400,14 @@ func clear() -> void:
 	_bolts.clear()
 	_spent.clear()
 	_lights.clear()
+	_ticks.clear()
 	_dark_for = 0.0
 	_rivet_muzzle_shot = 0
 	if _multimesh != null:
 		_multimesh.visible_instance_count = 0
 		_lines.visible_instance_count = 0
 		_light_view.visible_instance_count = 0
+		_tick_view.visible_instance_count = 0
 
 
 func fire(bolt: Dictionary) -> void:
@@ -383,6 +451,7 @@ func _initial_draw_offset(bolt: Dictionary) -> Vector3:
 	if String(bolt.get("weapon_id", "")) == "rapid_laser" and String(bolt.get("source", "weapon")) == "weapon":
 		var side := -1.0 if (_rivet_muzzle_shot % 2) == 0 else 1.0
 		_rivet_muzzle_shot += 1
+		bolt["mouth_side"] = 0 if side < 0.0 else 1
 		return (bolt["right"] as Vector3) * (side * RIVET_MUZZLE_SIDE_M)
 	return Vector3.ZERO
 
@@ -606,7 +675,7 @@ func _spend(bolt: Dictionary, at: Vector3, flown: float) -> void:
 	bolt["travelled"] = flown
 	bolt["spent_left"] = SPENT_S
 	bolt["draw_slot"] = -1
-	bolt["trail"] = float(_look(bolt).get("trail", 0.0))
+	bolt["trail"] = float(_look(bolt).get("trail", 0.0)) * float(bolt.get("width_scale", 1.0))
 	if bolt["trail"] > 0.0:
 		bolt["trail_tone"] = _light_tone(bolt)
 	bolt["line_stay"] = float(_look(bolt).get("stay", SPENT_S)) if _from_gun(bolt) else SPENT_S
@@ -866,7 +935,25 @@ func show_for(delta: float) -> void:
 		_lights[i]["left"] -= delta
 		if _lights[i]["left"] <= 0.001:
 			_lights.remove_at(i)
+	for i in range(_ticks.size() - 1, -1, -1):
+		_ticks[i]["age"] += delta
+		if _ticks[i]["age"] >= TICK_S:
+			_ticks.remove_at(i)
 	_dark_for -= delta
+
+
+static func tick_tall(held: Dictionary) -> float:
+	return TICK_TALL * (TICK_FAST if held["fast"] else 1.0)
+
+
+func _draw_ticks() -> void:
+	if _tick_view.visible_instance_count != _ticks.size():
+		_tick_view.visible_instance_count = _ticks.size()
+	for i in _ticks.size():
+		var held: Dictionary = _ticks[i]
+		_tick_view.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * tick_tall(held)), held["at"]))
+		_tick_view.set_instance_color(i, Color(Palette.ARC.srgb_to_linear(), 0.6 if reduce_flashes else 1.0))
+		_tick_view.set_instance_custom_data(i, Color(float(held["age"]) / TICK_S, 1.0 if held["fast"] else 0.0, 0.0, 0.0))
 
 
 func _draw_lines() -> void:
@@ -895,6 +982,7 @@ func _draw_lights() -> void:
 func _draw_bolts() -> void:
 	_draw_lines()
 	_draw_lights()
+	_draw_ticks()
 	var live_count := _bolts.size()
 	# A line may outlast its bolt; bolts go in the order they landed, so those whose time is up stand first.
 	var over := 0
