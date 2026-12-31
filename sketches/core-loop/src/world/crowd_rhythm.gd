@@ -15,6 +15,8 @@ const FADE_MOST_S := 30.0
 const REST_S := Vector2(12.0, 20.0)
 const REST_MOST_M := 320.0
 const HORDE_GROUPS := Vector2i(4, 10)
+# One that the player called is never the smallest.
+const ASKED_GROUPS := 6
 const PEAK := 0.7
 const CALM := 0.3
 const DECAY_PER_S := 0.06
@@ -27,9 +29,12 @@ var heat := 0.0
 var owed := 0
 var called := 0
 var hordes := 0
+# The horde that comes next, or is on, was called and not brought by the clock.
+var asked := false
 var _left := 0.0
 var _alone := 0.0
 var _quiet := false
+var _shut := false
 var _rolled := 0.0
 var _rest_s := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -38,6 +43,20 @@ var _rng := RandomNumberGenerator.new()
 func _init(seed_value: int) -> void:
 	_rng.seed = seed_value
 	_enter(Phase.BUILD)
+
+
+## Could a horde be called now?
+func is_open() -> bool:
+	return phase == Phase.BUILD and not asked and not _shut and heat < PEAK
+
+
+## Brings the next horde forward: its sign goes up with the next step. False while it can not come.
+func bring_forward() -> bool:
+	if not is_open():
+		return false
+	asked = true
+	_left = 0.0
+	return true
 
 
 # `share` is the part of full health a blow took.
@@ -51,6 +70,7 @@ func hurt(share: float) -> void:
 func advance(delta: float, engaged: bool, rolled_m: float, held := false, near := false) -> void:
 	var quiet := _quiet
 	_quiet = false
+	_shut = held or quiet
 	if not engaged:
 		heat = maxf(0.0, heat - DECAY_PER_S * delta)
 	if held and phase != Phase.SIGN:
@@ -128,9 +148,10 @@ func _enter(next: Phase) -> void:
 		Phase.BUILD:
 			_left = _rng.randf_range(BUILD_S.x, BUILD_S.y)
 			_rest_s = 0.0
+			asked = false
 		Phase.SIGN:
 			_left = SIGN_S
-			called = maxi(HORDE_GROUPS.x, owed)
+			called = maxi(ASKED_GROUPS if asked else HORDE_GROUPS.x, owed)
 			owed = 0
 			hordes += 1
 		Phase.HORDE:
