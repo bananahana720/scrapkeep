@@ -638,7 +638,7 @@ func _torn() -> void:
 	var was: bool = driver.booms.standing[0]
 	driver.booms.standing[0] = false
 	await _frames(2)
-	var _a := t.eq("the pump: a torn cap draws no mark", driver.pressure.caps.has(driver._foot(0)), false)
+	var _a := t.eq("the pump: a torn cap draws no mark", driver.pressure.caps.has(driver.foot(0)), false)
 	driver.booms.standing[0] = was
 
 
