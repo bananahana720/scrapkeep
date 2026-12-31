@@ -530,6 +530,11 @@ func _check_siege_mortar() -> void:
 	var sources: Array = _combat._cannon.map(func(e): return e["source"])
 	_t.eq("shell 1 is special, shells 2-3 are item_proc", sources, ["special", "item_proc", "item_proc"])
 	var all_safe: bool = _combat._cannon.all(func(e): return RelicSwaps.player_color_safe(e["hazards"][0].color))
+	var shells: Array = _combat._cannon.map(func(e): return e["hazards"][0])
+	_t.check("each shell hurts as far as its ring is drawn", shells.all(func(h): return is_equal_approx(h.r_out, RelicSwaps.MORTAR_RADIUS)), str(shells.map(func(h): return h.r_out)))
+	var at: Vector3 = shape["centre"]
+	_t.eq("one spot takes one shell", shells.filter(func(h): return Vector2(h.centre.x - at.x, h.centre.z - at.z).length() < h.r_out).size(), 1)
+	_t.check("and less of it than of a plate, which has to be near", RelicSwaps.MORTAR_DAMAGE_MAX < Weapons.PLATE_DAMAGE_MAX)
 	_t.check("all mortar hazards use player-safe colour (never HAZARD)", all_safe, "")
 	_t.check("ball velocity untouched", _player.state.velocity == vel_before, "")
 

@@ -63,11 +63,14 @@ const TAPE_ECHO_MULT := 0.65
 
 const MORTAR_REACH_MIN := 10.0
 const MORTAR_REACH_MAX := 26.0
-const MORTAR_RADIUS := 6.5
+# As far as a shell hurts: the blast has the half band of a rush.
+const MORTAR_RADIUS := MindAttacks.RUSH_HALF_BAND
+# The second and third shell land beside the first, so that no machine takes two of them whole.
+const MORTAR_ASIDE_M := 6.0
 const MORTAR_SHELLS := 3
 const MORTAR_STAGGER_S := 0.22
-const MORTAR_DAMAGE_MIN := 18.0
-const MORTAR_DAMAGE_MAX := 32.0
+const MORTAR_DAMAGE_MIN := 14.0
+const MORTAR_DAMAGE_MAX := 26.0
 
 const ORBIT_ORBS := 3
 const ORBIT_RADIUS := 5.5
@@ -774,7 +777,7 @@ func _fire_cannon_mortar(f: float, shape: Dictionary) -> void:
 	var damage := AbilityState.Gauge.scaled(f, MORTAR_DAMAGE_MIN, MORTAR_DAMAGE_MAX)
 	for i in MORTAR_SHELLS:
 		var angle := TAU * float(i) / float(MORTAR_SHELLS)
-		var ring_at := centre + (Vector3(cos(angle), 0.0, sin(angle)) * 2.2 if i > 0 else Vector3.ZERO)
+		var ring_at := centre + (Vector3(cos(angle), 0.0, sin(angle)) * MORTAR_ASIDE_M if i > 0 else Vector3.ZERO)
 		var shell_source := "special" if i == 0 else "item_proc"
 		var shell_dmg := damage if i == 0 else damage * 0.65
 		if i == 0:

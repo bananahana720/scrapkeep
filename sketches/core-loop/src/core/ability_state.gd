@@ -50,6 +50,9 @@ const SILENCED := [SPECIAL, LINE]
 const VARIANT_CAST := 0.5
 const UNSTARTED := ""
 
+# Rivet's punch, plain and with hot rounds.
+const LINE_DRIVES: Array[String] = ["line_drive", "rail_vault"]
+
 const ABILITIES := {
 	"arc_caster": {"icon": "ab_sable_weapon", "cooldown": 0.0, "mounted": "pylon_turret"},
 	"arc_ring": {"icon": "ab_sable_weapon", "cooldown": 0.0, "mounted": "pylon_turret", "pattern": "arc_caster", "mutation": "arc_ring"},
