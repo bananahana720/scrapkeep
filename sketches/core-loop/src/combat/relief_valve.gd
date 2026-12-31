@@ -15,13 +15,14 @@ const SPIN := 3.5
 const STOPS_S := 1.1
 
 var wheel := Node3D.new()
+# Its middle is the foot that is bolted to what it hangs from.
+var body := BODY.instantiate() as Node3D
 var target: Node3D
 # Seconds since a shot shut it.
 var spun := INF
 
 
 func _init() -> void:
-	var body := BODY.instantiate() as Node3D
 	add_child(body)
 	body.scale = Vector3.ONE * SIZE
 	# Its foot is bolted to what it hangs from.

@@ -23,6 +23,7 @@ const DANGER := 8.0
 const WARM := Color(1.0, 0.52, 0.12)
 # The relief valve hangs this high in its mouth, a little on the bowl's side of the arch.
 const VALVE_UP := 11.0
+const PIPE_ENDS_M := 0.8
 const VALVE_OUT := 1.6
 const LINE_M := 6.0
 const LINE_SLACK_M := 1.5
@@ -457,7 +458,9 @@ func _valve(lip: Transform3D, floor_y: float, into: Vector3, pointed: bool) -> v
 	at.y = floor_y + VALVE_UP
 	valve.global_transform = Transform3D(Basis.looking_at(-out, Vector3.UP), at)
 	var crown := (POINTED_CROWN if pointed else ROUND_CROWN)[-1].y
-	_beam(valve, at + Vector3.UP * ReliefValve.SIZE * 0.6, Vector3(at.x, floor_y + crown, at.z))
+	# The pipe comes down out of the arch onto its foot and ends inside the arch.
+	var foot := valve.body.global_position
+	_beam(valve, foot + Vector3.DOWN * 0.3, Vector3(foot.x, floor_y + crown - PIPE_ENDS_M, foot.z))
 	valves.append(valve)
 
 
