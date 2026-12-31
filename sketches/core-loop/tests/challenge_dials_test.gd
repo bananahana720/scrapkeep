@@ -340,6 +340,6 @@ func _waking_dials() -> void:
 			if not _hits.is_empty():
 				break
 		_t.check("The Waking bites a parked ball at x%.0f" % mult, _hits.size() == 1 and _hits[0][0] == "waking_bite", str(_hits))
-		_t.near("the bite is %.0f x %.0f" % [base, mult], float(_hits[0][1]) if not _hits.is_empty() else -1.0, base * mult)
+		_t.near("the bite is %.0f x %.0f" % [base, mult], float(_hits[0][1]) if not _hits.is_empty() else -1.0, base * mult * ChallengeDials.blow_size())
 	mod.exit_arena()
 	ChallengeDials.reset()

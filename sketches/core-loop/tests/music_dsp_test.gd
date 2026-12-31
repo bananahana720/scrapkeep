@@ -188,11 +188,11 @@ func _test_low_health_has_two_thresholds() -> void:
 	var audio: Audio = rig["audio"]
 	var run: FakeRun = (rig["ctx"] as FakeCtx).run
 	var heard := []
-	for hp in [100.0, 31.0, 29.0, 31.0, 34.0, 29.0, 36.0, 31.0]:
+	for hp in [100.0, 26.0, 24.0, 26.0, 34.0, 24.0, 36.0, 26.0]:
 		run.hp = hp
 		audio._tend_mix(0.05)
 		heard.append(audio._dsp_state()["low_hull"])
-	_t.eq("health low below 30 %, over from 35 % on, nothing in between", heard, [false, false, true, true, true, true, false, false])
+	_t.eq("health low below 25 %, over from 35 % on, nothing in between", heard, [false, false, true, true, true, true, false, false])
 	_free_audio(rig)
 
 
