@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { pack } from "./batch-look.mjs";
+import { gamesAtATime, nothingFilmed, pack } from "./batch-look.mjs";
 import { answers, paired, sameMoment, verdicts } from "./lib/look-pairs.mjs";
 
 function inFolder(use) {
@@ -84,3 +84,13 @@ test("the key turns left and right back into old and new", () =>
       ["worse", "better", "same", "missing", "differs"],
     );
   }));
+
+test("a call that films nothing is a failure, not a clean result", () => {
+  const filmed = [{ name: "stage1 ram0" }, { name: "stage1 road0" }];
+  assert.equal(nothingFilmed(filmed, "ram,road"), "");
+  assert.equal(nothingFilmed(filmed), "");
+  assert.match(nothingFilmed([]), /no moment/);
+  assert.match(nothingFilmed(filmed, "ram,rma"), /starts with rma/);
+  assert.equal(gamesAtATime("2"), 2);
+  for (const wrong of ["two", "0", "1.5"]) assert.throws(() => gamesAtATime(wrong), /--games/);
+});

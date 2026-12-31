@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { randomInt } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { isMain, REPO_ROOT, runPool } from "./lib/cli.mjs";
@@ -30,7 +30,8 @@ const HELP = `Film the same few moments of every park and arena in two versions 
   node scripts/batch-look.mjs <old full SHA> <new full SHA>
   node scripts/batch-look.mjs --verdict <out folder> --answers <file>
 
-The first call makes two throwaway checkouts, films both without window or sound and prints one line for each moment:
+The first call makes two checkouts in the out folder, films both without
+window or sound, removes the checkouts and prints one line for each moment:
   same      nothing changed in the picture. Nobody has to look
   look      it changed: pairs/NNNa.jpg, b, c show both versions side by side, and nobody is told which one is new
   apart     the two versions do not show the same moment. The call fails
@@ -81,18 +82,37 @@ function run(command, args, options = {}) {
   return done.stdout;
 }
 
-function checkout(sha, fault = "") {
+function clear(tree) {
+  if (!existsSync(tree)) return;
+  gitExec(["worktree", "remove", "--force", tree], { cwd: REPO_ROOT });
+  rmSync(tree, { recursive: true, force: true });
+}
+
+function checkout(tree, sha, fault = "") {
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`Expected a full SHA, not ${sha}`);
-  const tree = path.join(HOME, "trees", fault ? `${sha}-${path.parse(fault).name}` : sha);
-  if (!existsSync(tree)) {
-    gitExec(["worktree", "add", "--detach", tree, sha], { cwd: REPO_ROOT });
-    if (fault) gitExec(["apply", path.resolve(fault)], { cwd: tree });
-  }
+  clear(tree);
+  gitExec(["worktree", "add", "--detach", tree, sha], { cwd: REPO_ROOT });
+  if (fault) gitExec(["apply", path.resolve(fault)], { cwd: tree });
   const at = gitExec(["rev-parse", "HEAD"], { cwd: tree });
   if (at !== sha) throw new Error(`${tree} stands at ${at}`);
   copyFileSync(path.join(REPO_ROOT, TOOL), path.join(tree, TOOL));
   run(process.execPath, ["scripts/import-stamp.mjs", "import"], { cwd: tree });
-  return tree;
+}
+
+export function nothingFilmed(moments, wanted = "") {
+  if (moments.length === 0) return "no moment was filmed";
+  const lost = wanted
+    .split(",")
+    .filter(
+      (start) => start && !moments.some(({ name }) => name.split(" ").pop().startsWith(start)),
+    );
+  return lost.length ? `no moment starts with ${lost.join(", ")}` : "";
+}
+
+export function gamesAtATime(text) {
+  const games = Number(text);
+  if (!Number.isInteger(games) || games < 1) throw new Error(`--games ${text} is not 1 or more`);
+  return games;
 }
 
 async function film(tree, session, { out, plan, lead, sparse, moments }) {
@@ -221,8 +241,8 @@ async function main(argv) {
   if (values.verdict) return void (process.exitCode = verdict(values.verdict, values.answers));
   const [oldSha, newSha] = positionals;
   if (!oldSha || !newSha) throw new Error(HELP);
+  const games = values.sparse ? 1 : gamesAtATime(values.games);
   await enterQueue({ cores: CORES.drawn, gb: 20, kind: "drawn", label: "batch-look" });
-  const trees = [checkout(oldSha), checkout(newSha, values.fault)];
   const name = [
     oldSha.slice(0, 10),
     newSha.slice(0, 10),
@@ -235,6 +255,8 @@ async function main(argv) {
   const plan = path.join(out, "plan");
   mkdirSync(plan, { recursive: true });
   const films = [[], []];
+  let failed;
+  const trees = ["old", "new"].map((side) => path.join(out, "trees", side));
   const jobs = (values.only ?? SESSIONS).flatMap((session) =>
     trees.map((tree, side) => async () => {
       const folder = path.join(out, side === 0 ? "old" : "new");
@@ -245,11 +267,26 @@ async function main(argv) {
         sparse: values.sparse,
         moments: values.moments,
       };
-      films[side].push(...(await film(tree, session, how)));
+      if (failed) return;
+      try {
+        films[side].push(...(await film(tree, session, how)));
+      } catch (error) {
+        failed ??= error;
+      }
     }),
   );
-  await runPool(jobs, values.sparse ? 1 : Number(values.games));
-  const report = pack(paired(films[0], films[1]), out, { all: values.all });
+  try {
+    checkout(trees[0], oldSha);
+    checkout(trees[1], newSha, values.fault);
+    await runPool(jobs, games);
+    if (failed) throw failed;
+  } finally {
+    trees.forEach(clear);
+  }
+  const moments = paired(films[0], films[1]);
+  const none = nothingFilmed(moments, values.moments);
+  if (none) throw new Error(none);
+  const report = pack(moments, out, { all: values.all });
   console.log(report.lines.join("\n"));
   const { key, apart } = report;
   console.log(
