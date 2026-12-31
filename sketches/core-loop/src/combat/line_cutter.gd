@@ -433,6 +433,7 @@ func _throw_disc() -> void:
 	if machine != null and not _disc.top_level:
 		machine.call(&"show_load", 0.0)
 		_disc.visible = true
+		_disc.top_level = true
 		_disc.basis = Basis.from_scale(Vector3.ONE * body_size)
 	_disc.top_level = true
 

@@ -14,6 +14,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const LineCutter := preload("res://src/combat/line_cutter.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const KiteDrone := preload("res://src/combat/kite_drone.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const T := preload("res://tests/support/t.gd")
@@ -127,6 +128,10 @@ func _run() -> void:
 	await _all_move()
 	await _throw()
 	await _throws_its_disc()
+	await _big_one_throws_no_bigger_disc()
+	await _throws_a_line_and_reloads()
+	await _sails_on_the_wind()
+	await _crest_sits_on_it()
 	await _drops_like_a_dart()
 	await _interrupted()
 	await _reduced_motion()
@@ -442,6 +447,86 @@ func _throws_its_disc() -> void:
 	_says("while it flies there is no second one on the arm", doubled == 0, "%d ticks" % doubled)
 	_says("the disc that came home lies on the arm again", machine.shows_load())
 	enemy.free()
+
+
+# The disc of a machine that leads a pack is as big in the air as on its arm.
+func _big_one_throws_no_bigger_disc() -> void:
+	var enemy: LineCutter = await _spawn("line_cutter", CLOSE.line_cutter)
+	enemy.take_rank({"size": 1.4})
+	enemy.next_attack = "boomerang"
+	var size := 0.0
+	for i in 480:
+		await physics_frame
+		if enemy.flying_disc() != null:
+			size = enemy.flying_disc().global_basis.get_scale().x
+			break
+	_says("a leader's disc is as big in the air as on its arm", absf(size - 1.4) < 0.01, "%.2f" % size)
+	enemy.free()
+
+
+# The throw that does not come back: the disc turns ever faster in the warning, the blow is held while it flies, and the
+# arm stays empty until it takes a new one.
+func _throws_a_line_and_reloads() -> void:
+	var enemy: LineCutter = await _spawn("line_cutter", CLOSE.line_cutter)
+	enemy.set("_boomerang", false)
+	var machine: MachineBody = enemy.machine
+	enemy.next_attack = "line"
+	var spun := 0.0
+	var flew := 0
+	var held := 0
+	var empty := 0
+	for i in 720:
+		enemy._player().kit.hooked = flew == 0
+		await physics_frame
+		if machine.clip == "windup":
+			spun = maxf(spun, float(machine.get("_spin")))
+		if enemy.flying_disc() != null:
+			flew += 1
+			held += int(machine.clip == "strike")
+		elif flew > 0:
+			if machine.shows_load():
+				break
+			empty += 1
+	_says("the disc turns in the warning", spun > 1.0, "%.1f" % spun)
+	_says("the cutter holds the blow while its disc flies", flew > 30 and held >= flew - 2, "%d of %d ticks" % [held, flew])
+	_says("then its arm is empty for a while, and has a new one", empty > 30 and machine.shows_load(), "%d ticks" % empty)
+	enemy.free()
+
+
+func _sails_on_the_wind() -> void:
+	var enemy: KiteDrone = await _spawn("kite_drone", CLOSE.kite_drone)
+	var machine: MachineBody = enemy.machine
+	var swing := {"KiteWingR": 0.0, "KiteTail1": 0.0}
+	var from := {}
+	for i in 60:
+		await physics_frame
+		if machine.clip != "rest":
+			from.clear()
+			continue
+		for part: String in swing:
+			var turn := machine.skeleton.get_bone_pose_rotation(machine.skeleton.find_bone(part))
+			if not from.has(part):
+				from[part] = turn
+			swing[part] = maxf(float(swing[part]), (from[part] as Quaternion).angle_to(turn))
+	_says("the kite's wings beat and its tail waves", float(swing.KiteWingR) > 0.05 and float(swing.KiteTail1) > 0.1, str(swing))
+	enemy.set("_bank", 0.4)
+	enemy._pose()
+	_says("it lies over in a turn", is_equal_approx(machine.bank, -0.4))
+	enemy.free()
+
+
+func _crest_sits_on_it() -> void:
+	for kind: String in ["line_cutter", "kite_drone"]:
+		var enemy := await _spawn(kind)
+		var crest := Vector3.UP * EliteAffixes.mount_y_for(kind, enemy.half_height)
+		var gap := INF
+		var faces: PackedVector3Array = enemy.machine.crowd_mesh(enemy.reaction_pivot).get_faces()
+		for i in range(0, faces.size(), 3):
+			var hit: Variant = Geometry3D.segment_intersects_triangle(crest + Vector3.UP * 0.5, crest + Vector3.DOWN * 3.0, faces[i], faces[i + 1], faces[i + 2])
+			if hit is Vector3:
+				gap = minf(gap, crest.y - (hit as Vector3).y)
+		_says("the elite crest of the %s stands on it" % kind, absf(gap) < 0.22, "%.2f m above it" % gap)
+		enemy.free()
 
 
 # The wings stand up for the warning and lie back for the drop. That is all one sees of it against the sky.
