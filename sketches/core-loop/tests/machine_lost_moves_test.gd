@@ -218,15 +218,24 @@ func _drill() -> void:
 	_check("and closes after it", teeth != null and not teeth.visible)
 
 	drill.attack_range = 0.0
+	# A large one that has turned: the plate leaves as it sat.
+	drill.take_rank({"size": 1.4})
+	await _frames(2)
+	var worn: Transform3D = body.parts().filter(func(row: Dictionary) -> bool: return row.name == "Part_Shield")[0].at
 	drill.on_struck("ram", "", {"full": true})
 	var plates := _plates()
 	_eq("a full hit throws the plate", plates.size(), 1)
 	_eq("it is off the machine", _on_it(body, ["Part_Shield"]), 0)
 	if plates.size() == 1:
-		var plate: MeshInstance3D = plates[0].find_children("*", "MeshInstance3D", true, false)[0]
+		var flung: Node3D = plates[0]
+		var plate: MeshInstance3D = flung.find_children("*", "MeshInstance3D", true, false)[0]
 		var from := plate.global_position
 		var drawn: MeshInstance3D = plate if plate.mesh != null else plate.find_children("*", "MeshInstance3D", true, false)[0]
 		var paint: Material = drawn.material_override if drawn.material_override != null else drawn.get_active_material(0)
+		var left := drawn.global_transform
+		var grown := absf(left.basis.get_scale().x / worn.basis.get_scale().x - 1.0)
+		var turned_by := left.basis.get_rotation_quaternion().angle_to(worn.basis.get_rotation_quaternion())
+		_check("it leaves as large as it sat and turned the same way", grown < 0.01 and turned_by < 0.05, "%.2f, %.2f rad" % [grown, turned_by])
 		# A paint that is worn loose already is handed back as it is. Any other comes back as a copy.
 		_check("in the paint of a loose piece", paint != null and LoosePaint.of(paint) == paint and LoosePaint.refused().is_empty())
 		await _frames(15)

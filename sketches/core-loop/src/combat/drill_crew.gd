@@ -402,9 +402,7 @@ func shed_plate() -> bool:
 	elif machine != null:
 		var loose: Node3D = machine.take_off("Part_Shield")
 		if loose != null:
-			var at := Transform3D(Basis.IDENTITY, loose.position)
-			loose.position = Vector3.ZERO
-			var flung := EnemyMotion.fling_plate(loose, at, self, world_root, _real_ball(), _shed_floor())
+			var flung := EnemyMotion.fling_plate(loose, loose.transform, self, world_root, _real_ball(), _shed_floor())
 			if flung != null:
 				flung.name = "FlungDrillPlate"
 	return true
