@@ -65,6 +65,10 @@ The full screen rules, with their sources, checks and gaps, are P1 to P12 in [pr
 - A warning is made clear by its character, not by being louder than the ball's own blow. You can tell who is attacking.
 - Sounds that repeat may vary. Warnings, rewards and tuned sounds never do, because their exact sound is the message.
 - The music keeps its room. The chosen tracks stand.
+- Each world has its own musical character, not a variation of the first world's. World by world the stakes and the intensity rise. The common ground is jazzy electro you could dance to.
+- Every harder phase of a boss answers in the music: a build, a drop you feel, then more energy than before. A hollow, thin or missing drop is a fault.
+- Fit a take to the tempo by resampling. Time-stretching and stereo widening were tried and rejected by ear: both made it hollow.
+- Numbers find faults in music, they do not choose it. The owner picks by ear, from takes without names.
 
 ## Speed
 
