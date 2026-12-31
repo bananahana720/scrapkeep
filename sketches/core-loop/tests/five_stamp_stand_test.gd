@@ -11,6 +11,9 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const World := preload("res://src/world/world.gd")
+const Flow := preload("res://src/core/flow.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const Foe := preload("res://src/combat/enemy.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const T := preload("res://tests/support/t.gd")
@@ -19,10 +22,12 @@ const PARK := "park_sinkhole"
 const SITE := "sinkhole_mb_late"
 const KIND := "five_stamp"
 const SPARE_M := 2.0
+const BUILT_TICKS := 600
 
 var _t := T.new("five_stamp_stand_test")
 var _game: Game
 var _world: World
+var _flow: Flow
 
 
 func _initialize() -> void:
@@ -51,14 +56,15 @@ func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
 	_game.ctx.calm = true
-	_game.flow.press_start()
-	_game.flow.choose_class(0)
-	_game.flow.enter_stage(STAGE, Vector3.ZERO, false)
+	_flow = _game.flow
+	_flow.press_start()
+	_flow.choose_class(0)
+	_flow.enter_stage(STAGE, Vector3.ZERO, false)
 	_world = _game.world
-	for i in 600:
+	var ticks := 0
+	while _world.miniboss_stands.is_empty() and ticks < BUILT_TICKS:
 		await physics_frame
-		if not _world.miniboss_stands.is_empty():
-			break
+		ticks += 1
 	_eq("it waits in its park", _ids(_world.miniboss_stands), [SITE])
 	if not _world.miniboss_stands.is_empty():
 		await _meets()
@@ -87,7 +93,7 @@ func _ball_at(at: Vector3) -> int:
 
 # As at the start of the park, also after Continue.
 func _park_starts() -> void:
-	var _begun: Variant = _world.call(&"_start_events", _game.flow.stage_def(), STAGE)
+	var _begun: Variant = _world.call(&"_start_events", _flow.stage_def(), STAGE)
 
 
 func _meets() -> void:
@@ -115,9 +121,11 @@ func _meets() -> void:
 	_park_starts()
 	_eq("left unbeaten it waits again", _ids(_world.miniboss_stands), [SITE])
 	# This time the ball really lies there, and the park runs.
-	var lies: Vector3 = _game.ctx.terrain.drop_point(near.x, near.z, 1.05)
+	var ground: Terrain = _game.ctx.terrain
+	var ball: PlayerBall = _game.player
+	var lies := ground.drop_point(near.x, near.z, 1.05)
 	for i in 30:
-		_game.player.reset_to(lies)
+		ball.reset_to(lies)
 		await physics_frame
 		if not _mills().is_empty():
 			break
