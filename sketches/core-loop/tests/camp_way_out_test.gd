@@ -168,7 +168,7 @@ func _up_the_rock(row: Array) -> void:
 			_source.hold = {}
 			_source.press = {}
 		await physics_frame
-		if _game.launch_take.busy() or _game.flow.state_name() != "title":
+		if _begun():
 			end = "run"
 			break
 		if _hub.has_node("CampRescue"):
@@ -196,13 +196,7 @@ func _up_the_rock(row: Array) -> void:
 	_t.check("%s there is rock under the ball all the way" % label, nothing == 0 and sunk < APART_M, "%d steps over nothing, %.2f m sunk" % [nothing, sunk])
 	_t.check("%s it is the rock one sees beyond the rim" % label, apart <= APART_M, "%.2f m at %s" % [apart, apart_at.round()])
 	_t.check("%s the ball comes back" % label, end == "in Camp" or end == "run" and last.z < Gate.GONE_Z or end == "dark" and maxf(absf(last.x), last.z) > _hub.TOO_FAR_M - 5.0, "%s at %s" % [end, last.round()])
-	if _game.launch_take.busy():
-		_game.launch_take.set_process(false)
-		await _ride_out()
-	if _game.flow.state_name() != "title":
-		_game.flow.show_title()
-		for i in 3:
-			await process_frame
+	await _end_run()
 
 
 func _solid_under() -> bool:
@@ -227,14 +221,11 @@ func _rock() -> void:
 			_game.camera.snap(way)
 			_press_on(i)
 			await physics_frame
-			if _game.launch_take.busy() or _game.flow.state_name() != "title":
+			if _begun():
 				last = _here()
 				if not _rolled_out(last):
 					strayed.append([row, last.round()])
-				await _ride_out()
-				_game.flow.show_title()
-				for n in 3:
-					await process_frame
+				await _end_run()
 				await _walk_in()
 				break
 			if _here().distance_to(last) > 8.0:
@@ -246,7 +237,22 @@ func _rock() -> void:
 	_source.hold = {}
 	_t.check("nobody is put back at the sides", thrown_back.is_empty(), str(thrown_back))
 	_t.check("the rock holds a ball at full boost", too_far.is_empty(), str(too_far))
-	_t.check("and none of that starts a run beside the way out", strayed.is_empty() and _game.flow.state_name() == "title", "%s, %s" % [strayed, _game.flow.state_name()])
+	_t.eq("a run starts only where the way out is", str(strayed), "[]")
+	_t.eq("and none of that ends in a run", _game.flow.state_name(), "title")
+
+
+func _begun() -> bool:
+	return _game.launch_take.busy() or _game.flow.state_name() != "title"
+
+
+func _end_run() -> void:
+	if _game.launch_take.busy():
+		_game.launch_take.set_process(false)
+		await _ride_out()
+	if _game.flow.state_name() != "title":
+		_game.flow.show_title()
+		for i in 3:
+			await process_frame
 
 
 func _rolled_out(at: Vector3) -> bool:
