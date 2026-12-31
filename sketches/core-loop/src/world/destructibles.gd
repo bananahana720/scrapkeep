@@ -8,6 +8,7 @@ const WorkStrokes := preload("res://src/world/work_strokes.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
 const Consumables := preload("res://src/build/consumables.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -41,6 +42,11 @@ const CAMP_DAMAGE_GAP_S := 0.05
 const BOLT_CAMP_MULT := 2.0
 const CAMP_DEBRIS_CAP := 24
 const CAMP_DEBRIS_LIFE := 2.4
+# What a blast throws: the lid straight up, tumbling end over end, the torn strip low and to the side.
+const BLOWN := {
+	"Lid": {"lift": 17.0, "fwd": 0.1, "side": 1.6, "spin": Vector3(9.0, 1.2, 3.0), "half_h": 0.1, "flat": true, "life": 4.0},
+	"Strip": {"lift": 7.0, "fwd": 0.3, "side": -6.0, "spin": Vector3(-6.0, 3.0, 5.0), "half_h": 0.12, "flat": true, "life": 3.4},
+}
 const CAMP_DUST_POOL := 14
 const CAMP_DUST_LIFE := 1.35
 const CAMP_DOOR_MAX_RAD := 1.55
@@ -259,6 +265,8 @@ class CampDebris extends RefCounted:
 	var base_scale := Vector3.ONE
 	var roll := false
 	var half_h := 0.45
+	# A plate comes to rest on a face, not on its edge.
+	var flat := false
 	var settled := false
 
 
@@ -1307,6 +1315,8 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 # A fuel drum hurts the machines beside it, never the ball: a shot at the right moment takes a crowd that rolls past a line of them.
 func _blow_up(p: Piece) -> void:
 	var at := p.centre
+	if not _no_visuals:
+		WorldFx.fire("drum_blast", at)
 	if is_instance_valid(_events) and _events.has_signal("world_fact"):
 		var _sent := _events.emit_signal("world_fact", "fuel_drum_blew", at)
 	if not is_inside_tree():
@@ -1644,13 +1654,18 @@ func _register(row: Dictionary) -> Piece:
 	p.fly_parts = (fly as Array).duplicate(true) if fly is Array else []
 	if row.has("parts") and p.visual != null:
 		p.fly_parts = _hang_parts(p.visual, row["parts"], _model_foot(row["model"]), row.get("stays", []))
+	p.blast_m = float(row.get("blast_m", 0.0))
+	if p.blast_m > 0.0:
+		for part: Dictionary in p.fly_parts:
+			part.merge(BLOWN.get(part["node"], {}), true)
+		if not _no_visuals:
+			WorldFx.prepare("drum_blast")
 	for spec: Variant in p.fly_parts:
 		var part: Node = p.visual.find_child(String(spec.get("node", "")), true, false) if spec is Dictionary and is_instance_valid(p.visual) else null
 		if part is Node3D:
 			LoosePaint.prepare(part, self)
 	p.sets_off = row.get("sets_off", [])
 	p.fuse_s = float(row.get("fuse_s", 0.0))
-	p.blast_m = float(row.get("blast_m", 0.0))
 	p.shot_breaks = p.tier == TIER_MIN and p.max_hp <= 0.0 and p.only_by == ""
 	p.door_axis = String(row.get("door_axis", "y"))
 	p.spin_axis = (row.get("spin_axis", Vector3.UP) as Vector3).normalized()
@@ -2008,7 +2023,9 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		var part := entry["part"] as Node3D
 		var spec := entry["spec"] as Dictionary
 		var rank_frac := float(rank) / float(total) if picked.size() > 1 else 0.0
-		var near_boost := lerpf(1.28, 0.62, rank_frac)
+		# What a blast throws goes as far wherever the hit came from.
+		var graded := p.blast_m <= 0.0
+		var near_boost := lerpf(1.28, 0.62, rank_frac) if graded else 1.0
 		while _camp_debris.size() >= CAMP_DEBRIS_CAP:
 			_retire_debris(_camp_debris.pop_front())
 		var xf := part.global_transform
@@ -2026,11 +2043,12 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		cd.pos = xf.origin
 		cd.base_scale = part.scale
 		cd.ground = ground_y
-		cd.half_h = 0.48
+		cd.half_h = float(spec.get("half_h", 0.48))
+		cd.flat = bool(spec.get("flat", false))
 		cd.roll = bool(spec.get("roll", false))
-		cd.life = CAMP_DEBRIS_LIFE * (0.7 if calm else 1.0)
+		cd.life = float(spec.get("life", CAMP_DEBRIS_LIFE)) * (0.7 if calm else 1.0)
 		var f_mult := float(spec.get("fwd", 0.85)) * near_boost
-		var lift := float(spec.get("lift", 4.2)) * lerpf(1.18, 0.72, rank_frac) * (0.3 if calm else 1.0)
+		var lift := float(spec.get("lift", 4.2)) * (lerpf(1.18, 0.72, rank_frac) if graded else 1.0) * (0.3 if calm else 1.0)
 		var side := float(spec.get("side", 0.0)) * (0.3 if calm else 1.0)
 		# Throw outward from impact point blended strongly along the ball's path.
 		var from_hit := xf.origin - at
@@ -2147,6 +2165,9 @@ func _run_fx(delta: float) -> void:
 			if absf(cd.vel.y) < 1.2:
 				cd.vel.y = 0.0
 			cd.spin *= skid
+			if cd.flat:
+				cd.node.rotation.x = lerp_angle(cd.node.rotation.x, roundf(cd.node.rotation.x / PI) * PI, 0.3)
+				cd.node.rotation.z = lerp_angle(cd.node.rotation.z, roundf(cd.node.rotation.z / PI) * PI, 0.3)
 		cd.node.position = cd.pos
 		cd.node.rotation += cd.spin * delta
 		var fade_from := cd.life * 0.65

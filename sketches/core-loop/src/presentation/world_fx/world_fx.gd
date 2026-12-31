@@ -356,10 +356,16 @@ func _add(id: String) -> GPUParticles3D:
 	return p
 
 
+# How many of one burst can hang in the air at once.
+static func pool_of(id: String) -> int:
+	var spec: Dictionary = Specs.SPECS[id]
+	return int(spec.get("pool", BURST_POOL))
+
+
 func _pool(id: String) -> Array:
 	if not _bursts.has(id):
 		var pool: Array[GPUParticles3D] = []
-		for i in BURST_POOL:
+		for i in pool_of(id):
 			pool.append(_add(id))
 		_bursts[id] = pool
 		_next[id] = 0
@@ -369,7 +375,7 @@ func _pool(id: String) -> Array:
 func _burst(id: String) -> GPUParticles3D:
 	var pool := _pool(id)
 	var i: int = _next[id]
-	_next[id] = (i + 1) % BURST_POOL
+	_next[id] = (i + 1) % pool.size()
 	return pool[i]
 
 

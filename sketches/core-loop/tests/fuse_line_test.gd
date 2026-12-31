@@ -7,6 +7,7 @@ extends SceneTree
 #   a drum with a blast hurts the machine beside it once and not the one farther off;
 #   a shot by the player's own hand breaks a piece that a roll would break, and one that a companion fires does not;
 #   the park is torn down while a fuse burns, and nothing in the next one breaks.
+#   a drum that goes off leaves its hull open and low on the ground, throws its lid higher than the ball rolls, and the lid lands flat.
 # And in the Flume's own rows every line reaches its last piece from either end.
 
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -87,6 +88,7 @@ func _run() -> void:
 	_t.check("a fuse does not burn on into the next park", _broken(mod, line) == 0, "%d broken" % _broken(mod, line))
 	_blast(mod)
 	_shot(mod)
+	_lid(mod)
 	mod.teardown()
 	mod.free()
 	_flume_lines()
@@ -127,6 +129,37 @@ func _shot(mod: Destructibles) -> void:
 		var _hit := mod.on_damage(Vector3(x - 0.9, 1.0, 0.0), 1.0, 5.0, "damage", Vector3.RIGHT)
 	_t.check("the player's own shot breaks it", _broken(mod, ["a"]) == 1)
 	_t.check("but nothing heavier, and no gate that asks for a slam", _broken(mod, ["heavy", "gate"]) == 0)
+
+
+# The Flume's own drum row, drawn.
+func _lid(mod: Destructibles) -> void:
+	var row: Dictionary = {}
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_flume.json"))
+	for each: Dictionary in park["destructible_rows"]:
+		if row.is_empty() and float(each.get("blast_m", 0.0)) > 0.0:
+			row = each.duplicate(true)
+	row["at"] = [0.0, 1.16, 0.0]
+	row["sets_off"] = []
+	mod.build([row], {"root": root})
+	mod.finish_build()
+	_break(mod, String(row["id"]))
+	var lid: Node3D = mod.find_child("Lid", true, false)
+	var hull: MeshInstance3D = null
+	for each: MeshInstance3D in mod.find_children("Hull", "MeshInstance3D", true, false):
+		if each.is_visible_in_tree():
+			hull = each
+	_t.check("the open hull stays, low enough to roll over", hull != null and (hull.global_transform * hull.get_aabb()).end.y < 0.5)
+	_t.check("and the lid is loose", lid != null and lid.is_visible_in_tree())
+	if lid == null:
+		return
+	var top := 0.0
+	var still := INF
+	for i in ceili(2.5 / TICK):
+		mod._process(TICK)
+		top = maxf(top, lid.global_position.y)
+		still = lid.global_position.y
+	_t.check("it flies up", top > 6.0 and top < 12.0, "%.1f m" % top)
+	_t.check("and comes down flat", still < 0.4 and absf(lid.global_basis.y.normalized().y) > 0.95, "%.2f m up, %.2f" % [still, lid.global_basis.y.normalized().y])
 
 
 func _flume_lines() -> void:

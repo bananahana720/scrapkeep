@@ -58541,6 +58541,28 @@
    "exception_why": "Uses sluice_iron and signal_orange (2 draws)."
   },
   {
+   "id": "yard_drum_blown",
+   "path": "res://assets/models/world_one/yard_drum_blown.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/park/park_flume.json (fuel drum after it went off)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [
+     4.6,
+     2.43,
+     4.6
+    ],
+    "note": "Hull split at its seam and opened out, under 0.5 m high; Lid and Strip fly off."
+   },
+   "exception": {
+    "tris": 700,
+    "verts": 1600,
+    "draws": 3
+   },
+   "exception_why": "Hull stays while Lid and Strip fly on their own (3 draws)."
+  },
+  {
    "id": "yard_drum_broken",
    "path": "res://assets/models/world_one/yard_drum_broken.glb",
    "class": "prop",
@@ -71565,6 +71587,7 @@
   "yard_crate",
   "yard_crate_broken",
   "yard_drum",
+  "yard_drum_blown",
   "yard_drum_broken",
   "yard_mooring_eye",
   "yard_rope",
