@@ -438,7 +438,7 @@ func _mark(warden, ball: Vector3) -> void:
 		warden.fleet.events().world_fact.emit("caisson_vent", at)
 		if what == Phrase.BOTH:
 			# Two distinct places, even if the ball stopped after landing.
-			var other := ball
+			var other := _in_bowl(ball)
 			if ((ball - aim) * Vector3(1, 0, 1)).length() < 18.0:
 				other = aim + ((centre - aim).normalized() if aim != centre else Vector3.BACK) * 19.0
 			if _roof(warden, other) and lit < 0 and _age < 1.5:
@@ -462,9 +462,9 @@ func _in_bowl(at: Vector3) -> Vector3:
 	return centre + ((at - centre) * Vector3(1, 0, 1)).limit_length(bowl.x - 4.0)
 
 
-# The valve over a lit mouth turns while he calls and until what he called has come down.
+# The valve over a lit mouth turns while he calls and until what he called has come down, but not while he lies open.
 func valve_turns() -> bool:
-	return lit >= 0 and (phrase.calling() or not rig.falls.is_empty())
+	return lit >= 0 and flying < 0 and not _warden.staggered() and (phrase.calling() or not rig.falls.is_empty())
 
 
 # The turning valve nearest to `ball` and how long it has turned, or an empty dictionary.
@@ -579,6 +579,7 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 			return
 		flying = riding
 		riding = -1
+		phrase.begin()
 		_nearest = INF
 		_age = 0.0
 		_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1, curve_of(bowl))

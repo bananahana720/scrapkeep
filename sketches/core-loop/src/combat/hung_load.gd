@@ -26,8 +26,8 @@ const FAR := 28.0
 const WHIP_S := 0.9
 # How near to it a shot has to pass.
 const SHOT_REACH := 3.0
-# These weapons end on the ground, so what passes under it on their way tears it down as well.
-const GROUND_WEAPONS := [Weapons.CANNON_LANE, Weapons.STICKY_CHARGE]
+# These weapons end on the ground or reach no higher than the ball, so what passes under it tears it down as well.
+const GROUND_WEAPONS := [Weapons.CANNON_LANE, Weapons.STICKY_CHARGE, Weapons.CLAW_SWEEP]
 # How much farther along the way it may hang when its own place is taken.
 const FARTHER := 8.0
 

@@ -2894,7 +2894,10 @@ func _rope_fight(target: Node3D, delta: float) -> void:
 				source.press["jump_pressed"] = true
 		_:
 			_goal = "roll to a wheel"
-			_act(at, null, delta)
+			if driver.threats() > 0 and _kit("boss_phrase"):
+				_through_phrase(at, driver.hanging(), delta)
+			else:
+				_act(at, null, delta)
 
 
 # One line for every rope, every blow and every hit taken, and the whole count in the stage's note.
