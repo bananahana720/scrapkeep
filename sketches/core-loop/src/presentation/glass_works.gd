@@ -5,6 +5,7 @@ extends Node3D
 const HeatWorks := preload("res://src/world/heat_works.gd")
 const GlassWare := preload("res://src/presentation/glass_ware.gd")
 const GlassHall := preload("res://src/presentation/glass_hall.gd")
+const GlassEye := preload("res://src/presentation/glass_eye.gd")
 const GATHER := preload("res://assets/models/kilns/glass_gather.glb")
 const MOLTEN := preload("res://assets/shaders/molten_glass.gdshader")
 
@@ -24,6 +25,7 @@ var _bubbles: Array[Dictionary] = []
 var _pieces: Array[GPUParticles3D] = []
 var _next := 0
 var _hall := GlassHall.new()
+var _ground := Callable()
 
 
 func _ready() -> void:
@@ -32,6 +34,7 @@ func _ready() -> void:
 
 # Everything that stays. What comes and goes with its row is made by view(). `ground` gives the height at x and z, if there is any.
 func dress(works: HeatWorks, ground: Callable) -> void:
+	_ground = ground
 	_hall.name = "GlassHall"
 	add_child(_hall)
 	_hall.dress(works.rows, ground)
@@ -55,6 +58,8 @@ func view(r: Dictionary) -> Node3D:
 		return GlassHall.pane(r)
 	if GlassHall.is_bench(r):
 		return GlassHall.bench(r)
+	if r.kind == "eye":
+		return GlassEye.view(r, _ground)
 	return null
 
 

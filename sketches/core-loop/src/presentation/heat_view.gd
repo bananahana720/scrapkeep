@@ -18,9 +18,6 @@ const SOOT := Color(0.03, 0.028, 0.03)
 const TRAIL_S := 0.67
 const STEAM_THIN_M := Vector2(6.0, 26.0)
 const FLAME_MPS := 6.0
-const EYE_REST := 0.12
-const EYE_BARS := 7
-const EYE_DEPTH := Color(0.10, 0.22, 0.20)
 const BELTS := 7
 # The ones below it would bar the door.
 const FIRST_BELT := 2
@@ -100,7 +97,6 @@ func _view(r: Dictionary) -> Node3D:
 	mesh.size = r.size
 	var color := GREY
 	var glow := 0.0
-	var up := 0.0
 	match r.kind:
 		"melt":
 			color = WAX
@@ -118,33 +114,6 @@ func _view(r: Dictionary) -> Node3D:
 		"lamp":
 			mesh.size = Vector3(1.2, 3.5, 1.2)
 			color = CLAY
-		"eye":
-			var glass := CylinderMesh.new()
-			glass.top_radius = r.size.x * 0.5
-			glass.bottom_radius = glass.top_radius
-			glass.height = 0.1
-			var rim := MeshInstance3D.new()
-			var iron := TorusMesh.new()
-			iron.inner_radius = glass.top_radius - 0.2
-			iron.outer_radius = glass.top_radius + 0.8
-			rim.mesh = iron
-			rim.scale.y = 0.2
-			rim.material_override = paint(SOOT, 0.0)
-			view.add_child(rim)
-			# The bars of the grate below, as they show through the glass.
-			for i in EYE_BARS:
-				var off := (float(i + 1) / (EYE_BARS + 1) * 2.0 - 1.0) * glass.top_radius
-				var bar := MeshInstance3D.new()
-				var iron_bar := BoxMesh.new()
-				iron_bar.size = Vector3(0.5, 0.02, 2.0 * sqrt(glass.top_radius * glass.top_radius - off * off))
-				bar.mesh = iron_bar
-				bar.position = Vector3(off, 0.05, 0.0)
-				bar.material_override = rim.material_override
-				view.add_child(bar)
-			view.mesh = glass
-			up = 0.04 - r.size.y * 0.5
-			color = EYE_DEPTH
-			glow = 2.0
 	if r.kind != "draught" and view.mesh == null:
 		view.mesh = mesh
 	view.material_override = paint(color, glow)
@@ -153,7 +122,7 @@ func _view(r: Dictionary) -> Node3D:
 		view.material_override = ClearViewProps.material(view.material_override)
 	view.top_level = true
 	_on.add_child(view)
-	view.global_transform = r.frame.translated_local(Vector3.UP * up)
+	view.global_transform = r.frame
 	return view
 
 
@@ -237,7 +206,7 @@ func _show_share(r: Dictionary, view: Node3D) -> void:
 		"fire":
 			HeatBeds.burn_high(view, r, HeatWorks.height(r))
 		"eye":
-			FlashGuard.set_emission(view.material_override, EYE_REST, EYE_REST + 3.0 * r.share)
+			GlassWorks.GlassEye.burn(view, r.share)
 		"draught":
 			view.get_child(0).speed_scale = HeatWorks.pull(r)
 		"bottle":

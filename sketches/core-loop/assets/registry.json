@@ -69,6 +69,23 @@
    "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
   },
   {
+   "id": "kilns_yard_eye",
+   "path": "res://assets/models/kilns/yard_eye.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/presentation/glass_eye.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/yard_eye.py",
+    "note": "The bolted cast-iron ring of the round glass in the yard's floor, 9 cm proud at most."
+   },
+   "exception": {
+    "tris": 9000,
+    "verts": 27000,
+    "draws": 3
+   },
+   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
+  },
+  {
    "id": "mind.jpg",
    "path": "res://assets/arrival/mind.jpg",
    "class": "texture",

@@ -88,10 +88,11 @@ func _run() -> void:
 	works.rows[4].due = 0.0
 	go.call(1.5)
 	t.check("a fired kiln glows", belt.material_override != cold and belt.material_override.emission_enabled)
-	var dark: float = pictures[5].material_override.emission_energy_multiplier
+	var eye: ShaderMaterial = pictures[5].material_override
+	var dark: float = eye.get_shader_parameter("light")
 	works.beat_struck(2)
 	view._process(1.0 / 60.0)
-	t.check("a beat lights the eye", pictures[5].material_override.emission_energy_multiplier > dark * 5.0)
+	t.check("a beat lights the eye", eye.get_shader_parameter("light") > dark * 5.0)
 	ball.at = Vector3(0, 1, 300)
 	go.call(0.1)
 	t.check("a burst bubble is gone", not pictures[4].visible)
