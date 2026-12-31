@@ -4,6 +4,7 @@ import {
   lintColourMeanings,
   lintIdentityValue,
   lintNewWorldCost,
+  lintOutsideReach,
   lintPresentationRandom,
   lintRegexBackslashB,
   parseCaveVaultBoxes,
@@ -213,4 +214,27 @@ test("L65w catches hardcoded world/map/boss references outside HOMES and skips g
     lintNewWorldCost("sketches/core-loop/src/combat/x.gd", "src/combat/x.gd", clean),
     [],
   );
+});
+
+test("L79: object decoding, other programs, links and the whole clock keep to their owners", () => {
+  const bad = [
+    "var a = str_to_var(saved)",
+    'OS.execute("sh", [])',
+    "OS.shell_open(address)",
+    "Engine.time_scale = 0.05",
+    "Engine.time_scale *= 0.5",
+  ].join("\n");
+  const at = (rel, text) => lintOutsideReach("f.gd", rel, text).map((f) => [f.rule, f.line]);
+  assert.deepEqual(
+    at("src/combat/x.gd", bad),
+    [1, 2, 3, 4, 5].map((n) => ["L79", n]),
+  );
+  assert.deepEqual(at("src/game.gd", "Engine.time_scale = base * scale"), []);
+  const clean = [
+    "var step := delta / maxf(Engine.time_scale, 0.01)",
+    "if Engine.time_scale == 1.0:",
+    "# never write Engine.time_scale = 0.1",
+    'say("OS.execute(x)")',
+  ].join("\n");
+  assert.deepEqual(at("src/combat/x.gd", clean), []);
 });

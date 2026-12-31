@@ -17,6 +17,7 @@ import {
 import {
   checkBase,
   checkGroup,
+  checkLook,
   checkPrivate,
   checkRoom,
   checkSaves,
@@ -417,5 +418,20 @@ test("a file of yours that the group being joined also changed is named with its
 
     git(["merge", "-q", "-X", "ours", "--no-edit", "t3/join-1223"]);
     assert.deepEqual(checkGroup(dir, { now }), [], "a group you hold says nothing");
+  });
+});
+
+test("a changed, new or planned file that a player sees names how to look at it", () => {
+  repo(({ dir, git, write, commit }) => {
+    commit("README.md", "start");
+    git(["checkout", "-qb", "work"]);
+    assert.deepEqual(checkLook(dir, { base: "main" }), []);
+    write("sketches/core-loop/src/ui/hud.gd", "new");
+    const [row] = checkLook(dir, { base: "main" });
+    assert.equal(row.level, "note");
+    assert.match(row.text, /hud\.gd/);
+    assert.match(row.repair, /combat-visual-check/);
+    const planned = ["sketches/core-loop/src/world/ramps.gd"];
+    assert.equal(checkLook(dir, { base: "main", planned }).length, 2);
   });
 });
