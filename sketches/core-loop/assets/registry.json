@@ -35,74 +35,6 @@
    }
   },
   {
-   "id": "kilns_glass_gather",
-   "path": "res://assets/models/kilns/glass_gather.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "res://src/presentation/glass_works.gd",
-   "provenance": {
-    "recipe": "tools/blender/kilns/glass_gather.py",
-    "note": "Hot glass on a blowpipe in an iron trestle: the gather, the broken cup it leaves, the stand and one piece of a burst."
-   },
-   "exception": {
-    "tris": 6000,
-    "verts": 18000,
-    "draws": 12
-   },
-   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
-  },
-  {
-   "id": "kilns_glass_hall",
-   "path": "res://assets/models/kilns/glass_hall.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "res://src/presentation/glass_works.gd",
-   "provenance": {
-    "recipe": "tools/blender/kilns/glass_hall.py",
-    "note": "The glass hall from within: brick piers and cast-iron columns, pierced ribs, glazing bars, a pot furnace, a bench with its tools, shelves of crates, pipes and ware, and the lamps at the way out."
-   },
-   "exception": {
-    "tris": 40000,
-    "verts": 120000,
-    "draws": 27
-   },
-   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
-  },
-  {
-   "id": "kilns_salt_pan",
-   "path": "res://assets/models/kilns/salt_pan.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "res://src/presentation/salt_pans.gd",
-   "provenance": {
-    "recipe": "tools/blender/kilns/salt_pan.py",
-    "note": "Salt pans: three plates of layered crust, a sluice plug in its frame, a wooden rake and a heap of raked salt."
-   },
-   "exception": {
-    "tris": 4000,
-    "verts": 12000,
-    "draws": 18
-   },
-   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
-  },
-  {
-   "id": "kilns_yard_eye",
-   "path": "res://assets/models/kilns/yard_eye.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "res://src/presentation/glass_eye.gd",
-   "provenance": {
-    "recipe": "tools/blender/kilns/yard_eye.py",
-    "note": "The bolted cast-iron ring of the round glass in the yard's floor, 9 cm proud at most."
-   },
-   "exception": {
-    "tris": 9000,
-    "verts": 27000,
-    "draws": 3
-   },
-   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
-  },
-  {
    "id": "mind.jpg",
    "path": "res://assets/arrival/mind.jpg",
    "class": "texture",
@@ -3237,11 +3169,11 @@
     "recipe": "tools/blender/bosses/arena_bowl_dress.py"
    },
    "exception": {
-    "tris": 9000,
-    "verts": 16000,
+    "tris": 9750,
+    "verts": 18400,
     "draws": 8
    },
-   "exception_why": "Unit ARB authorizes foundry arena scenery where the Spillway kit has no rails or pour spouts. One static GLB contains the complete bowl's seven visual batches, with no physics bodies."
+   "exception_why": "Unit ARB authorizes foundry arena scenery where the Spillway kit has no rails or pour spouts. One static GLB contains the complete bowl's seven visual batches, with no physics bodies. Drawn whole, in one fight; the poured, ragged edge of the slag pools brought it to 16,788 vertices, and there is about a tenth of room."
   },
   {
    "id": "arena_bowl_yard",
@@ -10575,6 +10507,40 @@
    }
   },
   {
+   "id": "kilns_glass_gather",
+   "path": "res://assets/models/kilns/glass_gather.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/presentation/glass_works.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/glass_gather.py",
+    "note": "Hot glass on a blowpipe in an iron trestle: the gather, the broken cup it leaves, the stand and one piece of a burst."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 18000,
+    "draws": 12
+   },
+   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
+  },
+  {
+   "id": "kilns_glass_hall",
+   "path": "res://assets/models/kilns/glass_hall.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/presentation/glass_works.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/glass_hall.py",
+    "note": "The glass hall from within: brick piers and cast-iron columns, pierced ribs, glazing bars, a pot furnace, a bench with its tools, shelves of crates, pipes and ware, and the lamps at the way out."
+   },
+   "exception": {
+    "tris": 40000,
+    "verts": 120000,
+    "draws": 27
+   },
+   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
+  },
+  {
    "id": "kilns_kiln_wicket",
    "path": "res://assets/models/kilns/kiln_wicket.glb",
    "class": "park_large",
@@ -10599,6 +10565,40 @@
     "draws": 9
    },
    "exception_why": "Four boxes in one file, each two or three draws; a stack holds eight of them."
+  },
+  {
+   "id": "kilns_salt_pan",
+   "path": "res://assets/models/kilns/salt_pan.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/presentation/salt_pans.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/salt_pan.py",
+    "note": "Salt pans: three plates of layered crust, a sluice plug in its frame, a wooden rake and a heap of raked salt."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 12000,
+    "draws": 18
+   },
+   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
+  },
+  {
+   "id": "kilns_yard_eye",
+   "path": "res://assets/models/kilns/yard_eye.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "res://src/presentation/glass_eye.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/yard_eye.py",
+    "note": "The bolted cast-iron ring of the round glass in the yard's floor, 9 cm proud at most."
+   },
+   "exception": {
+    "tris": 9000,
+    "verts": 27000,
+    "draws": 3
+   },
+   "exception_why": "A kit of separately placed pieces, drawn many at a time from one buffer each. The recipe checks the limit."
   },
   {
    "id": "lantern_beacon_detail1",
@@ -18221,8 +18221,14 @@
    "loader": "src/presentation/flume_gate_view.gd",
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
-    "note": "8.5 m concrete weir sill with recessed slot, 3 hinge bearing blocks, box collider drum_flap_sill-col, and articulated child node Sill_hydraulic_arm (pivot (0, -0.82, -2.95) axis X). 2 draws, 440 tris, shared WebP textures."
-   }
+    "note": "8.5 m concrete weir sill with recessed slot, 3 hinge bearing blocks, box collider drum_flap_sill-col, and articulated child node Sill_hydraulic_arm (pivot (0, -0.82, -2.95) axis X). 3 draws, 440 tris, shared WebP textures."
+   },
+   "exception": {
+    "tris": 490,
+    "verts": 885,
+    "draws": 3
+   },
+   "exception_why": "Drawn whole. The arm swings on its own beside the two-material sill, so three draws; about a tenth of room."
   },
   {
    "id": "drum_flap_sill_lod1",
@@ -18234,7 +18240,13 @@
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
     "note": "LOD1 (328 tris) of drum_flap_sill sharing the same WebP textures via material_slots.gd."
-   }
+   },
+   "exception": {
+    "tris": 360,
+    "verts": 695,
+    "draws": 3
+   },
+   "exception_why": "Drawn whole. The same three parts as the near model: the arm swings on its own; about a tenth of room."
   },
   {
    "id": "drum_flap_sill_lod2",
@@ -18245,7 +18257,7 @@
    "loader": "src/presentation/flume_gate_view.gd",
    "provenance": {
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
-    "note": "LOD2 (240 tris) plain-color far copy of drum_flap_sill (zero texture bindings)."
+    "note": "LOD2 (240 tris) plain-color far copy of drum_flap_sill, its two near plain colours as one (zero texture bindings)."
    }
   },
   {
@@ -52793,6 +52805,72 @@
    }
   },
   {
+   "id": "track_gnomon",
+   "path": "res://assets/models/park/track_gnomon.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a clay stair 15 m high with two marked arcs"
+   }
+  },
+  {
+   "id": "track_ladle_crane",
+   "path": "res://assets/models/park/track_ladle_crane.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a timber gantry of 34 m with a clay-lined ladle on chains"
+   }
+  },
+  {
+   "id": "track_mould",
+   "path": "res://assets/models/park/track_mould.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a clay bell mould in bronze straps, and the core of the next"
+   }
+  },
+  {
+   "id": "track_mouth",
+   "path": "res://assets/models/park/track_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a gateway of pale clay blocks in the valley wall, shut with glazed brick; size [6, 27, 42]"
+   }
+  },
+  {
+   "id": "track_seesaw",
+   "path": "res://assets/models/park/track_seesaw.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a bronze beam of 60 m on a clay cradle, its near end on the ground"
+   }
+  },
+  {
+   "id": "track_star_rings",
+   "path": "res://assets/models/park/track_star_rings.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "bronze rings within rings on a round clay table"
+   }
+  },
+  {
    "id": "tube_mouth_lip",
    "path": "res://assets/models/park/tube_mouth_lip.glb",
    "class": "landform",
@@ -53356,7 +53434,12 @@
     "recipe": "tools/blender/rogues/tender_lamp.py",
     "source": "original",
     "note": "the cable tender's warning lamp: worn paint, and glass drawn by assets/shaders/beacon_glass.gdshader"
-   }
+   },
+   "exception": {
+    "tris": 3500,
+    "verts": 3660
+   },
+   "exception_why": "Drawn whole, one lamp on one named machine. With its machine (6,632 triangles) it has 9,844 of the enemy class's 10,000, so there is no room to grow there; about a tenth of room here."
   },
   {
    "id": "w1_block_a",
@@ -55596,6 +55679,28 @@
    "exception_why": "One in the game, passed at a few metres; the moving parts are surfaces of their own."
   },
   {
+   "id": "track_bell",
+   "path": "res://assets/models/world_four/track_bell.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/bell_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "a bell of one metre, its clapper, its gate and the cups on the gate's beam, each its own mesh"
+   }
+  },
+  {
+   "id": "track_great_ball",
+   "path": "res://assets/models/world_four/track_great_ball.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "res://src/presentation/great_stone.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "the great ball, 16 m across: stone, a mended crack, four riveted bands, each its own mesh"
+   }
+  },
+  {
    "id": "w4_brush",
    "path": "res://assets/models/world_four/w4_brush.glb",
    "class": "enemy",
@@ -55615,94 +55720,6 @@
    "provenance": {
     "recipe": "tools/blender/world_four/build_world4_crews.py",
     "note": "World 4 stokers coal cart: 2x2x3 m bronze hopper, 4 spoked wheels, rear push bar, irregular non-emissive dark brown/soot coal heap."
-   }
-  },
-  {
-   "id": "track_mouth",
-   "path": "res://assets/models/park/track_mouth.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/world/park/park_recipes.gd",
-   "provenance": {
-    "recipe": "tools/blender/track/build_track_parts.py",
-    "note": "a gateway of pale clay blocks in the valley wall, shut with glazed brick; size [6, 27, 42]"
-   }
-  },
-  {
-   "id": "track_seesaw",
-   "path": "res://assets/models/park/track_seesaw.glb",
-   "class": "landform",
-   "ships": true,
-   "loader": "src/world/park/park_recipes.gd",
-   "provenance": {
-    "recipe": "tools/blender/track/build_track_parts.py",
-    "note": "a bronze beam of 60 m on a clay cradle, its near end on the ground"
-   }
-  },
-  {
-   "id": "track_gnomon",
-   "path": "res://assets/models/park/track_gnomon.glb",
-   "class": "landform",
-   "ships": true,
-   "loader": "src/world/park/park_recipes.gd",
-   "provenance": {
-    "recipe": "tools/blender/track/build_track_parts.py",
-    "note": "a clay stair 15 m high with two marked arcs"
-   }
-  },
-  {
-   "id": "track_star_rings",
-   "path": "res://assets/models/park/track_star_rings.glb",
-   "class": "landform",
-   "ships": true,
-   "loader": "src/world/park/park_recipes.gd",
-   "provenance": {
-    "recipe": "tools/blender/track/build_track_parts.py",
-    "note": "bronze rings within rings on a round clay table"
-   }
-  },
-  {
-   "id": "track_ladle_crane",
-   "path": "res://assets/models/park/track_ladle_crane.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/world/park/park_recipes.gd",
-   "provenance": {
-    "recipe": "tools/blender/track/build_track_parts.py",
-    "note": "a timber gantry of 34 m with a clay-lined ladle on chains"
-   }
-  },
-  {
-   "id": "track_mould",
-   "path": "res://assets/models/park/track_mould.glb",
-   "class": "landform",
-   "ships": true,
-   "loader": "src/world/park/park_recipes.gd",
-   "provenance": {
-    "recipe": "tools/blender/track/build_track_parts.py",
-    "note": "a clay bell mould in bronze straps, and the core of the next"
-   }
-  },
-  {
-   "id": "track_great_ball",
-   "path": "res://assets/models/world_four/track_great_ball.glb",
-   "class": "hero_landmark",
-   "ships": true,
-   "loader": "res://src/presentation/great_stone.gd",
-   "provenance": {
-    "recipe": "tools/blender/track/build_track_parts.py",
-    "note": "the great ball, 16 m across: stone, a mended crack, four riveted bands, each its own mesh"
-   }
-  },
-  {
-   "id": "track_bell",
-   "path": "res://assets/models/world_four/track_bell.glb",
-   "class": "machine_parts",
-   "ships": true,
-   "loader": "res://src/presentation/bell_view.gd",
-   "provenance": {
-    "recipe": "tools/blender/track/build_track_parts.py",
-    "note": "a bell of one metre, its clapper, its gate and the cups on the gate's beam, each its own mesh"
    }
   },
   {
@@ -62478,7 +62495,16 @@
    "provenance": {
     "recipe": "tools/blender/world_one/works_conveyor.py",
     "note": "Procedural vertex-coloured batch-plant bucket conveyor (W1-93 looping worker): static truss, hopper, head tower and pile, and loaded and empty bucket templates the runtime copies along the belt."
-   }
+   },
+   "not_drawn": [
+    "HeapSolid"
+   ],
+   "exception": {
+    "tris": 4200,
+    "verts": 10760,
+    "draws": 4
+   },
+   "exception_why": "The cups travel on their own, full and empty, beside the frame and the heap, so four draws; about a tenth of room."
   },
   {
    "id": "works_derrick",
@@ -62506,7 +62532,13 @@
    "provenance": {
     "recipe": "tools/blender/world_one/works_sluice.py",
     "note": "Procedural vertex-coloured canal check gate (W1-93 looping worker): static channel, piers and hoist deck, a lifting leaf with its rising stem, and a handwheel, as separately driven nodes."
-   }
+   },
+   "exception": {
+    "tris": 5050,
+    "verts": 9000,
+    "draws": 4
+   },
+   "exception_why": "Drawn whole. The gate leaf and the handwheel move on their own beside the two-material frame; about a tenth of room."
   },
   {
    "id": "yard_bank_rib",
@@ -74413,8 +74445,12 @@
   "kilns_dragon_step",
   "kilns_dragon_step_lod1",
   "kilns_far_kiln",
+  "kilns_glass_gather",
+  "kilns_glass_hall",
   "kilns_kiln_wicket",
   "kilns_saggars",
+  "kilns_salt_pan",
+  "kilns_yard_eye",
   "kite_drone_clips",
   "kloofendal_48d_partly_cloudy_puresky_2k.hdr",
   "lamp_curve_module",
@@ -75596,6 +75632,14 @@
   "trace_wall_split_normal.png",
   "trace_wall_split_surface.png",
   "trace_washer",
+  "track_bell",
+  "track_gnomon",
+  "track_great_ball",
+  "track_ladle_crane",
+  "track_mould",
+  "track_mouth",
+  "track_seesaw",
+  "track_star_rings",
   "tractor_seat",
   "trail_any_downbeat",
   "trail_atlas.png",
