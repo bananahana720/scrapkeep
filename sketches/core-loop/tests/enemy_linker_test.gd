@@ -74,7 +74,8 @@ func _physics_process(delta: float) -> bool:
 			if _clock > 0.05:
 				_check_flank()
 		4:
-			if _clock > 2.5:
+			# Its partner walks after the ball, and it has to find its seat behind the partner again.
+			if (_clock > 2.5 and _linker.braced) or _clock > LIMIT:
 				_check_turned()
 		5:
 			_check_cut()
@@ -172,9 +173,21 @@ func _check_guard() -> void:
 	var stomp := _strike(_brute, "stomp", 20.0)
 	_report("over the top lands", stomp > 0.0 or _brute.plates < plates,
 		"stomp removed %.1f, plates %d to %d" % [stomp, plates, _brute.plates])
-	var behind: Vector3 = _brute.global_position + (_brute.global_position - _ball_at).normalized() * 9.0
-	_place(_game.ctx.terrain.drop_point(behind.x, behind.z, 1.05))
+	_place(_level_behind())
 	_next()
+
+
+# Behind the brute, seen from where the ball was, on ground no higher than the dish reaches: over it a hit always lands.
+func _level_behind() -> Vector3:
+	var out: Vector3 = _flat(_brute.global_position - _ball_at).normalized()
+	for far: float in [9.0, 7.0, 5.0]:
+		for turn: float in [0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0]:
+			var at: Vector3 = _brute.global_position + out.rotated(Vector3.UP, deg_to_rad(turn)) * far
+			at = _game.ctx.terrain.drop_point(at.x, at.z, 1.05)
+			if absf(at.y - _brute.global_position.y) < Linker.DISH_CLEAR * 0.5:
+				return at
+	_report("level ground behind the brute", false, "none")
+	return _ball_at
 
 
 func _check_flank() -> void:

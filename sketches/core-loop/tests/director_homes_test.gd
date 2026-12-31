@@ -267,6 +267,9 @@ func _from_live_home(arrival: Dictionary, homes: Array) -> bool:
 
 
 func _window_home(home: Dictionary) -> bool:
+	# Nobody is sent from farther off in a straight line, however near it is along the roads.
+	if _at(_sites[home.site]).distance_to(_ball) > Director.HOLD_M:
+		return false
 	var ahead: float = _graph.d_landmark(_ball) - _graph.d_landmark(_at(_sites[home.site]))
 	return ahead >= 60.0 and ahead <= 250.0
 
