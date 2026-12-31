@@ -267,7 +267,7 @@ var _gr_last_pframe := 0
 
 func _process(delta: float) -> void:
 	var root_node := get_tree().root if is_inside_tree() else null
-	if root_node != null and bool(root_node.get_meta("crowd_paced", false)):
+	if root_node != null and bool(root_node.get_meta("horde_active", false)):
 		_gr_horde_accum += delta
 		var pframe := Engine.get_physics_frames()
 		var ran_phys := pframe != _gr_last_pframe

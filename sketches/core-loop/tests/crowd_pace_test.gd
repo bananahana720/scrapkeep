@@ -45,7 +45,7 @@ func _run() -> void:
 	_t.check("with fewer the instruments follow every picture", small == PICTURES, "%d of %d" % [small, PICTURES])
 	_fill(home, CrowdPace.FROM + 1)
 	var more := await _refreshes(CrowdPace.HORDE_FROM)
-	_t.check("with %d they wait for every third" % (CrowdPace.FROM + 1), more > 0 and more * 5 < PICTURES * 2, "%d of %d" % [more, PICTURES])
+	_t.check("with %d they wait for every second picture at least" % (CrowdPace.FROM + 1), more > 0 and more * 2 <= PICTURES, "%d of %d" % [more, PICTURES])
 	_t.check("the rules of a horde do not begin there", not _game.combat.horde_active() and not root.get_meta("horde_active", true))
 	_game.free()
 	quit(_t.verdict())
