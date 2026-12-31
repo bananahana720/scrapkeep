@@ -274,7 +274,7 @@ func _die() -> void:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / left + rotation.y) * SPILL_M
 		var spill := _new_keg()
 		spill.roll(global_position + Vector3.UP * 0.8 + out * 0.25, global_basis.orthonormalized(), 0.0)
-		spill.send(world_root, global_position + out, SPILL_S + 0.12 * i, grown(SPILL_RADIUS), SPILL_DAMAGE)
+		spill.send(world_root, global_position + out, SPILL_S + 0.12 * i, grown(SPILL_RADIUS), SPILL_DAMAGE, had_hand())
 		spilled += 1
 	super()
 

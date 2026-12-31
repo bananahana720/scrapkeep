@@ -28,6 +28,7 @@ var _to := Vector3.ZERO
 var _seconds := 0.0
 var _age := 0.0
 var _damage := 0.0
+var _by_ball := true
 var _turn := Basis.IDENTITY
 var _axis := Vector3.RIGHT
 
@@ -85,14 +86,15 @@ func wire_to(end: Vector3) -> void:
 	_wire.global_transform = Transform3D(Basis(side, up, side.cross(up)).scaled_local(Vector3(1.0, way.length(), 1.0)), from + way * 0.5)
 
 
-# It is the player's now, and goes off where it comes down.
-func send(world: Node, to: Vector3, seconds: float, radius: float, damage: float) -> void:
+# It hurts the crew alone now, and goes off where it comes down. The blow is the player's only `by_ball`.
+func send(world: Node, to: Vector3, seconds: float, radius: float, damage: float, by_ball := true) -> void:
 	_wire.visible = false
 	reparent(world)
 	_from = global_position
 	_to = lying(to)
 	_seconds = seconds
 	_damage = damage
+	_by_ball = by_ball
 	_age = 0.0
 	var way := (_to - _from) * Vector3(1.0, 0.0, 1.0)
 	if way.length() > 0.2:
@@ -120,7 +122,7 @@ func _blow() -> void:
 			var foe := unit as Foe
 			if foe != null and not foe.is_dead() and _ring.contains(foe.global_position) and is_instance_valid(_combat):
 				hit = true
-				_combat.call(&"strike", foe, "shell", _damage)
+				_combat.call(&"strike", foe, "shell", _damage, "", "" if _by_ball else "persistent_actor")
 		show_blast(_combat, _ring.center, _ring.radius, MINE)
 		_ring.queue_free()
 	if hit:
