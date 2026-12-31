@@ -185,6 +185,9 @@ const ANCHOR_FIT_PATH := "res://src/world/park/anchors/anchor_fit.json"
 static var _anchor_fit := {}
 static var _anchor_fit_read := false
 static var _anchor_fit_lock := Mutex.new()
+# The solids of the posts, worked out once: tools/anchor_hulls_bake.gd.
+const ANCHOR_HULLS_PATH := "res://src/world/park/anchors/anchor_hulls.json"
+const BAKED_HULLS := "baked"
 static var _anchor_hulls := {}
 static var _anchor_hull_lock := Mutex.new()
 const ANCHOR_HULL_CAP := 64
@@ -1957,36 +1960,63 @@ static func anchor_fit_boxes(row: Dictionary, variant := -1) -> Array:
 
 static func anchor_hulls(row: Dictionary, fit: Array, variant := -1) -> Array:
 	var path: String = anchor_paths(String(row.get("recipe", "")))[anchor_variant(row) if variant < 0 else variant]
-	var key := "%s|%s" % [path, str(float(row["size"][1]))]
+	var key := anchor_hull_key(path, float(row["size"][1]))
 	_anchor_hull_lock.lock()
-	if _anchor_hulls.has(key):
-		var cached: Array = _anchor_hulls[key]
-		_anchor_hull_lock.unlock()
-		return cached
-	var out := []
+	if not _anchor_hulls.has(key):
+		var baked := _baked_hulls(key, fit)
+		_anchor_hulls[key] = work_out_hulls(path, float(row["size"][1]), fit) if baked.is_empty() else baked
+	var out: Array = _anchor_hulls[key]
+	_anchor_hull_lock.unlock()
+	return out
+
+
+static func anchor_hull_key(path: String, tall: float) -> String:
+	return "%s|%.3f" % [path.get_file().get_basename(), tall]
+
+
+# Empty where the file does not know this post at this height.
+static func _baked_hulls(key: String, fit: Array) -> Array:
+	if not _anchor_hulls.has(BAKED_HULLS):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ANCHOR_HULLS_PATH)) if FileAccess.file_exists(ANCHOR_HULLS_PATH) else null
+		_anchor_hulls[BAKED_HULLS] = parsed if parsed is Dictionary else {}
+	var file: Dictionary = _anchor_hulls[BAKED_HULLS]
+	var rows: Array = file.get(key, [])
+	if rows.size() != fit.size():
+		return []
+	return rows.map(func(flat: Array) -> ConvexPolygonShape3D:
+		if flat.is_empty():
+			return null
+		var points := PackedVector3Array()
+		var _size := points.resize(floori(flat.size() / 3.0))
+		for i in points.size():
+			points[i] = Vector3(flat[i * 3], flat[i * 3 + 1], flat[i * 3 + 2])
+		var hull := ConvexPolygonShape3D.new()
+		hull.points = points
+		return hull)
+
+
+# Reads the drawn mesh back, one long piece of work: play takes them from the file.
+static func work_out_hulls(path: String, tall: float, fit: Array) -> Array:
 	var mesh: Mesh = _anchor_mesh(path)[0]
 	if mesh == null:
 		push_warning("park_recipes: %s has no readable render mesh, its fitted posts keep boxes" % path)
-	else:
-		var s := (float(row["size"][1]) + ANCHOR_SINK_M) / ANCHOR_AUTHORED_M
-		var tris := PackedVector3Array()
-		for si in mesh.get_surface_count():
-			var arrays := mesh.surface_get_arrays(si)
-			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var index = arrays[Mesh.ARRAY_INDEX]
-			var order: PackedInt32Array = index if index != null and index.size() > 0 else PackedInt32Array(range(verts.size()))
-			for n in order.size():
-				var v := verts[order[n]]
-				tris.append(Vector3(v.x, (v.y + 1.0) * s - ANCHOR_SINK_M, v.z))
-		var lows := PackedFloat64Array()
-		var highs := PackedFloat64Array()
-		_tri_spans(tris, lows, highs)
-		for b: Dictionary in fit:
-			var part: Array = b.get("part", [0, 0])
-			out.append(_band_hull(tris, float(b["h"][0]), float(b["h"][1]), lows, highs, Vector2(part[0], part[1])))
-	_anchor_hulls[key] = out
-	_anchor_hull_lock.unlock()
-	return out
+		return []
+	var s := (tall + ANCHOR_SINK_M) / ANCHOR_AUTHORED_M
+	var tris := PackedVector3Array()
+	for si in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(si)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var index = arrays[Mesh.ARRAY_INDEX]
+		var order: PackedInt32Array = index if index != null and index.size() > 0 else PackedInt32Array(range(verts.size()))
+		for n in order.size():
+			var v := verts[order[n]]
+			tris.append(Vector3(v.x, (v.y + 1.0) * s - ANCHOR_SINK_M, v.z))
+	var lows := PackedFloat64Array()
+	var highs := PackedFloat64Array()
+	_tri_spans(tris, lows, highs)
+	return fit.map(func(b: Dictionary) -> ConvexPolygonShape3D:
+		var part: Array = b.get("part", [0, 0])
+		return _band_hull(tris, float(b["h"][0]), float(b["h"][1]), lows, highs, Vector2(part[0], part[1])))
 
 
 # `part` takes only one quarter of the band, by the signs of its x and z.
@@ -2445,7 +2475,7 @@ class Placer extends Node3D:
 						if visible_now or step_budget > 0:
 							var b0 := Time.get_ticks_usec()
 							_build_step(b0 + step_budget)
-							if not _later.jobs.is_empty():
+							if _later != null and not _later.jobs.is_empty():
 								_task = WorkerThreadPool.add_task(_lay_all, false, "park rows on the ground")
 							BuildBudget.record(Time.get_ticks_usec() - b0)
 		if main_load:
@@ -2545,5 +2575,7 @@ class Placer extends Node3D:
 			Self.place_layer(row, self, _ground, _publish)
 		_held.clear()
 		phase = Phase.READY
+		# What it read back of the washes is wanted no more.
+		_later = null
 		set_process(false)
 		built.emit()
