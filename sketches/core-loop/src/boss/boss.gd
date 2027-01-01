@@ -5,6 +5,7 @@ const HotFloor := preload("res://src/combat/hot_floor.gd")
 const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const SafeReturn := preload("res://src/boss/safe_return.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Target := preload("res://src/boss/boss_target.gd")
@@ -2517,7 +2518,8 @@ func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
 	if not is_instance_valid(arena):
 		return level
 	var bowl: Arena = arena
-	var left: Vector3 = ctx.player.ball_position()
+	var player: PlayerBall = ctx.player
+	var left := player.ball_position()
 	# Where it lands, which may be far round the bowl, its old heading can point the other way round.
 	var turning := -1.0 if level.dot(Arena.tangent(bowl.angle_of(left))) < 0.0 else 1.0
 	return SafeReturn.way(bowl.get_world_3d().direct_space_state, landing, Arena.tangent(bowl.angle_of(landing)) * level.length() * turning,
