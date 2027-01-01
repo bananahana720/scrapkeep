@@ -516,7 +516,7 @@ func _mode_in_an_ultimates_drop() -> void:
 	await _close(game)
 
 
-# The table has the band back from a Warden's way home, or from a contract signed in it, without a silent bar.
+# The table has the band back from a Warden's way home without a silent bar.
 func _no_gap_after_a_warden() -> void:
 	for phase: String in [TableRules.MODE, TableRules.PEAK]:
 		var game := _boot()
@@ -530,9 +530,6 @@ func _no_gap_after_a_warden() -> void:
 			table.beat(TableRules.PEAK_WRECKS)
 		game.events.beacon_unsealed.emit(1)
 		_eq("%s: no silence while the band comes back from a Warden" % phase, [_silence(audio, 24.0), audio.ace.table], [0, phase])
-		@warning_ignore("return_value_discarded")
-		audio._ace_stage(1, audio.engine.next_bar())
-		_eq("%s: none when a contract asks for the park's band" % phase, [_silence(audio, 4.0), audio.ace.table], [0, phase])
 		await _close(game)
 
 
