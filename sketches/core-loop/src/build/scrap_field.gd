@@ -147,10 +147,14 @@ const BURST_ROOM_M := 0.6
 const BURST_WIDEN_M := 1.0
 const WRECK_CLEAR_M := 1.0
 const BURST_TRIES := 24
+# Once a burst has found no free place for a piece, it asks at so many for each of its others.
+const FULL_TRIES := 6
 const WRECKS_KEPT := 8
 const GROUND_LOOKS_PER_STEP := 12
 # A Warden's hundreds of pieces come out over several steps, always ahead of the looks at the ground they wait for.
 const LAID_A_STEP := 48
+# What beaten machines drop comes out like that too: several beaten in one step must not stop the picture.
+const BURST_A_STEP := 20
 const WORLD_MASK := 1
 const WORN_STEEL := Color("80838a")
 const WORN_BRASS := Color("7f6b47")
@@ -169,6 +173,7 @@ var _fall_ends := 0.0
 var _looks: Array[PickupItem] = []
 # What a long line still has to lay: [is it a gear, its place, from where it bursts, its number].
 var _to_lay: Array[Array] = []
+var _to_burst: Array[Piece] = []
 var _ball_at := Vector3.INF
 var _ball_was := Vector3.INF
 static var _ground_plates := {}
@@ -182,6 +187,28 @@ const CACHE_HEAR := 45.0
 const SPIN_RANGE := 120.0
 
 enum Upload { CURRENT, MOVE, PLACE }
+
+
+# Where a machine burst, which way, and what lay there when its first piece looked for a place.
+class Burst:
+	var at := Vector3.ZERO
+	var way := Vector3.ZERO
+	var taken := PackedVector2Array()
+	var looked := false
+	var tries := BURST_TRIES
+
+
+# One piece of it that is still to come out.
+class Piece:
+	var burst: Burst
+	var seed_at := Vector3.ZERO
+	# How many cogs a gear holds, 0 for scrap.
+	var cogs := 0
+	var place := 0
+	var number := 0
+	var units := 0
+	# When it may fly to the ball, 0 at once.
+	var held_until := 0.0
 
 
 class PickupItem:
@@ -543,14 +570,14 @@ func note_laid(gone: Array) -> void:
 # The spots of the laid pieces that are gone.
 func laid_gone() -> Array:
 	# What still comes out may fold laid pieces into itself. Whoever saves asks here first and for what lies there next.
-	_lay(_to_lay.size())
+	_lay_all()
 	return _laid_gone.duplicate()
 
 
 # What fell and was not picked up: scrap and cogs with their amount, plates with their name. A spill that fades by itself
 # is not among it, nor what the stage lays out again.
 func lying() -> Array:
-	_lay(_to_lay.size())
+	_lay_all()
 	# A piece saved before its ground is looked up would come back in the air.
 	var budget := ground_looks_per_step
 	ground_looks_per_step = _looks.size()
@@ -1070,6 +1097,7 @@ func clear() -> void:
 	_idle_cursor = 0
 	_looks.clear()
 	_to_lay.clear()
+	_to_burst.clear()
 	_ball_at = Vector3.INF
 	_ball_was = Vector3.INF
 	_sync_multimeshes()
@@ -1077,8 +1105,13 @@ func clear() -> void:
 
 # Scrap pieces and recovery clusters on the field; gears and panels are counted apart.
 func count() -> int:
-	_lay(_to_lay.size())
+	_lay_all()
 	return _items.size() - _cogs.size() - _panels.size()
+
+
+# How many pieces and gears are out by now, without calling out the rest.
+func drawn() -> int:
+	return _items.size()
 
 
 func panel_count() -> int:
@@ -1095,6 +1128,7 @@ func panel_value() -> int:
 # Vacuums pickups within `radius` of the line segment [from, to] toward `from` by `step_dist`,
 # marking them caught so the normal magnet pull completes collection without exposing _items/_caught.
 func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: float) -> int:
+	# What a beaten machine still drops waits before it may be pulled, so only the lines must be out.
 	_lay(_to_lay.size())
 	var pulled := 0
 	for item in _items:
@@ -1286,13 +1320,13 @@ func clear_caches() -> void:
 
 
 func cog_count() -> int:
-	_lay(_to_lay.size())
+	_lay_all()
 	return _cogs.size()
 
 
 # The cogs the field's gears hold.
 func cog_value() -> int:
-	_lay(_to_lay.size())
+	_lay_all()
 	var total := 0
 	for v in _cogs.values():
 		total += int(v)
@@ -1300,23 +1334,57 @@ func cog_value() -> int:
 
 
 func drop_cogs(at: Vector3, amount: int, bursting := false) -> void:
-	begin_batch()
-	var way := _burst_way(at)
-	var taken := _taken_round(at)
+	var burst := _new_burst(at)
 	if horde_active and amount > 0:
-		var one := _add_cog(at + Vector3.UP * FALL_FROM, amount)
-		_burst(one, at, _burst_spot(at, way, 0, taken), 97)
-		if bursting:
-			_hold(one)
+		_queue(burst, at + Vector3.UP * FALL_FROM, 0, 97, bursting).cogs = amount
 	else:
 		for i in amount:
 			# A place on the old ring only seeds the gear's turn, as for the pieces.
 			var angle := TAU * i / float(amount)
-			var cog := _add_cog(at + Vector3(cos(angle) * COG_RING, FALL_FROM, sin(angle) * COG_RING), 1)
 			# Cogs take their places between the pieces'.
-			_burst(cog, at, _burst_spot(at, way, i + 97, taken), i + 97)
-			if bursting:
-				_hold(cog)
+			_queue(burst, at + Vector3(cos(angle) * COG_RING, FALL_FROM, sin(angle) * COG_RING), i + 97, i + 97, bursting).cogs = 1
+	if not bursting:
+		_come_out(_to_burst.size())
+
+
+func _new_burst(at: Vector3) -> Burst:
+	var burst := Burst.new()
+	burst.at = at
+	burst.way = _burst_way(at)
+	return burst
+
+
+func _queue(burst: Burst, seed_at: Vector3, place: int, number: int, bursting: bool) -> Piece:
+	var piece := Piece.new()
+	piece.burst = burst
+	piece.seed_at = seed_at
+	piece.place = place
+	piece.number = number
+	if bursting and not MotionPrefs.reduced_motion:
+		piece.held_until = _fall_clock + HOLD_S
+	_to_burst.append(piece)
+	return piece
+
+
+# The next `most` pieces of what was beaten.
+func _come_out(most: int) -> void:
+	if _to_burst.is_empty():
+		return
+	begin_batch()
+	var now := _to_burst.slice(0, most)
+	_to_burst = _to_burst.slice(most)
+	for piece: Piece in now:
+		var burst := piece.burst
+		if not burst.looked:
+			burst.looked = true
+			burst.taken = _taken_round(burst.at)
+		var item := _add_cog(piece.seed_at, piece.cogs) if piece.cogs > 0 else _add(piece.seed_at)
+		_burst(item, burst.at, _burst_spot(burst, piece.place), piece.number)
+		if piece.held_until > 0.0:
+			item.held_until = piece.held_until
+			item.was_held = true
+		if piece.units > 0:
+			_units[item] = piece.units
 	_finish_drop()
 
 
@@ -1334,6 +1402,11 @@ func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int, w
 		_lay(LAID_A_STEP)
 	_batch_depth -= 1
 	_sync_multimeshes()
+
+
+func _lay_all() -> void:
+	_come_out(_to_burst.size())
+	_lay(_to_lay.size())
 
 
 # The next `most` pieces of the lines that are still coming out.
@@ -1395,22 +1468,18 @@ func drop_recovery(terrain, from: Vector3, heading: Vector3, amount: int, count:
 
 # `bursting` pieces come out of a machine that was just beaten, and wait a moment before they fly to the ball.
 func drop(at: Vector3, amount: int, rng: RandomNumberGenerator, bursting := false) -> void:
-	begin_batch()
 	var pieces := mini(amount, HORDE_SCRAP_BURST) if horde_active else amount
-	var way := _burst_way(at)
-	var taken := _taken_round(at)
+	var burst := _new_burst(at)
 	# Roll every unit, so crowd size cannot change the next spill or reward. The place rolled
 	# only seeds a piece's shape and turn; `_burst` says where it goes.
 	for i in amount:
 		var offset := Vector3(rng.randf_range(-2.0, 2.0), 1.2, rng.randf_range(-2.0, 2.0))
 		if i < pieces:
-			var piece := _add(at + offset)
-			_burst(piece, at, _burst_spot(at, way, i, taken), i)
-			if bursting:
-				_hold(piece)
+			var piece := _queue(burst, at + offset, i, i, bursting)
 			if i + pieces < amount:
-				_units[piece] = floori(float(amount - 1 - i) / pieces)
-	_finish_drop()
+				piece.units = floori(float(amount - 1 - i) / pieces)
+	if not bursting:
+		_come_out(_to_burst.size())
 
 
 func _finish_drop() -> void:
@@ -1424,7 +1493,7 @@ func _finish_drop() -> void:
 
 # Pieces still falling, or waiting for their ground.
 func airborne() -> int:
-	_lay(_to_lay.size())
+	_lay_all()
 	var total := 0
 	for item in _items:
 		if item is PickupItem and _in_flight(item as PickupItem):
@@ -1432,17 +1501,10 @@ func airborne() -> int:
 	return total
 
 
-func _hold(item: PickupItem) -> void:
-	if MotionPrefs.reduced_motion:
-		return
-	item.held_until = _fall_clock + HOLD_S
-	item.was_held = true
-
-
 # The round is over: what is caught of the pieces and gears that waited counts now. One place for
 # each unit of scrap comes back, and the gears' values stand in `cog_values`, as after a step.
 func settle_bursts() -> Array[Vector3]:
-	_lay(_to_lay.size())
+	_lay_all()
 	var taken: Array[Vector3] = []
 	cog_values.clear()
 	for item in _items.duplicate():
@@ -1468,7 +1530,7 @@ func settle_bursts() -> Array[Vector3]:
 # Every scrap piece and gear as it is now: where it is, where it comes to lie, how far its shape reaches under it,
 # whether it is on its way to the ball and whether it shines.
 func loose() -> Array[Dictionary]:
-	_lay(_to_lay.size())
+	_lay_all()
 	var out: Array[Dictionary] = []
 	for item in _items:
 		if item is PickupItem:
@@ -1511,23 +1573,29 @@ func _taken_round(at: Vector3) -> PackedVector2Array:
 
 # Where piece number `n` of a burst goes: a fan about the blow, or all round when there is none. The first place of
 # its own row of places that is clear of what is `taken`, else the clearest of them; the place is then taken.
-func _burst_spot(at: Vector3, way: Vector3, n: int, taken: PackedVector2Array) -> Vector3:
-	var ahead := way if way != Vector3.ZERO else Vector3.FORWARD
+func _burst_spot(burst: Burst, n: int) -> Vector3:
+	var at := burst.at
+	var ahead := burst.way if burst.way != Vector3.ZERO else Vector3.FORWARD
+	var wide := BURST_FAN if burst.way != Vector3.ZERO else TAU
 	var best := at
 	var best_room := -INF
-	for k in BURST_TRIES:
+	@warning_ignore("integer_division")
+	var leap := BURST_TRIES / burst.tries
+	for k in range(0, BURST_TRIES, leap):
 		var m := n + k * 101
 		var turn := fposmod(m * 0.618034 + 0.5, 1.0) - 0.5
-		var farthest := BURST_FAR_M + (BURST_WIDEN_M if k >= BURST_TRIES / 2 else 0.0)
+		var farthest := BURST_FAR_M + (BURST_WIDEN_M if k * 2 >= BURST_TRIES else 0.0)
 		var far := lerpf(BURST_NEAR_M, farthest, fposmod(m * 0.754878 + 0.25, 1.0))
-		var spot := at + ahead.rotated(Vector3.UP, turn * (BURST_FAN if way != Vector3.ZERO else TAU)) * far
-		var room := _room_at(Vector2(spot.x, spot.z), taken, best_room)
+		var spot := at + ahead.rotated(Vector3.UP, turn * wide) * far
+		var room := _room_at(Vector2(spot.x, spot.z), burst.taken, best_room)
 		if room > best_room:
 			best = spot
 			best_room = room
 		if room >= burst_room:
 			break
-	taken.append(Vector2(best.x, best.z))
+	if best_room < burst_room:
+		burst.tries = FULL_TRIES
+	burst.taken.append(Vector2(best.x, best.z))
 	return best
 
 
@@ -1685,6 +1753,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	_ball_at = ball
 	var flying := _fall_clock < _fall_ends
 	_fall_clock += delta
+	_come_out(BURST_A_STEP)
 	_lay(LAID_A_STEP)
 	_look_down()
 	# The last tick past the end is told to the shader too, so nothing stays short of its place.

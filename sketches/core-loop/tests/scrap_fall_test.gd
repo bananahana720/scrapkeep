@@ -4,6 +4,7 @@ extends SceneTree
 # a second, the same at every physics rate, and every unit is still there to pick up.
 # A ram's pieces and gears wait a quarter of a second before they fly to the ball, and none is lost by it.
 # What lies can be counted: it lies apart, off the machines beaten by then, and smaller than what is laid.
+# Several beaten in one step drop over the next steps, and nothing of it is lost or looks longer for a place than it must.
 # Planted faults: `-- plant_never_lands` takes the ground looks away, `-- plant_no_wait` the wait,
 # `-- plant_heap` the room the pieces leave each other.
 const Field := preload("res://src/build/scrap_field.gd")
@@ -138,6 +139,7 @@ func _run() -> void:
 			_rammed(speed, hz)
 		_round_ends(hz)
 	_told_apart()
+	_several_at_once()
 	_counted()
 	_laid_shine()
 	_continued()
@@ -330,6 +332,30 @@ func _rammed(speed: float, hz: int) -> void:
 	var name := "ram at %d m/s, %d Hz" % [int(speed), hz]
 	t.eq("%s: all the scrap and gears arrive within a second" % name, [taken, cogs], [SCRAP, COGS])
 	t.check("%s: none of it in the first quarter second" % name, first > 0.249, "first at %.3f s, last at %.3f s" % [first, last])
+	field.free()
+
+
+# What the steps after four kills in one each had to lay, told by what is drawn: counting it would lay it all.
+func _several_at_once() -> void:
+	var field := _field()
+	var ball := Vector3(-30.0, 1.0, 0.0)
+	field.step(ball, 0.0, 0.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 4:
+		field.drop(Vector3(i * 0.5, 1.0, 0.0), SCRAP * 4, rng, true)
+		field.drop_cogs(Vector3(i * 0.5, 1.0, 0.0), COGS * 4, true)
+	var most := field.drawn()
+	var was := most
+	var steps := 0
+	while was < 4 * 4 * (SCRAP + COGS) and steps < 30:
+		field.step(ball, 0.0, 1.0 / 90.0)
+		most = maxi(most, field.drawn() - was)
+		was = field.drawn()
+		steps += 1
+	t.check("four beaten in one step lay no more than a step's share at once", most <= Field.BURST_A_STEP, "%d pieces" % most)
+	t.check("and all of it is out within a fifth of a second", steps <= 18, "%d steps" % steps)
+	t.eq("with every unit and cog there", [field.count(), field.cog_value()], [4 * 4 * SCRAP, 4 * 4 * COGS])
 	field.free()
 
 
