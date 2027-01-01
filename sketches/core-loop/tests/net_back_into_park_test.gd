@@ -24,6 +24,8 @@ const PARKS := ["park_islands", "park_crown"]
 const CLOCKS := [60, 90, 120]
 const WALL_S := 170.0
 const CHILDREN := 4
+# The flights toward the landmark are told over so many children: in one piece the 120 Hz one needs all of WALL_S.
+const SHARES := 2
 const LEAST_THROWN := 40
 const SLOW := 14.0
 const FIRST_DECK := 0
@@ -44,7 +46,8 @@ func _run() -> void:
 	for park: String in PARKS:
 		for hz: int in CLOCKS:
 			jobs.append(_job(park, ["--hz=%d" % hz] + (["--no-spared-deck"] if T.plant_active(PLANT) else [])))
-			jobs.append({"script": "res://tools/catch_net_probe.gd", "args": ["--toward", "--park=" + park, "--hz=%d" % hz] + (["--no-spared-deck"] if T.plant_active(PLANT) else [])})
+			for share in SHARES:
+				jobs.append({"script": "res://tools/catch_net_probe.gd", "args": ["--toward", "--park=" + park, "--hz=%d" % hz, "--every=%d" % SHARES, "--from=%d" % share] + (["--no-spared-deck"] if T.plant_active(PLANT) else [])})
 		jobs.append(_job(park, ["--hz=90", "--falls=2"]))
 		jobs.append(_job(park, ["--hz=90", "--fight"]))
 	for hz: int in CLOCKS:
@@ -54,6 +57,9 @@ func _run() -> void:
 		for hz: int in CLOCKS:
 			_judge("%s at %d Hz" % [park, hz], results.pop_front())
 			var toward := _thrown(results.pop_front())
+			for _share in SHARES - 1:
+				var more := _thrown(results.pop_front())
+				toward = [toward[0] + more[0], toward[1] + more[1], toward[2], toward[3] and more[3], toward[4]]
 			_t.check("%s at %d Hz: every fall on the way to the landmark was flown" % [park, hz], toward[3])
 			_over_or_back("%s at %d Hz on the way to the landmark" % [park, hz], toward, true)
 		var third := _thrown(results.pop_front())

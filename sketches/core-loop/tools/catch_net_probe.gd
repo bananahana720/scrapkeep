@@ -13,7 +13,7 @@ extends SceneTree
 # behind it when it was caught, and how straight at that deck it left. They choose their own count: --ways rolls a ball off every deck, slow and
 # fast, along the park's road and toward the landmark (off the landmark's deck on every side); --toward drops one all along
 # the straight way from each deck to the landmark; --grid drops one everywhere that last rolled before the landmark.
-# --every=5 flies only each fifth ball of such a plan. --falls=2 lets the net know every deck and catch the ball twice
+# --every=5 flies only each fifth ball of such a plan, --from=1 begins with its second. --falls=2 lets the net know every deck and catch the ball twice
 # before. --no-spared-deck is the net without its rule for the landmark's deck. --fight tells the net that the fight on the landmark's deck is running.
 const Terrain := preload("res://src/world/terrain.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
@@ -83,6 +83,7 @@ var toward := false
 var grid := false
 var falls := 0
 var every := 1
+var from := 0
 var spares := true
 var fight := false
 var goal_deck := -1
@@ -120,6 +121,8 @@ func _initialize() -> void:
 			falls = int(arg.trim_prefix("--falls="))
 		if arg.begins_with("--every="):
 			every = int(arg.trim_prefix("--every="))
+		if arg.begins_with("--from="):
+			from = int(arg.trim_prefix("--from="))
 		if arg.begins_with("--park="):
 			park.DEFS[0]["map"] = arg.trim_prefix("--park=")
 		if arg.begins_with("--seed="):
@@ -162,7 +165,7 @@ func _run() -> void:
 		terrain.map().landing_places().landmark_deck = -1
 	if ways or toward or grid:
 		_make_plan()
-		plan.assign(range(0, plan.size(), every).map(func(i: int) -> Array: return plan[i]))
+		plan.assign(range(from, plan.size(), every).map(func(i: int) -> Array: return plan[i]))
 		count = plan.size()
 		# The landmark's deck, how many balls, the middle arch and the way out through it.
 		var arch: Vector2 = terrain.map().landing_places().gate
