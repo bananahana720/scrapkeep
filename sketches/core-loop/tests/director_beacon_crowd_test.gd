@@ -76,6 +76,8 @@ func _yard(row: Dictionary, seed_value: int, charging := true) -> Yard:
 	y.d = Director.new(seed_value)
 	y.d.author(row, ParkDefs)
 	y.d.use_row(row)
+	# The rhythm that gathers the crowd for a horde keeps its own times, and a charge holds it: not what is asked here.
+	y.d.rhythm = null
 	y.d.threat = row.threat
 	y.d.stage_time = 120.0
 	y.d.spike = true
