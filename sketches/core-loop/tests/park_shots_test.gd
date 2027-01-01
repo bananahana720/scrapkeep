@@ -182,7 +182,7 @@ func _in_park() -> void:
 	var mid: Vector3 = fifth.at + Vector3.UP * 3.0
 	var combat: Node = g.ctx.spawner
 	var hulks: Array = combat.get(&"_hulks")
-	hulks.append({"at": mid + Vector3.LEFT * 12.0, "vel": Vector3.RIGHT * 40.0, "radius": 1.0, "left": 1.1, "hit": {}, "mult": 1.0, "thrown": true})
+	hulks.append({"at": mid + Vector3.LEFT * 12.0, "vel": Vector3.RIGHT * 40.0, "radius": 1.0, "left": 1.1, "hit": {}, "mult": 1.0, "thrown": true, "heft": 1.0, "bounced": false, "skips": 0, "whole": true, "once": true})
 	for _i in 30:
 		await physics_frame
 	_ok = t.eq("the table sees a thrown wreck fly", told.size(), 3)
