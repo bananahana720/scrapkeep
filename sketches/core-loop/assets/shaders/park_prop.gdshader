@@ -106,7 +106,7 @@ void fragment() {
 	// Rain draws the dirt down a wall. Sand lies on what faces up.
 	float run = wall * smoothstep(0.58, 0.95, s.far.z * 0.72 + s.near.z * 0.28) * (1.0 - leaf);
 	col *= 1.0 - 0.34 * run;
-	float lies = up * smoothstep(0.30, 0.85, s.far.x * 0.6 + s.near.x * 0.25 + s.near.y * 0.15) * (1.0 - 0.7 * leaf);
+	float lies = up * smoothstep(0.15, 1.0, s.far.x * 0.6 + s.near.x * 0.25 + s.near.y * 0.15) * (1.0 - 0.7 * leaf);
 	col = mix(col, dust * (0.82 + 0.3 * s.near.y), lies * 0.32);
 	rough = mix(rough, 0.95, lies * 0.8);
 	metal *= 1.0 - lies;
