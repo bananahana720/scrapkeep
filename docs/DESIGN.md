@@ -60,6 +60,8 @@ The full screen rules, with their sources, checks and gaps, are P1 to P12 in [pr
 ## Look
 
 - Weathered, physically based materials under grounded light. Study photographs of the real thing first, then compare your render with them side by side.
+- **Fine detail comes from two small shared tiles, not from new scans and not from noise worked out per pixel.** A shader includes `surface_wear.gdshaderinc`, says what stuff it is, and takes grain, stains, chips and roughness from there (`park_prop.gdshader` shows how). `tools/wear_maps.py` bakes the tiles. Their mean is level, so a surface keeps its brightness and dangers stay readable. Each stuff wears in its own way: iron chips at edges, wood has grain and goes grey, rubber never rusts. Roughness has to change with the wear, or light shows none of it.
+- From the chase camera a pixel covers about a centimetre, so put the work into marks of 3 to 30 cm.
 - Form follows play: a pilot, tool or enemy looks like what it does.
 - Pilots are one cast. Sable and Rivet set the measure, and every pilot keeps to it: the same seat, joints and clip names; a large head, a short body, short bent legs, bent elbows and both hands on the controls at rest; round wet eyes with lids; fur in clumps, worn cloth, leather and metal from the same recipes (`tools/blender/pilots/`).
 - A pilot's animal reads from its outline at 20 metres, by at most three marks. The marks differ between pilots: no two share an ear shape, a tail or a head shape. Colour helps, but never carries it alone.
