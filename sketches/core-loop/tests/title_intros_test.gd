@@ -134,7 +134,7 @@ func _playback(capture: String) -> void:
 	var display = game.presentation.title_stage
 	_t.check("bots and tests never autoplay", not display.intro_autoplay and not display.intro_playing())
 	var bodies := _bodies(root)
-	var rows := TitleIntros.ROWS.filter(func(row): return row.kind == "pilot").map(func(row): return row.id) + ["brindle"]
+	var rows := TitleIntros.ROWS.filter(func(row): return row.kind == "pilot").map(func(row): return row.id) + ["brindle", "mind"]
 	if capture != "":
 		var requested := OS.get_environment("TTL_INTRO_ROWS")
 		rows = requested.split(",") if requested != "" else ["sable"]
@@ -263,6 +263,11 @@ func _play_row(game: Node, display, id: String, capture: String) -> void:
 			if player.shot_kind() == "action":
 				var share := _height_share(display.camera, _world_box(display.stage.get_node("IntroSet/Subject")))
 				_t.check("Brindle and his machine fill a third of the picture's height", share >= MIN_BOSS_SHARE, "%.0f %%" % (share * 100.0))
+		if id == "mind" and kinds.back() in ["hero", "card", "action"]:
+			var machine: Node = root.find_child("Subject", true, false)
+			@warning_ignore("return_value_discarded")
+			_t.check("the Mind's opening shows its own machine with its lens in " + kinds.back(),
+				machine.find_child("CrownFrame", true, false) != null and machine.find_child("MainLens", true, false) != null)
 		if String(shots[i].kind) == "postcard":
 			# The label over the tiny subject is a whole sentence with an arrow under its middle:
 			# one word read as a caption that had lost its words, and a box as a speech bubble.
