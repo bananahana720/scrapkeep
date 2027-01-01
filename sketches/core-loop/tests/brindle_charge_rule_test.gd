@@ -1,3 +1,4 @@
+# smoke: solo
 extends SceneTree
 # guards: src/boss/boss.gd _run_charge _draw_lane
 # A charge ends one of two ways. He gets the ball, brakes and has won nothing back, or the ball got
@@ -23,8 +24,12 @@ const Works := preload("res://src/boss/brindle_works.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
+# Told over three files, each at a rate of its own. The first has the game's own rate, where the plants are.
+const FILES := ["brindle_charge_rule_test", "brindle_charge_rule_60_test", "brindle_charge_rule_120_test"]
+const RATES := [90, 60, 120]
 
-var _t := T.new("brindle_charge_rule_test")
+var _t := T.new(Shares.suite(self))
 var _game
 var _boss
 var _eye: Camera3D
@@ -51,13 +56,16 @@ func _run() -> void:
 	_eye = Camera3D.new()
 	root.add_child(_eye)
 	_eye.far = 400.0
-	for hz in [60, 90, 120]:
-		_dodges(hz)
-		_circles(hz)
-		_earned(hz)
-		_lip(hz)
-		_still(hz)
-		_waits(hz)
+	var share := Shares.mine(self, FILES)
+	if share == 0:
+		Shares.all_there(_t, FILES, RATES.size())
+	var hz: int = RATES[share]
+	_dodges(hz)
+	_circles(hz)
+	_earned(hz)
+	_lip(hz)
+	_still(hz)
+	_waits(hz)
 	_game.free()
 	quit(_t.verdict())
 

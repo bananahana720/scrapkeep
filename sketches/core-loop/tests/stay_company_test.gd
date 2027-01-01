@@ -1,4 +1,4 @@
-# smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
+# smoke: solo fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
 extends "res://tests/support/stay_company_rig.gd"
 @warning_ignore_start("unsafe_method_access", "untyped_declaration", "return_value_discarded", "unsafe_cast", "unused_parameter", "shadowed_variable")
 # guards: src/world/director.gd call_off on_the_way
@@ -9,6 +9,10 @@ extends "res://tests/support/stay_company_rig.gd"
 
 const RING_M := 45.0
 const FAST_MPS := 30.0
+const Shares := preload("res://tests/support/shares.gd")
+# Told over two files, each with parks of its own. In each there is one with a place to stay.
+const FILES := ["stay_company_test", "stay_company_late_test"]
+const STAGES := [[1, 2, 3, 4, 5], [6]]
 
 
 func _initialize() -> void:
@@ -16,19 +20,25 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	await _start("stay_company_test")
+	await _start(Shares.suite(self))
+	var share := Shares.mine(self, FILES)
+	if share == 0:
+		Shares.all_there(t, FILES, STAGES.size())
+		t.eq("the files together play every park", STAGES[0] + STAGES[1], range(1, 7))
 	var parks := 0
-	for stage in range(1, 7):
-		await _enter(stage, false)
-		if _place() == null:
+	for stage: int in STAGES[share]:
+		# A park without a row has no place, and loading it takes longer than all its checks.
+		if StayPlace.rows_in(g.ctx.terrain.map_for(stage).park).is_empty():
 			continue
+		await _enter(stage, false)
+		t.check("stage %d: its place stands" % stage, _place() != null)
 		parks += 1
 		await _full_park(stage)
 		await _missed(stage)
 		await _rolling(stage)
 		await _nobody(stage)
 		await _crowded(stage)
-	t.eq("two parks have a place to stay", parks, 2)
+	t.eq("one of these parks has a place to stay", parks, 1)
 	g.free()
 	quit(t.verdict())
 
