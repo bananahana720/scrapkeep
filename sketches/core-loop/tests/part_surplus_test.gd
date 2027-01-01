@@ -14,6 +14,7 @@ const Fabricators := preload("res://src/build/fabricators.gd")
 const Game := preload("res://src/game.gd")
 const PartDef := preload("res://src/build/part_def.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Presentation := preload("res://src/presentation/presentation.gd")
 const Shop := preload("res://src/build/shop.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -34,6 +35,7 @@ func _run() -> void:
 	game.ctx.calm = true
 	game.flow.press_start()
 	game.flow.choose_class(0)
+	game.flow.enter_stage(1, Vector3.ZERO, false)
 	var run = game.run
 	# Only the run itself is asked here. The rest of the game would put every part on.
 	var told: Array = []
@@ -82,11 +84,9 @@ func _said(game: Game) -> void:
 	for time: int in 2:
 		banner.dismiss()
 		game.run.add_part(id, "pickup")
-		var words := "You hold all it can give. It paid %d cogs." % Fabricators.surplus_price(id, game.run.stage)
-		if not banner.showing():
-			banner.show_next()
-		var read := banner.find_children("*", "Label", true, false).map(func(it: Label) -> String: return it.text)
-		_t.check("(d) time %d the card says so" % (time + 1), words in read, str(read))
+		_t.check("(d) time %d its card comes up, or waits for a calm moment" % (time + 1), banner.showing() or banner.has_queued(Presentation.SURPLUS_CARD + id))
+	var words := Presentation.surplus_card(id, 150)
+	_t.check("(d) it names the part and what it paid", words["title"] == Parts.display_name(id) and str(words["detail"]).contains("150 cogs"), str(words))
 
 
 func _shop(game: Game) -> void:

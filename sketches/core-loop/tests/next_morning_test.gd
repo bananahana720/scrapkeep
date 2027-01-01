@@ -129,12 +129,11 @@ func _fetch() -> void:
 			own = part
 		elif only != "" and only != pilot and LastPart.pick([part]) == part:
 			other = part
-	var kept: Dictionary = LeftDays.row(_game.ctx).duplicate()
 	for part: String in ["long_barrel", own, other]:
 		LeftDays.put(_game.ctx, LastPart.row_of([part], "park_dam", Vector3.ZERO))
 		_t.eq("M13 %s for %s" % [part, pilot], _morning.last_words().get("fetch", ""), "" if part == other else Parts.display_name(part))
 		_t.eq("M13 and %s stays where it lies" % part, LastPart.read(LeftDays.row(_game.ctx)).get("part"), part)
-	LeftDays.put(_game.ctx, kept)
+	LeftDays.take_back(_game.ctx)
 
 
 func _run() -> void:

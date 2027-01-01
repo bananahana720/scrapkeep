@@ -140,6 +140,7 @@ var _phase_windups := {}
 var _windups_shown := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
+const SURPLUS_CARD := "surplus:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
 # Loaded when the hole is opened: it brings the far land, and none of that belongs at the title.
 const CREW_HEARD_M := 55.0
@@ -802,8 +803,12 @@ func _on_part(part_id: String, source: String) -> void:
 # One more than the ball can hold went for cogs. Said each time, or the piece would seem to be lost.
 func _on_part_surplus(part_id: String, paid: int) -> void:
 	if auto_banner and paid > 0:
-		banner.show_discovery(Parts.display_name(part_id), "part", "You hold all it can give. It paid %d cogs." % paid, "One too many",
-			"surplus:" + part_id, "part_gained", null, true)
+		var words := surplus_card(part_id, paid)
+		banner.show_discovery(words["title"], "part", words["detail"], "One too many", SURPLUS_CARD + part_id, "part_gained", null, true)
+
+
+static func surplus_card(part_id: String, paid: int) -> Dictionary:
+	return {"title": Parts.display_name(part_id), "detail": "You hold all it can give. It paid %d cogs." % paid}
 
 
 static func part_card(part_id: String) -> Dictionary:
