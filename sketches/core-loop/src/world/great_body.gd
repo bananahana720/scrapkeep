@@ -4,6 +4,7 @@ extends AnimatableBody3D
 # Thrown anywhere else it runs into the chain hole on that side, in the middle of the turning, and is towed along.
 
 const Augments := preload("res://src/movement/augments.gd")
+const SolidWatch := preload("res://src/movement/solid_watch.gd")
 
 # With the speed the ball flies on with. Whoever owns the ball applies it.
 signal let_go(velocity: Vector3)
@@ -25,8 +26,10 @@ const LIFT_FULL := 20.0
 const UNDER_M := 2.0
 const UNDER_NEAR_M := 5.0
 
-# What turns: its look and the spots a line holds. The body only slides along, since a skin that comes over the top at twice
-# the ball's speed would be a solid of 92 m/s to whoever rides up on it.
+# Kept clear of the most a solid may strike with, for the little it turns aside as it rolls.
+const SKIN_MOST := SolidWatch.MOST_MPS - 2.0
+
+# Its look and the spots a line holds. They turn as fast as it rolls, and the solid may turn more slowly.
 var skin := Node3D.new()
 var way := Vector3.BACK
 var speed := 0.0
@@ -34,6 +37,9 @@ var _spot := HOLE
 var _lifts := false
 var _came := 0.0
 var _fresh := false
+var _turn := 0.0
+# How far the solid has stayed behind what is seen.
+var _slip := 0.0
 
 
 func _init() -> void:
@@ -53,7 +59,15 @@ func _init() -> void:
 func carry(at: Vector3, along: Vector3, fast: float, turn: float, back := false) -> void:
 	way = along
 	speed = fast
-	global_position = at
+	# Its top comes over twice as fast as it rolls, and would fling whoever lands there. The solid is the same all round,
+	# so at such a speed it turns more slowly than the stone that is seen. The line stays on what is seen.
+	if is_inside_tree():
+		var step := wrapf(turn - _turn, -PI, PI)
+		var most := maxf(0.0, SKIN_MOST - fast) / RADIUS * get_physics_process_delta_time()
+		if fast * 2.0 > SKIN_MOST:
+			_slip = wrapf(_slip + step - clampf(step, -most, most), -PI, PI)
+		_turn = turn
+	global_transform = Transform3D(posture(along, turn - _slip, back), at)
 	skin.global_basis = posture(along, turn, back)
 
 
