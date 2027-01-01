@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo (three whole games at once, at 60, 90 and 120 Hz)
 # guards: src/world/smash_show.gd _model
 
 # The groups of things to smash on the Islands. On the middle deck eight warp frames take nothing off a fast ball, and
