@@ -11,10 +11,28 @@
 	"park_flume": [
 		"flume_slabs",
 		"ring_line",
+		{"id": "field_mid", "at": [-110, -290]},
 		"weir_surge",
-		"mesa_geyser",
-		"siphon_camp",
-		"weir_valve",
-		"gorge_geyser"
+		{"id": "field_low", "at": [-90, -190]},
+		"trestle_cache",
+		{"id": "west_grade", "at": [-160, -120]},
+		{"id": "east_grade", "at": [-10, -130]}
+	],
+	"park_pit": [
+		{"id": "fall_foot", "at": [0, 112]},
+		"return_geyser",
+		{"id": "haul_foot", "at": [-112, 172]},
+		{"id": "fourth_fall_foot", "at": [0, 24]},
+		{"id": "east_slide", "at": [112, 166]},
+		{"id": "belt_foot", "at": [128, 104]}
+	],
+	"park_sinkhole": [
+		{"id": "west_orbit", "at": [-134, -81]},
+		{"id": "east_orbit", "at": [139, -67]},
+		{"id": "corkscrew_out", "at": [0, -86]},
+		{"id": "west_shoulder_foot", "at": [-101, -20]},
+		{"id": "east_shoulder_foot", "at": [108, -4]},
+		{"id": "lower_tube", "at": [-32, 19]},
+		"sealed_crosscut"
 	]
 }
