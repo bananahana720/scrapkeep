@@ -2,9 +2,11 @@ extends SceneTree
 # Before the drones dive the whole rack stands up on its noses, the last row first and the lead last, with its carved faces
 # to the ball, and drops as the dive begins.
 # guards: src/combat/swarm_remnant.gd strike_pose
+# guards: src/combat/swarm_remnant.gd look_along
 # PLANT --plant-lies-flat -> [all six stand up at 60 Hz]
 # PLANT --plant-all-at-once -> [the last row first, the lead last at 60 Hz]
 # PLANT --plant-stays-up -> [they are down when the dive begins at 60 Hz]
+# PLANT --plant-looks-away -> [their faces look at the ball at 60 Hz]
 
 @warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 
@@ -28,6 +30,8 @@ func _run() -> void:
 		_plant("var want := _nose_wanted(row)", "var want := 0.0 * row")
 	if T.plant_active("--plant-all-at-once"):
 		_plant("const ROW_LATE := 0.2", "const ROW_LATE := 0.0")
+	if T.plant_active("--plant-looks-away"):
+		_plant("> 0.01:", "> 9.0:")
 	if T.plant_active("--plant-stays-up"):
 		_plant("drop * drop)", "0.0 * drop)")
 	var deepest := 0.0

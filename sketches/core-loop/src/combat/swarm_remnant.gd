@@ -163,6 +163,13 @@ func is_telegraphing() -> bool:
 	return super.is_telegraphing() or (rack != null and rack.striking())
 
 
+## Until it dives it keeps its face to the ball, also when it backs away to its place. The rack asks it in every step,
+## for one that flies to its place in the shared table of a horde takes no steps of its own.
+func look_along(yaw: float) -> void:
+	if not _dead and _knocked_speed() < 1.0 and absf(angle_difference(rotation.y, yaw)) > 0.01:
+		_turn_body(yaw, 1.0 / SLOT_GAIN)
+
+
 ## Turns the slab to where the attack stands. Degrees, nose down is positive.
 func strike_pose(delta: float, row: int) -> void:
 	if _dead or _slab == null:
@@ -410,12 +417,10 @@ func _apply_hover(delta: float, horizontal: Vector3, ground: float) -> void:
 	_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
 	if is_proxy_rendered():
 		return
-	# Until it dives it keeps its face to the ball, also when it backs away to its place.
-	var look := horizontal
 	if swarm != null and swarm.state in [Swarm.State.FORMING, Swarm.State.LOCKED] and _knocked_speed() < 1.0:
-		look = swarm.facing
-	if look.length() > 0.5:
-		_turn_body(atan2(look.x, look.z), 1.0 / SLOT_GAIN)
+		return
+	if horizontal.length() > 0.5:
+		_turn_body(atan2(horizontal.x, horizontal.z), 1.0 / SLOT_GAIN)
 
 
 # In a dive it comes on until it has struck the ball in its lane.

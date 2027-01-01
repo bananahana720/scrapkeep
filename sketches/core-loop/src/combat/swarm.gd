@@ -153,10 +153,14 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 	if frame == _frame:
 		return
 	_frame = frame
+	var yaw := atan2(facing.x, facing.z)
 	for i in drones.size():
 		if is_instance_valid(drones[i]):
 			@warning_ignore("unsafe_method_access")
 			drones[i].strike_pose(delta, _row_of(i))
+			if state == State.FORMING or state == State.LOCKED:
+				@warning_ignore("unsafe_method_access")
+				drones[i].look_along(yaw)
 	if recovering():
 		recover_left = maxf(0.0, recover_left - delta)
 		_rest = maxf(0.0, _rest - delta)
