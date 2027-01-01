@@ -478,9 +478,10 @@ func offered(for_class: String, depth: int) -> Array:
 
 
 # The first upgrade's card names the pair it leads to. A pilot who takes the second one only in the next world still
-# gets that pair.
+# gets that pair, but for a side that a turn has made useless. A saved run is replayed by the table it asks for
+# (flow.gd), so that an older one loads with what it took.
 func _in_world_one(for_class: String, depth: int) -> bool:
-	return world_one or depth == WORLD_ONE_DEPTHS and index_of(for_class, picks[0]) < 0
+	return world_one or not replaying and depth == WORLD_ONE_DEPTHS and index_of(for_class, picks[0]) < 0
 
 
 func _pair_indices(for_class: String, list: Array, depth: int, held_turns: Array = turns, early := world_one) -> Array:
@@ -579,16 +580,14 @@ func _take_turn(node_id: String) -> bool:
 
 
 # A saved run replays its picks with its turns already taken. A pick made before a turn was
-# offered from the pair as it stood then. In older saves a second upgrade taken after the first world is from the
-# pair of the later worlds.
+# offered from the pair as it stood then.
 func _was_offered(node_id: String, depth: int) -> bool:
 	if not replaying:
 		return false
-	for early: bool in [_in_world_one(class_id, depth), world_one]:
-		var list := nodes(class_id, early)
-		for n in turns.size() + 1:
-			if _pair_indices(class_id, list, depth, turns.slice(0, n), early).any(func(i): return list[i]["id"] == node_id):
-				return true
+	var list := nodes(class_id, world_one)
+	for n in turns.size():
+		if _pair_indices(class_id, list, depth, turns.slice(0, n)).any(func(i): return list[i]["id"] == node_id):
+			return true
 	return false
 
 

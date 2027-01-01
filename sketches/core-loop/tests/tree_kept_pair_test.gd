@@ -27,6 +27,9 @@ func _run() -> void:
 				_later(pilot, first, side)
 				refused += _old_save(pilot, first, side)
 		_t.check("%s: some of the old pair is no longer on offer in play" % pilot, refused > 0, str(refused))
+	var sable := _taken_up("pylon_engineer", "s_static_flutter", "")
+	_replay(sable, "s_face_runner")
+	_t.eq("a saved Face Runner from the first world loads with the kick it had", sable.knob("vault_lock"), UpgradeTree.KNOBS["vault_lock"]["default"])
 	quit(_t.verdict())
 
 
@@ -82,6 +85,8 @@ func _later(pilot: String, first: int, side: String) -> void:
 		_t.check("%s: %s can be picked" % [what, id], took and taking.picks.size() == 2 and taking.picks[1] == id)
 		_t.check("%s: %s is told with its row" % [what, id], rows.size() == 1 and str(rows[0].get("id", "")) == id, str(rows))
 		var third := _ids(taking.offered(pilot, 3))
+		var back := _taken_up(pilot, taking.picks[0], side)
+		_t.check("%s: a save with %s loads" % [what, id], _replay(back, id) and back.picks == taking.picks, str(back.picks))
 		_t.check("%s: behind %s two that are not held" % [what, id],
 			third.size() == 2 and third[0] != third[1] and not third.any(func(it: String) -> bool: return it in taking.picks),
 			"third %s, held %s" % [third, taking.picks])
@@ -120,11 +125,18 @@ func _taken_up(pilot: String, first: String, side: String) -> UpgradeTree:
 	if side != "":
 		tree.restore_turns([side])
 	tree.replaying = true
-	if not tree.pick(first):
-		tree.world_one = true
-		tree.pick(first)
-		tree.world_one = false
+	_replay(tree, first)
 	return tree
+
+
+# As flow.gd does it: what the later worlds' table does not hold is asked of the first world's.
+func _replay(tree: UpgradeTree, id: String) -> bool:
+	if tree.pick(id):
+		return true
+	tree.world_one = true
+	var took := tree.pick(id)
+	tree.world_one = false
+	return took
 
 
 # Returns how many of the old ones a run in play was refused.
