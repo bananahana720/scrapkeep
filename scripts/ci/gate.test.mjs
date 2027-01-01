@@ -230,12 +230,12 @@ test("the if: of every job says the same as the gate, and a wrong one is caught"
 });
 
 test("the affected Godot tests wait for a green lint on a pull request, and the gate stays red without them", () => {
-  const condition = (where, lint) =>
+  const condition = (where, lint, changes = "success") =>
     Boolean(
       evaluate(jobKey(readJobs(workflow)["godot-affected"], "if"), {
         ...SITUATIONS[where],
         needs: {
-          changes: { result: "success", outputs: asOutputs(CHANGES.everything) },
+          changes: { result: changes, outputs: asOutputs(CHANGES.everything) },
           lint: { result: lint },
         },
       }),
@@ -252,6 +252,8 @@ test("the affected Godot tests wait for a green lint on a pull request, and the 
     assert.deepEqual(notes, ["godot-affected did not start: lint has to be green first"]);
   }
   assert.equal(condition("pull request into the trunk", "success"), true);
+  for (const where of ["pull request into the trunk", "push to the trunk"])
+    assert.equal(condition(where, "success", "failure"), false, where);
   const push = judge(
     gateNeeds({ lint: "failure", "godot-affected": "skipped" }),
     "push to the trunk",
