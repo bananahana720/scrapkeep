@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "d116be6b3426c9ad099b0df8958956f87fce76dfb5f030cdecd7ec7997a8e2ab",
+  "bake_sha256": "c5fbf06b950396f3da452a688c4ba0cd2acb507db6f837b3092d98cc1566ce1d",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,29 +9,29 @@
       "rule": "sight"
     }
   ],
-  "bytes": 161703,
-  "edges": 32134,
+  "bytes": 162559,
+  "edges": 32299,
   "files": {
-    "deposits.bin": "21e13884aa82e7b6b4c7a6104d13621ed0f80e6c7c006b17c4c7bfdd77d55622"
+    "deposits.bin": "d425c67218efcf56b1cd7d5fae77abfc3fde670147cfb49b2ef1f762d529673d"
   },
   "first_failed": "",
   "flags": {
     "deck": 0,
-    "door_ok": 3651,
+    "door_ok": 3670,
     "line": 127,
-    "open": 4462,
-    "sight_ok": 4213,
-    "under": 35939
+    "open": 4481,
+    "sight_ok": 4218,
+    "under": 35920
   },
   "full_visit_m": 2452,
   "full_visit_ratio": "2.042",
-  "graph_sha256": "a56c02a00f99eb4fb9ab9f91164a4e7bbb9eead52027ea31bebc73b5630a438a",
+  "graph_sha256": "dbb371c4cf17b3d8946f2b233a7c7b3bbf48be2e23181e816c64784ba91409af",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 1444,
   "map": "park_crown",
   "nodes": 40401,
-  "park_sha256": "25a7cdb30a8fb3e67954056b9aa4c2b28813fdef4413e17c13db8529f5998a43",
+  "park_sha256": "af80862e7845faacca0a3d87187ad4b26b0750d1df63d84eafb0e451cb8e55cd",
   "pockets": [
     {
       "clear_ring": [],
@@ -170,7 +170,7 @@
     {
       "clear_ring": [],
       "d_landmark": 491,
-      "d_spawn": 969,
+      "d_spawn": 968,
       "detour_m": 208,
       "door_at": [
         216,
@@ -277,6 +277,14 @@
         "viable": true
       },
       {
+        "cost": 716.6,
+        "d_landmark": 617.2,
+        "name": "storm_perch",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 646.3,
         "d_landmark": 727.4,
         "name": "kite_raft",
@@ -309,11 +317,11 @@
         "viable": true
       }
     ],
-    "count": 21,
+    "count": 20,
     "crossings": {
       "drop": 2,
       "ride": 4,
-      "walk": 17
+      "walk": 16
     },
     "hidden": [
       {
