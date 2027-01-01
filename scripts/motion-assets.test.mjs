@@ -45,3 +45,38 @@ test(
     assert.deepEqual(Object.keys(known), [], "no such model any more: take it out");
   },
 );
+
+// headframe_rig.gd turns each wheel about the thinnest side of its own mesh box, through its node's origin.
+test(
+  "each headframe wheel is flat across one side of its box, with its hub on the node's origin",
+  { skip },
+  () => {
+    const faults = [];
+    for (const level of ["", "_mid", "_far"]) {
+      const file = `models/park/landmark_headframe${level}.glb`;
+      const rig = readGlb(path.join(ASSETS, file));
+      for (const name of ["sheave_l", "sheave_r"]) {
+        const wheel = rig.nodes[rig.node(name)];
+        assert.ok(wheel?.mesh !== undefined, `${file}: no wheel called ${name}`);
+        const places = rig.gltf.meshes[wheel.mesh].primitives.flatMap((p) => [
+          ...rig.numbers(p.attributes.POSITION),
+        ]);
+        const [low, high] = [Math.min, Math.max].map((pick) =>
+          [0, 1, 2].map((axis) =>
+            places.filter((_, i) => i % 3 === axis).reduce((a, b) => pick(a, b)),
+          ),
+        );
+        const box = high.map((n, axis) => n - low[axis]);
+        const axle = box.indexOf(Math.min(...box));
+        const across = [0, 1, 2].filter((axis) => axis !== axle);
+        const seen = `${file} ${name}: box ${box.map((n) => n.toFixed(2)).join(" x ")} m`;
+        // A disc leaning off its mesh axes fills the thin side too, and would wobble as it turns.
+        if (box[axle] >= 0.1 * Math.min(...across.map((a) => box[a])))
+          faults.push(`${seen}, tilted`);
+        if (across.some((a) => Math.abs(low[a] + high[a]) / 2 >= 0.01 * box[a]))
+          faults.push(`${seen}, hub off its origin`);
+      }
+    }
+    assert.deepEqual(faults, []);
+  },
+);
