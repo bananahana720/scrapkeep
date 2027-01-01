@@ -1818,7 +1818,7 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 			_charge = {"state": CHARGE_RECOVER, "timer": Rules.CHARGE_RECOVER}
 
 
-# His last plate asks for two crashes in a row.
+# His last plate asks for two crashes. A second run that misses does not take the first one back.
 func _runs_twice() -> bool:
 	return state == FIGHT and phase == 3 and works.last_ask(phase) and not came_back
 
