@@ -31,7 +31,7 @@ const LEAVE_S := 20.0
 const FOE_SEEN_M := 60.0
 # The Warden's fight ends the hordes: machines near it are left alone.
 const WARDEN_M := 75.0
-# A machine it does not get nearer to for so long is left alone for LEAVE_S, whatever the plan.
+# A machine it neither gets nearer to nor wears down for so long is left alone for LEAVE_S, whatever the plan.
 const HUNT_S := 7.0
 const NEARER_M := 2.0
 # A road a ball can not roll: a lift, or something steep in the way that the park's map does not know.
@@ -72,6 +72,8 @@ var via := Vector3.INF
 var looks := 0
 var hunted := 0
 var hunt_m := INF
+var hunt_hp := INF
+var hunts := false
 var hunt_s := 0.0
 
 var first_try := {}
@@ -80,6 +82,7 @@ var shots := 0
 var chains: Array[int] = []
 var phases: Array[String] = []
 var beaten := 0
+var foes_left := 0
 var worth := 0.0
 var paid := 0.0
 # What machines thrown through shots paid at once, and the pay of shots that waited for a machine when it was seen last.
@@ -118,11 +121,11 @@ func _enter() -> void:
 	driver = BotDriver.new(g, "skipper", rng.seed)
 	src = driver.source
 	ball.source = src
+	# In a test game the dice of the hordes are the same in every run. The park draws its own from these as it is entered.
+	ctx.rng.seed = hash(["table_robot", rng.seed])
 	var _a: Variant = ctx.flow.call(&"press_start")
 	_a = ctx.flow.call(&"choose_class", 0)
 	_a = ctx.flow.call(&"enter_stage", int(setting("STAGE", "1")), Vector3.ZERO, true)
-	# In a test game the dice of the hordes are the same in every run.
-	ctx.rng.seed = hash(["table_robot", rng.seed])
 	ctx.calm = plan == "empty"
 	for _i in 5:
 		await physics_frame
@@ -336,8 +339,12 @@ func _physics_process(delta: float) -> bool:
 	var foe := _foe(here) if plan != "empty" else null
 	if plan == "fight" or (plan == "gates" and table.rules.phase != TableRules.NONE and foe != null):
 		target = null
+		# A chase that was broken off starts anew.
+		hunted = hunted if hunts else 0
+		hunts = true
 		_chase(foe, here, v, delta)
 	else:
+		hunts = false
 		if target == null:
 			_pick(here)
 		if target == null:
@@ -365,13 +372,17 @@ func _chase(foe: Node3D, here: Vector3, v: Vector3, delta: float) -> void:
 
 func _hunt(foe: Node3D, here: Vector3, delta: float) -> void:
 	var far := foe.global_position.distance_to(here)
+	var hp: float = foe.get(&"hp")
 	hunt_s += delta
-	if foe.get_instance_id() != hunted or far < hunt_m - NEARER_M:
+	if foe.get_instance_id() != hunted or far < hunt_m - NEARER_M or hp < hunt_hp:
+		hunt_m = far if foe.get_instance_id() != hunted else minf(hunt_m, far)
 		hunted = foe.get_instance_id()
-		hunt_m = far
+		hunt_hp = hp
 		hunt_s = 0.0
 	elif hunt_s > HUNT_S:
 		left_until[hunted] = clock + LEAVE_S
+		hunted = 0
+		foes_left += 1
 
 
 func _aim(foe: Node3D, here: Vector3, v: Vector3, delta: float) -> void:
@@ -468,4 +479,5 @@ func _report() -> void:
 	var long := chains.filter(func(mult: int) -> bool: return mult >= TableRules.MODE_SHOTS).size()
 	print("ROBOT plan %s err %s seed %d: %.0f s, %.1f m/s, first try %d of %d, shots %d, chains %s (%d long), phases %s, misses %s" % [
 		plan, setting("ERR", "0"), rng.seed, clock, rolled_m / clock, first_try.values().count(true), table.shots().size(), shots, chains, long, phases, misses])
-	print("ROBOT beaten %d, worth %.0f + %.1f from chains + %.1f still open + %.1f from throws, hurt %.0f, pieces %s, %d of them chosen" % [beaten, worth, paid, table.rules.pot, threw, hurt, pieces, chosen])
+	var world: Node = g.world
+	print("ROBOT dice %s, beaten %d, left %d, worth %.0f + %.1f from chains + %.1f still open + %.1f from throws, hurt %.0f, pieces %s, %d of them chosen" % [world.get(&"_stage_seed"), beaten, foes_left, worth, paid, table.rules.pot, threw, hurt, pieces, chosen])
