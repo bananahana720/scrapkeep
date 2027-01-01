@@ -53,11 +53,6 @@ var _posts := false
 var _kinds: Array[String] = []
 var _out := ""
 var _recording := false
-var _native := false
-# Says why each machine takes the step it takes.
-var _why := false
-var _reasons := {}
-var _asked := 0
 # With -d before --script: what each function took while counting, printed by the engine's own debugger.
 var _profile := false
 var _drawn := false
@@ -86,10 +81,6 @@ func _initialize() -> void:
 			"--hz": Engine.physics_ticks_per_second = int(value)
 			"--no-music": _music = false
 			"--profile": _profile = true
-			"--why": _why = true
-			"--native":
-				_profile = true
-				_native = true
 			"--out": _out = value
 			"--counts":
 				_counts.clear()
@@ -231,27 +222,18 @@ func _run() -> void:
 		if _profile:
 			print("PROFILE park %d machines %d" % [_stage, count])
 			ProjectSettings.set_setting("debug/settings/profiler/max_functions", 65536)
-			EngineDebugger.profiler_enable(&"servers", true, [65536, _native])
+			EngineDebugger.profiler_enable(&"servers", true, [65536, false])
 		var i := 0
 		var near := 0.0
 		var bodies := 0.0
 		while i < _seconds * Engine.physics_ticks_per_second:
 			await _one_tick(hands, home, i)
 			near += _near(30.0)
-			if _why and i % 15 == 7:
-				_ask_why()
 			bodies += _bodies()
 			i += 1
 		_recording = false
 		if _profile:
 			EngineDebugger.profiler_enable(&"servers", false)
-		if _why:
-			var keys := _reasons.keys()
-			keys.sort_custom(func(a: String, b: String) -> bool: return _reasons[a] > _reasons[b])
-			for key: String in keys.slice(0, 400):
-				print("WHY %5.2f %s" % [float(_reasons[key]) / _asked, key])
-			_reasons.clear()
-			_asked = 0
 		var row := {"stage": _stage, "machines": count, "light": _light_alive(), "alive": snappedf(bodies / i, 0.1), "within_30_m": snappedf(near / i, 0.1),
 			"native": _game.combat.crowd_table().is_native_active(),
 			"tick_ms": _stats(_steps)}
@@ -284,43 +266,6 @@ func _one_tick(hands: Intent.Scripted, home: Vector3, i: int) -> void:
 		ball = home
 	for slot in _slots:
 		slot.maintain(ball, _game.ctx.spawner, _ground)
-
-
-# How many machines on average are in each rank and why, one line to a mixture of reasons.
-func _ask_why() -> void:
-	_asked += 1
-	for e: Node in get_nodes_in_group("enemy"):
-		if _asked % 12 == 5 and e.get("machine") != null and e.machine.get("_rolling"):
-			var b = e.machine
-			print("ROLL ", e.kind, " tier ", e.lod_tier, " upright ", snappedf((b.get_parent() as Node3D).basis.y.y, 0.0001), " feet ", e.on_its_feet(), " floor ", e.is_on_floor(), " vy ", e.velocity.y, " lift ", b._lift, " on ", b._rolls_on, " up ", b._up, " seat ", b._feet, " scale ", e.scale.y, " frozen ", e._hitstop_frozen)
-		if not "lod_tier" in e or e.is_dead():
-			continue
-		var why := []
-		for ask: String in ["is_telegraphing", "_needs_active_physics", "is_big_body", "_in_tube", "_off_the_ground", "_wall_ahead", "_needs_airborne_wake"]:
-			if e.call(ask):
-				why.append(ask)
-		if e.is_in_group("attacking"):
-			why.append("attacking")
-		for flag: String in ["_is_priority", "hangs", "_falls", "stands_out", "_afar"]:
-			if e.get(flag):
-				why.append(flag)
-		if not e.get("_arrival_ready"):
-			why.append("arriving")
-		if e._knocked_speed() >= 1.0:
-			why.append("knocked")
-		if e.lod_tier == 1:
-			why = [e.kind]
-			if not e._standard_far_move: why.append("own-far-move")
-			if e._sky_line > -INF and not e.on_firm_ground(): why.append("edge" if e._movement_index != null else "no-index")
-			if e._knock != Vector3.ZERO: why.append("knock")
-			if not e._clips_tried: why.append("no-clips")
-			if e.is_pressed() or e._reel_left > 0.0 or e._slow_left > 0.0 or e._rally_left > 0.0 or e._knockdown_left > 0.0: why.append("held")
-			if e._in_tube(): why.append("tube")
-		elif e.lod_tier == 0:
-			why.append("| " + e.kind)
-		var far: float = e.global_position.distance_to(_game.player.ball_position())
-		var line := "%s %s %s rank %s %s| %s" % [["NEAR", "MID", "FAR"][e.lod_tier] if e.lod_tier < 3 else str(e.lod_tier), "every step" if e.is_physics_processing() else "batched", "0-2" if e._lod_horde_rank < 3 else ("3-7" if e._lod_horde_rank < 8 else "8+"), "", "<8m " if far < 8.0 else ("<16m " if far < 16.0 else ""), " ".join(why)]
-		_reasons[line] = _reasons.get(line, 0) + 1
 
 
 func _light_alive() -> int:

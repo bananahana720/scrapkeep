@@ -63,6 +63,8 @@ const SOA_FLAG_HAS_MOVE_IDX := 1 << 24
 const SOA_FLAG_CUSTOM_MID := 1 << 25
 const SOA_FLAG_HOVER_FAR := 1 << 26
 const ARRIVAL_RAY_INTERVAL_TICKS := 6
+# At most so much time counts between two looks, as one far off goes without a step for that long.
+const ARRIVAL_STEP_S := 0.3
 const STAND_LOOK_TICKS := 6
 # From so far from the ball on, a pose lasts so long in a crowd.
 const POSE_M := 12.0
@@ -438,7 +440,7 @@ var _work: CampWork
 var _turns_back := false
 var _arrival_ready := true
 var _arrival_seen_s := 0.0
-var _arrival_dt := 0.0
+var _arrival_tick := 0
 var _arrival_was_visible := false
 var _unseen_s := 0.0
 var _called_left := -1.0
@@ -975,7 +977,7 @@ func _arrival_calm() -> bool:
 
 func _init_arrival_gate() -> void:
 	_arrival_seen_s = 0.0
-	_arrival_dt = 0.0
+	_arrival_tick = Engine.get_physics_frames()
 	_arrival_was_visible = false
 	_unseen_s = 0.0
 	_called_left = -1.0
@@ -990,9 +992,13 @@ func _init_arrival_gate() -> void:
 	set_meta("arrival_state", "entering")
 
 
-func _step_arrival(dt: float) -> void:
+# Its clock is its own, whoever asks: one that changes rank between two looks loses none of its time.
+func _step_arrival() -> void:
 	if _arrival_ready or _dead:
 		return
+	var now := Engine.get_physics_frames()
+	var dt := minf(float(now - _arrival_tick) / Engine.physics_ticks_per_second, ARRIVAL_STEP_S)
+	_arrival_tick = now
 	if kind in ["warden", "vault"] or _arrival_calm():
 		_arrival_ready = true
 		set_meta("arrival_state", "live")
@@ -1014,12 +1020,9 @@ func _step_arrival(dt: float) -> void:
 
 # In the crowd's rank a decision spans many steps. One that is still on its way in is asked here between them, as often as
 # a near one looks.
-func watch_arrival(tick_dt: float, tick: int) -> void:
-	_arrival_dt += tick_dt
+func watch_arrival(tick: int) -> void:
 	if (tick + _unit_serial) % ARRIVAL_RAY_INTERVAL_TICKS == 0:
-		var dt := _arrival_dt
-		_arrival_dt = 0.0
-		_step_arrival(dt)
+		_step_arrival()
 
 
 func is_arriving() -> bool:
@@ -3411,8 +3414,7 @@ func _lod_base_step(dt: float, shown := 0.0) -> void:
 			rotation = Vector3.ZERO
 	if lod_tier == LodTier.FAR:
 		return
-	if not (_whole and lod_tier == LodTier.MID):
-		_step_arrival(dt)
+	_step_arrival()
 	if lod_tier == LodTier.MID and not _whole:
 		if is_telegraphing() or kind == "lobber":
 			_facts_poll()
@@ -5321,6 +5323,7 @@ static func reset_for_tests() -> void:
 	_target_chevron_mesh_cache = null
 	_heat_wisp_mesh_cache = null
 	_attack_serial = 0
+	crowded = false
 	_variables_by_script.clear()
 	_facts_row_cache.clear()
 	soa_syncing = false

@@ -736,7 +736,7 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 		for idx in _mid_indices:
 			var on_its_way := nodes[idx] if idx < count else null
 			if is_instance_valid(on_its_way) and on_its_way.is_whole() and on_its_way.is_arriving():
-				on_its_way.watch_arrival(delta, tick)
+				on_its_way.watch_arrival(tick)
 
 	# 2. Decide whether to re-rank or refresh proxies (post-step count matches base combat.gd)
 	var n_enemies := enemies.size()
