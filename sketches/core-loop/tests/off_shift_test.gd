@@ -152,6 +152,7 @@ func _beat(kind: String, away := 14.0, put_back := false) -> Node3D:
 	return null
 
 
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "unsafe_cast", "return_value_discarded")
 # What hung from it is taken away before it lies. It lies down all the same, and an error here would come every step.
 func _loses_a_part_as_it_falls() -> void:
 	var before := OffShift.standing(self)
@@ -173,6 +174,7 @@ func _loses_a_part_as_it_falls() -> void:
 	await _frames(1.0)
 	t.check("without the part it still lies there", is_instance_valid(bodies[0]))
 	bodies[0].queue_free()
+@warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "unsafe_cast", "return_value_discarded")
 
 
 func _goes_off_shift(kind: String) -> void:
