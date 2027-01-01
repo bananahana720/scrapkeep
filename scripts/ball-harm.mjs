@@ -30,7 +30,11 @@ const ELSEWHERE = /^src\/(?:dev|experimental)\/|^src\/core\/run_state\.gd$/;
 const experimentsShut = (text) =>
   /func _experimental_asked\(\)[^\n]*\n\tif not OS\.has_feature\("editor"\):\n\t\treturn false\n/.test(
     text,
-  ) && /if not experimental_override and \(test_mode or not _experimental_asked\(\)/.test(text);
+  ) &&
+  /func _attach_experimental\(\)[^\n]*\n\tif not experimental_override and \(test_mode or not _experimental_asked\(\)[^\n]*:\n\t\treturn\n/.test(
+    text,
+  ) &&
+  /^var experimental_override := false$/m.test(text);
 
 // quirk: A mark lies on the ground (docs/DESIGN.md), and the blow asks that same mark whether the ball is in it. `s` names the constant that says how long it fills: [file, NAME] when it stands in another file, several for the shortest of them. `pace` names how much faster than that its clock can run. `world` is the name the recorder of the runs knows it by, in `worldCauses`. The time is the one the code asks for. That a busy machine still shows all of it is for a test in the running game. `asks` is the function that puts the question, when it is not the one that strikes.
 const mark = (s, more = {}) => ({ by: "mark", s, ...more });
@@ -386,9 +390,11 @@ export function ballHarm(rels, read, rows = BALL_HARM, fairness = FAIRNESS) {
       add(
         rel,
         1,
-        "an exported game can switch on src/experimental, whose blows have no warning. Keep the `editor` check first in _experimental_asked",
+        "an exported game can switch on src/experimental, whose blows have no warning. Keep the `editor` check first in _experimental_asked, its question first in _attach_experimental, and experimental_override false",
       );
-    if (/\bexperimental_override\s*=(?!=)/.test(text))
+    if (
+      /\bexperimental_override\s*=(?!=)|\bset(?:_deferred)?\(&?"experimental_override"/.test(text)
+    )
       add(rel, 1, "experimental_override is set in the game. Only a test may do that");
   }
   return { findings, list };

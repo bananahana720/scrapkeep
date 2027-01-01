@@ -96,6 +96,7 @@ test("a blow of the world that the recorder would call unknown turns red", () =>
 
 test("an exported game that can switch the experiments on turns red", () => {
   const shut = [
+    "var experimental_override := false",
     "func _attach_experimental() -> void:",
     "\tif not experimental_override and (test_mode or not _experimental_asked()):",
     "\t\treturn",
@@ -112,6 +113,12 @@ test("an exported game that can switch the experiments on turns red", () => {
     ).findings.map((item) => item.message);
   assert.deepEqual(says(shut), []);
   assert.match(says(shut.replace('"editor"', '"pc"'))[0], /can switch on src\/experimental/);
+  for (const [from, to] of [
+    [":= false", ":= true"],
+    [":= false", ": bool = true"],
+    ["void:\n", "void:\n\tload(EXPERIMENTAL_BRIDGE)\n"],
+  ])
+    assert.match(says(shut.replace(from, to))[0], /can switch on src\/experimental/, to);
   assert.match(says(`${shut}\texperimental_override = true\n`)[0], /Only a test may do that/);
 });
 
