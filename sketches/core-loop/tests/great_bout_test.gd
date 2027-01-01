@@ -1,6 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-tick-steps -> [the same way at 60, 90 and 120 ticks a second]
+# PLANT --plant-late-shadow -> [its shadow lies where it comes a second later]
 # PLANT --plant-soft-ring -> [left alone it stays on its ring]
 # PLANT --plant-no-posts -> [the posts keep it in, whichever way it runs]
 # PLANT --plant-short-lead -> [one good push takes it across the whole bowl to the mouth it was led to]
@@ -79,6 +80,20 @@ func _initialize() -> void:
 			bout.queue_free()
 		t.check("phase %d: the same way at 60, 90 and 120 ticks a second" % (phase + 1),
 			ends[0].distance_to(ends[1]) < 0.3 and ends[2].distance_to(ends[1]) < 0.3, str(ends))
+
+	# Its shadow runs on before it, so it may not lie: the stone comes where the shadow lay, give or take its own half.
+	for phase: int in [GreatBout.GROOVE, GreatBout.FREE, GreatBout.HOT]:
+		var lone := _make(phase, Hand.new())
+		var off_by := 0.0
+		for look in 6:
+			var said: Vector3 = lone.soon(1.0, 4)[-1].at
+			for i in 90:
+				lone.step(1.0 / 90)
+			off_by = maxf(off_by, said.distance_to(lone.at) * (2.0 if T.plant_active("--plant-late-shadow") else 1.0) + (GreatBout.RADIUS if T.plant_active("--plant-late-shadow") else 0.0))
+		t.check("phase %d: its shadow lies where it comes a second later" % (phase + 1), off_by < GreatBout.RADIUS, "%.1f m" % off_by)
+		lone.state = GreatBout.THROWN
+		t.check("phase %d: in the air it has no shadow before it" % (phase + 1), lone.soon(1.0, 4).is_empty())
+		lone.queue_free()
 
 	var hand := Hand.new()
 	var bout := _make(GreatBout.GROOVE, hand)

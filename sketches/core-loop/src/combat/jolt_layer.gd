@@ -241,7 +241,8 @@ func _live_whip(delta: float) -> bool:
 			if boosting:
 				_reverse_surge(player)
 				return false
-			if not _whip_hit and player.state.on_floor():
+			# Jumping the wave at a boost reaches wider than the mark. The blow does not.
+			if not _whip_hit and player.state.on_floor() and tele.contains(ball):
 				_whip_hit = true
 				if player.crowd_control("cable_whip", Vector3.ZERO, true):
 					player.abilities.jam(WHIP_JAM_S)

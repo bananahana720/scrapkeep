@@ -75,6 +75,9 @@ func _fixtures() -> void:
 	_t.eq("a charge with its own old lane over the ball is telegraphed", BotFairness.classify("brindle_charge", [_row("boss", 2.0, true, "charge")], [], {"boss": true}), "telegraphed")
 	_t.eq("a slag hit with its own old ring over the ball is telegraphed", BotFairness.classify("brindle_slag", [_row("boss", 2.0, true, "slag_ring_b")], [], {"boss": true}), "telegraphed")
 	_t.eq("a charge with its own young lane is untelegraphed", BotFairness.classify("brindle_charge", [_row("boss", 0.1, true, "charge")], [], {"boss": true}), "untelegraphed")
+	for pair: Array in [["brindle_crate", "crate"], ["waking_bite", "waking_bite"], ["waking_fall", "waking_fall"], ["waking_broom", "waking_broom"],
+			["mind_lane", "mind_lane_3"], ["mind_split_lane", "mind_split_lane_3"], ["mind_rush", "mind_rush_3"], ["mind_plate", "mind_plate_3"]]:
+		_t.eq("%s is read by its own mark" % pair[0], BotFairness.classify(pair[0], [_row("boss", 2.0, true, pair[1])], [], {"boss": true}), "telegraphed")
 	_t.eq("an unowned ring is the Warden's own", BotFairness.classify("warden", [_row("", 2.0, true)], [], {}), "telegraphed")
 	_t.eq("an unowned ring is not a pack unit's", BotFairness.classify("chaser", [_row("", 2.0, true)], [], {"chaser": true}), "untelegraphed")
 	_t.eq("a planted drain is untelegraphed", BotFairness.classify("drain_plant", [_row("chaser", 5.0, true)], [], {}), "untelegraphed")

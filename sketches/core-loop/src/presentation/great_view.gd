@@ -72,15 +72,7 @@ func show_signs(from: GreatBall, heard: Callable, ball_where: Callable, ground: 
 	ball_at = ball_where
 	height = ground
 	stone.add_child(self)
-	var dark := ImageTexture.create_from_image(_shadow_picture())
-	for i in SHADOW_PATCHES:
-		var patch := Decal.new()
-		patch.texture_albedo = dark
-		patch.cull_mask = layers
-		patch.upper_fade = 0.01
-		patch.lower_fade = 0.01
-		add_child(patch)
-		_shadow.append(patch)
+	_shadow = shadow_under(self, layers)
 	_grit = MultiMeshInstance3D.new()
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
@@ -232,12 +224,34 @@ static func _scatter(at: float) -> float:
 	return fposmod(sin(at * 12.9898) * 43758.5453, 1.0)
 
 
-func _show_shadow() -> void:
+static func shadow_under(on: Node3D, layers := 0xFFFFF) -> Array[Decal]:
+	var out: Array[Decal] = []
+	var dark := ImageTexture.create_from_image(_shadow_picture())
 	for i in SHADOW_PATCHES:
+		var patch := Decal.new()
+		patch.texture_albedo = dark
+		patch.cull_mask = layers
+		patch.upper_fade = 0.01
+		patch.lower_fade = 0.01
+		on.add_child(patch)
+		out.append(patch)
+	return out
+
+
+func _show_shadow() -> void:
+	var soon: Array[Dictionary] = []
+	for i in SHADOW_PATCHES:
+		soon.append(stone.path.where(stone.clock + SHADOW_S * (i + 1.0) / SHADOW_PATCHES))
+	lay_shadow(_shadow, soon)
+
+
+# `soon` is where the stone will be, its "at", "way" and "speed", at even steps up to SHADOW_S from now.
+static func lay_shadow(patches: Array[Decal], soon: Array[Dictionary]) -> void:
+	for i in patches.size():
 		var far := (i + 1.0) / SHADOW_PATCHES
-		var there: Dictionary = stone.path.where(stone.clock + SHADOW_S * far)
+		var there := soon[i]
 		var way := Vector3(there.way.x, 0.0, there.way.z).normalized()
-		var patch := _shadow[i]
+		var patch := patches[i]
 		patch.size = Vector3(SHADOW_WIDE_M * sqrt(maxf(0.06, 1.0 - far * far)), 16.0, maxf(there.speed * SHADOW_S / SHADOW_PATCHES * 2.0, 4.0))
 		patch.transform = Transform3D(Basis(way.cross(Vector3.UP), Vector3.UP, -way), there.at)
 		patch.modulate = Color(1, 1, 1, lerpf(SHADOW_DARK.y, SHADOW_DARK.x, far))

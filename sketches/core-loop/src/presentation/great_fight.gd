@@ -9,6 +9,7 @@ const GreatClimb := preload("res://src/world/great_climb.gd")
 const GreatGround := preload("res://src/world/great_ground.gd")
 const GreatRest := preload("res://src/world/great_rest.gd")
 const GreatShow := preload("res://src/presentation/great_show.gd")
+const GreatView := preload("res://src/presentation/great_view.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -197,6 +198,7 @@ func _keep_up(here: Vector3) -> void:
 
 func _process(_delta: float) -> void:
 	GreatShow.look(_skin, 4 - phase, bout.hot, false)
+	show.shade(bout.soon(GreatView.SHADOW_S, GreatView.SHADOW_PATCHES))
 	GreatShow.look(_climb_skin, 1, false, climb.loose())
 	if _mate_up < 0.0:
 		show.mate.global_position = to_global(climb.mate)

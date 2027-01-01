@@ -206,6 +206,28 @@ func goals() -> Array[Vector3]:
 	return out
 
 
+# Where it will be at `count` even steps up to `seconds` from now, if nobody pushes it. Empty while it does not roll here.
+func soon(seconds: float, count: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not visible or state == THROWN or state == DONE:
+		return out
+	var part := seconds / count
+	var there := at
+	var on := speed
+	for i in count:
+		if state == GROOVE:
+			var ring := float(_plan.ring) + off
+			var turn := _turn + RING_SPEED / ring * part * (i + 1.0)
+			var way_out := Vector3(sin(turn), 0.0, cos(turn))
+			there = _on_ground(way_out * ring)
+			on = Vector3.UP.cross(way_out) * RING_SPEED
+		else:
+			on -= _falls(there) * part
+			there = _on_ground(there + on * part)
+		out.append({"at": there, "way": on.normalized(), "speed": on.length()})
+	return out
+
+
 func _physics_process(delta: float) -> void:
 	step(delta)
 
@@ -272,8 +294,7 @@ func _roll_ring() -> void:
 
 
 func _roll_free() -> void:
-	var slope := Vector3(_height(at.x + SLOPE_M, at.z) - _height(at.x - SLOPE_M, at.z), 0.0, _height(at.x, at.z + SLOPE_M) - _height(at.x, at.z - SLOPE_M)) / (2.0 * SLOPE_M)
-	speed -= slope * gravity * ROLLS / (1.0 + slope.length_squared()) * STEP_S
+	speed -= _falls(at) * STEP_S
 	var full := HOT_SPEED if hot else FREE_SPEED
 	var want := sqrt(maxf(0.0, full * full - 2.0 * gravity * ROLLS * (at.y - _height(0.0, float(_plan.ring)))))
 	var now := speed.length()
@@ -297,6 +318,12 @@ func _roll_free() -> void:
 		_air = 0.0
 		_from = at
 		thrown.emit(at)
+
+
+# What the slope at `p` takes from its speed in a second.
+func _falls(p: Vector3) -> Vector3:
+	var slope := Vector3(_height(p.x + SLOPE_M, p.z) - _height(p.x - SLOPE_M, p.z), 0.0, _height(p.x, p.z + SLOPE_M) - _height(p.x, p.z - SLOPE_M)) / (2.0 * SLOPE_M)
+	return slope * gravity * ROLLS / (1.0 + slope.length_squared())
 
 
 func _follow_lead() -> void:
