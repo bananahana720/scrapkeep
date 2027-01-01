@@ -187,6 +187,7 @@ func _on_killed(_kind: String, _at: Vector3, worth: int) -> void:
 	var phase := rules.phase
 	rules.wreck(float(worth))
 	_tell_phase(phase)
+	_tell_rise()
 
 
 func _on_mown(count: int, _at: Vector3) -> void:
@@ -194,6 +195,12 @@ func _on_mown(count: int, _at: Vector3) -> void:
 	var machines := float(count) / TableRules.LIGHT_ONES
 	rules.wreck(machines, machines)
 	_tell_phase(phase)
+	_tell_rise()
+
+
+func _tell_rise() -> void:
+	if rules.phase == TableRules.MODE:
+		_ctx.events.table_rises.emit(rules.peak_share())
 
 
 func _world() -> Node:

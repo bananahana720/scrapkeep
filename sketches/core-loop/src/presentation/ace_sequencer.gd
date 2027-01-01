@@ -39,6 +39,14 @@ const LEAD_WHOLE := ["open", "drop"]
 const ARRIVAL_BARS := 8
 const PROTECTED := ["pivot", "drop", "break", "return", "home"]
 const SHELF_CLIPS := ["calm", "travel"]
+# A park's table leads the band as a Warden's fight does: its mode builds, its peak drops, a paid peak ends on the cadence.
+const TABLE_BUILDS := "mode"
+const TABLE_DROPPED := "peak"
+const TABLE_PAID := "paid"
+# From this share of the way to the peak the second drummer climbs in.
+const TABLE_TIGHT := 0.5
+# The drop's four bars, these, and the drop again last as long as a peak.
+const TABLE_RIDE_BARS := 8
 # Per-pack stem balance offsets (dB) compensating measured bass dropouts without touching locked .ogg stems.
 const STEM_BALANCE_DB := {
 	"anthem_brindle_heavy": {"bass": 2.0},
@@ -165,6 +173,10 @@ var solo: Array = []
 var breath := "hard"
 var mode := "off"
 var warden_state := "closed"
+# TABLE_BUILDS, TABLE_DROPPED or TABLE_PAID while a park's table leads the band, else empty.
+var table := ""
+# How near the mode is to its peak, from 0 to 1.
+var table_share := 0.0
 var pressure := 0.0
 var ultimate_lift := false
 var parameter_enabled := false
@@ -356,8 +368,9 @@ func sound_from() -> int:
 
 # A flat pack starts on its loop body, past its written build; with_build plays the build once
 # first.
-func start_level(at: int, fight := false, with_build := false, back_in_fight := false) -> void:
-	resumed = back_in_fight
+func start_level(at: int, fight := false, with_build := false, back_in_fight := false, led := "") -> void:
+	resumed = back_in_fight or led == TABLE_DROPPED
+	table = "" if flat else led
 	arrival = 0.0
 	var faded := _cancel_pending(STOP_RAMP)
 	actions.clear()
@@ -381,15 +394,15 @@ func start_level(at: int, fight := false, with_build := false, back_in_fight := 
 	sweep = 0.0
 	cancel_shots("", STOP_RAMP)
 	mode = "level"
-	built = false
+	built = table == TABLE_DROPPED
 	lead_returned = false
 	piece_after_drop = false
 	hold_until = -1
-	warden_state = "closed"
+	warden_state = _table_state() if table == TABLE_BUILDS else "closed"
 	threat = 0
 	pressure = float(parameters.get("threat", 0.0)) if parameter_enabled else 0.0
 	in_bay = false
-	if fight and not flat:
+	if (fight or table != "") and not flat:
 		mode = "warden"
 		_schedule("pivot", maxi(at, earliest))
 		return
@@ -400,6 +413,7 @@ func stop(ramp := STOP_RAMP) -> void:
 	_cancel_pending(ramp)
 	actions.clear()
 	mode = "off"
+	table = ""
 	_release_held(ramp)
 	_end_ring(ramp)
 	for v: Voice in voices:
@@ -684,6 +698,8 @@ func parameter_gain(stem: String, at := "") -> float:
 		return 1.0
 	if _armour_thin():
 		return 0.0
+	if table != "":
+		return 0.0 if _lead_stripped() else lerpf(LEAD_FLOOR, 1.0, table_share)
 	if not in_play:
 		return 1.0
 	var cadence := mode == "piece" and name in LEAD_RETURN
@@ -767,12 +783,78 @@ func set_bay(on: bool) -> void:
 
 
 func commit_warden() -> void:
-	if flat or mode != "level":
+	if flat or (mode != "level" and table == ""):
 		return
+	if table != "":
+		built = false
+	table = ""
+	_pivot()
+
+
+func _pivot() -> void:
 	mode = "warden"
+	warden_state = "closed"
 	resumed = false
 	_cancel_pending(GAP_RAMP, true)
 	_schedule("pivot", _landing("pivot", false))
+
+
+# The mode of a park's table begins: the fight's build comes in on the next bar.
+func start_table() -> void:
+	if flat or (mode != "level" and table != TABLE_PAID):
+		return
+	table = TABLE_BUILDS
+	table_share = 0.0
+	built = false
+	_pivot()
+
+
+func _table_state() -> String:
+	return "telegraph" if table_share >= TABLE_TIGHT else "closed"
+
+
+# A machine beaten in the mode: the tune comes up a step, and from half way the second drummer climbs in.
+func raise_table(share: float) -> void:
+	if table != TABLE_BUILDS:
+		return
+	table_share = clampf(share, 0.0, 1.0)
+	set_warden_state(_table_state())
+	if section != "" and not bool(pending.get("begun", false)):
+		_retarget(grid_beat)
+	# What is booked or joins already was given its level before this machine fell.
+	if not pending.is_empty():
+		var next := String(pending["section"])
+		var gains := _profile(next)
+		for v: Voice in pending["voices"]:
+			_ramp_to(v, _gain_of(_gain_row(v, gains), v.stem, next), maxi(int(pending["ramp"]), 1))
+
+
+# The peak: the drop falls on the next beat. Returns its frame, -1 when this band can't give one.
+func drop_table() -> int:
+	if flat or (mode != "level" and table == ""):
+		return -1
+	table = TABLE_DROPPED
+	table_share = 1.0
+	warden_state = "closed"
+	built = true
+	return drop_now()
+
+
+# The table rests. A peak that paid ends on the cadence, and the park's music follows it; else that is back on the next bar.
+func end_table(paid: bool) -> void:
+	if not table in [TABLE_BUILDS, TABLE_DROPPED]:
+		return
+	warden_state = "closed"
+	hold_until = -1
+	var _faded := _cancel_pending(GAP_RAMP, true)
+	if paid and table == TABLE_DROPPED:
+		table = TABLE_PAID
+		_schedule("return", _landing("return", false))
+		return
+	table = ""
+	built = false
+	mode = "level"
+	_follow()
 
 
 func set_warden_state(state: String) -> void:
@@ -1426,6 +1508,10 @@ func _schedule(name: String, at: int, join_from_edge := false, past_build := fal
 	var gains := _profile(name)
 	if guests.is_empty() or row["profile"] != "breath":
 		var swells := WardenMusic.swells(form, name, section, resumed)
+		if table == TABLE_BUILDS:
+			# The tune is what each beaten machine turns up, so it waits for nothing.
+			swells = swells.duplicate()
+			var _tune := swells.erase("other")
 		for stem in stems:
 			var v := _open(clip, stem, entry - (at - begin), gains[stem], ramp, name)
 			if swells.has(stem):
@@ -1578,7 +1664,7 @@ func _gain_of(stem_row: Dictionary, stem := "", at := "") -> float:
 		return db_to_linear(db) * trim_of(stem, at)
 	if stem != "" and STEM_BALANCE_DB.has(theme):
 		db += float((STEM_BALANCE_DB[theme] as Dictionary).get(stem, 0.0))
-	elif not form.is_empty():
+	elif not form.is_empty() and not (table == TABLE_DROPPED and (section if at == "" else at) == "build"):
 		db += WardenMusic.own_db(form, section if at == "" else at, stem, resumed)
 		if db <= silent:
 			return 0.0
@@ -1772,7 +1858,13 @@ func _commit() -> void:
 		length = int(row["bars"]) * grid_bar
 	elif not bool(clip["loop"]):
 		length = int(clip["exit"]) - entry
-	if length > 0 and row.has("then"):
+	if table == TABLE_DROPPED and name == "build":
+		_schedule("drop", clock + TABLE_RIDE_BARS * grid_bar)
+	elif table == TABLE_PAID and name == "return":
+		hold_until = clock + length
+		_add({"at": maxi(clock, hold_until - int(manifest.get("pre_roll", 4096))), "type": "then", "section": name,
+			"end": hold_until, "serial": _serial})
+	elif length > 0 and row.has("then"):
 		var end := clock + length
 		if row["then"] == "release":
 			_add({"at": end, "type": "release", "section": name})
@@ -1792,6 +1884,11 @@ func _then(action: Dictionary) -> void:
 		piece_after_drop = false
 		_schedule("break", end)
 		return
+	if table == TABLE_PAID:
+		table = ""
+		built = false
+		mode = "level"
+		hold_until = -1
 	var want := _desired()
 	if want == "":
 		return

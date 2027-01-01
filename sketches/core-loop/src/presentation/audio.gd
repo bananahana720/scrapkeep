@@ -1976,8 +1976,9 @@ func _pump(virtual_frames := -1) -> void:
 	if _warden_release != null and (_warden_release != ace or ace.mode != "piece"):
 		var returned := _warden_release == ace and ace.mode == "level"
 		_warden_release = null
-		if returned and radio_hold == "" and level_tune(_stage_now) != "":
+		if returned and radio_hold == "" and (level_tune(_stage_now) != "" or _table_leads()):
 			_ace_stage(_stage_now, engine.next_bar())
+	_give_back_from_table()
 	if _ace_arrival_stage > 0 and _ace_arrival_at >= 0 and engine.clock > _ace_arrival_at and not engine.in_drop():
 		var stage := _ace_arrival_stage
 		var landed := _ace_arrival_at == _landing_at
@@ -2443,8 +2444,9 @@ func _ace_package_for(stage: int) -> String:
 func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER, back_in_fight := false) -> Dictionary:
 	if radio_hold != "":
 		return {}
-	_moment_playing = "" if fight else TuneMoments.top(_moments, tune_available)
-	var tune := level_tune(stage, fight)
+	var led := _table_phase if not fight and _table_leads() else ""
+	_moment_playing = "" if fight or led != "" else TuneMoments.top(_moments, tune_available)
+	var tune := level_tune(stage, fight or led != "")
 	var manifest: String = MusicRows.resolve(tune)["ace_manifest"] if tune != "" else _music_row(stage)["ace_manifest"]
 	_select_ace_manifest(manifest)
 	if (at < 0 and _launch_armed) or (_ace_flight and ace_playing()):
@@ -2458,7 +2460,9 @@ func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER, back
 		_ace_flight = false
 		_handover_at = -1
 		_prime_band_parameters()
-		var build := _start_build(at if at >= 0 else engine.clock, band_bar, start, func(begin: int, with_build: bool): ace.start_level(begin, fight, with_build, back_in_fight))
+		ace.table_share = _table_share
+		var build := _start_build(at if at >= 0 else engine.clock, band_bar, start,
+			func(begin: int, with_build: bool): ace.start_level(begin, fight, with_build, back_in_fight, led))
 		engine.grid = ace
 		_fit_engine_pivot()
 		return build
@@ -4396,6 +4400,7 @@ func _connect_all(events) -> void:
 	var bus: GameEvents = events
 	var _table := bus.table_shot.connect(_on_table_shot)
 	_table = bus.table_phase.connect(_on_table_phase)
+	_table = bus.table_rises.connect(_on_table_rises)
 	_table = bus.table_chain_ended.connect(_on_table_chain_ended)
 	events.pack_offshift.connect(func(_kind: String, at: Vector3):
 		if _admit_horde_event("pack_offshift", 1):
@@ -5428,6 +5433,8 @@ func _reset_stage_music(retry: bool) -> void:
 	_weather_last_variant = -1
 	clear_weather()
 	_roam = retry
+	_table_phase = ""
+	_table_owes = false
 	_pressure = 0.0
 	_combat = false
 	_contract_par = false
@@ -6136,8 +6143,11 @@ func _refresh_moment(fight := false, arriving := {}) -> void:
 		return
 	if not engine.track in ["level", "miniboss"]:
 		return
-	var want := "" if fight else TuneMoments.top(_moments, tune_available)
+	var want := "" if fight or _table_leads() else TuneMoments.top(_moments, tune_available)
 	if want == _moment_playing:
+		return
+	# The cadence of a paid peak is heard out. `_give_back_from_table` brings the tune then.
+	if _table_owes and ace != null and ace.table == AceSequencer.TABLE_PAID and not _moments.any(func(m: Dictionary) -> bool: return m.kind == "miniboss"):
 		return
 	_moment_playing = want
 	var at := engine.next_bar()
@@ -8173,16 +8183,82 @@ func _on_table_shot(_id: String, _at: Vector3, mult: int) -> void:
 	cannon_line(mult)
 
 
-# The mode answers with the whole phrase on the next beat, its peak with the same an octave up.
+# What the park's table does now, and how near its mode is to the peak. The band follows both.
+var _table_phase := ""
+var _table_share := 0.0
+var _table_paid := false
+# The table has let go of the band, whose own tune for this place is not back yet.
+var _table_owes := false
+
+
+# The mode answers with the whole phrase on the next beat, its peak with the same an octave up. The band builds through
+# the mode and drops at the peak.
 func _on_table_phase(phase: String) -> void:
+	_table_phase = phase
 	if phase == TableRules.MODE:
+		_table_share = 0.0
 		cannon_motif("cannon_live", true)
+		_band_to_table()
 	elif phase == TableRules.PEAK:
+		_table_share = 1.0
 		cannon_motif("cannon_peak", true, false, 12)
+		_drop_at_peak()
+	elif ace != null and ace.table != "":
+		ace.end_table(_table_paid)
+		_table_owes = true
+
+
+func _on_table_rises(share: float) -> void:
+	_table_share = share
+	if ace != null:
+		ace.raise_table(share)
+
+
+# Whether the band is the table's to lead. A Warden, a champion, a mini-boss, the radio and an ultimate come first.
+func _table_leads() -> bool:
+	return _table_phase != "" and not _moments.any(func(m: Dictionary) -> bool: return m.kind == "miniboss") \
+		and MusicArbiter.resolve(_arbiter_state())["owner"] in [MusicArbiter.OWNER_STAGE, MusicArbiter.OWNER_MOMENT]
+
+
+func _plays_parks_band() -> bool:
+	return ace_playing() and not ace.flat and _ace_from == String(_music_row(_stage_now)["ace_manifest"])
+
+
+func _band_to_table() -> void:
+	if not sound_ready or not ace_wanted() or _warden_release != null or not _table_leads():
+		return
+	if _plays_parks_band():
+		ace.start_table()
+	else:
+		@warning_ignore("return_value_discarded")
+		_ace_stage(_stage_now, engine.next_bar())
+
+
+func _drop_at_peak() -> void:
+	if not sound_ready or not _table_leads() or not _plays_parks_band():
+		return
+	var at: int = ace.drop_table()
+	if at < 0:
+		return
+	_log_cue(["table_phase", "drop", "beat", at, 1.0, 0.0])
+	_make_drop_room(at)
+	_tend_deck()
+	deck_moves.on_drop(ace, at, deck_style())
+
+
+# A landmark, an event or the road home may have a tune of its own, which waited for the table.
+func _give_back_from_table() -> void:
+	if not _table_owes or (ace != null and ace.table != ""):
+		return
+	_table_owes = false
+	if _table_phase == "" and radio_hold == "" and ace_playing() and ace.mode == "level" and level_tune(_stage_now) != "":
+		@warning_ignore("return_value_discarded")
+		_ace_stage(_stage_now, engine.next_bar())
 
 
 # A chain that pays ends on the phrase as one chord. One that pays nothing just goes out.
 func _on_table_chain_ended(_mult: int, pay: float) -> void:
+	_table_paid = pay > 0.0
 	if pay > 0.0:
 		cannon_motif("cannon_landing", false, true)
 
@@ -8433,7 +8509,9 @@ func deck_style() -> String:
 
 func _tend_deck() -> void:
 	var allow := ace_playing() and not ace.is_leaving() and not ace.flat and _handover_at < 0 and bool(MusicArbiter.resolve(_arbiter_state())["allow_dj"])
-	deck_moves.tend(ace, {"style": deck_style(), "allow": allow, "posture": _warden_posture, "staggered": _warden_staggered})
+	# The deck reads the way to a peak as it reads a guard: its risers grow over the last half.
+	var led := ace != null and ace.table != ""
+	deck_moves.tend(ace, {"style": deck_style(), "allow": allow, "posture": 45.0 + 60.0 * ace.table_share if led else _warden_posture, "staggered": not led and _warden_staggered})
 
 
 # One look of the set director for a check that steps the music itself: the bar it has booked, -1 when it rests.
@@ -8444,7 +8522,7 @@ func step_set_for_tests() -> int:
 
 func _tend_set() -> void:
 	_tend_deck()
-	if not ace_playing() or ace.is_leaving() or not ace.mode in ["level", "warden", "piece"] or ace.section == "" or not set_director_on() or _lap_rides:
+	if not ace_playing() or ace.is_leaving() or not ace.mode in ["level", "warden", "piece"] or ace.section == "" or ace.table != "" or not set_director_on() or _lap_rides:
 		_drop_set_answer()
 		if _set_bar_at >= 0:
 			_set_bar_at = -1
