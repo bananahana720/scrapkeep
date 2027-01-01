@@ -194,7 +194,7 @@ static func _chain(paths: Array) -> PackedVector3Array:
 		while not line.is_empty() and Vector2(line[-1].x - first.x, line[-1].z - first.z).dot(Vector2(on.x, on.z)) > -0.5:
 			line.remove_at(line.size() - 1)
 		for p: Array in path:
-@warning_ignore("return_value_discarded")
+			@warning_ignore("return_value_discarded")
 			line.append(_point(p))
 	return line
 
