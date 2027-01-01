@@ -527,6 +527,7 @@ jobs:
     # The lint is done about half a minute after these machines used to start.
     if: >-
       !cancelled()
+      && needs.changes.result == 'success'
       && (github.event_name == 'push' || needs.lint.result == 'success')
       && needs.changes.outputs.godot == 'true'
       && (github.event_name == 'pull_request' || github.event_name == 'push')
