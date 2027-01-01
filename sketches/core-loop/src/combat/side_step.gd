@@ -88,14 +88,27 @@ func rest(delta: float) -> void:
 	_rest = maxf(0.0, _rest - delta)
 
 
+# The fast ball that comes straight at it, near enough to jump from and when it is its turn, else null.
+func _ball_for_it(unit: Node3D, target, radius: float) -> BallSense.Pass:
+	if _rest > 0.0 or target.planar_velocity().length() < FAST_MPS:
+		return null
+	var ball := BallSense.of(target, unit.global_position, radius)
+	if not ball.coming() or ball.gap > GRAZE_M or ball.above > OVERHEAD_M or ball.seconds > WATCH_S or not _pack_ready(unit):
+		return null
+	return ball
+
+
+# It is jumping, or a ball comes that it may jump from: that takes every step, also in a crowd.
+func busy(unit: Node3D, target, radius: float) -> bool:
+	return phase != Phase.NONE or _ball_for_it(unit, target, radius) != null
+
+
 # True while a fast ball comes straight at it and it means to jump. It stands and
 # watches then, and `phase` turns to LEAN in the tick it makes up its mind. Ask
 # only while nothing else keeps the machine busy.
 func watches(unit: Node3D, target, radius: float) -> bool:
-	if _rest > 0.0 or target.planar_velocity().length() < FAST_MPS or not _pack_ready(unit):
-		return false
-	var ball := BallSense.of(target, unit.global_position, radius)
-	if not ball.coming() or ball.gap > GRAZE_M or ball.above > OVERHEAD_M or ball.seconds > WATCH_S:
+	var ball := _ball_for_it(unit, target, radius)
+	if ball == null:
 		return false
 	if _next < 0:
 		_next = next_way()

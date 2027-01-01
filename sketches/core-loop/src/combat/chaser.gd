@@ -404,7 +404,7 @@ func _physics_process(delta: float) -> void:
 		_pose()
 		_paint_cue()
 		return
-	if state == State.CHASE and lod_tier == LodTier.NEAR and is_on_floor() and _knocked_speed() < 1.0 and not is_rallying() and aside.watches(self, target, radius):
+	if state == State.CHASE and drawn_near() and _on_its_feet() and _knocked_speed() < 1.0 and not is_rallying() and aside.watches(self, target, radius):
 		AttackBudget.withdraw(self)
 		if aside.phase == SideStep.Phase.NONE:
 			_move(step_dt, Vector3.ZERO)
@@ -669,6 +669,10 @@ func _circle(to_ball: Vector3) -> Vector3:
 	var closing := to_ball / far * clampf((far - WAIT_RING) * 0.5, -0.6, 1.0)
 	var drift := LandingBook.around(global_position, spin) if far < LandingBook.EXIT_REACH else Vector3.ZERO
 	return ((closing if drift.length() < 0.9 else Vector3.ZERO) + drift).limit_length(1.0) * _pace()
+
+
+func needs_whole_step() -> bool:
+	return super() or target != null and aside.busy(self, target, radius)
 
 
 # A jump aside ends at the wall it meets.
