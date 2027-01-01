@@ -62,6 +62,7 @@ import {
   lintColourMeanings,
   lintIdentityValue,
   lintNewWorldCost,
+  lintEventRows,
   lintOutsideReach,
   lintParkBakeSpikes,
   lintPresentationRandom,
@@ -3804,6 +3805,9 @@ function lintPromises(directory, relative) {
       ),
     );
   }
+  const events = srcFiles.find((file) => file.rel === "src/core/game_events.gd");
+  const kinds = srcFiles.find((file) => file.rel === "src/core/event_kinds.gd");
+  if (events && kinds) findings.push(...lintEventRows(events, kinds));
   const seenSrcRels = new Set();
   for (const file of srcFiles) {
     seenSrcRels.add(file.rel);
