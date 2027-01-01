@@ -38,7 +38,7 @@ var mind
 
 
 func _initialize() -> void:
-	if OS.get_cmdline_user_args().is_empty():
+	if T.own_words().is_empty():
 		_all_at_once()
 		quit(t.verdict())
 		return
