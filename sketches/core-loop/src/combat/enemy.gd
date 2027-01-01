@@ -76,6 +76,10 @@ const WALL_SEEN_M := 2.0
 const WALL_KEPT_M := 3.0
 # So far from the ground's own height a floor is a built one. On a steep slope a round hull stands up to half of it off.
 const BUILT_M := 0.8
+# A floor so much higher than the ground under it is a built one. It is looked for from so far over a head, this far ahead.
+const FLOOR_OVER_M := 0.3
+const FLOOR_LOOK_M := 1.0
+const FLOOR_AHEAD_M := 1.5
 # A machine that is bowled over comes back up with this many radians per second in the mean.
 const ROLL_BACK_RATE := 16.0
 const FLOOR_RESCUE := 30.0
@@ -171,7 +175,7 @@ const OWN_FAR_MOVES := [
 ]
 # These hover or live in the ground. All others stand on what is built.
 const OFF_THE_GROUND := [
-	"res://src/combat/burrower.gd", "res://src/combat/kite_drone.gd", "res://src/combat/pit_jaw.gd",
+	"res://src/combat/burrower.gd", "res://src/combat/kite_drone.gd", "res://src/combat/lamp_swarm.gd", "res://src/combat/pit_jaw.gd",
 	"res://src/combat/swarm_remnant.gd", "res://src/combat/winch_drone.gd",
 ]
 static var _attack_serial := 0
@@ -3675,6 +3679,22 @@ func _off_the_ground() -> bool:
 	return _built_floors and terrain != null and absf(global_position.y - half_height - _ground_below(global_position)) > BUILT_M
 
 
+# On a bank it still stands on the ground, and the ground would take it down through the deck that begins there.
+func _floor_ahead(way: Vector3) -> bool:
+	if not _built_floors or terrain == null:
+		return false
+	for ahead: float in [0.0, FLOOR_AHEAD_M]:
+		var at := global_position + way * ahead
+		var ground := _ground_below(at)
+		var from := maxf(at.y, ground) + half_height + FLOOR_LOOK_M
+		if from <= ground + FLOOR_OVER_M:
+			continue
+		var down := PhysicsRayQueryParameters3D.create(Vector3(at.x, from, at.z), Vector3(at.x, ground + FLOOR_OVER_M, at.z), 1)
+		if not get_world_3d().direct_space_state.intersect_ray(down).is_empty():
+			return true
+	return false
+
+
 func _wall_ahead() -> bool:
 	var at := global_position
 	# One a wall holds goes nowhere, but it knows where it wants to go. In the middle rank only the table knows that.
@@ -3682,7 +3702,9 @@ func _wall_ahead() -> bool:
 	_asked_at = at
 	way.y = 0.0
 	if way.length_squared() < 0.0001:
-		return false
+		return _floor_ahead(Vector3.ZERO)
+	if _floor_ahead(way.normalized()):
+		return true
 	var reach := radius + (WALL_KEPT_M if lod_tier == LodTier.NEAR else WALL_SEEN_M)
 	var ray := PhysicsRayQueryParameters3D.create(at, at + way.normalized() * reach, 1)
 	return not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
