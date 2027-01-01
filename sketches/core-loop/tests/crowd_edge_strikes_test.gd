@@ -12,6 +12,10 @@ const Swarm := preload("res://src/combat/swarm.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 
 const AHEAD := 8
+const SideStep := preload("res://src/combat/side_step.gd")
+
+const RUN_UP_M := 46.0
+const RAM_MPS := 18.0
 const DECK_M := 40.0
 const DECK_UP_M := 6.0
 const LAP := 270
@@ -68,10 +72,63 @@ func _run() -> void:
 	var _dived := _t.check("a rack behind eight others dives", rack.dives > 0, "%d dives after %d steps, the first drone in full for %d of them" % [rack.dives, waited, steps_in_full])
 	for drone: Node in rack.alive():
 		drone.queue_free()
+	await _out_of_the_way()
 	await _on_a_deck()
 	_game.queue_free()
 	await process_frame
 	quit(_t.verdict())
+
+
+# A ball rolls fast and straight at one chaser, with eight others always nearer to it. In each of its four ways it must lean.
+func _out_of_the_way() -> void:
+	_game.ctx.calm = true
+	var heading: Vector3 = _game.ctx.heading()
+	var start: Vector3 = _game.player.ball_position()
+	for enemy: Node in get_nodes_in_group("enemy"):
+		enemy.queue_free()
+	await physics_frame
+	var leaned := []
+	for pick in SideStep.WAYS.size():
+		var others: Array[Enemy] = []
+		for i in AHEAD:
+			var other: Enemy = _game.combat.spawn_enemy("chaser", start + Vector3.UP * 9.0)
+			other.process_mode = Node.PROCESS_MODE_DISABLED
+			others.append(other)
+		var there := start + heading * RUN_UP_M
+		var chaser: Enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(there.x, there.z, 1.0))
+		for i in Engine.physics_ticks_per_second:
+			_keep_near(others, start)
+			_game.player.reset_to(start, Vector3.ZERO)
+			await physics_frame
+		# A pack rests for nine seconds after one jumped.
+		SideStep.begin_stage(1, 1)
+		chaser.aside.plan(pick)
+		var at := start
+		var gap := INF
+		var hopped := false
+		while gap > 4.0 and not hopped and at.distance_to(start) < RUN_UP_M * 1.5:
+			var way := (chaser.global_position - at).slide(Vector3.UP).normalized()
+			at += way * RAM_MPS / Engine.physics_ticks_per_second
+			at.y = _game.ctx.terrain.height(at.x, at.z) + 1.0
+			_game.player.reset_to(at, way * RAM_MPS)
+			_keep_near(others, at)
+			await physics_frame
+			gap = chaser.global_position.distance_to(at)
+			hopped = chaser.aside.phase != SideStep.Phase.NONE
+		leaned.append(hopped)
+		for other in others:
+			other.queue_free()
+		chaser.queue_free()
+		await physics_frame
+	_game.player.reset_to(start, Vector3.ZERO)
+	_game.ctx.calm = false
+	var _jumped := _t.eq("behind eight others it still jumps from a charging ball, each of its four ways", leaned, [true, true, true, true])
+
+
+# They hang over the ball and touch nothing.
+func _keep_near(others: Array[Enemy], ball: Vector3) -> void:
+	for i in others.size():
+		others[i].global_position = ball + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / AHEAD) * 2.0 + Vector3.UP * 7.0
 
 
 func _on_a_deck() -> void:

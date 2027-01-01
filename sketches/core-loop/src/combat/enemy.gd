@@ -2197,7 +2197,7 @@ func _way_back(away: Vector3) -> Vector3:
 
 # Asked before an attack begins. True while it stands in another machine and has not waited its most.
 func waits_to_part() -> bool:
-	if lod_tier != LodTier.NEAR or _shares_place_with() == null:
+	if not drawn_near() or _shares_place_with() == null:
 		_parting_since = -1
 		return false
 	if _parting_since < 0:
