@@ -1,6 +1,7 @@
 extends Node
 
 const GameEvents := preload("res://src/core/game_events.gd")
+const AbilityState := preload("res://src/core/ability_state.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const TableRules := preload("res://src/world/table_rules.gd")
 const OwnJobs := preload("res://src/core/own_jobs.gd")
@@ -8291,7 +8292,7 @@ func punch_jobs(combo: int) -> Array:
 
 
 func _on_rivet_line_drive(id: String, _target: Node3D, _at: Vector3, on: String) -> void:
-	if id != "line_drive" or ctx == null:
+	if not id in AbilityState.LINE_DRIVES or ctx == null:
 		return
 	var spawner = ctx.get("spawner")
 	var kit = spawner.get_node_or_null("RivetKit") if spawner != null else null
