@@ -235,12 +235,14 @@ func _choice(table: ParkTable) -> void:
 		single[id] = true
 	_ok = t.check("every shot holds a piece, no two alike", single.size() == shown.size() and not "" in shown, str(shown))
 	_ok = t.eq("the first shot started the mode", table.rules.closed_by, chosen.id)
-	var field: Object = g.ctx.build.get(&"scrap")
+	var build: Node = g.ctx.build
+	var bus: GameEvents = g.events
+	var field: Object = build.get(&"scrap")
 	var wanted := chosen.piece
 	for peak in TableRules.PIECES:
 		var before := _panels_lying(field)
 		for _i in TableRules.PEAK_WRECKS:
-			g.events.enemy_killed.emit("test", chosen.at, 0)
+			bus.enemy_killed.emit("test", chosen.at, 0)
 		var after := _panels_lying(field)
 		_ok = t.check("peak %d drops the piece it showed" % (peak + 1), after.size() > before.size() and after.back() == wanted, "%s, then %s, for %s" % [before, after, wanted])
 		_paid = table.rules.end()
