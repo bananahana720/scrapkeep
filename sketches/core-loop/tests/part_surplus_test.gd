@@ -7,9 +7,11 @@ extends SceneTree
 #   (b) a part whose limit is a share of something, and not a count, has no last copy;
 #   (c) a burden pays nothing; a saved run that holds more keeps them;
 #   (d) the card names it each time, with what it paid;
-#   (e) the shop takes no cogs for one.
+#   (e) the shop takes no cogs for one;
+#   (f) the tape that doubles the next part is not spent on a last copy; after the run's end nothing is paid or said to be.
 
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
+const Consumables := preload("res://src/build/consumables.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const Game := preload("res://src/game.gd")
 const PartDef := preload("res://src/build/part_def.gd")
@@ -70,6 +72,7 @@ func _run() -> void:
 	_t.check("both kinds were asked", counted > 0 and shared > 0, "%d and %d" % [counted, shared])
 	_said(game)
 	_shop(game)
+	_doubled(game)
 	run.parts.clear()
 	game.free()
 	quit(_t.verdict())
@@ -97,6 +100,28 @@ func _shop(game: Game) -> void:
 	game.run.cogs = 99999
 	var answer := shop.buy(0)
 	_t.check("(e) the shop keeps it and takes nothing", not answer["ok"] and answer["reason"] == Shop.CAPPED and game.run.cogs == 99999, str(answer))
+
+
+func _doubled(game: Game) -> void:
+	var id := _limited()
+	var most := int(Parts.def(id).stack_cap)
+	var run = game.run
+	run.clear_consumables()
+	run.add_consumable(Consumables.DUPLICATOR_SPOOL)
+	game.combat.use_consumable()
+	run.parts.assign(_copies(id, most - 1))
+	var cogs: int = run.cogs
+	run.add_part(id, "pickup")
+	_t.check("(f) the last copy comes alone and the tape stays", run.parts.count(id) == most and run.cogs == cogs and Consumables.duplicator_armed(run))
+	run.parts.clear()
+	run.add_part(id, "pickup")
+	_t.check("(f) and doubles one that fits twice", run.parts.count(id) == 2 and not Consumables.duplicator_armed(run))
+	var told: Array = []
+	run.events.part_surplus.connect(func(_id: String, paid: int) -> void: told.append(paid))
+	run.parts.assign(_copies(id, most))
+	run.damage(99999.0, "chaser")
+	run.add_part(id, "pickup")
+	_t.check("(f) a run that is over is paid nothing", not run.alive() and told == [0] and run.cogs == cogs, str(told))
 
 
 static func _limited() -> String:

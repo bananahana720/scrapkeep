@@ -613,7 +613,7 @@ func add_part(part_id: String, source: String) -> void:
 	if RunTier.is_variant_id(part_id):
 		return
 	if Parts.stacked_out(part_id, parts):
-		var paid := Fabricators.surplus_price(part_id, stage)
+		var paid := Fabricators.surplus_price(part_id, stage) if alive() else 0
 		add_cogs(paid)
 		if paid > 0:
 			events.cogs_collected.emit(paid, cogs)
