@@ -3623,7 +3623,7 @@ func stay_whole(on: bool) -> void:
 # What the middle rank leaves out and nobody near the ball may lack: a wall, a tube, a throw, a fall, an attack,
 # its own way in.
 func needs_whole_step() -> bool:
-	return is_telegraphing() or is_in_group(_AttackBudget.ATTACKING) or _needs_active_physics() or is_big_body() or not (_arrival_ready or is_swarm) or hangs or _falls or _knocked_speed() >= 1.0 or _in_tube() or _wall_ahead()
+	return is_telegraphing() or is_in_group(_AttackBudget.ATTACKING) or _needs_active_physics() or is_big_body() or not _arrival_ready or hangs or _falls or _knocked_speed() >= 1.0 or _in_tube() or _wall_ahead()
 
 
 func _in_tube() -> bool:

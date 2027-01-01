@@ -3,8 +3,7 @@ extends RefCounted
 # So many machines take every step in full, the ones nearest to the ball. A horde pays for the rest like for a distant one,
 # and those of them that stand near are still drawn whole.
 const FULL_STEPS := 8
-# So near to the ball each does, however many they are: here they touch it, hold it and make way for it. A drone does
-# none of that. It flies in its rack's place.
+# So near to the ball each does, however many they are: here they touch it, hold it and make way for it.
 const FULL_WITHIN_M := 8.0
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
@@ -1029,7 +1028,7 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 			near_used += 1
 		elif near_used + whole_used < near_cap and (d2 <= near_p2 or ((prev == EnemyBase.LodTier.NEAR or eb.is_whole()) and d2 <= near_d2)):
 			rank_now = near_used + whole_used
-			if near_used < full_cap or (d2 < full_d2 and (flags[idx] & FLAG_SWARM) == 0) or eb.needs_whole_step():
+			if near_used < full_cap or d2 < full_d2 or eb.needs_whole_step():
 				next_tier = EnemyBase.LodTier.NEAR
 				near_used += 1
 			else:
