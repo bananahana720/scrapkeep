@@ -1018,7 +1018,7 @@ func _read_out(hook: Hook) -> void:
 		return
 	hook.old = _in_its_place(hook.row["id"])
 	hook.health = _health_change(hook.row["id"], hook.old)
-	hook.poorer = hook.row["kind"] == PART and _poorer(hook.row["id"], hook.old)
+	hook.poorer = hook.row["kind"] == PART and _poorer(hook.row["id"], hook.old) or _full(hook.row["id"], hook.old)
 	var signs: Array[Node3D] = []
 	if hook.old != "":
 		signs.append(_show_piece(hook.old, SIGN_M))
@@ -1101,6 +1101,13 @@ func _poorer(id: String, old: String) -> bool:
 		return false
 	var step := Fabricators.tier_of(id) - Fabricators.tier_of(old)
 	return step < 0 or (step == 0 and _health_change(id, old) < 0.0 and Parts.grapple_mutation_id_of(id) == Parts.grapple_mutation_id_of(old))
+
+
+# Found elsewhere since it was hung here, as often as the ball can hold it: one more would do nothing.
+func _full(id: String, old: String) -> bool:
+	var held: Array = ctx.run.parts.duplicate()
+	held.erase(old)
+	return Parts.stacked_out(id, held)
 
 
 func _disc(radius: float, depth: float, sides: int) -> MeshInstance3D:

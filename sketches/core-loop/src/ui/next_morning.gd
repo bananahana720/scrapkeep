@@ -165,7 +165,9 @@ func last_words() -> Dictionary:
 	said["line"] = MossMornings.line(row)
 	said["trail"] = Trail.marks(game.ctx.profile)
 	var left := LastPart.read(LeftDays.row(game.ctx))
-	if not left.is_empty():
+	# Another pilot's own part stays where it is, but nobody is sent for what they cannot wear.
+	var next: ClassDef = game.flow.next_pilot()
+	if not left.is_empty() and LastPart.fits(str(left["part"]), next.id if next != null else ""):
 		said["fetch"] = Parts.display_name(left["part"])
 	return said
 

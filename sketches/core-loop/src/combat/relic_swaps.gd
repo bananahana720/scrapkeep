@@ -769,36 +769,31 @@ func _step_tape_echoes(delta: float) -> void:
 
 func _mortar_geometry(f: float) -> Dictionary:
 	var reach := AbilityState.Gauge.scaled(f, MORTAR_REACH_MIN, MORTAR_REACH_MAX)
-	var centre: Vector3 = combat.floor_at(ctx.player.ball_position() + combat.flat_aim() * reach + Vector3.UP)
-	return ctx.player.yours({"kind": "ring", "centre": centre, "radius": MORTAR_RADIUS, "full_radius": MORTAR_RADIUS, "fill": f})
+	var ball: Vector3 = ctx.player.ball_position()
+	var aim: Vector3 = combat.flat_aim()
+	var aside := Vector3(-aim.z, 0.0, aim.x).normalized() * MORTAR_ASIDE_M
+	var spots: Array[Vector3] = []
+	for side in MORTAR_SIDES:
+		spots.append(combat.floor_at(ball + aim * reach + aside * side + Vector3.UP))
+	return ctx.player.yours({"kind": "ring", "centre": spots[0], "also": spots.slice(1), "radius": MORTAR_RADIUS, "full_radius": MORTAR_RADIUS, "fill": f})
 
 
+# All three rings lie on the ground from the moment the shells are off. Each fills until its own shell comes down in it,
+# one after the other.
 func _fire_cannon_mortar(f: float, shape: Dictionary) -> void:
 	var centre: Vector3 = shape["centre"]
 	var damage := AbilityState.Gauge.scaled(f, MORTAR_DAMAGE_MIN, MORTAR_DAMAGE_MAX)
-	var ball: Node = ctx.player
-	var from: Vector3 = ball.call(&"ball_position")
-	var way := centre - from
-	var aside := Vector3(-way.z, 0.0, way.x).normalized() * MORTAR_ASIDE_M
-	for i in MORTAR_SHELLS:
-		var ring_at: Vector3 = centre + aside * MORTAR_SIDES[i]
-		var shell_source := "special" if i == 0 else "item_proc"
-		var shell_dmg := damage if i == 0 else damage * 0.65
-		if i == 0:
-			_commit_mortar_shell(ring_at, shell_dmg, shell_source)
-		else:
-			_mortars.append({
-				"at": ring_at,
-				"damage": shell_dmg,
-				"source": shell_source,
-				"left": MORTAR_STAGGER_S * float(i),
-			})
+	var spots: Array = [centre] + shape["also"]
+	for i in spots.size():
+		var falls := maxf(Hazard.MIN_WARN, MindAttacks.LANE_WARN) + MORTAR_STAGGER_S * float(i)
+		_commit_mortar_shell(spots[i], damage if i == 0 else damage * 0.65, "special" if i == 0 else "item_proc", falls)
+		_mortars.append({"at": spots[i], "left": falls})
 	combat.last_burst = {"at": centre, "radius": MORTAR_RADIUS, "damage": damage * combat.damage_mod(Weapons.CANNON_LANE),
 		"kind": "cannon_mortar", "breaks_props": true}
-	_record("cannon_mortar", {"at": centre, "shells": MORTAR_SHELLS, "radius": MORTAR_RADIUS, "color": ClassDef.CANNON_COLOR})
+	_record("cannon_mortar", {"at": centre, "shells": spots.size(), "radius": MORTAR_RADIUS, "color": ClassDef.CANNON_COLOR})
 
 
-func _commit_mortar_shell(at: Vector3, damage: float, source: String) -> void:
+func _commit_mortar_shell(at: Vector3, damage: float, source: String, falls: float) -> void:
 	combat.commit_cannon_zone({
 		"family": "rush",
 		"target": at,
@@ -807,10 +802,8 @@ func _commit_mortar_shell(at: Vector3, damage: float, source: String) -> void:
 		"damage": damage,
 		"source": source,
 		"expose": false,
-		"overrides": {"warn": maxf(Hazard.MIN_WARN, MindAttacks.LANE_WARN), "color": ClassDef.CANNON_COLOR},
+		"overrides": {"warn": falls, "color": ClassDef.CANNON_COLOR},
 	})
-	ctx.break_props(at, MORTAR_RADIUS, "cannon_mortar")
-	combat.effects.ring(at, MORTAR_RADIUS, ClassDef.CANNON_COLOR)
 
 
 func _step_mortars(delta: float) -> void:
@@ -822,7 +815,8 @@ func _step_mortars(delta: float) -> void:
 		if float(m["left"]) > 0.0:
 			kept.append(m)
 			continue
-		_commit_mortar_shell(m["at"], float(m["damage"]), String(m["source"]))
+		ctx.break_props(m["at"], MORTAR_RADIUS, "cannon_mortar")
+		combat.effects.ring(m["at"], MORTAR_RADIUS, ClassDef.CANNON_COLOR)
 	_mortars = kept
 
 

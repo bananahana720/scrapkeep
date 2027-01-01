@@ -721,6 +721,7 @@ func wire_optional() -> void:
 	if events.has_signal("synergy_discovered") and not events.is_connected("synergy_discovered", _on_synergy):
 		events.connect("synergy_discovered", _on_synergy)
 	SignalWire.listen_part_shown(events, _on_part)
+	SignalWire.listen(events, "part_surplus", _on_part_surplus)
 	var build = ctx.get("build")
 	if build != null and build.has_signal("set_completed") and not build.set_completed.is_connected(_on_set_completed):
 		build.set_completed.connect(_on_set_completed)
@@ -796,6 +797,13 @@ func _on_part(part_id: String, source: String) -> void:
 		return
 	var words := part_card(part_id)
 	banner.show_discovery(words["title"], "part", words["detail"], "Found", RewardCeremony.FIND_CARD + part_id, "part_gained")
+
+
+# One more than the ball can hold went for cogs. Said each time, or the piece would seem to be lost.
+func _on_part_surplus(part_id: String, paid: int) -> void:
+	if auto_banner and paid > 0:
+		banner.show_discovery(Parts.display_name(part_id), "part", "You hold all it can give. It paid %d cogs." % paid, "One too many",
+			"surplus:" + part_id, "part_gained", null, true)
 
 
 static func part_card(part_id: String) -> Dictionary:

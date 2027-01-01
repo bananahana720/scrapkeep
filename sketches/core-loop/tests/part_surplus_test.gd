@@ -1,0 +1,115 @@
+extends SceneTree
+
+@warning_ignore_start("return_value_discarded")
+
+# One part more than the ball can hold.
+#   (a) for every part with a limit: it never goes on the ball, pays cogs once and is said;
+#   (b) a part whose limit is a share of something, and not a count, has no last copy;
+#   (c) a burden pays nothing; a saved run that holds more keeps them;
+#   (d) the card names it each time, with what it paid;
+#   (e) the shop takes no cogs for one.
+
+const CodexBanner := preload("res://src/presentation/codex_banner.gd")
+const Fabricators := preload("res://src/build/fabricators.gd")
+const Game := preload("res://src/game.gd")
+const PartDef := preload("res://src/build/part_def.gd")
+const Parts := preload("res://src/build/parts.gd")
+const Shop := preload("res://src/build/shop.gd")
+const T := preload("res://tests/support/t.gd")
+
+var _t := T.new("part_surplus_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var game := Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null or not game.gameplay_ready():
+		await process_frame
+	game.ctx.calm = true
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	var run = game.run
+	# Only the run itself is asked here. The rest of the game would put every part on.
+	var told: Array = []
+	var gained: Array = []
+	run.events.part_surplus.connect(func(id: String, paid: int) -> void: told.append([id, paid]))
+	run.events.part_gained.connect(func(id: String, _from: String) -> void: gained.append(id))
+	var counted := 0
+	var shared := 0
+	for id: String in Parts.ids():
+		var def: PartDef = Parts.def(id)
+		var most := PartDef.MAX_LEVEL if not def.levels.is_empty() else int(def.stack_cap) if def.stack_rule in ["linear", "capped"] else 0
+		told.clear()
+		gained.clear()
+		if most < 1:
+			shared += 1
+			run.parts.assign(_copies(id, 9))
+			run.add_part(id, "test")
+			_t.check("(b) %s goes on again" % id, run.parts.count(id) == 10 and told.is_empty())
+			continue
+		counted += 1
+		run.parts.assign(_copies(id, most - 1))
+		run.add_part(id, "test")
+		_t.check("(a) %s: the last that fits goes on" % id, run.parts.count(id) == most and told.is_empty())
+		var cogs: int = run.cogs
+		gained.clear()
+		run.add_part(id, "test")
+		var paid: int = run.cogs - cogs
+		_t.check("(a) %s: one more does not" % id, run.parts.count(id) == most and gained.is_empty(), "%d of %d" % [run.parts.count(id), most])
+		_t.check("(a) %s: it pays and is said once" % id, told == [[id, paid]] and (paid > 0) != Parts.is_burden(id), str(told))
+		run.parts.assign(_copies(id, most + 2))
+		run.add_part(id, "test")
+		_t.eq("(c) %s: a run that holds more keeps them" % id, run.parts.count(id), most + 2)
+	_t.check("both kinds were asked", counted > 0 and shared > 0, "%d and %d" % [counted, shared])
+	_said(game)
+	_shop(game)
+	run.parts.clear()
+	game.free()
+	quit(_t.verdict())
+
+
+func _said(game: Game) -> void:
+	var banner: CodexBanner = game.presentation.banner
+	var id := _limited()
+	game.presentation.auto_banner = true
+	game.run.parts.assign(_copies(id, int(Parts.def(id).stack_cap)))
+	for time: int in 2:
+		banner.dismiss()
+		game.run.add_part(id, "pickup")
+		var words := "You hold all it can give. It paid %d cogs." % Fabricators.surplus_price(id, game.run.stage)
+		if not banner.showing():
+			banner.show_next()
+		var read := banner.find_children("*", "Label", true, false).map(func(it: Label) -> String: return it.text)
+		_t.check("(d) time %d the card says so" % (time + 1), words in read, str(read))
+
+
+func _shop(game: Game) -> void:
+	var id := _limited()
+	var shop: Shop = game.build.shop
+	shop.inside = true
+	shop.shelf.assign([{"part_id": id, "sold": false}])
+	game.run.parts.assign(_copies(id, int(Parts.def(id).stack_cap)))
+	game.run.cogs = 99999
+	var answer := shop.buy(0)
+	_t.check("(e) the shop keeps it and takes nothing", not answer["ok"] and answer["reason"] == Shop.CAPPED and game.run.cogs == 99999, str(answer))
+
+
+static func _limited() -> String:
+	for id: String in Parts.ids():
+		var def: PartDef = Parts.def(id)
+		if def.levels.is_empty() and def.stack_rule == "linear" and def.stack_cap >= 2.0 and not Parts.is_burden(id):
+			return id
+	return ""
+
+
+static func _copies(id: String, count: int) -> Array[String]:
+	var out: Array[String] = []
+	for i: int in count:
+		out.append(id)
+	return out
