@@ -193,6 +193,11 @@ func _fall(delta: float) -> void:
 	_tow_v = velocity
 
 
+# It hovers, always.
+func _moves_own_way() -> bool:
+	return true
+
+
 func _pose_torn_off() -> void:
 	var to_ball := _flat_way(_real_ball() - global_position)
 	if towing() and to_ball.length() > 0.5:

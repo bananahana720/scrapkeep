@@ -16,8 +16,8 @@ const T := preload("res://tests/support/t.gd")
 
 const STAGE := 2
 const RATES := [60, 90, 120]
-# Kinds that walk in a way of their own, also far away.
-const OWN_WAY := ["anchor_crew", "ballast_heavy", "burrower", "dispatcher", "hooker", "kite_drone", "pit_jaw", "swarm_remnant", "winch_drone"]
+# Kinds that walk in a way of their own, also far away and between two attacks.
+const OWN_WAY := ["ballast_heavy", "dispatcher", "kite_drone", "swarm_remnant", "winch_drone"]
 const CROWD := 12
 const HOLDERS := ["mag_trapper", "ramp_flipper"]
 const APART := 1.8

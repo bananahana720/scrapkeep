@@ -1,11 +1,12 @@
 extends RefCounted
 
-# So many machines take every step in full, the ones nearest to the ball. A horde pays for the rest like for a distant one,
-# and those of them that stand near are still drawn whole.
+# While they are few (core/crowd_pace.gd), so many of them take every step in full, wherever they stand. In a crowd only
+# those do that are near the ball or need it. The rest is paid like a distant one and still drawn whole.
 const FULL_STEPS := 8
 # So near to the ball each does, however many they are: here they touch it, hold it and make way for it.
 const FULL_WITHIN_M := 8.0
 const EnemyBase := preload("res://src/combat/enemy.gd")
+const CrowdPace := preload("res://src/core/crowd_pace.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 # TURNED of ground_squares.gd: a square of the ground that is split from its north-west to its south-east corner.
@@ -727,10 +728,15 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 		out_candidates: Array[EnemyBase], out_mid_list: Array, out_plated: Array) -> void:
 	var tick := Engine.get_physics_frames()
 	var horde_on := enemies.size() > near_cap
+	EnemyBase.crowded = enemies.size() > CrowdPace.FROM
 
 	# 1. Step existing SoA roster first (matching Combat order: step before re-rank)
 	if count > 0:
 		_step_current_roster(delta, tick, horde_on, player_ref, ball, flow_cb, flow_live, uncloaked, ground_ref, spatial_hash, false)
+		for idx in _mid_indices:
+			var on_its_way := nodes[idx] if idx < count else null
+			if is_instance_valid(on_its_way) and on_its_way.is_whole() and on_its_way.is_arriving():
+				on_its_way.watch_arrival(delta, tick)
 
 	# 2. Decide whether to re-rank or refresh proxies (post-step count matches base combat.gd)
 	var n_enemies := enemies.size()
@@ -1011,7 +1017,7 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 	var near_used := 0
 	var whole_used := 0
 	var mid_used := 0
-	var full_cap := mini(near_cap, FULL_STEPS)
+	var full_cap := 0 if EnemyBase.crowded else mini(near_cap, FULL_STEPS)
 	var full_d2 := _full_within * _full_within
 	for rk in _rank_keys:
 		var idx := int(rk & 0xFFFF)
@@ -2041,6 +2047,8 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 				eb.soa_record_step(slot_tick, elapsed, true)
 				if (flags[i] & FLAG_SOAKED) != 0 and not eb.soa_is_soaked():
 					flags[i] = flags[i] & ~FLAG_SOAKED
+				if not eb.gathers_pace():
+					flags[i] = flags[i] & ~FLAG_CUSTOM_MID
 				_push_slot_to_native(native, i, eb)
 			EVT_SOAKED:
 				var st: PackedFloat64Array = native.call("read_slot_state", i)
