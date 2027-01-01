@@ -631,6 +631,8 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shard: null,
     pre: [],
     tests: [],
+    owe: null,
+    full: null,
   });
   assert.deepEqual(parseArgs(["--shuffle", "--seed", "42"]).shuffle, true);
   assert.deepEqual(parseArgs(["--shuffle", "--seed", "42"]).seed, 42);
