@@ -79,6 +79,9 @@ const PILOT_REACH := 0.935
 const GRIPS := Transform3D(Vector3(1.1700, 0.0, 0.0), Vector3.UP, Vector3.BACK, Vector3(0.0, -0.2870, -0.4160))
 const SWEEP_S := 0.5
 const RING_R := 1.05
+const GUN_MARKS: Array[String] = ["Emitter_", "LaserMuzzle_"]
+# The right arm's tip on the gun's ring.
+const GUN_TIP := Vector3(0.19, 1.09, 0.0)
 const PART_SIZE := 0.62
 const BARE := Color(0.42, 0.38, 0.33)
 const FITTED := "craft_fitted"
@@ -152,7 +155,20 @@ static func take_over(shell: Dictionary) -> Node3D:
 	ball.name = NODE_NAME
 	pod.add_child(ball)
 	ball.build(KITS[shell.pilot], shell.core)
+	_move_mouths(pod)
 	return ball
+
+
+# Flashes, casings and bolts start at these marks: from the old guns they go to the tips of the gun that is drawn.
+static func _move_mouths(pod: Node3D) -> void:
+	var ring := pod.get_node_or_null("WeaponRing") as Node3D
+	if ring == null:
+		return
+	for pair: String in GUN_MARKS:
+		for side: String in ["L", "R"]:
+			var mark := ring.get_node_or_null(pair + side) as Node3D
+			if mark != null:
+				mark.position = GUN_TIP * Vector3(-1.0 if side == "L" else 1.0, 1.0, 1.0)
 
 
 static func seat_pilot(pilot: String) -> Node3D:
@@ -219,6 +235,8 @@ func hush_wall() -> void:
 static func _kept(view: Node, pod: Node) -> bool:
 	if view.get_parent().has_meta(CarrierBank.BODILESS):
 		return true  # the hull lamps and the tool of the moment
+	if view.has_meta(BallLooks.KEEP_META) or view.get_parent().has_meta(BallLooks.KEEP_META):
+		return true
 	for path in [NODE_NAME, BallLooks.PILOT_NODE, CarriedThing.NODE, TurnRig.NODE]:
 		var root := pod.get_node_or_null(path)
 		if root != null and root != view and root.is_ancestor_of(view):

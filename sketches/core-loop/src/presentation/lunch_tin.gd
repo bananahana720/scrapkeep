@@ -87,8 +87,8 @@ func _seat() -> void:
 		global_transform = _mount.global_transform * Transform3D(Basis.IDENTITY, SEAT)
 
 
-static func _is_tin(part) -> bool:
-	return part != null and is_instance_valid(part) and String(part.name) == "Tin2" and not (part as Node).find_children("*", "MeshInstance3D", true, false).is_empty()
+static func _is_tin(part: Node3D) -> bool:
+	return is_instance_valid(part) and String(part.name) == "Tin2" and not part.find_children("*", "MeshInstance3D", true, false).is_empty()
 
 
 func _build_box() -> void:
