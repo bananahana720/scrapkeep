@@ -18,7 +18,7 @@ class Ground:
 func _initialize() -> void:
 	var great := _hands_of_a_dropped_driver()
 	# The driver had no other holder, so it is gone unless its hands kept it.
-	t.check("the hands do not keep their driver", great.driver == null)
+	var _r1 := t.check("the hands do not keep their driver", great.driver == null)
 	_knows_while_it_lives()
 	quit(t.verdict())
 
@@ -26,7 +26,7 @@ func _initialize() -> void:
 func _knows_while_it_lives() -> void:
 	var driver := BotDriver.new(Ground.new(), "skipper", 1)
 	var great := BotGreat.new(driver)
-	t.check("the hands know their driver while it lives", great.driver == driver)
+	var _r2 := t.check("the hands know their driver while it lives", great.driver == driver)
 
 
 func _hands_of_a_dropped_driver() -> BotGreat:

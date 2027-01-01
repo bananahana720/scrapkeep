@@ -27,7 +27,9 @@ const FIRE_HEAT := 0.6
 const OUT_OF_LINE_M := 3.0
 
 var driver: BotDriver:
-	get: return _driver.get_ref() as BotDriver
+	get:
+		var there: BotDriver = _driver.get_ref()
+		return there
 # The driver holds this one, so this one only knows of it: two that hold each other are never let go.
 var _driver: WeakRef
 var _boost_wait := 0.0
