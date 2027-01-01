@@ -17,9 +17,10 @@ const LIGHT_ONES := 12
 const PEAK_S := 30.0
 # What a machine beaten in a chain adds for each step above x1, as a share of its own worth.
 const STEP_PAY := 0.5
-# What a shot adds for each step the chain has then. It waits for the next machine beaten in the chain, so that circling
+# What a shot adds for each step the chain has then, in the worth of machines: the park's rate makes 3 cogs or a little
+# more of it. At four times this, a round of all shots paid twice as much as a fight. It waits for the next machine beaten in the chain, so that circling
 # an empty park pays nothing.
-const SHOT_PAY := 3.0
+const SHOT_PAY := 0.75
 # Peaks in one park that also leave a piece for the build. After them a peak pays its chain alone.
 const PIECES := 2
 

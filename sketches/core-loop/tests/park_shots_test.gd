@@ -184,6 +184,8 @@ func _in_park() -> void:
 	for _i in 30:
 		await physics_frame
 	_ok = t.eq("the table sees a thrown wreck fly", told.size(), 3)
+	var cogs: int = g.ctx.build.call(&"give_cogs", shot.at, TableRules.SHOT_PAY * 15.0)
+	_ok = t.check("five shots pay about 45 cogs here", absi(cogs - 45) <= 1, "%d" % cogs)
 	_paid = table.rules.end()
 	_ok = table.rules.shoot(shot.id) and table.rules.shoot(other.id)
 	g.ctx.calm = false
