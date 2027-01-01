@@ -175,7 +175,7 @@ const FORCES := {
 	"world/great_bout.gd:_wake": 1,
 	"world/great_climb.gd:_step_wake": 1,
 	"world/heat_works.gd:step": 1,
-	"world/park/dam_ride.gd:step": 2,
+	"world/park/dam_ride.gd:step": 1,
 	"world/park/dam_ride.gd:_step_channel": 1,
 	"world/park/dam_ride.gd:_push_toward": 1,
 	"world/park/pipe_works.gd:_push_along": 1,
