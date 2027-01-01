@@ -24,13 +24,7 @@ func _suite() -> String:
 
 
 func _all() -> void:
-	_game.combat.heft_override = 1.0
-	_game.player.source = _source
-	MusicBeat.heard = func() -> Vector2: return Vector2(_since_beat, BEAT_S)
-	ChallengeDials.set_overrides({"beat.answer": 1.0}, true)
-	_game.events.enemy_pinned.connect(func(victim: Node3D, _damage: float) -> void: _hit.append(victim.get_instance_id()))
-	_game.events.machine_thrown.connect(func(_e: Node3D, _f: Vector3, _w: Vector3, on_beat: bool) -> void: _threw.append(on_beat))
-	_game.events.enemy_walled.connect(func(enemy: Node3D, _at: Vector3, _n: Vector3, _mps: float) -> void: _walled += int(enemy == null))
+	_listen()
 	_cards()
 	for hz: int in _rates():
 		Engine.physics_ticks_per_second = hz
@@ -51,6 +45,16 @@ func _all() -> void:
 		await _play_stops(hz)
 	_hold([])
 	MusicBeat.heard = Callable()
+
+
+func _listen() -> void:
+	_game.combat.heft_override = 1.0
+	_game.player.source = _source
+	MusicBeat.heard = func() -> Vector2: return Vector2(_since_beat, BEAT_S)
+	ChallengeDials.set_overrides({"beat.answer": 1.0}, true)
+	_game.events.enemy_pinned.connect(func(victim: Node3D, _damage: float) -> void: _hit.append(victim.get_instance_id()))
+	_game.events.machine_thrown.connect(func(_e: Node3D, _f: Vector3, _w: Vector3, on_beat: bool) -> void: _threw.append(on_beat))
+	_game.events.enemy_walled.connect(func(enemy: Node3D, _at: Vector3, _n: Vector3, _mps: float) -> void: _walled += int(enemy == null))
 
 
 func _cards() -> void:
