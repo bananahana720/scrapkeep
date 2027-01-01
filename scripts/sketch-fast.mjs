@@ -2757,7 +2757,8 @@ async function runMain(registerCleanup) {
       known,
       parts,
       played: new Set([...lanePlan.parallel, ...lanePlan.solo].map((row) => row.test)),
-      tooLong: (test) => !isBot(sourceOf(sketchDir, test)) && tooLong(test),
+      tooLong: (test) =>
+        !isBot(sourceOf(sketchDir, test)) && (timings[test] > FIT_MAX_MS || tooLong(test)),
     });
     const { index: part, total } = options.shard ?? { index: 1, total: 1 };
     receipt.owed = all.filter((_, at) => at % total === part - 1);

@@ -56,6 +56,8 @@ import {
   LEDGER_FLAKE_RUNS,
   classifyFailure,
   confirmFailure,
+  guardedButTooLong,
+  readOwed,
   keepRedResult,
   ledgerFlakes,
   seedBaseImport,
@@ -657,6 +659,8 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shard: { index: 2, total: 2 },
     pre: [],
     tests: [],
+    owe: null,
+    full: null,
   });
   assert.throws(() => parseArgs(["--shard"]), /--shard requires/);
   assert.throws(() => parseArgs(["--shard", "abc"]), /INDEX\/TOTAL/);
@@ -678,6 +682,8 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shard: null,
     pre: [],
     tests: ["a_test", "b_*"],
+    owe: null,
+    full: null,
   });
   assert.equal(parseArgs(["--test", "a_test", "--base-check"]).baseCheck, true);
   assert.equal(parseArgs(["--base-check", "--test", "a_test"]).baseCheck, true);
@@ -3716,4 +3722,47 @@ test("work that is not committed is named, and with no commit at all the run sto
   assert.equal(unseenWork(loose, 2).stop, false);
   assert.match(unseenWork(loose, 2).text, /game\.gd, .*new_test\.gd/);
   assert.equal(unseenWork([], 0), null);
+});
+
+test("a test too long for a pull request is owed when it guards a changed function and was not played", () => {
+  const guards = (rel, name) => `# guards: ${rel} ${name}\n`;
+  const known = readTests([
+    ["tests/owed_test.gd", guards("src/a.gd", "hit")],
+    ["tests/played_test.gd", guards("src/a.gd", "hit")],
+    ["tests/short_test.gd", guards("src/a.gd", "hit")],
+    ["tests/other_function_test.gd", guards("src/a.gd", "miss")],
+    ["tests/other_file_test.gd", guards("src/b.gd", "hit")],
+    ["tests/unguarded_test.gd", ""],
+  ]);
+  const owed = guardedButTooLong({
+    known,
+    parts: [{ rel: "src/a.gd", name: "hit" }],
+    played: new Set(["tests/played_test.gd"]),
+    tooLong: (name) => name !== "tests/short_test.gd",
+  });
+  assert.deepEqual(owed, ["tests/owed_test.gd"]);
+});
+
+test("a list of owed full runs is read only for its own commit and only when it names tests", () => {
+  const list = (head, tests) => JSON.stringify({ head, tests });
+  assert.deepEqual(readOwed(list("abc", ["tests/a_test.gd"]), "abc"), ["tests/a_test.gd"]);
+  assert.throws(() => readOwed(list("old", ["tests/a_test.gd"]), "abc"), /is for old/);
+  assert.throws(() => readOwed(list("abc"), "abc"), /names no tests/);
+  assert.throws(() => readOwed(list("abc", ["src/a.gd"]), "abc"), /names no tests/);
+});
+
+test("in a full run one stop is final; otherwise a stopped test is run again", async () => {
+  const runs = async (stoppedIsFinal) => {
+    let again = 0;
+    const first = { timedOut: true, scriptErrors: 0 };
+    const { kind } = await confirmFailure({
+      first,
+      stoppedIsFinal,
+      rerunHead: async () => (again++, first),
+      runOnBase: async () => null,
+    });
+    return [kind, again];
+  };
+  assert.deepEqual(await runs(true), ["no-verdict", 0]);
+  assert.deepEqual(await runs(false), ["no-verdict", 1]);
 });
