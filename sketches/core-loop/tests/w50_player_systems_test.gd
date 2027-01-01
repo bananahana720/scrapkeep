@@ -140,9 +140,9 @@ func _p1_static_integrity() -> void:
 
 	_t.eq("P1 MetaOptions.ROWS validates clean", MetaOptions.validate(MetaOptions.ROWS, Achievements.ROWS), [])
 	_t.eq("P1 MetaOptions.OVERRIDE_CODES validates clean", MetaOptions.validate_overrides(order_ids, all_grant_ids), [])
-	_t.eq("P1 MetaOptions.ALT_LOADOUTS validates clean", MetaOptions.validate_alt_loadouts(Relics.ROWS, pilots, order_ids, all_grant_ids), [])
+	_t.eq("P1 MetaOptions.ALT_LOADOUTS validates clean", MetaOptions.validate_alt_loadouts(Relics.all_rows(), pilots, order_ids, all_grant_ids), [])
 	_t.eq("P1 6 Foreman Override Codes", MetaOptions.OVERRIDE_CODES.size(), 6)
-	_t.eq("P1 10 Survivor Alternate Loadouts", MetaOptions.ALT_LOADOUTS.size(), 10)
+	_t.eq("P1 13 Survivor Alternate Loadouts", MetaOptions.ALT_LOADOUTS.size(), 13)
 
 	_t.eq("P1 RunTier.validate passes clean", RunTier.validate(), [])
 	for tier in range(RunTier.HARD, RunTier.TOP + 1):
