@@ -325,7 +325,11 @@ func _rides() -> void:
 			t.check("(e) the ball stays in the trough, %s" % label, through.stayed, "off %.1f" % through.widest)
 			var worst := 1.0
 			for i in mini(through.speeds.size(), empty.speeds.size()):
-				var slowest: float = empties.map(func(ride: Dictionary) -> float: return ride.speeds[i] if i < ride.speeds.size() else INF).min()
+				var slowest := INF
+				for ride in empties:
+					var marks: Array = ride.speeds
+					if i < marks.size():
+						slowest = minf(slowest, float(marks[i]))
 				worst = minf(worst, through.speeds[i] / maxf(slowest, 0.1))
 			t.check("(e) and keeps its speed, %s" % label, worst >= 0.95 and through.speeds.size() == empty.speeds.size(),
 				"%.1f%% of the empty trough's, %d boards broke" % [worst * 100.0, through.boards])
