@@ -6733,7 +6733,7 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 			if to.normalized().dot(heading) < 0.5:
 				continue
 			var key := "%d:%d:%d" % [carrier.get_instance_id(), carrier.knocks, victim.get_instance_id()]
-			if _pinned.has(key):
+			if _pinned.has(key) or machine_throw.has_met(carrier, victim):
 				continue
 			_pinned[key] = _clock
 			_pin(victim, to, speed, machine_throw.hits(carrier))

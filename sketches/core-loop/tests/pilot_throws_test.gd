@@ -11,6 +11,7 @@ const PLACES := {
 	# Ahead, and then to either side: no straight line goes through the three.
 	"zigzag": [Vector2(7.0, 0.0), Vector2(11.0, 6.5), Vector2(15.0, -4.5), Vector2(19.0, 6.0)],
 	# One close in front, a pile behind it. The look is on the pile.
+	"lone": [Vector2(9.0, 0.0)],
 	"pile": [Vector2(15.0, 0.0), Vector2(16.5, 3.4), Vector2(16.5, -3.4), Vector2(5.0, 0.6)],
 }
 
@@ -29,11 +30,15 @@ func _scenes() -> void:
 			var skips := await _into(hz, weak, "skips", "zigzag", 0.0)
 			_t.check(label + "Rivet's throw skips to machines off the line", skips.size() == 3, str(skips))
 			_t.check(label + "off the beat it stops in the first", (await _into(hz, weak, "skips", "zigzag", BEAT_S * 0.5)) == [0])
+			_since_beat = 0.0
+			var lone := await _into(hz, weak, "skips", "lone", 0.0)
+			_t.check(label + "Rivet's throw meets a lone machine once", lone.size() == 1 and _hit.size() == 1, "%d hits" % _hit.size())
 			var through := await _into(hz, weak, "", "pile", 0.0)
 			_t.check(label + "Sable's throw meets the one in front", 3 in through, str(through))
 			var lob := await _into(hz, weak, "lobs", "pile", 0.0)
 			_t.check(label + "the Cannon's flies over it and lands on the pile", not 3 in lob and 0 in lob and lob.size() == 3, str(lob))
 			_t.check(label + "off the beat it lands on one", (await _into(hz, weak, "lobs", "pile", BEAT_S * 0.5)) == [0])
+		await _far_down(hz)
 	_game.combat.machine_throw.style = Callable()
 
 
@@ -41,6 +46,22 @@ func _all() -> void:
 	_listen()
 	await _scenes()
 	MusicBeat.heard = Callable()
+
+
+# A machine far below takes longer to fall on than a flight lasts. The lob is still in the air by then.
+func _far_down(hz: int) -> void:
+	_game.combat.machine_throw.style = func() -> String: return "lobs"
+	_hold([])
+	_since_beat = 0.0
+	var from := await _rings_at(hz, false)
+	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(60.0))
+	var stands := _still(from + way * 15.0)
+	stands.global_position.y = from.y - 20.0
+	await _press((stands.global_position - _game.player.ball_position()).slide(Vector3.UP))
+	for i in int(1.25 * hz):
+		await physics_frame
+	var thrown := instance_from_id(_first) as Node3D
+	_t.check("%d Hz, a lob at a machine far below is not cut short" % hz, thrown != null and _game.combat.machine_throw.is_aloft(thrown))
 
 
 # Which of the machines that stand there a throw hits, in the order of PLACES.

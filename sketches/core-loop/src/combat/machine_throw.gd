@@ -57,10 +57,8 @@ const SKIP_MOST := 3
 const SKIP_M := 12.0
 const LOB_MPS := 26.0
 const LOB_S := Vector2(0.5, 1.0)
-const LOB_M := 5.0
+const LOB_M := 6.0
 const LOB_MOST := 4
-# It lands on several at once, so each gets less of it than of a throw that meets them one by one.
-const LOB_HITS := 2.0
 
 
 # The machine that rings. One that lives has no wreck yet.
@@ -204,7 +202,10 @@ func step(delta: float) -> void:
 	if not sent.is_empty():
 		sent = sent.filter(func(hulk: Dictionary) -> bool: return hulk.has("whole"))
 	for id: int in _flying.keys():
-		var flight: Flight = _flying[id]
+		# One that landed a moment ago may have wrecked this one.
+		var flight: Flight = _flying.get(id)
+		if flight == null:
+			continue
 		if flight.lands > 0.0 and _clock >= flight.lands and is_instance_id_valid(id):
 			_live_lands(instance_from_id(id) as EnemyBase, flight)
 		elif _clock > flight.until or not is_instance_id_valid(id):
@@ -321,7 +322,7 @@ func _throw(sight: Vector3) -> void:
 		flight.on_beat = on_beat
 		flight.back = held.back
 		flight.going = way * speed
-		flight.until = _clock + FLIES_S
+		flight.until = _clock + maxf(FLIES_S, lob_s + CATCH_UP_S)
 		flight.lands = _clock + lob_s if lob_s > 0.0 else 0.0
 		flight.lands_at = target.global_position if target != null else Vector3.ZERO
 		_flying[held.id] = flight
@@ -356,9 +357,10 @@ func _flies_on(enemy: EnemyBase, flight: Flight) -> void:
 		_send(hulk, flight.going, flight.on_beat)
 		hulk["bounced"] = flight.bounced
 		hulk["back"] = flight.back
-		var met: Dictionary = hulk["hit"]
-		met.merge(flight.met)
-		hulk["skips"] = flight.met.size()
+		if _style() == SKIPS:
+			var met: Dictionary = hulk["hit"]
+			met.merge(flight.met)
+			hulk["skips"] = flight.met.size()
 		if flight.lands > _clock:
 			_lob(hulk, hulk["at"], flight.lands_at, flight.lands - _clock, flight.going.length())
 		if enemy.body_stays():
@@ -559,7 +561,7 @@ func _skip_from(at: Vector3, going: Vector3, met: Dictionary) -> Vector3:
 	var nearest := SKIP_M
 	for other: Node3D in player.get_tree().get_nodes_in_group("enemy"):
 		var off := other.global_position.distance_to(at)
-		if off < nearest and not met.has(other.get_instance_id()) and meets.call(other):
+		if off < nearest and not met.has(other.get_instance_id()) and _feels(other):
 			nearest = off
 			best = other
 	if best == null:
@@ -630,7 +632,7 @@ func _live_lands(enemy: EnemyBase, flight: Flight) -> void:
 	var weighs: float = heft.call()
 	# Its body comes to rest beside the one it fell on.
 	var at := enemy.global_position
-	_lands(flight.lands_at if at.slide(Vector3.UP).distance_to(flight.lands_at.slide(Vector3.UP)) < LOB_M else at, speed, weighs, flight.on_beat, {enemy.get_instance_id(): true})
+	_lands(flight.lands_at if _is_down_at(at, flight.lands_at) else at, speed, weighs, flight.on_beat, {enemy.get_instance_id(): true})
 	enemy.end_throw()
 	strike.call(enemy, "pin", pin_damage(speed) * weighs)
 	if is_instance_valid(enemy):
@@ -641,9 +643,31 @@ func _live_lands(enemy: EnemyBase, flight: Flight) -> void:
 func _lands(at: Vector3, speed: float, weighs: float, on_beat: bool, met: Dictionary) -> void:
 	var near: Array[Node3D] = []
 	for other: Node3D in player.get_tree().get_nodes_in_group("enemy"):
-		if not met.has(other.get_instance_id()) and other.global_position.distance_to(at) <= LOB_M and meets.call(other):
+		if not met.has(other.get_instance_id()) and other.global_position.distance_to(at) <= LOB_M and _feels(other):
 			near.append(other)
 	near.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(at) < b.global_position.distance_to(at))
 	for other: Node3D in near.slice(0, LOB_MOST if on_beat else 1):
-		pin.call(other, other.global_position - at, speed, weighs * (LOB_HITS if on_beat else 1.0))
+		pin.call(other, other.global_position - at, speed, weighs * (BEAT_HITS if on_beat else 1.0))
 	walled.call(null, at, Vector3.UP, speed)
+
+
+func _is_down_at(at: Vector3, place: Vector3) -> bool:
+	if at.slide(Vector3.UP).distance_to(place.slide(Vector3.UP)) >= LOB_M:
+		return false
+	# Not past a wall that it slid into.
+	_wall.from = at + Vector3.UP * OVER_M
+	_wall.to = place + Vector3.UP * OVER_M
+	return player.get_world_3d().direct_space_state.intersect_ray(_wall).is_empty()
+
+
+# What a thrown wreck passes by, no lob and no skip goes for either.
+func _feels(other: Node3D) -> bool:
+	if not meets.call(other) or other.get("swarm") != null:
+		return false
+	return not other.has_method("fight") or other.call("fight") != "posture"
+
+
+# A live one that skips is thrown anew at every machine, and must not meet the same one twice.
+func has_met(carrier: Node3D, victim: Node3D) -> bool:
+	var flight: Flight = _flying.get(carrier.get_instance_id())
+	return flight != null and flight.met.has(victim.get_instance_id())
