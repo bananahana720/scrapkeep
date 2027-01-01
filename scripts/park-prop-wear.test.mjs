@@ -20,7 +20,6 @@ function shaderWithIncludes(res, seen = new Set()) {
   return code + included.map((m) => shaderWithIncludes(m[1], seen)).join("");
 }
 
-// 8-bit RGBA without interlace, which is what wear_maps.py writes.
 function pixels(png) {
   const chunks = [];
   for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at))
