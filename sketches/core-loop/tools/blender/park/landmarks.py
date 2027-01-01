@@ -1790,14 +1790,16 @@ def build_headframe():
             beam(fs, pit_leg(i, y), pit_leg((i + 1) % 4, y), 0.8, 0.8, iron, caps=False)
     box(fs, (-8.0, dy0, -7.0), (8.0, dy1, 7.0), iron)
     far_nodes = []
-    # Fixed axle and outboard bearing supports so far wheels are mounted solidly (no floating wheels, zero new L35).
-    tube(fs, axle_a, axle_b, 0.55, 6, col("iron_hi"))
+    # The coarser views keep the axle and its legs: without them the wheels float above the deck.
+    for surf in (ms, fs):
+        tube(surf, axle_a, axle_b, 0.55, 6, col("iron_hi"))
+        for s in (-1, 1):
+            for k in (-1, 1):
+                foot = vadd(vadd((0.0, dy1, 0.0), PIT_PERP, s * 4.9), PIT_ROPE, k * 3.2)
+                beam(surf, foot, vadd((0.0, PIT_WHEEL_Y - 0.6, 0.0), PIT_PERP, s * 4.9), 0.7, 0.7, iron)
     for s, nm in ((-1, "sheave_l"), (1, "sheave_r")):
         c = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, s * 3.5)
         far_nodes.append((_build_sheave_wheel(nm, c, PIT_PERP, PIT_WHEEL_R, 1.05, 0.90, 8, 18, iron, iron, worn), c))
-        for k in (-1, 1):
-            foot = vadd(vadd((c[0], dy1, c[2]), PIT_PERP, s * 1.4), PIT_ROPE, k * 3.2)
-            beam(fs, foot, vadd((c[0], PIT_WHEEL_Y - 0.6, c[2]), PIT_PERP, s * 1.4), 0.7, 0.7, iron)
 
     s1, s2 = sky.Surf("landmark_headframe_detail1"), sky.Surf("landmark_headframe_detail2")
     for k in range(len(levels)):
