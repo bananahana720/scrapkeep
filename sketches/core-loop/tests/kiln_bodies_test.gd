@@ -129,7 +129,7 @@ func _heat(t: T, kiln: Kilns) -> void:
 	for part: MeshInstance3D in kiln.find_children("*", "MeshInstance3D", true, false):
 		var warms := part.name.begins_with("Belt") or part.name.contains("In") or part.name.contains("Out")
 		var look := part.get_active_material(0) as ShaderMaterial
-		if warms and (look.shader != Stuff.FIRED or T.plant_active("--plant-cold-kiln")):
+		if warms and (look == null or look.shader != Stuff.FIRED or T.plant_active("--plant-cold-kiln")):
 			cold.append(part.name)
 	var _r := t.check("each part of it takes its own heat", cold.is_empty(), str(cold))
 
