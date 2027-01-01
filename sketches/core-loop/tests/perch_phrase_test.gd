@@ -3,6 +3,7 @@ extends SceneTree
 # PLANT --plant-calls-in-flight -> [no call begins while the hand flies]
 # PLANT --plant-behind-post -> [the post with the bolt never hides the jar]
 # PLANT --plant-first-place -> [between the real posts every call hangs its jar]
+# PLANT --plant-calls-anyway -> [a jar that is called hangs, however near the end of the way]
 # PLANT --plant-forgets -> [the hand that gets up under a call still calls its jar]
 
 # What the hand calls down on the summit, on a flat floor with a ball that rolls straight: the same phrase for the same
@@ -51,6 +52,8 @@ class CalledPhrase extends "res://src/world/events/perch_phrase.gd":
 		super(home, spire, Vector3.INF if T.plant_active("--plant-behind-post") else post)
 	func _in_sight(ball: Vector3, run: Vector3) -> Vector3:
 		return _keep_off[2] if T.plant_active("--plant-first-place") else super(ball, run)
+	func _has_room(ball: Vector3) -> bool:
+		return T.plant_active("--plant-calls-anyway") or super(ball)
 	func shut(at: Vector3) -> void:
 		super(at)
 		if T.plant_active("--plant-forgets"):
@@ -156,6 +159,7 @@ func _run() -> void:
 		_gets_up_under_a_call(left)
 	_jar_past_the_post()
 	_jar_between_the_posts()
+	_jar_near_the_end()
 	_fetching_four()
 	_kept_clear()
 	_coming_blow()
@@ -368,6 +372,23 @@ func _jar_between_the_posts() -> void:
 			lost.append(rad_to_deg(heading))
 		yard.close()
 	var _a := t.eq("between the real posts every call hangs its jar", lost, [])
+
+
+# So near the place that waits for the bolt that a jar has no room beside the way: none is called.
+func _jar_near_the_end() -> void:
+	var empty := []
+	var called := 0
+	for far: float in [4.0, 8.0, 12.0, 16.0, 20.0, 25.0, 60.0]:
+		var yard := Yard.new(spec, 4, 90, Vector3.FORWARD * 2.0)
+		yard.phrase.carry(yard.roller.at + Vector3.FORWARD * far, FAR_SPIRE)
+		yard.play(1.0)
+		var jars := yard.signs.filter(func(told: Dictionary) -> bool: return told["what"] == Phrase.JAR).size()
+		var hung := yard.marks.filter(func(mark: Dictionary) -> bool: return mark["hung"]).size()
+		called += jars
+		if jars != hung:
+			empty.append([far, jars, hung])
+		yard.close()
+	var _a := t.check("a jar that is called hangs, however near the end of the way", empty.is_empty() and called > 0, "%s, %d called" % [empty, called])
 
 
 func _jar(left: int) -> void:

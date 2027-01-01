@@ -185,13 +185,13 @@ const STAGE_RARE_MULT := {1: 1.0, 2: 2.8, 3: 5.5}
 const VERB_EFFECTS := [
 	"pike_fuse", "dash_wake", "reel_chain", "slam_crack", "second_bell", "line_leash",
 	"boomerang_return", "orbital_satellites", "prism_refract", "coin_shot",
-	"slag_zone", "pocket_aura", "seismic_cone", "air_static",
+	"slag_zone", "pocket_aura", "seismic_cone", "air_static", "throw_bank", "throw_return",
 ]
 
 const WORLD_VERB_PARTS := [
 	"slag_pike", "halo_rig", "backwash", "barbed_reel", "faultline_cap", "second_bell",
 	"long_leash", "fan_spread", "helix_drill", "basalt_ram", "storm_capacitor",
-	"boomerang_spool", "orbital_flywheel", "prism_splitter", "slag_furnace",
+	"boomerang_spool", "orbital_flywheel", "prism_splitter", "slag_furnace", "cushion_rail", "yo_yo_reel",
 ]
 
 const MAKER_SET_PIECES := {
@@ -204,7 +204,7 @@ const ARCHETYPES := {
 		"makers": ["fleet_surplus", "waking", "moss"],
 		"anchors": ["ram_plow", "basalt_ram", "drop_weight", "ballast_drum", "faultline_cap",
 			"barbed_reel", "impact_driver", "winch_pawl", "ten_pin", "pin_setter",
-			"warhead_slug", "orbital_flywheel", "brace_frame", "re_rack"],
+			"warhead_slug", "orbital_flywheel", "brace_frame", "re_rack", "cushion_rail", "yo_yo_reel"],
 		"grapple_muts": ["wrecking_flail", "tether_slam", "dragnet_siphon"],
 	},
 	"run_n_gun": {
@@ -671,6 +671,8 @@ const MAKER_STORIES := {
 	"faultline_cap": "Waking hammer head scored to split concrete forward.",
 	"second_bell": "Mind Glass chime striker wound for double rings.",
 	"long_leash": "Moss yard tow cable clipped for patient pulls.",
+	"cushion_rail": "Redjaw billiard rail sprung for heavier balls.",
+	"yo_yo_reel": "Moss string winder that always wants it back.",
 	"cell_weapon": "Moss bench cartridge marked hot for sidearms.",
 	"cell_movement": "Moss runner cell sealed for quick bursts.",
 	"cell_special": "Moss reserve cell built for main discharges.",

@@ -47,18 +47,19 @@ const PARTS := [
 	"grip_tread", "live_line", "vent_baffle", "spare_cell", "spring_shims", "drop_weight",
 	"load_dividend",
 	"long_barrel", "rivet_seam", "magnet_spool", "fast_hands",
-	"cap_relay", "beacon_lamp", "echo_locator", "grapple_coil",
+	"cap_relay", "echo_locator", "grapple_coil",
 	"sprint_cell",
 	"static_burr", "frost_barb", "chain_arc", "glide_vane",
 	"pin_setter", "hairline_fracture", "impact_driver", "slag_rounds", "brace_frame",
 	"barrage_spring", "deflect_plate", "ballast_drum", "scrap_armor", "winch_pawl",
-	"overpressure", "cache_key", "re_rack",
+	"overpressure", "re_rack",
 	"horizon_optic", "ram_plow", "rime_rounds", "galvanic_rounds",
 	"fan_spread", "helix_drill", "domino_wire", "echo_charge", "overcharge_coil", "ten_pin",
 	"synergy_lens", "crush_guard", "last_word", "par_chip",
 	"cloak_flask", "jet_vent", "quick_spool", "tracer_round", "magnet_coil",
 	"slag_pike", "halo_rig",
 	"backwash", "barbed_reel", "faultline_cap", "second_bell", "long_leash",
+	"cushion_rail", "yo_yo_reel",
 ]
 
 
@@ -80,7 +81,9 @@ const EXPANSION_PARTS := [
 
 const RETIRED_PARTS := [
 	"anchor_spring",
+	"beacon_lamp",
 	"boost_coil",
+	"cache_key",
 	"dash_vane",
 	"feedback_loop",
 	"frost_vane",

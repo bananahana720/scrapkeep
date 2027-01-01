@@ -19,6 +19,7 @@ const RUSH_WARN := 1.5
 const RUSH_LIVE := 0.6
 const RUSH_HALF_BAND := 4.0
 const HAND_LIVE := 0.2
+const CLAP_REACH := 8.0
 const HAND_HALF := 3.0
 const SLAP_REACH := 28.0
 const LOOSE_REACH := 22.0
@@ -130,6 +131,14 @@ static func glove_slap(at: Vector3, out: Vector3, warn: float, reach := SLAP_REA
 	d["behind"] = 0.0
 	d["ahead"] = reach
 	d["half"] = SLAP_HALF
+	return d
+
+
+# The gloves clap shut round its foot, out to `reach`. Whoever is still there is hit.
+static func clap(center: Vector3, warn: float) -> Dictionary:
+	var d := _base("rush", 0, "annulus", Threat.Type.INSTANT, warn, HAND_LIVE)
+	d["at"] = center
+	d["band"] = Vector2(0.0, CLAP_REACH)
 	return d
 
 

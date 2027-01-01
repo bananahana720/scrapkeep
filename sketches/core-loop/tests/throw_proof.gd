@@ -6,6 +6,7 @@ extends "res://tests/graze_test.gd"
 # - aims_beat / aims_off: aim with a hand's error, press on the beat with a hand's error, or half a beat beside it.
 # - random: looks and presses anywhere. masher: aims, presses from the first moment on. never: does not press.
 # --player=NAME, --trials=N, --tempo=BPM, --speed=MPS
+# --throws=skips or lobs: as the pilot does that throws so, core/class_def.gd.
 # --mouth=METRES: no machines stand there. Each picks the mouth of a shot that wide, 12 to 28 m off, up to 70 degrees to
 # the side, and it counts when the thrown machine flies through it.
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
@@ -54,6 +55,9 @@ func _all() -> void:
 	Engine.physics_ticks_per_second = 60
 	MusicBeat.heard = _heard
 	_game.player.source = _source
+	for word in OS.get_cmdline_user_args():
+		if word.begins_with("--throws="):
+			_game.combat.machine_throw.style = func() -> String: return word.trim_prefix("--throws=")
 	for who: String in PLAYERS:
 		if "--player=" + who not in OS.get_cmdline_user_args() and Array(OS.get_cmdline_user_args()).any(func(w: String) -> bool: return w.begins_with("--player=")):
 			continue

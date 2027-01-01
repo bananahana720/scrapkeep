@@ -30,7 +30,11 @@ const TAKEOVER_RANGE := 42.0
 
 const MARK := 2
 const BANG := 4
-const OPEN_COUNTS := [4, 4, 3]
+const OPEN_COUNTS := [3, 3, 3]
+# From the second round on it answers a blow that counted: its foot is marked, and on the first count that is at least
+# this far off the gloves clap shut there. One blow and away. Nothing is marked before the blow, where a ball is asked to come.
+const CLAP_COUNTS := 1.5
+const CLAPS_FROM := 2
 const SLAP_LANDS := 6
 const JAM_COUNTS := 8.0
 const WALK_OUT_COUNTS := 10.0
@@ -75,7 +79,7 @@ const COMES_NEAR := 20.0
 const COMES_OUT := 23.0
 # It keeps this far from the weights that lie on the floor.
 const WEIGHT_CLEAR := 2.9
-const FACE_RATE := 1.25
+const FACE_RATE := 1.45
 const FACE_RATE_TIRED := 0.65
 const TIRED_SECONDS := 20.0
 const BEHIND := deg_to_rad(100.0)
@@ -84,7 +88,7 @@ const SLAP_AT := deg_to_rad(55.0)
 const SLAP_RANGE := MindAttacks.LOOSE_REACH
 # How far round from where it faces the last glove can still slap.
 const SLAP_ROUND := deg_to_rad(145.0)
-const SLAP_REST := 1.1
+const SLAP_REST := 0.9
 const LOOSE_WARN := 1.0
 # How far ahead of the ball the shadow of the clock's hand comes to a stop.
 const HANDS_AHEAD := 20.0
@@ -439,6 +443,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _phases != null:
 		_phases.tick(clock)
+	var blow_in := phase
 	var next := clampi(1 + BossPosture.CHUNKS - warden.chunks_left(), 1, LAST_PHASE)
 	if next > phase:
 		_enter_phase(next)
@@ -447,6 +452,8 @@ func _physics_process(delta: float) -> void:
 		_shut()
 		# A late blow belongs to the turn that is over.
 		_struck = _struck and (phase == LAST_PHASE or beat.count() >= BANG)
+		if blow_in >= CLAPS_FROM:
+			_mark_clap()
 	if not guard_open():
 		warden.show_guard(guard.share())
 	_step_plate(delta)
@@ -742,7 +749,7 @@ func _step_bend(delta: float) -> void:
 # The first phase marks where the ball is. From the second on the hand strikes where it is going, so a ball that only
 # rolls on is never safe. Steer, brake or jump.
 func _commit_hand() -> void:
-	var ball: Vector3 = ctx.player.ball_position()
+	var ball := _ball()
 	var center := _hub()
 	var warn := (BANG - MARK) * beat.seconds
 	var out := _way_ahead(center, warn) if phase >= 2 else way_ahead(center, ball, ball)
@@ -770,6 +777,10 @@ func _is_landing(ball: Vector3) -> bool:
 	return attacks.any(func(attack: Dictionary) -> bool:
 		var h = attack["hazards"][0]
 		return is_instance_valid(h) and not h.is_done() and (attack["landed"] or h.contains(ball) or h.contains(ball.lerp(on, 0.5)) or h.contains(on)))
+
+
+func _ball() -> Vector3:
+	return ctx.player.ball_position()
 
 
 func _hub() -> Vector3:
@@ -816,6 +827,12 @@ func _on_the_way() -> bool:
 			return true
 		near = maxf(near, going.length() * LATE_SECONDS + TOWER_R)
 	return to.length() < near and going.length() > LATE_SPEED and going.normalized().dot(to.normalized()) > LATE_STRAIGHT
+
+
+func _mark_clap() -> void:
+	var warn := (ceilf(beat.position + CLAP_COUNTS) - beat.position) * beat.seconds
+	if phase < LAST_PHASE and _may_strike(warn):
+		_lay(MindAttacks.clap(_hub(), warn), _ball(), -1, -1)
 
 
 func _shut() -> void:

@@ -22,7 +22,7 @@ const OPEN_SPEED := 14.0
 # just rolls: one at rest starts with a burst. waking_way_out_test measures it.
 const SPARE := 0.1
 const BITE_WARN := 1.28
-const TEETH_WARN := 1.1
+const TEETH_WARN := 1.4
 const SLAB_WARN := 1.28
 const CLIMB_WARN := 1.15
 const WARNS := {"bite": BITE_WARN, "teeth": TEETH_WARN, "slab": SLAB_WARN, "climb": CLIMB_WARN}
@@ -31,14 +31,22 @@ const BROOM_IN := 5.0
 const BROOM_OUT := 27.0
 const BROOM_HALF := 1.65
 # Its blow ends where its strip ends: a ball that only touches the edge from outside is safe.
+# It comes back faster once three of its plates are gone.
+const BROOM_BACK := 1.35
 const BROOM_ROUND := BROOM_HALF - Tuning.RADIUS
 # Its first strip is marked BROOM_LEAD earlier: after the floor has opened, not while it does.
 const BROOM_START := 3.25
 # The floor ahead of the arm is marked one leaf's width at a time, this long before it comes.
 const BROOM_LEAD := 1.2
-const BITE_INTERVAL := 6.0
+const BITE_INTERVAL := 5.0
+# Teeth cross the whole deck. Their floor rests longer.
+const TEETH_INTERVAL := 6.0
 # Once a leaf is cracked the drum has something to guard.
-const BITE_CRACKED := 4.5
+const BITE_CRACKED := 4.0
+# The first blow on a floor comes alone and shows what it is. From then on so many more follow each one, then it
+# rests: one more bite on the first floor, one more row of teeth on the second, there once so many plates are gone.
+const FOLLOWS := [1, 1]
+const PAIRS_FROM := 2
 const BITE_REACH := 5.0
 # Every mark lies where the ball will be when the blow lands if the player does
 # nothing. Whoever just rolls on is hit. A turn, a jump or a boost gets out.
@@ -127,6 +135,11 @@ const CREW_FAR := 10.0
 const CREW_NEAR := 2.4
 # A right blow shakes them off for this long.
 const SHAKEN := 0.7
+# A shot that goes through one of their carts costs them this much of the plate in their hands.
+const SHOT_SETS_BACK := 0.9
+const CART_REACH := 1.9
+# From this share on the plate over the bar says who to shoot.
+const NEARLY_MENDED := 0.4
 # The outer side curls up into a wall and a little over. A slow ball never meets it.
 # A fast one lies in it and is carried round the bend. At the foot it already has its full
 # height but stands outside of the way in, and closes on it over the first planks: whoever comes
@@ -207,6 +220,9 @@ var chain := 0
 var patch_time := PATCH_SECONDS
 var patch_holds := false
 var _chained := 0
+var _set_blow := 0
+# The crew is well on its way with a plate.
+var nearly_mended := false
 # What else happened on the tick a blow landed. It is told on the next one.
 var _owed := ""
 var _moved := Vector3.ZERO
@@ -337,6 +353,8 @@ func descend(k: int) -> void:
 	_on_climb = false
 	strip_from = broom
 	_chained = 0
+	_set_blow = 0
+	nearly_mended = false
 	_owed = ""
 	repaired = 0
 	opening = -1
@@ -510,6 +528,19 @@ func mend_time() -> float:
 	return patch_time * (1.0 if crew_shown else FIRST_PATCH)
 
 
+# A shot along this line, seen from the middle of the floor. True when it goes through a cart at work: they start back
+# from the plate, and it is that much further from mended.
+func shoot_crew(from: Vector3, to: Vector3) -> bool:
+	if current_floor() != 2 or repairs.is_empty() or opening >= 0:
+		return false
+	for cart in brood:
+		if cart != Vector3.ZERO and Geometry3D.get_closest_point_to_segment(cart + Vector3.UP * 0.6, from, to).distance_to(cart + Vector3.UP * 0.6) < CART_REACH:
+			fitted = maxf(0.0, fitted - SHOT_SETS_BACK)
+			shaken = SHAKEN
+			return true
+	return false
+
+
 # How much of that leaf is mended already, 0 to 1.
 func patched() -> float:
 	return fitted / mend_time()
@@ -545,6 +576,8 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	var k := current_floor()
 	if k == 2 and not repairs.is_empty():
 		fitted += dt
+		# Said until they have to start over, so the words never flicker under fire.
+		nearly_mended = patched() >= NEARLY_MENDED or (nearly_mended and patched() > 0.1)
 		for j in brood.size():
 			var out := Vector3.BACK.rotated(Vector3.UP, (j + 0.5) * TAU / brood.size())
 			var goal := target(repairs.front()) + out * lerpf(CREW_FAR, CREW_NEAR, patched())
@@ -554,6 +587,7 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 			fitted = 0.0
 			repaired += 1
 			crew_shown = true
+			nearly_mended = false
 			slab_due = true
 			cue = "patch"
 	if k == 3 and age >= BROOM_START:
@@ -609,18 +643,50 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		return "loose"
 	if age + 0.00001 >= next_attack:
 		warn = strike_time
-		if _chained < chain:
+		_set_blow = _chained
+		if _chained < follows():
 			_chained += 1
 			next_attack = age + warn + BLOW_GAP + 0.4
 		else:
 			_chained = 0
-			next_attack = age + (BITE_CRACKED if k == 1 and leaves.has(CRACK) else BITE_INTERVAL) * pace
+			next_attack = age + _rest() * pace
 		bites += 1
 		bite_left = warn
 		if k == 2:
 			_aim_lane(ahead.limit_length(28.0))
 		return "rattle"
 	return cue
+
+
+# How many blows follow the first one of a set. The first set of a floor is a single blow.
+func follows() -> int:
+	var k := current_floor()
+	if k > FOLLOWS.size() or bites <= _chained or (k == 2 and leaves.count(TORN) < PAIRS_FROM):
+		return chain
+	return chain + int(FOLLOWS[k - 1])
+
+
+# Which blow of its set the marked one is, from 0, and whether the rest comes after it.
+func blow_of_set() -> int:
+	return _set_blow
+
+
+func ends_set() -> bool:
+	return _chained == 0
+
+
+# A blow that hit ends its set: one mistake costs one blow, and then there is the rest to get away in.
+func end_set() -> void:
+	if _chained == 0:
+		return
+	_chained = 0
+	next_attack = maxf(next_attack, age + _rest() * pace - warn)
+
+
+func _rest() -> float:
+	if current_floor() == 2:
+		return TEETH_INTERVAL
+	return BITE_CRACKED if leaves.has(CRACK) else BITE_INTERVAL
 
 
 func _sweep(dt: float, cue: String) -> String:
@@ -946,7 +1012,7 @@ func work_at() -> Vector3:
 
 
 func broom_rate() -> float:
-	return BROOM_RATE / pace if direction > 0.0 else -BROOM_RATE * 1.15 / pace
+	return BROOM_RATE / pace if direction > 0.0 else -BROOM_RATE * BROOM_BACK / pace
 
 
 # The far end bends away from the rim so the run-out faces the pit.

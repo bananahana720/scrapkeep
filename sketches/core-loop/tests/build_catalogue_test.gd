@@ -174,8 +174,8 @@ func _check_label() -> void:
 # Cap mass and kinetic, Second Bell spiral (the echo tag, as Echo Charge), Long Leash chain; tags picked
 # so no pilot's kit share moves (offer_weights_test); was kinetic 20, spiral 8, chain 9, anchor 20, mass 37
 # 2026-11-24 (wave 46 E2-09): Brass Drum (speed, split) and Heavy Breech (kinetic, mass); was kinetic 22, split 6, speed 32, mass 38
-const TAG_COUNTS := {"frost": 5, "arc": 16, "kinetic": 23, "split": 7, "spiral": 9, "chain": 11, "anchor": 21,
-	"speed": 33, "mass": 39, "heat": 1}
+const TAG_COUNTS := {"frost": 5, "arc": 16, "kinetic": 24, "split": 7, "spiral": 9, "chain": 11, "anchor": 22,
+	"speed": 33, "mass": 41, "heat": 1}
 const KINETIC_SHARE_MAX := 0.25
 
 
@@ -259,8 +259,8 @@ func _check_table_present() -> void:
 	var bowling: int = Items.TABLE.values().filter(func(r): return r.get("bwl", false)).size()
 	var happy: int = Items.TABLE.values().filter(func(r): return r.get("happy", false)).size()
 	var charge: int = Items.TABLE.values().filter(func(r): return r.get("base", "") == "charge" and not r.get("happy", false)).size()
-	_report("71-item table in the pool", missing.is_empty() and table == 71 and bowling == 8 and happy == 5 and charge == 8,
-		"%d table items (68 new + 3 pattern rows), %d authored rows in all; bowling %d, happy accidents %d, charge %d; missing %s"
+	_report("73-item table in the pool", missing.is_empty() and table == 73 and bowling == 8 and happy == 5 and charge == 8,
+		"%d table items (70 new + 3 pattern rows), %d authored rows in all; bowling %d, happy accidents %d, charge %d; missing %s"
 			% [table, Parts.ids().size(), bowling, happy, charge, missing])
 
 

@@ -235,6 +235,11 @@ func step(delta: float) -> void:
 		_wait = maxf(_wait, TELL_S + delta)
 	var row: Array = _calls[_call]
 	var what: int = row[1]
+	if not _told and _wait <= TELL_S and what == JAR and not _has_room(_ball() + _run() * TELL_S):
+		# So near the end of the way no place is left for a jar. It is not called, and the next call comes in its time.
+		_call += 1
+		_wait = row[0]
+		return
 	if not _told and _wait <= TELL_S:
 		_told = true
 		called.emit(what, TELL_S - _wait)
@@ -288,14 +293,13 @@ func _loose(what: int) -> void:
 # past it. A lens this far behind the ball looks at it.
 func _in_sight(ball: Vector3, run: Vector3) -> Vector3:
 	var places := HungLoad.places(ball, _keep_off[1], RADIUS + 1.0, WIDE_M)
+	var free := places.filter(func(place: Vector3) -> bool: return not _kept_off(place))
+	var best: Vector3 = places[0] if free.is_empty() else free[0]
 	if not _post.is_finite():
-		return places[0]
-	var best := places[0]
+		return best
 	var most := -1.0
 	var post := Vector2(_post.x, _post.z)
-	for place: Vector3 in places:
-		if _kept_off(place):
-			continue
+	for place: Vector3 in free:
 		var room := INF
 		for sight: int in SIGHTS:
 			var lens := ball + run * (HungLoad.WARN * sight / SIGHTS) - run.normalized() * LENS_M
@@ -310,6 +314,11 @@ func _in_sight(ball: Vector3, run: Vector3) -> Vector3:
 			most = room
 			best = place
 	return best
+
+
+# Whether a jar can hang anywhere for a ball that is there.
+func _has_room(ball: Vector3) -> bool:
+	return not HungLoad.places(ball, _keep_off[1], RADIUS + 1.0, WIDE_M).all(_kept_off)
 
 
 # Nothing comes down where the bolt lies or goes, nor at the spire.

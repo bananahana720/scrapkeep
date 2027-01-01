@@ -34,6 +34,8 @@ const SABLE_SCREEN := Color("a8c8f0")
 @export var unlock := {}
 @export var starter := false
 @export var body_ready := false
+# The pilot's own way to throw a rammed machine, combat/machine_throw.gd. Empty: straight through the row.
+@export var throws := ""
 @export var base_hp := 100.0
 @export var hp_growth := 10.0
 
@@ -92,7 +94,7 @@ static func all() -> Array[Resource]:
 			"bible_home": "Sable, displacement and traversal",
 			"unlock": {"by": "start", "label": "On the roster since the first shift."},
 			"synergy_hooks": PackedStringArray(["on_vault_kick", "on_pylon_discharge", "on_mount_planted"])}),
-		make({"id": "runner_gunner", "body_ready": true, "display_name": "Rivet", "role": "Rolling gunner", "species": "mole machinist",
+		make({"id": "runner_gunner", "body_ready": true, "throws": "skips", "display_name": "Rivet", "role": "Rolling gunner", "species": "mole machinist",
 			"pitch": "An unstoppable laser sprinter. Shrug off crowd control, punch force down the cable, then drive a measured cut.",
 			"weapon_id": "rapid_laser", "movement_id": "overdrive_sprint", "special_id": "overdrive_blast", "smash_id": "shockwave_skid", "line_id": "line_drive", "ultimate_id": "foundry_cutter",
 			"base_hp": 115.0, "hp_growth": 12.0,
@@ -125,7 +127,7 @@ static func all() -> Array[Resource]:
 			"bible_home": "Tally, dispatch wire-tapper",
 			"unlock": {"by": "leaves:3", "or": "rescue:isles", "label": "Open the Fleet's cage or return three ledger leaves."},
 			"synergy_hooks": PackedStringArray(["on_card_run", "on_link_arc", "on_stamp_contact"])}),
-		make({"id": "remembered_cannon", "body_ready": true, "display_name": "Cannon", "role": "Boss-mirror cannon", "species": "rebuilt ancient",
+		make({"id": "remembered_cannon", "body_ready": true, "throws": "lobs", "display_name": "Cannon", "role": "Boss-mirror cannon", "species": "rebuilt ancient",
 			"pitch": "The Mind's own guns, remembered. Call a lane, cut a split behind you, plate what you hit, ring the ground when you land.",
 			"weapon_id": "cannon_lane", "movement_id": "cannon_recoil", "special_id": "cannon_plate", "smash_id": "cannon_rush", "line_id": "cannon_lane_charge", "ultimate_id": "cannon_fire_mission",
 			"base_hp": 105.0, "hp_growth": 10.0,

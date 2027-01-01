@@ -337,6 +337,8 @@ const FRAMES := {
 	"gen:defense": 283,
 	"gen:utility": 284,
 	"gen:charge": 285,
+	"cushion_rail": 286,
+	"yo_yo_reel": 287,
 }
 
 
