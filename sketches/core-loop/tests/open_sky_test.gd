@@ -13,7 +13,8 @@ extends SceneTree
 #   - Space lets go of a cable, and so does a wall across it;
 #   - a machine under the net is gone;
 #   - 60, 90 and 120 Hz give the same flight.
-# Each rate runs in its own child with isolated saves. The starts under the next deck are open_sky_spread_test.gd's.
+# Each rate runs in its own child with isolated saves. The starts under the next deck are open_sky_spread_test.gd's and
+# open_sky_spread_odd_test.gd's.
 # PLANT --plant-poor-net -> [caught far from any cliff, it has its speed back]: a landed ball gets a fifth less of its speed back at 60 Hz
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -42,14 +43,16 @@ const IN_THE_BOWL := Vector2(140.0, 560.0)
 const SPREAD_FROM := Vector3(50.0, 60.0, -595.0)
 const BESIDE_THE_TRAM := Vector3(30.0, 60.0, -595.0)
 const SPREAD_M := [-9.0, -8.0, -7.0, -6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0]
-const LEAST_JUDGED := 6
+# Each half of them flies every other start, and of those so many.
+const LEAST_JUDGED := 3
 const POOR_NET := "--plant-poor-net"
 
 var _t := T.new("open_sky_test")
 var _g
 var _hz := 0
 var _out := {}
-var _spread_only := false
+# Which half of the starts under the next deck this child flies, 0 or 1. Without one it flies all the rest.
+var _spread_half := -1
 var _cable_takes := []
 
 
@@ -57,7 +60,8 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--hz="):
 			_hz = int(arg.trim_prefix("--hz="))
-		_spread_only = _spread_only or arg == "--spread"
+		if arg.begins_with("--spread="):
+			_spread_half = int(arg.trim_prefix("--spread="))
 	if _hz == 0:
 		_compare.call_deferred()
 	else:
@@ -91,7 +95,7 @@ func _compare() -> void:
 	quit(_t.verdict())
 
 
-# What the children fly. open_sky_spread_test.gd flies the starts under the next deck.
+# What the children fly. The two spread tests fly the starts under the next deck.
 func _part() -> Array[String]:
 	return []
 
@@ -140,7 +144,7 @@ func _fly() -> void:
 	for i in 240:
 		await physics_frame
 	_g.run.set_max_hp(99999.0)
-	if _spread_only:
+	if _spread_half >= 0:
 		await _thrown_from_the_cliff()
 		print("OPEN_SKY " + JSON.stringify(_out))
 		quit(_t.verdict())
@@ -200,11 +204,13 @@ func _thrown_once() -> void:
 
 # A start on which a cable takes the ball before the second on the deck is over is counted, and its speed is not judged.
 func _thrown_from_the_cliff() -> void:
-	for m: float in SPREAD_M:
+	var starts := range(_spread_half, SPREAD_M.size(), 2).map(func(i: int) -> float: return SPREAD_M[i])
+	for m: float in starts:
 		await _lands("close under the next deck %+.0f m" % m, SPREAD_FROM + Vector3(0.0, 0.0, m), Vector3(0.0, 0.0, 34.0), true)
-	print("SPREAD %d Hz: %d of %d starts judged, a cable took %s" % [_hz, SPREAD_M.size() - _cable_takes.size(), SPREAD_M.size(), _cable_takes])
-	_t.check("enough starts under the next deck are judged", SPREAD_M.size() - _cable_takes.size() >= LEAST_JUDGED, "a cable took %s" % [_cable_takes])
-	await _lands("beside the tramway", BESIDE_THE_TRAM, Vector3(0.0, 0.0, 34.0), true)
+	print("SPREAD %d Hz: %d of %d starts judged, a cable took %s" % [_hz, starts.size() - _cable_takes.size(), starts.size(), _cable_takes])
+	_t.check("enough starts under the next deck are judged", starts.size() - _cable_takes.size() >= LEAST_JUDGED, "a cable took %s" % [_cable_takes])
+	if _spread_half == 1:
+		await _lands("beside the tramway", BESIDE_THE_TRAM, Vector3(0.0, 0.0, 34.0), true)
 
 
 func _lands(where: String, at: Vector3, from: Vector3, until_a_cable := false) -> void:
