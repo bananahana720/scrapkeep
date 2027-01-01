@@ -309,8 +309,9 @@ export function importSettings(projectText) {
   return projectText
     .split(/\r?\n/)
     .filter((line) => {
-      const section = /^\[([^\]]+)\]\s*$/.exec(line)?.[1];
-      if (section !== undefined) counts = !IMPORT_FREE_SECTIONS.has(section);
+      // quirk: any line that opens with a bracket ends the free section, so an odd header costs an import, never a stale cache.
+      if (/^\s*\[/.test(line))
+        counts = !IMPORT_FREE_SECTIONS.has(/^\[([^\]]+)\]\s*$/.exec(line)?.[1]);
       return counts;
     })
     .join("\n");

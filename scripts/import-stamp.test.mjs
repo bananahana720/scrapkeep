@@ -577,6 +577,12 @@ test("a new shader value in project.godot keeps the cache; any other setting imp
     assert.equal(importedAfter(project(2, 6)), 3);
     assert.equal(importedAfter(project(2, 6).replace("workers=4", "workers=8")), 3);
     assert.equal(importedAfter(project(3, 6).replace("workers=4", "workers=8")), 0);
+    const oddHeader = (workers) =>
+      project(3, 6)
+        .replace("[threading]", "  [threading] ; note")
+        .replace("workers=4", `workers=${workers}`);
+    importedAfter(oddHeader(8));
+    assert.equal(importedAfter(oddHeader(9)), 3);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
