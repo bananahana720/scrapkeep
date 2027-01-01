@@ -2687,6 +2687,7 @@ func _process(delta: float) -> void:
 		_passed_rogue = null
 		_seat_boss_plate()
 	_hud_last_pframe = pf
+	# The same number of machines from which the crowd keeps its calmer pace.
 	var about: int = game.combat.spatial_hash.size() if game.combat != null else 0
 	var horde_on := about > CrowdPace.FROM
 	var flow = game.flow
@@ -3028,6 +3029,7 @@ func _physics_process(delta: float) -> void:
 		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or _fight_lost()),
 			marked, _asked_words() if _guard_waits else str(read.get("line", read.get("phase", ""))), GUARD_LINES if _guard_waits else row.get("help_lines", 1))
 	_hud_phys_tick += 1
+	# The same number of machines from which the crowd keeps its calmer pace.
 	var about: int = game.combat.spatial_hash.size() if game.combat != null else 0
 	var horde_on := about > CrowdPace.FROM
 	var slow_phys: bool = not horde_on or (_hud_phys_tick % 6) == 0
