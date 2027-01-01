@@ -18,7 +18,6 @@ const MineWater := preload("res://src/presentation/mine_water.gd")
 const LakeRows := preload("res://src/core/lake_rows.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
-const OLD_WORKINGS_ROCK_SHADER := preload("res://assets/park/old_workings_rock.gdshader")
 const LAMP_STRINGS := [
 	[Vector2(-224.0, -582.0), Vector2(-203.0, -557.0), Vector2(-198.0, -536.0), Vector2(-202.0, -504.0), Vector2(-203.0, -470.0),
 		Vector2(-180.0, -442.0), Vector2(-148.0, -438.0), Vector2(-114.0, -439.0), Vector2(-78.0, -442.0), Vector2(-44.0, -428.0),
@@ -739,11 +738,7 @@ func _parts(path: String) -> Array:
 				if source != null:
 					slot = String(source.resource_name)
 				var mat: Material = null
-				if path.ends_with("old_workings.glb") and String(view.name) == "OldWorkingsRock":
-					var ow_mat := ShaderMaterial.new()
-					ow_mat.shader = OLD_WORKINGS_ROCK_SHADER
-					mat = ow_mat
-				elif slot in ["world_rock", "world_rock_loose"]:
+				if slot in ["world_rock", "world_rock_loose"]:
 					WorldSurface.dress(scene)
 					mat = view.get_surface_override_material(0)
 				elif source is BaseMaterial3D and source.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
