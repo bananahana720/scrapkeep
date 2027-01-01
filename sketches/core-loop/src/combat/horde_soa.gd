@@ -6,7 +6,6 @@ const FULL_STEPS := 8
 # So near to the ball each does, however many they are: here they touch it, hold it and make way for it.
 const FULL_WITHIN_M := 8.0
 const EnemyBase := preload("res://src/combat/enemy.gd")
-const CrowdPace := preload("res://src/core/crowd_pace.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 # TURNED of ground_squares.gd: a square of the ground that is split from its north-west to its south-east corner.
@@ -728,7 +727,6 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 		out_candidates: Array[EnemyBase], out_mid_list: Array, out_plated: Array) -> void:
 	var tick := Engine.get_physics_frames()
 	var horde_on := enemies.size() > near_cap
-	EnemyBase.crowded = enemies.size() > CrowdPace.FROM
 
 	# 1. Step existing SoA roster first (matching Combat order: step before re-rank)
 	if count > 0:

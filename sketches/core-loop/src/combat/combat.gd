@@ -2507,6 +2507,7 @@ func _clear_lod_roster() -> void:
 
 
 func _step_horde_lod(delta: float, enemies: Array) -> void:
+	EnemyBase.crowded = horde_lod_enabled and enemies.size() > CrowdPace.FROM
 	if not horde_lod_enabled or enemies.size() <= 8:
 		if _lod_candidates.is_empty() and enemies.size() == _lod_last_count:
 			return

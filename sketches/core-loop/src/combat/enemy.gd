@@ -187,7 +187,7 @@ const OFF_THE_GROUND := [
 	"res://src/combat/swarm_remnant.gd", "res://src/combat/winch_drone.gd",
 ]
 static var _attack_serial := 0
-# More machines stand here than crowd_pace.gd counts as a few. Told by horde_soa.gd with every step.
+# More machines stand here than crowd_pace.gd counts as a few. Told by combat.gd with every step.
 static var crowded := false
 static var _variables_by_script := {}
 static var _facts_row_cache := {}
