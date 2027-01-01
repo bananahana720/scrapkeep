@@ -38,6 +38,8 @@ func _initialize() -> void:
 func _run() -> void:
 	seed(5)
 	_rules()
+	_ok = t.check("every park of the first two worlds is a table",
+		["park_dam", "park_flume", "park_pit", "park_sinkhole"].all(func(id: String) -> bool: return id in TableRows.tables()))
 	for map_id: String in TableRows.tables():
 		_rows(map_id)
 	await _in_park()
