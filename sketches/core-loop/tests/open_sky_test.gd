@@ -24,6 +24,7 @@ const CatchNet := preload("res://src/world/catch_net.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
+const Shares := preload("res://tests/support/shares.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
@@ -47,7 +48,7 @@ const SPREAD_M := [-9.0, -8.0, -7.0, -6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.
 const LEAST_JUDGED := 3
 const POOR_NET := "--plant-poor-net"
 
-var _t := T.new("open_sky_test")
+var _t := T.new(Shares.suite(self))
 var _g
 var _hz := 0
 var _out := {}

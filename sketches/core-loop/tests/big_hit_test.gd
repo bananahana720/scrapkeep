@@ -734,7 +734,7 @@ func _check_mending() -> void:
 	var hear := func(at: Vector3) -> void: told.append(at)
 	run.mended.connect(hear)
 	run.mend_piece(Vector3(1.0, 2.0, 3.0))
-	_t.near("a piece knocked off gives back 20% of full health", run.hp, 70.0, 0.001)
+	_t.near("a piece knocked off gives back 25% of full health", run.hp, 75.0, 0.001)
 	run.since_damage = 99.0
 	run.advance(1.0, true, false)
 	run.soften(5.0)

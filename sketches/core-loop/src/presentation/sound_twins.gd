@@ -152,7 +152,7 @@ const ACT := [
 		"script": "res://src/boss/boss.gd", "fn": "_commit_crane", "token": "_aim_crane(h, i)"},
 	{"facts": ["bank:tele_slag_ring"], "traced": true, "what": "Brindle's slag ring wind-up, heard with the ring committed in the same function",
 		"script": "res://src/boss/boss.gd", "fn": "_commit_slag", "token": "h.commit_annulus(id, Hazard.Threat.Type.INSTANT, arena.global_position"},
-	{"facts": ["bank:tele_charge", "bank:tele_charge_wall"], "traced": true, "what": "Brindle's charge and wall-charge wind-ups, heard with the lane committed in the same function",
+	{"facts": ["bank:tele_charge", "bank:tele_charge_wall", "site:brindle_works.gd:top:works_horn"], "traced": true, "what": "Brindle's charge and wall-charge wind-ups, heard with the lane committed in the same function",
 		"script": "res://src/boss/boss.gd", "fn": "_commit_charge", "token": "_draw_lane(h, _charge_line("},
 	{"facts": ["bank:tele_eject"], "traced": true, "what": "Brindle's eject wind-up, heard with the landing mark from the same call",
 		"script": "res://src/boss/boss.gd", "fn": "_begin_eject", "token": "works.landing_mark(arena, land)"},

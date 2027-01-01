@@ -11,6 +11,7 @@ const LAMP_SHADER := preload("res://assets/shaders/instrument_lamps_3d.gdshader"
 const TOOL_SHADER := preload("res://assets/shaders/instrument_tool_3d.gdshader")
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
 # The red ground of a blow never paints over the lamps or the tool: that is when they are looked at.
@@ -51,6 +52,7 @@ func _init() -> void:
 
 func _build() -> void:
 	_mount.name = "BallInstruments"
+	_mount.set_meta(CarrierBank.BODILESS, true)
 	_hang(_rail, _rail_mat, RAIL_M, LAMP_SHADER)
 	_hang(_tube, _tube_mat, TUBE_M, TOOL_SHADER)
 	_rail.position = RAIL_AT
