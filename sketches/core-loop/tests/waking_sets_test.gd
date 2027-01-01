@@ -4,6 +4,7 @@ extends SceneTree
 
 # The Waking fights in sets a player can learn: the first blow of a floor comes alone, then every set is as long as the
 # floor says, with room for a turn between its blows and a rest after them. A blow that hits ends its set. The crew mends quickly, and a shot sets it back.
+# slow: the true fight is played until its blows have hit three times, 18 s of game
 # PLANT --plant-lone-blows -> [the first floor bites once, then in twos]
 # PLANT --plant-no-mercy -> [a blow that hits ends its set, floor 1]
 # PLANT --plant-deaf-crew -> [a shot through a cart costs the crew its time]
@@ -174,6 +175,8 @@ func _fired() -> void:
 	var spot := Vector3(middle.x + 4.0, deck + game.tuning.RADIUS, middle.z + 14.0)
 	var ball: PlayerBall = game.player
 	for i in roundi(26.0 * _hz):
+		if hits.size() == 3:
+			break
 		ball.reset_to(spot, Vector3.ZERO)
 		await physics_frame
 	var least := INF
