@@ -86,7 +86,7 @@ export function pickPull(
           Number.isSafeInteger(pull.number) &&
           (drafts || !pull.draft) &&
           (done[pull.head.sha] ?? 0) < TRIES &&
-          (putOff[pull.number] ?? 0) <= now &&
+          (putOff[pull.head.sha] ?? 0) <= now &&
           now - Date.parse(pull.updated_at) < freshMs,
       )
       .sort((a, b) => Number(a.draft) - Number(b.draft) || newestFirst(a, b))[0] ?? null
@@ -128,7 +128,9 @@ export function myParts(text = "0/1") {
   const wanted = (picks ?? "").split(",").map(Number);
   if (!picks || wanted.some((k) => k >= Number(of)))
     throw new Error("--parts is k,../n with every k below n");
-  return PARTS.filter((_, i) => wanted.includes(i % Number(of)));
+  const mine = PARTS.filter((_, i) => wanted.includes(i % Number(of)));
+  if (!mine.length) throw new Error("--parts leaves no part to play");
+  return mine;
 }
 
 // quirk: a batch is joined next, so its answer is worth the most.
@@ -138,7 +140,7 @@ export const isBatch = (title) => /^Batch\b/i.test(title ?? "");
 export function pickRun(pulls, { runs = {}, ...options }) {
   const now = options.now ?? Date.now();
   const begun = Object.entries(runs)
-    .filter(([, run]) => !run.done && (options.putOff?.[run.number] ?? 0) <= now)
+    .filter(([sha, run]) => !run.done && (options.putOff?.[sha] ?? 0) <= now)
     .map(([sha, run]) => ({ number: run.number, title: run.title, head: { sha } }));
   const done = Object.fromEntries(
     Object.entries(runs).flatMap(([sha, run]) => (run.done ? [[sha, TRIES]] : [])),
@@ -167,7 +169,7 @@ export function partResult(receipt, { sha }) {
 }
 
 export function nextPart(run) {
-  const mine = run.mine ?? PARTS;
+  const mine = myParts(run.share);
   const part = mine.find((name) => !run.parts[name]);
   if (part) return { part, at: "merge" };
   const first = mine.map((name) => run.parts[name]);
@@ -180,15 +182,15 @@ export function nextPart(run) {
   return null;
 }
 
-export const wholeContext = (mine = PARTS) =>
-  mine.length === PARTS.length
+export const wholeContext = (share = "0/1") =>
+  myParts(share).length === PARTS.length
     ? WHOLE_CONTEXT
-    : `${WHOLE_CONTEXT} (${mine.length} of ${PARTS.length} parts)`;
+    : `${WHOLE_CONTEXT} (share ${share.replace("/", " of ")})`;
 
 export function wholeVerdict(run) {
   const { again, base } = run.parts;
   const lost = Object.values(run.parts).filter((row) => row.lost).length;
-  const mine = run.mine ?? PARTS;
+  const mine = myParts(run.share);
   const count = mine.flatMap((name) => {
     const row = run.parts[name];
     return [...row.green, ...row.red, ...row.stopped];
@@ -323,14 +325,22 @@ rm -rf node_modules; ln -s "$dir/packages/node_modules" node_modules
 const FAST = `exec "$node" scripts/sketch-fast.mjs --base HEAD^1 --budget ${260 * 4} --width "$slots" --ci-godot-only
 `;
 
+// quirk: the name alone says which part a test is in. Two computers may begin on two merges of one commit, and a plan made
+// quirk: from all tests and their times would deal them out differently there, so that some are in nobody's share.
+const PICK = `
+const fs = require("fs"), crypto = require("crypto");
+const [dir, part] = process.argv.slice(1);
+const [, kind, k, n] = /^(shard|bots) (\\d+)\\/(\\d+)$/.exec(part);
+const isBot = (file) => fs.readFileSync(dir + "/" + file, "utf8").split("\\n", 5)
+  .some((line) => /^#\\s*smoke:\\s*bots\\b/.test(line));
+const names = fs.readdirSync(dir).filter((file) => file.endsWith(".gd")).sort()
+  .filter((file) => crypto.createHash("sha1").update(file).digest().readUInt32BE(0) % n === k - 1)
+  .filter((file) => isBot(file) === (kind === "bots"));
+console.log(names.map((file) => file.slice(0, -3)).join(","));
+`;
+
 // quirk: a test the trunk does not have yet is left out there; with none left the empty receipt says so.
-const PART = `case $part in
-  shard\\ *) names=$("$node" scripts/ci/shard-plan.mjs --shard "\${part#shard }") ;;
-  bots\\ *)
-    of=\${part#bots }
-    names=$(grep -lE '^# *smoke: *bots' ${SKETCH}/tests/*.gd |
-      awk -v i="\${of%/*}" -v n="\${of#*/}" 'NR % n == i % n' | sed 's|.*/||; s|[.]gd$||' | paste -sd, -) ;;
-esac
+const PART = `[ -n "$names" ] || names=$("$node" -e '${PICK}' ${SKETCH}/tests "$part")
 tests=()
 for name in \${names//,/ }; do
   [ ! -e "${SKETCH}/tests/$name.gd" ] || tests+=(--test "$name")
@@ -413,7 +423,7 @@ function parseFlags(argv) {
   }
   flags.slots = Number(flags.slots);
   if (flags.only) flags.only = Number(flags.only);
-  flags.mine = myParts(flags.parts);
+  myParts(flags.parts);
   if (!/^[\w.-]+\/[\w.-]+$/.test(flags.repo ?? "") || !flags.dir || !flags.godot)
     throw new Error("--repo, --dir and --godot are needed; see --help");
   return flags;
@@ -682,8 +692,8 @@ function makeTester(flags) {
     const commits = pull.number ? fetchMerge(pull) : { merge: sha, trunk: sha };
     git("update-ref", `${RUN_REFS}/${sha}`, commits.merge);
     const { number, title } = pull;
-    const { mine } = flags;
-    return { ...commits, number, title, mine, onTrunk: !number, parts: {}, tries: {} };
+    const share = flags.parts;
+    return { ...commits, number, title, share, onTrunk: !number, parts: {}, tries: {} };
   };
 
   // quirk: one part a call, so that other jobs in the queue never wait long and a newer batch is seen soon.
@@ -721,7 +731,7 @@ function makeTester(flags) {
     }
     if (nextPart(run)) return;
     const verdict = wholeVerdict(run);
-    if (pull.number && flags.post) post(sha, verdict, wholeContext(run.mine));
+    if (pull.number && flags.post) post(sha, verdict, wholeContext(run.share));
     const row = [new Date().toISOString(), pull.number ?? "trunk", sha, verdict.state];
     appendFileSync(path.join(dir, "results.tsv"), `${[...row, verdict.description].join("\t")}\n`);
     say(`${row.slice(1).join(" ")}: ${verdict.description}`);
@@ -754,9 +764,9 @@ function makeTester(flags) {
         });
     if (!pull) return false;
     // quirk: a branch that conflicts with the trunk has no merge to test, and must not hold up the others.
-    putOff[pull.number] = Date.now() + PUT_OFF_MS;
+    putOff[pull.head.sha] = Date.now() + PUT_OFF_MS;
     await (flags.whole ? wholePart(pull) : testOne(pull));
-    delete putOff[pull.number];
+    delete putOff[pull.head.sha];
     return true;
   };
   const only = async (number) => {

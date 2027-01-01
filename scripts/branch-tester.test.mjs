@@ -70,7 +70,7 @@ test("finished before draft, then the newest; judged and put-off ones wait", () 
   ];
   assert.equal(pickPull(rows, { repo, now }).number, 3);
   assert.equal(pickPull(rows, { repo, now, done: { [sha(3)]: 2 } }).number, 2);
-  const putOff = { 2: now + 1, 3: now + 1 };
+  const putOff = { [sha(2)]: now + 1, [sha(3)]: now + 1 };
   assert.equal(pickPull(rows, { repo, now, putOff }).number, 1);
 });
 
@@ -114,9 +114,10 @@ test("computers that share a commit play every part once, and each names its own
   const big = myParts("0,1/3");
   const small = myParts("2/3");
   assert.deepEqual([...big, ...small].sort(), [...PARTS].sort());
-  assert.notEqual(wholeContext(big), wholeContext(small));
-  assert.equal(wholeContext(myParts()), WHOLE_CONTEXT);
-  for (const text of ["3/3", "1", "/3", "0/0"]) assert.throws(() => myParts(text), /--parts/, text);
+  assert.notEqual(wholeContext("0/2"), wholeContext("1/2"));
+  assert.equal(wholeContext(), WHOLE_CONTEXT);
+  for (const text of ["3/3", "1", "/3", "0/0", "40/50"])
+    assert.throws(() => myParts(text), /--parts/, text);
 });
 
 test("a begun batch is finished first, then the newest batch, then the rest", () => {
@@ -130,7 +131,7 @@ test("a begun batch is finished first, then the newest batch, then the rest", ()
   assert.equal(pick(begun(6, "Batch 6")), 6);
   assert.equal(pick(begun(1, "Batch of a closed pull request")), 1);
   assert.equal(pick(begun(1, "A wall")), 7);
-  assert.equal(pick(begun(6, "Batch 6"), { 6: now + 1 }), 7);
+  assert.equal(pick(begun(6, "Batch 6"), { [sha(6)]: now + 1 }), 7);
   const done = { [sha(6)]: { done: true }, [sha(7)]: { done: true } };
   assert.equal(pick(done), 5);
   assert.equal(pick({ ...done, ...begun(1, "A wall") }), 1);
@@ -175,12 +176,13 @@ test("a whole run looks twice at what is not green, and then at the trunk below"
 
 test("a share of a run ends with its own parts and counts only those", () => {
   const mine = myParts("2/3");
+  const share = "2/3";
   const run = {
-    mine,
+    share,
     parts: Object.fromEntries(mine.map((name) => [name, part({ green: ["a"] })])),
   };
   assert.equal(nextPart(run), null);
-  assert.equal(nextPart({ mine, parts: {} }).part, mine[0]);
+  assert.equal(nextPart({ share, parts: {} }).part, mine[0]);
   assert.match(wholeVerdict(run).description, new RegExp(`in ${mine.length} game tests`));
 });
 
@@ -322,15 +324,11 @@ test("a run fetches GitHub's merge, posts the result once and a stale merge is n
         },
       }).trim();
     sh("origin", "git init -q --bare -b t3/trunk .");
-    for (const name of ["scripts/ci", "sketches/core-loop/tests"])
+    for (const name of ["sketches/core-loop/tests"])
       mkdirSync(path.join(dir, "src", name), { recursive: true });
     for (const name of ["old_red_test", "new_red_test"])
       writeFileSync(path.join(dir, "src/sketches/core-loop/tests", `${name}.gd`), "");
     writeFileSync(path.join(dir, "src/sketches/core-loop/tests/bot_test.gd"), "# smoke: bots\n");
-    writeFileSync(
-      path.join(dir, "src/scripts/ci/shard-plan.mjs"),
-      'console.log(process.argv[3].startsWith("1/") ? "old_red_test,new_red_test" : "");',
-    );
     // quirk: a stand-in that is red for the old test always, and for the new one where the branch's file "new" lies.
     writeFileSync(
       path.join(dir, "src/scripts/sketch-smoke.mjs"),
@@ -440,6 +438,16 @@ process.exit(1);
     const said = readFileSync(path.join(dir, "posted"), "utf8");
     assert.ok(said.includes(WHOLE_CONTEXT) && said.includes("state=failure"), said);
     assert.match(said, /1 of 3 new red: new_red_test/);
+
+    const counts = ["0/2", "1/2"].map((share) => {
+      rmSync(path.join(dir, "posted"));
+      rmSync(path.join(dir, "whole.json"));
+      assert.equal(run("--whole", "--parts", share).status, 0);
+      const line = readFileSync(path.join(dir, "posted"), "utf8");
+      assert.ok(line.includes(`${wholeContext(share)} `), line);
+      return Number(/(?:\d+ of|in) (\d+) |$/.exec(line.replace(/share \d of \d/, ""))[1] ?? 0);
+    });
+    assert.equal(counts[0] + counts[1], 3, "the two shares leave a test out or play it twice");
 
     // quirk: a run that never starts leaves the receipt of the part before it, on the same commit.
     rmSync(path.join(dir, "posted"));
