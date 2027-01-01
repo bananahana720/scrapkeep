@@ -866,7 +866,6 @@ func _check_cadence_envelopes(t) -> void:
 		and not ceiling_passes(TALLY_BURST_KEY, 80.1)
 		and not ceiling_passes(Weapons.CANNON_LANE, 65.1), "")
 
-	_check_depth1_keystone_envelopes(t)
 
 
 static func _keystone_pattern(t, class_id: String, node_id: String, weapon_id: String) -> Resource:
@@ -886,6 +885,7 @@ static func _keystone_pattern(t, class_id: String, node_id: String, weapon_id: S
 
 # PILOT-CADENCE.md §6.1 (E2-09): all 14 Depth-1 keystones across 7 pilots stay
 # strictly under their pilot ceilings and match the documented careless / skilled / max targets.
+# Run by weapon_keystone_envelope_test.gd, so that each half ends in its time.
 func _check_depth1_keystone_envelopes(t) -> void:
 	# 1-2. Rivet: Fan the Hammer & Big Iron (ceiling 75).
 	var fan_pat := _keystone_pattern(t, "runner_gunner", "r_fan_hammer", Weapons.RAPID_LASER)

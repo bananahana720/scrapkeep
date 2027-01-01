@@ -15,6 +15,7 @@ const Context := preload("res://src/core/context.gd")
 const Flow := preload("res://src/core/flow.gd")
 const Game := preload("res://src/game.gd")
 const LastPart := preload("res://src/build/last_part.gd")
+const LeftDays := preload("res://src/core/left_days.gd")
 const LeftPost := preload("res://src/world/left_post.gd")
 const MorningCard := preload("res://src/ui/morning_card.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -47,26 +48,26 @@ func _run() -> void:
 	root.add_child(game)
 	while game.flow == null or not game.gameplay_ready():
 		await process_frame
-	var profile: Profile = game.ctx.profile
-	_keeps(profile)
+	var ctx: Context = game.ctx
+	_keeps(ctx)
 	var flow: Flow = game.flow
 	flow.press_start()
 	flow.choose_class(0)
 	for stage: int in range(1, ParkDefs.COUNT + 1):
 		await _stands(game, stage)
-	LastPart.take_back(profile)
-	var ctx: Context = game.ctx
+	LeftDays.take_back(ctx)
 	var broke := ctx.player.shown_position()
 	ctx.run.parts.assign([COMMON])
 	ctx.run.damage(99999.0, "chaser")
-	var left := LastPart.left(profile)
+	var left := _left(ctx)
 	_t.check("(e) a real death leaves it where the ball was", left.get("part") == COMMON and left.get("map") == "park_crown" \
 			and Vector2(broke.x, broke.z).distance_to(left["at"]) < 1.0, "%s, broke at %s" % [left, broke])
 	game.free()
 	quit(_t.verdict())
 
 
-func _keeps(profile: Profile) -> void:
+func _keeps(ctx: Context) -> void:
+	var profile: Profile = ctx.profile
 	var rare := ""
 	for part: String in Parts.ids():
 		if Parts.rung_of(part) > Parts.rung_of(COMMON) and LastPart.pick([part]) == part:
@@ -75,18 +76,18 @@ func _keeps(profile: Profile) -> void:
 	_t.eq("(a) the rarest one stays", LastPart.pick([rare, COMMON]), rare)
 	_t.eq("(a) of equals the latest", LastPart.pick(["focus_lens", COMMON]), COMMON)
 	_t.eq("(a) nothing on the ball, nothing stays", LastPart.pick([]), "")
-	LastPart.leave(profile, [COMMON], "park_dam", Vector3(10.0, 3.0, -20.0))
-	_t.eq("(a) it stays where the ball broke", LastPart.left(profile), {"part": COMMON, "map": "park_dam", "at": Vector2(10.0, -20.0)})
-	LastPart.leave(profile, [], "park_pit", Vector3.ZERO)
-	_t.eq("(a) a death with nothing leaves the older one", LastPart.left(profile).get("map"), "park_dam")
-	LastPart.leave(profile, ["focus_lens"], "park_pit", Vector3.INF)
-	_t.eq("(a) the next one takes its place", LastPart.left(profile), {"part": "focus_lens", "map": "park_pit", "at": Vector2.INF})
+	_leave(ctx, [COMMON], "park_dam", Vector3(10.0, 3.0, -20.0))
+	_t.eq("(a) it stays where the ball broke", _left(ctx), {"part": COMMON, "map": "park_dam", "at": Vector2(10.0, -20.0)})
+	_leave(ctx, [], "park_pit", Vector3.ZERO)
+	_t.eq("(a) a death with nothing leaves the older one", _left(ctx).get("map"), "park_dam")
+	_leave(ctx, ["focus_lens"], "park_pit", Vector3.INF)
+	_t.eq("(a) the next one takes its place", _left(ctx), {"part": "focus_lens", "map": "park_pit", "at": Vector2.INF})
 	_t.check("(a) the card says so in few words", MorningCard.ledger_rows({"cogs": 0, "fetch": "Focus Lens"}).any(func(row: Array) -> bool: return row[0] == "Fetch" and row[2] == "Focus Lens"))
 	for broken: Variant in [7, {}, {"part": "no_such", "map": "park_dam"}, {"part": COMMON, "map": "nowhere"}, {"part": COMMON}]:
 		var doc := profile.days()
-		doc[LastPart.KEY] = broken
+		doc[LeftDays.KEY] = broken
 		profile.set_days(doc)
-		_t.check("(b) damaged: %s" % str(broken), LastPart.left(profile).is_empty())
+		_t.check("(b) damaged: %s" % str(broken), _left(ctx).is_empty())
 	for part: String in Parts.ids():
 		var only := str(Parts.row(part).get("class_id", ""))
 		if only != "":
@@ -96,7 +97,6 @@ func _keeps(profile: Profile) -> void:
 
 func _stands(game: Game, stage: int) -> void:
 	var ctx: Context = game.ctx
-	var profile: Profile = ctx.profile
 	var terrain: Terrain = ctx.terrain
 	var map: ParkMap = terrain.map_for(stage)
 	var name := str(map.park["map"])
@@ -106,7 +106,7 @@ func _stands(game: Game, stage: int) -> void:
 				and map.ring_spots.all(func(rack: Dictionary) -> bool: return spot.distance_to(rack["at"]) >= LeftPost.FROM_RACK_M)
 		_t.check("(c) %s, broken at %s: it stands clear" % [name, fell.round()], clear, str(spot))
 	var at := (map.spawn + map.beacon) * 0.5
-	LastPart.leave(profile, [COMMON], name, Vector3(at.x, 0.0, at.y))
+	_leave(ctx, [COMMON], name, Vector3(at.x, 0.0, at.y))
 	var flow: Flow = game.flow
 	flow.enter_stage(stage, Vector3.ZERO, false)
 	await _ticks(60)
@@ -147,7 +147,7 @@ func _stands(game: Game, stage: int) -> void:
 		if post.state == PartGuard.TAKEN:
 			break
 	_t.eq("(d) %s: broken, the ball has it" % name, ctx.run.part_count(COMMON), held + 1)
-	_t.check("(d) %s: and the profile forgets it" % name, LastPart.left(profile).is_empty())
+	_t.check("(d) %s: and the profile forgets it" % name, _left(ctx).is_empty())
 	var progress: Progress = ctx.progress
 	_t.check("(d) %s: which waits to be written" % name, progress.has_pending_io())
 	ctx.calm = true
@@ -156,3 +156,11 @@ func _stands(game: Game, stage: int) -> void:
 func _ticks(count: int) -> void:
 	for i: int in count:
 		await physics_frame
+
+
+func _leave(ctx: Context, worn: Array[String], map: String, at: Vector3) -> void:
+	LeftDays.put(ctx, LastPart.row_of(worn, map, at))
+
+
+func _left(ctx: Context) -> Dictionary:
+	return LastPart.read(LeftDays.row(ctx))

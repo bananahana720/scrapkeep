@@ -134,6 +134,7 @@ class FakeWorks:
 
 
 class FakeBoss:
+	var name := "Brindle"
 	var works := FakeWorks.new()
 	var phase := 2
 	var ship := FakeShip.new()

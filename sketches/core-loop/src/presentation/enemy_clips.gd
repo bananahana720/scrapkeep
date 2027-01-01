@@ -658,8 +658,9 @@ const SETTLES_S := 0.25
 const WHOLE_MOST_S := 9.0
 
 
+# One that is knocked over is whole anyway, and it has to go on falling.
 func _stays_whole() -> bool:
-	return not _split and _hulk.has("whole") and _whole_s < WHOLE_MOST_S
+	return _stay.is_empty() and not _split and _hulk.has("whole") and _whole_s < WHOLE_MOST_S
 
 
 # Catch the artwork in recoil, then release into the split. The body

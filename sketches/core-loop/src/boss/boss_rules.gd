@@ -29,6 +29,10 @@ const WALL_STUN := 5.0
 const OPEN_DRY_R := 14.0
 # A ram that stops his run only opens him. The next one counts, from here on. After the ram that counts he shuts this soon.
 const CLASH_RAM_AFTER := 0.4
+# He learns from it: no ball breaks a bow this thick, and only the wall takes the plate off it again.
+const BOW_SET := 900.0
+# On his last plate he runs twice: out of the first crash he comes straight back, the second one opens him. Two horns say so.
+const SECOND_HORN := 0.4
 const OPEN_AFTER_RAM := 0.6
 const SHUT_BEAT := 0.5
 # The wall burns only after this many runs, so he never lets the player wait out a fire right after an opening.
