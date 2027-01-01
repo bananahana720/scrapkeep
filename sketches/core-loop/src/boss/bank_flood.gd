@@ -114,7 +114,7 @@ func _drop(point: Vector3) -> float:
 
 
 # Once it burns, whether the slowest reach of the front has passed here.
-func _reached(point: Vector3) -> bool:
+func _shows(point: Vector3) -> bool:
 	var look := _look()
 	return state == WARN or _drop(point) <= look.front_mps * look.seconds - look.front_jag
 
@@ -129,7 +129,7 @@ func _covers(point: Vector3) -> bool:
 
 # Leave the tail of the cooling animation on the bank after it is safe.
 func contains(point: Vector3) -> bool:
-	return will_burn(point) and _reached(point)
+	return will_burn(point) and _shows(point)
 
 
 func will_burn(point: Vector3) -> bool:

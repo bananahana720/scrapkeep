@@ -7,6 +7,9 @@ extends "res://tests/support/safe_return_case.gd"
 const Boss := preload("res://src/boss/boss.gd")
 const Arena := preload("res://src/boss/arena.gd")
 
+# Less than the block moves the landing round the bowl.
+const STEEP_DEG := 4.0
+
 
 func _suite() -> String:
 	return "safe_return_brindle_test"
@@ -27,6 +30,16 @@ func _brindle() -> void:
 	await _lay_block(place)
 	await _back("the first boss, over the rim", place, mid + out * 70.0 + Vector3.UP * 12.0, out)
 	await _back("the first boss, through the floor", place, arena.point_at(2.0, 50.0) + Vector3.DOWN * 14.0, out)
+	# Almost straight out, and the block moves the landing round: the turn it had where it left still counts.
+	# Towards the block it is turned off it, so only the side is asked for.
+	for side: float in [1.0, -1.0]:
+		var from := mid + out * 70.0 + Vector3.UP * 12.0
+		_ball.reset_to(from, out.rotated(Vector3.UP, signf(out.cross(Arena.tangent(2.0)).y) * side * deg_to_rad(STEEP_DEG)) * SPEED)
+		var at := await _returned(from)
+		var round_it := Arena.tangent(arena.angle_of(at)) * side
+		var _kept := _t.check("the first boss: set back beside the block it keeps its way round, %+d" % side,
+			at.is_finite() and at.distance_to(place) > BLOCK_R and _ball.planar_velocity().normalized().dot(round_it) > 0.5,
+			"%s from %s" % [_ball.planar_velocity(), at])
 	_drop_block()
 	for side: float in [1.0, -1.0]:
 		var along := Arena.tangent(2.0) * side

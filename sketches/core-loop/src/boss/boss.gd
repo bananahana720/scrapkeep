@@ -2517,8 +2517,10 @@ func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
 	if not is_instance_valid(arena):
 		return level
 	var bowl: Arena = arena
-	var along := Arena.tangent(bowl.angle_of(landing))
-	return SafeReturn.way(bowl.get_world_3d().direct_space_state, landing, along * level.length() * (-1.0 if level.dot(along) < 0.0 else 1.0),
+	var left: Vector3 = ctx.player.ball_position()
+	# Where it lands, which may be far round the bowl, its old heading can point the other way round.
+	var turning := -1.0 if level.dot(Arena.tangent(bowl.angle_of(left))) < 0.0 else 1.0
+	return SafeReturn.way(bowl.get_world_3d().direct_space_state, landing, Arena.tangent(bowl.angle_of(landing)) * level.length() * turning,
 		bowl.global_position)
 
 
