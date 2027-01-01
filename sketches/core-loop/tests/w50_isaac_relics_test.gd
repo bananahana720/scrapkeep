@@ -17,6 +17,7 @@ const Relics := preload("res://src/build/relics.gd")
 const RelicSwaps := preload("res://src/combat/relic_swaps.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
 const T := preload("res://tests/support/t.gd")
 
 const W1_NEW := ["arc_sling", "voltaic_ring", "fan_cylinder", "drill_auger", "thermite_dive", "zip_cluster"]
@@ -526,10 +527,27 @@ func _check_siege_mortar() -> void:
 	row["fire"].call(1.0, shape)
 	_t.eq("shell 1 commits immediately, 2 staggered shells queued", [_combat._cannon.size(), _swaps._mortars.size()], [1, 2])
 	_step_swaps(40)
-	_t.eq("all 3 barrage shells committed", _combat._cannon.size(), 3)
-	var sources: Array = _combat._cannon.map(func(e): return e["source"])
+	var shells: Array = _combat._cannon
+	_t.eq("all 3 barrage shells committed", shells.size(), 3)
+	var sources: Array = shells.map(func(e): return e["source"])
 	_t.eq("shell 1 is special, shells 2-3 are item_proc", sources, ["special", "item_proc", "item_proc"])
-	var all_safe: bool = _combat._cannon.all(func(e): return RelicSwaps.player_color_safe(e["hazards"][0].color))
+	var all_safe: bool = shells.all(func(e): return RelicSwaps.player_color_safe(e["hazards"][0].color))
+	var at: Vector3 = shape["centre"]
+	var reaches: Array[float] = []
+	var here := 0
+	for entry: Dictionary in shells:
+		var shell: Hazard = entry["hazards"][0]
+		reaches.append(shell.r_out)
+		here += int(Vector2(shell.centre.x - at.x, shell.centre.z - at.z).length() < shell.r_out)
+	@warning_ignore_start("return_value_discarded")
+	_t.eq("each shell hurts as far as its ring is drawn", reaches, [RelicSwaps.MORTAR_RADIUS, RelicSwaps.MORTAR_RADIUS, RelicSwaps.MORTAR_RADIUS])
+	_t.eq("one spot takes one shell", here, 1)
+	var gaps: Array[float] = []
+	for entry: Dictionary in shells:
+		gaps.append(snappedf(at.distance_to(entry["centre"]), 0.1))
+	_t.eq("one left and one right of the aim", gaps, [0.0, 8.0, 8.0])
+	_t.check("and less of it than of a plate, which has to be near", RelicSwaps.MORTAR_DAMAGE_MAX < Weapons.PLATE_DAMAGE_MAX)
+	@warning_ignore_restore("return_value_discarded")
 	_t.check("all mortar hazards use player-safe colour (never HAZARD)", all_safe, "")
 	_t.check("ball velocity untouched", _player.state.velocity == vel_before, "")
 

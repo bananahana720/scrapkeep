@@ -90,7 +90,7 @@ const CREW_ORDERS := {
 		"track": "crew", "issuer": "runner_gunner", "maker": "fleet_surplus", "world": 1,
 		"pilot": "runner_gunner",
 		"objective": {"all": [
-			{"on": "line_skill_fired", "where": {"ability_id": "line_drive"}, "count": 1, "need": {"pilot": "runner_gunner"}},
+			{"on": "line_skill_fired", "count": 1, "need": {"pilot": "runner_gunner"}},
 			{"on": "special_broken", "count": 1, "need": {"pilot": "runner_gunner"}},
 		]},
 		"pays": {"item": "brass_drum"},
