@@ -5,7 +5,7 @@ extends SceneTree
 #   PLAN=empty  no machines: how well does it aim? (default)
 #   PLAN=fight  machines only, no shot is meant
 #   PLAN=gates  three shots, the third by the piece it holds, then the machines of the mode
-# More settings by environment: SEED, STAGE, ERR (degrees it aims wrong), SECONDS, START_X and START_Z, TRACE=1.
+# More settings by environment: SEED, STAGE, ERR (degrees it aims wrong: 15 passes a mouth at its rim, 25 misses it), SECONDS, START_X and START_Z, TRACE=1.
 # Start: godot --headless --fixed-fps 60 --script res://tools/table_robot.gd -- --table=park, with a save folder of its own.
 # Its hull is filled up in every tick, so that all plans run as long; `hurt` is what the hits would have cost.
 
@@ -31,6 +31,9 @@ const LEAVE_S := 20.0
 const FOE_SEEN_M := 60.0
 # The Warden's fight ends the hordes: machines near it are left alone.
 const WARDEN_M := 75.0
+# A machine it does not get nearer to for so long is left alone for LEAVE_S, whatever the plan.
+const HUNT_S := 7.0
+const NEARER_M := 2.0
 # A road a ball can not roll: a lift, or something steep in the way that the park's map does not know.
 const RIDE_COST := 1e7
 const STEEP_COST := 12.0
@@ -67,6 +70,9 @@ var bad_sides := {}
 var fields := {}
 var via := Vector3.INF
 var looks := 0
+var hunted := 0
+var hunt_m := INF
+var hunt_s := 0.0
 
 var first_try := {}
 var misses: Array[String] = []
@@ -76,6 +82,9 @@ var phases: Array[String] = []
 var beaten := 0
 var worth := 0.0
 var paid := 0.0
+# What machines thrown through shots paid at once, and the pay of shots that waited for a machine when it was seen last.
+var threw := 0.0
+var waited := 0.0
 var hurt := 0.0
 var held := ""
 var pieces: Array[String] = []
@@ -112,6 +121,8 @@ func _enter() -> void:
 	var _a: Variant = ctx.flow.call(&"press_start")
 	_a = ctx.flow.call(&"choose_class", 0)
 	_a = ctx.flow.call(&"enter_stage", int(setting("STAGE", "1")), Vector3.ZERO, true)
+	# In a test game the dice of the hordes are the same in every run.
+	ctx.rng.seed = hash(["table_robot", rng.seed])
 	ctx.calm = plan == "empty"
 	for _i in 5:
 		await physics_frame
@@ -133,10 +144,12 @@ func _enter() -> void:
 	var _c := bus.table_shot.connect(_on_shot)
 	_c = bus.table_chain_ended.connect(func(mult: int, pay: float) -> void:
 		chains.append(mult)
+		waited = 0.0
 		paid += pay)
 	_c = bus.table_phase.connect(_on_phase)
 	_c = bus.enemy_killed.connect(func(_kind: String, _at: Vector3, value: int) -> void:
 		beaten += 1
+		waited = table.rules.waits
 		worth += value)
 	_c = bus.player_hit.connect(func(amount: float, _source: String) -> void: hurt += amount)
 	ready = true
@@ -299,7 +312,8 @@ func _foe(here: Vector3) -> Node3D:
 			continue
 		if foe.has_method(&"is_dead") and foe.call(&"is_dead"):
 			continue
-		if warden != null and flat_m(foe.global_position, warden.global_position) < WARDEN_M:
+		var until: float = left_until.get(foe.get_instance_id(), 0.0)
+		if until > clock or warden != null and flat_m(foe.global_position, warden.global_position) < WARDEN_M:
 			continue
 		var far := foe.global_position.distance_to(here)
 		if far < least:
@@ -341,10 +355,23 @@ func _physics_process(delta: float) -> bool:
 
 
 func _chase(foe: Node3D, here: Vector3, v: Vector3, delta: float) -> void:
+	if foe != null:
+		_hunt(foe, here, delta)
 	var to := foe.global_position if foe != null else middle
 	if to.distance_to(here) > 30.0:
 		to = road(here, "foe", to, looks % 30 == 0)
 	_roll_to(to, foe, v, delta, 6.0)
+
+
+func _hunt(foe: Node3D, here: Vector3, delta: float) -> void:
+	var far := foe.global_position.distance_to(here)
+	hunt_s += delta
+	if foe.get_instance_id() != hunted or far < hunt_m - NEARER_M:
+		hunted = foe.get_instance_id()
+		hunt_m = far
+		hunt_s = 0.0
+	elif hunt_s > HUNT_S:
+		left_until[hunted] = clock + LEAVE_S
 
 
 func _aim(foe: Node3D, here: Vector3, v: Vector3, delta: float) -> void:
@@ -415,6 +442,10 @@ func _roll_to(to: Vector3, foe: Node3D, v: Vector3, delta: float, boost_from: fl
 
 func _on_shot(id: String, _at: Vector3, _mult: int) -> void:
 	shots += 1
+	# Only what the ball makes waits for a machine.
+	if table.rules.waits <= waited + 0.001:
+		threw += table.rules.thrown_pay()
+	waited = table.rules.waits
 	if not first_try.has(id):
 		first_try[id] = true
 	target = null
@@ -437,4 +468,4 @@ func _report() -> void:
 	var long := chains.filter(func(mult: int) -> bool: return mult >= TableRules.MODE_SHOTS).size()
 	print("ROBOT plan %s err %s seed %d: %.0f s, %.1f m/s, first try %d of %d, shots %d, chains %s (%d long), phases %s, misses %s" % [
 		plan, setting("ERR", "0"), rng.seed, clock, rolled_m / clock, first_try.values().count(true), table.shots().size(), shots, chains, long, phases, misses])
-	print("ROBOT beaten %d, worth %.0f + %.1f from chains, hurt %.0f, pieces %s, %d of them chosen" % [beaten, worth, paid, hurt, pieces, chosen])
+	print("ROBOT beaten %d, worth %.0f + %.1f from chains + %.1f still open + %.1f from throws, hurt %.0f, pieces %s, %d of them chosen" % [beaten, worth, paid, table.rules.pot, threw, hurt, pieces, chosen])
