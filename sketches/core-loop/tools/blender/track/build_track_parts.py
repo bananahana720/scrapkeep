@@ -524,19 +524,8 @@ def mouth():
     solid("mouth", boxes)
 
 
-def brick_wall():
-    """What shuts such a gateway: courses of glazed brick, and a dark sheet of clay in their middle that shuts the joints."""
-    arch, spring = ARCH, ARCH
-    rng = random.Random(3)
-    wall = Piece("Brick", smooth_deg=30)
-    for at, size, mat, tone in glazed_wall(rng):
-        wall.box(at, size, mat, bevel=0.07, tone=tone)
-    wall.box((0, 9.9, 0.4), (arch * 2 - 0.5, 23.5, 0.3), "track_dark", bevel=0.0)
-    wall.finish()
-
-
 def loose_brick():
-    """One brick of such a wall by itself, one metre long for the game to lay at its length, and the sheet between them, as wide as
+    """One brick of a wall that shuts such a gateway, by itself, one metre long for the game to lay at its length, and the sheet between them, as wide as
     the arch and round at the top. A brick is of glaze, and the game's own colour for each makes it another."""
     p = Piece("Loose", smooth_deg=30)
     p.box((0, 0, 0), (1.0, 0.90, 0.90), "track_glaze", bevel=0.06, tone=1.1)
@@ -865,7 +854,7 @@ def mould():
 
 
 PARTS = {
-    "track_great_ball": [great_ball], "track_bell": [bell, clapper, bell_frame], "track_mouth": [mouth], "track_brick": [brick_wall, loose_brick],
+    "track_great_ball": [great_ball], "track_bell": [bell, clapper, bell_frame], "track_mouth": [mouth], "track_brick": [loose_brick],
     "track_points": [points_post, points_hand, points_plate, points_bar, siding_lamp], "track_seesaw": [seesaw],
     "track_gnomon": [gnomon], "track_star_rings": [star_rings], "track_ladle_crane": [ladle_crane], "track_mould": [mould],
 }

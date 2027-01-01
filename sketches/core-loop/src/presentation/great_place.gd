@@ -17,13 +17,17 @@ const SPOUT: PackedScene = preload("res://assets/models/world_four/great_spout.g
 const VAULT: PackedScene = preload("res://assets/models/world_four/great_vault.glb")
 const POST: PackedScene = preload("res://assets/models/world_four/great_post.glb")
 const BRICKS: PackedScene = preload("res://assets/models/world_four/great_mouth.glb")
+const WallInLumps := preload("res://src/presentation/wall_in_lumps.gd")
 # The frame of a mouth is that of the park's walled ways.
 const FRAME: PackedScene = preload("res://assets/models/park/track_mouth.glb")
 
 # The bays of the arcade, once round from the far end of the climb. W stands, B lost the crown of its arch, A is a pier alone, and
 # a dot is open: the two ways, the stack and the spout. An arch ends on the pier before it, so after a dot comes an A.
 const BAYS := "..AWWBWWBWWW.AWWBWWAWWW...AWBWWWBWWW.AWWWBWWAWW."
-const KINDS := {"W": "Whole", "B": "Broken", "A": "Alone"}
+const KINDS := {"W": "Whole", "B": "Ruin", "A": "Ruin"}
+# The model Ruin holds both rare bays, so that they are one draw. By its colour each instance shows one of them: blue is the
+# broken arch, alpha the pier alone (track_finish.gdshader). Every other model is all alpha.
+const SHOWS := {"W": Color(1, 1, 1, 1), "B": Color(1, 1, 1, 0), "A": Color(1, 1, 0, 1)}
 const RIM_M := 229.2
 const RIM_Y := 111.0
 const STACK_AT := Vector3(-245.0, 104.0, 0.0)
@@ -53,6 +57,8 @@ const MOUTH_S := 0.8
 
 var dawn := 0.0
 var doors: Array[MeshInstance3D] = []
+# What a door comes apart into.
+var lumps := WallInLumps.Lumps.new()
 var _to := 0.0
 var _ring := 0.0
 var _ring_to := 0.0
@@ -69,6 +75,7 @@ func setup(ground: GreatGround, plan: Dictionary) -> void:
 	var last: Array = plan.climb[-1]
 	var end := Vector3(last[0], ground.height(last[0], last[2]), last[2])
 	_lay_ground(ground, plan, end)
+	lumps.read(BRICKS)
 	for mouth: Array in plan.bout.mouths:
 		_wall_up(Vector2(mouth[0], mouth[1]).normalized() * DOOR_M, ground)
 	_crown()
@@ -153,7 +160,7 @@ func _wall_up(at: Vector2, ground: GreatGround) -> void:
 	var foot := Vector3(at.x, ground.height(at.x, at.y) + SILL_M, at.y)
 	var facing := Transform3D(Basis.looking_at(Vector3(-at.x, 0.0, -at.y), Vector3.UP, true), foot)
 	var _frame := _stand(mesh_of(FRAME, "Mouth"), facing)
-	var door := _stand(mesh_of(BRICKS, "Brick"), facing)
+	var door := _stand(lumps.mesh, facing)
 	door.set_instance_shader_parameter("loose", GLAZE_SHINES)
 	doors.append(door)
 
@@ -169,14 +176,22 @@ static func bays_of(kind: String) -> Array[Transform3D]:
 
 
 func _crown() -> void:
-	for kind: String in KINDS:
-		var bays := bays_of(kind)
+	for part: String in ["Whole", "Ruin"]:
+		var bays: Array[Transform3D] = []
+		var shows: Array[Color] = []
+		for kind: String in KINDS:
+			if KINDS[kind] == part:
+				for bay in bays_of(kind):
+					bays.append(bay)
+					shows.append(SHOWS[kind])
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.mesh = mesh_of(RIM, KINDS[kind])
+		many.use_colors = true
+		many.mesh = mesh_of(RIM, part)
 		many.instance_count = bays.size()
 		for i in many.instance_count:
 			many.set_instance_transform(i, bays[i])
+			many.set_instance_color(i, shows[i])
 		var view := MultiMeshInstance3D.new()
 		view.multimesh = many
 		view.material_override = GreatStone.FINISH
@@ -251,7 +266,7 @@ func _stand(mesh: Mesh, at: Transform3D) -> MeshInstance3D:
 
 static func mesh_of(kit: PackedScene, part: String) -> Mesh:
 	var scene := kit.instantiate()
-	var view: MeshInstance3D = scene.get_node(part)
+	var view: MeshInstance3D = scene.find_child(part, true, false)
 	var out := view.mesh
 	scene.free()
 	return out

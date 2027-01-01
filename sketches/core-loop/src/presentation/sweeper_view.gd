@@ -124,7 +124,7 @@ func _dress() -> void:
 		measures.rests = RESTS
 		body.dress(SWEEPER_SCENE.instantiate(), "Sweeper", measures, root)
 		body.tall = _rng.randf_range(0.82, 1.18)
-		body.piece("Head").add_child(StokerView.lamp_halo(HALO_AT))
+		body.hang("Head", StokerView.lamp_halo(HALO_AT))
 		body.stand_at(crew.body_at(i), StokerView.face_of(crew.walk.heading()), crew.ground)
 		_folk.append({"root": root, "body": body, "tilt": Vector2.ZERO, "swing": Vector2.ZERO, "squash": 0.0,
 			"habit": _rng.randi_range(0, 3), "every": _rng.randf_range(3.5, 8.0), "phase": _rng.randf_range(0.0, 8.0)})

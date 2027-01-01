@@ -56,9 +56,35 @@ class Ball:
 		state.velocity += more / 60.0
 
 
+# One part as it is drawn: a mesh of its own, or what of a skin hangs on one bone. Its corners are seen from its joint.
+class Piece:
+	var view: MeshInstance3D
+	var skeleton: Skeleton3D
+	var bone := -1
+	var corners := PackedVector3Array()
+	var box := AABB()
+
+	func now() -> Transform3D:
+		return view.global_transform if skeleton == null else skeleton.global_transform * skeleton.get_bone_global_pose(bone)
+
+	func shown() -> bool:
+		return view.is_visible_in_tree()
+
+	func sole() -> PackedVector3Array:
+		var out := PackedVector3Array()
+		for corner in corners:
+			if corner.y < box.position.y + 0.03 and not out.has(corner):
+				var _more := out.append(corner)
+		return out
+
+	func take(corner: Vector3) -> void:
+		box = AABB(corner, Vector3.ZERO) if corners.is_empty() else box.expand(corner)
+		var _more := corners.append(corner)
+
+
 # One of them as it is drawn: the pieces, and of each the corners it can stand on.
 class Body:
-	var pieces: Dictionary[String, MeshInstance3D] = {}
+	var pieces: Dictionary[String, Piece] = {}
 	var soles: Dictionary[String, PackedVector3Array] = {}
 	var was: Dictionary[String, Transform3D] = {}
 	var skips := 0
@@ -97,14 +123,38 @@ static func _bodies(view: Node3D, prefix: String) -> Array[Body]:
 		if not of.has(top):
 			of[top] = Body.new()
 			out.append(of[top])
-		var name_of := String(part.name).trim_prefix(prefix + "_")
-		of[top].pieces[name_of] = part
-		var low := part.mesh.get_aabb().position.y + 0.03
-		var sole := PackedVector3Array()
-		for corner in part.mesh.get_faces():
-			if corner.y < low and not sole.has(corner):
-				var _more := sole.append(corner)
-		of[top].soles[name_of] = sole
+		var parts := _parts(part, String(part.name).trim_prefix(prefix + "_"))
+		for name_of in parts:
+			of[top].pieces[name_of] = parts[name_of]
+			of[top].soles[name_of] = parts[name_of].sole()
+	return out
+
+
+# Every part a view draws: itself, or each bone of its skin with the corners that hang on it.
+static func _parts(view: MeshInstance3D, own_name: String) -> Dictionary[String, Piece]:
+	var out: Dictionary[String, Piece] = {}
+	if view.skin == null:
+		out[own_name] = Piece.new()
+		out[own_name].view = view
+		for corner in view.mesh.get_faces():
+			out[own_name].take(corner)
+		return out
+	var skeleton: Skeleton3D = view.get_node(view.skeleton)
+	var by_bind: Array[Piece] = []
+	for bind in view.skin.get_bind_count():
+		var bone_name := String(view.skin.get_bind_name(bind))
+		by_bind.append(Piece.new())
+		by_bind[bind].view = view
+		by_bind[bind].skeleton = skeleton
+		by_bind[bind].bone = skeleton.find_bone(bone_name)
+		out[bone_name] = by_bind[bind]
+	var arrays := view.mesh.surface_get_arrays(0)
+	var spots: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var holds: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	@warning_ignore("integer_division")
+	var each := holds.size() / spots.size()
+	for i in spots.size():
+		by_bind[holds[i * each]].take(view.skin.get_bind_pose(holds[i * each]) * spots[i])
 	return out
 
 
@@ -120,8 +170,8 @@ func _begin() -> void:
 func _measure(body: Body, stands: bool) -> void:
 	for part: String in body.pieces:
 		var piece := body.pieces[part]
-		var now := piece.global_transform
-		if not piece.is_visible_in_tree():
+		var now := piece.now()
+		if not piece.shown():
 			var _gone := body.was.erase(part)
 			continue
 		if body.was.has(part):
@@ -147,13 +197,13 @@ func _measure_joints(body: Body, side: String) -> void:
 			continue
 		var upper := body.pieces[pair[0] + side]
 		var lower := body.pieces[pair[1] + side]
-		var end := upper.global_transform * Vector3(0.0, upper.mesh.get_aabb().position.y + 0.02, 0.0)
-		_apart = maxf(_apart, end.distance_to(lower.global_position) - float(LAST_M.get(pair[1], 0.0)))
+		var end := upper.now() * Vector3(0.0, upper.box.position.y + 0.02, 0.0)
+		_apart = maxf(_apart, end.distance_to(lower.now().origin) - float(LAST_M.get(pair[1], 0.0)))
 	if body.pieces.has("Shin" + side):
-		var thigh := body.pieces["Thigh" + side].global_basis
-		var shin := body.pieces["Shin" + side].global_basis
+		var thigh := body.pieces["Thigh" + side].now().basis
+		var shin := body.pieces["Shin" + side].now().basis
 		# Across the body: a knee takes the shin back, never forward.
-		if (thigh.y.cross(shin.y)).dot(body.pieces.Hips.global_basis.x) > 0.12:
+		if (thigh.y.cross(shin.y)).dot(body.pieces["Hips"].now().basis.x) > 0.12:
 			_bends_back += 1
 
 
@@ -202,8 +252,8 @@ func _check_stokers() -> void:
 		_ball.state.velocity = Vector3(-14.0 * sin(a), 0.0, 14.0 * cos(a))
 		_step_stokers(crew, view, folk)
 		for k in folk.size():
-			var coal: MeshInstance3D = folk[k].pieces.get("Load")
-			lit[k] = lit[k] + DT if coal != null and coal.is_visible_in_tree() else 0.0
+			var coal: Piece = folk[k].pieces.get("Load")
+			lit[k] = lit[k] + DT if coal != null and coal.shown() else 0.0
 		_count_grips(folk[crew.row.shovel.who], _threw)
 	_tell("stokers who throw")
 	var least := INF
@@ -241,12 +291,12 @@ func _step_stokers(crew: Stokers, view: StokerView, folk: Array[Body]) -> void:
 
 func _count_grips(body: Body, into: Dictionary) -> void:
 	into.counted += 1
-	var shovel: MeshInstance3D = body.pieces.get("Shovel")
+	var shovel: Piece = body.pieces.get("Shovel")
 	if shovel == null or not (body.pieces.has("HandL") and body.pieces.has("HandR")):
 		return
 	var on := 0
 	for hand: String in ["HandL", "HandR"]:
-		var at := shovel.global_transform.affine_inverse() * body.pieces[hand].global_position
+		var at := shovel.now().affine_inverse() * body.pieces[hand].now().origin
 		on += int(Vector2(at.x, at.y).length() < 0.05 and at.z < 0.05 and at.z > -1.0)
 	into.held += int(on == 2)
 
@@ -312,7 +362,7 @@ func _hands_on(folk: Array[Body], frame: MeshInstance3D) -> int:
 		for hand: String in ["HandL", "HandR"]:
 			if not body.pieces.has(hand) or T.plant_active("--plant-stiff"):
 				continue
-			var at := frame.global_transform.affine_inverse() * body.pieces[hand].global_position
+			var at := frame.global_transform.affine_inverse() * body.pieces[hand].now().origin
 			var bar := Vector2(at.y - 1.0, at.z - 3.3).length()
 			var rail := Vector2(at.y - 1.3, at.z - 2.3).length()
 			on += int(minf(bar, rail) < HOLDS_M * 0.5)

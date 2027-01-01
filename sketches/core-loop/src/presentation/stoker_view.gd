@@ -246,7 +246,7 @@ func _dress() -> void:
 		var measures := BODY.duplicate()
 		measures.rests = RESTS
 		body.dress((STOKER_SHOVEL_SCENE if has_shovel else STOKER_SCENE).instantiate(), "Stoker", measures, root)
-		body.piece("Lamp").add_child(lamp_halo(LAMP_IN))
+		body.hang("Lamp", lamp_halo(LAMP_IN))
 		body.piece("Load").visible = false
 		body.has_tool = has_shovel
 		body.hand_m = HAND_M
@@ -564,9 +564,8 @@ func _hurl_pose(view: Dictionary, body: CrewBody) -> void:
 
 # It lies in both hands. Struck, they let go of it: it turns over by itself, comes down beside them, and they take it up again.
 func _lay_shovel(view: Dictionary, one: Dictionary, body: CrewBody) -> void:
-	var shovel := body.piece("Shovel")
 	if view.lies <= 0.0:
-		shovel.transform = body.held
+		body.lay("Shovel", body.held)
 		view.drop = body.root * body.held
 		return
 	var over: Vector3 = view.over
@@ -581,13 +580,13 @@ func _lay_shovel(view: Dictionary, one: Dictionary, body: CrewBody) -> void:
 	at.origin.y += 1.5 * sin(PI * minf(1.0, float(view.lies) / 0.55))
 	var up: float = 1.0 - clampf(one.down / float(crew.row.up_s), 0.0, 1.0)
 	at = at.interpolate_with(body.root * body.held, smoothstep(0.45, 0.95, up))
-	shovel.transform = body.root.affine_inverse() * at
+	body.lay("Shovel", body.root.affine_inverse() * at)
 
 
 # Where the load is, in the crew's metres: on the blade, or in the right hand.
 func _load_at(view: Dictionary) -> Vector3:
 	var body: CrewBody = view.body
-	return body.root * body.piece("Load").position
+	return body.root * body.place_of("Load").origin
 
 
 func _show_load(view: Dictionary, body: CrewBody) -> void:
@@ -598,10 +597,10 @@ func _show_load(view: Dictionary, body: CrewBody) -> void:
 		return
 	if body.has_tool:
 		var tool := body.held
-		coal.transform = Transform3D(tool.basis, tool * Vector3(0.0, 0.12, -BLADE_M))
+		body.lay("Load", Transform3D(tool.basis, tool * Vector3(0.0, 0.12, -BLADE_M)))
 	else:
-		var hand := body.piece("HandR").transform
-		coal.transform = Transform3D(hand.basis, hand * Vector3(0.0, 0.05, -0.20))
+		var hand := body.place_of("HandR")
+		body.lay("Load", Transform3D(hand.basis, hand * Vector3(0.0, 0.05, -0.20)))
 
 
 # --- struck ---

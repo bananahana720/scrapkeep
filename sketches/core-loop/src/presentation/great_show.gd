@@ -7,6 +7,7 @@ const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatRest := preload("res://src/world/great_rest.gd")
 const GreatStone := preload("res://src/presentation/great_stone.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
+const WallInLumps := preload("res://src/presentation/wall_in_lumps.gd")
 
 const DUST := Color(0.62, 0.52, 0.42, 0.34)
 const STEAM := Color(0.95, 0.97, 1.0, 0.6)
@@ -267,7 +268,7 @@ func burst_band(skin: Node3D, band: String, going: Vector3) -> void:
 	for piece: Array in sectors:
 		var at := view.global_transform * Transform3D(Basis.IDENTITY, piece[1])
 		var out := (at.origin - middle).normalized()
-		_piece(piece[0], at, going * 0.6 + (out + Vector3.UP * 0.35) * chance.randf_range(13.0, 21.0), out.cross(Vector3.UP) * chance.randf_range(2.0, 6.0), 0.0)
+		_piece(_seen(piece[0]), (piece[0] as Mesh).get_aabb(), at, going * 0.6 + (out + Vector3.UP * 0.35) * chance.randf_range(13.0, 21.0), out.cross(Vector3.UP) * chance.randf_range(2.0, 6.0), 0.0)
 	_shake(0.45, 0.5)
 	# Dry dust from under the bronze, and sparks where it tore.
 	_puff(middle, 50, Vector2(5.0, 5.0), DUST, Color(DUST, 0.0), Vector3.UP, 180.0, Vector2(8.0, 20.0), 1.2)
@@ -279,13 +280,30 @@ func burst_band(skin: Node3D, band: String, going: Vector3) -> void:
 func break_up(kit: PackedScene, lump: String, frame: Transform3D, hit: Vector3, way: Vector3) -> void:
 	var scene := kit.instantiate()
 	for view: MeshInstance3D in scene.find_children(lump + "*", "MeshInstance3D", true, false):
-		var at := frame * view.transform
-		var off := at.origin - hit
-		var wait := minf(off.length() / CRACK_MPS, CRACK_S)
-		var out := (way + off.normalized() * 0.55 + Vector3.UP * 0.25).normalized()
-		_piece(view.mesh, at, out * chance.randf_range(9.0, 24.0) * (1.0 - 0.5 * wait / CRACK_S),
-			Vector3(chance.randf_range(-4.0, 4.0), chance.randf_range(-3.0, 3.0), chance.randf_range(-4.0, 4.0)), wait)
+		_throw_lump(_seen(view.mesh), view.mesh.get_aabb(), frame * view.transform, hit, way)
 	scene.free()
+	_dust_of_a_break(hit, way)
+
+
+# The same for a wall that is one skin.
+func break_wall(lumps: WallInLumps.Lumps, frame: Transform3D, hit: Vector3, way: Vector3) -> void:
+	var wall := WallInLumps.new()
+	add_child(wall)
+	wall.stand(lumps, GreatStone.FINISH, frame)
+	for i in lumps.middles.size():
+		_throw_lump(wall.holders[i], lumps.boxes[i], frame.translated_local(lumps.middles[i]), hit, way)
+	_dust_of_a_break(hit, way)
+
+
+func _throw_lump(view: Node3D, box: AABB, at: Transform3D, hit: Vector3, way: Vector3) -> void:
+	var off := at.origin - hit
+	var wait := minf(off.length() / CRACK_MPS, CRACK_S)
+	var out := (way + off.normalized() * 0.55 + Vector3.UP * 0.25).normalized()
+	_piece(view, box, at, out * chance.randf_range(9.0, 24.0) * (1.0 - 0.5 * wait / CRACK_S),
+		Vector3(chance.randf_range(-4.0, 4.0), chance.randf_range(-3.0, 3.0), chance.randf_range(-4.0, 4.0)), wait)
+
+
+func _dust_of_a_break(hit: Vector3, way: Vector3) -> void:
 	_shake(0.45, 0.6)
 	# The dust is out before the big pieces are.
 	_puff(hit, 90, Vector2(7.0, 7.0), BRICK_DUST, Color(BRICK_DUST, 0.0), way, 70.0, Vector2(12.0, 34.0), 2.2)
@@ -325,17 +343,14 @@ func throw_up(foot: Vector3, stone: Node3D) -> void:
 
 
 # It is there from the first moment, lets go after `wait`, falls, lies, and shrinks away.
-func _piece(mesh: Mesh, at: Transform3D, speed: Vector3, spin: Vector3, wait: float) -> void:
+func _piece(view: Node3D, size: AABB, at: Transform3D, speed: Vector3, spin: Vector3, wait: float) -> void:
 	var bit := RigidBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = mesh.get_aabb().size * 0.85
+	box.size = size.size * 0.85
 	shape.shape = box
-	shape.position = mesh.get_aabb().get_center()
+	shape.position = size.get_center()
 	bit.add_child(shape)
-	var view := MeshInstance3D.new()
-	view.mesh = mesh
-	view.material_override = GreatStone.FINISH
 	bit.add_child(view)
 	bit.mass = PIECE_MASS
 	bit.gravity_scale = PIECE_FALLS
@@ -356,6 +371,13 @@ func _piece(mesh: Mesh, at: Transform3D, speed: Vector3, spin: Vector3, wait: fl
 	var _lie := life.tween_interval(PIECE_LIES_S)
 	var _shrink := life.tween_property(view, "scale", Vector3.ONE * 0.01, PIECE_GOES_S)
 	var _gone := life.tween_callback(bit.queue_free)
+
+
+static func _seen(mesh: Mesh) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	view.material_override = GreatStone.FINISH
+	return view
 
 
 # A band cut across into pieces: each its mesh round its own middle, and where that middle is on the band.

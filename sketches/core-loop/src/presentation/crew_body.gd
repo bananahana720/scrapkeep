@@ -1,14 +1,13 @@
 extends RefCounted
-# Somebody on two legs, put together from the pieces of a model whose origins lie in its joints
-# (tools/blender/world_four/build_world4_crews.py). Whoever draws them says how the body is held and what the hands hold; this
-# finds knees and elbows, keeps the head level and lets each part follow the one before it a little later.
+# Somebody on two legs: one skin on a bone for each part, whose origins lie in the joints, so a whole body is one draw
+# (tools/blender/world_four/build_world4_crews.py). A load, which comes and goes, is a piece of its own. Whoever draws them says
+# how the body is held and what the hands hold; this finds knees and elbows, keeps the head level and lets each part follow the
+# one before it a little later.
 # Angles: yaw to the left, lean forward and roll to the left are positive.
 
 const TwoFeet := preload("res://src/presentation/two_feet.gd")
 
 const SIDES := ["L", "R"]
-const PARTS := ["Hips", "Chest", "Head"]
-const LIMBS := ["Thigh", "Shin", "Upper", "Fore", "Hand", "Foot"]
 # From the ball of the foot to the ankle, and from what a hand holds to its wrist.
 const ANKLE := Vector3(0.0, 0.15, 0.13)
 const WRIST_M := 0.15
@@ -78,7 +77,14 @@ var head := Transform3D.IDENTITY
 # The chest's place without its lean and roll: `hands` and tools are laid out from here.
 var torso := Transform3D.IDENTITY
 var _delta := 0.0
-var _nodes: Dictionary[String, Node3D] = {}
+# Where each part is, in the root's metres, and what shows it there: a bone, or a piece of its own.
+var _laid: Dictionary[String, Transform3D] = {}
+var _bones: Dictionary[String, int] = {}
+var _pieces: Dictionary[String, Node3D] = {}
+var _skeleton: Skeleton3D
+# What hangs on a part, and where on it.
+var _hung: Dictionary[String, Node3D] = {}
+var _hung_at: Dictionary[String, Transform3D] = {}
 var _lamp_tilt := Vector2.ZERO
 var _lamp_swing := Vector2.ZERO
 var _was := Vector3.ZERO
@@ -99,27 +105,52 @@ var _free: Array[Vector3] = [Vector3(-0.5, 0.1, -0.25), Vector3(0.5, 0.1, -0.25)
 
 func dress(model: Node3D, prefix: String, measures: Dictionary, on: Node3D) -> void:
 	size = measures
-	for part: String in PARTS:
-		_take(model, prefix, part, on)
-	for part: String in LIMBS:
-		for l: String in SIDES:
-			_take(model, prefix, part + l, on)
-	for part: String in ["Lamp", "Skirt", "Shovel", "Load"]:
-		if model.find_child("%s_%s" % [prefix, part], true, false) != null:
-			_take(model, prefix, part, on)
+	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
+	for i in _skeleton.get_bone_count():
+		_bones[_skeleton.get_bone_name(i)] = i
+		lay(_skeleton.get_bone_name(i), Transform3D.IDENTITY)
+	_take(_skeleton, on)
+	for piece_of: MeshInstance3D in model.find_children(prefix + "_*", "MeshInstance3D", true, false):
+		var part := String(piece_of.name).trim_prefix(prefix + "_")
+		_pieces[part] = piece_of
+		_take(piece_of, on)
+		lay(part, Transform3D.IDENTITY)
 	model.free()
 
 
-func _take(model: Node3D, prefix: String, part: String, on: Node3D) -> void:
-	var found: Node3D = model.find_child("%s_%s" % [prefix, part], true, false)
-	found.owner = null
+static func _take(found: Node3D, on: Node3D) -> void:
+	for node: Node in [found] + found.get_children():
+		node.owner = null
 	found.get_parent().remove_child(found)
+	found.transform = Transform3D.IDENTITY
 	on.add_child(found)
-	_nodes[part] = found
 
 
-func piece(part: String) -> Node3D:
-	return _nodes.get(part)
+# What of it is drawn by itself.
+func piece(part: String) -> MeshInstance3D:
+	return _pieces.get(part)
+
+
+func place_of(part: String) -> Transform3D:
+	return _laid[part]
+
+
+func lay(part: String, where: Transform3D) -> void:
+	_laid[part] = where
+	if _bones.has(part):
+		_skeleton.set_bone_pose(_bones[part], where)
+	else:
+		_pieces[part].transform = where
+	if _hung.has(part):
+		_hung[part].transform = where * _hung_at[part]
+
+
+# `thing` goes along with a part from now on.
+func hang(part: String, thing: Node3D) -> void:
+	_hung[part] = thing
+	_hung_at[part] = thing.transform
+	_skeleton.get_parent().add_child(thing)
+	thing.transform = _laid[part] * thing.transform
 
 
 # How fast it goes, smoothed, in the metres it walks in.
@@ -199,9 +230,9 @@ func _hold_trunk() -> void:
 	chest = Transform3D(Basis.from_euler(Vector3(-_lean, _yaw, _roll)), foot)
 	# It takes most of the lean and all of the turn back: whoever works looks ahead.
 	head = Transform3D(Basis.from_euler(Vector3(-_lean * 0.2 + _look.x, _look.y, _roll * 0.25 + _look.z)), chest * Vector3(0.0, size.head, 0.0))
-	_nodes["Hips"].transform = hips
-	_nodes["Chest"].transform = chest
-	_nodes["Head"].transform = head
+	lay("Hips", hips)
+	lay("Chest", chest)
+	lay("Head", head)
 
 
 func _hold_tool(delta: float) -> void:
@@ -270,19 +301,19 @@ func _leg(i: int) -> void:
 	var shin := bone(knee, to, pin)
 	if hangs:
 		shin.basis = _no_faster("Shin" + SIDES[i], shin.basis, hurry)
-	_nodes["Thigh" + SIDES[i]].transform = thigh
-	_nodes["Shin" + SIDES[i]].transform = shin
+	lay("Thigh" + SIDES[i], thigh)
+	lay("Shin" + SIDES[i], shin)
 	# A foot in the air goes with the leg, and so does one that is farther off than the leg is long.
 	if hangs or knee.distance_to(to) > size.shin:
 		foot.origin += shin * Vector3(0.0, -size.shin, 0.0) - to
 		if loose <= 0.0:
 			foot.origin.y = maxf(foot.origin.y, low)
-	_nodes["Foot" + SIDES[i]].transform = foot
+	lay("Foot" + SIDES[i], foot)
 
 
 # A limb that nothing holds turns no faster than muscles take it, whatever is asked of it: seen from the body.
 func _no_faster(part: String, to: Basis, hurry := 1.0) -> Basis:
-	var was := _nodes[part].basis.get_rotation_quaternion()
+	var was := _laid[part].basis.get_rotation_quaternion()
 	var want := to.get_rotation_quaternion()
 	var turn := was.angle_to(want)
 	var most := LIMB_RATE * _delta * hurry
@@ -322,9 +353,9 @@ func _arm(i: int) -> void:
 		fore.basis = _no_faster("Fore" + SIDES[i], fore.basis)
 		hand.basis = _no_faster("Hand" + SIDES[i], hand.basis)
 		hand.origin += fore * Vector3(0.0, -size.fore, 0.0) - wrist
-	_nodes["Upper" + SIDES[i]].transform = upper
-	_nodes["Fore" + SIDES[i]].transform = fore
-	_nodes["Hand" + SIDES[i]].transform = hand
+	lay("Upper" + SIDES[i], upper)
+	lay("Fore" + SIDES[i], fore)
+	lay("Hand" + SIDES[i], hand)
 
 
 # The part of a pin that stands across `way`. Which way a joint bends hangs on it alone, so no limb turns over at once.
@@ -351,7 +382,7 @@ static func bone(from: Vector3, to: Vector3, right: Vector3) -> Transform3D:
 
 # What hangs from it comes late and swings on.
 func _swing(delta: float) -> void:
-	if not (_nodes.has("Lamp") or _nodes.has("Skirt")):
+	if not (_laid.has("Lamp") or _laid.has("Skirt")):
 		return
 	var pull := root.basis.inverse() * _speed
 	var beat := sin(TAU * feet.phase) if feet.walking else 0.0
@@ -359,10 +390,10 @@ func _swing(delta: float) -> void:
 	var part := minf(delta, 0.03)
 	_lamp_swing += ((wanted - _lamp_tilt) * LAMP_STIFF - _lamp_swing * LAMP_DAMP) * part
 	_lamp_tilt = (_lamp_tilt + _lamp_swing * part).limit_length(0.9)
-	if _nodes.has("Lamp"):
-		_nodes["Lamp"].transform = Transform3D(Basis.from_euler(Vector3(_lamp_tilt.x, 0.0, _lamp_tilt.y)), head * Vector3(size.lamp))
-	if _nodes.has("Skirt"):
-		_nodes["Skirt"].transform = Transform3D(Basis.from_euler(Vector3(_lamp_tilt.x * 0.2 - _hip_lean * 0.3, _hip_yaw, _lamp_tilt.y * 0.45 + _hip_roll * 0.5)), hips * Vector3(0.0, size.chest - 0.02, 0.0))
+	if _laid.has("Lamp"):
+		lay("Lamp", Transform3D(Basis.from_euler(Vector3(_lamp_tilt.x, 0.0, _lamp_tilt.y)), head * Vector3(size.lamp)))
+	if _laid.has("Skirt"):
+		lay("Skirt", Transform3D(Basis.from_euler(Vector3(_lamp_tilt.x * 0.2 - _hip_lean * 0.3, _hip_yaw, _lamp_tilt.y * 0.45 + _hip_roll * 0.5)), hips * Vector3(0.0, size.chest - 0.02, 0.0)))
 
 
 # Rows of [seconds, value, value ...] to values at `t`, without a corner at any row.

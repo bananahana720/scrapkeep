@@ -96,7 +96,7 @@
    "loader": "res://src/presentation/sidings_view.gd",
    "provenance": {
     "recipe": "tools/blender/track/build_track_parts.py",
-    "note": "the glazed brick that shuts a gateway: whole, and one brick by itself with the dark sheet between them"
+    "note": "one glazed brick of the wall that shuts a gateway, and the dark sheet between them"
    }
   },
   {
@@ -118,7 +118,7 @@
    "loader": "res://src/presentation/great_place.gd",
    "provenance": {
     "recipe": "tools/blender/track/build_great_place.py",
-    "note": "the arcade on the rim of the last bowl, in bays of 30 m: whole, with its arch broken, and a pier alone"
+    "note": "the arcade on the rim of the last bowl, in bays of 30 m: whole, and in one mesh the two that are rare, with its arch broken and a pier alone"
    }
   },
   {
@@ -173,7 +173,7 @@
    "loader": "res://src/presentation/great_place.gd",
    "provenance": {
     "recipe": "tools/blender/track/build_great_place.py",
-    "note": "the glazed brick that shuts a mouth 22 m wide, whole and in 22 lumps"
+    "note": "the glazed brick that shuts a mouth 22 m wide, in one skin of 22 lumps, each on its own bone, and the dark behind them"
    }
   }
  ]

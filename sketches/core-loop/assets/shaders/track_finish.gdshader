@@ -29,7 +29,10 @@ varying vec3 at;
 varying flat int finish;
 
 void vertex() {
-	at = VERTEX;
+	// A wall that comes apart carries where each spot was at rest, so that the grain goes with its lump (tools/blender/one_skin.py).
+	at = UV2.y > 1.5 ? vec3(UV, UV2.x) : VERTEX;
+	// Two models in one: what the colour of this instance does not ask for shrinks to a point (presentation/great_place.gd).
+	VERTEX *= step(0.5, COLOR.a + COLOR.b);
 	finish = clamp(int(COLOR.g * 8.0), 0, FINISHES - 1);
 }
 

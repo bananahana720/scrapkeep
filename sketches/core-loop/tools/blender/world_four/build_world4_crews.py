@@ -12,8 +12,9 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import one_draw
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
+import one_draw  # noqa: E402
+import one_skin  # noqa: E402
 
 OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "/tmp/w4_crews"
 MODE = sys.argv[sys.argv.index("--") + 2] if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 2 else "stoker"
@@ -690,17 +691,25 @@ def _export_glb(filepath, *joins):
     print("EXPORTED", filepath, os.path.getsize(filepath), flush=True)
 
 
+def _one_body(filepath, prefix, loose=()):
+    """All of somebody is one skin, a bone for each part. What has to be drawn without them stays a mesh of its own."""
+    names = [o.name for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(prefix + "_") and o.name not in loose]
+    one_skin.fold(filepath, prefix + "_Body", {name: name.removeprefix(prefix + "_") for name in sorted(names)})
+
+
 def export_all():
     glb_dir = os.path.join(OUT, "glb")
     os.makedirs(glb_dir, exist_ok=True)
     # 1. Stoker (plain)
     clear_scene()
     build_stoker(palette(), (0, 0, 0), with_shovel=False, name_prefix="Stoker")
-    _export_glb(os.path.join(glb_dir, "w4_stoker.glb"), ("Stoker_Head", "Stoker_Body"))
+    _export_glb(os.path.join(glb_dir, "w4_stoker.glb"))
+    _one_body(os.path.join(glb_dir, "w4_stoker.glb"), "Stoker", ("Stoker_Load",))
     # 2. Stoker (with shovel)
     clear_scene()
     build_stoker(palette(), (0, 0, 0), with_shovel=True, name_prefix="Stoker")
-    _export_glb(os.path.join(glb_dir, "w4_stoker_shovel.glb"), ("Stoker_Head", "Stoker_Body"))
+    _export_glb(os.path.join(glb_dir, "w4_stoker_shovel.glb"))
+    _one_body(os.path.join(glb_dir, "w4_stoker_shovel.glb"), "Stoker", ("Stoker_Load",))
     # 3. Coal cart
     clear_scene()
     build_coal_cart(palette(), (0, 0, 0), name_prefix="CoalCart")
@@ -709,6 +718,7 @@ def export_all():
     clear_scene()
     build_sweeper(palette(), (0, 0, 0), name_prefix="Sweeper")
     _export_glb(os.path.join(glb_dir, "w4_sweeper.glb"))
+    _one_body(os.path.join(glb_dir, "w4_sweeper.glb"), "Sweeper")
     # 5. 6 m round brush
     clear_scene()
     build_brush(palette(), (0, 0, 0), name_prefix="Brush")

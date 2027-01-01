@@ -223,7 +223,7 @@ func _open_mouth(mouth: int, at: Vector3) -> void:
 	var door := place.doors[mouth].global_transform
 	place.open(mouth)
 	var hit := door * Vector3(0.0, 7.0, 0.0)
-	show.break_up(GreatPlace.BRICKS, "Bit", door, Vector3(hit.x, maxf(hit.y, to_global(at).y), hit.z), -door.basis.z)
+	show.break_wall(place.lumps, door, Vector3(hit.x, maxf(hit.y, to_global(at).y), hit.z), -door.basis.z)
 
 
 func _lose_band(lost: int, _at: Vector3) -> void:

@@ -8,7 +8,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_world4_crews.py",
-    "note": "World 4 stoker, in pieces with their origins in the joints: hips, chest, head, swinging lamp, two-part arms and legs, hands, boots, and the load it throws."
+    "note": "World 4 stoker, one skin with a bone in each joint: hips, chest, head, swinging lamp, two-part arms and legs, hands, boots. The load it throws is a mesh of its own."
    }
   },
   {
@@ -41,7 +41,7 @@
    "loader": "res://src/presentation/sweeper_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_world4_crews.py",
-    "note": "World 4 groove sweeper, in pieces with their origins in the joints: a swinging 1.9 m bristle skirt that shows the boots, hips, chest, head with a brow lamp, two-part arms and legs, hands."
+    "note": "World 4 groove sweeper, one skin with a bone in each joint: a swinging 1.9 m bristle skirt that shows the boots, hips, chest, head with a brow lamp, two-part arms and legs, hands."
    }
   },
   {

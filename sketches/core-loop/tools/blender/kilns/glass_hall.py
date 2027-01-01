@@ -168,7 +168,7 @@ def vessel(b, at, r, h, kind=0):
 
 def step(b, wide):
     b.box("fired_brick", (wide, 3.0, 2.6), (0.0, -1.62, -1.3), ch=0.05)
-    b.box("soot_brick", (wide + 0.12, 0.16, 0.36), (0.0, -0.16, 0.0), ch=0.03)
+    b.box("fired_brick", (wide + 0.12, 0.16, 0.36), (0.0, -0.16, 0.0), ch=0.03)
     b.box("timber_old", (wide, 0.10, 2.4), (0.0, -0.05, -1.2), ch=0.02)
 
 
