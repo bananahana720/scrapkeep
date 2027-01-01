@@ -4,6 +4,7 @@ const Forge := preload("res://src/presentation/pilot_forge.gd")
 const Palette := preload("res://src/core/palette.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Contacts := preload("res://src/presentation/tarn_gauntlets_contacts.gd")
+const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const TarnClaw := preload("res://src/combat/tarn_claw.gd")
 
 enum Stroke { REST, SWEEP, SNAP, PULL, RISE, SLAM, REND, PEAK, HURL, FINISH }
@@ -79,6 +80,9 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node) -> V
 		rig._sparks.append(Forge.mount(arm, "KnuckleSpark", spark))
 		bank.get_node("ClawUpper" + suffix).hide()
 		bank.get_node("ClawLower" + suffix).hide()
+	# His weapon: the hand-built ball, which hides the old model's ornaments, keeps it in sight.
+	for part: Node3D in rig._arms + rig._struts + rig._forearms + rig._shoulders + rig._elbows + rig._braces:
+		part.set_meta(BallLooks.KEEP_META, true)
 	events.shot_fired.connect(rig._shot)
 	events.enemy_struck.connect(rig._hit)
 	events.line_state_changed.connect(rig._line)

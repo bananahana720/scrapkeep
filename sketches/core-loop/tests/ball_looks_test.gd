@@ -16,6 +16,7 @@ const Crests := preload("res://src/presentation/pilot_crests.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const ClassPreview := preload("res://src/ui/class_preview.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Gauntlets := preload("res://src/presentation/tarn_gauntlets.gd")
 const Signature := preload("res://src/presentation/pilot_signature.gd")
 const Game := preload("res://src/game.gd")
 const Flow := preload("res://src/core/flow.gd")
@@ -165,6 +166,7 @@ func _plated(look: String) -> void:
 	t.eq("%s: the painter reads the look from the tuning" % look, painter.ball_look(), look)
 	t.eq("%s: no pilot's whole shell is swapped" % look, BallLooks.asset_paths(look, _pilot_ids), {})
 	var paint := Color(0.85, 0.3, 0.55)
+	var with_marks: Array[String] = []
 	for pilot in _pilot_ids:
 		var ball := Node3D.new()
 		root.add_child(ball)
@@ -176,6 +178,10 @@ func _plated(look: String) -> void:
 			continue
 		if CraftBall.worn(look, pilot):
 			_crafted(painter, shell, own, pilot)
+			if _shots_start_at_gun(shell.pod, own.pod, pilot):
+				with_marks.append(pilot)
+			if pilot == "tarn":
+				_claws_stay(shell.pod)
 			# A ball freed in the frame it was built makes the headless renderer print errors about its materials.
 			RenderingServer.force_draw(false)
 			ball.free()
@@ -279,8 +285,68 @@ func _plated(look: String) -> void:
 		t.eq("%s: %s blends nothing its own shell does not" % [look, pilot], _blended(core) + _blended(pod), _blended(own.core) + _blended(own.pod))
 		_roll_paint(painter, shell, pilot)
 		ball.free()
+	if look == CraftBall.LOOK:
+		var _marked := t.check("Sable, Rivet and Patch have marks where their shots start",
+			["pylon_engineer", "runner_gunner", "line_splicer"].all(func(pilot: String) -> bool: return with_marks.has(pilot)), str(with_marks))
 	painter.free()
 	plain.free()
+
+
+# Every mark where a flash, a casing or a bolt starts lies on the gun that is drawn, on the side it had on the old shell,
+# also once the ring has turned. False when this pilot has none.
+func _shots_start_at_gun(pod: Node3D, own_pod: Node3D, pilot: String) -> bool:
+	var ring := pod.get_node_or_null("WeaponRing") as Node3D
+	if ring == null:
+		return false
+	ring.rotation.y = 0.8
+	var craft: CraftBall = pod.get_node(CraftBall.NODE_NAME)
+	craft.settle()
+	var gun: MeshInstance3D = craft.find_child("Gun", true, false)
+	var tips := ring.global_transform.affine_inverse() * gun.global_transform * gun.mesh.get_faces()
+	var off: Dictionary[String, float] = {}
+	for mark_name: String in ["Emitter_L", "Emitter_R", "LaserMuzzle_L", "LaserMuzzle_R"]:
+		var mark := ring.get_node_or_null(mark_name) as Node3D
+		if mark == null:
+			continue
+		var old: Node3D = own_pod.get_node("WeaponRing/" + mark_name)
+		off[mark_name] = INF
+		for tip in tips:
+			if tip.x * old.position.x > 0.0:
+				off[mark_name] = minf(off[mark_name], tip.distance_to(mark.position))
+	if off.is_empty():
+		return false
+	var _there := t.check("%s, hand-built: shots start at the drawn gun" % pilot, off.values().max() <= 0.05, "metres off: %s" % off)
+	return true
+
+
+# His claws are his weapon. The old model's pair, which they stand in for, is not drawn.
+func _claws_stay(pod: Node3D) -> void:
+	var events := GameEvents.new()
+	var rig: Gauntlets = Gauntlets.fit(pod, events, null, null)
+	if not t.check("Tarn, hand-built, gets his claw arms", rig != null):
+		events.free()
+		return
+	var craft: CraftBall = pod.get_node(CraftBall.NODE_NAME)
+	# Each looks for strange parts once.
+	for i in 2:
+		craft.settle()
+	var bank: Node3D = pod.get_node("CarrierBank")
+	var parts := 0
+	var out: Array[String] = []
+	var old: Array[String] = []
+	for side: String in ["_L", "_R"]:
+		for part: String in ["Redjaw", "Hydraulic", "Forearm", "ShoulderCap", "ElbowCap"]:
+			for view: MeshInstance3D in _views(bank.get_node(part + side)):
+				parts += 1
+				if view.layers == 0:
+					out.append(part + side + "/" + view.name)
+		for part: String in ["ClawUpper", "ClawLower"]:
+			for view: MeshInstance3D in _views(bank.get_node(part + side)):
+				if view.layers != 0 and view.is_visible_in_tree():
+					old.append(part + side)
+	var _seen := t.check("Tarn, hand-built: his claw arms stay in sight", parts >= 16 and out.is_empty(), "%d parts, put out: %s" % [parts, out])
+	var _gone := t.eq("Tarn, hand-built: the old claws stay hidden", old, [] as Array[String])
+	events.free()
 
 
 # The rolling shell stays and wears the new coat. What the level part of the old shell draws goes, while its nodes stay
