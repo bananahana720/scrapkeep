@@ -73,8 +73,9 @@ func _cases() -> void:
 	t.check("the park has a place by a drop", places.size() == DROPS, str(places))
 	for place: Array in places:
 		ball = place[0]
+		var over: Vector3 = place[1]
 		for turn: float in [0.0, PI * 0.5, -PI * 0.5]:
-			back = (place[1] as Vector3).rotated(Vector3.UP, turn)
+			back = over.rotated(Vector3.UP, turn)
 			for id: String in Affixes.ROWS:
 				if not id in Affixes.IDS and (Affixes.row(id).has("lean") or Affixes.row(id).has("aside")):
 					for speed: float in DROP_ROLLS:
@@ -97,7 +98,7 @@ func _edges(stage: int) -> Array[Array]:
 	for spot in spots:
 		@warning_ignore("unsafe_method_access")
 		var at: Vector3 = game.ctx.terrain.drop_point(start.x + spot.x, start.z + spot.y, 0.0)
-		if out.any(func(p: Array) -> bool: return (p[0] as Vector3).distance_to(at) < CLEAR_M * 2.0) or _ground(at, Vector3.UP, 0.0) < 0.0:
+		if out.any(func(p: Array) -> bool: return at.distance_to(p[0]) < CLEAR_M * 2.0) or _ground(at, Vector3.UP, 0.0) < 0.0:
 			continue
 		for i in 8:
 			var way := Vector3.BACK.rotated(Vector3.UP, TAU * i / 8.0)
@@ -119,7 +120,8 @@ func _ground(at: Vector3, way: Vector3, most: float) -> float:
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(foot + Vector3.UP * 1.2, foot + Vector3.DOWN * FALL_M, 1))
 		if hit.is_empty():
 			return metres - 0.5 if metres > 0.0 else -1.0
-		foot.y = (hit["position"] as Vector3).y
+		var floor_at: Vector3 = hit["position"]
+		foot.y = floor_at.y
 		if absf(foot.y - at.y) > 1.5:
 			return -1.0
 		if metres >= most:

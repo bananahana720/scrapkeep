@@ -112,7 +112,7 @@ func _wall(out: Vector3) -> void:
 	walls.append(body)
 
 
-func _carrier(id: String, kind: String, back: Vector3) -> Node3D:
+func _carrier(id: String, kind: String) -> Node3D:
 	var from := ball - back * (4.8 if kind == "plated_brute" else 11.0)
 	@warning_ignore("unsafe_method_access")
 	var carrier: Node3D = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(from.x, from.z, 1.8))
@@ -146,7 +146,7 @@ func _case(id: String, kind: String, place: String, rolls := 0.0) -> void:
 		_wall(back.rotated(Vector3.UP, angle))
 	for frame in 10:
 		await physics_frame
-	var carrier := _carrier(id, kind, back)
+	var carrier := _carrier(id, kind)
 	var hits := []
 	@warning_ignore("unsafe_method_access", "unsafe_property_access")
 	carrier.hit_player.connect(func(amount: float, _shove: Vector3) -> void: hits.append(amount))
@@ -210,7 +210,7 @@ func _steer(arrow: Vector3, went: Vector3) -> void:
 
 # What goes on between the blow and the verdict.
 func _after() -> void:
-	pass
+	await physics_frame
 
 
 func _judge(said: String, _id: String, rolls: float, age: int, stood: bool, others: Array, hits: Array, start: Vector3, end: Vector3, kind: String) -> void:
