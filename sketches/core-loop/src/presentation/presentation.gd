@@ -804,7 +804,8 @@ func _on_part(part_id: String, source: String) -> void:
 func _on_part_surplus(part_id: String, paid: int) -> void:
 	if auto_banner and paid > 0:
 		var words := surplus_card(part_id, paid)
-		banner.show_discovery(words["title"], "part", words["detail"], "One too many", SURPLUS_CARD + part_id, "part_gained", null, true)
+		var card: CodexBanner = banner
+		card.show_discovery(words["title"], "part", words["detail"], "One too many", SURPLUS_CARD + part_id, "part_gained", null, true)
 
 
 static func surplus_card(part_id: String, paid: int) -> Dictionary:

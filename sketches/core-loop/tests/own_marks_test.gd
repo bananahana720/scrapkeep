@@ -6,6 +6,7 @@ extends SceneTree
 # the painter, `--plant-flat-lane` takes the ground away, `--plant-no-head` draws the kick as a plain cone,
 # `--plant-bare-line` leaves the dark edge away: each must turn its check red.
 
+const Player := preload("res://src/movement/player_ball.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -142,13 +143,15 @@ func _far_shapes() -> void:
 # One blow that lands in several places has the whole ring at each of them.
 func _more_places() -> void:
 	var ind: Indicator = _player.indicator
-	var high: Vector3 = _player.ball_position() + Vector3.UP * 12.0
+	var player: Player = _player
+	var high: Vector3 = player.ball_position() + Vector3.UP * 12.0
 	var places: Array[Vector3] = [high, high + Vector3.RIGHT * 10.0, high + Vector3.LEFT * 10.0]
 	ind.clear_all()
 	ind.set_shape("three", {"kind": "ring", "centre": places[0], "also": places.slice(1), "radius": 3.0, "color": Color.WHITE})
 	ind._process(0.0)
 	var corners := _corners()
 	var drawn := places.map(func(at: Vector3) -> int: return Array(corners).filter(func(v: Vector3) -> bool: return v.distance_to(at) < 4.0).size())
+	@warning_ignore("return_value_discarded")
 	_t.check("each place of one blow has its own ring", drawn[0] > 0 and drawn.count(drawn[0]) == places.size(), str(drawn))
 
 

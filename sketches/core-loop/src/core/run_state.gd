@@ -616,8 +616,8 @@ func add_part(part_id: String, source: String) -> void:
 		var paid := Fabricators.surplus_price(part_id, stage) if alive() else 0
 		add_cogs(paid)
 		if paid > 0:
-			events.cogs_collected.emit(paid, cogs)
-		events.part_surplus.emit(part_id, paid)
+			Signal(events, "cogs_collected").emit(paid, cogs)
+		Signal(events, "part_surplus").emit(part_id, paid)
 		return
 	parts.append(part_id)
 	events.part_gained.emit(part_id, source)

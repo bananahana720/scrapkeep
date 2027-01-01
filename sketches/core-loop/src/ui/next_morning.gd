@@ -19,6 +19,7 @@ const LastDay := preload("res://src/core/last_day.gd")
 const KeyGate := preload("res://src/ui/key_gate.gd")
 const MossMornings := preload("res://src/core/moss_mornings.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const Flow := preload("res://src/core/flow.gd")
 
 enum { OFF, HELD, CARD, LIFT, PAGE }
 
@@ -166,7 +167,8 @@ func last_words() -> Dictionary:
 	said["trail"] = Trail.marks(game.ctx.profile)
 	var left := LastPart.read(LeftDays.row(game.ctx))
 	# Another pilot's own part stays where it is, but nobody is sent for what they cannot wear.
-	var next: ClassDef = game.flow.next_pilot()
+	var flow: Flow = game.flow
+	var next: ClassDef = flow.next_pilot()
 	if not left.is_empty() and LastPart.fits(str(left["part"]), next.id if next != null else ""):
 		said["fetch"] = Parts.display_name(left["part"])
 	return said

@@ -12,13 +12,17 @@ extends SceneTree
 #   (g) a rack sells the last copy that fits, and shuts the hook once the ball is full.
 
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
+const Combat := preload("res://src/combat/combat.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
+const Flow := preload("res://src/core/flow.gd")
 const Game := preload("res://src/game.gd")
 const PartDef := preload("res://src/build/part_def.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Player := preload("res://src/movement/player_ball.gd")
 const Presentation := preload("res://src/presentation/presentation.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const Shop := preload("res://src/build/shop.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -37,14 +41,15 @@ func _run() -> void:
 	while game.flow == null or not game.gameplay_ready():
 		await process_frame
 	game.ctx.calm = true
-	game.flow.press_start()
-	game.flow.choose_class(0)
-	var run = game.run
+	var flow: Flow = game.flow
+	flow.press_start()
+	flow.choose_class(0)
+	var run: RunState = game.run
 	# Only the run itself is asked here. The rest of the game would put every part on.
 	var told: Array = []
 	var gained: Array = []
-	run.events.part_surplus.connect(func(id: String, paid: int) -> void: told.append([id, paid]))
-	run.events.part_gained.connect(func(id: String, _from: String) -> void: gained.append(id))
+	Signal(run.events, "part_surplus").connect(func(id: String, paid: int) -> void: told.append([id, paid]))
+	Signal(run.events, "part_gained").connect(func(id: String, _from: String) -> void: gained.append(id))
 	var counted := 0
 	var shared := 0
 	for id: String in Parts.ids():
@@ -82,45 +87,49 @@ func _run() -> void:
 
 
 func _said(game: Game) -> void:
+	var run: RunState = game.run
 	var banner: CodexBanner = game.presentation.banner
 	var id := _limited()
 	game.presentation.auto_banner = true
-	game.run.parts.assign(_copies(id, int(Parts.def(id).stack_cap)))
+	run.parts.assign(_copies(id, _most(id)))
 	for time: int in 2:
 		banner.dismiss()
-		game.run.add_part(id, "pickup")
+		run.add_part(id, "pickup")
 		_t.check("(d) time %d its card comes up, or waits for a calm moment" % (time + 1), banner.showing() or banner.has_queued(Presentation.SURPLUS_CARD + id))
 	var words := Presentation.surplus_card(id, 150)
 	_t.check("(d) it names the part and what it paid", words["title"] == Parts.display_name(id) and str(words["detail"]).contains("150 cogs"), str(words))
 
 
 func _shop(game: Game) -> void:
+	var run: RunState = game.run
 	var id := _limited()
 	var shop: Shop = game.build.shop
 	shop.inside = true
 	shop.shelf.assign([{"part_id": id, "sold": false}])
-	game.run.parts.assign(_copies(id, int(Parts.def(id).stack_cap)))
-	game.run.cogs = 99999
+	run.parts.assign(_copies(id, _most(id)))
+	run.cogs = 99999
 	var answer := shop.buy(0)
-	_t.check("(e) the shop keeps it and takes nothing", not answer["ok"] and answer["reason"] == Shop.CAPPED and game.run.cogs == 99999, str(answer))
+	_t.check("(e) the shop keeps it and takes nothing", not answer["ok"] and answer["reason"] == Shop.CAPPED and run.cogs == 99999, str(answer))
 	shop.top = {"part_id": id, "lock_class": 0, "sold": false}
 	shop.tri_terminal.assign([{"part_id": id, "sold": false}])
 	shop.tri_terminal_closed = false
 	for other: Dictionary in [shop.buy_top(), shop.buy_tri_terminal(0)]:
-		_t.check("(e) nor do its other shelves", not other["ok"] and other["reason"] == Shop.CAPPED and game.run.cogs == 99999, str(other))
+		_t.check("(e) nor do its other shelves", not other["ok"] and other["reason"] == Shop.CAPPED and run.cogs == 99999, str(other))
 
 
 func _rack(game: Game) -> void:
+	var run: RunState = game.run
 	var id := _limited()
-	var most := int(Parts.def(id).stack_cap)
+	var most := _most(id)
 	var racks: HookRacks = game.build.racks
 	racks.clear()
 	# Off to one side, so that the ball does not touch the piece.
-	var ball: Vector3 = game.player.ball_position()
+	var player: Player = game.player
+	var ball: Vector3 = player.ball_position()
 	var hook: HookRacks.Hook = racks.hang_dear(ball + Vector3.RIGHT * 12.0, Vector3.BACK, id, 1).hooks[0]
 	var sells: Array[bool] = []
 	for held: int in [most - 1, most]:
-		game.run.parts.assign(_copies(id, held))
+		run.parts.assign(_copies(id, held))
 		racks.step(ball, Vector3.ZERO, HookRacks.DEAR_WAIT_S + 1.0)
 		sells.append(hook.open)
 	_t.eq("(g) a rack sells the last that fits and no more", sells, [true, false])
@@ -129,11 +138,12 @@ func _rack(game: Game) -> void:
 
 func _doubled(game: Game) -> void:
 	var id := _limited()
-	var most := int(Parts.def(id).stack_cap)
-	var run = game.run
+	var most := _most(id)
+	var run: RunState = game.run
 	run.clear_consumables()
 	run.add_consumable(Consumables.DUPLICATOR_SPOOL)
-	game.combat.use_consumable()
+	var combat: Combat = game.combat
+	combat.use_consumable()
 	run.parts.assign(_copies(id, most - 1))
 	var cogs: int = run.cogs
 	run.add_part(id, "pickup")
@@ -142,7 +152,7 @@ func _doubled(game: Game) -> void:
 	run.add_part(id, "pickup")
 	_t.check("(f) and doubles one that fits twice", run.parts.count(id) == 2 and not Consumables.duplicator_armed(run))
 	var told: Array = []
-	run.events.part_surplus.connect(func(_id: String, paid: int) -> void: told.append(paid))
+	Signal(run.events, "part_surplus").connect(func(_id: String, paid: int) -> void: told.append(paid))
 	run.parts.assign(_copies(id, most))
 	run.damage(99999.0, "chaser")
 	run.add_part(id, "pickup")
@@ -155,6 +165,11 @@ static func _limited() -> String:
 		if def.levels.is_empty() and def.stack_rule == "linear" and def.stack_cap >= 2.0 and not Parts.is_burden(id):
 			return id
 	return ""
+
+
+static func _most(id: String) -> int:
+	var def: PartDef = Parts.def(id)
+	return int(def.stack_cap)
 
 
 static func _copies(id: String, count: int) -> Array[String]:

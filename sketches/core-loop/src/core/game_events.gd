@@ -22,6 +22,7 @@ signal part_gained(part_id: String, source: String)
 # (SignalWire.listen_part_shown). The part itself works at once.
 var part_on_its_way_s := 0.0
 # One more than the part can hold: it went for cogs instead.
+@warning_ignore("unused_signal")
 signal part_surplus(part_id: String, cogs: int)
 signal panel_gained(panel_id: String, count: int, at: Vector3, jackpot: bool)
 signal evolution_fired(part_id: String)

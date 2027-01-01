@@ -1105,7 +1105,8 @@ func _poorer(id: String, old: String) -> bool:
 
 # Found elsewhere since it was hung here, as often as the ball can hold it: one more would do nothing.
 func _full(id: String, old: String) -> bool:
-	var held: Array = ctx.run.parts.duplicate()
+	var held: Array = []
+	held.append_array(ctx.run.parts)
 	held.erase(old)
 	return Parts.stacked_out(id, held)
 

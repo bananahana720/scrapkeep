@@ -129,10 +129,14 @@ func _fetch() -> void:
 			own = part
 		elif only != "" and only != pilot and LastPart.pick([part]) == part:
 			other = part
+	var morning: NextMorning = _morning
+	@warning_ignore_start("return_value_discarded")
 	for part: String in ["long_barrel", own, other]:
 		LeftDays.put(_game.ctx, LastPart.row_of([part], "park_dam", Vector3.ZERO))
-		_t.eq("M13 %s for %s" % [part, pilot], _morning.last_words().get("fetch", ""), "" if part == other else Parts.display_name(part))
+		var said := morning.last_words()
+		_t.eq("M13 %s for %s" % [part, pilot], said.get("fetch", ""), "" if part == other else Parts.display_name(part))
 		_t.eq("M13 and %s stays where it lies" % part, LastPart.read(LeftDays.row(_game.ctx)).get("part"), part)
+	@warning_ignore_restore("return_value_discarded")
 	LeftDays.take_back(_game.ctx)
 
 

@@ -40,14 +40,16 @@ func tell(pairs: Array, wide: Array) -> void:
 		under.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(under)
 		var words := PackedStringArray()
-		for n: int in (pairs[i] as Array).size():
-			var link := THEN if n == 0 and pairs[i].size() <= 2 else TWO_OF if n == 0 else OR if pairs[i].size() <= 2 else ""
+		var pair: Array = pairs[i]
+		var two := pair.size() <= 2
+		for n: int in pair.size():
+			var link := "" if n > 0 and not two else OR if n > 0 else THEN if two else TWO_OF
 			if link != "":
 				under.add_child(_label(link, UiTokens.quiet(Palette.SAND)))
 				words.append(link)
-			var name := str(pairs[i][n]["name"]) + ("," if pairs[i].size() > 2 and n < pairs[i].size() - 1 else "")
-			under.add_child(_label(name, Palette.LEDGER_CREAM))
-			words.append(name)
+			var title := str(pair[n]["name"]) + ("," if not two and n < pair.size() - 1 else "")
+			under.add_child(_label(title, Palette.LEDGER_CREAM))
+			words.append(title)
 		said.append(" ".join(words))
 
 
