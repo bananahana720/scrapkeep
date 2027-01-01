@@ -51,7 +51,9 @@ func _rules() -> void:
 	_ok = t.check("a shot starts a chain, the same one again adds nothing", r.shoot("a") and not r.shoot("a") and r.mult == 1)
 	_ok = t.check("an unknown place is no shot", not r.shoot("x"))
 	r.wreck(10.0)
-	_ok = t.check("at x1 a machine pays no more than ever", r.pot == 0.0)
+	_ok = t.check("at x1 a machine claims the pay of the shot and no more", is_equal_approx(r.pot, TableRules.SHOT_PAY))
+	r.wreck(10.0)
+	_ok = t.check("the second one finds nothing left to claim", is_equal_approx(r.pot, TableRules.SHOT_PAY))
 	_ok = t.check("two shots are no mode yet", r.shoot("b") and r.phase == TableRules.NONE)
 	_ok = t.check("three are", r.shoot("c") and r.phase == TableRules.MODE)
 	_ok = t.check("the chain holds while the mode runs", r.tick(TableRules.LINK_S + 1.0) == 0.0 and r.mult == 3)
@@ -86,6 +88,14 @@ func _rules() -> void:
 	for id: String in alone.ids:
 		_ok = alone.shoot(id)
 	_ok = t.check("shots without a fight pay nothing", alone.tick(TableRules.MODE_S) == 0.0 and alone.mult == 0)
+	_ok = alone.shoot("a")
+	alone.wreck(0.0)
+	_ok = t.check("what a chain left behind is not claimed in the next one", is_equal_approx(alone.pot, TableRules.SHOT_PAY))
+	var all := TableRules.new(["a", "b", "c", "d", "e"])
+	for id: String in all.ids:
+		_ok = all.shoot(id)
+	all.wreck(0.0)
+	_ok = t.check("each step of a chain makes its shot worth more", is_equal_approx(all.pot, TableRules.SHOT_PAY * 15.0))
 
 
 func _rows(map_id: String) -> void:
