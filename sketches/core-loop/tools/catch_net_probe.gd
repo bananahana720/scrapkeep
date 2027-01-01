@@ -83,7 +83,7 @@ var toward := false
 var grid := false
 var falls := 0
 var every := 1
-var from := 0
+var first := 0
 var spares := true
 var fight := false
 var goal_deck := -1
@@ -122,7 +122,7 @@ func _initialize() -> void:
 		if arg.begins_with("--every="):
 			every = int(arg.trim_prefix("--every="))
 		if arg.begins_with("--from="):
-			from = int(arg.trim_prefix("--from="))
+			first = int(arg.trim_prefix("--from="))
 		if arg.begins_with("--park="):
 			park.DEFS[0]["map"] = arg.trim_prefix("--park=")
 		if arg.begins_with("--seed="):
@@ -165,7 +165,7 @@ func _run() -> void:
 		terrain.map().landing_places().landmark_deck = -1
 	if ways or toward or grid:
 		_make_plan()
-		plan.assign(range(from, plan.size(), every).map(func(i: int) -> Array: return plan[i]))
+		plan.assign(range(first, plan.size(), every).map(func(i: int) -> Array: return plan[i]))
 		count = plan.size()
 		# The landmark's deck, how many balls, the middle arch and the way out through it.
 		var arch: Vector2 = terrain.map().landing_places().gate
