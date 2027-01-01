@@ -268,7 +268,8 @@ func burst_band(skin: Node3D, band: String, going: Vector3) -> void:
 	for piece: Array in sectors:
 		var at := view.global_transform * Transform3D(Basis.IDENTITY, piece[1])
 		var out := (at.origin - middle).normalized()
-		_piece(_seen(piece[0]), (piece[0] as Mesh).get_aabb(), at, going * 0.6 + (out + Vector3.UP * 0.35) * chance.randf_range(13.0, 21.0), out.cross(Vector3.UP) * chance.randf_range(2.0, 6.0), 0.0)
+		var chip: Mesh = piece[0]
+		_piece(_seen(chip), chip.get_aabb(), at, going * 0.6 + (out + Vector3.UP * 0.35) * chance.randf_range(13.0, 21.0), out.cross(Vector3.UP) * chance.randf_range(2.0, 6.0), 0.0)
 	_shake(0.45, 0.5)
 	# Dry dust from under the bronze, and sparks where it tore.
 	_puff(middle, 50, Vector2(5.0, 5.0), DUST, Color(DUST, 0.0), Vector3.UP, 180.0, Vector2(8.0, 20.0), 1.2)
