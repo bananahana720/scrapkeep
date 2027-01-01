@@ -351,14 +351,14 @@ test("a run fetches GitHub's merge, posts the result once and a stale merge is n
     // quirk: a stand-in that is red for the old test always, and for the new one where the branch's file "new" lies.
     writeFileSync(
       path.join(dir, "src/scripts/sketch-smoke.mjs"),
-      `import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+      `import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const names = process.argv.filter((word) => word.endsWith("_test"));
 const ok = (name) => process.env.SMOKE_LONG_LIMITS === "1" &&
-  process.env.SMOKE_SOLO_JOBS * 2 === Number(process.env.SMOKE_JOBS) &&
   (name === "bot_test" || (name === "new_red_test" && !existsSync("new")));
 const label = process.argv[process.argv.indexOf("--receipt") + 1];
+appendFileSync("../../solo", process.env.SMOKE_SOLO_JOBS + " " + names.join() + "\\n");
 mkdirSync("artifacts/local/receipts", { recursive: true });
 writeFileSync("artifacts/local/receipts/" + label + "-x.json", JSON.stringify({ head,
   results: names.map((name) => ({ label: "core-loop res://tests/" + name + ".gd", ok: ok(name) })) }));
@@ -458,6 +458,18 @@ process.exit(1);
     const said = readFileSync(path.join(dir, "posted"), "utf8");
     assert.ok(said.includes(WHOLE_CONTEXT) && said.includes("state=failure"), said);
     assert.match(said, /1 of 3 new red: new_red_test/);
+    const widths = readFileSync(path.join(dir, "solo"), "utf8").trim().split("\n").sort();
+    assert.deepEqual(
+      widths,
+      [
+        "1 bot_test",
+        "1 new_red_test,old_red_test",
+        "1 new_red_test,old_red_test",
+        "4 new_red_test",
+        "4 old_red_test",
+      ],
+      "only a first look crowds the solo tests, and never the bots",
+    );
 
     const counts = ["0/2", "1/2"].map((share) => {
       rmSync(path.join(dir, "posted"));

@@ -340,6 +340,7 @@ console.log(names.map((file) => file.slice(0, -3)).join(","));
 `;
 
 // quirk: a test the trunk does not have yet is left out there; with none left the empty receipt says so.
+// quirk: only a first look may crowd the solo tests. A test that is red from the load alone must not pass for a known red.
 const PART = `[ -n "$names" ] || names=$("$node" -e '${PICK}' ${SKETCH}/tests "$part")
 tests=()
 for name in \${names//,/ }; do
@@ -350,7 +351,9 @@ if [ \${#tests[@]} = 0 ]; then
   printf '{"head":"%s","results":[]}' "$(git rev-parse HEAD)" > "artifacts/local/receipts/whole-$run-none.json"
   exit 0
 fi
-export SMOKE_LONG_LIMITS=1 SMOKE_JOBS="$slots" SMOKE_SOLO_JOBS=$(( slots > 3 ? slots / 2 : 1 ))
+solo=1
+case "$part" in shard*) [ "$slots" -lt 4 ] || solo=$((slots / 2));; esac
+export SMOKE_LONG_LIMITS=1 SMOKE_JOBS="$slots" SMOKE_SOLO_JOBS="$solo"
 exec "$node" scripts/sketch-smoke.mjs --sketch core-loop --receipt "whole-$run" "\${tests[@]}"
 `;
 
