@@ -31,6 +31,8 @@ var _fire := false
 var _music := true
 # The machines this park sends of its own accord. Without it a mix of all worlds, half of it drones.
 var _own := true
+# Leaves the park's own machines at their posts.
+var _posts := false
 var _kinds: Array[String] = []
 var _out := ""
 var _recording := false
@@ -52,6 +54,7 @@ func _initialize() -> void:
 			"--seconds": _seconds = float(value)
 			"--fire": _fire = true
 			"--mixed": _own = false
+			"--posts": _posts = true
 			"--hz": Engine.physics_ticks_per_second = int(value)
 			"--no-music": _music = false
 			"--out": _out = value
@@ -145,8 +148,9 @@ func _run() -> void:
 		await process_frame
 	for _i in SETTLE_TICKS:
 		await physics_frame
-	for enemy in get_nodes_in_group("enemy"):
-		enemy.queue_free()
+	if not _posts:
+		for enemy in get_nodes_in_group("enemy"):
+			enemy.queue_free()
 	_game.ctx.calm = false
 	var home: Vector3 = _game.player.ball_position()
 	var report := []
