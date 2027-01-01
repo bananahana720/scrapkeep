@@ -748,7 +748,7 @@ func _move(delta: float, desired: Vector3) -> void:
 		and _on_its_feet() and _knocked_speed() < 1.0 and EnemyMotion.active()
 	_boots.advance(delta, global_position - before, _crew.global_transform, EnemyMotion.motion_scale if walking else 0.0)
 	if drawn_near() and _on_its_feet():
-		_contacts.project(reaction_pivot.transform * _crew.transform, get_floor_normal(), _boots.sole(0), _boots.sole(1))
+		_contacts.project(reaction_pivot.transform * _crew.transform, _footing_normal(), _boots.sole(0), _boots.sole(1))
 	else:
 		_contacts.hide()
 

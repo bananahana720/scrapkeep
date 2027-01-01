@@ -253,7 +253,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if drawn_near() and _on_its_feet():
 		_contacts.project(reaction_pivot.transform * _swivel.transform * _cart.transform,
-			get_floor_normal(), OwlSling.WHEEL_LEFT, OwlSling.WHEEL_RIGHT)
+			_footing_normal(), OwlSling.WHEEL_LEFT, OwlSling.WHEEL_RIGHT)
 	else:
 		_contacts.hide()
 
