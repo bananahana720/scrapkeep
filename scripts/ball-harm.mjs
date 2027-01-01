@@ -22,10 +22,17 @@ const HITS = [
 ];
 // quirk: this only passes on a blow whose own place has its row.
 const WIRES = /\b(?:hit_player|counter_hit)\.connect\(_/;
-// quirk: no harm in these: the run keeps its own books, and a yard or an experiment is no part of the game.
+// quirk: no harm in these: the run keeps its own books, and a yard is no part of the game, and an experiment cannot be switched on in an exported one (`experimentsShut` makes sure).
+const EXPERIMENT = /^src\/experimental\//;
 const ELSEWHERE = /^src\/(?:dev|experimental)\/|^src\/core\/run_state\.gd$/;
 
-// quirk: A mark lies on the ground (docs/DESIGN.md), and the blow asks that same mark whether the ball is in it. `s` names the constant that says how long it fills: [file, NAME] when it stands in another file, several for the shortest of them. `pace` names how much faster than that its clock can run. `asks` is the function that puts the question, when it is not the one that strikes.
+// quirk: `experimental_override` is for tests alone: nothing in the game may set it.
+const experimentsShut = (text) =>
+  /func _experimental_asked\(\)[^\n]*\n\tif not OS\.has_feature\("editor"\):\n\t\treturn false\n/.test(
+    text,
+  ) && /if not experimental_override and \(test_mode or not _experimental_asked\(\)/.test(text);
+
+// quirk: A mark lies on the ground (docs/DESIGN.md), and the blow asks that same mark whether the ball is in it. `s` names the constant that says how long it fills: [file, NAME] when it stands in another file, several for the shortest of them. `pace` names how much faster than that its clock can run. `world` is the name the recorder of the runs knows it by, in `worldCauses`. The time is the one the code asks for. That a busy machine still shows all of it is for a test in the running game. `asks` is the function that puts the question, when it is not the one that strikes.
 const mark = (s, more = {}) => ({ by: "mark", s, ...more });
 // quirk: Another sign that a player sees for that long: `sign` says which.
 const sign = (s, text, more = {}) => ({ by: "sign", s, sign: text, ...more });
@@ -183,13 +190,14 @@ export const BALL_HARM = {
     },
   ),
   "src/world/great_round.gd roll": sign(
-    [["src/presentation/great_view.gd", "SHADOW_S"]],
+    [["src/world/great_ball.gd", "SHADOW_S"]],
     "its shadow runs on before it, grit hops and it rumbles",
-    { pace: ["src/world/great_round.gd", "FASTEST"] },
+    { pace: ["src/world/great_round.gd", "FASTEST"], world: "great_ball" },
   ),
   "src/presentation/great_boss.gd enter_arena": sign(
-    [["src/presentation/great_view.gd", "SHADOW_S"]],
+    [["src/world/great_ball.gd", "SHADOW_S"]],
     "its shadow runs on before it",
+    { world: "great_ball" },
   ),
 
   "src/combat/combat.gd _on_player_hit": door(),
@@ -230,8 +238,9 @@ export const BALL_HARM = {
     },
   ),
   "src/world/world.gd _set_crews_to_work": sign(
-    [["src/presentation/great_view.gd", "SHADOW_S"]],
+    [["src/world/great_ball.gd", "SHADOW_S"]],
     "its shadow runs on before it, and the signs at a road turn red",
+    { world: "great_ball" },
   ),
   "src/world/world.gd _step_cut_governor": drain(
     "STALL_HP_PER_S",
@@ -370,6 +379,18 @@ export function ballHarm(rels, read, rows = BALL_HARM, fairness = FAIRNESS) {
         1,
         `${key.split(" ")[1]} hurts the ball no more. Take its row out of scripts/ball-harm.mjs`,
       );
+  for (const rel of rels) {
+    if (!rel.startsWith("src/") || !rel.endsWith(".gd")) continue;
+    const text = read(rel);
+    if (rel === "src/game.gd" && rels.some((one) => EXPERIMENT.test(one)) && !experimentsShut(text))
+      add(
+        rel,
+        1,
+        "an exported game can switch on src/experimental, whose blows have no warning. Keep the `editor` check first in _experimental_asked",
+      );
+    if (/\bexperimental_override\s*=(?!=)/.test(text))
+      add(rel, 1, "experimental_override is set in the game. Only a test may do that");
+  }
   return { findings, list };
 
   function check(rel, name, lines, at, row) {
@@ -411,6 +432,12 @@ export function ballHarm(rels, read, rows = BALL_HARM, fairness = FAIRNESS) {
           `${name} hurts the ball without asking its mark first (\`contains\` in ${asks}). A ball outside the mark must be safe`,
         );
     }
+    if (row.world && !fairness.worldCauses.includes(row.world))
+      add(
+        rel,
+        line,
+        `${name}: ${row.world} is not in worldCauses of scripts/challenge/fairness.json, so a run it ends reads "unknown"`,
+      );
     if (inBoss(rel))
       for (const source of row.boss ?? [""])
         if (!fairness.bossAttacks[source])

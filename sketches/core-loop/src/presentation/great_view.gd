@@ -15,10 +15,6 @@ const FELT_M := 170.0
 const FELT := {"long": 0.34, "short": 0.16}
 const GRIND_EVERY_S := 1.1
 const GRIND_HEARD_M := 90.0
-# So many seconds before it, long drawn and round in front, made of patches one behind the other.
-const SHADOW_S := 2.8
-const SHADOW_PATCHES := 10
-const SHADOW_WIDE_M := 25.0
 const SHADOW_DARK := Vector2(0.55, 0.97)
 const GRIT := 150
 const GRIT_EVERY_M := 0.45
@@ -227,7 +223,7 @@ static func _scatter(at: float) -> float:
 static func shadow_under(on: Node3D, layers := 0xFFFFF) -> Array[Decal]:
 	var out: Array[Decal] = []
 	var dark := ImageTexture.create_from_image(_shadow_picture())
-	for i in SHADOW_PATCHES:
+	for i in GreatBall.SHADOW_PATCHES:
 		var patch := Decal.new()
 		patch.texture_albedo = dark
 		patch.cull_mask = layers
@@ -239,21 +235,16 @@ static func shadow_under(on: Node3D, layers := 0xFFFFF) -> Array[Decal]:
 
 
 func _show_shadow() -> void:
-	var soon: Array[Dictionary] = []
-	for i in SHADOW_PATCHES:
-		soon.append(stone.path.where(stone.clock + SHADOW_S * (i + 1.0) / SHADOW_PATCHES))
-	lay_shadow(_shadow, soon)
+	lay_shadow(_shadow, stone.soon())
 
 
-# `soon` is where the stone will be, its "at", "way" and "speed", at even steps up to SHADOW_S from now.
+# `soon` as great_ball.gd gives it.
 static func lay_shadow(patches: Array[Decal], soon: Array[Dictionary]) -> void:
 	for i in patches.size():
-		var far := (i + 1.0) / SHADOW_PATCHES
-		var there := soon[i]
-		var way := Vector3(there.way.x, 0.0, there.way.z).normalized()
+		var far := (i + 1.0) / GreatBall.SHADOW_PATCHES
 		var patch := patches[i]
-		patch.size = Vector3(SHADOW_WIDE_M * sqrt(maxf(0.06, 1.0 - far * far)), 16.0, maxf(there.speed * SHADOW_S / SHADOW_PATCHES * 2.0, 4.0))
-		patch.transform = Transform3D(Basis(way.cross(Vector3.UP), Vector3.UP, -way), there.at)
+		patch.size = GreatBall.shadow_size(i, soon[i].speed)
+		patch.transform = GreatBall.shadow_lies(soon[i])
 		patch.modulate = Color(1, 1, 1, lerpf(SHADOW_DARK.y, SHADOW_DARK.x, far))
 
 

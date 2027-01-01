@@ -85,6 +85,36 @@ test("a boss's blow that the recorder of the runs would call unknown turns red",
   );
 });
 
+test("a blow of the world that the recorder would call unknown turns red", () => {
+  const rows = { [`${FILE} _go_live`]: { by: "mark", s: "WARN", world: "great_ball" } };
+  assert.deepEqual(red(PLAIN, rows), []);
+  assert.match(
+    red(PLAIN, rows, FILE, { ...FAIRNESS, worldCauses: [] })[0],
+    /great_ball is not in worldCauses/,
+  );
+});
+
+test("an exported game that can switch the experiments on turns red", () => {
+  const shut = [
+    "func _attach_experimental() -> void:",
+    "\tif not experimental_override and (test_mode or not _experimental_asked()):",
+    "\t\treturn",
+    "static func _experimental_asked() -> bool:",
+    '\tif not OS.has_feature("editor"):',
+    "\t\treturn false",
+    "",
+  ].join("\n");
+  const says = (text) =>
+    ballHarm(
+      ["src/game.gd", "src/experimental/a.gd"],
+      (rel) => (rel === "src/game.gd" ? text : ""),
+      {},
+    ).findings.map((item) => item.message);
+  assert.deepEqual(says(shut), []);
+  assert.match(says(shut.replace('"editor"', '"pc"'))[0], /can switch on src\/experimental/);
+  assert.match(says(`${shut}\texperimental_override = true\n`)[0], /Only a test may do that/);
+});
+
 test("what is down as harmless keeps the line that makes it so", () => {
   const rows = { [`${FILE} f`]: { by: "safe", why: "never the last", holds: /maxf\(1\.0,/ } };
   assert.deepEqual(red("func f():\n\trun.hp = maxf(1.0, run.hp - 5.0)", rows), []);

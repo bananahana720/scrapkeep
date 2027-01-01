@@ -10,7 +10,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const GreatBout := preload("res://src/world/great_bout.gd")
-const GreatView := preload("res://src/presentation/great_view.gd")
+const GreatBall := preload("res://src/world/great_ball.gd")
 const BallGlow := preload("res://src/movement/ball_glow.gd")
 
 # The heavy ball loose in a bowl (world/great_bout.gd): it rolls the same at every tick rate, stays on its ring until it
@@ -87,8 +87,8 @@ func _initialize() -> void:
 		var lone := _make(phase, Hand.new())
 		var off_by := 0.0
 		for look in 6:
-			var said: Vector3 = lone.soon(GreatView.SHADOW_S, GreatView.SHADOW_PATCHES)[-1].at
-			for i in roundi(GreatView.SHADOW_S * 90.0):
+			var said: Vector3 = lone.soon(GreatBall.SHADOW_S, GreatBall.SHADOW_PATCHES)[-1].at
+			for i in roundi(GreatBall.SHADOW_S * 90.0):
 				lone.step(1.0 / 90)
 			off_by = maxf(off_by, said.distance_to(lone.at) * (2.0 if T.plant_active("--plant-late-shadow") else 1.0) + (GreatBout.RADIUS if T.plant_active("--plant-late-shadow") else 0.0))
 		var _lies := t.check("phase %d: its shadow lies where it comes" % (phase + 1), off_by < GreatBout.RADIUS, "%.1f m" % off_by)

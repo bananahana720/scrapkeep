@@ -142,6 +142,7 @@ func setup(ball_ref, plan: Dictionary, ground: Callable) -> void:
 	_ground = ground
 	_body = GreatBody.new()
 	add_child(_body)
+	add_to_group("world_telegraphs")
 	begin(GROOVE)
 
 
@@ -226,6 +227,11 @@ func soon(seconds: float, count: int) -> Array[Dictionary]:
 			there = _on_ground(there + on * part)
 		out.append({"at": there, "way": on.normalized(), "speed": on.length()})
 	return out
+
+
+# The same warning as a stone on its round gives.
+func telegraphs(spot: Vector3) -> Array:
+	return GreatBall.warns(self, to_local(spot), soon(GreatBall.SHADOW_S, GreatBall.SHADOW_PATCHES))
 
 
 func _physics_process(delta: float) -> void:
