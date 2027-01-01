@@ -8,11 +8,13 @@ const PIP_R := 9.0
 const LABEL_H := 28.0
 const SWITCH := Vector2(44.0, 24.0)
 const CHEVRON := 7.0
+const CHEVRON_W := 44.0
 
 var words := ""
 var value := ""
 var pip := NONE
 var stacked := false
+var _lower := false
 
 
 func _init(action_id := "", key_id := "", row_words := "") -> void:
@@ -28,6 +30,34 @@ func stack() -> void:
 	_plates()
 	if _backing != null:
 		_backing.sync()
+
+
+func _gui_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.button_index == MOUSE_BUTTON_LEFT:
+		if click.pressed:
+			_lower = chevron_rect(-1).has_point(click.position)
+		elif not Rect2(Vector2.ZERO, size).has_point(click.position):
+			_lower = false
+
+
+# True once after a click on the left chevron: the row goes down a step instead of up.
+func take_lower() -> bool:
+	var was := _lower
+	_lower = false
+	return was
+
+
+func chevron_rect(direction: int) -> Rect2:
+	if not stacked or value == "" or disabled:
+		return Rect2()
+	var field := field_rect()
+	var right := field.end.x - _inset() + CHEVRON
+	return Rect2(right - CHEVRON_W * (2.0 if direction < 0 else 1.0), field.position.y, CHEVRON_W, field.size.y)
+
+
+func _inset() -> float:
+	return float(UiTokens.GAP_XXL) + 4.0 if hand == UiTokens.Hand.ROGUE else float(UiTokens.GAP_XL)
 
 
 func plate_rect() -> Rect2:
@@ -119,7 +149,7 @@ func _draw_field() -> void:
 	var field := field_rect()
 	var mid := field.position.y + field.size.y * 0.5
 	var ink := UiTokens.disabled(UiTokens.TEXT) if disabled else UiTokens.TEXT
-	var inset := float(UiTokens.GAP_XXL) + 4.0 if hand == UiTokens.Hand.ROGUE else float(UiTokens.GAP_XL)
+	var inset := _inset()
 	var x := inset
 	if pip != NONE:
 		var track := Rect2(Vector2(x, mid - SWITCH.y * 0.5), SWITCH)
@@ -142,9 +172,8 @@ func _draw_field() -> void:
 	if disabled:
 		_padlock(Vector2(field.end.x - inset - 16.0, mid - 9.0), ink)
 	elif value != "":
-		var right := field.end.x - inset
-		_chevron(Vector2(right - CHEVRON * 3.0, mid), -1, ink)
-		_chevron(Vector2(right, mid), 1, ink)
+		for direction: int in [-1, 1]:
+			_chevron(Vector2(chevron_rect(direction).get_center().x + CHEVRON * 0.5 * direction, mid), direction, ink)
 
 
 func _capsule(rect: Rect2, fill: Color, edge: Color) -> void:

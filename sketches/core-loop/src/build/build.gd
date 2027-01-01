@@ -16,6 +16,7 @@ const Elements := preload("res://src/build/elements.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const PairSeat := preload("res://src/build/pair_seat.gd")
 const RamWave := preload("res://src/build/ram_wave.gd")
+const TornTools := preload("res://src/build/torn_tools.gd")
 const Parts := preload("res://src/build/parts.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
@@ -102,12 +103,14 @@ var field_rig := FieldRig.new()
 var accretion
 var pair_seat: PairSeat
 var waves: RamWave
+var torn_tools: TornTools
 var panel_shell
 var dropper = Panels.Dropper.new()
 var panel_rng := RandomNumberGenerator.new()
 var scrap_rng := RandomNumberGenerator.new()
 var chain_rng := RandomNumberGenerator.new()
 const GATE_CARDS := "gate_cards"
+const TABLE_CLEARED := "park_table_cleared"
 const LOOT := "loot"
 const LAID := "laid_scrap"
 const LYING := "lying"
@@ -277,6 +280,10 @@ func setup(ctx_ref) -> void:
 	waves = RamWave.new()
 	ctx.root.add_child(waves)
 	waves.setup(ctx.terrain)
+	torn_tools = TornTools.new()
+	@warning_ignore("unsafe_method_access")
+	ctx.root.add_child(torn_tools)
+	torn_tools.setup(ctx)
 	panel_shell = PanelShell.new()
 	ctx.player.roll_node().add_child(panel_shell)
 	panel_shell.warm_views()
@@ -1691,6 +1698,12 @@ func job_paid(at: Vector3) -> void:
 		scrap.drop_panel(at, Panels.draw(panel_rng, _class_id()))
 
 
+# Every shot of the park's table was made once: the way out hangs one part more.
+func table_cleared() -> void:
+	var given: ParkGiven = ctx.given
+	given.take(TABLE_CLEARED)
+
+
 # In hand, the panel goes straight to the pilot instead of on the ground.
 func overtime_paid(at: Vector3, rings: int, finds: Array = [], in_hand := false) -> void:
 	if scrapless() or rings <= 0:
@@ -1893,6 +1906,11 @@ func _on_flow_changed(state: String) -> void:
 		picks += Parts.roll_high_impact(_offer_rng("challenge_stake"), stake_rarities, _class_id(), ctx.run.parts, stake_rolls, picks, prior, stage, stake_rolls >= 2, tree)
 	if ctx.run.override_on("warden_extra_cobalt"):
 		picks += Parts.roll_high_impact(_offer_rng("override_cobalt"), ["rare"], _class_id(), ctx.run.parts, 1, picks, prior, stage, false, tree)
+	# Every shot of the park's table was made: one more part to choose from.
+	var told: Object = ctx
+	var given: ParkGiven = told.get(&"given")
+	if given != null and given.taken(TABLE_CLEARED):
+		picks += Parts.roll_high_impact(_offer_rng("park_table"), ["rare"], _class_id(), ctx.run.parts, 1, picks, prior, stage, false, tree)
 	for part_id in picks:
 		note_offered(part_id)
 	picks += _hotwire_gate_ids()

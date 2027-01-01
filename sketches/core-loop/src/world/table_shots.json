@@ -1,0 +1,20 @@
+{
+	"park_dam": [
+		{"id": "lane_west", "at": [-33, 363]},
+		{"id": "lane_east", "at": [46, 363]},
+		{"id": "lane_haul", "at": [133, 378]},
+		"apron_kicker",
+		{"id": "yard_west", "at": [-45, 492]},
+		"apron_overlook_geyser",
+		"haul_geyser"
+	],
+	"park_flume": [
+		"flume_slabs",
+		"ring_line",
+		"weir_surge",
+		"mesa_geyser",
+		"siphon_camp",
+		"weir_valve",
+		"gorge_geyser"
+	]
+}

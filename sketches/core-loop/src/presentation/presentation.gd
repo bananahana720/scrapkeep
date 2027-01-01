@@ -10,7 +10,10 @@ const StokerView := preload("res://src/presentation/stoker_view.gd")
 const SweeperView := preload("res://src/presentation/sweeper_view.gd")
 const GreatView := preload("res://src/presentation/great_view.gd")
 const Juice := preload("res://src/presentation/juice.gd")
+const RamReady := preload("res://src/presentation/ram_ready.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
+const TornTools := preload("res://src/build/torn_tools.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const DullHit := preload("res://src/presentation/dull_hit.gd")
@@ -19,6 +22,7 @@ const LineView := preload("res://src/presentation/line_view.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
 const StatusMarks := preload("res://src/presentation/status_marks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
+const ThrowMark := preload("res://src/presentation/throw_mark.gd")
 const WarningLamps := preload("res://src/presentation/warning_lamps.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const LensIndoors := preload("res://src/presentation/lens_indoors.gd")
@@ -100,6 +104,7 @@ var player_fx
 var weapon_eject: WeaponEjectFx
 var line_view
 var dull_hit
+var ram_ready: RamReady
 var grapple_rig
 var ball_break: BallBreak
 var status_marks
@@ -209,6 +214,8 @@ func setup(ctx_ref, staged := false) -> void:
 	PitHoistLook.set_park_rock(WorldSurface.rock)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
+	var tools: TornTools = ctx.build.torn_tools
+	tools.dress(MachineBody.part_view)
 	if staged:
 		await get_tree().process_frame
 	if ctx.events != null and ctx.events.has_signal("stage_entered"):
@@ -273,6 +280,9 @@ func setup(ctx_ref, staged := false) -> void:
 	dull_hit = DullHit.new()
 	add_child(dull_hit)
 	dull_hit.setup(ctx, juice)
+	ram_ready = RamReady.new()
+	add_child(ram_ready)
+	ram_ready.setup(ctx, audio, juice)
 	if staged:
 		await get_tree().process_frame
 	status_marks = StatusMarks.new()
@@ -281,6 +291,9 @@ func setup(ctx_ref, staged := false) -> void:
 	armour_marks = ArmourMarks.new()
 	add_child(armour_marks)
 	armour_marks.setup(ctx)
+	var throw_mark := ThrowMark.new()
+	add_child(throw_mark)
+	throw_mark.setup(ctx.spawner.machine_throw)
 	warning_lamps = WarningLamps.new()
 	add_child(warning_lamps)
 	warning_lamps.setup(ctx)

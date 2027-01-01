@@ -104,7 +104,7 @@ const KIND_AXES := {
 	"dispatcher": ["spread"],
 	"chaser": ["fuse"],
 	"burrower": ["fuse"],
-	"kite_drone": ["fuse", "range", "air"],
+	"kite_drone": ["fuse", "spread", "air"],
 	"winch_drone": ["range"],
 	"lobber": ["range"],
 	"line_cutter": ["range"],
@@ -112,6 +112,15 @@ const KIND_AXES := {
 	"mag_trapper": ["cc"],
 	"anchor_crew": ["cc"],
 	"netcaster": ["air", "cc"],
+	"drill_crew": ["plating"],
+	"prop_crew": ["plating"],
+	"pit_jaw": ["cc"],
+	"powder_car": ["fuse"],
+	"tail_loader": ["range"],
+	"pourer": ["range"],
+	"ballast_heavy": ["plating"],
+	"gap_net": ["air"],
+	"toller": ["spread"],
 }
 
 const PACK_WEIGHT := 1.5

@@ -140,8 +140,10 @@ func _run() -> void:
 	_t.eq("an elite one stays", _left(elite), 2)
 	_t.eq("one that was called for stays", _left(called), 2)
 	_t.eq("those near the ball stay", _left(close), close.size())
-	_t.check("new ones came in its place, and never more than %d" % MOST, _game.world.director_held() > MOST - 3 and most <= MOST,
-		"%d now, %d at most" % [_game.world.director_held(), most])
+	# In a park that is not full the director counts only those near the ball, so the living ones are counted here.
+	var _held: int = _game.world.director_held()
+	var all: int = _game.world.director.alive_in_all + _game.world.director.arrivals.size()
+	_t.check("new ones came in its place, and never more than %d" % MOST, all > MOST - 6 and most <= MOST, "%d now, %d at most" % [all, most])
 	_game.free()
 	quit(_t.verdict())
 

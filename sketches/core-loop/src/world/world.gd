@@ -97,8 +97,11 @@ const KitDressing := preload("res://src/world/kit_dressing.gd")
 const StayPlace := preload("res://src/world/stay_place.gd")
 const HomeRide := preload("res://src/world/home_ride.gd")
 const WardenRelease := preload("res://src/world/warden_release.gd")
+const ParkTable := preload("res://src/world/park_table.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 const PartGuard := preload("res://src/world/part_guard.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
+const LeftPost := preload("res://src/world/left_post.gd")
 const HungLine := preload("res://src/world/hung_line.gd")
 const WorkCrew := preload("res://src/world/work_crew.gd")
 const CanalRake := preload("res://src/world/canal_rake.gd")
@@ -316,6 +319,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.root.add_child(tick_watch)
 	tick_watch.setup(ctx)
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	LeftPost.listen(ctx)
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.reward_chosen.connect(_on_reward_chosen)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
@@ -1069,13 +1073,22 @@ func _host_park_works(map) -> void:
 	_release_park_works()
 	if not "park" in map:
 		return
-	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease, PartGuard]:
+	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease, PartGuard, ParkTable]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
 			InPieces.then(func(): host_work(kind, row))
+	InPieces.then(func() -> void: _post_left_part(map))
 	var ride_row := HomeRide.row_of(String(map.park.get("map", "")))
 	if not ride_row.is_empty():
 		InPieces.then(func(): host_work(HomeRide, ride_row))
+
+
+# Who wears the part that the last run left in this park.
+func _post_left_part(map: ParkMap) -> void:
+	var row := LeftPost.row_in(ctx, map)
+	if not row.is_empty():
+		host_work(PartGuard, row)
+		LeftPost.watch(ctx, _park_works[-1])
 
 
 # One of them. It leaves with the park.
@@ -1278,6 +1291,8 @@ const UNSEEN_S := 5.0
 # While a horde waits for room those it left behind go sooner: so far off, and out of the picture for so long.
 const LEFT_M := 60.0
 const LEFT_S := 2.0
+# So far off one is a few pixels high: then it goes though it is in the picture.
+const LOST_M := 110.0
 # How often every far pack is looked for, each in its turn.
 const SEEN_LOOK_S := 0.25
 # When a far pack was last in the picture, by its number.
@@ -1321,6 +1336,8 @@ func _make_room() -> int:
 		var stays: bool = gap <= (LEFT_M if horde_waits else Director.ROOM_M) or enemy.has_meta("elite_pack") or enemy.has_meta("yard_crew") or enemy.has_meta("called_by") \
 			or director.stage_time - float(_pack_seen.get(pack, -INF)) < (LEFT_S if horde_waits else UNSEEN_S) or _wounded(enemy) or activities.keeps(enemy) \
 			or camera != null and _in_the_picture(camera, enemy.global_position + Vector3.UP * SEEN_AT_M)
+		if horde_waits and gap > LOST_M and not (enemy.has_meta("elite_pack") or enemy.has_meta("yard_crew") or enemy.has_meta("called_by") or activities.keeps(enemy)):
+			stays = false
 		gaps[pack] = -INF if stays else minf(gap, gaps.get(pack, INF))
 		packs.get_or_add(pack, []).append(enemy)
 	var farthest := -1
@@ -2317,7 +2334,8 @@ func director_held(dismiss_left := false) -> int:
 				and Director.leaves(spot, ball) and not dead:
 			dismiss(enemy)
 			continue
-		living += int(not dead)
+		# Those at a post far from the ball belong to the park and take no place from the others.
+		living += int(not dead and (enemy.has_meta("pack_seq") or spot.distance_to(ball) <= Director.HOLD_M))
 		if activities.keeps(enemy):
 			continue
 		total += 1
@@ -2603,8 +2621,7 @@ func _step_director(delta: float) -> void:
 	var v: Vector3 = ctx.player.state.velocity
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
-	var flow: Object = ctx.flow
-	var big_fight: bool = flow.call("state_name") in Crews.BIG_FIGHTS
+	var big_fight: bool = park_flow.call("state_name") in Crews.BIG_FIGHTS
 	if is_instance_valid(crews):
 		crews.big_fight = big_fight
 	var pack_director: Director = director

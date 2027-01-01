@@ -15,6 +15,18 @@ How Scrapkeep moves, reads, looks and sounds, and how to prove it. Read this bef
 
 Checked in part by `world_momentum_test.gd`, `ball_never_held_test.gd` and `camera_aim_rest_test.gd`. They do not cover every machine or map, so a pass does not prove a new thing safe. A new force on the ball must be added to the first one.
 
+## The park as a table
+
+A park plays like a pinball table on top of the fight. Every park with rows in `table_shots.json` is one; the dial `park.table` turns it off.
+
+- **Shot:** five to eight places the park already has. The ball makes one by going through it at 16 m/s or more, faster than a ball rolls by itself on the flat, and so does a machine that is thrown through it. The mouth is 12 m wide. A light is a ring of cream arrow heads while the shot is open and a closed teal band once it is made. Four lamps on posts stand round it, seen from afar, and drop like drop targets. Amber stays the goal's.
+- **Chain:** each different shot within 15 s raises the chain by one, up to x5. Every open gate says so: one teal lamp burns under its rail for each step, and the rail gets shorter as the time of the chain, the mode or the peak runs out. The same shot again adds nothing. A machine beaten gives the chain a second back. While a mode or a peak runs the chain holds.
+- **Mode, then peak:** a chain of three starts a mode and calls the horde, from where the ball rolls to. The player chooses when. A horde that still rests comes as soon as it can while the mode runs. Six machines beaten in it start the peak. Each has its own time, and its end lights every shot again.
+- **Pay:** a chain pays for the machines beaten in it, more for each step, and only when it ends. The first two peaks in a park each drop a piece for the build. Shots alone pay nothing, so nobody circles an empty park. Every shot of a park made once hangs one more part at the way out; a run that is continued makes them again. Taking the part at the way out pays the running chain.
+- A shot never touches the ball or the camera, no danger stands on one, and none lies so close to the Warden's ring that a ball rolls on into it: his fight stops the hordes.
+
+`table_shots.json` names each park's shots, `park_shots_test.gd` checks them: all there, of two kinds or more, three of them close enough for one chain.
+
 ## Danger
 
 - Nothing hides a danger, not even its own warning. The warning comes early enough to act on and tells the truth: a ring is full when the blow lands.
@@ -49,6 +61,9 @@ The full screen rules, with their sources, checks and gaps, are P1 to P12 in [pr
 
 - Weathered, physically based materials under grounded light. Study photographs of the real thing first, then compare your render with them side by side.
 - Form follows play: a pilot, tool or enemy looks like what it does.
+- Pilots are one cast. Sable and Rivet set the measure, and every pilot keeps to it: the same seat, joints and clip names; a large head, a short body, short bent legs, bent elbows and both hands on the controls at rest; round wet eyes with lids; fur in clumps, worn cloth, leather and metal from the same recipes (`tools/blender/pilots/`).
+- A pilot's animal reads from its outline at 20 metres, by at most three marks. The marks differ between pilots: no two share an ear shape, a tail or a head shape. Colour helps, but never carries it alone.
+- A pilot's body moves in order: hips, chest, head, then arms, then whatever hangs loose. The eyes stay level while the body turns. No joint bends past what its animal and a seated worker could do.
 - Small fakes are noticed, even one tree in the background. No grey boxes, floating props, hard seams or flicker.
 - A big thing between the camera and the ball gives up its surface, not the ball's place and not the camera's.
 

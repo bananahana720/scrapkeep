@@ -11,6 +11,7 @@ const Chaser := preload("res://src/combat/chaser.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const LastPilot := preload("res://src/core/last_pilot.gd")
 const CampHub := preload("res://src/world/camp_hub.gd")
 const WeaponFeelRegistry := preload("res://src/core/weapon_feel_registry.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -523,10 +524,7 @@ func _init_pilot_index() -> void:
 	if defs.is_empty():
 		_pilot_index = 0
 		return
-	var want := ""
-	var profile: Object = ctx.profile if ctx != null else null
-	if profile != null and profile.has_method("last_pilot"):
-		want = String(profile.call("last_pilot"))
+	var want := LastPilot.id(ctx)
 	for i in defs.size():
 		if String(defs[i].id) == want:
 			_pilot_index = i

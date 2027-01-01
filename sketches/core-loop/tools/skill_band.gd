@@ -36,7 +36,7 @@ static var quiet := false
 static var last_refusal := ""
 
 
-static func make(band_name: String, attempt_number: int, seed_value: int):
+static func make(band_name: String, attempt_number: int, seed_value: int) -> Variant:
 	var key := band_name
 	if not BANDS.has(key):
 		var message := "skill_band: unknown band '%s'; use expert, learner, novice or newcomer" % band_name

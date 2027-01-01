@@ -34,7 +34,7 @@ A draft pull request skips affected Godot tests: push finished pieces, mark it r
 - `npm run sketch:lint` — GDScript, layer and word-budget lint.
 - `npm run sketch:load -- --base ORIG_HEAD` — after a merge: changed scripts and their users compile, no line uses a removed name (30 s, no import).
 - `npm run park:bake` — after a layout or bake tool change (`sketch:lint` fails while a map is stale).
-- `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — diff-scoped tests, lint, docs. A test its code does not lead to says `# guards: src/a.gd func_name`.
+- `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — diff-scoped tests, lint, docs. A test its code does not lead to says `# guards: <file> <function>`.
 - `npm run dev:console -- recipe combat-visual-check` — combat, HUD, FlashGuard.
 - PC: `~/.local/bin/cpuq` gives every job its turn at the graphics card. Frame times count only alone: `npm run sketch:frametime`, or `cpuq --cores 4 --kind timing --limit <minutes> --name <name> -- <command>`.
 - `npm run gauntlet:eyes` — drawn gauntlet.

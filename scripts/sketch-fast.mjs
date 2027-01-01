@@ -124,6 +124,7 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --test <name>      run this test and no other; may be given more than once, * is a wildcard
   --list             print the tests a hand-in needs and start nothing
   --dry-run          print the plan and start nothing
+  --guards-only      only check that each changed test says what it guards; exit 1 if one does not (3 s, no game)
   --budget <s>       seconds the run may take (default 900)
   --width <n>        how many games run at once
   --shard <i>/<n>    run one part of n
@@ -336,6 +337,7 @@ export function parseArgs(argv) {
     if (arg === "--base" && argv[i + 1]) options.base = argv[++i];
     else if (arg === "--budget" && argv[i + 1]) options.budgetS = Number(argv[++i]);
     else if (arg === "--dry-run") options.dryRun = true;
+    else if (arg === "--guards-only") options.guardsOnly = options.ciGodotOnly = true;
     else if (arg === "--list") options.list = true;
     else if (arg === "--receipt" && argv[i + 1]) options.receipt = argv[++i];
     else if (arg === "--width" && argv[i + 1]) options.width = Number(argv[++i]);
@@ -2275,6 +2277,22 @@ export function knownFailingOverdueGate(
   };
 }
 
+export function uncommittedCode(status) {
+  return status
+    .split("\n")
+    .filter((line) => /\.(?:gd|gdshader|tscn|tres|json|mjs|js|py|sh)"?$/.test(line))
+    .map((line) => line.slice(3))
+    .filter((file) => !file.startsWith("artifacts/"));
+}
+
+export function unseenWork(loose, committed) {
+  if (loose.length === 0) return null;
+  const more = loose.length > 3 ? ` and ${loose.length - 3} more` : "";
+  const text = `sketch:fast tests commits only. Not committed: ${loose.slice(0, 3).join(", ")}${more}.`;
+  if (committed > 0) return { stop: false, text };
+  return { stop: true, text: `${text}\nNothing would be tested. Commit first, or name --test.` };
+}
+
 function sourceOf(sketchDir, test) {
   return readFileSync(path.join(sketchDir, test), "utf8");
 }
@@ -2360,6 +2378,12 @@ async function runMain(registerCleanup) {
   const changedPaths = namedMode
     ? []
     : git(["diff", "--name-only", diffBase, "HEAD"]).split("\n").filter(Boolean);
+  const loose = namedMode
+    ? []
+    : uncommittedCode(gitOptional(["status", "--porcelain", "-uall"], { trim: false }) ?? "");
+  const unseen = unseenWork(loose, changedPaths.length);
+  if (unseen) console.error(unseen.text);
+  if (unseen?.stop) process.exit(2);
   const changed = classify(changedPaths);
   const touchedTests = changed.godot.filter(isTopLevelTest);
   const newTests = new Set(
@@ -2650,6 +2674,7 @@ async function runMain(registerCleanup) {
         note: lost.length ? `${lost.length} to say` : undefined,
         findings: lost,
       });
+      if (options.guardsOnly) finish();
     }
     addFitting(selection.picked, rankTests(known, changedParts(changes)), {
       timings,

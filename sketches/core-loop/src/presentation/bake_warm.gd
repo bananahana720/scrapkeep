@@ -20,6 +20,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
+const ThrowMark := preload("res://src/presentation/throw_mark.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const GlideSail := preload("res://src/movement/glide_sail.gd")
@@ -33,7 +34,9 @@ const ArrivalGates := preload("res://src/world/arrival_gates.gd")
 const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const BallBreak := preload("res://src/presentation/ball_break.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
+const MachinePaint := preload("res://src/presentation/machine_paint.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
+const RamReady := preload("res://src/presentation/ram_ready.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
 const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
 const WayOutPaint := preload("res://src/presentation/way_out_paint.gd")
@@ -1020,7 +1023,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 		"fx_foreman":
 			_add_warm_views(holder, Foreman.warm_views())
 		"fx_loose":
-			_add_warm_views(holder, OffShift.warm_views() + GroundLight.warm_views() + [RubbleFall.warm_view(), WayOutPaint.warm_view(), StopWarning.warm_view(), CoreLoadRing.warm_view(),
+			_add_warm_views(holder, OffShift.warm_views() + GroundLight.warm_views() + [RubbleFall.warm_view(), WayOutPaint.warm_view(), StopWarning.warm_view(), ThrowMark.warm_view(), CoreLoadRing.warm_view(),
 				Indicator.warm_view(), VaneRelay.warm_view(), RollGlass.warm_view(), SalvageCast.warm_treads(), Rival.torn_view()] + BallBreak.warm_views())
 		"fx_dressing":
 			_add_warm_views(holder, SetDressing.warm_views())
@@ -1638,6 +1641,8 @@ static func spawn_into(kit: Script, holder: Node3D, target, ground) -> void:
 static func death_warm(holder: Node3D) -> void:
 	var body := holder.get_child(0) as Node3D if holder.get_child_count() > 0 else null
 	if body != null and body.get("kind") is String:
+		RamReady.warm(body)
+		var _paint := MachinePaint.of(body)
 		var stays := OffShift.manner_of(body.kind) != ""
 		if stays:
 			OffShift.warm_body(body)

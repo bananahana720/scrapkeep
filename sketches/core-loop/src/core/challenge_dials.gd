@@ -47,6 +47,8 @@ const DEFAULTS := {
 	"mind.phase_min_by_phase": [1.0, 1.0, 1.0, 1.0],
 	"mind.transition_mult": 1.0,
 	"hazard.shell_cover_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+	# A park with a row in world/table_shots.json plays as a pinball table. 0 takes it out.
+	"park.table": 1.0,
 	"mobs.lobber_lead_by_stage": [0.75, 0.75, 0.75, 0.75, 0.75, 0.75],
 	"mobs.lobber_share_step_by_stage": [0.07, 0.07, 0.07, 0.07, 0.07, 0.07],
 	"warden.pulse_damage_mult": 1.0, "warden.pulse_cycle_mult": 1.0, "warden.slag_damage_mult": 1.0,
@@ -64,6 +66,8 @@ const DEFAULTS := {
 	"hazard.boil_stall_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 	"hazard.boil_from_s_by_stage": [180.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 	"hazard.hits_enemies_by_stage": ONES6,
+	"beat.blows": 1.0,
+	"beat.answer": 1.0,
 	"pilot.regen_delay_mult": 1.0, "pilot.regen_rate_mult": 1.0, "pilot.regen_calm_mult": 1.0,
 	"pilot.hurt_mult": 1.0,
 	"pilot.regen_rolling_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],

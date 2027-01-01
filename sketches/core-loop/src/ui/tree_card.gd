@@ -1,13 +1,13 @@
 extends Button
 
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/core/flash_guard.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
+const JobCard := preload("res://src/ui/job_card.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -25,6 +25,7 @@ const HEIGHT := 390.0
 const SKIP_PROMPT := "Swap once"
 const FOCUS_SNAP_S := 0.105
 const STAMP_SNAP_S := 0.11
+const SWAP_AT := Vector2(KitArt.SIZE.x + UiTokens.GAP_M, KitArt.SIZE.y - JobCard.KEY_UP - UiTokens.TARGET * 0.5)
 
 var node := {}
 var key := ""
@@ -38,8 +39,15 @@ var tool_sign: Texture2D:
 var _art := {}
 var _comparisons: Array = []
 var _piece := ""
+var _clips: Control
+# What the line does to a hanging poster: how far off its place it is, and how it swings (x, y, turn).
+var hang := Vector3.ZERO:
+	set(value):
+		if value != hang:
+			hang = value
+			_hang_up()
+var _torn := 0.0
 var _effect := ""
-var _glint := 0.0
 var _set_piece: Label
 var _skip_prompt: ChoiceButton
 var _taken := false
@@ -104,7 +112,12 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 				_skip_prompt.grab_focus())
 		add_child(_skip_prompt)
 		_skip_prompt.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-		_skip_prompt.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+		if _art.is_empty():
+			_skip_prompt.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+		else:
+			# This offer is one poster alone. The way out of it hangs beside, level with the poster's own key.
+			_skip_prompt.grow_horizontal = Control.GROW_DIRECTION_END
+			_skip_prompt.position = SWAP_AT
 	if not _art.is_empty():
 		var empty := StyleBoxEmpty.new()
 		add_theme_stylebox_override("normal", empty)
@@ -113,6 +126,11 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 		add_theme_stylebox_override("focus", empty)
 		add_theme_stylebox_override("disabled", empty)
 		_comparisons = KitArt.comparisons(node, _art, world_one, shell, _piece)
+		_clips = Control.new()
+		_clips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		@warning_ignore("return_value_discarded")
+		_clips.draw.connect(_draw_clips)
+		add_child(_clips)
 		return
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -130,6 +148,58 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	_set_piece = _text(_piece, UiTokens.BODY, UiTokens.quiet(Palette.SAND))
 	_set_piece.visible = _piece != ""
 	box.add_child(_set_piece)
+
+
+func _job() -> Dictionary:
+	return {"id": node_id(), "name": accessibility_name, "family": String(node.get("key", "")), "rows": _comparisons, "picture": _art.picture,
+		"key": KitArt.pick_key(key, has_focus() or _taken), "sign": tool_sign}
+
+
+# Torn off the line: `t` runs from 0 to 1 while the poster falls and the scraps stay in the clips.
+func tear(t: float) -> void:
+	_torn = t
+	# The scraps and the clips go with the line.
+	if _clips != null:
+		_clips.modulate.a = 1.0 - smoothstep(0.55, 1.0, t)
+	_hang_up()
+
+
+func torn() -> float:
+	return _torn
+
+
+func _side() -> float:
+	return -1.0 if get_index() % 2 == 0 else 0.8
+
+
+func _poster_pose() -> Transform2D:
+	var base := JobCard.pose(KitArt.SIZE, _side(), _lit(), hang)
+	if _torn <= 0.0:
+		return base
+	var pivot := base * (KitArt.SIZE * 0.5)
+	var fall := Vector2(_side() * 46.0 * _torn, JobCard.FALL * _torn * _torn - 26.0 * sin(minf(1.0, _torn * 3.0) * PI))
+	return Transform2D(0.0, pivot + fall) * Transform2D(_side() * 0.30 * _torn, Vector2.ZERO) * Transform2D(0.0, -pivot) * base
+
+
+func _lit() -> float:
+	return maxf(_lift, 1.0 if _taken else 0.0)
+
+
+# The swap button goes where its poster goes, and is gone before the torn poster has fallen.
+func _hang_up() -> void:
+	queue_redraw()
+	if _skip_prompt != null and not _art.is_empty():
+		_skip_prompt.position = SWAP_AT + Vector2(hang.x, hang.y)
+		_skip_prompt.modulate.a = 1.0 - smoothstep(0.0, 0.35, _torn)
+	if _clips != null:
+		_clips.queue_redraw()
+
+
+func _draw_clips() -> void:
+	var base := JobCard.pose(KitArt.SIZE, _side(), 0.0 if _torn > 0.0 else _lit(), hang)
+	if _torn > 0.0:
+		JobCard.draw_scraps(_clips, KitArt.SIZE, base)
+	JobCard.draw_clips(_clips, KitArt.SIZE, base)
 
 
 func mark_taken() -> void:
@@ -197,7 +267,7 @@ func node_id() -> String:
 
 func emblem() -> Dictionary:
 	if not _art.is_empty():
-		return {"rect": KitArt.SOCKET, "texture": _art.mark, "ink": _art.ink, "picture": _art.picture}
+		return {"rect": JobCard.picture_rect(KitArt.SIZE), "texture": _art.mark, "ink": _art.ink, "picture": _art.picture}
 	var icon := String(node.get("icon", ""))
 	return {"rect": Rect2((size.x - SLOT) * 0.5, 28.0, SLOT, SLOT), "texture": Icons.texture(icon), "ink": Palette.SODIUM}
 
@@ -224,13 +294,8 @@ func _text(value: String, font_size: int, tint: Color) -> Label:
 
 
 func _process(delta: float) -> void:
-	var focused := (is_hovered() or has_focus()) and not disabled
-	if not _art.is_empty() and has_focus() and not disabled and not UiTokens.reduced_motion and not FlashGuard.on:
-		_glint = fmod(_glint + delta, KitArt.GLINT_PERIOD)
-		queue_redraw()
-	elif _glint != 0.0:
-		_glint = 0.0
-		queue_redraw()
+	# The pointer moves the focus when it comes in. Resting on a poster it must not keep that one framed beside the chosen one.
+	var focused := (has_focus() or is_hovered() and _art.is_empty()) and not disabled
 	var prev_lift := _lift
 	var prev_focus := _focus_t
 	var prev_stamp := _stamp_t
@@ -257,13 +322,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if not _art.is_empty():
-		var lit := has_focus() or _taken
-		var breath := 0.0 if UiTokens.reduced_motion or FlashGuard.on else sin(_glint * TAU / KitArt.GLINT_PERIOD)
-		KitArt.draw_face(self, _art, node, _comparisons, key, lit, _lift, breath, tool_sign)
-		if _glint > 0.0:
-			draw_set_transform_matrix(KitArt.focus_transform(lit, _lift))
-			KitArt.glint(self, _art, _glint)
-			draw_set_transform_matrix(Transform2D.IDENTITY)
+		self_modulate.a = 1.0 - smoothstep(0.62, 1.0, _torn)
+		JobCard.draw(self, KitArt.SIZE, _job(), _poster_pose(), _lit())
+		_clips.queue_redraw()
 		return
 	var rm := UiTokens.reduced_motion
 	var focused := (is_hovered() or has_focus()) and not disabled

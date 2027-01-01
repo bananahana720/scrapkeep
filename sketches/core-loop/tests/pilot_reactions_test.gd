@@ -219,7 +219,7 @@ func run_policy() -> void:
 		check(class_id + " death interrupts victory", hero.react(player, "player_died"))
 		finish(rec)
 		var neutral := true
-		for skeleton in rec.pilot.find_children("*", "Skeleton3D", true, false):
+		for skeleton: Skeleton3D in rec.pilot.find_children("*", "Skeleton3D", true, false):
 			for bone in skeleton.get_bone_count():
 				neutral = neutral and skeleton.get_bone_pose(bone).is_equal_approx(skeleton.get_bone_rest(bone))
 		check(class_id + " returns every bone to seated rest", neutral)

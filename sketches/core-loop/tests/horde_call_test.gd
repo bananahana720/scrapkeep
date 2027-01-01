@@ -12,6 +12,8 @@ const Director := preload("res://src/world/director.gd")
 const Rhythm := preload("res://src/world/crowd_rhythm.gd")
 const Horde := preload("res://src/world/horde.gd")
 
+const ParkTable := preload("res://src/world/park_table.gd")
+
 const STEP := 1.0 / 60.0
 
 var _t := T.new("horde_call_test")
@@ -25,6 +27,7 @@ var told := true
 func _initialize() -> void:
 	_called()
 	_from_its_side()
+	_before_a_rolling_ball()
 	_refused()
 	_near_a_sleeping_warden()
 	_by_the_clock()
@@ -97,6 +100,31 @@ func _from_its_side() -> void:
 		told = _t.check("it comes from the side it was called to", sum / maxi(1, _director.arrivals.size()) > 5.0, "%.1f m" % (sum / maxi(1, _director.arrivals.size())))
 
 
+# The ball rolls on while the sign lasts. What was called to where it rolls lands before it, not behind.
+func _before_a_rolling_ball() -> void:
+	for mps: float in [18.0, 30.0]:
+		var behind := 0
+		var all := 0
+		var ahead_m := 0.0
+		for seed_value in 10:
+			_director = Director.new(seed_value)
+			_director.rhythm = Rhythm.new(seed_value)
+			var x := 0.0
+			var spots: Array[Vector2] = []
+			var _taken := _director.call_horde(Vector2(ParkTable.AHEAD_M, 0.0))
+			while _director.rhythm.phase != Rhythm.Phase.HORDE:
+				var _due := _director.advance(STEP, 0, Vector2(x, 0.0), Vector2(mps, 0.0), Vector2(1.0, 0.0))
+				if spots.is_empty():
+					for arrival: Dictionary in _director.arrivals:
+						spots.append(arrival.at)
+				x += mps * STEP
+			for spot in spots:
+				all += 1
+				behind += int(spot.x < x)
+				ahead_m += spot.x - x
+		told = _t.check("at %.0f m/s a horde called to where the ball rolls lands before it" % mps, all > 0 and behind * 5 <= all, "%d of %d behind, mean %.0f m before it" % [behind, all, ahead_m / maxi(1, all)])
+
+
 func _refused() -> void:
 	for reason: String in ["charging", "away", "fighting"]:
 		_fresh()
@@ -122,6 +150,21 @@ func _by_the_clock() -> void:
 	var _wait := _until(Rhythm.Phase.REST)
 	_go(1)
 	told = _t.eq("the clock's own horde says so, and that it was left behind", _heard, [["called", false], ["begun", false], ["ended", false, 0, true]])
+	_fresh()
+	var plain := _until(Rhythm.Phase.SIGN) * STEP
+	_fresh()
+	_director.rhythm.shots_call()
+	var waits := _until(Rhythm.Phase.SIGN) * STEP
+	told = _t.check("where shots call the horde the clock leaves time for them", waits >= plain * Rhythm.SHOTS_FIRST - 0.2, "%.0f s, else %.0f" % [waits, plain])
+	var after: Array[float] = []
+	for shots: bool in [false, true]:
+		_fresh()
+		if shots:
+			_director.rhythm.shots_call()
+		var _first := _until(Rhythm.Phase.REST)
+		var _rest := _until(Rhythm.Phase.BUILD)
+		after.append(_until(Rhythm.Phase.SIGN) * STEP)
+	told = _t.check("also for those after the first", after[1] >= after[0] * Rhythm.SHOTS_WAIT - 0.2, "%.0f s, else %.0f" % [after[1], after[0]])
 
 
 # At a gate the rhythm stands still, and its rest and its fade still keep the clock's machines out.

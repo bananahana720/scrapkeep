@@ -226,6 +226,9 @@ var pitch := -0.30
 var stick_sensitivity := STICK_YAW
 var mouse_sensitivity := SENSITIVITY
 var invert_y := false
+var mouse_invert_y := false
+# Degrees the player adds to the height of the picture. The aim runs through its middle and stays where it is.
+var view_add := 0.0
 var aim_assist := 0.5
 
 var shoulder_target := 0.0
@@ -394,10 +397,14 @@ func setup(target_ref, tuning_ref) -> void:
 
 
 func apply_look_settings(store) -> void:
+	# Movement may not know a page's script, so it asks by name.
+	var wishes: Object = store
 	stick_sensitivity = store.stick_sensitivity()
 	mouse_sensitivity = store.mouse_sensitivity()
 	invert_y = store.invert_y()
+	mouse_invert_y = bool(wishes.call("mouse_invert_y"))
 	aim_assist = store.aim_assist()
+	view_add = float(wishes.call("shown", "view_add"))
 	for action in ["cl_look_left", "cl_look_right", "cl_look_up", "cl_look_down"]:
 		if InputMap.has_action(action):
 			InputMap.action_set_deadzone(action, store.stick_deadzone())
@@ -408,7 +415,7 @@ func look(relative: Vector2) -> void:
 		_glance_drift += relative.length()
 		if _glance_drift > GLANCE_BREAK_PX:
 			_glance_subject = null
-	_turn(relative * mouse_sensitivity)
+	_turn(relative * Vector2(1.0, -1.0 if mouse_invert_y else 1.0) * mouse_sensitivity)
 
 
 func _turn(angle: Vector2) -> void:
@@ -709,7 +716,7 @@ func _open_picture(seen: Vector3) -> void:
 	var view := get_viewport().get_visible_rect().size
 	var tall := maxf(absf(seen.y) + ROOM_BALL_R, (absf(seen.x) + ROOM_BALL_R) * view.y / view.x) / maxf(-seen.z, 0.5)
 	var needed := rad_to_deg(2.0 * atan(tall / ROOM_EDGE)) - (cam.fov - _room_wide)
-	_room_wide = lerpf(_room_wide, clampf(needed, 0.0, ROOM_WIDE_DEG), 1.0 - exp(-ROOM_WIDE_RATE * _picture_step()))
+	_room_wide = lerpf(_room_wide, clampf(needed, 0.0, ROOM_WIDE_DEG - minf(view_add, 0.0)), 1.0 - exp(-ROOM_WIDE_RATE * _picture_step()))
 
 
 func _lens_cost(ball: Vector3, at: Vector3, usual: Vector3) -> float:
@@ -1113,8 +1120,8 @@ func _process(delta: float) -> void:
 		cam.sight.global_position = _inside(cam.sight.global_position)
 	if room() == null:
 		_room_wide = lerpf(_room_wide, 0.0, ease)
-	cam.fov = minf(_base_fov + _fov_add + _punch + _surge_fov, values.fov_cap) + _room_wide
-	cam.sight.fov = minf(_sight_fov + _fov_add, values.fov_cap)
+	cam.fov = minf(_base_fov + _fov_add + _punch + _surge_fov, values.fov_cap) + view_add + _room_wide
+	cam.sight.fov = minf(_sight_fov + _fov_add, values.fov_cap) + view_add
 
 
 # Lift only the resolved camera position off ground/road slabs and occluding crests

@@ -78,6 +78,11 @@ const HORDE_AHEAD := Vector2(50.0, 80.0)
 const HORDE_STEP_M := 3.6
 const HORDE_ZIGZAG_M := 3.0
 const HORDE_BESIDE := Vector2(0.0, 9.0)
+# One group of a horde stands before a lit shot, so that one of them can be thrown in: its first machine so far from the
+# mouth, for a mouth that is this near. A throw reaches about 24 m.
+const SHOT_BEFORE_M := 35.0
+const SHOT_NEAR_M := Vector2(60.0, 120.0)
+const SHOT_CONE := 1.0
 const HOLD_M := 150.0
 const CROWD_M := 300.0
 const LEAVE_M := 260.0
@@ -187,8 +192,11 @@ var _heavy := false
 # The first group of a horde may come out of a camp the ball is near.
 var _from_camp := false
 var _to_come := 0
-# Every living machine of the park, near or far. Told by the world.
+var _shot_pack_due := false
+# Every living machine of the park, near or far, without those at a post far from the ball. Told by the world.
 var alive_in_all := 0
+# Says where the lit shots of the park are, as an Array[Vector2]. Set by the park's table.
+var lit_shots := Callable()
 var _wave_left := 0.0
 var _arrival_s := ARRIVAL
 var _last_ball := Vector2.INF
@@ -620,11 +628,11 @@ func _clear_of_crews(spot: Vector2) -> bool:
 		var room: float = crew_beside_m if beside else crew.calm_m.in + CREW_SPARE_M
 		# In a horde's three seconds a great ball rolls round a bend and a cart can turn back.
 		var goes: Vector2 = crew.goes
-		var line: Array = crew.line
+		var way: Array = crew.line
 		room += goes.length() * (_arrival_s - ARRIVAL) * BEND_SHARE
-		if _off_way(spot, crew.at, crew.at + crew.goes * _arrival_s) < room or (beside and _among(spot, crew)):
+		if _off_way(spot, crew.at, crew.at + goes * _arrival_s) < room or (beside and _among(spot, crew)):
 			return false
-		if _arrival_s > ARRIVAL and line.size() == 2 and _off_way(spot, line[0], line[1]) < room:
+		if _arrival_s > ARRIVAL and way.size() == 2 and _off_way(spot, way[0], way[1]) < room:
 			return false
 	return true
 
@@ -819,12 +827,15 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	_last_ball = ball
 	if quiet:
 		rhythm.rest_here()
-	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), pack_near or light_near or not arrivals.is_empty())
+	# While groups of it are still to come a horde is not left behind, however fast the ball rolls on.
+	var on := pack_near or light_near or not arrivals.is_empty() or (_to_come >= HORDE_PACK.x and horde_strikes())
+	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), on)
 	var groups := rhythm.take_call()
 	if groups <= 0:
 		_send_wave(delta, alive, ball, velocity, forward, home_alive)
 		return
 	var before := arrivals.size()
+	_shot_pack_due = true
 	_wave_left = WAVE_S
 	_arrival_s = CrowdRhythm.SIGN_S
 	var then := ball + velocity * (CrowdRhythm.SIGN_S - ARRIVAL)
@@ -1016,7 +1027,8 @@ func _credit_advance(delta: float, alive_count: int, ball: Vector2, velocity: Ve
 		release_banked_credits("elite")
 	if float(credit_bank.get("surge", 0.0)) >= Cards.SURGE_MIN_BANK:
 		release_banked_credits("surge")
-	if _next_pack.is_empty() or _next_pack.kinds.size() > room:
+	var waiting: Array = _next_pack.get("kinds", [])
+	if _next_pack.is_empty() or waiting.size() > room:
 		return
 	while room > 0:
 		if _next_pack.is_empty():
@@ -1282,6 +1294,11 @@ func _horde_pack(kinds: Array) -> Array:
 # In the ball's way and a little to one side of it. INF where nobody can stand there.
 func _horde_spot(ball: Vector2, heading: Vector2) -> Vector2:
 	_forward_homes = []
+	if _shot_pack_due:
+		var before_shot := _spot_before_a_shot(ball, heading)
+		if before_shot != Vector2.INF:
+			_shot_pack_due = false
+			return before_shot
 	for i in TRIES * 6:
 		var way := heading.rotated(_rng.randf_range(-1.0, 1.0) * AHEAD_CONE * float(i) / (TRIES * 6))
 		var beside := way.orthogonal() * _rng.randf_range(HORDE_BESIDE.x, HORDE_BESIDE.y) * (1.0 if _rng.randf() < 0.5 else -1.0)
@@ -1289,6 +1306,23 @@ func _horde_spot(ball: Vector2, heading: Vector2) -> Vector2:
 		if play_rect.has_point(spot) and (_park_map == null or _park_safe(spot, ball)):
 			return spot
 	return Vector2.INF
+
+
+# On the way from the ball to the nearest lit mouth ahead of it. The group stands on from here towards the mouth.
+func _spot_before_a_shot(ball: Vector2, heading: Vector2) -> Vector2:
+	var best := Vector2.INF
+	var nearest := SHOT_NEAR_M.y
+	if not lit_shots.is_valid():
+		return best
+	for mouth: Vector2 in lit_shots.call():
+		var far := ball.distance_to(mouth)
+		if far < SHOT_NEAR_M.x or far > nearest or not facing(heading, mouth - ball, SHOT_CONE):
+			continue
+		var spot := mouth + mouth.direction_to(ball) * SHOT_BEFORE_M
+		if play_rect.has_point(spot) and (_park_map == null or _park_safe(spot, ball)):
+			best = spot
+			nearest = far
+	return best
 
 
 func _draw_authored() -> Dictionary:
