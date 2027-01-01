@@ -350,7 +350,7 @@ if [ \${#tests[@]} = 0 ]; then
   printf '{"head":"%s","results":[]}' "$(git rev-parse HEAD)" > "artifacts/local/receipts/whole-$run-none.json"
   exit 0
 fi
-export SMOKE_LONG_LIMITS=1 SMOKE_JOBS="$slots"
+export SMOKE_LONG_LIMITS=1 SMOKE_JOBS="$slots" SMOKE_SOLO_JOBS=$(( slots > 3 ? slots / 2 : 1 ))
 exec "$node" scripts/sketch-smoke.mjs --sketch core-loop --receipt "whole-$run" "\${tests[@]}"
 `;
 

@@ -356,6 +356,7 @@ import { execFileSync } from "node:child_process";
 const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const names = process.argv.filter((word) => word.endsWith("_test"));
 const ok = (name) => process.env.SMOKE_LONG_LIMITS === "1" &&
+  process.env.SMOKE_SOLO_JOBS * 2 === Number(process.env.SMOKE_JOBS) &&
   (name === "bot_test" || (name === "new_red_test" && !existsSync("new")));
 const label = process.argv[process.argv.indexOf("--receipt") + 1];
 mkdirSync("artifacts/local/receipts", { recursive: true });
