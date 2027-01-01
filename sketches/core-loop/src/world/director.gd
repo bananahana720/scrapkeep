@@ -76,6 +76,8 @@ const WAVE_S := 1.5
 const HORDE_PACK := Vector2i(6, 8)
 const HORDE_AHEAD := Vector2(50.0, 80.0)
 const HORDE_STEP_M := 3.6
+# They land one after the other, the nearest first: each new machine costs a picture 1.5 to 3.5 ms.
+const HORDE_LAND_S := 0.05
 const HORDE_ZIGZAG_M := 3.0
 const HORDE_BESIDE := Vector2(0.0, 9.0)
 # One group of a horde stands before a lit shot, so that one of them can be thrown in: its first machine so far from the
@@ -1156,6 +1158,8 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 				continue
 		var arrival := {"kind": kind, "at": spot, "left": _arrival_s, "pack": _pack_seq,
 			"role": role, "vignette": vignette}
+		if column:
+			arrival["left"] += HORDE_LAND_S * arrivals.size()
 		if owners.has(i):
 			arrival["home"] = owners[i]
 		if elite_pack:
