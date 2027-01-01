@@ -230,7 +230,8 @@ func step(delta: float, player, offers: Array, chosen: bool, shops := false) -> 
 		_rig.reflect_surge(foot + pos, v)
 	_thrown = Vector2(v.x, v.z).length() >= LETS_ROLL_MPS and (_thrown or not _collecting or is_throw(_was_v, v))
 	_was_v = v
-	if player.intent.move.length_squared() >= 0.02 or player.intent.brake_held:
+	# A harpoon speeds the ball up too slowly to count as a throw, so its key ends the pickup as the stick does.
+	if player.intent.move.length_squared() >= 0.02 or player.intent.brake_held or player.intent.harpoon_held:
 		_idle = 0.0
 		_collecting = false
 		_picked_up = false

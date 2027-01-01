@@ -2,6 +2,8 @@
 extends SceneTree
 @warning_ignore_start("unsafe_method_access")
 
+# guards: src/combat/enemy.gd _round_block _setup_common _move_body
+# guards: src/combat/chaser.gd _round_block _stand_apart
 # A chaser whose straight way to a ball at rest ends square against something solid goes round it. Before this guard
 # it pushed against the block for as long as the ball lay there, just out of its own reach, and never attacked.
 

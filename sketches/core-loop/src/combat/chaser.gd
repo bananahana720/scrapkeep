@@ -161,6 +161,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_clock = 0.0
 	_age = 0.0
 	_rest = 0.0
+	_stands_left = 0.0
+	_lane_look_left = 0.0
 	_vault_cd = 0.0
 	_landed = false
 	_vaulting = false
@@ -233,6 +235,8 @@ func reset_for_pool() -> void:
 	_clock = 0.0
 	_age = 0.0
 	_rest = 0.0
+	_stands_left = 0.0
+	_lane_look_left = 0.0
 	_vault_cd = 0.0
 	_landed = false
 	_vaulting = false
@@ -686,7 +690,7 @@ func needs_whole_step() -> bool:
 # one with rock between it and the ball: its lunge would end there.
 func _round_block(way: Vector3, delta: float) -> Vector3:
 	var to_ball := _flat_to_ball()
-	if state == State.CHASE and LandingBook.slow() and to_ball.length() < LUNGE_RANGE and way.dot(to_ball.normalized()) < way.length() * 0.5 and not LandingBook.in_exit(global_position) and _lane_is_open(to_ball, delta):
+	if state == State.CHASE and not _off_ball and LandingBook.slow() and to_ball.length() < LUNGE_RANGE and way.dot(to_ball.normalized()) < way.length() * 0.5 and not LandingBook.in_exit(global_position) and _lane_is_open(to_ball, delta):
 		_skirt_left = 0.0
 		return _stand_apart(way, delta)
 	_stands_left = 0.0

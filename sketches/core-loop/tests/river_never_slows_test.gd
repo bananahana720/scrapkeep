@@ -1,4 +1,5 @@
 # smoke: solo timeout=480s fixed-fps=90
+# slow: every throw rolls for 5 s beside a twin, in two real parks, at 60, 90 and 120 Hz
 extends SceneTree
 # After the Warden, water fetches a ball that lies still. Thrown while it does, the ball keeps what it was given: the water
 # never pushes against its way, turns it only toward the way out, and leaves one alone that rolls the other way.
