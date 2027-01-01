@@ -1523,6 +1523,118 @@ process.exit(bad ? 1 : 0);
   }
 });
 
+test("a planted run ends once every check it names is red, and only where that settles the verdict", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fast-plants-early-"));
+  try {
+    const sketch = path.join(dir, "sketches/core-loop");
+    mkdirSync(path.join(sketch, "tests/support"), { recursive: true });
+    const shared = `const T := preload("res://tests/support/t.gd")\nfunc end():\n\tquit(_t.verdict())\n`;
+    const sources = {
+      settled: shared,
+      half: shared,
+      broken: shared,
+      own_ending: shared.replace("_t.verdict()", "1 if failed else 0"),
+      plants_errors: shared,
+      starts_program: `${shared}const Child := preload("res://tests/support/child.gd")\n`,
+    };
+    for (const [name, source] of Object.entries(sources)) {
+      const smoke = name === "plants_errors" ? "# smoke: script-errors=1\n" : "";
+      const named = name === "half" ? "[the wall holds], [the roof holds]" : "[the wall holds]";
+      writeFileSync(
+        path.join(sketch, `tests/${name}_test.gd`),
+        `${smoke}extends SceneTree\n# PLANT --plant-a -> ${named}\n${source}`,
+      );
+    }
+    writeFileSync(
+      path.join(sketch, "tests/support/child.gd"),
+      "func start():\n\tOS.create_process(engine, [])\n",
+    );
+    const fake = path.join(dir, "godot.mjs");
+    // quirk: a planted run that plays to its end leaves a file; one that was cut short leaves none.
+    writeFileSync(
+      fake,
+      `#!${process.execPath}
+import { mkdirSync, writeFileSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
+const args = process.argv;
+if (args.includes("--import")) {
+  mkdirSync(args[args.indexOf("--path") + 1] + "/.godot", { recursive: true });
+  process.exit(0);
+}
+const name = /(\\w+)_test\\.gd/.exec(args[args.indexOf("--script") + 1])[1];
+const bad = args.includes("--plant-a");
+const scriptError = () => console.error("SCRIPT ERROR: planted");
+console.log("[the wall holds] -> " + (bad ? "FAIL" : "PASS"));
+if (bad) {
+  if (name === "broken") {
+    await sleep(100);
+    scriptError();
+  }
+  await sleep(name === "settled" ? 10_000 : 1500);
+  writeFileSync(${JSON.stringify(dir)} + "/" + name + ".ended", "");
+}
+if (name === "plants_errors") scriptError();
+console.log("[the roof holds] -> PASS");
+console.log(name + "_test: " + (bad ? "FAIL" : "PASS") + " (2 checks)");
+process.exit(bad ? 1 : 0);
+`,
+      { mode: 0o755 },
+    );
+    const git = (...args) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir });
+    git("init", "-q");
+    symlinkSync(new URL(".", import.meta.url), path.join(dir, "scripts"), "dir");
+    git("add", "sketches");
+    git("commit", "-qm", "test", "--no-gpg-sign");
+    const lane = spawnSync(
+      process.execPath,
+      [
+        "--preserve-symlinks",
+        "--preserve-symlinks-main",
+        "scripts/sketch-fast.mjs",
+        ...Object.keys(sources).flatMap((name) => ["--test", `tests/${name}_test.gd`]),
+        "--width",
+        "6",
+      ],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        timeout: 30_000,
+        env: {
+          ...process.env,
+          GODOT_BIN: fake,
+          SCRAPKEEP_LOCK_DIR: dir,
+          SCRAPKEEP_QUIET_DIR: dir,
+          TMPDIR: dir,
+        },
+      },
+    );
+    const verdicts = Object.fromEntries(
+      Object.keys(sources).map((name) => [
+        name,
+        [
+          new RegExp(`(PASS|FAIL) plant tests/${name}_test\\.gd`).exec(lane.stdout)?.[1],
+          existsSync(path.join(dir, `${name}.ended`)) ? "whole" : "cut",
+        ].join(" "),
+      ]),
+    );
+    assert.deepEqual(
+      verdicts,
+      {
+        settled: "PASS cut",
+        half: "FAIL whole",
+        broken: "FAIL cut",
+        own_ending: "PASS whole",
+        plants_errors: "PASS whole",
+        starts_program: "PASS whole",
+      },
+      lane.stdout + lane.stderr,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("an ordinary red is compared with a fresh merge base and a script error ends the lane at once", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "fast-clean-base-"));
   try {
