@@ -75,6 +75,7 @@ function wiringProblems(text) {
 
 // quirk: GitHub's own startsWith ignores case.
 const functions = {
+  cancelled: () => false,
   startsWith: (text, start) =>
     String(text ?? "")
       .toLowerCase()
@@ -150,7 +151,10 @@ function ifProblems(text) {
   for (const [where, situation] of Object.entries(SITUATIONS)) {
     for (const [what, result] of Object.entries(CHANGES)) {
       const outputs = asOutputs(result, situation);
-      const context = { ...situation, needs: { changes: { result: "success", outputs } } };
+      const context = {
+        ...situation,
+        needs: { changes: { result: "success", outputs }, lint: { result: "success" } },
+      };
       for (const name of JOBS) {
         const runs = Boolean(evaluate(jobKey(jobs[name], "if") ?? "true", context));
         const wanted = jobWanted(name, runOf(situation), outputs);
@@ -223,6 +227,36 @@ test("the if: of every job says the same as the gate, and a wrong one is caught"
     assert.ok(problems.length > 0, `${to} is caught`);
     for (const line of problems) assert.ok(line.startsWith(`${name}, `), line);
   }
+});
+
+test("the affected Godot tests wait for a green lint on a pull request, and the gate stays red without them", () => {
+  const condition = (where, lint) =>
+    Boolean(
+      evaluate(jobKey(readJobs(workflow)["godot-affected"], "if"), {
+        ...SITUATIONS[where],
+        needs: {
+          changes: { result: "success", outputs: asOutputs(CHANGES.everything) },
+          lint: { result: lint },
+        },
+      }),
+    );
+  assert.ok(
+    needsOf(readJobs(workflow)["godot-affected"]).includes(JOB_RULES["godot-affected"].after),
+  );
+  for (const lint of ["failure", "cancelled", "skipped"]) {
+    assert.equal(condition("pull request into the trunk", lint), false);
+    assert.equal(condition("push to the trunk", lint), true);
+    const { problems, notes } = judge(gateNeeds({ lint, "godot-affected": "skipped" }));
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /^lint /);
+    assert.deepEqual(notes, ["godot-affected did not start: lint has to be green first"]);
+  }
+  assert.equal(condition("pull request into the trunk", "success"), true);
+  const push = judge(
+    gateNeeds({ lint: "failure", "godot-affected": "skipped" }),
+    "push to the trunk",
+  );
+  assert.match(push.problems.join("\n"), /godot-affected was skipped, but this push needed it/);
 });
 
 test("a draft runs the quick checks only, says so in the gate's name, and marking it ready runs the rest", () => {
