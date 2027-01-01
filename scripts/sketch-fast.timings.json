@@ -1,6 +1,9 @@
 {
   "source": "200 pull request jobs on GitHub, 31 Dec 2026, median divided by 1.68; older rows kept where fewer than 2 runs or within half",
   "tests": {
+    "tests/camp_way_out_test.gd": 93000,
+    "tests/camp_rim_test.gd": 128000,
+    "tests/camp_over_rim_test.gd": 85000,
     "tests/ability_swap_pressure_test.gd": 300,
     "tests/accretion_jackpot_test.gd": 22402,
     "tests/ace_arena_release_test.gd": 19000,
