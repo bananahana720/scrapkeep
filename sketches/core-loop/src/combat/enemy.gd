@@ -1034,7 +1034,8 @@ func _heard(dt: float) -> bool:
 	if _called_left >= 0.0:
 		_called_left -= dt
 		return _called_left < 0.0
-	if _arrival_was_visible or not _in_play() or not is_instance_valid(target) or global_position.distance_to(_ball()) > CALL_NEAR_M:
+	# One that still comes out of iron counts too: it may not strike yet, and it can be heard.
+	if _arrival_was_visible or not _blows_live() or not is_instance_valid(target) or global_position.distance_to(_ball()) > CALL_NEAR_M:
 		return false
 	_unseen_s += dt
 	if _unseen_s < CALL_AFTER_S:
@@ -2051,7 +2052,11 @@ func in_play() -> bool:
 
 # Nothing begins to fight out of the iron it stands in.
 func _in_play() -> bool:
-	return not iron_exit.waits and (not live.is_valid() or live.call())
+	return not iron_exit.waits and _blows_live()
+
+
+func _blows_live() -> bool:
+	return not live.is_valid() or live.call()
 
 
 func _ball() -> Vector3:
@@ -2417,9 +2422,10 @@ func on_its_feet() -> bool:
 	return _on_its_feet()
 
 
-# How many steps one pose of its body may last. Only in a crowd more than one, and never in an attack or near the ball.
+# How many steps one pose of its body may last. Only in a crowd more than one, and never in an attack, near the ball or
+# in the air: one that falls is a hand deeper with every step.
 func pose_ticks() -> int:
-	if not crowded or _is_priority or is_telegraphing() or is_in_group(_AttackBudget.ATTACKING) or _knocked_speed() >= 1.0 or not is_instance_valid(target):
+	if not crowded or _is_priority or is_telegraphing() or is_in_group(_AttackBudget.ATTACKING) or _knocked_speed() >= 1.0 or not _on_its_feet() or not is_instance_valid(target):
 		return 1
 	var far := global_position.distance_squared_to(_ball())
 	var lasts := POSE_FAR_S if far > POSE_FAR_M * POSE_FAR_M else (POSE_S if far > POSE_M * POSE_M else 0.0)

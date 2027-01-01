@@ -216,6 +216,8 @@ var _strike_age := -1.0
 var _notice_left := 0.0
 # Time that has passed since it was last drawn anew.
 var _owed := 0.0
+# How many steps its last pose could have lasted.
+var _lasts := 1
 var _was_working := false
 var _answer := ""
 # The pose the wind-up starts climbing from.
@@ -921,11 +923,15 @@ func _physics_process(delta: float) -> void:
 	_hold_still(delta)
 
 
-# In a crowd one that only stands or drives, some way from the ball, is drawn anew every other step or so.
+# In a crowd one that only stands or drives, some way from the ball, is drawn anew every other step or so. The first
+# step back on its feet is always drawn: there it meets the ground.
 func _may_wait() -> bool:
-	if _pose != REST or _answer != "" or _held_age >= 0.0 or _strain > 0.0:
+	var before := _lasts
+	_lasts = 1
+	if _pose != REST or _answer != "" or _held_age >= 0.0 or _strain > 0.0 or _lift > 0.0:
 		return false
-	var every: int = enemy.pose_ticks()
+	_lasts = enemy.pose_ticks()
+	var every := mini(_lasts, before)
 	return every > 1 and (get_parent() as Node3D).basis.y.y > WALKS and (Engine.get_physics_frames() + number) % every != 0
 
 
