@@ -264,7 +264,7 @@ func _initialize() -> void:
 		turned = bout.body().skin.global_basis
 	# How fast its solid may turn with it is great_skin_test's.
 	t.check("the stone that is seen turns as it rolls", not turned.is_equal_approx(bout.global_basis))
-	t.check("its skin never jerks, however it is pushed", jump < 10.0, "%.1f rad/s" % jump)
+	var _seen: bool = t.check("its skin never jerks, however it is pushed", jump < 10.0, "%.1f rad/s" % jump)
 	hand.at.y = 500
 	for i in 120:
 		bout.step(1.0 / 90)
