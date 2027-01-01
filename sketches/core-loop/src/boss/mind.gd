@@ -443,6 +443,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _phases != null:
 		_phases.tick(clock)
+	var blow_in := phase
 	var next := clampi(1 + BossPosture.CHUNKS - warden.chunks_left(), 1, LAST_PHASE)
 	if next > phase:
 		_enter_phase(next)
@@ -451,7 +452,8 @@ func _physics_process(delta: float) -> void:
 		_shut()
 		# A late blow belongs to the turn that is over.
 		_struck = _struck and (phase == LAST_PHASE or beat.count() >= BANG)
-		_mark_clap()
+		if blow_in >= CLAPS_FROM:
+			_mark_clap()
 	if not guard_open():
 		warden.show_guard(guard.share())
 	_step_plate(delta)
@@ -829,7 +831,7 @@ func _on_the_way() -> bool:
 
 func _mark_clap() -> void:
 	var warn := (ceilf(beat.position + CLAP_COUNTS) - beat.position) * beat.seconds
-	if phase >= CLAPS_FROM and phase < LAST_PHASE and _may_strike(warn):
+	if phase < LAST_PHASE and _may_strike(warn):
 		_lay(MindAttacks.clap(_hub(), warn), _ball(), -1, -1)
 
 

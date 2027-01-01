@@ -187,10 +187,7 @@ func _physics_process(delta: float) -> bool:
 			flow.state_name(), _boss_seconds, _phases.map(func(s): return roundi(s)), _low * 100.0, _mends, _slabs, _inside, _damage])
 		_report.append({"run": label, "state": flow.state_name(), "boss_s": _boss_seconds,
 			"phases": _phases.duplicate(), "damage": _damage})
-		# Hard by default: the player who prepared wins. One who skipped the shops gets to the last floor and may fall there.
-		var won: bool = flow.state_name() == "victory"
-		var may_fall := label.begins_with("skipper") and _phases.size() == 4
-		_t.check("%s wins%s" % [label, ", or falls on the last floor" if may_fall else ""], _entered and (won or may_fall), str(_report.back()))
+		_t.check("%s wins" % label, _entered and flow.state_name() == "victory", str(_report.back()))
 		_t.check("%s hears of a blow that hit big and of one that missed, and of none after the last bolt" % label,
 			_cues.get("hit_big", 0) > 0 and _cues.get("missed", 0) > 0 and _late == 0, "%s, %d late" % [_cues, _late])
 		_t.check("%s hears it speak as the fight begins" % label, not _said.is_empty() and String(_said[0][0]).begins_with("waking.boss_beat.1") and _said[0][1] < 15.0, str(_said))

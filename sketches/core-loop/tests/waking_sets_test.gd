@@ -1,15 +1,18 @@
 extends SceneTree
-# guards: src/boss/waking_floors.gd tick follows shoot_crew
-# guards: src/boss/waking.gd _shot objective_text
+# guards: src/boss/waking_floors.gd tick follows end_set shoot_crew
+# guards: src/boss/waking.gd _shot _catch objective_text
 
 # The Waking fights in sets a player can learn: the first blow of a floor comes alone, then every set is as long as the
-# floor says, with room for a turn between its blows and a rest after them. The crew mends quickly, and a shot sets it back.
+# floor says, with room for a turn between its blows and a rest after them. A blow that hits ends its set. The crew mends quickly, and a shot sets it back.
 # PLANT --plant-lone-blows -> [the first floor bites once, then in twos]
+# PLANT --plant-no-mercy -> [a blow that hits ends its set, floor 1]
 # PLANT --plant-deaf-crew -> [a shot through a cart costs the crew its time]
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const Waking := preload("res://src/boss/waking.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
 const T := preload("res://tests/support/t.gd")
@@ -23,21 +26,20 @@ func _initialize() -> void:
 	if t.refused:
 		return
 	_sets()
+	_mercy()
 	_crew()
 	_run.call_deferred()
 
 
 func _run() -> void:
 	await _fired()
-	var _all := t.check("every check was reached", t.checks == 13, "%d of 13" % t.checks)
+	var _all := t.check("every check was reached", t.checks == 17, "%d of 17" % t.checks)
 	quit(t.verdict())
 
 
 # The seconds at which blows land on a floor nobody touches.
-func _landings(k: int, seconds: float) -> Array[float]:
-	var f := Floors.new()
-	if k > 1:
-		f.descend(k - 1)
+func _landings(k: int, seconds: float, gone := Floors.PAIRS_FROM) -> Array[float]:
+	var f := _on_floor(k, gone)
 	var out: Array[float] = []
 	for i in roundi(seconds * _hz):
 		if T.plant_active("--plant-lone-blows"):
@@ -45,6 +47,16 @@ func _landings(k: int, seconds: float) -> Array[float]:
 		if f.tick(1.0 / _hz, Vector3.BACK * 10.0) == "bite":
 			out.append(i / _hz)
 	return out
+
+
+# The second floor with so many plates gone for good.
+func _on_floor(k: int, gone := Floors.PAIRS_FROM) -> Floors:
+	var f := Floors.new()
+	if k > 1:
+		f.descend(k - 1)
+		for i in gone:
+			f.leaves[i * 2] = Floors.TORN
+	return f
 
 
 # How many blows each set has: a gap longer than 3 s is a rest.
@@ -59,7 +71,7 @@ func _in_sets(at: Array[float]) -> Array[int]:
 
 
 func _sets() -> void:
-	for want: Array in [[1, [1, 2, 2], "the first floor bites once, then in twos"], [2, [1, 3, 3], "the second strikes once, then in threes"]]:
+	for want: Array in [[1, [1, 2, 2], "the first floor bites once, then in twos"], [2, [1, 2, 2], "the second strikes once, then in twos once two plates are gone"]]:
 		var at := _landings(want[0], 45.0)
 		var sets := _in_sets(at)
 		var _a := t.check(want[2], sets.slice(0, 3) == want[1], str(sets))
@@ -71,7 +83,22 @@ func _sets() -> void:
 			if gap > 3.0:
 				rest = minf(rest, gap)
 		var _b := t.check("and leaves room for a turn between two blows, floor %d" % want[0], least >= 2.0, "%.2f s" % least)
-		var _c := t.check("and rests long enough for a ram, floor %d" % want[0], rest >= 4.0 and rest < 6.0, "%.2f s" % rest)
+		var _c := t.check("and rests long enough for a ram, floor %d" % want[0], rest >= 4.0 and rest < 6.5, "%.2f s" % rest)
+
+
+# The first blow of a set hits somebody: the next one comes after the rest, on both floors.
+func _mercy() -> void:
+	var whole := _in_sets(_landings(2, 40.0, Floors.PAIRS_FROM - 1))
+	var _w := t.check("with fewer plates gone the second strikes singly", whole.max() == 1, str(whole))
+	for k: int in [1, 2]:
+		var f := _on_floor(k)
+		var at: Array[float] = []
+		for i in roundi(30.0 * _hz):
+			if f.tick(1.0 / _hz, Vector3.BACK * 10.0) == "bite":
+				at.append(i / _hz)
+				if at.size() == 2 and not T.plant_active("--plant-no-mercy"):
+					f.end_set()
+		var _a := t.check("a blow that hits ends its set, floor %d" % k, at.size() > 3 and at[2] - at[1] >= 4.0 and at[2] - at[1] < 6.5, str(at.slice(0, 4)))
 
 
 func _crew() -> void:
@@ -134,4 +161,23 @@ func _fired() -> void:
 	var events: GameEvents = game.events
 	events.shot_fired.emit("test", at + Vector3(10, 1, 0), at)
 	var _c := t.check("the player's shot sets the crew back", f.fitted < was, "%.2f to %.2f" % [was, f.fitted])
+	# The true fight tells its floors who was hit: a ball that never moves is hit by the first blow of each set only.
+	var run: RunState = game.run
+	run.set_max_hp(100000.0)
+	f.repairs.clear()
+	for i in Floors.PAIRS_FROM:
+		f.leaves[i * 2] = Floors.TORN
+	var hits: Array[float] = []
+	var _told := events.player_hit.connect(func(_amount: float, source: String) -> void:
+		if source == "waking_bite":
+			hits.append(f.age))
+	var spot := Vector3(middle.x + 4.0, deck + game.tuning.RADIUS, middle.z + 14.0)
+	var ball: PlayerBall = game.player
+	for i in roundi(26.0 * _hz):
+		ball.reset_to(spot, Vector3.ZERO)
+		await physics_frame
+	var least := INF
+	for i in range(1, hits.size()):
+		least = minf(least, hits[i] - hits[i - 1])
+	var _d := t.check("whoever is hit has the rest to get away in", hits.size() >= 3 and least >= 4.0, str(hits))
 	game.free()

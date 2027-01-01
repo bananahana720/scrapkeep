@@ -46,6 +46,8 @@ func _run() -> void:
 	var run: RunState = _game.run
 	run.set_max_hp(100000.0)
 	_mod = Harness.module(_game, 3)
+	var ends := await _blow(1, NEAR, true)
+	var _z := _t.check("the blow that ends the first round is not answered either", ends["counted"] and _mod.phase == 2 and not ends["marked"], str(ends))
 	for phase: int in [1, 2, 3]:
 		var stays := await _blow(phase, NEAR)
 		if phase == 1:
@@ -61,7 +63,7 @@ func _run() -> void:
 
 
 # One blow on the open machine, and then the ball held so far from it, off the hand's line.
-func _blow(phase: int, far: float) -> Dictionary:
+func _blow(phase: int, far: float, ends_round := false) -> Dictionary:
 	_mod.jump_to_phase(phase)
 	var out := {"counted": false, "early": false, "marked": false, "hit": false, "warned": 0.0}
 	var way := Vector3.RIGHT
@@ -92,6 +94,8 @@ func _blow(phase: int, far: float) -> Dictionary:
 			_mod.guard.uncover()
 			var _told := _mod.machine_blow({"crack": true, "dealt": 1.0}, "ram")
 			out["counted"] = _mod.just_struck()
+			if ends_round:
+				_mod.warden.posture_model().chunks -= 1
 		elif out["counted"]:
 			since += 1.0 / Engine.physics_ticks_per_second
 			if since > 2.6:

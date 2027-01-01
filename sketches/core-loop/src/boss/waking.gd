@@ -630,6 +630,7 @@ func _catch(flat: Vector3) -> void:
 	if _blow_spent or not _blow.contains(ctx.player.shown_position()):
 		return
 	_blow_spent = true
+	floors.end_set()
 	var kind := String(_blow.attack_id).trim_prefix("waking_")
 	_trace("in_" + kind)
 	_hurt(kind, _out_of(kind == "bite", flat))

@@ -22,7 +22,7 @@ const OPEN_SPEED := 14.0
 # just rolls: one at rest starts with a burst. waking_way_out_test measures it.
 const SPARE := 0.1
 const BITE_WARN := 1.28
-const TEETH_WARN := 1.1
+const TEETH_WARN := 1.4
 const SLAB_WARN := 1.28
 const CLIMB_WARN := 1.15
 const WARNS := {"bite": BITE_WARN, "teeth": TEETH_WARN, "slab": SLAB_WARN, "climb": CLIMB_WARN}
@@ -39,11 +39,14 @@ const BROOM_START := 3.25
 # The floor ahead of the arm is marked one leaf's width at a time, this long before it comes.
 const BROOM_LEAD := 1.2
 const BITE_INTERVAL := 5.0
+# Teeth cross the whole deck. Their floor rests longer.
+const TEETH_INTERVAL := 6.0
 # Once a leaf is cracked the drum has something to guard.
 const BITE_CRACKED := 4.0
 # The first blow on a floor comes alone and shows what it is. From then on so many more follow each one, then it
-# rests: one more bite on the first floor, two more rows of teeth on the second.
-const FOLLOWS := [1, 2]
+# rests: one more bite on the first floor, one more row of teeth on the second, there once so many plates are gone.
+const FOLLOWS := [1, 1]
+const PAIRS_FROM := 2
 const BITE_REACH := 5.0
 # Every mark lies where the ball will be when the blow lands if the player does
 # nothing. Whoever just rolls on is hit. A turn, a jump or a boost gets out.
@@ -123,7 +126,7 @@ const RIDE_HEADROOM := 9.0
 # Its prow points up the lane and turns a ball aside before the roof closes.
 const FOOT_ARC := 1.2
 const PROW_ARC := 0.7
-const PATCH_SECONDS := 10.0
+const PATCH_SECONDS := 12.0
 # The first leaf of a fight is mended in this part of the time, so that every player sees once what
 # the crew does. From then on it needs its full time.
 const FIRST_PATCH := 0.5
@@ -646,7 +649,7 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 			next_attack = age + warn + BLOW_GAP + 0.4
 		else:
 			_chained = 0
-			next_attack = age + (BITE_CRACKED if k == 1 and leaves.has(CRACK) else BITE_INTERVAL) * pace
+			next_attack = age + _rest() * pace
 		bites += 1
 		bite_left = warn
 		if k == 2:
@@ -657,7 +660,10 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 
 # How many blows follow the first one of a set. The first set of a floor is a single blow.
 func follows() -> int:
-	return chain + (FOLLOWS[current_floor() - 1] if bites > _chained and current_floor() <= FOLLOWS.size() else 0)
+	var k := current_floor()
+	if k > FOLLOWS.size() or bites <= _chained or (k == 2 and leaves.count(TORN) < PAIRS_FROM):
+		return chain
+	return chain + int(FOLLOWS[k - 1])
 
 
 # Which blow of its set the marked one is, from 0, and whether the rest comes after it.
@@ -667,6 +673,20 @@ func blow_of_set() -> int:
 
 func ends_set() -> bool:
 	return _chained == 0
+
+
+# A blow that hit ends its set: one mistake costs one blow, and then there is the rest to get away in.
+func end_set() -> void:
+	if _chained == 0:
+		return
+	_chained = 0
+	next_attack = maxf(next_attack, age + _rest() * pace - warn)
+
+
+func _rest() -> float:
+	if current_floor() == 2:
+		return TEETH_INTERVAL
+	return BITE_CRACKED if leaves.has(CRACK) else BITE_INTERVAL
 
 
 func _sweep(dt: float, cue: String) -> String:
