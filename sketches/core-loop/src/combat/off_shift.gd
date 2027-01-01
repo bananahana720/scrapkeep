@@ -915,8 +915,15 @@ func _find_slack(row: Dictionary) -> Dictionary:
 	return {"node": node, "tip": row.get("tip"), "at": row.get("at")} if node != null else {}
 
 
+func _still_on(part: Dictionary) -> bool:
+	return is_instance_valid(part.rig if part.has("rig") else part.node)
+
+
 # Once, when it is down: how far each slack part can fall before it lies on the ground.
 func _measure_slack() -> void:
+	# A plate or a tool may have been taken off it since it was struck.
+	_skin.assign(_skin.filter(is_instance_valid))
+	_slack.assign(_slack.filter(_still_on))
 	# Its last pose is not the one it was struck in.
 	var gone := _gone_over()
 	_lie(gone)
@@ -1004,7 +1011,7 @@ func _swing_slack() -> void:
 		return
 	var t := _age - SLACK_FROM_S
 	for part in _slack:
-		if part.get("still", false):
+		if part.get("still", false) or not _still_on(part):
 			continue
 		var beat := exp(-SLACK_DAMP * t) * cos(TAU * SLACK_HZ * t)
 		var angle: float = part.goal * (1.0 - (absf(beat) if part.grounded else beat))
