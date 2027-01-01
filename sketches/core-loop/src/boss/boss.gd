@@ -2504,8 +2504,11 @@ func rescue_point(near = null) -> Vector3:
 	var from: Vector3 = near if near is Vector3 else ctx.player.shown_position()
 	if not is_instance_valid(arena):
 		return from
-	return SafeReturn.place(arena.get_world_3d().direct_space_state, arena.point_at(arena.angle_of(from), Arena.RESCUE_R, 2.0),
-		arena.global_position, may_set_down, ship.global_position if is_instance_valid(ship) else arena.global_position)
+	var bowl: Arena = arena
+	var middle := bowl.global_position
+	var him: Node3D = ship if is_instance_valid(ship) else bowl
+	return SafeReturn.place(bowl.get_world_3d().direct_space_state, bowl.point_at(bowl.angle_of(from), Arena.RESCUE_R, 2.0), middle, may_set_down,
+		him.global_position)
 
 
 # On along the bowl's round, the way it was going.
@@ -2513,21 +2516,28 @@ func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
 	var level := rolling.slide(Vector3.UP)
 	if not is_instance_valid(arena):
 		return level
-	var along := Arena.tangent(arena.angle_of(landing))
-	return SafeReturn.way(arena.get_world_3d().direct_space_state, landing, along * level.length() * (-1.0 if level.dot(along) < 0.0 else 1.0),
-		arena.global_position)
+	var bowl: Arena = arena
+	var along := Arena.tangent(bowl.angle_of(landing))
+	return SafeReturn.way(bowl.get_world_3d().direct_space_state, landing, along * level.length() * (-1.0 if level.dot(along) < 0.0 else 1.0),
+		bowl.global_position)
 
 
 # Whether a ball may come down at this point of the bowl now: clear of him, of every mark, his lane and the pour among them,
 # of his scooter, and of a load that hangs or falls.
 func may_set_down(at: Vector3) -> bool:
-	if is_instance_valid(ship) and (at - ship.global_position).slide(Vector3.UP).length() <= RESCUE_CLEAR:
+	if _near(ship, at) <= RESCUE_CLEAR or _near(scooter, at) < SCOOTER_CLEAR:
 		return false
-	if is_instance_valid(scooter) and (at - scooter.global_position).slide(Vector3.UP).length() < SCOOTER_CLEAR:
-		return false
-	if works.loads.any(func(load) -> bool: return load.visible and (at - load.global_position).slide(Vector3.UP).length() < LOAD_CLEAR):
+	if works.loads.any(func(hung: Works.Load) -> bool: return hung.visible and _near(hung, at) < LOAD_CLEAR):
 		return false
 	return SafeReturn.clear_of(active_hazards(), at)
+
+
+# How far this point is from it, seen from above. INF if it is not there.
+static func _near(what: Variant, at: Vector3) -> float:
+	if not is_instance_valid(what):
+		return INF
+	var body: Node3D = what
+	return (at - body.global_position).slide(Vector3.UP).length()
 
 
 func _rescue(ball: Vector3) -> void:

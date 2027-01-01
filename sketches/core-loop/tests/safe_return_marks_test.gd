@@ -1,6 +1,7 @@
 extends "res://tests/support/safe_return_case.gd"
 
-# smoke: fixed-fps=90
+# smoke: fixed-fps=15
+# slow: every attack of five phases is waited out in game time
 
 # PLANT --plant-old-place -> [the first boss: never in a pour that burns or will]
 # PLANT --plant-old-place -> [the first boss: never beside him or in his lane]
@@ -10,6 +11,9 @@ extends "res://tests/support/safe_return_case.gd"
 # While the first and the third boss attack, the place for a ball that comes back is asked for a few times a second, all the
 # way round. It is never in a mark, near the first boss, in the lane of his run or under what his crane has lifted.
 
+const Boss := preload("res://src/boss/boss.gd")
+const Mind := preload("res://src/boss/mind.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const BankFlood := preload("res://src/boss/bank_flood.gd")
 
@@ -31,64 +35,67 @@ func _cases() -> void:
 	_game.ctx.calm = false
 	Harness.enter_world(_game, 1)
 	await physics_frame
-	var boss = _game.ctx.boss
+	var boss: Boss = _game.ctx.boss
+	var arena: Arena = boss.arena
 	for phase: int in [1, 2, 3]:
 		boss.jump_to_phase(phase)
-		await _watch(boss, boss.arena.global_position, 50.0, _brindle_blocked, phase == 1)
+		await _watch(boss.rescue_point, boss.ground_height_at, arena.global_position, 50.0, _brindle_blocked.bind(boss), boss if phase == 1 else null)
 	_say("the first boss: never in a pour that burns or will", "pour")
 	_say("the first boss: never beside him or in his lane", "him")
 	_say("the first boss: never under a load", "load")
 	boss.exit_arena()
 	Harness.enter_world(_game, 3)
 	await physics_frame
-	boss = Harness.module(_game, 3)
+	var mind: Mind = Harness.module(_game, 3)
 	for phase: int in [2, 4]:
-		boss.jump_to_phase(phase)
-		await _watch(boss, boss.pad.global_position, 26.0, _mind_blocked, false)
+		mind.jump_to_phase(phase)
+		await _watch(mind.rescue_point, mind.ground_height_at, mind.pad.global_position, 26.0, _mind_blocked.bind(mind), null)
 	_say("the third boss: never in a lit mark", "mark")
 
 
 func _say(label: String, what: String) -> void:
-	_t.check(label, _bad.get(what, 0) == 0 and _met.get(what, 0) > 0, "%d times, the old place %d times" % [_bad.get(what, 0), _met.get(what, 0)])
+	var _ok := _t.check(label, _bad.get(what, 0) == 0 and _met.get(what, 0) > 0, "%d times, the old place %d times" % [_bad.get(what, 0), _met.get(what, 0)])
 
 
 # The ball is carried round on the ring, so that every attack has something to aim at.
-func _watch(boss, mid: Vector3, ring: float, blocked: Callable, lifts: bool) -> void:
+func _watch(comes_back: Callable, ground: Callable, mid: Vector3, ring: float, blocked: Callable, lifts: Boss) -> void:
+	var run: RunState = _game.run
 	var hz := Engine.physics_ticks_per_second
 	var every := roundi(ASKED_EACH_S * hz)
 	for i in roundi(SECONDS * hz):
 		var turn := 0.3 * i / hz
 		var here: Vector3 = mid + Arena.dir(turn) * ring
-		here.y = boss.ground_height_at(here) + 1.1
-		_game.player.reset_to(here, Arena.tangent(turn) * SPEED)
-		_game.run.heal(100000.0)
+		here.y = _high(ground, here) + 1.1
+		_ball.reset_to(here, Arena.tangent(turn) * SPEED)
+		run.heal(100000.0)
 		await physics_frame
-		if lifts and i == hz:
-			boss.works.lift(0, here, _game.run)
+		if lifts != null and i == hz:
+			lifts.works.lift(0, here, run)
 		if i % every != 0:
 			continue
 		for k in WAYS:
 			var out := Arena.dir(TAU * k / WAYS)
 			var old := mid + out * ring
-			old.y = boss.ground_height_at(old)
-			var found: Vector3 = old if T.plant_active("--plant-old-place") else boss.rescue_point(mid + out * 70.0)
-			found.y = boss.ground_height_at(found)
-			for what: String in blocked.call(boss, old):
+			old.y = _high(ground, old)
+			var found: Vector3 = old if T.plant_active("--plant-old-place") else comes_back.call(mid + out * 70.0)
+			found.y = _high(ground, found)
+			for what: String in blocked.call(old):
 				_met[what] = _met.get(what, 0) + 1
-			for what: String in blocked.call(boss, found):
+			for what: String in blocked.call(found):
 				_bad[what] = _bad.get(what, 0) + 1
 
 
-func _brindle_blocked(boss, at: Vector3) -> Array[String]:
+func _brindle_blocked(at: Vector3, boss: Boss) -> Array[String]:
+	var ship: Node3D = boss.ship
 	var why: Array[String] = []
-	if _flat(at - boss.ship.global_position) < BESIDE_HIM:
+	if _flat(at - ship.global_position) < BESIDE_HIM:
 		why.append("him")
-	for load in boss.works.loads:
-		if load.visible and _flat(at - load.global_position) < UNDER_LOAD and not why.has("load"):
+	for hung: Boss.Works.Load in boss.works.loads:
+		if hung.visible and _flat(at - hung.global_position) < UNDER_LOAD and not why.has("load"):
 			why.append("load")
-	for mark in boss.active_hazards():
+	for mark: Hazard in boss.active_hazards():
 		if mark is BankFlood:
-			var turn: float = mark.sweep_offset(at)
+			var turn := mark.sweep_offset(at)
 			var out := _flat(at - mark.centre)
 			if mark.age < mark.warn_seconds + mark.live_seconds - BankFlood.CRUST_S and turn >= 0.0 and turn <= absf(mark.a_to - mark.a_from) \
 					and out >= mark.r_in and out <= mark.r_out - BankFlood.JAG_TOP.y and not why.has("pour"):
@@ -98,11 +105,15 @@ func _brindle_blocked(boss, at: Vector3) -> Array[String]:
 	return why
 
 
-func _mind_blocked(boss, at: Vector3) -> Array[String]:
+func _mind_blocked(at: Vector3, mind: Mind) -> Array[String]:
 	var why: Array[String] = []
-	if boss.active_hazards().any(func(mark) -> bool: return mark.contains(at)):
+	if mind.active_hazards().any(func(mark: Hazard) -> bool: return mark.contains(at)):
 		why.append("mark")
 	return why
+
+
+static func _high(ground: Callable, at: Vector3) -> float:
+	return ground.call(at)
 
 
 static func _flat(way: Vector3) -> float:

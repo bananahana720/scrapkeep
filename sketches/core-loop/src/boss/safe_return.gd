@@ -4,6 +4,7 @@ extends RefCounted
 # Every search goes in one fixed order, so the same state gives the same place.
 
 const Tuning := preload("res://src/movement/tuning.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
 
 # What stops a ball: the ground with all that stands on it, and the bodies of machines.
 const SOLID := 1 | 4
@@ -84,7 +85,7 @@ static func way(space: PhysicsDirectSpaceState3D, at: Vector3, rolling: Vector3,
 # Whether no mark lies on this point of the floor or right beside it, nor is about to.
 static func clear_of(marks: Array, at: Vector3) -> bool:
 	for beside: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
-		if marks.any(func(mark) -> bool: return mark.will_burn(at + beside * MARK_M)):
+		if marks.any(func(mark: Hazard) -> bool: return mark.will_burn(at + beside * MARK_M)):
 			return false
 	return true
 

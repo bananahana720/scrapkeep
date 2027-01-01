@@ -19,7 +19,7 @@ var _room: Node3D
 
 
 func _initialize() -> void:
-	_run()
+	_run.call_deferred()
 
 
 func _run() -> void:
@@ -29,7 +29,7 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = rate
 		answers.append(await _cases(rate))
 	Engine.physics_ticks_per_second = usual
-	_t.check("the same places at 60, 90 and 120 ticks a second", answers[0] == answers[1] and answers[1] == answers[2], str(answers[0]))
+	var _r1 := _t.check("the same places at 60, 90 and 120 ticks a second", answers[0] == answers[1] and answers[1] == answers[2], str(answers[0]))
 	await _comes_later()
 	quit(_t.verdict())
 
@@ -37,22 +37,22 @@ func _run() -> void:
 func _cases(rate: int) -> Array:
 	var found := []
 	await _clear()
-	_t.check("%d: a free place is kept as it is" % rate, _place() == WISH, str(_place()))
+	var _r2 := _t.check("%d: a free place is kept as it is" % rate, _place() == WISH, str(_place()))
 
 	var block := _block(Vector3(0.0, 0.0, RING), Vector3(6.0, 8.0, 6.0))
 	await physics_frame
 	var beside := _place()
 	found.append(beside)
-	_t.check("%d: a block on the place sends it along the ring to the nearest room" % rate,
+	var _r3 := _t.check("%d: a block on the place sends it along the ring to the nearest room" % rate,
 		_gap(block, beside) >= Tuning.RADIUS and absf(_out(beside) - RING) < 0.1 and beside.distance_to(WISH) < 8.0, str(beside))
-	_t.check("%d: asked twice it answers the same" % rate, _place() == beside)
+	var _r4 := _t.check("%d: asked twice it answers the same" % rate, _place() == beside)
 
 	await _clear()
 	var wall := _block(Vector3(0.0, 0.0, RING - 5.0), Vector3(8.0, 8.0, 1.0))
 	await physics_frame
 	var round_it := _place()
 	found.append(round_it)
-	_t.check("%d: with a wall between it and the middle it goes where the way in is open" % rate,
+	var _r5 := _t.check("%d: with a wall between it and the middle it goes where the way in is open" % rate,
 		absf(round_it.x) > 4.0 + Tuning.RADIUS and absf(_out(round_it) - RING) < 0.1, "%s, wall %s" % [round_it, wall.position])
 
 	await _clear()
@@ -62,40 +62,40 @@ func _cases(rate: int) -> Array:
 	await physics_frame
 	var nearer := _place()
 	found.append(nearer)
-	_t.check("%d: with the whole ring taken it takes another ring, inside it" % rate, _out(nearer) < RING - 2.0 and nearer.y > 0.0, str(nearer))
+	var _r6 := _t.check("%d: with the whole ring taken it takes another ring, inside it" % rate, _out(nearer) < RING - 2.0 and nearer.y > 0.0, str(nearer))
 
 	await _clear(Vector3(200.0, 2.0, 40.0))
 	var edge := _place()
 	found.append(edge)
-	_t.check("%d: without a floor there it goes where one is" % rate, absf(edge.z) < 20.0 and edge.y > 0.0, str(edge))
+	var _r7 := _t.check("%d: without a floor there it goes where one is" % rate, absf(edge.z) < 20.0 and edge.y > 0.0, str(edge))
 
 	await _clear()
 	var last := _place(func(_at: Vector3) -> bool: return false)
 	found.append(last)
-	_t.check("%d: with every place refused it takes the one farthest from the machine" % rate,
+	var _r8 := _t.check("%d: with every place refused it takes the one farthest from the machine" % rate,
 		last.distance_to(MACHINE) > RING + 8.0 and last.is_finite(), str(last))
 	var on_it := _block(Vector3(0.0, 0.0, RING + 3.0), Vector3(6.0, 8.0, 6.0))
 	await physics_frame
 	var next := _place(func(_at: Vector3) -> bool: return false)
 	found.append(next)
-	_t.check("%d: and never one inside a body" % rate, _gap(on_it, next) >= Tuning.RADIUS and next.distance_to(MACHINE) > RING, str(next))
+	var _r9 := _t.check("%d: and never one inside a body" % rate, _gap(on_it, next) >= Tuning.RADIUS and next.distance_to(MACHINE) > RING, str(next))
 
 	await _clear(Vector3.ZERO)
-	_t.check("%d: with no floor anywhere it still gives a place" % rate, _place() == WISH, str(_place()))
+	var _r10 := _t.check("%d: with no floor anywhere it still gives a place" % rate, _place() == WISH, str(_place()))
 
 	await _clear()
 	var tangent := Vector3(15.0, -9.0, 0.0)
-	_t.check("%d: a ball that rolls along the ring keeps its way" % rate, _way(tangent).is_equal_approx(Vector3(15.0, 0.0, 0.0)), str(_way(tangent)))
+	var _r11 := _t.check("%d: a ball that rolls along the ring keeps its way" % rate, _way(tangent).is_equal_approx(Vector3(15.0, 0.0, 0.0)), str(_way(tangent)))
 	for rolling: Vector3 in [Vector3(0.0, 0.0, 20.0), Vector3(9.0, 4.0, 12.0), Vector3(-3.0, 0.0, 14.0)]:
 		var now := _way(rolling)
 		found.append(now)
-		_t.check("%d: one that rolls out is turned to stay in, as fast as before" % rate,
+		var _r12 := _t.check("%d: one that rolls out is turned to stay in, as fast as before" % rate,
 			now.z <= 1.5 and is_equal_approx(now.length(), Vector2(rolling.x, rolling.z).length()), "%s to %s" % [rolling, now])
-	_block(Vector3(6.0, 0.0, RING), Vector3(2.0, 8.0, 12.0))
+	var _r13 := _block(Vector3(6.0, 0.0, RING), Vector3(2.0, 8.0, 12.0))
 	await physics_frame
 	var off := _way(tangent)
 	found.append(off)
-	_t.check("%d: one that would roll into a wall is turned off it, as fast as before" % rate,
+	var _r14 := _t.check("%d: one that would roll into a wall is turned off it, as fast as before" % rate,
 		off.z < -4.0 and is_equal_approx(off.length(), 15.0), str(off))
 	return found
 
@@ -106,7 +106,7 @@ func _comes_later() -> void:
 	var late := _block(Vector3(0.0, 0.0, RING), Vector3(6.0, 8.0, 6.0))
 	late.collision_layer = 0
 	await physics_frame
-	var knows := func(at: Vector3) -> bool: return T.plant_active("--plant-no-answer") or _gap(late, at) > Tuning.RADIUS + 0.5
+	var knows := func(here: Vector3) -> bool: return T.plant_active("--plant-no-answer") or _gap(late, here) > Tuning.RADIUS + 0.5
 	var at := _place(knows)
 	for i in Engine.physics_ticks_per_second:
 		await physics_frame
@@ -117,7 +117,7 @@ func _comes_later() -> void:
 	shape.radius = Tuning.RADIUS
 	ball.shape = shape
 	ball.transform.origin = at
-	_t.check("a part that is not solid yet is kept clear of, and is solid a second later",
+	var _r15 := _t.check("a part that is not solid yet is kept clear of, and is solid a second later",
 		root.world_3d.direct_space_state.intersect_shape(ball).is_empty() and absf(_out(at) - RING) < 0.1, str(at))
 
 
@@ -135,7 +135,7 @@ func _clear(ground := Vector3(200.0, 2.0, 200.0)) -> void:
 	_room = Node3D.new()
 	root.add_child(_room)
 	if ground != Vector3.ZERO:
-		_block(Vector3(0.0, -ground.y, 0.0), ground)
+		var _r16 := _block(Vector3(0.0, -ground.y, 0.0), ground)
 	await physics_frame
 	await physics_frame
 
@@ -155,7 +155,9 @@ func _block(at: Vector3, size: Vector3) -> StaticBody3D:
 
 # From the side of an upright block to this point, seen from above.
 static func _gap(block: StaticBody3D, at: Vector3) -> float:
-	var half: Vector3 = block.get_child(0).shape.size * 0.5
+	var holder: CollisionShape3D = block.get_child(0)
+	var box: BoxShape3D = holder.shape
+	var half := box.size * 0.5
 	var off := block.to_local(at).abs() - half
 	return Vector2(maxf(off.x, 0.0), maxf(off.z, 0.0)).length()
 
