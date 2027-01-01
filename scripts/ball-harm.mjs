@@ -1,6 +1,4 @@
-// Every place in the game that can hurt the ball, how a player sees it coming, and how long before.
-// `node scripts/ball-harm.mjs` prints the list. Rule L81 turns red for a place that is missing here, has no sign, or shows it
-// for less than `tellS` of scripts/challenge/fairness.json.
+// quirk: Every place in the game that can hurt the ball, how a player sees it coming, and how long before. `node scripts/ball-harm.mjs` prints the list. Rule L81 turns red for a place that is missing here, has no sign, or shows it for less than `tellS` of scripts/challenge/fairness.json.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -27,22 +25,19 @@ const WIRES = /\b(?:hit_player|counter_hit)\.connect\(_/;
 // quirk: no harm in these: the run keeps its own books, and a yard or an experiment is no part of the game.
 const ELSEWHERE = /^src\/(?:dev|experimental)\/|^src\/core\/run_state\.gd$/;
 
-// A mark lies on the ground (docs/DESIGN.md), and the blow asks that same mark whether the ball is in it. `s` names the constant
-// that says how long it fills: [file, NAME] when it stands in another file, several for the shortest of them. `asks` is the
-// function that puts the question, when it is not the one that strikes.
+// quirk: A mark lies on the ground (docs/DESIGN.md), and the blow asks that same mark whether the ball is in it. `s` names the constant that says how long it fills: [file, NAME] when it stands in another file, several for the shortest of them. `asks` is the function that puts the question, when it is not the one that strikes.
 const mark = (s, more = {}) => ({ by: "mark", s, ...more });
-// Another sign that a player sees for that long: `sign` says which.
+// quirk: Another sign that a player sees for that long: `sign` says which.
 const sign = (s, text, more = {}) => ({ by: "sign", s, sign: text, ...more });
-// A slow drain the player sees on the health gauge. `per_s` is how much it takes in a second.
+// quirk: A slow drain the player sees on the health gauge. `per_s` is how much it takes in a second.
 const drain = (per_s, text) => ({ by: "drain", per_s, sign: text });
-// It cannot end a run, or the player pays it by choice: `why` says which, and `holds` is the code that makes sure.
+// quirk: It cannot end a run, or the player pays it by choice: `why` says which, and `holds` is the code that makes sure.
 const safe = (why, holds) => ({ by: "safe", why, holds });
-// It only hands a blow on. Its callers stand here in its place.
+// quirk: It only hands a blow on. Its callers stand here in its place.
 const door = () => ({ by: "door" });
 
 // quirk: one row for each function that hurts the ball, `file function`. `hits` when it does so in more than one line.
 export const BALL_HARM = {
-  // --- the machines ---
   "src/combat/ballast_heavy.gd _go_live": mark(["PRIMARY_WARN", "TUG_WARN"]),
   "src/combat/bola_thrower.gd _live": mark("warn_seconds"),
   "src/combat/boom_tender.gd _strike": mark("PRIMARY_WARN", { asks: "_live" }),
@@ -107,7 +102,6 @@ export const BALL_HARM = {
   "src/combat/tail_loader.gd _go_live": mark("WARN"),
   "src/combat/toller.gd _live": mark("WARN"),
 
-  // --- the leaders of a pack, and the guards of a park ---
   "src/combat/rogue.gd _land": mark([["src/combat/fight_phases.gd", "CUE_LEAD", "CUED_WARN"]], {
     asks: "_strike",
   }),
@@ -146,7 +140,6 @@ export const BALL_HARM = {
     { hits: 2 },
   ),
 
-  // --- the big bosses ---
   "src/boss/boss.gd _marked_hit": door(),
   "src/boss/boss.gd _step_crane": mark([["src/boss/boss_rules.gd", "CRANE_WARN"]], {
     boss: ["crane"],
@@ -190,7 +183,6 @@ export const BALL_HARM = {
     "its shadow runs on before it",
   ),
 
-  // --- the places ---
   "src/combat/combat.gd _on_player_hit": door(),
   "src/combat/combat.gd setup": sign(
     [["src/combat/silt_boil.gd", "WARN"]],
@@ -237,7 +229,6 @@ export const BALL_HARM = {
     "only with the part that says so, and only while the ball stands",
   ),
 
-  // --- what cannot end a run ---
   "src/combat/combat.gd crowd_nips": safe("stops at a fifth of the health", /NIP_LEAVES/),
   "src/world/world.gd _step_cinder": safe("leaves the last health", /cinder_heat\.step_at\(/),
   "src/build/consumables.gd fire_w50": safe(
@@ -267,7 +258,7 @@ export const BALL_HARM = {
   ),
 };
 
-// A drain is fair when the last of the health lasts as long as a warning must.
+// quirk: A drain is fair when the last of the health lasts as long as a warning must.
 const LAST_HP = 10;
 
 function functionsOf(text) {
@@ -282,7 +273,7 @@ function functionsOf(text) {
   return out;
 }
 
-// What `NAME` is in this file: a constant, or every number a field of that name is set to, the smallest of them.
+// quirk: What `NAME` is in this file: a constant, or every number a field of that name is set to, the smallest of them.
 export function secondsOf(text, name) {
   const found = [
     ...text.matchAll(
