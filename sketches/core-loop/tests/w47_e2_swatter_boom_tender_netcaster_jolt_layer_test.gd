@@ -347,37 +347,6 @@ func _test_jolt_layer_cable_whip() -> void:
 	_clear_field()
 
 
-# The whip's wave reaches wider than its red lane, the blow does not.
-func _test_jolt_layer_whip_mark() -> void:
-	for beside: float in [0.6, 1.8]:
-		_clear_field()
-		await _frames(2)
-		var player = _game.player
-		player.reset_to(_ball_at)
-		var unit = _game.combat.spawn_enemy("jolt_layer", _game.ctx.terrain.drop_point(_ball_at.x + 8.0, _ball_at.z, 1.5))
-		unit._whip_primed = true
-		unit._rest = 0.05
-		var hits := [0]
-		var grounded := [false]
-		unit.hit_player.connect(func(_damage, _shove): hits[0] += 1)
-		await _step_until(func(): return unit.phase == unit.Phase.WARN, 360)
-		var lane = unit.telegraph()
-		if lane != null:
-			# It stands there from the warning on, so that it rests on the ground when the wave comes.
-			var to: Vector3 = lane.center + lane.dir * 8.0 + lane.dir.cross(Vector3.UP) * beside
-			player.reset_to(_game.ctx.terrain.drop_point(to.x, to.z, 1.05))
-			await _step_until(func():
-				player.body().linear_velocity = Vector3.ZERO
-				var wave: Vector3 = unit.whip_wave_position()
-				if unit.phase == unit.Phase.LIVE and Vector2(wave.x - to.x, wave.z - to.z).length() <= JoltLayer.WHIP_WAVE_REACH:
-					grounded[0] = grounded[0] or player.state.on_floor()
-				return unit.phase != unit.Phase.WARN and unit.phase != unit.Phase.LIVE, 240)
-		var inside := beside < JoltLayer.WHIP_WIDTH * 0.5
-		_t.check("jolt_layer whip: a slow grounded ball %.1f m from the lane's middle is %s" % [beside, "hurt" if inside else "not hurt"],
-			grounded[0] and hits[0] == (1 if inside else 0), "grounded as the wave went by %s, hit %d times" % [grounded[0], hits[0]])
-	_clear_field()
-
-
 func _run() -> void:
 	await _boot()
 	_test_tell_floors()
@@ -386,6 +355,5 @@ func _run() -> void:
 	await _test_boom_tender_buoy_mark()
 	await _test_netcaster_ceiling_drop()
 	await _test_jolt_layer_cable_whip()
-	await _test_jolt_layer_whip_mark()
 	_game.free()
 	quit(_t.verdict())

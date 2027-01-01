@@ -217,7 +217,7 @@ func _live(delta: float) -> bool:
 func _live_whip(delta: float) -> bool:
 	if _whip_reversed or _dead:
 		return false
-	var tele := telegraph()
+	var tele: Telegraph = telegraph()
 	if tele == null:
 		return false
 	var u := clampf(_t / WHIP_LIVE, 0.0, 1.0)
