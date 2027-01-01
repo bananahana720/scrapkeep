@@ -19,7 +19,7 @@ class Tuning:
 class Ball:
 	var at := Vector3.ZERO
 	var state := {"velocity": Vector3.ZERO, "grounded": true, "contact_normal": Vector3.UP}
-	var intent := {"move": Vector2.ZERO, "brake_held": true, "harpoon_held": false}
+	var intent := {"move": Vector2.ZERO, "brake_held": true, "harpoon_held": false, "winch_held": false}
 	var tuning := Tuning.new()
 	var pushed := Vector3.ZERO
 
