@@ -20,6 +20,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
+const ThrowMark := preload("res://src/presentation/throw_mark.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const GlideSail := preload("res://src/movement/glide_sail.gd")
@@ -1022,7 +1023,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 		"fx_foreman":
 			_add_warm_views(holder, Foreman.warm_views())
 		"fx_loose":
-			_add_warm_views(holder, OffShift.warm_views() + GroundLight.warm_views() + [RubbleFall.warm_view(), WayOutPaint.warm_view(), StopWarning.warm_view(), CoreLoadRing.warm_view(),
+			_add_warm_views(holder, OffShift.warm_views() + GroundLight.warm_views() + [RubbleFall.warm_view(), WayOutPaint.warm_view(), StopWarning.warm_view(), ThrowMark.warm_view(), CoreLoadRing.warm_view(),
 				Indicator.warm_view(), VaneRelay.warm_view(), RollGlass.warm_view(), SalvageCast.warm_treads(), Rival.torn_view()] + BallBreak.warm_views())
 		"fx_dressing":
 			_add_warm_views(holder, SetDressing.warm_views())

@@ -6,6 +6,9 @@ extends RefCounted
 # A blow this much before or after a beat counts as on it.
 const EARLY_S := 0.035
 const LATE_S := 0.015
+# A press counts as on the beat this much before or after it: a share of the beat, and never less than a hand can keep.
+const ON_TIME_S := 0.06
+const ON_TIME_SHARE := 0.15
 # Seconds a machine may be silent before its wait counts as given up.
 const LAPSE_S := 0.2
 
@@ -71,3 +74,23 @@ static func may_start(id: int, ahead: float, tick: float, parts := 1, full := fa
 		return false
 	var _gave_up: bool = _waits.erase(id)
 	return true
+
+
+# Whether a press now is on the beat, early or late. One window for the whole game.
+static func on_time() -> bool:
+	var beat := now()
+	if beat == Vector2.ZERO:
+		return false
+	return absf(fposmod(beat.x + beat.y * 0.5, beat.y) - beat.y * 0.5) <= window()
+
+
+static func window() -> float:
+	return maxf(ON_TIME_S, now().y * ON_TIME_SHARE)
+
+
+# `least` seconds, or as many more as it takes to end just after a beat.
+static func past_a_beat(least: float) -> float:
+	var beat := now()
+	if beat == Vector2.ZERO:
+		return least
+	return least + fposmod(beat.y - since(least), beat.y) + window()

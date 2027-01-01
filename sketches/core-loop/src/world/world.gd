@@ -21,6 +21,12 @@ const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
 const Director := preload("res://src/world/director.gd")
+const Horde := preload("res://src/world/horde.gd")
+const HordeCrowd := preload("res://src/world/horde_crowd.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
+const HordeLeaders := preload("res://src/world/horde_leaders.gd")
+const LightCrowdRows := preload("res://src/world/light_crowd_rows.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ArrivalPlaces := preload("res://src/world/arrival_places.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
@@ -91,9 +97,11 @@ const KitDressing := preload("res://src/world/kit_dressing.gd")
 const StayPlace := preload("res://src/world/stay_place.gd")
 const HomeRide := preload("res://src/world/home_ride.gd")
 const WardenRelease := preload("res://src/world/warden_release.gd")
+const ParkTable := preload("res://src/world/park_table.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 const PartGuard := preload("res://src/world/part_guard.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const AnswerPost := preload("res://src/world/answer_post.gd")
 const LeftPost := preload("res://src/world/left_post.gd")
 const HungLine := preload("res://src/world/hung_line.gd")
 const WorkCrew := preload("res://src/world/work_crew.gd")
@@ -129,6 +137,11 @@ var ctx
 var terrain
 var flood
 var director
+## The one horde of the game: its call, its signals.
+var horde := Horde.new()
+## Its light half.
+var light_horde: HordeCrowd
+var horde_leaders := HordeLeaders.new()
 var events
 var _lost_land: LostLand
 # Where the events stand that are announced or on, by their id.
@@ -308,6 +321,7 @@ func setup(ctx_ref, staged := false) -> void:
 	tick_watch.setup(ctx)
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	LeftPost.listen(ctx)
+	AnswerPost.listen(ctx)
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.reward_chosen.connect(_on_reward_chosen)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
@@ -796,6 +810,7 @@ func _start_director(stage: int, retry: bool) -> void:
 	baited_kill_log.clear()
 	HazardHits.set_baited_kill_handler(_on_baited_hazard_kill)
 	_host_neutral_works(stage, map)
+	_enter_crowd(stage)
 	InPieces.then(func(): _start_events(def, stage))
 
 
@@ -898,7 +913,8 @@ func _on_stage_content_cleared(reason: String) -> void:
 		CampWork.clear(get_tree())
 	if reason == "arena":
 		_loose_chunk = warden_chunk_loose()
-	_forget_horde()
+	horde.forget(view)
+	_end_crowd()
 	cinder_heat.unbind_field()
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
@@ -1059,7 +1075,7 @@ func _host_park_works(map) -> void:
 	_release_park_works()
 	if not "park" in map:
 		return
-	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease, PartGuard]:
+	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease, PartGuard, ParkTable]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
 			InPieces.then(func(): host_work(kind, row))
@@ -1069,12 +1085,17 @@ func _host_park_works(map) -> void:
 		InPieces.then(func(): host_work(HomeRide, ride_row))
 
 
-# Who wears the part that the last run left in this park.
+# Who wears the part that the last run left in this park, and who is ready for the way this run fights.
 func _post_left_part(map: ParkMap) -> void:
+	var posts: Array[Vector2] = []
 	var row := LeftPost.row_in(ctx, map)
 	if not row.is_empty():
 		host_work(PartGuard, row)
 		LeftPost.watch(ctx, _park_works[-1])
+		posts.append(Vector2(row["at"][0], row["at"][1]))
+	var ready_row := AnswerPost.row_in(ctx, map, posts)
+	if not ready_row.is_empty():
+		host_work(PartGuard, ready_row)
 
 
 # One of them. It leaves with the park.
@@ -2171,6 +2192,7 @@ func _on_player_blow(blow: Dictionary) -> void:
 
 
 func _on_enemy_killed(_kind: String, at: Vector3, _scrap: int) -> void:
+	horde.count_fallen(1)
 	if ctx.flow.in_stage() and codex_world.needs_kill_check():
 		_discover(codex_world.note("kill", {"at": at, "in_water": flood.submersion(at) > 0.0}))
 
@@ -2261,9 +2283,6 @@ func _hold_crowd() -> void:
 # How long one count of the free machines holds.
 const ATTACKERS_S := 0.1
 var _attackers := 0
-# The rhythm whose horde was told and has not begun yet. A new park has a new one.
-var _horde_told: Director.CrowdRhythm = null
-var _horde_at := Vector3.INF
 var _attackers_until := -1
 
 
@@ -2445,47 +2464,136 @@ func _ball_now() -> Vector3:
 # A horde is told by the siren, by the alarm mast that goes up where its first machine lands, and by a mark at the picture's
 # edge if that place is out of sight.
 func tell_horde() -> void:
-	var crowd: Director = director
-	if crowd.rhythm == null or ctx.calm:
-		_forget_horde()
-		return
-	var bus: GameEvents = ctx.events
-	var drawn: Object = view
 	var ball := _ball_now()
-	var at := crowd.take_horde(Vector2(ball.x, ball.z))
-	if at.is_finite():
-		_horde_told = crowd.rhythm
-		var ground: Object = terrain
-		var place: Vector3 = ground.call(&"drop_point", at.x, at.y, 2.0)
-		_horde_at = place
-		bus.event_announced.emit("horde", Director.CrowdRhythm.SIGN_S, place)
-		if drawn != null:
-			drawn.call(&"show_horde", true, place)
-	elif _horde_told != null and (_horde_told != crowd.rhythm or crowd.rhythm.phase != Director.CrowdRhythm.Phase.SIGN):
-		if _horde_told == crowd.rhythm:
-			bus.event_started.emit("horde")
-		_forget_horde()
+	var ground: Object = terrain
+	horde.step(director, Vector2(ball.x, ball.z), Callable(ground, &"drop_point"), ctx.events, view, ctx.calm)
 
 
-# The horde is there, or its park is over: no sign of it stays.
-func _forget_horde() -> void:
-	if _horde_told == null:
+# The horde's light machines, once for the whole game: they come when its siren ends and run when its rest begins.
+func _raise_crowd() -> void:
+	light_horde = HordeCrowd.new()
+	add_child(light_horde)
+	var ground: Object = terrain
+	light_horde.pay = func(at: Vector3, cogs: int) -> void:
+		var build: Object = ctx.build
+		var scrap: Object = ctx.build.scrap
+		if not build.call(&"scrapless"):
+			scrap.call(&"drop_cogs", ground.call(&"loot_point", at, _ball_now()), cogs)
+	var spawner: Object = ctx.spawner
+	light_horde.nip = Callable(spawner, &"crowd_nips") if spawner != null and spawner.has_method(&"crowd_nips") else Callable()
+	light_horde.fell = func(at: Vector3, count: int) -> void:
+		horde.mow(count, at)
+		_park_sfx("clank", at, -10.0 + minf(8.0, count), 1.25)
+	light_horde.came_in = horde.count_sent
+	light_horde.way_in = _crowd_way_in
+	var _called := horde.horde_called.connect(func(_at: Vector3, _asked: bool) -> void:
+		var crowd: Director = director
+		var gates: Array[Vector3] = []
+		for gate: Vector2 in crowd.horde_gates():
+			gates.append(ground.call(&"drop_point", gate.x, gate.y, 0.0))
+		light_horde.told(gates))
+	var _begun := horde.horde_begun.connect(light_horde.begin)
+	var _ended := horde.horde_ended.connect(func(_asked: bool, _mown: int, _left: bool) -> void: light_horde.leave())
+
+
+# A fresh place in the way of the ball, INF for none.
+func _crowd_way_in() -> Vector3:
+	var crowd: Director = director
+	var ground: Object = terrain
+	var told: Object = ctx
+	var ball := _ball_now()
+	var speed: Vector3 = ctx.player.state.velocity
+	var ahead: Vector3 = told.call(&"heading")
+	var spot: Vector2 = crowd.spawn_spot(Vector2(ball.x, ball.z), Vector2(speed.x, speed.z), Vector2(ahead.x, ahead.z))
+	return ground.call(&"drop_point", spot.x, spot.y, 0.0) if spot.is_finite() else Vector3.INF
+
+
+# A park starts: its own kind of light machine, and every blow and shot of the player's is told to them.
+func _enter_crowd(stage: int) -> void:
+	if light_horde == null:
+		_raise_crowd()
+	var ground: Object = terrain
+	var here: Object = ground.call(&"map")
+	light_horde.enter(LightCrowdRows.row(stage), ground, light_horde.get_world_3d().direct_space_state,
+		ctx.player.Tuning.RADIUS, _stage_seed + stage, float(here.call(&"sky_below")) if here.has_method(&"sky_below") else -INF)
+	ctx.crowd_struck = light_horde.struck
+	ctx.crowd_shot = light_horde.shot
+
+
+func _end_crowd() -> void:
+	ctx.crowd_struck = Callable()
+	ctx.crowd_shot = Callable()
+	if light_horde != null:
+		light_horde.forget()
+
+
+func _step_crowd(delta: float, ball: Vector3) -> void:
+	if light_horde == null:
 		return
-	_horde_told = null
-	var drawn: Object = view
-	if drawn != null:
-		drawn.call(&"show_horde", false)
+	var crowd: Director = director
+	light_horde.mind(crowd.charging, crowd.rhythm_held())
+	if crowd.horde_spent():
+		light_horde.no_more()
+	light_horde.step(delta, ball, ctx.player.state.velocity)
+	crowd.light_near = light_horde.is_on()
+	var told: Object = ctx
+	if crowd.rhythm_held():
+		_leaders_stop()
+	var gate_flight: Object = launch
+	var carried: bool = ride != null or gate_flight.call(&"flying")
+	horde_leaders.step(delta, horde.is_on() and crowd.horde_strikes() and not carried, ball, ctx.player.state.velocity, told.call(&"heading"),
+		LandingBook.row().warn, _leaders(), _leader_throws, _leader_winds)
+
+
+# What its leaders threw bursts in the air as a gate opens or a Warden begins.
+func _leaders_stop() -> void:
+	for shot in get_tree().get_nodes_in_group("leader_shot"):
+		shot.call(&"call_off")
+
+
+func _leader_winds(leader: Node3D, seconds: float) -> void:
+	var root: Object = ctx.root
+	var shown: Object = root.get("presentation")
+	if shown != null:
+		shown.call(&"leader_winds", leader, seconds)
+
+
+func _leaders() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		var one := enemy as EnemyBase
+		if one != null and one.leads_pack and not one.is_dead():
+			out.append(one)
+	return out
+
+
+func _leader_throws(leader: Node3D, landing: Vector3, flight: float) -> void:
+	var spawner: Object = ctx.spawner
+	if spawner != null and spawner.has_method(&"leader_throws"):
+		spawner.call(&"leader_throws", leader, landing, flight, light_horde.look)
 
 
 ## Where a told horde lands, where the lamp of its sign is, and how much of the sign is over. Empty when none is on its way.
 func coming_horde() -> Dictionary:
-	return {"at": _horde_at, "lamp": _horde_at + Vector3.UP * EventView.HordeMast.HIGH_M, "share": _horde_told.sign_share()} if _horde_told != null else {}
+	var row := horde.coming()
+	if not row.is_empty():
+		row["lamp"] = row["at"] + Vector3.UP * EventView.HordeMast.HIGH_M
+	return row
 
 
 func _step_director(delta: float) -> void:
 	if crown_works != null and crown_works.quiet():
+		if light_horde != null:
+			light_horde.mind(false, true)
+			_leaders_stop()
+			light_horde.step(delta, _ball_now(), ctx.player.state.velocity)
 		return
-	director.charging = ctx.flow.state_name() == "beacon"
+	var stands: String = ctx.flow.state_name()
+	director.charging = stands == "beacon"
+	var pack_mind: Director = director
+	pack_mind.away = stands in ["gates", "launch"]
+	var park_flow: Object = ctx.flow
+	pack_mind.fighting = park_flow.call(&"big_fight_on")
 	director.spike = director.charging or events.spike()
 	director.heft_class = ctx.run.heft_class()
 	_build_clock += delta
@@ -2503,11 +2611,11 @@ func _step_director(delta: float) -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	_step_camp_race(ball)
 	_step_camp_posts(ball)
+	_step_crowd(delta, ball)
 	var v: Vector3 = ctx.player.state.velocity
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
-	var flow: Object = ctx.flow
-	var big_fight: bool = flow.call("state_name") in Crews.BIG_FIGHTS
+	var big_fight: bool = park_flow.call("state_name") in Crews.BIG_FIGHTS
 	if is_instance_valid(crews):
 		crews.big_fight = big_fight
 	var pack_director: Director = director

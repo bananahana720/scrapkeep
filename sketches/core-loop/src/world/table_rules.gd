@@ -1,0 +1,121 @@
+extends RefCounted
+
+# The rules of a park that plays as a pinball table, without a park: docs/DESIGN.md, "The park as a table".
+# It counts seconds and ids and knows no node, so the same presses give the same result at every tick rate.
+
+# A ball that only holds the stick settles at 13.0 to 14.4 m/s on flat ground (400 rolls in three parks), so a shot asks
+# for a slope, a dash or speed that was kept.
+const FAST_MPS := 16.0
+const LINK_S := 15.0
+const WRECK_S := 1.0
+const MOST := 5
+const MODE_SHOTS := 3
+const MODE_S := 45.0
+const PEAK_WRECKS := 6
+# So many light machines count as one, as in the horde's own pay.
+const LIGHT_ONES := 12
+const PEAK_S := 30.0
+# What a machine beaten in a chain adds for each step above x1, as a share of its own worth.
+const STEP_PAY := 0.5
+# What a shot adds for each step the chain has then, in the worth of machines: the park's rate makes 3 cogs or a little
+# more of it. At four times this, a round of all shots paid twice as much as a fight. It waits for the next machine beaten in the chain, so that circling
+# an empty park pays nothing.
+const SHOT_PAY := 0.75
+# Peaks in one park that also leave a piece for the build. After them a peak pays its chain alone.
+const PIECES := 2
+
+const NONE := ""
+const MODE := "mode"
+const PEAK := "peak"
+
+var ids: Array = []
+# The shots of the running chain, in the order they were made. They are dark until it ends.
+var chain: Array[String] = []
+# Every shot made in this park so far.
+var made := {}
+var mult := 0
+var left_s := 0.0
+var phase := NONE
+var phase_left_s := 0.0
+var wrecks := 0.0
+var pot := 0.0
+# The pay of the shots made since the last machine was beaten.
+var waits := 0.0
+var peaks := 0
+
+
+func _init(shot_ids: Array) -> void:
+	ids = shot_ids
+
+
+# A ball went through a shot at speed. False when it is no new one in this chain.
+func shoot(id: String) -> bool:
+	if not id in ids or id in chain:
+		return false
+	chain.append(id)
+	# All of them are dark: the rest light up again and the chain runs on.
+	if chain.size() == ids.size():
+		chain = [id]
+	made[id] = true
+	mult = mini(mult + 1, MOST)
+	waits += SHOT_PAY * mult
+	left_s = LINK_S
+	if phase == NONE and mult >= MODE_SHOTS:
+		phase = MODE
+		phase_left_s = MODE_S
+		wrecks = 0.0
+	return true
+
+
+# `machines` is below 1 for the light ones of a horde.
+func wreck(worth: float, machines := 1.0) -> void:
+	if mult > 0:
+		left_s = minf(left_s + WRECK_S * machines, LINK_S)
+		pot += worth * STEP_PAY * float(mult - 1) + waits
+		waits = 0.0
+	if phase == MODE:
+		wrecks += machines
+		if wrecks >= PEAK_WRECKS:
+			phase = PEAK
+			peaks += 1
+			phase_left_s = PEAK_S
+
+
+# What the chain that ended just now pays, else 0. A mode that ends lets the next one wait for three new shots.
+func tick(delta: float) -> float:
+	if phase != NONE:
+		phase_left_s -= delta
+		if phase_left_s <= 0.0:
+			return end()
+	# While the mode or its peak runs the chain holds: the player may fight.
+	if mult == 0 or phase != NONE:
+		return 0.0
+	left_s -= delta
+	return end() if left_s <= 0.0 else 0.0
+
+
+# How much of its time the running chain, mode or peak still has, from 1 down to 0. Without a chain it is 1.
+func time_share() -> float:
+	if phase != NONE:
+		return clampf(phase_left_s / (MODE_S if phase == MODE else PEAK_S), 0.0, 1.0)
+	return clampf(left_s / LINK_S, 0.0, 1.0) if mult > 0 else 1.0
+
+
+func lit(id: String) -> bool:
+	return not id in chain
+
+
+func all_made() -> bool:
+	return not ids.is_empty() and made.size() == ids.size()
+
+
+# Ends chain, mode and peak now, and gives what the chain pays.
+func end() -> float:
+	var pay := pot
+	phase = NONE
+	pot = 0.0
+	waits = 0.0
+	mult = 0
+	left_s = 0.0
+	chain.clear()
+	return pay

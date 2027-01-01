@@ -1,6 +1,6 @@
 # smoke: fixed-fps=60 timeout=240s
 extends SceneTree
-# guards: src/world/open_way.gd find marks
+# guards: src/world/open_way.gd find marks look_back
 # guards: src/ui/last_hit.gd _see_way_out show_hit
 
 @warning_ignore_start("return_value_discarded")
@@ -10,7 +10,8 @@ extends SceneTree
 #   (b) out of a lane it leads sideways; where a second mark lies it leads the other way;
 #   (c) none is claimed where walls stand all round, where the warning was too short, or where no mark hit;
 #   (d) a wave and a mark that has not landed yet are none of it;
-#   (e) the blow that ends the run leaves it on the picture, an earlier blow and the next picture do not.
+#   (e) the blow that ends the run leaves it on the picture, an earlier blow and the next picture do not;
+#   (f) a place that hurts the ball without a full fight in it claims none, and nothing breaks.
 
 const Context := preload("res://src/core/context.gd")
 const Flow := preload("res://src/core/flow.gd")
@@ -108,6 +109,16 @@ func _run() -> void:
 	hit.show_hit({"by": "chaser"}, blow)
 	_t.check("(e) not on the picture of another", hit.way_out.is_empty())
 	hit.clear()
+	_clear()
+
+	var fight := _ctx.spawner
+	_ctx.spawner = Node.new()
+	var told := [0]
+	_ring(_ball, 4.0)
+	OpenWay.look_back({"frame": 1}, _ctx, func(_path: PackedVector3Array, _frame: int) -> void: told[0] += 1)
+	_ctx.spawner.free()
+	_ctx.spawner = fight
+	_t.check("(f) no way is claimed without a fight that knows where the ball can roll", run.took_last_health() and told[0] == 0)
 	_clear()
 	game.free()
 	quit(_t.verdict())

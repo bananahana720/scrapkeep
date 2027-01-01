@@ -74,6 +74,8 @@ const CLANG_PITCH := 0.42
 const CLANG_NEAR := 18.0
 const CLANG_CARRY_DB := 12.0
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
+# Short enough that it is over before a second one: he runs once for one horn and twice for two.
+const HORN := "works_horn"
 var loads: Array[Load] = []
 var dull_hits := 0
 var _dull
@@ -109,6 +111,10 @@ var _mist := 0.0
 var _honk := 0.0
 var _jet := 0
 var _cases: Array[Node3D] = []
+var _packed := 0
+var horns := 0
+var _horn_left := 0.0
+var _horn_at := Vector3.ZERO
 var _stool: MeshInstance3D
 var _rider_shape: CollisionShape3D
 var _spar: MeshInstance3D
@@ -194,7 +200,8 @@ func enter(phase: int) -> void:
 		_river.stoke(phase == 3)
 	if phase == 3 and _lighting != null:
 		_lighting.fit_crash_plates(QUOTAS[phase])
-	_since_gain = 0.0
+	hush_horn()
+	wait_anew()
 	_patience = STUCK_S[phase]
 	if _mouth != null:
 		_mouth.basis = Basis(Vector3.RIGHT, -PI * 0.5)
@@ -208,9 +215,8 @@ func enter(phase: int) -> void:
 		bundle.retire()
 	if _mouth != null:
 		_mouth.visible = true
-	# Nothing on the floor shows that he has to hit the wall, so the words come before his first run.
-	if phase == 3:
-		explain()
+	# Every round asks for something else, so the words come before his first blow.
+	explain()
 
 
 # He is in the wall and open. Nothing is off the bar yet.
@@ -227,6 +233,8 @@ func score(phase: int, at: Vector3, part := "cockpit") -> void:
 		return
 	hits += 1
 	_since_gain = 0.0
+	if phase == 3 and last_ask(phase):
+		explain()
 	if phase in [1, 3] and _lighting != null:
 		_lighting.fracture(hits)
 	if phase == 3:
@@ -414,9 +422,43 @@ func stuck() -> bool:
 	return _since_gain >= _patience
 
 
-# The words for this phase now, not after the long wait. They are said once a phase whoever asks.
+# Which telling of the words is due. They come as a round begins, again for his last plate, and once more to a
+# player who then gains nothing for long, or who asks by a shot at the admiral.
+func telling(phase: int) -> String:
+	var due := "again"
+	if _since_gain < _patience * 2.0:
+		if hits == 0:
+			due = "start"
+		elif phase == 3 and last_ask(phase):
+			due = "last"
+	return due + "_asked" if _pointed else due
+
+
+# One more of what this phase asks for, and it is over.
+func last_ask(phase: int) -> bool:
+	return hits == QUOTAS[phase] - 1
+
+
+# The words for this phase now, not after the long wait.
 func explain() -> void:
 	_since_gain = maxf(_since_gain, _patience)
+
+
+# The second horn of two does not come.
+func hush_horn() -> void:
+	_horn_left = 0.0
+
+
+func wait_anew() -> void:
+	_since_gain = 0.0
+
+
+func step_horns(dt: float) -> void:
+	if _horn_left <= 0.0:
+		return
+	_horn_left -= dt
+	if _horn_left <= 0.0:
+		horn(_horn_at)
 
 
 func no_gain(dt: float) -> void:
@@ -528,6 +570,7 @@ func fit_scooter(scooter: Node3D, craft) -> AnimationPlayer:
 		cache.visible = loads[i].stolen > 0
 		if cache.visible:
 			_cases.append(cache)
+			_packed += 1
 	return anim
 
 
@@ -700,9 +743,14 @@ static func flight(arena, origin: Vector3, to: Vector3, f: float) -> Vector3:
 	return at
 
 
-func horn(at: Vector3) -> void:
+func horn(at: Vector3, wait := 0.0) -> void:
+	if wait > 0.0:
+		_horn_left = wait
+		_horn_at = at
+		return
+	horns += 1
 	if _audio != null:
-		_audio.play_at("boss_attack_telegraphed", at, 1.0, 0.72, "SFX", "tele_charge_wall")
+		_audio.play_at("boss_attack_telegraphed", at, 1.0, 1.0, "SFX", HORN)
 
 
 # He holds a charge back: the furnace revs up from his side and iron scrapes under his keel.
@@ -853,7 +901,10 @@ static func short_run(arena, from: Vector3, heading: Vector3, wanted: float, hal
 
 # Hits still owed in this phase: loads, then valves, then crashes. The bar loses one piece for each.
 func tally(phase: int) -> Dictionary:
-	if phase < 1 or phase >= QUOTAS.size():
+	# Each case of stolen scrap on the scooter is one hit, and the admiral himself the last.
+	if phase == QUOTAS.size():
+		return {"of": _packed + 1, "left": _cases.size() + 1}
+	if phase < 1 or phase > QUOTAS.size():
 		return {}
 	return {"of": QUOTAS[phase], "left": QUOTAS[phase] - hits}
 

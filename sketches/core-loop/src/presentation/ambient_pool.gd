@@ -14,6 +14,7 @@ const LEASH_MULT := 2.5
 const LEASH_MIN_M := 3.0
 const JITTER_RAD := 0.5236
 const HIDE_RUN_S := 1.5
+const FLIGHT_BEAT := 1.4
 const AWAY_MIN := 0.0
 const BOXED_IN := 0.7
 const BOXED_AWAY := 0.6
@@ -272,7 +273,7 @@ func _tick(m: Member, dt: float, input: Dictionary) -> void:
 				_idle(m)
 		"flee":
 			m.loop = "move"
-			m.loop_speed = 1.4
+			m.loop_speed = _flee_pace(m.row)
 			var away := (flat - player).normalized() if flat != player else Vector2.from_angle(_rng.randf_range(0.0, TAU))
 			m.jitter_t -= dt
 			if m.jitter_t <= 0.0:
@@ -384,6 +385,13 @@ func _wander_target(m: Member) -> Vector2:
 	return m.spot + Vector2.from_angle(_rng.randf_range(0.0, TAU)) * _rng.randf_range(0.0, reach)
 
 
+# The move clip is made for the walk. In flight the legs go faster by as much as the body does, or the feet would slide.
+static func _flee_pace(row: Dictionary) -> float:
+	if row["motion"] == "fly" or float(row["speed"]) <= 0.0:
+		return FLIGHT_BEAT
+	return float(row["flee_speed"]) / float(row["speed"])
+
+
 func _walk(m: Member, flat: Vector2, goal: Vector2, speed: float, dt: float) -> Vector2:
 	var to := goal - flat
 	var step := minf(speed * dt, to.length())
@@ -433,13 +441,13 @@ func _react_tick(m: Member, dt: float, _flat_pos: Vector2) -> float:
 			return 1.0
 		"hide":
 			m.loop = "move" if m.t <= HIDE_RUN_S else "react"
-			m.loop_speed = 1.4
+			m.loop_speed = _flee_pace(m.row) if m.loop == "move" else FLIGHT_BEAT
 			if m.t > HIDE_RUN_S + HIDE_SHOW_S + HIDE_SINK_S and m.fade <= 0.001:
 				_hide(m)
 			return 1.0 if m.t <= HIDE_RUN_S + HIDE_SHOW_S else 0.0
 		_:
 			m.loop = "move"
-			m.loop_speed = 1.4
+			m.loop_speed = FLIGHT_BEAT
 			return 1.0
 
 

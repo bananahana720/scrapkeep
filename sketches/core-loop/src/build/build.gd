@@ -110,6 +110,7 @@ var panel_rng := RandomNumberGenerator.new()
 var scrap_rng := RandomNumberGenerator.new()
 var chain_rng := RandomNumberGenerator.new()
 const GATE_CARDS := "gate_cards"
+const TABLE_CLEARED := "park_table_cleared"
 const LOOT := "loot"
 const LAID := "laid_scrap"
 const LYING := "lying"
@@ -1697,6 +1698,12 @@ func job_paid(at: Vector3) -> void:
 		scrap.drop_panel(at, Panels.draw(panel_rng, _class_id()))
 
 
+# Every shot of the park's table was made once: the way out hangs one part more.
+func table_cleared() -> void:
+	var given: ParkGiven = ctx.given
+	given.take(TABLE_CLEARED)
+
+
 # In hand, the panel goes straight to the pilot instead of on the ground.
 func overtime_paid(at: Vector3, rings: int, finds: Array = [], in_hand := false) -> void:
 	if scrapless() or rings <= 0:
@@ -1899,6 +1906,11 @@ func _on_flow_changed(state: String) -> void:
 		picks += Parts.roll_high_impact(_offer_rng("challenge_stake"), stake_rarities, _class_id(), ctx.run.parts, stake_rolls, picks, prior, stage, stake_rolls >= 2, tree)
 	if ctx.run.override_on("warden_extra_cobalt"):
 		picks += Parts.roll_high_impact(_offer_rng("override_cobalt"), ["rare"], _class_id(), ctx.run.parts, 1, picks, prior, stage, false, tree)
+	# Every shot of the park's table was made: one more part to choose from.
+	var told: Object = ctx
+	var given: ParkGiven = told.get(&"given")
+	if given != null and given.taken(TABLE_CLEARED):
+		picks += Parts.roll_high_impact(_offer_rng("park_table"), ["rare"], _class_id(), ctx.run.parts, 1, picks, prior, stage, false, tree)
 	for part_id in picks:
 		note_offered(part_id)
 	picks += _hotwire_gate_ids()
@@ -2515,9 +2527,11 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 			if ring_targets.is_empty():
 				fire_synergy("glacier_hull", null, ball)
 		_frost_ring(ball)
-	if has_transformer("tesla_pylon") and (ctx.player.kit.mounted or ctx.player.kit.hooked):
-		_tesla_clock -= delta
-		if _tesla_clock <= 0.0:
+	var tier: int = ctx.player.speed_tier()
+	if has_transformer("tesla_pylon") and ctx.player.kit.hooked:
+		# Hanging still pays nothing: the ball has to swing at the speed the blade ring asks for.
+		_tesla_clock = maxf(0.0, _tesla_clock - delta)
+		if _tesla_clock <= 0.0 and tier >= PINWHEEL_TIER:
 			_tesla_clock = TESLA_EVERY
 			var arc_dmg: float = TESLA_DAMAGE * float(sheet.mod("weapon_damage")) * damage_mult()
 			var hits := 0
@@ -2540,7 +2554,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 			_pinwheel_cut[id] -= cut_dt
 			if _pinwheel_cut[id] <= 0.0:
 				_pinwheel_cut.erase(id)
-	if has_transformer("pinwheel") and ctx.player.speed_tier() >= PINWHEEL_TIER:
+	if has_transformer("pinwheel") and tier >= PINWHEEL_TIER:
 		_pinwheel_clock -= delta
 		if _pinwheel_clock <= 0.0:
 			_pinwheel_clock = PINWHEEL_EVERY

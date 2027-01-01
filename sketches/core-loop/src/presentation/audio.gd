@@ -1,6 +1,9 @@
 extends Node
 
+const AbilityState := preload("res://src/core/ability_state.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const TableRules := preload("res://src/world/table_rules.gd")
 const OwnJobs := preload("res://src/core/own_jobs.gd")
 const Activities := preload("res://src/world/activities.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -4381,6 +4384,7 @@ func _connect_all(events) -> void:
 		_play_site_flip("cage:" + quest))
 	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Array: return ctx.run.parts.duplicate() if ctx.get("run") != null else [])
 	_listen_optional(events, "hunt_closed", func(_pair_id: String): play("hunt_closed"))
+	var _thrown: Variant = _listen_optional(events, "machine_thrown", _on_machine_thrown)
 	var _cashed: Variant = _listen_optional(events, "overflow_cashed", _on_overflow_cashed)
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
@@ -4389,6 +4393,10 @@ func _connect_all(events) -> void:
 	events.death_averted.connect(_on_death_averted)
 	events.player_died.connect(_on_died)
 	events.enemy_killed.connect(_on_kill)
+	var bus: GameEvents = events
+	var _table := bus.table_shot.connect(_on_table_shot)
+	_table = bus.table_phase.connect(_on_table_phase)
+	_table = bus.table_chain_ended.connect(_on_table_chain_ended)
 	events.pack_offshift.connect(func(_kind: String, at: Vector3):
 		if _admit_horde_event("pack_offshift", 1):
 			play_at("pack_offshift", at))
@@ -7490,6 +7498,10 @@ func _on_active_fired(active_id: String, _at: Vector3, _count: int) -> void:
 	play("active_fired", 0.0, 1.0, "SFX", sound if SfxBank.has_recipe(sound) else "")
 
 
+func _on_machine_thrown(_enemy: Node3D, _from: Vector3, _way: Vector3, in_time: bool) -> void:
+	var _voice: Variant = play("machine_thrown", 0.0, 1.0, "SFX", "throw_beat" if in_time else "throw_plain")
+
+
 func _on_overflow_cashed(_active_id: String, pieces: int) -> void:
 	var _voice: Variant = play("overflow_cashed", 0.0, 1.0, "SFX", "overflow_cash_%d" % clampi(pieces, 1, 4))
 
@@ -8156,6 +8168,25 @@ func cannon_family(family: String, onbeat := false, kind := "cannon_live") -> vo
 	_cannon_cue(kind, [note], _cannon_beat_delay() if onbeat else 0.0)
 
 
+# One note more of the phrase for every shot of a park's table in one chain, the whole phrase at its top.
+func _on_table_shot(_id: String, _at: Vector3, mult: int) -> void:
+	cannon_line(mult)
+
+
+# The mode answers with the whole phrase on the next beat, its peak with the same an octave up.
+func _on_table_phase(phase: String) -> void:
+	if phase == TableRules.MODE:
+		cannon_motif("cannon_live", true)
+	elif phase == TableRules.PEAK:
+		cannon_motif("cannon_peak", true, false, 12)
+
+
+# A chain that pays ends on the phrase as one chord. One that pays nothing just goes out.
+func _on_table_chain_ended(_mult: int, pay: float) -> void:
+	if pay > 0.0:
+		cannon_motif("cannon_landing", false, true)
+
+
 func cannon_line(combo: int) -> void:
 	var notes := Harmony.motif_notes("cannon")
 	if combo < 5:
@@ -8261,7 +8292,7 @@ func punch_jobs(combo: int) -> Array:
 
 
 func _on_rivet_line_drive(id: String, _target: Node3D, _at: Vector3, on: String) -> void:
-	if id != "line_drive" or ctx == null:
+	if not id in AbilityState.LINE_DRIVES or ctx == null:
 		return
 	var spawner = ctx.get("spawner")
 	var kit = spawner.get_node_or_null("RivetKit") if spawner != null else null

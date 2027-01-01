@@ -1,10 +1,12 @@
 extends SceneTree
 # PLANT --plant-wrong-line -> [P5 phase two: roll over the valves]
 # PLANT --plant-line-in-the-way -> [P5 and it covers neither the ball nor the way ahead of it]
+# PLANT --plant-no-start -> [P5 the round begins with its line, once]
 # PLANT --plant-hasty-line -> [P5 one who keeps hitting never reads one]
 # PLANT --plant-lure-only -> [P6 while he is open the one marker is on him and says to ram him]
 # PLANT --plant-cockpit-mark -> [P6 phase one: the one marker is on the hanging load]
 
+const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const BuildRead := preload("res://src/ui/build_read.gd")
@@ -19,6 +21,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const Panels := preload("res://src/build/panels.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
+const Load := preload("res://src/boss/crane_load.gd")
+const Works := preload("res://src/boss/brindle_works.gd")
 const T := preload("res://tests/support/t.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
@@ -33,9 +37,9 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #       jump_to_phase with a crack, and at 1280x720 and 1920x1080 it sits top-centre inside
 #       the top band, clear of the objective plate under it;
 #   P5  each phase has its own row, and its line names the one move that hurts him there: swing a load
-#       into the furnace, roll over a valve, lure him into the wall and ram him, ram the scooter. The line is not
-#       written while the player gets on; one who has gained nothing for STUCK_S reads the line of the
-#       phase that runs, never while a mark warns and once in a phase; the wait begins anew with each phase. An open cockpit (a stagger, or a
+#       into the furnace, roll over a valve, lure him into the wall and ram him, ram the scooter. The line is
+#       written once as the phase begins and not again while the player gets on; one who then gains nothing for STUCK_S reads
+#       it once more, never while a mark warns; each phase begins anew. An open cockpit (a stagger, or a
 #       stun after a crash) changes neither the row, its glyph nor a step;
 #   P6  the markers point at the thing the line names and at nothing else: the hanging load and no load
 #       that does not hang, a valve that still stands, the scooter, and nothing while he is to be lured, himself while he stands open;
@@ -163,7 +167,8 @@ func _arena_checks() -> void:
 	var boss = _game.boss
 	_t.check("P4 the plate reads Brindle's own phases", plate._phases == boss._phases and plate.phase_count() == 3, "%s" % plate.phase_count())
 	_t.eq("P4 phase one lit, no crack", [plate.phase_pips(), plate.turn_age() < 0.0], [["live", "ahead", "ahead"], true])
-	_t.eq("P5 phase one: swing a load, and nothing is written yet", _plate_row(), _row("shoot_magnets", "Swing loads into the furnace"))
+	var load_row := _row("shoot_magnets", "Swing loads into the furnace")
+	var _swing := _t.eq("P5 phase one: swing a load", [_plate_row()[0], _plate_row()[3]], [load_row[0], load_row[3]])
 	_t.eq("P6 phase one: with no load on a crane there is no marker", [boss.works.loads.all(func(l): return l.is_dead()), _marks()], [true, [[], "", ""]])
 	await _stuck_line(boss, "Swing loads into the furnace")
 	boss.works.lift(0, _game.player.shown_position(), _game.run)
@@ -171,6 +176,9 @@ func _arena_checks() -> void:
 		if not boss.works.loads[0].is_dead():
 			break
 		await physics_frame
+	# The marker is on the nearer one where two hang.
+	var other: Load = boss.works.loads[1]
+	other.retire()
 	_t.check("P6 (premise) a load hangs", not boss.works.loads[0].is_dead())
 	_t.check("P6 phase one: the one marker is on the hanging load", _marks_only(boss.works.loads[0]), str(_marks()))
 	boss._posture.staggered = true
@@ -189,7 +197,8 @@ func _arena_checks() -> void:
 	valve.show()
 	boss.works.no_gain(boss.works.STUCK_S[boss.phase])
 	boss.jump_to_phase(2)
-	_t.check("P5 each phase begins its wait anew", not boss.works.stuck())
+	var anew: Works = boss.works
+	var _anew := _t.eq("P5 each phase begins anew", anew.telling(2), "start")
 	await _stuck_line(boss, "Roll over the valves")
 	# The wait poured iron over the wheels, and none is marked under red (brindle_way_in_test). A fresh phase is dry.
 	boss.jump_to_phase(2)
@@ -237,8 +246,8 @@ func _marks_only(thing: Node3D) -> bool:
 	return at.size() == 1 and at[0].distance_to(thing.global_position) < 0.5
 
 
-# Nothing is written while the player gets on. One who has gained nothing for STUCK_S reads the line of
-# this phase, only while no red mark is on the ground, and once in it.
+# The line is written as the phase begins, and not again while the player gets on. One who has gained nothing for
+# STUCK_S reads it once more, only while no red mark is on the ground.
 func _stuck_line(boss, line: String) -> void:
 	var said := {}
 	var over := 0
@@ -247,11 +256,19 @@ func _stuck_line(boss, line: String) -> void:
 	var gap := INF
 	var ticks := 0
 	var early := 0
-	for i in 3 * Engine.physics_ticks_per_second:
+	if T.plant_active("--plant-no-start"):
+		var works: Works = boss.works
+		works.enter(2 if boss.phase == 2 else 1)
+		works.wait_anew()
+	for i in 12 * Engine.physics_ticks_per_second:
 		_game.run.heal(1000.0)
 		await physics_frame
-		early += 1 if _game.hud.objective_reading()["words"] != "" else 0
-	_t.eq("P5 a player who gets on reads nothing", [boss.works.stuck(), early], [false, 0])
+		if _game.hud.objective_reading()["words"] != "":
+			early += 1
+		elif early > 0:
+			break
+	var _start := _t.check("P5 the round begins with its line, once", early >= Objectives.StuckLine.READ_SECONDS * Engine.physics_ticks_per_second
+		and early <= Objectives.StuckLine.SECONDS * 1.5 * Engine.physics_ticks_per_second, "%d ticks" % early)
 	var wait: float = boss.works.STUCK_S[boss.phase]
 	var turns := 0
 	boss.works.score(boss.phase, boss.works.mouth())
@@ -519,7 +536,7 @@ func _pause_checks() -> void:
 		var cores: Array = read._pivot.get_children().filter(func(n): return n.name == "HeroCore" and not n.is_queued_for_deletion())
 		_t.eq("R2 %s: one shell, never a pile of them" % label, cores.size(), 1)
 		_t.eq("R1 %s: one stat line each" % label, read.lines.size(), maxi(1, held.size()))
-		if held.size() > 0 and _game.presentation.hero_assets.ball_look() == "cutaway":
+		if held.size() > 0 and BallLooks.PLATED.has(_game.presentation.hero_assets.ball_look()):
 			var parts: Array = read.shell.find_children("*", "MultiMeshInstance3D", false, false)
 			_t.eq("R2 the grown preview wears the held panels", read.shell.shown_count(), _game.run.panels.size())
 			_t.check("R2 every panel leaves the same window as the shell", not parts.is_empty() and parts.all(func(part):

@@ -181,6 +181,7 @@ jobs:
             node scripts/ci/check-budget.mjs --label format:changed --budget 5 -- node scripts/ci/format-changed.mjs --base "$PR_BASE_SHA"
             node scripts/ci/check-budget.mjs --label asked-names --budget 5 -- node scripts/asked-names.mjs --base "$PR_BASE_SHA"
             node scripts/ci/check-budget.mjs --label gone-names --budget 5 -- node scripts/gone-names.mjs --base "$PR_BASE_SHA" --pr
+            node scripts/ci/check-budget.mjs --label limits --budget 5 -- node scripts/ci/limits.mjs --base "$PR_BASE_SHA"
             node scripts/ci/check-budget.mjs --label test-guards --budget 15 -- node scripts/sketch-fast.mjs --guards-only --base "$PR_BASE_SHA"
           fi
           # One lint in two calls, each with the 5 s of its own: the first only reads, the second judges both halves.
@@ -289,7 +290,7 @@ jobs:
         run: node scripts/ci/check-budget.mjs --label motion-assets --budget 60 -- node --test scripts/motion-assets.test.mjs
 
   node-tests:
-    name: Node unit tests (${{ matrix.shard }}/4)
+    name: Node unit tests (${{ matrix.shard }}/2)
     needs: changes
     if: needs.changes.outputs.node == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -299,7 +300,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     steps:
       - name: Checkout (shallow, blobless, sparse)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -399,13 +400,13 @@ jobs:
           command -v ffprobe >/dev/null 2>&1
           python3 -I -c 'import numpy, soundfile'
 
-      - name: Run Node test shard ${{ matrix.shard }}/4 in shuffled order (budget 60s, zero retries)
+      - name: Run Node test shard ${{ matrix.shard }}/2 in shuffled order (budget 60s, zero retries)
         env:
           SCRAPKEEP_WHOLE_TESTS: '1'
         run: |
           printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
-          node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/4" --budget 60 -- \
-            node scripts/ci/node-tests.mjs --shard "${{ matrix.shard }}/4" --shuffle --seed "${{ github.run_id }}"
+          node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/2" --budget 60 -- \
+            node scripts/ci/node-tests.mjs --shard "${{ matrix.shard }}/2" --shuffle --seed "${{ github.run_id }}"
 
       # On the machine with ffmpeg, or a check that films is red with the change too.
       - name: Prove the check of this change (change taken out, the check has to turn red)
@@ -629,8 +630,10 @@ jobs:
           if [[ "${GODOT_SHARDS:-1}" -gt 1 ]]; then
             shard_args=(--shard "${MATRIX_SHARD}/${GODOT_SHARDS}")
           fi
-          # Machines past the fourth share the same tests; more budget would pick more tests instead.
-          budget=$((450 * (${GODOT_SHARDS:-1} < 4 ? ${GODOT_SHARDS:-1} : 4)))
+          # Measured on 37 runs of 31 Dec: 260 s a machine still find 39 of the 41 faults that 450 s found, with 61 % of
+          # the work, and every red run stays red. A batch (8 machines) runs before every join and keeps its 1800 s.
+          budget=$((260 * ${GODOT_SHARDS:-1}))
+          if [[ "${GODOT_SHARDS:-1}" -ge 8 ]]; then budget=1800; fi
           node scripts/ci/check-budget.mjs --label godot-affected --budget 1320 -- \
             node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --budget "$budget" --width "$(nproc)" --ci-godot-only "${shard_args[@]}"
 

@@ -102,6 +102,8 @@ var tree = kit.tree
 var class_def: Resource
 var indicator: Node3D
 var intent := Intent.new()
+# Whether the player struck out in this tick, read before any tool takes the press for itself.
+var struck_out := false
 var source = Intent.Source.new()
 var drive_basis := Basis.IDENTITY
 # Where the player looks, for aim and facing. Null while the held keys are read in the view's own
@@ -440,6 +442,10 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_was_hooked = false
 	_brake_was_held = false
 	_slam_waits = false
+	_climb_slam_waits = -1.0
+	_climb_s = 0.0
+	_since_climb = INF
+	_crest_s = 0.0
 	_winch_was_held = false
 	_ctrl_claimed = false
 	_torn_left = 0.0
@@ -1027,6 +1033,7 @@ func _physics_process(delta: float) -> void:
 	_step_storm()
 	_step_drags(delta)
 	source.poll(intent)
+	struck_out = intent.strikes_out()
 	if _resting and (intent.move != Vector2.ZERO or intent.starts_a_move() or intent.special_pressed or intent.ultimate_pressed or intent.active_pressed or intent.winch_held):
 		_end_rest()
 	_route_slots(delta)
@@ -1632,11 +1639,70 @@ func slam_key_busy() -> bool:
 	return kit.hooked or kit.mounted or _ctrl_claimed or kit.brake_from_ground
 
 
-func _read_ctrl(delta := 0.0) -> void:
-	if delta > 0.0 and kit.slam_buffer > 0.0:
+# On the way up, or so shortly after a ramp that its end can still be a lip.
+func _on_climb() -> bool:
+	return state.velocity.y > 0.5 or _on_ramp()
+
+
+func _on_ramp() -> bool:
+	return _since_climb == 0.0 or _crest_s > 0.0
+
+
+# Seconds since the slam's key went down on a climb, below zero once that press is over.
+var _climb_slam_waits := -1.0
+# How long the ball has rolled up a ramp in one piece, the seconds since it last did, and those left in which the end of
+# that ramp can still be a lip.
+var _climb_s := 0.0
+var _since_climb := INF
+var _crest_s := 0.0
+
+
+# A press made on a ramp slams in the first free step within SLAM_WAIT_S, as long as the key stays down, also past a round
+# crest or a short dip. It keeps the brake off for its first SLAM_BRAKE_REST_S only: a key held longer brakes, and still
+# slams at the lip. On a gentler hill the key brakes at once.
+func _wait_for_slam(delta: float) -> void:
+	_time_climb(delta)
+	var feel: FeelTuning = FeelTuning.live()
+	var slam_window := feel.slam_buffer_s
+	if _climb_slam_waits < 0.0 or kit.slam_buffer <= 0.0:
+		_climb_slam_waits = -1.0
 		kit.slam_buffer = maxf(0.0, kit.slam_buffer - delta)
+		return
+	# A jump after the press is the newer wish: it ends the wait and rises.
+	if intent.jump_pressed:
+		_climb_slam_waits = -1.0
+		kit.slam_buffer = 0.0
+		return
+	_climb_slam_waits += delta
+	if not intent.brake_held or kit.hooked:
+		kit.slam_buffer = maxf(0.0, slam_window - _climb_slam_waits)
+		_climb_slam_waits = -1.0
+	elif state.grounded and _climb_slam_waits > Tuning.SLAM_WAIT_S:
+		_climb_slam_waits = -1.0
+		kit.slam_buffer = 0.0
+	else:
+		kit.slam_buffer = slam_window
+
+
+func _time_climb(delta: float) -> void:
+	var rises: bool = state.grounded and state.velocity.y > 0.5
+	if not rises or state.velocity.y < state.velocity.length() * Tuning.SLAM_RAMP_RISE:
+		_since_climb += delta
+		_crest_s = maxf(0.0, (_crest_s if rises else minf(_crest_s, Tuning.SLAM_CREST_S)) - delta)
+		return
+	if _since_climb > Tuning.SLAM_CLIMB_BREAK_S:
+		_climb_s = 0.0
+	_climb_s += delta
+	_since_climb = 0.0
+	if _climb_s >= Tuning.SLAM_CLIMB_S:
+		_crest_s = Tuning.SLAM_WAIT_S
+
+
+func _read_ctrl(delta := 0.0) -> void:
+	_wait_for_slam(delta)
 	if intent.cancel_pressed or _frozen or kit.mounted or in_set_piece():
 		kit.slam_buffer = 0.0
+		_climb_slam_waits = -1.0
 	var brake_edge: bool = intent.brake_held and not _brake_was_held
 	_brake_was_held = intent.brake_held
 	var winch_edge: bool = intent.winch_held and not _winch_was_held
@@ -1666,15 +1732,16 @@ func _read_ctrl(delta := 0.0) -> void:
 		if kit.mounted:
 			_fail("haul", "busy")
 		elif kit.on(Augments.SLAM) and not Augments.holding(kit) and not in_set_piece() \
-				and (not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or state.velocity.y > 0.5):
+				and (not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or _on_climb()):
 			kit.slam_buffer = FeelTuning.live().slam_buffer_s
+			_climb_slam_waits = 0.0 if state.grounded and _on_ramp() else -1.0
 		elif not kit.hooked and _ctrl_idle():
 			_fail("haul", "no_line")
 	if kit.mounted:
 		_ctrl_claimed = true
 	if not intent.brake_held:
 		_ctrl_claimed = false
-	if _ctrl_claimed:
+	if _ctrl_claimed or (_climb_slam_waits >= 0.0 and _climb_slam_waits < Tuning.SLAM_BRAKE_REST_S):
 		intent.brake_held = false
 
 
@@ -1683,7 +1750,7 @@ func _ctrl_idle() -> bool:
 		return false
 	if not state.grounded:
 		return not kit.on(Augments.SLAM)
-	if kit.on(Augments.SLAM) and (state.jump_buffer > 0.0 or intent.jump_pressed or state.velocity.y > 0.5):
+	if kit.on(Augments.SLAM) and (state.jump_buffer > 0.0 or intent.jump_pressed or _on_climb()):
 		return false
 	return planar_velocity().length() <= REFUSE_REST
 

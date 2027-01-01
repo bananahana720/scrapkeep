@@ -70,6 +70,9 @@ const ROWS := {
 	"event_started": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "event_start", "hud": "{event}", "objective": "", "priority": 2},
 	"event_ended": {"group": "event", "color": Palette.VERDIGRIS, "shape": "wave", "sound": "event_end", "hud": "{event} lost", "objective": "", "priority": 2},
 	"event_progress": {"group": "event", "color": Palette.VERDIGRIS, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"table_shot": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "chevron", "sound": "special_fire", "hud": "", "objective": "", "priority": 1},
+	"table_phase": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "special_fire", "hud": "", "objective": "", "priority": 1},
+	"table_chain_ended": {"group": "economy", "color": Palette.LEDGER_CREAM, "shape": "none", "sound": "ultimate_land", "hud": "", "objective": "", "priority": 0},
 	"launched": {"group": "flow", "color": Palette.AMBER, "shape": "arrow", "sound": "launch_roar", "hud": "", "objective": "Hold your line", "priority": 3},
 	"pressure_changed": {"group": "event", "color": Palette.RUST, "shape": "wave", "sound": "music_pressure", "hud": "", "objective": "", "priority": 0},
 	"boss_arena_entered": {"group": "event", "color": Palette.BRASS, "shape": "star", "sound": "boss_arena_in", "hud": "Admiral Brindle", "objective": "Break Brindle's Requisition. Punch {punch} / hull plating {plating}.", "priority": 3},
@@ -151,6 +154,7 @@ const ROWS := {
 	"line_skill_loaded": {"group": "combat", "color": Palette.SAND, "shape": "ring", "sound": "lock_tick", "sound_next": "line_load", "hud": "", "objective": "", "priority": 1},
 	"line_skill_fired": {"group": "combat", "color": Palette.SAND, "shape": "burst", "sound": "line_bite", "sound_next": "motif_line", "hud": "", "objective": "", "priority": 1},
 	"line_skill_expired": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "dry_tick", "hud": "", "objective": "", "priority": 1},
+	"machine_thrown": {"group": "combat", "color": Palette.ARC, "shape": "arrow", "sound": "throw_plain", "hud": "", "objective": "", "priority": 1},
 	"active_fired": {"group": "combat", "color": Palette.AMBER, "shape": "burst", "sound": "active_scrap_rocket", "hud": "", "objective": "", "priority": 1},
 	"active_heat": {"group": "combat", "color": Palette.AMBER, "shape": "burst", "sound": "active_cutting_torch_heat", "hud": "", "objective": "", "priority": 1},
 	"ultimate_ready": {"group": "combat", "color": Palette.ARC, "shape": "ring", "sound": "found_chime", "sound_next": "ultimate_ready", "hud": "", "objective": "", "priority": 1},
@@ -379,6 +383,7 @@ const WEIGHTED := {
 
 const WEIGHT_EXEMPT := {
 	"line_skill_fired": "The line skill's bite; its landed strike is enemy_struck.",
+	"machine_thrown": "The throw's own cue; what the machine strikes on its way is enemy_struck.",
 	"active_fired": "The active's launch cue; its landed strikes are enemy_struck.",
 	"active_heat": "A building heat tick under the active's sound row; it lands no hit, its cut is enemy_struck.",
 	"achievement_earned": "Reward and economy ladders own the cue; rewards never stop time.",
@@ -496,6 +501,9 @@ const WEIGHT_EXEMPT := {
 	"weak_point_opened": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
 	"world_entered": "Run and stage lifecycle owns music and cleanup, not an impact.",
 	"world_fact": "World, interaction and activity rows own their contextual glyph and sound.",
+	"table_shot": "World, interaction and activity rows own their contextual glyph and sound.",
+	"table_phase": "World, interaction and activity rows own their contextual glyph and sound.",
+	"table_chain_ended": "Reward and economy ladders own the cue; rewards never stop time.",
 }
 
 
@@ -1151,7 +1159,7 @@ const WORLD_ROWS := {
 	"hand_closes": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "sound": "warn_cut", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	# danger: the row of strikes that runs with the hand
 	"hand_sweeps": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "threat_whoosh", "sound_next": "", "hud": "", "objective": "", "priority": 2},
-	"hand_calls_jar": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "line_twang", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hand_calls_jar": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "rope_chance", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_ride": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "hoist_winch_g5", "hud": "", "objective": "", "priority": 1},
 	"hoist_struck": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "hoist_struck", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_level": {"group": "event", "color": Palette.SANDSTONE, "shape": "ring", "sound": "arena_lock_slam", "sound_next": "", "hud": "", "objective": "", "priority": 2},
@@ -1160,14 +1168,14 @@ const WORLD_ROWS := {
 	"hoist_miss": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "hoist_miss", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"hoist_nudge": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "hoist_nudge", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"hoist_creak": {"group": "event", "color": Palette.SANDSTONE, "shape": "wave", "sound": "guard_creak", "sound_next": "", "hud": "", "objective": "", "priority": 2},
-	"hoist_ore_hung": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "line_twang", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hoist_ore_hung": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "rope_chance", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_ore": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "rockfall_boom", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_snap": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "chain_crash", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_prop_crack": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "breach_crack", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_prop_out": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "hoist_prop_out", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_through": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "hoist_through", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"caisson_vent": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "threat_whistle", "sound_next": "boiler_falling_pure", "hud": "", "objective": "", "priority": 1},
-	"relief_valve": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "sluice_valve_warning", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"relief_valve": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "valve_chance", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"relief_valve_shut": {"group": "event", "color": Palette.LEDGER_CREAM, "shape": "ring", "sound": "valve_womp_hiss", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"pool_swell": {"group": "event", "color": Palette.SANDSTONE, "shape": "wave", "sound": "boost_whoosh", "sound_next": "pool_low_swell", "hud": "", "objective": "", "priority": 1},
 	"landmark_hum": {"group": "event", "color": ANCIENT_LIGHT, "shape": "wave", "sound": "beacon_hum", "sound_next": "landmark_sub_pulse", "hud": "", "objective": "", "priority": 0},
