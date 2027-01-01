@@ -65,8 +65,9 @@ const FIRST_SPAWN := 4.0
 const HEFT_CAP_STEP := 2
 const NEAR_FIGHTER_CAP := Cards.NEAR_FIGHTER_CAP
 # A called horde finds room for its full machines up to this many. The clock's own limit is so small early in a park that
-# no group of a horde would ever fit.
-const HORDE_ROOM := 30
+# no group of a horde would ever fit. More than this many at once cost a picture too much time: 21 to 31 alive made the
+# median picture of a horde about half as long again.
+const HORDE_ROOM := 14
 # A ball that rolls on leaves the first groups of a horde behind in seconds. So many more come in its way, this far apart.
 const WAVES := 7
 const WAVE_S := 4.0

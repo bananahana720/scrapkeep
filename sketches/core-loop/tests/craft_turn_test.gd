@@ -14,6 +14,7 @@ const RunState := preload("res://src/core/run_state.gd")
 const Chain := preload("res://src/combat/chain.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const TurnRig := preload("res://src/presentation/turn_rig.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const Poles := preload("res://src/combat/standing_poles.gd")
 const ChoiceWait := preload("res://src/core/choice_wait.gd")
 const T := preload("res://tests/support/t.gd")
@@ -449,6 +450,17 @@ func _rack() -> void:
 		return
 	var racked: Array = rig.poles()
 	_t.eq("three poles on the rack", racked.filter(func(p): return p.is_visible_in_tree()).size(), 3)
+	# The hand-built ball puts out strange parts every so often, and each settle() looks once.
+	var fitted: Node3D = rig
+	var craft: CraftBall = fitted.get_parent().get_node_or_null(CraftBall.NODE_NAME)
+	if _t.check("the ball is the hand-built one", craft != null):
+		for i in 2:
+			craft.settle()
+	var layers: Array[int] = []
+	for pole: Node3D in racked:
+		for view: MeshInstance3D in pole.find_children("*", "MeshInstance3D", true, false):
+			layers.append(view.layers)
+	var _lit := _t.check("the poles stay in sight on it", layers.size() >= 3 and not layers.has(0), "layers %s" % [layers])
 	var room: AABB = TurnRig.PLACES[1]["box"].grow(0.03)
 	for pole in racked:
 		for view in pole.get_children():

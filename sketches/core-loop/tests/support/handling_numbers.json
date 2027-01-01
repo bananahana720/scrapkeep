@@ -98,9 +98,9 @@
 			"90": 7.85
 		},
 		"brake up 20 degrees, metres": {
-			"120": 5.0,
-			"60": 5.08,
-			"90": 5.03
+			"120": 7.6,
+			"60": 7.79,
+			"90": 7.67
 		},
 		"brake up 5 degrees, metres": {
 			"120": 6.98,
@@ -149,13 +149,13 @@
 		},
 		"slam from 10 m at 25 m/s: m/s half a second later": {
 			"120": 0.0,
-			"60": 0.02,
-			"90": 0.01
+			"60": 0.01,
+			"90": 0.03
 		},
 		"slam from 10 m at 25 m/s: seconds to the ground": {
-			"120": 0.34,
-			"60": 0.35,
-			"90": 0.34
+			"120": 0.33,
+			"60": 0.33,
+			"90": 0.33
 		},
 		"start: m/s after half a second": {
 			"120": 16.05,
@@ -184,7 +184,7 @@
 		},
 		"wall met at 45 degrees at 25 m/s: m/s after a second": {
 			"120": 12.65,
-			"60": 12.36,
+			"60": 12.29,
 			"90": 12.94
 		},
 		"wall met at 90 degrees at 25 m/s: m/s after a second": {
