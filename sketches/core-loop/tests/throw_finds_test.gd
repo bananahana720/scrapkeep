@@ -1,5 +1,6 @@
 extends "res://tests/machine_throw_test.gd"
 # smoke: solo fixed-fps=60 timeout=180s
+# slow: every throw flies out for real, at 60 and at 120 steps a second, as a machine and as a wreck
 # guards: src/combat/machine_throw.gd bounces live_walled comes_back _live_comes_back
 # guards: src/combat/combat.gd _hulk_step
 

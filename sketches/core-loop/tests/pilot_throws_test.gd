@@ -1,5 +1,6 @@
 extends "res://tests/throw_finds_test.gd"
 # smoke: solo fixed-fps=60 timeout=180s
+# slow: every throw flies out for real, at 60 and at 120 steps a second, as a machine and as a wreck
 # guards: src/combat/machine_throw.gd skips_on _skip_from lobs _live_lands _lands
 
 # Each pilot throws a rammed machine in their own way. Sable's goes straight through the row. On the beat Rivet's skips from
