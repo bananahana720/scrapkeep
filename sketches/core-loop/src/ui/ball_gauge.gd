@@ -26,6 +26,8 @@ var armour := -1.0
 var _hp := 0.0
 var _lost := 0.0
 var _lost_wait := 0.0
+# Up to here the arc can be won back by striking back; it stands as long as that is so.
+var _wound := 0.0
 var _gift_due := false
 var _gift_from := 0.0
 # Below zero while its spark is still on the way.
@@ -47,11 +49,12 @@ func _init() -> void:
 	add_child(_flying)
 
 
-func set_health(current: float, available: float, held: float) -> void:
+func set_health(current: float, available: float, held: float, wound := 0.0) -> void:
 	# Read against the whole hull; the part a held hull cannot reach is blanked off.
 	var full := maxf(1.0, available + held)
 	var share := clampf(current / full, 0.0, 1.0)
 	var top := clampf(available / full, 0.0, 1.0)
+	_wound = share + wound / full if wound > 0.0 else 0.0
 	var gift := _gift_due
 	_gift_due = false
 	if share == fraction and top == cap:
@@ -67,7 +70,7 @@ func set_health(current: float, available: float, held: float) -> void:
 		_gift_from = minf(fraction, _gift_from) if _gift_age < GIFT_S else fraction
 		_gift_age = -SPARK_S if _spark_from.is_finite() and not UiTokens.reduced_motion else 0.0
 	if _lost_wait <= 0.0:
-		_lost = share
+		_lost = maxf(share, _wound)
 	_hp = current
 	fraction = share
 	cap = top
@@ -113,6 +116,7 @@ func clear() -> void:
 	armour = -1.0
 	cap = 1.0
 	_lost_wait = 0.0
+	_wound = 0.0
 	_gift_due = false
 	_gift_age = GIFT_S
 	_had_armour = false
@@ -142,7 +146,7 @@ func _process(delta: float) -> void:
 		return
 	_lost_wait = maxf(0.0, _lost_wait - delta)
 	if _lost_wait <= 0.0:
-		_lost = move_toward(_lost, fraction, delta * LOST_SPEED)
+		_lost = move_toward(_lost, maxf(fraction, _wound), delta * LOST_SPEED)
 	_lost = maxf(_lost, fraction)
 	_gift_age = minf(GIFT_S, _gift_age + delta)
 	_flying.visible = spark() >= 0.0
