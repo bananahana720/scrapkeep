@@ -56,9 +56,9 @@ func _elites_left_behind() -> void:
 	world.ctx = Ctx.new()
 	world.director = Director.new(3)
 	world.activities = Errands.new()
-	var machine := func(far: float, mark: String) -> Node3D:
+	var machine := func(away_m: float, mark: String) -> Node3D:
 		var enemy := Node3D.new()
-		enemy.position = Vector3(far, 0.0, 0.0)
+		enemy.position = Vector3(away_m, 0.0, 0.0)
 		enemy.set_meta("pack_seq", 1)
 		enemy.set_meta(mark, true)
 		enemy.add_to_group("enemy")
@@ -67,11 +67,11 @@ func _elites_left_behind() -> void:
 	var far: Node3D = machine.call(Director.LEAVE_M + 1.0, "elite_pack")
 	var near: Node3D = machine.call(Director.LEAVE_M - 1.0, "elite_pack")
 	var crew: Node3D = machine.call(Director.LEAVE_M + 1.0, "yard_crew")
-	world.director_held(true)
-	t.check("an elite past LEAVE_M leaves", far.is_queued_for_deletion())
-	t.eq("and is counted no more", world.director.alive_in_all, 2)
-	t.check("an elite inside LEAVE_M stays", not near.is_queued_for_deletion())
-	t.check("a yard crew past LEAVE_M stays", not crew.is_queued_for_deletion())
+	var _held := world.director_held(true)
+	var _far := t.check("an elite past LEAVE_M leaves", far.is_queued_for_deletion())
+	var _counted := t.eq("and is counted no more", world.director.alive_in_all, 2)
+	var _near := t.check("an elite inside LEAVE_M stays", not near.is_queued_for_deletion())
+	var _crew := t.check("a yard crew past LEAVE_M stays", not crew.is_queued_for_deletion())
 
 
 func _rule() -> void:
