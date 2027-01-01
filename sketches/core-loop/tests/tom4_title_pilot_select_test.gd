@@ -7,7 +7,7 @@ const TitleIntros := preload("res://src/presentation/title_intros.gd")
 const TitleIntroPlayer := preload("res://src/presentation/title_intro_player.gd")
 const TitleStage := preload("res://src/presentation/title_stage.gd")
 const BuildRead := preload("res://src/ui/build_read.gd")
-const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -73,7 +73,7 @@ func _check_patch_preview() -> void:
 		_t.check("%s builds shell node" % id, preview.ball != null)
 		var pod: Node3D = preview._pod
 		var pilot := pod.get_node_or_null("AnimatedPilot") if pod != null else null
-		_t.eq("%s seats Patch animated pilot" % id, pilot.scene_file_path if pilot != null else "", HeroAssets.PILOTS["line_splicer"])
+		_t.eq("%s seats Patch animated pilot" % id, pilot.scene_file_path if pilot != null else "", CraftBall.model_of("line_splicer"))
 		var required := ["splice_post0", "splice_post1", "cable0", "cable1", "junction", "cut_ring", "spark0", "spark1", "spark2"]
 		var missing := required.filter(func(k): return not preview._props.has(k))
 		_t.eq("%s has salvage cable-splicer props" % id, missing, [])

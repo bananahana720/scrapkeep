@@ -2,8 +2,8 @@ extends SceneTree
 @warning_ignore_start("unsafe_method_access", "untyped_declaration", "return_value_discarded", "unsafe_cast", "unused_parameter", "shadowed_variable")
 
 # Run: godot --headless --path sketches/core-loop --script res://tests/horde_packs_test.gd
-# A horde as the director sends it: never more machines in the park than CROWD_STOPS, HORDE_COUNT in all, each group
-# 6 to 8 with one leader, standing as a column ahead of the ball, moving aside where it can't stand, the ordinary groups
+# A horde as the director sends it: never more machines in the park than HORDE_ROOM, HORDE_COUNT in all, each group
+# 5 to 7 with one leader, standing as a column ahead of the ball, moving aside where it can't stand, the ordinary groups
 # near a beacon, room asked for and used when the park is full of machines the ball has left, a horde that goes on while
 # its groups are still to come, one group of it before a lit shot, only its first out of a camp, and no more elites in
 # a group than the park's elite row has.
@@ -128,7 +128,7 @@ func _on_free_ground() -> void:
 			sent.append(falling.sent)
 			for group: Array in falling.groups:
 				groups += 1
-				if group.size() < 6 or group.size() > 8:
+				if group.size() < 5 or group.size() > 7:
 					wrong_size.append(group.size())
 				wrong_lead += int(_leads(group) != 1)
 				closest = minf(closest, _nearest_two(group))
@@ -136,11 +136,11 @@ func _on_free_ground() -> void:
 				var at: Vector2 = group[0].at
 				first = Vector2(minf(first.x, at.length()), maxf(first.y, at.length()))
 				behind += int(at.dot(AHEAD) <= 0.0)
-	told = _t.check("never more than %d alive and on the way" % Cards.CROWD_STOPS, most <= Cards.CROWD_STOPS and most >= Cards.CROWD_STOPS - 8, "%d at most" % most)
+	told = _t.check("never more than %d alive and on the way" % Director.HORDE_ROOM, most <= Director.HORDE_ROOM and most >= Director.HORDE_ROOM - 8, "%d at most" % most)
 	var least: int = sent.min()
 	var top: int = sent.max()
 	told = _t.check("%d come in all, not more than one group over" % Director.HORDE_COUNT, least >= Director.HORDE_COUNT and top <= Director.HORDE_COUNT + 8, "%d to %d" % [least, top])
-	told = _t.check("every group is 6 to 8", groups > 100 and wrong_size.is_empty(), "%d groups, wrong %s" % [groups, wrong_size.slice(0, 8)])
+	told = _t.check("every group is 5 to 7", groups > 100 and wrong_size.is_empty(), "%d groups, wrong %s" % [groups, wrong_size.slice(0, 8)])
 	told = _t.check("every group has one leader", wrong_lead == 0, "%d without one" % wrong_lead)
 	told = _t.check("nobody in a group is nearer than PACK_SPREAD to another", closest >= Director.PACK_SPREAD - 0.001, "%.2f m" % closest)
 	told = _t.check("a group is 18 to 28 m from its first to its last", length.x >= 18.0 and length.y <= 28.0, "%.1f to %.1f m" % [length.x, length.y])
@@ -165,7 +165,7 @@ func _in_the_parks() -> void:
 			most = maxi(most, seen.most)
 			for group: Array in seen.groups:
 				groups += 1
-				if group.size() < 6 or group.size() > 8 or _leads(group) != 1:
+				if group.size() < 5 or group.size() > 7 or _leads(group) != 1:
 					short.append(group.size())
 				var elites := group.filter(func(a: Dictionary) -> bool: return a.has("elite") or a.has("affix"))
 				elite_groups += int(not elites.is_empty())
@@ -178,7 +178,7 @@ func _in_the_parks() -> void:
 					if not own.has(Director.KIND_NAMES[a.kind]):
 						strangers.append([row.map, seed_value, Director.KIND_NAMES[a.kind]])
 		var least: int = sent.min()
-		told = _t.check("%s: groups of 6 to 8 with a leader, %d in all, %d at most there" % [row.map, Director.HORDE_COUNT, Cards.CROWD_STOPS], groups > 0 and short.is_empty() and least >= Director.HORDE_COUNT and most <= Cards.CROWD_STOPS,
+		told = _t.check("%s: groups of 5 to 7 with a leader, %d in all, %d at most there" % [row.map, Director.HORDE_COUNT, Director.HORDE_ROOM], groups > 0 and short.is_empty() and least >= Director.HORDE_COUNT and most <= Director.HORDE_ROOM,
 			"%d of %d groups wrong %s, sent %s, %d at most" % [short.size(), groups, short.slice(0, 8), sent, most])
 	told = _t.check("a group of a horde has no more elites than the park's elite row", elite_groups > 0 and too_many.is_empty(),
 		"%d groups with elites, %d with too many, as [park, seed, elites, machines]: %s" % [elite_groups, too_many.size(), too_many.slice(0, 4)])
@@ -243,7 +243,7 @@ func _left_behind() -> void:
 	director.rhythm = null
 	director.stage_time = 600.0
 	var ball := _open_ball(director)
-	var far := Cards.CROWD_STOPS
+	var far := Director.HORDE_ROOM
 	director.alive_in_all = far
 	var asked := false
 	var came := 0
@@ -258,7 +258,7 @@ func _left_behind() -> void:
 			far -= PackMuster.MAX_PACK
 		director.alive_in_all = far + living
 		most = maxi(most, far + living + director.arrivals.size())
-	told = _t.check("a park full of machines left far behind asks for room, and somebody new comes", asked and came > 0 and most <= Cards.CROWD_STOPS,
+	told = _t.check("a park full of machines left far behind asks for room, and somebody new comes", asked and came > 0 and most <= Director.HORDE_ROOM,
 		"room asked %s, %d came in 30 s, %d at most" % [asked, came, most])
 
 
@@ -289,15 +289,15 @@ func _alone(director: Director, living: int, seconds: float) -> Dictionary:
 
 func _all_left_behind() -> void:
 	var director := _in_horde(2)
-	var held := _alone(director, Cards.CROWD_STOPS, 20.0)
+	var held := _alone(director, Director.HORDE_ROOM, 20.0)
 	told = _t.check("a horde whose groups are all far behind goes on while more are to come", held.rest_s == INF and held.sent == 0 and director.horde_wants_room(),
 		"rest after %.1f s, %d sent, room wanted %s" % [held.rest_s, held.sent, director.horde_wants_room()])
 	var freed := _alone(director, 0, 25.0)
 	told = _t.check("with room again the rest of it comes, and then it ends", freed.sent >= 30 and freed.rest_s < 25.0, "%d sent, rest after %.1f s" % [freed.sent, freed.rest_s])
 	director = _in_horde(2)
-	var _before := _alone(director, Cards.CROWD_STOPS, 2.0)
+	var _before := _alone(director, Director.HORDE_ROOM, 2.0)
 	director.rhythm.hurt(1.0)
-	var spent := _alone(director, Cards.CROWD_STOPS, 20.0)
+	var spent := _alone(director, Director.HORDE_ROOM, 20.0)
 	told = _t.check("a horde that has cost too much ends, though groups were to come", director.rhythm.spent and spent.rest_s < 20.0 and not director.horde_wants_room(),
 		"spent %s, rest after %.1f s" % [director.rhythm.spent, spent.rest_s])
 

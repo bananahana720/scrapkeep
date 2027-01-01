@@ -74,6 +74,8 @@ const CLANG_PITCH := 0.42
 const CLANG_NEAR := 18.0
 const CLANG_CARRY_DB := 12.0
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
+# Short enough that it is over before a second one: he runs once for one horn and twice for two.
+const HORN := "works_horn"
 var loads: Array[Load] = []
 var dull_hits := 0
 var _dull
@@ -748,7 +750,7 @@ func horn(at: Vector3, wait := 0.0) -> void:
 		return
 	horns += 1
 	if _audio != null:
-		_audio.play_at("boss_attack_telegraphed", at, 1.0, 0.72, "SFX", "tele_charge_wall")
+		_audio.play_at("boss_attack_telegraphed", at, 1.0, 1.0, "SFX", HORN)
 
 
 # He holds a charge back: the furnace revs up from his side and iron scrapes under his keel.

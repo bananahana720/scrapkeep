@@ -65,15 +65,16 @@ const FIRST_SPAWN := 4.0
 const HEFT_CAP_STEP := 2
 const NEAR_FIGHTER_CAP := Cards.NEAR_FIGHTER_CAP
 # A called horde finds room for its full machines up to this many. The clock's own limit is so small early in a park that
-# no group of a horde would ever fit.
-const HORDE_ROOM := Cards.CROWD_STOPS
+# no group of a horde would ever fit. More than this many at once cost a picture too much time: 21 to 25 alive made the
+# median picture of a horde half as long again in the first park, and more than twice as long in the second.
+const HORDE_ROOM := 14
 # A horde is large by who keeps coming, not by who stands there: where machines have fallen or were left behind, the next
 # group comes in the ball's way, until so many have come in all. Two groups are never closer than this.
 const HORDE_COUNT := 60
 const WAVE_S := 1.5
 # A horde's group is this large and stands deep along the ball's way, from the first to the last, so that ramming one
 # leaves others behind it to be hit by it. It lands this far ahead, and there is a clear way past it.
-const HORDE_PACK := Vector2i(6, 8)
+const HORDE_PACK := Vector2i(5, 7)
 const HORDE_AHEAD := Vector2(50.0, 80.0)
 const HORDE_STEP_M := 3.6
 const HORDE_ZIGZAG_M := 3.0
@@ -795,7 +796,7 @@ func horde_spent() -> bool:
 
 ## A horde waits for room: machines it left far behind may go.
 func horde_wants_room() -> bool:
-	return _to_come > 0 and horde_strikes() and Cards.CROWD_STOPS - alive_in_all - arrivals.size() < HORDE_PACK.x
+	return _to_come > 0 and horde_strikes() and HORDE_ROOM - alive_in_all - arrivals.size() < HORDE_PACK.x
 
 
 ## A horde is on and may send more of itself: nothing else has the floor, and the ball is not badly hurt.
@@ -898,8 +899,9 @@ func take_horde(ball: Vector2) -> Vector2:
 
 
 func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive := {}) -> bool:
-	var most := maxi(cap(), HORDE_ROOM) if _heavy else cap()
-	var room := mini(most - alive, Cards.CROWD_STOPS - alive_in_all) - arrivals.size()
+	var most := HORDE_ROOM if _heavy else cap()
+	var in_all := HORDE_ROOM if _heavy else Cards.CROWD_STOPS
+	var room := mini(most - alive, in_all - alive_in_all) - arrivals.size()
 	if room <= 0:
 		return false
 	if (_from_camp or not _heavy) and _try_home_reinforce(room, ball, _heading(velocity, forward), home_alive):

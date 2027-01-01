@@ -25,6 +25,9 @@ const Runtime := preload("res://src/combat/consumables_runtime.gd")
 const LunchTin := preload("res://src/presentation/lunch_tin.gd")
 const T := preload("res://tests/support/t.gd")
 
+# The tin stands this deep in the tray's own floor.
+const TRAY_M := 0.03
+
 var _t := T.new("second_lunch_test")
 var _game
 var _source := Intent.Scripted.new()
@@ -221,7 +224,11 @@ func _run() -> void:
 	var tin: LunchTin = player.pod_mount().get_node("LunchTin")
 	await process_frame
 	_t.check("the run starts with a closed tin in the ball", tin.tin_showing() and not tin.lid_open() and not tin.ring_showing())
-	_check_brace(tin, tin.get_parent().find_child("HeroPod", true, false) as MeshInstance3D)
+	# The hand-built ball has a tray for it on its seat, and draws nothing of the old pod.
+	var seat := tin.get_parent().find_child("CraftBall", true, false).find_child("Seat", true, false) as MeshInstance3D
+	_check_brace(tin, seat, TRAY_M)
+	var seen := tin.find_children("*", "MeshInstance3D", true, false).filter(func(view: MeshInstance3D) -> bool: return view.is_visible_in_tree() and view.layers != 0)
+	var _drawn := _t.check("the tin itself is drawn", not seen.is_empty(), "%d parts" % seen.size())
 	var eaten := [0]
 	ctx.events.lunch_eaten.connect(func():
 		eaten[0] += 1
@@ -303,7 +310,7 @@ func _run() -> void:
 
 # One box round the tin shut and open, against the pod's own triangles. Only long ones count: they
 # are the brace, and the pod's small parts may brush the box.
-func _check_brace(tin: LunchTin, pod: MeshInstance3D) -> void:
+func _check_brace(tin: LunchTin, pod: MeshInstance3D, tray: float) -> void:
 	var into := pod.global_transform.affine_inverse()
 	var box := AABB()
 	for view: MeshInstance3D in tin.find_children("*", "MeshInstance3D", true, false):
@@ -311,6 +318,7 @@ func _check_brace(tin: LunchTin, pod: MeshInstance3D) -> void:
 		if view.mesh is ArrayMesh:
 			var one := into * view.global_transform * view.get_aabb()
 			box = box.merge(one) if box.has_volume() else one
+	box = AABB(box.position + Vector3.UP * tray, box.size - Vector3.UP * tray)
 	var faces := pod.mesh.get_faces()
 	var through := 0
 	for i in range(0, faces.size(), 3):

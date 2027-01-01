@@ -6,6 +6,7 @@ extends Node3D
 
 const Surface := preload("res://src/presentation/character_surface.gd")
 const CarriedThing := preload("res://src/presentation/carried_thing.gd")
+const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const Mood := preload("res://src/presentation/craft_mood.gd")
 const Wind := preload("res://src/presentation/craft_wind.gd")
@@ -14,6 +15,7 @@ const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const ShellRelief := preload("res://src/presentation/shell_relief.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const TurnRig := preload("res://src/presentation/turn_rig.gd")
 const METAL := preload("res://assets/shaders/character_metal.gdshader")
 const DETAIL := preload("res://assets/textures/characters/craft_metal_d.webp")
 const DETAIL_NORMAL := preload("res://assets/textures/characters/craft_metal_n.webp")
@@ -77,6 +79,9 @@ const PILOT_REACH := 0.935
 const GRIPS := Transform3D(Vector3(1.1700, 0.0, 0.0), Vector3.UP, Vector3.BACK, Vector3(0.0, -0.2870, -0.4160))
 const SWEEP_S := 0.5
 const RING_R := 1.05
+const GUN_MARKS: Array[String] = ["Emitter_", "LaserMuzzle_"]
+# The right arm's tip on the gun's ring.
+const GUN_TIP := Vector3(0.19, 1.09, 0.0)
 const PART_SIZE := 0.62
 const BARE := Color(0.42, 0.38, 0.33)
 const FITTED := "craft_fitted"
@@ -107,6 +112,8 @@ var _hook: Node3D
 var _arm: Node3D
 var _claw: Node3D
 var _gun: Node3D
+# Carries the seat and its levers.
+var _level := Node3D.new()
 var _parts: Node3D
 
 
@@ -148,7 +155,20 @@ static func take_over(shell: Dictionary) -> Node3D:
 	ball.name = NODE_NAME
 	pod.add_child(ball)
 	ball.build(KITS[shell.pilot], shell.core)
+	_move_mouths(pod)
 	return ball
+
+
+# Flashes, casings and bolts start at these marks: from the old guns they go to the tips of the gun that is drawn.
+static func _move_mouths(pod: Node3D) -> void:
+	var ring := pod.get_node_or_null("WeaponRing") as Node3D
+	if ring == null:
+		return
+	for pair: String in GUN_MARKS:
+		for side: String in ["L", "R"]:
+			var mark := ring.get_node_or_null(pair + side) as Node3D
+			if mark != null:
+				mark.position = GUN_TIP * Vector3(-1.0 if side == "L" else 1.0, 1.0, 1.0)
 
 
 static func seat_pilot(pilot: String) -> Node3D:
@@ -213,7 +233,11 @@ func hush_wall() -> void:
 
 
 static func _kept(view: Node, pod: Node) -> bool:
-	for path in [NODE_NAME, BallLooks.PILOT_NODE, CarriedThing.NODE]:
+	if view.get_parent().has_meta(CarrierBank.BODILESS):
+		return true  # the hull lamps and the tool of the moment
+	if view.has_meta(BallLooks.KEEP_META) or view.get_parent().has_meta(BallLooks.KEEP_META):
+		return true
+	for path in [NODE_NAME, BallLooks.PILOT_NODE, CarriedThing.NODE, TurnRig.NODE]:
 		var root := pod.get_node_or_null(path)
 		if root != null and root != view and root.is_ancestor_of(view):
 			return true
@@ -238,7 +262,9 @@ func build(stem: String, core: Node3D) -> void:
 	add_child(model)
 	grips.name = "Grips"
 	grips.transform = GRIPS
-	add_child(grips)
+	_level.name = "Level"
+	add_child(_level)
+	_level.add_child(grips)
 	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		view.set_meta("no_ink", true)
 		var mat := metal(view.name in [&"Seat", &"Frame"])
@@ -253,6 +279,8 @@ func build(stem: String, core: Node3D) -> void:
 	_arm = model.find_child("HookArm", true, false) as Node3D
 	_claw = model.find_child("HookClaw", true, false) as Node3D
 	_gun = model.find_child("Gun", true, false) as Node3D
+	for part: String in ["Seat", "lunch", "Tin2"]:
+		model.find_child(part, true, false).reparent(_level, false)
 	for part in [_arm, _claw, model.find_child("HookDrum", true, false)]:
 		if part != null:
 			part.position -= _hook.position
@@ -277,17 +305,31 @@ func _process(delta: float) -> void:
 		_sweep = SWEEP_S
 		_quiet_latecomers()
 		_find_pilot()
+	# What stands outside the shell leans away from a steep slope. The seat and its levers stay level with the pilot.
 	basis = _pod.get_meta("bank_local", Basis.IDENTITY)
+	_level.basis = basis.inverse()
 	_follow_ball()
 	_run_carriages(delta)
 	if is_instance_valid(_parts):
-		_parts.hold_level(global_basis, _gun.basis.get_euler().y if _gun != null else NAN)
+		_parts.hold_level(global_basis, _gun.basis.get_euler().y if _gun != null else NAN, _pod.get_meta("bank_normal", Vector3.UP))
 
 
 # For a still, where no frame runs: everything a frame sets, once.
 func settle() -> void:
 	_sweep = 0.0
 	_process(0.0)
+
+
+# What the ground must not meet: the gun as it stands on the ring that aims, and the rest that leans with it.
+func bank_hull() -> Dictionary:
+	var gun := PackedVector3Array()
+	var rest := PackedVector3Array()
+	for view: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if view == _gun:
+			gun = CarrierBank.hull(Transform3D(Basis.IDENTITY, view.position) * view.mesh.get_faces())
+		elif view.name in [&"Frame", &"Ring"]:
+			rest.append_array(view.transform * view.mesh.get_faces())
+	return {"ring": gun, "brackets": CarrierBank.hull(rest)}
 
 
 func _follow_ball() -> void:

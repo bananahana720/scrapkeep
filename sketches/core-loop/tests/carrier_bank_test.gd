@@ -6,11 +6,16 @@ extends SceneTree
 # leaves the carrier level, the same wall with the bank switched off reaches past 0.99 (so the check can
 # fail), the bank follows the smoothed normal without a pop, it returns to 0 in the air, the aim still
 # applies, the pod stays level, and the fairlead's RopeExit leaves from the banked carrier.
+# The lamp cards beside the ball tip nothing, and the hand-built ball clears a wall with its seat and grips level.
 # SCRAPKEEP_BANK_OUT=<abs path> also writes the per-shell angles as JSON.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
+const BallLook := preload("res://src/ui/instruments/ball_look.gd")
+const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
@@ -58,6 +63,8 @@ func _run() -> void:
 		_fairlead(hook, pod, pilot)
 		stage.queue_free()
 	_heft(hook)
+	for look: String in ["today", CraftBall.LOOK]:
+		_with_cards(look)
 	var out := OS.get_environment("SCRAPKEEP_BANK_OUT")
 	if out != "":
 		var file := FileAccess.open(out, FileAccess.WRITE)
@@ -275,3 +282,85 @@ func _heft(_unused) -> void:
 	for fitted in [plain, with_layers, low]:
 		fitted[1].free()
 		fitted[0].free()
+
+
+# --- the lamp cards and the hand-built ball ---------------------------------------------------------
+
+func _with_cards(look: String) -> void:
+	var painter: HeroAssets = HeroAssets.previewing()
+	var switches: Tuning = painter.ctx.tuning
+	var _set := switches.set_option(Tuning.BALL_LOOK_KEY, look)
+	root.add_child(painter)
+	var ball := Node3D.new()
+	root.add_child(ball)
+	var pod: Node3D = painter.fit_shell_into(ball, "tarn", "", 1, {"class": Color.WHITE}).pod
+	var ring: Node3D = pod.get_node("WeaponRing")
+	var cards := BallLook.new()
+	root.add_child(cards)
+	cards.seat(func() -> Node3D: return ring)
+	cards.show_reading(Reading.new(), 0.0)
+	pod.remove_meta("bank_hull")
+	var most := 0.0
+	for slope: float in [5.0, 15.0, 30.0]:
+		for aim_yaw: float in AIMS:
+			_settle_at(painter, pod, Vector3.UP.rotated(Vector3.FORWARD, deg_to_rad(slope)), aim_yaw)
+			most = maxf(most, _angle(pod))
+	var _level_ring := _t.check("%s: with its lamp cards on, a slope up to 30 degrees banks nothing" % look,
+		ring.has_node("BallInstruments") and most < 0.0001, "bank up to %.1f deg" % rad_to_deg(most))
+	if look == CraftBall.LOOK:
+		_hand_built_on_wall(painter, pod)
+		_cards_stay_lit(pod, ring)
+	cards.free()
+	ball.free()
+	painter.free()
+
+
+func _settle_at(painter: HeroAssets, pod: Node3D, normal: Vector3, aim_yaw: float) -> void:
+	var aim := Vector3(-sin(aim_yaw), 0.0, -cos(aim_yaw))
+	for i in 2:
+		painter.steer_weapon_ring(pod, aim, 100.0)
+		var _bank := HeroAssets.update_carrier_bank(pod, normal, 100.0)
+	painter.steer_weapon_ring(pod, aim, 100.0)
+
+
+func _hand_built_on_wall(painter: HeroAssets, pod: Node3D) -> void:
+	var craft: CraftBall = pod.get_node(CraftBall.NODE_NAME)
+	var reach := {}
+	var most := 0.0
+	var least := INF
+	var level := 1.0
+	var grips_rest := craft.grips.transform
+	for aim_yaw: float in AIMS:
+		_settle_at(painter, pod, Vector3.RIGHT, aim_yaw)
+		craft.settle()
+		# The pilot steers after the ball has had its turn, from where the grips were when it sat down.
+		craft.grips.transform = grips_rest
+		most = maxf(most, _angle(pod))
+		least = minf(least, _angle(pod))
+		for part: String in ["Gun", "Frame", "Ring"]:
+			var view: MeshInstance3D = craft.find_child(part, true, false)
+			for point in view.global_transform * view.mesh.get_faces():
+				reach[part] = maxf(reach.get(part, -INF), pod.global_position.x - point.x)
+		for part: String in ["Seat", "Grips"]:
+			var held: Node3D = craft.find_child(part, true, false)
+			level = minf(level, held.global_basis.y.normalized().dot(Vector3.UP))
+	var furthest: float = reach.values().max()
+	var _clears := _t.check("hand-built ball on a wall: gun, frame and ring stay out of it", furthest <= CarrierBank.LIMIT + SLACK, "reach %s" % reach)
+	var _leans := _t.check("hand-built ball on a wall: it leans, and less than 60 degrees", least > 0.0 and most < deg_to_rad(60.0),
+		"%.1f to %.1f deg" % [rad_to_deg(least), rad_to_deg(most)])
+	var _sits := _t.check("hand-built ball on a wall: seat and grips stay level, also when the pilot steers", level > 0.99999, "up dot %.6f" % level)
+
+
+# The hand-built ball puts out what others hang on the ring later, but never the hull lamps and the tool.
+func _cards_stay_lit(pod: Node3D, ring: Node3D) -> void:
+	var stray := MeshInstance3D.new()
+	ring.add_child(stray)
+	var craft: CraftBall = pod.get_node(CraftBall.NODE_NAME)
+	# Each looks over the ring once, as the ball does every SWEEP_S.
+	for i in 2:
+		craft.settle()
+	var layers: Array[int] = []
+	for card: MeshInstance3D in ring.get_node("BallInstruments").get_children():
+		layers.append(card.layers)
+	var _lit := _t.check("hand-built ball: its lamps and its tool stay in sight", layers.size() == 2 and not layers.has(0) and stray.layers == 0,
+		"layers %s, a stray part %d" % [layers, stray.layers])

@@ -161,7 +161,9 @@ func _only_who_is_home(game: Node, display: Node) -> void:
 
 func _check_grip(display: Node) -> void:
 	var shell := display.stage.get_node("SableShell") as Node3D
-	var yoke := shell.find_child("YokeRig", true, false) as Node3D
+	# A hand-built ball has two levers instead of the yoke; their node turns the yoke's grips into the levers' places.
+	var levers := shell.find_child("Grips", true, false) as Node3D
+	var yoke := levers if levers != null else shell.find_child("YokeRig", true, false) as Node3D
 	var rig := shell.find_child("PilotGlance", true, false).get_skeleton() as Skeleton3D
 	var hand := rig.find_bone("hand.L")
 	var gaps: Array[float] = []

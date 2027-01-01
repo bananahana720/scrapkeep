@@ -5,6 +5,8 @@ const LIMIT := 0.99
 const STEPS := 6
 const MAX_ANGLE := PI * 0.5
 const FLAT := 0.0005
+# Rides on the ring, but is a sign and not a body: it may reach into the ground and tips nothing.
+const BODILESS := "bodiless"
 
 
 static func hull(points: PackedVector3Array) -> PackedVector3Array:
