@@ -223,6 +223,7 @@ func _initialize() -> void:
 	_jokes_and_things()
 	_marks()
 	_turn()
+	_changed_for_good()
 	_evenings()
 	_opening()
 	_first_call()
@@ -1050,6 +1051,51 @@ func _turn() -> void:
 		later.notice("turn", {"things": ["knocks"]})
 		played += _play(later, 0.1, scene.merged({"pilot_runs": 2}, true)).size()
 	_t.check("from the second run about one run in three", played >= 18 and played <= 42, "%d of 90" % played)
+
+
+# What a pilot kept to themselves, once told, changes them in every later run. It is told once and has to be read.
+func _changed_for_good() -> void:
+	@warning_ignore("return_value_discarded")
+	_t.check("some pilot has a line that changes them for good", not MomentRows.CHANGED_BY.is_empty())
+	for pilot: String in MomentRows.CHANGED_BY:
+		var id := String(MomentRows.CHANGED_BY[pilot])
+		var found: Array[Dictionary] = []
+		found.assign(LineRows.ROWS.filter(func(row: Dictionary) -> bool: return String(row.id) == id))
+		@warning_ignore("return_value_discarded")
+		_t.check("%s is a shipped line of %s, said once ever" % [id, pilot], found.size() == 1 and found[0].speaker == pilot
+			and int(found[0].get("rests", Director.RESTS)) >= Director.ONCE)
+		@warning_ignore("return_value_discarded")
+		_t.check("%s has lines for after the change" % pilot, LineRows.ROWS.any(func(row: Dictionary) -> bool:
+			return row.speaker == pilot and "after:turn" in String(row.get("family", "")).split(";", false)))
+
+	var turning := [_row("sorry", "quiet_long", "sable", {"family": "before:turn"}),
+		_row("half", "quiet_long", "sable", {"family": "after:turn"})]
+	var told: String = MomentRows.CHANGED_BY.get("sable", "")
+	for case: Array in [[{}, ["sorry"], "until it is told, only the lines from before"],
+			[{told: 1}, ["half"], "told in an earlier run, only the lines from after"]]:
+		var director := _director(turning, 7, case[0], 2)
+		var said: Array = []
+		for i in 2:
+			director.notice("quiet_long")
+			said.append_array(_play(director, 90.0))
+		@warning_ignore("return_value_discarded")
+		_t.eq(case[2], said, case[1])
+
+	var once := _row("next", "quiet_long", "moss", {"rests": 99, "family": "lead:next"})
+	var often := _row("often", "quiet_long", "moss", {"family": "lead:often"})
+	var narrow := _row("narrow", "quiet_long", "sable", {"needs": ["runs=0"]})
+	for case: Array in [[once, "next", "a leading line told once ever goes before a more specific one"],
+			[often, "narrow", "a leading line that comes again does not"]]:
+		var director := _director([case[0], narrow])
+		director.notice("quiet_long")
+		@warning_ignore("return_value_discarded")
+		_t.eq(case[2], _play(director, 0.1, _scene({"facts": {"runs": 0}})), [case[1]])
+
+	var reader := _director([once, narrow])
+	@warning_ignore("return_value_discarded")
+	_t.check("a line told once ever, cut off unread, counts as unsaid", reader.must_be_read(once, "quiet_long"))
+	@warning_ignore("return_value_discarded")
+	_t.check("an ordinary line does not", not reader.must_be_read(narrow, "quiet_long"))
 
 
 # What the player has not seen is told, one answer an evening, the earliest first, once ever.

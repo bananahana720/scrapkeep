@@ -74,7 +74,7 @@ const CHAPTERS := [
 		"title": "First Launch",
 		"accepts": ["ach_d7_salt_skip", "warden_broken"],
 		"work_order": "wo_sable_1", "alt_loadout": "", "hidden": false,
-		"note": "Sable punched her own card on the way over the camp fence. The dam apron still wears two pylon scorch marks from her first landing.",
+		"note": "Moss opened the gate for her. Sable went over the fence, landed on the woodpile, then came back to shut the gate.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -82,7 +82,7 @@ const CHAPTERS := [
 		"title": "Sable's Mark",
 		"accepts": ["brindle_mark_sable"],
 		"work_order": "", "alt_loadout": "alt_sable_crater", "hidden": false,
-		"note": "Brindle entered Sable's speed as two foxes on the requisition ledger. She took the spare crater valve home as interest.",
+		"note": "Brindle booked her speed as two foxes and billed both. Sable paid for one and took his spare crater valve as change.",
 		"unlocks_calls": [], "unlocks_exchanges": ["ex.sable_ch2_ramp"],
 	},
 	{
@@ -90,7 +90,7 @@ const CHAPTERS := [
 		"title": "Arch Acrobat",
 		"accepts": ["dig_mark_sable", "order:wo_sable_2"],
 		"work_order": "wo_sable_2", "alt_loadout": "", "hidden": false,
-		"note": "The Dig headframe had no ramp, so Sable treated the hoist crossbeams as a launch rail. Pit crew stopped filing safety slips after lap three.",
+		"note": "One morning on the shift board has been rubbed out. From the side you can still read it. It says Sable.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -98,7 +98,7 @@ const CHAPTERS := [
 		"title": "Sky Slingshot",
 		"accepts": ["ach_sable_cable_runs", "order:wo_sable_3"],
 		"work_order": "wo_sable_3", "alt_loadout": "", "hidden": false,
-		"note": "Every cable run across the Highdraft leaves three fresh anchors humming in the wind. Roost weavers now tie laundry lines to hers.",
+		"note": "Sable left three anchors up in the wind. The Roost dries its socks on them and holds up numbers when she flies past. Mostly fours.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -106,7 +106,7 @@ const CHAPTERS := [
 		"title": "Off the Clock",
 		"accepts": ["crown_mark_sable"],
 		"work_order": "", "alt_loadout": "", "hidden": false,
-		"note": "Sable crossed the Crown at full speed and filled in her own return time on the card. She was halfway back to the dam before the ink dried.",
+		"note": "Her card for the last shift is blank but for one line. Where it asks who she rode with, she has drawn a very small boot.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{

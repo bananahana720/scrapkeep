@@ -112,6 +112,11 @@ const OPENINGS := {
 	"patch": {"waits": ["roll", "quiet", "quiet", "long_quiet"]},
 }
 
+# The line in which a pilot says what they have kept to themselves. Once it was heard, in any run, they have
+# changed for good: their lines marked "before:turn" are over and those marked "after:turn" begin. A pilot
+# without a row changes only for the rest of a run in which they said a line of the moment "turn".
+const CHANGED_BY := {"sable": "sable.speech.4"}
+
 # Speakers of the other side who also have words outside their fight, where their thing stands.
 const ROAMING := ["brindle"]
 

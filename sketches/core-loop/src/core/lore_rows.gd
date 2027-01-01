@@ -934,8 +934,8 @@ const CAMP_EXCHANGES := [
 		"requires_chapter": "pylon_engineer.ch2",
 		"pilots": ["pylon_engineer", "runner_gunner"],
 		"lines": [
-			{"speaker": "sable", "text": "Brindle logged my mark as a structural hazard. I kept the slip."},
-			{"speaker": "rivet", "text": "You cleared the dam rim at speed. Hazards do not steer that clean."},
+			{"speaker": "sable", "text": "Brindle billed me for two foxes. I only paid for one."},
+			{"speaker": "rivet", "text": "Heard one fox. Twice."},
 		],
 	},
 	{
@@ -1007,9 +1007,9 @@ const CAMP_EXCHANGES := [
 
 const CAMP_QUIPS_BY_CHAPTER := {
 	"pylon_engineer": {
-		2: ["Brindle's mark is on my hull. Makes the ramp faster.", "Slag Bowl owes me a fresh paint coat. Next shift."],
-		4: ["Highdraft cable makes a fair slingshot. Mind the cloud shelf.", "Flew past the lookout tower twice. Nobody waved back."],
-		5: ["Off the clock, still rolling. Moss left the gate propped.", "Foreman asked for my schedule. Handed it an empty card."],
+		2: ["Brindle gave my landing a receipt. I'm having it framed.", "Two foxes, it says in his ledger. I'll take that."],
+		4: ["Somebody hung socks on my best cable. I went round. Twice.", "Flew past the lookout. They held up a four. A four."],
+		5: ["That second mug's clean. I cleaned it. It was clean.", "Left my card blank. Somebody small can fill it in."],
 	},
 	"runner_gunner": {
 		2: ["Brindle audited my speed. Came up short by two gears.", "Good footing past the dam now. Keep the line straight."],

@@ -35,6 +35,8 @@ const WORDS := 12
 const RESTS := 2
 # A line that rests this many runs is said once ever.
 const ONCE := 99
+# How many more conditions such a line counts as having, if it also leads (see "lead" below).
+const TOLD_ONCE_FIRST := 2
 const SOUND_GAP := 4.0
 # Two lines of a boss are at least this far apart.
 const BOSS_APART := 20.0
@@ -49,7 +51,8 @@ const COUNTED := ["name_slips", "packed"]
 # "once:x" (or a bare name) one such line, "max<n>:x" n of them, "near:x" the next NEAR lines do
 # not carry it, "not<n>:x" after n-1 lines in a row with it the next is without it, "lead:x" one
 # such line, and until it is heard it goes before the speaker's other quiet lines, "before:m" not
-# once a line of the moment m was heard and "after:m" only then. "gap:self": not if the last
+# once a line of the moment m was heard and "after:m" only then; "turn" also counts, from run to run, as
+# soon as the line in MomentRows.CHANGED_BY was heard. "gap:self": not if the last
 # line was this speaker's. "all<n>:x": n such lines from everybody together. A moment that is
 # "fixed" counts for the marks and is never held back by them.
 const NEAR := 2
@@ -207,9 +210,9 @@ func is_waiting(moment: String) -> bool:
 	return _waiting.has(moment)
 
 
-# Whether the line just said is one that has to be read.
+# Whether the line just said is one that has to be read. One that is said once ever has no second chance.
 func must_be_read(row: Dictionary, moment: String) -> bool:
-	return MOMENTS[moment].get("must_read", false) or question(row) != ""
+	return MOMENTS[moment].get("must_read", false) or question(row) != "" or int(row.get("rests", RESTS)) >= ONCE
 
 
 # The line just said was taken down before it could be read: it was not said, and it comes
@@ -583,7 +586,7 @@ func _marked_out(speaker: String, family: String) -> bool:
 		elif kind == "gap":
 			shut = speaker == _last_speaker
 		elif kind == "before" or kind == "after":
-			shut = _this_run().any(func(row): return row.speaker == speaker and row.moment == about) != (kind == "after")
+			shut = _has_been(speaker, about) != (kind == "after")
 		elif kind.begins_with("all"):
 			shut = _carrying(_this_run(), mark) >= int(kind.trim_prefix("all"))
 		else:
@@ -592,6 +595,12 @@ func _marked_out(speaker: String, family: String) -> bool:
 		if shut:
 			return true
 	return false
+
+
+func _has_been(speaker: String, moment: String) -> bool:
+	if moment == "turn" and heard.has(MomentRows.CHANGED_BY.get(speaker, "")):
+		return true
+	return _this_run().any(func(row): return row.speaker == speaker and row.moment == moment)
 
 
 func _this_run() -> Array:
@@ -742,6 +751,9 @@ func _ranked(row: Dictionary, moment: String, rule: Dictionary) -> Dictionary:
 	var specific: int = (row.get("needs", []) as Array).size()
 	if "after:turn" in String(row.get("family", "")).split(";", false):
 		specific += 1
+	# The next step of what a pilot tells over several runs goes before anybody's passing remark.
+	if int(row.get("rests", RESTS)) >= ONCE and _leads_quiet(row):
+		specific += TOLD_ONCE_FIRST
 	for key in ["place", "pilot", "follows", "thing"]:
 		# A pilot's own name in the pilot column says nothing more than who speaks.
 		if String(row.get(key, "")) != "" and not (key == "pilot" and row.pilot == row.speaker):
