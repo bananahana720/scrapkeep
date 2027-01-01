@@ -18,6 +18,7 @@ import {
   PARTS,
   WHOLE_CONTEXT,
   nextPart,
+  nodeFolder,
   partResult,
   pickPull,
   sandboxProfile,
@@ -113,6 +114,21 @@ test("two computers that share the pull requests never take the same one", () =>
   }
 });
 
+test("a whole run leaves drafts alone", () => {
+  const draft = pull(4, { draft: true });
+  assert.equal(pickPull([draft], { repo, now, drafts: false }), null);
+  assert.equal(pickPull([draft], { repo, now }).number, 4);
+});
+
+test("only a folder of node's own is opened in the account's home", () => {
+  assert.deepEqual(nodeFolder("/h/a/.local/node-v26.1.0-darwin-arm64/bin/node", "/h/a"), [
+    "/h/a/.local/node-v26.1.0-darwin-arm64",
+  ]);
+  assert.deepEqual(nodeFolder("/opt/homebrew/bin/node", "/h/a"), []);
+  for (const file of ["/h/a/bin/node", "/h/a/.local/bin/node"])
+    assert.throws(() => nodeFolder(file, "/h/a"), /of node's own/, file);
+});
+
 const part = (change = {}) => ({ green: [], red: [], stopped: [], ...change });
 const wholeRun = (change = {}, more = {}) => ({
   parts: {
@@ -132,21 +148,37 @@ test("a whole run looks twice at what is not green, and then at the trunk below"
   const again = part({ red: ["a_test"], green: ["b_test"] });
   const base = nextPart(wholeRun({ ...open, again }));
   assert.deepEqual([base.at, base.names], ["base", ["a_test"]]);
-  assert.equal(nextPart(wholeRun({ ...open, again }, { trunk: true })), null);
+  assert.equal(nextPart(wholeRun({ ...open, again }, { onTrunk: true })), null);
 });
 
 test("a whole run blames a branch only for what its trunk passes, and never hides a missing answer", () => {
   const state = (change) => wholeVerdict(wholeRun(change)).state;
   const again = part({ red: ["a_test"] });
   assert.equal(state({}), "success");
-  assert.equal(state({ again, base: part({ green: ["a_test"] }) }), "failure");
-  assert.equal(state({ again, base: part({ red: ["a_test"] }) }), "success");
-  assert.equal(state({ again, base: part({ lost: true }) }), "error");
+  const twice = { [firstPart]: part({ red: ["a_test"] }), again };
+  assert.equal(state({ ...twice, base: part({ green: ["a_test"] }) }), "failure");
+  assert.equal(state({ ...twice, base: part({ red: ["a_test"] }) }), "success");
+  assert.equal(state({ ...twice, base: part({ lost: true }) }), "error");
   assert.equal(
-    state({ again: part({ stopped: ["a_test"] }), base: part({ green: ["a_test"] }) }),
+    state({ ...twice, again: part({ stopped: ["a_test"] }), base: part({ green: ["a_test"] }) }),
     "error",
   );
   assert.equal(state({ [firstPart]: part({ lost: true }) }), "error");
+});
+
+test("one red, a slow trunk, a missing row or no test at all is no answer", () => {
+  const a = ["a_test"];
+  const state = (change) => wholeVerdict(wholeRun(change)).state;
+  const redTwice = { [firstPart]: part({ red: a }), again: part({ red: a }) };
+  assert.equal(state({ ...redTwice, base: part({ stopped: a }) }), "error");
+  const redOnce = { [firstPart]: part({ stopped: a }), again: part({ red: a }) };
+  assert.equal(state({ ...redOnce, base: part({ green: a }) }), "error");
+  assert.equal(state({ [firstPart]: part({ red: a }), again: part() }), "error");
+  assert.equal(state(Object.fromEntries(PARTS.map((name) => [name, part()]))), "error");
+  const results = [{ label: "x res://tests/world_one_G_test.gd", ok: false }];
+  assert.deepEqual(partResult({ head: sha(9), results }, { sha: sha(9) }).red, [
+    "world_one_G_test",
+  ]);
 });
 
 test("a part counts only on its own commit, and a stopped test is not red", () => {
@@ -261,6 +293,7 @@ test("a run fetches GitHub's merge, posts the result once and a stale merge is n
       mkdirSync(path.join(dir, "src", name), { recursive: true });
     for (const name of ["old_red_test", "new_red_test"])
       writeFileSync(path.join(dir, "src/sketches/core-loop/tests", `${name}.gd`), "");
+    writeFileSync(path.join(dir, "src/sketches/core-loop/tests/bot_test.gd"), "# smoke: bots\n");
     writeFileSync(
       path.join(dir, "src/scripts/ci/shard-plan.mjs"),
       'console.log(process.argv[3].startsWith("1/") ? "old_red_test,new_red_test" : "");',
@@ -272,9 +305,11 @@ test("a run fetches GitHub's merge, posts the result once and a stale merge is n
 import { execFileSync } from "node:child_process";
 const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const names = process.argv.filter((word) => word.endsWith("_test"));
-const ok = (name) => name === "new_red_test" && !existsSync("new");
+const ok = (name) => process.env.SMOKE_LONG_LIMITS === "1" &&
+  (name === "bot_test" || (name === "new_red_test" && !existsSync("new")));
+const label = process.argv[process.argv.indexOf("--receipt") + 1];
 mkdirSync("artifacts/local/receipts", { recursive: true });
-writeFileSync("artifacts/local/receipts/whole-x.json", JSON.stringify({ head,
+writeFileSync("artifacts/local/receipts/" + label + "-x.json", JSON.stringify({ head,
   results: names.map((name) => ({ label: "core-loop res://tests/" + name + ".gd", ok: ok(name) })) }));
 `,
     );
@@ -304,6 +339,10 @@ process.exit(1);
     );
     sh("src", "git push -q ../origin HEAD:refs/pull/7/merge");
     const head = sh("src", "git rev-parse branch");
+    sh(
+      "src",
+      'git push -q ../origin "$(git commit-tree "HEAD^{tree}" -p HEAD^1 -p branch -m later):refs/kept/later"',
+    );
 
     const tool = (name, text) => {
       writeFileSync(path.join(dir, "bin", name), text);
@@ -367,7 +406,21 @@ process.exit(1);
     assert.equal(whole.status, 0, whole.stderr + whole.stdout);
     const said = readFileSync(path.join(dir, "posted"), "utf8");
     assert.ok(said.includes(WHOLE_CONTEXT) && said.includes("state=failure"), said);
-    assert.match(said, /1 of 2 new red: new_red_test/);
+    assert.match(said, /1 of 3 new red: new_red_test/);
+
+    // quirk: a run that never starts leaves the receipt of the part before it, on the same commit.
+    rmSync(path.join(dir, "posted"));
+    rmSync(path.join(dir, "whole.json"));
+    tool(
+      "queue",
+      '#!/bin/sh\ncase "$*" in\n*" again "*_test*) exit 1;;\n*" shard 2/30 "*) git --git-dir=' +
+        path.join(dir, "origin") +
+        ' update-ref refs/pull/7/merge refs/kept/later;;\nesac\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n',
+    );
+    const moved = run("--whole");
+    assert.equal(moved.status, 0, moved.stderr);
+    assert.match(readFileSync(path.join(dir, "posted"), "utf8"), /state=error/);
+    assert.equal(moved.stdout.split(" shard 1/30 starts").length, 2, "a new merge began it anew");
 
     rmSync(path.join(dir, "posted"));
     answer(pull(7));

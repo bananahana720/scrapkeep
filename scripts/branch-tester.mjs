@@ -27,6 +27,7 @@ export const BASE = "t3/trunk";
 const SKETCH = "sketches/core-loop";
 const TRUNK_REF = "refs/heads/t3/trunk";
 const MERGE_REF = "refs/tester/merge";
+const RUN_REFS = "refs/tester/runs";
 const PACKAGES = ["package.json", "package-lock.json"];
 // quirk: the others (import, boot, engine, quarantine dates, a test's time) also turn red from this computer's own state.
 const RED_STAGES = new Set(["tests", "plants read", "plants caught"]);
@@ -70,7 +71,15 @@ const newestFirst = (a, b) => (a.updated_at < b.updated_at ? 1 : -1);
 
 export function pickPull(
   pulls,
-  { repo, done = {}, putOff = {}, now = Date.now(), freshMs = FRESH_MS, share = [0, 1] },
+  {
+    repo,
+    done = {},
+    putOff = {},
+    now = Date.now(),
+    freshMs = FRESH_MS,
+    share = [0, 1],
+    drafts = true,
+  },
 ) {
   return (
     pulls
@@ -83,6 +92,7 @@ export function pickPull(
           SHA.test(pull.head.sha) &&
           Number.isSafeInteger(pull.number) &&
           pull.number % share[1] === share[0] &&
+          (drafts || !pull.draft) &&
           (done[pull.head.sha] ?? 0) < TRIES &&
           (putOff[pull.number] ?? 0) <= now &&
           now - Date.parse(pull.updated_at) < freshMs,
@@ -121,7 +131,7 @@ export const PARTS = [
   ...Array.from({ length: BOT_SHARDS }, (_, i) => `bots ${i + 1}/${BOT_SHARDS}`),
 ];
 
-const TEST_ROW = / res:\/\/tests\/([a-z0-9_]+)\.gd$/;
+const TEST_ROW = / res:\/\/tests\/(\w+)\.gd$/;
 
 // quirk: a stopped test has shown nothing, so it is neither red nor green and is named on its own.
 export function partResult(receipt, { sha }) {
@@ -144,7 +154,7 @@ export function nextPart(run) {
   if (open.length && !run.parts.again) return { part: "again", names: open, at: "merge" };
   const again = run.parts.again;
   const left = [...(again?.red ?? []), ...(again?.stopped ?? [])];
-  if (left.length && !run.trunk && !run.parts.base)
+  if (left.length && !run.onTrunk && !run.parts.base)
     return { part: "base", names: left, at: "base" };
   return null;
 }
@@ -156,22 +166,29 @@ export function wholeVerdict(run) {
     const row = run.parts[name];
     return [...row.green, ...row.red, ...row.stopped];
   }).length;
-  const onTrunk = new Set([...(base?.red ?? []), ...(base?.stopped ?? [])]);
-  const red = (again?.red ?? []).filter((name) => !onTrunk.has(name));
-  const silent = (again?.stopped ?? []).filter((name) => !onTrunk.has(name));
+  const onTrunk = new Set(base?.red ?? []);
+  const unsure = new Set(base?.stopped ?? []);
+  const first = PARTS.map((name) => run.parts[name]);
+  const once = new Set(first.flatMap((row) => row.red));
+  const green = new Set(again?.green ?? []);
+  const open = first.flatMap((row) => [...row.red, ...row.stopped]);
+  const left = open.filter((name) => !green.has(name) && !onTrunk.has(name));
+  const isRed = (name) => once.has(name) && again?.red.includes(name) && !unsure.has(name);
+  const red = left.filter(isRed);
+  const silent = left.filter((name) => !isRed(name));
   const named = (names) =>
     names.slice(0, 2).join(", ") + (names.length > 2 ? ` and ${names.length - 2} more` : "");
   // quirk: without the look at the trunk nobody knows whose red it is.
   if (red.length && !base?.lost) {
-    const word = run.trunk ? "red" : "new red";
+    const word = run.onTrunk ? "red" : "new red";
     return {
       state: "failure",
       description: plain(`${red.length} of ${count} ${word}: ${named(red)}`),
     };
   }
-  if (lost || silent.length) {
+  if (lost || silent.length || !count) {
     const said = [
-      ...(silent.length ? [`${silent.length} stopped at the time limit: ${named(silent)}`] : []),
+      ...(silent.length ? [`${silent.length} without a clear result: ${named(silent)}`] : []),
       ...(lost ? [`${lost} parts gave no result`] : []),
     ].join("; ");
     return { state: "error", description: plain(`No answer yet. ${said}`) };
@@ -182,6 +199,17 @@ export function wholeVerdict(run) {
 
 // quirk: the text comes from a file that branch code can write, and it is published.
 const plain = (text) => text.replace(/[^\w ./:;,()-]/g, " ").slice(0, 139);
+
+// quirk: a node in the account's home is shut in the sandbox with the rest. Only a folder of its own may be opened for it.
+export function nodeFolder(file, home) {
+  if (!file.startsWith(home + path.sep)) return [];
+  const folder = path.dirname(path.dirname(file));
+  if (!/^node[-.v\d]/.test(path.basename(folder)))
+    throw new Error(
+      `${file} does not lie in a folder of node's own, so the sandbox cannot open it`,
+    );
+  return [folder];
+}
 
 const quoted = (file) => JSON.stringify(file);
 
@@ -282,11 +310,11 @@ for name in \${names//,/ }; do
 done
 if [ \${#tests[@]} = 0 ]; then
   mkdir -p artifacts/local/receipts
-  printf '{"head":"%s","results":[]}' "$(git rev-parse HEAD)" > artifacts/local/receipts/whole-none.json
+  printf '{"head":"%s","results":[]}' "$(git rev-parse HEAD)" > "artifacts/local/receipts/whole-$run-none.json"
   exit 0
 fi
 export SMOKE_LONG_LIMITS=1 SMOKE_JOBS="$slots"
-exec "$node" scripts/sketch-smoke.mjs --sketch core-loop --receipt whole "\${tests[@]}"
+exec "$node" scripts/sketch-smoke.mjs --sketch core-loop --receipt "whole-$run" "\${tests[@]}"
 `;
 
 export function testCommand({
@@ -485,14 +513,11 @@ function makeTester(flags) {
 
   const play = (pull, logFile, job = {}) =>
     new Promise((resolve) => {
-      const run = String(Date.now());
+      const run = job.run ?? String(Date.now());
       const readable = [
         flags.godot.replace(/\.app\/.*$/, ".app"),
         ...(flags.testGodot ? [flags.testGodot] : []),
-        // quirk: a node that lies in the account's home is shut there with the rest, and its programs need its folder.
-        ...(process.execPath.startsWith(os.homedir())
-          ? [path.dirname(path.dirname(process.execPath))]
-          : []),
+        ...nodeFolder(realpathSync(process.execPath), realpathSync(os.homedir())),
       ].map((file) => realpathSync(file));
       writeFileSync(profile, sandboxProfile({ dir, home: realpathSync(os.homedir()), readable }));
       const command = testCommand({
@@ -627,55 +652,57 @@ function makeTester(flags) {
     return git("rev-parse", TRUNK_REF).trim();
   };
 
-  // One part, so that other jobs in the queue never wait long and a newer push is seen soon.
+  // quirk: GitHub makes a new merge whenever the trunk moves. A run keeps the merge it began with, or it would never end.
+  const beginRun = (pull) => {
+    const { sha } = pull.head;
+    const commits = pull.number ? fetchMerge(pull) : { merge: sha, trunk: sha };
+    git("update-ref", `${RUN_REFS}/${sha}`, commits.merge);
+    return { ...commits, onTrunk: !pull.number, parts: {}, tries: {} };
+  };
+
+  // One part, so that other jobs in the queue never wait long and a newer push is seen soon. Says false when nobody wants it.
   const wholePart = async (pull) => {
     const { sha } = pull.head;
-    let commits = { merge: sha, trunk: sha };
-    if (pull.number) commits = fetchMerge(pull);
-    else git("update-ref", MERGE_REF, sha);
-    installPackages(commits);
-    let run = readRuns()[sha];
-    // quirk: GitHub makes a new merge when the trunk moves, and parts of two merges are no answer on one.
-    if (run?.merge !== commits.merge)
-      run = { merge: commits.merge, trunk: !pull.number, parts: {}, tries: {} };
+    const run = readRuns()[sha] ?? beginRun(pull);
+    git("update-ref", MERGE_REF, run.merge);
+    installPackages(run);
     const next = nextPart(run);
     if (next) {
-      const { part, names, at } = next;
-      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-      const logFile = path.join(logs, `${stamp}-${sha}-${part.replace(/\W/g, "-")}.log`);
-      say(`${pull.number ? `#${pull.number}` : "trunk"}: ${sha} ${part} starts`);
-      const why = await play(pull, logFile, {
-        part,
-        names,
-        at: at === "base" ? commits.trunk : MERGE_REF,
-      });
-      if (why === "a newer push") return;
-      const head = at === "base" ? commits.trunk : commits.merge;
-      const found = why ? null : partResult(readReceipt("whole"), { sha: head });
+      const { part, names } = next;
+      const head = next.at === "base" ? run.trunk : run.merge;
+      let found = null;
+      // quirk: the try counts before the start, or a part that takes the computer down would come back for ever.
       run.tries[part] = (run.tries[part] ?? 0) + 1;
+      keepRun(sha, run);
+      if (run.tries[part] <= TRIES) {
+        const id = String(Date.now());
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+        const logFile = path.join(logs, `${stamp}-${sha}-${part.replace(/\W/g, "-")}.log`);
+        say(`${pull.number ? `#${pull.number}` : "trunk"}: ${sha} ${part} starts`);
+        const why = await play(pull, logFile, { run: id, part, names, at: head });
+        if (why === "a newer push") return false;
+        found = why ? null : partResult(readReceipt(`whole-${id}`), { sha: head });
+        const said = found && `${found.green.length} green, red: ${found.red.join(" ") || "none"}`;
+        say(`  ${said ?? why ?? "no result"}`);
+      }
       if (found) run.parts[part] = found;
       else if (run.tries[part] >= TRIES)
         run.parts[part] = { green: [], red: [], stopped: [], lost: true };
-      say(
-        `  ${found ? `${found.green.length} green, red: ${found.red.join(" ") || "none"}` : (why ?? "no result")}`,
-      );
-      for (const file of readdirSync(logs)
+      keepRun(sha, run);
+      const old = readdirSync(logs)
         .sort()
-        .slice(0, -LOGS_KEPT * 4))
-        rmSync(path.join(logs, file));
+        .slice(0, -LOGS_KEPT * 4);
+      for (const file of old) rmSync(path.join(logs, file));
     }
-    if (!nextPart(run)) {
-      const verdict = wholeVerdict(run);
-      run.done = true;
-      const row = [new Date().toISOString(), pull.number ?? "trunk", sha, verdict.state];
-      appendFileSync(
-        path.join(dir, "results.tsv"),
-        `${[...row, verdict.description].join("\t")}\n`,
-      );
-      say(`${row.slice(1).join(" ")}: ${verdict.description}`);
-      if (pull.number && flags.post) post(sha, verdict, WHOLE_CONTEXT);
-    }
-    keepRun(sha, run);
+    if (nextPart(run)) return true;
+    const verdict = wholeVerdict(run);
+    if (pull.number && flags.post) post(sha, verdict, WHOLE_CONTEXT);
+    const row = [new Date().toISOString(), pull.number ?? "trunk", sha, verdict.state];
+    appendFileSync(path.join(dir, "results.tsv"), `${[...row, verdict.description].join("\t")}\n`);
+    say(`${row.slice(1).join(" ")}: ${verdict.description}`);
+    keepRun(sha, { ...run, done: true });
+    git("update-ref", "-d", `${RUN_REFS}/${sha}`);
+    return true;
   };
 
   const pickWhole = () => {
@@ -683,8 +710,13 @@ function makeTester(flags) {
     const done = Object.fromEntries(
       Object.entries(runs).flatMap(([sha, run]) => (run.done ? [[sha, TRIES]] : [])),
     );
-    const ready = openPulls().filter((pull) => !pull.draft);
-    const pull = pickPull(ready, { repo: flags.repo, done, putOff, share: flags.share });
+    const pull = pickPull(openPulls(), {
+      repo: flags.repo,
+      done,
+      putOff,
+      share: flags.share,
+      drafts: false,
+    });
     if (pull) return pull;
     const sha = trunkTip();
     return runs[sha]?.done ? null : { head: { sha } };
@@ -718,7 +750,8 @@ function makeTester(flags) {
     const pull = pickPull(pulls, { repo: flags.repo, freshMs: Infinity });
     if (!pull) throw new Error(`#${number} is not an open branch of this repository`);
     if (!flags.whole) return testOne(pull);
-    while (!readRuns()[pull.head.sha]?.done) await wholePart(pull);
+    while (!readRuns()[pull.head.sha]?.done)
+      if (!(await wholePart(pull))) throw new Error(`#${number} closed or moved on`);
   };
   return { tick, only, say };
 }
