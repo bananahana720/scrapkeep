@@ -1764,10 +1764,7 @@
   {
    "id": "s124_mid_tailings_cart",
    "template": "mid_tailings_cart",
-   "at": [
-    140.0,
-    -20.0
-   ],
+   "at": [108.0, -12.0],
    "yaw_deg": 28.6,
    "near": "east_drift_10: carts of tailings left"
   },
@@ -1915,8 +1912,8 @@
    "id": "gr5_gear_drop",
    "template": "gear_drop",
    "at": [
-    35.0,
-    -5.0
+    32.0,
+    -2.0
    ],
    "yaw_deg": -170.0,
    "near": "great_room: gear dropped on the way in from the east"
