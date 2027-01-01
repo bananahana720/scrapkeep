@@ -28,6 +28,10 @@ const Shares := preload("res://tests/support/shares.gd")
 # Told over three files, each at a rate of its own. The first has the game's own rate, where the plants are.
 const FILES := ["brindle_charge_rule_test", "brindle_charge_rule_60_test", "brindle_charge_rule_120_test"]
 const RATES := [90, 60, 120]
+# The part each planted fault turns red. A run with one plays that part alone, or it would take as long as the test.
+const PLANTED := {"--plant-dodge-for-nothing": "_dodges", "--plant-strict-dodge": "_earned", "--plant-free-crash": "_earned",
+	"--plant-safe-lip": "_lip", "--plant-self-made-hit": "_still", "--plant-paid-hit": "_circles", "--plant-aim-behind": "_circles",
+	"--plant-long-wait": "_waits", "--plant-silent-wait": "_waits", "--plant-two-reds": "_waits"}
 
 var _t := T.new(Shares.suite(self))
 var _game
@@ -60,12 +64,10 @@ func _run() -> void:
 	if share == 0:
 		Shares.all_there(_t, FILES, RATES.size())
 	var hz: int = RATES[share]
-	_dodges(hz)
-	_circles(hz)
-	_earned(hz)
-	_lip(hz)
-	_still(hz)
-	_waits(hz)
+	var faults := PLANTED.keys().filter(func(flag: String) -> bool: return T.plant_active(flag))
+	for part: String in ["_dodges", "_circles", "_earned", "_lip", "_still", "_waits"]:
+		if faults.is_empty() or faults.any(func(flag: String) -> bool: return PLANTED[flag] == part):
+			call(part, hz)
 	_game.free()
 	quit(_t.verdict())
 
