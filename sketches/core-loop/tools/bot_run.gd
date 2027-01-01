@@ -245,6 +245,7 @@ func _physics_process(delta: float) -> bool:
 		if _driver.trace:
 			_game.events.world_entered.connect(func(world: int): print("  trace world %d entered" % world))
 		_driver.relay_stake = BotOptions.relay_stake(_settings)
+		_driver.mows = _settings.get("mow", "0") == "1"
 		var explore_by := BotOptions.explore_by(_settings)
 		if explore_by > 0.0:
 			_driver.engage_by = explore_by

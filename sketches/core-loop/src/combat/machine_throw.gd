@@ -96,6 +96,16 @@ static func pin_damage(speed: float) -> float:
 	return minf(Weapons.PIN_CAP, Weapons.PIN_BASE + Weapons.PIN_PER_SPEED * speed)
 
 
+## Where the machines that live and were thrown flew in this step: from, to.
+func flown(delta: float) -> Array[PackedVector3Array]:
+	var out: Array[PackedVector3Array] = []
+	for id: int in _flying:
+		var enemy := instance_from_id(id) as EnemyBase
+		if enemy != null:
+			out.append(PackedVector3Array([enemy.global_position - enemy.velocity * delta, enemy.global_position]))
+	return out
+
+
 func clear() -> void:
 	_let_go()
 	_flying.clear()

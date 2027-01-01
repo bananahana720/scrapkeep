@@ -46,6 +46,8 @@ static func _first_place(counted: Callable, limit: float) -> float:
 	d.breathers = []
 	# The drop-in pack and the Warden: the pack stands at the drop-in, the ball has rolled 200 m on.
 	var spawn := Vector2(128.0, -450.0)
+	# The horde has room of its own, so it comes whatever is counted: this measures the packs of the clock.
+	d.rhythm = null
 	var ball := spawn + Vector2(0.0, 200.0)
 	var standing := [["chaser", spawn], ["chaser", spawn + Vector2(4.0, 0.0)], ["boom_tender", spawn + Vector2(-4.0, 0.0)],
 		["warden", Vector2(-46.0, -12.0)]]

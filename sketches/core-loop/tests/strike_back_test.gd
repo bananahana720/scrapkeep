@@ -124,7 +124,7 @@ func _rule() -> void:
 	ok = _t.near("05 it pays once", run.strike_back(striker, true), 0.0, 0.01) and ok
 	took = _hurt(run, striker)
 	ok = _t.check("06 a heavy machine pays too", run.strike_back(other, true) > 0.0) and ok
-	ok = _t.near("06b seven tenths, for six seconds", DamageRule.WOUND_SHARE * 10.0 + DamageRule.WOUND_S, 13.0, 0.001) and ok
+	ok = _t.near("06b seven tenths, for eight seconds", DamageRule.WOUND_SHARE * 10.0 + DamageRule.WOUND_S, 15.0, 0.001) and ok
 	took = _hurt(run, striker)
 	run.damage(20.0, "again", {"by": other})
 	ok = _t.near("07 a new blow closes the old wound", run.wound(), 20.0 * DamageRule.WOUND_SHARE, 0.01) and ok

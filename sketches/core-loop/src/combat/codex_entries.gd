@@ -310,7 +310,7 @@ const ENTRIES := [
 		"id": "strike_back", "name": "Strike Back",
 		"hint": "Whoever dents you still has some of your health.",
 		"clue": "a blow taken + a quick ram on the machine that dealt it",
-		"text": "Ram at speed, slam or time a shot on the machine that hit you within 6 seconds. You win back most of that blow. An elite, a Warden or a boss pays for any blow.",
+		"text": "Ram at speed, slam or time a shot on the machine that hit you within 8 seconds. You win back most of that blow. An elite, a Warden or a boss pays for any blow.",
 	},
 	{
 		"id": "armour_plated", "name": "Plated",

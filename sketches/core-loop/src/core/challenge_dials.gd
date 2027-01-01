@@ -47,6 +47,8 @@ const DEFAULTS := {
 	"mind.phase_min_by_phase": [1.0, 1.0, 1.0, 1.0],
 	"mind.transition_mult": 1.0,
 	"hazard.shell_cover_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+	# A park with a row in world/table_shots.json plays as a pinball table. 0 takes it out.
+	"park.table": 1.0,
 	"mobs.lobber_lead_by_stage": [0.75, 0.75, 0.75, 0.75, 0.75, 0.75],
 	"mobs.lobber_share_step_by_stage": [0.07, 0.07, 0.07, 0.07, 0.07, 0.07],
 	"warden.pulse_damage_mult": 1.0, "warden.pulse_cycle_mult": 1.0, "warden.slag_damage_mult": 1.0,
@@ -56,7 +58,7 @@ const DEFAULTS := {
 	"warden.counter_telegraph_by_stage": [0.8, 0.8, 0.8, 0.8, 0.8, 0.8],
 	"warden.counter_delay_by_stage": ONES6,
 	"mobs.clock_tiers_by_stage": [3.0, 3.0, 2.0, 2.0, 2.0, 2.0],
-	"mobs.rhythm": 1.0, "mobs.damage_mult": 1.0, "mobs.pack_scale_mult": 1.0, "mobs.interval_scale_mult": 1.0, "mobs.elite_rate_mult": 1.0,
+	"mobs.rhythm": 1.0, "mobs.light_crowd": 0.0, "mobs.leader_throws": 1.0, "mobs.damage_mult": 1.0, "mobs.pack_scale_mult": 1.0, "mobs.interval_scale_mult": 1.0, "mobs.elite_rate_mult": 1.0,
 	"mobs.damage_by_stage": ONES6, "mobs.pack_scale_by_stage": ONES6, "mobs.interval_scale_by_stage": INTERVAL_W1, "mobs.elite_rate_by_stage": ONES6,
 	"mobs.chaser_speed_by_stage": CHASER_SPEED_W1,
 	"pack.lead_by_stage": LEAD_W1, "pack.lead_cruise_by_stage": LEAD_CRUISE_W1, "pack.crew_extra_by_stage": ZEROS6, "pack.rest_by_stage": ONES6,
