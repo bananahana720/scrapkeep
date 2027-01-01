@@ -120,7 +120,6 @@ func _run() -> void:
 
 
 func _all_stand(slope: Vector3, steep: Vector3, flat: Vector3) -> void:
-	var terrain = _game.ctx.terrain
 	for kind in KINDS:
 		for place in [["slope", slope], ["flat", flat]]:
 			var got := await _stand(kind, place[1])
@@ -137,7 +136,7 @@ func _all_stand(slope: Vector3, steep: Vector3, flat: Vector3) -> void:
 		for place in [["slope", slope], ["steep slope", steep]]:
 			var at: Vector3 = place[1]
 			var off := await _off_the_slope(kind, at)
-			_t.check("%s lies along the %s" % [kind, place[0]], off <= SLOPE_OFF_MAX, "%.1f degrees off a slope of %.1f" % [off, _slope_at(terrain, at.x, at.z)])
+			_t.check("%s lies along the %s" % [kind, place[0]], off <= SLOPE_OFF_MAX, "%.1f degrees off a slope of %.1f" % [off, _slope_at(_game.ctx.terrain, at.x, at.z)])
 
 
 func _all_rammed(tilt: float, ball: Vector3) -> void:
@@ -334,7 +333,8 @@ func _drawn(machine) -> PackedVector3Array:
 			var bone := mi.skin.get_bind_bone(bind)
 			if bone < 0:
 				bone = bones.find_bone(mi.skin.get_bind_name(bind))
-			out.append_array(bones.global_transform * bones.get_bone_global_pose(bone) * mi.skin.get_bind_pose(bind) * (points[bind] as PackedVector3Array))
+			var held: PackedVector3Array = points[bind]
+			out.append_array(bones.global_transform * bones.get_bone_global_pose(bone) * mi.skin.get_bind_pose(bind) * held)
 	return out
 
 

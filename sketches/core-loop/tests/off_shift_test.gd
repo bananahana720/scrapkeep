@@ -80,6 +80,11 @@ func _frames(seconds: float) -> void:
 		await physics_frame
 
 
+# Left alone it rolls 300 m down through the park and breaks machines there, whose parts would count here.
+func _ball_back() -> void:
+	game.player.reset_to(ball)
+
+
 func _run() -> void:
 	# Headless seats no moving rig by itself.
 	EnemyClips.headless = true
@@ -601,8 +606,7 @@ func _signs_off_last() -> void:
 
 
 func _shed_while_alive() -> void:
-	# Left alone it rolls 300 m down through the park and breaks machines there, whose parts would count here.
-	game.player.reset_to(ball)
+	_ball_back()
 	var enemy = game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(ball.x + 14.0, ball.z, 1.5))
 	await _frames(0.3)
 	var part: String = enemy.machine.parts()[0].name if enemy.machine != null else "fin"
@@ -740,8 +744,7 @@ func _cleared_on_the_ground() -> void:
 
 
 func _light_parts() -> void:
-	# Left alone it rolls down through the park and breaks machines there, whose parts would count here.
-	game.player.reset_to(ball)
+	_ball_back()
 	var rolled := false
 	var most := 0
 	for i in 14:
@@ -757,6 +760,6 @@ func _light_parts() -> void:
 	t.check("a light machine leaves a wheel that rolls", rolled)
 	t.check("loose parts keep to their number", most > 10 and most <= EnemyMotion.LIVE_PARTS, str(most))
 	t.check("a light machine leaves nobody standing", OffShift.standing(self).is_empty())
-	game.player.reset_to(ball)
+	_ball_back()
 	await _frames(4.0)
 	t.check("the parts are swept up", EnemyMotion.live_parts() == 0, str(EnemyMotion.live_parts()))
