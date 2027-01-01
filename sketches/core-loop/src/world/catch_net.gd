@@ -9,9 +9,9 @@ extends RefCounted
 # A place ahead of the ball always goes before one behind it. With nothing ahead the ball swings round and comes back in.
 # A deck that comes before the one it last rolled on goes after all others, unless a fast ball heads for it. Last of
 # all goes the landmark's deck, for every ball that last rolled on another one: a fall should not start the park's last
-# fight. Only a ball that has rolled on the deck before it, and then falls time after time without coming by itself to a deck
-# it does not know, may go over. And one lucky catch: whoever leaps from the deck before it straight at the landmark's and falls
-# short beyond the middle of the gap is thrown on to it. While that fight runs nothing is left to start, and a hard hit must not cost the player the fight:
+# fight. Only a ball that has rolled on the deck before it, and then falls time after time without coming to a deck it does not
+# know, may go over. So may one that falls once more than that and came to new decks only because
+# the net threw it there. And one lucky catch: whoever leaps from the deck before it straight at the landmark's and falls short beyond the middle of the gap is thrown on to it. While that fight runs nothing is left to start, and a hard hit must not cost the player the fight:
 # then the landmark's deck is a deck like any other, and every ball that last rolled on it comes back to it.
 
 const LandingPlaces := preload("res://src/world/park/landing_places.gd")
@@ -147,8 +147,10 @@ const PAY_ACCEL := 90.0
 const TOUCH_M := 1.6
 # The ball asks which deck it rolls on each time it has gone this far.
 const DECK_EVERY_M := 24.0
-# With this many falls in a row and no new deck of its own between them, a ball may go over to the landmark's.
+# With this many falls in a row and no new deck between them, a ball may go over to the landmark's.
 const FALLS_TO_GO_OVER := 3
+# And with this many if the net threw it onto every new deck between them.
+const FALLS_ON_TO_GO_OVER := 4
 # The net reaches further than the park, but not past the end of the map. There it holds a ball back while it hangs.
 const RIM_ACCEL := 120.0
 const RIM_SPARE_M := 5.0
@@ -170,11 +172,12 @@ var _rolled := Vector3.INF
 # How fast it went then, and where it fell into the net.
 var _left_with := Vector2.ZERO
 var _caught := Vector2.ZERO
-# The decks it has rolled on, where it last asked, and how often it was caught since it came to a new one by itself.
+# The decks it has rolled on, where it last asked, and how often it was caught since it came to a new one.
 var _known := {}
 var _asked := Vector3.INF
 var _falls := 0
-# Whether the net threw it to where it comes down next. Such a deck is no progress of its own.
+# The same since it came to a new one by itself, and whether the net threw it to where it comes down next.
+var _falls_on := 0
 var _set_down := false
 var _fight_on := false
 var _gate := Vector2.INF
@@ -289,6 +292,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_f
 		_stop_accel = maxf(CATCH_ACCEL, velocity.y * velocity.y / (2.0 * CATCH_DEPTH_M))
 		facts.append(CATCH)
 		_falls += 1
+		_falls_on += 1
 	if velocity.y > -PAY_FALL and ball.y > _net_y:
 		var deck := _ground(ball)
 		if deck > _net_y and ball.y < deck + TOUCH_M:
@@ -423,7 +427,8 @@ func _know_deck(ball: Vector3) -> void:
 	var deck := _landings.deck_at(ball)
 	if not _known.has(deck):
 		_known[deck] = true
-		_falls = _falls if _set_down else 0
+		_falls = 0
+		_falls_on = _falls_on if _set_down else 0
 	_set_down = false
 
 
@@ -444,7 +449,7 @@ func _leapt_over(from_deck: int) -> bool:
 
 
 func _may_go_over() -> bool:
-	return _falls >= FALLS_TO_GO_OVER and _known.has(_landings.deck_before)
+	return (_falls >= FALLS_TO_GO_OVER or _falls_on >= FALLS_ON_TO_GO_OVER) and _known.has(_landings.deck_before)
 
 
 func _ground(ball: Vector3) -> float:

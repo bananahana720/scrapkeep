@@ -1,0 +1,10 @@
+extends "res://tests/open_sky_test.gd"
+# guards: src/world/catch_net.gd step
+# smoke: timeout=355s
+
+# The second half of open_sky_test.gd: a ball that the cliff of the next deck threw back is thrown out of the net from
+# many starts beside one another, with the same flight at 60, 90 and 120 Hz. The two take too long for one test.
+
+
+func _part() -> Array[String]:
+	return ["--spread"]
