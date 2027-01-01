@@ -6,6 +6,7 @@ const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const Makers := preload("res://src/ui/makers.gd")
 const VolumeRow := preload("res://src/ui/volume_row.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -122,6 +123,30 @@ func _check_riveted_margins(game) -> void:
 	_t.check("largest caption stays inside riveted box floor", font.get_height(UiTokens.BODY) <= ScrapFrame.inner_margin(UiTokens.Hand.KEEPER))
 
 
+# In the made look a row that is locked or pinned still shows where the focus is.
+func _check_made_focus_ring() -> void:
+	Makers.pages = "made"
+	for kind: String in ["plain", "locked", "pinned"]:
+		var row := Button.new()
+		row.size = Vector2(300.0, 60.0)
+		row.disabled = kind == "locked"
+		root.add_child(row)
+		PageShell.dress_inset_row(row, kind == "pinned")
+		var plate := PageShell.attach_plate_backing(row)
+		await _frames()
+		var drawn: Array[bool] = []
+		var _joined := plate.draw.connect(func() -> void: drawn.append(plate.rings()))
+		row.grab_focus()
+		await _frames()
+		var _comes := _t.eq("a %s row draws its ring when the focus comes" % kind, drawn, [true] as Array[bool])
+		drawn.clear()
+		row.release_focus()
+		await _frames()
+		var _goes := _t.eq("a %s row drops its ring when the focus goes" % kind, drawn, [false] as Array[bool])
+		row.free()
+	Makers.reset_for_tests()
+
+
 func _check_one_key_table(game) -> void:
 	var ctrl_rows := []
 	for spec in ControlsDiagram.VERB_ROWS:
@@ -227,6 +252,7 @@ func _check_runover_and_copy(game) -> void:
 
 
 func _run() -> void:
+	await _check_made_focus_ring()
 	var game := Game.new()
 	game.test_mode = true
 	root.add_child(game)

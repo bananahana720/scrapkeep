@@ -386,7 +386,7 @@ func _blow_uphill(kind: String, at: Vector3) -> Dictionary:
 	var terrain = _game.ctx.terrain
 	var up := Vector3(terrain.height(at.x + 0.5, at.z) - terrain.height(at.x - 0.5, at.z), 0.0,
 		terrain.height(at.x, at.z + 0.5) - terrain.height(at.x, at.z - 0.5)).normalized()
-	var ball: Vector3 = at + up * 14.0
+	var ball: Vector3 = at + up * 13.0
 	ball.y = terrain.height(ball.x, ball.z) + 1.5
 	var enemy = _game.ctx.spawner.muster(PackMuster.ranks([kind])[0], at)
 	enemy.hp = 100000.0

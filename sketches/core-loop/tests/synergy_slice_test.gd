@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -180,8 +181,13 @@ func _drive() -> bool:
 
 
 func _hold_state(id: String) -> void:
+	var fast := Vector3(0, 0, _game.tuning.f("cruise") * 1.5)
+	if id == "tesla_pylon":
+		var ball: PlayerBall = _game.player
+		ball.set_velocity_now(fast)
+		ball.kit.hooked = true
 	if id == "pinwheel":
-		_game.player.reset_to(_pin_at, Vector3(0, 0, _game.tuning.f("cruise") * 1.5))
+		_game.player.reset_to(_pin_at, fast)
 
 
 func _begin(id: String) -> void:
@@ -225,7 +231,7 @@ func _begin(id: String) -> void:
 			_hold_state(id)
 		"tesla_pylon":
 			_spawn(ball + Vector3(4, 0, 0))
-			_game.player.kit.mounted = true
+			_hold_state(id)
 		"lightning_rod":
 			_spawn(ball + Vector3(4, 0, 0))
 			_build.scrap.drop(ball, 1, _game.ctx.rng)

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const RunState := preload("res://src/core/run_state.gd")
 const StrikeField := preload("res://src/world/events/strike_field.gd")
 const LIES_NEAR_M := 45.0
 const BossHazard := preload("res://src/boss/hazard.gd")
@@ -3098,6 +3099,14 @@ func _swing_pump(target, delta: float) -> void:
 		_act(mark, target, delta, target)
 		return
 	_look(ball, mark, true, delta)
+	var pump: Object = driver
+	var boss: Object = target
+	if not pilot.kit.hooked and not boss.call("staggered"):
+		var lit: Dictionary = pump.call("hanging")
+		if not lit.is_empty() and float(lit["age"]) >= _reaction():
+			_look(ball, lit["at"], true, delta)
+			source.hold["fire_held"] = true
+			source.press["fire_pressed"] = true
 	var inward := to.normalized()
 	var along := Vector3(-inward.z, 0.0, inward.x)
 	var v: Vector3 = pilot.planar_velocity()
@@ -3126,7 +3135,7 @@ func _swing_pump(target, delta: float) -> void:
 		wish = along
 		# React to the payoff or the top two lamps. A fast final fuse
 		# can beat the pilot to the release on a wide swing.
-		if driver.swing.ready() and (_short_pull or driver.swing.open_seconds() >= 5.5 or driver.swing.heat >= 0.81):
+		if driver.swing.ready() and (_short_pull or driver.swing.open_seconds() >= 4.5 or driver.swing.heat >= 0.81):
 			_release_reaction += delta
 		var take_it := _release_reaction > 0.0 and _release_reaction >= _reaction()
 		if pilot.kit.anchor_body != target or take_it or (distance < 5.0 and not driver.swing.taut and not driver.swing.ready()):
@@ -6160,6 +6169,7 @@ func _pack_telegraphs() -> Dictionary:
 
 
 func _nearest_enemy() -> Node3D:
+	var run: RunState = game.run
 	var ball: Vector3 = game.player.ball_position()
 	var best: Node3D = null
 	var best_d := AIM_REACH
@@ -6169,6 +6179,9 @@ func _nearest_enemy() -> Node3D:
 		if node.has_method("is_dead") and node.is_dead():
 			continue
 		var d := ball.distance_to(node.global_position)
+		# A skilled player answers the machine that just hit: that wins the health back.
+		if d < AIM_REACH and _kit("answer") and run.wounded_by(node):
+			return node
 		if d < best_d:
 			best_d = d
 			best = node

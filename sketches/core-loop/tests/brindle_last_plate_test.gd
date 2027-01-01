@@ -21,6 +21,8 @@ const Objectives := preload("res://src/core/objectives.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const BossPlate := preload("res://src/ui/boss_plate.gd")
+const Perch := preload("res://src/presentation/brindle_perch.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("brindle_last_plate_test")
@@ -186,10 +188,26 @@ func _bar() -> void:
 	_boss.jump_to_phase(Boss.CHASE_PHASE)
 	if T.plant_active("--plant-empty-bar"):
 		_boss.state = Boss.DEFEATED
-	var shown := [_boss.tally()]
+	var plate := BossPlate.new()
+	var flow: Object = _game.flow
+	plate.leaves = flow.call("bar_rule")
+	plate.bind(_boss.ship.hull)
+	var shown := [_left_on(plate)]
 	var _off: bool = _boss.works.shed_case(_boss.scooter.global_position)
-	shown.append(_boss.tally())
-	var _a := _t.eq("the bar shows two hits left on the scooter, then one", shown, [{"of": 2, "left": 2}, {"of": 2, "left": 1}])
+	shown.append(_left_on(plate))
+	var _a := _t.eq("the bar shows two hits left on the scooter, then one", shown, [2, 1])
+	var _b := _t.check("and nothing points at the wreck it ran from", plate.body() == null)
+	plate.unbind()
+	plate.free()
+
+
+# How many pips the player sees lit after five seconds in the chase, or -1 with no bar on the screen.
+func _left_on(plate: BossPlate) -> int:
+	for i in 50:
+		plate.watch(true, 0.1)
+	if not (plate.active() and plate.in_mind()):
+		return -1
+	return plate.pips().filter(func(pip: Dictionary) -> bool: return pip["filled"]).size()
 
 
 func _words() -> void:
@@ -208,6 +226,14 @@ func _words() -> void:
 		_boss.works.score(3, Vector3.ZERO)
 	stuck.append(_boss.plate_reading()["stuck"])
 	lines[_boss.plate_reading()["line"]] = true
+	# He points once a round, and the words for the last plate come with it.
+	var arena: Node = _boss.arena
+	var river: Node = arena.get_node("RiverIntake")
+	var chair: Perch = river.get("chair")
+	var ball: Node = _boss.ctx.player
+	var from: Vector3 = ball.call("shown_position")
+	var _hit := _boss.works.hit_admiral(from, chair.middle(), from, _boss.ship.hull)
+	var _d := _t.check("a shot at the admiral brings the words of the last plate back", not lines.has(_boss.plate_reading()["line"]))
 	_boss.jump_to_phase(Boss.CHASE_PHASE)
 	stuck.append(_boss.plate_reading()["stuck"])
 	lines[_boss.plate_reading()["line"]] = true

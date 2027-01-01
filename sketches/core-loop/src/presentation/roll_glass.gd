@@ -7,10 +7,11 @@ const GLASS := preload("res://assets/shaders/roll_glass.gdshader")
 
 const WORN_META := "roll_glass_worn"
 const STAMPS := ["ring", "chevron", "burst", "cross", "square", "lane", "wave"]
+const DEFAULT_SHOWS_BETWEEN := Vector2(3.0, 10.0)
 
 var coat := ShaderMaterial.new()
 # The coat starts to show at the first speed and is all there at the second, in m/s.
-var shows_between := Vector2(3.0, 10.0)
+var shows_between := DEFAULT_SHOWS_BETWEEN
 var _strength := 0.0
 var _pilot: Resource
 var _coat := Color.TRANSPARENT
@@ -42,6 +43,18 @@ static func warm_view() -> MeshInstance3D:
 # The coat may come before or after the ball is dressed, so the mount keeps it.
 static func wear(mount: Node, paint: Color, proud: bool) -> void:
 	mount.set_meta(WORN_META, [paint, proud])
+
+
+func reset_coat(concealed := false) -> void:
+	shows_between = DEFAULT_SHOWS_BETWEEN
+	coat.set_shader_parameter("far_paint", 1.0)
+	coat.set_shader_parameter("marked", 0.0)
+	coat.set_shader_parameter("stripe", Color(0.0, 0.0, 0.0, 0.0))
+	_worn = []
+	if concealed:
+		_strength = 0.0
+		visible = false
+		set_instance_shader_parameter("strength", 0.0)
 
 
 # The parent is the actual rolling mount. The coating reads motion and kit without steering it.

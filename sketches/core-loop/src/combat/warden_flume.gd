@@ -3,6 +3,8 @@ extends RefCounted
 const Swing := preload("res://src/combat/flume_swing.gd")
 const Booms := preload("res://src/combat/flume_booms.gd")
 const Gate := preload("res://src/combat/flume_gate.gd")
+const ReliefValve := preload("res://src/combat/relief_valve.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const Wreck := preload("res://src/combat/flume_wreck.gd")
 # The models are drawn at two thirds of the size they stand in the drum.
 const SIZE := 1.5
@@ -95,6 +97,10 @@ var booms := Booms.new()
 var gate: Gate
 var clock := 0.0
 var _view
+# How long the relief valve has turned.
+var _valve_s := 0.0
+var valve_shuts := 0
+const VALVE_SHUTS := "relief_valve_shut"
 var _released := false
 # Caps this fight's held pulls have opened.
 var pulls_done := 0
@@ -360,6 +366,10 @@ func step(w, dt: float) -> void:
 	if clock == 0.0:
 		pressure.approach(ctx.player.shown_position(), ctx.player.planar_velocity())
 		ctx.events.line_state_changed.connect(_line_state.bind(w))
+		var events: GameEvents = ctx.events
+		var _heard := events.shot_fired.connect(_shot.bind(w))
+		# The fight stands still from here on, so what was called never comes.
+		var _ends := events.player_died.connect(_cue.bind(w, "silence"))
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
 		_log(w, "start")
@@ -387,6 +397,12 @@ func step(w, dt: float) -> void:
 			_log(w, _after.pop_front().event)
 	_watch_way(dt, offset, v)
 	_hold_helpers(w, swing.hooked or swing.unproven() or swing.phase == 3 or w.staggered())
+	var boss: Object = w
+	var lies_open: bool = boss.call("staggered")
+	if lies_open:
+		if pressure.warning > 0.0:
+			_cue(w, "hush")
+		pressure.open_up()
 	_water(w, dt, ball, v)
 	_touch_skirt(w, offset, v)
 	var attached := _line_on(w)
@@ -544,6 +560,7 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 	var rel := ball - pressure.origin
 	var circling := swing.hooked and swing.winds(Vector2(rel.x, rel.z).cross(Vector2(v.x, v.z)))
 	pressure.shows = _shows.bind(w)
+	pressure.caps.assign(range(booms.COUNT).filter(_draws).map(foot))
 	if pressure.step_strike(dt, 1 if swing.jammed else swing.phase, ball, v, swing.hooked, _in_view(w, ball), circling,
 			swing.ready()):
 		_hurt(w, "burst", Vector3.ZERO)
@@ -552,6 +569,7 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 		_cue(w, "warn")
 	if spray <= 0.0 and pressure.spray > 0.0:
 		_cue(w, "burst")
+	_valve_s = _valve_s + dt if valve_turns() else 0.0
 	var warning: bool = pressure.surge != null and pressure.surge.elapsed == 0.0
 	var wash := pressure.step_surge(dt, ball, v)
 	if warning:
@@ -568,6 +586,47 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 			_cue(w, "ride")
 			if w.fleet != null:
 				w.fleet.discover("flood_ride", ball)
+
+
+# A torn cap is no goal any more and draws no mark.
+func _draws(i: int) -> bool:
+	return booms.standing[i]
+
+
+func foot(i: int) -> Vector3:
+	return pressure.origin + booms.horn_point(i).slide(Vector3.UP)
+
+
+# The relief valve beside the pump's neck turns while the three marks come, but not while he lies open.
+func valve_turns() -> bool:
+	return pressure.calls(1 if swing.jammed else swing.phase) and _view != null
+
+
+# The turning valve and how long it has turned, or an empty dictionary.
+func hanging() -> Dictionary:
+	if _valve_s <= 0.0 or _view == null:
+		return {}
+	var valve: ReliefValve = _view.valve
+	return {"at": valve.at(), "age": _valve_s}
+
+
+# A shot at the turning valve ends the three, and the quiet after them is longer.
+func _shot(weapon: String, from: Vector3, to: Vector3, w: Variant) -> void:
+	if not is_instance_valid(w) or not valve_turns():
+		return
+	var boss: Object = w
+	var health: float = boss.get("hp")
+	var valve: ReliefValve = _view.valve
+	if health <= 0.0 or not valve.struck(from, to, weapon):
+		return
+	valve_shuts += 1
+	pressure.call_off()
+	var picture: Object = _view
+	picture.call("shut_valve")
+	var crew: Object = boss.get("fleet")
+	var events: GameEvents = crew.call("events")
+	events.world_fact.emit(VALVE_SHUTS, valve.at())
+	_log(boss, "valve")
 
 
 # Whether a place on the floor is in the picture. Whoever backs away from the pump looks at the pump: the way ahead of that
@@ -670,6 +729,9 @@ func on_exit(w) -> void:
 		w.fleet.ctx.root.world.director.keep_out(UNWANTED, false)
 		var events = w.fleet.events()
 		events.line_state_changed.disconnect(_line_state.bind(w))
+		var bus: GameEvents = events
+		bus.shot_fired.disconnect(_shot.bind(w))
+		bus.player_died.disconnect(_cue.bind(w, "silence"))
 		if _trace:
 			events.player_hit.disconnect(_record_hit.bind(w))
 

@@ -46,6 +46,8 @@ import {
   guardsOnly,
   slowNewTests,
   bridgeFindings,
+  uncommittedCode,
+  unseenWork,
   canaries,
   classify,
   cacheableBaseRun,
@@ -2099,6 +2101,12 @@ test("CLI sketch:fast runs ui-audit and known-failing review dates and fails lou
     const uiFailRun = runCli();
     assert.equal(uiFailRun.status, 1, uiFailRun.stdout + uiFailRun.stderr);
     assert.match(uiFailRun.stdout, /FAIL ui-audit .*lesson owed: "small-text"/);
+
+    mkdirSync(path.join(dir, "sketches/core-loop/src/new"), { recursive: true });
+    writeFileSync(path.join(dir, "sketches/core-loop/src/new/a.gd"), "extends Node\n");
+    const unseenRun = runCli();
+    assert.equal(unseenRun.status, 2, "a new folder that is not committed stops the run");
+    assert.match(unseenRun.stderr, /src\/new\/a\.gd/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -3447,6 +3455,39 @@ test("a change to the game is read on both sides; a change to a test is not one"
   assert.match(read("# guards: src/rig.gd turn_wheel\n")[0], /turn_wheel, which is gone/);
 });
 
+test("--guards-only starts no game, and a guards line that names a gone function is exit 1", (t) => {
+  const scripts = path.dirname(fileURLToPath(import.meta.url));
+  const repo = realpathSync(mkdtempSync(path.join(os.tmpdir(), "guards-only-")));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const run = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });
+  mkdirSync(path.join(repo, "sketches/core-loop/tests"), { recursive: true });
+  mkdirSync(path.join(repo, "sketches/core-loop/src"));
+  cpSync(scripts, path.join(repo, "scripts"), { recursive: true });
+  writeFileSync(path.join(repo, "sketches/core-loop/src/rig.gd"), "func spin():\n\tpass\n");
+  run("init", "-q", "-b", "trunk");
+  for (const [guards, status] of [
+    ["spin", 0],
+    ["turn", 1],
+  ]) {
+    writeFileSync(
+      path.join(repo, "sketches/core-loop/tests/one_test.gd"),
+      `extends SceneTree\n# guards: src/rig.gd ${guards}\n`,
+    );
+    run("add", ".");
+    run("-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "-m", guards);
+    const res = spawnSync(
+      process.execPath,
+      [path.join(repo, "scripts/sketch-fast.mjs"), "--guards-only", "--base", "HEAD"],
+      { cwd: repo, encoding: "utf8", env: { ...process.env, GODOT_BIN: "/no/engine" } },
+    );
+    assert.equal(res.status, status, res.stderr + res.stdout);
+    assert.doesNotMatch(res.stdout, /^selected /m);
+  }
+  const workflow = readFileSync(path.join(scripts, "../.github/workflows/ci.yml"), "utf8");
+  const lint = workflow.split(/^ {2}(?=\S)/m).find((job) => job.startsWith("lint:"));
+  assert.match(lint, /sketch-fast\.mjs --guards-only --base "\$PR_BASE_SHA"/);
+});
+
 test("a test that only gained a guards line is not a changed test", () => {
   const part = (name, lines) =>
     `diff --git a/sketches/core-loop/tests/${name} b/sketches/core-loop/tests/${name}\n--- a/x\n+++ b/x\n${lines}\n`;
@@ -3560,4 +3601,18 @@ test("the plant line tells the dead ones of the trunk from the caught ones", () 
     plantNote([{ caught: true }, { was_dead: true }]),
     "1 plant caught, 1 dead before this change",
   );
+});
+
+test("work that is not committed is named, and with no commit at all the run stops", () => {
+  const status =
+    " M sketches/core-loop/src/game.gd\n?? notes.txt\n?? sketches/core-loop/tests/new_test.gd\n";
+  const loose = uncommittedCode(status);
+  assert.deepEqual(loose, [
+    "sketches/core-loop/src/game.gd",
+    "sketches/core-loop/tests/new_test.gd",
+  ]);
+  assert.equal(unseenWork(loose, 0).stop, true);
+  assert.equal(unseenWork(loose, 2).stop, false);
+  assert.match(unseenWork(loose, 2).text, /game\.gd, .*new_test\.gd/);
+  assert.equal(unseenWork([], 0), null);
 });

@@ -13,6 +13,10 @@ const TROUGH := 23.0
 const RIM := 40.0
 # The fifth blow opens a cap and tears the horn off. The line opens it in one swing.
 const RAM := 0.2
+# What rams have lifted slips back when none follows this soon: one ram's worth in this many seconds. The line that bites
+# holds it, and so does a quick next ram.
+const RAM_HOLDS := 6.0
+const RAM_SLIPS := 8.0
 const WAITS := 0.99
 # From here on the ring looks full, the sign asks for the release, and whoever lets go now has the cap open.
 const NEARLY := 0.95
@@ -35,6 +39,8 @@ var _wait_for_ride := false
 var _patience := 0.0
 var _last_spin := 0.0
 var lift := 0.0
+var _beaten := 0.0
+var _since_ram := 0.0
 # Where the pawl stood when this line went on.
 var _held_from := 0.0
 var taut := false
@@ -57,13 +63,21 @@ func fuse_seconds() -> float:
 	return FUSE - 0.30 * float(phase == 2)
 
 
+func _slip(dt: float) -> void:
+	_since_ram += dt
+	if _since_ram > RAM_HOLDS and _beaten > 0.0:
+		var back := minf(_beaten, RAM / RAM_SLIPS * dt)
+		_beaten -= back
+		lift = maxf(0.0, lift - back)
+
+
 # How far round the pump opens a cap.
 func needed() -> float:
 	return FIRST_TURN if phase == 1 else TURN
 
 
 func open_seconds() -> float:
-	return minf(8.0, 3.0 * (1.0 + _extra / TURN))
+	return minf(5.0, 3.0 * (1.0 + _extra / TURN))
 
 
 func answer_height() -> float:
@@ -81,6 +95,7 @@ func advance() -> void:
 		_throw_up()
 	help_left = 0.0
 	lift = 0.0
+	_beaten = 0.0
 	_wait = 0.0
 	_extra = 0.0
 	_offered = false
@@ -176,7 +191,13 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 			return Beat.EARLY
 		if rammed:
 			lift = minf(1.0, lift + RAM)
-			return Beat.OPEN if lift >= 1.0 else Beat.RAM
+			_beaten += RAM
+			_since_ram = 0.0
+			if lift < 1.0:
+				return Beat.RAM
+			_beaten = 0.0
+			return Beat.OPEN
+		_slip(dt)
 		if not _offered:
 			_wait += dt
 			if _wait >= HELP:
@@ -188,6 +209,7 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 	_offered = true
 	if not hooked:
 		_extra = 0.0
+		_beaten = 0.0
 		_held_from = lift
 		hooked = true
 		_previous = offset

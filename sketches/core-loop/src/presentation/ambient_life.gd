@@ -31,6 +31,8 @@ const COVER_DY_M := 0.5
 const PLAN_AFTER_STEPS := 2
 const PLAN_BUDGET_USEC := 1500
 
+# A reaction starts from the step the animal was in: a toad comes down from its hop, it does not drop in one frame.
+const START_S := 0.1
 # How long somebody who ducked takes to sit or stand up again, and the share of the squeeze that goes each frame.
 const STAND_UP_S := 0.45
 const STAND_UP_RATE := 0.05
@@ -625,7 +627,8 @@ func _pose(node: Node3D, m: AmbientPool.Member) -> void:
 	if players.is_empty():
 		return
 	var player: AnimationPlayer = players[0]
-	var speed_boost := (1.0 + clampf(_last_player_speed / 36.0, 0.0, 0.45)) if (motion_on and startled) else 1.0
+	var on_foot: bool = m.loop == "move" and m.row["motion"] != "fly"  # its legs already go as fast as the ground
+	var speed_boost := (1.0 + clampf(_last_player_speed / 36.0, 0.0, 0.45)) if (motion_on and startled and not on_foot) else 1.0
 	player.speed_scale = m.loop_speed * speed_boost
 	if _loop_now.get(m.id, "") != m.loop:
 		var rises: bool = local and _loop_now.get(m.id, "") == "react"
@@ -640,7 +643,7 @@ func _pose(node: Node3D, m: AmbientPool.Member) -> void:
 static func show_loop(player: AnimationPlayer, loop: String, rises: bool) -> void:
 	var clip := _clip(player, String(AmbientKinds.LOOPS[loop]))
 	if clip != "":
-		player.play(clip, STAND_UP_S if rises else 0.0)
+		player.play(clip, STAND_UP_S if rises else (START_S if loop == "react" else 0.0))
 
 
 static func _clip(player: AnimationPlayer, want: String) -> String:

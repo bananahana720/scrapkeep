@@ -14,6 +14,8 @@ const T := preload("res://tests/support/t.gd")
 const SEED := 20261019
 const DT := 0.1
 const FAR := Vector3(100.0, 0.0, 0.0)
+# Faster than this the legs only flicker.
+const LEGS_MOST := 3.0
 
 var _t := T.new("ambient_pool_test")
 
@@ -57,6 +59,7 @@ func _run_for(pool: AmbientPool, seconds: float, input: Dictionary) -> void:
 func _run() -> void:
 	_cap()
 	_flee()
+	_legs()
 	_react()
 	_boss()
 	_return()
@@ -132,6 +135,31 @@ func _flee() -> void:
 	_t.check("weir_keeper stays put with the ball beside it", spot.distance_to(Vector2(keeper.members[0].pos.x, keeper.members[0].pos.z)) < 0.01)
 
 
+# The move clip is made for the walk: whoever runs moves the legs as much faster as the body, or the feet slide.
+func _legs() -> void:
+	for kind: String in AmbientKinds.KINDS:
+		var row := AmbientKinds.row(kind)
+		var walk := float(row["speed"])
+		if row["motion"] == "fly" or walk <= 0.0 or float(row["flee_speed"]) <= 0.0:
+			continue
+		var pool := _pool([_home(kind)])
+		_run_for(pool, 3.0, _input(FAR))
+		var m: AmbientPool.Member = pool.members[0]
+		var ball := Vector3(float(row["flee_m"]) * 0.6, 0.0, 0.0)
+		var seen := {"flee": 0, "react": 0}
+		var slide := 0.0
+		var legs := 0.0
+		for i in 20:
+			var before := Vector2(m.pos.x, m.pos.z)
+			pool.step(DT, _input(ball, [] if i < 5 else [ball]))
+			if m.loop == "move" and (m.state == "flee" or (m.state == "react" and m.react_kind == "hide")):
+				seen[m.state] += 1
+				slide = maxf(slide, absf(before.distance_to(Vector2(m.pos.x, m.pos.z)) / DT - m.loop_speed * walk))
+				legs = maxf(legs, m.loop_speed)
+		var _fit := _t.check("%s sets its feet as fast as it runs" % kind, seen["flee"] > 0 and seen["react"] > 0 and slide < 0.01, "%.2f m/s of slide, %s steps" % [slide, seen])
+		var _calm := _t.check("%s runs with legs that can be followed" % kind, legs > 0.0 and legs <= LEGS_MOST, "%.1f times the walk" % legs)
+
+
 func _react() -> void:
 	var threat := [Vector3(18.0, 0.0, 0.0)]
 	var swift := _pool([_home("dam_swift")])
@@ -157,7 +185,19 @@ func _react() -> void:
 	_t.check("a scattered row of 4 circles on 4 different orbits (%d)" % orbits.size(), orbits.size() == 4)
 	var quail := _pool([_home("dusk_quail")])
 	_run_for(quail, 3.0, _input(Vector3(0.0, 0.0, 100.0)))
-	_run_for(quail, 4.0, _input(Vector3(0.0, 0.0, 100.0), threat))
+	# After its run it plays the reaction at full size and unsunk for HIDE_SHOW_S, and only then goes.
+	var q: AmbientPool.Member = quail.members[0]
+	var stand := q.pos.y - _ground(q.pos.x, q.pos.z)
+	var shown := 0.0
+	var gone := 0.0
+	while q.state != "hidden" and gone < 4.0:
+		quail.step(DT, _input(Vector3(0.0, 0.0, 100.0), threat))
+		gone += DT
+		if q.loop == "react" and q.fade > 0.99 and q.pos.y - _ground(q.pos.x, q.pos.z) > stand - 0.01:
+			shown += DT
+	var hide_s := AmbientPool.HIDE_RUN_S + AmbientPool.HIDE_SHOW_S + AmbientPool.HIDE_SINK_S
+	var _said_1 := _t.check("hide kind shows its reaction in full size first", shown >= AmbientPool.HIDE_SHOW_S - DT, "%.1f s" % shown)
+	var _said_2 := _t.check("hide kind is gone soon after", gone <= hide_s + DT * 2.0, "%.1f s of %.2f" % [gone, hide_s])
 	_t.check("hide kind is hidden", quail.members[0].state == "hidden" and quail.members[0].fade <= 0.001 and quail.drawn().is_empty())
 	var keeper := _pool([_home("weir_keeper")])
 	_run_for(keeper, 3.0, _input(Vector3(0.0, 0.0, 100.0)))

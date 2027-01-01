@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const RunState := preload("res://src/core/run_state.gd")
 const MomentWatch := preload("res://src/core/moment_watch.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
@@ -1944,10 +1945,10 @@ func order_up() -> bool:
 
 
 # In a named fight a new order waits until whoever speaks has done. One that is up already stands, and the talk waits
-# for it (moss_bubble.gd _has_room): there is one thing to read.
-func foe_talks_over(words: String) -> bool:
+# for it (moss_bubble.gd _has_room): there is one thing to read. That a job is done is news for a moment only, and never waits.
+func foe_talks_over(words: String, done := false) -> bool:
 	var busy: ScreenBusy = _busy
-	return busy != null and busy.named_fight() and busy.showing() == "moss" and words != _objective.words
+	return not done and busy != null and busy.named_fight() and busy.showing() == "moss" and words != _objective.words
 
 
 # A job's line counts while the ball is at it. Each new number in it is the same order, and the line stands.
@@ -2830,7 +2831,7 @@ func _process(delta: float) -> void:
 		first_words.lamp_shows(String(goal["lamp"]))
 		if _goal_up and first_words.keeps(_order_name(reading), int(reading["step"]), _objective.saying()):
 			pass
-		elif _order_may_show(reading) and not foe_talks_over(String(reading["words"])):
+		elif _order_may_show(reading) and not foe_talks_over(String(reading["words"]), reading.get("done", "") != ""):
 			_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
 		else:
 			_objective.set_objective("", "", Palette.SAND)
@@ -2856,7 +2857,8 @@ func _process(delta: float) -> void:
 		var has_boss: bool = game.boss != null and tbl.BOSS != "" and bool(flow.boss_row(world).get("built", false))
 		_status.set_status(tbl.local(run.stage), world_stages, has_boss, flow.in_arena, _threat)
 
-	_health.set_health(run.hp, run.max_hp, HullMark.held(run))
+	var hurt_run: RunState = run
+	_health.set_health(hurt_run.hp, hurt_run.max_hp, HullMark.held(run), hurt_run.wound())
 	if run.armor_mode:
 		_armor_peak = maxf(_armor_peak, run.mass)
 		var armor_share := clampf(run.mass / _armor_peak, 0.0, 1.0)

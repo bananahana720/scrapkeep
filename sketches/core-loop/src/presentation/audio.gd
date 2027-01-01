@@ -1,5 +1,6 @@
 extends Node
 
+const AbilityState := preload("res://src/core/ability_state.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const OwnJobs := preload("res://src/core/own_jobs.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -13,6 +14,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const MusicBeat := preload("res://src/core/music_beat.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const DullHit := preload("res://src/presentation/dull_hit.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
@@ -112,6 +114,7 @@ const ONBEAT_WINDOW_S := 0.08
 const ONBEAT_SOUND := "onbeat_clap"
 const ONBEAT_DB := -8.0
 var beat_offset_hook := Callable()
+const HOOK_BEAT_S := 60.0 / 129.0
 var _onbeat_at := -(1 << 40)
 signal skill_on_beat(kind: String, big: bool)
 const SKILL_ANSWER_NOTES := 2
@@ -556,6 +559,9 @@ func setup(ctx_ref) -> void:
 	_connect_all(ctx.events)
 	if ctx.get("deep_beat") != null:
 		ctx.deep_beat.next_beat = next_beat
+	var game: Object = ctx
+	if game.get("on_beat"):
+		MusicBeat.heard = beat_now
 	_wire_rail()
 	ace_manifest = MusicRows.resolve(title_now())["ace_manifest"]
 	_ace_row_manifest = ace_manifest
@@ -907,6 +913,8 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	if MusicBeat.heard == beat_now:
+		MusicBeat.heard = Callable()
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
 	if get_viewport().gui_focus_changed.is_connected(_on_focus_changed):
@@ -4374,6 +4382,7 @@ func _connect_all(events) -> void:
 		_play_site_flip("cage:" + quest))
 	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Array: return ctx.run.parts.duplicate() if ctx.get("run") != null else [])
 	_listen_optional(events, "hunt_closed", func(_pair_id: String): play("hunt_closed"))
+	var _thrown: Variant = _listen_optional(events, "machine_thrown", _on_machine_thrown)
 	var _cashed: Variant = _listen_optional(events, "overflow_cashed", _on_overflow_cashed)
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
@@ -7185,6 +7194,18 @@ func band_plays_off() -> Array[float]:
 	return stops
 
 
+# Seconds since the last beat and seconds in a beat, ZERO while no music keeps time. Turned down it still keeps time:
+# the machines show the beat, so a player who hears nothing plays the same game.
+func beat_now() -> Vector2:
+	if beat_offset_hook.is_valid():
+		var off: float = beat_offset_hook.call()
+		return Vector2(fposmod(off, HOOK_BEAT_S), HOOK_BEAT_S) if off != INF else Vector2.ZERO
+	if not sound_ready or _playing_beat() == 0:
+		return Vector2.ZERO
+	var beat := grid_unit(1)
+	return Vector2(posmod(_heard_grid_offset(), beat), beat) / Harmony.RATE
+
+
 func beat_offset_s() -> float:
 	if beat_offset_hook.is_valid():
 		return beat_offset_hook.call()
@@ -7469,6 +7490,10 @@ func _tend_kettle() -> void:
 func _on_active_fired(active_id: String, _at: Vector3, _count: int) -> void:
 	var sound := "active_" + active_id
 	play("active_fired", 0.0, 1.0, "SFX", sound if SfxBank.has_recipe(sound) else "")
+
+
+func _on_machine_thrown(_enemy: Node3D, _from: Vector3, _way: Vector3, in_time: bool) -> void:
+	var _voice: Variant = play("machine_thrown", 0.0, 1.0, "SFX", "throw_beat" if in_time else "throw_plain")
 
 
 func _on_overflow_cashed(_active_id: String, pieces: int) -> void:
@@ -8242,7 +8267,7 @@ func punch_jobs(combo: int) -> Array:
 
 
 func _on_rivet_line_drive(id: String, _target: Node3D, _at: Vector3, on: String) -> void:
-	if id != "line_drive" or ctx == null:
+	if not id in AbilityState.LINE_DRIVES or ctx == null:
 		return
 	var spawner = ctx.get("spawner")
 	var kit = spawner.get_node_or_null("RivetKit") if spawner != null else null
