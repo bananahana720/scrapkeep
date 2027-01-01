@@ -1,5 +1,4 @@
 extends SceneTree
-# smoke: timeout=355s
 
 # A park with an air row (park_islands) gives every ball a sail and throws it back out of the net.
 #   - a ball that never touches Space rolls off the first deck, is thrown, and stands on the next one;
@@ -27,6 +26,8 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 const Shares := preload("res://tests/support/shares.gd")
 const T := preload("res://tests/support/t.gd")
 
+# The other four fly the sail and the cable, the tram and the landmark's deck, and the starts under the next deck in two halves.
+const FILES := ["open_sky_test", "open_sky_sail_test", "open_sky_tram_test", "open_sky_spread_test", "open_sky_spread_odd_test"]
 const RATES := [60, 90, 120]
 const TICK := 0.0125
 const STAGE := 5
@@ -54,6 +55,8 @@ var _hz := 0
 var _out := {}
 # Which half of the starts under the next deck this child flies, 0 or 1. Without one it flies all the rest.
 var _spread_half := -1
+var _sail_only := false
+var _tram_only := false
 var _cable_takes := []
 
 
@@ -61,6 +64,8 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--hz="):
 			_hz = int(arg.trim_prefix("--hz="))
+		_sail_only = _sail_only or arg == "--sail"
+		_tram_only = _tram_only or arg == "--tram"
 		if arg.begins_with("--spread="):
 			_spread_half = int(arg.trim_prefix("--spread="))
 	if _hz == 0:
@@ -70,6 +75,7 @@ func _initialize() -> void:
 
 
 func _compare() -> void:
+	Shares.all_there(_t, FILES)
 	_tram_keeps_a_wish()
 	var base := OS.get_user_data_dir().path_join("open-sky-%d" % OS.get_process_id())
 	var jobs := []
@@ -96,7 +102,7 @@ func _compare() -> void:
 	quit(_t.verdict())
 
 
-# What the children fly. The two spread tests fly the starts under the next deck.
+# What the children fly. The other files say their own.
 func _part() -> Array[String]:
 	return []
 
@@ -150,16 +156,24 @@ func _fly() -> void:
 		print("OPEN_SKY " + JSON.stringify(_out))
 		quit(_t.verdict())
 		return
+	if _sail_only:
+		await _sails()
+		await _lets_go()
+		await _loses_the_fallen()
+		print("OPEN_SKY " + JSON.stringify(_out))
+		quit(_t.verdict())
+		return
+	if _tram_only:
+		await _rides_the_long_tram()
+		await _passes_a_deck()
+		await _flies_back()
+		await _leaves_the_sky()
+		print("OPEN_SKY " + JSON.stringify(_out))
+		quit(_t.verdict())
+		return
 	await _never_touches_space()
 	await _passes_a_deck_it_never_saw()
 	await _thrown_once()
-	await _sails()
-	await _lets_go()
-	await _loses_the_fallen()
-	await _rides_the_long_tram()
-	await _passes_a_deck()
-	await _flies_back()
-	await _leaves_the_sky()
 	print("OPEN_SKY " + JSON.stringify(_out))
 	quit(_t.verdict())
 

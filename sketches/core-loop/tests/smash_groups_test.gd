@@ -1,5 +1,4 @@
 extends SceneTree
-# smoke: timeout=355s
 # guards: src/world/smash_show.gd _model
 
 # The groups of things to smash on the Islands. On the middle deck eight warp frames take nothing off a fast ball, and
@@ -17,6 +16,7 @@ const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const SmashGroups := preload("res://src/world/smash_groups.gd")
 const SmashShow := preload("res://src/world/smash_show.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
+const Shares := preload("res://tests/support/shares.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STAGE := 5
@@ -33,9 +33,11 @@ const BASKETS := "quay_baskets"
 const KITES := "roost_deck_kites"
 # Off the straight line through a thing.
 const GRAZE_DEG := 65.0
-const PARTS := ["loom", "decks"]
+# Each file plays one part, at every rate.
+const SHARES := {"smash_groups_test": ["loom"], "smash_groups_decks_test": ["decks"], "smash_groups_light_test": ["light"], "smash_groups_lid_test": ["lid"]}
+const PARTS := ["loom", "decks", "light", "lid"]
 
-var _t := T.new("smash_groups_test")
+var _t := T.new(Shares.suite(self))
 var _g
 var _hz := 0
 var _part := ""
@@ -54,12 +56,13 @@ func _initialize() -> void:
 
 
 func _compare() -> void:
+	Shares.check_whole(_t, SHARES, PARTS)
 	var known := SmashGroups.PIECES.keys()
 	_t.check("the row rules and the groups know the same pieces", known == ParkSchema.SMASH_PIECES, str(known))
 	var base := OS.get_user_data_dir().path_join("smash-groups-%d" % OS.get_process_id())
 	var jobs := []
 	for hz: int in RATES:
-		for part: String in PARTS:
+		for part: String in SHARES[Shares.suite(self)]:
 			jobs.append({"script": "res://tests/smash_groups_test.gd", "home": base.path_join("%s-%d" % [part, hz]), "args": ["--hz=%d" % hz, "--part=" + part]})
 	var i := 0
 	for result: Dictionary in ChildRuns.run(jobs, 240.0):
@@ -90,6 +93,10 @@ func _play() -> void:
 	await _enter(false)
 	if _part == "decks":
 		await _decks()
+	elif _part == "light":
+		await _light()
+	elif _part == "lid":
+		await _lid()
 	else:
 		await _loom()
 	quit(_t.verdict())
@@ -136,6 +143,10 @@ func _loom() -> void:
 	groups = _g.world.smash_groups
 	_t.check("a retry finds everything whole", groups.left_in(FRAMES) == 8 and groups.left_in(DYE) == 5 and groups.left_in(CURTAIN) == 2 and not groups.is_open(SLOT))
 	_t.check("and dry", _g.world.contraptions[STAGE].glazes.all(func(g: Dictionary) -> bool: return not g.has("spilt")))
+
+
+func _lid() -> void:
+	var groups: SmashGroups = _g.world.smash_groups
 	for i in 3:
 		await _roll(Vector2(38, 30), Vector2(0, 1), 36.0, 44.0)
 	_t.check("ramming the loom itself breaks it", _g.ctx.destructibles.state_of("camp_" + NEST) == "shattered")
@@ -174,19 +185,6 @@ func _decks() -> void:
 	var screens := await _roll(Vector2(0, -694), Vector2(0, 1), 30.0, 44.0)
 	_t.check("the wind takes all the screens once two are gone", groups.left_in(SCREENS) == 0, "%d left" % groups.left_in(SCREENS))
 	_t.check("and the ball goes on", screens["reached"] and screens["kept"] > 0.8, str(screens))
-
-	var lines: SmashGroups = groups
-	var bare := await _roll(Vector2(-30, 76), Vector2(0, 1), 30.0, 24.0)
-	var wash := await _roll(Vector2(-12, 76), Vector2(0, 1), 30.0, 24.0)
-	print("SMASH over open deck ", bare, " through a drying line ", wash)
-	var _gave: bool = _t.check("a drying line gives way", lines.left_in("loom_wash") == 2, "%d left" % lines.left_in("loom_wash"))
-	var _free: bool = _t.check("and takes nothing off the ball", wash["reached"] and wash["kept"] > bare["kept"] - 0.03, "%s against %s" % [wash, bare])
-	var rope := await _roll(Vector2(16, 96), Vector2(0, 1), 30.0, 25.0)
-	var _snapped: bool = _t.check("the rope over the lip snaps", lines.left_in("loom_line") == 0)
-	var _kept: bool = _t.check("and takes nothing off the ball", rope["reached"] and rope["kept"] > 0.9, str(rope))
-
-	await _grazed()
-	groups = _g.world.smash_groups
 
 	var spools := await _roll(Vector2(0, -478), Vector2(0, 1), 40.0, 60.0)
 	var ball: Vector3 = _g.player.ball_position()
@@ -241,6 +239,19 @@ func _decks() -> void:
 	groups = _g.world.smash_groups
 	_t.check("a retry finds everything whole", [SCREENS, SPOOLS, CLOTHS, BASKETS, KITES].map(func(id: String) -> int: return groups.left_in(id)) == [6, 6, 5, 6, 5])
 	_t.check("with the veil up and the deck down", groups.veil_up(CLOTHS) and not groups.tipped(BASKETS))
+
+
+func _light() -> void:
+	var lines: SmashGroups = _g.world.smash_groups
+	var bare := await _roll(Vector2(-30, 76), Vector2(0, 1), 30.0, 24.0)
+	var wash := await _roll(Vector2(-12, 76), Vector2(0, 1), 30.0, 24.0)
+	print("SMASH over open deck ", bare, " through a drying line ", wash)
+	var _gave: bool = _t.check("a drying line gives way", lines.left_in("loom_wash") == 2, "%d left" % lines.left_in("loom_wash"))
+	var _free: bool = _t.check("and takes nothing off the ball", wash["reached"] and wash["kept"] > bare["kept"] - 0.03, "%s against %s" % [wash, bare])
+	var rope := await _roll(Vector2(16, 96), Vector2(0, 1), 30.0, 25.0)
+	var _snapped: bool = _t.check("the rope over the lip snaps", lines.left_in("loom_line") == 0)
+	var _kept: bool = _t.check("and takes nothing off the ball", rope["reached"] and rope["kept"] > 0.9, str(rope))
+	await _grazed()
 
 
 # What is light turns no ball: it gives way to one that comes in flat along it, and to a slow one.
