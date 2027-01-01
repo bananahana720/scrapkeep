@@ -26,8 +26,8 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 const Shares := preload("res://tests/support/shares.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The other four fly the sail and the cable, the tram and the landmark's deck, and the starts under the next deck in two halves.
-const FILES := ["open_sky_test", "open_sky_sail_test", "open_sky_tram_test", "open_sky_spread_test", "open_sky_spread_odd_test"]
+# The other five fly the first jump and a deck never seen, the sail and the cable, the tram and the landmark's deck, and the starts under the next deck in two halves.
+const FILES := ["open_sky_test", "open_sky_jump_test", "open_sky_sail_test", "open_sky_tram_test", "open_sky_spread_test", "open_sky_spread_odd_test"]
 const RATES := [60, 90, 120]
 const TICK := 0.0125
 const STAGE := 5
@@ -55,6 +55,7 @@ var _hz := 0
 var _out := {}
 # Which half of the starts under the next deck this child flies, 0 or 1. Without one it flies all the rest.
 var _spread_half := -1
+var _jump_only := false
 var _sail_only := false
 var _tram_only := false
 var _cable_takes := []
@@ -64,6 +65,7 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--hz="):
 			_hz = int(arg.trim_prefix("--hz="))
+		_jump_only = _jump_only or arg == "--jump"
 		_sail_only = _sail_only or arg == "--sail"
 		_tram_only = _tram_only or arg == "--tram"
 		if arg.begins_with("--spread="):
@@ -156,6 +158,12 @@ func _fly() -> void:
 		print("OPEN_SKY " + JSON.stringify(_out))
 		quit(_t.verdict())
 		return
+	if _jump_only:
+		await _never_touches_space()
+		await _passes_a_deck_it_never_saw()
+		print("OPEN_SKY " + JSON.stringify(_out))
+		quit(_t.verdict())
+		return
 	if _sail_only:
 		await _sails()
 		await _lets_go()
@@ -171,8 +179,6 @@ func _fly() -> void:
 		print("OPEN_SKY " + JSON.stringify(_out))
 		quit(_t.verdict())
 		return
-	await _never_touches_space()
-	await _passes_a_deck_it_never_saw()
 	await _thrown_once()
 	print("OPEN_SKY " + JSON.stringify(_out))
 	quit(_t.verdict())
