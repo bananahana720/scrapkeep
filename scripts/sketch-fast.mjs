@@ -3169,7 +3169,9 @@ async function runMain(registerCleanup) {
     });
     log(testLine(result, quarantined));
     if (options.full && result.ok)
-      log(`  FULL RUN of ${receipt.head}: ${result.passes} checks passed`);
+      log(
+        `  FULL RUN of ${receipt.head}: ${result.passes || "an unprinted number of"} checks passed`,
+      );
     if (cut) return;
     if (!result.ok && quarantined) {
       const entry = quarantineEntries.find(
