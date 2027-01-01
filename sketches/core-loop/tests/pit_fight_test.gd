@@ -1082,6 +1082,9 @@ func _whole_fight() -> void:
 				await _on_lift(lift, false)
 		print("roll %d: phase %d, drive %.0f, %s, height %.1f" % [rolls, pit.hoist.phase, run["punch"], "took a piece" if run["took"] else "no piece", pit.hoist.height])
 	var rig = pit.rig
+	# The way out is open now. A ball that still rolls could take it, and the park would go while it is being checked.
+	player.source.hold = {}
+	player.reset_to(rig.run_up(0), Vector3.ZERO)
 	for i in 270:
 		await physics_frame
 	t.check("the fight can be won by slamming and rolling", not is_instance_valid(warden) or warden.is_dead(), "%d rolls" % rolls)
