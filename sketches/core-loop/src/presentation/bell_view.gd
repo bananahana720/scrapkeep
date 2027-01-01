@@ -8,6 +8,8 @@ const HeatView := preload("res://src/presentation/heat_view.gd")
 const BELL: PackedScene = preload("res://assets/models/world_four/track_bell.glb")
 
 const SEEN_M := 520.0
+# What of a frame lies nearer to its middle than this carries the bell, the rest belongs to a leg.
+const MIDDLE := 0.44
 const LAMP := Color(1.0, 0.93, 0.76)
 const LAMP_LIT := 1.5
 # The clapper swings out this far and is still after so long. The bell itself follows it a little.
@@ -47,6 +49,7 @@ func _view(bell: Dictionary) -> Node3D:
 	for id: String in ["Frame", "Lamps", "Flames"]:
 		var part: Node3D = out.get_node(id)
 		part.scale = Vector3.ONE * bell.size
+	_widen(out.get_node("Frame"), bell.leg_m / bell.size - TrackBells.LEG_AT)
 	var hung: Node3D = out.get_node("Bell")
 	hung.position.y = bell.hung_m
 	hung.scale = Vector3.ONE * bell.mouth_m
@@ -57,6 +60,23 @@ func _view(bell: Dictionary) -> Node3D:
 	for part: MeshInstance3D in out.find_children("*", "MeshInstance3D", true, false):
 		part.visibility_range_end = SEEN_M
 	return out
+
+
+# The legs and their braces stand further out by that much of its size. They keep their thickness, only the head beam gets longer.
+static func _widen(frame: MeshInstance3D, by: float) -> void:
+	if by <= 0.0:
+		return
+	var wide := ArrayMesh.new()
+	for i in frame.mesh.get_surface_count():
+		var parts := frame.mesh.surface_get_arrays(i)
+		var points: PackedVector3Array = parts[Mesh.ARRAY_VERTEX]
+		for k in points.size():
+			if absf(points[k].x) > MIDDLE:
+				points[k].x += signf(points[k].x) * by
+		parts[Mesh.ARRAY_VERTEX] = points
+		wide.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
+		wide.surface_set_material(i, frame.get_active_material(i))
+	frame.mesh = wide
 
 
 func _light() -> void:

@@ -18,6 +18,11 @@ const FIRE := Color(1.0, 0.52, 0.16)
 const BLUE := Color(0.03, 0.14, 1.0)
 const WAX := Color(0.78, 0.66, 0.40)
 const CLAY := Color(0.95, 0.68, 0.52)
+# One brick of a wall, and the joint between two.
+const BRICK := Vector2(2.2, 0.9)
+const JOINT := 0.10
+# Old brick in the shade, far from the red of a danger.
+const WALLED := Color(0.40, 0.31, 0.25)
 const SOOT := Color(0.03, 0.028, 0.03)
 const TRAIL_S := 0.67
 # How large the steam of a cold ball is and that of a white one, and how many clouds of it there can be at once.
@@ -120,7 +125,10 @@ func _view(r: Dictionary) -> Node3D:
 		"draught":
 			view.add_child(embers(r.size))
 		"gate":
-			color = SOOT if r.row.get("form", "") == "post" else CLAY
+			color = SOOT
+			if r.row.get("form", "") != "post":
+				color = WALLED
+				view.mesh = _courses(r.size)
 		"lamp":
 			mesh.size = Vector3(1.2, 3.5, 1.2)
 			color = CLAY
@@ -128,6 +136,8 @@ func _view(r: Dictionary) -> Node3D:
 		view.mesh = mesh
 	view.material_override = paint(color, glow)
 	if r.kind == "gate":
+		if color == WALLED:
+			view.material_override = FiredClay.surface(color)
 		# A ball that hugs it has the lens behind it.
 		view.material_override = ClearViewProps.material(view.material_override)
 	view.top_level = true
@@ -145,6 +155,31 @@ func _lay(view: Node3D, at: Transform3D) -> Node3D:
 	_on.add_child(view)
 	view.global_transform = at
 	return view
+
+
+# A wall of big bricks, course on course, each course half a brick further. It fills the box.
+static func _courses(size: Vector3) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := maxi(1, roundi(size.y / BRICK.y))
+	var tall := size.y / rows
+	for row in rows:
+		var from := -size.x * 0.5 - (BRICK.x * 0.5 if row % 2 == 1 else 0.0)
+		while from < size.x * 0.5 - 0.05:
+			var left := maxf(from, -size.x * 0.5)
+			var right := minf(from + BRICK.x, size.x * 0.5)
+			from += BRICK.x
+			if right - left < JOINT * 2.0:
+				continue
+			var brick := BoxMesh.new()
+			# Some stand a little proud of the others.
+			brick.size = Vector3(right - left - JOINT, tall - JOINT, size.z - 0.12 * float((row * 7 + roundi(from)) % 3))
+			tool.append_from(brick, 0, Transform3D(Basis.IDENTITY, Vector3((left + right) * 0.5, (row + 0.5) * tall - size.y * 0.5, 0.0)))
+	# What shows in the joints.
+	var mortar := BoxMesh.new()
+	mortar.size = Vector3(size.x, size.y, size.z * 0.7)
+	tool.append_from(mortar, 0, Transform3D.IDENTITY)
+	return tool.commit()
 
 
 # Somebody walled this up from outside: a brick arch, and the fire behind it shows in the cracks and the peep holes.

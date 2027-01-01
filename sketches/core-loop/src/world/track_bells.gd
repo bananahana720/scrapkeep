@@ -24,11 +24,13 @@ const TALL := 1.62
 const HUNG_AT := 0.92
 const LEG_AT := 1.03
 const LEG_THICK := 0.10
+# But never nearer than this: a road is 9 m wide to each side, and a ball that keeps to it meets no leg.
+const LEG_LEAST_M := 12.0
 # So long after a ring the clapper swings too wildly to be rung again.
 const REST_S := 0.45
 const HARD_AT := 40.0
 
-# Each: "at" on the ground, "mouth_m", "hung_m" how high it hangs, "size" of its gate, "turn", "note", "sets", "lit", "rest".
+# Each: "at" on the ground, "mouth_m", "hung_m" how high it hangs, "size" of its gate, "leg_m" from the middle to a leg, "turn", "note", "sets", "lit", "rest".
 var bells: Array[Dictionary] = []
 var _ball: PlayerBall
 var _was := Vector3.INF
@@ -41,7 +43,7 @@ func hang(ball_ref: PlayerBall, rows: Array, ground: Callable) -> void:
 		var at := Vector3(row.at[0], 0.0, row.at[1])
 		at.y = ground.call(at.x, at.z)
 		var hung: float = LIP_UP_M + (LIP_UP + TALL) * float(row.mouth_m)
-		var one := {"at": at, "mouth_m": float(row.mouth_m), "hung_m": hung, "size": hung / HUNG_AT, "turn": Basis(Vector3.UP, deg_to_rad(row.yaw_deg)),
+		var one := {"at": at, "mouth_m": float(row.mouth_m), "hung_m": hung, "size": hung / HUNG_AT, "leg_m": maxf(LEG_AT * hung / HUNG_AT, LEG_LEAST_M), "turn": Basis(Vector3.UP, deg_to_rad(row.yaw_deg)),
 			"note": int(row.note), "sets": String(row.sets), "lit": false, "rest": 0.0}
 		bells.append(one)
 		for side: float in [-1.0, 1.0]:
@@ -57,7 +59,7 @@ func stand_leg(bell: Dictionary, side: float) -> void:
 	holder.shape = shape
 	body.add_child(holder)
 	add_child(body)
-	body.position = bell.at + bell.turn * Vector3(side * LEG_AT * bell.size, bell.size * 0.4, 0.0)
+	body.position = bell.at + bell.turn * Vector3(side * bell.leg_m, bell.size * 0.4, 0.0)
 
 
 func foot(bell: Dictionary) -> Vector3:

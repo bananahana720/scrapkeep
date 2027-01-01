@@ -29,7 +29,7 @@ const ROWS := {
 			{"at": [-133, 6], "mouth_m": 0.85, "yaw_deg": -47, "note": 9, "sets": "wind"},
 			{"at": [-142, 15], "mouth_m": 1.00, "yaw_deg": -43, "note": 7, "sets": "wind"},
 			{"at": [-150, 24], "mouth_m": 1.20, "yaw_deg": -38, "note": 4, "sets": "water"},
-			{"at": [-157, 34], "mouth_m": 1.45, "yaw_deg": -31, "note": 2, "sets": "water"},
+			{"at": [-159, 32], "mouth_m": 1.45, "yaw_deg": -33, "note": 2, "sets": "water"},
 			{"at": [-163, 45], "mouth_m": 1.75, "yaw_deg": -23, "note": 0, "sets": "water"},
 			{"at": [-167, 57], "mouth_m": 2.10, "yaw_deg": -13, "note": -3, "sets": "hoist"},
 			{"at": [-169, 70], "mouth_m": 2.50, "yaw_deg": -2, "note": -5, "sets": "hoist"},
