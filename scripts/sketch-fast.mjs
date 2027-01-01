@@ -1681,7 +1681,8 @@ export function redCheckSettlesIt(sketchDir, test) {
 const CAUGHT_LINES = 60;
 const CAUGHT_GRACE_MS = 500;
 
-// quirk: a planted run has given its answer once every check it names is red; the rest of the test says nothing new.
+// quirk: a planted run has given its answer once every check it names is red. What the fault breaks later, a script error,
+// a crash or a hang, no longer counts against the plant.
 // quirk: the short wait lets a script error that came with the red still count.
 export function stopWhenCaught(child, checks) {
   let stopped = false;
