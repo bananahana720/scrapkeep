@@ -1,4 +1,5 @@
 extends SceneTree
+# PLANT --plant-no-stars -> [the crater lies under a sky with stars, and the shader reads all of it]
 
 # World 1's three acts of light and the 2010 finish (W46-03; WORLD1-DEMO-CATALYST.md C1, ruling ei).
 #   - The dam (dawn), the flume (morning) and the Slag Bowl (noon's sun, its own gold light) are three looks, not one: every pair's
@@ -384,7 +385,7 @@ static func washed_free(row: Dictionary) -> bool:
 
 
 # The round piece of sky over the crater walls has stars, and the sky's shader draws every value a look gives it: a misspelt one
-# is dropped without a word. Plant: --plant-no-stars.
+# is dropped without a word.
 func _crater_sky() -> void:
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_kilns.json"))
 	var sky: Dictionary = WorldLook.sky_rows(WorldLook.stage_look(7, 4, "park_kilns", park))[0]
