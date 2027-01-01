@@ -89,7 +89,7 @@ func _strikes(phase: int) -> Dictionary:
 				touched.erase(id)
 			landed[id] = attack["landed"]
 			var ball: Vector3 = _game.player.ball_position()
-			if not hits.is_empty() and _mod.clock < hits.back() + Mind.SPARES_FOR and h.is_live() and not attack["landed"] and h.lane_along(ball) > -_game.tuning.RADIUS and absf(h.lane_lateral(ball)) < h.half_width + _game.tuning.RADIUS:
+			if not hits.is_empty() and _mod.clock < hits.back() + Mind.SPARES_FOR and h.is_live() and attack["family"] != "rush" and not attack["landed"] and h.lane_along(ball) > -_game.tuning.RADIUS and absf(h.lane_lateral(ball)) < h.half_width + _game.tuning.RADIUS:
 				touched[id] = true
 		if landed.size() > STRIKES and _mod.attacks.is_empty():
 			break
@@ -109,7 +109,7 @@ func _taken_back() -> void:
 		for attack in _mod.attacks:
 			if attack["family"] == "lane":
 				hand.append(attack["hazards"][0])
-			else:
+			elif attack["family"] == "plate":
 				glove = weakref(attack["hazards"][0])
 		var out := Vector3.RIGHT
 		if not hand.is_empty():
