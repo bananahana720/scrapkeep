@@ -1,5 +1,6 @@
 # smoke: timeout=120s (a blow's open wound is won back by striking back, and never mends by itself in a big fight)
 extends SceneTree
+# guards: src/core/run_state.gd _open_wound wound wounded_by
 
 const RunState := preload("res://src/core/run_state.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")

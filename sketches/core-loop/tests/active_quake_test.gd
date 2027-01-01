@@ -280,5 +280,43 @@ func _run() -> void:
 		if saved > 0:
 			want.append([ID, saved])
 		var _cashed := _t.eq("%d saved: the killing knock cashes just those" % saved, cashed, want)
+
+	# --- Open Frame's second knock grows by the pieces the first one's own kills earned ---------
+	_game.ctx.run.remove_part("chain_arc")
+	for id: String in ["light_frame", "low_rider", "slipstream"]:
+		_game.ctx.run.add_part(id, "test")
+	_player.reset_to(_ground(0.0) + Vector3.UP * 25.0)
+	await _sim(0.1)
+	var tough := _enemy(_ground(-2.0))
+	var weak: Array[Node3D] = []
+	for i: int in 3:
+		weak.append(_enemy(_ground(2.0 + i * 0.6, 0.3 * i)))
+	_player.abilities.meter.locked = false
+	_player.abilities.meter.refund(_player.abilities.meter.CAP)
+	_rack.charges = 1
+	_rack.bonus = 0
+	cashed.clear()
+	var kills_before: int = _game.run.kills
+	await _press()
+	for enemy: Node3D in weak:
+		enemy.set("hp", 1.0)
+	var plain: float = _kind.damage(0)
+	var grown: float = _kind.damage(3)
+	var first_kills := 0
+	var dealt: Array[float] = []
+	for i: int in roundi(1.2 * Engine.physics_ticks_per_second):
+		tough.global_position = _ground(-2.0)
+		var hp_was: float = tough.get("hp")
+		var knocks_was: int = _kind.knocks
+		await physics_frame
+		if _kind.knocks > knocks_was:
+			dealt.append(hp_was - float(tough.get("hp")))
+			if dealt.size() == 1:
+				first_kills = _game.run.kills - kills_before
+	var _air_kills := _t.eq("in the air on a full meter the first of two knocks kills three", [first_kills, dealt.size()], [3, 2])
+	var _grows := _t.check("the second knock hits the tough one harder, by the three pieces those kills earned",
+		dealt.size() == 2 and dealt[0] > 0.0 and absf(dealt[1] - dealt[0] - (grown - plain)) < 0.1,
+		"dealt %s, want %.2f more" % [dealt, grown - plain])
+	var _untold := _t.eq("pieces earned by the blast itself are not told as cashed", cashed, [] as Array[Array])
 	@warning_ignore_restore("unsafe_method_access")
 	quit(_t.verdict())

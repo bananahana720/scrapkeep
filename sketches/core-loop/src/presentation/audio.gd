@@ -1,5 +1,6 @@
 extends Node
 
+const AbilityState := preload("res://src/core/ability_state.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const OwnJobs := preload("res://src/core/own_jobs.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -4381,6 +4382,7 @@ func _connect_all(events) -> void:
 		_play_site_flip("cage:" + quest))
 	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Array: return ctx.run.parts.duplicate() if ctx.get("run") != null else [])
 	_listen_optional(events, "hunt_closed", func(_pair_id: String): play("hunt_closed"))
+	var _thrown: Variant = _listen_optional(events, "machine_thrown", _on_machine_thrown)
 	var _cashed: Variant = _listen_optional(events, "overflow_cashed", _on_overflow_cashed)
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
@@ -7490,6 +7492,10 @@ func _on_active_fired(active_id: String, _at: Vector3, _count: int) -> void:
 	play("active_fired", 0.0, 1.0, "SFX", sound if SfxBank.has_recipe(sound) else "")
 
 
+func _on_machine_thrown(_enemy: Node3D, _from: Vector3, _way: Vector3, in_time: bool) -> void:
+	var _voice: Variant = play("machine_thrown", 0.0, 1.0, "SFX", "throw_beat" if in_time else "throw_plain")
+
+
 func _on_overflow_cashed(_active_id: String, pieces: int) -> void:
 	var _voice: Variant = play("overflow_cashed", 0.0, 1.0, "SFX", "overflow_cash_%d" % clampi(pieces, 1, 4))
 
@@ -8261,7 +8267,7 @@ func punch_jobs(combo: int) -> Array:
 
 
 func _on_rivet_line_drive(id: String, _target: Node3D, _at: Vector3, on: String) -> void:
-	if id != "line_drive" or ctx == null:
+	if not id in AbilityState.LINE_DRIVES or ctx == null:
 		return
 	var spawner = ctx.get("spawner")
 	var kit = spawner.get_node_or_null("RivetKit") if spawner != null else null

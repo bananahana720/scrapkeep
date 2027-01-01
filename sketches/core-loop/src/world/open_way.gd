@@ -7,7 +7,6 @@ extends RefCounted
 # behind it, and one it had no time to roll counts as shut.
 # way_out.gd leads the ball out of one mark while it still can. This looks back once, after the blow, at every mark there was.
 
-const Combat := preload("res://src/combat/combat.gd")
 const Context := preload("res://src/core/context.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Player := preload("res://src/movement/player_ball.gd")
@@ -33,20 +32,20 @@ const UP_M := 1.0
 # looked for while the blow lands.
 static func listen(ctx: Context, seen: Callable) -> void:
 	var events: GameEvents = ctx.events
-	events.player_blow.connect(_look.bind(ctx, seen))
+	events.player_blow.connect(look_back.bind(ctx, seen))
 
 
-static func _look(blow: Dictionary, ctx: Context, seen: Callable) -> void:
+static func look_back(blow: Dictionary, ctx: Context, seen: Callable) -> void:
 	var run: RunState = ctx.run
 	if not run.took_last_health():
 		return
 	var player: Player = ctx.player
 	var terrain: Terrain = ctx.terrain
-	# A test may set a stand-in out there: it knows no ground.
-	var combat := ctx.spawner as Combat
-	if combat == null:
+	# Not every place that hurts the ball has a full fight in it, and without one nobody knows what the ball can roll to.
+	var rolls := Callable(ctx.spawner, &"ball_can_roll")
+	if not rolls.is_valid():
 		return
-	seen.call(find(marks(player.get_tree()), terrain, player.ball_position(), player.state.velocity, combat.ball_can_roll), int(blow["frame"]))
+	seen.call(find(marks(player.get_tree()), terrain, player.ball_position(), player.state.velocity, rolls), int(blow["frame"]))
 
 
 # The marks on the ground that hit just now. A mark may be on its way out of the tree when its blow is told.

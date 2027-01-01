@@ -4,7 +4,7 @@ extends SceneTree
 # through the real game, the skill's own sound plays when it is cast either way; on the beat the
 # pilot's motif joins on the next sixteenths in its own voice, two notes against an ordinary
 # foe, the whole motif and a band double against an elite pack's member. Off the beat, and a
-# second cast on the same beat, add nothing. Sound only, so the cast deals and costs the same.
+# second cast on the same beat, add nothing. The cast deals and costs the same: only the throw after a ram is stronger on the beat.
 # The beat clock is stood in for by audio.beat_offset_hook.
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")

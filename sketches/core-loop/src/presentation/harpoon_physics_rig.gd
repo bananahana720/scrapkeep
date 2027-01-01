@@ -1,5 +1,6 @@
 extends RefCounted
 
+const AbilityState := preload("res://src/core/ability_state.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -457,7 +458,7 @@ static func make_swage(line_id := "bank_shot") -> MeshInstance3D:
 	var brass := Palette.BRASS
 	var copper := Palette.COPPER
 	var profile := [[0.34, 0.14, dark], [0.30, 0.23, dark], [0.26, 0.24, copper]]
-	profile.append_array(FERRULES.get(line_id, FERRULES.bank_shot))
+	profile.append_array(FERRULES.get("line_drive" if line_id in AbilityState.LINE_DRIVES else line_id, FERRULES.bank_shot))
 	profile.append_array([[-0.16, 0.27, dark], [-0.23, 0.27, dark], [-0.26, 0.24, brass], [-0.32, 0.14, dark]])
 	_add_lathe(surface, profile, 10)
 	var swage := MeshInstance3D.new()

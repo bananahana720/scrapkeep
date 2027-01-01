@@ -178,8 +178,8 @@ func _check_story_progression_and_wiring() -> void:
 	# WorkOrders + MetaOptions + AltLoadouts -> Relics.part_of() link check.
 	_t.eq("WorkOrders counts (24 crew, 12 shift, 7 licenses)",
 		[WorkOrders.CREW_ORDERS.size(), WorkOrders.SHIFT_ORDERS.size(), WorkOrders.LICENSES.size()], [24, 12, 7])
-	_t.eq("MetaOptions has 6 Override Codes and 10 Alt Loadouts",
-		[MetaOptions.OVERRIDE_CODES.size(), MetaOptions.ALT_LOADOUTS.size()], [6, 10])
+	_t.eq("MetaOptions has 6 Override Codes and 13 Alt Loadouts",
+		[MetaOptions.OVERRIDE_CODES.size(), MetaOptions.ALT_LOADOUTS.size()], [6, 13])
 	for alt_id in MetaOptions.ALT_LOADOUTS:
 		var relic_id := String(MetaOptions.ALT_LOADOUTS[alt_id]["relic"])
 		_t.check("Alt loadout %s maps to live Relics.part_of(%s)" % [alt_id, relic_id],
