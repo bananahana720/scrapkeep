@@ -11,7 +11,7 @@
   "autoCompactEnabled": true,
   "subagentPromptCacheTtl": "1h",
   "env": {
-    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "40"
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "25"
   },
   "hooks": {
     "SessionStart": [
