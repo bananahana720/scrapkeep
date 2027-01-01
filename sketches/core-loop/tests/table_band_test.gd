@@ -102,6 +102,7 @@ func _run() -> void:
 	await _warden_then_rejoin()
 	await _mode_in_an_ultimates_drop()
 	await _no_gap_after_a_warden()
+	await _the_parks_own_record()
 	quit(t.verdict())
 
 
@@ -531,6 +532,25 @@ func _no_gap_after_a_warden() -> void:
 		game.events.beacon_unsealed.emit(1)
 		_eq("%s: no silence while the band comes back from a Warden" % phase, [_silence(audio, 24.0), audio.ace.table], [0, phase])
 		await _close(game)
+
+
+# The radio plays the Warden's record of this same park in a mode: the mode, then the park, have the band back from it.
+func _the_parks_own_record() -> void:
+	var game := _boot()
+	var audio := game.audio
+	var table := Table.new(game.events)
+	table.mode()
+	_play(audio, 2.5)
+	_check("the park's own Warden record plays", audio.radio_play("warden-1-1", "warden-1-1", false))
+	_play(audio, 3.0)
+	_eq("and the table has no lead in it", audio.ace.table, "")
+	audio.radio_release()
+	_play(audio, 2.5)
+	_eq("the mode has it back from that record", _now(audio).slice(0, 2), ["spillway", Ace.TABLE_BUILDS])
+	table.time_out()
+	_play(audio, 8.0)
+	_eq("and the park after the mode", [audio.ace.mode, audio.ace.table], ["level", ""])
+	await _close(game)
 
 
 # Steps of 1024 frames in which the band can't be heard.

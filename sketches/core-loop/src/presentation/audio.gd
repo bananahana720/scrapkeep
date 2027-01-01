@@ -2446,7 +2446,7 @@ func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER, back
 		return {}
 	var led := _table_phase if not fight and _table_leads() else ""
 	_moment_playing = "" if fight or led != "" else TuneMoments.top(_moments, tune_available)
-	if led != "" and at >= 0 and stage == _stage_now and _plays_parks_band():
+	if led != "" and at >= 0 and stage == _stage_now and _plays_parks_band() and (ace.mode == "level" or ace.table != ""):
 		# The same pack goes on: a new start would silence it up to its first bar.
 		ace.start_table(led, _table_share)
 		return {}
@@ -6209,7 +6209,8 @@ func _tend_trade() -> void:
 	var active := TradePockets.overtime_active(ctx.get("run"))
 	if active != _contract_par:
 		_contract_par = active
-		if _warden_release == null and ace_wanted() and MusicArbiter.resolve(_arbiter_state()).owner == MusicArbiter.OWNER_STAGE:
+		# A paid peak's cadence is heard out; `_give_back_from_table` starts the tune after it.
+		if _warden_release == null and ace_wanted() and not (ace != null and ace.table == AceSequencer.TABLE_PAID) and MusicArbiter.resolve(_arbiter_state()).owner == MusicArbiter.OWNER_STAGE:
 			_ace_stage(_stage_now, engine.next_bar())
 	var world = ctx.root.get("world") if ctx.get("root") != null else null
 	var activities = world.get("activities") if world != null else null
