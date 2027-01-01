@@ -45,9 +45,9 @@ const OFF_SPEED := 9.0
 const OFF_BACK := 0.12
 
 # Loose, it keeps this speed at the bottom of the bowl, too little to reach a mouth by itself. Slower it gathers,
-# faster it loses it.
-const FREE_SPEED := 17.0
-const HOT_SPEED := 21.0
+# faster it loses it. A player who only rolls has to get out of its way in time, and a run catches it up.
+const FREE_SPEED := 19.0
+const HOT_SPEED := 26.0
 const GATHER := 7.0
 # What a push gave it lasts this long. Then it falls back fast, so that whoever pushed can catch it up again.
 const PUSHED_S := 3.5
@@ -58,19 +58,20 @@ const LOSE_TO := 9.0
 const MOST := 46.0
 # Loose, it goes where it is pushed: how much of its way a light and a full push turn, and how fast it then is.
 const PUSH_TURN := Vector2(0.45, 1.0)
-const PUSH_SPEED := Vector2(23.0, 40.0)
+const PUSH_SPEED := Vector2(20.0, 40.0)
 # A push that points this near to where the ball belongs next goes there, and one up to twice as far off goes nearer:
-# the gullies lead. A push from LED_FROM on, an ordinary roll into it, is led all the way: it turns this fast, in
+# the gullies lead. A push from LED_FROM on is led all the way. On the beat an ordinary roll is enough for that, off the
+# beat it takes a run. It then turns this fast, in
 # radians a second, never gets slower than LED_LEAST and is let go after LED_S at the latest.
 const LEAD := deg_to_rad(35.0)
-const LED_FROM := 0.35
+const LED_FROM := 0.6
 const LED_TURN := 0.9
 const LED_LEAST := 22.0
 const LED_S := 12.0
 
 # A push counts from this speed, and in full from PUSH_FULL. Slower is a tap and does nothing.
 const PUSH_FROM := 3.0
-const PUSH_FULL := 32.0
+const PUSH_FULL := 36.0
 const PUSH_LEAST := 0.2
 # Rolling along beside it and leaning over is a push too: this much of the whole speed counts.
 const PUSH_ALONG := 0.4
