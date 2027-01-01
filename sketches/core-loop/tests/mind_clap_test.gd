@@ -17,6 +17,7 @@ const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const Mind := preload("res://src/boss/mind.gd")
+const BossPosture := preload("res://src/combat/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
 
 const NEAR := 5.0
@@ -95,7 +96,8 @@ func _blow(phase: int, far: float, ends_round := false) -> Dictionary:
 			var _told := _mod.machine_blow({"crack": true, "dealt": 1.0}, "ram")
 			out["counted"] = _mod.just_struck()
 			if ends_round:
-				_mod.warden.posture_model().chunks -= 1
+				var posture: BossPosture = _mod.warden.call("posture_model")
+				posture.chunks -= 1
 		elif out["counted"]:
 			since += 1.0 / Engine.physics_ticks_per_second
 			if since > 2.6:

@@ -73,7 +73,7 @@ static func rows() -> Array:
 	# The Waking strikes from the floors' own clock (waking_floors.gd tick), each blow through one shared mark.
 	var waking_blow := {"type": "INSTANT", "event": true}
 	for blow in [["drum bite (floor 1)", "BITE_WARN", "BITE_CRACKED", "Aimed where a ball that rolls on will be. Recovery is the gap once a plate is cracked (BITE_CRACKED); before that it is BITE_INTERVAL."],
-			["row of teeth (floor 2)", "TEETH_WARN", "BITE_INTERVAL", "A lane across the deck, LANE_HALF to each side."]]:
+			["row of teeth (floor 2)", "TEETH_WARN", "TEETH_INTERVAL", "A lane across the deck, LANE_HALF to each side."]]:
 		var tell := _waking_tell(blow[1])
 		r.append(["Waking", blow[0], tell, ["waking", "BLOW_SECONDS"], {"gap": [["wf", blow[2]], tell, ["waking", "BLOW_SECONDS"]]}, null, "big",
 			waking_blow, blow[3]])
