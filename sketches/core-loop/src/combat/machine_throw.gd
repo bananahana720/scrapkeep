@@ -426,13 +426,13 @@ func hits(carrier: Node3D) -> float:
 
 
 # A thrown machine pays for what it meets as much as that does. A plain throw is spent there. On the beat it flies on,
-# as a wreck if that was its end.
-func has_hit(carrier: Node3D, victim: Node3D, speed: float) -> void:
+# as a wreck if that was its end. True when it skips, for then it is on another way.
+func has_hit(carrier: Node3D, victim: Node3D, speed: float) -> bool:
 	var id := carrier.get_instance_id()
 	var flight: Flight = _flying.get(id)
 	var enemy := carrier as EnemyBase
 	if flight == null or enemy == null:
-		return
+		return false
 	var force := pin_damage(speed) * hits(carrier)
 	flight.going = enemy.velocity.slide(Vector3.UP).normalized() * speed
 	flight.met[victim.get_instance_id()] = true
@@ -445,12 +445,13 @@ func has_hit(carrier: Node3D, victim: Node3D, speed: float) -> void:
 		var _done: bool = _flying.erase(id)
 	strike.call(enemy, "pin", force)
 	if not is_instance_valid(enemy) or enemy.is_dead():
-		return
+		return skips
 	if spent:
 		enemy.end_throw()
 	elif skips:
 		flight.until = _clock + FLIES_S
 		enemy.redirect_knock(flight.going, flight.going.length(), LIFT_MPS)
+	return skips
 
 
 # The wreck is done, and its body breaks up where it is.
@@ -643,7 +644,7 @@ func _live_lands(enemy: EnemyBase, flight: Flight) -> void:
 func _lands(at: Vector3, speed: float, weighs: float, on_beat: bool, met: Dictionary) -> void:
 	var near: Array[Node3D] = []
 	for other: Node3D in player.get_tree().get_nodes_in_group("enemy"):
-		if not met.has(other.get_instance_id()) and other.global_position.distance_to(at) <= LOB_M and _feels(other):
+		if not met.has(other.get_instance_id()) and other.global_position.distance_to(at) <= LOB_M and _feels(other) and _is_open(at, other.global_position):
 			near.append(other)
 	near.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(at) < b.global_position.distance_to(at))
 	for other: Node3D in near.slice(0, LOB_MOST if on_beat else 1):
@@ -655,8 +656,13 @@ func _is_down_at(at: Vector3, place: Vector3) -> bool:
 	if at.slide(Vector3.UP).distance_to(place.slide(Vector3.UP)) >= LOB_M:
 		return false
 	# Not past a wall that it slid into.
-	_wall.from = at + Vector3.UP * OVER_M
-	_wall.to = place + Vector3.UP * OVER_M
+	return _is_open(at, place)
+
+
+func _is_open(from: Vector3, to: Vector3) -> bool:
+	# High enough that a bump in the ground is no wall.
+	_wall.from = from + Vector3.UP * OVER_M * 2.0
+	_wall.to = to + Vector3.UP * OVER_M * 2.0
 	return player.get_world_3d().direct_space_state.intersect_ray(_wall).is_empty()
 
 

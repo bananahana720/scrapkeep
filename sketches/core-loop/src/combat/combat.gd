@@ -6768,9 +6768,9 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 				continue
 			_pinned[key] = _clock
 			_pin(victim, to, speed, machine_throw.hits(carrier))
-			machine_throw.has_hit(carrier, victim, speed)
+			var skips := machine_throw.has_hit(carrier, victim, speed)
 			pins_now += 1
-			if pins_now >= max_pins:
+			if skips or pins_now >= max_pins:
 				break
 
 
