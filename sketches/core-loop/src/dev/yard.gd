@@ -6,6 +6,7 @@ extends Node
 const YardTable := preload("res://src/dev/yard_table.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
+const SandboxRoom := preload("res://src/dev/sandbox_room.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const BashToyDefs := preload("res://src/boss/bash_toy_defs.gd")
 const BossTarget := preload("res://src/boss/boss_target.gd")
@@ -69,6 +70,8 @@ func _start(game_ref) -> void:
 	var shop: Node = host.call("workshop")
 	shop.set("armed", false)
 	_listen(game.events)
+	if row.get("room", false):
+		SandboxRoom.hook(game, true)
 	game.ctx.run.run_seed_override = run_seed
 	game.ctx.rng.seed = run_seed
 	game.flow.launch_from_title(ClassDef.by_id(String(row["pilot"])))

@@ -30,6 +30,8 @@ const ROWS := {
 	"one_swarm": {"kinds": ["lamp_swarm"]},
 	"one_prop": {"kinds": ["prop_crew"]},
 	"hooker_pack": {"kinds": ["hooker", "chaser", "chaser", "chaser", "chaser"]},
+	# No pack: the test room for prototypes puts out its own (src/dev/sandbox_room.gd).
+	"sandbox": {"kinds": [], "room": true},
 	"jaw_pack": {"kinds": ["pit_jaw", "pit_jaw", "burrower", "burrower"]},
 	"lockhouse_bash": {"kinds": [], "bash_toy": "lockhouse", "at": Vector2(0.0, 8.0), "facing_yaw_deg": 180.0},
 	"hoist_maw_bash": {"kinds": [], "bash_toy": "hoist_maw", "at": Vector2(0.0, 8.0), "facing_yaw_deg": 180.0},
