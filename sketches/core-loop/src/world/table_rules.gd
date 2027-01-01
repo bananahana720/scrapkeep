@@ -17,6 +17,10 @@ const LIGHT_ONES := 12
 const PEAK_S := 30.0
 # What a machine beaten in a chain adds for each step above x1, as a share of its own worth.
 const STEP_PAY := 0.5
+# What a shot adds for each step the chain has then, in the worth of machines: the park's rate makes 3 cogs or a little
+# more of it. At four times this, a round of all shots paid twice as much as a fight. It waits for the next machine beaten in the chain, so that circling
+# an empty park pays nothing.
+const SHOT_PAY := 0.75
 # Peaks in one park that also leave a piece for the build. After them a peak pays its chain alone.
 const PIECES := 2
 
@@ -35,6 +39,8 @@ var phase := NONE
 var phase_left_s := 0.0
 var wrecks := 0.0
 var pot := 0.0
+# The pay of the shots made since the last machine was beaten.
+var waits := 0.0
 var peaks := 0
 
 
@@ -52,6 +58,7 @@ func shoot(id: String) -> bool:
 		chain = [id]
 	made[id] = true
 	mult = mini(mult + 1, MOST)
+	waits += SHOT_PAY * mult
 	left_s = LINK_S
 	if phase == NONE and mult >= MODE_SHOTS:
 		phase = MODE
@@ -64,7 +71,8 @@ func shoot(id: String) -> bool:
 func wreck(worth: float, machines := 1.0) -> void:
 	if mult > 0:
 		left_s = minf(left_s + WRECK_S * machines, LINK_S)
-		pot += worth * STEP_PAY * float(mult - 1)
+		pot += worth * STEP_PAY * float(mult - 1) + waits
+		waits = 0.0
 	if phase == MODE:
 		wrecks += machines
 		if wrecks >= PEAK_WRECKS:
@@ -106,6 +114,7 @@ func end() -> float:
 	var pay := pot
 	phase = NONE
 	pot = 0.0
+	waits = 0.0
 	mult = 0
 	left_s = 0.0
 	chain.clear()
