@@ -81,7 +81,7 @@ const PINS := {
 	3: ["park_pit", 1010],
 	4: ["park_sinkhole", 888],
 	5: ["park_islands", 770],
-	6: ["park_crown", 611],
+	6: ["park_crown", 618],
 }
 
 var _t := T.new("park_dressing_pin_test")

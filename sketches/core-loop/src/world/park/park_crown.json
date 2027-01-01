@@ -612,7 +612,7 @@
    "fragment": ""
   },
   {"id": "storm_chute_mouth", "element": "flow_line", "landform": "sky_island", "society": "net_weaver", "at": [67.0, -218.0], "y": null, "size": [48.7, 0, 22], "yaw_deg": 71.6, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "lay", "hole": false, "budget": "landform", "routes": [], "fragment": "", "lay": {"path": [[74, -216, 66], [44, -226, 65.4]], "section": [[0, 0], [11, 0]], "blend_m": 14.0}},
-  {"id": "storm_chute", "element": "flow_line", "landform": "sky_island", "society": "net_weaver", "at": [121.0, -61.0], "y": null, "size": [295.7, 0, 22], "yaw_deg": 11.3, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "lay", "hole": false, "budget": "landform", "routes": [], "fragment": "", "lay": {"path": [[150, 84, 92.6], [134, 20, 86], [118, -60, 78], [112, -130, 72], [106, -180, 68], [92, -206, 66.2]], "section": [[0, 0], [7, 0.3], [11, 3.2]], "blend_m": 0.0}},
+  {"id": "storm_chute", "element": "flow_line", "landform": "sky_island", "society": "net_weaver", "at": [121.0, -61.0], "y": null, "size": [295.7, 0, 26], "yaw_deg": 11.3, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "lay", "hole": false, "budget": "landform", "routes": [], "fragment": "", "lay": {"path": [[150, 84, 92.6], [134, 20, 86], [118, -60, 78], [112, -130, 72], [106, -180, 68], [92, -206, 66.2]], "section": [[0, 0], [11, 0.3], [13, 2.0]], "blend_m": 0.0}},
   {"id": "storm_perch", "element": "ground", "landform": "sky_island", "society": "net_weaver", "at": [106, -35], "y": null, "size": [30, 0, 20], "yaw_deg": 90, "verb": "swing", "ride_fact": "", "home": "", "recipe": "", "stamp": "lay", "hole": false, "budget": "landform", "routes": [], "fragment": "", "lay": {"path": [[119, -35, 80.5], [91, -35, 81]], "section": [[0, 0], [10, 0]], "blend_m": 0.0}},
   {"id": "storm_perch_post", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [100, -34], "y": null, "size": [12, 9, 12], "yaw_deg": 0, "verb": "swing", "ride_fact": "", "home": "", "recipe": "anchor_hoodoo", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
   {"id": "storm_chute_head", "element": "flow_line", "landform": "sky_island", "society": "net_weaver", "at": [148.5, 93.0], "y": null, "size": [42.1, 0, 22], "yaw_deg": 4.1, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "lay", "hole": false, "budget": "landform", "routes": [], "fragment": "", "lay": {"path": [[150, 114, 94], [150, 84, 92.6], [147, 72, 91.4]], "section": [[0, 0], [11, 0]], "blend_m": 0.0}},
@@ -1068,10 +1068,7 @@
    "element": "anchor_field",
    "landform": "sky_island",
    "society": "none",
-   "at": [
-    192,
-    114
-   ],
+   "at": [189, 110],
    "y": null,
    "size": [
     12,

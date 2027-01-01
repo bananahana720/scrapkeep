@@ -1,5 +1,5 @@
 {
-  "bake_json_sha256": "aa63497d658ea9acd70c9e476b3a3ebc7994fde99865be1f4d29b6b26d614d9e",
+  "bake_json_sha256": "190a693852e0a8f8242f222d4188fc3a5515f649630dbceb5fabf8f4f972f5cd",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
@@ -14,10 +14,10 @@
     "region_h_0.bin": "09686ed2f098d9b0b133103000dc31892348563e0e5d9ee154faca31898caf30",
     "region_h_1.bin": "5eefcf1f06e5e3f383e20b1c2b65d9c42066a57794752f1e210c78b42c4291ad",
     "region_h_2.bin": "85cd6db478e158ccd2fb94cda20e4e5a3951471878dc5d9c196a530ed21dbb5b",
-    "region_h_3.bin": "cf2fdd6f8d58f9f1beb4197f0e68710c656933a466dbf82bc8384a3432d18564"
+    "region_h_3.bin": "1de7a13f528967ae9b375d04c7aef05bdc40579c4704a6410c3d1f63751679ca"
   },
   "map": "park_islands",
-  "park_sha256": "cfc5b54a0dcb0d2e40b310b2f18c87cfff977e3f8e9c4e1b053cf9863352822e",
+  "park_sha256": "18d9cb5d4fb50b0e059306e7b217f34d845f769136e721fa0c3664aab806fc08",
   "region_size": 1024,
   "regions": [
     {
