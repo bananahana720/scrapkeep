@@ -7,7 +7,10 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Trigger := preload("res://tests/support/pilot_clip_trigger.gd")
 const Preview := preload("res://src/ui/class_preview.gd")
 const T := preload("res://tests/support/t.gd")
-const EXPECTED := 112
+const EXPECTED := 113
+const CRAFT := "res://assets/models/pilot_tally_craft.glb"
+const STRIKE_AT := 0.27
+const OVER_BROW := 0.1
 
 class FreshProfile:
 
@@ -121,6 +124,7 @@ func _run() -> void:
 	_t.eq("clip leaves state velocity unchanged", player.state.velocity, state_velocity)
 	_rest_end(rec)
 	_preview()
+	_fist_over_brow()
 	_t.check("all 21 machinery rows accepted", rec.mecha._rows.size() == 21 and rec.mecha.skip_lines.filter(func(line): return String(line).begins_with("SKIP machinery")).is_empty())
 	_done(game)
 
@@ -213,6 +217,28 @@ func _preview() -> void:
 	_t.check("second focus plays only idle", card.last_focus_clip == "" and card._animator.current_animation == "idle_loop")
 	_t.check("profile remembers Tally unlock", profile.seen("unlock_clip_tally"))
 	card.free()
+
+
+# Read from the model file itself, so a stale import cannot answer for it.
+func _fist_over_brow() -> void:
+	var document := GLTFDocument.new()
+	var state := GLTFState.new()
+	var above := -INF
+	if document.append_from_file(CRAFT, state) == OK:
+		var model := document.generate_scene(state)
+		root.add_child(model)
+		var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+		var animator: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
+		var hand := skeleton.find_bone("hand.R")
+		var goggles := skeleton.find_bone("goggles")
+		if hand >= 0 and goggles >= 0 and animator.has_animation("ult_strike"):
+			animator.play("ult_strike")
+			animator.seek(STRIKE_AT, true)
+			var fist := skeleton.global_transform * skeleton.get_bone_global_pose(hand).origin
+			var brow := skeleton.global_transform * skeleton.get_bone_global_pose(goggles).origin
+			above = fist.y - brow.y
+		model.free()
+	_t.check("ult_strike lifts the right fist over the brow", above > OVER_BROW, "%.3f m above the goggles" % above)
 
 
 func _done(game) -> void:
