@@ -1106,11 +1106,11 @@ func clear() -> void:
 # Scrap pieces and recovery clusters on the field; gears and panels are counted apart.
 func count() -> int:
 	_lay_all()
-	return _items.size() - _cogs.size() - _panels.size()
+	return pieces_out() - _cogs.size() - _panels.size()
 
 
 # How many pieces and gears are out by now, without calling out the rest.
-func drawn() -> int:
+func pieces_out() -> int:
 	return _items.size()
 
 

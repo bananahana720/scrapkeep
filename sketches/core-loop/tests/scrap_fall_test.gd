@@ -335,6 +335,8 @@ func _rammed(speed: float, hz: int) -> void:
 	field.free()
 
 
+@warning_ignore_start("return_value_discarded")
+
 # What the steps after four kills in one each had to lay, told by what is drawn: counting it would lay it all.
 func _several_at_once() -> void:
 	var field := _field()
@@ -345,18 +347,22 @@ func _several_at_once() -> void:
 	for i in 4:
 		field.drop(Vector3(i * 0.5, 1.0, 0.0), SCRAP * 4, rng, true)
 		field.drop_cogs(Vector3(i * 0.5, 1.0, 0.0), COGS * 4, true)
-	var most := field.drawn()
+	var most := field.pieces_out()
 	var was := most
 	var steps := 0
+	var tick := Engine.physics_ticks_per_second
 	while was < 4 * 4 * (SCRAP + COGS) and steps < 30:
-		field.step(ball, 0.0, 1.0 / 90.0)
-		most = maxi(most, field.drawn() - was)
-		was = field.drawn()
+		field.step(ball, 0.0, 1.0 / tick)
+		most = maxi(most, field.pieces_out() - was)
+		was = field.pieces_out()
 		steps += 1
 	t.check("four beaten in one step lay no more than a step's share at once", most <= Field.BURST_A_STEP, "%d pieces" % most)
-	t.check("and all of it is out within a fifth of a second", steps <= 18, "%d steps" % steps)
+	t.check("and all of it is out within a fifth of a second", steps * 5 <= tick, "%d steps" % steps)
 	t.eq("with every unit and cog there", [field.count(), field.cog_value()], [4 * 4 * SCRAP, 4 * 4 * COGS])
 	field.free()
+
+
+@warning_ignore_restore("return_value_discarded")
 
 
 func _round_ends(hz: int) -> void:
