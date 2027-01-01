@@ -75,6 +75,8 @@ const WAVE_S := 1.5
 # A horde's group is this large and stands deep along the ball's way, from the first to the last, so that ramming one
 # leaves others behind it to be hit by it. It lands this far ahead, and there is a clear way past it.
 const HORDE_PACK := Vector2i(5, 7)
+# Between hordes the clock stops here, or the next horde would find no room for its first group.
+const CLOCK_ROOM := HORDE_ROOM - HORDE_PACK.x
 const HORDE_AHEAD := Vector2(50.0, 80.0)
 const HORDE_STEP_M := 3.6
 const HORDE_ZIGZAG_M := 3.0
@@ -796,7 +798,15 @@ func horde_spent() -> bool:
 
 ## A horde waits for room: machines it left far behind may go.
 func horde_wants_room() -> bool:
-	return _to_come > 0 and horde_strikes() and HORDE_ROOM - alive_in_all - arrivals.size() < HORDE_PACK.x
+	var waits := rhythm != null and rhythm.waits_for_room() and not _rhythm_held()
+	return (waits or _to_come > 0 and horde_strikes()) and HORDE_ROOM - alive_in_all - arrivals.size() < HORDE_PACK.x
+
+
+# The most alive in all that a pack may still fill up to.
+func _most_in_all() -> int:
+	if _heavy:
+		return HORDE_ROOM
+	return Cards.CROWD_STOPS if rhythm == null or _others_rule() else CLOCK_ROOM
 
 
 ## A horde is on and may send more of itself: nothing else has the floor, and the ball is not badly hurt.
@@ -900,8 +910,7 @@ func take_horde(ball: Vector2) -> Vector2:
 
 func _timer_pack(alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive := {}) -> bool:
 	var most := HORDE_ROOM if _heavy else cap()
-	var in_all := HORDE_ROOM if _heavy else Cards.CROWD_STOPS
-	var room := mini(most - alive, in_all - alive_in_all) - arrivals.size()
+	var room := mini(most - alive, _most_in_all() - alive_in_all) - arrivals.size()
 	if room <= 0:
 		return false
 	if (_from_camp or not _heavy) and _try_home_reinforce(room, ball, _heading(velocity, forward), home_alive):
@@ -935,7 +944,7 @@ func needs_room(alive_count: int) -> bool:
 	if mode != "interval" or paused or _breathing or _timer > ROOM_S or yard_full():
 		return false
 	var then: int = alive_count + arrivals.size() + (1 if _next_pack.is_empty() else _next_pack["kinds"].size())
-	return then <= asked_crowd() and (then > cap() or alive_in_all + then - alive_count > Cards.CROWD_STOPS)
+	return then <= asked_crowd() and (then > cap() or alive_in_all + then - alive_count > _most_in_all())
 
 
 static func leaves(at: Vector2, ball: Vector2) -> bool:
@@ -1266,7 +1275,7 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 				_next_pack = other
 	var kinds: Array = _next_pack["kinds"]
 	if _heavy and not _limited:
-		kinds = _horde_pack(kinds)
+		kinds = _horde_pack(kinds, clampi(room, HORDE_PACK.x, HORDE_PACK.y))
 	if room < kinds.size():
 		return false
 	var at := _horde_spot(ball, _heading(velocity, forward)) if _heavy and not _limited else spawn_spot(ball, velocity, forward)
@@ -1286,13 +1295,13 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 	return true
 
 
-# Rows of the park joined until they are as many as a group of a horde, the heavy ones at the far end. The machines of
-# the elite row stand behind all others.
-func _horde_pack(kinds: Array) -> Array:
+# Rows of the park joined until they are as many as a group of a horde, `most` at the most, the heavy ones at the far
+# end. The machines of the elite row stand behind all others.
+func _horde_pack(kinds: Array, most: int) -> Array:
 	var out := kinds.duplicate()
 	while out.size() < HORDE_PACK.x:
 		out.append_array(authored[_rng.randi_range(0, authored.size() - 1)]["kinds"])
-	out = out.slice(0, HORDE_PACK.y)
+	out = out.slice(0, most)
 	var own: Array = out.slice(0, kinds.size()) if _next_pack == elite else []
 	out = out.slice(own.size())
 	out.sort_custom(func(a: String, b: String) -> bool: return Cards.cost([a]) < Cards.cost([b]))

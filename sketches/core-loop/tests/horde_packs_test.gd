@@ -4,7 +4,8 @@ extends SceneTree
 # Run: godot --headless --path sketches/core-loop --script res://tests/horde_packs_test.gd
 # A horde as the director sends it: never more machines in the park than HORDE_ROOM, HORDE_COUNT in all, each group
 # 5 to 7 with one leader, standing as a column ahead of the ball, moving aside where it can't stand, the ordinary groups
-# near a beacon, room asked for and used when the park is full of machines the ball has left, a horde that goes on while
+# near a beacon, room asked for and used when the park is full of machines the ball has left, a second horde for a ball
+# that beats the first, one called in a full park that waits until there is room, a horde that goes on while
 # its groups are still to come, one group of it before a lit shot, only its first out of a camp, and no more elites in
 # a group than the park's elite row has.
 # guards: src/world/director.gd _timer_pack
@@ -27,6 +28,9 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const STEP := 1.0 / 60.0
 const SEEDS := 6
 const AHEAD := Vector2(0.0, 1.0)
+const COARSE := 1.0 / 15.0
+const KILL_S := 3.0
+const NEXT_S := 240.0
 
 var _t := T.new("horde_packs_test")
 var told := true
@@ -39,6 +43,9 @@ func _initialize() -> void:
 	_by_the_beacon()
 	_left_behind()
 	_all_left_behind()
+	_the_next_one()
+	_called_when_full()
+	_called_when_nearly_full()
 	_before_a_shot()
 	_out_of_camps()
 	quit(_t.verdict())
@@ -144,7 +151,7 @@ func _on_free_ground() -> void:
 	told = _t.check("every group is 5 to 7", groups > 100 and wrong_size.is_empty(), "%d groups, wrong %s" % [groups, wrong_size.slice(0, 8)])
 	told = _t.check("every group has one leader", wrong_lead == 0, "%d without one" % wrong_lead)
 	told = _t.check("nobody in a group is nearer than PACK_SPREAD to another", closest >= Director.PACK_SPREAD - 0.001, "%.2f m" % closest)
-	told = _t.check("a group is 18 to 28 m from its first to its last", length.x >= 18.0 and length.y <= 28.0, "%.1f to %.1f m" % [length.x, length.y])
+	told = _t.check("a group is 14 to 28 m from its first to its last", length.x >= 14.0 and length.y <= 28.0, "%.1f to %.1f m" % [length.x, length.y])
 	told = _t.check("its first stands 45 to 85 m from the ball, in front of it", first.x >= 45.0 and first.y <= 85.0 and behind == 0, "%.1f to %.1f m, %d behind" % [first.x, first.y, behind])
 
 
@@ -233,7 +240,7 @@ func _by_the_beacon() -> void:
 	for group: Array in groups:
 		most = maxi(most, group.size())
 		longest = maxf(longest, _length(group))
-	var columns := groups.filter(func(group: Array) -> bool: return group.size() >= 6 and _length(group) >= 18.0).size()
+	var columns := groups.filter(func(group: Array) -> bool: return group.size() >= 5 and _length(group) >= 14.0).size()
 	told = _t.check("near a beacon the ordinary groups stay", not groups.is_empty() and most <= PackMuster.MAX_PACK and columns == 0, "%s: %d groups, %d at most in one, %d columns, longest %.1f m" % [parks, groups.size(), most, columns, longest])
 
 
@@ -301,6 +308,93 @@ func _all_left_behind() -> void:
 	var spent := _alone(director, Director.HORDE_ROOM, 20.0)
 	told = _t.check("a horde that has cost too much ends, though groups were to come", director.rhythm.spent and spent.rest_s < 20.0 and not director.horde_wants_room(),
 		"spent %s, rest after %.1f s" % [director.rhythm.spent, spent.rest_s])
+
+
+# The ball beats one machine every KILL_S, none sooner than KILL_S after it landed. Answers when the second horde stood,
+# INF if it did not within `seconds`, and the most alive and on their way while the clock sent them after the first.
+func _second_horde(row: Dictionary, seed_value: int, seconds: float) -> Dictionary:
+	var out := {"at_s": INF, "most": 0}
+	var director := _director(row, seed_value, true)
+	var ball := _open_ball(director)
+	var landed: Array[float] = []
+	var next_kill := 0.0
+	var now := 0.0
+	while now < seconds:
+		now += COARSE
+		director.tell_pack(ball + Vector2(10.0, 0.0) if not landed.is_empty() else Vector2.INF, ball)
+		var coming := director.arrivals.size()
+		var due := director.advance(COARSE, landed.size(), ball, Vector2.ZERO, AHEAD)
+		var sent := director.arrivals.size() + due.size() > coming
+		for _spawn in due:
+			landed.append(now)
+		if now >= next_kill and not landed.is_empty() and now - landed[0] >= KILL_S:
+			landed.pop_front()
+			next_kill = now + KILL_S
+		director.alive_in_all = landed.size()
+		# What is left of the first horde may be more. Only a step in which the clock sends somebody counts.
+		if sent and director.rhythm.hordes == 1 and director.rhythm.phase == Rhythm.Phase.BUILD:
+			out.most = maxi(out.most, landed.size() + director.arrivals.size())
+		if director.rhythm.hordes == 2 and director.rhythm.phase == Rhythm.Phase.SIGN:
+			out.at_s = now
+			break
+	return out
+
+
+func _the_next_one() -> void:
+	var times := []
+	var most := 0
+	for row: Dictionary in ParkDefs.DEFS:
+		for seed_value in 2:
+			var seen := _second_horde(row, seed_value, NEXT_S)
+			times.append(snappedf(seen.at_s, 1.0))
+			most = maxi(most, seen.most)
+	told = _t.check("with a machine beaten every %d s a second horde comes within %d s" % [int(KILL_S), int(NEXT_S)], times.max() < INF, "at %s s, %d at most before it" % [times, most])
+	told = _t.check("and before it the clock leaves room for its first group", most > 0 and most <= Director.HORDE_ROOM - Director.HORDE_PACK.x, "%d at most" % most)
+
+
+# As many as a horde may have are alive far away when one is called. It asks for room, the clock sends nobody, and it
+# comes once some of them have gone.
+func _called_when_full() -> void:
+	var director := _director(ParkDefs.DEFS[0], 1, false)
+	director.stage_time = 600.0
+	director.alive_in_all = Director.HORDE_ROOM
+	var called := director.call_horde(Vector2(0.0, 60.0))
+	var asked := false
+	var early := 0
+	for _i in roundi(10.0 / STEP):
+		early += director.advance(STEP, 0, Vector2.ZERO, Vector2.ZERO, AHEAD).size() + director.arrivals.size()
+		asked = asked or director.horde_wants_room()
+	director.alive_in_all -= 7
+	var clock := 0
+	var came := INF
+	for i in roundi(10.0 / STEP):
+		var due := director.advance(STEP, 0, Vector2.ZERO, Vector2.ZERO, AHEAD)
+		if director.rhythm.phase == Rhythm.Phase.SIGN:
+			came = (i + 1) * STEP
+			break
+		clock += due.size() + director.arrivals.size()
+	told = _t.check("a horde called in a full park asks for room, and comes once it has it, nobody else before it", called and asked and early + clock == 0 and came <= Rhythm.WAIT_S + 0.1 and director.arrivals.size() >= Director.HORDE_PACK.x,
+		"called %s, asked %s, others %d and %d, came after %.1f s with %d" % [called, asked, early, clock, came, director.arrivals.size()])
+
+
+# With room for only the smallest group a called horde comes too, though nobody is beaten and nobody leaves.
+func _called_when_nearly_full() -> void:
+	var never := []
+	for far: int in [Director.CLOCK_ROOM - 1, Director.CLOCK_ROOM]:
+		for row: Dictionary in ParkDefs.DEFS:
+			for seed_value in SEEDS:
+				var director := _director(row, seed_value, false)
+				director.stage_time = 600.0
+				director.alive_in_all = far
+				var _called := director.call_horde(Vector2(0.0, 60.0))
+				for _i in roundi(10.0 / STEP):
+					var _due := director.advance(STEP, 0, Vector2.ZERO, Vector2.ZERO, AHEAD)
+					if director.rhythm.phase == Rhythm.Phase.SIGN:
+						break
+				if director.rhythm.phase != Rhythm.Phase.SIGN or director.arrivals.size() < Director.HORDE_PACK.x or far + director.arrivals.size() > Director.HORDE_ROOM:
+					never.append([row.map, seed_value, far, director.arrivals.size()])
+	told = _t.check("a called horde comes with %d and with %d alive far away" % [Director.CLOCK_ROOM - 1, Director.CLOCK_ROOM], never.is_empty(),
+		"%d of %d did not, as [park, seed, alive, sent]: %s" % [never.size(), 2 * SEEDS * ParkDefs.DEFS.size(), never.slice(0, 4)])
 
 
 # How many groups of one horde stand before `mouth`, and in the first of them how many are nearer to it than its first.
