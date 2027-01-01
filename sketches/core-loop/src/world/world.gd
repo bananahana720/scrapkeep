@@ -1327,6 +1327,7 @@ func _look_for_packs() -> void:
 
 # Sends away the pack farthest from the ball of those that are whole beyond ROOM_M and have been out of the picture for
 # UNSEEN_S, and says how many machines that was. Guards, elites, wounded machines and those somebody called for stay.
+# While a horde waits for room, an elite stays alone without its pack, and wounded or seen ones beyond LOST_M go too.
 func _make_room() -> int:
 	var crowd: Director = director
 	var horde_waits: bool = crowd.horde_wants_room()
@@ -1341,6 +1342,8 @@ func _make_room() -> int:
 			continue
 		var pack := int(enemy.get_meta("pack_seq", -1))
 		if pack < 0:
+			continue
+		if horde_waits and enemy.has_meta("elite_pack"):
 			continue
 		var gap := Vector2(enemy.global_position.x, enemy.global_position.z).distance_to(ball)
 		var stays: bool = gap <= (LEFT_M if horde_waits else Director.ROOM_M) or enemy.has_meta("elite_pack") or enemy.has_meta("yard_crew") or enemy.has_meta("called_by") \

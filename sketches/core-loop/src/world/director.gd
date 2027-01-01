@@ -76,8 +76,6 @@ const WAVE_S := 1.5
 const HORDE_PACK := Vector2i(6, 8)
 const HORDE_AHEAD := Vector2(50.0, 80.0)
 const HORDE_STEP_M := 3.6
-# They land one after the other, the nearest first: each new machine costs a picture 1.5 to 3.5 ms.
-const HORDE_LAND_S := 0.05
 const HORDE_ZIGZAG_M := 3.0
 const HORDE_BESIDE := Vector2(0.0, 9.0)
 # One group of a horde stands before a lit shot, so that one of them can be thrown in: its first machine so far from the
@@ -1123,6 +1121,9 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 	else:
 		extra = 0
 	var queued := 0
+	# A horde fills the elite row up with others, and only the row's own, at the far end, are elites.
+	var own_elites: Array = elite.get("kinds", [])
+	var first_elite := kinds.size() - own_elites.size() if column and is_elite and not all_packs_elite else 0
 	var elite_pack := is_elite or all_packs_elite
 	var affixed := all_packs_elite or (is_elite and (run_tier() >= RunTier.HARD or world >= DIG_WORLD or normal_affix_active()))
 	var heading := (at - ball).normalized() if at.distance_to(ball) > 0.1 else Vector2.RIGHT
@@ -1158,15 +1159,13 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 				continue
 		var arrival := {"kind": kind, "at": spot, "left": _arrival_s, "pack": _pack_seq,
 			"role": role, "vignette": vignette}
-		if column:
-			arrival["left"] += HORDE_LAND_S * arrivals.size()
 		if owners.has(i):
 			arrival["home"] = owners[i]
-		if elite_pack:
+		if elite_pack and i >= first_elite:
 			arrival["elite"] = true
 		if riders.has(i):
 			arrival["rider"] = true
-		if affixed:
+		if affixed and i >= first_elite:
 			var serial := _elite_packs_made + i
 			if all_packs_elite and not is_elite and kinds[i] == "plated_brute":
 				arrival["affix"] = EliteAffixes.IDS[serial % EliteAffixes.IDS.size()]
@@ -1285,14 +1284,17 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 	return true
 
 
-# Rows of the park joined until they are as many as a group of a horde, the heavy ones at the far end.
+# Rows of the park joined until they are as many as a group of a horde, the heavy ones at the far end. The machines of
+# the elite row stand behind all others.
 func _horde_pack(kinds: Array) -> Array:
 	var out := kinds.duplicate()
 	while out.size() < HORDE_PACK.x:
 		out.append_array(authored[_rng.randi_range(0, authored.size() - 1)]["kinds"])
 	out = out.slice(0, HORDE_PACK.y)
+	var own: Array = out.slice(0, kinds.size()) if _next_pack == elite else []
+	out = out.slice(own.size())
 	out.sort_custom(func(a: String, b: String) -> bool: return Cards.cost([a]) < Cards.cost([b]))
-	return out
+	return out + own
 
 
 # In the ball's way and a little to one side of it. INF where nobody can stand there.

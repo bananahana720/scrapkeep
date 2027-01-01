@@ -5,10 +5,12 @@ extends SceneTree
 # A horde as the director sends it: never more machines in the park than CROWD_STOPS, HORDE_COUNT in all, each group
 # 6 to 8 with one leader, standing as a column ahead of the ball, moving aside where it can't stand, the ordinary groups
 # near a beacon, room asked for and used when the park is full of machines the ball has left, a horde that goes on while
-# its groups are still to come, one group of it before a lit shot, and only its first out of a camp.
+# its groups are still to come, one group of it before a lit shot, only its first out of a camp, and no more elites in
+# a group than the park's elite row has.
 # guards: src/world/director.gd _timer_pack
 # guards: src/world/director.gd _send_wave
 # guards: src/world/director.gd _column_spot
+# guards: src/world/director.gd _place_pack
 # guards: src/world/director.gd _horde_pack
 # guards: src/world/director.gd _horde_spot
 # guards: src/world/director.gd needs_room
@@ -147,6 +149,9 @@ func _on_free_ground() -> void:
 
 # The same with each park's map: its breathers aside, what can't be stood on is the park's own.
 func _in_the_parks() -> void:
+	var too_many := []
+	var strangers := []
+	var elite_groups := 0
 	for row: Dictionary in ParkDefs.DEFS:
 		var short := []
 		var groups := 0
@@ -162,9 +167,23 @@ func _in_the_parks() -> void:
 				groups += 1
 				if group.size() < 6 or group.size() > 8 or _leads(group) != 1:
 					short.append(group.size())
+				var elites := group.filter(func(a: Dictionary) -> bool: return a.has("elite") or a.has("affix"))
+				elite_groups += int(not elites.is_empty())
+				var own: Array = director.elite.get("kinds", [])
+				if director.dial_stage > 0:
+					own = PackMuster.cast(own, director.world, director.dial_stage)
+				if elites.size() > own.size():
+					too_many.append([row.map, seed_value, elites.size(), group.size()])
+				for a: Dictionary in elites:
+					if not own.has(Director.KIND_NAMES[a.kind]):
+						strangers.append([row.map, seed_value, Director.KIND_NAMES[a.kind]])
 		var least: int = sent.min()
 		told = _t.check("%s: groups of 6 to 8 with a leader, %d in all, %d at most there" % [row.map, Director.HORDE_COUNT, Cards.CROWD_STOPS], groups > 0 and short.is_empty() and least >= Director.HORDE_COUNT and most <= Cards.CROWD_STOPS,
 			"%d of %d groups wrong %s, sent %s, %d at most" % [short.size(), groups, short.slice(0, 8), sent, most])
+	told = _t.check("a group of a horde has no more elites than the park's elite row", elite_groups > 0 and too_many.is_empty(),
+		"%d groups with elites, %d with too many, as [park, seed, elites, machines]: %s" % [elite_groups, too_many.size(), too_many.slice(0, 4)])
+	told = _t.check("every elite of a horde is of a kind in the park's elite row", elite_groups > 0 and strangers.is_empty(),
+		"%d are not, as [park, seed, kind]: %s" % [strangers.size(), strangers.slice(0, 4)])
 
 
 # A place away from the beacon with the park ahead of it.

@@ -202,6 +202,9 @@ func _left_for_a_horde() -> void:
 		var far := _pack(9300, way, way.length(), 3)
 		var nearer := _pack(9301, way, 85.0, 3)
 		var elite := _pack(9302, way, way.length(), 2, "elite_pack")
+		# One elite among ordinary ones.
+		var mixed := _pack(9303, way, way.length(), 3)
+		mixed[0].set_meta("elite_pack", true)
 		for n in MOST:
 			var _held: int = _game.world.director_held()
 			if _game.world.director.alive_in_all >= MOST:
@@ -214,6 +217,8 @@ func _left_for_a_horde() -> void:
 			_t.eq("with no horde a far pack in the picture stays", _left(far), 3)
 		_t.eq("%s: a nearer one in the picture stays" % ("horde" if horde else "no horde"), _left(nearer), 3)
 		_t.eq("%s: an elite one stays" % ("horde" if horde else "no horde"), _left(elite), 2)
+		_t.eq("%s: the elite of a mixed pack stays, and the others %s" % (["horde", "go"] if horde else ["no horde", "stay too"]),
+			[_left([mixed[0]]), _left(mixed.slice(1))], [1, 0 if horde else 2])
 
 
 func _clear() -> void:

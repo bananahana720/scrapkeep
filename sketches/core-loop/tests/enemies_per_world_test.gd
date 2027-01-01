@@ -40,6 +40,7 @@ const DOOR_RULES := {"pocket": "enemy_camp", "ring": "ambush_altar", "relay": "h
 	"outpost": "enemy_camp", "stocktake": "stocktake_yard", "hauler": "hauler_bounty"}
 const SEEDS := 12
 const DIRECTOR_S := 240
+const LANDING_STEPS := 30
 # The only places that may put a body down without asking the muster, and how often:
 # bosses, wardens, vaults, site rogues, pieces of another machine, and the two doors
 # the muster itself uses. And the Crown's posts: two workers at a machine who defend
@@ -337,6 +338,7 @@ func _director(stage: int, world: int) -> void:
 			d.play_rect = live.play_rect
 			d.terrain = _game.ctx.terrain
 			d.threat = float(row.threat)
+			var landing := {}
 			for second in DIRECTOR_S:
 				var ball: Vector2 = tours[(second / 6) % tours.size()]
 				if second == 60:
@@ -346,6 +348,11 @@ func _director(stage: int, world: int) -> void:
 					if not packs.has(key):
 						packs[key] = []
 					packs[key].append(spawn)
+			# A group whose last machines are still on their way at the end is not whole yet.
+			for arrival in d.arrivals:
+				landing["%d/%d" % [run_seed, arrival.pack]] = true
+			for key: String in landing:
+				var _unfinished := packs.erase(key)
 		_t.check("stage %d requested reinforcements arrive within the pack limit %s" % [stage, by],
 			singles.min() > 0 and singles.max() <= PackMuster.MAX_PACK, str(singles))
 		var strangers := {}
@@ -393,6 +400,12 @@ func _live_director(stage: int, world: int, doubled := false) -> void:
 	_game.world.set_physics_process(true)
 	await physics_frame
 	await physics_frame
+	# The machines of a pack land one a step.
+	var landing: Director = d
+	for i in LANDING_STEPS:
+		if landing.arrivals.is_empty() and not landing.still_landing():
+			break
+		await physics_frame
 	_game.world.set_physics_process(false)
 	d.paused = false
 	if T.plant_active("--plant-let-go"):
