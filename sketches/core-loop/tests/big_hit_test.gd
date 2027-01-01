@@ -25,7 +25,6 @@ const PitOreFall := preload("res://src/combat/pit_ore_fall.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
-const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const SliceDefs := preload("res://src/core/slice_defs.gd")
@@ -382,7 +381,8 @@ func _check_perch_strike() -> void:
 	for on_mark: bool in [true, false]:
 		var row := {"name": "perch strike", "push": false, "fire": func(_dir: Vector3) -> void:
 			var phrase := PerchPhrase.new(hand, null)
-			phrase.shut(_game.player.shown_position() + (Vector3.ZERO if on_mark else Vector3.RIGHT * 50.0))
+			var player: PlayerBall = _game.player
+			phrase.shut(player.shown_position() + (Vector3.ZERO if on_mark else Vector3.RIGHT * 50.0))
 			phrase.step(PerchPhrase.WARN + 0.1)}
 		for speed: float in SPEEDS:
 			var moved: Array = await _strike(row, Vector3.RIGHT * speed, Vector3.BACK)
