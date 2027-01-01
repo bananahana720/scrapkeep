@@ -238,7 +238,7 @@ func _fist_over_brow() -> void:
 			var brow := skeleton.global_transform * skeleton.get_bone_global_pose(goggles).origin
 			above = fist.y - brow.y
 		model.free()
-	_t.check("ult_strike lifts the right fist over the brow", above > OVER_BROW, "%.3f m above the goggles" % above)
+	var _seen: bool = _t.check("ult_strike lifts the right fist over the brow", above > OVER_BROW, "%.3f m above the goggles" % above)
 
 
 func _done(game) -> void:
