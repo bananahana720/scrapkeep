@@ -16,8 +16,12 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
 
 const PARKS := ["", "park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
+# Told over two files, each with parks of its own. The crews' own checks go with the second.
+const FILES := ["overtime_wake_test", "overtime_wake_late_test"]
+const STAGES := [[1, 2, 3], [4, 5, 6]]
 const SPEED := 26.0
 # The yard's job goes by it. With this one the Crown's is the camp, which stands on the straight line.
 const SEED := 2
@@ -31,7 +35,7 @@ const ASIDE: Array[float] = [0.0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3]
 # What the goal line says once there is something to break.
 const FIGHT_GOALS := ["break_guard", "smash_core", "grow_return", "break_warden", "line_fight", "ride_sheet"]
 
-var t := T.new("overtime_wake_test")
+var t := T.new(Shares.suite(self))
 var game
 var sighted_at := -1.0
 var away := 0.0
@@ -63,7 +67,11 @@ func _run() -> void:
 	game.player.source = Intent.Scripted.new()
 	game.events.warden_sighted.connect(func(_stage): sighted_at = away)
 	# --stages=3,4 looks at those only.
-	var stages := range(1, PARKS.size())
+	var share := Shares.mine(self, FILES)
+	if share == 0:
+		Shares.all_there(t, FILES, STAGES.size())
+		var _every := t.eq("the files together roll up in every park", STAGES[0] + STAGES[1], range(1, PARKS.size()))
+	var stages: Array = STAGES[share]
 	for arg in args:
 		if arg.begins_with("--stages="):
 			stages = Array(arg.trim_prefix("--stages=").split_floats(",")).map(func(n): return int(n))
@@ -93,8 +101,9 @@ func _run() -> void:
 	t.check("other machines were on that ground", others > 0, str(others))
 	if 6 in stages:
 		t.check("the Crown's job was its camp", jobs.get(6) == ["enemy_camp"], str(jobs))
-	await _crew_goes_first()
-	await _crew_comes_after_the_wake()
+	if share == 1:
+		await _crew_goes_first()
+		await _crew_comes_after_the_wake()
 	ShiftVariants.clear_force()
 	game.queue_free()
 	await process_frame
