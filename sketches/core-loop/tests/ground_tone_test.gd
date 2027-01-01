@@ -1,4 +1,5 @@
 # smoke: fixed-fps=60
+# slow: it starts the whole game and builds a park of each ground it asks about
 extends SceneTree
 
 # What the game itself hands on: a landing's ring has the ground's tone, shot chips are told the ground, a sky park's

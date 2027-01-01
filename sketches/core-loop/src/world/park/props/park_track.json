@@ -546,8 +546,8 @@
    "id": "firing_3",
    "template": "firing",
    "at": [
-    190.0,
-    30.0
+    196.0,
+    40.4
    ],
    "yaw_deg": 126.6,
    "near": "the fire it feeds"
@@ -606,8 +606,8 @@
    "id": "waste_9",
    "template": "waste",
    "at": [
-    112.0,
-    -2.0
+    108.5,
+    0.0
    ],
    "yaw_deg": -102.8,
    "near": "the way past"
@@ -717,7 +717,7 @@
    "template": "mending",
    "at": [
     -44.0,
-    110.0
+    122.0
    ],
    "yaw_deg": -58.0,
    "near": "the way past"
@@ -747,7 +747,7 @@
    "template": "glazing",
    "at": [
     4.0,
-    80.0
+    68.0
    ],
    "yaw_deg": 122.0,
    "near": "the pots it names"
