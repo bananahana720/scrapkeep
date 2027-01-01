@@ -318,6 +318,11 @@ func soa_finish_swarm_scatter_fast(slot_tick: int, elapsed: float, move_dt: floa
 	_apply_hover(move_dt, desired, ground)
 
 
+# A rack that has called its dive flies it with every step, all of it.
+func needs_whole_step() -> bool:
+	return super() or swarm != null and swarm.state in [swarm.State.LOCKED, swarm.State.DIVING]
+
+
 func _apply_hover(delta: float, horizontal: Vector3, ground: float) -> void:
 	var pos := global_position
 	var hover := HOVER_HIGH if swarm != null and swarm.flying_high() else HOVER

@@ -2,6 +2,7 @@ extends Control
 
 # Marks read the picture after every camera correction of the frame, or they trail their target.
 const AFTER_LENS := 120
+const CrowdPace := preload("res://src/core/crowd_pace.gd")
 const StrikeRing := preload("res://src/ui/strike_ring.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
@@ -1686,11 +1687,11 @@ func _process(delta: float) -> void:
 	_step_arch_seen(delta)
 	var combat = game.get("combat")
 	var sh = combat.get("spatial_hash") if combat != null else null
-	var horde_cap = combat.get("HORDE_NEAR_CAP") if combat != null else null
-	var horde_on: bool = sh != null and horde_cap != null and sh.size() > int(horde_cap)
+	var about: int = sh.size() if sh != null else 0
+	var horde_on := about > CrowdPace.FROM
 	if horde_on and delta > 0.0:
 		_markers_accum += delta
-		if _markers_accum < 0.064:
+		if _markers_accum < (0.064 if about > CrowdPace.HORDE_FROM else 0.028):
 			return
 		delta = _markers_accum
 	_markers_accum = 0.0

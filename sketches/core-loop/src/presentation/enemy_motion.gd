@@ -359,7 +359,7 @@ static func pop_shift_tag(enemy: Node3D, kind: String, direction: Vector3, land 
 	if enemy == null or enemy.get_parent() == null or not _is_ordinary_kind(kind):
 		return null
 	_prune_live_tags()
-	var horde_on := enemy.is_inside_tree() and enemy.get_tree() != null and enemy.get_tree().root != null and bool(enemy.get_tree().root.get_meta("horde_active", false))
+	var horde_on := enemy.is_inside_tree() and enemy.get_tree() != null and enemy.get_tree().root != null and bool(enemy.get_tree().root.get_meta("crowd_paced", false))
 	var cap := mini(tag_cap(), 3) if horde_on else tag_cap()
 	while _live_tags.size() >= cap:
 		var oldest: Node = _live_tags.pop_front()

@@ -3037,6 +3037,7 @@ static func set_motion_statics(on: bool) -> void:
 			script.set(prop, 0.0 if on else 1.0)
 		else:
 			script.set(prop, on)
+	RenderingServer.global_shader_parameter_set("cloth_sway", 0.0 if on else 1.0)
 	if ResourceLoader.has_cached(SCENERY_PATHS["spillway_scenery"]):
 		(load(SCENERY_PATHS["spillway_scenery"]) as GDScript).set_water_calm(on)
 	else:

@@ -7,11 +7,11 @@ extends RefCounted
 # brought, the rest is given back along its way in the first second on the deck.
 # A ball that fell so far out that no arc reaches a deck is carried in along the net first.
 # A place ahead of the ball always goes before one behind it. With nothing ahead the ball swings round and comes back in.
-# For a ball with little speed of its own, a deck that comes before the one it last rolled on goes after all others. Last of
+# A deck that comes before the one it last rolled on goes after all others, unless a fast ball heads for it. Last of
 # all goes the landmark's deck, for every ball that last rolled on another one: a fall should not start the park's last
-# fight. Only a ball that has rolled on the deck before it, and then falls time after time without coming to a deck it does
-# not know, may go over. And one lucky catch: whoever leaps from the deck before it straight at the landmark's and falls
-# short beyond the middle of the gap is thrown on to it. While that fight runs nothing is left to start, and a hard hit must not cost the player the fight:
+# fight. Only a ball that has rolled on the deck before it, and then falls time after time without coming to a deck it does not
+# know, may go over. So may one that falls once more than that and came to new decks only because
+# the net threw it there. And one lucky catch: whoever leaps from the deck before it straight at the landmark's and falls short beyond the middle of the gap is thrown on to it. While that fight runs nothing is left to start, and a hard hit must not cost the player the fight:
 # then the landmark's deck is a deck like any other, and every ball that last rolled on it comes back to it.
 
 const LandingPlaces := preload("res://src/world/park/landing_places.gd")
@@ -65,6 +65,7 @@ const FLIGHT_MOST_S := 7.0
 # So long after it left the ground the ball should be back on it, the throw itself included: after a deep fall the flight gets
 # shorter, if it can.
 const BACK_S := 9.6
+const HALF_BACK_S := BACK_S * 0.5
 # After so long in the air there is no time left to roll away from a deck for a flatter arc.
 const ROOM_UNTIL_S := 3.2
 const SLOPE_M := 4.0
@@ -74,7 +75,9 @@ const SOLVED_M := 0.5
 const MISSES_M := 3.0
 const LANDS_WITHIN_M := 12.0
 const LEVEL_M := 2.0
+# A little behind still counts as ahead, but not on the deck the ball left. One the park has gone past must lie well ahead.
 const AHEAD_DOT := -0.1736
+const BACK_DOT := 0.5
 const OWN_WAY_SPEED := 6.0
 # A ball that hit a cliff comes off it backwards, no faster than this. It goes by where the pilot faces.
 const REBOUND_SPEED := 14.0
@@ -97,6 +100,8 @@ const TRIES_A_TICK := 4
 const APART_M := 40.0
 # How the net rolls a ball out from under a wall.
 const ROLLS := 3
+# After a deep fall there is time for one, or the ball comes back to the ground too late.
+const ROLLS_LATE := 1
 # With nothing in reach after those it goes on as often as this: a roll can end under the next wall, and to throw the ball
 # straight up and catch it again takes longer than ten rolls.
 const ROLLS_MOST := 5
@@ -144,6 +149,8 @@ const TOUCH_M := 1.6
 const DECK_EVERY_M := 24.0
 # With this many falls in a row and no new deck between them, a ball may go over to the landmark's.
 const FALLS_TO_GO_OVER := 3
+# And with this many if the net threw it onto every new deck between them.
+const FALLS_ON_TO_GO_OVER := 4
 # The net reaches further than the park, but not past the end of the map. There it holds a ball back while it hangs.
 const RIM_ACCEL := 120.0
 const RIM_SPARE_M := 5.0
@@ -169,6 +176,9 @@ var _caught := Vector2.ZERO
 var _known := {}
 var _asked := Vector3.INF
 var _falls := 0
+# The same since it came to a new one by itself, and whether the net threw it to where it comes down next.
+var _falls_on := 0
+var _set_down := false
 var _fight_on := false
 var _gate := Vector2.INF
 var _inside := Rect2()
@@ -282,6 +292,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_f
 		_stop_accel = maxf(CATCH_ACCEL, velocity.y * velocity.y / (2.0 * CATCH_DEPTH_M))
 		facts.append(CATCH)
 		_falls += 1
+		_falls_on += 1
 	if velocity.y > -PAY_FALL and ball.y > _net_y:
 		var deck := _ground(ball)
 		if deck > _net_y and ball.y < deck + TOUCH_M:
@@ -417,6 +428,8 @@ func _know_deck(ball: Vector3) -> void:
 	if not _known.has(deck):
 		_known[deck] = true
 		_falls = 0
+		_falls_on = _falls_on if _set_down else 0
+	_set_down = false
 
 
 # Whether the ball left the deck before the landmark's in a leap at it and fell beyond the middle of that gap.
@@ -436,7 +449,7 @@ func _leapt_over(from_deck: int) -> bool:
 
 
 func _may_go_over() -> bool:
-	return _falls >= FALLS_TO_GO_OVER and _known.has(_landings.deck_before)
+	return (_falls >= FALLS_TO_GO_OVER or _falls_on >= FALLS_ON_TO_GO_OVER) and _known.has(_landings.deck_before)
 
 
 func _ground(ball: Vector3) -> float:
@@ -500,9 +513,9 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 			last.append(key)
 		elif lucky and _landings.deck[i] == _landings.landmark_deck:
 			ahead.append(key)
-		elif keeps_order and from_deck >= 0 and _landings.is_back(from_deck, _landings.deck[i]):
+		elif (keeps_order or dot < BACK_DOT) and from_deck >= 0 and _landings.is_back(from_deck, _landings.deck[i]):
 			passed.append(key)
-		elif dot >= AHEAD_DOT and not lucky:
+		elif dot >= (0.0 if _landings.deck[i] == from_deck else AHEAD_DOT) and not lucky:
 			ahead.append(key)
 		else:
 			var road := _onward[i] - Vector2(place.x, place.z)
@@ -554,9 +567,9 @@ func _look(ball: Vector3, velocity: Vector3) -> bool:
 				_too_close = _leapt_at if _leapt_at.is_finite() else _too_close
 				_ranked.clear()
 				return false
-		# Only decks it has already passed are left: first roll out from under this one, as often as there is a roll. With no
+		# Only decks it has already passed are left: first roll out from under this one, as often as there is a roll and time. With no
 		# other deck near there is nothing to roll out for.
-		if k == _onward_left and _onward_near and _onward_left < _spared_left and _rolls < ROLLS:
+		if k == _onward_left and _onward_near and _onward_left < _spared_left and _rolls < (ROLLS if _aloft <= ROOM_UNTIL_S else ROLLS_LATE):
 			_ranked.clear()
 			return false
 		# Only the landmark's deck is left. A slow way to another one goes before it, and so does one roll if another is
@@ -568,7 +581,7 @@ func _look(ball: Vector3, velocity: Vector3) -> bool:
 				return true
 			if _late.is_finite() and _try(ball, velocity, _late, 0.0, true):
 				return true
-			if _others_near and _rolls == 0:
+			if _others_near and _rolls < (ROLLS if _aloft <= HALF_BACK_S else 1):
 				_ranked.clear()
 				return false
 		var place := _places[_ranked[k]]
@@ -696,6 +709,7 @@ func _throw(delta: float, ball: Vector3, velocity: Vector3) -> Vector3:
 	state = THROWING
 	if not _thrown:
 		facts.append(THROW)
+	_set_down = true
 	_thrown = true
 	return _drive(delta, ball, velocity)
 

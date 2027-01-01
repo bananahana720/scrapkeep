@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo (three whole games at once, at 60, 90 and 120 Hz)
 
 # A park with an air row (park_islands) gives every ball a sail and throws it back out of the net.
 #   - a ball that never touches Space rolls off the first deck, is thrown, and stands on the next one;
@@ -12,7 +13,8 @@ extends SceneTree
 #   - Space lets go of a cable, and so does a wall across it;
 #   - a machine under the net is gone;
 #   - 60, 90 and 120 Hz give the same flight.
-# Each rate runs in its own child with isolated saves, and the starts under the next deck in one more.
+# Each rate runs in its own child with isolated saves. The starts under the next deck are open_sky_spread_test.gd's and
+# open_sky_spread_odd_test.gd's.
 # PLANT --plant-poor-net -> [caught far from any cliff, it has its speed back]: a landed ball gets a fifth less of its speed back at 60 Hz
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -22,13 +24,18 @@ const CatchNet := preload("res://src/world/catch_net.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
+const Shares := preload("res://tests/support/shares.gd")
 const T := preload("res://tests/support/t.gd")
 
+# The other five fly the first jump and a deck never seen, the sail and the cable, the tram and the landmark's deck, and the starts under the next deck in two halves.
+const FILES := ["open_sky_test", "open_sky_jump_test", "open_sky_sail_test", "open_sky_tram_test", "open_sky_spread_test", "open_sky_spread_odd_test"]
 const RATES := [60, 90, 120]
 const TICK := 0.0125
 const STAGE := 5
 const NEXT_DECK := Rect2(-70.0, -514.0, 140.0, 130.0)
-const LIP := Vector3(0.0, 102.5, -640.0)
+# Over open sky, 40 m beside the stepping stone that stands in the first jump.
+const BESIDE_THE_STONE_X := 40.0
+const LIP := Vector3(BESIDE_THE_STONE_X, 102.5, -640.0)
 const ROUND_DECK := Vector2(0.0, 520.0)
 const ROUND_DECK_M := 206.0
 const ON_THE_LOOM := Vector2(-17.0, 60.0)
@@ -39,14 +46,19 @@ const IN_THE_BOWL := Vector2(140.0, 560.0)
 const SPREAD_FROM := Vector3(50.0, 60.0, -595.0)
 const BESIDE_THE_TRAM := Vector3(30.0, 60.0, -595.0)
 const SPREAD_M := [-9.0, -8.0, -7.0, -6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0]
-const LEAST_JUDGED := 6
+# Each half of them flies every other start, and of those so many.
+const LEAST_JUDGED := 3
 const POOR_NET := "--plant-poor-net"
 
-var _t := T.new("open_sky_test")
+var _t := T.new(Shares.suite(self))
 var _g
 var _hz := 0
 var _out := {}
-var _spread_only := false
+# Which half of the starts under the next deck this child flies, 0 or 1. Without one it flies all the rest.
+var _spread_half := -1
+var _jump_only := false
+var _sail_only := false
+var _tram_only := false
 var _cable_takes := []
 
 
@@ -54,7 +66,11 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--hz="):
 			_hz = int(arg.trim_prefix("--hz="))
-		_spread_only = _spread_only or arg == "--spread"
+		_jump_only = _jump_only or arg == "--jump"
+		_sail_only = _sail_only or arg == "--sail"
+		_tram_only = _tram_only or arg == "--tram"
+		if arg.begins_with("--spread="):
+			_spread_half = int(arg.trim_prefix("--spread="))
 	if _hz == 0:
 		_compare.call_deferred()
 	else:
@@ -62,15 +78,17 @@ func _initialize() -> void:
 
 
 func _compare() -> void:
+	Shares.all_there(_t, FILES)
 	_tram_keeps_a_wish()
 	var base := OS.get_user_data_dir().path_join("open-sky-%d" % OS.get_process_id())
 	var jobs := []
-	for part: Array in [[], ["--spread"]]:
-		for hz: int in RATES:
-			var args := ["--hz=%d" % hz] + part
-			if T.plant_active(POOR_NET):
-				args.append(POOR_NET)
-			jobs.append({"script": "res://tests/open_sky_test.gd", "home": base.path_join(str(jobs.size())), "args": args})
+	# A poor net is flown at 60 Hz only, so there is no other rate to compare it with.
+	var poor: bool = T.plant_active(POOR_NET)
+	for hz: int in [60] if poor else RATES:
+		var args := ["--hz=%d" % hz] + _part()
+		if poor:
+			args.append(POOR_NET)
+		jobs.append({"script": "res://tests/open_sky_test.gd", "home": base.path_join(str(jobs.size())), "args": args})
 	var seen := []
 	for result: Dictionary in ChildRuns.run(jobs, 480.0, RATES.size()):
 		var numbers := {}
@@ -79,12 +97,17 @@ func _compare() -> void:
 				numbers = JSON.parse_string(line.trim_prefix("OPEN_SKY "))
 			elif "-> FAIL" in line or "SCRIPT ERROR" in line or line.begins_with("SPREAD ") or line.begins_with("LONG_TRAM "):
 				print(line)
-		_t.check("%d Hz child %s" % [RATES[seen.size() % RATES.size()], " ".join(jobs[seen.size()]["args"])], result["code"] == 0 and not result["timed_out"] and not numbers.is_empty(), str(numbers))
+		_t.check("%d Hz child %s" % [RATES[seen.size()], " ".join(jobs[seen.size()]["args"])], result["code"] == 0 and not result["timed_out"] and not numbers.is_empty(), str(numbers))
 		seen.append(numbers)
 	ChildRuns.remove_tree(base)
-	_same_at_every_rate(seen.slice(0, RATES.size()))
-	_same_at_every_rate(seen.slice(RATES.size()))
+	if not poor:
+		_same_at_every_rate(seen)
 	quit(_t.verdict())
+
+
+# What the children fly. The other files say their own.
+func _part() -> Array[String]:
+	return []
 
 
 # Against 90 Hz. A start that a cable took there is held against the next rate that judged it.
@@ -131,21 +154,33 @@ func _fly() -> void:
 	for i in 240:
 		await physics_frame
 	_g.run.set_max_hp(99999.0)
-	if _spread_only:
+	if _spread_half >= 0:
 		await _thrown_from_the_cliff()
 		print("OPEN_SKY " + JSON.stringify(_out))
 		quit(_t.verdict())
 		return
-	await _never_touches_space()
-	await _passes_a_deck_it_never_saw()
+	if _jump_only:
+		await _never_touches_space()
+		await _passes_a_deck_it_never_saw()
+		print("OPEN_SKY " + JSON.stringify(_out))
+		quit(_t.verdict())
+		return
+	if _sail_only:
+		await _sails()
+		await _lets_go()
+		await _loses_the_fallen()
+		print("OPEN_SKY " + JSON.stringify(_out))
+		quit(_t.verdict())
+		return
+	if _tram_only:
+		await _rides_the_long_tram()
+		await _passes_a_deck()
+		await _flies_back()
+		await _leaves_the_sky()
+		print("OPEN_SKY " + JSON.stringify(_out))
+		quit(_t.verdict())
+		return
 	await _thrown_once()
-	await _sails()
-	await _lets_go()
-	await _loses_the_fallen()
-	await _rides_the_long_tram()
-	await _passes_a_deck()
-	await _flies_back()
-	await _leaves_the_sky()
 	print("OPEN_SKY " + JSON.stringify(_out))
 	quit(_t.verdict())
 
@@ -186,16 +221,18 @@ func _thrown_once() -> void:
 	await _lands("far from any cliff", Vector3(200.0, 60.0, -640.0), Vector3(6.0, 0.0, 34.0))
 	await _lands("with every deck behind it", Vector3(110.0, 60.0, -690.0), Vector3(40.0, 0.0, 0.0))
 	await _lands("against the cliff of the next deck", Vector3(30.0, 60.0, -560.0), Vector3(0.0, 0.0, 34.0))
-	await _lands("under a high deck", Vector3(0.0, 29.9, -590.0), Vector3(0.0, -40.0, -50.0))
+	await _lands("under a high deck", Vector3(BESIDE_THE_STONE_X, 29.9, -590.0), Vector3(0.0, -40.0, -50.0))
 
 
 # A start on which a cable takes the ball before the second on the deck is over is counted, and its speed is not judged.
 func _thrown_from_the_cliff() -> void:
-	for m: float in SPREAD_M:
+	var starts := range(_spread_half, SPREAD_M.size(), 2).map(func(i: int) -> float: return SPREAD_M[i])
+	for m: float in starts:
 		await _lands("close under the next deck %+.0f m" % m, SPREAD_FROM + Vector3(0.0, 0.0, m), Vector3(0.0, 0.0, 34.0), true)
-	print("SPREAD %d Hz: %d of %d starts judged, a cable took %s" % [_hz, SPREAD_M.size() - _cable_takes.size(), SPREAD_M.size(), _cable_takes])
-	_t.check("enough starts under the next deck are judged", SPREAD_M.size() - _cable_takes.size() >= LEAST_JUDGED, "a cable took %s" % [_cable_takes])
-	await _lands("beside the tramway", BESIDE_THE_TRAM, Vector3(0.0, 0.0, 34.0), true)
+	print("SPREAD %d Hz: %d of %d starts judged, a cable took %s" % [_hz, starts.size() - _cable_takes.size(), starts.size(), _cable_takes])
+	_t.check("enough starts under the next deck are judged", starts.size() - _cable_takes.size() >= LEAST_JUDGED, "a cable took %s" % [_cable_takes])
+	if _spread_half == 1:
+		await _lands("beside the tramway", BESIDE_THE_TRAM, Vector3(0.0, 0.0, 34.0), true)
 
 
 func _lands(where: String, at: Vector3, from: Vector3, until_a_cable := false) -> void:
@@ -433,9 +470,9 @@ func _lets_go() -> void:
 func _loses_the_fallen() -> void:
 	_g.ctx.calm = false
 	_start(Vector3(0.0, 82.0, -440.0), Vector3.ZERO)
-	await _pays_for_a_fall("falls beside the player's deck", Vector3(0.0, 20.0, -560.0), true)
+	await _pays_for_a_fall("falls beside the player's deck", Vector3(BESIDE_THE_STONE_X, 20.0, -560.0), true)
 	_start(Vector3(0.0, 300.0, -560.0), Vector3.ZERO)
-	await _pays_for_a_fall("falls while the player is in the air", Vector3(0.0, 20.0, -590.0), false)
+	await _pays_for_a_fall("falls while the player is in the air", Vector3(BESIDE_THE_STONE_X, 20.0, -590.0), false)
 	_g.ctx.calm = true
 
 

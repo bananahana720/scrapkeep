@@ -17,7 +17,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 
 # Sheets of each park: one for each landing curve, and eight round the Islands' bowl.
-const SHEETS := {"park_islands": 12, "park_crown": 2}
+const SHEETS := {"park_islands": 13, "park_crown": 2}
 # The part of a sheet beside its foot that is felt for ground, and how far under the cloth that may lie.
 const FELT_M := 10.0
 const SINKS_M := 0.4
