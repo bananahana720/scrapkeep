@@ -5,7 +5,8 @@ extends SceneTree
 # down wins in a few minutes; a player who only charges is hurt far more. No line of the fight writes the ball's
 # velocity, the way in it covers is never the only one, and every mark is on the floor long enough to leave.
 # `learner` reads the same floor but sees each thing 0.9 s late, as a first-timer does.
-# `-- reader`, `-- learner`, `-- charger` or `-- idler` runs one player.
+# `-- reader`, `-- learner`, `-- charger` or `-- idler` runs one player. Without one, all four play side by side, each in
+# a game of its own: one after another they take longer than a test may.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -15,6 +16,11 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const MindGuard := preload("res://src/boss/mind_guard.gd")
 
+const ChildRuns := preload("res://tests/trees/child_runs.gd")
+
+# Each player, and how many checks it has to pass.
+const PLAYERS := {"reader": 4, "learner": 2, "charger": 1, "idler": 1}
+const CHILD_SECONDS := 560.0
 const CAP_SECONDS := 420.0
 const CAP_CARELESS := 120.0
 const CIRCLE := 20.0
@@ -32,13 +38,35 @@ var mind
 
 
 func _initialize() -> void:
-	for who in ["reader", "learner", "charger", "idler"]:
+	if OS.get_cmdline_user_args().is_empty():
+		_all_at_once()
+		quit(t.verdict())
+		return
+	for who: String in PLAYERS:
 		if T.plays(who):
 			await _open()
 			await _play(who)
 			game.queue_free()
 			await process_frame
 	quit(t.verdict())
+
+
+func _all_at_once() -> void:
+	var jobs := []
+	for who: String in PLAYERS:
+		jobs.append({"script": "res://tests/mind_rounds_test.gd", "args": [who]})
+	var results := ChildRuns.run(jobs, CHILD_SECONDS, maxi(2, OS.get_processor_count()))
+	for i in results.size():
+		var result: Dictionary = results[i]
+		var who: String = PLAYERS.keys()[i]
+		print(result["log"])
+		var told := ChildRuns.summary(result)
+		var lines: Array = told["checks"]
+		var passed := lines.filter(func(line: String) -> bool: return line.ends_with(" -> PASS")).size()
+		var errors: Array = told["errors"]
+		var clean: bool = not result["timed_out"] and errors.is_empty() and String(result["log"]).contains("%s | ended" % who)
+		var _ok := t.check("the %s played to the end and passed" % who, clean and passed == int(PLAYERS[who]) and not lines.any(func(line: String) -> bool: return line.ends_with(" -> FAIL")),
+			"%d of %d, %.0f s, timed out %s, %s" % [passed, PLAYERS[who], result["seconds"], result["timed_out"], errors.slice(0, 2)])
 
 
 func _open() -> void:
@@ -168,5 +196,7 @@ func _play(who: String) -> void:
 	elif who == "learner":
 		t.check("a first-timer wins too", mind.routed(), "phase %d after %.0f s" % [mind.phase, clock])
 		t.check("and is hurt on the way", hits.size() >= 1, "%d hits" % hits.size())
+	elif who == "charger":
+		var _ok := t.check("one who only rams never sees the last round", mind.active() and mind.phase < 4, "phase %d after %.0f s" % [mind.phase, clock])
 	elif who == "idler":
 		t.check("a ball that sits still is hit again and again", hits.size() >= 10, "%d hits" % hits.size())
