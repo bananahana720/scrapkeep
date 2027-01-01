@@ -89,23 +89,13 @@ var _shown_time := -1
 var _iron := _paint(Color(0.2, 0.2, 0.22))
 var _lamp_lit := _paint(Palette.LEDGER_CREAM)
 var _lamp_made := _paint(Palette.ARC)
-var _piece := _piece_paint()
+# Cream as everything that can be used. It glows enough to stand out before a dark wall and is still shaded.
+var _piece := Palette.solid(Palette.LEDGER_CREAM, PIECE_GLOW)
 
 
 static func _paint(color: Color) -> StandardMaterial3D:
 	var out := Palette.unshaded(color)
 	Palette.fade_scenery(out)
-	return out
-
-
-# Cream as everything that can be used, lit enough by itself to stand out before a dark wall and still shaded.
-static func _piece_paint() -> StandardMaterial3D:
-	var out := StandardMaterial3D.new()
-	out.albedo_color = Palette.LEDGER_CREAM
-	out.roughness = 0.6
-	out.emission_enabled = true
-	out.emission = Palette.LEDGER_CREAM
-	out.emission_energy_multiplier = PIECE_GLOW
 	return out
 
 
