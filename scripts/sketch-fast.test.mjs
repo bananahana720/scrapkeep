@@ -1567,10 +1567,10 @@ const scriptError = () => console.error("SCRIPT ERROR: planted");
 console.log("[the wall holds] -> " + (bad ? "FAIL" : "PASS"));
 if (bad) {
   if (name === "broken") {
-    await sleep(100);
+    await sleep(100); // quirk: waits: the error has to come after the red, inside the lane's short wait
     scriptError();
   }
-  await sleep(name === "settled" ? 10_000 : 1500);
+  await sleep(name === "settled" ? 10_000 : 1500); // quirk: waits: this is the rest of the game that the lane may cut
   writeFileSync(${JSON.stringify(dir)} + "/" + name + ".ended", "");
 }
 if (name === "plants_errors") scriptError();
