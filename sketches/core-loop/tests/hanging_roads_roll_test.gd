@@ -17,6 +17,7 @@ const T := preload("res://tests/support/t.gd")
 const PARKS: Array[String] = ["park_islands", "park_crown"]
 # Rows that are one road, in the order they are ridden. The ride goes this way only.
 const CHUTE: Array[String] = ["storm_chute_head", "storm_chute", "storm_chute_foot"]
+# Every road is open so far to each side. The Crown's are wider: further out its chute's foot still slows a ball.
 const OFFSETS: Array[float] = [-7.0, -3.5, 0.0, 3.5, 7.0]
 const SPEEDS: Array[float] = [18.0, 40.0]
 const BEFORE_M := 12.0
