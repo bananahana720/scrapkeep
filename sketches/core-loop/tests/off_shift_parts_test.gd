@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/combat/off_shift.gd _measure_slack
+# guards: src/combat/off_shift.gd _swing_slack
 # A beaten heavy machine can lose a part while it is still falling. Its wreck lies down without it and raises no error.
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "unsafe_cast", "return_value_discarded")
 const Game := preload("res://src/game.gd")
