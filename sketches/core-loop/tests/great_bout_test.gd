@@ -90,9 +90,9 @@ func _initialize() -> void:
 			for i in 90:
 				lone.step(1.0 / 90)
 			off_by = maxf(off_by, said.distance_to(lone.at) * (2.0 if T.plant_active("--plant-late-shadow") else 1.0) + (GreatBout.RADIUS if T.plant_active("--plant-late-shadow") else 0.0))
-		t.check("phase %d: its shadow lies where it comes a second later" % (phase + 1), off_by < GreatBout.RADIUS, "%.1f m" % off_by)
+		var _lies := t.check("phase %d: its shadow lies where it comes a second later" % (phase + 1), off_by < GreatBout.RADIUS, "%.1f m" % off_by)
 		lone.state = GreatBout.THROWN
-		t.check("phase %d: in the air it has no shadow before it" % (phase + 1), lone.soon(1.0, 4).is_empty())
+		var _none := t.check("phase %d: in the air it has no shadow before it" % (phase + 1), lone.soon(1.0, 4).is_empty())
 		lone.queue_free()
 
 	var hand := Hand.new()

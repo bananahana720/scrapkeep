@@ -23,8 +23,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_game = Game.new()
 	_game.test_mode = true
-	# old map: an even floor with nothing in the lane, the rule is the same on every floor
-	_game.table = "slice"
+	_game.table = "slice"  # old map: an even floor with nothing in the lane, and the rule is the same on every floor
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
