@@ -307,6 +307,12 @@ const ENTRIES := [
 		"text": "Fire your ultimate while a machine holds you. The hold breaks as it starts.",
 	},
 	{
+		"id": "strike_back", "name": "Strike Back",
+		"hint": "Whoever dents you still has some of your health.",
+		"clue": "a blow taken + a quick ram on the machine that dealt it",
+		"text": "Ram at speed, slam or time a shot on the machine that hit you within 6 seconds. You win back most of that blow. An elite, a Warden or a boss pays for any blow.",
+	},
+	{
 		"id": "armour_plated", "name": "Plated",
 		"hint": "Some crews shrug off a plain hit.",
 		"clue": "any hit on a plated crew",
@@ -441,6 +447,7 @@ const DETECTORS := {
 	"set_piece_core": {"kind": "", "script": "res://src/combat/combat.gd"},
 	"set_piece_cash_in": {"kind": "", "script": "res://src/combat/ultimate.gd"},
 	"set_piece_breakout": {"kind": "", "script": "res://src/combat/ultimate.gd"},
+	"strike_back": {"kind": "", "script": "res://src/combat/combat.gd"},
 	"armour_plated": {"kind": "drill_crew", "script": "res://src/combat/combat.gd"},
 	"armour_wet": {"kind": "chaser", "script": "res://src/combat/combat.gd"},
 	"cannon_lane_charge": {"kind": "", "script": "res://src/combat/combat.gd"},

@@ -1,6 +1,7 @@
 extends SceneTree
 # F6 2026-10-04: magnet_break and the Warden cap stomp are gone with the plating fight.
 
+const RunState := preload("res://src/core/run_state.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -212,6 +213,15 @@ func _w9_tricks() -> void:
 	# 2026-10-17 (damage families, PR #65): a hit past the rig's plating reads its armour.
 	_combat.strike(rig, "test_bolt", 40.0, "", "weapon")
 	_report("armour_plated", _combat.discovered.has("armour_plated"), "a full hit on a plated drill crew reads it")
+
+	var striker: Node3D = _w9_spawn("line_cutter", home + Vector3(14.0, 0.0, 6.0))
+	var run: RunState = _game.run
+	run.hp = run.max_hp
+	run.damage(run.max_hp * 0.2, "test", {"by": striker})
+	var open: float = run.wound()
+	var hit: Callable = Callable(_combat, "strike")
+	var _told: Variant = hit.call(striker, "ram", 30.0)
+	_report("strike_back", "strike_back" in _combat.discovered, "a ram on the machine that just hit the ball wins health back (%.1f open)" % open)
 
 	var cutter: Node3D = _w9_spawn("line_cutter", home + Vector3(-10.0, 0.0, 8.0))
 	cutter._warn(_w9_to(cutter))

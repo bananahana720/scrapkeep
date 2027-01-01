@@ -86,6 +86,10 @@ var _seen_wardens := {}
 var stage_time := 0.0
 var since_damage := 99.0
 var _big_hit_wait := 0.0
+# What the last blow left open: how much can be won back, the seconds left, and who dealt it.
+var _wound := 0.0
+var _wound_left := 0.0
+var _wound_by := 0
 var retries := 0
 var over := false
 var bot_driven := false
@@ -289,6 +293,9 @@ func begin(chosen_class: Resource) -> void:
 		_tallies[key] = 0
 	stage_time = 0.0
 	since_damage = 99.0
+	_wound = 0.0
+	_wound_left = 0.0
+	_wound_by = 0
 	_big_hit_wait = 0.0
 	retries = 0
 	over = false
@@ -352,6 +359,7 @@ func advance(delta: float, rolling := true, big_fight := false) -> void:
 	consumable_grace_left = maxf(0.0, consumable_grace_left - maxf(0.0, delta))
 	since_damage += delta
 	_big_hit_wait = maxf(0.0, _big_hit_wait - delta)
+	_wound_left = maxf(0.0, _wound_left - delta)
 	if since_damage > REGEN_DELAY * ChallengeDials.f("pilot.regen_delay_mult") and hp < max_hp and (rolling or not regen_needs_roll()):
 		var share := ChallengeDials.f("pilot.regen_calm_mult")
 		if big_fight:
@@ -398,7 +406,7 @@ func lose_scrap(amount: int, at: Vector3, cause: String) -> int:
 
 func reset_metrics() -> void:
 	metrics = {"fresh": 0.0, "hit_loss": 0.0, "wear_loss": 0.0, "recovered": 0.0, "destroyed": 0.0,
-		"expired": 0.0, "hull_damage": 0.0, "class_changes": 0, "class_drops": 0, "min_heft": -1.0, "heft_at_hits": [], "reverse_seconds": 0.0, "arena_destroyed": 0.0}
+		"expired": 0.0, "hull_damage": 0.0, "won_back": 0.0, "class_changes": 0, "class_drops": 0, "min_heft": -1.0, "heft_at_hits": [], "reverse_seconds": 0.0, "arena_destroyed": 0.0}
 
 
 func heft() -> float:
@@ -811,6 +819,36 @@ func mend_piece(at := Vector3.INF) -> void:
 	heal(max_hp * DamageRule.PIECE_MEND_SHARE, at)
 
 
+func _open_wound(hull: float, by: Variant) -> void:
+	if not alive() or hull < max_hp * DamageRule.WOUND_LEAST:
+		return
+	_wound = hull * DamageRule.WOUND_SHARE
+	_wound_left = DamageRule.WOUND_S
+	var dealer: Object = by if is_instance_valid(by) else null
+	_wound_by = dealer.get_instance_id() if dealer != null else 0
+
+
+## The health that striking back would win now, 0 when no wound is open.
+func wound() -> float:
+	return minf(_wound, max_hp - hp) if _wound_left > 0.0 and alive() else 0.0
+
+
+## Whether `body` dealt the blow whose wound is open.
+func wounded_by(body: Node3D) -> bool:
+	return wound() > 0.0 and body.get_instance_id() == _wound_by
+
+
+## The ball's own hard hit on `body`. It wins the open wound back when `body` dealt it or is `heavy`; returns how much.
+func strike_back(body: Node3D, heavy: bool) -> float:
+	var won := wound()
+	if won <= 0.0 or not heavy and not wounded_by(body):
+		return 0.0
+	_wound_left = 0.0
+	heal(won, body.global_position)
+	metrics["won_back"] += won
+	return won
+
+
 func big_hit_open() -> bool:
 	return alive() and not shielded() and _big_hit_wait <= 0.0001
 
@@ -853,6 +891,7 @@ func damage(amount: float, source: String, blow := {}) -> void:
 	var hull := before - hp
 	_try_death_save()
 	since_damage = 0.0
+	_open_wound(hull, blow.get("by"))
 	_tell(amount, source, blow, amount, hull)
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
@@ -923,6 +962,7 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 		hp = after
 	var hull := before - hp
 	_try_death_save()
+	_open_wound(hull, blow.get("by"))
 	_tell(amount, source, blow, left, hull, absorbed)
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
@@ -1273,6 +1313,7 @@ func enter_stage(index: int) -> void:
 
 func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: float) -> void:
 	stage_time = 0.0
+	_wound_left = 0.0
 	_big_hit_wait = 0.0
 	_snapshot = {
 		"stage": stage,
@@ -1401,6 +1442,9 @@ func restore() -> void:
 	_parts_ref.bind_run(self)
 	stage_time = 0.0
 	since_damage = 99.0
+	_wound = 0.0
+	_wound_left = 0.0
+	_wound_by = 0
 	_big_hit_wait = 0.0
 	retries += 1
 	over = false
@@ -1880,6 +1924,9 @@ func from_entrance_doc(doc) -> bool:
 	over = false
 	stage_time = 0.0
 	since_damage = 99.0
+	_wound = 0.0
+	_wound_left = 0.0
+	_wound_by = 0
 	_big_hit_wait = 0.0
 	_stage_starts = {}
 	part_offers = doc.get("part_offers", {}).duplicate()

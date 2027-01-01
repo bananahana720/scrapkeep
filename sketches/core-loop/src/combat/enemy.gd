@@ -1260,6 +1260,16 @@ func flash() -> void:
 	_paint_flash()
 
 
+# The blow it lit up for turned out to cost it nothing.
+func put_out() -> void:
+	if _flash <= 0.0:
+		return
+	_flush_soa_clocks()
+	_flash = 0.0
+	soa_dirty = true
+	_paint_flash()
+
+
 # Where the blow being told of landed, or else the side the ball is on, in this body's own space.
 func _struck_spot() -> Vector3:
 	var at: Vector3 = _impact_look.get("at", Vector3.INF)
@@ -2375,12 +2385,12 @@ func _come_onto_ball() -> void:
 		_ram_owed = rams and not player.touches(self)
 
 
-# Whether it stays solid where a common machine would let the ball pass (fast_solids.gd).
 # Beaten, its body lies down where it is and later leaves. All others fly apart.
 func body_stays() -> bool:
 	return OffShift.manner_of(kind) != ""
 
 
+# Whether it stays solid where a common machine would let the ball pass (fast_solids.gd).
 func is_big_body() -> bool:
 	return _Roster.is_warden_or_boss(kind)
 
