@@ -63,4 +63,8 @@ test("a check that misses the fault is deaf, a script that does not load says no
   assert.equal(await go([{ ok: false, output: "Parse Error: x" }]), "none");
   assert.equal(await go([{ ok: false, timedOut: true }]), "none");
   assert.equal(await go([{ ok: true }], [two[1]]), "none");
+  const four = ["first", "setUp", "warm", "last"].map((name) => ({ name, isNamed: true }));
+  const green = () => [{ ok: true }, { ok: true }, { ok: true }, { ok: true }];
+  assert.equal(await go(green(), four), "none");
+  assert.equal(await go(green(), four.slice(1)), "deaf");
 });

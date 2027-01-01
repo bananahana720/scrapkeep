@@ -64,13 +64,13 @@ export function emptied(file, text, name) {
 const noticed = (run) =>
   !run.ok && !run.timedOut && !/Parse Error|SyntaxError|Failed to load/.test(run.output ?? "");
 
-// quirk: "deaf" means that it calls some by name and notices none, "none" that there was nothing to ask.
+// quirk: "deaf" means that each one it calls by name was tried and none was noticed, "none" that there was nothing to ask.
 export async function plantEmpty(
   name,
   functions,
   { runOne, plant, log, most = 3, limitMs = Infinity },
 ) {
-  let isDeaf = false;
+  let unnoticed = 0;
   const until = Date.now() + limitMs;
   for (const fault of functions.slice(0, most)) {
     if (Date.now() > until) break;
@@ -87,7 +87,8 @@ export async function plantEmpty(
     }
     if (!run.ok) continue;
     log(`  ${name} stays green when ${fault.name}() does nothing`);
-    isDeaf ||= fault.isNamed;
+    if (fault.isNamed) unnoticed++;
   }
-  return isDeaf ? "deaf" : "none";
+  const named = functions.filter((fault) => fault.isNamed).length;
+  return named > 0 && unnoticed === named ? "deaf" : "none";
 }

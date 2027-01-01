@@ -29,7 +29,7 @@ A change to what the player sees also needs somebody who looked at it, or a word
 It is a claim, so it is printed as one. A change after it needs a new line.
 
 A test that is red only because it calls something the change adds has to notice a planted fault as well: up to three
-functions that the change adds do nothing, one after the other. It fails when it calls one of them by name and notices none.
+functions that the change adds do nothing, one after the other. It fails when it notices none and every one it calls by name was tried.
 With no such function to empty the test is let through, labelled WEAK, not proven.
 
   --node    only the checks that run without the game, and the questions whether there is a check and who looked
