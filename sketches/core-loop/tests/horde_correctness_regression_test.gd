@@ -183,15 +183,15 @@ func _test_lod_bands() -> void:
 		other.set_hitstop_frozen(true)
 	for i in 3:
 		await physics_frame
-	_t.eq("A near fighter stays near just inside 55 m", probes[0].lod_tier, EnemyBase.LodTier.NEAR)
-	_t.eq("Beyond 55 m a fighter switches to mid", probes[1].lod_tier, EnemyBase.LodTier.MID)
+	var _near: bool = _t.check("A near fighter stays whole just inside 55 m", probes[0].is_whole() and not probes[0].is_proxy_rendered())
+	var _beyond: bool = _t.check("Beyond 55 m a fighter joins the middle rank", probes[1].lod_tier == EnemyBase.LodTier.MID and not probes[1].is_whole())
 	_t.eq("A fighter stays mid just inside 120 m", probes[2].lod_tier, EnemyBase.LodTier.MID)
 	_t.eq("Beyond 120 m a fighter switches to far", probes[3].lod_tier, EnemyBase.LodTier.FAR)
 	_t.check("The mid fighter remains hittable before its far proxy takes over",
 		probes[2].get_collision_layer_value(3) and not probes[3].get_collision_layer_value(3))
 	probes[0].global_position = ball + Vector3.RIGHT * 80.0
 	for i in 130:
-		if probes[0].lod_tier == EnemyBase.LodTier.MID:
+		if not probes[0].is_whole():
 			break
 		await physics_frame
 	var proxy_batch := _game.find_child("HordeFarProxy_chaser", true, false) as MultiMeshInstance3D
