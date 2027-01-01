@@ -107,6 +107,7 @@ func _run() -> void:
 		await _goes_off_shift(kind)
 	for kind in LIE:
 		await _lies_on_the_ground(kind)
+	await _loses_a_part_as_it_falls()
 	await _falls_where_no_ground_is()
 	await _paint_comes_off()
 	for kind in ["plated_brute", "ballast_heavy"]:
@@ -149,6 +150,29 @@ func _beat(kind: String, away := 14.0, put_back := false) -> Node3D:
 		if not before.has(node):
 			return node
 	return null
+
+
+# What hung from it is taken away before it lies. It lies down all the same, and an error here would come every step.
+func _loses_a_part_as_it_falls() -> void:
+	var before := OffShift.standing(self)
+	var enemy: Node3D = game.combat.spawn_enemy("prop_crew", game.ctx.terrain.drop_point(ball.x + 14.0, ball.z, 1.5))
+	await _frames(0.3)
+	enemy.take_damage(99999.0)
+	var bodies: Array[Node] = []
+	for i in 90:
+		await physics_frame
+		bodies.assign(OffShift.standing(self).filter(func(node: Node) -> bool: return not before.has(node)))
+		if not bodies.is_empty():
+			break
+	t.eq("one lies down that will lose a part", bodies.size(), 1)
+	if bodies.is_empty():
+		return
+	var parts := bodies[0].find_children("*", "MeshInstance3D", true, false)
+	t.check("it has parts to lose", parts.size() > 1, "%d" % parts.size())
+	(parts.front() as Node).free()
+	await _frames(1.0)
+	t.check("without the part it still lies there", is_instance_valid(bodies[0]))
+	bodies[0].queue_free()
 
 
 func _goes_off_shift(kind: String) -> void:
