@@ -3806,7 +3806,7 @@ test("every file a SHARES table names guards all that its head file guards", () 
   const dir = path.join(import.meta.dirname, "..", "sketches", "core-loop", "tests");
   const guarded = (name) =>
     guardsOf(readFileSync(path.join(dir, `${name}.gd`), "utf8")).map((g) => `${g.rel} ${g.name}`);
-  // why: these two families give each file guards of its own, by what its part looks at.
+  // quirk: these two families give each file guards of its own, by what its part looks at.
   const apart = new Set(["camp_tumble_test.gd", "smash_groups_test.gd"]);
   let tables = 0;
   const missing = [];
