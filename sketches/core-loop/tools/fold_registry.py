@@ -73,7 +73,8 @@ def fold(root, check=False):
     before = {asset_id(row): row for row in document["assets"]}
     for fragment in sorted((root / "assets/registry.d").glob("*.json")):
         for row in read_document(fragment)["assets"]:
-            insert(row, fragment.name, check_glb=True)
+            # A check reads the lists alone. Some machines that run it have no models.
+            insert(row, fragment.name, check_glb=not check)
             lost = only_in_the_list(before.get(asset_id(row), {}), row)
             if lost:
                 raise ValueError(f"{asset_id(row)}: {', '.join(lost)} stands in registry.json only and would be lost. "

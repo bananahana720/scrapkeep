@@ -57361,17 +57361,6 @@
    }
   },
   {
-   "id": "track_points",
-   "path": "res://assets/models/world_four/track_points.glb",
-   "class": "machine_parts",
-   "ships": true,
-   "loader": "res://src/presentation/sidings_view.gd",
-   "provenance": {
-    "recipe": "tools/blender/track/build_track_parts.py",
-    "note": "the points of a siding: post, turning hand, a link of the tongue, its mark, a lamp on a rod and a flame, each its own mesh"
-   }
-  },
-  {
    "id": "track_great_ball",
    "path": "res://assets/models/world_four/track_great_ball.glb",
    "class": "hero_landmark",
@@ -57380,6 +57369,17 @@
    "provenance": {
     "recipe": "tools/blender/track/build_track_parts.py",
     "note": "the great ball, 16 m across: stone, a mended crack, four riveted bands, each its own mesh"
+   }
+  },
+  {
+   "id": "track_points",
+   "path": "res://assets/models/world_four/track_points.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/sidings_view.gd",
+   "provenance": {
+    "recipe": "tools/blender/track/build_track_parts.py",
+    "note": "the points of a siding: post, turning hand, a link of the tongue, its mark, a lamp on a rod and a flame, each its own mesh"
    }
   },
   {
@@ -78150,11 +78150,13 @@
   "trace_wall_split_surface.png",
   "trace_washer",
   "track_bell",
+  "track_brick",
   "track_gnomon",
   "track_great_ball",
   "track_ladle_crane",
   "track_mould",
   "track_mouth",
+  "track_points",
   "track_seesaw",
   "track_star_rings",
   "tractor_seat",
