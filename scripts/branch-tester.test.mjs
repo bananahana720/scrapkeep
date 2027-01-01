@@ -17,13 +17,16 @@ import {
   CONTEXT,
   PARTS,
   WHOLE_CONTEXT,
+  myParts,
   nextPart,
   nodeFolder,
   partResult,
   pickPull,
+  pickRun,
   sandboxProfile,
   testCommand,
   verdictOf,
+  wholeContext,
   wholeVerdict,
 } from "./branch-tester.mjs";
 import { REPO_ROOT } from "./lib/cli.mjs";
@@ -107,11 +110,30 @@ test("a red game test is told beside another red stage, but not after a failed i
     assert.equal(judge(receipt([{ name, ok: false }, tests])), null, name);
 });
 
-test("two computers that share the pull requests never take the same one", () => {
-  for (const number of [4, 5]) {
-    const takers = [0, 1].filter((k) => pickPull([pull(number)], { repo, now, share: [k, 2] }));
-    assert.deepEqual(takers, [number % 2]);
-  }
+test("computers that share a commit play every part once, and each names its own share", () => {
+  const big = myParts("0,1/3");
+  const small = myParts("2/3");
+  assert.deepEqual([...big, ...small].sort(), [...PARTS].sort());
+  assert.notEqual(wholeContext(big), wholeContext(small));
+  assert.equal(wholeContext(myParts()), WHOLE_CONTEXT);
+  for (const text of ["3/3", "1", "/3", "0/0"]) assert.throws(() => myParts(text), /--parts/, text);
+});
+
+test("a begun batch is finished first, then the newest batch, then the rest", () => {
+  const batch = (number, hour) =>
+    pull(number, { title: `Batch ${number}`, updated_at: `2026-01-01T${hour}:00:00Z` });
+  const single = pull(5, { title: "A door", updated_at: "2026-01-01T23:00:00Z" });
+  const pulls = [single, batch(6, 10), batch(7, 11)];
+  const pick = (runs, putOff = {}) => pickRun(pulls, { repo, now, runs, putOff })?.number;
+  const begun = (number, title) => ({ [sha(number)]: { number, title, parts: {} } });
+  assert.equal(pick({}), 7);
+  assert.equal(pick(begun(6, "Batch 6")), 6);
+  assert.equal(pick(begun(1, "Batch of a closed pull request")), 1);
+  assert.equal(pick(begun(1, "A wall")), 7);
+  assert.equal(pick(begun(6, "Batch 6"), { 6: now + 1 }), 7);
+  const done = { [sha(6)]: { done: true }, [sha(7)]: { done: true } };
+  assert.equal(pick(done), 5);
+  assert.equal(pick({ ...done, ...begun(1, "A wall") }), 1);
 });
 
 test("a whole run leaves drafts alone", () => {
@@ -149,6 +171,17 @@ test("a whole run looks twice at what is not green, and then at the trunk below"
   const base = nextPart(wholeRun({ ...open, again }));
   assert.deepEqual([base.at, base.names], ["base", ["a_test"]]);
   assert.equal(nextPart(wholeRun({ ...open, again }, { onTrunk: true })), null);
+});
+
+test("a share of a run ends with its own parts and counts only those", () => {
+  const mine = myParts("2/3");
+  const run = {
+    mine,
+    parts: Object.fromEntries(mine.map((name) => [name, part({ green: ["a"] })])),
+  };
+  assert.equal(nextPart(run), null);
+  assert.equal(nextPart({ mine, parts: {} }).part, mine[0]);
+  assert.match(wholeVerdict(run).description, new RegExp(`in ${mine.length} game tests`));
 });
 
 test("a whole run blames a branch only for what its trunk passes, and never hides a missing answer", () => {
