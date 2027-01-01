@@ -169,6 +169,11 @@ const OWN_FAR_MOVES := [
 	"res://src/combat/rogue.gd", "res://src/combat/swarm_remnant.gd", "res://src/combat/vault.gd",
 	"res://src/combat/winch_drone.gd",
 ]
+# These hover or live in the ground. All others stand on what is built.
+const OFF_THE_GROUND := [
+	"res://src/combat/burrower.gd", "res://src/combat/kite_drone.gd", "res://src/combat/pit_jaw.gd",
+	"res://src/combat/swarm_remnant.gd", "res://src/combat/winch_drone.gd",
+]
 static var _attack_serial := 0
 static var _variables_by_script := {}
 static var _facts_row_cache := {}
@@ -456,6 +461,7 @@ var _spatial_cx := SPATIAL_UNSET
 var _spatial_cz := SPATIAL_UNSET
 var _spatial_inv_cell := 0.125
 var _standard_far_move := true
+var _built_floors := true
 var _steers_far_mesh: Node3D = null
 var _lod_mode := LodStepMode.NATIVE
 # Compatibility getters for subclasses (kite_drone.gd).
@@ -881,6 +887,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 		_has_proxy_transform_method = has_method("proxy_transform")
 		_has_custom_mid_stride = _is_custom_mid_script(get_script())
 		_standard_far_move = is_standard_far_script(get_script())
+		_built_floors = not _is_one_of(get_script(), OFF_THE_GROUND)
 	spawn_epoch += 1
 	_dead = false
 	_hitstop_frozen = false
@@ -3665,7 +3672,7 @@ func _in_tube() -> bool:
 
 # The crowd's step knows only the ground's height. On a deck, a roof or under the ground a machine finds its own floor.
 func _off_the_ground() -> bool:
-	return _standard_far_move and terrain != null and absf(global_position.y - half_height - _ground_below(global_position)) > BUILT_M
+	return _built_floors and terrain != null and absf(global_position.y - half_height - _ground_below(global_position)) > BUILT_M
 
 
 func _wall_ahead() -> bool:
@@ -4379,12 +4386,16 @@ static func _is_custom_mid_script(script: Script) -> bool:
 
 ## Whether a body far from the ball may go by the shared far move: no script of its own changes how it moves.
 static func is_standard_far_script(script: Script) -> bool:
+	return not _is_one_of(script, OWN_FAR_MOVES)
+
+
+static func _is_one_of(script: Script, paths: Array) -> bool:
 	var cur := script
 	while cur != null:
-		if cur.resource_path in OWN_FAR_MOVES:
-			return false
+		if cur.resource_path in paths:
+			return true
 		cur = cur.get_base_script()
-	return true
+	return false
 
 
 func is_proxy_rendered() -> bool:

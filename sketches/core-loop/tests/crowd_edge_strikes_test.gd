@@ -147,7 +147,7 @@ func _on_a_deck() -> void:
 	# Those that come in a calm are met at once and need no call.
 	_game.ctx.calm = true
 	for i in 10:
-		on_it.append(_game.combat.spawn_enemy("chaser", mid + Vector3((i % 5 - 2) * 4.0, 1.5, (i / 5) * 4.0)))
+		on_it.append(_game.combat.spawn_enemy(["chaser", "hooker", "ballast_heavy"][i % 3], mid + Vector3((i % 5 - 2) * 4.0, 1.5, (i / 5) * 4.0)))
 	_game.ctx.calm = false
 	var under := {}
 	var asked := 0
