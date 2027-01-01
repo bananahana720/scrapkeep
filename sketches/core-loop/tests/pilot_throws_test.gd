@@ -30,6 +30,10 @@ func _scenes() -> void:
 			_t.check(label + "Sable's throw keeps to its line", plain.size() == 1 and plain[0] == 0, str(plain))
 			var skips := await _into(hz, weak, "skips", "zigzag", 0.0)
 			_t.check(label + "Rivet's throw skips to machines off the line", skips.size() == 3, str(skips))
+			# The planted fault has shown by now. The other throws would only cost it minutes on a busy machine.
+			if T.plant_active("--plant-same-throw"):
+				_game.combat.machine_throw.style = Callable()
+				return
 			_t.check(label + "off the beat it stops in the first", (await _into(hz, weak, "skips", "zigzag", BEAT_S * 0.5)) == [0])
 			_since_beat = 0.0
 			var lone := await _into(hz, weak, "skips", "lone", 0.0)

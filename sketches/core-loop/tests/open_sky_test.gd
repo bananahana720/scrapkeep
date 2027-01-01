@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo (three whole games at once, at 60, 90 and 120 Hz)
 
 # A park with an air row (park_islands) gives every ball a sail and throws it back out of the net.
 #   - a ball that never touches Space rolls off the first deck, is thrown, and stands on the next one;

@@ -489,7 +489,7 @@ func _process(delta: float) -> void:
 	if machines.is_empty():
 		return
 	var tree := get_tree() if is_inside_tree() else null
-	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("crowd_paced", false))
 	if horde_on and delta > 0.0:
 		_wm_accum += delta
 		if _wm_accum < 0.040:

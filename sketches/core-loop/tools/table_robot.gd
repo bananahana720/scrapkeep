@@ -1,0 +1,483 @@
+extends SceneTree
+
+# A robot that aims for the shots of a park's table (docs/DESIGN.md, "The park as a table"). It lines up RUN_UP_M before a
+# mouth, on a side with a clear line, and drives through. It measures whether aiming pays; no test judges by it.
+#   PLAN=empty  no machines: how well does it aim? (default)
+#   PLAN=fight  machines only, no shot is meant
+#   PLAN=gates  three shots, the third by the piece it holds, then the machines of the mode
+# More settings by environment: SEED, STAGE, ERR (degrees it aims wrong: 15 passes a mouth at its rim, 25 misses it), SECONDS, START_X and START_Z, TRACE=1.
+# Start: godot --headless --fixed-fps 60 --script res://tools/table_robot.gd -- --table=park, with a save folder of its own.
+# Its hull is filled up in every tick, so that all plans run as long; `hurt` is what the hits would have cost.
+
+const BotDriver := preload("res://tools/bot_driver.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
+const Context := preload("res://src/core/context.gd")
+const Game := preload("res://src/game.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const ParkTable := preload("res://src/world/park_table.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
+const TableRules := preload("res://src/world/table_rules.gd")
+
+const RUN_UP_M := 24.0
+const SIDES := 24
+const RUN_S := 4.0
+# A shot is given up after so long, or after so long without speed, and left alone for a while.
+const TRY_S := 25.0
+const JAM_S := 7.0
+const LEAVE_S := 20.0
+const FOE_SEEN_M := 60.0
+# The Warden's fight ends the hordes: machines near it are left alone.
+const WARDEN_M := 75.0
+# A machine it neither gets nearer to nor wears down for so long is left alone for LEAVE_S, whatever the plan.
+const HUNT_S := 7.0
+const NEARER_M := 2.0
+# A road a ball can not roll: a lift, or something steep in the way that the park's map does not know.
+const RIDE_COST := 1e7
+const STEEP_COST := 12.0
+# Which piece it wants, best first, and how many metres of detour one place in the list is worth.
+const WANTS: Array[String] = ["punch_rivet", "vent_louvre", "ram_bumper", "hull_tile", "fin_plate", "splash_skirt",
+	"range_sight", "cell_bracket", "rope_spool", "winch_drum", "ratchet_collar", "dunk_tank"]
+const WANT_M := 25.0
+
+var g: Game
+var ctx: Context
+var ball: PlayerBall
+var camera: ChaseCamera
+var driver: BotDriver
+var src: Intent.Scripted
+var table: ParkTable
+var graph: ParkGraph
+var rng := RandomNumberGenerator.new()
+var plan := ""
+var ready := false
+var clock := 0.0
+var middle := Vector3.ZERO
+
+var target: ParkTable.Shot
+var stand := Vector3.INF
+var running := false
+var tried_s := 0.0
+var run_s := 0.0
+var jam_s := 0.0
+var slow_s := 0.0
+var error := 0.0
+var aims_to_close := ""
+var left_until := {}
+var bad_sides := {}
+var fields := {}
+var via := Vector3.INF
+var looks := 0
+var hunted := 0
+var hunt_m := INF
+var hunt_hp := INF
+var hunts := false
+var hunt_s := 0.0
+
+var first_try := {}
+var misses: Array[String] = []
+var shots := 0
+var chains: Array[int] = []
+var phases: Array[String] = []
+var beaten := 0
+var foes_left := 0
+var worth := 0.0
+var paid := 0.0
+# What machines thrown through shots paid at once, and the pay of shots that waited for a machine when it was seen last.
+var threw := 0.0
+var waited := 0.0
+var hurt := 0.0
+var held := ""
+var pieces: Array[String] = []
+var chosen := 0
+var meant := false
+var rolled_m := 0.0
+
+
+static func setting(key: String, otherwise: String) -> String:
+	var out := OS.get_environment(key)
+	return out if out != "" else otherwise
+
+
+func _initialize() -> void:
+	plan = setting("PLAN", "empty")
+	rng.seed = int(setting("SEED", "1"))
+	seed(rng.seed)
+	SimClock.ticks = true
+	Engine.physics_ticks_per_second = 60
+	g = Game.new()
+	g.test_mode = true
+	g.table = "park"
+	root.add_child(g)
+	_enter.call_deferred()
+
+
+func _enter() -> void:
+	ctx = g.ctx
+	ball = g.player
+	camera = g.camera
+	driver = BotDriver.new(g, "skipper", rng.seed)
+	src = driver.source
+	ball.source = src
+	# In a test game the dice of the hordes are the same in every run. The park draws its own from these as it is entered.
+	ctx.rng.seed = hash(["table_robot", rng.seed])
+	var _a: Variant = ctx.flow.call(&"press_start")
+	_a = ctx.flow.call(&"choose_class", 0)
+	_a = ctx.flow.call(&"enter_stage", int(setting("STAGE", "1")), Vector3.ZERO, true)
+	ctx.calm = plan == "empty"
+	for _i in 5:
+		await physics_frame
+	var x := float(setting("START_X", "0")) + rng.randf_range(-14.0, 14.0)
+	var z := float(setting("START_Z", "262"))
+	ball.reset_to(Vector3(x, height(x, z) + 1.5, z), Vector3(0.0, 0.0, 14.0))
+	var world: Node = g.world
+	for child: Node in world.get_children():
+		if child is ParkTable:
+			table = child
+	if table == null:
+		push_error("table_robot: this park is no table")
+		quit(1)
+		return
+	for shot in table.shots():
+		middle += shot.at / table.shots().size()
+	_read_roads()
+	var bus: GameEvents = ctx.events
+	var _c := bus.table_shot.connect(_on_shot)
+	_c = bus.table_chain_ended.connect(func(mult: int, pay: float) -> void:
+		chains.append(mult)
+		waited = 0.0
+		paid += pay)
+	_c = bus.table_phase.connect(_on_phase)
+	_c = bus.enemy_killed.connect(func(_kind: String, _at: Vector3, value: int) -> void:
+		beaten += 1
+		waited = table.rules.waits
+		worth += value)
+	_c = bus.player_hit.connect(func(amount: float, _source: String) -> void: hurt += amount)
+	ready = true
+
+
+func height(x: float, z: float) -> float:
+	return ctx.terrain.call(&"height", x, z)
+
+
+# --- the road ---
+
+func _read_roads() -> void:
+	var map: Object = ctx.terrain.call(&"map")
+	var park: Dictionary = map.get(&"park")
+	graph = ParkGraph.read("res://assets/park/%s/graph.bin" % park.map)
+	for node in graph.node_count():
+		var here := graph.position(node)
+		for edge in range(graph.off[node], graph.off[node + 1]):
+			if graph.ride[edge] >= 0:
+				graph.length[edge] = RIDE_COST
+			elif not clear_line(here, graph.position(graph.to[edge]), 1.1, [1.1], 0.6):
+				graph.length[edge] *= STEEP_COST
+	graph.reverse()
+
+
+# A ball is wide: the middle and both sides. Ground that rises less than `steep` can be rolled over.
+func clear_line(from: Vector3, to: Vector3, wide := 0.9, highs: Array[float] = [0.9, 1.6], steep := INF) -> bool:
+	var body := ball.body()
+	var space := body.get_world_3d().direct_space_state
+	var side := (to - from).cross(Vector3.UP).normalized() * wide
+	for aside: Vector3 in [Vector3.ZERO, side, -side]:
+		for high in highs:
+			var up := aside + Vector3.UP * high
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from + up, to + up, 1, [body.get_rid()]))
+			if not hit.is_empty():
+				var normal: Vector3 = hit.normal
+				if normal.y < steep:
+					return false
+	return true
+
+
+func in_sight(from: Vector3, to: Vector3) -> bool:
+	return clear_line(from, to, 1.4, [0.3, 0.9, 1.6], 0.55)
+
+
+static func flat_m(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+# Walks the park's road from the place under the ball and gives the farthest point on it that is in sight.
+func road(here: Vector3, key: String, to: Vector3, again := false) -> Vector3:
+	if here.distance_to(to) < 18.0 and clear_line(here, to):
+		return to
+	if again or not fields.has(key):
+		fields[key] = graph.search(PackedInt32Array([graph.nearest(to)]), true)
+		via = Vector3.INF
+	looks += 1
+	if looks % 6 != 1 and via.is_finite():
+		return via
+	var field: PackedFloat32Array = fields[key]
+	var node := graph.nearest(here)
+	var least := INF
+	# The nearest place may lead nowhere but onto a lift, or lie behind a wall.
+	for near in graph.disc_nodes(Vector2(here.x, here.z), 9.0):
+		var at := graph.position(near)
+		var cost := field[near] + at.distance_to(here) * 1.5
+		if field[near] >= RIDE_COST * 0.1 or absf(at.y - here.y) >= 5.0 or cost >= least:
+			continue
+		if not in_sight(here, at):
+			cost += 60.0
+		if cost < least:
+			least = cost
+			node = near
+	via = graph.position(node)
+	var gone := 0.0
+	for step in 40:
+		var next := -1
+		var best := INF
+		for edge in range(graph.off[node], graph.off[node + 1]):
+			var cost := field[graph.to[edge]] + graph.length[edge]
+			if cost < best:
+				best = cost
+				next = graph.to[edge]
+		if next < 0:
+			break
+		gone += graph.position(node).distance_to(graph.position(next))
+		if gone > 26.0:
+			break
+		node = next
+		var at := graph.position(node)
+		if step == 0 or gone < 9.0 or flat_m(here, via) < 6.0 or in_sight(here, at):
+			via = at
+	return via
+
+
+# --- what it goes for ---
+
+# The best place to start a run through a shot, as [metres it costs, place].
+func _stand_for(shot: ParkTable.Shot, here: Vector3) -> Array:
+	var least := INF
+	var best := Vector3.INF
+	for i in SIDES:
+		if bad_sides.has("%s%d" % [shot.id, i]):
+			continue
+		var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / SIDES)
+		var at := shot.at + out * RUN_UP_M
+		at.y = height(at.x, at.z)
+		if absf(at.y - shot.at.y) >= 4.0 or not clear_line(at, shot.at):
+			continue
+		var even := true
+		for k in 4:
+			var on := at.lerp(shot.at, k / 4.0)
+			even = even and absf(height(on.x, on.z) - on.y) <= 2.5
+		# A turn on the spot costs as much as some metres of road.
+		var cost := at.distance_to(here) + 12.0 * (1.0 + out.dot((shot.at - here).normalized()))
+		if even and cost < least:
+			least = cost
+			best = at
+	return [least, best]
+
+
+func _pick(here: Vector3) -> void:
+	running = false
+	tried_s = 0.0
+	jam_s = 0.0
+	var least := INF
+	for shot in table.shots():
+		var until: float = left_until.get(shot.id, 0.0)
+		if not table.rules.lit(shot.id) or until > clock:
+			continue
+		var found := _stand_for(shot, here)
+		var cost: float = found[0]
+		if plan == "gates" and table.rules.decides(shot.id):
+			cost += WANT_M * WANTS.find(shot.piece)
+		if cost < least:
+			least = cost
+			target = shot
+			stand = found[1]
+	aims_to_close = target.id if target != null and table.rules.decides(target.id) else ""
+	error = deg_to_rad(float(setting("ERR", "0"))) * (1.0 if rng.randf() < 0.5 else -1.0)
+
+
+func _give_up(why: String) -> void:
+	if not first_try.has(target.id):
+		first_try[target.id] = false
+	misses.append("%s:%s@%.0f" % [target.id, why, clock])
+	left_until[target.id] = clock + LEAVE_S
+	var out := stand - target.at
+	bad_sides["%s%d" % [target.id, posmod(roundi(atan2(-out.z, out.x) / TAU * SIDES), SIDES)]] = true
+	target = null
+
+
+func _foe(here: Vector3) -> Node3D:
+	var warden: Node3D = ctx.flow.get(&"warden")
+	var best: Node3D = null
+	var least := INF
+	for node: Node in get_nodes_in_group("enemy"):
+		var foe := node as Node3D
+		if foe == null or foe == warden or foe.is_queued_for_deletion() or not foe.is_inside_tree():
+			continue
+		if foe.has_method(&"is_dead") and foe.call(&"is_dead"):
+			continue
+		var until: float = left_until.get(foe.get_instance_id(), 0.0)
+		if until > clock or warden != null and flat_m(foe.global_position, warden.global_position) < WARDEN_M:
+			continue
+		var far := foe.global_position.distance_to(here)
+		if far < least:
+			least = far
+			best = foe
+	return best
+
+
+# --- every tick ---
+
+func _physics_process(delta: float) -> bool:
+	if not ready:
+		return false
+	clock += delta
+	ctx.calm = plan == "empty"
+	ctx.run.hp = ctx.run.max_hp
+	var here := ball.ball_position()
+	var v := ball.planar_velocity()
+	rolled_m += v.length() * delta
+	var foe := _foe(here) if plan != "empty" else null
+	if plan == "fight" or (plan == "gates" and table.rules.phase != TableRules.NONE and foe != null):
+		target = null
+		# A chase that was broken off starts anew.
+		hunted = hunted if hunts else 0
+		hunts = true
+		_chase(foe, here, v, delta)
+	else:
+		hunts = false
+		if target == null:
+			_pick(here)
+		if target == null:
+			_roll_to(road(here, "middle", middle), foe, v, delta, 13.0)
+		else:
+			_aim(foe, here, v, delta)
+	if setting("TRACE", "") != "" and int(clock * 60.0) % 120 == 0:
+		print("ROBOT %.0f s %s %.0f m/s to %s, %s" % [clock, here.round(), v.length(), target.id if target != null else "-", "run" if running else "road"])
+	var plays: bool = ctx.flow.call(&"in_stage")
+	if clock < float(setting("SECONDS", "180")) and plays:
+		return false
+	_report()
+	quit(0)
+	return true
+
+
+func _chase(foe: Node3D, here: Vector3, v: Vector3, delta: float) -> void:
+	if foe != null:
+		_hunt(foe, here, delta)
+	var to := foe.global_position if foe != null else middle
+	if to.distance_to(here) > 30.0:
+		to = road(here, "foe", to, looks % 30 == 0)
+	_roll_to(to, foe, v, delta, 6.0)
+
+
+func _hunt(foe: Node3D, here: Vector3, delta: float) -> void:
+	var far := foe.global_position.distance_to(here)
+	var hp: float = foe.get(&"hp")
+	hunt_s += delta
+	if foe.get_instance_id() != hunted or far < hunt_m - NEARER_M or hp < hunt_hp:
+		hunt_m = far if foe.get_instance_id() != hunted else minf(hunt_m, far)
+		hunted = foe.get_instance_id()
+		hunt_hp = hp
+		hunt_s = 0.0
+	elif hunt_s > HUNT_S:
+		left_until[hunted] = clock + LEAVE_S
+		hunted = 0
+		foes_left += 1
+
+
+func _aim(foe: Node3D, here: Vector3, v: Vector3, delta: float) -> void:
+	tried_s += delta
+	jam_s += delta if v.length() < 6.0 else 0.0
+	var flat := (target.at - here).slide(Vector3.UP)
+	if not running:
+		# Already on a good line: no need to go to the stand first.
+		var lined := flat.length() < 40.0 and flat.length() > 12.0 and v.length() > 10.0 \
+			and v.normalized().dot(flat.normalized()) > 0.94 and absf(here.y - target.at.y) < 4.0 and clear_line(here, target.at)
+		if here.distance_to(stand) < 7.0 or lined:
+			running = true
+			run_s = 0.0
+	if running:
+		_run(here, v, flat, delta)
+	elif here.distance_to(stand) < 30.0 and v.length() > 15.0 and v.normalized().dot((target.at - stand).normalized()) < 0.8:
+		# Comes to its stand no faster than it can turn there.
+		_push(-v, false)
+	else:
+		_roll_to(road(here, "%s%s" % [target.id, stand.round()], stand), foe, v, delta, 13.0)
+	if target != null and (tried_s > TRY_S or jam_s > JAM_S):
+		_give_up("jam" if jam_s > JAM_S else "road")
+
+
+func _run(here: Vector3, v: Vector3, flat: Vector3, delta: float) -> void:
+	run_s += delta
+	var line := target.at - stand
+	var goal := target.at
+	if error != 0.0:
+		# A wrong line, held to its end: steering by a wrong angle would still arrive.
+		goal += line.normalized().cross(Vector3.UP) * RUN_UP_M * tan(error)
+		goal += (goal - stand).normalized() * 8.0
+	var to := (goal - here).slide(Vector3.UP).normalized()
+	var aside := v - to * v.dot(to)
+	camera.yaw = lerp_angle(camera.yaw, atan2(-to.x, -to.z), minf(1.0, 8.0 * delta))
+	_push(to * 14.0 - aside * 1.4, v.length() > 4.0 and v.length() < 26.0 and v.normalized().dot(to) > 0.9)
+	var over := flat.length() < 3.0 or (error != 0.0 and here.distance_to(goal) < 4.0)
+	if run_s > RUN_S:
+		_give_up("late")
+	elif over and v.length() < TableRules.FAST_MPS:
+		_give_up("slow")
+
+
+func _push(way: Vector3, boost: bool) -> void:
+	var push := way.normalized()
+	var yaw := camera.yaw_basis()
+	src.hold = {"move": Vector2(push.dot(yaw.x), push.dot(-yaw.z)).normalized()}
+	if boost:
+		src.press["boost_pressed"] = true
+
+
+# The bot driver rolls, looks and shoots. It goes round walls by itself.
+func _roll_to(to: Vector3, foe: Node3D, v: Vector3, delta: float, boost_from: float) -> void:
+	var here := ball.ball_position()
+	src.hold = {}
+	driver.act_toward(to, foe if foe != null and foe.global_position.distance_to(here) < FOE_SEEN_M else null, delta, null, false)
+	var way := (to - here).slide(Vector3.UP)
+	if v.length() > 5.0 and v.length() < 20.0 and way.length() > boost_from and v.normalized().dot(way.normalized()) > 0.93 and ball.state.grounded:
+		src.press["boost_pressed"] = true
+	# Held up by something low: over it, as a player would.
+	slow_s = slow_s + delta if v.length() < 6.0 else 0.0
+	if slow_s > 1.5 and ball.state.grounded:
+		slow_s = -0.5
+		src.press["jump_pressed"] = true
+
+
+# --- what it counts ---
+
+func _on_shot(id: String, _at: Vector3, _mult: int) -> void:
+	shots += 1
+	# Only what the ball makes waits for a machine.
+	if table.rules.waits <= waited + 0.001:
+		threw += table.rules.thrown_pay()
+	waited = table.rules.waits
+	if not first_try.has(id):
+		first_try[id] = true
+	target = null
+
+
+func _on_phase(phase: String) -> void:
+	phases.append("%s@%.0f" % [phase if phase != TableRules.NONE else "end", clock])
+	if phase == TableRules.MODE:
+		held = ""
+		for shot in table.shots():
+			if shot.id == table.rules.closed_by:
+				held = shot.piece
+		meant = aims_to_close == table.rules.closed_by
+	elif phase == TableRules.PEAK and held != "":
+		pieces.append(held)
+		chosen += int(meant)
+
+
+func _report() -> void:
+	var long := chains.filter(func(mult: int) -> bool: return mult >= TableRules.MODE_SHOTS).size()
+	print("ROBOT plan %s err %s seed %d: %.0f s, %.1f m/s, first try %d of %d, shots %d, chains %s (%d long), phases %s, misses %s" % [
+		plan, setting("ERR", "0"), rng.seed, clock, rolled_m / clock, first_try.values().count(true), table.shots().size(), shots, chains, long, phases, misses])
+	var world: Node = g.world
+	print("ROBOT dice %s, beaten %d, left %d, worth %.0f + %.1f from chains + %.1f still open + %.1f from throws, hurt %.0f, pieces %s, %d of them chosen" % [world.get(&"_stage_seed"), beaten, foes_left, worth, paid, table.rules.pot, threw, hurt, pieces, chosen])

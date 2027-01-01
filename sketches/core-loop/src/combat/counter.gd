@@ -294,10 +294,15 @@ func set_lod_tier(next_tier: int) -> void:
 	_sync_counter_reaction_bus()
 
 
+func stay_whole(on: bool) -> void:
+	super(on)
+	_sync_counter_reaction_bus()
+
+
 func _sync_counter_reaction_bus() -> void:
 	if not is_instance_valid(_reaction_bus):
 		return
-	var want := not _dead and lod_tier == LodTier.NEAR
+	var want := not _dead and drawn_near()
 	if want:
 		if not _reaction_bus.enemy_killed.is_connected(_on_crew_down):
 			_reaction_bus.enemy_killed.connect(_on_crew_down)
@@ -605,7 +610,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				# In its pause after a blow it stands still for the ball, also on the side the way out leads to.
 				if walk_speed > 0.0 and not open and LandingBook.in_exit(global_position):
 					roam = LandingBook.around(global_position, _strafe) * walk_speed
-				if lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
+				if drawn_near() and kind not in Roster.PACK_LEADERS:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())
 				if OnTheHook.holds(self):
 					roam = Vector3.ZERO
@@ -857,7 +862,7 @@ func _noticing() -> bool:
 
 
 func _on_crew_down(_kind: String, at: Vector3, _scrap: int) -> void:
-	if _dead or lod_tier != LodTier.NEAR:
+	if _dead or not drawn_near():
 		return
 	var from := Vector3(at.x - global_position.x, 0.0, at.z - global_position.z)
 	if not _noticing() or from.length() > NOTICE_DOWN or from.length() < 0.5:
@@ -869,14 +874,14 @@ func _on_crew_down(_kind: String, at: Vector3, _scrap: int) -> void:
 
 
 func _on_ball_hit(_amount: float, _source: String) -> void:
-	if _dead or lod_tier != LodTier.NEAR:
+	if _dead or not drawn_near():
 		return
 	if _noticing() and _flat_to_ball().length() <= NOTICE_HIT:
 		_gait.hop()
 
 
 func _on_missed(_threat_kind: String, at: Vector3) -> void:
-	if _dead or lod_tier != LodTier.NEAR:
+	if _dead or not drawn_near():
 		return
 	if not _noticing() or not _just_struck() or global_position.distance_to(at) > NOTICE_MISS:
 		return

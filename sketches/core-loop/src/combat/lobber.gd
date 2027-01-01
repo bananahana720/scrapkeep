@@ -251,9 +251,9 @@ func _physics_process(delta: float) -> void:
 	_step_attack(step_dt)
 	if machine != null:
 		return
-	if lod_tier == LodTier.NEAR and is_on_floor():
+	if drawn_near() and _on_its_feet():
 		_contacts.project(reaction_pivot.transform * _swivel.transform * _cart.transform,
-			get_floor_normal(), OwlSling.WHEEL_LEFT, OwlSling.WHEEL_RIGHT)
+			_footing_normal(), OwlSling.WHEEL_LEFT, OwlSling.WHEEL_RIGHT)
 	else:
 		_contacts.hide()
 
@@ -790,7 +790,7 @@ func _pose(progress := -1.0) -> void:
 	var sight := smoothstep(0.025, 0.42, lift) - smoothstep(0.64, 0.96, lift)
 	var blink := 0.0
 	var tuck := 0.0
-	var expression := EnemyMotion.motion_scale if lod_tier == LodTier.NEAR else 0.0
+	var expression := EnemyMotion.motion_scale if drawn_near() else 0.0
 	var track := 0.0
 	if progress < 0.0 and charge == 0.0 and shots > 0 and not _sits_out and _clock < POSE_RECOVERY:
 		sight = -0.28 * (smoothstep(0.02, 0.125, _clock) - smoothstep(0.13, 0.275, _clock))
