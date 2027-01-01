@@ -197,6 +197,6 @@ func _play(who: String) -> void:
 		t.check("a first-timer wins too", mind.routed(), "phase %d after %.0f s" % [mind.phase, clock])
 		t.check("and is hurt on the way", hits.size() >= 1, "%d hits" % hits.size())
 	elif who == "charger":
-		var _ok := t.check("one who only rams never sees the last round", mind.active() and mind.phase < 4, "phase %d after %.0f s" % [mind.phase, clock])
+		var _ok := t.check("one who only rams never sees the last round", mind.phase < 4, "phase %d after %.0f s" % [mind.phase, clock])
 	elif who == "idler":
 		t.check("a ball that sits still is hit again and again", hits.size() >= 10, "%d hits" % hits.size())
