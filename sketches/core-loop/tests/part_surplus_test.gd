@@ -7,14 +7,16 @@ extends SceneTree
 #   (b) a part whose limit is a share of something, and not a count, has no last copy;
 #   (c) a burden pays nothing; a saved run that holds more keeps them;
 #   (d) the card names it each time, with what it paid;
-#   (e) the shop takes no cogs for one;
-#   (f) the tape that doubles the next part is not spent on a last copy; after the run's end nothing is paid or said to be.
+#   (e) the shop takes no cogs for one, on any of its three shelves;
+#   (f) the tape that doubles the next part is not spent on a last copy; after the run's end nothing is paid or said to be;
+#   (g) a rack sells the last copy that fits, and shuts the hook once the ball is full.
 
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const Game := preload("res://src/game.gd")
 const PartDef := preload("res://src/build/part_def.gd")
+const HookRacks := preload("res://src/build/hook_racks.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Presentation := preload("res://src/presentation/presentation.gd")
 const Shop := preload("res://src/build/shop.gd")
@@ -72,6 +74,7 @@ func _run() -> void:
 	_t.check("both kinds were asked", counted > 0 and shared > 0, "%d and %d" % [counted, shared])
 	_said(game)
 	_shop(game)
+	_rack(game)
 	_doubled(game)
 	run.parts.clear()
 	game.free()
@@ -100,6 +103,28 @@ func _shop(game: Game) -> void:
 	game.run.cogs = 99999
 	var answer := shop.buy(0)
 	_t.check("(e) the shop keeps it and takes nothing", not answer["ok"] and answer["reason"] == Shop.CAPPED and game.run.cogs == 99999, str(answer))
+	shop.top = {"part_id": id, "lock_class": 0, "sold": false}
+	shop.tri_terminal.assign([{"part_id": id, "sold": false}])
+	shop.tri_terminal_closed = false
+	for other: Dictionary in [shop.buy_top(), shop.buy_tri_terminal(0)]:
+		_t.check("(e) nor do its other shelves", not other["ok"] and other["reason"] == Shop.CAPPED and game.run.cogs == 99999, str(other))
+
+
+func _rack(game: Game) -> void:
+	var id := _limited()
+	var most := int(Parts.def(id).stack_cap)
+	var racks: HookRacks = game.build.racks
+	racks.clear()
+	# Off to one side, so that the ball does not touch the piece.
+	var ball: Vector3 = game.player.ball_position()
+	var hook: HookRacks.Hook = racks.hang_dear(ball + Vector3.RIGHT * 12.0, Vector3.BACK, id, 1).hooks[0]
+	var sells: Array[bool] = []
+	for held: int in [most - 1, most]:
+		game.run.parts.assign(_copies(id, held))
+		racks.step(ball, Vector3.ZERO, HookRacks.DEAR_WAIT_S + 1.0)
+		sells.append(hook.open)
+	_t.eq("(g) a rack sells the last that fits and no more", sells, [true, false])
+	racks.clear()
 
 
 func _doubled(game: Game) -> void:
