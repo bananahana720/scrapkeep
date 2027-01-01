@@ -562,6 +562,26 @@ test("a failed incremental import falls back to a clean one that ignores the sid
   }
 });
 
+test("a new shader value in project.godot keeps the cache; any other setting imports everything again", () => {
+  const project = (shader, texture) =>
+    `config_version=5\n\n[rendering]\n\ntextures/filter=${texture}\n\n[shader_globals]\n\nsway={\n"value": ${shader}\n}\n\n[threading]\n\nworkers=4\n`;
+  const { dir, commit, run } = importedRepo();
+  const importedAfter = (text) => {
+    commit("sk/project.godot", text);
+    dropIgnoredSidecars(dir);
+    return run().imported.length;
+  };
+  try {
+    importedAfter(project(1, 5));
+    assert.equal(importedAfter(project(2, 5)), 0);
+    assert.equal(importedAfter(project(2, 6)), 3);
+    assert.equal(importedAfter(project(2, 6).replace("workers=4", "workers=8")), 3);
+    assert.equal(importedAfter(project(3, 6).replace("workers=4", "workers=8")), 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("restore-sidecars writes only missing sidecars of present sources and refuses a cache it cannot vouch for", () => {
   const { dir, commit } = importedRepo();
   const restore = (options) => restoreSidecarImports(dir, "sk", { godot: null, ...options });
