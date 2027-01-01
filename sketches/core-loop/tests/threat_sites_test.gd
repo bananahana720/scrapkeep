@@ -88,7 +88,7 @@ const AUDIT := {
 }
 # Descriptor-built hazards: file -> the type each _base( descriptor names, in source order.
 const DESCRIPTORS := {
-	"res://src/boss/mind_attacks.gd": ["LANE", "LANE", "INSTANT", "WAVE", "LANE"],
+	"res://src/boss/mind_attacks.gd": ["LANE", "LANE", "INSTANT", "INSTANT", "WAVE", "LANE"],
 }
 const FACTORIES := {
 	"res://src/combat/telegraph.gd": ["ring", "lane", "wedge"],

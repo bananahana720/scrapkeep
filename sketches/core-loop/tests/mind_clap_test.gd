@@ -1,4 +1,5 @@
 # smoke: fixed-fps=15
+# slow: it plays the Mind from its first round, and each blow and each answer is waited out in game time
 extends SceneTree
 # guards: src/boss/mind.gd _mark_clap _physics_process
 # guards: src/boss/mind_attacks.gd clap
