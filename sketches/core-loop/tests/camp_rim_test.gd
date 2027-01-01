@@ -2,7 +2,6 @@
 extends "res://tests/camp_way_out_test.gd"
 # slow: rolls up the rock round Camp, at three rates
 # guards: src/world/camp_ground.gd _make_rim_solid _read _add_solid
-# old map: Camp is the same in front of every map, and no run is played here
 
 # The part of camp_way_out_test.gd that drives at the rock. Its rules stand there.
 
