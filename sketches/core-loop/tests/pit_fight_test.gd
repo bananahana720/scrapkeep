@@ -1082,7 +1082,11 @@ func _whole_fight() -> void:
 				await _on_lift(lift, false)
 		print("roll %d: phase %d, drive %.0f, %s, height %.1f" % [rolls, pit.hoist.phase, run["punch"], "took a piece" if run["took"] else "no piece", pit.hoist.height])
 	var rig = pit.rig
+	# The ball waits: one that rolls on may leave through the gate that has just opened, and the pit goes with the park.
+	player.source.hold = {}
+	var waits := _stood(rig.global_position + rig.bearings[0] * START)
 	for i in 270:
+		player.reset_to(waits)
 		await physics_frame
 	t.check("the fight can be won by slamming and rolling", not is_instance_valid(warden) or warden.is_dead(), "%d rolls" % rolls)
 	t.eq("it went through a free skip, a held skip and the last prop", phases.keys(), [Hoist.Phase.SKIP, Hoist.Phase.SWARM, Hoist.Phase.PROP])

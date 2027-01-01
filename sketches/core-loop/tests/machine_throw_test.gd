@@ -276,4 +276,8 @@ func _window() -> void:
 
 
 func _rates() -> Array:
-	return rates if "--hz" in " ".join(OS.get_cmdline_user_args()) else [60, 120]
+	var asked := " ".join(OS.get_cmdline_user_args())
+	if "--hz" in asked:
+		return rates
+	# A planted fault shows at one rate already. The real run keeps both.
+	return [60] if "--plant" in asked else [60, 120]
