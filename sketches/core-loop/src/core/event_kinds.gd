@@ -28,7 +28,7 @@ const ROWS := {
 	"scrap_collected": {"group": "economy", "color": Palette.AMBER, "shape": "square", "sound": "scrap_tick", "hud": "", "objective": "", "priority": 1},
 	"cogs_collected": {"group": "economy", "color": Palette.AMBER, "shape": "square", "sound": "cog_tick", "hud": "", "objective": "", "priority": 1},
 	"part_gained": {"group": "economy", "color": Palette.AMBER, "shape": "diamond", "sound": "part_get", "hud": "+ {part}", "objective": "", "priority": 2},
-	"part_surplus": {"group": "economy", "color": Palette.LEDGER_CREAM, "shape": "diamond", "sound": "part_get", "hud": "", "objective": "", "priority": 2},
+	"part_surplus": {"group": "economy", "color": Palette.LEDGER_CREAM, "shape": "diamond", "sound": "", "hud": "", "objective": "", "priority": 2},
 	"hunt_closed": {"group": "economy", "color": Palette.BRASS, "shape": "none", "sound": "chunk_low", "hud": "", "objective": "", "priority": 2},
 	"panel_gained": {"group": "economy", "color": Palette.SAND, "shape": "square", "sound": "panel_ratchet", "hud": "", "objective": "", "priority": 1},
 	"player_blow": {"group": "combat", "color": Palette.HAZARD, "shape": "arrow", "sound": "blow_taken_1", "hud": "", "objective": "", "priority": 1},
@@ -178,6 +178,7 @@ const ROWS := {
 const SILENT := {
 	"boss_spoke": "the caller's bubble speaks the line in its own voice (moss_bubble.gd)",
 	"quiet_scene": "it takes music and room tone away for a scene (audio.gd set_stillness)",
+	"part_surplus": "its card sounds as it comes up (presentation.gd _on_part_surplus), the cogs as they are paid",
 }
 const GRAMMAR_SIGNALS := ["prompt_shown", "escape_window", "slot_selected", "slot_cast", "line_skill_expired",
 	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "trade_taken", "moment_seen",
