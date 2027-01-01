@@ -145,7 +145,6 @@ export function partResult(receipt, { sha }) {
   return found;
 }
 
-// What a whole run does next: its parts, then the reds and stopped ones once more, then what stays red on the trunk below.
 export function nextPart(run) {
   const part = PARTS.find((name) => !run.parts[name]);
   if (part) return { part, at: "merge" };
@@ -660,7 +659,7 @@ function makeTester(flags) {
     return { ...commits, onTrunk: !pull.number, parts: {}, tries: {} };
   };
 
-  // One part, so that other jobs in the queue never wait long and a newer push is seen soon. Says false when nobody wants it.
+  // quirk: one part a call, so that other jobs in the queue never wait long and a newer push is seen soon.
   const wholePart = async (pull) => {
     const { sha } = pull.head;
     const run = readRuns()[sha] ?? beginRun(pull);
