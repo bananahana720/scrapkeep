@@ -134,7 +134,8 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --receipt <name>   name of the result file (default fast)
   --ci-godot-only    leave the Node stages to CI
   --owe <file>       write the tests that still need a full run into this file; only for a caller that plays it next
-  --full <file>      play the tests of that file alone and to their end; exit 1 or 124 if one does not pass
+  --full <file>      play the tests of that file alone and to their end; exit 1 or 124 if one does not pass,
+                     but a test that fails the same checks at the base is named and not counted
   --pre <number>     also the tests of this pull request
   --fold-timings <receipt.json ...>   take test times from receipts
 
@@ -915,14 +916,24 @@ export function classifyFailure({
 // quirk: a script error seen before the stop is still a red.
 export const noVerdictRun = (run) => Boolean(run.timedOut) && !run.scriptErrors;
 
+// quirk: one long test told over several files is played whole or not at all: a green half would hide the other one.
+export function shareFiles(texts) {
+  const shares = new Set();
+  for (const [test, text] of texts) {
+    const head = /^extends "res:\/\/(tests\/\w+_test\.gd)"/m.exec(text)?.[1];
+    if (head) shares.add(head).add(test);
+  }
+  return shares;
+}
+
 // quirk: a test too long for a pull request ends without a verdict or is never started. When its "# guards:" line names a
 // quirk: function this change touches, nothing else stands in for it, so the change owes it a run to its end.
-export function guardedButTooLong({ known, parts, played, tooLong }) {
+export function guardedButUnplayed({ known, parts, played, isOwed }) {
   return known.rows
     .filter(
       ({ test, guards }) =>
         !played.has(test) &&
-        tooLong(test) &&
+        isOwed(test) &&
         guards.some((one) => parts.some(({ rel, name }) => rel === one.rel && name === one.name)),
     )
     .map(({ test }) => test);
@@ -2753,17 +2764,21 @@ async function runMain(registerCleanup) {
       bots: (test) => isBot(sourceOf(sketchDir, test)),
       tooLong,
     });
-    const all = guardedButTooLong({
+    const shares = shareFiles(known.rows.map(({ test, text }) => [test, text]));
+    const all = guardedButUnplayed({
       known,
       parts,
       played: new Set([...lanePlan.parallel, ...lanePlan.solo].map((row) => row.test)),
-      tooLong: (test) =>
-        !isBot(sourceOf(sketchDir, test)) && (timings[test] > FIT_MAX_MS || tooLong(test)),
+      isOwed: (test) =>
+        !isBot(sourceOf(sketchDir, test)) &&
+        (shares.has(test) || timings[test] > FIT_MAX_MS || tooLong(test)),
     });
     const { index: part, total } = options.shard ?? { index: 1, total: 1 };
     receipt.owed = all.filter((_, at) => at % total === part - 1);
     if (all.length)
-      log(`too long for a pull request, but they guard what changed: ${all.join(", ")}`);
+      log(
+        `they guard what changed and are not in this run, so each is owed one to its end: ${all.join(", ")}`,
+      );
   }
   // quirk: a full run is for the test itself; each of its planted faults would take as long again.
   const changedTests = new Set(

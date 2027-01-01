@@ -56,8 +56,9 @@ import {
   LEDGER_FLAKE_RUNS,
   classifyFailure,
   confirmFailure,
-  guardedButTooLong,
+  guardedButUnplayed,
   readOwed,
+  shareFiles,
   keepRedResult,
   ledgerFlakes,
   seedBaseImport,
@@ -3734,11 +3735,11 @@ test("a test too long for a pull request is owed when it guards a changed functi
     ["tests/other_file_test.gd", guards("src/b.gd", "hit")],
     ["tests/unguarded_test.gd", ""],
   ]);
-  const owed = guardedButTooLong({
+  const owed = guardedButUnplayed({
     known,
     parts: [{ rel: "src/a.gd", name: "hit" }],
     played: new Set(["tests/played_test.gd"]),
-    tooLong: (name) => name !== "tests/short_test.gd",
+    isOwed: (name) => name !== "tests/short_test.gd",
   });
   assert.deepEqual(owed, ["tests/owed_test.gd"]);
 });
@@ -3765,4 +3766,38 @@ test("in a full run one stop is final; otherwise a stopped test is run again", a
   };
   assert.deepEqual(await runs(true), ["no-verdict", 0]);
   assert.deepEqual(await runs(false), ["no-verdict", 1]);
+});
+
+test("a test told over several files is found with all of them, and its unplayed files are owed", () => {
+  const head = ["tests/long_test.gd", "extends SceneTree\n"];
+  const more = ["tests/long_more_test.gd", 'extends "res://tests/long_test.gd"\n'];
+  const lone = ["tests/lone_test.gd", "extends SceneTree\n"];
+  assert.deepEqual([...shareFiles([head, more, lone])].sort(), [more[0], head[0]]);
+
+  const dir = path.join(import.meta.dirname, "..", "sketches", "core-loop");
+  const names = readdirSync(path.join(dir, "tests")).filter((name) => name.endsWith("_test.gd"));
+  const texts = names.map((name) => [
+    `tests/${name}`,
+    readFileSync(path.join(dir, "tests", name), "utf8"),
+  ]);
+  const shares = shareFiles(texts);
+  // quirk: off_shift_parts_test has a like name but is a test of its own.
+  const family = texts
+    .map(([name]) => name)
+    .filter((name) => /\/(boss_win_fall|enemy_ground|off_shift)(?!_parts)\w*_test\.gd$/.test(name));
+  assert.deepEqual(
+    family.filter((name) => !shares.has(name)),
+    [],
+  );
+  assert.ok(!shares.has("tests/off_shift_parts_test.gd"));
+
+  const guard = "# guards: src/a.gd hit\n";
+  const known = readTests([head, more, lone].map(([name, text]) => [name, text + guard]));
+  const owed = guardedButUnplayed({
+    known,
+    parts: [{ rel: "src/a.gd", name: "hit" }],
+    played: new Set([head[0]]),
+    isOwed: (name) => shareFiles([head, more, lone]).has(name),
+  });
+  assert.deepEqual(owed, [more[0]]);
 });
