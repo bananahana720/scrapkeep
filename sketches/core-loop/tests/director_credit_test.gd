@@ -12,6 +12,9 @@ const SECONDS := 30 * 60
 const H := 0.5
 const EXPECTED_FIXED_CHECKS := 1141  # D7 restored *_linked & W3 biome packs (+5 packs over 1126)
 
+# The most machines alive in a park at every grade. Written here, not read from the source: this is the rule.
+const MOST := 24
+
 var _t := T.new("director_credit_test")
 
 
@@ -202,7 +205,7 @@ func _calibration() -> void:
 		for seed_value in SEEDS:
 			for mode in ["interval", "credit"]:
 				var d = _director(seed_value, Park.of(1), mode)
-				# The clocks are compared, and a horde's rhythm holds back the one alone.
+				# The clock against the clock: a horde sends its own machines whatever the clock would pay.
 				d.rhythm = null
 				for step in int(600.0 / H):
 					d.stage_time = dial * Director.TIER_SECONDS
@@ -245,10 +248,12 @@ func _sweeps() -> void:
 						integral += H * step_rate
 					var due: Array = d.advance(H, live.size())
 					for _spawn in due:
-						live.append(time + 18.0 + seed_value % 7)
+						# Short lives: this sweep is about money, and a park held full buys nothing and banks its income.
+						# That the crowd reaches the limit is _cap_income_sweep's to show.
+						live.append(time + 2.0 + seed_value % 7)
 					peak = maxi(peak, live.size())
 					max_reserved = maxi(max_reserved, live.size() + d.arrivals.size())
-				_t.check("seed %d stage %d %s within two-tier horde cap including rings" % [seed_value, row.stage, mode], max_reserved <= d.total_cap() and max_reserved > 24, "peak=%d reserved=%d cap=%d" % [peak, max_reserved, d.total_cap()])
+				_t.check("seed %d stage %d %s stays within the park's limit, rings included" % [seed_value, row.stage, mode], d.total_cap() == MOST and max_reserved <= MOST, "peak=%d reserved=%d cap=%d" % [peak, max_reserved, d.total_cap()])
 				if mode == "credit":
 					var earned: float = d.get("credits_accrued")
 					var spent: float = d.get("credits_spent")
@@ -293,7 +298,7 @@ func _cap_income_sweep() -> void:
 		var earned: float = d.credits_accrued
 		var spent: float = d.credits_spent
 		var error := absf(spent - earned) / maxf(earned, 0.0001)
-		_t.check("cap accounting seed %d horde cap reached and respected" % seed_value, peak_reserved >= 60 and peak_reserved <= d.total_cap(), "peak=%d total_cap=%d" % [peak_reserved, d.total_cap()])
+		_t.check("cap accounting seed %d horde cap reached and respected" % seed_value, d.total_cap() == MOST and peak_reserved == MOST, "peak=%d total_cap=%d" % [peak_reserved, d.total_cap()])
 		_t.check("cap accounting seed %d spending within 5 percent of accrued income" % seed_value,
 			earned > 0.0 and error <= 0.05, "income=%.5f spent=%.5f error_pct=%.5f" % [earned, spent, error * 100.0])
 		_t.check("cap accounting seed %d accrued meets continuous integral" % seed_value, earned + 0.00001 >= integral, "earned=%.5f integral=%.5f" % [earned, integral])

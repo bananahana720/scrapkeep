@@ -34,7 +34,8 @@ func _fresh() -> Vector3:
 
 func _free() -> int:
 	var director = g.world.director
-	return director.total_cap() - g.world.director_held() - director.arrivals.size()
+	# Who stays asked for more: that many over the park's own limit.
+	return director.total_cap() + StayPlace.STAY_MORE - g.world.director_held() - director.arrivals.size()
 
 
 # Leave this much room in the park, for some seconds: the rest is taken by machines on their way that never land in calm.

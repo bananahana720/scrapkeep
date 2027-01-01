@@ -112,12 +112,23 @@ func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 	rules = TableRules.new(ids)
 	_show(0.0)
 	var _killed := _ctx.events.enemy_killed.connect(_on_killed)
+	var crowd: Director = _world().get(&"director")
+	crowd.lit_shots = lit_places
 	var horde: Horde = _world().get(&"horde")
 	var _mown := horde.horde_mown.connect(_on_mown)
 
 
 func _height(x: float, z: float) -> float:
 	return _ctx.terrain.call(&"height", x, z)
+
+
+## The mouths that are lit now, seen from above.
+func lit_places() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for shot in _shots:
+		if rules.lit(shot.id):
+			out.append(Vector2(shot.at.x, shot.at.z))
+	return out
 
 
 func shots() -> Array[Shot]:

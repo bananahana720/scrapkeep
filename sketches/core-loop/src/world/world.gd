@@ -1295,6 +1295,11 @@ const SEEN_AT_M := 2.0
 
 # A pack may leave when the player has not had it in the picture for this long.
 const UNSEEN_S := 5.0
+# While a horde waits for room those it left behind go sooner: so far off, and out of the picture for so long.
+const LEFT_M := 60.0
+const LEFT_S := 2.0
+# So far off one is a few pixels high: then it goes though it is in the picture.
+const LOST_M := 110.0
 # How often every far pack is looked for, each in its turn.
 const SEEN_LOOK_S := 0.25
 # When a far pack was last in the picture, by its number.
@@ -1303,6 +1308,8 @@ var _pack_seen := {}
 
 # Notes which far packs are in the picture. Only a few are asked in one step.
 func _look_for_packs() -> void:
+	var crowd: Director = director
+	var horde_waits: bool = crowd.horde_wants_room()
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
@@ -1314,15 +1321,18 @@ func _look_for_packs() -> void:
 		if pack < 0 or pack % turns != turn or not enemy is Node3D or _pack_seen.get(pack, -INF) == director.stage_time:
 			continue
 		var spot: Vector3 = enemy.global_position
-		if Vector2(spot.x - at.x, spot.z - at.z).length() <= Director.ROOM_M or _in_the_picture(camera, spot + Vector3.UP * SEEN_AT_M):
+		if Vector2(spot.x - at.x, spot.z - at.z).length() <= (LEFT_M if horde_waits else Director.ROOM_M) or _in_the_picture(camera, spot + Vector3.UP * SEEN_AT_M):
 			_pack_seen[pack] = director.stage_time
 
 
 # Sends away the pack farthest from the ball of those that are whole beyond ROOM_M and have been out of the picture for
 # UNSEEN_S, and says how many machines that was. Guards, elites, wounded machines and those somebody called for stay.
 func _make_room() -> int:
+	var crowd: Director = director
+	var horde_waits: bool = crowd.horde_wants_room()
 	var at: Vector3 = ctx.player.shown_position()
 	var ball := Vector2(at.x, at.z)
+	var errands: Object = activities
 	var camera := get_viewport().get_camera_3d()
 	var packs := {}
 	var gaps := {}
@@ -1333,9 +1343,11 @@ func _make_room() -> int:
 		if pack < 0:
 			continue
 		var gap := Vector2(enemy.global_position.x, enemy.global_position.z).distance_to(ball)
-		var stays: bool = gap <= Director.ROOM_M or enemy.has_meta("elite_pack") or enemy.has_meta("yard_crew") or enemy.has_meta("called_by") \
-			or director.stage_time - float(_pack_seen.get(pack, -INF)) < UNSEEN_S or _wounded(enemy) or activities.keeps(enemy) \
+		var stays: bool = gap <= (LEFT_M if horde_waits else Director.ROOM_M) or enemy.has_meta("elite_pack") or enemy.has_meta("yard_crew") or enemy.has_meta("called_by") \
+			or director.stage_time - float(_pack_seen.get(pack, -INF)) < (LEFT_S if horde_waits else UNSEEN_S) or _wounded(enemy) or activities.keeps(enemy) \
 			or camera != null and _in_the_picture(camera, enemy.global_position + Vector3.UP * SEEN_AT_M)
+		if horde_waits and gap > LOST_M and not (enemy.has_meta("elite_pack") or enemy.has_meta("yard_crew") or enemy.has_meta("called_by") or errands.call(&"keeps", enemy)):
+			stays = false
 		gaps[pack] = -INF if stays else minf(gap, gaps.get(pack, INF))
 		packs.get_or_add(pack, []).append(enemy)
 	var farthest := -1
@@ -2316,6 +2328,7 @@ func director_held(dismiss_left := false) -> int:
 	var held := 0
 	var large := 0
 	var total := 0
+	var living := 0
 	director.yard_packs.clear()
 	director.close_packs.clear()
 	var limited: bool = director.limits_at(ball)
@@ -2331,6 +2344,8 @@ func director_held(dismiss_left := false) -> int:
 				and Director.leaves(spot, ball) and not dead:
 			dismiss(enemy)
 			continue
+		# Those at a post far from the ball belong to the park and take no place from the others.
+		living += int(not dead and (enemy.has_meta("pack_seq") or spot.distance_to(ball) <= Director.HOLD_M))
 		if activities.keeps(enemy):
 			continue
 		total += 1
@@ -2347,6 +2362,7 @@ func director_held(dismiss_left := false) -> int:
 			if director.is_large(named):
 				large += 1
 	director.large_near = large
+	crowd.alive_in_all = living
 	return Director.held_count(held, total, director.total_cap())
 
 
@@ -2605,7 +2621,7 @@ func _step_director(delta: float) -> void:
 	if _director_alive_cached < 0 or _director_alive_cached <= 24 or (_director_scan_tick % 6) == 0 or not director.arrivals.is_empty():
 		_director_alive_cached = director_held(true)
 	_look_for_packs()
-	if director.needs_room(_director_alive_cached):
+	if director.needs_room(_director_alive_cached) or _director_scan_tick % 12 == 0 and pack_mind.horde_wants_room():
 		_director_alive_cached -= _make_room()
 	var alive := _director_alive_cached
 	var ball: Vector3 = ctx.player.ball_position()

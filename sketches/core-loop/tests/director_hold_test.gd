@@ -44,6 +44,8 @@ static func _first_place(counted: Callable, limit: float) -> float:
 	d.author(row, ParkDefs)
 	d.use_row(row)
 	d.breathers = []
+	# This is about the clock: a horde would come at about 12 s whatever the count says.
+	d.rhythm = null
 	# The drop-in pack and the Warden: the pack stands at the drop-in, the ball has rolled 200 m on.
 	var spawn := Vector2(128.0, -450.0)
 	# The horde has room of its own, so it comes whatever is counted: this measures the packs of the clock.

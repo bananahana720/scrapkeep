@@ -1,5 +1,6 @@
 # smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
 extends "res://tests/support/stay_company_rig.gd"
+@warning_ignore_start("unsafe_method_access", "untyped_declaration", "return_value_discarded", "unsafe_cast", "unused_parameter", "shadowed_variable")
 # guards: src/world/director.gd call_off on_the_way
 
 # The machines are the price of a stay (src/world/stay_place.gd), so they have to come: in every park with a place, at
@@ -112,15 +113,28 @@ func _nobody(stage: int) -> void:
 		and _place().step == 1)
 
 
+func _living() -> int:
+	return g.get_tree().get_nodes_in_group("enemy").filter(func(enemy) -> bool: return not enemy.is_queued_for_deletion() and not (enemy.has_method("is_dead") and enemy.is_dead())).size()
+
+
 # So many machines that nobody more may come: the hit raises nothing, and the ordinary ones on their way still come.
 func _crowded(stage: int) -> void:
 	var at := await _beside(stage)
 	var director = g.world.director
 	director.arrivals.clear()
 	var asked: int = director.request_arrivals("chaser", 3, Vector2(at.x, at.z), Vector2.RIGHT)
+	# Who stays asked for more, so a park is full for a hit only that many over its own limit. The machines are counted
+	# here: director_held() stops at the park's own limit.
+	var most: int = director.total_cap() + StayPlace.STAY_MORE
 	_fill(at, director.total_cap())
-	t.check("stage %d: the park holds all it can" % stage, asked > 0 and g.world.director_held() >= director.total_cap(),
-		"%d of %d, %d on their way" % [g.world.director_held(), director.total_cap(), asked])
+	for i in most * 2:
+		if _living() >= most:
+			break
+		var spot := _on_ground([at.x + cos(i * 2.4) * (RING_M + 6.0), at.z + sin(i * 2.4) * (RING_M + 6.0)])
+		if spot.y > g.ctx.terrain.map().sky_below():
+			g.ctx.spawner.spawn_enemy("chaser", spot + Vector3.UP * 2.0)
+	t.check("stage %d: the park holds all it can" % stage, asked > 0 and _living() >= most,
+		"%d of %d, %d on their way" % [_living(), most, asked])
 	t.eq("stage %d: and its machines would still come" % stage, director.kind_that_comes([_of(1).kind]), _of(1).kind)
 	t.check("stage %d: a hit in a park that holds all it can raises nothing" % stage, not _place().can_raise() and not _place().raise() and _place().step == 0)
 	t.eq("stage %d: and the ordinary machines on their way still come" % stage, director.arrivals.size(), asked)

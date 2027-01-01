@@ -237,14 +237,20 @@ func _second() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var close := 0
 	var alive := 0
+	# Machines at posts, and those of a pack further off than 60 m.
+	var posts := 0
+	var left := 0
 	for id in _machines:
 		var node = _machines[id].node
 		if is_instance_valid(node) and node.is_inside_tree():
 			alive += 1
+			var one: Node3D = node
+			posts += int(not one.has_meta("pack_seq"))
+			left += int(one.has_meta("pack_seq") and one.global_position.distance_to(ball) > 60.0)
 			if node.global_position.distance_to(ball) < 40.0:
 				close += 1
 	_put({"k": "tick", "starts": _starts.duplicate(), "glanced": _glanced, "thrown": _game.world.horde_leaders.thrown, "wanting": _game.world.horde_leaders.wanting, "state": _game.flow.state_name(),
-		"alive": alive, "close": close, "near": _game.world.director_held(), "coming": director.arrivals.size(),
+		"alive": alive, "posts": posts, "left": left, "close": close, "near": _game.world.director_held(), "coming": director.arrivals.size(),
 		"cap": director.cap(), "interval": snappedf(director.interval(), 0.01), "banked": director.banked,
 		"kills": _tally.kills, "arrived": _tally.arrived, "hits": _tally.hits, "damage": snappedf(_tally.damage, 0.1),
 		"cogs": run.cogs, "earned_cogs": run.earned_cogs, "spent_cogs": run.spent_cogs, "scrap": run.scrap,
