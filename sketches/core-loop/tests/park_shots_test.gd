@@ -39,6 +39,8 @@ func _initialize() -> void:
 func _run() -> void:
 	seed(5)
 	_rules()
+	_ok = t.check("every park of the first two worlds is a table",
+		["park_dam", "park_flume", "park_pit", "park_sinkhole"].all(func(id: String) -> bool: return id in TableRows.tables()))
 	for map_id: String in TableRows.tables():
 		_rows(map_id)
 	await _in_park()
@@ -97,6 +99,19 @@ func _rules() -> void:
 		_ok = all.shoot(id)
 	all.wreck(0.0)
 	_ok = t.check("each step of a chain makes its shot worth more", is_equal_approx(all.pot, TableRules.SHOT_PAY * 15.0))
+	var picks := TableRules.new(["a", "b", "c", "d", "e"])
+	_ok = picks.shoot("a")
+	_ok = t.check("the second shot does not decide yet", not picks.decides("b") and picks.offers("b") and not picks.offers("a"))
+	_ok = picks.shoot("b", true)
+	_ok = t.check("a throw makes the shot", picks.mult == 2)
+	_ok = t.check("it pays twice as much", is_equal_approx(picks.thrown_pay(), TableRules.SHOT_PAY * 2.0 * 2.0))
+	_ok = t.check("and nothing waits for a machine", is_equal_approx(picks.waits, TableRules.SHOT_PAY))
+	_ok = t.check("the third one decides, whichever it is", picks.decides("d") and picks.decides("e") and not picks.decides("a"))
+	_ok = picks.shoot("d")
+	_ok = picks.shoot("e")
+	_ok = t.check("the one that started the mode stays the choice", picks.closed_by == "d" and picks.offers("d") and not picks.offers("c"))
+	_paid = picks.end()
+	_ok = t.check("the next chain chooses again", picks.closed_by == "" and picks.offers("d"))
 
 
 func _rows(map_id: String) -> void:
@@ -183,7 +198,7 @@ func _in_park() -> void:
 	var mid: Vector3 = fifth.at + Vector3.UP * 3.0
 	var combat: Node = g.ctx.spawner
 	var hulks: Array = combat.get(&"_hulks")
-	hulks.append({"at": mid + Vector3.LEFT * 12.0, "vel": Vector3.RIGHT * 40.0, "radius": 1.0, "left": 1.1, "hit": {}, "mult": 1.0, "thrown": true})
+	hulks.append({"at": mid + Vector3.LEFT * 12.0, "vel": Vector3.RIGHT * 40.0, "radius": 1.0, "left": 1.1, "hit": {}, "mult": 1.0, "thrown": true, "heft": 1.0, "bounced": false, "skips": 0, "whole": true, "once": true})
 	for _i in 30:
 		await physics_frame
 	_ok = t.eq("the table sees a thrown wreck fly", told.size(), 3)
@@ -205,12 +220,49 @@ func _in_park() -> void:
 		await physics_frame
 	_ok = t.eq("the third shot of a chain starts the mode and calls the horde", [table.rules.phase, called], [TableRules.MODE, [true]])
 	g.ctx.calm = true
+	_choice(table)
 	ChallengeDials.set_overrides({ParkTable.DIAL: 0.0})
 	await _enter()
 	told.clear()
 	var bare := await _roll_through(shot.at, 30.0)
 	_ok = t.check("the ball rolls on as it does without a table", kept.is_equal_approx(bare), "%s against %s" % [kept, bare])
 	g.free()
+
+
+# The mode runs: the first shot started it. Beating the machines must drop what it showed (last: they may drop some of their own), and then every shot holds another.
+func _choice(table: ParkTable) -> void:
+	var chosen: ParkTable.Shot = table.shots()[0]
+	var shown: Array[String] = []
+	for shot in table.shots():
+		shown.append(shot.piece)
+	var single := {}
+	for id in shown:
+		single[id] = true
+	_ok = t.check("every shot holds a piece, no two alike", single.size() == shown.size() and not "" in shown, str(shown))
+	_ok = t.eq("the first shot started the mode", table.rules.closed_by, chosen.id)
+	var build: Node = g.ctx.build
+	var bus: GameEvents = g.events
+	var field: Object = build.get(&"scrap")
+	var wanted := chosen.piece
+	for peak in TableRules.PIECES:
+		var before := _panels_lying(field)
+		for _i in TableRules.PEAK_WRECKS:
+			bus.enemy_killed.emit("test", chosen.at, 0)
+		var after := _panels_lying(field)
+		_ok = t.check("peak %d drops the piece it showed" % (peak + 1), after.size() > before.size() and after.back() == wanted, "%s, then %s, for %s" % [before, after, wanted])
+		_paid = table.rules.end()
+		for i: int in [1, 2, 3]:
+			_ok = table.rules.shoot(table.shots()[i].id)
+		wanted = table.shots()[3].piece
+	_ok = t.check("a park that has dropped all its pieces shows none", table.shots().all(func(s: ParkTable.Shot) -> bool: return s.piece == ""))
+
+
+func _panels_lying(field: Object) -> Array[String]:
+	var out: Array[String] = []
+	var panels: Dictionary = field.get(&"_panels")
+	for item: Variant in panels:
+		out.append(String(panels[item].id))
+	return out
 
 
 func _flow() -> Node:

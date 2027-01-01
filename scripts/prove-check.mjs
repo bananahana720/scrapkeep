@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isMain, parseCliArgs, REPO_ROOT } from "./lib/cli.mjs";
 import { gitExec, rangeCommits } from "./lib/git.mjs";
+import { addedFunctions, emptied, plantEmpty } from "./lib/plant-empty.mjs";
 import { judgeLooks } from "./looked-lines.mjs";
 import { parsePlantDirectives } from "./plant-lines.mjs";
 
@@ -27,7 +28,9 @@ A change to what the player sees also needs somebody who looked at it, or a word
   Not-looked: nothing to see, only a type
 It is a claim, so it is printed as one. A change after it needs a new line.
 
-A test that is red only because it calls something the change adds is let through, labelled WEAK, not proven.
+A test that is red only because it calls something the change adds has to notice a planted fault as well: up to three
+functions that the change adds do nothing, one after the other. It fails when it notices none and every one it calls by name was tried.
+With no such function to empty the test is let through, labelled WEAK, not proven.
 
   --node    only the checks that run without the game, and the questions whether there is a check and who looked
   --godot   only the checks that run the game`;
@@ -145,9 +148,14 @@ export function planProof(
   }
   const bare = code.filter(({ file }) => !excuseFor(file, excuses));
   const why = bare.length === 0 ? excuseFor(code[0].file, excuses) : null;
-  const named = [...new Set(checks.map(fullName))].filter(
+  const all = [...new Set(checks.map(fullName))].filter(
     (name) => name === "sketch:lint" || exists(name),
   );
+  // quirk: an older commit may name a test of the tools whose change has since come in by another way, and then nothing can turn it red.
+  const fresh = all.filter(
+    (name) => !isNodeTest(name) || code.some(({ file }) => isToolCode(file)),
+  );
+  const named = fresh.length + tests.length > 0 ? fresh : all;
   if (tests.length + named.length === 0) {
     if (why) return { state: "excused", tries: [], say: why };
     const say =
@@ -386,9 +394,37 @@ async function proveCode(values, { root, base, files, commits }) {
     console.log(`prove-check pass in ${seconds} s`);
     return 0;
   }
+  const weakest = seen.find((row) => row.isWeak);
+  const weakSource =
+    weakest && weakest.name !== "sketch:lint"
+      ? readFileSync(path.join(root, weakest.name), "utf8")
+      : "";
   if (plan.why && !isWeak) {
     console.log(`prove-check pass: No-check: ${plan.why}`);
     return 0;
+  }
+  const answer = isWeak
+    ? await plantEmpty(weakest.name, addedFunctions(plan.code, weakSource), {
+        runOne,
+        plant: ({ file, name }) => {
+          const whole = path.join(root, file);
+          const text = readFileSync(whole, "utf8");
+          writeFileSync(whole, emptied(file, text, name));
+          return (putBack = () => writeFileSync(whole, text));
+        },
+        log: console.log,
+        limitMs: MAX_TOTAL_MS - spent,
+      })
+    : "none";
+  if (answer === "red") {
+    console.log("prove-check pass: the check notices a planted fault");
+    return 0;
+  }
+  if (answer === "deaf") {
+    console.log(
+      `prove-check fail: ${weakest.name} calls what the change adds, but stays green when that does nothing. Let it look at what comes out, or name the check that notices in a "Check:" line`,
+    );
+    return 1;
   }
   if (isWeak) {
     const say =

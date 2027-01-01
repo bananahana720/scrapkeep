@@ -86,8 +86,10 @@ const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const SideStep := preload("res://src/combat/side_step.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const DustRows := preload("res://src/core/dust_rows.gd")
 const LAUNCH_CLEAR_M := 8.0
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
+const CrowdPace := preload("res://src/core/crowd_pace.gd")
 const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
@@ -100,7 +102,7 @@ const Footing := preload("res://src/combat/footing.gd")
 # How far under a new machine a floor may be that carries it, and how level that floor is.
 const FOOTHOLD_M := 4.0
 const FOOTHOLD_UP := 0.5
-const HORDE_NEAR_CAP := 24
+const HORDE_NEAR_CAP := CrowdPace.HORDE_FROM
 const CROWD_PER_BOLT := 2
 const CROWD_PER_LINE := 40
 const NIP_LEAVES := 0.2
@@ -547,8 +549,10 @@ func setup(ctx_ref) -> void:
 	ctx.spawner = self
 	ctx.root.set_meta("combat_reaction_dispatch", true)
 	ctx.root.set_meta("horde_active", false)
+	CrowdPace.tell(ctx.root, 0)
 	if is_inside_tree() and get_tree() != null and get_tree().root != null:
 		get_tree().root.set_meta("horde_active", false)
+		CrowdPace.tell(get_tree().root, 0)
 	horde_pool.setup(ctx.root)
 	_arc_ring()
 	AttackBudget.set_spatial_query(_query_spatial_units)
@@ -560,6 +564,8 @@ func setup(ctx_ref) -> void:
 	ctx.root.add_child(effects)
 	effects.setup()
 	effects.watch_ball(func(): return ctx.player.shown_position() if ctx.player != null else Vector3.DOWN * 100000.0)
+	@warning_ignore("unsafe_method_access")
+	effects.watch_ground(func(at: Vector3) -> Color: return DustRows.under(ctx.terrain, at, Color.TRANSPARENT))
 	bolts = Bolts.new()
 	ctx.root.add_child(bolts)
 	bolts.setup()
@@ -893,8 +899,10 @@ func _exit_tree() -> void:
 	if ctx != null and is_instance_valid(ctx.root):
 		ctx.root.remove_meta("combat_reaction_dispatch")
 		ctx.root.remove_meta("horde_active")
+		CrowdPace.forget(ctx.root)
 	if is_inside_tree() and get_tree() != null and get_tree().root != null and get_tree().root.has_meta("horde_active"):
 		get_tree().root.remove_meta("horde_active")
+		CrowdPace.forget(get_tree().root)
 	spatial_hash.clear()
 	_enemy_group_dirty = true
 	_enemy_group_count = -1
@@ -2270,9 +2278,11 @@ func _physics_process(delta: float) -> void:
 	var horde_active := enemies_pre.size() > HORDE_NEAR_CAP
 	if ctx != null and is_instance_valid(ctx.root):
 		ctx.root.set_meta("horde_active", horde_active)
+		CrowdPace.tell(ctx.root, enemies_pre.size())
 	if is_inside_tree() and get_tree() != null and get_tree().root != null:
 		if bool(get_tree().root.get_meta("horde_active", false)) != horde_active or not get_tree().root.has_meta("horde_active"):
 			get_tree().root.set_meta("horde_active", horde_active)
+		CrowdPace.tell(get_tree().root, enemies_pre.size())
 	_step_horde_lod(delta, enemies_pre)
 	horde_pool.step_scatter(delta)
 	var ball_now: Vector3 = ctx.player.ball_position()
@@ -6798,7 +6808,7 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 			continue
 		var heading := Vector3(carrier.velocity.x, 0.0, carrier.velocity.z)
 		heading = heading.normalized() if heading.length_squared() > 0.01 else Vector3.ZERO
-		if heading == Vector3.ZERO:
+		if heading == Vector3.ZERO or machine_throw.is_aloft(carrier):
 			continue
 		var victims: Array = spatial_hash.query_radius(carrier.global_position, _hull(carrier) + Weapons.PIN_RADIUS, 2.5, carrier) if spatial_hash.size() > 0 else enemies
 		for victim in victims:
@@ -6817,13 +6827,13 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 			if to.normalized().dot(heading) < 0.5:
 				continue
 			var key := "%d:%d:%d" % [carrier.get_instance_id(), carrier.knocks, victim.get_instance_id()]
-			if _pinned.has(key):
+			if _pinned.has(key) or machine_throw.has_met(carrier, victim):
 				continue
 			_pinned[key] = _clock
 			_pin(victim, to, speed, machine_throw.hits(carrier))
-			machine_throw.has_hit(carrier, speed)
+			var skips := machine_throw.has_hit(carrier, victim, speed)
 			pins_now += 1
-			if pins_now >= max_pins:
+			if skips or pins_now >= max_pins:
 				break
 
 
@@ -6891,6 +6901,11 @@ func _wire_throw() -> void:
 	machine_throw.heft = heft
 	machine_throw.meets = func(enemy: Node3D) -> bool: return _pinnable(enemy) and enemy.get("weight") != null
 	machine_throw.tell = events.machine_thrown.emit
+	machine_throw.find = func(effect: String) -> bool: return not _verb(effect).is_empty()
+	machine_throw.walled = events.enemy_walled.emit
+	machine_throw.pin = _pin
+	machine_throw.style = func() -> String: return ctx.run.class_def.throws if ctx.run.class_def != null else ""
+	var _heard := events.enemy_walled.connect(machine_throw.live_walled)
 	var _linked := events.enemy_struck.connect(_ring_rammed)
 
 
@@ -6942,8 +6957,20 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 			hulk["at"] += vel * delta
 			live.append(hulk)
 			continue
-		if speed <= Weapons.PIN_MIN_SPEED or float(hulk["left"]) <= 0.0 or machine_throw.meets_wall(hulk, delta):
-			machine_throw.breaks_up(hulk)
+		if machine_throw.lobs(hulk, delta):
+			live.append(hulk)
+			continue
+		var over: bool = speed <= Weapons.PIN_MIN_SPEED or float(hulk["left"]) <= 0.0
+		if not over and machine_throw.meets_wall(hulk, delta):
+			over = not machine_throw.bounces(hulk, delta)
+			if not over:
+				live.append(hulk)
+				continue
+		if over:
+			if machine_throw.comes_back(hulk):
+				live.append(hulk)
+			else:
+				machine_throw.breaks_up(hulk)
 			continue
 		var heading := vel / speed
 		var at: Vector3 = hulk["at"]
@@ -6964,6 +6991,11 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 				_pin(victim, to, speed, float(hulk["mult"]))
 				if "once" in hulk and hulk["once"]:
 					hulk["left"] = 0.0
+					break
+				if machine_throw.skips_on(hulk):
+					vel = hulk["vel"]
+					break
+				if float(hulk["left"]) <= 0.0:
 					break
 				hulk_pins += 1
 				if hulk_pins >= max_pins:

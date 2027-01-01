@@ -128,4 +128,6 @@ func _loot_parity() -> void:
 	# 2026-12-10 Phase 2 re-pin: ItemGen.ELEMENTS adds "heat" and ItemGen.roll_id draws from
 	# TEMPLATES.keys(), moving the non-leaning sable generated-roll slice while Parts.ids()/rows() stay at 109
 	# and riveted_shell remains absent from ids, rows, pools, and all 50 rolls. Was 84cf8b2e (W47-W50).
-	_check("loot parity", digest == "e2f90a54c4628ec9cd2d6502be27a55d671446e06d212f042bd4cf478d97b838", "digest matches the Phase 2 ItemGen re-pin (2026-12-10: ItemGen adds heat element + TEMPLATES trigger pool, 109 ids/rows; W47-W50 pin was 84cf8b2e; W45-B2 U7 pin was 43ea16b3; U6 pin was b15787f4; W45-B1 pin was afa1d8cc; W20 pin was a7edaf46, W19 pin was afb3d540, SQ19b pin was 4f7ed07d, PC-POOL pin was 7bb9a5f9, SR9 pin was f45eadc3, GP5 pin was a443c521, RR1 pin was e65c5020)")
+	# 2026-12-31 re-pin: cushion_rail and yo_yo_reel join Items.TABLE and the alpha table in the places of cache_key and
+	# beacon_lamp, so ids and rows go from 109 to 111 and the pools and seeded rolls can draw them. Was e2f90a54.
+	_check("loot parity", digest == "bf2f3ab8d470f70169092fdb445152b9cfb3a3947c1f935fd636f301759559ce", "digest matches the throw finds re-pin (2026-12-31: two finds that change a throw, 111 ids/rows; Phase 2 pin was e2f90a54; W47-W50 pin was 84cf8b2e; W45-B2 U7 pin was 43ea16b3; U6 pin was b15787f4; W45-B1 pin was afa1d8cc; W20 pin was a7edaf46, W19 pin was afb3d540, SQ19b pin was 4f7ed07d, PC-POOL pin was 7bb9a5f9, SR9 pin was f45eadc3, GP5 pin was a443c521, RR1 pin was e65c5020)")

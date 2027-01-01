@@ -19,6 +19,9 @@ uniform vec4 lamp = vec4(0.0, 0.0, 1.0, 0.0);
 uniform vec3 across = vec3(1.0, 0.0, 0.0);
 uniform vec3 along = vec3(0.0, 0.0, 1.0);
 
+// 0 with "Less motion" on: the cloth hangs still (game.gd).
+global uniform float cloth_sway;
+
 varying float loose;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
@@ -42,7 +45,7 @@ float line(float d, float half_w, float px) {
 void vertex() {
 	loose = COLOR.r;
 	float sway = sin(TIME * 1.15 + UV.x * 0.37) + 0.5 * sin(TIME * 2.3 + UV.x * 0.9 + UV.y * 0.25);
-	VERTEX += NORMAL * loose * loose * sway * 0.7 + tick_whip(NORMAL, loose);
+	VERTEX += NORMAL * loose * loose * sway * 0.7 * cloth_sway + tick_whip(NORMAL, loose);
 }
 
 void fragment() {

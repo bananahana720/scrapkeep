@@ -55,7 +55,7 @@ func _run() -> void:
 			far.append(_spawn(ROLES[i], here + Vector3.RIGHT * (4.0 * i - 12.0) + Vector3.FORWARD * depth))
 	for tick in 6:
 		await physics_frame
-	_t.eq("The close fighters have their own real bodies", bodies.filter(func(e): return e.lod_tier == Enemy.LodTier.NEAR and not e.is_proxy_rendered()).size(), 24)
+	_t.eq("The close fighters have their own real bodies", bodies.filter(_is_whole).size(), 24)
 	var batches := _batches()
 	var surfaces := 0
 	var shown := 0
@@ -125,8 +125,8 @@ func _run() -> void:
 	far[0].global_position = here + Vector3.RIGHT * 3.0
 	for tick in 12:
 		await physics_frame
-	_t.check("A new close threat gets a physical body before the ball crosses it", far[0].lod_tier == Enemy.LodTier.NEAR and not far[0].is_proxy_rendered() and not _at(moved))
-	_t.eq("Swapping one threat preserves the close budget", (bodies + far).filter(func(e): return e.lod_tier == Enemy.LodTier.NEAR).size(), 24)
+	_t.check("A new close threat gets a physical body before the ball crosses it", _is_whole(far[0]) and not _at(moved))
+	_t.eq("Swapping one threat preserves the close budget", (bodies + far).filter(_is_whole).size(), 24)
 	var target = far[3]
 	var gone: Vector3 = target.global_position
 	target.set_hitstop_frozen(false)
@@ -437,3 +437,8 @@ func _test_scatter_restart() -> void:
 			_t.check("The first frame after compaction keeps the surviving fragment’s colour", tint.is_equal_approx(Color.BLUE), str(tint))
 		pool.clear()
 	stage.free()
+
+
+# A body the ball can strike, drawn as itself and not as one of the crowd. Not all of them take every step in full.
+func _is_whole(e: Enemy) -> bool:
+	return (e.lod_tier == Enemy.LodTier.NEAR or e.is_whole()) and e.get_collision_layer_value(3) and not e.is_proxy_rendered()

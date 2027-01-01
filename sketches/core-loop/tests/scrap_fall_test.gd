@@ -4,6 +4,7 @@ extends SceneTree
 # a second, the same at every physics rate, and every unit is still there to pick up.
 # A ram's pieces and gears wait a quarter of a second before they fly to the ball, and none is lost by it.
 # What lies can be counted: it lies apart, off the machines beaten by then, and smaller than what is laid.
+# Several beaten in one step drop over the next steps, and nothing of it is lost or looks longer for a place than it must.
 # Planted faults: `-- plant_never_lands` takes the ground looks away, `-- plant_no_wait` the wait,
 # `-- plant_heap` the room the pieces leave each other.
 const Field := preload("res://src/build/scrap_field.gd")
@@ -17,6 +18,8 @@ const SLOPE_X := 60.0
 const PIT := Vector3(200.0, 1.0, 0.0)
 const FULL_SPEED := 40.0
 const MACHINES := 20
+# Of 192 pieces.
+const LAID_AT_ONCE := 24
 const APART := 8.0
 const RIDE_Z := 80.0
 # Scrap and gears the field on the trunk gets from the same ride.
@@ -137,7 +140,9 @@ func _run() -> void:
 		for speed in [15.0, 40.0]:
 			_rammed(speed, hz)
 		_round_ends(hz)
+		_ends_as_it_comes_out(hz)
 	_told_apart()
+	_several_at_once()
 	_counted()
 	_laid_shine()
 	_continued()
@@ -331,6 +336,61 @@ func _rammed(speed: float, hz: int) -> void:
 	t.eq("%s: all the scrap and gears arrive within a second" % name, [taken, cogs], [SCRAP, COGS])
 	t.check("%s: none of it in the first quarter second" % name, first > 0.249, "first at %.3f s, last at %.3f s" % [first, last])
 	field.free()
+
+
+@warning_ignore_start("return_value_discarded")
+
+# What the steps after four kills in one each had to lay, told by what is drawn: counting it would lay it all.
+func _several_at_once() -> void:
+	var field := _field()
+	var ball := Vector3(-30.0, 1.0, 0.0)
+	field.step(ball, 0.0, 0.0)
+	_four_beaten(field)
+	var most := field.pieces_out()
+	var was := most
+	var steps := 0
+	var tick := Engine.physics_ticks_per_second
+	while was < 4 * 4 * (SCRAP + COGS) and steps < 30:
+		field.step(ball, 0.0, 1.0 / tick)
+		most = maxi(most, field.pieces_out() - was)
+		was = field.pieces_out()
+		steps += 1
+	t.check("four beaten in one step lay no more than a step's share at once", most <= LAID_AT_ONCE, "%d pieces" % most)
+	t.check("and all of it is out within a fifth of a second", steps * 5 <= tick, "%d steps" % steps)
+	t.eq("with every unit and cog there", [field.count(), field.cog_value()], [4 * 4 * SCRAP, 4 * 4 * COGS])
+	field.free()
+
+
+func _four_beaten(field: Field) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 4:
+		field.drop(Vector3(i * 0.5, 1.0, 0.0), SCRAP * 4, rng, true)
+		field.drop_cogs(Vector3(i * 0.5, 1.0, 0.0), COGS * 4, true)
+
+
+# The round ends while most of it has not come out. The ball was beside it, so all of it is paid.
+func _ends_as_it_comes_out(hz: int) -> void:
+	var field := _field()
+	var ball := Vector3(-1.0, 1.0, 0.0)
+	field.step(ball, 0.0, 0.0)
+	_four_beaten(field)
+	var taken := 0
+	var cogs := 0
+	for i in 2:
+		taken += field.step(ball, 0.0, 1.0 / hz).size()
+		for value in field.cog_values:
+			cogs += int(value)
+	t.check("most of four machines' scrap still has to come out (%d Hz)" % hz, field.pieces_out() < 2 * 4 * (SCRAP + COGS), "%d out" % field.pieces_out())
+	taken += field.settle_bursts().size()
+	for value in field.cog_values:
+		cogs += int(value)
+	t.eq("a round that ends then still pays all of it (%d Hz)" % hz, [taken, cogs], [4 * 4 * SCRAP, 4 * 4 * COGS])
+	t.eq("and nothing is left of it (%d Hz)" % hz, field.count() + field.cog_count(), 0)
+	field.free()
+
+
+@warning_ignore_restore("return_value_discarded")
 
 
 func _round_ends(hz: int) -> void:

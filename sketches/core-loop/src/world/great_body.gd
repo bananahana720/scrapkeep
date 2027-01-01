@@ -4,6 +4,7 @@ extends AnimatableBody3D
 # Thrown anywhere else it runs into the chain hole on that side, in the middle of the turning, and is towed along.
 
 const Augments := preload("res://src/movement/augments.gd")
+const SolidWatch := preload("res://src/movement/solid_watch.gd")
 
 # With the speed the ball flies on with. Whoever owns the ball applies it.
 signal let_go(velocity: Vector3)
@@ -25,12 +26,18 @@ const LIFT_FULL := 20.0
 const UNDER_M := 2.0
 const UNDER_NEAR_M := 5.0
 
+# Kept clear of the most a solid may strike with, for the little it turns aside as it rolls.
+const SKIN_MOST := SolidWatch.MOST_MPS - 2.0
+
 var way := Vector3.BACK
 var speed := 0.0
 var _spot := HOLE
 var _lifts := false
 var _came := 0.0
 var _fresh := false
+var _turn := 0.0
+# How far the solid has stayed behind what is seen.
+var _slip := 0.0
 
 
 func _init() -> void:
@@ -50,6 +57,18 @@ func carry(at: Vector3, along: Vector3, fast: float, turn: float, back := false)
 	way = along
 	speed = fast
 	global_transform = Transform3D(posture(along, turn, back), at)
+	if not is_inside_tree():
+		return
+	# Its top comes over twice as fast as it rolls, and would fling whoever lands there. The solid is the same all round,
+	# so at such a speed it turns more slowly than the stone that is seen. The line stays on what is seen.
+	var step := wrapf(turn - _turn, -PI, PI)
+	var most := maxf(0.0, SKIN_MOST - fast) / RADIUS * get_physics_process_delta_time()
+	_turn = turn
+	if fast * 2.0 > SKIN_MOST:
+		_slip = wrapf(_slip + step - clampf(step, -most, most), -PI, PI)
+	# The engine hands the node's own place on first.
+	force_update_transform()
+	PhysicsServer3D.body_set_state(get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(posture(along, turn - _slip, back), at))
 
 
 static func posture(along: Vector3, turn: float, back := false) -> Basis:

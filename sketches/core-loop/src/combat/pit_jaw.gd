@@ -606,7 +606,7 @@ func pulled_loose() -> void:
 
 
 func _throw_dust(motion: float) -> void:
-	if motion > 0.0 and lod_tier == LodTier.NEAR:
+	if motion > 0.0 and drawn_near():
 		_spoil.pose(_floor_point(global_position), _pose_clock, 0.0, -1.0, fmod(STUCK_S - recover_left, DUST_EVERY), motion)
 	else:
 		_spoil.hide()

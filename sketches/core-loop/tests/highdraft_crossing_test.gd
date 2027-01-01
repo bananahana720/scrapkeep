@@ -11,7 +11,7 @@ const T := preload("res://tests/support/t.gd")
 
 # The middle of the road over each deck of the Islands, and of the sky between them.
 const DECKS := [Vector2(0, -690), Vector2(0, -432), Vector2(-17, 0), Vector2(0, 400)]
-const GAPS := [Vector2(0, -580), Vector2(0, 220)]
+const GAPS := [Vector2(0, -601), Vector2(0, 220)]
 const WAY := [Vector2(0, -640), Vector2(0, -432), Vector2(-21, -287), Vector2(-17, -80), Vector2(-10, 110), Vector2(0, 400)]
 const ON_DECK_M := 60.0
 # The Crown's first deck runs downhill to a cannon at its far end, and the cannon throws the ball up to the next deck.

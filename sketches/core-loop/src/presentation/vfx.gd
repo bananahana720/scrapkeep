@@ -275,7 +275,7 @@ func setup(ctx_ref, staged := false) -> void:
 		if speed < SHOCKWAVE_MIN_SPEED:
 			return
 		var force := clampf(inverse_lerp(SHOCKWAVE_MIN_SPEED, SHOCKWAVE_FULL_SPEED, speed), 0.25, 1.0)
-		burst("dust", at + Vector3.UP * 0.2, Palette.SANDSTONE, int(round(lerpf(6.0, 12.0, force))))
+		burst("dust", at + Vector3.UP * 0.2, _motion.ground_dust(at, Palette.SANDSTONE), int(round(lerpf(6.0, 12.0, force))))
 		if force >= 0.55:
 			burst("debris", at + Vector3.UP * 0.35, Palette.CHARCOAL, int(round(lerpf(6.0, 10.0, force)))))
 	events.shot_fired.connect(_on_shot)
@@ -421,7 +421,7 @@ func _on_synergy(id: String, category: String, _first_time: bool) -> void:
 		return
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
-	if Engine.is_in_physics_frame() and ((_root_cached != null and bool(_root_cached.get_meta("horde_active", false))) or (ctx != null and ctx.flow != null and ctx.flow.in_play())):
+	if Engine.is_in_physics_frame() and ((_root_cached != null and bool(_root_cached.get_meta("crowd_paced", false))) or (ctx != null and ctx.flow != null and ctx.flow.in_play())):
 		add_ring.call_deferred(id, CodexStyle.category_color(category))
 		return
 	add_ring(id, CodexStyle.category_color(category))
@@ -463,7 +463,7 @@ func _on_cause_fired(id: String, target: Node3D, at: Vector3) -> void:
 		return
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
-	if _root_cached != null and bool(_root_cached.get_meta("horde_active", false)):
+	if _root_cached != null and bool(_root_cached.get_meta("crowd_paced", false)):
 		if _clock - _shot_glyph_at < 0.05:
 			return
 	var where := at
@@ -479,7 +479,7 @@ func _on_found() -> void:
 func _on_element(_element: String, _material: String, behaviour: String, at: Vector3) -> void:
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
-	var horde_on := _root_cached != null and bool(_root_cached.get_meta("horde_active", false))
+	var horde_on := _root_cached != null and bool(_root_cached.get_meta("crowd_paced", false))
 	if horde_on and _clock - _elem_glyph_at < 0.06:
 		return
 	if horde_on:
@@ -567,14 +567,14 @@ func impact_shockwave(at: Vector3, speed: float, normal := Vector3.UP, tint := C
 		var base_fwd := base_right.cross(axis).normalized()
 		if not is_instance_valid(_root_cached):
 			_root_cached = ctx.get("root") if ctx != null else null
-		var sw_horde := _root_cached != null and bool(_root_cached.get_meta("horde_active", false))
+		var sw_horde := _root_cached != null and bool(_root_cached.get_meta("crowd_paced", false))
 		if not sw_horde:
 			for k in 3:
 				var ang := float(k) * (TAU / 3.0) + 0.35
 				var ray_dir := (base_right * cos(ang) + base_fwd * sin(ang) + axis * 0.48).normalized()
 				glyph("shockwave_glyph", at + axis * 0.45 + ray_dir * 0.35, 0.85, radius * 0.88, lerpf(0.14, 0.24, intensity), ray_dir, "arc", arc_tint)
 		glyph("shockwave_glyph", at + axis * 0.5, 0.7, radius * 0.62, lerpf(0.14, 0.22, intensity), Vector3.ZERO, "burst", accent)
-	burst("dust", at + axis * 0.2, Palette.SANDSTONE, int(round(lerpf(6.0, 12.0, intensity))))
+	burst("dust", at + axis * 0.2, _motion.ground_dust(at, Palette.SANDSTONE), int(round(lerpf(6.0, 12.0, intensity))))
 	if intensity >= 0.55:
 		burst("debris", at + axis * 0.35, Palette.CHARCOAL, int(round(lerpf(6.0, 10.0, intensity))))
 	spawned[kind] = int(spawned.get(kind, 0)) + 1
@@ -590,7 +590,7 @@ func anticipation_coil(at: Vector3, normal := Vector3.UP, strength := 0.35, tint
 	var axis := normal.normalized() if normal.length_squared() > 0.001 else Vector3.UP
 	var on_ground: bool = player != null and player.state.grounded and axis.dot(player.state.contact_normal) > 0.95
 	var sand: Material = _fx["roll_dust"][0].material_override if on_ground and _roll != null else null
-	_burst("dust", at + axis * (0.06 if on_ground else 0.14), Palette.SANDSTONE, int(round(lerpf(8.0, 14.0, intensity))), sand)
+	_burst("dust", at + axis * (0.06 if on_ground else 0.14), _motion.ground_dust(at, Palette.SANDSTONE), int(round(lerpf(8.0, 14.0, intensity))), sand)
 	spawned["anticipation_coil"] = int(spawned.get("anticipation_coil", 0)) + 1
 	# A hard landing already has its own low pressure ring.
 	if on_ground and player.state.planar_speed() > 6.0:
@@ -1018,7 +1018,7 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	var resolved_class := priority_class if priority_class != "" else Density.class_of_kind(kind)
 	var is_governed := resolved_class in Density.GOVERNED_CLASSES
 	var root_node = ctx.get("root") if ctx != null else null
-	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("crowd_paced", false))
 	var threat := in_threat_window()
 	if is_governed and (threat or horde_on):
 		if horde_on:
@@ -1209,7 +1209,7 @@ func _on_landed(impact: float) -> void:
 	var behind: Vector3 = player.state.velocity.slide(normal).limit_length(16.0) * 0.018
 	var at := _motion.point + normal * 0.065 - behind
 	var radius := lerpf(2.46, 2.82, smoothstep(7.0, 23.0, impact)) + _motion.weight * 0.16
-	var tone: Color = RollResponse.SPRAY[_motion.kind]
+	var tone := _motion.spray_tone()
 	glyph("landed", at, 0.95, radius, 0.27, normal, "ring", tone.lerp(Palette.LEDGER_CREAM, 0.68))
 
 
@@ -1222,7 +1222,7 @@ func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 		# The rigid-body event carries the centre. Keep the full shock radius
 		# tangent to the floor and send the surface outwards under the shell.
 		_motion.sample_floor(at, player.state)
-		var tone: Color = RollResponse.SPRAY[_motion.kind]
+		var tone := _motion.spray_tone()
 		var foot := _motion.point + _motion.normal * 0.055
 		glyph("slammed", foot, 1.05, radius, 0.32, _motion.normal, "ring", tone.lerp(Palette.LEDGER_CREAM, 0.32))
 		if _roll != null and not (camera != null and camera.get("reduced_motion") == true):
@@ -1249,7 +1249,7 @@ func _on_dismounted(velocity: Vector3) -> void:
 
 func _on_shot(_weapon: String, from: Vector3, to: Vector3) -> void:
 	var root_node = ctx.get("root") if ctx != null else null
-	if root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false)):
+	if root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("crowd_paced", false)):
 		if _clock - _shot_glyph_at < 0.045:
 			return
 		_shot_glyph_at = _clock
@@ -1338,7 +1338,7 @@ func _on_wreck(kind: String, at: Vector3, value: int) -> void:
 	var weight: Dictionary = tags.get("wreck", {}) if tags is Dictionary else {}
 	if weight.is_empty():
 		weight = ImpactLook.death(kind, tags is Dictionary and tags.get("elite", false))
-	var split := 0.0 if ctx.root.get_meta("horde_active", false) else EnemyMotion.split_time(kind)
+	var split := 0.0 if ctx.root.get_meta("crowd_paced", false) else EnemyMotion.split_time(kind)
 	_pickup_flight.note_wreck(at, _clock, float(weight.fx_scale), split)
 
 
@@ -1346,13 +1346,13 @@ func _on_cogs(amount: int, _total: int) -> void:
 	if camera != null and camera.get("reduced_motion") == true:
 		return
 	# Cog receipts have no position. A matching scrap receipt supplies the origin.
-	_pickup_flight.credit(player.shown_position(), 0, amount, bool(ctx.root.get_meta("horde_active", false)), _clock)
+	_pickup_flight.credit(player.shown_position(), 0, amount, bool(ctx.root.get_meta("crowd_paced", false)), _clock)
 
 
 func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
 	var frame := Engine.get_process_frames()
 	var root_node = ctx.get("root") if ctx != null else null
-	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("crowd_paced", false))
 	var fly: bool = not (camera != null and camera.get("reduced_motion") == true) and at.distance_squared_to(player.shown_position()) <= 36.0
 	if fly:
 		_pickup_flight.credit(at, amount, 0, horde_on, _clock)
@@ -1463,7 +1463,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
 	var root_node = _root_cached
-	var horde_on := root_node != null and bool(root_node.get_meta("horde_active", false))
+	var horde_on := root_node != null and bool(root_node.get_meta("crowd_paced", false))
 	var step_delta := delta
 	if horde_on:
 		_horde_step_accum += delta
@@ -1845,7 +1845,7 @@ func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Materi
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
 	var root_node = _root_cached
-	var horde_on := root_node != null and bool(root_node.get_meta("horde_active", false))
+	var horde_on := root_node != null and bool(root_node.get_meta("crowd_paced", false))
 	var threat := in_threat_window()
 	if threat or horde_on:
 		_sync_vfx_bucket()
@@ -1915,7 +1915,7 @@ func play_fx(kind: String, at: Vector3, tint := Color.TRANSPARENT, variant := ""
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
 	var root_node = _root_cached
-	var horde_on := root_node != null and bool(root_node.get_meta("horde_active", false))
+	var horde_on := root_node != null and bool(root_node.get_meta("crowd_paced", false))
 	var threat := in_threat_window()
 	if threat or horde_on:
 		_sync_vfx_bucket()
@@ -1988,7 +1988,7 @@ func kill_look(at: Vector3, scale: float, pilot := Color.TRANSPARENT) -> void:
 	var fx := FxLibrary.effects("enemy_killed")
 	var threat := in_threat_window()
 	var root_node = ctx.get("root") if ctx != null else null
-	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("crowd_paced", false))
 	if threat or horde_on:
 		_sync_vfx_bucket()
 	var fx_cap := HORDE_FX_THREAT_CAP if threat else HORDE_FX_CAP

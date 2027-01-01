@@ -64,7 +64,7 @@ const EXPECTED_LAYERS := {
 	"halo_rig": "local", "slag_pike": "global",
 	# 2026-11-21 W45-B2 U7: the five verb items are effect rows that read no weapon stat (global).
 	"backwash": "global", "barbed_reel": "global", "faultline_cap": "global", "second_bell": "global",
-	"long_leash": "global",
+	"long_leash": "global", "cushion_rail": "global", "yo_yo_reel": "global",
 	# 2026-11-24 W46 E2-09: Brass Drum and Heavy Breech are pure-data pattern items (local).
 	"brass_drum": "local", "heavy_breech": "local",
 }

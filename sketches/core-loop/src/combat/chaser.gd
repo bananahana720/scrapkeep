@@ -404,7 +404,7 @@ func _physics_process(delta: float) -> void:
 		_pose()
 		_paint_cue()
 		return
-	if state == State.CHASE and lod_tier == LodTier.NEAR and is_on_floor() and _knocked_speed() < 1.0 and not is_rallying() and aside.watches(self, target, radius):
+	if state == State.CHASE and drawn_near() and _on_its_feet() and _knocked_speed() < 1.0 and not is_rallying() and aside.watches(self, target, radius):
 		AttackBudget.withdraw(self)
 		if aside.phase == SideStep.Phase.NONE:
 			_move(step_dt, Vector3.ZERO)
@@ -489,7 +489,7 @@ func _physics_process(delta: float) -> void:
 			if _clock >= RECOVER:
 				state = State.CHASE
 				_clock = 0.0
-	if lod_tier == LodTier.NEAR:
+	if drawn_near():
 		if not _lod_horde_active or _lod_horde_rank < 6 or state != State.CHASE or (Engine.get_physics_frames() & 1) == 0:
 			_pose()
 	_paint_cue()
@@ -511,7 +511,7 @@ func _pack_approach(desired: Vector3) -> Vector3:
 		return desired
 	if not _lod_horde_active:
 		# Beside an awake Warden or boss the waiting places keep them apart.
-		var apart := lod_tier == LodTier.NEAR and LandingBook.fight_cap() <= 0
+		var apart := drawn_near() and LandingBook.fight_cap() <= 0
 		return _spaced_approach(desired, Engine.get_physics_frames()) if apart else desired
 	var follows := _unit_serial % 2 != 0
 	var avoid := lod_tier != LodTier.MID
@@ -579,7 +579,7 @@ func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
 	var own := _to_place()
 	_move(delta, _give_room(own) if own != Vector3.INF else _pack_approach(_give_room(
 		WaitingPlaces.spread(self, _toward(_intercept(lead)), _pace()))))
-	if lod_tier != LodTier.NEAR:
+	if not drawn_near():
 		AttackBudget.withdraw(self)
 		return
 	if _rest <= 0.0 and _wants_vault(to_ball):
@@ -587,7 +587,7 @@ func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
 			_begin_vault()
 		return
 	var aim := _led_aim(lead)
-	if _rest <= 0.0 and aim.length() < LUNGE_RANGE and _still_there() and is_on_floor() and _knocked_speed() < 1.0:
+	if _rest <= 0.0 and aim.length() < LUNGE_RANGE and _still_there() and _on_its_feet() and _knocked_speed() < 1.0:
 		if AttackBudget.ask(self, _lunge_lead(aim), true, _gather + _wind_for()):
 			_begin_windup(aim)
 	else:
@@ -600,7 +600,7 @@ func _flank(delta: float, to_ball: Vector3) -> void:
 		WaitingPlaces.spread(self, _toward(_flat(_flank_point() - global_position)), _pace())))
 	var ahead := _flat(PackPressure.predict(target, FLANK_CALL_S) - global_position)
 	var coming: bool = target.planar_velocity().dot(-to_ball) > 0.0
-	if _rest <= 0.0 and ahead.length() < LUNGE_RANGE and coming and is_on_floor() and _knocked_speed() < 1.0:
+	if _rest <= 0.0 and ahead.length() < LUNGE_RANGE and coming and _on_its_feet() and _knocked_speed() < 1.0:
 		if AttackBudget.ask(self, PackPressure.PRESSURE_CUE_S + _lunge_lead(ahead), true, PackPressure.PRESSURE_CUE_S + _gather + _wind_for()):
 			state = State.CALL
 			_clock = 0.0
@@ -669,6 +669,10 @@ func _circle(to_ball: Vector3) -> Vector3:
 	var closing := to_ball / far * clampf((far - WAIT_RING) * 0.5, -0.6, 1.0)
 	var drift := LandingBook.around(global_position, spin) if far < LandingBook.EXIT_REACH else Vector3.ZERO
 	return ((closing if drift.length() < 0.9 else Vector3.ZERO) + drift).limit_length(1.0) * _pace()
+
+
+func needs_whole_step() -> bool:
+	return super() or target != null and aside.busy(self, target, radius)
 
 
 # A jump aside ends at the wall it meets.
@@ -779,7 +783,7 @@ func is_vaulting() -> bool:
 
 
 func _wants_vault(to_ball: Vector3) -> bool:
-	if target == null or _vault_cd > 0.0 or not is_on_floor() or _knocked_speed() >= 1.0:
+	if target == null or _vault_cd > 0.0 or not _on_its_feet() or _knocked_speed() >= 1.0:
 		return false
 	if target.has_method("sees") and not target.sees():
 		return false

@@ -23,6 +23,9 @@ const TURN_SETTLE := 0.2
 const TURN_GAP := 0.3
 const TURN_REST := 5.0
 const TURN_PAUSE := 1.0
+const SAIL := "sail"
+const SAIL_LEARNED := 0.6
+const FALL_STEP_S := 0.1
 const DRIVE_LEARNED := 0.3
 const DRIVE_LEAD := 2.5
 # Only a ball that has lain still this long, with a player who could have steered it, is told how to drive.
@@ -90,6 +93,7 @@ var _ask_side := -1
 var _plate_retired := false
 var _moves: TurnMoves
 var _turn := {}
+var _sailed := 0.0
 var _turn_rest := 0.0
 
 
@@ -123,6 +127,7 @@ func new_run() -> void:
 	_was_drawn = {}
 	_glance = {}
 	_end_turn()
+	_sailed = 0.0
 	_turn_rest = 0.0
 	_plate_retired = false
 	_plates = []
@@ -254,6 +259,7 @@ func step(delta: float, stage_card := false) -> void:
 			_glance = {}
 		else:
 			_add("plate", player.shown_position(), Vector2.ZERO, "streak", [])
+	_teach_sail(delta, player)
 	_teach_turn(delta)
 	var drawn_now := {}
 	for lesson in shown:
@@ -433,6 +439,49 @@ func _at_thing(cam: Camera3D, lesson: Dictionary) -> Vector2:
 				break
 	var chosen := places[_ask_side]
 	return Vector2(chosen.position.x + PLATE_PAD, chosen.get_center().y)
+
+
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access")
+# Over open sky the held jump key opens the sail. Its key stands beside a ball that would fall short of the next deck,
+# and never again once the sail has been out for SAIL_LEARNED.
+func _teach_sail(delta: float, player: Object) -> void:
+	if retired(SAIL) or game.get("world") == null or not player.kit.open_sky:
+		return
+	var keys: Object = game.hud.key_glyphs
+	_sailed = _sailed + delta if player.kit.gliding else 0.0
+	if _sailed >= SAIL_LEARNED:
+		keys.record_use(SAIL)
+		return
+	if player.kit.gliding or _sail_helps(player):
+		keys.teach(SAIL, "jump", "ab_kest_glide", Vector3.INF, true)
+	else:
+		keys.forget(SAIL)
+
+
+func sail_share() -> float:
+	return clampf(_sailed / SAIL_LEARNED, 0.0, 1.0)
+
+
+func _sail_helps(player: Object) -> bool:
+	return not player.state.grounded and player.state.velocity.y < 0.0 and not player.kit.hooked and not player.kit.slamming \
+		and not player.intent.jump_held \
+		and not player.in_set_piece() and game.world.net_waits() \
+		and _falls_short(player.shown_position(), player.state.velocity, player.tuning.f("gravity"))
+
+
+# Whether a ball that only falls from here comes down in the net, and on no deck.
+func _falls_short(ball: Vector3, going: Vector3, gravity: float) -> bool:
+	var net: float = game.ctx.terrain.map().sky_below()
+	var at := ball
+	var speed := going
+	while at.y > net:
+		speed.y -= gravity * FALL_STEP_S
+		at += speed * FALL_STEP_S
+		var deck := float(game.ctx.terrain.height(at.x, at.z))
+		if deck > net and at.y <= deck:
+			return false
+	return true
+@warning_ignore_restore("unsafe_method_access", "unsafe_property_access")
 
 
 func _teach_turn(delta: float) -> void:

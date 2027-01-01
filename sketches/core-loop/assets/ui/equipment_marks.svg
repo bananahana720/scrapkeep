@@ -4386,4 +4386,22 @@
 <use xlink:href="#cell-0" transform="translate(-9 -9) rotate(14) scale(0.94)"/>
 <use xlink:href="#arc-7" transform="translate(26 25) scale(0.54)"/>
 </g>
+<g id="pick-cushion_rail" transform="translate(1794 2178) scale(1.95)">
+<rect x="3" y="47" width="58" height="14" rx="3" fill="url(#gold)" stroke="#1c2428" stroke-width="4"/>
+<rect x="6" y="39" width="52" height="9" rx="3" fill="#2f8a7a" stroke="#1c2428" stroke-width="4"/>
+<path d="M9 9 27 36 43 20" fill="none" stroke="#1c2428" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M9 9 27 36 43 20" fill="none" stroke="#ffde74" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="48" cy="15" r="11" fill="#f9e4b6" stroke="#1c2428" stroke-width="4"/>
+<path d="M15 54h2M31 54h2M47 54h2" stroke="#f9e4b6" stroke-width="4" stroke-linecap="round"/>
+</g>
+<g id="pick-yo_yo_reel" transform="translate(1922 2178) scale(1.95)">
+<path d="M45 40V17" stroke="#1c2428" stroke-width="8"/>
+<path d="M45 40V17" stroke="#f9e4b6" stroke-width="3"/>
+<circle cx="45" cy="11" r="6" fill="none" stroke="#1c2428" stroke-width="8"/>
+<circle cx="45" cy="11" r="6" fill="none" stroke="#f9e4b6" stroke-width="3"/>
+<circle cx="27" cy="40" r="21" fill="#1c2428"/>
+<circle cx="27" cy="40" r="17" fill="url(#steel)" stroke="#ffde74" stroke-width="4"/>
+<circle cx="27" cy="40" r="7" fill="#f9e4b6" stroke="#1c2428" stroke-width="4"/>
+<path d="M15 33a14 14 0 0 1 8-7" fill="none" stroke="#8bf0d3" stroke-width="4" stroke-linecap="round"/>
+</g>
 </svg>

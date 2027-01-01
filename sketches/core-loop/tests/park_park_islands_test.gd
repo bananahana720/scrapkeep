@@ -14,6 +14,7 @@ extends SceneTree
 # sight_share 0.85 is the stage page's own landmark row.
 
 const T := preload("res://tests/support/t.gd")
+const SmashFeet := preload("res://tests/support/smash_feet.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
@@ -39,6 +40,18 @@ const SPAWN_M := GraphTool.DOOR_SPAWN_M
 const BEACON_M := GraphTool.DOOR_BEACON_M
 const DOOR_TO_DOOR_M := GraphTool.DOOR_DOOR_M
 const DETOUR_M := [GraphTool.DETOUR_MIN_M, GraphTool.DETOUR_MAX_M]
+
+# The first two gaps are for a ball that only rolls, and slowly. The one behind the halt is too wide for any.
+const LOOKOUT_LIP_Z := -610.0
+const STONE_LIP_Z := -550.0
+const HALT_LIP_Z := -386.0
+const SLOW_ROLL := 20.0
+const FAST_ROLL := 40.0
+const GRAVITY := 26.0
+const CAMP_THINGS := 4
+const CAMP_THINGS_M := 32.0
+# A basket half over a step in the deck.
+const TILTED := [{"id": "tilted", "piece": "stone_basket", "at": [[52, -411, 5]]}]
 
 var t := T.new("park_park_islands_test")
 
@@ -76,6 +89,10 @@ func _run() -> void:
 	_check_hoodoos(park)
 	_pin("zero greybox rows", _zero_greybox(park), _zero_greybox(_planted_greybox(park)))
 	_pin("open sky between the decks", _open_sky(park), _open_sky(_planted(park, "air", {"sail": true, "net_y": 90.0, "throw_up": 60.0, "throw_out": 24.0})))
+	_pin("the first gaps are rolled over, the next one is not", _rolled_gaps(ParkGround.ground(MAP)), _rolled_gaps(func(x: float, z: float) -> float:
+		return 0.0 if z > -600.0 and z < -545.0 else ParkGround.ground(MAP).call(x, z)))
+	_pin("each camp has things to smash", _camp_things(park), _camp_things(_planted(park, "smash_rows", [])))
+	_pin("the things to smash stand on the ground", SmashFeet.off_ground(park, ParkGround.ground(MAP)), SmashFeet.off_ground(_planted(park, "smash_rows", TILTED), ParkGround.ground(MAP)))
 	_pin("graph ruling", _ruling(info), _ruling(_planted_ruling(info)))
 	_pin("pocket roles and distances", _pockets(info), _pockets(_planted_pocket(info)))
 	_pin("pilot lines resolve", _lines(lines, park), _lines(_planted_lines(lines), park))
@@ -139,6 +156,47 @@ func _open_sky(park: Dictionary) -> Array:
 	for gap in [Vector2(0, -545), Vector2(0, -300), Vector2(0, 230), Vector2(-187, -30), Vector2(185, -30)]:
 		if ground.call(gap.x, gap.y) >= float(park["air"]["net_y"]):
 			out.append("ground at %s, where the sky should be open" % gap)
+	return out
+
+
+# A ball that rolls straight off a deck and touches no key. Where it comes down on the next one, or INF in the net.
+func _comes_down(ground: Callable, lip_z: float, speed: float) -> float:
+	var slope: float = (ground.call(0.0, lip_z) - ground.call(0.0, lip_z - 8.0)) / 8.0
+	var at := Vector2(lip_z, ground.call(0.0, lip_z))
+	var going := Vector2(1.0, slope).normalized() * speed
+	while at.y > 30.0:
+		going.y -= GRAVITY * 0.02
+		at += going * 0.02
+		if at.x > lip_z + 4.0 and float(ground.call(0.0, at.x)) >= at.y:
+			return at.x
+	return INF
+
+
+func _rolled_gaps(ground: Callable) -> Array:
+	var out := []
+	for lip: float in [LOOKOUT_LIP_Z, STONE_LIP_Z]:
+		if _comes_down(ground, lip, SLOW_ROLL) == INF:
+			out.append("a ball at %.0f m/s falls short after z %.0f" % [SLOW_ROLL, lip])
+	if _comes_down(ground, HALT_LIP_Z, FAST_ROLL) != INF:
+		out.append("the gap after the halt asks for no sail")
+	return out
+
+
+func _camp_things(park: Dictionary) -> Array:
+	var spots := []
+	for row: Dictionary in park.get("smash_rows", []):
+		for at: Array in row["at"]:
+			spots.append(Vector2(at[0], at[1]))
+	var out := []
+	for home: Dictionary in park["home_rows"]:
+		if home["dormant"]:
+			continue
+		var post := ParkMap.place_of(park, home["site"])
+		if home.has("post"):
+			post = Vector2(home["post"]["at"][0], home["post"]["at"][1])
+		var near: int = spots.filter(func(at: Vector2) -> bool: return at.distance_to(post) < CAMP_THINGS_M).size()
+		if near < CAMP_THINGS:
+			out.append("%d things to smash at %s" % [near, home["id"]])
 	return out
 
 

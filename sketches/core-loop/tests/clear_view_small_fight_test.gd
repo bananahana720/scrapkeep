@@ -129,10 +129,13 @@ func _apart(kind: String) -> void:
 		return
 	var laid: Node3D = part
 	laid.top_level = true
+	# Folded away it is hidden, and hidden pieces are not looked at below.
+	laid.visible = true
 	_t.check("%s reports what it has laid down" % kind, body.part_apart() == laid)
 	if T.plant_active("--plant=apart"):
 		part.material_override = StandardMaterial3D.new()
 	var pieces: Array = [laid] + laid.find_children("*", "MeshInstance3D", true, false)
+	var _seen := _t.check("%s: what it laid down is in sight" % kind, part.is_visible_in_tree())
 	var solid: Array = pieces.filter(func(piece) -> bool:
 		if not piece is MeshInstance3D or piece.mesh == null or not piece.is_visible_in_tree():
 			return false

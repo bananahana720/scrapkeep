@@ -7,7 +7,7 @@ extends SceneTree
 # PLANT --plant-one-horn -> [90 Hz two horns before the first run, one before the second]
 # PLANT --plant-soft-bow -> [a second ram on his bow does not stop him]
 # PLANT --plant-bow-stays -> [the wall takes the set bow off him]
-# PLANT --plant-empty-bar -> [the bar shows two hits left on the scooter, then one]
+# PLANT --plant-empty-bar -> [the bar stands whole through the chase, then cracked]
 # PLANT --plant-no-words -> [every round begins with its words]
 
 const Game := preload("res://src/game.gd")
@@ -195,19 +195,21 @@ func _bar() -> void:
 	var shown := [_left_on(plate)]
 	var _off: bool = _boss.works.shed_case(_boss.scooter.global_position)
 	shown.append(_left_on(plate))
-	var _a := _t.eq("the bar shows two hits left on the scooter, then one", shown, [2, 1])
+	var _a := _t.eq("the bar stands whole through the chase, then cracked", shown, ["whole", "cracked"])
 	var _b := _t.check("and nothing points at the wreck it ran from", plate.body() == null)
 	plate.unbind()
 	plate.free()
 
 
-# How many pips the player sees lit after five seconds in the chase, or -1 with no bar on the screen.
-func _left_on(plate: BossPlate) -> int:
+# What is drawn of his last piece after five seconds in the chase: the same two numbers the plate draws itself from.
+func _left_on(plate: BossPlate) -> String:
 	for i in 50:
 		plate.watch(true, 0.1)
 	if not (plate.active() and plate.in_mind()):
-		return -1
-	return plate.pips().filter(func(pip: Dictionary) -> bool: return pip["filled"]).size()
+		return "no bar"
+	if plate.health() <= 0.0:
+		return "empty"
+	return "cracked" if plate.wear() > 0.0 else "whole"
 
 
 func _words() -> void:

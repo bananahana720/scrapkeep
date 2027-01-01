@@ -1703,7 +1703,7 @@ func _process(_delta: float) -> void:
 		last_process_frame = Engine.get_process_frames()
 		return
 	_entry_skip_frame = -1
-	var horde_on := is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("horde_active", false))
+	var horde_on := is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("crowd_paced", false))
 	var slice_budget := 800 if horde_on else BUILD_SLICE_USEC
 	var free_budget := 400 if horde_on else FREE_SLICE_USEC
 	if not _dying.is_empty():

@@ -1342,7 +1342,7 @@
     "sketches/core-loop/src/combat/sticky.gd": 5,
     "sketches/core-loop/src/combat/struck_cream.gd": 1,
     "sketches/core-loop/src/combat/swarm_remnant.gd": 10,
-    "sketches/core-loop/src/combat/swarm.gd": 9,
+    "sketches/core-loop/src/combat/swarm.gd": 8,
     "sketches/core-loop/src/combat/swatter.gd": 7,
     "sketches/core-loop/src/combat/swing_arc.gd": 2,
     "sketches/core-loop/src/combat/tally_kit.gd": 32,
@@ -1626,7 +1626,7 @@
     "sketches/core-loop/src/ui/companion_panel.gd": 7,
     "sketches/core-loop/src/ui/controls_diagram.gd": 2,
     "sketches/core-loop/src/ui/customize_page.gd": 25,
-    "sketches/core-loop/src/ui/edge_markers.gd": 40,
+    "sketches/core-loop/src/ui/edge_markers.gd": 39,
     "sketches/core-loop/src/ui/ending_ahead.gd": 1,
     "sketches/core-loop/src/ui/ending_prep.gd": 4,
     "sketches/core-loop/src/ui/ending_sequence.gd": 11,
@@ -2932,7 +2932,7 @@
     "sketches/core-loop/src/world/destructibles.gd": 2
   },
   "L65b": {
-    "sketches/core-loop/assets/park/park_sinkhole/ground.bin": 9
+    "sketches/core-loop/assets/park/park_sinkhole/ground.bin": 8
   },
   "L65w": {
     "sketches/core-loop/src/combat/burrower.gd": 2,
@@ -2942,7 +2942,7 @@
     "sketches/core-loop/src/combat/roster_dig.gd": 1,
     "sketches/core-loop/src/core/brindle_jobs.gd": 2,
     "sketches/core-loop/src/core/camp_wishes.gd": 3,
-    "sketches/core-loop/src/core/dust_rows.gd": 7,
+    "sketches/core-loop/src/core/dust_rows.gd": 6,
     "sketches/core-loop/src/core/lake_rows.gd": 1,
     "sketches/core-loop/src/core/line_rows.gd": 272,
     "sketches/core-loop/src/core/park_events.gd": 7,
@@ -3124,7 +3124,7 @@
     "sketches/core-loop/src/build/jury_rig_synergies.gd": 4,
     "sketches/core-loop/src/build/live_run_bridge.gd": 2,
     "sketches/core-loop/src/build/pair_seat.gd": 2,
-    "sketches/core-loop/src/build/part_flight.gd": 3,
+    "sketches/core-loop/src/build/part_flight.gd": 2,
     "sketches/core-loop/src/build/parts.gd": 6,
     "sketches/core-loop/src/build/relics.gd": 2,
     "sketches/core-loop/src/build/reward_gates.gd": 2,

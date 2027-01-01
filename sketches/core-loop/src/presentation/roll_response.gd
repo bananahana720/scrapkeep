@@ -100,6 +100,7 @@ func clear() -> void:
 	normal = Vector3.UP
 	contact = false
 	imprint = false
+	firm = false
 	weight = 0.0
 	gear = 0
 	drift = 0.0
@@ -170,6 +171,10 @@ func spray_tone() -> Color:
 	return SPRAY[kind] if kind in [WATER, CINDER] else _dust
 
 
+func ground_dust(at: Vector3, other: Color) -> Color:
+	return DustRows.under(_terrain, at, other)
+
+
 func enamel() -> Color:
 	return GLASS[kind] if _coat == Color.TRANSPARENT else _coat
 
@@ -234,6 +239,7 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 		return
 	on_lake = false
 	in_pool = false
+	firm = false
 	var ground: Dictionary = _terrain.material_at(point)
 	if ground.is_empty():
 		kind = METAL if contact else kind
