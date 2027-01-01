@@ -112,8 +112,6 @@ func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 	rules = TableRules.new(ids)
 	_show(0.0)
 	var _killed := _ctx.events.enemy_killed.connect(_on_killed)
-	var crowd: Director = _world().get(&"director")
-	crowd.lit_shots = lit_places
 	var horde: Horde = _world().get(&"horde")
 	var _mown := horde.horde_mown.connect(_on_mown)
 
@@ -140,6 +138,9 @@ func _physics_process(delta: float) -> void:
 		_last_ball = Vector3.INF
 		return
 	var crowd: Director = _world().get(&"director")
+	# The park gets its director after its table, so it is told here which mouths are lit.
+	if not crowd.lit_shots.is_valid():
+		crowd.lit_shots = lit_places
 	if crowd.rhythm != null:
 		crowd.rhythm.shots_call()
 	var ball: Vector3 = _ctx.player.shown_position()
