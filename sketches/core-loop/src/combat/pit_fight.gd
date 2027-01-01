@@ -147,9 +147,9 @@ func step(warden, delta: float) -> void:
 	_show_height(warden)
 	var target = warden.target
 	var away := Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length()
-	# A hit from farther off, or a shift that wakes him early, has begun the fight already: then he calls from as far
-	# as his ore reaches.
-	_called = _called or (away <= (ENGAGE_REACH if _engaged(warden.fleet.ctx.flow if warden.fleet != null else null) else CALL_REACH) and _arrived(warden))
+	# A hit from farther off has begun the fight already: then he calls from as far as his ore reaches. A shift that only
+	# wakes him early leaves the crew and its job alone until the ball is where he calls by himself.
+	_called = _called or (away <= (ENGAGE_REACH if _was_hit(warden.fleet.ctx.flow if warden.fleet != null else null) else CALL_REACH) and _arrived(warden))
 	# The fight is on from the moment the job is first said, so no other job arrives in the middle of it.
 	if _called:
 		_wake(warden)
@@ -434,8 +434,8 @@ func _arrived(warden) -> bool:
 	return warden.fleet == null or warden.fleet.ctx.flow == null or warden.fleet.ctx.flow.ball_is_low()
 
 
-func _engaged(flow: Object) -> bool:
-	return flow != null and bool(flow.call("engaged"))
+func _was_hit(flow: Object) -> bool:
+	return flow != null and bool(flow.call("engaged")) and not bool(flow.call("woke_early"))
 
 
 # A crew that was waiting for the Warden to wake stands down.
