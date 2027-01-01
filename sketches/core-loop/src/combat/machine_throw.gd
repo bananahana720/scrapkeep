@@ -612,7 +612,10 @@ func lobs(hulk: Dictionary, delta: float) -> bool:
 	hulk["vel"] = (at - was) / delta
 	var wall := _wall_before(hulk, delta)
 	if not wall.is_empty() and share < 1.0:
-		at = wall["position"]
+		# Just off its face, or what stands behind it would feel the blow.
+		var face: Vector3 = wall["position"]
+		var normal: Vector3 = wall["normal"]
+		at = face + normal * 0.1
 	hulk["at"] = at
 	hulk["left"] = FLIES_S
 	if share >= 1.0 or not wall.is_empty():
