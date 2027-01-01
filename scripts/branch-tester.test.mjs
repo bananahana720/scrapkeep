@@ -16,6 +16,7 @@ import { test } from "node:test";
 import {
   CONTEXT,
   PARTS,
+  PICK,
   WHOLE_CONTEXT,
   myParts,
   nextPart,
@@ -119,6 +120,24 @@ test("computers that share a commit play every part once, and each names its own
   for (const text of ["3/3", "1", "/3", "0/0", "40/50"])
     assert.throws(() => myParts(text), /--parts/, text);
 });
+
+test("all parts together hold every test once, and bots stay with the bots", () =>
+  inWorkshop((dir) => {
+    const names = Array.from({ length: 200 }, (_, i) => `made_up_${i}_test`);
+    for (const [i, name] of names.entries())
+      writeFileSync(
+        path.join(dir, `${name}.gd`),
+        i % 9 ? "" : "extends SceneTree\n# smoke: bots\n",
+      );
+    const played = PARTS.flatMap((part) => {
+      const said = execFileSync(process.execPath, ["-e", PICK, dir, part], { encoding: "utf8" });
+      const found = said.trim().split(",").filter(Boolean);
+      for (const name of found)
+        assert.equal(part.startsWith("bots"), names.indexOf(name) % 9 === 0, `${name} in ${part}`);
+      return found;
+    });
+    assert.deepEqual(played.sort(), [...names].sort());
+  }));
 
 test("a begun batch is finished first, then the newest batch, then the rest", () => {
   const batch = (number, hour) =>

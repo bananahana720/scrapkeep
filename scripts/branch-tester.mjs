@@ -327,7 +327,7 @@ const FAST = `exec "$node" scripts/sketch-fast.mjs --base HEAD^1 --budget ${260 
 
 // quirk: the name alone says which part a test is in. Two computers may begin on two merges of one commit, and a plan made
 // quirk: from all tests and their times would deal them out differently there, so that some are in nobody's share.
-const PICK = `
+export const PICK = `
 const fs = require("fs"), crypto = require("crypto");
 const [dir, part] = process.argv.slice(1);
 const [, kind, k, n] = /^(shard|bots) (\\d+)\\/(\\d+)$/.exec(part);
