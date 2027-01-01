@@ -21,7 +21,7 @@ test("a run that stops anywhere is told, and where", () => {
   assert.match(faultOf(crossed, 0, 3, 8), /began in park 2, not in park 3/);
   assert.match(
     faultOf("self-play: no Continue offered at 0.01 s\n", 1, 2, 8),
-    /began in park none/,
+    /no Continue offered/,
   );
   assert.match(faultOf(began(2), 0, 2, 8), /park 3 never began/);
   assert.match(
@@ -41,4 +41,13 @@ test("an error line is a fault even when the run goes on", () => {
     faultOf(`${won}ERROR: 5 resources still in use at exit.\n`, 0, 8, 8),
     /still in use/,
   );
+});
+
+test("what the ball held must come back with Continue", () => {
+  const carry = (n, held) =>
+    `self-play: carry stage=${n} hp=90.00 mass=12.00 cogs=40 parts=${held}\n`;
+  const first = `${began(1)}${carry(1, "")}self-play: stage 2 entered at 80 s\n${carry(2, "a+b")}`;
+  assert.equal(faultOf(crossed + carry(2, "a+b") + carry(3, "c"), 0, 2, 8, first), "");
+  assert.match(faultOf(crossed + carry(2, ""), 0, 2, 8, first), /Continue lost something: .*a\+b/);
+  assert.match(faultOf(crossed, 0, 2, 8, first), /became "undefined"/);
 });

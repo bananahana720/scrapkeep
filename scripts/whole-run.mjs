@@ -25,15 +25,21 @@ export const stagesIn = (log) => numberIn(log, /^SCRAPKEEP_MENU_READY .*\bstages
 
 export const goalOf = (leg, stages) => (leg < stages ? String(leg + 1) : "title");
 
-export function faultOf(log, code, leg, stages) {
+const carries = (log) =>
+  [...log.matchAll(/^self-play: carry stage=\d+ (.*)$/gm)].map(([, held]) => held.trim());
+
+// quirk: both games write what the ball holds as park N begins, the one that is closed there and the one that goes on.
+export function faultOf(log, code, leg, stages, before = "") {
   const error = log.match(/^(?:SCRIPT ERROR|SHADER ERROR|ERROR): .*$/m)?.[0];
   if (error) return error;
-  const began = numberIn(log, /^self-play: stage (\d+) entered/m);
-  if (began !== leg) return `began in park ${began || "none"}, not in park ${leg}`;
   const said = log.match(
     /^self-play: (?:no Continue|stalled|run ended|ending stalled|menus stalled).*$/m,
   )?.[0];
   if (said) return said;
+  const began = numberIn(log, /^self-play: stage (\d+) entered/m);
+  if (began !== leg) return `began in park ${began || "none"}, not in park ${leg}`;
+  const [had, has] = [carries(before).at(-1), carries(log)[0]];
+  if (had !== has && before) return `Continue lost something: "${had}" became "${has}"`;
   const end =
     leg < stages
       ? new RegExp(`^self-play: stage ${leg + 1} entered`, "m")
@@ -62,9 +68,8 @@ async function playLeg(out, leg, stages, { seed, pilot, blows, beyond }) {
       "--tune-unruled",
     ],
   });
-  const guard = setTimeout(() => process.kill(-child.pid, "SIGTERM"), LEG_MS);
-  const code = await played(child);
-  clearTimeout(guard);
+  const guard = setTimeout(() => child.exitCode ?? process.kill(-child.pid, "SIGTERM"), LEG_MS);
+  const code = await played(child).finally(() => clearTimeout(guard));
   const log = readFileSync(path.join(out, "play.log"), "utf8");
   appendFileSync(path.join(out, "all.log"), `== park ${leg}\n${log}`);
   return { log, code };
@@ -92,10 +97,12 @@ async function main() {
   mkdirSync(out, { recursive: true });
   console.log(out);
   let stages = Infinity;
+  let before = "";
   for (let leg = 1; leg <= stages; leg++) {
     const { log, code } = await playLeg(out, leg, stages, values);
     stages = stagesIn(log) || stages;
-    const fault = faultOf(log, code, leg, stages);
+    const fault = faultOf(log, code, leg, stages, before);
+    before = log;
     if (fault) throw new Error(`park ${leg}: ${fault}\nRead ${path.join(out, "play.log")}`);
     const seconds = numberIn(log, /^self-play: done at ([\d.]+) s/m);
     console.log(`park ${leg}: done${seconds ? ` in ${Math.round(seconds)} s of play` : ""}`);
