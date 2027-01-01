@@ -50,6 +50,11 @@ func lit() -> bool:
 	return _lit
 
 
+# How fast the line sweeps sideways at the place nearest to "at", in m/s.
+func speed_at(at: Vector3) -> float:
+	return side_speed(_ball, _anchor, _ball_moves, _anchor_moves, at) if _ball.is_finite() else 0.0
+
+
 func forget(id: int) -> void:
 	var _was := _passed.erase(id)
 
@@ -63,7 +68,7 @@ func cut(machine: Object, at: Vector3, off: float, reach: float) -> float:
 		return 0.0
 	if _passed.has(id):
 		return 0.0
-	var share := depth(side_speed(_ball, _anchor, _ball_moves, _anchor_moves, at))
+	var share := depth(speed_at(at))
 	if share > 0.0:
 		_passed[id] = true
 	return share

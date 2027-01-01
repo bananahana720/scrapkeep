@@ -50,12 +50,15 @@ const SILENCED := [SPECIAL, LINE]
 const VARIANT_CAST := 0.5
 const UNSTARTED := ""
 
+# Rivet's punch, plain and with hot rounds.
+const LINE_DRIVES: Array[String] = ["line_drive", "rail_vault"]
+
 const ABILITIES := {
 	"arc_caster": {"icon": "ab_sable_weapon", "cooldown": 0.0, "mounted": "pylon_turret"},
 	"arc_ring": {"icon": "ab_sable_weapon", "cooldown": 0.0, "mounted": "pylon_turret", "pattern": "arc_caster", "mutation": "arc_ring"},
 	"grapple": {"icon": "ab_sable_move", "cooldown": 0.0, "augments": ["grapple", "pylon", "vault"]},
 	"detonation_gauge": {"icon": "ab_sable_special", "cooldown": 5.0, "charge_max": 1.0, "plant_discharge": true},
-	"halo_discharge": {"icon": "ab_sable_special", "cooldown": 5.0, "charge_max": 1.0, "plant_discharge": true, "mutation": "halo_discharge"},
+	"halo_discharge": {"icon": "ab_sable_special", "cooldown": 8.0, "charge_max": 1.0, "plant_discharge": true, "mutation": "halo_discharge"},
 	"arc_slam": {"icon": "ab_sable_smash", "cooldown": 0.0, "flavour": "arc"},
 	"crater_slam": {"icon": "ab_sable_smash", "cooldown": 0.0, "flavour": "arc", "spends_special": true},
 	"rapid_laser": {"icon": "ab_rivet_weapon", "cooldown": 0.0},
@@ -102,7 +105,7 @@ const ABILITIES := {
 	"ball_lightning": {"icon": "ab_sable_ult", "cooldown": 0.0, "paths": ["arc"], "variant_of": "cable_run", "cast": VARIANT_CAST},
 	"outpost": {"icon": "ab_sable_ult", "cooldown": 0.0, "paths": ["line", "rail", "arc"], "variant_of": "cable_run", "cast": VARIANT_CAST},
 	"line_drive": {"icon": "ab_rivet_line", "cooldown": 8.0, "line": true, "load_seconds": 4.0},
-	"rail_vault": {"icon": "ab_rivet_line", "cooldown": 8.0, "line": true, "load_seconds": 4.0, "mutation": "rail_vault"},
+	"rail_vault": {"icon": "ab_rivet_line", "cooldown": 11.0, "line": true, "load_seconds": 4.0, "mutation": "rail_vault"},
 	"foundry_cutter": {"icon": "ab_rivet_ult", "cooldown": 0.0, "paths": ["line", "rail", "arc"]},
 	"prism_cutter": {"icon": "ab_rivet_ult", "cooldown": 0.0, "paths": ["line", "rail", "arc"], "variant_of": "foundry_cutter", "cast": VARIANT_CAST},
 	"juggernaut_drive": {"icon": "ab_rivet_ult", "cooldown": 0.0, "paths": ["line", "rail", "arc"], "variant_of": "foundry_cutter", "cast": VARIANT_CAST},

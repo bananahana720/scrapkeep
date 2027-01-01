@@ -173,6 +173,11 @@ func stagger_left() -> float:
 	return boss.stagger_left() if boss != null else 0.0
 
 
+# The hull lies wrecked and the last round is still on: the bar stays and counts it.
+func fight_plays_on() -> bool:
+	return boss != null and role == "hull" and is_dead() and int(tally().get("left", 0)) > 0
+
+
 func tally() -> Dictionary:
 	return boss.tally() if boss != null else {}
 

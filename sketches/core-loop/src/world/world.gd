@@ -101,6 +101,7 @@ const ParkTable := preload("res://src/world/park_table.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 const PartGuard := preload("res://src/world/part_guard.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const AnswerPost := preload("res://src/world/answer_post.gd")
 const LeftPost := preload("res://src/world/left_post.gd")
 const HungLine := preload("res://src/world/hung_line.gd")
 const WorkCrew := preload("res://src/world/work_crew.gd")
@@ -320,6 +321,7 @@ func setup(ctx_ref, staged := false) -> void:
 	tick_watch.setup(ctx)
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	LeftPost.listen(ctx)
+	AnswerPost.listen(ctx)
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.reward_chosen.connect(_on_reward_chosen)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
@@ -1083,12 +1085,17 @@ func _host_park_works(map) -> void:
 		InPieces.then(func(): host_work(HomeRide, ride_row))
 
 
-# Who wears the part that the last run left in this park.
+# Who wears the part that the last run left in this park, and who is ready for the way this run fights.
 func _post_left_part(map: ParkMap) -> void:
+	var posts: Array[Vector2] = []
 	var row := LeftPost.row_in(ctx, map)
 	if not row.is_empty():
 		host_work(PartGuard, row)
 		LeftPost.watch(ctx, _park_works[-1])
+		posts.append(Vector2(row["at"][0], row["at"][1]))
+	var ready_row := AnswerPost.row_in(ctx, map, posts)
+	if not ready_row.is_empty():
+		host_work(PartGuard, ready_row)
 
 
 # One of them. It leaves with the park.

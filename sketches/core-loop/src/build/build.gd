@@ -2541,9 +2541,11 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 			if ring_targets.is_empty():
 				fire_synergy("glacier_hull", null, ball)
 		_frost_ring(ball)
-	if has_transformer("tesla_pylon") and (ctx.player.kit.mounted or ctx.player.kit.hooked):
-		_tesla_clock -= delta
-		if _tesla_clock <= 0.0:
+	var tier: int = ctx.player.speed_tier()
+	if has_transformer("tesla_pylon") and ctx.player.kit.hooked:
+		# Hanging still pays nothing: the ball has to swing at the speed the blade ring asks for.
+		_tesla_clock = maxf(0.0, _tesla_clock - delta)
+		if _tesla_clock <= 0.0 and tier >= PINWHEEL_TIER:
 			_tesla_clock = TESLA_EVERY
 			var arc_dmg: float = TESLA_DAMAGE * float(sheet.mod("weapon_damage")) * damage_mult()
 			var hits := 0
@@ -2566,7 +2568,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 			_pinwheel_cut[id] -= cut_dt
 			if _pinwheel_cut[id] <= 0.0:
 				_pinwheel_cut.erase(id)
-	if has_transformer("pinwheel") and ctx.player.speed_tier() >= PINWHEEL_TIER:
+	if has_transformer("pinwheel") and tier >= PINWHEEL_TIER:
 		_pinwheel_clock -= delta
 		if _pinwheel_clock <= 0.0:
 			_pinwheel_clock = PINWHEEL_EVERY

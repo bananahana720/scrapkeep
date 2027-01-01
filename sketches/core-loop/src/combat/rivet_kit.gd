@@ -659,7 +659,7 @@ func _step_preview() -> void:
 	var player = ctx.player
 	var kit = player.kit
 	if _rivet() and haul.is_empty() and player.abilities.selected == AbilityState.LINE and kit.hooked \
-			and player.abilities.id_of(AbilityState.LINE) == "line_drive":
+			and player.abilities.id_of(AbilityState.LINE) in AbilityState.LINE_DRIVES:
 		player.indicator.set_shape("rivet_line", geometry(1.0))
 		if not kit.on_body:
 			player.indicator.set_shape("rivet_arrival", player.yours({"kind": "ring", "centre": haul_stop(kit.anchor), "radius": player.tuning.RADIUS}))

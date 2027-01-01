@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -47,6 +48,7 @@ func _physics_process(_delta: float) -> bool:
 			["lightning rod", ["arc_coil", "drop_weight"], _set_rod, 6, _check_rod],
 			["continuous pickups", ["arc_coil", "drop_weight"], _roll_through_scrap, 2, _check_pickups],
 			["tesla pylon", ["focus_lens", "live_line"], _set_tesla, 50, _check_tesla],
+			["tesla pylon at rest", ["focus_lens", "live_line"], _set_tesla_rest, 50, _check_tesla_rest],
 			["pinwheel", ["loose_trigger", "long_barrel"], _set_pinwheel, 12, _check_pinwheel],
 			["glacier hull", ["slag_rounds", "rivet_plating"], _set_glacier, 3, _check_glacier],
 			["frost then kinetic", [], _set_kinetic, 3, _check_kinetic],
@@ -177,14 +179,27 @@ func _check_rod() -> void:
 func _set_tesla() -> void:
 	_spawn(Vector3(8.0, 0.0, 0.0))
 	_spawn(Vector3(-8.0, 0.0, 0.0))
-	_game.player.grapple_to(_ball() + Vector3(0.0, 9.0, 0.0))
+	var ball: PlayerBall = _game.player
+	ball.set_velocity_now(Vector3(0.0, 0.0, 30.0))
+	ball.grapple_to(_ball() + Vector3(0.0, 9.0, 0.0))
 
 
 func _check_tesla() -> void:
 	var hooked: bool = _game.player.kit.hooked
 	_game.player.release_grapple()
 	_report("tesla pylon", _build.has_transformer("tesla_pylon") and hooked and _struck.get("arc", 0) >= 2,
-		"Focus Lens + Live Line (Mind-glass), hooked for 0.55 s: arcs leapt to nearby enemies %d times" % _struck.get("arc", 0))
+		"Focus Lens + Live Line (Mind-glass), swinging for 0.55 s: arcs leapt to nearby enemies %d times" % _struck.get("arc", 0))
+
+
+func _set_tesla_rest() -> void:
+	var _near := _spawn(Vector3(8.0, 0.0, 0.0))
+	_game.player.kit.hooked = true
+
+
+func _check_tesla_rest() -> void:
+	_game.player.kit.hooked = false
+	_report("tesla pylon needs speed", _struck.get("arc", 0) == 0,
+		"standing still for 0.55 s: arcs leapt %d times" % _struck.get("arc", 0))
 
 
 func _set_pinwheel() -> void:

@@ -78,6 +78,7 @@ const RIG_SPECS := {
 const LINE_ID_TO_CLASS := {
 	"bank_shot": "pylon_engineer",
 	"line_drive": "runner_gunner",
+	"rail_vault": "runner_gunner",
 	"cable_charge": "demolitions_caster",
 	"claw_drag": "tarn",
 	"link_clips": "tally",
