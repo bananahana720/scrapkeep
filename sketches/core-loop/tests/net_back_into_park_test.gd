@@ -2,7 +2,8 @@ extends SceneTree
 # guards: src/world/catch_net.gd _look _rank
 # guards: src/world/park/landing_places.gd _init
 
-# smoke: timeout=600s
+# smoke: solo timeout=600s
+# slow: a thousand falls of the real ball off the real decks, at 60, 90 and 120 Hz
 # A fall never starts the park's last fight: the net gives a ball back to the park it still has to see.
 #   - a ball that last rolled on any other deck is not thrown onto the landmark's, slow or fast, along the park's road or
 #     toward the landmark, in both parks with a net and at 60, 90 and 120 Hz;
@@ -13,6 +14,7 @@ extends SceneTree
 #   - a ball that jumps off the front of the Islands' first deck and falls short is not thrown back to it, though it hit the
 #     cliff of the next deck on its way;
 #   - on the third fall in a row between decks it knows, a ball may go over.
+# This file flies the Islands; net_back_into_park_crown_test.gd flies the Crown, for together they take too long for one test.
 # tools/catch_net_probe.gd flies the real ball off the real decks. tests/catch_net_test.gd holds how falls are counted.
 # Planted fault: `-- --plant-no-spared-deck` flies them with a net that treats the landmark's deck like any other; it must fail.
 
@@ -20,7 +22,6 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PLANT := "--plant-no-spared-deck"
-const PARKS := ["park_islands", "park_crown"]
 const CLOCKS := [60, 90, 120]
 const WALL_S := 170.0
 const CHILDREN := 4
@@ -34,26 +35,36 @@ const LEAP := 15.0
 const STRAIGHT := 0.5
 const MIDDLE := 0.5
 
-var _t := T.new("net_back_into_park_test")
+var _t := T.new((get_script() as Script).resource_path.get_file().get_basename())
 
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 
+func _parks() -> Array[String]:
+	return ["park_islands"]
+
+
+# The parks whose first gap has the next deck's cliff to hit.
+func _lips() -> Array[String]:
+	return ["park_islands"]
+
+
 func _run() -> void:
 	var jobs := []
-	for park: String in PARKS:
+	for park in _parks():
 		for hz: int in CLOCKS:
 			jobs.append(_job(park, ["--hz=%d" % hz] + (["--no-spared-deck"] if T.plant_active(PLANT) else [])))
 			for share in SHARES:
 				jobs.append({"script": "res://tools/catch_net_probe.gd", "args": ["--toward", "--park=" + park, "--hz=%d" % hz, "--every=%d" % SHARES, "--from=%d" % share] + (["--no-spared-deck"] if T.plant_active(PLANT) else [])})
 		jobs.append(_job(park, ["--hz=90", "--falls=2"]))
 		jobs.append(_job(park, ["--hz=90", "--fight"]))
-	for hz: int in CLOCKS:
-		jobs.append({"script": "res://tools/catch_net_probe.gd", "args": ["--park=park_islands", "--lip", "--count=120", "--hz=%d" % hz]})
+	for park in _lips():
+		for hz: int in CLOCKS:
+			jobs.append({"script": "res://tools/catch_net_probe.gd", "args": ["--park=" + park, "--lip", "--count=120", "--hz=%d" % hz]})
 	var results: Array = ChildRuns.run(jobs, WALL_S, CHILDREN)
-	for park: String in PARKS:
+	for park in _parks():
 		for hz: int in CLOCKS:
 			_judge("%s at %d Hz" % [park, hz], results.pop_front())
 			var toward := _thrown(results.pop_front())
@@ -67,10 +78,11 @@ func _run() -> void:
 		var fight := _thrown(results.pop_front())
 		_t.check("%s: every ball of the fight stands on a deck" % park, fight[3] and fight[1].size() >= LEAST_THROWN, str(fight[1].size()))
 		_none("%s: while the fight runs none is thrown off the landmark's deck" % park, fight[1].filter(func(f: Array) -> bool: return f[21] != fight[2]))
-	for hz: int in CLOCKS:
-		var front: Array = _falls(results.pop_front()).filter(func(f: Array) -> bool: return f.size() > 21 and f[8] > 0)
-		_t.check("the first gap at %d Hz: enough balls fell short" % hz, front.size() >= LEAST_THROWN, str(front.size()))
-		_none("the first gap at %d Hz: none is thrown back" % hz, front.filter(func(f: Array) -> bool: return f[21] == FIRST_DECK))
+	for _park in _lips():
+		for hz: int in CLOCKS:
+			var front: Array = _falls(results.pop_front()).filter(func(f: Array) -> bool: return f.size() > 21 and f[8] > 0)
+			_t.check("the first gap at %d Hz: enough balls fell short" % hz, front.size() >= LEAST_THROWN, str(front.size()))
+			_none("the first gap at %d Hz: none is thrown back" % hz, front.filter(func(f: Array) -> bool: return f[21] == FIRST_DECK))
 	quit(_t.verdict())
 
 
