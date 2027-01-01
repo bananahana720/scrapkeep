@@ -3989,7 +3989,8 @@ static func far_pool(class_id: String, held: Array) -> Array:
 		return String(r.get("family", "")) == "weapon" and String(r.get("rarity", "")) == FAR_RUNG[0] and not Parts.maxed(key, held))
 	weapons.sort()
 	var kit: Array = weapons.filter(func(key) -> bool: return Parts.in_kit(class_id, key))
-	return kit if not kit.is_empty() else weapons
+	# A kit with one weapon would pay that one in every cache.
+	return kit if kit.size() > 1 else weapons
 
 
 func _far_roll(s: Site) -> String:

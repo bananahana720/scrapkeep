@@ -4,6 +4,7 @@ extends RefCounted
 # told by its outline alone, one colour of its own, no glow.
 
 const Kit := preload("res://src/build/shape_kit.gd")
+const ThrowShapes := preload("res://src/build/throw_shapes.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 const OWN := {
@@ -12,12 +13,14 @@ const OWN := {
 	"pin_setter": Kit.OLD_COPPER, "static_burr": Palette.ARC, "halo_rig": Palette.LEDGER_CREAM, "patch_tether": Palette.COBALT,
 	"brass_drum": Palette.BRASS, "barrage_spring": Kit.OLD_COPPER, "glide_vane": Palette.DAWN_VIOLET, "echo_locator": Palette.OLD_VERDIGRIS,
 	"flywheel": Palette.SLATE_INK, "beacon_lamp": Kit.OLD_COPPER, "domino_wire": Palette.LEDGER_CREAM, "spring_shims": Kit.OLD_COPPER,
+	"cushion_rail": Palette.OLD_VERDIGRIS, "yo_yo_reel": Palette.COBALT,
 }
 const BURR_SPIKES := 20
 const ROUNDS := 6
 
 
 static func add(piece: Node3D, id: String, own: Material, brass: Material, cream: Material, dark: Material) -> void:
+	ThrowShapes.add(piece, id, own, brass, cream, dark)
 	match id:
 		"pylon_capacitor":
 			# A power pylon with its insulators.

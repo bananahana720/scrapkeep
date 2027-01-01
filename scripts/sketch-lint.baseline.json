@@ -2932,7 +2932,7 @@
     "sketches/core-loop/src/world/destructibles.gd": 2
   },
   "L65b": {
-    "sketches/core-loop/assets/park/park_sinkhole/ground.bin": 9
+    "sketches/core-loop/assets/park/park_sinkhole/ground.bin": 8
   },
   "L65w": {
     "sketches/core-loop/src/combat/burrower.gd": 2,
@@ -3124,7 +3124,7 @@
     "sketches/core-loop/src/build/jury_rig_synergies.gd": 4,
     "sketches/core-loop/src/build/live_run_bridge.gd": 2,
     "sketches/core-loop/src/build/pair_seat.gd": 2,
-    "sketches/core-loop/src/build/part_flight.gd": 3,
+    "sketches/core-loop/src/build/part_flight.gd": 2,
     "sketches/core-loop/src/build/parts.gd": 6,
     "sketches/core-loop/src/build/relics.gd": 2,
     "sketches/core-loop/src/build/reward_gates.gd": 2,
