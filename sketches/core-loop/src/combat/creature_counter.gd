@@ -46,7 +46,7 @@ func _creature_motion() -> float:
 func _step_counter(delta: float, tick_dt: float) -> void:
 	var previous := global_position
 	super(delta, tick_dt)
-	if _fittings != null and lod_tier == LodTier.NEAR and not is_dead():
+	if _fittings != null and drawn_near() and not is_dead():
 		_fittings.step(delta, global_position - previous, _fitting_charge(), _t if phase == Phase.LIVE else -1.0, _creature_motion())
 
 

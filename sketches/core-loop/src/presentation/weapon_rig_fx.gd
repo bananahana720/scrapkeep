@@ -214,7 +214,7 @@ func on_shot_fired(shot_kind := "plain", strength := 1.0) -> void:
 
 
 func step(delta: float, driver_snap: Dictionary = {}, reduced_motion := false) -> void:
-	if not _horde_ink_stripped and is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("crowd_paced", false)):
+	if not _horde_ink_stripped and is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("horde_active", false)):
 		_horde_ink_stripped = true
 		for scope in [_ring_mount, _carriage]:
 			if scope != null and is_instance_valid(scope):
@@ -339,7 +339,7 @@ func _rebuild_attachments() -> void:
 			var target := _ring_mount if mod_id in ["chain_arc", "frost"] else _carriage
 			target.add_child(built)
 			_mod_nodes[mod_id] = built
-	var horde_now := is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("crowd_paced", false))
+	var horde_now := is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("horde_active", false))
 	if not horde_now:
 		InkOutline.apply(_ring_mount, "pilot", _heat_materials)
 		InkOutline.apply(_carriage, "pilot", _heat_materials)

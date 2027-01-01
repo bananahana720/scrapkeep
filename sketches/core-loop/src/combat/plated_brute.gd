@@ -504,7 +504,7 @@ func _go_live() -> void:
 
 
 func _shed_grit() -> void:
-	if world_root == null or not world_root.is_inside_tree() or lod_tier != LodTier.NEAR or EnemyMotion.motion_scale <= 0.0:
+	if world_root == null or not world_root.is_inside_tree() or not drawn_near() or EnemyMotion.motion_scale <= 0.0:
 		return
 	for side in [-1.0, 1.0]:
 		var edge := Vector3(1.6, PAD_PLANT - 0.31, 0.72) + PAD_REACH
@@ -744,10 +744,10 @@ func _move(delta: float, desired: Vector3) -> void:
 	super(delta, desired)
 	if _boots == null:
 		return
-	var walking := windup_pose_enabled and phase == Phase.ROAM and lod_tier == LodTier.NEAR \
-		and is_on_floor() and _knocked_speed() < 1.0 and EnemyMotion.active()
+	var walking := windup_pose_enabled and phase == Phase.ROAM and drawn_near() \
+		and _on_its_feet() and _knocked_speed() < 1.0 and EnemyMotion.active()
 	_boots.advance(delta, global_position - before, _crew.global_transform, EnemyMotion.motion_scale if walking else 0.0)
-	if lod_tier == LodTier.NEAR and is_on_floor():
+	if drawn_near() and _on_its_feet():
 		_contacts.project(reaction_pivot.transform * _crew.transform, get_floor_normal(), _boots.sole(0), _boots.sole(1))
 	else:
 		_contacts.hide()
@@ -863,7 +863,7 @@ func _pose() -> void:
 		_last_pitch = pitch
 		_last_twist = twist
 	var show_snarl := posing and not (_charging or _hurl or _affix_attack) and _plate.visible
-	if not show_snarl or lod_tier != LodTier.NEAR or EnemyMotion.motion_scale <= 0.0:
+	if not show_snarl or not drawn_near() or EnemyMotion.motion_scale <= 0.0:
 		_rest_mask()
 	elif phase == Phase.WARN:
 		_snarl.load_up(rise, swing, EnemyMotion.motion_scale)
