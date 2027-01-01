@@ -233,12 +233,13 @@ func _crew_goes_first() -> void:
 	t.check("with the crew gone the Warden wakes there", _wakes_at(distance, 0.0))
 
 
-# The Pit's Warden is up from 260 m, its crew lands within 190 m, and by itself the Warden would wake at 130 m.
+# The Pit's Warden is up from 120 m for a ball that rolls on, its crew lands within 190 m for one that stops, and by
+# itself the Warden would wake at 60 m.
 func _crew_comes_after_the_wake() -> void:
 	_enter(3, [ShiftVariants.OVERTIME])
 	await physics_frame
 	var yard = game.flow.gate
-	t.check("the Pit's Warden is up with the crew still unmet", _wakes_at(220.0, SPEED) and yard.lock_state == "armed")
+	t.check("the Pit's Warden is up with the crew still unmet", _wakes_at(110.0, SPEED) and yard.lock_state == "armed")
 	_place(160.0, 0.0)
 	for i in 6 * Engine.physics_ticks_per_second:
 		if yard.lock_active():
