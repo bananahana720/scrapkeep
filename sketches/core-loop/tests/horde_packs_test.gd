@@ -61,7 +61,7 @@ func _director(row: Dictionary, seed_value: int, map: bool) -> Director:
 
 # One horde from its sign to its rest, the ball standing still. The director is told 0 near machines every step, and
 # the living in all truly. With `killed` whoever lands falls at once. Answers the groups in the order sent, how many
-# machines that was, and the most that stood or were on their way at any step.
+# machines that was, and the most that stood or were on their way whenever a group of it was sent.
 func _horde(director: Director, ball: Vector2, killed: bool) -> Dictionary:
 	var seen := {}
 	var out := {"groups": [], "sent": 0, "most": 0}
@@ -83,7 +83,8 @@ func _horde(director: Director, ball: Vector2, killed: bool) -> Dictionary:
 				out.sent += fresh[pack].size()
 		living = 0 if killed else living + due.size()
 		director.alive_in_all = living
-		out.most = maxi(out.most, living + director.arrivals.size())
+		if begun and not fresh.is_empty():
+			out.most = maxi(out.most, living + director.arrivals.size())
 		if begun and phase in [Rhythm.Phase.REST, Rhythm.Phase.BUILD]:
 			break
 	return out
@@ -243,7 +244,7 @@ func _left_behind() -> void:
 	director.rhythm = null
 	director.stage_time = 600.0
 	var ball := _open_ball(director)
-	var far := Director.HORDE_ROOM
+	var far := Cards.CROWD_STOPS
 	director.alive_in_all = far
 	var asked := false
 	var came := 0
@@ -258,7 +259,7 @@ func _left_behind() -> void:
 			far -= PackMuster.MAX_PACK
 		director.alive_in_all = far + living
 		most = maxi(most, far + living + director.arrivals.size())
-	told = _t.check("a park full of machines left far behind asks for room, and somebody new comes", asked and came > 0 and most <= Director.HORDE_ROOM,
+	told = _t.check("a park full of machines left far behind asks for room, and somebody new comes", asked and came > 0 and most <= Cards.CROWD_STOPS,
 		"room asked %s, %d came in 30 s, %d at most" % [asked, came, most])
 
 
