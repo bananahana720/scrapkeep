@@ -10,6 +10,9 @@ const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Director := preload("res://src/world/director.gd")
 const LoadSlot := preload("res://tools/load_slot.gd")
 
+const MARKS := {"nodes": Performance.OBJECT_NODE_COUNT, "resources": Performance.OBJECT_RESOURCE_COUNT, "orphans": Performance.OBJECT_ORPHAN_NODE_COUNT,
+	"bodies": Performance.PHYSICS_3D_ACTIVE_OBJECTS, "pairs": Performance.PHYSICS_3D_COLLISION_PAIRS,
+	"mesh_pipes": Performance.PIPELINE_COMPILATIONS_MESH, "surface_pipes": Performance.PIPELINE_COMPILATIONS_SURFACE, "draw_pipes": Performance.PIPELINE_COMPILATIONS_DRAW}
 const KINDS := ["chaser", "chaser", "swarm_remnant", "lobber", "chaser", "swarm_remnant", "mag_trapper", "plated_brute"]
 const RACK := 6
 const FIRST_RING_M := 13.0
@@ -19,6 +22,20 @@ const SETTLE_TICKS := 90
 const TURN_TICKS := 270
 # A park goes on building itself for some 14 s after the start. Drawn runs wait for that.
 const BUILT_S := 20.0
+
+
+
+# Comes after every other node's step: the rest of a step is the physics engine's and the deferred calls'.
+class Last:
+	extends Node
+	var at := 0
+
+	func _init() -> void:
+		process_physics_priority = 1 << 20
+
+	func _physics_process(_delta: float) -> void:
+		at = Time.get_ticks_usec()
+
 
 var _game: Game
 var _slots: Array[LoadSlot] = []
@@ -31,6 +48,8 @@ var _fire := false
 var _music := true
 # The machines this park sends of its own accord. Without it a mix of all worlds, half of it drones.
 var _own := true
+# Leaves the park's own machines at their posts.
+var _posts := false
 var _kinds: Array[String] = []
 var _out := ""
 var _recording := false
@@ -41,6 +60,10 @@ var _ticks_us := 0
 var _ticks := 0
 var _steps: Array[float] = []
 var _rows := {}
+var _long := []
+var _last := Last.new()
+var _began := 0
+var _before := {}
 
 
 @warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access", "unsafe_cast", "untyped_declaration", "integer_division")
@@ -52,6 +75,7 @@ func _initialize() -> void:
 			"--seconds": _seconds = float(value)
 			"--fire": _fire = true
 			"--mixed": _own = false
+			"--posts": _posts = true
 			"--hz": Engine.physics_ticks_per_second = int(value)
 			"--no-music": _music = false
 			"--out": _out = value
@@ -79,6 +103,7 @@ func _on_tick() -> void:
 	var now := Time.get_ticks_usec()
 	_close_tick(now)
 	_tick_at = now
+	_began = now
 
 
 func _close_tick(now: int) -> void:
@@ -88,7 +113,29 @@ func _close_tick(now: int) -> void:
 	_ticks += 1
 	if _recording:
 		_steps.append((now - _tick_at) / 1000.0)
+		_mark((now - _tick_at) / 1000.0)
 	_tick_at = 0
+
+
+# The longest steps, with what came into being meanwhile: that tells a load or a shader from plain work.
+func _mark(took: float) -> void:
+	var now := {}
+	for key: String in MARKS:
+		now[key] = Performance.get_monitor(MARKS[key])
+	now["enemies"] = _bodies()
+	now["sum_scripts_ms"] = float(_before.get("sum_scripts_ms", 0.0)) + (_last.at - _began) / 1000.0
+	if not _before.is_empty():
+		var gone := {}
+		for key: String in now:
+			if now[key] != _before[key]:
+				gone[key] = snappedf(now[key] - _before[key], 0.01)
+		if took > 20.0:
+			var who := []
+			for e in get_nodes_in_group("enemy"):
+				who.append("%s%s/%s/%s%s %s" % ["!" if e.is_telegraphing() else "", e.kind, e.get("phase"), e.lod_tier, "w" if e.has_method(&"is_whole") and e.call(&"is_whole") else "", (e.global_position - _game.player.ball_position()).round()])
+			print("DUMP ", _steps.size(), " ", snappedf(took, 0.1), " ball ", _game.player.ball_position().round(), " | ", " ; ".join(who))
+		_long.append([snappedf(took, 0.1), _steps.size(), gone])
+	_before = now
 
 
 # One picture runs from one process_frame to the next: its scripts and its drawing first, then the steps of the next.
@@ -115,6 +162,7 @@ func _note(key: String, value: float) -> void:
 
 func _run() -> void:
 	seed(1)
+	root.add_child(_last)
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -145,8 +193,9 @@ func _run() -> void:
 		await process_frame
 	for _i in SETTLE_TICKS:
 		await physics_frame
-	for enemy in get_nodes_in_group("enemy"):
-		enemy.queue_free()
+	if not _posts:
+		for enemy in get_nodes_in_group("enemy"):
+			enemy.queue_free()
 	_game.ctx.calm = false
 	var home: Vector3 = _game.player.ball_position()
 	var report := []
@@ -161,6 +210,8 @@ func _run() -> void:
 			await _one_tick(hands, home, i)
 		_rows.clear()
 		_steps.clear()
+		_long.clear()
+		_before.clear()
 		_picture_at = 0
 		_recording = true
 		var i := 0
@@ -181,6 +232,9 @@ func _run() -> void:
 		print("CROWD park %d machines %s alive %.1f near %.0f | picture %s | step %s | rest %s | gpu %s | draws %s" % [_stage, "%d+%d" % [count, _light_alive()],
 			row["alive"], row["within_30_m"], _short(row["frame_ms"]), _short(row["tick_ms"]), _short(row["rest_ms"]),
 			_short(row["gpu_ms"]), _short(row["draws"])])
+		_long.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		for mark: Array in _long.slice(0, 6):
+			print("LONG %s ms at step %d: %s" % mark)
 	if _out != "":
 		var file := FileAccess.open(_out, FileAccess.WRITE)
 		file.store_string(JSON.stringify({"drawn": _drawn, "hz": Engine.physics_ticks_per_second,
