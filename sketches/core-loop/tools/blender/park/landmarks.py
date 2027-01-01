@@ -1640,9 +1640,9 @@ def build_pit_hoist_house(base, mid, far, colm):
         pit_dusted(surf, first, surf is stone)
 
 
-def _build_sheave_wheel(name, centre, axis, radius, rim_w, rim_d, spokes, segs, iron_col, hub_col, pale_col, start_angle=0.35):
+def _build_sheave_wheel(name, centre, axis, radius, rim_w, rim_d, spokes, segs, iron_col, hub_col, worn_col, start_angle=0.35):
     """Build a single movable sheave wheel in a View named `name`, centred at `centre` in the plane across `axis`.
-    Continuous hollow rim ring (zero internal cap tris), 5 heavy spokes, and one ~40-degree worn pale painted arc
+    Continuous hollow rim ring (zero internal cap tris), its spokes, and one ~40-degree arc of worn bare steel
     (no glow) so turning reads clearly from 860 m.
     """
     view = View(name)
@@ -1650,8 +1650,8 @@ def _build_sheave_wheel(name, centre, axis, radius, rim_w, rim_d, spokes, segs, 
     ax = sky.norm(axis)
     u, v = frame(ax)
     pt = lambda a, r: vadd(vadd(centre, u, r * math.cos(a)), v, r * math.sin(a))
-    # Pale arc covers ~40 degrees (rounded to nearest whole segment count >= 1).
-    pale_segs = max(1, int(round(segs * (40.0 / 360.0))))
+    # The worn arc covers ~40 degrees (rounded to nearest whole segment count >= 1).
+    worn_segs = max(1, int(round(segs * (40.0 / 360.0))))
     r_in = radius - rim_w
     r_out = radius
     hd = rim_d * 0.5
@@ -1659,7 +1659,7 @@ def _build_sheave_wheel(name, centre, axis, radius, rim_w, rim_d, spokes, segs, 
     for i in range(segs):
         a0 = start_angle + TAU * i / segs
         a1 = start_angle + TAU * (i + 1) / segs
-        seg_col = pale_col if i < pale_segs else iron_col
+        seg_col = worn_col if i < worn_segs else iron_col
         o0f = vadd(pt(a0, r_out), ax, hd)
         o1f = vadd(pt(a1, r_out), ax, hd)
         o0b = vadd(pt(a0, r_out), ax, -hd)
@@ -1672,8 +1672,8 @@ def _build_sheave_wheel(name, centre, axis, radius, rim_w, rim_d, spokes, segs, 
         s.poly([i0f, i0b, i1b, i1f], seg_col, up=sky.norm(vsub(centre, pt(0.5 * (a0 + a1), 1.0))))
         s.poly([i0f, i1f, o1f, o0f], seg_col, up=ax)
         s.poly([i0b, o0b, o1b, i1b], seg_col, up=vscale(ax, -1.0))
-    # 5 heavy spokes connecting hub to rim.
-    spoke_w = max(0.50, rim_w * 0.68)
+    # Spokes connecting hub to rim.
+    spoke_w = max(0.42, rim_w * 0.5)
     spoke_d = max(0.42, rim_d * 0.58)
     for i in range(spokes):
         a = start_angle + TAU * (i + 0.5) / spokes
@@ -1724,11 +1724,12 @@ def build_headframe():
     axle_a = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, -5.4)
     axle_b = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, 5.4)
     tube(st, axle_a, axle_b, 0.45, 8, col("iron_hi"))
-    pale_paint = (0.76, 0.72, 0.64)
+    # Bare steel where the rope has worn the rim. Not cream: that says "hit here" (docs/DESIGN.md).
+    worn = (0.36, 0.37, 0.38)
     sheave_nodes = []
     for s, nm in ((-1, "sheave_l"), (1, "sheave_r")):
         c = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, s * 3.5)
-        sheave_nodes.append((_build_sheave_wheel(nm, c, PIT_PERP, PIT_WHEEL_R, 0.85, 0.80, 5, 27, iron, col("copper"), pale_paint), c))
+        sheave_nodes.append((_build_sheave_wheel(nm, c, PIT_PERP, PIT_WHEEL_R, 0.85, 0.80, 8, 27, iron, col("copper"), worn), c))
         for k in (-1, 1):
             # Foot stays outboard on the bearing plane (s * 4.9) so wheel clears A-frame at every rotation angle.
             foot = vadd(vadd((c[0], dy1, c[2]), PIT_PERP, s * 1.4), PIT_ROPE, k * 3.2)
@@ -1774,7 +1775,7 @@ def build_headframe():
     mid_nodes = []
     for s, nm in ((-1, "sheave_l"), (1, "sheave_r")):
         c = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, s * 3.5)
-        mid_nodes.append((_build_sheave_wheel(nm, c, PIT_PERP, PIT_WHEEL_R, 0.85, 0.80, 5, 18, iron, iron, pale_paint), c))
+        mid_nodes.append((_build_sheave_wheel(nm, c, PIT_PERP, PIT_WHEEL_R, 0.85, 0.80, 8, 18, iron, iron, worn), c))
         hoist = vadd(vadd((75.0, 14.0, 40.0), PIT_ROPE, -12.0), PIT_PERP, s * 3.5)
         tube(ms, vadd(c, PIT_ROPE, PIT_WHEEL_R - 0.3), hoist, 0.3, 3, col("cable"))
     box(ms, PIT_DECK_BOX[0], PIT_DECK_BOX[1], col("steel"))
@@ -1793,7 +1794,7 @@ def build_headframe():
     tube(fs, axle_a, axle_b, 0.55, 6, col("iron_hi"))
     for s, nm in ((-1, "sheave_l"), (1, "sheave_r")):
         c = vadd((0.0, PIT_WHEEL_Y, 0.0), PIT_PERP, s * 3.5)
-        far_nodes.append((_build_sheave_wheel(nm, c, PIT_PERP, PIT_WHEEL_R, 1.05, 0.90, 5, 18, iron, iron, pale_paint), c))
+        far_nodes.append((_build_sheave_wheel(nm, c, PIT_PERP, PIT_WHEEL_R, 1.05, 0.90, 8, 18, iron, iron, worn), c))
         for k in (-1, 1):
             foot = vadd(vadd((c[0], dy1, c[2]), PIT_PERP, s * 1.4), PIT_ROPE, k * 3.2)
             beam(fs, foot, vadd((c[0], PIT_WHEEL_Y - 0.6, c[2]), PIT_PERP, s * 1.4), 0.7, 0.7, iron)
