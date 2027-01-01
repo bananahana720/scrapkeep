@@ -1,6 +1,7 @@
 extends SceneTree
 # The bot's driver and its hands for the last fight are both RefCounted. If each holds the other,
 # neither is ever let go and the engine reports resources still in use at exit.
+# guards: tools/bot_driver.gd start
 # PLANT --plant-held -> [the hands do not keep their driver]
 
 const BotDriver := preload("res://tools/bot_driver.gd")
