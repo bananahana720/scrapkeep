@@ -87,6 +87,8 @@ class Ctx:
 
 
 func _initialize() -> void:
+	# It is off in the game for now.
+	ChallengeDials.set_overrides({"mobs.light_crowd": 1.0})
 	_rates()
 	_nipping()
 	_blows()
