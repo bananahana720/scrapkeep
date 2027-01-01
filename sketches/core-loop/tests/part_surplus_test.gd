@@ -35,7 +35,6 @@ func _run() -> void:
 	game.ctx.calm = true
 	game.flow.press_start()
 	game.flow.choose_class(0)
-	game.flow.enter_stage(1, Vector3.ZERO, false)
 	var run = game.run
 	# Only the run itself is asked here. The rest of the game would put every part on.
 	var told: Array = []

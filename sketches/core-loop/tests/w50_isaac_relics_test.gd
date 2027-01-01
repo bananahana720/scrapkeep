@@ -529,7 +529,7 @@ func _check_siege_mortar() -> void:
 	var shells: Array = _combat._cannon
 	_t.eq("all three rings lie there at once, in the places that were shown", shells.map(func(e): return e["centre"]), [shape["centre"]] + shape.get("also", []))
 	var first: float = shells[0]["hazards"][0].warn_seconds
-	_t.eq("and each fills until its own shell lands, one after the other", shells.map(func(e): return snappedf(e["hazards"][0].warn_seconds - first, 0.01)),
+	_t.eq("and each stays until its own shell lands, one after the other", shells.map(func(e): return snappedf(e["hazards"][0].warn_seconds - first, 0.01)),
 		[0.0, RelicSwaps.MORTAR_STAGGER_S, RelicSwaps.MORTAR_STAGGER_S * 2.0])
 	var sources: Array = shells.map(func(e): return e["source"])
 	_t.eq("shell 1 is special, shells 2-3 are item_proc", sources, ["special", "item_proc", "item_proc"])

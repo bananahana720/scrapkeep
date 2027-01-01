@@ -778,7 +778,7 @@ func _mortar_geometry(f: float) -> Dictionary:
 	return ctx.player.yours({"kind": "ring", "centre": spots[0], "also": spots.slice(1), "radius": MORTAR_RADIUS, "full_radius": MORTAR_RADIUS, "fill": f})
 
 
-# All three rings lie on the ground from the moment the shells are off. Each fills until its own shell comes down in it,
+# All three rings lie on the ground from the moment the shells are off. Each stays until its own shell comes down in it,
 # one after the other.
 func _fire_cannon_mortar(f: float, shape: Dictionary) -> void:
 	var centre: Vector3 = shape["centre"]
