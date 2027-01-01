@@ -20,7 +20,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { shuffleFiles } from "./ci/node-tests.mjs";
-import { readTests } from "./ci/change-fit.mjs";
+import { guardsOf, readTests } from "./ci/change-fit.mjs";
 import { judgePlantRun } from "./plant-lines.mjs";
 import {
   CAT_FILE_MAX_BUFFER,
@@ -3800,4 +3800,27 @@ test("a test told over several files is found with all of them, and its unplayed
     isOwed: (name) => shareFiles([head, more, lone]).has(name),
   });
   assert.deepEqual(owed, [more[0]]);
+});
+
+test("every file a SHARES table names guards all that its head file guards", () => {
+  const dir = path.join(import.meta.dirname, "..", "sketches", "core-loop", "tests");
+  const guarded = (name) =>
+    guardsOf(readFileSync(path.join(dir, `${name}.gd`), "utf8")).map((g) => `${g.rel} ${g.name}`);
+  // why: these two families give each file guards of its own, by what its part looks at.
+  const apart = new Set(["camp_tumble_test.gd", "smash_groups_test.gd"]);
+  let tables = 0;
+  const missing = [];
+  for (const file of readdirSync(dir).filter((name) => name.endsWith("_test.gd"))) {
+    const text = readFileSync(path.join(dir, file), "utf8");
+    const table = /^const SHARES := \{([^}]*)\}/m.exec(text)?.[1];
+    if (!table || apart.has(file)) continue;
+    tables += 1;
+    const wanted = guarded(file.slice(0, -3));
+    for (const [, name] of table.matchAll(/"(\w+_test)"\s*:/g)) {
+      const has = new Set(guarded(name));
+      missing.push(...wanted.filter((one) => !has.has(one)).map((one) => `${name}.gd: ${one}`));
+    }
+  }
+  assert.ok(tables > 0, "no SHARES table found");
+  assert.deepEqual(missing, []);
 });
