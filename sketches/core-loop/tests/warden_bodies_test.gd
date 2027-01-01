@@ -367,7 +367,7 @@ func _flight(label: String, warden: Node3D) -> void:
 		await physics_frame
 		guard += 1
 		still = still + 1 if driver.phase == "perched" and driver.sign_shown == 0 else 0
-	_t.check(label + ": he perches without a sign for half a second", still >= _ticks(0.5), "")
+	var _perched: bool = _t.check(label + ": he perches without a sign for half a second", still >= _ticks(0.5), "")
 
 
 func _stagger(warden: Node3D) -> void:
