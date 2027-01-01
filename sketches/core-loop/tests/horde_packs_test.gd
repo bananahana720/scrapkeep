@@ -1,15 +1,19 @@
 extends SceneTree
+@warning_ignore_start("unsafe_method_access", "untyped_declaration", "return_value_discarded", "unsafe_cast", "unused_parameter", "shadowed_variable")
 
 # Run: godot --headless --path sketches/core-loop --script res://tests/horde_packs_test.gd
 # A horde as the director sends it: never more machines in the park than CROWD_STOPS, HORDE_COUNT in all, each group
 # 6 to 8 with one leader, standing as a column ahead of the ball, moving aside where it can't stand, the ordinary groups
-# near a beacon, and room still asked for when the park is full of machines the ball has left.
+# near a beacon, room asked for and used when the park is full of machines the ball has left, a horde that goes on while
+# its groups are still to come, one group of it before a lit shot, and only its first out of a camp.
 # guards: src/world/director.gd _timer_pack
 # guards: src/world/director.gd _send_wave
 # guards: src/world/director.gd _column_spot
 # guards: src/world/director.gd _horde_pack
 # guards: src/world/director.gd _horde_spot
 # guards: src/world/director.gd needs_room
+# guards: src/world/director.gd _step_rhythm
+# guards: src/world/director.gd _spot_before_a_shot
 
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
@@ -32,6 +36,9 @@ func _initialize() -> void:
 	_aside()
 	_by_the_beacon()
 	_left_behind()
+	_all_left_behind()
+	_before_a_shot()
+	_out_of_camps()
 	quit(_t.verdict())
 
 
@@ -210,16 +217,148 @@ func _by_the_beacon() -> void:
 	told = _t.check("near a beacon the ordinary groups stay", not groups.is_empty() and most <= PackMuster.MAX_PACK and columns == 0, "%s: %d groups, %d at most in one, %d columns, longest %.1f m" % [parks, groups.size(), most, columns, longest])
 
 
-# Every place in the park is taken by machines the ball has rolled away from: none is near, so none holds a slot.
+# Every place in the park is taken by machines the ball has rolled away from: none is near, so none holds a slot. Once
+# room is asked for, one far pack goes, as the world would send it, and somebody new must come.
 func _left_behind() -> void:
 	var director := _director(ParkDefs.DEFS[0], 3, true)
 	director.rhythm = null
 	director.stage_time = 600.0
 	var ball := _open_ball(director)
-	director.alive_in_all = Cards.CROWD_STOPS
+	var far := Cards.CROWD_STOPS
+	director.alive_in_all = far
 	var asked := false
 	var came := 0
+	var most := 0
+	var living := 0
 	for _i in 30 * 60:
-		came += director.advance(STEP, 0, ball, Vector2.ZERO, AHEAD).size() + director.arrivals.size()
-		asked = asked or director.needs_room(0)
-	told = _t.check("a park full of machines left far behind asks for room", asked or came > 0, "%d alive, 0 near: room asked %s, %d sent in 30 s" % [Cards.CROWD_STOPS, asked, came])
+		var due := director.advance(STEP, living, ball, Vector2.ZERO, AHEAD)
+		came += due.size()
+		living += due.size()
+		if not asked and director.needs_room(living):
+			asked = true
+			far -= PackMuster.MAX_PACK
+		director.alive_in_all = far + living
+		most = maxi(most, far + living + director.arrivals.size())
+	told = _t.check("a park full of machines left far behind asks for room, and somebody new comes", asked and came > 0 and most <= Cards.CROWD_STOPS,
+		"room asked %s, %d came in 30 s, %d at most" % [asked, came, most])
+
+
+# A director on open ground, in the first seconds of a horde: its sign is over and the groups sent with it have landed.
+func _in_horde(seed_value: int) -> Director:
+	var director := _director(ParkDefs.DEFS[0], seed_value, false)
+	for _i in 100 * 60:
+		var _due := director.advance(STEP, 0, Vector2.ZERO, Vector2.ZERO, AHEAD)
+		if director.rhythm.phase == Rhythm.Phase.HORDE and director.arrivals.is_empty():
+			break
+	return director
+
+
+# Steps with no machine of the horde near the ball or striking at it. Answers how many more were sent, and the second at
+# which the horde came to its rest, INF if it did not.
+func _alone(director: Director, living: int, seconds: float) -> Dictionary:
+	var out := {"sent": 0, "rest_s": INF}
+	director.alive_in_all = living
+	for i in roundi(seconds * 60):
+		var before := director.arrivals.size()
+		var due := director.advance(STEP, 0, Vector2.ZERO, Vector2.ZERO, AHEAD)
+		out.sent += director.arrivals.size() + due.size() - before
+		if director.rhythm.phase in [Rhythm.Phase.REST, Rhythm.Phase.BUILD]:
+			out.rest_s = (i + 1) * STEP
+			break
+	return out
+
+
+func _all_left_behind() -> void:
+	var director := _in_horde(2)
+	var held := _alone(director, Cards.CROWD_STOPS, 20.0)
+	told = _t.check("a horde whose groups are all far behind goes on while more are to come", held.rest_s == INF and held.sent == 0 and director.horde_wants_room(),
+		"rest after %.1f s, %d sent, room wanted %s" % [held.rest_s, held.sent, director.horde_wants_room()])
+	var freed := _alone(director, 0, 25.0)
+	told = _t.check("with room again the rest of it comes, and then it ends", freed.sent >= 30 and freed.rest_s < 25.0, "%d sent, rest after %.1f s" % [freed.sent, freed.rest_s])
+	director = _in_horde(2)
+	var _before := _alone(director, Cards.CROWD_STOPS, 2.0)
+	director.rhythm.hurt(1.0)
+	var spent := _alone(director, Cards.CROWD_STOPS, 20.0)
+	told = _t.check("a horde that has cost too much ends, though groups were to come", director.rhythm.spent and spent.rest_s < 20.0 and not director.horde_wants_room(),
+		"spent %s, rest after %.1f s" % [director.rhythm.spent, spent.rest_s])
+
+
+# How many groups of one horde stand before `mouth`, and in the first of them how many are nearer to it than its first.
+func _before(director: Director, mouth: Vector2, groups: Array) -> Dictionary:
+	# The first of a column stands half a zigzag beside its spot.
+	var spot := mouth + mouth.direction_to(Vector2.ZERO) * Director.SHOT_BEFORE_M
+	var stands := spot + mouth.normalized().orthogonal() * Director.HORDE_ZIGZAG_M * 0.5
+	var found := groups.filter(func(group: Array) -> bool: return (group[0].at as Vector2).distance_to(stands) < 0.05)
+	var nearer := 0
+	var size := 0
+	if not found.is_empty():
+		var far := (found[0][0].at as Vector2).distance_to(mouth)
+		size = found[0].size()
+		nearer = (found[0] as Array).filter(func(a: Dictionary) -> bool: return (a.at as Vector2).distance_to(mouth) < far).size()
+	return {"groups": found.size(), "nearer": nearer, "size": size}
+
+
+func _before_a_shot() -> void:
+	var wrong := []
+	var hordes := 0
+	for mouth: Vector2 in [Vector2(0.0, 65.0), Vector2(0.0, 90.0), Vector2(0.0, 115.0), Vector2(60.0, 60.0)]:
+		for seed_value in SEEDS:
+			var director := _director(ParkDefs.DEFS[0], seed_value, false)
+			director.lit_shots = func() -> Array[Vector2]: return [mouth]
+			# Two hordes, one after the other: each has its own.
+			for horde in 2:
+				var seen := _before(director, mouth, _horde(director, Vector2.ZERO, true).groups)
+				hordes += 1
+				if seen.groups != 1 or seen.nearer != seen.size - 1:
+					wrong.append([mouth, seed_value, horde, seen.groups, seen.nearer, seen.size])
+	told = _t.check("one group of each horde stands %d m before a lit shot ahead, the others of it nearer the mouth" % int(Director.SHOT_BEFORE_M),
+		wrong.is_empty(), "%d hordes, wrong %s" % [hordes, wrong.slice(0, 4)])
+	var without := {"behind": Vector2(0.0, -90.0), "too near": Vector2(0.0, 50.0), "too far": Vector2(0.0, 130.0), "out of the way": Vector2(90.0, 20.0), "not lit": Vector2(0.0, 90.0)}
+	for why: String in without:
+		var mouth: Vector2 = without[why]
+		var found := 0
+		for seed_value in SEEDS:
+			var director := _director(ParkDefs.DEFS[0], seed_value, false)
+			director.lit_shots = func() -> Array[Vector2]:
+				var lit: Array[Vector2] = []
+				if why != "not lit":
+					lit.append(mouth)
+				return lit
+			found += int(_before(director, mouth, _horde(director, Vector2.ZERO, true).groups).groups)
+		told = _t.check("none stands before a shot that is %s" % why, found == 0, "%d groups" % found)
+
+
+# Every camp's crew is due all the time. Only the first group of a horde may be one of them.
+func _out_of_camps() -> void:
+	var first := 0
+	var later := []
+	for row: Dictionary in ParkDefs.DEFS:
+		var director := _director(row, 5, true)
+		director.stage_time = 600.0
+		director.rhythm.phase = Rhythm.Phase.SIGN
+		director.rhythm.called = 4
+		for home: Dictionary in director.homes:
+			var post: Vector2 = director.home_post(home)["at"]
+			for side: float in [60.0, -60.0]:
+				var tried := _director(row, 5, true)
+				tried.stage_time = 600.0
+				tried.rhythm.phase = Rhythm.Phase.SIGN
+				tried.rhythm.called = 4
+				var seen := {}
+				var order := []
+				for i in 30 * 60:
+					for id: String in tried.home_timer_ids():
+						tried.set_home_timer(id, 0.0)
+					tried.tell_pack(post + Vector2(10.0, side), post + Vector2(0.0, side))
+					var due := tried.advance(STEP, 0, post + Vector2(0.0, side), Vector2.ZERO, Vector2(0.0, -signf(side)))
+					for arrival: Dictionary in tried.arrivals + due:
+						if not seen.has(arrival.pack):
+							seen[arrival.pack] = true
+							order.append(arrival.has("home"))
+				for k in order.size():
+					if order[k] and k == 0:
+						first += 1
+					elif order[k]:
+						later.append([row.map, String(home.id), k, order.size()])
+	told = _t.check("the first group of a horde may come out of a camp", first > 0, "%d did" % first)
+	told = _t.check("no later group does", later.is_empty(), "%d did: %s" % [later.size(), later.slice(0, 4)])

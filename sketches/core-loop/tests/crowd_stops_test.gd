@@ -1,4 +1,5 @@
 extends SceneTree
+@warning_ignore_start("unsafe_method_access", "untyped_declaration", "return_value_discarded")
 
 # A player who beats few machines used to meet more and more of them. The crowd stops growing at a number, and from
 # then on a pack that is far away and out of the picture leaves before the next one comes.
@@ -7,6 +8,8 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Director := preload("res://src/world/director.gd")
+const World := preload("res://src/world/world.gd")
+const Rhythm := preload("res://src/world/crowd_rhythm.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 const Sight := preload("res://src/world/late_sight.gd")
 const Parks := preload("res://src/core/park_defs.gd")
@@ -102,6 +105,10 @@ func _run() -> void:
 	_game.run.set_max_hp(1.0e9)
 	_at = _game.player.shown_position()
 	await _wait(0.5)
+	# Both first, while the run is still at its start: the long part below ends with the gates up, where no horde is.
+	await _who_counts()
+	await _left_for_a_horde()
+	await _clear()
 	_game.world.director.paused = true
 	_game.world.director.stage_time = 600.0
 	# Every step of the clock sends one machine of its own. Let those of the skipped minutes land first.
@@ -148,6 +155,93 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+# Who takes one of the park's places: the living of its packs however far, and who stands at a post only while near.
+func _who_counts() -> void:
+	_game.world.director.paused = true
+	await _clear()
+	var aside: Vector3 = _game.ctx.heading().cross(Vector3.UP)
+	var counted := func() -> int:
+		var _held: int = _game.world.director_held()
+		return _game.world.director.alive_in_all
+	var none: int = counted.call()
+	var posted := _pack(-1, aside, Director.HOLD_M + 20.0, 2)
+	_t.eq("machines at a post far from the ball take no place", counted.call() - none, 0)
+	var near := _pack(-1, -aside, NEAR_M + 20.0, 2)
+	_t.eq("those at a post near it do", counted.call() - none, 2)
+	var far := _pack(9200, aside, Director.HOLD_M + 20.0, 2)
+	_t.eq("and so do those of a pack, however far", counted.call() - none, 4)
+	for enemy in posted + near + far:
+		enemy.queue_free()
+
+
+# A horde that waits for room sends away what it has left far behind, in the picture or not. Without one, what the player
+# can see stays.
+func _left_for_a_horde() -> void:
+	# In a park that is being played: with the gates up no horde is sent.
+	_game.flow.enter_stage(1, Vector3.ZERO, false)
+	for i in 3:
+		await physics_frame
+	while not _game.ctx.terrain.is_ready(1):
+		await physics_frame
+	await _wait(0.5)
+	_at = _game.player.shown_position()
+	for horde: bool in [false, true]:
+		_game.world.director.rhythm = null
+		_game.world.director.paused = true
+		await _clear()
+		var way := _open_way()
+		if horde:
+			# One group of a horde is sent while there is room, then the park is filled.
+			var rhythm := Rhythm.new(1)
+			_game.world.director.rhythm = rhythm
+			_game.world.director.paused = false
+			rhythm.phase = Rhythm.Phase.SIGN
+			rhythm.called = 1
+			await _wait(0.2)
+			rhythm.phase = Rhythm.Phase.HORDE
+		var far := _pack(9300, way, way.length(), 3)
+		var nearer := _pack(9301, way, 85.0, 3)
+		var elite := _pack(9302, way, way.length(), 2, "elite_pack")
+		for n in MOST:
+			var _held: int = _game.world.director_held()
+			if _game.world.director.alive_in_all >= MOST:
+				break
+			_pack(9400 + n, Vector3(cos(n * 2.4), 0.0, sin(n * 2.4)), NEAR_M, 1)
+		await _wait(0.6)
+		if horde:
+			_t.eq("while a horde waits, a pack left far behind goes though the player sees it", _left(far), 0)
+		else:
+			_t.eq("with no horde a far pack in the picture stays", _left(far), 3)
+		_t.eq("%s: a nearer one in the picture stays" % ("horde" if horde else "no horde"), _left(nearer), 3)
+		_t.eq("%s: an elite one stays" % ("horde" if horde else "no horde"), _left(elite), 2)
+
+
+func _clear() -> void:
+	# Machines still on their way land first.
+	await _wait(Director.ARRIVAL + Rhythm.SIGN_S + 0.5)
+	for enemy in get_nodes_in_group("enemy"):
+		# Only the packs: taking the park's own machines away would open its gates.
+		if enemy.has_meta("pack_seq"):
+			_game.world.dismiss(enemy)
+	await _wait(0.1)
+
+
+# A way along which a machine further than LOST_M but within ROOM_M is in the picture, as a vector that long.
+func _open_way() -> Vector3:
+	var camera: Camera3D = root.get_camera_3d()
+	var ahead := -camera.global_basis.z
+	ahead.y = 0.0
+	for far: float in [World.LOST_M + 3.0, World.LOST_M + 5.0, World.LOST_M + 7.0]:
+		for k in 33:
+			@warning_ignore("integer_division")
+			var way: Vector3 = ahead.normalized().rotated(Vector3.UP, 0.05 * ((k + 1) / 2) * (1 if k % 2 == 0 else -1)) * far
+			var spot: Vector3 = _game.ctx.terrain.drop_point(_at.x + way.x, _at.z + way.z, 1.5) + Vector3.UP * World.SEEN_AT_M
+			if camera.is_position_in_frustum(spot) and Sight.in_the_open(camera, spot):
+				return way
+	_t.check("a way with a far place in the picture", false, "camera %s, ball %s" % [camera.global_position, _at])
+	return ahead.normalized() * (World.LOST_M + 5.0)
+
+
 # The way to a far place that the player has in the picture and no hill hides.
 func _open_place(ahead: Vector3) -> Vector3:
 	var camera: Camera3D = root.get_camera_3d()
@@ -167,7 +261,9 @@ func _pack(seq: int, way: Vector3, far: float, count: int, mark := "") -> Array:
 	for i in count:
 		var spot := _at + way.normalized() * far + side * 5.0 * (i - count * 0.5)
 		var enemy: Node3D = _game.ctx.spawner.spawn_enemy("chaser", _game.ctx.terrain.drop_point(spot.x, spot.z, 1.5))
-		enemy.set_meta("pack_seq", seq)
+		# Below zero: a machine at a post, of no pack.
+		if seq >= 0:
+			enemy.set_meta("pack_seq", seq)
 		if mark != "":
 			enemy.set_meta(mark, true)
 		out.append(enemy)

@@ -1286,7 +1286,7 @@ func _horde_pack(kinds: Array) -> Array:
 	var out := kinds.duplicate()
 	while out.size() < HORDE_PACK.x:
 		out.append_array(authored[_rng.randi_range(0, authored.size() - 1)]["kinds"])
-	out.resize(mini(out.size(), HORDE_PACK.y))
+	out = out.slice(0, HORDE_PACK.y)
 	out.sort_custom(func(a: String, b: String) -> bool: return Cards.cost([a]) < Cards.cost([b]))
 	return out
 

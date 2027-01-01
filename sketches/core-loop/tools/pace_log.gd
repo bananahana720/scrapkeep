@@ -244,8 +244,9 @@ func _second() -> void:
 		var node = _machines[id].node
 		if is_instance_valid(node) and node.is_inside_tree():
 			alive += 1
-			posts += int(not node.has_meta("pack_seq"))
-			left += int(node.has_meta("pack_seq") and node.global_position.distance_to(ball) > 60.0)
+			var one: Node3D = node
+			posts += int(not one.has_meta("pack_seq"))
+			left += int(one.has_meta("pack_seq") and one.global_position.distance_to(ball) > 60.0)
 			if node.global_position.distance_to(ball) < 40.0:
 				close += 1
 	_put({"k": "tick", "starts": _starts.duplicate(), "glanced": _glanced, "thrown": _game.world.horde_leaders.thrown, "wanting": _game.world.horde_leaders.wanting, "state": _game.flow.state_name(),

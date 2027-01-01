@@ -132,7 +132,8 @@ func _lands(on: bool) -> Dictionary:
 		out.landed += due.size()
 		var now := director.arrivals.size() + due.size()
 		if on and now > before:
-			if director.rhythm.phase in [Rhythm.Phase.FADE, Rhythm.Phase.REST]:
+			# A horde with groups still to come goes on through its fade, so only the rest itself is quiet.
+			if director.rhythm.phase == Rhythm.Phase.REST:
 				out.sent_in_rest += now - before
 			elif director.rhythm.phase == Rhythm.Phase.SIGN:
 				out.shortest_sign_s = minf(out.shortest_sign_s, float(director.arrivals[-1].left))

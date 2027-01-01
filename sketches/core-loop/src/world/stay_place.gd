@@ -171,8 +171,10 @@ const STAY_MORE := 8
 
 # How many machines the park still takes, with those on their way.
 func _room() -> int:
-	var director = _world().director
-	return director.total_cap() + STAY_MORE - _world().director_held() - director.arrivals.size()
+	var director: Director = _world().director
+	# What counts as held stops at the limit, the living go past it.
+	var held: int = _world().director_held()
+	return director.total_cap() + STAY_MORE - maxi(held, director.alive_in_all) - director.arrivals.size()
 
 
 # Whether each group of the next step finds room for one machine at least, after those before it.

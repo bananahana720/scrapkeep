@@ -1301,7 +1301,8 @@ var _pack_seen := {}
 
 # Notes which far packs are in the picture. Only a few are asked in one step.
 func _look_for_packs() -> void:
-	var horde_waits: bool = (director as Director).horde_wants_room()
+	var crowd: Director = director
+	var horde_waits: bool = crowd.horde_wants_room()
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
@@ -1320,9 +1321,11 @@ func _look_for_packs() -> void:
 # Sends away the pack farthest from the ball of those that are whole beyond ROOM_M and have been out of the picture for
 # UNSEEN_S, and says how many machines that was. Guards, elites, wounded machines and those somebody called for stay.
 func _make_room() -> int:
-	var horde_waits: bool = (director as Director).horde_wants_room()
+	var crowd: Director = director
+	var horde_waits: bool = crowd.horde_wants_room()
 	var at: Vector3 = ctx.player.shown_position()
 	var ball := Vector2(at.x, at.z)
+	var errands: Object = activities
 	var camera := get_viewport().get_camera_3d()
 	var packs := {}
 	var gaps := {}
@@ -1336,7 +1339,7 @@ func _make_room() -> int:
 		var stays: bool = gap <= (LEFT_M if horde_waits else Director.ROOM_M) or enemy.has_meta("elite_pack") or enemy.has_meta("yard_crew") or enemy.has_meta("called_by") \
 			or director.stage_time - float(_pack_seen.get(pack, -INF)) < (LEFT_S if horde_waits else UNSEEN_S) or _wounded(enemy) or activities.keeps(enemy) \
 			or camera != null and _in_the_picture(camera, enemy.global_position + Vector3.UP * SEEN_AT_M)
-		if horde_waits and gap > LOST_M and not (enemy.has_meta("elite_pack") or enemy.has_meta("yard_crew") or enemy.has_meta("called_by") or activities.keeps(enemy)):
+		if horde_waits and gap > LOST_M and not (enemy.has_meta("elite_pack") or enemy.has_meta("yard_crew") or enemy.has_meta("called_by") or errands.call(&"keeps", enemy)):
 			stays = false
 		gaps[pack] = -INF if stays else minf(gap, gaps.get(pack, INF))
 		packs.get_or_add(pack, []).append(enemy)
