@@ -50,6 +50,8 @@ test("every way to hurt the ball needs a row", () => {
 test("a warning that is too short, or whose time is gone, turns red", () => {
   assert.match(red(PLAIN.replace("0.9", "0.5"))[0], /announced 0.5 s before the blow/);
   assert.match(red(`${PLAIN}\n\twarn_seconds = 0.2`)[0], /announced 0.2 s before the blow/);
+  const quick = { [`${FILE} _go_live`]: { by: "mark", s: "WARN", pace: [FILE, "PACE"] } };
+  assert.match(red(`const PACE := 2.0\n${PLAIN}`, quick)[0], /announced 0.45 s before the blow/);
   assert.match(red(PLAIN.replace("WARN", "WAIT"))[0], /a time that is not to be found/);
 });
 

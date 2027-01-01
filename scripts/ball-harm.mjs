@@ -25,7 +25,7 @@ const WIRES = /\b(?:hit_player|counter_hit)\.connect\(_/;
 // quirk: no harm in these: the run keeps its own books, and a yard or an experiment is no part of the game.
 const ELSEWHERE = /^src\/(?:dev|experimental)\/|^src\/core\/run_state\.gd$/;
 
-// quirk: A mark lies on the ground (docs/DESIGN.md), and the blow asks that same mark whether the ball is in it. `s` names the constant that says how long it fills: [file, NAME] when it stands in another file, several for the shortest of them. `asks` is the function that puts the question, when it is not the one that strikes.
+// quirk: A mark lies on the ground (docs/DESIGN.md), and the blow asks that same mark whether the ball is in it. `s` names the constant that says how long it fills: [file, NAME] when it stands in another file, several for the shortest of them. `pace` names how much faster than that its clock can run. `asks` is the function that puts the question, when it is not the one that strikes.
 const mark = (s, more = {}) => ({ by: "mark", s, ...more });
 // quirk: Another sign that a player sees for that long: `sign` says which.
 const sign = (s, text, more = {}) => ({ by: "sign", s, sign: text, ...more });
@@ -64,12 +64,8 @@ export const BALL_HARM = {
   "src/combat/line_cutter.gd _live_boomerang": mark("BOOMERANG_WARN"),
   "src/combat/mag_trapper.gd _live": mark("REPULSE_WARN"),
   "src/combat/mind_hand.gd _go_live": mark("WARN"),
-  "src/combat/miniboss.gd _land_slam": mark([
-    ["src/combat/fight_phases.gd", "CUE_LEAD", "CUED_WARN"],
-  ]),
-  "src/combat/miniboss.gd _check_charge": mark([
-    ["src/combat/fight_phases.gd", "CUE_LEAD", "CUED_WARN"],
-  ]),
+  "src/combat/miniboss.gd _land_slam": mark([["src/combat/fight_phases.gd", "CUED_WARN"]]),
+  "src/combat/miniboss.gd _check_charge": mark([["src/combat/fight_phases.gd", "CUED_WARN"]]),
   "src/combat/netcaster.gd _live_drop": mark("DROP_WARN"),
   "src/combat/pit_jaw.gd _go_live": mark("SPIT_WARN"),
   "src/combat/pit_jaw.gd _snap": mark("PRIMARY_WARN", { asks: "_go_live" }),
@@ -102,7 +98,7 @@ export const BALL_HARM = {
   "src/combat/tail_loader.gd _go_live": mark("WARN"),
   "src/combat/toller.gd _live": mark("WARN"),
 
-  "src/combat/rogue.gd _land": mark([["src/combat/fight_phases.gd", "CUE_LEAD", "CUED_WARN"]], {
+  "src/combat/rogue.gd _land": mark([["src/core/challenge_dials.gd", "TELL_FLOOR"]], {
     asks: "_strike",
   }),
   "src/combat/warden.gd _step_slag": mark("SLAG_WARN", { asks: "_slag_burns" }),
@@ -112,7 +108,7 @@ export const BALL_HARM = {
     "PLUCK_WARN",
     ["src/combat/hung_load.gd", "WARN"],
   ]),
-  "src/combat/warden_mind.gd strike_ground": mark([["src/combat/warden.gd", "PULSE_TELEGRAPH"]]),
+  "src/combat/warden_mind.gd strike_ground": mark("MARK_S"),
   "src/combat/pit_ore_fall.gd _land": mark("WARN"),
   "src/combat/caisson_rig.gd drop": mark("WARN"),
   "src/combat/caisson_rig.gd _erupt": mark("WARN"),
@@ -120,7 +116,7 @@ export const BALL_HARM = {
   "src/combat/warden_dam.gd step": sign(
     [["src/combat/dam_count.gd", "COUNT"]],
     "the lamps count the water down",
-    { hits: 2 },
+    { hits: 2, pace: ["src/combat/dam_count.gd", "ASKED_PACE"] },
   ),
   "src/combat/warden_dam.gd _pressure": sign(
     [["src/combat/dam_vent.gd", "WARNING"]],
@@ -148,14 +144,26 @@ export const BALL_HARM = {
     asks: "_step_hazards",
     boss: ["brindle_crate"],
   }),
-  "src/boss/boss.gd _slag_hit": mark([["src/boss/boss_rules.gd", "SLAG_WARN"]], {
-    asks: "_step_hazards",
-    boss: ["brindle_slag"],
-  }),
-  "src/boss/boss.gd _charge_hit": mark([["src/boss/boss_rules.gd", "CHARGE_WARN"]], {
-    asks: "_run_charge",
-    boss: ["brindle_charge"],
-  }),
+  "src/boss/boss.gd _slag_hit": mark(
+    [
+      ["src/boss/boss_rules.gd", "SLAG_WARN"],
+      ["src/boss/boss_rules.gd", "CUED_WARN"],
+    ],
+    {
+      asks: "_step_hazards",
+      boss: ["brindle_slag"],
+    },
+  ),
+  "src/boss/boss.gd _charge_hit": mark(
+    [
+      ["src/boss/boss_rules.gd", "CHARGE_WARN"],
+      ["src/boss/boss_rules.gd", "CUED_WARN"],
+    ],
+    {
+      asks: "_run_charge",
+      boss: ["brindle_charge"],
+    },
+  ),
   "src/boss/boss.gd _step_rush": sign(
     [["src/boss/boss_rules.gd", "RUSH_WARN"]],
     "the lane he will ride down fills first",
@@ -177,6 +185,7 @@ export const BALL_HARM = {
   "src/world/great_round.gd roll": sign(
     [["src/presentation/great_view.gd", "SHADOW_S"]],
     "its shadow runs on before it, grit hops and it rumbles",
+    { pace: ["src/world/great_round.gd", "FASTEST"] },
   ),
   "src/presentation/great_boss.gd enter_arena": sign(
     [["src/presentation/great_view.gd", "SHADOW_S"]],
@@ -377,7 +386,9 @@ export function ballHarm(rels, read, rows = BALL_HARM, fairness = FAIRNESS) {
       return;
     }
     const named =
-      row.by === "drain" ? LAST_HP / secondsOf(read(rel), row.per_s) : shortest(rel, row.s);
+      row.by === "drain"
+        ? LAST_HP / secondsOf(read(rel), row.per_s)
+        : shortest(rel, row.s) / (row.pace ? secondsOf(textOf(row.pace[0]), row.pace[1]) : 1);
     // quirk: a plain number given to the mark counts as well, whatever the constant says.
     const plain = secondsOf(read(rel), "warn_seconds");
     const seconds = plain < named ? plain : named;
@@ -413,8 +424,8 @@ export function ballHarm(rels, read, rows = BALL_HARM, fairness = FAIRNESS) {
 
   function shortest(rel, s) {
     const all = (Array.isArray(s) ? s : [s]).map((one) => {
-      const [file, ...names] = Array.isArray(one) ? one : [rel, one];
-      return names.reduce((sum, name) => sum + secondsOf(textOf(file), name), 0);
+      const [file, name] = Array.isArray(one) ? one : [rel, one];
+      return secondsOf(textOf(file), name);
     });
     return Math.min(...all);
   }
