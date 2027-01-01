@@ -248,7 +248,7 @@ test("the change goes out and comes back byte for byte, with the right to run", 
     putBack();
     assert.equal(String(git("status", "--porcelain")), "");
     assert.ok(statSync(path.join(dir, "new.sh")).mode & 0o100);
-    // A file that the checkout leaves out, as GitHub's job does with the big ones.
+    // quirk: git marks a file that the checkout leaves out, as the job on GitHub does with the big ones.
     git("update-index", "--skip-worktree", "map.res");
     rmSync(path.join(dir, "map.res"));
     takeOut(dir, "HEAD~1", code)();
