@@ -3,6 +3,7 @@ extends "res://src/combat/creature_counter.gd"
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
 const IslandEdge := preload("res://src/combat/island_edge.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 
 const FLIGHT := 1.1
 const RING_RADIUS := 2.6
@@ -11,6 +12,8 @@ const GAP_HEIGHT := 5.0
 const REBITE_WINDOW := 0.5
 const REBITE_KICK := 4.0
 const LANDING_DAMAGE := 8.0
+# A throw counts as dodged when the ball was on its mark, or this near to its edge as it landed.
+const CLOSE_M := 1.5
 const HEIGHT := 2.2
 const STING := 4.0
 const HP := 38.0
@@ -45,6 +48,7 @@ var _launch := Vector3.ZERO
 var _target := Vector3.ZERO
 var _bump := 0.0
 var _landed := false
+var _was_on_mark := false
 var _boomerang := false
 var _boom_dir := Vector3.FORWARD
 var _boom_apex := Vector3.ZERO
@@ -200,13 +204,25 @@ func _wants_attack(to_ball: Vector3) -> bool:
 		return false
 	if next_attack == "boomerang":
 		return true
-	return player.kit.hooked or not player.state.on_floor() or (throws > boomerangs and player.speed_tier() < SpeedTier.CRUISE)
+	if _rolls(player):
+		return (_landing() - global_position).length() <= attack_range
+	return true
+
+
+# A ball on the ground has no line to cut: the disc comes down where it is rolling to.
+func _rolls(player: PlayerBall) -> bool:
+	return player != null and player.state.on_floor() and not player.kit.hooked
+
+
+func _landing() -> Vector3:
+	@warning_ignore("unsafe_method_access")
+	return _ball() + target.planar_velocity() * (PRIMARY_WARN + FLIGHT)
 
 
 func _use_boomerang() -> bool:
 	if next_attack == "boomerang":
 		return true
-	if next_attack == "line":
+	if next_attack == "line" or _rolls(_player()):
 		return false
 	return throws > boomerangs and not RosterHighdraft.grown(self)
 
@@ -234,8 +250,8 @@ func _commit(to_ball: Vector3) -> Node3D:
 		return _commit_lane(Threat.Type.LANE, global_position, _boom_dir, BOOMERANG_LENGTH, BOOMERANG_WIDTH, RING_REACH)
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
-	var landing: Vector3 = _ball() + target.planar_velocity() * (FLIGHT + warn_seconds)
-	aim = "landing" if RosterHighdraft.grown(self) and throws % 2 == 1 else "line"
+	var landing := _landing()
+	aim = "landing" if _rolls(_player()) or (RosterHighdraft.grown(self) and throws % 2 == 1) else "line"
 	_target = landing
 	if aim == "landing" and terrain != null:
 		_target.y = terrain.height(landing.x, landing.z)
@@ -244,6 +260,8 @@ func _commit(to_ball: Vector3) -> Node3D:
 	_launch = global_position + Vector3.UP * HEIGHT * body_size
 	_bump = Threat.lob_bump(GRAVITY, FLIGHT)
 	ring.set_flight(_launch, _bump)
+	@warning_ignore("unsafe_method_access")
+	_was_on_mark = ring.contains(_real_ball())
 	return ring
 
 
@@ -274,6 +292,8 @@ func _live(_delta: float) -> bool:
 		_disc.global_position = Threat.flight_point(_launch, _target, _bump, _t / FLIGHT)
 		_disc.rotate_y(SPIN_RATE)
 		ring.set_progress(_t / FLIGHT)
+		@warning_ignore("unsafe_method_access")
+		_was_on_mark = _was_on_mark or ring.contains(_real_ball())
 		return true
 	if _landed:
 		return false
@@ -284,14 +304,20 @@ func _live(_delta: float) -> bool:
 	throws += 1
 	var player = _player()
 	var ball := _real_ball()
-	if player == null or not ring.contains(ball):
+	if player == null:
 		return false
 	if aim == "landing":
-		if player.state.grounded:
+		@warning_ignore("unsafe_method_access")
+		var gap: float = ring.gap_to(ball)
+		@warning_ignore("unsafe_method_access")
+		if ring.contains(ball) and player.state.grounded:
 			landing_hits += 1
 			hit_player.emit(LANDING_DAMAGE, Vector3.ZERO)
-		else:
-			dodged += 1
+		elif _was_on_mark or gap <= CLOSE_M:
+			_dodge(ball)
+		return false
+	@warning_ignore("unsafe_method_access")
+	if not ring.contains(ball):
 		return false
 	if player.kit.hooked and not player.kit.gliding and not _over_gap(ball):
 		grazed += 1
@@ -301,10 +327,15 @@ func _live(_delta: float) -> bool:
 		hit_player.emit(STING, Vector3.ZERO)
 		_offer_rebite(player)
 	else:
-		dodged += 1
-		if fleet != null:
-			fleet.discover("line_cut", ball)
+		_dodge(ball)
 	return false
+
+
+func _dodge(ball: Vector3) -> void:
+	dodged += 1
+	if fleet != null:
+		@warning_ignore("unsafe_method_access")
+		fleet.discover("line_cut", ball)
 
 
 func _live_boomerang(lane: Node3D) -> bool:
