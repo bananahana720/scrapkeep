@@ -13,7 +13,7 @@ extends SceneTree
 #   - Space lets go of a cable, and so does a wall across it;
 #   - a machine under the net is gone;
 #   - 60, 90 and 120 Hz give the same flight.
-# Each rate runs in its own child with isolated saves, and the starts under the next deck in one more.
+# Each rate runs in its own child with isolated saves. The starts under the next deck are open_sky_spread_test.gd's.
 # PLANT --plant-poor-net -> [caught far from any cliff, it has its speed back]: a landed ball gets a fifth less of its speed back at 60 Hz
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -68,12 +68,13 @@ func _compare() -> void:
 	_tram_keeps_a_wish()
 	var base := OS.get_user_data_dir().path_join("open-sky-%d" % OS.get_process_id())
 	var jobs := []
-	for part: Array in [[], ["--spread"]]:
-		for hz: int in RATES:
-			var args := ["--hz=%d" % hz] + part
-			if T.plant_active(POOR_NET):
-				args.append(POOR_NET)
-			jobs.append({"script": "res://tests/open_sky_test.gd", "home": base.path_join(str(jobs.size())), "args": args})
+	# A poor net is flown at 60 Hz only, so there is no other rate to compare it with.
+	var poor: bool = T.plant_active(POOR_NET)
+	for hz: int in [60] if poor else RATES:
+		var args := ["--hz=%d" % hz] + _part()
+		if poor:
+			args.append(POOR_NET)
+		jobs.append({"script": "res://tests/open_sky_test.gd", "home": base.path_join(str(jobs.size())), "args": args})
 	var seen := []
 	for result: Dictionary in ChildRuns.run(jobs, 480.0, RATES.size()):
 		var numbers := {}
@@ -82,12 +83,17 @@ func _compare() -> void:
 				numbers = JSON.parse_string(line.trim_prefix("OPEN_SKY "))
 			elif "-> FAIL" in line or "SCRIPT ERROR" in line or line.begins_with("SPREAD ") or line.begins_with("LONG_TRAM "):
 				print(line)
-		_t.check("%d Hz child %s" % [RATES[seen.size() % RATES.size()], " ".join(jobs[seen.size()]["args"])], result["code"] == 0 and not result["timed_out"] and not numbers.is_empty(), str(numbers))
+		_t.check("%d Hz child %s" % [RATES[seen.size()], " ".join(jobs[seen.size()]["args"])], result["code"] == 0 and not result["timed_out"] and not numbers.is_empty(), str(numbers))
 		seen.append(numbers)
 	ChildRuns.remove_tree(base)
-	_same_at_every_rate(seen.slice(0, RATES.size()))
-	_same_at_every_rate(seen.slice(RATES.size()))
+	if not poor:
+		_same_at_every_rate(seen)
 	quit(_t.verdict())
+
+
+# What the children fly. open_sky_spread_test.gd flies the starts under the next deck.
+func _part() -> Array[String]:
+	return []
 
 
 # Against 90 Hz. A start that a cable took there is held against the next rate that judged it.
