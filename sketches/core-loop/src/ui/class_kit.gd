@@ -90,11 +90,11 @@ const BAR_ROW := ["weapon", "special", "line", "ultimate"]
 
 const FANTASY := {
 	"pylon_engineer": "Vault off walls. Launch from pylons.",
-	"runner_gunner": "Sprint and fire through crowds.",
+	"runner_gunner": "Sprint through crowds. Throws skip between machines.",
 	"demolitions_caster": "Vanish in smoke. Light the line.",
 	"tarn": "Claw in close. Clamp, then rend.",
 	"tally": "Pull them together. Discharge.",
-	"remembered_cannon": "Line them up. Fire downrange.",
+	"remembered_cannon": "Fire downrange. Throws land like shells.",
 	"line_splicer": "Hook twice. String live wire.",
 }
 

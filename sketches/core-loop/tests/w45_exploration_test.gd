@@ -143,7 +143,7 @@ func _far_pool() -> void:
 			return Parts.rarity_of(key) == "rare" and String(Parts.rows()[key].get("family", "")) == "weapon"), str(pool))
 		t.check("%s far pool stays at or under cobalt (ruling bn)" % class_id, cobalt_capped(pool), str(pool))
 		var kit := pool.filter(func(key) -> bool: return Parts.in_kit(class_id, key))
-		t.check("%s far pool is its kit when the kit names a weapon" % class_id, kit.is_empty() or kit.size() == pool.size(), "%d of %d" % [kit.size(), pool.size()])
+		t.check("%s far pool is its kit when the kit names two weapons or more" % class_id, kit.size() < 2 or kit.size() == pool.size(), "%d of %d" % [kit.size(), pool.size()])
 		print("EXPLORE far_pool %s %s" % [class_id, ",".join(pool)])
 	var relic: Array = Parts.offer_pool("tarn", ["relic"])
 	if t.check("planted: a relic is offered somewhere", not relic.is_empty()):

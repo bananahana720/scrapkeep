@@ -6798,7 +6798,7 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 			continue
 		var heading := Vector3(carrier.velocity.x, 0.0, carrier.velocity.z)
 		heading = heading.normalized() if heading.length_squared() > 0.01 else Vector3.ZERO
-		if heading == Vector3.ZERO:
+		if heading == Vector3.ZERO or machine_throw.is_aloft(carrier):
 			continue
 		var victims: Array = spatial_hash.query_radius(carrier.global_position, _hull(carrier) + Weapons.PIN_RADIUS, 2.5, carrier) if spatial_hash.size() > 0 else enemies
 		for victim in victims:
@@ -6817,13 +6817,13 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 			if to.normalized().dot(heading) < 0.5:
 				continue
 			var key := "%d:%d:%d" % [carrier.get_instance_id(), carrier.knocks, victim.get_instance_id()]
-			if _pinned.has(key):
+			if _pinned.has(key) or machine_throw.has_met(carrier, victim):
 				continue
 			_pinned[key] = _clock
 			_pin(victim, to, speed, machine_throw.hits(carrier))
-			machine_throw.has_hit(carrier, speed)
+			var skips := machine_throw.has_hit(carrier, victim, speed)
 			pins_now += 1
-			if pins_now >= max_pins:
+			if skips or pins_now >= max_pins:
 				break
 
 
@@ -6891,6 +6891,11 @@ func _wire_throw() -> void:
 	machine_throw.heft = heft
 	machine_throw.meets = func(enemy: Node3D) -> bool: return _pinnable(enemy) and enemy.get("weight") != null
 	machine_throw.tell = events.machine_thrown.emit
+	machine_throw.find = func(effect: String) -> bool: return not _verb(effect).is_empty()
+	machine_throw.walled = events.enemy_walled.emit
+	machine_throw.pin = _pin
+	machine_throw.style = func() -> String: return ctx.run.class_def.throws if ctx.run.class_def != null else ""
+	var _heard := events.enemy_walled.connect(machine_throw.live_walled)
 	var _linked := events.enemy_struck.connect(_ring_rammed)
 
 
@@ -6942,8 +6947,20 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 			hulk["at"] += vel * delta
 			live.append(hulk)
 			continue
-		if speed <= Weapons.PIN_MIN_SPEED or float(hulk["left"]) <= 0.0 or machine_throw.meets_wall(hulk, delta):
-			machine_throw.breaks_up(hulk)
+		if machine_throw.lobs(hulk, delta):
+			live.append(hulk)
+			continue
+		var over: bool = speed <= Weapons.PIN_MIN_SPEED or float(hulk["left"]) <= 0.0
+		if not over and machine_throw.meets_wall(hulk, delta):
+			over = not machine_throw.bounces(hulk, delta)
+			if not over:
+				live.append(hulk)
+				continue
+		if over:
+			if machine_throw.comes_back(hulk):
+				live.append(hulk)
+			else:
+				machine_throw.breaks_up(hulk)
 			continue
 		var heading := vel / speed
 		var at: Vector3 = hulk["at"]
@@ -6964,6 +6981,11 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 				_pin(victim, to, speed, float(hulk["mult"]))
 				if "once" in hulk and hulk["once"]:
 					hulk["left"] = 0.0
+					break
+				if machine_throw.skips_on(hulk):
+					vel = hulk["vel"]
+					break
+				if float(hulk["left"]) <= 0.0:
 					break
 				hulk_pins += 1
 				if hulk_pins >= max_pins:

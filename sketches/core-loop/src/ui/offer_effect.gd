@@ -12,6 +12,7 @@ const Gadgets := preload("res://src/combat/actives/active_defs.gd")
 # The short read sits under the picture. The focused offer still gives every condition and trade-off.
 const PATTERNS := {
 	"arc_coil": "Arc slam", "barrage_spring": "Kill reload", "boomerang_spool": "Return shot",
+	"cushion_rail": "Bank throw", "yo_yo_reel": "Throw returns",
 	"flywheel": "Speed refill",
 	"frost_vane": "Ice trail", "galvanic_rounds": "Live water",
 	"gutter_guard": "Jump refill", "impact_driver": "Bounce hit", "jet_vent": "Cloak dash",
