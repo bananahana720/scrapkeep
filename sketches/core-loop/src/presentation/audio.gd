@@ -2446,6 +2446,10 @@ func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER, back
 		return {}
 	var led := _table_phase if not fight and _table_leads() else ""
 	_moment_playing = "" if fight or led != "" else TuneMoments.top(_moments, tune_available)
+	if led != "" and at >= 0 and stage == _stage_now and _plays_parks_band():
+		# The same pack goes on: a new start would silence it up to its first bar.
+		ace.start_table(led, _table_share)
+		return {}
 	var tune := level_tune(stage, fight or led != "")
 	var manifest: String = MusicRows.resolve(tune)["ace_manifest"] if tune != "" else _music_row(stage)["ace_manifest"]
 	_select_ace_manifest(manifest)
@@ -8230,11 +8234,8 @@ func _band_to_table() -> void:
 	# The drop of an ultimate is heard out; the band that comes in after it is the table's.
 	if _ace_arrival_stage > 0 and _ace_arrival_at >= 0:
 		return
-	if _plays_parks_band():
-		ace.start_table()
-	else:
-		@warning_ignore("return_value_discarded")
-		_ace_stage(_stage_now, engine.next_bar())
+	@warning_ignore("return_value_discarded")
+	_ace_stage(_stage_now, engine.next_bar())
 
 
 func _drop_at_peak() -> void:

@@ -791,22 +791,23 @@ func commit_warden() -> void:
 	_pivot()
 
 
-func _pivot() -> void:
+func _pivot(again := false) -> void:
 	mode = "warden"
-	warden_state = "closed"
-	resumed = false
+	warden_state = _table_state() if table == TABLE_BUILDS else "closed"
+	resumed = again
 	_cancel_pending(GAP_RAMP, true)
 	_schedule("pivot", _landing("pivot", false))
 
 
-# The mode of a park's table begins: the fight's build comes in on the next bar.
-func start_table() -> void:
+# The mode of a park's table begins: the fight's build comes in on the next bar, and the park's tune plays up to it. A
+# table that has the band back in its peak goes on from the entrance to the build and the drop.
+func start_table(led := TABLE_BUILDS, share := 0.0) -> void:
 	if flat or (mode != "level" and table != TABLE_PAID):
 		return
-	table = TABLE_BUILDS
-	table_share = 0.0
-	built = false
-	_pivot()
+	table = led
+	table_share = share
+	built = led == TABLE_DROPPED
+	_pivot(built)
 
 
 func _table_state() -> String:

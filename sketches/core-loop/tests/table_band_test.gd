@@ -101,6 +101,7 @@ func _run() -> void:
 	await _others_first()
 	await _warden_then_rejoin()
 	await _mode_in_an_ultimates_drop()
+	await _no_gap_after_a_warden()
 	quit(t.verdict())
 
 
@@ -513,3 +514,32 @@ func _mode_in_an_ultimates_drop() -> void:
 	_play(audio, 6.5)
 	_eq("and has the band after it", _now(audio).slice(0, 2), ["spillway", Ace.TABLE_BUILDS])
 	await _close(game)
+
+
+# The table has the band back from a Warden's way home, or from a contract signed in it, without a silent bar.
+func _no_gap_after_a_warden() -> void:
+	for phase: String in [TableRules.MODE, TableRules.PEAK]:
+		var game := _boot()
+		var audio := game.audio
+		var table := Table.new(game.events)
+		table.mode()
+		_play(audio, 2.5)
+		game.events.warden_engaged.emit(1)
+		_play(audio, 3.0)
+		if phase == TableRules.PEAK:
+			table.beat(TableRules.PEAK_WRECKS)
+		game.events.beacon_unsealed.emit(1)
+		_eq("%s: no silence while the band comes back from a Warden" % phase, [_silence(audio, 24.0), audio.ace.table], [0, phase])
+		@warning_ignore("return_value_discarded")
+		audio._ace_stage(1, audio.engine.next_bar())
+		_eq("%s: none when a contract asks for the park's band" % phase, [_silence(audio, 4.0), audio.ace.table], [0, phase])
+		await _close(game)
+
+
+# Steps of 1024 frames in which the band can't be heard.
+func _silence(audio: Audio, bars: float) -> int:
+	var silent := 0
+	for i in int(bars * audio.ace.grid_bar / 1024.0):
+		audio.advance_music(1024)
+		silent += int(not audio.ace.is_heard())
+	return silent
