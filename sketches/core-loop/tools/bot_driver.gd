@@ -1,5 +1,6 @@
 extends RefCounted
 
+const RunState := preload("res://src/core/run_state.gd")
 const StrikeField := preload("res://src/world/events/strike_field.gd")
 const LIES_NEAR_M := 45.0
 const BossHazard := preload("res://src/boss/hazard.gd")
@@ -6210,6 +6211,7 @@ func _pack_telegraphs() -> Dictionary:
 
 
 func _nearest_enemy() -> Node3D:
+	var run: RunState = game.run
 	var ball: Vector3 = game.player.ball_position()
 	var best: Node3D = null
 	var best_d := AIM_REACH
@@ -6219,6 +6221,9 @@ func _nearest_enemy() -> Node3D:
 		if node.has_method("is_dead") and node.is_dead():
 			continue
 		var d := ball.distance_to(node.global_position)
+		# A skilled player answers the machine that just hit: that wins the health back.
+		if d < AIM_REACH and _kit("answer") and run.wounded_by(node):
+			return node
 		if d < best_d:
 			best_d = d
 			best = node

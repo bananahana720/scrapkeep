@@ -28,6 +28,7 @@ const NOT_KEPT := {
 	"escape_window_active": "worked out from escape_window_left",
 	"since_damage": "a clock since the last hit; Continue starts out of a fight",
 	"_big_hit_wait": "a clock of one hit",
+	"_wound": "open for seconds after a blow; a new park starts whole", "_wound_left": "the clock of _wound", "_wound_by": "who dealt _wound",
 	"over": "a finished run is never continued",
 	"cleared": "a cleared park has its own document", "landed": "only a cleared park's document has it",
 	"bot_driven": "who plays, not what was earned",
