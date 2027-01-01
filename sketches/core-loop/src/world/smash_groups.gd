@@ -28,9 +28,14 @@ const PIECES := {
 	"saggar_stack": {"size": Vector3(2.4, 8.0, 2.4), "tier": 1, "family": "masonry"},
 	# Two of them carry a curtain of loose threads between them.
 	"curtain_post": {"size": Vector3(0.5, 6.5, 0.5), "tier": 1, "family": "wood"},
+	# "passable": too light to turn a ball. It gives way at any pace and any angle.
+	"walk_rail": {"size": Vector3(0.6, 1.4, 6.2), "tier": 1, "family": "wood", "passable": true},
+	"drying_line": {"size": Vector3(14.2, 4.0, 0.7), "tier": 1, "family": "wood", "passable": true},
+	# A rope over the road, a ball high.
+	"mooring_line": {"size": Vector3(2.5, 1.9, 40.0), "tier": 1, "family": "wood", "passable": true},
 }
 # These snap, tear or spill with a sound of their own on top of the wood.
-const SOUNDS := {"warp_frame": SNAP, "wind_screen": SNAP, "cloth_line": SNAP, "cage_rope": SNAP, "curtain_post": SNAP, "dye_vat": SPILL}
+const SOUNDS := {"warp_frame": SNAP, "wind_screen": SNAP, "cloth_line": SNAP, "cage_rope": SNAP, "curtain_post": SNAP, "drying_line": SNAP, "mooring_line": SNAP, "dye_vat": SPILL}
 # A loose spool goes mostly the way the ball goes, and a little the way it was knocked, so a stack fans out.
 const FAN := 0.4
 const GUST_GAP_S := 0.14
@@ -163,7 +168,7 @@ func _stand(row: Dictionary) -> void:
 		group.yaws.append(deg_to_rad(float(spot[2])))
 		var piece := {
 			"id": piece_id(String(row["id"]), i), "tier": PIECES[kind]["tier"], "family": PIECES[kind]["family"],
-			"at": foot + Vector3.UP * size.y * 0.5, "size": size, "yaw_deg": float(spot[2]),
+			"at": foot + Vector3.UP * size.y * 0.5, "size": size, "yaw_deg": float(spot[2]), "passable": PIECES[kind].has("passable"),
 			"on_break": func(id: String, at: Vector3) -> void: _broke(id, at, group, i),
 		}
 		if _show != null:
@@ -202,7 +207,8 @@ func _broke(id: String, at: Vector3, group: Group, index: int) -> void:
 	var going: Vector3 = _world.ctx.player.state.velocity
 	if group.row.has("spill"):
 		_spill(group, index)
-	if PIECES[kind].has("rolls"):
+	var piece: Dictionary = PIECES[kind]
+	if piece.has("rolls"):
 		_roll_off(kind, at, ball, going)
 	if _show != null:
 		_show.broke(id, String(group.row["id"]), index, ball, going, group.row.get("swept", []).any(func(n: float) -> bool: return int(n) == index + 1))

@@ -10,11 +10,14 @@ uniform vec2 size_m = vec2(66.0, 96.0);
 uniform vec3 haze : source_color = vec3(0.94, 0.75, 0.56);
 uniform float haze_per_m = 0.0002;
 
+// 0 with "Less motion" on: the cloth hangs still (game.gd).
+global uniform float cloth_sway;
+
 varying float away_m;
 
 void vertex() {
 	float loose = UV.y * UV.y;
-	VERTEX += NORMAL * loose * (sin(TIME * 0.9 + UV.y * 5.0 + UV.x * 2.0) * 2.6 + sin(TIME * 1.9 + UV.x * 7.0) * 0.8);
+	VERTEX += NORMAL * loose * cloth_sway * (sin(TIME * 0.9 + UV.y * 5.0 + UV.x * 2.0) * 2.6 + sin(TIME * 1.9 + UV.x * 7.0) * 0.8);
 	away_m = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 

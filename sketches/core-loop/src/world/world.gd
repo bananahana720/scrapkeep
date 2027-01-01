@@ -1900,6 +1900,11 @@ func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
 				ctx.codex.mark_known(page["id"])
 
 
+# Whether the net under the park has nothing to do with the ball right now.
+func net_waits() -> bool:
+	return catch_net != null and catch_net.state in [CatchNet.IDLE, CatchNet.FALLING]
+
+
 # A machine that went through the net does not come back, however it got there.
 func _lose_the_fallen(below: float) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):

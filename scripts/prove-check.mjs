@@ -148,9 +148,14 @@ export function planProof(
   }
   const bare = code.filter(({ file }) => !excuseFor(file, excuses));
   const why = bare.length === 0 ? excuseFor(code[0].file, excuses) : null;
-  const named = [...new Set(checks.map(fullName))].filter(
+  const all = [...new Set(checks.map(fullName))].filter(
     (name) => name === "sketch:lint" || exists(name),
   );
+  // quirk: an older commit may name a test of the tools whose change has since come in by another way, and then nothing can turn it red.
+  const fresh = all.filter(
+    (name) => !isNodeTest(name) || code.some(({ file }) => isToolCode(file)),
+  );
+  const named = fresh.length + tests.length > 0 ? fresh : all;
   if (tests.length + named.length === 0) {
     if (why) return { state: "excused", tries: [], say: why };
     const say =

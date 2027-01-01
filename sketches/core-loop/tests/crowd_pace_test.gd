@@ -1,6 +1,6 @@
 extends SceneTree
 # guards: src/core/crowd_pace.gd src/ui/hud.gd _process
-# smoke: fixed-fps=90
+# smoke: solo fixed-fps=90
 
 # From the ninth machine on the instruments are drawn anew less often, so that the picture comes sooner. With eight they
 # follow every picture. The rules of the fight change with neither.

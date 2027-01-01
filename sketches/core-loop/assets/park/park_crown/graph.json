@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "2ba330ed421f7559d28941bbfa254adc30e56a3632a58dfa0a8ed22d41647f32",
+  "bake_sha256": "c5fbf06b950396f3da452a688c4ba0cd2acb507db6f837b3092d98cc1566ce1d",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,29 +9,29 @@
       "rule": "sight"
     }
   ],
-  "bytes": 155604,
-  "edges": 31441,
+  "bytes": 162559,
+  "edges": 32299,
   "files": {
-    "deposits.bin": "761127ad11369cee40c602ef1ddc1bade33dc57c14a506a2ab69932c57f8782b"
+    "deposits.bin": "d425c67218efcf56b1cd7d5fae77abfc3fde670147cfb49b2ef1f762d529673d"
   },
   "first_failed": "",
   "flags": {
     "deck": 0,
-    "door_ok": 3535,
+    "door_ok": 3670,
     "line": 127,
-    "open": 4346,
-    "sight_ok": 4198,
-    "under": 36055
+    "open": 4481,
+    "sight_ok": 4218,
+    "under": 35920
   },
-  "full_visit_m": 2455,
-  "full_visit_ratio": "2.044",
-  "graph_sha256": "7249c73cefc0065cbb4faa4ebeea2075c16c949a76e862399204f4e25c8928ef",
+  "full_visit_m": 2452,
+  "full_visit_ratio": "2.042",
+  "graph_sha256": "dbb371c4cf17b3d8946f2b233a7c7b3bbf48be2e23181e816c64784ba91409af",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 1444,
   "map": "park_crown",
   "nodes": 40401,
-  "park_sha256": "600f6d058a03d16ae1dc58d83505e47606b1adf0c7dfacbf2b0256111df9083d",
+  "park_sha256": "af80862e7845faacca0a3d87187ad4b26b0750d1df63d84eafb0e451cb8e55cd",
   "pockets": [
     {
       "clear_ring": [],
@@ -62,7 +62,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 760,
+      "d_landmark": 758,
       "d_spawn": 751,
       "detour_m": 269,
       "door_at": [
@@ -170,7 +170,7 @@
     {
       "clear_ring": [],
       "d_landmark": 491,
-      "d_spawn": 1059,
+      "d_spawn": 968,
       "detour_m": 208,
       "door_at": [
         216,
@@ -231,7 +231,7 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1201,
-    "farther_share": "0.083",
+    "farther_share": "0.081",
     "ok": true,
     "run": true
   },
@@ -246,7 +246,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 2.044
+      "value": 2.042
     }
   ],
   "tool_sha256": "928f18802f87c84e4ca1c45a8380294a05eb6f8838eeecd9b45d96501ac661e7",
@@ -269,27 +269,27 @@
         "viable": false
       },
       {
-        "cost": 979.4,
-        "d_landmark": 404.6,
-        "name": "drum_raft",
+        "cost": 792.0,
+        "d_landmark": 456.9,
+        "name": "drum_apron",
         "on_route": false,
         "rank": 1,
         "viable": true
       },
       {
-        "cost": 792.0,
-        "d_landmark": 456.9,
-        "name": "drum_apron",
+        "cost": 716.6,
+        "d_landmark": 617.2,
+        "name": "storm_perch",
         "on_route": false,
-        "rank": 2,
-        "viable": true
+        "rank": 0,
+        "viable": false
       },
       {
         "cost": 646.3,
-        "d_landmark": 729.8,
+        "d_landmark": 727.4,
         "name": "kite_raft",
         "on_route": false,
-        "rank": 3,
+        "rank": 2,
         "viable": true
       },
       {
@@ -297,7 +297,7 @@
         "d_landmark": 828.3,
         "name": "yard_apron",
         "on_route": false,
-        "rank": 4,
+        "rank": 3,
         "viable": true
       },
       {
@@ -305,7 +305,7 @@
         "d_landmark": 1052.8,
         "name": "storm_raft",
         "on_route": false,
-        "rank": 5,
+        "rank": 4,
         "viable": true
       },
       {
@@ -317,11 +317,11 @@
         "viable": true
       }
     ],
-    "count": 15,
+    "count": 20,
     "crossings": {
-      "drop": 1,
+      "drop": 2,
       "ride": 4,
-      "walk": 9
+      "walk": 16
     },
     "hidden": [
       {
