@@ -1,7 +1,7 @@
 extends Node
 
-const GameEvents := preload("res://src/core/game_events.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const TableRules := preload("res://src/world/table_rules.gd")
 const OwnJobs := preload("res://src/core/own_jobs.gd")

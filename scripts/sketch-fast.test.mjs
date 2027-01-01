@@ -61,6 +61,7 @@ import {
   seedBaseImport,
   settleLedgerFlake,
   indexFromFiles,
+  idleWork,
   lanePool,
   nodeTestsFor,
   selectStage1NodeTests,
@@ -1122,6 +1123,40 @@ test("plan orders parallel tier 0 and tier > 0 longest-first (LPT) with determin
   );
 });
 
+test("planted faults run in the lanes the tests leave free, and stop with them", async () => {
+  const inLane = lanePool(2);
+  const order = [];
+  let letGo;
+  const longTest = inLane(() => new Promise((resolve) => (letGo = resolve))).then(() =>
+    order.push("long test"),
+  );
+  const plants = idleWork(["a", "b"], {
+    inLane,
+    shouldStop: () => false,
+    run: async (job) => {
+      order.push(job);
+      return job;
+    },
+  });
+  await plants.work();
+  letGo();
+  await longTest;
+  assert.deepEqual(order, ["a", "b", "long test"]);
+  assert.deepEqual(plants.results(), ["a", "b"]);
+
+  let stop = false;
+  const cut = idleWork(["a", "b"], {
+    inLane,
+    shouldStop: () => stop,
+    run: async (job) => {
+      stop = true;
+      return job;
+    },
+  });
+  await Promise.all([cut.work(), cut.work()]);
+  assert.deepEqual(cut.results(), ["a"]);
+});
+
 test("runBootTask overlaps with parallel tests in lanePool and stops queued work cleanly on boot failure", async () => {
   const inLane = lanePool(2);
   let live = 0;
@@ -1422,6 +1457,70 @@ test("a test the lane stopped reads as stopped, a timed out one as no verdict", 
     "FAIL tests/a_test.gd exit=null 1.2s (quarantined)",
   );
   assert.match(testLine({ ...cut, ok: true, exit: 0, killed: true }), /^PASS /);
+});
+
+test("the lane runs every planted fault of its tests, and one that turns nothing red ends it red", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fast-plants-"));
+  try {
+    const rel = "tests/planted_test.gd";
+    const full = path.join(dir, "sketches/core-loop", rel);
+    mkdirSync(path.dirname(full), { recursive: true });
+    const git = (...args) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir });
+    git("init", "-q");
+    symlinkSync(new URL(".", import.meta.url), path.join(dir, "scripts"), "dir");
+    const fake = path.join(dir, "godot.mjs");
+    writeFileSync(
+      fake,
+      `#!${process.execPath}
+import { mkdirSync } from "node:fs";
+if (process.argv.includes("--import")) {
+  mkdirSync(process.argv[process.argv.indexOf("--path") + 1] + "/.godot", { recursive: true });
+  process.exit(0);
+}
+const bad = process.argv.includes("--plant-a") || process.argv.includes("--plant-b");
+console.log("[the wall holds] -> " + (bad ? "FAIL" : "PASS"));
+console.log("planted_test: " + (bad ? "FAIL" : "PASS") + " (1 checks)");
+process.exit(bad ? 1 : 0);
+`,
+      { mode: 0o755 },
+    );
+    const lane = (...flags) => {
+      const lines = flags.map((flag) => `# PLANT ${flag} -> [the wall holds]\n`).join("");
+      writeFileSync(full, `extends SceneTree\n${lines}`);
+      git("add", "sketches");
+      git("commit", "-qm", "test", "--no-gpg-sign");
+      return spawnSync(
+        process.execPath,
+        ["--preserve-symlinks", "--preserve-symlinks-main", "scripts/sketch-fast.mjs"].concat([
+          "--test",
+          rel,
+          "--width",
+          "2",
+        ]),
+        {
+          cwd: dir,
+          encoding: "utf8",
+          timeout: 20_000,
+          env: {
+            ...process.env,
+            GODOT_BIN: fake,
+            SCRAPKEEP_LOCK_DIR: dir,
+            SCRAPKEEP_QUIET_DIR: dir,
+            TMPDIR: dir,
+          },
+        },
+      );
+    };
+    const good = lane("--plant-a", "--plant-b");
+    assert.equal(good.status, 0, good.stdout + good.stderr);
+    assert.match(good.stdout, /PASS plants caught \(2 plants caught\)/);
+    const dead = lane("--plant-a", "--plant-nothing");
+    assert.equal(dead.status, 1, dead.stdout + dead.stderr);
+    assert.match(dead.stdout, /uncaught plant reported: tests\/planted_test\.gd --plant-nothing/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("an ordinary red is compared with a fresh merge base and a script error ends the lane at once", () => {

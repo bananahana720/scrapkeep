@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { judgeRuns, readRuns, saySha } from "../ci-state.mjs";
 import { filterFormatTargets } from "../ci/format-changed.mjs";
 import { lastPushed, localCommits, refusePush } from "../commit-identity.mjs";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
@@ -179,6 +180,44 @@ export function checkReady(
     );
     if (stops && !shared)
       errLog(`To send work that is not done: ${run} -- --unfinished "<why>", then push again.`);
+  }
+  return ok;
+}
+
+const TRUNK = "refs/heads/t3/trunk";
+
+// quirk: twice in one day a batch joined the trunk while GitHub still tested it, and the reds it found then stood in every
+// quirk: pull request after it. Curing a red trunk needs a way past, so a written reason opens it and is said aloud.
+export function checkTrunkGate(
+  text,
+  {
+    reason = process.env.TRUNK_WITHOUT_GATE ?? "",
+    ask = (sha) => judgeRuns(readRuns(sha)),
+    errLog = console.error,
+  } = {},
+) {
+  let ok = true;
+  for (const line of (text || "").split("\n")) {
+    const [, sha, remoteRef] = line.trim().split(/\s+/);
+    if (remoteRef !== TRUNK || sha === ZERO_SHA) continue;
+    let said;
+    try {
+      const found = ask(sha);
+      if (found.state === "green") continue;
+      said = saySha(sha, found);
+    } catch (error) {
+      said = error.message;
+    }
+    if (reason.trim().length >= 20) {
+      errLog(`pre-push[gate]: ${said}. Sent all the same, because: ${reason.trim()}`);
+      errLog("Write this reason and the red names into the batch's pull request.");
+      continue;
+    }
+    ok = false;
+    errLog(`pre-push[gate]: ${said}. Nothing was sent to the trunk.`);
+    errLog("Still running: wait. Red: cure it. No run: open a pull request that joins cleanly.");
+    errLog("Only when nothing but reds of the trunk itself is left, name them and push again with");
+    errLog('TRUNK_WITHOUT_GATE="<which tests are red, and why this push does not cause them>"');
   }
   return ok;
 }
@@ -450,6 +489,7 @@ if (isMain(import.meta.url)) {
       console.error(`pre-push: ${sent ? "PASS" : "FAIL"} (cloud trial: private and identity only)`);
       process.exit(sent ? 0 : 1);
     }
+    if (!checkTrunkGate(pushed)) process.exit(1);
     let waitedMs = 0;
     if (files.length) {
       const held = takePlace(path.join(path.dirname(quietFile()), "push-places"));
