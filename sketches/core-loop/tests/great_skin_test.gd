@@ -18,6 +18,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var t := T.new("great_skin_test")
+	var ok := true
 	for fast in SPEEDS:
 		var body := GreatBody.new()
 		root.add_child(body)
@@ -37,10 +38,12 @@ func _run() -> void:
 			body.carry(at, Vector3.BACK, fast, wrapf(gone / GreatBody.RADIUS, -PI, PI))
 			if T.plant_active("--plant-full-spin"):
 				PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, body.global_transform)
-		t.near("%.0f m/s: the solid goes as fast as the stone" % fast, along, fast, 0.3)
-		t.check("%.0f m/s: no spot of its skin is faster than a solid may strike with" % fast, skin <= SolidWatch.MOST_MPS, "%.1f m/s" % skin)
-		t.check("%.0f m/s: what is seen turns as far as it rolls" % fast, body.global_basis.is_equal_approx(GreatBody.posture(Vector3.BACK, wrapf(gone / GreatBody.RADIUS, -PI, PI))))
+		ok = t.near("%.0f m/s: the solid goes as fast as the stone" % fast, along, fast, 0.3) and ok
+		ok = t.check("%.0f m/s: no spot of its skin is faster than a solid may strike with" % fast, skin <= SolidWatch.MOST_MPS, "%.1f m/s" % skin) and ok
+		ok = t.check("%.0f m/s: what is seen turns as far as it rolls" % fast, body.global_basis.is_equal_approx(GreatBody.posture(Vector3.BACK, wrapf(gone / GreatBody.RADIUS, -PI, PI)))) and ok
 		if fast * 2.0 < SolidWatch.MOST_MPS - 2.0:
-			t.near("%.0f m/s: a slow one's solid turns with it" % fast, skin, fast * 2.0, 0.5)
+			ok = t.near("%.0f m/s: a slow one's solid turns with it" % fast, skin, fast * 2.0, 0.5) and ok
+		if not ok:
+			print("something above is red at %.0f m/s or slower" % fast)
 		body.free()
 	quit(t.verdict())
