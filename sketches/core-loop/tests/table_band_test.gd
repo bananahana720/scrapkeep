@@ -95,10 +95,12 @@ func _run() -> void:
 		_rejoins(park)
 		_on_the_seam(park)
 		_mode_in_the_cadence(park)
+		_broken_in_the_cadence(park)
 	await _landmark_waits()
 	await _landmark_in_the_cadence()
 	await _others_first()
 	await _warden_then_rejoin()
+	await _mode_in_an_ultimates_drop()
 	quit(t.verdict())
 
 
@@ -313,6 +315,19 @@ func _mode_in_the_cadence(park: String) -> void:
 	_eq(park + ": a mode may start in the cadence of the last one", [_names(_came(band, from)), band.table, band.misses], [["pivot", "build"], Ace.TABLE_BUILDS, 0])
 
 
+# A Warden's gate that opens in the cadence, without a fight before it, still leads back to the park.
+func _broken_in_the_cadence(park: String) -> void:
+	var band := _band(park)
+	band.start_table()
+	_to(band, 3.0)
+	band.step_native(band.drop_table() - band.clock + band.grid_bar * 5)
+	band.end_table(true)
+	_to(band, 1.5)
+	band.warden_broken()
+	_to(band, 40.0)
+	_eq(park + ": a Warden's fall in the cadence ends in the park's music", [band.table, band.mode, band.section in Ace.SHELF_CLIPS, band.misses], ["", "level", true, 0])
+
+
 # ---- The game's Audio ----
 
 func _boot() -> Rig:
@@ -480,4 +495,21 @@ func _warden_then_rejoin() -> void:
 	_eq("the mode has the band back after the Warden", _now(audio), ["spillway", Ace.TABLE_BUILDS, "telegraph"])
 	_check("with its tune", _loud(audio.ace, "other") > 0.3, "%.2f after %d bars" % [_loud(audio.ace, "other"), bars])
 	_eq("no voice ran out", audio.ace.misses, 0)
+	await _close(game)
+
+
+# Three shots while an ultimate's drop plays: the drop is heard out, then the mode has the band.
+func _mode_in_an_ultimates_drop() -> void:
+	var game := _boot()
+	var audio := game.audio
+	var table := Table.new(game.events)
+	game.events.ultimate_started.emit("test_ultimate", "", Vector3.ZERO, Vector3.ZERO, 1.0)
+	_play(audio, 1.0)
+	game.events.ultimate_landed.emit("test_ultimate", Vector3.ZERO, 1, 100.0)
+	_play(audio, 0.5)
+	table.mode()
+	_play(audio, 1.2)
+	_eq("a mode leaves an ultimate's drop alone", [audio.engine.in_drop(), audio.ace_playing()], [true, false])
+	_play(audio, 6.5)
+	_eq("and has the band after it", _now(audio).slice(0, 2), ["spillway", Ace.TABLE_BUILDS])
 	await _close(game)

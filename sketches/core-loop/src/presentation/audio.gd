@@ -8227,6 +8227,9 @@ func _plays_parks_band() -> bool:
 func _band_to_table() -> void:
 	if not sound_ready or not ace_wanted() or _warden_release != null or not _table_leads():
 		return
+	# The drop of an ultimate is heard out; the band that comes in after it is the table's.
+	if _ace_arrival_stage > 0 and _ace_arrival_at >= 0:
+		return
 	if _plays_parks_band():
 		ace.start_table()
 	else:

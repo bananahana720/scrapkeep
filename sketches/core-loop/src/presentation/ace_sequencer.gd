@@ -909,6 +909,9 @@ func drop_now(from := -1, per_bar := 4) -> int:
 func warden_broken() -> void:
 	if flat or mode in ["off", "piece", "menu"]:
 		return
+	if table == TABLE_PAID:
+		hold_until = -1
+	table = ""
 	mode = "piece"
 	lead_returned = false
 	if pending.get("section", "") == "drop" or (section == "drop" and pending.is_empty()):
