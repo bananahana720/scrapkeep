@@ -196,6 +196,8 @@ class Burst:
 	var taken := PackedVector2Array()
 	var looked := false
 	var tries := BURST_TRIES
+	# The ball was in reach since the blow: what is still to come out is caught as it does.
+	var near := false
 
 
 # One piece of it that is still to come out.
@@ -1385,6 +1387,8 @@ func _come_out(most: int) -> void:
 			item.was_held = true
 		if piece.units > 0:
 			_units[item] = piece.units
+		if burst.near and piece.held_until > 0.0:
+			_catch_held(item)
 	_finish_drop()
 
 
@@ -1707,6 +1711,14 @@ func _end_flight(item: PickupItem) -> void:
 
 
 # A piece leaves the ground for the ball.
+# Caught while it still waits: it flies on, and comes when the wait is over.
+func _catch_held(item: PickupItem) -> void:
+	_caught[item] = _catch_side(item)
+	item.is_caught = true
+	item.lies = false
+	_move_to_dynamic(item)
+
+
 func _pulled(item: PickupItem) -> void:
 	if _in_flight(item):
 		_end_flight(item)
@@ -1771,6 +1783,9 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	var taken: Array[Vector3] = []
 	var reach := magnet_reach(ball_speed)
 	var home := (HOME_SPEED + ball_speed * HOME_OVER_BALL) * pull_scale()
+	for piece: Piece in _to_burst:
+		var burst := piece.burst
+		burst.near = burst.near or ball.distance_to(burst.at + Vector3.UP * FALL_FROM) < reach
 	var n_items := _items.size()
 	if motion_on:
 		if delta > 0.0 and n_items > 0:
@@ -1891,14 +1906,12 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 			changed = true
 		else:
 			if distance < reach and not is_caught:
-				_caught[item] = _catch_side(item)
-				is_caught = true
 				if held:
-					pi.is_caught = true
-					pi.lies = false
-					_move_to_dynamic(pi)
+					_catch_held(pi)
 					i -= 1
 					continue
+				_caught[item] = _catch_side(item)
+				is_caught = true
 				if pi != null:
 					_pulled(pi)
 			var phase: float = pi.phase if pi != null else float(_phase.get(item, 0.0))
