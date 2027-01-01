@@ -90,6 +90,8 @@ const ASIDE_WAYS: Array[float] = [PI * 0.5, -PI * 0.5, 0.0, PI * 0.25, -PI * 0.2
 # From this speed on the way out lies ahead of the ball, or as near to its roll as one is open: it can't turn back in time.
 const ROLLS_MPS := 2.0
 const ROLL_WAYS: Array[float] = [0.0, PI * 0.25, -PI * 0.25, PI * 0.5, -PI * 0.5, PI * 0.75, -PI * 0.75, PI]
+# So long it takes to see a mark.
+const SEEN_S := 0.35
 # A way that ends nearer than this to the middle of the machine leads into its body.
 const BODY_M := 3.0
 const NORMAL_MIN_STAGE := 2
@@ -165,10 +167,16 @@ static func row(id: String) -> Dictionary:
 # Where the mark of a trick is laid, as {at, along}. Most carriers fight from ten metres off and further, so a ring round
 # their own feet would never reach anybody. It lies on the ball but off its middle, in shares of its radius, so that a ball
 # that starts from its brakes has one way out it can make: `lean` towards the machine leaves the way back, `aside` the one
-# to the side. For a ball that already rolls it is the way ahead of its `roll`. Where a wall or a drop shuts that way, the mark leaves another one: `rolls` says whether the ball can roll
-# that far. `drawn_m` is the radius as it is drawn: a big carrier draws a bigger ring. A fence has half its width for a
-# radius and runs `along`, across the way out. Its `at` is where it begins.
-static func laid(r: Dictionary, machine: Vector3, ball: Vector3, drawn_m: float, rolls := Callable(), roll := Vector3.ZERO) -> Dictionary:
+# to the side. For a ball that already rolls it is the way ahead of its `roll`. Where a wall or a drop shuts that way, the
+# mark leaves another one: `rolls` says whether the ball can roll that far. `drawn_m` is the radius as it is drawn: a big
+# carrier draws a bigger ring. A fence has half its width for a radius and runs `along`, across the way out. Its `at` is
+# where it begins.
+# `room` tells how many metres of ground more than it needs to stop on a ball has behind a mark's edge. One that stands
+# gets a way with no drop in reach, else the one with the most room: the arrow over the ball chooses like that too, and it
+# would lead across a mark that leaves another way. One that rolls at a drop can't turn in time: it is over the edge before
+# its pilot has seen the mark, and only has to stop.
+static func laid(r: Dictionary, machine: Vector3, ball: Vector3, drawn_m: float, rolls := Callable(), roll := Vector3.ZERO,
+		room := Callable()) -> Dictionary:
 	var back := ((ball - machine) * Vector3(1.0, 0.0, 1.0)).normalized()
 	if back == Vector3.ZERO:
 		back = Vector3.FORWARD
@@ -180,17 +188,30 @@ static func laid(r: Dictionary, machine: Vector3, ball: Vector3, drawn_m: float,
 		first = ahead.normalized()
 		turns = ROLL_WAYS
 	var out := first.rotated(Vector3.UP, turns[0])
-	if rolls.is_valid():
-		for turn: float in turns:
-			var way := first.rotated(Vector3.UP, turn)
-			var end := ball + way * (drawn_m * (1.0 - share) + CLEAR_M)
-			if turns == ROLL_WAYS and Vector2(end.x - machine.x, end.z - machine.z).length() < BODY_M:
-				continue
-			if rolls.call(ball, end):
-				out = way
-				break
+	var rolling := turns == ROLL_WAYS
+	var to_go := drawn_m * (1.0 - share)
+	var most := -INF
+	for turn: float in turns if rolls.is_valid() else []:
+		var way := first.rotated(Vector3.UP, turn)
+		var end := ball + way * (to_go + CLEAR_M)
+		if rolling and Vector2(end.x - machine.x, end.z - machine.z).length() < BODY_M or not rolls.call(ball, end):
+			continue
+		var metres: float = room.call({"form": "radial", "centre": ball - way * share * drawn_m, "r_out": drawn_m}, way) if room.is_valid() else INF
+		if metres > most:
+			most = metres
+			out = way
+		if rolling and turn == 0.0 and metres < 0.0:
+			to_go = minf(to_go, ahead.length() * SEEN_S)
+		if rolling or metres == INF:
+			break
 	var along := out.cross(Vector3.UP)
-	return {"at": ball - out * share * drawn_m - along * float(r.get("length", 0.0)) * 0.5, "along": along}
+	var at := ball - out * (drawn_m - to_go)
+	var half := along * float(r.get("length", 0.0)) * 0.5
+	# A fence spreads over the ground from where it begins, so it begins on the ball's ground.
+	if half != Vector3.ZERO and rolls.is_valid() and not rolls.call(at, at - half):
+		half = -half
+		along = -along
+	return {"at": at - half, "along": along}
 
 
 # How near the ball has to be for a trick to start. A lane that begins at the machine reaches no further than it is long.

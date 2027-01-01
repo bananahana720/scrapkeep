@@ -48,6 +48,13 @@ func can_roll(from: Vector3, to: Vector3) -> bool:
 	return WayOut.can_roll(from, to, player.active_body())
 
 
+# How many metres of ground more than the ball needs to stop on lie behind the edge of `mark`, if it leaves that way. INF
+# where no drop is in reach. Reckoned as the arrow over the ball reckons it.
+func room_past(mark: Dictionary, out: Vector3) -> float:
+	@warning_ignore("unsafe_method_access", "unsafe_property_access")
+	return combat.near_miss.room_past(mark, ball_position(), planar_velocity(), out)
+
+
 func add_external_accel(accel: Vector3) -> void:
 	player.add_external_accel(accel)
 

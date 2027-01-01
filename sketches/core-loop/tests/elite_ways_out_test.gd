@@ -39,6 +39,7 @@ const ROLLS: Array[float] = [3.0, 5.0, 8.0]
 var game: Game
 var t := T.new("elite_ways_out_test")
 var ball := Vector3.ZERO
+var back := Vector3.FORWARD.rotated(Vector3.UP, 0.3)
 var walls: Array[Node] = []
 
 
@@ -50,7 +51,6 @@ func _run() -> void:
 	for word in OS.get_cmdline_user_args():
 		if word.begins_with("--hz="):
 			Engine.physics_ticks_per_second = int(word.trim_prefix("--hz="))
-	var all := OS.get_cmdline_user_args().has("--all")
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -67,6 +67,14 @@ func _run() -> void:
 	game.presentation.juice.hit_stop_sink = func(_seconds: float) -> void: pass
 	@warning_ignore("unsafe_method_access")
 	ball = game.ctx.terrain.drop_point(169.0, 481.0, 1.05)
+	await _cases()
+	_clear()
+	game.free()
+	quit(t.verdict())
+
+
+func _cases() -> void:
+	var all := OS.get_cmdline_user_args().has("--all")
 	for id: String in Affixes.ROWS:
 		var row := Affixes.row(id)
 		if row.has("lean") or row.has("aside"):
@@ -79,9 +87,6 @@ func _run() -> void:
 			if row.has("lean") and not id in Affixes.IDS and row.telegraph != Affixes.Threat.Type.LANE:
 				for speed: float in ROLLS:
 					await _case(id, "hooker", "in the open", speed)
-	_clear()
-	game.free()
-	quit(t.verdict())
 
 
 func _clear() -> void:
@@ -132,13 +137,12 @@ func _carrier(id: String, kind: String, back: Vector3) -> Node3D:
 func _case(id: String, kind: String, place: String, rolls := 0.0) -> void:
 	_clear()
 	var said := "%s of a %s, %s%s" % [id, kind, place, "" if rolls == 0.0 else ", rolling at it" if rolls == ROLLS[0] else ", rolling at it with %d m/s" % rolls]
-	var back := Vector3.FORWARD.rotated(Vector3.UP, 0.3)
 	@warning_ignore("unsafe_method_access")
 	game.run.set_max_hp(99999.0)
 	@warning_ignore("unsafe_method_access")
 	game.player.reset_to(ball)
 	game.player.source.hold = {"brake_held": true}
-	for angle: float in PLACES[place]:
+	for angle: float in PLACES.get(place, []):
 		_wall(back.rotated(Vector3.UP, angle))
 	for frame in 10:
 		await physics_frame
@@ -156,7 +160,7 @@ func _case(id: String, kind: String, place: String, rolls := 0.0) -> void:
 	for frame in int(WAIT_S * rate):
 		@warning_ignore("unsafe_method_access")
 		game.camera.snap(Vector3.FORWARD)
-		if mark == null and rolls > 0.0:
+		if mark == null and rolls != 0.0:
 			@warning_ignore("unsafe_method_access")
 			game.player.reset_to(ball, -back * rolls)
 			game.player.source.hold = {}
@@ -191,17 +195,30 @@ func _case(id: String, kind: String, place: String, rolls := 0.0) -> void:
 		others = [PI * 0.5, PI, PI * 1.5].filter(func(turn: float) -> bool: return not mark.contains(start + gone.rotated(Vector3.UP, turn)))
 		if age > int(SEEN_S * rate):
 			@warning_ignore("unsafe_method_access")
-			var way: Vector3 = game.combat.near_miss.escape().get("dir", (end - start).normalized())
-			game.player.source.hold = {"move": Vector2(way.x, -way.z)}
+			_steer(game.combat.near_miss.escape().get("dir", Vector3.ZERO), (end - start).normalized())
+	await _after()
+	_judge(said, id, rolls, age, stood, others, hits, start, end, kind)
+	if is_instance_valid(carrier):
+		carrier.free()
+
+
+# The pilot's hand: along the arrow, and on as it went once there is none.
+func _steer(arrow: Vector3, went: Vector3) -> void:
+	var way := went if arrow == Vector3.ZERO else arrow
+	game.player.source.hold = {"move": Vector2(way.x, -way.z)}
+
+
+# What goes on between the blow and the verdict.
+func _after() -> void:
+	pass
+
+
+func _judge(said: String, _id: String, rolls: float, age: int, stood: bool, others: Array, hits: Array, start: Vector3, end: Vector3, kind: String) -> void:
 	@warning_ignore("return_value_discarded")
 	t.check("%s: the ball that follows the arrow gets out" % said, age > 0 and hits.is_empty(),
 		"%d ticks, hits %s, it went %s" % [age, hits, (end - start).rotated(Vector3.UP, -0.3).snappedf(0.1)])
 	if rolls > 0.0:
-		if is_instance_valid(carrier):
-			carrier.free()
 		return
 	@warning_ignore("return_value_discarded")
 	t.check("%s: a ball that stands, or goes another way, is hit" % said, stood and (others.is_empty() or kind == "plated_brute"),
 		"stands %s, ways that miss %s" % [stood, others])
-	if is_instance_valid(carrier):
-		carrier.free()

@@ -2041,7 +2041,8 @@ func _flat_to_ball() -> Vector3:
 func _trick_laid(row: Dictionary, drawn_m: float) -> Dictionary:
 	@warning_ignore("unsafe_method_access")
 	return _EliteAffixes.laid(row, global_position, _ball(), drawn_m, target.can_roll if target.has_method("can_roll") else Callable(),
-		target.planar_velocity() if target.has_method("planar_velocity") else Vector3.ZERO)
+		target.planar_velocity() if target.has_method("planar_velocity") else Vector3.ZERO,
+		target.room_past if target.has_method("room_past") else Callable())
 
 
 # Something a pack does at its nest until one of them notices the ball. The
