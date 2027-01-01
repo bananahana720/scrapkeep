@@ -312,10 +312,14 @@ func step(delta: float, center: Vector3, yaw: Basis, _speed: float) -> void:
 	_age += delta
 	_surge = maxf(0.0, _surge - delta / 0.56)
 	var bank := _cast if _cast_left > 0.0 else _bank
-	visible = not bank.is_empty() or (_relay != null and _relay.visible)
+	if _cast_left <= 0.0 and not _relaying():
+		_cast = []
+	var bare := bank.is_empty() and _relaying()
+	if bare:
+		# A ball with nothing aboard yet strikes too: the blow brings its own arm, or keeps the one its cast gave it.
+		bank = _cast if _form in _cast else [_form]
+	visible = not bank.is_empty()
 	if not visible:
-		if _relaying():
-			_relay.clear()
 		_form = ""
 		_socket = -1
 		return
@@ -366,8 +370,8 @@ func step(delta: float, center: Vector3, yaw: Basis, _speed: float) -> void:
 				vane.set_instance_shader_parameter(&"enamel", TINTS[enamel])
 			var beat := strike(_age if firing else follow, _aim_angle(center, yaw, side) if firing else AHEAD) if weight > 0.0 else REST
 			var turn := lerpf(STOWED, beat.x, weight * motion)
-			# A hand-built ball keeps its arms inside until they strike.
-			var out := beat.w if _tucked else 1.0
+			# A hand-built ball, or one with nothing aboard, keeps its arms inside until they strike.
+			var out := beat.w if _tucked or bare else 1.0
 			if motion == 0.0:
 				out = roundf(out)
 			var hinge := Vector3(lerpf(0.42, 1.03, out) + spread, 0.0, 0.0)

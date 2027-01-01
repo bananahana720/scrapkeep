@@ -44,6 +44,7 @@ func _run() -> void:
 	_check_landing()
 	for hz in [60, 90, 120]:
 		_check_relay(hz)
+		_check_bare(hz)
 		_check_salvo(hz)
 		_check_contacts(hz)
 		_check_dynamo(hz)
@@ -309,6 +310,30 @@ func _check_relay(hz: int) -> void:
 	rig.step(0.15, CENTER, Basis.IDENTITY, 0.0)
 	checks.check("reduced motion omits travelling relay" + suffix, not relay.visible)
 	MotionPrefs.reduced_motion = false
+	rig.free()
+	events.free()
+
+
+# A ball with nothing aboard: no cast, no loadout, only its weapon's blow.
+func _check_bare(hz: int) -> void:
+	var events := GameEvents.new()
+	var rig := Vanes.new()
+	root.add_child(rig)
+	rig.setup({"events": events})
+	rig.set_process(false)
+	var wrong := PackedStringArray()
+	for kind: String in ["arc", "lance", "runner", "cannon"]:
+		events.enemy_struck.emit(rig, kind, 1.0)
+		if plant:
+			events.stage_content_cleared.emit("reset")
+		var relay := rig.get_node("VaneRelay") as MeshInstance3D
+		var drawn := false
+		for tick: int in hz:
+			rig.step(1.0 / hz, CENTER, Basis.IDENTITY, 0.0)
+			drawn = drawn or relay.is_visible_in_tree()
+		if not drawn or rig.visible or relay.visible:
+			wrong += PackedStringArray([kind])
+	var _ok := checks.check("bare ball's strike leaps and ends at %d Hz" % hz, wrong.is_empty(), "wrong: " + ", ".join(wrong))
 	rig.free()
 	events.free()
 
