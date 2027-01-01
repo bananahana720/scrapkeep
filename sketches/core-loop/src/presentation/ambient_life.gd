@@ -627,7 +627,8 @@ func _pose(node: Node3D, m: AmbientPool.Member) -> void:
 	if players.is_empty():
 		return
 	var player: AnimationPlayer = players[0]
-	var speed_boost := (1.0 + clampf(_last_player_speed / 36.0, 0.0, 0.45)) if (motion_on and startled) else 1.0
+	var on_foot: bool = m.loop == "move" and m.row["motion"] != "fly"  # its legs already go as fast as the ground
+	var speed_boost := (1.0 + clampf(_last_player_speed / 36.0, 0.0, 0.45)) if (motion_on and startled and not on_foot) else 1.0
 	player.speed_scale = m.loop_speed * speed_boost
 	if _loop_now.get(m.id, "") != m.loop:
 		var rises: bool = local and _loop_now.get(m.id, "") == "react"

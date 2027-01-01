@@ -1,5 +1,6 @@
 extends Node
 
+const RunState := preload("res://src/core/run_state.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
@@ -91,6 +92,8 @@ const CrowdPace := preload("res://src/core/crowd_pace.gd")
 const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
+const MachineThrow := preload("res://src/combat/machine_throw.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const HordeSoA := preload("res://src/combat/horde_soa.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
@@ -139,6 +142,8 @@ const ARRIVAL_STILL_S := 20.0
 const ARRIVAL_ROLLS_MPS := 1.0
 # What items and devices do by themselves. Every other strike is the player's own.
 const BY_ITSELF := ["item_proc", "persistent_actor"]
+# How long a timed shot has to land and still wins health back.
+const TIMED_SHOT_S := 1.0
 # Falls the ball causes without a strike before them.
 const BALL_FALLS := ["air_ram", "boomerang_bat", "tear"]
 const HAND_LINE := ["latched_body", "smash_committed", "fling", "tether_fling"]
@@ -233,6 +238,7 @@ var _warden_slam_hits := 0
 var _boss_add_ids := {}
 var _forced_source := ""
 var _by_hand := false
+var _timed_until := -1.0
 var _warden_warned := {}
 var stage_defs = null
 
@@ -281,6 +287,7 @@ var _rocket_left := 0.0
 var rocket_cooldown_scale := 1.0
 var _pinned := {}
 var _hulks: Array = []
+var machine_throw := MachineThrow.new()
 var pins := 0
 var _proc_ready := {}
 var _echo := {}
@@ -316,6 +323,7 @@ var _prev_window_state := WeaponDriver.WINDOW_IDLE
 var _pendulum_zapped := {}
 var _pendulum_swing_charged := false
 var _pendulum_swing_origin := Vector3.INF
+var _pendulum_line := HotWire.new()
 var _thermobaric_pins := {}
 var _pulled_recent := {}
 var _long_barrel_ready_at := -INF
@@ -722,6 +730,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.harpoon_smashed.connect(_on_mutation_smash)
 	ctx.events.slammed.connect(_ground_fault)
 	ctx.events.enemy_struck.connect(_dispatch_reaction_hit)
+	_wire_throw()
 	ctx.events.enemy_struck.connect(func(_enemy: Node3D, kind: String, _force: float):
 		if _by_hand:
 			_end_arrival()
@@ -733,7 +742,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.tree_picked.connect(func(_c: String, _n: String, _d: int): _rebuild_patterns())
 	ctx.player.heft_of = heft
 	ctx.player.pressure_grant = _grant_pressure
-	ctx.player.hulk_launch = bowl_hulk
+	ctx.player.hulk_launch = _bowl_rammed
 	ctx.player.mass_of = func() -> float: return ctx.run.mass
 	_reset_ledger()
 	ctx.events.demo_slammed.connect(_on_demo_slammed)
@@ -1270,12 +1279,35 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 		eb.note_hand()
 	var hit := door.pass_hit({"enemy": enemy, "kind": kind, "force": force, "part": part, "source": source,
 		"impact": impact, "dunk": dunk, "chip": chip, "contact": contact, "element": element})
+	if eb != null and is_instance_valid(eb) and eb.is_dead() and not kind in ["ram", "pin"]:
+		_take_wreck(eb)
+	if _by_hand:
+		_strike_back(enemy, kind, String(hit["cls"]), force)
 	_by_hand = outer
 	if live_jumps > 0:
 		_ram_the_live_mark(enemy, struck_at, _dealt_of(hit), live_jumps)
 	_judged = hit["result"]
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
+
+
+# A ram at full roll, a slam or a timed or fully charged shot wins the last blow back. Plain fire does not: only what
+# lands within TIMED_SHOT_S of such a shot.
+func _strike_back(enemy: Node3D, kind: String, cls: String, force: float) -> void:
+	var run: RunState = ctx.run
+	if run.wound() <= 0.0 or not is_instance_valid(enemy):
+		return
+	var shot := cls == "weapon"
+	var tuning: Tuning = ctx.tuning
+	var fast := kind in CONTACT_KINDS and cls == "ram_or_contact" and SpeedTier.of(force, tuning.tier_cruise()) >= SpeedTier.FAST
+	if shot and _timed_until < _clock or not shot and cls != "drop_or_slam" and not fast:
+		return
+	var heavy := bool(enemy.get_meta("elite_pack", false)) or enemy.has_method("is_big_body") and bool(enemy.call("is_big_body"))
+	if run.strike_back(enemy, heavy) <= 0.0:
+		return
+	_discover("strike_back", enemy.global_position)
+	if shot:
+		_timed_until = -1.0
 
 
 func _door_armour(hit: Dictionary) -> void:
@@ -1414,6 +1446,11 @@ func _door_plates(hit: Dictionary) -> void:
 
 func _door_health(hit: Dictionary) -> void:
 	hit["removed"] = DamageDoor.health(hit["enemy"], hit["result"]["dealt"], hit["hp_before"])
+	# The ball lights a machine up at the contact, and so does every blow that reaches its health.
+	var told: Dictionary = hit["result"]
+	if told.get("futile", false) and hit["enemy"] is EnemyBase:
+		var struck: EnemyBase = hit["enemy"]
+		struck.put_out()
 	if hit.has("previous_look") and is_instance_valid(hit.enemy):
 		hit.enemy.exchange_impact(hit.previous_look)
 
@@ -1947,7 +1984,7 @@ func resolve(enemy: Node3D, kind: String, force: float, part := "", dunk := 0.0,
 	var guard := guard_of(enemy) if not _guards.is_empty() else null
 	if guard != null and guard.blocks(kind):
 		return {"punch": punch, "plating": guard.DISH_PLATING, "full": false, "dealt": 0.0, "part": part, "shred": false,
-			"guarded": true}
+			"guarded": true, "futile": true}
 	var reported: float = eb.plating_for(kind, part) if eb != null else (enemy.plating_for(kind, part) if enemy.has_method("plating_for") else 0.0)
 	var plating := maxf(0.0, reported - (shred_of(enemy) if not _shred.is_empty() else 0.0))
 	var full := punch >= plating
@@ -2192,6 +2229,8 @@ func _physics_process(delta: float) -> void:
 	ctx.camera.shoulder_target = 1.0 if (playing or _sandbox_firing) and ctx.player.kit.mounted else 0.0
 	var seen: Context = ctx
 	seen.tell_camera(playing)
+	if not playing or ctx.run.class_def == null:
+		machine_throw.clear()
 	if not playing:
 		if _sandbox_firing and ctx.run.class_def != null:
 			_step_sandbox_weapons(delta)
@@ -2251,6 +2290,8 @@ func _physics_process(delta: float) -> void:
 	var is_lob: bool = not is_cards and not is_lane and ctx.player.abilities.cap(AbilityState.WEAPON, "lob", 0) > 0
 	var p: Resource = _patterns.get(weapon)
 	var cadence_rate: float = _rate(weapon) if not is_cards and not is_lob and p != null else 0.0
+	# Before any tool goes off, or the same press would wreck the machine that it is to throw.
+	machine_throw.step(delta)
 	if intent.fire_pressed and ctx.player.gun_silent():
 		_refuse_cast(AbilityState.WEAPON, "jammed")
 	if intent.fire_pressed and _carrying():
@@ -6733,21 +6774,24 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 			if _pinned.has(key):
 				continue
 			_pinned[key] = _clock
-			_pin(victim, to, speed)
+			_pin(victim, to, speed, machine_throw.hits(carrier))
+			machine_throw.has_hit(carrier, speed)
 			pins_now += 1
 			if pins_now >= max_pins:
 				break
 
 
 func _pin(victim: Node3D, to: Vector3, speed: float, mult := 1.0) -> void:
-	var damage := minf(Weapons.PIN_CAP, Weapons.PIN_BASE + Weapons.PIN_PER_SPEED * speed) * mult
+	var damage := MachineThrow.pin_damage(speed) * mult
 	pins += 1
 	ctx.events.enemy_pinned.emit(victim, damage)
 	victim.knock(to + Vector3.UP * 0.2, speed * Weapons.PIN_CARRY * float(victim.weight))
 	victim.flash()
 	strike(victim, "pin", damage)
 	if is_instance_valid(victim) and victim.is_dead():
-		bowl_hulk(victim, to, speed * Weapons.PIN_CARRY)
+		var hulk := bowl_hulk(victim, to, speed * Weapons.PIN_CARRY)
+		if not hulk.is_empty() and machine_throw.takes(victim as EnemyBase):
+			machine_throw.wrecked(victim as EnemyBase, hulk)
 
 
 # What a dead leader leaves behind hits harder than a knocked body, and rolls no further bodies on.
@@ -6773,15 +6817,65 @@ func bowl_body(at: Vector3, velocity: Vector3, radius: float) -> bool:
 	return true
 
 
-func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> void:
-	if _hulks_full():
+# A machine that a blow wrecks close before the ball is as good as rammed.
+func _take_wreck(enemy: EnemyBase) -> void:
+	if not machine_throw.takes(enemy):
 		return
+	var rolls: Vector3 = machine_throw.player.state.velocity
+	var way := rolls.slide(Vector3.UP)
+	var hulk := bowl_hulk(enemy, way, maxf(way.length(), Weapons.PIN_MIN_SPEED + 1.0))
+	if not hulk.is_empty():
+		# It hits nothing until it is thrown: only a ram sends a wreck on by itself.
+		hulk["rides"] = true
+		machine_throw.wrecked(enemy, hulk)
+
+
+func _bowl_rammed(enemy: Node3D, direction: Vector3, speed: float) -> void:
+	var hulk := bowl_hulk(enemy, direction, speed)
+	if not hulk.is_empty():
+		machine_throw.wrecked(enemy as EnemyBase, hulk)
+
+
+func _wire_throw() -> void:
+	var events: GameEvents = ctx.events
+	machine_throw.player = ctx.player
+	machine_throw.looks = Callable(ctx, "aim_forward")
+	machine_throw.strike = strike
+	machine_throw.wreck = bowl_hulk
+	machine_throw.heft = heft
+	machine_throw.meets = func(enemy: Node3D) -> bool: return _pinnable(enemy) and enemy.get("weight") != null
+	machine_throw.tell = events.machine_thrown.emit
+	var _linked := events.enemy_struck.connect(_ring_rammed)
+
+
+func _ring_rammed(enemy: Node3D, kind: String, _force: float) -> void:
+	if kind == "ram" and enemy is EnemyBase:
+		machine_throw.rammed(enemy as EnemyBase)
+
+
+func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> Dictionary:
+	# A body leaves one wreck. A later blow in the same tick only sends it another way.
+	for held: Dictionary in _hulks:
+		if "of" in held and held["of"] == enemy.get_instance_id():
+			if "thrown" in held:
+				return {}
+			held["vel"] = Vector3(direction.x, 0.0, direction.z).normalized() * maxf(speed, Weapons.PIN_MIN_SPEED + 1.0)
+			_shows_wreck(enemy, held)
+			return held
+	if _hulks_full():
+		return {}
 	var flat := Vector3(direction.x, 0.0, direction.z)
 	if speed <= Weapons.PIN_MIN_SPEED or flat.length_squared() < 0.0001 or not is_instance_valid(enemy) or enemy.get("swarm") != null:
-		return
-	var hulk := {"at": enemy.global_position, "vel": flat.normalized() * speed, "radius": _hull(enemy),
+		return {}
+	var hulk := {"at": enemy.global_position, "vel": flat.normalized() * speed, "radius": _hull(enemy), "of": enemy.get_instance_id(),
 		"left": Weapons.HULK_SECONDS, "hit": {enemy.get_instance_id(): true}, "mult": heft()}
 	_hulks.append(hulk)
+	_shows_wreck(enemy, hulk)
+	return hulk
+
+
+# The body goes the way of its wreck, also when a later blow turned that.
+func _shows_wreck(enemy: Node3D, hulk: Dictionary) -> void:
 	var clips := (enemy as EnemyBase).seated_clips() if enemy is EnemyBase else null
 	if is_instance_valid(clips):
 		clips.follow_hulk(hulk)
@@ -6798,7 +6892,12 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 		var vel: Vector3 = hulk["vel"]
 		var speed := vel.length()
 		hulk["left"] = float(hulk["left"]) - delta
-		if speed <= Weapons.PIN_MIN_SPEED or float(hulk["left"]) <= 0.0:
+		if "rides" in hulk:
+			hulk["at"] += vel * delta
+			live.append(hulk)
+			continue
+		if speed <= Weapons.PIN_MIN_SPEED or float(hulk["left"]) <= 0.0 or machine_throw.meets_wall(hulk, delta):
+			machine_throw.breaks_up(hulk)
 			continue
 		var heading := vel / speed
 		var at: Vector3 = hulk["at"]
@@ -6817,6 +6916,9 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 					continue
 				hulk["hit"][victim.get_instance_id()] = true
 				_pin(victim, to, speed, float(hulk["mult"]))
+				if "once" in hulk and hulk["once"]:
+					hulk["left"] = 0.0
+					break
 				hulk_pins += 1
 				if hulk_pins >= max_pins:
 					break
@@ -7384,6 +7486,7 @@ func _start_attempt() -> void:
 	_guards.clear()
 	_pinned.clear()
 	_hulks.clear()
+	machine_throw.clear()
 	pins = 0
 	_echo = {}
 	_marks = {}
@@ -7561,6 +7664,7 @@ func _reset_w47_c2_state(clear_counts := false) -> void:
 	_pendulum_zapped.clear()
 	_pendulum_swing_charged = false
 	_pendulum_swing_origin = Vector3.INF
+	_pendulum_line.let_go()
 	_thermobaric_pins.clear()
 	_pulled_recent.clear()
 	_long_barrel_ready_at = -INF
@@ -7712,6 +7816,7 @@ func _on_grapple_released_w47() -> void:
 	_pendulum_zapped.clear()
 	_pendulum_swing_charged = false
 	_pendulum_swing_origin = Vector3.INF
+	_pendulum_line.let_go()
 	_on_grapple_released_muts()
 	if not _cannon_piton.is_empty():
 		_detonate_cannon_piton()
@@ -7752,6 +7857,7 @@ static func _timed(shot: Dictionary) -> bool:
 func note_shots(shots: Array, in_window := false) -> bool:
 	var timed: bool = in_window or shots.any(_timed)
 	if timed or shots.any(_full_charge):
+		_timed_until = _clock + TIMED_SHOT_S
 		var items: RefCounted = ctx.build.effects
 		if items.call("timed_shot"):
 			var drawn: Effects = effects
@@ -7818,25 +7924,28 @@ func _on_world_fact_w47(kind: String, at: Vector3) -> void:
 		_note_cross("demolition_derby", {"at": at, "radius": radius, "hits": hits})
 
 
-func _step_cross_synergies(_delta: float, enemies: Array) -> void:
-	_step_pendulum_tesla(enemies)
+func _step_cross_synergies(delta: float, enemies: Array) -> void:
+	_step_pendulum_tesla(enemies, delta)
 	_step_thermobaric_pins(enemies)
 	_step_pack_relay(enemies)
 
 
-func _step_pendulum_tesla(enemies: Array) -> void:
+# The line shocks what the player swings it through, never what it only pulls on or lies against.
+func _step_pendulum_tesla(enemies: Array, delta: float) -> void:
 	var kit = ctx.player.kit
 	if not kit.hooked:
 		if not _pendulum_zapped.is_empty():
 			_pendulum_zapped.clear()
 		_pendulum_swing_charged = false
 		_pendulum_swing_origin = Vector3.INF
+		_pendulum_line.let_go()
 		return
 	if not _has_cross_synergy("pendulum_tesla"):
 		return
 	var row := Synergies.cross_system_row("pendulum_tesla")
 	var a: Vector3 = ctx.player.ball_position()
 	var b: Vector3 = kit.anchor
+	_pendulum_line.follow(a, b, delta)
 	if not _pendulum_swing_origin.is_finite():
 		_pendulum_swing_origin = a
 	if a.distance_squared_to(b) < 0.25:
@@ -7852,13 +7961,13 @@ func _step_pendulum_tesla(enemies: Array) -> void:
 		if _pendulum_zapped.has(id):
 			continue
 		var closest := Geometry3D.get_closest_point_to_segment(enemy.global_position, a, b)
-		if closest.distance_to(enemy.global_position) > width + _hull(enemy):
+		if closest.distance_to(enemy.global_position) > width + _hull(enemy) or _pendulum_line.speed_at(closest) < HotWire.CUTS_AT:
 			continue
 		_pendulum_zapped[id] = true
 		effects.arc(closest, enemy.global_position + Vector3.UP * 0.5, color)
 		_hit(enemy, SYNERGY, dmg, enemy.global_position - closest, 3.0, "", "item_proc", "proc")
 		zapped_now += 1
-	var swept_far: bool = a.distance_to(_pendulum_swing_origin) >= 3.0
+	var swept_far: bool = a.distance_to(_pendulum_swing_origin) >= 3.0 and _pendulum_line.speed_at(a) >= HotWire.CUTS_AT
 	if not _pendulum_swing_charged and (zapped_now > 0 or swept_far):
 		_pendulum_swing_charged = true
 		var share := float(row.get("special_charge_share", 0.15))

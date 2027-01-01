@@ -1274,6 +1274,16 @@ func flash() -> void:
 	_paint_flash()
 
 
+# The blow it lit up for turned out to cost it nothing.
+func put_out() -> void:
+	if _flash <= 0.0:
+		return
+	_flush_soa_clocks()
+	_flash = 0.0
+	soa_dirty = true
+	_paint_flash()
+
+
 # Where the blow being told of landed, or else the side the ball is on, in this body's own space.
 func _struck_spot() -> Vector3:
 	var at: Vector3 = _impact_look.get("at", Vector3.INF)
@@ -1687,7 +1697,7 @@ func _leave_combat() -> void:
 
 func _die() -> void:
 	_leave_combat()
-	var horde := dies_in_crowd() and world_root != null and bool(world_root.get_meta("horde_active", false))
+	var horde := dies_in_crowd() and not keeps_body and world_root != null and bool(world_root.get_meta("horde_active", false))
 	var pool := HordePool.for_root(world_root) as HordePool if horde else null
 	if pool != null and (ringed_out or OffShift.manner_of(kind) == ""):
 		visible = false
@@ -1721,6 +1731,10 @@ func _wreck() -> Dictionary:
 	var elite := bool(get_meta("elite_pack", false)) or is_instance_valid(_elite_cue) or affix != ""
 	return {"finish": finish, "elite": elite, "weight": ImpactLook.death(kind, elite, _impact_look),
 		"crest": _EliteAffixes.crown_mesh(affix) if _EliteAffixes.ROWS.has(affix) else null}
+
+
+# The player has it in hand, so its body stays in one piece even in a crowd.
+var keeps_body := false
 
 
 # With many machines about, a dead one leaves two shared splinters in place of its own wreck.
@@ -1782,6 +1796,7 @@ const LIFE_TAGS: Array[StringName] = [
 
 
 func reset_for_pool() -> void:
+	keeps_body = false
 	_leave_work()
 	for part in _shed_parts:
 		if is_instance_valid(part):
@@ -2388,6 +2403,11 @@ func _come_onto_ball() -> void:
 		_off_ball = true
 		player.exceptions.hold_until_clear(self)
 		_ram_owed = rams and not player.touches(self)
+
+
+# Beaten, its body lies down where it is and later leaves. All others fly apart.
+func body_stays() -> bool:
+	return OffShift.manner_of(kind) != ""
 
 
 # Whether it stays solid where a common machine would let the ball pass (fast_solids.gd).
