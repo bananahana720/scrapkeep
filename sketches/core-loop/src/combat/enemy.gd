@@ -735,7 +735,7 @@ func _update_reaction(delta: float) -> void:
 	if _gait != null and reaction_pivot != null and not _dead:
 		var walking := _on_its_feet() and _knocked_speed() < 1.0
 		# A crew machine lays itself on the slope.
-		_gait.step(delta, self, velocity, half_height / body_size, walking, get_floor_normal() if walking and machine == null else Vector3.UP, radius / body_size)
+		_gait.step(delta, self, velocity, half_height / body_size, walking, _footing_normal() if walking and machine == null else Vector3.UP, radius / body_size)
 		tilt = _gait.tilt
 		turn = _gait.turn
 	if reaction_pivot != null and not _dead:
@@ -2342,6 +2342,12 @@ func _settle_in_iron(from: Vector3, before: Vector3) -> void:
 	_fresh_near = false
 	if iron_exit.inside != was_inside:
 		soa_dirty = true
+
+
+# A machine that no sweep has moved yet has met no floor: it stands upright.
+func _footing_normal() -> Vector3:
+	var up := get_floor_normal()
+	return up if up != Vector3.ZERO else Vector3.UP
 
 
 # The outer ranks are moved without a sweep, so is_on_floor() still tells what the last sweep found, or nothing at all.
