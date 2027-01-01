@@ -12,6 +12,8 @@ const LOOKS := {
 	"forged": "res://assets/models/world_one/ball_look_cutaway.glb",
 }
 
+# On a part the hand-built ball does not hide.
+const KEEP_META := "keep_in_sight"
 const PLATED := ["cutaway", "forged"]
 const COCKPIT := "res://assets/models/world_one/ball_look_cutaway_cockpit.glb"
 const COCKPIT_NODE := "Cockpit"

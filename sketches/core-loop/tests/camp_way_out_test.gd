@@ -1,4 +1,6 @@
+# smoke: solo
 extends SceneTree
+# slow: rolls out of Camp and round in it, at three rates
 # guards: src/world/camp_ground.gd _make_rim_solid _read _add_solid
 
 # Rule: there is one way out of Camp, and it is the one you see.
@@ -57,6 +59,7 @@ var _source := Intent.Scripted.new()
 func _initialize() -> void:
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 	_run.call_deferred()
 
@@ -74,10 +77,13 @@ func _run() -> void:
 	_game.screen_key(KEY_K)
 	for i in 3:
 		await process_frame
-	for row: Array in UP_THE_ROCK:
-		await _up_the_rock(row)
+	await _parts()
+	quit(_t.verdict())
+
+
+# camp_rim_test.gd has the rolls up the rock and camp_over_rim_test.gd those beyond the rim, so that each ends in its time.
+func _parts() -> void:
 	await _fresh()
-	await _rock()
 	await _round()
 	await _turn_round()
 	await _pull_back()
@@ -86,8 +92,6 @@ func _run() -> void:
 	var usual := Engine.physics_ticks_per_second
 	for rate: int in RATES:
 		Engine.physics_ticks_per_second = rate
-		await _on_the_rock(rate)
-		await _over_the_rim(rate)
 		await _way_out("beside the gate at %d Hz" % rate, Vector2(15.0, Gate.GONE_Z + 8.0), Vector3(3.0, 0.0, -19.0), false)
 		await _way_out("far beside the gate, slowly, at %d Hz" % rate, Vector2(48.0, Gate.GONE_Z + 2.0), Vector3(1.0, 0.0, -4.0), false)
 		await _way_out("in the gate, slowly, at %d Hz" % rate, Vector2(0.0, -70.0), Vector3(0.0, 0.0, -2.5), true)
@@ -96,7 +100,6 @@ func _run() -> void:
 		await _press("the key %.1f m aside" % side, side, false)
 	await _press("the pad", -1.0, true)
 	await _saved_run()
-	quit(_t.verdict())
 
 
 func _rule() -> void:
@@ -168,7 +171,7 @@ func _up_the_rock(row: Array) -> void:
 			_source.hold = {}
 			_source.press = {}
 		await physics_frame
-		if _game.launch_take.busy() or _game.flow.state_name() != "title":
+		if _begun():
 			end = "run"
 			break
 		if _hub.has_node("CampRescue"):
@@ -196,13 +199,7 @@ func _up_the_rock(row: Array) -> void:
 	_t.check("%s there is rock under the ball all the way" % label, nothing == 0 and sunk < APART_M, "%d steps over nothing, %.2f m sunk" % [nothing, sunk])
 	_t.check("%s it is the rock one sees beyond the rim" % label, apart <= APART_M, "%.2f m at %s" % [apart, apart_at.round()])
 	_t.check("%s the ball comes back" % label, end == "in Camp" or end == "run" and last.z < Gate.GONE_Z or end == "dark" and maxf(absf(last.x), last.z) > _hub.TOO_FAR_M - 5.0, "%s at %s" % [end, last.round()])
-	if _game.launch_take.busy():
-		_game.launch_take.set_process(false)
-		await _ride_out()
-	if _game.flow.state_name() != "title":
-		_game.flow.show_title()
-		for i in 3:
-			await process_frame
+	await _end_run()
 
 
 func _solid_under() -> bool:
@@ -211,10 +208,12 @@ func _solid_under() -> bool:
 	return not root.world_3d.direct_space_state.intersect_ray(ray).is_empty()
 
 
-# Boost and jumps against the rock.
+# Boost and jumps against the rock. A ball that slides along it with its speed may roll out of the way out, but only
+# through its mouth and past the far line: a run that starts anywhere else was not meant.
 func _rock() -> void:
 	var thrown_back := []
 	var too_far := []
+	var strayed := []
 	for row: Array in AT_THE_ROCK:
 		var turn := deg_to_rad(row[1])
 		var way := Vector3(sin(turn), 0.0, -cos(turn))
@@ -225,6 +224,13 @@ func _rock() -> void:
 			_game.camera.snap(way)
 			_press_on(i)
 			await physics_frame
+			if _begun():
+				last = _here()
+				if not _rolled_out(last):
+					strayed.append([row, last.round()])
+				await _end_run()
+				await _walk_in()
+				break
 			if _here().distance_to(last) > 8.0:
 				thrown_back.append([row, last.round()])
 				break
@@ -232,9 +238,28 @@ func _rock() -> void:
 		if last.y < _hub.land.height(last.x, last.z) - 1.0 or maxf(absf(last.x), last.z) > _hub.land.SOLID_M - 3.0:
 			too_far.append([row, last.round()])
 	_source.hold = {}
-	_t.check("nobody is put back at the sides", thrown_back.is_empty(), str(thrown_back))
+	var _shown: bool = _t.check("nobody is put back at the sides", thrown_back.is_empty(), str(thrown_back))
 	_t.check("the rock holds a ball at full boost", too_far.is_empty(), str(too_far))
-	_t.eq("and none of that starts a run", _game.flow.state_name(), "title")
+	_t.check("a run starts only where the way out is", strayed.is_empty(), str(strayed))
+	_t.eq("and none of that ends in a run", _game.flow.state_name(), "title")
+
+
+func _begun() -> bool:
+	return _game.launch_take.busy() or _game.flow.state_name() != "title"
+
+
+func _end_run() -> void:
+	if _game.launch_take.busy():
+		_game.launch_take.set_process(false)
+		await _ride_out()
+	if _game.flow.state_name() != "title":
+		_game.flow.show_title()
+		for i in 3:
+			await process_frame
+
+
+func _rolled_out(at: Vector3) -> bool:
+	return at.x > Gate.MOUTH_X[0] and at.x < Gate.MOUTH_X[1] and at.z < Gate.FAR_GONE_Z
 
 
 # The player pushes at the rock, not on: only the slope under the ball points that push to the north.

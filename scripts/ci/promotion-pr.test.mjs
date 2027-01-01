@@ -120,11 +120,11 @@ test("workflow concurrency isolates pushes by run_id and godot-affected wires CI
   assert.match(job, /uses: actions\/cache\/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9/);
 });
 
-test("ci workflow avoids fetch-depth 0, shards node-tests to 4 with shard-1 ffmpeg, and shards godot-full to 12", () => {
+test("ci workflow avoids fetch-depth 0, shards node-tests to 2 with shard-1 ffmpeg, and shards godot-full to 12", () => {
   assert.doesNotMatch(workflow, /fetch-depth:\s*0\b/);
   const nodeJob = jobBlock("node-tests");
-  assert.match(nodeJob, /shard:\s*\[1,\s*2,\s*3,\s*4\]/);
-  assert.match(nodeJob, /--shard "\$\{\{ matrix\.shard \}\}\/4"/);
+  assert.match(nodeJob, /shard:\s*\[1,\s*2\]/);
+  assert.match(nodeJob, /--shard "\$\{\{ matrix\.shard \}\}\/2"/);
   assert.equal((nodeJob.match(/if:\s*matrix\.shard == 1/g) ?? []).length, 3);
   const fullJob = jobBlock("godot-full");
   assert.match(fullJob, /shard:\s*\[1,\s*2,.*12\]/);

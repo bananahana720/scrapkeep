@@ -42,7 +42,7 @@ const SPECS := [
 	{"key": "deck", "label": "Deck", "min": 0.0, "max": 2.0, "step": 1.0, "value": 0.0, "options": ["off", "festival", "viking"]},
 	{"key": "discovery", "label": "Discovery", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["banner", "cards"]},
 	{"key": "telegraph", "label": "Telegraph", "min": 0.0, "max": 5.0, "step": 1.0, "value": 5.0, "options": ["classic", "haze", "clear", "edges", "tape", "lamp"]},
-	{"key": "ball_look", "label": "Ball look", "min": 0.0, "max": 4.0, "step": 1.0, "value": 3.0, "options": ["today", "gyro", "bell", "cutaway", "forged"]},
+	{"key": "ball_look", "label": "Ball look", "min": 0.0, "max": 4.0, "step": 1.0, "value": 4.0, "options": ["today", "gyro", "bell", "cutaway", "forged"]},
 	{"key": "world_one_builds", "label": "World-one builds", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
 	{"key": "pole_flail", "label": "Poles and flails", "min": 0.0, "max": 1.0, "step": 1.0, "value": 0.0, "options": ["off", "on"]},
 	{"key": "hotwire_shell", "label": "Hot-wired shell", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
@@ -82,6 +82,19 @@ const BALL_LOOK_KEY := "ball_look"
 # The share of the stick from which it counts as holding W, and as holding A or D beside it.
 const STEER_KEY := 0.25
 const BOOST_COOLDOWN_FLOOR := 0.15
+# From this rise on (6 degrees) a climb is a ramp whose end the slam waits for. The parks' long grades stay below it, and
+# every kicker is steeper at its lip.
+const SLAM_RAMP_RISE := 0.1045
+# How long after a climb its end can still turn out to be a lip: over a round crest the ball rolls on before it is free.
+const SLAM_CREST_S := 0.2
+# Only a climb this long has such an end, so a bump in level ground does not count. A break in it up to
+# SLAM_CLIMB_BREAK_S is an edge between two faces of the same climb.
+const SLAM_CLIMB_S := 0.2
+const SLAM_CLIMB_BREAK_S := 0.05
+# The longest a slam pressed on a climb waits for the lip, which a braking ball reaches later. Then the key is only the brake.
+const SLAM_WAIT_S := 0.8
+# For this long such a press does not brake either: one made close to the lip costs no speed, and an earlier one brakes.
+const SLAM_BRAKE_REST_S := 0.2
 const MAX_SLOPE_DOT := BallState.MAX_SLOPE_DOT
 const RADIUS := 1.0
 const ANCHOR_MIN_ROPE := 6.0

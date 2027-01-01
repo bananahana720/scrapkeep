@@ -4,6 +4,7 @@ import {
   lintColourMeanings,
   lintIdentityValue,
   lintNewWorldCost,
+  lintEventRows,
   lintOutsideReach,
   lintPresentationRandom,
   lintRegexBackslashB,
@@ -240,4 +241,20 @@ test("L79: object decoding, other programs, links and the whole clock keep to th
     "func get_var(name):",
   ].join("\n");
   assert.deepEqual(at("src/combat/x.gd", clean), []);
+});
+
+test("L80: every signal of the game has its event row, and every row its signal", () => {
+  const events = { path: "e.gd", text: "extends Node\nsignal hit(at: Vector3)\nsignal thrown\n" };
+  const kinds = (rows) => ({
+    path: "k.gd",
+    text: `const A := {\n\t"no": 1,\n}\nconst ROWS := {\n${rows}}\n`,
+  });
+  const at = (rows) => lintEventRows(events, kinds(rows)).map((f) => [f.rule, f.path, f.line]);
+  assert.deepEqual(at('\t"hit": {"a": 1},\n\t"thrown": {},\n'), []);
+  assert.deepEqual(at('\t"hit": {"a": 1},\n'), [["L80", "e.gd", 3]]);
+  assert.deepEqual(at('\t"hit": {},\n\t"thrown": {},\n\t"gone": {},\n'), [["L80", "k.gd", 7]]);
+  assert.equal(lintEventRows(events, { path: "k.gd", text: "" }).length, 2);
+  const lent = kinds('\t"hit": {},\n');
+  lent.text += 'const LINE_SIGNALS := {"thrown": "hit"}\n';
+  assert.deepEqual(lintEventRows(events, lent), []);
 });

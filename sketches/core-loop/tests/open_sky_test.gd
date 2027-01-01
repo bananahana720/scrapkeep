@@ -47,7 +47,8 @@ const SPREAD_M := [-9.0, -8.0, -7.0, -6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.
 const LEAST_JUDGED := 3
 const POOR_NET := "--plant-poor-net"
 
-var _t := T.new("open_sky_test")
+# The runner looks for the verdict under the name of the test that it started.
+var _t := T.new(get_script().resource_path.get_file().get_basename())
 var _g
 var _hz := 0
 var _out := {}

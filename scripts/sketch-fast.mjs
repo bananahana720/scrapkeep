@@ -1890,6 +1890,23 @@ export function lanePool(width) {
   };
 }
 
+// quirk: a quarter of the time only one of four lanes had a test left, so the planted faults go there, not after it.
+export function idleWork(jobs, { inLane, shouldStop, run }) {
+  const waiting = [...jobs];
+  const done = new Map();
+  return {
+    async work() {
+      while (waiting.length > 0 && !shouldStop()) {
+        const job = waiting.shift();
+        await inLane(async () => {
+          if (!shouldStop()) done.set(job, await run(job));
+        });
+      }
+    },
+    results: () => jobs.filter((job) => done.has(job)).map((job) => done.get(job)),
+  };
+}
+
 export function cacheableBaseRun(run) {
   return run.exit !== null && !run.killed && !run.timedOut;
 }
@@ -3187,6 +3204,27 @@ async function runMain(registerCleanup) {
       await handle(result);
     }
   }
+  const judgePlant = async (job) => {
+    const run = await runGodot(sketchDir, job.test, limitFor(job.test), undefined, null, job.args);
+    const judged = judgePlantRun(run, job.checks);
+    if (!shouldStop())
+      log(
+        noVerdictRun(run)
+          ? noVerdictLine(`plant ${job.test} ${job.flag}`, run.ms)
+          : `${judged.caught ? "PASS" : "FAIL"} plant ${job.test} ${job.flag} exit=${run.exit} ${(run.ms / 1000).toFixed(1)}s${judged.caught ? "" : ` (${judged.reason})`}`,
+      );
+    return {
+      test: job.test,
+      flag: job.flag,
+      checks: job.checks,
+      caught: judged.caught,
+      exit: run.exit,
+      ms: run.ms,
+      reason: judged.reason,
+      ...(noVerdictRun(run) ? { stopped: true } : {}),
+    };
+  };
+  const plants = idleWork(plantWork.jobs, { inLane, shouldStop, run: judgePlant });
   const bootPromise = runBootHere
     ? runBootTask({
         inLane,
@@ -3202,7 +3240,10 @@ async function runMain(registerCleanup) {
     : Promise.resolve({ ok: true, killed: false });
   await Promise.all([
     bootPromise,
-    ...Array.from({ length: Math.min(width, queue.length) }, worker),
+    ...Array.from({ length: Math.min(width, queue.length + plantWork.jobs.length) }, async () => {
+      await worker();
+      await plants.work();
+    }),
   ]);
   if (bootFailed) finish();
   for (const row of lanePlan.solo) {
@@ -3295,35 +3336,9 @@ async function runMain(registerCleanup) {
         unread: plantWork.unread,
       });
     if (plantWork.jobs.length > 0) {
-      const plantResults = await Promise.all(
-        plantWork.jobs.map((job) =>
-          inLane(async () => {
-            const run = await runGodot(
-              sketchDir,
-              job.test,
-              limitFor(job.test),
-              undefined,
-              null,
-              job.args,
-            );
-            const judged = judgePlantRun(run, job.checks);
-            const head = noVerdictRun(run)
-              ? noVerdictLine(`plant ${job.test} ${job.flag}`, run.ms)
-              : `${judged.caught ? "PASS" : "FAIL"} plant ${job.test} ${job.flag} exit=${run.exit} ${(run.ms / 1000).toFixed(1)}s${judged.caught ? "" : ` (${judged.reason})`}`;
-            log(head);
-            return {
-              test: job.test,
-              flag: job.flag,
-              checks: job.checks,
-              caught: judged.caught,
-              exit: run.exit,
-              ms: run.ms,
-              reason: judged.reason,
-              ...(noVerdictRun(run) ? { stopped: true } : {}),
-            };
-          }),
-        ),
-      );
+      const plantResults = plants.results();
+      const unrun = plantWork.jobs.length - plantResults.length;
+      if (unrun > 0) stage("every planted fault ran", false, { note: `${unrun} never started` });
       receipt.plants = plantResults;
       // quirk: the plants of a test this change did not touch may have died before; only a plant that dies here is red.
       for (const row of plantResults.filter((one) => !one.caught && !changedTests.has(one.test))) {

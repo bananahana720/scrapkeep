@@ -1385,7 +1385,7 @@ static func _rest_transform(node: Node3D) -> Transform3D:
 
 
 static func _bank_key(pod: Node3D) -> String:
-	var key := ""
+	var key := "craft" if pod.has_node(CraftBall.NODE_NAME) else ""
 	var ring := pod.get_node_or_null("WeaponRing")
 	for scope in [pod, ring]:
 		if scope == null:
@@ -1401,6 +1401,12 @@ static func _bank_hull(pod: Node3D, visible_only := true) -> Dictionary:
 	if visible_only and pod.has_meta("bank_hull") and pod.get_meta("bank_hull")["key"] == key:
 		return pod.get_meta("bank_hull")
 	var ring := pod.get_node_or_null("WeaponRing") as Node3D
+	var craft := pod.get_node_or_null(CraftBall.NODE_NAME) as CraftBall
+	if visible_only and craft != null:
+		var own: Dictionary = craft.bank_hull()
+		own["key"] = key
+		pod.set_meta("bank_hull", own)
+		return own
 	var brackets := PackedVector3Array()
 	for holder in _holders(pod, visible_only):
 		var frame := _frame_in(pod, holder)
@@ -1429,6 +1435,8 @@ static func _mesh_hull_points(mesh: Mesh) -> PackedVector3Array:
 
 static func _points_under(node: Node3D, top: Node3D, origins: bool, visible_only := true, to := Transform3D.IDENTITY) -> PackedVector3Array:
 	var out := PackedVector3Array()
+	if node.has_meta(CarrierBank.BODILESS):
+		return out
 	var here := to if node == top else to * _rest_transform(node)
 	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
 		out.append_array(here * _mesh_hull_points((node as MeshInstance3D).mesh))
