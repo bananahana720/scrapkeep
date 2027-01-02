@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_unlocks()
 	_backfill()
 	_assets()
+	_cache()
 	_validation()
 	for table in ["achievements.ROWS", "cosmetics.ROWS"]:
 		print("CUS hash %s: %s" % [table, Registry.digest(Registry.snapshot()[table])])
@@ -186,6 +187,97 @@ func _assets() -> void:
 			delivered += 1
 			_t.check("every delivered item resolves: " + id, not resolver.resolve(id, paths).is_empty())
 	_t.check("delivered rows were checked", delivered >= 20, str(delivered))
+
+
+func _cache() -> void:
+	Cosmetics.reset_for_tests()
+	_t.eq("cache starts cold after reset_for_tests", Cosmetics.cache_stats(), {
+		"asset_paths_loaded": false,
+		"art_manifest_loaded": false,
+		"registry_parses": 0,
+		"manifest_parses": 0,
+	})
+
+	# Cold asset_paths() parses registry and manifest once and populates both caches.
+	var paths_a := Cosmetics.asset_paths()
+	var paths_b := Cosmetics.asset_paths()
+	_t.check("asset_paths returns non-empty registry and cosmetic entries", paths_a.size() > 100 and paths_a.has("trail_salt_skip") and paths_a.has("decal_fern_mask.png"))
+	_t.eq("repeated asset_paths calls return equal data", paths_b, paths_a)
+	_t.check("repeated asset_paths calls return distinct Dictionary instances", not is_same(paths_a, paths_b))
+	_t.eq("repeated asset_paths calls parse registry and manifest once", Cosmetics.cache_stats(), {
+		"asset_paths_loaded": true,
+		"art_manifest_loaded": true,
+		"registry_parses": 1,
+		"manifest_parses": 1,
+	})
+
+	# Caller mutations (including HeroAssets-style .merge(..., true) and .erase) must not pollute cache.
+	var orig_trail_path: String = paths_a["trail_salt_skip"]
+	var orig_decal_path: String = paths_a["decal_fern_mask.png"]
+	var orig_size := paths_a.size()
+	paths_a.merge({"__mutated_injected": "res://mutated.glb", "trail_salt_skip": "res://hijacked.glb"}, true)
+	paths_a.erase("decal_fern_mask.png")
+	var paths_c := Cosmetics.asset_paths()
+	_t.eq("mutating asset_paths via merge/erase does not pollute cached copy", paths_c, paths_b)
+	_t.check("injected key absent from subsequent asset_paths call", not paths_c.has("__mutated_injected"))
+	_t.eq("overwritten key preserved in cache", paths_c.get("trail_salt_skip", ""), orig_trail_path)
+	_t.eq("erased key preserved in cache", paths_c.get("decal_fern_mask.png", ""), orig_decal_path)
+	_t.eq("asset_paths size unchanged after caller mutation", paths_c.size(), orig_size)
+	_t.eq("subsequent asset_paths after mutation still hits cache", Cosmetics.cache_stats()["registry_parses"], 1)
+
+	# art_manifest() reuses cached manifest populated during asset_paths(), returns distinct deep copies.
+	var manifest_a := Cosmetics.art_manifest()
+	var manifest_b := Cosmetics.art_manifest()
+	_t.check("art_manifest returns trails, decals, and paints", manifest_a.has("trails") and manifest_a.has("decals") and manifest_a.has("paints"))
+	_t.eq("repeated art_manifest calls return equal data", manifest_b, manifest_a)
+	_t.check("repeated art_manifest calls return distinct root Dictionaries", not is_same(manifest_a, manifest_b))
+	_t.check("repeated art_manifest calls return distinct nested trails Arrays", not is_same(manifest_a["trails"], manifest_b["trails"]))
+	_t.check("repeated art_manifest calls return distinct nested entry Dictionaries", not is_same(manifest_a["trails"][0], manifest_b["trails"][0]))
+	_t.eq("art_manifest hits cache without re-parsing", Cosmetics.cache_stats()["manifest_parses"], 1)
+
+	# Top-level and nested array/dict mutations to art_manifest() must not pollute cache.
+	var orig_trails_count: int = manifest_a["trails"].size()
+	var orig_first_path: String = manifest_a["trails"][0]["path"]
+	var orig_first_nodes: Array = manifest_a["trails"][0]["nodes"].duplicate()
+	manifest_a["__mutated_root"] = true
+	manifest_a["trails"][0]["path"] = "hijacked.glb"
+	manifest_a["trails"][0]["nodes"].append("Hijacked")
+	manifest_a["trails"].append({"id": "injected_trail", "path": "injected.glb"})
+	manifest_a.erase("decals")
+	var manifest_c := Cosmetics.art_manifest()
+	_t.eq("nested mutations to art_manifest do not pollute cached copy", manifest_c, manifest_b)
+	_t.check("injected root key absent from subsequent art_manifest call", not manifest_c.has("__mutated_root"))
+	_t.check("erased top-level group preserved in art_manifest cache", manifest_c.has("decals"))
+	_t.eq("nested trails array length preserved in art_manifest cache", manifest_c["trails"].size(), orig_trails_count)
+	_t.eq("nested entry dict field preserved in art_manifest cache", manifest_c["trails"][0]["path"], orig_first_path)
+	_t.eq("deeply nested nodes array preserved in art_manifest cache", manifest_c["trails"][0]["nodes"], orig_first_nodes)
+	_t.eq("subsequent art_manifest after mutation still hits cache", Cosmetics.cache_stats()["manifest_parses"], 1)
+
+	# reset_for_tests() clears both caches so subsequent calls reload cleanly.
+	Cosmetics.reset_for_tests()
+	_t.eq("reset_for_tests clears both caches and parse counts", Cosmetics.cache_stats(), {
+		"asset_paths_loaded": false,
+		"art_manifest_loaded": false,
+		"registry_parses": 0,
+		"manifest_parses": 0,
+	})
+	var manifest_after := Cosmetics.art_manifest()
+	_t.eq("art_manifest reloads after reset_for_tests", manifest_after, manifest_b)
+	_t.eq("cold art_manifest alone only loads manifest cache", Cosmetics.cache_stats(), {
+		"asset_paths_loaded": false,
+		"art_manifest_loaded": true,
+		"registry_parses": 0,
+		"manifest_parses": 1,
+	})
+	var paths_after := Cosmetics.asset_paths()
+	_t.eq("asset_paths reloads after reset_for_tests and reuses manifest cache", paths_after, paths_b)
+	_t.eq("asset_paths after warm manifest parses registry once and does not re-parse manifest", Cosmetics.cache_stats(), {
+		"asset_paths_loaded": true,
+		"art_manifest_loaded": true,
+		"registry_parses": 1,
+		"manifest_parses": 1,
+	})
+	Cosmetics.reset_for_tests()
 
 
 # 2026-10-11 (w13 KF3 kf3-swarm): event_kinds.WORLD_ROWS gains hoist_ride and pool_swell; its digest moves
