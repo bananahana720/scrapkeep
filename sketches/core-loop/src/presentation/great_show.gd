@@ -303,6 +303,8 @@ func _part_band(whole: MeshInstance3D) -> void:
 		var part := _seen(chip)
 		part.position = piece[1]
 		part.layers = whole.layers
+		for how: StringName in [&"heat", &"loose"]:
+			part.set_instance_shader_parameter(how, whole.get_instance_shader_parameter(how))
 		whole.add_child(part)
 	whole.layers = 0
 
