@@ -10,7 +10,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const CORE_RADIUS := 4.6
-const TIMBER_TIME := 1.2
+const TIMBER_TIME := Count.TIMBER_TIME
 const TIMBER_SCRAP := 12
 # How many timbers have paid, in the list of what the park has given.
 const TIMBER_PAID := "warden_timber"
@@ -346,8 +346,8 @@ func step(w, delta: float) -> void:
 	if count.phase == 2 and timber and count.time < Count.COUNT + TIMBER_TIME:
 		var log_at := log_position(w)
 		# A rider's bow wave reaches the rack before the lens can.
-		var bow := 7.0 if (riding or Count.skims(speed)) and v.z > 0.0 else 2.0
-		if absf(ball.x - log_at.x) < 8.0 and absf(ball.z - log_at.z) < bow and absf(ball.y - log_at.y) < 3.5:
+		var bow := 7.0 if (riding or Count.skims(speed)) and v.z > 0.0 else Count.TIMBER_REACH
+		if absf(ball.x - log_at.x) < Count.TIMBER_WIDTH * 0.5 and absf(ball.z - log_at.z) < bow and absf(ball.y - log_at.y) < 3.5:
 			timber = false
 			if riding or Count.skims(speed):
 				_pay_timber(ctx, ball)
@@ -525,7 +525,7 @@ func _bank(at: Vector3, flat: Vector3) -> void:
 
 func log_position(w) -> Vector3:
 	var t := clampf((count.time - Count.COUNT) / TIMBER_TIME, 0.0, 1.0)
-	return foot(w) + Vector3(0, 1.0 + Count.RISE * pow(1.0 - t, 2), Count.RUN * (1.0 - t) - 5.0 * t)
+	return foot(w) + Vector3(0, 1.0 + Count.RISE * pow(1.0 - t, 2), Count.timber_at(count.time))
 
 
 func on_chunk_lost(w, left: int) -> void:
@@ -669,7 +669,7 @@ func telegraphs(w: Variant, ball: Vector3) -> Array[Dictionary]:
 # Whether the timber rolls over this place, seen from the foot of the gate: the way of log_position, as wide as its blow.
 static func in_timber_way(rel: Vector3) -> bool:
 	var up := clampf((rel.z + 5.0) / (Count.RUN + 5.0), 0.0, 1.0)
-	return absf(rel.x) < 8.0 and rel.z > -12.0 and rel.z < Count.RUN + 7.0 and absf(rel.y - 1.0 - Count.RISE * up * up) < 3.5
+	return absf(rel.x) < Count.TIMBER_WIDTH * 0.5 and rel.z > -12.0 and rel.z < Count.RUN + 7.0 and absf(rel.y - 1.0 - Count.RISE * up * up) < 3.5
 
 
 func _hurt(w, kind: String) -> void:

@@ -31,6 +31,20 @@ const FIRST_LIGHT := 1.7
 const RISE := 10.0
 const RUNOUT_RISE := 4.8
 const SPAN := 9.0
+# The breaking wave runs out from the gates over this much ground. It is drawn and it strikes by these.
+const SPLASH_FROM := 9.5
+const SPLASH_M := 9.0
+const SPLASH_WIDTH := 16.5
+# The timber that comes down with it in the second phase.
+const TIMBER_TIME := 1.2
+const TIMBER_WIDTH := 16.0
+# How near to its middle it strikes, and where that stops before the gates.
+const TIMBER_REACH := 2.0
+const TIMBER_ENDS := 5.0
+const TIMBER_HEIGHT := 4.5
+# It rolls down the ride high over the ground. From here on it is low enough to strike, until it stops.
+const TIMBER_FROM := 20.0
+const TIMBER_ROLLS_M := TIMBER_FROM + TIMBER_ENDS + TIMBER_REACH
 
 var phase := 1
 var lane := 0
@@ -204,7 +218,7 @@ func lose_chunk() -> void:
 
 
 static func in_splash(relative: Vector3) -> bool:
-	return relative.y < 2.0 and Vector2(relative.x / 8.25, (relative.z - 5.0) / 4.5).length_squared() <= 1.0
+	return relative.y < 2.0 and absf(relative.x) <= SPLASH_WIDTH * 0.5 and relative.z <= SPLASH_FROM and relative.z >= SPLASH_FROM - SPLASH_M
 
 
 static func skims(speed: float) -> bool:
@@ -225,3 +239,15 @@ static func lift(distance: float, height: float, velocity: Vector3, gravity: flo
 	var rise := slope * velocity.z + 7.0 * (top * u * u - height)
 	var up := gravity + 22.0 * (rise - velocity.y)
 	return Vector3.UP * clampf(up, 0.0, 110.0)
+
+
+# How far before the gates' foot the timber is, on the clock of the gate.
+static func timber_at(clock: float) -> float:
+	var t := clampf((clock - COUNT) / TIMBER_TIME, 0.0, 1.0)
+	return RUN * (1.0 - t) - TIMBER_ENDS * t
+
+
+# When it is low enough to strike, on the clock of the gate.
+static func timber_lands() -> float:
+	var way := RUN - TIMBER_FROM - TIMBER_REACH
+	return COUNT + TIMBER_TIME * way / (RUN + TIMBER_ENDS)

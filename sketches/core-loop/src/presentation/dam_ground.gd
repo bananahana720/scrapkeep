@@ -10,10 +10,6 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const Lamp := preload("res://assets/models/world_one/dw_ground_lamp.glb")
 # The part of the yard the water runs over, in x and z before the gates. It begins on the floor of the outlet behind them.
 const YARD := Rect2(-42.0, -114.0, 84.0, 140.0)
-# The breaking wave runs out from the gates over this much ground before the drum.
-const SPLASH_FROM := 9.5
-const SPLASH_M := 9.0
-const SPLASH_WIDTH := 16.5
 
 const GROUP := &"yard_water"
 
@@ -27,6 +23,7 @@ var _lanes: Array[Node3D] = []
 var _glass: Array[MeshInstance3D] = []
 var _steam: Node3D
 var _splash: Node3D
+var _timber: Telegraph
 var _on: Material
 var _off: Material
 var _last := Vector3.INF
@@ -93,6 +90,10 @@ func pose(w, driver, base: Vector3, dt: float) -> void:
 	_last = line
 	_warn_steam(w, driver.vent)
 	_warn_splash(w, count, base)
+	var ground: Object = w.terrain
+	var rolls: bool = driver.timber
+	var clock: float = count.time
+	_warn_timber(ground, rolls, clock, base)
 
 
 # Whether the whole yard is under water. A lane that only runs with it for a moment does not count.
@@ -141,12 +142,28 @@ func _warn_splash(w, count, base: Vector3) -> void:
 		_drop(_splash)
 		_splash = null
 		return
-	var from := to_global(base + Vector3.BACK * SPLASH_FROM)
+	var from := to_global(base + Vector3.BACK * Count.SPLASH_FROM)
 	if _splash == null or _splash.center.x != from.x or _splash.center.z != from.z:
 		_drop(_splash)
-		_splash = Telegraph.lane(self, w.terrain, Threat.Type.INSTANT, from, Vector3.FORWARD, SPLASH_M, SPLASH_WIDTH, Vent.HEIGHT)
+		_splash = Telegraph.lane(self, w.terrain, Threat.Type.INSTANT, from, Vector3.FORWARD, Count.SPLASH_M, Count.SPLASH_WIDTH, Vent.HEIGHT)
 		_splash.struck_by = "warden"
 	_splash.set_progress(count.time / Count.COUNT)
+
+
+# The timber comes down with the wave and rolls on where that ends. Its mark fills until it strikes, then shows where it is.
+func _warn_timber(ground: Object, rolls: bool, time: float, base: Vector3) -> void:
+	if not rolls or time < 0.0 or time >= Count.COUNT + Count.TIMBER_TIME:
+		_drop(_timber)
+		_timber = null
+		return
+	var from := to_global(base + Vector3.BACK * Count.TIMBER_FROM)
+	if _timber == null or _timber.center.x != from.x or _timber.center.z != from.z:
+		_drop(_timber)
+		_timber = Telegraph.lane(self, ground, Threat.Type.LANE, from, Vector3.FORWARD, Count.TIMBER_ROLLS_M, Count.TIMBER_WIDTH, Count.TIMBER_HEIGHT)
+		_timber.struck_by = "warden"
+	_timber.set_progress(time / Count.timber_lands())
+	# Its bars run ahead of it from the start, as those of every body that comes along a lane.
+	_timber.run_body(maxf(0.0, Count.TIMBER_FROM - Count.timber_at(time)), Count.TIMBER_REACH)
 
 
 func _land(mark: Node3D) -> Node3D:
