@@ -2824,6 +2824,11 @@ func moment_live() -> bool:
 	return TuneMoments.top(_moments, tune_available) != ""
 
 
+# A miniboss's own tune is on: a record found in its fight waits for its turn.
+func miniboss_plays() -> bool:
+	return _moments.any(func(m: Dictionary) -> bool: return m.kind == "miniboss" and tune_available.call(String(m.id)))
+
+
 func tune_unheard(id: String) -> bool:
 	return id != "" and not TuneRows.row(id).is_empty() and not _ear.heard(id)
 

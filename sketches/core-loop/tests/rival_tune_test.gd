@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Flow := preload("res://src/core/flow.gd")
+const RadioDeck := preload("res://src/presentation/radio_deck.gd")
 const Rival := preload("res://src/combat/rival.gd")
 const LeadIn := preload("res://tests/support/lead_in_packs.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -13,13 +14,15 @@ const T := preload("res://tests/support/t.gd")
 
 # Gate Crane No. 14 is met twice and has no second phase: it leaves at half health the first time and fights to the end
 # the second. Its music still turns to the harder half at the half of each fight, and to another tune the second time.
-# The crane is the one the game makes. Only its health is set.
+# The crane is the one the game makes. Only its health is set. A record found in the fight does not take its tune away.
 
 const CRANE := "rogue_crane"
 const OPENING := "anthem-gate-crane"
 const HARDER := {1: "anthem-gate-crane-dancehall", 2: "anthem-gate-crane-heavy"}
 # The share of its health at which each fight is over.
 const ENDS_AT := {1: 0.5, 2: 0.0}
+# A record that the player finds in the middle of the fight. It is put on at once anywhere else.
+const FOUND := "take-heavyweight-drum-corps"
 const HOLD_S := 3.0
 const RATE := 44100
 const HZ := 60
@@ -55,6 +58,7 @@ func _fight(meeting: int) -> void:
 	game.ctx.calm = true
 	Harness.start_run(game)
 	var flow: Flow = game.flow
+	var deck: RadioDeck = game.radio_deck
 	flow.enter_stage(2, Vector3.ZERO, false)
 	_hold(HOLD_S)
 	var spawner: Combat = game.ctx.spawner
@@ -66,6 +70,8 @@ func _fight(meeting: int) -> void:
 	for left: float in [1.0, 0.55, 0.45, 0.1]:
 		crane.hp = crane.max_hp * lerpf(ENDS_AT[meeting], 1.0, left)
 		await _look()
+		if left == 0.45:
+			var _new := deck.find(FOUND)
 		_hold(HOLD_S)
 		heard.append(String(_audio.music_state()["pack"]))
 	var _same := _t.eq("meeting %d: the harder half begins at the half of this fight, with its own tune" % meeting,
