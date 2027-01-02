@@ -332,6 +332,10 @@ var _park_share := 0.0
 var _park_loaded := -1.0
 var _park_patience := Patience.new()
 var _park_asked_ms := 0
+# Since when everything of the game is there, for the safety net of a first start.
+var _ready_since_ms := -1
+# It was ready once since Play. Then the run begins, whatever the driver finds to do after that.
+var _park_came := false
 var _pending_play_action := ""
 var _camp_wanted := false
 # Set for as long as the game runs. The card takes its own mark away once it has faded.
@@ -1028,6 +1032,11 @@ func _setup_gameplay_presentation() -> void:
 	add_child(module)
 	await module.setup(ctx, not test_mode and not AppShell.headless())
 	presentation = module
+	# The title's stage came while Camp is being shown.
+	@warning_ignore("unsafe_method_access")
+	if morning_playing() and camp_morning.covers() and presentation.title_stage != null:
+		@warning_ignore("unsafe_method_access")
+		presentation.title_stage.set_camp_walk(true)
 	if presentation != null and presentation.juice != null:
 		presentation.juice.localized_stop_sink = localized_hit_stop
 	if screens != null:
@@ -1456,7 +1465,7 @@ func _menu_step_once() -> void:
 			camp_morning = _take_script(CAMP_MORNING_PATH).new()
 			add_child(camp_morning)
 			camp_morning.setup(hub, self)
-			camp_morning.darkened.connect(_raise_first_park)
+			camp_morning.readied.connect(_raise_first_park)
 			hub.guests.append(CAMP_ANSWERS)
 		3:
 			script.watch(self)
@@ -2004,6 +2013,9 @@ func _process(delta: float) -> void:
 		_step_menu_music(delta)
 	if _camp_wanted:
 		_step_camp()
+	if morning_playing() and world != null:
+		@warning_ignore("unsafe_method_access")
+		world.raise_a_pipe_row()
 	if _gameplay_ready and _pending_pilot >= 0:
 		_step_morning()
 	if _gameplay_ready:
@@ -2345,6 +2357,7 @@ func pick_pilot(index: int) -> void:
 		_take_off(index)
 		return
 	_pending_pilot = index
+	_park_came = false
 	_pending_since_ms = Time.get_ticks_msec()
 	_step_morning()
 
@@ -2355,12 +2368,15 @@ func morning_playing() -> bool:
 
 # The day starts in Camp and goes on to the run. Whoever picks a pilot before Camp stands waits for the rest of
 # it, but not for long: then the run starts by itself.
+# On a computer's first start, if the park is still loading, Camp keeps the ball by the fire until it is ready.
 func _step_morning() -> void:
 	const FRAME_USEC := 9000
 	const PATIENCE_MS := 6000
 	# On a computer's first start the shaders compile during this wait, and nobody sees this scene a first time again.
 	const FIRST_PATIENCE_MS := 12000
 	var index := _pending_pilot
+	var cold := _first_start or first_draws != null
+	var comes: bool = cold and _park_still_comes()
 	var late := Time.get_ticks_msec() - _pending_since_ms > (FIRST_PATIENCE_MS if first_draws != null else PATIENCE_MS)
 	var up := false
 	if _menu_step < MENU_STEPS:
@@ -2371,21 +2387,49 @@ func _step_morning() -> void:
 		up = camp_hub.build_a_little()
 		while not up and not camp_hub.only_waits() and Time.get_ticks_usec() - from < FRAME_USEC:
 			up = camp_hub.build_a_little()
-	if not up and not late:
+	if not up and (comes or not late):
 		screens.wait_for_park(index)
 		screens.sync_play_waiting(true, camp_hub.how_built() if _menu_step >= MENU_STEPS else 0.0, CAMP_WAIT)
 		return
 	_pending_pilot = -1
 	screens.sync_play_waiting(false, 1.0)
-	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], _take_off.bind(index)):
-		_take_off(index)
+	var go := _take_off.bind(index)
+	var waits := Callable()
+	if comes:
+		go = _go_when_ready.bind(go)
+		waits = _park_still_comes
+	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, false, waits):
+		go.call()
+
+
+# Whether the first park is still on its way. Once everything is loaded, three minutes end it whatever is missing:
+# a safety net for a driver that never becomes free, not a time anybody is meant to wait.
+func _park_still_comes() -> bool:
+	const NET_MS := 180000
+	if _park_came or first_park().state != &"coming":
+		_park_came = true
+		return false
+	if _gameplay_ready and _ready_since_ms < 0:
+		_ready_since_ms = SimClock.display_msec()
+	return _ready_since_ms < 0 or SimClock.display_msec() - _ready_since_ms <= NET_MS
+
+
+func _go_when_ready(go: Callable) -> void:
+	while _park_still_comes():
+		await get_tree().process_frame
+	_listen_for_progress()
+	go.call()
 
 
 # The scene leaves the threads idle, and the first park's pipe works are the slowest thing behind the cover.
 func _raise_first_park() -> void:
 	var first = ctx.terrain.map_for(1)
 	if presentation != null and "park" in first:
-		presentation.raise_pipe_works(first.park.get("pipe_rows", []), ctx.terrain.still_height(1))
+		var rows: Array = first.park.get("pipe_rows", [])
+		@warning_ignore("unsafe_method_access")
+		presentation.raise_pipe_works(rows, ctx.terrain.still_height(1))
+		@warning_ignore("unsafe_method_access")
+		world.raise_pipes_ahead(rows, ctx.terrain.still_height(1))
 
 
 func _take_off(index: int) -> void:

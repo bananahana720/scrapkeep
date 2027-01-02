@@ -3,6 +3,7 @@ extends Node
 # The start of a day in Camp, before the first light: the cup on the bench, the clock on its post, two tins that
 # go into the ball, and the ball that rolls. It plays before a run and then calls whoever begins it. play() with
 # `short` shows the clock and the tins alone, in two seconds. Any key or button ends it at once.
+# While `waits` says that the run cannot begin yet, the ball stands by the fire and Camp lives on around it.
 # The picture stays Camp's until leave(), so that the caller can cover it first.
 
 const WorldLook := preload("res://src/presentation/world_look.gd")
@@ -12,23 +13,33 @@ const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const WorldSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Secrets := preload("res://src/core/secrets.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const Yard := preload("res://src/world/camp_yard.gd")
+const LaunchTake := preload("res://src/presentation/launch_take.gd")
+const Stir := preload("res://src/presentation/camp_stir.gd")
 
 # Over the menus and under the launch.
 const LAYER := 118
 const DARK_S := 0.35
 const SHORT_DARK_S := 0.10
 const LIGHT_S := 0.45
-# Under the dark every shot is drawn once, so that no cut waits for the card.
+# The dark between the title's living picture and the first one here, once that is ready.
+const SWAP_S := 0.10
+# Behind the title or under the dark every shot is drawn once, so that no cut waits for the card.
 const WARM_FRAMES := 2
 # A key that is still down from the menu does not count.
 const DEAF_S := 0.25
+# Nor does any while it is still darker than this: nobody has seen a picture yet.
+const STANDS_BELOW := 0.5
+# A slow computer steps through the scene slower than the clock. This long after its first picture it ends all the same.
+const LIMIT_MS := 14000
+const SHORT_LIMIT_MS := 5000
 # The longest the cup is looked at when the music brings no beat.
 const CUP_S := 3.3
 const CUP_ASKS_S := 0.75
 const CUP_AFTER_S := 0.95
 const CLOCK_S := 2.1
-const SHORT_CLOCK_S := 0.95
+const SHORT_CLOCK_S := 0.88
 const BALL_S := 3.5
 const SHORT_BALL_S := 0.78
 # Lens points of the first two shots in the metres of the stove's model, the third in the ball's: where the lens is,
@@ -88,16 +99,22 @@ const SOUNDS: Array[String] = ["camp_cup", "camp_clock", "camp_tin"]
 # What of the lent lamp goes back to how it was. Camp sets every lamp to its nominal energy in each frame, so that is lent too.
 const LENT: Array[StringName] = [&"position", &"light_color", &"light_energy", &"metadata/energy", &"omni_range", &"shadow_enabled"]
 
-# The picture is black and still for a few frames: the moment for work that would jerk it.
-signal darkened
+# All of it stands and nobody sees it yet: the moment for work that would jerk it.
+signal readied
 
-var _hub
-var _game
+var _hub: Variant
+var _game: Variant
 var _t := 0.0
 var _shot := ""
 var _short := false
 var _up := false
 var _dark_s := 0.0
+# Whether the title's picture lives on while this gets ready behind it, and what is still to be done for that.
+var _behind := false
+var _to_do: Array[Callable] = []
+# When the dark began, on the clock of the scene.
+var _dark_from := 0.0
+var _covered := false
 var _warm := 0
 var _ended := false
 var _then := Callable()
@@ -118,12 +135,26 @@ var _asked := false
 var _pulled := false
 var _punched := false
 var _clock_s := 0.0
+var _first_ms := 0
+var _hand_rest := 0.0
+var _waits := Callable()
+# How long the ball has stood waiting, whether somebody ended the scene meanwhile, and the line that says why.
+var _held_s := 0.0
+var _enough := false
+# Somebody pressed a key before the first picture stood.
+var _ends_soon := false
+var _line: LaunchTake.Preparation
+# What goes on meanwhile. Null until the ball has to wait, and for whoever wants less motion.
+var _stir: Stir
+var _live: Variant
+var _last_ms := 0
 var _cup_rest := Transform3D.IDENTITY
 var _tin_rest: Array[Transform3D] = []
 var _hid: Array[Node3D] = []
 
 
-func setup(hub, game) -> void:
+@warning_ignore_start("unsafe_method_access", "shadowed_variable")
+func setup(hub: Variant, game: Variant) -> void:
 	name = "CampMorning"
 	_hub = hub
 	_game = game
@@ -151,9 +182,39 @@ func seen() -> bool:
 	return _shot != ""
 
 
+# Whether Camp stands lit for the scene, behind the title and in the dark before its first picture too.
+func up() -> bool:
+	return _up
+
+
+# Whether the title is out of the picture.
+func covers() -> bool:
+	return _covered
+
+
+# Which picture stands: cup, clock or ball, none while it is dark.
+func shot() -> String:
+	return _shot if playing() else ""
+
+
+# What goes on in Camp just now while the ball waits, "" in the rests between and while nobody waits.
+func stirs() -> String:
+	return _stir.act() if _stir != null else ""
+
+
+# Who sits in the ball.
+func pilot() -> Resource:
+	return _pilot if playing() else null
+
+
+# Whether its first picture came out of the dark.
+func stands() -> bool:
+	return playing() and _shot != "" and _black.modulate.a <= STANDS_BELOW
+
+
 # `day` counts the mornings from 1: as many holes has the card once the lever came down. `then` is called once,
 # when the ball rolls or somebody presses a key. False while Camp cannot show it.
-func play(day: int, pilot: Resource, then: Callable, short := false) -> bool:
+func play(day: int, pilot: Resource, then: Callable, short := false, waits := Callable()) -> bool:
 	if playing() or not _hub.built or _hub.walking:
 		return false
 	_day = maxi(1, day)
@@ -166,6 +227,17 @@ func play(day: int, pilot: Resource, then: Callable, short := false) -> bool:
 	_warm = 0
 	_ended = false
 	_asked = false
+	_waits = waits
+	_held_s = 0.0
+	_enough = false
+	_ends_soon = false
+	_line = null
+	_covered = false
+	_to_do.clear()
+	_dark_from = 0.0
+	# The title is a picture of its own over the world. Without it the world would be seen getting ready.
+	var stage: Variant = _stage()
+	_behind = stage != null and stage.active
 	_pulled = false
 	_punched = false
 	_landed = 0
@@ -201,16 +273,22 @@ func leave() -> void:
 	set_process_input(false)
 	_layer.queue_free()
 	_layer = null
+	_line = null
+	_game.recapture_mouse()
 	if not _up:
 		return
+	while not _to_do.is_empty():
+		_to_do.pop_front().call()
 	_up = false
-	var beat = _game.ctx.deep_beat
+	_covered = false
+	var beat: Variant = _game.ctx.deep_beat
 	beat.struck.disconnect(_on_struck)
 	beat.in_scene = false
 	beat.drop()
 	_hub.yard.cup.transform = _cup_rest
 	_ripple(0.0)
 	_hub.yard.clock.find_child("Lever", true, false).rotation.x = 0.0
+	_hub.yard.clock.find_child("HandMinute", true, false).rotation.z = _hand_rest
 	mark(_day)
 	for k in _tin_rest.size():
 		_hub.yard.tins[k].transform = _tin_rest[k]
@@ -221,6 +299,10 @@ func leave() -> void:
 	_hid.clear()
 	_tins.clear()
 	_shell = {}
+	_live = null
+	if _stir != null:
+		_stir.leave()
+		_stir = null
 	for key in LENT:
 		_lamp.set(key, _lamp_was[key])
 	_ball.queue_free()
@@ -228,7 +310,7 @@ func leave() -> void:
 	_hub.darken_yard()
 	_game.camera.cam.current = true
 	_game.cover_park(false)
-	var stage = _stage()
+	var stage: Variant = _stage()
 	if stage != null:
 		stage.set_camp_walk(false)
 	_game.screens.show_again()
@@ -251,40 +333,123 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	_clock_s += delta
+	if _shot == "":
+		if _behind:
+			_step_behind()
+		else:
+			_step_dark()
+		return
+	_t += delta
+	var holds := _hold(delta)
+	_black.modulate.a = move_toward(_black.modulate.a, 0.0, delta / (LIGHT_S if _shot == "cup" else 0.12))
+	var motion: bool = not MotionPrefs.reduced_motion
+	_hub.lamps.flicker(_clock_s, motion)
+	var door_swings := _shot == "ball" and _t >= (SHORT_BALL_S if _short else BALL_S) - DOOR_S + _held_s
+	_hub.stove.step(delta, _clock_s, 0.0 if door_swings else INF if _stir == null else _stir.far_from_stove(), motion)
+	if _stir != null:
+		_stir.step(delta)
+	match _shot:
+		"cup": _step_cup(motion)
+		"clock": _step_clock()
+		"ball": _step_ball(delta, motion)
+	var now := SimClock.display_msec()
+	# The time it waits is not the scene's.
+	if holds:
+		_first_ms += now - _last_ms
+	_last_ms = now
+	# Shown only for as long as the park was not there, it does not keep the run a moment longer. Out of its rest the ball rolls off.
+	var over := _waits.is_valid() and not holds and (_held_s == 0.0 or _enough) and not _must_wait()
+	if over or now - _first_ms > (SHORT_LIMIT_MS if _short else LIMIT_MS):
+		_end()
+
+
+# Whether the ball has to stay where it is. The lens goes on to the wide picture of Camp all the same.
+func _hold(delta: float) -> bool:
+	var rolls_at := (SHORT_ROLLS_AT if _short else ROLLS_AT) + _held_s
+	if _shot != "ball" or _t < rolls_at or _t - delta > rolls_at + delta or not _must_wait():
+		if _line != null:
+			_line.hide()
+		return false
+	_held_s += _t - rolls_at
+	if _line == null:
+		_line = LaunchTake.Preparation.new()
+		_line.name = "WaitLine"
+		_line.counted = false
+		_line.total = 100
+		_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_layer.add_child(_line)
+		_line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		if not MotionPrefs.reduced_motion:
+			_stir = Stir.new(_hub, _live, _shell.get("animator"), _day)
+	_line.done = int(100.0 * _game.first_park().share)
+	_line.angle += delta * TAU * float(not MotionPrefs.reduced_motion)
+	_line.queue_redraw()
+	return true
+
+
+func _must_wait() -> bool:
+	return _waits.is_valid() and bool(_waits.call())
+
+
+func _step_behind() -> void:
+	if not _up:
+		_up = true
+		_to_do = _pieces()
+	if not _to_do.is_empty():
+		_to_do.pop_front().call()
+		return
+	if not _warm_up():
+		_dark_from = _clock_s
+		return
+	_black.modulate.a = clampf((_clock_s - _dark_from) / SWAP_S, 0.0, 1.0)
+	if _black.modulate.a >= 1.0:
+		_cover()
+		_begin()
+
+
+func _step_dark() -> void:
 	if not _up:
 		_dark_s = SHORT_DARK_S if _short else DARK_S
 		_black.modulate.a = clampf(_clock_s / _dark_s, 0.0, 1.0)
 		if _clock_s >= _dark_s and not _ended:
-			_set_up()
-		return
-	if _shot == "":
-		_warm_up()
-		return
-	_t += delta
-	_black.modulate.a = move_toward(_black.modulate.a, 0.0, delta / (LIGHT_S if _shot == "cup" else 0.12))
-	var motion: bool = not MotionPrefs.reduced_motion
-	_hub.lamps.flicker(_clock_s, motion)
-	_hub.stove.step(delta, _clock_s, 0.0 if _shot == "ball" and _t >= (SHORT_BALL_S if _short else BALL_S) - DOOR_S else INF, motion)
-	match _shot:
-		"cup": _step_cup()
-		"clock": _step_clock()
-		"ball": _step_ball(delta, motion)
+			_up = true
+			_cover()
+			for piece in _pieces():
+				piece.call()
+	elif _warm_up():
+		_begin()
 
 
-func _set_up() -> void:
-	_up = true
+# The title goes. Under the dark, for what stands behind it is seen from here on.
+func _cover() -> void:
+	_covered = true
 	var screens = _game.screens
 	var seat: Control = screens.release_cockpit()
 	if seat != null:
 		seat.queue_free()
 	screens.visible = false
-	var stage = _stage()
+	var stage: Variant = _stage()
 	if stage != null:
 		stage.set_camp_walk(true)
+
+
+# Each is one frame's work while somebody still looks at the title.
+func _pieces() -> Array[Callable]:
+	var pieces: Array[Callable] = [_light_camp, _clear_camp, _lend_lamp, _stand_ball]
+	for sound: String in (["camp_clock", "camp_tin"] if _short else SOUNDS):
+		pieces.append(func() -> void: WorldSound.stream(sound))
+	pieces.append(_stand_lens)
+	return pieces
+
+
+func _light_camp() -> void:
 	# A quick player is here before the title's stage stands, and nobody else lifts the cover then.
 	_game.cover_park(false)
 	_hub.light_yard(WorldLook.CAMP_DAWN)
 	_hub.stove.rest()
+
+
+func _clear_camp() -> void:
 	_cup_rest = _hub.yard.cup.transform
 	_tin_rest.clear()
 	for tin: Node3D in _hub.yard.tins:
@@ -295,35 +460,49 @@ func _set_up() -> void:
 		if one.visible:
 			one.visible = false
 			_hid.append(one)
-	# Camp has six lamps and never a seventh: the one over the counter far off burns here instead.
+	_card(_day - 1, 0.0)
+	var hand: Node3D = _hub.yard.clock.find_child("HandMinute", true, false)
+	_hand_rest = hand.rotation.z
+	hand.rotation.z = deg_to_rad(6.0)
+
+
+# Camp has six lamps and never a seventh: the one over the counter far off burns here instead.
+func _lend_lamp() -> void:
 	_lamp = _hub.lamps.of("moss")
 	for key in LENT:
 		_lamp_was[key] = _lamp.get(key)
 	_lamp.shadow_enabled = true
+
+
+func _stand_lens() -> void:
 	_lens = Camera3D.new()
 	_lens.name = "MorningLens"
 	_lens.near = 0.04
 	_lens.far = 2400.0
 	_hub.root.add_child(_lens)
-	_stand_ball(stage)
-	_card(_day - 1, 0.0)
-	_hub.yard.clock.find_child("HandMinute", true, false).rotation.z = deg_to_rad(6.0)
-	for sound: String in SOUNDS:
-		WorldSound.stream(sound)
 	_game.ctx.deep_beat.in_scene = true
 	_game.ctx.deep_beat.struck.connect(_on_struck)
 	_lens.current = true
 
 
-func _warm_up() -> void:
+# True once every shot was drawn.
+func _warm_up() -> bool:
 	if _warm == 0:
-		darkened.emit()
-	var shots: Array = SHOTS.keys()
-	if _warm < shots.size() * WARM_FRAMES:
-		_look(shots[_warm / WARM_FRAMES])
-		_warm += 1
-		return
+		readied.emit()
+	var shots: Array = ["clock", "ball"] if _short else SHOTS.keys()
+	if _warm >= shots.size() * WARM_FRAMES:
+		return true
+	_look(shots[_warm / WARM_FRAMES])
+	_warm += 1
+	return false
+
+
+func _begin() -> void:
+	_first_ms = SimClock.display_msec()
+	_last_ms = _first_ms
 	_cut("clock" if _short else "cup")
+	if _ends_soon:
+		_end()
 
 
 func _cut(shot: String) -> void:
@@ -361,13 +540,14 @@ func _ball_rest() -> Transform3D:
 	return Transform3D(Basis.looking_at(way), _hub.root.global_position + at)
 
 
-func _stand_ball(stage) -> void:
+func _stand_ball() -> void:
 	_ball = Node3D.new()
 	_ball.name = "MorningBall"
 	_hub.root.add_child(_ball)
 	_ball.global_transform = _ball_rest()
 	_ball.add_child(_shade())
-	if stage == null or _pilot == null:
+	var stage: Variant = _stage()
+	if stage == null or not stage.has_method("seat_shell") or _pilot == null:
 		return
 	_shell = stage.seat_shell(_ball, String(stage.PILOT_ALIASES.get(String(_pilot.id), String(_pilot.id))), _pilot.color)
 	if _shell.is_empty():
@@ -377,6 +557,7 @@ func _stand_ball(stage) -> void:
 		_shell.pilot.process_mode = Node.PROCESS_MODE_ALWAYS
 		var live: SkeletonModifier3D = PilotLiveliness.attach(_shell.pilot, String(_pilot.id))
 		if live != null:
+			_live = live
 			HeroAssets.bind_cockpit(live, _shell.pod)
 			live.set("reduced_motion_override", 1 if MotionPrefs.reduced_motion else 0)
 	for k in TINS.size():
@@ -442,7 +623,7 @@ func _shade() -> Decal:
 	return shade
 
 
-func _step_cup() -> void:
+func _step_cup(motion: bool) -> void:
 	if not _asked and _t >= CUP_ASKS_S:
 		_asked = true
 		_game.ctx.deep_beat.fall("", Vector3.INF, 0.8)
@@ -450,7 +631,8 @@ func _step_cup() -> void:
 	var since := 0.0
 	for k in _blows.size():
 		since = _t - _blows[k]
-		shaken += [0.7, 1.0][mini(k, 1)] * exp(-since * 5.2)
+		if motion:
+			shaken += [0.7, 1.0][mini(k, 1)] * exp(-since * 5.2)
 	var hop := absf(sin(since * 61.0)) * shaken
 	var turn := Basis.from_euler(Vector3(0.050 * sin(since * 83.0), 0.030 * sin(since * 23.0), 0.045 * sin(since * 97.0 + 0.7)) * shaken)
 	_hub.yard.cup.transform = Transform3D(turn * _cup_rest.basis, _cup_rest.origin + Vector3(0.0018 * sin(since * 71.0) * shaken, 0.0045 * hop, 0.0))
@@ -516,17 +698,19 @@ func _step_ball(delta: float, motion: bool) -> void:
 				_landed += 1
 				WorldFxAnchor.sound_once("camp_tin", _hub.root, _ball.global_position)
 			dip += exp(-(_t - lands) * DIP_REST) * sin((_t - lands) * DIP_RATE)
-	var rolls := maxf(0.0, _t - (SHORT_ROLLS_AT if _short else ROLLS_AT))
+	var rolls := maxf(0.0, _t - _held_s - (SHORT_ROLLS_AT if _short else ROLLS_AT))
 	var gone := 0.5 * PULL * rolls * rolls
 	var rest := _ball_rest()
 	var at := rest.origin + -rest.basis.z * gone
 	var here: Vector3 = at - _hub.root.global_position
 	at.y = _hub.root.global_position.y + _hub.land.height(here.x, here.z) + BALL_R
 	_ball.global_position = at - Vector3.UP * (DIP_M * dip if motion else 0.0)
+	if _stir != null:
+		_ball.global_basis = rest.basis * Basis(Vector3.BACK, _stir.rock)
 	if not _shell.is_empty():
 		_shell.core.basis = Basis(Vector3.RIGHT, -gone / BALL_R) * Basis.from_scale(_shell.core.basis.get_scale())
 	_rise(rest, at - rest.origin, motion)
-	if _t >= (SHORT_BALL_S if _short else BALL_S):
+	if _t >= (SHORT_BALL_S if _short else BALL_S) + _held_s:
 		_end()
 
 
@@ -538,6 +722,8 @@ func _rise(rest: Transform3D, gone: Vector3, motion: bool) -> void:
 	var near: Dictionary = SHOTS.ball
 	var follow := gone * share * FOLLOWS
 	var eye: Vector3 = (near.eye as Vector3).lerp(CHASE.eye, share)
+	if _stir != null:
+		eye = _stir.drift(eye)
 	var to: Vector3 = (near.to as Vector3).lerp(CHASE.to, share)
 	_lens.global_position = rest * eye + follow
 	_lens.look_at(rest * to + follow)
@@ -547,11 +733,29 @@ func _rise(rest: Transform3D, gone: Vector3, motion: bool) -> void:
 func _end() -> void:
 	if _ended:
 		return
+	if _must_wait():
+		_wait_by_the_fire()
+		return
 	_ended = true
 	var then := _then
 	_then = Callable()
 	if then.is_valid():
 		then.call()
+
+
+# A key ends the telling, not the work behind it: straight to the ball beside the stove, with everything in it.
+# One that comes while Camp is still getting ready waits until it is.
+func _wait_by_the_fire() -> void:
+	if _shot == "":
+		_ends_soon = true
+		return
+	if _enough:
+		return
+	_enough = true
+	if _shot != "ball":
+		_cut("ball")
+	_landed = _tins.size()
+	_t = maxf(_t, (SHORT_ROLLS_AT if _short else ROLLS_AT) + _held_s)
 
 
 func _stage() -> Variant:
