@@ -143,7 +143,9 @@ func _push(hold: bool) -> Dictionary:
 		await _sim(0.4)
 	_pushes = 0
 	# With the plant, what the wall offers counts as drawn.
-	var early: bool = not hold and (ind.shapes.values().any(Indicator.is_aim) or T.plant_active("--plant-early") and not _player.kit.vault_aim.is_empty())
+	var drawn: Dictionary = ind.shapes
+	var offer: Dictionary = _player.kit.vault_aim
+	var early: bool = not hold and (drawn.values().any(Indicator.is_aim) or T.plant_active("--plant-early") and not offer.is_empty())
 	_source.press = {"jump_pressed": true}
 	var out := {"early": early, "pushes": 0, "frames": 0, "along": 1.0, "out": 1.0, "near": INF, "far": 0.0, "colours": 0, "own": true, "seconds": 0.0, "left": false}
 	for i in Engine.physics_ticks_per_second:
