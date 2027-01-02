@@ -395,17 +395,17 @@ func _check_tally_merge() -> void:
 # A far profile, walked with nothing but keys and pad through the root viewport.
 func _check_real_input(codex: Codex) -> void:
 	var far := Profile.new(_game.storage_dir.path_join("far.json"))
-	far.load_profile()
+	var _fresh := far.load_profile()
 	var every: Array = codex.entries()
 	for i in every.size():
 		var entry: Dictionary = every[i]
 		var id: String = entry["id"]
 		if i % 3 != 2:
-			codex.mark_known(id)
+			var _met := codex.mark_known(id)
 	for chapter: Dictionary in PilotStory.CHAPTERS:
 		if int(chapter["num"]) <= 2:
 			var first: String = chapter["accepts"][0]
-			far.earn(first, 1.0)
+			var _won := far.earn(first, 1.0)
 	far.set_stat("habit.runs_total", 9.0)
 	far.set_stat("habit.trade_risk", 4.0)
 	far.set_stat("habit.runs_cursed", 2.0)
