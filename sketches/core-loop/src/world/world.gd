@@ -310,8 +310,8 @@ func setup(ctx_ref, staged := false) -> void:
 	launch.name = "Launch"
 	ctx.root.add_child(launch)
 	launch.setup()
-	if ctx.player != null and ctx.player.has_signal("put_elsewhere"):
-		ctx.player.put_elsewhere.connect(let_ride_go)
+	if ctx.player != null:
+		SignalWire.listen(ctx.player, "put_elsewhere", let_ride_go)
 	_setup_gorge()
 	if staged:
 		await get_tree().process_frame
