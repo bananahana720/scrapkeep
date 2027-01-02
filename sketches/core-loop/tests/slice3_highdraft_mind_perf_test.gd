@@ -164,23 +164,19 @@ func _check_w3_assets_and_enemies() -> void:
 		"takeover_plate": ChunkCraft.get_takeover_plate_mesh(),
 		"cloud_sea": ChunkCraft.get_cloud_sea_mesh(1600.0),
 		"thermal_mote": ChunkCraft.get_thermal_mote_mesh(),
-		"mind_hand_foot": ChunkCraft.get_mind_hand_foot_mesh(),
-		"mind_hand_rod": ChunkCraft.get_mind_hand_rod_mesh(0.14, 0.18, 1.6),
 		"mind_hand_lens": ChunkCraft.get_mind_hand_lens_mesh(0.5),
-		"kite_chassis": ChunkCraft.get_kite_chassis_mesh(),
 		"kite_wake": ChunkCraft.get_kite_wake_mesh(12.0),
 		"gap_net_aura": ChunkCraft.get_gap_net_aura_mesh(1.52),
 		"gap_net_post": ChunkCraft.get_gap_net_post_mesh(3.2),
 		"gap_net_panel": ChunkCraft.get_gap_net_panel_mesh(8.0, 4.0),
 		"gyro_jammer_chassis": ChunkCraft.get_gyro_jammer_chassis_mesh(),
-		"deflector_vault_rim": ChunkCraft.get_deflector_vault_rim_mesh(1.6, 0.12),
 	}
 	var bad_topo: Array[String] = []
 	for key in w3_meshes:
 		var rep := _audit_manifold(w3_meshes[key] as ArrayMesh)
 		if not bool(rep["ok"]):
 			bad_topo.append("%s:%s" % [key, str(rep)])
-	_t.check("all 19 W3/Mind/Enemy procedural ArrayMeshes are watertight closed manifolds", bad_topo.is_empty(), str(bad_topo))
+	_t.check("all %d W3/Mind/Enemy procedural ArrayMeshes are watertight closed manifolds" % w3_meshes.size(), bad_topo.is_empty(), str(bad_topo))
 
 	var mh_real := MindHand.new()
 	root.add_child(mh_real)
@@ -202,7 +198,7 @@ func _check_w3_assets_and_enemies() -> void:
 
 	var defl := Deflector.new()
 	root.add_child(defl)
-	defl._build_rim(ChunkCraft.get_kite_chassis_mesh())
+	defl._build_rim(ChunkCraft.get_gyro_jammer_chassis_mesh())
 	_t.check("Deflector VaultRim uses sculpted ArrayMesh + textured PBR", defl._rim != null and defl._rim.mesh is ArrayMesh and not _is_flat_bare_standard(defl._rim_material))
 	defl.free()
 

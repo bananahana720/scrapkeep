@@ -3,6 +3,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")
+const WavPeak := preload("res://tests/support/wav_peak.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
@@ -120,7 +121,7 @@ func _check_patch_pilot() -> void:
 	for id in patch_cues:
 		_t.check("patch: %s has recipe and trim" % id, SfxBank.has_recipe(id) and SfxBank.plays_own(id))
 		var wav := SfxBank.stream(id)
-		_t.check("patch: %s bakes non-silent" % id, wav != null and Synth.wav_peak(wav) >= 0.1, id)
+		_t.check("patch: %s bakes non-silent" % id, wav != null and WavPeak.of(wav) >= 0.1, id)
 	for motif in ["patch", "line_splicer"]:
 		_t.eq("patch (%s): class_motif resolves to patch_ready" % motif, Rows.resolve("class_motif", {"motif": motif}), "patch_ready")
 		_t.eq("patch (%s): class_break resolves to patch_break" % motif, Rows.resolve("class_break", {"motif": motif}), "patch_break")
@@ -202,7 +203,7 @@ func _check_world_foley() -> void:
 			var id := FoleyAudio.world_foley_id(world, kind)
 			_t.check("world foley %s has recipe and trim" % id, SfxBank.has_recipe(id) and SfxBank.TRIM_DB.has(id))
 			var wav := FoleyAudio.world_foley_stream(world, kind)
-			_t.check("world foley %s streams non-silent" % id, wav != null and Synth.wav_peak(wav) >= 0.1)
+			_t.check("world foley %s streams non-silent" % id, wav != null and WavPeak.of(wav) >= 0.1)
 			renders[id] = SfxBank.samples(id)
 	var _own := _t.eq("each of 4 worlds has its own valve, gate and contraption", renders.size(), 12)
 	_t.eq("all 12 valve/gate/contraption foley cues are distinct", validate_acoustic_set(renders), [])

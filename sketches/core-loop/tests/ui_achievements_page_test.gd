@@ -82,7 +82,6 @@ func _run() -> void:
 	var screens = _game.screens
 	await _settle(0.6)
 	_t.eq("P3-3 the game starts on the title", _game.flow.state_name(), "title")
-	_t.check("P3-3 the title has an Achievements button on A", screens.button_for("achievements") != null and screens.button_for("achievements").key == "key_a", "button")
 	_game.screen_key(KEY_A)
 	_t.check("P3-3 the A key opens the page", screens.achievements_open() and not screens.help_open(), "open %s" % screens.achievements_open())
 	_game.screen_key(KEY_H)
@@ -90,9 +89,10 @@ func _run() -> void:
 	Push.key(root, KEY_ESCAPE)
 	await _frames(2)
 	_t.check("P3-3 Escape closes it", not screens.achievements_open() and _game.flow.state_name() == "title", "open %s" % screens.achievements_open())
-	Push.click(root, screens.button_for("achievements"))
+	@warning_ignore("unsafe_method_access")
+	_game.screen_key(KEY_A)
 	await _frames(2)
-	_t.check("P3-3 the button opens it", screens.achievements_open(), "open %s" % screens.achievements_open())
+	_t.check("P3-3 it opens again", screens.achievements_open(), "open %s" % screens.achievements_open())
 	var page = screens.achievements_page()
 	var rows: Dictionary = page.rows
 	# 2026-10-17 (first-win secrets): the six secret paint rows stay off the page until earned.

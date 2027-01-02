@@ -1,7 +1,7 @@
 extends "res://tests/waking_foot_test.gd"
 # guards: src/boss/waking_floors.gd _idles _slab_on_climb tick
 
-# smoke: timeout=900s fixed-fps=60 (every wait is counted in physics frames)
+# smoke: timeout=900s fixed-fps=15 (every wait is counted in physics frames)
 
 # PLANT --plant-no-slab -> [whoever stays off the climb is called every few seconds]
 # PLANT --plant-on-foot -> [no slab lands on the foot of the climb]

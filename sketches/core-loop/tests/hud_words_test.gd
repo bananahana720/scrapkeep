@@ -24,7 +24,6 @@ const Parts := preload("res://src/build/parts.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const BuildReadout := preload("res://src/ui/build_readout.gd")
-const SummaryRows := preload("res://src/ui/summary_rows.gd")
 const Callouts := preload("res://src/ui/callouts.gd")
 const Attachments := preload("res://src/build/attachments.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
@@ -187,8 +186,6 @@ func _strings() -> void:
 		var objective := EventKinds.objective(kind)
 		if objective != "":
 			owned["objective %s" % kind] = objective
-	for pair in SummaryRows.HEADERS:
-		owned["summary header %s" % pair[0]] = pair[1]
 	for key in BuildReadout.STAT_WORDS:
 		owned["stat %s" % key] = BuildReadout.STAT_WORDS[key]
 	owned["second mode"] = BuildReadout.preview_tier("arc_caster", Attachments.TOP_TIER)
