@@ -1314,7 +1314,8 @@ static func changes_at(members: Array, centre: Vector3, lod: int, low := false) 
 	for inst: Dictionary in members:
 		var size := maxf(2.0 * float(inst["radius"]), float(inst["height"]))
 		var own := maxf(float(NEAREST_M[lod]), float(CHANGES[lod]) * size * (LOW_RANGE_SCALE if low else 1.0))
-		end = maxf(end, own + centre.distance_to(inst["pos"] as Vector3))
+		var at: Vector3 = inst["pos"]
+		end = maxf(end, own + centre.distance_to(at))
 	return end
 
 
