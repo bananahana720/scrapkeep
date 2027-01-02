@@ -3,6 +3,7 @@ import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { isMain, REPO_ROOT } from "./lib/cli.mjs";
+import { firstError } from "./lib/exit-noise.mjs";
 import { launch, played } from "./lib/play-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
@@ -30,8 +31,8 @@ const carries = (log) =>
   [...log.matchAll(/^self-play: carry stage=\d+ (.*)$/gm)].map(([, held]) => held.trim());
 
 // quirk: both games write what the ball holds as park N begins, the one that is closed there and the one that goes on.
-export function faultOf(log, code, leg, stages, before = "") {
-  const error = log.match(/^(?:SCRIPT ERROR|SHADER ERROR|ERROR): .*$/m)?.[0];
+export function faultOf(log, code, leg, stages, before = "", platform = process.platform) {
+  const error = firstError(log, platform);
   if (error) return error;
   const said = log.match(
     /^self-play: (?:no Continue|stalled|run ended|ending stalled|menus stalled).*$/m,
