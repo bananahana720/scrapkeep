@@ -1237,7 +1237,7 @@ func _crews_answer() -> void:
 		cases.append(["fight_over", detail])
 	for crew: String in Director.CREWS:
 		var mine: Array = LineRows.ROWS.filter(func(row: Dictionary) -> bool: return row.speaker == crew)
-		var acts: Array = mine[0].get("act", [1])
+		var acts: Array = (mine[0] as Dictionary).get("act", [1])
 		var scene := _scene({"crew": crew, "act": acts[0], "free_marks": true})
 		for case: Array in cases:
 			for boss: String in ["", "waking"]:
