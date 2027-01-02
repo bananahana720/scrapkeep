@@ -43,6 +43,7 @@ func _run() -> void:
 	var made := LoosePaint.made()
 	rig.puff(at)
 	rig.shatter_rock(rig.make_load(true))
+	rig.shatter_rock(rig.make_load(false))
 	rig.show_event({"kind": Hoist.CHIPPED, "left": Hoist.PROP_CHIPS - 1})
 	rig.break_deck()
 	var flying := get_nodes_in_group(LoosePaint.PIECES).filter(func(one: Node) -> bool: return rig.is_ancestor_of(one))
