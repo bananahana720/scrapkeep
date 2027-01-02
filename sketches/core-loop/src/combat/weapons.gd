@@ -500,7 +500,8 @@ const CLOAK_CRIT := 2.0
 
 const PIN_MIN_SPEED := 6.0
 const PIN_RADIUS := 1.2
-# A thrown machine passes by one that is further above or below it. A throw down a slope flies up to 3.6 m over the one it hits.
+# A thrown machine flies over one that is further below it. Down a slope a throw passes up to 3.6 m over the one it hits.
+# What is above it is hit at any height: a throw goes for a kite drone too, and hardly rises.
 const PIN_HEIGHT := 6.0
 const PIN_BASE := 8.0
 const PIN_PER_SPEED := 0.5
