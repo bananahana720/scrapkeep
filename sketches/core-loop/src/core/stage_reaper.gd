@@ -1,5 +1,7 @@
 extends RefCounted
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
+
 const HOLDER_NAME := "FreedStageContent"
 const DEFAULT_BUDGET_USEC := 1200
 const BUDGET_FRAME_META := "_stage_reap_frame"
@@ -82,10 +84,10 @@ static func let_go_of_lamps(root: Node, leave: Callable) -> void:
 	views.append(root)
 	var bare := views.filter(func(view: Node) -> bool: return view is GeometryInstance3D and view.layers == 0)
 	for view: GeometryInstance3D in bare:
-		view.layers = 1
+		PictureLayers.put(view, 1)
 	leave.call()
 	for view: GeometryInstance3D in bare:
-		view.layers = 0
+		PictureLayers.put(view, 0)
 
 
 static func take(host: Node, nodes: Array, budget_usec := DEFAULT_BUDGET_USEC) -> void:
