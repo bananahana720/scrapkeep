@@ -226,26 +226,19 @@ func _events() -> void:
 	await _open("a second part", func(): _game.run.add_part(COMMON, "drop"))
 	await _over("with another part gained on the way")
 
-	_none()
-	_game.run.add_part(ONE, "drop")
-	await _frames(3)
-	_all_worn("without a flight it is worn at once")
-	# One more than the ball can hold is not worn, and the one it wears stays in sight.
-	_fly(ONE)
-	await _frames(3)
-	_t.eq("one too many hides nothing", [_game.build.accretion.piece_count(), _hidden()], [1, 0])
-	await _over("when one too many has landed")
-
-	_none()
-	_game.run.add_part(COMMON, "drop")
-	await _frames(3)
-	_fly(COMMON)
-	await _frames(3)
-	_t.eq("of two alike only the flying one is missing", [_game.build.accretion.piece_count(), _hidden()], [2, 1])
-	_fly(COMMON)
-	await _frames(3)
-	_t.eq("two alike on the way, the worn one stays", [_game.build.accretion.piece_count(), _hidden()], [3, 2])
-	await _over("after both have landed")
+	# One more than the ball can hold (ONE) hides nothing. Of a part that stacks (COMMON) only the flying ones are missing.
+	for one: String in [ONE, COMMON]:
+		_none()
+		_game.run.add_part(one, "drop")
+		await _frames(3)
+		_all_worn("%s: without a flight it is worn at once" % one)
+		var counts: Array[int] = [1] if one == ONE else [2, 3]
+		for held: int in counts:
+			_fly(one)
+			await _frames(3)
+			_t.eq("%s: with one more on the way, %d held and the worn one stays" % [one, held],
+				[_game.build.accretion.piece_count(), _hidden()], [held, held - 1])
+		await _over("%s: after all have landed" % one)
 
 	_none()
 	await _open("a fight", func(): _game.flow.begin_fight())
