@@ -1,0 +1,55 @@
+name: A batch goes first
+
+# A batch plays the tests of every pull request it carries, so their own runs end here and leave it their machines.
+# It takes their place in the line, as let-go.yml does. That needs no right to write, and no machine but the first.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  named:
+    name: Read which pull requests are inside
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && (startsWith(github.head_ref, 'claude/batch-') || startsWith(github.head_ref, 'claude/join-batch-'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      carried: ${{ steps.inside.outputs.carried }}
+    steps:
+      - name: Checkout the line's script only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            scripts/ci/batch-heads.mjs
+            scripts/ci/line.mjs
+            scripts/lib/cli.mjs
+          sparse-checkout-cone-mode: false
+          fetch-tags: false
+          persist-credentials: false
+
+      - name: Name them
+        id: inside
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/ci/line.mjs inside >> "$GITHUB_OUTPUT"
+
+  take-over:
+    name: Take the place of ${{ matrix.number }}
+    needs: named
+    if: needs.named.outputs.carried != '[]'
+    strategy:
+      matrix:
+        number: ${{ fromJson(needs.named.outputs.carried) }}
+    concurrency:
+      group: ci-CI-pr-${{ matrix.number }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/nothing.yml

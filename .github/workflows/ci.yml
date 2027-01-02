@@ -46,8 +46,11 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     outputs:
       draft: ${{ steps.draft.outputs.draft }}
+      carried: ${{ steps.line.outputs.carried }}
+      places: ${{ steps.line.outputs.places }}
       full: ${{ steps.select.outputs.full }}
       lint: ${{ steps.select.outputs.lint }}
       docs: ${{ steps.select.outputs.docs }}
@@ -85,6 +88,22 @@ jobs:
           [[ "$draft" == true || "$draft" == false ]]
           printf 'draft=%s\n' "$draft" >> "$GITHUB_OUTPUT"
 
+      # GitHub has no priority. So the single pull requests share a few places, and the other machines are free for a batch.
+      # One that an open batch already carries plays nothing: the batch plays it.
+      - name: Take a place in the line
+        id: line
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GOES_FIRST: ${{ contains(github.event.pull_request.labels.*.name, 'goes-first') }}
+        run: node scripts/ci/line.mjs place >> "$GITHUB_OUTPUT"
+
       - name: Classify diff
         id: select
         shell: bash
@@ -93,9 +112,14 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          CARRIED: ${{ steps.line.outputs.carried }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" == "pull_request" && "${CHANGED_FILES:-0}" -gt 0 && "${CHANGED_FILES:-0}" -le 3000 ]]; then
+          if [[ -n "$CARRIED" ]]; then
+            printf '%s=false\n' full lint docs node godot ready models >> "$GITHUB_OUTPUT"
+            printf 'godot_shards=1\ngodot_matrix=[1]\n' >> "$GITHUB_OUTPUT"
+            echo "Batch #$CARRIED carries this commit and plays its tests." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$EVENT_NAME" == "pull_request" && "${CHANGED_FILES:-0}" -gt 0 && "${CHANGED_FILES:-0}" -le 3000 ]]; then
             gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files?per_page=100" \
               --paginate --jq '.[] | .filename, (.previous_filename // empty)' \
               | node scripts/ci/affected.mjs --stdin --github-output "$GITHUB_OUTPUT"
@@ -262,6 +286,9 @@ jobs:
     name: Model geometry checks (L33-L37)
     needs: changes
     if: needs.changes.outputs.models == 'true'
+    concurrency:
+      group: ${{ fromJson(needs.changes.outputs.places).models }}
+      queue: max
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
@@ -319,6 +346,9 @@ jobs:
     name: Node unit tests (${{ matrix.shard }}/2)
     needs: changes
     if: needs.changes.outputs.node == 'true'
+    concurrency:
+      group: ${{ fromJson(needs.changes.outputs.places).node[strategy.job-index] }}
+      queue: max
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 7
     env:
@@ -459,6 +489,9 @@ jobs:
     # The check every session passes before it hands work over (scripts/ready.mjs), here with everything in it. A session
     # in the cloud may have no hooks, so this is where nobody gets past it.
     if: needs.changes.outputs.ready == 'true' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/t3/trunk'))
+    concurrency:
+      group: ${{ fromJson(needs.changes.outputs.places).ready }}
+      queue: max
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     # Without an import cache the first import takes up to 20 minutes by itself.
     timeout-minutes: 30
@@ -582,6 +615,9 @@ jobs:
       && (github.event_name == 'pull_request' || github.event_name == 'push')
       && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && startsWith(github.event.pull_request.head.ref, 'stage/'))
       && !(github.event_name == 'pull_request' && needs.changes.outputs.draft == 'true' && github.base_ref != 'main')
+    concurrency:
+      group: ${{ fromJson(needs.changes.outputs.places).games[strategy.job-index] }}
+      queue: max
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     # A clean import on a push takes up to 20 minutes by itself.
     timeout-minutes: 45
@@ -757,6 +793,9 @@ jobs:
       && github.event_name == 'pull_request'
       && needs.godot-affected.result == 'success'
       && needs.godot-affected.outputs.owed != '[]'
+    concurrency:
+      group: ${{ fromJson(needs.changes.outputs.places).games[strategy.job-index] || format('run-{0}-long-{1}', github.run_id, strategy.job-index) }}
+      queue: max
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
     strategy:
@@ -939,7 +978,7 @@ jobs:
 
   ci-gate:
     # Into main the name stays the one that the branch rule asks for.
-    name: ${{ needs.changes.outputs.draft == 'true' && github.base_ref != 'main' && 'CI gate for a draft (the batch that joins it plays the affected Godot tests)' || 'CI gate' }}
+    name: ${{ needs.changes.outputs.carried && format('CI gate for a part of batch {0} (the batch plays its tests)', needs.changes.outputs.carried) || needs.changes.outputs.draft == 'true' && github.base_ref != 'main' && 'CI gate for a draft (the batch that joins it plays the affected Godot tests)' || 'CI gate' }}
     needs: [changes, lint, docs, node-tests, model-check, godot-ready, godot-affected, godot-owed, godot-full]
     # A newer push cancels this run. With always() the gate still waited for a free machine then, up to 21 minutes, and
     # the newer run waited behind it. Into main it stays: there the gate is a required check, and a skipped one passes.
