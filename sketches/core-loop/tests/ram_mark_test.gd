@@ -58,8 +58,8 @@ func _yard() -> void:
 func _shoot(shots: Array, source := "weapon", enemy := _marked) -> void:
 	_game.combat.note_shots(shots)
 	if T.plant_active("--plant-off"):
-		_game.combat.ram_mark._loaded_until = -INF
-	_game.combat._hit(enemy, "arc", 2.0, Vector3.BACK, 0.0, "", source)
+		_game.combat.ram_mark.clear()
+	_game.combat.apply_kit_hit(enemy, "arc", 2.0, Vector3.BACK, {"source": source})
 
 
 func _timed_shot() -> void:
@@ -102,8 +102,8 @@ func _shots(hz: int) -> void:
 	_t.check(label + "nor does half a charge", _left() == 0.0)
 	_shoot([{"kind": Driver.SHOT_STAMP}], "item_proc")
 	_t.check(label + "what an item strikes takes no mark", _left() == 0.0)
-	_game.combat._hit(_others[0], "arc", 2.0, Vector3.BACK, 0.0, "", "weapon")
-	_game.combat._hit(_marked, "arc", 2.0, Vector3.BACK, 0.0, "", "weapon")
+	_game.combat.apply_kit_hit(_others[0], "arc", 2.0, Vector3.BACK, {"source": "weapon"})
+	_game.combat.apply_kit_hit(_marked, "arc", 2.0, Vector3.BACK, {"source": "weapon"})
 	_t.check(label + "one shot marks one machine, the first it hits", _left(_others[0]) > 2.9 and _left() == 0.0)
 	_game.combat.ram_mark.clear()
 	_game.combat.note_shots([{"kind": Driver.SHOT_STAMP}])

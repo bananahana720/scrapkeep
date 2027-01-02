@@ -153,7 +153,14 @@ func _drop(id: int) -> void:
 		_spare.append(mark.ring)
 
 
+# A sign in the air takes no light, so its colours stay what they mean.
+const SIGN := "shader_type spatial; render_mode unshaded, cull_disabled, shadows_disabled; void fragment(){ ALBEDO = COLOR.rgb; }"
+
 static var _mesh: ArrayMesh
+
+
+static func reset_for_tests() -> void:
+	_mesh = null
 
 
 # Cream is "hit here". Three long arrows point at the machine, with a dark rim that holds on pale ground.
@@ -166,11 +173,9 @@ static func view() -> MeshInstance3D:
 			_arrow(surface, way, 0.72, 1.58, 0.28, 0.0, Palette.STEEL_PLATE)
 			_arrow(surface, way, 0.86, 1.5, 0.18, 0.02, Palette.LEDGER_CREAM)
 		_mesh = surface.commit()
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		material.vertex_color_use_as_albedo = true
-		material.vertex_color_is_srgb = true
+		var material := ShaderMaterial.new()
+		material.shader = Shader.new()
+		material.shader.code = SIGN
 		_mesh.surface_set_material(0, material)
 	var ring := MeshInstance3D.new()
 	ring.name = "RamMark"
@@ -181,7 +186,7 @@ static func view() -> MeshInstance3D:
 
 static func _arrow(surface: SurfaceTool, way: Vector2, tip: float, back: float, half: float, front: float, paint: Color) -> void:
 	var side := way.orthogonal() * half
-	surface.set_color(paint)
+	surface.set_color(paint.srgb_to_linear())
 	# Notched at the back, so that nobody takes the wrong corner for its tip.
 	var notch := way * lerpf(back, tip, 0.25)
 	for p: Vector2 in [way * tip, way * back + side, notch, way * tip, notch, way * back - side]:
