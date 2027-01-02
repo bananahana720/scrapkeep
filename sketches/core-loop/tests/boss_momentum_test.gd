@@ -36,6 +36,8 @@ var _struck: Array = []
 
 
 func _initialize() -> void:
+	if T.new("boss_momentum_test").refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
