@@ -6,7 +6,6 @@ const SpecialRig := preload("res://src/presentation/special_rig.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const BODY_GLB := "res://assets/models/world_one/enemy_splitter.glb"
-const PIECE_GLB := "res://assets/models/world_one/enemy_splitter_piece.glb"
 
 signal special_tell(moment: String)
 

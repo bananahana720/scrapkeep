@@ -300,6 +300,13 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	var bad_prims: Array = arc.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
 		return m.mesh is CylinderMesh or m.mesh is BoxMesh)
 	_t.check("launcher guide uses ArrayMesh (zero Cylinder/Box clash)", bad_prims.is_empty())
+	var rails := [{"id": "trestle_1", "kind": "trestle", "from": Vector3(0.0, 12.0, 0.0), "to": Vector3(0.0, 12.0, 40.0), "floor": 18.0, "width": 3.0}]
+	var rolling := Vector3(0.0, 0.0, 22.0)
+	var caught := RideRail.find_nearest_rail(rails, Vector3(1.5, 12.2, 6.0), rolling, RideRail.RAIL_SNAP_RADIUS)
+	_t.check("a rail near the ball catches it", String(caught.get("id", "")) == "trestle_1", str(caught))
+	_t.near("and sends it off a fifth faster than it came", float(RideRail.rivet_grind(caught, Vector3(1.5, 12.2, 6.0), rolling.length(), 14.0).release_speed),
+		rolling.length() * 1.2, 0.01)
+	_t.check("a rail out of reach does not", RideRail.find_nearest_rail(rails, Vector3(40.0, 12.0, 6.0), rolling, RideRail.RAIL_SNAP_RADIUS).is_empty())
 	var targets: Array = c.grapple_targets()
 	_t.eq("grapple_targets exposes all 4 active contraptions", targets.size(), 4)
 	var arc_26 := Harpoon.swing_arc_points(Vector3(0.0, 12.0, -10.0), Vector3(0.0, 0.0, 22.0), Vector3(0.0, 22.0, 0.0), 14.5, 10)

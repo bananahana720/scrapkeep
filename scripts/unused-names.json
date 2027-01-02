@@ -40,9 +40,6 @@
   "src/combat/rogue.gd": [
     "last_carve_at"
   ],
-  "src/combat/splitter.gd": [
-    "PIECE_GLB"
-  ],
   "src/combat/swarm.gd": [
     "last_scatter_at"
   ],

@@ -27,7 +27,7 @@ const LEAD_TELL_NONE := 0.6
 const LEAD_SOLVE_STEPS := 3
 # A ball that a run would have to chase for longer than this has got away. It is not led.
 const LEAD_CHASE_S := 1.5
-const STALL_PRESS_SPEED := 4.5
+const ROLLING_SPEED := 4.5
 # How far from the ball a machine waits for its turn in a big fight, how far off
 # it may stand, and the way ahead of a rolling ball that it does not walk into.
 const WAIT_M := 9.0
@@ -268,7 +268,7 @@ static func elbow_room(desired: Vector3, at: Vector3, target, pace: float, room:
 	var away := out / far
 	var go := desired
 	var speed := v.length()
-	if speed >= STALL_PRESS_SPEED:
+	if speed >= ROLLING_SPEED:
 		var heading := v / speed
 		var ahead := out.dot(heading)
 		var across := out - heading * ahead

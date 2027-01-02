@@ -1,4 +1,4 @@
-# aicraft round 1: rollie-pollie bowling ribbons, stall surge, harpoon yank-cancel/brace, lobber reel-interrupt & bowl scatter, dunk chain bonus, and bounded volley cadence
+# aicraft round 1: rollie-pollie bowling ribbons, harpoon yank-cancel/brace, lobber reel-interrupt & bowl scatter, dunk chain bonus, and bounded volley cadence
 extends SceneTree
 
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
