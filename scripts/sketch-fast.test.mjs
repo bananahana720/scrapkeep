@@ -4076,15 +4076,15 @@ test("a red from the test engine is settled on the engine that players have", ()
     const crashing = engine("crashing", "kill -SEGV $$");
     mkdirSync(path.join(dir, "tests"));
     writeFileSync(path.join(dir, "tests/one_test.gd"), "extends SceneTree\n");
-    const script = `const { onStock, runGodot } = await import(process.argv[1]);
+    const script = `const { onStock, runGodot } = await import(process.argv[2]);
       const runs = [];
-      for (const play of [runGodot, onStock]) runs.push(await play(process.argv[2], "tests/one_test.gd", 20000));
+      for (const play of [runGodot, onStock]) runs.push(await play(process.argv[1], "tests/one_test.gd", 20000));
       console.log(JSON.stringify(runs.map((run) => [run.signal, run.passes])));
       process.exit(0);`;
     const module = fileURLToPath(new URL("./sketch-fast.mjs", import.meta.url));
     const told = execFileSync(
       process.execPath,
-      ["--input-type=module", "-e", script, module, dir],
+      ["--input-type=module", "-e", script, dir, module],
       {
         encoding: "utf8",
         env: { ...process.env, GODOT_BIN: stock, SCRAPKEEP_TEST_GODOT: crashing },
