@@ -6,9 +6,12 @@ extends SceneTree
 # PLANT --plant-two-voices -> [two sides of mortars: every warning lasts]
 # guards: src/presentation/audio.gd _play_spatial
 # guards: src/presentation/warning_queue.gd order
+const Audio := preload("res://src/presentation/audio.gd")
 const Game := preload("res://src/game.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Presentation := preload("res://src/presentation/presentation.gd")
 const T := preload("res://tests/support/t.gd")
 
 const TICK_S := 0.1
@@ -36,6 +39,8 @@ const CROWD := ["hit_thwack", "kill_pop", "hurt", "clank", "drop_thud", "land_th
 
 
 class Mark extends Node3D:
+	# audio.gd waits for it where a mark holds its sound.
+	@warning_ignore("unused_signal")
 	signal went_live
 	var kind := ""
 	var at := Vector3.ZERO
@@ -69,8 +74,8 @@ class Hammer extends "res://src/combat/miniboss.gd":
 
 
 var _t := T.new("warning_lasts_test")
-var _game
-var _audio
+var _game: Game
+var _audio: Audio
 var _ball := Vector3.ZERO
 var _done := false
 var _coming: Array[Dictionary] = []
@@ -96,16 +101,19 @@ func _process(_delta: float) -> bool:
 	if _done or _game.flow == null or _game.presentation == null:
 		return false
 	_done = true
-	_audio = _game.presentation.audio
+	var presentation: Presentation = _game.presentation
+	_audio = presentation.audio
 	_audio.bake_now()
 	_audio.allow_spatial_without_live_output = true
 	var cam := Camera3D.new()
 	root.add_child(cam)
 	cam.make_current()
-	_ball = _game.player.shown_position()
+	var ball: PlayerBall = _game.player
+	_ball = ball.shown_position()
 	_audio.tend_fight_room("combat", 10.0)
 	for title: String in SWEEPS:
 		_sweep(title, SWEEPS[title])
+	@warning_ignore("return_value_discarded")
 	_t.check("the crowd keeps every player busy", _most_busy == _audio.spatial_pool_size(), "%d of %d" % [_most_busy, _audio.spatial_pool_size()])
 	_drop_hammer()
 	return false
@@ -132,8 +140,10 @@ func _sweep(title: String, row: Dictionary) -> void:
 			if fault != "" and faults[side] == "":
 				faults[side] = "%s: %s" % [" ".join(order), fault]
 	print("%s: %d orders within the voice limits, %d over" % [title, counted["within"], counted["over"]])
+	@warning_ignore("return_value_discarded")
 	_t.check("%s: every warning lasts" % title, faults["within"] == "" and counted["within"] > 0, faults["within"])
 	if counted["over"] > 0:
+		@warning_ignore("return_value_discarded")
 		_t.known_failure("%s: and with more calls of one sound than it has voices" % title, faults["over"] == "", faults["over"])
 
 
@@ -141,8 +151,8 @@ func _sweep(title: String, row: Dictionary) -> void:
 func _play(order: Array[String], step_s: float) -> String:
 	_fresh()
 	var fault := ""
-	for call in order:
-		fault = _call(call)
+	for what in order:
+		fault = _call(what)
 		if fault == "":
 			fault = _pass(step_s)
 		if fault != "":
@@ -150,8 +160,9 @@ func _play(order: Array[String], step_s: float) -> String:
 	while fault == "" and not _coming.is_empty():
 		fault = _pass(TICK_S)
 	for one in _coming:
-		if one["mark"] != null:
-			one["mark"].free()
+		var mark: Mark = one["mark"]
+		if mark != null:
+			mark.free()
 	_coming.clear()
 	return fault
 
@@ -160,7 +171,7 @@ func _fresh() -> void:
 	_audio.clock += 20.0
 	_audio.clear_sound_gap()
 	for slot in _audio.spatial_slots():
-		slot["player"].stop()
+		_speaker(slot).stop()
 		slot["playing"] = false
 	_audio.lane_hums.clear()
 	_audio.cue_log.clear()
@@ -189,8 +200,9 @@ func _call(what: String) -> String:
 
 func _small(sounds: Array) -> void:
 	for sound: String in sounds:
+		@warning_ignore("return_value_discarded")
 		_audio.play_at("hit", _ball + RIGHT, 0.0, 1.0, "SFX", sound)
-	_most_busy = maxi(_most_busy, _audio.spatial_slots().filter(func(slot: Dictionary) -> bool: return slot["player"].playing).size())
+	_most_busy = maxi(_most_busy, _audio.spatial_slots().filter(func(slot: Dictionary) -> bool: return _speaker(slot).playing).size())
 
 
 # As presentation.gd calls a mortar that draws.
@@ -204,30 +216,37 @@ func _named(off: Vector3) -> String:
 
 # What a limit of two voices would do: a third call stops the oldest.
 func _keep_one() -> void:
-	var live: Array = _audio.spatial_slots().filter(func(slot: Dictionary) -> bool: return slot["sound"] == "lob_draw" and slot["player"].playing)
+	var live := _live("lob_draw")
 	live.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["seq"]) < int(b["seq"]))
 	for slot: Dictionary in live.slice(0, maxi(0, live.size() - 1)):
-		slot["player"].stop()
+		_speaker(slot).stop()
+
+
+func _live(sound: String) -> Array[Dictionary]:
+	return _audio.spatial_slots().filter(func(slot: Dictionary) -> bool: return slot["sound"] == sound and _speaker(slot).playing)
+
+
+static func _speaker(slot: Dictionary) -> AudioStreamPlayer3D:
+	return slot["player"]
 
 
 func _marked(kind: String, seconds: float) -> String:
 	var mark := Mark.new(kind, _ball + RIGHT, seconds)
 	root.add_child(mark)
-	var sound := String(_audio.EventKinds.THREAT_ROWS[kind]["sound"])
+	var sound := String(Audio.EventKinds.THREAT_ROWS[kind]["sound"])
 	_count(sound)
 	# The tree's own signal has asked for a warning at the end of the frame, and this whole sweep is one frame.
 	_audio.warn_threat_now(mark)
 	var handle := {}
 	for voice in _audio.warning_voices():
-		for one in voice["attacks"]:
+		for one: Dictionary in voice["attacks"]:
 			if one["id"] == mark.get_instance_id():
 				handle = voice["handle"]
 	return _heard(sound, handle, seconds, mark, {})
 
 
 func _count(sound: String) -> void:
-	var live: int = _audio.spatial_slots().filter(func(slot: Dictionary) -> bool: return slot["sound"] == sound and slot["player"].playing).size()
-	_over = _over or live >= int(VOICES[sound])
+	_over = _over or _live(sound).size() >= int(VOICES[sound])
 
 
 func _heard(sound: String, handle: Dictionary, seconds: float, mark: Node, one: Dictionary) -> String:
@@ -249,7 +268,7 @@ func _pass(seconds: float) -> String:
 			var speaker: AudioStreamPlayer3D = slot["player"]
 			if speaker.playing and speaker.has_meta("seq") and int(speaker.get_meta("seq")) == int(slot["seq"]) and _audio.clock >= float(speaker.get_meta("ends")):
 				speaker.stop()
-		for one in _coming.filter(func(each: Dictionary) -> bool: return _audio.clock >= float(each["lands"]) - LANDED_S):
+		for one: Dictionary in _coming.filter(func(each: Dictionary) -> bool: return _audio.clock >= float(each["lands"]) - LANDED_S):
 			_coming.erase(one)
 			_land(one)
 		_audio.advance_warnings(TICK_S)
@@ -260,17 +279,18 @@ func _pass(seconds: float) -> String:
 
 
 func _land(one: Dictionary) -> void:
-	if one["mark"] == null:
+	var mark: Mark = one["mark"]
+	if mark == null:
 		_audio.end_attack_warning(one["one"])
 		return
-	one["mark"].struck = true
-	one["mark"].went_live.emit()
-	one["mark"].free()
+	mark.struck = true
+	mark.went_live.emit()
+	mark.free()
 
 
 func _fault() -> String:
 	var sounding := _coming.filter(func(one: Dictionary) -> bool: return _audio.clock < float(one["ends"]))
-	for one in sounding:
+	for one: Dictionary in sounding:
 		if _player(one["handle"]) == null:
 			return "the %s that lands in %.1f s was cut off %.1f s after it called" % [one["sound"], float(one["lands"]) - _audio.clock, _audio.clock - float(one["called"])]
 	sounding.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["lands"]) < float(b["lands"]))
@@ -308,11 +328,13 @@ func _slam() -> void:
 		age += step_s
 		_audio.clock += step_s
 		_audio.advance_warnings(step_s)
-		var sounds: bool = _audio.spatial_slots().any(func(slot: Dictionary) -> bool: return slot["player"].playing and slot["player"].stream == _audio.SfxBank.stream("warn_hammer"))
+		var sounds: bool = _audio.spatial_slots().any(func(slot: Dictionary) -> bool: return _speaker(slot).playing and _speaker(slot).stream == Audio.SfxBank.stream("warn_hammer"))
 		spoke = spoke or sounds
 		if spoke and not sounds and quiet_at < 0.0:
 			quiet_at = age
+	@warning_ignore("return_value_discarded")
 	_t.check("the Drop Hammer's slam calls out", spoke and age < 5.0, "it lands after %.2f s" % age)
+	@warning_ignore("return_value_discarded")
 	_t.known_failure("the Drop Hammer's warning lasts until it lands", quiet_at < 0.0 or age - quiet_at <= 0.1, "quiet after %.2f s, lands after %.2f s" % [quiet_at, age])
 
 
@@ -321,5 +343,5 @@ func _player(handle: Dictionary) -> AudioStreamPlayer3D:
 	if handle.is_empty():
 		return null
 	var slot: Dictionary = _audio.spatial_slots()[int(handle["slot"])]
-	var speaker: AudioStreamPlayer3D = slot["player"]
+	var speaker := _speaker(slot)
 	return speaker if int(slot["seq"]) == int(handle["seq"]) and speaker.playing else null
