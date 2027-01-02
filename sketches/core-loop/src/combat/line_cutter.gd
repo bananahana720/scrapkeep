@@ -240,11 +240,6 @@ func _landing() -> Vector3:
 	return _ball() + target.planar_velocity() * (PRIMARY_WARN + FLIGHT)
 
 
-# The ball is off the ground or on its line only for moments. Rested and near enough, it watches for one in every step.
-func needs_whole_step() -> bool:
-	return super() or (target != null and phase == Phase.ROAM and _rest <= 0.0 and super._wants_attack(_flat_to_ball()))
-
-
 func _use_boomerang() -> bool:
 	if next_attack == "boomerang":
 		return true
