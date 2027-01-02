@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Builds Godot 4.7.2 with drawing-thread.patch, so that the game can run with --render-thread separate.
 #   scripts/drawing-thread/build.sh [--count] [JOBS]
-# The patch holds Godot's own later repairs, fitted to 4.7.2 (MIT licence, in Godot from 4.9; delete this folder then):
+# Most of the patch is Godot's own later repairs, fitted to 4.7.2 (MIT licence, in Godot from 4.9; delete this folder then):
 #   - closing hands the graphics card back to the main thread, so the game closes without an abort and saves its shaders
 #   - moving batches are updated on the drawing thread, not beside it
 #   - the drawing has a thread of its own and no longer takes turns with the worker threads
 #   - a paint that is freed leaves the list of changed paints safely, and particles that appear no longer make the game wait
+#   - a picture that is sent to the card again is copied first, as a font goes on drawing letters into it meanwhile; this
+#     one is our own repair
 # --count builds a second one that warns of every wait of the game for the drawing (tools/render_waits.gd lists them).
 # The results are ~/.cache/scrapkeep-engine/drawing-thread/godot-mended and godot-counting. No start of the game uses them
 # unless GODOT_BIN names one. scripts/drawing-thread/prove.sh compares the mended one with the plain one.

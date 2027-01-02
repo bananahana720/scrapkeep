@@ -204,8 +204,7 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	_driver_size = DriverCache.size(driver_file)
 	if not wordless and not force_live and ready_check.is_valid():
 		_draw_total = _compiled()
-		RenderingServer.frame_pre_draw.connect(_before_draw)
-		RenderingServer.frame_post_draw.connect(_after_draw)
+		_watch_draws()
 	var stamped := _dress_word(taken_part)
 	# The comic word stands on the bare panel only. The name of a part just taken stands on a picture too.
 	_wordless = not stamped and (wordless or _pictured)
@@ -230,6 +229,13 @@ static func _compiled() -> int:
 		+ RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW)
 
 
+func _watch_draws() -> void:
+	RenderingServer.frame_pre_draw.connect(_before_draw)
+	RenderingServer.frame_post_draw.connect(_after_draw)
+	get_tree().physics_frame.connect(_ask_last_draw)
+	get_tree().process_frame.connect(_ask_last_draw)
+
+
 # The thread that draws takes both times, as the game goes on beside it where the drawing has a thread of its own.
 func _before_draw() -> void:
 	RenderingServer.call_on_render_thread(_start_draw)
@@ -239,15 +245,15 @@ func _start_draw() -> void:
 	_draw_started = Time.get_ticks_usec()
 
 
-# The signal after a draw reaches the game late there, when the next one has begun. What is asked of the thread in the
-# next picture comes right behind the draw.
+# The signal after a draw reaches the game late there, when the next one has begun. So the thread is asked as soon as the
+# game goes on after the draw, before any work of the next step or picture, which would count as drawing otherwise.
 func _after_draw() -> void:
 	if RenderingServer.is_on_render_thread():
 		observe_draw(_compiled(), Time.get_ticks_usec() - _draw_started)
 
 
 func _ask_last_draw() -> void:
-	if not RenderingServer.is_on_render_thread() and RenderingServer.frame_pre_draw.is_connected(_before_draw):
+	if not RenderingServer.is_on_render_thread():
 		RenderingServer.call_on_render_thread(_end_draw)
 
 
@@ -338,6 +344,8 @@ func _stop_monitoring() -> void:
 	if RenderingServer.frame_pre_draw.is_connected(_before_draw):
 		RenderingServer.frame_pre_draw.disconnect(_before_draw)
 		RenderingServer.frame_post_draw.disconnect(_after_draw)
+		get_tree().physics_frame.disconnect(_ask_last_draw)
+		get_tree().process_frame.disconnect(_ask_last_draw)
 	_rest = null
 	if settling:
 		settling = false
@@ -395,7 +403,6 @@ func _dress_word(taken_part: String) -> bool:
 
 
 func _process(delta: float) -> void:
-	_ask_last_draw()
 	if _last_menu_frame == 0:
 		if phase == HOLD or phase == REVEAL:
 			# The new park stands. A slow picture must not make the way back to the ball longer.

@@ -2,10 +2,13 @@ extends SceneTree
 
 # With --render-thread separate the game goes on while the picture is drawn. Two things lean on when a draw begins and
 # ends: the music's second thread, which may play on only while the game's own thread stands still, and the cover over a
-# new park, which waits after a slow draw. A child engine runs with the drawing apart and looks at both.
+# new park, which waits after a slow draw. Two more get an answer from the drawing later than they ask: the coat of a
+# machine before the lens, and the lake. A child engine runs with the drawing apart and looks at all four.
 
 const Audio := preload("res://src/presentation/audio.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
+const StillLake := preload("res://src/presentation/still_lake.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const T := preload("res://tests/support/t.gd")
 const SLOW_MS := 120
@@ -20,19 +23,43 @@ class Cover extends LaunchTake:
 	func observe_draw(_count: int, elapsed_us: int) -> void:
 		seen.append(elapsed_us)
 
-	# One slow draw and the start of the next, in the order that an engine with a screen has: it waits for the last
-	# picture, begins the next one, and only then tells that the last one was drawn.
-	func draw_slowly() -> void:
-		RenderingServer.frame_pre_draw.connect(_before_draw)
-		_before_draw()
-		RenderingServer.call_on_render_thread(ChildRuns.elapse_wall.bind(SLOW_MS))
-		_ask_last_draw()
-		RenderingServer.force_sync()
-		_before_draw()
-		_after_draw()
-		_ask_last_draw()
-		RenderingServer.force_sync()
-		RenderingServer.frame_pre_draw.disconnect(_before_draw)
+	func watch() -> void:
+		_watch_draws()
+
+	func look_away() -> void:
+		_stop_monitoring()
+
+	func slow() -> int:
+		return seen.filter(func(us: int) -> bool: return us >= SLOW_MS * 900).size()
+
+
+
+# The game's own work in a picture that is drawn fast.
+class Busy extends Node:
+	var wait_ms := 0
+
+	func _process(_delta: float) -> void:
+		ChildRuns.elapse_wall(wait_ms)
+
+
+# A lake that is told what stands in it, as an engine without a screen keeps no list of that.
+class Lake extends StillLake:
+	var heard := 0
+
+	func _ready() -> void:
+		pass
+
+	func _process(_delta: float) -> void:
+		pass
+
+	func _wading_room() -> AABB:
+		return AABB(Vector3.ZERO, Vector3.ONE)
+
+	func show_standing() -> void:
+		_show_standing(10.0)
+
+	func _ask_for(_ids: PackedInt64Array) -> void:
+		heard += 1
 
 
 # Stands in for the music, and looks each time the game's own code runs.
@@ -82,15 +109,40 @@ func _initialize() -> void:
 	_t.check("The music's second thread gets its turn", said.contains("TURNS true"), said.right(600))
 	_t.check("It never has its turn while the game runs", said.contains("IN_PLAY 0\n"), said.right(600))
 	_t.check("The cover sees the one slow draw, and no other", said.contains("SLOW 1\n"), said.right(600))
+	_t.check("It does not take a busy game for a slow draw", said.contains("BUSY 0\n"), said.right(600))
+	_t.check("A coat is not called ready before the drawing has answered", said.contains("COAT_EARLY false"), said.right(600))
+	_t.check("Asked for once, it is ready when the answer comes", said.contains("COAT_LATER true"), said.right(600))
+	_t.check("The lake hears what stands in it, and asks again", said.contains("LAKE 2\n"), said.right(600))
 	quit(_t.verdict())
 
 
 func _child() -> void:
 	print("APART ", not RenderingServer.is_on_render_thread())
+	await _coat()
+	await _lake()
+	var busy := Busy.new()
+	root.add_child(busy)
 	var cover := Cover.new()
 	root.add_child(cover)
-	cover.set_process(true)
-	cover.draw_slowly()
+	cover.watch()
+	var drawer := Drawer.new()
+	root.add_child(drawer)
+	for i in 3:
+		await process_frame
+	busy.wait_ms = SLOW_MS
+	for i in 3:
+		await process_frame
+	busy.wait_ms = 0
+	for i in 3:
+		await process_frame
+	print("BUSY ", cover.slow())
+	RenderingServer.frame_pre_draw.connect(
+		func() -> void: RenderingServer.call_on_render_thread(ChildRuns.elapse_wall.bind(SLOW_MS)), CONNECT_ONE_SHOT)
+	for i in 5:
+		await process_frame
+	print("SLOW ", cover.slow())
+	cover.look_away()
+	drawer.queue_free()
 	var player := Player.new()
 	root.add_child(player)
 	player.begin_loop()
@@ -102,6 +154,34 @@ func _child() -> void:
 		player.look()
 	print("TURNS ", player.opened > 5)
 	print("IN_PLAY ", player.open_in_play)
-	print("SLOW ", cover.seen.filter(func(us: int) -> bool: return us >= SLOW_MS * 900).size())
 	player.end_loop()
 	quit(0)
+
+
+func _coat() -> void:
+	var mesh := ImmediateMesh.new()
+	mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	mesh.surface_add_vertex(Vector3.ZERO)
+	mesh.surface_add_vertex(Vector3.UP)
+	mesh.surface_end()
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.material_override = StandardMaterial3D.new()
+	root.add_child(part)
+	HordeCover.ready_coats(part)
+	print("COAT_EARLY ", HordeCover.is_ready(part))
+	for i in 3:
+		await process_frame
+	print("COAT_LATER ", HordeCover.is_ready(part))
+	part.free()
+
+
+func _lake() -> void:
+	var lake := Lake.new()
+	root.add_child(lake)
+	for i in 2:
+		lake.show_standing()
+		for frame in 4:
+			await process_frame
+	print("LAKE ", lake.heard)
+	lake.free()

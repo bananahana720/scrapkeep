@@ -12,6 +12,7 @@ var _signs: Array[ColorRect] = []
 var _bursts: Array[GPUParticles3D] = []
 var _views: Array[MeshInstance3D] = []
 var _shader := Shader.new()
+var _page: ImageTexture
 var _left := 900
 var _steps := 0
 var _others := -1
@@ -55,6 +56,8 @@ func _initialize() -> void:
 
 func _physics_process(_delta: float) -> bool:
 	_steps += 1
+	if _steps == 10:
+		_letters()
 	for b in BATCHES:
 		for i in PER_BATCH:
 			_batches[b].set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(i % 16 - 8, b - 12, sin(_steps * 0.1 + i))))
@@ -73,6 +76,22 @@ func _physics_process(_delta: float) -> bool:
 		mine.append(_paint(i))
 	_views[_steps % _views.size()].material_override = mine[0]
 	return _steps >= _left
+
+
+# A font goes on drawing letters into its picture while the last ones are on their way to the card.
+func _letters() -> void:
+	var page := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	_page = ImageTexture.create_from_image(page)
+	RenderingServer.call_on_render_thread(OS.delay_msec.bind(50))
+	page.fill(Color.RED)
+	_page.update(page)
+	page.fill(Color.BLUE)
+	RenderingServer.call_on_render_thread(_read_page.bind(_page.get_rid()))
+
+
+static func _read_page(page: RID) -> void:
+	if RenderingServer.texture_2d_get(page).get_pixel(1, 1) != Color.RED:
+		push_error("A picture that was sent shows what was drawn into it later")
 
 
 func _make(_part: int) -> void:

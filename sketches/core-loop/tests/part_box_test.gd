@@ -1,7 +1,7 @@
 extends SceneTree
 
 # A part tells its box without asking the drawing. tests/part_box_test.gd holds the box of a batch against the one that
-# the engine finds, and a copied paint against `duplicate()`.
+# the engine finds.
 
 const PartBox := preload("res://src/core/part_box.gd")
 const PaintCopy := preload("res://src/core/paint_copy.gd")
@@ -18,7 +18,7 @@ func _initialize() -> void:
 	_batch_of_its_own()
 	_rest_glow()
 	_paint()
-	await _layout()
+	_layout()
 	quit(_t.verdict())
 
 
@@ -71,8 +71,5 @@ func _layout() -> void:
 		mesh.surface_set_color(Color.RED)
 		mesh.surface_add_vertex(at)
 	mesh.surface_end()
-	_t.check("A mesh made by hand is asked for its layout, not waited for", HordeCover._layout(mesh, 0) == null)
-	await process_frame
-	await process_frame
 	var layout: Variant = HordeCover._layout(mesh, 0)
-	_t.check("The answer is there two pictures later", layout is Vector2i, str(layout))
+	_t.check("A mesh made by hand tells its layout at once where the drawing has no thread of its own", layout is Vector2i, str(layout))
