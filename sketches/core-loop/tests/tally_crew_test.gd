@@ -2,7 +2,7 @@ extends "res://tests/throw_finds_test.gd"
 # smoke: solo fixed-fps=60 timeout=120s
 # guards: src/combat/tally_crew.gd on raise hears moves _tap _whistle _runs_on _strikes _comes_home _spares
 # guards: src/combat/ally_husk.gd raise_from facts_of
-# guards: src/movement/player_ball.gd owns_right_click
+# guards: src/combat/combat.gd _wire_crew
 
 # With the dial crew on, what Tally throws gets up where it ends and waits. A whistle brings it home: on the beat through all that
 # stand between, off the beat to the first. One under way hears no second call. No call changes how the ball rolls.
