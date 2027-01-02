@@ -78,8 +78,9 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	return ring
 
 
+# The mark fills over the wind-up and the flight together: full is the blow.
 func _warn_progress() -> float:
-	return 0.0
+	return _t / (warn_seconds + FLIGHT)
 
 
 func _go_live() -> void:
@@ -99,11 +100,11 @@ func _live(_delta: float) -> bool:
 		if not _bola.top_level:
 			_take_flight()
 		_bola.global_position = Threat.flight_point(_launch, ring.center, _bump, _t / FLIGHT)
-		ring.set_progress(_t / FLIGHT)
+		(ring as Telegraph).set_progress((warn_seconds + _t) / (warn_seconds + FLIGHT))
 		return true
 	if not _landed:
 		_landed = true
-		ring.land()
+		(ring as Telegraph).set_progress(1.0)
 		_bola.top_level = false
 		_bola.position = Vector3(0.0, CREW_HALF + 1.1, 0.0)
 		_bola.basis = _seat() * Basis(Vector3.UP, _spin)
