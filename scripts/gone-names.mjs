@@ -23,7 +23,7 @@ const INNER =
 
 const ENUM = /^\t?enum[ \t]+(\w+)[^{\n]*\{([^}]*)\}/gm;
 
-// Every "State.LOCKED" an enum still holds. Only so written does a member excuse its name: Shop.LOCKED stays gone.
+// quirk: every "State.LOCKED" an enum still holds. Only so written does a member excuse its name: Shop.LOCKED stays gone.
 function enumMembers(texts) {
   const held = new Set();
   for (const text of texts) {

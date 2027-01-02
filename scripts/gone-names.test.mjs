@@ -160,7 +160,7 @@ describe("which names count", () => {
         "extends Node",
         "enum State {",
         "\tFORMING,  # not yet, a comment",
-        "\tLOCKED = 3,",
+        "\tLOCKED,",
         "}",
         "func f(s):",
         "\tif s.State.LOCKED or State.LOCKED:",
