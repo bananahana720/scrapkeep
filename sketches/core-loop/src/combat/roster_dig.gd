@@ -19,7 +19,7 @@ const ROWS := {
 		"secondary": "wall_skim", "secondary_counter": "slam_airborne_pin",
 		"line": "Hunts a slow ball on the floor and bursts up under it; carve the wall or take the air, or slam its marker from above."},
 	"drill_crew": {"stays": true, "faction": "fleet", "role": "punisher", "mechanic": "bore_breach", "telegraph": Threat.Type.INSTANT, "holds": false,
-		"work": {"act": "argue", "sound": "prop_crew_strain", "alert": 32.0},
+		"work": {"act": "argue", "stands_off_m": 1.6, "sound": "prop_crew_strain", "alert": 32.0},
 		"breaks": ["smash"], "tag": "", "tests": "heft", "script": "res://src/combat/drill_crew.gd", "world": 2,
 		"secondary": "core_jet", "secondary_counter": "bait_rubble_shortcut",
 		"line": "Bores a breach where you will be and the floor caves in; smash the rig mid-bore to stop it."},

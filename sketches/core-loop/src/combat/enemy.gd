@@ -2127,6 +2127,11 @@ func can_work() -> bool:
 	return _work == null and not _dead and not is_telegraphing() and _elite_attack.is_empty()
 
 
+# How far its front is turned from -z: a scene that says where it looks adds this.
+func front_yaw() -> float:
+	return 0.0
+
+
 func start_work(scene: CampWork) -> void:
 	_work = scene
 	_refresh_priority()
