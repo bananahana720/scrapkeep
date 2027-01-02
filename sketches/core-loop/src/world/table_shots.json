@@ -42,7 +42,9 @@
 		"quay_return",
 		{"id": "loom_east_race", "at": [112, -39]},
 		{"id": "roost_carve", "at": [266, -2]},
-		"roost_return"
+		"roost_return",
+		{"id": "quay_mid", "at": [-248, 56]},
+		{"id": "roost_mid", "at": [232, 32]}
 	],
 	"park_crown": [
 		{"id": "yard_run", "at": [0, -140]},
@@ -51,7 +53,10 @@
 		{"id": "raft_line", "at": [-240, -135]},
 		{"id": "drum_run", "at": [0, 110]},
 		"drum_raft_ramp",
-		{"id": "storm_chute", "at": [118, -60]}
+		{"id": "storm_chute", "at": [118, -60]},
+		{"id": "raft_mid", "at": [-200, -160]},
+		{"id": "drum_mid", "at": [40, 168]},
+		{"id": "yard_turn", "at": [-32, -176]}
 	],
 	"park_kilns": [
 		"dragon_road",
@@ -60,7 +65,10 @@
 		{"id": "ring_lane", "at": [0, -214]},
 		"west_pan_10",
 		"box_yard",
-		{"id": "ash_road", "at": [-240, 190]}
+		{"id": "ash_road", "at": [-240, 190]},
+		{"id": "main_road", "at": [2, -35]},
+		{"id": "east_bend", "at": [88, -8]},
+		{"id": "west_bend", "at": [-104, -64]}
 	],
 	"park_track": [
 		"seesaw",

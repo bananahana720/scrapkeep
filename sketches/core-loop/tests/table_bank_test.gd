@@ -6,12 +6,22 @@
 # guards: src/world/park_table.gd _shoot
 # guards: src/world/park_table.gd _on_blow
 # guards: src/world/park_table.gd _show_cog
+# guards: src/world/park_table.gd _place_back
+# guards: src/world/park_table.gd _leap
+# guards: src/world/park_table.gd _show_flock
+# guards: src/world/park_table.gd _home_at
+# guards: src/world/park_table.gd _lost_at
+# guards: src/presentation/audio.gd _on_table_move
+# guards: src/presentation/audio.gd _lost_notes
+# guards: src/presentation/audio.gd skill_jobs
 extends SceneTree
 
 # Bank it or risk it in the chain of a park's table (docs/DESIGN.md, "The park as a table"). The rules alone: a made shot
 # banks the pot and the chain starts again with one step, the mode or peak and the moves stay, a small pot can't be
 # banked, a blow takes pot and waits. In the park: only a fast ball banks, a thrown machine does not, a blow that hurts
 # takes the pot, one that armour stops takes nothing, and cogs hang over the made shots only while there is a pot to bank.
+# A dark cog and a cream one have rims of two colours. At the ball a banked pot comes in on one line, a lost one bursts off
+# to both sides and clear of the way ahead, and neither is left hanging when the stage ends. The two do not sound alike.
 # Evidence limit: whether a player sees the cogs and weighs them is for a drawn run and a player.
 
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
@@ -31,6 +41,8 @@ var t := T.new("table_bank_test")
 var g: Game
 # Every chain end or bank the game told: [steps reached, pay, cogs there were right then].
 var told: Array = []
+# Every word of table_move.
+var words: Array[String] = []
 # What got past armour of every blow.
 var blows: Array[float] = []
 var _ok := true
@@ -119,6 +131,8 @@ func _in_park() -> void:
 	var paid: Array[float] = []
 	var _p: Variant = g.events.table_throw_paid.connect(func(pay: float) -> void: paid.append(pay))
 	var _b: Variant = g.events.player_blow.connect(func(blow: Dictionary) -> void: blows.append(float(blow.lost)))
+	var _m: Variant = g.events.table_move.connect(func(kind: String, _steps: int) -> void: words.append(kind))
+	var audio: Node = g.presentation.audio
 	var shot := table.shots()[3]
 	var other := table.shots()[4]
 	var rules := table.rules
@@ -138,9 +152,11 @@ func _in_park() -> void:
 	_ok = t.check("a cog hangs over the made shots and no other", pot >= TableRules.BANK_LEAST and _hanging(table) == [shot.id, other.id], "%s with a pot of %s" % [_hanging(table), pot])
 	await _roll(shot.at, SLOW, ParkTable.REACH_M + 1.0)
 	var cream := shot.cog.material_override
+	var cream_rim := _rim_of(shot)
 	rules.pot = TableRules.BANK_LEAST * 1.5
 	await _wait(2)
 	_ok = t.check("too little for two steps hangs there in another metal", _hanging(table).size() == 2 and shot.cog.material_override != cream)
+	_ok = t.check("with a rim of another colour, wider than the cog", _rim_of(shot) != cream_rim and (shot.cog.get_child(0) as MeshInstance3D).scale.x > 1.01, "%s against %s" % [_rim_of(shot), cream_rim])
 	rules.pot = pot
 	_ok = t.check("a slow ball banks nothing", told.is_empty() and rules.pot == pot, str(told))
 	var high: Vector3 = shot.at + Vector3.UP * 3.0
@@ -150,7 +166,24 @@ func _in_park() -> void:
 	_ok = t.check("a thrown machine through a made shot banks nothing", told.is_empty() and rules.pot == pot and rules.mult == 2 and _cogs_had() == before, str(told))
 
 	before = _cogs_had()
-	await _roll(shot.at, FAST)
+	(audio.get(&"cannon_log") as Array).clear()
+	_launch(shot.at, FAST)
+	for _i in 50:
+		if not told.is_empty():
+			break
+		await physics_frame
+	await _wait(12)
+	var early := _drawn(table, true)
+	var off_line := _off_line(early)
+	await _wait(12)
+	var late := _drawn(table, true)
+	off_line = maxf(off_line, _off_line(late))
+	var both := early.keys().filter(func(i: int) -> bool: return late.has(i))
+	_ok = t.check("the banked cogs lie on one line into the ball", early.size() >= 3 and late.size() >= 3 and off_line < 1.0, "%d then %d cogs, %.2f m off it" % [early.size(), late.size(), off_line])
+	_ok = t.check("and every one gets nearer", both.size() >= 3 and both.all(func(i: int) -> bool: return _gap(late[i]) < _gap(early[i]) - 0.5), str(both.map(func(i: int) -> String: return "%.1f>%.1f" % [_gap(early[i]), _gap(late[i])])))
+	var banked := _heard(audio, "cannon_landing")
+	await _wait(int((ParkTable.HOME_S + ParkTable.HOME_NEXT_S * ParkTable.FLOCK) * Engine.physics_ticks_per_second))
+	_ok = t.eq("and all are gone when they are in", _leaping(table), 0)
 	var due := int(round(pot * float((g.flow.call(&"stage_def") as Dictionary).get("kill_scrap", 1.0))))
 	if t.check("a fast ball through it banks, once", told.size() == 1, str(told)):
 		_ok = t.check("for the steps reached and the whole pot", told[0][0] == 2 and is_equal_approx(told[0][1], pot), "%s for %s" % [told, pot])
@@ -174,21 +207,51 @@ func _in_park() -> void:
 	run.deflect_hook = deflect
 	await _wait(30)
 	_ok = t.eq("armour stops the blow whole", blows, [0.0])
+	_ok = t.eq("and no cog leaps off the ball", _leaping(table), 0)
 	_ok = t.check("so it takes nothing, and the cogs hang on", rules.pot == pot and rules.mult == 2 and _hanging(table).size() == 2, "pot %s of %s, %s" % [rules.pot, pot, _hanging(table)])
 
 	# A blow that hurts.
 	_ok = rules.shoot(table.shots()[0].id)
+	blows.clear()
+	# It rolls on the way the camera looks, slowly enough that a cog sent ahead would stay ahead of it.
+	var ahead: Vector3 = g.ctx.heading().slide(Vector3.UP).normalized()
+	g.player.reset_to(g.player.ball_position(), ahead * 8.0)
+	await _wait(2)
 	var phase := rules.phase
 	var left := rules.phase_left_s
 	var chain := rules.chain.duplicate()
-	blows.clear()
+	words.clear()
+	(audio.get(&"cannon_log") as Array).clear()
 	run.damage(5.0, "test")
 	_ok = t.check("the next blow hurts", blows.size() == 1 and blows[0] > 0.0, str(blows))
 	_ok = t.check("it takes the pot and what waits", rules.pot == 0.0 and rules.waits == 0.0, "%s and %s" % [rules.pot, rules.waits])
 	_ok = t.check("and leaves the steps and the mode", rules.mult == 3 and rules.chain == chain and phase == TableRules.MODE and rules.phase == phase and rules.phase_left_s == left)
+	_ok = t.eq("a pot that a blow takes is told as lost", words, [TableRules.LOST])
+	var lost := _heard(audio, "cannon_lost")
+	var jobs: Array = audio.call(&"skill_jobs", "cannon")
+	_ok = t.check("banked is a chord, lost comes down note after note", not banked.is_empty() and not lost.is_empty() and banked.chord and not lost.chord and lost.notes[0] > lost.notes[-1], "%s, %s" % [banked, lost])
+	_ok = t.check("and both are made in time", not banked.is_empty() and not lost.is_empty() and jobs.has(["chimes", lost.notes, lost.chord]) and jobs.has(["chimes", banked.notes, banked.chord]), str(jobs))
+	await _wait(5)
+	_ok = t.eq("the cogs burst off the ball", _leaping(table, 8.0), ParkTable.FLOCK)
+	early = _drawn(table)
+	var from := _ways(early, ahead)
+	await _wait(15)
+	late = _drawn(table)
+	var to := _ways(late, ahead)
+	_ok = t.check("every one gets farther", late.size() == ParkTable.FLOCK and early.keys().all(func(i: int) -> bool: return late.has(i) and _gap(late[i]) > _gap(early[i]) + 0.5), str(late.keys().map(func(i: int) -> String: return "%.1f" % _gap(late[i]))))
+	var degrees := (from.values() + to.values()).map(func(a: float) -> int: return roundi(rad_to_deg(a)))
+	_ok = t.check("to both sides, none within 45 degrees of straight ahead", degrees.any(func(a: int) -> bool: return a > 0) and degrees.any(func(a: int) -> bool: return a < 0) and degrees.all(func(a: int) -> bool: return absi(a) > 45), str(degrees))
 	# The cogs take a moment to fall: a whole second is more than enough at any tick rate.
 	await _wait(Engine.physics_ticks_per_second)
 	_ok = t.check("the cogs have fallen", _hanging(table).is_empty(), str(_hanging(table)))
+	_ok = t.eq("and those that burst off are gone", _leaping(table), 0)
+	blows.clear()
+	words.clear()
+	_ok = rules.move("air")
+	run.damage(5.0, "test")
+	_ok = t.eq("a hit that takes only moves is not told as lost", words, [""])
+	await _wait(5)
+	_ok = t.check("a blow on an empty pot throws none off", blows.size() == 1 and blows[0] > 0.0 and _leaping(table) == 0, "%s, %d leaping" % [blows, _leaping(table)])
 	rules.wreck(20.0)
 	await _wait(30)
 	_ok = t.check("a new pot hangs them up again", _hanging(table).size() == 3, "%s with a pot of %s" % [_hanging(table), rules.pot])
@@ -210,15 +273,30 @@ func _in_park() -> void:
 	before = _cogs_had()
 	_table().thrown(high + Vector3.LEFT * 10.0, high + Vector3.RIGHT * 10.0)
 	_ok = t.check("a machine thrown through an open shot pays at once and tells it", paid == [rules.thrown_pay()] and _cogs_had() > before, "%s, cogs %d to %d" % [paid, before, _cogs_had()])
+
+	# The stage ends while the cog of a lost pot is still in the air.
+	rules.wreck(20.0)
+	await _wait(30)
+	run.damage(5.0, "test")
+	await _wait(5)
+	table = _table()
+	var flew := _leaping(table)
+	run.damage(RunState.SCRIPTED_KILL, "test")
+	await _wait(5)
+	_ok = t.check("none is left drawn when the stage ends", flew == ParkTable.FLOCK and not bool(g.flow.call(&"in_stage")) and _leaping(table) == 0, "%d, then %d in %s" % [flew, _leaping(table), g.flow.call(&"state_name")])
 	g.free()
 
 
 # Rolls the ball from the left across the middle of a shot.
 func _roll(at: Vector3, mps: float, back := 13.0) -> void:
+	_launch(at, mps, back)
+	await _wait(50)
+
+
+func _launch(at: Vector3, mps: float, back := 13.0) -> void:
 	var from := at + Vector3.LEFT * back
 	from.y = float(g.world.get(&"terrain").call(&"height", from.x, from.z)) + 1.2
 	g.player.reset_to(from, Vector3.RIGHT * mps)
-	await _wait(50)
 
 
 func _wait(frames: int) -> void:
@@ -228,6 +306,60 @@ func _wait(frames: int) -> void:
 
 func _hanging(table: ParkTable) -> Array:
 	return table.shots().filter(func(s: ParkTable.Shot) -> bool: return s.cog != null and s.cog.visible).map(func(s: ParkTable.Shot) -> String: return s.id)
+
+
+# The colour of the plate behind the cog of a shot.
+func _rim_of(shot: ParkTable.Shot) -> Color:
+	return ((shot.cog.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color
+
+
+# Where the cogs at the ball are drawn, by their place in the flock. A run without a picture keeps no transform of a
+# MultiMesh, so the table is asked where it puts each one, on its way home or lost.
+func _drawn(table: ParkTable, home := false) -> Dictionary:
+	var out := {}
+	for node: Node in table.get_children():
+		var view := node as MultiMeshInstance3D
+		if view == null or not view.visible:
+			continue
+		var box := view.multimesh.mesh.get_aabb()
+		for i in view.multimesh.instance_count:
+			var place: Transform3D = table.call(&"_home_at", i, box) if home else table.call(&"_lost_at", i)
+			if place.basis.get_scale().x > 0.05:
+				out[i] = place.origin
+	return out
+
+
+func _gap(at: Vector3) -> float:
+	return at.distance_to(g.player.shown_position())
+
+
+func _leaping(table: ParkTable, within_m := INF) -> int:
+	return _drawn(table).values().filter(func(at: Vector3) -> bool: return _gap(at) <= within_m).size()
+
+
+# The farthest any of them, or the ball, lies off the line through the first and the last.
+func _off_line(cogs: Dictionary) -> float:
+	if cogs.size() < 2:
+		return INF
+	var at: Array = cogs.values()
+	var first: Vector3 = at[0]
+	var along: Vector3 = (at[-1] as Vector3 - first).normalized()
+	at.append(g.player.shown_position())
+	return at.reduce(func(most: float, p: Vector3) -> float: return maxf(most, (p - first).cross(along).length()), 0.0)
+
+
+# The angle of each from straight ahead of the ball, on the level; the sign is the side.
+func _ways(cogs: Dictionary, ahead: Vector3) -> Dictionary:
+	var out := {}
+	for i: int in cogs:
+		out[i] = ahead.signed_angle_to((cogs[i] as Vector3 - g.player.shown_position()).slide(Vector3.UP), Vector3.UP)
+	return out
+
+
+# The last cue of a kind in the cannon's log, or nothing.
+func _heard(audio: Node, kind: String) -> Dictionary:
+	var rows: Array = (audio.get(&"cannon_log") as Array).filter(func(row: Dictionary) -> bool: return row.kind == kind)
+	return rows.back() if not rows.is_empty() else {}
 
 
 # Cogs taken, cogs lying and cogs still to come out: the field lets only so many fall in one step.

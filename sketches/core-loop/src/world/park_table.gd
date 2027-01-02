@@ -68,12 +68,37 @@ const BEAT_S := 0.5
 const AHEAD_M := 400.0
 # Over every made shot hangs what the next pass through it would bank, as a cog: wider with the pot, up to COG_MOST_M
 # across at COG_FULL. It is dark iron until the pot is full enough for the steps. A blow that hurts lets it fall.
-const COG_LEAST_M := 2.0
-const COG_MOST_M := 5.0
+const COG_LEAST_M := 3.0
+const COG_MOST_M := 7.0
 const COG_FULL := 100.0
 const COG_OVER_M := 3.0
 const COG_GROWS_S := 0.25
 const COG_FALLS_S := 0.45
+# A wider plate of the same shape behind cogs and pieces makes a rim, so that cream reads on snow and
+# iron on dark rock: dark round cream, teal round iron.
+const RIM_WIDE_M := 0.4
+const COG_GLOW := 0.9
+# The player looks at the ball and not at a far shot, so the pot also shows there, as cogs. Banked and lost are told apart
+# at a glance: what is banked comes down in one straight line, one cog close behind the other, and stays. What a blow
+# takes bursts off to both sides and behind, tumbles and falls.
+const FLOCK := 8
+const FLOCK_SHARE := 0.2
+# When the next cog sets out, and how long each is on its way.
+const HOME_NEXT_S := 0.045
+const HOME_S := 0.3
+# To the right of the ball, over it and a little ahead: straight ahead a machine or its warning would be behind them.
+const HOME_FROM_M := Vector3(5.5, 4.5, 2.0)
+# How big a cog is as it sets out and as it arrives: the line gets thin towards the ball, so that it shows where it goes.
+const HOME_SIZE := Vector2(1.5, 0.5)
+const LOST_S := 0.7
+# To the side and up, and how much of the speed of the ball the lost cogs keep.
+const LOST_MPS := Vector2(11.0, 6.0)
+const LOST_KEEPS := 0.6
+const LOST_FALLS := 24.0
+# Smaller than the banked ones: they fly past the machines beside the ball and may hide none.
+const LOST_SMALLER := 0.6
+# The fan of the lost cogs leaves the way ahead clear by so much on both sides.
+const LOST_CLEAR := PI / 3.0
 # What counts as a move: how long a flight or a ride along a steep bank lasts, and how fast the ball leaves a slam. A jump
 # on the flat lasts 1.0 s and is none.
 const AIR_S := 1.25
@@ -120,6 +145,14 @@ var _shown_steps := -1
 # How wide the cogs of the pot are now, and how far they have fallen: 0 they hang, 1 they are down.
 var _cog_m := 0.0
 var _fallen := 0.0
+# The cogs at the ball: seconds since they set out, and what they had then.
+var _flock: MultiMeshInstance3D
+var _flock_s := INF
+var _comes_home := false
+var _flock_from := Vector3.ZERO
+var _flock_way := Vector3.ZERO
+var _flock_rolls := Vector3.ZERO
+var _flock_m := 0.0
 var _counts_moves := false
 # Seconds in the air, and the level speed there last.
 var _air_s := 0.0
@@ -139,6 +172,8 @@ var _lamp_lit := _paint(Palette.LEDGER_CREAM)
 var _lamp_made := _paint(Palette.ARC)
 # Cream as everything that can be used. It glows enough to stand out before a dark wall and is still shaded.
 var _piece := Palette.solid(Palette.LEDGER_CREAM, PIECE_GLOW)
+var _cog_cream := Palette.solid(Palette.LEDGER_CREAM, COG_GLOW)
+var _rim_dark := Palette.unshaded(Palette.CHARCOAL)
 
 
 static func _paint(color: Color) -> StandardMaterial3D:
@@ -173,6 +208,7 @@ func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 		shot.at = Vector3(flat.x, high, flat.y)
 		if draw:
 			shot.cog = _cog()
+			_add_back(shot.cog)
 			shot.lit = _light(shot.at, _heads(shot.at))
 			shot.dark = _light(shot.at, _band(shot.at))
 			shot.targets = _targets(shot)
@@ -182,6 +218,9 @@ func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 	_deal(draw)
 	if draw:
 		_pillar = _make_pillar()
+		_flock = _make_flock()
+	for paint: StandardMaterial3D in [_cog_cream, _rim_dark]:
+		Palette.fade_scenery(paint)
 	_show(0.0)
 	var _killed := _ctx.events.enemy_killed.connect(_on_killed)
 	_counts_moves = ChallengeDials.f("park.moves") > 0.0 and TableRows.counts_moves(String(row.get("map", "")))
@@ -203,6 +242,9 @@ func shots() -> Array[Shot]:
 func _physics_process(delta: float) -> void:
 	if not _ctx.flow.call(&"in_stage"):
 		_last_ball = Vector3.INF
+		if _flock != null:
+			_flock.visible = false
+			_flock_s = INF
 		return
 	var crowd: Director = _world().get(&"director")
 	if crowd.rhythm != null:
@@ -296,8 +338,70 @@ func _on_blow(blow: Dictionary) -> void:
 	var lost := rules.lose()
 	if lost > 0.0:
 		_fallen = maxf(_fallen, 0.01)
+		_leap(false)
 	if rules.spoil() or lost > 0.0:
-		_ctx.events.table_move.emit("", rules.steps())
+		_ctx.events.table_move.emit(TableRules.LOST if lost > 0.0 else "", rules.steps())
+
+
+func _leap(home: bool) -> void:
+	_comes_home = home
+	# As wide as the cogs at the shots were, at the scale of the ball.
+	_flock_m = _cog_m * FLOCK_SHARE
+	_flock_s = 0.0 if _flock_m > 0.0 else INF
+	_flock_from = _ctx.player.shown_position()
+	_flock_way = _ctx.heading().slide(Vector3.UP).normalized()
+	_flock_rolls = _ctx.player.planar_velocity()
+
+
+func _make_flock() -> MultiMeshInstance3D:
+	var view := MultiMeshInstance3D.new()
+	view.multimesh = MultiMesh.new()
+	view.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	view.multimesh.mesh = ScrapField.cog_mesh()
+	view.multimesh.instance_count = FLOCK
+	var brass := Palette.solid(Palette.BRASS, PIECE_GLOW)
+	Palette.fade_scenery(brass)
+	view.material_override = brass
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.visible = false
+	# The cogs are placed in the world, far from where the table stands.
+	view.custom_aabb = AABB(Vector3.ONE * -2000.0, Vector3.ONE * 4000.0)
+	add_child(view)
+	return view
+
+
+func _show_flock(delta: float) -> void:
+	var lasts := HOME_S + HOME_NEXT_S * (FLOCK - 1) if _comes_home else LOST_S
+	_flock.visible = _flock_s < lasts and _flock.multimesh.mesh != null
+	if not _flock.visible:
+		return
+	_flock_s += delta
+	var box := _flock.multimesh.mesh.get_aabb()
+	var size := _flock_m / box.get_longest_axis_size()
+	for i in FLOCK:
+		var place := _home_at(i, box) if _comes_home else _lost_at(i)
+		place.basis = place.basis.scaled(Vector3.ONE * size)
+		_flock.multimesh.set_instance_transform(i, place)
+
+
+# One straight line down into the ball, faster and faster, each cog with its face to the player.
+func _home_at(i: int, box: AABB) -> Transform3D:
+	var gone := (_flock_s - HOME_NEXT_S * i) / HOME_S
+	var from := _flock_way.cross(Vector3.UP) * HOME_FROM_M.x + Vector3.UP * HOME_FROM_M.y + _flock_way * HOME_FROM_M.z
+	var near := clampf(gone, 0.0, 1.0) ** 2
+	var at := _ctx.player.shown_position() + from * (1.0 - near)
+	var turned := Basis(Vector3.UP, atan2(-_flock_way.x, -_flock_way.z)) * _thin_side(box)
+	return Transform3D(turned.scaled(Vector3.ONE * (lerpf(HOME_SIZE.x, HOME_SIZE.y, near) if gone > 0.0 and gone < 1.0 else 0.001)), at)
+
+
+func _lost_at(i: int) -> Transform3D:
+	var side := lerpf(LOST_CLEAR, TAU - LOST_CLEAR, (i + 0.5) / FLOCK)
+	var way := _flock_way.rotated(Vector3.UP, side) * LOST_MPS.x + _flock_rolls * LOST_KEEPS
+	# Every second one flies higher, so that they make no ring.
+	var up := LOST_MPS.y * (1.5 if i % 2 == 0 else 1.0)
+	var at := _flock_from + way * _flock_s + Vector3.UP * (up * _flock_s - LOST_FALLS * 0.5 * _flock_s * _flock_s)
+	var turned := Basis(Vector3.UP, side + _flock_s * 9.0) * Basis(Vector3.RIGHT, i + _flock_s * 13.0)
+	return Transform3D(turned.scaled(Vector3.ONE * maxf(0.001, LOST_SMALLER * (1.0 - (_flock_s / LOST_S) ** 3))), at)
 
 
 func _pays() -> bool:
@@ -307,6 +411,7 @@ func _pays() -> bool:
 func _bank(shot: Shot, ball: Vector3) -> void:
 	var reached := rules.mult
 	var pay := rules.bank(shot.id)
+	_leap(true)
 	var _cogs: int = _ctx.build.call(&"give_cogs", ball, pay)
 	shot.flash = 1.0
 	_ctx.events.table_chain_ended.emit(reached, pay)
@@ -463,6 +568,7 @@ func _deal(draw: bool) -> void:
 			shot.held.material_override = _piece
 			shot.held.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(shot.held)
+			_add_back(shot.held)
 		shot.held.mesh = ScrapField.ground_plate(shot.piece) if shot.piece != "" else null
 
 
@@ -499,11 +605,32 @@ func _make_pillar() -> MeshInstance3D:
 func _cog() -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = ScrapField.cog_mesh()
-	view.material_override = _piece
+	view.material_override = _cog_cream
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.visible = false
 	add_child(view)
 	return view
+
+
+func _add_back(view: MeshInstance3D) -> void:
+	var back := MeshInstance3D.new()
+	back.material_override = _rim_dark
+	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.add_child(back)
+
+
+static func _back_of(view: MeshInstance3D) -> MeshInstance3D:
+	return view.get_child(0)
+
+
+# `size` is how many metres one unit of the mesh has now. The plate reaches from the middle of the mesh to behind it.
+static func _place_back(view: MeshInstance3D, size: float) -> void:
+	var back := _back_of(view)
+	back.mesh = view.mesh
+	var box := view.mesh.get_aabb()
+	var wider := 1.0 + 2.0 * RIM_WIDE_M / (box.get_longest_axis_size() * size)
+	var behind := box.get_shortest_axis() * box.get_shortest_axis_size() * wider * -0.5
+	back.transform = Transform3D(Basis.from_scale(Vector3.ONE * wider), box.get_center() * (1.0 - wider) + behind)
 
 
 func _show_pot(delta: float) -> void:
@@ -529,12 +656,16 @@ func _show_cog(shot: Shot) -> void:
 		return
 	# What falls keeps the look it had.
 	if _fallen == 0.0:
-		shot.cog.material_override = _piece if rules.full_enough() else _iron
+		var full := rules.full_enough()
+		shot.cog.material_override = _cog_cream if full else _iron
+		_back_of(shot.cog).material_override = _rim_dark if full else _lamp_made
 	var to_ball := _ctx.player.shown_position() - shot.at
 	var up := (COG_OVER_M + _cog_m * 0.5) * (1.0 - _fallen * _fallen)
 	var box := shot.cog.mesh.get_aabb()
 	var turned := Basis(Vector3.UP, atan2(to_ball.x, to_ball.z)) * Basis(Vector3.BACK, _clock) * _thin_side(box)
-	turned = turned.scaled(Vector3.ONE * _cog_m / box.get_longest_axis_size())
+	var size := _cog_m / box.get_longest_axis_size()
+	turned = turned.scaled(Vector3.ONE * size)
+	_place_back(shot.cog, size)
 	shot.cog.transform = Transform3D(turned, shot.at + Vector3.UP * up - turned * box.get_center())
 
 
@@ -561,6 +692,7 @@ func _show_piece(shot: Shot) -> void:
 	var to_ball := _ctx.player.shown_position() - shot.at
 	var facing := atan2(to_ball.x, to_ball.z) + PIECE_SWAY * sin(TAU * _clock / PIECE_SWAY_S)
 	var turned := (Basis(Vector3.UP, facing) * _thin_side(box)).scaled(Vector3.ONE * size)
+	_place_back(shot.held, size)
 	shot.held.transform = Transform3D(turned, shot.at + Vector3.UP * PIECE_UP_M - turned * box.get_center())
 
 
@@ -598,6 +730,8 @@ func _show(delta: float) -> void:
 	_clock += delta
 	_show_chain()
 	_show_pot(delta)
+	if _flock != null:
+		_show_flock(delta)
 	var beat := 0.06 * sin(TAU * _clock / BEAT_S) if rules.phase == TableRules.PEAK else 0.0
 	if _pillar != null:
 		_pillar.visible = rules.prize != ""

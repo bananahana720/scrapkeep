@@ -26,6 +26,7 @@ const PackMuster := preload("res://src/combat/pack_muster.gd")
 # Every combat page the codex lists is about a kind a park run can meet, with each park's
 # stand-ins cast; a page about one it cannot meet is listed only for a save that holds it. So is a
 # trick on DETECTOR_PENDING or RETIRED, whose machine a run does meet.
+# The parks are read as a launch plays them (game.gd LAUNCH_BEYOND).
 # PLANT --plant-silent-boss-trick -> [boss detector brindle_crane_drop]
 # PLANT --plant-shown -> [page mat_slip can be met]
 # PLANT --plant-hidden -> [page counter_ram is left out only if unmet]
@@ -48,11 +49,12 @@ const BOSS_PIECES := {"waking": ["crew_fitter"]}  # boss/waking.gd: spawn_enemy(
 # jolt_layer, swatter, catch_trap, linker and splitter have no home world: no park's packs name
 # them, and a park would send a local stand-in if one did (combat/pack_muster.gd).
 const NEVER_SPAWNS := ["miniboss", "vault", "netcaster", "bola_thrower", "gyro_jammer",
-	"reactor_relic", "splitter_pod", "jolt_layer", "swatter", "catch_trap", "linker", "splitter", "pourer"]
+	"reactor_relic", "splitter_pod", "jolt_layer", "swatter", "catch_trap", "linker", "splitter"]
 
 
 func _initialize() -> void:
 	var t := T.new("codex_coverage_test")
+	ParkDefs.reset(ParkDefs.PARKS, Game.LAUNCH_BEYOND)
 	var reach := _reachable(t)
 	_check_enemies(t, reach)
 	_check_never(t, reach)
@@ -60,6 +62,7 @@ func _initialize() -> void:
 	_check_combat_detectors(t)
 	_check_world(t)
 	_check_bosses(t)
+	ParkDefs.reset()
 	quit(t.verdict())
 
 

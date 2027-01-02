@@ -104,10 +104,20 @@ var paid := 0.0
 var threw := 0.0
 var waited := 0.0
 var hurt := 0.0
+var hurt_by := {}
 # Blows that hurt, all and while a chain ran, and what was in the pot then.
 var blows := 0
 var blows_in_chain := 0
 var at_stake: Array[float] = []
+# The most each pot held before it was paid, banked or lost, and the seconds in which a pot could be banked at all.
+var tops: Array[float] = []
+var top := 0.0
+var bankable_s := 0.0
+# Machines beaten at each number of steps, from none to MOST, and the seconds from one shot to the next.
+var beaten_at: Array[int] = [0, 0, 0, 0, 0, 0]
+var steps_was := 0
+var gaps: Array[String] = []
+var shot_at := -1.0
 # What was in the pot one tick ago: the table hears of a blow before the robot does.
 var pot_was := 0.0
 var least_bank := 0.0
@@ -137,7 +147,7 @@ func _initialize() -> void:
 	Engine.physics_ticks_per_second = 60
 	g = Game.new()
 	g.test_mode = true
-	g.table = "park"
+	g.table = "beyond"
 	root.add_child(g)
 	_enter.call_deferred()
 
@@ -179,9 +189,14 @@ func _enter() -> void:
 	_c = bus.table_phase.connect(_on_phase)
 	_c = bus.enemy_killed.connect(func(_kind: String, _at: Vector3, value: int) -> void:
 		beaten += 1
+		beaten_at[steps_was] += 1
 		waited = table.rules.waits
 		worth += value)
-	_c = bus.player_hit.connect(func(amount: float, _source: String) -> void: hurt += amount)
+	_c = bus.player_hit.connect(func(amount: float, source: String) -> void:
+		hurt += amount
+		hurt_by[source] = snappedf(float(hurt_by.get(source, 0.0)) + amount, 0.1)
+		if setting("TRACE", "") != "":
+			print("ROBOT hit %.0f by %s at %s, %.0f s" % [amount, source, ball.ball_position().round(), clock]))
 	_c = bus.player_blow.connect(func(blow: Dictionary) -> void:
 		var lost: float = blow.lost
 		if lost > 0.0:
@@ -462,6 +477,12 @@ func _physics_process(delta: float) -> bool:
 		return false
 	clock += delta
 	pot_was = table.rules.pot
+	steps_was = table.rules.steps()
+	bankable_s += delta if table.rules.full_enough() else 0.0
+	if pot_was < top:
+		tops.append(snappedf(top, 0.1))
+		top = 0.0
+	top = maxf(top, pot_was)
 	ctx.calm = plan == "empty"
 	ctx.run.hp = ctx.run.max_hp
 	var here := ball.ball_position()
@@ -590,6 +611,8 @@ func _roll_to(to: Vector3, foe: Node3D, v: Vector3, delta: float, boost_from: fl
 
 func _on_shot(id: String, _at: Vector3, _mult: int) -> void:
 	shots += 1
+	gaps.append("%s %.1f" % [id, clock - maxf(shot_at, 0.0)])
+	shot_at = clock
 	# Only what the ball makes waits for a machine.
 	if table.rules.waits <= waited + 0.001:
 		threw += table.rules.thrown_pay()
@@ -615,3 +638,4 @@ func _report() -> void:
 		plan, setting("ERR", "0"), rng.seed, clock, rolled_m / clock, first_try.values().count(true), table.shots().size(), shots, chains, long, phases, misses, in_trough_s])
 	var world: Node = g.world
 	print("ROBOT dice %s, beaten %d, left %d, worth %.0f + %.1f from chains + %.1f still open + %.1f from throws, hurt %.0f, pieces %s, %d of them chosen, blows %d, %d in a chain with this in the pot: %s, pieces fetched after %s" % [world.get(&"_stage_seed"), beaten, foes_left, worth, paid, table.rules.pot, threw, hurt, pieces, chosen, blows, blows_in_chain, at_stake, fetched])
+	print("ROBOT pots at their most %s, still %.1f, bankable for %.0f s, beaten at each number of steps %s, shots and the seconds before each %s, hurt by %s" % [tops, top, bankable_s, beaten_at, gaps, hurt_by])
