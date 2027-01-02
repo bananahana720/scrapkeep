@@ -5,6 +5,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
+const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const Push := preload("res://tests/workshop/push.gd")
@@ -123,7 +124,7 @@ func _run() -> void:
 	# S3-2: the page from pause.
 	Push.click(root, menu.row("settings"))
 	await _settle(0.5)
-	var page = menu.settings_page()
+	var page: SettingsPages = menu.settings_page()
 	var page_words: int = WordBudget.count(menu)["hud"]
 	_t.check("S3-2 the settings row opens the page", menu.settings_open() and page.visible and not menu.row("resume").visible, "open %s" % menu.settings_open())
 	_t.check("S3-2 the page reads within %d words" % PAGE_BUDGET, page_words <= PAGE_BUDGET, "%d words" % page_words)
@@ -142,10 +143,10 @@ func _run() -> void:
 	_t.eq("S3-6 a pad's down moves it too (Display holds fullscreen, quality and field of view first)", page.focused_id(), "view_add")
 	page.focus("back")
 	Push.key(root, KEY_RIGHT)
-	_t.eq("S3-6 right on Back focuses the page's Reset", page.focused_id(), "reset_display")
+	var _ok := _t.eq("S3-6 right on Back focuses the page's Reset", page.focused_id(), "reset_display")
 	page.focus("reset_display")
 	Push.key(root, KEY_LEFT)
-	_t.eq("S3-6 left on Reset focuses Back", page.focused_id(), "back")
+	_ok = _t.eq("S3-6 left on Reset focuses Back", page.focused_id(), "back")
 	Push.key(root, KEY_ESCAPE)
 	await _settle(0.5)
 	_t.check("S3-2 Esc goes back to the first page with Settings focused", not menu.settings_open() and menu.is_open() and menu.focused_id() == "settings" and menu.row("resume").visible, "focus %s" % menu.focused_id())
@@ -173,10 +174,10 @@ func _run() -> void:
 
 	# S3-4: Taken and cancel.
 	page.press("boost")
-	_t.eq("S3-4 a waiting cap says so to a screen reader", page.row("boost").accessibility_description, "waiting for a key")
+	_ok = _t.eq("S3-4 a waiting cap says so to a screen reader", page.row("boost").accessibility_description, "waiting for a key")
 	Push.key(root, KEY_CTRL)
 	_t.check("S3-4 a key another verb holds is Taken and changes nothing", page.row("boost").text.contains("Taken") and _has_key("cl_boost", KEY_SHIFT) and not _has_key("cl_boost", KEY_CTRL) and _saved().binding("cl_boost") == "", "text %s" % page.row("boost").text)
-	_t.eq("S3-4 a refused key leaves no waiting description", page.row("boost").accessibility_description, "")
+	_ok = _t.eq("S3-4 a refused key leaves no waiting description", page.row("boost").accessibility_description, "")
 	_t.eq("S3-4 the line under it names the holder", page.notice_text(), "Brake / slam uses that key.")
 	Push.key(root, KEY_DOWN)
 	Push.key(root, KEY_UP)
