@@ -26,7 +26,6 @@ test("a blow with a mark it asks, filled long enough, passes and is listed with 
 test("every way to hurt the ball needs a row", () => {
   for (const line of [
     "hit_player.emit(DAMAGE, Vector3.ZERO)",
-    "counter_hit.emit(DAMAGE, Vector3.ZERO)",
     "deal_big_hit(Vector3.ZERO)",
     'ctx.run.big_hit("new_blow")',
     'ctx.run.damage(5.0, "new_blow")',

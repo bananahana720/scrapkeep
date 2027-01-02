@@ -13,6 +13,7 @@ const BEAM := preload("res://assets/models/world_two/bc_warning_beam.glb")
 const Palette := preload("res://src/core/palette.gd")
 const Pool := preload("res://src/combat/caisson_pool.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
+const Warden := preload("res://src/combat/warden.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
@@ -856,6 +857,7 @@ func _erupt(warden, fall: Dictionary, ball: Vector3) -> void:
 		tween.tween_property(spray, "global_position:y", foot.y + 5.0 + i % 4, 0.32)
 		tween.tween_property(spray, "scale", Vector3.ZERO, 0.32)
 	tween.chain().tween_callback(plume.queue_free)
-	if fall.ring.contains(ball) and warden.fleet.ctx.run.big_hit("caisson_jet"):
+	var his: Warden = warden
+	if fall.ring.contains(ball) and his.deal_big_hit(Vector3.ZERO, "", "caisson_jet"):
 		var lift := DamageRule.shove(warden.target.state.velocity, Vector3.UP * 4.0)
 		warden.target.crowd_control("knock", lift / get_physics_process_delta_time())

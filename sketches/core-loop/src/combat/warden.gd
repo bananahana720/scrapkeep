@@ -21,8 +21,6 @@ const HotFloor := preload("res://src/combat/hot_floor.gd")
 const PitFight := preload("res://src/combat/pit_fight.gd")
 const WardenSolid := preload("res://src/combat/warden_solid.gd")
 
-signal counter_hit(amount: float, shove: Vector3)
-
 const HALF_HEIGHT := 1.6
 # How long his finished body lies after his death. His own row may ask for another time with "lies_s", and INF is until the stage goes.
 const LIES_S := 8.0
@@ -940,9 +938,9 @@ func _step_counter(delta: float) -> void:
 				_strike_frames = STRIKE_FRAMES
 			_emit_ring_phase(_counter_instance, _facts_row(false), PHASE_STRIKE, 1.0, _counter_ring)
 			_counter_phase = PHASE_STRIKE
-			if _counter_ring.contains(_ball()):
-				target.crowd_control("warden_counter", Vector3.UP * PULSE_LIFT / get_physics_process_delta_time())
-				counter_hit.emit(counter_damage(stage), Vector3.ZERO)
+			if _counter_ring.contains(_ball()) and deal_big_hit(Vector3.ZERO, "", "warden_counter"):
+				var lift := DamageRule.shove(target.state.velocity, Vector3.UP * PULSE_LIFT)
+				target.crowd_control("warden_counter", lift / get_physics_process_delta_time())
 			_cancel_counter(false)
 		return
 	if _counter_spent or _stagger_time < counter_delay(stage):

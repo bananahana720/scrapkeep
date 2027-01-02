@@ -49,7 +49,7 @@ func _run() -> void:
 	for stage in range(1, 7):
 		var live := await _stagger({}, true, 4.0, stage)
 		_t.check("stage %d ring reaches the ball once" % stage,
-				live["hits"] == [Warden.counter_damage(stage)] and live["counters"] == 1 and live["hit_at"] > 0.6, str(live))
+				live["hits"] == ["warden_counter"] and live["counters"] == 1 and live["hit_at"] > 0.6, str(live))
 		if Roster.warden_family(stage) == Roster.REACTOR:
 			_t.eq("stage %d reactor vent cues once" % stage, live["vents"], 1)
 	var off := await _stagger({"warden.counter_damage_by_stage": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, true)
@@ -59,7 +59,7 @@ func _run() -> void:
 	var dials := {"warden.counter_delay_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 		"warden.counter_damage_by_stage": [0.0, 0.0, 20.0, 0.0, 0.0, 0.0]}
 	var on := await _stagger(dials, true)
-	_t.check("counter: one ring, one hit of 20", on["counters"] == 1 and on["hits"].size() == 1 and is_equal_approx(float(on["hits"][0]), 20.0), str(on))
+	_t.check("counter: one ring, one marked blow", on["counters"] == 1 and on["hits"] == ["warden_counter"], str(on))
 	_t.check("counter: lands after delay + telegraph", absf(float(on["hit_at"]) - 1.8) < 0.05, str(on["hit_at"]))
 	_t.check("counter: ring committed after the delay", absf(float(on["ring_at"]) - 1.0) < 0.05, str(on["ring_at"]))
 	_t.check("counter: the ring is freed after landing", not on["ring_after"], str(on))
@@ -128,8 +128,8 @@ func _stagger(dials: Dictionary, at_core: bool, seconds := 4.0, stage := STAGE, 
 	var fleet = warden.get_meta("fleet")
 	warden._posture.stagger_seconds = seconds
 	var out := {"hits": [], "vents": 0, "hit_at": -1.0, "ring_at": -1.0, "ticks": 0}
-	warden.counter_hit.connect(func(amount: float, _push: Vector3):
-		out["hits"].append(amount)
+	warden.hit_player.connect(func(_amount: float, _push: Vector3):
+		out["hits"].append(warden.big_name if warden.big_scale > 0.0 else "no marked blow")
 		out["hit_at"] = out["ticks"] * DT)
 	var vents := [0]
 	fleet.events().vent_charging.connect(func(_at, _len): vents[0] += 1)

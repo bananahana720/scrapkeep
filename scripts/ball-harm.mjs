@@ -12,8 +12,8 @@ export const FAIRNESS = JSON.parse(
 );
 const RUN = String.raw`\b_?run(?:_ref|_state)?`;
 const HITS = [
-  /\b(?:hit_player|counter_hit)\.emit(?:\(|\.)/,
-  /\bemit_signal\(&?"(?:hit_player|counter_hit)"/,
+  /\bhit_player\.emit(?:\(|\.)/,
+  /\bemit_signal\(&?"hit_player"/,
   /(?<!func )\b(?:deal_big_hit|big_hit)(?:\(|\.)/,
   new RegExp(String.raw`${RUN}\.damage(?:\(|\.)`),
   /\.call(?:_deferred)?\(&?"(?:damage|big_hit|_on_player_hit)"/,
@@ -22,7 +22,7 @@ const HITS = [
   new RegExp(String.raw`${RUN}\.set_max_hp\(.* - `),
 ];
 // quirk: this only passes on a blow whose own place has its row.
-const WIRES = /\b(?:hit_player|counter_hit)\.connect\(_/;
+const WIRES = /\bhit_player\.connect\(_/;
 // quirk: no harm in these: the run keeps its own books, and a yard is no part of the game.
 const ELSEWHERE = /^src\/dev\/|^src\/core\/run_state\.gd$/;
 
