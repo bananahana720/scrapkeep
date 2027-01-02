@@ -87,6 +87,7 @@ export const BOSS_SMOKE_TIMEOUT_S = 300;
 export const BOSS_SMOKE_CRASH_SCRIPT = "res://tools/boss_smoke_crash.gd";
 const BOSS_SMOKE_SCRIPT = "res://tools/look_harness.gd";
 const gpuQueue = path.join(project, "tools/coordinator/gpu_queue.sh");
+const packCheck = path.join(root, "scripts/export-pack-check.mjs");
 
 export const NOTICES = ["NOTICE", "licenses"];
 
@@ -860,6 +861,9 @@ async function main() {
             "\n" +
             parkText.slice(-1000),
         );
+      const held = run(process.execPath, [packCheck, "--pack=" + exe]);
+      if (held.status !== 0) fail((held.stdout + held.stderr).slice(-4000));
+      console.log(held.stdout.trim());
       // quirk: gamescope exits 0 even when its Godot was killed, so a bake counts only once the program has started.
       keepBakes(project, bakes, bakeInputs);
       return { smoke: smokeRun, bootText: bootOutput, stemCount: stemsCopied };

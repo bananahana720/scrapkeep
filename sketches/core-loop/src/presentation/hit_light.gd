@@ -207,16 +207,19 @@ func _ready() -> void:
 	set_process(_age < GONE_S or _since < GAP_S)
 
 
+## Whether a light of this strength would show now: none as strong still burns, and none went up less than a third of a
+## second ago.
+func takes(strength: int) -> bool:
+	return strength > _rank if live() else _since >= GAP_S
+
+
 ## `beat` is an ImpactLook.CONTACT row, `at` the point struck (the middle of `target` when unknown). Returns false
 ## where the blow adds nothing: a light as strong still burns, or one went up less than a third of a second ago.
 func show_on(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.0, at := Vector3.INF) -> bool:
 	var rank := int(beat.rank)
-	if live():
-		if rank <= _rank:
-			return false
-	elif _since < GAP_S:
+	if not takes(rank):
 		return false
-	else:
+	if not live():
 		_since = 0.0
 		_age = 0.0
 	_rank = rank

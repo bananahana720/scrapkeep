@@ -6,6 +6,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
@@ -159,9 +160,10 @@ func _gauge() -> void:
 	t.check("no stagger gauge follows the drum", not boss.warden.has_node("WardenRing"))
 
 
-# After a hit it spares the ball for a while. Here every blow is measured as the first one.
+# After a hit it spares the ball for a while. Here every blow is measured as the first one, and none is the big one.
 func _as_first() -> void:
 	f.thrown = -INF
+	f.big_blow = BigBlow.new()
 
 
 func _tools() -> void:

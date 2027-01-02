@@ -23,7 +23,6 @@ const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
 const Mind := preload("res://src/boss/mind_attacks.gd")
 const Trade := preload("res://src/world/trade_pockets.gd")
 const Parts := preload("res://src/build/parts.gd")
-const Practice := preload("res://tools/support/camp_practice.gd")
 const PACKS := "res://assets/music_ace/"
 const CREDIT := "Made with ACE Music (acemusic.ai)"
 const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
@@ -662,9 +661,6 @@ func _camp() -> void:
 	bus.flow_changed.emit("title")
 	var hub = game.camp_hub
 	hub.ensure_built()
-	# The time trial and the ring are off Camp's map. Their music is kept, so they stand here for it.
-	Practice.stand(hub)
-	var trial = Practice.stand_trial(hub)
 	game.screens.toggle_camp()
 	for tick in 600:
 		if hub.walking:
@@ -676,34 +672,6 @@ func _camp() -> void:
 	await _put(hub.spawn_position())
 	chill["yard"] = hub.walking and _pack() == "camp"
 	camp_packs.append(_pack())
-	var track = hub.piece(trial.TRACK)
-	var line: Vector3 = hub.socket(trial.TRACK, "start").origin
-	var behind: Vector3 = track.global_basis.z
-	await _put(line + behind * trial.STAGE_BEHIND)
-	var armed_bar: int = audio.engine.next_bar()
-	trial.arm()
-	await _put(line + behind * trial.STAGE_BEHIND)
-	var start_bar: int = audio.engine.next_bar()
-	await _put(line - behind)
-	_pump(3.0)
-	chill["course"] = _pack() == "camp-course" and audio.ace.events_log.any(func(event): return event[0] == "enter" and event[1] in [armed_bar, start_bar])
-	camp_packs.append(_pack())
-	for i in trial.CHECKPOINTS:
-		trial.run.tick(4.0)
-		trial.run.checkpoint(i)
-	await _put(line + behind)
-	await _put(line - behind)
-	chill["completed"] = not trial.last_result.is_empty()
-	trial.abort()
-	chill["lap"] = "movement_course" in facts
-	await _put(hub.piece("camp_sandbox_yard").global_position + Vector3.UP * 1.5)
-	var ring = hub.root.get_node("CampRing")
-	ring.begin()
-	_pump(3.0)
-	chill["wave"] = ring.running()
-	chill["arena"] = ring.running() and _pack() == "event-arena"
-	camp_packs.append(_pack())
-	ring.stop()
 	var bench: Vector3 = hub.zone_position("spil9")
 	await _put(bench)
 	camp_packs.append(_pack())

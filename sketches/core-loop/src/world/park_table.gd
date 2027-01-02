@@ -128,6 +128,8 @@ class Shot:
 	var piece := ""
 	var held: MeshInstance3D
 	var cog: MeshInstance3D
+	# Whether the cog was last painted as a full one: -1 not yet.
+	var cog_full := -1
 	var rails: Array[MeshInstance3D] = []
 	var rail_m: Array[float] = []
 	# The lamps of the chain, step by step: the first MOST belong to the first rail.
@@ -647,6 +649,9 @@ static func _back_of(view: MeshInstance3D) -> MeshInstance3D:
 # `size` is how many metres one unit of the mesh has now. The plate reaches from the middle of the mesh to behind it.
 static func _place_back(view: MeshInstance3D, size: float) -> void:
 	var back := _back_of(view)
+	if back.mesh == view.mesh and back.get_meta(&"size", 0.0) == size:
+		return
+	back.set_meta(&"size", size)
 	back.mesh = view.mesh
 	var box := view.mesh.get_aabb()
 	var wider := 1.0 + 2.0 * RIM_WIDE_M / (box.get_longest_axis_size() * size)
@@ -678,8 +683,10 @@ func _show_cog(shot: Shot) -> void:
 	# What falls keeps the look it had.
 	if _fallen == 0.0:
 		var full := rules.full_enough()
-		shot.cog.material_override = _cog_cream if full else _iron
-		_back_of(shot.cog).material_override = _rim_dark if full else _lamp_made
+		if shot.cog_full != int(full):
+			shot.cog_full = int(full)
+			shot.cog.material_override = _cog_cream if full else _iron
+			_back_of(shot.cog).material_override = _rim_dark if full else _lamp_made
 	var to_ball := _ctx.player.shown_position() - shot.at
 	var up := (COG_OVER_M + _cog_m * 0.5) * (1.0 - _fallen * _fallen)
 	var box := shot.cog.mesh.get_aabb()

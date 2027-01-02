@@ -46,6 +46,11 @@ var _needle_kick := 0.0
 var _needle_s := 0.0
 var _lamp: MeshInstance3D
 var _lamp_paint: ShaderMaterial
+# What the lantern was told last, and where the box was put last.
+var _lamp_state := ""
+var _lamp_energy := -1.0
+var _place := Vector3.INF
+var _turn := INF
 var _body: Node3D
 var _dial: Node3D
 var _leans: Array[Lean] = []
@@ -234,8 +239,12 @@ func _feel_ball(delta: float) -> void:
 	var share := _shoved.step(delta, ball, velocity)
 	if share > 0.0:
 		_answer(ball, velocity, share)
-	global_position = _shoved.at + Vector3.UP * _shoved.lift
-	rotation.y = _shoved.turn
+	var place := _shoved.at + Vector3.UP * _shoved.lift
+	if place != _place or _shoved.turn != _turn:
+		_place = place
+		_turn = _shoved.turn
+		global_position = place
+		rotation.y = _turn
 	if _leans.all(func(lean: Lean) -> bool: return lean.still()):
 		return
 	for lean in _leans:
@@ -317,43 +326,53 @@ func stand_spent() -> void:
 func _sync_state_visuals() -> void:
 	if not is_instance_valid(_beacon_mat):
 		return
-	_light_lantern()
+	var st := visual_state()
+	_signal.available(st == "armed")
+	if st != _lamp_state:
+		_lamp_state = st
+		_lamp_energy = -1.0
+		_paint_lantern(st)
+	var pulse := _lantern_pulse(st)
+	var energy := FlashGuard.spike(pulse.x, pulse.y)
+	if energy != _lamp_energy:
+		_lamp_energy = energy
+		_beacon_mat.emission_energy_multiplier = energy
+		if _lamp_paint:
+			_lamp_paint.set_shader_parameter("energy", energy if _beacon_mat.emission_enabled else 0.0)
+
+
+func _paint_lantern(st: String) -> void:
+	_beacon_mat.emission_enabled = st in ["active", "armed", "cooling", "spent_won"]
+	_beacon_mat.emission = Palette.AMBER if st in ["active", "cooling"] else Palette.ARC
+	match st:
+		"active":
+			_beacon_mat.albedo_color = Palette.AMBER
+		"armed", "spent_won":
+			_beacon_mat.albedo_color = Palette.ARC
+		"cooling":
+			_beacon_mat.albedo_color = Palette.SAND.darkened(0.25)
+		_:
+			_beacon_mat.albedo_color = Palette.CHARCOAL
 	if _lamp_paint:
 		_lamp_paint.set_shader_parameter("paint", _beacon_mat.albedo_color)
 		_lamp_paint.set_shader_parameter("glow", _beacon_mat.emission)
-		_lamp_paint.set_shader_parameter("energy", _beacon_mat.emission_energy_multiplier if _beacon_mat.emission_enabled else 0.0)
 
 
-func _light_lantern() -> void:
+# How bright it is at rest and now.
+func _lantern_pulse(st: String) -> Vector2:
 	var calm := MotionPrefs.reduced_motion
-	var st := visual_state()
-	_signal.available(st == "armed")
 	match st:
 		"active":
 			var wave := 1.0 if calm else 0.5 + 0.5 * sin(_clock * TAU * FlashGuard.rate(2.0))
-			_beacon_mat.albedo_color = Palette.AMBER
-			_beacon_mat.emission_enabled = true
-			_beacon_mat.emission = Palette.AMBER
-			_beacon_mat.emission_energy_multiplier = FlashGuard.spike(1.5, 1.5 + 0.9 * wave)
+			return Vector2(1.5, 1.5 + 0.9 * wave)
 		"armed":
 			var breathe := 1.0 if calm else 0.75 + 0.25 * sin(_idle_clock * 3.0)
-			_beacon_mat.albedo_color = Palette.ARC
-			_beacon_mat.emission_enabled = true
-			_beacon_mat.emission = Palette.ARC
-			_beacon_mat.emission_energy_multiplier = FlashGuard.spike(0.9, 1.2 * breathe)
+			return Vector2(0.9, 1.2 * breathe)
 		"cooling":
-			_beacon_mat.albedo_color = Palette.SAND.darkened(0.25)
-			_beacon_mat.emission_enabled = true
-			_beacon_mat.emission = Palette.AMBER
-			_beacon_mat.emission_energy_multiplier = 0.35
+			return Vector2(0.35, 0.35)
 		"spent_won":
-			_beacon_mat.albedo_color = Palette.ARC
-			_beacon_mat.emission_enabled = true
-			_beacon_mat.emission = Palette.ARC
-			_beacon_mat.emission_energy_multiplier = 0.75
-		_:
-			_beacon_mat.albedo_color = Palette.CHARCOAL
-			_beacon_mat.emission_enabled = false
+			return Vector2(0.75, 0.75)
+	return Vector2.ZERO
 
 
 func _resolve() -> void:

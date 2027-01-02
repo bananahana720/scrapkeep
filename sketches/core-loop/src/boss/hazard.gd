@@ -3,6 +3,7 @@ extends Node3D
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
 const Reach := preload("res://src/combat/reach.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -57,6 +58,8 @@ var heard_at := Vector3.INF
 var drawn_on := Callable()
 # Its light fills from the outer edge inwards and grows brighter until it strikes (ground_light.gd).
 var gathers := false
+# A boss's big blow (big_blow.gd): a second rim inside the first.
+var big := false
 var warning_only := false
 var owner_voice := ""
 var mechanic_tag := ""
@@ -138,7 +141,7 @@ func _times(threat_type: int, warn: float, live: float) -> void:
 
 
 func take_aim(seconds: float, slide: Callable) -> void:
-	aim_seconds = clampf(seconds, 0.0, AIM_MAX)
+	aim_seconds = clampf(seconds, 0.0, AIM_MAX + BigBlow.longer(big))
 	aim_with = slide
 
 
@@ -421,6 +424,8 @@ func descriptor() -> Dictionary:
 		d["aiming"] = true
 	if gathers:
 		d["gathers"] = true
+	if big:
+		d["big"] = true
 	if fine_lines:
 		d["fine_lines"] = true
 		if hatched:

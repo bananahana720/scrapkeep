@@ -14,7 +14,7 @@ const T := preload("res://tests/support/t.gd")
 
 const WAYS := ["jumped", "carried", "gone far"]
 # Not in the roster's rows, or without a script there.
-const ALSO := ["crew_fitter", "chaser", "lobber", "miniboss", "warden", "vault"]
+const ALSO := ["chaser", "lobber", "miniboss", "warden", "vault"]
 const KINDS := 37
 const FAR := Vector3(0.0, 60.0, 0.0)
 const INSIDE_S := 0.15

@@ -918,13 +918,20 @@ func _park_world(state: Dictionary, form: String, phase: String) -> Dictionary:
 
 # True while the park or the weather has announced something that has not come yet.
 func warning() -> bool:
-	return squall_warning() > 0.0 or _park_states.any(func(state: Dictionary) -> bool: return state.phase == ANNOUNCED)
+	if squall_warning() > 0.0:
+		return true
+	for state: Dictionary in _park_states:
+		if state.phase == ANNOUNCED:
+			return true
+	return false
 
 
 # Whether the ball is in the middle of something the park is doing. Weather is everywhere and does not count.
 func holds(ball: Vector3) -> bool:
-	return _park_states.any(func(state: Dictionary) -> bool:
-		return state.phase == LIVE and not state.weather and _park_reaches(state, ball))
+	for state: Dictionary in _park_states:
+		if state.phase == LIVE and not state.weather and _park_reaches(state, ball):
+			return true
+	return false
 
 
 func _park_reaches(state: Dictionary, ball: Vector3) -> bool:

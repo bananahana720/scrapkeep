@@ -218,6 +218,9 @@ const GATE_LEAD_S := 0.2
 const GATE_LEAD_MS := 0.3
 # A ball that comes to a cache for a boost without one hears the lock rattle this early, while the cage is still in view.
 const RATTLE_LEAD_S := 0.6
+# A ball farther off than this, and than it rolls in FAR_S on top, can not touch, open or rattle a cache in this step.
+const FAR_M := 30.0
+const FAR_S := 1.3
 # A cache has no roof, so a ball can drop in over its walls. It lets that ball out: the walls in its lane sink and
 # stay down until the ball is GATE_CLEAR_M past them, then rise again with the part still sealed in. A rising wall
 # sinks again only for a ball within GATE_BACK_M, so one that waits at the edge does not make it bob.
@@ -337,6 +340,8 @@ class Site extends Node3D:
 	var gate_rising := false
 	var lock: BoostLock
 	var was_ahead := 0.0
+	# Where the ball was last while it was too far off for the cache to look at it. INF: it is looked at.
+	var far_ball := Vector3.INF
 	var shell: MeshInstance3D
 	var pedestal := Vector3.ZERO
 	var pending_drop := Vector3.INF
@@ -976,6 +981,10 @@ func _step_pending_guests(blocking: bool) -> void:
 			remain.append(item)
 			continue
 		FindKit.attach_guest_pilot(rack, pid, info["color"], hero)
+		var place: Site = site
+		if place.has_meta("wakes_late"):
+			place.remove_meta("wakes_late")
+			_wake_sleeper(place)
 	_pending_guests = remain
 
 
@@ -1844,7 +1853,9 @@ func _dress_find(s: Site) -> void:
 	if room != Vector3.ZERO:
 		back = room.z - 0.1
 		fit = minf(1.0, (room.x - 0.2) / FindKit.RACK_WIDTH_M)
-	if f.has("workshop") and FindKit.workshop(s, f, Vector3.FORWARD * back, ctx, fit):
+	var game: Object = ctx
+	var sleeper := "line_splicer" if PilotStory.patch_sleeps_in(id, game.get("profile")) else ""
+	if f.has("workshop") and FindKit.workshop(s, f, Vector3.FORWARD * back, ctx, fit, sleeper):
 		s.name = "Find_" + id
 		var bench := FindKit.BENCH_DEPTH * fit
 		_wall_body(s, Vector3(WALL_HALF_W * 2.0 * fit, WALL_HEIGHT + WALL_SINK, bench),
@@ -2175,6 +2186,12 @@ func _physics_process(delta: float) -> void:
 			step_pocket(s, delta, ball)
 			_watch_pickup(s, ball)
 			continue
+		# The step that takes the ball out of reach still gets the full look, so a jump right through is seen.
+		var far := _far_from_cache(s, ball)
+		var far_ball: Vector3 = s.far_ball
+		if far and far_ball.is_finite():
+			_pass_cache_by(s, delta, ball)
+			continue
 		if s.lock != null:
 			if not s.done and _rolls_through(s, ball, RATTLE_LEAD_S):
 				_rattle(s)
@@ -2200,6 +2217,8 @@ func _physics_process(delta: float) -> void:
 					_watch_wall(s, ball)
 			_advance_hazards(s, delta, ball)
 		_watch_pickup(s, ball)
+		if far:
+			s.far_ball = ball
 	for ward in wards:
 		_watch_ward(ward, delta, ball)
 	for plate in plates:
@@ -3456,6 +3475,25 @@ func _relay_miniboss(s: Site) -> void:
 	s.relay_gap_s = float(s.rule["pack_gap_s"])
 
 
+# Nothing at a cache can answer a ball this far away: no gate moves, no part lies near it and no reward waits to drop.
+func _far_from_cache(s: Site, ball: Vector3) -> bool:
+	if s.rule["finishes"] != "wall_broken" or not s.gate_layers.is_empty() or s.pending_drop != Vector3.INF or not s.hazards.is_empty():
+		return false
+	var velocity: Vector3 = ctx.player.state.velocity
+	var far := FAR_M + velocity.length() * FAR_S
+	return _planar(ball, s.global_position) > far and (s.pickup == null or _planar(ball, s.pickup.global_position) > far)
+
+
+# Only what runs on by itself: the clocks of its lock, and where the ball is for the step in which it comes near.
+func _pass_cache_by(s: Site, delta: float, ball: Vector3) -> void:
+	if s.lock != null:
+		s.lock.step(delta, ball, ctx.player.state.velocity, ctx.player.kit.sprinting)
+	s.far_ball = ball
+	if s.pickup != null and not s.pickup_taken:
+		s.pickup_ball = ball
+		s.inside_pickup = false
+
+
 func _watch_wall(s: Site, ball: Vector3) -> void:
 	var v: Vector3 = ctx.player.state.velocity
 	var toward := -(v.x * s.global_basis.z.x + v.z * s.global_basis.z.z)
@@ -3469,6 +3507,9 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 		tall = fsz.y
 		front_z = fsz.z * 0.5
 	var ahead := local.z - front_z
+	if s.far_ball.is_finite():
+		s.was_ahead = s.to_local(s.far_ball).z - front_z
+		s.far_ball = Vector3.INF
 	var came := maxf(ahead, s.was_ahead)
 	s.was_ahead = ahead
 	# A blink crosses the front between two ticks.
@@ -3654,7 +3695,26 @@ func _found(s: Site) -> void:
 	if ctx.get("codex") != null:
 		ctx.codex.mark_discovered(s.row_id if wire else Secrets.find_entry(s.row_id).codex.id, s.pedestal)
 	if wire:
+		var game: Object = ctx
+		var was_free := PilotStory.patch_is_free(game.get("profile"))
 		ctx.events.world_fact.emit(s.row_id, s.pedestal)
+		if not was_free and PilotStory.patch_is_free(game.get("profile")):
+			_wake_sleeper(s)
+
+
+# The last of the wire rooms: whoever lay in it comes out to the ball, as from a cage. A body that is still being read
+# from disk gets up once it is there: the ball does not wait for it.
+func _wake_sleeper(s: Site) -> void:
+	var root: Node = ctx.root
+	var presentation := root.get_node_or_null("Presentation")
+	var people: Node = presentation.get("neighbours") if presentation != null else null
+	var woken := FindKit.wake(s) if people != null else {}
+	if woken.is_empty():
+		s.set_meta("wakes_late", true)
+	else:
+		var room := SecretFronts.room_of(s.get_meta("front_state", {}))
+		var half_wide := room.x * 0.5 if room != Vector3.ZERO else WALL_HALF_W
+		people.call("let_out_in_room", woken.body, woken.animator, "patch", s.global_position, -s.global_basis.z, half_wide)
 
 
 func _spawn_bounty(s: Site) -> void:

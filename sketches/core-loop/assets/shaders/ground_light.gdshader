@@ -35,6 +35,8 @@ instance uniform float ceiling = 1000000.0;
 instance uniform bool own_ground = false;
 // A blow that hurts (ground_paint.gdshaderinc gives it its rim).
 instance uniform bool danger = false;
+// A boss's big blow (src/boss/big_blow.gd): a second rim inside the first.
+instance uniform bool big = false;
 instance uniform vec4 tone : source_color;
 // Share filled, fill kind, front half width, strength.
 instance uniform vec4 fill;
@@ -189,6 +191,9 @@ void fragment() {
 		}
 	}
 	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z, danger, spot_px, half_m);
+	if (big) {
+		light = second_rim(light, d, px, half_m, sweeps ? max(ahead, 1.0 - smoothstep(-px, px, front)) : 1.0);
+	}
 	float a = max(light.x, light.y);
 	// A danger's edge lies inside its dark rim.
 	float line_w = max(band.w, 1.6 * px) + (danger ? danger_rim(px, half_m) : 0.0);

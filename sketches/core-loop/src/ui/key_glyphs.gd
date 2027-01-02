@@ -398,9 +398,9 @@ static func view_of(player) -> Dictionary:
 	var kit = player.kit
 	var special = player.abilities.gauge(AbilityState.SPECIAL)
 	var ready := {}
-	for verb in PROMPT_VERBS:
-		ready[verb] = player.verb_ready(verb) if not verb in RETICLE_VERBS else false
-	ready["interact"] = player.mount_ready()
+	# The use key's sign asks for a mount only. What the park itself offers shows its own sign.
+	for verb: String in PROMPT_VERBS:
+		ready[verb] = player.mount_ready() if verb == "interact" else not verb in RETICLE_VERBS and player.verb_ready(verb)
 	ready["ultimate"] = ultimate_ready(player)
 	var jump_possible: bool = ready["jump"]
 	ready["jump"] = ready["jump"] and kit.mounted

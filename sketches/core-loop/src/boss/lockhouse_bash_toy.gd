@@ -260,22 +260,10 @@ func _init_combat_models() -> void:
 	var parts: Array = []
 	for i in PLATE_OFFSETS.size():
 		parts.append({"id": "plate_%d" % i, "seal_hp": PLATE_SEAL_HP, "removes": "plate_armor"})
-	_weak = WeakPoints.new(parts, {"chip": 0.4, "open_seconds": 12.0, "fit_seconds": 99.0}, true)
+	_weak = WeakPoints.new(parts, {"chip": 0.4, "open_seconds": 12.0}, true)
 
 
 # ---- Public queries (narrow module API) ----
-
-func bash_toy_id() -> String:
-	return "lockhouse"
-
-
-func world_id() -> int:
-	return 1
-
-
-func toy_label() -> String:
-	return "The Lockhouse"
-
 
 func state_name() -> String:
 	return STATE_NAMES[clampi(state, 0, STATE_NAMES.size() - 1)]
@@ -287,14 +275,6 @@ func drawbridge_angle_deg() -> float:
 
 func drawbridge_solid() -> bool:
 	return _bridge_solid
-
-
-func ramp_angle_deg() -> float:
-	return drawbridge_angle_deg()
-
-
-func ramp_solid() -> bool:
-	return drawbridge_solid()
 
 
 func core_exposed_offset() -> float:
@@ -777,13 +757,9 @@ func _lane_open() -> bool:
 
 # The ball goes through the core. A pass counts by speed and line, a slam by its timing, a shot as one plate.
 func _hit_core(strike_kind: String, _result: Dictionary) -> void:
-	var clean := false
-	var take := 2 if strike_kind in ["slam", "stomp"] else 1
-	if strike_kind == "ram" and _ball_now.is_finite():
-		var verdict := ThroughLane.judge(_ball_now, global_basis.inverse() * _ball_vel, _core_local())
-		clean = bool(verdict["clean"])
-		take = int(verdict["plates"])
-		_lane.count(clean)
+	var clean := strike_kind == "ram" and _ball_now.is_finite() \
+		and ThroughLane.clean_pass(_ball_now, global_basis.inverse() * _ball_vel, _core_local())
+	var take := 2 if clean or strike_kind in ["slam", "stomp"] else 1
 	take = mini(maxi(1, _posture.chunks), take)
 	var dealt := max_hp * float(take) / float(max_cycles)
 	hp = maxf(0.0, hp - dealt)

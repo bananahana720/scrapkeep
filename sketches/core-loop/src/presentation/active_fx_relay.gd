@@ -91,6 +91,10 @@ func busy() -> bool:
 	return not _contacts.is_empty()
 
 
+func full() -> bool:
+	return _contacts.size() >= MAX_CONTACTS
+
+
 func contact(kind: String, target: Node3D, at: Vector3) -> void:
 	var tick := Engine.get_physics_frames()
 	if not busy():
