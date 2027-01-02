@@ -16,8 +16,9 @@ var _t := T.new("from_stage_refused_test")
 
 func _initialize() -> void:
 	var refused := _launch("park")
+	var result: String = refused.result
 	var _a := _t.eq("a park the table lacks: exit code", refused.code, 2)
-	var _b := _t.check("and no result", refused.result == "", refused.result.left(200))
+	var _b := _t.check("and no result", result == "", result.left(200))
 	quit(_t.verdict())
 
 
@@ -26,10 +27,10 @@ func _launch(table: String) -> Dictionary:
 	var out := OS.get_user_data_dir().path_join("from_stage_refused/%s-%d" % [table, OS.get_process_id()])
 	var args := PackedStringArray()
 	for pair: Array in [["XDG_DATA_HOME", "data"], ["XDG_CONFIG_HOME", "config"], ["XDG_CACHE_HOME", "cache"]]:
-		DirAccess.make_dir_recursive_absolute(out.path_join(pair[1]))
-		args.append("%s=%s" % [pair[0], out.path_join(pair[1])])
+		var _made := DirAccess.make_dir_recursive_absolute(out.path_join(pair[1]))
+		args = args + PackedStringArray(["%s=%s" % [pair[0], out.path_join(pair[1])]])
 	if OS.get_name() == "macOS":
-		args.append("HOME=" + out.path_join("data"))
+		args = args + PackedStringArray(["HOME=" + out.path_join("data")])
 	args.append_array(PackedStringArray([OS.get_executable_path(), "--headless", "--fixed-fps", "90", "--path",
 		ProjectSettings.globalize_path("res://"), "--script", "res://tools/bot_run.gd", "--", "--out=" + out,
 		"--policy=skipper", "--seeds=1", "--warm-opening=0", "--table=" + table, "--from-stage=%d" % STAGE, "--ticks=%d" % TICKS]))
