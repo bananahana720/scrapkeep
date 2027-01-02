@@ -569,7 +569,7 @@ def gap_net():
         r.lathe([(0, 0.06), (0.03, 0.15), (0.08, 0.07), (0.11, 0.13), (0.16, 0.05)], tip - Vector((s * 0.04, 0, 0)), tip + Vector((s, 0, 0)), 8, "enamel", 3)
         r.lathe([(0, 0), (0.02, 0.075), (0.10, 0.115), (0.18, 0.075), (0.20, 0)], tip + Vector((s * 0.10, 0, 0)), tip + Vector((s, 0, 0)), 10, "brass", smooth=80)
 
-    m.lamp("NetSledge", (0.34, 0.86, 1.98), (0, 1, -0.05), 1.35, (0.34, 0.80, 1.0))
+    m.lamp("NetSledge", (0.34, 0.86, 1.98), (0, 1, -0.05), 1.35, (0.34, 0.80, 0.69))
 
     m.breaks = [["Part_Sledge", "NetSledge", 1.8], ["Part_Mast", "NetMast", 0.8], ["Part_ArmL", "NetArmL", 0.5], ["Part_ArmR", "NetArmR", 0.5], ["Part_Drum", "NetDrum", 0.8],
                 ["Part_Flywheel", "NetFlywheel", 0.6]]

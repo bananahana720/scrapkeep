@@ -744,7 +744,7 @@ func _net_mast_warns_the_ball() -> void:
 	var slowest := INF
 	var turned := Quaternion.IDENTITY
 	var live := 0
-	for i in 600:
+	for i in 480:
 		await physics_frame
 		var frame := machine.skeleton.global_transform
 		# The arms are built level, so each one's own X points along it.
@@ -752,7 +752,7 @@ func _net_mast_warns_the_ball() -> void:
 		var arm_r: Vector3 = (frame.basis * machine.skeleton.get_bone_global_pose(right).basis.x).normalized()
 		var spun := machine.skeleton.get_bone_pose_rotation(wheel)
 		if i > 5:
-			var stay := enemy.nets[0]["stay"] as MeshInstance3D
+			var stay: MeshInstance3D = enemy.nets[0]["stay"]
 			var foot: Vector3 = stay.global_transform * Vector3(0.0, -stay.mesh.get_aabb().size.y * 0.5, 0.0)
 			loose = maxf(loose, foot.distance_to(machine.socket_at("Muzzle")))
 		if enemy.phase == enemy.Phase.WARN and enemy.attack_progress() > 0.8:

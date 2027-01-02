@@ -251,7 +251,7 @@ func _hang(center: Vector3, normal: Vector3, low: float, high: float) -> void:
 	var crown := Vector3(center.x, high, center.z)
 	var stay := _stay(mesh, global_position + Vector3.UP * (POST_HEIGHT - CREW_HALF) * body_size, crown)
 	if gap_length > 0.0:
-		_stay(mesh, post_b + Vector3.UP * POST_HEIGHT, crown)
+		var _far := _stay(mesh, post_b + Vector3.UP * POST_HEIGHT, crown)
 	nets.append({"center": center, "normal": normal, "side": side, "low": low, "high": high, "live": true,
 		"last": 0.0, "mesh": mesh, "origin": mesh.global_position,
 		"stay": stay, "crown": crown, "long": stay.mesh.get_aabb().size.y})
@@ -437,8 +437,8 @@ func _work_mast() -> void:
 			_mast_yaw += clampf(left, -MAST_TURN * get_physics_process_delta_time(), MAST_TURN * get_physics_process_delta_time())
 	body.stir("NetMast", Quaternion(Vector3.UP, _mast_yaw))
 	var head := body.socket_at("Muzzle")
-	for net in nets:
-		var stay := net["stay"] as MeshInstance3D
+	for net: Dictionary in nets:
+		var stay: MeshInstance3D = net["stay"]
 		if is_instance_valid(stay):
 			var crown: Vector3 = net["crown"]
 			stay.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, head.direction_to(crown))).scaled_local(Vector3(1.0, head.distance_to(crown) / float(net["long"]), 1.0)), head.lerp(crown, 0.5))
