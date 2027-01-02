@@ -1555,30 +1555,7 @@ func _roam_on(delta: float) -> void:
 		return
 	match policy:
 		"skipper":
-			var target: Vector3 = game.world.strike_target()
-			var strikes: StrikeField = game.world.strike_field()
-			if strikes != null and _kit("boss_phrase") and _lying_hand(strikes):
-				_goal = "ram the fallen hand"
-				_drive(warden.global_position, null, delta)
-				return
-			if target.is_finite():
-				_goal = "carry lightning"
-				var field: StrikeField = strikes
-				if field != null and field.relay != null and field.relay.active and not _hazards().is_empty() and _kit("boss_phrase"):
-					_through_phrase(target, field.relay.phrase.hanging(), delta)
-					return
-				if field != null and field.relay != null and field.relay.seeking_gap():
-					_drive(target, null, delta, true)
-					return
-				var distance: float = game.player.shown_position().distance_to(target)
-				var approach: float = game.player.planar_velocity().length()
-				# A 46 m/s landing takes much more room to brake than a rolling start.
-				var braking := distance < maxf(24.0, approach * 1.15) and approach > 12.0
-				if field != null and field.carry.seconds_left() <= 0.0 and target != field.carry.needle() \
-						and (distance < 6.0 or braking):
-					source.hold = {"brake_held": true}
-					return
-				_drive(target, null, delta)
+			if _storm_task(warden, delta):
 				return
 			if relay_stake > 0 and _relay_arm(delta):
 				return
@@ -1858,17 +1835,44 @@ func _camper(target: Node3D, delta: float) -> void:
 		source.hold["brake_held"] = true
 
 
+# The last park's task: carry the lightning from needle to needle, and ram the hand that fell. False when there is
+# nothing of it to do now.
+func _storm_task(warden: Node3D, delta: float) -> bool:
+	var target: Vector3 = game.world.strike_target()
+	var strikes: StrikeField = game.world.strike_field()
+	if strikes != null and _kit("boss_phrase") and _lying_hand(strikes):
+		_goal = "ram the fallen hand"
+		_drive(warden.global_position, null, delta)
+		return true
+	if target.is_finite():
+		_goal = "carry lightning"
+		var field: StrikeField = strikes
+		if field != null and field.relay != null and field.relay.active and not _hazards().is_empty() and _kit("boss_phrase"):
+			_through_phrase(target, field.relay.phrase.hanging(), delta)
+			return true
+		if field != null and field.relay != null and field.relay.seeking_gap():
+			_drive(target, null, delta, true)
+			return true
+		var distance: float = game.player.shown_position().distance_to(target)
+		var approach: float = game.player.planar_velocity().length()
+		# A 46 m/s landing takes much more room to brake than a rolling start.
+		var braking := distance < maxf(24.0, approach * 1.15) and approach > 12.0
+		if field != null and field.carry.seconds_left() <= 0.0 and target != field.carry.needle() \
+				and (distance < 6.0 or braking):
+			source.hold = {"brake_held": true}
+			return true
+		_drive(target, null, delta)
+		return true
+	return false
+
+
 func _completionist(warden: Node3D, delta: float) -> void:
 	# Walk local jobs on each deck, then take its thrower. A straight
 	# line to a job on a higher deck leads under a vertical cliff.
 	if game.world.strike_field() != null:
 		if not _activity_rushed() and _activity_goal(delta, true):
 			return
-		var target: Vector3 = game.world.strike_target()
-		if target.is_finite():
-			_goal = "carry lightning"
-			_drive(target, null, delta)
-		else:
+		if not _storm_task(warden, delta):
 			_fight(warden, delta)
 		return
 	if _activity_rushed():
