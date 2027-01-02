@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// quirk: tells whether GitHub's gate is green for exactly this commit. `npm run ci:state -- <pull request or full SHA>`, HEAD without one.
-// quirk: exit 0: green. 1: red, running, or never started. 2: GitHub did not answer.
-
 import { spawnSync } from "node:child_process";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+
+const HELP = `npm run ci:state -- [pull request or full SHA]
+
+Tells whether GitHub's gate is green for exactly this commit, HEAD without an argument.
+Exit 0: green. 1: red, running, or never started. 2: no answer, from GitHub or for a word that names no commit.`;
 
 const REPO = "bananahana720/scrapkeep";
 const GATE = "CI gate";
@@ -98,14 +100,20 @@ export function exitOf({ state }) {
   return state === "green" ? 0 : 1;
 }
 
-if (isMain(import.meta.url)) {
+function main(word = "HEAD") {
+  if (word === "--help" || word === "-h") {
+    console.log(HELP);
+    return 0;
+  }
   try {
-    const sha = shaOf(process.argv[2] ?? "HEAD");
+    const sha = shaOf(word);
     const found = judgeRuns(readRuns(sha));
     console.log(saySha(sha, found));
-    process.exitCode = exitOf(found);
+    return exitOf(found);
   } catch (error) {
     console.error(`ci:state: ${error.message}`);
-    process.exitCode = 2;
+    return 2;
   }
 }
+
+if (isMain(import.meta.url)) process.exitCode = main(process.argv[2]);

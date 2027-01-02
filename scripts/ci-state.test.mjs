@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { FULL_RUNS, exitOf, judgeRuns, readRuns, saySha } from "./ci-state.mjs";
@@ -75,4 +76,15 @@ test("a red in the step of the full runs says that a fault may hide there, anoth
   const workflow = readFileSync(path.join(REPO_ROOT, ".github/workflows/ci.yml"), "utf8");
   const step = workflow.split(/^ {6}- /m).find((text) => /sketch-fast\.mjs --full /.test(text));
   assert.equal(/^name: (.*)$/m.exec(step ?? "")?.[1], FULL_RUNS);
+});
+
+test("asking for help prints the usage and ends with 0", () => {
+  for (const flag of ["--help", "-h"]) {
+    const ran = spawnSync(process.execPath, ["scripts/ci-state.mjs", flag], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+    });
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.match(ran.stdout, /^npm run ci:state -- /);
+  }
 });
