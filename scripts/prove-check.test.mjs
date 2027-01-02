@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
+  MAX_TOTAL_MS,
   bareCode,
   isToolCode,
   judgeRun,
@@ -33,7 +34,7 @@ test("only words and comments: nothing to prove; an identifier in quotes is code
   assert.equal(bareCode("scripts/a.mjs", "// word\nconst a = 1;"), "const a = 1;");
 });
 
-test("of the checks a batch names, the quickest is tried first, and all of them before the tests it edits", () => {
+test("a few quick checks a batch names are tried before a long one, which is still tried in time", () => {
   const at = (name) => `sketches/core-loop/tests/${name}_test.gd`;
   const lamp = {
     file: "sketches/core-loop/src/lamp.gd",
@@ -41,11 +42,15 @@ test("of the checks a batch names, the quickest is tried first, and all of them 
     old: "var a = 1",
     now: "var a = 2",
   };
-  const edited = { file: at("own"), status: "M", old: "", now: "" };
-  const seconds = { [at("long")]: 515, [at("short")]: 6, [at("own")]: 1 };
-  const commits = [{ text: "a\n\nCheck: long_test\nCheck: short_test", files: [lamp.file] }];
-  const { tries } = planProof([lamp, edited], commits, { ms: (file) => seconds[file] });
-  assert.deepEqual(tries, [at("short"), at("long"), at("own")]);
+  const edited = { file: at("edited"), status: "M", old: "", now: "" };
+  const quick = Array.from({ length: 12 }, (_, i) => `q${i}`);
+  const text = `a\n\n${["long", ...quick].map((name) => `Check: ${name}_test`).join("\n")}`;
+  const ms = (file) => (file === at("long") ? 515_000 : 30_000);
+  const { tries } = planProof([lamp, edited], [{ text, files: [lamp.file] }], { ms });
+  const order = [...quick.slice(0, 9), "long", ...quick.slice(9), "edited"];
+  assert.deepEqual(tries, order.map(at));
+  const before = tries.slice(0, tries.indexOf(at("long")));
+  assert.ok(before.reduce((sum, file) => sum + ms(file), 0) <= MAX_TOTAL_MS);
 });
 
 test("code needs a check of its own, a named one or a reason", () => {
