@@ -3,6 +3,7 @@ extends RefCounted
 # Bodies are tracked here and checked with is_instance_valid, never read back from the physics
 # server: get_collision_exceptions() errors once an excepted body has been freed.
 
+const SafeReturn := preload("res://src/boss/safe_return.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const MARGIN := 0.25
 const FALLBACK := 1.5
@@ -213,7 +214,7 @@ func _overlaps(body: PhysicsBody3D, node: Dictionary, margin := MARGIN) -> bool:
 	return false
 
 
-# Beside all of its shapes: a body of many parts has some far off its middle.
+# Beside all of its shapes: a body of many parts has some far off its middle. In no rock and over no drop.
 func _set_beside(body: PhysicsBody3D) -> void:
 	var at := _ball.global_position
 	var widest := 0.0
@@ -239,5 +240,7 @@ func _set_beside(body: PhysicsBody3D) -> void:
 	var far := 0.0
 	for part in parts:
 		far = maxf(far, out.dot(part[0] - centre) + part[1])
-	out *= far + _radius + MARGIN
-	_ball.teleport(Vector3(centre.x + out.x, at.y, centre.z + out.z), _ball.linear_velocity)
+	out *= far + SafeReturn.BERTH + MARGIN
+	var wish := Vector3(centre.x + out.x, at.y, centre.z + out.z)
+	var middle := Vector3(centre.x, at.y, centre.z)
+	_ball.teleport(SafeReturn.beside(_ball.get_world_3d().direct_space_state, at, wish, body, middle), _ball.linear_velocity)
