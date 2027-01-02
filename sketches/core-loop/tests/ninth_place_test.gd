@@ -1,11 +1,15 @@
 extends SceneTree
 # smoke: fixed-fps=60 timeout=180s
 # slow: 40 kinds, each alone and in the crowd, need their seconds of walking and striking
-# guards: src/combat/enemy.gd needs_whole_step _wall_ahead _wall_between
+# guards: src/combat/enemy.gd needs_whole_step _wall_ahead _wall_between _over_deck
+# guards: src/combat/kite_drone.gd _short_of_built
 # PLANT --plant-blind -> [chaser: no wall lets it through]
 # PLANT --plant-old-looks -> [splitter_pod: no wall lets it through]
 # PLANT --plant-blind -> [chaser: it stays on a deck]
+# PLANT --plant-blind -> [lamp_swarm: it stays on a deck]
+# PLANT --plant-blind -> [winch_drone: it stays on a deck]
 # PLANT --plant-level-look -> [splitter_pod: it stays on a bank]
+# PLANT --plant-dive-through -> [kite_drone: no wall lets it through]
 # PLANT --plant-fast-clock -> [hooker: its warning is as long as if it were alone]
 # PLANT --plant-no-strike -> [hooker: it strikes as if it were alone]
 # PLANT --plant-no-strike -> [hooker: it strikes from a deck]
@@ -68,16 +72,7 @@ const NOT_MEANT := {
 	},
 }
 # Faults of today, in words. Whoever cures one takes its row out: a row whose kind is green turns the test red.
-const KNOWN := {
-	WALLS: {
-		"kite_drone": "its dive flies through walls, in any place",
-	},
-	DECK: {
-		"winch_drone": "its dive goes through the deck in the cheaper step",
-		"swarm_remnant": "it falls through the deck in the cheaper step",
-		"lamp_swarm": "it sinks through the deck in the cheaper step",
-	},
-}
+const KNOWN := {}
 
 # combat.gd makes these itself, all others come from the fleet.
 const BY_HAND := {"chaser": Combat.Chaser, "lobber": Combat.Lobber, "miniboss": Combat.Miniboss, "warden": Combat.Warden, "vault": Combat.Vault}
@@ -139,6 +134,7 @@ func _wall_ahead() -> bool:
 		return true
 	return super()
 """
+const DIVE_THROUGH := "func _short_of_built(_from: Vector3, to: Vector3) -> Vector3:\n\treturn to\n"
 const FAST_CLOCK := "func should_step_lod(delta: float) -> float:\n\treturn super(delta) * 1.5\n"
 const NO_STRIKE := "func _facts_phase(phase: String) -> void:\n\tif phase != PHASE_STRIKE:\n\t\tsuper(phase)\n"
 
@@ -340,7 +336,7 @@ var _planted := {}
 
 func _initialize() -> void:
 	for row: Array in [["--plant-blind", BLIND], ["--plant-old-looks", OLD_LOOKS], ["--plant-level-look", LEVEL_LOOK],
-			["--plant-fast-clock", FAST_CLOCK], ["--plant-no-strike", NO_STRIKE]]:
+			["--plant-dive-through", DIVE_THROUGH], ["--plant-fast-clock", FAST_CLOCK], ["--plant-no-strike", NO_STRIKE]]:
 		if T.plant_active(row[0]):
 			_plant = row[1]
 	_run.call_deferred()
