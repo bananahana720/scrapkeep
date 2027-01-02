@@ -963,10 +963,10 @@ func _ore_marks() -> void:
 			if not leading:
 				# A load hangs alone in this quiet and is down before the next ore, so the quiet passes tick by tick.
 				player.reset_to(from, run)
-				var ticks := roundi(Ore.GAP[phase] * 60.0)
+				var ticks := roundi(Ore.GAP[phase] * Engine.physics_ticks_per_second)
 				var hung := false
 				for i in ticks + 1:
-					ore.step(1.0 / 60.0, true, phase)
+					ore.step(1.0 / Engine.physics_ticks_per_second, true, phase)
 					hung = hung or not ore.hanging().is_empty()
 				t.check("the next ore of the first phase comes on time and lands where the ball is going",
 					hung and ore.falls.any(func(fall): return not fall["hung"] and fall.ring.contains(aim)),
