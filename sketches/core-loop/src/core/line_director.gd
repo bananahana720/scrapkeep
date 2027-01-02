@@ -781,9 +781,7 @@ static func _before(a: Dictionary, b: Dictionary) -> bool:
 		return a.first
 	if a.fresh != b.fresh:
 		return a.fresh
-	if not a.fresh and a.last != b.last:
-		return a.last < b.last
-	for key in ["specific", "rank"]:
+	for key in ["specific", "rank"] if a.fresh else ["rank"]:
 		if a[key] != b[key]:
 			return a[key] > b[key]
 	for key in ["last", "draw"]:

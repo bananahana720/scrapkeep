@@ -436,11 +436,12 @@ func _specific_and_rested() -> void:
 	_t.eq("a rested line comes before one still resting", _play(director, 0.1), ["old"])
 	director = _director(rows, 7, {"old": 5, "new": 5}, 6)
 	director.notice("near_miss")
-	_t.eq("a resting line comes when nothing else fits", _play(director, 0.1).size(), 1)
+	var resting := _play(director, 0.1).size()
 	rows = [_row("plain", "same_hole"), _row("third", "same_hole", "moss", {"needs": ["count>=3"]})]
 	director = _director(rows, 7, {"plain": 4, "third": 5}, 6)
 	director.notice("same_hole", {"count": 3})
-	_t.eq("of two resting lines the one heard longest ago comes", _play(director, 0.1), ["plain"])
+	_t.eq("a resting line comes when nothing else fits, the one heard longest ago first",
+			[resting, _play(director, 0.1)], [1, ["plain"]])
 
 	rows = [_row("first", "back_again"), _row("second", "back_again", "moss", {"follows": "first"})]
 	director = _director(rows)
