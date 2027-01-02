@@ -55,6 +55,12 @@ func _rules() -> void:
 	_ok = t.check("and stays as it was", is_equal_approx(r.pot, TableRules.SHOT_PAY) and r.mult == 1 and r.chain == ["a"])
 	r.pot = TableRules.BANK_LEAST - 0.01
 	_ok = t.check("just under the least is still too small", not r.banks("a"))
+	_ok = r.shoot("b")
+	r.pot = TableRules.BANK_LEAST * 2.0 - 0.01
+	_ok = t.check("two steps ask for twice as much", not r.banks("a"))
+	r.lose()
+	r.end()
+	_ok = r.shoot("a")
 	r.pot = TableRules.BANK_LEAST
 	_ok = t.check("the least can be banked", r.banks("a"))
 	_ok = r.shoot("b") and r.shoot("c") and r.move("air")
@@ -128,6 +134,11 @@ func _in_park() -> void:
 	var pot := rules.pot
 	_ok = t.check("a cog hangs over the made shots and no other", pot >= TableRules.BANK_LEAST and _hanging(table) == [shot.id, other.id], "%s with a pot of %s" % [_hanging(table), pot])
 	await _roll(shot.at, SLOW, ParkTable.REACH_M + 1.0)
+	var cream := shot.cog.material_override
+	rules.pot = TableRules.BANK_LEAST * 1.5
+	await _wait(2)
+	_ok = t.check("too little for two steps hangs there in another metal", _hanging(table).size() == 2 and shot.cog.material_override != cream)
+	rules.pot = pot
 	_ok = t.check("a slow ball banks nothing", told.is_empty() and rules.pot == pot, str(told))
 	var high: Vector3 = shot.at + Vector3.UP * 3.0
 	var before := _cogs_had()
@@ -177,6 +188,18 @@ func _in_park() -> void:
 	rules.wreck(20.0)
 	await _wait(30)
 	_ok = t.check("a new pot hangs them up again", _hanging(table).size() == 3, "%s with a pot of %s" % [_hanging(table), rules.pot])
+
+	# Most parks count no moves. A blow takes the pot there too.
+	ChallengeDials.set_overrides({"park.moves": 0.0})
+	_in = g.flow.call(&"enter_stage", STAGE, Vector3.ZERO, true)
+	for _i in 5:
+		await physics_frame
+	rules = _table().rules
+	_ok = rules.shoot(shot.id) and rules.shoot(other.id)
+	rules.wreck(20.0)
+	pot = rules.pot
+	run.damage(5.0, "test")
+	_ok = t.check("a blow takes the pot where no moves count", pot > 0.0 and rules.pot == 0.0, str(rules.pot))
 	g.free()
 
 

@@ -66,7 +66,7 @@ const BEAT_S := 0.5
 # A called horde comes from where the ball rolls to, so that it is met and not left behind.
 const AHEAD_M := 400.0
 # Over every made shot hangs what the next pass through it would bank, as a cog: wider with the pot, up to COG_MOST_M
-# across at COG_FULL. A blow that hurts lets it fall.
+# across at COG_FULL. It is dark iron until the pot is full enough for the steps. A blow that hurts lets it fall.
 const COG_LEAST_M := 2.0
 const COG_MOST_M := 5.0
 const COG_FULL := 100.0
@@ -205,7 +205,8 @@ func _physics_process(delta: float) -> void:
 	for shot in _shots:
 		var inside := within(shot.at, ball)
 		if inside and fast and not shot.inside:
-			if rules.banks(shot.id):
+			# A ball the park has thrown chose no shot, so it banks none.
+			if rules.banks(shot.id) and not _world().call(&"is_thrown") and _pays():
 				_bank(shot, ball)
 			else:
 				_shoot(shot)
@@ -286,6 +287,10 @@ func _on_blow(blow: Dictionary) -> void:
 		_fallen = maxf(_fallen, 0.01)
 	if rules.spoil() or lost > 0.0:
 		_ctx.events.table_move.emit("", rules.steps())
+
+
+func _pays() -> bool:
+	return not _ctx.build.call(&"scrapless")
 
 
 func _bank(shot: Shot, ball: Vector3) -> void:
@@ -477,6 +482,10 @@ func _cog() -> MeshInstance3D:
 
 
 func _show_pot(delta: float) -> void:
+	var hangs := rules.pot >= TableRules.BANK_LEAST and _pays()
+	if _fallen > 0.0 and hangs:
+		_fallen = 0.0
+		_cog_m = 0.0
 	if _fallen > 0.0:
 		_fallen += delta / COG_FALLS_S
 		if _fallen < 1.0:
@@ -484,7 +493,7 @@ func _show_pot(delta: float) -> void:
 		_fallen = 0.0
 		_cog_m = 0.0
 	var full := sqrt(clampf(rules.pot / COG_FULL, 0.0, 1.0))
-	var wide := lerpf(COG_LEAST_M, COG_MOST_M, full) if rules.pot >= TableRules.BANK_LEAST else 0.0
+	var wide := lerpf(COG_LEAST_M, COG_MOST_M, full) if hangs else 0.0
 	_cog_m = move_toward(_cog_m, wide, COG_MOST_M * delta / COG_GROWS_S) if wide > 0.0 else 0.0
 
 
@@ -493,6 +502,7 @@ func _show_cog(shot: Shot) -> void:
 	shot.cog.visible = shot.cog.mesh != null and _cog_m > 0.0 and not rules.lit(shot.id)
 	if not shot.cog.visible:
 		return
+	shot.cog.material_override = _piece if rules.full_enough() else _iron
 	var to_ball := _ctx.player.shown_position() - shot.at
 	var up := (COG_OVER_M + _cog_m * 0.5) * (1.0 - _fallen * _fallen)
 	var box := shot.cog.mesh.get_aabb()
