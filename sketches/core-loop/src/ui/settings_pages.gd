@@ -584,7 +584,7 @@ func _add_plain(id: String, page: String) -> void:
 	rows[id] = button
 	_page_ids[page].append(id)
 	if id == _reset_of(page):
-		button.accessibility_name = "Reset %s" % PAGE_WORDS[page].to_lower()
+		button.accessibility_name = "Reset " + String(PAGE_WORDS[page]).to_lower()
 		_foot.add_child(button)
 		return
 	button.set_in_line()
@@ -602,7 +602,7 @@ func _bind_button(id: String) -> Button:
 	button.accessibility_name = "%s, %s %s" % [_caption(id), "pad" if id.begins_with("pad_") else "key", Keycap.label(glyph)]
 	button.pressed.connect(press.bind(id))
 	if MOVES.has(id):
-		button.draw.connect(_draw_way.bind(button, WAYS[id]))
+		var _drawn := button.draw.connect(_draw_way.bind(button, WAYS[id]))
 	return button
 
 
