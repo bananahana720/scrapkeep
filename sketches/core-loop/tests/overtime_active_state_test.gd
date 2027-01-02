@@ -10,6 +10,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
 const Overtime := preload("res://src/world/overtime.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -35,7 +36,7 @@ func _run() -> void:
 		await physics_frame
 	game.ctx.calm = true
 
-	var ot = game.flow.gate.overtime
+	var ot: Overtime = game.flow.gate.overtime
 	_t.check("before yard win: overtime_active is false", not game.overtime_active(),
 		"state=%s sluice=%s" % [ot.state, ot.sluice])
 
@@ -55,8 +56,8 @@ func _run() -> void:
 	_t.check("active during flooding before cash", game.overtime_active())
 
 	# Mismatch 1: player cashes pot while the flood is still running and crew are alive. Only a fallen elite fills it.
-	for enemy in ot.crew_alive().filter(func(e): return e.kind == Overtime.ELITE_KIND):
-		game.ctx.spawner.strike(enemy, "ram", 1000000.0)
+	for enemy: EnemyBase in ot.crew_alive().filter(func(e: EnemyBase) -> bool: return e.kind == Overtime.ELITE_KIND):
+		var _hit := enemy.take_damage(1e9)
 	_t.check("cashing pot sets state to spent", ot.cash() and ot.state == "spent")
 	_t.eq("flood is still running after cash", ot.sluice, "flooding")
 	_t.eq("water sheet still shows flooding", ot.water_shown(), "flooding")

@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
 const Overtime := preload("res://src/world/overtime.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const T := preload("res://tests/support/t.gd")
@@ -99,7 +100,7 @@ func _off() -> void:
 
 func _on() -> void:
 	var game = await _game(PackedStringArray(["--overtime=on"]))
-	var ot = game.flow.gate.overtime
+	var ot: Overtime = game.flow.gate.overtime
 	await _win_yard(game)
 	_t.eq("a won yard offers overtime", ot.state, "offered")
 	_t.eq("the offer is heard", _count("overtime_offered"), 1)
@@ -124,15 +125,14 @@ func _on() -> void:
 		marks != null and marks.get_child_count() == crew.size() and marks.get_children().all(func(m: MeshInstance3D):
 			return m.global_position.y - game.ctx.terrain.height(m.global_position.x, m.global_position.z) >= 1.5))
 	_t.check("the overtime crew is yard crew", crew.all(func(e): return e.has_meta("yard_crew")))
-	_t.eq("a brute among them", crew.filter(func(e): return e.kind == Overtime.ELITE_KIND).size(), 1)
+	_t.eq("a brute among them", crew.filter(func(e: EnemyBase) -> bool: return e.kind == Overtime.ELITE_KIND).size(), 1)
 	var first := crew.size()
-	ot.ring()
-	ot.ring()
+	var _rang := ot.ring() and ot.ring()
 	_t.eq("All three overlapping waves remain in the fight", ot.crew_alive().size(), 3 * first)
 	_t.check("three rings at most", not ot.ring() and ot.rings == Overtime.MAX_RINGS, "rings %d" % ot.rings)
 	_t.eq("each ring is heard", _count("overtime_rung"), 3)
 	_t.eq("the ground shows a ring for each", _ground_rings(game), Overtime.MAX_RINGS)
-	_t.check("three rings alone fill nothing", ot.filled == 0 and not ot.cash() and ot.state == "offered", "filled %d" % ot.filled)
+	var _empty := _t.check("three rings alone fill nothing", ot.filled == 0 and not ot.cash() and ot.state == "offered", "filled %d" % ot.filled)
 
 	var parts: int = game.ctx.run.parts.size()
 	var cores: int = game.ctx.run.bonus_cores
@@ -176,15 +176,13 @@ func _on() -> void:
 	_t.check("arc jumps to a soaked neighbour", b.hp < b_before, "neighbour lost %.1f" % (b_before - b.hp))
 
 	# The pot pays by fallen elites and ends the overtime.
-	game.player.reset_to(ot.centre + Vector3.UP * 0.5, Vector3.ZERO)
-	for e in ot.crew_alive().filter(func(e): return e.kind == Overtime.ELITE_KIND):
-		game.ctx.spawner.strike(e, "ram", 1000000.0)
-	await physics_frame
-	_t.eq("every fallen elite fills the pot", [ot.filled, _count("overtime_filled")], [3, 3])
+	for e: EnemyBase in ot.crew_alive().filter(func(e: EnemyBase) -> bool: return e.kind == Overtime.ELITE_KIND):
+		var _hit := e.take_damage(1e9)
+	var _filled := _t.eq("every fallen elite fills the pot", [ot.filled, _count("overtime_filled")], [3, 3])
 	_t.check("the pot pays, once", ot.cash() and not ot.cash() and ot.state == "spent" and _count("overtime_paid") == 1,
 		"state %s, paid %d times" % [ot.state, _count("overtime_paid")])
 	var hoops: Array = game.find_children("OvertimeHoop*", "MeshInstance3D", true, false)
-	_t.eq("a paid pot takes its hoops along", hoops.map(func(hoop): return hoop.is_visible_in_tree()), [false, false, false])
+	_t.eq("a paid pot takes its hoops along", hoops.map(func(hoop: MeshInstance3D) -> bool: return hoop.is_visible_in_tree()), [false, false, false])
 	_t.eq("and its rings on the ground", _ground_rings(game), 0)
 	_t.eq("three elites pay two rare parts", game.ctx.run.parts.size() - parts, 2)
 	_t.eq("and a core", game.ctx.run.bonus_cores - cores, 1)

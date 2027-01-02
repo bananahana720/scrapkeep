@@ -7,6 +7,8 @@ extends Node3D
 # falls. The hoops still on the bell are gone as soon as it takes no more.
 
 const Activities := preload("res://src/world/activities.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const DamageFamilies := preload("res://src/combat/damage_families.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -65,6 +67,18 @@ const WARN_ALPHA := 0.15
 const ACTIVE_STATES := ["offered"]
 const ACTIVE_SLUICE_STATES := ["warning", "flooding"]
 
+
+class Elite:
+	var ref: WeakRef
+	var hoop: MeshInstance3D
+	# From its middle up to its hoop.
+	var up := 0.0
+
+	func body() -> Node3D:
+		var held: Variant = ref.get_ref()
+		return held if held is Node3D else null
+
+
 var ctx
 var state := ""
 var rings := 0
@@ -83,8 +97,8 @@ var _touched := {}
 var _clock := 0.0
 var _knock_wait := 0.0
 var _crew: Array = []
-# The elite of each ring that still stands: {"ref", "hoop", "up"}, `up` from its middle to its hoop.
-var _elites: Array[Dictionary] = []
+# The elite of each ring that still stands.
+var _elites: Array[Elite] = []
 var _soaked: Array = []
 var _conducting := false
 var _props: Node3D
@@ -197,34 +211,42 @@ func takes_rings() -> bool:
 
 
 func ring() -> bool:
-	if not takes_rings() or not ctx.can_spawn():
+	if not takes_rings():
 		return false
 	rings += 1
+	var elite := _land_wave() as EnemyBase
+	if elite == null:
+		rings -= 1
+		return false
+	_send_elite(elite)
 	_bell_swing = 0.55
+	_bell_swing_t = 0.0
 	LoopTally.note(ctx.run, "overtime")
 	ctx.events.world_fact.emit("overtime_rung", _bell.global_position)
-	var elite := _land_wave()
-	if elite != null:
-		_send_elite(elite)
 	_dress_pot()
 	changed.emit(state, rings)
 	return true
 
 
-func _send_elite(elite: Variant) -> void:
-	_elites.append({"ref": weakref(elite), "hoop": _bell_hoops.pop_back(), "up": _top_of(elite) + HOOP_OVER_M})
-	elite.died.connect(func(_at: Vector3, _scrap: int) -> void: _elite_fell(elite), CONNECT_ONE_SHOT)
+func _send_elite(body: EnemyBase) -> void:
+	var elite := Elite.new()
+	elite.ref = weakref(body)
+	elite.hoop = _bell_hoops.pop_back()
+	elite.up = _top_of(body) + HOOP_OVER_M
+	_elites.append(elite)
+	var _wired := body.died.connect(func(_at: Vector3, _scrap: int) -> void: _elite_fell(body), CONNECT_ONE_SHOT)
 
 
-func _elite_fell(elite: Node3D) -> void:
-	var nth := _elites.find_custom(func(row: Dictionary) -> bool: return row.ref.get_ref() == elite)
+func _elite_fell(body: Node3D) -> void:
+	var nth := _elites.find_custom(func(elite: Elite) -> bool: return elite.body() == body)
 	if state != "offered" or nth < 0:
 		return
 	_pot_hoops.append(_elites[nth].hoop)
 	_elites.remove_at(nth)
 	filled += 1
 	_pot_pop = 0.42
-	ctx.events.world_fact.emit("overtime_filled", _pot.global_position)
+	var events: GameEvents = ctx.events
+	events.world_fact.emit("overtime_filled", _pot.global_position)
 	_dress_pot()
 	changed.emit(state, rings)
 
@@ -232,7 +254,7 @@ func _elite_fell(elite: Node3D) -> void:
 # An elite that left the park without falling gives its ring back.
 func _step_elites() -> void:
 	for i in range(_elites.size() - 1, -1, -1):
-		if _alive(_elites[i].ref.get_ref()):
+		if _alive(_elites[i].body()):
 			continue
 		_bell_hoops.append(_elites[i].hoop)
 		_elites.remove_at(i)
@@ -831,10 +853,10 @@ func _pot_size() -> float:
 func _move_hoops(delta: float) -> void:
 	for i in _bell_hoops.size():
 		_move_hoop(_bell_hoops[i], _bell_hook(i), 1.0, delta)
-	for row in _elites:
-		var elite: Node3D = row.ref.get_ref()
-		if elite != null:
-			_move_hoop(row.hoop, elite.global_position + Vector3.UP * float(row.up), HOOP_ON_ELITE, delta)
+	for elite in _elites:
+		var body := elite.body()
+		if body != null:
+			_move_hoop(elite.hoop, body.global_position + Vector3.UP * elite.up, HOOP_ON_ELITE, delta)
 	for i in _pot_hoops.size():
 		_move_hoop(_pot_hoops[i], _pot_post.global_position + Vector3.UP * (HOOP_LOW_M + HOOP_STEP_M * i) * _pot_size(),
 			HOOP_ON_POT * _pot_size(), delta)
@@ -863,8 +885,8 @@ func _dress_pot() -> void:
 		hoop.visible = takes_rings()
 	for hoop in _pot_hoops:
 		hoop.visible = state == "offered"
-	for row in _elites:
-		row.hoop.visible = state == "offered"
+	for elite in _elites:
+		elite.hoop.visible = state == "offered"
 	for i in _tier_ring_mats.size():
 		var lit := i < filled
 		var owed := not lit and i < rings
