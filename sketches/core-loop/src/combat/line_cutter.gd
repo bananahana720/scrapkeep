@@ -203,6 +203,11 @@ func _wants_attack(to_ball: Vector3) -> bool:
 	return player.kit.hooked or not player.state.on_floor() or (throws > boomerangs and player.speed_tier() < SpeedTier.CRUISE)
 
 
+# The ball is off the ground or on its line only for moments. Rested and near enough, it watches for one in every step.
+func needs_whole_step() -> bool:
+	return super() or (phase == Phase.ROAM and _rest <= 0.0 and super._wants_attack(_flat_to_ball()))
+
+
 func _use_boomerang() -> bool:
 	if next_attack == "boomerang":
 		return true
