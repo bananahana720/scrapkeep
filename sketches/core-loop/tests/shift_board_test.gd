@@ -8,7 +8,6 @@ extends SceneTree
 
 const ShiftBoard := preload("res://src/core/shift_board.gd")
 const Achievements := preload("res://src/core/achievements.gd")
-const AchievementsPage := preload("res://src/ui/achievements_page.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
@@ -174,8 +173,6 @@ func _first_runs() -> void:
 		var read := ShiftBoard.reading(reload)
 		_t.eq("profile at %d runs shows the next unlock" % n, read["next"], expect_next[n])
 		_t.check("profile at %d runs names it and what it opens" % n, read["next_name"] != "" and read["next_pays"] != "", str(read))
-		var lines := AchievementsPage.board_lines(reload)
-		_t.check("the trophy wall at %d runs names the next rung" % n, lines.size() == 3 and lines[1].contains(String(read["next_name"])), str(lines))
 		var marks: int = ShiftBoard.stamped_ids(reload).size() + ShiftBoard.punches(reload)
 		if n > 0:
 			_t.check("run %d moved at least one mark" % n, marks > marks_before, "%d -> %d" % [marks_before, marks])

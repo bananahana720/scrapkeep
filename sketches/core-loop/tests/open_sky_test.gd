@@ -88,7 +88,7 @@ func _compare() -> void:
 		var args := ["--hz=%d" % hz] + _part()
 		if poor:
 			args.append(POOR_NET)
-		jobs.append({"script": "res://tests/open_sky_test.gd", "home": base.path_join(str(jobs.size())), "args": args})
+		jobs.append({"script": "res://tests/open_sky_test.gd", "home": base.path_join(str(jobs.size())), "fps": 15, "args": args})
 	var seen := []
 	for result: Dictionary in ChildRuns.run(jobs, 480.0, RATES.size()):
 		var numbers := {}

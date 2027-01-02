@@ -236,7 +236,7 @@
     {
       "id": "P4-UI-03",
       "slice": "4.1B",
-      "summary": "Opaque PauseDeckPlate (>=0.95) with hushed background pick cards, Music dynamics label replacing Breath, and hidden Dev build SHA in player Settings",
+      "summary": "Opaque pause cover (>=0.88) with hushed background pick cards, Music dynamics label replacing Breath, and hidden Dev build SHA in player Settings",
       "probe_key": "ui_pause_settings"
     },
     {

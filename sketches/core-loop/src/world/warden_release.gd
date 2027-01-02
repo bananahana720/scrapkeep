@@ -8,6 +8,7 @@ extends Node3D
 # No door shuts and nothing counts for the player in words: a ball that comes too early finds an open yard.
 # It has no body and never touches the ball. Nothing here is saved: a stage entered again starts dry.
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -193,7 +194,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _watch_jobs(ball: Vector3, delta: float) -> void:
-	var rolled := _last_ball.is_finite() and _last_ball.distance_to(ball) <= PLACED_MPS * delta
+	var rolled := BallStep.rolled(_last_ball, ball, PLACED_MPS * delta)
 	for job in _jobs:
 		var id := String(job.row.id)
 		if finished.has(id):

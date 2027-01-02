@@ -586,15 +586,13 @@ func note_laid(gone: Array) -> void:
 
 # The spots of the laid pieces that are gone.
 func laid_gone() -> Array:
-	# What still comes out may fold laid pieces into itself. Whoever saves asks here first and for what lies there next.
-	_lay_all()
 	return _laid_gone.duplicate()
 
 
 # What fell and was not picked up: scrap and cogs with their amount, plates with their name. A spill that fades by itself
-# is not among it, nor what the stage lays out again.
+# is not among it, nor what the stage lays out again. What still waits to come out is written too, and goes on waiting: to
+# bring it all out for a save would stop the picture.
 func lying() -> Array:
-	_lay_all()
 	# A piece saved before its ground is looked up would come back in the air.
 	var budget := ground_looks_per_step
 	ground_looks_per_step = _looks.size()
@@ -616,7 +614,32 @@ func lying() -> Array:
 			var amount: int = int(_units.get(item, 0)) + (0 if _laid.has(item) else 1)
 			if amount > 0:
 				out.append(["scrap", at.x, at.y, at.z, amount])
+	out.append_array(_waiting())
 	return out
+
+
+# The rows of what still waits to come out, each on its ground. To look for free places would take too long, so each gets
+# the first place it would ask for, and nothing of the burst changes.
+func _waiting() -> Array[Array]:
+	var out: Array[Array] = []
+	for piece: Piece in _to_fall + _to_burst:
+		out.append(_waiting_row(piece.seed_at, piece.burst.at, _place_in(piece.burst, piece.place, 0), piece.cogs, piece.units))
+	for row: Array in _to_lay:
+		var spot: Vector3 = row[1]
+		var from: Vector3 = row[2]
+		out.append(_waiting_row(spot, from, spot, 1 if row[0] else 0, 0))
+	return out
+
+
+# A piece made at `seed_at` that bursts at `from` and will lie at `spot`, holding `cogs`, or else scrap and `units` more.
+func _waiting_row(seed_at: Vector3, from: Vector3, spot: Vector3, cogs: int, units: int) -> Array:
+	var shape: Mesh = _mesh
+	if cogs > 0:
+		shape = _cog_mesh
+	elif not _pickup_mesh_cache.is_empty():
+		shape = _pickup_mesh_cache[_variant_at(seed_at)]
+	var at := _ground_under(Vector3(spot.x, from.y + FALL_FROM, spot.z), shape.get_aabb().position.y * LYING_SIZE)
+	return ["cogs" if cogs > 0 else "scrap", at.x, at.y, at.z, cogs if cogs > 0 else 1 + units]
 
 
 func lay_again(left: Array) -> void:
@@ -1607,19 +1630,12 @@ func _taken_round(at: Vector3) -> PackedVector2Array:
 # Where piece number `n` of a burst goes: a fan about the blow, or all round when there is none. The first place of
 # its own row of places that is clear of what is `taken`, else the clearest of them; the place is then taken.
 func _burst_spot(burst: Burst, n: int) -> Vector3:
-	var at := burst.at
-	var ahead := burst.way if burst.way != Vector3.ZERO else Vector3.FORWARD
-	var wide := BURST_FAN if burst.way != Vector3.ZERO else TAU
-	var best := at
+	var best := burst.at
 	var best_room := -INF
 	@warning_ignore("integer_division")
 	var leap := BURST_TRIES / burst.tries
 	for k in range(0, BURST_TRIES, leap):
-		var m := n + k * 101
-		var turn := fposmod(m * 0.618034 + 0.5, 1.0) - 0.5
-		var farthest := BURST_FAR_M + (BURST_WIDEN_M if k * 2 >= BURST_TRIES else 0.0)
-		var far := lerpf(BURST_NEAR_M, farthest, fposmod(m * 0.754878 + 0.25, 1.0))
-		var spot := at + ahead.rotated(Vector3.UP, turn * wide) * far
+		var spot := _place_in(burst, n, k)
 		var room := _room_at(Vector2(spot.x, spot.z), burst.taken, best_room)
 		if room > best_room:
 			best = spot
@@ -1630,6 +1646,17 @@ func _burst_spot(burst: Burst, n: int) -> Vector3:
 		burst.tries = FULL_TRIES
 	burst.taken.append(Vector2(best.x, best.z))
 	return best
+
+
+# The place that piece number `n` of a burst asks for at its try `k`.
+static func _place_in(burst: Burst, n: int, k: int) -> Vector3:
+	var ahead := burst.way if burst.way != Vector3.ZERO else Vector3.FORWARD
+	var wide := BURST_FAN if burst.way != Vector3.ZERO else TAU
+	var m := n + k * 101
+	var turn := fposmod(m * 0.618034 + 0.5, 1.0) - 0.5
+	var farthest := BURST_FAR_M + (BURST_WIDEN_M if k * 2 >= BURST_TRIES else 0.0)
+	var far := lerpf(BURST_NEAR_M, farthest, fposmod(m * 0.754878 + 0.25, 1.0))
+	return burst.at + ahead.rotated(Vector3.UP, turn * wide) * far
 
 
 # How far `spot` is from the nearest thing there, or anything not above `enough` as soon as that is known.
@@ -1699,16 +1726,18 @@ func _look_down() -> void:
 
 # On what is solid under it. Over nothing, far below or up inside something, at the machine's height, as it always was.
 func _rest_height(item: PickupItem) -> float:
-	var height := item.place_height
+	return _ground_under(Vector3(item.position.x, item.place_height, item.position.z), item.mesh.get_aabb().position.y * item.size).y
+
+
+func _ground_under(at: Vector3, under: float) -> Vector3:
 	if not is_inside_tree():
-		return height
-	var from := item.global_position
-	from.y = height
-	var to := Vector3(from.x, height - FALL_DEEPEST_M, from.z)
+		return at
+	var from := Vector3(global_position.x + at.x, at.y, global_position.z + at.z)
+	var to := Vector3(from.x, at.y - FALL_DEEPEST_M, from.z)
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK))
 	if hit.is_empty():
-		return height
-	return (hit["position"] as Vector3).y - global_position.y - item.mesh.get_aabb().position.y * item.size + FALL_SKIN_M
+		return at
+	return Vector3(at.x, (hit["position"] as Vector3).y - global_position.y - under + FALL_SKIN_M, at.z)
 
 
 func _in_flight(item: PickupItem) -> bool:
@@ -2219,6 +2248,17 @@ func _add_panel(at: Vector3, mesh: Mesh = null, material: Material = null) -> Me
 	return panel_item
 
 
+# Which shape a piece made at `at` gets.
+static func _variant_at(at: Vector3) -> int:
+	var qx := roundi(at.x * 1000.0)
+	var qy := roundi(at.y * 1000.0)
+	var qz := roundi(at.z * 1000.0)
+	var h := (qx * 73856093) ^ (qy * 19349663) ^ (qz * 83492791)
+	h = ((h >> 16) ^ h) * 73244475
+	h = (h >> 16) ^ h
+	return absi(h) % PICKUP_VARIANTS.size()
+
+
 func _add(at: Vector3, mesh: Mesh = null, material: Material = null, explicit_kind := -1) -> PickupItem:
 	var item := _acquire_pickup()
 	item._field = self
@@ -2245,13 +2285,7 @@ func _add(at: Vector3, mesh: Mesh = null, material: Material = null, explicit_ki
 	else:
 		item.kind = PickupItem.KIND_PIECE
 	if not _pickup_mesh_cache.is_empty() and (mesh == null or mesh == _cluster_mesh):
-		var qx := roundi(at.x * 1000.0)
-		var qy := roundi(at.y * 1000.0)
-		var qz := roundi(at.z * 1000.0)
-		var h := (qx * 73856093) ^ (qy * 19349663) ^ (qz * 83492791)
-		h = ((h >> 16) ^ h) * 73244475
-		h = (h >> 16) ^ h
-		var variant := absi(h) % PICKUP_VARIANTS.size()
+		var variant := _variant_at(at)
 		item.variant = variant
 		item.mesh = _recovery_mesh_cache[variant] if mesh == _cluster_mesh else _pickup_mesh_cache[variant]
 		if item.cached_variant != variant:
