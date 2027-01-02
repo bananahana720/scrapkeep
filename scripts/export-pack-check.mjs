@@ -140,7 +140,7 @@ export function probeDifferences(source, pack) {
   return want.filter((line) => !got.has(line)).map((line) => `only the source has "${line}"`);
 }
 
-function godot(out, name, args, options = {}) {
+export function godot(out, name, args, options = {}) {
   const state = path.join(out, `state-${name}`);
   claimState(state);
   const env = godotStateEnv(state, { baseEnv: process.env, linkTemplates: name === "export" });

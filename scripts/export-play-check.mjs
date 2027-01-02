@@ -11,8 +11,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { isMain, parseCliArgs, REPO_ROOT } from "./lib/cli.mjs";
-import { checkPack, probeDifferences } from "./export-pack-check.mjs";
-import { godotStateEnv, requireGodotBinary } from "./lib/godot-runtime.mjs";
+import { checkPack, godot, probeDifferences } from "./export-pack-check.mjs";
 import { launch, played, userDir } from "./lib/play-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 import { stageProject } from "./lib/split-materials.mjs";
@@ -76,20 +75,7 @@ function build(out) {
   const presets = readFileSync(path.join(PROJECT, own[1]), "utf8");
   writeFileSync(path.join(staging, own[1]), selfPlayPresetText(presets));
   const program = path.join(out, "core-loop.x86_64");
-  const made = spawnSync(
-    requireGodotBinary(),
-    ["--headless", "--path", staging, "--export-release", "Linux x64", program],
-    {
-      encoding: "utf8",
-      maxBuffer: 256 * 1024 * 1024,
-      env: godotStateEnv(path.join(out, "state-build"), {
-        baseEnv: process.env,
-        linkTemplates: true,
-      }),
-    },
-  );
-  if (made.status !== 0)
-    throw new Error(`the export failed\n${(made.stdout + made.stderr).slice(-2000)}`);
+  godot(out, "export", ["--headless", "--path", staging, "--export-release", "Linux x64", program]);
   return program;
 }
 
