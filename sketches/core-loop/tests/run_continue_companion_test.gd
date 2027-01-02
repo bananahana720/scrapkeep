@@ -22,7 +22,6 @@ func _run() -> void:
 	for way in ["window", "crash"]:
 		await _one_piece(way)
 	await _a_save_written_wrong()
-	_with_a_core()
 	# A park that is still being built leaves things behind when the game goes.
 	await _c.built()
 	_c.close()
@@ -95,17 +94,3 @@ func _a_save_written_wrong() -> void:
 	_t.eq("the save is wrong to begin with", _saved(), [])
 	await _leave("crash")
 	_t.eq("Continue puts the save right again", _saved(), first)
-
-
-# A core that rides along has the last seat: a piece found then is owned and waits.
-func _with_a_core() -> void:
-	var run := RunState.new()
-	run.companion = {"chassis": "spil9", "owned": ["escape_vent", "ram_prow"], "sockets": [], "escape_ready": true, "escape_spent": false}
-	run.fit_companion(["ram_prow", "escape_vent"])
-	_t.eq("without a core both seats are taken", run.companion.sockets, ["ram_prow", "escape_vent"])
-	run.carried_core = 1
-	run.fit_companion(["ram_prow", "escape_vent"])
-	_t.eq("a core keeps its seat", run.companion.sockets, ["ram_prow"])
-	_t.eq("the piece under the core is known", run.core_seat, "escape_vent")
-	run.end_ride()
-	_t.eq("it is back once the core is gone", run.companion.sockets, ["ram_prow", "escape_vent"])

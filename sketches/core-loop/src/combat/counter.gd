@@ -64,6 +64,8 @@ const HELD_GAP := 0.5
 const HELD_NEAR := Tuning.RADIUS + HELD_GAP
 const HELD_REACH := 6.0
 const LET_OUT_MPS := 12.0
+const FIT_TICKS := 3
+const FIT_NEAR_M := 10.0
 # So far along the wind-up it stands in that pose.
 const WOUND_UP := 0.25
 const TAG_SIZE := Vector3(0.36, 0.24, 0.06)
@@ -538,6 +540,16 @@ func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
 	super(seconds, direction, force)
 
 
+# It lies there as one that was knocked down does: it starts nothing until it is up.
+func tip_over(way: Vector3, seconds: float) -> void:
+	if _dead:
+		return
+	break_attack()
+	stun_left = maxf(stun_left, seconds)
+	_rest = maxf(_rest, seconds)
+	super(way, seconds)
+
+
 func knock(direction: Vector3, force: float) -> void:
 	super(direction, force)
 	if phase == Phase.WARN and not _dead and _knocked_speed() >= interrupt_speed() and resolve_interrupt([KNOCK_PRIORITY]) == 0:
@@ -574,8 +586,13 @@ func _physics_process(delta: float) -> void:
 		# Roam and commit can both aim. Only commit the last turn.
 		if is_finite(_aim_yaw):
 			_turn_body(_aim_yaw, PI / EnemyGait.TURN_RATE if phase == Phase.ROAM and kind in TURNS_WHOLE else warn_seconds)
-		if target != null:
+		if target != null and (_fits_now() or _fit_turn == 0):
 			fit_solid(Tuning.RADIUS)
+
+
+# In a crowd the ground under a machine that no ball can touch yet is asked for only every FIT_TICKS steps.
+func _fits_now() -> bool:
+	return not crowded or (Engine.get_physics_frames() + _unit_serial) % FIT_TICKS == 0 or global_position.distance_squared_to(_real_ball()) < FIT_NEAR_M * FIT_NEAR_M
 
 
 # Work lasts one steering decision. Incoming knocks and windups still win.
@@ -664,10 +681,14 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 # Continue accelerating between steering decisions. Holding the first slow
 # step for a full stride leaves a gap when the front rank breaks.
 func _continue_stride(dt: float) -> Vector3:
-	if _stride_goal != Vector3.ZERO and _lod_steer != Vector3.ZERO and _lod_steer != _stride_goal \
-			and lod_tier == LodTier.MID and _lod_horde_active and phase == Phase.ROAM:
+	if gathers_pace():
 		_lod_steer = _ramp(dt, _stride_goal)
 	return _lod_steer
+
+
+func gathers_pace() -> bool:
+	return _stride_goal != Vector3.ZERO and _lod_steer != Vector3.ZERO and _lod_steer != _stride_goal \
+			and lod_tier == LodTier.MID and _lod_horde_active and phase == Phase.ROAM
 
 
 func _ramp(delta: float, desired: Vector3) -> Vector3:

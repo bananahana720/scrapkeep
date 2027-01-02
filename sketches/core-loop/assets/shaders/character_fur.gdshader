@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode alpha_to_coverage, cull_back;
+stencil_mode write, compare_always, 128;
 
 #include "res://assets/shaders/character_surface.gdshaderinc"
 
