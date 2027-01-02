@@ -7,6 +7,7 @@ extends SceneTree
 # --load: two more machines stand in the ball's way, so that it throws three.
 # --bursts: Kest throws, and a second press bursts the machine as it gets to the row.
 # --fetches: Tarn throws, the machine comes back and the ball goes where its ring stands.
+# --plants: Tally throws, and the ball goes over the beacon.
 # --far: a blow breaks one 17 m ahead while the ball carries the first, and it joins.
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Game := preload("res://src/game.gd")
@@ -116,6 +117,13 @@ func _run() -> void:
 	var fetches := "--fetches" in OS.get_cmdline_user_args()
 	if fetches:
 		_game.combat.machine_throw.style = func() -> String: return MachineThrow.FETCHES
+	var plants := "--plants" in OS.get_cmdline_user_args()
+	if plants:
+		_game.combat.machine_throw.style = func() -> String: return MachineThrow.PLANTS
+		for enemy in row:
+			enemy.set_physics_process(true)
+		for n in 3:
+			_machine(FROM.x + 34.0 + 6.0 * n, FROM.y + 16.0 - 9.0 * (n % 2)).set_physics_process(true)
 	if _moves >= 0:
 		_bring_moves(row)
 	if "--wreck" in OS.get_cmdline_user_args():
@@ -154,24 +162,29 @@ func _run() -> void:
 			_game.camera.snap(to)
 			_source.press["move"] = Vector2(0.0, 1.0)
 			print("COMES %.2f s, %.1f m from its place" % [comes.left, comes.to.distance_to(_game.player.ball_position())])
+		if plants and _game.combat.throw_beacon.stands():
+			var over: Vector3 = _game.combat.throw_beacon.place() - _game.player.ball_position()
+			_game.camera.snap(over.slide(Vector3.UP).normalized())
+			_source.press["move"] = Vector2(0.0, 1.0)
+			print("BEACON %.1f m ahead, %.1f m/s" % [over.slide(Vector3.UP).length(), _game.player.planar_velocity().length()])
 		var flies: MachineThrow.Ring = _game.combat.machine_throw.to_burst(0) if bursts and pressed else null
 		if flies != null and _since > press + FLIES_SEEN_S and row.any(func(enemy: Variant) -> bool: return is_instance_valid(enemy) and enemy.global_position.distance_to(flies.at()) < 9.0):
 			bursts = false
 			_source.press = {"fire_pressed": true}
 			print("BURST at picture %d" % [floori(i / EVERY)])
-		if i % int(EVERY) == 0 and i > 12 and met >= 0 and i <= met + (114 if "--bursts" in OS.get_cmdline_user_args() else 180 if fetches else 84):
+		if i % int(EVERY) == 0 and i > 12 and met >= 0 and i <= met + (114 if "--bursts" in OS.get_cmdline_user_args() else 180 if fetches or plants else 84):
 			if loads or far:
 				print("CARRIES at picture %d: %s" % [floori(i / EVERY), range(3).filter(func(n: int) -> bool: return _game.combat.machine_throw.carried(n) != null).size()])
 			# --count only tells how many it carries, and draws nothing.
 			if "--count" in OS.get_cmdline_user_args():
-				if i > met + (190 if fetches else 130):
+				if i > met + (190 if fetches or plants else 130):
 					break
 				continue
 			RenderingServer.render_loop_enabled = true
 			await RenderingServer.frame_post_draw
 			var _saved := root.get_texture().get_image().save_jpg(_pictures.path_join("%03d.jpg" % [floori(i / EVERY)]), 0.9)
 			RenderingServer.render_loop_enabled = false
-		if met >= 0 and i > met + (190 if fetches else 130):
+		if met >= 0 and i > met + (190 if fetches or plants else 130):
 			break
 	MusicBeat.heard = Callable()
 	quit()

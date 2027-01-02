@@ -85,6 +85,14 @@ var _airborne_at := -INF
 var _returning := 0
 var _returns := 0
 var _caught := 0
+var _beacon := false
+var _near_beacon := false
+var _beacons := 0
+var _taken := 0
+# How many presses threw one machine at least, two, three.
+var _presses := {}
+var _in_press := 0
+var _pressed_at := -1.0
 
 
 func _enter() -> void:
@@ -109,6 +117,20 @@ func _enter() -> void:
 	ctx.events.enemy_pinned.connect(func(victim: Node3D, _damage: float) -> void:
 		if not throws.is_empty() and clock - throws.back().at_s <= STRIKES_S:
 			throws.back().struck[victim.get_instance_id()] = true)
+
+
+# Tally: a player who is good rolls over the beacon. An average one does in half of the cases.
+func _note_beacon() -> void:
+	var beacon: Object = ctx.spawner.throw_beacon
+	if beacon.stands() != _beacon:
+		_beacon = not _beacon
+		_beacons += int(_beacon)
+		_taken += int(not _beacon and _near_beacon)
+	if _beacon and (not _average() or _beacons % 2 == 0):
+		var to: Vector3 = (beacon.place() - ball.ball_position()).slide(Vector3.UP)
+		_near_beacon = to.length() < 6.0
+		if to.length() > 1.0:
+			_push(to.normalized(), false)
 
 
 func _note_returns(throwing: Object) -> void:
@@ -154,6 +176,11 @@ func _note_ring(rings: Object) -> void:
 
 func _on_thrown(enemy: Node3D, from: Vector3, way: Vector3, on_beat: bool) -> void:
 	_ring_threw = true
+	if clock != _pressed_at:
+		_pressed_at = clock
+		_in_press = 0
+	_in_press += 1
+	_presses[_in_press] = int(_presses.get(_in_press, 0)) + 1
 	# One press may throw three.
 	if not on_beat or (not throws.is_empty() and throws.back().at_s == clock):
 		return
@@ -206,6 +233,7 @@ func _physics_process(delta: float) -> bool:
 		_rang_back = throwing.ringing.back or throwing.ringing.worn > 0
 	_note_returns(throwing)
 	# Tarn: a player who is good goes to the place where the machine comes down. An average one does in half of the cases.
+	_note_beacon()
 	if throwing.coming() != null and (not _average() or _returns % 2 == 0):
 		var to: Vector3 = (throwing.coming().to - ball.ball_position()).slide(Vector3.UP)
 		if to.length() > 2.0:
@@ -325,6 +353,7 @@ func _leap() -> void:
 
 
 func _report() -> void:
+	print("BEACONS %d, rolled over %d, machines in a press %s" % [_beacons, _taken, _presses])
 	print("RETURNS %d, caught %d" % [_returns, _caught])
 	super()
 	MusicBeat.heard = Callable()
