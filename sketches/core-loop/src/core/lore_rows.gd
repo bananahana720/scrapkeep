@@ -1014,7 +1014,7 @@ const CAMP_QUIPS_BY_CHAPTER := {
 	"runner_gunner": {
 		2: ["Brindle wanted a statement. Gave him one. No.", "That furnace has a lovely low note. Shame about the owner."],
 		4: ["Wind's out of tune up there. Told it so.", "Roost tuned a cable for me. Didn't know what to say."],
-		5: ["Said good morning to everybody. Took till noon.", "Door's off. Mind the draught."],
+		5: ["Somebody's sat on my stool. Still warm. Left it.", "New handle on the kettle. It whistles lower. Better."],
 	},
 	"demolitions_caster": {
 		2: ["Measured Brindle's charge twice. Still committed half a beat early.", "Good smoke over the Spillway. Hardly hesitated at all."],

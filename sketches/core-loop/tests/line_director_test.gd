@@ -1058,6 +1058,11 @@ func _turn() -> void:
 func _changed_for_good() -> void:
 	@warning_ignore("return_value_discarded")
 	_t.check("some pilot has a line that changes them for good", not MomentRows.CHANGED_BY.is_empty())
+	# A pilot who tells a story of their own needs a row, or the change would be lost with every run.
+	for row: Dictionary in LineRows.ROWS:
+		if row.moment == "own_story" and row.speaker == row.get("pilot", "") and not row.has("follows"):
+			@warning_ignore("return_value_discarded")
+			_t.check("%s tells a story and has a line that changes them" % row.speaker, MomentRows.CHANGED_BY.has(row.speaker))
 	for pilot: String in MomentRows.CHANGED_BY:
 		var id := String(MomentRows.CHANGED_BY[pilot])
 		var found: Array[Dictionary] = []
@@ -1070,10 +1075,11 @@ func _changed_for_good() -> void:
 			return row.speaker == pilot and "after:turn" in String(row.get("family", "")).split(";", false)))
 
 	var turning := [_row("sorry", "quiet_long", "sable", {"family": "before:turn"}),
-		_row("half", "quiet_long", "sable", {"family": "after:turn"})]
+		_row("half", "quiet_long", "sable", {"family": "after:turn"}), _row("sable.turn.1", "turn", "sable")]
 	var told: String = MomentRows.CHANGED_BY.get("sable", "")
 	for case: Array in [[{}, ["sorry"], "until it is told, only the lines from before"],
-			[{told: 1}, ["half"], "told in an earlier run, only the lines from after"]]:
+			[{told: 1}, ["half"], "told in an earlier run, only the lines from after"],
+			[{"sable.turn.1": 2}, ["sorry"], "the wall that knocks changes nobody who has such a line"]]:
 		var director := _director(turning, 7, case[0], 2)
 		var said: Array = []
 		for i in 2:

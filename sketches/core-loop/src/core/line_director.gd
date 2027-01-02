@@ -49,8 +49,8 @@ const COUNTED := ["name_slips", "packed"]
 # "once:x" (or a bare name) one such line, "max<n>:x" n of them, "near:x" the next NEAR lines do
 # not carry it, "not<n>:x" after n-1 lines in a row with it the next is without it, "lead:x" one
 # such line, and until it is heard it goes before the speaker's other quiet lines, "before:m" not
-# once a line of the moment m was heard and "after:m" only then; "turn" also counts, from run to run, as
-# soon as the line in MomentRows.CHANGED_BY was heard. "gap:self": not if the last
+# once a line of the moment m was heard and "after:m" only then. For a pilot in
+# MomentRows.CHANGED_BY "turn" is that line alone, from run to run. "gap:self": not if the last
 # line was this speaker's. "all<n>:x": n such lines from everybody together. A moment that is
 # "fixed" counts for the marks and is never held back by them.
 const NEAR := 2
@@ -609,8 +609,8 @@ func _marked_out(speaker: String, family: String) -> bool:
 
 
 func _has_been(speaker: String, moment: String) -> bool:
-	if moment == "turn" and heard.has(MomentRows.CHANGED_BY.get(speaker, "")):
-		return true
+	if moment == "turn" and MomentRows.CHANGED_BY.has(speaker):
+		return heard.has(MomentRows.CHANGED_BY[speaker])
 	return _this_run().any(func(row): return row.speaker == speaker and row.moment == moment)
 
 
