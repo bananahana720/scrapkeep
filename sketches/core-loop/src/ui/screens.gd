@@ -274,8 +274,6 @@ func setup(game_ref) -> void:
 	_breath_row.visible = false
 	_breath_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_content.add_child(_breath_row)
-	if not game.has_method("use_staged_boot") or not game.use_staged_boot():
-		_ensure_camp()
 	bind_hud()
 	_ending = VBoxContainer.new()
 	_ending.alignment = BoxContainer.ALIGNMENT_CENTER

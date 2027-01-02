@@ -534,6 +534,11 @@ func use_staged_boot() -> bool:
 	return has_meta(&"intro_hold")
 
 
+# Waits for pictures between the pieces it builds. Only where the menu is already drawn over them.
+func _takes_its_time() -> bool:
+	return _booted_in_steps and not test_mode and not AppShell.headless()
+
+
 func _ready() -> void:
 	LayeredTextures.watch()
 	# Read before the workers read scripts: a script loaded beside another waits for it.
@@ -599,37 +604,32 @@ func cover_park(covered: bool) -> void:
 	view.disable_3d = covered
 
 
+# Both starts build the same game from the same steps, in the same order. Spread out, the menu comes up first and the rest
+# follows behind it; otherwise everything stands when this returns.
 func prepare(report := Callable()) -> void:
-	if use_staged_boot():
-		_booted_in_steps = true
-		var menu_tasks: Dictionary[String, Callable] = {
-			"Waking the yard": _prepare_menu_core,
-			"Drawing the ledger": _prepare_menu_ui,
-			"Opening the yard": _prepare_menu_title,
-		}
-		var done := 0
-		for label in menu_tasks:
-			if report.is_valid():
-				await report.call(label, done, menu_tasks.size())
-			menu_tasks[label].call()
-			done += 1
-		return
+	_booted_in_steps = use_staged_boot()
 	var tasks: Dictionary[String, Callable] = {
-		"Waking the crew": _prepare_run,
-		"Building the park": _prepare_world,
-		"Stocking the workshop": _prepare_combat,
-		"Fitting the cockpit": _prepare_presentation,
-		"Checking controls": _prepare_controls,
-		"Opening the yard": _prepare_title,
+		"Waking the yard": _prepare_menu_core,
+		"Drawing the ledger": _prepare_menu_ui,
+		"Opening the yard": _prepare_menu_title,
 	}
-	var completed := 0
+	if not _booted_in_steps:
+		tasks["Building the park"] = _setup_gameplay_at_once
+	var done := 0
 	for label in tasks:
 		if report.is_valid():
-			await report.call(label, completed, tasks.size())
+			await report.call(label, done, tasks.size())
 		tasks[label].call()
-		completed += 1
-	_menu_ready = true
-	_gameplay_ready = true
+		done += 1
+
+
+func _setup_gameplay_at_once() -> void:
+	if not test_mode:
+		_bg_queue.append_array(MENU_PATHS.slice(0, RUN_MENU_STEPS))
+	_gameplay_setup_step = 0
+	while _gameplay_setup_step >= 0 and not _building_module:
+		_run_gameplay_setup_step()
+	assert(_gameplay_ready, "a start at once waits for a picture: every wait in a setup step asks _takes_its_time() first")
 
 
 func choose_save_folder() -> void:
@@ -673,6 +673,9 @@ func _prepare_menu_core() -> void:
 	if not test_mode:
 		AppShell.apply()
 	_read_dev_flags()
+	# Replays need the tick clock before the title park chooses how to build.
+	if dev and _launch_flag("--dev-replay"):
+		SimClock.ticks = true
 	ground_behind_menu = ground_behind_menu or not test_mode
 	_register_actions()
 	events = GameEvents.new()
@@ -731,7 +734,8 @@ func _prepare_menu_title() -> void:
 		add_child(load(FRAME_LOG_PATH).new())
 	if _launch_flag("--boot-profile"):
 		_profile_first_frames()
-	_begin_gameplay_bg_load()
+	if _booted_in_steps:
+		_begin_gameplay_bg_load()
 	_start_menu_music()
 	if not test_mode and _launch_flag("--self-play") and _launch_flag("--live-early-play"):
 		_start_self_play()
@@ -769,7 +773,7 @@ func _step_menu_music(delta: float) -> void:
 
 func _begin_gameplay_bg_load() -> void:
 	var waiting: int = flow.waiting_stage()
-	if not test_mode and not AppShell.headless():
+	if _takes_its_time():
 		var assets := preload("res://src/presentation/park_assets.gd").new()
 		assets.name = "ParkAssets"
 		add_child(assets)
@@ -807,7 +811,7 @@ func _begin_gameplay_bg_load() -> void:
 
 
 func _step_gameplay_bg_load() -> void:
-	if _gameplay_ready or not _menu_ready:
+	if _gameplay_ready or not _menu_ready or not _booted_in_steps:
 		return
 	# The player and park can be assembled while the same loader continues
 	# through combat and presentation.
@@ -866,7 +870,7 @@ func _run_gameplay_setup_step() -> void:
 		4:
 			_building_module = true
 			await _setup_gameplay_presentation()
-			if not test_mode and not AppShell.headless():
+			if _takes_its_time():
 				await get_tree().process_frame
 			_building_module = false
 		5:
@@ -946,7 +950,7 @@ func _setup_gameplay_run() -> void:
 func _setup_gameplay_world() -> void:
 	world = _take_script(WORLD_PATH).new()
 	add_child(world)
-	var spread := not test_mode and not AppShell.headless()
+	var spread := _takes_its_time()
 	await world.setup(ctx, spread)
 	var start_worlds: Array = ctx.stages.worlds()
 	var initial_world: int = int(start_worlds[0]) if not start_worlds.is_empty() else 1
@@ -1026,7 +1030,7 @@ func _setup_gameplay_presentation() -> void:
 		screens.bind_screen_busy()
 	var module: Node = _take_script(PRESENTATION_PATH).new()
 	add_child(module)
-	await module.setup(ctx, not test_mode and not AppShell.headless())
+	await module.setup(ctx, _takes_its_time())
 	presentation = module
 	if presentation != null and presentation.juice != null:
 		presentation.juice.localized_stop_sink = localized_hit_stop
@@ -1047,6 +1051,8 @@ func _setup_gameplay_presentation() -> void:
 
 func _setup_gameplay_controls() -> void:
 	flow.bind_gameplay(ctx, beacon)
+	flow.piece_in_reach = build.racks.in_reach
+	combat.stall_near = build.racks.open_near
 	hud = _take_script(HUD_PATH).new()
 	hud.name = "Hud"
 	add_child(hud)
@@ -1082,9 +1088,7 @@ func _setup_gameplay_controls() -> void:
 	var auto_pause: Node = _take_script(AUTO_PAUSE_PATH).new()
 	add_child(auto_pause)
 	auto_pause.setup(self)
-	if test_mode:
-		run_menu_modules()
-	else:
+	if not test_mode:
 		events.flow_changed.connect(func(state: String):
 			if state != "title":
 				run_menu_modules())
@@ -1105,6 +1109,9 @@ func _setup_gameplay_controls() -> void:
 func _finish_gameplay_ready() -> void:
 	_gameplay_ready = true
 	_gameplay_setup_step = -1
+	_listen_for_progress()
+	if test_mode:
+		run_menu_modules()
 	set_reduced_motion(_reduced_motion_cached)
 	set_reduce_flashes(FlashGuard.on, FlashGuard.soft)
 	_boot("gameplay_ready")
@@ -1163,241 +1170,6 @@ func _prepare_chase_view() -> void:
 	await RenderingServer.frame_post_draw
 	if not launch_take.busy() and presentation.title_stage.active:
 		cover_park(true)
-
-
-func _prepare_run() -> void:
-	_boot("ready")
-	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	if not test_mode:
-		AppShell.apply()
-	_read_dev_flags()
-	# Replays need the tick clock before the title park chooses how to build.
-	if dev and _launch_flag("--dev-replay"):
-		SimClock.ticks = true
-	ground_behind_menu = ground_behind_menu or not test_mode
-	_register_actions()
-	events = GameEvents.new()
-	events.name = "GameEvents"
-	add_child(events)
-	events.flow_changed.connect(func(state: String):
-		if state == "summary":
-			arm_summary_latch()
-		elif state == "dead":
-			_dead_c_latched = Input.is_physical_key_pressed(KEY_C)
-		else:
-			_dead_c_latched = false)
-	run = (load(RUN_STATE_PATH) as Script).new(events, _session_seed)
-	run.bot_driven = bot_driven
-	tuning = Tuning.new()
-	tuning.apply_cmdline("launch")
-
-	player = (load(PLAYER_BALL_PATH) as Script).new()
-	player.name = "Player"
-	add_child(player)
-	player.setup(tuning, events, Vector3(0.0, 60.0, 0.0))
-	player.exceptions.finds_place = SafeReturn.place_beside
-	player.look_for_aim = _look_for_aim
-	# A ball put somewhere else starts with the view's own keys.
-	player.body().teleporting.connect(_held_frame.clear)
-	player.shockwave.connect(_on_shockwave)
-
-	camera = (load(CHASE_CAMERA_PATH) as Script).new()
-	camera.name = "ChaseCamera"
-	add_child(camera)
-	camera.setup(player, tuning)
-
-	beacon = (load(BEACON_PATH) as Script).new()
-	beacon.name = "Beacon"
-	add_child(beacon)
-	beacon.setup()
-
-	ctx = (load(CONTEXT_PATH) as Script).new(hit_stop)
-	ctx.dev = dev
-	ctx.on_beat = not test_mode or music_leads
-	ctx.stages = _chosen_table()
-	ctx.events = events
-	ctx.run = run
-	ctx.tuning = tuning
-	ctx.player = player
-	ctx.camera = camera
-	ctx.root = self
-	ctx.rng.seed = SEED
-	flow = Flow.new()
-	flow.name = "Flow"
-	add_child(flow)
-	flow.boss_row_override[Worlds.HELD_ROWS[0].id] = Worlds.HELD_BOSSES.great.merged({"script": GREAT_BOSS_PATH, "built": true}, true)
-	ctx.flow = flow
-	opening = (load(OPENING_PATH) as Script).new()
-	add_child(opening)
-	opening.setup(self)
-	choose_save_folder()
-	if launches_fullscreen(settings_store(true).fullscreen(), Array(AppShell.cli_args())):
-		set_fullscreen(true)
-	apply_saved_bindings()
-	camera.apply_look_settings(settings_store())
-	var pilot_story := load(PILOT_STORY_PATH) as Script
-	codex = (load(CODEX_PATH) as Script).new()
-	add_child(codex)
-	codex.setup(events, run, flow, storage_dir)
-	codex.declare_story_entries(pilot_story.call("codex_declarations"))
-	codex.set_story_hooks(pilot_story.get("entry_visible"), pilot_story.get("synthesis_margin"))
-	ctx.codex = codex
-	run_log = (load(RUN_LOG_PATH) as Script).new()
-	add_child(run_log)
-	run_log.setup(events, run, player, codex, storage_dir)
-	ctx.run_log = run_log
-	_start_hit_log()
-	_start_run_telemetry()
-	run_moments = (load(RUN_MOMENTS_PATH) as Script).new()
-	add_child(run_moments)
-	run_moments.setup(events, run, player, flow, ctx.stages, storage_dir)
-	ctx.profile = Profile.new(storage_dir.path_join("profile.json"))
-	if not ctx.profile.load_profile():
-		push_warning("profile: %s" % ctx.profile.last_error)
-	sitting_save_guard()
-	progress = (load(PROGRESS_PATH) as Script).new()
-	progress.name = "Progress"
-	add_child(progress)
-	progress.set_story_chapter_hook(func(trigger_id: String, profile): return pilot_story.call("chapters_matching_trigger", trigger_id, profile, codex))
-	ctx.progress = progress
-	events.run_started.connect(func(_class_id: String): open_board_items())
-
-	_boot("modules")
-
-
-func _prepare_world() -> void:
-	world = _module(load(WORLD_PATH) as Script)
-	_boot("world")
-
-	var start_worlds: Array = ctx.stages.worlds()
-	var initial_world: int = int(start_worlds[0]) if not start_worlds.is_empty() else 1
-	_ensure_world_scenery(initial_world)
-	ctx.events.stage_entered.connect(_dispatch_scenery_stage_entered)
-	ctx.events.world_entered.connect(_ensure_world_scenery)
-	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
-	ctx.events.flow_changed.connect(_on_flow_changed_world_hooks)
-	(load(WORLD_LOOK_PATH) as Script).call("hook", ctx)
-	(load(WORLD_FX_PATH) as Script).call("hook", ctx)
-	ctx.events.run_started.connect(_ensure_bake_warm.unbind(1))
-	ctx.events.world_entered.connect(_ensure_bake_warm.unbind(1))
-	_boot("world_hooks")
-	combat = _module(load(COMBAT_PATH) as Script)
-	_boot("combat")
-
-
-func _prepare_combat() -> void:
-	build = _module(load(BUILD_PATH) as Script)
-	events.run_started.connect(_apply_player_run_options)
-	events.stage_entered.connect(func(_stage: int, _retry: bool): sync_wave3_hooks())
-	if test_mode:
-		_ensure_boss()
-	else:
-		_declare_boss_codex()
-		events.stage_entered.connect(func(_stage: int, _retry: bool): _ensure_boss())
-	_boot("build_boss")
-
-
-func _prepare_presentation() -> void:
-	ctx.screen_busy = (load(SCREEN_BUSY_PATH) as Script).new()
-	add_child(ctx.screen_busy)
-	ctx.screen_busy.setup(ctx)
-	presentation = _module(load(PRESENTATION_PATH) as Script)
-	if presentation != null and presentation.juice != null:
-		presentation.juice.localized_stop_sink = localized_hit_stop
-	_boot("presentation")
-	apply_saved_display()
-	assert(ctx.terrain != null, "world.setup(ctx) must set ctx.terrain")
-	assert(ctx.spawner != null, "combat.setup(ctx) must set ctx.spawner")
-	player.struck.connect(func(enemy: Node3D, kind: String, force: float): ctx.spawner.strike(enemy, kind, force))
-	player.crush_check = func(enemy: Node3D, kind: String, force: float) -> bool:
-		if ctx.spawner == null or not ctx.spawner.has_method("would_crush"):
-			flow.warn_once("would_crush", "game: spawner has no would_crush(); crush pass-through is off")
-			return false
-		return ctx.spawner.would_crush(enemy, kind, force)
-
-	flow.setup(ctx, beacon)
-	flow.piece_in_reach = build.racks.in_reach
-	combat.stall_near = build.racks.open_near
-	if not test_mode or run_store_path != "":
-		flow.store = RunStore.new(run_store_path if run_store_path != "" else storage_dir.path_join("run.json"))
-	events.flow_changed.connect(_on_flow_changed)
-
-	_boot("flow")
-
-
-func _prepare_controls() -> void:
-	hud = (load(HUD_PATH) as Script).new()
-	hud.name = "Hud"
-	add_child(hud)
-	hud.setup(self)
-	screens = Screens.new()
-	screens.name = "Screens"
-	add_child(screens)
-	screens.setup(self)
-	_listen_for_tunes()
-	radio_deck = (load(RADIO_DECK_PATH) as Script).new()
-	radio_deck.name = "RadioDeck"
-	add_child(radio_deck)
-	radio_deck.setup(self)
-	launch_take = (load(LAUNCH_TAKE_PATH) as Script).new()
-	add_child(launch_take)
-	launch_take.finished.connect(_on_take_finished)
-	launch_take.settling_changed.connect(_on_settling_changed)
-	launch_take.driver_busy = _driver_busy
-	_add_next_morning(load(NEXT_MORNING_PATH))
-	notes = (load(FIELD_NOTES_PATH) as Script).new()
-	notes.name = "FieldNotes"
-	add_child(notes)
-	notes.setup(self)
-	panel = (load(TUNING_PANEL_PATH) as Script).new()
-	panel.name = "TuningPanel"
-	add_child(panel)
-	panel.setup(tuning)
-	var drawer: CanvasLayer = load(PANEL_DRAWER_PATH).new()
-	add_child(drawer)
-	drawer.setup(self, panel)
-	var auto_pause: Node = load(AUTO_PAUSE_PATH).new()
-	add_child(auto_pause)
-	auto_pause.setup(self)
-	if test_mode:
-		run_menu_modules()
-	else:
-		events.flow_changed.connect(func(state: String):
-			if state != "title":
-				run_menu_modules())
-		events.run_started.connect(func(_class_id: String): run_menu_modules())
-
-	if not test_mode:
-		keyboard = (load(INTENT_PATH) as Script).get("Keyboard").new()
-		keyboard.tuning = tuning
-		keyboard.enabled = false
-		player.source = keyboard
-	if ctx.terrain.is_ready(1):
-		_park_on_title_ground(1)
-	else:
-		camera.snap(ctx.terrain.entry_heading(1))
-		ctx.terrain.stage_built.connect(_park_on_title_ground)
-	_boot("ui")
-
-
-func _prepare_title() -> void:
-	flow.show_title()
-	_boot("title")
-	if not test_mode:
-		_menu_wait = MENU_MODULES_FRAMES_APART
-		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], BAKE_WARM_PATH, BOSS_PATH, MENU_PATHS[2], MENU_PATHS[3]]
-	if _launch_flag("--self-play") and not test_mode:
-		_start_self_play()
-	if _launch_flag(SITTING_NOTES_FLAG) and not test_mode:
-		var sitting_notes: Node = load(SITTING_NOTES_PATH).new()
-		sitting_notes.game = self
-		add_child(sitting_notes)
-	if not AppShell.flag_values(FRAME_LOG_FLAG, true).is_empty() and not test_mode:
-		add_child(load(FRAME_LOG_PATH).new())
-	if dev and not test_mode:
-		load("res://src/dev/dev_console.gd").hook(self)
-	if _launch_flag("--boot-profile"):
-		_profile_first_frames()
 
 
 func _profile_first_frames() -> void:
