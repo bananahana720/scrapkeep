@@ -64,7 +64,7 @@ const SLACK := {
 	"prop_crew": [{"name": "PropSkidL", "pin": Vector3(-0.25, 0.0, 0.0)}, {"name": "PropSkidR", "pin": Vector3(0.25, 0.0, 0.0)}, {"name": "PropShore", "turn": Vector3(0.0, 0.0, 0.5), "at": Vector3(0.5, 1.0, 0.5)}],
 	"pit_jaw": [{"name": "Look", "pin": Vector3(-0.8, 0.0, 0.0)}],
 	"anchor_crew": [{"name": "Look", "pin": Vector3(-0.9, 0.0, 0.0)}],
-	"ballast_heavy": [{"name": "BallastBrakes", "turn": Vector3(-0.4, 0.0, 0.0), "at": Vector3(0.5, 1.0, 0.5)}],
+	"ballast_heavy": [{"name": "BallastGate", "pin": Vector3(-0.5, 0.0, 0.0)}, {"name": "BallastBrakes", "turn": Vector3(-0.4, 0.0, 0.0), "at": Vector3(0.5, 1.0, 0.5)}],
 	"gap_net": [{"name": "NetArmL", "pin": Vector3(0.0, -0.5, 0.0)}, {"name": "NetArmR", "pin": Vector3(0.0, 0.5, 0.0)}, {"name": "GapNetBatten", "turn": Vector3(0.0, 0.0, 0.9), "at": Vector3(0.0, 0.5, 0.5)}],
 }
 # What is made to dig in: it goes into the ground and does not hold the body up.
