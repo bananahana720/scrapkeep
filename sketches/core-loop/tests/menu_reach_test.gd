@@ -68,7 +68,8 @@ func _check_credit(name: String, scope: Node, showing: bool) -> void:
 	audio.spin(Screens.CREDITED)
 	link.grab_focus()
 	var held: bool = audio.spinning == Screens.CREDITED and link.has_focus()
-	screens.jukebox_page().sleeve(Screens.CREDITED).pressed.emit()
+	var record: Button = screens.jukebox_page().call("sleeve", Screens.CREDITED)
+	record.pressed.emit()
 	_t.check("%s: a click on the record stops it while the credit link holds focus" % name, held and audio.spinning == "", "spinning '%s', link in focus before the press %s" % [audio.spinning, held])
 	audio.stop_spin()
 

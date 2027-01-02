@@ -343,7 +343,8 @@ func _run() -> void:
 
 	page.sleeve("roam-1-1").grab_focus()
 	await _frames(1)
-	_t.check("a found sleeve has its name on it and nothing more is written", page.note_text() == "" and page.sleeve("roam-1-1").text == TuneRows.row("roam-1-1")["name"], page.note_text())
+	var heard: Button = page.sleeve("roam-1-1")
+	_t.check("a found sleeve has its name on it and nothing more is written", page.note_text() == "" and heard.text == TuneRows.row("roam-1-1")["name"], page.note_text())
 	_game.screen_key(KEY_SPACE)
 	_t.eq("Space plays the focused record", audio.spinning, "roam-1-1")
 	_t.eq("the band cuts to its track", [audio.engine.track, audio.engine.mode, audio.engine.theme],
@@ -363,7 +364,7 @@ func _run() -> void:
 	_game.screen_key(KEY_SPACE)
 	_t.eq("Space on a blank sleeve lifts the needle", audio.spinning, "")
 	page.sleeve("roam-1-1").grab_focus()
-	page.sleeve("roam-1-1").pressed.emit()
+	heard.pressed.emit()
 	_t.eq("a click on a record plays it", audio.spinning, "roam-1-1")
 	_t.eq("and keeps focus on the sleeve", page.focused_id(), "roam-1-1")
 	_game.screen_key(KEY_SPACE)
@@ -416,7 +417,8 @@ func _run() -> void:
 		_t.check("the sitting opens it", not TuneRows.shut(b_side, fresh, true))
 		_t.check("nothing else is shut", TuneRows.ids().all(func(id): return id == b_side or not TuneRows.shut(id, fresh)))
 		var shut_read: Dictionary = page.reading(fresh)
-		_t.eq("shut, the B-side alone leaves the crate", [b_side in shut_read["shown"], shut_read["shown"].size()], [false, TuneRows.ROWS.size() - 1])
+		var left: Array = shut_read["shown"]
+		_t.eq("shut, the B-side alone leaves the crate", [b_side in left, left.size()], [false, TuneRows.ROWS.size() - 1])
 		var saved = _game.ctx.profile
 		_game.ctx.profile = fresh
 		audio._moments.clear()

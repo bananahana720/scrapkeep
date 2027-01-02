@@ -4,6 +4,8 @@ extends SceneTree
 # playing: each button outside a scroll list, and each list, lies wholly on screen, no two buttons overlap, and Back is
 # on the left half (notices come up on the right).
 
+@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
+
 const JukeboxPage := preload("res://src/ui/jukebox_page.gd")
 const RadioPage := preload("res://src/ui/radio_page.gd")
 const Profile := preload("res://src/core/profile.gd")
