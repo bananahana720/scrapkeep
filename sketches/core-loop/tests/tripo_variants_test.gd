@@ -587,7 +587,8 @@ func _check_stand_ins() -> void:
 	var flume := ParkProps.load_json("res://assets/models/park/props/flume/manifest.json")
 	var shed_a: Array = flume["kinds"]["sluice_shed"]["variants"]["a"]["lod"]
 	var shed_b: Array = flume["kinds"]["sluice_shed"]["variants"]["b"]["lod"]
-	var low := (flume["kinds"]["sluice_shed"]["variants"] as Dictionary).duplicate(true)
+	var sheds: Dictionary = flume["kinds"]["sluice_shed"]["variants"]
+	var low := sheds.duplicate(true)
 	low["b"]["height"] = float(low["a"]["height"]) * 0.5
 	ModelVariants.set_rejected({})  # the rule is tested on the sluice shed whether or not its generated model is accepted today
 	ModelVariants.set_enabled(false)
