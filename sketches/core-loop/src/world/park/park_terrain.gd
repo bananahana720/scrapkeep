@@ -1817,7 +1817,7 @@ func _attach_step(deadline: int) -> void:
 		_build.surface.call(&"send_again")
 	if _rushed and terrain3d != null and not RenderingServer.frame_post_draw.is_connected(_send_again):
 		_map_wait = 0
-		RenderingServer.frame_post_draw.connect(_send_again)
+		var _linked := RenderingServer.frame_post_draw.connect(_send_again)
 	built.emit()
 
 
@@ -1845,12 +1845,12 @@ func _heights_image() -> Image:
 
 # Writes one ground map into the array the card already has. No array is made or freed, unlike in renew_map.
 static func refill_map(data: Object, at: int) -> void:
-	var regions: Array = data.get_regions_active()
+	var regions: Array = data.call(&"get_regions_active")
 	for region: Object in regions:
-		region.set_edited(true)
-	data.update_maps(MAP_TYPES[at], false, false)
+		region.call(&"set_edited", true)
+	data.call(&"update_maps", MAP_TYPES[at], false, false)
 	for region: Object in regions:
-		region.set_edited(false)
+		region.call(&"set_edited", false)
 
 
 # Uploads one ground map, in the order of MAP_TYPES, and returns which comes next.
