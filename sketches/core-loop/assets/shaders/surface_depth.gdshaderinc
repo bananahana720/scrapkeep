@@ -13,7 +13,7 @@ global uniform vec4 surface_depth;
 // What the depth costs: steps into the wall at a shallow angle (head-on takes a quarter of them), and towards the sun.
 global uniform vec2 surface_depth_steps;
 
-// How much of its depth a surface moves by. Light and shade take all of it. A skin that already lies off its solid moves less.
+// How much of its depth a surface moves by. The shade takes all of it. A skin that already lies off its solid moves less.
 #ifndef DEPTH_MOVED
 #define DEPTH_MOVED 1.0
 #endif
@@ -75,7 +75,8 @@ Sunk surface_sink(vec2 at, vec3 eye, vec3 n, vec3 u, vec3 v, float deep, float s
 	// Heights come in 256 steps, packed in blocks of four: measured any closer, a smooth groove shows ribs.
 	float reach = clamp(0.003 * length(eye), max(0.012, 0.1 * deep), 0.04);
 	vec2 slope = vec2(depth_below(there + vec2(reach, 0.0), site), depth_below(there + vec2(0.0, reach), site)) - here;
-	slope = slope / reach * share;
+	// Where the cracks move less, they lean less too: under a low sun the full lean turns half a cliff black.
+	slope = slope / reach * share * sqrt(DEPTH_MOVED);
 	float up = dot(surface_depth.xyz, n);
 	// Where the sun only grazes the wall, an edge that leans into it would shine like a ring around every hole.
 	slope *= min(1.0, mix(0.15, 1.6, smoothstep(0.05, 0.4, abs(up))) / max(length(slope), 1e-4));
