@@ -1,7 +1,7 @@
 export const KEEPER = "src/core/picture_layers.gd";
 
 // quirk: an instance made in the same breath is in no lamp's list yet, so its mask can be set as it is. By file, and by
-// what the call names first.
+// quirk: what the call names first.
 export const JUST_MADE = {
   "src/combat/near_lens.gd": ["drawn"],
 };
