@@ -1027,9 +1027,9 @@ const CAMP_QUIPS_BY_CHAPTER := {
 		5: ["I told the sky no. I've never told anybody no.", "Carried the good teapot past the fire. Everybody held their breath."],
 	},
 	"tally": {
-		2: ["Splice held through the Slag Bowl. Zero voltage sag on return.", "Brindle's tags run on thin wire. Easy tap at speed."],
-		4: ["Counter-audited the Crown relay. Jumper clips ran warm all shift.", "Every trunk up there answers an older switchboard code."],
-		5: ["Final patch seated clean. No ghost traffic left on the wire.", "Oxblood rig is cool for once. Put the kettle on."],
+		2: ["Brindle hung up on me. Nobody's ever been so quick.", "I told the fire about Brindle. The fire went out."],
+		4: ["The Foreman's ringing itself. It's always engaged. Serves it right.", "Lovely echo up there. We got on very well."],
+		5: ["Every line rings here now. I've had to sit on two.", "Somebody rang and only breathed. I stayed on. It was Moss."],
 	},
 	"remembered_cannon": {
 		2: ["Brindle filed me under surplus. There was a stamp and everything.", "Somebody left the gate open for me. I have shut it. Gently."],

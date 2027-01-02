@@ -234,7 +234,7 @@ const CHAPTERS := [
 		"title": "Trunk Line",
 		"accepts": ["ledger_balanced", "isles_rescued"],
 		"work_order": "wo_tally_1", "alt_loadout": "", "hidden": false,
-		"note": "Tally walked into camp trailing copper jumper clips and an oxblood switchboard rig. She patched Moss's radio onto the Fleet trunk before sitting down.",
+		"note": "Tally came to camp with a switchboard on her back. She said hello to Moss, the radio, two chairs and the soup.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -242,7 +242,7 @@ const CHAPTERS := [
 		"title": "Tally's Mark",
 		"accepts": ["brindle_mark_tally"],
 		"work_order": "", "alt_loadout": "alt_tally_stamp_ink", "hidden": false,
-		"note": "Brindle tried to audit Tally's columns on the open wire. She shorted his dispatch bus with a Ghost Shift relay and kept the pressure reading.",
+		"note": "Brindle rang to threaten her. She kept him on the line for an hour. He asked to be put through to somebody worse.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -250,7 +250,7 @@ const CHAPTERS := [
 		"title": "Old Code",
 		"accepts": ["dig_mark_tally", "order:wo_tally_2"],
 		"work_order": "wo_tally_2", "alt_loadout": "alt_tally_link_double", "hidden": false,
-		"note": "Beneath the sinkhole, Tally traced a buried punch-code trunk carrying her own old routing header. Somebody had been borrowing her spare switchboard cards.",
+		"note": "Under the sinkhole Tally found an old line with her own voice still on it. She let it finish. It took a while.",
 		"unlocks_calls": [], "unlocks_exchanges": ["ex.tally_ch3_trunk"],
 	},
 	{
@@ -258,7 +258,7 @@ const CHAPTERS := [
 		"title": "Counter Audit",
 		"accepts": ["order:wo_tally_3", "ach_tally_punch_tape"],
 		"work_order": "wo_tally_3", "alt_loadout": "", "hidden": false,
-		"note": "Ten jumper splices across the Crown relays left the Foreman routing packets to itself. Tally logged the loop with a clean tape punch.",
+		"note": "She wired the Foreman's line back to the Foreman. It has been telling itself to hurry up since Tuesday.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -266,7 +266,7 @@ const CHAPTERS := [
 		"title": "Final Patch",
 		"accepts": ["crown_mark_tally"],
 		"work_order": "", "alt_loadout": "", "hidden": false,
-		"note": "Tally bridged the Crown trunk straight into Moss's camp switchboard. Every relay across three worlds now answers the crew's ring first.",
+		"note": "Every line in three worlds rings at camp now. Tally picks up, says hello, and then she waits.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
