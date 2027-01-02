@@ -309,6 +309,7 @@ func _planned() -> Dictionary:
 	var planned := plan(world, _original_map.park)
 	_finish(planned)
 	if key != 0 and EventGround.pristine(terrain, terrain.stage):
+		_forget_gone_parks()
 		_plans[key] = {"plan": planned, "rows": rows}
 	return planned
 
@@ -415,10 +416,7 @@ static func prewarm(terrain, next_stage: int) -> Dictionary:
 		if entry.has("task") and WorkerThreadPool.is_task_completed(entry.task):
 			_settle(key)
 		return {"key": key, "status": "ready" if not _plans[key].has("task") else "worker_running"}
-	for old in _plans.keys():
-		if not is_instance_id_valid(old) and (not _plans[old].has("task") or WorkerThreadPool.is_task_completed(_plans[old].task)):
-			_settle(old)
-			_plans.erase(old)
+	_forget_gone_parks()
 	var snapshot := EventGround.snapshot(terrain, next_stage, false)
 	var park: Dictionary = {
 		"park_rows": map.park.park_rows.duplicate(true),
@@ -435,6 +433,14 @@ static func prewarm(terrain, next_stage: int) -> Dictionary:
 		"snapshot": snapshot,
 	}
 	return {"key": key, "status": "worker_started"}
+
+
+# A plan goes with its park. One that a worker still makes waits for the next call.
+static func _forget_gone_parks() -> void:
+	for old in _plans.keys():
+		if not is_instance_id_valid(old) and (not _plans[old].has("task") or WorkerThreadPool.is_task_completed(_plans[old].task)):
+			_settle(old)
+			_plans.erase(old)
 
 
 static func settle_plans() -> void:
