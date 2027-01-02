@@ -1087,7 +1087,7 @@ func _make_buses() -> void:
 		lpf.resonance = 0.707
 		AudioServer.add_bus_effect(idx, lpf)
 		AudioServer.set_bus_effect_enabled(idx, 0, false)
-	music_dsp.setup_stems(MixRows.FIGHT_MIXES["room"]["kick"]["stems"])
+	music_dsp.setup_stems(MixRows.FIGHT_MIXES["room"]["kick"])
 	_fight_mix_set = ""
 	tend_fight_mix()
 	_apply_volumes()

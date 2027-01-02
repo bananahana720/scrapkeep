@@ -46,6 +46,9 @@ var _kick_row := {}
 # The stems of a recorded band that a hit pushes back, each by its share of the whole.
 var _kick_stems: Array[AudioEffectAmplify] = []
 var _kick_shares: Array[float] = []
+# The drums over their kick.
+var _kick_drums: AudioEffectHighShelfFilter
+var _kick_drums_share := 0.0
 var _kick_db := 0.0
 var _kick_on_stems := false
 var _kick_age := INF
@@ -79,8 +82,9 @@ func setup() -> void:
 	reset()
 
 
-# `shares`: by bus, how much of a hit's hole it takes. The buses are made after setup().
-func setup_stems(shares: Dictionary) -> void:
+# `row`: the hit's row of the mix, with the shares of the stems' buses. Those are made after setup().
+func setup_stems(row: Dictionary) -> void:
+	var shares: Dictionary = row["stems"]
 	_kick_stems.clear()
 	_kick_shares.clear()
 	for bus: String in shares:
@@ -90,6 +94,14 @@ func setup_stems(shares: Dictionary) -> void:
 		var at := _ensure_effect(idx, func(e: AudioEffect) -> bool: return e is AudioEffectAmplify, func() -> AudioEffect: return AudioEffectAmplify.new())
 		_kick_stems.append(AudioServer.get_bus_effect(idx, at) as AudioEffectAmplify)
 		_kick_shares.append(float(shares[bus]))
+	var drums: Dictionary = row["drums"]
+	var drums_bus := AudioServer.get_bus_index(String(drums["bus"]))
+	if drums_bus >= 0:
+		var at := _ensure_effect(drums_bus, func(e: AudioEffect) -> bool: return e is AudioEffectHighShelfFilter, func() -> AudioEffect: return AudioEffectHighShelfFilter.new())
+		_kick_drums = AudioServer.get_bus_effect(drums_bus, at) as AudioEffectHighShelfFilter
+		_kick_drums.cutoff_hz = float(drums["hz"])
+		_kick_drums_share = float(drums["share"])
+	_kick_on_stems = true
 	_kick_level(0.0)
 
 
@@ -193,6 +205,8 @@ func _kick_level(db: float) -> void:
 	if _kick_on_stems:
 		for i in _kick_stems.size():
 			_kick_stems[i].volume_db = db * _kick_shares[i]
+		if _kick_drums != null:
+			_kick_drums.gain = shelf_gain(db * _kick_drums_share)
 	elif _kick != null:
 		_kick.gain = shelf_gain(db)
 
@@ -301,6 +315,7 @@ func snapshot() -> Dictionary:
 		"hpf_hz": _hpf.cutoff_hz if _hpf != null else HPF_REST_HZ,
 		"hpf_enabled": _music_idx >= 0 and _hpf_idx >= 0 and AudioServer.is_bus_effect_enabled(_music_idx, _hpf_idx),
 		"kick_db": linear_to_db(_kick.gain) * 2.0 if _kick != null else 0.0,
+		"drums_db": linear_to_db(_kick_drums.gain) * 2.0 if _kick_drums != null else 0.0,
 		"stems_db": _kick_stems.map(func(stem: AudioEffectAmplify) -> float: return stem.volume_db),
 		"stinger_bus": STINGER_BUS,
 		"stinger_send": AudioServer.get_bus_send(_stinger_idx) if _stinger_idx >= 0 else "",

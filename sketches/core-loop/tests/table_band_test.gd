@@ -364,7 +364,7 @@ func _broken_in_the_cadence(park: String) -> void:
 
 # ---- The game's Audio ----
 
-# The band plays from its recordings: a hard blow pushes its bass and its tune back, and not its drums.
+# The band plays from its recordings: a hard blow pushes its bass and its tune back.
 func _a_hit_in_the_band() -> void:
 	var game := _boot()
 	var audio := game.audio

@@ -11,13 +11,15 @@ const AceStub := preload("res://tools/support/ace_stub.gd")
 const AudioDirector := preload("res://src/presentation/audio.gd")
 const Game := preload("res://src/game.gd")
 const TableRules := preload("res://src/world/table_rules.gd")
+# Taken before a hit makes its room, behind the filter that is always first on these buses.
+const BEFORE := {"drums_before": "AceDrums", "bass_before": "AceBass", "tune_before": "AceOther"}
 const TAPS := {"drums": "AceDrums", "bass": "AceBass", "tune": "AceOther", "music": "Music", "hits": "SfxHits", "sfx": "SFX", "all": "Master"}
 # What lands in every scene, one after the other: the kind of blow and its force. The last is a machine thrown on the beat.
 const BLOWS := [["ram", 30.0], ["ram", 50.0], ["ram", 90.0], ["ram", 160.0], ["pin", 90.0]]
 const EVERY_S := 1.37
-const SCENE_S := 24.0
+const SCENE_S := 43.0
 # Blow after blow, as in a crowd.
-const FLURRY := {"from_s": 16.5, "every_s": 0.25, "count": 16, "force": 60.0}
+const FLURRY := {"from_s": 37.0, "every_s": 0.25, "count": 16, "force": 60.0}
 
 var _out := ""
 var _stage := 6
@@ -88,8 +90,11 @@ func _scene(scene: String) -> void:
 		await create_timer(4.0).timeout
 		_game.events.table_phase.emit(TableRules.PEAK)
 	await create_timer(4.0).timeout
+	# All from the same block of the mixer on, so that they can be added and compared.
+	AudioServer.lock()
 	for tap: String in _taps:
 		_taps[tap].set_recording_active(true)
+	AudioServer.unlock()
 	var from := Time.get_ticks_usec()
 	var at := 0.0
 	var due := 1.0
@@ -114,13 +119,16 @@ func _scene(scene: String) -> void:
 			warned += 0.9
 		await process_frame
 	var faders := {}
+	AudioServer.lock()
 	for tap: String in _taps:
-		var bus := AudioServer.get_bus_index(TAPS[tap])
 		_taps[tap].set_recording_active(false)
+	AudioServer.unlock()
+	for tap: String in _taps:
+		var bus := AudioServer.get_bus_index(TAPS.get(tap, BEFORE.get(tap, "")))
 		_taps[tap].get_recording().save_to_wav(_out.path_join("%s_%s.wav" % [scene, tap]))
 		faders[tap] = AudioServer.get_bus_volume_db(bus)
 	_log["scenes"].append({"scene": scene, "pack": audio.music_state().get("pack", ""), "section": audio.ace.section, "state": audio.mix_state(),
-		"native": audio.band_on_players(), "beat_s": audio.ace.grid_beat / 44100.0, "faders": faders, "missing": audio.ace_missing})
+		"native": audio.band_on_players(), "beat_s": audio.ace.grid_beat / 44100.0, "faders": faders, "seconds": at, "missing": audio.ace_missing})
 	print("hit_room: ", _log["scenes"].back())
 	_tap(false)
 	machine.queue_free()
@@ -133,14 +141,17 @@ func _hit(machine: Node3D, scene: String, at: float, blow: Array, run: String) -
 
 
 func _tap(on: bool) -> void:
-	for tap: String in TAPS:
-		var bus := AudioServer.get_bus_index(TAPS[tap])
+	var all := TAPS.merged(BEFORE)
+	for tap: String in all:
+		var bus := AudioServer.get_bus_index(all[tap])
 		if bus < 0:
 			continue
 		if on:
 			_taps[tap] = AudioEffectRecord.new()
-			AudioServer.add_bus_effect(bus, _taps[tap])
+			AudioServer.add_bus_effect(bus, _taps[tap], 1 if tap in BEFORE else -1)
 		else:
-			AudioServer.remove_bus_effect(bus, AudioServer.get_bus_effect_count(bus) - 1)
+			for i in range(AudioServer.get_bus_effect_count(bus) - 1, -1, -1):
+				if AudioServer.get_bus_effect(bus, i) == _taps[tap]:
+					AudioServer.remove_bus_effect(bus, i)
 	if not on:
 		_taps.clear()

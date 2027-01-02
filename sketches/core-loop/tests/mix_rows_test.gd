@@ -452,7 +452,7 @@ func _beside_a_recorder(audio, fresh: Callable) -> void:
 
 # The same sound, struck by the ball and by a shot, takes two lanes; what breaks or dies stays with the ball's hits.
 # The harder the hit, the deeper the hole, and blow after blow leaves the music standing for most of the time. In a
-# recorded band the tune and the bass step back and the drums play on.
+# recorded band the tune and the bass step back, and of the drums only what lies over the kick.
 func _room_for_a_hit(dsp: MusicDsp, machine: Node3D, kick: Dictionary) -> void:
 	var events: GameEvents = _game.ctx.events
 	var depth := func(kind: String, force: float) -> float:
@@ -478,10 +478,13 @@ func _room_for_a_hit(dsp: MusicDsp, machine: Node3D, kick: Dictionary) -> void:
 		var stems: Array = dsp.snapshot()["stems_db"]
 		return stems.map(func(db: float) -> float: return snappedf(db, 0.01))
 	var named: Dictionary = kick["stems"]
-	_check("in a recorded band its bass steps back furthest and then its tune", dsp.kick(kick, 1.0, true) and band.call()[0] == kick["db"] and band.call()[1] < -3.0 and dsp.snapshot()["kick_db"] == 0.0, str(band.call()))
-	_check("and its drums play on", named.keys() == ["AceBass", "AceOther"] and AudioServer.get_bus_effect_count(AudioServer.get_bus_index("AceDrums")) == 1)
+	_check("in a recorded band the bass and the tune step back", named.keys() == ["AceBass", "AceOther"] and dsp.kick(kick, 1.0, true) and band.call() == [kick["db"], kick["db"]] and dsp.snapshot()["kick_db"] == 0.0, str(band.call()))
+	var drums := AudioServer.get_bus_index("AceDrums")
+	var over := AudioServer.get_bus_effect(drums, 1) as AudioEffectHighShelfFilter
+	_check("the drums give way over the kick alone, and by less", AudioServer.get_bus_effect_count(drums) == 2 and over != null and over.cutoff_hz >= 250.0
+		and dsp.snapshot()["drums_db"] < -2.0 and dsp.snapshot()["drums_db"] > float(kick["db"]) * 0.6, str(dsp.snapshot()["drums_db"]))
 	dsp.step_moments(float(kick["hold_s"]) + float(kick["back_s"]) + 0.001)
-	_check("then the band is whole", band.call() == [0.0, 0.0], str(band.call()))
+	_check("then the band is whole", band.call() == [0.0, 0.0] and absf(dsp.snapshot()["drums_db"]) < 0.01, str(band.call()))
 	dsp.step_moments(10.0)
 
 

@@ -22,8 +22,9 @@ const MASTER_CEILING_DB := -1.5
 #                 back is, and from what strength of a slam (0 to 1) and force of a blow on a machine it counts as hard.
 #                 The hardest, a slam of 1 or a blow of `full_force`, goes down to `db`, one that is just hard to
 #                 `least_db`. Within `gap_s` of the last one there is none, unless it goes deeper by `deeper_db`.
-#                 In a recorded band the named stems step back by this much of it and the drums play on. The synth
-#                 band has no such stems: there it is a hole below `hz`
+#                 In a recorded band the named stems step back by this much of it. Its drums do so above their own `hz`
+#                 alone, where they hide a hit, so the kick keeps its body. The synth band has no stems: there the
+#                 hole lies below `hz`
 #   rest          the lane of every effect that is no warning and nothing the ball strikes: its level where the tune
 #                 lies, and how much of that it gets back below and above; a warning presses it down (`warn_comp`).
 #                 In FIGHT_STATES, in over `in_s` and out over `out_s`, and on the open road the same way while the
@@ -43,7 +44,8 @@ const FIGHT_MIXES := {
 		"moments": ["reward_offered", "milestone_won", "event_announced", "event_started", "heft_class_changed",
 			"synergy_discovered", "special_drop"],
 		"kick": {"hz": 300.0, "least_db": -4.0, "db": -9.0, "deeper_db": 2.5, "hold_s": 0.07, "back_s": 0.12, "gap_s": 0.5,
-			"slam_from": 0.5, "force_from": HARD_BLOW_FORCE, "full_force": 160.0, "stems": {"AceBass": 1.0, "AceOther": 0.7}},
+			"slam_from": 0.5, "force_from": HARD_BLOW_FORCE, "full_force": 160.0, "stems": {"AceBass": 1.0, "AceOther": 1.0},
+			"drums": {"bus": "AceDrums", "hz": 300.0, "share": 0.5}},
 		"rest": {"in_s": 1.0, "out_s": 2.0, "gun_s": 1.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 9.0},
 			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}},
 		"music_gap": {"from_hz": 1000.0, "to_hz": 6000.0, "db": -4.0},
