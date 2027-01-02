@@ -47,6 +47,8 @@ const PLATE_AT := Vector2(6.0, 4.0)
 const EDGE_PAD_X := 12.0
 const PLATE_LEAD := CallerTile.SIDE - 8.0
 const PLATE_HEAD := 10.0
+# The box of a caller is never lower than the plate, or the plate would hang out of it beside one line of words.
+const PLATE_BOX := CallerTile.SIDE + PLATE_AT.y * 2.0
 const CALL_DEFER_FRESH_S := 12.0
 const CALL_BREATHE_S := 1.2
 const BEAT_PHASE_TOL := 0.14
@@ -855,7 +857,11 @@ func say_line(speaker: String, words: String, urgent := false, through_fight := 
 	_on_air = {"when": "low_hull"} if urgent else ({"through_fight": true} if through_fight else {})
 	if to_end:
 		_on_air.to_end = true
-	_present(speaker, words, 0.0 if MomentRows.VOICES.has(speaker) else _voice(speaker, words))
+	# A machine's chatter in a fight is read, not heard: no voice covers a danger.
+	var hushed := speaker.begins_with("fleet_") and _in_combat()
+	if hushed:
+		_end_voice()
+	_present(speaker, words, 0.0 if hushed else _voice(speaker, words))
 
 
 func in_combat() -> bool:
@@ -969,6 +975,9 @@ func _tick_call(delta: float) -> void:
 	if combat:
 		_breathe_quiet = 0.0
 		_beat_wait_from = -1
+		if _tile.talking() and caller().begins_with("fleet_"):
+			_end_voice()
+			_tile.quiet()
 		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight") and not _stands():
 			hush()
 	else:
@@ -1151,6 +1160,9 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 	_label.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	_label.size = Vector2(TEXT_WIDTH, 0.0)
 	_body = Vector2(TEXT_WIDTH, _label.get_minimum_size().y + _head) + PAD * 2.0
+	var spare := maxf(0.0, PLATE_BOX - _body.y) if _lead > 0.0 else 0.0
+	_body.y += spare
+	_head += spare * 0.5
 	_label.position = Vector2(TAIL + _lead, _head) + PAD
 	size = Vector2(TAIL + _lead + _body.x + 12.0, _body.y + HAND * 3.5)
 	pivot_offset = Vector2(0.0, _body.y * 0.5)
@@ -1188,16 +1200,21 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 
 
 func _seat_caller(who: String, line: String, voice_s: float) -> String:
-	var shown := String(LoreRows.SPEAKERS.get(who, ""))
+	var shown := String(LoreRows.SPEAKERS.get(who, MomentRows.VOICES.get(who, "")))
 	CallerTile.reduced_motion = reduced_motion
 	if _game != null and _game.flow != null:
 		_tile.pilots = _game.flow.classes
-	var named := shown != "" and _tile.present(who, shown, voice_s)
+	# A machine or a neighbour is known by its sign, and outside a fight by its voice: one name less to read.
+	var tag := "" if MomentRows.VOICES.has(who) else shown
+	var named := shown != "" and _tile.present(who, tag, voice_s)
 	if not named:
 		_tile.clear()
 	_lead = PLATE_LEAD if named else 0.0
-	_head = PLATE_HEAD if named else 0.0
-	return LoreRows.spoken({"text": line}) if named else line
+	_head = PLATE_HEAD if named and tag != "" else 0.0
+	if not named:
+		return line
+	var stripped := LoreRows.spoken({"text": line})
+	return stripped.trim_prefix(shown + ": ") if stripped.begins_with(shown + ": ") else stripped
 
 
 func caller() -> String:
