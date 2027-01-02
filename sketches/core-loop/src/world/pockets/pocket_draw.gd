@@ -110,6 +110,9 @@ static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 	out.routes = routes
 	var from_line: PackedFloat32Array = graph.search(line)
 	out.from_line = from_line
+	# Such a park seats its own rooms only, also where its ground would have room for one more.
+	if not Modifier.has_far_rooms(map):
+		return out
 	var hazards := PackedInt32Array()
 	for home in map.park.home_rows:
 		hazards.append_array(index.row_nodes(home.site))
