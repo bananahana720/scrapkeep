@@ -11,6 +11,7 @@ const Game := preload("res://src/game.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Horde := preload("res://src/world/horde.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const ParkTable := preload("res://src/world/park_table.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
@@ -268,12 +269,13 @@ func _choice(table: ParkTable) -> void:
 	var bus: GameEvents = g.events
 	var field: Object = build.get(&"scrap")
 	var wanted := chosen.piece
+	var given: ParkGiven = g.ctx.given
 	for peak in TableRules.PIECES:
 		var before := _panels_lying(field)
 		for _i in TableRules.PEAK_WRECKS:
 			bus.enemy_killed.emit("test", chosen.at, 0)
 		var at_start := _panels_lying(field)
-		_ok = t.check("peak %d: the piece waits" % (peak + 1), not g.ctx.given.taken(ParkTable.PIECE % (peak + 1)))
+		_ok = t.check("peak %d: the piece waits" % (peak + 1), not given.taken(ParkTable.PIECE % (peak + 1)))
 		var far := _holder(table)
 		var gained: Array[String] = []
 		if not t.check("one open shot holds it, and it is the farthest in reach", far != null and table.rules.lit(far.id) and far.piece == wanted and _farthest(table) == far):
@@ -297,7 +299,7 @@ func _choice(table: ParkTable) -> void:
 			table.thrown(over + Vector3.LEFT * 10.0, over + Vector3.RIGHT * 10.0)
 		_ok = t.eq("it is fetched once", table.rules.prize, "")
 		var after := _panels_lying(field)
-		_ok = t.check("peak %d drops the piece it showed, and a ball that rolls on has it" % (peak + 1), wanted in gained or after.size() > before.size() and after.back() == wanted, "%s, then %s, for %s" % [before, after, wanted])
+		_ok = t.check("peak %d drops the piece it showed, and a ball that rolls on has it" % (peak + 1), wanted in gained or (after.size() > before.size() and after.back() == wanted), "%s, then %s, for %s" % [before, after, wanted])
 		_paid = table.rules.end()
 		for i: int in [1, 2, 3]:
 			_ok = table.rules.shoot(table.shots()[i].id)
@@ -313,7 +315,8 @@ func _holder(table: ParkTable) -> ParkTable.Shot:
 
 
 func _farthest(table: ParkTable) -> ParkTable.Shot:
-	var ball: Vector3 = g.player.shown_position()
+	var roller: PlayerBall = g.player
+	var ball := roller.shown_position()
 	var best: ParkTable.Shot = null
 	var most := 0.0
 	for shot in table.shots():
