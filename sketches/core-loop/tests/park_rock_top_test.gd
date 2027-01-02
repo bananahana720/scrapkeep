@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/park/park_rock.gd deep read
 # smoke: fixed-fps=90
 
 # The rock between the Sinkhole's roads has no top a ball can get to: from up there the lens looks over the cave's roof into

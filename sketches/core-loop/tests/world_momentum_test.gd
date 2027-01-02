@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/movement/player_ball.gd shove add_external_accel
 
 # smoke: timeout=600s fixed-fps=90
 

@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/dev/dev_inspect.gd _snap_hud_bounds _snap_flash_guard
 
 const Game := preload("res://src/game.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
@@ -11,6 +12,7 @@ const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const World := preload("res://src/world/world.gd")
+const Hud := preload("res://src/ui/hud.gd")
 const T := preload("res://tests/support/t.gd")
 const GOAL_BACK_FRAMES := 300
 
@@ -439,7 +441,8 @@ func _test_visual_probes_and_camp(game, console) -> void:
 		await process_frame
 		game.hud._process(0.016)
 		game.hud.layout(Vector2(1280.0, 720.0))
-		var goal: Rect2 = game.hud.objective_rect()
+		var hud: Hud = game.hud
+		var goal := hud.objective_rect()
 		if goal.has_area():
 			break
 	var hb_boss: Dictionary = console.commands.run_one_detailed("inspect hud-bounds 1280x720")

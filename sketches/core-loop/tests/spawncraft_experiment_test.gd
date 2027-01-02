@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/director.gd request_arrivals
 
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
@@ -206,7 +207,7 @@ func _check_throwers_stand_high(terrain: SlopedCanyonTerrain, ball: Vector2, hea
 	d.play_rect = Rect2(-150.0, -150.0, 300.0, 300.0)
 	var runners_sent := d.request_arrivals("chaser", PackMuster.MAX_PACK, ball, heading)
 	var runners: Array[Vector2] = []
-	for a in d.arrivals:
+	for a: Dictionary in d.arrivals:
 		runners.append(a["at"])
 	var side := Vector2(-heading.y, heading.x)
 	var left := runners.filter(func(at: Vector2) -> bool: return (at - ball).dot(side) < 0.0).size()
@@ -216,7 +217,7 @@ func _check_throwers_stand_high(terrain: SlopedCanyonTerrain, ball: Vector2, hea
 		"%d sent, %d left, %.1f m off, %.2f ahead" % [runners_sent, left, _mean_dist(runners, ball), _forward_share(runners, ball, heading)])
 	var sent := d.request_arrivals("lobber", PackMuster.MAX_PACK, ball, heading)
 	var stands: Array[Vector2] = []
-	for a in d.arrivals.slice(runners.size()):
+	for a: Dictionary in d.arrivals.slice(runners.size()):
 		stands.append(a["at"])
 	var taken: Array[Vector2] = []
 	var _scattered_runners := _baseline_wave(PackMuster.MAX_PACK, ball, heading, taken)

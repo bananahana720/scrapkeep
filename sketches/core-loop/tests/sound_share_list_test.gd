@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/presentation/rows.gd heard
 
 const T := preload("res://tests/support/t.gd")
 const Audio := preload("res://src/presentation/audio.gd")
