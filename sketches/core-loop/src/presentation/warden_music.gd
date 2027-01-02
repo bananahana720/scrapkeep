@@ -16,6 +16,8 @@ extends RefCounted
 # and an on_entry guest starts there wherever in the bar its section begins.
 
 const SILENT_DB := -80.0
+# In place of a guest's pack: the band's own clip, played beside the section's.
+const OWN := ""
 const HELD := {"drums": -4.5, "bass": -4.5, "other": -4.5}
 # The entrance: a far drum over the bass, the tune last, so the Warden's first warning is heard.
 const FAR := {"drums": -12.5, "bass": 0.0, "other": SILENT_DB}
@@ -59,12 +61,7 @@ const W2_BED := {"pack": "roam_dig", "clip": "travel", "stem": "other", "volume_
 const W3_BED := {"pack": "roam_highdraft", "clip": "travel", "stem": "other", "volume_db": -7.9, "lowpass_hz": null, "start_bar": 12.0, "swell": [0.0, 1.0, 3.0, 1.0]}
 # Out of the relief the fight's own drums climb back in from afar, the last four bars of their phrase, so the closing chord
 # is led up to and does not fall out of an empty bar. The first bar stays the tune's alone.
-const DAM_RISE := {"pack": "spillway", "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "start_bar": 12.0, "swell": [-16.0, -2.0, 0.75, 3.25], "open_hz": 400.0, "open_bars": 3.5}
-const FLUME_RISE := {"pack": "cable_reach", "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "start_bar": 12.0, "swell": [-16.0, -2.0, 0.75, 3.25], "open_hz": 400.0, "open_bars": 3.5}
-const UPPER_RISE := {"pack": "dig_upper", "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "start_bar": 12.0, "swell": [-16.0, -2.0, 0.75, 3.25], "open_hz": 400.0, "open_bars": 3.5}
-const DEEP_RISE := {"pack": "dig_deep", "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "start_bar": 12.0, "swell": [-16.0, -2.0, 0.75, 3.25], "open_hz": 400.0, "open_bars": 3.5}
-const ISLES_RISE := {"pack": "highdraft", "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "start_bar": 12.0, "swell": [-16.0, -2.0, 0.75, 3.25], "open_hz": 400.0, "open_bars": 3.5}
-const CROWN_RISE := {"pack": "highdraft_crown", "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "start_bar": 12.0, "swell": [-16.0, -2.0, 0.75, 3.25], "open_hz": 400.0, "open_bars": 3.5}
+const RISE := {"pack": OWN, "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "start_bar": 12.0, "swell": [-16.0, -2.0, 0.75, 3.25], "open_hz": 400.0, "open_bars": 3.5}
 const DROP_HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db": 6.0, "lowpass_hz": null, "on_entry": true, "swell": [0.0, SILENT_DB, 0.25, 0.5]}
 # The flume's own drop is written without a bass, so the bass of its bars before the drop plays on through it.
 const FLUME_BASS := {"pack": "cable_reach", "clip": "open", "stem": "bass", "volume_db": 4.0, "lowpass_hz": null}
@@ -78,19 +75,19 @@ const W1 := {
 	"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": SILENT_DB, "other": 1.0}},
 	"swells": {"build": WAKE, "home": HOME},
 	"ring": RING,
-	"guests": {"telegraph": [W1_DRUMS], "open": [W1_TUNE, HIT], "break": [W1_BED, FLUME_RISE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, FLUME_BASS]},
+	"guests": {"telegraph": [W1_DRUMS], "open": [W1_TUNE, HIT], "break": [W1_BED, RISE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, FLUME_BASS]},
 }
 const W2 := {
 	"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": 4.0, "other": 1.0}},
 	"swells": {"build": WAKE, "home": HOME},
 	"ring": RING,
-	"guests": {"telegraph": [W2_DRUMS], "open": [W2_TUNE, HIT], "break": [W2_BED, DEEP_RISE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
+	"guests": {"telegraph": [W2_DRUMS], "open": [W2_TUNE, HIT], "break": [W2_BED, RISE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
 }
 const W3 := {
 	"own": {"pivot": FAR_TUNE, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": 0.0, "other": 2.0}},
 	"swells": {"pivot": DARK, "build": WAKE_TUNE, "home": HOME},
 	"ring": RING,
-	"guests": {"telegraph": [W3_DRUMS], "open": [W3_TUNE, HIT], "break": [W3_BED, ISLES_RISE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, KICKS]},
+	"guests": {"telegraph": [W3_DRUMS], "open": [W3_TUNE, HIT], "break": [W3_BED, RISE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, KICKS]},
 }
 const ROWS := {
 	"cable_reach": W1,
@@ -98,7 +95,7 @@ const ROWS := {
 		"own": W2["own"],
 		"swells": W2["swells"],
 		"ring": RING,
-		"guests": {"telegraph": [W2_DRUMS], "open": [W2_TUNE, HIT], "break": [W2_BED, UPPER_RISE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, UPPER_DRUMS]},
+		"guests": {"telegraph": [W2_DRUMS], "open": [W2_TUNE, HIT], "break": [W2_BED, RISE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, UPPER_DRUMS]},
 	},
 	"dig_deep": W2,
 	"highdraft": W3,
@@ -106,7 +103,7 @@ const ROWS := {
 		"own": W3["own"],
 		"swells": W3["swells"],
 		"ring": RING,
-		"guests": {"telegraph": [CROWN_DRUMS], "open": [W3_TUNE, HIT], "break": [W3_BED, CROWN_RISE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, KICKS]},
+		"guests": {"telegraph": [CROWN_DRUMS], "open": [W3_TUNE, HIT], "break": [W3_BED, RISE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT, KICKS]},
 	},
 	"spillway": {
 		"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": 4.0, "other": 1.0}},
@@ -115,7 +112,7 @@ const ROWS := {
 		"guests": {
 			"telegraph": [W1_DRUMS],
 			"open": [W1_TUNE, HIT],
-			"break": [W1_BED, DAM_RISE, HIT],
+			"break": [W1_BED, RISE, HIT],
 			"home": [HOME_HIT],
 			"drop": [
 				DROP_HIT,
@@ -142,7 +139,15 @@ static func reset_for_tests() -> void:
 
 
 static func row(theme: String) -> Dictionary:
-	return (stand_in if not stand_in.is_empty() else ROWS).get(theme, {})
+	var form: Dictionary = (stand_in if not stand_in.is_empty() else ROWS).get(theme, {})
+	if not form.has("guests"):
+		return form
+	form = form.duplicate(true)
+	for section: String in form["guests"]:
+		for guest: Dictionary in form["guests"][section]:
+			if guest["pack"] == OWN:
+				guest["pack"] = theme
+	return form
 
 
 # resumed: the band comes back into a running fight, so its pivot is as loud as the fight itself.

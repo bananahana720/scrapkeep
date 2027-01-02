@@ -7,6 +7,7 @@ extends SceneTree
 # telegraph makes room: every other effect but a warning steps down while it sounds.
 const Game := preload("res://src/game.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const AudioDirector := preload("res://src/presentation/audio.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const MusicDsp := preload("res://src/presentation/music_dsp.gd")
 const BossBreath := preload("res://src/presentation/boss_breath.gd")
@@ -380,7 +381,7 @@ func _fight_mix() -> void:
 
 # Things of the world play their own warnings. One that can hit the ball is in the warnings' lane and keeps its loudness there.
 # While a warning sounds the band leaves it more room, in its own range alone, and takes it back.
-func _gap_for_a_warning(audio, gap: Dictionary) -> void:
+func _gap_for_a_warning(audio: AudioDirector, gap: Dictionary) -> void:
 	var dsp: MusicDsp = audio.music_dsp
 	var now := func() -> float: return snappedf(dsp.snapshot()["gap_db"][0], 0.01)
 	dsp.step_moments(10.0)
