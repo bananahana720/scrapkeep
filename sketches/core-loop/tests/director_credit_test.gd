@@ -1,3 +1,4 @@
+# smoke: solo (each share knows its seeds by its own file)
 extends SceneTree
 
 const Director := preload("res://src/world/director.gd")
@@ -7,18 +8,51 @@ const Alpha := preload("res://src/core/alpha_defs.gd")
 const Stage := preload("res://src/core/stage_defs.gd")
 const Slice := preload("res://src/core/slice_defs.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
 const SEEDS := 20
 const SECONDS := 30 * 60
 const H := 0.5
-const EXPECTED_FIXED_CHECKS := 1141  # D7 restored *_linked & W3 biome packs (+5 packs over 1126)
+# Half an hour of park for every seed is too long for one file, so each file plays its own seeds. The first also holds
+# every check that has no seed of its own.
+const SHARES := {
+	"director_credit_test": [0, 1, 2, 3, 4, 5],
+	"director_credit_mid_test": [6, 7, 8, 9, 10, 11, 12],
+	"director_credit_late_test": [13, 14, 15, 16, 17, 18, 19],
+}
+const FIXED_CHECKS := 102  # without a seed: D7 restored *_linked & W3 biome packs; the two of the shares are in it
+const PARK_CHECKS := 8  # one seed in one park: five about the money, three about a crowd that is held
+const CAP_CHECKS := 4  # one seed at the limit
 
 # The most machines alive in a park at every grade. Written here, not read from the source: this is the rule.
 const MOST := 24
 
-var _t := T.new("director_credit_test")
+var _t: T
+var _seeds: Array = []
 
 
 func _initialize() -> void:
+	var file := Shares.suite(self)
+	_t = T.new(file)
+	_seeds = SHARES.get(file, [])
+	if _seeds.is_empty():
+		quit(1)
+		return
+	var first := Shares.mine(self, SHARES.keys()) == 0
+	if first and not _without_a_seed():
+		quit(_t.verdict())
+		return
+	_cap_income_sweep()
+	_sweeps()
+	_held_crowd_sweep()
+	var expected := _seeds.size() * (PARK_CHECKS * Park.DEFS.size() + CAP_CHECKS) + 1
+	if first:
+		expected += FIXED_CHECKS + Director.KIND_NAMES.size()
+	_t.eq("expected check count", _t.checks + 1, expected)
+	quit(_t.verdict())
+
+
+func _without_a_seed() -> bool:
+	Shares.check_whole(_t, SHARES, range(SEEDS))
 	for table in [Park, Alpha, Stage, Slice]:
 		var defaults := true
 		for row in table.DEFS:
@@ -29,17 +63,11 @@ func _initialize() -> void:
 	var probe = Director.new(0)
 	var api: bool = probe.get("mode") != null and probe.has_method("income_per_second") and probe.has_method("credit_pack_cost")
 	_t.check("credit mode and accounting API exist", api)
-	if not api:
-		quit(_t.verdict())
-		return
-	_cards()
-	_boundaries()
-	_calibration()
-	_cap_income_sweep()
-	_sweeps()
-	_held_crowd_sweep()
-	_t.eq("expected check count", _t.checks + 1, EXPECTED_FIXED_CHECKS + Director.KIND_NAMES.size())
-	quit(_t.verdict())
+	if api:
+		_cards()
+		_boundaries()
+		_calibration()
+	return api
 
 
 func _director(seed_value: int, row: Dictionary, mode: String, terrain := false):
@@ -219,7 +247,7 @@ func _calibration() -> void:
 
 func _sweeps() -> void:
 	var cards = load("res://src/world/director_cards.gd")
-	for seed_value in SEEDS:
+	for seed_value: int in _seeds:
 		for row in Park.DEFS:
 			for mode in ["interval", "credit"]:
 				var d = _director(seed_value, row, mode)
@@ -266,7 +294,7 @@ func _sweeps() -> void:
 
 func _cap_income_sweep() -> void:
 	# A singleton pack fills any total_cap() exactly, isolating cap binding from retained-pack room.
-	for seed_value in SEEDS:
+	for seed_value: int in _seeds:
 		var d = _director(seed_value, Park.of(1), "credit")
 		d.authored = [{"id": "fill_lobber", "kinds": ["lobber"]}]
 		d.elite = {}
@@ -306,7 +334,7 @@ func _cap_income_sweep() -> void:
 
 
 func _held_crowd_sweep() -> void:
-	for seed_value in SEEDS:
+	for seed_value: int in _seeds:
 		for row in Park.DEFS:
 			var d = _director(seed_value, row, "credit")
 			d.heft_class = 50

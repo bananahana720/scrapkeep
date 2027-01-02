@@ -137,8 +137,10 @@ func _start() -> void:
 # The cases are about one machine's own warning. Crews of the park's jobs walk up to the ball as well, and one that calls
 # or marks the ring would be taken for it, so they stand still. Sent away, they would count as beaten and end the stage.
 func _alone(own: Array) -> void:
-	for enemy in get_nodes_in_group("enemy"):
+	for enemy: CollisionObject3D in get_nodes_in_group("enemy"):
 		if not enemy in own:
+			# Its body stays in the world: a crowd is stepped by the game and may still ask the space about it.
+			enemy.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
 			enemy.process_mode = Node.PROCESS_MODE_DISABLED
 
 
