@@ -4,6 +4,7 @@ extends SceneTree
 # small or too steep to land on, what lies in the ground and what stands far from every way.
 # Evidence limit: made-up slabs in an empty room, no park.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Survey := preload("res://tools/qa/drawn_without_body.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -28,7 +29,7 @@ func _run() -> void:
 	_slab("buried", Vector3(120, -4, 0), WIDE)
 	_slab("far_off", Vector3(400, 10, 0), WIDE)
 	_slab("hidden", Vector3(140, 10, 0), WIDE).visible = false
-	_slab("on_no_layer", Vector3(180, 10, 0), WIDE).layers = 0
+	PictureLayers.put(_slab("on_no_layer", Vector3(180, 10, 0), WIDE), 0)
 	var row := MultiMeshInstance3D.new()
 	row.name = "row"
 	row.multimesh = MultiMesh.new()
