@@ -16,6 +16,7 @@ static func of_boss(kind: String) -> String:
 ## Has the shader of one of them made beside the play. A mesh waits for the shader of its paint, and the picture with it,
 ## so all paints are read before the first mesh is asked for.
 func read_paint(at: int) -> void:
+	@warning_ignore("return_value_discarded")
 	materials[at].get_rid()
 
 
