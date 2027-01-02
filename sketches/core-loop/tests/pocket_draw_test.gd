@@ -3,18 +3,19 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const MODEL := "res://src/world/pockets/pocket_draw.gd"
+const Draw := preload("res://src/world/pockets/pocket_draw.gd")
 const Library := preload("res://src/world/pockets/pocket_library.gd")
 const Graph := preload("res://src/world/park/park_graph.gd")
 const Map := preload("res://src/world/park/park_map.gd")
 const Park := preload("res://src/core/park_defs.gd")
 const Rules := preload("res://tools/park_graph.gd")
 const Trade := preload("res://src/world/trade_pockets.gd")
-# Ground with room for an outer room where the park wants none: the far quay of the fifth park lies in clear view across
-# the road's gap.
-const KEPT_EMPTY := {5: Rect2(-250, -84, 44, 40)}
 const Modifier := preload("res://src/world/events/stage_modifier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Secrets := preload("res://src/core/secrets.gd")
+# Ground with room for an outer room where the park wants none: the far quay of the fifth park lies in clear view across
+# the road's gap.
+const KEPT_EMPTY := {5: Rect2(-250, -84, 44, 40)}
 class MeasuredGraph extends "res://src/world/park/park_graph.gd":
 	var footprint_scans := {}
 	func box_nodes(lo: Vector2, hi: Vector2) -> PackedInt32Array:
@@ -65,7 +66,7 @@ func _run() -> void:
 		for anchor in prepared.anchors:
 			anchor_nodes[anchor.node] = true
 		t.eq("one chance anchor per graph site", prepared.anchors.size(), anchor_nodes.size())
-		_ground_agrees(model, graph, map, stage)
+		_ground_agrees(graph, stage)
 		var from_line := _from_line(graph)
 		var trade_pool := Trade.candidates(graph, map)
 		var authored: Array = map.activity_sites.duplicate(true)
@@ -135,19 +136,20 @@ func _run() -> void:
 
 # What a park says about outer rooms against what its ground has room for. The draw skips a park that says it has none,
 # so the ground is asked here as if the park had said yes.
-func _ground_agrees(model, graph, map, stage: int) -> void:
+func _ground_agrees(graph: Graph, stage: int) -> void:
+	var map: Map = Map.new("res://src/world/park/%s.json" % Park.of(stage).map)
 	var says: bool = Modifier.has_far_rooms(map)
-	var open_map = Map.new("res://src/world/park/%s.json" % map.park.map)
-	open_map.park["far_rooms"] = true
+	map.park["far_rooms"] = true
+	var ready: Dictionary = Draw.prepare(graph, map)
+	var anchors: Array = ready.anchors
 	var kept: Rect2 = KEPT_EMPTY.get(stage, Rect2())
-	var found := 0
 	var elsewhere := 0
-	for anchor: Dictionary in model.prepare(graph, open_map).anchors:
-		found += 1
-		if not kept.has_point(Vector2(graph.px[anchor.node], graph.pz[anchor.node])):
+	for anchor: Dictionary in anchors:
+		var node: int = anchor.node
+		if not kept.has_point(Vector2(graph.px[node], graph.pz[node])):
 			elsewhere += 1
 	t.eq("stage %d says it has outer rooms when its ground has room for them" % stage, says, elsewhere > 0)
-	t.check("stage %d: the place kept empty would still take a room" % stage, KEPT_EMPTY.has(stage) == (found > elsewhere), "%d places, %d elsewhere" % [found, elsewhere])
+	t.eq("stage %d has room in the place kept empty only where the test names one" % stage, anchors.size() > elsewhere, KEPT_EMPTY.has(stage))
 
 
 func _preparation(model) -> void:
