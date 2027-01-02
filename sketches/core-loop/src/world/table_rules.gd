@@ -25,7 +25,7 @@ const SHOT_PAY := 0.75
 const THROWN_PAY := 2.0
 # Less than this in the pot can't be banked: a ball that crosses a made shot by chance would lose its steps for nothing.
 const BANK_LEAST := 3.0
-# Peaks in one park that also leave a piece for the build. After them a peak pays its chain alone.
+# So many pieces for the build can be fetched in one park. After them a peak pays its chain alone.
 const PIECES := 2
 # A landing is good when the ball keeps this much of its level speed, and poor below the second.
 const LANDS_WELL := 0.9
@@ -40,7 +40,7 @@ var ids: Array = []
 var chain: Array[String] = []
 # The open shot where the piece of the running peak waits, until it is made or the peak is over.
 var prize := ""
-# The shot that started the mode: what it shows is what the peak drops.
+# The shot that started the mode: what it shows is what the peak brings.
 var closed_by := ""
 # Every shot made in this park so far.
 var made := {}
@@ -138,7 +138,7 @@ func thrown_pay() -> float:
 	return SHOT_PAY * mult * THROWN_PAY
 
 
-# The next shot decides what the peak drops.
+# The next shot decides what the peak brings.
 func decides(id: String) -> bool:
 	return phase == NONE and mult == MODE_SHOTS - 1 and lit(id)
 

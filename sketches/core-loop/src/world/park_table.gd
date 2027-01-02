@@ -4,7 +4,7 @@ extends Node3D
 # lights the ground at each shot and pays. It puts no force on the ball and brings no machine: a mode asks the park's one horde (horde.gd) to come.
 # A lit shot is a ring of cream arrow heads that point in, set flush like the inserts of a playfield. A made one is a
 # closed teal band. Four drop targets with the same colour stand round the mouth and fall as it is made. While the peak runs every light swells and shrinks.
-# Over an open shot hangs the piece it holds: the third shot of a chain decides which one the peak drops.
+# Over an open shot hangs the piece it holds: the third shot of a chain decides which one the peak brings.
 
 const Context := preload("res://src/core/context.gd")
 const Director := preload("res://src/world/director.gd")
@@ -46,7 +46,10 @@ const PIECE_GROWS := 1.5
 const PRIZE_FAR_M := 200.0
 const PRIZE_GROWS := 2.5
 const PILLAR_M := Vector2(1.6, 90.0)
-const PILLAR_CLEAR := 0.45
+const PILLAR_RIM_M := 0.7
+# Behind a cliff it shows through, faint. Not from nearer than this, so that it is never drawn over a fight beside the ball.
+const PILLAR_THROUGH := 0.3
+const PILLAR_THROUGH_FROM_M := 60.0
 # It shows its broad side to the ball and sways a little, so that its depth can be seen.
 const PIECE_SWAY := 0.45
 const PIECE_SWAY_S := 3.0
@@ -125,6 +128,7 @@ var _judged := ""
 var _judged_in := 0.0
 var _shown_time := -1
 var _pillar: MeshInstance3D
+var _pillar_through: MeshInstance3D
 var _iron := _paint(Color(0.2, 0.2, 0.22))
 var _lamp_lit := _paint(Palette.LEDGER_CREAM)
 var _lamp_made := _paint(Palette.ARC)
@@ -441,7 +445,21 @@ func _make_pillar() -> MeshInstance3D:
 	mesh.radial_segments = 12
 	mesh.rings = 1
 	view.mesh = mesh
-	view.material_override = Palette.unshaded(Color(Palette.LEDGER_CREAM, PILLAR_CLEAR))
+	view.material_override = _lamp_lit
+	# Dark round the edge, so that it reads before pale rock too.
+	var rim := Palette.unshaded(Palette.CHARCOAL)
+	rim.cull_mode = BaseMaterial3D.CULL_FRONT
+	rim.grow = true
+	rim.grow_amount = PILLAR_RIM_M
+	view.material_overlay = rim
+	_pillar_through = MeshInstance3D.new()
+	_pillar_through.mesh = mesh
+	var through := Palette.unshaded(Color(Palette.LEDGER_CREAM, PILLAR_THROUGH))
+	through.no_depth_test = true
+	through.render_priority = -1
+	_pillar_through.material_override = through
+	_pillar_through.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.add_child(_pillar_through)
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.visible = false
 	add_child(view)
@@ -546,6 +564,9 @@ func _show(delta: float) -> void:
 	var beat := 0.06 * sin(TAU * _clock / BEAT_S) if rules.phase == TableRules.PEAK else 0.0
 	if _pillar != null:
 		_pillar.visible = rules.prize != ""
+		if _pillar.visible:
+			var away := _ctx.player.shown_position() - _pillar.position
+			_pillar_through.visible = away.slide(Vector3.UP).length() > PILLAR_THROUGH_FROM_M
 	for shot in _shots:
 		if shot.lit == null:
 			return
