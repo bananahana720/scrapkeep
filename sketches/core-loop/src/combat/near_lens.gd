@@ -7,7 +7,7 @@ extends RefCounted
 const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Roster := preload("res://src/combat/roster.gd")
-const Weathered := preload("res://assets/shaders/craft_master_weathering.gdshader")
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 # It goes inside the first figure and comes back outside the second, in metres.
 # The paint thins by itself from 4.5 m on (EnemyModelKit.LENS_FADE). It must be gone by then.
 const NEAR := Vector2(4.5, 5.5)
@@ -495,4 +495,4 @@ static func _knows(part: GeometryInstance3D) -> bool:
 		paint = (part as MeshInstance3D).get_active_material(0)
 	elif paint == null and part is MultiMeshInstance3D and part.multimesh != null and part.multimesh.mesh != null:
 		paint = part.multimesh.mesh.surface_get_material(0)
-	return paint is BaseMaterial3D or (paint is ShaderMaterial and paint.shader != null and (paint.shader == Weathered or paint.shader.code.contains(VALUE)))
+	return paint is BaseMaterial3D or (paint is ShaderMaterial and paint.shader != null and (BodyPixels.is_weathered(paint.shader) or paint.shader.code.contains(VALUE)))

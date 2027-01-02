@@ -1,7 +1,6 @@
 extends RefCounted
 
 const Parts := preload("res://src/build/parts.gd")
-const LoopTally := preload("res://src/core/loop_tally.gd")
 const Relics := preload("res://src/build/relics.gd")
 const Items := preload("res://src/build/items.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
@@ -213,25 +212,6 @@ func reroll() -> Dictionary:
 	rerolls_left -= 1
 	shelf = _stock()
 	return _result(true, OK, "", cost)
-
-
-func stow_open() -> bool:
-	if ctx == null or ctx.tuning == null or ctx.tuning.option("carry_core") != "on" or ctx.run.companion.is_empty():
-		return false
-	# A stowed core needs a next stage to ride into.
-	return ctx.flow == null or not ctx.flow.run_ends_after(ctx.run.stage)
-
-
-func stow_preview() -> String:
-	return ctx.run.stow_cost() if stow_open() and ctx.run.can_stow_core() else ""
-
-func stow_core() -> Dictionary:
-	if not stow_open():
-		return _result(false, LOCKED)
-	if not ctx.run.stow_core():
-		return _result(false, CAPPED if ctx.run.carried_core > 0 else CANT_AFFORD)
-	LoopTally.note(ctx.run, "carry_core")
-	return _result(true, OK)
 
 
 func charge_offers() -> Array:
