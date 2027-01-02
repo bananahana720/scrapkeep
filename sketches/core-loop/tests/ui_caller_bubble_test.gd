@@ -38,6 +38,7 @@ const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 #   B15 every machine and neighbour with a name is heard when it speaks outside a fight.
 #   B16 in a fight a machine's words are read and not heard.
 #   B17 in a fight a neighbour is still heard.
+#   B18 a fight that begins ends a machine's voice and leaves its words.
 #
 # PLANT --plant-other-name -> [B11 no line names its speaker beside the plate]
 
@@ -160,6 +161,14 @@ func _run() -> void:
 	var _b16: bool = _t.check("B16 in a fight a machine's words are read and not heard", tile_node.visible and not tile_node.talking())
 	bubble_node.say_line("dam_judge", "Lane clear.")
 	var _b17: bool = _t.check("B17 in a fight a neighbour is still heard", tile_node.talking())
+	busy.call("fight_over")
+	audio_node.call("clear_sound_gap")
+	bubble_node.say_line("fleet_chaser", "Lane clear. Lane clear. Lane clear.", true)
+	var before: bool = tile_node.talking()
+	_game.ctx.events.fight_phase_changed.emit("test_fight", 1, 2)
+	await process_frame
+	await process_frame
+	var _b18: bool = _t.check("B18 a fight that begins ends a machine's voice and leaves its words", before and tile_node.visible and not tile_node.talking())
 	busy.call("fight_over")
 
 	_bubble._present("nobody_drew_this", "Hello.", 0.0)

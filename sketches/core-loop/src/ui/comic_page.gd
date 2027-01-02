@@ -25,7 +25,7 @@ const EMPTY_CAPTION := "Page left blank. The pen is in the log, under the kettle
 const LOSS_CARDS := [
 	"Freeze frame on the dent. Moss already put the kettle on.",
 	"A lone copper bolt rolled back to camp before the pilot did.",
-	"Yard crew timed the tow at three minutes. New record, worse hull.",
+	"Yard crew swept the track in three minutes. New record, same broom.",
 	"The accident report came in triplicate. It now sits under a leaky valve.",
 	"Dispatch recommends less momentum next shift. The crew disagrees.",
 	"Shift closed early on account of gravity. Same gate tomorrow.",

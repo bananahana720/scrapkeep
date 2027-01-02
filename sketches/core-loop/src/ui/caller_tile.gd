@@ -38,11 +38,11 @@ const CALLERS := {
 	"patch": {"hands": "keeper", "icon": "cls_patch", "color": Palette.TURQUOISE},
 	"brindle": {"hands": "fleet", "icon": "fac_fleet", "color": Palette.BRASS},
 	"fleet_chaser": {"hands": "fleet", "icon": "cat_mobility", "color": Palette.SAND},
-	"fleet_lobber": {"hands": "fleet", "icon": "cat_charge", "color": Palette.MAST_STEEL},
+	"fleet_lobber": {"hands": "fleet", "icon": "trg_on_land", "color": Palette.MAST_STEEL},
 	"fleet_hooker": {"hands": "fleet", "icon": "cat_utility", "color": Palette.STEEL},
 	"fleet_plated_brute": {"hands": "fleet", "icon": "cat_defense", "color": Palette.SANDSTONE},
 	"fleet_mag_trapper": {"hands": "fleet", "icon": "res_mass", "color": Palette.COPPER},
-	"fleet_ramp_flipper": {"hands": "fleet", "icon": "obj_launch", "color": Palette.RUST},
+	"fleet_ramp_flipper": {"hands": "fleet", "icon": "trg_on_vault", "color": Palette.RUST},
 	"waking": {"hands": "works", "icon": "fac_reactor", "color": Palette.AMBER},
 	"mind": {"hands": "works", "icon": "fac_mind", "color": Palette.ANCIENT},
 }

@@ -973,6 +973,9 @@ func _tick_call(delta: float) -> void:
 	if combat:
 		_breathe_quiet = 0.0
 		_beat_wait_from = -1
+		if _tile.talking() and caller().begins_with("fleet_"):
+			_end_voice()
+			_tile.quiet()
 		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight") and not _stands():
 			hush()
 	else:
