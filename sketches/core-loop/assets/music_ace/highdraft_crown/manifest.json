@@ -360,9 +360,9 @@
    "key": "G",
    "key_offset": 5,
    "files": {
-    "drums": "pivot.drums.ogg",
-    "bass": "pivot.bass.ogg",
-    "other": "pivot.other.ogg"
+    "drums": "pivot.drums.v2.ogg",
+    "bass": "pivot.bass.v2.ogg",
+    "other": "pivot.other.v2.ogg"
    },
    "mix": "high",
    "grid_snap_ms": -3.46,
@@ -394,9 +394,9 @@
    "key": "G",
    "key_offset": 5,
    "files": {
-    "drums": "build.drums.ogg",
-    "bass": "build.bass.ogg",
-    "other": "build.other.ogg"
+    "drums": "build.drums.v2.ogg",
+    "bass": "build.bass.v2.ogg",
+    "other": "build.other.v2.ogg"
    },
    "mix": "high",
    "grid_snap_ms": 0.42,
@@ -428,9 +428,9 @@
    "key": "G",
    "key_offset": 5,
    "files": {
-    "drums": "telegraph.drums.ogg",
-    "bass": "telegraph.bass.ogg",
-    "other": "telegraph.other.ogg"
+    "drums": "telegraph.drums.v2.ogg",
+    "bass": "telegraph.bass.v2.ogg",
+    "other": "telegraph.other.v2.ogg"
    },
    "mix": "high",
    "grid_snap_ms": 9.82,
@@ -462,9 +462,9 @@
    "key": "G",
    "key_offset": 5,
    "files": {
-    "drums": "open.drums.ogg",
-    "bass": "open.bass.ogg",
-    "other": "open.other.ogg"
+    "drums": "open.drums.v2.ogg",
+    "bass": "open.bass.v2.ogg",
+    "other": "open.other.v2.ogg"
    },
    "mix": "high",
    "grid_snap_ms": -1.5,
@@ -496,9 +496,9 @@
    "key": "G",
    "key_offset": 5,
    "files": {
-    "drums": "drop.drums.ogg",
-    "bass": "drop.bass.ogg",
-    "other": "drop.other.ogg"
+    "drums": "drop.drums.v2.ogg",
+    "bass": "drop.bass.v2.ogg",
+    "other": "drop.other.v2.ogg"
    },
    "mix": "high",
    "grid_snap_ms": -2.89,
@@ -530,9 +530,9 @@
    "key": "G",
    "key_offset": 5,
    "files": {
-    "drums": "cadence.drums.ogg",
-    "bass": "cadence.bass.ogg",
-    "other": "cadence.other.ogg"
+    "drums": "cadence.drums.v2.ogg",
+    "bass": "cadence.bass.v2.ogg",
+    "other": "cadence.other.v2.ogg"
    },
    "mix": "cur",
    "grid_snap_ms": -3.84,
