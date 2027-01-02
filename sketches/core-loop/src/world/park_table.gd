@@ -78,12 +78,27 @@ const COG_FALLS_S := 0.45
 # iron on dark rock: dark round cream, teal round iron.
 const RIM_WIDE_M := 0.4
 const COG_GLOW := 0.9
-# The player looks at the ball and not at a far shot: what a blow takes also leaps off the ball, as the brass cogs are
-# that lie about, and is gone. What is banked comes back to the ball the same way.
+# The player looks at the ball and not at a far shot, so the pot also shows there, as cogs. Banked and lost are told apart
+# at a glance: what is banked comes down in one straight line, one cog close behind the other, and stays. What a blow
+# takes bursts off to both sides and behind, tumbles and falls.
+const FLOCK := 8
+const FLOCK_SHARE := 0.2
+# When the next cog sets out, and how long each is on its way.
+const HOME_NEXT_S := 0.045
+const HOME_S := 0.3
+# Ahead of the ball and over it, where the cog of the shot hung.
+const HOME_FROM_M := Vector2(5.0, 6.0)
+# How big a cog is as it sets out and as it arrives: the line gets thin towards the ball, so that it shows where it goes.
+const HOME_SIZE := Vector2(1.5, 0.5)
 const LOST_S := 0.7
-const LOST_SHARE := 0.25
-const LOST_LEAPS_MPS := Vector2(6.0, 9.0)
+# To the side and up, and how much of the speed of the ball the lost cogs keep.
+const LOST_MPS := Vector2(11.0, 6.0)
+const LOST_KEEPS := 0.6
 const LOST_FALLS := 24.0
+# Smaller than the banked ones: they fly past the machines beside the ball and may hide none.
+const LOST_SMALLER := 0.6
+# The fan of the lost cogs leaves the way ahead clear by so much on both sides.
+const LOST_CLEAR := PI / 3.0
 # What counts as a move: how long a flight or a ride along a steep bank lasts, and how fast the ball leaves a slam. A jump
 # on the flat lasts 1.0 s and is none.
 const AIR_S := 1.25
@@ -130,12 +145,14 @@ var _shown_steps := -1
 # How wide the cogs of the pot are now, and how far they have fallen: 0 they hang, 1 they are down.
 var _cog_m := 0.0
 var _fallen := 0.0
-var _lost: MeshInstance3D
-var _lost_s := INF
+# The cogs at the ball: seconds since they set out, and what they had then.
+var _flock: MultiMeshInstance3D
+var _flock_s := INF
 var _comes_home := false
-var _lost_from := Vector3.ZERO
-var _lost_way := Vector3.ZERO
-var _lost_m := 0.0
+var _flock_from := Vector3.ZERO
+var _flock_way := Vector3.ZERO
+var _flock_rolls := Vector3.ZERO
+var _flock_m := 0.0
 var _counts_moves := false
 # Seconds in the air, and the level speed there last.
 var _air_s := 0.0
@@ -192,8 +209,7 @@ func setup(ctx_ref: Context, row: Dictionary, draw: bool) -> void:
 	_deal(draw)
 	if draw:
 		_pillar = _make_pillar()
-		_lost = _cog()
-		_lost.material_override = Palette.solid(Palette.BRASS, PIECE_GLOW)
+		_flock = _make_flock()
 	for paint: StandardMaterial3D in [_cog_cream, _rim_dark]:
 		Palette.fade_scenery(paint)
 	_show(0.0)
@@ -217,9 +233,9 @@ func shots() -> Array[Shot]:
 func _physics_process(delta: float) -> void:
 	if not _ctx.flow.call(&"in_stage"):
 		_last_ball = Vector3.INF
-		if _lost != null:
-			_lost.visible = false
-			_lost_s = INF
+		if _flock != null:
+			_flock.visible = false
+			_flock_s = INF
 		return
 	var crowd: Director = _world().get(&"director")
 	if crowd.rhythm != null:
@@ -315,35 +331,68 @@ func _on_blow(blow: Dictionary) -> void:
 		_fallen = maxf(_fallen, 0.01)
 		_leap(false)
 	if rules.spoil() or lost > 0.0:
-		_ctx.events.table_move.emit("", rules.steps())
+		_ctx.events.table_move.emit(TableRules.LOST if lost > 0.0 else "", rules.steps())
 
 
 func _leap(home: bool) -> void:
 	_comes_home = home
 	# As wide as the cogs at the shots were, at the scale of the ball.
-	_lost_m = _cog_m * LOST_SHARE
-	_lost_s = 0.0 if _lost_m > 0.0 else INF
-	_lost_from = _ctx.player.shown_position()
-	# What comes home stays with the ball; what is lost has only the speed it had.
-	var rolls := Vector3.ZERO if home else _ctx.player.planar_velocity()
-	# To the side, so that the way ahead stays clear.
-	_lost_way = rolls + _ctx.heading().cross(Vector3.UP).normalized() * LOST_LEAPS_MPS.x
+	_flock_m = _cog_m * FLOCK_SHARE
+	_flock_s = 0.0 if _flock_m > 0.0 else INF
+	_flock_from = _ctx.player.shown_position()
+	_flock_way = _ctx.heading().slide(Vector3.UP).normalized()
+	_flock_rolls = _ctx.player.planar_velocity()
 
 
-func _show_lost(delta: float) -> void:
-	_lost.visible = _lost_s < LOST_S and _lost.mesh != null
-	if not _lost.visible:
+func _make_flock() -> MultiMeshInstance3D:
+	var view := MultiMeshInstance3D.new()
+	view.multimesh = MultiMesh.new()
+	view.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	view.multimesh.mesh = ScrapField.cog_mesh()
+	view.multimesh.instance_count = FLOCK
+	var brass := Palette.solid(Palette.BRASS, PIECE_GLOW)
+	Palette.fade_scenery(brass)
+	view.material_override = brass
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.visible = false
+	# The cogs are placed in the world, far from where the table stands.
+	view.custom_aabb = AABB(Vector3.ONE * -2000.0, Vector3.ONE * 4000.0)
+	add_child(view)
+	return view
+
+
+func _show_flock(delta: float) -> void:
+	var lasts := HOME_S + HOME_NEXT_S * (FLOCK - 1) if _comes_home else LOST_S
+	_flock.visible = _flock_s < lasts and _flock.multimesh.mesh != null
+	if not _flock.visible:
 		return
-	_lost_s += delta
-	var box := _lost.mesh.get_aabb()
-	# The way home is the way off, backwards.
-	var gone_s := maxf(0.0, LOST_S - _lost_s) if _comes_home else _lost_s
-	var from := _ctx.player.shown_position() if _comes_home else _lost_from
-	var at := from + _lost_way * gone_s + Vector3.UP * (LOST_LEAPS_MPS.y * gone_s - LOST_FALLS * 0.5 * gone_s * gone_s)
-	var turned := Basis(Vector3.UP, _clock * 5.0) * Basis(Vector3.RIGHT, _clock * 7.0)
-	# It is smaller the farther it is, so that it covers no machine for long.
-	var size := _lost_m / box.get_longest_axis_size() * maxf(0.01, 1.0 - pow(gone_s / LOST_S, 2.0))
-	_lost.transform = Transform3D(turned.scaled(Vector3.ONE * size), at)
+	_flock_s += delta
+	var box := _flock.multimesh.mesh.get_aabb()
+	var size := _flock_m / box.get_longest_axis_size()
+	for i in FLOCK:
+		var place := _home_at(i, box) if _comes_home else _lost_at(i)
+		place.basis = place.basis.scaled(Vector3.ONE * size)
+		_flock.multimesh.set_instance_transform(i, place)
+
+
+# One straight line down into the ball, faster and faster, each cog with its face to the player.
+func _home_at(i: int, box: AABB) -> Transform3D:
+	var gone := (_flock_s - HOME_NEXT_S * i) / HOME_S
+	var from := _flock_way * HOME_FROM_M.x + Vector3.UP * HOME_FROM_M.y
+	var near := clampf(gone, 0.0, 1.0) ** 2
+	var at := _ctx.player.shown_position() + from * (1.0 - near)
+	var turned := Basis(Vector3.UP, atan2(-_flock_way.x, -_flock_way.z)) * _thin_side(box)
+	return Transform3D(turned.scaled(Vector3.ONE * (lerpf(HOME_SIZE.x, HOME_SIZE.y, near) if gone > 0.0 and gone < 1.0 else 0.001)), at)
+
+
+func _lost_at(i: int) -> Transform3D:
+	var side := lerpf(LOST_CLEAR, TAU - LOST_CLEAR, (i + 0.5) / FLOCK)
+	var way := _flock_way.rotated(Vector3.UP, side) * LOST_MPS.x + _flock_rolls * LOST_KEEPS
+	# Every second one flies higher, so that they make no ring.
+	var up := LOST_MPS.y * (1.5 if i % 2 == 0 else 1.0)
+	var at := _flock_from + way * _flock_s + Vector3.UP * (up * _flock_s - LOST_FALLS * 0.5 * _flock_s * _flock_s)
+	var turned := Basis(Vector3.UP, side + _flock_s * 9.0) * Basis(Vector3.RIGHT, i + _flock_s * 13.0)
+	return Transform3D(turned.scaled(Vector3.ONE * maxf(0.001, LOST_SMALLER * (1.0 - (_flock_s / LOST_S) ** 3))), at)
 
 
 func _pays() -> bool:
@@ -663,8 +712,8 @@ func _show(delta: float) -> void:
 	_clock += delta
 	_show_chain()
 	_show_pot(delta)
-	if _lost != null:
-		_show_lost(delta)
+	if _flock != null:
+		_show_flock(delta)
 	var beat := 0.06 * sin(TAU * _clock / BEAT_S) if rules.phase == TableRules.PEAK else 0.0
 	if _pillar != null:
 		_pillar.visible = rules.prize != ""
