@@ -2184,6 +2184,10 @@ func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:
 
 
 func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
+	# It may have been let go in an earlier park. That is over now.
+	var beaten: Dictionary = body.row
+	RunFacts.note(ctx.run, String(beaten.fact), "finished")
+	RunFacts.note(ctx.run, "rival_spared", false)
 	if rogue == body:
 		rogue = null
 		ctx.given.take(ROGUE)

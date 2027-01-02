@@ -81,6 +81,9 @@ const SILENT := {
 		"fleet.plated_brute.trick_repeated.3", "fleet.plated_brute.trick_repeated.7",
 		"fleet.ramp_flipper.trick_repeated.7", "fleet.ramp_flipper.trick_repeated.8",
 	],
+	"only the first rival can be let go": [
+		"moss.gave_away.13",
+	],
 	"the game has a signal for the moment that no line hears": [
 		"fleet.chaser.pack_offshift.2", "fleet.hooker.pack_offshift.2",
 	],
@@ -229,6 +232,10 @@ func _read_facts() -> void:
 	var stems: Array = Watch.BOSSES.values()
 	for hit in RegEx.create_from_string("\"fact\": \"(\\w+)\"").search_all(_code.get("combat/rogue.gd", "")):
 		stems.append(hit.get_string(1))
+	# Only a rival with a script of its own can give up. The others go home and are met again.
+	var let_go: Array = []
+	for hit in RegEx.create_from_string("\"fact\": \"(\\w+)\", \"script\"").search_all(_code.get("combat/rogue.gd", "")):
+		let_go.append(hit.get_string(1))
 	for path: String in _code:
 		if path == "core/run_facts.gd":
 			continue
@@ -250,7 +257,7 @@ func _read_facts() -> void:
 			elif constants.has(name):
 				names = [constants[name]]
 			elif name.ends_with(".fact)"):
-				names = stems
+				names = let_go
 			elif name.contains("+ \""):
 				var suffix := name.get_slice("+ \"", 1).trim_suffix("\"")
 				names = stems.map(func(stem): return String(stem) + suffix)

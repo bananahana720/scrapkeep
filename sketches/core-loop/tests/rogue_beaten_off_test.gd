@@ -56,6 +56,9 @@ func _run() -> void:
 		plate.bind(rogue)
 		rogue.go_home()
 		_t.check("sent home, because the Warden is next, it has no plate", not plate.active())
+		_c.game.run.extra[RunFacts.KEY] = {"rival_1": "spared", "rival_spared": true}
+		Signal(rogue, "died").emit(rogue.global_position, 0)
+		var _over: bool = _t.check("let go before and beaten now, it is beaten", RunFacts.value(_c.game.run, "rival_1", "") == "finished" and RunFacts.value(_c.game.run, "rival_spared", true) == false)
 		_c.game.run.extra[RunFacts.KEY] = {}
 		rogue.call("gone")
 		var _met_again: bool = _t.check("and it was not let go, it is met again", RunFacts.value(_c.game.run, "rival_spared", false) == false)
