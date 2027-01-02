@@ -38,6 +38,15 @@ const LAMP_M := 1.9
 # What is left over the ground of a dropped target is its lamp.
 const DROP_M := 5.4
 const RAIL_M := 0.4
+# The lamps are globes in an iron cage and the rails are boards between iron edges, so that the sign looks built at every
+# distance. They take the light of the place, and burn a little of their own so that they stay cream in the night.
+const SIGN_GLOW := 0.65
+const SIGN_IRON := 0.14
+const GLOBE_PX := Vector2i(64, 32)
+const GLOBE_RIB_PX := 2
+const GLOBE_CAP_PX := 6
+const BOARD_PX := 16
+const BOARD_EDGE_PX := 3
 # The piece hangs over the sign, longest side so long; when the next shot decides, every one that can be won grows.
 const PIECE_M := 4.0
 const PIECE_UP_M := 10.0
@@ -170,10 +179,16 @@ var _pillar_through: MeshInstance3D
 # All parts of one form share it, so that the engine draws those of one colour in one go.
 var _post := CylinderMesh.new()
 var _lamp := SphereMesh.new()
-var _rail := BoxMesh.new()
+var _rail := _board()
 var _iron := _paint(Color(0.2, 0.2, 0.22))
 var _lamp_lit := _paint(Palette.LEDGER_CREAM)
 var _lamp_made := _paint(Palette.ARC)
+var _caged := _cage_picture()
+var _edged := _board_picture()
+var _globe_lit := _sign_paint(Palette.LEDGER_CREAM, _caged)
+var _globe_made := _sign_paint(Palette.ARC, _caged)
+var _board_lit := _sign_paint(Palette.LEDGER_CREAM, _edged)
+var _board_made := _sign_paint(Palette.ARC, _edged)
 # Cream as everything that can be used. It glows enough to stand out before a dark wall and is still shaded.
 var _piece := Palette.solid(Palette.LEDGER_CREAM, PIECE_GLOW)
 var _cog_cream := Palette.solid(Palette.LEDGER_CREAM, COG_GLOW)
@@ -184,6 +199,52 @@ static func _paint(color: Color) -> StandardMaterial3D:
 	var out := Palette.unshaded(color)
 	Palette.fade_scenery(out)
 	return out
+
+
+# The picture says where the iron is: it takes the colour and the glow away there.
+static func _sign_paint(color: Color, picture: Texture2D) -> StandardMaterial3D:
+	var out := Palette.solid(color, SIGN_GLOW, false)
+	out.roughness = 0.45
+	out.albedo_texture = picture
+	out.emission_texture = picture
+	out.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	Palette.fade_scenery(out)
+	return out
+
+
+static func _sign_picture(size: Vector2i, is_iron: Callable) -> ImageTexture:
+	var image := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGB8)
+	for y in size.y:
+		for x in size.x:
+			var on_iron: bool = is_iron.call(x, y)
+			image.set_pixel(x, y, Color.WHITE * SIGN_IRON if on_iron else Color.WHITE)
+	var _error := image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+# Four ribs from cap to cap and a hoop round the middle.
+static func _cage_picture() -> ImageTexture:
+	return _sign_picture(GLOBE_PX, func(x: int, y: int) -> bool:
+		return x % (GLOBE_PX.x >> 2) < GLOBE_RIB_PX or y < GLOBE_CAP_PX or y >= GLOBE_PX.y - GLOBE_CAP_PX or absi(y - (GLOBE_PX.y >> 1)) < GLOBE_RIB_PX)
+
+
+static func _board_picture() -> ImageTexture:
+	return _sign_picture(Vector2i(1, BOARD_PX), func(_x: int, y: int) -> bool: return y < BOARD_EDGE_PX or y >= BOARD_PX - BOARD_EDGE_PX)
+
+
+# A box of 1 m along z. Across each long side runs the whole picture, so the iron lies on all its edges.
+# The ends are iron: they show as the board gets shorter.
+static func _board() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in 6:
+		var is_end := side >= 4
+		var turned := Basis(Vector3.RIGHT, (side - 4.5) * PI) if is_end else Basis(Vector3.BACK, side * PI * 0.5)
+		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			st.set_normal(turned.y)
+			st.set_uv(Vector2(0.5, 0.0 if is_end else corner.x))
+			st.add_vertex(turned * Vector3(corner.x - 0.5, 0.5, corner.y - 0.5))
+	return st.commit()
 
 
 static func rows_in(park: Dictionary) -> Array:
@@ -782,7 +843,8 @@ func _show(delta: float) -> void:
 		for target: Node3D in shot.targets:
 			target.position.y = lerpf(-DROP_M, 0.0, shot.up)
 			for part: int in [1, 3]:
-				(target.get_child(part) as MeshInstance3D).material_override = _lamp_lit if lit else _lamp_made
+				var ball := part == 1
+				(target.get_child(part) as MeshInstance3D).material_override = (_globe_lit if ball else _board_lit) if lit else (_globe_made if ball else _board_made)
 
 
 # Drop targets: posts round the mouth with a lamp on top, seen from afar over a crest where the ground light is not. The
@@ -800,26 +862,26 @@ func _targets(shot: Shot) -> Array[Node3D]:
 		var target := Node3D.new()
 		stand.add_child(target)
 		var _p: MeshInstance3D = _part(target, _post, Vector3(0.22, TARGET_M + 1.0, 0.22), (TARGET_M - 1.0) * 0.5, _iron)
-		_p = _part(target, _lamp, Vector3.ONE * LAMP_M, TARGET_M, _lamp_lit)
+		_p = _part(target, _lamp, Vector3.ONE * LAMP_M, TARGET_M, _globe_lit)
 		_p = _part(target, _post, Vector3(LAMP_M * 1.25, 0.25, LAMP_M * 1.25), TARGET_M - LAMP_M * 0.45, _iron)
 		out.append(target)
 	# A rail from lamp to lamp makes one sign of the four. It falls with the post that carries it.
 	for i in TARGETS:
 		var here: Vector3 = (out[i].get_parent() as Node3D).position
 		var way: Vector3 = (out[(i + 1) % TARGETS].get_parent() as Node3D).position - here
-		var rail := _part(out[i], _rail, Vector3(RAIL_M, RAIL_M, way.length()), 0.0, _lamp_lit)
+		var rail := _part(out[i], _rail, Vector3(RAIL_M, RAIL_M, way.length()), 0.0, _board_lit)
 		rail.transform = Transform3D(Basis.looking_at(way) * Basis.from_scale(rail.scale), way * 0.5 + Vector3.UP * TARGET_M)
 		shot.rail_m.append(way.length())
 		shot.rails.append(rail)
 		var along := way.normalized()
 		for step in TableRules.MOST:
-			var lamp := _part(out[i], _lamp, Vector3.ONE * STEP_LAMP_M, 0.0, _lamp_made)
+			var lamp := _part(out[i], _lamp, Vector3.ONE * STEP_LAMP_M, 0.0, _globe_made)
 			lamp.position = way * 0.5 + along * STEP_GAP_M * (step - (TableRules.MOST - 1) * 0.5) + Vector3.UP * (TARGET_M - STEP_UNDER_M)
 			shot.steps.append(lamp)
 	return out
 
 
-func _part(on: Node3D, mesh: PrimitiveMesh, size: Vector3, up: float, paint: Material) -> MeshInstance3D:
+func _part(on: Node3D, mesh: Mesh, size: Vector3, up: float, paint: Material) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = mesh
 	view.scale = size

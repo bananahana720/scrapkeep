@@ -376,7 +376,7 @@ func _drawn_in_few_goes() -> void:
 	for shot in table.shots():
 		for i in ParkTable.TARGETS:
 			var want := [["CylinderMesh", Vector3(0.22, ParkTable.TARGET_M + 1.0, 0.22)], ["SphereMesh", Vector3.ONE * ParkTable.LAMP_M],
-				["CylinderMesh", Vector3(collar, 0.25, collar)], ["BoxMesh", Vector3(ParkTable.RAIL_M, ParkTable.RAIL_M, shot.rail_m[i])]]
+				["CylinderMesh", Vector3(collar, 0.25, collar)], ["ArrayMesh", Vector3(ParkTable.RAIL_M, ParkTable.RAIL_M, shot.rail_m[i])]]
 			for _step in TableRules.MOST:
 				want.append(["SphereMesh", Vector3.ONE * ParkTable.STEP_LAMP_M])
 			for k in want.size():
