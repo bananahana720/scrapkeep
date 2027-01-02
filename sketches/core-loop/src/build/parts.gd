@@ -1010,6 +1010,9 @@ const KITS := {
 const KIT_SHARE := 0.7
 const REST_OF_NEUTRAL := 0.15
 const KIT_PART_CAP := 0.25
+# What breaks a rule of the ball is for everybody, as each pilot rams, jumps, hits walls and shoots: this much of a card of
+# its rarity for each, whoever plays.
+const RULE_PART_SHARE := 0.06
 const MOVEMENT_SHARE := 0.12
 const CLASS_MOVEMENT_SHARE := 0.06
 const NEUTRAL_SHELF := ["hot_rivets", "loose_trigger", "long_barrel", "rivet_plating", "rivet_seam", "magnet_spool", "fast_hands"]
@@ -1790,6 +1793,11 @@ static func _read_bucket(part_id: String) -> String:
 	return "skill"
 
 
+static func breaks_rule(part_id: String) -> bool:
+	var effect: Dictionary = row(part_id).get("effect", {})
+	return String(effect.get("do", "")) == "rule"
+
+
 static func in_kit(class_id: String, part_id: String) -> bool:
 	if not KITS.has(class_id):
 		return false
@@ -1841,9 +1849,11 @@ static func slot_weights(rarity: String, class_id: String, pool: Array, offered:
 		candidates = open
 	if candidates.is_empty():
 		return {"candidates": [], "weights": {}}
-	var groups := {"moving": [], "still": [], "shelf": [], "rest": []}
+	var groups := {"moving": [], "still": [], "shelf": [], "rest": [], "rule": []}
 	for key in candidates:
-		if in_kit(class_id, key):
+		if breaks_rule(key):
+			groups["rule"].append(key)
+		elif in_kit(class_id, key):
 			groups["moving" if bucket_of(key) == "movement" else "still"].append(key)
 		elif key in NEUTRAL_SHELF:
 			groups["shelf"].append(key)
@@ -1853,7 +1863,7 @@ static func slot_weights(rarity: String, class_id: String, pool: Array, offered:
 		else minf(MOVEMENT_SHARE, CLASS_MOVEMENT_SHARE * groups["moving"].size())
 	var neutral := 1.0 - KIT_SHARE
 	var rest_share := neutral * REST_OF_NEUTRAL if not groups["rest"].is_empty() else 0.0
-	var share := {"moving": moving, "still": KIT_SHARE - moving, "shelf": neutral - rest_share, "rest": rest_share}
+	var share := {"moving": moving, "still": KIT_SHARE - moving, "shelf": neutral - rest_share, "rest": rest_share, "rule": 0.0}
 	if groups["moving"].is_empty():
 		share["still"] += share["moving"]
 		share["moving"] = 0.0
@@ -1900,6 +1910,11 @@ static func slot_weights(rarity: String, class_id: String, pool: Array, offered:
 			for key in groups[name]:
 				weights[key] += excess * (weights[key] / room if room > 0.0 else 1.0 / groups[name].size())
 			excess = 0.0
+	var left: float = 1.0 - RULE_PART_SHARE * float(groups["rule"].size())
+	for key: String in weights:
+		weights[key] *= left
+	for key: String in groups["rule"]:
+		weights[key] = RULE_PART_SHARE / (1.0 + float(offered.get(key, 0)))
 	if not nudge.is_empty():
 		for name in groups:
 			var part: Dictionary = {}

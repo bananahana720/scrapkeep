@@ -26,6 +26,15 @@ func _offers() -> void:
 		for pilot: String in ["pylon_engineer", "line_splicer"]:
 			_t.check("offer: a rare find can be %s for %s" % [id, pilot], id in Parts.offer_pool(pilot, ["rare"]), "")
 		_t.check("offer: one of %s is enough" % id, Parts.stacked_out(id, [id]), "")
+	# Each pilot can ram, jump, hit a wall and shoot, so a pilot's own kind of part makes none of the four rarer.
+	for pilot: String in Parts.KITS:
+		var pool: Array = Parts.offer_pool(pilot, ["rare"])
+		var odds: Dictionary = Parts.slot_weights("rare", pilot, pool, {})["weights"]
+		var all := 0.0
+		for id: String in odds:
+			all += odds[id]
+		var four: Array = ["wrong_way_down", "no_floor", "the_pot", "ramrod"].map(func(id: String) -> float: return snappedf(odds.get(id, 0.0) / all, 0.001))
+		_t.eq("offer: a rare card is as often one of the four for %s as for any other pilot" % pilot, four, [0.06, 0.06, 0.06, 0.06])
 	_t.check("offer: nothing is on the ball before it is held", _game.build.rules.item("the_pot") == null, "")
 
 
