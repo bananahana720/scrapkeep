@@ -61,10 +61,10 @@ const DROP_HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db"
 # The flume's own drop is written without a bass, so the bass of its bars before the drop plays on through it.
 const FLUME_BASS := {"pack": "cable_reach", "clip": "open", "stem": "bass", "volume_db": 4.0, "lowpass_hz": null}
 # The second act's drums over the first's sparse ones, both cut from one take. They strike 5.7 ms after them.
-const UPPER_DRUMS := {"pack": "dig_deep", "clip": "drop", "stem": "drums", "volume_db": -1.0, "lowpass_hz": null, "late_ms": -5.7}
+const UPPER_DRUMS := {"pack": "dig_deep", "clip": "drop", "stem": "drums", "volume_db": -3.0, "lowpass_hz": null, "late_ms": -5.7}
 # A hardstyle kick the game makes itself (deck_fx.gd), under drops that are written without a low end: one a beat,
 # its tail on midi, the note both bands stand on.
-const KICKS := {"pack": "made", "clip": "kick", "stem": "drums", "midi": 31, "volume_db": -7.0, "lowpass_hz": null}
+const KICKS := {"pack": "made", "clip": "kick", "stem": "drums", "midi": 31, "volume_db": -9.0, "lowpass_hz": null}
 # Outside the dam a drop brings drums only: no tune from another key.
 const W1 := {
 	"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": SILENT_DB, "other": 1.0}},
