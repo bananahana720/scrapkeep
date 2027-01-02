@@ -574,7 +574,7 @@ static func _landing(row: Dictionary, bones: Skeleton3D) -> PackedByteArray:
 
 
 # What it stands on: [bone, place, radius, the joints between it and the root], places seen from the root's joint. The
-# wheels if it has any.
+# wheels if it has any. What lies in the ground already when it rests, the bed of a pit jaw, does not sink in a blow.
 static func _feet_of(row: Dictionary, bones: Skeleton3D) -> Array:
 	var feet := []
 	var middle: Vector3 = row.origins[row.root]
@@ -591,7 +591,7 @@ static func _feet_of(row: Dictionary, bones: Skeleton3D) -> Array:
 			for spot: Vector3 in part[1]:
 				var at := _posed(row, bones, REST, part[0], spot)
 				if part[0] == row.root and at.y < FOOT_M:
-					feet.append([row.root, at - middle, 0.0, []])
+					feet.append([row.root, at - middle, minf(at.y, 0.0), []])
 	return feet
 
 

@@ -29,6 +29,8 @@ const STEP_M := 0.08
 const BURIED_M := 0.07
 # These go deeper today. They may not go deeper still.
 const BURIED_TODAY: Dictionary[String, float] = {"lobber": 0.10, "ramp_flipper": 0.21, "burrower": 0.13, "prop_crew": 0.29}
+# The trap stands on three pegs half a metre long, and those belong in the ground.
+const PEGS_M: Dictionary[String, float] = {"pit_jaw": 0.50}
 
 # How high over the ground the fight holds one that hangs on the wind at the end of its blow.
 const FLIES_M: Dictionary[String, float] = {"kite_drone": KiteDrone.LANDS_UP_M}
@@ -212,7 +214,7 @@ func _strike(kind: String) -> void:
 
 func _check_spent(machine: MachineBody) -> void:
 	var low: float = _lowest(machine) + FLIES_M.get(machine.kind, 0.0)
-	var limit: float = BURIED_TODAY.get(machine.kind, BURIED_M)
+	var limit: float = BURIED_TODAY.get(machine.kind, BURIED_M) + PEGS_M.get(machine.kind, 0.0)
 	var _buried := _t.check("%s: spent, no part of it is buried" % machine.kind, machine.clip == "spent" and low >= -limit, "%.3f m in %s" % [low, machine.clip])
 	if machine.kind != "lamp_swarm":
 		return
