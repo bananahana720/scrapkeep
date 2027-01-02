@@ -140,10 +140,28 @@ func _moves(vault: CaveVault, world: Node3D, shaded: AABB, sunny: AABB) -> void:
 		view.mesh = mesh
 		view.cast_shadow = case[2]
 		PictureLayers.put(view, case[3])
+		# Set before it goes in: the engine hears of a later move only with the next frame.
+		view.position = box.get_center()
 		world.add_child(view)
-		view.global_position = box.get_center()
+		var moves: bool = case[4] != case[3]
+		var at_first := false
+		var hidden := false
+		if moves:
+			# Without a picture the engine gives a mesh no size, so it gets one here. Hidden from the engine alone, it is found
+			# again only if the vault took it out and brought it back; a bare change of its layer leaves it hidden.
+			view.custom_aabb = mesh.get_aabb()
+			at_first = _engine_finds(view, box)
+			RenderingServer.instance_set_visible(view.get_instance(), false)
+			hidden = not _engine_finds(view, box)
 		vault.shade([view])
+		if moves:
+			var again := _engine_finds(view, box)
+			_check("a thing %s is taken out of the picture and brought back as it changes its layer" % case[0], at_first and hidden and again, "found at first %s, hidden %s, found again %s" % [at_first, hidden, again])
 		_check("a thing %s ends on the right layer" % case[0], view.layers == case[4], "%d, wanted %d" % [view.layers, case[4]])
+
+
+func _engine_finds(view: VisualInstance3D, box: AABB) -> bool:
+	return view.get_instance_id() in RenderingServer.instances_cull_aabb(box, view.get_world_3d().scenario)
 
 
 func _standing(foot: Vector3, size: Vector3) -> AABB:

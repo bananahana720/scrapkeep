@@ -1,5 +1,5 @@
 extends SceneTree
-# guards: src/world/director.gd _over_a_wall
+# guards: src/boss/lockhouse_bash_toy.gd _clip_idle _clip_core_exposed_loop
 # Loop seam check for every looped enemy, Warden and boss clip (AMBITION-BRIEF "keep loops
 # seamless"; coordinator ruling on GitHub #149). For each looped clip and each position,
 # rotation and scale track, the value at time 0 must meet the value at `length`
@@ -13,6 +13,7 @@ extends SceneTree
 # LOOPS is the hand-kept list. found_loops() adds what the game loops by a rule: clips named *_loop or imported as
 # looping, the wildlife (all but react), Brindle's own list, a machine's idle and move, sails, fans and rising air.
 # LOOP_SETTERS holds every script that sets a clip to loop: a new one is red until its clips are covered here.
+# The lockhouse writes its clips in code: _check_toys() builds it and measures every clip it loops.
 # It does not see a new clip in a script that is already on the list: add that one to LOOPS by hand.
 # Looped clips in LOOPS come from special_rig.gd CLIPS, linker.gd:48, mind_hand.gd:265, the
 # hero_assets.gd idle replay and BossModel.loop_clip (boss_model.gd:72, LOOP_LINEAR): Brindle's
@@ -57,8 +58,8 @@ const KNOWN := {
 
 const LOOP_SETTERS := ["boss/boss_model.gd", "boss/lockhouse_bash_toy.gd", "combat/linker.gd", "presentation/ambient_life.gd", "presentation/brindle_figure.gd",
 	"presentation/craft_ball.gd", "presentation/hero_assets.gd", "presentation/highdraft_scenery.gd", "presentation/special_rig.gd"]
-const TOYS: Array[String] = ["res://src/boss/lockhouse_bash_toy.gd"]
 const SCENERY_LOOPS := {"prop_sail.glb": ["wind", "wind_loop"], "prop_fan.glb": ["spin", "spin_loop"], "thermal_air.glb": ["rise", "rise_loop"]}
+const Lockhouse := preload("res://src/boss/lockhouse_bash_toy.gd")
 const BrindleFigure := preload("res://src/presentation/brindle_figure.gd")
 
 var t := T.new("rig_loop_seam_test")
@@ -79,6 +80,26 @@ func _find_player(node: Node) -> AnimationPlayer:
 	return null
 
 
+# What a clip written in code sets, as one of the three kinds above: an angle is a turn about its axis (so a whole
+# turn ends where it began), a place is metres, and a size or a light's strength is measured as a scale.
+func _written(anim: Animation, i: int, time: float) -> Variant:
+	var value: Variant = anim.value_track_interpolate(i, time)
+	if _kind(anim, i) != Animation.TYPE_ROTATION_3D:
+		return value if value is Vector3 else Vector3(float(value), 0.0, 0.0)
+	var turn: Vector3 = value if value is Vector3 else Vector3.ZERO
+	if not value is Vector3:
+		turn["xyz".find(String(anim.track_get_path(i)).right(1))] = float(value)
+	return Quaternion.from_euler(turn)
+
+
+func _kind(anim: Animation, i: int) -> int:
+	var kind := anim.track_get_type(i)
+	if kind != Animation.TYPE_VALUE:
+		return kind
+	var sets := String(anim.track_get_path(i)).get_slice(":", 1)
+	return {"position": Animation.TYPE_POSITION_3D, "rotation": Animation.TYPE_ROTATION_3D}.get(sets, Animation.TYPE_SCALE_3D)
+
+
 # Step of one track between two times as a vector: metres, local rotation vector in
 # degrees, or scale delta.
 func _value(anim: Animation, i: int, time: float):
@@ -87,6 +108,8 @@ func _value(anim: Animation, i: int, time: float):
 			return anim.position_track_interpolate(i, time)
 		Animation.TYPE_ROTATION_3D:
 			return anim.rotation_track_interpolate(i, time)
+		Animation.TYPE_VALUE:
+			return _written(anim, i, time)
 		_:
 			return anim.scale_track_interpolate(i, time)
 
@@ -106,7 +129,7 @@ func _step(kind: int, a, b) -> Vector3:
 
 func _is_transform(anim: Animation, i: int) -> bool:
 	var ty := anim.track_get_type(i)
-	return ty == Animation.TYPE_POSITION_3D or ty == Animation.TYPE_ROTATION_3D or ty == Animation.TYPE_SCALE_3D
+	return ty == Animation.TYPE_VALUE or ty == Animation.TYPE_POSITION_3D or ty == Animation.TYPE_ROTATION_3D or ty == Animation.TYPE_SCALE_3D
 
 
 # Returns {"tracks": n, "failures": [strings]}.
@@ -119,7 +142,7 @@ func compare(anim: Animation) -> Dictionary:
 		if not _is_transform(anim, i):
 			continue
 		tracks += 1
-		var kind := anim.track_get_type(i)
+		var kind := _kind(anim, i)
 		var path := String(anim.track_get_path(i))
 		var first = _value(anim, i, 0.0)
 		var last = _value(anim, i, length)
@@ -203,25 +226,35 @@ func _check_found() -> void:
 	var _enough := t.check("the rule finds the game's loops", seen >= 140, str(seen))
 
 
-# The bash toys build their clips in code, from plain values: each is asked for them without being set up, and every
-# value must end where it begins.
 func _check_toys() -> void:
-	for path: String in TOYS:
-		var toy: Node = (load(path) as GDScript).new()
-		for clip: String in ["_clip_idle", "_clip_core_exposed_loop"]:
-			var label := path.get_file().get_basename() + " " + clip
-			var anim: Animation = toy.call(clip)
-			var apart: Array[String] = []
-			for i in anim.get_track_count():
-				var first: Variant = anim.value_track_interpolate(i, 0.0)
-				var last: Variant = anim.value_track_interpolate(i, anim.length)
-				# A dial that has gone once round stands where it began.
-				var turns := ":rotation:" in String(anim.track_get_path(i))
-				if absf(angle_difference(first, last)) > 0.001 if turns else first != last:
-					apart.append("%s %s to %s" % [anim.track_get_path(i), first, last])
-			var _ok := t.check(label + " loops and ends where it begins",
-				anim.loop_mode == Animation.LOOP_LINEAR and anim.get_track_count() > 0 and apart.is_empty(), " | ".join(PackedStringArray(apart)))
-		toy.free()
+	var toy := Lockhouse.new()
+	root.add_child(toy)
+	toy.setup()
+	var player := _find_player(toy)
+	var seen := 0
+	for clip in player.get_animation_list() if player != null else PackedStringArray():
+		var anim := player.get_animation(clip)
+		if anim.loop_mode == Animation.LOOP_NONE:
+			continue
+		seen += 1
+		var out := compare(anim)
+		var fails: Array = out["failures"]
+		var _smooth := t.check("the lockhouse's %s loops seamlessly" % clip, fails.is_empty() and int(out["tracks"]) > 0,
+			"%d tracks; %s" % [out["tracks"], " | ".join(PackedStringArray(fails))])
+	var _both := t.check("the lockhouse loops its rest and its open core", seen >= 2, str(seen))
+	toy.free()
+
+
+# The same comparison reads clips written in code: two end wrong and one is a whole turn.
+func _planted_in_code() -> Animation:
+	var a := Animation.new()
+	a.length = 1.0
+	for row: Array in [["Hull:position:y", 0.0, 0.005], ["Hinge:rotation:x", 0.0, deg_to_rad(2.0)], ["Dial:rotation:z", 0.0, TAU]]:
+		var i := a.add_track(Animation.TYPE_VALUE)
+		a.track_set_path(i, NodePath(String(row[0])))
+		var _from := a.track_insert_key(i, 0.0, row[1])
+		var _to := a.track_insert_key(i, 1.0, row[2])
+	return a
 
 
 func _planted() -> Animation:
@@ -280,6 +313,10 @@ func _run() -> void:
 	t.check("control flags the planted velocity jump", text.contains("kink_pos velocity"), text)
 	t.check("control passes the clean tracks, the stepped one included", not text.contains("clean_"), text)
 
+	var in_code := "\n".join(PackedStringArray(compare(_planted_in_code())["failures"]))
+	var _flags := t.check("control flags a code-written place and angle that end off", in_code.contains("Hull:position:y seam") and in_code.contains("Hinge:rotation:x seam"), in_code)
+	var _whole := t.check("control passes a code-written whole turn", not in_code.contains("Dial"), in_code)
+
 	for row in LOOPS:
 		var path: String = row[0]
 		var clip: String = row[1]
@@ -311,8 +348,8 @@ func _run() -> void:
 		else:
 			t.check(label + " loops seamlessly", fails.is_empty(), detail)
 		inst.queue_free()
-	_check_toys()
 	_check_found()
+	_check_toys()
 	var setters: Array[String] = []
 	for file in _files("res://src", ".gd"):
 		if "Animation.LOOP_LINEAR" in FileAccess.get_file_as_string(file):

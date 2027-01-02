@@ -1,5 +1,5 @@
 extends SceneTree
-# guards: src/world/director.gd _over_a_wall
+# guards: src/combat/redline.gd tick spend
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
