@@ -312,9 +312,11 @@ const CALLERS := {
 	"caisson_crew": {"root": 57, "voice": "mallet", "bend": -1.1, "second": 3, "mouth": 1.1, "pace": 1.16, "db": 5.0},
 	"roost_crew": {"root": 69, "voice": "bell", "bend": 1.4, "second": -4, "mouth": 1.36, "pace": 0.82, "db": 3.0},
 	"crown_watch": {"root": 72, "voice": "chime", "bend": 0.45, "second": -5, "mouth": 1.2, "loose": 0.04, "db": 2.0},
+	"kiln_crew": {"root": 53, "voice": "mallet", "bend": -0.7, "second": 3, "mouth": 1.08, "pace": 1.08, "db": 4.5},
 	"waking": {"root": 48, "voice": "bell", "bend": -2.0, "pace": 1.38, "loose": 0.04, "db": 1.0},
 	"brindle": {"motif": "fleet", "lift": 12, "pace": 1.7, "lean": true, "mouth": 0.95, "db": 3.5},
 	"mind": {"root": 74, "voice": PURE, "grid": true, "db": -2.5},
+	"governor": {"root": 79, "voice": PURE, "grid": true, "db": -2.0},
 }
 const CHIRP_NOTE_S := 0.12
 const CHIRP_GAIN := 0.6
@@ -331,7 +333,7 @@ const MOUTH_PEAK := 0.8
 const BENCH_SIGH := 0.9
 const BENCH_SIGH_LEVEL := 0.75
 static var unknown_callers := {}
-const SYNTH_ONLY_SPEAKERS := ["cannon"]
+const SYNTH_ONLY_SPEAKERS := ["cannon", "governor"]
 static var _voice_tts := false
 static var _voice_clips := {}
 

@@ -47,6 +47,13 @@ const LOSS_3 := [
 	"Reached the top and the top reached back. Details to follow, once they stop shaking.",
 	"Highdraft log: wind, then a quiet, then us on the bench.",
 ]
+const LOSS_4 := [
+	"The Embers kept the hull. The Governor filed it under reduced variance.",
+	"Kiln shift returned early. Someone left a pamphlet about optimal rest.",
+	"The bowl's groove won that round. Moss left the steering unbolted in protest.",
+	"Came back from the Embers smelling of ash and mandatory efficiency.",
+	"Track log: one unplanned detour, corrected by a stone the size of a barn.",
+]
 const NEW_PILOT := [
 	"New name on the roster. Moss has already got the wrong boots out for them.",
 	"First log under this pilot. The nameplate is still tacky.",
@@ -65,7 +72,7 @@ const STREAK_WIN := [
 	"Back to back. Tally ran out of checkmarks and has started on tallies.",
 ]
 
-const OUTCOME_LOSS := [LOSS_1, LOSS_2, LOSS_3]
+const OUTCOME_LOSS := [LOSS_1, LOSS_2, LOSS_3, LOSS_4]
 
 const ORDER_DONE := [
 	"Work order stamped and clipped to the brass rail. Moss signed the bottom corner.",
@@ -97,7 +104,7 @@ const HARD_CLEAR := [
 static func all_lines() -> Array:
 	var out: Array = []
 	for group in [
-		FIRST, LEDGER, WIN, LOSS_1, LOSS_2, LOSS_3, NEW_PILOT, STREAK_LOSS, STREAK_WIN,
+		FIRST, LEDGER, WIN, LOSS_1, LOSS_2, LOSS_3, LOSS_4, NEW_PILOT, STREAK_LOSS, STREAK_WIN,
 		ORDER_DONE, LICENSE_UP, CHAPTER_BEAT, PATCH_WALL_NOTE, HARD_CLEAR,
 	]:
 		out.append_array(group)

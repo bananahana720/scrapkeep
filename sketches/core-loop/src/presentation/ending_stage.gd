@@ -127,11 +127,13 @@ var _rider_body: Node3D
 var _roll: Node3D
 var _radius := 1.2
 var _paints := {}
+var _all_home := false
 
 
 # freed: the pilots this run got out. runner: the pilot the player drove. ball: the ball to roll,
 # with a child named Roll that turns and whatever rides upright inside it.
-func build(key, freed: Array[String], runner: String, ball: Node3D, radius: float) -> void:
+func build(key, freed: Array[String], runner: String, ball: Node3D, radius: float, all_home := false) -> void:
+	_all_home = all_home
 	StepList.new(setting(key, freed, runner)).finish()
 	board(ball, radius)
 
@@ -919,18 +921,42 @@ func _build_supper_guests(freed: Array[String], runner: String) -> void:
 		if pilot != runner:
 			seats.append(pilot)
 	var alone := seats.size() == 1
-	var places := [1.4] if alone else [-0.1, 1.8, -1.9, 3.5]
+	var places: Array[Vector2] = [Vector2(1.4, 1.55)]
+	if not alone:
+		places = [
+			Vector2(-0.1, 1.55), Vector2(1.8, 1.55), Vector2(-1.9, 1.55), Vector2(3.5, 1.55),
+			Vector2(-3.6, 1.55), Vector2(0.85, 2.55), Vector2(-1.0, 2.55),
+		]
 	for k in mini(seats.size(), places.size()):
-		var x: float = places[k]
-		_stool(x, TABLE_Z + 1.55, SUPPER_SEAT)
-		_figure(seats[k], Vector3(x, SUPPER_SEAT, TABLE_Z + 1.55))
-		_bowl(x, TABLE_Z + 0.25)
+		var slot: Vector2 = places[k]
+		_stool(slot.x, TABLE_Z + slot.y, SUPPER_SEAT)
+		_figure(seats[k], Vector3(slot.x, SUPPER_SEAT, TABLE_Z + slot.y))
+		_bowl(slot.x, TABLE_Z + (0.25 if slot.y < 2.0 else 0.48))
 	var leaves_from := String(row["leaves_from"])
 	if leaves_from != runner and leaves_from in freed:
-		_leaves(float(places[seats.find(leaves_from)]))
+		_leaves(places[seats.find(leaves_from)].x)
 	# Far enough from the pot that neither the tin nor the glove sinks into it.
 	_empty_place(-1.5)
 	_mind_at_table(-2.4)
+	if _all_home:
+		_build_reunion_table()
+
+
+# After World 4 brings the runner home: an open mug beside the tin and a familiar singed coat on a side stool.
+func _build_reunion_table() -> void:
+	var reunion := Node3D.new()
+	reunion.name = "SupperReunion"
+	add_child(reunion)
+	var mug := _paint(Color(0.84, 0.74, 0.56), 0.45)
+	var tea := _paint(Color(0.56, 0.30, 0.12), 0.25)
+	var _mug_cup := _rod(0.12, Vector3(-0.82, TABLE_TOP, TABLE_Z - 0.56), Vector3(-0.82, TABLE_TOP + 0.22, TABLE_Z - 0.56), mug, reunion)
+	var _mug_tea := _rod(0.095, Vector3(-0.82, TABLE_TOP + 0.22, TABLE_Z - 0.56), Vector3(-0.82, TABLE_TOP + 0.23, TABLE_Z - 0.56), tea, reunion)
+	_stool(5.1, TABLE_Z + 1.55, SUPPER_SEAT)
+	var coat := _textured("nb3_pilot_illustrated_fabric", Color(0.24, 0.34, 0.46), 0.85)
+	var lapel := _textured("nb3_pilot_illustrated_fabric", Color(0.18, 0.22, 0.28), 0.9)
+	var _coat_top := _mesh(_chamfered(Vector3(0.72, 0.18, 0.64), 0.06), Vector3(5.1, SUPPER_SEAT + 0.09, TABLE_Z + 1.55), coat, reunion)
+	var _coat_drape := _mesh(_chamfered(Vector3(0.64, 0.50, 0.12), 0.05), Vector3(5.1, SUPPER_SEAT - 0.22, TABLE_Z + 1.88), lapel, reunion)
+	_bowl(5.1, TABLE_Z + 0.25)
 
 
 # Three torn leaves laid beside the repair sheet, their edges toward each other.

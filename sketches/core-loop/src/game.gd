@@ -199,7 +199,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const TABLES := {"default": StageDefs, "slice": SliceDefs, "alpha": AlphaDefs, "park": ParkDefs}
 const LAUNCH_TABLE := "park"
 # Whether a run goes on into the stages behind the first six.
-const LAUNCH_BEYOND := false
+const LAUNCH_BEYOND := true
 # The boss of the stages behind the first six.
 const GREAT_BOSS_PATH := "res://src/presentation/great_boss.gd"
 const YARD_PATH := "res://src/dev/yard.gd"
@@ -1865,6 +1865,8 @@ func overtime_active() -> bool:
 
 
 func camp_sandbox() -> Node:
+	if _menu_step < MENU_STEPS:
+		return null
 	var hub = camp_hub
 	if hub == null:
 		return null

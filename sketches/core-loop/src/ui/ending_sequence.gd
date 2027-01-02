@@ -416,7 +416,9 @@ static func company(of_game) -> Dictionary:
 func _build_picture(key) -> Node3D:
 	var picture := EndingStage.new()
 	_scene.add_child(picture)
-	picture.build(key, pilots_home, runner_id, shell, Tuning.RADIUS)
+	var prof: Object = game.ctx.profile if game != null and game.ctx != null else null
+	var all_home: bool = prof != null and bool(prof.call("is_seen", "all_home"))
+	picture.build(key, pilots_home, runner_id, shell, Tuning.RADIUS, all_home)
 	picture.visible = false
 	return picture
 
