@@ -8,6 +8,7 @@ extends "res://tests/support/high_throw_rig.gd"
 # guards: src/core/flow.gd _way_in
 # guards: src/movement/player_ball.gd slam_waits
 # guards: src/movement/player_ball.gd reset_to
+# guards: src/ui/moss_bubble.gd _on_stage_entered
 
 # Over open sky beside park 5: metres on from the arches' line, to the side, and up.
 const OVER_SKY := Vector2(-30.0, 175.0)
@@ -15,6 +16,8 @@ const ABOVE_M := 40.0
 # A ball may end this far under the height it began at.
 const UNDER_M := 2.0
 const LOW_M := 14.5
+const TOLD := "One two three four five six seven eight nine ten eleven."
+const FIRST_TICKS := 4
 
 
 func _suite() -> String:
@@ -32,6 +35,7 @@ func _parts() -> Dictionary:
 		"fall": _falls_below,
 		"retry": _retries,
 		"key": _keeps_the_key,
+		"words": _words_end,
 		"die": _dies,
 	}
 
@@ -70,6 +74,28 @@ func _keeps_the_key() -> void:
 	_game.player.source.hold = {}
 	_t.check("a key still down does not slam in the next park", _game.run.stage == 6 and not slams and absf(up - UP) < 1.0, "%.1f m/s up, slams %s" % [up, slams])
 	_enters_well("a key still down", 5)
+
+
+# What is told on the throw is no voice of the next park: that one's own greeting still has its turn.
+func _words_end() -> void:
+	if not await _throw(5):
+		return
+	var bubble: Object = _game.get_node("Workshop").bubble
+	var busy: Object = _game.ctx.screen_busy
+	await _ticks(2 * _hz)
+	bubble.stand_down()
+	busy.drop_all()
+	bubble.tell_on_the_way("moss", TOLD)
+	var up := false
+	while not _gone(5):
+		up = bubble.visible and TOLD in bubble.text and busy.showing() == "moss"
+		await physics_frame
+	_t.check("words told on the throw are up until it ends", up and _game.run.stage == 6, "park %d" % _game.run.stage)
+	await _ticks(FIRST_TICKS)
+	var first: Object = _game.hud.first_words
+	_t.check("the next park has a first voice of its own to give, and nobody has taken it", first.ruled() and first.still() and first.voice_free(),
+		"ruled %s, still %s, free %s" % [first.ruled(), first.still(), first.voice_free()])
+	_t.check("and the card is free for it", busy.showing() == "" and not bubble.visible, "holder '%s', bubble '%s'" % [busy.showing(), bubble.text])
 
 
 # The key goes down `at` seconds into the throw and up again `keeps` seconds later. In the first moment the launch still has the ball.

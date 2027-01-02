@@ -217,6 +217,8 @@ func _on_run_started(_class_id: String) -> void:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	# What was told on the way is over before this park looks whether anybody has spoken in it yet.
+	end_of_the_way()
 	if not retry:
 		for clue in PilotStory.PATCH_ROGUES.values():
 			_calls_played.erase(clue)
