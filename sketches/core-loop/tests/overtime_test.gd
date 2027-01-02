@@ -62,7 +62,7 @@ func _count(kind: String) -> int:
 
 
 func _rows() -> void:
-	for kind in ["overtime_offered", "overtime_rung", "overtime_filled", "overtime_paid", "sluice_warning", "sluice_open"]:
+	for kind in ["overtime_offered", "overtime_rung", "overtime_filled", "overtime_spilled", "overtime_paid", "sluice_warning", "sluice_open"]:
 		_t.check("%s has a WORLD_ROWS row" % kind, not EventKinds.world_row(kind).is_empty())
 	_t.check("the dam's lock names a flow", (LockRows.row("park_dam")["lock"]["overtime"]["flow"] as Array).size() == 3)
 	_t.eq("the pot by fallen elites", [Overtime.pot_for(0), Overtime.pot_for(1), Overtime.pot_for(2), Overtime.pot_for(3)], [
@@ -126,6 +126,8 @@ func _on() -> void:
 			return m.global_position.y - game.ctx.terrain.height(m.global_position.x, m.global_position.z) >= 1.5))
 	_t.check("the overtime crew is yard crew", crew.all(func(e): return e.has_meta("yard_crew")))
 	_t.eq("a brute among them", crew.filter(func(e: EnemyBase) -> bool: return e.kind == Overtime.ELITE_KIND).size(), 1)
+	# From here a hit would spill the pot, which overtime_spill_test checks.
+	game.ctx.run.consumable_grace_left = 1000.0
 	var first := crew.size()
 	var _rang := ot.ring() and ot.ring()
 	_t.eq("All three overlapping waves remain in the fight", ot.crew_alive().size(), 3 * first)

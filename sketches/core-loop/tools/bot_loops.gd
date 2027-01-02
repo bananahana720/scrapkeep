@@ -121,8 +121,8 @@ func _bell(delta: float) -> bool:
 		_cash_told = true
 		_say("overtime pot cashed: cores %d" % _game.run.bonus_cores)
 	var rings_wanted: int = CARRY_RINGS if hands["carry"] else 1
-	if not hands["overtime"] or overtime == null or overtime.state != "offered" or overtime.rings >= rings_wanted:
-		if hands["carry"] and overtime != null and overtime.state == "offered" and overtime.rings >= CARRY_RINGS:
+	if not hands["overtime"] or overtime == null or not overtime.takes_rings() or overtime.rings >= rings_wanted:
+		if hands["carry"] and overtime != null and overtime.pays():
 			return _pot(overtime, delta)
 		_bell_clock = 0.0
 		_pot_clock = 0.0

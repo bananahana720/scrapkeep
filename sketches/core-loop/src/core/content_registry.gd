@@ -93,7 +93,7 @@ const GOLDEN_HASHES := {
 	"event_kinds.ACTIVITY_ROWS": "ab736212578df648cb9ada9464d066dcadbdd114aaebcf120b1f3200eae0b804",
 	"event_kinds.LOOT_ROWS": "b8994ab7c9c8120badb0585d58e11043533ce5fdc55ef45d6d9cea429d62d92c",
 	"event_kinds.UI_ROWS": "1f3ae0f77b95ab0f33dc6583e9e08857fb107ae3bebf87220068751771cad40a",
-	"event_kinds.WORLD_ROWS": "132d2ae16a5945787aec50c1e7d241bba8b2d9a8ff67e26a878fc354775d01b4",
+	"event_kinds.WORLD_ROWS": "7e6a2e628bfb2a8b829d90d32095a67abfadafebc2b8829c6e891badf17d35f3",
 	"event_kinds.THREAT_ROWS": "7535dd988e07386dff9f69f66ecee10c1b3581a64fd0b45723e24b1bd3f7e575",
 	"event_kinds.ATTACK_ROWS": "acf439e1c7564bd9aeaa57526929bd0ef35d8d1cd96bcc64bcb05f459d881579",
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
