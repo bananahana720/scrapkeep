@@ -3,6 +3,8 @@ extends SceneTree
 # An attack that is called off takes its warning with it: a moment later no mark of it lies on the ground and none of its
 # sounds goes on. Each cancelled_attack_*_test.gd takes its part: every machine that attacks and every elite trick, called
 # off by a hard shove, by a kill or because the machine is taken away, and in its second blow too.
+# The engine plays a sound in real time, and here a second of the game takes as long as the computer needs. So every sound
+# is held until the game has counted its length: what goes on and what has ended is the same on every computer.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -33,6 +35,9 @@ var audio: Node
 var t: T
 var ball := Vector3.ZERO
 var unseen := []
+# The sounds that play, as number: [speaker, the frame it ends in], and a copy without an end for each.
+var _sounding := {}
+var _endless := {}
 
 
 func _initialize() -> void:
@@ -57,6 +62,8 @@ func start_game() -> void:
 	root.add_child(game)
 	while game.flow == null or game.presentation == null:
 		await physics_frame
+	@warning_ignore("return_value_discarded")
+	physics_frame.connect(_keep_sounds)
 	game.ctx.calm = true
 	game.ctx.rng.seed = 11
 	game.player.source = Intent.Scripted.new()
@@ -168,6 +175,39 @@ func _mark_of(foe: Node3D, affix: String) -> Node3D:
 	if not is_instance_valid(mark) or (affix != "" and mark.mechanic_tag != Affixes.ROWS[affix]["mechanic_tag"]):
 		return null
 	return mark
+
+
+# Holds each new sound, and ends it when the game has counted its length.
+func _keep_sounds() -> void:
+	if not is_instance_valid(audio):
+		return
+	var now := Engine.get_physics_frames()
+	@warning_ignore("unsafe_method_access")
+	for slot: Dictionary in audio.spatial_slots():
+		var number := int(slot["seq"])
+		var speaker: AudioStreamPlayer3D = slot["player"]
+		if slot["sound"] == "" or not slot["playing"] or _sounding.has(number) or not speaker.stream is AudioStreamWAV:
+			continue
+		var sound: AudioStreamWAV = speaker.stream
+		if sound.loop_mode != AudioStreamWAV.LOOP_DISABLED:
+			continue
+		var seconds := sound.get_length() / speaker.pitch_scale
+		_sounding[number] = [speaker, now + ceili(seconds * Engine.physics_ticks_per_second)]
+		if not _endless.has(sound):
+			var held: AudioStreamWAV = sound.duplicate()
+			held.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			held.loop_end = int(sound.get_length() * sound.mix_rate)
+			_endless[sound] = held
+		speaker.stream = _endless[sound]
+		speaker.play()
+	for number: int in _sounding.keys():
+		if now >= int(_sounding[number][1]):
+			var speaker: AudioStreamPlayer3D = _sounding[number][0]
+			@warning_ignore("unsafe_method_access")
+			if audio.spatial_slots().any(func(slot: Dictionary) -> bool: return slot["player"] == speaker and int(slot["seq"]) == number):
+				speaker.stop()
+			@warning_ignore("return_value_discarded")
+			_sounding.erase(number)
 
 
 func _newest_sound() -> int:
