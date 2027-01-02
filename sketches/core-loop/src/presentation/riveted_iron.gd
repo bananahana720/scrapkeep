@@ -8,6 +8,7 @@ const LoosePaint := preload("res://src/core/loose_paint.gd")
 const STEEL := preload("res://assets/shaders/works_steel.gdshader")
 const CONCRETE := preload("res://assets/shaders/works_concrete.gdshader")
 const GLASS := preload("res://assets/shaders/works_glass.gdshader")
+# Named, not preloaded: game.gd reaches this script, and would read both scans before the menu (layered_scans_test).
 const AH_PATH := "res://assets/textures/surfaces/works_ah.webp"
 const NR_PATH := "res://assets/textures/surfaces/works_nr.webp"
 const WEAR := preload("res://assets/textures/pbr/works_steel_wear.webp")
