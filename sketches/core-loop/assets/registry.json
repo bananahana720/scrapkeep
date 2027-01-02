@@ -68465,6 +68465,30 @@
    }
   },
   {
+   "id": "wear_fields.png",
+   "path": "res://assets/textures/wear/wear_fields.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "project.godot, global shader value wear_fields",
+   "provenance": {
+    "recipe": "tools/wear_maps.py",
+    "source": "authored procedural",
+    "note": "Each channel ranked from 0 to 1: clouds, grit, strokes along U, paint flakes. Tiles at any size."
+   }
+  },
+  {
+   "id": "wear_slopes.png",
+   "path": "res://assets/textures/wear/wear_slopes.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "project.godot, global shader value wear_slopes",
+   "provenance": {
+    "recipe": "tools/wear_maps.py",
+    "source": "authored procedural",
+    "note": "Slope of the relief: red and green of the grit, blue and alpha of the strokes. Tiles at any size."
+   }
+  },
+  {
    "path": "res://assets/textures/wet-spill-stone.webp",
    "class": "texture",
    "ships": true,
@@ -73972,6 +73996,8 @@
   "wasteway_log",
   "water_foam.png",
   "water_waves.png",
+  "wear_fields.png",
+  "wear_slopes.png",
   "weigh_hut",
   "weigh_hut_c",
   "weigh_hut_m",
