@@ -16,6 +16,8 @@ const NEAR_M := 9.0
 # No ball and wheel come together faster than this.
 const CLOSING_MPS := 110.0
 const BRUSH_M := 1.6
+# Wider than a ball can leave a wheel aside and still have stood in its way.
+const LANE_M := 8.0
 const HUB_M := 0.6
 const FALL_S := 0.45
 const LIES_S := 1.4
@@ -47,6 +49,8 @@ class Wheel:
 	var on_beat := false
 	var met := {}
 	var passed := false
+	# Whether the ball has stood before it.
+	var faced := false
 	# When it has to be looked at again: as it comes to the next point of its path, or sooner near the ball.
 	var due := 0.0
 	# Whether the picture has to draw it anew.
@@ -215,7 +219,10 @@ func _brushed(wheel: Wheel, ball: Vector3) -> bool:
 	var way := wheel.way(clock)
 	var off := ball - wheel.hub(clock)
 	var aside := absf(off.dot(way.cross(Vector3.UP).normalized()))
-	if off.dot(way) < -wheel.r and aside < wheel.half + BALL_M + BRUSH_M:
+	# It has to have come at the ball: to cross behind it or to follow it is no dodge.
+	if off.dot(way) > 0.0 and aside < LANE_M:
+		wheel.faced = true
+	if wheel.faced and off.dot(way) < -wheel.r and aside < wheel.half + BALL_M + BRUSH_M:
 		wheel.passed = true
 		return true
 	return false
@@ -250,12 +257,15 @@ func ends_by(wheel: Wheel, when: float) -> void:
 	_soonest = minf(_soonest, when)
 
 
-# A shot that goes through the hub, INF when it meets none.
+# The first wheel whose hub a shot goes through.
 func shot(from: Vector3, to: Vector3, wide: float) -> Wheel:
+	var first: Wheel = null
+	var least := INF
 	for wheel in wheels:
 		if wheel.state > ROLLS:
 			continue
 		var hub := wheel.hub(clock)
-		if Geometry3D.get_closest_point_to_segment(hub, from, to).distance_to(hub) <= HUB_M + wide:
-			return wheel
-	return null
+		if Geometry3D.get_closest_point_to_segment(hub, from, to).distance_to(hub) <= HUB_M + wide and from.distance_to(hub) < least:
+			first = wheel
+			least = from.distance_to(hub)
+	return first

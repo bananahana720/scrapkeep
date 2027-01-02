@@ -84,6 +84,7 @@ var _look := ShaderMaterial.new()
 var _wheels := MultiMesh.new()
 var _axles := MultiMesh.new()
 var _lines := MultiMesh.new()
+var _stepped := 0
 var _count := -1
 var _last: WheelField.Wheel
 
@@ -126,12 +127,17 @@ func _batch(batch: MultiMesh, mesh: Mesh, look: Material, room: int, shadow: boo
 
 
 func _before_drawing() -> void:
+	# While the field stands still, in a menu or after the fight, so do the wheels.
+	if Engine.get_physics_frames() - _stepped > 1 or is_inside_tree() and get_tree().paused:
+		_look.set_shader_parameter(&"now", field.clock)
+		return
 	# The ball is drawn between its last two places, and so are the wheels.
 	_look.set_shader_parameter(&"now", field.clock - (1.0 - Engine.get_physics_interpolation_fraction()) / Engine.physics_ticks_per_second)
 
 
 # After each step of the field. `joined` are the ids of the wheels that carry an axle to the one beside them.
 func show_field(joined: Dictionary) -> void:
+	_stepped = Engine.get_physics_frames()
 	var count := field.wheels.size()
 	var last: WheelField.Wheel = field.wheels[count - 1] if count > 0 else null
 	var all := count != _count or last != _last

@@ -85,8 +85,6 @@ var _home: PatternField
 var _ctx: Context
 var _combat: Node
 var _throws: MachineThrow
-# Whether a machine in hand would have answered the press of this step.
-var _machine_rang := false
 var _was := Vector3.INF
 var _beat_was := INF
 var _wait := 2
@@ -94,12 +92,24 @@ var _ticks := 0
 var _turn := 0
 var _figure := 0
 var _joined := {}
-# The wheels that are the player's own.
 # Those that go down with their row, and when.
 var _falling := {}
+# Goes up with each clear: a blow can turn the boss's phase, and that clears the field in the middle of a step.
+var _clears := 0
+# The wheels that are the player's own.
 var _mine: Array[WheelField.Wheel] = []
 var _quiet_from := -INF
 var _ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WALLS)
+
+
+# Under the ball, so that it answers a press after the ball has read it and before the combat fires the gun with it.
+class Hand:
+	extends Node
+
+	var answers: Callable
+
+	func _physics_process(_delta: float) -> void:
+		answers.call()
 
 
 func begin(home: Node3D) -> void:
@@ -111,6 +121,10 @@ func begin(home: Node3D) -> void:
 		_throws = parent.get(&"machine_throw")
 	view.setup(field, tint(false), tint(true))
 	home.add_child(view)
+	var hand := Hand.new()
+	hand.answers = answer_press
+	_home.player.add_child(hand)
+	var _ends := home.tree_exited.connect(hand.queue_free)
 	var events := _home.events
 	SignalLifetime.listen(home, events.boss_arena_entered, clear)
 	SignalLifetime.listen(home, events.boss_phase_changed, func(_phase: int, _name: String) -> void: clear())
@@ -118,6 +132,7 @@ func begin(home: Node3D) -> void:
 
 
 func clear() -> void:
+	_clears += 1
 	field.clear()
 	_joined.clear()
 	_mine.clear()
@@ -167,14 +182,16 @@ func step(delta: float) -> void:
 	_ticks += 1
 	if _ticks % CREW_EVERY == 0:
 		_watch_crew()
+	var clears := _clears
 	for touch in field.step(delta, _was, ball):
 		_touched(touch, ball)
+		if clears != _clears:
+			break
 	_was = ball
 	_step_mine(delta)
 	_step_machines(delta)
 	if not _falling.is_empty():
 		_step_falling()
-	_press(ball)
 	_step_beat(ball)
 	view.show_field(_joined)
 
@@ -213,7 +230,10 @@ func _touched(touch: WheelField.Touch, ball: Vector3) -> void:
 	for other in field.wheels:
 		if other != wheel and other.figure == wheel.figure and other.state == WheelField.ROLLS \
 				and other.foot(field.clock).distance_to(wheel.foot(field.clock)) < STUMBLE_M:
+			var clears := _clears
 			_fell(other, "wheel")
+			if clears != _clears:
+				return
 	if way.length() < TAKES_MPS:
 		_fell(wheel, "ball")
 		return
@@ -232,6 +252,9 @@ func _live(wheel: WheelField.Wheel) -> void:
 func _fell(wheel: WheelField.Wheel, how: String) -> void:
 	var was_red := wheel.state == WheelField.ROLLS
 	field.fall(wheel)
+	# The axle goes with either of its two wheels. The second of them carries it.
+	var _first: bool = _joined.erase(wheel.id + 1)
+	var _second: bool = _joined.erase(wheel.id)
 	if was_red and how in ["wheel", "row", "machine", "shot"]:
 		_lands_on(wheel)
 	felled.emit(wheel.hub(field.clock), how)
@@ -250,18 +273,14 @@ func _roll_mine(wheel: WheelField.Wheel, way: Vector3, speed: float) -> void:
 		_mine.append(wheel)
 
 
-func _press(ball: Vector3) -> void:
-	var intent: Object = _home.player.intent
-	if _quiet_from > -INF:
-		var again := bool(intent.get(&"fire_pressed")) and field.clock > _quiet_from
-		if field.clock - _quiet_from < QUIET_S and not again:
-			_home.player.hold_fire()
-		else:
-			_quiet_from = -INF
+func answer_press() -> void:
+	if not is_instance_valid(_home) or not _home.live.call():
+		return
+	_quiet_the_gun()
 	# One press, one answer, and a machine in hand goes first.
-	var machine_had_it := _machine_rang
-	_machine_rang = _throws != null and _throws.ringing != null and _throws.ringing.at().distance_to(ball) <= MachineThrow.FAR_M
-	if not _home.player.struck_out or machine_had_it:
+	var ball := _home.player.ball_position()
+	var machine_has_it := _throws != null and _throws.ringing != null and _throws.ringing.at().distance_to(ball) <= MachineThrow.FAR_M
+	if not _home.player.struck_out or machine_has_it:
 		return
 	var held: WheelField.Wheel = null
 	for wheel in _mine:
@@ -279,9 +298,23 @@ func _press(ball: Vector3) -> void:
 	tally["thrown_on_beat"] += 1 if held.on_beat else 0
 	_roll_mine(held, _aimed(from, sight), _home.player.planar_velocity().length() + (BEAT_MPS if held.on_beat else PLAIN_MPS))
 	side_met.emit(from, true)
-	if bool(intent.get(&"fire_pressed")):
+	if bool(_home.player.intent.get(&"fire_pressed")):
 		_quiet_from = field.clock
 		_home.player.hold_fire()
+
+
+# The press that threw a wheel fires nothing for a moment, as after a thrown machine. Held for longer, it is a press of the gun.
+func _quiet_the_gun() -> void:
+	if _quiet_from == -INF:
+		return
+	var intent: Object = _home.player.intent
+	var again := bool(intent.get(&"fire_pressed")) and field.clock > _quiet_from
+	if field.clock - _quiet_from < QUIET_S and not again:
+		_home.player.hold_fire()
+		return
+	_quiet_from = -INF
+	if bool(intent.get(&"fire_held")):
+		intent.set(&"fire_pressed", true)
 
 
 func _looks() -> Vector3:
@@ -332,11 +365,17 @@ func _machines() -> Array[Node3D]:
 
 
 func _step_mine(delta: float) -> void:
+	if _mine.is_empty():
+		return
 	var still: Array[WheelField.Wheel] = []
+	var machines := _machines()
+	var clears := _clears
 	for wheel in _mine:
 		if wheel.state == WheelField.MINE:
 			wheel.ring = maxf(0.0, wheel.ring - delta)
-			_mine_meets(wheel, delta, _machines())
+			_mine_meets(wheel, delta, machines)
+			if clears != _clears:
+				return
 			still.append(wheel)
 	_mine = still
 
@@ -353,7 +392,10 @@ func _mine_meets(wheel: WheelField.Wheel, delta: float, machines: Array[Node3D])
 			continue
 		wheel.met[other.id] = true
 		tally["felled_by_wheel"] += 1
+		var clears := _clears
 		_fell(other, "wheel")
+		if clears != _clears:
+			return
 		_spark(at, METAL, "ricochet_ping")
 		if wheel.on_beat:
 			_tumble(other)
@@ -370,7 +412,10 @@ func _mine_meets(wheel: WheelField.Wheel, delta: float, machines: Array[Node3D])
 			continue
 		wheel.met[machine.get_instance_id()] = true
 		tally["machines"] += 1
+		var clears := _clears
 		_strikes(machine, way, wheel)
+		if clears != _clears:
+			return
 		if not wheel.on_beat:
 			_fell(wheel, "spent")
 			return
@@ -386,7 +431,10 @@ func _lands_on(wheel: WheelField.Wheel) -> void:
 		if to.slide(Vector3.UP).length() > wheel.r * 2.0 + 0.5 or absf(to.y) > wheel.r * 2.0:
 			continue
 		tally["machines"] += 1
+		var clears := _clears
 		_strikes(machine, to.slide(Vector3.UP).normalized(), wheel)
+		if clears != _clears:
+			return
 
 
 # As hard as a thrown machine.
@@ -427,7 +475,7 @@ func _tumble(first: WheelField.Wheel) -> void:
 
 func _step_falling() -> void:
 	for wheel: WheelField.Wheel in _falling.keys():
-		if field.clock >= float(_falling[wheel]):
+		if field.clock >= float(_falling.get(wheel, INF)):
 			var _gone: bool = _falling.erase(wheel)
 			if wheel.state == WheelField.ROLLS:
 				tally["felled_by_row"] += 1
@@ -572,7 +620,7 @@ func _lot(figure: Dictionary, lot: int, owner: Node3D, is_boss: bool, size: Vect
 		if path.size() * WheelField.PITCH < LEAST_M:
 			last = null
 			continue
-		if _too_soon(path, size.x, size.y, speed, starts, ball, rolls):
+		if _too_soon(path, size.x, size.y, speed, starts, ball, rolls) or _hidden(ball, path[0] + Vector3.UP * size.x):
 			last = null
 			continue
 		var wheel := field.add(path, size.x, size.y, speed, starts)
@@ -597,6 +645,13 @@ func _too_soon(path: PackedVector3Array, r: float, half: float, speed: float, st
 			return true
 		at_s += 0.03
 	return false
+
+
+# Whether something solid stands between the ball and the place where a wheel would rise. That also keeps it out of a building.
+func _hidden(ball: Vector3, hub: Vector3) -> bool:
+	_ray.from = ball + Vector3.UP * 1.5
+	_ray.to = hub + Vector3.UP
+	return not view.get_world_3d().direct_space_state.intersect_ray(_ray).is_empty()
 
 
 # The path a wheel rolls along on the ground, to where a wall, a step or its strength ends it. One that `turns` comes back
