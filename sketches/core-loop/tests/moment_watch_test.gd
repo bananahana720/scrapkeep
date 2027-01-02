@@ -306,6 +306,7 @@ func _rides() -> void:
 	_settle(rig)
 	for stage: int in [1, 4]:
 		rig[0].ctx.run.stage = stage
+		@warning_ignore("unsafe_method_access")
 		rig[0].events.stage_entered.emit(stage, false)
 		_settle(rig)
 		rig[0].flow.going = true

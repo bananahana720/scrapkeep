@@ -786,6 +786,7 @@ func _has_room(urgent: bool, in_fight: bool, past_marks: bool, breathed := false
 func open_on_the_way() -> bool:
 	@warning_ignore("unsafe_cast")
 	var busy := _busy() as ScreenBusy
+	@warning_ignore("unsafe_method_access")
 	return busy != null and busy.showing() == "" and _game.flow.leaving() and not get_tree().paused and not _close_up() \
 		and not _reading() and not visible and _exchange.is_empty() and not _intro_showing
 

@@ -337,7 +337,7 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 		if not alone.is_empty():
 			blocker = _blocker(scene, true)
 	# On the way to the next park the story goes on, whoever spoke last.
-	var on_ride := _waiting.keys().filter(func(m): return MOMENTS[m].get("on_ride", false)) if scene.get("leaving", false) else []
+	var on_ride := _waiting.keys().filter(_on_ride) if scene.get("leaving", false) else []
 	if not on_ride.is_empty() and not scene.get("speaking", false):
 		alone = on_ride
 		blocker = ""
@@ -350,6 +350,11 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	for moment in _waiting:
 		_waiting[moment].why = blocker
 	return {}
+
+
+func _on_ride(moment: String) -> bool:
+	var rule: Dictionary = MOMENTS[moment]
+	return rule.get("on_ride", false)
 
 
 func _look_round(scene: Dictionary) -> void:

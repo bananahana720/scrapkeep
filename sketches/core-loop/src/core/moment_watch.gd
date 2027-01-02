@@ -299,6 +299,7 @@ func step(delta: float) -> void:
 	var rule: Dictionary = MomentRows.ROWS[director.last_pick.moment]
 	var urgent: bool = rule.get("in_fight", false) or Director.is_other_side(speaker)
 	if rule.get("on_ride", false):
+		@warning_ignore("unsafe_method_access")
 		_drawer.tell_on_the_way(speaker, String(row.text))
 	else:
 		_drawer.say_line(speaker, String(row.text), urgent, rule.get("after_fight", false), rule.get("to_end", false))
@@ -333,6 +334,8 @@ func _air_and_voices() -> Dictionary:
 
 
 func _scene() -> Dictionary:
+	@warning_ignore("unsafe_method_access")
+	var free_ride: bool = _leaving and _drawer.open_on_the_way()
 	var run = _run()
 	var stages = _game.ctx.stages
 	var world: int = stages.world_of(run.stage)
@@ -343,7 +346,7 @@ func _scene() -> Dictionary:
 		"free_first": _drawer.open_for_first_words(),
 		"free_fight": _drawer.open_for_line(false, true),
 		"free_urgent": _drawer.open_for_line(true),
-		"free_ride": _leaving and _drawer.open_on_the_way(),
+		"free_ride": free_ride,
 		"free_marks": _drawer.open_for_line(false, true, true),
 		"machines": _machines(),
 		"act": world,
@@ -515,6 +518,7 @@ func _watch_quiet(delta: float) -> void:
 # The way to the next park begins: whoever drives may go on with their story.
 func _watch_leaving() -> void:
 	var was := _leaving
+	@warning_ignore("unsafe_method_access")
 	_leaving = _game.flow.has_method("leaving") and _game.flow.leaving()
 	if _leaving and not was:
 		notice("own_story")
