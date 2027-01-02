@@ -916,9 +916,9 @@ const PATCH_TRAIL := {
 					"call": "Crane 14 finally sat down. Kettle's on at the west rim."},
 			],
 			"park_flume": [
-				{"site": "weir_mesa", "at": [-524, -604], "face": [1, 0], "front": "gate_boards", "housing": "w1_pier",
+				{"site": "weir_mesa", "at": [-524, -620], "face": [1, 0], "front": "gate_boards", "housing": "w1_pier",
 					"call": "That crane ate my jumper leads. Spares on the weir mesa."},
-				{"site": "wasteway_chute", "at": [206, 280], "face": [-1, 0], "front": "gate_boards", "housing": "w1_pier",
+				{"site": "wasteway_chute", "at": [218, 280], "face": [-1, 0], "front": "gate_boards", "housing": "w1_pier",
 					"call": "Crane's asleep. Follow the chirping, east of the wasteway."},
 			],
 		},

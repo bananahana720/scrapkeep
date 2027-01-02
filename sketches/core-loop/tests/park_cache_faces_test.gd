@@ -18,9 +18,10 @@ extends SceneTree
 #         so a roll at it fell in 0 of 6 times and only a jump broke it; the turbine seep's powerhouse
 #         face stood atop an 18 degree ramp, 5.3 m over 16 m, and a boosted roll up it reached the face
 #         under cruise and broke it 0 of 18 times. The seep now stands mid-deck (120, 530) facing north.
-#   back  as above, but also behind both side walls (the first-win rooms keep the centreline).
+#   back  as above, but also behind both side walls (the first-win rooms keep the centreline). A find in a housing
+#         with a solid roof is built into the rock on purpose and nothing falls into it, so it skips this one.
 #
-# road  In a park that lists its roads, no room stands in one (ROAD_M): a cache moved out from under a cliff once
+# road  In the Sinkhole, the one park with a list of roads, no room stands in one (ROAD_M): a cache moved out from under a cliff once
 #       narrowed the Sinkhole's road out, and a ball in its lane fell from 20 to 3 m/s on the side wall.
 #
 # Planted: two faces on the edge of a drop fail the mouth check; the radio's first slot_fin_far draft, square
@@ -33,6 +34,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Activities := preload("res://src/world/activities.gd")
 const Secrets := preload("res://src/core/secrets.gd")
+const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 
 const NEAR_M := 8.0
@@ -55,6 +57,7 @@ const FIN_DRAFT := {"at": [44, -243], "face": [0, -1]}
 # The west rim's room across the shelf, 18 m from the canyon's edge.
 const OLD_RIM := {"at": [-224, 304], "face": [1, 0]}
 
+var _roofs := {}
 var _t := T.new("park_cache_faces_test")
 
 
@@ -115,7 +118,7 @@ func _run() -> void:
 			_t.check("planted: the west rim's room facing the canyon fails the back check", rim > RISE_M, "%.1f m" % rim)
 		if map_id == "park_sinkhole":
 			var over := _over_road(m.park, OLD_BALCONY, Vector2(1.0, -1.0).normalized())
-			_t.check("planted: the cache that stood in the road out fails the road check", over > ROAD_M, "%.1f m" % over)
+			var _red := _t.check("planted: the cache that stood in the road out fails the road check", over > ROAD_M, "%.1f m" % over)
 		if map_id == "park_flume":
 			var north := _rise(game, AT_CLIFF, Vector2(0.0, -1.0))
 			_t.check("planted: a face turned to a cliff fails", north > RISE_M, "%.1f m" % north)
@@ -129,6 +132,7 @@ func _run() -> void:
 		for map_id in node.get("spots", {}):
 			want += (node["spots"][map_id] as Array).size()
 	_t.eq("every secret spot checked", spots, want)
+	var _closed := _t.check("every housing has a roof", not _roofs.values().has(false) and _roofs.size() >= 4, "%s" % [_roofs])
 	quit(_t.verdict())
 
 
@@ -166,10 +170,11 @@ func _secret_spots(game, map_id: String, park: Dictionary) -> int:
 		if f["map"] == map_id:
 			for spot in f["spots"]:
 				rows.append({"name": "%s at %s" % [id, spot["site"]], "at": spot["at"], "face": spot["face"],
-					"own": f.get("front", "") == "own"})
+					"own": f.get("front", "") == "own", "housing": spot.get("housing", f.get("housing", ""))})
 	for node: Dictionary in PilotStory.PATCH_TRAIL.values():
 		for spot in node.get("spots", {}).get(map_id, []):
-			rows.append({"name": "%s at %s" % [node["id"], spot["site"]], "at": spot["at"], "face": spot["face"]})
+			rows.append({"name": "%s at %s" % [node["id"], spot["site"]], "at": spot["at"], "face": spot["face"],
+				"housing": spot.get("housing", node.get("housing", ""))})
 	if Secrets.DOOR["map"] == map_id:
 		rows.append({"name": "timed door", "at": Secrets.DOOR["at"], "face": Secrets.DOOR["face"]})
 	var rule_face: Vector2 = Activities.RULES["cracked_cache"]["face"]
@@ -184,24 +189,38 @@ func _secret_spots(game, map_id: String, park: Dictionary) -> int:
 		var rise := _rise(game, at, face)
 		_t.check("%s %s opens onto reachable ground" % [map_id, row["name"]], rise <= RISE_M,
 			"ground rises %.1f m within %.0f m of its face %s" % [rise, NEAR_M, face])
-		_clear_of_roads(park, "%s %s" % [map_id, row["name"]], at, face)
-		var back := _back_rise(game, at, face, not row.get("room", false))
-		_t.check("%s %s stands clear of a ledge above" % [map_id, row["name"]], back <= RISE_M,
-			"ground rises %.1f m within %.0f m behind its back wall" % [back, BACK_M])
 		var drop := _drop(game, at, face)
 		_t.check("%s %s has a level run-up" % [map_id, row["name"]], drop <= CLIMB_M,
 			"ground lies %.1f m below its floor within %.0f m of its face %s" % [drop, RUN_M, face])
+		var housing: String = row.get("housing", "")
+		_clear_of_roads(park, "%s %s" % [map_id, row["name"]], at, face, housing)
+		if _roofed(housing):
+			continue
+		var back := _back_rise(game, at, face, not row.get("room", false))
+		_t.check("%s %s stands clear of a ledge above" % [map_id, row["name"]], back <= RISE_M,
+			"ground rises %.1f m within %.0f m behind its back wall" % [back, BACK_M])
 	return rows.size()
 
 
-func _clear_of_roads(park: Dictionary, what: String, at: Vector2, face: Vector2) -> void:
-	var over := _over_road(park, at, face)
+func _clear_of_roads(park: Dictionary, what: String, at: Vector2, face: Vector2, housing := "") -> void:
+	var over := _over_road(park, at, face, housing)
 	if over > -INF:
-		_t.check("%s stands beside the roads" % what, over <= ROAD_M, "%.1f m over the edge" % over)
+		var _beside := _t.check("%s stands beside the roads" % what, over <= ROAD_M, "%.1f m over the edge" % over)
 
 
 # How far the room with its face at `at` reaches over the edge of the nearest road; -INF where the park lists none.
-func _over_road(park: Dictionary, at: Vector2, face: Vector2) -> float:
+# A housing is measured at its own size, which is up to twice that of a walled room.
+func _over_road(park: Dictionary, at: Vector2, face: Vector2, housing := "") -> float:
+	var half := Activities.WALL_HALF_W
+	var behind := Activities.WALL_DEPTH
+	var before := 0.0
+	if housing != "":
+		var built: Dictionary = SecretFronts.HOUSINGS[housing]
+		var low: Vector3 = built["solid_min"]
+		var high: Vector3 = built["solid_max"]
+		half = high.x
+		behind = -low.z
+		before = high.z
 	var side := Vector2(-face.y, face.x)
 	var over := -INF
 	for road: Dictionary in _roads(park):
@@ -211,13 +230,38 @@ func _over_road(park: Dictionary, at: Vector2, face: Vector2) -> float:
 		for i in points.size() - 1:
 			var from := Vector2(points[i][0], points[i][1])
 			var to := Vector2(points[i + 1][0], points[i + 1][1])
-			for deep: float in [0.0, Activities.WALL_DEPTH * 0.5, Activities.WALL_DEPTH]:
-				for lane: float in [-Activities.WALL_HALF_W, 0.0, Activities.WALL_HALF_W]:
+			for deep: float in [-before, behind * 0.5, behind]:
+				for lane: float in [-half, 0.0, half]:
 					var p := at - face * deep + side * lane
 					if minf(p.distance_to(start), p.distance_to(end)) < ROAD_END_M:
 						continue
 					over = maxf(over, float(road["half_m"]) - p.distance_to(Geometry2D.get_closest_point_to_segment(p, from, to)))
 	return over
+
+
+# Whether the solid of a housing closes over the middle of its room, so that nothing can fall in from above.
+func _roofed(housing: String) -> bool:
+	if housing == "":
+		return false
+	if _roofs.has(housing):
+		return _roofs[housing]
+	var built: Dictionary = SecretFronts.HOUSINGS[housing]
+	var inside: Vector3 = built["reward_at"]
+	var turned := Basis(Vector3.UP, deg_to_rad(float(built["yaw_deg"])))
+	var packed := load(String(built["solid_path"])) as PackedScene
+	var model := packed.instantiate() as Node3D
+	root.add_child(model)
+	var closed := false
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var corners := view.mesh.get_faces()
+		for i in range(0, corners.size(), 3):
+			var a := turned * (view.global_transform * corners[i])
+			var b := turned * (view.global_transform * corners[i + 1])
+			var c := turned * (view.global_transform * corners[i + 2])
+			closed = closed or Geometry3D.ray_intersects_triangle(inside + Vector3.UP, Vector3.UP, a, b, c) != null
+	model.queue_free()
+	_roofs[housing] = closed
+	return closed
 
 
 func _roads(node: Variant) -> Array[Dictionary]:
@@ -229,7 +273,8 @@ func _roads(node: Variant) -> Array[Dictionary]:
 		for key: Variant in row:
 			out.append_array(_roads(row[key]))
 	elif node is Array:
-		for item: Variant in node as Array:
+		var items: Array = node
+		for item: Variant in items:
 			out.append_array(_roads(item))
 	return out
 

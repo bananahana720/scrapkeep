@@ -1468,7 +1468,7 @@ func _build_pit_hill3_trace(scenery: Node3D, sites: ParkSites) -> void:
 
 # Speed-readable visual clues for the Pit's three secrets:
 # 1) wet mineral streak left of lip 4 behind the shored brow (-138, -12),
-# 2) warm radio wink behind the ore bins (224, -98),
+# 2) warm radio wink behind the ore bins (236, -98),
 # 3) cart tracks running straight into solid rock with an overhead mine lamp at barge_apron (-336, 248).
 const ADIT_TRACK_FROM := Vector2(-320.0, 248.0)
 const ADIT_TRACK_M := 28.0
@@ -1523,7 +1523,7 @@ func _build_pit_seep(holder: Node3D, sites: ParkSites) -> void:
 
 func _build_pit_radio(holder: Node3D, sites: ParkSites) -> void:
 	# 2. Small steady amber wireless lantern behind the ore bins (uses modelled Lamp mesh).
-	var radio_at := Vector2(224.0, -98.0)
+	var radio_at := Vector2(236.0, -98.0)
 	var radio_gy := sites.height(radio_at)
 	if ResourceLoader.exists(MINE_LAMP_GLB):
 		var rlp := load(MINE_LAMP_GLB) as PackedScene
