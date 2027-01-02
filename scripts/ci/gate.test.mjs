@@ -597,7 +597,11 @@ test("every long test a pull request owes gets a machine of its own that can tur
   const name = "      - name: Play this test to its end\n";
   for (const [from, to, says] of [
     ["      owed: ${{ steps.affected.outputs.owed }}\n", "", "the list of long tests never leaves"],
-    ["        test: ${{ fromJson(needs.godot-affected", "        test: ${{ fromJson(needs.x", "the mach"],
+    [
+      "        test: ${{ fromJson(needs.godot-affected",
+      "        test: ${{ fromJson(needs.x",
+      "the mach",
+    ],
     [name, `${name}        continue-on-error: true\n`, "the test may be passed over"],
   ])
     assert.ok(aloneProblems(planted(from, to))[0].startsWith(says), says);

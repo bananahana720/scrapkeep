@@ -32,10 +32,7 @@ export const JOB_RULES = {
   "godot-owed": {
     after: "godot-affected",
     on: (run, outputs) =>
-      isPull(run) &&
-      outputs.godot === "true" &&
-      !isStagePromotion(run) &&
-      !isDraft(run, outputs),
+      isPull(run) && outputs.godot === "true" && !isStagePromotion(run) && !isDraft(run, outputs),
     // quirk: only the list itself may say that nothing is owed. No list is no pass.
     idle: (needs) => needs["godot-affected"]?.outputs?.owed === "[]",
   },
