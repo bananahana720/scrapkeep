@@ -2454,6 +2454,8 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	if stationary_on_floor:
 		_knock = Vector3.ZERO
 		return
+	if _walk_on_plane(delta):
+		return
 	velocity.y -= GRAVITY * delta
 	var grounded := is_on_floor()
 	var falling := -velocity.y
@@ -2491,6 +2493,7 @@ func _step_clear_of_iron() -> void:
 	var before := velocity
 	move_and_slide()
 	velocity /= _strides
+	_note_plane()
 	# A step that a landing's push alone may take holds no shove, however fast the machine was: nearly every step ends here.
 	var least := IronExit.SHOVE_MPS * get_physics_process_delta_time()
 	if _fresh_near or iron_exit.inside or from.distance_squared_to(global_position) > least * least:
@@ -5519,3 +5522,85 @@ static func reset_for_tests() -> void:
 	_ink_70m = null
 	_horde_tag_frame = -1
 	_next_unit_serial = 0
+
+
+# ROUGH VERSION, not for play yet. On bare ground that is one plane under the whole machine the engine's sweep ends
+# where the height map says, within 3 mm. So there only walls and iron are swept: 1 to 2 microseconds and not 10 to 45
+# for each look.
+const PLANE_M := 0.02
+static var _plane_query: PhysicsTestMotionParameters3D = null
+static var _plane_result: PhysicsTestMotionResult3D = null
+# The ground's own body while the last sweep stood on nothing else.
+var _plane_body := RID()
+var _ground_body := RID()
+# How high it stands over the height map there, and how the plane rises along x and z.
+var _plane_rest := 0.0
+var _plane_rise := Vector2.ZERO
+
+
+# Looks at what the whole sweep has just found.
+func _note_plane() -> void:
+	_plane_body = RID()
+	if terrain == null or not is_on_floor() or is_on_wall() or is_on_ceiling():
+		return
+	var met := get_slide_collision_count()
+	for i in met:
+		var hit := get_slide_collision(i)
+		var body := hit.get_collider() as Node
+		if body == null or body.name != &"TileAll":
+			return
+		_ground_body = hit.get_collider_rid()
+	var at := global_position
+	var ground := _ground_below(at)
+	var rest := at.y - ground
+	# It met nothing and was only held down: then it is the ground it stood on before, at the same height.
+	if not _ground_body.is_valid() or met == 0 and absf(rest - _plane_rest) > 0.05:
+		return
+	var wide := _plane_wide()
+	_plane_rise = Vector2(_ground_below(at + Vector3(wide, 0.0, 0.0)) - ground, _ground_below(at + Vector3(0.0, 0.0, wide)) - ground) / wide
+	if _off_plane(at, ground, wide) > PLANE_M:
+		return
+	_plane_rest = rest
+	_plane_body = _ground_body
+
+
+# One step on the plane. False: the whole sweep has to decide.
+func _walk_on_plane(delta: float) -> bool:
+	if not _plane_body.is_valid() or _knock != Vector3.ZERO or _fresh_near or iron_exit.inside or _strides != 1.0 or velocity.y > 0.0 or _falls or _off_ball or not is_on_floor():
+		return false
+	var at := global_position
+	var way := Vector3.ZERO
+	var heading := Vector3(velocity.x, 0.0, velocity.z).normalized()
+	if heading != Vector3.ZERO:
+		# The engine lets the step slide along the plane and keeps its heading.
+		var slid := ((velocity + Vector3.DOWN * GRAVITY * delta) * delta).slide(Vector3(-_plane_rise.x, 1.0, -_plane_rise.y).normalized())
+		way = heading * slid.dot(heading)
+		var ground := _ground_below(at + way)
+		if _off_plane(at + way, ground, _plane_wide()) > PLANE_M:
+			return false
+		way.y = ground + _plane_rest - at.y
+	if _plane_query == null:
+		_plane_query = PhysicsTestMotionParameters3D.new()
+		_plane_result = PhysicsTestMotionResult3D.new()
+	_plane_query.from = global_transform
+	_plane_query.motion = way
+	_plane_query.margin = safe_margin
+	_plane_query.exclude_bodies = [_plane_body]
+	if PhysicsServer3D.body_test_motion(get_rid(), _plane_query, _plane_result):
+		return false
+	global_position = at + way
+	velocity.y = 0.0
+	return true
+
+
+# How far the ground at the machine's four sides lies off the plane, in metres.
+func _off_plane(at: Vector3, ground: float, wide: float) -> float:
+	var x := _plane_rise.x * wide
+	var z := _plane_rise.y * wide
+	return maxf(maxf(absf(_ground_below(at + Vector3(wide, 0.0, 0.0)) - ground - x), absf(_ground_below(at - Vector3(wide, 0.0, 0.0)) - ground + x)),
+		maxf(absf(_ground_below(at + Vector3(0.0, 0.0, wide)) - ground - z), absf(_ground_below(at - Vector3(0.0, 0.0, wide)) - ground + z)))
+
+
+# A chaser's back is no part of its own sweep.
+func _plane_wide() -> float:
+	return radius if kind == "chaser" else maxf(radius, body_reach)
