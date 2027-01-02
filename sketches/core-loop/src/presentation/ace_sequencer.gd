@@ -300,13 +300,13 @@ func _read_guests(kept: Dictionary, sidecar_dir: String) -> void:
 
 # The kick that no recording has: made on the band's own beat and played like any other guest. Its entry is a
 # beat in, because a section opens a little before its first beat.
-func _make_kicks(guest: Dictionary, kept: Dictionary) -> void:
+func _make_kicks(guest: Dictionary, known: Dictionary) -> void:
 	var drop: Dictionary = clips["drop"]
 	var beat := int(drop["beat"])
 	var beats := 2 * int(drop["beats_per_bar"])
 	var id := "%s/%s" % [guest["pack"], guest["clip"]]
 	var key := "%s:%d:%d" % [id, guest["midi"], beat]
-	var stream: AudioStreamWAV = kept.get(key)
+	var stream: AudioStreamWAV = known.get(key)
 	if not is_instance_valid(stream):
 		stream = DeckFx.hard_kicks(int(guest["midi"]), beat, beats)
 	streams[key] = stream

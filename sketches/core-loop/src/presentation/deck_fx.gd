@@ -123,7 +123,7 @@ static func hard_kicks(midi: int, beat_frames: int, beats: int) -> AudioStreamWA
 	var hz := 440.0 * pow(2.0, (midi - 69) / 12.0)
 	var smooth := 1.0 - exp(-TAU * HARD_KICK_LP_HZ / RATE_F)
 	var mono := PackedFloat32Array()
-	mono.resize(frames)
+	var _made := mono.resize(frames)
 	var phase := 0.0
 	var low := 0.0
 	var peak := 0.000001
@@ -135,7 +135,7 @@ static func hard_kicks(midi: int, beat_frames: int, beats: int) -> AudioStreamWA
 		mono[i] = low
 		peak = maxf(peak, absf(low))
 	var beat := PackedVector2Array()
-	beat.resize(beat_frames)
+	var _sized := beat.resize(beat_frames)
 	for i in frames:
 		beat[i] = Vector2.ONE * (mono[i] * HARD_KICK_PEAK / peak)
 	var wav := wav_of(beat)
