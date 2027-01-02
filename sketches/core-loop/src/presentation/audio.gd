@@ -391,8 +391,6 @@ var _parameter_armour_peak := 100.0
 var _parameter_armour_built := false
 var _parameter_armour_entered := false
 var _parameter_armour_arena_entered := false
-# The share of a rival's fight that is left when its music turns to the harder half.
-const RIVAL_TURNS_AT := 0.5
 var _rival: Node3D
 var _miniboss: Node3D
 var _park_cues := {}
@@ -7768,7 +7766,7 @@ func _tend_rival_tune() -> void:
 	var kind := String(_rival.get("kind"))
 	if _rival.get("started") == true:
 		_read_harder_ahead(kind, _rival)
-	if float(_rival.call("fight_left")) <= RIVAL_TURNS_AT:
+	if _rival.call("in_harder_half") == true:
 		_turn_miniboss(kind, _rival)
 
 

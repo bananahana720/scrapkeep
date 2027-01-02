@@ -14,7 +14,7 @@ const MusicRows := preload("res://src/presentation/music_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Gate Crane No. 14 is met twice and has no second phase: it leaves at half health the first time and fights to the end
-# the second. Its music still turns to the harder half at the half of each fight, and to another tune the second time.
+# the second. After half the time of a meeting the harder half comes however little the crane is hurt. Its music still turns to the harder half at the half of each fight, and to another tune the second time.
 # The crane is the one the game makes. Only its health is set. A record found in the fight does not take its tune away.
 
 const CRANE := "rogue_crane"
@@ -43,6 +43,7 @@ func _initialize() -> void:
 func _run() -> void:
 	for meeting: int in HARDER:
 		await _fight(meeting)
+		await _slow_fight(meeting)
 	await _beside_another()
 	LeadIn.uninstall()
 	quit(_t.verdict())
@@ -125,6 +126,25 @@ func _fight(meeting: int) -> void:
 		heard.append(_pack())
 	var _same := _t.eq("meeting %d: the harder half begins at the half of this fight, with its own tune" % meeting,
 		heard, [OPENING, OPENING, HARDER[meeting], HARDER[meeting]] as Array[String])
+	game.queue_free()
+	await process_frame
+
+
+# The crane is never hurt. Its fight is watched for as long as a slow player needs.
+func _slow_fight(meeting: int) -> void:
+	var game := await _in_park()
+	var crane: Rival = _spawner(game).spawn_enemy(CRANE, Vector3(0.0, 40.0, 0.0))
+	crane.set_physics_process(false)
+	crane.meet(meeting)
+	crane.started = true
+	var heard: Array[String] = []
+	for seconds: float in [Rival.MEETING_S * 0.45, Rival.MEETING_S * 0.1]:
+		crane._watch(seconds)
+		await _look()
+		_hold(HOLD_S)
+		heard.append(_pack())
+	var _same := _t.eq("meeting %d: a slow fight gets its harder half after half the time of a meeting" % meeting,
+		heard, [OPENING, HARDER[meeting]] as Array[String])
 	game.queue_free()
 	await process_frame
 

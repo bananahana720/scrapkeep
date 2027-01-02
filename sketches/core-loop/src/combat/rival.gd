@@ -16,6 +16,7 @@ const LEAVE_AT := 0.5
 const SLIDE_TOP_MPS := 25.0
 const TURN_TOP_RAD := 3.0
 const MEETING_S := 120.0
+const HARDER_HALF := 0.5
 const SLAMMED := "slammed"
 const HOOKED := "hooked"
 const RAMMED := "rammed"
@@ -343,6 +344,11 @@ func take_damage(amount: float) -> float:
 func fight_left() -> float:
 	var least := max_hp * LEAVE_AT if meeting == 1 else 0.0
 	return clampf((hp - least) / maxf(max_hp - least, 1.0), 0.0, 1.0)
+
+
+# Half of what this fight asks is done, or half the time of a meeting has gone: a slow fight gets its harder half too.
+func in_harder_half() -> bool:
+	return fight_left() <= HARDER_HALF or _met_for >= MEETING_S * HARDER_HALF
 
 
 # It is met twice, so the harder half of the second fight may have a tune of its own.
