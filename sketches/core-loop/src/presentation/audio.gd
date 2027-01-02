@@ -391,6 +391,7 @@ var _parameter_armour_peak := 100.0
 var _parameter_armour_built := false
 var _parameter_armour_entered := false
 var _parameter_armour_arena_entered := false
+var _rival: Node3D
 var _miniboss: Node3D
 var _park_cues := {}
 var _park_transport_snapshot := {}
@@ -2829,6 +2830,11 @@ func plays_for_something() -> bool:
 
 func moment_live() -> bool:
 	return TuneMoments.top(_moments, tune_available) != ""
+
+
+# A miniboss's own tune is on: a record found in its fight is not put on. It is on its station from then on.
+var miniboss_plays: bool:
+	get: return _moments.any(func(m: Dictionary) -> bool: return m.kind == "miniboss" and tune_available.call(String(m.id)))
 
 
 func tune_unheard(id: String) -> bool:
@@ -5825,6 +5831,8 @@ func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:
 		play("enemy_spawned", 3.0 if boss else 0.0, Harmony.ratio(-5.0) if boss else 1.0)
 	if boss:
 		_miniboss = enemy
+		if enemy != null and enemy.has_method("fight_left"):
+			_rival = enemy
 	if boss and sound_ready and radio_hold == "":
 		engine.begin_miniboss()
 	if boss and enemy != null:
@@ -5832,9 +5840,7 @@ func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:
 		enemy.tree_exiting.connect(end_moment.bind("miniboss", key), CONNECT_ONE_SHOT)
 		enemy.tree_exiting.connect(_on_miniboss_gone.bind(enemy), CONNECT_ONE_SHOT)
 		begin_moment("miniboss", key, miniboss_tune(kind), _START_OPENING, kind)
-		var harder := _harder_tune(miniboss_tune(kind)) if ace_wanted() else ""
-		if harder != "":
-			read_ace_ahead(MusicRows.resolve(harder)["ace_manifest"])
+		_read_harder_ahead(kind, enemy)
 
 
 func special_spawned(enemy: Node3D, name: String) -> void:
@@ -6246,6 +6252,7 @@ func _refresh_moment(fight := false, arriving := {}) -> void:
 
 
 func _tend_moments() -> void:
+	_tend_rival_tune()
 	for m in _moments:
 		if (m.kind == "fabricator" and not _breather_allowed()) or (int(m.until) >= 0 and engine.clock >= int(m.until)):
 			end_moment(m.kind, m.key)
@@ -7823,20 +7830,46 @@ func _on_fight_phase(fight_id: String, phase: int, _phases: int) -> void:
 		return
 	if phase < 2 or PhaseMusic.BOSS_SYNTH_THEME.has(fight_id):
 		return
+	_turn_miniboss(fight_id, null)
+
+
+# The music of this miniboss's fight turns to its harder half.
+func _turn_miniboss(fight_id: String, enemy: Node3D) -> void:
 	var arriving := {}
 	for m in _moments:
 		if m.kind == "miniboss" and m.fight_id == fight_id:
-			var heavy := _harder_tune(String(m.id))
-			if heavy != "":
-				m.id = heavy
-				arriving[heavy] = _START_PHASE
+			var harder := _harder_tune(fight_id, enemy)
+			if harder != "" and harder != m.id:
+				m.id = harder
+				arriving[harder] = _START_PHASE
 	if not arriving.is_empty():
 		_refresh_moment(false, arriving)
 
 
-func _harder_tune(tune: String) -> String:
-	var heavy := tune + PhaseMusic.HEAVY
-	return heavy if not tune.ends_with(PhaseMusic.HEAVY) and tune_available.call(heavy) else ""
+# The tune of the harder half of a miniboss's fight. One that is met twice may have another the second time.
+func _harder_tune(kind: String, enemy: Node3D) -> String:
+	var tune := "miniboss" + PhaseMusic.HEAVY
+	if Rogue.ROWS.has(kind):
+		var met := enemy != null and enemy.has_method("harder_anthem")
+		tune = String(enemy.call("harder_anthem")) if met else String(Rogue.ROWS[kind]["anthem_heavy"])
+	return tune if tune_available.call(tune) else ""
+
+
+func _read_harder_ahead(kind: String, enemy: Node3D) -> void:
+	var harder := _harder_tune(kind, enemy) if ace_wanted() else ""
+	if harder != "":
+		read_ace_ahead(MusicRows.resolve(harder)["ace_manifest"])
+
+
+# A rival has no second phase: it leaves, or comes back for the whole fight. Its music turns at the half of each.
+func _tend_rival_tune() -> void:
+	if not is_instance_valid(_rival) or _rival.get("leaving") == true:
+		return
+	var kind := String(_rival.get("kind"))
+	if _rival.get("started") == true:
+		_read_harder_ahead(kind, _rival)
+	if _rival.call("in_harder_half") == true:
+		_turn_miniboss(kind, _rival)
 
 
 func _on_attack_cued(_fight_id: String, attack_id: String, seconds_until: float) -> void:

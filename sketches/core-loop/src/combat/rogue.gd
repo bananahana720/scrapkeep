@@ -27,7 +27,7 @@ const SCALE_MAX := 1.25
 # The simpler motion far from the ball would undo a leap halfway.
 # "hits_by_parts": it never goes white as a whole. A hit that counts shows by what comes off.
 const ROWS := {
-	"rogue_crane": {"world": 1, "name": "Gate Crane No. 14", "crew": "14", "anthem": "anthem-gate-crane", "anthem_heavy": "anthem-gate-crane-heavy", "bpm": 140.0,
+	"rogue_crane": {"world": 1, "name": "Gate Crane No. 14", "crew": "14", "anthem": "anthem-gate-crane", "anthem_heavy": "anthem-gate-crane-dancehall", "anthem_again": "anthem-gate-crane-heavy", "bpm": 140.0,
 		"hp": 640.0, "radius": 2.4, "half_height": 3.6, "attacks": ["sweep", "drop"], "fact": "rival_1", "script": "res://src/combat/rogue_fisher.gd", "drawn_whole": true, "hits_by_parts": true},
 	"rogue_skip": {"world": 2, "name": "Haul Skip No. 31", "crew": "31", "anthem": "anthem-haul-skip", "anthem_heavy": "anthem-haul-skip-heavy", "bpm": 145.0,
 		"hp": 700.0, "radius": 2.6, "half_height": 2.4, "attacks": ["haul", "dump"], "fact": "rival_2"},
@@ -729,7 +729,12 @@ func beat() -> float:
 
 
 func anthem() -> String:
-	return String(row.anthem_heavy if phase >= 2 else row.anthem)
+	return harder_anthem() if phase >= 2 else String(row.anthem)
+
+
+# The tune of the harder half of its fight.
+func harder_anthem() -> String:
+	return String(row.anthem_heavy)
 
 
 func state_name() -> String:

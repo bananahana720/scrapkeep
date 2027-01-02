@@ -105,7 +105,7 @@ func _pure() -> void:
 		"event-hold-relay": ["event", "hold_the_relay"], "event-flood": ["event", "flood"],
 		"event-dust-squall": ["event", "dust_squall"], "event-arena": ["activity", "round_arena"],
 		"miniboss": ["miniboss", "miniboss"], "anthem-gate-crane": ["miniboss", "rogue_crane"],
-		"anthem-haul-skip": ["miniboss", "rogue_skip"], "anthem-cable-tender": ["miniboss", "rogue_tender"], "anthem-gate-crane-heavy": ["miniboss", "rogue_crane_heavy"],
+		"anthem-haul-skip": ["miniboss", "rogue_skip"], "anthem-cable-tender": ["miniboss", "rogue_tender"], "anthem-gate-crane-heavy": ["miniboss", "rogue_crane_heavy"], "anthem-gate-crane-dancehall": ["miniboss", "rogue_crane_dancehall"],
 		"anthem-haul-skip-heavy": ["miniboss", "rogue_skip_heavy"], "anthem-cable-tender-heavy": ["miniboss", "rogue_tender_heavy"], "miniboss-heavy": ["miniboss", "miniboss_heavy"], "modifier-par": ["modifier", "par"], "modifier-curse": ["modifier", "curse"],
 		"fabricator": ["fabricator", "fabricator_used"],
 		"moss-shop": ["jukebox", "camp"], "camp-course": ["activity", "movement_course"],

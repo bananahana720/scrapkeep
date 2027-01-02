@@ -165,7 +165,7 @@ func toggle_pin() -> bool:
 
 func premiere(id: String, context := {}) -> bool:
 	var home := RadioTakes.station_of(id)
-	if station == OFF or home == "" or not home in dial() or bool(context.get("boss", false)):
+	if station == OFF or home == "" or not home in dial() or bool(context.get("boss", false)) or bool(context.get("rival", false)):
 		return false
 	var back := station if _premiere_from == "" else _premiere_from
 	_borrow(home)
