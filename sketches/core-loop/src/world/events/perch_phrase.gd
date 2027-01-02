@@ -370,6 +370,11 @@ func ready_jar(parent: Node3D) -> void:
 	_fill_jar(jar)
 	LoosePaint.prepare(jar, parent)
 	jar.free()
+	# The rope's paint is its own and never copied, so it stands by itself.
+	var wire := Look.view(_wire, _wire_paint)
+	wire.name = "RopeAhead"
+	wire.visible = false
+	parent.add_child(wire)
 
 
 func _fill_jar(jar: Node3D) -> void:
