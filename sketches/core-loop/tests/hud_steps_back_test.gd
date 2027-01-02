@@ -1,5 +1,6 @@
 extends SceneTree
 # guards: src/ui/hud.gd _step_back quiet _step_ride _clear_for_scene
+# guards: src/ui/instruments/dash_look.gd _with_tools
 
 const Game := preload("res://src/game.gd")
 const Hud := preload("res://src/ui/hud.gd")
@@ -8,6 +9,7 @@ const Events := preload("res://src/core/game_events.gd")
 const Flow := preload("res://src/core/flow.gd")
 const Carry := preload("res://src/core/ball_carry.gd")
 const Ctx := preload("res://src/core/context.gd")
+const GaugeFace := preload("res://src/ui/instruments/gauge_face.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The upgrade cards, a ride and a boss's scene each clear a part of the display. It goes and comes back in steps, not
@@ -54,8 +56,17 @@ func _run() -> void:
 	var flow: Flow = _game.flow
 	flow.press_start()
 	flow.choose_class(0)
-	await _frames(60)
 	_hud = _game.hud
+	# The cards of a run's start stop the game after its first picture.
+	await _frames(1)
+	paused = true
+	_hud.quiet(true)
+	await _frames(1)
+	var gauge: Control = _hud.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is GaugeFace)[0]
+	_t.check("gauges without a place yet do not show on their way out", not gauge.is_visible_in_tree() or gauge.position != Vector2.ZERO, str(gauge.position))
+	_hud.quiet(false)
+	paused = false
+	await _frames(60)
 	await _cards()
 	await _two_at_once()
 	quit(_t.verdict())
