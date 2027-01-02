@@ -18,6 +18,7 @@ const MachineBody := preload("res://src/presentation/machine_body.gd")
 const LineCutter := preload("res://src/combat/line_cutter.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const AnchorCrew := preload("res://src/combat/anchor_crew.gd")
+const GapNet := preload("res://src/combat/gap_net.gd")
 const KiteDrone := preload("res://src/combat/kite_drone.gd")
 const AnchorChain := preload("res://src/combat/anchor_chain.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
@@ -30,6 +31,7 @@ const SHARES := {
 	"machine_bodies_test": [],
 	"machine_bodies_fight_test": ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "line_cutter"],
 	"machine_bodies_fight_late_test": ["burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "kite_drone", "anchor_crew"],
+	"machine_bodies_fight_last_test": ["gap_net"],
 }
 
 const NEAR_TRIANGLES := 10000
@@ -53,10 +55,11 @@ const ANSWERS := {
 	"line_cutter": ["wave", "hang"],
 	"kite_drone": ["wave", "hang"],
 	"anchor_crew": ["wave", "hang"],
+	"gap_net": ["wave", "hang"],
 }
 
 # Metres from the ball at which each starts a blow by itself.
-const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0, "pit_jaw": 9.0, "tail_loader": 15.0, "toller": 15.0, "pourer": 15.0, "powder_car": 15.0, "line_cutter": 20.0, "kite_drone": 15.0, "anchor_crew": 14.0}
+const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0, "pit_jaw": 9.0, "tail_loader": 15.0, "toller": 15.0, "pourer": 15.0, "powder_car": 15.0, "line_cutter": 20.0, "kite_drone": 15.0, "anchor_crew": 14.0, "gap_net": 12.0}
 
 # The longest of them, the boom tender, is 8.5 m from its middle to the tip.
 const REACH := 9.0
@@ -169,6 +172,7 @@ func _bodies() -> void:
 	await _sails_on_the_wind()
 	await _crest_sits_on_it()
 	await _drops_like_a_dart()
+	await _net_mast_warns_the_ball()
 	await _whirls_and_casts_its_anchor(false)
 	await _whirls_and_casts_its_anchor(true)
 	await _anchor_falls_back_when_broken_off()
@@ -562,7 +566,7 @@ func _sails_on_the_wind() -> void:
 
 
 func _crest_sits_on_it() -> void:
-	for kind: String in ["line_cutter", "kite_drone", "anchor_crew"]:
+	for kind: String in ["line_cutter", "kite_drone", "anchor_crew", "gap_net"]:
 		var enemy := await _spawn(kind)
 		var seat := EliteAffixes.mount_y_for(kind, enemy.half_height)
 		var crest := Vector3.UP * seat
@@ -721,6 +725,58 @@ func _whirls_and_casts_its_anchor(hits: bool) -> void:
 	_says("the mast works to and fro as it hauls, %s" % name_of, worked > MAST_WORKS, "%.2f rad in all" % worked)
 	_says("it is wound home and never drawn twice, %s" % name_of, out > 45 and out < 200 and doubled == 0 and machine.shows_load(), "%d ticks, twice in %d" % [out, doubled])
 	_move_ball(ball)
+	enemy.free()
+
+
+# The net machine stands where it stands. Its mast turns both arms to the ball, puts them up for the warning and holds
+# them level while the net is live, and its flywheel runs all that time. The net's stay ends at the mast head throughout.
+func _net_mast_warns_the_ball() -> void:
+	var enemy: GapNet = await _spawn("gap_net", CLOSE.gap_net)
+	var machine: MachineBody = enemy.machine
+	var left := machine.skeleton.find_bone("NetArmL")
+	var right := machine.skeleton.find_bone("NetArmR")
+	var wheel := machine.skeleton.find_bone("NetFlywheel")
+	var mast := machine.skeleton.find_bone("NetMast")
+	var loose := 0.0
+	var high := -INF
+	var across := 1.0
+	var level := 0.0
+	var slowest := INF
+	var turned := Quaternion.IDENTITY
+	var live := 0
+	for i in 600:
+		await physics_frame
+		var frame := machine.skeleton.global_transform
+		# The arms are built level, so each one's own X points along it.
+		var arm_l: Vector3 = -(frame.basis * machine.skeleton.get_bone_global_pose(left).basis.x).normalized()
+		var arm_r: Vector3 = (frame.basis * machine.skeleton.get_bone_global_pose(right).basis.x).normalized()
+		var spun := machine.skeleton.get_bone_pose_rotation(wheel)
+		if i > 5:
+			var stay := enemy.nets[0]["stay"] as MeshInstance3D
+			var foot: Vector3 = stay.global_transform * Vector3(0.0, -stay.mesh.get_aabb().size.y * 0.5, 0.0)
+			loose = maxf(loose, foot.distance_to(machine.socket_at("Muzzle")))
+		if enemy.phase == enemy.Phase.WARN and enemy.attack_progress() > 0.8:
+			high = maxf(high, minf(arm_l.y, arm_r.y))
+			var span := arm_r - arm_l
+			var to_ball := _ball_at() - enemy.global_position
+			span.y = 0.0
+			to_ball.y = 0.0
+			across = minf(across, 1.0 - absf(span.normalized().dot(to_ball.normalized())))
+		elif machine.clip == "strike":
+			live += 1
+			if live > 60:
+				# Square to its mast, for it may stand on a slope.
+				var up := machine.socket_at("Muzzle").direction_to(frame * machine.skeleton.get_bone_global_pose(mast).origin)
+				level = maxf(level, maxf(absf(arm_l.dot(up)), absf(arm_r.dot(up))))
+				slowest = minf(slowest, turned.angle_to(spun))
+		elif live > 0:
+			break
+		turned = spun
+	_says("the net machine puts both arms up to warn", high > 0.75, "%.2f of their length up" % high)
+	_says("it shows them to the ball, not their ends", across > 0.9, "%.2f" % across)
+	_says("its arms lie level while the net is live", live > 100 and level < 0.25, "%d ticks, at most %.2f off level" % [live, level])
+	_says("its flywheel runs as long as the net is live", slowest > 0.25, "%.2f rad a tick" % slowest)
+	_says("the stay of the net ends at the mast head", loose < 0.3, "%.2f m off" % loose)
 	enemy.free()
 
 
