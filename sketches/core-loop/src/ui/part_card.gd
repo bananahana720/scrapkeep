@@ -18,6 +18,8 @@ const FRAMES := Art.STARTERS
 static func for_id(id: String) -> Dictionary:
 	if FRAMES.has(id):
 		return Art.face(FRAMES[id])
+	if Art.STARTS.has(id):
+		return Art.start_face(id)
 	var mark := EquipmentMarks.for_id(id)
 	if mark == null:
 		return {}
@@ -54,7 +56,7 @@ static func _effect(item: Dictionary, part: Dictionary) -> Array:
 			return [_gain(part.magnet), "scrap reach"]
 		"rivet_plating":
 			return ["+%d" % roundi(part.max_hp_bonus), "max health"]
-		"cogs", "core":
+		"cogs", "core", "faultline_cap", "spare_cell", "second_bell":
 			return [item.effect]
 	if part.mods.has("weapon_range"):
 		return [_gain(part.mods.weapon_range), "shot range"]

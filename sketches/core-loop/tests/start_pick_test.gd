@@ -74,7 +74,7 @@ func _lists() -> void:
 			t.check("%s %s kind known" % [def.id, id], kind in StartPicks.KINDS, kind)
 			if kind == "part":
 				var part := String(row.get("part", ""))
-				var prow: Dictionary = Parts.CATALOGUE.get(part, {})
+				var prow: Dictionary = Parts.row(part)
 				t.check("%s %s part %s exists" % [def.id, id, part], not prow.is_empty())
 				t.check("%s %s part is not mobility" % [def.id, id], prow.get("family", "") != "mobility"
 					and prow.get("icon", "") != "mobility", "%s" % [prow.get("family", "")])

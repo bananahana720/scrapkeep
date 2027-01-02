@@ -13,12 +13,14 @@ const EFFECT_WORDS := 6
 const COGS_EFFECT := "Racks sell parts for them"
 const CORE_EFFECT := "Rarer parts this stage"
 
+# The first thing a run lets a player choose, so each part changes play at once: more or much harder shots, a slam or a
+# special that does something new. `npm run sketch:balance` says how much.
 const LISTS := {
-	"pylon_engineer": [{"do": "part", "part": "chain_arc"}, {"do": "part", "part": "focus_lens"},
-		{"do": "part", "part": "long_barrel"}, {"do": "part", "part": "rivet_plating"},
+	"pylon_engineer": [{"do": "part", "part": "spiral_wave"}, {"do": "part", "part": "gatling_heart"},
+		{"do": "part", "part": "cross_split"}, {"do": "part", "part": "faultline_cap"},
 		{"do": "cogs"}, {"do": "core"}],
-	"runner_gunner": [{"do": "part", "part": "loose_trigger"}, {"do": "part", "part": "long_barrel"},
-		{"do": "part", "part": "focus_lens"}, {"do": "part", "part": "slag_rounds"},
+	"runner_gunner": [{"do": "part", "part": "spiral_wave"}, {"do": "part", "part": "slag_rounds"},
+		{"do": "part", "part": "gatling_heart"}, {"do": "part", "part": "faultline_cap"},
 		{"do": "cogs"}, {"do": "core"}],
 	"demolitions_caster": [{"do": "part", "part": "slag_rounds"}, {"do": "part", "part": "cross_split"},
 		{"do": "part", "part": "focus_lens"}, {"do": "part", "part": "magnet_spool"},
@@ -29,8 +31,8 @@ const LISTS := {
 	"tally": [{"do": "part", "part": "chain_arc"}, {"do": "part", "part": "loose_trigger"},
 		{"do": "part", "part": "magnet_spool"}, {"do": "part", "part": "spiral_wave"},
 		{"do": "cogs"}, {"do": "core"}],
-	"remembered_cannon": [{"do": "part", "part": "focus_lens"}, {"do": "part", "part": "long_barrel"},
-		{"do": "part", "part": "slag_rounds"}, {"do": "part", "part": "rivet_plating"},
+	"remembered_cannon": [{"do": "part", "part": "slag_rounds"}, {"do": "part", "part": "spare_cell"},
+		{"do": "part", "part": "second_bell"}, {"do": "part", "part": "faultline_cap"},
 		{"do": "cogs"}, {"do": "core"}],
 	"line_splicer": [{"do": "part", "part": "chain_arc"}, {"do": "part", "part": "magnet_spool"},
 		{"do": "part", "part": "long_barrel"}, {"do": "part", "part": "loose_trigger"},

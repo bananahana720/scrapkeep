@@ -1734,6 +1734,22 @@ static func listed_only() -> bool:
 	return Synergies.table != null and Synergies.table.parts_listed()
 
 
+# A part that does nothing yet waits for the park in which it can.
+const FROM_PARK := {"par_chip": 3, "load_dividend": 3, "last_word": 3}
+# The Cannon's gun fires one heavy ball and never reads a shot pattern. Later in a run such a part can still close a pair.
+const PILOT_FROM_PARK := {
+	"remembered_cannon": {"spiral_wave": 3, "cross_split": 3, "chain_arc": 3, "fan_spread": 3, "helix_drill": 3, "halo_rig": 3},
+}
+
+
+static func too_early(part_id: String, class_id: String) -> bool:
+	var run: Object = _run_ref.get_ref() if _run_ref != null else null
+	if run == null:
+		return false
+	var own: Dictionary = PILOT_FROM_PARK.get(class_id, {})
+	return int(run.get("stage")) < maxi(int(FROM_PARK.get(part_id, 1)), int(own.get(part_id, 1)))
+
+
 static func offer_pool(class_id: String, rarities: Array) -> Array:
 	rarities = ItemGen.resolve_rarities(rarities)
 	var pool: Array = []
@@ -1741,7 +1757,7 @@ static func offer_pool(class_id: String, rarities: Array) -> Array:
 	var listed := listed_only()
 	var kept := withheld()
 	for key in all:
-		if key in kept:
+		if key in kept or too_early(key, class_id):
 			continue
 		var r: Dictionary = all[key]
 		if listed and not Synergies.table.part_in_play(key) and not opened_items.has(key):
@@ -2307,9 +2323,12 @@ static func roll_gate(rng: RandomNumberGenerator, rarities: Array, class_id: Str
 	if stage != PATTERN_GUARANTEE_STAGE or count < 1 or holds_pattern(held) \
 			or picks.any(func(key): return key in PATTERN_PARTS):
 		return picks
-	var eligible: Array = PATTERN_PARTS.filter(func(key): return def(key).rarity in rarities)
+	var ready: Array = PATTERN_PARTS.filter(func(key: String) -> bool: return not too_early(key, class_id))
+	if ready.is_empty():
+		return picks
+	var eligible: Array = ready.filter(func(key: String) -> bool: return def(key).rarity in rarities)
 	if eligible.is_empty():
-		eligible = PATTERN_PARTS.duplicate()
+		eligible = ready
 	if KITS.has(class_id):
 		var own: Array = eligible.filter(func(key): return in_kit(class_id, key))
 		eligible = own if not own.is_empty() else eligible

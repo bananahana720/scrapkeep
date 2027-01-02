@@ -131,8 +131,12 @@ func _list() -> void:
 	for rarity in ["common", "rare"]:
 		var at := ids.filter(func(id): return Parts.def(id).rarity == rarity)
 		_t.check("at least two %s" % rarity, at.size() >= 2, "%s: %s" % [rarity, at])
+	# From the third park on: some parts wait until then, so a pilot's first pool is not the whole one.
+	var stage: int = _game.run.stage
+	_game.run.stage = 3
 	for pilot in ClassDef.all():
 		var pool: Array = Parts.offer_pool(pilot.id, ["common", "rare", "relic"])
 		var awake: Array = Synergies.active(Parts.maker_counts(pool), pool)
 		for synergy in SliceDefs.SYNERGIES:
 			_t.check("%s completes for %s" % [synergy, pilot.id], synergy in awake, "pool of %d for this pilot wakes %s" % [pool.size(), awake])
+	_game.run.stage = stage
