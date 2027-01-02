@@ -1,0 +1,247 @@
+extends "res://tests/throw_finds_test.gd"
+# smoke: solo fixed-fps=60 timeout=180s
+# slow: every throw flies out and back for real, as a machine and as a wreck
+# guards: src/combat/machine_throw.gd _turns_back _half_way coming _bring_back _caught _lost
+# guards: src/presentation/throw_mark.gd _shows_place
+
+# Tarn throws a rammed machine as Sable does, but on the beat it flies back after its first hit, or when it has run out.
+# A ring on the ground shows where it comes down. Who is there has it again for the next throw, who is not has lost it,
+# and after three returns it is worn out. On its way back it hits nobody, and the ball keeps its speed.
+# PLANT --plant-no-fetch -> [on the beat it flies back after its hit]: every pilot throws as Sable does
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast", "unsafe_call_argument")
+const ClassDef := preload("res://src/core/class_def.gd")
+const ThrowMark := preload("res://src/presentation/throw_mark.gd")
+const TARN := "tarn"
+const OFF := BEAT_S * 0.5
+const STANDS_M := 8.0
+# The ball is put this far before the place when the machine is about to arrive: just near enough, or just too far off.
+const NEAR := 3.0
+const FAR := 5.5
+const PUT_S := 0.05
+const RETURNS := 3
+# A throw that hits nothing turns back after 1.1 s. One that has not by then never will.
+const NOT_S := 1.4
+
+var _mark: MeshInstance3D
+
+
+func _suite() -> String:
+	return "tarn_throw_test"
+
+
+func _all() -> void:
+	var def: Resource = ClassDef.by_id(TARN)
+	_t.check("Tarn's row says fetches", def.throws == "fetches", def.throws)
+	_game.run.class_def = def
+	_game.player.fit_class(def)
+	_game.player.tree.reset(TARN)
+	_listen()
+	# The tools torn off the last wrecks would strike those that stand there as well.
+	TornTools.on = false
+	_mark = ThrowMark.new()
+	_game.ctx.root.add_child(_mark)
+	_mark.setup(_game.combat.machine_throw, 0)
+	# It is asked by hand, right when it matters.
+	_mark.set_process(false)
+	Engine.physics_ticks_per_second = 60
+	for weak: bool in [true, false]:
+		await _plays(60, weak, "a wreck: " if weak else "a machine: ")
+	if not T.plant_active("--plant-no-fetch"):
+		Engine.physics_ticks_per_second = 120
+		var fast := await _fetch(120, false, "fetches", 0.0, true, NEAR)
+		_t.check("120 Hz, it flies back and is thrown again", fast.came and fast.rings and fast.threw == [true, true], str(fast))
+	Engine.physics_ticks_per_second = 60
+	_mark.free()
+	_game.combat.machine_throw.style = Callable()
+	MusicBeat.heard = Callable()
+
+
+func _plays(hz: int, weak: bool, label: String) -> void:
+	var near := await _fetch(hz, weak, "fetches", 0.0, true, NEAR)
+	_t.check(label + "on the beat it flies back after its hit", near.hit and near.came, str(near))
+	if T.plant_active("--plant-no-fetch"):
+		return
+	_t.check(label + "the ball at the place has it again", near.rings, str(near))
+	_t.check(label + "and the next press throws it again", near.threw == [true, true], str(near))
+	_t.check(label + "the place lies between the ball's way and the throw", near.turned > 5.0 and near.turned < 36.0, "%.1f degrees" % near.turned)
+	_t.check(label + "the mark stands at the place while it comes", near.mark_off < 1.0, "%.2f m off" % near.mark_off)
+	_t.check(label + "the ball keeps its speed as it takes it", near.mps > BANK_MPS - 1.0, "%.2f m/s" % near.mps)
+	var far := await _fetch(hz, weak, "fetches", 0.0, true, FAR)
+	_t.check(label + "a ball too far off has lost it", far.came and not far.rings and far.threw == [true], str(far))
+	_t.check(label + "and it does not hang in the air", far.down, str(far))
+	_t.check(label + "nor does its mark stay", not far.marked, str(far))
+	var empty := await _fetch(hz, weak, "fetches", 0.0, false, NEAR)
+	_t.check(label + "it flies back too when it hit nothing", empty.came and not empty.hit and empty.rings, str(empty))
+	_t.check(label + "it hits nobody on its way back", empty.stood and empty.struck == 0 and near.hits == 1,
+		"%d hits on one that stands in its way, %d on the one it was thrown at" % [empty.struck, near.hits])
+	var off := await _fetch(hz, weak, "fetches", OFF, true, NEAR)
+	_t.check(label + "off the beat it does not", off.threw == [false] and not off.came, str(off))
+	var plain := await _fetch(hz, weak, "", 0.0, true, NEAR)
+	_t.check(label + "nor does Sable's throw on the beat", plain.threw == [true] and not plain.came, str(plain))
+	_t.check(label + "the ball rolls on as with Sable's", near.going.distance_to(plain.going) < 0.6, "%s and %s" % [near.going, plain.going])
+	await _wears_out(hz, weak, label)
+	await _ends(hz, weak, label + "when play ends nothing of one that comes back is left", true)
+	await _ends(hz, weak, label + "nor does one that still flew come back later", false)
+
+
+func _set_style(style: String) -> void:
+	_game.combat.machine_throw.style = func() -> String: return "" if T.plant_active("--plant-no-fetch") else style
+
+
+func _sturdy_at(at: Vector3) -> Node3D:
+	var stands := _still(at)
+	stands.max_hp = 1000.0
+	stands.hp = 1000.0
+	return stands
+
+
+# The ball rolls toward the place, `short` of it by the time the machine is there.
+func _put_ball(to: Vector3, short: float) -> void:
+	_game.player.reset_to(to + Vector3.FORWARD * (short + BANK_MPS * PUT_S), Vector3.BACK * BANK_MPS)
+
+
+# Whether what was thrown is let go: a wreck breaks up, a machine that lives is back on the ground.
+func _is_down(weak: bool, wreck: Dictionary) -> bool:
+	if weak:
+		return not wreck.is_empty() and not wreck.has("whole") and not wreck in _game.combat._hulks
+	return is_instance_id_valid(_first) and instance_from_id(_first).is_on_floor()
+
+
+func _rings_again() -> bool:
+	var ring: RefCounted = _game.combat.machine_throw.ringing
+	return ring != null and ring.id == _first
+
+
+# One throw, with a machine in its way or none, and the ball `short` of the place when the thrown one is back there.
+func _fetch(hz: int, weak: bool, style: String, since: float, stand: bool, short: float) -> Dictionary:
+	var throws: RefCounted = _game.combat.machine_throw
+	_set_style(style)
+	_hold([])
+	# The wreck that the play before threw last is none of this one.
+	_game.combat._hulks.clear()
+	_since_beat = since
+	var from := await _rings_at(hz, weak)
+	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(60.0))
+	var target := 0
+	if stand:
+		target = _sturdy_at(from + way * STANDS_M).get_instance_id()
+	await _press((from + way * 18.0 - _game.player.ball_position()).slide(Vector3.UP))
+	var out := {"came": false, "hit": false, "rings": false, "stood": false, "struck": 0, "hits": 0, "down": false, "marked": false,
+		"turned": 0.0, "mark_off": 0.0, "mps": 0.0, "going": Vector3.ZERO}
+	var wreck := {}
+	var between := 0
+	var put := false
+	var over := -1
+	for i in int(2.6 * hz):
+		await physics_frame
+		if i == int(0.5 * hz):
+			out.going = _game.player.state.velocity
+		var comes: RefCounted = throws.coming()
+		if comes != null:
+			if not out.came:
+				out.came = true
+				wreck = comes.wreck
+				var at: Vector3 = wreck["at"] if weak else instance_from_id(_first).global_position
+				out.turned = rad_to_deg((comes.to - _game.player.ball_position()).slide(Vector3.UP).angle_to(_game.player.state.velocity.slide(Vector3.UP)))
+				if not stand:
+					# Only this way back is clear of the ball's own.
+					between = _sturdy_at(at.lerp(comes.to, 0.3)).get_instance_id()
+					out.stood = true
+			_mark._process(0.0)
+			out.mark_off = maxf(out.mark_off, _mark.global_position.distance_to(comes.to) if _mark.visible else INF)
+			if not put and comes.left <= PUT_S:
+				put = true
+				_put_ball(comes.to, short)
+		elif out.came and over < 0:
+			over = i
+			out.struck = _hit.count(between)
+			out.rings = _rings_again()
+			_mark._process(0.0)
+			out.marked = _mark.visible
+		if not out.came and i == int(NOT_S * hz):
+			break
+		if over >= 0 and i == over + int(0.3 * hz):
+			out.rings = out.rings if short == NEAR else out.rings or _rings_again()
+			out.mps = _game.player.state.velocity.slide(Vector3.UP).length()
+			_source.press = {"fire_pressed": true}
+		if over >= 0 and i == over + int((0.4 if short == NEAR else 1.0) * hz):
+			break
+	out.hits = _hit.count(target)
+	out.hit = out.hits > 0
+	out.down = _is_down(weak, wreck)
+	out.threw = _threw.duplicate()
+	return out
+
+
+# The ball is there each time, and throws it again each time.
+func _wears_out(hz: int, weak: bool, label: String) -> void:
+	var throws: RefCounted = _game.combat.machine_throw
+	_set_style("fetches")
+	_game.combat._hulks.clear()
+	_since_beat = 0.0
+	var _from := await _rings_at(hz, weak)
+	var start := _spot("open")
+	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(60.0))
+	var returns := 0
+	for n in RETURNS + 2:
+		if throws.ringing == null:
+			break
+		var stands := _sturdy_at(throws.ringing.at() + way * STANDS_M)
+		await _press((stands.global_position - _game.player.ball_position()).slide(Vector3.UP))
+		for i in 3:
+			await physics_frame
+		# Every throw begins at the same place, or the last ones would leave the park.
+		_game.player.reset_to(start, Vector3.BACK * BANK_MPS)
+		var came := false
+		var put := false
+		for i in int(2.4 * hz):
+			await physics_frame
+			var comes: RefCounted = throws.coming()
+			if comes != null:
+				came = true
+				if not put and comes.left <= PUT_S:
+					put = true
+					_put_ball(comes.to, NEAR)
+			elif came:
+				break
+		stands.free()
+		if not came:
+			break
+		returns += 1
+		for i in int(WAIT_S * hz):
+			await physics_frame
+	_t.check(label + "after three returns it comes back no more", returns == RETURNS and _threw.size() == RETURNS + 1 and throws.ringing == null,
+		"%d returns, %d throws" % [returns, _threw.size()])
+
+
+# Play ends while one comes back, or while it still flies out.
+func _ends(hz: int, weak: bool, what: String, back: bool) -> void:
+	var throws: RefCounted = _game.combat.machine_throw
+	_set_style("fetches")
+	_game.combat._hulks.clear()
+	_since_beat = 0.0
+	var from := await _rings_at(hz, weak)
+	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(60.0))
+	await _press((from + way * 18.0 - _game.player.ball_position()).slide(Vector3.UP))
+	var wreck := {}
+	var there := false
+	for i in 2 * hz:
+		await physics_frame
+		var comes: RefCounted = throws.coming()
+		if back and comes != null and comes.left < comes.takes * 0.5:
+			there = true
+			wreck = comes.wreck
+			break
+		if not back and i == int(0.3 * hz):
+			there = _threw == [true] and comes == null
+			wreck = throws.sent[0] if weak and not throws.sent.is_empty() else {}
+			break
+	throws.clear()
+	var left := false
+	for i in int(0.8 * hz):
+		left = left or throws.coming() != null or throws.ringing != null
+		await physics_frame
+	var down := _is_down(weak, wreck)
+	# One that lives and was just thrown may still be falling.
+	var falls := not weak and not back
+	_t.check(what, there and not left and throws.sent.is_empty() and (down or falls), "there %s, left %s, %d sent, down %s" % [there, left, throws.sent.size(), down])

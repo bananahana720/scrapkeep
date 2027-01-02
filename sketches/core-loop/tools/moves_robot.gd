@@ -82,6 +82,9 @@ var _missed := {false: 0, true: 0}
 var _saved := 0
 var _hurt_at := -INF
 var _airborne_at := -INF
+var _returning := 0
+var _returns := 0
+var _caught := 0
 
 
 func _enter() -> void:
@@ -106,6 +109,15 @@ func _enter() -> void:
 	ctx.events.enemy_pinned.connect(func(victim: Node3D, _damage: float) -> void:
 		if not throws.is_empty() and clock - throws.back().at_s <= STRIKES_S:
 			throws.back().struck[victim.get_instance_id()] = true)
+
+
+func _note_returns(throwing: Object) -> void:
+	var now: int = throwing.returning.size()
+	if now > _returning:
+		_returns += 1
+	elif now < _returning:
+		_caught += int(throwing.ringing != null and throwing.ringing.worn > 0)
+	_returning = now
 
 
 func _average() -> bool:
@@ -191,7 +203,13 @@ func _physics_process(delta: float) -> bool:
 	_note_ring(throwing.ringing)
 	if throwing.ringing != null:
 		_rang = throwing.ringing.id
-		_rang_back = throwing.ringing.back
+		_rang_back = throwing.ringing.back or throwing.ringing.worn > 0
+	_note_returns(throwing)
+	# Tarn: a player who is good goes to the place where the machine comes down. An average one does in half of the cases.
+	if throwing.coming() != null and (not _average() or _returns % 2 == 0):
+		var to: Vector3 = (throwing.coming().to - ball.ball_position()).slide(Vector3.UP)
+		if to.length() > 2.0:
+			_push(to.normalized(), false)
 	if throwing.ringing != null:
 		for key: String in ["fire_held", "fire_pressed", "boost_pressed"]:
 			src.hold.erase(key)
@@ -307,6 +325,7 @@ func _leap() -> void:
 
 
 func _report() -> void:
+	print("RETURNS %d, caught %d" % [_returns, _caught])
 	super()
 	MusicBeat.heard = Callable()
 	for with_moves: bool in [false, true]:

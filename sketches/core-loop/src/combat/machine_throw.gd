@@ -69,6 +69,7 @@ const SKIPS := "skips"
 const LOBS := "lobs"
 # Or the next shot after the throw bursts what flies, there and then. On the beat the blast takes more of those around it.
 const BURSTS := "bursts"
+const FETCHES := "fetches"
 const BURST_M := 7.0
 const BURST_FEW := 2
 const BURST_MANY := 6
@@ -83,6 +84,14 @@ const LOB_MOST := 4
 # away from where it was struck, and go for a machine within this angle of that way.
 const ON_LINE := deg_to_rad(20.0)
 const ON_SHARE := 0.85
+# Tarn's throw on the beat flies back after its first hit, or when it has run out. It comes down where the ball will be if
+# it goes after the throw half-way. Who is there has it again for the next throw, who is not has lost it, and after so
+# many times it is worn out.
+const BACK_MPS := 30.0
+const BACK_S := Vector2(0.7, 1.1)
+const CATCH_M := 4.0
+const TURNS := deg_to_rad(35.0)
+const WEARS_OUT := 3
 # A throw from above came down on a machine, not beside it, when no more than this lies between.
 const BESIDE_M := 1.0
 
@@ -98,6 +107,8 @@ class Ring:
 	var held := false
 	# Whether it came back once already.
 	var back := false
+	# How often it flew back to Tarn.
+	var worn := 0
 	# Where it rides: 0 before the ball, or -1 and 1 to the left and the right of it.
 	var side := 0.0
 	# When it began to ring.
@@ -120,6 +131,20 @@ class Sends:
 	var any := false
 
 
+# A machine on its way back to where the player can catch it.
+class Return:
+	var id := 0
+	var wreck := {}
+	var to := Vector3.ZERO
+	var left := 0.0
+	var takes := 0.0
+	var worn := 0
+
+	func lives() -> bool:
+		var enemy := instance_from_id(id) as EnemyBase if is_instance_id_valid(id) else null
+		return wreck.is_empty() and enemy != null and not enemy.is_dead()
+
+
 # A machine that lives and was thrown.
 class Flight:
 	var on_beat := false
@@ -128,6 +153,9 @@ class Flight:
 	var bounced := false
 	var back := false
 	var sends: Sends
+	# Whether it flies back to Tarn, and how often it has.
+	var returns := false
+	var worn := 0
 	var breaks := BREAKS[0]
 	var met := {}
 	# The machines of the same throw. It passes through them.
@@ -163,6 +191,8 @@ var ringing: Ring
 # The machines that ring with it. They share its time.
 var _beside: Array[Ring] = []
 var _flying := {}
+# Those on their way back.
+var returning: Array[Return] = []
 # Seconds since the press before.
 var _quiet := ALONE_S
 var _next_quiet := ALONE_S
@@ -229,8 +259,12 @@ func clear() -> void:
 	ringing = null
 	_thrown_at = -INF
 	_flying.clear()
+	for one in returning:
+		_lost(one)
+	returning.clear()
 	# Combat moves no wreck now, so none may hang in the air.
 	for hulk in sent:
+		var _stays: bool = hulk.erase("returns")
 		breaks_up(hulk)
 		hulk["left"] = 0.0
 		# Nor may it come back when play goes on.
@@ -406,6 +440,7 @@ func step(delta: float) -> void:
 			var _landed: bool = _flying.erase(id)
 			if is_instance_id_valid(id):
 				_live_comes_back(instance_from_id(id) as EnemyBase, flight)
+	_bring_back(delta)
 	if _style() == BURSTS and player.intent.fire_pressed and _burst_all():
 		# The same press starts no charge and throws nothing else.
 		_thrown_at = _clock
@@ -584,6 +619,8 @@ func _send_off(held: Ring, sight: Vector3, on_beat: bool, taken: Dictionary, mat
 		var flight := Flight.new()
 		flight.on_beat = on_beat
 		flight.back = held.back
+		flight.returns = held.side == 0.0 and on_beat and _style() == FETCHES
+		flight.worn = held.worn
 		flight.sends = sends
 		flight.breaks = share
 		flight.mates = mates
@@ -599,6 +636,8 @@ func _send_off(held: Ring, sight: Vector3, on_beat: bool, taken: Dictionary, mat
 		var climbs := _climb(to) if target != null else 0.0
 		_send(held.wreck, (way + Vector3.UP * climbs) * speed, on_beat)
 		held.wreck["sends"] = sends
+		held.wreck["returns"] = held.side == 0.0 and on_beat and _style() == FETCHES
+		held.wreck["worn"] = held.worn
 		held.wreck["breaks"] = share
 		if lob_s > 0.0:
 			_lob(held.wreck, from, target.global_position, lob_s, speed)
@@ -633,6 +672,10 @@ func _flies_on(enemy: EnemyBase, flight: Flight) -> void:
 		hulk["bounced"] = flight.bounced
 		hulk["back"] = flight.back
 		hulk["sends"] = flight.sends
+		hulk["returns"] = flight.returns
+		hulk["worn"] = flight.worn
+		if flight.until == -INF:
+			hulk["left"] = 0.0
 		hulk["breaks"] = flight.breaks
 		var met: Dictionary = hulk["hit"]
 		met.merge(flight.mates)
@@ -688,6 +731,10 @@ func sends_next() -> int:
 # flies on nearly as hard, and may send on the next.
 func sends_on(carrier: Node3D, hulk: Dictionary, victim: Node3D, to: Vector3, speed: float) -> void:
 	var flight: Flight = _flying.get(carrier.get_instance_id()) if carrier != null else null
+	if flight != null and flight.returns:
+		flight.until = -INF
+	elif flight == null and hulk.get("returns", false):
+		hulk["left"] = 0.0
 	_spend(flight.sends if flight != null else hulk.get("sends"), carrier.get_instance_id() if carrier != null else int(hulk.get("of", 0)), victim, to, speed)
 
 
@@ -892,6 +939,9 @@ func _off(speed: Vector3, normal: Vector3, at: Vector3, met: Dictionary) -> Vect
 # Whether a wreck whose flight is over comes back to the ball and rings again. Only a throw on the beat does, only once,
 # and never while another one rings.
 func comes_back(hulk: Dictionary) -> bool:
+	if hulk.get("returns", false):
+		var _spent: bool = hulk.erase("returns")
+		return _turns_back(int(hulk["of"]), hulk, hulk["at"], int(hulk["worn"]))
 	if not hulk.has("thrown") or hulk["once"] or hulk.get("back", false) or not _calls_back(hulk["at"]):
 		return false
 	var _over: bool = hulk.erase("thrown")
@@ -908,12 +958,104 @@ func comes_back(hulk: Dictionary) -> bool:
 
 
 func _live_comes_back(enemy: EnemyBase, flight: Flight) -> void:
+	if enemy != null and not enemy.is_dead() and flight.returns:
+		var _comes := _turns_back(enemy.get_instance_id(), {}, enemy.global_position, flight.worn)
+		return
 	if enemy == null or enemy.is_dead() or not flight.on_beat or flight.back or not _calls_back(enemy.global_position):
 		return
 	_ring(enemy, {})
 	_keep(ringing)
 	ringing.back = true
 	ringing.left = _until_here(enemy.global_position)
+
+
+func _turns_back(id: int, hulk: Dictionary, at: Vector3, worn: int) -> bool:
+	var far := at.distance_to(player.ball_position())
+	if worn >= WEARS_OUT or far > REACH_M * 1.5:
+		return false
+	var one := Return.new()
+	one.id = id
+	one.wreck = hulk
+	one.worn = worn + 1
+	one.left = clampf(far / BACK_MPS, BACK_S.x, BACK_S.y)
+	one.takes = one.left
+	one.to = _half_way(at, one.left)
+	if not hulk.is_empty():
+		var _over: bool = hulk.erase("thrown")
+		hulk["whole"] = true
+		# It hits nothing on its way back.
+		hulk["rides"] = true
+		hulk["left"] = one.left + 1.0
+		hulk["mult"] = hulk["heft"]
+	returning.append(one)
+	return true
+
+
+# Where the ball is by then if it turns half-way toward where the throw struck. Straight on, if a wall stands there.
+func _half_way(struck: Vector3, takes_s: float) -> Vector3:
+	var ball := player.ball_position()
+	var rolls := player.state.velocity.slide(Vector3.UP)
+	var aside := rolls.signed_angle_to((struck - ball).slide(Vector3.UP), Vector3.UP)
+	var to := ball + rolls.rotated(Vector3.UP, clampf(aside * 0.5, -TURNS, TURNS)) * takes_s
+	return to if _is_open(ball, to) else ball + rolls * takes_s
+
+
+## Where a machine comes back to Tarn and how much of its way is done, or null if none does.
+func coming() -> Return:
+	return returning[0] if not returning.is_empty() else null
+
+
+func _bring_back(delta: float) -> void:
+	for one: Return in returning.duplicate():
+		if one.wreck.is_empty() and not one.lives():
+			returning.erase(one)
+			continue
+		one.left -= delta
+		var enemy := instance_from_id(one.id) as EnemyBase if one.wreck.is_empty() else null
+		var at: Vector3 = enemy.global_position if enemy != null else one.wreck["at"]
+		if one.left <= 0.0:
+			returning.erase(one)
+			if player.ball_position().slide(Vector3.UP).distance_to(one.to.slide(Vector3.UP)) <= CATCH_M and (ringing == null or _beside.size() + 1 < _room()):
+				_caught(one)
+			else:
+				_lost(one)
+			continue
+		var flies := (Vector3(one.to.x, player.ball_position().y + OVER_M, one.to.z) - at) / maxf(one.left, delta)
+		if enemy != null:
+			enemy.knockdown(one.left, Vector3.UP, 0.01)
+			enemy.apply_field_velocity(flies, 0.0, 0.0, 0.05)
+			enemy.velocity.y = flies.y
+		else:
+			one.wreck["vel"] = flies
+
+
+func _caught(one: Return) -> void:
+	var ring := Ring.new()
+	ring.id = one.id
+	ring.worn = one.worn
+	ring.wreck = one.wreck
+	ring.since = ringing.since if ringing != null else _clock
+	if one.wreck.is_empty():
+		ring.enemy = instance_from_id(one.id)
+		ring.enemy.clear_field_velocity()
+	if ringing == null:
+		ringing = ring
+		ringing.left = MusicBeat.past_a_beat(RING_S)
+	else:
+		ring.side = -_beside[0].side if not _beside.is_empty() else 1.0
+		_beside.append(ring)
+		ringing.left = MusicBeat.past_a_beat(RING_S / (_beside.size() + 1))
+	if ring.enemy != null:
+		_keep(ring)
+
+
+func _lost(one: Return) -> void:
+	if one.lives():
+		(instance_from_id(one.id) as EnemyBase).clear_field_velocity()
+	elif not one.wreck.is_empty():
+		one.wreck["left"] = 0.0
+		var _rode: bool = one.wreck.erase("rides")
+		breaks_up(one.wreck)
 
 
 func _calls_back(from: Vector3) -> bool:
@@ -1134,5 +1276,8 @@ func _feels(other: Node3D) -> bool:
 # A live one that skips is thrown anew at every machine, and must not meet the same one twice. Machines of one throw do
 # not hit each other.
 func has_met(carrier: Node3D, victim: Node3D) -> bool:
+	# On its way back to Tarn it hits nobody.
+	if returning.any(func(one: Return) -> bool: return one.id == carrier.get_instance_id()):
+		return true
 	var flight: Flight = _flying.get(carrier.get_instance_id())
 	return flight != null and (flight.met.has(victim.get_instance_id()) or flight.mates.has(victim.get_instance_id()))
