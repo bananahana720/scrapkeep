@@ -42,8 +42,8 @@ const ROWS := {
 	"pylon_engineer": {"model": "res://assets/models/camp/needle_cap.glb", "map": ParkDefs.PARKS[5]["map"], "at": Vector2(9.0, -512.0), "stands": true,
 		"yard": {"at": Vector2(10.0, 4.0), "yaw": 0.0, "tall": 1.34, "pole": 4.3}, "does": "spin",
 		"wish": "That pole's bald. Not my business.", "thanks": "Didn't ask for it. Don't move it."},
-	"line_splicer": {"model": "res://assets/models/park/props/sinkhole/coat_hooks_a.glb", "map": ParkDefs.PARKS[0]["map"], "at": Vector2(155.0, -430.0), "post": 4.2,
-		"glints": true, "coat": "iron", "yard": {"at": Vector2(-2.0, -6.0), "yaw": 25.0, "tall": 1.34, "pole": 3.2}, "does": "peg",
+	"line_splicer": {"model": "res://assets/models/park/props/sinkhole/coat_hooks_a.glb", "map": ParkDefs.PARKS[0]["map"], "at": Vector2(155.0, -430.0), "post": 1.0, "stands": true,
+		"glints": true, "coat": "iron", "yard": {"at": Vector2(-2.0, -6.0), "yaw": 25.0, "tall": 1.34, "pole": 0.5}, "does": "peg",
 		"wish": "Never wanted a coat peg. My blanket likes the floor.",
 		"thanks": "Never asked for that. Is it staying up."},
 }

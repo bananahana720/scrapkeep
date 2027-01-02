@@ -58,7 +58,7 @@ const LADEN := 0.18
 const SIT_M := 0.27
 const PLATE_M := 0.03
 
-static var _edge: StandardMaterial3D
+static var _edges := {}
 
 var ctx
 var _id := ""
@@ -245,20 +245,23 @@ static func _down(thing: Node3D, part: float) -> Vector3:
 
 # The same shape a little larger, seen only where it stands out behind the thing.
 static func add_edge(thing: Node3D) -> void:
-	if _edge == null:
-		_edge = SalvageMesh.paint(true)
-		_edge.albedo_color = EDGE
-		_edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_edge.vertex_color_use_as_albedo = false
-		_edge.cull_mode = BaseMaterial3D.CULL_FRONT
-		_edge.grow = true
-		_edge.grow_amount = EDGE_M
+	# The edge grows in the file's own metres, and the thing was drawn to fit.
+	var grown := snappedf(EDGE_M / maxf((thing.get_child(0) as Node3D).scale.x, 0.01), 0.005)
+	if not _edges.has(grown):
+		var edge := SalvageMesh.paint(true)
+		edge.albedo_color = EDGE
+		edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		edge.vertex_color_use_as_albedo = false
+		edge.cull_mode = BaseMaterial3D.CULL_FRONT
+		edge.grow = true
+		edge.grow_amount = grown
+		_edges[grown] = edge
 	for mesh: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
-		mesh.material_overlay = _edge
+		mesh.material_overlay = _edges[grown]
 
 
 static func reset_for_tests() -> void:
-	_edge = null
+	_edges = {}
 
 
 # Four thin points, full in the middle and gone at their ends.

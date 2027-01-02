@@ -105,6 +105,7 @@ func _run() -> void:
 	_view()
 	_paints()
 	_lamps()
+	_edge_widths()
 	_edges()
 	_leaning()
 	_calmly()
@@ -401,6 +402,21 @@ func _lamps() -> void:
 		_t.eq("its lamp shines, rubbed bright or not", wears.get("camp_bulb"), Kit.material("bulb"))
 		_t.eq("and its iron is as it should be", wears.get("camp_iron"), Kit.polished("iron") if clean else Kit.material("iron"))
 		thing.free()
+
+
+# A big thing drawn small kept an edge too thin to hold together.
+func _edge_widths() -> void:
+	var off := ""
+	for id: String in Wishes.ids().filter(func(id: String) -> bool: return WishThing.glints(id)):
+		var thing := WishThing.view(id, WishThing.ROOM)
+		WishThing.add_edge(thing)
+		var scaled := (thing.get_child(0) as Node3D).scale.x
+		for mesh: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
+			var wide := (mesh.material_overlay as StandardMaterial3D).grow_amount * scaled
+			if absf(wide - WishThing.EDGE_M) > 0.005:
+				off += "%s %.3f m " % [id, wide]
+		thing.free()
+	var _even: bool = _t.check("the bright edge is as wide on every wish", off == "", off)
 
 
 func _edges() -> void:
