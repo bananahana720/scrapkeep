@@ -243,9 +243,9 @@ func _has_room_for(enemy: EnemyBase) -> bool:
 	return ringing != null and not _is_far(ringing) and _beside.size() + 1 < _room() and _ring_of(enemy.get_instance_id()) == null
 
 
-# One that is still on its way back cannot be thrown yet, so the next one takes its place.
+# One that is still on its way back cannot be thrown yet, so the next one that the ball rams takes its place.
 func _is_far(ring: Ring) -> bool:
-	return ring.at().distance_to(player.ball_position()) > FAR_M
+	return (ring.wreck.is_empty() and not ring.lives()) or ring.at().distance_to(player.ball_position()) > FAR_M
 
 
 # One more for the same throw. The ring starts anew, but it is shorter for each machine: still a beat or two.
@@ -955,7 +955,9 @@ func _live_lands(enemy: EnemyBase, flight: Flight) -> void:
 	var weighs: float = heft.call()
 	# Its body comes to rest beside the one it fell on.
 	var at := enemy.global_position
-	_lands(flight.lands_at if _is_down_at(at, flight.lands_at) else at, speed, weighs, flight.on_beat, {enemy.get_instance_id(): true}, flight.breaks, flight.sends, enemy.get_instance_id(), flight.going)
+	# Those of the same throw come down beside it.
+	var met := flight.mates.merged({enemy.get_instance_id(): true})
+	_lands(flight.lands_at if _is_down_at(at, flight.lands_at) else at, speed, weighs, flight.on_beat, met, flight.breaks, flight.sends, enemy.get_instance_id(), flight.going)
 	enemy.end_throw()
 	strike.call(enemy, "pin", pin_damage(speed) * weighs)
 	if is_instance_valid(enemy):

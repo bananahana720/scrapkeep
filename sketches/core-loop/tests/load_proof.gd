@@ -5,7 +5,7 @@ extends "res://tests/graze_test.gd"
 # - first: throws on the first beat it can. three: rams until it carries three, or the time is nearly out, and then
 #   throws on the beat. masher: presses all the time. rams: never throws.
 # In a thick field the machines stand 5 m apart, in a thin one 15 m. --load=N sets the dial beat.load, 1 is one machine.
-# Prints what each player broke. --trials=N, --tempo=BPM, --player=NAME, --field=thick|thin
+# Prints what each player broke. --trials=N, --luck=FIRST_SEED, --tempo=BPM, --player=NAME, --field=thick|thin
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Hands := preload("res://src/movement/intent.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
@@ -105,7 +105,7 @@ func _plays(who: String, field: String) -> void:
 	_game.events.machine_thrown.connect(note)
 	_game.events.enemy_struck.connect(rams)
 	for n in _trials:
-		await _play_once(who, FIELDS[field], field == "heavy", 100 + n, sum)
+		await _play_once(who, FIELDS[field], field == "heavy", int(_word("--luck=", "100")) + n, sum)
 	_game.events.machine_thrown.disconnect(note)
 	_game.events.enemy_struck.disconnect(rams)
 	_source.hold = {}

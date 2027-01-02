@@ -13,7 +13,12 @@ const TOLD: Array[int] = [2, 3]
 # How many it rams before it throws at the brute, or 0 for the three without one.
 var _count := 0
 var _brute: Node3D
+var _brute_full := 0.0
 var _hammers := false
+# The brute outlives the throw, so nothing rolls back over the ones that were thrown.
+var _outlives := false
+# How long a throw is on its way. After that they tumble and may bump.
+var _flies_s := 0.6
 # As the dial beat.load stands.
 var _room := 3
 
@@ -29,6 +34,7 @@ func _all() -> void:
 	MusicBeat.heard = func() -> Vector2: return Vector2(_since_beat, BEAT_S)
 	ChallengeDials.set_overrides({"beat.load": 1.0 if T.plant_active("--plant-one") else 3.0}, true)
 	_game.events.machine_thrown.connect(func(_e: Node3D, _f: Vector3, _w: Vector3, on_beat: bool) -> void: _threw.append(on_beat))
+	var usual: Callable = _game.combat.machine_throw.style
 	for hz: int in _rates():
 		Engine.physics_ticks_per_second = hz
 		for weak: bool in [false, true]:
@@ -54,8 +60,18 @@ func _all() -> void:
 		_t.check("%d Hz: one machine on the beat does not end a brute" % hz, one.threw == [true] and not one.ends, str(one))
 		_t.check("%d Hz: three do" % hz, three.threw == [true, true, true] and three.ends, str(three))
 		_t.check("%d Hz: and go through each other to it" % hz, three.mates_hit == 0, "%d times" % three.mates_hit)
+		_outlives = true
+		for style: String in ["", "lobs", "skips"]:
+			_game.combat.machine_throw.style = func() -> String: return style
+			_flies_s = 1.2 if style == "lobs" else 0.6
+			var mates := await _at_a_brute(hz, 3)
+			_t.check("%d Hz: nor do they hit each other at one that stands, style '%s'" % [hz, style], mates.threw == [true, true, true] and mates.hp < mates.full and mates.mates_hit == 0, str(mates))
+		_outlives = false
+		_flies_s = 0.6
+		_game.combat.machine_throw.style = usual
 		await _hammered(hz)
 		await _holds_one(hz)
+		await _too_far(hz)
 		for far: float in [7.0, 15.0]:
 			var has := await _breaks_near(hz, far)
 			_t.check("%d Hz: a machine that a blow breaks %.0f m ahead %s" % [hz, far, "joins" if far < 10.0 else "does not take the place of the first"],
@@ -85,7 +101,7 @@ func _holds_one(hz: int) -> void:
 	ChallengeDials.set_overrides({"beat.load": 3.0}, true)
 
 
-# The ball carries one machine, and a blow ends another another ahead. Whether it still has the first, and has the other too.
+# The ball carries one machine, and a blow ends another ahead. Whether it still has the first, and has the other too.
 func _breaks_near(hz: int, far: float) -> Array:
 	_game.player.reset_to(_spot("open"))
 	_clear_away()
@@ -109,12 +125,41 @@ func _breaks_near(hz: int, far: float) -> Array:
 	return [throws.carries(id), throws.carries(other_id)]
 
 
+# One that is still far off on its way back cannot be thrown. Once it is near again, the same press throws it.
+func _too_far(hz: int) -> void:
+	_game.player.reset_to(_spot("open"))
+	_clear_away()
+	var spot := _spot("open")
+	var one := _still(spot + Vector3(0.0, 0.0, 9.0))
+	one.hp = 1000.0
+	one.max_hp = 1000.0
+	for i in 2:
+		await physics_frame
+	var throws: RefCounted = _game.combat.machine_throw
+	_since_beat = 0.0
+	_threw.clear()
+	_game.player.reset_to(spot, Vector3(0.0, 0.0, RAM_MPS))
+	for i in hz:
+		await physics_frame
+		if throws.carries(one.get_instance_id()):
+			break
+	var had: bool = throws.carries(one.get_instance_id())
+	var threw: Array[int] = []
+	for away: float in [40.0, 4.0]:
+		one.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, away)
+		_source.press = {"fire_pressed": true}
+		for i in 3:
+			await physics_frame
+		threw.append(_threw.size())
+	_t.check("%d Hz: a machine 40 m off is not thrown, a near one is" % hz, had and threw == [0, 1], str([had, threw]))
+
+
 # The ball carries `count` machines and throws them on the beat at a brute ahead.
 func _at_a_brute(hz: int, count: int) -> Dictionary:
 	_count = count
 	var out := await _loads(hz, 0.0, true)
 	_count = 0
-	return {"threw": out.threw, "mates_hit": out.mates_hit, "ends": not is_instance_valid(_brute) or _brute.is_dead(), "hp": _brute.hp if is_instance_valid(_brute) else 0.0}
+	return {"threw": out.threw, "mates_hit": out.mates_hit, "full": _brute_full, "ends": not is_instance_valid(_brute) or _brute.is_dead(), "hp": _brute.hp if is_instance_valid(_brute) else 0.0}
 
 
 # How many of the carried machines wear a mark in the picture.
@@ -131,6 +176,10 @@ func _still_brute(at: Vector3) -> Node3D:
 	var brute: Node3D = _game.ctx.spawner.spawn_enemy("plated_brute", at + Vector3(0.0, 30.0, 0.0))
 	brute.velocity = Vector3.ZERO
 	brute.set_physics_process(false)
+	if _outlives:
+		brute.max_hp = 9000.0
+		brute.hp = 9000.0
+	_brute_full = brute.hp
 	_stand(brute, at.x, at.z)
 	return brute
 
@@ -160,8 +209,8 @@ func _loads(hz: int, since: float, press: bool) -> Dictionary:
 	var on_way := [true]
 	var hit := func(victim: Node3D, _damage: float) -> void:
 		if not _threw.is_empty():
-			on_way[0] = on_way[0] and victim in row and Engine.get_physics_frames() < flew_by[0]
-			out.mates_hit += int(on_way[0])
+			on_way[0] = on_way[0] and (victim in row or _outlives) and Engine.get_physics_frames() < flew_by[0]
+			out.mates_hit += int(on_way[0] and victim in row)
 	_game.events.enemy_pinned.connect(hit)
 	_game.player.reset_to(spot, Vector3(0.0, 0.0, RAM_MPS))
 	var full := -1
@@ -194,7 +243,7 @@ func _loads(hz: int, since: float, press: bool) -> Dictionary:
 				_brute = _still_brute(_game.player.ball_position() + aside * 13.0)
 		if press and not _hammers and i == full + int(0.3 * hz):
 			_source.press = {"fire_pressed": true}
-			flew_by[0] = Engine.get_physics_frames() + int(0.6 * hz)
+			flew_by[0] = Engine.get_physics_frames() + int(_flies_s * hz)
 		if i == full + int(0.4 * hz):
 			out.going = _game.player.state.velocity
 		if i > full + int(1.5 * hz):
