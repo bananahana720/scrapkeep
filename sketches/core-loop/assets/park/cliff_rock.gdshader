@@ -1,5 +1,8 @@
 shader_type spatial;
 render_mode cull_back;
+#define ROCK_DEPTH
+// The bake puts this skin up to 0.3 m behind its solid. A third of the rock's 0.3 m keeps both within the 0.4 m of docs/DESIGN.md.
+#define DEPTH_MOVED 0.33
 
 #include "res://assets/park/cliff_lens.gdshaderinc"
 #include "res://assets/shaders/world_surface.gdshaderinc"
@@ -25,9 +28,10 @@ void fragment() {
 	vec3 across = dFdx(v_world);
 	vec3 upward = dFdy(v_world);
 	Surface rock = Surface(vec3(0.2), face, 0.95, 1.0);
+	vec2 shade = vec2(1.0);
 	// Where nothing of the near rock is left, it is not worked out either.
 	if (calm < 1.0) {
-		rock = world_rock(v_world, face, cover, 0.0);
+		rock = world_rock(v_world, face, cover, 0.0, v_world, IN_SHADOW_PASS ? vec3(0.0) : v_world - CAMERA_POSITION_WORLD, shade);
 	}
 	if (calm > 0.0) {
 		vec3 flows = calm_layers(v_world, max(length(across), length(upward)), vec3(0.285, 0.255, 0.245), vec3(0.135, 0.125, 0.135));
@@ -71,4 +75,5 @@ void fragment() {
 	AO = rock.occlusion;
 	ROUGHNESS = rock.roughness;
 	SPECULAR = 0.3;
+	depth_shade(shade.x, shade.y, AO, AO_LIGHT_AFFECT);
 }

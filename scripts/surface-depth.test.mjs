@@ -9,7 +9,7 @@ const skip = !existsSync(sketch);
 const read = (file) => readFileSync(path.join(sketch, file), "utf8");
 const shader = (file) => read(file).replace(/(?<!:)\/\/.*|\/\*[\s\S]*?\*\//g, "");
 const has = (text, pattern, message) => assert.ok(pattern.test(text), message);
-const WALLS = ["dam_concrete", "poured_concrete", "spillway_wall", "weir_apron"];
+const WALLS = ["cliff_rock", "dam_concrete", "poured_concrete", "spillway_wall", "weir_apron"];
 
 function number(file, name) {
   const found = shader(file).match(new RegExp(`const float ${name} = ([\\d.]+);`));
@@ -27,7 +27,7 @@ function eyeWay(code) {
   }
 }
 
-test("only the four walls draw depth, never in a shadow, and all shade it", { skip }, () => {
+test("only the five walls draw depth, never in a shadow, and all shade it", { skip }, () => {
   const found = [];
   for (const root of ["assets", "src"])
     for (const name of readdirSync(path.join(sketch, root), { recursive: true })) {
@@ -85,6 +85,14 @@ test("depth stays near the true face, fades out, and leaves flat ground alone", 
     );
     assert.ok(shader(file).includes(`return min(below, ${name});`), `${file} must stop at ${name}`);
   }
+  const skin = Number(read("tests/cliff_skin_test.gd").match(/^const ALLOWED_M := ([\d.]+)/m)[1]);
+  const cliff = shader("assets/park/cliff_rock.gdshader");
+  const moved = Number(cliff.match(/^#define DEPTH_MOVED ([\d.]+)/m)?.[1] ?? 1);
+  const off = skin + number(rock, "ROCK_DEEP") * moved;
+  assert.ok(
+    off <= allowed,
+    `a cliff can be drawn ${off.toFixed(2)} m from its solid: ${skin} m by its bake, the rest by its depth`,
+  );
   assert.ok(
     number(depth, "DEPTH_GONE_M") > number(depth, "DEPTH_FULL_M"),
     "depth must be gone farther out than it is full",
@@ -137,5 +145,18 @@ test("depth is off on low and outside a park, and on for high", { skip }, () => 
     leaving,
     /global_shader_parameter_set\(&"surface_depth", Vector4\.ZERO\)/,
     "depth must be reset when the game leaves",
+  );
+});
+
+test("each look into the rock stays one sample", { skip }, () => {
+  const rock = shader("assets/shaders/rock_depth.gdshaderinc");
+  assert.ok(
+    !/\btextureGrad\(|\bworld_(stone|cut|plane)\(/.test(rock),
+    "a look with gradients takes up to four samples, and a pixel takes up to ten looks: use textureLod",
+  );
+  has(
+    shader("assets/shaders/surface_depth.gdshaderinc"),
+    /count = ceil\(surface_depth_steps\.x \* DEPTH_MOVED \* share/,
+    "a surface that moves less, or fades out, must take fewer steps",
   );
 });
