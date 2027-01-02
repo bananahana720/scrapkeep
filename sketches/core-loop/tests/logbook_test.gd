@@ -397,7 +397,8 @@ func _check_tally_merge() -> void:
 
 # One kind with nine new finds and three unmet, its first handful open.
 func _nine_new(named: String) -> Array:
-	var dir: String = _game.storage_dir.path_join(named)
+	var saves: String = _game.storage_dir
+	var dir := saves.path_join(named)
 	var _made := DirAccess.make_dir_recursive_absolute(dir)
 	var book := Codex.new()
 	book.storage_dir = dir
