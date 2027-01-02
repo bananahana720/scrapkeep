@@ -12,13 +12,16 @@ const T := preload("res://tests/support/t.gd")
 # luck of the next drop is the one that was coming.
 # This file plays the first park; run_continue_loot_parks_test.gd plays the others, for together they take too long for one test.
 
-var _name: String = (get_script() as Script).resource_path.get_file().get_basename()
-var _t := T.new(_name)
+var _t := T.new(_own_name())
 var _c: Continued
 
 
+func _own_name() -> String:
+	return "run_continue_loot_test"
+
+
 func _initialize() -> void:
-	_c = Continued.new(self, _name)
+	_c = Continued.new(self, _own_name())
 	_run.call_deferred()
 
 
