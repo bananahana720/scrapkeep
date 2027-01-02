@@ -8,7 +8,7 @@
    "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_boom.py",
-    "note": "One of three pump boom pipes turning 120 deg apart around the column. Cream enamel with chipped dark iron edges, 6 bolted flanges, 1/3 collar (r_in=1.30, r_out=1.78, h=0.84), two slim stays, exact tip at (16.0, -1.80, 0). 2216 tris, 1 draw (hot_steel)."
+    "note": "One of three pump boom pipes turning 120 deg apart around the column. Cream enamel with chipped dark iron edges, 6 bolted flanges, 1/3 collar (r_in=1.30, r_out=1.78, h=0.84), two slim stays, exact tip at (16.0, -1.80, 0). 2216 tris, 1 draw (hot_steel). UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -19,7 +19,7 @@
    "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_boom.py",
-    "note": "60 m LOD of flume_pump_boom.glb preserving Boom node/pivot (328 tris <= 438, 1 draw)."
+    "note": "60 m LOD of flume_pump_boom.glb preserving Boom node/pivot (328 tris <= 438, 1 draw). UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -30,7 +30,7 @@
    "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_horn.py",
-    "note": "Flared cream enamel cast-iron pump horn (rim r=2.8 at x=-1.1, elbow exact to (0, 4.3, 0)), deep dark interior & dark Throat (glass slot replaced by game gold target), hinged Cap at exact (-1.15, 2.92, 0) axis Z opening via negative rotation.z (-38/-118 deg). 4060 tris, 3 draws."
+    "note": "Flared cream enamel cast-iron pump horn (rim r=2.8 at x=-1.1, elbow exact to (0, 4.3, 0)), deep dark interior & dark Throat (glass slot replaced by game gold target), hinged Cap at exact (-1.15, 2.92, 0) axis Z opening via negative rotation.z (-38/-118 deg). 4060 tris, 3 draws. UVs added afterwards by tools/plate_uv.py."
    }
   },
   {
@@ -41,7 +41,7 @@
    "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_horn.py",
-    "note": "60 m LOD of flume_pump_horn.glb preserving Horn, Throat, and Cap nodes/pivots (588 tris <= 724, 3 draws)."
+    "note": "60 m LOD of flume_pump_horn.glb preserving Horn, Throat, and Cap nodes/pivots (588 tris <= 724, 3 draws). UVs added afterwards by tools/plate_uv.py."
    }
   }
  ]
