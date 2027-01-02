@@ -91,7 +91,7 @@ const PRIZE_EDGE_M := 0.08
 # So far apart are the outlines of two prizes of one hoop.
 const PRIZE_GAP_M := 0.16
 # The ball looks up at them this steeply from near by: the rise over the way.
-const LOOK_UP := 0.55
+const LOOK_UP := 0.65
 const HOOP_ON_BELL := 1.7
 const HOOP_ON_ELITE := 2.2
 const HOOP_OVER_M := 0.9
