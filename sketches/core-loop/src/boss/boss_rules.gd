@@ -130,7 +130,7 @@ const RUSH_SEEK := 24.0
 const RUSH_PAST := 6.0
 const RUSH_REACH := 3.4
 const RUSH_HALF_WIDTH := 2.5
-# As high as the scooter with a ball on top of it. A ball whose middle is higher has jumped it.
+# Over the scooter's deck by a ball. A ball whose middle is higher has jumped it, though its rider is drawn taller.
 const RUSH_HIGH := 3.0
 const RUSH_MIN_LANE := 14.0
 const RUSH_END_R := 56.0

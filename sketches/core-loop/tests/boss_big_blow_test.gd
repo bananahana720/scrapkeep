@@ -62,7 +62,7 @@ class Hit extends RefCounted:
 	var big: Array[bool] = []
 
 
-var _t := T.new("boss_big_blow_test")
+var _t := T.new(_suite_name())
 var _game: Game
 var _boss: Node
 var _who := ""
@@ -72,6 +72,11 @@ var _hits: Array[Hit] = []
 var _landed := {}
 var _cues := 0
 var _stands := Vector3.ZERO
+var _leaves_s := AWAY_S
+
+
+func _suite_name() -> String:
+	return "boss_big_blow_test"
 
 
 func _initialize() -> void:
@@ -200,7 +205,7 @@ func _on_floor(at: Vector3) -> Vector3:
 
 # The nearest turn round the middle where nothing that burns or is about to lies.
 func _beside(spot: Vector3) -> Vector3:
-	var near := _lying().filter(func(m: Node3D) -> bool: return m.seconds_until_live() < AWAY_S)
+	var near := _lying().filter(func(m: Node3D) -> bool: return m.seconds_until_live() < _leaves_s)
 	if near.is_empty():
 		return spot
 	var middle: Vector3 = _boss.arena.global_position if _who == "Brindle" else _boss.arena_center() if _who == "Waking" else _boss.warden.global_position

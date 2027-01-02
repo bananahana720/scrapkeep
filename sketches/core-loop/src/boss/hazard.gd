@@ -455,6 +455,15 @@ func threat_kind() -> String:
 	return Threat.kind(type)
 
 
+# Whether the blow is running through its mark and has not come to this place in it yet.
+func still_comes_to(point: Vector3) -> bool:
+	if state != LIVE or not contains(point):
+		return false
+	if shape == Shape.LANE:
+		return lane_front >= 0.0 and lane_along(point) > lane_front
+	return shape == Shape.SECTOR and type == Threat.Type.WAVE and sweep_offset(point) > front()
+
+
 func is_hostile() -> bool:
 	return Threat.stance(color) == "hostile"
 
