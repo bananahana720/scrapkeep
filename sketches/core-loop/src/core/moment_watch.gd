@@ -90,6 +90,8 @@ var _fight_was := false
 var _finisher := ""
 var _finishers: Array = []
 var _habit := ""
+# How often this run each move has become a habit: the machines notice, then get it wrong, then stop.
+var _habit_times := {}
 var _opening_ready := 0
 # The crew's hello went up while the pilot's first words are owed, and has been neither read nor given up.
 var _hello_open := false
@@ -147,6 +149,8 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	# A crew at its trade, overheard from the ball: the machine whose trade it is has the word.
 	events.pack_idle.connect(func(kind: String, _at: Vector3): notice("pack_idle", {"by": kind}))
 	events.pack_work.connect(func(kind: String, _at: Vector3): notice("pack_work", {"by": kind}))
+	events.world_fact.connect(_on_world_fact)
+	events.pack_offshift.connect(func(kind: String, _at: Vector3): notice("pack_offshift", {"by": kind}))
 	events.bumped.connect(_on_bumped)
 	# A rescue is named by its quest; a line knows the pilot it lets out.
 	events.rescue_completed.connect(func(quest: String):
@@ -562,7 +566,9 @@ func _watch_fights() -> void:
 			_habit = _finisher
 		_finisher = ""
 	elif fighting and not _fight_was and _habit != "":
-		notice("trick_repeated", {"move": _habit, "step": "notice"})
+		var times: int = _habit_times.get(_habit, 0)
+		_habit_times[_habit] = times + 1
+		notice("trick_repeated", {"move": _habit}.merged([{"step": "notice"}, {"step": "wrong"}, {"step": "stopped"}][mini(times, 2)]))
 		_habit = ""
 	_fight_was = fighting
 
@@ -684,6 +690,7 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		_pair_done.clear()
 		_finishers.clear()
 		_habit = ""
+		_habit_times.clear()
 		_opening_ready = 0
 		_on_air = {}
 		if new_run:
@@ -700,6 +707,14 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		if CHOICES.any(func(choice): return facts.has(choice)):
 			director.notice("gave_away")
 	_keep(false)
+
+
+# A bell rung stays rung for the run; one the ball rolled past counts only where none was rung.
+func _on_world_fact(fact: String, _at: Vector3) -> void:
+	if fact == "overtime_rung":
+		RunFacts.note(_run(), "bell_rung", true, _place())
+	elif fact == "overtime_passed" and not RunFacts.happened(_run(), "bell_rung"):
+		RunFacts.note(_run(), "bell_rung", false, _place())
 
 
 func _note_warden() -> void:

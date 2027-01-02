@@ -43,6 +43,9 @@ const TOUCH_M := 2.9
 const TOUCH_GAP_S := 0.8
 # How far the ball has to be from the bell before it takes another ring, so that a bounce off it stakes nothing.
 const BELL_CLEAR_M := 9.0
+# Inside the first the ball was at the bell; outside the second, with no ring, it has rolled past.
+const PASS_NEAR_M := 20.0
+const PASS_FAR_M := 50.0
 const SLUICE_WARN_S := 4.0
 const FLOOD_S := [2.0, 3.0, 5.0, 7.0]
 const FLOOD_CARRY := 1.4
@@ -126,6 +129,7 @@ var cashed := false
 var _row := {}
 var _facing := 0.0
 var _touched := {}
+var _was_near := false
 var _bell_clear := true
 # True from the second ring on, also when an elite gives its ring back, until none is left.
 var _staked := false
@@ -215,6 +219,7 @@ func clear() -> void:
 	flood_left = 0.0
 	cashed = false
 	_touched.clear()
+	_was_near = false
 	_bell_clear = true
 	_staked = false
 	_crew.clear()
@@ -416,8 +421,14 @@ func _physics_process(delta: float) -> void:
 
 func _step_touches() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
-	if _flat(ball, _bell.global_position) > BELL_CLEAR_M:
+	var bell_off := _flat(ball, _bell.global_position)
+	if bell_off > BELL_CLEAR_M:
 		_bell_clear = true
+	if state == "offered" and rings == 0:
+		_was_near = _was_near or bell_off < PASS_NEAR_M
+		if _was_near and bell_off > PASS_FAR_M:
+			_was_near = false
+			ctx.events.world_fact.emit("overtime_passed", _bell.global_position)
 	var speed: float = ctx.player.planar_velocity().length()
 	if speed < Activities.RAM_MIN_PER_CRUISE * float(ctx.player.tuning.tier_cruise()):
 		return

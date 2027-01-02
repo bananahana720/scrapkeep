@@ -195,6 +195,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_flights()
 	_other_moments()
+	_bells()
 	_over_runs()
 	_cut_off()
 	_opening()
@@ -230,6 +231,11 @@ static func _rows(unasked := []) -> Array:
 		"needs": ["evening>=1", "not_yet=where"]})
 	rows.append({"id": "habit", "speaker": "fleet_chaser", "moment": "trick_repeated", "text": "habit", "words": 1,
 		"needs": ["move=ram", "step=notice"]})
+	for step: String in ["wrong", "stopped"]:
+		rows.append({"id": "habit." + step, "speaker": "fleet_chaser", "moment": "trick_repeated", "text": "habit." + step,
+			"words": 1, "needs": ["move=ram", "step=" + step]})
+	for i: int in 2:
+		rows.append({"id": "offshift.%d" % i, "speaker": "fleet_chaser", "moment": "pack_offshift", "text": "offshift", "words": 1})
 	for i in 3:
 		rows.append({"id": "own.%d" % i, "speaker": "sable", "moment": "own_story", "text": "own_story", "words": 1})
 	for i in 5:
@@ -467,6 +473,17 @@ func _other_moments() -> void:
 	habit[2].fighting = true
 	_play(habit, 0.2)
 	_t.check("the next crew met knows it", habit[2].lines.has("habit"), str(habit[2].lines))
+	# Two answers never follow each other, so a machine of another mind speaks in between.
+	for again: String in ["habit.wrong", "habit.stopped"]:
+		habit[2].fighting = false
+		_play(habit, 60.0, 0.1)
+		habit[0].events.pack_offshift.emit("chaser", Vector3.ZERO)
+		_play(habit, 60.0, 0.1)
+		for bout_number: int in 3:
+			_ram_bout(habit)
+		habit[2].fighting = true
+		_play(habit, 0.2)
+		_t.check("the same habit again gets the next answer: " + again, habit[2].lines.has(again), str(habit[2].lines))
 
 	var bout := _game(_profile("boss"))
 	_settle(bout)
@@ -475,6 +492,29 @@ func _other_moments() -> void:
 	bout[0].events.boss_phase_changed.emit(2, "")
 	_play(bout, 0.2)
 	_t.eq("a boss speaks at their turn, in the fight", bout[2].lines, ["boss_beat"])
+
+
+func _ram_bout(rig: Array) -> void:
+	rig[2].fighting = true
+	_play(rig, 0.2)
+	rig[0].events.enemy_struck.emit(null, "ram", 9.0)
+	rig[2].fighting = false
+	_play(rig, 12.0, 0.1)
+
+
+func _bells() -> void:
+	var rig := _game(_profile("bells"))
+	_settle(rig)
+	var run: Object = rig[0].ctx.run
+	rig[0].events.world_fact.emit("overtime_passed", Vector3.ZERO)
+	_t.check("a bell rolled past is a bell not rung", RunFacts.happened(run, "bell_rung=false"))
+	rig[0].events.world_fact.emit("overtime_rung", Vector3.ZERO)
+	_t.check("coming back to ring it counts", RunFacts.happened(run, "bell_rung"))
+	rig[0].events.world_fact.emit("overtime_passed", Vector3.ZERO)
+	_t.check("the next bell rolled past takes nothing back", RunFacts.happened(run, "bell_rung"))
+	rig[0].events.pack_offshift.emit("chaser", Vector3.ZERO)
+	_play(rig, 0.2)
+	_t.check("a machine off its shift may speak", rig[2].lines.has("offshift"), str(rig[2].lines))
 
 
 func _over_runs() -> void:
