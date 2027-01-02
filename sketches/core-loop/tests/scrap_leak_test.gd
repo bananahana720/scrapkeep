@@ -36,14 +36,13 @@ func _live(field) -> int:
 
 
 func _value_of(field) -> Array:
-	# Counting brings out what still waits.
-	var out := field as Field
-	var _all := out.count()
+	# Asked first: it brings out what still waits.
+	var cogs: int = field.cog_value()
 	var pieces := 0
 	for item in field._items:
 		if not field._cogs.has(item) and not field._value.has(item):
 			pieces += 1 + int(field._units.get(item, 0))
-	return [pieces, field.cog_value()]
+	return [pieces, cogs]
 
 
 func _check_bursts() -> void:
