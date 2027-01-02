@@ -565,13 +565,17 @@ func _run() -> void:
 	driver.index = 0
 	var fitted := driver.fit("tests/dress_wog_test.gd")
 	var base := FileAccess.get_file_as_string(fitted.get_base_dir().path_join("dress_material_test.gd"))
+	@warning_ignore("return_value_discarded")
 	t.check("a fitted test keeps its own file name", fitted.get_file() == "dress_wog_test.gd", fitted)
+	@warning_ignore("return_value_discarded")
 	t.check("the test it extends stands beside it on the shared tree",
 		base.begins_with(Driver.SHIM_EXTENDS) and FileAccess.get_file_as_string(fitted).contains(fitted.get_base_dir()))
 
 	# What one test listens with on the tree is not there for the next.
+	@warning_ignore("return_value_discarded")
 	node_added.connect(_heard_node)
 	driver._hang_up()
+	@warning_ignore("return_value_discarded")
 	t.check("a test's own ear on the tree is taken off", not node_added.is_connected(_heard_node))
 
 	quit(t.verdict())

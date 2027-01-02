@@ -346,8 +346,10 @@ func fit(rel: String) -> String:
 	if parent != null:
 		text = text.replace(parent.get_string(), 'extends "%s"' % fit(parent.get_string(1)))
 	var copy := "user://shared_start/%d/%s" % [index, rel]
+	@warning_ignore("return_value_discarded")
 	DirAccess.make_dir_recursive_absolute(copy.get_base_dir())
 	var file := FileAccess.open(copy, FileAccess.WRITE)
+	@warning_ignore("return_value_discarded")
 	file.store_string(text)
 	file.close()
 	return copy
