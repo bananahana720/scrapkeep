@@ -58,6 +58,10 @@ func hide_line() -> void:
 
 
 func _process(delta: float) -> void:
+	_show(delta)
+
+
+func _show(delta: float) -> void:
 	var from: Vector3 = _unit.anchor()
 	if _broken < 0.0:
 		_end = _player.shown_position()

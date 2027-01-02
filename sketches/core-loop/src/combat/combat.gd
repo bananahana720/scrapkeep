@@ -2300,6 +2300,7 @@ func _physics_process(delta: float) -> void:
 	var cadence_rate: float = _rate(weapon) if not is_cards and not is_lob and p != null else 0.0
 	# Before any tool goes off, or the same press would wreck the machine that it is to throw.
 	machine_throw.step(delta)
+	machine_throw.quiet_the_gun()
 	if intent.fire_pressed and ctx.player.gun_silent():
 		_refuse_cast(AbilityState.WEAPON, "jammed")
 	if intent.fire_pressed and _carrying():
@@ -2310,6 +2311,9 @@ func _physics_process(delta: float) -> void:
 	_handle_mech_events(weapon)
 	if _overclock_left > 0.0 and not shots.is_empty():
 		shots = _apply_overclock_shots(shots, p)
+	var fitted: Node = ctx.build
+	if fitted != null and not shots.is_empty() and fitted.has_method("on_shots"):
+		fitted.call("on_shots", shots)
 	if is_cards:
 		_step_cards(delta, shots)
 	elif is_lane:
@@ -4823,7 +4827,9 @@ func _step_cannon(delta: float) -> void:
 	_step_cannon_exposure()
 	_step_cannon_recoil_airborne(delta)
 	_step_cannon_piton()
-	_lane_rolled = minf(_lane_rolled + ctx.player.planar_velocity().length() * delta, Weapons.LOAD_METRES)
+	# What calls a lane faster loads a rolling gun faster; what calls it slower takes nothing from the load.
+	var load_rate := maxf(1.0, _rate(Weapons.CANNON_LANE) / float(Weapons.BASE[Weapons.CANNON_LANE]["rate"]))
+	_lane_rolled = minf(_lane_rolled + ctx.player.planar_velocity().length() * delta * load_rate, Weapons.LOAD_METRES)
 	_track_wake()
 	_step_cannon_paint()
 	if ctx.player.abilities.selected == AbilityState.LINE and ctx.player.abilities.id_of(AbilityState.LINE) == "cannon_lane_charge" and ctx.player.kit.hooked:

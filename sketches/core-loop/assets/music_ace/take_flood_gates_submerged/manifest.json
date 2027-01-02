@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-flood-gates-submerged-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-flood-gates-submerged-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_flood_gates_submerged.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-flood-gates-submerged-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_flood_gates_submerged.wav",
    "bpm_before": 129.0,
    "bpm_after": 129.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_flood_gates_submerged/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_flood_gates_submerged/drums.wav",
      "sha256": "a9352fb61fb665620d4b4f9337500a224600e7e69663249d0c74060bd32843fe"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_flood_gates_submerged/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_flood_gates_submerged/bass.wav",
      "sha256": "8ab2443d608ebdbb42187e470a3a4be0c8055bfc54d66470a45e7d62ce6cdf16"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_flood_gates_submerged/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_flood_gates_submerged/other.wav",
      "sha256": "f2c65e459a8b03721e8c83ff35c941636b234a6f599e0bc012db697b7d9c35c4"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_flood_gates_submerged/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_flood_gates_submerged/vocals.wav",
      "sha256": "e5a30e4da9b5324724babf6c917a7f103e98e386ba1a303495bc7a3fb661e8a3"
     }
    },

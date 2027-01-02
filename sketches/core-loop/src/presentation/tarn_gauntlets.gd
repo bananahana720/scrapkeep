@@ -260,7 +260,7 @@ func step(delta: float, speed: float, reduced: bool, stroke: Vector2, phase: flo
 	# Match the vane carriage as the pod turns broadside under the camera.
 	var carriage := Basis.IDENTITY
 	var bank := _arms[0].get_parent() as Node3D
-	if is_instance_valid(_vanes) and _vanes.is_visible_in_tree():
+	if is_instance_valid(_vanes):
 		carriage = bank.global_basis.inverse() * _vanes.global_basis
 	for index in 2:
 		var side := index * 2 - 1

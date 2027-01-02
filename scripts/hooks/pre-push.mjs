@@ -6,10 +6,11 @@ import os from "node:os";
 import path from "node:path";
 import { judgeRuns, readRuns, saySha } from "../ci-state.mjs";
 import { filterFormatTargets } from "../ci/format-changed.mjs";
+import { isMeasured } from "../ci/size-limits.mjs";
 import { lastPushed, localCommits, refusePush } from "../commit-identity.mjs";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
 import { REPO_ROOT, isMain } from "../lib/cli.mjs";
-import { gitLines } from "../lib/git.mjs";
+import { gitLines, gitOptional } from "../lib/git.mjs";
 import { holdsNeverPublic } from "../lib/never-public.mjs";
 import { loadPrivateWords, scanCommits } from "../lib/private-words.mjs";
 import { takePlace } from "../lib/push-places.mjs";
@@ -19,9 +20,11 @@ import { NOT_COMPLETE } from "../load-check.mjs";
 import { lostAssets } from "../merge-lost-assets.mjs";
 
 const root = REPO_ROOT;
+const TRUNK_HERE = "origin/t3/trunk";
 const ZERO_SHA = "0000000000000000000000000000000000000000";
 export const HOOK_BUDGET_S = 60;
 export const HIGH_LOAD_RATIO = 0.5;
+const GUARDS_MS = 20_000;
 
 export function isHighLoad({ loadStart, loadEnd, cpus }) {
   if (!Number.isFinite(cpus) || cpus <= 0) return false;
@@ -243,6 +246,25 @@ function binPath(name, cwd = root) {
   );
 }
 
+export function missingGuards(output) {
+  const said = String(output ?? "");
+  if (!/^(?:PASS|FAIL) tests say what they guard/m.test(said)) return null;
+  return [...said.matchAll(/^ {2}to say: (.+)$/gm)].map(([, line]) => line);
+}
+
+// quirk: the check reads the files that lie here, so it speaks only for a push of the commit that is checked out.
+export function guardsBase(unpublished, { cwd = root, lines = gitLines } = {}) {
+  const at = (ref) => {
+    try {
+      return lines(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd })[0] ?? null;
+    } catch {
+      return null;
+    }
+  };
+  const tip = unpublished[0]?.split("..").at(-1);
+  return tip && at(tip) === at("HEAD") && at("origin/t3/trunk") ? "origin/t3/trunk" : null;
+}
+
 export function executeHookPlan(
   plan,
   {
@@ -356,6 +378,17 @@ export function executeHookPlan(
     if (!r.ok) ok = false;
   }
 
+  if (plan.sizesAgainst) {
+    ranLabels.push("size-limits");
+    const r = runStep(
+      "size-limits",
+      process.execPath,
+      [path.join(cwd, "scripts/ci/size-limits.mjs"), "--base", plan.sizesAgainst],
+      { cwd, spawn },
+    );
+    if (!r.ok) ok = false;
+  }
+
   if (plan.goneSince) {
     ranLabels.push("gone-names");
     const r = runStep(
@@ -365,6 +398,21 @@ export function executeHookPlan(
       { cwd, spawn },
     );
     if (!r.ok) ok = false;
+  }
+
+  if (plan.guardsSince) {
+    const args = ["--guards-only", "--base", plan.guardsSince];
+    const ran = spawn(process.execPath, [path.join(cwd, "scripts/sketch-fast.mjs"), ...args], {
+      cwd,
+      encoding: "utf8",
+      timeout: GUARDS_MS,
+    });
+    const missing = missingGuards(ran.stdout);
+    // quirk: GitHub compares with the pull request's own base and without files git does not know, so this may speak of a
+    // quirk: line that is fine there. It tells and holds nothing back.
+    const found = missing?.length ? `${missing.length} to say, compared with the trunk` : "";
+    ranLabels.push(missing ? `test-guards${found && `(${found})`}` : "test-guards(not read)");
+    for (const line of missing ?? []) errLog(`pre-push[test-guards]: ${line}`);
   }
 
   if (plan.scripts?.length > 0) {
@@ -501,6 +549,11 @@ if (isMain(import.meta.url)) {
     }
 
     const plan = planHookChecks(files);
+    if (
+      files.some(isMeasured) &&
+      gitOptional(["rev-parse", "--verify", "-q", TRUNK_HERE], { cwd: root })
+    )
+      plan.sizesAgainst = TRUNK_HERE;
     // quirk: a merge of the trunk changes hundreds of scripts that were loaded when they were
     // quirk: pushed there, so only what these commits wrote themselves is loaded again.
     // quirk: a merge can take a name away or bring a use of one, with no script of its own written.
@@ -510,6 +563,7 @@ if (isMain(import.meta.url)) {
     }
     const written = writtenFiles(unpublished);
     plan.scripts = plan.scripts.filter((file) => written.has(file));
+    if (plan.scripts.length) plan.guardsSince = guardsBase(unpublished);
     const named = checkPushedIdentity(unpublished);
     const clean = checkPushedPrivate(unpublished);
     const ready =

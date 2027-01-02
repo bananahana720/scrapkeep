@@ -204,6 +204,11 @@ func tick(delta: float, in_flight := false) -> float:
 	return end() if left_s <= 0.0 else 0.0
 
 
+# How near the running mode is to its peak, from 0 to 1. Without a mode it is 0.
+func peak_share() -> float:
+	return clampf(wrecks / PEAK_WRECKS, 0.0, 1.0) if phase == MODE else 0.0
+
+
 # How much of its time the running chain, mode or peak still has, from 1 down to 0. Without a chain it is 1.
 func time_share() -> float:
 	if phase != NONE:

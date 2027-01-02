@@ -57,5 +57,24 @@
 		{"id": "raft_mid", "at": [-200, -160]},
 		{"id": "drum_mid", "at": [40, 168]},
 		{"id": "yard_turn", "at": [-32, -176]}
+	],
+	"park_kilns": [
+		"dragon_road",
+		"glass_hall_floor",
+		{"id": "blue_run", "at": [230, -22]},
+		{"id": "ring_lane", "at": [0, -214]},
+		"west_pan_10",
+		"box_yard",
+		{"id": "ash_road", "at": [-240, 190]}
+	],
+	"park_track": [
+		"seesaw",
+		{"id": "casting_lane", "at": [178, 0]},
+		"runner_corner",
+		{"id": "north_lane", "at": [22, 260]},
+		"star_hill",
+		"hill_road",
+		"bell_stair",
+		"back_road"
 	]
 }

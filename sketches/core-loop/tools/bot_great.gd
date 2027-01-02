@@ -26,12 +26,17 @@ const FIRE_BELOW_M := 45.0
 const FIRE_HEAT := 0.6
 const OUT_OF_LINE_M := 3.0
 
-var driver: BotDriver
+var driver: BotDriver:
+	get:
+		var there: BotDriver = _driver.get_ref()
+		return there
+# The driver holds this one, so this one only knows of it: two that hold each other are never let go.
+var _driver: WeakRef
 var _boost_wait := 0.0
 
 
 func _init(driver_ref: BotDriver) -> void:
-	driver = driver_ref
+	_driver = weakref(driver_ref)
 
 
 func step(boss: GreatBoss, delta: float) -> void:

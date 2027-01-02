@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-hanging-by-a-thread-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-hanging-by-a-thread-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_hanging_by_a_thread.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-hanging-by-a-thread-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_hanging_by_a_thread.wav",
    "bpm_before": 172.98,
    "bpm_after": 172.01,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_hanging_by_a_thread/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_hanging_by_a_thread/drums.wav",
      "sha256": "61170d19dec57bad106f93e5e5cb470b185ea75a2a7df86497a71b4bec5bbed6"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_hanging_by_a_thread/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_hanging_by_a_thread/bass.wav",
      "sha256": "60f34572da65efa25ae38b03221b498445625d5aede31f6961bb988d0b83a444"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_hanging_by_a_thread/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_hanging_by_a_thread/other.wav",
      "sha256": "82300764b72b889347de1dd4441caa593fcb97438aa06178918444f8a5725d09"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_hanging_by_a_thread/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_hanging_by_a_thread/vocals.wav",
      "sha256": "59c897538a60d77cdfb2c48d7015a11d4293100fde238d6c65d4db4a20c4e895"
     }
    },

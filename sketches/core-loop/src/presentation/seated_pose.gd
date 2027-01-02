@@ -1,7 +1,7 @@
 extends SkeletonModifier3D
 # A pilot sitting after work: their own way of sitting and one thing they do now and then, both rows
 # of bone rotations, with what they hold. Alive, they also breathe, blink, turn their head to whoever
-# is speaking and flick an ear or a tail once. With reduced motion only the breath is left.
+# is speaking and flick an ear or a tail now and then. With reduced motion only the breath is left.
 
 const Reactions := preload("res://src/presentation/pilot_reactions.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -104,6 +104,10 @@ const FLICK_AT := 2.4
 const FLICK_S := 0.6
 const FLICK := deg_to_rad(24.0)
 const PERK_S := 1.5
+# An ear or a tail nods this share of a perk later than the head.
+const NOD_LATE := 0.05
+const OUT_FROM := 0.3
+const OUT_TO := 0.7
 
 var pilot_id := ""
 var place := 0
@@ -243,9 +247,15 @@ func _process_modification() -> void:
 			_turn(skeleton, "spine_01", right, deg_to_rad(11.0) * tall)
 			_turn(skeleton, "spine_02", right, deg_to_rad(8.0 + 4.0 * nod) * tall)
 			_turn(skeleton, "head", right, deg_to_rad(6.0) * tall - deg_to_rad(15.0) * nod)
-			_turn(skeleton, String(FLICKS[pilot_id]), up, FLICK * nod * 0.8)
+			var trail := 0.0 if calm or t < NOD_LATE else sin((t - NOD_LATE) * TAU * 2.5) * tall
+			_turn(skeleton, String(FLICKS[pilot_id]), up, FLICK * trail * 0.8)
 		_flick(skeleton, up, fore)
-	var held := String(HELD.get(HABITS[pilot_id][1 if w > 0.5 else 0], ""))
+	# What only the second move holds comes out of the closed hand on the way there, and goes back into it.
+	var before := String(HELD.get(HABITS[pilot_id][0], ""))
+	var held := String(HELD.get(HABITS[pilot_id][1], "")) if w > 0.0 else before
+	var out := 1.0 if held == before else smoothstep(OUT_FROM, OUT_TO, w)
+	if out < 0.01:
+		held = before
 	_hands = skeleton.global_transform * _between(skeleton)
 	_show(held if held != _lent else "")
 	if held != "":
@@ -253,7 +263,7 @@ func _process_modification() -> void:
 		var at := skeleton.get_bone_global_pose(skeleton.find_bone("hand.R")).origin
 		if held in ["bowl", "washer", "cable"]:
 			at = _between(skeleton)
-		item.transform = Transform3D(Basis.looking_at(fore, up), at)
+		item.transform = Transform3D(Basis.looking_at(fore, up).scaled(Vector3.ONE * out), at)
 
 
 func _between(skeleton: Skeleton3D) -> Vector3:
@@ -288,8 +298,9 @@ func _look(delta: float) -> void:
 
 
 func _flick(skeleton: Skeleton3D, up: Vector3, fore: Vector3) -> void:
-	var u := (clock - FLICK_AT - place * 1.7) / FLICK_S
-	if calm or u <= 0.0 or u >= 1.0:
+	var since := clock - FLICK_AT - place * 1.7
+	var u := fposmod(since, CYCLE) / FLICK_S
+	if calm or since <= 0.0 or u >= 1.0:
 		return
 	var bone := String(FLICKS[pilot_id])
 	_turn(skeleton, bone, up if bone.begins_with("tail") else fore, sin(u * PI) * FLICK * (0.4 if bone == "head" else 1.0))

@@ -74,6 +74,9 @@ const HIT_SHOWN_STEPS := 3
 # It is asked every tenth step.
 const WALL_SEEN_M := 2.0
 const WALL_KEPT_M := 3.0
+const WALL_UP := 0.5
+# Between two times it is asked it goes no farther than this. Whoever is farther off was put there.
+const UNASKED_M := 4.0
 # So far from the ground's own height a floor is a built one. On a steep slope a round hull stands up to half of it off.
 const BUILT_M := 0.8
 # A floor so much higher than the ground under it is a built one. It is looked for from so far over a head, this far ahead.
@@ -175,7 +178,7 @@ const OWN_FAR_MOVES := [
 ]
 # These hover or live in the ground. All others stand on what is built.
 const OFF_THE_GROUND := [
-	"res://src/combat/burrower.gd", "res://src/combat/kite_drone.gd", "res://src/combat/lamp_swarm.gd", "res://src/combat/pit_jaw.gd",
+	"res://src/combat/burrower.gd", "res://src/combat/kite_drone.gd", "res://src/combat/pit_jaw.gd",
 	"res://src/combat/swarm_remnant.gd", "res://src/combat/winch_drone.gd",
 ]
 static var _attack_serial := 0
@@ -2037,6 +2040,15 @@ func _flat_to_ball() -> Vector3:
 	return to
 
 
+# Where the mark of an elite's trick is laid. Ask once for each mark: it looks for walls round the ball.
+func _trick_laid(row: Dictionary, drawn_m: float) -> Dictionary:
+	@warning_ignore("unsafe_method_access")
+	return _EliteAffixes.laid(row, global_position, _ball(), drawn_m, target.can_roll if target.has_method("can_roll") else Callable(),
+		target.planar_velocity() if target.has_method("planar_velocity") else Vector3.ZERO,
+		target.room_past if target.has_method("room_past") else Callable(),
+		(func(at: Vector3) -> float: return Telegraph.ground_under(terrain, at)) if terrain != null else Callable())
+
+
 # Something a pack does at its nest until one of them notices the ball. The
 # scene moves the body; nothing here does while it lasts.
 func can_work() -> bool:
@@ -2200,7 +2212,10 @@ func _own_place(away: Vector3) -> Vector3:
 			continue
 		var side := off / gap if gap > 0.1 else away.cross(Vector3.UP) * (1.0 if _unit_serial > serial else -1.0)
 		push += side * (least - gap) * BACKS_OFF / APART_M
-	push -= away * minf(0.0, push.dot(away))
+	var inward := minf(0.0, push.dot(away))
+	push -= away * inward
+	# Pushed straight towards the stall it goes round, or it would stand in the other one until chance sets it free.
+	push -= push.normalized() * inward
 	var ball := (global_position - _ball()) * Vector3(1, 0, 1)
 	if ball.length() < ROUND_BALL_M:
 		push -= ball.normalized() * minf(0.0, push.dot(ball.normalized()))
@@ -2545,10 +2560,12 @@ func _committed() -> bool:
 
 # Its way with something solid square in front of it: along that, always to the same side, until it is past.
 # While the ball passes through it, it keeps the way that takes it off the ball.
+# In a quiet stall's room that side is the one that leads out. At the room's edge only its neighbours push it, and it gives way.
 func _round_block(way: Vector3, delta: float) -> Vector3:
 	var pace := Vector2(way.x, way.z).length()
+	var out := (global_position - _stall) * Vector3(1, 0, 1) if _stall.is_finite() else Vector3.ZERO
 	# One that steps off the ball walks the short way out, though a wall stands there.
-	if pace < 0.5 or _committed() or _off_ball:
+	if pace < 0.5 or _committed() or _off_ball or out.length() > _stall_room:
 		_skirt_left = 0.0
 		return way
 	_skirt_left -= delta
@@ -2560,6 +2577,8 @@ func _round_block(way: Vector3, delta: float) -> Vector3:
 			var wall := Vector3(hit.get_normal().x, 0.0, hit.get_normal().z)
 			if hit.get_normal().y < 0.5 and hit.get_collider() is StaticBody3D and -way.dot(wall.normalized()) > pace * SQUARE_ON:
 				_skirt = wall.normalized().cross(Vector3.UP if _unit_serial % 2 == 0 else Vector3.DOWN)
+				if _skirt.dot(out) < 0.0:
+					_skirt = -_skirt
 				_skirt_left = _skirt_next
 				_skirt_next = minf(_skirt_next * 2.0, SKIRT_S.y)
 				break
@@ -3412,6 +3431,10 @@ func elite_warning() -> bool:
 	return is_instance_valid(_elite_warn)
 
 
+func elite_mark() -> Node3D:
+	return _elite_warn if elite_warning() else null
+
+
 func _clear_elite_warning() -> void:
 	if is_instance_valid(_elite_warn):
 		_elite_warn.queue_free()
@@ -3432,20 +3455,18 @@ func _step_elite_attack(dt: float) -> void:
 		return
 	_elite_rest -= dt
 	var heading := _flat_to_ball()
-	if _elite_rest > 0.0 or heading.length_squared() > 324.0 or not _AttackBudget.ask_elite(self, float(row.warn_seconds)):
+	if _elite_rest > 0.0 or heading.length() > _EliteAffixes.range_of(row) or not _AttackBudget.ask_elite(self, float(row.warn_seconds)):
 		return
 	heading = heading.normalized() if heading.length_squared() > 0.01 else -global_basis.z
 	var at := global_position
 	if row.telegraph == Threat.Type.LANE:
 		if row.behaviour == "arc_fence":
-			heading = Vector3(-heading.z, 0.0, heading.x)
-			at = _ball() - heading * float(row.length) * 0.5
+			var fence := _trick_laid(row, float(row.width) * 0.5)
+			heading = fence.along
+			at = fence.at
 		_elite_warn = Telegraph.lane(world_root, terrain, row.telegraph, at, heading, row.length, row.width, row.reach)
 	else:
-		if row.behaviour in ["target_stamp", "burrow_ambush", "line_snare"]:
-			at = _ball()
-		elif row.has("offset"):
-			at -= heading * float(row.offset)
+		at = at - heading * float(row.offset) if row.has("offset") else _trick_laid(row, row.radius).at
 		_elite_warn = Telegraph.ring(world_root, terrain, row.telegraph, at, row.radius, row.reach)
 	_elite_warn.mechanic_tag = row.mechanic_tag
 	_elite_warn.warn_seconds = row.warn_seconds
@@ -3699,15 +3720,47 @@ func _wall_ahead() -> bool:
 	var at := global_position
 	# One a wall holds goes nowhere, but it knows where it wants to go. In the middle rank only the table knows that.
 	var way := _lod_steer if lod_tier == LodTier.NEAR else at - _asked_at
+	var from := _asked_at
 	_asked_at = at
 	way.y = 0.0
+	# It was asked at `from` as well, and no step since then has looked for walls.
+	if _whole and lod_tier == LodTier.MID and from.distance_to(at) < UNASKED_M and _wall_between(from, at):
+		global_position = from
+		_asked_at = from
+		soa_dirty = true
+		return true
+	# Along a wall there is none ahead, but the next step may turn to the ball.
+	if target != null and _wall_between(at, at + _flat_to_ball().normalized() * _sees_walls_m()):
+		return true
 	if way.length_squared() < 0.0001:
 		return _floor_ahead(Vector3.ZERO)
-	if _floor_ahead(way.normalized()):
-		return true
-	var reach := radius + (WALL_KEPT_M if lod_tier == LodTier.NEAR else WALL_SEEN_M)
-	var ray := PhysicsRayQueryParameters3D.create(at, at + way.normalized() * reach, 1)
-	return not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	return _floor_ahead(way.normalized()) or not _met(at, at + way.normalized() * _sees_walls_m()).is_empty()
+
+
+# The height of a built floor under one that hovers, or -INF over bare ground. The crowd's step knows only the ground.
+func _over_deck(at: Vector3) -> float:
+	if terrain == null:
+		return -INF
+	var low := _ground_below(at) + FLOOR_OVER_M
+	var down := PhysicsRayQueryParameters3D.create(Vector3(at.x, maxf(at.y, low) + FLOOR_LOOK_M, at.z), Vector3(at.x, low, at.z), 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(down)
+	# What it finds over the drone is a ceiling.
+	return hit["position"].y if not hit.is_empty() and hit["position"].y <= at.y else -INF
+
+
+func _sees_walls_m() -> float:
+	return radius + (WALL_KEPT_M if lod_tier == LodTier.NEAR else WALL_SEEN_M)
+
+
+# A slope it can walk up is none.
+func _wall_between(from: Vector3, to: Vector3) -> bool:
+	var hit := _met(from, to)
+	var up: Vector3 = hit.get("normal", Vector3.UP)
+	return up.y < WALL_UP
+
+
+func _met(from: Vector3, to: Vector3) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
 
 
 func _apply_near_looks() -> void:
@@ -4409,6 +4462,11 @@ static func _is_custom_mid_script(script: Script) -> bool:
 ## Whether a body far from the ball may go by the shared far move: no script of its own changes how it moves.
 static func is_standard_far_script(script: Script) -> bool:
 	return not _is_one_of(script, OWN_FAR_MOVES)
+
+
+# It hovers or lives in the ground, so it sets its own height in every step.
+func keeps_height() -> bool:
+	return _is_one_of(get_script(), OFF_THE_GROUND)
 
 
 static func _is_one_of(script: Script, paths: Array) -> bool:

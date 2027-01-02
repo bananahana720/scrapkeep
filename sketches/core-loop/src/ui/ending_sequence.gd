@@ -7,6 +7,11 @@ const Worlds := preload("res://src/core/worlds.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
+const Spring := preload("res://src/core/spring.gd")
+# It hangs back by a fifth of a second and never by more than this many metres.
+const FOLLOW_SPRING := 100.0
+const FOLLOW_DAMP := 20.0
+const FOLLOW_MAX := 1.2
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
 const QUIET_GUN_PATH := "res://src/presentation/quiet_gun.gd"
 const EndingStage := preload("res://src/presentation/ending_stage.gd")
@@ -56,6 +61,10 @@ var built_late := 0
 var supper: Node3D
 var shell: Node3D
 var companion: Node3D
+var _follow_goal := Vector3.ZERO
+var _follow_speed := Vector3.ZERO
+var _followed_at := 0.0
+var _new_picture := true
 var _scene: Node3D
 var _environment: Environment
 var _sun: DirectionalLight3D
@@ -451,6 +460,7 @@ func _snapshot(source: Node, parent: Node3D, root := false) -> void:
 		mesh.mesh = source.mesh
 		mesh.skin = source.skin
 		mesh.skeleton = source.skeleton
+		mesh.lod_bias = (source as MeshInstance3D).lod_bias
 		if mesh.mesh != null:
 			for i in mini(mesh.mesh.get_surface_count(), source.get_surface_override_material_count()):
 				var material: Material = source.get_surface_override_material(i)
@@ -576,7 +586,31 @@ func _frame(picture: Node3D, t: float, p: float) -> void:
 	camera.look_at(picture.camera_look)
 	camera.fov = picture.fov
 	picture.advance(t, clampf(p, 0.0, 1.0))
-	companion.position = shell.position + Vector3(-2.6, -0.2, 1.4)
+	follow(shell.position + Vector3(-2.6, -0.2, 1.4))
+
+
+# It comes after the ball and swings in beside it. A new picture, a jump in time or reduced motion puts it there.
+func follow(goal: Vector3) -> void:
+	var late := elapsed - _followed_at
+	_followed_at = elapsed
+	if _new_picture or late < 0.0 or late > 0.25 or UiTokens.reduced_motion:
+		companion.position = goal
+		_follow_speed = Vector3.ZERO
+		_follow_goal = goal
+		_new_picture = false
+		return
+	if late == 0.0:
+		return
+	var goes := (goal - _follow_goal) / late
+	var swing := Spring.over(FOLLOW_SPRING, FOLLOW_DAMP, late)
+	var behind := companion.position - _follow_goal
+	# The goal runs on at an even speed through the tick, so the spring hangs behind it by the same at every frame rate.
+	var hang := -goes * FOLLOW_DAMP / FOLLOW_SPRING
+	var off := behind - hang
+	var speed := _follow_speed - goes
+	companion.position = goal + (hang + off * swing.x + speed * swing.y).limit_length(FOLLOW_MAX)
+	_follow_speed = off * swing.z + speed * swing.w + goes
+	_follow_goal = goal
 
 
 func _advance_supper(at: float) -> void:
@@ -638,6 +672,7 @@ func _world_order() -> Array[int]:
 
 func _enter_world(index: int) -> void:
 	world_index = index
+	_new_picture = true
 	for i in worlds.size():
 		worlds[i].visible = i == index
 	_light(worlds[index].row["light"])

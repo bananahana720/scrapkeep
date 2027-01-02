@@ -23,6 +23,7 @@ import { shuffleFiles } from "./ci/node-tests.mjs";
 import { guardsOf, readTests } from "./ci/change-fit.mjs";
 import { judgePlantRun } from "./plant-lines.mjs";
 import {
+  needsPlace,
   CAT_FILE_MAX_BUFFER,
   catFileBatch,
   checksRemovedFromGit,
@@ -34,6 +35,7 @@ import {
   mergedBranch,
   carriedPrs,
   failingChecks,
+  toldReds,
   hygieneFindings,
   addFitting,
   guardFindings,
@@ -45,6 +47,8 @@ import {
   pullTimeoutMs,
   guardsOnly,
   slowNewTests,
+  standingTests,
+  slowTestsVerdict,
   bridgeFindings,
   uncommittedCode,
   unseenWork,
@@ -403,10 +407,33 @@ test("failing checks are named by their bracket label, so measured values do not
   ]);
 });
 
+test("a node Godot named by its counter is the same failing check in every run, and one more is new", () => {
+  const fails = (...ids) =>
+    failingChecks(ids.map((id) => `[park @Node3D@${id} is open] 1 m -> FAIL\n`).join(""));
+  assert.deepEqual(fails(8317), fails(8255));
+  assert.deepEqual(fails(8317, 9000), ["park @Node3D@ is open", "park @Node3D@ is open (2)"]);
+});
+
 test("a failing check keeps its name when what it measured runs over several lines", () => {
   const output =
     "[first] fine -> PASS\n[what the win brings is the same] \n quick { 1 }\n slow  { 2 } -> FAIL\n[open]\nWARNING: x\nplain 3 -> FAIL\n";
   assert.deepEqual(failingChecks(output), ["plain 3", "what the win brings is the same"]);
+});
+
+test("a red run tells each red check with what it measured, or why none is red, within limits", () => {
+  const told = (output) => toldReds({ output, reason: "exit 1" });
+  assert.deepEqual(told("[a] fine -> PASS\n[b] median 48.5 s -> FAIL\r\n"), [
+    "[b] median 48.5 s -> FAIL",
+  ]);
+  assert.deepEqual(told("[same]\n quick { 1 }\n slow { 2 } -> FAIL\n"), [
+    "[same] quick { 1 } slow { 2 } -> FAIL",
+  ]);
+  assert.deepEqual(told("[a] fine -> PASS\n"), ["no check is red: exit 1"]);
+  const many = told(
+    Array.from({ length: 20 }, (_, i) => `[c${i}] ${"x".repeat(999)} -> FAIL`).join("\n"),
+  );
+  assert.deepEqual([many.length, many.at(-1)], [13, "and 8 more"]);
+  assert.ok(many[0].length <= 300 && many[0].endsWith("-> FAIL"), many[0]);
 });
 
 test("hygiene fails added symlinks, root files and new top-level folders only", () => {
@@ -631,6 +658,7 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shuffle: false,
     seed: null,
     ciGodotOnly: false,
+    joined: false,
     shard: null,
     pre: [],
     tests: [],
@@ -644,6 +672,7 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
   assert.equal(parseArgs(["--base", "stage/alpha-w17", "--budget", "600"]).budgetS, 600);
   assert.throws(() => parseArgs(["--budget", "0"]));
   assert.equal(parseArgs(["--ci-godot-only"]).ciGodotOnly, true);
+  assert.equal(parseArgs(["--joined"]).joined, true);
   assert.deepEqual(parseArgs(["--shard", "1/2"]).shard, { index: 1, total: 2 });
   assert.deepEqual(parseArgs(["--shard", "2/2", "--ci-godot-only", "--width", "4"]), {
     base: "origin/t3/trunk",
@@ -657,6 +686,7 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shuffle: false,
     seed: null,
     ciGodotOnly: true,
+    joined: false,
     shard: { index: 2, total: 2 },
     pre: [],
     tests: [],
@@ -668,6 +698,13 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
   assert.throws(() => parseArgs(["--shard", "0/2"]), /out of range/);
   assert.throws(() => parseArgs(["--shard", "3/2"]), /out of range/);
   assert.throws(() => parseArgs(["--width", "0"]), /positive integer/);
+  assert.equal(parseArgs(["--guards-only", "--base", "x"]).guardsOnly, true);
+  for (const playing of [
+    ["--test", "a_test"],
+    ["--shard", "1/2"],
+    ["--full", "a.txt"],
+  ])
+    assert.throws(() => parseArgs([...playing, "--guards-only"]), /plays no game/);
   assert.deepEqual(parseArgs(["--test", "a_test", "--test", "b_*"]), {
     base: "origin/t3/trunk",
     budgetS: 900,
@@ -680,6 +717,7 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
     shuffle: false,
     seed: null,
     ciGodotOnly: false,
+    joined: false,
     shard: null,
     pre: [],
     tests: ["a_test", "b_*"],
@@ -1532,6 +1570,118 @@ process.exit(bad ? 1 : 0);
   }
 });
 
+test("a planted run ends once every check it names is red, and only where that settles the verdict", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fast-plants-early-"));
+  try {
+    const sketch = path.join(dir, "sketches/core-loop");
+    mkdirSync(path.join(sketch, "tests/support"), { recursive: true });
+    const shared = `const T := preload("res://tests/support/t.gd")\nfunc end():\n\tquit(_t.verdict())\n`;
+    const sources = {
+      settled: shared,
+      half: shared,
+      broken: shared,
+      own_ending: shared.replace("_t.verdict()", "1 if failed else 0"),
+      plants_errors: shared,
+      starts_program: `${shared}const Child := preload("res://tests/support/child.gd")\n`,
+    };
+    for (const [name, source] of Object.entries(sources)) {
+      const smoke = name === "plants_errors" ? "# smoke: script-errors=1\n" : "";
+      const named = name === "half" ? "[the wall holds], [the roof holds]" : "[the wall holds]";
+      writeFileSync(
+        path.join(sketch, `tests/${name}_test.gd`),
+        `${smoke}extends SceneTree\n# PLANT --plant-a -> ${named}\n${source}`,
+      );
+    }
+    writeFileSync(
+      path.join(sketch, "tests/support/child.gd"),
+      "func start():\n\tOS.create_process(engine, [])\n",
+    );
+    const fake = path.join(dir, "godot.mjs");
+    // quirk: a planted run that plays to its end leaves a file; one that was cut short leaves none.
+    writeFileSync(
+      fake,
+      `#!${process.execPath}
+import { mkdirSync, writeFileSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
+const args = process.argv;
+if (args.includes("--import")) {
+  mkdirSync(args[args.indexOf("--path") + 1] + "/.godot", { recursive: true });
+  process.exit(0);
+}
+const name = /(\\w+)_test\\.gd/.exec(args[args.indexOf("--script") + 1])[1];
+const bad = args.includes("--plant-a");
+const scriptError = () => console.error("SCRIPT ERROR: planted");
+console.log("[the wall holds] -> " + (bad ? "FAIL" : "PASS"));
+if (bad) {
+  if (name === "broken") {
+    await sleep(100); // quirk: waits: the error has to come after the red, inside the lane's short wait
+    scriptError();
+  }
+  await sleep(name === "settled" ? 10_000 : 1500); // quirk: waits: this is the rest of the game that the lane may cut
+  writeFileSync(${JSON.stringify(dir)} + "/" + name + ".ended", "");
+}
+if (name === "plants_errors") scriptError();
+console.log("[the roof holds] -> PASS");
+console.log(name + "_test: " + (bad ? "FAIL" : "PASS") + " (2 checks)");
+process.exit(bad ? 1 : 0);
+`,
+      { mode: 0o755 },
+    );
+    const git = (...args) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir });
+    git("init", "-q");
+    symlinkSync(new URL(".", import.meta.url), path.join(dir, "scripts"), "dir");
+    git("add", "sketches");
+    git("commit", "-qm", "test", "--no-gpg-sign");
+    const lane = spawnSync(
+      process.execPath,
+      [
+        "--preserve-symlinks",
+        "--preserve-symlinks-main",
+        "scripts/sketch-fast.mjs",
+        ...Object.keys(sources).flatMap((name) => ["--test", `tests/${name}_test.gd`]),
+        "--width",
+        "6",
+      ],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        timeout: 30_000,
+        env: {
+          ...process.env,
+          GODOT_BIN: fake,
+          SCRAPKEEP_LOCK_DIR: dir,
+          SCRAPKEEP_QUIET_DIR: dir,
+          TMPDIR: dir,
+        },
+      },
+    );
+    const verdicts = Object.fromEntries(
+      Object.keys(sources).map((name) => [
+        name,
+        [
+          new RegExp(`(PASS|FAIL) plant tests/${name}_test\\.gd`).exec(lane.stdout)?.[1],
+          existsSync(path.join(dir, `${name}.ended`)) ? "whole" : "cut",
+        ].join(" "),
+      ]),
+    );
+    assert.deepEqual(
+      verdicts,
+      {
+        settled: "PASS cut",
+        half: "FAIL whole",
+        broken: "FAIL cut",
+        own_ending: "PASS whole",
+        plants_errors: "PASS whole",
+        starts_program: "PASS whole",
+      },
+      lane.stdout + lane.stderr,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("an ordinary red is compared with a fresh merge base and a script error ends the lane at once", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "fast-clean-base-"));
   try {
@@ -1626,6 +1776,7 @@ process.exit(bad ? 1 : 0);
       assert.equal(run.status, 1, run.stdout + run.stderr);
       assert.match(run.stdout, expected);
       assert.match(run.stdout, /isolated_test.gd: pr-red/);
+      assert.match(run.stdout, /^ {2}red in tests\/isolated_test\.gd head: \[isolated\] -> FAIL$/m);
       assert.match(run.stdout, /a warning, not red\): isolated_test$/m);
     }
     writeFileSync(path.join(sketch, ".godot/script-error"), "");
@@ -3563,7 +3714,7 @@ test("a change to the game is read on both sides; a change to a test is not one"
   assert.match(read("# guards: src/rig.gd turn_wheel\n")[0], /turn_wheel, which is gone/);
 });
 
-test("--guards-only starts no game, and a guards line that names a gone function is exit 1", (t) => {
+test("--guards-only starts no game and takes no place in the queue, and a guards line that names a gone function is exit 1", (t) => {
   const scripts = path.dirname(fileURLToPath(import.meta.url));
   const repo = realpathSync(mkdtempSync(path.join(os.tmpdir(), "guards-only-")));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
@@ -3572,6 +3723,16 @@ test("--guards-only starts no game, and a guards line that names a gone function
   mkdirSync(path.join(repo, "sketches/core-loop/src"));
   cpSync(scripts, path.join(repo, "scripts"), { recursive: true });
   writeFileSync(path.join(repo, "sketches/core-loop/src/rig.gd"), "func spin():\n\tpass\n");
+  const home = mkdtempSync(path.join(os.tmpdir(), "guards-only-home-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const queued = path.join(home, "queued");
+  mkdirSync(path.join(home, ".local/bin"), { recursive: true });
+  writeFileSync(path.join(home, ".local/bin/cpuq"), `#!/bin/sh\n: > '${queued}'\n`, {
+    mode: 0o755,
+  });
+  const env = { ...process.env, HOME: home, GODOT_BIN: "/no/engine" };
+  // quirk: each of these alone keeps a job out of the queue, which would hide that this one asks for a place.
+  for (const name of ["CPUQ_HELD", "CI", "GITHUB_ACTIONS", "NODE_TEST_CONTEXT"]) delete env[name];
   run("init", "-q", "-b", "trunk");
   for (const [guards, status] of [
     ["spin", 0],
@@ -3586,10 +3747,20 @@ test("--guards-only starts no game, and a guards line that names a gone function
     const res = spawnSync(
       process.execPath,
       [path.join(repo, "scripts/sketch-fast.mjs"), "--guards-only", "--base", "HEAD"],
-      { cwd: repo, encoding: "utf8", env: { ...process.env, GODOT_BIN: "/no/engine" } },
+      { cwd: repo, encoding: "utf8", env },
     );
     assert.equal(res.status, status, res.stderr + res.stdout);
     assert.doesNotMatch(res.stdout, /^selected /m);
+    assert.equal(existsSync(queued), false);
+    const onGitHub = spawnSync(
+      process.execPath,
+      [path.join(repo, "scripts/sketch-fast.mjs"), "--guards-only", "--base", "HEAD"],
+      { cwd: repo, encoding: "utf8", env: { ...env, GITHUB_ACTIONS: "true" } },
+    );
+    assert.deepEqual(
+      onGitHub.stdout.match(/^::error .*$/gm),
+      status ? ["::error title=tests say what they guard and what turns them red::1 to say"] : null,
+    );
   }
   const workflow = readFileSync(path.join(scripts, "../.github/workflows/ci.yml"), "utf8");
   const lint = workflow.split(/^ {2}(?=\S)/m).find((job) => job.startsWith("lint:"));
@@ -3703,6 +3874,18 @@ test("a new test has a minute, a slower one says why, an old one is left alone",
   assert.deepEqual(slowAt(true, [{ test: "new", ok: true, ms: 110_000 }]), ["new took 110 s"]);
 });
 
+test("a slow new test turns its own pull request red and is only named in a batch", () => {
+  const verdict = (slow, joined) => slowTestsVerdict(slow, { joined, ciGodotOnly: true });
+  const alone = verdict(["new took 110 s"], false);
+  assert.equal(alone.ok, false);
+  assert.match(alone.note, /^new took 110 s; \d+ s is the limit/);
+  assert.deepEqual(verdict(["new took 110 s"], true), {
+    ok: true,
+    note: `only reported in a batch: ${alone.note}`,
+  });
+  for (const joined of [false, true]) assert.deepEqual(verdict([], joined), { ok: true });
+});
+
 test("the plant line tells the dead ones of the trunk from the caught ones", () => {
   assert.equal(plantNote([{ caught: true }]), "1 plant caught");
   assert.equal(
@@ -3723,6 +3906,12 @@ test("work that is not committed is named, and with no commit at all the run sto
   assert.equal(unseenWork(loose, 2).stop, false);
   assert.match(unseenWork(loose, 2).text, /game\.gd, .*new_test\.gd/);
   assert.equal(unseenWork([], 0), null);
+});
+
+test("a test the change deletes is not read, and the ones that stand are", () => {
+  const changed = ["tests/gone_test.gd", "tests/here_test.gd", "src/rig.gd"];
+  const exists = (rel) => rel !== "tests/gone_test.gd";
+  assert.deepEqual(standingTests(changed, exists), ["tests/here_test.gd"]);
 });
 
 test("a test too long for a pull request is owed when it guards a changed function and was not played", () => {
@@ -3823,4 +4012,32 @@ test("every file a SHARES table names guards all that its head file guards", () 
   }
   assert.ok(tables > 0, "no SHARES table found");
   assert.deepEqual(missing, []);
+});
+
+test("a run waits for a place in the queue unless a look says that no engine starts", () => {
+  const asked = [];
+  const waits = (argv, looked) =>
+    needsPlace(argv, (args) => {
+      asked.push(args);
+      return looked;
+    });
+  const quiet = { status: 0, stdout: "selected 0 tests\nstarts no engine\n" };
+  assert.equal(waits(["--base", "x"], quiet), false);
+  assert.equal(waits(["--base", "x"], { status: 2, stdout: "" }), false);
+  assert.equal(waits(["--base", "x"], { status: 0, stdout: "selected 0 tests\n" }), true);
+  assert.equal(waits(["--base", "x"], { ...quiet, status: 1 }), true);
+  assert.equal(waits(["--base", "x"], { status: null, stdout: null }), true);
+  assert.deepEqual(asked[0], ["--dry-run", "--base", "x"]);
+  asked.length = 0;
+  assert.equal(waits(["--pre", "12"], quiet), true);
+  assert.equal(waits(["--guards-only"], quiet), false);
+  assert.deepEqual(asked, [], "the look itself can fetch or take long here");
+  assert.throws(() => parseArgs(["--receipt", "--guards-only"]), /--receipt requires a value/);
+  assert.throws(() => parseArgs(["--receipt"]), /--receipt requires a value/);
+  const runner = readFileSync(new URL("./sketch-fast.mjs", import.meta.url), "utf8");
+  assert.ok(
+    runner.includes(
+      "if (queueTicket(job) && needsPlace(process.argv.slice(2), look)) await enterQueue(job);",
+    ),
+  );
 });

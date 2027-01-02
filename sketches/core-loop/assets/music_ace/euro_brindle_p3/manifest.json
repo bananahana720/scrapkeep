@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "7e6ead05-39a2-caea-2163-784d7cee8a81.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/renders/lab-round8-1/euro-brindle-p3/7e6ead05-39a2-caea-2163-784d7cee8a81.wav",
-   "stretched": "/home/andrew/scratch/w16/phase/stretched/euro_brindle_p3.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/renders/lab-round8-1/euro-brindle-p3/7e6ead05-39a2-caea-2163-784d7cee8a81.wav",
+   "stretched": "local/scratch/w16/phase/stretched/euro_brindle_p3.wav",
    "bpm_before": 171.95,
    "bpm_after": 171.99,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/euro_brindle_p3/drums.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/euro_brindle_p3/drums.wav",
      "sha256": "4079bf2208a43526116056acc22d1d82aec30712d8be15a0d49ec1d2696ba453"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/euro_brindle_p3/bass.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/euro_brindle_p3/bass.wav",
      "sha256": "b89d38ea7351429383da4c42ecb55d1798ed94a767a7c3f719855579622ea6ea"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/euro_brindle_p3/other.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/euro_brindle_p3/other.wav",
      "sha256": "3a6ec269f68430a68f818d3d89d358e941fb1f42c47877ed16b0ca1cb4faa90f"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/euro_brindle_p3/vocals.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/euro_brindle_p3/vocals.wav",
      "sha256": "585660c2636e67086b4025beaac5aa2ebfa631b4120e081ee2144fd65724a384"
     }
    },

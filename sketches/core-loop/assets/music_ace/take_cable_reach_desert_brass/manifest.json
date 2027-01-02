@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-cable-reach-desert-brass-s5102.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-cable-reach-desert-brass-s5102.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_cable_reach_desert_brass.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-cable-reach-desert-brass-s5102.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_cable_reach_desert_brass.wav",
    "bpm_before": 140.0,
    "bpm_after": 140.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_desert_brass/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_desert_brass/drums.wav",
      "sha256": "952d7c7a138ae5b1168c9fe9e9227e8dc937172de0948f9816ec50cd888b292b"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_desert_brass/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_desert_brass/bass.wav",
      "sha256": "d28106d5d61b7b3b87eba44662cfd7af2f90a06220dab98df9bd65009ea4d125"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_desert_brass/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_desert_brass/other.wav",
      "sha256": "61feddf2ca9aba5a99cb094a1e30cd8f6d1a249271dc423a695ba14bf5abef56"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_desert_brass/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_desert_brass/vocals.wav",
      "sha256": "abe61e65bb8479aebfde763aec95342cb862c5a995f5120a9c69d947614b338f"
     }
    },
