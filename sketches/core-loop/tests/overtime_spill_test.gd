@@ -13,7 +13,7 @@ extends SceneTree
 #   (e) the music counts the rings, and a spill ends its count;
 #   (f) each hoop carries what its ring adds, to its elite and on to the pot. When an elite leaves, the first prizes are
 #       the ones in play again. A spill throws them out in their hoops, and after a while they are gone. A third prize in
-#       one hoop hangs to the left, clear of the second;
+#       one hoop hangs over the first, clear of both, and large enough to tell what it is;
 #   (g) a cord ties each hoop that was rung to the pot, never red as an attack is, until the pot is spilled or paid;
 #   (h) a prize without a shape leaves its hoop empty and the bell as good as ever;
 #   (i) an elite's hoop hangs over all that is seen of it, in the place of the mark that elites wear, which is hidden;
@@ -343,8 +343,10 @@ func _third_prize() -> void:
 	_t.check("(f) a hoop holds three prizes", places.has_all(["three", "core", "active"]), str(places.keys()))
 	var second: AABB = places.get("core", AABB())
 	var third: AABB = places.get("active", AABB())
-	_t.check("(f) the third hangs to the left, the second to the right", third.end.x < 0.0 and second.position.x > 0.0, "%s, %s" % [third, second])
-	_t.check("(f) and they are clear of each other", third.has_volume() and not third.intersects(second), "%s, %s" % [third, second])
+	var first: AABB = places.get("three", AABB())
+	_t.check("(f) the third hangs over the first", third.position.y > first.end.y, "%s, %s" % [third, first])
+	_t.check("(f) and clear of the second", third.has_volume() and not third.intersects(second), "%s, %s" % [third, second])
+	_t.check("(f) at more than half the first's size", third.size.x > 0.5 * first.size.x, "%s, %s" % [third, first])
 
 
 func _prizes_after_one_left() -> void:

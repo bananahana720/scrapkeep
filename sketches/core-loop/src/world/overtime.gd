@@ -85,9 +85,10 @@ const PRIZE_UP := 0.85
 # So often the hoops are held against what the pot pays now.
 const PRIZE_LOOK_S := 0.25
 const SECOND_SIZE := 0.17
-# A second and a third prize of one ring hang to its right and its left.
+# A second prize of one ring hangs to its right, a third one over it.
 const SECOND_ASIDE := Vector3(0.75, 0.4, 0.0)
-const THIRD_ASIDE := Vector3(-0.75, 0.4, 0.0)
+const THIRD_SIZE := 0.26
+const THIRD_OVER := Vector3(0.0, 2.3, 0.0)
 const HOOP_ON_BELL := 1.7
 const HOOP_ON_ELITE := 2.2
 const HOOP_OVER_M := 0.9
@@ -1042,7 +1043,7 @@ func _fill_hoop(hoop: MeshInstance3D, which: int) -> void:
 		var prize := MeshInstance3D.new()
 		prize.name = "Prize%d" % (nth + 1)
 		prize.mesh = _prizes[which][nth]
-		var size := PRIZE_SIZE if nth == 0 else SECOND_SIZE
+		var size: float = [PRIZE_SIZE, SECOND_SIZE, THIRD_SIZE][mini(nth, 2)]
 		var box := prize.mesh.get_aabb()
 		var wide := box.get_longest_axis_size()
 		# A flat one stands on its edge.
@@ -1052,7 +1053,7 @@ func _fill_hoop(hoop: MeshInstance3D, which: int) -> void:
 		elif box.get_longest_axis_index() == Vector3.AXIS_Z:
 			prize.rotation.y = PI * 0.5
 		prize.scale = Vector3.ONE * size * PRIZE_WIDE_M / maxf(wide, 0.01)
-		prize.position = [Vector3.UP * PRIZE_UP, SECOND_ASIDE, THIRD_ASIDE][mini(nth, 2)]
+		prize.position = [Vector3.UP * PRIZE_UP, SECOND_ASIDE, THIRD_OVER][mini(nth, 2)]
 		hoop.add_child(prize)
 
 
