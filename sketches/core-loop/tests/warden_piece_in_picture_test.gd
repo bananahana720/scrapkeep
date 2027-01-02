@@ -1,11 +1,13 @@
 extends SceneTree
 # smoke: solo timeout=120s fixed-fps=90
-# guards: src/presentation/hero_assets.gd _dress_warden_body _loose_arcs _fly_piece
+# guards: src/presentation/hero_assets.gd _dress_warden_body _loose_arcs _at_ball _fly_piece
 # guards: src/presentation/won_piece.gd cut _plate fly
 
 # PLANT --plant-no-twins -> [the iron Warden too has a hidden twin of each piece in the stage before the blow]
 # PLANT --plant-no-piece -> [iron, 60 Hz, view along the flight, 3 left: a sign of it is in the picture beside the ball]
 # PLANT --plant-stays -> [iron, 60 Hz, view along the flight, 3 left: it is gone afterwards]
+# PLANT --plant-from-afar -> [the iron Warden loses his four pieces far from the ball and none flies beside it]
+# PLANT --plant-no-piece -> [the iron Warden's fourth piece flies when the ball is at him]
 # PLANT --plant-iron-in-zinc -> [the plate of each of the iron Warden's pieces is of iron]
 # PLANT --plant-zinc-in-iron -> [the plate of each of the Lamp Warden's pieces is of zinc]
 
@@ -46,6 +48,8 @@ const GONE_S := 2.0
 const LEAST_SHARE := 0.03
 # Of his four: the last one is his end, and that has its own picture.
 const PIECES := 3
+# Of air between them when he loses a piece to something else than the ball.
+const FAR_M := 30.0
 const ZINC := {"family": "swarm", "variant": "brood", "stage": 4, "harpoon_anchor": true, "mount_driver": null}
 const IRON := {"family": "swarm", "stage": 3, "mounting": "headframe", "harpoon_anchor": true, "mount_driver": null}
 
@@ -69,6 +73,9 @@ class Floor:
 
 # The game's dress, with the planted faults in it.
 class Dress extends HeroAssets:
+	func _at_ball(warden: Warden) -> bool:
+		return T.plant_active("--plant-from-afar") or super(warden)
+
 	func _fly_piece(warden: Warden, lost: Dictionary) -> void:
 		if T.plant_active("--plant-no-piece") and WardenIron.worn_by(warden):
 			return
@@ -185,6 +192,8 @@ func _run() -> void:
 	world.add_child(hook)
 	var dressed: Array[Warden] = [_warden(), _warden()]
 	var iron := _warden(IRON)
+	var far_iron := _warden(IRON)
+	var far_zinc := _warden()
 	await process_frame
 	await process_frame
 	var _ok := t.check("one kind of Warden wears his dress and one does not", dressed.all(func(w: Warden) -> bool: return w.has_node("HeroWarden"))
@@ -229,11 +238,51 @@ func _run() -> void:
 		_check("iron, %d Hz, view %s, %d left" % [RATES[i], view, run.left], run, plain)
 	Engine.physics_ticks_per_second = rate
 	await _lamps(hook, dressed[1])
+	await _loses("the iron Warden's fourth piece flies when the ball is at him", hook, iron, AIR_M, 1, 1)
+	await _loses("the iron Warden loses his four pieces far from the ball and none flies beside it", hook, far_iron, FAR_M, 4, 0)
+	await _loses("the Lamp Warden's four pieces fly from as far off too", hook, far_zinc, FAR_M, 4, 4)
 	node_added.disconnect(watch.added)
 	world.queue_free()
 	await process_frame
 	await process_frame
 	quit(t.verdict())
+
+
+# He loses all he has left with so much air between him and the ball.
+func _loses(label: String, hook: HeroAssets, warden: Warden, air_m: float, pieces: int, flying: int) -> void:
+	var before := warden.chunks_left()
+	var flew := 0
+	var nearest := INF
+	var furthest := 0.0
+	for i in pieces:
+		# Until the last piece is gone, so that none is counted twice.
+		for step in roundi(GONE_S * Engine.physics_ticks_per_second):
+			if _flying(hook) == 0:
+				break
+			await physics_frame
+		player.reset_to(FROM, Vector3.ZERO)
+		warden.global_position = FROM + Vector3.RIGHT * (air_m + 10.0)
+		for step in 3:
+			await physics_frame
+			var ball := player.shown_position()
+			warden.global_position.x -= warden.nearest_point(ball).distance_to(ball) - Tuning.RADIUS - air_m
+		# A blow in the step that opens his guard takes nothing.
+		warden.open_guard(Fight.WINDOW)
+		await physics_frame
+		var apart := warden.nearest_point(player.shown_position()).distance_to(player.shown_position())
+		nearest = minf(nearest, apart)
+		furthest = maxf(furthest, apart)
+		warden.apply_posture_hit(warden.judge_hit("ram", THROWN.length(), false, 9))
+		await process_frame
+		await process_frame
+		flew += _flying(hook)
+	var placed := nearest > air_m - 1.0 and furthest < air_m + Tuning.RADIUS + 1.0
+	var _ok := t.check(label, before == pieces and flew == flying and placed and warden.chunks_left() == 0,
+		"%d pieces, %d left, %d flew, ball %.1f to %.1f m off" % [before, warden.chunks_left(), flew, nearest, furthest])
+
+
+func _flying(hook: HeroAssets) -> int:
+	return hook.get_children().filter(func(node: Node) -> bool: return node is WonPieces).size()
 
 
 # None for a Warden who loses his rings without a sign.

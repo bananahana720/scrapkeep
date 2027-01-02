@@ -65,6 +65,8 @@ const HIVE_TEARS_MOST := 9
 const LOOSE_CELLS := 5
 # About the longest side of such a piece.
 const LOOSE_M := 6.0
+# No further from his body than this the ball broke it off itself.
+const BROKEN_BY_BALL_M := 8.0
 const HIVE_SOCKET := Vector3(0.94, 0.45, 0.94)
 const HIVE_LAMPS_OUT_S := 1.5
 # The drones round him drop once his clip has stopped, and are gone within this time.
@@ -3768,7 +3770,7 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 			clip = "chunk_shed"
 			_filter_shed(rec.players[0], ring)
 			entry = {"bone": rec.skeleton.find_bone(ring) if rec.skeleton != null else -1}
-			if rec.has("pieces"):
+			if rec.has("pieces") and (rec.zinc or _at_ball(rec.warden)):
 				_fly_piece(rec.warden, rec.pieces[n - 1])
 		"mind":
 			var finger: Dictionary = MIND_CHUNK_FINGERS[n - 1]
@@ -3824,6 +3826,16 @@ func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D, zinc: bool) -> Ar
 			lamps[lamp] = worn[lamp]
 		out.append({"mesh": mesh, "coat": coat, "faces": faces, "lamps": lamps})
 	return out
+
+
+# Whether the ball is at him. The pit's Warden can lose a piece to the hook or to his own fall, far from the ball: nothing
+# may come out of the air beside it then.
+func _at_ball(warden: Warden) -> bool:
+	if not warden.target is WonPieces.Ball:
+		return false
+	var ball: WonPieces.Ball = warden.target
+	var at := ball.shown_position()
+	return warden.nearest_point(at).distance_to(at) <= BROKEN_BY_BALL_M
 
 
 func _fly_piece(warden: Warden, lost: Dictionary) -> void:
