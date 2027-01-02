@@ -6,6 +6,7 @@ In: stokers/stoker_1..4.glb, as they came from the generator, one plain mesh eac
 Out: w4_stoker_1..4.glb. Stoker_Body stands still, Stoker_Arm hangs under Stoker_ArmPivot, Stoker_ShovelArm under
 Stoker_LeftPivot. One material, its plain colours in one small picture (one_draw.py), one draw for each part. The soot, the
 shade in the folds and the rubbed edges are in COLOR_0. Number 3 carries the shovel.
+They get knocked over, so look at them from below too.
 """
 import json
 import math
