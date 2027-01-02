@@ -173,6 +173,11 @@ func stone_at() -> Vector3:
 	return to_global(climb.centre() if phase == GreatBout.THROWN else bout.centre())
 
 
+# The shadow that runs ahead of the stone, as it is drawn.
+func shadow() -> Array[Dictionary]:
+	return bout.soon(GreatBall.SHADOW_S, GreatBall.SHADOW_PATCHES)
+
+
 # From `home` until `gone_up`.
 func over() -> bool:
 	return climb.state == GreatClimb.HOME and phase == GreatBout.THROWN
@@ -197,7 +202,7 @@ func _keep_up(here: Vector3) -> void:
 
 func _process(_delta: float) -> void:
 	GreatShow.look(_skin, 4 - phase, bout.hot, false)
-	show.shade(bout.soon(GreatBall.SHADOW_S, GreatBall.SHADOW_PATCHES))
+	show.shade(shadow())
 	GreatShow.look(_climb_skin, 1, false, climb.loose())
 	if _mate_up < 0.0:
 		show.mate.global_position = to_global(climb.mate)
