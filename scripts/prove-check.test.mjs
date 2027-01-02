@@ -10,11 +10,11 @@ import {
   isToolCode,
   judgeRun,
   planProof,
-  playMs,
   prove,
   readLines,
   takeOut,
 } from "./prove-check.mjs";
+import * as proof from "./prove-check.mjs";
 import { GITHUB_SLOWNESS } from "./sketch-fast.mjs";
 
 const src = "sketches/core-loop/src/rig.gd";
@@ -77,8 +77,8 @@ test("the quick checks take no slow one's turn, and no play outlasts the step", 
   };
   assert.deepEqual(await ask(() => ({})), ["slow", "slower"]);
   assert.deepEqual(await ask((asked) => ({ isLate: () => asked.includes("slow") })), ["slow"]);
-  assert.equal(playMs(900_000, 400_000, 100_000), 300_000);
-  assert.equal(playMs(60_000, 400_000, 100_000), 60_000);
+  assert.equal(proof.playMs(900_000, 400_000, 100_000), 300_000);
+  assert.equal(proof.playMs(60_000, 400_000, 100_000), 60_000);
 });
 
 test("code needs a check of its own, a named one or a reason", () => {
