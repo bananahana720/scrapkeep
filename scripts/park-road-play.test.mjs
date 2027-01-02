@@ -9,8 +9,7 @@ const FAST_MPS = 24;
 const NEAR_M = 40;
 const EMPTY_S = 8;
 const MOUTH_M = 6;
-// Longer rows are trestles and banks that the ball rolls through or along.
-const ONE_BODY_M = 20;
+const LONGEST_PIER_M = 20;
 const SOLID = ["grind_line", "anchor_field"];
 const ROADS = {
   park_flume: [
@@ -83,7 +82,8 @@ test("no pier or outcrop stands in the mouth of a lit shot", () => {
   for (const [id, shots] of Object.entries(JSON.parse(read("world/table_shots.json"))))
     for (const shot of shots.filter((one) => one.at))
       for (const row of parkOf(id).park_rows.filter(
-        (one) => SOLID.includes(one.element) && Math.max(one.size[0], one.size[2]) <= ONE_BODY_M,
+        (one) =>
+          SOLID.includes(one.element) && Math.max(one.size[0], one.size[2]) <= LONGEST_PIER_M,
       ))
         if (gapTo(row, shot.at) < MOUTH_M) blocked.push(`${id} ${shot.id}: ${row.id}`);
   assert.deepEqual(blocked, []);
