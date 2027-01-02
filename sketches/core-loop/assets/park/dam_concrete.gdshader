@@ -30,7 +30,7 @@ void fragment() {
 		discard;
 	}
 	vec3 n = normalize(world_normal);
-	Pour s = world_concrete(world, n);
+	Pour s = world_concrete(world, n, IN_SHADOW_PASS ? vec3(0.0) : world - CAMERA_POSITION_WORLD);
 	float chroma = max(COLOR.r, max(COLOR.g, COLOR.b)) - min(COLOR.r, min(COLOR.g, COLOR.b));
 	bool paint = chroma > 0.05 * max(COLOR.r, max(COLOR.g, COLOR.b));
 	// The dark of an opening is a hole, not paint: no pour shows through it.
@@ -44,6 +44,10 @@ void fragment() {
 		float grain = dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)) / 0.44;
 		float flake = smoothstep(0.74, 0.82, world_patch(world.xy * 1.7) * 0.6 + world_patch(world.xy * 0.31) * 0.5);
 		s.albedo = mix(COLOR.rgb * mix(1.0, clamp(grain, 0.55, 1.3), 0.7), s.albedo, flake * 0.8);
+	}
+	if (paint) {
+		// The relief throws no shade on a painted sign.
+		s.sunlit = s.open = 1.0;
 	}
 	if (abs(n.y) < 0.72) {
 		concrete_streak(s, 98.8, 9.0, 0.95);
@@ -91,5 +95,6 @@ void fragment() {
 	SPECULAR = 0.3;
 	AO = s.occlusion;
 	AO_LIGHT_AFFECT = 0.3;
+	depth_shade(s.sunlit, s.open, AO, AO_LIGHT_AFFECT);
 	EMISSION = ALBEDO * shade_fill * s.occlusion;
 }

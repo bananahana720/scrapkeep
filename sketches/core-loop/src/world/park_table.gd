@@ -6,6 +6,7 @@ extends Node3D
 # closed teal band. Four drop targets with the same colour stand round the mouth and fall as it is made. While the peak runs every light swells and shrinks.
 # Over an open shot hangs the piece it holds: the third shot of a chain decides which one the peak brings.
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const Context := preload("res://src/core/context.gd")
 const Director := preload("res://src/world/director.gd")
 const Horde := preload("res://src/world/horde.gd")
@@ -64,6 +65,8 @@ const STEP_UNDER_M := 1.5
 const RAIL_STEPS := 60
 const FLASH_S := 0.35
 const BEAT_S := 0.5
+# A ball this near to a shot can go for it, and call the horde with it.
+const SHOT_REACH_M := 150.0
 # A called horde comes from where the ball rolls to, so that it is met and not left behind.
 const AHEAD_M := 400.0
 # Over every made shot hangs what the next pass through it would bank, as a cog: wider with the pot, up to COG_MOST_M
@@ -234,13 +237,18 @@ func _physics_process(delta: float) -> void:
 	if crowd.rhythm != null:
 		crowd.rhythm.shots_call()
 	var ball: Vector3 = _ctx.player.shown_position()
+	if crowd.rhythm != null:
+		crowd.rhythm.shot_in_reach = _shots.any(func(shot: Shot) -> bool: return rules.lit(shot.id) and shot.at.distance_to(ball) <= SHOT_REACH_M)
 	var before := _last_ball
 	_last_ball = ball
-	var rolled := before.is_finite() and before.distance_to(ball) <= PLACED_MPS * delta
+	var rolled := BallStep.rolled(before, ball, PLACED_MPS * delta)
 	var fast: bool = Vector2(ball.x - before.x, ball.z - before.z).length() >= TableRules.FAST_MPS * delta if rolled else false
+	var by_blink := BallStep.by_blink(before, ball, PLACED_MPS * delta)
 	for shot in _shots:
 		var inside := within(shot.at, ball)
-		if inside and fast and not shot.inside:
+		# A blink can enter a shot and leave it in the same step.
+		var entered := inside or by_blink and within(shot.at, Geometry3D.get_closest_point_to_segment(shot.at, before, ball))
+		if entered and fast and not shot.inside:
 			# A ball the park has thrown chose no shot, so it banks none.
 			if rules.banks(shot.id) and not _world().call(&"is_thrown") and _pays():
 				_bank(shot, ball)
@@ -263,7 +271,7 @@ func _physics_process(delta: float) -> void:
 	if reached > 0 and rules.mult == 0:
 		if pay > 0.0:
 			var _cogs: int = _ctx.build.call(&"give_cogs", ball, pay)
-		_ctx.events.table_chain_ended.emit(reached, pay)
+		_ctx.events.table_chain_ended.emit(reached, pay if _pays() else 0.0)
 	_tell_phase(phase)
 	_call_owed(ball)
 	_show(delta)
@@ -412,7 +420,7 @@ func _shoot(shot: Shot, by_throw := false) -> void:
 	if by_throw:
 		var pay := rules.thrown_pay()
 		var _cogs: int = _ctx.build.call(&"give_cogs", shot.at, pay)
-		_ctx.events.table_throw_paid.emit(pay)
+		_ctx.events.table_throw_paid.emit(pay if _pays() else 0.0)
 	shot.flash = 1.0
 	_ctx.events.table_shot.emit(shot.id, shot.at, rules.mult)
 	_tell_phase(phase)
@@ -648,7 +656,7 @@ func _show_piece(shot: Shot) -> void:
 	shot.held.transform = Transform3D(turned, shot.at + Vector3.UP * PIECE_UP_M - turned * box.get_center())
 
 
-# The horde keeps its own siren, rest and limits. One that can not come yet comes as soon as it can while the mode runs.
+# The horde keeps its own siren and limits. One that can not come yet comes as soon as it can while the mode runs.
 func _call_owed(ball: Vector3) -> void:
 	if not _owes_horde:
 		return

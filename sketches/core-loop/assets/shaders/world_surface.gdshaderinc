@@ -200,8 +200,14 @@ WorldScan world_soil(vec2 p, vec2 dx, vec2 dy, float sand) {
 #include "res://assets/shaders/quarry_surface.gdshaderinc"
 #include "res://assets/shaders/basalt_surface.gdshaderinc"
 
-// Loose blocks carry their bedding frame through a fixed waterline.
-Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
+#ifdef ROCK_DEPTH
+#include "res://assets/shaders/rock_depth.gdshaderinc"
+#endif
+
+// Loose blocks carry their bedding frame through a fixed waterline. A shader that defines ROCK_DEPTH gives the way
+// from the camera to p as `eye` and gets back in `own_shade` how much sun and sky reach into the relief.
+Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore, vec3 eye, out vec2 own_shade) {
+	own_shade = vec2(1.0);
 	if (world_column_m > 0.0) {
 		return basalt_rock(p, n, cover, wet, shore);
 	}
@@ -228,6 +234,15 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	vec3 dx = dFdx(q);
 	vec3 dy = dFdy(q);
 	float pixel = max(length(dx), length(dy));
+#ifdef ROCK_DEPTH
+	Sunk carved = rock_sink(q, dx, dy, facet, w, breakage, cut, eye);
+	bool across = w.x > w.z;
+	p += vec3(across ? 0.0 : carved.shift.x, -carved.shift.y, across ? carved.shift.x : 0.0);
+	shore.y -= carved.shift.y;
+	bed -= carved.shift.y;
+	q += vec3(across ? 0.0 : carved.shift.x, carved.shift.y, across ? carved.shift.x : 0.0);
+	own_shade = vec2(carved.sunlit, carved.open);
+#endif
 	// Keep the continuous gradients of the uncut rock across UV jumps.
 	WorldScan fault = world_stone(world_beds.z, q + vec3(17.0, 5.2, -3.0), dx, dy, w, 23.0, 1.0 - breakage);
 	float h = bed + (fault.ah.a - 0.5) * 0.32 + 0.09 * (cut - 0.5);
@@ -262,6 +277,9 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	float cleft = smoothstep(0.1, 0.6, fault.ah.a);
 	s.ah.rgb *= strata.rgb * (0.69 + 0.42 * cleft) * (0.88 + 0.21 * fold) * (1.0 - 0.49 * crack);
 	s.slope += 0.39 * fault.slope;
+#ifdef ROCK_DEPTH
+	s.slope += vec3(across ? 0.0 : carved.slope.x, -carved.slope.y, across ? carved.slope.x : 0.0);
+#endif
 
 	// Ledge runoff gathers in narrow tongues, then tapers with the fall.
 	float along_wall = p.x + p.z;
@@ -282,6 +300,11 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 		s = world_blend(s, dust, sand);
 	}
 	return world_finish(s, shore, n, pixel, wet);
+}
+
+Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
+	vec2 own_shade;
+	return world_rock(p, n, cover, wet, shore, vec3(0.0), own_shade);
 }
 
 // World metres in, world normal out. Cover settles only on upward faces.

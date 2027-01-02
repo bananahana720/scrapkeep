@@ -1,5 +1,6 @@
 extends RefCounted
 
+const BallStep := preload("res://src/movement/ball_step.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
 const Cage := preload("res://src/combat/caisson_cage.gd")
@@ -632,7 +633,8 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 func touched(warden, from: Vector3, ball: Vector3, stood: Vector3, delta: float) -> bool:
 	var start: Vector3 = from - stood + warden.global_position
 	# A ball that was put somewhere else has no way there.
-	if not start.is_finite() or start.distance_to(ball) > (warden.target.body().linear_velocity.length() + STEP_SPEED) * delta * 2.0 + 1.0:
+	var most: float = (warden.target.body().linear_velocity.length() + STEP_SPEED) * delta * 2.0 + 1.0
+	if not start.is_finite() or start.distance_to(ball) > most and not BallStep.by_blink(from, ball, most):
 		start = ball
 	var air := INF
 	var steps := maxi(1, ceili(start.distance_to(ball) / WAY_STEP))

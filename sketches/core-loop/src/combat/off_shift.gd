@@ -47,23 +47,25 @@ const STANDING_COSTS := 10.0
 const TOUCH_M := 0.05
 const WIDE_WORTH := 0.05
 # A metre by which its middle is not over what it lies on costs this much height: it would go on falling.
-const TOPPLES := 0.5
+const TOPPLES := 1.0
 const EDGE_LOOKS := 8
 # What goes slack: a bone or a node by its name, whichever body the kind wears.
+# Never a tool or what hangs on one: a machine that stays has lost those by then.
 # turn: which way it falls and how far at most, about the body's own axes (front
 # is -z). at: where a node hangs from, as a share of its own box. tip: how far a
 # bone reaches in metres, for one long enough to come down on the ground.
+# pin: instead of turn, for a bone that may be turned any way when it is struck: the same, about the axes of what carries it.
 const SLACK := {
 	"plated_brute": [{"name": "Mandible", "turn": Vector3(-0.55, 0.0, 0.0)}, {"name": "SlamPadLeft", "turn": Vector3(-0.7, 0.0, 0.3)}],
 	"boom_tender": [{"name": "Boom", "turn": Vector3(-1.2, 0.0, 0.0), "tip": Vector3(0.0, 0.0, -7.9)}],
 	"dispatcher": [{"name": "Look", "turn": Vector3(-0.9, 0.0, 0.0)}],
 	"foreman": [{"name": "Look", "turn": Vector3(-0.9, 0.0, 0.0)}],
-	"drill_crew": [{"name": "DrillBit", "turn": Vector3(-0.6, 0.0, 0.0), "at": Vector3(0.5, 0.6, 0.9)}],
-	"prop_crew": [{"name": "PropShore", "turn": Vector3(0.0, 0.0, 0.5), "at": Vector3(0.5, 1.0, 0.5)}],
-	"pit_jaw": [{"name": "PitJawA", "turn": Vector3(-0.6, 0.0, 0.0), "at": Vector3(0.5, 0.2, 0.9)}, {"name": "PitJawB", "turn": Vector3(-0.6, 0.0, 0.0), "at": Vector3(0.5, 0.2, 0.9)}],
-	"anchor_crew": [{"name": "AnchorChain", "turn": Vector3(-0.8, 0.0, 0.0)}],
+	"drill_crew": [{"name": "Look", "pin": Vector3(-0.8, 0.0, 0.0)}, {"name": "DrillBit", "turn": Vector3(-0.6, 0.0, 0.0), "at": Vector3(0.5, 0.6, 0.9)}],
+	"prop_crew": [{"name": "PropSkidL", "pin": Vector3(-0.25, 0.0, 0.0)}, {"name": "PropSkidR", "pin": Vector3(0.25, 0.0, 0.0)}, {"name": "PropShore", "turn": Vector3(0.0, 0.0, 0.5), "at": Vector3(0.5, 1.0, 0.5)}],
+	"pit_jaw": [{"name": "Look", "pin": Vector3(-0.8, 0.0, 0.0)}],
+	"anchor_crew": [{"name": "Look", "pin": Vector3(-0.9, 0.0, 0.0)}],
 	"ballast_heavy": [{"name": "BallastBrakes", "turn": Vector3(-0.4, 0.0, 0.0), "at": Vector3(0.5, 1.0, 0.5)}],
-	"gap_net": [{"name": "GapNetBatten", "turn": Vector3(0.0, 0.0, 0.9), "at": Vector3(0.0, 0.5, 0.5)}],
+	"gap_net": [{"name": "NetArmL", "pin": Vector3(0.0, -0.5, 0.0)}, {"name": "NetArmR", "pin": Vector3(0.0, 0.5, 0.0)}, {"name": "GapNetBatten", "turn": Vector3(0.0, 0.0, 0.9), "at": Vector3(0.0, 0.5, 0.5)}],
 }
 # What is made to dig in: it goes into the ground and does not hold the body up.
 const DIGS_IN := {"anchor_crew": "Flukes"}
@@ -659,7 +661,13 @@ func _firm(degrees: Vector2i, side: float) -> float:
 			var along := at.dot(_own.z)
 			ends = Vector2(minf(ends.x, along), maxf(ends.y, along))
 	var middle := turned * _middle
-	return low - middle.y - STANDING_COSTS * maxf(0.0, _stands(degrees, side) - STANDS_M) + WIDE_WORTH * minf(ends.y - ends.x, radius * 2.0) - TOPPLES * _over_the_edge(middle, down)
+	return low - middle.y - STANDING_COSTS * maxf(0.0, _stands(degrees, side) - STANDS_M) + WIDE_WORTH * minf(ends.y - ends.x, radius * 2.0) - TOPPLES * _over_the_edge(_plumb(middle, low - half_height), down)
+
+
+# Where a weight at the middle hangs straight down to the slope: on the side of the valley. Up is away from the slope here.
+func _plumb(middle: Vector3, low: float) -> Vector3:
+	var down := Quaternion(Vector3.UP, _normal).inverse() * Vector3.DOWN
+	return middle + down * ((middle.y - low) / maxf(-down.y, 0.1))
 
 
 # How far the middle is, seen from above, from being over what touches the ground.
@@ -876,18 +884,21 @@ static func _outermost(mesh: Mesh, all_round := false) -> Dictionary:
 
 # Finds what goes slack, and what of the body is left to lie on.
 func _go_slack() -> void:
-	for row in SLACK.get(kind, []):
+	for row: Dictionary in SLACK.get(kind, []):
 		var found := _find_slack(row)
 		if found.is_empty():
 			continue
-		found.most = (row.turn as Vector3).length()
-		found.axis = (_own * (row.turn as Vector3)).normalized()
+		var turn: Vector3 = _own * (row.turn as Vector3) if row.has("turn") else _about_its_pin(found, row.pin)
+		found.most = turn.length()
+		found.axis = turn.normalized()
 		found.angle = 0.0
+		found.pinned = row.has("pin")
 		_slack.append(found)
 	_find_feet()
 
 
-# The points of the body itself, without what only hangs from it. What falls flat may come down on that too.
+# The points of the body itself, without what only hangs from it. What falls flat may come down on that too,
+# but not on what swings on a pin: that would swing away from under it.
 func _find_feet() -> void:
 	_feet.clear()
 	for view in _skin:
@@ -895,7 +906,7 @@ func _find_feet() -> void:
 			var rig: Skeleton3D = view.get_node_or_null(view.skeleton) as Skeleton3D if view is MeshInstance3D and not view.skeleton.is_empty() else null
 			var hanging: Array[int] = []
 			for part in _slack:
-				if part.has("rig") and part.rig == rig and not _row.falls:
+				if part.has("rig") and part.rig == rig and (part.pinned or not _row.falls):
 					hanging.append(part.bone)
 			_feet.append_array(_reach_of(view, hanging))
 	if _row.falls and not _feet.is_empty():
@@ -913,6 +924,16 @@ func _find_slack(row: Dictionary) -> Dictionary:
 			return {"rig": rig, "bone": bone, "tip": row.get("tip")}
 	var node := _art.find_child(row.name, true, false) as Node3D
 	return {"node": node, "tip": row.get("tip"), "at": row.get("at")} if node != null else {}
+
+
+# What a bone hangs from may itself be turned: its pin lies in that, wherever it points now.
+func _about_its_pin(part: Dictionary, pin: Vector3) -> Vector3:
+	if not part.has("rig"):
+		return _own * pin
+	var rig: Skeleton3D = part.rig
+	var over := rig.get_bone_parent(part.bone)
+	var into := (_tilt.global_transform.affine_inverse() * rig.global_transform).basis.orthonormalized()
+	return into * (rig.get_bone_global_pose(over).basis.orthonormalized() if over >= 0 else Basis.IDENTITY) * pin
 
 
 func _still_on(part: Dictionary) -> bool:
