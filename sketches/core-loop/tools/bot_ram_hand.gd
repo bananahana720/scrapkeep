@@ -20,6 +20,10 @@ const FIGHT_CLEAR_M := 60.0
 # One machine is not chased for longer than this, and then left alone for a while.
 const CHASE_S := 6.0
 const LEAVE_S := 12.0
+# After this long on the road without one ram the robot drives on to its goal for a while, or many machines that it can't
+# catch would keep it for good.
+const DRY_S := 12.0
+const REST_S := 20.0
 const WALLS := 1
 
 var rams := 0
@@ -28,6 +32,8 @@ var throws := 0
 var _throw: MachineThrow
 var _player: PlayerBall
 var _chased := {}
+var _dry := 0.0
+var _rests_until := 0.0
 var _left := {}
 var _clock := 0.0
 var _rings := 0
@@ -49,6 +55,7 @@ func due(delta: float, reaction: float) -> bool:
 		_rings = _throw.ringing.id
 		_wait = reaction
 		rams += 1
+		_dry = 0.0
 	_wait -= delta
 	if _wait > 0.0 or _wait <= -INF:
 		return false
@@ -66,6 +73,11 @@ func waits() -> bool:
 	return rings() and _wait > -INF
 
 
+# A point on the ball's own way.
+func ahead() -> Vector3:
+	return _player.ball_position() + _player.planar_velocity()
+
+
 # The machine to throw at while one rings, or null.
 func next() -> EnemyBase:
 	return _nearest(Vector3.ZERO, THROW_REACH_M, THROW_CLEAR_M)
@@ -74,10 +86,17 @@ func next() -> EnemyBase:
 # The machine to ram on the way to `goal`, or null when the goal is near or nothing lies ahead.
 func on_the_way(goal: Vector3, delta: float) -> EnemyBase:
 	var way := (goal - _player.ball_position()).slide(Vector3.UP)
-	if way.length() < FIGHT_CLEAR_M:
+	if way.length() < FIGHT_CLEAR_M or _clock < _rests_until:
 		return null
 	var best := _nearest(way.normalized(), REACH_M, 0.0)
-	return best if best != null and _chases(best, delta) else null
+	if best == null or not _chases(best, delta):
+		return null
+	_dry += delta
+	if _dry > DRY_S:
+		_dry = 0.0
+		_rests_until = _clock + REST_S
+		return null
+	return best
 
 
 func _chases(enemy: EnemyBase, delta: float) -> bool:

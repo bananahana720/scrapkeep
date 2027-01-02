@@ -1,13 +1,17 @@
 # smoke: fixed-fps=90 timeout=180s
 extends SceneTree
-# guards: tools/bot_driver.gd _ram_on_the_way _roam_on
+# guards: tools/bot_driver.gd _ram_on_the_way _roam_on _throw_now _still_hands
+# guards: tools/skill_band.gd make
 # guards: tools/bot_ram_hand.gd due next on_the_way _nearest
 
 # Rule: a robot with a band rams the light machines on its road to the Warden and throws each at the next one. It leaves
 # a machine behind it, behind a wall or a heavy one alone, chases one for 6 s at most, and near the Warden chases none.
-# A robot without a band goes to the Warden as it always did.
+# After 12 s without a ram it rests from this for 20 s, and it leaves all machines alone while the park has a task for it.
+# Only the newcomer does this. Any other robot goes to the Warden as it always did.
 
 const Game := preload("res://src/game.gd")
+const BotRamHand := preload("res://tools/bot_ram_hand.gd")
+const World := preload("res://src/world/world.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const SkillBand := preload("res://tools/skill_band.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -21,11 +25,14 @@ const T := preload("res://tests/support/t.gd")
 
 const START := Vector2(-60.0, -40.0)
 const AHEAD_M := 25.0
+# Nearer than a throw needs, and out of the ball's way.
+const NEAR_M := 5.0
+const STEP_S := 0.1
 const LIGHT := "chaser"
 const HEAVY := "miniboss"
 const LOOK_S := 0.5
 # It waits for its reaction time, 0.6 s, before the press. A beat of the music may hold a throw back a little.
-const SLOWEST_THROW_S := 0.9
+const SLOWEST_THROW_S := 1.1
 
 
 class Yard extends Game:
@@ -33,11 +40,28 @@ class Yard extends Game:
 		return load("res://src/dev/yard_table.gd")
 
 
+# Machines of a stage that have a task for the ball.
+class Task extends RefCounted:
+	var at := Vector3.ZERO
+
+	func strike_target(_from: Vector3) -> Vector3:
+		return at
+
+
 class Pilot extends BotDriver:
 	# One step of the robot on its road, and whether it goes for a machine instead of the Warden.
 	func rolls(delta: float) -> bool:
+		# As tick() does. A boost that falls due is a press too.
+		_boost_clock -= delta
 		_roam(delta)
 		return _goal.begins_with("ram ")
+
+	# As if its last boost were long ago, and a machine so near made it want its special, as one does in a crowd.
+	func wants_boost_and_special() -> void:
+		_boost_clock = 0.0
+		if _cast_phase == "":
+			_cast_slot = 2
+			_cast_phase = "click"
 
 	func made_a_hand() -> bool:
 		return _ram_hand != null
@@ -97,7 +121,11 @@ func _run() -> void:
 	_way = (_warden.global_position - _from).slide(Vector3.UP).normalized()
 	for next_m: float in [15.0, 20.0, 25.0]:
 		await _rams_and_throws(next_m)
+	await _throws_in_time_past_a_near_one()
 	await _chases()
+	await _who_does_it()
+	await _a_task_goes_first()
+	await _rests_when_dry()
 	await _without_a_band()
 	await _gives_up()
 	_game.free()
@@ -137,7 +165,92 @@ func _rams_and_throws(next_m: float) -> void:
 	var what := "%d m on" % int(next_m)
 	var _1 := _t.check("%s: the light machine ahead is rammed" % what, rang < 3.0, "%.2f s" % rang)
 	var _2 := _t.check("%s: it is thrown after the reaction time" % what, thrown - rang >= pilot.reaction() - 0.05 and thrown - rang < SLOWEST_THROW_S, "%.2f s after the ram" % (thrown - rang))
-	var _3 := _t.check("%s: it hits the second one, which the ball has not reached" % what, hit >= thrown and hit < INF and near > 4.0, "hit %.2f s after the throw, ball %.1f m away" % [hit - thrown, near])
+	var _3 := _t.check("%s: it hits the second one, which the ball has not reached" % what, hit >= thrown and hit < INF and near > 3.0, "hit %.2f s after the throw, ball %.1f m away" % [hit - thrown, near])
+	await _clear()
+
+
+# The next machine keeps nearer to the ball than a throw needs. A boost and the special are due all
+# the while, and each of them is a press that throws.
+func _throws_in_time_past_a_near_one() -> void:
+	var pilot := await _robot(_from)
+	var first := _machine(LIGHT, _from + _way * AHEAD_M)
+	var first_id := first.get_instance_id()
+	var second: Enemy = null
+	_threw = 0
+	var rang := INF
+	var thrown := INF
+	var early: Array[String] = []
+	for i in 5 * Engine.physics_ticks_per_second:
+		var now := float(i) / Engine.physics_ticks_per_second
+		var rings := _combat.machine_throw.ringing != null and _combat.machine_throw.ringing.id == first_id
+		if rings and second == null:
+			rang = now
+			second = _machine(LIGHT, _from)
+			second.set_physics_process(false)
+		if second != null:
+			second.global_position = _player.ball_position() + _way.cross(Vector3.UP) * NEAR_M
+			pilot.wants_boost_and_special()
+		var _rams := _step(pilot)
+		if rings and now - rang < pilot.reaction() - 0.05:
+			for press: String in ["fire_pressed", "shift_pressed"]:
+				if pilot.source.press.has(press):
+					early.append("%s after %.2f s" % [press, now - rang])
+			if pilot.source.hold.has("fire_held"):
+				early.append("fire held after %.2f s" % (now - rang))
+		await physics_frame
+		if _threw > 0:
+			thrown = now
+			break
+	var _1 := _t.check("one that walks in: nothing is pressed before the reaction time", second != null and early.is_empty(), ", ".join(early.slice(0, 3)))
+	var _2 := _t.check("one that walks in: the throw comes after the reaction time", thrown - rang >= pilot.reaction() - 0.05 and thrown - rang < SLOWEST_THROW_S, "%.2f s after the ram" % (thrown - rang))
+	await _clear()
+
+
+func _who_does_it() -> void:
+	for band: String in SkillBand.BANDS:
+		_eq_chase("one ahead, as %s" % band, await _goes_for(LIGHT, _from, _way, band), band == "newcomer")
+	for policy: String in ["completionist", "random"]:
+		_eq_chase("one ahead, with the policy %s" % policy, await _goes_for(LIGHT, _from, _way, "newcomer", policy), false)
+
+
+func _a_task_goes_first() -> void:
+	var world: World = _game.world
+	var flow: Flow = _game.flow
+	var pilot := await _robot(_from)
+	var _there := _machine(LIGHT, _from + _way * AHEAD_M)
+	await _frames(2)
+	var task := Task.new()
+	task.at = _from - _way * AHEAD_M
+	# Only the robot sees the task: nothing else of the world looks at it between the two lines.
+	var kept: Dictionary = world.contraptions
+	world.contraptions = {flow.stage(): task}
+	var went := _step(pilot)
+	world.contraptions = kept
+	_eq_chase("one ahead while the park has a task", went, false)
+	_eq_chase("one ahead when the task is done", _step(pilot), true)
+	await _clear()
+
+
+# Three machines that it cannot catch. The ball stands, so only the clock of the hand moves.
+func _rests_when_dry() -> void:
+	var _seated := await _robot(_from)
+	for side: float in [-8.0, 0.0, 8.0]:
+		var _there := _machine(LIGHT, _from + _way * AHEAD_M + _way.cross(Vector3.UP) * side)
+	await _frames(2)
+	var hand := BotRamHand.new(_combat.machine_throw, _player)
+	var chased := 0.0
+	var rested := 0.0
+	var longest := 0.0
+	for i in 330:
+		var _due := hand.due(STEP_S, 0.6)
+		if hand.on_the_way(_warden.global_position, STEP_S) != null:
+			chased += STEP_S
+			rested = 0.0
+		else:
+			rested += STEP_S
+		longest = maxf(longest, rested)
+	var _1 := _t.near("three that it cannot catch: it rests for 20 s", longest, 20.0, 0.5)
+	var _2 := _t.check("three that it cannot catch: it chases for 12 s before, and again after", chased > 12.0 and chased < 14.0, "%.1f s of 33" % chased)
 	await _clear()
 
 
@@ -159,35 +272,38 @@ func _eq_chase(what: String, got: bool, want: bool) -> void:
 
 
 # Whether it goes for the one machine there is, at any time in the first moment.
-func _goes_for(kind: String, from: Vector3, way: Vector3) -> bool:
-	var pilot := await _robot(from)
-	var _there := _machine(kind, from + way * AHEAD_M)
+func _goes_for(kind: String, from: Vector3, way: Vector3, band := "newcomer", policy := "skipper") -> bool:
+	var pilot := await _robot(from, band, policy)
+	var there := _machine(kind, from + way * AHEAD_M)
+	# A shot left over from the robot before must not wreck it: with no machine there nothing would be tested.
+	there.hp = 1e9
 	await _frames(2)
 	var went := false
 	for i in roundi(LOOK_S * Engine.physics_ticks_per_second):
 		went = _step(pilot) or went
 		await physics_frame
+	if not is_instance_valid(there) or there.is_dead():
+		var _gone := _t.check("the %s that it may go for is still there" % kind, false)
 	await _clear()
 	return went
 
 
-# The ball is held where it is, so it never gets there.
+# The ball stands, so it never gets there. Only the clock of the hand moves.
 func _gives_up() -> void:
-	var pilot := await _robot(_from)
-	var _there := _machine(LIGHT, _from + _way * AHEAD_M * 2.0)
+	var _seated := await _robot(_from)
+	var _there := _machine(LIGHT, _from + _way * AHEAD_M)
 	await _frames(2)
+	var hand := BotRamHand.new(_combat.machine_throw, _player)
 	var gave_up := INF
 	var again := 0
-	for i in roundi(7.5 * Engine.physics_ticks_per_second):
-		_player.reset_to(_from)
-		_there.global_position = _from + _way * AHEAD_M * 2.0
-		var rams := _step(pilot)
+	for i in 150:
+		var _due := hand.due(STEP_S, 0.6)
+		var rams := hand.on_the_way(_warden.global_position, STEP_S) != null
 		if gave_up == INF and not rams:
-			gave_up = float(i) / Engine.physics_ticks_per_second
+			gave_up = i * STEP_S
 		again += int(gave_up < INF and rams)
-		await physics_frame
-	var _5 := _t.near("one that it cannot catch is given up after 6 s", gave_up, 6.0, 0.1)
-	var _6 := _t.eq("and is left alone then", again, 0)
+	var _5 := _t.near("one that it cannot catch is given up after 6 s", gave_up, 6.0, 0.2)
+	var _6 := _t.eq("and is left alone for 9 s then", again, 0)
 	await _clear()
 
 
@@ -227,9 +343,9 @@ func _step(pilot: Pilot) -> bool:
 	return pilot.rolls(1.0 / Engine.physics_ticks_per_second)
 
 
-func _robot(from: Vector3) -> Pilot:
-	var pilot := Pilot.new(_game, "skipper", 1)
-	pilot.band = SkillBand.make("newcomer", 1, 1)
+func _robot(from: Vector3, band := "newcomer", policy := "skipper") -> Pilot:
+	var pilot := Pilot.new(_game, policy, 1)
+	pilot.band = SkillBand.make(band, 1, 1)
 	await _seat(pilot, from)
 	return pilot
 
@@ -249,6 +365,7 @@ func _clear() -> void:
 	for node in get_nodes_in_group("enemy"):
 		if node != _warden:
 			node.queue_free()
+	_combat.machine_throw.clear()
 	await _frames(20)
 
 

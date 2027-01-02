@@ -1581,47 +1581,47 @@ func _roam_on(delta: float) -> void:
 			_random(warden, delta)
 
 
-# Rams the machines on the road to the Warden and throws each at the next. Only a robot with a band does, so that the
+# Rams the machines on the road to the Warden and throws each at the next. Only a band that says so does it, so that the
 # runs that other tests pin stay as they are.
 func _ram_on_the_way(warden: Node3D, delta: float) -> bool:
-	if warden == null or band == null or policy not in ["skipper", "completionist", "random"]:
+	if warden == null or band == null or not band.rams or policy != "skipper" or not MachineThrow.on():
 		return false
-	var hand := _rams()
-	if hand == null:
+	if _ram_hand == null:
+		_ram_hand = BotRamHand.new(game.combat.machine_throw, game.player)
+	var throws := _ram_hand.due(delta, _reaction())
+	# The park's own task goes first, and a cast keeps its buttons.
+	var task: Vector3 = game.world.strike_target()
+	if task.is_finite() or _cast_phase != "" and not _ram_hand.waits():
 		return false
-	var throws := hand.due(delta, _reaction())
-	if hand.rings() and (throws or hand.waits() or hand.next() != null):
-		_throw_now(hand, throws, delta)
-		return true
-	var at: EnemyBase = null if hand.rings() else hand.on_the_way(warden.global_position, delta)
+	if _ram_hand.rings():
+		return _throw_now(throws, delta)
+	var at := _ram_hand.on_the_way(warden.global_position, delta)
 	if at == null:
 		return false
 	_goal = "ram %s" % at.kind
 	_act(at.global_position, null, delta)
-	_still_gun()
+	_still_hands(["fire_pressed"])
 	return true
 
 
-func _rams() -> BotRamHand:
-	if _ram_hand == null and MachineThrow.on() and game.get("combat") != null:
-		_ram_hand = BotRamHand.new(game.combat.machine_throw, game.player)
-	return _ram_hand
-
-
 # Looks at the next machine while one rings. `throws` says that the press is due.
-func _throw_now(hand: BotRamHand, throws: bool, delta: float) -> void:
-	var at := hand.next()
+func _throw_now(throws: bool, delta: float) -> bool:
+	var at := _ram_hand.next()
+	if at == null and not throws and not _ram_hand.waits():
+		return false
 	_goal = "throw" if at == null else "throw at %s" % at.kind
-	_act(game.player.ball_position() + game.player.planar_velocity() if at == null else at.global_position, at, delta)
-	_still_gun()
+	_act(_ram_hand.ahead() if at == null else at.global_position, at, delta)
+	# Any of these would throw the machine before its time.
+	_still_hands(["fire_pressed", "shift_pressed"])
 	if throws:
 		source.press["fire_pressed"] = true
+	return true
 
 
-# The gun would throw the machine before its time.
-func _still_gun() -> void:
-	source.hold.erase("fire_held")
-	source.press.erase("fire_pressed")
+func _still_hands(presses: Array[String]) -> void:
+	var _held := source.hold.erase("fire_held")
+	for press in presses:
+		var _pressed := source.press.erase(press)
 
 
 # The square with the most of them that the ball reaches without turning on the spot. False when too few are there.
