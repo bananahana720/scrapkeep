@@ -154,7 +154,7 @@ const CHAPTERS := [
 		"title": "Knocking Back",
 		"accepts": ["dig_rescued"],
 		"work_order": "wo_kest_1", "alt_loadout": "", "hidden": false,
-		"note": "Kest came out of the buried gallery with chalk on her feathers and six measured charge weights written along her sleeve.",
+		"note": "Kest came out of the gallery with chalk on her feathers. Moss asked if she wanted tea. She is still thinking about it.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -162,7 +162,7 @@ const CHAPTERS := [
 		"title": "Kest's Mark",
 		"accepts": ["brindle_mark_kest"],
 		"work_order": "", "alt_loadout": "alt_kest_sticky_rain", "hidden": false,
-		"note": "Brindle billed her by the hour while she hovered above the Slag Bowl. She settled the invoice in three simultaneous charges.",
+		"note": "Brindle billed her by the hour while she hovered. She checked his sums. He owed her eleven minutes.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -170,7 +170,7 @@ const CHAPTERS := [
 		"title": "Bench Clearance",
 		"accepts": ["dig_mark_kest", "order:wo_kest_2"],
 		"work_order": "wo_kest_2", "alt_loadout": "", "hidden": false,
-		"note": "The Waking knocked back beneath the benches. Kest stopped counting twice, planted one clean line across the seam, and committed on the beat.",
+		"note": "The Waking knocked under the benches. Kest had her ruler out before the second knock. Then she put it down and knocked back.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
@@ -178,7 +178,7 @@ const CHAPTERS := [
 		"title": "Homecoming",
 		"accepts": ["ach_kest_homecoming", "order:wo_kest_3"],
 		"work_order": "wo_kest_3", "alt_loadout": "", "hidden": false,
-		"note": "Highdraft thermals still lift off the Anvil at golden hour. Kest circled her old roost once, checked the bolts, and kept flying higher.",
+		"note": "She flew up to her old bed in the clouds. It was damp. She brought the blanket home and said it was for somebody else.",
 		"unlocks_calls": [], "unlocks_exchanges": ["ex.kest_ch4_roost"],
 	},
 	{
@@ -186,7 +186,7 @@ const CHAPTERS := [
 		"title": "Committed",
 		"accepts": ["crown_mark_kest"],
 		"work_order": "", "alt_loadout": "", "hidden": false,
-		"note": "The Mind offered to hold the sky steady forever. Kest dropped her smoke blink without measuring once and took the updraft home.",
+		"note": "The Mind offered her a sky that never moves. She said no in under a second. Then she had to sit down.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{

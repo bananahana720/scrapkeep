@@ -1017,9 +1017,9 @@ const CAMP_QUIPS_BY_CHAPTER := {
 		5: ["Somebody's sat on my stool. Still warm. Left it.", "New handle on the kettle. It whistles lower. Better."],
 	},
 	"demolitions_caster": {
-		2: ["Measured Brindle's charge twice. Still committed half a beat early.", "Good smoke over the Spillway. Hardly hesitated at all."],
-		4: ["Back over the Highdraft roosts. The updraft remembers my wings.", "Old perch still holds weight. Checked it before landing."],
-		5: ["No second pass this time. Picked a line and kept it.", "Tea is hot and I decided immediately. Mark the calendar."],
+		2: ["Brindle charges by the hour. I hover. You see the problem.", "Moss asked, one lump or two. That was Monday."],
+		4: ["Went to see my old bed. Lovely view. No biscuits.", "Somebody small is asleep on my old perch. I went round."],
+		5: ["Answered Moss while the tea was hot. Moss dropped the lid.", "Left or right, they asked. I said left. Only took a minute."],
 	},
 	"tarn": {
 		2: ["Brindle talked to the claw. I waved from the cockpit.", "Gave the gate a gentle tap. It still fell over."],
