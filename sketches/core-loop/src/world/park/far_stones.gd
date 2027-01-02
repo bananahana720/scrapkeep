@@ -35,7 +35,7 @@ const COARSER: Dictionary[String, PackedScene] = {
 static var _both := {}
 
 
-# The lots that still wait for their two shapes, by model.
+# The lots that still wait for their two shapes, by model, each with the places of its stones.
 var _waiting_lots: Dictionary[String, Array] = {}
 
 
@@ -48,15 +48,32 @@ func start(map_id: String, threaded: bool, with_stands := false) -> void:
 		_shape_next()
 
 
-# One model in a frame, because building its shapes takes some two milliseconds. Until then its lots are drawn in full.
+func is_shaped() -> bool:
+	return is_ready() and _waiting_lots.is_empty()
+
+
+# One model in a frame, because building its shapes takes time. Until then its lots are drawn in full.
 func _shape_next() -> void:
-	if _waiting_lots.is_empty():
-		if is_ready():
+	if is_shaped():
+		if get_tree().process_frame.is_connected(_shape_next):
 			get_tree().process_frame.disconnect(_shape_next)
 		return
+	if _waiting_lots.is_empty():
+		return
 	var model: String = _waiting_lots.keys()[0]
-	for view: MultiMeshInstance3D in _waiting_lots[model]:
-		view.multimesh.mesh = _shapes(model)
+	for lot: Array in _waiting_lots[model]:
+		# A park that is left is freed lot by lot.
+		if not is_instance_valid(lot[0]):
+			continue
+		var view: MultiMeshInstance3D = lot[0]
+		var places: PackedFloat32Array = lot[1]
+		# A new one, its shape first: another shape for stones that lie already makes the game wait for the graphics card.
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = _shapes(model)
+		many.instance_count = floori(places.size() / 12.0)
+		many.buffer = places
+		view.multimesh = many
 	var _gone := _waiting_lots.erase(model)
 
 
@@ -73,7 +90,7 @@ func _hang(chunk: Dictionary) -> void:
 			continue
 		if not _waiting_lots.has(model):
 			_waiting_lots[model] = []
-		_waiting_lots[model].append(view)
+		_waiting_lots[model].append([view, chunk.sets[set_id]])
 		# The engine reckons the pixel for stones of one metre, so a lot says how large its largest is. Read from the chunk: asking
 		# the multimesh for its buffer makes the game wait for the graphics card.
 		view.lod_bias = _largest(chunk.sets[set_id])

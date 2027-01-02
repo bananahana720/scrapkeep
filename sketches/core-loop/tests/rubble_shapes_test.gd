@@ -18,6 +18,10 @@ var t := T.new("rubble_shapes_test")
 
 
 func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
 	var wanted := _coarse_models()
 	var _ok := t.check("there are models with a coarser shape", wanted.size() > 20, str(wanted.size()))
 	for map_id: String in PARKS:
@@ -38,6 +42,7 @@ func _initialize() -> void:
 			_check_same_stones(map_id, views)
 		stones.free()
 	_ok = t.check("every model with a coarser shape was found in a park", wanted.is_empty(), str(wanted.keys()))
+	await _check_left_midway(PARKS[0])
 	Rubble.reset_for_tests()
 	quit(t.verdict())
 
@@ -171,3 +176,24 @@ func _check_same_stones(map_id: String, views: Array[Node]) -> void:
 	var _same := t.check("%s: near the eye every lot has the stones it had" % map_id, views.size() == others.size() and wrong == 0,
 		"%d of %d lots differ" % [wrong, views.size()])
 	plain.free()
+
+
+# A park that is left is freed lot by lot while its stones still come. Those that stay get their shapes all the same.
+func _check_left_midway(map_id: String) -> void:
+	Rubble.reset_for_tests()
+	var stones := Rubble.new()
+	root.add_child(stones)
+	stones.start(map_id, true)
+	var freed := 0
+	for i in 250:
+		await process_frame
+		if stones.is_shaped():
+			break
+		if stones.get_child_count() == 0:
+			# Another thread reads the stones meanwhile, and frames alone outrun it. Reading them here too takes as long.
+			var _meanwhile := Rubble.read_stones("res://assets/park/%s/rubble.bin" % map_id)
+		if stones.get_child_count() > 0 and freed < 200:
+			stones.get_child(-1).free()
+			freed += 1
+	var _left := t.check("%s: lots freed while they wait hold up no other" % map_id, freed > 3 and stones.is_shaped(), "%d freed" % freed)
+	stones.free()
