@@ -4,11 +4,12 @@ extends SceneTree
 # - The piece shows only when the flight lands, standing still and rolling.
 # - Seen from the camera it never covers the pilot, and at most a tenth of the ball until its last two frames: standing
 #   still, at 13, 25 and 50 m/s, from either side, at ten turns of the ball.
-# - One frame before it lands it is within 0.4 m of its place, also when that place is in front of the pilot. Then it lands
+# - One frame before it lands it is within 0.3 m of its place, also when that place is in front of the pilot. Then it lands
 #   beside the pilot, at the nearest free spot. Drawn 60 times a second it never moves more than 0.55 m past the ball or
 #   turns more than 45 degrees from one picture to the next, the change to the worn piece included.
-#   Until its last picture no corner of it cuts into the ball. The same with a ball that is thrown back by something
-#   while the part is on its way, except that the part may then turn up to 60 degrees at a time.
+#   No corner of it cuts into the ball before it is near a place that lies lower. The same with a ball that is thrown
+#   back by something in the first half of the flight, except that the part may then turn up to 60 degrees at a time. In
+#   the second half the time can run out, and a part on its way to a low place may still jump as it lands.
 #   All rides with frame smoothing, as the game is delivered. part_worn_ticks_test has them without it, when the ball is
 #   drawn in ticks.
 # - Where pictures last unevenly (the four part_worn_uneven tests) it still lands once, from no farther off than it may
