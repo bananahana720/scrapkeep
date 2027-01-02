@@ -156,7 +156,8 @@ func _play(stage: int) -> void:
 		if Time.get_ticks_msec() - began > PLAY_LIMIT_S * 1000.0:
 			print("CROSSING_FAIL no control in park %d after %d s, missing: %s" % [stage, PLAY_LIMIT_S, waits])
 			get_tree().quit(1)
-			await tree_exited
+			# The game is gone before this ends, so nothing after it runs without a tree.
+			await get_tree().create_timer(60.0).timeout
 		if get_tree().paused:
 			await _press(KEY_1)
 		await get_tree().process_frame
