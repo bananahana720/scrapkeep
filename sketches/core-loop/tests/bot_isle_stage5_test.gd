@@ -33,7 +33,7 @@ class FirstClimb extends BotDriver:
 			for x in [-16.0, -14.0, -12.0]:
 				half.append(game.ctx.terrain.sample(x, z)[0])
 		var grid := {"lo": Vector2(-16.0, -8.0), "nx": 2, "nz": 2, "hx": 3, "half": half, "kickers": []}
-		return _build_climb_graph(Vector3.ZERO, Vector3.ZERO, grid, [CLIMB_SLOPE])["graph"]
+		return _build_climb_graph(grid, [CLIMB_SLOPE])["graph"]
 
 
 func _check_skirt(t) -> void:
