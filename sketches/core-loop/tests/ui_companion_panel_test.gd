@@ -179,7 +179,7 @@ func _run() -> void:
 	Push.key(root, KEY_2)
 	Push.key(root, KEY_3)
 	await _frames(2)
-	_t.eq("coil and vent again", _game.run.companion, want)
+	_t.check("coil and vent again", _game.run.companion == want, str(_game.run.companion))
 	# Taking one out.
 	Push.key(root, KEY_3)
 	await _frames(2)
@@ -219,15 +219,16 @@ func _run() -> void:
 	for i in range(0, buttons.size() - 1, 2):
 		if is_equal_approx(buttons[i].global_position.y, buttons[i + 1].global_position.y):
 			lines[roundi(buttons[i].global_position.y)] = true
-	_t.eq("one line for each kind, two pieces to a line", lines.size(), 4)
+	_t.check("one line for each kind, two pieces to a line", lines.size() == 4, str(lines))
 	for code: Key in [KEY_RIGHT, KEY_DOWN, KEY_DOWN, KEY_DOWN]:
 		Push.key(root, code)
 		await _frames(2)
-	_t.eq("right and down reach the 8th piece", panel.cursor, 7)
+	_t.check("right and down reach the 8th piece", panel.cursor == 7, str(panel.cursor))
 	buttons = _piece_buttons(panel)
 	_t.check("the 8th piece has the focus", buttons.size() == 8 and root.gui_get_focus_owner() == buttons[7], str(root.gui_get_focus_owner()))
 	var effect: String = Companion.PIECES[7]["effect"]
-	_t.check("the 8th piece's effect is shown", panel.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.is_visible_in_tree() and l.text == effect), panel.screen_text())
+	var shown: Array[Node] = (panel as Node).find_children("*", "Label", true, false)
+	_t.check("the 8th piece's effect is shown", shown.any(func(l: Label) -> bool: return l.is_visible_in_tree() and l.text == effect), panel.screen_text())
 	var veil_alpha: float = panel._veil.color.a
 	_t.check("the veil dims the live scene without hiding it", veil_alpha >= 0.50 and veil_alpha <= 0.70, str(panel._veil.color))
 	Push.key(root, KEY_1)

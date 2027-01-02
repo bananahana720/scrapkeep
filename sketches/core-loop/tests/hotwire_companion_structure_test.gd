@@ -1,5 +1,6 @@
 extends SceneTree
 
+const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 const Parts := preload("res://src/build/parts.gd")
 
 const Game := preload("res://src/game.gd")
@@ -105,7 +106,7 @@ func _hotwire() -> void:
 
 func _companion() -> void:
 	var ws = _game.get_node("Workshop")
-	var panel = ws.companion_panel
+	var panel: CompanionPanel = ws.companion_panel
 	var all: Array = []
 	for p in Companion.PIECES:
 		all.append(p["id"])

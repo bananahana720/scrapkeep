@@ -293,7 +293,7 @@ func _rebuild() -> void:
 		_rows.remove_child(line)
 		line.queue_free()
 	_pieces.clear()
-	_pieces.resize(model.owned.size())
+	var _sized := _pieces.resize(model.owned.size())
 	for kind in kinds():
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 8)
@@ -357,12 +357,10 @@ func icon_room() -> Array[float]:
 
 
 func screen_text() -> String:
-	var lines := PackedStringArray()
+	var words := ""
 	for row in _pieces:
-		lines.append(row.text)
-	if _effect.text != "":
-		lines.append(_effect.text)
-	return "\n".join(lines)
+		words += row.text + "\n"
+	return (words + _effect.text).strip_edges()
 
 
 class Marks extends Control:

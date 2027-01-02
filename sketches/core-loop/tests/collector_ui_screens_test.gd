@@ -1,5 +1,6 @@
 extends SceneTree
 
+const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -108,7 +109,7 @@ func _run() -> void:
 	model.acquire("escape_vent")
 	model.assemble(["primer_coil", "escape_vent"])
 	game.run.companion = model.to_dict()
-	var panel = shop.companion_panel
+	var panel: CompanionPanel = shop.companion_panel
 	panel.open()
 	_t.eq("both pieces are drawn", panel.socket_icons(), ["cmp_primer_coil", "cmp_escape_vent"])
 	panel.pick(0)
