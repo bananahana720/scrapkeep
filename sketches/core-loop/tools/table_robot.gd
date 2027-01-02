@@ -147,7 +147,7 @@ func _initialize() -> void:
 	Engine.physics_ticks_per_second = 60
 	g = Game.new()
 	g.test_mode = true
-	g.table = "park"
+	g.table = "beyond"
 	root.add_child(g)
 	_enter.call_deferred()
 
