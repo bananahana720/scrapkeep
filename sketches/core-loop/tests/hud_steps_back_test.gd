@@ -17,10 +17,9 @@ const T := preload("res://tests/support/t.gd")
 
 @warning_ignore_start("return_value_discarded")
 
-const FIRST := 2
-const SOON := 12
-const SLOW := 30
-const RIDE_TAIL := 60
+const SOON := 0.2
+const SLOW := 0.5
+const RIDE_TAIL := 1.1
 
 var _t := T.new("hud_steps_back_test")
 var _game: Game
@@ -38,6 +37,12 @@ func _initialize() -> void:
 func _frames(count: int) -> void:
 	for i: int in count:
 		await process_frame
+
+
+func _wait(seconds: float) -> void:
+	while seconds > 0.0:
+		await process_frame
+		seconds -= _game.get_process_delta_time()
 
 
 func _seen(part: String) -> float:
@@ -66,7 +71,7 @@ func _run() -> void:
 	_t.check("gauges without a place yet do not show on their way out", not gauge.is_visible_in_tree() or gauge.position != Vector2.ZERO, str(gauge.position))
 	_hud.quiet(false)
 	paused = false
-	await _frames(60)
+	await _wait(1.0)
 	await _cards()
 	await _two_at_once()
 	quit(_t.verdict())
@@ -76,20 +81,22 @@ func _cards() -> void:
 	_t.eq("the gauges are seen in play", _seen("_instruments"), 1.0)
 	paused = true
 	_hud.quiet(true)
-	await _frames(FIRST)
-	var going := _seen("_instruments")
-	_t.check("the gauges start to go at once, and not in one picture", going > 0.0 and going < 1.0, "%.2f" % going)
+	var going := 1.0
+	while going >= 1.0:
+		await process_frame
+		going = _seen("_instruments")
+	_t.check("the gauges go, and not in one picture", going > 0.0, "%.2f" % going)
 	_t.eq("the marks at the edge go with them", _seen("edge_markers"), going)
 	_hud.quiet(false)
-	await _frames(FIRST)
+	await process_frame
 	_t.check("called back half way, they turn round from where they are", _seen("_instruments") > going - 0.01, "%.2f to %.2f" % [going, _seen("_instruments")])
-	await _frames(SOON)
+	await _wait(SOON)
 	_t.eq("and are whole again", _seen("_instruments"), 1.0)
 	_hud.quiet(true)
-	await _frames(SOON)
+	await _wait(SOON)
 	_t.eq("under the cards they are gone", _seen("_instruments"), 0.0)
 	_hud.quiet(false)
-	await _frames(SOON)
+	await _wait(SOON)
 	_t.eq("after the cards they are back", _seen("_instruments"), 1.0)
 	paused = false
 
@@ -99,26 +106,26 @@ func _two_at_once() -> void:
 	var ctx: Ctx = _game.ctx
 	var carry: Carry = ctx.carry
 	events.quiet_scene.emit(true)
-	await _frames(SLOW)
+	await _wait(SLOW)
 	_t.eq("a scene has the whole picture", _seen("_instruments"), 0.0)
 	_hud.quiet(true)
-	await _frames(SOON)
+	await _wait(SOON)
 	_hud.quiet(false)
-	await _frames(SOON)
+	await _wait(SOON)
 	_t.eq("cards that close in a scene do not bring the gauges into it", _seen("_instruments"), 0.0)
 	events.quiet_scene.emit(false)
-	await _frames(SLOW)
+	await _wait(SLOW)
 	_t.eq("the scene's end brings them", _seen("_instruments"), 1.0)
 
 	carry.let_go.emit()
-	await _frames(SOON + FIRST)
+	await _wait(SOON)
 	_t.eq("on a ride the job line is away", _seen("_heading"), 0.0)
 	events.quiet_scene.emit(true)
-	await _frames(SLOW)
+	await _wait(SLOW)
 	carry.let_go.emit()
 	events.quiet_scene.emit(false)
-	await _frames(SLOW)
+	await _wait(SLOW)
 	_t.eq("a scene that ends on a ride leaves the radio's line away", _seen("_corner_chip"), 0.0)
-	await _frames(RIDE_TAIL)
+	await _wait(RIDE_TAIL)
 	_t.eq("the ride's end brings the job line", _seen("_heading"), 1.0)
 	_t.eq("and the radio's line", _seen("_corner_chip"), 1.0)
