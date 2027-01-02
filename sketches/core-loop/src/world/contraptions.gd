@@ -1196,9 +1196,6 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		if car != null:
 			car.listen(_ctx_field("deep_beat"))
 			car.step(delta, ball, velocity, hooked_cable or (wanted and not riding))
-		var vane: WayVane = c["vane"]
-		if vane != null:
-			vane.step(delta, ball, velocity, not riding and not c["still"])
 		if riding or c["still"] or c["rest"] > 0.0 and not through or not (wanted or grapple_auto or grapple_release):
 			continue
 		if not (grapple_auto or grapple_release) and _heads_for_another(c, velocity):
@@ -1219,6 +1216,11 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		if grapple_auto or grapple_release:
 			facts.append({"kind": "fact", "fact": "cable_grapple_chained", "at": c["from"]})
 		riding = true
+	# Once it is known whether a cable takes the ball: no arrow calls a ball that rides or hangs on the hoop by its hook.
+	for c in cables:
+		var vane: WayVane = c["vane"]
+		if vane != null:
+			vane.step(delta, ball, velocity, not riding and not c["still"] and not c["bite_was_hooked"])
 	for v in valves:
 		var opened: bool = v["open"]
 		_step_valve(v, delta, ball, planar, kit, facts)
@@ -2449,7 +2451,8 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	if not spec.get("hung", false) and WayVane.fits(from, to):
 		vane = WayVane.new(from, to, float(spec["radius"]), clampi(_world_for_map(map), 1, 3))
 		add_child(vane)
-		HoopFade.fix_to_hoop(ring, vane)
+		if ring != null:
+			vane.stand_on(ring)
 	# What hangs at the end thins before the lens and the ball: with the mast, or by itself where none stands.
 	var holds: Node3D = clamp_node
 	if mast_sy > 0.0:

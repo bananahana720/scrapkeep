@@ -162,17 +162,19 @@ static func attach_held(thing: Node3D) -> Node:
 
 # `part` hangs on the post and is seen as long as the post is.
 static func fix_to_post(post: Node3D, part: Node3D) -> void:
-	_join(post.get_node_or_null(^"PostFade"), part)
-
-
-# `part` stands on the hoop, and is seen and dark as long as the hoop is.
-static func fix_to_hoop(ring: Node3D, part: Node3D) -> void:
-	_join(ring.get_node_or_null(^"HoopFade"), part)
-
-
-static func _join(ctrl: Node, part: Node3D) -> void:
+	var ctrl := post.get_node_or_null(^"PostFade")
 	if ctrl != null:
-		ctrl._take(part)
+		var _entry := _join(ctrl, part)
+
+
+# `part` stands on the hoop, and is seen and dark as long as the hoop is. Hands back what its surface number `at` wears while
+# it thins, for a part that changes its paint in play.
+static func fix_to_hoop(ring: Node3D, part: MeshInstance3D, at: int) -> Material:
+	return _join(ring.get_node(^"HoopFade"), part)["faded"][at]
+
+
+static func _join(ctrl: Node, part: Node3D) -> Dictionary:
+	return ctrl._take(part)
 
 
 # The hoop of a cable that takes nobody is dark, also while it thins.
@@ -227,7 +229,8 @@ func _fade_material_for(src: Material) -> Material:
 	return _fade_mats[key]
 
 
-func _take(part: Node3D) -> void:
+# Hands back the entry of the last view it found.
+func _take(part: Node3D) -> Dictionary:
 	for node: Node in [part] + part.find_children("*", "MeshInstance3D", true, false):
 		var view := node as MeshInstance3D
 		if view == null or view.mesh == null:
@@ -247,6 +250,7 @@ func _take(part: Node3D) -> void:
 		})
 		if is_inside_tree():
 			_make_ready(_entries.back())
+	return {} if _entries.is_empty() else _entries.back()
 
 
 func show_only(seen: float) -> void:

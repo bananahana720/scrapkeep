@@ -1,5 +1,5 @@
 extends SceneTree
-# guards: src/world/way_vane.gd _init fits step
+# guards: src/world/way_vane.gd _init fits stand_on step
 # guards: src/world/cable_hoop.gd comes_wrong
 # guards: src/world/contraptions.gd step _build_cable
 # guards: src/world/hoop_fade.gd fix_to_hoop
@@ -8,6 +8,10 @@ extends SceneTree
 #   - it points the way the cable runs, on the level, stands upright over the hoop and leaves the hoop's opening free;
 #   - a cable without lamps has one too, one whose ring hangs or that runs straight up has none, and nothing complains;
 #   - before the lens it thins as the hoop does, and stays lit and coloured while it is thin;
+#   - it does not blink when the hoop begins to thin or is whole again;
+#   - while it calls it jabs the way it points and comes back to its place, and does not move with reduced motion;
+#   - it never calls a ball that a cable takes or carries, or that hangs on its hoop by the hook;
+#   - a game without the model of the ring builds its cables all the same;
 #   - its face takes another colour while it is lit;
 #   - it is dark until a ball rolls at the hoop from a wrong side, and dark again a while after. At 60, 90 and 120 Hz.
 
@@ -15,6 +19,8 @@ const T := preload("res://tests/support/t.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const RideRail := preload("res://src/world/ride_rail.gd")
 const WayVane := preload("res://src/world/way_vane.gd")
 
 const RATES: Array[int] = [60, 90, 120]
@@ -31,6 +37,10 @@ const SEEN := 0.3
 # So far apart, of the whole way from black to white along one colour, two paints are clearly not the same.
 const OTHER_COLOUR := 0.3
 const SAME_COLOUR := 0.01
+# Of its length: the least that is seen as a jab, and the most it may go.
+const JAB_LEAST := 0.08
+const JAB_MOST := 0.25
+const QUIET_IN_S := 0.25
 const LIGHTS_IN_S := 0.3
 const STAYS_S := 2.5
 const ABOUT_S := 0.4
@@ -44,9 +54,18 @@ class Complaints extends Logger:
 			said.append("%s:%d %s" % [file.get_file(), line, rationale if rationale else code])
 
 
+# A ball's hook, as far as a cable asks about it.
+class Hook:
+	var hooked := true
+	var gliding := false
+	var anchor_body: Node3D
+
+
 var _t: T
 var _c: Contraptions
 var _tick := 1.0 / 90.0
+var _hook: Hook
+var _facts: Array = []
 
 
 func _initialize() -> void:
@@ -60,6 +79,7 @@ func _ground(x: float, z: float, lift := 0.0) -> Vector3:
 func _run() -> void:
 	_t = T.new("way_vane_test")
 	FlashGuard.reset_for_tests()
+	MotionPrefs.reset_for_tests()
 	var complaints := Complaints.new()
 	OS.add_logger(complaints)
 	var rows: Array[Dictionary] = []
@@ -70,6 +90,12 @@ func _run() -> void:
 	rows.append(_row(rows.size(), "roped", across, {"sag_m": 1.5, "finish": "sluice", "recipe": "gauge"}))
 	rows.append(_row(rows.size(), "hung", across, {"sag_m": 0.5, "finish": "sluice", "recipe": "gauge", "hung": true}))
 	rows.append(_row(rows.size(), "upright", Vector3.UP * LONG_M))
+	# The second one begins where the first one ends and runs off square to it.
+	rows.append(_row(rows.size(), "first", across))
+	rows.append(_row(rows.size(), "second", Vector3(0.0, 8.0, LONG_M)))
+	var joint: Vector3 = rows[-2]["to"]
+	rows[-1]["from"] = joint + Vector3(1.0, -1.0, 0.0)
+	rows[-1]["to"] = joint + Vector3(1.0, 7.0, LONG_M)
 	var map := Gorge.new()
 	map.contraptions = rows
 	var world := Node3D.new()
@@ -95,14 +121,20 @@ func _run() -> void:
 		_tick = 1.0 / hz
 		for i: int in [askew, roped]:
 			_shines(i, "%s, %d Hz" % [rows[i]["id"], hz])
+		_jabs(askew, "%d Hz" % hz)
+		_hooked(askew, "%d Hz" % hz)
+		_handed_on(rows.size() - 2, rows.size() - 1, "%d Hz" % hz)
 	for i: int in [askew, roped]:
 		await _thins(i, rows[i]["id"])
+	await _blinks(askew)
 	# Nothing here has an arrow to light. It is rolled at all the same.
 	for i: int in [roped + 1, roped + 2]:
 		var _longest := _rolls(i, 90.0, 20.0, SPEED, 0.5)
+	_without_ring(map, world)
 	OS.remove_logger(complaints)
 	_check("nothing complained", complaints.said.is_empty(), ", ".join(complaints.said.slice(0, 3)))
 	FlashGuard.reset_for_tests()
+	MotionPrefs.reset_for_tests()
 	world.free()
 	quit(_t.verdict())
 
@@ -226,7 +258,7 @@ func _shine(i: int) -> float:
 
 
 func _step(ball: Vector3, velocity: Vector3, riding := false) -> void:
-	var _facts: Array = _c.step(_tick, ball, velocity, null, riding, false)
+	_facts = _c.step(_tick, ball, velocity, _hook, riding, false)
 
 
 # Long enough with no ball near for every arrow to go dark.
@@ -362,3 +394,177 @@ func _face(i: int) -> BaseMaterial3D:
 
 func _apart(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+
+
+# Where the ball begins that rolls at a hoop square to its cable, and how fast it goes.
+func _from_aside(i: int) -> Array[Vector3]:
+	var cable: Dictionary = _c.cables[i]
+	var from: Vector3 = cable["from"]
+	var to: Vector3 = cable["to"]
+	var aside := _flat(to - from).normalized().cross(Vector3.UP)
+	return [from - aside * 40.0, aside * SPEED]
+
+
+func _jabs(i: int, at: String) -> void:
+	var vane := _vane(i)
+	var cable: Dictionary = _c.cables[i]
+	var from: Vector3 = cable["from"]
+	var to: Vector3 = cable["to"]
+	var way := _flat(to - from).normalized()
+	var box := vane.mesh.get_aabb()
+	var long := maxf(box.size.x, box.size.z)
+	var ball := _from_aside(i)
+	for calm: bool in [false, true]:
+		_rest()
+		var place := vane.global_transform
+		MotionPrefs.reduced_motion = calm
+		var most := 0.0
+		var back := INF
+		var least := INF
+		var astray := 0.0
+		for k in roundi(1.5 / _tick):
+			_step(ball[0], ball[1])
+			var off := vane.global_position - place.origin
+			var ahead := off.dot(way) / long
+			least = minf(least, ahead)
+			astray = maxf(astray, (off - way * off.dot(way)).length())
+			if ahead > most:
+				most = ahead
+				back = ahead
+			back = minf(back, ahead)
+		var how := "%.3f to %.3f of its length" % [least, most]
+		if calm:
+			_check("with reduced motion it calls and stays in its place, %s" % at, most == 0.0 and least == 0.0 and _shine(i) > SEEN, how)
+		else:
+			_check("it jabs forward, and not too far, %s" % at, most > JAB_LEAST and most <= JAB_MOST and least > -0.001 and astray < 0.01, how)
+			_check("it draws back after a jab, %s" % at, back < most * 0.3, "back to %.3f" % back)
+		_rest()
+		_check("afterwards it is in its very place, reduced motion %s, %s" % [calm, at], vane.global_transform == place)
+	MotionPrefs.reduced_motion = false
+
+
+func _hooked(i: int, at: String) -> void:
+	var cable: Dictionary = _c.cables[i]
+	var hook := Hook.new()
+	hook.anchor_body = cable["bite_body"]
+	var start := _from_aside(i)
+	_rest()
+	_hook = hook
+	var most := 0.0
+	for k in roundi(1.0 / _tick):
+		_step(start[0] + start[1] * k * _tick, start[1])
+		most = maxf(most, _shine(i))
+	_check("a ball that hangs on the hoop by its hook is not called, %s" % at, most < DARK, "shines %.2f" % most)
+	_hook = null
+	_rest()
+	for k in roundi(0.5 / _tick):
+		_step(start[0], start[1])
+	var called := _shine(i) > SEEN
+	_hook = hook
+	for k in ceili(QUIET_IN_S / _tick):
+		_step(start[0], start[1])
+	_check("once it hooks the hoop the call ends, %s" % at, called and _shine(i) < DARK, "shines %.2f" % _shine(i))
+	_hook = null
+
+
+# The ride the last step began, if it began one.
+func _begun() -> RideRail:
+	for fact: Dictionary in _facts:
+		if fact["kind"] == "ride":
+			return fact["ride"]
+	return null
+
+
+func _handed_on(first: int, second: int, at: String) -> void:
+	_rest()
+	var cable: Dictionary = _c.cables[first]
+	var ball: Vector3 = cable["from"]
+	ball.x -= 0.2
+	_step(ball, Vector3.RIGHT * SPEED)
+	ball.x += 0.3
+	_step(ball, Vector3.RIGHT * SPEED)
+	var most := 0.0
+	var rides: Array[RideRail] = []
+	var ride := _begun()
+	while ride != null and rides.size() < 2:
+		rides.append(ride)
+		for k in roundi(20.0 / _tick):
+			var v: Variant = ride.step(_tick)
+			if v == null:
+				break
+			var velocity: Vector3 = v
+			ball += velocity * _tick
+			_step(ball, velocity, true)
+			most = maxf(most, _shine(second))
+		_step(ball, ride.release_velocity())
+		if rides.size() < 2:
+			most = maxf(most, _shine(second))
+		ride = _begun()
+	_check("one cable hands the ball on to the next, %s" % at, rides.size() == 2 and rides[1].cable_from == _c.cables[second]["from"])
+	_check("the next one's arrow never calls it, %s" % at, most < DARK, "shines %.2f" % most)
+
+
+# What is drawn in each picture while the lens goes from one place to another: the least and the most it shines and how far its
+# colour is off, and whether the hoop changed its paints on the way.
+func _watches(i: int, lens: Camera3D, from_m: float, to_m: float, calls: bool) -> Dictionary:
+	var cable: Dictionary = _c.cables[i]
+	var from: Vector3 = cable["from"]
+	var to: Vector3 = cable["to"]
+	var way := _flat(to - from).normalized()
+	var ball: Array[Vector3] = [Vector3.UP * 900.0, Vector3.ZERO]
+	if calls:
+		ball = _from_aside(i)
+	var colour := _face(i).albedo_color
+	var paints := {}
+	var seen := {"least": INF, "most": 0.0, "off": 0.0}
+	for k in 90:
+		lens.global_position = from + Vector3.UP * RADIUS - way * lerpf(from_m, to_m, minf(k / 45.0, 1.0))
+		_step(ball[0], ball[1])
+		await process_frame
+		# The frame before this one is drawn now, and no step has painted since.
+		var shine := _shine(i)
+		paints[_face(i)] = true
+		seen["least"] = minf(seen["least"], shine)
+		seen["most"] = maxf(seen["most"], shine)
+		seen["off"] = maxf(seen["off"], _apart(_face(i).albedo_color, colour))
+	seen["paints"] = paints.size()
+	return seen
+
+
+func _blinks(i: int) -> void:
+	_rest()
+	var lens := Camera3D.new()
+	root.add_child(lens)
+	lens.make_current()
+	lens.global_position = Vector3.UP * 900.0
+	var start := _from_aside(i)
+	await _passes(start[0], start[1])
+	var full := _shine(i)
+	var thins: Dictionary = await _watches(i, lens, 12.0, 3.0, true)
+	_check("no blink while it calls and begins to thin", full > SEEN and thins["paints"] == 2 and thins["least"] > full * 0.95 and thins["most"] < full * 1.05 and thins["off"] < SAME_COLOUR, str(thins))
+	_rest()
+	var whole: Dictionary = await _watches(i, lens, 3.0, 12.0, false)
+	_check("no blink when it is dark and whole again", whole["paints"] == 2 and whole["most"] < DARK and whole["off"] < SAME_COLOUR, str(whole))
+	lens.free()
+
+
+# The same script, but the ring's model is not there.
+func _without_ring(map: Gorge, world: Node3D) -> void:
+	var bare := GDScript.new()
+	var source := FileAccess.get_file_as_string("res://src/world/contraptions.gd")
+	bare.source_code = source.replace(Contraptions.ZIP_RING_MODEL, "res://assets/models/grapple/no_such_ring.glb")
+	if not _t.check("the game without the ring's model compiles", bare.source_code != source and bare.reload() == OK):
+		return
+	map.contraptions = map.contraptions.slice(0, 1)
+	var built: Node3D = bare.new()
+	world.add_child(built)
+	var _none: Variant = built.call("setup", map, _ground, 14.0, 26.0)
+	var cables: Array = built.get("cables")
+	_check("without the ring's model the cable and its arrow stand", cables.size() == 1 and cables[0]["ring"] == null and cables[0]["vane"] != null)
+	var from: Vector3 = map.contraptions[0]["from"]
+	for k in 30:
+		var _facts_of: Variant = built.call("step", _tick, from + Vector3.BACK * 30.0, Vector3.FORWARD * SPEED, null, false)
+	var vane: WayVane = cables[0]["vane"]
+	var face: BaseMaterial3D = vane.get_active_material(1)
+	_check("without the ring's model the arrow calls", face.emission_energy_multiplier > SEEN)
+	built.free()
