@@ -88,7 +88,7 @@ func _run_checks() -> void:
 	_check("one only", not bool(again["ok"]) and again["reason"] == Shop.CAPPED,
 		"second stow: %s" % again["reason"])
 
-	# The companion panel during the ride: the held socket shows the core, a piece cannot fill it,
+	# The companion panel during the ride: the held socket shows the core, a piece goes into the other,
 	# and the panel's save leaves the ride as it was.
 	var panel := CompanionPanel.new()
 	panel.setup(_game)
@@ -96,8 +96,11 @@ func _run_checks() -> void:
 	panel.open()
 	panel.pick(panel.model.owned.find("ram_prow"))
 	panel.close()
-	_check("panel", panel.socket_icons()[1] == "res_core" and run.companion.get("sockets", []) == ["primer_coil"] and run.carried_core == 1 and run.core_seat == "escape_vent",
+	_check("panel", panel.socket_icons()[1] == "res_core" and run.companion.get("sockets", []) == ["ram_prow"] and run.carried_core == 1 and run.core_seat == "escape_vent",
 		"after a panel pick: sockets %s, carried %d, icons %s" % [run.companion.get("sockets"), run.carried_core, panel.socket_icons()])
+	panel.open()
+	panel.pick(panel.model.owned.find("primer_coil"))
+	panel.close()
 	# A found piece rewrites the doc (activities.gd _pay_piece); the ride is untouched.
 	run.companion = Companion.with_piece(run.companion, "primer_mesh")
 	_check("found piece", run.carried_core == 1 and run.core_seat == "escape_vent", "carried %d, seat %s" % [run.carried_core, run.core_seat])

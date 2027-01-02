@@ -448,7 +448,7 @@ func _test_companion_panel() -> void:
 
 	rec.clear()
 	panel.pick(1)
-	_t.check("companion panel same-family refusal plays menu_back", rec.has_sound("menu_back", "UI"), str(rec.calls))
+	_t.check("companion panel swap within a kind plays menu_confirm", rec.has_sound("menu_confirm", "UI"), str(rec.calls))
 
 	rec.clear()
 	panel.empty_sockets()

@@ -390,8 +390,7 @@ func _ui(game) -> void:
 	panel.open()
 	var opacity := _veil(panel)
 	_record("UI-05", "ui_companion_schematic", {"veil": opacity >= 0.0 and opacity <= 0.70,
-		"schematic": panel.socket_icons().size() == 2 and "SPIL-9" in _words(panel),
-		"clear": "clear sockets" in (_words(panel) + panel.empty_cap()).to_lower()}, {"alpha": opacity})
+		"schematic": panel.socket_icons().size() == 2}, {"alpha": opacity})
 	panel.close()
 	game.run.companion = original
 	var mixed := 0

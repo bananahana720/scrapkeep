@@ -172,11 +172,14 @@ func _run() -> void:
 	Push.key(root, KEY_1)
 	await _frames(2)
 	_t.eq("vent then coil", _game.run.companion, want)
-	# A third piece.
+	# A third kind goes in, and the one seated longest comes out.
 	Push.key(root, KEY_2)
 	await _frames(2)
-	_t.eq("third refused, nothing changes", _game.run.companion, want)
-	_t.check("refusal is one visible line", panel.message == panel.LINE_FULL and panel.screen_text().contains(panel.LINE_FULL) and not panel.message.contains("\n"), panel.message)
+	_t.eq("a third kind takes the older seat", _game.run.companion, _doc(stub, ["primer_coil", "ram_prow"]))
+	Push.key(root, KEY_2)
+	Push.key(root, KEY_3)
+	await _frames(2)
+	_t.eq("coil and vent again", _game.run.companion, want)
 	# Taking one out.
 	Push.key(root, KEY_3)
 	await _frames(2)
@@ -203,19 +206,39 @@ func _run() -> void:
 	_game.run.companion = _doc(all, [])
 	_t.check("reopens with all owned pieces", _ws.open_companion() and panel.model.owned.size() == Companion.PIECES.size(), "")
 	await _frames(2)
-	_t.check("every row leaves its icon 24 px, the longest name too", panel.icon_room().size() == mini(Companion.PIECES.size(), panel.MAX_ROWS) and panel.icon_room().min() >= 24.0, str(panel.icon_room()))
+	_t.check("every row leaves its icon 24 px, the longest name too", panel.icon_room().size() == Companion.PIECES.size() and panel.icon_room().min() >= 24.0, str(panel.icon_room()))
+	_check_eight(panel, "at boot size")
+	var scale_size: Vector2i = root.content_scale_size
+	root.content_scale_size = Vector2i(1231, 692)
+	await _frames(3)
+	_check_eight(panel, "at 1231x692")
+	root.content_scale_size = scale_size
+	await _frames(3)
+	var buttons: Array[Button] = _piece_buttons(panel)
+	var lines: Dictionary = {}
+	for i in range(0, buttons.size() - 1, 2):
+		if is_equal_approx(buttons[i].global_position.y, buttons[i + 1].global_position.y):
+			lines[roundi(buttons[i].global_position.y)] = true
+	_t.eq("one line for each kind, two pieces to a line", lines.size(), 4)
+	for code: Key in [KEY_RIGHT, KEY_DOWN, KEY_DOWN, KEY_DOWN]:
+		Push.key(root, code)
+		await _frames(2)
+	_t.eq("right and down reach the 8th piece", panel.cursor, 7)
+	buttons = _piece_buttons(panel)
+	_t.check("the 8th piece has the focus", buttons.size() == 8 and root.gui_get_focus_owner() == buttons[7], str(root.gui_get_focus_owner()))
+	var effect: String = Companion.PIECES[7]["effect"]
+	_t.check("the 8th piece's effect is shown", panel.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.is_visible_in_tree() and l.text == effect), panel.screen_text())
 	var veil_alpha: float = panel._veil.color.a
 	_t.check("the veil dims the live scene without hiding it", veil_alpha >= 0.50 and veil_alpha <= 0.70, str(panel._veil.color))
 	Push.key(root, KEY_1)
 	Push.key(root, KEY_2)
 	await _frames(2)
-	_t.eq("same family refused, the first stays seated", _game.run.companion, _doc(all, ["primer_coil"]))
-	_t.check("family refusal line shown", panel.screen_text().contains(panel.LINE_FAMILY), panel.message)
+	_t.eq("the other of a kind takes its place", _game.run.companion, _doc(all, ["primer_mesh"]))
 	_t.check("no title and no socket text; two marks", not panel.screen_text().contains("COMPANION") and not panel.screen_text().contains("Socket") and panel.socket_icons().size() == 2, panel.screen_text())
-	_t.eq("only the first piece staged", panel.staged, ["primer_coil"] as Array[String])
+	_t.eq("only the second piece staged", panel.staged, ["primer_mesh"] as Array[String])
 	Push.key(root, KEY_3)
 	await _frames(2)
-	_t.eq("a different family fits", _game.run.companion, _doc(all, ["primer_coil", "ram_prow"]))
+	_t.eq("a different family fits", _game.run.companion, _doc(all, ["primer_mesh", "ram_prow"]))
 	words = WordBudget.count(panel)["hud"]
 	_t.check("calm budget with six owned", words <= BUDGET, "%d words, budget %d" % [words, BUDGET])
 	# Leaving play closes it, and the companion rides through the retry.
@@ -277,6 +300,21 @@ func _run() -> void:
 	_t.check("M opens nothing in a run", not panel.is_open() and not _ws.open_companion() and flow.in_play(), "state %s" % flow.state_name())
 	_game.queue_free()
 	quit(_t.verdict())
+
+
+func _piece_buttons(panel: Node) -> Array[Button]:
+	var out: Array[Button] = []
+	for node: Node in panel.find_children("*", "Button", true, false):
+		if node.get("action") == "piece" and (node as Button).is_visible_in_tree():
+			out.append(node as Button)
+	return out
+
+
+func _check_eight(panel: Node, where: String) -> void:
+	var plate: Rect2 = (panel.find_child("CompanionPlate", true, false) as Control).get_global_rect()
+	var screen: Rect2 = root.get_visible_rect()
+	var inside: Array[Button] = _piece_buttons(panel).filter(func(b: Button) -> bool: return plate.encloses(b.get_global_rect()) and screen.encloses(b.get_global_rect()))
+	_t.check("eight pieces inside the plate and the screen " + where, inside.size() == 8 and screen.encloses(plate), "%d inside, plate %s, screen %s" % [inside.size(), plate, screen])
 
 
 # Holds or releases a physical key in the Input singleton, as a finger on it would.
