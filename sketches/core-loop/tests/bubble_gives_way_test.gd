@@ -42,6 +42,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #   H25-26 what is no danger leaves a hello up, and no quiet line starts over it
 #   H27    a hit at low hull ends a hello, read or not, and the word about the hull is up soon after
 #   H27b   one that is only due then does not get in before that word, and comes after it
+#   H27c-d once that word is used up in a world, a hit ends no hello and keeps none back
 #   H28    a hello does not begin under a warning on the ground or within a breath of one
 #   H29-30 a hello held too long is not taken up again
 #   P1-P4  while a crew shows the ball its plates no line begins, a danger call excepted; the one
@@ -70,6 +71,7 @@ const BREATH_S := 3.0
 const HULL_SOON_S := 1.5
 const HULL_LATE_S := 8.0
 const HELLO_LATE_S := 20.0
+const HELLO_SOON_S := 3.0
 const BEAT := "spillway_clear"
 
 class Plates extends Node:
@@ -214,6 +216,25 @@ func _physics_process(_delta: float) -> bool:
 			_see("H27b a hello that is due when the hull is hit does not get in before the word about it, and comes after it", _was_due
 				and _told_first == "low_health" and _told_after_s <= HULL_SOON_S and _bubble.visible and _bubble.text == _first_line,
 				"due %s, first '%s' after %.2f s, then '%s' after %.1f s" % [_was_due, _told_first, _told_after_s, _bubble.text, _seconds()])
+			# The word about the hull is used up in this world, and the hello that came after it is not read yet.
+			_hull(0.2)
+			_see("H27c a hit at low hull that brings no word leaves a hello up", not _gone_at_once and _bubble.visible and _bubble.text == _first_line,
+				"bubble '%s'" % _bubble.text)
+			ClearScreen.now(_game)
+			_phase = "spent_breath"
+			_frames = 0
+		"spent_breath":
+			_rest_of_all(5.0)
+			if _seconds() >= BREATH_S:
+				_hull_under_a_due_hello()
+				_phase = "spent_hello"
+				_frames = 0
+		"spent_hello":
+			_rest_of_all(0.0)
+			if not (_bubble.visible and _talk_is_on()) and _seconds() < HELLO_LATE_S:
+				return false
+			_see("H27d nor does it keep back one that is due", _was_due and _bubble.visible and _bubble.text == _first_line and _seconds() <= HELLO_SOON_S,
+				"due %s, '%s' after %.1f s" % [_was_due, _bubble.text, _seconds()])
 			print("bubble_gives_way_test: %s" % ("PASS" if _t.verdict() == 0 else "FAIL"))
 			quit(_t.verdict())
 			return true
@@ -784,6 +805,7 @@ func _boss_line() -> void:
 # guards: src/ui/moss_bubble.gd _tick_turn
 # guards: src/core/moment_watch.gd notice
 # guards: src/core/moment_watch.gd danger_due
+# guards: src/core/moment_watch.gd _may_say_in_fight
 # guards: src/ui/moss_bubble.gd _danger_due
 # guards: src/ui/moss_bubble.gd _unwarned
 func _orders() -> void:

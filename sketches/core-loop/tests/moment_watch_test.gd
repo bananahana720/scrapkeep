@@ -201,6 +201,7 @@ func _initialize() -> void:
 	_dry_warden()
 	_farewells()
 	_rides()
+	_spent_warning()
 	_saves()
 	for game in _games:
 		game.events.free()
@@ -334,6 +335,36 @@ func _rides() -> void:
 	_play(rig, 30.0, 0.1)
 	@warning_ignore("return_value_discarded")
 	_t.eq("and one comes on the next ride, once", rig[2].lines, ["own_story"])
+
+
+# The word about a low hull is said once in a world. After that a hit ends no greeting and keeps none back, until the next world.
+@warning_ignore_start("return_value_discarded")
+func _spent_warning() -> void:
+	var rig := _game(_profile("spent"))
+	_settle(rig)
+	var game: Game = rig[0]
+	var watch: Watch = rig[1]
+	var drawer: Drawer = rig[2]
+	var run: RunState = game.ctx.run
+	var hit := func() -> Array:
+		drawer.dismissed = 0
+		run.hp = run.max_hp * 0.2
+		game.events.player_hit.emit(1.0, "test")
+		return [drawer.dismissed, watch.danger_due()]
+	_t.eq("a hit at low hull ends a greeting and keeps others back", hit.call(), [1, true])
+	_play(rig, 30.0, 0.1)
+	_t.eq("its word is said", drawer.lines, ["low_health"])
+	_t.eq("the next hit in this world does neither", hit.call(), [0, false])
+	_play(rig, 30.0, 0.1)
+	_t.eq("and brings no word", drawer.lines, ["low_health"])
+	while ParkDefs.world_of(run.stage) == 1:
+		run.stage += 1
+	game.events.stage_entered.emit(run.stage, false)
+	_settle(rig)
+	_t.eq("in the next world it does both again", hit.call(), [1, true])
+	_play(rig, 30.0, 0.1)
+	_t.eq("and brings its word", drawer.lines, ["low_health"])
+@warning_ignore_restore("return_value_discarded")
 
 
 # A fast ball is on a Warden's ground in short visits, and a retry gives the Warden a new body.
