@@ -673,13 +673,14 @@ export function viewOutcome(dir, spec, { code, log, timedOut }) {
   const errors = [...log.matchAll(/^(?:SCRIPT ERROR|ERROR):.*/gm)].map(([line]) => line);
   const error = errors.find((line) => !HIDDEN_MAC.test(line));
   const late = errors.filter((line) => HIDDEN_MAC.test(line)).length;
-  const wrong = timedOut
+  const ended = timedOut
     ? "ran past its time limit"
     : code !== 0 || error
       ? `exit ${code}${error ? `, ${error}` : ""}`
       : sample
-        ? suspicion(spec, sample, log)
+        ? null
         : "no frames were written";
+  const wrong = [suspicion(spec, sample, log), ended].filter(Boolean).join("; ");
   if (sample && late) sample.fence_timeouts = late;
   if (!wrong) return sample;
   throw viewFailure(`Capture failed for ${spec.id} (${wrong}), see ${dir}/run.log`, sample);

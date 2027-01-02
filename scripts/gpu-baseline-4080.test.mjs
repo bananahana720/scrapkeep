@@ -467,6 +467,10 @@ test("one failed view does not throw the measured ones away", () =>
       () => viewOutcome(dir, spec, { code: 0, log: fence + late, timedOut: false }),
       /unpair geometries/,
     );
+    assert.throws(
+      () => see(`${loaded}${late}\n`),
+      /\(suspect, 75 % of the picture is black, .*; exit 0, ERROR: indexing/,
+    );
     rmSync(path.join(dir, "frames.json"));
     assert.throws(
       () => viewOutcome(dir, spec, { code: 0, log: "", timedOut: false }),
