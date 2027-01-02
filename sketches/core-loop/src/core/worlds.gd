@@ -94,6 +94,18 @@ const LOOK_CONTRAST := {
 
 
 # The phase in which a boss's band leaves the stage, or 0.
+
+# Pinball pieces beside or across a road. Flipper: `at` is the hinge, `way_deg` the way the road runs past it (0 is +z)
+# and so the way the bat throws; the road lies to the hinge's right. `crew` works in the bat's reach (camp_acts.gd).
+# Vault: `at` is the middle of its door, `cogs` lie ahead of whoever rolls in, `bolt_cogs` more for every bolt knocked out before.
+const SET_PIECES := {
+	"park_flume": {"flipper": {"id": "flume_flipper", "at": [-384.8, -539.3], "way_deg": 33.0,
+		"crew": {"id": "flipper", "at": Vector2(-393.7, -538.3), "way": Vector2(0.969, 0.206), "kinds": ["chaser", "chaser", "chaser"],
+			"sets_up_m": 150.0, "alert": 25.0, "until": 4.7, "ends": "spill"}}},
+	"park_pit": {"vault": {"id": "pit_vault", "at": [0, -334], "way_deg": 0.0, "bolts": 5, "cogs": 60, "bolt_cogs": 20, "throw_m": [16.0, 44.0]}},
+}
+
+
 static func boss_quiet_phase(boss_id: String) -> int:
 	return int(BOSSES.get(boss_id, {}).get("quiet_phase", 0))
 

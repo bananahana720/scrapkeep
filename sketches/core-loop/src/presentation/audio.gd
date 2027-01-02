@@ -7438,6 +7438,27 @@ func fender_struck(rung: int, at: Vector3, whole: bool) -> void:
 			play("posture_changed", 4.0, key, "SFX", SfxBank.cause_note_id(midi))
 
 
+# The giant flipper swings: a low stroke, then one step up the scale for each machine on the bat. Three bring the chord.
+func flipper_struck(rung: int, at: Vector3, whole: bool) -> void:
+	_duck_by("fender_duck")
+	if rung == 0:
+		var _stroke := play_at("drop_landed", at, 4.0, 1.0, "SFX", "slam_boom")
+		return
+	var _heard := play_at("drop_landed", at, 3.0, Harmony.ratio(live_key()) * Harmony.ratio(Harmony.pentatonic_step(rung - 1)), "SFX", "clank")
+	if whole:
+		_play_chord()
+
+
+# A vault bolt leaves its socket: iron on iron, one step up the scale for each. The door brings the chord.
+func vault_struck(rung: int, at: Vector3, whole: bool) -> void:
+	_duck_by("fender_duck")
+	var _heard := play_at("drop_landed", at, 3.0, Harmony.ratio(live_key()) * Harmony.ratio(Harmony.pentatonic_step(maxi(0, rung))), "SFX", "clank")
+	if whole:
+		_kick_music(1.0, "slam_from")
+		var _slam := play_at("drop_landed", at, 6.0, 1.0, "SFX", "slam_boom")
+		_play_chord()
+
+
 func _play_chord() -> void:
 	var key := Harmony.ratio(live_key())
 	for midi in SfxBank.break_midis(POSTURE_PHRASE):

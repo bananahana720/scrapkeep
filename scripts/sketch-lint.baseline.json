@@ -3281,7 +3281,6 @@
     "sketches/core-loop/src/world/events/event_ground.gd": 1,
     "sketches/core-loop/src/world/events/natural.gd": 1,
     "sketches/core-loop/src/world/hold_relay.gd": 1,
-    "sketches/core-loop/src/world/home_ride.gd": 1,
     "sketches/core-loop/src/world/interactables.gd": 1,
     "sketches/core-loop/src/world/lock_rows.gd": 1,
     "sketches/core-loop/src/world/model_kit.gd": 2,

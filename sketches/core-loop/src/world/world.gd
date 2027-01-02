@@ -6,6 +6,7 @@ signal lead_stood(stage: int)
 
 const InPieces := preload("res://src/core/in_pieces.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const CampWork := preload("res://src/combat/camp_work.gd")
@@ -81,6 +82,9 @@ const DominoRun := preload("res://src/world/domino_run.gd")
 const ThrowLine := preload("res://src/world/throw_line.gd")
 const FenderRows := preload("res://src/world/fender_rows.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
+const Context := preload("res://src/core/context.gd")
+const FlipperRun := preload("res://src/world/flipper_run.gd")
+const VaultRun := preload("res://src/world/vault_run.gd")
 const SceneSet := preload("res://src/world/scene_set.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
@@ -211,6 +215,8 @@ var neutral_works: Node3D
 var domino_runs: Array[DominoRun] = []
 var throw_lines: Array[ThrowLine] = []
 var fender_run: FenderRun
+var flipper_run: FlipperRun
+var vault_run: VaultRun
 var _set_pieces: Array[Node3D] = []
 var blasts: PitBlast
 ## The air in the stage's open shafts.
@@ -1538,6 +1544,20 @@ func _host_set_pieces(stage: int, map) -> void:
 			ctx.root.add_child(fender_run)
 			fender_run.setup(ctx, fenders, ground, dress)
 			_set_pieces.append(fender_run))
+	var pieces: Dictionary = Worlds.SET_PIECES.get(String(park.get("map", "")), {})
+	var here: Context = ctx
+	if pieces.has("flipper"):
+		InPieces.then(func() -> void:
+			flipper_run = FlipperRun.new()
+			here.root.add_child(flipper_run)
+			flipper_run.setup(here, pieces["flipper"], ground, dress)
+			_set_pieces.append(flipper_run))
+	if pieces.has("vault"):
+		InPieces.then(func() -> void:
+			vault_run = VaultRun.new()
+			here.root.add_child(vault_run)
+			vault_run.setup(here, pieces["vault"], ground, dress)
+			_set_pieces.append(vault_run))
 	# Only to look at, so a run without a picture leaves them out.
 	if ParkTerrain.draw_regions:
 		for row in SceneSet.rows_of(String(park.get("map", ""))):
@@ -1558,6 +1578,8 @@ func _release_set_pieces() -> void:
 	domino_runs.clear()
 	throw_lines.clear()
 	fender_run = null
+	flipper_run = null
+	vault_run = null
 
 
 # The faces a player can blast. One that is down stays down until the stage is left for good.
@@ -2510,7 +2532,9 @@ func _step_camp_race(ball: Vector3) -> void:
 func _step_camp_posts(ball: Vector3) -> void:
 	if ctx.calm or ctx.spawner == null:
 		return
-	for row in _camp_rows(CampWork.Acts.POSTS, []):
+	var pieces: Dictionary = _camp_rows(Worlds.SET_PIECES, {})
+	var posts: Array = _camp_rows(CampWork.Acts.POSTS, [])
+	for row in posts + ([pieces["flipper"]["crew"]] if pieces.has("flipper") else []):
 		var away := Vector2(ball.x, ball.z).distance_to(row.at)
 		if _posts_up.has(row.id) or away > float(row.sets_up_m):
 			continue

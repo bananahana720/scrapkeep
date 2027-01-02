@@ -579,6 +579,9 @@ func setup(ctx_ref) -> void:
 			ctx.break_props(at, _last_flight_break_radius, _last_flight_weapon)
 	bolts.on_world_hit = func(bolt: Dictionary, collider: Object, at: Vector3, normal: Vector3):
 		effects.strike(_stuff_of(collider, at, normal), at, bolt.get("dir", Vector3.FORWARD), normal)
+		if collider != null and collider.has_meta("on_shot"):
+			var heard: Callable = collider.get_meta("on_shot")
+			heard.call(bolt, at)
 		if ctx != null and ctx.destructibles != null and is_instance_valid(ctx.destructibles) \
 				and collider is Node and (collider as Node).has_meta("destructible_id") \
 				and ctx.destructibles.has_method("on_damage"):
