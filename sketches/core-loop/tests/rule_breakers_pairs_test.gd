@@ -20,6 +20,7 @@ func _run() -> void:
 	await _off_the_wall()
 	await _off_the_second_wall()
 	await _with_the_boulder()
+	await _fitter_at_work()
 	await _past_the_falling()
 	near_wall.free()
 	side_wall.free()
@@ -130,6 +131,29 @@ func _with_the_boulder() -> void:
 	pot.forget()
 	_clear(pack)
 	_drop("the_pot")
+	_drop("wrong_way_down")
+	await _ticks(3)
+
+
+# A fitter at work holds on, whether it is pushed or turned round. On its way there it goes with the others.
+func _fitter_at_work() -> void:
+	var wall: Node3D = _hold("wrong_way_down")
+	await _still()
+	var pack := _row(2)
+	var fitter: Node3D = _game.ctx.spawner.spawn_enemy("crew_fitter", _base + Vector3(9, 2, 4))
+	pack.append(fitter)
+	for at_work: bool in [false, true]:
+		fitter.assign("test", fitter.global_position)
+		if at_work:
+			fitter.fit_state = fitter.State.FITTING
+		wall.turn_down(_base + Vector3(16.9, 1, 0), Vector3.LEFT)
+		_t.check("fitter: the wall has hold of it", fitter in wall.falling(), "")
+		var was: int = fitter.knocks
+		wall.lift(30.0)
+		_t.eq("fitter: %s" % ("at work it is not turned round" if at_work else "on its way it is thrown along"), fitter.knocks - was, 0 if at_work else 1)
+		wall.forget()
+		await _ticks(3)
+	_clear(pack)
 	_drop("wrong_way_down")
 	await _ticks(3)
 

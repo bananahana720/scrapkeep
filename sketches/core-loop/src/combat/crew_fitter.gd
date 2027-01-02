@@ -98,6 +98,13 @@ func knock(direction: Vector3, force: float) -> void:
 	super(direction, force)
 
 
+# Turned round or thrown: at work it holds on. Only a ram takes it off (dislodge).
+func redirect_knock(direction: Vector3, speed: float, lift := 0.0) -> void:
+	if fit_state == State.FITTING:
+		return
+	super(direction, speed, lift)
+
+
 func absorbs_hit(_result: Dictionary) -> bool:
 	return true
 
