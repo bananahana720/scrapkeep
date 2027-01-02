@@ -1,8 +1,29 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 
 export const LIST = "assets/generated/code_materials.tres";
+
+export function writeWholeList({ run, binary, project, env, out }) {
+  const script = "res://tools/ship_shaders.gd";
+  const made = run(
+    binary,
+    ["--headless", "--path", project, "--script", script, "--", `--out=${out}`],
+    { env },
+  );
+  const text = `${made.stdout ?? ""}${made.stderr ?? ""}`;
+  const count = Number(/^CODE_MATERIALS count=(\d+) error=0$/m.exec(text)?.[1] ?? 0);
+  if (made.status !== 0 || !count || !existsSync(out) || /SCRIPT ERROR|SHADER ERROR/.test(text))
+    throw new Error(`the list of shaders to ship was not made\n${text.slice(-2000)}`);
+  return count;
+}
 
 export function materialFiles(text) {
   const blocks = text.split(/\n(?=\[(?:ext_resource|sub_resource|resource)\b)/).slice(1);
@@ -54,7 +75,7 @@ export function materialFiles(text) {
 
 // quirk: Godot bakes every shader of a file again when one of them changed. The list holds hundreds, and all of them at once
 // quirk: take 24 GB and more, so the export gets one file for each material, named after what is in it.
-export function stageProject(project, staging, own) {
+export function stageProject(project, staging, own, list = path.join(project, LIST)) {
   const parents = [];
   for (let dir = path.posix.dirname(LIST); dir !== "."; dir = path.posix.dirname(dir))
     parents.unshift(dir);
@@ -69,7 +90,7 @@ export function stageProject(project, staging, own) {
   const folder = LIST.replace(/\.tres$/, "");
   mkdirSync(path.join(staging, folder));
   const made = new Map();
-  for (const [name, text] of materialFiles(readFileSync(path.join(project, LIST), "utf8"))) {
+  for (const [name, text] of materialFiles(readFileSync(list, "utf8"))) {
     writeFileSync(path.join(staging, folder, name), text);
     made.set(`${folder}/${name}`, text);
   }

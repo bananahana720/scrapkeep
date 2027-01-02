@@ -7,14 +7,28 @@ extends Node
 # are only a shader's text: the poster of the boot card, which is gone before the sweep begins, the
 # ground shaders Terrain3D writes for itself, and materials changed or replaced within one frame,
 # which the sweep never sees. tools/unshipped_shaders.gd finds those in an export.
+# The file holds only what play alone shows. All else written() reads from the code: the ground of every park, every shader
+# file, every effect, and every shader written out in one piece. An export joins the two (tools/ship_shaders.gd), so a
+# changed shader needs nothing rebuilt by hand.
 
 const OUT := "res://assets/generated/code_materials.tres"
 const CodeMaterials := preload("res://src/presentation/code_materials.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const Vfx := preload("res://src/presentation/vfx.gd")
 const TitleReveal := preload("res://src/boot/title_reveal.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const GAME := ["res://src", "res://assets"]
+# Never in a player's hands.
+const BENCH := "res://src/dev"
+const QUOTES := "\"\"\""
 const LOOK_S := 1.0
 const UNREAD := ["render_priority", "resource_local_to_scene", "resource_name", "resource_path", "script"]
 
+# A whole shader on one line of code.
+static var _one_line := RegEx.create_from_string("= \"(shader_type[^\"]*)\"\\n")
+
 var _found := {}
+var _from_code: Dictionary[String, Material] = {}
 var _shipped := 0
 var _unread := false
 var _wearer: Object
@@ -32,9 +46,11 @@ func _ready() -> void:
 			return
 		for mat: Material in file.materials:
 			_keep(bare(mat))
+	_from_code = written(self)
+	for kind: String in _from_code:
+		_keep(_from_code[kind])
 	_shipped = _found.size()
 	_wearer = self
-	take_text(TitleReveal.POSTER)
 	get_tree().node_added.connect(func(node: Node): _look.call_deferred(weakref(node)))
 
 
@@ -61,14 +77,100 @@ func save() -> void:
 	# Switches may have changed since a material was first seen.
 	_seen.clear()
 	_look_around()
+	# A ground that is not in the code any more is an old one.
+	var only_play := func(kind: String) -> bool: return not _from_code.has(kind) and not is_ground(_found[kind])
+	var _error := _write(_found.keys().filter(only_play), OUT)
+
+
+# The whole list, as an export reads it.
+func save_whole(path: String) -> Error:
+	return ERR_FILE_CORRUPT if _unread else _write(_found.keys(), path)
+
+
+func all_kinds() -> Array:
+	return _found.keys()
+
+
+func _write(keys: Array, path: String) -> Error:
 	var file := CodeMaterials.new()
-	var keys := _found.keys()
 	keys.sort()
-	for key in keys:
+	for key: String in keys:
 		file.materials.append(_found[key])
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT.get_base_dir()))
-	var error := ResourceSaver.save(file, OUT)
+	var _made := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	var error := ResourceSaver.save(file, path)
 	print("CODE_MATERIALS count=%d error=%d" % [keys.size(), error])
+	return error
+
+
+# Every kind of shader that can be known without playing.
+static func written(parent: Node) -> Dictionary[String, Material]:
+	var kinds: Dictionary[String, Material] = {}
+	for id: String in ParkTerrain.FLOOR_PATCHES:
+		for shader: Shader in ParkTerrain.ground_shaders(parent, id):
+			_add(shader, kinds)
+	for folder: String in GAME:
+		_read_folder(folder, kinds)
+	for id: String in FxLibrary.SPECS:
+		_add(FxLibrary.look_material(FxLibrary.look(id), FxLibrary.spec(id)["blend"]).shader, kinds)
+	for kind: String in Vfx.BURST_LOOKS:
+		_add(FxLibrary.look_material(Vfx.BURST_LOOKS[kind]).shader, kinds)
+	_add_text(TitleReveal.POSTER, kinds)
+	return kinds
+
+
+static func _add(shader: Shader, kinds: Dictionary[String, Material]) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	var plain := bare(mat)
+	kinds[kind_of(plain)] = plain
+
+
+static func _add_text(code: String, kinds: Dictionary[String, Material]) -> void:
+	# What is filled in or joined to another piece is no shader yet: only play shows those.
+	if code.strip_edges().begins_with("shader_type") and code.contains("void fragment(") and not code.contains("%s"):
+		var shader := Shader.new()
+		shader.code = code
+		_add(shader, kinds)
+
+
+static func repeats(materials: Array[Material]) -> bool:
+	var seen := {}
+	for mat: Material in materials:
+		seen[kind_of(mat)] = true
+	return seen.size() != materials.size()
+
+
+# A file's own shader may use the same includes, as the granite does: it is never out of date.
+static func is_ground(mat: Material) -> bool:
+	var drawn := mat as ShaderMaterial
+	if drawn == null or drawn.shader == null or not _written_in_code(drawn.shader):
+		return false
+	var code := drawn.shader.code
+	return code.contains(ParkTerrain.SUN_FLOOR) or code.contains(ParkTerrain.WORLD_PAINT) and code.contains("_height_maps")
+
+
+static func _read_folder(folder: String, kinds: Dictionary[String, Material]) -> void:
+	if folder == BENCH:
+		return
+	for inner in DirAccess.get_directories_at(folder):
+		_read_folder(folder.path_join(inner), kinds)
+	for file in DirAccess.get_files_at(folder):
+		var path := folder.path_join(file)
+		if file.get_extension() == "gdshader":
+			var shader: Shader = load(path)
+			_add(shader, kinds)
+		elif file.get_extension() == "gd":
+			_read_script(FileAccess.get_file_as_string(path), kinds)
+
+
+static func _read_script(source: String, kinds: Dictionary[String, Material]) -> void:
+	var parts := source.split(QUOTES)
+	for i in range(1, parts.size() - 1, 2):
+		var after := parts[i + 1].get_slice("\n", 0).strip_edges()
+		if after == "" or after == ")":
+			_add_text(parts[i].c_unescape(), kinds)
+	for found in _one_line.search_all(source):
+		_add_text(found.get_string(1).c_unescape(), kinds)
 
 
 func _look(ref: WeakRef) -> void:
@@ -99,7 +201,10 @@ func _look(ref: WeakRef) -> void:
 	elif node is GPUParticles2D:
 		_take(node.process_material)
 	elif node != null and node.is_class("Terrain3D") and node.material != null:
-		take_text(RenderingServer.shader_get_code(node.material.get_shader_rid()))
+		# A park's own ground comes from written().
+		var ground: Object = node.material
+		if not ground.get(&"shader_override_enabled"):
+			take_text(RenderingServer.shader_get_code(ground.call(&"get_shader_rid")))
 
 
 func _mesh(mesh: Mesh) -> void:

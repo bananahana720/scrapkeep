@@ -31,6 +31,19 @@ vec4 high_cover_at(vec3 p) {
 	return texture(world_cover, (p.xz * 0.5 + 400.5) / 801.0);
 }
 
+// How wet the canvas is here, and how much of it lies under standing water.
+float high_canvas_damp(vec2 on) {
+	return world_patch(on * 0.043 + 9.1) + 0.35 * (world_patch(on * 0.21 + 2.3) - 0.5);
+}
+
+float high_canvas_water(vec3 face, float damp) {
+	return smoothstep(0.975, 0.997, face.y) * smoothstep(0.40, 0.62, damp);
+}
+
+float high_canvas_gloss(vec3 p, vec3 face, float hung, float roughness) {
+	return hung > 0.0 ? mix(roughness, mix(0.90, 0.32, high_canvas_water(face, high_canvas_damp(p.xz))), hung) : roughness;
+}
+
 // How much of a scan's own colour stays when its mean is taken out.
 vec3 high_tone(vec3 scan, vec3 mean, float keep) {
 	vec3 rel = scan / mean;

@@ -23,7 +23,7 @@ import {
   writeImportStamp,
 } from "./import-stamp.mjs";
 import { bakeKey, clearStaleBakes, keepBakes } from "./lib/bake-stamp.mjs";
-import { stageProject } from "./lib/split-materials.mjs";
+import { stageProject, writeWholeList } from "./lib/split-materials.mjs";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import {
   configuredXdgDataHome,
@@ -781,7 +781,10 @@ async function main() {
       await mkdir(outDir, { recursive: true });
       // quirk: The GPU-backed editor rewrites project.godot while baking shaders.
       const staging = path.join(xdgEnv.XDG_CACHE_HOME, "export-project");
-      const made = stageProject(project, staging, ["project.godot", "export_presets.cfg"]);
+      const list = path.join(xdgEnv.XDG_CACHE_HOME, "shipped_materials.tres");
+      const listed = writeWholeList({ run, binary, project, env: xdgEnv, out: list });
+      console.log("materials to ship with finished shaders: " + listed);
+      const made = stageProject(project, staging, ["project.godot", "export_presets.cfg"], list);
       await copyFile(path.join(project, "project.godot"), path.join(staging, "project.godot"));
       const packedPresets = args.selfPlay ? selfPlayPresetText(presetText) : presetText;
       await writeFile(path.join(staging, "export_presets.cfg"), packedPresets);

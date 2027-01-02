@@ -13,7 +13,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { LIST, materialFiles, stageProject } from "./split-materials.mjs";
+import { LIST, materialFiles, stageProject, writeWholeList } from "./split-materials.mjs";
 
 const CODE = `code = "shader_type spatial;
 
@@ -137,5 +137,38 @@ test("the staged project is links and made files, and the project stays as it wa
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("an export takes the list the engine just made, or stops", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "whole-list-"));
+  try {
+    const out = path.join(dir, "whole.tres");
+    const engine = (said, { status = 0, writes = true } = {}) => ({
+      binary: "godot",
+      project: dir,
+      env: {},
+      out,
+      run: (_binary, args) => {
+        if (writes) writeFileSync(args.at(-1).replace("--out=", ""), listOf(["third"]));
+        return { status, stdout: said, stderr: "" };
+      },
+    });
+    assert.equal(writeWholeList(engine("CODE_MATERIALS count=1 error=0\n")), 1);
+    const staging = path.join(dir, "staging");
+    mkdirSync(path.join(dir, path.dirname(LIST)), { recursive: true });
+    writeFileSync(path.join(dir, LIST), listOf(["first", "second"]));
+    assert.equal(stageProject(dir, staging, [], out).size, 1);
+    const good = "CODE_MATERIALS count=1 error=0\n";
+    for (const bad of [
+      engine(good, { status: 1 }),
+      engine("CODE_MATERIALS count=1 error=7\n"),
+      engine(`SHADER ERROR: no\n${good}`),
+    ])
+      assert.throws(() => writeWholeList(bad), /was not made/);
+    rmSync(out);
+    assert.throws(() => writeWholeList(engine(good, { writes: false })), /was not made/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

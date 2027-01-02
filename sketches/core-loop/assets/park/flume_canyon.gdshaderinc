@@ -34,3 +34,5 @@ ROUGHNESS = mix(floor_scan.roughness, wall_scan.roughness, bank);
 SPECULAR = 0.28;
 AO = mix(floor_scan.occlusion, wall_scan.occlusion, bank);
 AO_LIGHT_AFFECT = 0.38;
+// The damp shore shines a little under the sky, see GROUND_ONCE in park_terrain.gd.
+#define GROUND_MIRROR(n, roughness) roughness = mix(roughness, 0.32, damp)

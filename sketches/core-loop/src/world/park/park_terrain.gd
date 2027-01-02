@@ -265,7 +265,7 @@ static func loose_ground_material(id: String) -> ShaderMaterial:
 	if not _loose_materials.has(banks):
 		var mat := ShaderMaterial.new()
 		mat.shader = Shader.new()
-		mat.shader.code = LOOSE_GROUND % [_paint_of(banks), paint]
+		mat.shader.code = LOOSE_GROUND % [_paint_of(banks), paint, GROUND_ONCE]
 		# As dress_floor gives it to the ground round it.
 		mat.set_shader_parameter("noise_texture", EROSION_TILE)
 		_loose_materials[banks] = mat
@@ -520,12 +520,42 @@ const GROUND_CUTS := """	// Steep rock is drawn by cliff_skin.gd, see CliffShape
 const SQUARE_CUT_NEEDS := "uniform sampler2D drawn_squares : filter_nearest, repeat_disable, hint_default_black;\n"
 const SQUARE_CUT := """	if (textureLod(drawn_squares, (v_vertex.xz + 800.0) / 1600.0, 0.0).r > 0.5) { discard; }
 """
+# With contact shadows on, the engine runs the ground twice for each pixel, first only for its face and roughness. That run
+# gets the plain ones, and the painted ones go to light(): see stone_light.gdshaderinc. The wet line at a weir's water keeps
+# its gloss, and other ground that mirrors the sky tells its face and roughness by GROUND_MIRROR.
+const GROUND_LIGHT := "#define STONE_BURLEY\n#define STONE_MIXED\n#include \"res://assets/shaders/stone_light.gdshaderinc\"\n"
+const GROUND_ONCE := """
+	vec3 plain_face = normalize(w_normal);
+	float plain_rough = STONE_PLAIN_ROUGH;
+#ifdef WORLD_WATER_MARKS
+	plain_rough = mix(plain_rough, 0.32, water_marks(v_vertex).x);
+#endif
+#ifdef GROUND_MIRROR
+	GROUND_MIRROR(plain_face, plain_rough);
+#endif
+	stone_face = normalize(mat3(VIEW_MATRIX) * plain_face);
+	stone_lean = NORMAL - stone_face;
+	stone_rougher = ROUGHNESS - plain_rough;
+	stone_shine = 0.16 * SPECULAR * SPECULAR;
+	NORMAL = stone_face;
+	ROUGHNESS = plain_rough;
+"""
+# Terrain3D's own relief lies in NORMAL_MAP, which the engine lays on after fragment().
+const GROUND_RELIEF := """
+	vec3 relief = NORMAL_MAP * 2.0 - 1.0;
+	relief.z = sqrt(max(0.0, 1.0 - dot(relief.xy, relief.xy)));
+	NORMAL = normalize(mix(NORMAL, mat3(TANGENT, BINORMAL, NORMAL) * relief, NORMAL_MAP_DEPTH));
+	NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+	NORMAL_MAP_DEPTH = 0.0;
+"""
 const FAR_WALLS := '#include "res://assets/park/far_walls.gdshaderinc"'
 # The names are those of the ground's own shader, which the paint is written for. Its color_map holds the wear of the
 # wheels: a loose piece is unworn.
 const LOOSE_GROUND := """shader_type spatial;
 #include "%s"
 #include "res://assets/shaders/sun_floor.gdshaderinc"
+#define STONE_MIXED
+#include "res://assets/shaders/stone_light.gdshaderinc"
 varying vec3 v_vertex;
 varying vec3 w_normal;
 uniform sampler2D noise_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -542,7 +572,7 @@ void fragment() {
 	vec4 color_map = vec4(1.0);
 	// What is left out
 %s
-}
+%s}
 """
 const LOOSE_CUT := "	// What is left out\n"
 static var _patch_noise: Texture2D
@@ -591,6 +621,21 @@ static func dress_secret(root: Node) -> void:
 static func dress_ahead(render: Node3D, id: String) -> void:
 	dress_floor(render, id)
 	var _look := _square_material(id)
+
+
+# Every shader of this park's ground that is made from text: the drawn ground, loose pieces of it and the squares a mesh
+# draws in its place. tools/code_materials.gd ships them.
+static func ground_shaders(parent: Node, id: String) -> Array[Shader]:
+	var shaders: Array[Shader] = []
+	var render := make_render(parent, "Shipped", id)
+	var material: Object = render.get(&"material")
+	if material.get(&"shader_override_enabled"):
+		shaders.append(material.get(&"shader_override"))
+	render.free()
+	for mat: ShaderMaterial in [loose_ground_material(id), _square_material(id)]:
+		if mat != null and mat.shader != null and mat.shader.resource_path.is_empty():
+			shaders.append(mat.shader)
+	return shaders
 
 
 static func dress_floor(render: Node3D, id: String) -> void:
@@ -684,7 +729,8 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	var placed := code.find(FLOOR_PLACED)
 	assert(placed >= 0, "Terrain3D no longer places its floor with that line")
 	code = code.insert(placed + FLOOR_PLACED.length(), SUN_FLOOR_LINE + LINING_LINE)
-	shader.code = code.insert(code.rfind("}"), banks.code)
+	code = code.insert(code.find("void vertex()"), GROUND_LIGHT)
+	shader.code = code.insert(code.rfind("}"), banks.code + GROUND_RELIEF + GROUND_ONCE)
 	shader.set_meta(&"generated", _generated_shader_code)
 	shader.set_meta(&"banks", banks)
 	_override_shaders[banks] = shader

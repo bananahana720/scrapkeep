@@ -1,16 +1,20 @@
 extends SceneTree
 
-# Rule: the file of materials built in code holds one of each kind. What does not change the
-# shader, such as a note on a material, makes no new kind. A label counts by its switches.
-# PLANT --plant-stale -> [every effect's shader is shipped as the game builds it]
-# PLANT --plant-left -> [no effect's shader is shipped that the game no longer builds]
+# Rule: an export ships a finished shader for everything the game draws with. What the code has, the export reads for
+# itself; the file in the repository holds the rest, one of each kind. What does not change the shader, such as a note
+# on a material, makes no new kind. A label counts by its switches.
+# guards: src/world/park/park_terrain.gd ground_shaders loose_ground_material
+# PLANT --plant-left-out -> [every shader file, ground and effect of the game is on the list an export makes]
+# PLANT --plant-old-ground -> [the file holds no ground: the export reads today's]
 
 const T := preload("res://tests/support/t.gd")
 const Collector := preload("res://tools/code_materials.gd")
+const TitleReveal := preload("res://src/boot/title_reveal.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const Bolts := preload("res://src/combat/bolts.gd")
+const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
-# Only the shaders of FxLibrary have it.
-const FX_MARK := "instance uniform float fx_style"
 
 var t := T.new("code_materials_test")
 
@@ -28,11 +32,9 @@ func _run() -> void:
 		return
 	var collector := Collector.new()
 	root.add_child(collector)
-	t.check("the boot card's poster is shipped with the text it has today", load(Collector.OUT).materials.any(func(mat: Material) -> bool:
-		return mat is ShaderMaterial and mat.shader != null and mat.shader.code == Collector.TitleReveal.POSTER))
-	_effects(file)
+	_whole(collector.all_kinds(), file.get(&"materials"))
 	var shipped := collector.count()
-	t.check("the shipped file holds no kind twice", shipped > 0 and shipped == load(Collector.OUT).materials.size())
+	t.check("the shipped file holds no kind twice", shipped > 0 and not Collector.repeats(file.get(&"materials")))
 	await _show(_block(1))
 	t.check("a kind the file lacks is collected", collector.count() == shipped + 1)
 	await _show(_block(2))
@@ -44,26 +46,42 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The game builds an effect's shader from text. One letter off in the shipped file and the game builds it anew in play.
-func _effects(file: Resource) -> void:
-	var built := {}
+# Counted here in other ways than the list is made, so that a hole in the one shows in the other.
+func _whole(listed: Array, kept: Array[Material]) -> void:
+	var wanted := {"shader " + TitleReveal.POSTER: "the boot card's poster", "shader " + String(CliffSkin.PAINTS.granite): "the granite"}
+	for path in _files("res://src") + _files("res://assets"):
+		wanted["shader " + path] = path
+	for id: String in ParkTerrain.FLOOR_PATCHES:
+		var render := ParkTerrain.make_render(root, "Asked", id)
+		var material: Object = render.get(&"material")
+		var drawn: Shader = material.get(&"shader_override")
+		wanted["shader " + drawn.code] = "the ground of " + id
+		render.free()
 	for id: String in FxLibrary.SPECS:
-		built[FxLibrary.look_material(FxLibrary.look(id), FxLibrary.spec(id)["blend"]).shader.code] = id
+		wanted["shader " + FxLibrary.look_material(FxLibrary.look(id), FxLibrary.spec(id)["blend"]).shader.code] = id
 	for kind: String in Vfx.BURST_LOOKS:
-		built[FxLibrary.look_material(Vfx.BURST_LOOKS[kind]).shader.code] = kind
-	var listed := {}
-	for mat: Material in file.materials:
-		if mat is ShaderMaterial and mat.shader != null and FX_MARK in mat.shader.code:
-			listed[mat.shader.code] = true
-	if T.plant_active("--plant-stale"):
-		var first: String = listed.keys()[0]
-		listed.erase(first)
-	if T.plant_active("--plant-left"):
-		listed[listed.keys()[0] + "\n"] = true
-	var missing := built.keys().filter(func(code: String) -> bool: return not listed.has(code)).map(func(code: String) -> String: return built[code])
-	var left := listed.keys().filter(func(code: String) -> bool: return not built.has(code)).size()
-	t.check("every effect's shader is shipped as the game builds it", built.size() > 1 and missing.is_empty(), "%d kinds, missing for %s" % [built.size(), missing])
-	t.check("no effect's shader is shipped that the game no longer builds", left == 0, "%d left over" % left)
+		wanted["shader " + FxLibrary.look_material(Vfx.BURST_LOOKS[kind]).shader.code] = kind
+	wanted["shader " + Bolts.TICK_SHADER] = "a shader written in the code"
+	if T.plant_active("--plant-left-out"):
+		listed.erase("shader " + String(CliffSkin.PAINTS.granite))
+	var has := {}
+	for kind: String in listed:
+		has[kind] = true
+	var missing := wanted.keys().filter(func(kind: String) -> bool: return not has.has(kind)).map(func(kind: String) -> String: return wanted[kind])
+	var _all := t.check("every shader file, ground and effect of the game is on the list an export makes", wanted.size() > 250 and missing.is_empty(), "%d wanted, missing %s" % [wanted.size(), missing])
+	var grounds := kept.filter(Collector.is_ground).size() + (1 if T.plant_active("--plant-old-ground") else 0)
+	var _none := t.check("the file holds no ground: the export reads today's", grounds == 0, "%d" % grounds)
+
+
+func _files(folder: String) -> Array[String]:
+	var found: Array[String] = []
+	for inner in DirAccess.get_directories_at(folder):
+		if folder.path_join(inner) != Collector.BENCH:
+			found.append_array(_files(folder.path_join(inner)))
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with(".gdshader"):
+			found.append(folder.path_join(file))
+	return found
 
 
 func _show(node: Node3D) -> void:
