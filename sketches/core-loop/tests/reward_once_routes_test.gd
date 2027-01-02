@@ -43,6 +43,7 @@ func _initialize() -> void:
 	_old_profile_key_still_paid()
 	_failed_save_continue_backfill()
 	_save_lock()
+	_wait_by_the_clock()
 	_future_lock_broken()
 	_lock_fails_fast()
 	_lock_error_text()
@@ -243,6 +244,26 @@ func _save_lock() -> void:
 	profile.lock_stale_s = -1.0
 	_t.check("lock a lock left by a game that died inside a save is broken", profile.save() and not DirAccess.dir_exists_absolute(lock))
 	_t.check("lock and the save that broke it wrote the file", _file(path).has_cosmetic("paint_lock") and _file(path).has_cosmetic("paint_kept"))
+	DirAccess.remove_absolute(lock)
+
+
+# A computer with too much to do, where every rest takes fifty times as long.
+class Slowed extends Profile:
+	func _rest() -> void:
+		OS.delay_msec(LOCK_POLL_MS * 50)
+
+
+# The game stands still while it waits for the lock. A wait of 125 rests took so long here that the lock grew stale.
+func _wait_by_the_clock() -> void:
+	var path := _path("slowed")
+	var lock := path + ".lock"
+	var profile := Slowed.new(path)
+	profile.load_profile()
+	DirAccess.make_dir_absolute(lock)
+	var began := Time.get_ticks_msec()
+	var saved := profile.save()
+	var took := Time.get_ticks_msec() - began
+	_t.check("lock a slow computer waits no longer for it", not saved and took < 4000 and DirAccess.dir_exists_absolute(lock), "%d ms" % took)
 	DirAccess.remove_absolute(lock)
 
 

@@ -163,8 +163,8 @@ func _lock() -> Error:
 		_lock_depth += 1
 		return OK
 	var dir := path + ".lock"
-	var waited := 0
-	while waited <= LOCK_WAIT_MS:
+	var until := Time.get_ticks_msec() + LOCK_WAIT_MS
+	while true:
 		var err := DirAccess.make_dir_absolute(dir)
 		if err == OK:
 			_lock_depth = 1
@@ -172,12 +172,17 @@ func _lock() -> Error:
 		if err != ERR_ALREADY_EXISTS:
 			return err
 		var made := FileAccess.get_modified_time(dir) if DirAccess.dir_exists_absolute(dir) else 0
-		if made > 0 and absf(Time.get_unix_time_from_system() - made) > lock_stale_s:
-			DirAccess.remove_absolute(dir)
-		else:
-			OS.delay_msec(LOCK_POLL_MS)
-		waited += LOCK_POLL_MS
+		if made > 0 and absf(Time.get_unix_time_from_system() - made) > lock_stale_s and DirAccess.remove_absolute(dir) == OK:
+			continue
+		if Time.get_ticks_msec() >= until:
+			return ERR_BUSY
+		_rest()
 	return ERR_BUSY
+
+
+# quirk: on a computer with more work than cores a rest takes many times its length, so the wait counts by the clock.
+func _rest() -> void:
+	OS.delay_msec(LOCK_POLL_MS)
 
 
 func _lock_message(err: Error) -> String:
