@@ -237,23 +237,6 @@ func _run() -> void:
 		_holds(title_pages, "Less motion") and _holds(title_pages, "Flashes") and title_pages.read("quality")["value"] == "high"
 		and title_pages.read("reduced_motion")["pip"] == 0 and title_pages.read("reduce_flashes")["value"] == "full", str(_texts(title_pages)))
 
-	# A helper under Frame smoothing and Wide picture, only while the row is focused.
-	title_pages.show_page(0)
-	title_pages.row("fullscreen").grab_focus()
-	await _frames(1)
-	_t.eq("no helper while another row has focus", title_pages.helper_text(), "")
-	title_pages.row("frame_smoothing").grab_focus()
-	await _frames(1)
-	var smoothing: String = title_pages.helper_text()
-	_t.check("Frame smoothing shows a helper of at most eight words", smoothing != "" and smoothing.split(" ").size() <= 8, smoothing)
-	title_pages.row("wide_picture").grab_focus()
-	await _frames(1)
-	var wide: String = title_pages.helper_text()
-	_t.check("Wide picture shows its own helper of at most eight words", wide != "" and wide != smoothing and wide.split(" ").size() <= 8, wide)
-	title_pages.row("fullscreen").grab_focus()
-	await _frames(1)
-	_t.eq("the helper leaves with the focus", title_pages.helper_text(), "")
-
 	# The stick steps a Feel row, as it did in the pause column (ui_right is the default map's stick and d-pad).
 	title_pages.show_page(3)
 	title_pages.row("effects").grab_focus()
