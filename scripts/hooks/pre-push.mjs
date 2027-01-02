@@ -22,6 +22,7 @@ const root = REPO_ROOT;
 const ZERO_SHA = "0000000000000000000000000000000000000000";
 export const HOOK_BUDGET_S = 60;
 export const HIGH_LOAD_RATIO = 0.5;
+const GUARDS_MS = 20_000;
 
 export function isHighLoad({ loadStart, loadEnd, cpus }) {
   if (!Number.isFinite(cpus) || cpus <= 0) return false;
@@ -243,6 +244,25 @@ function binPath(name, cwd = root) {
   );
 }
 
+export function missingGuards(output) {
+  const said = String(output ?? "");
+  if (!/^(?:PASS|FAIL) tests say what they guard/m.test(said)) return null;
+  return [...said.matchAll(/^ {2}to say: (.+)$/gm)].map(([, line]) => line);
+}
+
+// quirk: the check reads the files that lie here, so it speaks only for a push of the commit that is checked out.
+export function guardsBase(unpublished, { cwd = root, lines = gitLines } = {}) {
+  const at = (ref) => {
+    try {
+      return lines(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd })[0] ?? null;
+    } catch {
+      return null;
+    }
+  };
+  const tip = unpublished[0]?.split("..").at(-1);
+  return tip && at(tip) === at("HEAD") && at("origin/t3/trunk") ? "origin/t3/trunk" : null;
+}
+
 export function executeHookPlan(
   plan,
   {
@@ -365,6 +385,21 @@ export function executeHookPlan(
       { cwd, spawn },
     );
     if (!r.ok) ok = false;
+  }
+
+  if (plan.guardsSince) {
+    const args = ["--guards-only", "--base", plan.guardsSince];
+    const ran = spawn(process.execPath, [path.join(cwd, "scripts/sketch-fast.mjs"), ...args], {
+      cwd,
+      encoding: "utf8",
+      timeout: GUARDS_MS,
+    });
+    const missing = missingGuards(ran.stdout);
+    // quirk: GitHub compares with the pull request's own base and without files git does not know, so this may speak of a
+    // quirk: line that is fine there. It tells and holds nothing back.
+    const found = missing?.length ? `${missing.length} to say, compared with the trunk` : "";
+    ranLabels.push(missing ? `test-guards${found && `(${found})`}` : "test-guards(not read)");
+    for (const line of missing ?? []) errLog(`pre-push[test-guards]: ${line}`);
   }
 
   if (plan.scripts?.length > 0) {
@@ -510,6 +545,7 @@ if (isMain(import.meta.url)) {
     }
     const written = writtenFiles(unpublished);
     plan.scripts = plan.scripts.filter((file) => written.has(file));
+    if (plan.scripts.length) plan.guardsSince = guardsBase(unpublished);
     const named = checkPushedIdentity(unpublished);
     const clean = checkPushedPrivate(unpublished);
     const ready =

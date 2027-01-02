@@ -2851,7 +2851,7 @@ async function runMain(registerCleanup) {
           lost.push(
             `${test}: nothing ever runs ${flag}; add "# PLANT ${flag} -> [the check it turns red]"`,
           );
-      for (const line of lost) log(`  ${line}`);
+      for (const line of lost) log(`  to say: ${line}`);
       stage("tests say what they guard and what turns them red", lost.length === 0, {
         note: lost.length ? `${lost.length} to say` : undefined,
         findings: lost,
@@ -3616,7 +3616,7 @@ if (isMain(import.meta.url)) {
       `sketch:fast timings: ${Object.keys(tests).length} tests after ${files.length} receipt${files.length === 1 ? "" : "s"}`,
     );
   } else {
-    if (!process.argv.some((arg) => arg === "--dry-run" || arg === "--list")) {
+    if (!process.argv.some((arg) => ["--dry-run", "--list", "--guards-only"].includes(arg))) {
       await enterQueue({ cores: CORES.fast, kind: "headless", label: "fast" });
     }
     main();
