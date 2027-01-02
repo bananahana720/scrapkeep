@@ -396,6 +396,10 @@ const HARD_BLOW := {"own_pitch": true, "keeps_level": ["ball_blow", "last_blow",
 const LAST_BLOW := {"sound": "last_blow", "db": 0.0, "instead_of": ["chunk_low", "womp"]}
 # The ball's own blow in a fight: soft to nearly hard, and the step up to a hard one.
 const BLOW_DB := {"soft": -5.0, "firm": -2.5, "hard": 1.0}
+# The softest one rings this much higher than one that is just hard, and the hardest this much lower and longer.
+const LIGHT_BLOW_PITCH := 1.12
+const HEAVY_BLOW_PITCH := 0.84
+const HEAVIEST_BLOW_FORCE := 160.0
 
 # Several attacks at once (warning_queue.gd). `full` voices are heard in full, the rest `back_db` lower: still there, and
 # quiet enough that the one in front is told apart from them. Warnings of one kind that start within `together_s` are one voice when they come from one side of the ball (`same_side_deg` apart at most). A name speaks for a mark this near to it (`same_place_m`). What comes first
@@ -477,6 +481,13 @@ static func blow_db(force: float) -> float:
 	if force >= HARD_BLOW_FORCE:
 		return BLOW_DB["hard"]
 	return lerpf(BLOW_DB["soft"], BLOW_DB["firm"], maxf(force, 0.0) / HARD_BLOW_FORCE)
+
+
+# The harder, the lower. Its level tells soft from hard; past that a harder one gains weight, not loudness.
+static func blow_pitch(force: float) -> float:
+	if force > HARD_BLOW_FORCE:
+		return lerpf(1.0, HEAVY_BLOW_PITCH, clampf((force - HARD_BLOW_FORCE) / (HEAVIEST_BLOW_FORCE - HARD_BLOW_FORCE), 0.0, 1.0))
+	return lerpf(LIGHT_BLOW_PITCH, 1.0, clampf(force / HARD_BLOW_FORCE, 0.0, 1.0))
 
 
 static func rank_of(sound: String, warning: bool) -> int:

@@ -591,6 +591,10 @@ static func _sound_ids() -> Array:
 	for id in SfxBank.TRIM_DB:
 		if not id in ids:
 			ids.append(id)
+	for takes: Array in SfxBank.TAKES.values():
+		for id in takes:
+			if not id in ids:
+				ids.append(id)
 	for id in SfxBank.motif_cue_ids():
 		if not id in ids:
 			ids.append(id)
@@ -3425,6 +3429,24 @@ func rising_air(loud: float) -> void:
 	_air_loud = loud
 
 
+# Which take of each blow was last.
+var _take_was := {}
+# The hard blow that is told now is a thrown machine's, not the ball's.
+var _thrown_lands := false
+
+
+# A blow of steel is another take of it than last time. The rest is what the bank says.
+func _voice_of(sound: String, pitch: float) -> Dictionary:
+	if not SfxBank.TAKES.has(sound):
+		return SfxBank.resolve(sound, pitch)
+	var blow := sound
+	if sound == "ball_blow" and clock == _hard_blow_at:
+		blow = "pin_double_thwack" if _thrown_lands else "ball_blow_hard"
+	var takes: Array = SfxBank.TAKES[blow]
+	_take_was[blow] = (int(_take_was.get(blow, -1)) + _pitch_rng.randi_range(1, takes.size() - 1)) % takes.size()
+	return {"id": takes[_take_was[blow]], "pitch": pitch}
+
+
 # `shot`: the sound is of what a shot hit, not the ball; it takes the shots' lane.
 func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override := "", priority_override := -1, shot := false) -> bool:
 	var sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
@@ -3438,7 +3460,7 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 		return false
 	db += float(_told["db"])
 	pitch *= float(_told["pitch"])
-	var tier := SfxBank.resolve(sound, pitch)
+	var tier := _voice_of(sound, pitch)
 	db += story_duck_db(kind)
 	var priority := Rows.priority(kind) if priority_override < 0 else priority_override
 	_sound_priority[sound] = priority
@@ -3591,7 +3613,7 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	if not is_instance_valid(chosen):
 		return false
 	var crowd_adj := _crowd_db(kind, sound)
-	var tier := SfxBank.resolve(sound, pitch)
+	var tier := _voice_of(sound, pitch)
 	var use_pitch := float(tier["pitch"])
 	if sound in KEYED_SOUNDS or sound in KEST_SOUNDS:
 		use_pitch *= Harmony.ratio(live_key())
@@ -7019,6 +7041,10 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		_chain_ball_hit()
 	if hard:
 		_land_hard_blow()
+		_thrown_lands = kind == "pin"
+		# Its small landing has just begun in this same moment. The hard one takes its place.
+		if _thrown_lands and _in_fight():
+			stop("pin_double_thwack")
 	_answer_armour(enemy, shot)
 	if kind == "synergy" or (_horde_on_cached and not hard and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
@@ -7040,11 +7066,11 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		db = MixRows.blow_db(force)
 	var sound := "" if contact or not _in_fight() else MixRows.LIGHT_HIT
 	if hard and _in_fight() and MixRows.HARD_BLOW["own_pitch"]:
-		play("enemy_struck", db, 1.0, "SFX", sound, -1, shot)
+		play("enemy_struck", db, MixRows.blow_pitch(force), "SFX", sound, -1, shot)
 	elif _on_posture_fight(enemy):
 		play("enemy_struck", db, _posture_note_ratio(enemy), "SFX", sound, -1, shot)
 	else:
-		play("enemy_struck", db, (1.0 if contact else 1.15) * _warden_ladder(enemy), "SFX", sound, -1, shot)
+		play("enemy_struck", db, (MixRows.blow_pitch(force) if contact else 1.15) * _warden_ladder(enemy), "SFX", sound, -1, shot)
 	if contact:
 		_kick_music(force, "force_from")
 	if contact and _live_sfx_voices() < 6:
