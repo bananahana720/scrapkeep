@@ -69,7 +69,7 @@ func open(sound: String, from: Vector3, one: Dictionary, now: float, under := fa
 	return voice
 
 
-# An attack is on its way: strikes() speaks up for it just before it lands.
+# The mark of this attack is out: strikes() speaks up for it just before it lands.
 func expect(one: Dictionary) -> void:
 	_coming.append(one)
 
@@ -79,8 +79,7 @@ func strikes(now: float, ball: Vector3, velocity: Vector3) -> Array[Vector3]:
 	var places: Array[Vector3] = []
 	for i in range(_coming.size() - 1, -1, -1):
 		var one := _coming[i]
-		var node := _node_of(one)
-		if not _still_coming(one, now) or (one["node"] != null and not node.has_method("seconds_until_hit")):
+		if not _still_coming(one, now):
 			_coming.remove_at(i)
 			continue
 		var left := _left(one, now)
@@ -112,10 +111,6 @@ static func threatens(one: Dictionary, ball: Vector3, velocity: Vector3, left: f
 
 # This attack has struck or was broken off. Returns the voice that has no attack left to speak for, or an empty one.
 func leave(one: Dictionary) -> Dictionary:
-	for i in _coming.size():
-		if is_same(_coming[i], one):
-			_coming.remove_at(i)
-			break
 	for voice in _voices:
 		var attacks: Array = voice["attacks"]
 		for i in attacks.size():

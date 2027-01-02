@@ -35,6 +35,7 @@ class Mark extends Node3D:
 	var at := Vector3.ZERO
 	var left := 1.0
 	var warn_seconds := 1.0
+	var wide := 0.0
 	var struck := false
 	var struck_by := ""
 
@@ -43,6 +44,9 @@ class Mark extends Node3D:
 		at = where
 		left = seconds
 		add_to_group("threat")
+
+	func threat_reach() -> float:
+		return wide
 
 	func threat_kind() -> String:
 		return kind
@@ -525,6 +529,36 @@ func _last_call() -> void:
 	var _ok5 := _t.eq("two that land together share one", _starts().count(call_id), 1)
 	for mark: Mark in marks:
 		mark.free()
+
+	# An engine sounds for a hit whose mark is out too, and stops before it. Its hit has one last call, and none once it
+	# is called off.
+	for off: bool in [false, true]:
+		_fresh()
+		var booked := _mark("threat_instant", Vector3(1.0, 0.0, 0.0), 1.5)
+		audio.warn_threat_now(booked)
+		audio.rev_start(7, _ball + Vector3(9.0, 0.0, 0.0), 1.3)
+		for i in 90:
+			audio.clock += 1.0 / 60.0
+			if off and i == 30:
+				audio.rev_stop(7)
+				booked.free()
+			audio.advance_warnings(1.0 / 60.0)
+		audio.rev_stop(7)
+		if is_instance_valid(booked):
+			booked.free()
+		_t.check("a booked hit that %s" % ["is called off has no last call" if off else "has an engine has one last call"],
+			_starts().count(call_id) == (0 if off else 1), str(_starts()))
+	# A whistle that knows only the middle of a wide blow has spoken for its ring. The ring's edge calls all the same.
+	_fresh()
+	var _whistle := audio.attack_warning("sluice_valve_warning", _ball + Vector3(4.5, 0.0, 0.0), 1.0)
+	var ring := _mark("threat_instant", Vector3(4.5, 0.0, 0.0), 1.0)
+	ring.wide = 5.0
+	audio.warn_threat_now(ring)
+	for i in 66:
+		audio.clock += 1.0 / 60.0
+		audio.advance_warnings(1.0 / 60.0)
+	_t.check("a wide blow with a whistle has one last call at its edge", _starts().count(call_id) == 1, str(_starts()))
+	ring.free()
 
 
 func _hum_for_many() -> void:

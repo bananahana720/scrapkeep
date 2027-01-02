@@ -4044,6 +4044,10 @@ func _warn_threat(node) -> void:
 	one["chief"] = Roster.is_warden_or_boss(_struck_by(threat))
 	if MixRows.COUNTDOWNS.has(row["sound"]):
 		one["lands"] = clock + LandingTimes.lands_in(threat)
+	# The mark of a blow alone knows where it lands and whether it still comes, so the last call goes by it, whoever
+	# has warned of the blow.
+	if has_pos and threat.has_method("seconds_until_hit"):
+		_warnings.expect(one)
 	var named := has_pos and _warnings.spoken_for(threat, at_pos, clock)
 	var attack_id := String(threat.get("attack_id")) if threat.get("attack_id") is String else ""
 	var warn_cue := EventKinds.attack_warn_cue(attack_id) if attack_id != "" else EventKinds.NONE
@@ -4140,7 +4144,6 @@ func _warning_db(kind: String, priority: int) -> float:
 func _say_warning(kind: String, sound: String, at: Vector3, db: float, priority: int, one: Dictionary, under := false, pitch := 1.0) -> Dictionary:
 	var ball = ctx.player if ctx != null else null
 	var here: Vector3 = ball.shown_position() if ball != null and is_instance_valid(ball) and ball.has_method("shown_position") else at
-	_warnings.expect(one)
 	var voice := _warnings.voice_for(sound, at, here, clock, under, float(one.get("lands", 0.0)))
 	if not voice.is_empty():
 		voice["attacks"].append(one)
