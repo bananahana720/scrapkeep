@@ -5,6 +5,7 @@ render_mode cull_back;
 #include "res://assets/park/cliff_lens.gdshaderinc"
 #include "res://assets/park/highdraft_surface.gdshaderinc"
 #include "res://assets/shaders/sun_floor.gdshaderinc"
+#include "res://assets/shaders/stone_light.gdshaderinc"
 
 // The brightest of TONES in tools/park_crags.py, and STREAK_MOST of tools/cliff_mesher.gd.
 const float TONE_MOST = 1.2;
@@ -47,10 +48,13 @@ void fragment() {
 		rock.roughness = mix(rock.roughness, ground.roughness, top);
 		rock.occlusion = mix(rock.occlusion, ground.occlusion, top);
 	}
-	NORMAL = normalize((VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	ROUGHNESS = STONE_PLAIN_ROUGH;
+	stone_face = NORMAL;
+	stone_lean = normalize((VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz) - NORMAL;
+	stone_rougher = rock.roughness - ROUGHNESS;
 	ALBEDO = rock.albedo * mix(0.42, 1.0, COLOR.r);
 	AO = rock.occlusion * COLOR.r;
 	AO_LIGHT_AFFECT = 0.3;
-	ROUGHNESS = rock.roughness;
 	SPECULAR = 0.3;
 }
