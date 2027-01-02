@@ -1805,7 +1805,7 @@ const BASALT_CLIFFS := [
 	{"kind": "basalt_cliff_a", "at": Vector2(-26.6, -100.6), "floor": Vector2(-26.6, -97.0), "yaw": 0.0, "scale": 1.0},
 	# East of the way out, on the same hill. It gets lower with the hill, whose last 8 m stay bare: there it is under 4 m high.
 	{"kind": "basalt_cliff_b", "at": Vector2(28.6, -100.6), "floor": Vector2(28.6, -97.0), "yaw": 0.0, "scale": 1.0},
-	# Two free stands in the west of the great room. A ball rolls round each, and between them over 40 m of open floor.
+	# Two free stands in the west of the great room. A ball rolls round each, and between them lie some 28 m of open floor.
 	# The second is smaller and turned 65 degrees, so the two do not look like one rock twice.
 	{"kind": "basalt_stand_a", "at": Vector2(-88.0, -10.0), "floor": Vector2(-88.0, -10.0), "yaw": 1.2, "scale": 1.0},
 	{"kind": "basalt_stand_a", "at": Vector2(-109.0, 30.0), "floor": Vector2(-109.0, 30.0), "yaw": 0.07, "scale": 0.8},

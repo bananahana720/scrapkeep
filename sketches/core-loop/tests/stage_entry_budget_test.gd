@@ -1,4 +1,5 @@
 # smoke: solo timeout=300s (verdict reads wall time: per-handler main-thread ms on stage entry)
+# guards: src/presentation/set_dressing.gd _stage_entered
 extends SceneTree
 
 # SWAP-HITCH (KB6, measured 2026-10-15 at f0d5cecb): entering a park stage froze the main thread
