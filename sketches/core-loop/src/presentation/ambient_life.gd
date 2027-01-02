@@ -20,6 +20,9 @@ const HOP_STARTLE_LIFT_M := 0.14
 const WORKS_SURGE_RING_M := 7.5
 const PULSE_DEFAULT_S := 1.6
 const VIEW_END_M := 140.0
+# A body that wears pictures takes its far steps this much nearer than a thing its size would: three of them in one crew,
+# half again as large, then cost less than 4,000 triangles together from 15 m.
+const FAR_SOONER := 0.65
 const ROOF_REACH_M := 14.0
 const ROOF_MIN_M := 1.5
 const FALLBACK_ROOF_M := 2.5
@@ -543,6 +546,12 @@ static func prepare(node: Node) -> void:
 		view.visibility_range_end = VIEW_END_M
 		# Godot glTF import leaves vertex_color_use_as_albedo off.
 		if view is MeshInstance3D and view.mesh != null:
+			var steps := AmbientKinds.steps_file(node.scene_file_path.get_file().get_basename())
+			if steps != "":
+				var skin: Material = view.get_active_material(0)
+				view.mesh = load(steps)
+				view.set_surface_override_material(0, skin)
+				view.lod_bias = FAR_SOONER
 			for i in view.mesh.get_surface_count():
 				var mat := view.get_active_material(i) as BaseMaterial3D
 				if mat != null and not mat.vertex_color_use_as_albedo:
