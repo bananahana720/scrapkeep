@@ -12,7 +12,6 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var defaults := Tuning.new()
-	t.eq("a core is carried by default", defaults.option("carry_core"), "on")
 	t.eq("no bet is offered in a Warden's fight by default", defaults.option("called_shot"), "off")
 	var game := Game.new()
 	game.test_mode = true

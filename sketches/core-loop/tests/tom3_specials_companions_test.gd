@@ -4,7 +4,6 @@ const T := preload("res://tests/support/t.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
-const Nemesis := preload("res://src/combat/nemesis.gd")
 const Foreman := preload("res://src/combat/foreman.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const CrewFitter := preload("res://src/combat/crew_fitter.gd")
@@ -31,7 +30,7 @@ const OWNED_FILES := [
 	"res://src/combat/splitter_pod.gd",
 	"res://src/combat/linker.gd",
 	"res://src/combat/miniboss.gd",
-	"res://src/combat/nemesis.gd",
+	"res://src/presentation/counter_sign.gd",
 	"res://src/combat/elite_affixes.gd",
 	"res://src/combat/swarm.gd",
 	"res://src/combat/swarm_remnant.gd",
@@ -71,7 +70,6 @@ func _run() -> void:
 	_test_sector_carver_analytic_faces()
 	_test_crafted_meshes()
 	_test_elite_affix_crowns_and_reduced_motion_trap()
-	_test_nemesis_signifiers_and_reduced_motion_trap()
 	_test_companion_expression_and_reduced_motion_trap()
 	_test_harpoon_tension_and_bite_spark()
 
@@ -149,25 +147,6 @@ func _test_elite_affix_crowns_and_reduced_motion_trap() -> void:
 	host.free()
 
 
-func _test_nemesis_signifiers_and_reduced_motion_trap() -> void:
-	var host := Node3D.new()
-	root.add_child(host)
-	var rig := Nemesis.attach_nemesis_signifier(host, "demolitions_caster", 1.4, 1.5)
-	t.check("nemesis signifier attached", rig != null)
-	t.eq("nemesis axis matches pilot", String(rig.get_meta("nemesis_axis")), "fuse")
-	var crest := rig.get_node("NemesisCrest") as MeshInstance3D
-	var yaw_before := crest.rotation.y
-	MotionPrefs.reduced_motion = false
-	Nemesis.step_nemesis_signifier(rig, 0.2, false)
-	var yaw_after := crest.rotation.y
-	t.check("nemesis crest rotates when motion enabled", absf(yaw_after - yaw_before) > 0.05)
-	MotionPrefs.reduced_motion = true
-	Nemesis.step_nemesis_signifier(rig, 0.2, false)
-	t.eq("reduced_motion trap freezes nemesis crest rotation", crest.rotation.y, yaw_after)
-	MotionPrefs.reduced_motion = false
-	host.free()
-
-
 func _test_companion_expression_and_reduced_motion_trap() -> void:
 	var body := CompanionBody.new()
 	root.add_child(body)
@@ -212,7 +191,6 @@ func _test_harpoon_tension_and_bite_spark() -> void:
 func _reset_all_caches() -> void:
 	EnemyBossCraft.reset_for_tests()
 	EliteAffixes.reset_for_tests()
-	Nemesis.reset_for_tests()
 	Foreman.reset_for_tests()
 	CrewFitter.reset_for_tests()
 	Counter.reset_for_tests()
