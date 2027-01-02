@@ -387,12 +387,13 @@ func _live_director(stage: int, world: int, doubled := false) -> void:
 		arrival["left"] = 0.0
 	_game.world.set_physics_process(true)
 	# They land one after the other.
+	var coming: Array = d.arrivals
 	for i in LANDED_TICKS:
 		await physics_frame
-		if d.arrivals.is_empty():
+		if coming.is_empty():
 			break
 	_game.world.set_physics_process(false)
-	_t.check("stage %d the whole pack has landed" % stage, d.arrivals.is_empty(), "%d on their way" % d.arrivals.size())
+	var _landed := _t.check("stage %d the whole pack has landed" % stage, coming.is_empty(), "%d on their way" % coming.size())
 	d.paused = false
 	if T.plant_active("--plant-let-go"):
 		for entry in _spawned:
