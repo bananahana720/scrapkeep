@@ -68,6 +68,8 @@ const HUNG_S = 120;
 const SLOWEST = 4;
 export const NOT_COMPLETE = 3;
 export const MEASURING = 4;
+// quirk: the time on a file can lag the clock by some milliseconds.
+const CLOCK_GRAIN_MS = 20;
 const LOADER = "tools/load_check.gd";
 // quirk: a proof is good only for the way of loading that made it.
 const RULES = [import.meta.filename, path.join(import.meta.dirname, "lib", "load-proofs.mjs")];
@@ -482,11 +484,15 @@ export async function loadCheck(
     }
   };
   const inputs = proofs ? orElse(null, read) : null;
-  const known = (kind, rel) =>
-    Boolean(inputs) && !all && !fresh && orElse(false, () => proofs.has(inputs.key(kind, rel)));
+  // quirk: the key is worked out before the engine starts, also when no proof counts: only a file that was read by then
+  // quirk: can be seen to change during the run.
+  const known = (kind, rel) => {
+    const key = orElse(null, () => inputs?.key(kind, rel));
+    return Boolean(key) && !all && !fresh && orElse(false, () => proofs.has(key));
+  };
   const prove = (kind, scripts) =>
     orElse(null, () => {
-      if (!inputs?.unchangedSince(begun)) return;
+      if (!inputs?.unchangedSince(begun - CLOCK_GRAIN_MS)) return;
       proofs.add(scripts.map((rel) => inputs.key(kind, rel)).filter(Boolean));
     });
   // quirk: a script that cannot be used as a preload prints no error in a group, only when it is loaded by itself. So

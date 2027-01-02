@@ -17,6 +17,14 @@ const FOLLOWED = /\.(?:gd|tscn|tres|gdshader|gdshaderinc)$/;
 const PATH_IN_TEXT =
   /[\w./:-]*[\w-]\.(?:gd|tscn|scn|tres|res|gdshader|gdshaderinc|json|cfg|csv|txt|bin|png|webp|jpe?g|svg|exr|hdr|bmp|tga|glb|gltf|fbx|blend|obj|wav|ogg|mp3|ttf|otf)\b/g;
 
+// quirk: the places where a script, scene or resource says for certain which file it needs.
+const NEEDED = {
+  ".gd":
+    /(?:^[ \t]*(?:class(?:_name)?\s+\w+\s+)?extends[ \t]+|\bpreload\s*\(\s*)(["'])([^"'\n]+)\1(?!\s*\+)/gm,
+  ".tscn": /^\[ext_resource\b[^\n]*?\bpath=(")([^"\n]+)"/gm,
+};
+NEEDED[".tres"] = NEEDED[".tscn"];
+
 const FILE_NAME = new RegExp(`^${PATH_IN_TEXT.source}$`);
 const LITERAL = /^(["'])([^"'\\]+)\1$/;
 
@@ -127,8 +135,20 @@ export function loadInputs(sketchDir, texts, { engine, classOf, standIn, rules =
       else missing.add(ref);
     }
     const parted = rel.endsWith(".gd") ? preloadNames(text) : [];
-    for (const end of parted ?? [])
-      for (const at of files) if (at.endsWith(end.replace(/^.*res:\/\//, ""))) next.add(at);
+    let astray = false;
+    for (const end of parted ?? []) {
+      const fits = [...files].filter((at) => at.endsWith(end.replace(/^.*res:\/\//, "")));
+      if (!fits.length) astray = true;
+      for (const at of fits) next.add(at);
+    }
+    // quirk: a name that is odd, or fits no file, may be one that the search above cut short.
+    for (const [, , ref] of text.matchAll(NEEDED[path.posix.extname(rel)] ?? /(?!)/g)) {
+      const at = ref.startsWith("res://")
+        ? path.posix.normalize(ref.slice(6))
+        : path.posix.join(path.posix.dirname(rel), ref);
+      if (files.has(at)) next.add(at);
+      else astray = true;
+    }
     if (classWord) for (const [word] of text.matchAll(classWord)) next.add(classes.get(word));
     next.delete(rel);
     found.next = [...next];
@@ -138,7 +158,8 @@ export function loadInputs(sketchDir, texts, { engine, classOf, standIn, rules =
         existsSync(path.join(sketchDir, at)),
       ),
     );
-    found.unclear = !parted || unlisted || (rel.endsWith(".gd") && text.includes("uid://"));
+    found.unclear =
+      !parted || astray || unlisted || (rel.endsWith(".gd") && text.includes("uid://"));
     if (missing.size) found.print += ` without ${[...missing].sort().join(" ")}`;
     return found;
   };

@@ -76,7 +76,7 @@ async function game(run) {
   const load = async (changed, options = {}, checkout = root) => {
     rmSync(asked, { force: true });
     // quirk: a file written in the same moment as the start would count as edited during the run.
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 60)); // quirk: waits: the clock of the files has to move on
     const proofs = openProofs(path.join(root, "proofs"));
     const result = await loadCheck(checkout, {
       changed,
@@ -183,6 +183,51 @@ test("a file edited while Godot reads proves nothing", async () => {
     assert.equal(existsSync(path.join(root, "proofs")), false);
   });
 });
+
+for (const option of ["fresh", "all"])
+  test(`a file edited in place while Godot reads proves nothing, also with ${option}`, async () => {
+    await game(async ({ root, at, load }) => {
+      const edit = [
+        [at("src/hill.tscn"), "[node]\n"],
+        [at("src/ball.gd"), `${FILES["src/ball.gd"]}# BROKEN\n`],
+      ];
+      const slow = path.join(root, "while-loading.js");
+      writeFileSync(
+        slow,
+        `for (const e of ${JSON.stringify(edit)}) require("node:fs").writeFileSync(...e);`,
+      );
+      // quirk: nothing extends these two, so no earlier proof of the run reads the files that are edited.
+      const changed = ["src/deep.gd", "src/scene_user.gd"];
+      await load(changed, { [option]: true });
+      rmSync(slow);
+      const { result, read } = await load(changed);
+      assert.equal(exitCode(result), 1);
+      assert.deepEqual(read, ["src/ball.gd", ...changed]);
+    });
+  });
+
+for (const [what, text] of [
+  ["a name with a space that no file has", 'extends "res://src/my far.gd"\n'],
+  ["a way out of the folder", 'const F := preload(DIR + "../../lib/far2.gd")\n'],
+])
+  test(`a script that needs ${what} gets no proof`, async () => {
+    await game(async ({ put, load }) => {
+      put("src/deep.gd", text);
+      await load(BALL);
+      assert.deepEqual((await load(BALL)).read, ALL);
+    });
+  });
+
+for (const name of ["Rock.PNG", "rock.unheard"])
+  test(`a scene that has lost its ${name} is loaded again`, async () => {
+    await game(async ({ at, put, load }) => {
+      put(`assets/${name}`, "x");
+      put("src/hill.tscn", `[ext_resource path="res://assets/${name}" id="1"]\n`);
+      await load(BALL);
+      rmSync(at(`assets/${name}`));
+      assert.deepEqual((await load(BALL)).read, ["src/scene_user.gd"]);
+    });
+  });
 
 test("proofs older than two weeks go, and a line cut short is no proof", async () => {
   await game(async ({ root }) => {
