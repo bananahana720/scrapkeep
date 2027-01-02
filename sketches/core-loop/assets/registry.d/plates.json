@@ -1,0 +1,37 @@
+{
+ "assets": [
+  {
+   "id": "plates_albedo.png",
+   "path": "res://assets/textures/plates/plates_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/plate_sheet.py",
+    "note": "chipped enamel, rust runs and soot to multiply the paint with, baked from a height field"
+   }
+  },
+  {
+   "id": "plates_normal.png",
+   "path": "res://assets/textures/plates/plates_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/plate_sheet.py",
+    "note": "relief of lapped plates, rivets, weld beads and dents, baked from a height field"
+   }
+  },
+  {
+   "id": "plates_orm.png",
+   "path": "res://assets/textures/plates/plates_orm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/flume_pump.gd",
+   "provenance": {
+    "recipe": "tools/plate_sheet.py",
+    "note": "how open a place lies, roughness and metal, one per channel, baked from a height field"
+   }
+  }
+ ]
+}

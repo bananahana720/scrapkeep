@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Motion := preload("res://src/presentation/pilot_motion.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ShellRelief := preload("res://src/presentation/shell_relief.gd")
@@ -130,7 +131,7 @@ static func strip(look: String, pod_layer: Node) -> void:
 		views.append(pod_layer)
 	for view in views:
 		if view.mesh != null and _inside_share(view.mesh) >= INSIDE_SHARE:
-			view.layers = 0
+			PictureLayers.put(view, 0)
 			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

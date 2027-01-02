@@ -196,6 +196,8 @@ var _crushing := {}
 # Those rammed in passing or on the hull of a large machine at speed, and how long that ram still counts for them once
 # they are apart again.
 var _rammed_left := {}
+# Machines the ball rolls through once because they fell out of its way, by id.
+var _rolled_past := {}
 # instance id -> how long a ram on its solid body still counts for one in passing
 var _rammed_solid := {}
 var _came := Vector3.ZERO
@@ -868,7 +870,30 @@ func _leap_lands(body: Node3D) -> void:
 
 # A machine in the claw is no obstacle for the ball that carries it.
 func hold_ahead(body: PhysicsBody3D) -> void:
+	var _taken_over: bool = _rolled_past.erase(body.get_instance_id())
 	exceptions.hold(body)
+
+
+# For one that falls out of the ball's way: the ram that is still going on is over, so that its end does not let go of
+# this hold, and it is not rammed again before the ball is past it.
+func roll_past(machine: PhysicsBody3D) -> void:
+	var id := machine.get_instance_id()
+	hold_ahead(machine)
+	_rolled_past[id] = true
+	_rammed_left[id] = CRUSH_PASS
+	var _was: bool = _crushing.erase(id)
+	var _timed: bool = _crush_left.erase(id)
+
+
+# Whether the ball only holds it until it is past it.
+func rolls_past(machine: Node3D) -> bool:
+	return _rolled_past.has(machine.get_instance_id())
+
+
+# The ball is past it. One that a claw has taken meanwhile stays the claw's.
+func rolled_past(id: int) -> void:
+	if _rolled_past.erase(id) and is_instance_id_valid(id):
+		put_down(instance_from_id(id))
 
 
 func put_down(body) -> void:

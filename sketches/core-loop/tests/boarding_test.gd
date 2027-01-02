@@ -12,7 +12,7 @@ const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 
 const DIR := "user://boarding_test/"
-const TALLY := "tally"
+const PATCH := "line_splicer"
 const THIRD := "demolitions_caster"
 const PORTRAIT := "res://assets/ui/pilots/%s.png"
 const FRAMES_MAX := 6000
@@ -32,7 +32,7 @@ func _run() -> void:
 	await _each_pilot()
 	await _card_not_dealt()
 	var old := await _older_save()
-	await _continue_as_tally(old)
+	await _continue_as_patch(old)
 	await _launch_from_camp(old)
 	_sweep()
 	quit(_t.verdict())
@@ -143,12 +143,12 @@ func _card_not_dealt() -> void:
 		"state %s, pending %s" % [_game.flow.state_name(), _game.play_pending()])
 
 
-# Tally waits in a run in the second park, and is the last pilot. The files are handed back as they lie there.
+# Patch waits in a run in the second park, and is the last pilot. The files are handed back as they lie there.
 func _older_save() -> Dictionary:
 	await _loaded(func(): return _game.gameplay_ready())
 	await _frames(3)
 	_game.ctx.calm = true
-	_game.flow.launch_from_title(ClassDef.by_id(TALLY))
+	_game.flow.launch_from_title(ClassDef.by_id(PATCH))
 	await _frames(3)
 	_game.flow.enter_stage(2, Vector3(0.0, 0.0, 14.0), false)
 	await _frames(3)
@@ -168,20 +168,20 @@ func _put(files: Dictionary) -> void:
 		FileAccess.open(DIR + file, FileAccess.WRITE).store_buffer(files[file])
 
 
-func _continue_as_tally(old: Dictionary) -> void:
+func _continue_as_patch(old: Dictionary) -> void:
 	_put(old)
 	await _boot()
-	_t.eq("Tally was the last pilot", _game.ctx.profile.last_pilot(), TALLY)
+	_t.eq("Patch was the last pilot", _game.ctx.profile.last_pilot(), PATCH)
 	_t.check("the run waits", _game.flow.continue_ready and not _game.gameplay_ready())
 	_game.screen_key(KEY_SPACE)
 	_t.check("Continue shows the loading bar", _bar().is_visible_in_tree() and _game.play_pending())
 	var filled := await _loaded(func(): return _game.flow.in_play())
-	_t.check("the waiting run goes on as Tally", _game.flow.in_play() and _game.run.class_id() == TALLY and _game.run.stage == 2, "%s in stage %d" % [_game.run.class_id(), _game.run.stage])
+	_t.check("the waiting run goes on as Patch", _game.flow.in_play() and _game.run.class_id() == PATCH and _game.run.stage == 2, "%s in stage %d" % [_game.run.class_id(), _game.run.stage])
 	_t.check("Continue leaves no empty page", filled and _page() == null)
 	_game.ctx.calm = true
 	_game.run.damage(99999.0, "test")
 	await _frames(12)
-	_t.check("Tally's run ends", _game.run.over and not _game.flow.in_play(), _game.flow.state_name())
+	_t.check("Patch's run ends", _game.run.over and not _game.flow.in_play(), _game.flow.state_name())
 	_game.screen_key(KEY_N)
 	filled = await _loaded(func(): return _game.flow.in_play())
 	_t.eq("New run goes to the first who can be chosen", _game.run.class_id() if _game.flow.in_play() else _game.flow.state_name(), _first())
@@ -194,7 +194,7 @@ func _launch_from_camp(old: Dictionary) -> void:
 	DirAccess.remove_absolute(DIR + "run.json")
 	DirAccess.remove_absolute(DIR + "run.json.park")
 	await _boot()
-	_t.check("no run waits, and Tally was the last pilot", not _game.flow.continue_ready and _game.ctx.profile.last_pilot() == TALLY)
+	_t.check("no run waits, and Patch was the last pilot", not _game.flow.continue_ready and _game.ctx.profile.last_pilot() == PATCH)
 	_game.screen_key(KEY_K)
 	_t.check("Camp waits for the park", _game.play_pending() and not _game.gameplay_ready())
 	var filled := await _loaded(func(): return _game.gameplay_ready() and not _game.play_pending())
