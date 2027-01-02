@@ -2461,6 +2461,10 @@ export function unseenWork(loose, committed) {
   return { stop: true, text: `${text}\nNothing would be tested. Commit first, or name --test.` };
 }
 
+// quirk: a change also names the tests it deletes, and those have no text left to read.
+export const standingTests = (changed, exists) =>
+  changed.filter((rel) => isTopLevelTest(rel) && exists(rel));
+
 function sourceOf(sketchDir, test) {
   return readFileSync(path.join(sketchDir, test), "utf8");
 }
@@ -2564,7 +2568,7 @@ async function runMain(registerCleanup) {
   if (unseen) console.error(unseen.text);
   if (unseen?.stop) process.exit(2);
   const changed = classify(changedPaths);
-  const touchedTests = changed.godot.filter(isTopLevelTest);
+  const touchedTests = standingTests(changed.godot, (rel) => existsSync(path.join(sketchDir, rel)));
   const newTests = new Set(
     touchedTests.length > 0
       ? git(["diff", "--name-only", "--diff-filter=A", diffBase, "HEAD", "--", `${SKETCH}/tests`])

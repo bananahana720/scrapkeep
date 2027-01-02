@@ -27,27 +27,6 @@
    "class": "texture",
    "ships": true,
    "loader": "res://assets/materials/craft/scorched_concrete.tres"
-  },
-  {
-   "id": "salvage_corrosive_brine_mask.png",
-   "path": "res://assets/textures/pbr/salvage_corrosive_brine_mask.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "res://src/presentation/experimental_audio_bank.gd"
-  },
-  {
-   "id": "salvage_pitted_iron_mask.png",
-   "path": "res://assets/textures/pbr/salvage_pitted_iron_mask.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "res://src/presentation/experimental_audio_bank.gd"
-  },
-  {
-   "id": "salvage_slag_crust_mask.png",
-   "path": "res://assets/textures/pbr/salvage_slag_crust_mask.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "res://src/presentation/experimental_audio_bank.gd"
   }
  ]
 }

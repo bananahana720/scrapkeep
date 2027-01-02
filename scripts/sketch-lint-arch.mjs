@@ -50,17 +50,6 @@ const LAYER_ALLOW = {
   world: new Set(["core", "movement", "build", "combat", "world"]),
   presentation: new Set(["core", "movement", "build", "combat", "boss", "world", "presentation"]),
   ui: new Set(["core", "movement", "build", "combat", "boss", "world", "presentation", "ui"]),
-  experimental: new Set([
-    "core",
-    "movement",
-    "build",
-    "combat",
-    "boss",
-    "world",
-    "presentation",
-    "ui",
-    "experimental",
-  ]),
   game: new Set([
     "core",
     "movement",
@@ -70,7 +59,6 @@ const LAYER_ALLOW = {
     "world",
     "presentation",
     "ui",
-    "experimental",
     "game",
   ]),
   dev: new Set([
@@ -82,7 +70,6 @@ const LAYER_ALLOW = {
     "world",
     "presentation",
     "ui",
-    "experimental",
     "game",
     "dev",
   ]),
@@ -559,6 +546,11 @@ export function lintArch({ sketchDir, prefix = "sketches/core-loop", preloadedFi
   const edges = extractGdEdges(files);
   const findings = [...lintL11a(edges, prefix), ...lintL11b(edges, prefix)];
   for (const file of files) {
+    const mod = moduleOf(file.rel);
+    if (file.rel.startsWith("src/") && mod !== "boot" && !LAYER_ALLOW[mod]) {
+      const message = `src layer "${mod}" has no row in LAYER_ALLOW`;
+      findings.push(finding("L11b", file.path, 1, message, { unconditional: true }));
+    }
     if (!file.rel.endsWith(".gd")) continue;
     findings.push(...lintL12File(file.path, file.text));
   }

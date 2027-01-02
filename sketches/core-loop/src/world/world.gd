@@ -2123,7 +2123,7 @@ func _watch_rogue(ball: Vector3) -> void:
 		rogue.meet(int(plan.get("meeting", 1)))
 		rogue.take_place(plan.get("place", {}))
 		rogue.keep_beside(activities.beside_rides)
-		rogue.fit_site(float(plan.radius_m))
+		rogue.fit_site(float(plan.radius_m))  # gone-name-ok
 		rogue.take_up(plan.get("kept", {}))
 		rogue.left.connect(_on_rogue_left.bind(rogue), CONNECT_ONE_SHOT)
 		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)
