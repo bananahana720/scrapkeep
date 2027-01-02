@@ -15,6 +15,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const Mind := preload("res://src/combat/warden_mind.gd")
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const HungLoad := preload("res://src/combat/hung_load.gd")
 const Parts := preload("res://src/world/crown_parts.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -344,16 +345,36 @@ func _make_jar(at: Vector3) -> Node3D:
 	_hand.world_root.add_child(jar)
 	jar.global_position = at + Vector3.UP * HungLoad.FROM_M
 	if not AppShell.headless():
-		var glass := Parts.centred("charge_jar", JAR_SITS / JAR_SCALE)
-		glass.scale = Vector3.ONE * JAR_SCALE
-		jar.add_child(glass)
-		var targets := Look.view(Look.bucket_plates(), null)
-		targets.scale = Vector3.ONE * TARGETS
-		jar.add_child(targets)
-		var wire := Look.view(Look.hang_rope_mesh(), null)
-		wire.name = "Rope"
-		jar.add_child(wire)
+		dress_jar(jar)
 	return jar
+
+
+# All that is drawn of a jar.
+static func dress_jar(jar: Node3D) -> void:
+	_fill_jar(jar)
+	HungLoad.dress(jar)
+
+
+# While the place is built: the paints of a jar near the lens are made now and not with the first throw.
+static func ready_jar(parent: Node3D) -> void:
+	if AppShell.headless():
+		return
+	var jar := Node3D.new()
+	_fill_jar(jar)
+	LoosePaint.prepare(jar, parent)
+	jar.free()
+
+
+static func _fill_jar(jar: Node3D) -> void:
+	var glass := Parts.centred("charge_jar", JAR_SITS / JAR_SCALE)
+	glass.scale = Vector3.ONE * JAR_SCALE
+	jar.add_child(glass)
+	var targets := Look.view(Look.bucket_plates(), null)
+	targets.scale = Vector3.ONE * TARGETS
+	jar.add_child(targets)
+	var wire := Look.view(Look.hang_rope_mesh(), null)
+	wire.name = "Rope"
+	jar.add_child(wire)
 
 
 func _step_strike(strike: Dictionary, delta: float) -> void:

@@ -3,6 +3,7 @@ extends Node3D
 # The iron and timber of the Pit hoist: a ramp and an ore skip on each bearing, the grated deck over the shaft,
 # and the cage the Warden rides. The ball rolls on these bodies. The rig reads the ball and never writes to it.
 
+const HungLoad := preload("res://src/combat/hung_load.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
@@ -258,7 +259,8 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 # Everything of it that will fly has its paint made now. Made as it breaks, the driver met it there for the first time
 # and the picture stood still for a second just before the Warden fell.
 func _ready_loose() -> void:
-	var flies: Array[Node3D] = [_leaves[0], props[0], Look.view(_splinter, _look.timber()), Look.view(_bucket_stave, _look.skip_iron())]
+	var flies: Array[Node3D] = [_leaves[0], props[0], Look.view(_splinter, _look.timber()), Look.view(_bucket_stave, _look.skip_iron()),
+		Look.view(_bucket, _look.skip_iron()), Look.view(_bucket_plates, null), Look.view(Look.hang_rope_mesh(), _look.rope()), _look.loose_stone(1.8, 0)]
 	for radius: float in BITS:
 		flies.append(_look.loose_stone(radius, 0))
 	for piece in flies:
@@ -908,6 +910,7 @@ func make_load(hung := false) -> Node3D:
 		var rock := make_rock(piece[1])
 		rock.reparent(pile, false)
 		rock.position = piece[0]
+	HungLoad.dress(pile)
 	return pile
 
 

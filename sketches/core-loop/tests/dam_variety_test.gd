@@ -91,7 +91,9 @@ func _run() -> void:
 	_camp(game, acts, "flume", "loose_trigger")
 	for later in ["park_pit", "park_sinkhole", "park_islands"]:
 		var rows: Array = Map.new("res://src/world/park/%s.json" % later).park.activity_rows.filter(func(row): return row.activity == "enemy_camp")
-		t.check("%s's authored camp keeps its named part" % later, rows.size() == 1 and String(rows[0].pay.get("named", "")) != "", str(rows))
+		var named: Array = rows.filter(func(row: Dictionary) -> bool: return String(row.pay.get("named", "")) != "")
+		t.check("%s's authored camp keeps its named part" % later, named.size() == 1, str(rows))
+		t.check("%s: a further camp pays a part of a rarity" % later, rows.all(func(row: Dictionary) -> bool: return row in named or not (row.pay.get("rarities", []) as Array).is_empty()), str(rows))
 	# The Crown's four camps are the parts of its one job, and each pays a part of the kind its row names.
 	var crown: Array = Map.new("res://src/world/park/park_crown.json").park.activity_rows.filter(func(row): return row.activity == "enemy_camp")
 	if T.plant_active("--plant-unpaid-camp"):

@@ -27,6 +27,7 @@ const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const RivalScrap := preload("res://src/combat/rival_scrap.gd")
 const Ballast := preload("res://src/combat/island_ballast.gd")
+const PerchPhrase := preload("res://src/world/events/perch_phrase.gd")
 const HoistRig := preload("res://src/combat/pit_hoist_rig.gd")
 const Works := preload("res://src/boss/brindle_works.gd")
 const Breach := preload("res://src/boss/brindle_breach.gd")
@@ -55,6 +56,11 @@ const BUILDING := 0.3
 const FROM_M := 9.0
 const STEP_M := 0.5
 const POSES := 3
+# Nothing thins from here. Glass is as clear as it ever is.
+const FAR_M := 1000.0
+# Who lets a load down on a rope, and the way that throws it through the lens.
+const LETS_DOWN: Dictionary[String, String] = {"island_ballast.gd": "island Warden: stone", "perch_phrase.gd": "the hand: jar",
+	"pit_ore_fall.gd": "hoist Warden: bucket of ore"}
 
 class Ground:
 	func height(_x: float, _z: float) -> float:
@@ -118,6 +124,7 @@ func _run() -> void:
 	Bodies.set_surface_applier(CampSurfaces.apply_to_node)
 	_rule()
 	_opened()
+	_hung_all()
 	var plant := ""
 	for word in OS.get_cmdline_user_args():
 		plant = word.trim_prefix("--plant=") if word.begins_with("--plant=") else plant
@@ -244,6 +251,9 @@ func _ways() -> Dictionary:
 	out["rogue's piece"] = _rogue
 	out["dam Warden: barrel"] = _barrel
 	out["hoist Warden: props and ore"] = _hoist
+	out["hoist Warden: bucket of ore"] = _ore_load.bind(true)
+	out["hoist Warden: falling ore"] = _ore_load.bind(false)
+	out["the hand: jar"] = _jar
 	out["island Warden: stone"] = _stone.bind(false)
 	out["island Warden: its pieces"] = _stone.bind(true)
 	out["Brindle: sheets"] = _sheets
@@ -293,7 +303,7 @@ func _ask(piece: Node3D, views: Array, out: Dictionary) -> void:
 			for paint in _paints(view):
 				if gone > 0.0 and Cover.kept(view, paint, gone * 0.98, eye) > 0.0:
 					out.near = "%s drawn %.1f m from the lens, ball at %.1f m, it is %.1f m long" % [view.name, gone, arm, size]
-				if Cover.kept(view, paint, whole, eye) < 1.0:
+				if Cover.kept(view, paint, whole, eye) < Cover.kept(view, paint, FAR_M, eye):
 					out.near = "%s pale at %.1f m, ball at %.1f m" % [view.name, whole, arm]
 	_look(ARMS[0])
 	_lens.global_transform = Transform3D(Basis.IDENTITY, eye)
@@ -692,6 +702,44 @@ func _hoist() -> Array:
 	var out := _worn()
 	out.reverse()
 	return out
+
+
+# Its rope runs up into the sky and never flies at anybody.
+func _hung(load_node: Node3D) -> Array:
+	var rope := load_node.get_node_or_null("Rope")
+	if rope != null:
+		rope.free()
+	return [load_node]
+
+
+func _ore_load(hung: bool) -> Array:
+	var rig := HoistRig.new()
+	_yard.add_child(rig)
+	return _hung(rig.make_load(hung))
+
+
+func _jar() -> Array:
+	var jar := Node3D.new()
+	_yard.add_child(jar)
+	PerchPhrase.dress_jar(jar)
+	return _hung(jar)
+
+
+# Every script that lets a load down on a rope has to be one whose load is thrown through the lens here.
+func _hung_all() -> void:
+	var found: Array[String] = []
+	var dirs: Array[String] = ["res://src"]
+	while not dirs.is_empty():
+		var dir: String = dirs.pop_back()
+		for sub in DirAccess.get_directories_at(dir):
+			dirs.append(dir.path_join(sub))
+		for file in DirAccess.get_files_at(dir):
+			if file.ends_with(".gd") and "HungLoad.pose(" in FileAccess.get_file_as_string(dir.path_join(file)):
+				found.append(file)
+	found.sort()
+	_t.eq("every load that hangs on a rope is looked at here", found, LETS_DOWN.keys())
+	var ways := _ways()
+	_t.check("and each has its way", LETS_DOWN.values().all(func(way: String) -> bool: return ways.has(way)), str(LETS_DOWN))
 
 
 func _stone(broken: bool) -> Array:

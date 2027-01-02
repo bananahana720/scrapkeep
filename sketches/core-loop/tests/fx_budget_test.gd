@@ -10,6 +10,7 @@ const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const LandmarkBeam := preload("res://src/presentation/landmark_beam.gd")
 const ChargeHalo := preload("res://src/presentation/charge_halo.gd")
+const WeaponEject := preload("res://src/presentation/weapon_eject_fx.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The ceilings on cand/w40 f4e04867 (effects-critique.md "How the effects system scales"), with
@@ -17,7 +18,8 @@ const T := preload("res://tests/support/t.gd")
 # A ceiling that moves on purpose moves here in the same change.
 const TODAY := {"world_air": 330, "anchors": 760, "hits_and_kills": 800, "machines": 896}
 # The weapon effects of wave 46 (3D blueprint sections 3.2 and 3.3), every unit each one costs.
-const WEAPON_TODAY := {"sable_charge": {"particles": 12, "draws": 1}, "rivet_fire": {"draws": 2, "nodes": 8}}
+const WEAPON_TODAY := {"sable_charge": {"particles": 12, "draws": 1}, "rivet_fire": {"draws": 2, "pieces": 8},
+	"weapon_eject": {"draws": 2, "pieces": 40}}
 
 var _t := T.new("fx_budget_test")
 
@@ -43,7 +45,7 @@ func _rows() -> void:
 		_t.check("%s has a ceiling" % id, Budget.ceiling(id) > 0, str(Budget.ceiling(id)))
 		for unit in row.get("more", {}):
 			var consts: Dictionary = (load(row.owner) as GDScript).get_script_constant_map()
-			_t.check("%s reads its %s from %s" % [id, unit, row.more[unit]], unit in ["particles", "nodes", "draws"] and unit != row.unit
+			_t.check("%s reads its %s from %s" % [id, unit, row.more[unit]], unit in ["particles", "nodes", "draws", "pieces"] and unit != row.unit
 				and consts.has(row.more[unit]), row.owner)
 		var scope := String(row.worlds)
 		_t.check("%s names a known world scope" % id, scope in ["all", "water"] or scope in Specs.world_sets().values(), scope)
@@ -86,13 +88,29 @@ func _weapons() -> void:
 	var meshes := halo.find_children("*", "MeshInstance3D", true, false).size()
 	_t.eq("the halo builds DRAWS meshes", meshes, ChargeHalo.DRAWS)
 	halo.free()
-	var without := {"particles": 0, "nodes": 0, "draws": 0}
-	for id in Budget.ROWS:
-		if Budget.in_world(id, 1) and not Budget.ROWS[id].has("per") and not WEAPON_TODAY.has(id):
-			without[Budget.ROWS[id].unit] += Budget.ceiling(id)
-	var worst: Dictionary = Budget.worst_case(1)
-	_t.check("world 1's worst case counts the weapon rows in every unit", int(worst.particles) == int(without.particles) + 12
-		and int(worst.draws) == int(without.draws) + 3 and int(worst.nodes) == int(without.nodes) + 8, "%s vs %s" % [worst, without])
+	_casings_are_no_nodes()
+	var asked := {"particles": 0, "nodes": 0, "draws": 0, "pieces": 0}
+	for id: String in Budget.ROWS:
+		var row: Dictionary = Budget.ROWS[id]
+		_t.check("%s counts in more than one unit, so its units stand here too" % id, not row.has("more") or WEAPON_TODAY.has(id))
+		if Budget.in_world(id, 1) and not row.has("per"):
+			var cost: Dictionary = WEAPON_TODAY[id] if WEAPON_TODAY.has(id) else {row.unit: Budget.ceiling(id)}
+			for unit: String in cost:
+				asked[unit] += int(cost[unit])
+	_t.eq("world 1's worst case counts the weapon rows in every unit", Budget.worst_case(1), asked)
+
+
+# What flies out of the weapons is many pieces in few draws: as many nodes as it has draws, however many pieces fly.
+func _casings_are_no_nodes() -> void:
+	var eject := WeaponEject.new()
+	root.add_child(eject)
+	eject.setup(null)
+	var views := eject.find_children("*", "", true, false)
+	var pieces := 0
+	for view: Node in views:
+		pieces += (view as MultiMeshInstance3D).multimesh.instance_count if view is MultiMeshInstance3D else 0
+	_t.eq("the weapons' casings are its nodes and pieces", {"draws": views.size(), "pieces": pieces}, WEAPON_TODAY.weapon_eject)
+	eject.free()
 
 
 # The counts the owners build in code: the sparkle cap is the top of vfx.gd's clampi on the scrap

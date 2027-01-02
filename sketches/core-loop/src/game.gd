@@ -1864,7 +1864,11 @@ func overtime_active() -> bool:
 	return bool(ot.is_active())
 
 
+# Asked at every tick before a run. The Camp comes in small steps behind the title, so to ask for it here would bring all
+# of it in one picture: until it has come there is no range in it.
 func camp_sandbox() -> Node:
+	if _menu_step < MENU_STEPS:
+		return null
 	var hub = camp_hub
 	if hub == null:
 		return null

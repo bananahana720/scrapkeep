@@ -16,6 +16,9 @@ const CAST_CONTROLS := {
 	"line_splicer": {"cast_special": "GaugeLever", "cast_line": "Slot3"},
 }
 
+# The quickest of the clips' own hands moves at 8 m/s. One that was pulled over in three pictures made 9.1.
+const HAND_MPS := 8.5
+
 var t := T.new("pilot_clip_runtime_lookup_test")
 
 func _initialize() -> void:
@@ -63,9 +66,18 @@ func _run() -> void:
 				else:
 					hero.react(game.player, "line_skill_fired")
 				t.eq("%s plays %s" % [class_id, clip], animator.current_animation, clip)
+				var was := Vector3.INF
+				var fastest := 0.0
 				for tick in roundi(contact.seconds * 90.0):
 					animator.advance(1.0 / 90.0)
 					motion.step(1.0 / 90.0)
+					# The hand as it is drawn: the last step takes it from where the clip leaves it to the lever.
+					rec.liveliness.step_now()
+					var now: Vector3 = (skeleton.global_transform * skeleton.get_bone_global_pose(hand)).origin
+					if was.is_finite():
+						fastest = maxf(fastest, now.distance_to(was) * 90.0)
+					was = now
+				t.check("%s is not tugged to %s" % [class_id, control], fastest <= HAND_MPS, "%.2f m/s" % fastest)
 				t.check("%s waits for contact with %s" % [class_id, control], found.transform.is_equal_approx(rest))
 				var tip := (skeleton.global_transform * skeleton.get_bone_global_pose(hand)).origin
 				var handle: Node3D = motion.handle(control)
@@ -86,6 +98,6 @@ func _run() -> void:
 			print("RUNTIME_CONTROL class=%s clip=%s request=Control.%s found=%s" % [class_id, clip, control, found.get_path() if found != null else "ABSENT"])
 		print("RUNTIME_SKIPS class=%s searched=%s + %s lines=%s" % [class_id, pod.get_path(), core.get_path(), motion.skip_lines])
 		t.check(class_id + " never skips Core", not "SKIP control Core" in motion.skip_lines)
-	t.eq("checked the core and both cast controls without skipping for every pilot", t.checks, 2 + 18 * roster.size())
+	t.eq("checked the core and both cast controls without skipping for every pilot", t.checks, 2 + 20 * roster.size())
 	game.queue_free()
 	quit(t.verdict())
