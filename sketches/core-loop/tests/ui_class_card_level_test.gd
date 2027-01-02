@@ -3,6 +3,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const ClassCard := preload("res://src/ui/class_card.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The pilot cards level their wrapped text one frame after they are built. Opened from this
@@ -82,7 +83,8 @@ func _process(_delta: float) -> bool:
 func _check(way: String) -> void:
 	var cards: Array = _game.screens.class_cards()
 	_t.check("%s: the pilot cards are built" % way, cards.size() >= 3, "%d cards" % cards.size())
-	var starter: Rect2 = cards[0].get_global_rect()
+	var first: ClassCard = cards[0]
+	var starter: Rect2 = first.get_global_rect()
 	var waiting := cards.slice(2 if T.plant_active("--plant-missing-card") else 1)
 	var previous := Vector2(-INF, -INF)
 	var ordered := true
@@ -96,20 +98,20 @@ func _check(way: String) -> void:
 		for other in waiting:
 			clear = clear and (other == card or not bounds.intersects(other.get_global_rect()))
 	_t.check("%s: a first pick gives the playable pilot a full column and reads across the rows" % way,
-		ordered and clear and not cards[0].locked and not cards[0].move_rows().is_empty() and waiting.size() == ClassDef.all().filter(func(def): return def.body_ready).size() - 1
+		ordered and clear and not cards[0].locked and not first.move_rows().is_empty() and waiting.size() == ClassDef.all().filter(func(def): return def.body_ready).size() - 1
 			and waiting.all(func(c): return c.size.y * 2.0 <= starter.size.y), str(starter))
 	var spill := 0.0
 	var tallest := 0.0
 	var inside := true
 	var worst := ""
-	for card in cards:
+	for card: ClassCard in cards:
 		spill = maxf(spill, card.overflow())
 		tallest = maxf(tallest, card.fantasy_label().size.y)
 		var floor_y: float = card.get_global_rect().end.y + 0.5
 		for cell in card.move_rows().filter(func(_row: Control) -> bool: return card.is_open()):
 			if cell.get_global_rect().end.y > floor_y:
 				inside = false
-				worst = "%s cell ends at %.1f, card floor %.1f" % [card.def.id, cell.get_global_rect().end.y, floor_y]
+				worst = "%s cell ends at %.1f, card floor %.1f" % [card.def.get("id"), cell.get_global_rect().end.y, floor_y]
 	_t.check("%s: L1 every card's column fits its card" % way, is_zero_approx(spill), "overflow %.1f px" % spill)
 	_t.check("%s: L2 the fantasy line keeps a two-line height" % way, tallest > 0.0 and tallest <= LINE_MAX, "tallest %.1f px" % tallest)
 	_t.check("%s: L3 every move of the chosen card ends inside it" % way, inside and not cards.is_empty(), worst)

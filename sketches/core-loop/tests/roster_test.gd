@@ -145,7 +145,7 @@ func _check_fit(cards: Array) -> void:
 	var names_out := []
 	var detail := PackedStringArray()
 	for i in cards.size():
-		var card = cards[i]
+		var card: ClassCard = cards[i]
 		var rect: Rect2 = card.get_global_rect()
 		inside = inside and screen.encloses(rect)
 		taken += card.size.x
@@ -156,11 +156,11 @@ func _check_fit(cards: Array) -> void:
 			apart = apart and not rect.grow(-0.5).intersects(cards[j].get_global_rect().grow(-0.5))
 		var room := rect.grow(0.5)
 		if card.move_rows().is_empty() or card.is_open() and not card.move_rows().all(func(c): return room.encloses(c.get_global_rect())):
-			cells_out.append("%s card %s cells %s" % [card.def.id, rect, card.move_rows().map(func(c): return c.get_global_rect())])
+			cells_out.append("%s card %s cells %s" % [card.def.get("id"), rect, card.move_rows().map(func(c): return c.get_global_rect())])
 		var label: Label = card.name_label()
 		if label == null or not room.encloses(label.get_global_rect()):
-			names_out.append("%s %s" % [card.def.id, label.get_global_rect() if label != null else null])
-		detail.append("%s %.1f px, name %d px" % [card.def.id, card.size.x, label.get_theme_font_size("font_size") if label != null else 0])
+			names_out.append("%s %s" % [card.def.get("id"), label.get_global_rect() if label != null else null])
+		detail.append("%s %.1f px, name %d px" % [card.def.get("id"), card.size.x, label.get_theme_font_size("font_size") if label != null else 0])
 	_t.check("R6 every card inside the screen", inside, ", ".join(detail))
 	_t.check("R6 no two cards overlap", apart, ", ".join(detail))
 	_t.check("R6 one card is wide and the rest are at most the seven-card width", narrow and chosen == 1
@@ -179,7 +179,7 @@ func _row_measures(cards: Array) -> Dictionary:
 	var same := true
 	var first := -1.0
 	var per := PackedStringArray()
-	for card in cards:
+	for card: ClassCard in cards:
 		var floor_y: float = card.get_global_rect().end.y - ClassCard.PAD
 		var bottom := -INF
 		for c in card.move_rows():
@@ -193,7 +193,7 @@ func _row_measures(cards: Array) -> Dictionary:
 		if first < 0.0:
 			first = h
 		same = same and absf(h - first) <= 0.01
-		per.append("%s floor %.1f moves end %.1f preview %.1f (drawn %.1f) width %.1f" % [card.def.id, floor_y, bottom, h, drawn, card.size.x])
+		per.append("%s floor %.1f moves end %.1f preview %.1f (drawn %.1f) width %.1f" % [card.def.get("id"), floor_y, bottom, h, drawn, card.size.x])
 	var detail := "; ".join(per)
 	print("  rows: ", detail)
 	return {"floors": floors_ok, "edge": hi - lo <= 0.5 and not cards.is_empty(), "preview": preview_ok and same, "detail": detail,
@@ -208,7 +208,7 @@ func _check_rows(cards: Array, tag: String, label: String) -> void:
 
 
 # The move names show on the open card only, so that is where they have to fit.
-func _check_moves(card) -> void:
+func _check_moves(card: ClassCard) -> void:
 	var room: Rect2 = card.get_global_rect().grow(0.5)
 	var skills := 0
 	for cell in card.move_rows():
@@ -216,11 +216,11 @@ func _check_moves(card) -> void:
 			skills += 1
 			var px := caption.get_theme_font_size("font_size")
 			var width := caption.get_theme_font("font").get_multiline_string_size(caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-			_t.check("%s %s fits at caption size" % [card.def.id, caption.text],
+			_t.check("%s %s fits at caption size" % [card.def.get("id"), caption.text],
 				caption.is_visible_in_tree() and px >= WordBudget.CAPTION_MIN_PX and caption.get_line_count() == 1
 				and caption.get_visible_line_count() == 1 and width <= caption.size.x + 0.5 and room.encloses(caption.get_global_rect()),
 				"%d px, needs %.1f of %.1f, %d lines" % [px, width, caption.size.x, caption.get_line_count()])
-	_t.eq("%s shows four labelled moves" % card.def.id, skills, 4)
+	_t.eq("%s shows four labelled moves" % card.def.get("id"), skills, 4)
 
 
 func _check_open_cards(cards: Array) -> void:

@@ -203,16 +203,16 @@ func _check_rows(cards: Array) -> void:
 	var classes: Array = _game.flow.roster()
 	_report("one card per class", cards.size() == classes.size(), "%d cards for %d classes" % [cards.size(), classes.size()])
 	for i in cards.size():
-		var card = cards[i]
+		var card: ClassCard = cards[i]
 		var def = classes[i]
 		var shown: Array = card.moves_shown()
 		var panel: Rect2 = card.get_global_rect()
 		var contained: bool = not card.is_open() or card.move_rows().all(func(c): return panel.encloses(c.get_global_rect()))
 		_report("%s keeps every move inside the open card" % def.display_name, contained, str(panel))
 		var want := [_icon(def, "weapon"), _icon(def, "special"), _icon(def, "line"), _icon(def, "ultimate")]
-		var named: bool = shown.all(func(move): return move["words"].split(" ", false).size() in [2, 3])
-		var worn: Color = card.get_theme_stylebox("normal").border_color
-		_report("%s moves" % def.display_name, shown.map(func(move): return move["icon"]) == want and named
+		var named: bool = shown.all(func(move: Dictionary) -> bool: return String(move["words"]).split(" ", false).size() in [2, 3])
+		var worn: Color = card.get_theme_stylebox("normal").get("border_color")
+		_report("%s moves" % def.display_name, shown.map(func(move: Dictionary) -> String: return move["icon"]) == want and named
 				and card.def == def and Color(worn, 1.0).is_equal_approx(ClassDef.screen_color(def.color)),
 			"shows %s; edge %s for row colour %s" % [shown, worn.to_html(false), def.color.to_html(false)])
 
