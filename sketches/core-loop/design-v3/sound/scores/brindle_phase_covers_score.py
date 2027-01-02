@@ -7,7 +7,7 @@ S = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(S))
 import measure_variants as mv, cut_loops
 sys.path.insert(0, str(S.parents[1] / "tools/ace")); from cut_stingers import lufs as _lufs, true_peak_db
-R = Path("/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill")
+R = Path.home() / "Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill"
 parent = mv.chroma(mv.mono(R / "anthem-brindle-s4202.wav")[0])
 control = mv.chroma(mv.mono(R / "anthem-waking-s4202.wav")[0])
 rows = []

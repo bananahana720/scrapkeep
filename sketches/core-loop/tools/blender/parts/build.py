@@ -10,10 +10,11 @@ import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guns
 import moves
+import rules
 import things
 from shape import Shape
 
-ALL = {make.__name__: make for make in guns.ALL + moves.ALL + things.ALL}
+ALL = {make.__name__: make for make in guns.ALL + moves.ALL + things.ALL + rules.ALL}
 want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 for name in want or ALL:
     bpy.ops.wm.read_factory_settings(use_empty=True)

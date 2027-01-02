@@ -9,7 +9,6 @@ import math
 import bmesh
 import bpy
 import numpy as np
-import openvdb
 
 F = np.float32
 
@@ -183,6 +182,7 @@ class Clay:
         for i in range(3):  # a solid that reaches the edge of the box is closed there
             for end in (0, -1):
                 np.moveaxis(field, i, 0)[end] = np.maximum(np.moveaxis(field, i, 0)[end], cell)
+        import openvdb  # only Blender itself has it, and the moves need the rest of this file without it
         grid = openvdb.FloatGrid(1.0)
         grid.copyFromArray(field)
         pts, _tris, net = grid.convertToPolygons(isovalue=0.0, adaptivity=0.0)

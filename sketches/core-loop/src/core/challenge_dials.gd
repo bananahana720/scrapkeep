@@ -49,6 +49,8 @@ const DEFAULTS := {
 	"hazard.shell_cover_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 	# A park with a row in world/table_shots.json plays as a pinball table. 0 takes it out.
 	"park.table": 1.0,
+	# In the parks of world/table_moves.json the ball's own moves add to the chain of a table. 0 takes that out.
+	"park.moves": 1.0,
 	"mobs.lobber_lead_by_stage": [0.75, 0.75, 0.75, 0.75, 0.75, 0.75],
 	"mobs.lobber_share_step_by_stage": [0.07, 0.07, 0.07, 0.07, 0.07, 0.07],
 	"warden.pulse_damage_mult": 1.0, "warden.pulse_cycle_mult": 1.0, "warden.slag_damage_mult": 1.0,
@@ -68,6 +70,10 @@ const DEFAULTS := {
 	"hazard.hits_enemies_by_stage": ONES6,
 	"beat.blows": 1.0,
 	"beat.answer": 1.0,
+	# The press that throws a machine fires no shot. 0 lets the gun go off with it.
+	"beat.throw_alone": 1.0,
+	# A throw goes to where the machine it is meant for will be, and for none behind a wall. 0 sends it to where that one is.
+	"beat.leads": 1.0,
 	"pilot.regen_delay_mult": 1.0, "pilot.regen_rate_mult": 1.0, "pilot.regen_calm_mult": 1.0,
 	"pilot.hurt_mult": 1.0,
 	"pilot.regen_rolling_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],

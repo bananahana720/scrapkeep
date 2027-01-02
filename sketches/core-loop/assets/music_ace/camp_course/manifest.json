@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "camp-course-s4102.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/camp-course-s4102.wav",
-   "stretched": "/home/andrew/scratch/w16/tunes/stretched/camp_course.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/camp-course-s4102.wav",
+   "stretched": "local/scratch/w16/tunes/stretched/camp_course.wav",
    "bpm_before": 172.02,
    "bpm_after": 172.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/camp_course/drums.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/camp_course/drums.wav",
      "sha256": "7141d59bd438bfefde498a59ff20384174abe453fc8cf20d655b009eaf1d4de8"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/camp_course/bass.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/camp_course/bass.wav",
      "sha256": "1e92dc56807ad96dfd94e10625d90725eaccfdc8c74644c6f585ced392caab9b"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/camp_course/other.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/camp_course/other.wav",
      "sha256": "ff09d9d43a1d25c38d76c9303ced4dd8966adc9223b3ae6c1025aba916ca780a"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/tunes/stems/htdemucs/camp_course/vocals.wav",
+     "path": "local/scratch/w16/tunes/stems/htdemucs/camp_course/vocals.wav",
      "sha256": "506d57144d7ee98d7042a7a9199b958b7a4192789f7eee1cd282aacb81a12a50"
     }
    },

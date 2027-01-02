@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-bench-warden-bop-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-bench-warden-bop-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_bench_warden_bop.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-bench-warden-bop-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_bench_warden_bop.wav",
    "bpm_before": 168.0,
    "bpm_after": 168.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_bench_warden_bop/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_bench_warden_bop/drums.wav",
      "sha256": "4116539480cdea025a942a530375bac976adda3f61408f3d11d5b0b1746fb103"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_bench_warden_bop/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_bench_warden_bop/bass.wav",
      "sha256": "3ce67916f8f4a1f89e953a48f87415182ead8fbf6aa47bde5d9178377f95fff5"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_bench_warden_bop/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_bench_warden_bop/other.wav",
      "sha256": "ed6f9c25e5e80031f9d2767dbfa888f82b18b298c3a1850610d863986dcd5fa8"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_bench_warden_bop/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_bench_warden_bop/vocals.wav",
      "sha256": "dc8cc50d1d6ad9b1bbed3c3a5878a7602203bdcb441d6b994639fdfcf0973645"
     }
    },

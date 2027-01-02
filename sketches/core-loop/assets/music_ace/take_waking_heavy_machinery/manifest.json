@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-waking-heavy-machinery-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-waking-heavy-machinery-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_waking_heavy_machinery.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-waking-heavy-machinery-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_waking_heavy_machinery.wav",
    "bpm_before": 129.0,
    "bpm_after": 129.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_waking_heavy_machinery/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_waking_heavy_machinery/drums.wav",
      "sha256": "1c42695c62236c248b5283b177f68777836376f2da562ab1f212505931d16048"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_waking_heavy_machinery/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_waking_heavy_machinery/bass.wav",
      "sha256": "3cee8f83e0b2cbc232bae8d3e5efacc5614e1f4bab68df7b07e2a4023d04a17c"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_waking_heavy_machinery/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_waking_heavy_machinery/other.wav",
      "sha256": "478dbe8666bb0f079d48198eae6921ba55449ab379c984d75432652ee5819c67"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_waking_heavy_machinery/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_waking_heavy_machinery/vocals.wav",
      "sha256": "65a74cb0c91509abd1b5e8e766c7b0cde35314a0325980b4737d9dc5479f598f"
     }
    },

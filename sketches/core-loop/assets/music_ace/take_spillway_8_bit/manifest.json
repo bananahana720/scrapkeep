@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-spillway-8-bit-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-spillway-8-bit-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_spillway_8_bit.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-spillway-8-bit-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_spillway_8_bit.wav",
    "bpm_before": 174.46,
    "bpm_after": 167.29,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_spillway_8_bit/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_spillway_8_bit/drums.wav",
      "sha256": "d77731c018df0f4eea35230fb72e1784ce37581cc6ea3cbc2e347cdde1a2d0f2"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_spillway_8_bit/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_spillway_8_bit/bass.wav",
      "sha256": "01ff4b3d73449706dcf53429a465ee79ec9c7b31569ae9b5b7d5550bf269e77e"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_spillway_8_bit/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_spillway_8_bit/other.wav",
      "sha256": "3d612960e73b598a394f35f087592296e37c0b21e767b6af92dea1ac9de1cda0"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_spillway_8_bit/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_spillway_8_bit/vocals.wav",
      "sha256": "b0cc13dca089796ed119987d2966b722bf257fb16e34ebefa5199e65eb59d55a"
     }
    },
