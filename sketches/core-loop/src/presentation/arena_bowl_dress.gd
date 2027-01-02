@@ -61,10 +61,12 @@ static func reset_for_tests() -> void:
 	spillway_dir = SPILLWAY_DIR
 	_rim_mesh_cache.clear()
 	_claims.clear()
+	_held.clear()
 
 
 static var _ahead := {}
 static var _reading := {}
+static var _held := {}
 static var _claims := {}
 
 
@@ -88,13 +90,29 @@ static func warm() -> bool:
 		_ahead[kit[0]] = _close(_reading, kit[1])
 		_reading = {}
 		return false
+	return AppShell.headless() or _hold_files()
+
+
+# Files that the bowl and its steps load by themselves. Read beside the play and held here, they are there at once.
+static func _hold_files() -> bool:
+	var files: Array = [(load("res://src/boss/arena.gd") as GDScript).KIT, FOUNDRY_SHADER, FOUNDRY_AH, FOUNDRY_NR]
+	files.append_array(RecipeProps.base_paths("kicker_wedge"))
+	for shell: Array in RecipeProps.shell_rows("kicker_wedge"):
+		files.append(shell[0])
+	for path: String in files:
+		if _held.has(path):
+			continue
+		if not _claims.has(path):
+			BackgroundLoads.claim(_claims, path)
+		elif BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_held[path] = BackgroundLoads.take_claimed(_claims, path)
+		return false
 	return true
 
 
 static func drop_ahead() -> void:
-	_ahead.clear()
+	_drop_kits()
 	BackgroundLoads.drop_claims(_claims)
-	_drop_reading()
 
 
 static func _drop_reading() -> void:
@@ -121,24 +139,81 @@ static func _kits() -> Array:
 		[asset_dir.path_join("arena_bowl_yard.glb"), YARD_PARTS + GLOW_PARTS + CREW_PARTS]]
 
 
+# What the steps put up, or nothing when a kit is missing.
+var dressing: Node3D
+var _yard: Node3D
+var _todo: Array[Callable] = []
+var _foundry := {}
+var _stone := {}
+var _fleet := {}
+var _paints := {}
+var _mast_paint: StandardMaterial3D
+var _ramps: Array[Transform3D] = []
+
+
 static func build(arena: Node3D) -> Node3D:
-	var builder := new()
-	var kits := _kits()
-	var foundry: Dictionary = _ahead[kits[0][0]] if _ahead.has(kits[0][0]) else builder._parts(kits[0][0], kits[0][1])
-	var stone: Dictionary = _ahead[kits[1][0]] if _ahead.has(kits[1][0]) else builder._parts(kits[1][0], kits[1][1])
-	var yard: Dictionary = _ahead[kits[2][0]] if _ahead.has(kits[2][0]) else builder._parts(kits[2][0], kits[2][1])
-	_ahead.clear()
-	_drop_reading()
-	if foundry.is_empty() or stone.is_empty():
+	var work := new()
+	work.begin(arena)
+	while not work.step():
+		pass
+	return work.dressing
+
+
+# The bowl is dressed while the park before it is in play. All at once that held one picture for a quarter of a second,
+# so whoever has time asks for one step after another.
+func begin(arena: Node3D) -> void:
+	_take_kits()
+	if _foundry.is_empty() or _stone.is_empty():
 		push_warning("arena_bowl_dress: missing or malformed foundry/Spillway kit; Slag Bowl keeps its greybox")
-		return null
-	var dressing := Node3D.new()
+		_drop_kits()
+		return
+	dressing = Node3D.new()
 	dressing.name = "ArenaBowlDress"
+	arena.add_child(dressing)
+	_todo = [_foundry_views, _rim_stones]
+	if _fleet.is_empty():
+		push_warning("arena_bowl_dress: missing or malformed arena_bowl_yard.glb; Slag Bowl dresses without its Fleet yard")
+	else:
+		_todo.append_array([_yard_views, _yard_crowd, _yard_signs])
+	_todo.append_array([_phase_rim, _chimney_smoke, _dark_parts, _vents.bind(arena)])
+	for view: MeshInstance3D in arena.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D):
+		_todo.append_array(_surface_steps(arena, view))
+	_todo.append_array([_ramp_cheeks.bind(arena), func() -> void: River.new().build(arena)])
+
+
+# Whether all of it stands.
+func step() -> bool:
+	if _todo.is_empty():
+		return true
+	(_todo.pop_front() as Callable).call()
+	if _todo.is_empty():
+		_drop_kits()
+	return _todo.is_empty()
+
+
+# Only once all of it stands: warm() reads a kit again as soon as it is gone.
+static func _drop_kits() -> void:
+	_ahead.clear()
+	_held.clear()
+	_drop_reading()
+
+
+func _take_kits() -> void:
+	var kits := _kits()
+	_foundry = _ahead[kits[0][0]] if _ahead.has(kits[0][0]) else _parts(kits[0][0], kits[0][1])
+	_stone = _ahead[kits[1][0]] if _ahead.has(kits[1][0]) else _parts(kits[1][0], kits[1][1])
+	_fleet = _ahead[kits[2][0]] if _ahead.has(kits[2][0]) else _parts(kits[2][0], kits[2][1])
+
+
+func _foundry_views() -> void:
 	var inward: float = 1.0 - SURFACE_STANDOFF_M / float((load("res://src/boss/arena.gd") as GDScript).BANK_R)
 	var standoff := Transform3D(Basis.from_scale(Vector3(inward, 1.0, inward)), Vector3(0.0, SURFACE_STANDOFF_M, 0.0))
 	for part in FOUNDRY_PARTS:
-		var local: Transform3D = foundry[part].local
-		builder._view(dressing, part, foundry[part].mesh, standoff * local if ON_BOWL_PARTS.has(part) else local, not FLAT_FOUNDRY_PARTS.has(part))
+		var local: Transform3D = _foundry[part].local
+		_view(dressing, part, _foundry[part].mesh, standoff * local if ON_BOWL_PARTS.has(part) else local, not FLAT_FOUNDRY_PARTS.has(part))
+
+
+func _rim_stones() -> void:
 	var rubble := Node3D.new()
 	rubble.name = "SpillwayRimStone"
 	dressing.add_child(rubble)
@@ -152,14 +227,14 @@ static func build(arena: Node3D) -> Node3D:
 		at.y = 9.0 + 0.4 * sin(float(i))
 		var part: String = SPILLWAY_PARTS[i % SPILLWAY_PARTS.size()]
 		var placement := Transform3D(Basis(Vector3.UP, angle).scaled(Vector3(size, size * 0.7, size)), at)
-		stone_xfs[part].append(placement * stone[part].local)
+		stone_xfs[part].append(placement * _stone[part].local)
 	for part in SPILLWAY_PARTS:
 		var xfs: Array = stone_xfs[part]
 		if xfs.is_empty():
 			continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = stone[part].mesh
+		mm.mesh = _stone[part].mesh
 		mm.instance_count = xfs.size()
 		for k in xfs.size():
 			mm.set_instance_transform(k, xfs[k])
@@ -168,15 +243,17 @@ static func build(arena: Node3D) -> Node3D:
 		mmi.multimesh = mm
 		mmi.set_meta("rim_xfs", xfs)
 		rubble.add_child(mmi)
-	if yard.is_empty():
-		push_warning("arena_bowl_dress: missing or malformed arena_bowl_yard.glb; Slag Bowl dresses without its Fleet yard")
-	else:
-		builder._yard(dressing, yard)
+
+
+func _phase_rim() -> void:
 	var phase_rim := SlagBowlPhaseRim.new()
 	phase_rim.name = "SlagBowlPhaseRim"
 	dressing.add_child(phase_rim)
 	phase_rim.build(_rim_mesh_cache)
-	# Tall drifting smoke plume atop the smelter chimney (118 deg, r=92, y=69 m; zero shadow/light cost).
+
+
+# Tall drifting smoke plume atop the smelter chimney (118 deg, r=92, y=69 m; zero shadow/light cost).
+func _chimney_smoke() -> void:
 	var Fx := load("res://src/presentation/fx_library.gd")
 	var smoke := Fx.build("steam_jet") as GPUParticles3D
 	if smoke != null:
@@ -198,10 +275,6 @@ static func build(arena: Node3D) -> Node3D:
 		smoke.position = Vector3(cos(ch_a) * 92.0, 66.5, sin(ch_a) * 92.0)
 		smoke.emitting = true
 		dressing.add_child(smoke)
-	arena.add_child(dressing)
-	builder._surfaces(arena)
-	River.new().build(arena)
-	return dressing
 
 
 static func bind_yard(arena: Node3D) -> BowlLighting:
@@ -240,20 +313,23 @@ static func bind_yard(arena: Node3D) -> BowlLighting:
 	return lights
 
 
-func _yard(dressing: Node3D, parts: Dictionary) -> void:
-	var yard: Node3D = Yard.new()
-	yard.name = "FleetYard"
-	dressing.add_child(yard)
+func _yard_views() -> void:
+	_yard = Yard.new()
+	_yard.name = "FleetYard"
+	dressing.add_child(_yard)
 	for part in YARD_PARTS:
-		_view(yard, part, parts[part].mesh, parts[part].local)
+		_view(_yard, part, _fleet[part].mesh, _fleet[part].local)
 		if part != "CupolaFurnaces":
-			(yard.get_node(part) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	yard.melt_material = _slot_material("slag_glow")
+			(_yard.get_node(part) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_yard.melt_material = _slot_material("slag_glow")
 	for part in GLOW_PARTS:
-		_view(yard, part, parts[part].mesh, parts[part].local)
-		var view := yard.get_node(part) as MeshInstance3D
-		view.material_override = yard.melt_material
+		_view(_yard, part, _fleet[part].mesh, _fleet[part].local)
+		var view := _yard.get_node(part) as MeshInstance3D
+		view.material_override = _yard.melt_material
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _yard_crowd() -> void:
 	var rests := {"CrewFan": [], "CrewPennant": []}
 	var tints := {"CrewFan": [], "CrewPennant": []}
 	var rng := RandomNumberGenerator.new()
@@ -280,7 +356,7 @@ func _yard(dressing: Node3D, parts: Dictionary) -> void:
 		var multi := MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
 		multi.use_colors = true
-		multi.mesh = parts[kind].mesh
+		multi.mesh = _fleet[kind].mesh
 		multi.instance_count = rests[kind].size()
 		for i in multi.instance_count:
 			multi.set_instance_transform(i, rests[kind][i])
@@ -289,15 +365,18 @@ func _yard(dressing: Node3D, parts: Dictionary) -> void:
 		crowd.name = kind + "s"
 		crowd.multimesh = multi
 		crowd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		yard.add_child(crowd)
-		yard.seat(crowd, rests[kind])
+		_yard.add_child(crowd)
+		_yard.seat(crowd, rests[kind])
+
+
+func _yard_signs() -> void:
 	var font := load(SIGN_FONT) as Font
-	yard.ledger_line = _sign(yard, font, {"name": "LedgerLine", "angle": LEDGER_ANGLE, "r": LEDGER_R - 0.5, "y": DECK_Y + 10.5,
+	_yard.ledger_line = _sign(_yard, font, {"name": "LedgerLine", "angle": LEDGER_ANGLE, "r": LEDGER_R - 0.5, "y": DECK_Y + 10.5,
 		"size": 230, "text": "", "lit": true})
-	yard.ledger_caption = _sign(yard, font, {"name": "LedgerCaption", "angle": LEDGER_ANGLE, "r": LEDGER_R - 0.5,
+	_yard.ledger_caption = _sign(_yard, font, {"name": "LedgerCaption", "angle": LEDGER_ANGLE, "r": LEDGER_R - 0.5,
 		"y": DECK_Y + 7.35, "size": 96, "text": "", "lit": true})
 	for row in SIGNS:
-		_sign(yard, font, row)
+		_sign(_yard, font, row)
 
 
 func _sign(parent: Node3D, font: Font, row: Dictionary) -> Label3D:
@@ -496,7 +575,7 @@ void fragment() {
 	return mat
 
 
-func _slag_tongues(arena: Node3D, bank: MeshInstance3D, rules: GDScript) -> void:
+func _slag_tongues(bank: MeshInstance3D, rules: GDScript) -> void:
 	# Two real 3D solidified slag tongues (3-6 cm thick) seated proud below pour spouts at 15 and 165 deg.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -593,28 +672,82 @@ func _ledger_supports(wall: MeshInstance3D) -> void:
 	wall.add_child(holder)
 
 
-func _surfaces(arena: Node3D) -> void:
-	var ah := BackgroundLoads.scan(FOUNDRY_AH)
-	var nr := BackgroundLoads.scan(FOUNDRY_NR)
-	var floor_mat := _bowl_material("bowl_cast_floor", 1, ah, nr)
-	var bank_mat := _bowl_material("bowl_sandstone_bank", 0, ah, nr)
-	var wall_mat := _bowl_material("bowl_rusted_rim", 2, ah, nr)
-	var ramp_mat := _bowl_material("bowl_cast_ramps", 3, ah, nr)
-	var mast_mat := _slot_material("foundry_steel")
-	mast_mat.albedo_color = Palette.MAST_STEEL
-	mast_mat.resource_name = "bowl_crane_masts"
+# What one part of the bare bowl wears, heavy pieces apart.
+func _surface_steps(arena: Node3D, view: MeshInstance3D) -> Array[Callable]:
+	var rules := load("res://src/boss/arena.gd") as GDScript
+	match view.get_meta("bowl_surface", ""):
+		# Keep nodes intact for tests/fallback, but hide opaque black strips so worn steel rings show.
+		"Channel": return [view.hide]
+		"Floor": return [_paint.bind(view, "bowl_cast_floor", 1)]
+		"Bank": return [_paint.bind(view, "bowl_sandstone_bank", 0), River.line_bank.bind(view), _slag_tongues.bind(view, rules)]
+		"RimWall": return [_paint.bind(view, "bowl_rusted_rim", 2), _rim_structure.bind(view, float(rules.BANK_R), float(rules.BANK_H)), _ledger_supports.bind(view)]
+		"Ramp":
+			_ramps.append(view.transform * (view.get_meta(rules.WEDGE_FRAME) as Transform3D))
+			return [_paint.bind(view, "bowl_cast_ramps", 3)]
+		"Kicker": return [_paint.bind(view, "bowl_cast_ramps", 3), _kicker.bind(arena, view), _kicker_shells.bind(arena)]
+		"Mast": return [_mast_steel.bind(view), _mast_lamp.bind(view, float(rules.MAST_HEIGHT))]
+		"Crossbar": return [_mast_steel.bind(view), _boom_braces.bind(view)]
+	return []
+
+
+func _paint(view: MeshInstance3D, label: String, mode: int) -> void:
+	if not _paints.has(mode):
+		_paints[mode] = _bowl_material(label, mode, BackgroundLoads.scan(FOUNDRY_AH), BackgroundLoads.scan(FOUNDRY_NR))
+	view.material_override = _paints[mode]
+
+
+func _mast_steel(view: MeshInstance3D) -> void:
+	if _mast_paint == null:
+		_mast_paint = _slot_material("foundry_steel")
+		_mast_paint.albedo_color = Palette.MAST_STEEL
+		_mast_paint.resource_name = "bowl_crane_masts"
+	view.material_override = _mast_paint
+
+
+func _mast_lamp(view: MeshInstance3D, height: float) -> void:
+	# Low pale work lamp at ball height (no orange — orange is strictly for things that hurt!).
+	var lamp_bulb := MeshInstance3D.new()
+	lamp_bulb.name = "MastLamp"
+	lamp_bulb.mesh = EnemyBossCraft.bowl_mast_lamp(0.22)
+	var lmat := StandardMaterial3D.new()
+	lmat.albedo_color = Color("eef2f0")
+	lmat.emission_enabled = true
+	lmat.emission = Color("e8edf0")
+	lmat.emission_energy_multiplier = FlashGuard.emit(1.9)
+	lamp_bulb.set_surface_override_material(0, lmat)
+	# Bare iron: the mast's own steel paints by vertex colour, and the lamp's would come out orange.
+	lamp_bulb.set_surface_override_material(1, _calm_steel(Color("34363a"), 0.52, 0.66))
+	lamp_bulb.position = Vector3(0.0, -height * 0.5 + 3.1, 1.15)
+	lamp_bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.add_child(lamp_bulb)
+
+
+func _boom_braces(view: MeshInstance3D) -> void:
+	var crane := SurfaceTool.new()
+	crane.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [-1, 1]:
+		IndustrialKit.beam(crane, Vector3.DOWN * 3.2, Vector3.RIGHT * side * 3.0, 0.22)
+	crane.set_material(ClearViewProps.material(_calm_steel(Color("282a2c"), 0.50, 0.68)))
+	var brace := MeshInstance3D.new()
+	brace.name = "BoomBraces"
+	brace.mesh = crane.commit()
+	view.add_child(brace)
+
+
+func _dark_parts() -> void:
 	# Darken the flat copper bank bands and crane rail columns to calm painted soot-iron steel.
-	var dress := arena.get_node_or_null("ArenaBowlDress")
-	if dress != null:
-		for dark_name in ["BankCopperCourses", "CraneRails"]:
-			var part := dress.get_node_or_null(dark_name) as MeshInstance3D
-			if part != null:
-				var band_mat := _calm_steel(Color("34363a"), 0.52, 0.66)
-				band_mat.resource_name = "foundry_steel"
-				part.material_override = band_mat
-		var pools := dress.get_node_or_null("CooledSlagPools") as MeshInstance3D
-		if pools != null:
-			pools.material_override = _cold_crust()
+	for dark_name in ["BankCopperCourses", "CraneRails"]:
+		var part := dressing.get_node_or_null(dark_name) as MeshInstance3D
+		if part != null:
+			var band_mat := _calm_steel(Color("34363a"), 0.52, 0.66)
+			band_mat.resource_name = "foundry_steel"
+			part.material_override = band_mat
+	var pools := dressing.get_node_or_null("CooledSlagPools") as MeshInstance3D
+	if pools != null:
+		pools.material_override = _cold_crust()
+
+
+func _vents(arena: Node3D) -> void:
 	# Crisp 64-segment round rim + parallax 0.4 m deep rippling water shaft lit by a turquoise lamp underneath.
 	var water_mat := _vent_water_shader()
 	var rim_mat := _calm_steel(Color("b8bec2"), 0.44, 0.56)
@@ -634,58 +767,6 @@ func _surfaces(arena: Node3D) -> void:
 			rim.position = Vector3.UP * 0.045
 			rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			vent.add_child(rim)
-	var ramps: Array[Transform3D] = []
-	var rules := load("res://src/boss/arena.gd") as GDScript
-	for view: MeshInstance3D in arena.get_children().filter(func(n): return n is MeshInstance3D):
-		match view.get_meta("bowl_surface", ""):
-			"Channel":
-				# Keep nodes intact for tests/fallback, but hide opaque black strips so worn steel rings show.
-				view.visible = false
-			"Floor": view.material_override = floor_mat
-			"Bank":
-				view.material_override = bank_mat
-				River.line_bank(view)
-				_slag_tongues(arena, view, rules)
-			"RimWall":
-				view.material_override = wall_mat
-				_rim_structure(view, float(rules.BANK_R), float(rules.BANK_H))
-				_ledger_supports(view)
-			"Ramp":
-				view.material_override = ramp_mat
-				ramps.append(view.transform * (view.get_meta(rules.WEDGE_FRAME) as Transform3D))
-			"Kicker":
-				view.material_override = ramp_mat
-				_kicker(arena, view)
-			"Mast", "Crossbar":
-				view.material_override = mast_mat
-				if view.get_meta("bowl_surface") == "Mast":
-					# Low pale work lamp at ball height (no orange — orange is strictly for things that hurt!).
-					var lamp_bulb := MeshInstance3D.new()
-					lamp_bulb.name = "MastLamp"
-					lamp_bulb.mesh = EnemyBossCraft.bowl_mast_lamp(0.22)
-					var lmat := StandardMaterial3D.new()
-					lmat.albedo_color = Color("eef2f0")
-					lmat.emission_enabled = true
-					lmat.emission = Color("e8edf0")
-					lmat.emission_energy_multiplier = FlashGuard.emit(1.9)
-					lamp_bulb.set_surface_override_material(0, lmat)
-					# Bare iron: the mast's own steel paints by vertex colour, and the lamp's would come out orange.
-					lamp_bulb.set_surface_override_material(1, _calm_steel(Color("34363a"), 0.52, 0.66))
-					lamp_bulb.position = Vector3(0.0, -float(rules.MAST_HEIGHT) * 0.5 + 3.1, 1.15)
-					lamp_bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					view.add_child(lamp_bulb)
-				if view.get_meta("bowl_surface") == "Crossbar":
-					var crane := SurfaceTool.new()
-					crane.begin(Mesh.PRIMITIVE_TRIANGLES)
-					for side: float in [-1, 1]:
-						IndustrialKit.beam(crane, Vector3.DOWN * 3.2, Vector3.RIGHT * side * 3.0, 0.22)
-					crane.set_material(ClearViewProps.material(_calm_steel(Color("282a2c"), 0.50, 0.68)))
-					var brace := MeshInstance3D.new()
-					brace.name = "BoomBraces"
-					brace.mesh = crane.commit()
-					view.add_child(brace)
-	if not ramps.is_empty():
-		_ramp_cheeks(arena, ramps, rules)
 
 
 # Dark riveted steel buttresses, rim catwalk with railing, access ladders, and unlit/emissive bulkhead lamps.
@@ -744,7 +825,10 @@ func _rim_structure(wall: MeshInstance3D, radius: float, base_y: float) -> void:
 	wall.add_child(holder)
 
 
-func _ramp_cheeks(arena: Node3D, ramps: Array[Transform3D], rules: GDScript) -> void:
+func _ramp_cheeks(arena: Node3D) -> void:
+	if _ramps.is_empty():
+		return
+	var rules := load("res://src/boss/arena.gd") as GDScript
 	var run: float = rules.RAMP_FROM - rules.RAMP_TO
 	var rise: float = rules.RAMP_TOP
 	var width: float = rules.RAMP_HALF_WIDTH
@@ -772,9 +856,9 @@ func _ramp_cheeks(arena: Node3D, ramps: Array[Transform3D], rules: GDScript) -> 
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.mesh = mesh
-	batch.instance_count = ramps.size()
-	for i in ramps.size():
-		batch.set_instance_transform(i, ramps[i])
+	batch.instance_count = _ramps.size()
+	for i in _ramps.size():
+		batch.set_instance_transform(i, _ramps[i])
 	var view := MultiMeshInstance3D.new()
 	view.name = "RivetedRampChevrons"
 	view.multimesh = batch
@@ -809,8 +893,12 @@ func _kicker(arena: Node3D, view: MeshInstance3D) -> void:
 	holder.transform = view.transform * (view.get_meta((load("res://src/boss/arena.gd") as GDScript).WEDGE_FRAME) as Transform3D)
 	arena.add_child(holder, true)
 	RecipeProps.base("kicker_wedge", holder, Transform3D.IDENTITY)
-	RecipeProps.shells("kicker_wedge", holder, Transform3D.IDENTITY)
 	view.visible = false
+
+
+# For the kicker that has just been put up.
+func _kicker_shells(arena: Node3D) -> void:
+	RecipeProps.shells("kicker_wedge", arena.get_child(-1) as Node3D, Transform3D.IDENTITY)
 
 
 class SlagBowlPhaseRim extends Node3D:

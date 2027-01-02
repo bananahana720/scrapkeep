@@ -7,6 +7,9 @@ extends SceneTree
 # kit, draw the checkers and build the bowl itself before the entry, one step a tick; the entry
 # takes that bowl and dresses the ship with the fortress read ahead; the game's exit frees what is
 # still held.
+#
+# Planted: BowlDress.build back in one build_step call -> FAIL on "the bowl goes up a few nodes a
+# call"; the kits let go at the first dressing step -> FAIL on "the kits stay held".
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
@@ -84,8 +87,39 @@ func _run() -> void:
 	_game.queue_free()
 	await physics_frame
 	_t.check("the game's exit frees what is still held", Requisition._ahead.is_empty() and not is_instance_valid(scooter))
+	await _check_dressing_steps()
 	_check_missing_kit()
 	quit(_t.verdict())
+
+
+func _check_dressing_steps() -> void:
+	var waited := 0
+	while not BowlDress.warm() and waited < WAIT_TICKS_MAX:
+		await physics_frame
+		waited += 1
+	var strays := Node.get_orphan_node_ids()
+	var bowl := Arena.new()
+	var held := BowlDress.warm()
+	var most := 0
+	var count := 0
+	var done := false
+	while not done:
+		done = bowl.build_step()
+		var now := bowl.find_children("*", "", true, false).size()
+		most = maxi(most, now - count)
+		count = now
+		if bowl.get_node_or_null("ArenaBowlDress") != null and not bowl.built():
+			held = held and BowlDress.warm()
+	# Measured: dressed in one call, that call added 99 of the 144 nodes; in steps, no call adds more than 27.
+	_t.check("the bowl goes up a few nodes a call", bowl.get_node_or_null("ArenaBowlDress/FleetYard") != null
+		and most <= 60, "most %d of %d" % [most, count])
+	_t.check("the kits stay held while the dressing goes up", held)
+	bowl.free()
+	# A bowl with a yard leaves two loose Node3D behind, with or without the steps. Freed to keep the exit quiet.
+	for id: int in Node.get_orphan_node_ids():
+		if not strays.has(id) and is_instance_id_valid(id):
+			(instance_from_id(id) as Node).free()
+	BowlDress.drop_ahead()
 
 
 func _check_missing_kit() -> void:
