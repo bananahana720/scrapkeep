@@ -1,12 +1,6 @@
 {
   "about": "Props that stood at the wrong size when the check arrived, with how many times too big (or small) each is. It may only shrink: lint refuses a new entry or a worse factor, and asks for a better one to be written down.",
   "offences": {
-    "dam/compressor_cart/a": [
-      1.42
-    ],
-    "dam/compressor_cart/b": [
-      1.42
-    ],
     "dam/flood_staff/c": [
       0.69
     ],
@@ -14,19 +8,16 @@
       2.27
     ],
     "dam/lunch_pail/b": [
-      1.82
+      1.78
     ],
     "dam/lunch_pail/c": [
-      2.24
+      2.19
     ],
     "dam/mixer_wreck/a": [
-      1.46
-    ],
-    "dam/mixer_wreck/b": [
-      1.47
+      1.31
     ],
     "dam/mixer_wreck/c": [
-      1.46
+      1.37
     ],
     "flume/skiff_on_blocks/a": [
       1.55

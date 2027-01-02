@@ -1599,56 +1599,56 @@
   {
    "id": "dprop_kilns_rope_coil_a",
    "path": "res://assets/models/park/props/kilns/rope_coil_a.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "rope_coil variant a LOD0 (860 tris): Rope laid down in one long coil, its end tucked so it runs out clean. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/rope_coil.json",
+    "notes": "rope_coil variant a LOD0 (5998 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -0.9883,
-     0,
-     -0.695
+     -1.0009,
+     0.0,
+     -0.8387
     ],
     "max": [
-     0.9883,
-     0.666,
-     0.695
+     1.0009,
+     0.5591,
+     0.8387
     ],
     "size": [
-     1.9766,
-     0.666,
-     1.39
+     2.0018,
+     0.5591,
+     1.6774
     ]
    }
   },
   {
    "id": "dprop_kilns_rope_coil_a_lod1",
    "path": "res://assets/models/park/props/kilns/rope_coil_a_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "rope_coil variant a LOD1 (430 tris): Rope laid down in one long coil, its end tucked so it runs out clean. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/rope_coil.json",
+    "notes": "rope_coil variant a LOD1 (2698 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -0.9911,
-     0,
-     -0.6979
+     -0.9949,
+     -0.0196,
+     -0.8234
     ],
     "max": [
-     0.9889,
-     0.6672,
-     0.6979
+     0.9906,
+     0.5514,
+     0.8197
     ],
     "size": [
-     1.98,
-     0.6672,
-     1.3958
+     1.9855,
+     0.571,
+     1.6431
     ]
    }
   },
@@ -1659,80 +1659,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "rope_coil variant a LOD2 (200 tris): Rope laid down in one long coil, its end tucked so it runs out clean. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/rope_coil.json",
+    "notes": "rope_coil variant a LOD2 (659 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -0.9911,
-     0,
-     -0.6993
+     -1.0012,
+     0.0406,
+     -0.8314
     ],
     "max": [
-     0.9792,
-     0.6618,
-     0.6993
+     0.9837,
+     0.5508,
+     0.8411
     ],
     "size": [
-     1.9703,
-     0.6618,
-     1.3986
+     1.9849,
+     0.5102,
+     1.6725
     ]
    }
   },
   {
    "id": "dprop_kilns_rope_coil_b",
    "path": "res://assets/models/park/props/kilns/rope_coil_b.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "rope_coil variant b LOD0 (1340 tris): Rope laid down in one long coil, its end tucked so it runs out clean. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/rope_coil.json",
+    "notes": "rope_coil variant b LOD0 (5998 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.3358,
-     0,
-     -0.8614
+     -0.9355,
+     0.0,
+     -1.338
     ],
     "max": [
-     1.3358,
-     0.7008,
-     0.8614
+     0.9355,
+     0.5738,
+     1.338
     ],
     "size": [
-     2.6716,
-     0.7008,
-     1.7228
+     1.871,
+     0.5738,
+     2.676
     ]
    }
   },
   {
    "id": "dprop_kilns_rope_coil_b_lod1",
    "path": "res://assets/models/park/props/kilns/rope_coil_b_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "rope_coil variant b LOD1 (670 tris): Rope laid down in one long coil, its end tucked so it runs out clean. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/rope_coil.json",
+    "notes": "rope_coil variant b LOD1 (2698 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.3358,
-     0,
-     -0.8614
+     -0.9364,
+     -0.0202,
+     -1.3313
     ],
     "max": [
-     1.3358,
-     0.6984,
-     0.8614
+     0.9137,
+     0.5659,
+     1.3353
     ],
     "size": [
-     2.6716,
-     0.6984,
-     1.7228
+     1.8501,
+     0.5861,
+     2.6666
     ]
    }
   },
@@ -1743,24 +1743,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "rope_coil variant b LOD2 (250 tris): Rope laid down in one long coil, its end tucked so it runs out clean. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/rope_coil.json",
+    "notes": "rope_coil variant b LOD2 (659 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.3295,
-     0,
-     -0.8642
+     -0.9491,
+     0.0416,
+     -1.338
     ],
     "max": [
-     1.3248,
-     0.6844,
-     0.864
+     0.9295,
+     0.5653,
+     1.3373
     ],
     "size": [
-     2.6543,
-     0.6844,
-     1.7282
+     1.8786,
+     0.5237,
+     2.6753
     ]
    }
   },
@@ -2103,56 +2103,56 @@
   {
    "id": "dprop_kilns_clay_tub_a",
    "path": "res://assets/models/park/props/kilns/clay_tub_a.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "clay_tub variant a LOD0 (2648 tris): Clay left to stiffen under a wet cloth, cut with a wire this evening. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/clay_tub.json",
+    "notes": "clay_tub variant a LOD0 (8999 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.4953,
-     0,
-     -0.9405
+     -1.1985,
+     0.0,
+     -1.0402
     ],
     "max": [
-     1.4953,
-     1.0215,
-     0.9405
+     1.1985,
+     1.2362,
+     1.0402
     ],
     "size": [
-     2.9906,
-     1.0215,
-     1.881
+     2.397,
+     1.2362,
+     2.0804
     ]
    }
   },
   {
    "id": "dprop_kilns_clay_tub_a_lod1",
    "path": "res://assets/models/park/props/kilns/clay_tub_a_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "clay_tub variant a LOD1 (1324 tris): Clay left to stiffen under a wet cloth, cut with a wire this evening. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/clay_tub.json",
+    "notes": "clay_tub variant a LOD1 (4049 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.4953,
-     0,
-     -0.9405
+     -1.1974,
+     -0.0016,
+     -1.0407
     ],
     "max": [
-     1.4953,
-     1.0215,
-     0.9405
+     1.1984,
+     1.2367,
+     1.0418
     ],
     "size": [
-     2.9906,
-     1.0215,
-     1.881
+     2.3958,
+     1.2383,
+     2.0825
     ]
    }
   },
@@ -2163,80 +2163,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "clay_tub variant a LOD2 (396 tris): Clay left to stiffen under a wet cloth, cut with a wire this evening. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/clay_tub.json",
+    "notes": "clay_tub variant a LOD2 (988 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.5066,
-     0,
-     -0.9518
+     -1.1882,
+     -0.0019,
+     -1.0296
     ],
     "max": [
-     1.5016,
-     1.0168,
-     0.9518
+     1.1984,
+     1.2444,
+     1.0303
     ],
     "size": [
-     3.0082,
-     1.0168,
-     1.9036
+     2.3866,
+     1.2463,
+     2.0599
     ]
    }
   },
   {
    "id": "dprop_kilns_clay_tub_b",
    "path": "res://assets/models/park/props/kilns/clay_tub_b.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "clay_tub variant b LOD0 (2264 tris): Clay left to stiffen under a wet cloth, cut with a wire this evening. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/clay_tub.json",
+    "notes": "clay_tub variant b LOD0 (8999 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.4953,
-     0,
-     -0.9405
+     -1.0232,
+     0.0,
+     -1.1685
     ],
     "max": [
-     1.4953,
-     1.0215,
-     0.9405
+     1.0232,
+     1.2362,
+     1.1685
     ],
     "size": [
-     2.9906,
-     1.0215,
-     1.881
+     2.0464,
+     1.2362,
+     2.337
     ]
    }
   },
   {
    "id": "dprop_kilns_clay_tub_b_lod1",
    "path": "res://assets/models/park/props/kilns/clay_tub_b_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "clay_tub variant b LOD1 (1132 tris): Clay left to stiffen under a wet cloth, cut with a wire this evening. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/clay_tub.json",
+    "notes": "clay_tub variant b LOD1 (4049 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.4953,
-     0,
-     -0.9405
+     -1.0244,
+     -0.0016,
+     -1.1698
     ],
     "max": [
-     1.4953,
-     1.0215,
-     0.9405
+     1.0213,
+     1.2367,
+     1.1699
     ],
     "size": [
-     2.9906,
-     1.0215,
-     1.881
+     2.0457,
+     1.2383,
+     2.3397
     ]
    }
   },
@@ -2247,24 +2247,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "clay_tub variant b LOD2 (340 tris): Clay left to stiffen under a wet cloth, cut with a wire this evening. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/clay_tub.json",
+    "notes": "clay_tub variant b LOD2 (988 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.5066,
-     0,
-     -0.9518
+     -1.0196,
+     -0.0019,
+     -1.1716
     ],
     "max": [
-     1.5016,
-     1.0168,
-     0.9518
+     1.0205,
+     1.2444,
+     1.1665
     ],
     "size": [
-     3.0082,
-     1.0168,
-     1.9036
+     2.0401,
+     1.2463,
+     2.3381
     ]
    }
   },
@@ -2607,56 +2607,56 @@
   {
    "id": "dprop_kilns_sherd_heap_a",
    "path": "res://assets/models/park/props/kilns/sherd_heap_a.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant a LOD0 (688 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/sherd_heap.json",
+    "notes": "sherd_heap variant a LOD0 (7982 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.4575,
-     0,
-     -1.4811
+     -1.5494,
+     0.0,
+     -1.2793
     ],
     "max": [
-     1.4575,
-     1.2725,
-     1.4811
+     1.5494,
+     0.9153,
+     1.2793
     ],
     "size": [
-     2.915,
-     1.2725,
-     2.9622
+     3.0988,
+     0.9153,
+     2.5586
     ]
    }
   },
   {
    "id": "dprop_kilns_sherd_heap_a_lod1",
    "path": "res://assets/models/park/props/kilns/sherd_heap_a_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant a LOD1 (344 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/sherd_heap.json",
+    "notes": "sherd_heap variant a LOD1 (3596 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.4575,
-     0,
-     -1.455
+     -1.5503,
+     -0.0139,
+     -1.2636
     ],
     "max": [
-     1.4575,
-     1.2725,
-     1.4811
+     1.5552,
+     0.8506,
+     1.2801
     ],
     "size": [
-     2.915,
-     1.2725,
-     2.9361
+     3.1055,
+     0.8645,
+     2.5437
     ]
    }
   },
@@ -2667,80 +2667,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant a LOD2 (200 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/sherd_heap.json",
+    "notes": "sherd_heap variant a LOD2 (874 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.4575,
-     0,
-     -1.4482
+     -1.5282,
+     0.0088,
+     -1.2434
     ],
     "max": [
-     1.4575,
-     1.2544,
-     1.4726
+     1.5327,
+     0.8764,
+     1.1452
     ],
     "size": [
-     2.915,
-     1.2544,
-     2.9208
+     3.0609,
+     0.8676,
+     2.3886
     ]
    }
   },
   {
    "id": "dprop_kilns_sherd_heap_b",
    "path": "res://assets/models/park/props/kilns/sherd_heap_b.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant b LOD0 (568 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/sherd_heap.json",
+    "notes": "sherd_heap variant b LOD0 (7982 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.0348,
-     0,
-     -1.0363
+     -0.9517,
+     0.0,
+     -1.0853
     ],
     "max": [
-     1.0348,
-     1.175,
-     1.0363
+     0.902,
+     1.0984,
+     1.0853
     ],
     "size": [
-     2.0696,
-     1.175,
-     2.0726
+     1.8537,
+     1.0984,
+     2.1706
     ]
    }
   },
   {
    "id": "dprop_kilns_sherd_heap_b_lod1",
    "path": "res://assets/models/park/props/kilns/sherd_heap_b_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant b LOD1 (284 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/sherd_heap.json",
+    "notes": "sherd_heap variant b LOD1 (3596 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.0348,
-     0,
-     -1.0363
+     -0.944,
+     -0.0166,
+     -1.0864
     ],
     "max": [
-     1.0432,
-     1.175,
-     1.0363
+     0.9108,
+     1.0207,
+     1.085
     ],
     "size": [
-     2.078,
-     1.175,
-     2.0726
+     1.8548,
+     1.0373,
+     2.1714
     ]
    }
   },
@@ -2751,80 +2751,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant b LOD2 (164 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/sherd_heap.json",
+    "notes": "sherd_heap variant b LOD2 (874 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.0277,
-     0,
-     -1.0363
+     -0.9337,
+     0.0106,
+     -1.0657
     ],
     "max": [
-     1.0432,
-     1.1832,
-     1.0243
+     0.9013,
+     1.0517,
+     1.042
     ],
     "size": [
-     2.0709,
-     1.1832,
-     2.0606
+     1.835,
+     1.0411,
+     2.1077
     ]
    }
   },
   {
    "id": "dprop_kilns_sherd_heap_c",
    "path": "res://assets/models/park/props/kilns/sherd_heap_c.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant c LOD0 (788 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/sherd_heap.json",
+    "notes": "sherd_heap variant c LOD0 (7982 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.815,
-     0,
-     -1.925
+     -1.8032,
+     0.0,
+     -1.6725
     ],
     "max": [
-     1.815,
-     1.3917,
-     1.925
+     1.8032,
+     1.3547,
+     1.6725
     ],
     "size": [
-     3.63,
-     1.3917,
-     3.85
+     3.6064,
+     1.3547,
+     3.345
     ]
    }
   },
   {
    "id": "dprop_kilns_sherd_heap_c_lod1",
    "path": "res://assets/models/park/props/kilns/sherd_heap_c_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant c LOD1 (394 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/sherd_heap.json",
+    "notes": "sherd_heap variant c LOD1 (3596 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.815,
-     0,
-     -1.9383
+     -1.7767,
+     -0.0205,
+     -1.6392
     ],
     "max": [
-     1.7786,
-     1.3857,
-     1.925
+     1.7805,
+     1.2589,
+     1.6485
     ],
     "size": [
-     3.5936,
-     1.3857,
-     3.8633
+     3.5572,
+     1.2794,
+     3.2877
     ]
    }
   },
@@ -2835,24 +2835,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/kilns.py",
-    "notes": "sherd_heap variant c LOD2 (180 tris): Pots that cracked in the fire, kept: ground small, they go into the next clay. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/sherd_heap.json",
+    "notes": "sherd_heap variant c LOD2 (874 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.741,
-     0,
-     -1.8695
+     -1.7535,
+     0.0131,
+     -1.621
     ],
     "max": [
-     1.7786,
-     1.3604,
-     1.841
+     1.7837,
+     1.2971,
+     1.6291
     ],
     "size": [
-     3.5196,
-     1.3604,
-     3.7105
+     3.5372,
+     1.284,
+     3.2501
     ]
    }
   },
@@ -3778,6 +3778,105 @@
      0.1583,
      1.0589
     ]
+   }
+  },
+  {
+   "id": "dprop_kilns_clay_tub_t_color",
+   "path": "res://assets/models/park/props/kilns/clay_tub_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/clay_tub.json",
+    "notes": "Worn by clay_tub in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_kilns_clay_tub_t_normal",
+   "path": "res://assets/models/park/props/kilns/clay_tub_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/clay_tub.json",
+    "notes": "Worn by clay_tub in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_kilns_clay_tub_t_orm",
+   "path": "res://assets/models/park/props/kilns/clay_tub_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/clay_tub.json",
+    "notes": "Worn by clay_tub in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_kilns_rope_coil_t_color",
+   "path": "res://assets/models/park/props/kilns/rope_coil_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/rope_coil.json",
+    "notes": "Worn by rope_coil in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_kilns_rope_coil_t_normal",
+   "path": "res://assets/models/park/props/kilns/rope_coil_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/rope_coil.json",
+    "notes": "Worn by rope_coil in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_kilns_rope_coil_t_orm",
+   "path": "res://assets/models/park/props/kilns/rope_coil_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/rope_coil.json",
+    "notes": "Worn by rope_coil in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_kilns_sherd_heap_t_color",
+   "path": "res://assets/models/park/props/kilns/sherd_heap_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/sherd_heap.json",
+    "notes": "Worn by sherd_heap in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_kilns_sherd_heap_t_normal",
+   "path": "res://assets/models/park/props/kilns/sherd_heap_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/sherd_heap.json",
+    "notes": "Worn by sherd_heap in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_kilns_sherd_heap_t_orm",
+   "path": "res://assets/models/park/props/kilns/sherd_heap_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_kilns.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/sherd_heap.json",
+    "notes": "Worn by sherd_heap in every state, near and middle."
    }
   }
  ]

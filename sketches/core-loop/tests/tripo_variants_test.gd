@@ -11,11 +11,9 @@ const Accretion := preload("res://src/build/accretion.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 
 # authored path -> {tris ceiling, draws ceiling}; -1 holds the sibling to the authored model's own count.
-# The chaser's ceilings are enemy_chaser_asset_test.gd's; the pet's 2,000 is what the fitter targets
-# (its enemy class allows 10,000). Scenery siblings must be no heavier than the authored prop, at every LOD.
+# The chaser's ceilings are enemy_chaser_asset_test.gd's. Scenery siblings must be no heavier than the authored prop, at every LOD.
 const PAIRS := {
 	"res://assets/models/world_one/enemy_chaser.glb": {"tris": 3400, "draws": 5},
-	"res://assets/models/camp/camp_pet.glb": {"tris": 2000, "draws": 1},
 	"res://assets/models/world_one/enemy_lobber.glb": {"tris": -1, "draws": -1},
 	"res://assets/models/world_one/enemy_swatter.glb": {"tris": -1, "draws": -1},
 	"res://assets/models/world_one/enemy_hooker.glb": {"tris": -1, "draws": -1},
@@ -27,15 +25,6 @@ const PAIRS := {
 	"res://assets/models/park/props/dam/gate_wheelhouse_a.glb": {"tris": -1, "draws": -1},
 	"res://assets/models/park/props/dam/gate_wheelhouse_a_lod1.glb": {"tris": -1, "draws": -1},
 	"res://assets/models/park/props/dam/gate_wheelhouse_a_lod2.glb": {"tris": -1, "draws": -1},
-	"res://assets/models/park/props/dam/mixer_wreck_a.glb": {"tris": -1, "draws": -1},
-	"res://assets/models/park/props/dam/mixer_wreck_a_lod1.glb": {"tris": -1, "draws": -1},
-	"res://assets/models/park/props/dam/mixer_wreck_a_lod2.glb": {"tris": -1, "draws": -1},
-	"res://assets/models/park/props/dam/survey_tent_a.glb": {"tris": -1, "draws": -1},
-	"res://assets/models/park/props/dam/survey_tent_a_lod1.glb": {"tris": -1, "draws": -1},
-	"res://assets/models/park/props/dam/survey_tent_a_lod2.glb": {"tris": -1, "draws": -1},
-	"res://assets/models/park/props/dam/compressor_cart_a.glb": {"tris": -1, "draws": -1},
-	"res://assets/models/park/props/dam/compressor_cart_a_lod1.glb": {"tris": -1, "draws": -1},
-	"res://assets/models/park/props/dam/compressor_cart_a_lod2.glb": {"tris": -1, "draws": -1},
 	"res://assets/models/park/props/flume/skiff_on_blocks_a.glb": {"tris": -1, "draws": -1},
 	"res://assets/models/park/props/flume/skiff_on_blocks_a_lod1.glb": {"tris": -1, "draws": -1},
 	"res://assets/models/park/props/flume/skiff_on_blocks_a_lod2.glb": {"tris": -1, "draws": -1},
@@ -202,7 +191,7 @@ func _run() -> void:
 		_check(t.draws <= cap.draws, "%s sibling draws %d <= %d (authored %d)" % [authored.get_file(), t.draws, cap.draws, a.draws])
 		a_node.free()
 		t_node.free()
-	_check(PAIRS.size() == 31, "31 authored-sibling pairs checked (%d)" % PAIRS.size())
+	_check(PAIRS.size() == 21, "21 authored-sibling pairs checked (%d)" % PAIRS.size())
 	# The game's own load sites must reach the sibling, not only ModelVariants.path: the shared enemy
 	# caster and the park prop mesh cache, each compared by triangle count with the sibling file.
 	var tender := "res://assets/models/world_one/enemy_boom_tender.glb"
@@ -596,10 +585,11 @@ func _part_bake(path: String, part: String) -> float:
 # found the nearest sluice shed, a variant b, unchanged by the switch.
 func _check_stand_ins() -> void:
 	var flume := ParkProps.load_json("res://assets/models/park/props/flume/manifest.json")
-	var dam := ParkProps.load_json("res://assets/models/park/props/dam/manifest.json")
 	var shed_a: Array = flume["kinds"]["sluice_shed"]["variants"]["a"]["lod"]
 	var shed_b: Array = flume["kinds"]["sluice_shed"]["variants"]["b"]["lod"]
-	var tent_b: Array = dam["kinds"]["survey_tent"]["variants"]["b"]["lod"]
+	var sheds: Dictionary = flume["kinds"]["sluice_shed"]["variants"]
+	var low := sheds.duplicate(true)
+	low["b"]["height"] = float(low["a"]["height"]) * 0.5
 	ModelVariants.set_rejected({})  # the rule is tested on the sluice shed whether or not its generated model is accepted today
 	ModelVariants.set_enabled(false)
 	_check(ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "b"}) == shed_b, "switch off: a variant b sluice shed draws its own model")
@@ -613,7 +603,7 @@ func _check_stand_ins() -> void:
 		var tris := _mesh_tris(ParkProps._mesh(lods[0]))
 		_check(tris == _shape_of(ModelVariants.path(shed_a[0])).tris and (v == "a" or tris != authored_tris),
 			"switch on: the variant %s sluice shed's mesh is the generated one (%d triangles, authored b %d)" % [v, tris, authored_tris])
-	_check(ParkProps._lod_paths(dam, {"kind": "survey_tent", "v": "b"}) == tent_b, "switch on: the low survey tent b keeps its own model, variant a is too tall to stand in")
+	_check(ParkProps._find_stand_in(low, "b") == shed_b, "switch on: a shed half as tall keeps its own model, variant a is too tall to stand in")
 	ModelVariants.set_rejected({ModelVariants.path(shed_a[0]): "test"})
 	_check(ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "b"}) == shed_b, "a rejected sibling does not stand in for its sisters")
 	ModelVariants.set_rejected({ModelVariants.path(shed_a[2]): "test"})

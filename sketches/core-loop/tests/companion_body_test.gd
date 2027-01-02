@@ -119,6 +119,13 @@ func _run() -> void:
 	var path: String = Body.model_path(["primer_coil", "ram_prow"])
 	_t.check("real model built", body.is_real() and body.visible, "is_real %s" % str(body.is_real()))
 	_t.check("shows the GLB mesh", _shows_glb(body, path), path)
+	var at: Node3D = body
+	var hull := at.find_child("Shell", true, false) as MeshInstance3D
+	var rig := hull.get_parent() as BoneAttachment3D if hull != null else null
+	# It lies upright on the one bone that every clip moves; a clip tilts it a little at most.
+	if not _t.check("the hull rides the bone every clip moves", rig != null and rig.bone_name == "BodyPose" and (at.global_basis.inverse() * hull.global_basis).y.normalized().y > 0.8, "Shell on BodyPose"):
+		quit(_t.verdict())
+		return
 	var anim: Array = body.find_children("*", "AnimationPlayer", true, false)
 	_t.check("clips present", not anim.is_empty() and anim[0].has_animation("idle") and anim[0].has_animation("primer_set"), "idle and primer_set")
 

@@ -157,12 +157,12 @@
      -2.4821
     ],
     "max": [
-     6.8647,
+     6.8509,
      4.7553,
      2.4706
     ],
     "size": [
-     13.7266,
+     13.7128,
      4.7553,
      4.9527
     ]
@@ -759,56 +759,56 @@
   {
    "id": "dprop_flume_bunk_cots_a",
    "path": "res://assets/models/park/props/flume/bunk_cots_a.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant a LOD0 (2702 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/bunk_cots.json",
+    "notes": "bunk_cots variant a LOD0 (7999 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.62,
-     0,
-     -1.3118
+     -1.6484,
+     0.0,
+     -0.802
     ],
     "max": [
-     1.62,
-     1.66,
-     1.3118
+     1.6484,
+     1.696,
+     0.802
     ],
     "size": [
-     3.24,
-     1.66,
-     2.6236
+     3.2968,
+     1.696,
+     1.604
     ]
    }
   },
   {
    "id": "dprop_flume_bunk_cots_a_lod1",
    "path": "res://assets/models/park/props/flume/bunk_cots_a_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant a LOD1 (1350 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/bunk_cots.json",
+    "notes": "bunk_cots variant a LOD1 (3599 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.62,
-     0,
-     -1.3082
+     -1.6376,
+     0.0,
+     -0.8009
     ],
     "max": [
-     1.62,
-     1.6593,
-     1.3082
+     1.6412,
+     1.6961,
+     0.8039
     ],
     "size": [
-     3.24,
-     1.6593,
-     2.6164
+     3.2788,
+     1.6961,
+     1.6048
     ]
    }
   },
@@ -819,80 +819,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant a LOD2 (400 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/bunk_cots.json",
+    "notes": "bunk_cots variant a LOD2 (878 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.6065,
-     0,
-     -1.318
+     -1.6477,
+     -0.0135,
+     -0.8226
     ],
     "max": [
-     1.6065,
-     1.6607,
-     1.318
+     1.6423,
+     1.7115,
+     0.752
     ],
     "size": [
-     3.213,
-     1.6607,
-     2.636
+     3.29,
+     1.725,
+     1.5746
     ]
    }
   },
   {
    "id": "dprop_flume_bunk_cots_b",
    "path": "res://assets/models/park/props/flume/bunk_cots_b.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant b LOD0 (2510 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/bunk_cots.json",
+    "notes": "bunk_cots variant b LOD0 (7999 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.62,
-     0,
-     -1.199
+     -1.5448,
+     0.0,
+     -1.02
     ],
     "max": [
-     1.62,
-     1.66,
-     1.199
+     1.5448,
+     1.696,
+     1.02
     ],
     "size": [
-     3.24,
-     1.66,
-     2.398
+     3.0896,
+     1.696,
+     2.04
     ]
    }
   },
   {
    "id": "dprop_flume_bunk_cots_b_lod1",
    "path": "res://assets/models/park/props/flume/bunk_cots_b_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant b LOD1 (1254 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/bunk_cots.json",
+    "notes": "bunk_cots variant b LOD1 (3599 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.62,
-     0,
-     -1.1961
+     -1.5346,
+     0.0,
+     -1.0174
     ],
     "max": [
-     1.62,
-     1.6593,
-     1.1953
+     1.5351,
+     1.6961,
+     1.0197
     ],
     "size": [
-     3.24,
-     1.6593,
-     2.3914
+     3.0697,
+     1.6961,
+     2.0371
     ]
    }
   },
@@ -903,80 +903,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant b LOD2 (372 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/bunk_cots.json",
+    "notes": "bunk_cots variant b LOD2 (878 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.6065,
-     0,
-     -1.2051
+     -1.575,
+     -0.0135,
+     -1.0313
     ],
     "max": [
-     1.6065,
-     1.6607,
-     1.1953
+     1.5531,
+     1.7115,
+     1.0475
     ],
     "size": [
-     3.213,
-     1.6607,
-     2.4004
+     3.1281,
+     1.725,
+     2.0788
     ]
    }
   },
   {
    "id": "dprop_flume_bunk_cots_c",
    "path": "res://assets/models/park/props/flume/bunk_cots_c.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant c LOD0 (2094 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/bunk_cots.json",
+    "notes": "bunk_cots variant c LOD0 (7999 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.53,
-     0,
-     -1.2084
+     -1.3661,
+     0.0,
+     -0.8395
     ],
     "max": [
-     1.53,
-     1.083,
-     1.2084
+     1.3661,
+     1.1043,
+     0.8395
     ],
     "size": [
-     3.06,
-     1.083,
-     2.4168
+     2.7322,
+     1.1043,
+     1.679
     ]
    }
   },
   {
    "id": "dprop_flume_bunk_cots_c_lod1",
    "path": "res://assets/models/park/props/flume/bunk_cots_c_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant c LOD1 (1046 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/bunk_cots.json",
+    "notes": "bunk_cots variant c LOD1 (3599 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.53,
-     0,
-     -1.2084
+     -1.3598,
+     0.0,
+     -0.8394
     ],
     "max": [
-     1.53,
-     1.081,
-     1.2055
+     1.3573,
+     1.1045,
+     0.8388
     ],
     "size": [
-     3.06,
-     1.081,
-     2.4139
+     2.7171,
+     1.1045,
+     1.6782
     ]
    }
   },
@@ -987,24 +987,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant c LOD2 (314 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/bunk_cots.json",
+    "notes": "bunk_cots variant c LOD2 (878 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.54,
-     0,
-     -1.2146
+     -1.3574,
+     -0.0088,
+     -0.8649
     ],
     "max": [
-     1.54,
-     1.0669,
-     1.2137
+     1.3709,
+     1.1144,
+     0.8545
     ],
     "size": [
-     3.08,
-     1.0669,
-     2.4283
+     2.7283,
+     1.1232,
+     1.7194
     ]
    }
   },
@@ -1263,56 +1263,56 @@
   {
    "id": "dprop_flume_tea_hearth_a",
    "path": "res://assets/models/park/props/flume/tea_hearth_a.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant a LOD0 (2396 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/tea_hearth.json",
+    "notes": "tea_hearth variant a LOD0 (6986 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.5317,
-     0,
-     -1.483
+     -1.4995,
+     0.0016,
+     -1.3966
     ],
     "max": [
-     1.5317,
-     0.8041,
-     1.483
+     1.4995,
+     0.6792,
+     1.3966
     ],
     "size": [
-     3.0634,
-     0.8041,
-     2.966
+     2.999,
+     0.6776,
+     2.7932
     ]
    }
   },
   {
    "id": "dprop_flume_tea_hearth_a_lod1",
    "path": "res://assets/models/park/props/flume/tea_hearth_a_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant a LOD1 (1198 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/tea_hearth.json",
+    "notes": "tea_hearth variant a LOD1 (3139 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.5305,
-     0,
-     -1.484
+     -1.5098,
+     -0.0008,
+     -1.3974
     ],
     "max": [
-     1.5317,
-     0.804,
-     1.4778
+     1.4935,
+     0.6877,
+     1.3957
     ],
     "size": [
-     3.0622,
-     0.804,
-     2.9618
+     3.0033,
+     0.6885,
+     2.7931
     ]
    }
   },
@@ -1323,80 +1323,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant a LOD2 (358 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/tea_hearth.json",
+    "notes": "tea_hearth variant a LOD2 (761 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.5339,
-     0,
-     -1.4898
+     -1.5195,
+     -0.007,
+     -1.3896
     ],
     "max": [
-     1.5341,
-     0.8097,
-     1.4955
+     1.4996,
+     0.6193,
+     1.3907
     ],
     "size": [
-     3.068,
-     0.8097,
-     2.9853
+     3.0191,
+     0.6263,
+     2.7803
     ]
    }
   },
   {
    "id": "dprop_flume_tea_hearth_b",
    "path": "res://assets/models/park/props/flume/tea_hearth_b.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant b LOD0 (2396 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/tea_hearth.json",
+    "notes": "tea_hearth variant b LOD0 (6986 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.6067,
-     0,
-     -1.483
+     -1.2517,
+     0.0016,
+     -1.603
     ],
     "max": [
-     1.6067,
-     0.8041,
-     1.483
+     1.2517,
+     0.6792,
+     1.603
     ],
     "size": [
-     3.2134,
-     0.8041,
-     2.966
+     2.5034,
+     0.6776,
+     3.206
     ]
    }
   },
   {
    "id": "dprop_flume_tea_hearth_b_lod1",
    "path": "res://assets/models/park/props/flume/tea_hearth_b_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant b LOD1 (1198 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/tea_hearth.json",
+    "notes": "tea_hearth variant b LOD1 (3139 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.6129,
-     0,
-     -1.4838
+     -1.2643,
+     -0.0008,
+     -1.6035
     ],
     "max": [
-     1.6048,
-     0.804,
-     1.4778
+     1.2493,
+     0.6877,
+     1.5964
     ],
     "size": [
-     3.2177,
-     0.804,
-     2.9616
+     2.5136,
+     0.6885,
+     3.1999
     ]
    }
   },
@@ -1407,80 +1407,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant b LOD2 (358 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/tea_hearth.json",
+    "notes": "tea_hearth variant b LOD2 (761 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.6135,
-     0,
-     -1.4948
+     -1.2605,
+     -0.007,
+     -1.6132
     ],
     "max": [
-     1.5975,
-     0.8093,
-     1.4955
+     1.2231,
+     0.6193,
+     1.6044
     ],
     "size": [
-     3.211,
-     0.8093,
-     2.9903
+     2.4836,
+     0.6263,
+     3.2176
     ]
    }
   },
   {
    "id": "dprop_flume_tea_hearth_c",
    "path": "res://assets/models/park/props/flume/tea_hearth_c.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant c LOD0 (1916 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/tea_hearth.json",
+    "notes": "tea_hearth variant c LOD0 (6986 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.4016,
-     0,
-     -1.483
+     -1.5046,
+     0.0016,
+     -1.2397
     ],
     "max": [
-     1.4016,
-     0.8041,
-     1.483
+     1.5046,
+     0.6792,
+     1.2397
     ],
     "size": [
-     2.8032,
-     0.8041,
-     2.966
+     3.0092,
+     0.6776,
+     2.4794
     ]
    }
   },
   {
    "id": "dprop_flume_tea_hearth_c_lod1",
    "path": "res://assets/models/park/props/flume/tea_hearth_c_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant c LOD1 (958 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/tea_hearth.json",
+    "notes": "tea_hearth variant c LOD1 (3139 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.3958,
-     0,
-     -1.4838
+     -1.4984,
+     -0.0008,
+     -1.2374
     ],
     "max": [
-     1.4017,
-     0.804,
-     1.4818
+     1.504,
+     0.6877,
+     1.2535
     ],
     "size": [
-     2.7975,
-     0.804,
-     2.9656
+     3.0024,
+     0.6885,
+     2.4909
     ]
    }
   },
@@ -1491,80 +1491,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "tea_hearth variant c LOD2 (286 tris): Hearth stones, a kettle and three cups, all cold: the crew went up the ledge for the shift. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/tea_hearth.json",
+    "notes": "tea_hearth variant c LOD2 (761 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -1.4141,
-     0,
-     -1.4833
+     -1.506,
+     -0.007,
+     -1.2109
     ],
     "max": [
-     1.404,
-     0.8068,
-     1.4681
+     1.513,
+     0.6193,
+     1.25
     ],
     "size": [
-     2.8181,
-     0.8068,
-     2.9514
+     3.019,
+     0.6263,
+     2.4609
     ]
    }
   },
   {
    "id": "dprop_flume_washline_a",
    "path": "res://assets/models/park/props/flume/washline_a.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "washline variant a LOD0 (2876 tris): A tub, a washboard and a short line of shirts: laundry day, interrupted. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/washline.json",
+    "notes": "washline variant a LOD0 (9000 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -2.1761,
-     0,
-     -1.1459
+     -1.8132,
+     0.0,
+     -1.1489
     ],
     "max": [
-     2.1761,
-     1.46,
-     1.1459
+     1.8132,
+     1.6644,
+     1.1489
     ],
     "size": [
-     4.3522,
-     1.46,
-     2.2918
+     3.6264,
+     1.6644,
+     2.2978
     ]
    }
   },
   {
    "id": "dprop_flume_washline_a_lod1",
    "path": "res://assets/models/park/props/flume/washline_a_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "washline variant a LOD1 (1438 tris): A tub, a washboard and a short line of shirts: laundry day, interrupted. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/washline.json",
+    "notes": "washline variant a LOD1 (4049 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -2.1761,
-     0,
-     -1.1459
+     -1.8142,
+     0.0,
+     -1.1489
     ],
     "max": [
-     2.1761,
-     1.46,
-     1.1459
+     1.8108,
+     1.6632,
+     1.1545
     ],
     "size": [
-     4.3522,
-     1.46,
-     2.2918
+     3.625,
+     1.6632,
+     2.3034
     ]
    }
   },
@@ -1575,80 +1575,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "washline variant a LOD2 (423 tris): A tub, a washboard and a short line of shirts: laundry day, interrupted. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/washline.json",
+    "notes": "washline variant a LOD2 (990 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -2.182,
-     0,
-     -1.1523
+     -1.831,
+     -0.0056,
+     -1.1743
     ],
     "max": [
-     2.1872,
-     1.46,
-     1.1326
+     1.8219,
+     1.678,
+     1.1639
     ],
     "size": [
-     4.3692,
-     1.46,
-     2.2849
+     3.6529,
+     1.6836,
+     2.3382
     ]
    }
   },
   {
    "id": "dprop_flume_washline_b",
    "path": "res://assets/models/park/props/flume/washline_b.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "washline variant b LOD0 (2516 tris): A tub, a washboard and a short line of shirts: laundry day, interrupted. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/washline.json",
+    "notes": "washline variant b LOD0 (9000 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -2.1761,
-     0,
-     -1.1459
+     -1.8132,
+     0.0,
+     -1.1489
     ],
     "max": [
-     2.1761,
-     1.46,
-     1.1459
+     1.8132,
+     1.6644,
+     1.1489
     ],
     "size": [
-     4.3522,
-     1.46,
-     2.2918
+     3.6264,
+     1.6644,
+     2.2978
     ]
    }
   },
   {
    "id": "dprop_flume_washline_b_lod1",
    "path": "res://assets/models/park/props/flume/washline_b_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "washline variant b LOD1 (1258 tris): A tub, a washboard and a short line of shirts: laundry day, interrupted. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/washline.json",
+    "notes": "washline variant b LOD1 (4049 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -2.1761,
-     0,
-     -1.1459
+     -1.8108,
+     0.0,
+     -1.1489
     ],
     "max": [
-     2.1761,
-     1.46,
-     1.1459
+     1.8142,
+     1.6632,
+     1.1545
     ],
     "size": [
-     4.3522,
-     1.46,
-     2.2918
+     3.625,
+     1.6632,
+     2.3034
     ]
    }
   },
@@ -1659,80 +1659,80 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "washline variant b LOD2 (366 tris): A tub, a washboard and a short line of shirts: laundry day, interrupted. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/washline.json",
+    "notes": "washline variant b LOD2 (990 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -2.1848,
-     0,
-     -1.155
+     -1.8219,
+     -0.0056,
+     -1.1743
     ],
     "max": [
-     2.1872,
-     1.4656,
-     1.1326
+     1.831,
+     1.678,
+     1.1639
     ],
     "size": [
-     4.372,
-     1.4656,
-     2.2876
+     3.6529,
+     1.6836,
+     2.3382
     ]
    }
   },
   {
    "id": "dprop_flume_washline_c",
    "path": "res://assets/models/park/props/flume/washline_c.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "washline variant c LOD0 (1320 tris): A tub, a washboard and a short line of shirts: laundry day, interrupted. Deterministic; polished and baked."
+    "recipe": "tools/tripo/models/washline.json",
+    "notes": "washline variant c LOD0 (9000 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -2.1761,
-     0,
-     -1.6663
+     -1.8132,
+     0.0,
+     -1.1489
     ],
     "max": [
-     2.1761,
-     1.46,
-     1.6663
+     1.8132,
+     1.5693,
+     1.1489
     ],
     "size": [
-     4.3522,
-     1.46,
-     3.3326
+     3.6264,
+     1.5693,
+     2.2978
     ]
    }
   },
   {
    "id": "dprop_flume_washline_c_lod1",
    "path": "res://assets/models/park/props/flume/washline_c_lod1.glb",
-   "class": "dress_prop",
+   "class": "dress_prop_pictured",
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "washline variant c LOD1 (660 tris): A tub, a washboard and a short line of shirts: laundry day, interrupted. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/washline.json",
+    "notes": "washline variant c LOD1 (4049 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -2.1761,
-     0,
-     -1.6663
+     -1.8108,
+     0.0,
+     -1.1545
     ],
     "max": [
-     2.1763,
-     1.46,
-     1.6663
+     1.8142,
+     1.5682,
+     1.1489
     ],
     "size": [
-     4.3524,
-     1.46,
-     3.3326
+     3.625,
+     1.5682,
+     2.3034
     ]
    }
   },
@@ -1743,24 +1743,24 @@
    "ships": true,
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
-    "recipe": "tools/blender/park/props/flume.py",
-    "notes": "washline variant c LOD2 (243 tris): A tub, a washboard and a short line of shirts: laundry day, interrupted. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "recipe": "tools/tripo/models/washline.json",
+    "notes": "washline variant c LOD2 (990 tris), made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    },
    "bounds": {
     "min": [
-     -2.2053,
-     0,
-     -1.6586
+     -1.8219,
+     -0.0053,
+     -1.1639
     ],
     "max": [
-     2.1832,
-     1.4656,
-     1.6441
+     1.831,
+     1.5821,
+     1.1743
     ],
     "size": [
-     4.3885,
-     1.4656,
-     3.3027
+     3.6529,
+     1.5874,
+     2.3382
     ]
    }
   },
@@ -4534,6 +4534,105 @@
      2.7567,
      0.6814
     ]
+   }
+  },
+  {
+   "id": "dprop_flume_bunk_cots_t_color",
+   "path": "res://assets/models/park/props/flume/bunk_cots_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/bunk_cots.json",
+    "notes": "Worn by bunk_cots in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_flume_bunk_cots_t_normal",
+   "path": "res://assets/models/park/props/flume/bunk_cots_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/bunk_cots.json",
+    "notes": "Worn by bunk_cots in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_flume_bunk_cots_t_orm",
+   "path": "res://assets/models/park/props/flume/bunk_cots_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/bunk_cots.json",
+    "notes": "Worn by bunk_cots in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_flume_tea_hearth_t_color",
+   "path": "res://assets/models/park/props/flume/tea_hearth_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/tea_hearth.json",
+    "notes": "Worn by tea_hearth in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_flume_tea_hearth_t_normal",
+   "path": "res://assets/models/park/props/flume/tea_hearth_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/tea_hearth.json",
+    "notes": "Worn by tea_hearth in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_flume_tea_hearth_t_orm",
+   "path": "res://assets/models/park/props/flume/tea_hearth_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/tea_hearth.json",
+    "notes": "Worn by tea_hearth in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_flume_washline_t_color",
+   "path": "res://assets/models/park/props/flume/washline_t_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/washline.json",
+    "notes": "Worn by washline in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_flume_washline_t_normal",
+   "path": "res://assets/models/park/props/flume/washline_t_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/washline.json",
+    "notes": "Worn by washline in every state, near and middle."
+   }
+  },
+  {
+   "id": "dprop_flume_washline_t_orm",
+   "path": "res://assets/models/park/props/flume/washline_t_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
+   "provenance": {
+    "recipe": "tools/tripo/models/washline.json",
+    "notes": "Worn by washline in every state, near and middle."
    }
   }
  ]

@@ -44,7 +44,7 @@ const LINE_REACH_M := 64.0
 const KICK_MARGIN_M := 8.0
 const KICK_RUNOUT_M := 40.0
 const LITTER_CHUNK_M := 96.0
-const PROP_CHUNK_M := 96.0
+const PROP_CHUNK_M := 32.0
 const LITTER_SCALE_MIN := 0.9
 const LITTER_SCALE_MAX := 1.15
 const LITTER_GAP_RATIO := 0.5
@@ -59,8 +59,12 @@ const LOW_GROUND_ELEMENTS := ["flow_line", "bowl", "drop", "sky_island"]
 const LITTER_BAND_MIN_M := 6.0
 const LITTER_BAND_MAX_M := 64.0
 
-const HERO_RANGES := [[0.0, 70.0], [54.0, 180.0], [164.0, 450.0]]
-const PROP_RANGES := [[0.0, 35.0], [29.0, 90.0], [84.0, 200.0]]
+# A prop takes its middle version where it is 1/3.4 of its distance in size, and its far one where it is a tenth: about 100
+# pixels high on a 1080p screen. Nothing changes nearer than NEAREST_M.
+const CHANGES := [3.4, 10.0]
+const NEAREST_M := [10.0, 30.0]
+const HERO_END_M := 450.0
+const PROP_END_M := 200.0
 const LITTER_RANGE := [0.0, 70.0]
 const HERO_MARGIN_M := 8.0
 const PROP_MARGIN_M := 3.0
@@ -77,6 +81,8 @@ static var _far_sources := {}
 static var far_reads := 0
 # Reads from each vertex colour what the face is made of.
 const SURFACE := preload("res://assets/shaders/park_prop.gdshader")
+# For a prop that has pictures. Its farthest mesh has plain paint and is drawn in one piece with its neighbours.
+const PICTURED := preload("res://assets/shaders/park_prop_pictured.gdshader")
 static var _material := {}
 
 
@@ -1253,6 +1259,7 @@ static func job_steps(job: Dictionary, kit: Dictionary, low: bool) -> Array:
 		for members: Array in groups.values():
 			far_members.append_array(members)
 	var merge := FarMerge.new(far_members)
+	var far_from := changes_at(far_members, merge.centre, 1, low)
 	var far_paths := []
 	for key in keys:
 		var members: Array = groups[key]
@@ -1261,8 +1268,9 @@ static func job_steps(job: Dictionary, kit: Dictionary, low: bool) -> Array:
 		if job["litter"]:
 			steps.append(["litter", func(holder: Node3D): _batch(holder, "Litter_" + String(key), _mesh(lods[1]), members, first, 1, LITTER_RANGE, PROP_MARGIN_M, true)])
 			continue
+		var ends := [minf(changes_at(members, merge.centre, 0, low), far_from), far_from, PROP_END_M]
 		for lod in 2:
-			steps.append(["batch", func(holder: Node3D): _batch(holder, "%s_L%d" % [key, lod], _mesh(lods[lod]), members, first, lod, _range(PROP_RANGES[lod], low, lod), PROP_MARGIN_M, false, merge.centre)])
+			steps.append(["batch", func(holder: Node3D): _batch(holder, "%s_L%d" % [key, lod], _mesh(lods[lod]), members, first, lod, levels(ends, PROP_MARGIN_M)[lod], PROP_MARGIN_M, false, merge.centre)])
 		if not lods[2] in far_paths:
 			far_paths.append(lods[2])
 	for path: String in far_paths:
@@ -1271,7 +1279,7 @@ static func job_steps(job: Dictionary, kit: Dictionary, low: bool) -> Array:
 		for start in range(0, far_members.size(), MERGE_CHUNK):
 			var chunk := far_members.slice(start, start + MERGE_CHUNK)
 			steps.append(["merge", func(_h: Node3D): _merge_far(merge, chunk, kit)])
-		steps.append(["upload", func(holder: Node3D): _merged_far(holder, merge, far_members[0], _range(PROP_RANGES[2], low, 2))])
+		steps.append(["upload", func(holder: Node3D): _merged_far(holder, merge, far_members[0], levels([0.0, far_from, PROP_END_M], PROP_MARGIN_M)[2])])
 	return steps
 
 
@@ -1300,20 +1308,22 @@ static func prepare(id: String, park_map, ground: Callable, stage: int, low: boo
 	return {"kit": kit, "list": list, "paths": mesh_paths(list, kit, low), "errors": []}
 
 
-static func _range(base: Array, low: bool, lod: int) -> Array:
-	if not low:
-		return base
-	var end := float(base[1]) * LOW_RANGE_SCALE if lod < 2 else float(base[1])
-	var begin := 0.0 if lod == 0 else float(PROP_RANGES[lod - 1][1]) * LOW_RANGE_SCALE - 2.0 * PROP_MARGIN_M
-	return [begin, end]
+# How far from `centre` the version `lod` of these props ends. A batch changes as one, so the one that reaches furthest decides.
+static func changes_at(members: Array, centre: Vector3, lod: int, low := false) -> float:
+	var end := 0.0
+	for inst: Dictionary in members:
+		var size := maxf(2.0 * float(inst["radius"]), float(inst["height"]))
+		var own := maxf(float(NEAREST_M[lod]), float(CHANGES[lod]) * size * (LOW_RANGE_SCALE if low else 1.0))
+		var at: Vector3 = inst["pos"]
+		end = maxf(end, own + centre.distance_to(at))
+	return end
 
 
-static func levels(hero: bool, low := false) -> Array:
+# From where to where each version shows, and how far it fades at both. The next one is whole before the last one goes.
+static func levels(ends: Array, margin: float) -> Array:
 	var out := []
-	for lod in 3:
-		var span: Array = HERO_RANGES[lod] if hero else _range(PROP_RANGES[lod], low, lod)
-		var margin := HERO_MARGIN_M if hero else PROP_MARGIN_M
-		out.append([float(span[0]), float(span[1]), margin if lod > 0 else 0.0, margin])
+	for lod in ends.size():
+		out.append([maxf(0.0, float(ends[lod - 1]) - 2.0 * margin) if lod > 0 else 0.0, float(ends[lod]), margin if lod > 0 else 0.0, margin])
 	return out
 
 
@@ -1369,6 +1379,8 @@ static func _all_generated(lods: Array) -> bool:
 static func _hero(holder: Node3D, inst: Dictionary, kit: Dictionary) -> void:
 	var lods := _lod_paths(kit, inst)
 	var tr := _transform(inst)
+	var at: Vector3 = inst["pos"]
+	var ends := [maxf(3.0 * HERO_MARGIN_M, changes_at([inst], at, 0)), changes_at([inst], at, 1), HERO_END_M]
 	for lod in 3:
 		var mesh := _mesh(lods[lod])
 		if mesh == null:
@@ -1378,8 +1390,8 @@ static func _hero(holder: Node3D, inst: Dictionary, kit: Dictionary) -> void:
 		view.mesh = mesh
 		view.transform = tr
 		view.custom_aabb = PropKicks.centred_bounds(mesh.get_aabb(), Vector3.ZERO)
-		_ranges(view, HERO_RANGES[lod], HERO_MARGIN_M)
-		_tag(view, inst, lod, lod == 0)
+		_ranges(view, levels(ends, HERO_MARGIN_M)[lod], HERO_MARGIN_M)
+		_tag(view, inst, lod, lod < 2)
 		holder.add_child(view)
 
 
@@ -1575,6 +1587,8 @@ static func style_view(view: GeometryInstance3D) -> void:
 
 
 static func _finish(base: BaseMaterial3D) -> ShaderMaterial:
+	if base != null and base.albedo_texture != null:
+		return _pictured(base)
 	var paint := base.albedo_color if base != null else Color.WHITE
 	var rough := base.roughness if base != null else 0.74
 	var metal := base.metallic if base != null else 0.10
@@ -1589,26 +1603,47 @@ static func _finish(base: BaseMaterial3D) -> ShaderMaterial:
 	return _material[key]
 
 
+static func _pictured(base: BaseMaterial3D) -> ShaderMaterial:
+	var picture := base.albedo_texture
+	if not _material.has(picture):
+		var mat := ShaderMaterial.new()
+		mat.shader = PICTURED
+		mat.set_shader_parameter("picture", picture)
+		mat.set_shader_parameter("relief", base.normal_texture)
+		mat.set_shader_parameter("stuff", base.roughness_texture)
+		_material[picture] = mat
+	return _material[picture]
+
+
 static func warm_finishes(holder: Node3D, mesh: Mesh, map_id: String) -> void:
 	# Imported COLOR_0 and the merged distance meshes use different vertex layouts.
 	var file := load_json(file_path(map_id)) if not map_id.is_empty() else {}
 	var kit := load_json(String(file.get("kit", "")))
-	var painted := mesh
+	# One batch for each finish, each with a mesh that has what its shader reads.
+	var batched := {false: mesh}
 	for probe in probe_variants_of(kit):
+		var row: Dictionary = kit["kinds"][probe["kind"]]["variants"][probe["v"]]
+		var pictured := bool(row.get("pictured", false))
+		if batched.get(pictured, mesh) != mesh:
+			continue
 		var sample := _mesh(_lod_paths(kit, probe)[0])
 		if sample != null and sample.get_surface_count() > 0:
-			painted = sample
+			batched[pictured] = sample
 			_finish(sample.surface_get_material(0) as BaseMaterial3D)
+		if batched.size() == 2 and batched[false] != mesh:
 			break
 	_finish(null)
 	for mat: ShaderMaterial in _material.values():
+		# The finishes of a park before this one stay in _material, and this one may have no prop with pictures.
+		if mat.shader == PICTURED and not batched.has(true):
+			continue
 		var single := MeshInstance3D.new()
-		single.mesh = mesh
+		single.mesh = batched[true] if mat.shader == PICTURED else mesh
 		single.material_override = mat
 		holder.add_child(single)
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = painted
+		batch.mesh = batched.get(mat.shader == PICTURED, mesh)
 		batch.instance_count = 1
 		batch.set_instance_transform(0, Transform3D.IDENTITY)
 		var view := MultiMeshInstance3D.new()
@@ -1622,6 +1657,8 @@ static func colour_errors(mesh: Mesh, label := "mesh", view: GeometryInstance3D 
 	if mesh == null or mesh.get_surface_count() == 0:
 		return [label + " has no surface"]
 	var override := view.material_override if view != null else null
+	if override is ShaderMaterial and (override as ShaderMaterial).shader == PICTURED:
+		return _picture_errors(mesh, label, override)
 	for surface in mesh.get_surface_count():
 		if not mesh.surface_get_format(surface) & Mesh.ARRAY_FORMAT_COLOR:
 			errors.append("%s surface %d has no ARRAY_COLOR" % [label, surface])
@@ -1630,6 +1667,19 @@ static func colour_errors(mesh: Mesh, label := "mesh", view: GeometryInstance3D 
 			continue
 		if not material is BaseMaterial3D or not (material as BaseMaterial3D).vertex_color_use_as_albedo:
 			errors.append("%s surface %d material does not use vertex colour as albedo" % [label, surface])
+	return errors
+
+
+static func _picture_errors(mesh: Mesh, label: String, mat: ShaderMaterial) -> Array:
+	var errors := []
+	if mesh.get_surface_count() != 1:
+		errors.append("%s has %d surfaces, and its pictures are for one" % [label, mesh.get_surface_count()])
+	for need: int in [Mesh.ARRAY_FORMAT_TEX_UV, Mesh.ARRAY_FORMAT_TANGENT]:
+		if not (mesh as ArrayMesh).surface_get_format(0) & need:
+			errors.append("%s lacks the %s its pictures need" % [label, "layout" if need == Mesh.ARRAY_FORMAT_TEX_UV else "tangents"])
+	for picture: String in ["picture", "relief", "stuff"]:
+		if not mat.get_shader_parameter(picture) is Texture2D:
+			errors.append("%s has no %s" % [label, picture])
 	return errors
 
 

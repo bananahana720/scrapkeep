@@ -487,11 +487,23 @@ class Model:
         bpy.context.scene.frame_set(1)
         return actions
 
+    def drop_hull(self):
+        """The game wears the bought shell (spil9_shell.glb). The hull here only shades the parts that sit on it."""
+        bm = bmesh.new()
+        bm.from_mesh(self.mesh.data)
+        tag = bm.verts.layers.int["rig_part"]
+        kept = {i+1 for i,(name,_,_) in enumerate(self.bones) if name.startswith(("M1.","M2.","Socket"))}
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v[tag] not in kept], context="VERTS")
+        bm.to_mesh(self.mesh.data)
+        bm.free()
+
     def export(self, path):
         path=Path(path)
         path.parent.mkdir(parents=True,exist_ok=True)
         bpy.context.view_layer.update()
         polish.bake(self.root, common.POLISH)
+        if "Hull" in self.parts:
+            self.drop_hull()
         bpy.ops.object.select_all(action="DESELECT")
         for obj in common.tree(self.root):
             obj.select_set(True)
@@ -604,7 +616,7 @@ def build_marks():
 
     def fins(part):
         for side in (-1, 1):
-            slab(part, "paint", [(.55*side, 0, -.05), (.55*side, .06, .30), (.76*side, .14, .44),
+            slab(part, "paint", [(.45*side, 0, -.05), (.43*side, .06, .30), (.76*side, .14, .44),
                                  (.74*side, .10, .34)], (1, 0, 0), .035, "petrol")
 
     def exhaust(part):
