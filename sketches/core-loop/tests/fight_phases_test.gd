@@ -1,7 +1,7 @@
 # smoke: solo (Brindle's arena through the spine)
 extends SceneTree
 
-# PLANT --plant-short-brindle-tell -> [phase 2: Brindle marks a follow-up for at least 0.9 seconds]
+# PLANT --plant-short-brindle-tell -> [phase 2: Brindle marks a follow-up for at least a second]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
