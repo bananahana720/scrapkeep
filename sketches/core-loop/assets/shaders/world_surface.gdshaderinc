@@ -68,8 +68,18 @@ WorldScan world_plane(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v) {
 	return WorldScan(ah, (u * tilt.x - v * tilt.y) / max(0.5, nr.b * 2.0 - 1.0), nr.a);
 }
 
+// Where one scan goes over into another, the stones that stand higher cover first. The height of one of the two, from 0
+// to 1, already says at most places that the other is hidden whatever its own height is, and then it is not read.
+const float BLEND_UNDER = 0.27;
+const float BLEND_OVER = 0.73;
+const float BLEND_HEIGHT = 0.26;
+
+bool world_over_shows(WorldScan under, float amount) {
+	return amount + (1.0 - under.ah.a) * BLEND_HEIGHT > BLEND_UNDER;
+}
+
 WorldScan world_blend(WorldScan a, WorldScan b, float amount) {
-	float t = smoothstep(0.27, 0.73, amount + (b.ah.a - a.ah.a) * 0.26);
+	float t = smoothstep(BLEND_UNDER, BLEND_OVER, amount + (b.ah.a - a.ah.a) * BLEND_HEIGHT);
 	return WorldScan(mix(a.ah, b.ah, t), mix(a.slope, b.slope, t), mix(a.roughness, b.roughness, t));
 }
 
@@ -92,15 +102,23 @@ vec3 world_facet(vec3 p, vec3 n) {
 
 // Turn the second cut almost upside down so bedding stays nearly horizontal.
 // Rotate gradients and the normal basis with the scan.
-WorldScan world_cut(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v, float cut) {
-	WorldScan a = world_plane(layer, uv, dx, dy, u, v);
-	if (cut <= 0.15) { return a; }
-	mat2 turn = mat2(vec2(-0.989, 0.148), vec2(-0.148, -0.989));
-	WorldScan b = world_plane(layer, turn * uv * 0.78 + vec2(0.37, 0.64),
-			turn * dx * 0.78, turn * dy * 0.78,
+WorldScan world_cut_read(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v, bool second) {
+	mat2 turn = second ? mat2(vec2(-0.989, 0.148), vec2(-0.148, -0.989)) : mat2(1.0);
+	float size = second ? 0.78 : 1.0;
+	vec2 from = second ? vec2(0.37, 0.64) : vec2(0.0);
+	return world_plane(layer, turn * uv * size + from, turn * dx * size, turn * dy * size,
 			turn[0].x * u + turn[1].x * v, turn[0].y * u + turn[1].y * v);
-	float t = smoothstep(0.42, 0.58, cut + (b.ah.a - a.ah.a) * 0.27);
-	return WorldScan(mix(a.ah, b.ah, t), mix(a.slope, b.slope, t), mix(a.roughness, b.roughness, t));
+}
+
+// The cut that shows more is read first, and the other only if it shows, as in world_over_shows().
+WorldScan world_cut(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v, float cut) {
+	bool second = cut >= 0.5;
+	float share = min(cut, 1.0 - cut);
+	WorldScan near = world_cut_read(layer, uv, dx, dy, u, v, second);
+	if (share + (1.0 - near.ah.a) * 0.27 <= 0.42) { return near; }
+	WorldScan far = world_cut_read(layer, uv, dx, dy, u, v, !second);
+	float t = smoothstep(0.42, 0.58, share + (far.ah.a - near.ah.a) * 0.27);
+	return WorldScan(mix(near.ah, far.ah, t), mix(near.slope, far.slope, t), mix(near.roughness, far.roughness, t));
 }
 
 WorldScan world_stone(float layer, vec3 p, vec3 dx, vec3 dy, vec3 w, float metres, float cut) {
@@ -179,17 +197,26 @@ WorldScan world_floor_cut(float layer, vec2 cell, vec2 p, vec2 dx, vec2 dy, floa
 			vec3(axis.x, 0.0, -axis.y), vec3(axis.y, 0.0, axis.x));
 }
 
+// Two patches side by side. The nearer one is read first, and the other only if it shows.
+WorldScan world_scatter_row(float layer, vec2 cell, float across, vec2 p, vec2 dx, vec2 dy, float size) {
+	float side = step(0.5, across);
+	float share = min(across, 1.0 - across);
+	WorldScan near = world_floor_cut(layer, world_next(cell, vec2(side, 0.0)), p, dx, dy, size);
+	if (!world_over_shows(near, share)) { return near; }
+	return world_blend(near, world_floor_cut(layer, world_next(cell, vec2(1.0 - side, 0.0)), p, dx, dy, size), share);
+}
+
 // Overlapping patches share no tile edge. A stone crossing a boundary
 // stays with its own scan until the next higher stone covers it.
 WorldScan world_scatter(float layer, vec2 p, vec2 dx, vec2 dy, float size) {
 	vec2 grid = mat2(vec2(0.206, 0.102), vec2(-0.102, 0.206)) * p + vec2(world_patch(p * 0.67), world_patch(p * 0.54)) * 0.14;
 	vec2 cell = floor(grid);
 	vec2 f = fract(grid);
-	WorldScan a = world_floor_cut(layer, cell, p, dx, dy, size);
-	WorldScan b = world_floor_cut(layer, world_next(cell, vec2(1.0, 0.0)), p, dx, dy, size);
-	WorldScan c = world_floor_cut(layer, world_next(cell, vec2(0.0, 1.0)), p, dx, dy, size);
-	WorldScan d = world_floor_cut(layer, world_next(cell, vec2(1.0)), p, dx, dy, size);
-	return world_blend(world_blend(a, b, f.x), world_blend(c, d, f.x), f.y);
+	float side = step(0.5, f.y);
+	float share = min(f.y, 1.0 - f.y);
+	WorldScan near = world_scatter_row(layer, world_next(cell, vec2(0.0, side)), f.x, p, dx, dy, size);
+	if (!world_over_shows(near, share)) { return near; }
+	return world_blend(near, world_scatter_row(layer, world_next(cell, vec2(0.0, 1.0 - side)), f.x, p, dx, dy, size), share);
 }
 
 WorldScan world_gravel(vec2 p, vec2 dx, vec2 dy, float foot) {
@@ -295,11 +322,21 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore, vec3 eye,
 	float mirror = offset.z > 0.5 ? -1.0 : 1.0;
 	vec3 flip = vec3(mirror, 1.0, mirror);
 	vec3 block = q * flip + offset * 17.0;
-	WorldScan shale = world_stone(world_beds.y, block, dx * flip, dy * flip, w, 1.83, cut);
-	WorldScan blocks = world_stone(world_beds.z, block, dx * flip, dy * flip, w, 5.75, breakage);
-	shale.ah.rgb /= vec3(0.208, 0.090, 0.036);
-	blocks.ah.rgb /= vec3(0.314, 0.200, 0.106);
-	WorldScan s = world_blend(shale, blocks, 0.11 + 0.56 * hard + 0.23 * cut);
+	// The one of the two that shows more is read first, and the other only if it shows.
+	float blocky = 0.11 + 0.56 * hard + 0.23 * cut;
+	bool shaly = blocky < 0.5;
+	WorldScan s = world_stone(shaly ? world_beds.y : world_beds.z, block, dx * flip, dy * flip, w,
+			shaly ? 1.83 : 5.75, shaly ? cut : breakage);
+	vec3 shale_tone = vec3(0.208, 0.090, 0.036);
+	vec3 block_tone = vec3(0.314, 0.200, 0.106);
+	s.ah.rgb /= shaly ? shale_tone : block_tone;
+	float share = min(blocky, 1.0 - blocky);
+	if (world_over_shows(s, share)) {
+		WorldScan other = world_stone(shaly ? world_beds.z : world_beds.y, block, dx * flip, dy * flip, w,
+				shaly ? 5.75 : 1.83, shaly ? breakage : cut);
+		other.ah.rgb /= shaly ? block_tone : shale_tone;
+		s = world_blend(s, other, share);
+	}
 	s.slope *= flip;
 	float cleft = smoothstep(0.1, 0.6, fault.ah.a);
 	s.ah.rgb *= strata.rgb * (0.69 + 0.42 * cleft) * (0.88 + 0.21 * fold) * (1.0 - 0.49 * crack);
@@ -315,13 +352,13 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore, vec3 eye,
 	float tongue = blot * (1.0 - 0.42 * below) * (1.12 - 0.34 * s.ah.a);
 	float varnish = smoothstep(0.57, 0.66, tongue) * (1.0 - smoothstep(0.84, 1.0, below));
 	varnish *= 1.0 - smoothstep(0.28, 0.65, facet.y);
-	if (varnish > 0.0) {
+	if (world_over_shows(s, 0.55 * varnish)) {
 		WorldScan dark = world_stone(world_beds.w, q, dx, dy, w, 3.9, cut);
 		dark.ah.rgb *= vec3(1.09, 1.28, 1.84);
 		s = world_blend(s, dark, 0.55 * varnish);
 	}
 	float sand = cover * smoothstep(0.55, 0.72, facet.y);
-	if (sand > 0.0) {
+	if (world_over_shows(s, sand)) {
 		WorldScan dust = world_flat(world_floor_layers.x, p.xz, ground_dx, ground_dy, 1.5);
 		dust.ah.rgb *= WORLD_DUST;
 		s = world_blend(s, dust, sand);
@@ -359,21 +396,21 @@ Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
 	masks.g = max(masks.g, 0.42 * wind.y * smoothstep(8.0, 11.0, field.g));
 	masks.b = max(masks.b, 0.78 * wind.z);
 	WorldScan s = world_soil(p.xz, dx, dy, wind.x);
-	if (masks.b > 0.0) {
+	if (world_over_shows(s, masks.b)) {
 		WorldScan slab = world_flat(3.0, p.xz, dx, dy, 4.3);
 		slab.ah.rgb *= vec3(0.8, 0.95, 1.22);
 		s = world_blend(s, slab, masks.b);
 	}
-	if (masks.a > 0.0) {
+	if (world_over_shows(s, masks.a)) {
 		s = world_blend(s, world_flat(world_floor_layers.w, p.xz, dx, dy, 2.0), masks.a);
 	}
-	if (masks.g > 0.0) {
+	if (world_over_shows(s, masks.g * (0.38 + 1.16))) {
 		WorldScan shingle = world_gravel(p.xz, dx, dy, field.g < 8.0 ? 1.0 : 0.0);
 		shingle.ah.rgb *= vec3(1.89, 1.36, 1.12);
 		float pebbles = masks.g * (0.38 + 1.16 * shingle.ah.a);
 		s = world_blend(s, shingle, pebbles);
 	}
-	if (masks.r > 0.0) {
+	if (masks.r > 0.0 && world_over_shows(s, masks.r + (1.0 - s.ah.a) * 0.46)) {
 		WorldScan packed = world_scatter(world_floor_layers.y, p.xz, dx, dy, 2.53);
 		float rut = abs(field.r - 3.5 + 0.19 * (world_patch(p.xz * 0.5) - 0.5));
 		float wheel = (1.0 - smoothstep(0.16, 0.42, rut)) * (1.0 - smoothstep(0.13, 0.4, length(dx) + length(dy)));

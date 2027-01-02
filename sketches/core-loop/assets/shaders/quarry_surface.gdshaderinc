@@ -45,11 +45,21 @@ Surface quarry_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	float terraced = 1.0 - smoothstep(-2.0, 1.0, p.y);
 	bench = min(bench, floor(-world_excavation.x / world_excavation.z));
 	vec3 offset = vec3(world_grain(vec2(bench, 8.3)), 0.0, world_grain(vec2(bench, 2.7))) * 28.0;
-	WorldScan strata = world_stone(world_beds.y, q + offset, dx, dy, w, 16.28, fracture);
-	WorldScan breccia = world_stone(world_beds.z, q - offset, dx, dy, w, 6.8, 1.0 - fracture);
-	strata.ah.rgb /= vec3(0.294, 0.204, 0.125);
-	breccia.ah.rgb /= vec3(0.294, 0.165, 0.110);
-	WorldScan face_rock = world_blend(strata, breccia, max(seam, fault));
+	// The one of the two that shows more is read first, and the other only if it shows.
+	float crushed = max(seam, fault);
+	bool whole = crushed < 0.5;
+	WorldScan face_rock = world_stone(whole ? world_beds.y : world_beds.z, whole ? q + offset : q - offset, dx, dy, w,
+			whole ? 16.28 : 6.8, whole ? fracture : 1.0 - fracture);
+	vec3 strata_tone = vec3(0.294, 0.204, 0.125);
+	vec3 breccia_tone = vec3(0.294, 0.165, 0.110);
+	face_rock.ah.rgb /= whole ? strata_tone : breccia_tone;
+	float share = min(crushed, 1.0 - crushed);
+	if (world_over_shows(face_rock, share)) {
+		WorldScan other = world_stone(whole ? world_beds.z : world_beds.y, whole ? q - offset : q + offset, dx, dy, w,
+				whole ? 6.8 : 16.28, whole ? 1.0 - fracture : fracture);
+		other.ah.rgb /= whole ? breccia_tone : strata_tone;
+		face_rock = world_blend(face_rock, other, share);
+	}
 	face_rock.ah.rgb *= 1.0 - 0.42 * fault;
 	face_rock.ah.rgb *= quarry_tone(shore, smoothstep(0.28, 0.76, seam));
 	float value = dot(face_rock.ah.rgb, vec3(0.23, 0.68, 0.09));
@@ -72,7 +82,7 @@ Surface quarry_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	float broken = smoothstep(0.83, 0.98, lip + 0.11 * (face_rock.ah.a - 0.5));
 	face_rock.ah.rgb *= 1.0 - 0.43 * broken * terraced;
 	float dust = cover * smoothstep(0.66, 0.96, facet.y);
-	if (dust > 0.0) {
+	if (world_over_shows(face_rock, dust)) {
 		WorldScan spoil = world_flat(world_floor_layers.y, p.xz, dx.xz, dy.xz, 2.0);
 		face_rock = world_blend(face_rock, spoil, dust);
 	}
@@ -97,7 +107,7 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 	vec3 dust = mix(tone, fines, 0.27 + 0.48 * waste);
 	dust *= 1.0 - 0.34 * foot - 0.22 * berm;
 	dirt.ah.rgb *= dust / vec3(0.075, 0.051, 0.035) * 0.85;
-	if (stones > 0.0) {
+	if (stones > 0.0 && world_over_shows(dirt, stones + 0.38 * (1.0 - dirt.ah.a))) {
 		WorldScan rubble = world_scatter(world_floor_layers.z, p.xz, dx, dy, 3.7);
 		vec3 spill = quarry_tone(p + WORLD_Y * world_excavation.z * 0.54 * foot, fan);
 		spill = mix(spill, fines, 0.59 * waste * (1.0 - foot));
@@ -105,7 +115,7 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 		dirt = world_blend(dirt, rubble, stones + 0.38 * (rubble.ah.a - dirt.ah.a));
 	}
 	float road = masks.r * (1.0 - 0.32 * berm);
-	if (road > 0.0) {
+	if (road > 0.0 && world_over_shows(dirt, road + 0.41 * (1.0 - dirt.ah.a))) {
 		WorldScan tyre = world_scatter(world_floor_layers.y, p.xz, dx, dy, 2.0);
 		float rut = abs(field.r - 3.1 + 0.23 * (fan - 0.5));
 		float tread = (1.0 - smoothstep(0.41, 0.79 + pixel, rut)) * world_ruts_at(p);
