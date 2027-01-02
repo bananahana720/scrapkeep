@@ -3890,6 +3890,7 @@ func clear_sound_gap(sound := "") -> void:
 		_last_start.clear()
 		_small_at = -100.0
 		_again.forget()
+		_said_hits.clear()
 	else:
 		_last_start.erase(sound)
 
