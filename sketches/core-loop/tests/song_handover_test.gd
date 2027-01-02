@@ -43,10 +43,11 @@ func _hands_over(hz: int, from: String, to: String) -> void:
 	var old := _playing(from)
 	var held: Array = old.voices.duplicate()
 	var bass_before := _gain(held, "bass")
+	var beat := old.grid_beat
 	var seq := _after(old, to, RING)
 	seq.start_level(seq.clock + AHEAD)
 	var lands := int(seq.pending.get("begin", -1))
-	_play(seq, hz, lands - seq._held_beat - seq.clock)
+	_play(seq, hz, lands - beat - seq.clock)
 	_ok = t.check("%s: the old bass plays until the last beat" % label, bass_before > QUIET and is_equal_approx(_gain(held, "bass"), bass_before),
 		"%.3f, was %.3f" % [_gain(held, "bass"), bass_before])
 	_play(seq, hz, lands - seq.clock)
