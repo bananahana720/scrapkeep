@@ -128,8 +128,8 @@ export function librariesMissing({ names, text }, beside) {
   });
 }
 
-// quirk: without this file an exported game wraps text only at spaces, not after a hyphen or a dash. The editor always
-// wraps right, so no run from the source shows it. project.godot asks for the file with include_text_server_data.
+// quirk: without this file an exported game wraps text only at spaces, not after a hyphen or a dash.
+// quirk: no run from the source shows it. project.godot asks for the file with include_text_server_data.
 const WORD_BREAKS = "icudt_godot.dat";
 export const wordBreaksMissing = (names) => (names.has(WORD_BREAKS) ? [] : [WORD_BREAKS]);
 

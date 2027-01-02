@@ -109,7 +109,7 @@ export function launch(
     engineArgs: engine,
     userArgs: game,
   });
-  // An exported program holds its own project and takes no other.
+  // quirk: an exported program holds its own project and takes no other.
   if (program) spec.args.splice(spec.args.indexOf("--path"), 2);
   // quirk: with Vulkan a processor needs more than 16 GB for the shaders of a whole park, and ten times as long for a picture. OpenGL needs 5 GB.
   if (spec.wrapper === "xvfb-run")

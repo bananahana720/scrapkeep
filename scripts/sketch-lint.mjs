@@ -778,8 +778,8 @@ function findUnsafePlaceHelpers(maskedLines) {
   return helpers;
 }
 
-// quirk: an export runs another engine than the editor. It skips every assert, and its folders list imported files as
-// NAME.import and packed ones as NAME.remap. These files list only .json, a folder of the player's, or the music.
+// quirk: an export skips every assert, and its folders list imported files as NAME.import and packed ones as NAME.remap.
+// quirk: these files list only .json, a folder of the player's, or the music.
 export const FOLDER_READERS = [
   "src/core/content_registry.gd",
   "src/core/scrapbook_store.gd",
