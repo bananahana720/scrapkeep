@@ -2769,11 +2769,12 @@ func radio_release(after_song := false) -> void:
 		engine.force_track("level", _stage_theme(_stage_now))
 	_moment_playing = ""
 	var at := _hold_to_song_end() if after_song else -1
-	# The record sounds until the score is there, from the same band too, which would else be silent up to that bar.
-	if ace_playing():
+	# A record of the park's own band sounds until the score is there: started anew, that band is silent up to its bar.
+	var own := at < 0 and _plays_parks_band()
+	if own:
 		ace.plays_out = true
 	_ace_return(_stage_now, at if at >= 0 else engine.next_bar())
-	if ace != null:
+	if own or at >= 0:
 		ace.let_go_at_start()
 	_log_cue(["radio", "score", "bar", at if at >= 0 else engine.next_bar(), 1.0])
 
