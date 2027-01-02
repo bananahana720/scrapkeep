@@ -504,8 +504,7 @@ export function softwareVulkanEnv(
 
 function namesVulkan(env, { exists, list }) {
   if (env.VK_DRIVER_FILES || env.VK_ICD_FILENAMES || env.VK_ADD_DRIVER_FILES) return true;
-  const home = env.XDG_DATA_HOME || path.join(env.HOME || "/", ".local/share");
-  return ["/usr/share", "/usr/local/share", "/etc", home]
+  return ["/usr/share", "/usr/local/share", "/etc"]
     .map((dir) => dir + "/vulkan/icd.d")
     .some((dir) => exists(dir) && list(dir).some((file) => file.endsWith(".json")));
 }
