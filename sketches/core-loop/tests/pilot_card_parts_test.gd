@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const ClassCard := preload("res://src/ui/class_card.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
 const KeycapView := preload("res://src/ui/keycap_view.gd")
 const T := preload("res://tests/support/t.gd")
@@ -47,6 +48,7 @@ func _run() -> void:
 	await _settle(0.7)
 	_check_cards(cards, 3)
 	await _check_small_page()
+	await _check_levelled()
 	quit(_t.verdict())
 
 
@@ -85,11 +87,9 @@ func _check_cards(cards: Array, chosen: int) -> void:
 		var font := name_label.get_theme_font("font")
 		var wide := font.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_label.get_theme_font_size("font_size")).x
 		_t.check("%s: the name is not cut" % id, wide <= name_label.size.x + 0.5 and card.get_global_rect().grow(0.5).encloses(name_label.get_global_rect()), "%s in %s" % [wide, name_label.size.x])
-		_t.check("%s: a full card" % id, not (card.has_method("compact") and card.compact()))
 		if i != chosen:
 			_t.eq("%s: the name alone" % id, _texts(labels), [name_label.text])
-			var under: float = card.get_global_rect().end.y - card.preview.get_global_rect().end.y
-			_t.check("%s: ends right under the picture" % id, under >= 0.0 and under <= 30.0, str(under))
+			_check_under(card, id)
 			_t.check("%s: shorter than the chosen card" % id, card.size.y < cards[chosen].size.y - 30.0, "%s vs %s" % [card.size.y, cards[chosen].size.y])
 			continue
 		var moves: Array = card.moves_shown() if card.has_method("moves_shown") else []
@@ -100,6 +100,11 @@ func _check_cards(cards: Array, chosen: int) -> void:
 		var rows: Array = card.move_rows() if card.has_method("move_rows") else []
 		_t.check("%s: four named moves" % id, moves.size() == 4 and rows.size() == 4, "%d, %d" % [moves.size(), rows.size()])
 		_check_inside(card, id)
+
+
+func _check_under(card: Button, id: String) -> void:
+	var under: float = card.get_global_rect().end.y - card.preview.get_global_rect().end.y
+	_t.check("%s: ends right under the picture" % id, under >= 0.0 and under <= 30.0, str(under))
 
 
 func _check_inside(card: Button, id: String) -> void:
@@ -126,3 +131,23 @@ func _check_small_page() -> void:
 		var rect := card.get_global_rect()
 		_t.check("%s: on the screen, above the footer" % id, screen.grow(0.5).encloses(rect) and rect.end.y <= foot + 0.5, "%s, footer %s" % [rect, foot])
 		_check_inside(card, id)
+		if not card.has_focus():
+			_check_under(card, id)
+			var tall: float = card.preview.size.y
+			_t.check("%s: the picture has its full height" % id, is_equal_approx(tall, ClassCard.PREVIEW_H), str(tall))
+
+
+# One card with more to say than it has room for: all the pictures give way, and the closed cards follow.
+func _check_levelled() -> void:
+	var cards: Array = _game.screens.class_cards()
+	cards[0].fantasy_label().custom_minimum_size.y = 150.0
+	_game.flow.show_title()
+	await _settle(0.5)
+	_game.flow.open_class_select()
+	await _settle(0.8)
+	for card: Button in _game.screens.class_cards():
+		var id := "levelled, %s" % card.def.id
+		var tall: float = card.preview.size.y
+		_t.check("%s: the picture gave way" % id, tall < ClassCard.PREVIEW_H - 1.0, str(tall))
+		if not card.has_focus():
+			_check_under(card, id)

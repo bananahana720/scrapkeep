@@ -93,7 +93,7 @@ func _initialize() -> void:
 	var unique := {}
 	for id in FITTED_PARTS:
 		unique[id] = true
-	# 26 fixed + one per class + four per authored row + two per expected pool + one per fitted part.
+	# 26 fixed + four per authored row + two per expected pool + one per fitted part.
 	EXPECTED_CHECKS = FIXED_CHECKS + 4 * _authored_rows().size() \
 		+ 2 * _expected_pools(_held()).size() + unique.size()
 	print("ui_build_readout_test: EXPECTED_CHECKS=%d" % EXPECTED_CHECKS)

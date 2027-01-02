@@ -40,6 +40,11 @@ func rest() -> void:
 	_fresh = true
 
 
+# After the cards agreed on a picture height.
+func settle() -> void:
+	_lay_out()
+
+
 func seat(card: Control) -> void:
 	add_child(card)
 	if not card.focus_entered.is_connected(_choose):

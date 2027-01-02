@@ -208,6 +208,8 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 	var fantasy_text := ClassKit.fantasy(def)
 	var line := _text(fantasy_text, UiTokens.BODY, Palette.SAND)
 	line.custom_minimum_size.y = PITCH_H
+	# A narrow closed card hides the line, so its many short rows there may not push the picture smaller.
+	line.clip_text = true
 	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_line = line
 	box.add_child(line)
@@ -378,10 +380,6 @@ func moves_shown() -> Array:
 
 func move_rows() -> Array:
 	return _cells.map(func(c): return c["icon_node"].get_parent())
-
-
-func compact() -> bool:
-	return _compact
 
 
 func name_label() -> Label:
