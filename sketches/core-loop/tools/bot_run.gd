@@ -16,11 +16,13 @@ const PhysicsProbe := preload("res://tools/physics_probe.gd")
 const FrameSplit := preload("res://tools/frame_split.gd")
 const BotPlants := preload("res://tools/bot_plants.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
+const RenderWaits := preload("res://tools/render_waits.gd")
 const QaWatch := preload("res://tools/qa_watch.gd")
 # The launch table with the stages behind its last one (game.gd).
 const BEYOND := "beyond"
 
 
+var _waits: RenderWaits
 var _render_errors := preload("res://tools/render_errors.gd").new()
 var _audit
 var _settings := {}
@@ -56,6 +58,10 @@ var _qa
 
 func _initialize() -> void:
 	_render_errors.start()
+	# Start the engine with --render-thread separate for this one.
+	if "--waits=1" in OS.get_cmdline_user_args():
+		_waits = RenderWaits.new()
+		OS.add_logger(_waits)
 	_settings = _parse(OS.get_cmdline_user_args())
 	SimClock.ticks = _settings.get("wall-clock", "0") != "1"
 	Terrain.threaded_in_bot_runs = _settings.get("threaded-stages", "0") == "1"
@@ -480,6 +486,9 @@ func _write_entries() -> void:
 
 
 func _finalize() -> void:
+	if _waits != null:
+		OS.remove_logger(_waits)
+		print("The game waited for the drawing here:\n" + "\n".join(_waits.rows()))
 	_render_errors.finish(self)
 
 

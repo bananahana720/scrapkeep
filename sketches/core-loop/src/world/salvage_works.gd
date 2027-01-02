@@ -20,6 +20,8 @@ var _primed := false
 var _turn := 0.0
 var _age := -1.0
 var _calm := false
+# How hot its iron still is, 1 to 0.04.
+var glow := 1.0
 
 
 func build(depleted := false) -> void:
@@ -82,7 +84,7 @@ func _apply() -> void:
 		seal.visible = snap < 1.0
 		seal.rotation.z = (priming + snap) * PI * 0.5
 		seal.scale = Vector3.ONE * maxf(0.02, (1.21 + 0.35 * priming) * (1.0 - snap) + 0.45 * sin(snap * PI))
-	var glow := 1.0 - smoothstep(0.4, COOL_S, _age) * 0.96
+	glow = 1.0 - smoothstep(0.4, COOL_S, _age) * 0.96
 	var stroke := smoothstep(0.0, 0.12, _age) * (1.0 - smoothstep(0.12, 0.66, _age))
 	for child in _hardware:
 		child.set_instance_shader_parameter("motion", 0.0 if _calm or _age >= COOL_S else 1.0)

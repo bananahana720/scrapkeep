@@ -5,6 +5,7 @@ extends RefCounted
 # It never reaches the ball: a piece beside or behind the ball is whole, however near the lens has come.
 # Only the drawing changes: what flies, hits and lies does so as ever.
 
+const PaintCopy := preload("res://src/core/paint_copy.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 # Gone nearer than the first figure, whole beyond the second, in metres.
 const LENS_FADE := WornPaint.LENS_FADE
@@ -178,7 +179,7 @@ static func of(paint: Material, more := 0.0) -> Material:
 		return paint
 	var key := Vector2i(paint.get_instance_id(), roundi(more / STEP_M))
 	if not _copies.has(key) or _copies[key][0] != paint:
-		var copy := paint.duplicate() as Material
+		var copy := PaintCopy.of(paint)
 		copy.next_pass = of(paint.next_pass, more)
 		if _copies.size() >= KEPT:
 			_copies.erase(_copies.keys()[0])

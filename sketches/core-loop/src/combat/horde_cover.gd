@@ -1,6 +1,8 @@
 extends RefCounted
 
 const HULL_GROUP := &"view_hull"
+const PaintCopy := preload("res://src/core/paint_copy.gd")
+const PartBox := preload("res://src/core/part_box.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
@@ -22,6 +24,7 @@ var _part := 0
 # layout and each line drawn after it, an unseen view wears it once:
 # [the picture it was made in, the view, its paint, what it draws, the part it was made for].
 const ASKED_A_PICTURE := 4
+const LAYOUTS := &"layouts"
 static var _ready_for := {}
 static var _ahead: Array[Array] = []
 
@@ -84,7 +87,10 @@ static func _missing(part: GeometryInstance3D) -> Array[Array]:
 			own = one.get_active_material(i) if one != null else mesh.surface_get_material(i)
 		if not _takes_coat(own):
 			continue
-		var kind := [how, _layout(mesh, i)]
+		var layout: Variant = _layout(mesh, i)
+		if layout == null:
+			continue
+		var kind := [how, layout]
 		var after := own.next_pass
 		while after is ShaderMaterial and after.shader != null:
 			kind.append(after.shader.get_instance_id())
@@ -94,14 +100,28 @@ static func _missing(part: GeometryInstance3D) -> Array[Array]:
 	return out
 
 
-# Meshes made by hand do not tell their layout themselves, and to ask the server copies the whole mesh.
+# Meshes made by hand do not tell their layout themselves. Only the drawing knows it: it is asked once for each mesh, and
+# until it has answered there is nothing to get ready.
 static func _layout(mesh: Mesh, surface: int) -> Variant:
 	if mesh is ArrayMesh:
 		return Vector2i(mesh.surface_get_primitive_type(surface), mesh.surface_get_format(surface) & 0x7fffffff)
 	if mesh is PrimitiveMesh:
 		return "shape"
-	var row := RenderingServer.mesh_get_surface(mesh.get_rid(), surface)
-	return Vector2i(row.primitive, int(row.format) & 0x7fffffff)
+	var known: Dictionary = mesh.get_meta(LAYOUTS, {})
+	if not known.has(surface):
+		known[surface] = null
+		mesh.set_meta(LAYOUTS, known)
+		RenderingServer.call_on_render_thread(_ask_layout.bind(mesh.get_rid(), surface, _know.bind(known, surface)))
+	return known[surface]
+
+
+static func _ask_layout(mesh: RID, surface: int, done: Callable) -> void:
+	var row := RenderingServer.mesh_get_surface(mesh, surface)
+	done.call_deferred(Vector2i(row.primitive, int(row.format) & 0x7fffffff))
+
+
+static func _know(layout: Vector2i, known: Dictionary, surface: int) -> void:
+	known[surface] = layout
 
 
 static func _let_go(before: float) -> void:
@@ -205,7 +225,7 @@ func _consider(part: GeometryInstance3D, eye: Vector3, ball: Vector3, toward: Ve
 		return
 	if part.layers == 0 or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
 		return
-	var box := part.global_transform * part.get_aabb()
+	var box := part.global_transform * PartBox.of(part)
 	if not always and not (at_lens > 0.0 and box.grow(at_lens).has_point(eye)) and not _crosses(part, box, eye, ball, toward, distance, radius):
 		return
 	if _paint(part):
@@ -258,7 +278,7 @@ static func _takes_coat(source: Material) -> bool:
 
 
 static func _new_coat() -> ShaderMaterial:
-	return ModelKit.shared_archetype_material("foreground").duplicate()
+	return PaintCopy.of(ModelKit.shared_archetype_material("foreground"))
 
 
 func _coat(source: Material) -> RID:

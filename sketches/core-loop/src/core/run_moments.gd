@@ -24,6 +24,8 @@ const SAME_BEAT := 3.0
 const SUMMARY_KINDS := ["top_speed", "ledger"]
 const KINDS := ["opening", "key_item", "biggest_hit", "set_piece", "near_death", "boss_stagger", "top_speed", "ledger", "finale"]
 const PRIORITY := ["boss_stagger", "biggest_hit", "near_death", "key_item", "set_piece", "top_speed", "ledger"]
+const READABLE := [RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM, RenderingDevice.DATA_FORMAT_R8G8B8A8_SRGB, RenderingDevice.DATA_FORMAT_B8G8R8A8_UNORM,
+	RenderingDevice.DATA_FORMAT_B8G8R8A8_SRGB, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT]
 const SIZES := {"opening": "wide", "finale": "wide", "boss_stagger": "tall"}
 
 const CAPTIONS := {
@@ -451,36 +453,33 @@ func _grab_into(row: Dictionary, rare := false, force := false) -> void:
 			_grabs_pending = maxi(0, _grabs_pending - 1)
 			row.erase("grabbing")
 			return
-		var vp_tex := get_viewport().get_texture()
-		var rd := RenderingServer.get_rendering_device()
-		var rd_tex := RenderingServer.texture_get_rd_texture(vp_tex.get_rid()) if (rd != null and vp_tex != null) else RID()
-		if rd != null and rd_tex.is_valid():
-			var fmt := rd.texture_get_format(rd_tex)
-			if fmt != null and (fmt.format == RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM or fmt.format == RenderingDevice.DATA_FORMAT_R8G8B8A8_SRGB or fmt.format == RenderingDevice.DATA_FORMAT_B8G8R8A8_UNORM or fmt.format == RenderingDevice.DATA_FORMAT_B8G8R8A8_SRGB or fmt.format == RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT):
-				var w := int(fmt.width)
-				var h := int(fmt.height)
-				var fmt_id := int(fmt.format)
-				var err := rd.texture_get_data_async(rd_tex, 0, func(bytes: PackedByteArray) -> void:
-					if not is_instance_valid(self) or bytes.is_empty():
-						if is_instance_valid(self):
-							_grabs_pending = maxi(0, _grabs_pending - 1)
-						row.erase("grabbing")
-						return
-					shots_taken += 1
-					var out := {}
-					var tid := WorkerThreadPool.add_task(_crop_bytes_task.bind(w, h, bytes, out, fmt_id), false, "run_moments crop")
-					_crop_jobs.append({"task": tid, "row": row, "out": out}))
-				if err == OK:
-					return
-		var image := vp_tex.get_image() if vp_tex != null else null
-		shots_taken += 1
-		if image == null or image.is_empty():
-			_grabs_pending = maxi(0, _grabs_pending - 1)
-			row.erase("grabbing")
+		var picture := get_viewport().get_texture()
+		RenderingServer.call_on_render_thread(_read_picture.bind(picture.get_rid(), _picture_read.bind(row, picture))), CONNECT_ONE_SHOT)
+
+
+# Runs where the drawing is made: with a drawing thread of its own only that thread may ask the graphics card.
+static func _read_picture(picture: RID, done: Callable) -> void:
+	var card := RenderingServer.get_rendering_device()
+	var held := RenderingServer.texture_get_rd_texture(picture) if card != null else RID()
+	if held.is_valid():
+		var format := card.texture_get_format(held)
+		if format.format in READABLE and card.texture_get_data_async(held, 0, func(bytes: PackedByteArray) -> void:
+				done.call_deferred(bytes, format.width, format.height, format.format)) == OK:
 			return
-		var out := {}
-		var tid := WorkerThreadPool.add_task(_crop_image_task.bind(image, out), false, "run_moments crop")
-		_crop_jobs.append({"task": tid, "row": row, "out": out}), CONNECT_ONE_SHOT)
+	done.call_deferred(PackedByteArray(), 0, 0, -1)
+
+
+# format -1: the card cannot hand this picture over by the way, so the game waits for it.
+func _picture_read(bytes: PackedByteArray, width: int, height: int, format: int, row: Dictionary, picture: Texture2D) -> void:
+	var image := picture.get_image() if format < 0 else null
+	if bytes.is_empty() and (image == null or image.is_empty()):
+		_grabs_pending = maxi(0, _grabs_pending - 1)
+		row.erase("grabbing")
+		return
+	shots_taken += 1
+	var out := {}
+	var crop := _crop_bytes_task.bind(width, height, bytes, out, format) if image == null else _crop_image_task.bind(image, out)
+	_crop_jobs.append({"task": WorkerThreadPool.add_task(crop, false, "run_moments crop"), "row": row, "out": out})
 
 
 func _caption(said: String, row: Dictionary) -> String:

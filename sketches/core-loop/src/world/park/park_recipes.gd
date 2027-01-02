@@ -1843,6 +1843,8 @@ static func _post_view(view_name: String, mesh: Mesh, material: Material, xfs: A
 	view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.set_meta(RecipeProps.META_FADE, true)
+	# For whoever asks where the posts stand: reading the batch back would wait for the drawing.
+	view.set_meta("post_places", xfs)
 	return view
 
 

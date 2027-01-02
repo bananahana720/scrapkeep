@@ -1447,6 +1447,8 @@ var _pump_mutex := Mutex.new()
 var _keepalive_thread: Thread
 var _keepalive_stop := false
 var _draw_window_open := false
+# Does the drawing have a thread of its own?
+var draws_apart := not RenderingServer.is_on_render_thread()
 var _on_keepalive_thread := false
 var _stage_warm_pumps := 0
 var _last_pumped_frames := 0
@@ -1458,6 +1460,7 @@ var _deferred_landmark_approach := -1.0
 
 
 func _process(delta: float) -> void:
+	_open_window_last()
 	var real_delta := delta / maxf(Engine.time_scale, 0.05)
 	music_dsp.step_moments(real_delta)
 	tend_hurt(real_delta)
@@ -1612,7 +1615,10 @@ func _paused_now() -> bool:
 func _start_keepalive() -> void:
 	if not live_output or SimClock.ticks or _keepalive_thread != null or not is_inside_tree():
 		return
-	if not AppShell.headless():
+	if draws_apart:
+		if not RenderingServer.frame_pre_draw.is_connected(end_render_draw_window):
+			RenderingServer.frame_pre_draw.connect(end_render_draw_window)
+	elif not AppShell.headless():
 		if not RenderingServer.frame_pre_draw.is_connected(begin_render_draw_window):
 			RenderingServer.frame_pre_draw.connect(begin_render_draw_window)
 		if not RenderingServer.frame_post_draw.is_connected(end_render_draw_window):
@@ -1630,11 +1636,10 @@ func _stop_keepalive() -> void:
 	_keepalive_stop = true
 	_draw_window_open = false
 	_pump_mutex.unlock()
-	if not AppShell.headless():
-		if RenderingServer.frame_pre_draw.is_connected(begin_render_draw_window):
-			RenderingServer.frame_pre_draw.disconnect(begin_render_draw_window)
-		if RenderingServer.frame_post_draw.is_connected(end_render_draw_window):
-			RenderingServer.frame_post_draw.disconnect(end_render_draw_window)
+	for row: Array in [[RenderingServer.frame_pre_draw, begin_render_draw_window], [RenderingServer.frame_post_draw, end_render_draw_window],
+			[RenderingServer.frame_pre_draw, end_render_draw_window]]:
+		if (row[0] as Signal).is_connected(row[1]):
+			(row[0] as Signal).disconnect(row[1])
 	if _keepalive_thread != null:
 		if _keepalive_thread.is_started():
 			_keepalive_thread.wait_to_finish()
@@ -1643,6 +1648,20 @@ func _stop_keepalive() -> void:
 		Synth.end_worker_phase()
 
 
+# With the drawing on a thread of its own the game goes on between the two draw signals. It stands still just before the
+# first one, where it waits for the picture before. So the window opens with the last thing of a picture: a timer runs
+# after all the nodes, and what it defers after that.
+func _open_window_last() -> void:
+	if draws_apart and _keepalive_thread != null and _will_draw():
+		get_tree().create_timer(0.0, true, false, true).timeout.connect(begin_render_draw_window, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+
+
+# Without a draw nothing would close the window again.
+func _will_draw() -> bool:
+	return DisplayServer.window_can_draw() and RenderingServer.render_loop_enabled
+
+
+# While this is open the keepalive thread may play on, because the game's own thread stands still.
 func begin_render_draw_window() -> void:
 	if _horde_on_cached or not _device_live() or not sound_ready or _keepalive_stop or (_ace_native_active() and engine.band_muted):
 		return

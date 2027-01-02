@@ -230,12 +230,31 @@ static func _compiled() -> int:
 		+ RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW)
 
 
+# The thread that draws takes both times, as the game goes on beside it where the drawing has a thread of its own.
 func _before_draw() -> void:
+	RenderingServer.call_on_render_thread(_start_draw)
+
+
+func _start_draw() -> void:
 	_draw_started = Time.get_ticks_usec()
 
 
+# The signal after a draw reaches the game late there, when the next one has begun. What is asked of the thread in the
+# next picture comes right behind the draw.
 func _after_draw() -> void:
-	observe_draw(_compiled(), Time.get_ticks_usec() - _draw_started)
+	if RenderingServer.is_on_render_thread():
+		observe_draw(_compiled(), Time.get_ticks_usec() - _draw_started)
+
+
+func _ask_last_draw() -> void:
+	if not RenderingServer.is_on_render_thread() and RenderingServer.frame_pre_draw.is_connected(_before_draw):
+		RenderingServer.call_on_render_thread(_end_draw)
+
+
+func _end_draw() -> void:
+	if _draw_started > 0:
+		observe_draw.call_deferred(_compiled(), Time.get_ticks_usec() - _draw_started)
+		_draw_started = 0
 
 
 func observe_draw(count: int, elapsed_us: int) -> void:
@@ -376,6 +395,7 @@ func _dress_word(taken_part: String) -> bool:
 
 
 func _process(delta: float) -> void:
+	_ask_last_draw()
 	if _last_menu_frame == 0:
 		if phase == HOLD or phase == REVEAL:
 			# The new park stands. A slow picture must not make the way back to the ball longer.

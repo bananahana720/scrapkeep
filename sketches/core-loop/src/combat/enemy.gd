@@ -2993,13 +2993,8 @@ func register_shader_instance(gi: GeometryInstance3D) -> void:
 	if gi != null and not _shader_instances.has(gi):
 		_shader_instances.append(gi)
 		_cache_reaction_mask(gi)
-		var rest_e = gi.get_instance_shader_parameter(&"inst_emit_energy")
-		if rest_e is float and float(rest_e) > 0.0:
-			var rest_c = gi.get_instance_shader_parameter(&"inst_emit_color")
-			_shader_rest_emit[gi.get_instance_id()] = {
-				"color": rest_c if rest_c is Color else Color.BLACK,
-				"energy": float(rest_e),
-			}
+		if gi.has_meta(_EnemyModelKit.REST_GLOW):
+			_shader_rest_emit[gi.get_instance_id()] = gi.get_meta(_EnemyModelKit.REST_GLOW)
 		_last_inst_energy = -1.0
 
 

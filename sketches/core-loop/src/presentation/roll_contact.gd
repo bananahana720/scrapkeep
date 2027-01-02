@@ -228,7 +228,7 @@ func _leave() -> void:
 		_rest_foot = _foot
 		_rest_up = _up
 		_rest_share = _share
-		_rest.set_instance_shader_parameter("bounce", get_instance_shader_parameter("bounce"))
+		_rest.set_instance_shader_parameter("bounce", _tone.srgb_to_linear())
 	_share = 0.0
 
 

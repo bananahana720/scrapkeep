@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PaintCopy := preload("res://src/core/paint_copy.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const Palette := preload("res://src/core/palette.gd")
 const DIGITS := preload("res://assets/textures/surfaces/worn_digits.webp")
@@ -340,7 +341,7 @@ static func opened_pass(own: Material) -> Material:
 	var key := pass_paint.get_instance_id()
 	if _opened.has(key) and _opened[key][0] == pass_paint:
 		return _opened[key][1]
-	var cut := pass_paint.duplicate() as ShaderMaterial
+	var cut := PaintCopy.of(pass_paint) as ShaderMaterial
 	cut.shader = _opened_shader(pass_paint.shader)
 	cut.set_shader_parameter("lens_fade", LENS_FADE)
 	cut.next_pass = opened_pass(pass_paint.next_pass)
@@ -421,6 +422,14 @@ static func shared_archetype_material(key: String, opts := {}) -> ShaderMaterial
 		mat.set_meta("no_ink", true)
 	_archetype_mats[full_key] = mat
 	return mat
+
+
+# What glows while the machine does nothing. It is kept with the part, because to read it back waits for the drawing.
+const REST_GLOW := &"rest_glow"
+static func glow_at_rest(view: GeometryInstance3D, color: Color, energy: float) -> void:
+	view.set_meta(REST_GLOW, {"color": color, "energy": energy})
+	view.set_instance_shader_parameter(&"inst_emit_color", color)
+	view.set_instance_shader_parameter(&"inst_emit_energy", energy)
 
 
 # The same finish in the shared shader, where paint can flake, eyes can fade and

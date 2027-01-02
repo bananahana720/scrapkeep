@@ -11,10 +11,11 @@ test("L71a catches unguarded dynamic ImmediateMesh.surface_begin and allows guar
     "\tim.surface_end()",
   ].join("\n");
   assert.deepEqual(
-    lintL71("sketches/core-loop/src/presentation/a.gd", "src/presentation/a.gd", bad).map((f) => [
-      f.rule,
-      f.line,
-    ]),
+    lintL71(
+      "sketches/core-loop/src/presentation/a.gd",
+      "src/presentation/a.gd",
+      bad,
+    ).map((f) => [f.rule, f.line]),
     [["L71", 2]],
   );
 
@@ -28,7 +29,11 @@ test("L71a catches unguarded dynamic ImmediateMesh.surface_begin and allows guar
     "\tim.surface_end()",
   ].join("\n");
   assert.deepEqual(
-    lintL71("sketches/core-loop/src/presentation/a.gd", "src/presentation/a.gd", cleanGuarded),
+    lintL71(
+      "sketches/core-loop/src/presentation/a.gd",
+      "src/presentation/a.gd",
+      cleanGuarded,
+    ),
     [],
   );
 
@@ -57,9 +62,11 @@ test("L71a catches unguarded dynamic ImmediateMesh.surface_begin and allows guar
     "\tmesh.surface_end()",
   ].join("\n");
   assert.deepEqual(
-    lintL71("sketches/core-loop/src/presentation/a.gd", "src/presentation/a.gd", badNestedIf).map(
-      (f) => [f.rule, f.line],
-    ),
+    lintL71(
+      "sketches/core-loop/src/presentation/a.gd",
+      "src/presentation/a.gd",
+      badNestedIf,
+    ).map((f) => [f.rule, f.line]),
     [["L71", 2]],
   );
 
@@ -72,9 +79,11 @@ test("L71a catches unguarded dynamic ImmediateMesh.surface_begin and allows guar
     "\tim.surface_end()",
   ].join("\n");
   assert.deepEqual(
-    lintL71("sketches/core-loop/src/presentation/a.gd", "src/presentation/a.gd", badBareSize).map(
-      (f) => [f.rule, f.line],
-    ),
+    lintL71(
+      "sketches/core-loop/src/presentation/a.gd",
+      "src/presentation/a.gd",
+      badBareSize,
+    ).map((f) => [f.rule, f.line]),
     [["L71", 3]],
   );
 
@@ -106,7 +115,11 @@ test("L71a catches unguarded dynamic ImmediateMesh.surface_begin and allows guar
     "\tim.surface_end()",
   ].join("\n");
   assert.deepEqual(
-    lintL71("sketches/core-loop/src/presentation/a.gd", "src/presentation/a.gd", cleanSizeCmp),
+    lintL71(
+      "sketches/core-loop/src/presentation/a.gd",
+      "src/presentation/a.gd",
+      cleanSizeCmp,
+    ),
     [],
   );
 
@@ -121,7 +134,11 @@ test("L71a catches unguarded dynamic ImmediateMesh.surface_begin and allows guar
     "\t\tim.surface_end()",
   ].join("\n");
   assert.deepEqual(
-    lintL71("sketches/core-loop/src/presentation/a.gd", "src/presentation/a.gd", cleanLazy),
+    lintL71(
+      "sketches/core-loop/src/presentation/a.gd",
+      "src/presentation/a.gd",
+      cleanLazy,
+    ),
     [],
   );
 });
@@ -132,11 +149,9 @@ test("L71b unconditionally catches PROCESS_MODE_DISABLED on combat/physics bodie
     "\tenemy.process_mode = Node.PROCESS_MODE_DISABLED",
   ].join("\n");
   assert.deepEqual(
-    lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", bad).map((f) => [
-      f.rule,
-      f.line,
-      f.unconditional,
-    ]),
+    lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", bad).map(
+      (f) => [f.rule, f.line, f.unconditional],
+    ),
     [["L71", 2, true]],
   );
 
@@ -146,7 +161,11 @@ test("L71b unconditionally catches PROCESS_MODE_DISABLED on combat/physics bodie
     "\tenemy.process_mode = Node.PROCESS_MODE_DISABLED",
   ].join("\n");
   assert.deepEqual(
-    lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", cleanKeepActive),
+    lintL71(
+      "sketches/core-loop/src/combat/a.gd",
+      "src/combat/a.gd",
+      cleanKeepActive,
+    ),
     [],
   );
 
@@ -155,13 +174,21 @@ test("L71b unconditionally catches PROCESS_MODE_DISABLED on combat/physics bodie
     "\tnode.process_mode = Node.PROCESS_MODE_DISABLED",
     "\tnode.queue_free()",
   ].join("\n");
-  assert.deepEqual(lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", cleanFree), []);
-
-  const cleanHolder = ["func warm():", "\tholder.process_mode = Node.PROCESS_MODE_DISABLED"].join(
-    "\n",
-  );
   assert.deepEqual(
-    lintL71("sketches/core-loop/src/boss/boss.gd", "src/boss/boss.gd", cleanHolder),
+    lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", cleanFree),
+    [],
+  );
+
+  const cleanHolder = [
+    "func warm():",
+    "\tholder.process_mode = Node.PROCESS_MODE_DISABLED",
+  ].join("\n");
+  assert.deepEqual(
+    lintL71(
+      "sketches/core-loop/src/boss/boss.gd",
+      "src/boss/boss.gd",
+      cleanHolder,
+    ),
     [],
   );
 });
@@ -173,11 +200,11 @@ test("L71c catches unparented queue_free() patterns (take_off, not is_inside_tre
     "\tloose.queue_free()",
   ].join("\n");
   assert.deepEqual(
-    lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", badTakeOff).map((f) => [
-      f.rule,
-      f.line,
-      Boolean(f.unconditional),
-    ]),
+    lintL71(
+      "sketches/core-loop/src/combat/a.gd",
+      "src/combat/a.gd",
+      badTakeOff,
+    ).map((f) => [f.rule, f.line, Boolean(f.unconditional)]),
     [["L71", 3, true]],
   );
 
@@ -188,11 +215,11 @@ test("L71c catches unparented queue_free() patterns (take_off, not is_inside_tre
     "\tif not node.is_inside_tree(): node.queue_free()",
   ].join("\n");
   assert.deepEqual(
-    lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", badNotInside).map((f) => [
-      f.rule,
-      f.line,
-      Boolean(f.unconditional),
-    ]),
+    lintL71(
+      "sketches/core-loop/src/combat/a.gd",
+      "src/combat/a.gd",
+      badNotInside,
+    ).map((f) => [f.rule, f.line, Boolean(f.unconditional)]),
     [
       ["L71", 3, true],
       ["L71", 4, true],
@@ -208,11 +235,11 @@ test("L71c catches unparented queue_free() patterns (take_off, not is_inside_tre
     "\tremove_child(x); x.queue_free()",
   ].join("\n");
   assert.deepEqual(
-    lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", badRemove).map((f) => [
-      f.rule,
-      f.line,
-      Boolean(f.unconditional),
-    ]),
+    lintL71(
+      "sketches/core-loop/src/combat/a.gd",
+      "src/combat/a.gd",
+      badRemove,
+    ).map((f) => [f.rule, f.line, Boolean(f.unconditional)]),
     [
       ["L71", 3, false],
       ["L71", 5, false],
@@ -225,7 +252,10 @@ test("L71c catches unparented queue_free() patterns (take_off, not is_inside_tre
     '\tvar loose := machine.take_off("Part_Float1")',
     "\tloose.free()",
   ].join("\n");
-  assert.deepEqual(lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", cleanFree), []);
+  assert.deepEqual(
+    lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", cleanFree),
+    [],
+  );
 
   const cleanBareAddChild = [
     "func reparent(pool):",
@@ -234,20 +264,27 @@ test("L71c catches unparented queue_free() patterns (take_off, not is_inside_tre
     "\tx.queue_free()",
   ].join("\n");
   assert.deepEqual(
-    lintL71("sketches/core-loop/src/combat/a.gd", "src/combat/a.gd", cleanBareAddChild),
+    lintL71(
+      "sketches/core-loop/src/combat/a.gd",
+      "src/combat/a.gd",
+      cleanBareAddChild,
+    ),
     [],
   );
 });
 
 test("L71d: outside exception_hold.gd nobody changes the exceptions of something called a ball or body()", () => {
-  const lines = (rel, text) => lintL71(rel, rel, text).map((f) => [f.rule, f.path, f.line]);
-  const old = "func install(w):\n\tw.target.body().add_collision_exception_with(w)\n";
+  const lines = (rel, text) =>
+    lintL71(rel, rel, text).map((f) => [f.rule, f.path, f.line]);
+  const old =
+    "func install(w):\n\tw.target.body().add_collision_exception_with(w)\n";
   assert.deepEqual(lines("src/combat/warden_islands.gd", old), [
     ["L71", "src/combat/warden_islands.gd", 2],
   ]);
-  assert.deepEqual(lines("src/a.gd", "\t_ball.remove_collision_exception_with(w)"), [
-    ["L71", "src/a.gd", 1],
-  ]);
+  assert.deepEqual(
+    lines("src/a.gd", "\t_ball.remove_collision_exception_with(w)"),
+    [["L71", "src/a.gd", 1]],
+  );
   assert.deepEqual(lines("src/movement/exception_hold.gd", old), []);
   assert.deepEqual(
     lines(
@@ -259,13 +296,49 @@ test("L71d: outside exception_hold.gd nobody changes the exceptions of something
 });
 
 test("L71e: a failed load in a list is not looked for with null", () => {
-  const lines = (text) => lintL71("src/a.gd", "src/a.gd", text).map((f) => f.line);
-  assert.deepEqual(lines("\tif not rings.has(null):\n\tif a.find(null) < 0:"), [1, 2]);
-  assert.deepEqual(lines("\tif rings.all(is_instance_valid): # not rings.has(null)"), []);
+  const lines = (text) =>
+    lintL71("src/a.gd", "src/a.gd", text).map((f) => f.line);
+  assert.deepEqual(
+    lines("\tif not rings.has(null):\n\tif a.find(null) < 0:"),
+    [1, 2],
+  );
+  assert.deepEqual(
+    lines("\tif rings.all(is_instance_valid): # not rings.has(null)"),
+    [],
+  );
   assert.deepEqual(lines("\treturn weights.get(key, null)"), []);
-  const inTest = lintFailedLoads("tests/a_test.gd", "extends SceneTree\n\tif blades.has(null):");
+  const inTest = lintFailedLoads(
+    "tests/a_test.gd",
+    "extends SceneTree\n\tif blades.has(null):",
+  );
   assert.deepEqual(
     inTest.map((f) => [f.rule, f.line]),
     [["L71", 2]],
   );
+});
+
+test("L71f: only a function handed to the drawing thread asks the graphics card for a picture", () => {
+  const lines = (rel, text) => lintL71(rel, rel, text).map((f) => f.line);
+  const ask = "\tvar format := card.texture_get_format(held)\n";
+  const handed =
+    "func grab():\n\tRenderingServer.call_on_render_thread(_read.bind(rid))\n\nstatic func _read(rid):\n";
+  assert.deepEqual(lines("src/a.gd", `func grab():\n${ask}`), [2]);
+  assert.deepEqual(lines("src/a.gd", handed + ask), []);
+  assert.deepEqual(
+    lines("src/a.gd", `${handed}\tpass\n\nfunc other():\n${ask}`),
+    [8],
+  );
+  assert.deepEqual(
+    lines("src/a.gd", "func grab():\n\t# card.texture_get_format(held)\n"),
+    [],
+  );
+});
+
+test("L71g: play does not read back what it gave the drawing", () => {
+  const lines = (rel, text) => lintL71(rel, rel, text).map((f) => f.line);
+  const ask =
+    'func step():\n\tvar lit = lamp.get_instance_shader_parameter("lit")\n';
+  assert.deepEqual(lines("src/world/a.gd", ask), [2]);
+  assert.deepEqual(lines("src/dev/a.gd", ask), []);
+  assert.deepEqual(lines("tests/a.gd", ask), []);
 });

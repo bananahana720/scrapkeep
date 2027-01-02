@@ -3,6 +3,7 @@ extends Node3D
 # One park's line of throwing machines (throw_machines.gd holds the rules), the bin at its end and the deck
 # that comes up as a ramp the first time a full line reaches it. How a machine looks is throw_rig.gd's.
 
+const PartBox := preload("res://src/core/part_box.gd")
 const ThrowMachines := preload("res://src/world/throw_machines.gd")
 const ThrowMouth := preload("res://src/world/throw_mouth.gd")
 const ThrowMark := preload("res://src/world/throw_mark.gd")
@@ -246,7 +247,7 @@ func _any_within(lens: Vector3, far: float) -> bool:
 func _between(view: GeometryInstance3D, from: Vector3, to: Vector3) -> bool:
 	var room := GAP_M + (LENS_SLACK if _is_out(view) else 0.0)
 	var back := view.global_transform.affine_inverse()
-	return view.get_aabb().grow(room).intersects_segment(back * from, back * to) != null
+	return PartBox.of(view).grow(room).intersects_segment(back * from, back * to) != null
 
 
 func _is_out(view: GeometryInstance3D) -> bool:

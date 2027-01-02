@@ -1,5 +1,6 @@
 extends Node3D
 
+const PartBox := preload("res://src/core/part_box.gd")
 const Thunder := preload("res://src/core/thunder.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Footing := preload("res://src/combat/footing.gd")
@@ -942,7 +943,7 @@ static func _parts_of(enemy: Node3D) -> Array:
 			for i in mini(mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count, mm.instance_count):
 				parts.append({"mesh": mm.mesh, "override": mmi.material_override, "surfaces": [],
 					"material": mmi.material_override if mmi.material_override != null or mm.mesh.get_surface_count() == 0 else mm.mesh.surface_get_material(0),
-					"xform": mmi.global_transform * mm.get_instance_transform(i)})
+					"xform": mmi.global_transform * PartBox.place_of(mmi, i)})
 	return parts
 
 

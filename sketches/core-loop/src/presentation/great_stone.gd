@@ -26,6 +26,7 @@ static func show(ball: Node3D, bands: int, heat: float, loose: float) -> void:
 		var band: MeshInstance3D = ball.get_node(BANDS[i])
 		band.visible = i < bands
 		for part: MeshInstance3D in [band] + band.get_children():
+			part.set_meta(&"shown", {&"heat": heat, &"loose": loose})
 			part.set_instance_shader_parameter("loose", loose)
 			part.set_instance_shader_parameter("heat", heat)
 	var stone: MeshInstance3D = ball.get_node("Stone")

@@ -1,5 +1,6 @@
 extends Node3D
 
+const PaintCopy := preload("res://src/core/paint_copy.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -811,7 +812,7 @@ func strike_rod(i: int) -> void:
 	var view := MeshInstance3D.new()
 	view.name = "Bolt_%d" % i
 	view.mesh = mesh
-	var material := _bolt_material.duplicate() as ShaderMaterial
+	var material := PaintCopy.of(_bolt_material) as ShaderMaterial
 	view.material_override = material
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(view)

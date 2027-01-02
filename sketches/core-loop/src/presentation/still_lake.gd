@@ -97,6 +97,8 @@ var _skins: Array[ShaderMaterial] = []
 # True at first, so the shaders are told once that there are none.
 var _rings_changed := true
 var _standing_wait := 0.0
+var _standing_sent := false
+var _boxes: Dictionary[int, AABB] = {}
 var _sheet: MeshInstance3D
 var _shore_task := -1
 var _shore_strip := {}
@@ -401,11 +403,39 @@ func _follow_eye(lens: Camera3D) -> void:
 # asked each frame, so no frame pays for all of them.
 func _show_standing(delta: float) -> void:
 	_standing_wait -= delta
-	if _asked.is_empty() and _standing_wait <= 0.0:
+	if not _standing_sent and _asked.is_empty() and _standing_wait <= 0.0:
 		_standing_wait = STANDING_ASKED_S
-		_ask_for(RenderingServer.instances_cull_aabb(_wading_room(), get_world_3d().scenario))
+		_standing_sent = true
+		RenderingServer.call_on_render_thread(_find_standing.bind(_wading_room(), get_world_3d().scenario, _take_standing))
 	for i in mini(STANDING_A_FRAME, _asked.size()):
 		_ask(_asked.pop_back())
+
+
+# Only the drawing knows what stands where, so it answers when it gets there, and the game never waits for it.
+static func _find_standing(room: AABB, scenario: RID, done: Callable) -> void:
+	done.call_deferred(RenderingServer.instances_cull_aabb(room, scenario))
+
+
+func _take_standing(ids: PackedInt64Array) -> void:
+	var batches: Dictionary[int, RID] = {}
+	for id in ids:
+		var batch := instance_from_id(id) as MultiMeshInstance3D
+		if batch != null and batch.multimesh != null:
+			batches[id] = batch.multimesh.get_rid()
+	RenderingServer.call_on_render_thread(_find_boxes.bind(batches, _take_boxes.bind(ids)))
+
+
+static func _find_boxes(batches: Dictionary[int, RID], done: Callable) -> void:
+	var boxes: Dictionary[int, AABB] = {}
+	for id in batches:
+		boxes[id] = RenderingServer.multimesh_get_aabb(batches[id])
+	done.call_deferred(boxes)
+
+
+func _take_boxes(boxes: Dictionary[int, AABB], ids: PackedInt64Array) -> void:
+	_standing_sent = false
+	_boxes = boxes
+	_ask_for(ids)
 
 
 ## Weighs these parts in one go: the largest of them stand in the mirror, everything else leaves it.
@@ -445,7 +475,7 @@ func _ask(id: int) -> void:
 	var part := instance_from_id(id) as GeometryInstance3D
 	if part == null or not part.layers & (1 | CaveVault.ROOFED) or not (part is MeshInstance3D or part is MultiMeshInstance3D) or is_ancestor_of(part) or _player.is_ancestor_of(part):
 		return
-	var space: AABB = part.global_transform * part.get_aabb()
+	var space: AABB = part.global_transform * (_boxes[id] if _boxes.has(id) else part.get_aabb())
 	# The engine names some parts wherever they are, the sky above the park among them.
 	if not space.intersects(_wading_room()):
 		return

@@ -1,0 +1,17 @@
+config_version=5
+
+[application]
+
+config/name="drawing-thread-proof"
+config/custom_user_dir_name="drawing-thread-proof"
+config/use_custom_user_dir=true
+run/main_loop_type="SceneTree"
+
+[physics]
+
+common/physics_ticks_per_second=90
+common/physics_interpolation=true
+
+[rendering]
+
+renderer/rendering_method="forward_plus"

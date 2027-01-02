@@ -1,5 +1,6 @@
 extends Node3D
 
+const PaintCopy := preload("res://src/core/paint_copy.gd")
 const Shade := preload("res://src/presentation/site_markers.gdshader")
 const DigFx := preload("res://src/presentation/dig_fx.gd")
 const Arena := preload("res://src/boss/arena.gd")
@@ -302,7 +303,7 @@ func _plume(kind: String, at: Vector3, key: String) -> MeshInstance3D:
 	if row.get("smoke", true):
 		view.mesh = _mesh(kind)
 	# Per-material copy avoids overflowing Godot Compatibility renderer per-instance uniform buffer.
-	var material: ShaderMaterial = _material(kind).duplicate()
+	var material: ShaderMaterial = PaintCopy.of(_material(kind))
 	material.set_shader_parameter("near_alpha", 0.0)
 	material.set_shader_parameter("seed", float(absi(hash(key)) % 1000) / 1000.0)
 	view.material_override = material

@@ -3,12 +3,15 @@ extends RefCounted
 const Kit := preload("res://src/combat/enemy_model_kit.gd")
 const Geo := preload("res://src/combat/projectile.gd")
 const Paint := preload("res://src/core/palette.gd")
+const PartBox := preload("res://src/core/part_box.gd")
 
 var _surface := SurfaceTool.new()
 
 
 class Assembly extends MultiMeshInstance3D:
 	var _poses: Array[Transform3D] = []
+	var _box := AABB()
+	var _moved := true
 
 	func _init(batch: MultiMesh) -> void:
 		multimesh = batch
@@ -16,10 +19,18 @@ class Assembly extends MultiMeshInstance3D:
 
 	func place(index: int, transform_local: Transform3D) -> void:
 		_poses[index] = transform_local
+		_moved = true
 		multimesh.set_instance_transform(index, transform_local)
 
 	func pose(index: int) -> Transform3D:
 		return _poses[index]
+
+	# Round all its pieces as they stand now.
+	func box() -> AABB:
+		if _moved:
+			_box = PartBox.round_all(multimesh.mesh, _poses)
+			_moved = false
+		return _box
 
 
 static func cluster(parent: Node3D, design: String, count: int, light: Color) -> Assembly:
