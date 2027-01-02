@@ -165,6 +165,7 @@ func _init() -> void:
 func _ready() -> void:
 	_game = get_parent().game
 	add_to_group(ScreenCards.GROUP)
+	@warning_ignore("return_value_discarded")
 	get_viewport().size_changed.connect(_keep_side)
 	_install_exchange_input.call_deferred()
 	_game.events.run_started.connect(_on_run_started)

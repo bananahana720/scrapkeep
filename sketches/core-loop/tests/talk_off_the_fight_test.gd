@@ -42,8 +42,14 @@ func _say() -> Rect2:
 	@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "unsafe_call_argument")
 	_bubble._clear_line()
 	_bubble._present("moss", LINE, 1.0)
-	return Rect2(_bubble.position, Vector2(_bubble.size.x, _bubble._body.y)) if _bubble.visible else Rect2()
+	return _words()
 	@warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "unsafe_call_argument")
+
+
+func _words() -> Rect2:
+	@warning_ignore_start("unsafe_property_access", "unsafe_call_argument")
+	return Rect2(_bubble.position, Vector2(_bubble.size.x, _bubble._body.y)) if _bubble.visible else Rect2()
+	@warning_ignore_restore("unsafe_property_access", "unsafe_call_argument")
 
 
 func _run() -> void:
@@ -135,7 +141,7 @@ func _narrower() -> void:
 	for i in 2:
 		await process_frame
 	var screen := root.get_visible_rect()
-	var after := Rect2(_bubble.position, Vector2(_bubble.size.x, _bubble._body.y))
+	var after := _words()
 	_t.check("F5 a picture that narrows under a line on the right keeps its words on it", before.get_center().x > wide.get_center().x
 			and screen.size.x < wide.size.x and _bubble.visible and screen.encloses(after) and after.get_center().x > screen.get_center().x,
 			"picture %s to %s, words %s to %s" % [wide, screen, before, after])
