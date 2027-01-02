@@ -548,14 +548,16 @@ func _repeat_by_seed() -> void:
 	if AppShell.headless() and not wall_clock and not SimClock.ticks:
 		SimClock.ticks = true
 		# A robot that comes some steps after its game finds music that ran by the machine's clock.
-		var presentation: Presentation = game["presentation"] if "presentation" in game else null
-		if presentation != null:
+		if "presentation" in game and game["presentation"] is Presentation:
+			var presentation: Presentation = game["presentation"]
 			var audio: Audio = presentation.audio
 			if audio != null:
 				audio.clock_changed()
-	var run: RunState = game["run"] if "run" in game else null
-	if run != null and run.run_seed_override == null:
-		run.run_seed_override = seed_value
+	# A test's stand-in has a run of another kind.
+	if "run" in game and game["run"] is RunState:
+		var run: RunState = game["run"]
+		if run.run_seed_override == null:
+			run.run_seed_override = seed_value
 
 
 func start(resume := false) -> void:
