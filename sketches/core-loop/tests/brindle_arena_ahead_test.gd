@@ -92,7 +92,7 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-@warning_ignore("return_value_discarded")
+@warning_ignore_start("return_value_discarded")
 func _check_dressing_steps() -> void:
 	var waited := 0
 	while not BowlDress.warm() and waited < WAIT_TICKS_MAX:
@@ -121,6 +121,7 @@ func _check_dressing_steps() -> void:
 		if not strays.has(id) and is_instance_id_valid(id):
 			(instance_from_id(id) as Node).free()
 	BowlDress.drop_ahead()
+@warning_ignore_restore("return_value_discarded")
 
 
 func _check_missing_kit() -> void:
