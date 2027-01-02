@@ -31,6 +31,8 @@ const INVALID_IMPORT = /^valid=false$/m;
 const FIXED_ASSET_TIME = new Date("2025-01-01T00:00:00Z");
 const FETCH_TIMEOUT_MS = 60_000;
 export const MAX_INCREMENTAL_IMPORTS = 20;
+// quirk: no importer reads these project settings, so a cache stays good when only they change.
+const IMPORT_FREE_SECTIONS = new Set(["shader_globals"]);
 const GD_CACHE_HEADER_RE = /^\s*(?:@tool\b|@abstract\b|@icon\b|class_name\b|extends\b)/;
 
 export function godotIdentity(godotBin = resolveGodotBinary()) {
@@ -302,6 +304,19 @@ export function fetchStampCommit(root, sketch = DEFAULT_SKETCH) {
   return hasCommit(root, sha);
 }
 
+export function importSettings(projectText) {
+  let counts = true;
+  return projectText
+    .split(/\r?\n/)
+    .filter((line) => {
+      // quirk: any line that opens with a bracket ends the free section, so an odd header costs an import, never a stale cache.
+      if (/^\s*\[/.test(line))
+        counts = !IMPORT_FREE_SECTIONS.has(/^\[([^\]]+)\]\s*$/.exec(line)?.[1]);
+      return counts;
+    })
+    .join("\n");
+}
+
 function projectChangeReason(root, sketch, stamp) {
   const sha = stampCommit(stamp);
   if (!sha) return "the import stamp names no clean commit";
@@ -312,7 +327,14 @@ function projectChangeReason(root, sketch, stamp) {
   const before = projectAt(sha);
   const now = projectAt("HEAD");
   if (!before || !now) return `git cannot compare project.godot at ${sha.slice(0, 9)} with HEAD`;
-  return before === now ? "" : `project.godot changed since ${sha.slice(0, 9)}`;
+  if (before === now) return "";
+  // quirk: a checkout without blobs has to fetch the older file, so this one git call may use the network.
+  const textOf = (blob) =>
+    gitOptional(["cat-file", "blob", blob], { cwd: root, trim: false, timeout: FETCH_TIMEOUT_MS });
+  const [old, current] = [textOf(before), textOf(now)];
+  return old !== null && current !== null && importSettings(old) === importSettings(current)
+    ? ""
+    : `project.godot changed since ${sha.slice(0, 9)}`;
 }
 
 export function restoreSidecarImports(
