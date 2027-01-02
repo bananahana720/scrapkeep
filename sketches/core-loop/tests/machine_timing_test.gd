@@ -145,13 +145,15 @@ func _from_crouch(kind: String) -> void:
 
 
 func _strike(kind: String) -> void:
-	var machine := _stand(kind)
-	var body: Crew = machine.enemy
 	var row: Dictionary = MachineBody.stock(kind)
+	# The library takes the lateness of a kind once, as the first of it stands.
 	if T.plant_active("--plant-at-once"):
 		var together: PackedFloat32Array = row.get("late", PackedFloat32Array())
 		together.fill(1.0)
 		row.late = together
+		var _packed := row.erase("packed")
+	var machine := _stand(kind)
+	var body: Crew = machine.enemy
 	var poses_of: Dictionary = row.poses
 	var throws := poses_of.has("release")
 	var bones: Skeleton3D = machine.skeleton
