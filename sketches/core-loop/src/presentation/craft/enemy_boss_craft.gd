@@ -1,6 +1,7 @@
 class_name EnemyBossCraft
 extends RefCounted
 
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 const Palette := preload("res://src/core/palette.gd")
 const CraftLookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -766,6 +767,7 @@ static func reward_bone_band_material() -> StandardMaterial3D:
 	mat.metallic = 0.08
 	Palette.surface_grain(mat)
 	mat.next_pass = BakeLook.edge_lift()
+	BodyPixels.mark(mat)
 	_mat_cache[cache_key] = mat
 	return mat
 
