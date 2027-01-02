@@ -79,7 +79,7 @@ func _look(kind: String, machine: MachineBody, enemy: Enemy, yard: Node3D) -> vo
 	var mesh: ArrayMesh = MachineBody.stock(kind).shadow
 	_plant(kind, skin, mesh)
 	var bodies := _bodies(skin)
-	var one := t.check("%s: one body casts for the skin" % kind, bodies.size() == 1 and (bodies[0] as VisualInstance3D).get_base() == mesh.get_rid() and (bodies[0] as Node3D).is_visible_in_tree(), "%d bodies" % bodies.size())
+	var one := t.check("%s: one body casts for the skin" % kind, bodies.size() == 1 and bodies[0].get_base() == mesh.get_rid() and bodies[0].is_visible_in_tree(), "%d bodies" % bodies.size())
 	t.check("%s: the skin does not cast" % kind, skin.cast_shadow == OFF)
 	# What turns it on and off is looked at by itself below.
 	skin.cast_shadow = OFF
@@ -123,11 +123,17 @@ func _look(kind: String, machine: MachineBody, enemy: Enemy, yard: Node3D) -> vo
 func _look_at_mesh(kind: String, seen: Mesh, mesh: ArrayMesh) -> void:
 	var was := _measured(seen)
 	var now := _measured(mesh)
-	var off := maxf((was.box.position - now.box.position).abs()[(was.box.position - now.box.position).abs().max_axis_index()], (was.box.end - now.box.end).abs()[(was.box.end - now.box.end).abs().max_axis_index()])
+	var old_box: AABB = was.box
+	var new_box: AABB = now.box
+	var old_shares: PackedFloat64Array = was.shares
+	var new_shares: PackedFloat64Array = now.shares
+	var low := (old_box.position - new_box.position).abs()
+	var high := (old_box.end - new_box.end).abs()
+	var off := maxf(low[low.max_axis_index()], high[high.max_axis_index()])
 	t.check("%s: the shadow is as large as the skin" % kind, off <= OFF_BY_M, "%.1f mm off" % (off * 1000.0))
 	var most := 0.0
-	for bone: int in was.shares.size():
-		most = maxf(most, absf(was.shares[bone] - now.shares[bone]))
+	for bone: int in old_shares.size():
+		most = maxf(most, absf(old_shares[bone] - new_shares[bone]))
 	t.check("%s: each bone carries as much of the shadow" % kind, most <= OFF_BY_SHARE, "%.2f %% off" % (most * 100.0))
 	var steps := _steps(mesh)
 	var cheap := _triangles_at(steps, FAR_M)
@@ -179,8 +185,12 @@ func _loosen(kind: String, skin: MeshInstance3D, plant: String) -> void:
 		skin.remove_meta(MachineShadow.LINK)
 
 
-static func _bodies(skin: Node) -> Array:
-	return skin.get_children().filter(func(child: Node) -> bool: return is_instance_of(child, MachineShadow))
+static func _bodies(skin: Node) -> Array[VisualInstance3D]:
+	var out: Array[VisualInstance3D] = []
+	for child in skin.get_children():
+		if is_instance_of(child, MachineShadow):
+			out.append(child as VisualInstance3D)
+	return out
 
 
 static func _is_empty(words: String) -> bool:

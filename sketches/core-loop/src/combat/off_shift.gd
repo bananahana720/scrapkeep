@@ -334,6 +334,7 @@ func _settle_in(art: Node3D) -> void:
 	for view in art.find_children("*", "GeometryInstance3D", true, false):
 		view.visibility_range_end = SIGHT_M
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		@warning_ignore("return_value_discarded")
 		MachineShadow.turn(view, false)
 		_skin.append(view)
 		view.set_instance_shader_parameter(&"inst_lamp", -1.0)

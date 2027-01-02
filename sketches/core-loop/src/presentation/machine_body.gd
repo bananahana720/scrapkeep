@@ -372,9 +372,10 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	var scene := (row.scene as PackedScene).instantiate()
 	body.skeleton = scene.find_child("Skeleton3D", true, false)
 	body._seat = body.skeleton.position
-	body.skin = scene.find_child("Machine*", true, false) as MeshInstance3D
+	var own_skin := scene.find_child("Machine*", true, false) as MeshInstance3D
+	body.skin = own_skin
 	body.add_child(scene)
-	_dress(body.skin)
+	_dress(own_skin)
 	body._wear_number(_crew_number(kind_name, parent))
 	body._head_bone = body.skeleton.find_bone(HEAD)
 	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
@@ -382,7 +383,7 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body._give_bone = body.skeleton.find_bone(String(GIVES_WAY.get(kind_name, "")))
 	body._add_sockets()
 	parent.add_child(body)
-	MachineShadow.stand_in(body.skin, row.shadow)
+	MachineShadow.stand_in(own_skin, row.shadow)
 	body.settle()
 	return body
 

@@ -1,3 +1,4 @@
+@warning_ignore_start("return_value_discarded")
 extends SceneTree
 
 # Makes the shape that casts the shadow of each crew machine, beside its model. Run it again when a machine's model changes:
