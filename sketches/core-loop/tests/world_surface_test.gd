@@ -91,6 +91,7 @@ func _initialize() -> void:
 	t.check("they come back bit by bit", ruts_gone.call(12, -20) > 0.2 and ruts_gone.call(12, -20) < 0.8)
 	t.eq("and further off they are all there", ruts_gone.call(-18, -20), 0.0)
 	_check_scan_sizes()
+	_check_scan_levels()
 	t.eq("every shader on the shared rock code compiles", _broken_shaders(), [])
 	quit(t.verdict())
 
@@ -108,6 +109,22 @@ func _check_scan_sizes() -> void:
 			slices.load(path + ".import")
 			var grid := Vector2(slices.get_value("params", "slices/horizontal"), slices.get_value("params", "slices/vertical"))
 			t.eq("%s has layers of the size surfaces.json gives it" % path.get_file(), sheet / grid, Vector2.ONE * table.sizes.get(stack, table.size))
+
+
+# A fixed level is another number of pixels once a stack changes size. 0 is the whole scan, 12 always ends at the last level.
+func _check_scan_levels() -> void:
+	var read := RegEx.create_from_string("textureLod\\(\\s*world_(?:ah|nr)\\s*,\\s*\\w*(\\((?:[^()]|(?1))*\\))?\\s*,\\s*([\\d.]+)\\s*\\)")
+	var levels := 0
+	var fixed := []
+	for folder: String in ["res://assets/shaders", "res://assets/park"]:
+		for file in DirAccess.get_files_at(folder):
+			if file.get_extension() in ["gdshader", "gdshaderinc"]:
+				for found in read.search_all(FileAccess.get_file_as_string(folder.path_join(file))):
+					levels += 1
+					if found.get_string(2).to_float() > 0.0 and found.get_string(2).to_float() < 12.0:
+						fixed.append("%s: %s" % [file, found.get_string()])
+	t.check("shaders that read a scan at a level of their own are found", levels > 0, "%d" % levels)
+	t.eq("none reads a scan at a level that hangs on its size", fixed, [])
 
 
 # A shader that fails to compile has no uniforms, so one is added to each to ask for.
