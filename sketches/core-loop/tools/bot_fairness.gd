@@ -149,11 +149,7 @@ func _scan(mark: bool) -> Array:
 			var t = node.telegraph()
 			if t != null:
 				_add(out, ids, t, String(node.get("kind")), ball, mark)
-			# A Warden with a machine of his own has signs of his own.
-			var machine: Variant = node.get("mount_driver")
-			if machine is Object and machine.has_method("telegraphs") and not node.is_dead():
-				for row: Dictionary in machine.telegraphs(node, ball):
-					_add_row(out, ids, row["id"], "world", String(node.get("kind")), row["covers"], mark)
+			_add_machine(out, ids, node, ball, mark)
 	for child in game.get_children():
 		if child.is_queued_for_deletion():
 			continue
@@ -183,6 +179,16 @@ func _scan(mark: bool) -> Array:
 				if not ids.has(id):
 					stood.erase(id)
 	return out
+
+
+# A Warden with a machine of his own has signs of his own.
+func _add_machine(out: Array, ids: Dictionary, warden: Node, ball: Vector3, mark: bool) -> void:
+	var machine: Object = warden.get("mount_driver")
+	if machine == null or not machine.has_method("telegraphs") or warden.call("is_dead"):
+		return
+	var rows: Array = machine.call("telegraphs", warden, ball)
+	for row: Dictionary in rows:
+		_add_row(out, ids, row["id"], "world", str(warden.get("kind")), row["covers"], mark)
 
 
 func _add(out: Array, ids: Dictionary, t: Object, owner: String, ball: Vector3, mark: bool, attack := "") -> void:
