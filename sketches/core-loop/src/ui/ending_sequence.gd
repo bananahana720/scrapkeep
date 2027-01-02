@@ -210,6 +210,7 @@ func _build_stage() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.name = "EndingSun"
 	_sun.shadow_enabled = true
+	_sun.shadow_blur = preload("res://src/presentation/graphics_preset.gd").SUN_BLUR
 	_sun.directional_shadow_max_distance = 90.0
 	_scene.add_child(_sun)
 

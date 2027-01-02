@@ -71,6 +71,8 @@ func _target_checks() -> void:
 	check(Preset.apply("target") and not env.sdfgi_enabled and not env.ssil_enabled and not env.volumetric_fog_enabled, "target removes global veil and unqualified GI")
 	check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and is_equal_approx(sun.light_angular_distance, 0.0), "target restores high shadow filtering")
 	check(not sun.directional_shadow_blend_splits, "a pixel reads the sun's shadow in one ring, not in both")
+	var soft: int = ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality")
+	check(soft == RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM and is_equal_approx(sun.shadow_blur, Preset.SUN_BLUR), "the sun's shadow is read eight times and stays as soft as with sixteen")
 	check(WorldLook.ROWS[1].sun_rotation == Vector3(-36, -55, 0) and sun.rotation_degrees.is_equal_approx(Vector3(-36, -55, 0)), "target pins the play-shadow sun elevation and direction")
 	check(sun.directional_shadow_max_distance == 180.0 and is_equal_approx(sun.shadow_normal_bias, 0.65) and is_equal_approx(sun.directional_shadow_split_1, 0.18), "target pins proven shadow reach, bias and split")
 	var spillway: Dictionary = WorldLook.ROWS[1]

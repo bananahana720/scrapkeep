@@ -734,6 +734,7 @@ func _build_show() -> void:
 	sun.light_color = WorldLook.TITLE.sun_color
 	sun.light_energy = WorldLook.TITLE.sun_energy
 	sun.shadow_enabled = GraphicsPreset.current != "low"
+	sun.shadow_blur = GraphicsPreset.SUN_BLUR
 	sun.directional_shadow_max_distance = 30.0
 	_show.add_child(sun)
 	var fill := DirectionalLight3D.new()
