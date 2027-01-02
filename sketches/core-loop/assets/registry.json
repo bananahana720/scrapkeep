@@ -70924,6 +70924,13 @@
    }
   },
   {
+   "id": "salvage_slag_crust_mask.png",
+   "path": "res://assets/textures/pbr/salvage_slag_crust_mask.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/world/kiln_stuff.gd"
+  },
+  {
    "id": "w1_brick_albedo.png",
    "path": "res://assets/textures/pbr/w1_brick_albedo.png",
    "class": "texture",
@@ -77917,6 +77924,7 @@
   "sable_gear_n.webp",
   "sable_stake",
   "salvage_heroes_sheet.jpg",
+  "salvage_slag_crust_mask.png",
   "sand_ground_albedo",
   "sand_ground_ao",
   "sand_ground_height",

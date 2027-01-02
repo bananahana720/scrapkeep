@@ -27,6 +27,13 @@
    "class": "texture",
    "ships": true,
    "loader": "res://assets/materials/craft/scorched_concrete.tres"
+  },
+  {
+   "id": "salvage_slag_crust_mask.png",
+   "path": "res://assets/textures/pbr/salvage_slag_crust_mask.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/world/kiln_stuff.gd"
   }
  ]
 }
