@@ -501,11 +501,13 @@ func _along(ring: Ring, delta: float, sight: Vector3) -> Vector3:
 
 
 ## The press that threw a machine fires nothing for a moment. Held for longer, it counts as a press of the gun from then on.
+## A second press is meant for the gun and ends the quiet at once.
 ## A throw by any other move leaves the gun alone, or a charge under way would go off or be lost.
 func quiet_the_gun() -> void:
 	if _thrown_at == -INF:
 		return
-	if _clock - _thrown_at < QUIET_S:
+	var again := player.intent.fire_pressed and _clock > _thrown_at
+	if _clock - _thrown_at < QUIET_S and not again:
 		player.hold_fire()
 		return
 	_thrown_at = -INF
