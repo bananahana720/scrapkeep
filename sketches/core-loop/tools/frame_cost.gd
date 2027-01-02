@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Preset := preload("res://src/presentation/graphics_preset.gd")
 const Game := preload("res://src/game.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -25,6 +26,24 @@ const SETTLE := 3
 # several pictures and the fewest count; what comes and goes stands in "blinking_triangles" of the whole.
 const COUNTED := 4
 const ATTEMPTS := 4
+# Cheaper ways to draw the whole picture. With "looks" in the target file each is timed in turns with what the game does.
+const LOOKS := {
+	"edges: off": {"msaa": Viewport.MSAA_DISABLED},
+	"edges: 2 samples": {"msaa": Viewport.MSAA_2X},
+	"edges: 2 samples and SMAA": {"msaa": Viewport.MSAA_2X, "screen_aa": Viewport.SCREEN_SPACE_AA_SMAA},
+	"edges: SMAA alone": {"msaa": Viewport.MSAA_DISABLED, "screen_aa": Viewport.SCREEN_SPACE_AA_SMAA},
+	"edges: FXAA alone": {"msaa": Viewport.MSAA_DISABLED, "screen_aa": Viewport.SCREEN_SPACE_AA_FXAA},
+	"corner shade: off": {"ssao": false},
+	"corner shade: low": {"ssao_quality": RenderingServer.ENV_SSAO_QUALITY_LOW},
+	"corner shade: very low": {"ssao_quality": RenderingServer.ENV_SSAO_QUALITY_VERY_LOW},
+	"corner shade: low, one blur": {"ssao_quality": RenderingServer.ENV_SSAO_QUALITY_LOW, "ssao_blur": 1},
+	"sun shadows: off": {"sun": false},
+	"sun shadows: medium edge": {"filter": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM},
+	"sun shadows: low edge": {"filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW},
+	"sun shadows: very low edge": {"filter": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW},
+	"sun shadows: no blend": {"blend": false},
+}
+const ROUNDS := 7
 const KEYS := ["draws", "triangles", "shadow_draws", "shadow_triangles", "canvas_draws", "gpu_ms", "render_cpu_ms",
 	"frame_ms"]
 
@@ -38,6 +57,7 @@ var _stage: int
 var _frames: int
 var _viewport: RID
 var _dearest: Array[Dictionary] = []
+var _shining: Array = []
 
 
 func _init(tree: SceneTree, game: Game, stage: int, frames: int) -> void:
@@ -85,6 +105,50 @@ func take_apart() -> void:
 		row.merge({"stop": _dearest[i].stop, "turn": _dearest[i].turn})
 		pictures.append(row)
 	report.pictures = pictures
+
+
+# The picture stands still. Each look is drawn in turns with today's, so what slows the whole computer slows both.
+func compare() -> void:
+	_tree.paused = true
+	var _whole := await _count(CALM)
+	var rows := {}
+	for look: String in LOOKS:
+		# The first pictures of a look may wait for the driver.
+		_wear(LOOKS[look])
+		_whole = await _count(CALM)
+		var old: Array[float] = []
+		var new: Array[float] = []
+		var saved: Array[float] = []
+		for turn in ROUNDS:
+			_wear({})
+			old.append(_time_of(await _count(_frames)))
+			_wear(LOOKS[look])
+			new.append(_time_of(await _count(_frames)))
+			saved.append(old[-1] - new[-1])
+		_wear({})
+		rows[look] = {"old_ms": old.duplicate(), "new_ms": new.duplicate(), "saved_ms": _middle(saved), "saved_least_ms": saved[1], "saved_most_ms": saved[-2]}
+	report.looks = rows
+
+
+# Without a clock for the graphics card the whole picture's time has to do.
+static func _time_of(row: Dictionary) -> float:
+	return row.gpu_ms + row.render_cpu_ms if row.gpu_ms > 0.0 else row.frame_ms
+
+
+# What is not named is as the game's high setting has it.
+func _wear(look: Dictionary) -> void:
+	var high: Dictionary = Preset.HIGH
+	_tree.root.msaa_3d = look.get("msaa", high.msaa)
+	_tree.root.screen_space_aa = look.get("screen_aa", Viewport.SCREEN_SPACE_AA_DISABLED)
+	for holder: WorldEnvironment in _tree.root.find_children("*", "WorldEnvironment", true, false):
+		holder.environment.ssao_enabled = look.get("ssao", high.ssao)
+	RenderingServer.environment_set_ssao_quality(look.get("ssao_quality", high.ssao_quality), true, 0.5, look.get("ssao_blur", 2), 50.0, 300.0)
+	RenderingServer.directional_soft_shadow_filter_set_quality(look.get("filter", ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality")))
+	if _shining.is_empty():
+		_shining = _suns()
+	for sun: DirectionalLight3D in _shining:
+		sun.shadow_enabled = look.get("sun", true)
+		sun.directional_shadow_blend_splits = look.get("blend", true)
 
 
 func _picture() -> Dictionary:

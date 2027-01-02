@@ -48,9 +48,10 @@ const rides = [
 
 export function options(argv) {
   const { values: v } = parseCliArgs(argv, {
-    flags: ["dry-run", "keep-state", "ride", "any-card", "counts-only"],
+    flags: ["dry-run", "keep-state", "ride", "any-card", "counts-only", "looks"],
     values: ["only", "passes", "warmup-s", "sample-s", "out", "max-load", "census-frames"],
   });
+  if (v.looks && v["counts-only"]) throw new Error("Looks differ in time only: they need a card");
   const ride = v.ride || v["counts-only"];
   const known = ride ? rides : targets;
   const ids = v.only?.split(",") ?? known.map((t) => t.id);
@@ -78,6 +79,7 @@ export function options(argv) {
     targets: selected.map((t) => ({
       ...t,
       ...(ride ? { census_frames: censusFrames } : {}),
+      ...(ride && v.looks ? { looks: true } : {}),
       ...(anyCard ? { any_card: true } : {}),
       ...(v["counts-only"] ? { counts_only: true } : {}),
     })),
@@ -496,6 +498,17 @@ function pictureMarkdown(picture, times) {
   return rows;
 }
 
+const looksTable = (looks) => [
+  "",
+  "| Drawn another way | Today ms | So ms | Saved ms | Saved in most turns |",
+  "|---|---:|---:|---:|---:|",
+  ...Object.entries(looks).map(([name, row]) => {
+    const middle = (values) => median(values.toSorted((a, b) => a - b)).toFixed(2);
+    const range = `${row.saved_least_ms.toFixed(2)} to ${row.saved_most_ms.toFixed(2)}`;
+    return `| ${name} | ${middle(row.old_ms)} | ${middle(row.new_ms)} | ${row.saved_ms.toFixed(2)} | ${range} |`;
+  }),
+];
+
 export function costMarkdown({ passes }) {
   const rows = [];
   const samples = Object.assign({}, ...passes.map((pass) => pass.results).reverse());
@@ -506,7 +519,8 @@ export function costMarkdown({ passes }) {
       ? `${Math.round(1000 / sample.p50_ms)} FPS, middle ${sample.p50_ms.toFixed(1)} ms, slowest 1 % from ${sample.p99_ms.toFixed(1)} ms, ${sample.physics_step_ms.toFixed(2)} ms of calculation per step.`
       : "Drawn without a card: counts only, no times.";
     rows.push("", `## ${id}`, "", `${speed} Textures ${Math.round(sample.texture_mb)} MB.`);
-    for (const picture of sample.cost.pictures) rows.push(...pictureMarkdown(picture, times));
+    if (sample.cost.looks) rows.push(...looksTable(sample.cost.looks));
+    for (const picture of sample.cost.pictures ?? []) rows.push(...pictureMarkdown(picture, times));
   }
   return rows;
 }

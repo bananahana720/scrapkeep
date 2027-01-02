@@ -544,7 +544,10 @@ func _sample() -> void:
 	var drawn_frames := Engine.get_frames_drawn() - drawn
 	var black := _black_share() if ride and not spec.get("counts_only", false) else 0.0
 	if ride:
-		await cost.take_apart()
+		if spec.get("looks", false):
+			await cost.compare()
+		else:
+			await cost.take_apart()
 	var file := FileAccess.open(output, FileAccess.WRITE)
 	if file == null:
 		_fail("cannot write " + output)
