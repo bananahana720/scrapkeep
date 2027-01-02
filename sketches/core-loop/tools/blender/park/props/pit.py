@@ -747,9 +747,15 @@ def ore_car(p, v, rng):
     for y in (-0.6, 0.6):
         p.box((4.2, 0.12, 0.14), (-0.2, y, 0.23), C["rust"], style="hard_smooth")
     car = []
-    bed = [(-0.95, 0.75), (0.95, 0.75), (0.45, -0.55), (-0.45, -0.55)]
-    car += p.prism(bed, 2.6, (0, 0, 1.55), mix(C["iron"], C["rust"], 0.35), rot=(math.pi / 2, 0, math.pi / 2), style="hard_smooth")
-    car += p.prism([(x * 0.84, y * 0.84 + 0.08) for x, y in bed], 2.64, (0, 0, 1.6), C["charcoal"], rot=(math.pi / 2, 0, math.pi / 2), style="hard")
+    # A tub of walls and a floor with a dark lining, so that one looks into it from above and when it lies on its side.
+    paint = mix(C["iron"], C["rust"], 0.35)
+    outer, inner, lining = (((-t, 0.75), (-b, y), (b, y), (t, 0.75)) for t, b, y in ((0.95, 0.45, -0.55), (0.83, 0.39, -0.43), (0.79, 0.36, -0.39)))
+    for out, inside, color, style in ((outer, inner, paint, "hard_smooth"), (inner, lining, C["charcoal"], "hard")):
+        for k in range(3):
+            car += p.prism([out[k], out[k + 1], inside[k + 1], inside[k]], 2.36, (0, 0, 1.55), color, rot=(math.pi / 2, 0, math.pi / 2), style=style)
+    for side in (-1, 1):
+        for outline, depth, x, color, style in ((outer, 0.12, 1.24, paint, "hard_smooth"), (lining, 0.04, 1.16, C["charcoal"], "hard")):
+            car += p.prism(outline, depth, (side * x, 0, 1.55), color, rot=(math.pi / 2, 0, math.pi / 2), style=style)
     for x in (-1.32, 1.32):
         car += p.box((0.16, 2.0, 0.22), (x, 0, 2.27), C["iron_light"], style="hard_smooth")
     car += p.box((2.8, 1.1, 0.24), (0, 0, 0.8), C["iron"], style="hard_smooth")

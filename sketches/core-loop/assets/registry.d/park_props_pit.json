@@ -2948,21 +2948,21 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_car variant a LOD0 (13980 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; polished and baked."
+    "notes": "ore_car variant a LOD0 (14844 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -2.9299,
+     -2.931,
      0,
      -3.4705
     ],
     "max": [
-     2.9299,
+     2.931,
      2.0863,
      3.4705
     ],
     "size": [
-     5.8598,
+     5.862,
      2.0863,
      6.941
     ]
@@ -2976,21 +2976,21 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_car variant a LOD1 (6990 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "ore_car variant a LOD1 (7422 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -2.9299,
+     -2.931,
      0,
      -3.4727
     ],
     "max": [
-     2.9299,
+     2.931,
      2.0848,
      3.4705
     ],
     "size": [
-     5.8598,
+     5.862,
      2.0848,
      6.9432
     ]
@@ -3004,22 +3004,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_car variant a LOD2 (2096 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "ore_car variant a LOD2 (2226 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -2.9154,
+     -2.9242,
      0,
      -3.4718
     ],
     "max": [
-     2.9185,
-     2.0771,
+     2.9196,
+     2.0766,
      3.4699
     ],
     "size": [
-     5.8339,
-     2.0771,
+     5.8438,
+     2.0766,
      6.9417
     ]
    }
@@ -3032,7 +3032,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_car variant b LOD0 (11564 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; polished and baked."
+    "notes": "ore_car variant b LOD0 (12428 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -3060,7 +3060,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_car variant b LOD1 (5782 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "ore_car variant b LOD1 (6214 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -3070,13 +3070,13 @@
     ],
     "max": [
      3.0145,
-     2.6578,
-     2.471
+     2.6616,
+     2.4677
     ],
     "size": [
      6.029,
-     2.6578,
-     4.9387
+     2.6616,
+     4.9354
     ]
    }
   },
@@ -3088,7 +3088,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "ore_car variant b LOD2 (1734 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "ore_car variant b LOD2 (1864 tris): A side-dump ore car that jumped its stub of track on the last haul and spilled across the bench. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -3098,12 +3098,12 @@
     ],
     "max": [
      3.023,
-     2.6489,
+     2.659,
      2.461
     ],
     "size": [
      6.0356,
-     2.6489,
+     2.659,
      4.9252
     ]
    }
