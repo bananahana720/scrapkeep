@@ -451,7 +451,7 @@ func _snapshot(source: Node, parent: Node3D, root := false) -> void:
 		mesh.mesh = source.mesh
 		mesh.skin = source.skin
 		mesh.skeleton = source.skeleton
-		mesh.lod_bias = source.lod_bias
+		mesh.lod_bias = (source as MeshInstance3D).lod_bias
 		if mesh.mesh != null:
 			for i in mini(mesh.mesh.get_surface_count(), source.get_surface_override_material_count()):
 				var material: Material = source.get_surface_override_material(i)

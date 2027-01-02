@@ -82,9 +82,10 @@ func _look(pilot: String, craft: CraftBall, figure: Node3D) -> void:
 	var whole: Array[String] = []
 	var sum := 0
 	for pair: Array in pairs:
-		for i: int in pair[1].mesh.get_surface_count():
-			var steps := _steps(pair[1], i)
-			sum += _triangles_at(pair[1], steps, PLAY_M)
+		var body: ShadowBody = pair[1]
+		for i: int in body.mesh.get_surface_count():
+			var steps := _steps(body, i)
+			sum += _triangles_at(body, steps, PLAY_M)
 			if steps.size() == 1 and steps[0].y > SMALL:
 				whole.append("%s %d" % [pair[0].name, i])
 	t.check("%s: each large body has lower steps of detail" % pilot, whole.is_empty(), ", ".join(whole))
@@ -93,12 +94,12 @@ func _look(pilot: String, craft: CraftBall, figure: Node3D) -> void:
 
 
 func _look_at_coats(pilot: String, pairs: Array, figure: Node3D) -> void:
-	var idle := pairs.filter(func(pair: Array) -> bool: return not pair[1].is_processing())
+	var idle := pairs.filter(func(pair: Array) -> bool: return _idle(pair[1]))
 	t.check("%s: a body with nothing to copy costs no script time" % pilot, idle.size() >= LEAST_IDLE, "%d of %d idle" % [idle.size(), pairs.size()])
 	PilotReactions.apply_morph_weights(figure, {SHAPE: 1.0})
 	_pass_a_frame(pairs)
-	var shaped := pairs.filter(func(pair: Array) -> bool: return pair[0].find_blend_shape_by_name(SHAPE) >= 0)
-	t.check("%s: the body takes the face of its part" % pilot, not shaped.is_empty() and shaped.all(func(pair: Array) -> bool: return pair[1].get_blend_shape_value(pair[1].find_blend_shape_by_name(SHAPE)) == 1.0))
+	var shaped := pairs.filter(func(pair: Array) -> bool: return _shape(pair[0]) >= 0)
+	t.check("%s: the body takes the face of its part" % pilot, not shaped.is_empty() and shaped.all(func(pair: Array) -> bool: return _blinks(pair[1])))
 	for wind: Wind in figure.find_children(Wind.NODE_NAME, "SkeletonModifier3D", true, false):
 		wind.step(1.0, Vector3.FORWARD * RACE_MPS)
 	_pass_a_frame(pairs)
@@ -106,11 +107,13 @@ func _look_at_coats(pilot: String, pairs: Array, figure: Node3D) -> void:
 	var still := 0
 	var coats := 0
 	for pair: Array in pairs:
-		for i: int in pair[1].mesh.get_surface_count():
-			var hair := pair[0].get_surface_override_material(i) as ShaderMaterial
+		var part: MeshInstance3D = pair[0]
+		var body: ShadowBody = pair[1]
+		for i: int in body.mesh.get_surface_count():
+			var hair := part.get_surface_override_material(i) as ShaderMaterial
 			if hair == null or hair.shader != Surface.FUR:
 				continue
-			var coat := pair[1].get_surface_override_material(i) as ShaderMaterial
+			var coat := body.get_surface_override_material(i) as ShaderMaterial
 			coats += 1
 			loose += int(coat.shader != Surface.FUR_SHADOW or coat.get_shader_parameter("middle") != AT or coat.get_shader_parameter("reach") != CraftBall.PILOT_REACH)
 			still += int(coat.get_shader_parameter("drift") != hair.get_shader_parameter("drift"))
@@ -122,17 +125,32 @@ func _look_at_coats(pilot: String, pairs: Array, figure: Node3D) -> void:
 		_pass_a_frame(pairs)
 		var stiff: Array[String] = []
 		for pair: Array in shaped:
-			for shape: int in pair[0].get_blend_shape_count():
-				if not is_equal_approx(pair[0].get_blend_shape_value(shape), pair[1].get_blend_shape_value(shape)):
-					stiff.append(pair[0].mesh.get_blend_shape_name(shape))
+			var part: MeshInstance3D = pair[0]
+			var body: ShadowBody = pair[1]
+			for shape: int in part.get_blend_shape_count():
+				if not is_equal_approx(part.get_blend_shape_value(shape), body.get_blend_shape_value(shape)):
+					stiff.append((part.mesh as ArrayMesh).get_blend_shape_name(shape))
 		t.check("%s: ears and scarf tails fly in the shadow too" % pilot, not shaped.is_empty() and stiff.is_empty(), ", ".join(stiff))
+
+
+static func _shape(view: MeshInstance3D) -> int:
+	return view.find_blend_shape_by_name(SHAPE)
+
+
+static func _blinks(body: ShadowBody) -> bool:
+	return body.get_blend_shape_value(_shape(body)) == 1.0
+
+
+static func _idle(body: ShadowBody) -> bool:
+	return not body.is_processing()
 
 
 # What the engine does each frame for a body that asked for it.
 static func _pass_a_frame(pairs: Array) -> void:
 	for pair: Array in pairs:
-		if pair[1].is_processing():
-			pair[1].follow()
+		var body: ShadowBody = pair[1]
+		if body.is_processing():
+			body.follow()
 
 
 func _plant(parts: Array) -> void:
@@ -200,7 +218,8 @@ static func _steps(view: MeshInstance3D, surface: int) -> Array[Vector2]:
 	var out: Array[Vector2] = [Vector2(0.0, held.index_count / 3.0)]
 	var bytes := 2 if held.vertex_count <= 65536 else 4
 	for step: Dictionary in held.get("lods", []):
-		out.append(Vector2(step.edge_length, step.index_data.size() / bytes / 3.0))
+		var data: PackedByteArray = step.index_data
+		out.append(Vector2(step.edge_length, data.size() / (bytes * 3.0)))
 	return out
 
 

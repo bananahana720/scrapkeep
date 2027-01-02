@@ -23,7 +23,7 @@ static func reset_for_tests() -> void:
 # `plain_shadow`: every layer of fur would cast, for a shade nobody can tell from that of one coat.
 static func dress(model: Node3D, art: Dictionary, look := {}, plain_shadow := false) -> Dictionary:
 	var out := {}
-	for view in model.find_children("*", "MeshInstance3D", true, false):
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var names := _surface_names(view.mesh)
 		if not names.has("fur") and not names.has("gear"):
 			continue
@@ -41,9 +41,10 @@ static func dress(model: Node3D, art: Dictionary, look := {}, plain_shadow := fa
 			mats.append(mat)
 			out[grown.names[i]] = mat
 			if grown.names[i] == "fur":
-				coats[i] = ShaderMaterial.new()
-				coats[i].shader = FUR_SHADOW
-				coats[i].set_shader_parameter("fur_flow", art.fur_f)
+				var coat := ShaderMaterial.new()
+				coat.shader = FUR_SHADOW
+				coat.set_shader_parameter("fur_flow", art.fur_f)
+				coats[i] = coat
 		view.set_meta("_dressed_mats", mats)
 		if plain_shadow:
 			ShadowBody.stand_in(view, whole, coats)
