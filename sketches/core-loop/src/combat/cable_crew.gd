@@ -118,6 +118,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 	var aim := _lead_aim(to_ball)
 	_facing(aim)
 	var lane := _commit_lane(Threat.Type.LANE, global_position, aim, lane_length, lane_width) as Telegraph
+	lane.body_mps = lane_length / BITE_S
 	lane.run_body(0.0, HEAD_REACH)
 	return lane
 

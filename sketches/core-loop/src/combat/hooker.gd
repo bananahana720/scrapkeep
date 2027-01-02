@@ -191,7 +191,9 @@ func _pose() -> void:
 
 # The machine carries its harpoon at the end of its arm.
 func line_from() -> Vector3:
-	return super() if machine == null else machine.part_at("HookerHarpoon")
+	if machine == null:
+		return super()
+	return machine.call(&"part_at", "HookerHarpoon")
 
 
 func _wants_behind_whip(to_ball: Vector3) -> bool:

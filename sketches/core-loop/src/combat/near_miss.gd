@@ -178,6 +178,7 @@ func step(delta: float) -> void:
 			var descriptor: Dictionary = node.descriptor()
 			w.is_wave = _front_wave(node, descriptor)
 			w.has_run_body = descriptor.get("form") == "lane" and node.has_method("run_body")
+			w.pace = float(descriptor.get("body_mps", BODY_MPS))
 			_watch[node] = w
 			node.tree_exiting.connect(_on_exiting.bind(w), CONNECT_ONE_SHOT)
 		if w.done and not w.has_run_body:
@@ -275,7 +276,7 @@ func will_meet(mark: Node, within_s := LED_S, known_s := -1.0) -> Dictionary:
 	if known_s < 0.0 and float(d.get("progress", 0.0)) <= PACE_KNOWN and float(mark.get("warn_seconds")) <= 0.0:
 		return {}
 	if _front_of(d) < INF:
-		left += maxf(_lane_along(_rolled(at, course, left), d) - _front_of(d), 0.0) / (w.pace if w != null else BODY_MPS)
+		left += maxf(_lane_along(_rolled(at, course, left), d) - _front_of(d), 0.0) / (w.pace if w != null else float(d.get("body_mps", BODY_MPS)))
 	if left > within_s:
 		return {}
 	var then := _rolled(at, course, left)

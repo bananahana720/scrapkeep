@@ -261,6 +261,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 		_swoop_to = _swoop_from + _swoop_dir * SWOOP_LENGTH
 		_swoop_hit = false
 		var lane := _commit_lane(Threat.Type.LANE, global_position, _swoop_dir, SWOOP_LENGTH, SWOOP_WIDTH, 4.0) as Telegraph
+		lane.body_mps = SWOOP_LENGTH / SWOOP_LIVE
 		lane.run_body(0.0, SWOOP_REACH)
 		return lane
 	warn_seconds = PRIMARY_WARN

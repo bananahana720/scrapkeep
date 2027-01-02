@@ -153,7 +153,7 @@ func _drop() -> void:
 
 
 func _flown() -> float:
-	return _unit.call(&"flown")
+	return (_unit as Node3D).call(&"flown")
 
 
 func _go_home(whips: bool) -> void:

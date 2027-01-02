@@ -284,6 +284,16 @@ func _meets(hz: int) -> void:
 		mark = _thrown(row[1], 5.0, 1.6)
 		_t.check("%d Hz, a throw %s: not met" % [hz, row[0]], _met(watch, mark, 1.6).is_empty())
 		mark.free()
+	# 24 m down the lane, half a second's flight: the blow is there 1.5 s from now, not the second that an unknown body takes.
+	ball.course = Vector3.ZERO
+	ball.at = Vector3(24.0, 1.0, 0.0)
+	mark = Telegraph.secondary_lane(_world, _ground, Threat.Type.LANE, Vector3.ZERO, Vector3.RIGHT, 30.0, 3.0, 1.0)
+	mark.set("body_mps", 48.0)
+	mark.run_body(0.0, 1.6)
+	_t.near("%d Hz, a body that said its speed: the time to the blow is right before it leaves" % hz, _met(watch, mark, 3.0).get("left", -1.0), 1.5, 0.001)
+	mark.free()
+	ball.course = Vector3(34.0, 0.0, 0.0)
+	ball.at = BALL
 	# Half a second from now the ball is 17 m on.
 	mark = _thrown(Vector3(17.0, 0.0, 0.0), 5.0, 1.6)
 	_t.check("%d Hz: by its own time this mark is not met" % hz, _met(watch, mark, 1.6).is_empty())

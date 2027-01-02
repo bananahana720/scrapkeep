@@ -61,6 +61,8 @@ var lands_on_live := true
 var lands_dry := false
 var _body_m := 0.0
 var _body_reach := -1.0
+# How fast its body will run, for who asks before it has left. 0 where nobody said.
+var body_mps := 0.0
 var _driven := false
 var _lamplit := false
 var _dark := false
@@ -425,6 +427,8 @@ func descriptor() -> Dictionary:
 			if _body_reach >= 0.0:
 				d["body_m"] = _body_m
 				d["body_reach"] = _body_reach
+				if body_mps > 0.0:
+					d["body_mps"] = body_mps
 	if aerial:
 		d["aerial"] = true
 	if type == Threat.Type.WAVE:
