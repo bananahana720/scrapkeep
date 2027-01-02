@@ -372,8 +372,10 @@ func _live_boomerang(lane: Node3D) -> bool:
 		returning_disc = false
 		var frac := clampf(_t / BOOMERANG_OUT, 0.0, 1.0)
 		var side := _boom_dir.cross(Vector3.UP).normalized()
-		_disc.global_position = _launch.lerp(_boom_apex, frac) + side * sin(frac * PI) * 1.6
-		if not _boom_cut_done and player != null and lane.contains(ball):
+		_disc.global_position = _launch.lerp(_boom_apex, frac) + side * sin(frac * PI) * BOOMERANG_WIDTH * 0.5
+		var along: float = (_disc.global_position - lane.center).dot(_boom_dir)
+		lane.run_body(along, BOOMERANG_WIDTH * 0.5)
+		if not _boom_cut_done and player != null and lane.contains(ball) and (ball - lane.center).dot(_boom_dir) <= along + Tuning.RADIUS:
 			if player.kit.hooked and not player.kit.gliding and _over_gap(ball):
 				_boom_cut_done = true
 				player.cut_line("line_cutter")
@@ -390,7 +392,7 @@ func _live_boomerang(lane: Node3D) -> bool:
 	var rfrac := clampf((_t - BOOMERANG_OUT) / BOOMERANG_RETURN, 0.0, 1.0)
 	var home := global_position + Vector3.UP * HEIGHT * body_size
 	var rside := _boom_dir.cross(Vector3.UP).normalized()
-	_disc.global_position = _boom_apex.lerp(home, rfrac) - rside * sin(rfrac * PI) * 1.6
+	_disc.global_position = _boom_apex.lerp(home, rfrac) - rside * sin(rfrac * PI) * BOOMERANG_WIDTH * 0.5
 	if player != null and ball.distance_to(_disc.global_position) <= BAT_DISC_RADIUS \
 			and (player.speed_tier() >= SpeedTier.CRUISE or player.planar_velocity().length() >= 12.0):
 		bat_return_disc()

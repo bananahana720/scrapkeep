@@ -22,7 +22,10 @@ const PRIMARY_LIVE := 1.2
 
 const WALL_SKIM_WARN := 0.9
 const WALL_SKIM_LIVE := 1.1
-const WALL_SKIM_LENGTH := 16.0
+# The leap, and how near its body the ball is hit. The mark is as long as both together.
+const WALL_SKIM_LEAP := 10.4
+const WALL_SKIM_REACH := 1.8
+const WALL_SKIM_LENGTH := WALL_SKIM_LEAP + WALL_SKIM_REACH
 const WALL_SKIM_WIDTH := 2.8
 const WALL_SKIM_DAMAGE := 9.0
 const WALL_SKIM_SHOVE := 5.0
@@ -460,13 +463,16 @@ func _live(_delta: float) -> bool:
 	if tele == null:
 		return false
 	var frac := clampf(_t / maxf(WALL_SKIM_LIVE, 0.05), 0.0, 1.0)
-	var horiz := _skim_origin + _skim_dir * (WALL_SKIM_LENGTH * 0.65 * frac)
+	var along := WALL_SKIM_LEAP * frac
+	var horiz := _skim_origin + _skim_dir * along
 	var ground_y := Telegraph.ground_under(terrain, horiz) + half_height
 	global_position = Vector3(horiz.x, ground_y + sin(frac * PI) * WALL_SKIM_ARC_H, horiz.z)
+	tele.run_body(along, WALL_SKIM_REACH)
 	if not _skim_hit:
 		var player = _player()
 		var ball := _real_ball()
-		if player != null and FloorRule.on_floor(player.state) and player.speed_tier() < SpeedTier.CRUISE and tele.contains(ball):
+		if player != null and FloorRule.on_floor(player.state) and player.speed_tier() < SpeedTier.CRUISE and tele.contains(ball) \
+				and absf((ball - _skim_origin).dot(_skim_dir) - along) <= WALL_SKIM_REACH:
 			_skim_hit = true
 			var side := _skim_dir.cross(Vector3.UP).normalized()
 			hit_player.emit(WALL_SKIM_DAMAGE, side * WALL_SKIM_SHOVE + Vector3.UP * (POP * 0.65))

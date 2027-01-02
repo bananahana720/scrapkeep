@@ -1,0 +1,474 @@
+extends SceneTree
+# guards: src/combat/near_miss.gd at_ball _leads_into _rolled _sooner
+# guards: src/combat/chaser.gd _begin_vault _step_vault
+# guards: src/combat/bola_thrower.gd _warn_progress _live
+# guards: src/combat/line_cutter.gd _warn_progress _live _live_boomerang
+# guards: src/combat/burrower.gd _live
+# guards: src/combat/rogue_fisher.gd _step_cast _whirl
+# guards: src/combat/telegraph.gd appear
+# guards: src/world/pit_blast.gd _mark_ground _lay_mark _hurts
+
+# A mark says when it strikes, and the sign at the ball says it in time.
+# 1. A ball that rolls or falls into a mark as the blow lands has the sign half a second before. One that rolls away,
+#    stands outside or is through by then has none. What counts as a near miss and the way out stay as they were.
+# 2. The mark of a machine that leaps or throws is full in the tick of the blow. Where a body runs down the mark,
+#    nothing is hit before the body is there. At 60 and 120 Hz on a flat floor, with a ball that is only a point.
+# 3. Wherever the loose rock of the Pit's blast hurts the ball there is red, and none is left once it no longer hurts.
+# 4. A mark that was laid ahead of time says once that it is there.
+
+const BolaThrower := preload("res://src/combat/bola_thrower.gd")
+const Burrower := preload("res://src/combat/burrower.gd")
+const Chaser := preload("res://src/combat/chaser.gd")
+const LineCutter := preload("res://src/combat/line_cutter.gd")
+const NearMiss := preload("res://src/combat/near_miss.gd")
+const PitBlast := preload("res://src/world/pit_blast.gd")
+const Rogue := preload("res://src/combat/rogue.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const T := preload("res://tests/support/t.gd")
+
+const SOON_S := 0.5
+const GRAVITY := 26.0
+const AFTER_S := 0.5
+const RATES: Array[int] = [60, 120]
+const BALL := Vector3(0.0, 1.0, 0.0)
+const LONGEST_S := 6.0
+# A wall across the way of a ball this fast: the crane casts at a spot in front of it, sooner than it winds up as a rule.
+const CRANE_MPS := 10.0
+const WALL_Z := 13.0
+const FACE := {"id": "face", "at": [0, 0], "yaw_deg": 90, "size": [57, 20, 62], "post": [-5, 34], "siren_s": 9, "ground": "tailings"}
+const FLOOR_Y := -20.0
+
+
+class Bus extends RefCounted:
+	@warning_ignore("unused_signal")
+	signal player_hit(amount: float, source: String)
+	@warning_ignore("unused_signal")
+	signal near_miss(kind: String, at: Vector3)
+
+
+# Falls at one grade along +x from x = `from` on, `deep` metres at most.
+class Ground extends RefCounted:
+	var from := 0.0
+	var grade := 0.0
+	var deep := 0.0
+
+	func _init(edge := 0.0, rise := 0.0, metres := 0.0) -> void:
+		from = edge
+		grade = rise
+		deep = metres
+
+	func height(x: float, _z: float) -> float:
+		return -clampf((x - from) * grade, 0.0, deep)
+
+
+class Rolling extends RefCounted:
+	var at := Vector3.ZERO
+	var course := Vector3.ZERO
+
+	func place() -> Vector3:
+		return at
+
+	func speed() -> Vector3:
+		return course
+
+
+class PitBall extends RefCounted:
+	class Motion:
+		var velocity := Vector3.ZERO
+
+	var state := Motion.new()
+	var at := Vector3.ZERO
+	var pushes := 0
+
+	func shown_position() -> Vector3:
+		return at
+
+	func add_external_accel(_accel: Vector3) -> void:
+		pushes += 1
+
+
+# What the machines ask of the ball.
+class StillBall extends Node3D:
+	class Motion:
+		var velocity := Vector3.ZERO
+		var grounded := true
+		var contact_normal := Vector3.UP
+
+		func on_floor() -> bool:
+			return grounded
+
+	class Kit:
+		var hooked := false
+		var gliding := false
+		var anchor_body: Node3D = null
+
+	var course := Vector3.ZERO
+	var state := Motion.new()
+	var kit := Kit.new()
+	var events: RefCounted = null
+	var class_def: RefCounted = null
+
+	func ball_position() -> Vector3:
+		return global_position
+
+	func planar_velocity() -> Vector3:
+		return course
+
+	func speed_tier() -> int:
+		return 0
+
+	func cut_line(_by: String) -> void:
+		kit.hooked = false
+
+
+# Every hold takes.
+class Holds extends RefCounted:
+	@warning_ignore("unused_signal")
+	signal released(source: Node3D, reason: String)
+	var player: StillBall
+
+	func catch(_source: Node3D, _kind: String, _breaks: Array, _seconds := 0.0, _shove := Vector3.ZERO, _anchor: Variant = null) -> bool:
+		return true
+
+	func held(_source: Node3D) -> bool:
+		return false
+
+	func release(_source: Node3D, _reason := "") -> void:
+		pass
+
+
+# The machines read from here that the fight is calm: they come without an arrival.
+class Floor extends Node3D:
+	var ctx := {"calm": true}
+
+
+var _t := T.new("mark_tells_when_test")
+var _world := Node3D.new()
+var _floor := Floor.new()
+var _ground := Ground.new()
+var _ball := StillBall.new()
+var _holds := Holds.new()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	root.add_child(_world)
+	for hz in RATES:
+		_sign(hz)
+		_pit(hz)
+		_pit_gaps(hz)
+	_appears()
+	_lay_floor()
+	var usual := Engine.physics_ticks_per_second
+	for hz in RATES:
+		Engine.physics_ticks_per_second = hz
+		await _frames(5)
+		await _machines(hz)
+		await _crane(hz)
+	Engine.physics_ticks_per_second = usual
+	_floor.free()
+	_world.free()
+	quit(_t.verdict())
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+
+# --- 1. the sign at the ball ---
+
+func _sign(hz: int) -> void:
+	var level := Ground.new()
+	var bank := Ground.new(0.0, tan(deg_to_rad(30.0)), 40.0)
+	var cliff := Ground.new(0.0, 1000.0, 10.0)
+	var down := Vector3(12.0, -12.0 * bank.grade, 0.0)
+	# What it does, the ground, where the ball starts, how it moves, the middle of the mark and its radius, seconds to the blow.
+	for row: Array in [
+			["rolls in", level, Vector3(-12.0, 1.0, 0.0), Vector3(14.0, 0.0, 0.0), 0.0, 3.5, 0.85],
+			["rolls in from further off", level, Vector3(-19.0, 1.0, 0.0), Vector3(14.0, 0.0, 0.0), 0.0, 3.5, 1.4],
+			["rolls down a bank", bank, Vector3(2.0, bank.height(2.0, 0.0) + 1.0, 0.0), down, 13.0, 3.5, 0.9],
+			["falls off a cliff", cliff, Vector3(0.5, 1.0, 0.0), Vector3(9.0, 0.0, 0.0), 8.5, 3.5, 0.9]]:
+		var seen := _watch(hz, row)
+		_t.check("%d Hz, a ball that %s: it is in the mark at the blow, and not long before" % [hz, row[0]], seen["in_at_blow"] and seen["in_s"] < SOON_S, str(seen))
+		_t.check("%d Hz, a ball that %s: the sign is up in time and stays" % [hz, row[0]], seen["sign_s"] >= SOON_S, "%.2f s before the blow" % seen["sign_s"])
+		_same(hz, row[0], seen)
+	for row: Array in [
+			["rolls away", level, Vector3(-6.0, 1.0, 0.0), Vector3(-14.0, 0.0, 0.0), 0.0, 3.5, 0.85],
+			["stands outside", level, Vector3(-5.0, 1.0, 0.0), Vector3.ZERO, 0.0, 3.5, 0.85],
+			["is through by then", level, Vector3(-12.0, 1.0, 0.0), Vector3(30.0, 0.0, 0.0), 0.0, 3.0, 0.9]]:
+		var seen := _watch(hz, row)
+		_t.check("%d Hz, a ball that %s: no sign while it is outside" % [hz, row[0]], not seen["in_at_blow"] and seen["signs_outside"] == 0, str(seen))
+		_same(hz, row[0], seen)
+		_t.eq("%d Hz, a ball that %s: near misses" % [hz, row[0]], seen["fired"], 1 if row[0] == "is through by then" else 0)
+
+
+func _same(hz: int, name: String, seen: Dictionary) -> void:
+	_t.check("%d Hz, a ball that %s: standing in, way out and near misses are those of a watch that knows no course" % [hz, name],
+		seen["same"] and seen["fired"] == seen["fired_plain"], "%d and %d near misses" % [seen["fired"], seen["fired_plain"]])
+
+
+func _watcher(ball: Rolling, ground: Ground) -> NearMiss:
+	var watch := NearMiss.new()
+	watch.setup(Bus.new(), ball.place)
+	watch.ground = ground.height
+	root.add_child(watch)
+	watch.set_physics_process(false)
+	return watch
+
+
+# Without the function the sign is what it was: up only while the ball stands in the mark.
+func _shown(watch: NearMiss) -> bool:
+	var what: Dictionary = watch.call(&"at_ball") if watch.has_method("at_ball") else watch.escape()
+	return not what.is_empty()
+
+
+func _watch(hz: int, row: Array) -> Dictionary:
+	var ground: Ground = row[1]
+	var ball := Rolling.new()
+	ball.at = row[2]
+	ball.course = row[3]
+	var blow_s: float = row[6]
+	var mark: Telegraph = Telegraph.ring(_world, ground, Threat.Type.PROJECTILE, Vector3(float(row[4]), 0.0, 0.0), row[5])
+	var watch := _watcher(ball, ground)
+	watch.set("moving", ball.speed)
+	watch.set("falls", GRAVITY)
+	var plain := _watcher(ball, ground)
+	var seen := {"in_at_blow": false, "in_s": 0.0, "sign_s": 0.0, "signs_outside": 0, "same": true}
+	var delta := 1.0 / hz
+	var blow := roundi(blow_s * hz)
+	for i in range(1, blow + roundi(AFTER_S * hz)):
+		ball.at += ball.course * delta
+		var low := ground.height(ball.at.x, ball.at.z) + Tuning.RADIUS
+		if ball.at.y > low + 0.01 and ground.grade > 100.0:
+			ball.course.y -= GRAVITY * delta
+		elif ground.grade > 100.0:
+			ball.course.y = 0.0
+		ball.at.y = maxf(ball.at.y, low)
+		mark.set_progress(float(i) / blow)
+		watch.step(delta)
+		plain.step(delta)
+		seen["same"] = seen["same"] and watch.standing_in() == plain.standing_in() and watch.escape() == plain.escape()
+		if i < blow:
+			seen["sign_s"] = float(seen["sign_s"]) + delta if _shown(watch) else 0.0
+			seen["in_s"] = float(seen["in_s"]) + delta if mark.contains(ball.at) else 0.0
+			seen["signs_outside"] += int(_shown(watch) and not mark.contains(ball.at))
+		elif i == blow:
+			seen["in_at_blow"] = mark.contains(ball.at)
+	seen["fired"] = watch.fired
+	seen["fired_plain"] = plain.fired
+	watch.free()
+	plain.free()
+	mark.free()
+	return seen
+
+
+# --- 2. the machines ---
+
+func _lay_floor() -> void:
+	root.add_child(_floor)
+	var slab := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = WorldBoundaryShape3D.new()
+	slab.add_child(shape)
+	_floor.add_child(slab)
+	_floor.add_child(_ball)
+	_ball.global_position = BALL
+	_holds.player = _ball
+
+
+func _spawn(unit: Node3D, kind: String, at: Vector3) -> void:
+	unit.position = at
+	_floor.add_child(unit)
+	unit.call(&"setup", _ball, _ground, _floor, func() -> bool: return true, 1.0, {"kind": kind, "holds": _holds})
+
+
+func _machines(hz: int) -> void:
+	await _leaps(hz, Chaser.new(), "chaser", "the spring", 9.0, 2.0)
+	await _leaps(hz, BolaThrower.new(), "bola_thrower", "the throw", 14.0, 0.0)
+	var cutter := LineCutter.new()
+	cutter.next_attack = "line"
+	await _leaps(hz, cutter, "line_cutter", "the throw", 14.0, 0.0)
+	var digger := Burrower.new()
+	digger.next_attack = "wall_skim"
+	await _runs(hz, digger, "burrower", "the leap", 8.0, digger.get_global_position, 0.0)
+	cutter = LineCutter.new()
+	cutter.next_attack = "boomerang"
+	await _runs(hz, cutter, "line_cutter", "the disc that comes back", 14.0, func() -> Vector3: return cutter.flying_disc().global_position, 7.0)
+
+
+func _leaps(hz: int, unit: Node3D, kind: String, what: String, away: float, up: float) -> void:
+	var blow: Dictionary = await _blow(unit, kind, away, Callable(), up)
+	var label := "%d Hz, %s, %s" % [hz, kind, what]
+	_t.check("%s: it hits the ball that stays" % label, blow["hit"] >= 0, str(blow))
+	_t.check("%s: the mark is full in the tick of the blow" % label, blow["full"] >= 0 and absi(blow["full"] - blow["hit"]) <= 1,
+		"full at tick %d, blow at %d" % [blow["full"], blow["hit"]])
+
+
+func _runs(hz: int, unit: Node3D, kind: String, what: String, away: float, body: Callable, up: float) -> void:
+	var blow: Dictionary = await _blow(unit, kind, away, body, up)
+	var label := "%d Hz, %s, %s" % [hz, kind, what]
+	_t.check("%s: it hits the ball that stays" % label, blow["hit"] >= 0, str(blow))
+	_t.check("%s: not before the mark is full" % label, blow["full"] >= 0 and blow["full"] <= blow["hit"] + 1, str(blow))
+	_t.check("%s: and not before its body is there" % label, blow["short_m"] <= blow["reach"], "%.1f m short, it reaches %.1f m" % [blow["short_m"], blow["reach"]])
+	_t.near("%s: the mark knows where the body is" % label, blow["body_m"], blow["real_m"], 0.5)
+
+
+# One attack on a ball that stays: the ticks in which its mark is full and in which it hits, and how far its body still
+# had to go then.
+func _blow(unit: Node3D, kind: String, away: float, body: Callable, up: float) -> Dictionary:
+	_ball.global_position = BALL + Vector3.UP * up
+	_ball.state.grounded = up == 0.0
+	_ball.kit.hooked = up > 0.0
+	_spawn(unit, kind, Vector3(away, 1.5, 0.0))
+	var seen := {"hit": -1, "full": -1, "short_m": INF, "reach": 0.0, "body_m": INF, "real_m": -INF}
+	unit.connect("hit_player", func(_amount: float, _shove: Vector3) -> void:
+		if seen["hit"] >= 0:
+			return
+		seen["hit"] = Engine.get_physics_frames()
+		var mark: Telegraph = unit.call(&"telegraph")
+		if body.is_valid() and mark != null:
+			var ball := _ball.ball_position()
+			var d := mark.descriptor()
+			seen["real_m"] = ((body.call() as Vector3) - mark.center).dot(mark.dir)
+			seen["short_m"] = (ball - mark.center).dot(mark.dir) - float(seen["real_m"])
+			seen["body_m"] = float(d.get("body_m", INF))
+			# A body that the mark knows nothing of is given its own half width.
+			seen["reach"] = float(d.get("body_reach", mark.width * 0.5)))
+	var marks := {}
+	for i in roundi(LONGEST_S * Engine.physics_ticks_per_second):
+		var mark: Telegraph = unit.call(&"telegraph")
+		if mark != null and not marks.has(mark.get_instance_id()):
+			marks[mark.get_instance_id()] = true
+			mark.went_live.connect(func() -> void: seen["full"] = Engine.get_physics_frames())
+		await physics_frame
+		# One tick more, for a mark that is late.
+		if seen["hit"] >= 0 and Engine.get_physics_frames() > int(seen["hit"]) + 2:
+			break
+	unit.free()
+	return seen
+
+
+# The crane's hook catches and does not hurt, so its blow is the tick in which the hook comes down.
+func _crane(hz: int) -> void:
+	_ball.global_position = BALL
+	_ball.course = Vector3(0.0, 0.0, CRANE_MPS)
+	_ball.state.grounded = true
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(60.0, 40.0, 1.0)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position.z = WALL_Z
+	_floor.add_child(wall)
+	var rogue: Node3D = Rogue.make("rogue_crane")
+	_spawn(rogue, "rogue_crane", Vector3(20.0, 5.0, 0.0))
+	rogue.set_physics_process(false)
+	await _frames(3)
+	rogue.call(&"meet", 1)
+	rogue.call(&"take_place", {})
+	var acts: Dictionary = rogue.get("Act")
+	rogue.call(&"begin_act", acts["CAST"])
+	var mark: Telegraph = rogue.call(&"telegraph")
+	# The ball is at the middle of the mark when the hook is.
+	var said := mark.center.z / CRANE_MPS
+	var seen := {"full": -1, "down": -1, "tick": 0}
+	mark.went_live.connect(func() -> void: seen["full"] = seen["tick"])
+	for i in roundi(LONGEST_S * hz):
+		seen["tick"] = i + 1
+		_ball.global_position += _ball.course / hz
+		rogue.call(&"step_sim", 1.0 / hz)
+		if rogue.get("act") != acts["CAST"] and rogue.get("act") != acts["FLY"]:
+			seen["down"] = i + 1
+			break
+	var label := "%d Hz, rogue_crane, a cast in front of a wall" % hz
+	_t.check("%s: the mark lies short of the wall" % label, said > 0.5 and mark.center.z < WALL_Z, "%.1f m" % mark.center.z)
+	_t.check("%s: it catches the ball" % label, rogue.get("act") == acts["TOW"])
+	_t.near("%s: the hook comes down when the mark said" % label, float(seen["down"]) / hz, said, 2.5 / hz)
+	_t.check("%s: the mark is full in that tick" % label, seen["full"] >= 0 and absi(seen["full"] - seen["down"]) <= 1, str(seen))
+	_ball.course = Vector3.ZERO
+	rogue.free()
+	wall.free()
+
+
+# --- 3. the rock in the Pit ---
+
+func _pit(hz: int) -> void:
+	# Balls that stay, all over the bench in front of the block.
+	var hurt := 0
+	var bare := []
+	for x: float in [58.0, 60.0, 63.0, 67.0, 71.0, 75.0, 79.0, 81.0, 81.8]:
+		for z: float in [0.0, 30.5]:
+			var seen := _blast(hz, func(_slid: float) -> Vector3: return Vector3(x, FLOOR_Y + Tuning.RADIUS, z))
+			hurt += int(seen["hurt"] > 0)
+			if seen["bare"] > 0:
+				bare.append("%s: %d of %d ticks" % [Vector2(x, z), seen["bare"], seen["hurt"]])
+	_t.check("%d Hz: the rock reaches the balls on the bench" % hz, hurt >= 14, str(hurt))
+	_t.check("%d Hz: no ball on the bench is hurt where there is no red" % hz, bare.is_empty(), str(bare))
+	# Balls that go along with the rock: in front of it, in it and at its end.
+	for off: float in [0.8, -2.0, -4.5]:
+		var seen := _blast(hz, func(slid: float) -> Vector3:
+			var u := clampf(slid / PitBlast.RUN_S, 0.0, 1.0)
+			return Vector3(maxf(58.0, 57.0 + PitBlast.RUN_M * u * (2.0 - u) + off), FLOOR_Y + Tuning.RADIUS, 0.0))
+		_t.check("%d Hz: a ball %.1f m from the front of the rock has red under it while it is hurt" % [hz, off], seen["hurt"] > hz and seen["bare"] == 0,
+			"%d of %d ticks without" % [seen["bare"], seen["hurt"]])
+		_t.eq("%d Hz: a ball %.1f m from the front of the rock: ticks with red after the last hurt" % [hz, off], seen["left"], 0)
+
+
+# One blast with the ball where `where` puts it, so many seconds after the rock began to move.
+func _blast(hz: int, where: Callable) -> Dictionary:
+	var ball := PitBall.new()
+	ball.at = Vector3(-60.0, 1.0, 0.0)
+	var ground := Ground.new(0.0, 20.0 / 57.0, -FLOOR_Y)
+	var blast := PitBlast.new()
+	root.add_child(blast)
+	blast.build([FACE], {"height": ground.height, "terrain": ground, "player": ball, "draw": false, "seed": 1}, {})
+	blast.crank("face")
+	# Up to just before the red is laid nothing depends on the steps.
+	blast.step(7.0)
+	var seen := {"hurt": 0, "bare": 0, "left": 0}
+	for i in roundi(6.5 * hz):
+		ball.at = where.call(7.0 + (i + 1.0) / hz - float(FACE["siren_s"]) - PitBlast.SLIDE_AT_S)
+		var before := ball.pushes
+		blast.step(1.0 / hz)
+		var marks := blast.get_children().filter(func(node: Node) -> bool: return node is Telegraph and not node.is_queued_for_deletion() and (node as Node3D).visible)
+		if ball.pushes > before:
+			seen["hurt"] += 1
+			seen["left"] = 0
+			seen["bare"] += int(not marks.any(func(mark: Telegraph) -> bool: return mark.contains(ball.at)))
+		else:
+			seen["left"] += int(not marks.is_empty())
+	blast.teardown()
+	blast.free()
+	return seen
+
+
+# The red is no higher than 3.5 m and begins 0.3 m in front of the block, so the rock hurts no further either.
+func _pit_gaps(hz: int) -> void:
+	for row: Array in [["that hops, its middle 3.8 m up", Vector3(65.0, FLOOR_Y + 3.8, 0.0)], ["at the foot of the block", Vector3(57.1, FLOOR_Y + Tuning.RADIUS, 0.0)]]:
+		var seen := _blast(hz, func(_slid: float) -> Vector3: return row[1])
+		_t.check("%d Hz: a ball %s is not hurt without red" % [hz, row[0]], seen["bare"] == 0, "%d of %d ticks without" % [seen["bare"], seen["hurt"]])
+
+
+# --- 4. a mark laid ahead of time ---
+
+func _appears() -> void:
+	var mark: Telegraph = Telegraph.ring(_world, Ground.new(), Threat.Type.INSTANT, Vector3.ZERO, 3.0)
+	var heard := [0]
+	if _t.check("a mark can say that it is there", mark.has_signal("appeared")):
+		var _is_new := mark.connect("appeared", func() -> void: heard[0] += 1)
+	mark.appear()
+	_t.eq("a mark that never waited says nothing", heard[0], 0)
+	for k in 2:
+		mark.stand_by()
+		_t.eq("waiting it says nothing, time %d" % k, heard[0], k)
+		mark.appear()
+		mark.appear()
+		_t.eq("it says once that it is there, time %d" % k, heard[0], k + 1)
+	mark.free()
