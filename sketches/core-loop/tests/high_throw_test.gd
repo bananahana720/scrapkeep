@@ -46,7 +46,7 @@ func _parts() -> Dictionary:
 func _rows() -> void:
 	var with: Array = []
 	for i in ParkDefs.COUNT:
-		if ParkDefs.of(i + 1).has("throw_s"):
+		if float(ParkDefs.of(i + 1).get("throw_s", 0.0)) > 0.0:
 			with.append(i + 1)
 	_t.check("the parks that throw are the ones without water on the way out", with == THROWN, str(with))
 

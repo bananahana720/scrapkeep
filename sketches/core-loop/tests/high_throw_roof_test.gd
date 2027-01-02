@@ -7,7 +7,6 @@ extends "res://tests/support/high_throw_rig.gd"
 # guards: src/world/launch.gd lift_for
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
-const Highdraft := preload("res://src/presentation/highdraft_scenery.gd")
 const CaveVault := preload("res://src/presentation/cave_vault.gd")
 const DigFx := preload("res://src/presentation/dig_fx.gd")
 
@@ -30,11 +29,10 @@ func _parts() -> Dictionary:
 
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "unsafe_call_argument", "return_value_discarded")
 func _under_roofs() -> void:
-	Highdraft.hook(_game.ctx, false)
 	var caves := 0
 	for i in ParkDefs.COUNT:
 		var row: Dictionary = ParkDefs.of(i + 1)
-		if row.has("throw_s") and CaveVault.PARKS.has(row.map):
+		if float(row.get("throw_s", 0.0)) > 0.0 and CaveVault.PARKS.has(row.map):
 			caves += 1
 			for pace: float in [PACE, FAST]:
 				for side: float in [0.0, -1.0, 1.0]:
