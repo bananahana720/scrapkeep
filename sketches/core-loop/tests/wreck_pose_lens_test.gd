@@ -1,3 +1,5 @@
+# guards: src/combat/off_shift.gd _nearer_ones _cast
+# guards: src/combat/near_lens.gd _let_go
 # slow: each kind that stays is beaten once in the real park
 # Rammed right before the lens, where it is hidden, a machine that stays is drawn again, and only the nearest few cast
 # a shadow. The checks are in wreck_pose_test.gd.
