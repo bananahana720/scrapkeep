@@ -11,16 +11,18 @@ extends SceneTree
 # throws it over and that wins the job, from straight on and from the side; (d) the ball rolls on at its speed, and
 # whoever brakes a moment later stops before the edge, and a ball that stood still when the light came gets there in time; (e) its crate stays on the ground it left, not in the gap; (f) a
 # rolling ball picks it up there; (g) the job counts, once. All at 60, 90 and 120 Hz, each with another run; at one of
-# them an early ram, while it still lifts, wins as well. (h) Every place a run can give the Hauler has an edge,
+# them an early ram, while it still lifts, wins as well. (h) Every place of a Hauler or a Ballast Heavy has an edge,
 # and a broken rail without a body shows it.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const T := preload("res://tests/support/t.gd")
 const IslandEdge := preload("res://src/combat/island_edge.gd")
 const BallastHeavy := preload("res://src/combat/ballast_heavy.gd")
 const EdgeRail := preload("res://src/combat/edge_rail.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
 const SEEDS := {60: 7, 90: 23, 120: 58}
@@ -70,17 +72,19 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(99999.0)
 	_game.events.activity_done.connect(func(id: String, _at: Vector3): _done.append(id))
-	for stage: int in STAGES:
-		_every_place(stage)
 	var hz_before := Engine.physics_ticks_per_second
+	var looked := false
 	for hz: int in SEEDS:
 		Engine.physics_ticks_per_second = hz
 		_game.ctx.rng.seed = SEEDS[hz]
 		for stage: int in STAGES:
 			_game.run.run_seed = _hauler_run(stage, SEEDS[hz])
 			_game.flow.enter_stage(stage, Vector3.ZERO, false)
+			if not looked:
+				_every_place(stage)
 			await _frames(30)
 			await _over_the_edge("%d Hz %s" % [hz, STAGES[stage]])
+		looked = true
 	Engine.physics_ticks_per_second = hz_before
 	_t.eq("expected check count", _t.checks + 1, EXPECTED_CHECKS)
 	_game.free()
@@ -98,20 +102,28 @@ func _hauler_run(stage: int, from: int) -> int:
 	return from
 
 
+# The Hauler's places, and those of every crew and camp with a Ballast Heavy: both look for their edge the same way.
 func _every_place(stage: int) -> void:
-	var map = _game.ctx.terrain.map_for(stage)
+	var terrain: Terrain = _game.ctx.terrain
+	var park: Dictionary = _game.ctx.terrain.map_for(stage).park
+	var sites := {}
+	for site: Dictionary in park.park_rows:
+		sites[site.id] = site.at
 	var without := []
 	var places := 0
-	for row: Dictionary in map.park.activity_rows:
-		if row.activity != "hauler_bounty":
+	for row: Dictionary in park.activity_rows + park.home_rows:
+		if row.get("activity", "") != "hauler_bounty" and row.get("enemy", "") != "ballast_heavy" \
+				and not "ballast_heavy" in row.get("pack", []):
 			continue
 		for place: Dictionary in [row] + row.get("alts", []):
-			var at: Array = place.get("at", row.at)
+			var post: Dictionary = row.get("post", {})
+			var at: Array = place.get("at", row.get("at", post.get("at", sites.get(row.get("site", ""), []))))
 			places += 1
 			var spot := Vector3(at[0], 0.0, at[1])
-			if IslandEdge.nearest_break(_game.ctx.terrain, spot, BallastHeavy.SEEK, BallastHeavy.RIM_DROP).is_empty():
+			var edge := IslandEdge.nearest_break(terrain, spot, BallastHeavy.SEEK, BallastHeavy.RIM_DROP)
+			if edge.is_empty():
 				without.append(at)
-	_t.check("%s: every place a run can give it has an edge" % STAGES[stage], places > 0 and without.is_empty(),
+	_t.check("%s: every place a run can give it has an edge" % STAGES[stage], places > 2 and without.is_empty(),
 			"%d places, without an edge %s" % [places, without])
 
 
@@ -169,6 +181,11 @@ func _over_the_edge(land: String) -> void:
 	var into: Vector3 = (_game.ctx.terrain.drop_point(stands.x, stands.z, BALL_UP_M) - from).normalized()
 	var lit_early := false
 	var slams: int = hauler.slams
+	# It has walked from its place since the ball stopped there. A ball that only hops over would keep the way out chosen
+	# then, which may now lead to the machine, and what stands in a way out does not strike. So it rolls up from farther off.
+	for i in 2:
+		_put(from - come * LandingBook.GO_DIST * 2.0)
+		await physics_frame
 	for i in int(LIFT_S * hz):
 		_put(from)
 		await physics_frame
