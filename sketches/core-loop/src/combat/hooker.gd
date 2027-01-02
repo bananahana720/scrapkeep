@@ -15,10 +15,11 @@ const HP := 55.0
 const PRIMARY_WARN := 1.0
 const WHIP_WARN := 0.9
 const WHIP_LIVE := 0.25
-const WHIP_HALF_DEG := 75.0
-const WHIP_BEHIND_RANGE := 14.0
+# No larger, or a ball in the middle of the sweep can't roll out in time (scripts/dodge-clock.mjs).
+const WHIP_HALF_DEG := 55.0
+const WHIP_BEHIND_RANGE := 10.0
 const WHIP_BEHIND_DOT := -0.25
-const WHIP_RADIUS := 14.0
+const WHIP_RADIUS := 10.0
 const WHIP_REACH := 4.0
 const WHIP_DAMAGE := 14.0
 const WHIP_SHOVE := 12.0
@@ -186,6 +187,13 @@ func _pose() -> void:
 	_harpoon.position.z = _rest_z + z
 	if not is_zero_approx(_harpoon.rotation.y):
 		_harpoon.rotation.y = lerp_angle(_harpoon.rotation.y, 0.0, 1.0 - exp(-10.0 * dt))
+
+
+# The machine carries its harpoon at the end of its arm.
+func line_from() -> Vector3:
+	if machine == null:
+		return super()
+	return machine.call(&"part_at", "HookerHarpoon")
 
 
 func _wants_behind_whip(to_ball: Vector3) -> bool:

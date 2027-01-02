@@ -49,13 +49,17 @@ static func _same_side(a: Vector3, b: Vector3) -> bool:
 # True when a named warning has just spoken for this attack: for its mark, or for its place when the name knew no mark.
 # Two attacks on one place are still two.
 func spoken_for(source: Node, at: Vector3, now: float) -> bool:
+	return not named_voice(source, at, now).is_empty()
+
+
+func named_voice(source: Node, at: Vector3, now: float) -> Dictionary:
 	for voice in _voices:
 		for one in voice["attacks"]:
 			if not one.get("named", false) or now - float(one["heard"]) >= float(MixRows.WARNINGS["together_s"]):
 				continue
 			if one["id"] == source.get_instance_id() or (one["id"] == 0 and at.distance_to(one["at"]) < float(MixRows.WARNINGS["same_place_m"])):
-				return true
-	return false
+				return voice
+	return {}
 
 
 func open(sound: String, from: Vector3, one: Dictionary, now: float, under := false) -> Dictionary:

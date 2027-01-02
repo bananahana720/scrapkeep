@@ -64,6 +64,8 @@ const OFF_LEAST_M := 160.0
 const OFF_RISE := 22.0
 const OFF_DROP := 93.0
 const PLUCK_WARN := 1.0
+# A ball that starts from rest rolls half of this in the time of the warning (scripts/dodge-clock.mjs).
+const PLUCK_WIDTH := 11.0
 const LANE_M := 365.0
 const LANE_PAST_M := 15.0
 # The floor stays quiet from a cut until the Warden was hit or missed, and so long after that.
@@ -88,6 +90,7 @@ const PRESS_S := 1.5
 const ROLLS_MPS := 8.0
 const ROLLS_S := 1.0
 const BALLAST_WARN := HungLoad.WARN
+const BALLAST_RADIUS := 7.5
 # The stone hangs over the ball's way, so far ahead at most.
 const STONE_FAR_M := 55.0
 # A blow that falls this near to where the ball will be is one to warn of.
@@ -820,11 +823,11 @@ static func whip_mark(parent: Node, terrain, string: int, at: Vector3, v: Vector
 	var aim := (at - FEET[string] + v * PLUCK_WARN).slide(Vector3.UP)
 	# Past the ball wherever it is: from the first rope the far side of the bowl is 464 m away. The rope comes down on the
 	# ground from above, so the cliff between the first foot and the bowl does not hold it off.
-	return Telegraph.lane(parent, terrain, Threat.Type.LANE, FEET[string], aim, maxf(LANE_M, aim.length() + LANE_PAST_M), 13.0, 3.5, PLUCK_WARN, true)
+	return Telegraph.lane(parent, terrain, Threat.Type.LANE, FEET[string], aim, maxf(LANE_M, aim.length() + LANE_PAST_M), PLUCK_WIDTH, 3.5, PLUCK_WARN, true)
 
 
 static func ballast_mark(parent: Node, terrain, at: Vector3, v: Vector3) -> Telegraph:
-	return Telegraph.ring(parent, terrain, Threat.Type.INSTANT, at + (v.slide(Vector3.UP) * BALLAST_WARN).limit_length(STONE_FAR_M), 7.5, 4.0)
+	return Telegraph.ring(parent, terrain, Threat.Type.INSTANT, at + (v.slide(Vector3.UP) * BALLAST_WARN).limit_length(STONE_FAR_M), BALLAST_RADIUS, 4.0)
 
 
 func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:

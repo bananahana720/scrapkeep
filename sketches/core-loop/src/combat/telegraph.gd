@@ -13,6 +13,8 @@ const LIFT := 0.2
 const SECONDARY_TELL_FLOOR := 0.60
 
 signal went_live
+# A mark that was laid ahead of time warns from now on.
+signal appeared
 
 enum Shape { RING, LANE, WEDGE }
 
@@ -59,6 +61,8 @@ var lands_on_live := true
 var lands_dry := false
 var _body_m := 0.0
 var _body_reach := -1.0
+# How fast its body will run, for who asks before it has left. 0 where nobody said.
+var body_mps := 0.0
 var _driven := false
 var _lamplit := false
 var _dark := false
@@ -423,6 +427,8 @@ func descriptor() -> Dictionary:
 			if _body_reach >= 0.0:
 				d["body_m"] = _body_m
 				d["body_reach"] = _body_reach
+				if body_mps > 0.0:
+					d["body_mps"] = body_mps
 	if aerial:
 		d["aerial"] = true
 	if type == Threat.Type.WAVE:
@@ -499,10 +505,13 @@ func stand_by() -> void:
 
 
 func appear() -> void:
+	var waited := not is_in_group("telegraph")
 	visible = true
 	add_to_group("telegraph")
 	if is_hostile():
 		add_to_group(Threat.GROUP)
+	if waited:
+		appeared.emit()
 
 
 # The blow has passed the first `metres` of a street: they are dark and no danger any more.

@@ -4,6 +4,7 @@ extends "res://src/combat/creature_counter.gd"
 # feet and drags it behind through its own pack until the line breaks: every machine it hits is bowled over.
 # A standing or slow ball is jerked once and hurt, and the jerk takes no speed off a slow one that still rolls.
 # The line never changes how a rolling ball moves.
+# The line takes its time down the lane: it gets a ball only where its head is, never one behind it or still ahead.
 
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
@@ -11,7 +12,10 @@ const Flail := preload("res://src/combat/flail.gd")
 const CableView := preload("res://src/combat/cable_view.gd")
 const MachineDin := preload("res://src/combat/machine_din.gd")
 
+# From the machine to the end of the lane.
 const BITE_S := 0.4
+# From the middle of the head of the line to the middle of a ball that it touches.
+const HEAD_REACH := Tuning.RADIUS + 0.6
 const JERK_DAMAGE := 8.0
 const JERK_ON := 9.0
 const JERK_UP := 4.0
@@ -50,6 +54,7 @@ var _length := 0.0
 var _tow_v := Vector3.ZERO
 var _ran := 0.0
 var _bitten := false
+var _head_m := 0.0
 var _hit_at := {}
 var _tow_clock := 0.0
 var _line: CableView
@@ -72,6 +77,16 @@ func anchor() -> Vector3:
 	return global_position + global_basis.orthonormalized() * anchor_at * body_size
 
 
+# Where its line is drawn from.
+func line_from() -> Vector3:
+	return anchor()
+
+
+# How much of the lane the head of the line has behind it.
+func flown() -> float:
+	return clampf(_t / BITE_S, 0.0, 1.0) if phase == Phase.LIVE else 1.0
+
+
 func towing() -> bool:
 	return _tow_left > 0.0
 
@@ -81,12 +96,16 @@ func torn_off() -> bool:
 	return _tow_left > 0.0 or _down_left > 0.0
 
 
-# Where the ball will be when the line flies. Only a rolling ball is led: it wins when it is caught.
+# Where the ball will be when the head of the line is there. Only a rolling ball is led: it wins when it is caught.
 func _lead_aim(to_ball: Vector3) -> Vector3:
 	if _player() == null or _player().speed_tier() < SpeedTier.CRUISE:
 		return to_ball
 	var motion: Vector3 = _player().planar_velocity()
-	return _flat_way(_real_ball() - global_position) + motion * (warn_seconds + BITE_S * 0.5)
+	var now := _flat_way(_real_ball() - global_position)
+	var aim := now + motion * (warn_seconds + BITE_S * 0.5)
+	for i in 3:
+		aim = now + motion * (warn_seconds + BITE_S * minf(1.0, aim.length() / lane_length))
+	return aim
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
@@ -98,10 +117,17 @@ func _commit(to_ball: Vector3) -> Node3D:
 	_bitten = false
 	var aim := _lead_aim(to_ball)
 	_facing(aim)
-	return _commit_lane(Threat.Type.LANE, global_position, aim, lane_length, lane_width)
+	var lane := _commit_lane(Threat.Type.LANE, global_position, aim, lane_length, lane_width) as Telegraph
+	lane.body_mps = lane_length / BITE_S
+	lane.run_body(0.0, HEAD_REACH)
+	return lane
 
 
 func _go_live() -> void:
+	_head_m = 0.0
+	var lane := telegraph() as Telegraph
+	if lane != null:
+		_line.cast(lane.dir, lane_length)
 	_bite()
 
 
@@ -111,8 +137,16 @@ func _live(_delta: float) -> bool:
 
 func _bite() -> bool:
 	var player = _player()
-	var lane := telegraph()
-	if player == null or lane == null or not lane.contains(_real_ball()):
+	var lane := telegraph() as Telegraph
+	if lane == null:
+		return false
+	var was := _head_m
+	_head_m = flown() * lane_length
+	lane.run_body(_head_m, HEAD_REACH)
+	if player == null:
+		return false
+	var along := (_real_ball() - lane.center).dot(lane.dir)
+	if along > _head_m + HEAD_REACH or along < minf(was, _head_m - HEAD_REACH) or not lane.contains(_real_ball()):
 		return false
 	if player.has_method("in_set_piece") and player.in_set_piece():
 		return false
@@ -168,6 +202,7 @@ func _on_torn_off() -> void:
 func _on_end() -> void:
 	if phase == Phase.LIVE and not _bitten:
 		broken_by = "missed"
+		_line.snap()
 	if torn_off():
 		recover_left = _tow_left + _down_left
 		_aim_yaw = INF
