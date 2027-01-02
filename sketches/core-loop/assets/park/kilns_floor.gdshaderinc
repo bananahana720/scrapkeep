@@ -7,9 +7,12 @@ vec3 face = normalize(w_normal);
 float calm = smoothstep(70.0, 230.0, -VERTEX.z);
 vec3 facet = normalize(mix(world_facet(p, face), face, calm));
 vec4 masks = world_deposit_masks(p, world_deposit_at(p), 0.0);
-Surface floor_scan = world_ground(p, face, masks, 0.0);
+Surface floor_scan = world_unseen(face);
+if (world_soil_shows(facet.y, 0.50, 0.18)) {
+	floor_scan = world_ground(p, face, masks, 0.0);
+}
 Surface wall_scan = Surface(vec3(0.2), face, 0.95, 1.0);
-if (calm < 1.0) {
+if (world_rock_shows(calm < 1.0 ? facet.y : 2.0, 0.74, 0.18, floor_scan.occlusion)) {
 	wall_scan = world_rock(p, face, 0.64, 0.0);
 }
 if (calm > 0.0) {
