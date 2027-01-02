@@ -58,6 +58,7 @@ var _stamp_t := 0.0
 var _serial := 0
 var _slot: StyleBox
 var _backing: PageShell.PlateBacking
+var _ended: Array[Dictionary] = []
 var _slot_plates := {}
 var _plinth_plates := {}
 
@@ -77,7 +78,7 @@ func stamp_progress() -> float:
 	return _stamp_t
 
 
-func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth := 1, world_one := false, shell := false, set_piece_table := WorldOneCards.SET_PIECE_LINES, pilot := "", offer_kind := UpgradeTree.OFFER_PAIR) -> void:
+func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth := 1, world_one := false, shell := false, set_piece_table := WorldOneCards.SET_PIECE_LINES, pilot := "", offer_kind := UpgradeTree.OFFER_PAIR, ended: Array[Dictionary] = []) -> void:
 	node = node_row
 	key = key_id
 	color = ClassDef.screen_color(class_color)
@@ -88,6 +89,9 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	_effect = WorldOneCards.effect_line(node, world_one, shell)
 	_piece = WorldOneCards.set_piece_line(node, set_piece_table, pilot)
 	accessibility_description = _effect if _piece.is_empty() else "%s\n%s" % [_effect, _piece]
+	for gone in ended:
+		_ended.append({"name": String(gone["name"]), "picture": KitArt.for_node(String(gone["id"])).get("picture")})
+		accessibility_description += "\nEnds %s" % gone["name"]
 	if node.has("icon"):
 		_art = KitArt.for_node(node_id())
 	custom_minimum_size = Vector2(WIDTH, HEIGHT) if _art.is_empty() else KitArt.SIZE
@@ -151,7 +155,7 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 
 
 func _job() -> Dictionary:
-	return {"id": node_id(), "name": accessibility_name, "family": String(node.get("key", "")), "rows": _comparisons, "picture": _art.picture,
+	return {"id": node_id(), "name": accessibility_name, "family": String(node.get("key", "")), "rows": _comparisons, "ended": _ended, "picture": _art.picture,
 		"key": KitArt.pick_key(key, has_focus() or _taken), "sign": tool_sign}
 
 
@@ -278,6 +282,8 @@ func drawn_words() -> PackedStringArray:
 		words.append(accessibility_name)
 		for row in _comparisons:
 			words.append_array(PackedStringArray(row))
+		for gone in _ended:
+			words.append(String(gone["name"]))
 	return words
 
 
