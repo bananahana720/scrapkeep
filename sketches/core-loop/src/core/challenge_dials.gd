@@ -49,8 +49,6 @@ const DEFAULTS := {
 	"hazard.shell_cover_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 	# A park with a row in world/table_shots.json plays as a pinball table. 0 takes it out.
 	"park.table": 1.0,
-	# Which trial design for travelling danger plays: 0 none, 1 call and answer, 2 loose wheels, 3 the marching crowd.
-	"patterns.system": 0.0,
 	# In the parks of world/table_moves.json the ball's own moves add to the chain of a table. 0 takes that out.
 	"park.moves": 1.0,
 	"mobs.lobber_lead_by_stage": [0.75, 0.75, 0.75, 0.75, 0.75, 0.75],
