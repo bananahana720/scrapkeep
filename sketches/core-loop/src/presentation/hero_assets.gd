@@ -129,6 +129,7 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const CosmeticPresentation := preload("res://src/presentation/cosmetic_presentation.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
+const Surface := preload("res://src/presentation/character_surface.gd")
 const ShellRelief := preload("res://src/presentation/shell_relief.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const PILOTS := {
@@ -665,6 +666,24 @@ func request_pilot_scene(pilot_id: String) -> void:
 	if ResourceLoader.exists(path):
 		BackgroundLoads.request(path)
 		_pilot_loading[path] = true
+
+
+# Behind the cover, for somebody the run may still meet: reads what they wear and grows their fur, which takes a tenth
+# of a second. In play they are seated at once.
+func ready_figure(pilot_id: String) -> void:
+	if not CraftBall.worn(ball_look(), pilot_id):
+		return
+	var figure := _packed(pilot_model(pilot_id))
+	if figure == null:
+		return
+	var bare := figure.instantiate() as Node3D
+	var grown := Surface.is_grown(bare)
+	bare.free()
+	if grown:
+		return
+	for art in _art_of(pilot_id):
+		_pilot_art[art] = load(art)
+	CraftBall.seat_pilot(pilot_id).free()
 
 
 func poll_pilot_scene(pilot_id: String) -> bool:

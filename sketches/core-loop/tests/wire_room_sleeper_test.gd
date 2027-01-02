@@ -16,6 +16,7 @@ const FindKit := preload("res://src/world/find_kit.gd")
 const FreedRun := preload("res://src/presentation/freed_run.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Surface := preload("res://src/presentation/character_surface.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -65,6 +66,7 @@ func _run() -> void:
 	_game.ctx.calm = true
 	# First, while nobody has read these files yet.
 	await _still_loading()
+	_behind_the_cover()
 	await _not_the_last()
 	# They say their line once in a run, so the room where it is heard comes first.
 	await _last_room(4, _spots(4)[0], true)
@@ -230,6 +232,19 @@ func _still_loading() -> void:
 		await physics_frame
 	_t.check("still loading: then they come out all the same", _game.presentation.neighbours.freed() != null and _game.ctx.profile.has_pilot(PATCH))
 	_t.check("still loading: what they wear was read before they came", read_before)
+
+
+# A run starts behind a cover, and what takes long about the figure is done there. This is asked of a game that has never
+# seated anybody like it.
+func _behind_the_cover() -> void:
+	Surface.reset_for_tests()
+	_only_left([WIRES[1]])
+	var hero: Node = _game.presentation.hero_assets
+	var figure := (load(hero.pilot_model(PATCH)) as PackedScene).instantiate() as Node3D
+	_t.check("behind the cover: nothing is grown before", not Surface.is_grown(figure))
+	_game.first_park_drawn()
+	_t.check("behind the cover: their fur is grown before the ball rolls", Surface.is_grown(figure) and hero.has_pilot_scene(PATCH))
+	figure.free()
 
 
 # Onto the face of the room along any level line, straight first. Returns how fast the ball is just after.

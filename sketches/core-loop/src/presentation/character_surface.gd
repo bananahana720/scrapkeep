@@ -39,6 +39,12 @@ static func dress(model: Node3D, art: Dictionary, look := {}) -> Dictionary:
 	return out
 
 
+# True when seating this model grows nothing any more.
+static func is_grown(model: Node3D) -> bool:
+	return model.find_children("*", "MeshInstance3D", true, false).all(func(view: MeshInstance3D) -> bool:
+		return _grown.has(view.mesh) or not _surface_names(view.mesh).has("fur"))
+
+
 static func _surface_names(mesh: Mesh) -> Array:
 	var names := []
 	for i in mesh.get_surface_count():
