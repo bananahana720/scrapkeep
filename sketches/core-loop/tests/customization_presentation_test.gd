@@ -122,7 +122,8 @@ func _run() -> void:
 	var body = _game.presentation.get_node("CompanionBody")
 	_t.eq("seat real SPIL-9 for run", body.seat_for_capture("primer_coil", "ram_prow"), "")
 	await _frames(5)
-	var hull: MeshInstance3D = body._model.find_child("Shell", true, false)
+	var model: Node = body._model
+	var hull := model.find_child("Shell", true, false) as MeshInstance3D
 	view._process(0.016)
 	var painted := hull.material_override as ShaderMaterial
 	_t.eq("CUS-6 real paint material tint on SPIL-9", painted.get_shader_parameter("paint_tint"), (load("res://assets/cosmetics/paints/companion_paint_night.tres") as StandardMaterial3D).albedo_color)

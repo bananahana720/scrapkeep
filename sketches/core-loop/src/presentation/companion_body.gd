@@ -203,7 +203,8 @@ static func _wear_shell(model: Node) -> void:
 	var scene := (load(SHELL_PATH) as PackedScene).instantiate()
 	var shell := MeshInstance3D.new()
 	shell.name = "Shell"
-	shell.mesh = (scene.find_children("*", "MeshInstance3D", true, false).front() as MeshInstance3D).mesh
+	var made: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
+	shell.mesh = made.mesh
 	scene.free()
 	shell.material_override = shell_finish(shell.mesh)
 	var bone := skeleton.find_bone("BodyPose")
