@@ -66,16 +66,16 @@ static func height(share: float) -> float:
 
 
 # A load that is let go can come down right before the lens. All of it thins there, its targets too, by the size of the
-# load without its rope.
-static func dress(load_node: Node3D) -> void:
-	var size := _size(load_node)
+# load without its rope, or by the `size` it is given.
+static func dress(load_node: Node3D, size := 0.0) -> void:
+	var wide := size if size > 0.0 else _size(load_node)
 	for view: GeometryInstance3D in LoosePaint.views_of(load_node):
-		LoosePaint.wear_view(view, size)
+		LoosePaint.wear_view(view, wide)
 
 
 # The paints of a load like this one, made ready while `parent` is built.
-static func prepare(load_node: Node3D, parent: Node3D) -> void:
-	LoosePaint.prepare(load_node, parent, _size(load_node))
+static func prepare(load_node: Node3D, parent: Node3D, size := 0.0) -> void:
+	LoosePaint.prepare(load_node, parent, size if size > 0.0 else _size(load_node))
 
 
 static func _size(load_node: Node3D) -> float:
