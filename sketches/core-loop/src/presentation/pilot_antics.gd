@@ -15,19 +15,19 @@ const FRAME_RATE := 60.0
 enum Act { HOP, BALANCE, LEAN, HOVER, GROWL, REWIRE, RISE, SPLICE }
 
 const MOVES := {
-	"pylon_engineer": {"act": Act.BALANCE, "word": "TA-DA", "line": "Balances on it. Mostly.",
+	"pylon_engineer": {"act": Act.BALANCE, "word": "TA-DA!", "line": "Balances on it. Mostly.",
 		"clips": [[0.0, "drop_land", 1.0], [0.3, "big_cheer", 0.8], [0.86, "drop_land", 1.0]]},
-	"runner_gunner": {"act": Act.LEAN, "word": "Huh?", "line": "Leans on the ball. Faces the wrong way.",
+	"runner_gunner": {"act": Act.LEAN, "word": "...HUH?", "line": "Leans on the ball. Faces the wrong way.",
 		"clips": [[0.0, "drop_land", 1.0], [0.22, "brace", 0.0, 0.5], [0.6, "wince", 0.0], [0.86, "drop_land", 1.0]]},
-	"demolitions_caster": {"act": Act.HOVER, "word": "BOOM", "line": "Hovers. Hovers. Commits.",
+	"demolitions_caster": {"act": Act.HOVER, "word": "BOOM!", "line": "Hovers. Hovers. Commits.",
 		"clips": [[0.0, "heave", 1.0], [0.16, "phew", 0.35], [0.74, "smash", 0.0], [0.9, "drop_land", 1.0]]},
 	"tarn": {"act": Act.GROWL, "word": "grrr", "line": "Sits on top. The machine growls for both of them.",
 		"clips": [[0.0, "drop_land", 1.0], [0.2, "slump", 0.6], [0.58, "big_cheer", 0.5, 0.5], [0.86, "drop_land", 1.0, 0.52]]},
-	"tally": {"act": Act.REWIRE, "word": "ZAP", "line": "Taps the ball. Rewires the relay.",
+	"tally": {"act": Act.REWIRE, "word": "ZAP!", "line": "Taps the ball. Rewires the relay.",
 		"clips": [[0.0, "drop_land", 1.0], [0.2, "cast_line", 0.0, 0.3], [0.42, "cast_line", 0.0, 0.0], [0.64, "cast_line", 0.0, 0.0], [0.88, "drop_land", 1.0]]},
-	"remembered_cannon": {"act": Act.RISE, "word": "hello.", "line": "Rises out very slowly. Waves once.",
+	"remembered_cannon": {"act": Act.RISE, "word": "...hello.", "line": "Rises out very slowly. Waves once.",
 		"out": 0.5, "clips": [[0.0, "heave", 0.0], [0.78, "big_cheer", 0.6, 0.0]]},
-	"line_splicer": {"act": Act.SPLICE, "word": "SNAP", "line": "Tugs the lead. Splices it live.",
+	"line_splicer": {"act": Act.SPLICE, "word": "SNAP!", "line": "Tugs the lead. Splices it live.",
 		"clips": [[0.0, "drop_land", 1.0, 0.4], [0.18, "cast_line", 0.0, 0.4], [0.44, "heave", 0.0], [0.74, "phew", 0.0]]},
 }
 

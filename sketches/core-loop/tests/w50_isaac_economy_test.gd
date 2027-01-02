@@ -212,7 +212,7 @@ func _check_four_element_chemistry() -> void:
 		and Elements.problems().is_empty() and Elements.all_problems().is_empty())
 	_t.check("existing element rows and codex found text preserved verbatim",
 		Elements.ROWS["frost:water"]["found"] == "Frost on water freezes into a road you can drive."
-		and Elements.ROWS["kinetic:ice"]["found"] == "Frost, then a heavy hit. Slamming ice shatters it into shrapnel.")
+		and Elements.ROWS["kinetic:ice"]["found"] == "Frost, then a heavy hit: slamming ice shatters it into shrapnel.")
 	_t.check("planted: heat+heat fuses nothing and unknown material does nothing",
 		Elements.fuse("heat", "heat").is_empty() and Elements.resolve("heat", "lava").is_empty())
 

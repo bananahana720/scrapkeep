@@ -18,7 +18,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 
-const OBJECTIVE := "A machine runs your world \"perfectly\" and locked up your runner. Take it back. Get heavy, break the Wardens, smash their cores."
+const OBJECTIVE := "A machine runs your world \"perfectly\". Take it back. Get heavy, break the Wardens, smash their cores."
 
 const TESTING := [
 	"A run goes from the title and a pilot through two stages in each world, each sealed by a Warden at its beacon. Grow, crack its guard, smash its open core, then roll through a reward gate and launch into the next stage. Each world's last stage launches you into its boss arena, where you beat the boss that holds that world. Admiral Brindle holds the first. The last boss ends the run.",
