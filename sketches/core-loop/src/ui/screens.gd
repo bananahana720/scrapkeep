@@ -145,7 +145,6 @@ var _radio:
 var _walking := false
 var _walk_page: Control
 var _walk_on_close := Callable()
-var _page_stack: Array[String] = []
 var _companion_hooked := false
 var _screen_busy_hooked := false
 var _hud_hooked := false
@@ -453,8 +452,6 @@ func _ensure_achievements() -> Variant:
 		_achievements_node = (load(ACHIEVEMENTS_PAGE_PATH) as Script).new()
 		_achievements_node.visible = false
 		_achievements_node.back.pressed.connect(toggle_achievements)
-		_achievements_node.work_orders_requested.connect(_open_work_orders_from_achievements)
-		_achievements_node.logbook_requested.connect(_open_logbook_from_achievements)
 		_content.add_child(_achievements_node)
 	return _achievements_node
 
@@ -579,7 +576,6 @@ func _row(separation: int) -> HBoxContainer:
 
 
 func _on_flow_changed(state: String) -> void:
-	_page_stack.clear()
 	var carry := _seal != null and _state == "victory" and _seal.is_visible_in_tree()
 	if _seal != null:
 		_seal.hide()
@@ -994,10 +990,6 @@ func toggle_work_orders() -> void:
 		_work_orders.focus_first()
 	else:
 		_hide_page(_work_orders_node)
-		if not _page_stack.is_empty() and _page_stack[-1] == "achievements":
-			_page_stack.pop_back()
-			toggle_achievements()
-			return
 		_actions.visible = true
 		_back_to_base()
 		_focus_title_primary()
@@ -1021,26 +1013,10 @@ func toggle_logbook() -> void:
 		_logbook.focus_first()
 	else:
 		_hide_page(_logbook_node)
-		if not _page_stack.is_empty() and _page_stack[-1] == "achievements":
-			_page_stack.pop_back()
-			toggle_achievements()
-			return
 		_actions.visible = true
 		_back_to_base()
 		_focus_title_primary()
 	_fade(true)
-
-
-func _open_work_orders_from_achievements() -> void:
-	_page_stack.append("achievements")
-	_hide_page(_achievements_node)
-	toggle_work_orders()
-
-
-func _open_logbook_from_achievements() -> void:
-	_page_stack.append("achievements")
-	_hide_page(_achievements_node)
-	toggle_logbook()
 
 
 func _journal_pages() -> Array:
