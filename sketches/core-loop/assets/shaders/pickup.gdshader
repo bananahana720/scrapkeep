@@ -1,4 +1,5 @@
 shader_type spatial;
+stencil_mode write, compare_always, 128;
 render_mode diffuse_burley;
 
 #include "res://assets/shaders/scrap_paint.gdshaderinc"
