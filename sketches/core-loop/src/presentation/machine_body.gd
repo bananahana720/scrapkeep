@@ -438,7 +438,7 @@ static func stock(kind_name: String) -> Dictionary:
 	if GIVES_WAY.has(kind_name):
 		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name], kind_name in HOISTED)
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
-	row["shadow"] = MachineShadow.welded((built_scene.find_child("Machine*", true, false) as MeshInstance3D).mesh)
+	row["shadow"] = MachineShadow.Shape.new((built_scene.find_child("Machine*", true, false) as MeshInstance3D).mesh)
 	built_scene.free()
 	var parts_file := parts_scene(kind_name)
 	if parts_file != null:

@@ -7,6 +7,7 @@ extends SceneTree
 # PLANT --plant-afloat -> [ballast_heavy lies on the ground]
 # PLANT --plant-upright -> [ballast_heavy is much lower than it stood]
 # PLANT --plant-lit -> [the lamps of anchor_crew are out]
+const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -252,7 +253,7 @@ func _lies_on_the_ground(kind: String) -> void:
 	var lit := views.filter(func(view: GeometryInstance3D) -> bool:
 		return view.get_instance_shader_parameter(&"inst_dim") != 1.0 or view.get_instance_shader_parameter(&"inst_lamp") != -1.0)
 	t.check("the lamps of %s are out" % kind, not views.is_empty() and lit.is_empty(), "%d of %d lit" % [lit.size(), views.size()])
-	t.check("%s has a shadow" % kind, views.all(func(view) -> bool: return view.get_meta("no_shadow", false) or view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
+	t.check("%s has a shadow" % kind, views.all(func(view) -> bool: return MachineShadow.shades(view) or (MachineShadow.of(view) == null and view.get_meta("no_shadow", false))))
 
 
 # How low and how high its own shape reaches, corner by corner.

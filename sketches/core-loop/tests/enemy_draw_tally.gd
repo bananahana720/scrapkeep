@@ -1,5 +1,6 @@
 extends SceneTree
 
+const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const SalvageCast := preload("res://src/combat/salvage_cast.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -222,7 +223,7 @@ func _geometry_surfaces(geo: GeometryInstance3D) -> int:
 		mesh = (geo as MultiMeshInstance3D).multimesh.mesh
 	if mesh == null:
 		return 0
-	var shadow_passes := 1 if geo.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else 2
+	var shadow_passes := 2 if MachineShadow.shades(geo) else 1
 	for s in mesh.get_surface_count():
 		var mat := geo.material_override if geo.material_override != null else (
 			(geo as MeshInstance3D).get_active_material(s) if geo is MeshInstance3D else mesh.surface_get_material(s))

@@ -106,7 +106,7 @@ func add_surface(mesh: Mesh, surface: int, xf: Transform3D, tint: Color, painted
 		return
 	var arrays := mesh.surface_get_arrays(surface)
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	if points.is_empty() or arrays[Mesh.ARRAY_NORMAL] == null:
+	if points.is_empty() or typeof(arrays[Mesh.ARRAY_NORMAL]) == TYPE_NIL:
 		return
 	var offset := _vertices.size()
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
@@ -114,7 +114,7 @@ func add_surface(mesh: Mesh, surface: int, xf: Transform3D, tint: Color, painted
 	_normals.append_array(Transform3D(xf.basis.inverse().transposed(), Vector3.ZERO) * normals)
 	var color := tint.srgb_to_linear()
 	var pigments := PackedColorArray()
-	if palette != null and arrays[Mesh.ARRAY_TEX_UV] != null:
+	if is_instance_valid(palette) and typeof(arrays[Mesh.ARRAY_TEX_UV]) != TYPE_NIL:
 		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 		var size := palette.get_size()
 		var last := size - Vector2i.ONE
@@ -122,12 +122,12 @@ func add_surface(mesh: Mesh, surface: int, xf: Transform3D, tint: Color, painted
 		for i in uv.size():
 			var at := Vector2i(uv[i] * Vector2(size)).clamp(Vector2i.ZERO, last)
 			pigments[i] = palette.get_pixelv(at) * color
-	elif not quadrants.is_empty() and arrays[Mesh.ARRAY_TEX_UV] != null:
+	elif not quadrants.is_empty() and typeof(arrays[Mesh.ARRAY_TEX_UV]) != TYPE_NIL:
 		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 		pigments.resize(uv.size())
 		for i in uv.size():
 			pigments[i] = quadrants[int(uv[i].x >= 0.5) + 2 * int(uv[i].y >= 0.5)]
-	elif painted and arrays[Mesh.ARRAY_COLOR] != null:
+	elif painted and typeof(arrays[Mesh.ARRAY_COLOR]) != TYPE_NIL:
 		pigments = arrays[Mesh.ARRAY_COLOR]
 		if tint != Color.WHITE:
 			for i in pigments.size():
@@ -137,7 +137,7 @@ func add_surface(mesh: Mesh, surface: int, xf: Transform3D, tint: Color, painted
 		pigments.fill(color)
 	_colors.append_array(pigments)
 	var indices := PackedInt32Array()
-	if arrays[Mesh.ARRAY_INDEX] != null:
+	if typeof(arrays[Mesh.ARRAY_INDEX]) != TYPE_NIL:
 		indices = arrays[Mesh.ARRAY_INDEX]
 		if offset > 0:
 			for i in indices.size():

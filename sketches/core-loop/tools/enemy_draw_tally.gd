@@ -1,6 +1,7 @@
 extends "res://tools/bot_run.gd"
 
 
+const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const SAMPLE_TICKS := 9
 
 var _tally := {}
@@ -66,7 +67,7 @@ func _surfaces(enemy: Node) -> int:
 			mesh = (geo as MultiMeshInstance3D).multimesh.mesh
 		if mesh == null:
 			continue
-		var passes := 1 if geo.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else 2
+		var passes := 2 if MachineShadow.shades(geo) else 1
 		n += mesh.get_surface_count() * passes
 	_cost[id] = n
 	return n
