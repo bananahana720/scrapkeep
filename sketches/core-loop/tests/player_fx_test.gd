@@ -2,9 +2,8 @@
 extends SceneTree
 # guards: src/presentation/player_fx.gd _grow_span
 
-# Player effects (PLAYER-FX.md) through the real game: might grows with the build, a read word
-# keeps clear of its foe, overdrive switches at the soft cap
-# with hysteresis, carve sparks need banked ground at speed, and the layer's per-frame
+# Player effects (PLAYER-FX.md) through the real game: might grows with the build,
+# overdrive switches at the soft cap with hysteresis, carve sparks need banked ground at speed, and the layer's per-frame
 # script cost stays small. Headless runs simulate no particles (fx_library_test), so this
 # pins configuration and switches, not pixels.
 const T := preload("res://tests/support/t.gd")
@@ -14,7 +13,6 @@ const Density := preload("res://src/presentation/density.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
-const ScreenCards := preload("res://src/core/screen_cards.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
@@ -82,144 +80,7 @@ func _run() -> void:
 	# checks below wait until it has settled by game time, not by frame count: a loaded machine runs fewer, longer frames, and the view then sat a pixel or two elsewhere each run.
 	await _settle(4.0)
 	var wcam: Camera3D = fx.camera.cam
-	# The foe a read word speaks for: a box mesh beside the ball.
-	var foe := Node3D.new()
-	var shape := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(1.5, 1.5, 1.5)
-	shape.mesh = box
-	foe.add_child(shape)
-	_game.add_child(foe)
-	foe.global_position = ball + Vector3(3, 2, 0)
-	var foe_px := PlayerFx.foe_rect(foe, wcam)
-	t.check("the foe has a screen rect", foe_px.has_area(), str(foe_px))
-	var vsize := wcam.get_viewport().get_visible_rect().size
-	var safe := Rect2(vsize * 0.5 * (Vector2.ONE - PlayerFx.WORD_SAFE), vsize * PlayerFx.WORD_SAFE)
-	# FX-07: a read word (DENT) stands beside the foe, clear of its body by the warning gap,
-	# inside the safe area, at render priority.
-	# A tall opening caption can cover the only free spot beside the foe.
-	_game.presentation.flourish.stop_all()
-	# The ball was held in mid-drop. No word goes up for one that is in the air.
-	_game.player.state.grounded = true
-	for i in 1200:
-		if not ScreenCards.quiet(self):
-			break
-		await process_frame
-	var body := PlayerFx.foe_rect(foe, wcam)
-	var stack := PlayerFx.stack_rect(foe, wcam)
-	var read_said: bool = fx.read_word("DENT", foe, Color.WHITE)
-	var live_words: Array = fx._words.filter(func(w): return w["t"] < 1.0)
-	var read: Dictionary = live_words[0] if not live_words.is_empty() else {}
-	var read_rect := Rect2() if read.is_empty() else PlayerFx._word_rect(wcam, read["at"], float(read["away"]) > 0.0, float(read["width_px"]), float(read["size"]), 0.01)
-	t.check("a read word speaks beside its foe, clear of it and the marks stacked over it, inside the safe area",
-		read_said and read_rect.has_area() and not read_rect.intersects(body.grow(PlayerFx.WORD_WARNING_GAP))
-		and stack.has_area() and not read_rect.intersects(stack.grow(PlayerFx.WORD_WARNING_GAP)) and safe.encloses(read_rect)
-		and is_equal_approx(float(read["size"]), PlayerFx.READ_SIZE) and (read["node"] as Label3D).render_priority == PlayerFx.RENDER_PRIORITY,
-		"said %s at %s foe %s" % [read_said, read_rect, body])
-	# Every pooled slot showing: the read waits rather than cut a live word short.
-	var live: Array = []
-	for w in fx._words:
-		live.append(w["t"])
-		w["t"] = 0.5
-	var busy_said: bool = fx.read_word("ZZAP!", foe, Color.WHITE)
-	t.check("a read word with every slot showing waits and cuts no word short", not busy_said and fx._words.all(func(w): return w["t"] == 0.5))
-	for i in fx._words.size():
-		fx._words[i]["t"] = live[i]
-	shape.visible = false
-	t.check("a read word for a foe out of view stays unsaid, so the next hit asks again", not fx.read_word("ZZAP!", foe, Color.WHITE))
-	foe.free()
-	for w in fx._words:
-		w["t"] = 1.0
-
-	# PF-26: the fight stays visible: what stands in it is on the list that every mark keeps off.
-	var fight := Foe.new()
-	var fight_shape := MeshInstance3D.new()
-	var fight_box := BoxMesh.new()
-	fight_box.size = Vector3(1.5, 1.5, 1.5)
-	fight_shape.mesh = fight_box
-	fight.add_child(fight_shape)
-	_game.add_child(fight)
-	fight.add_to_group("enemy")
-	# The owner of a foe's marks, as status_marks.gd and machine_fx.gd are: a test double answers marked().
-	var marker_script := GDScript.new()
-	marker_script.source_code = "extends Node\nvar shown = null\nfunc marked(f) -> bool:\n\treturn f == shown\n"
-	marker_script.reload()
-	var marker = marker_script.new()
-	marker.add_to_group(PlayerFx.MARKS_GROUP)
-	_game.add_child(marker)
-	fight.global_position = ball + Vector3(3, 2, 0)
-	# (a2) A foe showing no mark reserves no marks rectangle; the same foe showing one does.
-	await _frames(2)
-	var plain: int = fx._fight_rects().size()
-	marker.shown = fight
-	await _frames(2)
-	var marked: Array[Rect2] = fx._fight_rects()
-	var shown_at := PlayerFx.stack_rect(fight, wcam).grow(PlayerFx.WORD_WARNING_GAP)
-	t.check("PF-26: a foe showing a mark reserves the place over it, one showing none does not", marked.size() == plain + 1 and marked.has(shown_at),
-		"%d then %d, want %s" % [plain, marked.size(), shown_at])
-	marker.shown = null
-	var vsize_all := wcam.get_viewport().get_visible_rect().size
-	# (d4) A dot of a foe, under FOE_MIN_PX, is skipped: a far crowd costs nothing and hides nothing.
-	fight.global_position = wcam.project_position(wcam.unproject_position(ball + Vector3(3, 2, 0)), 150.0)
-	await _frames(2)
-	var dot := PlayerFx.foe_rect(fight, wcam)
-	# The park's own machines may stand in the view, so the list is read with and without the dot.
-	var with_dot: Array[Rect2] = fx._fight_rects().duplicate()
-	fight.remove_from_group("enemy")
-	await _frames(2)
-	var without: int = fx._fight_rects().size()
-	fight.add_to_group("enemy")
-	t.check("PF-26: a foe smaller than FOE_MIN_PX is not in the avoid list", dot.has_area() and maxf(dot.size.x, dot.size.y) < PlayerFx.FOE_MIN_PX
-		and with_dot.size() == without, "%s, %d places with it, %d without" % [dot, with_dot.size(), without])
-	fight.free()
-	await _frames(2)
-	# The box clip: a box that passes beside the camera and crosses the near plane with nothing of it on screen adds
-	# no rectangle, and one partly on screen adds a rectangle inside the viewport.
-	var origin := wcam.global_position
-	var vb := wcam.global_basis
-	var beside_box := AABB(Vector3(-40, -1, -5), Vector3(10, 2, 10))
-	var beside_rect := PlayerFx._view_rect(PlayerFx._box_points(Transform3D(vb, origin), beside_box, wcam), wcam)
-	var partly_box := AABB(Vector3(-1, -1, -5), Vector3(40, 2, 10))
-	var partly_points := PlayerFx._box_points(Transform3D(vb, origin), partly_box, wcam)
-	var partly_rect := PlayerFx._view_rect(partly_points, wcam)
-	var partly_raw := Rect2(partly_points[0], Vector2.ZERO)
-	for pt in partly_points:
-		partly_raw = partly_raw.expand(pt)
-	var view_all := Rect2(Vector2.ZERO, wcam.get_viewport().get_visible_rect().size)
-	t.check("PF-26: a box beside the camera that crosses the near plane, with nothing of it on screen, adds no rectangle",
-		not beside_rect.has_area(), "%s" % beside_rect)
-	t.check("PF-26: a box partly on screen adds a rectangle inside the viewport, though its raw projection is far larger",
-		partly_rect.has_area() and view_all.encloses(partly_rect) and partly_raw.size.x > view_all.size.x * 3.0, "rect %s raw %s" % [partly_rect, partly_raw])
-	# Cost: forty foes in the view, one refresh per drawn frame however many marks ask in it.
-	var crowd: Array = []
-	for i in 40:
-		var c := Foe.new()
-		var cm := MeshInstance3D.new()
-		var cb := BoxMesh.new()
-		cb.size = Vector3(1.5, 1.5, 1.5)
-		cm.mesh = cb
-		for k in 3:
-			var extra := MeshInstance3D.new()
-			extra.mesh = cb
-			c.add_child(extra)
-		c.add_child(cm)
-		_game.add_child(c)
-		c.add_to_group("enemy")
-		c.global_position = wcam.project_position(vsize_all * Vector2(0.1 + 0.8 * (i % 8) / 8.0, 0.15 + 0.7 * (i / 8) / 5.0), 20.0 + i)
-		crowd.append(c)
-	await _frames(2)
-	var refreshes_before: int = fx.spawned.get("fight_refresh", 0)
-	fx._fight_rects()
-	fx._fight_rects()
-	fx._fight_rects()
-	t.eq("PF-26: three asks in one drawn frame are one refresh", fx.spawned.get("fight_refresh", 0) - refreshes_before, 1)
-	await process_frame
-	var rect_count: int = fx._fight_rects().size()
-	t.check("PF-26: one refresh sees all 40 foes in view", rect_count >= 30, "%d rects" % rect_count)
-	for c in crowd:
-		c.free()
-	await _frames(2)
-	# (e) A rising damage number is on the list with its whole path.
+	# A rising damage number answers with its whole path.
 	var spot_px := wcam.unproject_position(ball + Vector3(3, 2, 0))
 	var layer = _game.hud.damage_numbers
 	layer.clear()
@@ -229,7 +90,6 @@ func _run() -> void:
 	t.check("PF-26: a damage number reports the path it rises along, as wide as the figure _draw measures", path.size() == 1 and path[0].has_area()
 		and is_equal_approx(path[0].size.x, figure + 2.0 * DamageNumbers.outline_px(DamageNumbers.font_size(50.0, false))), "%s figure %s" % [path, figure])
 	layer.clear()
-	marker.free()
 
 	# Overdrive: on at the cap, held over the hysteresis band, off below it.
 	fx.overdrive = false
@@ -538,11 +398,6 @@ func _rivet_fire(fx) -> void:
 	fx.reduced_motion = false
 	ring.free()
 	fx._marker_wait.clear()
-
-
-# What the world counts as a machine has a kind.
-class Foe extends Node3D:
-	var kind := "chaser"
 
 
 class FlatGround:

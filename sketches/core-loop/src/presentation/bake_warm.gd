@@ -48,7 +48,6 @@ const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const FirstMeshes := preload("res://src/presentation/first_meshes.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
-const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const SalvageCast := preload("res://src/combat/salvage_cast.gd")
 const BrindleRider := preload("res://src/presentation/brindle_rider.gd")
 const BankFlood := preload("res://src/boss/bank_flood.gd")
@@ -259,8 +258,7 @@ const WORLD_LANDMARKS := {
 	2: ["dig_bore_thumper"],
 	3: ["highdraft_wind_pylon"],
 }
-const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks", "glide_sail", "horde_mast", "grapple_mark"]
-const GLYPHS_A_FRAME := 4
+const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "hero_chunks", "glide_sail", "horde_mast", "grapple_mark"]
 const EXTRA_FX_PER_FRAME := 2
 const EXTRA_MATS_PER_FRAME := 4
 const EXTRA_CLIPS_PER_FRAME := 4
@@ -570,7 +568,7 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 			"fx_element_0", "fx_element_1", "fx_element_2", "fx_element_3",
 			"fx_effects", "fx_shells", "fx_foreman", "fx_loose", "fx_dressing", "fx_horde", "fx_steam", "fx_line",
 			"fx_armour", "fx_consumables", "fx_player_0", "fx_player_1", "fx_player_2", "fx_player_3", "fx_vfx",
-			"fx_accretion", "fx_scrap", "fx_machine_glyphs_0", "fx_machine_glyphs_1", "fx_machine_wave",
+			"fx_accretion", "fx_scrap", "fx_machine_wave",
 			"crafted_chunks_0", "crafted_chunks_1", "crafted_chunks_2", "crafted_chunks_3",
 			"hero_chunks_hull", "misc_harpoon", "misc_word_ring",
 		]:
@@ -1055,12 +1053,6 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, Accretion.warm_views())
 		"fx_scrap":
 			_add_warm_views(holder, ScrapField.warm_views() + ScrapField.extra_warm_views())
-		"fx_machine_glyphs_0":
-			var half_g := ceili(MachineFx.WARM_GLYPHS.length() * 0.5)
-			_add_warm_views(holder, MachineFx.warm_views(MachineFx.WARM_GLYPHS.substr(0, half_g)))
-		"fx_machine_glyphs_1":
-			var half_g := ceili(MachineFx.WARM_GLYPHS.length() * 0.5)
-			_add_warm_views(holder, MachineFx.warm_views(MachineFx.WARM_GLYPHS.substr(half_g)))
 		"fx_machine_wave":
 			_add_warm_views(holder, WaveCross.warm_views() + RamWave.warm_views())
 		"shell_step_0_core", "shell_step_0_pod", "shell_step_0_cockpit":
@@ -1125,9 +1117,6 @@ func _step_combat_group(group_id: String) -> Node3D:
 			# Each further ring round the ball is a little wider, so each has a mesh of its own to make.
 			for i in Vfx.MAX_RINGS:
 				holder.add_child(Vfx.ring_view(i, Color.WHITE))
-			var sound_word := PlayerFx.word_label(PlayerFx.word_font())
-			sound_word.text = "A"
-			holder.add_child(sound_word)
 		"misc_reactor_sheet":
 			var sheet_mi := MeshInstance3D.new()
 			var sheet_quad := QuadMesh.new()
@@ -1513,13 +1502,7 @@ func _switched_off() -> bool:
 
 
 static func firsts() -> Array:
-	var queue: Array = []
-	for first: String in FIRSTS:
-		if first != "machine_words":
-			queue.append(first)
-			continue
-		for i in ceili(MachineFx.WARM_GLYPHS.length() / float(GLYPHS_A_FRAME)):
-			queue.append("machine_words:%d" % i)
+	var queue: Array = FIRSTS.duplicate()
 	for id in CodexStyle.CATEGORIES:
 		queue.append("codex_icon:" + String(id))
 	return queue
@@ -1581,8 +1564,6 @@ static func first_view(first: String, parent: Node) -> Node3D:
 					ha.free()
 				views.append_array(Accretion.warm_views())
 				views.append(HarpoonPhysicsRig.make_head())
-		_ when first.begins_with("machine_words:"):
-			views = MachineFx.warm_views(MachineFx.WARM_GLYPHS.substr(int(first.get_slice(":", 1)) * GLYPHS_A_FRAME, GLYPHS_A_FRAME))
 		_ when first.begins_with("codex_icon:"):
 			CodexStyle.icon(first.trim_prefix("codex_icon:"))
 	if views.is_empty():
