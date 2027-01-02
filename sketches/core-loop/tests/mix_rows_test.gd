@@ -405,11 +405,13 @@ func _gap_for_a_warning(audio: AudioDirector, gap: Dictionary) -> void:
 	dsp.reset()
 	_check("a new start closes it", now.call() == float(gap["db"]), str(now.call()))
 	audio.tend_fight_room("roam", 10.0)
+	_check("on the open road the music is whole", is_zero_approx(now.call()), str(now.call()))
 	dsp.warn_gap()
-	dsp.step_moments(0.1)
-	_check("outside a fight the music stays whole in a warning", is_zero_approx(now.call()), str(now.call()))
-	dsp.step_moments(10.0)
-	dsp.step_moments(10.0)
+	dsp.step_moments(float(gap["open_s"]))
+	_check("an attack there is given the same room", now.call() == float(gap["warned_db"]), str(now.call()))
+	dsp.step_moments(float(gap["hold_s"]))
+	dsp.step_moments(float(gap["back_s"]))
+	_check("and the music is whole again after it", is_zero_approx(now.call()), str(now.call()))
 	audio.tend_fight_room("miniboss", 10.0)
 
 
