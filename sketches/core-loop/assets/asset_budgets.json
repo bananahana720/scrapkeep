@@ -55,10 +55,10 @@
       "set_by": "2026-10-18 model polish (tools/blender/POLISH.md; Andrew 00:04Z asked for denser, baked models while frames hold): tris 4600 to 12000 and verts 3100 to 8100 at the old ratio, pending one 4080 frame check on the densest fight; draws unchanged; earlier basis: pilot_sable_anim (4,592 T), pilot_kest_anim (3,098 V), kest and sable (5 draws); old band 400-4,800"
     },
     "ambient": {
-      "tris": 6000,
+      "tris": 10500,
       "verts": 13800,
       "draws": 1,
-      "set_by": "2026-10-19 ambient life lane (#149): 800–6,000 tris per critter or local, one draw; verts 2.3 per triangle, the prop and clutter ratio; skinned and welded, so real models sit near 0.5; first member dusk_quail (2,784 / 1,434 / 1); the per-kind bands live in src/core/ambient_kinds.gd"
+      "set_by": "2027-01-02: tris 6,000 to 10,500 for somebody who wears a baked skin (the dam hand, 10,022, with steps of half from 10 m, a quarter from 25 m and an eighth from 61 m inside the mesh); the bands of the others in src/core/ambient_kinds.gd stay. Before: 2026-10-19 ambient life lane (#149): 800–6,000 tris per critter or local, one draw; verts 2.3 per triangle, the prop and clutter ratio; skinned and welded, so real models sit near 0.5; first member dusk_quail (2,784 / 1,434 / 1); the per-kind bands live in src/core/ambient_kinds.gd"
     },
     "scenery": {
       "tris": 1500,
@@ -106,6 +106,12 @@
       "verts": 6900,
       "draws": 1,
       "set_by": "Andrew 2026-10-19 01:40Z (project-guide/handoff/DECISIONS.md section 8: no stretch of ground should look bare) and the Dressing lane contract (design-v3/park/DRESSING-KITS.md): 300 to 3,000 triangles at LOD0; LOD1 about 50% and LOD2 about 15% (at least 40) sit under the same cap; one surface per file; verts at the polished-prop ratio of 2.3 per triangle (the first members measure 0.7)"
+    },
+    "dress_prop_pictured": {
+      "tris": 12000,
+      "verts": 14000,
+      "draws": 1,
+      "set_by": "Near and middle level of a dressing prop that wears pictures of its own (tools/tripo/bring.py): round wheels, bolts and planks seen from a few metres need the sides that flat paint did not. The far level keeps the dress_prop cap, because the park draws it in one piece with its neighbours. Verts at 1.17 per triangle (the first members measure 1.0 to 1.3)."
     },
     "landmark": {
       "tris": 4000,

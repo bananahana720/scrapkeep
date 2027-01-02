@@ -1,0 +1,18 @@
+{
+ "name": "spil9_shell",
+ "to": "companion/spil9_shell",
+ "wide": 1.0,
+ "turn": 180,
+ "stretch": [
+  1.03,
+  0.92,
+  0.9
+ ],
+ "foot": -0.37,
+ "triangles": 7500,
+ "near_m": 4.0,
+ "picture": 1024,
+ "registry": "spil9",
+ "class": "enemy",
+ "loader": "src/presentation/companion_body.gd _wear_shell (one hull on the BodyPose bone of every rig)"
+}

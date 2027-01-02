@@ -255,11 +255,31 @@ func _run() -> void:
 	var shape := piece.get_node(Accretion.SHAPE_NODE) as MeshInstance3D
 	t.check("a rare part wears its own shape in worn paint, on a diamond foot", shape.mesh == PartShapes.own_mesh("load_dividend")
 		and shape.get_active_material(0) == WornPaint.on_ball() and piece.has_node("Foot_diamond"))
+	_check_finishes()
 	BakeWarm.reset_for_tests()
 	holder.queue_free()
 	events.queue_free()
 	await process_frame
 	quit(t.verdict())
+
+
+# The finishes stay from park to park: one whose props have pictures, then one whose props have none, then the first again.
+func _check_finishes() -> void:
+	for map_id: String in ["park_sinkhole", "park_dam", "park_sinkhole"]:
+		var holder := Node3D.new()
+		ParkProps.warm_finishes(holder, BoxMesh.new(), map_id)
+		var pictured := 0
+		var faults := []
+		for view: GeometryInstance3D in holder.get_children():
+			if (view.material_override as ShaderMaterial).shader == ParkProps.PICTURED:
+				pictured += 1
+				var mesh: Mesh = (view as MultiMeshInstance3D).multimesh.mesh if view is MultiMeshInstance3D else (view as MeshInstance3D).mesh
+				faults.append_array(ParkProps.colour_errors(mesh, map_id, view))
+		var plain := holder.get_child_count() - pictured
+		holder.free()
+		if not t.check("%s warms its plain finishes, and the pictured ones only with a mesh that has pictures" % map_id,
+			plain >= 4 and (pictured > 0) == (map_id == "park_sinkhole") and faults.is_empty(), "%d plain, %d pictured, %s" % [plain, pictured, faults]):
+			break
 
 
 func _check_covered_draw() -> void:
