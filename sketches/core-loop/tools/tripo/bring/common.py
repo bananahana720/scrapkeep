@@ -45,3 +45,15 @@ def main_bone(mesh, names):
         for group in vert.groups:
             held[vert.index, group.group] = group.weight
     return held[table(mesh.polygons, "vertices", 3, np.int32)].sum(1).argmax(1)
+
+
+def weigh(ob):
+    """Vertex group "give": how much may be taken away at each place. The recipe's `keep` names balls [x, y, z, radius, share]."""
+    at = table(ob.data.vertices, "co")
+    give = np.ones(len(at))
+    for x, y, z, radius, share in RECIPE.get("keep", []):
+        near = np.linalg.norm(at - np.array((x, y, z)), axis=1) < radius
+        give[near] = np.minimum(give[near], share)
+    group = ob.vertex_groups.new(name="give")
+    for share in np.unique(give):
+        group.add([int(i) for i in np.nonzero(give == share)[0]], float(share), "REPLACE")

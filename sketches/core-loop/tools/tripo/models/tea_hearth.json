@@ -1,0 +1,40 @@
+{
+ "name": "tea_hearth",
+ "to": "park/props/flume/tea_hearth",
+ "wide": 3.0,
+ "triangles": 7000,
+ "near_m": 2.0,
+ "states": {
+  "a": {
+   "scale": [
+    1,
+    1,
+    0.49
+   ]
+  },
+  "b": {
+   "scale": [
+    -1.02,
+    1,
+    0.49
+   ],
+   "turn": [
+    0,
+    0,
+    70
+   ]
+  },
+  "c": {
+   "scale": [
+    0.95,
+    1,
+    0.49
+   ],
+   "turn": [
+    0,
+    0,
+    200
+   ]
+  }
+ }
+}

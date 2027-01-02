@@ -931,24 +931,6 @@
     "sketches/core-loop/assets/models/park/props/flume/boom_crane_wreck_c_lod2.glb": {
       "L35": 20
     },
-    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_a.glb": {
-      "L35": 4
-    },
-    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_a_lod1.glb": {
-      "L35": 4
-    },
-    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_a_lod2.glb": {
-      "L35": 4
-    },
-    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_b.glb": {
-      "L35": 4
-    },
-    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_b_lod1.glb": {
-      "L35": 4
-    },
-    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_b_lod2.glb": {
-      "L35": 4
-    },
     "sketches/core-loop/assets/models/park/props/flume/chalk_turn_a.glb": {
       "L35": 2
     },
@@ -1151,13 +1133,13 @@
       "L35": 4
     },
     "sketches/core-loop/assets/models/park/props/flume/tea_hearth_a_lod2.glb": {
-      "L35": 6
+      "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/flume/tea_hearth_b_lod2.glb": {
-      "L35": 4
+      "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/flume/tea_hearth_c_lod2.glb": {
-      "L35": 6
+      "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/flume/timber_ties_a.glb": {
       "L35": 1
@@ -1203,33 +1185,6 @@
     },
     "sketches/core-loop/assets/models/park/props/flume/tool_peg_b_lod2.glb": {
       "L35": 3
-    },
-    "sketches/core-loop/assets/models/park/props/flume/washline_a.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/flume/washline_a_lod1.glb": {
-      "L35": 2
-    },
-    "sketches/core-loop/assets/models/park/props/flume/washline_a_lod2.glb": {
-      "L35": 2
-    },
-    "sketches/core-loop/assets/models/park/props/flume/washline_b.glb": {
-      "L35": 2
-    },
-    "sketches/core-loop/assets/models/park/props/flume/washline_b_lod1.glb": {
-      "L35": 3
-    },
-    "sketches/core-loop/assets/models/park/props/flume/washline_b_lod2.glb": {
-      "L35": 4
-    },
-    "sketches/core-loop/assets/models/park/props/flume/washline_c.glb": {
-      "L35": 2
-    },
-    "sketches/core-loop/assets/models/park/props/flume/washline_c_lod1.glb": {
-      "L35": 3
-    },
-    "sketches/core-loop/assets/models/park/props/flume/washline_c_lod2.glb": {
-      "L35": 5
     },
     "sketches/core-loop/assets/models/park/props/islands/balloon_basket_wreck_a.glb": {
       "L35": 7

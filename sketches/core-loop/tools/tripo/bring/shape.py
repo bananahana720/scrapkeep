@@ -11,7 +11,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-from common import JOINTS, NAME, PIXEL, RECIPE, main_bone, note, table, work
+from common import JOINTS, NAME, PIXEL, RECIPE, main_bone, note, table, weigh, work
 from mend import mend
 
 DIRS = np.array([[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]], float)
@@ -103,6 +103,20 @@ def add_booms(ob):
     mesh.update()
 
 
+def cut(ob):
+    """Takes scraps away that the bought mesh left hanging in the air: every side that lies in a box of the recipe's `without`."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    for low, high in RECIPE.get("without", []):
+        gone = [vert for vert in bm.verts if all(low[i] <= vert.co[i] <= high[i] for i in range(3))]
+        if not gone:
+            raise SystemExit("without: nothing lies in %s to %s" % (low, high))
+        bmesh.ops.delete(bm, geom=gone, context="VERTS")
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+
+
 def thin(hi):
     """A light copy: 150,000 evenly, then 30,000 and the recipe's number by what each place may lose."""
     bm = bmesh.new()
@@ -123,14 +137,7 @@ def thin(hi):
         sides = low.modifiers.new("sides", "TRIANGULATE")
         bpy.ops.object.modifier_apply(modifier=sides.name)
     _take(low, 150000, "")
-    at = table(mesh_of(low).vertices, "co")
-    give = np.ones(len(at))
-    for x, y, z, radius, share in RECIPE.get("keep", []):
-        near = np.linalg.norm(at - np.array((x, y, z)), axis=1) < radius
-        give[near] = np.minimum(give[near], share)
-    group = low.vertex_groups.new(name="give")
-    for share in np.unique(give):
-        group.add([int(i) for i in np.nonzero(give == share)[0]], float(share), "REPLACE")
+    weigh(low)
     _take(low, 30000, "give")
     if not JOINTS:
         note(unseen=_drop_unseen(low.data))
@@ -337,6 +344,7 @@ def picture_for(area):
 
 
 hi = bought()
+cut(hi)
 if "booms" in RECIPE:
     add_booms(hi)
 note(bought=len(hi.data.polygons), size=[round(float(x), 3) for x in hi.dimensions])

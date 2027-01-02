@@ -173,12 +173,13 @@
       "res://assets/models/park/props/flume/bunk_cots_a_lod2.glb"
      ],
      "tris": [
-      2702,
-      1350,
-      400
+      7999,
+      3599,
+      878
      ],
-     "radius": 1.899,
-     "height": 1.66
+     "radius": 1.745,
+     "height": 1.696,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -187,12 +188,13 @@
       "res://assets/models/park/props/flume/bunk_cots_b_lod2.glb"
      ],
      "tris": [
-      2510,
-      1254,
-      372
+      7999,
+      3599,
+      878
      ],
-     "radius": 1.824,
-     "height": 1.66
+     "radius": 1.805,
+     "height": 1.696,
+     "pictured": true
     },
     "c": {
      "lod": [
@@ -201,12 +203,13 @@
       "res://assets/models/park/props/flume/bunk_cots_c_lod2.glb"
      ],
      "tris": [
-      2094,
-      1046,
-      314
+      7999,
+      3599,
+      878
      ],
-     "radius": 1.627,
-     "height": 1.083
+     "radius": 1.563,
+     "height": 1.104,
+     "pictured": true
     }
    }
   },
@@ -275,12 +278,13 @@
       "res://assets/models/park/props/flume/tea_hearth_a_lod2.glb"
      ],
      "tris": [
-      2396,
-      1198,
-      358
+      6986,
+      3139,
+      761
      ],
-     "radius": 1.829,
-     "height": 0.804
+     "radius": 1.597,
+     "height": 0.679,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -289,12 +293,13 @@
       "res://assets/models/park/props/flume/tea_hearth_b_lod2.glb"
      ],
      "tris": [
-      2396,
-      1198,
-      358
+      6986,
+      3139,
+      761
      ],
-     "radius": 1.874,
-     "height": 0.804
+     "radius": 1.613,
+     "height": 0.679,
+     "pictured": true
     },
     "c": {
      "lod": [
@@ -303,12 +308,13 @@
       "res://assets/models/park/props/flume/tea_hearth_c_lod2.glb"
      ],
      "tris": [
-      1916,
-      958,
-      286
+      6986,
+      3139,
+      761
      ],
-     "radius": 1.908,
-     "height": 0.804
+     "radius": 1.592,
+     "height": 0.679,
+     "pictured": true
     }
    }
   },
@@ -326,12 +332,13 @@
       "res://assets/models/park/props/flume/washline_a_lod2.glb"
      ],
      "tris": [
-      2876,
-      1438,
-      423
+      9000,
+      4049,
+      990
      ],
-     "radius": 2.398,
-     "height": 1.46
+     "radius": 2.103,
+     "height": 1.664,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -340,12 +347,13 @@
       "res://assets/models/park/props/flume/washline_b_lod2.glb"
      ],
      "tris": [
-      2516,
-      1258,
-      366
+      9000,
+      4049,
+      990
      ],
-     "radius": 2.398,
-     "height": 1.46
+     "radius": 2.103,
+     "height": 1.664,
+     "pictured": true
     },
     "c": {
      "lod": [
@@ -354,12 +362,13 @@
       "res://assets/models/park/props/flume/washline_c_lod2.glb"
      ],
      "tris": [
-      1320,
-      660,
-      243
+      9000,
+      4049,
+      990
      ],
-     "radius": 2.223,
-     "height": 1.46
+     "radius": 2.103,
+     "height": 1.569,
+     "pictured": true
     }
    },
    "line_clear_m": 30.0

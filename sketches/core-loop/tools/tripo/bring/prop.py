@@ -15,7 +15,7 @@ from mathutils.bvhtree import BVHTree
 from PIL import Image
 from scipy.spatial import ConvexHull, cKDTree
 
-from common import NAME, RECIPE, note, table, work
+from common import NAME, RECIPE, note, table, weigh, work
 
 SHARES = (1.0, 0.45, 0.11)
 LEAST_FAR = 60
@@ -31,7 +31,10 @@ def _linear(c):
 def _thinned(ob, faces):
     less = ob.modifiers.new("less", "DECIMATE")
     less.ratio = min(1.0, faces / len(ob.data.polygons))
+    weigh(ob)
+    less.vertex_group, less.vertex_group_factor = "give", 1.0
     _apply(ob, less)
+    ob.vertex_groups.clear()
 
 
 def _outward(mesh):
@@ -66,9 +69,9 @@ def _pieces(bm):
     return pieces
 
 
-def _held(ob, small):
+def _held(ob, small, crumb=0.0):
     """What held a small piece may be lost when sides are: a wire, a thin pipe. Then the piece goes too, or it hangs in the air.
-    Small is a share of the longest side."""
+    Small is a share of the longest side, and so is crumb: what is smaller than that goes wherever it is."""
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     bm.verts.index_update()
@@ -77,9 +80,10 @@ def _held(ob, small):
     whose = {vert.index: k for k, piece in enumerate(pieces) for vert in piece}
     owner = [whose[face.verts[0].index] for face in bm.faces]
     for k, piece in enumerate(pieces):
-        if np.ptp([vert.co for vert in piece], axis=0).max() > small * size:
+        long = np.ptp([vert.co for vert in piece], axis=0).max()
+        if long > small * size:
             continue
-        if not any(owner[hit[2]] != k for vert in piece for hit in tree.find_nearest_range(vert.co, HELD_M)):
+        if long < crumb * size or not any(owner[hit[2]] != k for vert in piece for hit in tree.find_nearest_range(vert.co, HELD_M)):
             gone.extend(piece)
     bmesh.ops.delete(bm, geom=gone, context="VERTS")
     bm.to_mesh(ob.data)
@@ -111,7 +115,7 @@ def _level(low, hi, level):
         ob.data.set_sharp_from_angle(angle=math.radians(35))
     elif level:
         _outward(ob.data)
-    _held(ob, 0.06)
+    _held(ob, 0.06, 0.01 if level == 2 else 0.0)
     return ob
 
 
