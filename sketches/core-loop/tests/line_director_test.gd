@@ -1228,7 +1228,9 @@ func _crews_answer() -> void:
 		var moments: Array = LineRows.ROWS.filter(func(row: Dictionary) -> bool: return row.speaker == crew) \
 				.map(func(row: Dictionary) -> String: return row.moment)
 		for moment: String in ["fight_over", "near_miss", "flight_long", "flight_stupid", "odd_win", "same_hole", "beat_felt"]:
+			@warning_ignore("return_value_discarded")
 			_t.check("%s has a line for %s" % [crew, moment], moment in moments)
+		@warning_ignore("return_value_discarded")
 		_t.check("%s keeps under half its lines for quiet_long" % crew, moments.count("quiet_long") * 2 < moments.size(),
 			"%d of %d" % [moments.count("quiet_long"), moments.size()])
 
