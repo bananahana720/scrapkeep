@@ -188,6 +188,7 @@ const AIR_CUE_NAME := "AirCue"
 const PAINT_TAKE := 0.6
 const PAINT_LIFT := 1.2
 const PAINT_SHADER := """shader_type spatial;
+stencil_mode write, compare_always, 128;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform vec4 paint_tint : source_color = vec4(1.0);
 uniform vec4 lift : source_color = vec4(1.0);
@@ -1221,6 +1222,7 @@ func kest_fuse_material(bright: bool) -> ShaderMaterial:
 		return _materials[key]
 	var mat := ShaderMaterial.new()
 	mat.shader = _paint_shader("kest_fuse", """shader_type spatial;
+stencil_mode write, compare_always, 128;
 uniform vec4 class_color : source_color = vec4(1.0);
 uniform float strength = 0.5;
 instance uniform float fuse_glow = 0.2;

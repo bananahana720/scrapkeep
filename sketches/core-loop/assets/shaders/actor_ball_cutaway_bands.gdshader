@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+stencil_mode write, compare_always, 128;
 
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool vertex_tint = false;

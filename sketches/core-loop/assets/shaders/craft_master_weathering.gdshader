@@ -1,4 +1,5 @@
 shader_type spatial;
+stencil_mode write, compare_always, 128;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 // Scrapkeep Master Multi-Layer PBR Triplanar Weathering Shader.
