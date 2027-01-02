@@ -479,7 +479,7 @@ func _crew_behind_the_find(index: int, who: String) -> void:
 	_home = _game.player.shown_position()
 	while _clock < CREW_FROM_S:
 		await _play_frame()
-	lines.notice(CREW_MOMENT)
+	lines.notice(CREW_MOMENT, {"count": 2})
 	while _clock < REST_FROM_S + CREW_FIGHT_S:
 		await _play_frame()
 	lines.director.spoke(1, CREW_REST_S)
