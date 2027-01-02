@@ -19,9 +19,9 @@ const Terrain := preload("res://src/world/terrain.gd")
 const WardenMind := preload("res://src/combat/warden_mind.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-const MAPS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
+const MAPS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown", "park_kilns", "park_track"]
 # The card datums, measured against the committed bakes on cf63e622 and the GLB origins of PR #26.
-const DATUM := {"park_dam": 0.0, "park_flume": 0.0, "park_pit": -100.0, "park_sinkhole": 0.0, "park_islands": 200.0, "park_crown": 128.0}
+const DATUM := {"park_dam": 0.0, "park_flume": 0.0, "park_pit": -100.0, "park_sinkhole": 0.0, "park_islands": 200.0, "park_crown": 128.0, "park_kilns": 96.0, "park_track": 112.0}
 const WELL_HALF_M := 6.0
 const WELL_TOP_M := 38.0
 const LEG_HALF_M := 1.0

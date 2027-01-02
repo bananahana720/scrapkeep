@@ -46,6 +46,7 @@
     "sketch:export-mac": "node scripts/sketch-export-mac.mjs",
     "sketch:appimage": "node scripts/sketch-appimage.mjs",
     "sketch:frametime": "node scripts/frametime-check.mjs",
+    "sketch:framecost": "node scripts/gpu-baseline-4080.mjs --ride",
     "sketch:pacing": "node scripts/pacing-check.mjs",
     "sketch:pace-sim": "node scripts/pace-sim.mjs",
     "sketch:placeholders": "node scripts/placeholder-gate.mjs",

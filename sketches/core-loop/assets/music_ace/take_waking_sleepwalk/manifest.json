@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-waking-sleepwalk-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-waking-sleepwalk-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_waking_sleepwalk.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-waking-sleepwalk-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_waking_sleepwalk.wav",
    "bpm_before": 85.99,
    "bpm_after": 86.67,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_waking_sleepwalk/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_waking_sleepwalk/drums.wav",
      "sha256": "292cf2ef275feb8544a2b3fa6a710998d0979a34143d1af5000cbc63848e9cd3"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_waking_sleepwalk/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_waking_sleepwalk/bass.wav",
      "sha256": "fab40f486253e2fb71919cad39f0dc011b9ff6c72ccbec2f05727f57bf536a00"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_waking_sleepwalk/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_waking_sleepwalk/other.wav",
      "sha256": "eb6c57842df193a1f8005f6e15ef3da069bf0a2a6093f9f2cf745e6cf5968157"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_waking_sleepwalk/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_waking_sleepwalk/vocals.wav",
      "sha256": "817eff4aafaea260978e8749f4c85b92e76dbd8232ade4deb1071169e3cb1f74"
     }
    },

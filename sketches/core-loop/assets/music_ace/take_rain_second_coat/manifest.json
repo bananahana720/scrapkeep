@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-rain-second-coat-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-rain-second-coat-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_rain_second_coat.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-rain-second-coat-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_rain_second_coat.wav",
    "bpm_before": 84.53,
    "bpm_after": 84.53,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_rain_second_coat/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_rain_second_coat/drums.wav",
      "sha256": "ef3b723d5f486d0f62a229b5161ac784aece3663c85f79694be05a5e2995778b"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_rain_second_coat/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_rain_second_coat/bass.wav",
      "sha256": "506db707761cc1356176f6176b95b8f31299d0bf6dc7bbd4bf3574db67b57957"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_rain_second_coat/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_rain_second_coat/other.wav",
      "sha256": "9443b313edd719ea75c1ad8d86977afa6b92cfbe1037b29d1e1d7d864550d2dd"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_rain_second_coat/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_rain_second_coat/vocals.wav",
      "sha256": "8c2df10be07a4361335de1b9ee200a7a74e138801f3c044dd706a63201e9cf93"
     }
    },

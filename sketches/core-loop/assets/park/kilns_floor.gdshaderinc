@@ -1,11 +1,21 @@
+// Paint: res://assets/park/kilns_paint.gdshaderinc
 // The ground says which side is which before anything on it does: white salt to the west, scorched clay to the east,
 // a cold ring of ash between. Bearings are from the middle of the yard.
 vec3 p = v_vertex;
 vec3 face = normalize(w_normal);
-vec3 facet = world_facet(p, face);
+// The same metres as "calm" of this park in park_defs.gd, which its cliffs take.
+float calm = smoothstep(70.0, 230.0, -VERTEX.z);
+vec3 facet = normalize(mix(world_facet(p, face), face, calm));
 vec4 masks = world_deposit_masks(p, world_deposit_at(p), 0.0);
 Surface floor_scan = world_ground(p, face, masks, 0.0);
-Surface wall_scan = world_rock(p, face, 0.64, 0.0);
+Surface wall_scan = Surface(vec3(0.2), face, 0.95, 1.0);
+if (calm < 1.0) {
+	wall_scan = world_rock(p, face, 0.64, 0.0);
+}
+if (calm > 0.0) {
+	vec3 flows = calm_layers(p, max(length(dFdx(p)), length(dFdy(p))), vec3(0.285, 0.255, 0.245), vec3(0.135, 0.125, 0.135));
+	wall_scan = Surface(mix(wall_scan.albedo, flows, calm), normalize(mix(wall_scan.normal, face, calm)), mix(wall_scan.roughness, 0.95, calm), mix(wall_scan.occlusion, 1.0, calm));
+}
 float rock = 1.0 - smoothstep(0.50, 0.74, facet.y + 0.18 * (floor_scan.occlusion - wall_scan.occlusion));
 ALBEDO = mix(floor_scan.albedo, wall_scan.albedo, rock);
 NORMAL = normalize(mat3(VIEW_MATRIX) * mix(floor_scan.normal, wall_scan.normal, rock));

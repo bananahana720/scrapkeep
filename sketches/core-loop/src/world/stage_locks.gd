@@ -371,7 +371,7 @@ func _start_crew(ball: Vector3, target: Vector3) -> void:
 	_clock.elapsed = 0.0
 	lock_centre = ball
 	lock_state = "fighting"
-	_retire_sentry(float(lock_row().radius_m))
+	_retire_sentry(float(lock_row().radius_m))  # gone-name-ok
 	_facing = atan2(target.z - ball.z, target.x - ball.x)
 	_wave = -1
 	_wave_wait = LEAD_S

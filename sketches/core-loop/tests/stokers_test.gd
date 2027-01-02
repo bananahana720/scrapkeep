@@ -427,12 +427,12 @@ func _check_place() -> void:
 			var out := 0.0
 			for at in carts:
 				out = maxf(out, at.distance_to(yard.level.at))
-			var _r46 := _t.check("%s: the cart stays on the level" % id, out < yard.level.radius_m - 2.0, "%.1f m from its middle" % out)
+			var _r46 := _t.check("%s: the cart stays on the level" % id, out < yard.level.radius_m - 2.0, "%.1f m from its middle" % out)  # gone-name-ok
 		for spot: Dictionary in CrewDefs.KEEP_OUT[yard.map]:
 			var things := carts + (PackedVector2Array() if spot.get("fires", false) else burns)
 			var nearest := INF
 			for at in things:
-				nearest = minf(nearest, at.distance_to(spot.at) - spot.radius_m)
+				nearest = minf(nearest, at.distance_to(spot.at) - spot.radius_m)  # gone-name-ok
 			var _r47 := _t.check("%s: they stay out of the %s" % [id, spot.id], nearest > 1.8, "%.1f m" % nearest)
 			if spot.has("line_m"):
 				var off: float = Vector2(spot.at).distance_to(Geometry2D.get_closest_point_to_segment(spot.at, yard.from, yard.to))
@@ -467,7 +467,7 @@ func _check_doors(map: String) -> void:
 		off = maxf(off, places.map(func(spot: Dictionary) -> float: return Vector2(spot.at).distance_to(here)).min())
 		var look := Vector2.DOWN.rotated(-deg_to_rad(door.yaw_deg))
 		for ahead in range(int(door.house_m * 0.5), int(door.house_m * 0.5 + door.free_m) + 1):
-			clear = minf(clear, Vector2(glass.at).distance_to(door.at + look * ahead) - glass.radius_m)
+			clear = minf(clear, Vector2(glass.at).distance_to(door.at + look * ahead) - glass.radius_m)  # gone-name-ok
 	var _r53 := _t.check("each bottle stands in its own free place", places.size() == doors.size() and off < 0.1, "%.1f m off" % off)
 	var _r54 := _t.check("the way to each door lies clear of the round glass", clear > 0.0, "%.1f m" % clear)
 
@@ -515,7 +515,7 @@ func _check_way_down(id: String, ground: Callable) -> void:
 	for spot: Dictionary in CrewDefs.KEEP_OUT[yard.map]:
 		var nearest := INF
 		for at in carts:
-			nearest = minf(nearest, at.distance_to(spot.at) - spot.radius_m)
+			nearest = minf(nearest, at.distance_to(spot.at) - spot.radius_m)  # gone-name-ok
 		var _r58 := _t.check("%s: running ahead of somebody it stays out of the %s" % [id, spot.id], nearest > 1.8, "%.1f m" % nearest)
 
 
@@ -605,9 +605,9 @@ func _check_bottles() -> void:
 				ball.pull = Vector3.ZERO
 				crew.step(1.0 / 60)
 				if told.ran and crew.state in [Stokers.RUNAWAY, Stokers.TIPPED]:
-					nearest = minf(nearest, Vector2(crew.cart_at.x, crew.cart_at.z).distance_to(spot.at) - spot.radius_m)
+					nearest = minf(nearest, Vector2(crew.cart_at.x, crew.cart_at.z).distance_to(spot.at) - spot.radius_m)  # gone-name-ok
 				for fire in crew.fires:
-					burns = minf(burns, Vector2(fire.at.x, fire.at.z).distance_to(spot.at) - spot.radius_m)
+					burns = minf(burns, Vector2(fire.at.x, fire.at.z).distance_to(spot.at) - spot.radius_m)  # gone-name-ok
 			ran += int(told.ran)
 			_drop(crew)
 		var _r66 := _t.check("a cart that gets away straight at the %s tips before it" % spot.id, ran == 12 and nearest > 1.8 and burns > 0.0, "%d of 12 got away, %.1f m outside, fire %.1f m outside" % [ran, nearest, burns])

@@ -108,8 +108,8 @@ func _main() -> void:
 		for spot in plan.place.goes_ahead:
 			_note("a stand at %s, ground %.1f" % [spot, terrain.height(spot[0], spot[1])])
 	if String(_args.radius) != "":
-		plan.radius_m = float(_args.radius)
-		plan.trigger_m = plan.radius_m + RogueDirector.TRIGGER_PAD_M
+		plan.radius_m = float(_args.radius)  # gone-name-ok
+		plan.trigger_m = plan.radius_m + RogueDirector.TRIGGER_PAD_M  # gone-name-ok
 	var way := _way_in(plan.at)
 	if String(_args.way) != "":
 		way = Vector2(float(String(_args.way).get_slice(",", 0)), float(String(_args.way).get_slice(",", 1))).normalized()

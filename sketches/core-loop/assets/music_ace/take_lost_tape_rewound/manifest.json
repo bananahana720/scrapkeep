@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-lost-tape-rewound-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-lost-tape-rewound-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_lost_tape_rewound.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-lost-tape-rewound-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_lost_tape_rewound.wav",
    "bpm_before": 84.01,
    "bpm_after": 84.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_lost_tape_rewound/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_lost_tape_rewound/drums.wav",
      "sha256": "750c4968d24c408e6a2131f3c734654e4ec9755d17e740ac79fec5eaff02858f"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_lost_tape_rewound/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_lost_tape_rewound/bass.wav",
      "sha256": "f6f497917aabd15b9c4be0d61c33b5c40341768f4ac6af99167298b11ed79f35"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_lost_tape_rewound/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_lost_tape_rewound/other.wav",
      "sha256": "2cf2953f38a3d5efd43d6096841d7126440bd7c3303e646d2226cc9de1595a03"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_lost_tape_rewound/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_lost_tape_rewound/vocals.wav",
      "sha256": "c2b14e05756375b6a4d83a7456d2ed842ff292b06e35c47b1be3f4bc01c3e68d"
     }
    },

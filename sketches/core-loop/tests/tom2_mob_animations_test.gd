@@ -8,6 +8,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
@@ -369,6 +370,8 @@ func _check_articulated_parts() -> void:
 	EnemyMotion.headless_idle = true
 	EnemyMotion.motion_scale = 1.0
 
+	# The next two are crew machines now (machine_bodies_test.gd). This is the crew behind the "machines off" switch.
+	MachineBody.enabled = false
 	var cutter = _spawn("line_cutter", -54.0)
 	cutter.set_physics_process(false)
 	cutter.phase = cutter.Phase.WARN
@@ -394,6 +397,7 @@ func _check_articulated_parts() -> void:
 	var fold_deg := rad_to_deg(wing_rest.angle_to(rig.get_bone_pose_rotation(wing_bone)))
 	_t.check("kite_drone folds wings sharply in WARN", fold_deg > 18.0, "fold %.1f deg" % fold_deg)
 	kite.free()
+	MachineBody.enabled = true
 
 	var ballast = _spawn("ballast_heavy", -42.0)
 	ballast.set_physics_process(false)
@@ -410,6 +414,7 @@ func _check_articulated_parts() -> void:
 		hoisted > 0.25 and slammed < -0.05, "hoist %.3f, slam %.3f" % [hoisted, slammed])
 	ballast.free()
 
+	MachineBody.enabled = false
 	var anchor = _spawn("anchor_crew", -36.0)
 	anchor.set_physics_process(false)
 	anchor.phase = anchor.Phase.WARN
@@ -424,6 +429,7 @@ func _check_articulated_parts() -> void:
 	_t.check("anchor_crew pre-tensions reel in WARN and lunges hook in LIVE",
 		pre_reel > 0.2 and hook_cast > 0.1, "reel %.2f, hook %.2f" % [pre_reel, hook_cast])
 	anchor.free()
+	MachineBody.enabled = true
 
 	var prop = _spawn("prop_crew", -30.0)
 	prop.set_physics_process(false)

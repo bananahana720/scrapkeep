@@ -2310,6 +2310,9 @@ func _physics_process(delta: float) -> void:
 	_handle_mech_events(weapon)
 	if _overclock_left > 0.0 and not shots.is_empty():
 		shots = _apply_overclock_shots(shots, p)
+	var fitted: Node = ctx.build
+	if fitted != null and not shots.is_empty() and fitted.has_method("on_shots"):
+		fitted.call("on_shots", shots)
 	if is_cards:
 		_step_cards(delta, shots)
 	elif is_lane:
@@ -4823,7 +4826,9 @@ func _step_cannon(delta: float) -> void:
 	_step_cannon_exposure()
 	_step_cannon_recoil_airborne(delta)
 	_step_cannon_piton()
-	_lane_rolled = minf(_lane_rolled + ctx.player.planar_velocity().length() * delta, Weapons.LOAD_METRES)
+	# What calls a lane faster loads a rolling gun faster; what calls it slower takes nothing from the load.
+	var load_rate := maxf(1.0, _rate(Weapons.CANNON_LANE) / float(Weapons.BASE[Weapons.CANNON_LANE]["rate"]))
+	_lane_rolled = minf(_lane_rolled + ctx.player.planar_velocity().length() * delta * load_rate, Weapons.LOAD_METRES)
 	_track_wake()
 	_step_cannon_paint()
 	if ctx.player.abilities.selected == AbilityState.LINE and ctx.player.abilities.id_of(AbilityState.LINE) == "cannon_lane_charge" and ctx.player.kit.hooked:
@@ -6831,6 +6836,7 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 				continue
 			_pinned[key] = _clock
 			_pin(victim, to, speed, machine_throw.hits(carrier))
+			machine_throw.sends_on(carrier, {}, victim, to, speed)
 			var skips := machine_throw.has_hit(carrier, victim, speed)
 			pins_now += 1
 			if skips or pins_now >= max_pins:
@@ -6989,6 +6995,7 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 					continue
 				hulk["hit"][victim.get_instance_id()] = true
 				_pin(victim, to, speed, float(hulk["mult"]))
+				machine_throw.sends_on(null, hulk, victim, to, speed)
 				if "once" in hulk and hulk["once"]:
 					hulk["left"] = 0.0
 					break
