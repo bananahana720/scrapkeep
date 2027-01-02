@@ -31,6 +31,8 @@ static func stand_in(view: MeshInstance3D, whole: Mesh, coats := {}) -> void:
 		if coats.has(i):
 			body._coat = coats[i]
 			body._fur = view.get_surface_override_material(i)
+	# Metadata outlives the instance. Without it the coat is gone first, and the engine still asks for it.
+	body.set_meta("_coats", coats.values())
 	body._view = view
 	body.process_priority = LAST
 	view.add_child(body)
