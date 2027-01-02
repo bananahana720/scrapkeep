@@ -43,6 +43,10 @@ const HELD_TOOL := "active"
 const FORGE_SOLD := "forge_sold"
 const BOSS_WON_KEY := "boss_won"
 const LAUNCH_FLIGHT := 0.6
+# How fast a ball still rises at the end of the short flight.
+const LAUNCH_ENTRY_UP := 8.4
+# A high throw ends with at least this much land ahead: nearer to its end the net brakes a fast ball (catch_net.gd).
+const THROW_EDGE_M := 15.0
 # As long as the picture takes to close.
 const RIDE_FLIGHT := 0.24
 # So long it takes where the win ends with a word or with the way out: that end cannot be seen coming, so all of this is waited for.
@@ -141,6 +145,13 @@ var _falls := false
 var _weight_wait := 0.0
 var _launched := false
 var _flight := 0.0
+# The high throw out of a park (park_defs.gd, throw_s): what is left of it before the last LAUNCH_FLIGHT, which the picture
+# closes over, and the height it began at.
+var _throw_left := 0.0
+var _threw := false
+var _threw_from := 0.0
+# How fast the ball goes along the ground into the next park at the least: as fast as it was thrown.
+var _threw_flat := 0.0
 var _seam_take := false
 # The picture that covers the way from a fallen boss into the next world is running.
 var _ride_take := false
@@ -1358,7 +1369,36 @@ func ride_carrying() -> bool:
 	return riding_exit() and _exit_ride.carrying()
 
 
-# Nobody has a hand in what the ball does now: it flies over to the next park, or the water lifts it there. After a
+@warning_ignore_start("unsafe_method_access")
+# The arches throw the ball up. Returns for how many seconds, 0 where the park has no such throw.
+func begin_throw() -> float:
+	var seconds := float(stage_def().get("throw_s", 0.0))
+	_throw_left = maxf(0.0, seconds - LAUNCH_FLIGHT)
+	_threw = _throw_left > 0.0
+	_threw_from = ctx.player.ball_position().y
+	return seconds
+
+
+# A slam ends it, even one pressed while the arches still hold the ball: who wants to go on is in the next park at once.
+# So does ground. The picture closes in the last LAUNCH_FLIGHT, and by then the ball is neither under the height it
+# began at, where a net may hang, nor past the end of the land.
+func _throw_over() -> bool:
+	if _throw_left <= 0.0 or ctx.player.kit.slamming or ctx.player.slam_waits():
+		return true
+	var velocity: Vector3 = ctx.player.state.velocity
+	var then: Vector3 = ctx.player.ball_position() + velocity * LAUNCH_FLIGHT
+	then.y -= 0.5 * ctx.tuning.f("gravity") * LAUNCH_FLIGHT * LAUNCH_FLIGHT
+	return velocity.y < 0.0 and (ctx.player.state.grounded or then.y < _threw_from) \
+		or not ctx.terrain.contains(then + velocity.slide(Vector3.UP).normalized() * THROW_EDGE_M)
+
+
+@warning_ignore_restore("unsafe_method_access")
+# Between two parks with no fight to come before the next one: on the water out, or high over the park behind the ball.
+func on_the_way() -> bool:
+	return ride_carrying() or _threw and state == LAUNCH and _launched
+
+
+# The ball is on its way to the next park, in a throw the player steers or on the water, and an ultimate would be lost. After a
 # prize is taken the player still rolls and fights in this one.
 func leaving() -> bool:
 	return state == LAUNCH and _launched or ride_carrying()
@@ -2023,7 +2063,12 @@ func physics_step(delta: float) -> void:
 				_set_state(GATES)
 				ctx.events.beacon_charge_changed.emit(1.0)
 		LAUNCH:
-			if _launched:
+			if _launched and _throw_left > 0.0:
+				_throw_left -= delta
+				if _throw_over():
+					_throw_left = 0.0
+					_seam_take = _play_seam_take()
+			elif _launched:
 				_flight += delta
 				if _flight >= LAUNCH_FLIGHT and not _seam_take:
 					_finish_stage()
@@ -2033,13 +2078,26 @@ func physics_step(delta: float) -> void:
 	_rescue_if_fallen(ball)
 
 
+# A ball thrown high comes down hard; it enters the next place as one from the short flight does. The air takes speed from
+# it on the way up and a landing may take all of it, so it has back what it was thrown with.
+func _way_in(velocity: Vector3) -> Vector3:
+	if not _threw:
+		return velocity
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	if flat.length() < _threw_flat:
+		@warning_ignore("unsafe_method_access")
+		flat = (flat.normalized() if flat.length() > 0.5 else ctx.heading()) * _threw_flat
+	return flat + Vector3.UP * LAUNCH_ENTRY_UP
+
+
 func _finish_stage(velocity = null) -> void:
 	if _weight_wait > 0.0:
 		_take_warden_weight()
-	var carried: Vector3 = ctx.player.state.velocity if velocity == null else velocity
+	var carried: Vector3 = _way_in(ctx.player.state.velocity) if velocity == null else velocity
 	var cleared: int = ctx.run.stage
 	if not ctx.run.landed:
 		ctx.events.stage_cleared.emit(cleared)
+	var threw := _threw
 	var world: int = ctx.stages.world_of(cleared)
 	if ctx.stages.is_world_last(cleared) and _world_boss(world) != null:
 		if world != _world:
@@ -2048,8 +2106,11 @@ func _finish_stage(velocity = null) -> void:
 		ctx.run.landed = true
 		_save_cleared(carried)
 		enter_boss(carried)
-		return
-	_advance_from(cleared, carried)
+	else:
+		_advance_from(cleared, carried)
+	if threw:
+		@warning_ignore("unsafe_method_access")
+		ctx.player.slam_key_used()
 
 
 func _advance_from(cleared: int, velocity = null) -> void:
@@ -2357,9 +2418,11 @@ func _on_launched(velocity: Vector3) -> void:
 		_set_state(LAUNCH)
 		_launched = true
 		_flight = 0.0
+		_threw_flat = Vector2(velocity.x, velocity.z).length()
 		_prewarm_next_stage_events()
-		_save_cleared(velocity)
-		_seam_take = _play_seam_take()
+		_save_cleared(_way_in(velocity))
+		if not _threw:
+			_seam_take = _play_seam_take()
 
 
 func save_cleared(velocity: Vector3) -> void:
@@ -2748,6 +2811,8 @@ func _set_state(next: int) -> void:
 		_drop_lap()
 	if next not in [GATES, LAUNCH]:
 		_clear_exit_ride()
+		_throw_left = 0.0
+		_threw = false
 	if next == GATES:
 		_passed = PassedArches.new()
 		# The beacon a Warden hid stays hidden after its fall.

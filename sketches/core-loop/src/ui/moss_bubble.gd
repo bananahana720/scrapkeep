@@ -223,6 +223,8 @@ func _on_run_started(_class_id: String) -> void:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	# What was told on the way is over before this park looks whether anybody has spoken in it yet.
+	end_of_the_way()
 	if not retry:
 		for clue in PilotStory.PATCH_ROGUES.values():
 			_calls_played.erase(clue)
@@ -792,13 +794,18 @@ func _has_room(urgent: bool, in_fight: bool, past_marks: bool, breathed := false
 		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
 
 
-# While water carries the ball out of a park nobody fights and there is nothing to steer: a pilot may tell something.
+# While water or a high throw takes the ball out of a park, far from every fight, a pilot may tell something.
 func open_on_the_way() -> bool:
 	@warning_ignore("unsafe_cast")
 	var busy := _busy() as ScreenBusy
 	@warning_ignore("unsafe_method_access")
-	return busy != null and busy.showing() == "" and _game.flow.ride_carrying() and not get_tree().paused and not _close_up() \
-		and not _reading() and not visible and _exchange.is_empty() and not _intro_showing
+	return busy != null and busy.showing() == "" and _game.flow.on_the_way() and not get_tree().paused and not _close_up() \
+		and not _words_up() and not visible and _exchange.is_empty() and not _intro_showing
+
+
+# Whether an attack is being shown to the player.
+func warned() -> bool:
+	return WhyCallout.threat_live(get_tree() if is_inside_tree() else null)
 
 
 func tell_on_the_way(speaker: String, words: String) -> void:
@@ -887,6 +894,14 @@ func _beat_release_ready() -> bool:
 func _reading() -> bool:
 	var presentation = _game.get("presentation")
 	return presentation != null and presentation.reading()
+
+
+# A crew's words that only wait for their card do not hold a pilot up on the way out: the park they are about is behind.
+func _words_up() -> bool:
+	@warning_ignore("unsafe_method_access")
+	var presentation: Variant = _game.get("presentation")
+	@warning_ignore("unsafe_method_access")
+	return presentation != null and presentation.speaking()
 
 
 func _call_up() -> bool:
