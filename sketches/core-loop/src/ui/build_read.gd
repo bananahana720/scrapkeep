@@ -41,7 +41,7 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	custom_minimum_size = Vector2(VIEW.x + UiTokens.GAP_XL, 0)
+	custom_minimum_size = Vector2(VIEW.x, 0)
 	set_process(false)
 	ready.connect(func(): set_process(is_visible_in_tree()))
 	visibility_changed.connect(func(): set_process(is_visible_in_tree() if is_inside_tree() else visible))
@@ -236,8 +236,7 @@ func _fit_rows() -> void:
 	# Wrapped captions only have a reliable height once their column has a width.
 	if _screen == Vector2.ZERO:
 		return
-	var trim := get_theme_stylebox("panel").get_minimum_size()
-	var chrome := trim.y + UiTokens.GAP_XS
+	var chrome := float(UiTokens.GAP_XS)
 	var room := _screen.y - MARGIN * 2.0 - chrome
 	var list_h := _list.get_combined_minimum_size().y
 	_pager.visible = room - list_h < VIEW.y * VIEW_MIN
@@ -246,11 +245,9 @@ func _fit_rows() -> void:
 		chrome += pages
 		room -= pages
 	var view_h := clampf(room - list_h, VIEW.y * VIEW_MIN, VIEW.y)
-	# On narrow screens the two plate borders take up more than the usual gutters.
-	var width := clampf(_column_left - 2.0 * UiTokens.GAP_M, custom_minimum_size.x, VIEW.x + trim.x)
-	_frame.custom_minimum_size = Vector2(width - trim.x, view_h)
+	_frame.custom_minimum_size = Vector2(VIEW.x, view_h)
 	_scroll.custom_minimum_size.y = clampf(room - view_h, 0.0, list_h)
-	var want := Vector2(width, view_h + chrome + _scroll.custom_minimum_size.y)
+	var want := Vector2(VIEW.x, view_h + chrome + _scroll.custom_minimum_size.y)
 	size = want
 	var x := maxf(0.0, floorf((_column_left - size.x) * 0.5))
 	var centered_y := (_screen.y - want.y) * 0.5

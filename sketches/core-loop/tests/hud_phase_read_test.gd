@@ -52,7 +52,6 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const SIZES := [Vector2(1280, 720), Vector2(1600, 900), Vector2(1920, 1080), Vector2(2560, 1440)]
 # A short screen the twelve-panel list cannot fit at full view height, so the view shrinks.
-# Sized for PR-20's KEEPER 9-patch padding (BuildRead.layout 542px at VIEW_MIN + 24px margins).
 const SHORT := Vector2(1280.0, 590.0)
 
 var _t := T.new("hud_phase_read_test")
