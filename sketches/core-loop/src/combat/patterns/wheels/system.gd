@@ -230,7 +230,10 @@ func _live(wheel: WheelField.Wheel) -> void:
 
 
 func _fell(wheel: WheelField.Wheel, how: String) -> void:
+	var was_red := wheel.state == WheelField.ROLLS
 	field.fall(wheel)
+	if was_red and how in ["wheel", "row", "machine", "shot"]:
+		_lands_on(wheel)
 	felled.emit(wheel.hub(field.clock), how)
 
 
@@ -373,6 +376,19 @@ func _mine_meets(wheel: WheelField.Wheel, delta: float, machines: Array[Node3D])
 			return
 
 
+# What the player lays flat comes down on the crew that stands beside it.
+func _lands_on(wheel: WheelField.Wheel) -> void:
+	if _combat == null or _throws == null:
+		return
+	var foot := wheel.foot(field.clock)
+	for machine in _machines():
+		var to := machine.global_position - foot
+		if to.slide(Vector3.UP).length() > wheel.r * 2.0 + 0.5 or absf(to.y) > wheel.r * 2.0:
+			continue
+		tally["machines"] += 1
+		_strikes(machine, to.slide(Vector3.UP).normalized(), wheel)
+
+
 # As hard as a thrown machine.
 func _strikes(machine: Node3D, way: Vector3, wheel: WheelField.Wheel) -> void:
 	var weighs := float(_combat.call(&"heft")) * (MachineThrow.BEAT_HITS if wheel.on_beat else 1.0)
@@ -455,7 +471,9 @@ func _step_beat(ball: Vector3) -> void:
 	if field.wheels.size() > MOST or _combat == null or only == "none":
 		return
 	var boss := _boss()
-	var crew := _crew(ball) if boss == null else []
+	var crew: Array[Node3D] = []
+	if boss == null:
+		crew = _crew(ball)
 	var row := WheelScore.BOSS if boss != null else WheelScore.of_crew(crew.size())
 	if row.is_empty():
 		return
@@ -481,7 +499,7 @@ func _crew(ball: Vector3) -> Array[Node3D]:
 
 
 # The one that stands most nearly ahead of the ball leads.
-func _leader(crew: Array, ball: Vector3) -> Node3D:
+func _leader(crew: Array[Node3D], ball: Vector3) -> Node3D:
 	var way := _ball_way()
 	var best: Node3D = crew[0]
 	var most := -INF
