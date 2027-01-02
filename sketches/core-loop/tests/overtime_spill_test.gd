@@ -890,8 +890,34 @@ func _posts() -> void:
 		await _ticks(MOVES)
 		_t.check("(p) nor is the player's own cable", _seen()[0].global_position.distance_to(usual_at) < 0.1, str(_seen()[0].global_position))
 		cable.free()
+	await _by_two_posts(eye)
 	eye.free()
 	_ctx.build = usual
+
+
+# A tower and a pier close together, as they stand at the pot of the first park's yard. From no side do they hide a prize.
+func _by_two_posts(eye: Camera3D) -> void:
+	var place := _bell.prop_at("bell")
+	var tower := _mast(place + Vector3(-3.7, 0.0, 5.6), 5.4)
+	var pier := _mast(place + Vector3(-3.7, 0.0, 2.6), 2.3)
+	for turn in 8:
+		eye.position = place + Vector3(sin(TAU * turn / 8.0), 0.0, cos(TAU * turn / 8.0)) * 18.0 + Vector3.UP * 3.5
+		await _ticks(2 * SETTLES)
+		var hidden: Array[String] = []
+		for hoop in _seen():
+			for thing: AABB in _boxes(hoop).slice(1):
+				for post: MeshInstance3D in [tower, pier]:
+					if (post.global_transform * post.mesh.get_aabb()).intersects_segment(eye.position, thing.get_center()) != null:
+						hidden.append(hoop.name)
+		_t.check("(p) a tower and a pier hide no prize, seen from side %d" % turn, hidden.is_empty(), str(hidden))
+		var apart := _seen()
+		for i in apart.size() - 1:
+			var one := apart[i]
+			var next := apart[i + 1]
+			var gap := (next.global_position - one.global_position).length() - (one.mesh.get_aabb().end.x + next.mesh.get_aabb().end.x) * one.global_basis.x.length()
+			_t.check("(p) and no hoop comes into its neighbour, seen from side %d" % turn, gap > 0.0, "%.2f m" % gap)
+	tower.free()
+	pier.free()
 
 
 func _still() -> void:
