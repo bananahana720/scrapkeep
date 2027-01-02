@@ -38,10 +38,16 @@ if (run_out.x < 10.0) {
 			+ 1.3 * (world_patch(p.xz * 3.1 + 17.0) - 0.5);
 	masks.r = mix(bed, (1.0 - smoothstep(2.6, 6.8, frayed)) * run_out.y, smoothstep(0.0, 3.0, field.g));
 }
-Surface loose = mine_ground(quarry_ground(p, face, masks, field, 0.0), p, face, fall, field.r, brow);
-vec4 shine;
-loose = mine_pool(loose, p, face, normalize(CAMERA_POSITION_WORLD - p), shine);
-Surface cut = world_rock(p, face, 0.62, 0.0);
+Surface loose = world_unseen(face);
+vec4 shine = vec4(0.0);
+if (world_soil_shows(facet.y, 0.47, 0.24)) {
+	loose = mine_ground(quarry_ground(p, face, masks, field, 0.0), p, face, fall, field.r, brow);
+	loose = mine_pool(loose, p, face, normalize(CAMERA_POSITION_WORLD - p), shine);
+}
+Surface cut = world_unseen(face);
+if (world_rock_shows(facet.y, 0.75, 0.24, loose.occlusion)) {
+	cut = world_rock(p, face, 0.62, 0.0);
+}
 float rock = 1.0 - smoothstep(0.47, 0.75, facet.y + 0.24 * (loose.occlusion - cut.occlusion));
 float copper = smoothstep(0.04, 0.23, color_map.g - color_map.r);
 vec3 ore = mix(cut.albedo, vec3(0.083, 0.185, 0.158), copper * (1.0 - cut.occlusion));
