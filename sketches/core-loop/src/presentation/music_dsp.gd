@@ -87,7 +87,7 @@ func setup_stems(shares: Dictionary) -> void:
 		var idx := AudioServer.get_bus_index(bus)
 		if idx < 0:
 			continue
-		var at := _ensure_effect(idx, func(e): return e is AudioEffectAmplify, func(): return AudioEffectAmplify.new())
+		var at := _ensure_effect(idx, func(e: AudioEffect) -> bool: return e is AudioEffectAmplify, func() -> AudioEffect: return AudioEffectAmplify.new())
 		_kick_stems.append(AudioServer.get_bus_effect(idx, at) as AudioEffectAmplify)
 		_kick_shares.append(float(shares[bus]))
 	_kick_level(0.0)
@@ -301,7 +301,7 @@ func snapshot() -> Dictionary:
 		"hpf_hz": _hpf.cutoff_hz if _hpf != null else HPF_REST_HZ,
 		"hpf_enabled": _music_idx >= 0 and _hpf_idx >= 0 and AudioServer.is_bus_effect_enabled(_music_idx, _hpf_idx),
 		"kick_db": linear_to_db(_kick.gain) * 2.0 if _kick != null else 0.0,
-		"stems_db": _kick_stems.map(func(stem): return stem.volume_db),
+		"stems_db": _kick_stems.map(func(stem: AudioEffectAmplify) -> float: return stem.volume_db),
 		"stinger_bus": STINGER_BUS,
 		"stinger_send": AudioServer.get_bus_send(_stinger_idx) if _stinger_idx >= 0 else "",
 		"stinger_reverb": _reverb != null,
