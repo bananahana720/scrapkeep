@@ -48,6 +48,13 @@ const LOOKS := {
 	"SMAA, low edge, no corner shade": {"msaa": Viewport.MSAA_DISABLED, "screen_aa": Viewport.SCREEN_SPACE_AA_SMAA, "filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "ssao": false},
 }
 const ROUNDS := 7
+const FILTER := "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"
+# A new edge for the sun's shadow throws away every finished drawing program, and a stand-in draws until the new ones are
+# there. The engine only tells when it asks for one, so a look is timed once it has asked for none for this long.
+const QUIET_MS := 1500
+const QUIET_WITHIN_MS := 15000
+const ASKED := [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
+	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]
 # What films() draws. "true" has more samples and four times the pixels: the picture every look tries to reach.
 const FILMED := {
 	"today": [],
@@ -74,6 +81,7 @@ var _frames: int
 var _viewport: RID
 var _dearest: Array[Dictionary] = []
 var _shining: Array = []
+var _filter: int = ProjectSettings.get_setting(FILTER)
 
 
 func _init(tree: SceneTree, game: Game, stage: int, frames: int) -> void:
@@ -129,20 +137,22 @@ func compare() -> void:
 	var _whole := await _count(CALM)
 	var rows := {}
 	for look: String in LOOKS:
-		# The first pictures of a look may wait for the driver.
-		_wear(LOOKS[look])
-		_whole = await _count(CALM)
 		var old: Array[float] = []
 		var new: Array[float] = []
 		var saved: Array[float] = []
+		var late := 0
 		for turn in ROUNDS:
-			_wear({})
-			old.append(_time_of(await _count(_frames)))
-			_wear(LOOKS[look])
-			new.append(_time_of(await _count(_frames)))
+			# What slows down or speeds up all the while falls on both alike.
+			for mine: bool in [false, true] if turn % 2 == 0 else [true, false]:
+				var quiet := await _settle(_wear(LOOKS[look] if mine else {}))
+				var asked := _asked()
+				(new if mine else old).append(_time_of(await _count(_frames)))
+				late += int(not quiet or _asked() != asked)
 			saved.append(old[-1] - new[-1])
-		_wear({})
-		rows[look] = {"old_ms": old.duplicate(), "new_ms": new.duplicate(), "saved_ms": _middle(saved), "saved_least_ms": saved[1], "saved_most_ms": saved[-2]}
+		rows[look] = {"old_ms": old, "new_ms": new, "saved_ms": _middle(saved), "saved_least_ms": saved[1], "saved_most_ms": saved[-2], "late": late}
+		# What is known stays in the log if the run ends early.
+		print("look %s: %s" % [look, JSON.stringify(rows[look])])
+	var _quiet := await _settle(_wear({}))
 	report.looks = rows
 
 
@@ -156,7 +166,8 @@ func films(folder: String) -> void:
 		var worn := {}
 		for part: String in FILMED[look]:
 			worn.merge(LOOKS[part])
-		_wear(worn)
+		if not await _settle(_wear(worn)):
+			push_warning("frame_cost: %s was filmed with unfinished programs" % look)
 		_tree.root.scaling_3d_scale = 2.0 if look == "true" else 1.0
 		for way in HEADINGS:
 			var turned := home.rotated_local(home.basis.inverse() * Vector3.UP, TAU * way / HEADINGS)
@@ -168,7 +179,7 @@ func films(folder: String) -> void:
 				var file := folder.path_join("film-%s-%d-%d.jpg" % [look, way, picture])
 				if _tree.root.get_texture().get_image().save_jpg(file, 0.97) != OK:
 					push_warning("frame_cost: %s was not kept" % file)
-	_wear({})
+	var _quiet := await _settle(_wear({}))
 	_tree.root.scaling_3d_scale = 1.0
 	print("films are in %s, the camera rolled %.1f m each way" % [folder, eye.global_position.distance_to(home.origin)])
 	eye.global_transform = home
@@ -179,20 +190,47 @@ static func _time_of(row: Dictionary) -> float:
 	return row.gpu_ms + row.render_cpu_ms if row.gpu_ms > 0.0 else row.frame_ms
 
 
-# What is not named is as the game's high setting has it.
-func _wear(look: Dictionary) -> void:
+static func _asked() -> int:
+	return ASKED.reduce(func(sum: int, what: RenderingServer.RenderingInfo) -> int: return sum + RenderingServer.get_rendering_info(what), 0)
+
+
+# Waits until the picture is drawn with finished programs. Without new ones a few pictures are enough. False when the
+# engine never stopped asking.
+func _settle(anew: bool) -> bool:
+	var asked := _asked()
+	for i in SETTLE:
+		await RenderingServer.frame_post_draw
+	if not anew and _asked() == asked:
+		return true
+	var begun := Time.get_ticks_msec()
+	var last := begun
+	while Time.get_ticks_msec() - last < QUIET_MS and Time.get_ticks_msec() - begun < QUIET_WITHIN_MS:
+		await RenderingServer.frame_post_draw
+		if _asked() != asked:
+			asked = _asked()
+			last = Time.get_ticks_msec()
+	return Time.get_ticks_msec() - last >= QUIET_MS
+
+
+# What is not named is as the game's high setting has it. True when all programs are made anew.
+func _wear(look: Dictionary) -> bool:
 	var high: Dictionary = Preset.HIGH
 	_tree.root.msaa_3d = look.get("msaa", high.msaa)
 	_tree.root.screen_space_aa = look.get("screen_aa", Viewport.SCREEN_SPACE_AA_DISABLED)
 	for holder: WorldEnvironment in _tree.root.find_children("*", "WorldEnvironment", true, false):
 		holder.environment.ssao_enabled = look.get("ssao", high.ssao)
 	RenderingServer.environment_set_ssao_quality(look.get("ssao_quality", high.ssao_quality), true, 0.5, look.get("ssao_blur", 2), 50.0, 300.0)
-	RenderingServer.directional_soft_shadow_filter_set_quality(look.get("filter", ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality")))
+	var filter: int = look.get("filter", ProjectSettings.get_setting(FILTER))
+	var anew := filter != _filter
+	if anew:
+		_filter = filter
+		RenderingServer.directional_soft_shadow_filter_set_quality(filter)
 	if _shining.is_empty():
 		_shining = _suns()
 	for sun: DirectionalLight3D in _shining:
 		sun.shadow_enabled = look.get("sun", true)
 		sun.directional_shadow_blend_splits = look.get("blend", true)
+	return anew
 
 
 func _picture() -> Dictionary:

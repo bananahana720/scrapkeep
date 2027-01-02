@@ -51,8 +51,9 @@ export function options(argv) {
     flags: ["dry-run", "keep-state", "ride", "any-card", "counts-only", "looks", "films"],
     values: ["only", "passes", "warmup-s", "sample-s", "out", "max-load", "census-frames"],
   });
-  if (v.looks && v["counts-only"]) throw new Error("Looks differ in time only: they need a card");
   if (v.films) v.looks = true;
+  if (v.looks && v["counts-only"]) throw new Error("Looks differ in time only: they need a card");
+  if (v.looks && !v.ride) throw new Error("Looks are timed on a ride: add --ride");
   const ride = v.ride || v["counts-only"];
   const known = ride ? rides : targets;
   const ids = v.only?.split(",") ?? known.map((t) => t.id);
@@ -63,6 +64,8 @@ export function options(argv) {
   const censusFrames = Number(v["census-frames"] ?? (v["counts-only"] ? 1 : 30));
   if (!Number.isSafeInteger(censusFrames) || censusFrames < 1)
     throw new Error("Invalid census frames");
+  // quirk: the times of a picture arrive up to three pictures late, so a few would still be the other look's.
+  if (v.looks && censusFrames < 10) throw new Error("Looks need 10 census frames or more");
   const passes = Number(v.passes ?? (ride ? 1 : 3)),
     warmup_s = Number(v["warmup-s"] ?? (v["counts-only"] ? 0 : 4)),
     sample_s = Number(v["sample-s"] ?? (v["counts-only"] ? 1 : 5)),
@@ -502,12 +505,15 @@ function pictureMarkdown(picture, times) {
 
 const looksTable = (looks) => [
   "",
+  "Each time is that of the graphics card and of handing it the work, added up. Both overlap in a picture.",
+  "",
   "| Drawn another way | Today ms | So ms | Saved ms | Saved in most turns |",
   "|---|---:|---:|---:|---:|",
   ...Object.entries(looks).map(([name, row]) => {
     const middle = (values) => median(values.toSorted((a, b) => a - b)).toFixed(2);
     const range = `${row.saved_least_ms.toFixed(2)} to ${row.saved_most_ms.toFixed(2)}`;
-    return `| ${name} | ${middle(row.old_ms)} | ${middle(row.new_ms)} | ${row.saved_ms.toFixed(2)} | ${range} |`;
+    const late = row.late ? ` (${row.late} blocks with unfinished programs)` : "";
+    return `| ${name}${late} | ${middle(row.old_ms)} | ${middle(row.new_ms)} | ${row.saved_ms.toFixed(2)} | ${range} |`;
   }),
 ];
 
@@ -521,7 +527,7 @@ export function costMarkdown({ passes }) {
       ? `${Math.round(1000 / sample.p50_ms)} FPS, middle ${sample.p50_ms.toFixed(1)} ms, slowest 1 % from ${sample.p99_ms.toFixed(1)} ms, ${sample.physics_step_ms.toFixed(2)} ms of calculation per step.`
       : "Drawn without a card: counts only, no times.";
     rows.push("", `## ${id}`, "", `${speed} Textures ${Math.round(sample.texture_mb)} MB.`);
-    if (sample.cost.looks) rows.push(...looksTable(sample.cost.looks));
+    if (sample.cost.looks && times.length) rows.push(...looksTable(sample.cost.looks));
     for (const picture of sample.cost.pictures ?? []) rows.push(...pictureMarkdown(picture, times));
   }
   return rows;
@@ -632,7 +638,7 @@ export async function withLock(signal, job, file = lockPath) {
 const STATE_DIRS = ["home", "config", "state", "data"];
 
 // quirk: A ride takes the picture apart as well, and a computer without a card draws some pictures a second at most.
-const patience = (spec) => (spec.any_card ? 8 : spec.ride ? 2 : 1);
+const patience = (spec) => (spec.any_card ? 8 : spec.looks ? 5 : spec.ride ? 2 : 1);
 
 async function capture(dir, spec, signal) {
   signal.throwIfAborted();
