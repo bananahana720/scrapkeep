@@ -25,7 +25,6 @@ const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Items := preload("res://src/build/items.gd")
-const Fabricators := preload("res://src/build/fabricators.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const BuildReadout := preload("res://src/ui/build_readout.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
@@ -741,12 +740,17 @@ func _check_attempt_reset_hygiene() -> void:
 		had_pending and _combat.det_cord_pending() == 0 and not _combat.live_bus_charged())
 
 
+# A part leaves the ball when another takes its place at a rack.
+func _take_off(id: String) -> void:
+	_game.ctx.run.remove_part(id)
+	_build.recompute()
+
+
 func _check_dormant_evolution_grapple_mutations() -> void:
 	var run = _game.ctx.run
 	run.parts.clear()
 	run.clear_consumables()
 	_build.makers.reset()
-	Fabricators.reset_ingots(run)
 	_build.recompute(true)
 
 	# Normal evolution path: focus_lens + live_line -> storm_mast -> live_bus (head).
@@ -763,8 +767,8 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 		and live_readout.any(func(gm): return String(gm.get("id", "")) == "live_bus"),
 		"parts=%s slots=%s chain=%s" % [run.parts, live_slots, _player.chain.active_mutations()])
 
-	# Normal scrap of first ingredient puts storm_mast dormant and removes live_bus everywhere.
-	var scrap1 := Fabricators.scrap_part(run, "focus_lens", _build)
+	# Taking the first ingredient off puts storm_mast dormant and removes live_bus everywhere.
+	_take_off("focus_lens")
 	var dorm1_slots: Dictionary = _combat.active_grapple_mutations()
 	var dorm1_readout: Array = BuildReadout.describe(run.parts).get("grapple_mutations", [])
 	var ball_at: Vector3 = _player.ball_position()
@@ -781,8 +785,8 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 	_player.kit.drop_line("let_go")
 	_game.ctx.events.grapple_released.emit()
 	await _sim(1)
-	_t.check("scrapping focus_lens puts storm_mast dormant and drops live_bus on all live paths",
-		bool(scrap1.get("ok", false)) and "storm_mast" in run.parts
+	_t.check("taking focus_lens off puts storm_mast dormant and drops live_bus on all live paths",
+		"storm_mast" in run.parts
 		and Parts.active_grapple_mutations(run.parts).is_empty()
 		and not _build.effects.has_grapple_mutation("live_bus")
 		and dorm1_slots.is_empty() and not _combat.has_grapple_mutation("live_bus")
@@ -790,20 +794,20 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 		and dorm1_readout.is_empty() and not dorm1_charged,
 		"parts=%s slots=%s chain=%s charged=%s" % [run.parts, dorm1_slots, _player.chain.active_mutations(), dorm1_charged])
 
-	# Scrap second ingredient too, then restore only the first: stays dormant while second is missing.
-	var scrap2 := Fabricators.scrap_part(run, "live_line", _build)
+	# Take the second ingredient off too, then restore only the first: stays dormant while second is missing.
+	_take_off("live_line")
 	var dorm2_slots: Dictionary = _combat.active_grapple_mutations()
-	run.add_part("focus_lens", "shop")
+	run.add_part("focus_lens", "fabricator")
 	var partial_slots: Dictionary = _combat.active_grapple_mutations()
 	_t.check("second missing ingredient keeps storm_mast dormant through single-ingredient restoration",
-		bool(scrap2.get("ok", false)) and dorm2_slots.is_empty()
+		dorm2_slots.is_empty()
 		and Array(run.parts) == ["storm_mast", "focus_lens"]
 		and partial_slots.is_empty() and not _build.effects.has_grapple_mutation("live_bus")
 		and _player.chain.active_mutations().is_empty(),
 		"parts=%s dorm2=%s partial=%s" % [run.parts, dorm2_slots, partial_slots])
 
 	# Restore the second missing ingredient: revives storm_mast once and restores live_bus charging.
-	run.add_part("live_line", "shop")
+	run.add_part("live_line", "fabricator")
 	var restored_slots: Dictionary = _combat.active_grapple_mutations()
 	ball_at = _player.ball_position()
 	valve.global_position = ball_at + Vector3(0.0, 3.0, -8.0)
@@ -822,7 +826,7 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 		and restored_charged,
 		"parts=%s slots=%s charged=%s" % [run.parts, restored_slots, restored_charged])
 
-	# Contested slot via normal shop sell falls back to live cache_key and restores on reacquire.
+	# Contested slot falls back to live cache_key and restores on reacquire.
 	run.parts.clear()
 	_build.makers.reset()
 	_build.recompute(true)
@@ -830,20 +834,18 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 	run.add_part("focus_lens", "gate")
 	run.add_part("live_line", "gate")
 	var contested_before: String = String((_combat.active_grapple_mutations().get("head", {}) as Dictionary).get("id", ""))
-	_build.shop.enter()
-	var sold: Dictionary = _build.shop.sell("focus_lens")
+	_take_off("focus_lens")
 	var contested_fallback: String = String((_combat.active_grapple_mutations().get("head", {}) as Dictionary).get("id", ""))
 	var chain_fallback: String = String(_player.chain.active_mutations().get("head", ""))
-	run.add_part("focus_lens", "shop")
+	run.add_part("focus_lens", "fabricator")
 	var contested_restored: String = String((_combat.active_grapple_mutations().get("head", {}) as Dictionary).get("id", ""))
-	_build.shop.leave()
-	_t.check("shop sell puts storm_mast dormant, falls back to cache_key dragnet_siphon, and restores on reacquire",
-		bool(sold.get("ok", false)) and contested_before == "live_bus"
+	_t.check("taking focus_lens off puts storm_mast dormant, falls back to cache_key dragnet_siphon, and restores on reacquire",
+		contested_before == "live_bus"
 		and contested_fallback == "dragnet_siphon" and chain_fallback == "dragnet_siphon"
 		and contested_restored == "live_bus",
 		"before=%s fallback=%s chain=%s restored=%s" % [contested_before, contested_fallback, chain_fallback, contested_restored])
 
-	# Sweep every reachable scrappable ingredient across all 7 grapple-mutating evolutions.
+	# Sweep every reachable ingredient that can come off across all 7 grapple-mutating evolutions.
 	var checked := 0
 	var bad: Array = []
 	var all_evos := Synergies.all_evolutions_w52()
@@ -856,7 +858,6 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 		var pair: Array = all_evos[evo]
 		run.parts.clear()
 		_build.makers.reset()
-		Fabricators.reset_ingots(run)
 		_build.recompute(true)
 		run.add_part(String(pair[0]), "gate")
 		run.add_part(String(pair[1]), "gate")
@@ -867,20 +868,20 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 			continue
 		for raw_ing in pair:
 			var ing := String(raw_ing)
-			if not Fabricators.can_scrap(ing, run):
+			if not Parts.def(ing).patterns.is_empty() or Parts.rarity_of(ing) == "relic":
 				continue
 			checked += 1
-			var res := Fabricators.scrap_part(run, ing, _build)
+			_take_off(ing)
 			var after_scrap: Dictionary = _combat.active_grapple_mutations()
-			if not bool(res.get("ok", false)) or not (evo in run.parts) or not after_scrap.is_empty() \
+			if not (evo in run.parts) or not after_scrap.is_empty() \
 					or _build.effects.has_grapple_mutation(mid) or not _player.chain.active_mutations().is_empty():
 				bad.append([evo, ing, "dormant_leak", after_scrap])
-			run.add_part(ing, "shop")
+			run.add_part(ing, "fabricator")
 			var after_restore: Dictionary = _combat.active_grapple_mutations()
 			if run.parts.count(evo) != 1 or String((after_restore.get(slot, {}) as Dictionary).get("id", "")) != mid \
 					or String(_player.chain.active_mutations().get(slot, "")) != mid:
 				bad.append([evo, ing, "restore_miss", after_restore])
-	_t.check("all 7 grapple-mutating evolutions drop mutations across all 12 reachable scrap paths and restore cleanly",
+	_t.check("all 7 grapple-mutating evolutions drop mutations across all 12 ingredients taken off and restore cleanly",
 		checked == 12 and bad.is_empty(), "checked=%d bad=%s" % [checked, bad.slice(0, 4)])
 
 

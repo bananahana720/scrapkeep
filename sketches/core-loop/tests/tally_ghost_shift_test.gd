@@ -11,7 +11,6 @@ const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AllyHuskLook := preload("res://src/presentation/ally_husk_look.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
-const Fabricators := preload("res://src/build/fabricators.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -105,7 +104,6 @@ func _fresh() -> void:
 	_combat.spatial_hash.clear()
 	_game.run.mass = 0.0
 	_game.run.parts.clear()
-	Fabricators.reset_ingots(_game.run)
 	_game.tuning.set_value("shot_bits_live", ShotBits.ALL)
 	if _game.build != null:
 		_game.build.recompute()
@@ -471,22 +469,22 @@ func _check_live_shot_bits_player_route() -> void:
 	_t.check("real raised Tally husk strike inherits live heat and split",
 		s1["struck"] and s1["heated"] and s1["split"], str(s1))
 
-	var scrap_heat := Fabricators.scrap_part(_game.run, "arc_coil", _game.build)
+	var scrap_heat := _take_off("arc_coil")
 	_t.check("scrapping arc_coil leaves grounding_spike dormant in run parts",
-		bool(scrap_heat.get("ok", false)) and "grounding_spike" in _game.run.parts, str(scrap_heat))
+		scrap_heat and "grounding_spike" in _game.run.parts, "")
 	var s2 := _drive_strike_pair(h)
 	_t.check("active husk drops heat immediately after arc_coil scrap while keeping split",
 		s2["struck"] and not s2["heated"] and s2["split"], str(s2))
 
 	_t.eq("Packed a Spare grants a second Double Feed", _game.run.parts.count("double_feed"), 2)
-	var spare := Fabricators.scrap_part(_game.run, "double_feed", _game.build)
+	var spare := _take_off("double_feed")
 	var first := _drive_strike_pair(h)
 	_t.check("the crew still splits with one Double Feed left",
-		spare.get("ok", false) and _game.run.parts.count("double_feed") == 1 and first["struck"] and first["split"], str(first))
-	var scrap_split := Fabricators.scrap_part(_game.run, "double_feed", _game.build)
+		spare and _game.run.parts.count("double_feed") == 1 and first["struck"] and first["split"], str(first))
+	var scrap_split := _take_off("double_feed")
 	var s3 := _drive_strike_pair(h)
 	_t.check("active husk drops split when the last Double Feed is scrapped",
-		bool(scrap_split.get("ok", false)) and s3["struck"] and not s3["heated"] and not s3["split"], str(s3))
+		scrap_split and s3["struck"] and not s3["heated"] and not s3["split"], str(s3))
 
 	_game.run.add_part("arc_coil", "gate")
 	_game.run.add_part("double_feed", "gate")
@@ -511,13 +509,13 @@ func _check_live_shot_bits_player_route() -> void:
 		ex1["severed"] and ex1["hit"] and ex1["heated"] and ex1["split"], str(ex1))
 
 	var hx2 := _raise_one_chaser(3.0)
-	var sc_e1 := Fabricators.scrap_part(_game.run, "arc_coil", _game.build)
+	var sc_e1 := _take_off("arc_coil")
 	for copy in _game.run.parts.count("double_feed"):
-		var scrapped := Fabricators.scrap_part(_game.run, "double_feed", _game.build)
-		_t.check("scrap Double Feed before expiry", scrapped.get("ok", false), str(scrapped))
+		var scrapped := _take_off("double_feed")
+		_t.check("scrap Double Feed before expiry", scrapped)
 	var ex2 := _drive_expiry_pair(hx2)
 	_t.check("expiry Severance Blast drops heat and split after scrapping on already-raised husk",
-		bool(sc_e1.get("ok", false)) and not "double_feed" in _game.run.parts
+		sc_e1 and not "double_feed" in _game.run.parts
 		and ex2["severed"] and ex2["hit"] and not ex2["heated"] and not ex2["split"], str(ex2))
 
 	var hx3 := _raise_one_chaser(3.0)
@@ -533,7 +531,7 @@ func _check_live_shot_bits_player_route() -> void:
 	_game.run.add_part("arc_coil", "gate")
 	var hr := _raise_one_chaser(3.0)
 	var r1 := _drive_strike_pair(hr)
-	Fabricators.scrap_part(_game.run, "arc_coil", _game.build)
+	var _off := _take_off("arc_coil")
 	var r2 := _drive_strike_pair(hr)
 	_t.check("tl_plate_rack active husk heats before scrap and stops after scrap",
 		r1["struck"] and r1["heated"] and r2["struck"] and not r2["heated"],
@@ -554,13 +552,13 @@ func _check_live_shot_bits_player_route() -> void:
 	_t.check("bolt-weapon combat.shot_bits() is nonzero before raise",
 		ShotBits.has(_combat.shot_bits(), ShotBits.bit("heat")))
 	var hb := _raise_one_chaser(3.0)
-	Fabricators.scrap_part(_game.run, "arc_coil", _game.build)
+	var _off_2 := _take_off("arc_coil")
 	_t.eq("bolt-weapon combat.shot_bits() clears to 0 after scrap", _combat.shot_bits(), 0)
 	var b_strike := _drive_strike_pair(hb)
 	_husks.reset()
 	_game.run.add_part("arc_coil", "gate")
 	var hb_exp := _raise_one_chaser(3.0)
-	Fabricators.scrap_part(_game.run, "arc_coil", _game.build)
+	var _off_3 := _take_off("arc_coil")
 	var b_exp := _drive_expiry_pair(hb_exp)
 	_player.abilities.fit(ClassDef.by_id("tally"))
 	_t.check("nonzero combat.shot_bits() at raise never sticks after scrap on strike or expiry",
@@ -658,3 +656,9 @@ func _check_clean_reset() -> void:
 	_combat._start_attempt()
 	_t.eq("attempt boundary clears all husks, wrecks, and ally budget",
 		[_husks.active_count(), _husks.wrecks.size(), AttackBudget.ally_attackers(_game.get_tree())], [0, 0, 0])
+
+
+func _take_off(id: String) -> bool:
+	var held: bool = _game.run.remove_part(id)
+	_game.build.recompute()
+	return held

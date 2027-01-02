@@ -58,12 +58,12 @@ func _samples() -> Dictionary:
 		"trade_memory": TradePockets.memory().merged({"risk_taken": true, "last_appeared": 1}, true),
 		"trade_contracts": {"stage": 1, "overtime_signed": true, "signed_at_s": 12.5, "overtime_settled": false, "auction_spent": true, "auctions_won": 1, "contract_curses": 1},
 		"curses": {"slick": {"stacks": 2, "source": "custom", "tier": 1}}, "companion_salvage": {"kills": 4}, "consumable_state": {"overload": 1},
-		"scrap_ingots": {1: 2, 2: 0, 3: 1}, "loop_tally": {"ram": 3}, "parts": ["boost_coil", "ten_pin"], "panels": [Panels.ROWS.keys()[0]],
+		"loop_tally": {"ram": 3}, "parts": ["boost_coil", "ten_pin"], "panels": [Panels.ROWS.keys()[0]],
 		"consumables": ["scrap_dice"], "consumable_slots": 2, "relics": {"a_relic": 1}, "kills": 23, "events_won": ["crane"], "run_time": 412.5,
 		"_tallies": {"kills": 23, "deaths": 0, "stages_cleared": 1}, "_seen_wardens": {"1/1": true}, "stage_time": 77.5, "retries": 1,
 		"death_save_spent": true, "_wear_accum": 0.25, "run_seed": 9001, "world": 1, "cogs": 1756, "earned_cogs": 1900, "spent_cogs": 144,
 		"companion": {"chassis": Companion.CHASSIS, "owned": [piece], "sockets": [piece], "escape_ready": true, "escape_spent": false},
-		"start_pick": {"options": StartPicks.draw("rivet", 9001, 0), "rerolls_left": 1, "taken": ""}, "run_tier": 1, "event_core_grants": 2, "brew": 2, "brew_stage": 1,
+		"start_pick": {"options": StartPicks.draw("rivet", 9001, 0), "rerolls_left": 1, "taken": ""}, "run_tier": 1, "event_core_grants": 2,
 		"pick_opened": true, "_tier_closed": true, "settled": ["a_mark"], "retries_spent": {1: 1}, "extra": {"freed": ["rivet"]},
 		"tree_picks": ["a1"], "craft_turns": ["a_turn"], "tree_allowed": 2, "tree_late_skipped": true, "sails_out": true,
 		"hunts_met": {"a_pair": true}, "hunts_hit": ["a_pair"], "_heft_class": 2, "class_rewarded": 2,
@@ -125,4 +125,8 @@ func _initialize() -> void:
 	_t.eq("nothing is forgotten", "; ".join(_lost(RunState)), "")
 	_t.eq("no excuse is out of date", NOT_KEPT.keys().filter(func(key): return not key in _fields(RunState)), [])
 	_t.check("a new field that nobody thought of is found", "forgotten: no sample" in _lost(Grown), str(_lost(Grown)))
+	# A run saved before the old shop and carrying a core left the game still names them.
+	var old: Dictionary = JSON.parse_string(JSON.stringify(_fresh(RunState).to_now_doc(null), "", true, true))
+	(old["run"] as Dictionary).merge({"scrap_ingots": {"1": 2}, "brew": 2, "brew_stage": 1, "carried_core": "tl_core", "core_seat": "tl_core", "arrived_core": "tl_core"})
+	_t.check("a run that names what left the game is still taken up", bool(_fresh(RunState).take_up_now(old)), str(RunState.validate_now_doc(old)))
 	quit(_t.verdict())

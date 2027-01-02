@@ -126,10 +126,11 @@ func _drive_tick() -> void:
 		_live_held = run.parts.duplicate()
 		_live_diffs = _sheet_diffs(_build.sheet, BuildSheet.from_parts(_live_held), ["max_hp_bonus"])
 	elif _ticks == RESPEC_TICK:
-		# Respec through the shop's sell path: the part leaves run.parts and the build recomputes.
+		# Respec as a swap at a rack does: the part leaves run.parts and the build recomputes.
 		_allow("respec")
 		_respec_frame = Engine.get_physics_frames()
-		_build.shop._remove_part("long_spool")
+		run.remove_part("long_spool")
+		_build.recompute()
 	elif _ticks == RETRY_TICK:
 		# A retry restores the stage-start part list: a respec back to it.
 		_allow("respec")

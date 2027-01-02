@@ -108,7 +108,8 @@ func _check() -> void:
 	_t.check("the first showing ever is the card", banner.last_style == "card" and banner.profile.discovered("set:" + SET),
 		"style '%s'" % banner.last_style)
 	run.add_part(FOURTH, "test")
-	build.shop._remove_part(WIRE[1])
+	run.remove_part(WIRE[1])
+	build.recompute()
 	run.add_part(WIRE[1], "test")
 	_t.check("a third piece and a re-bought piece raise nothing more", _raised.size() == 1, "raised %d" % _raised.size())
 	# A resume or retry: the woken list starts again and the held parts recompute with no gain.

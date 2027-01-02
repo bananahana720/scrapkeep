@@ -10,6 +10,8 @@ const Palette := preload("res://src/core/palette.gd")
 const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const Parts := preload("res://src/build/parts.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const AbilityState := preload("res://src/core/ability_state.gd")
+const ItemEffects := preload("res://src/build/item_effects.gd")
 const Hunts := preload("res://src/build/hunts.gd")
 const Items := preload("res://src/build/items.gd")
 const Consumables := preload("res://src/build/consumables.gd")
@@ -818,15 +820,25 @@ func _has_both_pockets() -> bool:
 	return ctx.run.consumable_slots >= ctx.run.CONSUMABLE_SLOTS_MAX
 
 
+# The cells that would still give this pilot's tools a charge more.
+func _cells_wanted() -> Array:
+	var abilities: AbilityState = ctx.player.abilities
+	var held: Array = ctx.run.parts
+	return Items.CELLS_FOR.keys().filter(func(slot: String) -> bool:
+		var id: String = Items.CELLS_FOR[slot]
+		return abilities.cooldown_of(slot) > 0.0 and abilities.slot(slot).max_charges < ItemEffects.MAX_CHARGES \
+			and held.count(id) < int(Parts.def(id).stack_cap)).map(func(slot: String) -> String: return Items.CELLS_FOR[slot])
+
+
 func _last_row(own: Rack, stage: int) -> Dictionary:
 	if ctx.run.hp >= ctx.run.max_hp - 0.01:
 		var beside := _on_sale_beside(own)
 		if stage % POCKET_EVERY == 0 and not _has_both_pockets() and Consumables.BELT_OFFER_ID not in beside:
 			return {"kind": POCKET, "id": Consumables.BELT_OFFER_ID, "tier": 1, "fits": "", "last": true}
-		var cells: Array = ctx.build.shop.charge_offers().filter(func(offer: Dictionary) -> bool: return offer["can"] and offer["part_id"] not in Hunts.parts())
-		var other := cells.filter(func(offer: Dictionary) -> bool: return offer["part_id"] not in beside)
+		var cells: Array = _cells_wanted().filter(func(id: String) -> bool: return id not in Hunts.parts())
+		var other := cells.filter(func(id: String) -> bool: return id not in beside)
 		if not cells.is_empty():
-			return _ware((cells if other.is_empty() else other)[0]["part_id"]).merged({"last": true})
+			return _ware((cells if other.is_empty() else other)[0]).merged({"last": true})
 	return {"kind": REPAIR, "id": "", "tier": 1, "fits": "", "last": true}
 
 

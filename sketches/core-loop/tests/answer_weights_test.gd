@@ -3,7 +3,6 @@ extends SceneTree
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const Nemesis := preload("res://src/combat/nemesis.gd")
-const Shop := preload("res://src/build/shop.gd")
 
 # 2026-10-18 (w17 answers): "Nudge loot", Andrew 2026-10-17 00:01Z: "Bad matchups: counter items show
 # up 1.5x as often; still luck." A part whose Parts.ANSWERS tags hold the pilot's nemesis axis
@@ -20,7 +19,7 @@ const Shop := preload("res://src/build/shop.gd")
 #   - no effect where nothing answers: a pilot with no nemesis, and a pilot whose answering parts are
 #     all excluded, draw the same picks and use the same rng on and off, and answer_nudge hands the
 #     nudge back untouched;
-#   - the shop shelf (Shop._stock, Parts.roll under it) is the nudged draw.
+#   - a rack's draw (Parts.roll_for_stage) is the nudged draw.
 # Rivet (runner_gunner) and Sable (pylon_engineer) have their spread and plating answers mostly in
 # the rest group; since w45 P5 (Parts.REST_OF_NEUTRAL), the rest group receives a bounded non-zero
 # share of the non-kit pool so off-kit answering parts are drawable and receive the answer lean.
@@ -34,7 +33,8 @@ const BUCKETS := ["weapon", "skill", "defence", "movement"]
 const RARITIES := ["common", "rare"]
 const EPS := 0.000001
 const DRAWS := 400
-const SHOP_VISITS := 400
+const RACK_VISITS := 400
+const RACK_RARITIES := ["common", "rare"]
 
 var _t := preload("res://tests/support/t.gd").new("answer_weights_test")
 
@@ -63,7 +63,7 @@ func _initialize() -> void:
 		_excluded(pilot)
 	_reaches()
 	_no_nemesis()
-	_shop()
+	_rack()
 	Parts.answer_nudge_on = true
 	quit(_t.verdict())
 
@@ -210,24 +210,22 @@ func _no_nemesis() -> void:
 		and is_equal_approx(merged["hot_rivets"], 1.5) and nudge["hot_rivets"] == 1.5, str(merged))
 
 
-# The shop shelf draws through Parts.roll: the same visits stock more answers with the nudge on.
-func _shop() -> void:
+# A rack draws through Parts.roll_for_stage: the same visits hang more answers with the nudge on.
+func _rack() -> void:
 	for pilot in ["demolitions_caster", "tarn"]:
-		var answering: Array = _answering(pilot, Shop.SHELF_RARITIES)
+		var answering: Array = _answering(pilot, RACK_RARITIES)
 		var shelves: Array = []
 		for on in [true, false]:
 			Parts.answer_nudge_on = on
-			var ctx := StubCtx.new()
-			ctx.run.cls = pilot
-			var shop := Shop.new(ctx, null)
+			var rng := RandomNumberGenerator.new()
 			var got: Array = []
-			for visit in SHOP_VISITS:
-				shop._rng.seed = Shop.SEED + visit * 131
-				got.append(shop._stock().map(func(entry): return entry["part_id"]))
+			for visit in RACK_VISITS:
+				rng.seed = 4242 + visit * 131
+				got.append(Parts.roll_for_stage(rng, RACK_RARITIES, pilot, [], 2, 1))
 			shelves.append(got)
 		Parts.answer_nudge_on = true
 		var on_n := _count(shelves[0], answering)
 		var off_n := _count(shelves[1], answering)
-		print("[shop %s] %d visits: answering stock on %d, off %d" % [pilot, SHOP_VISITS, on_n, off_n])
-		_t.check("%s: the shop shelf differs with the nudge on" % pilot, shelves[0] != shelves[1], "")
-		_t.check("%s: the shop shelf stocks answering parts more often on" % pilot, on_n > off_n, "%d against %d" % [on_n, off_n])
+		print("[rack %s] %d visits: answering stock on %d, off %d" % [pilot, RACK_VISITS, on_n, off_n])
+		_t.check("%s: the rack differs with the nudge on" % pilot, shelves[0] != shelves[1], "")
+		_t.check("%s: the rack hangs answering parts more often on" % pilot, on_n > off_n, "%d against %d" % [on_n, off_n])

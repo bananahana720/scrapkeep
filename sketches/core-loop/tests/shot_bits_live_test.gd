@@ -3,7 +3,6 @@ extends SceneTree
 const Measurement := preload("res://tools/pattern_dps.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Synergies := preload("res://src/build/synergies.gd")
-const Fabricators := preload("res://src/build/fabricators.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -155,19 +154,20 @@ func _check_dormant_evolutions() -> void:
 		var pair: Array = all[into]
 		for missing in 2:
 			_hold([pair[0], pair[1], into], ShotBits.ALL)
-			if not Fabricators.can_scrap(pair[missing], _game.run):
+			if not Parts.def(pair[missing]).patterns.is_empty() or Parts.rarity_of(pair[missing]) == "relic":
 				continue
-			var result := Fabricators.scrap_part(_game.run, pair[missing], _build())
+			_game.run.remove_part(pair[missing])
+			_build().recompute()
 			var remaining := [pair[1 - missing]]
 			for live in range(ShotBits.ALL + 1):
 				_game.tuning.set_value("shot_bits_live", live)
 				var expected := ShotBits.shot(_live_masks(remaining, live))
-				if not result.ok or into not in _game.run.parts or _build().shot_bits() != expected.bits \
+				if into not in _game.run.parts or _build().shot_bits() != expected.bits \
 						or _build().dropped_shot_bits() != ShotBits.names(expected.dropped):
 					failures.append([into, pair[missing], live, _build().shot_bits(), expected.bits])
 				checked += 1
-	_report("scrapping an ingredient removes the evolved shot bits", checked >= 22 * (ShotBits.ALL + 1) and failures.is_empty(),
-		"%d scrap and mask pairs, first mismatches %s" % [checked, failures.slice(0, 5)])
+	_report("taking an ingredient off removes the evolved shot bits", checked >= 22 * (ShotBits.ALL + 1) and failures.is_empty(),
+		"%d part and mask pairs, first mismatches %s" % [checked, failures.slice(0, 5)])
 
 
 func _masks(parts: Array) -> Array:

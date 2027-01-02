@@ -8,8 +8,7 @@ const Fabricators := preload("res://src/build/fabricators.gd")
 # The cog wallet (CG1): scrap is mass and cogs are money, and neither moves the other.
 #   - a scrap piece the magnet takes raises mass and no cogs; a gear raises cogs and no mass;
 #   - spend_cogs short of the price fails and leaves the wallet as it was;
-#   - a shop buy and the use key at a rack spend cogs and never mass;
-#   - a sale (the shop's refund path) pays cogs and keeps mass;
+#   - the use key at a rack spends cogs and never mass;
 #   - recover_mass and a theft never touch cogs; a retry rewinds them with the checkpoint;
 #   - the wallet round-trips through the entrance document.
 # Runs on the flat top shelf with ctx.calm set; the field is cleared before each pickup.
@@ -80,7 +79,6 @@ func _physics_process(_delta: float) -> bool:
 				_report("cog pickup announces itself", _cogs_heard == [[1, _game.run.cogs]], "cogs_collected %s, wallet %d" % [_cogs_heard, _game.run.cogs])
 				_check_cog_sound()
 				_check_spend()
-				_check_shop()
 				_check_recover()
 				_check_doc()
 				_start_fabricator()
@@ -136,28 +134,6 @@ func _check_spend() -> void:
 	var exact: bool = r.spend_cogs(5)
 	_report("spend_cogs short", not short and not negative and exact and r.cogs == 0,
 		"spend 6 of 5: %s, spend -1: %s, spend 5 of 5: %s, left %d" % [short, negative, exact, r.cogs])
-
-
-func _check_shop() -> void:
-	var r = _game.run
-	var shop = _build.shop
-	shop.enter()
-	r.cogs = Fabricators.off_shelf_price(3, int(r.stage)) + 200
-	_snap()
-	var price: int = shop.shelf_offers()[0]["price"]
-	var bought: Dictionary = shop.buy(0)
-	_report("shop buy spends cogs", bought["ok"] and r.cogs == _before["cogs"] - price and is_equal_approx(r.mass, _before["mass"])
-			and r.scrap == _before["scrap"],
-		"price %d: cogs %d -> %d, mass %.1f -> %.1f, scrap %d -> %d"
-			% [price, _before["cogs"], r.cogs, _before["mass"], r.mass, _before["scrap"], r.scrap])
-	r.add_part("light_frame", "test")
-	_snap()
-	var quote: int = shop.sell_quote("light_frame")
-	var sold: Dictionary = shop.sell("light_frame")
-	_report("sell pays cogs", sold["ok"] and quote > 0 and r.cogs == _before["cogs"] + quote
-			and is_equal_approx(r.mass, _before["mass"]) and r.scrap == _before["scrap"],
-		"quote %d: cogs %d -> %d, mass %.1f -> %.1f" % [quote, _before["cogs"], r.cogs, _before["mass"], r.mass])
-	shop.leave()
 
 
 func _check_recover() -> void:

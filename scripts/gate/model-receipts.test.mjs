@@ -528,7 +528,7 @@ test("the economy transaction row holds on live TLC and every planted mutant bre
       "RewindRestoresContracts",
       "RewindRestoresRng",
     ],
-    files: ["build/fabricators.gd", "build/shop.gd", "core/run_state.gd", "world/trade_pockets.gd"],
+    files: ["build/fabricators.gd", "core/run_state.gd", "world/trade_pockets.gd"],
   });
   assert.equal(econRow.plants.length, 6);
   assert.match(held.measured, /economy-today: no break in 2,154,670 distinct states/);

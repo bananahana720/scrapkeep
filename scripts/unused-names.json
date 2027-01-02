@@ -5,11 +5,6 @@
   "src/build/env_tags.gd": [
     "active_zones"
   ],
-  "src/build/shop.gd": [
-    "BREW_PRICES",
-    "brew_offer",
-    "buy_brew"
-  ],
   "src/combat/ally_husk.gd": [
     "last_counter_hack"
   ],

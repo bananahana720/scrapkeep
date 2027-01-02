@@ -115,7 +115,7 @@ static func _measure_contract_state(
 	enabled: bool
 ) -> Dictionary:
 	var Probe := load("res://tools/alpha_gate/behavioral_probe.gd")
-	assert(game.build != null and game.build.shop != null, "contract probe requires game.build.shop")
+	assert(game.build != null and game.build.racks != null, "contract probe requires game.build.racks")
 	assert(game.build.gates != null, "contract probe requires game.build.gates")
 	assert(game.world != null and game.world.director != null, "contract probe requires game.world.director")
 
@@ -159,19 +159,16 @@ static func _measure_contract_state(
 			if seed_part != "":
 				game.run.parts.append(seed_part)
 				game.build.recompute(true)
-			var sh = game.build.shop
-			sh.stocked_for = []
-			sh.enter()
 			var makers_seen: Array = []
 			var focused_hits := 0
-			for item in sh.shelf:
-				if item is Dictionary:
-					var mk := String(MakerSets.maker_of(String(item.get("part_id", ""))))
-					makers_seen.append(mk)
-					if mk == target_maker and target_maker != "":
-						focused_hits += 1
+			for hook in game.build.racks.hang_shop(origin, Vector3.BACK, 1).hooks.slice(0, 2):
+				var mk := String(MakerSets.maker_of(String(hook.row["id"])))
+				makers_seen.append(mk)
+				if mk == target_maker and target_maker != "":
+					focused_hits += 1
+			game.build.racks.clear()
 			upside["focused_maker_hits"] = focused_hits
-			upside["shelf_makers"] = makers_seen
+			upside["rack_makers"] = makers_seen
 
 			var map = game.ctx.terrain.map_for(1)
 			var graph = ParkGraph.read("res://assets/park/park_dam/graph.bin")
@@ -263,11 +260,9 @@ static func _measure_contract_state(
 			await Util.step_physics(tree, 2)
 			upside["wreck_parts_gained"] = int(game.run.parts.size()) - parts_before
 
-			var sh = game.build.shop
-			sh.stocked_for = []
-			sh.enter()
-			downside["shop_shelf_count"] = (sh.shelf as Array).size()
-			downside["tri_terminal_closed"] = bool(sh.tri_terminal_closed)
+			game.build.racks.lay_out(game.ctx.terrain, 1)
+			game.build.racks.step(origin, Vector3.ZERO, 0.0)
+			downside["racks_shut"] = game.build.racks.racks.is_empty()
 		"code_double_shift":
 			game.build.scrap_rng.seed = 40317
 			game.build.scrap.clear()

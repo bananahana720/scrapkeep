@@ -28,7 +28,6 @@ const Palette := preload("res://src/core/palette.gd")
 const Triggers := preload("res://src/build/triggers.gd")
 const ItemEffects := preload("res://src/build/item_effects.gd")
 const RunClock := preload("res://src/build/run_clock.gd")
-const Shop := preload("res://src/build/shop.gd")
 const Lanes := preload("res://src/build/lanes.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
@@ -137,7 +136,6 @@ var _shot_by_live := {}
 var bus
 var effects
 var clock
-var shop
 var lanes
 var makers
 var _next_modifiers := {}
@@ -291,7 +289,6 @@ func setup(ctx_ref) -> void:
 	bus = Triggers.Bus.new()
 	effects = ItemEffects.new(self)
 	clock = RunClock.new()
-	shop = Shop.new(ctx, self)
 	racks = HookRacks.new()
 	racks.name = "HookRacks"
 	ctx.root.add_child(racks)
@@ -1462,7 +1459,6 @@ func _on_run_started(_class_id_value: String) -> void:
 	_sync_scrap_flags()
 	_apply_route()
 	_grant_companion_stub()
-	shop.reset_run()
 	lanes.reset()
 	dropper.reset()
 	kill_log.clear()
@@ -1475,7 +1471,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	sync_relics()
 	_hotwire_restore(retry)
 	if retry:
-		shop.rewind_stage()
 		_fired.clear()
 	gates.close()
 	field.clear()

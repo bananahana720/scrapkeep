@@ -4,7 +4,7 @@ const ItemGen := preload("res://src/build/item_gen.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 
 const PREFIX := "active:"
-const SHARE := {"gate": 0.3, "vault": 0.25, "shop": 0.35}
+const SHARE := {"gate": 0.3, "vault": 0.25}
 const ICON := "cat_damage"
 
 
