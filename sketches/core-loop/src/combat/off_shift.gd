@@ -53,6 +53,7 @@ const EDGE_LOOKS := 8
 # turn: which way it falls and how far at most, about the body's own axes (front
 # is -z). at: where a node hangs from, as a share of its own box. tip: how far a
 # bone reaches in metres, for one long enough to come down on the ground.
+# pin: instead of turn, for a bone that may be turned any way when it is struck: the same, about the axes of what carries it.
 const SLACK := {
 	"plated_brute": [{"name": "Mandible", "turn": Vector3(-0.55, 0.0, 0.0)}, {"name": "SlamPadLeft", "turn": Vector3(-0.7, 0.0, 0.3)}],
 	"boom_tender": [{"name": "Boom", "turn": Vector3(-1.2, 0.0, 0.0), "tip": Vector3(0.0, 0.0, -7.9)}],
@@ -63,7 +64,7 @@ const SLACK := {
 	"pit_jaw": [{"name": "PitJawA", "turn": Vector3(-0.6, 0.0, 0.0), "at": Vector3(0.5, 0.2, 0.9)}, {"name": "PitJawB", "turn": Vector3(-0.6, 0.0, 0.0), "at": Vector3(0.5, 0.2, 0.9)}],
 	"anchor_crew": [{"name": "HostileHook", "turn": Vector3(-1.1, 0.0, 0.0)}],
 	"ballast_heavy": [{"name": "BallastBrakes", "turn": Vector3(-0.4, 0.0, 0.0), "at": Vector3(0.5, 1.0, 0.5)}],
-	"gap_net": [{"name": "NetArmL", "turn": Vector3(0.0, 0.0, 0.9)}, {"name": "NetArmR", "turn": Vector3(0.0, 0.0, -0.9)}, {"name": "GapNetBatten", "turn": Vector3(0.0, 0.0, 0.9), "at": Vector3(0.0, 0.5, 0.5)}],
+	"gap_net": [{"name": "NetArmL", "pin": Vector3(0.0, -0.5, 0.0)}, {"name": "NetArmR", "pin": Vector3(0.0, 0.5, 0.0)}, {"name": "GapNetBatten", "turn": Vector3(0.0, 0.0, 0.9), "at": Vector3(0.0, 0.5, 0.5)}],
 }
 # What is made to dig in: it goes into the ground and does not hold the body up.
 const DIGS_IN := {"anchor_crew": "Flukes"}
@@ -880,8 +881,9 @@ func _go_slack() -> void:
 		var found := _find_slack(row)
 		if found.is_empty():
 			continue
-		found.most = (row.turn as Vector3).length()
-		found.axis = (_own * (row.turn as Vector3)).normalized()
+		var turn: Vector3 = _own * (row.turn as Vector3) if row.has("turn") else _about_its_pin(found, row.pin)
+		found.most = turn.length()
+		found.axis = turn.normalized()
 		found.angle = 0.0
 		_slack.append(found)
 	_find_feet()
@@ -913,6 +915,16 @@ func _find_slack(row: Dictionary) -> Dictionary:
 			return {"rig": rig, "bone": bone, "tip": row.get("tip")}
 	var node := _art.find_child(row.name, true, false) as Node3D
 	return {"node": node, "tip": row.get("tip"), "at": row.get("at")} if node != null else {}
+
+
+# What a bone hangs from may itself be turned: its pin lies in that, wherever it points now.
+func _about_its_pin(part: Dictionary, pin: Vector3) -> Vector3:
+	if not part.has("rig"):
+		return _own * pin
+	var rig: Skeleton3D = part.rig
+	var over := rig.get_bone_parent(part.bone)
+	var into := (_tilt.global_transform.affine_inverse() * rig.global_transform).basis.orthonormalized()
+	return into * (rig.get_bone_global_pose(over).basis.orthonormalized() if over >= 0 else Basis.IDENTITY) * pin
 
 
 func _still_on(part: Dictionary) -> bool:

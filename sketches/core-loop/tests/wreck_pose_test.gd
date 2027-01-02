@@ -189,6 +189,7 @@ func _goes_down(kind: String) -> void:
 	var slack: Array = body.slack()
 	t.check("%s: something hangs from it" % kind, slack.any(func(part: Dictionary) -> bool: return absf(part.get("goal", 0.0)) > 0.15), str(slack.map(func(part: Dictionary) -> float: return part.get("goal", 0.0))))
 	t.check("%s: and has come to rest" % kind, slack.all(func(part: Dictionary) -> bool: return part.get("still", false)))
+	_on_its_pin(kind, body)
 	var low := _over_ground(body)
 	t.check("%s lies on the ground" % kind, low > -0.75 and low < 0.15, "%.2f m over it" % low)
 	_rests(body, kind)
@@ -239,6 +240,24 @@ func _over_ground(body: Node3D) -> float:
 
 func _dug_in(body: Node3D) -> Array:
 	return _skin(body).filter(func(view: Node) -> bool: return String(view.name) in DIGS_IN).map(func(view: Node) -> Dictionary: return {"node": view})
+
+
+# What hangs by a pin turns about that and nothing else, whichever way its carrier was turned, and hangs further down it.
+func _on_its_pin(kind: String, body: Node3D) -> void:
+	for row: Dictionary in OffShift.SLACK[kind]:
+		if not row.has("pin"):
+			continue
+		for rig: Skeleton3D in body.find_children("*", "Skeleton3D", true, false):
+			var bone := rig.find_bone(row.name)
+			if bone < 0:
+				continue
+			var pin := (row.pin as Vector3).normalized()
+			var off := rad_to_deg((rig.get_bone_pose_rotation(bone) * pin).angle_to(pin))
+			t.check("%s: %s hangs on its pin" % [kind, row.name], off < 2.0, "%.0f degrees off it" % off)
+			# The kit's bones keep their own axes: z is up.
+			var out_along := Vector3(signf(rig.get_bone_rest(bone).origin.x), 0.0, 0.0)
+			var down := (rig.get_bone_pose_rotation(bone) * out_along).z
+			t.check("%s: %s hangs down along what carries it" % [kind, row.name], down < -0.9, "%.2f" % down)
 
 
 # One corner on the ground is not enough: a good part of the body has to be down there with it.
