@@ -92,6 +92,7 @@ const OTHER_THINGS := ["combat/ball_sense.gd:sense", "world/wish_thing.gd:_take"
 # Steam that throws a glowing ball, and the great ball that throws whoever stands in its way. These tests drive them.
 const HELD_ELSEWHERE := {
 	"build/rule_breakers/no_floor.gd:throw_up": "rule_breakers_test",
+	"combat/warden_glaze.gd:_send": "glaze_warden_test",
 	"world/world.gd:_lay_heat": "heat_works_test",
 	"world/world.gd:_roll_great_ball": "great_round_test",
 	"world/world.gd:_set_crews_to_work": "crews_test",
@@ -441,7 +442,7 @@ func _run() -> void:
 # The title's sign carries the menu, and the scrap field carries scrap: neither holds the ball.
 func _find_places() -> Dictionary:
 	var found := {}
-	var pushes := RegEx.create_from_string("\\.(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\\(|\\bcall(_deferred)?\\(\"(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\"")
+	var pushes := RegEx.create_from_string("\\.(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\\(|\\bcall(_deferred)?\\(&?\"(shove|carry|set_velocity_now|add_velocity|set_live_velocity)\"")
 	var declares := RegEx.create_from_string("^(static )?func (\\w+)")
 	for path: String in _scripts("res://src"):
 		var rel: String = path.trim_prefix("res://src/")
