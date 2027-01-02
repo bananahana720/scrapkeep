@@ -197,10 +197,20 @@ func _storm(hz: int, first: String) -> void:
 	var ahead := _machine(_player.ball_position() + Vector3(0.0, 0.5, -16.0))
 	var beside := _machine(_player.ball_position() + Vector3(7.0, 0.5, -16.0))
 	var speed: float = _player.planar_velocity().length()
+	var stood := ahead.global_position.z
 	await _wait(0.8)
-	_t.check("it goes through a machine, %s" % named, _player.ball_position().z < ahead.global_position.z - 4.0 and _player.planar_velocity().length() > speed - 8.0,
-		"%.1f from %.1f" % [_player.planar_velocity().length(), speed])
+	var ball: Vector3 = _player.ball_position()
+	_t.check("it goes through a machine, %s" % named, ball.z < stood - 4.0 and _player.planar_velocity().length() > speed - 8.0,
+		"%.1f from %.1f, %.1f m past the place" % [_player.planar_velocity().length(), speed, stood - ball.z])
 	_t.check("which is hurt, and the one beside it, %s" % named, ahead.hp < ahead.max_hp and beside.hp < beside.max_hp)
+	# As any machine that was rammed it rides before the ball for a moment, to be thrown. Nobody throws it here.
+	for i in 3 * Engine.physics_ticks_per_second:
+		ball = _player.ball_position()
+		if ball.z < ahead.global_position.z - 4.0:
+			break
+		await physics_frame
+	_t.check("and leaves it behind, %s" % named, ball.z < ahead.global_position.z - 4.0 and _player.planar_velocity().length() > speed - 8.0,
+		"%.1f from %.1f, %.1f m past it" % [_player.planar_velocity().length(), speed, ahead.global_position.z - ball.z])
 	_source.hold = {}
 	await _roll(40.0)
 	await _wait(0.1)
