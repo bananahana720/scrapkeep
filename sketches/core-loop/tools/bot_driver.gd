@@ -5083,7 +5083,8 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 				steer = planted
 	_specials(fight, false)
 	_drive(steer, aim, delta)
-	if slam_hand_enabled and policy == "skipper" and _kit("slam"):
+	# Some tests drive the bot with a stand-in for the ball, and nothing but the real one can slam.
+	if slam_hand_enabled and policy == "skipper" and game.player is PlayerBall and _kit("slam"):
 		if slam_hand == null:
 			slam_hand = BotSlam.new()
 		slam_hand.step(self, delta)
