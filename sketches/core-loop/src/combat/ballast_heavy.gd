@@ -235,16 +235,19 @@ func _read_rim() -> void:
 	if not rim.is_empty():
 		_scan = RESCAN
 		return
-	if _looked == 0:
-		_looks_from = global_position
-		_seen = {}
-	var upto := mini(_looked + LOOKS, IslandEdge.DIRECTIONS) if beached else IslandEdge.DIRECTIONS
-	_seen = IslandEdge.look_for_breaks(terrain, _looks_from, SEEK, RIM_DROP, _looked, upto, _seen)
-	_looked = upto % IslandEdge.DIRECTIONS
-	if _looked != 0:
-		return
+	if beached:
+		if _looked == 0:
+			_looks_from = global_position
+			_seen = {}
+		var upto := mini(_looked + LOOKS, IslandEdge.DIRECTIONS)
+		_seen = IslandEdge.look_for_breaks(terrain, _looks_from, SEEK, RIM_DROP, _looked, upto, _seen)
+		_looked = upto % IslandEdge.DIRECTIONS
+		if _looked != 0:
+			return
+		rim = IslandEdge.best_break(_seen)
+	else:
+		rim = IslandEdge.nearest_break(terrain, global_position, SEEK, RIM_DROP)
 	_scan = RESCAN
-	rim = IslandEdge.best_break(_seen)
 	if not rim.is_empty():
 		stands_in = post_in(terrain, rim)
 		EdgeRail.raise(world_root, terrain, rim, self, holds.player if holds != null else null)
