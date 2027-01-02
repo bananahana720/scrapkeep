@@ -95,7 +95,7 @@ func _fallback(hero, player, rec: Dictionary) -> void:
 	_t.eq("one fallback warning for the pilot after two clip ends", keys, ["pilot_base:" + CLASS_ID])
 
 
-func _base(hero, player, rec: Dictionary, events) -> void:
+func _base(hero, _player: Variant, rec: Dictionary, events) -> void:
 	hero._to_base(rec)
 	_t.check("the base is idle_loop after the synthetic clips", _playing(rec, "idle_loop"))
 	_t.eq("the idle base sits at priority -1", int(rec.priority), -1)
@@ -113,7 +113,7 @@ func _base(hero, player, rec: Dictionary, events) -> void:
 	hero._process(20.0)
 
 
-func _ride(hero, player, rec: Dictionary, events) -> void:
+func _ride(hero, _player: Variant, rec: Dictionary, events) -> void:
 	_phase = "windup"
 	events.ultimate_started.emit("ult_default", "line", Vector3.ZERO, Vector3(0, 0, -10), 2.0)
 	_t.check("five-argument ultimate_started reaches react (ult_windup)", _playing(rec, "ult_windup") and rec.reaction == "ult_windup")
@@ -148,7 +148,7 @@ func _ride(hero, player, rec: Dictionary, events) -> void:
 	hero._process(20.0)
 
 
-func _chain(hero, player, rec: Dictionary, events) -> void:
+func _chain(hero, _player: Variant, rec: Dictionary, events) -> void:
 	_phase = "flight"
 	events.ultimate_peak.emit("ult_default", Vector3.ZERO)
 	_t.check("strike playing (68)", _playing(rec, "ult_strike"))
@@ -181,7 +181,7 @@ func _chain(hero, player, rec: Dictionary, events) -> void:
 	hero._process(20.0)
 
 
-func _queue(hero, player, rec: Dictionary, events) -> void:
+func _queue(hero, _player: Variant, rec: Dictionary, events) -> void:
 	events.slammed.emit(Vector3.ZERO, 30.0, 1.0)
 	_t.check("slammed plays smash (36)", _playing(rec, "smash"))
 	events.drop_landed.emit(1)
@@ -224,7 +224,7 @@ func _queue(hero, player, rec: Dictionary, events) -> void:
 	hero._process(20.0)
 
 
-func _filter(hero, player, rec: Dictionary, events) -> void:
+func _filter(hero, _player: Variant, rec: Dictionary, events) -> void:
 	events.slot_cast.emit("special", "arc_discharge", Vector3.ZERO)
 	_t.check("slot_cast slot 2 (special) selects cast_special", _playing(rec, "cast_special"))
 	Trigger.finish(rec)

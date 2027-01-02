@@ -539,7 +539,6 @@ static func driven_marks(d: Dictionary) -> Array:
 
 static func drive(d: Dictionary) -> Dictionary:
 	var out := {}
-	var live: bool = d.get("live", false)
 	match int(d["type"]):
 		Type.INSTANT:
 			out[_area_layer(d, true)] = _span_clip(d, 1.0)

@@ -109,15 +109,15 @@ func _run() -> void:
 # The Dam's Warden sends timber down its sheet, and a rider who breaks it is paid. The fight starts over after Continue;
 # what it has paid stays paid.
 func _timber() -> void:
-	_t.eq("the first timber pays", await _smash_timber(), 12)
-	_t.eq("the second pays too", await _smash_timber(), 12)
+	_t.eq("the first timber pays", _smash_timber(), 12)
+	_t.eq("the second pays too", _smash_timber(), 12)
 	_c.game.flow.keep_now()
 	for time in ["once", "twice"]:
 		_t.check("Continue in the middle of the fight, %s" % time, await _c.again())
-		_t.eq("the first timber pays nothing more, %s" % time, await _smash_timber(), 0)
+		_t.eq("the first timber pays nothing more, %s" % time, _smash_timber(), 0)
 		_c.game.flow.keep_now()
-	_t.eq("the second pays nothing more", await _smash_timber(), 0)
-	_t.eq("a third one pays", await _smash_timber(), 12)
+	_t.eq("the second pays nothing more", _smash_timber(), 0)
+	_t.eq("a third one pays", _smash_timber(), 12)
 
 
 # Puts a fast ball in the way of a falling timber; what the run gets for it.

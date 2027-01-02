@@ -349,7 +349,7 @@ static func on_touch(rail_hit: Dictionary, point: Vector3, velocity: Vector3, ra
 	return Vector2(maxf(0.0, beside - half.x), maxf(0.0, absf(off.y) - half.y)).length() <= radius + TOUCH_M
 
 
-static func rivet_grind(rail_hit: Dictionary, ball: Vector3, planar_in: float, top_speed_base: float) -> RefCounted:
+static func rivet_grind(rail_hit: Dictionary, _ball: Vector3, planar_in: float, top_speed_base: float) -> RefCounted:
 	var rail: Dictionary = rail_hit["rail"]
 	var start: Vector3 = rail_hit["closest"] + Vector3.UP * RAIL_LIFT_M
 	var end: Vector3 = rail_hit["target"] + Vector3.UP * RAIL_LIFT_M

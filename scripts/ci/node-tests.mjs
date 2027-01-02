@@ -55,7 +55,7 @@ const SKIP_DISCOVERY_DIRS = new Set([
   ".claude",
 ]);
 const SKIP_DISCOVERY_REL = new Set(["tests/legacy", "tests/fixtures", ".agents/teamwork"]);
-const TEST_FILE_RE = /\.test\.(?:m?js|cjs)$/;
+const TEST_FILE_RE = /\.test\.(?:m?[jt]s|cjs)$/;
 
 export function discoverRepoTestFiles(baseDir = root) {
   const found = [];

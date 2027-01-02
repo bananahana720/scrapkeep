@@ -43,7 +43,6 @@ const ALONE := ["cable", "ramp-forward", "ramp-steer"]
 var _t
 var _game
 var _hits: Array[Dictionary] = []
-var _seen := {}
 
 
 func _initialize() -> void:
@@ -120,7 +119,7 @@ func _forward(from: Vector3, to: Vector3) -> void:
 	_game.player.source.hold = {"move": Vector2(0.0, 1.0)}
 
 
-func _cable(line) -> void:
+func _cable(_line: Variant) -> void:
 	_forward(SKIP_HEAD, SKIP_FOOT)
 	var way := (SKIP_FOOT - SKIP_HEAD).normalized()
 	_game.player.reset_to(SKIP_HEAD - way * 3.0, way * 14.0)

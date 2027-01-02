@@ -80,7 +80,7 @@ func _energy(seq: Ace, stem: String, frames: int) -> float:
 	return total
 
 
-func _level(theme: String, path: String, feed: Dictionary) -> Ace:
+func _level(_theme: String, path: String, feed: Dictionary) -> Ace:
 	var seq := Ace.new(path)
 	seq.parameter_enabled = true
 	seq.parameters = feed

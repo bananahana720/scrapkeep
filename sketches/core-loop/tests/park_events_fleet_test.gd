@@ -69,7 +69,7 @@ func _finish() -> void:
 	quit(t.verdict())
 
 
-func _check_row(row: Dictionary, site: Dictionary, out: Dictionary) -> void:
+func _check_row(row: Dictionary, _site: Dictionary, out: Dictionary) -> void:
 	var id: String = row.id
 	t.check("%s home dormant before telegraph" % id, out.announced and out.home_telegraph == false,
 		"home_live at telegraph=%s" % str(out.home_telegraph))

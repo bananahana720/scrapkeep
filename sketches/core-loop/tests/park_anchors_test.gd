@@ -228,7 +228,6 @@ func _fitted() -> void:
 	var flat := func(_x: float, _z: float) -> float: return 3.0
 	var rows := 0
 	var posts_fitted := 0
-	var total_posts := 0
 	var inside := true
 	var table: Dictionary = ParkRecipes.anchor_fit_table()
 	for key: String in table["fits"]:

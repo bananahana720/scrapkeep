@@ -270,7 +270,6 @@ func _near_miss(game: Node, audio) -> void:
 
 
 func _dunk(game: Node, audio) -> void:
-	var engine: Music = audio.engine
 	var dunk = game.player.dunk
 	audio.cue_log.clear()
 	audio._last_start.clear()

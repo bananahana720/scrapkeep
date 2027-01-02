@@ -6,6 +6,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const Profile := preload("res://src/core/profile.gd")
+const T := preload("res://tests/support/t.gd")
 
 # A hit opens what E opens. On the launch table, at 60, 90 and 120 Hz, a ball set coasting at the
 # Dam's cage:
@@ -35,7 +36,7 @@ const MOST_PIECES := 40
 # Every piece of a burst cage is lower than this once it has landed.
 const DOWN_M := 1.0
 
-var _t := preload("res://tests/support/t.gd").new("ram_cage_test")
+var _t := T.new("ram_cage_test")
 var _game
 var _rescued: Array = []
 var _newcomers := 0
@@ -137,9 +138,9 @@ func _run() -> void:
 		if cage == null:
 			_t.check("the Dam stands Rivet's cage at %d Hz" % rate, false)
 			continue
-		if _t.plant_active("plant_deaf"):
+		if T.plant_active("plant_deaf"):
 			cage.spec["hard"] = 1000.0
-		if _t.plant_active("plant_stop"):
+		if T.plant_active("plant_stop"):
 			var wall := StaticBody3D.new()
 			var shape := CollisionShape3D.new()
 			var box := BoxShape3D.new()
@@ -302,7 +303,7 @@ func _after() -> void:
 	var at: Vector3 = bars.global_position - into * 6.0 + Vector3.UP * 0.4
 	_game.player.reset_to(at, into * HIT_MPS)
 	_game.player.body().global_position = at
-	var under: bool = _t.plant_active("plant_under")
+	var under: bool = T.plant_active("plant_under")
 	for tick in Engine.physics_ticks_per_second:
 		await physics_frame
 		var out_now = _game.presentation.neighbours.freed()
@@ -315,7 +316,7 @@ func _after() -> void:
 	var frame := cage.find_child("CageFrame", true, false) as MeshInstance3D
 	_t.check("its frame stays on the rope", frame != null and frame.is_visible_in_tree())
 	var loose: Array = [] if cage.find_child("Wreck", true, false) == null else cage.find_child("Wreck", true, false).get_children()
-	if _t.plant_active("plant_lens"):
+	if T.plant_active("plant_lens"):
 		for part: Node in loose:
 			part.remove_from_group(&"lens_stand")
 	_t.check("what flew off and what still hangs leaves the picture close to the lens", not loose.is_empty()
@@ -339,9 +340,9 @@ func _guest() -> void:
 	_rescued.clear()
 	_t.check("a neighbour sits in the cage of a pilot who is free", _game.world.rescue.guest_in("rivet") == "weir_keeper"
 		and cage.find_child("CageGuest", true, false) != null)
-	if _t.plant_active("plant_deaf"):
+	if T.plant_active("plant_deaf"):
 		cage.spec["hard"] = 1000.0
-	if _t.plant_active("plant_stays"):
+	if T.plant_active("plant_stays"):
 		var stays := Node3D.new()
 		stays.name = "CageGuest"
 		cage.add_child(stays)

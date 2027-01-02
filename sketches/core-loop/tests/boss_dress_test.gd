@@ -94,7 +94,6 @@ func _run() -> void:
 	for _i in 30:
 		await process_frame
 	var ship: Node3D = _boss.ship
-	var hull = ship.hull
 	_stripe()
 	_vent_leaves(ship)
 	_mind_cards()

@@ -138,7 +138,7 @@ func _run() -> void:
 # A save from before the fold holds relics in RunState.relics, not in the part list. On stage
 # entry the build moves them into the part list once, with no second reveal, and the kit row
 # applies as before.
-func _saved_relics_migrate(run, abilities) -> void:
+func _saved_relics_migrate(run, _abilities: Variant) -> void:
 	var build = _game.ctx.build
 	var part_id := Relics.part_of(_relic)
 	run.parts.erase(part_id)

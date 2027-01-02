@@ -76,9 +76,9 @@ func _run() -> void:
 	_t.check("CampHub loads on demand when accessed", hub != null and game.get_node_or_null("CampHub") != null)
 
 	var spillway := load("res://src/presentation/spillway_scenery.gd") as Script
-	game.set_motion_statics(true)
+	Game.set_motion_statics(true)
 	_t.near("set_motion_statics(true) calms water flow", float(spillway.get("flow_scale")), 0.35, 0.01)
-	game.set_motion_statics(false)
+	Game.set_motion_statics(false)
 	_t.near("set_motion_statics(false) restores water flow", float(spillway.get("flow_scale")), 1.0, 0.01)
 	var highdraft := load("res://src/presentation/highdraft_scenery.gd") as Script
 	highdraft.call("reset_for_tests")

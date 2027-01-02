@@ -16,7 +16,6 @@ var _source := Intent.Scripted.new()
 var _started := false
 var _clock := 0.0
 var _counts := {}
-var _scrap_before := 0
 
 
 func _initialize() -> void:

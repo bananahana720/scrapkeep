@@ -635,7 +635,7 @@ func _rings(row: Dictionary, hz: int) -> void:
 
 
 # The post that waits for the bolt takes it inside its own ring and nowhere else.
-func _brings(hand, relay, carry, hz: int) -> void:
+func _brings(_hand: Variant, relay, carry, hz: int) -> void:
 	relay.expire()
 	relay.step(1.0 / hz, relay.source)
 	var post: Vector3 = relay.destination

@@ -179,7 +179,7 @@ func _shown(profile) -> Array:
 	return out
 
 
-func _held_all(profile) -> Dictionary:
+func _held_all(_profile: Variant) -> Dictionary:
 	return {"rooms": Secrets.ROOMS.keys(), "tunes": [Secrets.TUNE], "paints": Secrets.PAINTS.values()}
 
 

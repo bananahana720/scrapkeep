@@ -46,7 +46,6 @@ var _spawned: Array = []
 var _clusters: Array = []
 var _fused: Array = []
 var _frames := 0
-var _last_frame := 0
 
 
 func _initialize() -> void:

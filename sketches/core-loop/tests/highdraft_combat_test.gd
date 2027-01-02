@@ -112,7 +112,7 @@ func _run() -> void:
 	await _check_ballast_heavy_counter_tug()
 	await _check_gap_net_shock_net()
 	await _check_budget_and_gap()
-	await _check_highdraft_ghost_shift_husks()
+	_check_highdraft_ghost_shift_husks()
 	await _check_mind_husk_counter_hack()
 	_check_stage5_event_prewarm()
 	_check_mind_anthems()

@@ -64,7 +64,7 @@ func _run() -> void:
 	await _test_horde_60fps_ran_phys_no_starvation(ball)
 	_clear_enemies()
 	await process_frame
-	await _test_pool_resets()
+	_test_pool_resets()
 	await _test_custom_move_far_lod_and_yaw_reset(ball)
 	await _test_lod_bands()
 	await _test_new_formation(ball)

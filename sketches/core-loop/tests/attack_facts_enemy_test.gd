@@ -427,7 +427,6 @@ func _judge_damage() -> void:
 func _verify_b2_b3_facts() -> void:
 	_game.run.heal(_game.run.max_hp)
 	var EnemyClipsScript := preload("res://src/presentation/enemy_clips.gd")
-	var MinibossScript := preload("res://src/combat/miniboss.gd")
 	var WardenScript := preload("res://src/combat/warden.gd")
 	var WardenLookScript := preload("res://src/combat/warden_look.gd")
 	var WardenKitScript := preload("res://src/combat/warden_kit.gd")

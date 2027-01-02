@@ -343,7 +343,7 @@ func _check_live_rope_exit_registration() -> void:
 		var anchor_angle := float(idx) * 1.15
 		player.kit.anchor = player.global_position + Vector3(cos(anchor_angle) * 12.0, 2.5, sin(anchor_angle) * 12.0)
 		for s in 35:
-			var bank: Basis = hero.update_carrier_bank(pod, slopes[idx], FRAME)
+			var bank: Basis = HeroAssets.update_carrier_bank(pod, slopes[idx], FRAME)
 			player.set_meta("carrier_bank", bank)
 			hero.steer_fairlead(pod, player.kit.anchor, INF if s == 0 else FRAME)
 			view.step(FRAME)

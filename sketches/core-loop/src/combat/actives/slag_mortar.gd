@@ -92,7 +92,7 @@ func fire_echo(rack, row: Dictionary, bonus: int, scale := 0.75) -> int:
 	return _launch(rack, row, bonus, scale, PROC_SOURCE)
 
 
-func _launch(rack, row: Dictionary, bonus: int, scale: float, source_tag: String) -> int:
+func _launch(_rack: Variant, _row: Dictionary, bonus: int, scale: float, source_tag: String) -> int:
 	var at := Vector3.ZERO
 	var r := radius_for(bonus)
 	var ring: Node3D = null

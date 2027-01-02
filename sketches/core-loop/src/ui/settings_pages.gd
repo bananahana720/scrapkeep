@@ -1104,7 +1104,7 @@ func _hand_over_trigger(verb: String, axis: int) -> void:
 		if other == verb or leaving == -1 or _trigger_axis(other_action) != axis:
 			continue
 		var moved := InputEventJoypadMotion.new()
-		moved.axis = leaving
+		moved.axis = leaving as JoyAxis
 		moved.axis_value = 1.0
 		_keep_binding(other_action, moved)
 		_rebuild("pad_" + other)

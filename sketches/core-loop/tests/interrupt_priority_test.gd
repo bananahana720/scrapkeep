@@ -78,8 +78,8 @@ func _fit() -> Object:
 func _rows() -> void:
 	var bad := []
 	for id in AbilityState.ABILITIES:
-		var p = _ab.priority_of(id)
-		var c = _ab.cancels_sprint_of(id)
+		var p = AbilityState.priority_of(id)
+		var c = AbilityState.cancels_sprint_of(id)
 		if typeof(p) != TYPE_INT or typeof(c) != TYPE_BOOL:
 			bad.append(id)
 	_t.check("every row carries an integer priority and a sprint-cancel flag", bad.is_empty(),
@@ -88,8 +88,8 @@ func _rows() -> void:
 	var copied := true
 	for name in KIT:
 		var s = a.slot(name)
-		copied = copied and s.priority == _ab.priority_of(KIT[name]) \
-			and s.cancels_sprint == _ab.cancels_sprint_of(KIT[name])
+		copied = copied and s.priority == AbilityState.priority_of(KIT[name]) \
+			and s.cancels_sprint == AbilityState.cancels_sprint_of(KIT[name])
 	_t.check("a swap copies the row's priority and flag into the slot", copied, "rivet kit")
 
 

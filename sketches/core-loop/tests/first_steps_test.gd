@@ -219,7 +219,6 @@ func _physics_process(_delta: float) -> bool:
 	var real_warden = _game.flow.warden
 	var core := OpenCore.new()
 	_game.add_child(core)
-	var cam: Camera3D = _game.camera.cam
 	_game.player.reset_to(_game.player.shown_position() + Vector3.UP * 6.0, Vector3.ZERO)
 	# No physics runs between here and the asking, so the fresh ball's brake is let go by hand.
 	_game.player.kit.brake_from_ground = false

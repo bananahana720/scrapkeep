@@ -114,7 +114,7 @@ class Tin:
 	extends RefCounted
 	var id := 0
 	var home := Vector3.ZERO
-	var state := REST
+	var state: int = REST
 	var t := 0.0
 	var wait := 0.0
 	var slot := -1

@@ -11,20 +11,23 @@ const TwoWorld := preload("res://tests/doubles/two_world_defs.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const T := preload("res://tests/support/t.gd")
 # The Mind opens only by its own clock, so its fight takes about 55 s of ticks.
 # Ticks a run may stay in one stage or one arena before it counts as stuck.
 const TICK_LIMIT := 9000
+const SCENARIO_ORDER: Array[int] = [2, 0, 1]
 
 class TwoWorldGame extends "res://src/game.gd":
 	func _chosen_table():
 		return TwoWorld
 
+var _t := T.new("structure_rows_test")
 var _game
-var _scenario := 0
+var _scenario_idx := 0
+var _scenario := SCENARIO_ORDER[0]
 var _started := false
 var _done := false
 var _ticks := 0
-var _failures := 0
 var _worlds: Array[int] = []
 var _stages: Array[int] = []
 var _arenas: Array[int] = []
@@ -50,17 +53,11 @@ func _initialize() -> void:
 
 
 func _report(label: String, ok: bool, detail: String) -> void:
-	if not ok:
-		_failures += 1
-	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
+	var _ok: bool = _t.check(label, ok, detail)
 
 
 func _label() -> String:
 	return ["two-world built", "two-world unbuilt", "alpha"][_scenario]
-
-
-func _table():
-	return AlphaDefs if _scenario == 2 else TwoWorld
 
 
 func _boot() -> void:
@@ -111,7 +108,7 @@ func _start() -> void:
 
 
 func _check_stage(stage: int) -> void:
-	var row: Dictionary = _table().of(stage)
+	var row: Dictionary = AlphaDefs.of(stage) if _scenario == 2 else TwoWorld.of(stage)
 	var label := "%s stage %d" % [_label(), stage]
 	_report(label + " flow row", _game.flow.stage_def() == row, "selected table row")
 	var audio = _game.presentation.audio
@@ -183,18 +180,21 @@ func _conclude_run() -> bool:
 	var expected_stages: Array[int] = []
 	var expected_arenas: Array[int] = []
 	var expected_order: Array[String] = []
-	var table = _table()
-	for world in table.worlds():
+	var worlds: Array = AlphaDefs.worlds() if _scenario == 2 else TwoWorld.worlds()
+	for world: int in worlds:
 		expected_order.append("world %d" % world)
-		for stage in range(table.first_of(world), table.last_of(world) + 1):
+		var first_stage: int = AlphaDefs.first_of(world) if _scenario == 2 else TwoWorld.first_of(world)
+		var last_stage: int = AlphaDefs.last_of(world) if _scenario == 2 else TwoWorld.last_of(world)
+		for stage in range(first_stage, last_stage + 1):
 			expected_stages.append(stage)
 			expected_order.append("stage %d" % stage)
 		if not (_scenario == 1 and world == 2):
 			expected_arenas.append(world)
 			expected_order.append("boss %d" % world)
-	_report(_label() + " world_entered once", _worlds == table.worlds(), str(_worlds))
+	var count: int = AlphaDefs.COUNT if _scenario == 2 else TwoWorld.COUNT
+	_report(_label() + " world_entered once", _worlds == worlds, str(_worlds))
 	_report(_label() + " every stage entered", _stages == expected_stages, str(_stages))
-	_report(_label() + " every stage checked", _checked == table.COUNT, str(_checked))
+	_report(_label() + " every stage checked", _checked == count, str(_checked))
 	_report(_label() + " built bosses only", _arenas == expected_arenas, str(_arenas))
 	_report(_label() + " transition order", _order == expected_order, " > ".join(_order))
 	var skips: Array = _game.flow._warned.keys().filter(func(key): return str(key).begins_with("boss_unbuilt_"))
@@ -202,9 +202,10 @@ func _conclude_run() -> bool:
 	_report(_label() + " run won", _ended and _won and _game.flow.state_name() == "summary", _game.flow.state_name())
 	_game.free()
 	_game = null
-	_scenario += 1
-	if _scenario == 3:
+	_scenario_idx += 1
+	if _scenario_idx >= SCENARIO_ORDER.size():
 		return _finish()
+	_scenario = SCENARIO_ORDER[_scenario_idx]
 	_boot()
 	return false
 
@@ -216,6 +217,5 @@ func _finish() -> bool:
 	if is_instance_valid(_game):
 		_game.free()
 	_done = true
-	print("structure_rows_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-	quit(0 if _failures == 0 else 1)
+	quit(_t.verdict())
 	return true

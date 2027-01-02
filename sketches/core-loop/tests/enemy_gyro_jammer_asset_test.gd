@@ -306,7 +306,7 @@ func _check_pose(jammer: Node3D, aerial: MeshInstance3D) -> void:
 	jammer.phase = saved_phase
 
 
-func _check_paint(jammer: Node3D, body: MeshInstance3D) -> void:
+func _check_paint(jammer: Node3D, _body: MeshInstance3D) -> void:
 	var scene := (load(GLB) as PackedScene).instantiate()
 	var slots := {}
 	var fleet := []

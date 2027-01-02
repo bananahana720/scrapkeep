@@ -223,10 +223,8 @@ func _lap() -> void:
 		ghosts.append(hub.socket("camp_trial_track", "ghost_%02d" % i).origin)
 	var body: RigidBody3D = game.player.body()
 	var near := 0
-	var seconds := 0.0
 	var ticks := 0
 	var started := false
-	var skipped_finish := false
 	while ticks < 90 * 40 and trial.run.state != Trial.State.DONE:
 		await physics_frame
 		ticks += 1

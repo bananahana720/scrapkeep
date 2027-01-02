@@ -404,7 +404,7 @@ static func _verticality(ground: PackedFloat32Array, g) -> Dictionary:
 	return {"min": lo, "max": hi, "relief": relief, "shares": shares, "open": open_n}
 
 
-func _check_sight_and_verticality(map_id: String, park: Dictionary, ground: PackedFloat32Array, holes: PackedByteArray, g, gjson: Dictionary, spec: Dictionary) -> void:
+func _check_sight_and_verticality(map_id: String, park: Dictionary, ground: PackedFloat32Array, holes: PackedByteArray, g, _gjson: Dictionary, spec: Dictionary) -> void:
 	var sight: Dictionary = SightTest.measure(park, ground, holes)
 	t.check("%s open-grid landmark sight >= %.2f" % [map_id, SIGHT_MIN], float(sight["share"]) >= SIGHT_MIN, "%.4f" % float(sight["share"]))
 	var stood: Dictionary = SightTest.measure(park, ground, holes, g)

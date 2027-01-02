@@ -97,7 +97,7 @@ func _flying_metal() -> void:
 		var mat := view.material_override as ShaderMaterial
 		if view.multimesh.visible_instance_count == 0 or mat == null or mat.get_shader_parameter("worn_color") == null:
 			continue
-		if t.plant_active("plant_dim"):
+		if T.plant_active("plant_dim"):
 			mat.set_shader_parameter("clean_color", mat.get_shader_parameter("worn_color"))
 		var bright := Color.BLACK
 		var dark := Color.WHITE
@@ -113,7 +113,7 @@ func _flying_metal() -> void:
 		var lies := _paint(mat, bright, 1.0)
 		var flies := _paint(mat, bright, 0.2)
 		var said := "lightness %.0f flying, %.0f lying" % [_lightness(flies), _lightness(lies)]
-		if t.plant_active("plant_black"):
+		if T.plant_active("plant_black"):
 			var worn: Color = mat.get_shader_parameter("worn_color")
 			mat.set_shader_parameter("worn_color", worn.darkened(0.55))
 			lies = _paint(mat, bright, 1.0)
@@ -165,7 +165,7 @@ func _broken_edges() -> void:
 	kit.free()
 	var drawn := Field.drawn_meshes()
 	for i in drawn.size():
-		var piece: Mesh = assets[i] if t.plant_active("--plant-unmarked") else drawn[i]
+		var piece: Mesh = assets[i] if T.plant_active("--plant-unmarked") else drawn[i]
 		var touch := 0
 		var edges := _to_edges(piece)
 		for corner in floori(edges.size() / 4.0):
@@ -184,11 +184,11 @@ func _broken_edges() -> void:
 		return absf(ends[0]) < 0.001 and absf(ends[1] - 1.0) < 0.001), "%s" % [feet])
 	field.free()
 	var code: String = (load(SHADER) as Shader).code
-	if t.plant_active("--plant-dark-laid"):
+	if T.plant_active("--plant-dark-laid"):
 		code = code.replace("float lying = worn * (1.0 - clean);", "float lying = 1.0;")
 	t.check("only a piece that lies fallen has a dark foot", code.contains("float lying = worn * (1.0 - clean);")
 		and code.contains("foot_dark * lying *") and code.contains("flank_ink * lying *"))
-	if t.plant_active("--plant-shiny-steel"):
+	if T.plant_active("--plant-shiny-steel"):
 		code = code.replace("* coat * (1.0 - worn) * shine", "* shine")
 	t.check("only the paint of a laid piece shines", code.contains("EMISSION += glow_color.rgb * coat * (1.0 - worn) * shine;")
 		and code.contains("* (1.0 - bare);"))

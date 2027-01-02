@@ -167,7 +167,7 @@ func _mag_pit() -> void:
 	holds.clear()
 
 
-func _pass(centre: Vector3, heading: Vector3, holds, trapper, pit) -> Dictionary:
+func _pass(centre: Vector3, heading: Vector3, holds, trapper, _pit: Variant) -> Dictionary:
 	var player = _game.player
 	var ctx = _game.ctx
 	var start: Vector3 = centre - heading * 12.0

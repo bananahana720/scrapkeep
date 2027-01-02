@@ -999,7 +999,7 @@ func _check_hit(lane: Node3D) -> void:
 	hit_player.emit(DAMAGE, lane.dir * SHOVE + Vector3.UP * 2.0)
 
 
-func _end_attack(next: int) -> void:
+func _end_attack(next: State) -> void:
 	if _vaulting:
 		_vault_cd = VAULT_COOLDOWN
 	_gather = 0.0

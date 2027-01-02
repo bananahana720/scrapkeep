@@ -67,7 +67,7 @@ func _boot_as(class_number: int) -> void:
 
 func _start(phase: int) -> void:
 	hands.hold = {}
-	await _fresh(phase)
+	_fresh(phase)
 	game.flow.in_arena = true
 	if T.plant_active("--plant-short-marks"):
 		for kind in f.warns:
@@ -79,7 +79,7 @@ func _flat(place: String, floor_number: int, slab: bool, speed: float, turn: flo
 	var told := []
 	var ways: Dictionary = BACK if turn != 0.0 else SIDES
 	for way: String in ways:
-		await _start(floor_number)
+		_start(floor_number)
 		var centre: Vector3 = boss.arena_center()
 		var roll := Vector3.RIGHT.rotated(Vector3.UP, turn)
 		var from := -roll * speed * 0.8 + (Vector3.BACK * 7.0 if floor_number == 1 else Vector3.ZERO)
@@ -105,7 +105,7 @@ func _on_ramp(share: float, speed: float, off: float) -> void:
 	var best := INF
 	var told := []
 	for way: String in SIDES:
-		await _start(4)
+		_start(4)
 		f.climb_slabs = Floors.CLIMB_SLABS.size()
 		var angle := share * Floors.RAMP_ARC
 		var side := f.ramp_line.rotated(Vector3.UP, angle)

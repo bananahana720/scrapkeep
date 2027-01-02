@@ -6,7 +6,7 @@ const PHASE_NAMES := ["dry", "klaxon", "rising", "flooded", "draining"]
 const WET_DURATIONS := [5.0, 6.0, 14.0, 8.0]
 const HIDDEN_BELOW := 1.5
 
-var phase := DRY
+var phase: int = DRY
 var elapsed := 0.0
 var floods := 0
 var dry_seconds := 57.0

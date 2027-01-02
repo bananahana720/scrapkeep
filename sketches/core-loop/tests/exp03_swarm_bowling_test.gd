@@ -20,7 +20,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var variant_a: Dictionary = await _measure_pack("A", 1.0, [0.4, 0.6])
 	var variant_b_low: Dictionary = await _measure_pack("B", 1.0, [0.4, 0.7])
-	var variant_b_high_heft: Dictionary = await _measure_elite_feel(2.0, 1.25)
+	var variant_b_high_heft: Dictionary = _measure_elite_feel(2.0, 1.25)
 	var tether_bowl: Dictionary = await _measure_grapple_tether_bowling()
 
 	_t.check("EXP-03 Variant A retains >= 90% ball speed through a 12-mob swarmer pack",

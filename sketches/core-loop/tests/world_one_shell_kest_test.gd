@@ -372,7 +372,7 @@ func _lattice(shell: Node) -> void:
 		"Core radius %.4f (0.95 to %.3f), %d hubs, %d gaps" % [r, CORE_LIMIT, hubs, gaps])
 
 
-func _vents(shell: Node, pod: Node) -> void:
+func _vents(shell: Node, _pod: Node) -> void:
 	for side in [-1.0, 1.0]:
 		var name := "VaneL" if side < 0 else "VaneR"
 		var vane := shell.find_child(name, true, false) as Node3D

@@ -846,7 +846,7 @@ func _size(key: String) -> float:
 	return float(ATTACKS[attack][key]) * site_scale
 
 
-func _enter(next: int) -> void:
+func _enter(next: State) -> void:
 	state = next
 	_clock = 0.0
 

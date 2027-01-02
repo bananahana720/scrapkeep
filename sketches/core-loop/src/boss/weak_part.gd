@@ -26,7 +26,7 @@ static var _vent_scene: PackedScene
 
 var kind := "waking_part"
 var point_id := ""
-var state := WeakPoints.SHUT
+var state: int = WeakPoints.SHUT
 var radius := 1.8
 
 var _cover: Node3D

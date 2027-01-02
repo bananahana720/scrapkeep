@@ -77,7 +77,6 @@ func _shows(hz: int, seconds: int) -> void:
 	var count = w.mount_driver.count
 	var blows := []
 	barrel.struck.connect(func(at: Vector3): blows.append([count.dry, count.live(), at.distance_to(w.mount_driver.crest(w))]))
-	var gates := []
 	var plain = count.get_script().new()
 	var same := true
 	var health: float = game.run.hp

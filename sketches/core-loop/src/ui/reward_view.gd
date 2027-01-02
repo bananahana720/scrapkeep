@@ -344,7 +344,7 @@ static func _first_maker_partner(part_id: String, maker: String, before: Array) 
 	return ""
 
 
-func _draw_link(own: Vector2, t: float, alpha: float, yours: Color, tint: Color, lit: bool, wire := {}) -> void:
+func _draw_link(own: Vector2, t: float, alpha: float, yours: Color, _tint: Color, lit: bool, wire := {}) -> void:
 	var rm := is_reduced_motion()
 	var partner := Vector2(CARD.x - 30.0, 74.0)
 	var path := PackedVector2Array([own + Vector2(0.0, 32.0), Vector2(own.x, CARD.y - 13.0), Vector2(partner.x, CARD.y - 13.0), partner + Vector2(0.0, 19.0)])

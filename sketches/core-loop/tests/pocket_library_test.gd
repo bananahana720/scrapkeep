@@ -185,7 +185,7 @@ func _glyph_matches(sign_post: Node3D, shape: String) -> bool:
 	var sheet: MeshInstance3D = sign_post.get_node("Lean/Head/Hinge/Plate/Sheet0")
 	return sign_post.visible and sign_post.shape == shape and sheet.mesh == CrewSign.face(shape, CrewSign.WIDTH_M, sign_post.style)
 
-func _wiring(entries: Array) -> void:
+func _wiring(_entries: Array) -> void:
 	var index: int = game.ctx.terrain.stage - 1
 	var previous = game.ctx.terrain.maps[index]
 	var covered := 0

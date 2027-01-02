@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
 
 # A cage that was smashed is still smashed after Continue. On the launch table with a run store:
 #   smashed   a ball bursts the Dam's cage, the game is left and continued: the wreck lies there,
@@ -17,7 +18,7 @@ const HIT_MPS := 14.0
 const BALL_Y := 1.05
 const DOWN_M := 1.0
 
-var _t := preload("res://tests/support/t.gd").new("ram_cage_continue_test")
+var _t := T.new("ram_cage_continue_test")
 var _game
 var _rescued: Array = []
 var _ran: Array = []
@@ -93,7 +94,7 @@ func _highest(cage) -> float:
 
 func _run() -> void:
 	await _smash()
-	if _t.plant_active("plant_forget"):
+	if T.plant_active("plant_forget"):
 		_game.ctx.given.begin()
 		_game.ctx.given.take("cage/rivet")
 	var cage = await _continue()

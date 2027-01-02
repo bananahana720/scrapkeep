@@ -181,7 +181,7 @@ func show_sign(what: int, since: float) -> void:
 	sign_age = since
 
 
-func charge_allowed(warden) -> bool:
+func charge_allowed(_warden: Variant) -> bool:
 	if _relay:
 		return not conducts and not _waiting and phase == "perched" and perch_clock + MARK_S + 0.05 < _cycle
 	return _mounting != "spires" or phase == "perched"

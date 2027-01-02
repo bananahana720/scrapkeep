@@ -53,7 +53,7 @@ func _run() -> void:
 	_reset_roles()
 	_double_dress_and_null_surface()
 	await _mounted()
-	await _cutaway()
+	_cutaway()
 	InkOutline.reset_for_tests()
 	quit(_t.verdict())
 

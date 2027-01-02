@@ -71,7 +71,7 @@ func _outer_ring_points(mesh: ArrayMesh, centre: Vector2) -> Array[Vector3]:
 	return out
 
 
-func _old_ground_mesh(centre: Vector2, radius: float, lift_m: float, fallback_y: float, ground_cb: Callable) -> ArrayMesh:
+func _old_ground_mesh(centre: Vector2, radius: float, lift_m: float, _fallback_y: float, ground_cb: Callable) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings: Array = []

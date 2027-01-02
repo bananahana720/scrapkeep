@@ -135,7 +135,7 @@ func _production() -> void:
 	game.flow.choose_run_tier(RunTier.TOP, false)
 	game.flow._begin_run(ClassDef.all()[0])
 	t.eq("a new run starts at the base tier, its blows doubled", ChallengeDials.rung(), {"pilot.hurt_mult": 2.0})
-	await _unlock(game)
+	_unlock(game)
 	_late_choice(game)
 	_shift_only(game)
 	paused = false

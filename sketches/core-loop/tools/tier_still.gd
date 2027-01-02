@@ -42,7 +42,6 @@ func _initialize() -> void:
 	cam.size = 7.0
 	cam.look_at_from_position(Vector3(0.0, 4.0, 6.0), Vector3(0.0, 0.6, 0.0))
 	world.add_child(cam)
-	var acc := Accretion.new()
 	for i in ItemGen.RARITIES.size():
 		var rarity: String = ItemGen.RARITIES[i]
 		var x := (i - 1.5) * COLUMN_M
@@ -57,12 +56,11 @@ func _initialize() -> void:
 		ball.material_override = Palette.solid(Palette.VERDIGRIS)
 		ball.position = Vector3(x, -0.4, 0.0)
 		world.add_child(ball)
-		var piece: Node3D = acc.piece(PIECES[i])
+		var piece: Node3D = Accretion.piece(PIECES[i])
 		piece.position = Vector3(0.0, 0.92, 0.0)
 		piece.rotation_degrees = Vector3(25.0, 0.0, 0.0)
 		ball.add_child(piece)
 		_pieces.append(piece)
-	acc.free()
 	var ui := CanvasLayer.new()
 	root.add_child(ui)
 	for i in ItemGen.RARITIES.size():

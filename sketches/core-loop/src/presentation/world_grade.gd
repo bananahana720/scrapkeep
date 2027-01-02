@@ -3,8 +3,10 @@ extends RefCounted
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 
+const TONEMAP_MODE: Environment.ToneMapper = Environment.TONE_MAPPER_AGX
+
 const BASE := {
-	"tonemap_mode": Environment.TONE_MAPPER_AGX,
+	"tonemap_mode": TONEMAP_MODE,
 	"tonemap_agx_white": 16.29,
 	"tonemap_agx_contrast": 1.25,
 	"adjustment_enabled": true,

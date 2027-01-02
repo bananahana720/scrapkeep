@@ -246,7 +246,6 @@ func _calibration() -> void:
 
 
 func _sweeps() -> void:
-	var cards = load("res://src/world/director_cards.gd")
 	for seed_value: int in _seeds:
 		for row in Park.DEFS:
 			for mode in ["interval", "credit"]:

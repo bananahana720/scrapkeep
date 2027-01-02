@@ -33,7 +33,7 @@ func _run() -> void:
 func _plain() -> void:
 	var label := "a plain run"
 	var game := _boot({})
-	var heard := await _journey(game, 1)
+	var heard := _journey(game, 1)
 	print("JOURNEY %s: %s" % [label, heard.text])
 	t.check("%s: the stage band pivots into its fight sections" % label, heard.fight_sections.size() > 0, heard.text)
 	t.check("%s: the band holds its breath at the Warden's break" % label, heard.breath, heard.text)
@@ -51,7 +51,7 @@ func _flat_run(label: String, loop: String) -> void:
 	elif loop == "secret-dig-dub":
 		game.presentation.audio.set_remixes({"2-2": loop})
 		stage = _stage_in(game, "2-2")
-	var heard := await _journey(game, stage)
+	var heard := _journey(game, stage)
 	print("JOURNEY %s: %s" % [label, heard.text])
 	var pack := loop.replace("_", "-")
 	t.check("%s: the run's flat loop plays before the Warden" % label, heard.before == pack and heard.flat_before, heard.text)

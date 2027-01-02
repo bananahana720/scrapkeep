@@ -261,7 +261,6 @@ func _waits() -> void:
 	var map = _game.ctx.terrain.map()
 	var ring := float(s.rule["ring"])
 	var t = _game.ctx.terrain
-	var one := func(p: Vector2) -> bool: return acts.clear_ground(PackedVector2Array([p]), ring, s)
 	# Found on the map, not assumed: a spot whose only fault is a rise inside the ring, two neighbouring spots a ring
 	# fits on with a wall or drop between them, and a spot that fits but has no clear circle at any heading.
 	var rise := Vector2.INF

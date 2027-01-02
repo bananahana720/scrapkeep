@@ -1,7 +1,7 @@
 extends RefCounted
 
 static var enabled := false
-static var _stack: Array = []
+static var stack: Array = []
 static var _totals := {}
 static var _samples := {}
 static var _tick_start := 0
@@ -21,14 +21,14 @@ class Scope:
 		recorder = profile
 		label = id
 		started = Time.get_ticks_usec()
-		recorder._stack.append(frame)
+		recorder.stack.append(frame)
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_PREDELETE:
 			var elapsed := Time.get_ticks_usec() - started
-			recorder._stack.pop_back()
-			if not recorder._stack.is_empty():
-				recorder._stack[-1].children += elapsed
+			recorder.stack.pop_back()
+			if not recorder.stack.is_empty():
+				recorder.stack[-1].children += elapsed
 			recorder.add(label, elapsed - int(frame.children))
 
 class EndMarker:

@@ -365,7 +365,6 @@ func _sync_valve_indicators(v: Dictionary) -> void:
 				mat.emission = Palette.ARC
 				mat.emission_energy_multiplier = FlashGuard.emit(1.3)
 			"warning":
-				var wave := 1.0 if calm else 0.5 + 0.5 * sin(clock * TAU * 2.0)
 				mat.albedo_color = Palette.HAZARD
 				mat.emission_enabled = true
 				mat.emission = Palette.HAZARD

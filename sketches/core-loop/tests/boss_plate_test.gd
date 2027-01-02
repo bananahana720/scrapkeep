@@ -185,7 +185,7 @@ func _run() -> void:
 	_plate.bind(_warden)
 	_words_and_pips()
 	await _guard_bar()
-	await _glance()
+	_glance()
 	await _crack_and_shatter()
 	await _stagger_bar()
 	_warden._dead = true

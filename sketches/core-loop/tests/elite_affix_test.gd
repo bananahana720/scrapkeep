@@ -63,7 +63,7 @@ func _run() -> void:
 	await _boot()
 	_stats()
 	await _rear_above()
-	await _biome_affix_runtime()
+	_biome_affix_runtime()
 	_one_name()
 	await _non_brute_attacks()
 	await _reaches_from_afar()

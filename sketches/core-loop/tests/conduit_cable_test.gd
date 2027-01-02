@@ -121,7 +121,7 @@ func _built(cable, rows: Array, ctx) -> void:
 		t.check("%s sinks nowhere past its ends" % id, worst_sink >= -(ConduitCable.SINK_M + ConduitCable.CAST_BURY_M + 2.0), "%.2f m" % worst_sink)
 
 
-func _closed(cable) -> void:
+func _closed(_cable: Variant) -> void:
 	var flat := func(_x: float, _z: float) -> float: return 0.0
 	var line := PackedVector2Array([Vector2(0, 0), Vector2(20, 0), Vector2(40, 10)])
 	var live: ArrayMesh = ConduitCable.cable_mesh(line, flat, -1.0)

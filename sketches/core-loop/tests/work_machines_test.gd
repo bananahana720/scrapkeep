@@ -217,7 +217,6 @@ func _view() -> void:
 		_t.check("%s: the leaf lifts and drops (%.1f m)" % [sluice.row.id, lifts.max() - lifts.min()], lifts.max() - lifts.min() > 3.5 and lifts.min() >= -1e-4)
 		_t.check("%s: the handwheel turns with it" % sluice.row.id, turns.max() - turns.min() > 6.0)
 	for conveyor in view.machines.filter(func(x): return x.kind == "conveyor"):
-		var belt: Dictionary = WorkMachines.KINDS.conveyor.belt
 		var count: int = conveyor.nodes.BeltFull.multimesh.instance_count
 		_t.check("%s: %d buckets each way, one MultiMesh a run" % [conveyor.row.id, count], count >= 10 and conveyor.nodes.BeltEmpty.multimesh.instance_count == count)
 		_t.check("%s: the template buckets are hidden" % conveyor.row.id, not conveyor.root.find_child("CupFull", true, false).visible)

@@ -413,7 +413,6 @@ func _deep_cells(surface: PackedByteArray) -> PackedByteArray:
 				if j < CELLS - 1 and surface[k + CELLS] != slot:
 					edge[k + CELLS] = 1
 	# Window sums with a horizontal then a vertical running total.
-	var wide := 2 * DEEP + 1
 	var rows := PackedInt32Array()
 	rows.resize(CELLS * CELLS)
 	for j in CELLS:

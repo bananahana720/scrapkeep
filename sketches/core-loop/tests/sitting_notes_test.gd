@@ -53,14 +53,14 @@ func _of(kind: String) -> Array:
 	return _rows().filter(func(row): return row["kind"] == kind)
 
 
-func _key(code: int) -> InputEventKey:
+func _key(code: Key) -> InputEventKey:
 	var event := InputEventKey.new()
 	event.physical_keycode = code
 	event.pressed = true
 	return event
 
 
-func _stick(button: int, pressed: bool) -> InputEventJoypadButton:
+func _stick(button: JoyButton, pressed: bool) -> InputEventJoypadButton:
 	var event := InputEventJoypadButton.new()
 	event.button_index = button
 	event.pressed = pressed

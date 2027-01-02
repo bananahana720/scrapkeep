@@ -20,7 +20,6 @@ var _step := 0
 var _deflected := 0
 var _bus_has_deflect := false
 var _dummy: Node3D
-var _crush_targets: Array = []
 var _tint_dummy: Node3D
 var _tint_before := ""
 var _tint_punch_before := 0.0

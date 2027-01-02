@@ -133,7 +133,7 @@ func _run() -> void:
 	await _boot("slice")
 	await physics_frame
 	_lit()
-	await _word()
+	_word()
 	await _bounty()
 	await _ambush()
 	await _cache()

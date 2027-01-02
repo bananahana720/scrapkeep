@@ -168,7 +168,7 @@ func build(terrain, feet: Array, tops: Array, holds: Array = []) -> void:
 		_rims.append(rim)
 
 
-func pose(point: Vector3, ball: Vector3, gone: Array[bool], hits: int, opened: bool, rig) -> void:
+func pose(point: Vector3, ball: Vector3, _gone: Array[bool], hits: int, opened: bool, rig) -> void:
 	eye.global_position = point
 	var aim := ball - point
 	if aim.cross(Vector3.UP).length() > 0.1:

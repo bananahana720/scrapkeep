@@ -77,7 +77,6 @@ func _pure() -> void:
 
 # The longest stretch of the floor line, in seconds at 20 m/s, with no site within 60 m and no row on it.
 func _longest(points: PackedVector2Array, sites: Array, rows: Array) -> float:
-	var marks := [0.0]
 	var along := 0.0
 	var free_from := 0.0
 	var longest := 0.0

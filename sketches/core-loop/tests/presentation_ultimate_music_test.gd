@@ -52,7 +52,7 @@ func _lift_layer() -> void:
 	engine.render(1)
 	engine.render(Harmony.BAR)
 	var before: float = engine._intensity
-	var gains_before: Array = engine.layer_gains(before)
+	var gains_before: Array = MusicEngine.layer_gains(before)
 	engine.set_ultimate_lift(true)
 	var waits: bool = not engine.ultimate_lift
 	engine.render(Harmony.BAR + Harmony.STEP)
@@ -61,7 +61,7 @@ func _lift_layer() -> void:
 	var on_bar: bool = logged.size() == 1 and posmod(int(logged[0][1]) - engine.grid_origin, engine.bar_len()) == 0
 	_t.check("03 a full meter lifts one intensity step at the next bar line", waits and engine.ultimate_lift and on_bar
 		and absf(lifted - (before + MusicEngine.HEFT_STEP)) < 0.0001, "intensity %.3f -> %.3f, logged %s" % [before, lifted, logged])
-	var gains_after: Array = engine.layer_gains(lifted)
+	var gains_after: Array = MusicEngine.layer_gains(lifted)
 	var dropped := false
 	for i in gains_before.size():
 		if float(gains_before[i]) > 0.05 and float(gains_after[i]) < float(gains_before[i]) - 0.0001:

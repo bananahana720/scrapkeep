@@ -213,7 +213,6 @@ func _slag() -> void:
 		phases[id][String(facts["phase"])] = _frame())
 	_damage.clear()
 	for run in RUNS:
-		var pulses: int = warden.pulses
 		warden._pulse_clock = warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH
 		for i in _seconds(warden.PULSE_TELEGRAPH + warden.SLAG_WARN + 0.6):
 			_hold(spot)

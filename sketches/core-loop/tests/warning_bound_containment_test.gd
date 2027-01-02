@@ -342,7 +342,7 @@ func _planted() -> void:
 	# Idle steps cost nothing: a hostile hazard repainted on every step walks its meshes only
 	# when its box is read (counted, no clock).
 	var idle := Hazard.new()
-	idle.ground = func(point: Vector3) -> float: return 0.0
+	idle.ground = func(_point: Vector3) -> float: return 0.0
 	idle.commit_annulus("t_idle", Threat.Type.INSTANT, Vector3(2.0, 0.0, 2.0), Vector2(0.0, 6.0), 3.5, 1.0, 1.0)
 	_world.add_child(idle)
 	for i in 30:

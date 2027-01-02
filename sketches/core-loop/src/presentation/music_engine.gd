@@ -2703,7 +2703,6 @@ func _trigger_brindle(bar: int, s: int, chord: Dictionary) -> void:
 			_hit("anvil", SNARE, 0.6, 0.3)
 		return
 	var phase := int(section) if section.is_valid_int() else 3
-	var phrase_bar := bar % Harmony.PHRASE_BARS
 	var half := phase == 2
 	if s == 0:
 		_hit("boom", KICK, 1.0, 0.0)

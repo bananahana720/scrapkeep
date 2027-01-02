@@ -694,7 +694,7 @@ func _sight_block(eye: Vector3, centre: Vector3, list: Array, near: Array, subje
 	return ""
 
 
-func _rows_in_view(file: Dictionary, terrain) -> Array:
+func _rows_in_view(_file: Dictionary, terrain) -> Array:
 	var spec := {"fov_deg": cam.fov, "aspect": float(SIZE.x) / float(SIZE.y)}
 	var view := cam.global_transform
 	var out: Array = []

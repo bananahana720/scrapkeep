@@ -461,7 +461,7 @@ func _bridle(view, player) -> void:
 	view.step(FRAME)
 
 
-func _latch(view, player, camera) -> void:
+func _latch(view, player, _camera: Variant) -> void:
 	var kit = player.kit
 	kit.hooked = true
 	kit.on_body = true

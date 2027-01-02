@@ -319,7 +319,7 @@ func _fuse(t) -> void:
 		{"kind": "gate", "id": "g", "at": [60, 0, 5], "size": [4, 4, 1]}])
 	for i in 60:
 		works.step(1.0 / 60.0)
-	t.check("a cold ball lights no fuse", works.spark(works.rows[0]) == Vector3.INF)
+	t.check("a cold ball lights no fuse", Works.spark(works.rows[0]) == Vector3.INF)
 	works.glow.value = 1.0
 	works.step(1.0 / 60.0)
 	ball.at = Vector3(0, 0, 50)

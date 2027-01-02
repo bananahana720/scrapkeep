@@ -118,7 +118,7 @@ func _run() -> void:
 	# no longer reaches the first floor, the slab is not built, and the plain flat-disc rule fails.
 	var built = GraphLoader.read(BAKED + "/graph.bin")
 	if t.check("graph.bin loads", built != null):
-		await _ring_posts_and_drop_corridor(park, built)
+		_ring_posts_and_drop_corridor(park, built)
 		var beacon: Dictionary = ParkGraphTool.beacon_check(built, park)
 		t.check("the beacon disc judges the brood's pool", beacon["ok"] and not (beacon["pool"] as Dictionary).is_empty(), str(beacon))
 		var deep: Dictionary = park.duplicate(true)

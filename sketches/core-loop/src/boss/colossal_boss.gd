@@ -1,6 +1,5 @@
 extends Node
 
-const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Arena := preload("res://src/boss/arena.gd")
@@ -29,7 +28,6 @@ var state := IDLE
 var clock := 0.0
 var pad: StaticBody3D
 var warden: Node3D
-var _opening := OpeningBeat.new()
 var _dress
 var _posture_seen: Array = []
 var phase := 1

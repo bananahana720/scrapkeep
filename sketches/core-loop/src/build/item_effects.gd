@@ -870,7 +870,7 @@ func _burst(at: Vector3, radius: float, damage: float, element: String, min_impa
 	return true
 
 
-func _surge(gain: float, cap_speed: float, c) -> bool:
+func _surge(gain: float, cap_speed: float, _c: Variant) -> bool:
 	var ctx = build.ctx
 	var v: Vector3 = ctx.player.planar_velocity()
 	var speed: float = v.length()

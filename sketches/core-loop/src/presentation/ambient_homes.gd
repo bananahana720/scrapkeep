@@ -152,7 +152,7 @@ static func _matches(row: Dictionary, spec: Dictionary) -> bool:
 
 
 static func _find_home(rng: RandomNumberGenerator, matching: Array, keep: Dictionary, rect: Rect2, routes: Array, spec: Dictionary,
-		kind: Dictionary, placed: Array[Vector2], veto := Callable()) -> Dictionary:
+		_kind: Dictionary, placed: Array[Vector2], veto := Callable()) -> Dictionary:
 	var valid := []
 	var perch := String(spec["perch"])
 	for attempt in ATTEMPTS:

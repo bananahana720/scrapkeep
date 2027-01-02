@@ -1219,7 +1219,7 @@ static func _winch_body(kit, tuning, body_state, step: float, stop := 0.0) -> vo
 	body_state.linear_velocity = v
 
 
-static func _haul(kit, tuning, intent, body_state, step: float) -> void:
+static func _haul(kit, _tuning: Variant, intent, body_state, step: float) -> void:
 	kit.smash_left -= step
 	if kit.smash_left <= 0.0:
 		kit.drop_line("timeout")

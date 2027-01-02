@@ -19,13 +19,13 @@ func _write(path: String, text: String) -> void:
 	f.close()
 
 
-func _key(code: int) -> InputEventKey:
+func _key(code: Key) -> InputEventKey:
 	var e := InputEventKey.new()
 	e.physical_keycode = code
 	return e
 
 
-func _click(index: int) -> InputEventMouseButton:
+func _click(index: MouseButton) -> InputEventMouseButton:
 	var e := InputEventMouseButton.new()
 	e.button_index = index
 	return e
@@ -107,7 +107,7 @@ func run(t) -> void:
 	_cleanup(c)
 	var d := _dir("unbindable")
 	var plain = SettingsStore.new(d)
-	plain.set_binding("cl_look", [_click(1)])
+	plain.set_binding("cl_look", [_click(MOUSE_BUTTON_LEFT)])
 	t.check("mouse look cannot be bound", not plain.bindings.has("cl_look"), "bindings %s" % [plain.bindings])
 	plain.set_binding("cl_jump", [_key(KEY_G)])
 	plain.set_binding("cl_jump", [])

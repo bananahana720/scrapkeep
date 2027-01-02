@@ -18,7 +18,7 @@ var fixture: Node3D
 
 
 class RigClock extends Drill:
-	func sample(stage: int, seconds: float) -> void:
+	func sample(stage: Phase, seconds: float) -> void:
 		phase = stage
 		_t = seconds
 		recover_left = maxf(0.0, recovery_seconds - seconds) if stage == Phase.ROAM else 0.0

@@ -106,7 +106,7 @@ func _rebuild(tool: GDScript, graph) -> void:
 	t.check("the loader re-serializes graph.bin byte for byte", graph.to_bytes() == raw, "%d vs %d bytes" % [graph.to_bytes().size(), raw.size()])
 
 
-func _partition(graph, loader: GDScript) -> void:
+func _partition(graph, _loader: GDScript) -> void:
 	var n: int = graph.node_count()
 	var zones: Array = graph.zones()
 	var assigned := 0
@@ -287,7 +287,7 @@ func _acceptance(tool: GDScript, graph, park: Dictionary) -> void:
 
 # One planted park: nook_a (one ramp) far from the route, nook_b (two ramps), and a diagonal wall
 # across the south-east corner.
-func _planted(tool: GDScript, bake: GDScript, loader: GDScript, park: Dictionary) -> void:
+func _planted(tool: GDScript, bake: GDScript, _loader: GDScript, park: Dictionary) -> void:
 	var planted := park.duplicate(true)
 	var rows: Array = planted["park_rows"]
 	rows.append(_row("nook_a", [-650, 650], [100, 6, 100], 0, "plateau"))

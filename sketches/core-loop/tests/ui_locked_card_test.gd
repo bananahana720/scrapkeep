@@ -55,7 +55,7 @@ func _enter_select() -> void:
 	_game.screens._on_flow_changed("class_select")
 
 
-func _text_of(label: String) -> String:
+func _text_of(_label: String) -> String:
 	return " | ".join(WordBudget.count(_game.screens)["items"].map(func(i): return i["text"]))
 
 

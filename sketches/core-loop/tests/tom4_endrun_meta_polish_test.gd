@@ -85,13 +85,13 @@ func _run() -> void:
 	await _frames(5)
 	_game.ctx.calm = true
 
-	await _test_codex_banner()
+	_test_codex_banner()
 	await _test_ending_sequence()
-	await _test_radio_page()
-	await _test_jukebox_page()
-	await _test_logbook_page()
-	await _test_work_orders_page()
-	await _test_companion_panel()
+	_test_radio_page()
+	_test_jukebox_page()
+	_test_logbook_page()
+	_test_work_orders_page()
+	_test_companion_panel()
 	if _capture_dir != "":
 		await _capture_stills(_capture_dir)
 

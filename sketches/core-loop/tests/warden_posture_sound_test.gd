@@ -126,7 +126,7 @@ func _run() -> void:
 	_player.reset_to(_ground(58.0))
 	await _seconds(0.3)
 	await _climb()
-	await _glance()
+	_glance()
 	await _drain()
 	await _stagger()
 	await _shatter()

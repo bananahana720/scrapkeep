@@ -43,7 +43,7 @@ func _settle(seconds: float) -> void:
 		left -= _game.get_process_delta_time()
 
 
-func _pad(button: int, pressed := true) -> InputEventJoypadButton:
+func _pad(button: JoyButton, pressed := true) -> InputEventJoypadButton:
 	var event := InputEventJoypadButton.new()
 	event.button_index = button
 	event.pressed = pressed

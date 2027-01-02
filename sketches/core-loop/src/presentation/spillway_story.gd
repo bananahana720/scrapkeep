@@ -111,7 +111,7 @@ func _on_warden_engaged(_stage: int) -> void:
 		player.stop_all()
 
 
-func _on_beacon_unsealed(stage: int) -> void:
+func _on_beacon_unsealed(_stage: int) -> void:
 	for held in _after_fight:
 		player.play(held[0], -1, held[1])
 	_after_fight.clear()

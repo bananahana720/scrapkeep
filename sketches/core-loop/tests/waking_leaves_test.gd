@@ -66,7 +66,7 @@ func _run() -> void:
 	game.events.player_hit.connect(func(_amount: float, _source: String): hits += 1)
 	await _bystanders()
 	await _landing()
-	await _jobs()
+	_jobs()
 	await _behind()
 	game.free()
 	quit(t.verdict())

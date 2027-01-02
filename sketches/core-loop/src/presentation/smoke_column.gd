@@ -162,7 +162,7 @@ func start(events, stage: int, plume: Dictionary, sun: Vector3, won := false) ->
 	_material.set_shader_parameter("crowd", plume.get("crowd", 1.0))
 	_material.set_shader_parameter("shown", plume.get("shown", 0.05))
 	# Include the final drift of the released steam and the expanded billboard corners.
-	var end := _rise + _wind * 1.74 + Vector3.UP * 72.0
+	var end := (sight_point(1.0) - home) + _wind * 0.74 + Vector3.UP * 72.0
 	var margin := 110.0 * width * (1.0 + surge)
 	view.custom_aabb = AABB(Vector3.ZERO, end).abs().grow(margin)
 	radius = end.length() + margin * 1.4

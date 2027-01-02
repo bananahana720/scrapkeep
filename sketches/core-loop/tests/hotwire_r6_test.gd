@@ -21,7 +21,6 @@ const STEP_TICKS := 2
 var _failures := 0
 var _game
 var _player
-var _held := true
 
 
 func _check(label: String, ok: bool, detail: String) -> void:

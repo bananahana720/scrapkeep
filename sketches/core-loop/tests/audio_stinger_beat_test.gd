@@ -36,9 +36,8 @@ func _initialize() -> void:
 	var control := _check_stinger("172 bpm", Harmony.STEP, "stinger_stage", true, true)
 	t.eq("a planted off-beat start is caught", control, 0)
 	# The drop family (drop_now, the unseal drop, the boss-death cadence) books on the beat too.
-	var drops := 0
 	for grid in GRIDS:
-		drops += _check_drops(grid, int(GRIDS[grid]), _plant)
+		var _drops := _check_drops(grid, int(GRIDS[grid]), _plant)
 	t.eq("a planted off-beat drop is caught", _check_drops("172 bpm", Harmony.STEP, true, true), 0)
 	print("STINGER_BEAT checked=%d stingers=%d grids=%d plant=%s" % [checked, stingers.size(), GRIDS.size(), str(_plant)])
 	quit(t.verdict())

@@ -66,7 +66,7 @@ const LEAVES_MPS := 1.0
 
 enum { SIT, IN, OUT, TELL, BACK, ROLL, DIZZY, HOME }
 
-var state := SIT
+var state: int = SIT
 var t := 0.0
 # The middle of the pipe on the ground, the heading of its axis, and how far it has turned over.
 var pos := Vector3.ZERO

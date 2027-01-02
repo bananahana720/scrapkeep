@@ -105,7 +105,7 @@ func _wake() -> void:
 		await physics_frame
 
 
-func _circle(phase: int) -> Dictionary:
+func _circle(_phase: int) -> Dictionary:
 	var saw := {"alive": 0, "marks": 0, "crossed": 0, "kinds": {}}
 	for i in roundi(PHASE_SECONDS * Engine.physics_ticks_per_second):
 		if i % 360 == 0:

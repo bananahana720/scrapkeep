@@ -333,7 +333,7 @@ func _step_discharge(delta: float) -> void:
 		_discharge.position = _core.position
 
 
-func _enter(next: int) -> void:
+func _enter(next: State) -> void:
 	state = next
 	_clock = 0.0
 	if next == State.WEAK:

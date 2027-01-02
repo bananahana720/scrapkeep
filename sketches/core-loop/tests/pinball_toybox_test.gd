@@ -14,7 +14,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const TOYBOX_SCENE := preload("res://src/dev/pinball_toybox.tscn")
 const Toybox := preload("res://src/dev/pinball_toybox.gd")
-const PinMath := preload("res://src/world/pinball/pinball_math.gd")
+const PinMath := preload("res://src/dev/pinball/pinball_math.gd")
 
 const RATES := [60, 90, 120]
 

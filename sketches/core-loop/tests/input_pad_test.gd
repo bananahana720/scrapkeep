@@ -137,7 +137,7 @@ func _hold_restart_keys(down: bool) -> void:
 		_hold_left = HELD_S
 
 
-func _pad(button: int, pressed := true) -> InputEventJoypadButton:
+func _pad(button: JoyButton, pressed := true) -> InputEventJoypadButton:
 	var event := InputEventJoypadButton.new()
 	event.button_index = button
 	event.pressed = pressed
@@ -240,7 +240,7 @@ func _saved() -> void:
 	_t.eq("S1-2 and replaces only the pad button", boost_pads, [3])
 
 
-func _key(code: int) -> InputEventKey:
+func _key(code: Key) -> InputEventKey:
 	var event := InputEventKey.new()
 	event.physical_keycode = code
 	event.pressed = true

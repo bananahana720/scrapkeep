@@ -147,7 +147,7 @@ func _run() -> void:
 	await _sim(0.2)
 
 	await _pilots()
-	await _keys()
+	_keys()
 	await _aim_shapes()
 	await _line_follows_and_exits()
 	await _smash()

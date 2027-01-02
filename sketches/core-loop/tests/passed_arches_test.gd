@@ -300,7 +300,6 @@ func _ride(park: String, aside: float, mps: float, stick: String) -> void:
 	var pushes: Vector3 = {"forward": way, "left": -side, "right": side, "nothing": Vector3.ZERO}[stick]
 	var rolled := Vector3.INF
 	var left_s := 0.0
-	var out_s := 0.0
 	var still_s := 0.0
 	var before_mps := 0.0
 	var fall_mps := 0.0
@@ -317,7 +316,6 @@ func _ride(park: String, aside: float, mps: float, stick: String) -> void:
 		var now := float(ticks) / hz
 		if game.run.stage != PARKS[park].stage or game.flow.state == game.flow.BOSS:
 			word = "out"
-			out_s = now
 			break
 		if not cards.is_empty():
 			low = minf(low, player.ball_position().y)

@@ -53,7 +53,7 @@ func _initialize() -> void:
 	_box(Vector3(1.5, POST_TOP.y, 1.5), POST_TOP - Vector3.UP * POST_TOP.y * 0.5, Basis.IDENTITY)
 	_events = GameEvents.new()
 	_world.add_child(_events)
-	_events.mounted.connect(func(at: Vector3, banked: float): _facts["mounted"].append(banked))
+	_events.mounted.connect(func(_at: Vector3, banked: float): _facts["mounted"].append(banked))
 	_events.dismounted.connect(func(v: Vector3): _facts["dismounted"].append(v))
 	_events.slammed.connect(func(_at: Vector3, strength: float, _flat: float): _facts["slammed"].append(strength))
 	_tuning = Tuning.new()

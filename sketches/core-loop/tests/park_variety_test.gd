@@ -55,7 +55,7 @@ func _run() -> void:
 
 
 # One run seed's set: {"pockets": "...", "rogue": "...", "modifier": "...", "key": "..."}.
-static func draw_set(g, map, map_id: String, stage: int, run_seed: int, prepared: Dictionary, pool, sites_doc: Dictionary, plant := false) -> Dictionary:
+static func draw_set(g, map, _map_id: String, stage: int, run_seed: int, prepared: Dictionary, pool, sites_doc: Dictionary, plant := false) -> Dictionary:
 	var run = RunState.new()
 	run.stage = stage
 	run.run_seed = run_seed

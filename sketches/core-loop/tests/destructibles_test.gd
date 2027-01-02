@@ -82,7 +82,7 @@ func _run() -> void:
 	_named_move()
 	await _under_tier()
 	await _zero_snag()
-	await _debris()
+	_debris()
 	_wide_blast()
 	_loot_cap()
 	_rng_isolation()
@@ -317,7 +317,7 @@ func _named_move() -> void:
 
 # ---- T1: under tier -----------------------------------------------------------------------------
 
-func _fixture(parent: Node, piece: Dictionary, ball_x: float, speed: float) -> Dictionary:
+func _fixture(parent: Node, _piece: Dictionary, ball_x: float, speed: float) -> Dictionary:
 	var world := Node3D.new()
 	parent.add_child(world)
 	var floor_body := StaticBody3D.new()

@@ -252,7 +252,7 @@ static func candidates(graph, map) -> PackedInt32Array:
 			out.append(n)
 	return out
 
-static func place(graph, map, rng: RandomNumberGenerator, pool: PackedInt32Array) -> Dictionary:
+static func place(graph, _map: Variant, rng: RandomNumberGenerator, pool: PackedInt32Array) -> Dictionary:
 	if graph == null or pool.is_empty():
 		return {}
 	var node := pool[rng.randi_range(0, pool.size() - 1)]

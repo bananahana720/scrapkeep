@@ -155,7 +155,7 @@ func _take(picks: Array, on := true, depth := 2) -> void:
 
 
 # The mass the ball carries, at full: the mass verb reads flag and S1/S2's mass_launch knob.
-func _arm_mass(on: bool) -> void:
+func _arm_mass(_on: bool) -> void:
 	_player.mass_of = func() -> float: return Augments.MASS_FULL
 	_player.heft_of = func(): return 1.0 + Augments.MASS_FULL / Augments.MASS_HEFT_DIVISOR
 	_player._read_mass()

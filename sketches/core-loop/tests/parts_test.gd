@@ -94,13 +94,13 @@ func _run() -> void:
 	_combat = _game.ctx.spawner
 	_build = _game.ctx.build
 
-	await _check_tread_plating()
-	await _check_long_spool()
-	await _check_dash_vane()
-	await _check_loose_trigger()
-	await _check_long_barrel()
-	await _check_boost_coil()
-	await _check_reset_hygiene()
+	_check_tread_plating()
+	_check_long_spool()
+	_check_dash_vane()
+	_check_loose_trigger()
+	_check_long_barrel()
+	_check_boost_coil()
+	_check_reset_hygiene()
 
 	_game.free()
 	quit(_t.verdict())

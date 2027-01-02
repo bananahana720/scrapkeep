@@ -75,14 +75,14 @@ func _drop_count(kind: String, value: int) -> int:
 
 func _run() -> void:
 	await _boot("slice")
-	await _kills("the slice")
+	_kills("the slice")
 	await _activities()
 	await _retry()
 	await _run_log()
 	_game.free()
 	await _frames(2)
 	await _boot("")
-	await _kills("the default table")
+	_kills("the default table")
 	_game.free()
 	await _frames(2)
 	quit(_t.verdict())

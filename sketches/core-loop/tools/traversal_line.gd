@@ -289,7 +289,7 @@ class Sampler:
 			"grounded": grounded, "contacts": contacts, "dead_stops": traversal.dead_stops,
 			"frozen": player.frozen(), "mounted": player.kit.mounted, "state": game.flow.state_name(),
 			"camera_rng": str(game.camera._shake_rng.state),
-			"camera_pitch_bias": game.camera._pitch_bias, "camera_spring_length": game.camera.arm.spring_length,
+			"camera_pitch_bias": game.camera.arm.bias, "camera_spring_length": game.camera.arm.spring_length,
 			"aim_origin": [aim_origin.x, aim_origin.y, aim_origin.z],
 			"aim_forward": [aim_forward.x, aim_forward.y, aim_forward.z],
 		})
@@ -1008,7 +1008,7 @@ static func line_of(lines: Dictionary, key: String, park: Dictionary) -> Diction
 	return {"route": route, "waymarks": marks, "bar": line.get("bar", {})}
 
 
-static func floor_hands(hold: Dictionary, press: Dictionary) -> Dictionary:
+static func floor_hands(hold: Dictionary, _press: Dictionary) -> Dictionary:
 	var kept := {}
 	for key in hold:
 		if key in FLOOR_HANDS:

@@ -49,7 +49,7 @@ var _blocks: Array[Block] = []
 var _gazing := false
 var _joints := PackedInt32Array()
 var _weights := PackedFloat32Array()
-var _joint := FEET
+var _joint: int = FEET
 var _weight := 1.0
 var _piston := false
 # The boot of the leg that is being made.
@@ -363,7 +363,7 @@ func _gauntlet() -> void:
 			Vector2(offset - 0.12, -0.5)], 0.94, 0.98, BONE)
 
 
-func _cast(outline: Array[Vector2], back: float, front: float, paint: int, bevel := 0.0, edge := STEEL) -> void:
+func _cast(outline: Array[Vector2], back: float, front: float, paint: int, bevel := 0.0, edge: int = STEEL) -> void:
 	var block := Block.new()
 	block.first = _indices.size()
 	block.joint = _joint

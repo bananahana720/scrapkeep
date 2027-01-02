@@ -540,7 +540,7 @@ func _check_bell_gauges() -> void:
 		_hold(["second_bell"])
 		var aim := _aim_flat()
 		var near := _spawn(_ball_flat() + aim * 2.5)
-		var near2 := _spawn(_ball_flat() + aim * 2.0 + _side() * 1.0)
+		var _near2 := _spawn(_ball_flat() + aim * 2.0 + _side() * 1.0)
 		await physics_frame
 		_struck.clear()
 		_special_used.clear()

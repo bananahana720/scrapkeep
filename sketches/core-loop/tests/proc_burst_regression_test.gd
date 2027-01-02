@@ -65,7 +65,7 @@ func _run() -> void:
 	_clear_enemies()
 	await _test_horde_part_timing(ball)
 	_clear_enemies()
-	await _test_reset_clears_all_queues(ball)
+	_test_reset_clears_all_queues(ball)
 
 	_reset()
 	await process_frame

@@ -218,7 +218,7 @@ func _held_case() -> void:
 	_t.check("after the release a fresh N rolls within %.2f s" % PRESS_BAR_S, rolling >= 0 and float(rolling) / ticks_hz <= PRESS_BAR_S, "%d ticks" % rolling)
 
 
-func _pad(button: int) -> InputEventJoypadButton:
+func _pad(button: JoyButton) -> InputEventJoypadButton:
 	var e := InputEventJoypadButton.new()
 	e.button_index = button
 	e.pressed = true
