@@ -1376,7 +1376,7 @@ func _seat(delta: float) -> void:
 	var want := seat_y(_seat_base, Rect2(position.x, _seat_base, size.x, size.y), rects, limit)
 	# A choice's words that come up over it have the place within a blink, however far it has to go.
 	var covers := Rect2(position, size)
-	if rects.any(func(kept: Rect2): return kept.intersects(covers)):
+	if rects.any(func(kept: Rect2) -> bool: return kept.intersects(covers)):
 		_yield_speed = maxf(_yield_speed, absf(want - position.y) / YIELD_S)
 	else:
 		_yield_speed = SEAT_SPEED

@@ -1,4 +1,4 @@
-# smoke: solo timeout=3600s fixed-fps=90
+# smoke: solo timeout=1800s fixed-fps=90
 # A new place: add its row to PLACES (stage, how it is won, the middle of its way out and which way that leads); a hall
 # whose boss falls by its own rules says won: "fight", one that ends with its last bolt says "bolt". Run it alone with
 # --place=NAME and --rate=60 or 90, look at it with --trace, ride it with other dice with --seed=N.
@@ -14,6 +14,7 @@ extends SceneTree
 # is ridden on purpose: a card from every park won before (CARDS). And every park and hall is won twice in one game.
 # AGAIN: a red ride is ridden AGAIN times more, each from up to half a metre beside its start, and tells how many got out.
 # That never makes it green.
+# A fault is planted for a file's own share only; --place=NAME reaches any park.
 # Planted: --plant-hold nails the ball down behind the arches, and every park must call that stuck. A hall leaves on its
 # own clock after the win, so there the four sticks only show that nothing holds that clock up. A hall whose gates wait
 # for a pick holds its clock while they wait, up to the boss's CHOICE_LIMIT_S: there the sticks ride that long and
@@ -43,6 +44,7 @@ const ModuleHarness := preload("res://tests/doubles/module_harness.gd")
 const BossHarness := preload("res://tests/doubles/boss_harness.gd")
 const Boss := preload("res://src/boss/boss.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
 
 # won: "warden" opens the park as a beaten Warden does, "brindle" and "fight" beat the boss of that world's hall. "bolt"
 # drives home the last bolt of a hall that ends with one; it skips the fight, so it is no proof that the fight can be won.
@@ -83,6 +85,22 @@ const LOADED_STICKS := ["left", "right"]
 const STARTS := [[-16.0, 0.0, 21.0], [23.0, 0.0, 0.0]]
 const STICKS := {"forward": Vector2(0.0, 1.0), "nothing": Vector2.ZERO, "left": Vector2(-1.0, 0.0), "right": Vector2(1.0, 0.0)}
 const RATES: Array[int] = [60, 90]
+# A ride takes most of a minute on GitHub's machines. The parks with the most rides are told in parts, each every n-th ride.
+const PARTS := {"flume": 2, "pit": 2, "sinkhole": 3}
+# All of it takes longer than a job on GitHub has, so each file plays its own places, rates and parts beside the rest.
+const SHARES := {
+	"way_out_test": [["dam", 60, 0]],
+	"way_out_90_test": [["dam", 90, 0]],
+	"way_out_brindle_test": [["brindle", 60, 0], ["brindle", 90, 0]],
+	"way_out_twice_test": [["islands", 60, 0], ["islands", 90, 0], ["crown", 60, 0], ["crown", 90, 0], ["waking", 60, 0], ["waking", 90, 0], ["mind", 60, 0], ["mind", 90, 0]],
+	"way_out_flume_test": [["flume", 60, 0], ["flume", 90, 0]],
+	"way_out_flume_2_test": [["flume", 60, 1], ["flume", 90, 1]],
+	"way_out_pit_test": [["pit", 60, 0], ["pit", 90, 0]],
+	"way_out_pit_2_test": [["pit", 60, 1], ["pit", 90, 1]],
+	"way_out_sinkhole_test": [["sinkhole", 60, 0], ["sinkhole", 90, 0]],
+	"way_out_sinkhole_2_test": [["sinkhole", 60, 1], ["sinkhole", 90, 1]],
+	"way_out_sinkhole_3_test": [["sinkhole", 60, 2], ["sinkhole", 90, 2]],
+}
 const LEAVE_S := 20.0
 const LAND_S := 15.0
 const REST_S := 20.0
@@ -112,7 +130,7 @@ const FALLS_M := 6.0
 const WIN_S := 20.0
 const FIGHT_FRAMES := 9000
 
-var t := T.new("way_out_test")
+var t := T.new(Shares.suite(self))
 var game
 var offers: Array = []
 var pocket: StaticBody3D
@@ -132,42 +150,73 @@ func _initialize() -> void:
 func _run() -> void:
 	if t.refused:
 		return
-	var places: Array = PLACES.keys()
-	var rates := RATES.duplicate()
+	var file := Shares.suite(self)
+	if file == "way_out_test":
+		Shares.check_whole(t, SHARES, _all())
+	if not t.check("this file has its places", SHARES.has(file)):
+		quit(t.verdict())
+		return
+	var jobs: Array = SHARES[file]
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--place=") or arg.begins_with("--rate=") or arg == "--sees":
+			jobs = _all()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--place="):
-			places = [arg.trim_prefix("--place=")]
+			jobs = jobs.filter(func(job: Array) -> bool: return job[0] == arg.trim_prefix("--place="))
 		elif arg.begins_with("--rate="):
-			rates.assign([int(arg.trim_prefix("--rate="))])
+			jobs = jobs.filter(func(job: Array) -> bool: return job[1] == int(arg.trim_prefix("--rate=")))
+		elif arg == "--sees":
+			jobs = jobs.filter(func(job: Array) -> bool: return job[2] == 0 and "sees" in PLACES[job[0]])
 		elif arg.begins_with("--seed="):
 			dice = int(arg.trim_prefix("--seed="))
 		elif arg.begins_with("--plant-"):
 			planted = true
-	for place: String in places:
-		if not t.check(place + " has a row", PLACES.has(place)):
-			continue
-		var row: Dictionary = PLACES[place]
-		for hz: int in rates:
-			Engine.physics_ticks_per_second = hz
-			if row.has("sees") and not planted:
-				await _sees(place, hz)
-			if "--sees" in OS.get_cmdline_user_args():
-				continue
-			if not row.get("twice", false):
-				for start: Array in STARTS + row.get("also", []):
-					for stick: String in start[3] if start.size() > 3 else STICKS.keys():
-						await _ride(place, hz, start, stick, [])
-				var cards := CARDS.slice(0, int(row.stage) - 1)
-				if row.won == "warden" and not cards.is_empty():
-					for stick: String in LOADED_STICKS:
-						await _ride(place, hz, LOADED, stick, cards)
-			if not planted:
-				await _twice(place, hz)
+	var _some := t.check("there is a place to ride", not jobs.is_empty())
+	for job: Array in jobs:
+		await _ride_part(job[0], job[1], job[2])
 	if is_instance_valid(game):
 		game.free()
-	print("way_out_test: %d of %d rides with forward held went past the arches without a card" % [missed, rides])
-	print("way_out_test: %d of %d rides only the second player got out" % [only_second, rides])
+	print(file + ": %d of %d rides with forward held went past the arches without a card" % [missed, rides])
+	print(file + ": %d of %d rides only the second player got out" % [only_second, rides])
 	quit(t.verdict())
+
+
+func _all() -> Array:
+	var all := []
+	for place: String in PLACES:
+		for hz in RATES:
+			for part in int(PARTS.get(place, 1)):
+				all.append([place, hz, part])
+	return all
+
+
+# Every ride of one place at one rate, in the order they are told.
+func _rides(place: String, hz: int) -> Array[Callable]:
+	var row: Dictionary = PLACES[place]
+	var all: Array[Callable] = []
+	if not row.get("twice", false):
+		for start: Array in STARTS + row.get("also", []):
+			for stick: String in start[3] if start.size() > 3 else STICKS.keys():
+				all.append(_ride.bind(place, hz, start, stick, []))
+		var cards := CARDS.slice(0, int(row.stage) - 1)
+		if row.won == "warden" and not cards.is_empty():
+			for stick: String in LOADED_STICKS:
+				all.append(_ride.bind(place, hz, LOADED, stick, cards))
+	if not planted or row.get("twice", false) and T.plant_active("--plant-hold"):
+		all.append(_twice.bind(place, hz))
+	return all
+
+
+func _ride_part(place: String, hz: int, part: int) -> void:
+	var row: Dictionary = PLACES[place]
+	Engine.physics_ticks_per_second = hz
+	if part == 0 and row.has("sees") and not planted:
+		await _sees(place, hz)
+	if "--sees" in OS.get_cmdline_user_args():
+		return
+	var all := _rides(place, hz)
+	for i in range(part, all.size(), int(PARTS.get(place, 1))):
+		await all[i].call()
 
 
 func _begin(with: int) -> void:
@@ -281,10 +330,7 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 	while not _is_out(row) and (ticks < leave_s * hz or thrown and ticks < (leave_s + LAND_S) * hz):
 		player.source.hold = {"move": STICKS[stick]} if STICKS[stick] != Vector2.ZERO else {}
 		if T.plant_active("--plant-hold"):
-			player.reset_to(_spot(row, middle + way * 23.0))
-			# A hall leaves on its own clock whatever the ball does, so there the clock is what stands still.
-			if row.won != "warden":
-				game.flow.play_out = 1.0
+			_nail(row, _spot(row, middle + way * 23.0))
 		if T.plant_active("--plant-marooned") and not thrown and lies == Vector3.INF:
 			player.reset_to(_mouth(row, way, 0.0 if ticks > (leave_s - 1.0) * hz else 12.0))
 		await physics_frame
@@ -344,6 +390,14 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 		", still in the air" if thrown else ", and no arch takes it from there" if open else ""]
 
 
+# Planted: nails the ball down. A hall leaves on its own clock whatever the ball does, so there the clock stands still.
+func _nail(row: Dictionary, at: Vector3) -> void:
+	game.player.reset_to(at)
+	if row.won != "warden":
+		game.flow.play_out = 1.0
+		game.flow.before_ride = func() -> bool: return true
+
+
 func _rests() -> bool:
 	return game.player.state.grounded and game.player.state.velocity.length() < REST_MS
 
@@ -370,6 +424,8 @@ func _twice(place: String, hz: int) -> void:
 					why = ""
 					break
 				game.player.source.hold = {"move": STICKS["forward"]}
+				if T.plant_active("--plant-hold"):
+					_nail(row, _spot(row, _middle(row) + way * 23.0))
 				await physics_frame
 		t.check("%s %d Hz, the %s time in one game, gets out" % [place, hz, ["first", "second"][visit]], why == "",
 			"%s: at %.0v, %s" % [why, game.player.shown_position(), game.flow.state_name()] if why != "" else "")
