@@ -39,6 +39,9 @@ extends RefCounted
 # one offered until it has been heard. carries: its line is chosen as the deed happens, is kept
 # into the next park and no further, and is not checked against where the ball is when it is said.
 # quiet_after: a moment with a gap of its own leaves at least this many seconds after a line of it.
+# on_ride: said only while water carries the ball out of a park, where nobody fights. It sits out no rest, goes down
+# with the ride, and one that was cut off waits for another ride. own_story is the next step of what the pilot tells
+# from run to run.
 # to_end: once up it stays for its whole time. No fight, card, warning or ride takes it down.
 
 const ROWS := {
@@ -53,6 +56,7 @@ const ROWS := {
 	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true, "also": "boss_beat"},
 	"warden_dry": {"rank": 88, "wait": 2.0, "in_fight": true, "set_piece": true, "words": 8, "plainest_first": true},
 	"pair_setup": {"rank": 85, "wait": 8.0, "set_piece": true, "fixed": true, "odds": true, "must_read": true},
+	"own_story": {"rank": 82, "wait": 4.0, "set_piece": true, "must_read": true, "per_act": 2, "on_ride": true},
 	"first_words": {"rank": 80, "wait": 80.0, "after_arrival": 15.0, "greeting": true},
 	"back_again": {"rank": 70, "wait": 20.0},
 	"same_hole": {"rank": 65, "wait": 4.0},
@@ -111,6 +115,12 @@ const OPENINGS := {
 	"sable": {"waits": ["roll", "quiet", "first_trace", "quiet", "launch"], "zones": ["1-1", "1-2"]},
 	"patch": {"waits": ["roll", "quiet", "quiet", "long_quiet"]},
 }
+
+# The line in which a pilot says what they have kept to themselves. Once it was heard, in any run, they have
+# changed for good: their lines marked "before:turn" are over and those marked "after:turn" begin. A pilot
+# without a row changes only for the rest of a run in which they said a line of the moment "turn".
+const CHANGED_BY := {"sable": "sable.speech.4", "rivet": "rivet.story.4", "cannon": "cannon.story.4",
+	"kest": "kest.story.4", "tarn": "tarn.story.6", "tally": "tally.story.5", "patch": "patch.story.6"}
 
 # Speakers of the other side who also have words outside their fight, where their thing stands.
 const ROAMING := ["brindle"]

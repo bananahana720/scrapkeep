@@ -25,7 +25,7 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 sound="$repo/sketches/core-loop/design-v3/sound"
 py="$HOME/.local/share/ACE-Step-1.5/.venv/bin/python"
 renders="${MX_RENDERS:-$HOME/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16}"
-score="${MX_SCORE:-/tmp/claude-1000/-home-andrew-Projects-scrapkeep--claude-worktrees-interesting-swartz-495db0/e4a9c0be-489e-490c-9545-2d0059163b8a/scratchpad/score}"
+score="${MX_SCORE:-$repo/artifacts/local/mx-score}"
 branch="claude/project-thread-d1uvzh"
 
 if [ "$#" -lt 1 ]; then

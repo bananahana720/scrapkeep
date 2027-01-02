@@ -19,7 +19,7 @@
  "sources": {
   "calm": {
    "take": "title-b-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/title-b-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/title-b-spiced.wav",
    "render_sha256": "beac905392fa7576195b6dc4c51f4e3b6220d1c38960687be80bc1390ab19753",
    "tempo_read": 128.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -27,19 +27,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/drums.wav",
       "sha256": "4f866fedea95d37f846f8a7b2ed47b6413be36f53deec4d6f432c2eccb513c41"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/bass.wav",
       "sha256": "027631eb1f4748af4d798a8bfea48801aa9d36dee2884aa4c945bcbf04270557"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/other.wav",
       "sha256": "6283e58c52e73335e185a29e91c83cbdcbb06b2782eee31abef21055f7de416b"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/vocals.wav",
       "sha256": "aed7f2b6d9b0c773171064b1f30d3c623f1c0e0aba166656e2bffb97b0c74735"
      }
     }
@@ -47,7 +47,7 @@
   },
   "travel": {
    "take": "title-b-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/title-b-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/title-b-spiced.wav",
    "render_sha256": "beac905392fa7576195b6dc4c51f4e3b6220d1c38960687be80bc1390ab19753",
    "tempo_read": 128.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -55,19 +55,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/drums.wav",
       "sha256": "4f866fedea95d37f846f8a7b2ed47b6413be36f53deec4d6f432c2eccb513c41"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/bass.wav",
       "sha256": "027631eb1f4748af4d798a8bfea48801aa9d36dee2884aa4c945bcbf04270557"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/other.wav",
       "sha256": "6283e58c52e73335e185a29e91c83cbdcbb06b2782eee31abef21055f7de416b"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/vocals.wav",
       "sha256": "aed7f2b6d9b0c773171064b1f30d3c623f1c0e0aba166656e2bffb97b0c74735"
      }
     }
@@ -75,7 +75,7 @@
   },
   "cadence": {
    "take": "title-b-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/title-b-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/title-b-spiced.wav",
    "render_sha256": "beac905392fa7576195b6dc4c51f4e3b6220d1c38960687be80bc1390ab19753",
    "tempo_read": 128.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -83,19 +83,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/drums.wav",
       "sha256": "4f866fedea95d37f846f8a7b2ed47b6413be36f53deec4d6f432c2eccb513c41"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/bass.wav",
       "sha256": "027631eb1f4748af4d798a8bfea48801aa9d36dee2884aa4c945bcbf04270557"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/other.wav",
       "sha256": "6283e58c52e73335e185a29e91c83cbdcbb06b2782eee31abef21055f7de416b"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/title-b-spiced/vocals.wav",
       "sha256": "aed7f2b6d9b0c773171064b1f30d3c623f1c0e0aba166656e2bffb97b0c74735"
      }
     }

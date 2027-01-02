@@ -3,7 +3,9 @@ extends SceneTree
 # Run: godot --headless --path sketches/core-loop --script res://tests/horde_call_test.gd
 # The player's shots call the next horde: it keeps its sign and its rest, comes from the side it was called to, and
 # everybody hears when it is called, begins and ends.
+# The table that calls it: its posts, lamps and rails share their meshes, so that the engine draws them in a few goes.
 # guards: src/world/horde.gd step
+# guards: src/world/park_table.gd _targets
 
 const T := preload("res://tests/support/t.gd")
 const World := preload("res://src/world/world.gd")
@@ -12,9 +14,25 @@ const Director := preload("res://src/world/director.gd")
 const Rhythm := preload("res://src/world/crowd_rhythm.gd")
 const Horde := preload("res://src/world/horde.gd")
 
+const Context := preload("res://src/core/context.gd")
 const ParkTable := preload("res://src/world/park_table.gd")
+const TableRules := preload("res://src/world/table_rules.gd")
 
 const STEP := 1.0 / 60.0
+
+# What a table that is only drawn asks of its world.
+class Flat extends RefCounted:
+	func height(_x: float, _z: float) -> float:
+		return 0.0
+
+
+class Yard extends Node3D:
+	var horde := Horde.new()
+
+
+class WorldHolder extends Node3D:
+	var world: Node3D
+
 
 var _t := T.new("horde_call_test")
 var _director: Director
@@ -33,6 +51,7 @@ func _initialize() -> void:
 	_by_the_clock()
 	_at_a_gate()
 	_called_though_hurt()
+	_drawn_in_few_goes()
 	var step := (World as GDScript).source_code.get_slice("func _step_director(", 1).get_slice("\nfunc ", 0)
 	told = _t.check("no horde while the player picks a gate or flies", step.contains('away = stands in ["gates", "launch"]'), "")
 	var kill := (World as GDScript).source_code.get_slice("func _on_enemy_killed(", 1).get_slice("\nfunc ", 0)
@@ -190,3 +209,42 @@ func _called_though_hurt() -> void:
 	var hot := _director.rhythm.heat >= Rhythm.PEAK
 	_go(2)
 	told = _t.check("a called horde still comes when the ball was hit hard right after", hot and _heard == [["called", true]] and not _director.arrivals.is_empty(), "%s, %d on the way" % [_heard, _director.arrivals.size()])
+
+
+# A chain runs and one shot is made, so every paint is in use. Each pair of mesh and paint costs draw calls of its own.
+func _drawn_in_few_goes() -> void:
+	var yard := Yard.new()
+	var ctx := Context.new()
+	ctx.events = _bus
+	ctx.terrain = Flat.new()
+	ctx.root = WorldHolder.new()
+	(ctx.root as WorldHolder).world = yard
+	# A park that has dropped all its pieces hangs none up.
+	for i in TableRules.PIECES:
+		ctx.given.take(ParkTable.PIECE % (i + 1))
+	var table := ParkTable.new()
+	table.setup(ctx, {"shots": [{"id": "a", "at": Vector2.ZERO}, {"id": "b", "at": Vector2(60.0, 0.0)}, {"id": "c", "at": Vector2(0.0, 60.0)}]}, true)
+	told = _t.check("a chain runs on the drawn table", table.rules.shoot("a"), "")
+	table.call(&"_show", 0.0)
+	var collar := ParkTable.LAMP_M * 1.25
+	var pairs := {}
+	var wrong: Array[String] = []
+	for shot in table.shots():
+		for i in ParkTable.TARGETS:
+			var want := [["CylinderMesh", Vector3(0.22, ParkTable.TARGET_M + 1.0, 0.22)], ["SphereMesh", Vector3.ONE * ParkTable.LAMP_M],
+				["CylinderMesh", Vector3(collar, 0.25, collar)], ["BoxMesh", Vector3(ParkTable.RAIL_M, ParkTable.RAIL_M, shot.rail_m[i])]]
+			for _step in TableRules.MOST:
+				want.append(["SphereMesh", Vector3.ONE * ParkTable.STEP_LAMP_M])
+			for k in want.size():
+				var part: MeshInstance3D = shot.targets[i].get_child(k)
+				pairs[[part.mesh, part.material_override]] = true
+				var size := part.mesh.get_aabb().size * part.scale
+				var asked: Vector3 = want[k][1]
+				# A post of ten sides is 5 % narrower one way.
+				if part.mesh.get_class() != want[k][0] or (size / asked).distance_to(Vector3.ONE) > 0.06:
+					wrong.append("part %d is a %s of %s, not %s" % [k, part.mesh.get_class(), size, want[k]])
+	told = _t.check("its posts, lamps and rails are at most six pairs of mesh and paint", pairs.size() <= 6, "%d pairs" % pairs.size())
+	told = _t.check("each of them has its form and size", wrong.is_empty(), "%d wrong %s" % [wrong.size(), wrong.slice(0, 1)])
+	table.free()
+	yard.free()
+	ctx.root.free()

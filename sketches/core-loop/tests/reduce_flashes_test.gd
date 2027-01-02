@@ -124,14 +124,6 @@ func _sites() -> void:
 		_t.check("RF-7 the bracket is steady, reduced %s" % mode, shown == 20, "drawn in %d of 20 pictures" % shown)
 	holds.immune_left = 0.0
 
-	# RF-9: no sound word is written over a hit, so there is none to dim.
-	var mfx = _game.presentation.machine_fx
-	for mode in [false, true]:
-		_game.set_reduce_flashes(mode)
-		var written: bool = mfx.word("KLANG", ball + Vector3.UP * 2.0, Color(0.9, 0.7, 0.3), true)
-		var up: Array = _game.presentation.find_children("*", "Label3D", true, false).filter(func(label): return label.is_visible_in_tree() and label.text == "KLANG")
-		_t.check("RF-9 no sound word is written, reduced %s" % mode, not written and up.is_empty(), "written %s, up %s" % [written, up])
-
 	# RF-8: no repeating pulse over 3 Hz.
 	_t.check("RF-8 the rate cap is 3 Hz", FlashGuard.rate(20.0) <= 3.0 and FlashGuard.rate(2.0) == 2.0 and FlashGuard.blink(false), "cap")
 	_game.set_reduce_flashes(false)

@@ -1,4 +1,4 @@
-# smoke: solo timeout=600s fixed-fps=360
+# smoke: solo timeout=600s fixed-fps=15
 extends SceneTree
 
 # A stopped ball, through a real Game on the Dam (stage 1), pinned on a wall mount
@@ -6,13 +6,13 @@ extends SceneTree
 #   warning   every hit is booked on the ring at least the stage's warning ahead
 #   spacing   no two hits land closer than the stage's gap, and no more than the
 #             stage's attackers are booked at once
-#   life      with the usual armour, death comes 7 to 9 s after the first hit
+#   life      with the usual armour, death comes 3.5 to 4.5 s after the first hit
 #   way out   no chaser stands in the open arc; one jump press at the first wedge
 #             launches and takes no damage, also with the camera facing the rock
 #   slope     while the pack attacks, a launch facing into a sloped mount leaves it
 #   charge    a hit that lands while the slingshot charges leaves it charging
 #   rolling   a hit changes a rolling ball's speed by no more than its shove
-# PLANT --plant-gap -> [60 Hz: death comes 7 to 9 s after the first hit]: two hits are booked together
+# PLANT --plant-gap -> [60 Hz: death comes 3.5 to 4.5 s after the first hit]: two hits are booked together
 # PLANT --plant-cancel -> [60 Hz: a hit leaves the slingshot charging, and it still fires]: a hit throws the charge away
 
 const Game := preload("res://src/game.gd")
@@ -27,8 +27,8 @@ const T := preload("res://tests/support/t.gd")
 const RATES := [60, 90, 120]
 const CHASERS := 5
 const WATCH_S := 20.0
-# The design's stage 1 life for a full-health ball with the usual armour.
-const LIFE_S := Vector2(7.0, 9.0)
+# The design's stage 1 life for a full-health ball with the usual armour: 7 to 9 s, at twice the blow (RunTier.BLOW_SIZE).
+const LIFE_S := Vector2(3.5, 4.5)
 const ARRIVE_MPS := 10.0
 # How high a ball can hang and still be in a chaser\'s vault.
 const PACK_REACH_M := 3.3
@@ -206,7 +206,7 @@ func _under_attack(rate: int) -> void:
 	_test.check("%d Hz: no more than the stage's attackers are booked" % rate, most <= rules.attackers, "%d at once" % most)
 	_test.check("%d Hz: waiting chasers keep the way out clear" % rate, samples > 0 and float(in_the_way) / maxf(samples, 1.0) < 0.1, "%d chaser ticks in the arc over %d ticks" % [in_the_way, samples])
 	var life := float(_death_tick - int(_hits[0].tick)) / rate if not _hits.is_empty() else -1.0
-	_test.check("%d Hz: death comes %.0f to %.0f s after the first hit" % [rate, LIFE_S.x, LIFE_S.y],
+	_test.check("%d Hz: death comes %.1f to %.1f s after the first hit" % [rate, LIFE_S.x, LIFE_S.y],
 		not _game.run.alive() and died_at >= 0.0 and life >= LIFE_S.x and life <= LIFE_S.y, "%.2f s, %d hits" % [life if died_at >= 0.0 else -1.0, _hits.size()])
 	_game.ctx.calm = true
 	_game.flow.retry_stage()

@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-cannon-ball-boom-bap-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-cannon-ball-boom-bap-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_cannon_ball_boom_bap.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-cannon-ball-boom-bap-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_cannon_ball_boom_bap.wav",
    "bpm_before": 94.0,
    "bpm_after": 94.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cannon_ball_boom_bap/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cannon_ball_boom_bap/drums.wav",
      "sha256": "c8b9f27773b048e9df86f331ccc8f1bbf6c6303d7db0ffe39828f790dc91eeb5"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cannon_ball_boom_bap/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cannon_ball_boom_bap/bass.wav",
      "sha256": "acb9d826fb26891b9a7a24c37f6e7427ce0a398cdd57461c86201793ab1b323c"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cannon_ball_boom_bap/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cannon_ball_boom_bap/other.wav",
      "sha256": "59950fc16a47f03e192e9de7dfc4fef207f0fb0147f9bbefb55e36bb6bc69c4d"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cannon_ball_boom_bap/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cannon_ball_boom_bap/vocals.wav",
      "sha256": "5ab7d19ca064840675617bb698a9cc88cf7c1a70aee36fc34f0044902c6f0698"
     }
    },

@@ -3,6 +3,7 @@ extends RefCounted
 # to be quenched, but its edge is soft and moves: flames all along a fire, a pale line of water along a pool.
 
 const HeatWorks := preload("res://src/world/heat_works.gd")
+const Hearths := preload("res://src/presentation/hearths.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const BED := preload("res://assets/shaders/fire_bed.gdshader")
@@ -18,26 +19,35 @@ const FIRED_MORE := 1.2
 const EDGE_BIT_M := 1.0
 const EDGE_IN_M := Vector2(0.4, 1.5)
 const INNER_BIT_M := 3.0
-# When it goes out its flames lose this part of their height, and its coals go from HOT, as the shader has it, to EMBER.
+# In a built hearth they are tongues where the coal is fresh and low licks where it has burnt through: least and most of the full height.
+const LICK := Vector2(0.16, 0.36)
+const TONGUE_HIGH := Vector2(0.55, 1.05)
+# When it goes out its flames lose this part of their height, and its coals go from HOT and STRAW, as the shader has them, to EMBER.
 const OUT_LOW := 0.9
-const HOT := Vector3(1.6, 0.5, 0.07)
+const HOT := Vector3(1.5, 0.46, 0.07)
+const STRAW := Vector3(2.3, 1.78, 1.0)
 const EMBER := Vector3(0.3, 0.05, 0.01)
-const BLUE_LOOK := {"hot": Vector3(0.1, 0.32, 1.7), "cool": Vector3(0.006, 0.02, 0.24), "low_fire": Vector3(0.25, 0.55, 1.8), "high_fire": Vector3(0.03, 0.08, 1.0)}
+const BLUE_LOOK := {"hot": Vector3(0.08, 0.30, 1.6), "straw": Vector3(0.75, 1.35, 2.4), "cool": Vector3(0.012, 0.018, 0.05), "low_fire": Vector3(0.25, 0.55, 1.8), "high_fire": Vector3(0.03, 0.08, 1.0)}
+# The bed of water too deep to see its salt.
+const DARK_BED := Color(0.08, 0.16, 0.22)
 
 
-# Coals on the ground. The flames are its child.
-static func fire(r: Dictionary) -> MeshInstance3D:
+# Coals. The flames are its child. With the height of the ground at x, z given it is a hearth built in it, fire on open ground without.
+static func fire(r: Dictionary, land := Callable()) -> MeshInstance3D:
 	var bed := _bed(r, BED)
+	if land.is_valid():
+		(bed.material_override as ShaderMaterial).set_shader_parameter("rooms", Vector2(Hearths.rooms(r.size)))
+		bed.add_child(Hearths.build(r, sheet_over(r, land)))
 	var flames := MultiMeshInstance3D.new()
 	flames.name = "Flames"
-	flames.multimesh = _stand(r)
+	flames.multimesh = _stand(r, land.is_valid())
 	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flames.material_override = _look(TONGUE)
 	flames.custom_aabb = bed.mesh.get_aabb().grow(FLAME_M * (1.0 + FIRED_MORE))
 	bed.add_child(flames)
 	if _row(r).has("top"):
 		for shade: String in BLUE_LOOK:
-			var part: GeometryInstance3D = (bed as GeometryInstance3D) if shade in ["hot", "cool"] else (flames as GeometryInstance3D)
+			var part: GeometryInstance3D = (bed as GeometryInstance3D) if shade in ["hot", "straw", "cool"] else (flames as GeometryInstance3D)
 			var look: ShaderMaterial = part.material_override
 			look.set_shader_parameter(shade, BLUE_LOOK[shade])
 	burn_high(bed, r, 0.0)
@@ -48,8 +58,14 @@ static func _row(r: Dictionary) -> Dictionary:
 	return r.row
 
 
-static func pool(r: Dictionary) -> MeshInstance3D:
-	return _bed(r, POOL)
+# `still` is water that nothing stirs: it mirrors the night, and its white bed shows along the shore.
+static func pool(r: Dictionary, still := false, deep := false) -> MeshInstance3D:
+	var out := _bed(r, POOL)
+	var look: ShaderMaterial = out.material_override
+	look.set_shader_parameter("still", 1.0 if still else 0.0)
+	if deep:
+		look.set_shader_parameter("white_bed", DARK_BED)
+	return out
 
 
 # `more` is 0 at rest and 1 when the kiln it belongs to is fired.
@@ -67,6 +83,7 @@ static func go_down(bed: Node3D, r: Dictionary, left: float) -> void:
 	if left < 1.0:
 		var coals: ShaderMaterial = (bed as GeometryInstance3D).material_override
 		coals.set_shader_parameter("hot", EMBER.lerp(HOT, left))
+		coals.set_shader_parameter("straw", EMBER.lerp(STRAW, left))
 
 
 # Once round where it begins to burn, on the ground, in the bed's own metres, `inside` it.
@@ -105,7 +122,19 @@ static func feet(r: Dictionary) -> PackedVector3Array:
 	return out
 
 
-static func _stand(r: Dictionary) -> MultiMesh:
+# The height of its sheet, in its own metres: over the ground outside of it as high as over the ground in it.
+static func sheet_over(r: Dictionary, land: Callable) -> Callable:
+	var points := _points(r)
+	var half := Vector2(r.size.x, r.size.z) * 0.5
+	return func(p: Vector2) -> float:
+		if absf(p.x) <= half.x and absf(p.y) <= half.y:
+			return _on_ground(r, points, p).y
+		var at: Vector3 = r.frame * Vector3(p.x, 0.0, p.y)
+		at.y = land.call(at.x, at.z) + HeatWorks.SHEET_UP_M
+		return (r.inverse * at).y
+
+
+static func _stand(r: Dictionary, built: bool) -> MultiMesh:
 	var chance := RandomNumberGenerator.new()
 	chance.seed = hash(r.frame.origin)
 	var card := QuadMesh.new()
@@ -118,7 +147,13 @@ static func _stand(r: Dictionary) -> MultiMesh:
 	many.instance_count = at.size()
 	for i in at.size():
 		many.set_instance_transform(i, Transform3D(Basis.IDENTITY, at[i]))
-		many.set_instance_custom_data(i, Color(chance.randf(), chance.randf_range(0.7, 1.4), chance.randf_range(0.45, 1.25), 0.0))
+		var wide := chance.randf_range(0.7, 1.4)
+		var high := chance.randf_range(0.45, 1.25)
+		if built:
+			var fresh := Hearths.fresh(r.size, Vector2(at[i].x, at[i].z))
+			high = lerpf(chance.randf_range(LICK.x, LICK.y), chance.randf_range(TONGUE_HIGH.x, TONGUE_HIGH.y), fresh)
+			wide *= lerpf(0.4, 0.85, fresh)
+		many.set_instance_custom_data(i, Color(chance.randf(), wide, high, 0.0))
 	return many
 
 

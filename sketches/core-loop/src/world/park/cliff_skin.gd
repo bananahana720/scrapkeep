@@ -6,6 +6,8 @@ extends Node3D
 # All of it hangs, where that was not so from the start.
 signal hung
 
+# From the first of these metres on, a park's walls go over to a few broad flows (calm_rock.gdshaderinc).
+const CALM_FROM_M := {"park_kilns": Vector2(30, 130)}
 const Flora := preload("res://src/world/flora.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
@@ -67,6 +69,7 @@ func start(map_id: String, threaded: bool) -> void:
 	# A park behind the menu or a pause goes on loading.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_paint.shader = load(PAINTS.get(ParkDefs.ROCK_OF.get(map_id, ""), ROCK))
+	_paint.set_shader_parameter("calm_from_m", CALM_FROM_M.get(map_id, Vector2.ZERO))
 	_path = "res://assets/park/%s/cliffs.res" % map_id
 	if threaded and ResourceLoader.exists(_path):
 		BackgroundLoads.request(_path)

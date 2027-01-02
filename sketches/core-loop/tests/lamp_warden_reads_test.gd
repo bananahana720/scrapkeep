@@ -21,6 +21,8 @@ extends SceneTree
 const LIES_WATCHED_S := 12.0
 # From the middle of a hut to its farthest corner, and room beside it.
 const HUT_M := 5.0
+# Planted faults of his fall. Such a run leaves out the rounds before it, which take minutes and ask nothing about it.
+const IN_HIS_FALL: Array[String] = ["--plant-goes", "--plant-stuck", "--plant-solid", "--plant-column", "--plant-in-hut", "--plant-sinks"]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -33,6 +35,8 @@ var _game
 var _warden
 var _fight
 var _refused := 0
+# Where scrap lay before the last blow: small machines that died in his bowl leave theirs, and it is not his.
+var _lay_before: Dictionary[Vector2, bool] = {}
 
 
 func _initialize() -> void:
@@ -79,7 +83,7 @@ func _run() -> void:
 		var sides: Array = _fight.cage.find_children("CageSide*", "MeshInstance3D", true, false)
 		t.check("his cage is there before the first blow", sides.size() == 6
 			and sides.all(func(side: MeshInstance3D) -> bool: return side.global_transform.is_finite() and side.is_visible_in_tree()))
-		for hz in [60, 90, 120]:
+		for hz in [] if IN_HIS_FALL.any(T.plant_active) else [60, 90, 120]:
 			Engine.physics_ticks_per_second = hz
 			await _shut_and_open(hz)
 			for left in [3, 2]:
@@ -232,6 +236,9 @@ func _lies(hz: int) -> void:
 	var spot: Vector3 = rig.resting_place(_box(body).get_center())
 	_at_rest(_over(spot))
 	await _pass(0.1)
+	_lay_before.clear()
+	for piece: Dictionary in _loose_scrap():
+		_lay_before[_flat(piece["rest"])] = true
 	_strike()
 	if T.plant_active("--plant-solid"):
 		_wall(body)
@@ -282,7 +289,9 @@ func _scattered() -> void:
 	var line: Array = _game.build.warden_line()
 	var way: Vector3 = ((line[1] - line[0]) * Vector3(1, 0, 1)).normalized()
 	var off := []
-	for piece: Dictionary in _game.build.scrap.loose():
+	for piece: Dictionary in _loose_scrap():
+		if _lay_before.has(_flat(piece["rest"])):
+			continue
 		var from: Vector3 = (piece["rest"] - line[0]) * Vector3(1, 0, 1)
 		var along := clampf(from.dot(way), 0.0, line[0].distance_to(line[1]))
 		if from.length() < 40.0 and from.distance_to(way * along) < 12.0:
@@ -292,6 +301,14 @@ func _scattered() -> void:
 	var middle: float = off[off.size() / 2] if not off.is_empty() else 0.0
 	t.check("his scrap lies scattered, and all of it where it flies after the ball", off.size() > 40 and middle > 1.8 and off.back() <= 8.0,
 		"%d pieces, half of them more than %.1f m off, the farthest %.1f m" % [off.size(), middle, off.back() if not off.is_empty() else 0.0])
+
+
+func _loose_scrap() -> Array[Dictionary]:
+	return _game.build.scrap.loose()
+
+
+static func _flat(at: Vector3) -> Vector2:
+	return Vector2(at.x, at.z)
 
 
 # A fight begun anew holds nothing back either, however far the last fall had come.

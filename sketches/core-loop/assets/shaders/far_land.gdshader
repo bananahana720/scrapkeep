@@ -53,8 +53,9 @@ vec4 stone(float layer, vec3 p, vec3 dx, vec3 dy, vec2 side, float metres) {
 	return mix(b, a, side.x);
 }
 
+// The level that is four pixels wide, whatever the size of the scans.
 vec3 mean(float layer) {
-	return textureLod(world_ah, vec3(0.5, 0.5, layer), 9.0).rgb;
+	return textureLod(world_ah, vec3(0.5, 0.5, layer), log2(float(textureSize(world_ah, 0).x)) - 2.0).rgb;
 }
 
 // One plant to a cell, most small and a few large. x leaf, y the shadow it throws, z its own tone.

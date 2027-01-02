@@ -125,9 +125,9 @@ const CAMP_QUIPS := [
 	{"id": "camp.quip.tally", "speaker": "tally", "pilot": "tally",
 		"text": ["Rolled past at speed. Logged as present. Well done.", "One lap of camp. No charge. I checked.", "Ledger says you owe Moss a biscuit. Interest waived."]},
 	{"id": "camp.quip.cannon", "speaker": "cannon", "pilot": "remembered_cannon",
-		"text": ["Good roll. Very efficient. Sorry. Old habit.", "I used to count shots. Now I count biscuits.", "Nice line. I'd have scheduled it. I don't do that now."]},
+		"text": ["Good roll. Very efficient. Sorry. Old habit.", "I used to count shots. Now I count biscuits.", "Nice line. I have told nobody. That is a compliment."]},
 	{"id": "camp.quip.patch", "speaker": "patch", "pilot": "line_splicer",
-		"text": ["Cut three command lines before lunch. Kettle stayed warm.", "Left your jumper clips cleaner than I found them. Mostly.", "Do not put me on the roster. Put me near tea."]},
+		"text": ["Did three jobs before lunch. All of them were lunch.", "Your spanner's back. It was never gone. It was resting.", "Do not put me on the roster. Put me near tea."]},
 ]
 
 
@@ -806,9 +806,9 @@ static func waking_intro_line(pilot_id: String) -> String:
 
 
 const PATCH_CAMP_QUIPS := [
-	"Not dead. Just compiling a nicer bypass for the gate.",
-	"Left your jumper clips cleaner than I found them. Mostly.",
-	"Cut three command lines before lunch. Kettle stayed warm.",
+	"Not asleep. Guarding the bench. With my eyes shut.",
+	"Your spanner's back. It was never gone. It was resting.",
+	"Did three jobs before lunch. All of them were lunch.",
 	"Do not put me on the roster. Put me near tea.",
 ]
 
@@ -934,8 +934,8 @@ const CAMP_EXCHANGES := [
 		"requires_chapter": "pylon_engineer.ch2",
 		"pilots": ["pylon_engineer", "runner_gunner"],
 		"lines": [
-			{"speaker": "sable", "text": "Brindle logged my mark as a structural hazard. I kept the slip."},
-			{"speaker": "rivet", "text": "You cleared the dam rim at speed. Hazards do not steer that clean."},
+			{"speaker": "sable", "text": "Brindle billed me for two foxes. I only paid for one."},
+			{"speaker": "rivet", "text": "Heard one fox. Twice."},
 		],
 	},
 	{
@@ -943,8 +943,8 @@ const CAMP_EXCHANGES := [
 		"requires_chapter": "runner_gunner.ch3",
 		"pilots": ["runner_gunner", "demolitions_caster"],
 		"lines": [
-			{"speaker": "rivet", "text": "The Dig benches echo straight down. Good acoustics for a fast line."},
-			{"speaker": "kest", "text": "You ran past three seismic pins without blinking. I counted them."},
+			{"speaker": "rivet", "text": "Knocked on the Dig. It knocked back."},
+			{"speaker": "kest", "text": "That was me. Three knocks. Well, four."},
 		],
 	},
 	{
@@ -979,8 +979,8 @@ const CAMP_EXCHANGES := [
 		"requires_chapter": "remembered_cannon.ch4",
 		"pilots": ["remembered_cannon", "tarn"],
 		"lines": [
-			{"speaker": "cannon", "text": "All four families answered in order today. First time off the grid."},
-			{"speaker": "tarn", "text": "Sounded softer from the bench. Like you meant the last note."},
+			{"speaker": "cannon", "text": "I played the whole thing. Nobody told me when to stop."},
+			{"speaker": "tarn", "text": "I noticed. I've let the tea go cold. Worth it."},
 		],
 	},
 	{
@@ -1000,45 +1000,45 @@ const CAMP_EXCHANGES := [
 		"lines": [
 			{"speaker": "moss", "text": "Mind stamped HIRED and took a bench. Supper is actually on time."},
 			{"speaker": "tally", "text": "Trunk lines are quiet. First clean circuit since the Spillway flooded."},
-			{"speaker": "rivet", "text": "Visor up for stew. Nobody mention the extra plate."},
+			{"speaker": "rivet", "text": "There's an extra plate. I counted. Leave it there."},
 		],
 	},
 ]
 
 const CAMP_QUIPS_BY_CHAPTER := {
 	"pylon_engineer": {
-		2: ["Brindle's mark is on my hull. Makes the ramp faster.", "Slag Bowl owes me a fresh paint coat. Next shift."],
-		4: ["Highdraft cable makes a fair slingshot. Mind the cloud shelf.", "Flew past the lookout tower twice. Nobody waved back."],
-		5: ["Off the clock, still rolling. Moss left the gate propped.", "Foreman asked for my schedule. Handed it an empty card."],
+		2: ["Brindle gave my landing a receipt. I'm having it framed.", "Two foxes, it says in his ledger. I'll take that."],
+		4: ["Somebody hung socks on my best cable. I went round. Twice.", "Flew past the lookout. They held up a four. A four."],
+		5: ["That second mug's clean. I cleaned it. It was clean.", "Left my card blank. Somebody small can fill it in."],
 	},
 	"runner_gunner": {
-		2: ["Brindle audited my speed. Came up short by two gears.", "Good footing past the dam now. Keep the line straight."],
-		4: ["Wind tries to bend the rail up top. Let it try.", "Heard the Crown masts hum. Clear path straight through."],
-		5: ["Visor up for one shift. Camp looks smaller than it sounds.", "Never clocked out, still here for supper. Fair trade."],
+		2: ["Brindle wanted a statement. Gave him one. No.", "That furnace has a lovely low note. Shame about the owner."],
+		4: ["Wind's out of tune up there. Told it so.", "Roost tuned a cable for me. Didn't know what to say."],
+		5: ["Somebody's sat on my stool. Still warm. Left it.", "New handle on the kettle. It whistles lower. Better."],
 	},
 	"demolitions_caster": {
-		2: ["Measured Brindle's charge twice. Still committed half a beat early.", "Good smoke over the Spillway. Hardly hesitated at all."],
-		4: ["Back over the Highdraft roosts. The updraft remembers my wings.", "Old perch still holds weight. Checked it before landing."],
-		5: ["No second pass this time. Picked a line and kept it.", "Tea is hot and I decided immediately. Mark the calendar."],
+		2: ["Brindle charges by the hour. I hover. You see the problem.", "Moss asked, one lump or two. That was Monday."],
+		4: ["Went to see my old bed. Lovely view. No biscuits.", "Somebody small is asleep on my old perch. I went round."],
+		5: ["Answered Moss while the tea was hot. Moss dropped the lid.", "Left or right, they asked. I said left. Only took a minute."],
 	},
 	"tarn": {
-		2: ["Brindle talked to the claw. I waved from the cockpit.", "Gave the gate a gentle tap. It still fell over."],
-		4: ["Highdraft rims are narrow. Told the heavy frames to watch out.", "Knocked a slab crew over the cloud line. Felt rude."],
-		5: ["The Mind asked for a duet. We kept the volume low.", "Quiet fire, quiet claw. Good evening for the bench."],
+		2: ["Brindle talked to the claw. I waved from the cockpit.", "Gave the gate a gentle tap. We have no gate."],
+		4: ["Wished them all good morning. Then I pushed them off. Gently.", "Nobody up there owns a big chair. I stood for tea."],
+		5: ["I told the sky no. I've never told anybody no.", "Carried the good teapot past the fire. Everybody held their breath."],
 	},
 	"tally": {
-		2: ["Splice held through the Slag Bowl. Zero voltage sag on return.", "Brindle's tags run on thin wire. Easy tap at speed."],
-		4: ["Counter-audited the Crown relay. Jumper clips ran warm all shift.", "Every trunk up there answers an older switchboard code."],
-		5: ["Final patch seated clean. No ghost traffic left on the wire.", "Oxblood rig is cool for once. Put the kettle on."],
+		2: ["Brindle hung up on me. Nobody's ever been so quick.", "I told the fire about Brindle. The fire went out."],
+		4: ["The Foreman's ringing itself. It's always engaged. Serves it right.", "Lovely echo up there. We got on very well."],
+		5: ["Every line rings here now. I've had to sit on two.", "Somebody rang and only breathed. It was Moss. Wrong button."],
 	},
 	"remembered_cannon": {
-		2: ["Brindle filed me as surplus artillery. Flattering, mostly.", "Kept the barrel low past the dam. Old habits fade slowly."],
-		4: ["Four families sang in order today. Nobody scheduled the bar.", "Highdraft lanes feel familiar. Better from the crew's side."],
-		5: ["Played the old tune backwards until it belonged to us.", "Foreman sits on the bench now. Still counts the biscuits."],
+		2: ["Brindle filed me under surplus. There was a stamp and everything.", "Somebody left the gate open for me. I have shut it. Gently."],
+		4: ["Somebody hummed along today. I slowed down so they could.", "They put a cushion behind me. I have not dared to move."],
+		5: ["Played the old tune for everybody. Moss joined in with a spoon.", "There is a hook on the wall. It holds my scarf."],
 	},
 	"line_splicer": {
-		2: ["Found my old jumper lead behind the gate. Still warm.", "Chalk arrow pointed straight at Brindle's relay box."],
-		4: ["Highdraft trunk lines carry two signals now. Both clean.", "Re-spliced the ridge drop without breaking stride."],
-		5: ["Every bench wire ends back at this fire. Kettle is hot.", "Took my name off the wall and put it on the board."],
+		2: ["Found my blanket behind the gate. Still warm. So was I.", "Brindle asked who I was. I said asleep."],
+		4: ["Windy up there. My excuses blew off.", "Nobody can nap on an island. It keeps looking down."],
+		5: ["Every bench wire ends back at this fire. Kettle is hot.", "Somebody's washed my mug. I'd only just got it right."],
 	},
 }

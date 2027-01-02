@@ -20,7 +20,7 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
 
-RAW_DIR = "/home/andrew/Projects/scrapkeep/artifacts/local/quarry/raw/model"
+RAW_DIR = os.path.expanduser("~/Projects/scrapkeep/artifacts/local/quarry/raw/model")
 OUT_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "assets", "models", "rubble"))
 
 

@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "240e15ad-695f-2d4e-5b69-fabac3e1610f.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/renders/lab-round9-1/euro-champion/240e15ad-695f-2d4e-5b69-fabac3e1610f.wav",
-   "stretched": "/home/andrew/scratch/w16/phase/stretched/euro_champion.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/renders/lab-round9-1/euro-champion/240e15ad-695f-2d4e-5b69-fabac3e1610f.wav",
+   "stretched": "local/scratch/w16/phase/stretched/euro_champion.wav",
    "bpm_before": 144.99,
    "bpm_after": 145.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/euro_champion/drums.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/euro_champion/drums.wav",
      "sha256": "75a7081aca9ce7918d18b3171939f514ae6795a00613999198bf9948d1cbf1f9"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/euro_champion/bass.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/euro_champion/bass.wav",
      "sha256": "15e120ee8f5622c305d5881dd4406b6bb0ed7d3e1e83d779a460f781f696ef38"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/euro_champion/other.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/euro_champion/other.wav",
      "sha256": "a2edf08e77965559e8c46eb1e2bdc150973223fbff0d1e623ea2dd10368c0f28"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/euro_champion/vocals.wav",
+     "path": "local/scratch/w16/phase/stems/htdemucs/euro_champion/vocals.wav",
      "sha256": "5da14bba6a759e507a6a70e6b6fb0e05fea4a0b193b026cebbe29635fc572455"
     }
    },

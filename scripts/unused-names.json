@@ -2,9 +2,6 @@
   "src/boss/weak_points.gd": [
     "fit_progress"
   ],
-  "src/build/env_tags.gd": [
-    "active_zones"
-  ],
   "src/build/shop.gd": [
     "BREW_PRICES",
     "brew_offer",
@@ -81,9 +78,6 @@
   ],
   "src/core/worn_paint.gd": [
     "set_ground"
-  ],
-  "src/experimental/resources/director/adversity_director_config.gd": [
-    "setpiece_spike_credits"
   ],
   "src/movement/ball_glow.gd": [
     "softness"

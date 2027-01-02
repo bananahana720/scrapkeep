@@ -2,6 +2,8 @@ extends "res://src/combat/cable_crew.gd"
 
 # A deck winch with its crew. A rolling ball takes the whole winch along, over the rim too.
 
+const AnchorChain := preload("res://src/combat/anchor_chain.gd")
+
 const LANE_LENGTH := 18.0
 const LANE_WIDTH := 2.4
 const POST_HEIGHT := 1.2
@@ -47,6 +49,11 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	_fit_deck()
 	var parts := _parts()
 	if not parts.is_empty():
@@ -84,6 +91,26 @@ func _build_tool() -> void:
 		return
 	_cylinder(0.55, 0.9, Palette.CHARCOAL, Vector3(0.0, 0.9, -CREW_RADIUS - 0.5))
 	_box(Vector3(0.3, POST_HEIGHT * 2.0, 0.3), Palette.CHARCOAL, Vector3(0.0, POST_HEIGHT, -CREW_RADIUS - 0.5))
+
+
+func _new_line() -> CableView:
+	return super() if machine == null else AnchorChain.new(self)
+
+
+# The anchor on its chain, or null for the crew without a machine.
+func chain() -> AnchorChain:
+	return _line as AnchorChain
+
+
+# It leaves the mast in the tick in which the lane is live, whether it meets a ball or not.
+func _go_live() -> void:
+	if chain() != null:
+		var lane := telegraph()
+		var way := global_basis.z
+		if lane != null:
+			way = lane.get(&"dir")
+		chain().cast(way, LANE_LENGTH)
+	super()
 
 
 func _fit_deck() -> void:
@@ -137,6 +164,8 @@ static func _parts() -> Dictionary:
 
 
 func _pose() -> void:
+	if phase == Phase.WARN and chain() != null:
+		chain().take_in()
 	if _windup_rig == null:
 		return
 	var holding := towing()

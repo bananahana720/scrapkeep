@@ -2,8 +2,6 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const ChunkCraft := preload("res://src/presentation/world23_chunk_craft.gd")
-const ArenaChunkSocket := preload("res://src/experimental/arena_chunk_socket.gd")
-const DynamicSetpieces := preload("res://src/experimental/dynamic_setpieces.gd")
 const QuietGun := preload("res://src/presentation/quiet_gun.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
@@ -18,9 +16,6 @@ const CustomizePage := preload("res://src/ui/customize_page.gd")
 const EndingSequence := preload("res://src/ui/ending_sequence.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-const COMPACTOR_PATH := "res://src/experimental/compactor_canyon_chunk.tscn"
-const ORBITAL_PATH := "res://src/experimental/orbital_graveyard_chunk.tscn"
-
 var _t := T.new("slice3_highdraft_mind_perf_test")
 
 
@@ -30,8 +25,6 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_check_w3_assets_and_enemies()
-	_check_chunk(COMPACTOR_PATH, "compactor_canyon_v1", ChunkCraft.COMPACTOR_CANYON_SPECS.size(), ChunkCraft.COMPACTOR_WALKABLE_PATHS)
-	_check_chunk(ORBITAL_PATH, "orbital_graveyard_v1", ChunkCraft.ORBITAL_GRAVEYARD_SPECS.size(), ChunkCraft.ORBITAL_WALKABLE_PATHS)
 	_check_perf_fixes()
 	ChunkCraft.reset_for_tests()
 	quit(_t.verdict())
@@ -171,23 +164,19 @@ func _check_w3_assets_and_enemies() -> void:
 		"takeover_plate": ChunkCraft.get_takeover_plate_mesh(),
 		"cloud_sea": ChunkCraft.get_cloud_sea_mesh(1600.0),
 		"thermal_mote": ChunkCraft.get_thermal_mote_mesh(),
-		"mind_hand_foot": ChunkCraft.get_mind_hand_foot_mesh(),
-		"mind_hand_rod": ChunkCraft.get_mind_hand_rod_mesh(0.14, 0.18, 1.6),
 		"mind_hand_lens": ChunkCraft.get_mind_hand_lens_mesh(0.5),
-		"kite_chassis": ChunkCraft.get_kite_chassis_mesh(),
 		"kite_wake": ChunkCraft.get_kite_wake_mesh(12.0),
 		"gap_net_aura": ChunkCraft.get_gap_net_aura_mesh(1.52),
 		"gap_net_post": ChunkCraft.get_gap_net_post_mesh(3.2),
 		"gap_net_panel": ChunkCraft.get_gap_net_panel_mesh(8.0, 4.0),
 		"gyro_jammer_chassis": ChunkCraft.get_gyro_jammer_chassis_mesh(),
-		"deflector_vault_rim": ChunkCraft.get_deflector_vault_rim_mesh(1.6, 0.12),
 	}
 	var bad_topo: Array[String] = []
 	for key in w3_meshes:
 		var rep := _audit_manifold(w3_meshes[key] as ArrayMesh)
 		if not bool(rep["ok"]):
 			bad_topo.append("%s:%s" % [key, str(rep)])
-	_t.check("all 19 W3/Mind/Enemy procedural ArrayMeshes are watertight closed manifolds", bad_topo.is_empty(), str(bad_topo))
+	_t.check("all %d W3/Mind/Enemy procedural ArrayMeshes are watertight closed manifolds" % w3_meshes.size(), bad_topo.is_empty(), str(bad_topo))
 
 	var mh_real := MindHand.new()
 	root.add_child(mh_real)
@@ -209,86 +198,9 @@ func _check_w3_assets_and_enemies() -> void:
 
 	var defl := Deflector.new()
 	root.add_child(defl)
-	defl._build_rim(ChunkCraft.get_kite_chassis_mesh())
+	defl._build_rim(ChunkCraft.get_gyro_jammer_chassis_mesh())
 	_t.check("Deflector VaultRim uses sculpted ArrayMesh + textured PBR", defl._rim != null and defl._rim.mesh is ArrayMesh and not _is_flat_bare_standard(defl._rim_material))
 	defl.free()
-
-
-func _check_chunk(path: String, expected_id: String, expected_meshes: int, walkable_paths: Array) -> void:
-	var packed := load(path) as PackedScene
-	if not _t.check("chunk scene loads: " + expected_id, packed != null):
-		return
-	var chunk := packed.instantiate()
-	root.add_child(chunk)
-	_t.eq(expected_id + " chunk_id metadata", String(chunk.get_meta("chunk_id", "")), expected_id)
-	_check_tree_craft(expected_id, chunk, true)
-
-	var dressed_count := 0
-	var bad_manifold: Array[String] = []
-	for mi: MeshInstance3D in chunk.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh is ArrayMesh:
-			dressed_count += 1
-			var rep := _audit_manifold(mi.mesh as ArrayMesh)
-			if not bool(rep["ok"]):
-				bad_manifold.append("%s:%s" % [String(mi.name), str(rep)])
-	_t.check("%s dresses all %d sculpted meshes" % [expected_id, expected_meshes], dressed_count >= expected_meshes, "got %d" % dressed_count)
-	_t.check("%s every mesh is watertight closed manifold" % expected_id, bad_manifold.is_empty(), str(bad_manifold))
-
-	var flat_ok := true
-	var flat_err := ""
-	for rel: String in walkable_paths:
-		var mi := chunk.get_node_or_null(rel) as MeshInstance3D
-		if mi == null or not (mi.mesh is ArrayMesh):
-			flat_ok = false
-			flat_err = "missing deck " + rel
-			break
-		var am := mi.mesh as ArrayMesh
-		var arrays := am.surface_get_arrays(0)
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-		var max_y := -INF
-		for v in verts:
-			max_y = maxf(max_y, v.y)
-		var top_tris := 0
-		var tri_count := idx.size() / 3 if idx.size() > 0 else verts.size() / 3
-		for ti in tri_count:
-			var i0 := idx[ti * 3] if idx.size() > 0 else ti * 3
-			var i1 := idx[ti * 3 + 1] if idx.size() > 0 else ti * 3 + 1
-			var i2 := idx[ti * 3 + 2] if idx.size() > 0 else ti * 3 + 2
-			if verts[i0].y >= max_y - 0.005 and verts[i1].y >= max_y - 0.005 and verts[i2].y >= max_y - 0.005:
-				top_tris += 1
-				var gn := (verts[i2] - verts[i0]).cross(verts[i1] - verts[i0]).normalized()
-				if gn.dot(Vector3.UP) < 0.9999:
-					flat_ok = false
-					flat_err = "%s skewed geo normal %s" % [rel, str(gn)]
-					break
-				for vi in [i0, i1, i2]:
-					if norms[vi].dot(Vector3.UP) < 0.999:
-						flat_ok = false
-						flat_err = "%s skewed vert normal %s" % [rel, str(norms[vi])]
-						break
-		if top_tris == 0:
-			flat_ok = false
-			flat_err = "no top tris on " + rel
-	_t.check("%s walkable combat decks are geometrically flat (+Y)" % expected_id, flat_ok, flat_err)
-
-	var report := ArenaChunkSocket.validate_chunk(chunk)
-	_t.check("%s passes 10-point ArenaChunkSocket validation" % expected_id, bool(report["ok"]), str(report["errors"]))
-	_t.check("%s has >= 18 sockets across 3 tiers with 0 floating nav polys" % expected_id,
-		int(report["metrics"]["socket_count"]) >= 18
-		and int(report["metrics"]["populated_tiers"]) == 3
-		and int(report["metrics"]["nav_floating_polygons"]) == 0
-		and bool(report["metrics"]["has_three_tier_cycle"]),
-		str(report["metrics"]))
-
-	var sp := DynamicSetpieces.new()
-	chunk.add_child(sp)
-	var wired := sp.setup_from_chunk(chunk)
-	_t.check("%s wires cleanly into DynamicSetpieces" % expected_id,
-		wired.has("crane_id") and wired.has("furnace_id") and wired.has("compactor_id") and wired.has("cryo_pipe_id") and int(wired.get("cover_slot_count", 0)) >= 3,
-		str(wired))
-	chunk.free()
 
 
 func _check_perf_fixes() -> void:

@@ -462,10 +462,11 @@ func offered(for_class: String, depth: int) -> Array:
 		return CraftTurns.pair(class_id, -depth) if for_class == class_id and turn_pending() and depth == next_depth() else []
 	if for_class != class_id or depth < 1 or depth > max_depth or depth > picks.size() + 1:
 		return []
-	var list := nodes(for_class, world_one)
+	var early := _in_world_one(for_class, depth)
+	var list := nodes(for_class, early)
 	if list.is_empty():
 		return []
-	var pair := _pair_indices(for_class, list, depth)
+	var pair := _pair_indices(for_class, list, depth, turns, early)
 	if pair.is_empty():
 		return []
 	match offer_kind(depth):
@@ -476,15 +477,22 @@ func offered(for_class: String, depth: int) -> Array:
 	return pair.map(func(i): return list[i])
 
 
-func _pair_indices(for_class: String, list: Array, depth: int, held_turns: Array = turns) -> Array:
+# The first upgrade's card names the pair it leads to. A pilot who takes the second one only in the next world still
+# gets that pair, but for a side that a turn has made useless. A saved run is replayed by the table it asks for
+# (flow.gd), so that an older one loads with what it took.
+func _in_world_one(for_class: String, depth: int) -> bool:
+	return world_one or not replaying and depth == WORLD_ONE_DEPTHS and index_of(for_class, picks[0]) < 0
+
+
+func _pair_indices(for_class: String, list: Array, depth: int, held_turns: Array = turns, early := world_one, once := false) -> Array:
 	var pair := [0, 1]
 	if depth > 1:
-		pair = children_of(index_of(for_class, picks[depth - 2], world_one))
-	if depth > 1 and not world_one and not _pair_fits(pair, list, depth):
+		pair = children_of(index_of(for_class, picks[depth - 2], early))
+	if depth > 1 and not early and not _pair_fits(pair, list, depth):
 		pair = _retained_pair(for_class, list, depth)
 	if not _pair_fits(pair, list, depth):
 		return []
-	return _living_pair(list, pair, depth, CraftTurns.dead(for_class, held_turns))
+	return _living_pair(list, pair, depth, CraftTurns.dead(for_class, held_turns, CraftTurns.ROWS, once))
 
 
 # A turn can make an upgrade useless. The nearest one of the same depth takes its place.
@@ -549,9 +557,11 @@ func pick(node_id: String) -> bool:
 	var depth := picks.size() + 1
 	if not offered(class_id, depth).any(func(n): return n["id"] == node_id) and not _was_offered(node_id, depth):
 		return false
+	var early := _in_world_one(class_id, depth)
+	var row := node(class_id, node_id, early)
 	picks.append(node_id)
 	_resolve()
-	picked.emit(node(class_id, node_id, world_one))
+	picked.emit(row if not row.is_empty() else node(class_id, node_id, not early))
 	events_emit("tree_picked", [class_id, node_id, depth])
 	_offer_next()
 	return true
@@ -570,7 +580,7 @@ func _take_turn(node_id: String) -> bool:
 
 
 # A saved run replays its picks with its turns already taken. A pick made before a turn was
-# offered from the pair as it stood then.
+# offered from the pair as it stood then, and one made in an earlier build from the pair of that build.
 func _was_offered(node_id: String, depth: int) -> bool:
 	if not replaying:
 		return false
@@ -578,7 +588,16 @@ func _was_offered(node_id: String, depth: int) -> bool:
 	for n in turns.size():
 		if _pair_indices(class_id, list, depth, turns.slice(0, n)).any(func(i): return list[i]["id"] == node_id):
 			return true
-	return false
+	return index_of(class_id, node_id, world_one) in _pair_indices(class_id, list, depth, turns, world_one, true)
+
+
+# The held upgrades that a side of a turn makes useless.
+static func ended_by(for_class: String, turn_id: String, held: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id: String in CraftTurns.dead(for_class, [turn_id]):
+		if id in held:
+			out.append(node(for_class, id))
+	return out
 
 
 func path() -> Array[String]:

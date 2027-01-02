@@ -6,7 +6,7 @@
    "class": "landmark",
    "ships": true,
    "loader": "recipe_props",
-   "provenance": {"recipe": "tools/blender/moss_hover_barge.py", "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/moss_hover_barge_202.png", "notes": "assets/models/moss_hover_barge.PROVENANCE.txt"}
+   "provenance": {"recipe": "tools/blender/moss_hover_barge.py", "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/moss_hover_barge_202.png", "notes": "assets/models/moss_hover_barge.PROVENANCE.txt"}
   },
   {
    "id": "moss_hover_barge_thrusters",
@@ -14,7 +14,7 @@
    "class": "landmark",
    "ships": true,
    "loader": "recipe_props",
-   "provenance": {"recipe": "tools/blender/moss_hover_barge.py", "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/moss_hover_barge_202.png", "notes": "assets/models/moss_hover_barge.PROVENANCE.txt"}
+   "provenance": {"recipe": "tools/blender/moss_hover_barge.py", "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/moss_hover_barge_202.png", "notes": "assets/models/moss_hover_barge.PROVENANCE.txt"}
   },
   {
    "id": "moss_hover_barge_detail1",
@@ -22,7 +22,7 @@
    "class": "detail",
    "ships": true,
    "loader": "recipe_props",
-   "provenance": {"recipe": "tools/blender/moss_hover_barge_detail1.py", "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/moss_hover_barge_202.png", "notes": "assets/models/moss_hover_barge.PROVENANCE.txt"}
+   "provenance": {"recipe": "tools/blender/moss_hover_barge_detail1.py", "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props-r2/moss_hover_barge_202.png", "notes": "assets/models/moss_hover_barge.PROVENANCE.txt"}
   },
   {
    "id": "moss_hover_barge_detail2",
@@ -30,7 +30,7 @@
    "class": "detail",
    "ships": true,
    "loader": "recipe_props",
-   "provenance": {"recipe": "tools/blender/moss_hover_barge_detail2.py", "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/rc-moss_hover_barge/ref/moss_hover_barge_pass2.png", "notes": "assets/models/moss_hover_barge.PROVENANCE.txt"}
+   "provenance": {"recipe": "tools/blender/moss_hover_barge_detail2.py", "concept_reference": "artifacts/local/alpha/push/w12/units/rc-moss_hover_barge/ref/moss_hover_barge_pass2.png", "notes": "assets/models/moss_hover_barge.PROVENANCE.txt"}
   }
  ]
 }
