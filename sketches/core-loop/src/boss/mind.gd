@@ -1055,7 +1055,7 @@ func _lay(d: Dictionary, ball: Vector3, from: int, to: int, follow := Callable()
 	_big_blow.marked(big)
 	if big:
 		d["half"] = float(d["half"]) * BigBlow.WIDER
-	var h = MindAttacks.build(d)
+	var h: Hazard = MindAttacks.build(d)
 	h.big = big
 	h.struck_by = String(_row()["kind"])
 	h.ground = Callable(self, "ground_height_at")
@@ -1098,10 +1098,11 @@ func _step_attacks() -> void:
 			var share := clampf((beat.position - attack["from"]) / float(attack["to"] - attack["from"]), 0.0, 1.0)
 			gone = h.warn_seconds * share - h.age
 		h.step(maxf(0.0, gone))
-		if attack["bare"] and not h.aiming():
+		var mark: Hazard = h
+		if attack["bare"] and not mark.aiming():
 			attack["bare"] = false
-			attack["aimed"] = h.contains(ball)
-			_dress_mark(h, attack["family"])
+			attack["aimed"] = mark.contains(ball)
+			_dress_mark(mark, attack["family"])
 		if h.is_live() and not attack["landed"] and h.contains(ball):
 			attack["landed"] = true
 			_hit_at = clock

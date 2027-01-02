@@ -808,7 +808,7 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 	_cranes[i] = {"hazard": h, "caught": false, "raised": _hoist(i, h), "handover": handover}
 	# The next one warns as long as this one did, or less after a big one.
 	_breath_until = clock + h.live_seconds + Rules.CRANE_BREATH + BigBlow.longer(h.big)
-	_told(h, ship.sweep_origin(i))
+	_told(h, h.centre)
 	_publish("boss_attack_telegraphed", ["crane_sweep", h.warn_seconds])
 	return true
 
@@ -939,6 +939,7 @@ func _marked_hit(source: String, big: bool) -> bool:
 func _told(h: Hazard, from: Vector3) -> void:
 	_big_blow.marked(h.big)
 	if h.big:
+		@warning_ignore("unsafe_method_access")
 		BigBlow.sound(ctx.root.audio(), from)
 
 
@@ -1555,7 +1556,7 @@ func _step_vents(ball: Vector3) -> void:
 		_aim_bank(mark)
 		mark.take_aim(Rules.aim_of(mark.warn_seconds) + BigBlow.longer(mark.big), _aim_bank)
 		_add_hazard(mark)
-		_told(mark, ctx.player.shown_position())
+		_told(mark, ball)
 		_publish("boss_attack_telegraphed", [mark.attack_id, mark.warn_seconds])
 		_next_attack = clock + mark.warn_seconds + Works.BANK_LIVE + Works.BANK_GAP
 		_runs_before_fire = Rules.RUNS_PER_FIRE

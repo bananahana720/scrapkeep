@@ -81,7 +81,7 @@ var _quiet := false
 var _promised := false
 # The ball has rolled out through the way out.
 var _left := false
-var _blow: Node3D
+var _blow: Hazard
 var _blow_spent := false
 var _struck_at := -INF
 var _breath := 0.0
