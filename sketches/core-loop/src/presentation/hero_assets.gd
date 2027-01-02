@@ -98,6 +98,8 @@ const WardenMind := preload("res://src/combat/warden_mind.gd")
 const MindGestures := preload("res://src/presentation/mind_gestures.gd")
 const MIND_LENS_BONES := ["Lens", "LensIris", "SmallLens0", "SmallLens1", "SmallLens2", "SmallLens3", "SmallLens4"]
 const MIND_EASE_S := 0.3
+# A finger the ball strikes breaks at this joint, and its root stays on him.
+const TORN_FROM := "Finger%s_1"
 const MIND_FLIGHT_CLIPS := ["takeoff", "glide", "land", "knocked_down"]
 const MANTLE_MOUNTS := {
 	"MountBody": "Body", "MountVent0": "Vent0", "MountVent1": "Vent1", "MountVent2": "Vent2",
@@ -3419,6 +3421,10 @@ func _dress_warden_body(warden) -> void:
 			rec.pieces = _loose_arcs(rec.skeleton, rec.materials.ancient_enamel, rec.zinc)
 			for piece: Dictionary in rec.pieces:
 				WonPieces.stand_ready(piece.mesh, warden)
+	elif kind == "mind" and rec.skeleton != null:
+		rec.pieces = _loose_fingers(rec.skeleton, rec.materials.ancient_enamel)
+		for piece: Dictionary in rec.pieces:
+			WonPieces.stand_ready(piece.mesh, warden)
 	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
 	_play_body(rec, ["idle"])
@@ -3784,6 +3790,9 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 			var player: AnimationPlayer = rec.players[0]
 			if player.has_animation(clip):
 				entry = {"pose": _clip_end_pose(player.get_animation(clip), rec.skeleton, bones)}
+			if rec.has("pieces") and _at_ball(rec.warden):
+				entry["torn"] = rec.skeleton.find_bone(TORN_FROM % digit)
+				_fly_piece(rec.warden, rec.pieces[n - 1])
 			rec.dark.append(finger.seam)
 	entry["clip"] = clip
 	rec.lost.append(entry)
@@ -3799,14 +3808,7 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 # Of every ring he can lose, the cells that fly on with the ball. Cut while he hangs there, so no blow waits for it.
 func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D, zinc: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var view: MeshInstance3D = null
-	for part: MeshInstance3D in skel.find_children("*", "MeshInstance3D", false, false):
-		if part.skin != null:
-			view = part
-	var coat := WonPieces.coat_of(enamel, LOOSE_M)
-	coat.emission = Palette.LEDGER_CREAM
-	PaintKeep.hold(coat)
-	var worn := {enamel: coat}
+	var worn := {enamel: _loose_coat(enamel)}
 	for ring: String in WARDEN_BODIES.swarm.shed_rings:
 		var bones: Array[String] = []
 		var spots := PackedVector3Array()
@@ -3817,19 +3819,50 @@ func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D, zinc: bool) -> Ar
 			faces += spots[-1].slide(Vector3.UP)
 			for part in skel.get_bone_children(cell):
 				bones.append(skel.get_bone_name(part))
-		var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat, zinc)
-		var lamps := {}
-		for i in mesh.get_surface_count():
-			var lamp := mesh.surface_get_material(i) as StandardMaterial3D
-			if lamp == null or lamp == coat:
-				continue
-			if not worn.has(lamp):
-				worn[lamp] = WonPieces.coat_of(lamp, LOOSE_M)
-				PaintKeep.hold(worn[lamp])
-			mesh.surface_set_material(i, worn[lamp])
-			lamps[lamp] = worn[lamp]
-		out.append({"mesh": mesh, "coat": coat, "faces": faces, "lamps": lamps})
+		out.append(_loose_piece(skel, bones, spots, faces, enamel, worn, zinc))
 	return out
+
+
+# Of each finger the hand can lose, in the order he loses them, what breaks off at the joint.
+func _loose_fingers(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var worn := {enamel: _loose_coat(enamel)}
+	for finger: Dictionary in MIND_CHUNK_FINGERS:
+		var joint := skel.find_bone(TORN_FROM % String(finger.seam).right(1))
+		var bones: Array[String] = [skel.get_bone_name(joint)]
+		for tip in skel.get_bone_children(joint):
+			bones.append(skel.get_bone_name(tip))
+		# It lies across the picture, so that it turns over end over end.
+		out.append(_loose_piece(skel, bones, PackedVector3Array(), Vector3.RIGHT, enamel, worn, false))
+	return out
+
+
+static func _loose_coat(enamel: StandardMaterial3D) -> StandardMaterial3D:
+	var coat := WonPieces.coat_of(enamel, LOOSE_M)
+	coat.emission = Palette.LEDGER_CREAM
+	PaintKeep.hold(coat)
+	return coat
+
+
+# `worn`: for each of his paints the copy that his loose pieces wear. It grows with what a piece needs.
+static func _loose_piece(skel: Skeleton3D, bones: Array[String], spots: PackedVector3Array, faces: Vector3, enamel: StandardMaterial3D, worn: Dictionary, zinc: bool) -> Dictionary:
+	var view: MeshInstance3D = null
+	for part: MeshInstance3D in skel.find_children("*", "MeshInstance3D", false, false):
+		if part.skin != null:
+			view = part
+	var coat: StandardMaterial3D = worn[enamel]
+	var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat, zinc)
+	var lamps := {}
+	for i in mesh.get_surface_count():
+		var lamp := mesh.surface_get_material(i) as StandardMaterial3D
+		if lamp == null or lamp == coat:
+			continue
+		if not worn.has(lamp):
+			worn[lamp] = WonPieces.coat_of(lamp, LOOSE_M)
+			PaintKeep.hold(worn[lamp])
+		mesh.surface_set_material(i, worn[lamp])
+		lamps[lamp] = worn[lamp]
+	return {"mesh": mesh, "coat": coat, "faces": faces, "lamps": lamps}
 
 
 # Whether the ball is at him. The pit's Warden can lose a piece to the hook or to his own fall, far from the ball: nothing
@@ -3895,6 +3928,7 @@ func _hold_body(id: int) -> void:
 			_seams_out(rec)
 		"mind":
 			_hold_mind(rec, current, falling)
+			_keep_torn(rec)
 
 
 # The wreck of the zinc Warden keeps the cells he wore, where the clip would throw them all off; a few tear away (_throw_cells).
@@ -3960,6 +3994,13 @@ func _seams_out(rec: Dictionary) -> void:
 	for i in lamps.size():
 		if rec.lain * lamps.size() >= HIVE_LAMPS_OUT_S * i:
 			rec.skeleton.set_bone_pose_scale(lamps[i], Vector3.ZERO)
+
+
+# What is torn off stays off, whatever his clips and his signs do with the finger.
+func _keep_torn(rec: Dictionary) -> void:
+	for entry: Dictionary in rec.lost:
+		if entry.has("torn"):
+			rec.skeleton.set_bone_pose_scale(entry.torn, Vector3.ZERO)
 
 
 func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
