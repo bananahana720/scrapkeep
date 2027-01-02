@@ -3,7 +3,10 @@ extends RefCounted
 # The short search for a road (src/world/road_within.gd) says the same as the graph's own, in every park as it is baked:
 # from places the ball can stand on to others 30 to 300 m off, with the limit the goal lamp asks for.
 #
+# And which road a ball in the air is nearest to, seen from above, on a flat graph with a road or two laid by hand.
+#
 # PLANT --plant-tight-limit -> [park_dam: the short search says the same as the long one]
+# PLANT --plant-far-road -> [the road nearest from above is taken, though it lies far below]
 
 const LockRows := preload("res://src/world/lock_rows.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -22,9 +25,13 @@ const SHARE := 1.6
 const MORE_M := 20.0
 # At least this many pairs must be near by road, and as many a long way round.
 const LEAST := 100
+# Where the ball is in the air, and how far it looks for a road.
+const BALL := Vector2.ZERO
+const REACH_M := 60.0
 
 
 func run(t: T) -> void:
+	_check_nearest(t)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
 	var near := 0
@@ -54,6 +61,40 @@ func run(t: T) -> void:
 		t.eq(id + ": the short search says the same as the long one", wrong, [])
 	@warning_ignore("return_value_discarded")
 	t.check("both answers come often", mini(near, round_about) >= LEAST, "%d near, %d a long way round" % [near, round_about])
+
+
+func _check_nearest(t: T) -> void:
+	# One road lies 8 m aside and 40 m lower than the other, which is 24 m aside.
+	var low := Vector3(40.0 if T.plant_active("--plant-far-road") else 8.0, 10.0, 0.0)
+	var level := Vector3(-24.0, 50.0, 0.0)
+	@warning_ignore("return_value_discarded")
+	t.eq("the road nearest from above is taken, though it lies far below", RoadWithin.nearest(_with_roads([low, level]), BALL, REACH_M), Vector2(8.0, 0.0))
+	@warning_ignore("return_value_discarded")
+	t.eq("a road too far aside is out of reach", RoadWithin.nearest(_with_roads([Vector3(80.0, 50.0, 0.0)]), BALL, REACH_M), Vector2.INF)
+	# Right under the ball is a place from which nothing leads to the Warden.
+	var cut_off := _with_roads([level])
+	@warning_ignore("return_value_discarded")
+	t.eq("a nearer place without a road to the Warden is passed over", RoadWithin.nearest(cut_off, BALL, REACH_M), Vector2(level.x, level.z))
+
+
+# The whole grid at height 0 with no road to the Warden, but for these places on it.
+static func _with_roads(places: Array[Vector3]) -> ParkGraph:
+	var graph := ParkGraph.new()
+	for n in ParkGraph.SIDE * ParkGraph.SIDE:
+		@warning_ignore("return_value_discarded")
+		graph.px.append((n % ParkGraph.SIDE) * ParkGraph.STEP_M - ParkGraph.HALF_M)
+		@warning_ignore("return_value_discarded", "integer_division")
+		graph.pz.append((n / ParkGraph.SIDE) * ParkGraph.STEP_M - ParkGraph.HALF_M)
+	@warning_ignore("return_value_discarded")
+	graph.py.resize(graph.px.size())
+	@warning_ignore("return_value_discarded")
+	graph.d_land.resize(graph.px.size())
+	graph.d_land.fill(INF)
+	for place in places:
+		var node := ParkGraph.lattice_index(place.x, place.z)
+		graph.py[node] = place.y
+		graph.d_land[node] = 100.0
+	return graph
 
 
 static func _limit(straight: float) -> float:
