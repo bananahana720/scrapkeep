@@ -1,0 +1,29 @@
+{
+ "name": "blast_mat",
+ "to": "park/props/pit/blast_mat",
+ "wide": 3.4,
+ "triangles": 6000,
+ "near_m": 2.0,
+ "folds": 0.75,
+ "states": {
+  "a": {
+   "scale": [
+    1,
+    0.75,
+    0.8
+   ]
+  },
+  "b": {
+   "scale": [
+    -0.92,
+    0.75,
+    0.8
+   ],
+   "turn": [
+    0,
+    0,
+    180
+   ]
+  }
+ }
+}

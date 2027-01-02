@@ -34,6 +34,16 @@ def _thinned(ob, faces):
     _apply(ob, less)
 
 
+def _outward(mesh):
+    """A small fold can tip over when sides are lost. Its old shading would then light it from behind."""
+    soft = table(mesh.corner_normals, "vector").reshape(-1, 3, 3)
+    flat = table(mesh.polygons, "normal")
+    over = np.einsum("nx,nkx->nk", flat, soft) < 0
+    soft[over] = np.repeat(flat[:, None], 3, axis=1)[over]
+    mesh.normals_split_custom_set([tuple(row) for row in soft.reshape(-1, 3)])
+    mesh.update()
+
+
 def _apply(ob, modifier):
     bpy.context.view_layer.objects.active = ob
     bpy.ops.object.modifier_apply(modifier=modifier.name)
@@ -99,12 +109,16 @@ def _level(low, hi, level):
         for face in ob.data.polygons:
             face.use_smooth = True
         ob.data.set_sharp_from_angle(angle=math.radians(35))
+    elif level:
+        _outward(ob.data)
     _held(ob, 0.06)
     return ob
 
 
 def _plain(ob, low):
-    """Every far face takes the middle colour of the picture around it, darkened where the folds are."""
+    """Every far face takes the middle colour of the picture around it, darkened where the folds are.
+    The recipe's `folds` says how much: 0.2, and more for a thing that is all folds, as a woven mat."""
+    folds = RECIPE.get("folds", 0.2)
     mesh = low.data
     side = Image.open(work("color.jpg")).size[0]
     colour = _linear(np.array(Image.open(work("color.jpg"))).astype(float) / 255)
@@ -117,7 +131,7 @@ def _plain(ob, low):
     share = dice.dirichlet((1, 1, 1), len(face))
     at = np.einsum("nc,ncx->nx", share, table(mesh.vertices, "co")[of[face]])
     spot = (np.einsum("nc,ncx->nx", share, uv[face]) * side).astype(int).clip(0, side - 1)
-    seen = (colour * (0.8 + 0.2 * shade))[side - 1 - spot[:, 1], spot[:, 0]]
+    seen = (colour * (1 - folds + folds * shade))[side - 1 - spot[:, 1], spot[:, 0]]
     far = ob.data
     # A place that faces the same way counts as nearer, or the dark inside of a wall paints its outside.
     way = 0.15 * max(low.dimensions)

@@ -1390,6 +1390,12 @@
     "sketches/core-loop/assets/models/park/props/pit/bench_sign_b_lod2.glb": {
       "L35": 2
     },
+    "sketches/core-loop/assets/models/park/props/pit/blast_mat_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/blast_mat_b_lod1.glb": {
+      "L35": 1
+    },
     "sketches/core-loop/assets/models/park/props/pit/change_house_a.glb": {
       "L35": 1
     },
@@ -1408,17 +1414,11 @@
     "sketches/core-loop/assets/models/park/props/pit/change_house_b_lod2.glb": {
       "L35": 2
     },
-    "sketches/core-loop/assets/models/park/props/pit/core_trays_a_lod1.glb": {
-      "L35": 3
+    "sketches/core-loop/assets/models/park/props/pit/core_trays_a.glb": {
+      "L35": 2
     },
-    "sketches/core-loop/assets/models/park/props/pit/core_trays_a_lod2.glb": {
-      "L35": 10
-    },
-    "sketches/core-loop/assets/models/park/props/pit/core_trays_b_lod1.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/pit/core_trays_b_lod2.glb": {
-      "L35": 1
+    "sketches/core-loop/assets/models/park/props/pit/core_trays_b.glb": {
+      "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/pit/drill_rig_wreck_a.glb": {
       "L35": 8
@@ -1472,9 +1472,6 @@
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/pit/haul_tyre_b_lod2.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/pit/hose_coil_a_lod2.glb": {
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/pit/lagging_stack_b_lod2.glb": {
@@ -1563,24 +1560,6 @@
     },
     "sketches/core-loop/assets/models/park/props/pit/saguaro_bones_c_lod2.glb": {
       "L35": 3
-    },
-    "sketches/core-loop/assets/models/park/props/pit/shift_bell_a.glb": {
-      "L35": 3
-    },
-    "sketches/core-loop/assets/models/park/props/pit/shift_bell_a_lod1.glb": {
-      "L35": 3
-    },
-    "sketches/core-loop/assets/models/park/props/pit/shift_bell_a_lod2.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/props/pit/shift_bell_b.glb": {
-      "L35": 6
-    },
-    "sketches/core-loop/assets/models/park/props/pit/shift_bell_b_lod1.glb": {
-      "L35": 6
-    },
-    "sketches/core-loop/assets/models/park/props/pit/shift_bell_b_lod2.glb": {
-      "L35": 4
     },
     "sketches/core-loop/assets/models/park/props/pit/timber_lagging_c_lod2.glb": {
       "L35": 1

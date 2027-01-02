@@ -158,12 +158,13 @@
       "res://assets/models/park/props/pit/shift_bell_a_lod2.glb"
      ],
      "tris": [
-      2040,
-      1020,
-      306
+      9000,
+      4050,
+      990
      ],
-     "radius": 1.549,
-     "height": 2.56
+     "radius": 0.754,
+     "height": 2.6,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -172,12 +173,13 @@
       "res://assets/models/park/props/pit/shift_bell_b_lod2.glb"
      ],
      "tris": [
-      2404,
-      1202,
-      357
+      9000,
+      4050,
+      990
      ],
-     "radius": 2.653,
-     "height": 0.976
+     "radius": 1.479,
+     "height": 1.55,
+     "pictured": true
     }
    }
   },
@@ -485,12 +487,13 @@
       "res://assets/models/park/props/pit/rock_bucket_a_lod2.glb"
      ],
      "tris": [
-      888,
-      444,
-      132
+      5999,
+      2698,
+      658
      ],
-     "radius": 1.514,
-     "height": 1.56
+     "radius": 1.82,
+     "height": 1.657,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -499,12 +502,13 @@
       "res://assets/models/park/props/pit/rock_bucket_b_lod2.glb"
      ],
      "tris": [
-      1524,
-      762,
-      227
+      5999,
+      2698,
+      658
      ],
-     "radius": 1.514,
-     "height": 0.587
+     "radius": 1.826,
+     "height": 0.8,
+     "pictured": true
     }
    }
   },
@@ -522,12 +526,13 @@
       "res://assets/models/park/props/pit/core_trays_a_lod2.glb"
      ],
      "tris": [
-      1296,
-      648,
-      232
+      8996,
+      4042,
+      988
      ],
-     "radius": 1.914,
-     "height": 0.988
+     "radius": 1.888,
+     "height": 1.009,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -536,12 +541,13 @@
       "res://assets/models/park/props/pit/core_trays_b_lod2.glb"
      ],
      "tris": [
-      1184,
-      589,
-      272
+      8996,
+      4042,
+      988
      ],
-     "radius": 1.924,
-     "height": 0.943
+     "radius": 1.888,
+     "height": 0.958,
+     "pictured": true
     }
    }
   },
@@ -897,12 +903,13 @@
       "res://assets/models/park/props/pit/hose_coil_a_lod2.glb"
      ],
      "tris": [
-      1708,
-      854,
-      320
+      8000,
+      3599,
+      880
      ],
-     "radius": 1.749,
-     "height": 0.549
+     "radius": 1.622,
+     "height": 0.596,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -911,12 +918,13 @@
       "res://assets/models/park/props/pit/hose_coil_b_lod2.glb"
      ],
      "tris": [
-      1860,
-      930,
-      278
+      8000,
+      3599,
+      880
      ],
-     "radius": 1.857,
-     "height": 0.343
+     "radius": 1.545,
+     "height": 0.596,
+     "pictured": true
     }
    }
   },
@@ -934,12 +942,13 @@
       "res://assets/models/park/props/pit/blast_mat_a_lod2.glb"
      ],
      "tris": [
-      1760,
-      880,
-      644
+      5987,
+      2697,
+      658
      ],
-     "radius": 1.871,
-     "height": 0.75
+     "radius": 1.758,
+     "height": 0.756,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -948,12 +957,13 @@
       "res://assets/models/park/props/pit/blast_mat_b_lod2.glb"
      ],
      "tris": [
-      1448,
-      724,
-      530
+      5987,
+      2697,
+      658
      ],
-     "radius": 1.75,
-     "height": 0.721
+     "radius": 1.63,
+     "height": 0.756,
+     "pictured": true
     }
    }
   },
@@ -969,12 +979,13 @@
       "res://assets/models/park/props/pit/tool_drop_a_lod2.glb"
      ],
      "tris": [
-      1812,
-      906,
-      272
+      7000,
+      3149,
+      769
      ],
-     "radius": 1.164,
-     "height": 0.368
+     "radius": 1.099,
+     "height": 0.343,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -983,12 +994,13 @@
       "res://assets/models/park/props/pit/tool_drop_b_lod2.glb"
      ],
      "tris": [
-      1548,
-      774,
-      232
+      7000,
+      3149,
+      769
      ],
-     "radius": 0.975,
-     "height": 0.368
+     "radius": 0.897,
+     "height": 0.308,
+     "pictured": true
     },
     "c": {
      "lod": [
@@ -997,12 +1009,13 @@
       "res://assets/models/park/props/pit/tool_drop_c_lod2.glb"
      ],
      "tris": [
-      1468,
-      734,
-      220
+      7000,
+      3149,
+      769
      ],
-     "radius": 1.222,
-     "height": 0.368
+     "radius": 1.066,
+     "height": 0.343,
+     "pictured": true
     }
    }
   },
