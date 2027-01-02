@@ -5,7 +5,7 @@
 #include "res://assets/shaders/wall_carries.gdshaderinc"
 #include "res://assets/shaders/painted.gdshaderinc"
 
-uniform vec4 ball = vec4(0.0);		// centre, radius; 0 radius = no ball
+global uniform vec4 flora_ball;	// centre, radius; 0 radius = no ball
 uniform vec2 near_fade = vec2(-2.0, -1.0);	// this step appears across these metres
 uniform vec2 far_fade = vec2(1e6, 1e6);		// and is gone across these
 uniform float sway = 0.05;		// metres a free tip travels in a gust
@@ -35,9 +35,9 @@ void vertex() {
 		vec3 push = vec3(wind.x, 0.0, wind.y) * free * sway * (0.25 + gust + nod * (0.18 + 0.3 * gust));
 		float shake = sin(TIME * 8.3 + phase * 5.0 + dot(world, vec3(9.0, 11.0, 7.0))) * flutter * UV2.x * (0.35 + gust);
 		push += vec3(shake * 0.6, shake, -shake * 0.5);
-		if (ball.w > 0.0) {
-			vec3 away = world - ball.xyz;
-			float near = (1.0 - smoothstep(ball.w * 0.7, ball.w * 2.0, length(away.xz))) * (1.0 - smoothstep(1.0, 2.0, abs(away.y)));
+		if (flora_ball.w > 0.0) {
+			vec3 away = world - flora_ball.xyz;
+			float near = (1.0 - smoothstep(flora_ball.w * 0.7, flora_ball.w * 2.0, length(away.xz))) * (1.0 - smoothstep(1.0, 2.0, abs(away.y)));
 			push.xz += normalize(away.xz + vec2(1e-4)) * near * bend * UV2.x;
 			push.y -= near * bend * 0.6 * UV2.x;
 		}

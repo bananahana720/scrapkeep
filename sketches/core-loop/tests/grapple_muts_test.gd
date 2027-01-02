@@ -49,7 +49,7 @@ class StubPlayer extends Node3D:
 	var kit := preload("res://src/movement/augment_kit.gd").new()
 	var chain := ChainState.new()
 	var pos := Vector3(0.0, 2.0, 0.0)
-	var vel := Vector3.ZERO
+	var state := {"velocity": Vector3.ZERO}
 
 	func setup_class(def: Resource) -> void:
 		class_def = def
@@ -80,7 +80,7 @@ class StubPlayer extends Node3D:
 			"aim": kit.aim,
 			"line_state": kit.line_state,
 			"shown_position": pos,
-			"velocity": vel,
+			"velocity": state.velocity,
 			"chain": chain.snapshot(),
 		}
 
@@ -332,7 +332,7 @@ func _check_rig_swaps_materials_and_actuators() -> void:
 	var wf_stub := StubPlayer.new()
 	root.add_child(wf_stub)
 	wf_stub.setup_class(sable)
-	wf_stub.vel = Vector3(14.0, 0.0, 0.0)
+	wf_stub.state.velocity = Vector3(14.0, 0.0, 0.0)
 	var wf_ev := GameEvents.new()
 	var wf_rig := GrappleRig.new()
 	root.add_child(wf_rig)

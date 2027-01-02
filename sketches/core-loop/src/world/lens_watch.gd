@@ -17,6 +17,12 @@ static var _the_one: Node
 static var _ball := Vector3.INF
 
 var _rows: Array[Dictionary] = []
+# How far the lens and the ball have gone since the last row came or went, and how far they must have gone before the
+# first row can change: none changes before they have covered the way to its limit.
+var _gone := 0.0
+var _due := 0.0
+var _eye := Vector3.INF
+var _to_ball := 0.0
 var _ready_paints := {}
 
 
@@ -34,7 +40,9 @@ static func set_ball(at: Vector3) -> void:
 
 # From `a` to `b` in the world, in the tree and standing still.
 static func join(member: Node, a: Vector3, b: Vector3, reach_m: float, hides_ball: bool) -> void:
-	_in(member)._rows.append({"member": member, "a": a, "b": b, "reach": reach_m, "hides": hides_ball, "near": false})
+	var watch := _in(member)
+	watch._eye = Vector3.INF
+	watch._rows.append({"member": member, "a": a, "b": b, "reach": reach_m, "hides": hides_ball, "near": false})
 
 
 static func leave(member: Node) -> void:
@@ -89,9 +97,21 @@ func _process(_delta: float) -> void:
 		return
 	var eye := lens.global_position
 	var to_ball := eye.distance_to(_ball) if _ball.is_finite() else 0.0
+	if _eye.is_finite():
+		_gone += eye.distance_to(_eye) + absf(to_ball - _to_ball)
+	else:
+		_gone = 0.0
+		_due = 0.0
+	_eye = eye
+	_to_ball = to_ball
+	if _gone < _due:
+		return
+	_due = INF
 	for row in _rows:
 		var off := eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, row.a, row.b))
-		var near: bool = off < row.reach + (to_ball if row.hides else 0.0) + (SLACK_M if row.near else 0.0)
+		var reach: float = row.reach + (to_ball if row.hides else 0.0)
+		var near: bool = off < reach + (SLACK_M if row.near else 0.0)
 		if near != row.near:
 			row.near = near
 			row.member.near_lens(near)
+		_due = minf(_due, _gone + absf(off - reach - (SLACK_M if near else 0.0)))

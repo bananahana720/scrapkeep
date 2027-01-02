@@ -1220,12 +1220,13 @@ func halo() -> Node3D:
 	return _halo
 
 
-func weapon_cadence() -> Dictionary:
+# In a picture (`drawn`) or in the middle of a step.
+func weapon_cadence(drawn := false) -> Dictionary:
 	var combat = ctx.get("spawner") if ctx != null else null
 	var driver = combat.get("weapon_driver") if combat != null else null
 	if driver == null or not driver.has_method("state_snapshot"):
 		return {}
-	return driver.state_snapshot()
+	return driver.shown_state() if drawn and driver.has_method("shown_state") else driver.state_snapshot()
 
 
 static func halo_pilot(cadence: Dictionary) -> bool:
@@ -1333,7 +1334,7 @@ func _marker(id: String) -> Node3D:
 
 
 func _draw_weapon_fx(delta: float) -> void:
-	var cadence := weapon_cadence()
+	var cadence := weapon_cadence(true)
 	if halo_pilot(cadence):
 		var level := charge_level(cadence)
 		if level <= 0.0:

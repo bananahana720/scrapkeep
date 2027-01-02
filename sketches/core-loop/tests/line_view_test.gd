@@ -29,6 +29,7 @@ var _t
 
 class FakePlayer extends Node3D:
 	var kit := AugmentKit.new()
+	var state := {"velocity": Vector3.ZERO}
 	var events := GameEvents.new()
 	var tuning := Tuning.new()
 

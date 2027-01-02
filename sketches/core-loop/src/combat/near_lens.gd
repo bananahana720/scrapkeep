@@ -24,6 +24,7 @@ const EDGE_OUT_S := 0.3
 # More red lines than this are a tangle.
 const EDGES := 2
 const VALUE := &"near_kept"
+const READS_IT := &"reads_near_lens"
 # What stands in the park by itself, such as a post, a mast or a wagon: each host in this group goes as a whole.
 const STANDS := &"lens_stand"
 # A part with this mark set to true has a rule of its own near the lens, such as what the player has to hit on a Warden.
@@ -106,11 +107,18 @@ func step(bodies: Array, view: Camera3D, ball: Vector3, delta: float, stands: Ar
 	var line := {}
 	for candidate: Variant in bodies:
 		var body := candidate as Enemy if is_instance_valid(candidate) else null
-		if body == null or body.is_proxy_rendered() or body.is_dead():
+		if body == null:
 			continue
-		var reach := body.hull_reach() + near_at.y
-		var along := clampf((body.global_position - ball).dot(toward) / maxf(far * far, 0.01), 0.0, 1.0)
-		if not _states.has(body.get_instance_id()) and body.global_position.distance_squared_to(ball + toward * along) > reach * reach:
+		if not _states.has(body.get_instance_id()):
+			# Most of them are neither near the lens nor beside the line from it to the ball, whatever they hold out.
+			var at := body.global_position
+			var reach := body.hull_reach()
+			var beside_it := reach + beside.y
+			var near_it := reach + near_at.y
+			var along := clampf((at - ball).dot(toward) / maxf(far * far, 0.01), 0.0, 1.0)
+			if at.distance_squared_to(ball + toward * along) > beside_it * beside_it and at.distance_squared_to(eye) > near_it * near_it:
+				continue
+		if body.is_proxy_rendered() or body.is_dead():
 			continue
 		close.append(body)
 		_look(body, eye, ahead, ball, far, out, line)
@@ -245,22 +253,32 @@ func _look(body: Enemy, eye: Vector3, ahead: Vector3, ball: Vector3, far: float,
 		line[body] = along
 
 
-# How near its nearest part is to the lens, then 1 when it is in the way. `ahead`: the middle of the picture counts too.
-static func _measure(parts: Array, eye: Vector3, ahead: Vector3, ball: Vector3, margin: float,
+# How near its nearest part is to the lens, then 1 when it is in the way. Further off than `near_at` it is as good as
+# nowhere. `ahead`: the middle of the picture counts too.
+func _measure(parts: Array, eye: Vector3, ahead: Vector3, ball: Vector3, margin: float,
 		apart: Node3D = null) -> Vector2:
 	var near := INF
 	var hides := false
 	for part: Variant in parts:
-		# What it laid down at the ball has a rule of its own.
-		if not is_instance_valid(part) or part.top_level or lies_apart(part, apart) or _apart_from_rule(part) or left_to_itself(part) or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
+		if not is_instance_valid(part):
 			continue
+		# First where it is: most parts are not near and not in the way, and then it is all one what they are.
 		var box: AABB = part.global_transform * part.get_aabb()
-		if box.size.length() > PART_LONGEST:
-			continue
-		near = minf(near, eye.clamp(box.position, box.end).distance_to(eye))
+		var away := eye.clamp(box.position, box.end).distance_to(eye)
+		var nearer := away < minf(near, near_at.y)
+		var in_way := false
 		if not hides:
 			var wide := box.grow(margin)
-			hides = wide.intersects_segment(ball, eye) != null or (ahead != Vector3.ZERO and wide.intersects_segment(eye, eye + ahead) != null)
+			in_way = wide.intersects_segment(ball, eye) != null or (ahead != Vector3.ZERO and wide.intersects_segment(eye, eye + ahead) != null)
+		if not nearer and not in_way:
+			continue
+		# What it laid down at the ball has a rule of its own.
+		if part.top_level or box.size.length() > PART_LONGEST or lies_apart(part, apart) or _apart_from_rule(part) or left_to_itself(part) \
+				or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
+			continue
+		if nearer:
+			near = away
+		hides = hides or in_way
 	return Vector2(near, float(hides))
 
 
@@ -494,4 +512,13 @@ static func _knows(part: GeometryInstance3D) -> bool:
 		paint = (part as MeshInstance3D).get_active_material(0)
 	elif paint == null and part is MultiMeshInstance3D and part.multimesh != null and part.multimesh.mesh != null:
 		paint = part.multimesh.mesh.surface_get_material(0)
-	return paint is BaseMaterial3D or (paint is ShaderMaterial and paint.shader != null and (BodyPixels.is_weathered(paint.shader) or paint.shader.code.contains(VALUE)))
+	if paint is ShaderMaterial and paint.shader != null:
+		return _asks_for_it(paint.shader)
+	return paint is BaseMaterial3D
+
+
+# Whether its code reads how much of the machine stays. Its code never changes, so it is read once.
+static func _asks_for_it(shader: Shader) -> bool:
+	if not shader.has_meta(READS_IT):
+		shader.set_meta(READS_IT, BodyPixels.is_weathered(shader) or shader.code.contains(VALUE))
+	return shader.get_meta(READS_IT)

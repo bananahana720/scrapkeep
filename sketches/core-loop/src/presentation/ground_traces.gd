@@ -195,6 +195,10 @@ class Steps extends Node:
 
 
 class FarLines extends Node3D:
+	# The lens may go this much further before a line can change, from where it last looked.
+	var _still_m := 0.0
+	var _looked_from := Vector3.INF
+
 	func add(near: Decal, tile: String, to_sun: Vector3) -> void:
 		var line := Decal.new()
 		# A groove has its light on the side away from the sun.
@@ -211,15 +215,24 @@ class FarLines extends Node3D:
 		line.transform = near.transform.translated_local(Vector3.UP * FAR_LIFT_M)
 		line.visible = false
 		add_child(line)
+		_looked_from = Vector3.INF
 
 	func _process(_delta: float) -> void:
 		var lens := get_viewport().get_camera_3d()
-		if lens != null and is_visible_in_tree():
-			show_from(lens.global_position)
+		if lens == null or not is_visible_in_tree():
+			return
+		var eye := lens.global_position
+		if not _looked_from.is_finite() or eye.distance_to(_looked_from) >= _still_m:
+			show_from(eye)
 
+	# Nearer than FAR_FROM_M and further than FAR_ALL_M a line stays as it is, however the lens moves there.
 	func show_from(lens: Vector3) -> void:
+		_looked_from = lens
+		_still_m = INF
 		for line: Decal in get_children():
-			var share := smoothstep(FAR_FROM_M, FAR_ALL_M, lens.distance_to(line.global_position))
+			var away := lens.distance_to(line.global_position)
+			_still_m = minf(_still_m, maxf(maxf(FAR_FROM_M - away, away - FAR_ALL_M), 0.0))
+			var share := smoothstep(FAR_FROM_M, FAR_ALL_M, away)
 			line.visible = share > 0.0
 			if line.visible:
 				line.modulate.a = share

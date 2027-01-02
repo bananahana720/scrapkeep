@@ -1397,14 +1397,24 @@ static func _rest_transform(node: Node3D) -> Transform3D:
 
 static func _bank_key(pod: Node3D) -> String:
 	var key := "craft" if pod.has_node(CraftBall.NODE_NAME) else ""
-	var ring := pod.get_node_or_null("WeaponRing")
-	for scope in [pod, ring]:
-		if scope == null:
-			continue
-		for child in scope.get_children():
-			if String(child.name).begins_with("HeftC") and child is Node3D:
-				key += "1" if (child as Node3D).visible else "0"
+	for layer: Node3D in _heft_layers(pod):
+		key += "1" if layer.visible else "0"
 	return key
+
+
+# The layers that come and go with the weight. Their names are read again only when a part came or went.
+static func _heft_layers(pod: Node3D) -> Array:
+	var ring: Node = pod.get_meta("_bank_ring") if pod.has_meta("_bank_ring") else pod.get_node_or_null("WeaponRing")
+	var parts := Vector2i(pod.get_child_count(), ring.get_child_count() if is_instance_valid(ring) else -1)
+	if pod.get_meta("heft_parts", Vector2i(-1, -1)) == parts:
+		return pod.get_meta("heft_layers")
+	var layers := []
+	for scope: Node in [pod, ring]:
+		if is_instance_valid(scope):
+			layers.append_array(scope.get_children().filter(func(child: Node) -> bool: return child is Node3D and child.name.begins_with("HeftC")))
+	pod.set_meta("heft_parts", parts)
+	pod.set_meta("heft_layers", layers)
+	return layers
 
 
 static func _bank_hull(pod: Node3D, visible_only := true) -> Dictionary:
@@ -2292,7 +2302,7 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 	if rig == null or not is_instance_valid(rig):
 		return
 	var driver = _live_weapon_driver()
-	var snap: Dictionary = driver.state_snapshot() if driver != null else {}
+	var snap: Dictionary = driver.shown_state() if driver != null else {}
 	if rig.has_method("apply_feel_profile"):
 		var wid := String(snap.get("weapon", ""))
 		rig.call("apply_feel_profile", preload("res://src/core/weapon_feel_registry.gd").profile_for(wid) if wid != "" else null)

@@ -141,10 +141,9 @@ func _process(delta: float) -> void:
 	var aim_state: int = aim.get("state", Augments.AIM_NONE)
 	var grip := String(aim.get("grip", ""))
 	var warden_guarded := Harpoon.warden_guarded(aim)
-	var snap := Harpoon.line_snapshot(player)
-	var grace_frac := Harpoon.chain_grace_fraction(snap)
-	var pole_frac := Harpoon.pole_countdown_fraction(snap)
-	var pole_bracing := bool(snap.get("pole_bracing", false))
+	var grace_frac := Harpoon.chain_grace_fraction(player.get("chain"))
+	var pole_frac := Harpoon.pole_countdown_fraction(player.kit)
+	var pole_bracing := Augments.pole_bracing(player.kit)
 	var hooked: bool = player.kit.hooked
 	var grapple: bool = player.kit.on(Augments.GRAPPLE)
 	if _drawn_style.is_empty() or aim_state != _d_aim_state \
@@ -328,8 +327,7 @@ func _draw() -> void:
 	if player == null:
 		return
 	var aim := reading()
-	var snap := Harpoon.line_snapshot(player)
-	var grace_frac := Harpoon.chain_grace_fraction(snap)
+	var grace_frac := Harpoon.chain_grace_fraction(player.get("chain"))
 	var grip := String(aim.get("grip", ""))
 	var warden_guarded := Harpoon.warden_guarded(aim)
 	var style: Dictionary
