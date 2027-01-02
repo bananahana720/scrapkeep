@@ -179,6 +179,8 @@ const OUTLINE_WAYS := 32
 const OUTLINE_GRID := 0.08
 const UPRIGHT := 0.99999
 const BOWLED_OVER := 0.94
+# So little its own walk rocks it. Then the slope it stands on is ground enough, and nobody searches for more.
+const WALKS := 0.994
 # So far down it looks for the ground while it is tipped over.
 const GROUND_SEEK_M := 12.0
 # It feels the ground at four spots this far out, from this far over its middle. One ray would take the side of a stone
@@ -246,6 +248,10 @@ var _wheels := PackedFloat32Array()
 var _slides: Dictionary[int, Vector3] = {}
 var _strike_age := -1.0
 var _notice_left := 0.0
+# Time that has passed since it was last drawn anew.
+var _owed := 0.0
+# How many steps its last pose could have lasted.
+var _lasts := 1
 var _was_working := false
 var _answer := ""
 # The pose the wind-up starts climbing from.
@@ -936,6 +942,11 @@ func _drawn_as(pose_name: String) -> Array:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(enemy):
 		return
+	_owed += delta
+	if _may_wait():
+		return
+	delta = _owed
+	_owed = 0.0
 	_clock += delta
 	_tick = delta
 	_stand_on_ground(delta)
@@ -1036,6 +1047,18 @@ func paint() -> Material:
 # Where one of its sockets is now, in the world.
 func socket_at(socket_name: String) -> Vector3:
 	return (skeleton.get_node("On%s/%s" % [socket_name, socket_name]) as Node3D).global_position
+
+
+# In a crowd one that only stands or drives, some way from the ball, is drawn anew every other step or so. The first
+# step back on its feet is always drawn: there it meets the ground.
+func _may_wait() -> bool:
+	var before := _lasts
+	_lasts = 1
+	if _pose != REST or _answer != "" or _held_age >= 0.0 or _strain > 0.0 or _lift > 0.0:
+		return false
+	_lasts = enemy.call(&"pose_ticks")
+	var every := mini(_lasts, before)
+	return every > 1 and (get_parent() as Node3D).basis.y.y > WALKS and (Engine.get_physics_frames() + number) % every != 0
 
 
 func _wait(delta: float) -> void:
@@ -1518,9 +1541,10 @@ func _rock_lift(delta: float) -> float:
 	# What it holds under the ground while it stands upright, a shovel that digs, is no reason to lift it. Bowled over it
 	# holds nothing there.
 	var digs := smoothstep(BOWLED_OVER, UPRIGHT, pivot.basis.y.y)
-	var stands: bool = enemy.is_on_floor()
+	# A machine in the crowd's ranks stands without having swept the floor.
+	var stands: bool = enemy.call(&"on_its_feet")
 	var goal := stands_on
-	if not (upright and stands):
+	if not (stands and pivot.basis.y.y > WALKS):
 		goal = _ground_below(stands_on if stands else Vector3(_rolls_on.x, -GROUND_SEEK_M / enemy.scale.y, _rolls_on.z))
 		if stands:
 			goal = goal.lerp(stands_on, digs)

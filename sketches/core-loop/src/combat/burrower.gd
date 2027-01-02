@@ -327,6 +327,11 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	super(delta, desired)
 
 
+# Only its way to the ring is its own.
+func _moves_own_way() -> bool:
+	return phase != Phase.ROAM
+
+
 func _follow_ring(ring: Node3D, progress: float) -> void:
 	var f := smoothstep(0.0, 0.83, progress)
 	var point := _tunnel_from.lerp(ring.center, f)
