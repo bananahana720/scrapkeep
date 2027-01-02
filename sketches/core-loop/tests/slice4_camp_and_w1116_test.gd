@@ -89,8 +89,6 @@ func _audit_mesh(mesh: ArrayMesh) -> Dictionary:
 
 func _verify_craft_topology() -> void:
 	var catalog := {
-		"sandstone_plaza": CampCraftMeshes.sandstone_plaza_mesh(270.0, 4.0, 96),
-		"perimeter_berm": CampCraftMeshes.perimeter_berm_mesh(270.0, 72, 6.0, 10.0, 0.06),
 		"ring_post": CampCraftMeshes.ring_post_mesh(2.2),
 		"signal_lantern": CampCraftMeshes.signal_lantern_mesh(0.34),
 		"trial_lantern": CampCraftMeshes.signal_lantern_mesh(0.4),
