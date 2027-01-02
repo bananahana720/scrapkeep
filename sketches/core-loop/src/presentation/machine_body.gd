@@ -12,6 +12,7 @@ const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
+const MachineBones := preload("res://src/presentation/machine_bones.gd")
 const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -20,29 +21,14 @@ const SHADOW := "_shadow.res"
 const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "line_cutter", "kite_drone", "anchor_crew", "gap_net", "ballast_heavy"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
-const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
+const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": MachineBones.STRIKE_S, "spent": 0.22, "work": 0.4, "off": 0.9,
 	"crouch": 0.16, "stumble": 0.10, "wave": 0.26, "brace": 0.2, "hang": 0.16, "lean": 0.16, "hop": 0.08, "open": 0.1, "gather": 0.15, "dragged": 0.12, "haul": 0.2, "heave": 0.2, "release": 0.3}
 # Nothing heavy moves all at once. A blow runs out from the machine's foot: what stands on the ground goes first, what it
-# carries follows, the tool comes last. The foot sets off this long before the hit for each unit of the machine's weight.
-# The hit itself, and the moment the tool is there, stay where the fight has them.
-const LEAD_S := 0.024
-# What throws has its blow behind it by then: it swings out instead, and the tool sets off so much later than the foot.
-const FOLLOW_S := 0.03
-# In all that its feet stay on the ground: when it rocks, it rocks on the wheels or the edge it goes over, and gives that
-# back this fast in any other pose. What lies this low at rest is a foot.
+# carries follows, the tool comes last. The hit itself, and the moment the tool is there, stay where the fight has them.
+# In all that its feet stay on the ground: when it rocks, it rocks on the wheels or the edge it goes over. What lies this
+# low at rest is a foot.
 const PLANTED := ["windup", "strike", "spent"]
-const UNPLANT := 0.8
-const PLANT := 8.0
 const FOOT_M := 0.06
-# In any other move the outermost part starts so late, as a share of the move, and all are there at its end.
-const TRAIL := 0.3
-# And so far behind the foot it climbs the ratchet, as a share of the warning.
-const CLIMB_TRAIL := 0.06
-# There, a part swings on by this share of its way and back, once in so many seconds for each unit of weight. One that
-# comes down on the ground cannot go through it: it jumps instead.
-const SWING_ON := 0.09
-const SWING_ON_S := 0.034
-const SWING_FADE := 16.0
 const LATE_TICKS := 2.5
 const TOUCHES_M := 0.12
 # How late a part is follows from what it hangs on, but for these: the teeth close after the screw is up, and a jib far
@@ -56,10 +42,6 @@ const SPENT_HOLD := 0.60
 # These lie there for as long as their fight says so.
 const SLUMPS := ["ballast_heavy"]
 const NOTICE_HOLD := 0.7
-# A wind-up goes up a ratchet: each tooth is a quick pull and a short stop.
-const TEETH := 5.0
-const PULL := 0.5
-const COCKED := 0.9
 const TURN_SPRING := 90.0
 const TURN_DAMP := 9.0
 # Poses with a side are built for the right. This is the same pose for the left.
@@ -110,10 +92,6 @@ const BITES_M := 0.2
 const SKIMS_M := 1.0
 # So fast the drawing comes back to its body at most when it is caught in the middle of that, in metres per second.
 const EASES := 14.0
-const WING_BEAT := 0.11
-const WING_RATE := 4.2
-const TAIL_WAVE := 0.26
-const TAIL_RATE := 6.0
 # This whirls what hangs from it round over its head while it winds up: so many half turns, which leave it straight up
 # when it lets go. Slow at first, then ever faster: the end of 2 m of chain passes 27 m/s, as a thrown hammer does.
 const WHIRLS := {"anchor_crew": "AnchorChain"}
@@ -138,16 +116,6 @@ const WAITS_OUT := 0.15
 const PUFF_S := 1.3
 # Foot-mounted machines shuffle foot to foot while walking, dragging this part behind.
 const SHUFFLE_SWAY := {"hooker": "HookerDavit"}
-const SHUFFLE_RATE := 4.4
-const SHUFFLE_ROLL := 0.13
-const SHUFFLE_YAW := 0.14
-const SHUFFLE_HOP := 0.15
-const SHUFFLE_LAG_ROLL := 0.24
-const SHUFFLE_LAG_PITCH := 0.11
-# Landed badly, it reels from side to side this often, less each time.
-const REEL_S := 0.8
-const REEL_TIMES := 2.0
-const REEL := 0.24
 # While it answers a ball like this its head stays on that ball.
 const WATCHING := ["notice", "windup", "strike", "crouch", "lean", "hop", "open", "stumble", "gather"]
 # It looks a little over the ball, at whoever sits behind it.
@@ -157,19 +125,12 @@ const RED := ["gather", "windup", "strike", "release"]
 # The dark half of a flicker: nearly out, and not yet a lamp that stays out.
 const FLICKER_DIM := -0.9
 const LAMP_RATE := Vector2(14.0, 5.0)
-# A kind that throws has a pose "release". So far along the wind-up its arm starts up from behind,
-# and it gets there in the tick in which the shot leaves.
-const SWING_AT := 0.86
 const LEAN := 0.022
 const LEAN_MAX := 0.16
 # The hardest push it feels, in metres a second each second, and the most speed that one tick can take or give.
 const PUSH_MAX := 30.0
 const JERK_MAX := PUSH_MAX / 90.0
-const TREMBLE := 0.010
-const STRAIN := 0.045
-const STRAIN_LIFT := 0.1
-# What stands on springs leans this much more than the wagon under it, and rocks longer.
-const SPRUNG := 2.3
+# What stands on springs rocks longer than the wagon under it.
 const SPRUNG_DAMP := 4.0
 const THROW_KICK := 2.6
 const HIT_KICK := Vector2(2.4, 1.7)
@@ -244,13 +205,8 @@ var _pose := REST
 # Where the skeleton stands when nothing rocks.
 var _seat := Vector3.ZERO
 var _reach := 0.0
-var _off := PackedVector3Array()
-var _rot: Array[Quaternion] = []
-var _from_off := PackedVector3Array()
-var _from_rot: Array[Quaternion] = []
-# Where the wind-up has it, before the first parts set off for the blow.
-var _wound_off := PackedVector3Array()
-var _wound_rot: Array[Quaternion] = []
+# Mixes its poses and sets its bones: a MachineBones, or the same out of the library.
+var _bones: Object
 # Seconds since the hit, below 0 before it. How far the warning was a tick ago, to tell when it ends.
 var _beat := 0.0
 var _progress := 0.0
@@ -258,9 +214,6 @@ var _pace := 0.0
 var _led := false
 var _planted := 0.0
 var _tick := 0.0
-var _wheels := PackedFloat32Array()
-# How far its enemy has moved a part from its place, by bone.
-var _slides: Dictionary[int, Vector3] = {}
 var _strike_age := -1.0
 var _notice_left := 0.0
 # Time that has passed since it was last drawn anew.
@@ -282,7 +235,6 @@ var _dazed := Callable()
 var _head := Vector2.ZERO
 var _head_bone := -1
 var _sprung_bone := -1
-var _sway_bone := -1
 var _give_bone := -1
 var _give := 0.0
 var _clock := 0.0
@@ -326,8 +278,6 @@ var _lent := {}
 # Parts that grow back after they came off: how much of each is there, 0 to 1.
 var _growing := {}
 var _grow_s := 1.0
-# What its enemy moves by itself, on top of every pose: [turn, shift], by part.
-var _stirs := {}
 var _feet := 0.0
 # The ground it rolls on while it is tipped over: its rise along the world's X, its height under the middle, its rise
 # along Z.
@@ -405,8 +355,8 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body._wear_number(_crew_number(kind_name, parent))
 	body._head_bone = body.skeleton.find_bone(HEAD)
 	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
-	body._sway_bone = body.skeleton.find_bone(String(SHUFFLE_SWAY.get(kind_name, "")))
 	body._give_bone = body.skeleton.find_bone(String(GIVES_WAY.get(kind_name, "")))
+	body.set(&"_bones", MachineBones.of(row, body.skeleton))
 	body._add_sockets()
 	parent.add_child(body)
 	MachineShadow.stand_in(own_skin, row.shadow)
@@ -466,6 +416,11 @@ static func stock(kind_name: String) -> Dictionary:
 	if GIVES_WAY.has(kind_name):
 		row["arm"] = _arm_outline(built_scene, bones, GIVES_WAY[kind_name], kind_name in HOISTED)
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
+	var pose_ids: Dictionary[String, int] = {}
+	for pose_name: String in row.poses:
+		pose_ids[pose_name] = pose_ids.size()
+	row["pose_ids"] = pose_ids
+	row["moves"] = _moves_of(kind_name, row)
 	row["shadow"] = load(DIR + kind_name + SHADOW)
 	built_scene.free()
 	var parts_file := parts_scene(kind_name)
@@ -663,6 +618,43 @@ static func _mirrored(names: PackedStringArray, off: PackedVector3Array, rot: Ar
 	return [other, turned]
 
 
+# What a kind's bones do by themselves, as MachineBones reads it: single bones by what they are for, or -1, and lists with
+# one entry for each bone.
+static func _moves_of(kind_name: String, row: Dictionary) -> Dictionary:
+	var names: PackedStringArray = row.names
+	var sails: Dictionary = SAILS.get(kind_name, {})
+	var waits: Dictionary = WAITS[kind_name].parts if WAITS.has(kind_name) else {}
+	var table: Dictionary = row.table
+	var moves := {"sway": names.find(String(SHUFFLE_SWAY.get(kind_name, ""))), "sprung": names.find(String(table.get("sprung", ""))),
+		"head": names.find(HEAD), "give": names.find(String(GIVES_WAY.get(kind_name, ""))), "whirl": names.find(String(WHIRLS.get(kind_name, ""))),
+		"reel": names.find(String(REELS.get(kind_name, ""))), "spin": names.find(String(SPINS_UP.get(kind_name, ""))),
+		"hoisted": kind_name in HOISTED, "throws": row.throws, "shuffles": SHUFFLE_SWAY.has(kind_name), "prop": kind_name == "prop_crew",
+		"lamp": kind_name == "lamp_swarm"}
+	var which: Array[int] = []
+	var nth: Array[float] = []
+	var wing: Array[float] = []
+	var tail: Array[float] = []
+	var waiting_turns: Array[Array] = []
+	for bone: String in names:
+		var part := 0
+		if bone == "PropCanopy":
+			part = 1
+		elif bone == HEAD:
+			part = 2
+		elif bone.begins_with("LampArm"):
+			part = 3
+		elif bone.begins_with("Lamp") and bone.length() == 5:
+			part = 4
+		which.append(part)
+		nth.append(bone.right(1).to_float())
+		wing.append((1.0 if bone.ends_with("R") else -1.0) if not sails.is_empty() and bone.begins_with(sails.wing) else 0.0)
+		tail.append(bone.right(1).to_float() if not sails.is_empty() and bone.begins_with(sails.tail) else -1.0)
+		var swings: Array = waits.get(bone, [])
+		waiting_turns.append([] if swings.is_empty() else [swings[0], deg_to_rad(swings[1]), swings[2]])
+	moves.merge({"parts": which, "nth": nth, "wing": wing, "tail": tail, "waits": waiting_turns})
+	return moves
+
+
 # One surface at rest, in the space of `pivot`, for a crowd's batch.
 func crowd_mesh(pivot: Node3D) -> ArrayMesh:
 	var at := _upright()
@@ -699,21 +691,13 @@ func _add_sockets() -> void:
 
 # Straight to rest, with nothing left over from an earlier life.
 func settle() -> void:
-	var rest: Array = _row.poses[REST]
-	_off = (rest[0] as PackedVector3Array).duplicate()
-	_rot = (rest[1] as Array[Quaternion]).duplicate()
-	_from_off = _off.duplicate()
-	_from_rot = _rot.duplicate()
-	_wound_off = _off.duplicate()
-	_wound_rot = _rot.duplicate()
+	_bones.call(&"settle", _row.pose_ids[REST])
 	_beat = 0.0
 	_progress = 0.0
 	_pace = 0.0
 	_led = false
 	_planted = 0.0
 	_give = 0.0
-	_wheels.resize(_off.size())
-	_wheels.fill(0.0)
 	_pose = REST
 	clip = REST
 	clip_time = 0.0
@@ -751,7 +735,6 @@ func settle() -> void:
 	_gone.clear()
 	_lent.clear()
 	_growing.clear()
-	_stirs.clear()
 	_askew = Quaternion.IDENTITY
 	_dent.clear()
 	_dent_due.clear()
@@ -764,6 +747,7 @@ func settle() -> void:
 	skeleton.position = _seat
 	show_wear(0.0)
 	_write_sizes()
+	_tell_poses()
 	_write()
 
 
@@ -914,13 +898,13 @@ func burst(id: String, at: Vector3, count := -1) -> void:
 # A part whose turn about its axle the enemy itself works out: a bell, a boom that swings free.
 func turn_part(part_name: String, angle: float) -> void:
 	var names: PackedStringArray = _row.names
-	_wheels[names.find(part_name)] = angle
+	_bones.call(&"turn", names.find(part_name), angle)
 
 
 # A part that its enemy moves along: right, up and back, in metres.
 func slide_part(part_name: String, off: Vector3) -> void:
 	var names: PackedStringArray = _row.names
-	_slides[names.find(part_name)] = off
+	_bones.call(&"slide", names.find(part_name), off)
 
 
 # How much of what it throws is lying ready, 0 to 1.
@@ -950,12 +934,14 @@ func answer(pose_name: String, left := false) -> bool:
 		return false
 	_answer = pose_name
 	_answer_left = left
+	_tell_poses()
 	return true
 
 
 # What it shows in place of its usual poses from now on: {"windup": "clench"}. {} is as built.
 func play_instead(poses: Dictionary) -> void:
 	_instead = poses
+	_tell_poses()
 
 
 # How hard it pulls at what holds it, 0 to 1. It shakes and lifts a little.
@@ -963,8 +949,19 @@ func strain(amount: float) -> void:
 	_strain = amount
 
 
-func _drawn_as(pose_name: String) -> Array:
-	return _row.poses[_instead.get(pose_name, pose_name)]
+func _pose_id(pose_name: String) -> int:
+	return _row.pose_ids[_instead.get(pose_name, pose_name)]
+
+
+# Which poses its bones mix from now on. After every change of pose, of its answer or of what it shows in place of one.
+func _tell_poses() -> void:
+	var winds := _pose == "windup"
+	var hauls := _pose == "haul"
+	var goal := _pose_id(_pose)
+	var flags := (MachineBones.WINDS if winds else 0) | (MachineBones.STRIKES if _pose == "strike" else 0) | (MachineBones.HAULS if hauls else 0) \
+		| (MachineBones.PLANTED if _pose in PLANTED else 0) | (MachineBones.RED if _pose in RED else 0) \
+		| (MachineBones.HUNG if _answer == "hang" else 0) | (MachineBones.REELS if _answer == "open" else 0)
+	_bones.call(&"poses", goal, _pose_id("heave" if hauls else _risen_from), _pose_id("release") if winds and _row.throws else goal, _pose_id("strike"), flags)
 
 
 func _physics_process(delta: float) -> void:
@@ -983,25 +980,22 @@ func _physics_process(delta: float) -> void:
 	if next != _pose:
 		# A warning that ends out of the blue has no blow under way: that starts from where the machine is drawn.
 		_led = _led and _pose == "windup" and next == "strike" and _beat > -LATE_TICKS * delta
-		_from_off = _wound_off.duplicate() if _led else _off.duplicate()
-		_from_rot = _wound_rot.duplicate() if _led else _rot.duplicate()
+		_bones.call(&"leave", _led)
 		_beat = maxf(_beat, 0.0) if _led else (-INF if next == "windup" else 0.0)
 		if next == "strike" and _whirl != 0.0:
-			# From here on it tips over forward with the mast. Seen from the front it is the same either way round.
-			var names: PackedStringArray = _row.names
-			var hang := names.find(String(WHIRLS[kind]))
-			_from_rot[hang] = _from_rot[hang] * Quaternion(Vector3.BACK, _whirl) * Quaternion(Vector3.UP, PI)
+			_bones.call(&"tip_over", _whirl)
 			_whirl = 0.0
 		if next == "windup":
 			_risen_from = "gather" if _pose == "gather" else "notice"
 		_pose = next
 		_reach = 0.0
 		clip_time = 0.0
+		_tell_poses()
 	clip = _pose
 	clip_time += delta
 	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
 	_keep_time(delta)
-	_aim()
+	_bones.call(&"aim", _reach, _progress, _beat, _led, _tug, _throws_at, EnemyMotion.motion_scale)
 	if SPINS_UP.has(kind):
 		if RUNS_ON.has(kind):
 			var wanted := _warned() if _pose == "windup" else (1.0 if _pose == "strike" else 0.0)
@@ -1107,11 +1101,6 @@ func _wait(delta: float) -> void:
 # How much it shows that it waits, from 0 to 1.
 func waiting() -> float:
 	return _waits
-
-
-func _waiting_turn(part_name: String) -> Quaternion:
-	var row: Array = WAITS[kind].parts[part_name]
-	return Quaternion(row[0], deg_to_rad(row[1]) * sin(_clock / float(row[2]) * TAU) * smoothstep(0.0, 1.0, _waits) * EnemyMotion.motion_scale)
 
 
 func _upright() -> Transform3D:
@@ -1322,68 +1311,7 @@ func _keep_time(delta: float) -> void:
 	# The next tick is the one that counts as the hit when the warning is over in this one.
 	_beat = (now - 1.0) / pace + delta
 	# What throws has swung already when its shot leaves.
-	_led = not WHIRLS.has(kind) and _beat > -LEAD_S * float(_row.weight) and String(_row.table.load) == "" and not _row.throws
-
-
-# How far along the wind-up is, as the ratchet shows it, for a part that moves so late.
-func _pull(late: float) -> float:
-	var trail: float = CLIMB_TRAIL * _row.trail
-	var cocked := COCKED * _throws_at * (SWING_AT if _row.throws else 1.0) - trail
-	var teeth := clampf((_progress - trail * late) / cocked, 0.0, 1.0) * TEETH
-	return (floorf(teeth) + smoothstep(0.0, PULL, fposmod(teeth, 1.0))) / TEETH
-
-
-# How far a part that moves so late is on its way into the blow. 1 is there, and past it it swings on.
-func _blow(late: float, lands: bool) -> float:
-	var from := -LEAD_S * float(_row.weight) * (1.0 - late) if _led else FOLLOW_S * late * float(_row.trail)
-	var there: float = REACH.strike * sqrt(late) if _led else from + REACH.strike
-	if _beat < there:
-		var way := clampf((_beat - from) / (there - from), 0.0, 1.0)
-		return way * way
-	var on := _beat - there
-	var swing: float = _row.trail * SWING_ON * sin(on / (SWING_ON_S * float(_row.weight)) * TAU) * exp(-SWING_FADE * on) * EnemyMotion.motion_scale
-	return 1.0 - absf(swing) if lands else 1.0 + swing
-
-
-func _aim() -> void:
-	var goal := _drawn_as(_pose)
-	var blow := _drawn_as("strike")
-	var near_off: PackedVector3Array = _drawn_as(_risen_from)[0]
-	var near_rot: Array[Quaternion] = _drawn_as(_risen_from)[1]
-	var winds := _pose == "windup"
-	var throws: bool = winds and _row.throws
-	var top: Array = _drawn_as("release") if throws else goal
-	var trail: float = _row.trail
-	if _pose == "haul":
-		near_off = _drawn_as("heave")[0]
-		near_rot = _drawn_as("heave")[1]
-	for i in _off.size():
-		var late: float = _row.late[i]
-		var off: Vector3 = goal[0][i]
-		var rot: Quaternion = goal[1][i]
-		if winds:
-			var pull := _pull(late)
-			off = near_off[i].lerp(off, pull)
-			rot = near_rot[i].slerp(rot, pull)
-		elif _pose == "haul":
-			off = near_off[i].lerp(off, 1.0 - _tug)
-			rot = near_rot[i].slerp(rot, 1.0 - _tug)
-		if throws:
-			# The whole swing is over in the tick in which the shot leaves, and the wagon under it is there first.
-			var from := lerpf(SWING_AT, 1.0, 0.4 * late * trail)
-			var swing := clampf((_progress - from) / (lerpf(SWING_AT, 1.0, 1.0 - 0.5 * (1.0 - late) * trail) - from), 0.0, 1.0)
-			off = off.lerp(top[0][i], swing * swing)
-			rot = rot.slerp(top[1][i], swing * swing)
-		var mix := _blow(late, _row.lands[i] > 0) if _pose == "strike" else smoothstep(TRAIL * trail * late, 1.0 - TRAIL * trail * (1.0 - late), _reach)
-		_off[i] = _from_off[i].lerp(off, mix)
-		_rot[i] = _from_rot[i].slerp(rot, mix)
-		if winds:
-			_wound_off[i] = _off[i]
-			_wound_rot[i] = _rot[i]
-			if _led:
-				var sets_off := _blow(late, false)
-				_off[i] = _off[i].lerp(blow[0][i], sets_off)
-				_rot[i] = _rot[i].slerp(blow[1][i], sets_off)
+	_led = not WHIRLS.has(kind) and _beat > -MachineBones.LEAD_S * float(_row.weight) and String(_row.table.load) == "" and not _row.throws
 
 
 # Wheels turn with the ground they cover. The body leans back when it pulls away and nods when it stops.
@@ -1399,11 +1327,8 @@ func travel(delta: float) -> void:
 	var loose := String(LOOSE_WHEEL.get(_answer, ""))
 	if _answer_left and loose != "":
 		loose = loose.left(-1) + "R"
-	for i in _wheels.size():
-		if _row.rolls[i] > 0.0:
-			var free: bool = _answer == "hang" or _row.names[i] == loose
-			var turned: float = FREE_SPIN * delta if free else step.z / _row.rolls[i]
-			_wheels[i] = fposmod(_wheels[i] + turned, TAU)
+	var names: PackedStringArray = _row.names
+	_bones.call(&"drive", step.z, FREE_SPIN * delta, _answer == "hang", names.find(loose) if loose != "" else -1)
 	var speed := -step.z / delta
 	# A stop within one tick pushes as hard at every frame rate.
 	_push_room = minf(_push_room + PUSH_MAX * delta, JERK_MAX)
@@ -1430,127 +1355,13 @@ func drawn_speed() -> float:
 
 
 func _write() -> void:
-	var root: int = _row.root
-	var sway := EnemyMotion.motion_scale
-	var shuffling: bool = SHUFFLE_SWAY.has(kind) and absf(_speed) > 0.25 and _pose != "windup" and _pose != "strike"
-	var moving_flat: bool = absf(_speed) > 0.25 and _pose != "windup" and _pose != "strike" and _answer != "hang"
-	var prop_walk: bool = kind == "prop_crew" and moving_flat
-	var lamp_walk: bool = kind == "lamp_swarm" and moving_flat
-	var gait := clampf(absf(_speed) / 3.8, 0.0, 1.35) * sway if shuffling else 0.0
-	var flat_gait := clampf(absf(_speed) / 3.4, 0.0, 1.2) * sway if (prop_walk or lamp_walk) else 0.0
-	var beat := fposmod(_clock * SHUFFLE_RATE, TAU)
-	var step_side := tanh(sin(beat) * 3.5)
-	var step_lift := pow(absf(cos(beat)), 0.7)
-	var lag_side := tanh(sin(beat - 0.85) * 3.2)
-	# Prop crew: ~1 short flat shove per second (zero roll/hop); roof load lags behind & pitches back 4-6 deg.
-	var shove_phase := fposmod(_clock * 1.05, 1.0)
-	var shove_push := (1.0 - exp(-shove_phase * 8.0)) * (1.0 - shove_phase) * 0.16 * flat_gait if prop_walk else 0.0
-	var roof_lag := sin(maxf(0.0, shove_phase - 0.14) * TAU) * deg_to_rad(5.0) * flat_gait if prop_walk else 0.0
-	# Lamp swarm: lamp nods & 3-phase turn-taking sway (arms/heads 120 deg apart; feet stay grounded).
-	var lamp_cycle := _clock * 5.2
-	var sails: Dictionary = SAILS.get(kind, {})
-	var beats := (0.0 if _pose in RED else 1.0) * sway
-	if not sails.is_empty():
-		_lean.y = bank * sway
-	for i in _off.size():
-		var off := _off[i]
-		var rot := _rot[i]
-		var bone_name := String(_row.names[i])
-		if i == root:
-			var shake := 0.0
-			if _pose == "windup":
-				shake = TREMBLE * _reach * sin(_clock * 70.0) * sway
-			if _answer == "open" and clip_time < REEL_S:
-				shake += REEL * sin(clip_time / REEL_S * REEL_TIMES * TAU) * (1.0 - clip_time / REEL_S) * sway
-			if _strain > 0.0:
-				shake += STRAIN * _strain * sin(_clock * 34.0) * sway
-				off.y += STRAIN_LIFT * _strain * sway
-			var jolt := sin(_clock * 23.0) * minf(absf(_speed), 8.0) * 0.0016 * sway
-			if gait > 0.0:
-				rot = Quaternion(Vector3.UP, step_side * SHUFFLE_YAW * gait) * Quaternion(Vector3.RIGHT, _lean.x + (step_lift - 0.5) * 0.08 * gait) * Quaternion(Vector3.BACK, _lean.y + shake + step_side * SHUFFLE_ROLL * gait) * rot
-				off.y += step_lift * SHUFFLE_HOP * gait
-			elif prop_walk:
-				# Picture-only flat shove on the skids: no roll, no vertical hop.
-				off.z -= shove_push
-				rot = Quaternion(Vector3.RIGHT, _lean.x * 0.25) * Quaternion(Vector3.BACK, shake) * rot
-			elif lamp_walk:
-				var leg_turn := sin(lamp_cycle) * 0.07 * flat_gait
-				var leg_push := absf(cos(lamp_cycle * 1.5)) * 0.06 * flat_gait
-				off.z -= leg_push
-				rot = Quaternion(Vector3.UP, leg_turn) * Quaternion(Vector3.RIGHT, _lean.x * 0.35 + sin(lamp_cycle * 1.5) * 0.025 * flat_gait) * Quaternion(Vector3.BACK, shake + cos(lamp_cycle) * 0.022 * flat_gait) * rot
-			else:
-				rot = Quaternion(Vector3.RIGHT, _lean.x + jolt) * Quaternion(Vector3.BACK, _lean.y + shake) * rot
-				off.y += absf(jolt) * 1.5
-		elif prop_walk and bone_name == "PropCanopy":
-			rot = Quaternion(Vector3.RIGHT, roof_lag) * Quaternion(Vector3.BACK, sin(shove_phase * TAU - 0.6) * deg_to_rad(2.2) * flat_gait) * rot
-		elif lamp_walk and bone_name == "Look":
-			rot = Quaternion(Vector3.RIGHT, sin(lamp_cycle * 1.5 - 0.4) * deg_to_rad(9.0) * flat_gait) * rot
-		elif lamp_walk and bone_name.begins_with("LampArm"):
-			var idx := bone_name.right(1).to_int()
-			var phase := lamp_cycle + float(idx) * TAU / 3.0
-			rot = Quaternion(Vector3.RIGHT, sin(phase) * deg_to_rad(8.0) * flat_gait) * Quaternion(Vector3.UP, cos(phase) * deg_to_rad(6.0) * flat_gait) * rot
-		elif lamp_walk and bone_name.begins_with("Lamp") and bone_name.length() == 5:
-			var idx := bone_name.right(1).to_int()
-			var phase := lamp_cycle + float(idx) * TAU / 3.0 - 0.55
-			rot = Quaternion(Vector3.RIGHT, sin(phase) * deg_to_rad(10.0) * flat_gait) * rot
-		elif i == _sway_bone and gait > 0.0:
-			rot = Quaternion(Vector3.BACK, -lag_side * SHUFFLE_LAG_ROLL * gait) * Quaternion(Vector3.RIGHT, sin(beat * 2.0 - 0.7) * SHUFFLE_LAG_PITCH * gait) * rot
-		elif i == _sprung_bone:
-			rot = Quaternion(Vector3.RIGHT, _lean.x * SPRUNG) * Quaternion(Vector3.BACK, _lean.y * SPRUNG) * rot
-		elif i == _head_bone:
-			rot = Quaternion(Vector3.UP, _head.x) * Quaternion(Vector3.RIGHT, _head.y) * rot
-		if _waits > 0.0 and WAITS[kind].parts.has(bone_name):
-			rot = _waiting_turn(bone_name) * rot
-		if i == _give_bone and _give != 0.0:
-			if kind in HOISTED:
-				off.y += _give
-			else:
-				rot = Quaternion(Vector3.UP, _give) * rot
-		if _slides.has(i):
-			off += _slides[i]
-		if _stirs.has(bone_name):
-			rot *= _stirs[bone_name][0]
-			off += _stirs[bone_name][1]
-		if bone_name == WHIRLS.get(kind, ""):
-			rot = rot * Quaternion(Vector3.BACK, _whirl) * Quaternion(Vector3.RIGHT, _lag)
-		elif bone_name == REELS.get(kind, ""):
-			rot = Quaternion(Vector3.RIGHT, reeled) * rot
-		if _spin != 0.0 and bone_name == SPINS_UP[kind]:
-			rot *= Quaternion(Vector3.UP, _spin)
-		elif not sails.is_empty():
-			if bone_name.begins_with(sails.wing):
-				rot *= Quaternion(Vector3.BACK, WING_BEAT * sin(_clock * WING_RATE) * (1.0 if bone_name.ends_with("R") else -1.0) * beats)
-			elif bone_name.begins_with(sails.tail):
-				rot *= Quaternion(Vector3.UP, TAIL_WAVE * sin(_clock * TAIL_RATE - 1.1 * bone_name.right(1).to_int()) * sway)
-		if i == root:
-			_planted = move_toward(_planted, _sunk(off, rot) * (smoothstep(0.0, 1.0, _reach) if _pose == "windup" else 1.0), PLANT * _tick) if _pose in PLANTED else maxf(0.0, _planted - UNPLANT * _tick)
-			off.y += _planted
-		if _wheels[i] != 0.0:
-			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
-		if i == _head_bone:
-			rot = _askew * rot
-		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)
-		skeleton.set_bone_pose_rotation(i, _row.into[i] * rot * _row.own[i])
+	if SAILS.has(kind):
+		_lean.y = bank * EnemyMotion.motion_scale
+	_planted = _bones.call(&"write", _reach, EnemyMotion.motion_scale, _clock, clip_time, _speed, _lean, _head, _askew, _strain, _waits, _give,
+		_whirl, _lag, reeled, _spin, _planted, _tick)
 	if not _dent.is_empty():
 		_show_dent(skin, skin.global_transform.affine_inverse() * _dent_stand())
 		skin.set_instance_shader_parameter("inst_dent_part", _dent.part)
-
-
-# How deep its lowest foot would be in the ground with its body like this.
-func _sunk(off: Vector3, rot: Quaternion) -> float:
-	var low := 0.0
-	var middle: float = _row.origins[_row.root].y + off.y
-	for foot: Array in _row.feet:
-		var bone: int = foot[0]
-		var at: Vector3 = foot[1]
-		if bone != _row.root:
-			at += _off[bone]
-		for joint: Array in foot[3]:
-			var link: int = joint[0]
-			var pivot: Vector3 = joint[1]
-			at = pivot + _off[link] + _rot[link] * (at - pivot)
-		low = minf(low, middle + (rot * at).y - float(foot[2]))
-	return -low
 
 
 # A hard knock tips the machine about its middle, and its foot would swing through the ground. So it rocks on the edge
@@ -1674,7 +1485,8 @@ func _write_sizes() -> void:
 # Moves one part on top of whatever pose it is in, until told otherwise: a drill that runs, a plate that rattles. Both
 # along the part's own axes at rest.
 func stir(bone_name: String, turn: Quaternion, shift := Vector3.ZERO) -> void:
-	_stirs[bone_name] = [turn, shift]
+	var names: PackedStringArray = _row.names
+	_bones.call(&"stir", names.find(bone_name), turn, shift)
 
 
 # Has parts that came off grow out of their joints again.
