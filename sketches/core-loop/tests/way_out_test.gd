@@ -99,6 +99,7 @@ const SEES_M := 24.0
 const SEES_STEP_M := 3.0
 const ROCK_M := 2.0
 const LOOKS := 8
+const LOOK_EVERY_S := 0.1
 const DRIVE_MS := 24.0
 const EYE_R := 0.8
 const EYE_M := 1.8
@@ -220,10 +221,12 @@ func _sees(place: String, hz: int) -> void:
 	_begin(dice)
 	if not t.check(label + ": won", await _win(row, hz, row.sees, way)):
 		return
+	@warning_ignore_start("unsafe_method_access")
 	game.player.reset_to(_spot(row, _middle(row) + way * row.sees[0] + way.cross(Vector3.UP) * row.sees[1]))
 	game.camera.snap(way)
+	@warning_ignore_restore("unsafe_method_access")
 	var found := await _finds_an_arch(row, hz, way, Vector3.INF, label, true)
-	t.check(label + " and is soon through an arch", found and looked_s <= HARD_S,
+	var _soon := t.check(label + " and is soon through an arch", found and looked_s <= HARD_S,
 		"took %.1f s, at most %.0f" % [looked_s, HARD_S] if found else "no arch in %.0f s" % BACK_S)
 
 
@@ -542,7 +545,7 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3, label
 			to = along
 			rolled += 1
 		elif nearer and not through:
-			if i % (hz / 10) == 0:
+			if i % roundi(hz * LOOK_EVERY_S) == 0:
 				turn = _past_what_stands(row, to, turn)
 			to = to.rotated(Vector3.UP, turn)
 			# They steer against the way the ball drifts, too.
@@ -569,18 +572,19 @@ func _past_what_stands(row: Dictionary, to: Vector3, was: float) -> float:
 
 
 func _is_open(to: Vector3) -> bool:
-	var terrain = game.ctx.terrain
+	var floor_at: Callable = game.ctx.terrain.floor_height
 	var space := root.world_3d.direct_space_state
 	var eye := PhysicsShapeQueryParameters3D.new()
 	var ball := SphereShape3D.new()
 	ball.radius = EYE_R
 	eye.shape = ball
 	eye.collision_mask = WORLD_MASK
+	@warning_ignore("unsafe_method_access")
 	var at: Vector3 = game.player.shown_position()
-	at.y = terrain.floor_height(at.x, at.z)
+	at.y = floor_at.call(at.x, at.z)
 	for k in int(SEES_M / SEES_STEP_M):
 		var next := at + to * SEES_STEP_M
-		next.y = terrain.floor_height(next.x, next.z)
+		next.y = floor_at.call(next.x, next.z)
 		if next.y - at.y > ROCK_M:
 			return false
 		eye.transform.origin = at + Vector3.UP * EYE_M
