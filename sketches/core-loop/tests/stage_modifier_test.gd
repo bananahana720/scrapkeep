@@ -25,7 +25,7 @@ const GOLDEN := {
 	1: {"ground": "94283e94b1475b8e", "seeds": ["2b3588bb86ec0b9e", "5eedd3ea6a859c9e", "98580c1b4c064c31", "1dcf44d220dc3908"]},
 	2: {"ground": "21eb174422b40cd7", "seeds": ["f77034ed615be000", "dd92eefffaf69866", "09008e0c23d7870d", "eb1b19043408350b"]},
 	3: {"ground": "cd3def58f1a5ab95", "seeds": ["5dfbc8bc76519cca", "25d4ffa1a052c6d3", "01ef9234b1b7f0db", "261123890fcb6410"]},
-	4: {"ground": "cf230fd2d62b2ab2", "seeds": ["b7482d9821b8f91b", "93f7fc0de24c2708", "7c0140b8b51bbeac", "678aa16c852828df"]},
+	4: {"ground": "b4a4df53b48b060a", "seeds": ["6162c338e2b7c6bd", "857adab38e9821c3", "7c15949233858044", "608175f279004528"]},
 	5: {"ground": "035e1d66a1d9ea3d", "seeds": ["b6e567d69e132b8a", "9e0b76e4e029d408", "5719b802fc61f367", "816dc4c988d48a23"]},
 	6: {"ground": "ffc14c6530ce54af", "seeds": ["3b0d99577fa75d12", "7acbdfa3fc8345a8", "590aa8224a866a28", "1365ec762b3f314f"]},
 }
