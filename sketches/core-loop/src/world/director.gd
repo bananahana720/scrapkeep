@@ -1278,7 +1278,7 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 		kinds = _horde_pack(kinds, clampi(room, HORDE_PACK.x, HORDE_PACK.y))
 	if room < kinds.size():
 		return false
-	var at := _horde_spot(ball, _heading(velocity, forward)) if _heavy and not _limited else spawn_spot(ball, velocity, forward)
+	var at := _horde_spot(ball, _heading(velocity, forward), kinds.size()) if _heavy and not _limited else spawn_spot(ball, velocity, forward)
 	if at == Vector2.INF:
 		return true
 	var queued := _place_pack(at, kinds, ball, _next_pack == elite, room)
@@ -1308,21 +1308,45 @@ func _horde_pack(kinds: Array, most: int) -> Array:
 	return out + own
 
 
-# In the ball's way and a little to one side of it. INF where nobody can stand there.
-func _horde_spot(ball: Vector2, heading: Vector2) -> Vector2:
+# In the ball's way and a little to one side of it, where all `many` of a group can stand. Where the way ahead has no such
+# place, at a wall or a rim, the group comes from another side, and as the last resort with those that find a place. INF
+# where nobody can stand.
+func _horde_spot(ball: Vector2, heading: Vector2, many: int) -> Vector2:
 	_forward_homes = []
 	if _shot_pack_due:
 		var before_shot := _spot_before_a_shot(ball, heading)
 		if before_shot != Vector2.INF:
 			_shot_pack_due = false
 			return before_shot
-	for i in TRIES * 6:
-		var way := heading.rotated(_rng.randf_range(-1.0, 1.0) * AHEAD_CONE * float(i) / (TRIES * 6))
+	var best := Vector2.INF
+	var most := 0
+	for i in TRIES * 12:
+		# The first half looks ahead, wider with each try, the second half all round.
+		var share := float(i) / (TRIES * 6)
+		var way := heading.rotated(_rng.randf_range(-1.0, 1.0) * (AHEAD_CONE * share if share < 1.0 else PI))
 		var beside := way.orthogonal() * _rng.randf_range(HORDE_BESIDE.x, HORDE_BESIDE.y) * (1.0 if _rng.randf() < 0.5 else -1.0)
 		var spot := ball + way * _rng.randf_range(HORDE_AHEAD.x, HORDE_AHEAD.y) + beside
-		if play_rect.has_point(spot) and (_park_map == null or _park_safe(spot, ball)):
-			return spot
-	return Vector2.INF
+		if not play_rect.has_point(spot) or _park_map != null and not _park_safe(spot, ball):
+			continue
+		var stand := _standing(spot, ball, many)
+		if stand > most:
+			best = spot
+			most = stand
+		if stand == many:
+			break
+	return best
+
+
+# How many of a group of `many` find a place when its first stands at `at`.
+func _standing(at: Vector2, ball: Vector2, many: int) -> int:
+	if _park_map == null:
+		return many
+	var places: Array[Vector2] = []
+	for nth in many:
+		var spot := _column_spot(at, nth, ball.direction_to(at), ball, places)
+		if play_rect.has_point(spot) and _park_safe(spot, ball) and spot.distance_to(ball) >= MIN_GAP and _pack_gap(spot, places):
+			places.append(spot)
+	return places.size()
 
 
 # On the way from the ball to the nearest lit mouth ahead of it. The group stands on from here towards the mouth.
