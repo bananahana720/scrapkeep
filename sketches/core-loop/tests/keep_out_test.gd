@@ -676,7 +676,12 @@ func _kilns() -> void:
 # Four behind the wall, on the side away from the door.
 func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 	if T.plant_active("--plant-lost"):
-		keeper.door = Callable()
+		# Without any door they slide along the wall and some find it by luck. This leads them to where there is none.
+		var real := keeper.door
+		keeper.door = func(at: Vector2) -> Dictionary:
+			var to: Dictionary = real.call(at)
+			var way: Vector2 = to.get("way", Vector2.ZERO)
+			return to if to.is_empty() else to.merged({"way": -way}, true)
 	var pack: Array[Node3D] = []
 	var combat: Combat = game.combat
 	for i in 4:
