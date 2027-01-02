@@ -9,7 +9,7 @@ const skip = !existsSync(sketch);
 const read = (file) => readFileSync(path.join(sketch, file), "utf8");
 const shader = (file) => read(file).replace(/(?<!:)\/\/.*|\/\*[\s\S]*?\*\//g, "");
 const has = (text, pattern, message) => assert.ok(pattern.test(text), message);
-const WALLS = ["dam_concrete", "poured_concrete", "spillway_wall", "weir_apron"];
+const WALLS = ["cliff_rock", "dam_concrete", "poured_concrete", "spillway_wall", "weir_apron"];
 
 function number(file, name) {
   const found = shader(file).match(new RegExp(`const float ${name} = ([\\d.]+);`));
@@ -27,7 +27,7 @@ function eyeWay(code) {
   }
 }
 
-test("only the four walls draw depth, never in a shadow, and all shade it", { skip }, () => {
+test("only the five walls draw depth, never in a shadow, and all shade it", { skip }, () => {
   const found = [];
   for (const root of ["assets", "src"])
     for (const name of readdirSync(path.join(sketch, root), { recursive: true })) {
@@ -85,6 +85,14 @@ test("depth stays near the true face, fades out, and leaves flat ground alone", 
     );
     assert.ok(shader(file).includes(`return min(below, ${name});`), `${file} must stop at ${name}`);
   }
+  const skin = Number(read("tests/cliff_skin_test.gd").match(/^const ALLOWED_M := ([\d.]+)/m)[1]);
+  const cliff = shader("assets/park/cliff_rock.gdshader");
+  const moved = Number(cliff.match(/^#define DEPTH_MOVED ([\d.]+)/m)?.[1] ?? 1);
+  const off = skin + number(rock, "ROCK_DEEP") * moved;
+  assert.ok(
+    off <= allowed,
+    `a cliff can be drawn ${off.toFixed(2)} m from its solid: ${skin} m by its bake, the rest by its depth`,
+  );
   assert.ok(
     number(depth, "DEPTH_GONE_M") > number(depth, "DEPTH_FULL_M"),
     "depth must be gone farther out than it is full",
@@ -139,3 +147,60 @@ test("depth is off on low and outside a park, and on for high", { skip }, () => 
     "depth must be reset when the game leaves",
   );
 });
+
+test("each texture of a look into rock or concrete takes one sample", { skip }, () => {
+  const rock = shader("assets/shaders/rock_depth.gdshaderinc");
+  assert.ok(
+    !/\btextureGrad\(|\bworld_(stone|cut|plane)\(/.test(rock),
+    "a look with gradients takes up to four samples, and a wall takes up to twenty looks: use textureLod",
+  );
+  const concrete = shader("assets/shaders/world_concrete.gdshaderinc");
+  const looks = concrete.slice(
+    concrete.indexOf("float depth_below("),
+    concrete.indexOf("return min(below, CONCRETE_DEEP)"),
+  );
+  assert.ok(
+    looks.includes("textureLod(") && !looks.includes("textureGrad("),
+    "a look into concrete with gradients takes up to four samples: use textureLod",
+  );
+  has(
+    shader("assets/shaders/surface_depth.gdshaderinc"),
+    /count = ceil\(surface_depth_steps\.x \* \(deep < 0\.1 \? 0\.5 : DEPTH_MOVED\) \* share/,
+    "a surface that moves less, or fades out, must take fewer steps",
+  );
+});
+
+test(
+  "the run before the picture does not work out the stone; only the flat slab under sand still pays twice",
+  { skip },
+  () => {
+    const light = shader("assets/shaders/stone_light.gdshaderinc");
+    has(
+      light,
+      /normalize\(NORMAL \+ stone_lean/,
+      "light() must keep the dents and cracks that decals put into NORMAL",
+    );
+    has(light, /ROUGHNESS \+ stone_rougher/, "light() must keep the roughness that decals leave");
+    for (const wall of WALLS.filter((name) => name !== "weir_apron")) {
+      const code = shader(`assets/park/${wall}.gdshader`);
+      has(code, /stone_light\.gdshaderinc/, `${wall} must light its stone in light()`);
+      has(
+        code,
+        /\bNORMAL = [\s\S]*\bstone_face = NORMAL;[\s\S]*\bstone_lean = [^;]* - NORMAL;[\s\S]*\bstone_rougher = [^;]* - ROUGHNESS;/,
+        `${wall} must hand its stone to light()`,
+      );
+      for (const [, name, value] of code.matchAll(/\b(NORMAL|ROUGHNESS) = ([^;]*);/g)) {
+        assert.ok(
+          !/\b(rock|stone|s)\.normal\b|\b(rock|stone)\.roughness\b/.test(value),
+          `${wall} gives ${name} what the stone's scans say, so the card works out the stone twice`,
+        );
+        if (/\bs\.roughness\b/.test(value))
+          has(
+            code,
+            /s\.roughness = STONE_PLAIN_ROUGH;[\s\S]*s\.along = [^;]*world/,
+            `${wall} gives ROUGHNESS what the stone's scans say`,
+          );
+      }
+    }
+  },
+);

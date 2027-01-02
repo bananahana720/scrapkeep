@@ -84,9 +84,9 @@ const TABLES := {
 }
 
 const GOLDEN_HASHES := {
-	"achievements.ROWS": "81fe615f0dd64a5108d44d76f9dbaf0b87cb793fc772367155daf092c371de28",
-	"cosmetics.ROWS": "c9891d6c630fa0127927ee3d725b9864e825d4d446d529f23663ae8a4f920390",
-	"event_kinds.ROWS": "d2763314a41fcb57385cae1d5413093678a91d75a3ebfbd1f876b0ed23e2cdaf",
+	"achievements.ROWS": "c4363acccd06d233c72b247b86761e4f8247479e6343ee1d2210c53ecfc531ae",
+	"cosmetics.ROWS": "2ea831675347cc37835c7cd1f8fb673fbb8d03ba4d9ab6018f4f9fe282df03c3",
+	"event_kinds.ROWS": "aad1dbcad2f7ba1cb4ec505730b944ebd039b6a5ce9530fadaeca010710f0c70",
 	"event_kinds.LINE_ROWS": "e12a4f23c3424e0652113f27beea0fbb9b1cc6e18729c1d8a7983dd9f94eeee6",
 	"event_kinds.STATE_ROWS": "3593d9d4f1a83b2869b23f84f4075ebb33a27a4e57cce85846153c1ef54acb85",
 	"event_kinds.CAUSE_ROWS": "0fe73f39536de2cfd33f1abd6ba55e3bd83f164e690d782e03623ff347b280cf",
@@ -100,7 +100,7 @@ const GOLDEN_HASHES := {
 	"event_kinds.REACTIONS": "46f96f6409677f25a0a56673e2d126509f4b2fdfc439274694b09c8311f4cc93",
 	"event_kinds.CODEX_CATEGORIES": "4a61092895a1a12b1981249a32217abfacddc1bdec293c03948ca9f245700016",
 	"objectives.ROWS": "dee35b99fa4d31e4dc5cca3e97f3d95f8e79e73da2adbfa470cf8fbb2bf7d864",
-	"lore_rows.ROWS": "c80fa2b1c472b3ce540707cb0bfffe1e396537cd67f7a6ee171aec7d4248a939",
+	"lore_rows.ROWS": "fba4dd88026b8dc4a643c791d3a78399c2d97b0f3fcc3c9a8eb6cf7a8a60e83d",
 	"music_rows.ROWS": "c4fed9fb2ee5b44c992e89878321dcd019a0e19b870d90c79d505ae017b946e2",
 	"windup_rows.ROWS": "5179b9b5e76d86c031b852be3c37da670d19ffc2a60185a2b9b05732affdb380",
 	"upgrade_tree.TREES": "b35d691831bd700af0b0e339d009b1fe8f33b4136cc0838addc0c8169403b71e",
@@ -113,8 +113,8 @@ const GOLDEN_HASHES := {
 	"item_gen.RARITY": "2d1781de2528d605c781d9dbb96366c3fec9b75ec0944e75e35997bd31f6ebab",
 	"worlds.ROWS": "4c55aed111cedaf6eba8eef1e702c3bf8b9be0c2dc71a7d2cec392a1dca0f553",
 	"worlds.BOSSES": "44901d2a02079fca404f22ffd7a6d287fd6e4d226eb7eb0161970397753bbb17",
-	"alpha_defs.DEFS": "69c21b6cffcf042da981c6d371dd643b0eb33bc7e2bc39f2498f3bca2032413d",
-	"park_defs.DEFS": "e7b183890436cf5fb1bd9c4dcd5e554fbbba1292d6c48685724db8988a69f2fa",
+	"alpha_defs.DEFS": "803b1dbeb79e1b6fce096b9ed4049cc0e1d2ce4ca4481ef5303eb28fcf1440b9",
+	"park_defs.DEFS": "6ce62537187be08a785be8515e455b7c29ecd8cc4930db1eb66d2c2e1b2e1587",
 	"slice_defs.DEFS": "b989f790856077878ed3920909c48714f921fd9c5faab0331e2aa998c9977c35",
 	"roster.ROWS": "beff8219a4d97ceb5b9d4268d6583f52b37a09fbdd8dc88b11352195d6d702f6",
 	"pockets.ROWS": "2fc34b7178ddf70aec2e9853133accb38aeba7e5f3deba47191a5027b29dc843",

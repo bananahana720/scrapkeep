@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Cams := preload("res://tools/capture_cameras.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -213,7 +214,7 @@ func _run() -> void:
 			rest.name = isolated.name + "Rest"
 			rest.mesh = filter_mesh(isolated.mesh, isolated.global_transform, aabb_arg, true)
 			rest.transform = isolated.transform
-			rest.layers = isolated.layers
+			PictureLayers.put(rest, isolated.layers)
 			isolated.get_parent().add_child(rest)
 		isolated.mesh = filter_mesh(isolated.mesh, isolated.global_transform, aabb_arg)
 	var plan := {}

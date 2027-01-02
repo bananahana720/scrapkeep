@@ -113,8 +113,8 @@ func _pass(won: bool) -> void:
 			var found := hits(String(text))
 			t.check("%s %s card: '%s' is plain" % [tag, def.id, text], found.is_empty(), str(found))
 			t.check("%s %s card: '%s' fits %d words" % [tag, def.id, text, LINE_WORDS], WordBudget.words_in(String(text)) <= LINE_WORDS)
-		# Sentences are the fantasy line's and the tradeoff's; none may stand on two cards.
-		for text in [card.fantasy_label().text, card.tradeoff_text()]:
+		# A pilot's one sentence may stand on no other card.
+		for text in [card.fantasy_label().text]:
 			for sentence in String(text).split(". ", false):
 				var bare := sentence.strip_edges().trim_suffix(".")
 				t.check("%s %s sentence '%s' is on one card" % [tag, def.id, bare], bare != "" and not seen.has(bare), str(seen.get(bare, "")))

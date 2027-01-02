@@ -16,3 +16,6 @@ PF-11 Import settings: Godot default scene import; .glb.import is generated and 
 PF-12 Review record: Cycles stills from each recipe's --stills option; independent review in the PR.
 PF-13 Gating: Andrew plays once at the end of wave 21.
 PF-15 Naming: lower snake case, <kind>.glb.
+The dam hand (weir_keeper.glb) and the prospector (prospector.glb) are the exceptions to PF-03, PF-04 and PF-07: their skins were generated with Tripo
+      H3.5 from pictures made there, and are kept in tools/blender/ambient/skins/. Each wears three pictures (colour, normals, and shade with roughness
+      and metal) in place of vertex colours. The prospector's pan and hammer are drawn by hand.

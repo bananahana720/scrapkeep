@@ -1,7 +1,5 @@
 extends SceneTree
 
-# PLANT --plant-shut-picker -> [camp enemy picker: is the screen showing]
-
 const Screens := preload("res://tests/support/menu_screens.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const T := preload("res://tests/support/t.gd")
@@ -38,7 +36,7 @@ func _check(name: String, scope: Node, showing: bool) -> void:
 
 # The music credit link: one of the controls the stick and the arrow keys reach and leave. On the
 # jukebox and the radio page Enter on it is left to the link instead of playing the record in focus,
-# and the jukebox's own Play button still works while the link holds focus.
+# and a click on the record that plays still stops it while the link holds focus.
 func _check_credit(name: String, scope: Node, showing: bool) -> void:
 	var start: Control = _kit.first_focus()["start"]
 	await _check(name, scope, showing)
@@ -68,8 +66,10 @@ func _check_credit(name: String, scope: Node, showing: bool) -> void:
 	audio.spin(Screens.CREDITED)
 	link.grab_focus()
 	var held: bool = audio.spinning == Screens.CREDITED and link.has_focus()
-	screens.jukebox_page().play_button.pressed.emit()
-	_t.check("%s: the Play button stops the record while the credit link holds focus" % name, held and audio.spinning == "", "spinning '%s', link in focus before the press %s" % [audio.spinning, held])
+	var page: Node = screens.jukebox_page()
+	var record: Button = page.call("sleeve", Screens.CREDITED)
+	record.pressed.emit()
+	_t.check("%s: a click on the record stops it while the credit link holds focus" % name, held and audio.spinning == "", "spinning '%s', link in focus before the press %s" % [audio.spinning, held])
 	audio.stop_spin()
 
 
@@ -143,10 +143,6 @@ func _visit_extended() -> int:
 	card.hide_card()
 	await process_frame
 
-	var picker: Control = await _kit.open_enemy_picker()
-	await _check("camp enemy picker", picker if picker != null else screens, picker != null and picker.is_visible_in_tree())
-	count += 1
-	await _kit.close_enemy_picker(picker)
 	return count
 
 

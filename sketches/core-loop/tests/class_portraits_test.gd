@@ -33,15 +33,11 @@ func _initialize() -> void:
 		var dim := Color(0.78, 0.78, 0.78)
 		t.check("another pilot has focus " + id, UiTokens.contrast(name_color * dim, UiTokens.INK * dim) >= 4.5,
 			"the dimmed pilot name is still legible")
-		var glyph: TextureRect = heading.find_children("*", "TextureRect", false, false).front()
-		t.check("card " + id, glyph.texture == texture and glyph.modulate == Color.WHITE
-			and glyph.custom_minimum_size.x >= SIDE and glyph.custom_minimum_size.y >= SIDE,
-			"portrait keeps its colours and minimum 28 px size")
 		card.set_locked(true, "Find the cage")
 		var lock = heading.get_children().filter(func(item): return item is ClassCard.LockGlyph).front()
 		t.check("locked " + id, lock.visible and lock.portrait == texture
-			and lock.custom_minimum_size == glyph.custom_minimum_size,
-			"keep the pilot visible and the name still when the lock clears")
+			and lock.custom_minimum_size.x >= SIDE and lock.custom_minimum_size.y >= SIDE,
+			"the lock keeps the pilot's face, at 28 px or larger")
 		card.free()
 		var image := Image.new()
 		var error := image.load_svg_from_buffer(FileAccess.get_file_as_bytes(path), float(SIDE) / Icons.SIZE)

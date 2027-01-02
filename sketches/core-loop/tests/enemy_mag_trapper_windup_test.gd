@@ -14,6 +14,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const MagTrapper := preload("res://src/combat/mag_trapper.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
+const MachineBones := preload("res://src/presentation/machine_bones.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const T := preload("res://tests/support/t.gd")
 const HOIST := 1.4
@@ -32,7 +33,7 @@ const SEAT_TOLERANCE := 0.05
 const CENTRE_TOLERANCE := 0.1
 const FLOAT_PLANT := 0.5
 # The crew machine's ratchet has the disc at the top at this share of the warning and holds it there.
-const COCKED := MachineBody.COCKED * (1.0 - (1.0 - MachineBody.PULL) / MachineBody.TEETH)
+const COCKED := MachineBones.COCKED * (1.0 - (1.0 - MachineBones.PULL) / MachineBones.TEETH)
 # It has weight: after a broken wind-up its arm needs this long to lie still again.
 const MACHINE_REST_S := 1.0
 

@@ -1257,3 +1257,47 @@ export function lintEventRows(events, kinds) {
       ),
   ];
 }
+
+const FUNC_LINE = /^(\t*)(?:static\s+)?func\s+\w/;
+const HEADER_END = /\)\s*(?:->[^:]*)?:/;
+const COPY_MIN_LINES = 10;
+
+function functionBodies(text) {
+  const lines = text.split("\n");
+  const bodies = [];
+  for (let i = 0; i < lines.length; i++) {
+    const head = lines[i].includes("func") && FUNC_LINE.exec(lines[i]);
+    if (!head) continue;
+    let end = i;
+    while (end < lines.length - 1 && !HEADER_END.test(codeOfLine(lines[end]))) end++;
+    const body = [];
+    for (let j = end + 1; j < lines.length; j++) {
+      const code = codeOfLine(lines[j]).trim();
+      if (!code) continue;
+      let indent = 0;
+      while (lines[j].charCodeAt(indent) === 9) indent++;
+      if (indent <= head[1].length) break;
+      body.push("\t".repeat(indent - head[1].length) + code.replace(/[ \t]+/g, " "));
+    }
+    if (body.length >= COPY_MIN_LINES) bodies.push({ line: i + 1, body: body.join("\n") });
+  }
+  return bodies;
+}
+
+export function lintCopiedFunctions(files) {
+  const first = new Map();
+  const findings = [];
+  for (const { path: file, text } of [...files].sort((a, b) => (a.path < b.path ? -1 : 1)))
+    for (const { line, body } of functionBodies(text)) {
+      const at = first.get(body);
+      if (!at) first.set(body, `${file}:${line}`);
+      else
+        findings.push({
+          rule: "L83",
+          path: file,
+          line,
+          message: `the same function stands in ${at}; share it`,
+        });
+    }
+  return findings;
+}

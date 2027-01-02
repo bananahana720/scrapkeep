@@ -92,8 +92,6 @@ func _roster(hz: int) -> void:
 			unit.holds = holds
 		if unit.has_method("holds_partner") or unit.has_method("standing_crew"):
 			game.combat.spawn_enemy("chaser", at + Vector3.FORWARD * 4.0)
-		if unit.has_method("assign"):
-			unit.assign("hatch", at + Vector3.LEFT * 10)
 	t.check("found solid enemies", not probes.is_empty())
 	await physics_frame
 	await physics_frame

@@ -48,6 +48,7 @@ const TradePockets := preload("res://src/world/trade_pockets.gd")
 const GATE_CHOICES := 2
 # The rarities of the part that a second and a third ring add.
 const OVERTIME_TABLES := [["rare"], ["rare", "relic"]]
+const OVERTIME_ACTIVES := ["rare", "relic"]
 const SHELL_SCRAP_PER_HP := 5.0
 const SHELL_AIR_FACTOR := 0.75
 const RIVETED_SHELL := "riveted_shell"
@@ -1746,6 +1747,9 @@ class OvertimeDraw:
 	var stage := 0
 	var panel := ""
 	var parts: Array[String] = []
+	# What the third ring puts in the active slot, or nothing.
+	var active := ""
+	var whole := false
 
 	func _init(from: RandomNumberGenerator, at_stage: int, pilot: String) -> void:
 		rng = from
@@ -1759,6 +1763,22 @@ func _overtime_part(drawn: OvertimeDraw, nth: int) -> String:
 	return String(picks[0]) if not picks.is_empty() else ""
 
 
+# One that has come into the pilot's hands since it was shown is swapped for another.
+func _overtime_active(drawn: OvertimeDraw) -> String:
+	if not drawn.whole:
+		drawn.whole = true
+		drawn.active = active_offer_for_channel("vault", OVERTIME_ACTIVES, drawn.rng, true)
+	var rack: Object = active_rack()
+	if rack == null:
+		return ""
+	var held: Array = rack.call("held")
+	if drawn.active == "" or ActiveOffers.active_of(drawn.active) not in held:
+		return drawn.active
+	var rows: Dictionary = rack.call("rows")
+	var others := ActiveOffers.pool(rows, OVERTIME_ACTIVES, held)
+	return ActiveOffers.offer_id(String(others[drawn.rng.randi_range(0, others.size() - 1)])) if not others.is_empty() else ""
+
+
 func _overtime_stage() -> int:
 	return ctx.flow.stage()
 
@@ -1767,14 +1787,42 @@ func _overtime_stage() -> int:
 func overtime_shapes() -> Array[Array]:
 	if scrapless():
 		return []
-	var hooks: HookRacks = racks
 	var drawn := OvertimeDraw.new(_offer_rng("overtime_%d" % (_overtimes_paid + 1)), _overtime_stage(), _class_id())
 	_overtime_shown = drawn
+	_settle_overtime(drawn)
+	return _overtime_look(drawn)
+
+
+# The shapes anew once what the pot pays has changed, because the pilot got one of the prizes elsewhere. Otherwise nothing.
+func overtime_changed() -> Array[Array]:
+	var drawn := _overtime_shown
+	if drawn == null or drawn.stage != _overtime_stage():
+		return []
+	var parts := drawn.parts.duplicate()
+	var active := drawn.active
+	_settle_overtime(drawn)
+	return _overtime_look(drawn) if parts != drawn.parts or active != drawn.active else ([] as Array[Array])
+
+
+# Draws what is missing for so many rings and swaps what would no longer help.
+func _settle_overtime(drawn: OvertimeDraw, rings := OVERTIME_TABLES.size() + 1) -> void:
+	for i in mini(rings - 1, OVERTIME_TABLES.size()):
+		if i >= drawn.parts.size():
+			drawn.parts.append(_overtime_part(drawn, i))
+		elif drawn.parts[i] != "" and (Parts.stacked_out(drawn.parts[i], ctx.run.parts) or Relics.slot_taken(drawn.parts[i], ctx.run.parts)):
+			drawn.parts[i] = _overtime_part(drawn, i)
+	if rings > OVERTIME_TABLES.size():
+		drawn.active = _overtime_active(drawn)
+
+
+func _overtime_look(drawn: OvertimeDraw) -> Array[Array]:
+	var hooks: HookRacks = racks
 	var out: Array[Array] = [[ScrapField.ground_plate(drawn.panel)]]
 	for i in OVERTIME_TABLES.size():
-		drawn.parts.append(_overtime_part(drawn, i))
 		out.append([hooks.hung_mesh(drawn.parts[i])] if drawn.parts[i] != "" else [])
 	out[2].append(hooks.hung_mesh("core"))
+	if drawn.active != "":
+		out[2].append(ActiveOffers.shape_of(ActiveOffers.active_of(drawn.active)))
 	return out
 
 
@@ -1793,12 +1841,8 @@ func overtime_paid(at: Vector3, rings: int, finds: Array = [], in_hand := false)
 		grant_panel(drawn.panel)
 	else:
 		scrap.drop_panel(at, drawn.panel)
-	for i in mini(rings, OVERTIME_TABLES.size() + 1) - 1:
-		if i >= drawn.parts.size():
-			drawn.parts.append(_overtime_part(drawn, i))
-		var part := drawn.parts[i]
-		if part != "" and (Parts.stacked_out(part, ctx.run.parts) or Relics.slot_taken(part, ctx.run.parts)):
-			part = _overtime_part(drawn, i)
+	_settle_overtime(drawn, rings)
+	for part: String in drawn.parts.slice(0, rings - 1):
 		if part != "":
 			ctx.run.add_part(part, "overtime")
 	for rarity in finds:
@@ -1807,9 +1851,8 @@ func overtime_paid(at: Vector3, rings: int, finds: Array = [], in_hand := false)
 			ctx.run.add_part(found[0], "overtime")
 	if rings >= 3:
 		ctx.run.add_core("overtime", at)
-		var active := active_offer_for_channel("vault", ["rare", "relic"], rng, true)
-		if active != "":
-			active_rack().take(active, ctx.player.ball_position())
+		if drawn.active != "":
+			active_rack().take(drawn.active, ctx.player.ball_position())
 
 
 func _rib_mult(at: Vector3) -> float:

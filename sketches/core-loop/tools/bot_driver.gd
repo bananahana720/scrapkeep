@@ -25,6 +25,8 @@ const Requisition := preload("res://src/boss/requisition.gd")
 const Horde := preload("res://src/world/horde.gd")
 const HordeCrowd := preload("res://src/world/horde_crowd.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
+const ClimbThinker := preload("res://tools/bot_climb_thinker.gd")
 const BotKite := preload("res://tools/bot_kite.gd")
 const BotGreat := preload("res://tools/bot_great.gd")
 const BotFairness := preload("res://tools/bot_fairness.gd")
@@ -66,6 +68,9 @@ const ROPE_LONG_TRAM := Vector3(-67, 79, 45)
 const ROPE_END_Y := 85.0
 const ROPE_END_Z := 150.0
 const ROPE_HOME_M := 34.0
+# A ring takes a ball within 60 degrees of its cable. The robot wants 41, and starts so far behind it.
+const WHEEL_ALONG := 0.75
+const WHEEL_RUN_M := 22.0
 const ROPE_TURN_BACK_M := 150.0
 const SENSITIVITY := 0.0022
 const STAGE_LIMIT := 240.0
@@ -316,6 +321,8 @@ var _gate_run_clock := 0.0
 var _gate_on_top := false
 var _island_gates := false
 var _rope_hand: RopeHand
+# Hooks no machine on the way: one drags it off the line it takes.
+var _keeps_to_way := false
 var _rope_cuts := -1
 var _rope_air := 0.0
 var _rope_sails := false
@@ -386,6 +393,8 @@ var _route: Array[Vector3] = []
 var _fight_climb: Array[Vector3] = []
 var _fight_climb_clock := 0.0
 var _climb_cache := {}
+# Only in a drawn game, see bot_climb_thinker.gd.
+var climb_thinker: ClimbThinker
 var _route_lips: Array[Vector3] = []
 var _plate_hand := {}
 var _ignore_walls := false
@@ -535,6 +544,9 @@ func _init(game_ref, policy_name: String, seed_number: int) -> void:
 	class_index = class_index_for(seed_number)
 	rng.seed = hash([policy, seed_number])
 	_tree_rng.seed = hash(["tree", seed_number])
+	# A film takes as long as it takes for each picture, and the same seed has to play the same film.
+	if not AppShell.headless() and Engine.get_write_movie_path().is_empty():
+		climb_thinker = ClimbThinker.new()
 
 
 func start(resume := false) -> void:
@@ -753,6 +765,8 @@ func tick(delta: float) -> bool:
 			if _boss() == null:
 				_end("boss")
 				return true
+	if climb_thinker != null:
+		climb_thinker.step(self)
 	if not flow.in_play():
 		source.hold = {}
 		return false
@@ -1010,6 +1024,8 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_fight_climb = []
 	_fight_climb_clock = 0.0
 	_climb_cache.clear()
+	if climb_thinker != null:
+		climb_thinker.forget()
 	_wander_clock = 0.0
 	_committed = policy == "skipper"
 	_planned = false
@@ -1441,7 +1457,9 @@ func _on_boss_entered() -> void:
 		if live_arena is Node3D and is_instance_valid(live_arena):
 			var centre: Vector3 = (live_arena as Node3D).global_position
 			_climb_cache.clear()
-			_ensure_climb_cache(centre - Vector3(100.0, 0.0, 100.0), centre + Vector3(100.0, 0.0, 100.0))
+			if climb_thinker != null:
+				climb_thinker.forget()
+			_want_climb_map(centre - Vector3(100.0, 0.0, 100.0), centre + Vector3(100.0, 0.0, 100.0))
 
 
 func _boss_hold_note() -> void:
@@ -1537,30 +1555,7 @@ func _roam_on(delta: float) -> void:
 		return
 	match policy:
 		"skipper":
-			var target: Vector3 = game.world.strike_target()
-			var strikes: StrikeField = game.world.strike_field()
-			if strikes != null and _kit("boss_phrase") and _lying_hand(strikes):
-				_goal = "ram the fallen hand"
-				_drive(warden.global_position, null, delta)
-				return
-			if target.is_finite():
-				_goal = "carry lightning"
-				var field: StrikeField = strikes
-				if field != null and field.relay != null and field.relay.active and not _hazards().is_empty() and _kit("boss_phrase"):
-					_through_phrase(target, field.relay.phrase.hanging(), delta)
-					return
-				if field != null and field.relay != null and field.relay.seeking_gap():
-					_drive(target, null, delta, true)
-					return
-				var distance: float = game.player.shown_position().distance_to(target)
-				var approach: float = game.player.planar_velocity().length()
-				# A 46 m/s landing takes much more room to brake than a rolling start.
-				var braking := distance < maxf(24.0, approach * 1.15) and approach > 12.0
-				if field != null and field.carry.seconds_left() <= 0.0 and target != field.carry.needle() \
-						and (distance < 6.0 or braking):
-					source.hold = {"brake_held": true}
-					return
-				_drive(target, null, delta)
+			if _storm_task(warden, delta):
 				return
 			if relay_stake > 0 and _relay_arm(delta):
 				return
@@ -1840,17 +1835,44 @@ func _camper(target: Node3D, delta: float) -> void:
 		source.hold["brake_held"] = true
 
 
+# The last park's task: carry the lightning from needle to needle, and ram the hand that fell. False when there is
+# nothing of it to do now.
+func _storm_task(warden: Node3D, delta: float) -> bool:
+	var target: Vector3 = game.world.strike_target()
+	var strikes: StrikeField = game.world.strike_field()
+	if strikes != null and _kit("boss_phrase") and _lying_hand(strikes):
+		_goal = "ram the fallen hand"
+		_drive(warden.global_position, null, delta)
+		return true
+	if target.is_finite():
+		_goal = "carry lightning"
+		var field: StrikeField = strikes
+		if field != null and field.relay != null and field.relay.active and not _hazards().is_empty() and _kit("boss_phrase"):
+			_through_phrase(target, field.relay.phrase.hanging(), delta)
+			return true
+		if field != null and field.relay != null and field.relay.seeking_gap():
+			_drive(target, null, delta, true)
+			return true
+		var distance: float = game.player.shown_position().distance_to(target)
+		var approach: float = game.player.planar_velocity().length()
+		# A 46 m/s landing takes much more room to brake than a rolling start.
+		var braking := distance < maxf(24.0, approach * 1.15) and approach > 12.0
+		if field != null and field.carry.seconds_left() <= 0.0 and target != field.carry.needle() \
+				and (distance < 6.0 or braking):
+			source.hold = {"brake_held": true}
+			return true
+		_drive(target, null, delta)
+		return true
+	return false
+
+
 func _completionist(warden: Node3D, delta: float) -> void:
 	# Walk local jobs on each deck, then take its thrower. A straight
 	# line to a job on a higher deck leads under a vertical cliff.
 	if game.world.strike_field() != null:
 		if not _activity_rushed() and _activity_goal(delta, true):
 			return
-		var target: Vector3 = game.world.strike_target()
-		if target.is_finite():
-			_goal = "carry lightning"
-			_drive(target, null, delta)
-		else:
+		if not _storm_task(warden, delta):
 			_fight(warden, delta)
 		return
 	if _activity_rushed():
@@ -2125,17 +2147,19 @@ func _approach(s, ball: Vector3) -> Vector3:
 	if _climb_for != s.id:
 		_climb_for = s.id
 		_climb.clear()
+		if climb_thinker != null:
+			climb_thinker.take_back("site")
 		_route.clear()
 		if engage_by > ENGAGE_BY:
 			_route = _graph_path(ball, at)
 			if _route.is_empty():
 				_route = _route_to(s, ball)
 		if _route.is_empty() and at.y - ball.y > LEVEL_BAND:
-			_climb = _climb_route_any(ball, at)
+			_ask_way("site", ball, at)
 	while not _route.is_empty() and _flat(ball, _route[0]) < ROUTE_REACHED:
 		_route.pop_front()
 		if _route.is_empty() and at.y - ball.y > LEVEL_BAND:
-			_climb = _climb_route_any(ball, at)
+			_ask_way("site", ball, at)
 	while not _climb.is_empty() and _flat(ball, _climb[0]) < CLIMB_REACHED:
 		_climb.pop_front()
 	_kicker_jump(ball)
@@ -2189,34 +2213,59 @@ func _route_to(s, ball: Vector3) -> Array[Vector3]:
 
 
 func _climb_grid(from: Vector3, to: Vector3) -> Dictionary:
-	var terrain = game.ctx.terrain
+	var g := climb_grid_start(from, to)
+	climb_grid_rows(g, 0, g["hz"])
+	climb_grid_finish(g)
+	return g
+
+
+func climb_grid_start(from: Vector3, to: Vector3) -> Dictionary:
 	var lo := Vector2(minf(from.x, to.x), minf(from.z, to.z)) - Vector2.ONE * CLIMB_PAD
 	var hi := Vector2(maxf(from.x, to.x), maxf(from.z, to.z)) + Vector2.ONE * CLIMB_PAD
 	var nx := int(ceilf((hi.x - lo.x) / CLIMB_STEP)) + 1
 	var nz := int(ceilf((hi.y - lo.y) / CLIMB_STEP)) + 1
-	var hx := 2 * nx - 1
-	var hz := 2 * nz - 1
+	return {"map": _land_now(), "lo": lo, "hi": hi, "nx": nx, "nz": nz, "hx": 2 * nx - 1, "hz": 2 * nz - 1,
+		"half": PackedFloat32Array(), "kickers": [], "mouths": []}
+
+
+# The ground's heights from row `first` up to row `end`, in order.
+func climb_grid_rows(g: Dictionary, first: int, end: int) -> void:
+	var terrain = game.ctx.terrain
+	var lo: Vector2 = g["lo"]
+	var hx: int = g["hx"]
+	var half: PackedFloat32Array = g["half"]
 	var half_step := CLIMB_STEP * 0.5
-	var total := hx * hz
-	var half := PackedFloat32Array()
-	half.resize(total)
+	var from := first * hx
+	var total := (end - first) * hx
+	half.resize(from + total)
 	if terrain.has_method("heights"):
 		var pts := PackedVector2Array()
 		pts.resize(total)
-		for j in hz:
+		for j in range(first, end):
 			var y := lo.y + float(j) * half_step
-			var row := j * hx
+			var row := (j - first) * hx
 			for i in hx:
 				pts[row + i] = Vector2(lo.x + float(i) * half_step, y)
 		var heights: PackedFloat64Array = terrain.heights(pts)
 		for idx in total:
-			half[idx] = heights[idx]
+			half[from + idx] = heights[idx]
 	else:
-		for j in hz:
+		for j in range(first, end):
 			var y := lo.y + float(j) * half_step
 			var row := j * hx
 			for i in hx:
 				half[row + i] = terrain.height(lo.x + float(i) * half_step, y)
+	g["half"] = half
+
+
+# Everything else that the graph needs of the game, so that the graph itself can be made beside it.
+func climb_grid_finish(g: Dictionary) -> void:
+	var lo: Vector2 = g["lo"]
+	var hx: int = g["hx"]
+	var hz: int = g["hz"]
+	var half: PackedFloat32Array = g["half"]
+	var half_step := CLIMB_STEP * 0.5
+	var hi: Vector2 = g["hi"]
 	var kickers := _kickers_within(lo, hi)
 	for k in kickers:
 		var inv: Transform3D = k["inv"]
@@ -2240,7 +2289,13 @@ func _climb_grid(from: Vector3, to: Vector3) -> Dictionary:
 					var kh := xf.origin.y + rise * (local.z + hl) / (2.0 * hl)
 					if kh > half[row + i]:
 						half[row + i] = kh
-	return {"lo": lo, "hi": hi, "nx": nx, "nz": nz, "hx": hx, "half": half, "kickers": kickers}
+		var lip: Vector3 = k["lip"]
+		var land2 := Vector2(lip.x, lip.z) + Vector2(k["dir"].x, k["dir"].z) * KICKER_LAUNCH
+		k["land2"] = land2
+		k["land_y"] = game.ctx.terrain.height(land2.x, land2.y)
+	g["half"] = half
+	g["kickers"] = kickers
+	g["mouths"] = _cable_mouths()
 
 
 static func _edge_unlock_tier(up: float, down: float, slopes: Array) -> Vector2i:
@@ -2311,8 +2366,7 @@ static func _box_connect_kicker(graph: AStar2D, k: Dictionary, lip_id: int, land
 					break
 
 
-func _build_climb_graph(from: Vector3, to: Vector3, g: Dictionary, slopes: Array) -> Dictionary:
-	var terrain = game.ctx.terrain
+static func _build_climb_graph(g: Dictionary, slopes: Array) -> Dictionary:
 	var lo: Vector2 = g["lo"]
 	var nx: int = g["nx"]
 	var nz: int = g["nz"]
@@ -2377,8 +2431,8 @@ func _build_climb_graph(from: Vector3, to: Vector3, g: Dictionary, slopes: Array
 	var lips := {}
 	for k in kickers:
 		var lip: Vector3 = k["lip"]
-		var land2: Vector2 = Vector2(lip.x, lip.z) + Vector2(k["dir"].x, k["dir"].z) * KICKER_LAUNCH
-		var land_y: float = terrain.height(land2.x, land2.y)
+		var land2: Vector2 = k["land2"]
+		var land_y: float = k["land_y"]
 		if land_y > lip.y + CLIMB_LEVEL:
 			continue
 		var lip_id := graph.get_available_point_id()
@@ -2392,7 +2446,8 @@ func _build_climb_graph(from: Vector3, to: Vector3, g: Dictionary, slopes: Array
 		var kd := {"lip": lip, "land2": land2, "land_y": land_y}
 		_box_connect_kicker(graph, kd, lip_id, land_id, lo, nx, nz, hx, half, slopes, deferred)
 	var mouth_disabled := {}
-	for mouth in _cable_mouths():
+	var mouths: Array = g.get("mouths", [])
+	for mouth: Dictionary in mouths:
 		var reach: float = mouth["radius"] + CABLE_CLEAR
 		var top: Vector3 = mouth["at"]
 		for j in range(maxi(0, floori((top.z - reach - lo.y) / CLIMB_STEP)), mini(nz, ceili((top.z + reach - lo.y) / CLIMB_STEP) + 1)):
@@ -2456,37 +2511,86 @@ func _warm_climb_cache() -> void:
 	if game == null or game.ctx == null or game.ctx.terrain == null:
 		return
 	var span := _stage_climb_span()
-	_ensure_climb_cache(span[0], span[1])
+	_want_climb_map(span[0], span[1])
 
 
-func _ensure_climb_cache(from: Vector3, to: Vector3) -> Dictionary:
-	var map = game.ctx.terrain.map()
+func _want_climb_map(from: Vector3, to: Vector3) -> void:
+	if climb_thinker != null:
+		climb_thinker.want_map(self, from, to)
+	else:
+		_ensure_climb_cache(from, to)
+
+
+# The gentlest graph first. Like the search, it touches nothing of the game, so the thinker lets it run beside it.
+static func _build_climb_tiers(g: Dictionary) -> Array:
+	var tiers: Array = []
+	for slope: float in [CLIMB_SLOPE] + CLIMB_SLOPE_RETRY:
+		tiers.append(_build_climb_graph(g, [slope]))
+	return tiers
+
+
+func climb_building(g: Dictionary) -> Callable:
+	return _build_climb_tiers.bind(g)
+
+
+func climb_search(from: Vector3, to: Vector3) -> Callable:
+	return _search_climb.bind(_climb_cache["tiers"], from, to)
+
+
+# The ball has rolled on since the robot asked.
+func climb_from(_asked: Vector3) -> Vector3:
+	var player: PlayerBall = game.player
+	return player.ball_position()
+
+
+func _land_now() -> RefCounted:
+	return game.ctx.terrain.map()
+
+
+# The two corners of the map to make, or nothing when the one we have reaches far enough.
+func climb_need(from: Vector3, to: Vector3) -> Array:
 	var lo_need := Vector2(minf(from.x, to.x), minf(from.z, to.z))
 	var hi_need := Vector2(maxf(from.x, to.x), maxf(from.z, to.z))
-	if not _climb_cache.is_empty() and _climb_cache["map"] == map:
+	if not _climb_cache.is_empty() and _climb_cache["map"] == _land_now():
 		var clo: Vector2 = _climb_cache["lo"]
 		var chi: Vector2 = _climb_cache["hi"]
 		if lo_need.x >= clo.x + 8.0 and lo_need.y >= clo.y + 8.0 and hi_need.x <= chi.x - 8.0 and hi_need.y <= chi.y - 8.0:
-			return _climb_cache
+			return []
 		lo_need = Vector2(minf(lo_need.x, clo.x + CLIMB_PAD), minf(lo_need.y, clo.y + CLIMB_PAD))
 		hi_need = Vector2(maxf(hi_need.x, chi.x - CLIMB_PAD), maxf(hi_need.y, chi.y - CLIMB_PAD))
-	var g := _climb_grid(Vector3(lo_need.x, 0.0, lo_need.y), Vector3(hi_need.x, 0.0, hi_need.y))
-	var slopes := [CLIMB_SLOPE] + CLIMB_SLOPE_RETRY
-	var tiers: Array = []
-	for s in slopes:
-		tiers.append(_build_climb_graph(from, to, g, [float(s)]))
-	_climb_cache = {
-		"map": map,
-		"lo": g["lo"],
-		"hi": g["hi"],
-		"grid": g,
-		"slopes": slopes,
-		"tiers": tiers,
-	}
+	return [Vector3(lo_need.x, 0.0, lo_need.y), Vector3(hi_need.x, 0.0, hi_need.y)]
+
+
+func _ensure_climb_cache(from: Vector3, to: Vector3) -> Dictionary:
+	var need := climb_need(from, to)
+	if not need.is_empty():
+		var corner: Vector3 = need[0]
+		var across: Vector3 = need[1]
+		var g := _climb_grid(corner, across)
+		keep_climb_map(g, _build_climb_tiers(g))
 	return _climb_cache
 
 
-func _decode_climb_ids(ids: PackedInt64Array, built: Dictionary) -> Array[Vector3]:
+func keep_climb_map(g: Dictionary, tiers: Array) -> void:
+	_climb_cache = {"map": g["map"], "lo": g["lo"], "hi": g["hi"], "tiers": tiers}
+
+
+# `who` gets the way up through take_way: at once, or some steps later when a thinker is at work.
+func _ask_way(who: String, from: Vector3, to: Vector3) -> void:
+	if climb_thinker != null:
+		climb_thinker.asks[who] = [from, to]
+	else:
+		take_way(who, _climb_route_any(from, to))
+
+
+func take_way(who: String, way: Array[Vector3]) -> void:
+	if who == "fight":
+		_fight_climb = way
+	else:
+		_climb = way
+
+
+func decode_climb_ids(ids: PackedInt64Array, built: Dictionary) -> Array[Vector3]:
 	var graph: AStar2D = built["graph"]
 	var lifted: Dictionary = built["lifted"]
 	var lips: Dictionary = built["lips"]
@@ -2515,11 +2619,11 @@ func _climb_route(from: Vector3, to: Vector3, slope := CLIMB_SLOPE, grid := {}) 
 		var cache := _ensure_climb_cache(from, to)
 		var built0: Dictionary = (cache["tiers"] as Array)[0]
 		var ids0 := _query_climb_path(built0["graph"] as AStar2D, from, to, built0["mouth_disabled"] as Dictionary)
-		return _decode_climb_ids(ids0, built0)
+		return decode_climb_ids(ids0, built0)
 	var g: Dictionary = _climb_grid(from, to) if grid.is_empty() else grid
-	var built := _build_climb_graph(from, to, g, [slope])
+	var built := _build_climb_graph(g, [slope])
 	var ids := _query_climb_path(built["graph"] as AStar2D, from, to, built["mouth_disabled"] as Dictionary)
-	return _decode_climb_ids(ids, built)
+	return decode_climb_ids(ids, built)
 
 
 func _cable_mouths() -> Array:
@@ -2534,17 +2638,19 @@ func _cable_mouths() -> Array:
 
 
 func _climb_route_any(from: Vector3, to: Vector3) -> Array[Vector3]:
-	var cache := _ensure_climb_cache(from, to)
-	var slopes: Array = cache["slopes"]
-	var tiers: Array = cache["tiers"]
-	for ti in slopes.size():
-		while tiers.size() <= ti:
-			tiers.append(_build_climb_graph(from, to, cache["grid"] as Dictionary, [float(slopes[tiers.size()])]))
-		var built: Dictionary = tiers[ti]
-		var ids := _query_climb_path(built["graph"] as AStar2D, from, to, built["mouth_disabled"] as Dictionary)
-		if not ids.is_empty() or ti == slopes.size() - 1:
-			return _decode_climb_ids(ids, built)
-	return []
+	var tiers: Array = _ensure_climb_cache(from, to)["tiers"]
+	var found := _search_climb(tiers, from, to)
+	return decode_climb_ids(found[0], found[1])
+
+
+# [the points, the graph they are of], of the gentlest graph that has a way.
+static func _search_climb(tiers: Array, from: Vector3, to: Vector3) -> Array:
+	var ids := PackedInt64Array()
+	for built: Dictionary in tiers:
+		ids = _query_climb_path(built["graph"] as AStar2D, from, to, built["mouth_disabled"] as Dictionary)
+		if not ids.is_empty():
+			return [ids, built]
+	return [ids, tiers.back()]
 
 
 func _kickers_within(lo: Vector2, hi: Vector2) -> Array:
@@ -2958,10 +3064,26 @@ func _rope_fight(target: Node3D, delta: float) -> void:
 		_:
 			_goal = "roll to a wheel"
 			var fight: Islands = driver
+			_keeps_to_way = fight != null and (band == null or band.lines_up)
+			if _keeps_to_way:
+				at = before_wheel(ball, at, Islands.WHEELS)
 			if fight != null and fight.threats() > 0 and _kit("boss_phrase"):
 				_through_phrase(at, fight.hanging(), delta)
 			else:
 				_act(at, null, delta)
+			_keeps_to_way = false
+
+
+# Where to roll for the wheel whose ring is at `mouth`: to the ring itself when the ball comes at it about along its
+# cable, or else to a place behind it first. A ring takes no ball that goes through it across the cable.
+static func before_wheel(ball: Vector3, mouth: Vector3, wheels: Array) -> Vector3:
+	for wheel: Dictionary in wheels:
+		if mouth.is_equal_approx(wheel.mouth):
+			var way: Vector3 = wheel.way
+			way = way.normalized()
+			var to := (mouth - ball).slide(Vector3.UP).normalized()
+			return mouth if to.dot(way) >= WHEEL_ALONG else mouth - way * WHEEL_RUN_M
+	return mouth
 
 
 # One line for every rope, every blow and every hit taken, and the whole count in the stage's note.
@@ -3757,7 +3879,7 @@ func _ram_laps(target: Node3D, aim, delta: float) -> void:
 		steer = _fight_way_up(ball, at, delta)
 		_goal += " climb"
 	else:
-		_fight_climb.clear()
+		_drop_fight_way()
 		_fight_climb_clock = 0.0
 	_act(steer, aim, delta, target)
 	_recover_climb = false
@@ -3865,12 +3987,18 @@ func _dips(ball: Vector3, at: Vector3) -> bool:
 func _fight_way_up(ball: Vector3, at: Vector3, delta: float) -> Vector3:
 	_fight_climb_clock -= delta
 	if _fight_climb_clock <= 0.0:
-		_fight_climb = _climb_route_any(ball, at)
+		_ask_way("fight", ball, at)
 		_fight_climb_clock = FIGHT_CLIMB_REPLAN
 	while not _fight_climb.is_empty() and _flat(ball, _fight_climb[0]) < CLIMB_REACHED:
 		_fight_climb.pop_front()
 	_kicker_jump(ball)
 	return at if _fight_climb.is_empty() else _fight_climb[0]
+
+
+func _drop_fight_way() -> void:
+	_fight_climb.clear()
+	if climb_thinker != null:
+		climb_thinker.take_back("fight")
 
 
 func _kicker_jump(ball: Vector3) -> void:
@@ -4068,10 +4196,6 @@ func _fight_posture_boss(boss, delta: float) -> void:
 	if boss.has_method("job"):
 		_fight_mind(boss, target, delta)
 		return
-	var fitter := _open_fitter(boss)
-	if fitter != null:
-		_fight_fitter(fitter, delta)
-		return
 	var part := _open_part(boss)
 	if part != null:
 		_fight_part(part, delta)
@@ -4115,31 +4239,6 @@ func _open_part(boss) -> Node3D:
 		return null
 	var open: Array = boss.weak_open()
 	return boss.weak_part(String(open[-1])) if not open.is_empty() else null
-
-
-func _open_fitter(boss) -> Node3D:
-	if not _weak_go or not boss.has_method("crew") or not boss.has_method("weak_open"):
-		return null
-	var open: Array = boss.weak_open()
-	if open.is_empty():
-		return null
-	var id := String(open[-1])
-	var weak = boss.get("weak")
-	if weak != null and weak.fitters(id) < weak.fit_min:
-		return null
-	for f in boss.crew():
-		if f.point_id != id or f.is_dead():
-			continue
-		if f.fit_state == f.State.FITTING:
-			return f
-	return null
-
-
-func _fight_fitter(fitter: Node3D, delta: float) -> void:
-	_goal = "fitter %s" % fitter.point_id
-	_weak_warden = fitter
-	_harpoon_hand(fitter, delta)
-	_act(fitter.global_position, fitter, delta, fitter)
 
 
 func _fight_part(part: Node3D, delta: float) -> void:
@@ -4639,7 +4738,7 @@ func _on_offers(offers: Array) -> void:
 	var map = game.ctx.terrain.map_for(game.run.stage)
 	_island_gates = map != null and (map.has_method("islands") or game.run.stage == 6)
 	if _island_gates:
-		_fight_climb.clear()
+		_drop_fight_way()
 		_fight_climb_clock = 0.0
 
 
@@ -4715,7 +4814,7 @@ func _to_gate(delta: float) -> void:
 		_goal += " climb"
 	else:
 		_gate_on_top = true
-		_fight_climb.clear()
+		_drop_fight_way()
 		_fight_climb_clock = 0.0
 	if rel.length() < GATE_PROBE_NEAR:
 		target = _gate_round_props(ball_at, target, delta)
@@ -4995,7 +5094,7 @@ func _is_mind_weak_boss() -> bool:
 
 func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true) -> void:
 	var player = game.player
-	if policy == "completionist" and chain_hand_enabled and _chain_phase == "" and fight == null and not player.kit.mounted \
+	if policy == "completionist" and not _keeps_to_way and chain_hand_enabled and _chain_phase == "" and fight == null and not player.kit.mounted \
 			and player.state.grounded and player.verb_ready("harpoon") and not player.kit.hooked and not player.frozen() \
 			and player.abilities.casting == AbilityState.UNSTARTED and _kit("harpoon"):
 		var locked = player.kit.aim.get("body")
