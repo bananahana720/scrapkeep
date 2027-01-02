@@ -406,6 +406,7 @@ var _flow_queue: Array = []
 var _overlay: Label
 var _overlay_until := 0
 var _virtual_usec := 0.0
+var _by_steps := false
 var _ear := TuneEar.new()
 var _pack_ear := TuneEar.new()
 var spinning := ""
@@ -991,6 +992,7 @@ func _on_ready() -> void:
 	sound_ready = true
 	if bakes_ahead:
 		_start_initial_band_bakes()
+	_by_steps = SimClock.ticks
 	_virtual_usec = _transport_usec()
 	if ace_verified() and not SimClock.ticks:
 		engine.band_muted = true
@@ -1998,7 +2000,7 @@ func _pump(virtual_frames := -1) -> void:
 	if _summary_due >= 0 and engine.clock >= _summary_due:
 		_ace_named(summary_row(false), engine.next_beat(), false, false)
 	if not live_output:
-		var now := _transport_usec()
+		var now := _transport_now()
 		var owed := virtual_frames if virtual_frames >= 0 else int((now - _virtual_usec) * Harmony.RATE / 1000000.0)
 		if owed > 0 and (virtual_frames >= 0 or SimClock.ticks or owed >= 384):
 			var requested := mini(owed, 8192)
@@ -2149,6 +2151,15 @@ func _band_players_off_ms() -> float:
 		if p != null and p.playing:
 			worst = maxf(worst, absf(p.get_playback_position() - _ace_stream_seconds(v)) * 1000.0)
 	return worst
+
+
+# When another clock counts the music's time (SimClock.ticks was switched), the music goes on from now.
+func _transport_now() -> int:
+	var now := _transport_usec()
+	if _by_steps != SimClock.ticks:
+		_by_steps = SimClock.ticks
+		_virtual_usec = now
+	return now
 
 
 func _transport_usec() -> int:

@@ -560,6 +560,7 @@ func _print_ring_summary() -> void:
 
 
 func _start() -> void:
+	BotDriver.wall_clock = not _headless_sim()
 	_driver = BotDriver.new(game, _policy, _seed)
 	_driver.ring_policy = _rings
 	if _pilot != "":
