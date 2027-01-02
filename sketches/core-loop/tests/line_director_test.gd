@@ -22,6 +22,8 @@ const ThingRows := preload("res://src/core/thing_rows.gd")
 #   --plant-keeps-farewell  a boss's last word follows the ball from park to park
 #   --plant-no-patience     a crew's word runs out during the fight that felled them
 #   --plant-spent-patience  a word whose patience a fight used up runs out in the quiet after the first words
+#   --plant-no-late-word    after a long quiet a flight or a card still costs a remark its turn
+#   --plant-any-late-word   every remark waits for the landing, whatever it is and whatever happens meanwhile
 #   --plant-any-thing       a line points at a thing that is not there
 #   --plant-any-order       the opening is told in any order
 #   --plant-nobody-first    a pilot's first words wait behind a find like any other line
@@ -215,6 +217,7 @@ func _initialize() -> void:
 	_boss()
 	_arrival()
 	_spent_patience()
+	_late_words()
 	_first_words()
 	_farewell()
 	_scenes()
@@ -262,6 +265,20 @@ class SpentPatience extends Director:
 			and float(_waiting[moment].held) < float(_row_of(moment).get("patient", 0.0))
 
 
+class NoLateWord extends Director:
+	func _long_quiet() -> bool:
+		return false
+
+
+class AnyLateWord extends Director:
+	func _waits_for_landing(moment: String) -> bool:
+		var kept: Dictionary = _waiting[moment]
+		return kept["why"] in ["air", "screen"]
+
+	func _overtaken(_moment: String, _scene: Dictionary) -> bool:
+		return false
+
+
 func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Director:
 	var script = Director
 	var plants := {"--plant-late-look": LateLook, "--plant-old-count": OldCount, "--plant-saves-moments": SavesMoments, "--plant-never-expires": NeverExpires,
@@ -270,7 +287,8 @@ func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Direc
 		"--plant-any-order": AnyOrder, "--plant-nobody-first": NobodyFirst, "--plant-no-marks": NoMarks, "--plant-all-at-once": AllAtOnce,
 		"--plant-any-park": AnyPark, "--plant-no-lead": NoLead, "--plant-old-ties": OldTies,
 		"--plant-driver-only": DriverOnly, "--plant-rests-at-cage": RestsAtCage,
-		"--plant-picks-again": PicksAgain, "--plant-no-patience": NoPatience, "--plant-spent-patience": SpentPatience, "--plant-drops-farewell": DropsFarewell,
+		"--plant-picks-again": PicksAgain, "--plant-no-patience": NoPatience, "--plant-spent-patience": SpentPatience,
+		"--plant-no-late-word": NoLateWord, "--plant-any-late-word": AnyLateWord, "--plant-drops-farewell": DropsFarewell,
 		"--plant-keeps-farewell": KeepsFarewell, "--plant-keeps-waiting": KeepsWaiting, "--plant-no-boss-gap": NoBossGap, "--plant-drops-the-beat": DropsTheBeat}
 	for plant in plants:
 		if T.plant_active(plant):
@@ -639,6 +657,50 @@ func _spent_patience() -> void:
 @warning_ignore_restore("return_value_discarded")
 
 
+# After a long quiet a remark that stays true waits for the landing or for a card to go, a few seconds and no more.
+func _late_words() -> void:
+	var air := {"aloft": true}
+	var card := {"free": false, "free_fight": false, "free_urgent": false, "free_marks": false}
+	_t.eq("after a long quiet a remark waits for the landing", _after_a_wait("near_miss", 50.0, [[7.0, air]]), ["late"])
+	_t.eq("and for a card to go", _after_a_wait("near_miss", 50.0, [[7.0, card]]), ["late"])
+	_t.eq("but no longer than a few seconds", _after_a_wait("near_miss", 50.0, [[9.0, air]]), [])
+	_t.eq("not when somebody spoke a shorter while ago", _after_a_wait("near_miss", 40.0, [[4.0, air]]), [])
+	_t.eq("not when nobody has spoken in this run", _after_a_wait("near_miss", 50.0, [[4.0, air]], false), [])
+	_t.eq("not a remark that is soon no longer true", _after_a_wait("crew_rammed", 50.0, [[5.0, air]]), [])
+	_t.eq("nor one of a flight that another has followed", _after_a_wait("flight_long", 50.0, [[5.0, air]]), [])
+	_t.eq("not once a fight has begun", _after_a_wait("near_miss", 50.0, [[5.0, air], [0.3, {"aloft": true, "fighting": true}]]), [])
+	_t.eq("not once the ball was hit", _after_a_wait("near_miss", 50.0, [[5.0, air], [0.3, air]], true, true), [])
+	var bout := {"aloft": true, "fighting": true, "boss": "brindle"}
+	_t.eq("a boss's own line waits in its fight too", _after_a_wait("boss_beat", 50.0, [[16.0, bout]], true, false, "brindle"), ["late"])
+
+	var director := _director([_row("one", "near_miss"), _row("two", "flight_long")])
+	director.notice("near_miss")
+	var said := _play(director, 60.0)
+	director.notice("flight_long")
+	said.append_array(_play(director, 0.1))
+	_t.eq("after a long quiet an answer may follow an answer", said, ["one", "two"])
+
+
+# What is said of one moment that comes after `quiet_s` without a word. `parts` are what the ball goes through meanwhile,
+# as [seconds, scene], a blow after the first of them if `blow`; then it has landed and the screen is free.
+func _after_a_wait(moment: String, quiet_s: float, parts: Array, spoken := true, blow := false, speaker := "moss") -> Array:
+	var director := _director([_row("late", moment, speaker)])
+	if spoken:
+		director.spoke(1, 1.0)
+	var said := _play(director, quiet_s)
+	director.notice(moment)
+	var landed := _scene({"boss": speaker if speaker in Director.BOSSES else ""})
+	for i: int in parts.size():
+		var part: Array = parts[i]
+		var seconds: float = part[0]
+		var meanwhile: Dictionary = part[1]
+		if blow and i == 1:
+			director.hit()
+		said.append_array(_play(director, seconds, landed.merged(meanwhile, true)))
+	said.append_array(_play(director, 1.5, landed))
+	return said
+
+
 # Owed first words that are still waiting keep a remark back, and say when they are next.
 func _first_words() -> void:
 	var director := _director([_row("open", "opening", "sable"), _row("far", "flight_long")])
@@ -892,12 +954,12 @@ func _gates() -> void:
 	_t.check("then one again", director.claim_sound(false))
 
 
-# Two answers to what the player did never follow each other.
+# Two answers to what the player did do not follow each other, unless nobody has said anything else for long.
 func _turns() -> void:
 	var director := _director([_row("a", "near_miss"), _row("b", "flight_long"), _row("low", "low_health")])
 	director.notice("near_miss")
 	var said := _play(director, 0.1)
-	_play(director, 90.0)
+	_play(director, 44.0)
 	director.notice("flight_long")
 	said.append_array(_play(director, 0.1))
 	_t.eq("an answer is not followed by an answer", said, ["a"])

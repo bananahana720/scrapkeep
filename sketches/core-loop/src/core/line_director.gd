@@ -27,6 +27,9 @@ const BOSSES := ["brindle", "waking", "mind"]
 const OTHER_SIDE := MomentRows.OTHER_SIDE
 
 const REST_MIN := 30.0
+# Once nobody has said anything for this long, what just happened may wait out a flight or a card, this much longer.
+const LONG_QUIET := 45.0
+const LATE_S := 6.0
 const REST_SPREAD := 16
 const QUIET_ACT := 4
 const HIT_QUIET := 1.0
@@ -171,7 +174,7 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 	if _hushed() and not _held(moment):
 		dropped.emit(moment, "hush")
 	elif MOMENTS.has(moment):
-		_waiting[moment] = {"age": 0.0, "held": 0.0, "detail": detail, "why": UNTRIED}
+		_waiting[moment] = {"age": 0.0, "held": 0.0, "late": 0.0, "detail": detail, "why": UNTRIED}
 
 
 # Chooses a moment's line as it happens, for an owner that has to act on it, and keeps it for the
@@ -332,9 +335,11 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 			_waiting[moment].age = 0.0
 		elif _held_back(moment, scene):
 			_waiting[moment].held += delta
+		elif _waits_for_landing(moment):
+			_waiting[moment].late += delta
 		else:
 			_waiting[moment].age += delta
-		if _waiting[moment].age > float(MOMENTS[moment].wait):
+		if _waiting[moment].age > float(MOMENTS[moment].wait) or _overtaken(moment, scene):
 			dropped.emit(moment, _waiting[moment].why)
 			_waiting.erase(moment)
 	if hushed or not waiting():
@@ -379,6 +384,29 @@ func _look_round(scene: Dictionary) -> void:
 func _held_back(moment: String, scene: Dictionary) -> bool:
 	return float(_waiting[moment].held) < float(MOMENTS[moment].get("patient", 0.0)) \
 		and (scene.get("fighting", false) or scene.get("speaking", false) or first_call_due(scene))
+
+
+# A run's first words are nobody's silence yet.
+func _long_quiet() -> bool:
+	return _since_said >= LONG_QUIET and _since_said < INF
+
+
+# After a long quiet a flight or a card that is up no longer costs a remark its turn. Only what is over and stays true
+# waits so (`keeps`).
+func _waits_for_landing(moment: String) -> bool:
+	var kept: Dictionary = _waiting[moment]
+	var late: float = kept["late"]
+	return _row_of(moment).has("keeps") and _long_quiet() and late < LATE_S and kept["why"] in ["air", "screen"]
+
+
+# Who waited for the landing and met the next fight or a blow on the way has nothing true left to say. A boss does.
+func _overtaken(moment: String, scene: Dictionary) -> bool:
+	var kept: Dictionary = _waiting[moment]
+	var late: float = kept["late"]
+	var age: float = kept["age"]
+	if late <= 0.0 or _row_of(moment).has("boss"):
+		return false
+	return scene.get("fighting", false) or _since_hit < age + late
 
 
 # The quiet that follows a pilot's first words.
@@ -451,7 +479,7 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 		var why := ""
 		if _spent(moment, rule, scene):
 			why = "share"
-		elif _answered and _is_answer(rule):
+		elif _answered and _is_answer(rule) and not _long_quiet():
 			why = "answered"
 		elif owed and (moment == "pair_setup" or rule.get("greeting", false) \
 				or float(_waiting[moment].held) < float(rule.get("patient", 0.0))) \

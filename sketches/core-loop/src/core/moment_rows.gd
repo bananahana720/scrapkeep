@@ -39,6 +39,7 @@ extends RefCounted
 # one offered until it has been heard. carries: its line is chosen as the deed happens, is kept
 # into the next park and no further, and is not checked against where the ball is when it is said.
 # quiet_after: a moment with a gap of its own leaves at least this many seconds after a line of it.
+# keeps: it is over when it is told of and stays true a little longer, so after a long quiet it may wait for the landing.
 # on_ride: said only while water or a high throw takes the ball out of a park, where nobody fights. It sits out no rest, goes down
 # with the ride, and one that was cut off waits for another ride. One too long to be read before
 # a throw ends does not begin. own_story is the next step of what the pilot tells from run to run.
@@ -50,7 +51,7 @@ const ROWS := {
 	"opening": {"rank": 98, "wait": 2.0, "first_call": true, "set_piece": true, "fixed": true, "must_read": true, "to_end": true,
 		"after_arrival": 15.0, "quiet_after": 15.0},
 	"low_health": {"rank": 95, "wait": 10.0, "in_fight": true, "per_act": 1, "set_piece": true, "words": 8},
-	"boss_beat": {"rank": 90, "wait": 12.0, "set_piece": true, "boss": true, "after_hush": true},
+	"boss_beat": {"rank": 90, "wait": 12.0, "set_piece": true, "boss": true, "after_hush": true, "keeps": true},
 	"boss_farewell": {"rank": 91, "wait": 90.0, "set_piece": true, "boss": true, "after_hush": true,
 		"must_read": true, "carries": true, "also": "boss_beat"},
 	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true, "also": "boss_beat"},
@@ -60,7 +61,7 @@ const ROWS := {
 	"first_words": {"rank": 80, "wait": 80.0, "after_arrival": 15.0, "greeting": true},
 	"back_again": {"rank": 70, "wait": 20.0},
 	"same_hole": {"rank": 65, "wait": 4.0},
-	"odd_win": {"rank": 60, "wait": 4.0, "words": 8},
+	"odd_win": {"rank": 60, "wait": 4.0, "words": 8, "keeps": true},
 	"gave_away": {"rank": 55, "wait": 20.0, "earlier_park": true},
 	"cage_thanks": {"rank": 75, "wait": 8.0, "set_piece": true, "alone": true, "named_only": true},
 	"bell_answer": {"rank": 72, "wait": 8.0, "set_piece": true},
@@ -92,8 +93,8 @@ const ROWS := {
 	"floats_left": {"rank": 34, "wait": 4.0, "every": 60.0},
 	"flight_stupid": {"rank": 35, "wait": 2.0, "words": 8},
 	"flight_long": {"rank": 30, "wait": 2.0, "words": 8},
-	"fight_over": {"rank": 36, "wait": 2.0, "every": 75.0, "after_fight": true, "words": 8},
-	"near_miss": {"rank": 20, "wait": 1.5, "every": 60.0, "words": 8},
+	"fight_over": {"rank": 36, "wait": 2.0, "every": 75.0, "after_fight": true, "words": 8, "keeps": true},
+	"near_miss": {"rank": 20, "wait": 1.5, "every": 60.0, "words": 8, "keeps": true},
 	"quiet_long": {"rank": 10, "wait": 2.0, "quiet": true},
 }
 
