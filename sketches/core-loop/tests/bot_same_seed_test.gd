@@ -1,11 +1,14 @@
 extends SceneTree
 # smoke: fixed-fps=90 timeout=120s
+# guards: src/presentation/audio.gd _transport_now
+# guards: tools/bot_driver.gd _repeat_by_seed
+# guards: tools/bot_clock.gd count_steps
 
 # Rule: one seed plays one game wherever a robot is built by hand, with nothing else set (BotDriver._repeat_by_seed). Two
 # games with the same seed are the same in every step: the run's seed, the dice, the ball and the music's clock, which
 # followed the machine. Another seed is another game. A caller's own run seed and wall_clock = true are left alone.
 # A robot that comes some steps after its game finds music that ran by the machine's clock. From then on it runs by steps
-# as well, and it does not stand still until they catch up (audio.gd clock_changed).
+# as well, and it does not stand still until they catch up (audio.gd _transport_now).
 
 const Game := preload("res://src/game.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")

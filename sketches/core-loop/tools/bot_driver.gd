@@ -1,9 +1,6 @@
 extends RefCounted
 
-const Audio := preload("res://src/presentation/audio.gd")
-const Presentation := preload("res://src/presentation/presentation.gd")
-const AppShell := preload("res://src/core/app_shell.gd")
-const SimClock := preload("res://src/core/sim_clock.gd")
+const BotClock := preload("res://tools/bot_clock.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const StrikeField := preload("res://src/world/events/strike_field.gd")
 const LIES_NEAR_M := 45.0
@@ -548,14 +545,8 @@ func _init(game_ref, policy_name: String, seed_number: int) -> void:
 # One seed plays one game: the run draws its luck from the seed, and time is counted in steps, not by the clock of the
 # machine. A caller that gives the run a seed of its own keeps it, and a drawn game keeps the real clock.
 func _repeat_by_seed() -> void:
-	if AppShell.headless() and not wall_clock and not SimClock.ticks:
-		SimClock.ticks = true
-		# A robot that comes some steps after its game finds music that ran by the machine's clock.
-		if "presentation" in game and game["presentation"] is Presentation:
-			var presentation: Presentation = game["presentation"]
-			var audio: Audio = presentation.audio
-			if audio != null:
-				audio.clock_changed()
+	if not wall_clock:
+		BotClock.count_steps()
 	# A test's stand-in has a run of another kind.
 	if "run" in game and game["run"] is RunState:
 		var run: RunState = game["run"]
