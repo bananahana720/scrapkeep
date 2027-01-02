@@ -2,7 +2,7 @@ extends RefCounted
 
 const Forge := preload("res://src/combat/creature_forge.gd")
 const Kit := preload("res://src/combat/enemy_model_kit.gd")
-const Geo := preload("res://src/combat/projectile.gd")
+const Geo := preload("res://src/core/craft_prop_meshes.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const STONES := 14
 const EARTH_CLODS := 8
@@ -108,11 +108,11 @@ func _clod() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_color(Color(0.085, 0.105, 0.130, 0.0))
-	Geo.add_bevel_cyl(surface, Vector3.DOWN * 0.14, 0.44, 0.49, 0.46, 5, 0.06)
+	Geo.bevel_cyl(surface, Vector3.DOWN * 0.14, 0.44, 0.49, 0.46, 5, 0.06)
 	surface.set_color(Color(1.0, 0.44, 0.06, 1.0))
-	Geo.add_bevel_cyl(surface, Vector3.UP * 0.095, 0.47, 0.41, 0.075, 5, 0.0)
+	Geo.bevel_cyl(surface, Vector3.UP * 0.095, 0.47, 0.41, 0.075, 5, 0.0)
 	surface.set_color(Color(0.145, 0.175, 0.210, 0.0))
-	Geo.add_bevel_cyl(surface, Vector3(0.04, 0.28, -0.02), 0.42, 0.18, 0.34, 5, 0.05)
+	Geo.bevel_cyl(surface, Vector3(0.04, 0.28, -0.02), 0.42, 0.18, 0.34, 5, 0.05)
 	return surface.commit()
 
 
