@@ -162,14 +162,15 @@ static func attach_held(thing: Node3D) -> Node:
 
 # `part` hangs on the post and is seen as long as the post is.
 static func fix_to_post(post: Node3D, part: Node3D) -> void:
-	var ctrl := post.get_node_or_null(^"PostFade")
-	if ctrl != null:
-		ctrl._take(part)
+	_join(post.get_node_or_null(^"PostFade"), part)
 
 
 # `part` stands on the hoop, and is seen and dark as long as the hoop is.
 static func fix_to_hoop(ring: Node3D, part: Node3D) -> void:
-	var ctrl := ring.get_node_or_null(^"HoopFade")
+	_join(ring.get_node_or_null(^"HoopFade"), part)
+
+
+static func _join(ctrl: Node, part: Node3D) -> void:
 	if ctrl != null:
 		ctrl._take(part)
 
