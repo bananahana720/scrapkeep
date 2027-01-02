@@ -62,7 +62,8 @@ without this account's files.
   --whole              run every game test of the finished pull requests in short parts, then of the trunk; a red counts
                        when it comes twice and the trunk under the branch passes. Needs a <folder> of its own
   --parts <k,../n>     with --whole: play only every n-th part, from the k-th on, so that several computers share one
-                       commit; 0,1/3 on the one and 2/3 on the other play all. Each posts for its own parts
+                       commit; 0,1/3 on the one and 2/3 on the other play all. Each posts for its own parts.
+                       Without --whole let only one computer test a repository: all post to the same status
   --ac-only            start nothing while this computer runs on its battery
 
 In <folder>: a file named "off" pauses it; mirror.git holds the commits, packages the npm packages of the trunk, and work
@@ -136,6 +137,10 @@ export function myParts(text = "0/1") {
 // quirk: a batch is joined next, so its answer is worth the most.
 // quirk: what has begun is finished, or hourly pushes would leave every run without an answer.
 export const isBatch = (title) => /^Batch\b/i.test(title ?? "");
+
+// quirk: a run begun before shares were kept dealt its tests out another way. Finished now, it would leave some out.
+export const keptRuns = (runs) =>
+  Object.fromEntries(Object.entries(runs).filter(([, run]) => run.done || run.share));
 
 export function pickRun(pulls, { runs = {}, ...options }) {
   const now = options.now ?? Date.now();
@@ -426,6 +431,7 @@ function parseFlags(argv) {
   }
   flags.slots = Number(flags.slots);
   if (flags.only) flags.only = Number(flags.only);
+  if (flags.parts && !flags.whole) throw new Error("--parts needs --whole");
   myParts(flags.parts);
   if (!/^[\w.-]+\/[\w.-]+$/.test(flags.repo ?? "") || !flags.dir || !flags.godot)
     throw new Error("--repo, --dir and --godot are needed; see --help");
@@ -671,7 +677,7 @@ function makeTester(flags) {
   const wholeFile = path.join(dir, "whole.json");
   const readRuns = () => {
     try {
-      return JSON.parse(readFileSync(wholeFile, "utf8"));
+      return keptRuns(JSON.parse(readFileSync(wholeFile, "utf8")));
     } catch {
       return {};
     }
@@ -695,7 +701,7 @@ function makeTester(flags) {
     const commits = pull.number ? fetchMerge(pull) : { merge: sha, trunk: sha };
     git("update-ref", `${RUN_REFS}/${sha}`, commits.merge);
     const { number, title } = pull;
-    const share = flags.parts;
+    const share = flags.parts ?? "0/1";
     return { ...commits, number, title, share, onTrunk: !number, parts: {}, tries: {} };
   };
 

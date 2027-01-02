@@ -18,6 +18,7 @@ import {
   PARTS,
   PICK,
   WHOLE_CONTEXT,
+  keptRuns,
   myParts,
   nextPart,
   nodeFolder,
@@ -138,6 +139,21 @@ test("all parts together hold every test once, and bots stay with the bots", () 
     });
     assert.deepEqual(played.sort(), [...names].sort());
   }));
+
+test("an unfinished run that does not say its share is begun anew", () => {
+  const runs = { a: { parts: {} }, b: { parts: {}, share: "0/1" }, c: { done: true } };
+  assert.deepEqual(Object.keys(keptRuns(runs)), ["b", "c"]);
+});
+
+test("shares are refused where every computer would post to one status", () => {
+  const argv = ["scripts/branch-tester.mjs", "--repo", "o/r", "--dir", "/nowhere", "--godot", "/none"];
+  const said = spawnSync(process.execPath, [...argv, "--parts", "0/2"], {
+    cwd: REPO_ROOT,
+    encoding: "utf8",
+  });
+  assert.notEqual(said.status, 0);
+  assert.match(said.stderr, /--parts needs --whole/);
+});
 
 test("a begun batch is finished first, then the newest batch, then the rest", () => {
   const batch = (number, hour) =>
