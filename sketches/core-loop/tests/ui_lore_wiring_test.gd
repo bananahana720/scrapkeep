@@ -3,7 +3,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const GreetingRows := preload("res://src/core/greeting_rows.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Codex := preload("res://src/core/codex.gd")
 const Push := preload("res://tests/workshop/push.gd")
@@ -138,11 +137,11 @@ func _physics_process(_delta: float) -> bool:
 				_game.presentation.flourish.stop_all()
 				_next("new_run")
 				return false
-			_report("the next run greets with the next words", _said(GreetingRows.again("1-1", 2)), _bubble.text)
+			_report("new run restores exchange", _said(spillway[0]), _bubble.text)
 			_report("note survives new run", _game.notes.note_entries().any(func(row): return row.id == _lines("1-1", "field_note")[0].id), "saved codex id remains known")
 			var warden_intro: Dictionary = _lines("1-1", "intro")[0]
 			_game.flow._read_sighting(_game.flow._warden_at)
-			_report("a Warden sighted during the entry exchange waits it out", _said(GreetingRows.again("1-1", 2)), _bubble.text)
+			_report("a Warden sighted during the entry exchange waits it out", _said(spillway[0]), _bubble.text)
 			_bubble.dismiss_exchange()
 			_report("Warden sighting shows the Warden intro before the fight", _bubble.visible and _bubble.text == String(warden_intro["text"]), _bubble.text)
 			_game.flow._engage()

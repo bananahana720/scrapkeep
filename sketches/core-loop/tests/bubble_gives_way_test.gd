@@ -49,7 +49,8 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #   G1-G3  no quiet line begins in the gap between two attacks: it waits for a breath after a fight
 #          and after a warning on the ground, a danger call excepted
 #   G4-G5  a greeting that warnings take down starts over once, and not again
-#   G6     the next run greets the same park with other words
+#   G6-G7  a park greets with its first words until it was reached in an earlier run, and then with others
+#   G8     each line of a greeting may come back once, not the greeting as a whole
 #   F1-F2  a find that waits for the screen has it before any line, a danger call and a pilot's first
 #          words excepted
 #   B1     a boss's name card introduces them: no written line beside it, and the line after it
@@ -747,24 +748,48 @@ func _greeting_under_warnings() -> void:
 		back.append(_bubble.visible and _bubble.text == line)
 	_t.check("G4 a greeting goes down for a warning and starts over after it", up and back[0], "down for each %s, back %s" % [up, back])
 	_t.check("G5 taken down again it is over", not back[1] and not back[2], "back %s" % [back])
+	_bubble.stand_down()
+	_breathe()
+	_hello()
+	_bubble._process(DT)
+	_warn_and_breathe()
+	_press("cl_interact")
+	var second: String = _bubble.text
+	_warn_and_breathe()
+	_t.check("G8 the next line may come back once as well", second != line and second != "" and _bubble.visible and _bubble.text == second, "second '%s', now '%s'" % [second, _bubble.text])
 
 
-# guards: src/ui/moss_bubble.gd _run_no
+func _warn_and_breathe() -> void:
+	var mark := Node.new()
+	mark.add_to_group(Threat.GROUP)
+	_game.add_child(mark)
+	_bubble._process(DT)
+	mark.free()
+	_breathe()
+
+
+# guards: src/ui/moss_bubble.gd _visits
 func _greets_anew() -> void:
 	var memory: Dictionary = _game.ctx.lines.memory
-	var was: int = memory.runs
+	var was: Dictionary = memory.before
+	var place := String(_game.ctx.stages.of(_game.run.stage)["map"])
+	var stages: Object = _game.ctx.stages
+	var zone := "%d-%d" % [stages.world_of(_game.run.stage), stages.local(_game.run.stage)]
 	var said := {}
-	for run_no: int in [1, 2, 3]:
+	for visits: int in 3:
 		_bubble.stand_down()
 		_game.ctx.screen_busy.drop_all()
 		_breathe()
-		memory.runs = run_no
+		memory.before = {"runs": 5, "clears": {place: visits}, "deaths": {}}
 		_hello()
 		_bubble._process(DT)
 		said[_bubble.text if _bubble.visible else ""] = true
-	memory.runs = was
+		if visits == 0:
+			var first: Dictionary = LoreRows.ROWS.filter(func(row: Dictionary) -> bool: return row["kind"] == "exchange" and row["zone"] == zone)[0]
+			_t.check("G6 a park that was never reached greets with its first words, whatever run it is", _bubble.text.ends_with(String(first["text"])), _bubble.text)
+	memory.before = was
 	_bubble.stand_down()
-	_t.check("G6 three runs in a row greet with different words", said.size() == 3 and not said.has(""), "%d openings" % said.size())
+	_t.check("G7 three visits are greeted with different words", said.size() == 3 and not said.has(""), "%d openings" % said.size())
 @warning_ignore_restore("unsafe_method_access", "unsafe_property_access", "return_value_discarded")
 
 

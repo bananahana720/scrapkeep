@@ -1,6 +1,6 @@
 extends RefCounted
 # What a park's people call out to whoever has been there before. LoreRows holds the first greeting of a park; from
-# run to run these take turns with it, so that an evening of several runs does not open every park with the same words.
+# visit to visit these take turns with it, so that an evening of several runs does not open every park with the same words.
 
 const AGAIN := {
 	"1-1": [
@@ -24,14 +24,14 @@ const AGAIN := {
 		{"speaker": "Moss", "text": "That wind's got my washing. If a sock fights you, win."},
 	],
 	"3-2": [
-		{"speaker": "Moss", "text": "Gravy held last time. Tonight it's custard. Hurry."},
+		{"speaker": "Moss", "text": "Still storming. Supper's still warm. One of those is my doing."},
 		{"speaker": "Crown crew", "text": "Lightning's back on the beat. Our kettle's joined in."},
 	],
 }
 
 
-# The greeting for the nth run of a save, or an empty one where the park's first greeting is due.
-static func again(zone: String, run_no: int) -> Dictionary:
+# The greeting after so many earlier visits to the park, or an empty one where the park's first greeting is due.
+static func again(zone: String, visits: int) -> Dictionary:
 	var rows: Array = AGAIN.get(zone, [])
-	var turn := posmod(run_no - 1, rows.size() + 1)
+	var turn := posmod(visits, rows.size() + 1)
 	return rows[turn - 1] if turn > 0 else {}

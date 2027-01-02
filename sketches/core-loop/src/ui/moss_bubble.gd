@@ -10,6 +10,7 @@ const Icons := preload("res://src/ui/icons.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
+const LineMemory := preload("res://src/core/line_memory.gd")
 const GreetingRows := preload("res://src/core/greeting_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
@@ -99,7 +100,7 @@ var _exchange_held := false
 var _opener_read := false
 var _leaves_talk := false
 var _greets_for := 0.0
-# A greeting that was taken down starts over once. Taken down again, it is over: the same words a third time are a stutter.
+# A line of a greeting that was taken down starts over once. Taken down again, the greeting is over: a third time is a stutter.
 var _came_back := false
 # Whether the line that was taken down last had been up long enough to be read.
 var _was_read := false
@@ -270,7 +271,7 @@ func _begin_exchange(stage: int, retry := false) -> void:
 	if first_run:
 		_exchange.append(PrologueRows.ROWS[-1])
 	var exchange_id := ""
-	var again := {} if first_run else GreetingRows.again(zone, _run_no())
+	var again := {} if first_run else GreetingRows.again(zone, _visits(stage))
 	if not again.is_empty():
 		_exchange.append(again)
 	for row in [] if first_run or not again.is_empty() else LoreRows.ROWS:
@@ -286,11 +287,11 @@ func _begin_exchange(stage: int, retry := false) -> void:
 	_show_exchange_line()
 
 
-# How many runs this save has begun, this one among them.
-func _run_no() -> int:
+# In how many earlier runs of this save the ball was in this park.
+func _visits(stage: int) -> int:
 	var lines := _lines()
 	var memory: Variant = lines.get("memory") if lines != null else null
-	return int((memory as Dictionary).get("runs", 1)) if memory is Dictionary else 1
+	return LineMemory.visits(memory as Dictionary, String(_game.ctx.stages.of(stage).get("map", ""))) if memory is Dictionary else 0
 
 
 func _zone_of(stage: int) -> String:
@@ -560,6 +561,7 @@ func _show_exchange_line() -> void:
 
 func _advance_exchange() -> void:
 	_exchange_index += 1
+	_came_back = false
 	_opener_read = true
 	if _leaves_talk or _exchange_index >= _exchange.size():
 		_end_exchange()

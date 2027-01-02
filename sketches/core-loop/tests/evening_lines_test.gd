@@ -57,15 +57,15 @@ func _greetings() -> void:
 	for zone: String in first:
 		var heard := {}
 		var bad: Array[String] = []
-		for run_no: int in range(1, RUNS + 1):
-			var again := GreetingRows.again(zone, run_no)
+		for visits: int in RUNS:
+			var again := GreetingRows.again(zone, visits)
 			var row: Dictionary = first[zone] if again.is_empty() else again
 			var words := LoreRows.spoken(row)
 			heard[words] = true
 			# A park's very first greeting has a longer limit of its own.
 			var most := LoreRows.EXCHANGE_LINE_WORD_CAP if again.is_empty() else AGAIN_WORDS
 			if words.split(" ", false).size() > most or LoreRows.voice_of(row) == "":
-				bad.append("run %d" % run_no)
-		_t.eq("%s greets three runs in a row with different words" % zone, heard.size(), RUNS)
+				bad.append("after %d visits" % visits)
+		_t.eq("%s greets on three visits in a row with different words" % zone, heard.size(), RUNS)
 		_t.eq("%s greets in few words and a known voice" % zone, bad, [])
 @warning_ignore_restore("return_value_discarded")

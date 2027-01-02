@@ -140,3 +140,9 @@ static func holes(memory: Dictionary, place: String) -> Array:
 
 static func _is_spot(spot: Variant) -> bool:
 	return spot is Array and spot.size() == 4
+
+
+# In how many earlier runs the player got through `place` or ended there.
+static func visits(memory: Dictionary, place: String) -> int:
+	var before: Dictionary = memory.get("before", {})
+	return int((before.get("clears", {}) as Dictionary).get(place, 0)) + int((before.get("deaths", {}) as Dictionary).get(place, 0))
