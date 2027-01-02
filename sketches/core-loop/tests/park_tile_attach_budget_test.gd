@@ -138,8 +138,7 @@ func _run() -> void:
 	while finish.phase == ParkTerrain.Phase.ATTACHING and calls < 8:
 		finish._attach_step(-1)
 		calls += 1
-	t.check("the landing's finish rebuilds every map without a wait", finish.terrain3d.data.calls == [2, 0, 1] and finish.phase == ParkTerrain.Phase.READY and calls == ParkTerrain.MAP_TYPES.size(), "%d calls" % calls)
-	t.check("the rock colours go out once more, after the last map", surface.sent_after == [ParkTerrain.MAP_TYPES.size()], str(surface.sent_after))
+	t.check("the landing's finish rebuilds every map without a wait, then sends the rock colours once more", finish.terrain3d.data.calls == [2, 0, 1] and finish.phase == ParkTerrain.Phase.READY and calls == ParkTerrain.MAP_TYPES.size() and surface.sent_after == [calls], "%d calls, rock colours sent after %s" % [calls, surface.sent_after])
 	finish.queue_free()
 
 	# The real add-on, in a slot no park has used yet and then in the same slot again.
