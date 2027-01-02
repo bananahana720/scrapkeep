@@ -43,8 +43,8 @@ const SWING_FADE := 16.0
 const LATE_TICKS := 2.5
 const TOUCHES_M := 0.12
 # How late a part is follows from what it hangs on, but for these: the teeth close after the screw is up, and a jib far
-# ahead of its hook would drag it through the ground.
-const LATE := {"BurrowTeethL": 1.0, "BurrowTeethR": 1.0, "HookerDavit": 0.8}
+# ahead of its hook would drag it through the ground. The kite strikes with its iron; its tail only trails.
+const LATE := {"KiteIron": 1.0, "BurrowTeethL": 1.0, "BurrowTeethR": 1.0, "HookerDavit": 0.8}
 const MOVES := Vector2(0.01, 0.02)
 # What this one carries is real: the fight steers by the drawn roof and drops it from there. It moves in one piece.
 const IN_ONE := ["prop_crew"]
