@@ -185,7 +185,7 @@ func _rule() -> void:
 		_look(INF)
 		_t.check("%.1f m: gone nearer than its own size" % size, paint.distance_fade_min_distance >= minf(size, LoosePaint.LARGEST_M), str(paint.distance_fade_min_distance))
 		@warning_ignore("return_value_discarded")
-		_t.check("%.1f m: the dotted zone is narrow" % size, paint.distance_fade_max_distance - paint.distance_fade_min_distance <= 0.7, str(paint.distance_fade_max_distance - paint.distance_fade_min_distance))
+		_t.check("%.1f m: no zone of dots" % size, paint.distance_fade_max_distance - paint.distance_fade_min_distance <= 0.1, str(paint.distance_fade_max_distance - paint.distance_fade_min_distance))
 		for arm: float in ARMS:
 			_look(arm)
 			_t.check("%.1f m, ball at %.1f m: whole 1.5 m before it" % [size, arm], paint.distance_fade_max_distance <= arm - LoosePaint.BEFORE_BALL_M + 0.001 and paint.distance_fade_max_distance > paint.distance_fade_min_distance, str(paint.distance_fade_max_distance))
@@ -301,9 +301,10 @@ func _ask(piece: Node3D, views: Array, out: Dictionary) -> void:
 	for arm: float in ARMS:
 		_look(arm)
 		var whole := arm - LoosePaint.BEFORE_BALL_M
-		var gone := minf(minf(size, LoosePaint.LARGEST_M), whole - LoosePaint.BAND_M - LoosePaint.LENS_STEP_M)
 		for view: GeometryInstance3D in views:
 			for paint in _paints(view):
+				var band: float = LoosePaint.SOFT_M if LoosePaint.see_through(paint) else LoosePaint.BAND_M
+				var gone := minf(minf(size, LoosePaint.LARGEST_M), whole - band - LoosePaint.LENS_STEP_M)
 				if gone > 0.0 and Cover.kept(view, paint, gone * 0.98, eye) > 0.0:
 					out.near = "%s drawn %.1f m from the lens, ball at %.1f m, it is %.1f m long" % [view.name, gone, arm, size]
 				if Cover.kept(view, paint, whole, eye) < (Cover.kept(view, paint, FAR_M, eye) if _see_through(paint) else 1.0):

@@ -1,15 +1,19 @@
 extends RefCounted
 # Nothing loose, burst or thrown is drawn nearer to the lens than its own size: a plate that flies along before the lens
-# would be all there is in the picture. The paint thins by the distance, as it does on a machine (WornPaint.LENS_FADE),
-# only a large piece starts further off. The paint does it alone, so nothing is stepped and nothing pops.
+# would be all there is in the picture. The paint ends where a machine's starts to thin (WornPaint.LENS_FADE),
+# only for a large piece further off. The paint does it alone, so nothing is stepped and nothing pops.
 # It never reaches the ball: a piece beside or behind the ball is whole, however near the lens has come.
 # Only the drawing changes: what flies, hits and lies does so as ever.
 
 const WornPaint := preload("res://src/core/worn_paint.gd")
 # Gone nearer than the first figure, whole beyond the second, in metres.
 const LENS_FADE := WornPaint.LENS_FADE
-# Narrow: what stands in it is a sheet of dots.
-const BAND_M := 0.6
+# As good as a clean cut: a broad side that stands in a deeper band is a sheet of dots.
+const BAND_M := 0.05
+# Glass and sparks are see-through and fade without dots, so they may take their time.
+const SOFT_M := 1.75
+# On a shader that blends, for it cannot be asked.
+const BLENDS := &"blends"
 # Whole at the latest this far on the lens side of the ball.
 const BEFORE_BALL_M := 1.5
 # Pieces of nearly one size share a paint, and the lens has to move this much before the paints follow it.
@@ -118,7 +122,7 @@ static func wear_view(view: GeometryInstance3D, size: float) -> void:
 		view.material_override = of(view.multimesh.mesh.surface_get_material(0), more)
 
 
-# What a break leaves behind and the lens can pass through. It lies still, so it thins where a machine does and not by
+# What a break leaves behind and the lens can pass through. It lies still, so it ends where a machine starts to thin and not by
 # its own size.
 static func wear_left(left: Node3D) -> void:
 	for view: GeometryInstance3D in views_of(left):
@@ -203,19 +207,29 @@ static func own(paint: Material, more := 0.0, stays := false) -> void:
 				_thins.erase(id)
 				break
 		_rows = []
-	var whole := minf(LENS_FADE.y + more, _most)
-	_thins[paint.get_instance_id()] = [paint, LENS_FADE.y + more, whole, stays]
+	var far := LENS_FADE.y + more
+	var whole := minf(far, _most)
+	_thins[paint.get_instance_id()] = [paint, far, whole, stays]
 	_thin(paint, whole)
 
 
 # Where this paint thins right now. One that nothing loose wears thins where a machine does.
 static func fade_of(paint: Material) -> Vector2:
 	var row: Array = _thins.get(paint.get_instance_id(), [])
-	return LENS_FADE if row.is_empty() else Vector2(maxf(row[2] - BAND_M, 0.0), row[2])
+	return LENS_FADE if row.is_empty() else Vector2(maxf(row[2] - _band(paint), 0.0), row[2])
+
+
+static func see_through(paint: Material) -> bool:
+	var plain := paint as BaseMaterial3D
+	return paint.has_meta(BLENDS) if plain == null else plain.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
+
+
+static func _band(paint: Material) -> float:
+	return SOFT_M if see_through(paint) else BAND_M
 
 
 static func _thin(paint: Material, whole: float) -> void:
-	var gone := maxf(whole - BAND_M, 0.0)
+	var gone := maxf(whole - _band(paint), 0.0)
 	if paint is BaseMaterial3D:
 		paint.distance_fade_min_distance = gone
 		paint.distance_fade_max_distance = whole
