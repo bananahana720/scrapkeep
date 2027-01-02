@@ -529,7 +529,8 @@ func _shipped_habit() -> void:
 		rig[2].fighting = true
 		_play(rig, 2.0, 0.1)
 	var said: Array = rig[2].lines
-	var _answered: bool = _t.check("the game's own machines answer a habit met twice", said.has("Quit laughing at the signs."), str(said))
+	var answer: String = _shipped_answers().filter(func(row: Dictionary) -> bool: return row["id"] == "fleet.ramp_flipper.trick_repeated.7")[0]["text"]
+	var _answered: bool = _t.check("the game's own machines answer a habit met twice", said.has(answer), str(said))
 
 
 func _bells() -> void:
