@@ -26,7 +26,8 @@ func _process(_delta: float) -> bool:
 	if _ran:
 		return true
 	_ran = true
-	_check_ledger_statuses()
+	_check_ledger_timers_and_heat()
+	_check_ledger_death_and_shred()
 	_check_ledger_exposure_and_pool()
 	_check_status_rig()
 	_check_world_zero_lazy_demotion()
@@ -35,7 +36,7 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-func _check_ledger_statuses() -> void:
+func _check_ledger_timers_and_heat() -> void:
 	var ledger := EnemyCombatLedger.new()
 	var id := 7001
 	ledger.set_primed(id, 5.0)
@@ -47,29 +48,36 @@ func _check_ledger_statuses() -> void:
 	var h1 := ledger.record_heat_hit(id, 10.0)
 	var h2 := ledger.record_heat_hit(id, 10.5)
 	var h3 := ledger.record_heat_hit(id, 11.0)
-	_t.check("ledger: heat progression lights then pays bonus once per cooldown",
-		bool(h1["lit"]) and not bool(h1["bonus"]) and bool(h2["bonus"]) and is_equal_approx(float(h2["mult"]), EnemyCombatLedger.HEAT_BONUS)
-		and not bool(h3["bonus"]) and ledger.is_heated(id, 12.9) and not ledger.is_heated(id, 13.1))
+	_t.eq("ledger: first heat hit lights without bonus", [bool(h1["lit"]), bool(h1["bonus"])], [true, false])
+	_t.eq("ledger: second heat hit pays bonus", [bool(h2["bonus"]), is_equal_approx(float(h2["mult"]), EnemyCombatLedger.HEAT_BONUS)], [true, true])
+	_t.eq("ledger: third hit in cooldown skips bonus", [bool(h3["bonus"]), ledger.is_heated(id, 12.9), ledger.is_heated(id, 13.1)], [false, true, false])
+
+
+func _check_ledger_death_and_shred() -> void:
+	var ledger := EnemyCombatLedger.new()
+	var id := 7002
+	ledger.set_primed(id, 5.0)
+	ledger.set_prow(id, 8.0)
 	ledger.set_mark(id, 20.0)
 	ledger.set_clamped(id, 15.0)
 	ledger.mark_boss_add(id)
 	ledger.mark_pendulum_zapped(id)
 	ledger.record_pulled(id, 10.0)
 	ledger.on_enemy_died(id)
-	_t.check("ledger: on_enemy_died clears death-scoped states",
-		not ledger.is_primed(id, 0.0) and not ledger.prow_staggered(id, 0.0) and not ledger.is_clamped(id, 0.0)
-		and not ledger.is_heated(id, 0.0) and not ledger.is_boss_add(id)
-		and not ledger.is_pendulum_zapped(id) and not ledger.has_any_pulled())
-	_t.check("ledger: on_enemy_died preserves line mark until _hit consumes on kill",
-		ledger.consume_mark_on_kill(id, 19.0) and ledger.entries.is_empty())
+	_t.eq("ledger: on_enemy_died clears death-scoped states",
+		[ledger.is_primed(id, 0.0), ledger.prow_staggered(id, 0.0), ledger.is_clamped(id, 0.0),
+		ledger.is_heated(id, 0.0), ledger.is_boss_add(id), ledger.is_pendulum_zapped(id), ledger.has_any_pulled()],
+		[false, false, false, false, false, false, false])
+	_t.eq("ledger: on_enemy_died preserves line mark until _hit consumes on kill",
+		[ledger.consume_mark_on_kill(id, 19.0), ledger.entries.is_empty()], [true, true])
 	ledger.add_shred(id, 20.0, 10.0, 0.4)
 	_t.near("ledger: shred clamps to plating cap", ledger.shred_of(id), 8.0)
 	ledger.add_shred(id, 20.0, 10.0, 0.4)
 	_t.near("ledger: shred caps at plating", ledger.shred_of(id), 10.0)
 	ledger.clear_all()
-	_t.check("ledger: clear_all resets entries and counters",
-		ledger.entries.is_empty() and not ledger.has_any_shred() and not ledger.has_any_guards()
-		and not ledger.has_any_exposure() and not ledger.has_any_reel_hits())
+	_t.eq("ledger: clear_all resets entries and counters",
+		[ledger.entries.is_empty(), ledger.has_any_shred(), ledger.has_any_guards(), ledger.has_any_exposure(), ledger.has_any_reel_hits()],
+		[true, false, false, false, false])
 
 
 func _check_ledger_exposure_and_pool() -> void:
