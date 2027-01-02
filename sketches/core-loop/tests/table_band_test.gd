@@ -104,6 +104,7 @@ func _run() -> void:
 	await _mode_in_an_ultimates_drop()
 	await _no_gap_after_a_warden()
 	await _the_parks_own_record()
+	await _no_gap_after_the_parks_own_record()
 	quit(t.verdict())
 
 
@@ -564,6 +565,18 @@ func _the_parks_own_record() -> void:
 	table.time_out()
 	_play(audio, 8.0)
 	_eq("and the park after the mode", [audio.ace.mode, audio.ace.table], ["level", ""])
+	await _close(game)
+
+
+# Switched off, that record sounds on until the park's tune is back.
+func _no_gap_after_the_parks_own_record() -> void:
+	var game := _boot()
+	var audio := game.audio
+	_play(audio, 2.5)
+	_check("the park's own Warden record plays outside a mode", audio.radio_play("warden-1-1", "warden-1-1", false))
+	_play(audio, 3.0)
+	audio.radio_release()
+	_eq("no silence after the park's own Warden record", [_silence(audio, 4.0), audio.ace.mode], [0, "level"])
 	await _close(game)
 
 
