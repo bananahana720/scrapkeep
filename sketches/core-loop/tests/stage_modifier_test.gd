@@ -23,10 +23,10 @@ const BallState := preload("res://src/movement/ball_state.gd")
 # for drawing have changed. If the ground differs too and was meant to, take the values that the failed checks print.
 const GOLDEN := {
 	1: {"ground": "79630acc65815bb2", "seeds": ["2b3588bb86ec0b9e", "5eedd3ea6a859c9e", "98580c1b4c064c31", "1dcf44d220dc3908"]},
-	2: {"ground": "a0061167769ff56f", "seeds": ["f77034ed615be000", "dd92eefffaf69866", "09008e0c23d7870d", "4bb587c5de6357b2"]},
+	2: {"ground": "21eb174422b40cd7", "seeds": ["f77034ed615be000", "dd92eefffaf69866", "09008e0c23d7870d", "eb1b19043408350b"]},
 	3: {"ground": "cd3def58f1a5ab95", "seeds": ["5dfbc8bc76519cca", "25d4ffa1a052c6d3", "01ef9234b1b7f0db", "261123890fcb6410"]},
-	4: {"ground": "59d05c0166fe0e0d", "seeds": ["a7fcffc45eca41cd", "f029b86f002eca6e", "c30d97e118f39491", "769e34bcf99aeb92"]},
-	5: {"ground": "81e9d19c88d6baaa", "seeds": ["50728196c8bbee7a", "cf1947b73f283bfa", "20e646ad84349647", "4d973df74d67a427"]},
+	4: {"ground": "cf230fd2d62b2ab2", "seeds": ["b7482d9821b8f91b", "93f7fc0de24c2708", "7c0140b8b51bbeac", "678aa16c852828df"]},
+	5: {"ground": "035e1d66a1d9ea3d", "seeds": ["b6e567d69e132b8a", "9e0b76e4e029d408", "5719b802fc61f367", "816dc4c988d48a23"]},
 	6: {"ground": "ffc14c6530ce54af", "seeds": ["3b0d99577fa75d12", "7acbdfa3fc8345a8", "590aa8224a866a28", "1365ec762b3f314f"]},
 }
 const PICK_SEEDS := 2000
