@@ -235,6 +235,22 @@ water_datum={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+pom_quality={
+"type": "int",
+"value": 2
+}
+pom_depth_scale={
+"type": "float",
+"value": 1.0
+}
+pom_sun_dir={
+"type": "vec3",
+"value": Vector3(0.47, 0.59, -0.66)
+}
+pom_cam_pos={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 
 [threading]
 

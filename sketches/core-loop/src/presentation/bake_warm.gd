@@ -111,6 +111,7 @@ const HitLight := preload("res://src/presentation/hit_light.gd")
 const NoMarks := preload("res://src/presentation/no_marks.gd")
 const StruckCream := preload("res://src/combat/struck_cream.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
+const PbrPomLibrary := preload("res://src/presentation/pbr_pom_library.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
 const CINDER_SHADER := preload("res://assets/materials/dig_stone/cinder.gdshader")
 const CATCH_FLOOR_SHADER := preload("res://assets/materials/highdraft/catch_floor.gdshader")
@@ -1173,6 +1174,8 @@ static func _collect_wave_materials(all_worlds: bool = true) -> Array:
 	out.append({"mat": Indicator.mark_material(false), "box": false})
 	for mat in Flood.warm_materials():
 		out.append({"mat": mat, "box": false})
+	for pom_mat: Material in PbrPomLibrary.warm_materials():
+		out.append({"mat": pom_mat, "box": true})
 	var brick_mat := CampSurfaces.w1_extra_material("brick")
 	if brick_mat != null:
 		out.append({"mat": SecretFronts.brick_batch_material(brick_mat), "box": true, "multimesh": true})

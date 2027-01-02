@@ -16,8 +16,38 @@ const TreeRoom := preload("res://src/presentation/tree_room.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Flora := preload("res://src/world/flora.gd")
+const PbrPomLibrary := preload("res://src/presentation/pbr_pom_library.gd")
 
 const PROP_SHADER_PATH := "res://assets/materials/wog_signal.gdshader"
+const W1_POM_SLOTS: Dictionary = {
+	"brick_infill": {
+		"archetype": "kiln_industrial_brick",
+		"tile_metres": 2.6,
+		"metallic_scale": 0.0,
+		"ao_strength": 0.80,
+		"roughness_scale": 1.0,
+		"specular_strength": 0.32,
+		"pom_self_shadow": 0.72,
+	},
+	"sluice_iron": {
+		"archetype": "salvage_riveted_plate",
+		"tile_metres": 2.8,
+		"metallic_scale": 0.38,
+		"ao_strength": 0.55,
+		"roughness_scale": 0.88,
+		"specular_strength": 0.62,
+		"pom_self_shadow": 0.58,
+	},
+	"penstock_iron": {
+		"archetype": "salvage_riveted_plate",
+		"tile_metres": 4.2,
+		"metallic_scale": 0.42,
+		"ao_strength": 0.60,
+		"roughness_scale": 0.90,
+		"specular_strength": 0.60,
+		"pom_self_shadow": 0.62,
+	},
+}
 const W1_PBR_DIR := "res://assets/textures/pbr/nb3_w1_"
 const W1_PBR_SETS := {
 	"dam_concrete": {"tex": "dam_concrete", "kind_id": 0, "scale": 7.5, "normal_scale": 0.86, "roughness": 0.92, "metallic": 0.0, "tint": Color(1.16, 1.13, 1.09)},
@@ -557,8 +587,40 @@ static func w1_pbr_material(kind: String) -> ShaderMaterial:
 	if kind in W1_POURED_KINDS:
 		_w1_park_mats[kind] = POURED
 		return POURED
+	if W1_POM_SLOTS.has(kind):
+		var pom_mat: ShaderMaterial = _w1_pom_material(kind)
+		if pom_mat != null:
+			_w1_park_mats[kind] = pom_mat
+			return pom_mat
 	_w1_park_mats[kind] = _w1_set_material(kind, _w1_arch_shader())
 	return _w1_park_mats[kind]
+
+
+static func _w1_pom_material(kind: String) -> ShaderMaterial:
+	var slot_raw: Variant = W1_POM_SLOTS.get(kind, {})
+	if not (slot_raw is Dictionary):
+		return null
+	var slot: Dictionary = slot_raw
+	var base: ShaderMaterial = PbrPomLibrary.material(String(slot["archetype"]))
+	if base == null:
+		return null
+	var dup: Resource = base.duplicate(false)
+	if not (dup is ShaderMaterial):
+		return null
+	var mat: ShaderMaterial = dup
+	mat.resource_name = "w1_" + kind
+	mat.set_shader_parameter("tint_color", Color(1.0, 1.0, 1.0, 1.0))
+	mat.set_shader_parameter("use_vertex_color", true)
+	mat.set_shader_parameter("triplanar_mode", true)
+	mat.set_shader_parameter("triplanar_world_space", true)
+	mat.set_shader_parameter("tile_metres", float(slot["tile_metres"]))
+	mat.set_shader_parameter("metallic_scale", float(slot["metallic_scale"]))
+	mat.set_shader_parameter("ao_strength", float(slot["ao_strength"]))
+	mat.set_shader_parameter("roughness_scale", float(slot["roughness_scale"]))
+	mat.set_shader_parameter("specular_strength", float(slot["specular_strength"]))
+	mat.set_shader_parameter("pom_self_shadow", float(slot["pom_self_shadow"]))
+	mat.set_shader_parameter("lens_fade", Vector2(-1.0, 0.0))
+	return mat
 
 
 static func _w1_set_material(kind: String, shader: Shader) -> ShaderMaterial:

@@ -42,6 +42,7 @@ varying vec3 world;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 #include "res://assets/shaders/works_hall.gdshaderinc"
+#include "res://assets/shaders/pbr_pom.gdshaderinc"
 
 void vertex() {
 	size = UV2;
@@ -65,11 +66,13 @@ void fragment() {
 			|| narrow && dot(VERTEX, BINORMAL) > 0.0)) {
 		discard;
 	}
+	vec2 pom_uv_dx = dFdx(UV);
+	vec2 pom_uv_dy = dFdy(UV);
 	vec2 p = UV;
 	float seed = panel.r;
 	bool deck = panel.a > 0.06;
 	float metres = scan_metres[int(scan)];
-	float pixel = max(length(dFdx(UV)), length(dFdy(UV)));
+	float pixel = max(length(pom_uv_dx), length(pom_uv_dy));
 
 	vec3 fall = (VIEW_MATRIX * vec4(0.0, -1.0, 0.0, 0.0)).xyz;
 	float steep = length(vec2(dot(fall, TANGENT), dot(fall, BINORMAL)));
@@ -81,11 +84,37 @@ void fragment() {
 	// Boards lie the same way in both.
 	bool level = steep > 0.7 || scan == 2.0;
 	vec2 b_at = ((level ? p * vec2(-1.0, 1.0) : p.yx * vec2(1.0, -1.0)) + seed * vec2(53.0, 19.0)) / (metres * 1.31);
-	vec4 a = texture(surface_ah, vec3(a_at, scan));
-	vec4 b = texture(surface_ah, vec3(b_at, scan));
+	vec2 pom_a_dx = pom_uv_dx / metres;
+	vec2 pom_a_dy = pom_uv_dy / metres;
+	vec2 pom_b_dx = (level ? pom_uv_dx * vec2(-1.0, 1.0) : pom_uv_dx.yx * vec2(1.0, -1.0)) / (metres * 1.31);
+	vec2 pom_b_dy = (level ? pom_uv_dy * vec2(-1.0, 1.0) : pom_uv_dy.yx * vec2(1.0, -1.0)) / (metres * 1.31);
+
+	float pom_shadow = 1.0;
+	float pom_fade = 0.0;
+	if (!IN_SHADOW_PASS && pom_quality > 0) {
+		float pom_w = pom_distance_fade(length(VERTEX), 18.0, 46.0) * pom_footprint_fade(pixel, 0.012, 0.048);
+		if (pom_w > 0.01) {
+			vec3 pom_nv = normalize(NORMAL);
+			vec3 pom_tv = normalize(TANGENT);
+			vec3 pom_bv = normalize(BINORMAL);
+			vec3 pom_v_ts = pom_project_dir(normalize(VIEW), pom_tv, pom_bv, pom_nv);
+			vec3 pom_sun_v = normalize(mat3(VIEW_MATRIX) * normalize(pom_sun_dir));
+			vec3 pom_l_ts = pom_project_dir(pom_sun_v, pom_tv, pom_bv, pom_nv);
+			PomHit pom_hit = pom_march_array(surface_ah, scan, a_at, pom_a_dx, pom_a_dy, pom_v_ts, pom_l_ts, 0.036, pom_w, 8, 20, 4, 0.72);
+			vec2 pom_dp = (pom_hit.uv - a_at) * metres;
+			a_at = pom_hit.uv;
+			b_at += (level ? pom_dp * vec2(-1.0, 1.0) : pom_dp.yx * vec2(1.0, -1.0)) / (metres * 1.31);
+			pom_shadow = pom_hit.shadow;
+			pom_fade = pom_hit.fade;
+		}
+	}
+
+	vec4 a = textureGrad(surface_ah, vec3(a_at, scan), pom_a_dx, pom_a_dy);
+	vec4 b = textureGrad(surface_ah, vec3(b_at, scan), pom_b_dx, pom_b_dy);
 	float pick = smoothstep(0.42, 0.58, broad.g + (a.a - b.a) * 0.35);
 	vec4 ah = mix(a, b, pick);
-	vec4 nr = mix(texture(surface_nr, vec3(a_at, scan)), texture(surface_nr, vec3(b_at, scan)), pick);
+	vec4 nr = mix(textureGrad(surface_nr, vec3(a_at, scan), pom_a_dx, pom_a_dy),
+			textureGrad(surface_nr, vec3(b_at, scan), pom_b_dx, pom_b_dy), pick);
 	vec2 lean = nr.xy * 2.0 - 1.0;
 	float still = 0.0;
 	if (pick > 0.5) {
@@ -197,12 +226,15 @@ void fragment() {
 	col = mix(col, col * 1.3 + 0.03, chip * 0.5);
 	col *= 1.0 - joint * 0.8;
 
-	NORMAL = normalize(NORMAL + TANGENT * lean.x * 0.9 + BINORMAL * lean.y * 0.9);
-	ALBEDO = col;
+	float pom_ns = mix(0.9, 1.12, pom_fade);
+	NORMAL = normalize(NORMAL + TANGENT * lean.x * pom_ns + BINORMAL * lean.y * pom_ns);
+	ALBEDO = col * mix(1.0, pom_shadow, 0.32 * (1.0 - still));
 	ROUGHNESS = rough;
-	SPECULAR = mix(0.35, 0.75, still);
-	AO = panel.b * mix(0.75, 1.0, ah.a);
-	AO_LIGHT_AFFECT = mix(0.95, 0.2, smoothstep(0.35, 0.7, panel.b));
+	SPECULAR = mix(0.35, 0.75, still) * mix(0.35, 1.0, mix(pom_shadow, 1.0, still));
+	float pom_base_ao = panel.b * mix(0.75, 1.0, ah.a);
+	AO = clamp(pom_base_ao * mix(1.0, pom_shadow, 0.72 * (1.0 - still)), 0.12, 1.0);
+	float pom_base_affect = mix(0.95, 0.2, smoothstep(0.35, 0.7, panel.b));
+	AO_LIGHT_AFFECT = clamp(mix(pom_base_affect, 0.92, (1.0 - pom_shadow) * (1.0 - still)), pom_base_affect, 0.94);
 	float skyward = dot(NORMAL, -fall) * 0.5 + 0.5;
 	EMISSION = col * mix(ground_light, sky_light, skyward) * shade_fill * panel.b;
 	vec3 spot = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
