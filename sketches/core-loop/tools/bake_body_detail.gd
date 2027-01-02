@@ -17,7 +17,7 @@ func _init() -> void:
 		var file := AmbientKinds.steps_file(id)
 		if file.is_empty():
 			continue
-		var mesh := with_steps(AmbientKinds.skin_of(id), float(AmbientKinds.KINDS[id].height_m))
+		var mesh := with_steps(AmbientKinds.skin_of(id), float(AmbientKinds.KINDS[id]["height_m"]))
 		var error := ResourceSaver.save(mesh, file, ResourceSaver.FLAG_COMPRESS)
 		print("%s: %s%s" % [id, DetailChain.steps_of(mesh), "" if error == OK else " NOT SAVED"])
 	quit()
