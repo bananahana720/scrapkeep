@@ -81,7 +81,9 @@ func _run() -> void:
 	world.add_child(floor_body)
 	_player = PlayerBall.new()
 	world.add_child(_player)
-	_player.setup(Tuning.new(), Events.new(), Vector3.UP)
+	var events := Events.new()
+	world.add_child(events)
+	_player.setup(Tuning.new(), events, Vector3.UP)
 	for i in 2:
 		await physics_frame
 	for speed: float in SPEEDS:

@@ -724,6 +724,7 @@ func _smash_hung(reeled: bool, delta: float) -> void:
 	kit.anchor_body = was[1]
 	kit.smash_left = was[2]
 	around.body.free()
+	around.spawner = null
 
 
 # The throw off a smashed machine is the reward for reeling in: along the ball's way, never slower, and nothing to throw
