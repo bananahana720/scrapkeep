@@ -10,10 +10,71 @@ const PaintKeep := preload("res://src/core/paint_keep.gd")
 const NUMBER := 128
 
 
+# This part of a machine is ground to the player, such as the earth it heaps up: it takes the light.
+const GROUND := &"takes_marks"
+
+# This paint is on scenery too, and a ball may ride on that. So a body wears a copy of it.
+const SHARED := preload("res://assets/shaders/craft_master_weathering.gdshader")
+const LINE := "\nstencil_mode write, compare_always, %d;" % NUMBER
+
+static var _lit := {}
+static var _copies := {}
+static var _body_shader: Shader
+
+
+static func reset_for_tests() -> void:
+	_lit.clear()
+	_copies.clear()
+	_body_shader = null
+
+
+# Whether a paint has this look, on a body or on scenery.
+static func is_weathered(shader: Shader) -> bool:
+	return shader == SHARED or (shader != null and shader == _body_shader)
+
+
 # Every paint that this part is drawn with.
 static func mark_part(part: GeometryInstance3D) -> void:
+	if part.get_meta(GROUND, false):
+		return
+	if _weathered(part.material_override):
+		part.material_override = _copy(part.material_override)
+	var view := part as MeshInstance3D
+	if view != null and view.mesh != null:
+		for i in view.mesh.get_surface_count():
+			if _weathered(view.get_active_material(i)):
+				view.set_surface_override_material(i, _copy(view.get_active_material(i)))
 	for paint in paints(part):
 		mark(paint)
+
+
+static func mark_all(body: Node3D) -> void:
+	for part: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false):
+		mark_part(part)
+
+
+# The same shader for what lies on the ground.
+static func for_ground(shader: Shader) -> Shader:
+	if not _lit.has(shader):
+		var made := Shader.new()
+		made.code = shader.code.replace(LINE, "")
+		_lit[shader] = made
+	return _lit[shader]
+
+
+static func _weathered(paint: Material) -> bool:
+	return paint is ShaderMaterial and (paint as ShaderMaterial).shader == SHARED
+
+
+static func _copy(paint: Material) -> Material:
+	if not _copies.has(paint):
+		if _body_shader == null:
+			_body_shader = Shader.new()
+			_body_shader.code = SHARED.code.replace("shader_type spatial;", "shader_type spatial;" + LINE)
+		var made := paint.duplicate() as ShaderMaterial
+		made.shader = _body_shader
+		_copies[paint] = made
+	return _copies[paint]
 
 
 static func paints(part: GeometryInstance3D) -> Array[Material]:

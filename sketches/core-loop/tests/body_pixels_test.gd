@@ -7,6 +7,7 @@ extends SceneTree
 # guards: src/presentation/ink_outline.gd apply
 # PLANT --plant-lit-everywhere -> [the light leaves out what wrote the number]
 # PLANT --plant-bare-machine -> [chaser: no paint of it takes the light], [boom_tender: no paint of it takes the light]
+# PLANT --plant-heap-hides -> [earth that a machine heaps up takes the light]
 
 const T := preload("res://tests/support/t.gd")
 const BodyPixels := preload("res://src/core/body_pixels.gd")
@@ -20,6 +21,8 @@ const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const SlagTongue := preload("res://src/combat/slag_tongue.gd")
 const LaidPart := preload("res://src/combat/laid_part.gd")
+const Requisition := preload("res://src/boss/requisition.gd")
+const MindDress := preload("res://src/boss/mind_dress.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 # The thrown net of src/combat/netcaster.gd is known by this.
@@ -47,6 +50,19 @@ class Ground extends RefCounted:
 		return 0.0
 
 
+class Boss extends Node:
+	func _get(_name: StringName) -> Variant:
+		return null
+
+
+class MindRoom extends Node3D:
+	const PAD_THICK := 1.0
+	const PAD_RADIUS := 8.0
+	var ctx := {"run": {"class_def": null}}
+	var pad := Node3D.new()
+	var warden: Enemy
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -64,6 +80,7 @@ func _run() -> void:
 			await _machine(kind, kit, {"kind": kind})
 	for warden: Dictionary in WARDENS:
 		await _machine("warden " + String(warden.family), BakeWarm.kit_of("warden"), warden.merged({"kind": "warden", "harpoon_anchor": true}))
+	await _bosses()
 	_pilot()
 	_ground()
 	_world.queue_free()
@@ -98,6 +115,39 @@ func _machine(kind: String, kit: Script, spec: Dictionary) -> void:
 	await process_frame
 
 
+func _bosses() -> void:
+	var ship := Requisition.new()
+	_world.add_child(ship)
+	var boss := Boss.new()
+	_world.add_child(boss)
+	ship.build(boss)
+	await process_frame
+	_say_bare("the crane", ship)
+	ship.free()
+	var room := MindRoom.new()
+	room.process_mode = Node.PROCESS_MODE_DISABLED
+	_world.add_child(room)
+	room.add_child(room.pad)
+	@warning_ignore("unsafe_method_access")
+	room.warden = BakeWarm.kit_of("warden").new()
+	_world.add_child(room.warden)
+	@warning_ignore("unsafe_method_access")
+	room.warden.setup(_ball, Ground.new(), _world, func() -> bool: return false, 1.0, {"kind": "warden", "family": "mind", "stage": 6})
+	room.warden.process_mode = Node.PROCESS_MODE_DISABLED
+	var dress: Node3D = MindDress.attach(room)
+	dress.process_mode = Node.PROCESS_MODE_DISABLED
+	await process_frame
+	_say_bare("the last one's machine", dress)
+	var kit: Node3D = dress.get("kit")
+	_say_bare("the last one's body", kit)
+
+
+func _say_bare(what: String, body: Node3D) -> void:
+	var parts := body.find_children("*", "GeometryInstance3D", true, false).filter(func(part: GeometryInstance3D) -> bool: return part.is_visible_in_tree())
+	var bare := _bare(parts)
+	_check(what + ": no paint of it takes the light", not parts.is_empty() and bare.is_empty(), ", ".join(bare))
+
+
 # Whether the light leaves out what this paint draws. What lets the ground through needs no number.
 static func _leaves_out(paint: Material) -> bool:
 	var own := paint as BaseMaterial3D
@@ -116,6 +166,8 @@ static func _lies(paint: Material) -> bool:
 func _bare(parts: Array) -> PackedStringArray:
 	var out := PackedStringArray()
 	for part: GeometryInstance3D in parts:
+		if part.get_meta(BodyPixels.GROUND, false):
+			continue
 		for paint in BodyPixels.paints(part):
 			if not _lies(paint) and not _leaves_out(paint):
 				@warning_ignore("return_value_discarded")
@@ -144,6 +196,19 @@ func _ground() -> void:
 	var plate := ShaderMaterial.new()
 	plate.shader = LaidPart.SHADER
 	_check("a plate laid at the ball takes the light", not _leaves_out(plate), "")
+	var heap := MeshInstance3D.new()
+	heap.material_override = Palette.solid(Color.BROWN)
+	heap.set_meta(BodyPixels.GROUND, not T.plant_active("--plant-heap-hides"))
+	BodyPixels.mark_part(heap)
+	_check("earth that a machine heaps up takes the light", not _leaves_out(heap.material_override), "")
+	heap.free()
+	var scenery := ShaderMaterial.new()
+	scenery.shader = BodyPixels.SHARED
+	var post := MeshInstance3D.new()
+	post.material_override = scenery
+	BodyPixels.mark_part(post)
+	_check("a body wears a copy of what is on scenery too, and the scenery takes the light", _leaves_out(post.material_override) and not _leaves_out(scenery), "")
+	post.free()
 	_check("a floor takes the light", not _leaves_out(StandardMaterial3D.new()), "")
 	var glass := StandardMaterial3D.new()
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

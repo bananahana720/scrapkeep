@@ -1,5 +1,6 @@
 extends Node3D
 
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -834,6 +835,7 @@ static func piece(part_id: String) -> Node3D:
 	var foot := TierMark.foot(rarity, mat)
 	if foot != null:
 		root.add_child(foot)
+	BodyPixels.mark_all(root)
 	return root
 
 

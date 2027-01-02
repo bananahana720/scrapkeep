@@ -1,5 +1,6 @@
 extends Node3D
 
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -276,6 +277,7 @@ func _finish_rigging() -> void:
 	plate.visible = false
 	plate.attach(self, Vector3.UP * PLATE_LIFT, PLATE_REACH)
 	add_child(plate)
+	BodyPixels.mark_all(self)
 
 
 func _trim_small_shadows() -> void:

@@ -4906,6 +4906,7 @@ static func _status_mat(key: String) -> StandardMaterial3D:
 			mat = Palette.unshaded(EventKinds.state_color("will_break"))
 		_:
 			mat = StandardMaterial3D.new()
+	BodyPixels.mark(mat)
 	_status_mats[key] = mat
 	return mat
 
