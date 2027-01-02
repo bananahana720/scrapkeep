@@ -136,7 +136,7 @@ func _job() -> void:
 
 func _bell() -> void:
 	await _enter(TRACK)
-	var bells := _world.track_bells
+	var bells: TrackBells = _world.track_bells
 	if not _t.check("the great track has its bells", bells != null):
 		return
 	var bell := bells.bells[BELL]
