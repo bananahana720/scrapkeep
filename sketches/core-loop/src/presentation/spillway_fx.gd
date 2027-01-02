@@ -1,5 +1,6 @@
 extends Node3D
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
@@ -61,7 +62,7 @@ func _stand(spot: Dictionary, row: Dictionary, sites: ParkSites) -> void:
 	if spot.get("unseen", false):
 		# A chimney with smoke of its own only wants the breath. No camera draws layer 0, and the voice goes on.
 		for puff: VisualInstance3D in a.emitters + a.impostors:
-			puff.layers = 0
+			PictureLayers.put(puff, 0)
 		return
 	add_mist(a.transform.origin)
 

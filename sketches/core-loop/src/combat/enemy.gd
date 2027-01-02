@@ -32,6 +32,7 @@ const _Sight := preload("res://src/combat/sight.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Thunder := preload("res://src/core/thunder.gd")
+const MachineShadow := preload("res://src/core/machine_shadow.gd")
 const IronExit := preload("res://src/combat/iron_exit.gd")
 const EnemyStatusRig := preload("res://src/combat/enemy_status_rig.gd")
 
@@ -3630,7 +3631,8 @@ func apply_shadow_lod(cast_shadows: bool) -> void:
 	var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for gi in _lod_geos:
 		if is_instance_valid(gi):
-			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if (cast_shadows and gi.get_meta("no_shadow", false)) else mode
+			if not MachineShadow.turn(gi, cast_shadows):
+				gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if (cast_shadows and gi.get_meta("no_shadow", false)) else mode
 
 
 func apply_outline_lod(near_outline: bool) -> void:

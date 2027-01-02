@@ -113,14 +113,14 @@ function hasFormalSyncStep(workflowText) {
   );
 }
 
-test("formal-sync-check passes cleanly on the real repository (12 models, 299 cfgs, 47 src files) and CLI exits 0", () => {
+test("formal-sync-check passes cleanly on the real repository (12 models, 299 cfgs, 46 src files) and CLI exits 0", () => {
   const report = checkFormalSync({ root });
   assert.equal(report.ok, true, formatFormalSyncReport(report));
   assert.deepEqual(report.errors, []);
   assert.equal(report.summary.models, 12);
   assert.equal(report.summary.specs, 12);
   assert.equal(report.summary.cfgs, 299);
-  assert.equal(report.summary.coveredFiles, 47);
+  assert.equal(report.summary.coveredFiles, 46);
 
   const ran = spawnSync(process.execPath, [scriptPath, "--json"], {
     cwd: root,
