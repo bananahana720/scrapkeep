@@ -197,7 +197,7 @@ const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const TABLES := {"default": StageDefs, "slice": SliceDefs, "alpha": AlphaDefs, "park": ParkDefs}
 const LAUNCH_TABLE := "park"
-# Whether a run goes on into the stages behind the first six.
+# Whether a launch goes on into the stages behind the first six, which park_defs.gd calls BEYOND and marks `in_run` false.
 const LAUNCH_BEYOND := true
 # The boss of the stages behind the first six.
 const GREAT_BOSS_PATH := "res://src/presentation/great_boss.gd"
