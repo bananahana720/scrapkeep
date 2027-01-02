@@ -2970,7 +2970,8 @@ func _rope_fight(target: Node3D, delta: float) -> void:
 static func before_wheel(ball: Vector3, mouth: Vector3, wheels: Array) -> Vector3:
 	for wheel: Dictionary in wheels:
 		if mouth.is_equal_approx(wheel.mouth):
-			var way := (wheel.way as Vector3).normalized()
+			var way: Vector3 = wheel.way
+			way = way.normalized()
 			var to := (mouth - ball).slide(Vector3.UP).normalized()
 			return mouth if to.dot(way) >= WHEEL_ALONG else mouth - way * WHEEL_RUN_M
 	return mouth
