@@ -3993,7 +3993,9 @@ test("a test told over several files is found with all of them, and its unplayed
   // quirk: off_shift_parts_test has a like name but is a test of its own.
   const family = texts
     .map(([name]) => name)
-    .filter((name) => /\/(boss_win_fall|enemy_ground|off_shift|wreck_pose)(?!_parts)\w*_test\.gd$/.test(name));
+    .filter((name) =>
+      /\/(boss_win_fall|enemy_ground|off_shift|wreck_pose)(?!_parts)\w*_test\.gd$/.test(name),
+    );
   assert.deepEqual(
     family.filter((name) => !shares.has(name)),
     [],
