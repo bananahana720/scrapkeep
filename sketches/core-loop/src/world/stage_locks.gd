@@ -382,12 +382,15 @@ func _start_crew(ball: Vector3, target: Vector3) -> void:
 
 
 # A fast ball rolls far out between two waves, when nothing stands here, and needs its time to turn. So the time away runs
-# only while there is a crew to leave, and stands still while the ball is on its way back.
+# only while there is a crew to leave, anew for each wave, and stands still while the ball is on its way back.
 func _has_left(delta: float, ball: Vector3) -> bool:
 	var far := ball.distance_to(lock_centre)
 	var back := far < _far
 	_far = far
-	if far > LEAVE_M and (back or _wave_wait >= 0.0):
+	if _wave_wait >= 0.0:
+		_clock.elapsed = 0.0
+		return false
+	if far > LEAVE_M and back:
 		return false
 	return _clock.advance(delta, far > LEAVE_M, LEAVE_S)
 

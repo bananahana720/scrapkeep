@@ -1,6 +1,7 @@
 # PLANT --plant-shake -> [two about equally near: the lamp stays with one]
 extends SceneTree
 # smoke: solo timeout=300s fixed-fps=15
+# guards: src/world/stage_locks.gd _has_left
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -14,6 +15,8 @@ const RunTier := preload("res://src/core/run_tier.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
 const ProbeUtil := preload("res://tools/alpha_gate/probe_util.gd")
 const T := preload("res://tests/support/t.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
@@ -469,18 +472,22 @@ func _breakaway() -> void:
 	_finished.append("breakaway")
 
 
-# The ball rolls straight out from the last kill on, turns as the next wave lands, and comes back as fast.
+# The ball is already out for a while at the last kill. It rolls straight on from there, turns as the next wave lands, and comes back as fast.
 func _between_waves() -> void:
-	var game = await _game()
-	var locks = game.flow.gate
+	var game: Game = await _game()
+	var locks: StageLocks = game.flow.gate
+	var player: PlayerBall = game.player
 	await _enter_yard(game, locks.lock_row())
 	var c: Vector3 = locks.lock_centre
-	game.player.set_frozen(true)
-	for enemy in locks.crew_alive():
-		game.ctx.spawner.strike(enemy, "ram", 1000000.0)
 	var hz := Engine.physics_ticks_per_second
+	var out := StageLocks.LEAVE_M + 5.0
+	player.set_frozen(true)
+	player.reset_to(c + Vector3(out, 5.0, 0.0))
+	for tick in roundi((StageLocks.LEAVE_S - 0.5) * hz):
+		await physics_frame
+	for enemy: Enemy in locks.crew_alive():
+		var _harm := enemy.take_damage(1e9)
 	var speed := 24.0
-	var out := 0.0
 	var farthest := 0.0
 	var outside := 0
 	for tick in 20 * hz:
@@ -492,16 +499,16 @@ func _between_waves() -> void:
 			out += speed / hz
 		farthest = maxf(farthest, out)
 		outside += int(out > StageLocks.LEAVE_M)
-		game.player.reset_to(c + Vector3(out, 5.0, 0.0))
+		player.reset_to(c + Vector3(out, 5.0, 0.0))
 		await physics_frame
 		if speed < 0.0 and out < 10.0 or not locks.lock_active():
 			break
-	_t.check("a fast ball that turns as the next wave lands keeps the yard", locks.lock_active() and farthest > 70.0 and outside > StageLocks.LEAVE_S * hz,
+	var _ok := _t.check("a fast ball that turns as the next wave lands keeps the yard", locks.lock_active() and farthest > 70.0 and outside > StageLocks.LEAVE_S * hz,
 		"%s, %.0f m out, %.1f s outside" % [locks.lock_state, farthest, float(outside) / hz])
-	game.player.reset_to(c + Vector3(80.0, 5.0, 0.0))
+	player.reset_to(c + Vector3(80.0, 5.0, 0.0))
 	for tick in roundi((StageLocks.LEAVE_S + 0.5) * hz):
 		await physics_frame
-	_t.check("one that stays away from a crew that stands does not", not locks.yard_ahead(), locks.lock_state)
+	_ok = _t.check("one that stays away from a crew that stands does not", not locks.yard_ahead(), locks.lock_state)
 	game.free()
 	paused = false
 	await process_frame
