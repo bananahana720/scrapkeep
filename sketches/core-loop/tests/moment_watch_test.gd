@@ -7,6 +7,7 @@ const RunState := preload("res://src/core/run_state.gd")
 const Profile := preload("res://src/core/profile.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const LineRows := preload("res://src/core/line_rows.gd")
 const RunFacts := preload("res://src/core/run_facts.gd")
 const LineMemory := preload("res://src/core/line_memory.gd")
 
@@ -195,6 +196,8 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_flights()
 	_other_moments()
+	_bells()
+	_shipped_habit()
 	_over_runs()
 	_cut_off()
 	_opening()
@@ -230,6 +233,11 @@ static func _rows(unasked := []) -> Array:
 		"needs": ["evening>=1", "not_yet=where"]})
 	rows.append({"id": "habit", "speaker": "fleet_chaser", "moment": "trick_repeated", "text": "habit", "words": 1,
 		"needs": ["move=ram", "step=notice"]})
+	for step: String in ["wrong", "stopped"]:
+		rows.append({"id": "habit." + step, "speaker": "fleet_chaser", "moment": "trick_repeated", "text": "habit." + step,
+			"words": 1, "needs": ["move=ram", "step=" + step]})
+	for i: int in 2:
+		rows.append({"id": "offshift.%d" % i, "speaker": "fleet_chaser", "moment": "pack_offshift", "text": "offshift", "words": 1})
 	for i in 3:
 		rows.append({"id": "own.%d" % i, "speaker": "sable", "moment": "own_story", "text": "own_story", "words": 1})
 	for i in 5:
@@ -249,7 +257,7 @@ func _profile(name: String) -> Profile:
 
 
 # A game at the start of a park: `run_of` shares a run with a game already made, as a resume does.
-func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked := []) -> Array:
+func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked := [], shipped := false) -> Array:
 	var game := Game.new()
 	_games.append(game)
 	game.ctx.profile = profile
@@ -269,7 +277,7 @@ func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked :
 		else (NoFarewell if T.plant_active("--plant-no-farewell") else Watch)))))).new()
 	root.add_child(watch)
 	watch.set_physics_process(false)
-	watch.setup(game, drawer, _rows(unasked))
+	watch.setup(game, drawer, _shipped_answers() if shipped else _rows(unasked))
 	game.events.stage_entered.emit(game.ctx.run.stage, false)
 	return [game, watch, drawer]
 
@@ -467,6 +475,18 @@ func _other_moments() -> void:
 	habit[2].fighting = true
 	_play(habit, 0.2)
 	_t.check("the next crew met knows it", habit[2].lines.has("habit"), str(habit[2].lines))
+	# Two answers never follow each other, so a machine of another mind speaks in between.
+	for again: String in ["habit.wrong", "habit.stopped"]:
+		habit[2].fighting = false
+		_play(habit, 60.0, 0.1)
+		_tell(habit, "pack_offshift", "chaser")
+		_play(habit, 60.0, 0.1)
+		for bout_number: int in 3:
+			_ram_bout(habit)
+		habit[2].fighting = true
+		_play(habit, 0.2)
+		var said: Array = habit[2].lines
+		var _next: bool = _t.check("the same habit again gets the next answer: " + again, said.has(again), str(said))
 
 	var bout := _game(_profile("boss"))
 	_settle(bout)
@@ -475,6 +495,59 @@ func _other_moments() -> void:
 	bout[0].events.boss_phase_changed.emit(2, "")
 	_play(bout, 0.2)
 	_t.eq("a boss speaks at their turn, in the fight", bout[2].lines, ["boss_beat"])
+
+
+func _tell(rig: Array, happening: String, what: String) -> void:
+	var events: Object = rig[0].events
+	var _told: Error = events.emit_signal(happening, what, Vector3.ZERO)
+
+
+func _ram_bout(rig: Array) -> void:
+	var events: Object = rig[0].events
+	rig[2].fighting = true
+	_play(rig, 0.2)
+	var _told: Error = events.emit_signal("enemy_struck", null, "ram", 9.0)
+	rig[2].fighting = false
+	_play(rig, 12.0, 0.1)
+
+
+static func _shipped_answers() -> Array:
+	return LineRows.ROWS.filter(func(row: Dictionary) -> bool: return row["moment"] == "trick_repeated")
+
+
+# The game's own lines: nobody has one for the first step, and the second must still come.
+func _shipped_habit() -> void:
+	var rig := _game(_profile("shipped_habit"), null, "pylon_engineer", [], true)
+	var combat := Combat.new()
+	combat.spatial_hash.near = [{"kind": "ramp_flipper"}]
+	rig[0].combat = combat
+	_play(rig, 120.0, 0.1)
+	for again: int in 2:
+		for bout_number: int in 3:
+			_ram_bout(rig)
+		_play(rig, 60.0, 0.1)
+		rig[2].fighting = true
+		_play(rig, 2.0, 0.1)
+	var said: Array = rig[2].lines
+	var _answered: bool = _t.check("the game's own machines answer a habit met twice", said.has("Quit laughing at the signs."), str(said))
+
+
+func _bells() -> void:
+	var rig := _game(_profile("bells"))
+	_settle(rig)
+	var run: Object = rig[0].ctx.run
+	_tell(rig, "world_fact", "bell_passed")
+	var _unrung: bool = _t.check("a bell rolled past is a bell not rung", RunFacts.happened(run, "bell_rung=false"))
+	_tell(rig, "world_fact", "overtime_rung")
+	var _wheel: bool = _t.check("a wheel that only sounds like it rings no bell", RunFacts.happened(run, "bell_rung=false"))
+	_tell(rig, "world_fact", "bell_rung")
+	var _rung: bool = _t.check("coming back to ring it counts", RunFacts.happened(run, "bell_rung"))
+	_tell(rig, "world_fact", "bell_passed")
+	var _kept: bool = _t.check("the next bell rolled past takes nothing back", RunFacts.happened(run, "bell_rung"))
+	_tell(rig, "pack_offshift", "chaser")
+	_play(rig, 0.2)
+	var said: Array = rig[2].lines
+	var _spoke: bool = _t.check("a machine off its shift may speak", said.has("offshift"), str(said))
 
 
 func _over_runs() -> void:

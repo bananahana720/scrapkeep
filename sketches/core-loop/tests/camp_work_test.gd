@@ -17,6 +17,7 @@ const Acts := preload("res://src/combat/camp_acts.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 const FAR := 90.0
+const CLEAR_M := {"drill_crew": 3.0, "ballast_heavy": 2.4}
 # Looks at a track this often for each second of it.
 const SAMPLES := 50.0
 # Somebody who only nods is busy too.
@@ -173,16 +174,21 @@ func _beside(park: String, lane: Dictionary, things: Array) -> void:
 # Whoever works at something looks at it, whichever way its body is built, and
 # what it lifts goes round with it.
 func _they_face_their_work() -> void:
-	for kind in ["hooker"]:
+	var works_at := {"hooker": "Fishline", "drill_crew": "Prop", "prop_crew": "Prop", "ballast_heavy": "Crate"}
+	for kind: String in works_at:
 		var made: Array = await _pack([kind, kind])
 		var lead = made[1][0]
-		var load_of: Node3D = made[0].get_node("Fishline")
+		var load_of: Node3D = made[0].get_node(works_at[kind])
 		var worst := 1.0
+		var near := INF
 		for i in ceili(5.0 * Engine.physics_ticks_per_second):
 			await physics_frame
 			var out: Vector3 = (load_of.global_position - lead.global_position).slide(Vector3.UP)
+			near = minf(near, out.length())
 			worst = minf(worst, -lead.machine.global_basis.z.slide(Vector3.UP).normalized().dot(out.normalized()))
 		t.check("%s looks at its work" % kind, worst > 0.8, "%.2f" % worst)
+		# A drill 3 m long, and a truck with a crate before it: nearer and it stands in its work.
+		var _clear: bool = t.check("%s stands clear of its work" % kind, near > float(CLEAR_M.get(kind, 0.0)), "%.2f m" % near)
 		lead.notice("seen")
 		# As long as the scene still has it. After that it turns by its own rules.
 		var best := -1.0
