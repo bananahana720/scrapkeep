@@ -636,6 +636,25 @@ static func strike_push(kind: String, away: Vector3) -> Vector3:
 	return away * 9.0 + Vector3.UP * 4.0 if kind == "steam" else Vector3(0, 3, -9)
 
 
+# His own signs, for the recorder of the runs: what is announced just now, and whether it would fall on this ball.
+func telegraphs(w: Variant, ball: Vector3) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if vent.remaining > 0.0:
+		out.append({"id": hash(vent.centre), "covers": vent.reaches(ball)})
+	var rel := ball - foot(w)
+	if count.phase > 1 and count.time > 0.0 and count.time < Count.COUNT:
+		out.append({"id": hash(["water", count.turns]), "covers": Count.in_splash(rel)})
+	if count.phase == 2 and timber and count.time > 0.0 and count.time < Count.COUNT + TIMBER_TIME:
+		out.append({"id": hash(["timber", count.turns]), "covers": in_timber_way(rel)})
+	return out
+
+
+# Whether the timber rolls over this place, seen from the foot of the gate: the way of log_position, as wide as its blow.
+static func in_timber_way(rel: Vector3) -> bool:
+	var up := clampf((rel.z + 5.0) / (Count.RUN + 5.0), 0.0, 1.0)
+	return absf(rel.x) < 8.0 and rel.z > -12.0 and rel.z < Count.RUN + 7.0 and absf(rel.y - 1.0 - Count.RISE * up * up) < 3.5
+
+
 func _hurt(w, kind: String) -> void:
 	var away: Vector3 = w.fleet.ctx.player.shown_position() - vent.centre
 	away.y = 0.0

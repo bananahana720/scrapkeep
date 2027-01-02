@@ -155,7 +155,7 @@ func _far_pool() -> void:
 		for i in 8:
 			held_all.append(key)
 	t.check("a pilot holding every far part at the top is offered none of them again",
-		Activities.far_pool("tarn", held_all).all(func(key) -> bool: return not Parts.maxed(key, held_all)))
+		Activities.far_pool("tarn", held_all).all(func(key) -> bool: return not Parts.stacked_out(key, held_all)))
 
 
 # The authored caches of a park on each rung, read through the game's own far_rung on a built Site.
