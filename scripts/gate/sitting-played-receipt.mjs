@@ -5,7 +5,6 @@ import { cleanHead, root } from "./clean-head.mjs";
 import { COMMIT, gradeTestLog, injectFailingCheck, runSmokeTests } from "./test-suite-receipt.mjs";
 
 export const LOOPS = ["heat", "overtime", "called_shot", "marked_hull"];
-// Hangs on how the ride goes, so a control of another loop may read it either way (sitting_played_run_test.gd, RIDDEN).
 export const RIDDEN = ["heat"];
 export const MIN_CHECKS = 20;
 export const ELEVATION_TEST = "archetype_synergies_elevation_test";
