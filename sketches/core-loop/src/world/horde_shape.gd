@@ -51,6 +51,16 @@ func peak_waits() -> bool:
 	return _owed > 0
 
 
+## No whole pack has set out yet.
+func waits_for_first() -> bool:
+	return _packs == 0
+
+
+## For so many packs the park should have room, so that those of the peak can come together.
+func room_for() -> int:
+	return maxi(1, PEAK_PACKS if part == Part.LET_UP else _owed)
+
+
 ## How many packs may set out now. `near` machines of packs are left round the ball, `coming` are on their way and the park
 ## has room for `fit` packs.
 func wanted(near: int, coming: int, fit: int) -> int:

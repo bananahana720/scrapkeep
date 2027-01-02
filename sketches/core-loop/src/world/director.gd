@@ -812,10 +812,11 @@ func horde_spent() -> bool:
 	return rhythm != null and rhythm.spent and rhythm.phase in [CrowdRhythm.Phase.HORDE, CrowdRhythm.Phase.FADE]
 
 
-## A horde waits for room: machines it left far behind may go.
+## A horde waits for room: machines it left far behind may go. Before its peak it asks for both packs' places.
 func horde_wants_room() -> bool:
 	var waits := rhythm != null and rhythm.waits_for_room() and not _rhythm_held()
-	return (waits or _to_come > 0 and horde_strikes()) and HORDE_ROOM - alive_in_all - arrivals.size() < HORDE_PACK.x
+	var packs := 1 if waits or _limited else _shape.room_for()
+	return (waits or _to_come > 0 and horde_strikes()) and HORDE_ROOM - alive_in_all - arrivals.size() < HORDE_PACK.x * packs
 
 
 # How many more may live in all. Between hordes those far off take none of the clock's places: some never find a way to
@@ -879,6 +880,12 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	var asked := groups if _limited else 1
 	_from_camp = true
 	var stood := _stand_groups(asked, alive, toward, velocity, forward, home_alive)
+	# A camp may hold a crew of one or two. Then a whole pack comes with it, or a called horde would begin with nobody.
+	while stood > 0 and stood < groups and not _limited and _shape.waits_for_first():
+		var more := _stand_groups(1, alive, toward, velocity, forward, home_alive)
+		if more == 0:
+			break
+		stood += more
 	_horde_spots.append_array(arrivals.slice(before).map(func(a: Dictionary) -> Vector2: return a.at))
 	_one_side = false
 	_to_come = HORDE_COUNT - (arrivals.size() - before)

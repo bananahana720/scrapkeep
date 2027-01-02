@@ -4,7 +4,9 @@ extends SceneTree
 # pack at its sign and a second when few of the first are left near the ball. Then nobody new comes until hardly anybody
 # is left, the ball has rolled on, or the park's table drops. Then two packs at once, marked as long as a horde's sign,
 # and after them it refills. Metres and machines decide, never a clock, and never more than HORDE_ROOM are there at once.
+# While it lets up it asks for room for both packs of the peak, so that the world sends far machines away in time.
 # In the parks a whole pack finds a place from poses that got a short one or nobody: before a wall and near a rim.
+# A horde that begins with the few of a camp brings a whole pack at the same sign.
 # Not covered: that park_table.gd calls horde_drops() at its peak, and that world.gd counts packs_near anew each step.
 # PLANT --plant-first -> [a horde begins with one pack]: all its packs come with the sign, as before
 # PLANT --plant-steady -> [with 4 alive near a ball that stands still nobody comes to the end of the horde]: a pack whenever there is room, as before
@@ -24,7 +26,13 @@ extends SceneTree
 # PLANT --plant-gap -> [never more than 14 alive and on the way at once]: a pack is sent on the count of the step before, while others land
 # PLANT --plant-spot -> [park_dam: a whole pack from every pose]: the first place where one can stand is taken, as before
 # PLANT --plant-ahead -> [park_dam: a whole pack from every pose]: only the way ahead is looked at
+# PLANT --plant-room-late -> [with 4 near and 4 left far behind, who go when asked, the peak is two whole packs]: room for one pack is asked for, as before
+# PLANT --plant-crew-alone -> [a horde that begins with a camp's few brings a whole pack with them]: the few come alone, as before
 # guards: src/world/horde_shape.gd wanted
+# guards: src/world/horde_shape.gd room_for
+# guards: src/world/horde_shape.gd waits_for_first
+# guards: src/world/director.gd horde_wants_room
+# guards: src/world/director.gd _step_rhythm
 # guards: src/world/horde_shape.gd sent
 # guards: src/world/horde_shape.gd rolls
 # guards: src/world/director.gd _send_wave
@@ -49,10 +57,15 @@ const ROLLS_ON_M := 150.0
 const NEAR_M := 100.0
 # As world.gd sets it.
 const LAND_EVERY := 2
+# As often the world looks whether the horde wants room, and sends those left far behind away.
+const LOOK_EVERY := 12
 const DRIVE_MS := 40.0
 const ROLL_MS := 20.0
 const SOON_S := 2.0
 const WHOLE_S := 60.0
+# The ball stands so far from a camp whose crew comes, in a park where camps have long begun to send them.
+const CAMP_M := 60.0
+const CAMPS_OPEN_S := 600.0
 const PLANTS := {
 	"--plant-first": ["res://src/world/director.gd", "groups if _limited else 1", "groups"],
 	"--plant-steady": ["res://src/world/horde_shape.gd", "if part != Part.PEAK:", "if false:"],
@@ -72,6 +85,8 @@ const PLANTS := {
 	"--plant-gap": ["res://src/world/director.gd", "if _wave_left > 0.0 or yard_full():", "if yard_full():"],
 	"--plant-spot": ["res://src/world/director.gd", "if stand == many:", "if true:"],
 	"--plant-ahead": ["res://src/world/director.gd", "for i in TRIES * 12:", "for i in TRIES * 6:"],
+	"--plant-room-late": ["res://src/world/director.gd", "else _shape.room_for()", "else 1"],
+	"--plant-crew-alone": ["res://src/world/director.gd", "\twhile stood > 0 and", "\twhile false and"],
 }
 # Where a ball stood, the way it faced in degrees and the seed. Without the look for a place for all, the first of each
 # row got nobody and the last four a short pack.
@@ -212,7 +227,9 @@ func _initialize() -> void:
 	_drops_when_full()
 	_peaks()
 	_room()
+	_asks_for_room()
 	_in_the_parks()
+	_out_of_a_camp()
 	quit(_t.verdict())
 
 
@@ -373,6 +390,24 @@ func _room() -> void:
 		"%d at most, %d in the emptiest horde, %d packs" % [most, least, packs])
 
 
+# The world sends the far ones away only when it is asked. With them there is room for one pack, not for two.
+func _asks_for_room() -> void:
+	var wrong := []
+	for field: Field in _fields():
+		field.let_up(FEW + 1)
+		for i in FEW + 1:
+			field.parked.append(field.ball + Vector2(-400.0 - 10.0 * i, 0.0))
+		for i in LOOK_EVERY * 2:
+			field.step()
+			if i % LOOK_EVERY == 0 and field.director.horde_wants_room():
+				field.parked.clear()
+		field.leave(FEW)
+		var _peak_s := field.next_s(SOON_S)
+		if not field.is_peak():
+			wrong.append([field.parked.size(), field.sizes()])
+	_none_wrong("with %d near and %d left far behind, who go when asked, the peak is two whole packs" % [FEW + 1, FEW + 1], wrong)
+
+
 func _in_the_parks() -> void:
 	for row: Dictionary in ParkDefs.DEFS:
 		var map_id: String = row["map"]
@@ -394,3 +429,42 @@ func _in_the_parks() -> void:
 				wrong.append([pose, director.arrivals.size()])
 		var _told := _t.check("%s: a whole pack from every pose" % map_id, not poses.is_empty() and wrong.is_empty(),
 			"%d of %d got fewer than 5, as [pose, machines]: %s" % [wrong.size(), poses.size(), wrong.slice(0, 4)])
+
+
+# Every camp of the parks in turn has its crew ready as the horde is called, with the ball on either side of it.
+func _out_of_a_camp() -> void:
+	var began := 0
+	var wrong := []
+	for row: Dictionary in ParkDefs.DEFS:
+		var map_id: String = row["map"]
+		var map: RefCounted = Director.read_park(map_id)["map"]
+		var camps := Director.new(0)
+		camps.use_row(row)
+		for home: Dictionary in camps.homes:
+			var id: String = home["id"]
+			var post: Vector2 = camps.home_post(home)["at"]
+			for side: float in [CAMP_M, -CAMP_M]:
+				var director := Director.new(began)
+				director.author(row, ParkDefs)
+				director.use_row(row)
+				director.threat = row["threat"]
+				director.play_rect = map.get("play_rect")
+				director.rhythm = Rhythm.new(began)
+				director.stage_time = CAMPS_OPEN_S
+				director.set_home_timer(id, 0.0)
+				var ball := post + Vector2(0.0, side)
+				var _called := director.call_horde(ball)
+				var _due := director.advance(STEP, 0, ball, Vector2.ZERO, Vector2(0.0, -signf(side)))
+				if director.arrivals.is_empty() or not director.arrivals[0].has("home"):
+					continue
+				began += 1
+				var packs := {}
+				for arrival: Dictionary in director.arrivals:
+					packs[arrival["pack"]] = int(packs.get(arrival["pack"], 0)) + 1
+				var sizes: Array = packs.values()
+				# The whole one is the last: nobody comes on top of it.
+				var last: int = sizes[-1]
+				if sizes.size() < 2 or not Field._whole(last):
+					wrong.append([map_id, id, side, sizes])
+	var _told := _t.check("a horde that begins with a camp's few brings a whole pack with them", began >= 6 and wrong.is_empty(),
+		"%d began so, %d wrong, as [park, camp, side, groups]: %s" % [began, wrong.size(), wrong.slice(0, 4)])
