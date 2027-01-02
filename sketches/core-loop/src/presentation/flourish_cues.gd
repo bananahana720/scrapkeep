@@ -2,6 +2,7 @@ extends Node
 
 const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
 const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
+const TarnArrival := preload("res://src/presentation/tarn_arrival.gd")
 
 
 const HOLD_CAP := 2.0
@@ -407,6 +408,11 @@ func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
 				else:
 					fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio())
 					anchors["wreck"] = fall.frame_rout(ctx.player.shown_position)
+				if _chain.has("tarn_sign_on"):
+					var arrival := TarnArrival.new()
+					anchors.arena.add_child(arrival)
+					_world.append(arrival)
+					arrival.setup(ctx, fall.resting_place(), still)
 
 
 func _hands_on() -> bool:

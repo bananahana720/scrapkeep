@@ -90,7 +90,7 @@ func _walk() -> void:
 	if not await _settle_select("fresh"):
 		return
 	_t.eq("fresh: Sable only selectable, Tarn not", _selectable(), [SABLE])
-	_t.check("fresh: Tarn has no card", _card(TARN) == null, str(_card(TARN)))
+	_t.check("fresh: Tarn's card is locked", _card(TARN) != null and _card(TARN).locked, str(_card(TARN)))
 	game.screen_key(KEY_1 + _index(TARN))
 	_t.check("fresh: Tarn's key starts nothing", flow.state_name() == "class_select" and not flow.in_play(), flow.state_name())
 	game.screen_key(KEY_1 + _index(SABLE))
@@ -249,16 +249,14 @@ func _after_run() -> void:
 	if not await _settle_select("after the run"):
 		return
 	_t.eq("after the run: Tarn joins the freed set", _selectable(), [SABLE, TARN])
-	_t.check("after the run: Tarn has no card before the new body", _card(TARN) == null, str(_card(TARN)))
+	_t.check("after the run: Tarn's card is open", _card(TARN) != null and not _card(TARN).locked, str(_card(TARN)))
 	_t.check("after the run: profile holds the Brindle row and Tarn", profile.earned(ROW) and profile.has_pilot(TARN), profile.path)
 	_t.eq("the Brindle row announced once", _earned.count(ROW), 1)
 	var reloaded := Profile.new(profile.path)
 	_t.check("reload succeeds", reloaded.load_profile(), reloaded.last_error)
 	_t.check("reloaded profile holds the Brindle row and Tarn", reloaded.earned(ROW) and reloaded.has_pilot(TARN), profile.path)
-	game.screen_key(KEY_1 + _index(TARN))
-	_t.eq("and no number key starts one", flow.state_name(), "class_select")
-	flow.choose_class(_index(TARN))
-	_t.check("Tarn still starts by id", flow.in_play() and game.run.class_def.id == TARN, flow.state_name())
+	game.screen_key(KEY_1 + _game.screens.class_cards().find(_card(TARN)))
+	_t.check("and its number key starts Tarn", flow.in_play() and game.run.class_def.id == TARN, flow.state_name())
 
 
 func _selectable() -> Array:
