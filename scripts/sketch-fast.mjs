@@ -53,6 +53,7 @@ import {
   batchTimeoutMs,
 } from "./sketch-smoke.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
+import { sayRed } from "./lib/say-red.mjs";
 import { isNamed, judgePlantRun, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { findLedgerXpasses, readLedger, xpassLines } from "./known-failing.mjs";
 import { parseKnownFailingTsv } from "./ledger-audit.mjs";
@@ -2517,7 +2518,10 @@ async function runMain(registerCleanup) {
     receipt.stages.push({ name, ok, ms: Date.now() - started, ...detail });
     const word = ok ? "PASS" : detail.no_verdict ? "NO VERDICT" : "FAIL";
     log(`${word} ${name}${detail.note ? ` (${detail.note})` : ""}`);
-    if (!ok) receipt.ok = false;
+    if (!ok) {
+      receipt.ok = false;
+      sayRed(name, detail.note ?? "");
+    }
     return ok;
   };
   let baseTree = null;
@@ -2849,7 +2853,7 @@ async function runMain(registerCleanup) {
           lost.push(
             `${test}: nothing ever runs ${flag}; add "# PLANT ${flag} -> [the check it turns red]"`,
           );
-      for (const line of lost) log(`  ${line}`);
+      for (const line of lost) log(`  to say: ${line}`);
       stage("tests say what they guard and what turns them red", lost.length === 0, {
         note: lost.length ? `${lost.length} to say` : undefined,
         findings: lost,
@@ -3614,7 +3618,7 @@ if (isMain(import.meta.url)) {
       `sketch:fast timings: ${Object.keys(tests).length} tests after ${files.length} receipt${files.length === 1 ? "" : "s"}`,
     );
   } else {
-    if (!process.argv.some((arg) => arg === "--dry-run" || arg === "--list")) {
+    if (!process.argv.some((arg) => ["--dry-run", "--list", "--guards-only"].includes(arg))) {
       await enterQueue({ cores: CORES.fast, kind: "headless", label: "fast" });
     }
     main();

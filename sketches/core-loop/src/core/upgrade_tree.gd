@@ -484,7 +484,7 @@ func _in_world_one(for_class: String, depth: int) -> bool:
 	return world_one or not replaying and depth == WORLD_ONE_DEPTHS and index_of(for_class, picks[0]) < 0
 
 
-func _pair_indices(for_class: String, list: Array, depth: int, held_turns: Array = turns, early := world_one) -> Array:
+func _pair_indices(for_class: String, list: Array, depth: int, held_turns: Array = turns, early := world_one, once := false) -> Array:
 	var pair := [0, 1]
 	if depth > 1:
 		pair = children_of(index_of(for_class, picks[depth - 2], early))
@@ -492,7 +492,7 @@ func _pair_indices(for_class: String, list: Array, depth: int, held_turns: Array
 		pair = _retained_pair(for_class, list, depth)
 	if not _pair_fits(pair, list, depth):
 		return []
-	return _living_pair(list, pair, depth, CraftTurns.dead(for_class, held_turns))
+	return _living_pair(list, pair, depth, CraftTurns.dead(for_class, held_turns, CraftTurns.ROWS, once))
 
 
 # A turn can make an upgrade useless. The nearest one of the same depth takes its place.
@@ -580,7 +580,7 @@ func _take_turn(node_id: String) -> bool:
 
 
 # A saved run replays its picks with its turns already taken. A pick made before a turn was
-# offered from the pair as it stood then.
+# offered from the pair as it stood then, and one made in an earlier build from the pair of that build.
 func _was_offered(node_id: String, depth: int) -> bool:
 	if not replaying:
 		return false
@@ -588,7 +588,16 @@ func _was_offered(node_id: String, depth: int) -> bool:
 	for n in turns.size():
 		if _pair_indices(class_id, list, depth, turns.slice(0, n)).any(func(i): return list[i]["id"] == node_id):
 			return true
-	return false
+	return index_of(class_id, node_id, world_one) in _pair_indices(class_id, list, depth, turns, world_one, true)
+
+
+# The held upgrades that a side of a turn makes useless.
+static func ended_by(for_class: String, turn_id: String, held: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id: String in CraftTurns.dead(for_class, [turn_id]):
+		if id in held:
+			out.append(node(for_class, id))
+	return out
 
 
 func path() -> Array[String]:

@@ -3712,7 +3712,7 @@ test("a change to the game is read on both sides; a change to a test is not one"
   assert.match(read("# guards: src/rig.gd turn_wheel\n")[0], /turn_wheel, which is gone/);
 });
 
-test("--guards-only starts no game, and a guards line that names a gone function is exit 1", (t) => {
+test("--guards-only starts no game and takes no place in the queue, and a guards line that names a gone function is exit 1", (t) => {
   const scripts = path.dirname(fileURLToPath(import.meta.url));
   const repo = realpathSync(mkdtempSync(path.join(os.tmpdir(), "guards-only-")));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
@@ -3721,6 +3721,16 @@ test("--guards-only starts no game, and a guards line that names a gone function
   mkdirSync(path.join(repo, "sketches/core-loop/src"));
   cpSync(scripts, path.join(repo, "scripts"), { recursive: true });
   writeFileSync(path.join(repo, "sketches/core-loop/src/rig.gd"), "func spin():\n\tpass\n");
+  const home = mkdtempSync(path.join(os.tmpdir(), "guards-only-home-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const queued = path.join(home, "queued");
+  mkdirSync(path.join(home, ".local/bin"), { recursive: true });
+  writeFileSync(path.join(home, ".local/bin/cpuq"), `#!/bin/sh\n: > '${queued}'\n`, {
+    mode: 0o755,
+  });
+  const env = { ...process.env, HOME: home, GODOT_BIN: "/no/engine" };
+  // quirk: each of these alone keeps a job out of the queue, which would hide that this one asks for a place.
+  for (const name of ["CPUQ_HELD", "CI", "GITHUB_ACTIONS", "NODE_TEST_CONTEXT"]) delete env[name];
   run("init", "-q", "-b", "trunk");
   for (const [guards, status] of [
     ["spin", 0],
@@ -3735,10 +3745,20 @@ test("--guards-only starts no game, and a guards line that names a gone function
     const res = spawnSync(
       process.execPath,
       [path.join(repo, "scripts/sketch-fast.mjs"), "--guards-only", "--base", "HEAD"],
-      { cwd: repo, encoding: "utf8", env: { ...process.env, GODOT_BIN: "/no/engine" } },
+      { cwd: repo, encoding: "utf8", env },
     );
     assert.equal(res.status, status, res.stderr + res.stdout);
     assert.doesNotMatch(res.stdout, /^selected /m);
+    assert.equal(existsSync(queued), false);
+    const onGitHub = spawnSync(
+      process.execPath,
+      [path.join(repo, "scripts/sketch-fast.mjs"), "--guards-only", "--base", "HEAD"],
+      { cwd: repo, encoding: "utf8", env: { ...env, GITHUB_ACTIONS: "true" } },
+    );
+    assert.deepEqual(
+      onGitHub.stdout.match(/^::error .*$/gm),
+      status ? ["::error title=tests say what they guard and what turns them red::1 to say"] : null,
+    );
   }
   const workflow = readFileSync(path.join(scripts, "../.github/workflows/ci.yml"), "utf8");
   const lint = workflow.split(/^ {2}(?=\S)/m).find((job) => job.startsWith("lint:"));
