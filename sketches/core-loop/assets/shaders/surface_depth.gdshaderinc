@@ -72,7 +72,7 @@ Sunk surface_sink(vec2 at, vec3 eye, vec3 n, vec3 u, vec3 v, float deep, float s
 	slope = slope / reach * share;
 	float up = dot(surface_depth.xyz, n);
 	// Where the sun only grazes the wall, an edge that leans into it would shine like a ring around every hole.
-	slope *= min(1.0, mix(0.15, 1.6, smoothstep(0.05, 0.4, up)) / max(length(slope), 1e-4));
+	slope *= min(1.0, mix(0.15, 1.6, smoothstep(0.05, 0.4, abs(up))) / max(length(slope), 1e-4));
 	float sunlit = 1.0;
 	if (up > 0.02 && here > 0.002) {
 		vec3 rise = surface_depth.xyz - n * up;

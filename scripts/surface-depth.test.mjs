@@ -129,6 +129,11 @@ test("depth is off on low and outside a park, and on for high", { skip }, () => 
     "the game must hand sun and depth to the shaders",
   );
   has(
+    running,
+    /steps := GraphicsPreset\.relief_steps\(get_viewport\(\)\)[\s\S]*global_shader_parameter_set\(&"surface_depth_steps", steps\)/,
+    "the game must hand the steps for its picture's size to the shaders",
+  );
+  has(
     leaving,
     /global_shader_parameter_set\(&"surface_depth", Vector4\.ZERO\)/,
     "depth must be reset when the game leaves",

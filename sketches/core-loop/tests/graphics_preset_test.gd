@@ -28,6 +28,14 @@ func run() -> void:
 	check(sun.light_color == WorldLook.ROWS[1].sun_color and is_equal_approx(env.ambient_light_energy, WorldLook.ROWS[1].energy), "high reads the Spillway look row")
 	var relief := Preset.relief_of(root)
 	check(relief.w > 0.0 and Vector3(relief.x, relief.y, relief.z).is_equal_approx(sun.global_basis.z), "high draws depth in walls, lit from where the sun stands")
+	var screen := SubViewport.new()
+	var steps: Array[Vector2] = []
+	for drawn: Vector3 in [Vector3(1920, 1080, 1), Vector3(2560, 1440, 1), Vector3(3840, 2160, 1), Vector3(3840, 2160, 0.5)]:
+		screen.size = Vector2i(int(drawn.x), int(drawn.y))
+		screen.scaling_3d_scale = drawn.z
+		steps.append(Preset.relief_steps(screen))
+	screen.free()
+	check(steps == [Vector2(12, 3), Vector2(12, 3), Vector2(5, 1), Vector2(12, 3)], "fewer steps into a wall only where 2160 lines are drawn: %s" % [steps])
 	for key in ["ambient", "sun", "fog", "sun_rotation", "fill"]:
 		check(not Preset.PRESETS.high.has(key) and not Preset.PRESETS.low.has(key), "presets hold no look number " + key)
 	check(not Preset.apply("unknown") and Preset.current == "high", "unknown preset preserves current configuration")
