@@ -119,7 +119,8 @@ static func _bald(grown: Mesh, skin: Mesh, surface: int) -> String:
 	var steps := _indices(grown, surface)
 	if T.plant_active("--plant-bald"):
 		var last: PackedInt32Array = steps[-1][1]
-		last.resize(last.size() - skins[-1][1].size())
+		var plainest: PackedInt32Array = skins[-1][1]
+		last.resize(last.size() - plainest.size())
 		steps[-1][1] = last
 	if steps.size() <= skins.size():
 		return "has no steps of fewer layers"
@@ -157,6 +158,7 @@ static func _layers(index: PackedInt32Array, skin: PackedInt32Array, count: int)
 		for i in size:
 			if index[from + i] != skin[i] + lift:
 				return []
+		@warning_ignore("integer_division")
 		out.append(lift / count)
 	return out
 
@@ -174,6 +176,7 @@ static func _unpack(data: PackedByteArray, vertices: int) -> PackedInt32Array:
 	if vertices > 65536:
 		return data.to_int32_array()
 	var out := PackedInt32Array()
+	@warning_ignore("integer_division")
 	out.resize(data.size() / 2)
 	for i in out.size():
 		out[i] = data.decode_u16(i * 2)

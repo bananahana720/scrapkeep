@@ -99,7 +99,7 @@ static func _grow(mesh: ArrayMesh, names: Array, layers := LAYERS) -> Dictionary
 		var steps := _steps(mesh, i)
 		if names[i] == "fur":
 			metres = _metres_per_uv(arrays)
-			steps = _thin(steps, arrays[Mesh.ARRAY_INDEX], arrays[Mesh.ARRAY_VERTEX].size(), layers)
+			steps = _thin(steps, arrays[Mesh.ARRAY_INDEX], mesh.surface_get_array_len(i), layers)
 			var stacked := _stack(arrays, shapes, layers)
 			arrays = stacked[0]
 			shapes = stacked[1]
@@ -117,6 +117,7 @@ static func _steps(mesh: ArrayMesh, surface: int) -> Dictionary:
 		if made.vertex_count > 65536:
 			index = packed.to_int32_array()
 		else:
+			@warning_ignore("integer_division")
 			index.resize(packed.size() / 2)
 			for i in index.size():
 				index[i] = packed.decode_u16(i * 2)
@@ -127,8 +128,8 @@ static func _steps(mesh: ArrayMesh, surface: int) -> Dictionary:
 # Fur gets coarser in two ways at once: fewer layers, and a plainer skin under each.
 static func _thin(skins: Dictionary, whole: PackedInt32Array, count: int, layers: int) -> Dictionary:
 	var gaps := {}
-	for stride in STRIDES.slice(1):
-		gaps[LONGEST * stride / layers] = stride
+	for apart: int in STRIDES.slice(1):
+		gaps[LONGEST * apart / layers] = apart
 	var errors := skins.keys() + gaps.keys()
 	errors.sort()
 	var out := {}
@@ -144,9 +145,14 @@ static func _thin(skins: Dictionary, whole: PackedInt32Array, count: int, layers
 # Outer hair first: what it hides is then never shaded. The last layer is the skin, without which fur has holes.
 static func _pile(index: PackedInt32Array, count: int, layers: int, stride := 1) -> PackedInt32Array:
 	var all := PackedInt32Array()
-	for k in range(layers % stride, layers + 1, stride):
+	var kept := range(layers % stride, layers + 1, stride)
+	@warning_ignore("return_value_discarded")
+	all.resize(index.size() * kept.size())
+	var at := 0
+	for k: int in kept:
 		for v in index:
-			all.append(v + k * count)
+			all[at] = v + k * count
+			at += 1
 	return all
 
 
