@@ -53,6 +53,7 @@ import {
   batchTimeoutMs,
 } from "./sketch-smoke.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
+import { sayRed } from "./lib/say-red.mjs";
 import { isNamed, judgePlantRun, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { findLedgerXpasses, readLedger, xpassLines } from "./known-failing.mjs";
 import { parseKnownFailingTsv } from "./ledger-audit.mjs";
@@ -2515,7 +2516,10 @@ async function runMain(registerCleanup) {
     receipt.stages.push({ name, ok, ms: Date.now() - started, ...detail });
     const word = ok ? "PASS" : detail.no_verdict ? "NO VERDICT" : "FAIL";
     log(`${word} ${name}${detail.note ? ` (${detail.note})` : ""}`);
-    if (!ok) receipt.ok = false;
+    if (!ok) {
+      receipt.ok = false;
+      sayRed(name, detail.note ?? "");
+    }
     return ok;
   };
   let baseTree = null;
