@@ -127,7 +127,7 @@ const CAMP_QUIPS := [
 	{"id": "camp.quip.cannon", "speaker": "cannon", "pilot": "remembered_cannon",
 		"text": ["Good roll. Very efficient. Sorry. Old habit.", "I used to count shots. Now I count biscuits.", "Nice line. I have told nobody. That is a compliment."]},
 	{"id": "camp.quip.patch", "speaker": "patch", "pilot": "line_splicer",
-		"text": ["Cut three command lines before lunch. Kettle stayed warm.", "Left your jumper clips cleaner than I found them. Mostly.", "Do not put me on the roster. Put me near tea."]},
+		"text": ["Did three jobs before lunch. All of them were lunch.", "Your spanner's back. It was never gone. It was resting.", "Do not put me on the roster. Put me near tea."]},
 ]
 
 
@@ -806,9 +806,9 @@ static func waking_intro_line(pilot_id: String) -> String:
 
 
 const PATCH_CAMP_QUIPS := [
-	"Not dead. Just compiling a nicer bypass for the gate.",
-	"Left your jumper clips cleaner than I found them. Mostly.",
-	"Cut three command lines before lunch. Kettle stayed warm.",
+	"Not asleep. Guarding the bench. With my eyes shut.",
+	"Your spanner's back. It was never gone. It was resting.",
+	"Did three jobs before lunch. All of them were lunch.",
 	"Do not put me on the roster. Put me near tea.",
 ]
 
@@ -1037,8 +1037,8 @@ const CAMP_QUIPS_BY_CHAPTER := {
 		5: ["Played the old tune for everybody. Moss joined in with a spoon.", "There is a hook on the wall. It holds my scarf."],
 	},
 	"line_splicer": {
-		2: ["Found my old jumper lead behind the gate. Still warm.", "Chalk arrow pointed straight at Brindle's relay box."],
-		4: ["Highdraft trunk lines carry two signals now. Both clean.", "Re-spliced the ridge drop without breaking stride."],
-		5: ["Every bench wire ends back at this fire. Kettle is hot.", "Took my name off the wall and put it on the board."],
+		2: ["Found my blanket behind the gate. Still warm. So was I.", "Brindle asked who I was. I said asleep."],
+		4: ["Windy up there. My excuses blew off.", "Nobody can nap on an island. It keeps looking down."],
+		5: ["Every bench wire ends back at this fire. Kettle is hot.", "Somebody's washed my mug. I'd only just got it right."],
 	},
 }
