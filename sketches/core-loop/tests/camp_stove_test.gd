@@ -74,7 +74,11 @@ func _check_model() -> void:
 		if at.y > 1.74:
 			mouth = mouth.expand(at) if found else AABB(at, Vector3.ZERO)
 			found = true
-	var _rises: bool = _t.check("the smoke rises from the mouth of the pipe", found and mouth.grow(0.1).has_point(smoke.position), "%s in %s" % [smoke.position, mouth])
+	var _rises: bool = _t.check("the smoke rises from the mouth of the pipe", found and Rect2(mouth.position.x, mouth.position.z, mouth.size.x, mouth.size.z).has_point(Vector2(smoke.position.x, smoke.position.z))
+			and absf(smoke.position.y - 0.08 - mouth.end.y) < 0.15, "%s in %s" % [smoke.position, mouth])
+	if not _t.check("the stove has a door", door != null):
+		made.free()
+		return
 	var leaf := door.transform.origin + door.get_aabb().get_center()
 	var _fits: bool = _t.check("the door hangs in the front of the stove", (iron.transform * iron.get_aabb()).grow(0.05).has_point(leaf), str(leaf))
 	made.free()
