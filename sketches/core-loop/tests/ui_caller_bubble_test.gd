@@ -155,7 +155,8 @@ func _run() -> void:
 			silent.append(machine)
 	var _b15: bool = _t.check("B15 every one of them is heard outside a fight", silent.is_empty(), "silent: %s" % [silent])
 	var busy: Node = _game.ctx.screen_busy
-	_game.ctx.events.fight_phase_changed.emit("test_fight", 1, 2)
+	var happenings: Object = _game.ctx.events
+	var _told: Error = happenings.emit_signal("fight_phase_changed", "test_fight", 1, 2)
 	audio_node.call("clear_sound_gap")
 	bubble_node.say_line("fleet_chaser", "Lane clear.")
 	var _b16: bool = _t.check("B16 in a fight a machine's words are read and not heard", tile_node.visible and not tile_node.talking())
@@ -165,7 +166,7 @@ func _run() -> void:
 	audio_node.call("clear_sound_gap")
 	bubble_node.say_line("fleet_chaser", "Lane clear. Lane clear. Lane clear.", true)
 	var before: bool = tile_node.talking()
-	_game.ctx.events.fight_phase_changed.emit("test_fight", 1, 2)
+	_told = happenings.emit_signal("fight_phase_changed", "test_fight", 1, 2)
 	await process_frame
 	await process_frame
 	var _b18: bool = _t.check("B18 a fight that begins ends a machine's voice and leaves its words", before and tile_node.visible and not tile_node.talking())
