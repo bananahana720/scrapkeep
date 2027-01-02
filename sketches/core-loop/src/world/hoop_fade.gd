@@ -164,7 +164,20 @@ static func attach_held(thing: Node3D) -> Node:
 static func fix_to_post(post: Node3D, part: Node3D) -> void:
 	var ctrl := post.get_node_or_null(^"PostFade")
 	if ctrl != null:
-		ctrl._take(part)
+		var _entry := _join(ctrl, part)
+
+
+# `part` stands on the hoop, and is seen and dark as long as the hoop is. Hands back what its surface number `at` wears while
+# it thins, for a part that changes its paint in play.
+static func fix_to_hoop(ring: Node3D, part: MeshInstance3D, at: int) -> Material:
+	return _join(ring.get_node(^"HoopFade"), part)["faded"][at]
+
+
+# Hands back the entry of the last view in it.
+static func _join(ctrl: Node, part: Node3D) -> Dictionary:
+	ctrl._take(part)
+	var entries: Array[Dictionary] = ctrl.get("_entries")
+	return entries.back()
 
 
 # The hoop of a cable that takes nobody is dark, also while it thins.
