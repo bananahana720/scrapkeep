@@ -1195,6 +1195,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		if car != null:
 			car.listen(_ctx_field("deep_beat"))
 			car.step(delta, ball, velocity, hooked_cable or (wanted and not riding))
+		if c["lamps"] != null:
+			guide_marks.call_in(c["lamps"], not riding and not c["still"] and CableHoop.comes_wrong(ball, velocity, c["from"], c["to"]), delta)
 		if riding or c["still"] or c["rest"] > 0.0 and not through or not (wanted or grapple_auto or grapple_release):
 			continue
 		if not (grapple_auto or grapple_release) and _heads_for_another(c, velocity):
