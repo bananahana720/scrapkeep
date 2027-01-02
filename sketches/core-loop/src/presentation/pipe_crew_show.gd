@@ -16,7 +16,7 @@ const NUMBER_UP_M := 0.32
 const SIZE := 1.45
 const SEAT_APART_M := 1.75
 # How much of them is below the top of the pipe when they sit astride it.
-const ASTRIDE := 0.26
+const ASTRIDE := 0.34
 const STRICT := 2
 const PEOPLE := 3
 # The plates turn after the ball, but only so far that the pipe does not get in front of them.
@@ -204,7 +204,8 @@ func _pose(hand: Hand, i: int, to_ball: Vector3, to_guest: Vector3) -> void:
 		else:
 			yaw += sin(_clock * 1.3 + i * 2.0) * 0.15
 		turned = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -up)
-	hand.body.transform = Transform3D(turned.scaled_local(Vector3.ONE * SIZE), at + turned * Vector3.UP * hand.feet)
+	# Their faces look down their own -Z.
+	hand.body.transform = Transform3D((turned * Basis(Vector3.UP, PI)).scaled_local(Vector3.ONE * SIZE), at + turned * Vector3.UP * hand.feet)
 
 
 # The plate, and the arms that hold it or do something else.
