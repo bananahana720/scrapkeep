@@ -92,6 +92,7 @@ func _plays(hz: int, weak: bool, label: String) -> void:
 	await _wears_out(hz, weak, label)
 	await _ends(hz, weak, label + "when play ends nothing of one that comes back is left", true)
 	await _ends(hz, weak, label + "nor does one that still flew come back later", false)
+	await _roofed(hz, label)
 
 
 func _set_style(style: String) -> void:
@@ -177,8 +178,8 @@ func _fetch(hz: int, weak: bool, style: String, since: float, stand: bool, short
 			out.rings = _rings_again()
 			_mark._process(0.0)
 			out.marked = _mark.visible
-		var load := range(3).filter(func(n: int) -> bool: return throws.carried(n) != null and throws.carried(n).id == _first)
-		out.twice += int(load.size() > 1)
+		var loaded := range(3).filter(func(n: int) -> bool: return throws.carried(n) != null and throws.carried(n).id == _first)
+		out.twice += int(loaded.size() > 1)
 		if not out.came and i == int(NOT_S * hz):
 			break
 		if over >= 0 and i == over + int(0.3 * hz):
@@ -291,3 +292,28 @@ func _ends(hz: int, weak: bool, what: String, back: bool) -> void:
 	# One that lives and was just thrown may still be falling.
 	var falls := not weak and not back
 	_t.check(what, there and not left and throws.sent.is_empty() and (down or falls), "there %s, left %s, %d sent, down %s" % [there, left, throws.sent.size(), down])
+
+
+# A roof over the field: the mark lies under it, where the ball rolls.
+func _roofed(hz: int, label: String) -> void:
+	_set_style("fetches")
+	_since_beat = 0.0
+	var from := await _rings_at(hz, false)
+	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(60.0))
+	var roof := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(120.0, 0.5, 120.0)
+	roof.add_child(shape)
+	_game.ctx.root.add_child(roof)
+	roof.global_position = from + Vector3.UP * 3.0
+	await _press((from + way * 18.0 - _game.player.ball_position()).slide(Vector3.UP))
+	var lies := INF
+	for i in 2 * hz:
+		await physics_frame
+		var comes: RefCounted = _game.combat.machine_throw.coming()
+		if comes != null:
+			lies = comes.ground.y - _game.player.ball_position().y
+			break
+	roof.free()
+	_t.check(label + "under a roof the mark lies on the ground", lies < 0.0, "%.1f m over the ball" % lies)

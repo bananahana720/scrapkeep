@@ -90,8 +90,10 @@ const ON_SHARE := 0.85
 const BACK_MPS := 30.0
 const BACK_S := Vector2(0.7, 1.1)
 const CATCH_M := 4.0
-# The ground under the place is looked for so far up and down.
-const GROUND_M := 12.0
+# The ground under the place is followed in so many steps, each so far up and down.
+const GROUND_STEPS := 6
+const GROUND_UP_M := 3.0
+const GROUND_M := 15.0
 const TURNS := deg_to_rad(35.0)
 const WEARS_OUT := 3
 # A throw from above came down on a machine, not beside it, when no more than this lies between.
@@ -1016,7 +1018,7 @@ func _rides_back(one: Return) -> void:
 	one.wreck["whole"] = true
 	one.wreck["rides"] = true
 	one.wreck["left"] = one.left + 1.0
-	one.wreck["mult"] = one.wreck.get("heft", 1.0)
+	one.wreck["mult"] = one.wreck.get("heft", one.wreck["mult"])
 
 
 func _returns_of(enemy: EnemyBase) -> Return:
@@ -1040,14 +1042,20 @@ func _half_way(struck: Vector3, takes_s: float) -> Vector3:
 	var rolls := player.state.velocity.slide(Vector3.UP)
 	var aside := rolls.signed_angle_to((struck - ball).slide(Vector3.UP), Vector3.UP)
 	var to := ball + rolls.rotated(Vector3.UP, clampf(aside * 0.5, -TURNS, TURNS)) * takes_s
-	return to if _is_open(ball, to) else ball + rolls * takes_s
+	return to if _is_open(ball, to) and _is_open(struck, to) else ball + rolls * takes_s
 
 
+# The ground at a place, followed from under the ball: so a hill on the way counts, and a roof over it does not.
 func _ground_at(place: Vector3) -> Vector3:
-	_wall.from = place + Vector3.UP * GROUND_M
-	_wall.to = place + Vector3.DOWN * GROUND_M
-	var under := player.get_world_3d().direct_space_state.intersect_ray(_wall)
-	return under["position"] if not under.is_empty() else place + Vector3.DOWN * Tuning.RADIUS
+	var ball := player.ball_position()
+	var ground := ball + Vector3.DOWN * Tuning.RADIUS
+	for n in range(0, GROUND_STEPS + 1):
+		var over := ball.lerp(place, float(n) / GROUND_STEPS)
+		_wall.from = Vector3(over.x, ground.y + GROUND_UP_M, over.z)
+		_wall.to = _wall.from + Vector3.DOWN * GROUND_M
+		var under := player.get_world_3d().direct_space_state.intersect_ray(_wall)
+		ground = under["position"] if not under.is_empty() else Vector3(over.x, ground.y, over.z)
+	return ground
 
 
 ## Where a machine comes back to Tarn and how much of its way is done, or null if none does.
