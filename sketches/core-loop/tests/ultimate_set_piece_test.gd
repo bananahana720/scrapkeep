@@ -200,8 +200,9 @@ func _run() -> void:
 	lock["harpoon"] = {"state": Augments.AIM_BODY, "point": a.global_position, "body": a}
 	_t.eq("12 a harpoon lock plans a line to it", [String(_ult.plan(_player.ball_position(), lock)["path"]), _ult.plan(_player.ball_position(), lock)["to"]],
 		["line", a.global_position])
+	var ult: Node = _ult
 	_t.eq("13 a ball off every rail has the plain plan, whatever the row says of rails",
-		[_ult.call("ridden_rail"), _ult.call("along_rail", _player.ball_position(), _aim_at(target)) == _ult.plan(_player.ball_position(), _aim_at(target))], [{}, true])
+		[ult.call("ridden_rail"), ult.call("along_rail", _player.ball_position(), _aim_at(target)) == _ult.plan(_player.ball_position(), _aim_at(target))], [{}, true])
 	var anchor: Vector3 = _player.ball_position() + Vector3(10.0, 4.0, 0.0)
 	_player.grapple_to(anchor, Vector3.LEFT, null)
 	# Two ticks so the line is published as standing before Q cuts it; without them the cut

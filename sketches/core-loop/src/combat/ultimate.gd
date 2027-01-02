@@ -355,7 +355,7 @@ func press(aim := {}) -> String:
 		return refusal
 	if aim.is_empty():
 		aim = _live_aim()
-	start(along_rail(_ball(), aim))
+	start(along_rail(_ball_now(), aim))
 	return ""
 
 
@@ -423,7 +423,7 @@ func ridden_rail() -> Dictionary:
 		return {"way": left.normalized(), "length": left.length()}
 	if kit == null:
 		return {}
-	var ball := _ball()
+	var ball := _ball_now()
 	var vel := _rolling()
 	for rail: Dictionary in kit.call("map_rails"):
 		var hit := RideRail.find_nearest_rail([rail], ball, vel)
@@ -438,7 +438,7 @@ func _world() -> Node:
 	return root.get_node_or_null("World")
 
 
-func _ball() -> Vector3:
+func _ball_now() -> Vector3:
 	return ctx.player.ball_position()
 
 
@@ -803,10 +803,10 @@ func _begin_flight() -> void:
 	_phase = FLIGHT
 	var leg: Dictionary = _plan["legs"][_leg]
 	if leg.has("rail"):
-		_pace_rail(leg, _ball().distance_to(leg["to"]))
+		_pace_rail(leg, _ball_now().distance_to(leg["to"]))
 	elif leg["mode"] == "hop":
 		# Straight up from where the ball has come to, not back to where the key was pressed.
-		leg["to"] = _ball()
+		leg["to"] = _ball_now()
 	_beats = int(leg["beats"])
 	_beat_len = float(leg["seconds"]) / maxi(_beats, 1)
 	_beat = 0
