@@ -1,6 +1,7 @@
 extends SceneTree
 # Each shot of a title opening starts with the camera on its way and lands it, well before the middle and without a jump.
 # guards: src/presentation/title_intro_player.gd lead_in
+# guards: src/presentation/title_intro_player.gd led
 # guards: src/presentation/title_intro_player.gd leap
 
 const Player := preload("res://src/presentation/title_intro_player.gd")
@@ -16,6 +17,7 @@ func _initialize() -> void:
 	for shot: Dictionary in TitleIntros.shots(TitleIntros.FIRST):
 		if String(shot["kind"]) != "slam":
 			_shot(String(shot["kind"]), float(shot["bars"]) * TitleIntros.BAR)
+	_ground()
 	_leap()
 	quit(_t.verdict())
 
@@ -31,6 +33,15 @@ func _shot(kind: String, seconds: float) -> void:
 	_check(kind + " opens on its way home", early.length() < start.length())
 	_check(kind + " is home by the middle", absf(half.x) < absf(start.x) * 0.05)
 	_check("%s swings past its place a little at most (%.3f)" % [kind, past], past > -0.12)
+
+
+# The ground shows from above only, so a camera that passes through it makes a whole field vanish.
+func _ground() -> void:
+	for kind: String in Player.LEAD_IN:
+		var share := Player.lead_in(kind, 0.0).x
+		var low := Player.led(Vector3(-4.0, -1.0, 26.0), Vector3(3.0, 16.0, -36.0), share)
+		var near := Player.led(Vector3(2.0, 0.3, 9.0), Vector3(0.0, 3.7, 2.0), share)
+		_check(kind + " keeps the camera on its side of the ground", is_equal_approx(low.y, -1.0) and is_equal_approx(near.y, 0.3))
 
 
 func _leap() -> void:

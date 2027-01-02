@@ -30,7 +30,7 @@ const LEAD_SPEED := -2.4
 const LEAP_M := 3.2
 const LEAP_FROM := 0.1
 const LEAP_TO := 0.86
-const LEAP_LOOK := 0.14
+const LEAP_LOOK := 0.5
 const CLIMB_M := 22.0
 
 const FACE_LAYER := 1 << 10
@@ -752,7 +752,7 @@ func _frame_shot(kind: String, t: float) -> void:
 			host.frame()
 			return
 	var off := lead_in(kind, t * float(_shots[shot_index].bars) * TitleIntros.BAR) if not reduced_motion else Vector2.ZERO
-	at = look + (at - look) * (1.0 + off.x)
+	at = led(at, look, off.x)
 	roll += off.y
 	camera.position = SET_AT + at
 	camera.look_at(SET_AT + look, Vector3.UP)
@@ -768,6 +768,12 @@ static func lead_in(kind: String, seconds: float) -> Vector2:
 	var start: Vector2 = LEAD_IN.get(kind, Vector2.ZERO)
 	var swing := Spring.over(LEAD_SPRING.x, LEAD_SPRING.y, seconds)
 	return start * (swing.x + LEAD_SPEED * swing.y)
+
+
+## The camera's place with `share` of its distance added. It keeps its height, so it never passes through the ground or the water.
+static func led(at: Vector3, look: Vector3, share: float) -> Vector3:
+	var way := at - look
+	return at + Vector3(way.x, 0.0, way.z) * share
 
 
 ## The craft waits, leaps, lands and hops once. x is its height, y is which way it goes: 1 at the start of the leap, -1 at the end.
