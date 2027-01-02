@@ -78,6 +78,10 @@ const STRAY_AGAIN := 3.3
 # warns longer, and where that is missing an ordinary one comes.
 const STRAY_SWEPT := 5.5
 const STRAY_BEFORE_ARM := 4.2
+# A ball that rolls on ahead of the arm is caught late. Where the room for a slab is about to be gone, by this much, it comes
+# already if the ball would else be left alone for longer than this, but never sooner than the next one after a slab.
+const STRAY_LAST := 0.5
+const STRAY_ALONE := 8.6
 # Only a real ride ends that count: this many metres up by its own rolling, or higher than a blow can throw it.
 const RIDE_UP := 1.0
 const THROWN_UP := 3.0
@@ -205,6 +209,8 @@ var slab_due := false
 var climb_slabs := 0
 # How long the ball has been where nothing else comes for it, counted once it has landed on this floor.
 var stray := 0.0
+# How long since the arm passed it, a slab was marked for it or it struck a plate, on the third floor.
+var alone := 0.0
 var on_deck := false
 # When a blow last threw the ball, and how its present stay on the climb began.
 var thrown := -INF
@@ -357,6 +363,7 @@ func descend(k: int) -> void:
 	climb_slabs = 0
 	# The last floor has no blow of its own, so there the first slab opens the phase as soon as the floor could be read.
 	stray = (STRAY_AFTER if current_floor() == 0 else 0.0) - STRAY_READS
+	alone = -STRAY_READS
 	on_deck = false
 	thrown = -INF
 	_on_climb = false
@@ -509,6 +516,7 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 		return false
 	# Whoever works on the plates does not stay away from the fight.
 	stray = minf(stray, 0.0)
+	alone = minf(alone, 0.0)
 	if ready(i) and (slam or (current_floor() != 1 and speed >= OPEN_SPEED)) and (current_floor() != 1 or hump.distance_to(at) <= 10.0):
 		leaves[i] = OPEN
 		opening = i
@@ -613,10 +621,15 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		var now := angle_difference(broom, atan2(ball.x, ball.z))
 		if swept_by and was * now < 0.0 and absf(now) < 0.5:
 			stray = minf(stray, 0.0)
+			alone = minf(alone, 0.0)
 		var rolls := travel.limit_length(LEAD_SPEED)
-		var clear := not swept_by or _arm_reaches(ball + rolls * warns.climb) > STRAY_BEFORE_ARM
+		var reaches := _arm_reaches(ball + rolls * warns.climb)
+		var clear := not swept_by or reaches > STRAY_BEFORE_ARM
 		var roomy := not swept_by or _arm_reaches(ball + rolls * (warns.climb + BigBlow.LONGER_S)) > STRAY_BEFORE_ARM + BigBlow.LONGER_S
-		return cue if cue != "" else _stray_slab(dt, ball, travel, clear, STRAY_SWEPT if swept_by else STRAY_AFTER, clear and roomy)
+		var after := STRAY_SWEPT if swept_by else STRAY_AFTER
+		if swept_by and reaches < STRAY_BEFORE_ARM + STRAY_LAST and alone > maxf(STRAY_AGAIN, STRAY_ALONE * pace - reaches):
+			after = minf(after, stray)
+		return cue if cue != "" else _stray_slab(dt, ball, travel, clear, after, clear and roomy)
 	if k == 2:
 		_roll_drum(dt, ball)
 	if bite_left > 0.0:
@@ -769,9 +782,11 @@ func _stray_slab(dt: float, ball: Vector3, travel: Vector3, astray: bool, after 
 	if not on_deck:
 		return ""
 	stray += dt
+	alone += dt
 	if not astray or stray < after or _too_soon(warns.climb) or (current_floor() == 0 and boarding(ball, travel)):
 		return ""
 	stray = STRAY_AFTER - STRAY_AGAIN * pace
+	alone = 0.0
 	var heavy := big_blow.due() and roomy
 	_mark(warns.climb + BigBlow.longer(heavy), heavy)
 	_on_planks = false
