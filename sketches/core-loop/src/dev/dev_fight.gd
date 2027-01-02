@@ -379,7 +379,6 @@ func register_extra(commands) -> void:
 	commands.add("mouse", "<dx> <dy>", "move the mouse by a relative amount through the real input path", _cmd_mouse)
 	commands.add("yard", "[state | go | win | look | ring | cash | sluice]", "drive the stage crew and its Overtime bell, pot and sluice", _cmd_yard)
 	var registry: DevCommands = commands
-	registry.add("pinball", "", "leave the run for the pinball bowl", _cmd_pinball)
 	registry.add("bash_toy", "[spawn | state <name|next> | hit [part] [kind] | reset | info]", "stand the breakable vault before the ball, or try it out", _cmd_bash_toy)
 
 
@@ -817,12 +816,6 @@ func _step_yard_auto() -> void:
 		return
 	for enemy in gate.crew_alive():
 		c.spawner.strike(enemy, "ram", YARD_STRIKE)
-
-
-func _cmd_pinball(_args: Array[String]) -> Variant:
-	var host: Node = game
-	var _opened := host.get_tree().change_scene_to_file("res://src/dev/pinball_toybox.tscn")
-	return "the pinball bowl opens"
 
 
 func _cmd_yard(args: Array[String]) -> Variant:
