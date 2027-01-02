@@ -148,8 +148,9 @@ func _ground_agrees(graph: Graph, stage: int) -> void:
 		var node: int = anchor.node
 		if not kept.has_point(Vector2(graph.px[node], graph.pz[node])):
 			elsewhere += 1
-	t.eq("stage %d says it has outer rooms when its ground has room for them" % stage, says, elsewhere > 0)
-	t.eq("stage %d has room in the place kept empty only where the test names one" % stage, anchors.size() > elsewhere, KEPT_EMPTY.has(stage))
+	# Two answers: outer rooms anywhere else, and room in the place the park keeps empty.
+	t.eq("stage %d says it has outer rooms when its ground has room for them, and keeps empty only what the test names" % stage,
+		[elsewhere > 0, anchors.size() > elsewhere], [says, KEPT_EMPTY.has(stage)])
 
 
 func _preparation(model) -> void:
