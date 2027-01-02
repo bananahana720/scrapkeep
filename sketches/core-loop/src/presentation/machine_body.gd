@@ -930,7 +930,7 @@ func _may_wait() -> bool:
 	_lasts = 1
 	if _pose != REST or _answer != "" or _held_age >= 0.0 or _strain > 0.0 or _lift > 0.0:
 		return false
-	_lasts = enemy.pose_ticks()
+	_lasts = enemy.call(&"pose_ticks")
 	var every := mini(_lasts, before)
 	return every > 1 and (get_parent() as Node3D).basis.y.y > WALKS and (Engine.get_physics_frames() + number) % every != 0
 
@@ -1366,7 +1366,7 @@ func _rock_lift(delta: float) -> float:
 	# holds nothing there.
 	var digs := smoothstep(BOWLED_OVER, UPRIGHT, pivot.basis.y.y)
 	# A machine in the crowd's ranks stands without having swept the floor.
-	var stands: bool = enemy.on_its_feet()
+	var stands: bool = enemy.call(&"on_its_feet")
 	var goal := stands_on
 	if not (stands and pivot.basis.y.y > WALKS):
 		goal = _ground_below(stands_on if stands else Vector3(_rolls_on.x, -GROUND_SEEK_M / enemy.scale.y, _rolls_on.z))

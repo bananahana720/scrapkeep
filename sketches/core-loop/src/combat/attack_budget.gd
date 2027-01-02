@@ -419,8 +419,8 @@ static func _is_head(unit: Node, tree: SceneTree, group: String, meta_key: Strin
 
 
 # Its turn is among the next ones, or its landing is booked. A booking is kept to a twentieth of a second, a beat of the
-# music passes as fast, and whoever misses one holds up all behind it: until its blow such a machine must decide in every
-# step. More than the first, as the one behind it has to be ready when its own turn comes.
+# music passes as fast, and whoever misses one holds up all behind it: until its blow such a machine must not wait for the
+# crowd's turn. More than the first, as the one behind it has to be ready when its own turn comes.
 static func is_next(unit: Node) -> bool:
 	return LandingBook.has_booked(unit) or unit.is_in_group(WAITING) and unit in _next_up(unit.get_tree())
 

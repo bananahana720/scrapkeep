@@ -10,6 +10,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const _TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const _AttackBudget := preload("res://src/combat/attack_budget.gd")
+const _LandingBook := preload("res://src/combat/landing_book.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const _Chase := preload("res://src/movement/chase_camera.gd")
 const Contact := preload("res://src/movement/contact.gd")
@@ -443,7 +444,7 @@ var _work: CampWork
 var _turns_back := false
 var _arrival_ready := true
 var _arrival_seen_s := 0.0
-var _arrival_tick := 0
+var _arrival_tick := 0.0
 var _arrival_was_visible := false
 var _unseen_s := 0.0
 var _called_left := -1.0
@@ -980,7 +981,7 @@ func _arrival_calm() -> bool:
 
 func _init_arrival_gate() -> void:
 	_arrival_seen_s = 0.0
-	_arrival_tick = Engine.get_physics_frames()
+	_arrival_tick = _LandingBook.now()
 	_arrival_was_visible = false
 	_unseen_s = 0.0
 	_called_left = -1.0
@@ -995,12 +996,13 @@ func _init_arrival_gate() -> void:
 	set_meta("arrival_state", "entering")
 
 
-# Its clock is its own, whoever asks: one that changes rank between two looks loses none of its time.
+# Its clock is its own, whoever asks: one that changes rank between two looks loses none of its time. It stands still
+# while the game is paused, and runs slowly in slow motion.
 func _step_arrival() -> void:
 	if _arrival_ready or _dead:
 		return
-	var now := Engine.get_physics_frames()
-	var dt := minf(float(now - _arrival_tick) / Engine.physics_ticks_per_second, ARRIVAL_STEP_S)
+	var now := _LandingBook.now()
+	var dt := clampf(_LandingBook.seconds(now - _arrival_tick), 0.0, ARRIVAL_STEP_S)
 	_arrival_tick = now
 	if kind in ["warden", "vault"] or _arrival_calm():
 		_arrival_ready = true

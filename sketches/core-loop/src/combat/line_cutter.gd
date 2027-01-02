@@ -205,7 +205,7 @@ func _wants_attack(to_ball: Vector3) -> bool:
 
 # The ball is off the ground or on its line only for moments. Rested and near enough, it watches for one in every step.
 func needs_whole_step() -> bool:
-	return super() or (phase == Phase.ROAM and _rest <= 0.0 and super._wants_attack(_flat_to_ball()))
+	return super() or (target != null and phase == Phase.ROAM and _rest <= 0.0 and super._wants_attack(_flat_to_ball()))
 
 
 func _use_boomerang() -> bool:

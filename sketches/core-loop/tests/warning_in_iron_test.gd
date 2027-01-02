@@ -19,11 +19,12 @@ const ROLLS_MPS := 9.0
 const SAME_S := 0.018
 
 var _t := T.new("warning_in_iron_test")
-var _game
+var _game: Game
 var _began := {}
 var _took := {}
 
 
+@warning_ignore_start("integer_division", "unsafe_method_access", "unsafe_property_access")
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -49,11 +50,11 @@ func _run() -> void:
 	for kind: String in KINDS:
 		var alone: Dictionary = await _warnings(kind, 1, at, way)
 		var crowd: Dictionary = await _warnings(kind, MANY, at, way)
-		_t.check("%s strikes alone" % kind, not alone.is_empty())
-		_t.check("%s strikes in a crowd too" % kind, not crowd.is_empty())
+		var _alone: bool = _t.check("%s strikes alone" % kind, not alone.is_empty())
+		var _crowded: bool = _t.check("%s strikes in a crowd too" % kind, not crowd.is_empty())
 		for row: String in crowd:
 			if alone.has(row):
-				_t.check("%s %s: the warning is no shorter in a crowd" % [kind, row], crowd[row] >= alone[row] - SAME_S,
+				var _long: bool = _t.check("%s %s: the warning is no shorter in a crowd" % [kind, row], crowd[row] >= alone[row] - SAME_S,
 					"%.3f s, alone %.3f s" % [crowd[row], alone[row]])
 	await _comes_near_in_iron(at, way)
 	_game.free()
@@ -62,7 +63,7 @@ func _run() -> void:
 
 # Without its Warden a park counts as won, and then nobody strikes.
 func _clear() -> void:
-	for enemy in get_nodes_in_group("enemy"):
+	for enemy: Node in get_nodes_in_group("enemy"):
 		if enemy.kind != "warden":
 			enemy.free()
 
@@ -73,9 +74,9 @@ func _comes_near_in_iron(at: Vector3, way: Vector3) -> void:
 	for iron: bool in [false, true]:
 		_took.clear()
 		var spot := at + way.normalized() * ASIDE_M
-		var enemy = _game.combat.spawn_enemy("ramp_flipper", _game.ctx.terrain.drop_point(spot.x, spot.z, 1.6))
+		var enemy: Enemy = _game.combat.spawn_enemy("ramp_flipper", _game.ctx.terrain.drop_point(spot.x, spot.z, 1.6))
 		enemy.hp = 1000000.0
-		enemy.attack_phase.connect(_told)
+		var _joined: int = enemy.attack_phase.connect(_told)
 		var block: StaticBody3D = null
 		for i in roundi(LONG_S * Engine.physics_ticks_per_second):
 			await physics_frame
@@ -89,12 +90,12 @@ func _comes_near_in_iron(at: Vector3, way: Vector3) -> void:
 			if not _took.is_empty():
 				break
 		if block != null:
-			_t.check("the iron stood in a machine that warned", enemy.iron_exit.inside or enemy.global_position.distance_to(block.global_position) > 0.7)
+			var _stood: bool = _t.check("the iron stood in a machine that warned", enemy.iron_exit.inside or enemy.global_position.distance_to(block.global_position) > 0.7)
 			block.free()
 		lasted.append(_took.values().min() if not _took.is_empty() else INF)
 		_clear()
 		await physics_frame
-	_t.check("one that turns near inside iron strikes when its warning said", absf(lasted[1] - lasted[0]) <= SAME_S, "%.3f s, in the open %.3f s" % [lasted[1], lasted[0]])
+	var _same: bool = _t.check("one that turns near inside iron strikes when its warning said", absf(lasted[1] - lasted[0]) <= SAME_S, "%.3f s, in the open %.3f s" % [lasted[1], lasted[0]])
 
 
 func _block(at: Vector3) -> StaticBody3D:
@@ -120,9 +121,9 @@ func _warnings(kind: String, many: int, at: Vector3, way: Vector3) -> Dictionary
 	_took.clear()
 	for i in many:
 		var spot := at + way.normalized().rotated(Vector3.UP, TAU * i / many) * (ASIDE_M + i % 2)
-		var enemy = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(spot.x, spot.z, 1.6))
+		var enemy: Enemy = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(spot.x, spot.z, 1.6))
 		enemy.hp = 1000000.0
-		enemy.attack_phase.connect(_told)
+		var _joined: int = enemy.attack_phase.connect(_told)
 	for i in roundi(LONG_S * Engine.physics_ticks_per_second):
 		await physics_frame
 		_hold_ball(at, way)
