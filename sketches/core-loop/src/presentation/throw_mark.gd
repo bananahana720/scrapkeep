@@ -1,6 +1,6 @@
 extends MeshInstance3D
 
-# Shows which machine the next press throws, and when: a ring closes in on it and meets the ring round it on the beat.
+# Shows which machines the next press throws, and when: a ring closes in on each and meets the ring round it on the beat.
 # Without music there is no beat, and the ring stands still.
 const Palette := preload("res://src/core/palette.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
@@ -9,14 +9,21 @@ const MARK := preload("res://assets/shaders/throw_mark.gdshader")
 const PRIORITY := 7
 const WIDE := 2.0
 const LAST_S := 0.25
+# One more that joins may break far ahead: its mark flies there from the first one, so the throw is seen to reach for it.
+const REACHES_S := 0.2
 
 var throws: MachineThrow
+# Which machine of the load this one marks, 0 for the one before the ball.
+var place := 0
+var _marks: MachineThrow.Ring
+var _reached := 0.0
 var _paint := ShaderMaterial.new()
 
 
-func setup(throws_ref: MachineThrow) -> void:
+func setup(throws_ref: MachineThrow, place_ref := 0) -> void:
 	throws = throws_ref
-	name = "ThrowMark"
+	place = place_ref
+	name = "ThrowMark%d" % place if place > 0 else "ThrowMark"
 	_dress(self, _paint)
 	hide()
 
@@ -46,14 +53,22 @@ static func closing() -> float:
 	return fposmod(beat.x, beat.y) / beat.y if beat != Vector2.ZERO else 0.5
 
 
-func _process(_delta: float) -> void:
-	var held := throws.ringing
+func _process(delta: float) -> void:
+	var held := throws.carried(place)
 	visible = held != null and (held.lives() or not held.wreck.is_empty())
 	if not visible:
+		_marks = null
 		return
+	if held != _marks:
+		_marks = held
+		_reached = 0.0
+	_reached = minf(_reached + delta / REACHES_S, 1.0)
 	global_position = held.at()
+	var first := throws.ringing
+	if _reached < 1.0 and place > 0 and (first.lives() or not first.wreck.is_empty()):
+		global_position = first.at().lerp(global_position, ease(_reached, 0.5))
 	_paint.set_shader_parameter("size", maxf(held.radius(), 0.8) * WIDE)
 	_paint.set_shader_parameter("closes", closing())
-	_paint.set_shader_parameter("sends", float(throws.sends_next()))
+	_paint.set_shader_parameter("sends", float(throws.sends_next()) if place == 0 else 0.0)
 	_paint.set_shader_parameter("met", 1.0 if MusicBeat.on_time() else 0.0)
-	_paint.set_shader_parameter("shows", clampf(held.left / LAST_S, 0.0, 1.0))
+	_paint.set_shader_parameter("shows", clampf(throws.ringing.left / LAST_S, 0.0, 1.0))

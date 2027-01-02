@@ -13,6 +13,7 @@
 # ROWS hash 3930617505 -> 3603685389; one new row, table_rises; every older row as it was.
 # ROWS hash 3603685389 -> 393149532; one new row, table_throw_paid; every older row as it was.
 # ROWS hash 393149532 -> 3810845373; one new row, table_piece_paid; every older row as it was.
+# ROWS hash 3810845373 -> TODO_ROWS; one new row, machine_loaded; every older row as it was.
 # PLANT --plant-unused-warden -> [voices by reference]
 extends SceneTree
 # guards: src/presentation/arena_waking_machine.gd warm_models

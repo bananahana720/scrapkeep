@@ -100,12 +100,13 @@ func _sends(hz: int, moves: int, since: float) -> Dictionary:
 	return {"first": not ids.is_empty() and ids[0] in _hit, "beside": ids.size() > 1 and ids[1] in _hit, "last": ids.size() > 2 and ids[2] in _hit, "taken": _taken, "going": going}
 
 
-# The machine that rings for the next press is not sent off by the last throw, nor is the one that takes its place.
+# The machine that rings for the next press is not sent off by the last throw, nor is one that joins it.
 func _keeps_the_ring() -> void:
 	_clear_away()
 	var throws: MachineThrow = _game.combat.machine_throw
-	var held := _still(_spot("open") + Vector3(0.0, 0.0, 9.0))
-	var other := _still(_spot("open") + Vector3(4.0, 0.0, 9.0))
+	# Close enough to the ball to be carried.
+	var held := _still(_game.player.ball_position() + Vector3(0.0, 0.0, 9.0))
+	var other := _still(_game.player.ball_position() + Vector3(4.0, 0.0, 0.0))
 	var hulk := {"sends": MachineThrow.Sends.new()}
 	hulk["sends"].left = 1
 	throws.ringing = MachineThrow.Ring.new()
@@ -119,12 +120,13 @@ func _keeps_the_ring() -> void:
 	_t.check("and as a wreck too", throws.ringing != null and hulk["sends"].left == 1)
 	throws.wrecked(other, {})
 	throws.sends_on(null, hulk, other, Vector3.BACK, RAM_MPS)
-	_t.check("so does the one that takes its place", throws.ringing != null and hulk["sends"].left == 1)
-	throws.ringing.since = INF
+	_t.check("so does one that joins it", throws.carries(other.get_instance_id()) and hulk["sends"].left == 1)
+	throws.carried(1).since = INF
 	throws.sends_on(null, hulk, other, Vector3.BACK, RAM_MPS)
-	_t.check("one that this hit made ring is sent on", throws.ringing == null and hulk["sends"].left == 0)
+	_t.check("one that this hit made ring is sent on, the first stays", throws.carries(held.get_instance_id()) and not throws.carries(other.get_instance_id()) and hulk["sends"].left == 0)
 	_t.check("and flies on as a wreck if it ends in the air", other.died.get_connections().any(func(link: Dictionary) -> bool: return link.callable.get_method() == &"_ended"))
 	# The Cannon's throw comes down from above, and sends on those it lands beside.
+	throws.ringing = null
 	hulk["sends"].left = 1
 	held.max_hp = 1000.0
 	held.hp = 1000.0
