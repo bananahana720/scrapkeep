@@ -2150,6 +2150,11 @@ func _band_players_off_ms() -> float:
 	return worst
 
 
+# The clock that counts the music's time was changed for another: the music goes on from now.
+func clock_changed() -> void:
+	_virtual_usec = _transport_usec()
+
+
 func _transport_usec() -> int:
 	if SimClock.ticks:
 		return int(Engine.get_physics_frames() * 1000000 / Engine.physics_ticks_per_second)

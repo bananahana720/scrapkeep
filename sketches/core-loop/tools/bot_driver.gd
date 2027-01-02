@@ -543,8 +543,12 @@ func _init(game_ref, policy_name: String, seed_number: int) -> void:
 # One seed plays one game: the run draws its luck from the seed, and time is counted in steps, not by the clock of the
 # machine. A caller that gives the run a seed of its own keeps it, and a drawn game keeps the real clock.
 func _repeat_by_seed() -> void:
-	if AppShell.headless() and not wall_clock:
+	if AppShell.headless() and not wall_clock and not SimClock.ticks:
 		SimClock.ticks = true
+		# A robot that comes some steps after its game finds music that ran by the machine's clock.
+		var presentation: Variant = game.get("presentation")
+		if presentation != null and presentation.get("audio") != null:
+			presentation.audio.clock_changed()
 	var run: RunState = game.get("run") as RunState
 	if run != null and run.run_seed_override == null:
 		run.run_seed_override = seed_value

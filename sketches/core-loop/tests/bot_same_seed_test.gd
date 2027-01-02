@@ -4,8 +4,8 @@ extends SceneTree
 # Rule: one seed plays one game wherever a robot is built by hand, with nothing else set (BotDriver._repeat_by_seed). Two
 # games with the same seed are the same in every step: the run's seed, the dice, the ball and the music's clock, which
 # followed the machine. Another seed is another game. A caller's own run seed and wall_clock = true are left alone.
-# The step clock is on as soon as a test names the robot's script, before its game is built (BotDriver._static_init): a
-# robot that comes some steps after its game gets the same game too.
+# A robot that comes some steps after its game finds music that ran by the machine's clock. From then on it runs by steps
+# as well, and it does not stand still until they catch up (audio.gd clock_changed).
 
 const Game := preload("res://src/game.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
@@ -16,7 +16,7 @@ const RunState := preload("res://src/core/run_state.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const T := preload("res://tests/support/t.gd")
-const EXPECTED_CHECKS := 14
+const EXPECTED_CHECKS := 13
 
 # quirk: two seeds roll apart only near the end of the second second; 178 steps end just before it.
 const STEPS := 178
@@ -46,16 +46,14 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	# Nothing has touched the clock yet: these two games keep it as the robot's script left it.
-	var _on := _t.eq("the step clock is on before a game is built", SimClock.ticks, true)
+	# Each game starts with the clock off, as a batch leaves it: the robot itself turns it on.
 	var late := await _play(SEED, LATE)
 	var late_again := await _play(SEED, LATE)
-	for what: String in ["run seed", "dice", "ball", "music clock"]:
+	for what: String in ["run seed", "dice", "ball", "music since"]:
 		_same_steps(what, late, late_again, ", robot %d steps late" % LATE)
 	_clock_runs("the music clock runs, robot %d steps late" % LATE, late)
-	# From here on each game starts with the clock off, as a batch leaves it: the robot itself turns it on.
-	var first := await _play_clock_off(SEED)
-	var again := await _play_clock_off(SEED)
+	var first := await _play(SEED)
+	var again := await _play(SEED)
 	_same_steps("run seed", first, again)
 	_same_steps("dice", first, again)
 	_same_steps("ball", first, again)
@@ -70,7 +68,7 @@ func _run() -> void:
 	var _wall := _t.eq("wall_clock = true leaves the clock to the machine", SimClock.ticks, false)
 	BotDriver.wall_clock = false
 	_robot = null
-	var other := await _play_clock_off(OTHER_SEED)
+	var other := await _play(OTHER_SEED)
 	var _other := _t.check("another seed is another game", other[0]["run seed"] != first[0]["run seed"] and other[-1]["ball"] != first[-1]["ball"],
 		"%s and %s" % [first[-1], other[-1]])
 	_game.queue_free()
@@ -82,11 +80,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _play_clock_off(seed_number: int) -> Array[Dictionary]:
-	SimClock.ticks = false
-	return await _play(seed_number)
-
-
 # A game and a robot built by hand, the robot `late` steps after the game is ready, and what they are in each step.
 func _play(seed_number: int, late := 0) -> Array[Dictionary]:
 	if _game != null:
@@ -95,6 +88,7 @@ func _play(seed_number: int, late := 0) -> Array[Dictionary]:
 	# A step is not a whole number of milliseconds, so both games start on a full second.
 	while Engine.get_physics_frames() % HZ != 0:
 		await physics_frame
+	SimClock.ticks = false
 	_game = YardGame.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -108,11 +102,13 @@ func _play(seed_number: int, late := 0) -> Array[Dictionary]:
 	var run: RunState = _game.run
 	var player: PlayerBall = _game.player
 	var music: MusicEngine = _game.presentation.audio.engine
+	var heard := music.clock
 	for i in STEPS:
 		var _over := robot.tick(1.0 / HZ)
 		await physics_frame
 		steps.append({"run seed": run.run_seed, "dice": [robot.rng.state, _game.ctx.rng.state, _game.build.loot_rng.state],
-			"ball": [player.ball_position(), player.state.velocity], "music clock": music.clock})
+			"ball": [player.ball_position(), player.state.velocity], "music clock": music.clock,
+			"music since": music.clock - heard})
 	return steps
 
 
@@ -131,7 +127,7 @@ func _clock_runs(label: String, steps: Array[Dictionary]) -> void:
 
 
 func _same(what: String, one: Dictionary, two: Dictionary) -> bool:
-	if what != "music clock":
+	if not what.begins_with("music"):
 		return one[what] == two[what]
 	var here: int = one[what]
 	var there: int = two[what]
