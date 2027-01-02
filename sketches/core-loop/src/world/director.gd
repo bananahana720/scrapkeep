@@ -1208,7 +1208,7 @@ func on_free_side(spot: Vector2) -> bool:
 
 
 func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vector2) -> bool:
-	if _next_pack.is_empty() or _yard_pool([_next_pack]).is_empty() or _comers(_next_pack) < (1 if _next_pack == elite else mini(2, _next_pack["kinds"].size())):
+	if _next_pack.is_empty() or _yard_pool([_next_pack]).is_empty() or not _comes(_next_pack, 1 if _next_pack == elite else 2):
 		_elite_owed = _elite_owed or not _next_pack.is_empty() and _next_pack == elite
 		_next_pack = _draw_authored()
 		if _heavy:
@@ -1252,10 +1252,16 @@ func _comers(pack: Dictionary) -> int:
 	return out
 
 
+# Whether so many of the group may come, or all of a smaller one.
+func _comes(pack: Dictionary, least: int) -> bool:
+	var kinds: Array = pack["kinds"]
+	return _comers(pack) >= mini(least, kinds.size())
+
+
 # The groups that still come as a group. Broken camps leave some with one machine, or none: those wait.
 func _with_comers(pool: Array) -> Array:
 	for least: int in [2, 1]:
-		var some := pool.filter(func(p: Dictionary) -> bool: return _comers(p) >= mini(least, p["kinds"].size()))
+		var some := pool.filter(func(p: Dictionary) -> bool: return _comes(p, least))
 		if not some.is_empty():
 			return some
 	return pool
