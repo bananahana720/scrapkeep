@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/build/scrap_field.gd lying _waiting
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const Flow := preload("res://src/core/flow.gd")
@@ -15,6 +16,9 @@ const T := preload("res://tests/support/t.gd")
 # This file plays the first park; run_continue_loot_parks_test.gd plays the others, for together they take too long for one test.
 # The ball is healed every step: one that dies in the middle would fail every later check for no fault of Continue.
 # PLANT --plant-killed -> [the ball lives to the end]
+
+const BURSTS := 4
+const BURST_PIECES := 30
 
 var _t := T.new(_own_name())
 var _c: Continued
@@ -65,6 +69,13 @@ func _lying(game) -> Array:
 		out.append("%s %d %d" % [drop.consumable_id, roundi(drop.global_position.x), roundi(drop.global_position.z)])
 	out.sort()
 	return out
+
+
+func _scrap_lying(game) -> int:
+	var total := 0
+	for row in game.build.scrap.lying():
+		total += int(row[4]) if row[0] == "scrap" else 0
+	return total
 
 
 func _scribble(value: Variant) -> void:
@@ -131,7 +142,13 @@ func _run() -> void:
 	game.build.panel_rng.randf()
 	game.build.dropper.dry = 9
 	var active: String = game.combat.actives.active_id if game.combat.get("actives") != null else ""
+	# And a crowd bursts in the very moment of the save: most of it has not come out yet.
+	var full: int = _scrap_lying(game)
+	for i in BURSTS:
+		game.build.scrap.drop(aside + Vector3(i * 6.0, 0.0, 12.0), BURST_PIECES, game.build.scrap_rng, true)
+	_t.eq("all that a crowd drops is saved", _scrap_lying(game) - full, BURSTS * BURST_PIECES)
 	game.flow.keep_now()
+	_t.check("and the save does not bring it out at once", game.build.scrap.pieces_waiting() * 2 >= BURSTS * BURST_PIECES, "%d wait" % game.build.scrap.pieces_waiting())
 	var streams := _streams(game.build)
 	var lying := _lying(game)
 	_t.check("things lie about", lying.size() >= 11, str(lying))

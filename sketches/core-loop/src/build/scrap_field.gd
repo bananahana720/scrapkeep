@@ -213,6 +213,8 @@ class Burst:
 class Piece:
 	var burst: Burst
 	var seed_at := Vector3.ZERO
+	# Where it will lie, once it has been looked for.
+	var spot := Vector3.INF
 	# How many cogs a gear holds, 0 for scrap.
 	var cogs := 0
 	var place := 0
@@ -586,15 +588,13 @@ func note_laid(gone: Array) -> void:
 
 # The spots of the laid pieces that are gone.
 func laid_gone() -> Array:
-	# What still comes out may fold laid pieces into itself. Whoever saves asks here first and for what lies there next.
-	_lay_all()
 	return _laid_gone.duplicate()
 
 
 # What fell and was not picked up: scrap and cogs with their amount, plates with their name. A spill that fades by itself
-# is not among it, nor what the stage lays out again.
+# is not among it, nor what the stage lays out again. What still waits to come out is written as it will lie, and goes on
+# waiting: to bring it all out for a save would stop the picture.
 func lying() -> Array:
-	_lay_all()
 	# A piece saved before its ground is looked up would come back in the air.
 	var budget := ground_looks_per_step
 	ground_looks_per_step = _looks.size()
@@ -616,7 +616,40 @@ func lying() -> Array:
 			var amount: int = int(_units.get(item, 0)) + (0 if _laid.has(item) else 1)
 			if amount > 0:
 				out.append(["scrap", at.x, at.y, at.z, amount])
+	out.append_array(_waiting())
 	return out
+
+
+# The rows of what still waits to come out, each on its ground.
+func _waiting() -> Array[Array]:
+	var out: Array[Array] = []
+	var gear_under := _cog_mesh.get_aabb().position.y * LYING_SIZE
+	var under := _mesh.get_aabb().position.y * LYING_SIZE
+	for shape in _pickup_mesh_cache:
+		under = minf(under, shape.get_aabb().position.y * LYING_SIZE)
+	for piece: Piece in _to_fall + _to_burst:
+		var spot := _piece_spot(piece)
+		var at := _ground_under(Vector3(spot.x, piece.burst.at.y + FALL_FROM, spot.z), gear_under if piece.cogs > 0 else under)
+		out.append(["cogs" if piece.cogs > 0 else "scrap", at.x, at.y, at.z, piece.cogs if piece.cogs > 0 else 1 + piece.units])
+	for row: Array in _to_lay:
+		var spot: Vector3 = row[1]
+		var from: Vector3 = row[2]
+		var is_gear: bool = row[0]
+		var at := _ground_under(Vector3(spot.x, from.y + FALL_FROM, spot.z), gear_under if is_gear else under)
+		out.append(["cogs" if is_gear else "scrap", at.x, at.y, at.z, 1])
+	return out
+
+
+# Where a waiting piece will lie. Once it has its place it keeps it.
+func _piece_spot(piece: Piece) -> Vector3:
+	var burst := piece.burst
+	if not burst.looked:
+		burst.looked = true
+		burst.taken = _taken_round(burst.at)
+	if piece.spot == Vector3.INF:
+		piece.spot = _burst_spot(burst, piece.place)
+	return piece.spot
+
 
 
 func lay_again(left: Array) -> void:
@@ -1133,6 +1166,11 @@ func pieces_out() -> int:
 	return _items.size()
 
 
+# How many are still to come out.
+func pieces_waiting() -> int:
+	return _to_fall.size() + _to_burst.size() + _to_lay.size()
+
+
 func panel_count() -> int:
 	return _panels.size()
 
@@ -1401,11 +1439,9 @@ func _come_out(queue: Array[Piece], most: int) -> void:
 	queue.assign(queue.slice(most))
 	for piece: Piece in now:
 		var burst := piece.burst
-		if not burst.looked:
-			burst.looked = true
-			burst.taken = _taken_round(burst.at)
+		var spot := _piece_spot(piece)
 		var item := _add_cog(piece.seed_at, piece.cogs) if piece.cogs > 0 else _add(piece.seed_at)
-		_burst(item, burst.at, _burst_spot(burst, piece.place), piece.number)
+		_burst(item, burst.at, spot, piece.number)
 		if piece.held_until > 0.0:
 			item.held_until = piece.held_until
 			item.was_held = true
@@ -1699,16 +1735,18 @@ func _look_down() -> void:
 
 # On what is solid under it. Over nothing, far below or up inside something, at the machine's height, as it always was.
 func _rest_height(item: PickupItem) -> float:
-	var height := item.place_height
+	return _ground_under(Vector3(item.position.x, item.place_height, item.position.z), item.mesh.get_aabb().position.y * item.size).y
+
+
+func _ground_under(at: Vector3, under: float) -> Vector3:
 	if not is_inside_tree():
-		return height
-	var from := item.global_position
-	from.y = height
-	var to := Vector3(from.x, height - FALL_DEEPEST_M, from.z)
+		return at
+	var from := Vector3(global_position.x + at.x, at.y, global_position.z + at.z)
+	var to := Vector3(from.x, at.y - FALL_DEEPEST_M, from.z)
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK))
 	if hit.is_empty():
-		return height
-	return (hit["position"] as Vector3).y - global_position.y - item.mesh.get_aabb().position.y * item.size + FALL_SKIN_M
+		return at
+	return Vector3(at.x, (hit["position"] as Vector3).y - global_position.y - under + FALL_SKIN_M, at.z)
 
 
 func _in_flight(item: PickupItem) -> bool:

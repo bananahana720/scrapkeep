@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/build/scrap_field.gd lying laid_gone _waiting _lay _come_out
 
 # The hundreds of pieces and gears a Warden drops come out over several steps, never all in one picture. Nothing of them is
 # lost on the way: whoever asks for what lies there, saves it or pulls it in has all of it, and a new park has none.
@@ -8,6 +9,9 @@ const ScrapField := preload("res://src/build/scrap_field.gd")
 
 const PIECES := 750
 const COGS := 150
+const BURSTS := 6
+const BURST_PIECES := 30
+const BURST_COGS := 5
 const AT_ONCE := 60
 const FAR := Vector3(900.0, 0.0, 900.0)
 const LAID_LINES := 9
@@ -43,7 +47,25 @@ func _run() -> void:
 	field.free()
 
 	field = _dropped()
+	var out := _drawn(field)
+	var _gone := field.laid_gone()
 	_t.eq("a run saved in the same moment holds it all", _held(field), {"scrap": PIECES, "cogs": COGS})
+	_t.eq("and the save brings none of it out", _drawn(field), out)
+	field.free()
+
+	# The same for a crowd beaten in one step. What is saved lies where it then falls.
+	field = _field()
+	for i: int in BURSTS:
+		field.drop(Vector3(i * 9.0, 0.0, 0.0), BURST_PIECES, _luck(), true)
+		field.drop_cogs(Vector3(i * 9.0, 0.0, 0.0), BURST_COGS, true)
+	out = _drawn(field)
+	var saved := _places(field)
+	_t.eq("a crowd's drop is saved whole", _held(field), {"scrap": BURSTS * BURST_PIECES, "cogs": BURSTS * BURST_COGS})
+	_t.eq("and the save brings none of that out", _drawn(field), out)
+	for _i: int in 60:
+		field.step(FAR, 0.0, STEP_S)
+	_t.eq("then all of it comes out", _drawn(field), BURSTS * (BURST_PIECES + BURST_COGS))
+	_t.eq("and lies where it was saved", _places(field), saved)
 	field.free()
 
 	# Laid pieces are folded into the new ones where there are too many. A save must not count such a piece twice.
@@ -59,7 +81,8 @@ func _run() -> void:
 		var again := _field()
 		_lay_the_park(again, gone)
 		again.lay_again(left)
-		_t.eq("saved %d steps after the fall, the park comes back with as much scrap" % steps_before, _worth(again, gone.size(), laid), laid + PIECES)
+		# Laying it again may fold more of the park's own.
+		_t.eq("saved %d steps after the fall, the park comes back with as much scrap" % steps_before, _worth(again, again.laid_gone().size(), laid), laid + PIECES)
 		again.free()
 
 	field = _dropped()
@@ -125,6 +148,12 @@ func _drawn(field: ScrapField) -> int:
 		var many := (child as MultiMeshInstance3D).multimesh
 		total += many.visible_instance_count if many.visible_instance_count >= 0 else many.instance_count
 	return total
+
+
+func _places(field: ScrapField) -> Array:
+	var spots := field.lying().map(func(row: Array) -> Array: return [row[0], row[1], row[2], row[3], row[4]])
+	spots.sort()
+	return spots
 
 
 func _held(field: ScrapField) -> Dictionary:
