@@ -12,6 +12,16 @@ const PlayerBall := preload("res://src/movement/player_ball.gd")
 
 const NEAR_SOUND := "curse_ball_near"
 const HEARD_M := 34.0
+# From further off it is heard as soon as the two would meet within so long: no later than its first marks.
+const HEARD_S := 2.1
+# How loud it arrives from HEARD_M and from NEAREST_M, in dB, whatever the distance takes off it. The fight's music is
+# as loud as that.
+const LOUD_DB := [-6.0, 0.0]
+const NEAREST_M := 6.0
+# What the bank and its rank take off it, and the camera stands so far behind the ball.
+const TAKEN_DB := 12.0
+const EAR_M := 6.0
+const EARS_UNIT_M := 18.0
 # Nearer than this it beats twice as fast.
 const QUICK_M := 16.0
 # Steps of the key it climbs as it comes near, one for each of these distances.
@@ -25,9 +35,10 @@ const SPREAD := 0.62
 const SPREADS_M := 15.0
 # One turn of the drill for so many metres rolled.
 const TURN_M := 7.0
-# Further off than this it is drawn larger, so that it is made out in time. Near, it is as large as what bites.
-const TRUE_M := 14.0
-const LARGEST := 2.0
+# Further off than this it is drawn larger, so that it is made out in time, but so little that it still grows clearly
+# as it comes. Near, it is as large as what bites.
+const TRUE_M := 10.0
+const LARGEST := 1.6
 const SNAP_S := 0.32
 const LUNGE_M := 0.6
 const PIECES_S := 1.1
@@ -44,6 +55,8 @@ var _scales: Array[Node3D] = []
 var _spread := 0.0
 var _since_beat := 0.0
 var _last := Vector3.INF
+var _was_off := INF
+var _heard_now := false
 # After a bite or a break it plays to its end by itself, for so long already.
 var _ends := ""
 var _ended := 0.0
@@ -78,8 +91,14 @@ static func rung(metres: float) -> int:
 	return at
 
 
+# The further off, the more: what the distance takes off it is given back, and it still grows louder as it comes.
+static func lift_db(metres: float) -> float:
+	var near := inverse_lerp(HEARD_M, NEAREST_M, clampf(metres, NEAREST_M, HEARD_M))
+	return TAKEN_DB + lerpf(LOUD_DB[0], LOUD_DB[1], near) + linear_to_db((metres + EAR_M) / EARS_UNIT_M)
+
+
 static func drawn_size(metres: float) -> float:
-	return clampf(pow(metres / TRUE_M, 0.75), 1.0, LARGEST)
+	return clampf(pow(metres / TRUE_M, 0.35), 1.0, LARGEST)
 
 
 func _process(delta: float) -> void:
@@ -91,11 +110,12 @@ func _process(delta: float) -> void:
 	visible = _curse.shown()
 	if not visible:
 		_last = Vector3.INF
+		_was_off = INF
 		return
 	var stands := _curse.stands()
 	var to_ball := _player.shown_position() - stands.origin
 	var size := drawn_size(to_ball.length())
-	global_transform = Transform3D(stands.basis * size, stands.origin + Vector3.UP * (size - 1.0))
+	global_transform = Transform3D(stands.basis * size, stands.origin + stands.basis.y.normalized() * (size - 1.0))
 	var behind := to_ball.normalized().dot(global_basis.z.normalized())
 	var near := clampf(1.0 - to_ball.length() / SPREADS_M, 0.0, 1.0)
 	_pose(delta, near * smoothstep(-0.2, 0.3, behind))
@@ -114,18 +134,24 @@ func _pose(delta: float, opens: float) -> void:
 
 # Its heart beats on the music, twice as fast when it is near. Only what is seen and heard waits for the beat.
 func _beat(metres: float, delta: float) -> void:
-	if metres > HEARD_M or not _curse.hunts() or not _curse.rolls():
+	var closes := (_was_off - metres) / maxf(delta, 0.001) if is_finite(_was_off) else 0.0
+	_was_off = metres
+	var near := metres < HEARD_M or metres < closes * HEARD_S
+	if not near or not _curse.hunts() or not _curse.rolls():
+		_heard_now = false
 		return
 	var parts := 2 if metres < QUICK_M else 1
 	var due := _since_beat >= ALONE_S / parts
 	var beat := MusicBeat.now()
 	if beat != Vector2.ZERO:
 		due = MusicBeat.since(0.0, parts) <= delta and _since_beat > beat.y / parts * 0.5
-	if not due:
+	# The first one waits for nothing.
+	if not due and _heard_now:
 		return
+	_heard_now = true
 	_since_beat = 0.0
 	@warning_ignore("unsafe_method_access")
-	var _heard: bool = _audio.play_at("world_fact", global_position, 0.0, Harmony.ratio(RUNGS[rung(metres)]), "SFX", NEAR_SOUND)
+	var _heard: bool = _audio.play_at("world_fact", global_position, lift_db(metres), Harmony.ratio(RUNGS[rung(metres)]), "SFX", NEAR_SOUND, 1)
 
 
 func _end(_at: Vector3, how: String) -> void:
@@ -183,7 +209,7 @@ func _fly_apart(delta: float) -> void:
 
 
 func _put_together() -> void:
-	visible = false
+	visible = _stays
 	_spread = 0.0
 	_last = Vector3.INF
 	_drill.transform = Transform3D.IDENTITY

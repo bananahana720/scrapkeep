@@ -32,6 +32,9 @@ const DAMAGE := 12.0
 # quarter of a second between its teeth and its being gone. At 25 m/s it is 0.16 s.
 const REACH := Tuning.RADIUS * 2.0 + 0.3
 const CATCH := Tuning.RADIUS * 2.0 + 1.6
+# It moves while the player moves. Who rolls slower than this slows it down as much, and who stands stops it, so that it
+# never rolls into a ball that waits.
+const STILL := 1.5
 # Slower than this it sleeps, and so does the ball: nobody who stands is hurt, and nobody breaks it from a stand.
 const ROLLS := 6.0
 # Who meets it this far round from straight ahead of it meets its front, as a cosine.
@@ -48,6 +51,10 @@ var deal: Callable
 var burst: Callable
 var _ctx: Object
 var _way := PackedVector3Array()
+# What was up at each of these places: away from the floor, the wall or the tube it was rolled on.
+var _ups := PackedVector3Array()
+var _before := Vector3.INF
+var _pace := 1.0
 var _into := 0.0
 var _age := 0.0
 var _rest := 0.0
@@ -70,6 +77,9 @@ func setup(ctx: Object) -> void:
 # A new park, or the ball was set down elsewhere: its line begins there.
 func reset() -> void:
 	_way.clear()
+	_ups.clear()
+	_before = Vector3.INF
+	_pace = 1.0
 	_into = 0.0
 	_age = 0.0
 	_reach_s = WARN_S
@@ -97,15 +107,16 @@ func hunts() -> bool:
 
 # Fast enough to bite.
 func rolls() -> bool:
-	return _way_at(LAG_S).length() >= ROLLS
+	return _pace > 0.5 and _way_at(LAG_S).length() >= ROLLS
 
 
-# Where it is drawn, between two ticks as well: turned the way it rolls, and as large as it has grown.
+# Where it is drawn, between two ticks as well: turned the way it rolls, its head away from what it rolls on, and as
+# large as it has grown.
 func stands() -> Transform3D:
-	var ago := LAG_S + (1.0 - Engine.get_physics_interpolation_fraction()) / Engine.physics_ticks_per_second
+	var ago := LAG_S + _pace * (1.0 - Engine.get_physics_interpolation_fraction()) / Engine.physics_ticks_per_second
 	var way := _way_at(ago)
 	if way.length() > 0.5:
-		_turned = _along(way)
+		_turned = _along(way, up(ago))
 	return Transform3D(_turned.scaled(Vector3.ONE * _grown()), where(ago))
 
 
@@ -119,7 +130,7 @@ func step(delta: float) -> void:
 	_rest = maxf(0.0, _rest - delta)
 	if _rest > 0.0:
 		return
-	_record(ball, delta)
+	_record(ball, player.state.contact_normal if player.state.grounded else Vector3.UP, delta)
 	if _way.size() < roundi(LAG_S / STEP_S):
 		return
 	_age += delta
@@ -134,10 +145,19 @@ func step(delta: float) -> void:
 
 # Where the ball was so many seconds ago.
 func where(ago: float) -> Vector3:
+	return _along_line(_way, ago)
+
+
+func up(ago: float) -> Vector3:
+	var away := _along_line(_ups, ago)
+	return away.normalized() if away.length() > 0.1 else Vector3.UP
+
+
+func _along_line(line: PackedVector3Array, ago: float) -> Vector3:
 	var from_end := (ago - _into) / STEP_S
-	var i := clampf(_way.size() - 1 - from_end, 0.0, _way.size() - 1)
+	var i := clampf(line.size() - 1 - from_end, 0.0, line.size() - 1)
 	var low := floori(i)
-	return _way[low].lerp(_way[mini(low + 1, _way.size() - 1)], i - low)
+	return line[low].lerp(line[mini(low + 1, line.size() - 1)], i - low)
 
 
 # How many seconds of its own way are marked, so that the two meet no sooner than WARN_S after the first mark (FURTHER).
@@ -163,13 +183,17 @@ static func meeting(to_ball: Vector3, way: Vector3, ball_way: Vector3) -> String
 	return "break" if closes + way.dot(aside) >= BREAKS_AT else ""
 
 
-func _record(ball: Vector3, delta: float) -> void:
-	_into += delta
+func _record(ball: Vector3, away: Vector3, delta: float) -> void:
+	_pace = clampf(ball.distance_to(_before) / (STILL * delta), 0.0, 1.0) if _before.is_finite() else 1.0
+	_before = ball
+	_into += delta * _pace
 	while _into >= STEP_S:
 		_into -= STEP_S
 		var _full := _way.push_back(ball)
+		_full = _ups.push_back(away)
 	while _way.size() > ceili(LAG_S / STEP_S) + 3:
 		_way.remove_at(0)
+		_ups.remove_at(0)
 
 
 func _meet(at: Vector3, way: Vector3, ball: Vector3, ball_way: Vector3) -> void:
@@ -219,12 +243,12 @@ func _place() -> void:
 		var on := where(ago - 0.1) - spot
 		# It rolls there so slowly that it does nothing.
 		var size := 0.0 if on.length() < ROLLS * 0.1 else grown * 1.3 * (1.0 - 0.4 * i / MARKS)
-		var lies := Basis.IDENTITY.scaled(Vector3.ONE * 0.001) if size == 0.0 else _along(on).scaled_local(Vector3.ONE * size)
-		_marks.multimesh.set_instance_transform(i, Transform3D(lies, spot + Vector3.DOWN * (Tuning.RADIUS - 0.12)))
+		var lies := Basis.IDENTITY.scaled(Vector3.ONE * 0.001) if size == 0.0 else _along(on, up(ago)).scaled_local(Vector3.ONE * size)
+		_marks.multimesh.set_instance_transform(i, Transform3D(lies, spot - up(ago) * (Tuning.RADIUS - 0.12)))
 
 
-static func _along(way: Vector3) -> Basis:
-	return Basis.looking_at(way, Vector3.UP if absf(way.normalized().y) < 0.98 else Vector3.RIGHT)
+static func _along(way: Vector3, away: Vector3) -> Basis:
+	return Basis.looking_at(way, away if absf(way.normalized().dot(away)) < 0.98 else way.cross(Vector3(0.3, 0.1, 0.9)))
 
 
 func _build() -> void:

@@ -1120,10 +1120,12 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"timber_crack":
 			return _mix([[_fm(0.12, 820.0, 1.4, 2.2, 30.0, -4.0), 0, 1.0], [_noise(0.07, 2300.0, 1100.0, 42.0, 0.0008), 0, 1.3],
 				[_noise(0.06, 2000.0, 1200.0, 55.0, 0.0008), Synth.seconds(0.05), 0.9], [_noise(0.06, 1800.0, 1000.0, 60.0, 0.0008), Synth.seconds(0.115), 0.6]], true)
-		# The heart of the dark ball: a low roll on D with a fifth in it, for small speakers.
+		# The heart of the dark ball: a low roll on D with a fifth in it, and a short knock two octaves up, over the music's
+		# body and under the clicks of warnings.
 		"curse_ball_near":
 			return _mix([[_tone(0.3, _hz(45), _hz(38), "sine", 9.0), 0, 1.0], [_fm(0.3, _hz(50), 2.0, 1.3, 8.0), 0, 0.7],
-				[_tone(0.24, _hz(57), _hz(57), "sine", 9.0), 0, 0.7], [_noise(0.26, 420.0, 180.0, 9.0, 0.03), 0, 0.5]])
+				[_tone(0.24, _hz(57), _hz(57), "sine", 9.0), 0, 0.7], [_noise(0.26, 420.0, 180.0, 9.0, 0.03), 0, 0.5],
+				[_fm(0.12, _hz(74), 1.0, 0.9, 22.0), 0, 0.9]])
 		# It breaks: one hard front, a low D that stays, and a chord of D that opens above it.
 		"curse_ball_break":
 			return _mix([[_noise(0.08, 2400.0, 700.0, 40.0, 0.0008), 0, 1.2], [_tone(0.42, _hz(50), _hz(38), "sine", 7.0), 0, 1.1],

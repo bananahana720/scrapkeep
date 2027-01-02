@@ -7,6 +7,7 @@ const CurseBall := preload("res://src/combat/curse_ball.gd")
 const Measurement := preload("res://tools/pattern_dps.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Look := preload("res://src/presentation/curse_ball_look.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -24,6 +25,7 @@ var _run: RunState
 var _player: PlayerBall
 var _curse: CurseBall
 var _bites := 0
+var _wall := Vector3.UP
 
 
 func _initialize() -> void:
@@ -92,6 +94,17 @@ func _it_climbs_as_it_nears() -> void:
 		var _ok := _t.check("at %d m it sounds higher than further off" % metres, step > before)
 		_ok = _t.check("on a note of D minor", (Harmony.HOME + step) % 12 in [2, 5, 9])
 		before = step
+	# What is left after the distance to the camera took its part.
+	var arrived := -INF
+	for metres: float in [46.0, 34.0, 24.0, 12.0, 6.0]:
+		var arrives := Look.lift_db(metres) - linear_to_db((metres + Look.EAR_M) / Look.EARS_UNIT_M)
+		var _ok := _t.check("from %d m it is not fainter than from further off" % metres, arrives >= arrived)
+		arrived = arrives
+	var far := Look.lift_db(46.0) - linear_to_db((46.0 + Look.EAR_M) / Look.EARS_UNIT_M)
+	var _heard := _t.check("from afar it is not lost", arrived - far <= 7.0, "%.1f dB" % (arrived - far))
+	_heard = _t.check("its heart starts before its marks reach the ball", Look.HEARD_S > CurseBall.WARN_S + 0.4)
+	var _loud := _t.check("near, it is clearly louder than from afar", Look.LOUD_DB[1] - Look.LOUD_DB[0] >= 4.0)
+	_loud = _t.eq("no warning takes its level away", MixRows.room_db("warn_keg", Look.NEAR_SOUND, false), 0.0)
 	for sound: String in [Look.NEAR_SOUND, "curse_ball_break"]:
 		var _ok := _t.check("%s follows the music's key" % sound, sound in SfxBank.KEYED_SOUNDS)
 		_ok = _t.check("%s is no enemy's warning" % sound, sound not in SfxBank.DANGER_SOUNDS)
@@ -109,7 +122,11 @@ func _it_is_seen_in_time() -> void:
 	var _ok := _t.near("who rolls away changes nothing", CurseBall.warns_ahead(way, way), CurseBall.WARN_S, 0.01)
 	_ok = _t.check("its line is long enough", CurseBall.WARN_S * CurseBall.FURTHER < CurseBall.LAG_S)
 	_ok = _t.near("near, it is as large as what bites", Look.drawn_size(Look.TRUE_M), 1.0, 0.001)
-	_ok = _t.check("from afar it is drawn larger", Look.drawn_size(40.0) > 1.8)
+	_ok = _t.check("from afar it is drawn larger", Look.drawn_size(40.0) > 1.4)
+	# As large as it looks: each time the way to it is halved, it is at least 1.4 times as large.
+	for metres: float in [46.0, 24.0, 12.0]:
+		var grows := 2.0 * Look.drawn_size(metres * 0.5) / Look.drawn_size(metres)
+		_ok = _t.check("from %d m to half of it, it grows clearly" % metres, grows >= 1.4, "%.2f" % grows)
 
 
 func _in_the_game() -> void:
@@ -143,13 +160,22 @@ func _in_the_game() -> void:
 	_ok = _t.check("then it is gone for a while", not _curse.live())
 	_roll(Vector3.FORWARD, CurseBall.REST_S + CurseBall.LAG_S + CurseBall.WARN_S + 1.0)
 	_stand(CurseBall.LAG_S + 1.0)
-	_ok = _t.eq("it comes to rest on a ball that stands, and hurts nobody", _bites, 1)
+	_ok = _t.eq("it hurts nobody who stands", _bites, 1)
 	_ok = _t.check("it is still there", _curse.live())
+	var off := _player.ball_position().distance_to(_curse.where(CurseBall.LAG_S))
+	_ok = _t.check("and it waits, and does not roll into them", off > SPEED * CurseBall.LAG_S - 5.0, "%.1f m" % off)
+	_ok = _t.check("while it waits it is silent", not _curse.rolls())
 	_roll(Vector3.RIGHT, CurseBall.LAG_S + 0.6)
 	_catch_its_back()
 	_ok = _t.eq("its back was hit: one curse less", _run.curse_stacks(), 1)
 	_ok = _t.eq("without a bite", _bites, 1)
 	_ok = _t.check("it is after who is in play", _curse.hunts())
+	# On the wall of a tube: its head, and with it all that is drawn larger, points away from the wall.
+	_curse.reset()
+	_wall = Vector3.LEFT
+	_roll(Vector3.FORWARD, CurseBall.REST_S + CurseBall.LAG_S + CurseBall.WARN_S + 1.0)
+	var head := _curse.stands().basis.y.normalized()
+	_ok = _t.check("on a wall its head points away from the wall", head.dot(_wall) > 0.95, "%s" % head)
 	_run.hp = 0.0
 	_ok = _t.check("and not after who is dead", not _curse.hunts())
 	quit(_t.verdict())
@@ -183,4 +209,6 @@ func _catch_its_back() -> void:
 func _go(to: Vector3, moves: Vector3) -> void:
 	_player.body().global_position = to
 	_player.state.velocity = moves
+	_player.state.grounded = true
+	_player.state.contact_normal = _wall
 	_curse.step(TICK)
