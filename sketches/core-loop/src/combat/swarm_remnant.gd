@@ -390,7 +390,7 @@ func _build_body() -> void:
 		_material.vertex_color_use_as_albedo = true
 		_material.roughness = 0.42
 		_material.metallic = 0.14
-		Palette.surface_grain(_material)
+		Palette.machine_grain(_material)
 		for part in parts:
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
@@ -412,7 +412,7 @@ func _build_body() -> void:
 	_material = Palette.solid(Roster.ANCIENT_ENAMEL)
 	_material.roughness = 0.42
 	_material.metallic = 0.14
-	Palette.surface_grain(_material)
+	Palette.machine_grain(_material)
 	_body = MeshInstance3D.new()
 	_body.name = "RemnantBody"
 	_body.mesh = craft.swarm_remnant_body(SIZE, 0.22)

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
+const Palette := preload("res://src/core/palette.gd")
 
 enum { IRON, RUBBER, OXIDE, OCHRE, BRASS, BONE, STEEL, GLASS, RIM, TEAL, LENS }
 const FINISHES := [
@@ -16,6 +17,11 @@ const FINISHES := [
 	{ "dye": Color("19dfd7"), "rough": 0.48, "metal": 0.08, "rim": 0.28 },
 	{ "dye": Color("59ffff"), "rough": 0.14, "metal": 0.0, "gain": 4.5 },
 ]
+
+# What gives light or is glass never wears: a worn eye or a worn warning would be read late.
+const UNWORN := [BONE, GLASS, RIM, LENS]
+# A spot of the worn paint (Palette.COAT_TINT) without a stain or a chip.
+const COAT_CLEAN := Vector2(13.5, 223.5) / 512.0
 
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -219,6 +225,57 @@ static func finish(material: StandardMaterial3D, maps: Dictionary) -> void:
 	material.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 	material.roughness_texture = maps.metal
 	material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+
+
+# The same worn paint as on the other machines, over the finishes of the cast. For a mesh that was made with worn().
+static func wear_coat(material: StandardMaterial3D) -> void:
+	material.normal_enabled = true
+	material.detail_enabled = true
+	material.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	material.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+	material.detail_albedo = Palette.COAT_TINT
+	material.detail_normal = Palette.COAT_RELIEF
+	# The finishes lie in rows a texel high, so nothing may be blended; only the coat has smaller sizes of itself.
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	# The second layout carries the coat, not a baked shade.
+	material.set_meta("bake_smooth", true)
+
+
+# Where the worn paint lies on each face, and which way is right there. It is laid on the cast as it was built, so it
+# moves with a leg or a jaw instead of swimming over it.
+func worn(mesh: ArrayMesh) -> ArrayMesh:
+	var arrays := mesh.surface_get_arrays(0)
+	var places := PackedVector2Array()
+	places.resize(_points.size())
+	var rights := PackedFloat32Array()
+	rights.resize(_points.size() * 4)
+	for corner in range(0, _indices.size(), 3):
+		var a := _points[_indices[corner]]
+		var normal := (_points[_indices[corner + 2]] - a).cross(_points[_indices[corner + 1]] - a)
+		var axis := normal.abs().max_axis_index()
+		var right := Vector3.BACK if axis == Vector3.AXIS_X else Vector3.RIGHT
+		var down := Vector3.BACK if axis == Vector3.AXIS_Y else Vector3.DOWN
+		var turn := signf(normal.cross(right).dot(-down))
+		for index in range(corner, corner + 3):
+			var at := _indices[index]
+			var point := _points[at]
+			var finish := int(_uvs[at].y * FINISHES.size())
+			places[at] = COAT_CLEAN if finish in UNWORN else Vector2(point.dot(right), point.dot(down)) / Palette.COAT_METRES
+			rights[at * 4] = right.x
+			rights[at * 4 + 1] = right.y
+			rights[at * 4 + 2] = right.z
+			rights[at * 4 + 3] = turn
+	arrays[Mesh.ARRAY_TEX_UV2] = places
+	arrays[Mesh.ARRAY_TANGENT] = rights
+	var out := ArrayMesh.new()
+	out.blend_shape_mode = mesh.blend_shape_mode
+	for shape in mesh.get_blend_shape_count():
+		out.add_blend_shape(mesh.get_blend_shape_name(shape))
+	var poses := mesh.surface_get_blend_shape_arrays(0)
+	for pose in poses:
+		pose[Mesh.ARRAY_TANGENT] = rights
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, poses)
+	return out
 
 
 func _expression(points: PackedVector3Array, normals: PackedVector3Array) -> Array:
