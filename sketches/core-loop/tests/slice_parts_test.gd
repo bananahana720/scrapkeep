@@ -61,6 +61,10 @@ func _draw() -> Dictionary:
 	var run: RunState = _game.ctx.run
 	var racks: HookRacks = _game.ctx.build.racks
 	var hung: Array[String] = []
+	# In a test the racks read the run's own seed only once the override is set.
+	var own_pin: Variant = run.run_seed_override
+	var own_seed := run.run_seed
+	run.run_seed_override = 0
 	for seed_at in range(1, DRAWS + 1):
 		run.run_seed = seed_at
 		racks.clear()
@@ -77,6 +81,8 @@ func _draw() -> Dictionary:
 		out["cache"].append_array(Parts.roll(rng, ["common", "rare"], class_id, held, 3))
 		out["activity"].append_array(Parts.roll(rng, ["common", "rare"], class_id, held, 1))
 	racks.clear()
+	run.run_seed = own_seed
+	run.run_seed_override = own_pin
 	out["rack"] = hung
 	return out
 
@@ -99,6 +105,10 @@ func _sources() -> void:
 		var ids: Array = slice[source]
 		_t.check("slice %s offers only the twelve" % source, not ids.is_empty() and _outside(ids).is_empty(),
 			"%d offers, outside the twelve: %s" % [ids.size(), _outside(ids).slice(0, 5)])
+	var kinds := {}
+	for id: String in slice["rack"]:
+		kinds[id] = true
+	var _varied := _t.check("the racks do not hang one pair again and again", kinds.size() > 2, str(kinds.keys()))
 	# 2026-10-04: the default table takes the alpha ruleset, so it no longer reaches parts outside
 	# the twelve; the control is an unfiltered table (null), which still does.
 	Synergies.table = null
