@@ -19,7 +19,7 @@
  "sources": {
   "calm": {
    "take": "roam-dig-current",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/roam-dig-current.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/roam-dig-current.wav",
    "render_sha256": "f665447ab4e1a6004ad5bee0d46c3bda6af3474bf71e4cfc1fcac2ceaeb593c5",
    "tempo_read": 172.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -27,19 +27,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/drums.wav",
       "sha256": "956fdf62aaee981369cbd2d84527ff9b2bf968e524545268cd4f521b9666501b"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/bass.wav",
       "sha256": "f75a2b28accefb2ff5a34818ec55d9623113370076f0ee7d3bbd8a1dceaa9b81"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/other.wav",
       "sha256": "730ac53f7dfcc588caf811a13e5b8b617e5d328644bfafec7f14daa2d15063b5"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/vocals.wav",
       "sha256": "5f8eb03de99d29249b90ad14af206c01bf8fd646c51ccc31154f4772723690fc"
      }
     }
@@ -47,7 +47,7 @@
   },
   "travel": {
    "take": "roam-dig-current",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/roam-dig-current.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/roam-dig-current.wav",
    "render_sha256": "f665447ab4e1a6004ad5bee0d46c3bda6af3474bf71e4cfc1fcac2ceaeb593c5",
    "tempo_read": 172.0,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -55,19 +55,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/drums.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/drums.wav",
       "sha256": "956fdf62aaee981369cbd2d84527ff9b2bf968e524545268cd4f521b9666501b"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/bass.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/bass.wav",
       "sha256": "f75a2b28accefb2ff5a34818ec55d9623113370076f0ee7d3bbd8a1dceaa9b81"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/other.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/other.wav",
       "sha256": "730ac53f7dfcc588caf811a13e5b8b617e5d328644bfafec7f14daa2d15063b5"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stems/htdemucs/roam-dig-current/vocals.wav",
       "sha256": "5f8eb03de99d29249b90ad14af206c01bf8fd646c51ccc31154f4772723690fc"
      }
     }
@@ -75,7 +75,7 @@
   },
   "pivot": {
    "take": "dig-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/dig-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/dig-loop-spiced.wav",
    "render_sha256": "68f562dab599653eee91b6b6c88dd81fc9a38b3dea088d4c3f47b87023b56a5b",
    "tempo_read": 129.06,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -83,19 +83,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/drums.wav",
       "sha256": "c23d6601928670df30bcf2c6a4edf4c4127631677fb9d932d12623a7f96515ff"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/bass.wav",
       "sha256": "621a11c511f52947c645758bd913356a61ad81183e103e80ffa7e7f14a40b0d2"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/other.wav",
       "sha256": "a346d8995ade306b99898d79f783a276b5f3789d48d09d763cb59f5373f59ea3"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/vocals.wav",
       "sha256": "5dcaed9006f00f1999d37d3b16ad700eecf3d347f16982a751e5730e47e65665"
      }
     }
@@ -103,7 +103,7 @@
   },
   "build": {
    "take": "dig-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/dig-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/dig-loop-spiced.wav",
    "render_sha256": "68f562dab599653eee91b6b6c88dd81fc9a38b3dea088d4c3f47b87023b56a5b",
    "tempo_read": 129.06,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -111,19 +111,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/drums.wav",
       "sha256": "c23d6601928670df30bcf2c6a4edf4c4127631677fb9d932d12623a7f96515ff"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/bass.wav",
       "sha256": "621a11c511f52947c645758bd913356a61ad81183e103e80ffa7e7f14a40b0d2"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/other.wav",
       "sha256": "a346d8995ade306b99898d79f783a276b5f3789d48d09d763cb59f5373f59ea3"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/vocals.wav",
       "sha256": "5dcaed9006f00f1999d37d3b16ad700eecf3d347f16982a751e5730e47e65665"
      }
     }
@@ -131,7 +131,7 @@
   },
   "telegraph": {
    "take": "dig-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/dig-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/dig-loop-spiced.wav",
    "render_sha256": "68f562dab599653eee91b6b6c88dd81fc9a38b3dea088d4c3f47b87023b56a5b",
    "tempo_read": 129.06,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -139,19 +139,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/drums.wav",
       "sha256": "c23d6601928670df30bcf2c6a4edf4c4127631677fb9d932d12623a7f96515ff"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/bass.wav",
       "sha256": "621a11c511f52947c645758bd913356a61ad81183e103e80ffa7e7f14a40b0d2"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/other.wav",
       "sha256": "a346d8995ade306b99898d79f783a276b5f3789d48d09d763cb59f5373f59ea3"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/vocals.wav",
       "sha256": "5dcaed9006f00f1999d37d3b16ad700eecf3d347f16982a751e5730e47e65665"
      }
     }
@@ -159,7 +159,7 @@
   },
   "open": {
    "take": "dig-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/dig-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/dig-loop-spiced.wav",
    "render_sha256": "68f562dab599653eee91b6b6c88dd81fc9a38b3dea088d4c3f47b87023b56a5b",
    "tempo_read": 129.06,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -167,19 +167,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/drums.wav",
       "sha256": "c23d6601928670df30bcf2c6a4edf4c4127631677fb9d932d12623a7f96515ff"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/bass.wav",
       "sha256": "621a11c511f52947c645758bd913356a61ad81183e103e80ffa7e7f14a40b0d2"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/other.wav",
       "sha256": "a346d8995ade306b99898d79f783a276b5f3789d48d09d763cb59f5373f59ea3"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/vocals.wav",
       "sha256": "5dcaed9006f00f1999d37d3b16ad700eecf3d347f16982a751e5730e47e65665"
      }
     }
@@ -187,7 +187,7 @@
   },
   "drop": {
    "take": "dig-loop-spiced",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/dig-loop-spiced.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/dig-loop-spiced.wav",
    "render_sha256": "68f562dab599653eee91b6b6c88dd81fc9a38b3dea088d4c3f47b87023b56a5b",
    "tempo_read": 129.06,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -195,19 +195,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/drums.wav",
       "sha256": "c23d6601928670df30bcf2c6a4edf4c4127631677fb9d932d12623a7f96515ff"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/bass.wav",
       "sha256": "621a11c511f52947c645758bd913356a61ad81183e103e80ffa7e7f14a40b0d2"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/other.wav",
       "sha256": "a346d8995ade306b99898d79f783a276b5f3789d48d09d763cb59f5373f59ea3"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-spiced/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-spiced/vocals.wav",
       "sha256": "5dcaed9006f00f1999d37d3b16ad700eecf3d347f16982a751e5730e47e65665"
      }
     }
@@ -215,7 +215,7 @@
   },
   "cadence": {
    "take": "dig-loop-current",
-   "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/dig-loop-current.wav",
+   "render": "local/sound-direction/sound-bible-2026-10-16/spice/dig-loop-current.wav",
    "render_sha256": "d3d696fe29a2910a1dc70ca749ef27be2955600b30064f24b5db4709108dcedc",
    "tempo_read": 129.06,
    "timing": "measured beat phase of the drums stem; downbeat identity unverified",
@@ -223,19 +223,19 @@
     "tool": "htdemucs, vocals folded into other",
     "stems": {
      "drums": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-current/drums.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-current/drums.wav",
       "sha256": "679ae4dc093798b867ada408927c93042233f3edca87d8cf91b75a1f3632293b"
      },
      "bass": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-current/bass.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-current/bass.wav",
       "sha256": "2a3b0cfd0897f5d0240d4d87f927407a9f1ae82f91f1ffd11709f66a298e5436"
      },
      "other": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-current/other.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-current/other.wav",
       "sha256": "0695dfd60570ef0357714d5261ecaaec227a39693a898b851bfcce401d20c0c8"
      },
      "vocals": {
-      "path": "/home/andrew/scratch/w16/core-packs/stretched/dig-loop-current/vocals.wav",
+      "path": "local/scratch/w16/core-packs/stretched/dig-loop-current/vocals.wav",
       "sha256": "e291d7ea1b182868bdfae690a5c9f6da45c5bfcf5f150cc46ada475b56cd1f50"
      }
     }

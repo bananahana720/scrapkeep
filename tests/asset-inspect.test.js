@@ -793,3 +793,222 @@ test("supports valid glTF 2.0 sparse morph and base-present accessors while enfo
     /index order or range/,
   );
 });
+
+test("vertex welding canonicalizes -0.0, +0.0, and NaN payloads on aligned and fallback paths", () => {
+  const build = ({ extraByte = false, noBase = false } = {}) => {
+    const pos = Buffer.alloc(6 * 12);
+    const uv = Buffer.alloc(6 * 8);
+    const writePos = (i, x, y, z) => {
+      pos.writeUInt32LE(x, i * 12);
+      pos.writeUInt32LE(y, i * 12 + 4);
+      pos.writeUInt32LE(z, i * 12 + 8);
+    };
+    const writeUv = (i, u, v) => {
+      uv.writeUInt32LE(u, i * 8);
+      uv.writeUInt32LE(v, i * 8 + 4);
+    };
+    writePos(0, 0x00000000, 0x00000000, 0x00000000);
+    writePos(1, 0x80000000, 0x80000000, 0x80000000);
+    writePos(2, 0x00000000, 0x80000000, 0x00000000);
+    writePos(3, 0x00000000, 0x00000000, 0x00000000);
+    writePos(4, 0x00000000, 0x00000000, 0x00000000);
+    writePos(5, 0x3f800000, 0x00000000, 0x00000000);
+    writeUv(0, 0x7fc00000, 0x00000000);
+    writeUv(1, 0x7f800001, 0x80000000);
+    writeUv(2, 0xffc00123, 0x80000000);
+    writeUv(3, 0x7f800000, 0x00000000);
+    writeUv(4, 0xff800000, 0x00000000);
+    writeUv(5, 0x00000000, 0x00000000);
+    const parts = [pos, uv];
+    const bufferViews = [
+      { buffer: 0, byteOffset: 0, byteLength: pos.length },
+      { buffer: 0, byteOffset: pos.length, byteLength: uv.length },
+    ];
+    const accessors = [
+      { bufferView: 0, componentType: 5126, count: 6, type: "VEC3" },
+      { bufferView: 1, componentType: 5126, count: 6, type: "VEC2" },
+    ];
+    const attributes = { POSITION: 0, TEXCOORD_0: 1 };
+    if (extraByte) {
+      const tags = Buffer.alloc(6, 7);
+      bufferViews.push({ buffer: 0, byteOffset: pos.length + uv.length, byteLength: tags.length });
+      accessors.push({ bufferView: 2, componentType: 5121, count: 6, type: "SCALAR" });
+      attributes.TAG = accessors.length - 1;
+      parts.push(tags);
+    }
+    if (noBase) {
+      accessors.push({ componentType: 5126, count: 6, type: "VEC2" });
+      attributes.TEXCOORD_1 = accessors.length - 1;
+    }
+    const bin = Buffer.concat(parts);
+    return pack(
+      {
+        asset: { version: "2.0" },
+        buffers: [{ byteLength: bin.length }],
+        bufferViews,
+        accessors,
+        meshes: [{ primitives: [{ attributes }] }],
+        nodes: [{ mesh: 0 }],
+        scenes: [{ nodes: [0] }],
+        scene: 0,
+      },
+      bin,
+    );
+  };
+  for (const opts of [
+    {},
+    { extraByte: true },
+    { noBase: true },
+    { extraByte: true, noBase: true },
+  ]) {
+    const glb = build(opts);
+    const aligned = inspectGlb(glb);
+    assert.equal(aligned.inventory.vertices, 6);
+    assert.equal(aligned.inventory.welded_vertices, 4);
+    const unaligned = inspectGlb(Buffer.concat([Buffer.from([0]), glb]).subarray(1));
+    assert.equal(unaligned.inventory.welded_vertices, 4);
+  }
+});
+
+test("vertex welding counts as many points as differ when many land on the same place in the table", () => {
+  const count = 3000;
+  const points = Buffer.alloc(count * 12);
+  const different = new Set();
+  for (let i = 0; i < count; i++) {
+    const at = [i % 13, (i * 7) % 17, (i * i) % 11];
+    different.add(at.join());
+    at.forEach((v, k) => points.writeFloatLE(v, i * 12 + k * 4));
+  }
+  const glb = pack(
+    {
+      asset: { version: "2.0" },
+      buffers: [{ byteLength: points.length }],
+      bufferViews: [{ buffer: 0, byteLength: points.length }],
+      accessors: [{ bufferView: 0, componentType: 5126, count, type: "VEC3" }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+    },
+    points,
+  );
+  assert.equal(inspectGlb(glb).inventory.welded_vertices, different.size);
+});
+
+test("interleaved stride welding and tight bufferView bounds work on aligned and unaligned buffers", () => {
+  const interleaved = Buffer.alloc(4 * 24);
+  const rows = [
+    [0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 1],
+    [0, 0, 0, 0, 1, 0],
+    [0, 0, 0, 0, 0, 1],
+  ];
+  for (let i = 0; i < rows.length; i++)
+    for (let j = 0; j < 6; j++) interleaved.writeFloatLE(rows[i][j], i * 24 + j * 4);
+  const idx = Buffer.alloc(6 * 2);
+  for (const [i, v] of [0, 1, 2, 3, 1, 2].entries()) idx.writeUInt16LE(v, i * 2);
+  const bin = Buffer.concat([interleaved, idx]);
+  const glb = pack(
+    {
+      asset: { version: "2.0" },
+      buffers: [{ byteLength: bin.length }],
+      bufferViews: [
+        { buffer: 0, byteOffset: 0, byteLength: interleaved.length, byteStride: 24 },
+        { buffer: 0, byteOffset: interleaved.length, byteLength: idx.length },
+      ],
+      accessors: [
+        { bufferView: 0, byteOffset: 0, componentType: 5126, count: 4, type: "VEC3" },
+        { bufferView: 0, byteOffset: 12, componentType: 5126, count: 4, type: "VEC3" },
+        { bufferView: 1, componentType: 5123, count: 6, type: "SCALAR" },
+      ],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2 }] }],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+    },
+    bin,
+  );
+  const aligned = inspectGlb(glb);
+  assert.equal(aligned.inventory.vertices, 4);
+  assert.equal(aligned.inventory.welded_vertices, 3);
+  assert.deepEqual(aligned.selection.static_world_bounds, { min: [0, 0, 0], max: [1, 0, 0] });
+  const unaligned = inspectGlb(Buffer.concat([Buffer.from([0]), glb]).subarray(1));
+  assert.deepEqual(unaligned, aligned);
+
+  const tight = interleaved.subarray(0, 3 * 24 + 12);
+  const tightBin = Buffer.concat([tight, idx]);
+  const tightGlb = pack(
+    {
+      asset: { version: "2.0" },
+      buffers: [{ byteLength: tightBin.length }],
+      bufferViews: [
+        { buffer: 0, byteOffset: 0, byteLength: tight.length, byteStride: 24 },
+        { buffer: 0, byteOffset: tight.length, byteLength: idx.length },
+      ],
+      accessors: [
+        { bufferView: 0, byteOffset: 0, componentType: 5126, count: 4, type: "VEC3" },
+        { bufferView: 1, componentType: 5123, count: 6, type: "SCALAR" },
+      ],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+    },
+    tightBin,
+  );
+  const tightRes = inspectGlb(tightGlb);
+  assert.equal(tightRes.inventory.welded_vertices, 2);
+  assert.deepEqual(tightRes.selection.static_world_bounds, { min: [0, 0, 0], max: [1, 0, 0] });
+});
+
+test("skipWorldBounds preserves inventory, parts, and validation including transformed finiteness", () => {
+  const bytes = fixture({
+    triangles: 2,
+    vertexCount: 4,
+    indexValues: [0, 1, 2, 3, 1, 2],
+    edit: (d) => {
+      d.nodes = [
+        { translation: [5, 0, 0], children: [1, 2, 3] },
+        { name: "lod0", mesh: 0, scale: [2, 3, 4] },
+        { name: "lod1", mesh: 0 },
+        { name: "rail-col", mesh: 0 },
+      ];
+    },
+  });
+  const full = inspectGlb(bytes);
+  const skipped = inspectGlb(bytes, { skipWorldBounds: true });
+  assert.deepEqual(skipped.inventory, full.inventory);
+  assert.deepEqual(skipped.meshes, full.meshes);
+  assert.deepEqual(skipped.parts, full.parts);
+  assert.equal(skipped.parts.length, 3);
+  assert.equal(skipped.parts[0].verts, full.meshes[0].welded_vertices);
+  assert.equal(skipped.selection.static_world_bounds, null);
+  assert.equal(skipped.selection.bounds_status, "skipped_world_bounds");
+  const { static_world_bounds: _fa, bounds_status: _fb, ...fullSel } = full.selection;
+  const { static_world_bounds: _sa, bounds_status: _sb, ...skipSel } = skipped.selection;
+  assert.deepEqual(skipSel, fullSel);
+
+  assert.throws(
+    () => inspectGlb(bytes, { nodes: [0, 1], skipWorldBounds: true }),
+    /Overlapping selected subtrees/,
+  );
+  const empty = fixture({
+    edit: (d) => {
+      d.nodes[0] = {};
+    },
+  });
+  assert.throws(() => inspectGlb(empty, { skipWorldBounds: true }), /no mesh/);
+  const cyclic = fixture({
+    edit: (d) => {
+      d.nodes[0].children = [0];
+    },
+  });
+  assert.throws(() => inspectGlb(cyclic, { skipWorldBounds: true }), /Cycle/);
+  const overflow = fixture({
+    edit: (d, b) => {
+      b.writeFloatLE(1e38, 0);
+      d.nodes[0].scale = [1e300, 1, 1];
+    },
+  });
+  assert.throws(() => inspectGlb(overflow, { skipWorldBounds: true }), /Non-finite/);
+});

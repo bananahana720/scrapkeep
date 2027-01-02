@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-cage-chain-break-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-cage-chain-break-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_cage_chain_break.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-cage-chain-break-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_cage_chain_break.wav",
    "bpm_before": 97.99,
    "bpm_after": 98.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cage_chain_break/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cage_chain_break/drums.wav",
      "sha256": "8066bfb101ffecfcbf7c37e81f77b3d2797cf21a5bb8997eda819428855d4a17"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cage_chain_break/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cage_chain_break/bass.wav",
      "sha256": "d6b868208b5d0741cca58df8cdf8e6ea47f806ae3ac140857c5648193304ea90"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cage_chain_break/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cage_chain_break/other.wav",
      "sha256": "3d35537bde7348893086bcb47fdcbeb9e5fd82058b3290d97c8240871978971b"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cage_chain_break/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cage_chain_break/vocals.wav",
      "sha256": "db21bf7228b7ab1c8b449d1db35197dd7aee628a3a45629908141cb1e92498ed"
     }
    },

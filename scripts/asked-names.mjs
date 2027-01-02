@@ -256,7 +256,16 @@ export function blobs(root, specs) {
   return texts;
 }
 
+// quirk: git grep takes 7 s for a thousand names and reading every script takes under one. A file too many is harmless.
+const READ_ALL_FROM = 100;
+
 function filesNaming(root, sketch, names, target = "") {
+  if (names.length >= READ_ALL_FROM) {
+    const listed = target ? ["ls-tree", "-r", "--name-only", target] : ["ls-files"];
+    return gitLines([...listed, "--", target ? sketch : `${sketch}/*.gd`], { cwd: root }).filter(
+      (file) => file.endsWith(".gd") && !(target && file.startsWith(`${sketch}/${ADDONS}`)),
+    );
+  }
   const patterns = names.flatMap((name) => ["-e", name]);
   if (target) {
     const found = gitOptional(
@@ -518,6 +527,12 @@ export function stillAsked(
       .filter(([file]) => !file.startsWith(`${sketch}/${TESTS}`))
       .flatMap(([, set]) => [...set]),
   );
+  const addons = `${sketch}/${ADDONS}`;
+  // quirk: one pass over the words of each file; a removal of many names asks hundreds of thousands of pairs.
+  const wanted = new Set(taken.map(({ name }) => name));
+  const naming = new Map([...wanted].map((name) => [name, new Set()]));
+  for (const [file, text] of texts)
+    for (const [word] of text.matchAll(/\w+/g)) naming.get(word)?.add(file);
   const found = [];
   for (const { name, file, after, klass, only } of taken) {
     if (inherited(file, after, name)) continue;
@@ -527,17 +542,25 @@ export function stillAsked(
     // quirk: a test's names reach only a script that loads that test, so the same word anywhere else is a different thing.
     const fromTest = file.startsWith(`${sketch}/${TESTS}`);
     const loadedBy = fromTest ? path.posix.basename(file) : name;
-    for (const asker of only ?? texts.keys()) {
+    for (const asker of only ?? naming.get(name)) {
       const text = texts.get(asker);
-      // quirk: the plain searches come first; a removal of many names asks this hundreds of thousands of times.
-      if (!text?.includes(loadedBy) || !text.includes(name)) continue;
+      if (!naming.get(name).has(asker) || !text.includes(loadedBy)) continue;
       if (asker === file || declaring.get(asker).has(name) || !ask.test(text)) continue;
+      // quirk: the same word in a bought-in plugin that never mentions our script is its own, often compiled, method.
+      const foreign =
+        asker.startsWith(addons) &&
+        !file.startsWith(addons) &&
+        !text.includes(path.posix.basename(file)) &&
+        !(klass && new RegExp(`\\b${klass}\\b`).test(text));
       const receivers = [...aliases(asker, file), ...(klass && !moved ? [klass] : [])];
       text.split("\n").forEach((line, index) => {
         if (!ask.test(line)) return;
         const code = bare(line);
         const loose =
-          !fromTest && !elsewhere && (ask.test(code) || /\bcall(?:_deferred)?\(/.test(code));
+          !fromTest &&
+          !foreign &&
+          !elsewhere &&
+          (ask.test(code) || /\bcall(?:_deferred)?\(/.test(code));
         // quirk: a name the game still declares somewhere is only surely lost when asked of this script.
         const direct = receivers.some((who) => new RegExp(`\\b${who}\\.${name}\\b`).test(code));
         if (direct || loose) found.push({ name, from: file, file: asker, line: index + 1 });

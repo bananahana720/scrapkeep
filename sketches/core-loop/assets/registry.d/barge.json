@@ -8,7 +8,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/barge.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/barge_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/barge_101.png",
     "notes": "assets/models/barge.PROVENANCE.txt"
    }
   },
@@ -20,7 +20,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/barge.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/barge_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/barge_101.png",
     "notes": "assets/models/barge.PROVENANCE.txt"
    }
   },
@@ -32,7 +32,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/barge_detail1.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/concepts/boards/alpha-props/barge_101.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/concepts/boards/alpha-props/barge_101.png",
     "notes": "assets/models/barge.PROVENANCE.txt"
    }
   },
@@ -44,7 +44,7 @@
    "loader": "recipe_props",
    "provenance": {
     "recipe": "tools/blender/barge_detail2.py",
-    "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/rc-barge/ref/barge_pass2.png",
+    "concept_reference": "artifacts/local/alpha/push/w12/units/rc-barge/ref/barge_pass2.png",
     "notes": "assets/models/barge.PROVENANCE.txt"
    }
   }

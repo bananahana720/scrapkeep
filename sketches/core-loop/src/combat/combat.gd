@@ -2300,6 +2300,7 @@ func _physics_process(delta: float) -> void:
 	var cadence_rate: float = _rate(weapon) if not is_cards and not is_lob and p != null else 0.0
 	# Before any tool goes off, or the same press would wreck the machine that it is to throw.
 	machine_throw.step(delta)
+	machine_throw.quiet_the_gun()
 	if intent.fire_pressed and ctx.player.gun_silent():
 		_refuse_cast(AbilityState.WEAPON, "jammed")
 	if intent.fire_pressed and _carrying():
@@ -2310,6 +2311,9 @@ func _physics_process(delta: float) -> void:
 	_handle_mech_events(weapon)
 	if _overclock_left > 0.0 and not shots.is_empty():
 		shots = _apply_overclock_shots(shots, p)
+	var fitted: Node = ctx.build
+	if fitted != null and not shots.is_empty() and fitted.has_method("on_shots"):
+		fitted.call("on_shots", shots)
 	if is_cards:
 		_step_cards(delta, shots)
 	elif is_lane:
@@ -6833,6 +6837,7 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 				continue
 			_pinned[key] = _clock
 			_pin(victim, to, speed, machine_throw.hits(carrier))
+			machine_throw.sends_on(carrier, {}, victim, to, speed)
 			var skips := machine_throw.has_hit(carrier, victim, speed)
 			pins_now += 1
 			if skips or pins_now >= max_pins:
@@ -6991,6 +6996,7 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 					continue
 				hulk["hit"][victim.get_instance_id()] = true
 				_pin(victim, to, speed, float(hulk["mult"]))
+				machine_throw.sends_on(null, hulk, victim, to, speed)
 				if "once" in hulk and hulk["once"]:
 					hulk["left"] = 0.0
 					break

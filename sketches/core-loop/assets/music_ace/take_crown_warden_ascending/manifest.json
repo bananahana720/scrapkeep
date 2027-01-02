@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-crown-warden-ascending-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-crown-warden-ascending-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_crown_warden_ascending.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-crown-warden-ascending-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_crown_warden_ascending.wav",
    "bpm_before": 123.99,
    "bpm_after": 127.91,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_crown_warden_ascending/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_crown_warden_ascending/drums.wav",
      "sha256": "408c2ddb1e8a1e3131d9b16f2eb3a1243c2f91ecc8b2e8da9564066124c9099e"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_crown_warden_ascending/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_crown_warden_ascending/bass.wav",
      "sha256": "a24a5d20ca139f6104d5d983605d0ad66ed7cd1128a9c7bb38f9da4e22bff195"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_crown_warden_ascending/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_crown_warden_ascending/other.wav",
      "sha256": "ce15c15c1fb900eb5f18666345c6f193738d4fd22fc0f796e84379e9928c6ff6"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_crown_warden_ascending/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_crown_warden_ascending/vocals.wav",
      "sha256": "6441d1974b2dc91b6f1d51a565467189c170e3d7db7e68123ee9e109b22d66ac"
     }
    },

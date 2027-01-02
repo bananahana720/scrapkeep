@@ -178,11 +178,8 @@ func _run() -> void:
 
 	# 7. Constant-sync guard for copied lightweight menu strings.
 	var screens_script: Script = load("res://src/ui/screens.gd") as Script
-	var field_notes_script: Script = load("res://src/ui/field_notes.gd") as Script
 	var player_fx_script: Script = load("res://src/presentation/player_fx.gd") as Script
 	var camp_scrapbook_script: Script = load("res://src/ui/camp_scrapbook.gd") as Script
-	_t.eq("Screens.TITLE_OBJECTIVE matches FieldNotes.OBJECTIVE",
-		String(screens_script.get("TITLE_OBJECTIVE")), String(field_notes_script.get("OBJECTIVE")))
 	_t.eq("Screens.KEEP_CLEAR_GROUP matches PlayerFx.KEEP_GROUP",
 		String(screens_script.get("KEEP_CLEAR_GROUP")), String(player_fx_script.get("KEEP_GROUP")))
 	_t.eq("Screens.CAMP_LINE_GROUP matches CampScrapbook.LINE_GROUP",

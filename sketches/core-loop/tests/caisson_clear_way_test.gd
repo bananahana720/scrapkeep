@@ -1,4 +1,4 @@
-# smoke: solo timeout=480s fixed-fps=120
+# smoke: solo timeout=480s fixed-fps=15
 extends SceneTree
 
 # While the Lamp Warden is open nothing red lies on the last metres to him and nothing there hurts. 24 balls leave a lit

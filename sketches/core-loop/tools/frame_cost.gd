@@ -29,6 +29,9 @@ const KEYS := ["draws", "triangles", "shadow_draws", "shadow_triangles", "canvas
 	"frame_ms"]
 
 var report := {}
+# Keeps the camera's heading against everything that turns it.
+var held := false
+var _heading := Vector3.ZERO
 var _tree: SceneTree
 var _game: Game
 var _stage: int
@@ -43,6 +46,13 @@ func _init(tree: SceneTree, game: Game, stage: int, frames: int) -> void:
 	_stage = stage
 	_frames = maxi(frames, 1)
 	_viewport = tree.root.get_viewport_rid()
+	var _error := tree.physics_frame.connect(_hold)
+
+
+func _hold() -> void:
+	if held and not _tree.paused and _heading != Vector3.ZERO:
+		var camera: ChaseCamera = _game.camera
+		camera.snap(_heading)
 
 
 # Looks round at each stop with the game's own camera. Two pictures are taken apart later: the one with the most draw
@@ -79,6 +89,7 @@ func take_apart() -> void:
 
 func _picture() -> Dictionary:
 	_tree.paused = true
+	var eye := _tree.root.get_camera_3d().global_transform
 	await _count(CALM)
 	var whole := await _count(maxi(_frames, COUNTED))
 	var first := whole
@@ -112,7 +123,7 @@ func _picture() -> Dictionary:
 		passes["smooth edges"] = await _without([_tree.root], "msaa_3d", Viewport.MSAA_DISABLED, whole)
 		passes["three pixels in four"] = await _without([_tree.root], "scaling_3d_scale", 0.5, whole)
 	# The same picture again at the end: how far it moved by itself is how far a small cost can be trusted.
-	return {"whole": first, "parts": rows, "passes": passes, "drift": _less(first, await _count(maxi(_frames, COUNTED)))}
+	return {"eye": "%.1v" % eye.origin, "looks": "%.2v" % -eye.basis.z, "whole": first, "parts": rows, "passes": passes, "drift": _less(first, await _count(maxi(_frames, COUNTED)))}
 
 
 func _suns() -> Array:
@@ -136,6 +147,7 @@ func _stand(at: Vector3, heading: Vector3) -> void:
 	var camera: ChaseCamera = _game.camera
 	ball.reset_to(at)
 	camera.snap(heading)
+	_heading = heading
 	for tick in EASE_TICKS:
 		await _tree.physics_frame
 

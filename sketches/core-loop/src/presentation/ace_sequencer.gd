@@ -2,6 +2,7 @@ extends RefCounted
 
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const TuneMoments := preload("res://src/presentation/tune_moments.gd")
+const DeckFx := preload("res://src/presentation/deck_fx.gd")
 const DeckMoves := preload("res://src/presentation/deck_moves.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const WardenMusic := preload("res://src/presentation/warden_music.gd")
@@ -39,6 +40,14 @@ const LEAD_WHOLE := ["open", "drop"]
 const ARRIVAL_BARS := 8
 const PROTECTED := ["pivot", "drop", "break", "return", "home"]
 const SHELF_CLIPS := ["calm", "travel"]
+# A park's table leads the band as a Warden's fight does: its mode builds, its peak drops, a paid peak ends on the cadence.
+const TABLE_BUILDS := "mode"
+const TABLE_DROPPED := "peak"
+const TABLE_PAID := "paid"
+# From this share of the way to the peak the second drummer climbs in.
+const TABLE_TIGHT := 0.5
+# The drop's four bars, these, and the drop again last as long as a peak.
+const TABLE_RIDE_BARS := 8
 # Per-pack stem balance offsets (dB) compensating measured bass dropouts without touching locked .ogg stems.
 const STEM_BALANCE_DB := {
 	"anthem_brindle_heavy": {"bass": 2.0},
@@ -54,7 +63,7 @@ const STEM_BALANCE_DB := {
 class Voice:
 	var stem := ""
 	var section_name := ""
-	var stream: AudioStreamOggVorbis
+	var stream: AudioStream
 	var pb: AudioStreamPlayback
 	var start_pos := 0
 	var pos := 0
@@ -165,6 +174,10 @@ var solo: Array = []
 var breath := "hard"
 var mode := "off"
 var warden_state := "closed"
+# TABLE_BUILDS, TABLE_DROPPED or TABLE_PAID while a park's table leads the band, else empty.
+var table := ""
+# How near the mode is to its peak, from 0 to 1.
+var table_share := 0.0
 var pressure := 0.0
 var ultimate_lift := false
 var parameter_enabled := false
@@ -256,6 +269,9 @@ func _init(manifest_path := MANIFEST, sidecar_dir := "") -> void:
 # A guest whose pack is not on disk stays away; the band plays without it.
 func _read_guests(kept: Dictionary, sidecar_dir: String) -> void:
 	for guest: Dictionary in WardenMusic.cast(form):
+		if guest.has("midi"):
+			_make_kicks(guest, kept)
+			continue
 		var pack := String(guest["pack"])
 		var id := "%s/%s" % [pack, guest["clip"]]
 		var path := resolve_manifest("res://assets/music_ace/%s/manifest.json" % pack, sidecar_dir)
@@ -280,6 +296,33 @@ func _read_guests(kept: Dictionary, sidecar_dir: String) -> void:
 			streams[file] = stream
 			clip["paths"][stem] = file
 			guest_clips[id] = clip
+
+
+# The kick that no recording has: made on the band's own beat and played like any other guest. Its entry is a
+# beat in, because a section opens a little before its first beat.
+func _make_kicks(guest: Dictionary, known: Dictionary) -> void:
+	var drop: Dictionary = clips["drop"]
+	var beat := int(drop["beat"])
+	var beats := 2 * int(drop["beats_per_bar"])
+	var id := "%s/%s" % [guest["pack"], guest["clip"]]
+	var key := "%s:%d:%d" % [id, guest["midi"], beat]
+	var stream: AudioStreamWAV = known.get(key)
+	if not is_instance_valid(stream):
+		stream = DeckFx.hard_kicks(int(guest["midi"]), beat, beats)
+	streams[key] = stream
+	guest_clips[id] = {
+		"beat": beat, "bar": drop["bar"], "entry": beat, "exit": beats * beat, "sample_count": beats * beat,
+		"loop": true, "loop_offset": 0, "paths": {guest["stem"]: key},
+	}
+
+
+# Whether the pack at manifest_path is one long loop without sections, read from its manifest alone.
+static func flat_of(manifest_path: String, sidecar_dir := "") -> bool:
+	var path := resolve_manifest(manifest_path, sidecar_dir)
+	if path == "":
+		return false
+	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return bool(pack.get("flat", false))
 
 
 # The build_frames of the pack at manifest_path, read from its manifest without loading the pack.
@@ -356,8 +399,9 @@ func sound_from() -> int:
 
 # A flat pack starts on its loop body, past its written build; with_build plays the build once
 # first.
-func start_level(at: int, fight := false, with_build := false, back_in_fight := false) -> void:
-	resumed = back_in_fight
+func start_level(at: int, fight := false, with_build := false, back_in_fight := false, led := "") -> void:
+	resumed = back_in_fight or led == TABLE_DROPPED
+	table = "" if flat else led
 	arrival = 0.0
 	var faded := _cancel_pending(STOP_RAMP)
 	actions.clear()
@@ -381,15 +425,15 @@ func start_level(at: int, fight := false, with_build := false, back_in_fight := 
 	sweep = 0.0
 	cancel_shots("", STOP_RAMP)
 	mode = "level"
-	built = false
+	built = table == TABLE_DROPPED
 	lead_returned = false
 	piece_after_drop = false
 	hold_until = -1
-	warden_state = "closed"
+	warden_state = _table_state() if table == TABLE_BUILDS else "closed"
 	threat = 0
 	pressure = float(parameters.get("threat", 0.0)) if parameter_enabled else 0.0
 	in_bay = false
-	if fight and not flat:
+	if (fight or table != "") and not flat:
 		mode = "warden"
 		_schedule("pivot", maxi(at, earliest))
 		return
@@ -400,6 +444,7 @@ func stop(ramp := STOP_RAMP) -> void:
 	_cancel_pending(ramp)
 	actions.clear()
 	mode = "off"
+	table = ""
 	_release_held(ramp)
 	_end_ring(ramp)
 	for v: Voice in voices:
@@ -684,6 +729,8 @@ func parameter_gain(stem: String, at := "") -> float:
 		return 1.0
 	if _armour_thin():
 		return 0.0
+	if table != "":
+		return 0.0 if _lead_stripped() else lerpf(LEAD_FLOOR, 1.0, table_share)
 	if not in_play:
 		return 1.0
 	var cadence := mode == "piece" and name in LEAD_RETURN
@@ -767,12 +814,79 @@ func set_bay(on: bool) -> void:
 
 
 func commit_warden() -> void:
-	if flat or mode != "level":
+	if flat or (mode != "level" and table == ""):
 		return
+	if table != "":
+		built = false
+	table = ""
+	_pivot()
+
+
+func _pivot(again := false) -> void:
 	mode = "warden"
-	resumed = false
+	warden_state = _table_state() if table == TABLE_BUILDS else "closed"
+	resumed = again
 	_cancel_pending(GAP_RAMP, true)
 	_schedule("pivot", _landing("pivot", false))
+
+
+# The mode of a park's table begins: the fight's build comes in on the next bar, and the park's tune plays up to it. A
+# table that has the band back in its peak goes on from the entrance to the build and the drop.
+func start_table(led := TABLE_BUILDS, share := 0.0) -> void:
+	if flat or (mode != "level" and table != TABLE_PAID):
+		return
+	table = led
+	table_share = share
+	built = led == TABLE_DROPPED
+	_pivot(built)
+
+
+func _table_state() -> String:
+	return "telegraph" if table_share >= TABLE_TIGHT else "closed"
+
+
+# A machine beaten in the mode: the tune comes up a step, and from half way the second drummer climbs in.
+func raise_table(share: float) -> void:
+	if table != TABLE_BUILDS:
+		return
+	table_share = clampf(share, 0.0, 1.0)
+	set_warden_state(_table_state())
+	if section != "" and not bool(pending.get("begun", false)):
+		_retarget(grid_beat)
+	# What is booked or joins already was given its level before this machine fell.
+	if not pending.is_empty():
+		var next := String(pending["section"])
+		var gains := _profile(next)
+		for v: Voice in pending["voices"]:
+			_ramp_to(v, _gain_of(_gain_row(v, gains), v.stem, next), maxi(int(pending["ramp"]), 1))
+
+
+# The peak: the drop falls on the next beat. Returns its frame, -1 when this band can't give one.
+func drop_table() -> int:
+	if flat or (mode != "level" and table == ""):
+		return -1
+	table = TABLE_DROPPED
+	table_share = 1.0
+	warden_state = "closed"
+	built = true
+	return drop_now()
+
+
+# The table rests. A peak that paid ends on the cadence, and the park's music follows it; else that is back on the next bar.
+func end_table(paid: bool) -> void:
+	if not table in [TABLE_BUILDS, TABLE_DROPPED]:
+		return
+	warden_state = "closed"
+	hold_until = -1
+	var _faded := _cancel_pending(GAP_RAMP, true)
+	if paid and table == TABLE_DROPPED:
+		table = TABLE_PAID
+		_schedule("return", _landing("return", false))
+		return
+	table = ""
+	built = false
+	mode = "level"
+	_follow()
 
 
 func set_warden_state(state: String) -> void:
@@ -790,7 +904,7 @@ static func guard_state(was: String, posture: float, staggered: bool) -> String:
 
 # from: the drop waits until this frame and then for an even part of a bar, per_bar of them to one.
 func follow_guard(posture: float, staggered: bool, landed: bool, from := -1, per_bar := 4) -> int:
-	if mode != "warden":
+	if mode != "warden" or table != "":
 		return -1
 	var state := guard_state(warden_state, posture, staggered)
 	if landed:
@@ -827,6 +941,9 @@ func drop_now(from := -1, per_bar := 4) -> int:
 func warden_broken() -> void:
 	if flat or mode in ["off", "piece", "menu"]:
 		return
+	if table == TABLE_PAID:
+		hold_until = -1
+	table = ""
 	mode = "piece"
 	lead_returned = false
 	if pending.get("section", "") == "drop" or (section == "drop" and pending.is_empty()):
@@ -1426,6 +1543,10 @@ func _schedule(name: String, at: int, join_from_edge := false, past_build := fal
 	var gains := _profile(name)
 	if guests.is_empty() or row["profile"] != "breath":
 		var swells := WardenMusic.swells(form, name, section, resumed)
+		if table == TABLE_BUILDS:
+			# The tune is what each beaten machine turns up, so it waits for nothing.
+			swells = swells.duplicate()
+			var _tune := swells.erase("other")
 		for stem in stems:
 			var v := _open(clip, stem, entry - (at - begin), gains[stem], ramp, name)
 			if swells.has(stem):
@@ -1483,7 +1604,7 @@ func _open_fill(at: int) -> void:
 
 
 # A guest that already plays goes on where it is: its place at the frame at, else from.
-func _carried_on(stream: AudioStreamOggVorbis, from: int, at: int) -> int:
+func _carried_on(stream: AudioStream, from: int, at: int) -> int:
 	for v: Voice in voices:
 		if v.stream == stream and not v.guest.is_empty() and v.loop:
 			var place := v.pos + at - clock
@@ -1578,7 +1699,7 @@ func _gain_of(stem_row: Dictionary, stem := "", at := "") -> float:
 		return db_to_linear(db) * trim_of(stem, at)
 	if stem != "" and STEM_BALANCE_DB.has(theme):
 		db += float((STEM_BALANCE_DB[theme] as Dictionary).get(stem, 0.0))
-	elif not form.is_empty():
+	elif not form.is_empty() and not (table == TABLE_DROPPED and (section if at == "" else at) == "build"):
 		db += WardenMusic.own_db(form, section if at == "" else at, stem, resumed)
 		if db <= silent:
 			return 0.0
@@ -1772,7 +1893,13 @@ func _commit() -> void:
 		length = int(row["bars"]) * grid_bar
 	elif not bool(clip["loop"]):
 		length = int(clip["exit"]) - entry
-	if length > 0 and row.has("then"):
+	if table == TABLE_DROPPED and name == "build":
+		_schedule("drop", clock + TABLE_RIDE_BARS * grid_bar)
+	elif table == TABLE_PAID and name == "return":
+		hold_until = clock + length
+		_add({"at": maxi(clock, hold_until - int(manifest.get("pre_roll", 4096))), "type": "then", "section": name,
+			"end": hold_until, "serial": _serial})
+	elif length > 0 and row.has("then"):
 		var end := clock + length
 		if row["then"] == "release":
 			_add({"at": end, "type": "release", "section": name})
@@ -1792,6 +1919,11 @@ func _then(action: Dictionary) -> void:
 		piece_after_drop = false
 		_schedule("break", end)
 		return
+	if table == TABLE_PAID:
+		table = ""
+		built = false
+		mode = "level"
+		hold_until = -1
 	var want := _desired()
 	if want == "":
 		return
