@@ -1,16 +1,9 @@
-extends Node3D
+extends "res://src/combat/threat_zone.gd"
 
-const Palette := preload("res://src/core/palette.gd")
-const Threat := preload("res://src/combat/threat_grammar.gd")
-const WarningBound := preload("res://src/combat/warning_bound.gd")
-const GroundLight := preload("res://src/combat/ground_light.gd")
-const Reach := preload("res://src/combat/reach.gd")
 const Roster := preload("res://src/combat/roster.gd")
 
 enum Shape { SECTOR, ANNULUS, LANE }
 enum { WARN, LIVE, DONE }
-
-signal went_live
 
 const MIN_WARN := 1.0
 const AIM_MAX := 0.6
@@ -19,11 +12,8 @@ const MOLTEN := Color("ff7a2e")
 const RING_SEGMENTS := Threat.SEGMENTS
 
 var attack_id := ""
-var type := Threat.UNSET
 var shape := Shape.ANNULUS
 var state := WARN
-var age := 0.0
-var warn_seconds := MIN_WARN
 var warn_floor := MIN_WARN
 var cued := false
 var live_seconds := 1.0
@@ -38,16 +28,11 @@ var a_from := 0.0
 var a_to := 0.0
 var heading := Vector3.FORWARD
 var back := 0.0
-var length := 0.0
 var half_width := 0.0
 var reach := 3.0
-# The blow really goes up, so it is not cut off on walls (reach.gd). Set after a commit.
-var tall := false
-var _reach := Reach.new()
 var ground := Callable()
 var ground_many := Callable()
 var excluded := Callable()
-var color := Palette.HAZARD
 var fine_lines := false
 # A sweep that must read by shape alone: broad dark and lit bars over the ground it has yet to cross.
 var hatched := false
@@ -58,33 +43,27 @@ var drawn_on := Callable()
 # Its light fills from the outer edge inwards and grows brighter until it strikes (ground_light.gd).
 var gathers := false
 var warning_only := false
-var owner_voice := ""
-var mechanic_tag := ""
-# The kind of the machine whose blow this marks (Roster), empty for one of the world.
-var struck_by := "":
-	set(kind):
-		struck_by = kind
-		_of_boss = Roster.is_boss(kind)
 # A boss strikes here, not a machine: dark teeth stand across its rim. A shape, so it reads without colour too.
 var _of_boss := false
 var prev_fraction := 0.0
 
-var _painter
-# The mark on the floor; the painter keeps only what stands up from it.
-var _light
 var _preceding_sweep
-var _driven := false
 var _built := false
 var _outline_drawn := false
 var _open: Array[bool] = []
-var _bound := AABB()
-var _bound_stale := false
-var bound_merges := 0
 var _last_paint_state := -1
 var _last_paint_progress := -1.0
 var _last_paint_front := -2.0
 var _last_paint_lane_front := -2.0
 var _ground_cache: Dictionary = {}
+
+
+func _init() -> void:
+	warn_seconds = MIN_WARN
+
+
+func _on_struck_by_changed(kind: String) -> void:
+	_of_boss = Roster.is_boss(kind)
 
 
 func commit_sector(id: String, threat_type: int, at: Vector3, band: Vector2, from_angle: float, to_angle: float, height: float,
@@ -160,24 +139,14 @@ func _ready() -> void:
 	if type == Threat.Type.WAVE and shape != Shape.SECTOR:
 		push_error("hazard %s: a WAVE hazard is a sector sweep" % attack_id)
 		return
-	_painter = Threat.Painter.new()
-	_painter.floor_y = centre.y
-	_painter.lift = DRAW_LIFT
 	if shape == Shape.ANNULUS and excluded.is_valid():
 		_open = _open_segments()
 	var d0 := descriptor()
+	_create_painter(centre, heading, DRAW_LIFT, d0)
 	_reach.lay(d0, ground_at)
 	_painter.hold(_reach, shown_at(), _ground_many_cached if ground_many.is_valid() and not drawn_on.is_valid() else Callable())
-	_driven = Threat.can_drive(d0)
-	_painter.driven = _driven
-	_painter.centre = centre
-	_painter.heading = Vector2(heading.x, heading.z)
-	_painter.motion_class = {Threat.Type.WAVE: "swept", Threat.Type.LANE: "run"}.get(type, "fill")
-	_painter.area_class = "reach" if type == Threat.Type.PROJECTILE else "area"
 	add_child(_painter)
-	_light = GroundLight.new()
-	_light.share_floor(_reach)
-	add_child(_light)
+	_mount_ground_light()
 	_paint(true)
 	_cut_bound()
 
@@ -271,14 +240,12 @@ func front() -> float:
 func land() -> void:
 	if not is_inside_tree() or not is_hostile():
 		return
-	var floor: bool = _painter != null
 	var d := descriptor()
 	if Threat.lands(d):
 		# The grammar still cracks the ground and throws dust; the light is already full, and an
 		# instant is the only type it would fill as well.
 		d["type"] = Threat.Type.PROJECTILE
-	Threat.flash(get_parent(), d, centre.y, DRAW_LIFT, _painter.ground if floor else Callable(),
-		_painter.ground_many if floor else Callable())
+	_flash_landing(d, centre.y, DRAW_LIFT)
 
 
 func finish() -> void:
@@ -446,14 +413,6 @@ func descriptor() -> Dictionary:
 	return d
 
 
-func threat_kind() -> String:
-	return Threat.kind(type)
-
-
-func is_hostile() -> bool:
-	return Threat.stance(color) == "hostile"
-
-
 func threat_at() -> Vector3:
 	return heard_at if heard_at.is_finite() else centre
 
@@ -468,33 +427,21 @@ func seconds_until_hit(_heard_s: float) -> float:
 	return seconds_until_live()
 
 
-func painter() -> Threat.Painter:
-	return _painter
+func _can_read_bound() -> bool:
+	return state != DONE
 
 
-func light() -> GroundLight:
-	return _light
+func _should_merge_bound() -> bool:
+	return not WarningBound.test_skip_hazard_merge
 
 
-func screen_bound_box() -> AABB:
-	if _painter == null or state == DONE:
-		return AABB()
-	if _bound_stale and not WarningBound.test_skip_hazard_merge:
-		_bound_stale = false
-		bound_merges += 1
-		_bound = _bound.merge(WarningBound.mesh_box(self))
-	return _bound
+func _can_cut_bound() -> bool:
+	return _bound.size == Vector3.ZERO and not _open.has(true)
 
 
 func _grow_bound() -> void:
 	if _bound.size != Vector3.ZERO:
 		_bound_stale = true
-
-
-func _cut_bound() -> void:
-	if _bound.size != Vector3.ZERO or _painter == null or not is_hostile() or _open.has(true):
-		return
-	_bound = WarningBound.box(descriptor(), WarningBound.mesh_box(self))
 
 
 func _paint(reshaped: bool) -> void:
