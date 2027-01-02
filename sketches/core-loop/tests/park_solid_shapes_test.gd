@@ -42,7 +42,7 @@ func _run() -> void:
 		if not "park" in terrain.maps[i]:
 			continue
 		flow.enter_stage(i + 1, Vector3.ZERO, false)
-		for k in 600:
+		for k in 400:
 			await physics_frame
 			if game.run.stage == i + 1 and terrain.is_ready(i + 1):
 				break
