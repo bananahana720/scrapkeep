@@ -84,7 +84,7 @@ if (isMain(import.meta.url)) {
   for (const line of notes) console.log(line);
   if (isDraft(run, needs.changes?.outputs ?? {}))
     console.log(
-      "A draft does not run the affected Godot tests, nor prove its check in the game. When it is finished: gh pr ready <number>, or in the cloud gh api -X POST repos/<owner>/<repo>/pulls/<number>/ccr/ready_for_review",
+      "A draft does not run the affected Godot tests, nor prove its check in the game: the batch that joins it does. Hand it over as a draft. To play them on this pull request alone: gh pr ready <number>, or in the cloud gh api -X POST repos/<owner>/<repo>/pulls/<number>/ccr/ready_for_review",
     );
   for (const line of problems) console.error(`CI gate: ${line}`);
   if (problems.length) process.exitCode = 1;

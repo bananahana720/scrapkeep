@@ -9,7 +9,7 @@ const CodexWorld := preload("res://src/world/codex_world.gd")
 const BossCodex := preload("res://src/boss/codex_entries.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
-const Synth := preload("res://src/presentation/synth.gd")
+const WavPeak := preload("res://tests/support/wav_peak.gd")
 const Registry := preload("res://src/core/content_registry.gd")
 
 const WARNINGS := {
@@ -36,7 +36,7 @@ func _check_rows(t) -> void:
 		t.eq("windup sound " + kind, WindupRows.ROWS.get(kind, {}).get("sound", ""), id)
 		t.check("recipe " + id, SfxBank.has_recipe(id))
 		var wav := SfxBank.stream(id)
-		var peak := Synth.wav_peak(wav)
+		var peak := WavPeak.of(wav)
 		var seconds := wav.data.size() / 2.0 / wav.mix_rate
 		t.check("peak " + id, peak >= 0.1, "peak %.4f" % peak)
 		t.eq("16-bit " + id, wav.format, AudioStreamWAV.FORMAT_16_BITS)

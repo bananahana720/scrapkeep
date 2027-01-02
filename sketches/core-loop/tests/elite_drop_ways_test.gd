@@ -12,7 +12,6 @@ extends "res://tests/elite_ways_out_test.gd"
 # A drop lies DROP_M from the ball. The mark of an elite's trick leaves the way out that the arrow over the ball shows: a
 # ball that follows it from SEEN_S on, from its brakes or while it rolls away from the machine, is not hit and does not fall.
 
-const PlantLines := preload("res://tests/support/plant_lines.gd")
 const DROP_M := 4.0
 const CLEAR_M := 13.0
 const FALL_M := 4.0

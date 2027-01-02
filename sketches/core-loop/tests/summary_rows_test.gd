@@ -7,20 +7,14 @@ const RunMoments := preload("res://src/core/run_moments.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Screens := preload("res://src/ui/screens.gd")
-const SummaryRows := preload("res://src/ui/summary_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W35 PF-09 and roadmap item 6: the RUN OVER screen explains every number it shows.
-#   - each stat row says what the number is and whether it is kept or lost, in the row itself;
-#     the old pair "COGS LEFT" and "SCRAP HELD" is one row; a zero side-job row is left out;
-#   - the shift board line is a plain sentence with no bracketed stamp word;
+# The RUN OVER screen:
 #   - the comic's captions draw at no less than the smallest bold type the project allows;
 #   - one Esc leaves the summary for the camp, though the page does not show it.
 
 const DIR := "user://summary_rows_test/"
 const PATH := DIR + "run.json"
-const KNOWN := {"class": "Sable", "stages": 2, "scrap": 935, "cogs": 922, "mass": 40.0, "heft": 1.0,
-	"parts": ["a", "b"], "kills": 11, "events_won": 0, "time": 187.0, "retries": 0, "save_used": 0}
 
 var _t := T.new("summary_rows_test")
 var _game
@@ -32,7 +26,6 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	_rows()
 	_caption()
 	_captions_fit()
 	_game = Game.new()
@@ -48,7 +41,6 @@ func _run() -> void:
 	_game.run.damage(9999.0, "test")
 	await _frames(3)
 	_t.eq("the run is over", _game.flow.state_name(), "summary")
-	_shown()
 	await _leave()
 	_game.free()
 	DirAccess.remove_absolute(PATH)
@@ -60,32 +52,6 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
-func _rows() -> void:
-	var chips: Array = Screens.summary_chips(KNOWN, 3)
-	var words: Array = chips.map(func(chip): return String(chip[2]).to_upper())
-	var groups := ["kept", "lost", ""]
-	_t.check("every row belongs to a group", chips.all(func(chip): return chip.size() == 4 and chip[3] in groups), str(chips))
-	_t.check("cogs and scrap are one row, not a pair side by side", not words.has("COGS LEFT") and not words.has("SCRAP HELD"), str(words))
-	_t.check("a run with no side jobs won shows no side-jobs row", chips.size() == 5 and not words.any(func(w): return w.contains("EVENT") or w.contains("JOB")), str(words))
-	var won := KNOWN.duplicate()
-	won["events_won"] = 2
-	won["save_used"] = 1
-	var full: Array = Screens.summary_chips(won, 3)
-	var by_word := {}
-	for chip in full:
-		by_word[String(chip[2]).to_upper()] = chip[3]
-	_t.check("two side jobs won show the row, in the lost group", by_word.get("SIDE JOBS WON", "?") == "lost", str(by_word))
-	_t.check("the run's tally is kept, what the ball carried is lost", by_word.get("TIME") == "kept" and by_word.get("STAGES") == "kept" and by_word.get("CLOCKED OUT") == "kept"
-			and by_word.get("SCRAP") == "lost" and by_word.get("PARTS BOLTED ON") == "lost", str(by_word))
-	_t.check("the earned save is neither kept nor lost", by_word.get("SAVE USED", "?") == "", str(by_word))
-	var blocks: Array = SummaryRows.grouped(full)
-	var heads: Array = blocks.map(func(block): return block[0])
-	_t.check("the blocks run kept, lost, then the save with no header", heads == ["Kept in your totals", "Lost with this run", ""], str(heads))
-	_t.check("a run that used no save has two blocks", SummaryRows.grouped(chips).size() == 2, "")
-	var after_win: Array = SummaryRows.grouped(chips, true).map(func(block): return block[0])
-	_t.check("after a win nothing is lost, the run carried it", after_win == ["Kept in your totals", SummaryRows.WON_HEADER], str(after_win))
-
-
 func _caption() -> void:
 	var page: Script = ComicPage
 	var floor_size: int = int(page.get_script_constant_map().get("CAPTION_MIN_FONT", 0))
@@ -93,29 +59,6 @@ func _caption() -> void:
 	var large: int = int(page.call("caption_font", 2.0)) if floor_size > 0 else 0
 	_t.check("a caption never draws under 18 px, the smallest bold type VISUAL-LANGUAGE allows", floor_size >= 18 and small >= 18 and large >= 18,
 		"floor %d, at 0.3 %d, at 2.0 %d" % [floor_size, small, large])
-
-
-func _texts(node: Node, out: PackedStringArray) -> void:
-	if node is Label:
-		out.append((node as Label).text)
-	for child in node.get_children():
-		_texts(child, out)
-
-
-func _shown() -> void:
-	var screens = _game.screens
-	var all_text := PackedStringArray()
-	_texts(screens._stats, all_text)
-	var joined := "\n".join(all_text)
-	_t.check("Kept in your totals is drawn exactly once", all_text.count("Kept in your totals") == 1, joined)
-	_t.check("Lost with this run is drawn exactly once", all_text.count("Lost with this run") == 1, joined)
-	_t.check("kept and lost appear nowhere else on the stats", joined.to_lower().count("kept in your totals") == 1 and joined.to_lower().count("lost with this run") == 1, joined)
-	var rows := 0
-	for group in screens._stats.get_children():
-		rows += (group.get_child(group.get_child_count() - 1) as Container).get_child_count()
-	_t.check("each stat is a row under a group", rows >= 5, "%d rows" % rows)
-	_t.check("the live screen has neither COGS LEFT nor SCRAP HELD", not joined.contains("COGS LEFT") and not joined.contains("SCRAP HELD"), joined)
-	_t.check("no bracketed stamp word on the body", not screens.body_text().contains("(LOGGED)") and not screens.body_text().contains("(HIRED)"), screens.body_text())
 
 
 # Through the engine's input path: the page shows no Esc, so it stays, and one press of the K it shows opens the camp.

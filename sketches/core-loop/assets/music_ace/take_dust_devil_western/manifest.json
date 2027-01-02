@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-dust-devil-western-s5102.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-dust-devil-western-s5102.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_dust_devil_western.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-dust-devil-western-s5102.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_dust_devil_western.wav",
    "bpm_before": 150.15,
    "bpm_after": 150.15,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_dust_devil_western/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_dust_devil_western/drums.wav",
      "sha256": "e2ce06a9f5b86fc2e3301ada9b8dd26103178be276754f09451587b60f4c4f84"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_dust_devil_western/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_dust_devil_western/bass.wav",
      "sha256": "95e0d0b2fc9b6954c16137d652b4e81760d35c0f04c6e710b1028941c927decc"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_dust_devil_western/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_dust_devil_western/other.wav",
      "sha256": "c7207a5782088c19c8f72efad2384e535e49de9b837069ff8d27bc06b60426c0"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_dust_devil_western/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_dust_devil_western/vocals.wav",
      "sha256": "1e8a440257aa1345c446faef230ad6560493dd2d8bd1c0fb6dbd181f229dd966"
     }
    },

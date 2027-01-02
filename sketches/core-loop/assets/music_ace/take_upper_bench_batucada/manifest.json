@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-upper-bench-batucada-s5102.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-upper-bench-batucada-s5102.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_upper_bench_batucada.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-upper-bench-batucada-s5102.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_upper_bench_batucada.wav",
    "bpm_before": 150.14,
    "bpm_after": 150.14,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_batucada/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_batucada/drums.wav",
      "sha256": "fa84dbc6bca518d4d30684d79f03d32683ba2a61dcd9d27d69acd3be73672aaa"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_batucada/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_batucada/bass.wav",
      "sha256": "d62a3bcacbe36a6e97c455af6574922b2dc5d1e2245c41239f39949f86024c90"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_batucada/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_batucada/other.wav",
      "sha256": "3f83c858f3f216b71d39cd9a5c8b33a8bebca84e14fc37671e31126b05fb83e1"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_batucada/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_upper_bench_batucada/vocals.wav",
      "sha256": "f83a24848b97f66223d0796fae59f037c8918a4673de94d0feb76ac4bac782cc"
     }
    },

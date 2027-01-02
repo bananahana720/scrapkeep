@@ -157,10 +157,6 @@ static func haze() -> bool:
 	return Painter.haze_on()
 
 
-static func set_haze(on: bool) -> void:
-	Painter._look = "haze" if on else "classic"
-
-
 static func look() -> String:
 	return Painter.look_now()
 

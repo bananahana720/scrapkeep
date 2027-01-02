@@ -60,7 +60,7 @@ test("denies force pushes (including with git -C / global flags), npm publish, g
     const res = evaluateHook({
       toolCall: {
         name: toolName,
-        args: { [key]: "/home/andrew/.local/share/godot/app_userdata/core-loop/settings.cfg" },
+        args: { [key]: "/home/someone/.local/share/godot/app_userdata/core-loop/settings.cfg" },
       },
       cwd: root,
     });
@@ -242,18 +242,18 @@ test("allows safe commands and edits including npm ci, scratch Godot save paths 
   }
 
   for (const bypassCmd of [
-    "cat artifacts/local/../../../home/andrew/.local/share/godot/app_userdata/core-loop/profile.json",
+    "cat artifacts/local/../../../home/someone/.local/share/godot/app_userdata/core-loop/profile.json",
     "cp artifacts/local/run/.local/share/godot/app_userdata/core-loop/save.json ~/.local/share/godot/app_userdata/core-loop/save.json",
     "echo hi>~/.local/share/godot/app_userdata/core-loop/save.json",
     "rm -rf ~/.local/share/godot/app_userdata/core-loop/artifacts/local/x",
     "rm -rf ~/.local/share/godot/app_userdata/core-loop/{save.json,x/artifacts/local/y}",
-    "rm -rf /home/andrew/.local/share/godot/app_userdata/core-loop/artifacts/local/x",
-    "rm -rf /home/andrew/.local/share/godot/app_userdata/core-loop/artifacts/local/.local/share/godot/app_userdata/core-loop",
+    "rm -rf /home/someone/.local/share/godot/app_userdata/core-loop/artifacts/local/x",
+    "rm -rf /home/someone/.local/share/godot/app_userdata/core-loop/artifacts/local/.local/share/godot/app_userdata/core-loop",
     "cat $HOME/artifacts/local/x/.local/share/godot/app_userdata/core-loop/save.json",
     "cat artifacts/local/*/.local/share/godot/app_userdata/core-loop/save.json",
-    "cat artifacts/local/'..'/../../home/andrew/.local/share/godot/app_userdata/core-loop/save.json",
-    'cat artifacts/local/".."/../../home/andrew/.local/share/godot/app_userdata/core-loop/save.json',
-    "cat artifacts/local/..\\/..\\/home/andrew/.local/share/godot/app_userdata/core-loop/save.json",
+    "cat artifacts/local/'..'/../../home/someone/.local/share/godot/app_userdata/core-loop/save.json",
+    'cat artifacts/local/".."/../../home/someone/.local/share/godot/app_userdata/core-loop/save.json',
+    "cat artifacts/local/..\\/..\\/home/someone/.local/share/godot/app_userdata/core-loop/save.json",
   ]) {
     const res = evaluateHook({
       toolCall: { name: "run_command", args: { CommandLine: bypassCmd } },
@@ -367,10 +367,10 @@ test("denies looking into the folders above the saves on Linux and macOS, and le
 test("denies macOS live Godot save paths while allowing scratch macOS save paths under artifacts/local/", () => {
   for (const cmd of [
     'rm -rf "$HOME/Library/Application Support/Godot/app_userdata/core-loop/save.json"',
-    "rm -rf '/Users/andrew/Library/Application Support/Godot/app_userdata/core-loop'",
+    "rm -rf '/Users/someone/Library/Application Support/Godot/app_userdata/core-loop'",
     "cat ~/Library/Application\\ Support/Godot/app_userdata/core-loop/profile.json",
-    "rm -rf /Users/andrew/Library/Application Support/Godot/app_userdata/core-loop",
-    'cat "artifacts/local/../../Users/andrew/Library/Application Support/Godot/app_userdata/core-loop/save.json"',
+    "rm -rf /Users/someone/Library/Application Support/Godot/app_userdata/core-loop",
+    'cat "artifacts/local/../../Users/someone/Library/Application Support/Godot/app_userdata/core-loop/save.json"',
   ]) {
     const res = evaluateHook({
       toolCall: { name: "run_command", args: { CommandLine: cmd } },
@@ -388,7 +388,8 @@ test("denies macOS live Godot save paths while allowing scratch macOS save paths
       toolCall: {
         name: toolName,
         args: {
-          [key]: "/Users/andrew/Library/Application Support/Godot/app_userdata/core-loop/save.json",
+          [key]:
+            "/Users/someone/Library/Application Support/Godot/app_userdata/core-loop/save.json",
         },
       },
       cwd: root,
@@ -635,8 +636,8 @@ test("prompts (ask) on external shared targets while allowing repo, artifacts/lo
       path.join(repoB, "artifacts/local/ablation/prompt.md"),
       path.join(os.tmpdir(), "scrapkeep-scratch-note.txt"),
       "/tmp/scrapkeep-temp-file.txt",
-      "/home/andrew/.gemini/antigravity/brain/conv-1/task.md",
-      "/home/andrew/.t3/userdata/providers/antigravity/abc/antigravity-acp/brain/conv-1/scratch/run.py",
+      "/home/someone/.gemini/antigravity/brain/conv-1/task.md",
+      "/home/someone/.t3/userdata/providers/antigravity/abc/antigravity-acp/brain/conv-1/scratch/run.py",
     ]) {
       const res = evaluateHook({
         toolCall: { name: "write_file", args: { Path: allowedPath } },
@@ -895,7 +896,7 @@ test("supports Claude Code PreToolUse payloads, wires .claude/settings.json, and
     hook_event_name: "PreToolUse",
     tool_name: "Read",
     tool_input: {
-      file_path: "/home/andrew/.local/share/godot/app_userdata/core-loop/settings.cfg",
+      file_path: "/home/someone/.local/share/godot/app_userdata/core-loop/settings.cfg",
     },
     cwd: root,
   });

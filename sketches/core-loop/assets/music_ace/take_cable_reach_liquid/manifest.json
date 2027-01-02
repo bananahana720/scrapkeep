@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-cable-reach-liquid-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-cable-reach-liquid-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_cable_reach_liquid.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-cable-reach-liquid-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_cable_reach_liquid.wav",
    "bpm_before": 172.01,
    "bpm_after": 171.99,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_liquid/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_liquid/drums.wav",
      "sha256": "df6402a148fea1942f15ddb38b2a253c1d60fe29bf18c92e0841d2f0627a4d4a"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_liquid/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_liquid/bass.wav",
      "sha256": "1fa24d7076cd8c25e2862e13de864a30da973c14de9c132e21c7091a1a3d49b2"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_liquid/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_liquid/other.wav",
      "sha256": "3fdd9530fd84fa01c5dcff147cef6e000ee488ced11c2e1e9aa813ca9cfba0f3"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_liquid/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_liquid/vocals.wav",
      "sha256": "369390d3fbf12b385cf05ee533bd0569ce69696d3fecb53fc6d3436f01679d19"
     }
    },

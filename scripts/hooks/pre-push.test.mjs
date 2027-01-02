@@ -373,7 +373,7 @@ test("a push that wrote a script is told which guards are missing and is not hel
       },
     );
   const red = read(
-    "  carries a branch\nPASS carried branches current\n  a removed check\n  to say: tests/a_test.gd: says nothing\n" +
+    "  carries a branch\nPASS carried branches\n  a removed check\n  to say: tests/a_test.gd: says nothing\n" +
       "FAIL tests say what they guard and what turns them red (1 to say)\n",
   );
   assert.equal(red.ok, true);
@@ -388,7 +388,7 @@ test("a push that wrote a script is told which guards are missing and is not hel
       "origin/t3/trunk",
     ],
   ]);
-  const stale = "  carries a branch (stale)\nFAIL carried branches current (1 stale)\n";
+  const stale = "  carries a branch (stale)\nFAIL tree hygiene\n";
   assert.deepEqual(read(stale).ranLabels, ["test-guards(not read)"]);
   assert.deepEqual(read("  a notice\nPASS tests say what they guard\n").ranLabels, ["test-guards"]);
   assert.deepEqual(read(undefined).ranLabels, ["test-guards(not read)"]);

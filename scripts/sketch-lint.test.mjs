@@ -81,6 +81,7 @@ import { OLD_MAP_RULE } from "./old-maps.mjs";
 import {
   extractGdEdges,
   isAllowedLayerEdge,
+  lintArch,
   lintL11a,
   lintL11b,
   lintL12File,
@@ -527,8 +528,8 @@ test("L13 flags raw DisplayServer.get_name() in src/ outside app_shell.gd and na
     '\treturn disp == "headless"',
   ].join("\n");
   const bad = lintL13(
-    "sketches/core-loop/src/experimental/live_run_bridge.gd",
-    "src/experimental/live_run_bridge.gd",
+    "sketches/core-loop/src/build/field_rig.gd",
+    "src/build/field_rig.gd",
     pastMistake,
   );
   assert.equal(bad.length, 1);
@@ -541,8 +542,8 @@ test("L13 flags raw DisplayServer.get_name() in src/ outside app_shell.gd and na
   );
   assert.deepEqual(
     lintL13(
-      "sketches/core-loop/src/experimental/live_run_bridge.gd",
-      "src/experimental/live_run_bridge.gd",
+      "sketches/core-loop/src/build/field_rig.gd",
+      "src/build/field_rig.gd",
       "static func _is_headless_audio() -> bool:\n\treturn AppShell.headless()\n",
     ),
     [],
@@ -2924,5 +2925,17 @@ test("L82 flags a machine's clock counted by one physics step, and passes pushes
       ["crew.gd", 20],
       ["heir.gd", 3],
     ],
+  );
+});
+
+test("L11b: a src folder without a layer row is red and never baselined", () => {
+  const file = (rel) => ({ rel, path: rel, text: "extends Node\n" });
+  const { findings } = lintArch({
+    sketchDir: "",
+    preloadedFiles: ["src/boot/a.gd", "src/core/b.gd", "src/experimental/x.gd"].map(file),
+  });
+  assert.deepEqual(
+    findings.map((f) => [f.rule, f.path, f.unconditional]),
+    [["L11b", "src/experimental/x.gd", true]],
   );
 });

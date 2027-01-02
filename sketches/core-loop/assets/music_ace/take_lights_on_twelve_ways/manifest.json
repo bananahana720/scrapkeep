@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-lights-on-twelve-ways-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-lights-on-twelve-ways-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_lights_on_twelve_ways.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-lights-on-twelve-ways-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_lights_on_twelve_ways.wav",
    "bpm_before": 129.01,
    "bpm_after": 129.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_lights_on_twelve_ways/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_lights_on_twelve_ways/drums.wav",
      "sha256": "dec20fb8d9901547fb20f0495caa918c9cca3adf5e8a2821f910486dcc4ba919"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_lights_on_twelve_ways/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_lights_on_twelve_ways/bass.wav",
      "sha256": "d80de97b3ce998616c486566f4bb51f9345e6cfa39d0ae54a21c0addeb7b6e6d"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_lights_on_twelve_ways/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_lights_on_twelve_ways/other.wav",
      "sha256": "86b32165b5813d0d6480994106f7157255d2776b60af6f7b9e53d3f9340a385f"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_lights_on_twelve_ways/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_lights_on_twelve_ways/vocals.wav",
      "sha256": "54cce14ce7baa79bd77a58dec74f1ed44f6c68c0551c1aa4715451a1afac5ad1"
     }
    },

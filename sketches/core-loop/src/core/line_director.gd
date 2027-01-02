@@ -809,13 +809,14 @@ func _ranked(row: Dictionary, moment: String, rule: Dictionary) -> Dictionary:
 		"draw": hash([_run_seed, String(row.id)])}
 
 
-# A line still resting from an earlier run comes only if nothing else fits.
+# A line still resting from an earlier run comes only if nothing else fits; then the one heard
+# longest ago.
 static func _before(a: Dictionary, b: Dictionary) -> bool:
 	if a.first != b.first:
 		return a.first
 	if a.fresh != b.fresh:
 		return a.fresh
-	for key in ["specific", "rank"]:
+	for key in ["specific", "rank"] if a.fresh else ["rank"]:
 		if a[key] != b[key]:
 			return a[key] > b[key]
 	for key in ["last", "draw"]:

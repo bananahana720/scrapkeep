@@ -271,7 +271,9 @@ func _survey() -> void:
 	var spawn := terrain.spawn_point(stage)
 	var beacon := terrain.beacon_point(stage)
 	var back := Vector3(spawn.x - beacon.x, 0, spawn.z - beacon.z).normalized()
-	var stops := {"start": spawn, "way": spawn.lerp(beacon, OVERLOOK_SHARE.get(spec.map, 0.5)), "goal": beacon + back * 22}
+	# In a fight the camera turns with it, so each machine would count another view. There it holds the heaviest one.
+	cost.held = not slots.is_empty()
+	var stops := {"fight": anchor} if cost.held else {"start": spawn, "way": spawn.lerp(beacon, OVERLOOK_SHARE.get(spec.map, 0.5)), "goal": beacon + back * 22}
 	for stop: String in stops:
 		stops[stop] = _ground(stops[stop])
 	await cost.survey(stops, -back)
@@ -391,7 +393,7 @@ func _physics_process(delta: float) -> bool:
 			game.player.reset_to(anchor)
 			ball = anchor
 		var nearest: Node3D = game.combat.nearest_enemy(ball, 40.0)
-		if nearest != null:
+		if nearest != null and not (ride and cost != null and cost.held):
 			game.camera.snap(nearest.global_position - ball)
 	return false
 
@@ -496,7 +498,7 @@ func _sample() -> void:
 			return
 		if now < warm_until:
 			return
-		if ride and slots.is_empty() and not surveyed:
+		if ride and not surveyed:
 			RenderingServer.frame_post_draw.disconnect(_sample)
 			_survey.call_deferred()
 			return
@@ -540,6 +542,7 @@ func _sample() -> void:
 		return
 	print("crowd kept to the end: ", kept, ", living ", LoadSlot.living(slots), ", game seconds ", game.combat.sim_clock() - sim_start, " in ", (now - first) / 1000000.0)
 	var drawn_frames := Engine.get_frames_drawn() - drawn
+	var black := _black_share() if ride and not spec.get("counts_only", false) else 0.0
 	if ride:
 		await cost.take_apart()
 	var file := FileAccess.open(output, FileAccess.WRITE)
@@ -556,6 +559,7 @@ func _sample() -> void:
 		"view": str(view.global_transform), "frames": frames}
 	if ride:
 		receipt["cost"] = cost.report
+		receipt["black_share"] = black
 	if spec.get("spy", false):
 		receipt["spy"] = news
 	receipt.merge(_workload())
@@ -564,6 +568,20 @@ func _sample() -> void:
 	file.store_string(JSON.stringify(receipt))
 	file.close()
 	quit()
+
+
+# Keeps the picture beside the numbers. How much of it is black tells a picture that was never drawn right.
+func _black_share() -> float:
+	var picture := root.get_texture().get_image()
+	if picture.save_png(output.get_base_dir().path_join("picture.png")) != OK:
+		push_warning("gpu_baseline: the picture was not kept")
+	picture.resize(160, 90, Image.INTERPOLATE_NEAREST)
+	var black := 0
+	for y in picture.get_height():
+		for x in picture.get_width():
+			if picture.get_pixel(x, y).get_luminance() < 0.02:
+				black += 1
+	return black / float(picture.get_width() * picture.get_height())
 
 
 func _fail(reason: String) -> void:
