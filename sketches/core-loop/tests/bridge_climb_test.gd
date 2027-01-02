@@ -9,7 +9,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STAGE := 5
-const DECK := Vector2(0.0, -60.0)
+const DECK := Vector2(60.0, -60.0)
 const RATES := [60, 90, 120]
 const CLIMBS := [10.0, 32.0]
 const LONG := 14.0
