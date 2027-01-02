@@ -259,7 +259,7 @@ func _check_runtime() -> void:
 	# The arena paints the band anew when the pay enters it.
 	var shell_look := canister.material_override as ShaderMaterial if canister != null else null
 	var band_look := band.material_override as StandardMaterial3D if band != null else null
-	t.check("a boss's pay in its arena keeps its colour inside a danger mark",
+	var _pay_reads := t.check("a boss's pay in its arena keeps its colour inside a danger mark",
 		shell_look != null and shell_look.shader.code.contains(BodyPixels.LINE) and band_look != null and band_look.stencil_reference == BodyPixels.NUMBER)
 
 	var armour0 := ship.model.find_child("Armour0", true, false) as MeshInstance3D if ship.model != null else null
