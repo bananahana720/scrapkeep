@@ -12,13 +12,14 @@ extends SceneTree
 #   (d) a run without scrap is shown nothing and paid nothing;
 #   (e) the third ring pays the active item that hung in its hoop, or none where none did, and fewer rings never pay
 #       one. One that came into the pilot's hands since is swapped for another that is not there. Every active has a
-#       shape of its own to hang;
+#       shape of its own to hang, and the torch burns;
 #   (f) once a prize that was shown has come to the pilot elsewhere, the build tells the new shapes, once a change, and
 #       the pot pays exactly those. It tells nothing while nothing changed, in another stage or after the payment.
 
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 const Build := preload("res://src/build/build.gd")
+const CuttingTorch := preload("res://src/combat/actives/cutting_torch.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
@@ -390,6 +391,25 @@ func _every_shape() -> void:
 		var shape := ActiveOffers.shape_of(id) if ActiveOffers.SHAPES.has(id) else null
 		_t.check("(e) %s has a shape of its own" % id, shape != null and shape.get_surface_count() > 0 and shape not in shapes)
 		shapes.append(shape)
+	_burns()
+
+
+func _burns() -> void:
+	var path := "res://assets/models/actives/%s.glb" % ActiveOffers.SHAPES["cutting_torch"]
+	var model := (load(path) as PackedScene).instantiate()
+	var cold := (model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	model.free()
+	var lit := ActiveOffers.shape_of("cutting_torch")
+	var kept := 0
+	var flames := 0
+	for i in lit.get_surface_count():
+		if i < cold.get_surface_count():
+			kept += int(lit.surface_get_arrays(i)[Mesh.ARRAY_VERTEX] == cold.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+			continue
+		var mat := lit.surface_get_material(i) as StandardMaterial3D
+		flames += int(mat != null and mat.albedo_color.is_equal_approx(CuttingTorch.COLOR))
+	_t.check("(e) the torch hangs whole and lit", kept == cold.get_surface_count() and flames > 0 and lit.get_aabb().position.z < cold.get_aabb().position.z,
+		"%d of %d surfaces, %d flames" % [kept, cold.get_surface_count(), flames])
 
 
 # The active whose shape hangs in the third hoop, or nothing.

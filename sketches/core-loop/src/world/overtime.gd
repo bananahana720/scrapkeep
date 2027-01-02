@@ -81,8 +81,8 @@ const PRIZE_SIZE := 0.38
 const CORD_M := 0.28
 # A dark edge, so that it stands out from sand and haze as from rock.
 const CORD_EDGE_M := 0.46
-# Its foot over the middle of the hoop.
-const PRIZE_FOOT_M := 0.05
+# Its foot over the middle of the hoop, so that from below the near rim passes under it.
+const PRIZE_FOOT_M := 0.72
 # So often the hoops are held against what the pot pays now.
 const PRIZE_LOOK_S := 0.25
 const SECOND_SIZE := 0.17
@@ -95,6 +95,17 @@ const LOOK_UP := 0.55
 const HOOP_ON_BELL := 1.7
 const HOOP_ON_ELITE := 2.2
 const HOOP_OVER_M := 0.9
+# A wide one hangs higher over an elite, by this share of what it is wider.
+const WIDE_HIGHER := 0.35
+# What is drawn of a hoop under its middle, with a tipped side.
+const HOOP_UNDER_M := 0.5
+# Where a hoop or its prizes would be in the rock, the row goes up, and then along, until all of it has room.
+const ROOM_UPS: Array[float] = [0.0, 1.5, 3.0, 4.5, 6.0, 8.0]
+const ROOM_ASIDES: Array[float] = [0.0, 3.0, -3.0, 6.0, -6.0]
+# A new place has this much to spare, so that a row at the edge of one does not go to and fro.
+const ROOM_SPARE_M := 0.5
+const SOLID_MASK := 1
+const ELITE_WIDE_M := 3.0
 const HOOP_ON_POT := 2.2
 const HOOP_RATE := 9.0
 # A hoop that a hit can cost is tipped and sways; a safe one lies level.
@@ -116,6 +127,7 @@ class Elite:
 	var hoop: MeshInstance3D
 	# From its middle up to its hoop.
 	var up := 0.0
+	var shift := Vector3.ZERO
 
 	func body() -> Node3D:
 		var held: Variant = ref.get_ref()
@@ -166,6 +178,11 @@ var _prizes: Array[Array] = []
 # Which ring's prize hangs in which hoop.
 var _prize_of: Dictionary[MeshInstance3D, int] = {}
 var _wide_of: Dictionary[MeshInstance3D, float] = {}
+var _high_of: Dictionary[MeshInstance3D, float] = {}
+# How far up and along each row hangs from its usual place.
+var _bell_shift := Vector3.ZERO
+var _pot_shift := Vector3.ZERO
+var _room_looked := -INF
 var _cords: Array[MeshInstance3D] = []
 var _bell_hoops: Array[MeshInstance3D] = []
 var _pot_hoops: Array[MeshInstance3D] = []
@@ -259,6 +276,10 @@ func clear() -> void:
 	_cords.clear()
 	_prize_of.clear()
 	_wide_of.clear()
+	_high_of.clear()
+	_bell_shift = Vector3.ZERO
+	_pot_shift = Vector3.ZERO
+	_room_looked = -INF
 	_pot_hoops.clear()
 	_spilled.clear()
 	_lid = null
@@ -642,10 +663,7 @@ func _build_props() -> void:
 	for i in MAX_RINGS:
 		var hoop := MeshInstance3D.new()
 		hoop.name = "OvertimeHoop%d" % (i + 1)
-		var torus := TorusMesh.new()
-		torus.inner_radius = HOOP_INNER_M
-		torus.outer_radius = HOOP_OUTER_M
-		hoop.mesh = torus
+		hoop.mesh = _oval(0.0)
 		var b_mat := Palette.solid(Palette.BRASS, FlashGuard.emit(0.4))
 		b_mat.roughness = 0.30
 		b_mat.metallic = 0.78
@@ -1025,15 +1043,16 @@ func _row_spot(middle: Vector3, nth: int, row: Array[MeshInstance3D], size: floa
 	var eye := get_viewport().get_camera_3d()
 	# Square to where the player looks from, as the prizes are, wherever the camera points.
 	var along := Vector3.UP.cross(eye.global_position - middle) if eye != null else Vector3.RIGHT
+	along = Vector3(along.x, 0.0, along.z).normalized()
 	var wide := 0.0
 	var at := 0.0
 	for i in row.size():
 		# The tip of a hoop brings the prizes of two neighbours closer.
-		var room := maxf(_wide_of.get(row[i], 0.0), 2.0 * HOOP_OUTER_M) / cos(HOOP_TIPS) + ROW_GAP
+		var room := 2.0 * _half_m(row[i]) / cos(HOOP_TIPS) + ROW_GAP
 		if i == nth:
 			at = wide + room * 0.5
 		wide += room
-	return middle + Vector3(along.x, 0.0, along.z).normalized() * (at - wide * 0.5) * size
+	return middle + along * (at - wide * 0.5) * size
 
 
 # From the first prize on: what is in the pot, then what the standing elites carry, then what the bell keeps.
@@ -1088,9 +1107,31 @@ func _fill_hoop(hoop: MeshInstance3D, which: int) -> void:
 			front = under.end.z
 		_stand(hung[1], x, foot, front)
 	_wide_of[hoop] = wide
-	var torus: TorusMesh = hoop.mesh
-	torus.outer_radius = maxf(HOOP_OUTER_M, wide * 0.5)
-	torus.inner_radius = torus.outer_radius - (HOOP_OUTER_M - HOOP_INNER_M)
+	_high_of[hoop] = 0.0
+	for prize in hung:
+		if prize != null:
+			_high_of[hoop] = maxf(_high_of[hoop], (prize.transform * prize.mesh.get_aabb()).end.y)
+	hoop.mesh = _oval(maxf(wide * 0.5 - HOOP_OUTER_M, 0.0))
+
+
+func _half_m(hoop: MeshInstance3D) -> float:
+	return maxf(_wide_of.get(hoop, 0.0) * 0.5, HOOP_OUTER_M)
+
+
+# A ring drawn out to both sides, no deeper than a round one: its near rim would cut through what hangs in it.
+func _oval(longer: float) -> ArrayMesh:
+	var torus := TorusMesh.new()
+	torus.inner_radius = HOOP_INNER_M
+	torus.outer_radius = HOOP_OUTER_M
+	var arrays := torus.get_mesh_arrays()
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in points.size():
+		if absf(points[i].x) > 0.001:
+			points[i].x += signf(points[i].x) * longer
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var oval := ArrayMesh.new()
+	oval.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return oval
 
 
 # The thinnest way through it points at the player. Then a flat one stands on its edge, and a long one shows its side.
@@ -1147,17 +1188,104 @@ func _pot_size() -> float:
 
 
 func _move_hoops(delta: float) -> void:
+	if _clock - _room_looked >= PRIZE_LOOK_S:
+		_room_looked = _clock
+		_find_room()
 	for i in _bell_hoops.size():
-		_move_hoop(_bell_hoops[i], _row_spot(_bell_hook(), i, _bell_hoops, HOOP_ON_BELL), HOOP_ON_BELL, delta)
+		_move_hoop(_bell_hoops[i], _row_spot(_bell_hook(), i, _bell_hoops, HOOP_ON_BELL) + _bell_shift, HOOP_ON_BELL, delta)
 	for elite in _elites:
 		var body := elite.body()
 		if body != null:
-			_move_hoop(elite.hoop, body.global_position + Vector3.UP * elite.up, HOOP_ON_ELITE, delta)
+			_move_hoop(elite.hoop, _over_elite(elite) + elite.shift, HOOP_ON_ELITE, delta)
 	for i in _pot_hoops.size():
-		_move_hoop(_pot_hoops[i], _row_spot(_pot_hook(), i, _pot_hoops, HOOP_ON_POT), HOOP_ON_POT, delta)
+		_move_hoop(_pot_hoops[i], _row_spot(_pot_hook(), i, _pot_hoops, HOOP_ON_POT) + _pot_shift, HOOP_ON_POT, delta)
 	_tie_cords()
 	for hoop: MeshInstance3D in _spilled:
 		_drop_hoop(hoop, delta)
+
+
+func _over_elite(elite: Elite) -> Vector3:
+	var wider := (_half_m(elite.hoop) - HOOP_OUTER_M) * HOOP_ON_ELITE
+	return elite.body().global_position + Vector3.UP * (elite.up + wider * WIDE_HIGHER)
+
+
+func _find_room() -> void:
+	var spots: Array[Vector3] = []
+	for i in _bell_hoops.size():
+		spots.append(_row_spot(_bell_hook(), i, _bell_hoops, HOOP_ON_BELL))
+	_bell_shift = _room_for(_bell_hoops, spots, HOOP_ON_BELL, _bell_shift, [])
+	spots.clear()
+	for i in _pot_hoops.size():
+		spots.append(_row_spot(_pot_hook(), i, _pot_hoops, HOOP_ON_POT))
+	_pot_shift = _room_for(_pot_hoops, spots, HOOP_ON_POT, _pot_shift, [])
+	var taken: Array[AABB] = []
+	for elite in _elites:
+		if elite.body() != null:
+			taken.append(AABB(elite.body().global_position, Vector3.ZERO).grow(ELITE_WIDE_M * 0.5).expand(elite.body().global_position + Vector3.UP * elite.up))
+	for elite in _elites:
+		if elite.body() == null:
+			continue
+		var own := _elites.find(elite)
+		var others := taken.duplicate()
+		others.remove_at(mini(own, others.size() - 1))
+		var over: Array[Vector3] = [_over_elite(elite)]
+		var hoops: Array[MeshInstance3D] = [elite.hoop]
+		elite.shift = _room_for(hoops, over, HOOP_ON_ELITE, elite.shift, others)
+
+
+# The nearest place to the usual one where all these hoops and what they hold are clear of the rock, or the one where most are.
+func _room_for(hoops: Array[MeshInstance3D], spots: Array[Vector3], size: float, now: Vector3, taken: Array[AABB]) -> Vector3:
+	if hoops.is_empty():
+		return Vector3.ZERO
+	var along := hoops[0].global_basis.x.normalized()
+	if spots.size() > 1:
+		along = (spots[-1] - spots[0]).normalized()
+	var best := now
+	var fewest := _stuck(hoops, spots, size, now, 0.0, taken)
+	if fewest == 0 and now.is_zero_approx():
+		return now
+	var fits := fewest == 0
+	for up in ROOM_UPS:
+		for aside in ROOM_ASIDES:
+			var shift := Vector3.UP * up + Vector3(along.x, 0.0, along.z) * aside
+			if fits and shift.length() >= now.length() - 0.01:
+				continue
+			var stuck := _stuck(hoops, spots, size, shift, ROOM_SPARE_M, taken)
+			if stuck < fewest or (fits and stuck == 0):
+				if stuck == 0:
+					return shift
+				fewest = stuck
+				best = shift
+	return best
+
+
+# How many of them are not clear: of anything solid, of the ground under them or of another elite.
+func _stuck(hoops: Array[MeshInstance3D], spots: Array[Vector3], size: float, shift: Vector3, spare: float, taken: Array[AABB]) -> int:
+	var space := _props.get_world_3d().direct_space_state
+	var stuck := 0
+	for i in hoops.size():
+		var half := _half_m(hoops[i])
+		var high: float = _high_of.get(hoops[i], 0.0)
+		var box := BoxShape3D.new()
+		# As deep as it sways. Were the box to sway with it, the row would go to and fro at a slanted rock.
+		box.size = Vector3(half * 2.0, high + HOOP_UNDER_M, 2.0 * (HOOP_OUTER_M + half * sin(HOOP_TURNS))) * size + Vector3.ONE * spare * 2.0
+		var facing := Basis(Vector3.UP, _yaw_to_player(spots[i]))
+		var at := Transform3D(facing, spots[i] + shift + Vector3.UP * (high - HOOP_UNDER_M) * 0.5 * size)
+		var low := at.origin.y - box.size.y * 0.5
+		var clear := true
+		for side: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:
+			for deep: float in [-0.5, 0.5]:
+				clear = clear and _ground(at * Vector3(side * box.size.x, 0.0, deep * box.size.z)) < low
+		var bounds := at * AABB(-box.size * 0.5, box.size)
+		clear = clear and not taken.any(bounds.intersects)
+		if clear:
+			var query := PhysicsShapeQueryParameters3D.new()
+			query.shape = box
+			query.transform = at
+			query.collision_mask = SOLID_MASK
+			clear = space.intersect_shape(query, 1).is_empty()
+		stuck += int(not clear)
+	return stuck
 
 
 # From the mouth of the pot to every hoop that belongs to it. Never red: a red line over the yard reads as an attack.
@@ -1197,8 +1325,7 @@ func _dye(hoop: MeshInstance3D, risky: bool) -> void:
 	# danger: a hit that lands on the ball now costs this hoop
 	_tint(hoop, Palette.HAZARD if risky else Palette.BRASS)
 	# A wide one tips less, so that its low side comes no nearer to the head under it.
-	var torus: TorusMesh = hoop.mesh
-	hoop.rotation.z = asin(sin(HOOP_TIPS) * HOOP_OUTER_M / torus.outer_radius) if risky else 0.0
+	hoop.rotation.z = asin(sin(HOOP_TIPS) * HOOP_OUTER_M / _half_m(hoop)) if risky else 0.0
 
 
 func _tint(hoop: MeshInstance3D, color: Color) -> void:
@@ -1211,12 +1338,15 @@ func _move_hoop(hoop: MeshInstance3D, to: Vector3, size: float, delta: float) ->
 	var share := 1.0 if MotionPrefs.reduced_motion else 1.0 - exp(-HOOP_RATE * delta)
 	hoop.global_position = hoop.global_position.lerp(to, share)
 	hoop.scale = hoop.scale.lerp(Vector3.ONE * size, share)
+	hoop.rotation.y = _yaw_to_player(hoop.global_position) + (0.0 if MotionPrefs.reduced_motion else sin(_clock * HOOP_SWAYS) * HOOP_TURNS)
+
+
+func _yaw_to_player(at: Vector3) -> float:
 	var eye := get_viewport().get_camera_3d()
-	var facing := 0.0
-	if eye != null:
-		var way := eye.global_position - hoop.global_position
-		facing = atan2(way.x, way.z)
-	hoop.rotation.y = facing + (0.0 if MotionPrefs.reduced_motion else sin(_clock * HOOP_SWAYS) * HOOP_TURNS)
+	if eye == null:
+		return 0.0
+	var way := eye.global_position - at
+	return atan2(way.x, way.z)
 
 
 func _dress_pot() -> void:

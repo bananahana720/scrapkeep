@@ -1,6 +1,6 @@
 # smoke: fixed-fps=60 timeout=60s
 extends SceneTree
-# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye _lay_prizes _keep_promise _drop_hoop _tie_cords _top_of _heavy_place _land_wave _build_props
+# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye _lay_prizes _keep_promise _drop_hoop _tie_cords _top_of _heavy_place _land_wave _build_props _find_room _room_for _stuck _over_elite _oval
 # guards: src/combat/elite_affixes.gd hide_mark
 # guards: src/presentation/audio.gd _set_world_fact
 
@@ -22,8 +22,10 @@ extends SceneTree
 #   (l) once the pot would pay something else, the hoops show that within half a second, each ring's in its own hoop, on
 #       the bell, over an elite and over the pot. A change just before the payment is shown before it is paid. A third
 #       prize that comes or goes so moves the first aside or back and the row with it, its edge as wide on any mesh;
+#   (o) no hoop and nothing in it hangs in a slope, in a rock or in another elite: the row moves, and comes back once there
+#       is room again. At the edge of a rock, or with no room anywhere, it hangs still. A wide hoop is no deeper than a round one;
 #   (m) each prize, whatever its shape, points its thinnest way at the player, and seen from where the player can be, no
-#       prize over the bell or over the pot covers another;
+#       prize over the bell or over the pot covers another, nor does the near rim of its hoop cross one;
 #   (n) a pair that comes while its hoop rides tipped over an elite stands within that hoop and clear of the head, wherever
 #       its mesh has its origin, and the wide hoop's low side hangs no lower than a narrow one's.
 
@@ -58,8 +60,12 @@ class Ground:
 	func drop_point(x: float, z: float, up: float) -> Vector3:
 		return Vector3(x, up, z)
 
-	func height(_x: float, _z: float) -> float:
-		return 0.0
+	# A slope that starts so far out on one side, straight up to this height within ten metres.
+	var slope_from := INF
+	var slope_m := 0.0
+
+	func height(x: float, _z: float) -> float:
+		return clampf((absf(x) - slope_from) / 10.0, 0.0, 1.0) * slope_m
 
 
 class Ball:
@@ -92,6 +98,7 @@ class Foe:
 
 	# A low body, a crown well over it and the mark of an elite on top.
 	func dress() -> void:
+		collision_layer = 4
 		var hull := CollisionShape3D.new()
 		hull.shape = BoxShape3D.new()
 		add_child(hull)
@@ -250,6 +257,8 @@ func _run() -> void:
 	await _pair_changed()
 	await _outlines()
 	await _pair_over_a_head()
+	await _room()
+	await _still()
 	await _ram()
 	_music()
 	quit(_t.verdict())
@@ -718,7 +727,7 @@ func _pair_over_a_head() -> void:
 	var head := (crown.global_transform * crown.mesh.get_aabb()).end.y
 	var low := {}
 	for hoop in _seen():
-		var outer := (hoop.mesh as TorusMesh).outer_radius
+		var outer := hoop.mesh.get_aabb().end.x
 		low[_prize_in(hoop)] = (hoop.global_transform * (Vector3.LEFT * outer)).y
 		if hoop.get_child_count() < 3:
 			continue
@@ -731,6 +740,146 @@ func _pair_over_a_head() -> void:
 	var pair: float = low.get("active core new three", -INF)
 	_t.check("(n) a wide hoop hangs no lower than a narrow one", pair > low.get("new one", INF) - 0.01, str(low))
 	_ctx.build = usual
+
+
+func _room() -> void:
+	var usual := _ctx.build
+	var build := Shaped.new()
+	build.nth = 1
+	_ctx.build = build
+	var eye := Camera3D.new()
+	root.add_child(eye)
+	eye.make_current()
+	_offer()
+	var places := {"bell": _bell.prop_at("bell"), "pot": _bell.prop_at("pot")}
+	await _clear_from_all_sides(eye, "the bell on flat ground", places["bell"])
+	var level := _lowest()
+	# Behind both props the ground goes up past the row.
+	_ctx.terrain.slope_from = absf(places["bell"].x) + 1.0
+	_ctx.terrain.slope_m = 9.0
+	await _clear_from_all_sides(eye, "the bell at a slope", places["bell"])
+	_ctx.terrain.slope_from = INF
+	await _ticks(SETTLES)
+	_t.check("(o) the row comes down again", absf(_lowest() - level) < 0.1, "%.2f m, before %.2f m" % [_lowest(), level])
+	for i in Overtime.MAX_RINGS:
+		_ring_to(Vector3(0.0, 0.0, 200.0 + 30.0 * i))
+	for i in Overtime.MAX_RINGS:
+		_ctx.spawner.elites[i].fall()
+	await _ticks(SETTLES)
+	var rock := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(6.0, 14.0, 6.0)
+	rock.add_child(shape)
+	root.add_child(rock)
+	rock.position = places["pot"] + Vector3(0.0, 0.0, 7.0)
+	await _clear_from_all_sides(eye, "the pot at a rock", places["pot"])
+	_ctx.terrain.slope_from = absf(places["pot"].x) + 1.0
+	await _clear_from_all_sides(eye, "the pot between a rock and a slope", places["pot"])
+	_ctx.terrain.slope_from = INF
+	rock.free()
+	_offer()
+	_ring_to(Vector3(0.0, 0.0, 40.0))
+	await _ticks(SETTLES)
+	var hoop: MeshInstance3D = _seen().filter(func(one: MeshInstance3D) -> bool: return one.global_position.z > 30.0)[0]
+	_ring_to(hoop.global_position)
+	await _ticks(SETTLES)
+	var other := AABB(_ctx.spawner.elites[1].global_position, Vector3.ZERO).grow(1.0)
+	_t.check("(o) no hoop hangs in another elite", not _boxes(hoop).any(other.intersects), "%s, elite %s" % [_boxes(hoop), other])
+	eye.free()
+	_ctx.build = usual
+
+
+# How far the hoops go to and fro in six seconds, once they have settled. One move to a better place is none.
+func _travel() -> float:
+	await _ticks(SETTLES)
+	var hoops := _seen()
+	var before := hoops.map(func(hoop: MeshInstance3D) -> Vector3: return hoop.global_position)
+	var start := before.duplicate()
+	var far := 0.0
+	for tick in 360:
+		await _ticks(1)
+		for i in hoops.size():
+			far += hoops[i].global_position.distance_to(before[i])
+			before[i] = hoops[i].global_position
+	for i in hoops.size():
+		far -= hoops[i].global_position.distance_to(start[i])
+	return far
+
+
+func _still() -> void:
+	var usual := _ctx.build
+	_ctx.build = Shaped.new()
+	var eye := Camera3D.new()
+	root.add_child(eye)
+	eye.make_current()
+	_offer()
+	var place := _bell.prop_at("bell")
+	eye.position = place + Vector3(0.0, 3.5, 16.0)
+	await _ticks(SETTLES)
+	for hoop in _seen():
+		var ring := hoop.mesh.get_aabb().size
+		_t.check("(o) %s is no deeper than a round one" % hoop.name, ring.z < 2.0 * Overtime.HOOP_OUTER_M + 0.01, str(ring))
+	var rock := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(60.0, 14.0, 6.0)
+	shape.shape = box
+	rock.add_child(shape)
+	root.add_child(rock)
+	var restless: Array[String] = []
+	for turned: float in [0.0, 0.2]:
+		rock.rotation.y = turned
+		for step in 8:
+			rock.position = place + Vector3.UP * 2.0 - rock.basis.z * (4.5 + 0.2 * step)
+			var far: float = await _travel()
+			if far > 0.1:
+				restless.append("turned %.1f, %.1f m: %.1f m" % [turned, 4.5 + 0.2 * step, far])
+	_t.check("(o) a row at the edge of a rock hangs still", restless.is_empty(), str(restless))
+	box.size = Vector3.ONE * 80.0
+	rock.position = place
+	var lost: float = await _travel()
+	_t.check("(o) and so does one without room anywhere", lost < 0.1, "%.2f m" % lost)
+	rock.free()
+	eye.free()
+	_ctx.build = usual
+
+
+func _clear_from_all_sides(eye: Camera3D, where: String, place: Vector3) -> void:
+	for turn in 8:
+		eye.position = place + Vector3(sin(TAU * turn / 8.0), 0.0, cos(TAU * turn / 8.0)) * 16.0 + Vector3.UP * 3.5
+		await _ticks(SETTLES)
+		var stuck: Array[String] = []
+		for hoop in _seen():
+			for part: MeshInstance3D in [hoop] + hoop.get_children():
+				if _in_something(part):
+					stuck.append("%s of %s" % [part.name, hoop.name])
+		_t.check("(o) %s, seen from side %d: every hoop and prize is clear" % [where, turn], stuck.is_empty(), str(stuck))
+
+
+func _in_something(part: MeshInstance3D) -> bool:
+	var box := part.mesh.get_aabb()
+	for i in 8:
+		var corner := part.global_transform * box.get_endpoint(i)
+		if corner.y < _ctx.terrain.height(corner.x, corner.z):
+			return true
+	var query := PhysicsShapeQueryParameters3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = box.size * part.global_basis.get_scale()
+	query.shape = shape
+	query.transform = Transform3D(part.global_basis.orthonormalized(), part.global_transform * box.get_center())
+	return not root.world_3d.direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func _boxes(hoop: MeshInstance3D) -> Array[AABB]:
+	var boxes: Array[AABB] = [hoop.global_transform * hoop.mesh.get_aabb()]
+	for prize: MeshInstance3D in hoop.get_children():
+		boxes.append(prize.global_transform * prize.mesh.get_aabb())
+	return boxes
+
+
+func _lowest() -> float:
+	return _seen().map(func(hoop: MeshInstance3D) -> float: return hoop.global_position.y).min()
 
 
 # From the middle of the first hoop in sight to that of the last.
@@ -798,6 +947,12 @@ func _badly_seen(eye: Camera3D, thing: String, prizes: int) -> Array[String]:
 			var way := (eye.global_position - prize.global_position) * Vector3(1.0, 0.0, 1.0)
 			if absf((prize.global_basis * thin).normalized().dot(way.normalized())) < BROAD:
 				wrong.append("%s is narrow" % names[-1])
+			for i in 8:
+				var near := hoop.global_transform.affine_inverse() * prize.global_transform * box.get_endpoint(i)
+				near = Vector3(near.x, 0.0, hoop.mesh.get_aabb().end.z)
+				if corners[i].y > eye.unproject_position(hoop.global_transform * near).y:
+					wrong.append("the rim crosses %s" % names[-1])
+					break
 			for other in hulls.size() - 1:
 				if not Geometry2D.intersect_polygons(hulls[-1], hulls[other]).is_empty():
 					wrong.append("%s and %s" % [names[-1], names[other]])
