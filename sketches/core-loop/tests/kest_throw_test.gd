@@ -26,6 +26,8 @@ const PLACES := {
 }
 
 var _bursts: Array[bool] = []
+# The tone of the ring that the last burst left, by whether it was on the beat.
+var _tones := {}
 var _shots := 0
 
 
@@ -42,7 +44,7 @@ func _all() -> void:
 	_listen()
 	# The tools torn off the last wrecks would strike those that stand there as well.
 	TornTools.on = false
-	_game.events.sticky_detonated.connect(func(_at: Vector3, on_beat: bool) -> void: _bursts.append(on_beat))
+	_game.events.sticky_detonated.connect(_note_burst)
 	_game.events.shot_fired.connect(func(_w: String, _from: Vector3, _to: Vector3) -> void: _shots += 1)
 	for hz: int in _rates():
 		Engine.physics_ticks_per_second = hz
@@ -55,6 +57,13 @@ func _all() -> void:
 	_t.check("two that burst on one press strike each beside them once", two.bursts == [true, true] and two.strikes.max() == 1, str(two))
 	_game.combat.machine_throw.style = Callable()
 	MusicBeat.heard = Callable()
+
+
+func _note_burst(_at: Vector3, on_beat: bool) -> void:
+	_bursts.append(on_beat)
+	var rings: Array = _game.combat.effects.get("_rings")
+	if not rings.is_empty():
+		_tones[on_beat] = (rings.back() as Dictionary)["color"]
 
 
 func _plays(hz: int, weak: bool, label: String) -> void:
@@ -70,6 +79,7 @@ func _plays(hz: int, weak: bool, label: String) -> void:
 	_t.check(label + "the press after it does, and bursts nothing", beat.shots_after == 1 and beat.threw.size() == 1, str(beat))
 	var off := await _into(hz, weak, "bursts", "beside", OFF)
 	_t.check(label + "off the beat it hits one or two", off.bursts == [false] and off.hit.size() in [1, 2] and off.shots == 0, str(off))
+	_t.check(label + "its ring tells a burst on the beat from one off it", _tones.size() == 2 and _tones[true] != _tones[false], str(_tones))
 	var alone := await _into(hz, weak, "bursts", "ahead", NEVER)
 	var same := await _into(hz, weak, "", "ahead", NEVER)
 	_t.check(label + "without a second press it flies as Sable's", alone.bursts.is_empty() and 0 in alone.hit and alone.hit == same.hit, "%s and %s" % [alone, same])
