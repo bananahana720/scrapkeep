@@ -99,7 +99,7 @@ const HOOP_OVER_M := 0.9
 const WIDE_HIGHER := 0.35
 # What is drawn of a hoop under its middle, with a tipped side.
 const HOOP_UNDER_M := 0.5
-# Where a hoop or its prizes would be in the rock, the row goes up, and then along, until all of it has room.
+# Where a hoop or its prizes would be in the rock, the row goes up or along to the nearest place where all of it has room.
 const ROOM_UPS: Array[float] = [0.0, 1.5, 3.0, 4.5, 6.0, 8.0]
 const ROOM_ASIDES: Array[float] = [0.0, 3.0, -3.0, 6.0, -6.0]
 # A new place has this much to spare, so that a row at the edge of one does not go to and fro.
@@ -1235,7 +1235,7 @@ func _find_room() -> void:
 
 # The nearest place to the usual one where all these hoops and what they hold are clear of the rock, or the one where most are.
 func _room_for(hoops: Array[MeshInstance3D], spots: Array[Vector3], size: float, now: Vector3, taken: Array[AABB]) -> Vector3:
-	if hoops.is_empty():
+	if hoops.is_empty() or not hoops[0].visible:
 		return Vector3.ZERO
 	var along := hoops[0].global_basis.x.normalized()
 	if spots.size() > 1:
@@ -1245,17 +1245,21 @@ func _room_for(hoops: Array[MeshInstance3D], spots: Array[Vector3], size: float,
 	if fewest == 0 and now.is_zero_approx():
 		return now
 	var fits := fewest == 0
+	var ways: Array[Vector2] = []
 	for up in ROOM_UPS:
 		for aside in ROOM_ASIDES:
-			var shift := Vector3.UP * up + Vector3(along.x, 0.0, along.z) * aside
-			if fits and shift.length() >= now.length() - 0.01:
-				continue
-			var stuck := _stuck(hoops, spots, size, shift, ROOM_SPARE_M, taken)
-			if stuck < fewest or (fits and stuck == 0):
-				if stuck == 0:
-					return shift
-				fewest = stuck
-				best = shift
+			ways.append(Vector2(aside, up))
+	ways.sort_custom(func(one: Vector2, other: Vector2) -> bool: return one.length_squared() + absf(one.x) * 0.1 < other.length_squared() + absf(other.x) * 0.1)
+	for way in ways:
+		var shift := Vector3.UP * way.y + Vector3(along.x, 0.0, along.z) * way.x
+		if fits and shift.length() >= now.length() - 0.01:
+			continue
+		var stuck := _stuck(hoops, spots, size, shift, ROOM_SPARE_M, taken)
+		if stuck < fewest or (fits and stuck == 0):
+			if stuck == 0:
+				return shift
+			fewest = stuck
+			best = shift
 	return best
 
 
@@ -1269,22 +1273,24 @@ func _stuck(hoops: Array[MeshInstance3D], spots: Array[Vector3], size: float, sh
 		var box := BoxShape3D.new()
 		# As deep as it sways. Were the box to sway with it, the row would go to and fro at a slanted rock.
 		box.size = Vector3(half * 2.0, high + HOOP_UNDER_M, 2.0 * (HOOP_OUTER_M + half * sin(HOOP_TURNS))) * size + Vector3.ONE * spare * 2.0
-		var facing := Basis(Vector3.UP, _yaw_to_player(spots[i]))
-		var at := Transform3D(facing, spots[i] + shift + Vector3.UP * (high - HOOP_UNDER_M) * 0.5 * size)
-		var low := at.origin.y - box.size.y * 0.5
-		var clear := true
+		# A tipped hoop leans with all it holds.
+		var stands := Basis(Vector3.UP, _yaw_to_player(spots[i] + shift)) * Basis(Vector3.BACK, hoops[i].rotation.z)
+		var at := Transform3D(stands, spots[i] + shift + stands.y * (high - HOOP_UNDER_M) * 0.5 * size)
+		var free := true
 		for side: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:
 			for deep: float in [-0.5, 0.5]:
-				clear = clear and _ground(at * Vector3(side * box.size.x, 0.0, deep * box.size.z)) < low
+				for up: float in [-0.5, 0.5]:
+					var corner := at * (Vector3(side, up, deep) * box.size)
+					free = free and _ground(corner) < corner.y
 		var bounds := at * AABB(-box.size * 0.5, box.size)
-		clear = clear and not taken.any(bounds.intersects)
-		if clear:
+		free = free and not taken.any(bounds.intersects)
+		if free:
 			var query := PhysicsShapeQueryParameters3D.new()
 			query.shape = box
 			query.transform = at
 			query.collision_mask = SOLID_MASK
-			clear = space.intersect_shape(query, 1).is_empty()
-		stuck += int(not clear)
+			free = space.intersect_shape(query, 1).is_empty()
+		stuck += int(not free)
 	return stuck
 
 

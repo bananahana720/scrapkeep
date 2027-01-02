@@ -47,6 +47,8 @@ const FULL_LOCK := {"overtime": {"flow": [0.0, 0.0, 1.0]}, "radius_m": 26.0, "wa
 const ELITES_APART_M := 7.0
 # So many ticks and a hoop hangs where it belongs.
 const SETTLES := 90
+# So many and it follows the player or finds room.
+const MOVES := 60
 # A prize is turned at most so far from the player, as a cosine.
 const BROAD := 0.92
 # Half a second.
@@ -761,18 +763,26 @@ func _room() -> void:
 	_ctx.terrain.slope_from = INF
 	await _ticks(SETTLES)
 	_t.check("(o) the row comes down again", absf(_lowest() - level) < 0.1, "%.2f m, before %.2f m" % [_lowest(), level])
+	# The rest of the row is tipped now, and so is the hoop of an elite between a rock and a slope.
+	var cliff := _rock(places["bell"] + Vector3(0.0, 0.0, 8.0))
+	_ring_to(places["bell"] + Vector3(0.0, 0.0, 100.0))
+	var crag := _rock(places["bell"] + Vector3(-5.0, 0.0, 100.0))
+	_ctx.terrain.slope_from = absf(places["bell"].x) + 1.0
+	await _clear_from_all_sides(eye, "the tipped bell and an elite", places["bell"])
+	_ring_to(places["bell"] + Vector3(0.0, 0.0, 60.0))
+	_ring_to(places["bell"] + Vector3(0.0, 0.0, 30.0))
+	await _clear_from_all_sides(eye, "three tipped hoops over elites", places["bell"] + Vector3(0.0, 0.0, 60.0))
+	_ctx.terrain.slope_from = INF
+	cliff.free()
+	crag.free()
+	await _leaning(eye)
+	_offer()
 	for i in Overtime.MAX_RINGS:
 		_ring_to(Vector3(0.0, 0.0, 200.0 + 30.0 * i))
 	for i in Overtime.MAX_RINGS:
 		_ctx.spawner.elites[i].fall()
 	await _ticks(SETTLES)
-	var rock := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	(shape.shape as BoxShape3D).size = Vector3(6.0, 14.0, 6.0)
-	rock.add_child(shape)
-	root.add_child(rock)
-	rock.position = places["pot"] + Vector3(0.0, 0.0, 7.0)
+	var rock := _rock(places["pot"] + Vector3(0.0, 0.0, 7.0))
 	await _clear_from_all_sides(eye, "the pot at a rock", places["pot"])
 	_ctx.terrain.slope_from = absf(places["pot"].x) + 1.0
 	await _clear_from_all_sides(eye, "the pot between a rock and a slope", places["pot"])
@@ -845,10 +855,37 @@ func _still() -> void:
 	_ctx.build = usual
 
 
+# A wall just beside a tipped hoop, where the prizes lean to.
+func _leaning(eye: Camera3D) -> void:
+	_offer()
+	_ring_to(Vector3(0.0, 0.0, 200.0))
+	_ring_to(Vector3(0.0, 0.0, 60.0))
+	eye.position = Vector3(0.0, 3.5, 80.0)
+	await _ticks(SETTLES)
+	var hoop: MeshInstance3D = _seen().filter(func(one: MeshInstance3D) -> bool: return absf(one.global_position.z - 60.0) < 20.0)[0]
+	var beside := hoop.mesh.get_aabb().end.x * Overtime.HOOP_ON_ELITE + 0.3
+	var wall := _rock(hoop.global_position + Vector3.LEFT * beside, Vector3(0.2, 30.0, 14.0))
+	await _ticks(SETTLES)
+	_t.check("(o) no prize of a tipped hoop leans into a wall", not hoop.get_children().any(_in_something) and not _in_something(hoop), str(hoop.global_position))
+	wall.free()
+
+
+func _rock(at: Vector3, size := Vector3(6.0, 14.0, 6.0)) -> StaticBody3D:
+	var rock := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	rock.add_child(shape)
+	root.add_child(rock)
+	rock.position = at
+	return rock
+
+
 func _clear_from_all_sides(eye: Camera3D, where: String, place: Vector3) -> void:
 	for turn in 8:
 		eye.position = place + Vector3(sin(TAU * turn / 8.0), 0.0, cos(TAU * turn / 8.0)) * 16.0 + Vector3.UP * 3.5
-		await _ticks(SETTLES)
+		await _ticks(SETTLES if turn == 0 else MOVES)
 		var stuck: Array[String] = []
 		for hoop in _seen():
 			for part: MeshInstance3D in [hoop] + hoop.get_children():
@@ -917,7 +954,7 @@ func _seen_from_all_sides(eye: Camera3D, thing: String, prizes: int) -> void:
 		eye.position = _bell.prop_at(thing) + Vector3(sin(view.x), 0.0, cos(view.x)) * view.y + Vector3.UP * 3.5
 		eye.look_at(_bell.prop_at(thing) + Vector3.UP * 4.0)
 		eye.global_rotate(Vector3.UP, view.z)
-		await _ticks(SETTLES)
+		await _ticks(MOVES)
 		var wrong: Array[String] = []
 		# At four moments of one sway.
 		for moment in 4:
