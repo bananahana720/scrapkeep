@@ -90,7 +90,7 @@ func _machine(hz: int) -> Array:
 	for tick in roundi(SECONDS * hz):
 		body.travel(1.0 / hz)
 		if (tick + 1) % roundi(float(hz) / LOOKS) == 0:
-			var lean: Vector2 = body.lean()
+			var lean: Vector2 = body.leaning()
 			seen.append(Vector3(lean.x, lean.y, 0.0))
 		speed = speed + 12.0 / hz if tick < roundi(0.5 * hz) else 0.0
 		foe.position.z -= speed / hz
@@ -163,7 +163,8 @@ func _foe(kind := "chaser") -> Foe:
 	foe.add_child(foe.reaction_pivot)
 	# Bare nodes stand for its parts. The chaser gets none, so its whole body moves as one.
 	if kind != "chaser":
-		for specs: Array in EnemyClips.ROWS[kind].parts.values():
+		var parts: Dictionary = EnemyClips.ROWS[kind].parts
+		for specs: Array in parts.values():
 			for spec: String in specs:
 				_part(foe.reaction_pivot, spec)
 	root.add_child(foe)

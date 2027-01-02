@@ -1246,7 +1246,7 @@ func travel(delta: float) -> void:
 
 
 # How far it leans on its springs, forward and sideways, in radians.
-func lean() -> Vector2:
+func leaning() -> Vector2:
 	return _lean
 
 
