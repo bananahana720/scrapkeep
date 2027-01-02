@@ -3320,8 +3320,8 @@
    "id": "ore_pile_east_1",
    "template": "shift_break",
    "at": [
-    77.9,
-    228.3
+    76,
+    234
    ],
    "yaw_deg": 273,
    "near": "ore_pile_east"
@@ -3485,5 +3485,5 @@
   ],
   "seed": 3
  },
- "pin": 198731845
+ "pin": 154803914
 }
