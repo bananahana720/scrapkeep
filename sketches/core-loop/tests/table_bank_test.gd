@@ -220,13 +220,17 @@ func _hanging(table: ParkTable) -> Array:
 	return table.shots().filter(func(s: ParkTable.Shot) -> bool: return s.cog != null and s.cog.visible).map(func(s: ParkTable.Shot) -> String: return s.id)
 
 
-# Cogs taken and cogs lying.
+# Cogs taken, cogs lying and cogs still to come out: the field lets only so many fall in one step.
 func _cogs_had() -> int:
 	var field: Object = g.ctx.build.get(&"scrap")
 	var lying: Dictionary = field.get(&"_cogs")
 	var out: int = g.ctx.run.get(&"cogs")
 	for item: Variant in lying:
 		out += int(lying[item])
+	for queue: StringName in [&"_to_fall", &"_to_burst"]:
+		var waiting: Array = field.get(queue)
+		for piece: Object in waiting:
+			out += int(piece.get(&"cogs"))
 	return out
 
 
