@@ -289,6 +289,11 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	phase = 1
 	_takeover_husk = null
 	_takeover_cd = 3.0
+	landings.clear()
+	attack_count = 0
+	takeovers_started = 0
+	takeovers_interrupted = 0
+	takeovers_completed = 0
 	_cycle = 0
 	_armed_phase = 0
 	_struck = false
@@ -303,8 +308,17 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_plate_left = 0.0
 	if not ctx.events.strike_deflected.is_connected(_on_bounced):
 		ctx.events.strike_deflected.connect(_on_bounced)
+	_aim = Vector3.FORWARD
+	_loose_since = 0.0
+	_step_off = Vector3.FORWARD
+	_slap_rest = 0.0
 	_behind = false
 	_leaning = 0.0
+	_whip = 0.0
+	_went = Vector3.ZERO
+	_bend = 0.0
+	_slow_for = 0.0
+	_comes = false
 	guard = MindGuard.new()
 	rest = MindRest.new()
 	beat = MindBeat.new()
