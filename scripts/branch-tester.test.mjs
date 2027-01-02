@@ -13,7 +13,19 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { CONTEXT, pickPull, sandboxProfile, testCommand, verdictOf } from "./branch-tester.mjs";
+import {
+  CONTEXT,
+  PARTS,
+  WHOLE_CONTEXT,
+  nextPart,
+  nodeFolder,
+  partResult,
+  pickPull,
+  sandboxProfile,
+  testCommand,
+  verdictOf,
+  wholeVerdict,
+} from "./branch-tester.mjs";
 import { REPO_ROOT } from "./lib/cli.mjs";
 
 const repo = "owner/game";
@@ -84,6 +96,103 @@ test("only a verdict on this very commit is posted", () => {
       null,
       `${name} can be this computer's fault`,
     );
+});
+
+test("a red game test is told beside another red stage, but not after a failed import", () => {
+  const tests = { name: "tests", ok: false, pr_red: "tests/a_test.gd" };
+  const beside = judge(receipt([{ name: "node tests", ok: false }, tests]));
+  assert.equal(beside?.state, "failure");
+  assert.ok(!beside.description.includes("node tests"), beside.description);
+  for (const name of ["import", "boot", "godot"])
+    assert.equal(judge(receipt([{ name, ok: false }, tests])), null, name);
+});
+
+test("two computers that share the pull requests never take the same one", () => {
+  for (const number of [4, 5]) {
+    const takers = [0, 1].filter((k) => pickPull([pull(number)], { repo, now, share: [k, 2] }));
+    assert.deepEqual(takers, [number % 2]);
+  }
+});
+
+test("a whole run leaves drafts alone", () => {
+  const draft = pull(4, { draft: true });
+  assert.equal(pickPull([draft], { repo, now, drafts: false }), null);
+  assert.equal(pickPull([draft], { repo, now }).number, 4);
+});
+
+test("only a folder of node's own is opened in the account's home", () => {
+  assert.deepEqual(nodeFolder("/h/a/.local/node-v26.1.0-darwin-arm64/bin/node", "/h/a"), [
+    "/h/a/.local/node-v26.1.0-darwin-arm64",
+  ]);
+  assert.deepEqual(nodeFolder("/opt/homebrew/bin/node", "/h/a"), []);
+  for (const file of ["/h/a/bin/node", "/h/a/.local/bin/node"])
+    assert.throws(() => nodeFolder(file, "/h/a"), /of node's own/, file);
+});
+
+const part = (change = {}) => ({ green: [], red: [], stopped: [], ...change });
+const wholeRun = (change = {}, more = {}) => ({
+  parts: {
+    ...Object.fromEntries(PARTS.map((name) => [name, part({ green: ["ok_test"] })])),
+    ...change,
+  },
+  ...more,
+});
+const [firstPart] = PARTS;
+
+test("a whole run looks twice at what is not green, and then at the trunk below", () => {
+  assert.equal(nextPart({ parts: {} }).part, firstPart);
+  assert.equal(nextPart(wholeRun()), null);
+  const open = { [firstPart]: part({ red: ["a_test"], stopped: ["b_test"] }) };
+  assert.deepEqual(nextPart(wholeRun(open)).names, ["a_test", "b_test"]);
+  assert.equal(nextPart(wholeRun({ ...open, again: part({ green: ["a_test", "b_test"] }) })), null);
+  const again = part({ red: ["a_test"], green: ["b_test"] });
+  const base = nextPart(wholeRun({ ...open, again }));
+  assert.deepEqual([base.at, base.names], ["base", ["a_test"]]);
+  assert.equal(nextPart(wholeRun({ ...open, again }, { onTrunk: true })), null);
+});
+
+test("a whole run blames a branch only for what its trunk passes, and never hides a missing answer", () => {
+  const state = (change) => wholeVerdict(wholeRun(change)).state;
+  const again = part({ red: ["a_test"] });
+  assert.equal(state({}), "success");
+  const twice = { [firstPart]: part({ red: ["a_test"] }), again };
+  assert.equal(state({ ...twice, base: part({ green: ["a_test"] }) }), "failure");
+  assert.equal(state({ ...twice, base: part({ red: ["a_test"] }) }), "success");
+  assert.equal(state({ ...twice, base: part({ lost: true }) }), "error");
+  assert.equal(
+    state({ ...twice, again: part({ stopped: ["a_test"] }), base: part({ green: ["a_test"] }) }),
+    "error",
+  );
+  assert.equal(state({ [firstPart]: part({ lost: true }) }), "error");
+});
+
+test("one red, a slow trunk, a missing row or no test at all is no answer", () => {
+  const a = ["a_test"];
+  const state = (change) => wholeVerdict(wholeRun(change)).state;
+  const redTwice = { [firstPart]: part({ red: a }), again: part({ red: a }) };
+  assert.equal(state({ ...redTwice, base: part({ stopped: a }) }), "error");
+  const redOnce = { [firstPart]: part({ stopped: a }), again: part({ red: a }) };
+  assert.equal(state({ ...redOnce, base: part({ green: a }) }), "error");
+  assert.equal(state({ [firstPart]: part({ red: a }), again: part() }), "error");
+  assert.equal(state(Object.fromEntries(PARTS.map((name) => [name, part()]))), "error");
+  const results = [{ label: "x res://tests/world_one_G_test.gd", ok: false }];
+  assert.deepEqual(partResult({ head: sha(9), results }, { sha: sha(9) }).red, [
+    "world_one_G_test",
+  ]);
+});
+
+test("a part counts only on its own commit, and a stopped test is not red", () => {
+  const row = (name, change) => ({ label: `core-loop res://tests/${name}.gd`, ...change });
+  const results = [
+    { label: "core-loop boot", ok: false },
+    row("a_test", { ok: true }),
+    row("b_test", { ok: false }),
+    row("c_test", { ok: false, stopped: true }),
+    row("d_test", { ok: false, quarantined: true }),
+  ];
+  const found = partResult({ head: sha(9), results }, { sha: sha(9) });
+  assert.deepEqual(found, { green: ["a_test"], red: ["b_test"], stopped: ["c_test"] });
+  assert.equal(partResult({ head: sha(8), results }, { sha: sha(9) }), null);
 });
 
 test("a red names the test, and the published text stays short and plain", () => {
@@ -180,6 +289,30 @@ test("a run fetches GitHub's merge, posts the result once and a stale merge is n
         },
       }).trim();
     sh("origin", "git init -q --bare -b t3/trunk .");
+    for (const name of ["scripts/ci", "sketches/core-loop/tests"])
+      mkdirSync(path.join(dir, "src", name), { recursive: true });
+    for (const name of ["old_red_test", "new_red_test"])
+      writeFileSync(path.join(dir, "src/sketches/core-loop/tests", `${name}.gd`), "");
+    writeFileSync(path.join(dir, "src/sketches/core-loop/tests/bot_test.gd"), "# smoke: bots\n");
+    writeFileSync(
+      path.join(dir, "src/scripts/ci/shard-plan.mjs"),
+      'console.log(process.argv[3].startsWith("1/") ? "old_red_test,new_red_test" : "");',
+    );
+    // quirk: a stand-in that is red for the old test always, and for the new one where the branch's file "new" lies.
+    writeFileSync(
+      path.join(dir, "src/scripts/sketch-smoke.mjs"),
+      `import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+const names = process.argv.filter((word) => word.endsWith("_test"));
+const ok = (name) => process.env.SMOKE_LONG_LIMITS === "1" &&
+  (name === "bot_test" || (name === "new_red_test" && !existsSync("new")));
+const label = process.argv[process.argv.indexOf("--receipt") + 1];
+mkdirSync("artifacts/local/receipts", { recursive: true });
+writeFileSync("artifacts/local/receipts/" + label + "-x.json", JSON.stringify({ head,
+  results: names.map((name) => ({ label: "core-loop res://tests/" + name + ".gd", ok: ok(name) })) }));
+`,
+    );
     for (const name of ["package.json", "package-lock.json"])
       writeFileSync(path.join(dir, "src", name), "{}");
     writeFileSync(path.join(dir, "src/scripts/import-stamp.mjs"), "");
@@ -206,6 +339,10 @@ process.exit(1);
     );
     sh("src", "git push -q ../origin HEAD:refs/pull/7/merge");
     const head = sh("src", "git rev-parse branch");
+    sh(
+      "src",
+      'git push -q ../origin "$(git commit-tree "HEAD^{tree}" -p HEAD^1 -p branch -m later):refs/kept/later"',
+    );
 
     const tool = (name, text) => {
       writeFileSync(path.join(dir, "bin", name), text);
@@ -220,7 +357,7 @@ process.exit(1);
     tool("queue", '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n');
     // quirk: Linux has no sandbox-exec; this one only starts what follows "-f <profile>".
     tool("sandbox", '#!/bin/sh\nshift 2\nexec "$@"\n');
-    const run = () =>
+    const run = (...more) =>
       spawnSync(
         process.execPath,
         [path.join(REPO_ROOT, "scripts/branch-tester.mjs"), "--repo", repo, "--dir", dir].concat([
@@ -236,6 +373,7 @@ process.exit(1);
             "--from",
             path.join(dir, "origin"),
           ],
+          ...more,
         ]),
         {
           encoding: "utf8",
@@ -262,6 +400,27 @@ process.exit(1);
     assert.ok(existsSync(path.join(dir, "posted")), "a leftover lock stopped the run");
     assert.ok(existsSync(path.join(sketch, "own.png")), "a picture of a present model is gone");
     assert.ok(!existsSync(path.join(sketch, "stray.png")), "a picture without its model stayed");
+
+    rmSync(path.join(dir, "posted"));
+    const whole = run("--whole");
+    assert.equal(whole.status, 0, whole.stderr + whole.stdout);
+    const said = readFileSync(path.join(dir, "posted"), "utf8");
+    assert.ok(said.includes(WHOLE_CONTEXT) && said.includes("state=failure"), said);
+    assert.match(said, /1 of 3 new red: new_red_test/);
+
+    // quirk: a run that never starts leaves the receipt of the part before it, on the same commit.
+    rmSync(path.join(dir, "posted"));
+    rmSync(path.join(dir, "whole.json"));
+    tool(
+      "queue",
+      '#!/bin/sh\ncase "$*" in\n*" again "*_test*) exit 1;;\n*" shard 2/30 "*) git --git-dir=' +
+        path.join(dir, "origin") +
+        ' update-ref refs/pull/7/merge refs/kept/later;;\nesac\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n',
+    );
+    const moved = run("--whole");
+    assert.equal(moved.status, 0, moved.stderr);
+    assert.match(readFileSync(path.join(dir, "posted"), "utf8"), /state=error/);
+    assert.equal(moved.stdout.split(" shard 1/30 starts").length, 2, "a new merge began it anew");
 
     rmSync(path.join(dir, "posted"));
     answer(pull(7));

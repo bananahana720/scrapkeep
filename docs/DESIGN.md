@@ -30,6 +30,7 @@ A park plays like a pinball table on top of the fight. Every park with rows in `
 ## Danger
 
 - Nothing hides a danger, not even its own warning. The warning comes early enough to act on and tells the truth: a ring is full when the blow lands.
+- A blow reaches no further than its mark. `node scripts/ball-harm.mjs` lists everything that can hurt the ball, how it shows and for how long. `npm run sketch:lint` turns red for a blow without a row there (L81).
 - No danger mark lies on the path the player should take.
 - A machine outside the picture calls before it strikes.
 - A blow may wait for the beat of the music that is playing. Its warning then runs longer, never shorter, and still ends exactly with the blow.

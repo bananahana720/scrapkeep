@@ -10,6 +10,7 @@ const Panels := preload("res://src/build/panels.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
@@ -242,7 +243,11 @@ func _contact(kind: String, form: String, target: Node3D, at: Vector3) -> void:
 		if _relay == null:
 			_relay = Relay.new()
 			_relay.landed.connect(func(reached: Node3D): landed.emit(reached))
-			add_child(_relay)
+			# A plain node between them: the bolt also shows while the arms are hidden.
+			var leap := Node.new()
+			leap.name = "Leap"
+			add_child(leap)
+			leap.add_child(_relay)
 		if form != _form or _age >= WINDUP:
 			_arm(form, at)
 		else:
@@ -299,6 +304,8 @@ func _aim_angle(center: Vector3, yaw: Basis, side: float) -> float:
 func _process(delta: float) -> void:
 	if not ctx.flow.in_play() or not ctx.run.alive() or not ctx.player.is_visible_in_tree():
 		visible = false
+		if _relaying():
+			_relay.clear()
 		return
 	_refresh -= delta
 	if _refresh <= 0.0:
@@ -312,10 +319,14 @@ func step(delta: float, center: Vector3, yaw: Basis, _speed: float) -> void:
 	_age += delta
 	_surge = maxf(0.0, _surge - delta / 0.56)
 	var bank := _cast if _cast_left > 0.0 else _bank
-	visible = not bank.is_empty() or (_relay != null and _relay.visible)
-	if not visible:
-		if _relaying():
-			_relay.clear()
+	if _cast_left <= 0.0 and not _relaying():
+		_cast = []
+	var bare := bank.is_empty() and _relaying()
+	if bare:
+		# A ball with nothing aboard yet strikes too: its bolt leaves the hull, and no arm shows.
+		bank = _cast if _form in _cast else [_form]
+	visible = not bank.is_empty() and not bare
+	if bank.is_empty():
 		_form = ""
 		_socket = -1
 		return
@@ -381,6 +392,8 @@ func step(delta: float, center: Vector3, yaw: Basis, _speed: float) -> void:
 				vane.set_instance_shader_parameter(&"drive", drive)
 	if relaying and _age >= WINDUP:
 		var tip := _vanes[_socket].global_transform * Vector3(Gear.ARM_REACH + Gear.ARM_SLIDE * _drives[_socket].x, 0.0, 0.0)
+		if bare:
+			tip = center + (tip - center).limit_length(Tuning.RADIUS)
 		_relay.step(_age - WINDUP, tip, _form, TINTS[_form], center)
 	if _age >= RECOVERY and not _relaying():
 		_form = ""
