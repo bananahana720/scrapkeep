@@ -266,7 +266,7 @@ const CHAPTERS := [
 		"title": "Final Patch",
 		"accepts": ["crown_mark_tally"],
 		"work_order": "", "alt_loadout": "", "hidden": false,
-		"note": "Every line in three worlds rings at camp now. Tally picks up, says hello, and then she waits.",
+		"note": "Every line in three worlds rings at camp now. Tally picks up two at a time and lets them meet each other.",
 		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{

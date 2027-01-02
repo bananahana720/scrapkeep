@@ -1029,7 +1029,7 @@ const CAMP_QUIPS_BY_CHAPTER := {
 	"tally": {
 		2: ["Brindle hung up on me. Nobody's ever been so quick.", "I told the fire about Brindle. The fire went out."],
 		4: ["The Foreman's ringing itself. It's always engaged. Serves it right.", "Lovely echo up there. We got on very well."],
-		5: ["Every line rings here now. I've had to sit on two.", "Somebody rang and only breathed. I stayed on. It was Moss."],
+		5: ["Every line rings here now. I've had to sit on two.", "Somebody rang and only breathed. It was Moss. Wrong button."],
 	},
 	"remembered_cannon": {
 		2: ["Brindle filed me under surplus. There was a stamp and everything.", "Somebody left the gate open for me. I have shut it. Gently."],
