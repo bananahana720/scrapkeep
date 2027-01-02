@@ -299,7 +299,8 @@ func _run_all_shares() -> void:
 		var share_id := String(SHARES[i]["id"])
 		var res: Dictionary = results[i]
 		var info := ChildRuns.summary(res)
-		var passed: bool = int(res["code"]) == 0 and not bool(res["timed_out"]) and info["errors"].is_empty() and String(info["verdict"]).ends_with(": PASS")
+		var errors: Array = info["errors"]
+		var passed: bool = int(res["code"]) == 0 and not bool(res["timed_out"]) and errors.is_empty() and String(info["verdict"]).ends_with(": PASS")
 		var note := "code=%d timed_out=%s verdict=%s errors=%s" % [int(res["code"]), str(res["timed_out"]), String(info["verdict"]), str(info["errors"])]
 		@warning_ignore("return_value_discarded")
 		_t.check("share %s passes cleanly" % share_id, passed, note)

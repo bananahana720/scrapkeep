@@ -24,7 +24,9 @@ static func spawn(tree: SceneTree, options: Dictionary = {}) -> Node:
 	assert(problem == "", "GameFixture.spawn: %s" % problem)
 	var game_script: GDScript = load(GAME_PATH) as GDScript
 	assert(game_script != null, "GameFixture.spawn failed to load %s" % GAME_PATH)
-	var game: Node = game_script.new() as Node
+	var raw_game: Variant = game_script.new()
+	assert(raw_game is Node, "GameFixture.spawn expected %s to instantiate a Node" % GAME_PATH)
+	var game: Node = raw_game
 	game.set("table", String(options.get("table", DEFAULT_TABLE)))
 	return await boot_node(tree, game, options)
 
@@ -46,8 +48,9 @@ static func boot_node(tree: SceneTree, game: Node, options: Dictionary = {}) -> 
 	await step_frames(tree, int(options.get("settle_frames", 2)))
 	if options.has("bot_driven"):
 		game.set("bot_driven", bool(options["bot_driven"]))
-	var ctx_obj: Object = game.get("ctx") as Object
-	if options.has("calm") and ctx_obj != null:
+	var raw_ctx: Variant = game.get("ctx")
+	if options.has("calm") and raw_ctx is Object:
+		var ctx_obj: Object = raw_ctx
 		ctx_obj.set("calm", bool(options["calm"]))
 	if options.has("class_index"):
 		await start_run(tree, game, int(options["class_index"]), bool(options.get("clear_screen", false)))
@@ -55,8 +58,9 @@ static func boot_node(tree: SceneTree, game: Node, options: Dictionary = {}) -> 
 
 
 static func start_run(tree: SceneTree, game: Node, class_index: int = 0, clear_screen: bool = false) -> void:
-	var flow_obj: Object = game.get("flow") as Object
-	assert(flow_obj != null, "GameFixture.start_run requires booted game.flow")
+	var raw_flow: Variant = game.get("flow")
+	assert(raw_flow is Object, "GameFixture.start_run requires booted game.flow")
+	var flow_obj: Object = raw_flow
 	@warning_ignore("return_value_discarded")
 	flow_obj.call("press_start")
 	@warning_ignore("return_value_discarded")

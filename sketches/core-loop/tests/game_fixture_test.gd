@@ -1,3 +1,5 @@
+# guards: tests/support/game_fixture.gd validate_options boot_node start_run step_frames teardown
+# guards: tests/opening_line_test.gd _find_share _run_all_shares
 # PLANT --plant-skip-teardown -> [teardown removes and frees the node cleanly]
 extends SceneTree
 

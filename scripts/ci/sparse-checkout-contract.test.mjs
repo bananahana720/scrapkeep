@@ -112,6 +112,8 @@ const CONTRACTS = {
       ".agents/hooks/safety-gate.mjs",
       "scripts/sketch-lint.mjs",
       "scripts/check-python.ts",
+      "scripts/ci/ruff.toml",
+      "scripts/ci/tsconfig.json",
       "scripts/lib/cli.ts",
       "scripts/lib/git.ts",
       "scripts/lib/fs-walk.ts",
@@ -162,6 +164,8 @@ const CONTRACTS = {
     included: [
       "package.json",
       "scripts/ci/node-tests.mjs",
+      "scripts/ci/ruff.toml",
+      "scripts/ci/tsconfig.json",
       "scripts/check-python.ts",
       "scripts/lib/cli.ts",
       "scripts/lib/git.ts",

@@ -262,7 +262,7 @@ export function checkPythonStrict(
   opts: PythonStrictOptions = {},
 ): PythonCheckResult {
   const baseDir = canonicalDir(opts.root ?? REPO_ROOT);
-  const configPath = opts.configPath ?? path.join(baseDir, "ruff.toml");
+  const configPath = opts.configPath ?? path.join(baseDir, "scripts", "ci", "ruff.toml");
   const targets = files
     .filter((f) => f.endsWith(".py"))
     .map((f) => (path.isAbsolute(f) ? f : path.resolve(baseDir, f)))

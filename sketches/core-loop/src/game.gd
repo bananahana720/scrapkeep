@@ -993,7 +993,8 @@ func _setup_gameplay_run(staged: bool) -> void:
 		flow.ctx = ctx
 	else:
 		sitting_save_guard()
-		flow.setup_title(ctx)
+		var title_flow: Flow = flow
+		title_flow.setup_title(ctx)
 	opening = _take_script(OPENING_PATH).new()
 	add_child(opening)
 	opening.setup(self)
@@ -1443,8 +1444,8 @@ func workshop() -> Node:
 
 
 func _step_menu_modules_later() -> void:
-	var ready := gameplay_ready()
-	if not ready and _gameplay_bg_done < _gameplay_bg_total:
+	var is_ready := gameplay_ready()
+	if not is_ready and _gameplay_bg_done < _gameplay_bg_total:
 		return
 	if not _bg_inflight.is_empty():
 		match BackgroundLoads.status(_bg_inflight):
@@ -1467,9 +1468,9 @@ func _step_menu_modules_later() -> void:
 			BackgroundLoads.request(next_path)
 			_bg_inflight = next_path
 			break
-	if ready and _menu_step >= MENU_STEPS and flow != null and flow.state_name() in ["title", "class_select"] and camp_hub != null and _bg_inflight.is_empty():
+	if is_ready and _menu_step >= MENU_STEPS and flow != null and flow.state_name() in ["title", "class_select"] and camp_hub != null and _bg_inflight.is_empty():
 		camp_hub.build_a_little()
-	if not ready or _menu_wait < 0 or _menu_step >= MENU_STEPS:
+	if not is_ready or _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
 	if get_tree().root.get_node_or_null("Boot") != null:
 		return
@@ -1920,21 +1921,21 @@ func _process(delta: float) -> void:
 	if _dead_c_latched and not Input.is_physical_key_pressed(KEY_C):
 		_dead_c_latched = false
 	_step_gameplay_bg_load()
-	var ready := gameplay_ready()
-	if not ready:
+	var is_ready := gameplay_ready()
+	if not is_ready:
 		_step_roster()
 	if _menu_music != null:
 		_step_menu_music(delta)
 	if _pending is _PendingCamp:
 		_step_camp()
-	if ready and _pending is _PendingPilot:
+	if is_ready and _pending is _PendingPilot:
 		_step_morning()
-	if ready:
+	if is_ready:
 		_look_for_aim()
 	if test_mode:
 		return
 	_step_menu_modules_later()
-	if not ready:
+	if not is_ready:
 		return
 	step_stick_look(delta)
 

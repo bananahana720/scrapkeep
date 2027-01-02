@@ -160,6 +160,14 @@ func _run() -> void:
 		and game.presentation != null and game.hud != null
 		and game.player != null and game.camera != null
 		and game.ctx != null and game.ctx.terrain != null and game.ctx.spawner != null)
+	var flow_obj: Object = game.get(&"flow")
+	var combat_obj: Object = game.get(&"combat")
+	var build_obj: Object = game.get(&"build")
+	var racks_obj: Object = build_obj.get(&"racks")
+	var _wired: bool = _t.check("staged boot wires flow.piece_in_reach and combat.stall_near to build racks",
+		racks_obj != null
+		and flow_obj.get(&"piece_in_reach") == Callable(racks_obj, &"in_reach")
+		and combat_obj.get(&"stall_near") == Callable(racks_obj, &"open_near"))
 	_t.check("one confirmed pilot starts when the world is ready",
 		game.flow.in_stage() and not game.play_pending() and game.run.class_id() == game.flow.classes[0].id,
 		"state=%s pending=%s" % [game.flow.state_name(), str(game.play_pending())])

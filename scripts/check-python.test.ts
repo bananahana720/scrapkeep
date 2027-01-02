@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -226,7 +226,7 @@ test("checkPython scans directory fixtures cleanly and checkPythonStrict enforce
 
     const strictClean = checkPythonStrict(["pkg/ok.py"], {
       root: tmp,
-      configPath: path.join(REPO_ROOT, "ruff.toml"),
+      configPath: path.join(REPO_ROOT, "scripts", "ci", "ruff.toml"),
     });
     assert.equal(strictClean.checkedFiles, 1);
     assert.deepEqual(strictClean.findings, []);
@@ -244,11 +244,21 @@ test("checkPython scans directory fixtures cleanly and checkPythonStrict enforce
 
     const strictDirty = checkPythonStrict(["pkg/bad.py"], {
       root: tmp,
-      configPath: path.join(REPO_ROOT, "ruff.toml"),
+      configPath: path.join(REPO_ROOT, "scripts", "ci", "ruff.toml"),
     });
     const strictRules = new Set(strictDirty.findings.map((f) => f.rule));
     assert.ok(strictRules.has("F401"), JSON.stringify(strictDirty.findings));
     assert.ok(strictRules.has("E711"), JSON.stringify(strictDirty.findings));
+
+    mkdirSync(path.join(tmp, "scripts", "ci"), { recursive: true });
+    writeFileSync(
+      path.join(tmp, "scripts", "ci", "ruff.toml"),
+      readFileSync(path.join(REPO_ROOT, "scripts", "ci", "ruff.toml"), "utf8"),
+    );
+    const strictDefaultConfig = checkPythonStrict(["pkg/bad.py"], { root: tmp });
+    const defaultRules = new Set(strictDefaultConfig.findings.map((f) => f.rule));
+    assert.ok(defaultRules.has("F401"), JSON.stringify(strictDefaultConfig.findings));
+    assert.ok(defaultRules.has("E711"), JSON.stringify(strictDefaultConfig.findings));
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
