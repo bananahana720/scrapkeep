@@ -236,7 +236,7 @@ const WORLD_FINDS := {
 	},
 	"pit_hoist_radio": {
 		"world": 2, "map": "park_pit", "kind": "radio", "front": "caisson_plate", "housing": "w2_column_nook",
-		"spots": [{"site": "pit_bench_3", "at": [236, -98], "face": [-1, 0]}, {"site": "pit_bench_2", "at": [258, -148], "face": [-1, 0]}],
+		"spots": [{"site": "pit_bench_3", "at": [224, -98], "face": [-1, 0]}, {"site": "pit_bench_2", "at": [258, -148], "face": [-1, 0]}],
 		"name": "Hoist Shift Wireless",
 		"log": "Hoist house note: spare wireless left humming behind the timber lagging. Crew counted seven knocks and stopped knocking.",
 		"codex": {"id": "dig_hoist_radio", "category": "world", "name": "Seven Knocks",
@@ -246,7 +246,7 @@ const WORLD_FINDS := {
 	},
 	"sinkhole_cenote_seep": {
 		"world": 2, "map": "park_sinkhole", "kind": "crack", "front": "crust_wall", "housing": "w2_adit",
-		"spots": [{"site": "main_tube_lower_4", "at": [-112, 111], "face": [1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
+		"spots": [{"site": "main_tube_lower_4", "at": [-92, 107], "face": [1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
 		"name": "Caisson Backwash",
 		"log": "Pump crew chalk: caisson bled sideways into the rock room. Door wedged from inside.",
 		"codex": {"id": "dig_cenote_seep", "category": "world", "name": "Backwash Wall",

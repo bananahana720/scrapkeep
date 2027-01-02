@@ -12,7 +12,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 
 const ROOMS := {
 	"spillway_break_room": {
-		"world": 1, "map": "park_flume", "site": "siphon_turn_bank", "at": [-98, 158], "skill": "momentum",
+		"world": 1, "map": "park_flume", "site": "siphon_turn_bank", "at": [-102, 150], "skill": "momentum",
 		"name": "Pump Crew Break Room",
 		"log": "Shift log, after hours: found the pump crew's break room behind the bench wash. Kettle still warm. Nobody admits to the kettle.",
 	},
@@ -110,7 +110,7 @@ const FINDS := {
 	},
 	"flume_crew_radio": {
 		"world": 1, "map": "park_flume", "kind": "radio", "front": "barred_window", "housing": "w1_pump_hut",
-		"spots": [{"site": "weir_mesa", "at": [-488, -608], "face": [1, 0]}, {"site": "bluff_outcrop_3", "at": [168, 350], "face": [0, 1], "front": "gate_boards"}],
+		"spots": [{"site": "weir_mesa", "at": [-488, -608], "face": [1, 0]}, {"site": "bluff_outcrop_3", "at": [176, 350], "face": [0, 1], "front": "gate_boards"}],
 		"name": "Pond Shift Wireless",
 		"log": "Pond shift: the wireless stays tuned to the dance hour. Requests are taken. None played since the Mind clocked in.",
 		"codex": {"id": "spillway_crew_radio", "category": "world", "name": "Requests Taken",
