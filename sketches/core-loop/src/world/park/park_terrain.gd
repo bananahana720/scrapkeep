@@ -10,6 +10,7 @@ static var draw_regions := true
 # one and hops. Within one body the engine takes such inner edges out. false gives every tile its own body.
 static var one_body := true
 
+const AppShell := preload("res://src/core/app_shell.gd")
 const GroundTouch := preload("res://src/movement/ground_touch.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
@@ -104,7 +105,7 @@ enum Phase { IDLE, LOADING, BUILDING, ATTACHING, READY }
 var map_id := ""
 var baked := false
 # The heights for the shaders.
-var heights_picture: Texture2D
+var heights_picture: ImageTexture
 var heights := PackedFloat32Array()
 var berm_rows: Dictionary = PylonBite.BERM_ROWS
 var bite_masked := 0
@@ -194,6 +195,9 @@ var _next_region := 0
 var _next_map := 0
 var _map_wait := 0
 var _map_gap := MAP_GAP_FRAMES
+# The maps went to the card without a wait, close behind everything else this park sent.
+var _rushed := false
+var _next_again := 0
 var _held := false
 var _next_tile := 0
 var _tiles_root: Node3D
@@ -804,9 +808,20 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 		set_process(true)
 	else:
 		_load_state(_build)
+		_let_card_catch_up()
 		_adopt_load(_build)
 		_start_build(-1)
+		_let_card_catch_up()
 		finish()
+
+
+# A ground built on the spot sends its scans and 48 MB of maps in one frame. Three pictures, as many as can be on their way
+# at once, drawn and not shown, make the game wait until the card has taken in what came before.
+func _let_card_catch_up() -> void:
+	if terrain3d == null or AppShell.headless():
+		return
+	for picture in 3:
+		RenderingServer.force_draw(false)
 
 
 func _read_when_scans_are_here(block: bool) -> void:
@@ -839,7 +854,7 @@ func _adopt_load(state: BuildState) -> void:
 		terrain3d.visibility_changed.connect(_show_surface)
 		_show_surface()
 	heights = state.heights
-	heights_picture = ImageTexture.create_from_image(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, heights.to_byte_array()))
+	heights_picture = ImageTexture.create_from_image(_heights_image())
 	if _skin != null:
 		_skin.set_solid(heights_picture)
 	# Without the drawn ground there is nothing to cut them out of.
@@ -955,6 +970,8 @@ func stop_build() -> void:
 		terrain3d.visibility_changed.disconnect(_show_surface)
 	if RenderingServer.frame_pre_draw.is_connected(_align_on_cut):
 		RenderingServer.frame_pre_draw.disconnect(_align_on_cut)
+	if RenderingServer.frame_post_draw.is_connected(_send_again):
+		RenderingServer.frame_post_draw.disconnect(_send_again)
 	_cancel.stop()
 	set_process(false)
 	if _task != -1:
@@ -1772,6 +1789,7 @@ func _attach_step(deadline: int) -> void:
 			_shapes_ahead(deadline)
 			return
 		_map_wait = 0
+		_rushed = _rushed or deadline < 0
 		_next_map = renew_map(terrain3d.data, _next_map)
 		terrain3d.set_meta(UPLOADED, LayeredTextures.now())
 		if deadline >= 0:
@@ -1797,7 +1815,42 @@ func _attach_step(deadline: int) -> void:
 	set_process(false)
 	if _build != null and is_instance_valid(_build.surface):
 		_build.surface.call(&"send_again")
+	if _rushed and terrain3d != null and not RenderingServer.frame_post_draw.is_connected(_send_again):
+		_map_wait = 0
+		RenderingServer.frame_post_draw.connect(_send_again)
 	built.emit()
+
+
+# What was rushed goes out once more, a piece every MAP_GAP_FRAMES pictures. Where Godot 4.7.2 gives up waiting for the
+# card, it writes over what was still on its way, and that ground or its rock colours would be gone for the whole run.
+func _send_again() -> void:
+	_map_wait += 1
+	if _map_wait < MAP_GAP_FRAMES:
+		return
+	_map_wait = 0
+	if _next_again < MAP_TYPES.size() and is_instance_valid(terrain3d):
+		refill_map(terrain3d.data, _next_again)
+		_next_again += 1
+		return
+	RenderingServer.frame_post_draw.disconnect(_send_again)
+	if heights_picture != null:
+		heights_picture.update(_heights_image())
+	if _build != null and is_instance_valid(_build.surface):
+		_build.surface.call(&"send_again")
+
+
+func _heights_image() -> Image:
+	return Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, heights.to_byte_array())
+
+
+# Writes one ground map into the array the card already has. No array is made or freed, unlike in renew_map.
+static func refill_map(data: Object, at: int) -> void:
+	var regions: Array = data.get_regions_active()
+	for region: Object in regions:
+		region.set_edited(true)
+	data.update_maps(MAP_TYPES[at], false, false)
+	for region: Object in regions:
+		region.set_edited(false)
 
 
 # Uploads one ground map, in the order of MAP_TYPES, and returns which comes next.
