@@ -74,6 +74,8 @@ const DEFAULTS := {
 	"beat.throw_alone": 1.0,
 	# A throw goes to where the machine it is meant for will be, and for none behind a wall. 0 sends it to where that one is.
 	"beat.leads": 1.0,
+	# Which design of dodgeable danger the fights use: 0 none, 1 rows that are called, 2 loose wheels, 3 the marching crowd.
+	"patterns.system": 0.0,
 	"pilot.regen_delay_mult": 1.0, "pilot.regen_rate_mult": 1.0, "pilot.regen_calm_mult": 1.0,
 	"pilot.hurt_mult": 1.0,
 	"pilot.regen_rolling_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],

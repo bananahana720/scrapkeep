@@ -87,6 +87,10 @@ func _roll(crowd: Node3D, ball: Node3D, camera: Camera3D, last: bool) -> void:
 
 
 func _scene() -> Node3D:
+	return scene_in(root)
+
+
+static func scene_in(root: Node) -> Node3D:
 	var sky := WorldEnvironment.new()
 	sky.environment = Environment.new()
 	sky.environment.background_mode = Environment.BG_COLOR

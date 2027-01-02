@@ -27,6 +27,7 @@ const HordeCrowd := preload("res://src/world/horde_crowd.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const HordeLeaders := preload("res://src/world/horde_leaders.gd")
+const MarchHost := preload("res://src/combat/patterns/march/march_host.gd")
 const LightCrowdRows := preload("res://src/world/light_crowd_rows.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ArrivalPlaces := preload("res://src/world/arrival_places.gd")
@@ -328,6 +329,7 @@ func setup(ctx_ref, staged := false) -> void:
 	tick_watch = TickWatch.new()
 	ctx.root.add_child(tick_watch)
 	tick_watch.setup(ctx)
+	_raise_march()
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	LeftPost.listen(ctx)
 	AnswerPost.listen(ctx)
@@ -2588,6 +2590,18 @@ func _raise_crowd() -> void:
 		light_horde.told(gates))
 	var _begun := horde.horde_begun.connect(light_horde.begin)
 	var _ended := horde.horde_ended.connect(func(_asked: bool, _mown: int, _left: bool) -> void: light_horde.leave())
+
+
+# The marching crowd (combat/patterns/march), only with its dial.
+func _raise_march() -> void:
+	if not MarchHost.on():
+		return
+	var march := MarchHost.new()
+	ctx.root.add_child(march)
+	march.setup(ctx)
+	march.horde_on = horde.is_on
+	var row := LightCrowdRows.row(1)
+	march.dress(HordeCrowd.figure(row["kind"], float(row["size"]) * 1.5), HordeCrowd.WornPaint.material())
 
 
 # A fresh place in the way of the ball, INF for none.
