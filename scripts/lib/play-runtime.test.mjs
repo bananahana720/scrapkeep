@@ -16,7 +16,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { NO_VULKAN } from "../dev-console.mjs";
+import { NO_VULKAN, VULKAN_NAMES } from "../dev-console.mjs";
 import { buildEyeLaunchSpec } from "../redteam/eye.mjs";
 import { engineBehind, resolveGodotBinary, userDataEnv } from "./godot-runtime.mjs";
 import {
@@ -124,8 +124,9 @@ const onLinux = process.platform === "linux" ? false : "only Linux draws without
 
 async function withVulkan(driver, run) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "play-runtime-"));
-  const { PATH, VK_DRIVER_FILES } = process.env;
-  delete process.env.VK_DRIVER_FILES;
+  const { PATH } = process.env;
+  const named = VULKAN_NAMES.map((name) => [name, process.env[name]]);
+  for (const name of VULKAN_NAMES) delete process.env[name];
   const exists = fs.existsSync;
   try {
     writeFileSync(path.join(dir, "xvfb-run"), '#!/bin/sh\necho "driver=$VK_DRIVER_FILES" "$@"\n', {
@@ -139,8 +140,10 @@ async function withVulkan(driver, run) {
     syncBuiltinESMExports();
     return await run(dir);
   } finally {
-    delete process.env.VK_DRIVER_FILES;
-    if (VK_DRIVER_FILES) process.env.VK_DRIVER_FILES = VK_DRIVER_FILES;
+    for (const [name, value] of named) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
     process.env.PATH = PATH;
     fs.existsSync = exists;
     syncBuiltinESMExports();
@@ -194,7 +197,7 @@ test(
   { skip: onLinux },
   async () => {
     const said = await withVulkan(true, (dir) => {
-      process.env.VK_DRIVER_FILES = "/mine.json";
+      process.env[VULKAN_NAMES[0]] = "/mine.json";
       return PICTURE_TOOLS["agent-play and look-walk"](dir);
     });
     assert.match(said, /^driver=\/mine\.json /);
