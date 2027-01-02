@@ -680,3 +680,77 @@ test("Rules N9 and N10 handle TypeScript return types with object braces and typ
     [["N9", "spawn(detached)"]],
   );
 });
+
+test("Rule N9 flags unchecked spawnSync even when TypeScript typed parameters shadow the variable", () => {
+  const shadowedCases = [
+    [
+      "typed arrow with return type",
+      [
+        'import { spawnSync, type SpawnSyncReturns } from "node:child_process";',
+        'const r: SpawnSyncReturns<string> = spawnSync("echo", ["hi"]);',
+        "const fn = (r: { status: number }): number => r.status;",
+        "console.log(r.stdout, fn({ status: 0 }));",
+      ].join("\n"),
+    ],
+    [
+      "typed arrow without return type",
+      [
+        'import { spawnSync, type SpawnSyncReturns } from "node:child_process";',
+        'const r: SpawnSyncReturns<string> = spawnSync("echo", ["hi"]);',
+        "const fn = (r: { status: number }) => r.status;",
+        "console.log(r.stdout, fn({ status: 0 }));",
+      ].join("\n"),
+    ],
+    [
+      "typed function parameter",
+      [
+        'import { spawnSync } from "node:child_process";',
+        'const r = spawnSync("echo", ["hi"]);',
+        "function check(r: { status: number }): number { return r.status; }",
+        "console.log(r.stdout, check({ status: 0 }));",
+      ].join("\n"),
+    ],
+    [
+      "generic typed function parameter",
+      [
+        'import { spawnSync } from "node:child_process";',
+        'const r = spawnSync("echo", ["hi"]);',
+        "function check<T extends { status: number }>(r: T): number { return r.status; }",
+        "console.log(r.stdout, check({ status: 0 }));",
+      ].join("\n"),
+    ],
+    [
+      "typed function with inline object return type",
+      [
+        'import { spawnSync } from "node:child_process";',
+        'const r = spawnSync("echo", ["hi"]);',
+        "function check(r: { status: number }): { ok: number } { return { ok: r.status }; }",
+        "console.log(r.stdout, check({ status: 0 }));",
+      ].join("\n"),
+    ],
+    [
+      "typed class method with inline object return type",
+      [
+        'import { spawnSync } from "node:child_process";',
+        'const r = spawnSync("echo", ["hi"]);',
+        "class C { check<T extends { status: number }>(r: T): { ok: number } { return { ok: r.status }; } }",
+        "console.log(r.stdout, new C().check({ status: 0 }));",
+      ].join("\n"),
+    ],
+  ];
+  for (const [label, src] of shadowedCases) {
+    assert.deepEqual(
+      scanRuleN9Source(src, "scripts/a.ts").map((f) => [f.rule, f.token]),
+      [["N9", "r"]],
+      label,
+    );
+  }
+
+  const nonShadowingDestructure = [
+    'import { spawnSync } from "node:child_process";',
+    'const r = spawnSync("echo", ["hi"]);',
+    "const fn = ({ r: alias }: { r: number }): number => alias + (r.status ?? 0);",
+    "console.log(fn({ r: 1 }));",
+  ].join("\n");
+  assert.deepEqual(scanRuleN9Source(nonShadowingDestructure, "scripts/a.ts"), []);
+});

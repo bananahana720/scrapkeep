@@ -104,4 +104,11 @@ test("execAsyncTyped supports onOutput kill (signal) and reset-timeout", async (
       stream === "stdout" && chunk.includes("tick") ? "reset-timeout" : undefined,
   });
   assert.equal(keptAlive.ok, true);
+
+  const closedEarly = await execAsyncTyped({
+    command: "/bin/sh",
+    args: ["-c", "exit 0"],
+    input: "x".repeat(256 * 1024),
+  });
+  assert.equal(closedEarly.ok, true);
 });

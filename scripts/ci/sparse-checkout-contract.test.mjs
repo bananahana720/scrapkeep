@@ -87,6 +87,20 @@ export function matchesSparseRules(rules, relPath) {
 }
 
 const CONTRACTS = {
+  changes: {
+    included: [
+      "scripts/ci/affected.mjs",
+      "scripts/ci/contract-packs.mjs",
+      "scripts/lib/cli.mjs",
+      "scripts/lib/cli.ts",
+      "scripts/lib/git.mjs",
+      "scripts/lib/git.ts",
+    ],
+    excluded: [
+      "sketches/core-loop/assets/audio/sfx/test.wav",
+      "sketches/core-loop/assets/models/park/props/dam/barrel.glb",
+    ],
+  },
   lint: {
     included: [
       "package.json",
@@ -97,6 +111,16 @@ const CONTRACTS = {
       ".agents/hooks.json",
       ".agents/hooks/safety-gate.mjs",
       "scripts/sketch-lint.mjs",
+      "scripts/check-python.ts",
+      "scripts/lib/cli.ts",
+      "scripts/lib/git.ts",
+      "scripts/lib/fs-walk.ts",
+      "scripts/lib/exec.ts",
+      "scripts/lib/godot-runtime.ts",
+      "scripts/lib/run-state.ts",
+      "scripts/lib/godot-runner.ts",
+      "scripts/lib/shard.ts",
+      "scripts/gate/formal-configs.ts",
       "scripts/double-keys.mjs",
       "scripts/asked-names.mjs",
       "scripts/gone-names.mjs",
@@ -138,6 +162,16 @@ const CONTRACTS = {
     included: [
       "package.json",
       "scripts/ci/node-tests.mjs",
+      "scripts/check-python.ts",
+      "scripts/lib/cli.ts",
+      "scripts/lib/git.ts",
+      "scripts/lib/fs-walk.ts",
+      "scripts/lib/exec.ts",
+      "scripts/lib/godot-runtime.ts",
+      "scripts/lib/run-state.ts",
+      "scripts/lib/godot-runner.ts",
+      "scripts/lib/shard.ts",
+      "scripts/gate/formal-configs.ts",
       "tests/check-docs.test.js",
       ".agents/hooks/safety-gate.mjs",
       "project-guide/handoff/sitting-kit/serve.test.mjs",
@@ -182,6 +216,10 @@ const CONTRACTS = {
       "sketches/core-loop/assets/audio/sfx/test.wav",
       "sketches/core-loop/assets/textures/pbr/nb3_ancient_enamel_ceramic_normal.png",
     ],
+  },
+  "ci-gate": {
+    included: ["scripts/ci/gate.mjs", "scripts/lib/cli.mjs", "scripts/lib/cli.ts"],
+    excluded: ["sketches/core-loop/assets/audio/sfx/test.wav"],
   },
 };
 

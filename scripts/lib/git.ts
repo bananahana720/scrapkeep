@@ -60,7 +60,7 @@ function throwIfGitFailed(label: string, ran: GitSpawnResult): void {
 }
 
 export function gitRun(args: readonly string[], options: GitRunOptions = {}): GitSpawnResult {
-  const spawnFn = options.spawn ?? spawnSync;
+  const spawnFn: GitSpawnFn = options.spawn ?? spawnSync;
   return spawnFn("git", args, {
     cwd: options.cwd ?? REPO_ROOT,
     encoding: "utf8",
@@ -127,7 +127,7 @@ export function gitCatFileBatch(
 ): Map<string, string | null> {
   const unique = [...new Set(specs)];
   if (unique.length === 0) return new Map();
-  const spawnFn = options.spawn ?? spawnSync;
+  const spawnFn: GitSpawnFn = options.spawn ?? spawnSync;
   const ran = spawnFn("git", ["cat-file", "--batch"], {
     cwd: options.cwd ?? REPO_ROOT,
     maxBuffer: options.maxBuffer ?? BATCH_GIT_MAX_BUFFER,

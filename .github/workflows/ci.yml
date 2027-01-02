@@ -167,7 +167,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/scrapkeep-ruff-${{ env.RUFF_VERSION }}
-          key: ${{ runner.os }}-${{ runner.arch }}-ruff-${{ env.RUFF_VERSION }}-${{ env.RUFF_TAR_SHA256_X64 }}
+          key: ${{ runner.os }}-${{ runner.arch }}-ruff-${{ env.RUFF_VERSION }}-${{ env.RUFF_TAR_SHA256_X64 }}-${{ env.RUFF_TAR_SHA256_ARM64 }}
 
       - name: Install pinned ruff on cache miss and add to PATH
         shell: bash
@@ -399,7 +399,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/scrapkeep-ruff-${{ env.RUFF_VERSION }}
-          key: ${{ runner.os }}-${{ runner.arch }}-ruff-${{ env.RUFF_VERSION }}-${{ env.RUFF_TAR_SHA256_X64 }}
+          key: ${{ runner.os }}-${{ runner.arch }}-ruff-${{ env.RUFF_VERSION }}-${{ env.RUFF_TAR_SHA256_X64 }}-${{ env.RUFF_TAR_SHA256_ARM64 }}
 
       - name: Install pinned ruff on cache miss and add to PATH
         shell: bash

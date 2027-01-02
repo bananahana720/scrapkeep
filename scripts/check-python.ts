@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 
-import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.ts";
-import { execSyncTyped, formatProcessFailure } from "./lib/exec.ts";
+import {
+  execAsyncTyped,
+  execSyncTyped,
+  formatProcessFailure,
+  type ProcessResult,
+} from "./lib/exec.ts";
 import { walkFiles } from "./lib/fs-walk.ts";
 import { gitLines } from "./lib/git.ts";
 
@@ -20,6 +24,7 @@ const SKIP_DIRS = new Set([
   ".godot",
   "dist",
 ]);
+const RUFF_EXCLUDES = [...SKIP_DIRS, "artifacts/local"].join(",");
 const RUFF_MAX_BUFFER = 32 * 1024 * 1024;
 const P1_CODES = new Set(["invalid-syntax", "F701", "F702", "F706"]);
 const P2_CODES = new Set(["F821", "F822", "F823"]);
@@ -31,7 +36,7 @@ const PARITY_FLAGS = [
   "--select",
   RUFF_P1_P5_RULES,
   "--exclude",
-  "artifacts/local",
+  RUFF_EXCLUDES,
   "--output-format",
   "json",
 ] as const;
@@ -145,49 +150,45 @@ function countPythonFiles(root: string): number {
   }).length;
 }
 
-function runRuffSync(
-  args: readonly string[],
-  opts: { readonly ruffBin?: string; readonly input?: string } = {},
-): readonly RuffDiagnostic[] {
-  const ran = execSyncTyped({
-    command: opts.ruffBin ?? "ruff",
-    args,
-    ...(opts.input !== undefined ? { input: opts.input } : {}),
-    maxBufferBytes: RUFF_MAX_BUFFER,
-  });
+interface RunRuffOptions {
+  readonly ruffBin?: string;
+  readonly cwd?: string;
+  readonly input?: string;
+}
+
+function handleRuffResult(ran: ProcessResult): readonly RuffDiagnostic[] {
   if (ran.ok || (ran.kind === "exit" && ran.code === 1)) return parseRuffJson(ran.stdout);
   throw new Error(`check-python failed: ${formatProcessFailure(ran)}`);
 }
 
-function runRuffAsync(
+function runRuffSync(
   args: readonly string[],
-  ruffBin: string,
+  opts: RunRuffOptions = {},
+): readonly RuffDiagnostic[] {
+  return handleRuffResult(
+    execSyncTyped({
+      command: opts.ruffBin ?? "ruff",
+      args,
+      ...(opts.cwd !== undefined ? { cwd: opts.cwd } : {}),
+      ...(opts.input !== undefined ? { input: opts.input } : {}),
+      maxBufferBytes: RUFF_MAX_BUFFER,
+    }),
+  );
+}
+
+async function runRuffAsync(
+  args: readonly string[],
+  opts: RunRuffOptions = {},
 ): Promise<readonly RuffDiagnostic[]> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(ruffBin, [...args], { stdio: ["ignore", "pipe", "pipe"] });
-    const stdout: Buffer[] = [];
-    const stderr: Buffer[] = [];
-    child.stdout.on("data", (chunk: Buffer) => stdout.push(chunk));
-    child.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
-    child.once("error", (err: Error) =>
-      reject(new Error(`check-python failed to start ${ruffBin}: ${err.message}`)),
-    );
-    child.once("close", (code: number | null, signal: NodeJS.Signals | null) => {
-      const outText = Buffer.concat(stdout).toString("utf8");
-      const errText = Buffer.concat(stderr).toString("utf8");
-      if (code !== 0 && code !== 1) {
-        const why = signal ? `signal ${signal}` : `exit ${String(code)}`;
-        reject(new Error(`check-python failed (${why}): ${(errText || outText).trim()}`));
-        return;
-      }
-      try {
-        resolve(parseRuffJson(outText));
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        reject(new Error(`check-python returned invalid JSON: ${msg}`));
-      }
-    });
-  });
+  return handleRuffResult(
+    await execAsyncTyped({
+      command: opts.ruffBin ?? "ruff",
+      args,
+      ...(opts.cwd !== undefined ? { cwd: opts.cwd } : {}),
+      ...(opts.input !== undefined ? { input: opts.input } : {}),
+      maxBufferBytes: RUFF_MAX_BUFFER,
+    }),
+  );
 }
 
 export function checkPython(
@@ -197,7 +198,7 @@ export function checkPython(
   const baseDir = canonicalDir(root);
   const checkedFiles = countPythonFiles(baseDir);
   if (checkedFiles === 0) return { checkedFiles: 0, findings: [] };
-  const diags = runRuffSync([...PARITY_FLAGS, baseDir], opts);
+  const diags = runRuffSync([...PARITY_FLAGS, baseDir], { ...opts, cwd: baseDir });
   return { checkedFiles, findings: normalizeDiagnostics(diags, baseDir, false) };
 }
 
@@ -208,7 +209,7 @@ export async function checkPythonAsync(
   const baseDir = canonicalDir(root);
   const checkedFiles = countPythonFiles(baseDir);
   if (checkedFiles === 0) return { checkedFiles: 0, findings: [] };
-  const diags = await runRuffAsync([...PARITY_FLAGS, baseDir], opts.ruffBin ?? "ruff");
+  const diags = await runRuffAsync([...PARITY_FLAGS, baseDir], { ...opts, cwd: baseDir });
   return { checkedFiles, findings: normalizeDiagnostics(diags, baseDir, false) };
 }
 
@@ -224,6 +225,12 @@ export function checkPythonSource(
   return diags.map((d) => toFinding(d, relPath, false)).toSorted(compareFindings);
 }
 
+function batchTempFileName(relPath: string): string {
+  const base = path.posix.basename(relPath);
+  if (!base || base === "." || base === "..") return "input.py";
+  return /\.(?:py|pyi|pyw)$/i.test(base) ? base : `${base}.py`;
+}
+
 export function checkPythonBatch(
   items: readonly PythonBatchItem[],
   opts: PythonCheckOptions = {},
@@ -235,13 +242,10 @@ export function checkPythonBatch(
     items.forEach((item, idx) => {
       const slotDir = path.join(tmpReal, String(idx));
       mkdirSync(slotDir, { recursive: true });
-      writeFileSync(
-        path.join(slotDir, path.posix.basename(item.relPath || "input.py")),
-        item.source,
-      );
+      writeFileSync(path.join(slotDir, batchTempFileName(item.relPath)), item.source);
     });
     const buckets: PythonFinding[][] = items.map(() => []);
-    for (const d of runRuffSync([...PARITY_FLAGS, tmpReal], opts)) {
+    for (const d of runRuffSync([...PARITY_FLAGS, tmpReal], { ...opts, cwd: tmpReal })) {
       const idx = Number(path.relative(tmpReal, d.filename).split(path.sep)[0]);
       const bucket = buckets[idx];
       const item = items[idx];

@@ -12,7 +12,12 @@ import {
   type OutputAction,
   type ProcessResult,
 } from "./exec.ts";
-import { godotStateEnv, requireGodotBinary, testGodot } from "./godot-runtime.ts";
+import {
+  godotStateEnv,
+  requireGodotBinary,
+  testGodot,
+  type GodotStateEnvOptions,
+} from "./godot-runtime.ts";
 import { claimState, hasTrouble, keepAsked, settleState } from "./run-state.ts";
 
 export { assertNever, formatProcessFailure };
@@ -45,6 +50,10 @@ export interface GodotRunOptions {
   readonly keep?: boolean;
   readonly cleanup?: CleanupPolicy;
   readonly stateDir?: string;
+  readonly prepareEnv?: (
+    stateDir: string,
+    options?: GodotStateEnvOptions,
+  ) => Record<string, string | undefined>;
 }
 
 export interface GodotInvokeOptions {
@@ -56,12 +65,14 @@ export interface GodotInvokeOptions {
   readonly onOutput?: (chunk: string, stream: "stdout" | "stderr") => OutputAction;
 }
 
+export type GodotSyncInvokeOptions = Omit<GodotInvokeOptions, "onOutput">;
+
 export interface GodotRunContext {
   readonly godotBin: string;
   readonly stateDir: string;
   readonly env: NodeJS.ProcessEnv;
   readonly run: (args: readonly string[], opts?: GodotInvokeOptions) => Promise<ProcessResult>;
-  readonly runSync: (args: readonly string[], opts?: GodotInvokeOptions) => ProcessResult;
+  readonly runSync: (args: readonly string[], opts?: GodotSyncInvokeOptions) => ProcessResult;
   readonly markFailed: (reason?: string) => void;
 }
 
@@ -86,21 +97,33 @@ interface PreparedSession {
 const SCRIPT_ERROR_LINE_RE =
   /^\s*(?:SCRIPT ERROR|SHADER ERROR|USER SCRIPT ERROR|Parse Error|Compile Error):/;
 const FAIL_LINE_RE = /-> FAIL\b/;
+const APP_USERDATA_SEGMENT_RE = /(?:^|[\\/])app_userdata(?:$|[\\/])/i;
 
 function sanitizeLabel(label: string): string {
-  const clean = label.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
-  return clean.length > 0 ? clean : "godot-run";
+  const clean = label.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[.-]+|[.-]+$/g, "");
+  if (clean.length === 0 || clean === "." || clean === "..") return "godot-run";
+  return clean;
+}
+
+function assertSafeStateDir(dir: string): string {
+  if (!path.isAbsolute(dir)) {
+    throw new Error(`godot-runner: stateDir must be absolute; got ${dir}`);
+  }
+  const resolved = path.resolve(dir);
+  if (APP_USERDATA_SEGMENT_RE.test(dir) || APP_USERDATA_SEGMENT_RE.test(resolved)) {
+    throw new Error(`godot-runner: stateDir must not target app_userdata; got ${dir}`);
+  }
+  return dir;
 }
 
 function allocateStateDir(options: GodotRunOptions): string {
-  if (options.stateDir) {
-    if (!path.isAbsolute(options.stateDir)) {
-      throw new Error(`godot-runner: stateDir must be absolute; got ${options.stateDir}`);
-    }
-    return options.stateDir;
+  if (options.stateDir) return assertSafeStateDir(options.stateDir);
+  const root = path.resolve(options.repoRoot ?? REPO_ROOT);
+  const localBase = path.join(root, "artifacts", "local");
+  const parent = path.resolve(localBase, sanitizeLabel(options.label));
+  if (!parent.startsWith(`${localBase}${path.sep}`)) {
+    throw new Error(`godot-runner: stateDir parent escaped artifacts/local; got ${parent}`);
   }
-  const root = options.repoRoot ?? REPO_ROOT;
-  const parent = path.join(root, "artifacts", "local", sanitizeLabel(options.label));
   mkdirSync(parent, { recursive: true });
   return path.join(parent, `run-${process.pid}-${randomUUID().slice(0, 8)}`);
 }
@@ -125,7 +148,7 @@ function recordOutcome(state: SessionState, result: ProcessResult): void {
     return;
   }
   const combined = `${result.stdout}\n${result.stderr}`;
-  if (hasTrouble(combined)) {
+  if (hasTrouble(combined) || extractScriptErrorLines(combined).length > 0) {
     state.ok = false;
     state.troubleText += `\n${combined}`;
   }
@@ -170,13 +193,21 @@ function prepareSession(options: GodotRunOptions): PreparedSession {
   const baseEnv = options.baseEnv ?? process.env;
   const { binary, extraEnv } = resolveBinaryAndEnv(options);
   const stateDir = allocateStateDir(options);
+  const prepareEnv = options.prepareEnv ?? godotStateEnv;
+  const mergedBaseEnv: NodeJS.ProcessEnv = { ...baseEnv, ...extraEnv };
   claimState(stateDir, { keep });
-  const env: NodeJS.ProcessEnv = godotStateEnv(stateDir, {
-    baseEnv: { ...baseEnv, ...extraEnv },
-    ...(options.linkTemplates !== undefined ? { linkTemplates: options.linkTemplates } : {}),
-  });
-  const state: SessionState = { stateDir, keep, cleanup, ok: true, troubleText: "" };
-  return { state, ctx: buildRunContext(state, binary, env) };
+  try {
+    const env: NodeJS.ProcessEnv = prepareEnv(stateDir, {
+      baseEnv: mergedBaseEnv,
+      env: mergedBaseEnv,
+      ...(options.linkTemplates !== undefined ? { linkTemplates: options.linkTemplates } : {}),
+    });
+    const state: SessionState = { stateDir, keep, cleanup, ok: true, troubleText: "" };
+    return { state, ctx: buildRunContext(state, binary, env) };
+  } catch (error) {
+    settleState(stateDir, { ok: true, keep });
+    throw error;
+  }
 }
 
 function finalizeSession(state: SessionState): void {
@@ -238,7 +269,8 @@ export function classifyGodotVerdict(
   if (!result.ok && result.kind === "timeout") {
     return { status: "timeout", suite, limitMs: result.timeoutMs };
   }
-  const combined = result.kind === "spawn_error" ? "" : `${result.stdout}\n${result.stderr}`;
+  const combined =
+    !result.ok && result.kind === "spawn_error" ? "" : `${result.stdout}\n${result.stderr}`;
   const scriptErrors = extractScriptErrorLines(combined, options.extraErrorPattern);
   if (scriptErrors.length > (options.allowedScriptErrors ?? 0)) {
     return { status: "script_error", suite, lines: scriptErrors };

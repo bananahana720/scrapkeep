@@ -128,7 +128,7 @@ export function deriveShardSeed(seed: number, index: number): number {
   return ((seed >>> 0) ^ Math.imul(index, 0x9e3779b1)) >>> 0;
 }
 
-function findLightestShard<T>(shards: readonly WeightedShard<T>[]): WeightedShard<T> {
+function findLightestShard<S extends { readonly totalWeight: number }>(shards: readonly S[]): S {
   const first = shards[0];
   if (!first) throw new Error("shards must be non-empty");
   let lightest = first;
@@ -175,11 +175,7 @@ export function partitionWeighted<T>(
     }
   }
   for (const entry of unpinned) {
-    const target = findLightestShard(shards) as {
-      readonly index: number;
-      totalWeight: number;
-      readonly items: T[];
-    };
+    const target = findLightestShard(shards);
     target.items.push(entry.item);
     target.totalWeight += entry.weight;
   }

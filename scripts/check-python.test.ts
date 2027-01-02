@@ -253,3 +253,33 @@ test("checkPython scans directory fixtures cleanly and checkPythonStrict enforce
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("checkPython excludes SKIP_DIRS and artifacts/local regardless of cwd and checks extensionless batch paths", async (): Promise<void> => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "check-python-skip-"));
+  try {
+    const skipped = [".venv/lib", "venv/lib", "node_modules/pkg", "artifacts/local/sub", ".godot"];
+    for (const rel of ["pkg", ...skipped]) {
+      mkdirSync(path.join(tmp, rel), { recursive: true });
+    }
+    writeFileSync(path.join(tmp, "pkg", "ok.py"), "x = 1\n");
+    for (const rel of skipped) {
+      writeFileSync(path.join(tmp, rel, "bad.py"), "print(undef_ignored)\n");
+    }
+    const syncRes = checkPython(tmp);
+    assert.equal(syncRes.checkedFiles, 1);
+    assert.deepEqual(syncRes.findings, []);
+    const asyncRes = await checkPythonAsync(tmp);
+    assert.equal(asyncRes.checkedFiles, 1);
+    assert.deepEqual(asyncRes.findings, []);
+
+    const [noExt = []] = checkPythonBatch([
+      { relPath: "tools/no_extension", source: "print(undef_var)\n" },
+    ]);
+    assert.deepEqual(
+      noExt.map((f) => [f.rule, f.file, f.line]),
+      [["P2", "tools/no_extension", 1]],
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});

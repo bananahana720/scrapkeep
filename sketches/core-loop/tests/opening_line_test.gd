@@ -280,15 +280,15 @@ func _stands(disturbed: bool) -> Array:
 
 
 func _find_share(share_id: String) -> Dictionary:
-	for entry in SHARES:
+	for entry: Dictionary in SHARES:
 		if String(entry["id"]) == share_id:
 			return entry
 	return {}
 
 
 func _run_all_shares() -> void:
-	var jobs := []
-	for entry in SHARES:
+	var jobs: Array[Dictionary] = []
+	for entry: Dictionary in SHARES:
 		jobs.append({
 			"script": "res://tests/opening_line_test.gd",
 			"fps": 60,
@@ -304,8 +304,9 @@ func _run_all_shares() -> void:
 		@warning_ignore("return_value_discarded")
 		_t.check("share %s passes cleanly" % share_id, passed, note)
 		if not passed:
-			for line in info["checks"]:
-				if String(line).ends_with("FAIL"):
+			var checks: Array = info["checks"]
+			for line: String in checks:
+				if line.ends_with("FAIL"):
 					print("  %s: %s" % [share_id, line])
 	quit(_t.verdict())
 

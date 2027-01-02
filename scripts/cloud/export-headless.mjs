@@ -2,7 +2,6 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { REPO_ROOT, isMain } from "../lib/cli.ts";
-import { execSyncTyped } from "../lib/exec.ts";
 import { gitExec } from "../lib/git.ts";
 import { withGodotRun, withGodotRunSync } from "../lib/godot-runner.ts";
 import { configuredGodotBin } from "../lib/godot-runtime.ts";
@@ -58,16 +57,7 @@ function runInState(binary, stateDir, args, opts = {}) {
 function runExportedExe(exe, stateDir, args, cwd) {
   return withGodotRunSync(
     { label: "cloud-export-exe", godotBin: exe, stateDir, cleanup: "on_clean" },
-    (ctx) =>
-      toLegacyRun(
-        execSyncTyped({
-          command: exe,
-          args,
-          cwd,
-          env: ctx.env,
-          maxBufferBytes: MAX_BUF,
-        }),
-      ),
+    (ctx) => toLegacyRun(ctx.runSync(args, { cwd, maxBufferBytes: MAX_BUF })),
   );
 }
 

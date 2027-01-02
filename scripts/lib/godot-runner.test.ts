@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -21,6 +21,7 @@ function makeFakeGodot(dir: string): string {
       'case "$1" in',
       '  fail) echo "bad" >&2; exit 2 ;;',
       '  script-err) echo "SCRIPT ERROR: boom" >&2; exit 0 ;;',
+      '  parse-err) echo "Parse Error: bad token" >&2; exit 0 ;;',
       '  *) echo "check -> PASS"; exit 0 ;;',
       "esac",
       "",
@@ -102,6 +103,16 @@ test("withGodotRun respects cleanup on_clean and keep true policies", async (): 
       },
     );
     assert.equal(existsSync(errDir), true);
+
+    let parseErrDir = "";
+    await withGodotRun(
+      { label: "parse-err", repoRoot: tmp, godotBin: fakeBin, keep: false, cleanup: "on_clean" },
+      async (ctx) => {
+        parseErrDir = ctx.stateDir;
+        await ctx.run(["parse-err"]);
+      },
+    );
+    assert.equal(existsSync(parseErrDir), true);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -122,6 +133,15 @@ test("withGodotRunSync executes synchronously and cleans up state directory", ()
     assert.equal(res.ok, false);
     if (!res.ok && res.kind === "exit") assert.equal(res.code, 2);
     assert.equal(existsSync(syncDir), false);
+    let keptOnFail = "";
+    withGodotRunSync(
+      { label: "sync-fail", repoRoot: tmp, godotBin: fakeBin, keep: false, cleanup: "on_clean" },
+      (ctx) => {
+        keptOnFail = ctx.stateDir;
+        return ctx.runSync(["fail"]);
+      },
+    );
+    assert.equal(existsSync(keptOnFail), true);
     assert.throws(
       () =>
         withGodotRunSync(
@@ -130,6 +150,63 @@ test("withGodotRunSync executes synchronously and cleans up state directory", ()
         ),
       /must be absolute/,
     );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("withGodotRun keeps dot/traversal labels inside artifacts/local and rejects app_userdata", async (): Promise<void> => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "godot-runner-guard-"));
+  try {
+    const fakeBin = makeFakeGodot(tmp);
+    const localPrefix = `${path.join(tmp, "artifacts", "local")}${path.sep}`;
+    for (const label of ["..", ".", "../escape", "..."]) {
+      await withGodotRun(
+        { label, repoRoot: tmp, godotBin: fakeBin, keep: false, cleanup: "always" },
+        async (ctx) => {
+          assert.ok(ctx.stateDir.startsWith(localPrefix), `${label} escaped: ${ctx.stateDir}`);
+          assert.notEqual(path.dirname(ctx.stateDir), path.join(tmp, "artifacts", "local"));
+        },
+      );
+    }
+    const badStateDir = path.join(tmp, "app_userdata", "core-loop");
+    assert.throws(
+      () => withGodotRunSync({ label: "bad", stateDir: badStateDir, godotBin: fakeBin }, () => 1),
+      /must not target app_userdata/,
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("withGodotRunSync cleans up stateDir if env preparation throws after claimState", (): void => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "godot-runner-setup-"));
+  try {
+    const fakeBin = makeFakeGodot(tmp);
+    let leakedDir = "";
+    assert.throws(
+      () =>
+        withGodotRunSync(
+          {
+            label: "setup-throw",
+            repoRoot: tmp,
+            godotBin: fakeBin,
+            keep: false,
+            cleanup: "on_clean",
+            prepareEnv: (stateDir): Record<string, string | undefined> => {
+              leakedDir = stateDir;
+              assert.equal(existsSync(stateDir), true);
+              throw new Error("template symlink failed");
+            },
+          },
+          () => 1,
+        ),
+      /template symlink failed/,
+    );
+    assert.notEqual(leakedDir, "");
+    assert.equal(existsSync(leakedDir), false);
+    const parent = path.join(tmp, "artifacts", "local", "setup-throw");
+    assert.deepEqual(existsSync(parent) ? readdirSync(parent) : [], []);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -171,7 +248,7 @@ test("classifyGodotVerdict discriminates pass, timeout, and script_error with th
   assert.equal(classifyGodotVerdict("demo", errRes, { allowedScriptErrors: 1 }).status, "pass");
 });
 
-test("classifyGodotVerdict reports fail variants on FAIL output lines and non-zero exits", (): void => {
+test("classifyGodotVerdict reports fail variants on FAIL output lines, exits, and spawn_error", (): void => {
   const failLineRes: ProcessResult = {
     ok: true,
     stdout: "check -> FAIL bad value\n",
@@ -195,4 +272,17 @@ test("classifyGodotVerdict reports fail variants on FAIL output lines and non-ze
   };
   const exitVerdict = classifyGodotVerdict("demo", exitRes);
   assert.equal(exitVerdict.status, "fail");
+
+  const spawnRes: ProcessResult = {
+    ok: false,
+    kind: "spawn_error",
+    message: "ENOENT missing godot",
+    durationMs: 2,
+  };
+  assert.deepEqual(classifyGodotVerdict("demo", spawnRes), {
+    status: "fail",
+    suite: "demo",
+    failures: [{ line: "failed to start: ENOENT missing godot" }],
+    durationMs: 2,
+  });
 });

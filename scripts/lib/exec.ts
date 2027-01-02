@@ -180,6 +180,15 @@ function makeIo(
   };
 }
 
+function pipeChildInput(
+  stdin: { on(event: "error", cb: () => void): unknown; end(data: string): unknown } | null,
+  input: string | undefined,
+): void {
+  if (input === undefined || !stdin) return;
+  stdin.on("error", () => undefined);
+  stdin.end(input);
+}
+
 export function execAsyncTyped(options: AsyncExecOptions): Promise<ProcessResult> {
   const started = performance.now();
   const maxBytes = options.maxBufferBytes ?? 32 * 1024 * 1024;
@@ -209,7 +218,7 @@ export function execAsyncTyped(options: AsyncExecOptions): Promise<ProcessResult
     timeout.arm();
     child.stdout?.on("data", (chunk: Buffer) => handleChunk(outBuf, "stdout", chunk));
     child.stderr?.on("data", (chunk: Buffer) => handleChunk(errBuf, "stderr", chunk));
-    if (options.input !== undefined && child.stdin) child.stdin.end(options.input);
+    pipeChildInput(child.stdin, options.input);
     child.once("error", (err: Error) => {
       const durationMs = Math.max(0, performance.now() - started);
       finish({ ok: false, kind: "spawn_error", message: err.message, durationMs });
