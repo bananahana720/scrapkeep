@@ -564,7 +564,7 @@ func _ride_alive(ring: Ring, delta: float, sight: Vector3) -> void:
 		enemy.end_throw()
 		# What it was about to do is off.
 		enemy.knockdown(ringing.left, Vector3.UP, 0.01)
-		player.hold_ahead(enemy)
+		player.take_along(enemy)
 	elif not _ahead(ring):
 		_set_down(ring)
 		ring.held = false
