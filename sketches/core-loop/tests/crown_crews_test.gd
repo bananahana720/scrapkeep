@@ -1,6 +1,8 @@
 extends SceneTree
 # guards: src/world/destructibles.gd hit_piece
 
+const Destructibles := preload("res://src/world/destructibles.gd")
+const Seen := preload("res://tests/support/breakables_seen.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -137,7 +139,7 @@ func _groups() -> void:
 			retired += 1
 			for surface in part.get_surface_override_material_count():
 				t.check("evicted debris releases surface %d" % surface, part.get_surface_override_material(surface) == null)
-	t.check("crew hits overflow the live debris pool", retired > 0 and pieces.live_camp_debris() == pieces.CAMP_DEBRIS_CAP)
+	t.check("crew hits overflow the live debris pool", retired > 0 and Seen.thrown_parts(pieces) == pieces.CAMP_DEBRIS_CAP)
 	var panel: Node3D = works.get_node("TensionedCorner")
 	var stood: Vector3 = g.player.shown_position()
 	works.step(works.RELEASE_DELAY)
@@ -265,7 +267,7 @@ func _matrix() -> void:
 			slot += 1
 			var copy := "trial_%d" % slot
 			pieces.add_piece({"id": copy, "at": at, "size": size, "tier": pieces.tier_of(id),
-				"yaw_deg": rad_to_deg(body.rotation.y), "break_by": pieces.break_by_of(id), "hp": pieces.max_hp_of(id)})
+				"yaw_deg": rad_to_deg(body.rotation.y), "break_by": pieces.break_by_of(id), "hp": _hp(pieces, id)})
 			g.player.reset_to(at - forward * (size.z / 2.0 + 1.0 + speed * 0.065), forward * speed)
 			var before := forward.dot(g.player.state.velocity)
 			for i in 12:
@@ -361,3 +363,7 @@ func _fall() -> void:
 				landed = true
 				break
 		t.check("net returns to the bowl rolling at %d Hz" % hz, landed and g.player.planar_velocity().length() > 15.0)
+
+
+func _hp(pieces: Destructibles, id: String) -> float:
+	return pieces.hp_of(id)

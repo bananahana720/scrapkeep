@@ -61,7 +61,7 @@ func _check_reap() -> void:
 	var built: Dictionary = SmashKits.rows([row], Callable(_game.ctx.terrain, "height"), true)[0]
 	var pieces := Destructibles.new()
 	root.add_child(pieces)
-	pieces.build({"destructible_rows": [built]}, {})
+	pieces.build([built], {})
 	_t.check("its models are still waiting to join", built.visual.get_parent() == null and built.remains.get_parent() == null)
 	pieces.prepare_reap()
 	await process_frame

@@ -422,7 +422,7 @@ func _check_rates() -> void:
 	for hz: float in [60.0, 90.0, 120.0]:
 		var pieces := Destructibles.new()
 		root.add_child(pieces)
-		pieces.build({"destructible_rows": []}, {"no_visuals": true})
+		pieces.build([], {"no_visuals": true})
 		var falls := PitProps.new()
 		root.add_child(falls)
 		var player := StubPlayer.new()
@@ -466,7 +466,7 @@ func _puffs(hz: float, pace: float, far: bool) -> Array[Vector3]:
 			"	if puff != int((l.t - %f) / RAIL_ORE_EVERY_S):" % (1.0 / Engine.physics_ticks_per_second))
 	var pieces := PuffLog.new()
 	root.add_child(pieces)
-	pieces.build({"destructible_rows": []}, {"no_visuals": true})
+	pieces.build([], {"no_visuals": true})
 	var falls: Node3D = kind.new()
 	root.add_child(falls)
 	var player := StubPlayer.new()
@@ -510,7 +510,7 @@ func _check_share(tick: float) -> void:
 	second.leaves_s = float(second.leaves_s) + 0.5
 	var pieces := Destructibles.new()
 	root.add_child(pieces)
-	pieces.build({"destructible_rows": []}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": false, "cruise": 14.0})
+	pieces.build([], {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": false, "cruise": 14.0})
 	pieces.finish_build()
 	pieces.set_process(false)
 	var falls: Node3D = _planted("--plant-share", "	var free := RAIL_DUST_MOST - int(_ctx.pieces.live_dust_clouds())", "	var free := 99").new()
@@ -571,7 +571,7 @@ func _check_two_carts() -> void:
 	second.id = "rail_2"
 	var pieces := Destructibles.new()
 	root.add_child(pieces)
-	pieces.build({"destructible_rows": []}, {"no_visuals": true})
+	pieces.build([], {"no_visuals": true})
 	var combat := StubCombat.new()
 	root.add_child(combat)
 	var falls: Node3D = _planted("--plant-stale", "	combat.strike(enemy, \"debris\", force, \"\", source)\n	_living_changed()",

@@ -64,9 +64,9 @@ func _stand(facts: Array) -> Array:
 	return [rake, pieces]
 
 
-func _run(rake, pieces, seconds: float) -> void:
+func _run(rake, pieces: Destructibles, seconds: float) -> void:
 	for i in roundi(seconds / tick):
-		pieces.advance_clock(tick)
+		pieces.on_ball(Vector3.UP * 1000.0, Vector3.ZERO, 1, tick)
 		rake._physics_process(tick)
 		rake._process(tick)
 
@@ -135,7 +135,7 @@ func _pieces() -> void:
 	t.check("(e) the model fills the piece's box", box.get_center().distance_to(Vector3(0, 4.5, 0)) < 0.05 and absf(box.size.y - 9.0) < 0.1, str(box))
 	pieces.move_piece("bar", Vector3(40, 4.5, 0))
 	t.eq("(d) the body goes along", pieces.body_of("bar").position, Vector3(40, 4.5, 0))
-	pieces.advance_clock(1.0)
+	pieces.on_ball(Vector3.UP * 1000.0, Vector3.ZERO, 1, 1.0)
 	t.eq("(d) nothing is left behind", pieces.on_damage(Vector3(0, 4.5, 0), 1.0, 1.0), "")
 	t.eq("(d) a shot finds it where it is", pieces.on_damage(Vector3(40, 4.5, 0), 1.0, 40.0), "bar")
 	var broke: AABB = pieces.bounds_of("bar")

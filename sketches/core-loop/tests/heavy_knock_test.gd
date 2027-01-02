@@ -130,7 +130,7 @@ func _pieces() -> void:
 		{"id": "hurt", "tier": 2, "at": [20, 1, 0], "size": [2, 2, 2], "hp": 30.0},
 		{"id": "torn", "tier": 1, "at": [40, 1, 0], "size": [4, 4, 1], "torn": true, "tint": "#ff7a2f"},
 		{"id": "floor", "tier": 1, "at": [60, 1, 0], "size": [4, 0.3, 4], "drop_mps": 8.0}]
-	pieces.build({"destructible_rows": rows}, {"seed": 1})
+	pieces.build(rows, {"seed": 1})
 	pieces.finish_build()
 	var drum := Heavy.of(pieces.body_of("drum"))
 	_t.check("a piece too heavy for the ball is marked", not drum.is_empty() and drum["later"] and drum["stuff"] == "metal", str(drum))

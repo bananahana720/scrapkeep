@@ -359,7 +359,7 @@ const NOT_ACT := [
 		"facts": ["emit:overtime_rung@stay_place.gd:raise"]},
 	{"why": "a stay is paid: build.gd overtime_paid drops the panel beside the ball just before the same call reports it", "traced": true,
 		"facts": ["emit:overtime_paid@stay_place.gd:_pay"]},
-	{"why": "the park's work goes on: the machine it comes from strikes on the same tick (destructibles.gd _run_fx poses its parts). It warns of nothing; what strikes the ball has a mark of its own", "traced": true,
+	{"why": "the park's work goes on: the machine it comes from strikes on the same tick (destructibles.gd step_fx poses its parts). It warns of nothing; what strikes the ball has a mark of its own", "traced": true,
 		"facts": ["site:tick_watch.gd:top:dry_tick"]},
 	{"why": "the other two takes of the player's own bomb: combat.gd _detonate draws its ring and its blast before the same call reports it", "traced": true,
 		"facts": ["bank:bomb_blast_2", "bank:bomb_blast_3"]},

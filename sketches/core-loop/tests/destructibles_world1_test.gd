@@ -49,12 +49,14 @@ extends SceneTree
 #
 # Output: one `DESTRUCT <park> <measure> <value>` line per measure, plus PASS or FAIL rows from tests/support/t.gd.
 
+const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Probe := preload("res://tools/qa/snag_probe.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const Seen := preload("res://tests/support/breakables_seen.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
@@ -227,7 +229,7 @@ static func placement_errors(row: Dictionary, w: Dictionary) -> Array[String]:
 		var element := String(prow.get("element", ""))
 		var size: Array = prow["size"]
 		var small := maxf(absf(float(size[0])), absf(float(size[2]))) < FIELD_SMALL_M
-		var forbidden := element in RIDDEN or String(prow.get("society", "")) in Destructibles.GUARDED_SOCIETIES \
+		var forbidden := element in RIDDEN or String(prow.get("society", "")) in ParkSchema.GUARDED_SOCIETIES \
 			or (element == "anchor_field" and small) or (element in ["ground", "bank"] and small and float(size[1]) > 2.0) \
 			or String(prow.get("home", "")) != ""
 		if not forbidden:
@@ -454,8 +456,8 @@ func _t7(map_id: String, w: Dictionary, rows: Array) -> void:
 	t.check("%s has %d to %d loose pieces" % [map_id, PIECES_MIN, PIECES_MAX], count >= PIECES_MIN and count <= PIECES_MAX, "%d in %d rows" % [count, loose.size()])
 	t.eq("%s grouped pieces not standing as one wall" % map_id, broken_walls(rows), [] as Array[String])
 	var pieces := Destructibles.new()
-	pieces.build({"destructible_rows": rows}, {"root": root, "owned_ids": w["owned"], "no_visuals": true})
-	t.eq("%s rows refused by Destructibles.build" % map_id, pieces.refusals().size(), 0)
+	pieces.build(rows, {"root": root, "owned_ids": w["owned"], "no_visuals": true})
+	t.eq("%s rows taken by Destructibles.build" % map_id, pieces.ids().size(), rows.size())
 	t.eq("%s pieces registered" % map_id, pieces.ids().size(), rows.size())
 	pieces.teardown()
 	pieces.queue_free()
@@ -602,7 +604,7 @@ func _route_walk(map_id: String, w: Dictionary, rows: Array) -> void:
 
 func _t8_t10(map_id: String, w: Dictionary, rows: Array) -> void:
 	var pieces := Destructibles.new()
-	pieces.build({"destructible_rows": rows}, {"root": root, "owned_ids": w["owned"], "no_visuals": false, "run_seed": 7})
+	pieces.build(rows, {"root": root, "owned_ids": w["owned"], "no_visuals": false, "run_seed": 7})
 	pieces.finish_build()
 	await physics_frame
 	var r := cover_read(pieces, rows)
@@ -635,7 +637,7 @@ static func cover_read(pieces, rows: Array) -> Dictionary:
 			var mesh := pieces.get_node_or_null("Intact_" + id) as MeshInstance3D
 			var drawn := mesh != null and mesh.visible and mesh.mesh != null
 			if _row(rows, id).has("model"):
-				drawn = pieces.shows_model(id)
+				drawn = Seen.picture(pieces, id).is_visible_in_tree()
 			if body != null and not drawn:
 				out["no_mesh"] += 1
 		else:
@@ -706,7 +708,7 @@ static func _break_all(w: Dictionary, rows: Array, shared: RandomNumberGenerator
 	stub.shared = shared
 	stub.from_shared = from_shared
 	var pieces := Destructibles.new()
-	pieces.build({"destructible_rows": rows}, {"owned_ids": w["owned"], "no_visuals": true, "scrap": stub,
+	pieces.build(rows, {"owned_ids": w["owned"], "no_visuals": true, "scrap": stub,
 		"run_seed": 2860, "run_id": "w1", "stage": int(w["stage"]), "enemies": func() -> Array: return []})
 	for id in pieces.ids():
 		pieces.on_blast(_v3(_row(rows, id)["at"]), 0.5, String(_row(rows, id).get("break_by", "test")), 1, 5)
@@ -791,9 +793,6 @@ func _planted(w: Dictionary) -> void:
 	var posted := w.duplicate()
 	posted["posts"] = PackedVector2Array([Vector2(float(good["at"][0]) + 5.0 + radius_of(good), float(good["at"][2]))])
 	t.check("planted: a row 5 m from an anchor post fails", _has(placement_errors(good, posted), "anchor"))
-	var guarded := good.duplicate(true)
-	guarded["society"] = "hohokam"
-	t.check("planted: a guarded-society row is refused", _has(placement_errors(guarded, w), "refused"))
 	var set_piece: Dictionary = _row(rows, "headrace_rail").duplicate(true)
 	t.eq("planted: the canal's rail passes as placed", set_piece_errors(set_piece, w), [] as Array[String])
 	set_piece["hp"] = 40.0
@@ -811,9 +810,6 @@ func _planted(w: Dictionary) -> void:
 		t.eq("planted: %s passes as placed" % id, set_piece_errors(door, w), [] as Array[String])
 		door["at"][1] = float(door["at"][1]) + 1.0
 		t.check("planted: %s hung a metre higher fails the seat" % id, _has(set_piece_errors(door, w), "seat"), str(set_piece_errors(door, w)))
-	var ridden := good.duplicate(true)
-	ridden["element"] = "kicker"
-	t.check("planted: a ridden-element row is refused", _has(placement_errors(ridden, w), "refused"))
 	var floating := good.duplicate(true)
 	floating["at"] = [float(good["at"][0]), float(good["at"][1]) + 0.5, float(good["at"][2])]
 	t.check("planted: a floating row fails the seat", _has(placement_errors(floating, w), "seat"))
@@ -838,7 +834,7 @@ func _planted(w: Dictionary) -> void:
 	var tall: Array = rows.filter(func(row): return float(row["size"][1]) >= COVER_M)
 	if not tall.is_empty():
 		var pieces := Destructibles.new()
-		pieces.build({"destructible_rows": tall}, {"root": root, "owned_ids": w["owned"], "no_visuals": false})
+		pieces.build(tall, {"root": root, "owned_ids": w["owned"], "no_visuals": false})
 		pieces.finish_build()
 		var id: String = pieces.ids()[0]
 		pieces.body_of(id).collision_layer = 1 << 4

@@ -260,7 +260,7 @@ func _machine() -> void:
 	root.add_child(ctx.root)
 	var pieces := Destructibles.new()
 	root.add_child(pieces)
-	pieces.build({"destructible_rows": []}, {"no_visuals": true})
+	pieces.build([], {"no_visuals": true})
 	var at := Vector3(float(post[0]), float(ground.call(post[0], post[1])), float(post[1]))
 	var size := EnemyCampBodies.size_for("lobber")
 	pieces.add_piece({"id": "camp_weir_lobbers", "tier": 3, "at": at + Vector3.UP * size.y * 0.5, "size": size, "hp": 80.0, "break_by": "slam"})
@@ -346,7 +346,7 @@ func _ride(speed: float, lane: float, dressed: bool, hz: int) -> Dictionary:
 	if dressed:
 		pieces = Destructibles.new()
 		root.add_child(pieces)
-		pieces.build({"destructible_rows": []}, {"no_visuals": true})
+		pieces.build([], {"no_visuals": true})
 	chute.setup(chute_row, ground, pieces, Callable())
 	var run: DominoRun = _fresh() if dressed else null
 	var line = chute.trough.line
@@ -569,7 +569,7 @@ func _drawn() -> void:
 	t.eq("(k) both slab shapes wear the shared rock", slots.count("world_rock_loose"), 2)
 	var pieces := Destructibles.new()
 	root.add_child(pieces)
-	pieces.build({"destructible_rows": []}, {"no_visuals": true})
+	pieces.build([], {"no_visuals": true})
 	var chute := FlumeChute.new()
 	root.add_child(chute)
 	chute.setup(chute_row, ground, pieces, dress)

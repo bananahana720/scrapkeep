@@ -485,7 +485,7 @@ func _check_faultline_props() -> void:
 	]
 	var before = _game.ctx.destructibles
 	var spy := Spy.new()
-	spy.build({"destructible_rows": rows}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": true})
+	spy.build(rows, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": true})
 	spy.finish_build()
 	_game.ctx.destructibles = spy
 	var at: Vector3 = _player.ball_position()
@@ -506,7 +506,7 @@ func _check_faultline_props() -> void:
 	# Planted control: without the item the same landing fact breaks nothing.
 	var rows2 := [_piece("near2", hc + 1, ball + aim * 4.5)]
 	var spy2 := Spy.new()
-	spy2.build({"destructible_rows": rows2}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": true})
+	spy2.build(rows2, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": true})
 	spy2.finish_build()
 	_game.ctx.destructibles = spy2
 	_hold([])
