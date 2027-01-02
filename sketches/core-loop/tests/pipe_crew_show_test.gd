@@ -85,7 +85,7 @@ func _look_at_it() -> void:
 		for body: Node3D in show.people():
 			var to := (from - body.global_position) * Vector3(1.0, 0.0, 1.0)
 			least = minf(least, (-body.global_basis.z).normalized().dot(to.normalized()))
-		_t.check("all three look at a ball at %s" % from, least > 0.8, "%.2f" % least)
+		var _said := _t.check("all three look at a ball at %s" % from, least > 0.8, "%.2f" % least)
 		show.free()
 
 
