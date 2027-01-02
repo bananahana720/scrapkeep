@@ -339,8 +339,6 @@ func _ui(game) -> void:
 	var shown := cards.filter(func(card): return card.is_visible_in_tree())
 	menu.open()
 	var alpha := _veil(menu)
-	var pause_plate := menu.find_child("PauseDeckPlate", true, false) as Control
-	var center := _panel_center(pause_plate).a if pause_plate != null else 0.0
 	var hush := not shown.is_empty() and shown.all(func(card):
 		return not card.is_visible_in_tree() or card.modulate.a <= 0.15)
 	var opened: bool = menu.is_open()
@@ -361,11 +359,11 @@ func _ui(game) -> void:
 	menu.open()
 	var quiet: bool = menu.is_open() and not visible_cards.is_empty() and visible_cards.all(func(card):
 		return not card.is_visible_in_tree() or card.modulate.a <= 0.15)
-	_record("UI-03", "ui_pause_settings", {"opaque": opened and (alpha >= 0.88 or (center >= 0.94 and hush and quiet)),
+	_record("UI-03", "ui_pause_settings", {"opaque": opened and alpha >= 0.88,
 		"hush": opened and hush, "tree_hush": quiet,
 		"plain": "Breath" not in words and "music dynamics" in words.to_lower(),
 		"debug_only": not settings_words.is_empty() and "Dev build" not in settings_words},
-		{"alpha": alpha, "center_alpha": center, "start_cards": shown.size(), "tree_cards": visible_cards.size()})
+		{"alpha": alpha, "start_cards": shown.size(), "tree_cards": visible_cards.size()})
 	menu.close()
 	pick.close()
 	var page := Customize.new()
