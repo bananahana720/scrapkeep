@@ -54,8 +54,11 @@ const LOOPS := [
 const KNOWN := {
 }
 
-const LOOP_SETTERS := ["boss/boss_model.gd", "combat/linker.gd", "presentation/ambient_life.gd", "presentation/brindle_figure.gd",
+const LOOP_SETTERS := ["boss/boss_model.gd", "boss/gale_loom_bash_toy.gd", "boss/hoist_maw_bash_toy.gd", "boss/kiln_heart_bash_toy.gd",
+	"boss/lockhouse_bash_toy.gd", "combat/linker.gd", "presentation/ambient_life.gd", "presentation/brindle_figure.gd",
 	"presentation/craft_ball.gd", "presentation/hero_assets.gd", "presentation/highdraft_scenery.gd", "presentation/special_rig.gd"]
+const TOYS: Array[String] = ["res://src/boss/gale_loom_bash_toy.gd", "res://src/boss/hoist_maw_bash_toy.gd", "res://src/boss/kiln_heart_bash_toy.gd",
+	"res://src/boss/lockhouse_bash_toy.gd"]
 const SCENERY_LOOPS := {"prop_sail.glb": ["wind", "wind_loop"], "prop_fan.glb": ["spin", "spin_loop"], "thermal_air.glb": ["rise", "rise_loop"]}
 const BrindleFigure := preload("res://src/presentation/brindle_figure.gd")
 
@@ -201,6 +204,27 @@ func _check_found() -> void:
 	var _enough := t.check("the rule finds the game's loops", seen >= 140, str(seen))
 
 
+# The bash toys build their clips in code, from plain values: each is asked for them without being set up, and every
+# value must end where it begins.
+func _check_toys() -> void:
+	for path: String in TOYS:
+		var toy: Node = (load(path) as GDScript).new()
+		for clip: String in ["_clip_idle", "_clip_core_exposed_loop"]:
+			var label := path.get_file().get_basename() + " " + clip
+			var anim: Animation = toy.call(clip)
+			var apart: Array[String] = []
+			for i in anim.get_track_count():
+				var first: Variant = anim.value_track_interpolate(i, 0.0)
+				var last: Variant = anim.value_track_interpolate(i, anim.length)
+				# A dial that has gone once round stands where it began.
+				var turns := ":rotation:" in String(anim.track_get_path(i))
+				if absf(angle_difference(first, last)) > 0.001 if turns else first != last:
+					apart.append("%s %s to %s" % [anim.track_get_path(i), first, last])
+			var _ok := t.check(label + " loops and ends where it begins",
+				anim.loop_mode == Animation.LOOP_LINEAR and anim.get_track_count() > 0 and apart.is_empty(), " | ".join(PackedStringArray(apart)))
+		toy.free()
+
+
 func _planted() -> Animation:
 	var a := Animation.new()
 	a.length = 1.0
@@ -288,6 +312,7 @@ func _run() -> void:
 		else:
 			t.check(label + " loops seamlessly", fails.is_empty(), detail)
 		inst.queue_free()
+	_check_toys()
 	_check_found()
 	var setters: Array[String] = []
 	for file in _files("res://src", ".gd"):

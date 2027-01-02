@@ -99,10 +99,11 @@ const AHEAD_RANGE := Vector2(60.0, 90.0)
 const FLANK_RANGE := Vector2(45.0, 70.0)
 const MIN_GAP := Footing.MIN_GAP
 const RIM_SEEK := 24.0
-# Nobody is set down where the way to the ball drops by more than this within two steps. The rim of the dam, 24 m over its
+# Nobody is set down where the way to the ball drops by more than this within four steps. The rim of the dam, 24 m over its
 # beacon, is a way in.
 const FALL_MOST_M := 30.0
-const WALL_STEP_M := 4.0
+# A ridge 4 m wide must not fall between two looks.
+const WALL_STEP_M := 2.0
 const SLOPE_SAMPLE_M := 1.8
 const MAX_OVERLOOK_SLOPE_M := 2.0
 const MAX_GROUND_SLOPE_M := 2.8
@@ -1941,18 +1942,23 @@ func _over_a_wall(spot: Vector2, ball: Vector2) -> bool:
 		return false
 	var sky := float(_park_map.sky_below())
 	var steps := ceili(spot.distance_to(ball) / WALL_STEP_M)
-	var before := INF
-	var last := INF
+	# What the ground was one, two, three and four steps ago.
+	var a := -INF
+	var b := -INF
+	var c := -INF
+	var d := -INF
 	for i in steps + 1:
 		var on_way := spot.lerp(ball, float(i) / steps)
 		var h := float(terrain.height(on_way.x, on_way.y))
 		# Machines stop at the edge of the sky.
 		if h < sky:
 			return false
-		if before < INF and before - h > FALL_MOST_M:
+		if maxf(maxf(a, b), maxf(c, d)) - h > FALL_MOST_M:
 			return true
-		before = last
-		last = h
+		d = c
+		c = b
+		b = a
+		a = h
 	return false
 
 
