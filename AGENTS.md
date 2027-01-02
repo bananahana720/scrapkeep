@@ -27,7 +27,7 @@ A second small agent writes the quickest check (type or lint rule before test, 6
 
 - `git fetch origin t3/trunk`, then branch from it. `gh pr create --draft --base t3/trunk`, which stays a draft: the Build thread joins drafts in batches, which play the affected tests. Tools and tests go first.
 - Before: the tests you changed pass (Node: `node --test <file>`), for the game also `npm run sketch:ready -- --full`; `gh pr checks <number>` is green; a reader who did not build it says yes to the full final SHA. A later commit needs a new yes.
-- Put SHA and yes in the pull request and tell Build.
+- Put SHA and yes in the pull request; tell Build or whoever asked you.
 - A game test says `# guards: <file> <function>` (`npm run sketch:fast -- --guards-only --base origin/t3/trunk`), a new one over 60 s `# slow: <why>`.
 - Address refused: `git config user.email 215390099+bananahana720@users.noreply.github.com`.
 - Join the trunk again only for something you need or a conflict. Once yours is in an open batch, later work goes into a new pull request.
@@ -38,6 +38,6 @@ A second small agent writes the quickest check (type or lint rule before test, 6
 - `npm run sketch:ready` — **required before work on the game is done**: scripts, warnings, scenes. It plays nothing; `-- --full` does. The stop hook and a cloud push ask for a pass for exactly your files. Not finished: `-- --unfinished "<why>"`. Exit 3: a broken check.
 - `npm run sketch:load -- --base ORIG_HEAD` — after a merge: changed scripts compile.
 - `npm run sketch:lint` — scripts, layers, words. Stale map: `npm run park:bake`.
-- `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — tests, lint and docs for what you committed. Queued on a PC.
+- `npm run sketch:fast -- --base origin/t3/trunk --shuffle` — tests, lint and docs for what you committed.
 - PC: `~/.local/bin/cpuq` gives heavy jobs their turn. Frame times count only alone: `npm run sketch:frametime` or `cpuq --cores 4 --kind timing --limit <min> --name <name> -- <command>`.
 - `npm test` (Node), `npm run check:docs`, `npm run sketch:ui-audit`.
