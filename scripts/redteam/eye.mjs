@@ -239,7 +239,7 @@ export function main(argv = process.argv.slice(2)) {
       launch.wrapper === "gamescope"
         ? "gamescope headless compositor"
         : launch.software
-          ? "software renderer (~4s per game second)"
+          ? "software Vulkan, minutes for each picture of a park"
           : "GPU renderer";
     console.log(
       `eye: filming ${FILMS[film].says} (${opts.plant ? "CONTROL, plant " + opts.plant : "no plant"}; ${modeNote})`,

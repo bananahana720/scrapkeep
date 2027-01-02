@@ -77,7 +77,7 @@ func _until(done: Callable) -> bool:
 
 # The game on its feet in `stage`, everything built, nobody at the controls and nothing that attacks.
 func _start() -> bool:
-	_draw(false)
+	_drawing(false)
 	seed(1)
 	game = Game.new()
 	root.add_child(game)
@@ -173,7 +173,7 @@ func _stop(spot: Vector3, terrain) -> void:
 
 
 # With the loop off the engine still draws every view while it has something to upload, so the view rests too.
-func _draw(on: bool) -> void:
+func _drawing(on: bool) -> void:
 	on = on or not DrawnBy.by_processor()
 	RenderingServer.render_loop_enabled = on
 	RenderingServer.viewport_set_active(root.get_viewport_rid(), on)
@@ -190,11 +190,11 @@ func _draw_stop(index: int, terrain) -> void:
 	var point := Vector3(spot.x, terrain.height(spot.x, spot.z) + 0.95, spot.z)
 	for turn in turns.size():
 		var heading := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(spot.y + turns[turn]))
-		_draw(false)
+		_drawing(false)
 		await _place(point, heading, SETTLE, -0.2)
 		if not hud:
 			_hide_overlay()
-		_draw(true)
+		_drawing(true)
 		for i in SOFT_DRAWS if DrawnBy.by_processor() else 2:
 			await RenderingServer.frame_post_draw
 		var id := "%02d%s%s" % [index, String.chr(97 + turn), "" if take == 1 else "-t%d" % take]

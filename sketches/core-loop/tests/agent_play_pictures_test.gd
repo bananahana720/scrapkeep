@@ -18,8 +18,8 @@ const ROUNDS := 3
 
 class Game extends Node:
 	var launch_take: LaunchTake
-	var player
-	var flow
+	var player: Node
+	var flow: Node
 
 
 class Play extends AgentPlay:
@@ -54,6 +54,7 @@ class Film extends EyeFilm:
 var _t := T.new("agent_play_pictures_test")
 var _game := Game.new()
 var _play := Play.new()
+var _ok := false
 
 
 func _initialize() -> void:
@@ -66,12 +67,12 @@ func _run() -> void:
 	for stage: int in [7, 0]:
 		_play.without_a_card(stage)
 		_game.launch_take = null
-		_t.check("stage %d, no cover yet: a picture in time" % stage, await _play.longest_wait(self) < AgentPlay.SOFT_EVERY)
+		_ok = _t.check("stage %d, no cover yet: a picture in time" % stage, await _play.longest_wait(self) < AgentPlay.SOFT_EVERY)
 		_game.launch_take = cover
 		cover.phase = LaunchTake.IDLE
-		_t.check("stage %d, the cover rests: a picture in time" % stage, await _play.longest_wait(self) < AgentPlay.SOFT_EVERY)
+		_ok = _t.check("stage %d, the cover rests: a picture in time" % stage, await _play.longest_wait(self) < AgentPlay.SOFT_EVERY)
 		cover.phase = LaunchTake.HOLD
-		_t.check("stage %d, the cover covers: a picture in time" % stage, await _play.longest_wait(self) < AgentPlay.SOFT_EVERY)
+		_ok = _t.check("stage %d, the cover covers: a picture in time" % stage, await _play.longest_wait(self) < AgentPlay.SOFT_EVERY)
 	_names_the_renderer()
 	cover.free()
 	_game.free()
@@ -81,16 +82,16 @@ func _run() -> void:
 func _names_the_renderer() -> void:
 	var dir := ProjectSettings.globalize_path(DIR)
 	for folder: String in ["in", "out"]:
-		DirAccess.make_dir_recursive_absolute(dir.path_join(folder))
+		_ok = DirAccess.make_dir_recursive_absolute(dir.path_join(folder)) == OK
 	var request := FileAccess.open(dir.path_join("in/1.req.json"), FileAccess.WRITE)
-	request.store_string(JSON.stringify({"id": "1", "cmd": {"steps": [], "debug": false}}))
+	_ok = request.store_string(JSON.stringify({"id": "1", "cmd": {"steps": [], "debug": false}}))
 	request.close()
-	_t.check("the play tool takes the next act", _play.answer(dir))
-	_t.eq("its answer names the renderer", _row(dir.path_join("ready.json")).get("drawn_by"), DrawnBy.words())
+	_ok = _t.check("the play tool takes the next act", _play.answer(dir))
+	_ok = _t.eq("its answer names the renderer", _row(dir.path_join("ready.json")).get("drawn_by"), DrawnBy.words())
 
 	Film.new().keep_one(dir)
-	_t.eq("a row of the film names the renderer", _row(dir.path_join("film.ndjson")).get("drawn_by"), DrawnBy.words())
-	_t.check("the words name method and driver", DrawnBy.words().contains(RenderingServer.get_current_rendering_method())
+	_ok = _t.eq("a row of the film names the renderer", _row(dir.path_join("film.ndjson")).get("drawn_by"), DrawnBy.words())
+	_ok = _t.check("the words name method and driver", DrawnBy.words().contains(RenderingServer.get_current_rendering_method())
 		and DrawnBy.words().contains(RenderingServer.get_current_rendering_driver_name()))
 
 
