@@ -573,7 +573,8 @@ def gap_net():
 
     m.breaks = [["Part_Sledge", "NetSledge", 1.8], ["Part_Mast", "NetMast", 0.8], ["Part_ArmL", "NetArmL", 0.5], ["Part_ArmR", "NetArmR", 0.5], ["Part_Drum", "NetDrum", 0.8],
                 ["Part_Flywheel", "NetFlywheel", 0.6]]
-    m.rolling, m.tools = ["Part_Drum", "Part_Flywheel"], ["Part_ArmL", "Part_ArmR"]
+    # What it loses in the end is its drum: both arms stay, and hang.
+    m.rolling, m.tools = ["Part_Drum", "Part_Flywheel"], ["Part_Drum"]
 
     def stand(name, left=56, right=None, up=0.0, deck=((0, 0, 0), (0, 0, 0)), drum=0, mast=(0, 0, 0)):
         """left and right: degrees the arms hang under level, less than 0 over it. up: so far the mast is out."""

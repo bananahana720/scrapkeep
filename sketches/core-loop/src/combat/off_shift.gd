@@ -877,7 +877,7 @@ static func _outermost(mesh: Mesh, all_round := false) -> Dictionary:
 
 # Finds what goes slack, and what of the body is left to lie on.
 func _go_slack() -> void:
-	for row in SLACK.get(kind, []):
+	for row: Dictionary in SLACK.get(kind, []):
 		var found := _find_slack(row)
 		if found.is_empty():
 			continue
@@ -885,11 +885,13 @@ func _go_slack() -> void:
 		found.most = turn.length()
 		found.axis = turn.normalized()
 		found.angle = 0.0
+		found.pinned = row.has("pin")
 		_slack.append(found)
 	_find_feet()
 
 
-# The points of the body itself, without what only hangs from it. What falls flat may come down on that too.
+# The points of the body itself, without what only hangs from it. What falls flat may come down on that too,
+# but not on what swings on a pin: that would swing away from under it.
 func _find_feet() -> void:
 	_feet.clear()
 	for view in _skin:
@@ -897,7 +899,7 @@ func _find_feet() -> void:
 			var rig: Skeleton3D = view.get_node_or_null(view.skeleton) as Skeleton3D if view is MeshInstance3D and not view.skeleton.is_empty() else null
 			var hanging: Array[int] = []
 			for part in _slack:
-				if part.has("rig") and part.rig == rig and not _row.falls:
+				if part.has("rig") and part.rig == rig and (part.pinned or not _row.falls):
 					hanging.append(part.bone)
 			_feet.append_array(_reach_of(view, hanging))
 	if _row.falls and not _feet.is_empty():

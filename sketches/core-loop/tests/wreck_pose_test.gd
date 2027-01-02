@@ -187,7 +187,8 @@ func _goes_down(kind: String) -> void:
 	t.check("%s goes over to one side" % kind, rest > 1.3 if flat else rest > 0.24 and rest < 0.8, "%.0f degrees" % rad_to_deg(rest))
 	t.check("%s is down within a second" % kind, down > rest * 0.85, "%.0f of %.0f degrees" % [rad_to_deg(down), rad_to_deg(rest)])
 	var slack: Array = body.slack()
-	t.check("%s: something hangs from it" % kind, slack.any(func(part: Dictionary) -> bool: return absf(part.get("goal", 0.0)) > 0.15), str(slack.map(func(part: Dictionary) -> float: return part.get("goal", 0.0))))
+	t.check("%s: something hangs from it" % kind, slack.any(func(part: Dictionary) -> bool: return absf(part.get("goal", 0.0)) > 0.15 and _is_drawn(part)),
+		str(slack.map(func(part: Dictionary) -> String: return "%.2f%s" % [part.get("goal", 0.0), "" if _is_drawn(part) else " but it has come off"])))
 	t.check("%s: and has come to rest" % kind, slack.all(func(part: Dictionary) -> bool: return part.get("still", false)))
 	_on_its_pin(kind, body)
 	var low := _over_ground(body)
@@ -233,6 +234,16 @@ func _number(kind: String, skin: Array[Node]) -> void:
 			and at.w > 0.0 and int(number.y - 1) % 3 != int(number.z - 1) % 3, "%s %s" % [number, at])
 
 
+# A part that has come off leaves its bone behind, far too small to see.
+func _is_drawn(part: Dictionary) -> bool:
+	if part.has("rig"):
+		var rig: Skeleton3D = part.rig
+		var bone: int = part.bone
+		return rig.get_bone_global_pose(bone).basis.get_scale().x > 0.1
+	var node: Node3D = part.node
+	return node.is_visible_in_tree()
+
+
 # The lowest point that is really drawn, bones and all, over the ground right under it.
 func _over_ground(body: Node3D) -> float:
 	return _heights(_drawn(body, _dug_in(body)))[0]
@@ -251,13 +262,14 @@ func _on_its_pin(kind: String, body: Node3D) -> void:
 			var bone := rig.find_bone(row.name)
 			if bone < 0:
 				continue
-			var pin := (row.pin as Vector3).normalized()
+			var pin: Vector3 = row.pin
+			pin = pin.normalized()
 			var off := rad_to_deg((rig.get_bone_pose_rotation(bone) * pin).angle_to(pin))
-			t.check("%s: %s hangs on its pin" % [kind, row.name], off < 2.0, "%.0f degrees off it" % off)
+			var _ok := t.check("%s: %s hangs on its pin" % [kind, row.name], off < 2.0, "%.0f degrees off it" % off)
 			# The kit's bones keep their own axes: z is up.
 			var out_along := Vector3(signf(rig.get_bone_rest(bone).origin.x), 0.0, 0.0)
 			var down := (rig.get_bone_pose_rotation(bone) * out_along).z
-			t.check("%s: %s hangs down along what carries it" % [kind, row.name], down < -0.9, "%.2f" % down)
+			_ok = t.check("%s: %s hangs down along what carries it" % [kind, row.name], down < -0.9, "%.2f" % down)
 
 
 # One corner on the ground is not enough: a good part of the body has to be down there with it.
