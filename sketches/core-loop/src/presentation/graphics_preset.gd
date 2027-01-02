@@ -251,8 +251,6 @@ static func sun_of(viewport: Viewport) -> DirectionalLight3D:
 
 # What surface_depth.gdshaderinc reads: the way to the sun of this viewport, and how deep depth is drawn.
 static func relief_of(viewport: Viewport) -> Vector4:
-	if true:
-		return Vector4()
 	var sun := sun_of(viewport)
 	var way := sun.global_basis.z if sun != null and sun.visible else Vector3.ZERO
 	return Vector4(way.x, way.y, way.z, PRESETS[current].surface_depth)
