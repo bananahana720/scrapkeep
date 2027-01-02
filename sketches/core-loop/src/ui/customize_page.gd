@@ -842,7 +842,7 @@ func _leave_grid() -> void:
 		refresh_preview()
 
 
-func click_card(card) -> bool:
+func click_card(card: Card) -> bool:
 	_stop_intro()
 	if card.state in ["locked", "hidden"]:
 		_hover.text = hover_text(card)

@@ -6,6 +6,8 @@ extends SceneTree
 # What moves on a screen is left in order when a hurried player interrupts it: nothing rests off its
 # place, blinks, or flies to where the ball was. The same at 60, 90 and 120 pictures a second.
 
+@warning_ignore_start("return_value_discarded")
+
 const Customize := preload("res://src/ui/customize_page.gd")
 const Profile := preload("res://src/core/profile.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
@@ -91,9 +93,9 @@ func _customize() -> void:
 	for hz in RATES:
 		page.close()
 		page.open(profile)
-		for i in hz / 10:
+		for i in roundi(hz * 0.1):
 			for move: Tween in _page_moves():
-				var _more := move.custom_step(1.0 / hz)
+				move.custom_step(1.0 / hz)
 		stands.append(_aside(page))
 	_t.check("the slide is the same at 60, 90 and 120", stands.max() - stands.min() <= PX and stands.min() > 0.0, str(stands))
 
@@ -120,7 +122,7 @@ func _customize() -> void:
 	page.open(profile)
 	await _frames(20)
 	var least := 1.0
-	var grid := (page.cards[0] as Control).get_parent() as Control
+	var grid := page.find_children("*", "GridContainer", true, false)[0] as Control
 	for i in 12:
 		page.focus(["paint", "shell", "trail", "decal"][i % 4])
 		for k in 3:
@@ -141,7 +143,7 @@ func _customize() -> void:
 		var home := locked.position
 		var swung := 0.0
 		for i in 5:
-			var _taken: bool = page.click_card(locked)
+			page.click_card(locked)
 			for k in 3:
 				await process_frame
 				swung = maxf(swung, absf(locked.offset_transform_position.x) + absf(locked.position.x - home.x))
@@ -162,7 +164,8 @@ func _customize() -> void:
 	var preview := page.find_child("LivePreview", true, false) as Control
 	least = 1.0
 	for i in 12:
-		(page.cards[i % mini(3, page.cards.size())] as Control).mouse_entered.emit()
+		var card: Control = page.cards[i % mini(3, page.cards.size())]
+		card.mouse_entered.emit()
 		for k in 3:
 			await process_frame
 			least = minf(least, preview.modulate.a)
@@ -187,7 +190,7 @@ func _emblem() -> void:
 	host.add_child(pick)
 	var tree := UpgradeTree.new()
 	tree.reset("pylon_engineer")
-	for calm in [false, true]:
+	for calm: bool in [false, true]:
 		UiTokens.reduced_motion = calm
 		for hz in RATES:
 			ball.at = Vector3(-2.0, 0.0, 0.0)
@@ -203,7 +206,7 @@ func _emblem() -> void:
 				ticks += 1
 				ball.at.x += 14.0 / hz
 				for move: Tween in _page_moves():
-					var _more := move.custom_step(1.0 / hz)
+					move.custom_step(1.0 / hz)
 				if flight.visible:
 					off = maxf(off, flight.ball.distance_to(camera.unproject_position(ball.at)))
 			_t.check("calm %s, %d Hz: the picture falls to the ball and the pick ends" % [calm, hz], off <= PX and not pick.visible and not flight.visible,
