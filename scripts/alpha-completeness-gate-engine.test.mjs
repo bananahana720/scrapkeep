@@ -148,6 +148,12 @@ test("live headless Godot planted-fault proofs catch spatial, behavioral, and Mo
     for (const boss of bh.bosses)
       for (const phase of (boss.phase_diffs ?? []).filter((p) => p.opens_calmly))
         assert.ok(phase.threat_at_s <= 10, `a calm opening lasts at most 10 s: ${boss.id}`);
+    for (const id of ["brindle", "waking", "mind"]) {
+      const phases = bh.bosses.find((b) => b.id === id)?.phase_diffs ?? [];
+      assert.equal(phases.length, 4, `every phase is played: ${id}`);
+      for (const phase of phases)
+        assert.equal(phase.active_delta, true, `a phase threatens in time: ${id} ${phase.phase}`);
+    }
     for (const [id, stands, threats] of [
       ["planted_frozen_boss", false, 0],
       ["planted_unseen_boss", true, 1],

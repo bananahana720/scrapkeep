@@ -348,7 +348,8 @@ func descend(k: int) -> void:
 	bites = 0
 	slab_due = false
 	climb_slabs = 0
-	stray = -STRAY_READS
+	# The last floor has no blow of its own, so there the first slab opens the phase as soon as the floor could be read.
+	stray = (STRAY_AFTER if current_floor() == 0 else 0.0) - STRAY_READS
 	on_deck = false
 	thrown = -INF
 	_on_climb = false
