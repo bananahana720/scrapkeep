@@ -1,6 +1,6 @@
 extends RefCounted
 # Somebody on two legs: one skin on a bone for each part, whose origins lie in the joints, so a whole body is one draw
-# (tools/blender/world_four/build_world4_crews.py). A load, which comes and goes, is a piece of its own. Whoever draws them says
+# (tools/blender/world_four/build_world4_crews.py). Whoever draws them says
 # how the body is held and what the hands hold; this finds knees and elbows, keeps the head level and lets each part follow the
 # one before it a little later.
 # Angles: yaw to the left, lean forward and roll to the left are positive.
@@ -57,12 +57,6 @@ var hands: Array[Vector3] = [Vector3(-0.5, 0.1, -0.25), Vector3(0.5, 0.1, -0.25)
 var holds: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var along: Array[Vector3] = [Vector3.RIGHT, Vector3.RIGHT]
 var grips: Array[float] = [0.0, 0.0]
-# What both hands have hold of: its grip and the way it points (-z), laid out like `hands`. The right hand is `hand_m` further on.
-var tool := Transform3D.IDENTITY
-var has_tool := false
-var hand_m := 0.6
-# Where it is now, in the root's metres.
-var held := Transform3D.IDENTITY
 # How much faster than usual everything follows, for a throw.
 var quick := 1.0
 # 1 while nothing carries it: feet hang where `dangles` says, from the hips.
@@ -74,7 +68,7 @@ var dangles: Array[Vector3] = [Vector3(-0.22, -0.5, 0.0), Vector3(0.22, -0.5, 0.
 var hips := Transform3D.IDENTITY
 var chest := Transform3D.IDENTITY
 var head := Transform3D.IDENTITY
-# The chest's place without its lean and roll: `hands` and tools are laid out from here.
+# The chest's place without its lean and roll: `hands` are laid out from here.
 var torso := Transform3D.IDENTITY
 var _delta := 0.0
 # Where each part is, in the root's metres, and what shows it there: a bone, or a piece of its own.
@@ -99,7 +93,6 @@ var _yaw := 0.0
 var _lean := 0.0
 var _roll := 0.0
 var _look := Vector3.ZERO
-var _tool := Transform3D.IDENTITY
 var _free: Array[Vector3] = [Vector3(-0.5, 0.1, -0.25), Vector3(0.5, 0.1, -0.25)]
 
 
@@ -124,15 +117,6 @@ static func _take(found: Node3D, on: Node3D) -> void:
 	found.get_parent().remove_child(found)
 	found.transform = Transform3D.IDENTITY
 	on.add_child(found)
-
-
-# What of it is drawn by itself.
-func piece(part: String) -> MeshInstance3D:
-	return _pieces.get(part)
-
-
-func place_of(part: String) -> Transform3D:
-	return _laid[part]
 
 
 func lay(part: String, where: Transform3D) -> void:
@@ -183,8 +167,6 @@ func show_now(delta: float) -> void:
 	_delta = delta
 	_follow(delta)
 	_hold_trunk()
-	if has_tool:
-		_hold_tool(delta)
 	for i in 2:
 		_leg(i)
 	for i in 2:
@@ -233,15 +215,6 @@ func _hold_trunk() -> void:
 	lay("Hips", hips)
 	lay("Chest", chest)
 	lay("Head", head)
-
-
-func _hold_tool(delta: float) -> void:
-	_tool = _tool.interpolate_with(tool, _near(HAND_RATE * quick, delta))
-	held = torso * _tool
-	holds[0] = held.origin
-	holds[1] = held * Vector3(0.0, 0.0, -hand_m)
-	along[0] = held.basis.x
-	along[1] = -held.basis.z
 
 
 func _hip(i: int) -> Vector3:
@@ -394,34 +367,3 @@ func _swing(delta: float) -> void:
 		lay("Lamp", Transform3D(Basis.from_euler(Vector3(_lamp_tilt.x, 0.0, _lamp_tilt.y)), head * Vector3(size.lamp)))
 	if _laid.has("Skirt"):
 		lay("Skirt", Transform3D(Basis.from_euler(Vector3(_lamp_tilt.x * 0.2 - _hip_lean * 0.3, _hip_yaw, _lamp_tilt.y * 0.45 + _hip_roll * 0.5)), hips * Vector3(0.0, size.chest - 0.02, 0.0)))
-
-
-# Rows of [seconds, value, value ...] to values at `t`, without a corner at any row.
-static func keyed(rows: Array, t: float, into: PackedFloat32Array) -> void:
-	var last := rows.size() - 1
-	var n := 0
-	var a: Array = rows[0]
-	var b: Array = rows[1]
-	while n < last - 1 and t > b[0]:
-		n += 1
-		a = b
-		b = rows[n + 1]
-	var long: float = b[0] - a[0]
-	var u: float = clampf((t - a[0]) / long, 0.0, 1.0)
-	for k in into.size():
-		var from: float = a[k + 1]
-		var to: float = b[k + 1]
-		var leaves := 0.0 if n == 0 else _slope(rows[n - 1], a, b, k + 1) * long
-		var arrives := 0.0 if n == last - 1 else _slope(a, b, rows[n + 2], k + 1) * long
-		var uu := u * u
-		var uuu := uu * u
-		into[k] = from * (2.0 * uuu - 3.0 * uu + 1.0) + leaves * (uuu - 2.0 * uu + u) + to * (3.0 * uu - 2.0 * uuu) + arrives * (uuu - uu)
-
-
-# How fast a value goes through a row. Where it turns round there it stands, so that nothing swings past a row.
-static func _slope(a: Array, b: Array, c: Array, k: int) -> float:
-	var before: float = (b[k] - a[k]) / (b[0] - a[0])
-	var after: float = (c[k] - b[k]) / (c[0] - b[0])
-	if before * after <= 0.0:
-		return 0.0
-	return 2.0 * before * after / (before + after)

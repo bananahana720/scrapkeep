@@ -290,12 +290,12 @@ func _check_covered_draw() -> void:
 	var single := false
 	var batch := false
 	for child in props.get_children():
-		if child is GeometryInstance3D and child.material_override is ShaderMaterial and child.material_override.shader == ParkProps.WEATHERING:
+		if child is GeometryInstance3D and child.material_override is ShaderMaterial and child.material_override.shader == ParkProps.SURFACE:
 			single = single or child is MeshInstance3D
 			if child is MultiMeshInstance3D:
 				var mesh: Mesh = child.multimesh.mesh
 				batch = batch or (mesh.resource_path.contains(".glb") and ParkProps.colour_errors(mesh, "warm prop", child).is_empty())
-	t.check("stage entry submits weathering for both single and instanced props", single and batch)
+	t.check("stage entry submits the prop surface for both single and instanced props", single and batch)
 	var bricks_holder := Node3D.new()
 	root.add_child(bricks_holder)
 	BakeWarm.warm_wave_shaders(bricks_holder)

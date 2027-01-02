@@ -7,12 +7,16 @@ extends SceneTree
 # PLANT --plant-no-rest -> [60 Hz: beside a piece the river never comes], [60 Hz: the time goes on from where it was], [60 Hz: behind the arches it takes no ball that lies by a piece]
 # PLANT --plant-starts-again -> [60 Hz: the time goes on from where it was]
 # PLANT --plant-breaks-off -> [60 Hz: a piece it passes does not break the pickup off]
+# PLANT --plant-key-unheard -> [60 Hz: a ball its harpoon pulled away from the river is never pushed back], [60 Hz: a ball its winch pulled away from the river is never pushed back]
 const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES: Array[int] = [60, 90, 120]
 const BEFORE_S := 12.0
 const READS_S := 60.0
+# The reel of the harpoon, and how fast the ball is when its player lets go.
+const REEL_ACCEL := 45.0
+const REELED_MPS := 12.0
 
 var t := T.new("river_rests_for_a_reader_test")
 
@@ -27,11 +31,13 @@ class Tuning:
 class Keys:
 	var move := Vector2.ZERO
 	var brake_held := false
+	var harpoon_held := false
+	var winch_held := false
 
 
 class Ball:
 	var at := Vector3.ZERO
-	var state := {"velocity": Vector3.ZERO}
+	var state := {"velocity": Vector3.ZERO, "grounded": true, "contact_normal": Vector3.UP}
 	var intent := Keys.new()
 	var tuning := Tuning.new()
 	var pushed := Vector3.ZERO
@@ -52,6 +58,8 @@ func _initialize() -> void:
 	for hz: int in RATES:
 		_reads(hz)
 		_reads_behind(hz)
+		_harpoon(hz, "harpoon")
+		_harpoon(hz, "winch")
 	quit(t.verdict())
 
 
@@ -114,6 +122,32 @@ func _reads_behind(hz: int) -> void:
 				break
 	_check(label + "behind the arches it takes no ball that lies by a piece", taken == 0, "%d steps" % taken)
 	_check(label + "without a piece it takes the ball there", takes == 2, "%d of 2" % takes)
+
+
+# The river is fetching a resting ball as its player reels it away, a little faster with every step, and lets go.
+func _harpoon(hz: int, key: String) -> void:
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_dam.json"))
+	var exit: Dictionary = park["exit"]
+	var ride := DamRide.new(exit, 14.0, null, Vector3.BACK)
+	var ball := Ball.new()
+	ball.at = ride.foot + Vector3(0.0, 0.0, DamRide.APRON - 40.0)
+	var offers: Array = [{"at": ride.foot + Vector3(0.0, 0.0, DamRide.APRON - 5.0), "facing": Vector3.BACK}]
+	while ride.still > 0.0:
+		var _early := ride.step(1.0 / hz, ball, offers, false)
+	var label := "%d Hz: " % hz
+	_check(label + "the river fetches the ball before its %s pulls" % key, _comes_after(ride, ball, offers, hz, ride.pickup * 2.0, false) > 0.0)
+	ball.intent.set(key + "_held", not T.plant_active("--plant-key-unheard"))
+	var speed := 0.0
+	while speed < REELED_MPS:
+		speed += REEL_ACCEL / hz
+		ball.state["velocity"] = Vector3.FORWARD * speed
+		var _pulled := _pushed(ride, ball, offers, hz, false)
+	ball.intent.set(key + "_held", false)
+	var back := 0.0
+	for i in hz:
+		var _rolls := _pushed(ride, ball, offers, hz, false)
+		back = maxf(back, ball.pushed.z)
+	_check(label + "a ball its %s pulled away from the river is never pushed back" % key, back < 0.01, "%.1f m/s2" % back)
 
 
 # The seconds until the river pushes the ball, or -1.0 if it does not within `longest`.

@@ -34,6 +34,7 @@ import {
   mergedBranch,
   carriedPrs,
   failingChecks,
+  toldReds,
   hygieneFindings,
   addFitting,
   guardFindings,
@@ -407,6 +408,22 @@ test("a failing check keeps its name when what it measured runs over several lin
   const output =
     "[first] fine -> PASS\n[what the win brings is the same] \n quick { 1 }\n slow  { 2 } -> FAIL\n[open]\nWARNING: x\nplain 3 -> FAIL\n";
   assert.deepEqual(failingChecks(output), ["plain 3", "what the win brings is the same"]);
+});
+
+test("a red run tells each red check with what it measured, or why none is red, within limits", () => {
+  const told = (output) => toldReds({ output, reason: "exit 1" });
+  assert.deepEqual(told("[a] fine -> PASS\n[b] median 48.5 s -> FAIL\r\n"), [
+    "[b] median 48.5 s -> FAIL",
+  ]);
+  assert.deepEqual(told("[same]\n quick { 1 }\n slow { 2 } -> FAIL\n"), [
+    "[same] quick { 1 } slow { 2 } -> FAIL",
+  ]);
+  assert.deepEqual(told("[a] fine -> PASS\n"), ["no check is red: exit 1"]);
+  const many = told(
+    Array.from({ length: 20 }, (_, i) => `[c${i}] ${"x".repeat(999)} -> FAIL`).join("\n"),
+  );
+  assert.deepEqual([many.length, many.at(-1)], [13, "and 8 more"]);
+  assert.ok(many[0].length <= 300 && many[0].endsWith("-> FAIL"), many[0]);
 });
 
 test("hygiene fails added symlinks, root files and new top-level folders only", () => {
@@ -1532,6 +1549,118 @@ process.exit(bad ? 1 : 0);
   }
 });
 
+test("a planted run ends once every check it names is red, and only where that settles the verdict", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fast-plants-early-"));
+  try {
+    const sketch = path.join(dir, "sketches/core-loop");
+    mkdirSync(path.join(sketch, "tests/support"), { recursive: true });
+    const shared = `const T := preload("res://tests/support/t.gd")\nfunc end():\n\tquit(_t.verdict())\n`;
+    const sources = {
+      settled: shared,
+      half: shared,
+      broken: shared,
+      own_ending: shared.replace("_t.verdict()", "1 if failed else 0"),
+      plants_errors: shared,
+      starts_program: `${shared}const Child := preload("res://tests/support/child.gd")\n`,
+    };
+    for (const [name, source] of Object.entries(sources)) {
+      const smoke = name === "plants_errors" ? "# smoke: script-errors=1\n" : "";
+      const named = name === "half" ? "[the wall holds], [the roof holds]" : "[the wall holds]";
+      writeFileSync(
+        path.join(sketch, `tests/${name}_test.gd`),
+        `${smoke}extends SceneTree\n# PLANT --plant-a -> ${named}\n${source}`,
+      );
+    }
+    writeFileSync(
+      path.join(sketch, "tests/support/child.gd"),
+      "func start():\n\tOS.create_process(engine, [])\n",
+    );
+    const fake = path.join(dir, "godot.mjs");
+    // quirk: a planted run that plays to its end leaves a file; one that was cut short leaves none.
+    writeFileSync(
+      fake,
+      `#!${process.execPath}
+import { mkdirSync, writeFileSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
+const args = process.argv;
+if (args.includes("--import")) {
+  mkdirSync(args[args.indexOf("--path") + 1] + "/.godot", { recursive: true });
+  process.exit(0);
+}
+const name = /(\\w+)_test\\.gd/.exec(args[args.indexOf("--script") + 1])[1];
+const bad = args.includes("--plant-a");
+const scriptError = () => console.error("SCRIPT ERROR: planted");
+console.log("[the wall holds] -> " + (bad ? "FAIL" : "PASS"));
+if (bad) {
+  if (name === "broken") {
+    await sleep(100); // quirk: waits: the error has to come after the red, inside the lane's short wait
+    scriptError();
+  }
+  await sleep(name === "settled" ? 10_000 : 1500); // quirk: waits: this is the rest of the game that the lane may cut
+  writeFileSync(${JSON.stringify(dir)} + "/" + name + ".ended", "");
+}
+if (name === "plants_errors") scriptError();
+console.log("[the roof holds] -> PASS");
+console.log(name + "_test: " + (bad ? "FAIL" : "PASS") + " (2 checks)");
+process.exit(bad ? 1 : 0);
+`,
+      { mode: 0o755 },
+    );
+    const git = (...args) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir });
+    git("init", "-q");
+    symlinkSync(new URL(".", import.meta.url), path.join(dir, "scripts"), "dir");
+    git("add", "sketches");
+    git("commit", "-qm", "test", "--no-gpg-sign");
+    const lane = spawnSync(
+      process.execPath,
+      [
+        "--preserve-symlinks",
+        "--preserve-symlinks-main",
+        "scripts/sketch-fast.mjs",
+        ...Object.keys(sources).flatMap((name) => ["--test", `tests/${name}_test.gd`]),
+        "--width",
+        "6",
+      ],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        timeout: 30_000,
+        env: {
+          ...process.env,
+          GODOT_BIN: fake,
+          SCRAPKEEP_LOCK_DIR: dir,
+          SCRAPKEEP_QUIET_DIR: dir,
+          TMPDIR: dir,
+        },
+      },
+    );
+    const verdicts = Object.fromEntries(
+      Object.keys(sources).map((name) => [
+        name,
+        [
+          new RegExp(`(PASS|FAIL) plant tests/${name}_test\\.gd`).exec(lane.stdout)?.[1],
+          existsSync(path.join(dir, `${name}.ended`)) ? "whole" : "cut",
+        ].join(" "),
+      ]),
+    );
+    assert.deepEqual(
+      verdicts,
+      {
+        settled: "PASS cut",
+        half: "FAIL whole",
+        broken: "FAIL cut",
+        own_ending: "PASS whole",
+        plants_errors: "PASS whole",
+        starts_program: "PASS whole",
+      },
+      lane.stdout + lane.stderr,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("an ordinary red is compared with a fresh merge base and a script error ends the lane at once", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "fast-clean-base-"));
   try {
@@ -1626,6 +1755,7 @@ process.exit(bad ? 1 : 0);
       assert.equal(run.status, 1, run.stdout + run.stderr);
       assert.match(run.stdout, expected);
       assert.match(run.stdout, /isolated_test.gd: pr-red/);
+      assert.match(run.stdout, /^ {2}red in tests\/isolated_test\.gd head: \[isolated\] -> FAIL$/m);
       assert.match(run.stdout, /a warning, not red\): isolated_test$/m);
     }
     writeFileSync(path.join(sketch, ".godot/script-error"), "");
