@@ -28,7 +28,6 @@ const targets = [
     return { id, stage, map: parks[stage - 1], packs, mobs };
   }),
 ];
-// What the player has before them, with the game's own camera: every park there is, and two fights.
 const rides = [
   ...[...parks, "park_kilns", "park_track"].map((map, i) => ({
     id: `ride_${map}`,
@@ -58,7 +57,6 @@ export function options(argv) {
   const selected = ids.map((id) => known.find((t) => t.id === id));
   if (selected.includes(undefined) || new Set(ids).size !== ids.length)
     throw new Error("Expected unique targets from " + known.map((t) => t.id).join(", "));
-  // Counting needs no card: no pixels, no warm-up, one picture for each part.
   const anyCard = v["any-card"] || v["counts-only"];
   const censusFrames = Number(v["census-frames"] ?? (v["counts-only"] ? 1 : 30));
   if (!Number.isSafeInteger(censusFrames) || censusFrames < 1)
@@ -93,8 +91,8 @@ export function options(argv) {
   };
 }
 
-// A computer without a card runs out of memory on the game's drawing programs. This driver stands before the software
-// one and draws nothing. The engine counts what it asks for, so its counts stay true.
+// quirk: A computer without a card runs out of memory on the game's drawing programs. This driver stands before the software
+// quirk: one and draws nothing. The engine counts what it asks for, so its counts stay true.
 function countingDriver() {
   const folder = path.join(REPO_ROOT, "artifacts/local/count-driver");
   const library = path.join(folder, "count_driver.so");
@@ -110,7 +108,7 @@ function countingDriver() {
   return { VK_DRIVER_FILES: file };
 }
 
-// Without the PC's own screen program: out of sight on a Mac, on a made-up screen on a Linux machine without a card.
+// quirk: Without the PC's own screen program: out of sight on a Mac, on a made-up screen on a Linux machine without a card.
 function plainLaunch(dir, env) {
   const mac = process.platform === "darwin";
   const hidden = ["--embedded", "--rendering-driver", "metal", "--debug"];
@@ -420,8 +418,6 @@ const COST_KEYS = [
 ];
 const SOFTWARE = /llvmpipe|lavapipe|swiftshader/i;
 
-// The dearest first: on a real card by the time the picture takes less without them, else by their share of the draw
-// calls and of the triangles, shadows included.
 export function rankParts({ parts, whole }, timed) {
   const calls = whole.draws + whole.shadow_draws;
   const triangles = whole.triangles + whole.shadow_triangles;
@@ -435,7 +431,6 @@ export function rankParts({ parts, whole }, timed) {
     .sort((a, b) => weight(b) - weight(a));
 }
 
-// The parts of one kind together: terrain, plants, props, machines, effects, the ball.
 export function groupParts(parts) {
   const groups = {};
   for (const [name, row] of Object.entries(parts)) {
@@ -483,7 +478,6 @@ function pictureMarkdown(picture, timed) {
 
 export function costMarkdown({ passes }) {
   const rows = [];
-  // The pictures are taken apart in every pass; the first pass that came through is told here.
   const samples = Object.assign({}, ...passes.map((pass) => pass.results).reverse());
   for (const [id, sample] of Object.entries(samples)) {
     if (!sample.cost) continue;
@@ -568,7 +562,7 @@ function stopGroup(child, signal) {
 
 export async function withLock(signal, job, file = lockPath) {
   signal.throwIfAborted();
-  // A Mac has no flock, and no other measurement of ours waits for this lock there.
+  // quirk: A Mac has no flock, and no other measurement of ours waits for this lock there.
   if (process.platform === "darwin") return job();
   const lock = spawn(
     "flock",
@@ -593,7 +587,7 @@ export async function withLock(signal, job, file = lockPath) {
 
 const STATE_DIRS = ["home", "config", "state", "data"];
 
-// A ride takes the picture apart as well, and a computer without a card draws some pictures a second at most.
+// quirk: A ride takes the picture apart as well, and a computer without a card draws some pictures a second at most.
 const patience = (spec) => (spec.any_card ? 8 : spec.ride ? 2 : 1);
 
 async function capture(dir, spec, signal) {
@@ -662,7 +656,6 @@ async function main(config) {
     return;
   }
   return withInterrupts(async (signal) => {
-    // Counts do not care what else runs.
     const alone = config.countsOnly ? (_signal, job) => job() : withLock;
     await alone(signal, async () => {
       if (!config.countsOnly) guardLoad(config.maxLoad);
