@@ -1,4 +1,5 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createInterface } from "node:readline";
 import { createHash } from "node:crypto";
 import {
   cpSync,
@@ -52,7 +53,7 @@ import {
   batchTimeoutMs,
 } from "./sketch-smoke.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
-import { judgePlantRun, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
+import { isNamed, judgePlantRun, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { findLedgerXpasses, readLedger, xpassLines } from "./known-failing.mjs";
 import { parseKnownFailingTsv } from "./ledger-audit.mjs";
 import {
@@ -133,6 +134,9 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --base-check       also run a red test at the base; --no-base-check never does
   --receipt <name>   name of the result file (default fast)
   --ci-godot-only    leave the Node stages to CI
+  --owe <file>       write the tests that still need a full run into this file; only for a caller that plays it next
+  --full <file>      play the tests of that file alone and to their end; exit 1 or 124 if one does not pass,
+                     but a test that fails the same checks at the base is named and not counted
   --pre <number>     also the tests of this pull request
   --fold-timings <receipt.json ...>   take test times from receipts
 
@@ -188,6 +192,11 @@ export const PATH_RULES = [
       "tests/dress_mds_assets_test.gd",
       "tests/dress_mdm_assets_test.gd",
     ],
+  },
+  {
+    name: "packed surface scans",
+    match: /^assets\/textures\/surfaces\//,
+    tests: ["tests/world_surface_test.gd"],
   },
   {
     // quirk: an anchor's solid boxes were measured from its model and live in a table of their own.
@@ -330,6 +339,8 @@ export function parseArgs(argv) {
     shard: null,
     pre: [],
     tests: [],
+    owe: null,
+    full: null,
   };
   let explicitBaseCheck = null;
   for (let i = 0; i < argv.length; i++) {
@@ -341,7 +352,10 @@ export function parseArgs(argv) {
     else if (arg === "--list") options.list = true;
     else if (arg === "--receipt" && argv[i + 1]) options.receipt = argv[++i];
     else if (arg === "--width" && argv[i + 1]) options.width = Number(argv[++i]);
-    else if (arg === "--base-check") explicitBaseCheck = true;
+    else if (arg === "--owe" || arg === "--full") {
+      if (!argv[i + 1] || argv[i + 1].startsWith("-")) throw new Error(`${arg} requires a file`);
+      options[arg.slice(2)] = argv[++i];
+    } else if (arg === "--base-check") explicitBaseCheck = true;
     else if (arg === "--no-base-check") explicitBaseCheck = false;
     else if (arg === "--no-batch") options.batch = false;
     else if (arg === "--shuffle") options.shuffle = true;
@@ -908,6 +922,39 @@ export function classifyFailure({
 // quirk: a script error seen before the stop is still a red.
 export const noVerdictRun = (run) => Boolean(run.timedOut) && !run.scriptErrors;
 
+// quirk: one long test told over several files is played whole or not at all: a green half would hide the other one.
+export function shareFiles(texts) {
+  const shares = new Set();
+  for (const [test, text] of texts) {
+    const head = /^extends "res:\/\/(tests\/\w+_test\.gd)"/m.exec(text)?.[1];
+    if (head) shares.add(head).add(test);
+  }
+  return shares;
+}
+
+// quirk: a test too long for a pull request ends without a verdict or is never started. When its "# guards:" line names a
+// quirk: function this change touches, nothing else stands in for it, so the change owes it a run to its end.
+export function guardedButUnplayed({ known, parts, played, isOwed }) {
+  return known.rows
+    .filter(
+      ({ test, guards }) =>
+        !played.has(test) &&
+        isOwed(test) &&
+        guards.some((one) => parts.some(({ rel, name }) => rel === one.rel && name === one.name)),
+    )
+    .map(({ test }) => test);
+}
+
+// quirk: the list holds only what this machine saw on this commit, so nobody can claim a full run that never was.
+export function readOwed(text, head) {
+  const owed = JSON.parse(text);
+  if (owed.head !== head)
+    throw new Error(`the list of owed full runs is for ${owed.head}, and this is ${head}`);
+  if (!Array.isArray(owed.tests) || owed.tests.some((test) => !isTopLevelTest(String(test))))
+    throw new Error("the list of owed full runs names no tests");
+  return owed.tests;
+}
+
 export const LEDGER_FLAKE_RUNS = 3;
 
 export function ledgerFlakes(rows) {
@@ -923,12 +970,15 @@ export function settleLedgerFlake(verdict, runs) {
 export async function confirmFailure({
   first,
   baseCheck = true,
+  stoppedIsFinal = false,
   rerunHead,
   runOnBase,
   isLedgerFlake = false,
   rerunLedgerFlake = rerunHead,
 }) {
   if (first.scriptErrors) return { kind: "pr-red", newChecks: [], rerun: first };
+  if (stoppedIsFinal && noVerdictRun(first))
+    return { kind: "no-verdict", newChecks: [], rerun: first };
   const rerun = await rerunHead();
   if (rerun.killed) return { kind: "stopped", newChecks: [], rerun };
   if (rerun.scriptErrors) return { kind: "pr-red", newChecks: [], rerun };
@@ -957,12 +1007,17 @@ const CHECK_LABEL = /^\s*\[([^\]]+)\]/;
 const ENDED = /-> (?:PASS|FAIL)|^(?:SKIP|XFAIL|XPASS) |^(?:\s*at: |ERROR:|WARNING:|SCRIPT ERROR:)/;
 
 // quirk: what a check measured may run over several lines; its name stands on the first and "-> FAIL" on the last.
-function labelOf(lines, at) {
+function startOf(lines, at) {
   for (let i = at; i >= 0; i--) {
     if (i < at && ENDED.test(lines[i])) break;
-    const label = CHECK_LABEL.exec(lines[i]);
-    if (label) return label[1];
+    if (CHECK_LABEL.test(lines[i])) return i;
   }
+  return -1;
+}
+
+function labelOf(lines, at) {
+  const start = startOf(lines, at);
+  if (start >= 0) return CHECK_LABEL.exec(lines[start])[1];
   return lines[at].replace(/->\s*FAIL.*$/, "").trim();
 }
 
@@ -975,6 +1030,32 @@ export function failingChecks(output) {
         .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
     ),
   ].sort();
+}
+
+const TOLD_REDS = 12;
+const TOLD_CHARS = 300;
+
+const cutMiddle = (text) =>
+  text.length <= TOLD_CHARS
+    ? text
+    : `${text.slice(0, TOLD_CHARS / 2 - 5)} ... ${text.slice(5 - TOLD_CHARS / 2)}`;
+
+// quirk: nobody can fetch a machine's own log file later, so the run's log says what each red check measured.
+export function toldReds({ output, reason }) {
+  const lines = String(output ?? "")
+    .replace(/\r/g, "")
+    .split("\n");
+  const told = new Set(
+    lines.flatMap((line, at) => {
+      if (!line.includes("-> FAIL")) return [];
+      const start = startOf(lines, at);
+      const text = lines.slice(start < 0 ? at : start, at + 1).map((part) => part.trim());
+      return [cutMiddle(text.join(" "))];
+    }),
+  );
+  if (told.size === 0) return [cutMiddle(`no check is red: ${reason}`)];
+  const rest = told.size - TOLD_REDS;
+  return [...told].slice(0, TOLD_REDS).concat(rest > 0 ? [`and ${rest} more`] : []);
 }
 
 // quirk: a test prints what its child games printed; its own verdict comes last and counts its own checks only.
@@ -1657,6 +1738,51 @@ export function createBatchCollector(tests, collectorOptions = {}) {
   };
 }
 
+const STARTS_PROGRAMS = /\bOS\.(?:create_process|create_instance|execute\w*)\b/;
+const SHARED_ENDING = /\bquit\(\w+\.verdict\(\)\)/;
+const GAME_FILE = /res:\/\/((?:tests|tools)\/[\w/]+\.gd)/g;
+
+// quirk: with the ending of tests/support/t.gd one red check is enough for a red run, so a red check settles it.
+// quirk: a program that a test started would live on when the test is killed.
+export function redCheckSettlesIt(sketchDir, test) {
+  const own = sourceOf(sketchDir, test);
+  if (!own.includes("support/t.gd") || !SHARED_ENDING.test(own) || plantedScriptErrors(own))
+    return false;
+  const seen = new Set([test]);
+  for (const rel of seen) {
+    const source = sourceOf(sketchDir, rel);
+    if (STARTS_PROGRAMS.test(source)) return false;
+    for (const [, next] of source.matchAll(GAME_FILE))
+      if (existsSync(path.join(sketchDir, next))) seen.add(next);
+  }
+  return true;
+}
+
+const CAUGHT_LINES = 60;
+const CAUGHT_GRACE_MS = 500;
+
+// quirk: a planted run has given its answer once every check it names is red.
+// quirk: what the fault breaks later, a script error, a crash or a hang, no longer counts against the plant.
+// quirk: the short wait lets a script error that came with the red still count.
+export function stopWhenCaught(child, checks) {
+  let stopped = false;
+  const red = [];
+  const recent = [];
+  let wait = null;
+  createInterface({ input: child.stdout }).on("line", (line) => {
+    recent.push(line);
+    if (recent.length > CAUGHT_LINES) recent.shift();
+    if (wait || !line.includes("-> FAIL")) return;
+    red.push(labelOf(recent, recent.length - 1));
+    if (!checks.every((check) => red.some((name) => isNamed(check, name)))) return;
+    wait = setTimeout(() => {
+      stopped = child.exitCode === null && child.signalCode === null && child.kill("SIGKILL");
+    }, CAUGHT_GRACE_MS);
+  });
+  child.on("close", () => clearTimeout(wait));
+  return () => stopped;
+}
+
 export function runGodot(
   sketchDir,
   test,
@@ -1664,6 +1790,7 @@ export function runGodot(
   onChild = () => {},
   fixedFps = null,
   userArgs = [],
+  named = [],
 ) {
   return new Promise((resolve) => {
     const started = Date.now();
@@ -1682,6 +1809,10 @@ export function runGodot(
     onChild(child);
     const planted = plantedFor(sketchDir, test);
     const scriptFailed = stopOnScriptError(child, planted);
+    const caught =
+      named.length > 0 && redCheckSettlesIt(sketchDir, test)
+        ? stopWhenCaught(child, named)
+        : () => false;
     const collector = createOutputCollector();
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
@@ -1697,7 +1828,7 @@ export function runGodot(
       running.delete(child);
       rmSync(dataHome, { recursive: true, force: true });
       const output = settleScriptErrors(collector.finish(), planted, timedOut);
-      const exit = scriptFailed() ? 1 : code;
+      const exit = scriptFailed() || (signal === "SIGKILL" && caught()) ? 1 : code;
       const verdict = judge({ test: "res://" + test, status: exit, output });
       const reason =
         exit === null && !timedOut && child.killedByLane !== true
@@ -2324,8 +2455,16 @@ async function runMain(registerCleanup) {
   const startedAt = new Date().toISOString();
   const started = Date.now();
   const sketchDir = path.join(root, SKETCH);
-  const namedMode = options.tests.length > 0;
   const headSha = git(["rev-parse", "HEAD"]);
+  if (options.full) {
+    options.tests = readOwed(readFileSync(options.full, "utf8"), headSha);
+    if (options.tests.length === 0) {
+      console.log(`sketch:fast: no test owes ${headSha.slice(0, 8)} a full run`);
+      process.exit(0);
+    }
+    Object.assign(options, { baseCheck: true, width: 1, batch: false });
+  }
+  const namedMode = options.tests.length > 0;
   const mergeBase =
     namedMode && !options.baseCheck ? headSha : git(["merge-base", options.base, "HEAD"]);
   for (const pr of options.pre) {
@@ -2460,6 +2599,8 @@ async function runMain(registerCleanup) {
     const file = path.join(receiptDirectory, `${receiptName}.json`);
     writeJsonAtomic(file, receipt);
     log(`receipt ${file}`);
+    if (options.owe)
+      writeJsonAtomic(path.resolve(options.owe), { head: headSha, tests: receipt.owed ?? [] });
     const onlyUnjudged = !receipt.ok && receipt.stages.every((row) => row.ok || row.no_verdict);
     log(
       `sketch:fast ${onlyUnjudged ? "NO VERDICT" : receipt.ok ? "pass" : "fail"} in ${Math.round(receipt.wall_ms / 1000)}s on ${receipt.head.slice(0, 8)} (merge base ${mergeBase.slice(0, 8)}). Fast lane only: the staging full gate and red team still judge the wave.`,
@@ -2668,6 +2809,7 @@ async function runMain(registerCleanup) {
     });
   } else {
     selection = selectTests(index, selectionPaths);
+    const tooLong = (test) => outlastsPull(sourceOf(sketchDir, test), timings[test]);
     if (selectionPaths.length > 0)
       for (const test of canaries(index, timings))
         if (!selection.picked.has(test)) selection.picked.set(test, { tier: 3, why: "canary" });
@@ -2693,7 +2835,8 @@ async function runMain(registerCleanup) {
       });
       if (options.guardsOnly) finish();
     }
-    addFitting(selection.picked, rankTests(known, changedParts(changes)), {
+    const parts = changedParts(changes);
+    addFitting(selection.picked, rankTests(known, parts), {
       timings,
       width,
       solo: (test) => isSolo(sourceOf(sketchDir, test)),
@@ -2706,13 +2849,31 @@ async function runMain(registerCleanup) {
       width,
       solo: (test) => isSolo(sourceOf(sketchDir, test)),
       bots: (test) => isBot(sourceOf(sketchDir, test)),
-      tooLong: (test) => outlastsPull(sourceOf(sketchDir, test), timings[test]),
+      tooLong,
     });
+    const shares = shareFiles(known.rows.map(({ test, text }) => [test, text]));
+    const all = guardedButUnplayed({
+      known,
+      parts,
+      played: new Set([...lanePlan.parallel, ...lanePlan.solo].map((row) => row.test)),
+      isOwed: (test) =>
+        !isBot(sourceOf(sketchDir, test)) &&
+        (shares.has(test) || timings[test] > FIT_MAX_MS || tooLong(test)),
+    });
+    const { index: part, total } = options.shard ?? { index: 1, total: 1 };
+    receipt.owed = all.filter((_, at) => at % total === part - 1);
+    if (all.length)
+      log(
+        `they guard what changed and are not in this run, so each is owed one to its end: ${all.join(", ")}`,
+      );
   }
+  // quirk: a full run is for the test itself; each of its planted faults would take as long again.
   const changedTests = new Set(
-    namedMode
-      ? [...lanePlan.parallel, ...lanePlan.solo].map((row) => row.test)
-      : changed.godot.filter((rel) => /^tests\/.*_test\.gd$/.test(rel)),
+    options.full
+      ? []
+      : namedMode
+        ? [...lanePlan.parallel, ...lanePlan.solo].map((row) => row.test)
+        : changed.godot.filter((rel) => /^tests\/.*_test\.gd$/.test(rel)),
   );
   if (options.shard) {
     lanePlan = shardLanePlan(lanePlan, options.shard, width);
@@ -2978,9 +3139,15 @@ async function runMain(registerCleanup) {
           `  log of this red run of ${run.test} not written (${error.message}); the verdict still stands`,
         );
       }
+      for (const line of toldReds({ output, reason: run.reason })) log(`  red in ${key}: ${line}`);
       receipt.failed_runs.push(kept);
     });
-  const limitFor = (test) => pullTimeoutMs(sourceOf(sketchDir, test), timings[test]);
+  const limitFor = (test) =>
+    pullTimeoutMs(
+      sourceOf(sketchDir, test),
+      timings[test],
+      options.full ? { SMOKE_LONG_LIMITS: "1" } : process.env,
+    );
   const godot = (dir, test, timeoutMs, onChild, skip = () => false) =>
     inLane(() =>
       shouldStop() || skip()
@@ -3066,6 +3233,7 @@ async function runMain(registerCleanup) {
     return confirmFailure({
       first,
       baseCheck: options.baseCheck,
+      stoppedIsFinal: options.full !== null,
       rerunHead: () => {
         log(`  rerunning ${first.test}${solo ? " alone" : ""} (${first.reason})`);
         return godot(sketchDir, first.test, timeoutMs);
@@ -3103,6 +3271,10 @@ async function runMain(registerCleanup) {
       quarantined,
     });
     log(testLine(result, quarantined));
+    if (options.full && result.ok)
+      log(
+        `  FULL RUN of ${receipt.head}: ${result.passes || "an unprinted number of"} checks passed`,
+      );
     if (cut) return;
     if (!result.ok && quarantined) {
       const entry = quarantineEntries.find(
@@ -3205,7 +3377,15 @@ async function runMain(registerCleanup) {
     }
   }
   const judgePlant = async (job) => {
-    const run = await runGodot(sketchDir, job.test, limitFor(job.test), undefined, null, job.args);
+    const run = await runGodot(
+      sketchDir,
+      job.test,
+      limitFor(job.test),
+      undefined,
+      null,
+      job.args,
+      job.checks,
+    );
     const judged = judgePlantRun(run, job.checks);
     if (!shouldStop())
       log(
@@ -3319,8 +3499,12 @@ async function runMain(registerCleanup) {
       pr_red: prRed.test,
     });
   } else if (noVerdict.length) {
-    stage("tests", false, {
-      note: `stopped at the time limit twice, run them again: ${noVerdict.join(", ")}`,
+    receipt.owed = [...new Set([...(receipt.owed ?? []), ...noVerdict])];
+    const told = options.full
+      ? "no end even in a full run, so nothing is shown. Split them"
+      : "stopped at the time limit twice. This is open, not harmless: split them or show a full run";
+    stage("tests", options.owe !== null, {
+      note: `${told}: ${noVerdict.join(", ")}`,
       no_verdict: true,
     });
   } else {
@@ -3352,6 +3536,7 @@ async function runMain(registerCleanup) {
           undefined,
           null,
           job.args,
+          job.checks,
         );
         row.was_dead = !judgePlantRun(run, job.checks).caught;
         log(

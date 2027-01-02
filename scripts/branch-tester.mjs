@@ -22,16 +22,23 @@ import { isMain } from "./lib/cli.mjs";
 import { withGodotBin } from "./lib/godot-runtime.mjs";
 
 export const CONTEXT = "Game tests, early answer";
+export const WHOLE_CONTEXT = "Every game test";
 export const BASE = "t3/trunk";
 const SKETCH = "sketches/core-loop";
 const TRUNK_REF = "refs/heads/t3/trunk";
 const MERGE_REF = "refs/tester/merge";
+const RUN_REFS = "refs/tester/runs";
 const PACKAGES = ["package.json", "package-lock.json"];
 // quirk: the others (import, boot, engine, quarantine dates, a test's time) also turn red from this computer's own state.
 const RED_STAGES = new Set(["tests", "plants read", "plants caught"]);
+// quirk: after one of these no game test can be trusted; the other stages say nothing about the game tests.
+const SPOILING_STAGES = new Set(["import", "boot", "godot", "engine"]);
 const TICK_MS = 60_000;
 const RUN_LIMIT_MS = 45 * 60_000;
+const PART_LIMIT_MS = 90 * 60_000;
 const WHOLE_LIMIT_MS = 4 * 3_600_000;
+const SHARDS = 30;
+const BOT_SHARDS = 6;
 const TRIES = 2;
 const LEAST_FREE_GB = 25;
 const FRESH_MS = 24 * 3_600_000;
@@ -52,6 +59,12 @@ without this account's files.
   --sandbox <file>     use this instead of sandbox-exec (for the test)
   --from <address>     fetch from here instead of GitHub (for the test)
   --no-post            write the result to results.tsv and post nothing
+  --whole              run every game test of the finished pull requests in short parts, then of the trunk; a red counts
+                       when it comes twice and the trunk under the branch passes. Needs a <folder> of its own
+  --parts <k,../n>     with --whole: play only every n-th part, from the k-th on, so that several computers share one
+                       commit; 0,1/3 on the one and 2/3 on the other play all. Each posts for its own parts.
+                       Without --whole let only one computer test a repository: all post to the same status
+  --ac-only            start nothing while this computer runs on its battery
 
 In <folder>: a file named "off" pauses it; mirror.git holds the commits, packages the npm packages of the trunk, and work
 is all that branch code can write. work may be deleted while nothing runs.`;
@@ -60,7 +73,7 @@ const newestFirst = (a, b) => (a.updated_at < b.updated_at ? 1 : -1);
 
 export function pickPull(
   pulls,
-  { repo, done = {}, putOff = {}, now = Date.now(), freshMs = FRESH_MS },
+  { repo, done = {}, putOff = {}, now = Date.now(), freshMs = FRESH_MS, drafts = true },
 ) {
   return (
     pulls
@@ -72,8 +85,9 @@ export function pickPull(
           pull.base.ref === BASE &&
           SHA.test(pull.head.sha) &&
           Number.isSafeInteger(pull.number) &&
+          (drafts || !pull.draft) &&
           (done[pull.head.sha] ?? 0) < TRIES &&
-          (putOff[pull.number] ?? 0) <= now &&
+          (putOff[pull.head.sha] ?? 0) <= now &&
           now - Date.parse(pull.updated_at) < freshMs,
       )
       .sort((a, b) => Number(a.draft) - Number(b.draft) || newestFirst(a, b))[0] ?? null
@@ -86,11 +100,13 @@ export function verdictOf(receipt, { sha }) {
   const minutes = Math.max(1, Math.round(receipt.wall_ms / 60_000));
   const count = Array.isArray(receipt.results) ? receipt.results.length : 0;
   const red = receipt.stages.filter((row) => row.ok !== true && row.no_verdict !== true);
-  if (red.some((row) => !RED_STAGES.has(row.name))) return null;
+  if (red.some((row) => SPOILING_STAGES.has(row.name))) return null;
   // quirk: sketch-fast blames a script error on the branch without a look at the trunk, which can have the same one.
   if (red.some((row) => /GDScript error/.test(row.note ?? ""))) return null;
-  if (red.length) {
-    const said = red.map((row) => `${row.name}${row.pr_red ? `: ${row.pr_red}` : ""}`).join("; ");
+  const told = red.filter((row) => RED_STAGES.has(row.name));
+  if (red.length && !told.length) return null;
+  if (told.length) {
+    const said = told.map((row) => `${row.name}${row.pr_red ? `: ${row.pr_red}` : ""}`).join("; ");
     return { state: "failure", description: plain(`Red after ${minutes} min. ${said}`) };
   }
   if (receipt.ok !== true || receipt.stages.some((row) => row.ok !== true)) return null;
@@ -103,8 +119,131 @@ export function verdictOf(receipt, { sha }) {
   };
 }
 
+export const PARTS = [
+  ...Array.from({ length: SHARDS }, (_, i) => `shard ${i + 1}/${SHARDS}`),
+  ...Array.from({ length: BOT_SHARDS }, (_, i) => `bots ${i + 1}/${BOT_SHARDS}`),
+];
+
+export function myParts(text = "0/1") {
+  const [, picks, of] = /^(\d+(?:,\d+)*)\/([1-9]\d*)$/.exec(text) ?? [];
+  const wanted = (picks ?? "").split(",").map(Number);
+  if (!picks || wanted.some((k) => k >= Number(of)))
+    throw new Error("--parts is k,../n with every k below n");
+  const mine = PARTS.filter((_, i) => wanted.includes(i % Number(of)));
+  if (!mine.length) throw new Error("--parts leaves no part to play");
+  return mine;
+}
+
+// quirk: a batch is joined next, so its answer is worth the most.
+// quirk: what has begun is finished, or hourly pushes would leave every run without an answer.
+export const isBatch = (title) => /^Batch\b/i.test(title ?? "");
+
+// quirk: a run begun before shares were kept dealt its tests out another way. Finished now, it would leave some out.
+export const keptRuns = (runs) =>
+  Object.fromEntries(Object.entries(runs).filter(([, run]) => run.done || run.share));
+
+export function pickRun(pulls, { runs = {}, ...options }) {
+  const now = options.now ?? Date.now();
+  const begun = Object.entries(runs)
+    .filter(([sha, run]) => !run.done && (options.putOff?.[sha] ?? 0) <= now)
+    .map(([sha, run]) => ({ number: run.number, title: run.title, head: { sha } }));
+  const done = Object.fromEntries(
+    Object.entries(runs).flatMap(([sha, run]) => (run.done ? [[sha, TRIES]] : [])),
+  );
+  const fresh = (rows) => pickPull(rows, { ...options, done, drafts: false });
+  return (
+    begun.find((pull) => isBatch(pull.title)) ??
+    fresh(pulls.filter((pull) => isBatch(pull.title))) ??
+    begun[0] ??
+    fresh(pulls)
+  );
+}
+
+const TEST_ROW = / res:\/\/tests\/(\w+)\.gd$/;
+
+// quirk: a stopped test has shown nothing, so it is neither red nor green and is named on its own.
+export function partResult(receipt, { sha }) {
+  if (receipt?.head !== sha || !Array.isArray(receipt.results)) return null;
+  const found = { green: [], red: [], stopped: [] };
+  for (const row of receipt.results) {
+    const name = TEST_ROW.exec(row?.label ?? "")?.[1];
+    if (!name || row.quarantined) continue;
+    found[row.stopped ? "stopped" : row.ok === true ? "green" : "red"].push(name);
+  }
+  return found;
+}
+
+export function nextPart(run) {
+  const mine = myParts(run.share);
+  const part = mine.find((name) => !run.parts[name]);
+  if (part) return { part, at: "merge" };
+  const first = mine.map((name) => run.parts[name]);
+  const open = first.flatMap((row) => [...row.red, ...row.stopped]);
+  if (open.length && !run.parts.again) return { part: "again", names: open, at: "merge" };
+  const again = run.parts.again;
+  const left = [...(again?.red ?? []), ...(again?.stopped ?? [])];
+  if (left.length && !run.onTrunk && !run.parts.base)
+    return { part: "base", names: left, at: "base" };
+  return null;
+}
+
+export const wholeContext = (share = "0/1") =>
+  myParts(share).length === PARTS.length
+    ? WHOLE_CONTEXT
+    : `${WHOLE_CONTEXT} (share ${share.replace("/", " of ")})`;
+
+export function wholeVerdict(run) {
+  const { again, base } = run.parts;
+  const lost = Object.values(run.parts).filter((row) => row.lost).length;
+  const mine = myParts(run.share);
+  const count = mine.flatMap((name) => {
+    const row = run.parts[name];
+    return [...row.green, ...row.red, ...row.stopped];
+  }).length;
+  const onTrunk = new Set(base?.red ?? []);
+  const unsure = new Set(base?.stopped ?? []);
+  const first = mine.map((name) => run.parts[name]);
+  const once = new Set(first.flatMap((row) => row.red));
+  const green = new Set(again?.green ?? []);
+  const open = first.flatMap((row) => [...row.red, ...row.stopped]);
+  const left = open.filter((name) => !green.has(name) && !onTrunk.has(name));
+  const isRed = (name) => once.has(name) && again?.red.includes(name) && !unsure.has(name);
+  const red = left.filter(isRed);
+  const silent = left.filter((name) => !isRed(name));
+  const named = (names) =>
+    names.slice(0, 2).join(", ") + (names.length > 2 ? ` and ${names.length - 2} more` : "");
+  // quirk: without the look at the trunk nobody knows whose red it is.
+  if (red.length && !base?.lost) {
+    const word = run.onTrunk ? "red" : "new red";
+    return {
+      state: "failure",
+      description: plain(`${red.length} of ${count} ${word}: ${named(red)}`),
+    };
+  }
+  if (lost || silent.length || !count) {
+    const said = [
+      ...(silent.length ? [`${silent.length} without a clear result: ${named(silent)}`] : []),
+      ...(lost ? [`${lost} parts gave no result`] : []),
+    ].join("; ");
+    return { state: "error", description: plain(`No answer yet. ${said}`) };
+  }
+  const known = onTrunk.size ? `, ${onTrunk.size} not green on the trunk here too` : "";
+  return { state: "success", description: `No new red in ${count} game tests${known}` };
+}
+
 // quirk: the text comes from a file that branch code can write, and it is published.
 const plain = (text) => text.replace(/[^\w ./:;,()-]/g, " ").slice(0, 139);
+
+// quirk: a node in the account's home is shut in the sandbox with the rest. Only a folder of its own may be opened for it.
+export function nodeFolder(file, home) {
+  if (!file.startsWith(home + path.sep)) return [];
+  const folder = path.dirname(path.dirname(file));
+  if (!/^node[-.v\d]/.test(path.basename(folder)))
+    throw new Error(
+      `${file} does not lie in a folder of node's own, so the sandbox cannot open it`,
+    );
+  return [folder];
+}
 
 const quoted = (file) => JSON.stringify(file);
 
@@ -153,8 +292,8 @@ export function sandboxProfile({ dir, home, readable }) {
 // quirk: a hook writes it, so that the checkout of the merge base gets it too.
 // quirk: an import unpacks a model's pictures beside it. Those of a model that is gone have to go, or they turn the next branch red.
 // quirk: all of this runs inside the sandbox: the clone is branch code's to change, so nothing outside may trust it.
-const INSIDE = `set -euo pipefail
-dir=$1; node=$2; slots=$3; run=$4
+const SETUP = `set -euo pipefail
+dir=$1; node=$2; slots=$3; run=$4; at=$5; part=$6; names=$7
 rm -rf "$TMPDIR"; mkdir -p "$TMPDIR" "$HOME"
 : > "$TMPDIR/started-$run"
 cd "$dir/work"
@@ -170,7 +309,7 @@ HOOK
 chmod +x .git/hooks/post-checkout
 echo '/${SKETCH}/override.cfg' > .git/info/exclude
 git fetch -q --no-tags origin +${MERGE_REF}:${MERGE_REF}
-git checkout -q --force --detach ${MERGE_REF}
+git checkout -q --force --detach "$at"
 keep=(-e '*.import')
 pictures=$("$node" scripts/import-store.mjs pictures ${SKETCH})
 while IFS= read -r file; do
@@ -186,7 +325,41 @@ git ls-files -z --others --ignored --exclude-standard -- '${SKETCH}/*.import' |
   done
 rm -rf node_modules; ln -s "$dir/packages/node_modules" node_modules
 "$node" scripts/import-stamp.mjs import
-exec "$node" scripts/sketch-fast.mjs --base HEAD^1 --budget ${260 * 4} --width "$slots" --ci-godot-only
+`;
+
+const FAST = `exec "$node" scripts/sketch-fast.mjs --base HEAD^1 --budget ${260 * 4} --width "$slots" --ci-godot-only
+`;
+
+// quirk: the name alone says which part a test is in. Two computers may begin on two merges of one commit, and a plan made
+// quirk: from all tests and their times would deal them out differently there, so that some are in nobody's share.
+export const PICK = `
+const fs = require("fs"), crypto = require("crypto");
+const [dir, part] = process.argv.slice(1);
+const [, kind, k, n] = /^(shard|bots) (\\d+)\\/(\\d+)$/.exec(part);
+const isBot = (file) => fs.readFileSync(dir + "/" + file, "utf8").split("\\n", 5)
+  .some((line) => /^#\\s*smoke:\\s*bots\\b/.test(line));
+const names = fs.readdirSync(dir).filter((file) => file.endsWith(".gd")).sort()
+  .filter((file) => crypto.createHash("sha1").update(file).digest().readUInt32BE(0) % n === k - 1)
+  .filter((file) => isBot(file) === (kind === "bots"));
+console.log(names.map((file) => file.slice(0, -3)).join(","));
+`;
+
+// quirk: a test the trunk does not have yet is left out there; with none left the empty receipt says so.
+// quirk: only a first look may crowd the solo tests. A test that is red from the load alone must not pass for a known red.
+const PART = `[ -n "$names" ] || names=$("$node" -e '${PICK}' ${SKETCH}/tests "$part")
+tests=()
+for name in \${names//,/ }; do
+  [ ! -e "${SKETCH}/tests/$name.gd" ] || tests+=(--test "$name")
+done
+if [ \${#tests[@]} = 0 ]; then
+  mkdir -p artifacts/local/receipts
+  printf '{"head":"%s","results":[]}' "$(git rev-parse HEAD)" > "artifacts/local/receipts/whole-$run-none.json"
+  exit 0
+fi
+solo=1
+case "$part" in shard*) [ "$slots" -lt 4 ] || solo=$((slots / 2));; esac
+export SMOKE_LONG_LIMITS=1 SMOKE_JOBS="$slots" SMOKE_SOLO_JOBS="$solo"
+exec "$node" scripts/sketch-smoke.mjs --sketch core-loop --receipt "whole-$run" "\${tests[@]}"
 `;
 
 export function testCommand({
@@ -199,6 +372,9 @@ export function testCommand({
   slots,
   run,
   pathText,
+  at = MERGE_REF,
+  part = "",
+  names = [],
 }) {
   const env = withGodotBin(godot, {
     HOME: path.join(dir, "work", "home"),
@@ -220,12 +396,15 @@ export function testCommand({
     ...Object.entries(env).map(([key, value]) => `${key}=${value}`),
     "/bin/bash",
     "-c",
-    INSIDE,
+    SETUP + (part ? PART : FAST),
     "branch-tester",
     dir,
     node,
     String(slots),
     run,
+    at,
+    part,
+    names.join(","),
   ];
 }
 
@@ -241,14 +420,19 @@ function parseFlags(argv) {
     "--only": "only",
     "--from": "from",
     "--sandbox": "sandbox",
+    "--parts": "parts",
   };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--no-post") flags.post = false;
+    else if (argv[i] === "--whole") flags.whole = true;
+    else if (argv[i] === "--ac-only") flags.acOnly = true;
     else if (names[argv[i]] && argv[i + 1]) flags[names[argv[i]]] = argv[++i];
     else throw new Error(`unknown flag: ${argv[i]}`);
   }
   flags.slots = Number(flags.slots);
   if (flags.only) flags.only = Number(flags.only);
+  if (flags.parts && !flags.whole) throw new Error("--parts needs --whole");
+  myParts(flags.parts);
   if (!/^[\w.-]+\/[\w.-]+$/.test(flags.repo ?? "") || !flags.dir || !flags.godot)
     throw new Error("--repo, --dir and --godot are needed; see --help");
   return flags;
@@ -348,11 +532,11 @@ function makeTester(flags) {
   };
 
   // quirk: branch code can put a link or a pipe there, so a sandboxed cat reads it, with a time limit.
-  const readReceipt = () => {
+  const readReceipt = (kind = "fast") => {
     try {
       const text = execFileSync(
         flags.sandbox,
-        ["-f", profile, "/bin/sh", "-c", "cat repo/artifacts/local/receipts/fast-*.json"],
+        ["-f", profile, "/bin/sh", "-c", `cat repo/artifacts/local/receipts/${kind}-*.json`],
         { cwd: work, encoding: "utf8", timeout: 10_000, maxBuffer: 1 << 26, env: {} },
       );
       return JSON.parse(text);
@@ -370,12 +554,13 @@ function makeTester(flags) {
     }
   };
 
-  const play = (pull, logFile) =>
+  const play = (pull, logFile, job = {}) =>
     new Promise((resolve) => {
-      const run = String(Date.now());
+      const run = job.run ?? String(Date.now());
       const readable = [
         flags.godot.replace(/\.app\/.*$/, ".app"),
         ...(flags.testGodot ? [flags.testGodot] : []),
+        ...nodeFolder(realpathSync(process.execPath), realpathSync(os.homedir())),
       ].map((file) => realpathSync(file));
       writeFileSync(profile, sandboxProfile({ dir, home: realpathSync(os.homedir()), readable }));
       const command = testCommand({
@@ -388,9 +573,17 @@ function makeTester(flags) {
         slots: flags.slots,
         run,
         pathText: process.env.PATH,
+        ...job,
       });
       const line = flags.queue
-        ? [flags.queue, "--slots", String(flags.slots), "--name", `pr-${pull.number}`, "--"]
+        ? [
+            flags.queue,
+            "--slots",
+            String(flags.slots),
+            "--name",
+            pull.number ? `pr-${pull.number}` : "trunk",
+            "--",
+          ]
         : [];
       const [program, ...args] = [...line, ...command];
       const out = openSync(logFile, "a");
@@ -429,8 +622,12 @@ function makeTester(flags) {
       const look = setInterval(() => {
         if (!startedAt && existsSync(started)) startedAt = Date.now();
         const ran = startedAt ? Date.now() - startedAt : 0;
-        if (ran > RUN_LIMIT_MS || Date.now() - spawnedAt > WHOLE_LIMIT_MS) stop("time limit");
-        else if (!stillWanted(pull)) stop("a newer push");
+        if (
+          ran > (job.part ? PART_LIMIT_MS : RUN_LIMIT_MS) ||
+          Date.now() - spawnedAt > WHOLE_LIMIT_MS
+        )
+          stop("time limit");
+        else if (!job.part && !stillWanted(pull)) stop("a newer push");
       }, TICK_MS);
       child.on("error", (error) => {
         why ??= error.message;
@@ -443,12 +640,12 @@ function makeTester(flags) {
       });
     });
 
-  const post = (sha, { state, description }) =>
+  const post = (sha, { state, description }, context = CONTEXT) =>
     gh([
       "-X",
       "POST",
       `repos/${flags.repo}/statuses/${sha}`,
-      ...["-f", `state=${state}`, "-f", `context=${CONTEXT}`, "-f", `description=${description}`],
+      ...["-f", `state=${state}`, "-f", `context=${context}`, "-f", `description=${description}`],
     ]);
 
   const testOne = async (pull) => {
@@ -477,24 +674,116 @@ function makeTester(flags) {
     for (const file of readdirSync(logs).sort().slice(0, -LOGS_KEPT)) rmSync(path.join(logs, file));
   };
 
+  const wholeFile = path.join(dir, "whole.json");
+  const readRuns = () => {
+    try {
+      return keptRuns(JSON.parse(readFileSync(wholeFile, "utf8")));
+    } catch {
+      return {};
+    }
+  };
+  const keepRun = (sha, run) => {
+    const runs = { ...readRuns(), [sha]: run };
+    const kept = Object.entries(runs).slice(-200);
+    writeFileSync(`${wholeFile}.new`, JSON.stringify(Object.fromEntries(kept)));
+    renameSync(`${wholeFile}.new`, wholeFile);
+  };
+  const trunkTip = () => {
+    git("init", "-q", "--bare", mirror);
+    const from = flags.from ?? `https://github.com/${flags.repo}`;
+    git("fetch", "-q", "--no-tags", from, `+${TRUNK_REF}:${TRUNK_REF}`);
+    return git("rev-parse", TRUNK_REF).trim();
+  };
+
+  // quirk: GitHub makes a new merge whenever the trunk moves. A run keeps the merge it began with, or it would never end.
+  const beginRun = (pull) => {
+    const { sha } = pull.head;
+    const commits = pull.number ? fetchMerge(pull) : { merge: sha, trunk: sha };
+    git("update-ref", `${RUN_REFS}/${sha}`, commits.merge);
+    const { number, title } = pull;
+    const share = flags.parts ?? "0/1";
+    return { ...commits, number, title, share, onTrunk: !number, parts: {}, tries: {} };
+  };
+
+  // quirk: one part a call, so that other jobs in the queue never wait long and a newer batch is seen soon.
+  const wholePart = async (pull) => {
+    const { sha } = pull.head;
+    const run = readRuns()[sha] ?? beginRun(pull);
+    git("update-ref", MERGE_REF, run.merge);
+    installPackages(run);
+    const next = nextPart(run);
+    if (next) {
+      const { part, names } = next;
+      const head = next.at === "base" ? run.trunk : run.merge;
+      let found = null;
+      // quirk: the try counts before the start, or a part that takes the computer down would come back for ever.
+      run.tries[part] = (run.tries[part] ?? 0) + 1;
+      keepRun(sha, run);
+      if (run.tries[part] <= TRIES) {
+        const id = String(Date.now());
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+        const logFile = path.join(logs, `${stamp}-${sha}-${part.replace(/\W/g, "-")}.log`);
+        say(`${pull.number ? `#${pull.number}` : "trunk"}: ${sha} ${part} starts`);
+        const why = await play(pull, logFile, { run: id, part, names, at: head });
+        found = why ? null : partResult(readReceipt(`whole-${id}`), { sha: head });
+        const said = found && `${found.green.length} green, red: ${found.red.join(" ") || "none"}`;
+        say(`  ${said ?? why ?? "no result"}`);
+      }
+      if (found) run.parts[part] = found;
+      else if (run.tries[part] >= TRIES)
+        run.parts[part] = { green: [], red: [], stopped: [], lost: true };
+      keepRun(sha, run);
+      const old = readdirSync(logs)
+        .sort()
+        .slice(0, -LOGS_KEPT * 4);
+      for (const file of old) rmSync(path.join(logs, file));
+    }
+    if (nextPart(run)) return;
+    const verdict = wholeVerdict(run);
+    if (pull.number && flags.post) post(sha, verdict, wholeContext(run.share));
+    const row = [new Date().toISOString(), pull.number ?? "trunk", sha, verdict.state];
+    appendFileSync(path.join(dir, "results.tsv"), `${[...row, verdict.description].join("\t")}\n`);
+    say(`${row.slice(1).join(" ")}: ${verdict.description}`);
+    keepRun(sha, { ...run, done: true });
+    git("update-ref", "-d", `${RUN_REFS}/${sha}`);
+  };
+
+  const pickWhole = () => {
+    const runs = readRuns();
+    const pull = pickRun(openPulls(), { runs, repo: flags.repo, putOff });
+    if (pull) return pull;
+    const sha = trunkTip();
+    return runs[sha]?.done ? null : { head: { sha } };
+  };
+
   const putOff = {};
+  const onBattery = () =>
+    flags.acOnly &&
+    !/'AC Power'/.test(execFileSync("/usr/bin/pmset", ["-g", "batt"], { encoding: "utf8" }));
   const tick = async () => {
-    if (existsSync(path.join(dir, "off"))) return false;
+    if (existsSync(path.join(dir, "off")) || onBattery()) return false;
     const disk = statfsSync(dir);
     if ((disk.bavail * disk.bsize) / 2 ** 30 < LEAST_FREE_GB) return false;
-    const pull = pickPull(openPulls(), { repo: flags.repo, done: readState().done, putOff });
+    const pull = flags.whole
+      ? pickWhole()
+      : pickPull(openPulls(), {
+          repo: flags.repo,
+          done: readState().done,
+          putOff,
+        });
     if (!pull) return false;
     // quirk: a branch that conflicts with the trunk has no merge to test, and must not hold up the others.
-    putOff[pull.number] = Date.now() + PUT_OFF_MS;
-    await testOne(pull);
-    delete putOff[pull.number];
+    putOff[pull.head.sha] = Date.now() + PUT_OFF_MS;
+    await (flags.whole ? wholePart(pull) : testOne(pull));
+    delete putOff[pull.head.sha];
     return true;
   };
   const only = async (number) => {
     const pulls = openPulls().filter((pull) => pull.number === number);
     const pull = pickPull(pulls, { repo: flags.repo, freshMs: Infinity });
     if (!pull) throw new Error(`#${number} is not an open branch of this repository`);
-    await testOne(pull);
+    if (!flags.whole) return testOne(pull);
+    while (!readRuns()[pull.head.sha]?.done) await wholePart(pull);
   };
   return { tick, only, say };
 }
