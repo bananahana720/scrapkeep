@@ -12,6 +12,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const RockCover := preload("res://src/world/park/rock_cover.gd")
 const GroundSquares := preload("res://src/world/park/ground_squares.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const ParkBake := preload("res://tools/park_region_bake.gd")
 const SIDE := RockCover.SIDE
 const PARKS := "res://src/world/park/"
@@ -56,14 +57,23 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-# The ground as it is drawn, with a park's sunk rows let down.
+# The ground as it is drawn: the game's own code lets a park's sunk rows down.
 func _drawn(heights: PackedFloat32Array, sunk: Array) -> PackedFloat32Array:
 	var out := heights.duplicate()
-	for row: Dictionary in sunk:
-		for z in range(int(row.rect[1]), int(row.rect[1]) + int(row.rect[3]) + 1):
-			for x in range(int(row.rect[0]), int(row.rect[0]) + int(row.rect[2]) + 1):
-				if x >= 0 and z >= 0 and x < SIDE and z < SIDE:
-					out[z * SIDE + x] -= float(row.drop_m)
+	if sunk.is_empty():
+		return out
+	var rows := sunk.map(func(row: Dictionary) -> Array:
+		return [Rect2i(int(row.rect[0]), int(row.rect[1]), int(row.rect[2]) + 1, int(row.rect[3]) + 1), row.drop_m])
+	const WIDE := ParkTerrain.REGION_SIZE
+	for corner: Vector2i in [Vector2i(-WIDE, -WIDE), Vector2i(0, -WIDE), Vector2i(-WIDE, 0), Vector2i.ZERO]:
+		var drops := PackedFloat32Array()
+		drops.resize(WIDE * WIDE)
+		ParkTerrain.sink_drawn(drops, corner.x, corner.y, rows)
+		for z in SIDE:
+			for x in SIDE:
+				var spot := Vector2i(x, z) * int(RockCover.STEP_M) - Vector2i.ONE * int(RockCover.HALF_M) - corner
+				if mini(spot.x, spot.y) >= 0 and maxi(spot.x, spot.y) < WIDE:
+					out[z * SIDE + x] += drops[spot.y * WIDE + spot.x]
 	return out
 
 

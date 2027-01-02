@@ -504,7 +504,8 @@ func _bank_ahead() -> Vector3:
 
 func _exit_tree() -> void:
 	_indoors.show_all()
-	get_viewport().use_occlusion_culling = false
+	if get_viewport() != null:
+		get_viewport().use_occlusion_culling = false
 	if _ground_pass > 0.0:
 		RenderingServer.global_shader_parameter_set(&"chase_pass", 0.0)
 	if _rib_pass > 0.0:

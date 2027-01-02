@@ -27,9 +27,12 @@ static func shape(heights: PackedFloat32Array, squares: PackedByteArray, sunk: A
 			if ground[k] < net:
 				ground[k] = OPEN_Y
 	for row: Dictionary in sunk:
-		var rect := Rect2i(int(row.rect[0]), int(row.rect[1]), int(row.rect[2]) + 1, int(row.rect[3]) + 1)
-		for z in range(maxi(rect.position.y, 0), mini(rect.end.y, SIDE)):
-			for x in range(maxi(rect.position.x, 0), mini(rect.end.x, SIDE)):
+		# In metres round the middle of the park, the last one included (ParkTerrain.sink_drawn).
+		var rect := Rect2(float(row.rect[0]), float(row.rect[1]), float(row.rect[2]), float(row.rect[3]))
+		var from := ((rect.position + Vector2.ONE * HALF_M) / STEP_M).floor().max(Vector2.ZERO)
+		var to := ((rect.end + Vector2.ONE * HALF_M) / STEP_M).ceil().min(Vector2.ONE * (SIDE - 1))
+		for z in range(int(from.y), int(to.y) + 1):
+			for x in range(int(from.x), int(to.x) + 1):
 				ground[z * SIDE + x] -= float(row.drop_m)
 	var hole := squares.find(GroundSquares.HOLE)
 	while hole >= 0:
