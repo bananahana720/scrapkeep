@@ -190,6 +190,7 @@ const MAKE_ROOM := {
 	"tele_charge": {"db": -7.5, "hold_s": 0.45},
 	"tele_charge_wall": {"db": -7.5, "hold_s": 0.45},
 	"tele_eject": {"db": -7.5, "hold_s": 0.45},
+	"tele_big_blow": {"db": -7.5, "hold_s": 0.45},
 	"works_horn": {"db": -7.5, "hold_s": 0.45},
 	"threat_tick": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},
 	"threat_whoosh": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.35},

@@ -317,7 +317,7 @@ func _marks(hz: int) -> void:
 	for tick in 20 * hz:
 		if f.tick(dt, ball) == "bite":
 			bites.append(tick * dt)
-	_t.near("a cracked floor rests four seconds between its sets", bites[3] - bites[2], Floors.BITE_CRACKED, 0.03)
+	_t.near("a cracked floor rests its own time between two sets", bites[3] - bites[2], Floors.BITE_CRACKED, 0.03)
 	f.descend(1)
 	var calls := 0
 	for tick in 21 * hz:

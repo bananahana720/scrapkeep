@@ -17,7 +17,7 @@ const PEAK := 9.0
 const LIFT := 3.6
 const WRECK_S := 2.2
 # He bends down for the next one in between.
-const PAUSE := 4.5
+const PAUSE := 2.0
 # How far out he can throw.
 const FAR := 57.0
 
