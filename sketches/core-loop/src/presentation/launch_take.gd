@@ -230,10 +230,10 @@ static func _compiled() -> int:
 
 
 func _watch_draws() -> void:
-	RenderingServer.frame_pre_draw.connect(_before_draw)
-	RenderingServer.frame_post_draw.connect(_after_draw)
-	get_tree().physics_frame.connect(_ask_last_draw)
-	get_tree().process_frame.connect(_ask_last_draw)
+	var _before := RenderingServer.frame_pre_draw.connect(_before_draw)
+	var _after := RenderingServer.frame_post_draw.connect(_after_draw)
+	var _step := get_tree().physics_frame.connect(_ask_last_draw)
+	var _picture := get_tree().process_frame.connect(_ask_last_draw)
 
 
 # The thread that draws takes both times, as the game goes on beside it where the drawing has a thread of its own.

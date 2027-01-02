@@ -148,7 +148,8 @@ func _check_parks() -> void:
 			peak = stand.crowns()[0]
 		else:
 			var bounds := posts.multimesh.mesh.get_aabb()
-			peak = posts.global_transform * (posts.get_meta("post_places") as Array)[0] * (bounds.get_center() + Vector3.UP * bounds.size.y * 0.5)
+			var places: Array = posts.get_meta("post_places")
+			peak = posts.global_transform * places[0] * (bounds.get_center() + Vector3.UP * bounds.size.y * 0.5)
 		stub.kit.aim = Augments.no_aim()
 		stub.pos = peak + Vector3.UP * 67.0
 		sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)

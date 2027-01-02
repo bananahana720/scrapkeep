@@ -1,4 +1,5 @@
 extends SceneTree
+@warning_ignore_start("return_value_discarded")
 
 # A part tells its box without asking the drawing. tests/part_box_test.gd holds the box of a batch against the one that
 # the engine finds.

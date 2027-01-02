@@ -1617,7 +1617,7 @@ func _start_keepalive() -> void:
 		return
 	if draws_apart:
 		if not RenderingServer.frame_pre_draw.is_connected(end_render_draw_window):
-			RenderingServer.frame_pre_draw.connect(end_render_draw_window)
+			var _linked := RenderingServer.frame_pre_draw.connect(end_render_draw_window)
 	elif not AppShell.headless():
 		if not RenderingServer.frame_pre_draw.is_connected(begin_render_draw_window):
 			RenderingServer.frame_pre_draw.connect(begin_render_draw_window)
@@ -1638,8 +1638,9 @@ func _stop_keepalive() -> void:
 	_pump_mutex.unlock()
 	for row: Array in [[RenderingServer.frame_pre_draw, begin_render_draw_window], [RenderingServer.frame_post_draw, end_render_draw_window],
 			[RenderingServer.frame_pre_draw, end_render_draw_window]]:
-		if (row[0] as Signal).is_connected(row[1]):
-			(row[0] as Signal).disconnect(row[1])
+		var drawn: Signal = row[0]
+		if drawn.is_connected(row[1]):
+			drawn.disconnect(row[1])
 	if _keepalive_thread != null:
 		if _keepalive_thread.is_started():
 			_keepalive_thread.wait_to_finish()
@@ -1653,7 +1654,7 @@ func _stop_keepalive() -> void:
 # after all the nodes, and what it defers after that.
 func _open_window_last() -> void:
 	if draws_apart and _keepalive_thread != null and _will_draw():
-		get_tree().create_timer(0.0, true, false, true).timeout.connect(begin_render_draw_window, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+		var _linked := get_tree().create_timer(0.0, true, false, true).timeout.connect(begin_render_draw_window, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
 
 # Without a draw nothing would close the window again.

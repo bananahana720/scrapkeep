@@ -17,7 +17,7 @@ func _log_error(_function: String, _file: String, _line: int, code: String, rati
 	var steps := PackedStringArray()
 	for trace in traces:
 		for i in mini(trace.get_frame_count(), 4):
-			steps.append("%s:%d %s" % [trace.get_frame_file(i).get_file(), trace.get_frame_line(i), trace.get_frame_function(i)])
+			var _added := steps.append("%s:%d %s" % [trace.get_frame_file(i).get_file(), trace.get_frame_line(i), trace.get_frame_function(i)])
 	var key := "%s  %s" % [said.trim_prefix("Call to ").get_slice(" ", 0), " < ".join(steps)]
 	_lock.lock()
 	var now := Engine.get_process_frames()

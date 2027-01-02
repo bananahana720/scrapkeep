@@ -151,7 +151,10 @@ static func _mesh_of(part: GeometryInstance3D) -> Mesh:
 
 static func _unanswered(part: GeometryInstance3D) -> bool:
 	var mesh := _mesh_of(part)
-	return mesh != null and mesh.get_meta(LAYOUTS, {}).values().any(func(layout: Variant) -> bool: return layout == null)
+	if mesh == null:
+		return false
+	var known: Dictionary = mesh.get_meta(LAYOUTS, {})
+	return known.values().any(func(layout: Variant) -> bool: return layout == null)
 
 
 static func _let_go(before: float) -> void:

@@ -139,8 +139,7 @@ static func strike(parent: Node, d: Dictionary, ground := Callable(), warned: Me
 	full["live"] = true
 	light.show_zone(full, ground)
 	if d.has("ground_strike"):
-		var ends: Vector4 = light._laid[&"extent"]
-		light._start_at(maxf(ends.x, ends.y - Threat.GROUND_STRIKE_RIM))
+		light.call(&"_start_at_rim")
 	return light
 
 
@@ -259,6 +258,11 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 	set_instance_shader_parameter("open_bits", bits)
 
 
+func _start_at_rim() -> void:
+	var ends: Vector4 = _laid[&"extent"]
+	_start_at(maxf(ends.x, ends.y - Threat.GROUND_STRIKE_RIM))
+
+
 func _take_shape(other: MeshInstance3D) -> void:
 	_key = other._key
 	_reach = other._reach
@@ -266,7 +270,8 @@ func _take_shape(other: MeshInstance3D) -> void:
 	_lit = other._lit
 	mesh = other.mesh
 	transform = other.transform
-	_lay(other._laid.duplicate())
+	var laid: Dictionary[StringName, Variant] = other.get(&"_laid")
+	_lay(laid.duplicate())
 
 
 func _lay(laid: Dictionary[StringName, Variant]) -> void:

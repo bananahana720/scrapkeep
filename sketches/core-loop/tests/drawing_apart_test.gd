@@ -1,4 +1,5 @@
 extends SceneTree
+@warning_ignore_start("return_value_discarded")
 
 # With --render-thread separate the game goes on while the picture is drawn. Two things lean on when a draw begins and
 # ends: the music's second thread, which may play on only while the game's own thread stands still, and the cover over a
