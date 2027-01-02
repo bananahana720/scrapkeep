@@ -13,6 +13,7 @@
 # ROWS hash 3930617505 -> 3603685389; one new row, table_rises; every older row as it was.
 # ROWS hash 3603685389 -> 393149532; one new row, table_throw_paid; every older row as it was.
 # ROWS hash 393149532 -> 3810845373; one new row, table_piece_paid; every older row as it was.
+# ROWS hash 3810845373 -> 2882023474; one new row, ram_marked; every older row as it was.
 # PLANT --plant-unused-warden -> [voices by reference]
 extends SceneTree
 # guards: src/presentation/arena_waking_machine.gd warm_models
@@ -48,7 +49,7 @@ const DOC := "res://design-v3/research/attack-reads/ATTACK-READS.md"
 const THREAT_ROWS_HASH := 3044848514
 const FIELDS_HASH := 4081964357
 # ROWS again for the crews and the bells of a stage (sidings_laid, bells_hung).
-const ROWS_HASH := 3810845373
+const ROWS_HASH := 2882023474
 # E04 is the one enemy row whose committed lane differs from its roster row's telegraph
 # (the roster names the miniboss's leap, INSTANT).
 const ROSTER_TELEGRAPH_EXEMPT := ["E04"]

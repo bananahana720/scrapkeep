@@ -144,4 +144,3 @@ rig_spin_decay = 4.2
 rig_heat_kick = 0.28
 rig_heat_decay = 0.65
 rig_heat_tint = Color(0.32, 0.78, 0.96, 1)
-timed_ram_jumps = 3

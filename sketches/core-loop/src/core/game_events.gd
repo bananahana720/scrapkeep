@@ -75,6 +75,9 @@ signal enemy_spawned(enemy: Node3D, kind: String)
 # The player threw the machine that the ball rammed last. `enemy` is null once its wreck is all there is.
 @warning_ignore("unused_signal")
 signal machine_thrown(enemy: Node3D, from: Vector3, way: Vector3, on_beat: bool)
+# A timed shot marked a machine, or a ram set such a mark off.
+@warning_ignore("unused_signal")
+signal ram_marked(at: Vector3, set_off: bool)
 signal enemy_struck(enemy: Node3D, kind: String, force: float)
 signal shot_fired(weapon_id: String, from: Vector3, to: Vector3)
 signal special_used(special_id: String, at: Vector3)

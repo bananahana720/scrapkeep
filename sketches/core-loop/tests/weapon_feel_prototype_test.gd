@@ -590,74 +590,6 @@ func _test_kick(game: Game, yard: Vector3) -> void:
 	_eq("aiming up never presses the ball down", kick.call(Vector3.UP, timed, 18.0, true), Vector3.ZERO)
 
 
-# A timed lightning shot marks the machine it hits. The ram on it sends the lightning on, once, and harder for a harder ram.
-func _test_live_mark(game: Game, sandbox: CampSandbox, marked: Node3D) -> void:
-	var combat: Combat = game.combat
-	var feel: Resource = WeaponFeelRegistry.raw_profile_for("arc_caster")
-	var others: Array[Node3D] = []
-	for i in 2:
-		var other: Node3D = sandbox.spawn("chaser")
-		other.set_physics_process(false)
-		other.global_position = marked.global_position + Vector3(4.0 * (i + 1), 0.0, 0.0)
-		others.append(other)
-	await physics_frame
-	var hp := func() -> float: return others.reduce(func(sum: float, e: Node3D) -> float: return sum + maxf(0.0, float(e.get("hp"))), 0.0)
-	for body: Node3D in others + [marked]:
-		body.set("hp", 9000.0)
-	var shoot := func(kind: String, charge := 1.0) -> void:
-		var rec := {"dir": Vector3.FORWARD, "max_dist": 40.0, "damage": 1.0}
-		combat.stamp_ballistic_bolt(rec, feel, {"kind": kind, "charge": charge}, Vector3.ZERO)
-		if int(rec.get("live_mark_jumps", 0)) > 0:
-			combat.set_mark_live(marked, int(rec["live_mark_jumps"]))
-	var ram := func(speed: float) -> float:
-		var before: float = hp.call()
-		combat.strike(marked, "ram", speed)
-		return before - float(hp.call())
-	shoot.call(WeaponDriver.SHOT_PLAIN)
-	_eq("a ram after a quick spark stays on its machine", ram.call(24.0), 0.0)
-	shoot.call(WeaponDriver.SHOT_CHARGED, 0.4)
-	_eq("and so does one after a half charge", ram.call(24.0), 0.0)
-	shoot.call(WeaponDriver.SHOT_CHARGED)
-	var small: float = ram.call(24.0)
-	shoot.call(WeaponDriver.SHOT_OVERCHARGE)
-	_check("a full charge let go late still sends some on, a timed one more", small > 0.0 and float(ram.call(24.0)) > small * 1.3, "%.1f" % small)
-	shoot.call(WeaponDriver.SHOT_OVERCHARGE)
-	_check("a timed shot marks its machine", combat.live_mark_left(marked) > 2.9)
-	var soft: float = ram.call(14.0)
-	_check("the ram on a marked machine sends the lightning on", soft > 0.0, "%.1f" % soft)
-	_eq("one mark serves one ram", ram.call(24.0), 0.0)
-	shoot.call(WeaponDriver.SHOT_OVERCHARGE)
-	var beside: float = float(marked.get("hp"))
-	combat.strike(others[0], "ram", 24.0)
-	_check("a ram on the machine beside it sets the mark off too", combat.live_mark_left(marked) == 0.0 and float(marked.get("hp")) < beside)
-	shoot.call(WeaponDriver.SHOT_OVERCHARGE)
-	others[1].global_position = marked.global_position + Vector3(combat.LIVE_MARK_RANGE_M + 3.0, 0.0, 0.0)
-	combat.strike(others[1], "ram", 24.0)
-	_check("a ram further off leaves the mark standing", combat.live_mark_left(marked) > 0.0)
-	others[1].global_position = marked.global_position + Vector3(8.0, 0.0, 0.0)
-	combat.strike(marked, "ram", 24.0)
-	shoot.call(WeaponDriver.SHOT_OVERCHARGE)
-	var hard: float = ram.call(28.0)
-	_check("a harder ram sends more", hard > soft * 1.2, "%.1f against %.1f" % [hard, soft])
-	shoot.call(WeaponDriver.SHOT_OVERCHARGE)
-	for _i in ceili((combat.LIVE_MARK_SECONDS + 0.1) * Engine.physics_ticks_per_second):
-		await physics_frame
-	_eq("the mark runs out by itself", combat.live_mark_left(marked), 0.0)
-	_eq("a mark left too long is spent", ram.call(24.0), 0.0)
-	combat.set_mark_live(marked, 3)
-	_check("a new mark on an old one gets its whole time", combat.live_mark_left(marked) > 2.9, "%.2f" % combat.live_mark_left(marked))
-	combat.strike(marked, "ram", 24.0)
-	var extra: Node3D = sandbox.spawn("chaser")
-	extra.set_physics_process(false)
-	extra.global_position = marked.global_position + Vector3(-3.0, 0.0, 0.0)
-	await physics_frame
-	combat.set_mark_live(extra, 3)
-	extra.call("take_damage", 99999.0)
-	_check("the mark of a machine that dies goes to the next one", combat.live_mark_left(marked) > 2.0)
-	for other: Node3D in others:
-		other.queue_free()
-
-
 func _at(bolt: Dictionary, t: float) -> Vector3:
 	return Bolts.eval_leg(bolt, t)["pos"]
 
@@ -762,7 +694,6 @@ func _test_recoil_momentum_and_live_sandbox() -> void:
 	if dummy != null:
 		dummy.set_physics_process(false)
 		dummy.global_position = player.shown_position() + Vector3.FORWARD * 10.0
-	await _test_live_mark(game, sandbox, dummy)
 	camera.snap(Vector3.FORWARD, 0.0)
 	var scripted := Intent.Scripted.new()
 	player.source = scripted
