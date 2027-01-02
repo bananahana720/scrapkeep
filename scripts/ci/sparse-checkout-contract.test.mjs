@@ -227,20 +227,30 @@ function filesReadBy(workflowText, jobName, read) {
     for (const [, to] of text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'](\.[^"']+)["']/g))
       scripts.add(path.posix.join(path.posix.dirname(script), to));
     for (const [, name] of text.matchAll(/["'`]([\w./-]+\.(?:gd|json|mjs|glb|tsv))["'`]/g))
-      for (const place of PLACES) if (isFile(place + name)) files.add(path.posix.normalize(place + name));
+      for (const place of PLACES)
+        if (isFile(place + name)) files.add(path.posix.normalize(place + name));
   }
   return [...new Set([...files, ...scripts])].sort();
 }
 
-const unseenBy = (workflowText, jobName, read = (file) => readFileSync(path.join(ROOT, file), "utf8")) => {
+const unseenBy = (
+  workflowText,
+  jobName,
+  read = (file) => readFileSync(path.join(ROOT, file), "utf8"),
+) => {
   const rules = extractSparseRules(workflowText, jobName);
   return filesReadBy(workflowText, jobName, read).filter((rel) => !matchesSparseRules(rules, rel));
 };
 
 test("the model job checks out every file its scripts name, and one that is missing is caught here", () => {
   assert.deepEqual(unseenBy(workflow, "model-check"), []);
-  for (const gone of ["sketches/core-loop/src/presentation/stoker_view.gd", "scripts/lib/say-red.mjs"])
-    assert.deepEqual(unseenBy(workflow.replace(`            /${gone}\n`, ""), "model-check"), [gone]);
+  for (const gone of [
+    "sketches/core-loop/src/presentation/stoker_view.gd",
+    "scripts/lib/say-red.mjs",
+  ])
+    assert.deepEqual(unseenBy(workflow.replace(`            /${gone}\n`, ""), "model-check"), [
+      gone,
+    ]);
 });
 
 test("the test that needs every model runs in the job that has them, and only the job without them skips it", () => {
@@ -332,5 +342,17 @@ test("planted faults removing critical sparse-checkout rules are caught", () => 
       violations.some((msg) => msg.startsWith(`${jobName}:`) && expectedPattern.test(msg)),
       `expected violation for removing ${line} from ${jobName}; got ${JSON.stringify(violations)}`,
     );
+  }
+});
+
+test("each job that proves a check does it once, and the sketch lint in the job with the files it reads", () => {
+  for (const [job, half] of [
+    ["lint", "lint"],
+    ["node-tests", "node"],
+    ["godot-affected", "godot"],
+  ]) {
+    const run = `run: node scripts/prove-check.mjs --${half} --base`;
+    assert.equal(workflow.split(run).length, 2, half);
+    assert.ok(extractJobBlock(workflow, job).includes(run), job);
   }
 });

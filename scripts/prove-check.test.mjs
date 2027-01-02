@@ -264,13 +264,3 @@ test("the sketch lint is proven in the job that has every file it reads, and eve
   assert.equal(halfOf("scripts/a.test.mjs"), "node");
   assert.equal(halfOf("sketches/core-loop/tests/a_test.gd"), "godot");
 });
-
-test("each job of GitHub that proves a check is there once", () => {
-  const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
-  for (const half of ["lint", "node", "godot"])
-    assert.equal(
-      workflow.split(`run: node scripts/prove-check.mjs --${half} --base`).length,
-      2,
-      half,
-    );
-});
