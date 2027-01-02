@@ -995,6 +995,7 @@ func _held_elsewhere(row: String, event: InputEvent) -> bool:
 
 func _commit(id: String, event: InputEvent) -> void:
 	_capturing = ""
+	rows[id].accessibility_description = ""
 	var verb := verb_of(id)
 	_free_arrow(id, event)
 	if _held_elsewhere(row_of(id), event):
@@ -1143,6 +1144,10 @@ func _nudge(direction: int) -> void:
 		_step_look(id, direction, false)
 	elif rows.get(id) is VolumeRow:
 		rows[id].step(direction)
+	elif id == "back" and direction > 0:
+		focus(_reset_of(PAGES[_page_index]))
+	elif id == _reset_of(PAGES[_page_index]) and direction < 0:
+		focus("back")
 
 
 func _beside(id: String, direction: int) -> void:
