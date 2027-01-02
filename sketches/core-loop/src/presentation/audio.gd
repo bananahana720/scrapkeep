@@ -3459,6 +3459,8 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 		return false
 	if telegraph:
 		_focus()
+		if EventKinds.THREAT_ROWS.has(kind) and not _warns_far:
+			music_dsp.warn_gap()
 	if bus == "SFX":
 		_live_sfx += 1
 		_live_ranks[MixRows.rank_of(sound, telegraph)] += 1
@@ -3472,6 +3474,9 @@ const HEARD_NEAR_M := 10.0
 const HEARD_FAR_M := 45.0
 const HEARD_FAR_DB := -12.0
 const DANGER_FAR_DB := 4.0
+# An attack is warned of this much softer, and DANGER_FAR_DB more from afar, never less. It is what the engine's fade and
+# its dulling took from a sound at the ball, 9 m from the ordinary camera: a hard blow stays louder than any of them.
+const ATTACK_CAMERA_DB := 3.0
 const SPATIAL_POOL_SIZE := 16
 const SPATIAL_UNIT_M := 18.0
 const SPATIAL_MAX_M := 140.0
@@ -3597,14 +3602,18 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 		use_pitch *= Harmony.ratio(live_key())
 	var dist_adj := 0.0
 	# Without rolloff a player still fades in a line from the camera to its `max_distance`, and dulls with its level. So a
-	# warning loses up to DANGER_FAR_DB by its distance from the ball, and that fade on top. One that keeps its level
-	# loses neither. All of them keep their side.
+	# danger loses up to DANGER_FAR_DB by its distance from the ball, and that fade on top. The warning of an attack has no
+	# such fade: 110 m away it was 13 dB softer, and lost in the band. One that keeps its level loses neither. All of
+	# them keep their side.
 	var keeps := MixRows.keeps_level(sound)
-	chosen.max_distance = 0.0 if keeps else SPATIAL_MAX_M
-	chosen.attenuation_filter_db = 0.0 if keeps else SPATIAL_DULL_DB
+	var unfaded := keeps or (is_danger and EventKinds.THREAT_ROWS.has(kind))
+	chosen.max_distance = 0.0 if unfaded else SPATIAL_MAX_M
+	chosen.attenuation_filter_db = 0.0 if unfaded else SPATIAL_DULL_DB
 	if is_danger:
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 		dist_adj = _warning_distance_db(sound, at)
+		if unfaded and not keeps:
+			dist_adj -= ATTACK_CAMERA_DB
 	else:
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		chosen.unit_size = SPATIAL_UNIT_M
@@ -3634,6 +3643,8 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 		_log_gain(kind, sound, "duck", engine.clock, room)
 	if telegraph:
 		_focus()
+		if EventKinds.THREAT_ROWS.has(kind) and not _warns_far:
+			music_dsp.warn_gap()
 	if MixRows.MAKE_ROOM.has(sound):
 		_make_room(kind, sound)
 	_duck_for_sound(sound, priority)
@@ -4033,6 +4044,10 @@ func _warn_threat(node) -> void:
 	one["chief"] = Roster.is_warden_or_boss(_struck_by(threat))
 	if MixRows.COUNTDOWNS.has(row["sound"]):
 		one["lands"] = clock + LandingTimes.lands_in(threat)
+	# The mark of a blow alone knows where it lands and whether it still comes, so the last call goes by it, whoever
+	# has warned of the blow.
+	if has_pos and threat.has_method("seconds_until_hit"):
+		_warnings.expect(one)
 	var named := has_pos and _warnings.spoken_for(threat, at_pos, clock)
 	var attack_id := String(threat.get("attack_id")) if threat.get("attack_id") is String else ""
 	var warn_cue := EventKinds.attack_warn_cue(attack_id) if attack_id != "" else EventKinds.NONE
@@ -4138,7 +4153,10 @@ func _say_warning(kind: String, sound: String, at: Vector3, db: float, priority:
 	voice = _warnings.open(sound, at, one, clock, under)
 	_order_warnings()
 	voice["db"] = _warning_level(voice)
-	if not play_at(kind, at, db + float(voice["db"]), pitch, "SFX", sound, priority):
+	_warns_far = MixRows.warning_far_db(float(voice["gap"]), sound) < float(MixRows.WARNING_FAR["db"]) * 0.5
+	var sounds := play_at(kind, at, db + float(voice["db"]), pitch, "SFX", sound, priority)
+	_warns_far = false
+	if not sounds:
 		_warnings.close(voice)
 		return {}
 	voice["handle"] = _last_spatial_handle.duplicate()
@@ -4163,15 +4181,42 @@ func _warning_level(voice: Dictionary) -> float:
 	var grown := 0.0
 	if float(voice["lands"]) > 0.0:
 		grown = MixRows.countdown_db(voice["sound"], clock - float(voice["started"]), float(voice["lands"]) - float(voice["started"]))
-	return grown + MixRows.warning_place_db(voice["sound"], voice["back"], voice["beneath"], voice["near"], voice["chief"], _fight_room)
+	var place := MixRows.warning_place_db(voice["sound"], voice["back"], voice["beneath"], voice["near"], voice["chief"], _fight_room)
+	var far := MixRows.warning_far_db(float(voice["gap"]), voice["sound"])
+	if voice["chief"]:
+		far = maxf(far, float(MixRows.WARNINGS["chief_back_db"]))
+	return grown + maxf(place, 0.0) + minf(minf(place, 0.0), far)
 
 
 func warning_voices() -> Array[Dictionary]:
 	return _warnings.voices()
 
 
+var _last_call_at := -100.0
+# Set while the warning of an attack that lands far off starts: the music makes no room for that one.
+var _warns_far := false
+
+
+# The last word before a blow: see MixRows.LAST_CALL.
+func _call_strikes() -> void:
+	if ctx == null or not is_instance_valid(ctx.player):
+		return
+	var ball: Node3D = ctx.player
+	if not ball.has_method("shown_position"):
+		return
+	var where: Vector3 = ball.call("shown_position")
+	var velocity: Vector3 = ball.call("planar_velocity")
+	for at in _warnings.strikes(clock, where, velocity):
+		if clock - _last_call_at < float(MixRows.LAST_CALL["apart_s"]):
+			continue
+		const KIND := "threat_projectile"
+		if play_at(KIND, at, 0.0, 1.0, "SFX", MixRows.LAST_CALL["sound"], int(EventKinds.THREAT_ROWS[KIND]["priority"])):
+			_last_call_at = clock
+
+
 func advance_warnings(delta: float) -> void:
 	_step_releases(delta)
+	_call_strikes()
 	if _warnings.voices().is_empty():
 		return
 	_order_warnings()
