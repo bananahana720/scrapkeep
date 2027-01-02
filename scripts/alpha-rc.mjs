@@ -116,7 +116,7 @@ function inputNeeds(file, flag, what) {
   return existsSync(file) ? null : `${what} ${file} not found`;
 }
 
-export function buildPlan(args, git, { find } = {}) {
+export function buildPlan(args, git, { find, screen = screenKind() } = {}) {
   const script = (file, ...rest) => ({
     command: node,
     args: [path.join(root, "scripts", file), ...rest],
@@ -198,7 +198,7 @@ export function buildPlan(args, git, { find } = {}) {
       label: "AppImage played into the first park",
       criterion: "opens from the app menu",
       ...script("player-start.mjs", `--program=${appimage.path}`),
-      needs: appimage.needs ?? screenKind().missing,
+      needs: appimage.needs ?? screen.missing,
     },
   ];
   for (const step of plan) if (args.skip.has(step.id)) step.needs = "skipped with --skip";
@@ -584,6 +584,7 @@ export async function runAlphaRc(
     run = runProcess,
     launch = launchAppImage,
     find,
+    screen,
     log = console.log,
     outDir,
   } = {},
@@ -591,7 +592,7 @@ export async function runAlphaRc(
   const startedAt = new Date().toISOString();
   const results = [];
   if (outDir) mkdirSync(outDir, { recursive: true });
-  for (const step of buildPlan(args, git, { find })) {
+  for (const step of buildPlan(args, git, { find, screen })) {
     const base = { id: step.id, label: step.label, criterion: step.criterion };
     let result;
     if (step.needs) result = { ...base, status: "not run", note: step.needs, ms: null };

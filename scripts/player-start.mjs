@@ -37,43 +37,70 @@ export const STEPS = [
   { name: "menu", sign: /^SCRAPKEEP_MENU_READY /m, press: "Return" },
   { name: "pilot", changed: 8, press: "Return", again: true },
   { name: "park", sign: /^SCRAPKEEP_FIRST_CONTROL /m, hold: "w" },
-  { name: "driving", changed: 1 },
+  { name: "driving", moves: 4 },
 ];
 
-export const reached = (step, { log, picture, before }) =>
-  step.sign ? step.sign.test(log) : difference(picture, before) >= step.changed;
+// quirk: smoke and sparks move too, so a key counts only when it moves far more than the picture moves by itself.
+const byKey = (moved, still, least) => moved >= Math.max(least, still * 2);
+
+export const reached = (step, { log, picture, before, still }) =>
+  step.sign
+    ? step.sign.test(log)
+    : Boolean(picture) && byKey(difference(picture, before), still, step.changed);
 
 // quirk: a processor can need several seconds for one picture of a full screen.
 const SLOW_TURNS = 5;
 
-async function settled(look, wait) {
-  let last = look();
-  for (let i = 0; i < 8; i++) {
-    for (let turn = 0; turn < SLOW_TURNS; turn++) await wait();
-    const now = look();
-    if (!last || !now || difference(now, last) < 1) return now;
-    last = now;
-  }
-  return last;
+async function overTime(look, wait) {
+  const first = look();
+  for (let turn = 0; turn < SLOW_TURNS; turn++) await wait();
+  const picture = look();
+  return { picture, moved: first && picture ? difference(first, picture) : 0 };
 }
 
-export async function follow(steps, { look, log, press, hold, alive, keep, wait, deadline }) {
-  let before = null;
+async function settled(look, wait) {
+  for (let i = 0; ; i++) {
+    const seen = await overTime(look, wait);
+    if (seen.moved < 1 || i === 7) return { before: seen.picture, still: seen.moved };
+  }
+}
+
+const TRIES = 5;
+
+async function drives(step, still, look, wait) {
+  for (let i = 0; i < TRIES; i++) {
+    const { moved } = await overTime(look, wait);
+    if (byKey(moved, still, step.moves)) return true;
+  }
+  return false;
+}
+
+export async function follow(steps, hands) {
+  const { look, log, press, hold, alive, keep, wait, deadline } = hands;
+  const broken = () => {
+    const error = firstError(log(), "linux");
+    if (error) return `the game says ${error}`;
+    if (!alive()) return "the game ended before it got there";
+    return deadline() ? "not reached in time" : null;
+  };
+  let seen = { before: null, still: 0 };
   let again = null;
   for (const step of steps) {
-    for (let turn = 1; ; turn++) {
-      const error = firstError(log(), "linux");
-      if (error) return `${step.name}: the game says ${error}`;
-      if (!alive()) return `${step.name}: the game ended before it got there`;
-      if (deadline()) return `${step.name}: not reached in time`;
-      const picture = look();
-      if (picture && reached(step, { log: log(), picture, before })) break;
-      if (again && turn % AGAIN_TURNS === 0) press(again);
-      await wait();
-    }
-    before = await settled(look, wait);
-    keep(step.name);
-    if (!before || isEmptyPicture(before)) return `${step.name}: the picture is empty`;
+    if (step.moves) {
+      if (!(await drives(step, seen.still, look, wait)))
+        return `${step.name}: ${broken() ?? "the key moves nothing"}`;
+    } else
+      for (let turn = 1; !reached(step, { log: log(), picture: look(), ...seen }); turn++) {
+        const fault = broken();
+        if (fault) return `${step.name}: ${fault}`;
+        if (again && turn % AGAIN_TURNS === 0) press(again);
+        await wait();
+      }
+    seen = await settled(look, wait);
+    const fault = broken();
+    if (fault) return `${step.name}: ${fault}`;
+    keep(step.name, seen.still);
+    if (!seen.before || isEmptyPicture(seen.before)) return `${step.name}: the picture is empty`;
     if (step.press) press(step.press);
     if (step.hold) hold(step.hold);
     again = step.again ? step.press : null;
@@ -107,9 +134,11 @@ export async function playerStart(program, out, { minutes = 20, until } = {}) {
       press: screen.press,
       hold: screen.hold,
       alive: () => screen.game.exitCode === null && screen.game.signalCode === null,
-      keep: (name) => {
+      keep: (name, still) => {
         screen.save(path.join(out, `${name}.png`));
-        console.log(`${name}: reached after ${Math.round((Date.now() - started) / 1000)} s`);
+        console.log(
+          `${name}: reached after ${Math.round((Date.now() - started) / 1000)} s, moves ${still.toFixed(1)} by itself`,
+        );
       },
       wait: () => sleep(2000),
       deadline: () => Date.now() - started > minutes * 60_000,
@@ -128,11 +157,13 @@ async function main() {
   if (values.help) return console.log(HELP);
   if (!values.program) throw new Error("name the exported game with --program=<file>");
   if (process.platform !== "linux") throw new Error("this check runs on Linux only");
+  const minutes = Number(values.minutes ?? 20);
+  if (!(minutes > 0)) throw new Error("--minutes takes a number");
   await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "player-start" });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const out = path.join(REPO_ROOT, "artifacts/local/player-start", stamp);
   const fault = await playerStart(path.resolve(values.program), out, {
-    minutes: Number(values.minutes ?? 20),
+    minutes,
     until: values.until,
   });
   console.log(`player start: ${fault ? `FAIL, ${fault}` : "PASS"}\npictures: ${out}`);

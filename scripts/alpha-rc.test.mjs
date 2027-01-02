@@ -87,6 +87,7 @@ const allPass = {
   run: async () => ({ exit: 0, output: "[]" }),
   launch: async () => ({ status: "pass", note: "menu", ms: 900, output: "" }),
   find: () => null,
+  screen: { missing: null },
   log: () => {},
 };
 

@@ -67,13 +67,25 @@ async function openXvfb(size) {
   return { display: `:${number}`, close: endWithScript(() => server.kill()) };
 }
 
-const stopGroup = (child) => {
+const signalGroup = (child, signal) => {
   try {
-    process.kill(-child.pid, "SIGKILL");
+    process.kill(-child.pid, signal);
+    return true;
   } catch (error) {
     if (error.code !== "ESRCH") throw error;
+    return false;
   }
 };
+
+// quirk: gamescope needs a moment to take its screen away. This also runs while the script ends, when nothing can be awaited.
+const stopGroup = (child) => {
+  signalGroup(child, "SIGTERM");
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
+  signalGroup(child, "SIGKILL");
+};
+
+// quirk: when its X screen fails, the engine looks for a Wayland one, and without this name it finds the desktop of whoever is signed in.
+const NO_DESKTOP = "no-desktop";
 
 const launch = (command, args, { env, out, log }) => {
   const fd = openSync(log, "w");
@@ -89,7 +101,7 @@ const launch = (command, args, { env, out, log }) => {
 
 async function startInXvfb([command, ...args], { env, out, log, size }) {
   const { display, close } = await openXvfb(size);
-  const own = { ...env, DISPLAY: display };
+  const own = { ...env, DISPLAY: display, WAYLAND_DISPLAY: NO_DESKTOP };
   const { game, stop } = launch(command, args, { env: own, out, log });
   const picture = ["-window", "root"];
   return {
@@ -115,7 +127,11 @@ async function startInGamescope(command, { env, out, log, size }) {
       wrapper: "gamescope",
       args: `--backend headless -W ${width} -H ${height} -w ${width} -h ${height} -r 60 -- sh -c`
         .split(" ")
-        .concat('echo "$DISPLAY" > "$0"; exec "$@"', displayFile, command),
+        .concat(
+          `echo "$DISPLAY" > "$0"; export WAYLAND_DISPLAY=${NO_DESKTOP}; exec "$@"`,
+          displayFile,
+          command,
+        ),
     },
     env,
   );
@@ -157,7 +173,8 @@ export async function startHidden(command, options) {
   const { kind, missing } = screenKind();
   if (missing) throw new Error(missing);
   const start = kind === "gamescope" ? startInGamescope : startInXvfb;
-  const screen = await start(command, options);
+  const env = { ...options.env, PATH: process.env.PATH };
+  const screen = await start(command, { ...options, env });
   return {
     ...screen,
     press: (key) => tool("python3", keyArgs(key, false), screen.env),
