@@ -178,8 +178,7 @@ func _mind() -> void:
 	var seen := 0
 	var warn_ok := true
 	var clips: Array = []
-	while seen < 2 and frames < FRAME_CAP:
-		await physics_frame
+	while seen < 2 and frames < FRAME_CAP and await _mind_goes_on(mod):
 		frames += 1
 		if mod.attack_count > seen:
 			seen = mod.attack_count
@@ -190,8 +189,7 @@ func _mind() -> void:
 	_t.check("each committed attack plays its family warning clip", seen >= 2 and warn_ok, "attacks %s" % [clips])
 	var strike := false
 	frames = 0
-	while frames < 400 and not strike:
-		await physics_frame
+	while frames < 400 and not strike and await _mind_goes_on(mod):
 		frames += 1
 		strike = mod._dress._kit_anim.assigned_animation == "family_strike"
 	_t.check("a live hazard plays the family strike", strike, "frames %d" % frames)
@@ -204,6 +202,15 @@ func _mind() -> void:
 			and mod.warden._look.visible, "dress %s" % [mod._dress])
 	mod.exit_arena()
 	MindDress.base_path = MindDress.BASE
+
+
+# One more tick of the fight. The ball stands still and takes every blow, so its hull is filled up: a lost
+# run ends the fight and takes the dress down.
+func _mind_goes_on(mod: Node) -> bool:
+	_game.run.hp = _game.run.max_hp
+	await physics_frame
+	var body: Node = mod.get("warden")
+	return body != null and body.has_node("MindKit")
 
 
 # --- A Mind hand -------------------------------------------------------------------------

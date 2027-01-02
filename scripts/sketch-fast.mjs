@@ -1,4 +1,5 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createInterface } from "node:readline";
 import { createHash } from "node:crypto";
 import {
   cpSync,
@@ -52,7 +53,7 @@ import {
   batchTimeoutMs,
 } from "./sketch-smoke.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
-import { judgePlantRun, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
+import { isNamed, judgePlantRun, parsePlantDirectives, unreadPlant } from "./plant-lines.mjs";
 import { findLedgerXpasses, readLedger, xpassLines } from "./known-failing.mjs";
 import { parseKnownFailingTsv } from "./ledger-audit.mjs";
 import {
@@ -191,6 +192,11 @@ export const PATH_RULES = [
       "tests/dress_mds_assets_test.gd",
       "tests/dress_mdm_assets_test.gd",
     ],
+  },
+  {
+    name: "packed surface scans",
+    match: /^assets\/textures\/surfaces\//,
+    tests: ["tests/world_surface_test.gd"],
   },
   {
     // quirk: an anchor's solid boxes were measured from its model and live in a table of their own.
@@ -1001,12 +1007,17 @@ const CHECK_LABEL = /^\s*\[([^\]]+)\]/;
 const ENDED = /-> (?:PASS|FAIL)|^(?:SKIP|XFAIL|XPASS) |^(?:\s*at: |ERROR:|WARNING:|SCRIPT ERROR:)/;
 
 // quirk: what a check measured may run over several lines; its name stands on the first and "-> FAIL" on the last.
-function labelOf(lines, at) {
+function startOf(lines, at) {
   for (let i = at; i >= 0; i--) {
     if (i < at && ENDED.test(lines[i])) break;
-    const label = CHECK_LABEL.exec(lines[i]);
-    if (label) return label[1];
+    if (CHECK_LABEL.test(lines[i])) return i;
   }
+  return -1;
+}
+
+function labelOf(lines, at) {
+  const start = startOf(lines, at);
+  if (start >= 0) return CHECK_LABEL.exec(lines[start])[1];
   return lines[at].replace(/->\s*FAIL.*$/, "").trim();
 }
 
@@ -1019,6 +1030,32 @@ export function failingChecks(output) {
         .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
     ),
   ].sort();
+}
+
+const TOLD_REDS = 12;
+const TOLD_CHARS = 300;
+
+const cutMiddle = (text) =>
+  text.length <= TOLD_CHARS
+    ? text
+    : `${text.slice(0, TOLD_CHARS / 2 - 5)} ... ${text.slice(5 - TOLD_CHARS / 2)}`;
+
+// quirk: nobody can fetch a machine's own log file later, so the run's log says what each red check measured.
+export function toldReds({ output, reason }) {
+  const lines = String(output ?? "")
+    .replace(/\r/g, "")
+    .split("\n");
+  const told = new Set(
+    lines.flatMap((line, at) => {
+      if (!line.includes("-> FAIL")) return [];
+      const start = startOf(lines, at);
+      const text = lines.slice(start < 0 ? at : start, at + 1).map((part) => part.trim());
+      return [cutMiddle(text.join(" "))];
+    }),
+  );
+  if (told.size === 0) return [cutMiddle(`no check is red: ${reason}`)];
+  const rest = told.size - TOLD_REDS;
+  return [...told].slice(0, TOLD_REDS).concat(rest > 0 ? [`and ${rest} more`] : []);
 }
 
 // quirk: a test prints what its child games printed; its own verdict comes last and counts its own checks only.
@@ -1701,6 +1738,51 @@ export function createBatchCollector(tests, collectorOptions = {}) {
   };
 }
 
+const STARTS_PROGRAMS = /\bOS\.(?:create_process|create_instance|execute\w*)\b/;
+const SHARED_ENDING = /\bquit\(\w+\.verdict\(\)\)/;
+const GAME_FILE = /res:\/\/((?:tests|tools)\/[\w/]+\.gd)/g;
+
+// quirk: with the ending of tests/support/t.gd one red check is enough for a red run, so a red check settles it.
+// quirk: a program that a test started would live on when the test is killed.
+export function redCheckSettlesIt(sketchDir, test) {
+  const own = sourceOf(sketchDir, test);
+  if (!own.includes("support/t.gd") || !SHARED_ENDING.test(own) || plantedScriptErrors(own))
+    return false;
+  const seen = new Set([test]);
+  for (const rel of seen) {
+    const source = sourceOf(sketchDir, rel);
+    if (STARTS_PROGRAMS.test(source)) return false;
+    for (const [, next] of source.matchAll(GAME_FILE))
+      if (existsSync(path.join(sketchDir, next))) seen.add(next);
+  }
+  return true;
+}
+
+const CAUGHT_LINES = 60;
+const CAUGHT_GRACE_MS = 500;
+
+// quirk: a planted run has given its answer once every check it names is red.
+// quirk: what the fault breaks later, a script error, a crash or a hang, no longer counts against the plant.
+// quirk: the short wait lets a script error that came with the red still count.
+export function stopWhenCaught(child, checks) {
+  let stopped = false;
+  const red = [];
+  const recent = [];
+  let wait = null;
+  createInterface({ input: child.stdout }).on("line", (line) => {
+    recent.push(line);
+    if (recent.length > CAUGHT_LINES) recent.shift();
+    if (wait || !line.includes("-> FAIL")) return;
+    red.push(labelOf(recent, recent.length - 1));
+    if (!checks.every((check) => red.some((name) => isNamed(check, name)))) return;
+    wait = setTimeout(() => {
+      stopped = child.exitCode === null && child.signalCode === null && child.kill("SIGKILL");
+    }, CAUGHT_GRACE_MS);
+  });
+  child.on("close", () => clearTimeout(wait));
+  return () => stopped;
+}
+
 export function runGodot(
   sketchDir,
   test,
@@ -1708,6 +1790,7 @@ export function runGodot(
   onChild = () => {},
   fixedFps = null,
   userArgs = [],
+  named = [],
 ) {
   return new Promise((resolve) => {
     const started = Date.now();
@@ -1726,6 +1809,10 @@ export function runGodot(
     onChild(child);
     const planted = plantedFor(sketchDir, test);
     const scriptFailed = stopOnScriptError(child, planted);
+    const caught =
+      named.length > 0 && redCheckSettlesIt(sketchDir, test)
+        ? stopWhenCaught(child, named)
+        : () => false;
     const collector = createOutputCollector();
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
@@ -1741,7 +1828,7 @@ export function runGodot(
       running.delete(child);
       rmSync(dataHome, { recursive: true, force: true });
       const output = settleScriptErrors(collector.finish(), planted, timedOut);
-      const exit = scriptFailed() ? 1 : code;
+      const exit = scriptFailed() || (signal === "SIGKILL" && caught()) ? 1 : code;
       const verdict = judge({ test: "res://" + test, status: exit, output });
       const reason =
         exit === null && !timedOut && child.killedByLane !== true
@@ -3066,6 +3153,7 @@ async function runMain(registerCleanup) {
           `  log of this red run of ${run.test} not written (${error.message}); the verdict still stands`,
         );
       }
+      for (const line of toldReds({ output, reason: run.reason })) log(`  red in ${key}: ${line}`);
       receipt.failed_runs.push(kept);
     });
   const limitFor = (test) =>
@@ -3315,7 +3403,15 @@ async function runMain(registerCleanup) {
     }
   }
   const judgePlant = async (job) => {
-    const run = await runGodot(sketchDir, job.test, limitFor(job.test), undefined, null, job.args);
+    const run = await runGodot(
+      sketchDir,
+      job.test,
+      limitFor(job.test),
+      undefined,
+      null,
+      job.args,
+      job.checks,
+    );
     const judged = judgePlantRun(run, job.checks);
     if (!shouldStop())
       log(
@@ -3466,6 +3562,7 @@ async function runMain(registerCleanup) {
           undefined,
           null,
           job.args,
+          job.checks,
         );
         row.was_dead = !judgePlantRun(run, job.checks).caught;
         log(
