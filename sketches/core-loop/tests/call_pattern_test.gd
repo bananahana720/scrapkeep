@@ -25,7 +25,7 @@ class Straight:
 	func _bars(figure: String, at: Vector2, way: Vector2, speed: float, beat_s: float) -> Array[Phrase.Bar]:
 		var out: Array[Phrase.Bar] = []
 		for bar in super(figure, at, way, speed, beat_s):
-			out.append(Phrase.row(bar.at, way, 0.0, bar.raise_s, bar.meet_s, {}))
+			out.append(Phrase.row(bar.at, way, 0.0, bar.raise_s, bar.meet_s))
 		return out
 
 

@@ -118,7 +118,7 @@ static func gaps(how_many: int, dice: RandomNumberGenerator) -> PackedFloat32Arr
 	return out
 
 
-static func row(at: Vector2, way: Vector2, gap: float, raise_s: float, meet_s: float, missing: Dictionary) -> Bar:
+static func row(at: Vector2, way: Vector2, gap: float, raise_s: float, meet_s: float) -> Bar:
 	var bar := Bar.new()
 	bar.at = at
 	bar.way = way
@@ -130,23 +130,18 @@ static func row(at: Vector2, way: Vector2, gap: float, raise_s: float, meet_s: f
 	# From each edge of the gap outward, so that the gap is as wide as it says.
 	for hand: float in [-1.0, 1.0]:
 		var x := gap + hand * (GAP_HALF_M + PLATE_HALF_M)
-		var first := true
+		var step := 0
+		# Only the side the ball comes from is counted: a helper that is rammed opens the way on that side.
+		var counts := hand == -signf(gap)
 		while absf(x) <= ROW_HALF_M + PLATE_HALF_M * 0.5:
-			var place := column_of(x)
-			if not missing.has(place):
-				bar.add(side * x, side, PLATE_HALF_M, moves, POST_HIGH_M if first else PLATE_HIGH_M, place)
-			first = false
+			bar.add(side * x, side, PLATE_HALF_M, moves, POST_HIGH_M if step == 0 else PLATE_HIGH_M, step if counts else -1)
+			step += 1
 			x += hand * PLATE_HALF_M * 2.0
 	return bar
 
 
-# The eight places a small machine can carry, four metres each.
-static func column_of(x: float) -> int:
-	return clampi(floori((x + ROW_HALF_M) / 4.0), 0, 7)
-
-
 # A ring that opens out from the caller, with three ways through. One lies beside the line to the ball.
-static func ring(at: Vector2, to_ball: Vector2, gap: float, raise_s: float, meet_s: float, missing: Dictionary) -> Bar:
+static func ring(at: Vector2, to_ball: Vector2, gap: float, raise_s: float, meet_s: float) -> Bar:
 	var bar := Bar.new()
 	bar.kind = "ring"
 	bar.at = at
@@ -161,13 +156,12 @@ static func ring(at: Vector2, to_ball: Vector2, gap: float, raise_s: float, meet
 	for i in RING_PIECES:
 		var angle := from + (i + 0.5) * step
 		var nearest := absf(angle_difference(angle, from + roundf((angle - from) / (TAU / RING_WAYS)) * TAU / RING_WAYS))
-		var place := floori(i * 8.0 / RING_PIECES)
-		if nearest < way_half + step * 0.5 or missing.has(place):
+		if nearest < way_half + step * 0.5:
 			continue
 		var out := Vector2.from_angle(angle)
 		var post := nearest < way_half + step * 1.5
 		var half_m := RING_FROM_M * tan(step * 0.5)
-		bar.add(out * RING_FROM_M, out.orthogonal(), half_m, out * ROW_MPS, POST_HIGH_M if post else PLATE_HIGH_M, place, ROW_MPS * tan(step * 0.5))
+		bar.add(out * RING_FROM_M, out.orthogonal(), half_m, out * ROW_MPS, POST_HIGH_M if post else PLATE_HIGH_M, -1, ROW_MPS * tan(step * 0.5))
 	return bar
 
 
@@ -186,19 +180,19 @@ static func gate(at: Vector2, way: Vector2, gap: float, turn: float, raise_s: fl
 	while x < GATE_HALF_M:
 		var far := absf(absf(x) - absf(gap))
 		if far >= GAP_HALF_M + PLATE_HALF_M * 0.9:
-			bar.add(side * x, side, PLATE_HALF_M, Vector2.ZERO, POST_HIGH_M if far < GAP_HALF_M + PLATE_HALF_M * 2.9 else PLATE_HIGH_M, column_of(x))
+			bar.add(side * x, side, PLATE_HALF_M, Vector2.ZERO, POST_HIGH_M if far < GAP_HALF_M + PLATE_HALF_M * 2.9 else PLATE_HIGH_M, -1)
 		x += PLATE_HALF_M * 2.0
 	return bar
 
 
 # The rows of one call, for a ball at `ball` that rolls `speed` along `way`. `hand` of -1 mirrors them.
-static func rows(ball: Vector2, way: Vector2, speed: float, beat_s: float, dice: RandomNumberGenerator, missing := {}, most := MOST_ROWS, hand := 1.0) -> Array[Bar]:
+static func rows(ball: Vector2, way: Vector2, speed: float, beat_s: float, dice: RandomNumberGenerator, most := MOST_ROWS, hand := 1.0) -> Array[Bar]:
 	var out: Array[Bar] = []
 	var lanes := gaps(most, dice)
 	for i in most:
 		var meet_s := meets(i, speed, beat_s)
 		var stands_s := STANDS_BEATS * beat_s
-		out.append(row(ball + way * (speed * meet_s + ROW_MPS * stands_s), way, lanes[i] * hand, meet_s - stands_s, meet_s, missing))
+		out.append(row(ball + way * (speed * meet_s + ROW_MPS * stands_s), way, lanes[i] * hand, meet_s - stands_s, meet_s))
 	return out
 
 
@@ -213,6 +207,6 @@ static func own_row(at: Vector2, way: Vector2, raise_s: float) -> Bar:
 	var side := way.orthogonal()
 	var x := -OWN_HALF_M + PLATE_HALF_M
 	while x < OWN_HALF_M:
-		bar.add(side * x, side, PLATE_HALF_M, way * OWN_MPS, PLATE_HIGH_M, column_of(x))
+		bar.add(side * x, side, PLATE_HALF_M, way * OWN_MPS, PLATE_HIGH_M, -1)
 		x += PLATE_HALF_M * 2.0
 	return bar

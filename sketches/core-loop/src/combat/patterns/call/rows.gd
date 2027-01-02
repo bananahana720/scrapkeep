@@ -10,9 +10,11 @@ const BALL_R := 0.9
 const THICK_M := 0.2
 # A row that the ball has passed by this much goes down. Nothing comes from behind.
 const PAST_M := 3.0
+# Less than this ahead is a question of touch and not of sight.
+const SOON_S := 0.2
 const SINK_S := 0.35
-const LASTS_S := 6.0
-const LAST_RING_S := 9.0
+# So long after its moment it goes down. Who braked or hit a wall is not run over by it later.
+const LATE_S := 1.2
 
 var bars: Array[Phrase.Bar] = []
 var clock := 0.0
@@ -22,7 +24,7 @@ var _next_id := 1
 func add(bar: Phrase.Bar) -> void:
 	bar.id = _next_id
 	_next_id += 1
-	bar.ends_s = bar.raise_s + (Phrase.OWN_LASTS_S if bar.mine else LASTS_S if bar.kind == "row" else LAST_RING_S)
+	bar.ends_s = bar.raise_s + Phrase.OWN_LASTS_S if bar.mine else bar.meet_s + LATE_S
 	bars.append(bar)
 
 
@@ -89,9 +91,21 @@ func dangers(within_s: float) -> Array[Danger]:
 			# A ring bends and a gate turns, so there each plate is a stretch of its own.
 			if bar.kind == "row" and next < bar.off.size() and bar.gone[next] == 0 and bar.off[i].distance_to(bar.off[next]) < bar.half[i] * 2.0 + 0.1:
 				continue
-			out.append(_stretch(bar, run, i))
+			out.append(_turning(bar, i) if bar.turn != 0.0 and within_s > SOON_S and clock < bar.meet_s else _stretch(bar, run, i))
 			run = -1
 	return out
+
+
+# Who looks ahead at a gate judges where its plates will stand when the ball is there, and not the line they move on now.
+func _turning(bar: Phrase.Bar, i: int) -> Danger:
+	var one := _stretch(bar, i, i)
+	var line := bar.tangent(i, bar.meet_s) * bar.half_at(i, bar.meet_s)
+	var now := bar.centre(i, clock)
+	var moves := (bar.centre(i, bar.meet_s) - now) / (bar.meet_s - clock)
+	one.a = Vector3(now.x - line.x, one.a.y, now.y - line.y)
+	one.b = Vector3(now.x + line.x, one.b.y, now.y + line.y)
+	one.velocity = Vector3(moves.x, 0.0, moves.y)
+	return one
 
 
 func _stretch(bar: Phrase.Bar, from: int, to: int) -> Danger:
@@ -104,6 +118,9 @@ func _stretch(bar: Phrase.Bar, from: int, to: int) -> Danger:
 	b += line * bar.half_at(to, clock)
 	var t := maxf(0.0, clock - bar.raise_s)
 	var moves := bar.velocity((from + to) >> 1, clock)
+	# It waits until its row is called, and whoever reads it reckons from now on. So it is told as far back as it will be late.
+	a -= moves * maxf(0.0, bar.raise_s - clock)
+	b -= moves * maxf(0.0, bar.raise_s - clock)
 	var one := Danger.make(bar.id * 64 + from, Vector3(a.x, bar.ground[from] + bar.climbs[from] * t, a.y), Vector3(b.x, bar.ground[to] + bar.climbs[to] * t, b.y),
 		THICK_M, Vector3(moves.x, 0.0, moves.y))
 	one.height = bar.tall[from] if from == to else Phrase.PLATE_HIGH_M

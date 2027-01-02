@@ -19,8 +19,10 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const SOURCE := "call_row"
 # What a row costs is the damage rule's to say. This only tells it that it is a blow and no push.
 const BLOW := 1.0
+const FLIES_M := 4.0
 const FAR_M := 130.0
-const AHEAD_DOT := 0.3
+# Who calls stands ahead, so that the way through leads to it.
+const AHEAD_DOT := 0.8
 const ROLLS_MPS := 8.0
 const AGAIN_S := 0.6
 const STOLEN_S := 3.5
@@ -28,6 +30,8 @@ const MOST_STOLEN := 5
 # A thrown machine tears out the plates this near to its way.
 const TEARS_M := 3.2
 const CARRIERS := 3
+# So many plates beside the way through go down with each helper that is rammed, so there is one way and it is wider.
+const OPENS := 2
 const OWN_BLOW_MPS := 24.0
 # Steeper than this from the ball's ground to a plate's, and that plate is left out.
 const STEEP_M := 4.0
@@ -53,7 +57,7 @@ var _field: PatternField
 var _combat: Node
 var _caller: Node3D
 var _carriers := {}
-var _missing := {}
+var _opened := 0
 var _playing := false
 var _wait := 0.0
 var _ends := 0.0
@@ -173,6 +177,9 @@ func _call() -> bool:
 	var where: Vector3 = ball.call()
 	var moves: Vector3 = velocity.call()
 	var at := _flat(where)
+	# Who flies high lands later and somewhere else than the sums say, so nobody calls until the ball is nearly down.
+	if where.y - float(ground.call(where.x, where.z)) > FLIES_M:
+		return false
 	var rolls := _flat(moves)
 	var speed := rolls.length()
 	var way := rolls.normalized()
@@ -185,7 +192,7 @@ func _call() -> bool:
 			speed = maxf(0.0, rolls.dot(way))
 		dice.seed = hash([count, roundi(at.x), roundi(at.y)])
 	_carriers.clear()
-	_missing.clear()
+	_opened = 0
 	var beat_s := _beat_s()
 	var figure := String(figures[count % figures.size()])
 	var bars := _bars(figure, at, way, speed, beat_s)
@@ -225,7 +232,7 @@ func _bars(figure: String, at: Vector2, way: Vector2, speed: float, beat_s: floa
 	for hand: float in [1.0, -1.0]:
 		dice.state = keep
 		var out: Array[Phrase.Bar] = []
-		for bar: Phrase.Bar in Phrase.rows(at, way, speed, beat_s, dice, _missing, Phrase.MOST_ROWS, hand):
+		for bar: Phrase.Bar in Phrase.rows(at, way, speed, beat_s, dice, Phrase.MOST_ROWS, hand):
 			if not _reaches(at, bar, speed):
 				break
 			out.append(bar)
@@ -247,7 +254,7 @@ func _ring(at: Vector2, way: Vector2, speed: float, beat_s: float) -> Phrase.Bar
 	var beside := (at + way * speed * meet_s - middle)
 	# Its ways are a plate wider than those of a row, for a ring has no half plates, so they lie that much farther off.
 	var gap := (Phrase.FIRST_OFF_M + Phrase.PLATE_HALF_M * 2.0) * (1.0 if dice.randf() < 0.5 else -1.0)
-	return Phrase.ring(middle, beside, gap, raise_s, meet_s, _missing)
+	return Phrase.ring(middle, beside, gap, raise_s, meet_s)
 
 
 static func rolls_at(to: Vector2, way: Vector2, speed: float) -> float:
@@ -304,7 +311,7 @@ func _pick(at: Vector2, way: Vector2, speed: float) -> Node3D:
 	return best
 
 
-# Small machines near by each carry one place of the rows. Ram one, and that place stays empty.
+# Small machines near by help to hold the rows up. Ram one, and the way through gets wider in all of them.
 func _hand_out_plates(at: Vector2) -> void:
 	var near: Array[EnemyBase] = []
 	for one: Node3D in _field.get_tree().get_nodes_in_group("enemy"):
@@ -313,7 +320,7 @@ func _hand_out_plates(at: Vector2) -> void:
 			near.append(enemy)
 	near.sort_custom(func(a: EnemyBase, b: EnemyBase) -> bool: return _flat(a.global_position).distance_squared_to(at) < _flat(b.global_position).distance_squared_to(at))
 	for i in mini(CARRIERS, near.size()):
-		_carriers[near[i].get_instance_id()] = [1, 4, 6][i]
+		_carriers[near[i].get_instance_id()] = i
 	sign_of.hand_out(_carriers)
 
 
@@ -325,13 +332,13 @@ func _watch_carriers() -> void:
 
 
 func _lose_place(id: int) -> void:
-	var place: int = _carriers[id]
 	var _gone: bool = _carriers.erase(id)
+	_opened += 1
 	for bar in rows.bars:
 		if bar.mine or bar.kind != "row":
 			continue
 		for i in bar.off.size():
-			if bar.column[i] == place:
+			if bar.column[i] >= 0 and bar.column[i] < _opened * OPENS:
 				_tear(bar, i)
 	if sign_of != null:
 		sign_of.hand_out(_carriers)

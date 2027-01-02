@@ -3,6 +3,7 @@ extends SceneTree
 # own dangers() and throws on the beat, or with --hand=dodge only stays clear. Prints one line per event and a tally.
 #   godot --headless --fixed-fps 60 --path . -s tests/support/call_trial.gd -- --table=park --tune=patterns.system=1 \
 #     --scene=yard|park|boss --hand=ram|dodge --speed=30 --seconds=60 [--film=<folder> --from=5 --to=25 --every=4]
+#     [--seed=<turns where the yard's machines stand>] [--boost=mid: a boost after each row]
 # Needs its own save folder, as every start of the engine does.
 
 const Game := preload("res://src/game.gd")
@@ -22,6 +23,7 @@ const Flow := preload("res://src/core/flow.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const PatternField := preload("res://src/combat/patterns/pattern_field.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const Phrase := preload("res://src/combat/patterns/call/phrase.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
 
@@ -46,6 +48,7 @@ var hurt := 0.0
 var hits := {}
 var thrown := [0, 0]
 var rammed := 0
+var _rammed_at := -9.0
 var _said := {}
 
 
@@ -100,6 +103,8 @@ func _run() -> void:
 	var from := float(_word("from", "0"))
 	var to := float(_word("to", "0"))
 	var every := int(_word("every", "4"))
+	var turn := float(_word("seed", "0"))
+	var mid_boost := _word("boost", "no") == "mid"
 	if film != "none":
 		RenderingServer.render_loop_enabled = false
 	# Without a speaker no song keeps time. This beat has the tempo of the first park's.
@@ -129,6 +134,7 @@ func _run() -> void:
 	var next_pack := 0.0
 	var boosted := -9.0
 	var ringing := 0.0
+	var faced := 0.0
 	var tick := 0
 	var shot := 0
 	var longest := 0
@@ -139,7 +145,7 @@ func _run() -> void:
 		var foes := get_nodes_in_group("enemy").filter(func(one: Node3D) -> bool: return not one.has_method("is_dead") or not one.call("is_dead"))
 		if scene == "yard" and foes.size() < PACK and clock > next_pack:
 			next_pack = clock + 1.0
-			var angle := clock * 2.4
+			var angle := clock * 2.4 + turn
 			var land: Vector3 = terrain.call("drop_point", YARD_MIDDLE.x + sin(angle) * 45.0, YARD_MIDDLE.z + cos(angle) * 45.0, 2.0)
 			var _one := combat.spawn_enemy(["chaser", "lobber"][int(clock) % 2], land)
 		if scene == "park" and tick == roundi(20.0 / dt):
@@ -149,7 +155,17 @@ func _run() -> void:
 		var way := (goal - at).slide(Vector3.UP).normalized()
 		if way.length() < 0.5:
 			way = Vector3.FORWARD
+		# While rows come it squares up to them and steers to the side, as a hand does, unless who plays is near enough to ram.
+		if system != null and (hand == "dodge" or goal.distance_to(at) > speed * 0.5):
+			for bar: Phrase.Bar in system.rows.bars:
+				if bar.kind == "row" and not bar.mine and system.rows.clock < bar.meet_s:
+					way = Vector3(bar.way.x, 0.0, bar.way.y)
+					break
 		camera.yaw = lerp_angle(camera.yaw, atan2(-way.x, -way.z), 0.12)
+		# It remembers where it is going as metres to the right, and that means another place once it has turned.
+		if absf(angle_difference(camera.yaw, faced)) > 0.05:
+			faced = camera.yaw
+			reader = Reader.new()
 		way = Vector3.FORWARD.rotated(Vector3.UP, camera.yaw)
 		var move := Vector2(0.0, 1.0)
 		if system != null and not system.dangers(2.0).is_empty():
@@ -160,6 +176,10 @@ func _run() -> void:
 		if clock - boosted > 1.5 and player.planar_velocity().length() < speed:
 			boosted = clock
 			source.press = {"boost_pressed": true}
+		if mid_boost and system != null and boosted < clock - 0.5 and system.rows.bars.any(func(bar: Phrase.Bar) -> bool: return not bar.mine and absf(system.rows.clock - bar.meet_s) < 0.1):
+			boosted = clock
+			source.press = {"boost_pressed": true}
+			_say("boost in the phrase")
 		ringing = ringing + dt if combat.machine_throw.ringing != null else 0.0
 		if ringing > 0.2 and MusicBeat.on_time():
 			source.press = {"fire_pressed": true}
@@ -208,7 +228,7 @@ func _listen() -> void:
 	var _a := events.player_hit.connect(func(amount: float, source: String) -> void:
 		hurt += amount
 		hits[source] = int(hits.get(source, 0)) + 1
-		_say("hit by %s, %.0f" % [source, amount]))
+		_say("hit by %s, %.0f, %.2f s after a ram" % [source, amount, clock - _rammed_at]))
 	var _b := events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int) -> void:
 		killed += 1
 		_say("beaten %s" % kind))
@@ -216,7 +236,9 @@ func _listen() -> void:
 		thrown[int(on_beat)] += 1
 		_say("thrown, on the beat %s" % on_beat))
 	var _d := events.enemy_struck.connect(func(_one: Node3D, kind: String, _force: float) -> void:
-		rammed += int(kind == "ram"))
+		if kind == "ram":
+			rammed += 1
+			_rammed_at = clock)
 
 
 func _watch(system: CallSystem) -> void:
