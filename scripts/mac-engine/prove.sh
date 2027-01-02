@@ -2,7 +2,8 @@
 # Keeps the graphics card late on purpose and reads back every mesh that was sent meanwhile, in both engines by turns.
 #   scripts/mac-engine/prove.sh <new folder> [RUNS]
 # It ends well when the card was late in every run and the mended engine lost nothing. How often the engine as it is loses
-# something is the other half of the answer. card_failed above 0: the system stopped the work itself, so that run says nothing.
+# something is the other half of the answer. card_failed above 0: the system stopped the work itself, so that run says nothing. Only the
+# mended engine reports that; it stands in for the other one, which gets the same work.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); mkdir "$1"; out=$(cd "$1" && pwd); runs=${2:-10}
 engines=$HOME/.cache/scrapkeep-engine/mac; bad=0
@@ -15,6 +16,7 @@ for run in $(seq "$runs"); do
     waits=$(count 'timeout waiting for fence'); failed=$(count 'Metal command buffer failed')
     echo "$engine $run: $(grep '^PROOF' "$log" || echo 'no answer') waits=$waits card_failed=$failed" | tee -a "$out/results.txt"
     [ "$waits" -gt 0 ] || { echo "  the card was not late, this run proves nothing" | tee -a "$out/results.txt"; bad=1; }
+    [ "$failed" = 0 ] || bad=1
     [ "$engine" = godot-as-it-is ] || grep -q '^PROOF lost: 0 of [0-9]* meshes from loader threads, 0 of ' "$log" || bad=1
   done
 done
