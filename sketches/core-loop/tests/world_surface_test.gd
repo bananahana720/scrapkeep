@@ -99,16 +99,18 @@ func _initialize() -> void:
 # Read from the first 30 bytes of each WebP (VP8X: width and height less one, 24 bits each), so no scan is loaded.
 func _check_scan_sizes() -> void:
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SCANS))
-	t.check("surfaces.json has stacks", not table.stacks.is_empty())
-	for stack: String in table.stacks:
+	var stacks: Dictionary = table.stacks
+	var sizes: Dictionary = table.sizes
+	var _some := t.check("surfaces.json has stacks", not stacks.is_empty())
+	for stack: String in stacks:
 		for kind: String in ["_ah.webp", "_nr.webp"]:
 			var path := SCANS.get_base_dir().path_join(stack + kind)
 			var head := FileAccess.open(path, FileAccess.READ).get_buffer(30)
 			var sheet := Vector2(head.decode_u32(23) >> 8, head.decode_u32(26) >> 8) + Vector2.ONE
 			var slices := ConfigFile.new()
-			slices.load(path + ".import")
+			var _read := slices.load(path + ".import")
 			var grid := Vector2(slices.get_value("params", "slices/horizontal"), slices.get_value("params", "slices/vertical"))
-			t.eq("%s has layers of the size surfaces.json gives it" % path.get_file(), sheet / grid, Vector2.ONE * table.sizes.get(stack, table.size))
+			var _same := t.eq("%s has layers of the size surfaces.json gives it" % path.get_file(), sheet / grid, Vector2.ONE * sizes.get(stack, table.size))
 
 
 # A fixed level is another number of pixels once a stack changes size. 0 is the whole scan, 12 always ends at the last level.
@@ -123,8 +125,8 @@ func _check_scan_levels() -> void:
 					levels += 1
 					if found.get_string(2).to_float() > 0.0 and found.get_string(2).to_float() < 12.0:
 						fixed.append("%s: %s" % [file, found.get_string()])
-	t.check("shaders that read a scan at a level of their own are found", levels > 0, "%d" % levels)
-	t.eq("none reads a scan at a level that hangs on its size", fixed, [])
+	var _found := t.check("shaders that read a scan at a level of their own are found", levels > 0, "%d" % levels)
+	var _none := t.eq("none reads a scan at a level that hangs on its size", fixed, [])
 
 
 # A shader that fails to compile has no uniforms, so one is added to each to ask for.
