@@ -51,6 +51,9 @@ var _own := true
 # Leaves the park's own machines at their posts.
 var _posts := false
 var _kinds: Array[String] = []
+var _only: Array[String] = []
+# Round a ball that stands the machines book their blows and crowd closer.
+var _still := false
 var _out := ""
 var _recording := false
 # With -d before --script: what each function took while counting, printed by the engine's own debugger.
@@ -78,6 +81,8 @@ func _initialize() -> void:
 			"--fire": _fire = true
 			"--mixed": _own = false
 			"--posts": _posts = true
+			"--still": _still = true
+			"--kinds": _only.assign(value.split(","))
 			"--hz": Engine.physics_ticks_per_second = int(value)
 			"--no-music": _music = false
 			"--profile": _profile = true
@@ -189,6 +194,8 @@ func _run() -> void:
 		var director: Director = _game.world.director
 		for pack: Dictionary in director.authored:
 			_kinds.append_array(PackMuster.cast(pack["kinds"], director.world, director.dial_stage))
+	if not _only.is_empty():
+		_kinds.assign(_only)
 	print("KINDS park %d: %s" % [_stage, " ".join(_kinds)])
 	if not _music:
 		# Without a sound card the music is mixed in script, which no player pays for.
@@ -257,7 +264,7 @@ func _run() -> void:
 
 func _one_tick(hands: Intent.Scripted, home: Vector3, i: int) -> void:
 	var turn := TAU * float(i % TURN_TICKS) / TURN_TICKS
-	hands.hold = {"move": Vector2(cos(turn), sin(turn)) * 0.35, "fire_held": _fire}
+	hands.hold = {"move": Vector2(cos(turn), sin(turn)) * (0.0 if _still else 0.35), "fire_held": _fire}
 	await physics_frame
 	_game.run.hp = _game.run.max_hp
 	var ball: Vector3 = _game.player.ball_position()
