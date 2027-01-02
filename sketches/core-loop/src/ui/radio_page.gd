@@ -103,8 +103,8 @@ static func reading(profile, radio) -> Dictionary:
 
 func refresh(profile, radio) -> void:
 	var read := reading(profile, radio)
-	for b in _tape_buttons:
-		b.queue_free()
+	# Out of the row at once: for a frame with both sets the page would be too wide for the player's text size.
+	PageShell.clear_children(_tapes)
 	_tape_buttons.clear()
 	for i in radio.mixtapes.size():
 		var b := ChoiceButton.new("tape_%d" % i, "key_%d" % (i + 1), String(radio.mixtapes[i]["name"]))
