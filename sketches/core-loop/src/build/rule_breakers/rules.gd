@@ -73,7 +73,8 @@ func keep_hold(list: Array[Node3D]) -> void:
 	var through: ExceptionHold = _ctx.player.exceptions
 	for enemy in list:
 		if not through.holding(enemy) or through.releasing(enemy):
-			(_holders.get(enemy.get_instance_id(), []) as Array).erase(OTHERS)
+			var by: Array = _holders.get(enemy.get_instance_id(), [])
+			by.erase(OTHERS)
 			_ctx.player.hold_ahead(enemy)
 
 
