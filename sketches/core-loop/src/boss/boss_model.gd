@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -106,7 +107,7 @@ static func player_of(root: Node) -> AnimationPlayer:
 
 
 static func hide_primitive(mesh: GeometryInstance3D) -> void:
-	mesh.layers = 0
+	PictureLayers.put(mesh, 0)
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -313,7 +314,7 @@ static func clear_around(views: Array, eye: Vector3, near := 3.0, widest := 14.0
 				and box.grow(near / size.x).has_point(view.global_transform.affine_inverse() * eye)
 		if inside and view.layers != 0:
 			view.set_meta("drawn_layers", view.layers)
-			view.layers = 0
+			PictureLayers.put(view, 0)
 		elif not inside:
 			_draw_again(view)
 
@@ -330,7 +331,7 @@ static func _draw_again(view: MeshInstance3D) -> void:
 	if not view.has_meta("drawn_layers"):
 		return
 	if view.layers == 0:
-		view.layers = view.get_meta("drawn_layers")
+		PictureLayers.put(view, view.get_meta("drawn_layers"))
 	view.remove_meta("drawn_layers")
 
 

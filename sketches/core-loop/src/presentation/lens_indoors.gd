@@ -4,6 +4,8 @@ extends RefCounted
 # player would see its dark inside or a bare wall and not the ball. So such a building is not drawn, as rock is not
 # drawn from behind. Its shadow stays. The lens, the aim and what is solid stay as they are.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
+
 const WORLD_BIT := 1
 # Smaller than this it is a thing the lens looks past, larger than this no single building.
 const LEAST := Vector3(3.0, 2.5, 3.0)
@@ -57,7 +59,7 @@ func show_all() -> void:
 	for row: Array in _views:
 		if is_instance_valid(row[0]):
 			(row[0] as GeometryInstance3D).cast_shadow = row[1]
-			(row[0] as GeometryInstance3D).layers = row[2]
+			PictureLayers.put((row[0] as GeometryInstance3D), row[2])
 	_views.clear()
 	_hidden = {}
 
@@ -71,7 +73,7 @@ func _hide(found: Dictionary) -> void:
 		_views.append([view, view.cast_shadow, view.layers])
 		# A piece without a shadow must not get one now, so it leaves every layer.
 		if view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			view.layers = 0
+			PictureLayers.put(view, 0)
 		else:
 			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
