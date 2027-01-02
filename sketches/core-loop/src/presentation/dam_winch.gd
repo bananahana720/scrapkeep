@@ -631,8 +631,9 @@ func burst(at: Vector3) -> void:
 
 
 # A blow that counts and leaves him hanging: the `n`th piece goes, and the headlamp on that shoulder with it.
-func tear(n: int, velocity: Vector3) -> void:
-	_torn.tear(n, velocity)
+# `line` is the share of a fine line the blow comes from.
+func tear(n: int, velocity: Vector3, line := 0.0) -> void:
+	_torn.tear(n, velocity, line)
 	_shutter.scale = Vector3(Torn.SLATS_LEFT, Torn.SLATS_LEFT, 1.0)
 	var shoulder := 1 if _torn.SIDE[n] < 90.0 else 0
 	for part: Node3D in _lamps[shoulder]:
