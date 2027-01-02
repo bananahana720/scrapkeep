@@ -51,6 +51,8 @@ const STEP_UNDER_M := 1.5
 const RAIL_STEPS := 60
 const FLASH_S := 0.35
 const BEAT_S := 0.5
+# A ball this near to a shot can go for it, and call the horde with it.
+const SHOT_REACH_M := 150.0
 # A called horde comes from where the ball rolls to, so that it is met and not left behind.
 const AHEAD_M := 400.0
 const ROLLS_MPS := 3.0
@@ -148,6 +150,8 @@ func _physics_process(delta: float) -> void:
 	if crowd.rhythm != null:
 		crowd.rhythm.shots_call()
 	var ball: Vector3 = _ctx.player.shown_position()
+	if crowd.rhythm != null:
+		crowd.rhythm.shot_in_reach = _shots.any(func(shot: Shot) -> bool: return shot.at.distance_to(ball) <= SHOT_REACH_M)
 	var before := _last_ball
 	_last_ball = ball
 	var rolled := before.is_finite() and before.distance_to(ball) <= PLACED_MPS * delta
@@ -285,7 +289,7 @@ func _show_piece(shot: Shot) -> void:
 	shot.held.transform = Transform3D(turned, shot.at + Vector3.UP * PIECE_UP_M - turned * box.get_center())
 
 
-# The horde keeps its own siren, rest and limits. One that can not come yet comes as soon as it can while the mode runs.
+# The horde keeps its own siren and limits. One that can not come yet comes as soon as it can while the mode runs.
 func _call_owed(ball: Vector3) -> void:
 	if not _owes_horde:
 		return

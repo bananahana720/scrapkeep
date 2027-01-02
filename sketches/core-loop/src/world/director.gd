@@ -84,6 +84,8 @@ const YARD_M := 110.0
 const STRIKE_M := 60.0
 # A machine of a pack this close still counts as with the ball: packs land up to 90 m away and drive the rest.
 const PACK_NEAR_M := 100.0
+# A rolling ball this far ahead of the last machines of a horde has outrun them: they never catch up at speed.
+const OUTRUN_M := 50.0
 const LULL_S := 6.0
 # A machine that cannot walk counts for the limit only as far as the longest shot of its kind reaches, a lobber's.
 const FIXED_REACH_M := 75.0
@@ -166,6 +168,10 @@ var close_packs: Array[int] = []
 var _breathing := false
 var strike_near := false
 var pack_near := false
+# One of them is close or before the ball. Without one for a while the horde is outrun.
+var _pack_holds := false
+var _outrun_s := 0.0
+var _rolls := Vector2.ZERO
 # Null: groups come on the clock alone.
 var rhythm: CrowdRhythm = null
 ## No fight here: the player picks a gate or flies to the next park.
@@ -749,7 +755,10 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 
 ## A living machine of a pack stands at `spot`.
 func tell_pack(spot: Vector2, ball: Vector2) -> void:
-	pack_near = pack_near or spot.distance_to(ball) <= PACK_NEAR_M
+	var far := spot.distance_to(ball)
+	pack_near = pack_near or far <= PACK_NEAR_M
+	var outrun := far > OUTRUN_M and _rolls.length() >= ROLLING_MS and _rolls.dot(spot - ball) < 0.0
+	_pack_holds = _pack_holds or far <= PACK_NEAR_M and not outrun
 
 
 ## The next horde comes now, from the side of `at`. False while none can.
@@ -799,7 +808,11 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	_last_ball = ball
 	if quiet:
 		rhythm.rest_here()
-	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), pack_near or light_near or not arrivals.is_empty())
+	_outrun_s = 0.0 if _pack_holds or rhythm.phase != CrowdRhythm.Phase.FADE else _outrun_s + delta
+	_pack_holds = false
+	_rolls = velocity
+	var packs_near := pack_near and _outrun_s < CrowdRhythm.LEFT_BEHIND_S
+	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), packs_near or light_near or not arrivals.is_empty())
 	var groups := rhythm.take_call()
 	if groups <= 0:
 		_send_wave(delta, alive, ball, velocity, forward, home_alive)
