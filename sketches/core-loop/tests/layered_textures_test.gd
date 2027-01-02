@@ -95,7 +95,7 @@ func _run() -> void:
 	var before := LayeredTextures.now()
 	for i in 3:
 		await process_frame
-	t.check("frames go by without a window too, or nothing would ever go", LayeredTextures.now().y > before.y)
+	var _counted := t.check("frames go by without a window too, or nothing would ever go", LayeredTextures.now().y > before.y)
 
 	await _read_by_the_loader(t)
 	_reset()

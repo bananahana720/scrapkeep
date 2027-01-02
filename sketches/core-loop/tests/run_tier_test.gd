@@ -305,13 +305,13 @@ func _runtime() -> void:
 		var pair: Array = await _settle_pair(seed_value)
 		var base: Dictionary = pair[0]
 		var hard: Dictionary = pair[1]
-		t.eq("same seed, same schedule seed %d" % seed_value, _component(seed_value, 0).hash, a.hash)
-		t.eq("tier 0 is the game without tiers seed %d" % seed_value, _component(seed_value, 0, false).hash, a.hash)
+		var _same := t.eq("same seed, same schedule seed %d" % seed_value, _component(seed_value, 0).hash, a.hash)
+		var _plain := t.eq("tier 0 is the game without tiers seed %d" % seed_value, _component(seed_value, 0, false).hash, a.hash)
 		t.check("another seed, another schedule seed %d" % seed_value, _component(seed_value + 1, 0).hash != a.hash)
 		# Played again from the start and on its own: no harder stage in between leaves anything behind.
 		await _parks_gone()
 		var again: Dictionary = await _settle(seed_value, 0)
-		t.eq("same seed, same whole run seed %d" % seed_value, again.hash, base.hash)
+		var _whole := t.eq("same seed, same whole run seed %d" % seed_value, again.hash, base.hash)
 		t.check("higher threat seed %d" % seed_value, b.members > a.members and hard.threat > base.threat)
 		t.check("higher pay seed %d" % seed_value, hard.pay > base.pay and hard.cores > base.cores and hard.rare_share > base.rare_share)
 		t.check("pay cap seed %d" % seed_value, hard.pay / base.pay <= RunTier.PAY_GAIN_CAP)
