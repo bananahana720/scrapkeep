@@ -67,6 +67,12 @@ const BANK_LINE := deg_to_rad(20.0)
 # lobbed over the front row onto the machine looked at, and on the beat those close to it feel it too.
 const SKIPS := "skips"
 const LOBS := "lobs"
+# Or the next shot after the throw bursts what flies, there and then. On the beat the blast takes more of those around it.
+const BURSTS := "bursts"
+const BURST_M := 7.0
+const BURST_FEW := 2
+const BURST_MANY := 6
+const BURST_MPS := 30.0
 const SKIP_MOST := 3
 const SKIP_M := 12.0
 const LOB_MPS := 26.0
@@ -145,6 +151,8 @@ var find: Callable
 var walled: Callable
 var pin: Callable
 var style: Callable
+# (at) -> what a burst looks like and does besides its hits.
+var burst: Callable
 # () -> how many machines the next throw on the beat would send on, and the same, spent. Without a table in the park nobody sets them.
 var fly_on: Callable
 var take_fly_on: Callable
@@ -398,6 +406,10 @@ func step(delta: float) -> void:
 			var _landed: bool = _flying.erase(id)
 			if is_instance_id_valid(id):
 				_live_comes_back(instance_from_id(id) as EnemyBase, flight)
+	if _style() == BURSTS and player.intent.fire_pressed and _burst_all():
+		# The same press starts no charge and throws nothing else.
+		_thrown_at = _clock
+		return
 	if ringing == null:
 		return
 	ringing.left -= delta
@@ -501,11 +513,13 @@ func _along(ring: Ring, delta: float, sight: Vector3) -> Vector3:
 
 
 ## The press that threw a machine fires nothing for a moment. Held for longer, it counts as a press of the gun from then on.
+## A second press is meant for the gun and ends the quiet at once.
 ## A throw by any other move leaves the gun alone, or a charge under way would go off or be lost.
 func quiet_the_gun() -> void:
 	if _thrown_at == -INF:
 		return
-	if _clock - _thrown_at < QUIET_S:
+	var again := player.intent.fire_pressed and _clock > _thrown_at
+	if _clock - _thrown_at < QUIET_S and not again:
 		player.hold_fire()
 		return
 	_thrown_at = -INF
@@ -1008,14 +1022,86 @@ func _live_lands(enemy: EnemyBase, flight: Flight) -> void:
 		_live_comes_back(enemy, flight)
 
 
-# What a lobbed machine does where it lands. Off the beat only the nearest one feels it.
-func _lands(at: Vector3, speed: float, weighs: float, on_beat: bool, met: Dictionary, breaks_by: float, sends: Sends, by: int, came: Vector3) -> void:
+## What the next shot of Kest's would burst, this place of it, or null. Nobody else's shot does.
+func to_burst(place: int) -> Ring:
+	return flying(place) if _style() == BURSTS else null
+
+
+## This place of what was thrown and still flies, or null.
+func flying(place: int) -> Ring:
+	var at := place
+	for id: int in _flying:
+		var enemy := instance_from_id(id) as EnemyBase if is_instance_id_valid(id) else null
+		if enemy != null and not enemy.is_dead():
+			if at == 0:
+				var lives := Ring.new()
+				lives.enemy = enemy
+				return lives
+			at -= 1
+	for hulk in sent:
+		if hulk.has("thrown") and float(hulk["left"]) > 0.0:
+			if at == 0:
+				var flies := Ring.new()
+				flies.wreck = hulk
+				return flies
+			at -= 1
+	return null
+
+
+# Bursts every machine of the player's that flies. Whether there was one.
+func _burst_all() -> bool:
+	var on_beat := MusicBeat.on_time()
+	var any := false
+	# Nobody feels two bursts of one press, and what rides before the ball feels none: it is the next throw.
+	var spared := {}
+	for ring in _all():
+		if ring.lives():
+			spared[ring.enemy.get_instance_id()] = true
+	for id: int in _flying.keys():
+		# The burst before may have wrecked this one. Then it is among the wrecks below.
+		var flight: Flight = _flying.get(id)
+		var enemy := instance_from_id(id) as EnemyBase if is_instance_id_valid(id) else null
+		if flight == null or enemy == null or enemy.is_dead():
+			continue
+		any = true
+		var _done: bool = _flying.erase(id)
+		_bursts(enemy.global_position, on_beat, flight.met.merged(flight.mates).merged({id: true}), spared, flight.breaks)
+		enemy.end_throw()
+		var weighs: float = heft.call()
+		strike.call(enemy, "pin", pin_damage(BURST_MPS) * weighs * BEAT_HITS)
+	for hulk: Dictionary in sent.duplicate():
+		if not hulk.has("thrown") or float(hulk["left"]) <= 0.0:
+			continue
+		any = true
+		var met: Dictionary = hulk["hit"]
+		_bursts(hulk["at"], on_beat, met, spared, breaks_of(hulk))
+		hulk["left"] = 0.0
+		var _over: bool = hulk.erase("thrown")
+		breaks_up(hulk)
+	return any
+
+
+func _bursts(at: Vector3, on_beat: bool, met: Dictionary, spared: Dictionary, breaks_by: float) -> void:
+	var weighs: float = heft.call()
+	for other: Node3D in _around(at, BURST_M, met.merged(spared)).slice(0, BURST_MANY if on_beat else BURST_FEW):
+		spared[other.get_instance_id()] = true
+		pin.call(other, other.global_position - at, BURST_MPS, weighs * (BEAT_HITS if on_beat else 1.0), breaks_by)
+	burst.call(at, on_beat)
+
+
+# The machines within `reach` that nothing hides from there, the nearest first.
+func _around(at: Vector3, reach: float, met: Dictionary) -> Array[Node3D]:
 	var near: Array[Node3D] = []
 	for other: Node3D in player.get_tree().get_nodes_in_group("enemy"):
-		if not met.has(other.get_instance_id()) and other.global_position.distance_to(at) <= LOB_M and _feels(other) and _is_open(at, other.global_position):
+		if not met.has(other.get_instance_id()) and other.global_position.distance_to(at) <= reach and _feels(other) and _is_open(at, other.global_position):
 			near.append(other)
 	near.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(at) < b.global_position.distance_to(at))
-	for other: Node3D in near.slice(0, LOB_MOST if on_beat else 1):
+	return near
+
+
+# What a lobbed machine does where it lands. Off the beat only the nearest one feels it.
+func _lands(at: Vector3, speed: float, weighs: float, on_beat: bool, met: Dictionary, breaks_by: float, sends: Sends, by: int, came: Vector3) -> void:
+	for other: Node3D in _around(at, LOB_M, met).slice(0, LOB_MOST if on_beat else 1):
 		pin.call(other, other.global_position - at, speed, weighs * (BEAT_HITS if on_beat else 1.0), breaks_by)
 		if is_instance_valid(other):
 			# The one that it came down on goes on the way of the throw, those beside it away from there.
