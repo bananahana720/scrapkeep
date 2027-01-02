@@ -1,19 +1,9 @@
-import { spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import os from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { godotStateEnv, requireGodotBinary } from "./lib/godot-runtime.mjs";
-import { gitMetadata } from "./lib/git.mjs";
+import { withGodotRun } from "./lib/godot-runner.ts";
+import { requireGodotBinary } from "./lib/godot-runtime.ts";
+import { gitMetadata } from "./lib/git.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, "..");
@@ -346,7 +336,7 @@ export function scanMossReferences(projectDir = DEFAULT_PROJECT) {
   };
 }
 
-export function runGodotSection({
+export async function runGodotSection({
   godot,
   projectDir,
   section,
@@ -355,90 +345,65 @@ export function runGodotSection({
   limitS,
   stallS = STALL_CLOCK_S,
 }) {
-  return new Promise((resolve, reject) => {
-    const stateDir = mkdtempSync(path.join(os.tmpdir(), `scrapkeep-alpha-gate-${section}-`));
-    const outFile = path.join(stateDir, `${section}.json`);
-    const env = godotStateEnv(stateDir, { baseEnv: process.env });
-    const args = [
-      "--headless",
-      "--fixed-fps",
-      "60",
-      "--audio-driver",
-      "Dummy",
-      "--path",
-      projectDir,
-      "--script",
-      "res://tools/alpha_completeness_probe.gd",
-      "--",
-      `--only=${section}`,
-      `--part=${part}`,
-      `--out=${outFile}`,
-      `--limit=${limitS}`,
-    ];
-    if (plant) {
-      args.push(`--plant=${plant}`);
-    }
-    const child = spawn(godot, args, { env, stdio: ["ignore", "pipe", "pipe"] });
-    let stdout = "";
-    let stderr = "";
-    let stalled = false;
-    const stop = () => {
-      stalled = true;
-      child.kill("SIGKILL");
-    };
-    let timer = setTimeout(stop, stallS * 1000);
-
-    child.stdout.on("data", (chunk) => {
-      const text = chunk.toString("utf8");
-      stdout += text;
-      if (!stalled && text.includes(CLOCK_LINE)) {
-        clearTimeout(timer);
-        timer = setTimeout(stop, stallS * 1000);
+  return withGodotRun(
+    {
+      label: `alpha-completeness-${section}`,
+      godotBin: godot,
+      keep: false,
+      cleanup: "always",
+    },
+    async (ctx) => {
+      const outFile = path.join(ctx.stateDir, `${section}.json`);
+      const args = [
+        "--headless",
+        "--fixed-fps",
+        "60",
+        "--audio-driver",
+        "Dummy",
+        "--path",
+        projectDir,
+        "--script",
+        "res://tools/alpha_completeness_probe.gd",
+        "--",
+        `--only=${section}`,
+        `--part=${part}`,
+        `--out=${outFile}`,
+        `--limit=${limitS}`,
+      ];
+      if (plant) args.push(`--plant=${plant}`);
+      const res = await ctx.run(args, {
+        timeoutMs: stallS * 1000,
+        killSignal: "SIGKILL",
+        onOutput: (chunk, stream) =>
+          stream === "stdout" && chunk.includes(CLOCK_LINE) ? "reset-timeout" : undefined,
+      });
+      if (!res.ok && res.kind === "spawn_error") throw new Error(res.message);
+      if (!res.ok && res.kind === "timeout") {
+        throw new Error(`Godot ${section} probe: game clock stood still for ${stallS} s`);
       }
-    });
-    child.stderr.on("data", (chunk) => {
-      stderr += chunk.toString("utf8");
-    });
-    child.on("error", (err) => {
-      clearTimeout(timer);
-      rmSync(stateDir, { recursive: true, force: true });
-      reject(err);
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
+      if (!res.ok && res.kind === "exit" && res.code === OVER_LIMIT) {
+        throw new Error(`Godot ${section} probe ran over its limit of ${limitS} game seconds`);
+      }
+      const { stdout, stderr } = res;
+      assertCleanGodotOutput(section, stdout, stderr);
+      if (!res.ok) {
+        const code = res.kind === "exit" ? res.code : res.signal;
+        throw new Error(`Godot ${section} probe exited with code ${code}\n${stderr.slice(-1500)}`);
+      }
+      if (!existsSync(outFile)) {
+        throw new Error(
+          `Godot ${section} probe exited 0 but produced no output file\n${stderr.slice(-1000)}`,
+        );
+      }
       try {
-        if (stalled) {
-          reject(new Error(`Godot ${section} probe: game clock stood still for ${stallS} s`));
-          return;
-        }
-        if (code === OVER_LIMIT) {
-          reject(new Error(`Godot ${section} probe ran over its limit of ${limitS} game seconds`));
-          return;
-        }
-        assertCleanGodotOutput(section, stdout, stderr);
-        if (code !== 0) {
-          reject(
-            new Error(`Godot ${section} probe exited with code ${code}\n${stderr.slice(-1500)}`),
-          );
-          return;
-        }
-        if (!existsSync(outFile)) {
-          reject(
-            new Error(
-              `Godot ${section} probe exited 0 but produced no output file\n${stderr.slice(-1000)}`,
-            ),
-          );
-          return;
-        }
         const parsed = JSON.parse(readFileSync(outFile, "utf8"));
         const secData = parsed?.sections?.[section];
         if (!secData || typeof secData !== "object" || Array.isArray(secData)) {
-          reject(
-            new Error(`Godot ${section} probe output is missing valid sections.${section} payload`),
+          throw new Error(
+            `Godot ${section} probe output is missing valid sections.${section} payload`,
           );
-          return;
         }
-        resolve({
+        return {
           section,
           elapsed_ms: parsed.elapsed_ms ?? 0,
           data: secData,
@@ -447,18 +412,16 @@ export function runGodotSection({
             .filter((l) => l.includes("SCRIPT ERROR") || l.includes("ERROR:"))
             .slice(0, 20),
           stdout_tail: stdout.split("\n").filter(Boolean).slice(-5),
-        });
+        };
       } catch (err) {
-        reject(
-          new Error(
-            `Failed reading ${section} probe output: ${err.message}\n${stderr.slice(-1000)}`,
-          ),
+        if (err.message.includes(`sections.${section}`)) throw err;
+        throw new Error(
+          `Failed reading ${section} probe output: ${err.message}\n${stderr.slice(-1000)}`,
+          { cause: err },
         );
-      } finally {
-        rmSync(stateDir, { recursive: true, force: true });
       }
-    });
-  });
+    },
+  );
 }
 
 function tallyVerdicts(rows) {

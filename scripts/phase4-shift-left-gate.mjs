@@ -1,10 +1,8 @@
-import { spawnSync } from "node:child_process";
-import { statSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { statSync, readFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
-import { REPO_ROOT, isMain, parseCliArgs, writeJsonAtomic } from "./lib/cli.mjs";
-import { gitExec } from "./lib/git.mjs";
-import { godotStateEnv, requireGodotBinary } from "./lib/godot-runtime.mjs";
+import { REPO_ROOT, isMain, parseCliArgs, writeJsonAtomic } from "./lib/cli.ts";
+import { gitExec } from "./lib/git.ts";
+import { formatProcessFailure, withGodotRunSync } from "./lib/godot-runner.ts";
 
 export const contractPath = join(REPO_ROOT, "scripts/phase4-shift-left.contract.json");
 const baseline = "scripts/sketch-lint.baseline.json";
@@ -143,25 +141,26 @@ export function checkImports(root) {
     throw new Error("Missing Godot imports. Run node scripts/import-stamp.mjs import");
 }
 
+const LEAK_OR_ERROR_RE =
+  /ERROR:|SCRIPT ERROR|ObjectDB instances? (?:leaked|(?:was|were) leaked)|(?:was|were) leaked at exit/i;
+
 export function checkRun(run) {
-  const log = run.stdout + "\n" + run.stderr;
-  if (
-    run.error ||
-    run.status !== 0 ||
-    /ERROR:|SCRIPT ERROR|ObjectDB instances? (?:leaked|(?:was|were) leaked)|(?:was|were) leaked at exit/i.test(
-      log,
-    )
-  )
-    throw new Error("Godot probe failed " + (run.error ?? run.status) + "\n" + log);
+  const isTyped = typeof run.ok === "boolean";
+  const stdout = isTyped ? (run.kind === "spawn_error" ? "" : run.stdout) : run.stdout;
+  const stderr = isTyped ? (run.kind === "spawn_error" ? "" : run.stderr) : run.stderr;
+  const log = stdout + "\n" + stderr;
+  const failed = isTyped ? !run.ok : Boolean(run.error) || run.status !== 0;
+  if (failed || LEAK_OR_ERROR_RE.test(log)) {
+    const why = isTyped ? (run.ok ? 0 : formatProcessFailure(run)) : (run.error ?? run.status);
+    throw new Error("Godot probe failed " + why + "\n" + log);
+  }
 }
 
 function probe(slice) {
   checkImports(REPO_ROOT);
-  const dir = mkdtempSync(join(tmpdir(), "phase4-"));
-  try {
-    const out = join(dir, "report.json");
-    const run = spawnSync(
-      requireGodotBinary(),
+  return withGodotRunSync({ label: "phase4-shift-left", keep: false, cleanup: "always" }, (ctx) => {
+    const out = join(ctx.stateDir, "report.json");
+    const run = ctx.runSync(
       [
         "--headless",
         "--path",
@@ -172,13 +171,11 @@ function probe(slice) {
         "--slice=" + slice,
         "--out=" + out,
       ],
-      { encoding: "utf8", timeout: 90000, killSignal: "SIGKILL", env: godotStateEnv(dir) },
+      { timeoutMs: 90000, killSignal: "SIGKILL" },
     );
     checkRun(run);
     return read(out);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 }
 
 export function main(argv, run = probe) {

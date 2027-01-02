@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFile, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -14,10 +14,11 @@ import os from "node:os";
 import path from "node:path";
 import { unknownConstants } from "./asked-names.mjs";
 import { lastPushed } from "./commit-identity.mjs";
-import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
-import { gitLines, gitOptional } from "./lib/git.mjs";
+import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.ts";
+import { gitLines, gitOptional } from "./lib/git.ts";
 import { goneNames, renderGone } from "./gone-names.mjs";
-import { godotStateEnv, resolveGodotBinary, testGodot } from "./lib/godot-runtime.mjs";
+import { withGodotRun } from "./lib/godot-runner.ts";
+import { resolveGodotBinary } from "./lib/godot-runtime.ts";
 import { quietFile, quietUntil } from "./lib/quiet.mjs";
 import { CORES, enterQueue, queueTicket } from "./lib/queue.mjs";
 import { DEFAULT_SKETCH } from "./import-stamp.mjs";
@@ -296,11 +297,6 @@ function refuseWhileMeasuring(file = quietFile()) {
   );
 }
 
-const godotRun = (binary, args, options) =>
-  new Promise((resolve) => {
-    execFile(binary, args, options, (error, stdout, stderr) => resolve({ error, stdout, stderr }));
-  });
-
 // quirk: `must` scripts are read however long it takes; the time limit cuts only what comes after them.
 async function loadScripts({
   work,
@@ -336,33 +332,35 @@ async function loadScripts({
   let held = 0;
   let needed = 0;
   for (; needed < must && held < steps.length; held += 1) needed += steps[held].scripts;
-  const engine = testGodot(godot);
-  const ran = await godotRun(
-    engine.binary,
-    ["--headless", "--audio-driver", "Dummy", "--path", shadow, "-s", `res://${LOADER}`].concat([
-      "--",
-      String(held),
-      list,
-      String(seconds),
-    ]),
+  const ran = await withGodotRun(
     {
-      encoding: "utf8",
-      env: godotStateEnv(path.join(work, `state-${job}`), {
-        baseEnv: { ...process.env, ...engine.env },
-      }),
-      timeout: Math.ceil(hangGuard(seconds, needed, slower) * 1000),
-      maxBuffer: 256 * 1024 * 1024,
+      label: "load-check",
+      godotBin: godot,
+      useTestEngine: true,
+      stateDir: path.join(work, `state-${job}`),
+      keep: false,
+      cleanup: "always",
     },
+    (ctx) =>
+      ctx.run(
+        ["--headless", "--audio-driver", "Dummy", "--path", shadow, "-s", `res://${LOADER}`].concat(
+          ["--", String(held), list, String(seconds)],
+        ),
+        {
+          timeoutMs: Math.ceil(hangGuard(seconds, needed, slower) * 1000),
+          maxBufferBytes: 256 * 1024 * 1024,
+        },
+      ),
   );
-  const done = readLoaded(ran.stdout);
-  if (typeof ran.error?.code === "string")
-    throw new Error(`Godot did not start: ${ran.error.message}`);
-  if (ran.error && !ran.error.killed) {
-    const tail = ran.stderr.trim().split("\n").slice(-5).join("\n");
-    throw new Error(
-      `Godot ended with ${ran.error.code ?? ran.error.signal} while loading:\n${tail}`,
-    );
+  if (!ran.ok && ran.kind === "spawn_error") {
+    throw new Error(`Godot did not start: ${ran.message}`);
   }
+  if (!ran.ok && (ran.kind === "exit" || ran.kind === "signal")) {
+    const tail = ran.stderr.trim().split("\n").slice(-5).join("\n");
+    const why = ran.kind === "exit" ? ran.code : ran.signal;
+    throw new Error(`Godot ended with ${why} while loading:\n${tail}`);
+  }
+  const done = readLoaded(ran.stdout);
   return {
     errors: readErrors(ran.stderr),
     loaded: steps.slice(0, done).reduce((sum, step) => sum + step.scripts, 0),

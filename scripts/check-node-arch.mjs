@@ -140,7 +140,6 @@ export const N10_TOP_LEVEL_AWAIT_BASELINE = Object.freeze({
   "scripts/challenge/gates.mjs": 1,
   "scripts/challenge/run.mjs": 2,
   "scripts/check-docs.mjs": 1,
-  "scripts/cloud/export-headless.mjs": 6,
   "scripts/crossing-check.mjs": 1,
   "scripts/live-loading.mjs": 2,
   "scripts/pickups-seen.mjs": 1,
