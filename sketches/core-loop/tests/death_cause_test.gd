@@ -90,7 +90,7 @@ func _game_path() -> void:
 	_t.eq("flow keeps the line", _game.flow.death_cause, line)
 	_t.eq("RUN OVER", screens._title.text, "RUN OVER")
 	var body: String = screens.body_text()
-	_t.check("RUN OVER names it under the pilot", body.split("\n").size() > 1 and body.split("\n")[1] == line, body.replace("\n", " | "))
+	_t.check("RUN OVER names it first", body.split("\n")[0] == line, body.replace("\n", " | "))
 	_t.check("Run again is on the screen", screens.button_for("again") != null)
 	_game.flow.new_run()
 	await _frames(3)
