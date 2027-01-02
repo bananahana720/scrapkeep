@@ -11,6 +11,10 @@ const Worlds := preload("res://src/core/worlds.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
+const Screens := preload("res://src/ui/screens.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
+const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
+const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("dev_turntable_test")
@@ -32,31 +36,39 @@ func _check_rows(cat: Dictionary, counts: Dictionary) -> void:
 	}
 	for kind: String in want:
 		var ids := _ids(cat, kind)
-		var listed: Array = (want[kind] as Array).map(func(id: Variant) -> String: return String(id))
+		var rows_of: Array = want[kind]
+		var listed: Array = rows_of.map(func(id: Variant) -> String: return String(id))
 		ids.sort()
 		listed.sort()
-		_t.eq("catalog %s are the game's own" % kind, ids, listed)
+		var _c1: bool = _t.eq("catalog %s are the game's own" % kind, ids, listed)
 	var parks: Array = ParkDefs.PARKS.map(func(row: Dictionary) -> String: return String(row["map"]))
 	var spaces := _ids(cat, "spaces")
-	_t.check("catalog spaces hold every park, each world's arena, the camp and the crater",
+	var _c2: bool = _t.check("catalog spaces hold every park, each world's arena, the camp and the crater",
 		parks.all(func(id: String) -> bool: return id in spaces) and "camp" in spaces and "meteor_crater" in spaces
 		and spaces.size() == parks.size() + boss_ids.size() + 2, str(spaces))
 	for def: Dictionary in ParkDefs.DEFS:
 		var rows: Array = cat["wardens"]
-		_t.check("catalog has the Warden of %s" % def["map"], rows.any(func(row: Dictionary) -> bool:
+		var _c3: bool = _t.check("catalog has the Warden of %s" % def["map"], rows.any(func(row: Dictionary) -> bool:
 			return row["family"] == def.get("warden_family", "") and row["variant"] == def.get("warden_variant", "")))
+	# The last phase of each boss. One that names no list of its own has three.
+	var last := {"brindle": BossRules.PHASE_NAMES.size() + 1, "waking": WakingAttacks.PIT_PHASE, "mind": MindAttacks.phase_cap()}
 	for boss: String in boss_ids:
-		_t.check("catalog has the phases of %s" % boss, "%s:p1" % boss in _ids(cat, "bosses"))
+		var phases := _ids(cat, "bosses").filter(func(id: String) -> bool: return id.begins_with(boss + ":"))
+		var want_phases: Array = range(1, int(last.get(boss, 3)) + 1).map(func(n: int) -> String: return "%s:p%d" % [boss, n])
+		var _c4: bool = _t.eq("catalog has every phase of %s" % boss, phases, want_phases)
+	var screens := _ids(cat, "ui_screens")
+	var _c5: bool = _t.check("catalog has every screen of the menu", Screens.MENU_STATES.all(func(id: String) -> bool: return id in screens), str(screens))
 	for kind: String in counts:
 		var ids := _ids(cat, kind)
 		var once := {}
 		for id: String in ids:
 			once[id] = true
-		_t.check("catalog counts its %s, none of them twice" % kind, int(counts[kind]) == ids.size() and once.size() == ids.size() and not ids.is_empty(), str(ids))
+		var _c6: bool = _t.check("catalog counts its %s, none of them twice" % kind, int(counts[kind]) == ids.size() and once.size() == ids.size() and not ids.is_empty(), str(ids))
 
 
 func _ids(cat: Dictionary, kind: String) -> Array:
-	return (cat[kind] as Array).map(func(row: Dictionary) -> String: return String(row["id"]))
+	var rows: Array = cat[kind]
+	return rows.map(func(row: Dictionary) -> String: return String(row["id"]))
 
 
 func _run() -> void:
@@ -175,14 +187,14 @@ func _run() -> void:
 	var ui_bad: Dictionary = cmds.run_one_detailed("ui does_not_exist")
 	_t.check("ui unknown rejects", not bool(ui_bad.get("ok", true)), "")
 
-	cmds.run_one("run 1")
+	var _run_on: Variant = cmds.run_one("run 1")
 	await process_frame
 	for id: String in _ids(cat, "enemies"):
-		cmds.run_one("clear hard")
+		var _cleared: Variant = cmds.run_one("clear hard")
 		await process_frame
 		var shown: Dictionary = cmds.run_one_detailed("spawn %s 1" % id)
 		var standing: Array = console.fight.living()
-		_t.check("the machine %s can be shown" % id, bool(shown.get("ok", false)) and not standing.is_empty(), String(shown.get("text", "")))
+		var _shown: bool = _t.check("the machine %s can be shown" % id, bool(shown.get("ok", false)) and not standing.is_empty(), String(shown.get("text", "")))
 
 	game.queue_free()
 	await process_frame

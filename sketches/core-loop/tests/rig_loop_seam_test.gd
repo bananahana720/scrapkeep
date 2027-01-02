@@ -1,5 +1,4 @@
 extends SceneTree
-# guards: src/boss/gale_loom_bash_toy.gd _clip_idle _clip_core_exposed_loop
 # guards: src/boss/lockhouse_bash_toy.gd _clip_idle _clip_core_exposed_loop
 # Loop seam check for every looped enemy, Warden and boss clip (AMBITION-BRIEF "keep loops
 # seamless"; coordinator ruling on GitHub #149). For each looped clip and each position,
