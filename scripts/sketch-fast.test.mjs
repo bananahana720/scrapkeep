@@ -3828,6 +3828,19 @@ test("a test no pull request has time for goes to the full run, unless it is the
     out.deferred.map((row) => row.test),
     ["tests/fits_test.gd"],
   );
+  const apart = plan({
+    picked,
+    timings: {},
+    budgetMs: 1e9,
+    width: 1,
+    apart: (one) => one === "tests/changed_test.gd",
+  });
+  assert.deepEqual(apart.alone, ["tests/changed_test.gd"]);
+  assert.deepEqual(
+    apart.parallel.map((row) => row.test),
+    ["tests/fits_test.gd"],
+    "only a changed test is handed on, and it is not played twice",
+  );
 });
 
 test("a pull request's budget counts GitHub's seconds, and never drops a test that is pinned", () => {
