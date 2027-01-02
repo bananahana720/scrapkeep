@@ -199,7 +199,6 @@ func _build_hull(boss) -> void:
 	hull.setup(boss, "hull", "hull", HULL, Vector2(6.0, 3.0))
 	hull.position = Vector3.UP * HULL.y * 0.5
 	add_child(hull)
-	hull.body_boxes = drawn_boxes
 	_hull_prim_mat = Palette.solid(Palette.RUST)
 	_hull_prim_mat.emission_enabled = true
 	_hull_prim_mat.emission = FIRE

@@ -152,9 +152,10 @@ func _report_arena() -> void:
 		"after T replayed stage 3 the stage-3 trick fired again (%d in all)" % _s["facts_after_t"].count("i3_stage_trick"))
 	_report("live boss objective", "150" in _s["objective_live"] and _s["objective_chase"].begins_with("Brindle is running"),
 		"objective with live plating 150: \"%s\"; during the chase: \"%s\"" % [_s["objective_live"], _s["objective_chase"]])
+	@warning_ignore("unsafe_method_access")
 	_report("death screen words", _s["cause"].begins_with("Scrapped by ") and _s["tip"].contains("plating 120.")
-			and _s["said"] == "%s\n%s\nNext shift: %s" % [_s["cause"], _s["memo"], _s["tip"]],
-		"met the hull at plating 120 and died against a bow at 150; cause, the Foreman's loss memo, then the crew's tip (W1-75): \"%s\"" % _s["said"].replace("\n", " | "))
+			and _s["said"].begins_with("%s\n%s\nStage " % [_s["cause"], _s["tip"]]) and _s["said"].ends_with("\n" + _s["memo"]),
+		"met the hull at plating 120 and died against a bow at 150; cause, the crew's tip, how far the run got, then the Foreman's loss memo: \"%s\"" % _s["said"].replace("\n", " | "))
 	_report("arena run log", _s["arena_deaths"] == 1 and _s["stage3_deaths"] == 0,
 		"an arena death went to the arena record (%d) and not to stage 3's deaths (%d)" % [_s["arena_deaths"], _s["stage3_deaths"]])
 	_report("a retry from the death screen stays in the arena", _s["after_r"] == "boss", "flow %s" % [_s["after_r"]])

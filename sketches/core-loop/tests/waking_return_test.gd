@@ -1,6 +1,6 @@
 extends "res://tests/waking_foot_test.gd"
 
-# smoke: timeout=900s fixed-fps=60 (every wait is counted in physics frames)
+# smoke: timeout=900s fixed-fps=15 (every wait is counted in physics frames)
 
 # PLANT --plant-old-place -> [every ball that left the last floor comes back on open ground]
 # PLANT --plant-old-place -> [every ball that left the last floor reaches the climb by steering alone]

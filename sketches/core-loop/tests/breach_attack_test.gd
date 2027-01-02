@@ -15,7 +15,7 @@ const Breach := preload("res://src/world/breach.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
-const Synth := preload("res://src/presentation/synth.gd")
+const WavPeak := preload("res://tests/support/wav_peak.gd")
 
 const UPPER := 12.0
 const STRENGTH := 1.0
@@ -112,7 +112,7 @@ func _run() -> void:
 	# The cue, measured as audio_row_coverage_test does.
 	t.check("recipe breach_crack", SfxBank.has_recipe("breach_crack"))
 	var wav := SfxBank.stream("breach_crack")
-	var peak := Synth.wav_peak(wav)
+	var peak := WavPeak.of(wav)
 	var seconds := wav.data.size() / 2.0 / wav.mix_rate
 	t.check("peak breach_crack", peak >= 0.1, "peak %.4f" % peak)
 	t.eq("16-bit breach_crack", wav.format, AudioStreamWAV.FORMAT_16_BITS)

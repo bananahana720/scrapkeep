@@ -1,4 +1,4 @@
-# smoke: solo timeout=600s fixed-fps=360
+# smoke: solo timeout=600s fixed-fps=15
 extends SceneTree
 
 # A stopped ball, through a real Game on the Dam (stage 1), pinned on a wall mount

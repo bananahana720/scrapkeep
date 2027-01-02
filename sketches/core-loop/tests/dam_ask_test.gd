@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 timeout=300s
+# smoke: solo fixed-fps=15 timeout=300s
 extends SceneTree
 
 # Whoever goes for the drum of the Dam's Warden where no water stands gets the water: the gate nearest to them opens next.

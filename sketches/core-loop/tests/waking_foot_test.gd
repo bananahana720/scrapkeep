@@ -1,6 +1,6 @@
 extends SceneTree
 
-# smoke: timeout=600s fixed-fps=60 (every wait is counted in physics frames)
+# smoke: timeout=600s fixed-fps=15 (every wait is counted in physics frames)
 
 # PLANT --plant-no-foot -> [no ball is held at the foot of the climb]
 

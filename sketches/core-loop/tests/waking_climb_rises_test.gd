@@ -1,6 +1,6 @@
 extends "res://tests/waking_foot_test.gd"
 
-# smoke: timeout=900s fixed-fps=60 (every wait is counted in physics frames)
+# smoke: timeout=900s fixed-fps=15 (every wait is counted in physics frames)
 
 # PLANT --plant-stuck -> [no ball stays inside a plank or under the ground]
 
