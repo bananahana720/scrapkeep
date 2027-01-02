@@ -100,23 +100,57 @@ func _sends(hz: int, moves: int, since: float) -> Dictionary:
 	return {"first": not ids.is_empty() and ids[0] in _hit, "beside": ids.size() > 1 and ids[1] in _hit, "last": ids.size() > 2 and ids[2] in _hit, "taken": _taken, "going": going}
 
 
-# The machine that rings for the next press is not sent off by the last throw.
+# The machine that rings for the next press is not sent off by the last throw, nor is one that joins it.
 func _keeps_the_ring() -> void:
 	_clear_away()
 	var throws: MachineThrow = _game.combat.machine_throw
 	var held := _still(_spot("open") + Vector3(0.0, 0.0, 9.0))
-	var ring := MachineThrow.Ring.new()
-	ring.id = held.get_instance_id()
-	ring.enemy = held
-	ring.since = -1.0
+	# Close enough to the ball to join what it carries.
+	var other := _still(_game.player.ball_position() + Vector3(4.0, 0.0, 0.0))
 	var hulk := {"sends": MachineThrow.Sends.new()}
 	hulk["sends"].left = 1
-	throws.ringing = ring
+	throws.ringing = MachineThrow.Ring.new()
+	throws.ringing.id = held.get_instance_id()
+	throws.ringing.enemy = held
+	throws.ringing.since = -1.0
 	throws.sends_on(null, hulk, held, Vector3.BACK, RAM_MPS)
-	_t.check("the one that rings stays for the next press", throws.ringing == ring and hulk["sends"].left == 1)
+	_t.check("the one that rings stays for the next press", throws.ringing != null and hulk["sends"].left == 1)
 	throws.wrecked(held, {})
 	throws.sends_on(null, hulk, held, Vector3.BACK, RAM_MPS)
 	_t.check("and as a wreck too", throws.ringing != null and hulk["sends"].left == 1)
-	throws.ringing.since = INF
-	throws.sends_on(null, hulk, held, Vector3.BACK, RAM_MPS)
-	_t.check("one that this hit made ring is sent on", throws.ringing == null and hulk["sends"].left == 0)
+	throws.wrecked(other, {})
+	throws.sends_on(null, hulk, other, Vector3.BACK, RAM_MPS)
+	_t.check("so does one that joins it", throws.carries(other.get_instance_id()) and hulk["sends"].left == 1)
+	throws.carried(1).since = INF
+	throws.sends_on(null, hulk, other, Vector3.BACK, RAM_MPS)
+	_t.check("one that this hit made ring is sent on, the first stays", throws.carries(held.get_instance_id()) and not throws.carries(other.get_instance_id()) and hulk["sends"].left == 0)
+	_t.check("and flies on as a wreck if it ends in the air", other.died.get_connections().any(func(link: Dictionary) -> bool: return link.callable.get_method() == &"_ended"))
+	# The Cannon's throw comes down from above, and sends on those it lands beside.
+	throws.ringing = null
+	hulk["sends"].left = 1
+	held.max_hp = 1000.0
+	held.hp = 1000.0
+	var down := held.global_position
+	hulk.merge({"at": down, "vel": Vector3.ZERO, "radius": 0.5, "heft": 1.0, "once": false, "hit": {other.get_instance_id(): true},
+		"lob": {"from": down + Vector3.FORWARD * 20.0, "to": down, "lasts": 0.01, "since": 0.0, "mps": RAM_MPS}})
+	throws.lobs(hulk, 0.02)
+	_t.check("a throw from above sends on the one it falls on", hulk["sends"].left == 0)
+	_hits_once(throws)
+
+
+# A machine that is sent on, hits one that lives and ends of its own hit flies on as a wreck. It does not hit that one again.
+func _hits_once(throws: MachineThrow) -> void:
+	_clear_away()
+	var flies := _still(_spot("open") + Vector3(0.0, 0.0, 9.0))
+	var lives := _still(_spot("open") + Vector3(0.0, 0.0, 14.0))
+	flies.max_hp = 1000.0
+	flies.hp = 1000.0
+	var hulk := {"sends": MachineThrow.Sends.new()}
+	hulk["sends"].left = 2
+	hulk["sends"].any = true
+	throws.sends_on(null, hulk, flies, Vector3.BACK, RAM_MPS)
+	flies.hp = 1.0
+	flies.velocity = Vector3.BACK * RAM_MPS
+	throws.has_hit(flies, lives, RAM_MPS)
+	var wrecks: Array = throws.sent.filter(func(one: Dictionary) -> bool: return one.get("of") == flies.get_instance_id())
+	_t.check("its wreck does not hit the same one again", wrecks.size() == 1 and wrecks[0]["hit"].has(lives.get_instance_id()), str(wrecks))

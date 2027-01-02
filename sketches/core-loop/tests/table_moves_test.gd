@@ -67,6 +67,8 @@ func _in_park() -> void:
 	_a = g.flow.call(&"choose_class", 0)
 	_a = g.events.table_move.connect(func(kind: String, steps: int) -> void: told.append([kind, steps]))
 	var with_moves := await _flights()
+	told.clear()
+	await _put_back()
 	ChallengeDials.set_overrides({"park.moves": 0.0})
 	told.clear()
 	var without := await _fly(18.0)
@@ -93,15 +95,31 @@ func _flights() -> Vector3:
 	return out
 
 
+# A ball that is put elsewhere in the middle of a long flight has not landed poorly.
+func _put_back() -> void:
+	var _up := await _fly(24.0, 20)
+	g.events.near_miss.emit("test", Vector3.ZERO)
+	# Long enough in the air for a long flight, and not down yet.
+	for _i in 95:
+		await physics_frame
+	_ok = t.check("it is still in the air", not g.player.state.grounded)
+	var ground: Object = g.world.get(&"terrain")
+	var place: Vector3 = ground.call(&"drop_point", 120.0, 444.0, 1.2)
+	g.player.reset_to(place)
+	for _i in 60:
+		await physics_frame
+	_ok = t.eq("a ball that is put back keeps its moves", told, [["miss", 1]])
+
+
 # One flight over the flat yard of a park entered afresh, and the ball's speed after it.
-func _fly(up: float) -> Vector3:
+func _fly(up: float, steps := 150) -> Vector3:
 	var _in: Variant = g.flow.call(&"enter_stage", 1, Vector3.ZERO, true)
 	for _i in 5:
 		await physics_frame
 	var ground: Object = g.world.get(&"terrain")
 	var from: Vector3 = ground.call(&"drop_point", 120.0, 444.0, 1.2)
 	g.player.reset_to(from, Vector3(0.0, up, MPS))
-	for _i in 150:
+	for _i in steps:
 		await physics_frame
 	return g.player.state.velocity
 
