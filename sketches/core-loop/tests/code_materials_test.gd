@@ -33,7 +33,7 @@ func _run() -> void:
 	t.check("the boot card's poster is shipped with the text it has today", load(Collector.OUT).materials.any(func(mat: Material) -> bool:
 		return mat is ShaderMaterial and mat.shader != null and mat.shader.code == Collector.TitleReveal.POSTER))
 	_effects(file)
-	_written(file)
+	_written(file.get(&"materials"))
 	var shipped := collector.count()
 	t.check("the shipped file holds no kind twice", shipped > 0 and shipped == load(Collector.OUT).materials.size())
 	await _show(_block(1))
@@ -70,14 +70,15 @@ func _effects(file: Resource) -> void:
 
 
 # A changed line in a park's ground or in an effect leaves the old text in the file, and a first start translates the new one in play.
-func _written(file: Resource) -> void:
+func _written(shipped: Array[Material]) -> void:
 	var texts := Collector.written_texts(root)
 	if T.plant_active("--plant-old-text"):
 		texts[texts.keys()[0] + "\n"] = "planted"
 	var listed := {}
-	for mat: Material in file.materials:
-		if mat is ShaderMaterial and mat.shader != null:
-			listed[mat.shader.code] = true
+	for mat: Material in shipped:
+		var drawn := mat as ShaderMaterial
+		if drawn != null and drawn.shader != null:
+			listed[drawn.shader.code] = true
 	if T.plant_active("--plant-old-ground"):
 		listed[texts.keys()[0] + "\n"] = true
 	var missing := {}
@@ -86,8 +87,8 @@ func _written(file: Resource) -> void:
 			missing[texts[code]] = true
 	var old := listed.keys().filter(func(code: String) -> bool: return Collector.is_ground(code) and not texts.has(code)).size()
 	var cure := "godot --headless --path . --script res://tools/ship_shaders.gd"
-	t.check("every shader written in the code is shipped as it is written", texts.size() > 60 and missing.is_empty(), "%d texts, missing from %s; cure: %s" % [texts.size(), missing.keys(), cure])
-	t.check("no ground is shipped that no park has any more", old == 0, "%d left over; cure: %s" % [old, cure])
+	var _all := t.check("every shader written in the code is shipped as it is written", texts.size() > 60 and missing.is_empty(), "%d texts, missing from %s; cure: %s" % [texts.size(), missing.keys(), cure])
+	var _none := t.check("no ground is shipped that no park has any more", old == 0, "%d left over; cure: %s" % [old, cure])
 
 
 func _show(node: Node3D) -> void:

@@ -80,9 +80,9 @@ func save() -> void:
 func bring_up_to_date() -> void:
 	var texts := written_texts(self)
 	for kind: String in _found.keys():
-		var mat: Material = _found[kind]
-		if mat is ShaderMaterial and mat.shader != null and is_ground(mat.shader.code) and not texts.has(mat.shader.code):
-			_found.erase(kind)
+		var mat := _found[kind] as ShaderMaterial
+		if mat != null and mat.shader != null and is_ground(mat.shader.code) and not texts.has(mat.shader.code):
+			var _gone := _found.erase(kind)
 	for code: String in texts:
 		take_text(code)
 
@@ -146,8 +146,9 @@ func _look(ref: WeakRef) -> void:
 		_take(node.process_material)
 	elif node != null and node.is_class("Terrain3D") and node.material != null:
 		# A park's own ground comes from written_texts(). The server's copy has every include written out.
-		if not node.material.shader_override_enabled:
-			take_text(RenderingServer.shader_get_code(node.material.get_shader_rid()))
+		var ground: Object = node.material
+		if not ground.get(&"shader_override_enabled"):
+			take_text(RenderingServer.shader_get_code(ground.call(&"get_shader_rid")))
 
 
 func _mesh(mesh: Mesh) -> void:

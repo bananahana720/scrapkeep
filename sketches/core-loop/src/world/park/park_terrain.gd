@@ -628,8 +628,9 @@ static func dress_ahead(render: Node3D, id: String) -> void:
 static func ground_shaders(parent: Node, id: String) -> Array[Shader]:
 	var shaders: Array[Shader] = []
 	var render := make_render(parent, "Shipped", id)
-	if render.material.shader_override_enabled:
-		shaders.append(render.material.shader_override)
+	var material: Object = render.get(&"material")
+	if material.get(&"shader_override_enabled"):
+		shaders.append(material.get(&"shader_override"))
 	render.free()
 	for mat: ShaderMaterial in [loose_ground_material(id), _square_material(id)]:
 		if mat != null and mat.shader != null and mat.shader.resource_path.is_empty():
