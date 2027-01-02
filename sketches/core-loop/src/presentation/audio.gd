@@ -7621,7 +7621,7 @@ func _on_shot(weapon_id: String, _from: Vector3, _to: Vector3) -> void:
 		if _gun_in_rhythm():
 			_gun_shot(pitch, own_voice, gun in MixRows.GUN["slow"])
 		elif own_voice != "":
-			play("shot_fired", float(MixRows.GUN["voice_db"]) + Thunder.gun_db(), Harmony.ratio(cents), "SFX", own_voice)
+			var _own := play("shot_fired", float(MixRows.GUN["voice_db"]) + Thunder.gun_db(), Harmony.ratio(cents), "SFX", own_voice)
 		else:
 			play("shot_fired", Thunder.gun_db(), pitch)
 		return
@@ -7678,7 +7678,7 @@ func _gun_shot(pitch: float, own_voice := "", slow := false) -> void:
 	if voice == "":
 		var _plain := play("shot_fired", Thunder.gun_db(), pitch)
 	elif voice == own_voice:
-		play("shot_fired", float(MixRows.GUN["voice_db"]) + Thunder.gun_db(), 1.0, "SFX", voice)
+		var _own := play("shot_fired", float(MixRows.GUN["voice_db"]) + Thunder.gun_db(), 1.0, "SFX", voice)
 	else:
 		play(voice, float(MixRows.GUN["first_db"]) + Thunder.gun_db())
 

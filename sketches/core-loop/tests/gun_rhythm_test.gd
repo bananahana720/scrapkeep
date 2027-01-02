@@ -111,8 +111,10 @@ func _own_voices() -> void:
 	for weapon: String in MixRows.GUN["slow"]:
 		_hold(weapon)
 		_pause()
-		var told := _fire(60, 3.0, true, SLOW_SHOT_EVERY_S).map(func(one): return one[1][1])
-		_t.check("%s: every shot of a slow gun is heard whole, and no click between two" % weapon, told.size() == 10 and told.all(func(id): return id == told[0] and id != "shot_click"), str(told))
+		var told := PackedStringArray()
+		for one: Array in _fire(60, 3.0, true, SLOW_SHOT_EVERY_S):
+			var _full := told.append(one[1][1])
+		var _whole := _t.check("%s: every shot of a slow gun is heard whole, and no click between two" % weapon, told.size() == 10 and told.count(told[0]) == 10 and told[0] != "shot_click", str(told))
 	_hold(Weapons.CANNON_LANE)
 	_pause()
 	_audio.cue_log.clear()
