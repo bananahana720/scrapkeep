@@ -94,6 +94,7 @@ const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const MachineThrow := preload("res://src/combat/machine_throw.gd")
+const PatternField := preload("res://src/combat/patterns/pattern_field.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const HordeSoA := preload("res://src/combat/horde_soa.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -624,6 +625,7 @@ func setup(ctx_ref) -> void:
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
 	_wire_redline()
+	_open_patterns()
 	var events: GameEvents = ctx.events
 	var _heard := events.near_miss.connect(_on_near_miss)
 	if not ctx.events.player_blow.is_connected(_on_player_blow):
@@ -7259,6 +7261,23 @@ func _break_gates_quiet() -> void:
 	if _gates_quiet and _gates_stood_s > GATES_FIRST_S:
 		_gates_quiet = false
 		AttackBudget.end_peace()
+
+
+# A trial of travelling danger, when the dial asks for one.
+func _open_patterns() -> void:
+	if PatternField.wanted() == "":
+		return
+	var field := PatternField.new()
+	field.player = ctx.player
+	field.events = ctx.events
+	field.ground = Callable(ground, "height")
+	field.live = blows_live
+	# What travels hurts a fast ball too: speed is no armour against it.
+	field.hurt = func(amount: float, shove: Vector3, source: String) -> void:
+		_hit_heavy = true
+		_on_player_hit(amount, shove, source)
+	add_child(field)
+	field.open(PatternField.wanted())
 
 
 func blows_live() -> bool:
