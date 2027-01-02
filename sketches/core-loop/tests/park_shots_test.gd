@@ -253,7 +253,7 @@ func _thrower(table: ParkTable) -> void:
 	_world().set(&"ride", null)
 
 
-# The mode runs: the first shot started it. Beating the machines brings what it showed to a far one, a machine thrown through that one drops it (last: machines may drop some of their own), and then every shot holds another. One that nobody fetches is offered again.
+# The mode runs: the first shot started it. Beating the machines brings what it showed to a far one, the ball or a machine thrown through that one drops it (last: machines may drop some of their own), and then every shot holds another. One that nobody fetches is offered again.
 func _choice(table: ParkTable) -> void:
 	var chosen: ParkTable.Shot = table.shots()[0]
 	var shown: Array[String] = []
@@ -286,8 +286,11 @@ func _choice(table: ParkTable) -> void:
 			for _i in TableRules.PEAK_WRECKS:
 				bus.enemy_killed.emit("test", chosen.at, 0)
 			far = _holder(table)
-		var over := far.at + Vector3.UP * 3.0
-		table.thrown(over + Vector3.LEFT * 10.0, over + Vector3.RIGHT * 10.0)
+		if peak == 0:
+			var _v := await _roll_through(far.at, 30.0)
+		else:
+			var over := far.at + Vector3.UP * 3.0
+			table.thrown(over + Vector3.LEFT * 10.0, over + Vector3.RIGHT * 10.0)
 		_ok = t.eq("it is fetched once", table.rules.prize, "")
 		var after := _panels_lying(field)
 		_ok = t.check("peak %d drops the piece it showed" % (peak + 1), after.size() > before.size() and after.back() == wanted, "%s, then %s, for %s" % [before, after, wanted])

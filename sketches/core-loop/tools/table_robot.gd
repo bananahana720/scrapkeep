@@ -393,6 +393,9 @@ func _note_prize() -> void:
 	if waits and prize_since < 0.0:
 		prize_since = clock
 	elif not waits and prize_since >= 0.0:
+		if table.rules.phase == TableRules.PEAK:
+			pieces.append(held)
+			chosen += int(meant)
 		fetched.append(snappedf(clock - prize_since, 0.1) if table.rules.phase == TableRules.PEAK else -1.0)
 		prize_since = -1.0
 
@@ -604,9 +607,6 @@ func _on_phase(phase: String) -> void:
 			if shot.id == table.rules.closed_by:
 				held = shot.piece
 		meant = aims_to_close == table.rules.closed_by
-	elif phase == TableRules.PEAK and held != "":
-		pieces.append(held)
-		chosen += int(meant)
 
 
 func _report() -> void:

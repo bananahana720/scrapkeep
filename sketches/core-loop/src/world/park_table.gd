@@ -47,7 +47,8 @@ const PRIZE_FAR_M := 200.0
 const PRIZE_GROWS := 2.5
 const PILLAR_M := Vector2(1.6, 90.0)
 const PILLAR_RIM_M := 0.7
-# Behind a cliff it shows through, faint. Not from nearer than this, so that it is never drawn over a fight beside the ball.
+# Behind a cliff it shows through, thin and faint, for it is then drawn over whatever stands in that line. Near the shot
+# it does not.
 const PILLAR_THROUGH := 0.3
 const PILLAR_THROUGH_FROM_M := 60.0
 # It shows its broad side to the ball and sways a little, so that its depth can be seen.
@@ -396,6 +397,13 @@ func _draws() -> bool:
 func _bring_piece() -> void:
 	if _pieces_paid() >= TableRules.PIECES:
 		return
+	var won := ""
+	for shot in _shots:
+		if shot.id == rules.closed_by:
+			won = shot.piece
+	# A run without scrap has no pieces.
+	if won == "":
+		return
 	var ball := _ctx.player.shown_position()
 	var far: Shot = null
 	var most := -INF
@@ -406,9 +414,7 @@ func _bring_piece() -> void:
 		if counts > most:
 			most = counts
 			far = shot
-	for shot in _shots:
-		if shot.id == rules.closed_by:
-			far.piece = shot.piece
+	far.piece = won
 	if _draws():
 		far.held.mesh = ScrapField.ground_plate(far.piece)
 		_pillar.position = far.at + Vector3.UP * (PIECE_UP_M + PILLAR_M.y * 0.5)
@@ -502,7 +508,9 @@ func _show_cog(shot: Shot) -> void:
 	shot.cog.visible = shot.cog.mesh != null and _cog_m > 0.0 and not rules.lit(shot.id)
 	if not shot.cog.visible:
 		return
-	shot.cog.material_override = _piece if rules.full_enough() else _iron
+	# What falls keeps the look it had.
+	if _fallen == 0.0:
+		shot.cog.material_override = _piece if rules.full_enough() else _iron
 	var to_ball := _ctx.player.shown_position() - shot.at
 	var up := (COG_OVER_M + _cog_m * 0.5) * (1.0 - _fallen * _fallen)
 	var box := shot.cog.mesh.get_aabb()
