@@ -7,6 +7,8 @@ extends SceneTree
 # source ran once, the packed game keeps the lock.
 # --plant-no-lock leaves the library out of the small project, and every refused start there must turn red.
 
+@warning_ignore_start("return_value_discarded")
+
 const T := preload("res://tests/support/t.gd")
 const REFUSED := 78
 const NATIVE := "native/horde_stepper"
