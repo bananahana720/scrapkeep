@@ -3,11 +3,13 @@ extends SceneTree
 # guards: src/presentation/prop_motion_rig.gd _step_part
 # guards: src/presentation/machine_body.gd _travel
 # guards: src/presentation/enemy_clips.gd _sample_procedural
+# guards: src/ui/ending_sequence.gd _follow
 
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const EndingSequence := preload("res://src/ui/ending_sequence.gd")
 const T := preload("res://tests/support/t.gd")
 
 # How often a second each is looked at, whatever its own rate.
@@ -17,6 +19,7 @@ const SECONDS := 1.2
 
 class Foe extends Node3D:
 	var velocity := Vector3.ZERO
+	@warning_ignore("unused_private_class_variable")
 	var _atk := {}
 
 
@@ -31,7 +34,9 @@ func _run() -> void:
 	EnemyMotion.motion_scale = 1.0
 	_same("a knocked prop", _prop, [30, 90, 120], 0.002)
 	_same("a machine that pulls away and stops dead", _machine, [90, 120], 0.012)
+	_same("who follows the ball", _follower, [30, 90, 120], 0.01)
 	_blend()
+	_blow()
 	quit(_t.verdict())
 
 
@@ -90,6 +95,22 @@ func _machine(hz: int) -> Array:
 	return seen
 
 
+# How far it is from its place beside a ball that runs off at 8 metres a second and stops.
+func _follower(hz: int) -> Array:
+	var scene := EndingSequence.new()
+	scene.companion = Node3D.new()
+	var seen := []
+	for tick in roundi(SECONDS * hz):
+		scene.elapsed = float(tick + 1) / hz
+		var goal := Vector3.RIGHT * 8.0 * minf(maxf(scene.elapsed - 0.1, 0.0), 0.5)
+		scene.call("_follow", goal)
+		if (tick + 1) % roundi(float(hz) / LOOKS) == 0:
+			seen.append(scene.companion.position - goal)
+	scene.companion.free()
+	scene.free()
+	return seen
+
+
 func _blend() -> void:
 	for hz: int in [30, 60, 120]:
 		var clips := EnemyClips.new()
@@ -112,6 +133,30 @@ func _blend() -> void:
 		_say("one move blends into the next in the same time at %d ticks a second" % hz, absf(float(ticks) / hz - EnemyClips.BLEND) <= 1.01 / hz, "%.3f s" % (float(ticks) / hz))
 		clips.free()
 		foe.free()
+
+
+# From the end of a wind-up to the first pictures of the blow: no jump, and nearly all there after two pictures.
+func _blow() -> void:
+	var clips := EnemyClips.new()
+	var joint := Node3D.new()
+	root.add_child(clips)
+	clips.add_child(joint)
+	clips.set("_procedural", true)
+	clips.set("_proc_joint", joint)
+	clips.set("clip", "windup")
+	clips.set("_proc_pose", Transform3D(Basis(Vector3.RIGHT, 1.2), Vector3.ZERO))
+	clips.set("_step_s", 1.0 / 60)
+	clips.call("_set_clip", "attack")
+	var goal: Transform3D = clips.call("_eval_procedural", "attack", 0.0)
+	var far := rad_to_deg(Quaternion(Basis(Vector3.RIGHT, 1.2)).angle_to(goal.basis.get_rotation_quaternion()))
+	var left := []
+	for picture in 3:
+		clips.call("_sample_procedural", "attack", 0.0, 1.0)
+		var drawn: Transform3D = clips.get("_proc_pose")
+		left.append(rad_to_deg(drawn.basis.get_rotation_quaternion().angle_to(goal.basis.get_rotation_quaternion())) / far)
+	_say("a blow does not jump from its wind-up", left[0] > 0.2 and left[0] < 0.6, "%.2f of the way left after one picture" % left[0])
+	_say("a blow is there after two pictures, and whole after three", left[1] < 0.15 and left[2] < 0.01, "%.2f, %.2f" % [left[1], left[2]])
+	clips.free()
 
 
 func _say(label: String, ok: bool, detail: String) -> void:
