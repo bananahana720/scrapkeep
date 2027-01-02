@@ -6,6 +6,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The goal lamp's first place lies on a way one can roll: between the start of a park and that place no wall of rock
@@ -136,24 +137,28 @@ func _ride(stage: int, id: String, run_seed: int) -> void:
 	var behind_s := 0.0
 	var worst_s := 0.0
 	var gone := 0.0
+	# Over open sky no road begins. There the road is measured from where the ball left it.
+	var road_at := start
 	while gone < road.get_baked_length() - LOOK_M:
 		var here: Vector3 = _game.flow.goal_stop() if not lead.leading().is_empty() else Vector3.INF
+		if is_finite(_left(graph, at)):
+			road_at = at
 		if here.is_finite():
 			var way := (here - at).slide(Vector3.UP)
 			if here.distance_to(lamp) > JUMP_M:
-				var road_m: float = graph.path_m(_flat(at), _flat(here))
+				var road_m: float = graph.path_m(_flat(road_at), _flat(here))
 				var text := "%s at %s from %s, %.0f m, by road %.0f m" % [lead.leading().kind, here.round(), at.round(), way.length(), road_m]
 				if shown.is_empty():
 					rock = _wall(_heights(id, _flat(at), _flat(here)))
 				shown.append(text)
 				if way.length() > near:
 					faults.far.append(text)
-				if graph.d_landmark(_flat(here)) >= graph.d_landmark(_flat(at)):
+				if _left(graph, here) >= _left(graph, road_at):
 					faults.back.append(text)
 				if way.dot(heading) < 0.0:
 					faults.behind.append(text)
 				# A guard may stand on a ledge no road leads to: it comes down to the ball.
-				if lead.leading().kind != "guard" and road_m > way.length() * ROUND_SHARE + ROUND_M:
+				if lead.leading().kind != "guard" and road_m > _flat(road_at).distance_to(_flat(here)) * ROUND_SHARE + ROUND_M:
 					faults.round.append(text)
 			behind_s = behind_s + 1.0 / Engine.physics_ticks_per_second if way.dot(heading) < 0.0 else 0.0
 			worst_s = maxf(worst_s, behind_s)
@@ -192,6 +197,11 @@ func _road(graph) -> Curve3D:
 	for i in range(0, nodes.size(), 12):
 		road.add_point(nodes[i])
 	return road
+
+
+# By road to the Warden. INF where no road begins.
+static func _left(graph: ParkGraph, at: Vector3) -> float:
+	return graph.d_landmark(_flat(at))
 
 
 static func _flat(at: Vector3) -> Vector2:
