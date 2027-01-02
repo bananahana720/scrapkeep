@@ -2208,7 +2208,9 @@
     "tests/worn_part_aim_test.gd": 29890,
     "tests/worn_part_hook_test.gd": 7131,
     "tests/wreck_falls_test.gd": 833,
-    "tests/wreck_pose_test.gd": 108300,
+    "tests/wreck_pose_lens_test.gd": 100000,
+    "tests/wreck_pose_sides_test.gd": 100000,
+    "tests/wreck_pose_test.gd": 114000,
     "tests/zone_schema_test.gd": 500
   }
 }
