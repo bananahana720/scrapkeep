@@ -118,7 +118,7 @@ func _check_page(codex, profile) -> void:
 	var _held := _t.eq("SR12 every press keeps the focus in the list", _lost, [])
 	var book: Codex = codex
 	var _all := _t.eq("SR12 every entry can be read", entries.filter(func(entry: Dictionary) -> bool: return reached.get(entry["id"]) != [entry["name"], book.entry_detail(entry["id"], profile)]), [])
-	var _seen := _t.check("SR12 a find that was read by moving onto it is no longer new", profile.is_seen(next))
+	var _seen := _t.check("SR12 a find that was read by moving onto it is no longer new", book.status(next, profile) == "available")
 	page.free()
 
 
