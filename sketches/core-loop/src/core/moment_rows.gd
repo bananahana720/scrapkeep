@@ -94,7 +94,7 @@ const ROWS := {
 	"flight_stupid": {"rank": 35, "wait": 2.0, "words": 8},
 	"flight_long": {"rank": 30, "wait": 2.0, "words": 8},
 	"fight_over": {"rank": 36, "wait": 2.0, "every": 75.0, "after_fight": true, "words": 8, "keeps": true},
-	"near_miss": {"rank": 20, "wait": 1.5, "every": 60.0, "words": 8, "keeps": true},
+	"near_miss": {"rank": 20, "wait": 1.5, "every": 60.0, "words": 8},
 	"quiet_long": {"rank": 10, "wait": 2.0, "quiet": true},
 }
 

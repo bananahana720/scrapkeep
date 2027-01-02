@@ -30,6 +30,8 @@ const REST_MIN := 30.0
 # Once nobody has said anything for this long, what just happened may wait out a flight or a card, this much longer.
 const LONG_QUIET := 45.0
 const LATE_S := 6.0
+# A fight still counts as one for a moment after its last blow, and its own end is told of in that time.
+const FIGHT_LULL := preload("res://src/ui/why_callout.gd").CALM_SECONDS
 const REST_SPREAD := 16
 const QUIET_ACT := 4
 const HIT_QUIET := 1.0
@@ -174,7 +176,7 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 	if _hushed() and not _held(moment):
 		dropped.emit(moment, "hush")
 	elif MOMENTS.has(moment):
-		_waiting[moment] = {"age": 0.0, "held": 0.0, "late": 0.0, "detail": detail, "why": UNTRIED}
+		_waiting[moment] = {"age": 0.0, "held": 0.0, "late": 0.0, "calm": false, "fought": 0.0, "detail": detail, "why": UNTRIED}
 
 
 # Chooses a moment's line as it happens, for an owner that has to act on it, and keeps it for the
@@ -329,6 +331,7 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 		_since[moment] += delta
 	var hushed := _hushed()
 	for moment in _waiting.keys():
+		_count_fight(moment, delta, scene)
 		# Only what is held waits through a quiet, and its wait has not started. Nor has a patient one's while the first
 		# words are still fresh: nothing may be said then, however long a fight had held it before.
 		if hushed or _first_words_hold(moment):
@@ -399,14 +402,24 @@ func _waits_for_landing(moment: String) -> bool:
 	return _row_of(moment).has("keeps") and _long_quiet() and late < LATE_S and kept["why"] in ["air", "screen"]
 
 
+# The fight that a remark is about dies away while it waits. One that begins after a calm, or goes on past the lull, is
+# another.
+func _count_fight(moment: String, delta: float, scene: Dictionary) -> void:
+	if scene.get("fighting", false):
+		_waiting[moment].fought += delta
+	else:
+		_waiting[moment].calm = true
+
+
 # Who waited for the landing and met the next fight or a blow on the way has nothing true left to say. A boss does.
 func _overtaken(moment: String, scene: Dictionary) -> bool:
 	var kept: Dictionary = _waiting[moment]
 	var late: float = kept["late"]
 	var age: float = kept["age"]
+	var fought: float = kept["fought"]
 	if late <= 0.0 or _row_of(moment).has("boss"):
 		return false
-	return scene.get("fighting", false) or _since_hit < age + late
+	return _since_hit < age + late or scene.get("fighting", false) and (kept["calm"] or fought > FIGHT_LULL)
 
 
 # The quiet that follows a pilot's first words.

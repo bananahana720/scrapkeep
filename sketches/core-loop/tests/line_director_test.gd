@@ -658,18 +658,24 @@ func _spent_patience() -> void:
 
 
 # After a long quiet a remark that stays true waits for the landing or for a card to go, a few seconds and no more.
+@warning_ignore_start("return_value_discarded")
 func _late_words() -> void:
 	var air := {"aloft": true}
 	var card := {"free": false, "free_fight": false, "free_urgent": false, "free_marks": false}
-	_t.eq("after a long quiet a remark waits for the landing", _after_a_wait("near_miss", 50.0, [[7.0, air]]), ["late"])
-	_t.eq("and for a card to go", _after_a_wait("near_miss", 50.0, [[7.0, card]]), ["late"])
-	_t.eq("but no longer than a few seconds", _after_a_wait("near_miss", 50.0, [[9.0, air]]), [])
-	_t.eq("not when somebody spoke a shorter while ago", _after_a_wait("near_miss", 40.0, [[4.0, air]]), [])
-	_t.eq("not when nobody has spoken in this run", _after_a_wait("near_miss", 50.0, [[4.0, air]], false), [])
+	_t.eq("after a long quiet a remark waits for the landing", _after_a_wait("fight_over", 50.0, [[7.0, air]]), ["late"])
+	_t.eq("and for a card to go", _after_a_wait("fight_over", 50.0, [[7.0, card]]), ["late"])
+	_t.eq("but no longer than a few seconds", _after_a_wait("fight_over", 50.0, [[9.0, air]]), [])
+	_t.eq("not when somebody spoke a shorter while ago", _after_a_wait("fight_over", 40.0, [[4.0, air]]), [])
+	_t.eq("not when nobody has spoken in this run", _after_a_wait("fight_over", 50.0, [[4.0, air]], false), [])
 	_t.eq("not a remark that is soon no longer true", _after_a_wait("crew_rammed", 50.0, [[5.0, air]]), [])
 	_t.eq("nor one of a flight that another has followed", _after_a_wait("flight_long", 50.0, [[5.0, air]]), [])
-	_t.eq("not once a fight has begun", _after_a_wait("near_miss", 50.0, [[5.0, air], [0.3, {"aloft": true, "fighting": true}]]), [])
-	_t.eq("not once the ball was hit", _after_a_wait("near_miss", 50.0, [[5.0, air], [0.3, air]], true, true), [])
+	_t.eq("nor one to an attack that is long over", _after_a_wait("near_miss", 50.0, [[5.0, air]]), [])
+	var bout_ends := {"aloft": true, "fighting": true}
+	_t.eq("the end of the fight it is about does not stop it", _after_a_wait("fight_over", 50.0, [[2.0, bout_ends], [3.0, air]]), ["late"])
+	_t.eq("but one that goes on does", _after_a_wait("fight_over", 50.0, [[5.0, bout_ends]]), [])
+	_t.eq("and the next one too", _after_a_wait("fight_over", 50.0, [[1.0, bout_ends], [2.0, air], [0.3, bout_ends]]), [])
+	_t.eq("not once a fight has begun", _after_a_wait("fight_over", 50.0, [[5.0, air], [0.3, {"aloft": true, "fighting": true}]]), [])
+	_t.eq("not once the ball was hit", _after_a_wait("fight_over", 50.0, [[5.0, air], [0.3, air]], true, true), [])
 	var bout := {"aloft": true, "fighting": true, "boss": "brindle"}
 	_t.eq("a boss's own line waits in its fight too", _after_a_wait("boss_beat", 50.0, [[16.0, bout]], true, false, "brindle"), ["late"])
 
@@ -679,6 +685,7 @@ func _late_words() -> void:
 	director.notice("flight_long")
 	said.append_array(_play(director, 0.1))
 	_t.eq("after a long quiet an answer may follow an answer", said, ["one", "two"])
+@warning_ignore_restore("return_value_discarded")
 
 
 # What is said of one moment that comes after `quiet_s` without a word. `parts` are what the ball goes through meanwhile,
@@ -689,7 +696,7 @@ func _after_a_wait(moment: String, quiet_s: float, parts: Array, spoken := true,
 		director.spoke(1, 1.0)
 	var said := _play(director, quiet_s)
 	director.notice(moment)
-	var landed := _scene({"boss": speaker if speaker in Director.BOSSES else ""})
+	var landed := _scene({"free_marks": true, "boss": speaker if speaker in Director.BOSSES else ""})
 	for i: int in parts.size():
 		var part: Array = parts[i]
 		var seconds: float = part[0]
