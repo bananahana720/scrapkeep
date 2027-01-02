@@ -53,7 +53,7 @@ AT = {b[0]: Vector(b[2:5]) for b in BONES}
 
 JADE = (0.16, 0.34, 0.20)
 MOSS = (0.24, 0.38, 0.17)
-PLUM = (0.21, 0.12, 0.25)
+OXBLOOD = (0.26, 0.10, 0.07)
 COBALT = (0.12, 0.17, 0.40)
 STRAW = (0.62, 0.50, 0.30)
 CLAY = (0.50, 0.33, 0.22)
@@ -421,7 +421,7 @@ def head(sh):
         k = max(lip, nose)
         brow = smooth(.40, .46, q.y) * smooth(.45, .6, abs(q.x))
         base = tuple(JADE[i] * (1 - brow) + STRAW[i] * brow for i in range(3))
-        return (tuple(base[i] * (1 - k) + PLUM[i] * k for i in range(3)), 1.0, PART_BODY)
+        return (tuple(base[i] * (1 - k) + OXBLOOD[i] * k for i in range(3)), 1.0, PART_BODY)
     pour(sh, skin, paint, lambda p: {"Head": 1.0})
     for s in (1, -1):
         eye(sh, o(.62 * s, .20, 1.03), .22, Vector((.50 * s, -.10, 1)).normalized())
@@ -472,11 +472,11 @@ def jaw(sh):
         if q.y > -.06 and abs(q.x) < .46 and q.z < 1.42:
             return (DARK, 0.0, PART_MOUTH)
         beard = smooth(-.30, -.40, q.y)
-        return (tuple(PLUM[i] * (1 - beard) + STRAW[i] * beard for i in range(3)), 1.0, PART_BODY)
+        return (tuple(OXBLOOD[i] * (1 - beard) + STRAW[i] * beard for i in range(3)), 1.0, PART_BODY)
     pour(sh, skin, paint, lambda p: {"Jaw": 1.0})
     teeth(sh, Vector((j.x, j.y, j.z - 0.10)), .0, 1.52, .5, 1, {"Jaw": 1.0})
     tongue = melt([loft([(o(0, .0, -.2), .28, .08), (o(0, .06, .4), .30, .08), (o(0, .05, .9), .26, .07), (o(0, .02, 1.15), .15, .05)], 12)], 0.05, 2, 160)
-    pour(sh, tongue, lambda p: (PLUM, 0.6, PART_MOUTH), lambda p: {"Jaw": 1.0})
+    pour(sh, tongue, lambda p: (OXBLOOD, 0.6, PART_MOUTH), lambda p: {"Jaw": 1.0})
     grown(sh, first)
 
 
@@ -492,7 +492,7 @@ def mane(sh):
                 low = abs(turn + k * 17) / 121
                 root = n_at + Vector((out.x * 0.86, out.y * 0.74, 0.14 - 0.30 * row))
                 long = (1.95 if row == 0 else 2.45) * (1 - 0.34 * low) * (1.0 if k == 0 else 0.86)
-                blade(sh, root, out, long, 0.34 if row == 0 else 0.40, (STRAW if row == 0 else PLUM), bone, k)
+                blade(sh, root, out, long, 0.34 if row == 0 else 0.40, (STRAW if row == 0 else OXBLOOD), bone, k)
 
 
 def blade(sh, root, out, long, wide, colour, bone, lean):
@@ -532,7 +532,7 @@ def tail(sh):
             u = i / 7
             c = root + out * long * u + Vector((0, 0.30 * long * math.sin(u * 2.6) * u, 0))
             w = max(0.26 * math.sin((0.2 + 0.8 * (1 - u)) * math.pi * 0.8) * (1 - u) ** 0.4 if u < 1 else 0, 0.01)
-            rows.append([sh.point(c + side * p * w + nrm * q * max(0.10 * (1 - u), 0.01), STRAW if turn == 0 else PLUM, 1.0, PART_BODY, {"Tail5": 1.0}) for p, q in ((-1, 0), (-.5, -.8), (.5, -.8), (1, 0), (.5, .8), (-.5, .8))])
+            rows.append([sh.point(c + side * p * w + nrm * q * max(0.10 * (1 - u), 0.01), STRAW if turn == 0 else OXBLOOD, 1.0, PART_BODY, {"Tail5": 1.0}) for p, q in ((-1, 0), (-.5, -.8), (.5, -.8), (1, 0), (.5, .8), (-.5, .8))])
         sh.grid(rows, close=True)
 
 
@@ -542,7 +542,7 @@ def flue(sh):
     n = 16
     rows = []
     for r, y in ((.50, -.35), (.50, .10), (.42, .18), (.40, .70), (.40, 1.00), (.52, 1.06), (.52, 1.22), (.44, 1.28), (.34, 1.26), (.32, 1.0), (.30, .4)):
-        rows.append([sh.point(f + Vector((math.cos(k * math.tau / n) * r, y, math.sin(k * math.tau / n) * r)), STRAW if y > 1.02 else PLUM, 1.0 if r > .33 else 0.0, PART_BODY if r > .33 else PART_MOUTH, {"Flue": 1.0}) for k in range(n)])
+        rows.append([sh.point(f + Vector((math.cos(k * math.tau / n) * r, y, math.sin(k * math.tau / n) * r)), STRAW if y > 1.02 else OXBLOOD, 1.0 if r > .33 else 0.0, PART_BODY if r > .33 else PART_MOUTH, {"Flue": 1.0}) for k in range(n)])
     sh.grid(rows, close=True, flip=True)
     sh.f.append(tuple(rows[-1]))
 
