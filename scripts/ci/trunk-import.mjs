@@ -9,6 +9,7 @@ import {
   renameSync,
   rmSync,
 } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { isMain } from "../lib/cli.mjs";
 
@@ -66,7 +67,7 @@ function main([game, ...rest]) {
     console.log(HELP);
     return ["--help", "-h"].includes(game) ? 0 : 2;
   }
-  const zip = path.join(process.env.RUNNER_TEMP ?? "/tmp", "trunk-import.zip");
+  const zip = path.join(os.tmpdir(), "trunk-import.zip");
   try {
     const list = gh([`repos/{owner}/{repo}/actions/artifacts?name=${ARTIFACT}&per_page=100`]);
     const found = pickImport(JSON.parse(list).artifacts);
