@@ -71,7 +71,7 @@ static func place(space: PhysicsDirectSpaceState3D, wish: Vector3, centre: Vecto
 			shut.append(lies)
 	var more := mini(MORE_WALKS, later.size())
 	for i in more:
-		var lies := later[i * later.size() / more]
+		var lies := later[floori(float(i * later.size()) / more)]
 		if _leads_on(space, query, lies, centre, _clear_ways(marks, lies, centre)):
 			return lies + Vector3.UP * LIFT_M
 	shut.append_array(later)
