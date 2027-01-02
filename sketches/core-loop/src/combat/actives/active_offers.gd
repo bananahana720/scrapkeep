@@ -2,13 +2,14 @@ extends RefCounted
 
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
+const TorchShow := preload("res://src/combat/actives/torch_show.gd")
 
 const PREFIX := "active:"
 const SHARE := {"gate": 0.3, "vault": 0.25, "shop": 0.35}
 const ICON := "cat_damage"
-# The thing itself, as it hangs for show.
+# The thing itself, as it hangs for show. The ball carries only the nozzle of the torch, so that one is made whole for it.
 const SHAPES := {
-	"scrap_rocket": "act_scrap_rocket_pod", "silo_battery": "act_silo_battery_missile", "cutting_torch": "act_cutting_torch_nozzle",
+	"scrap_rocket": "act_scrap_rocket_pod", "silo_battery": "act_silo_battery_missile", "cutting_torch": "",
 	"lift_pulse": "act_lift_pulse_coil", "quake_knock": "act_quake_knock_hammer", "glass_lance": "act_glass_lance_spear",
 	"slag_mortar": "act_slag_mortar_pod", "magnet_sling": "act_magnet_sling_pod",
 }
@@ -27,6 +28,8 @@ static func offer_id(active_id: String) -> String:
 
 
 static func shape_of(active_id: String) -> Mesh:
+	if active_id == "cutting_torch":
+		return TorchShow.mesh()
 	var model := (load("res://assets/models/actives/%s.glb" % SHAPES[active_id]) as PackedScene).instantiate()
 	var mesh := (model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 	model.free()
