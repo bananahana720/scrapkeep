@@ -3523,7 +3523,7 @@ async function runMain(registerCleanup) {
     if (shouldStop()) break;
     await handle(await runGodot(sketchDir, row.test, limitFor(row.test)).then(keepRed("head")));
   }
-  // A planted fault that ran out of time beside other games has shown nothing yet, so it plays once more, alone.
+  // quirk: a planted fault that ran out of time beside other games has shown nothing yet, so it plays once more, alone.
   await plants.again((row) => row.stopped === true);
   receipt.results = results;
   receipt.quarantined = results
