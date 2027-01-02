@@ -213,6 +213,8 @@ var _landed := {}
 var _elite_packs_made := 0
 var all_packs_elite := false
 var _next_pack := {}
+# The elite group is due, and nobody of it may come yet.
+var _elite_owed := false
 var _last_pack_id := ""
 var _last_was_elite := false
 var homes: Array[Dictionary] = []
@@ -1206,7 +1208,8 @@ func on_free_side(spot: Vector2) -> bool:
 
 
 func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vector2) -> bool:
-	if _next_pack.is_empty() or _yard_pool([_next_pack]).is_empty():
+	if _next_pack.is_empty() or _yard_pool([_next_pack]).is_empty() or not _comes(_next_pack, 1 if _next_pack == elite else 2):
+		_elite_owed = _elite_owed or not _next_pack.is_empty() and _next_pack == elite and _comers(elite) == 0
 		_next_pack = _draw_authored()
 		if _heavy:
 			var other := _draw_authored()
@@ -1225,6 +1228,7 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 	_pack_ids[_pack_seq - 1] = _next_pack["id"]
 	_lull = 0.0
 	_last_was_elite = _next_pack == elite
+	_elite_owed = _elite_owed and not _last_was_elite
 	if not _last_was_elite:
 		_last_pack_id = _next_pack["id"]
 	_next_pack = {}
@@ -1232,10 +1236,43 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 	return true
 
 
+# How many of the group may come now: not those whose camp the player broke, nor more big machines than the fight takes.
+func _comers(pack: Dictionary) -> int:
+	var kinds: Array = pack["kinds"] if dial_stage <= 0 else PackMuster.cast(pack["kinds"], world, dial_stage)
+	var big_room := 0
+	var out := 0
+	for kind: String in kinds:
+		if not Roster.built(kind) or _park_map != null and _kind_stopped(KIND_NAMES.find(kind)):
+			continue
+		if is_large(kind):
+			big_room += 1
+			if big_room > 1 and big_room > int(crowd.get("large_max", 0)) - large_near:
+				continue
+		out += 1
+	return out
+
+
+# Whether so many of the group may come, or all of a smaller one.
+func _comes(pack: Dictionary, least: int) -> bool:
+	var kinds: Array = pack["kinds"]
+	return _comers(pack) >= mini(least, kinds.size())
+
+
+# The groups that still come as a group. Broken camps leave some with one machine, or none: those wait.
+func _with_comers(pool: Array) -> Array:
+	for least: int in [2, 1]:
+		var some := pool.filter(func(p: Dictionary) -> bool: return _comes(p, least))
+		if not some.is_empty():
+			return some
+	return pool
+
+
 func _draw_authored() -> Dictionary:
-	var elite_free := not elite.is_empty() and not _yard_pool([elite]).is_empty()
-	if elite_free and elite_arrival > 0 and _arrivals_made + 1 == elite_arrival:
+	var elite_due := elite_arrival > 0 and not elite.is_empty() and (_elite_owed or _arrivals_made + 1 == elite_arrival)
+	var elite_free := not elite.is_empty() and not _yard_pool([elite]).is_empty() and _comers(elite) > 0
+	if elite_free and elite_due:
 		return elite
+	_elite_owed = _elite_owed or elite_due and _comers(elite) == 0
 	if elite_free and elite_arrival > 0 and _arrivals_made + 1 > elite_arrival \
 			and not _last_was_elite and _rng.randf() < ELITE_REPEAT * scale("elite_rate") * ChallengeDials.stage_mult("mobs.elite_rate", dial_stage):
 		return elite
@@ -1244,6 +1281,9 @@ func _draw_authored() -> Dictionary:
 		pool = _yard_pool(authored)
 	if pool.is_empty():
 		pool = authored
+	pool = _with_comers(pool)
+	if _comers(pool[0]) == 0 and not _yard_pool(authored).is_empty():
+		pool = _with_comers(_yard_pool(authored))
 	var lean := _nemesis_weights(pool)
 	if lean.is_empty():
 		return pool[_rng.randi_range(0, pool.size() - 1)]
