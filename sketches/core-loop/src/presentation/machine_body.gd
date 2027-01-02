@@ -1503,9 +1503,10 @@ func _sunk(off: Vector3, rot: Quaternion) -> float:
 func _rock_lift(delta: float) -> float:
 	var pivot := get_parent() as Node3D
 	var upright: bool = pivot.basis.y.y > UPRIGHT
-	if enemy.hangs or _answer == "hang" or (upright and not _rolling):
+	var hung: bool = enemy.hangs or _answer == "hang"
+	if hung or (upright and not _rolling):
 		_rolling = false
-		_lift = _off_the_ground(pivot) if SAILS.has(kind) and not enemy.hangs and _pose in SWOOPS else 0.0
+		_lift = _off_the_ground(pivot) if SAILS.has(kind) and not hung and _pose in SWOOPS else 0.0
 		return _lift
 	var stands_on := Vector3(-_up.x / _up.y, _feet - _gap(), -_up.z / _up.y)
 	var here: Vector3 = enemy.global_position
