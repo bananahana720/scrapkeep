@@ -5,6 +5,7 @@ extends SceneTree
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const MomentRows := preload("res://src/core/moment_rows.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
@@ -33,6 +34,11 @@ const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 #   B13 the marks at the screen's edge know the bubble, and a machine's head on its way down the left
 #       edge is never on it, on a wide and on a narrow screen: one hop over it when it
 #       stands midway and with none when it stands in its high seat.
+#
+#   B15 every machine and neighbour with a name is heard when it speaks outside a fight.
+#   B16 in a fight a machine's words are read and not heard.
+#   B17 in a fight a neighbour is still heard.
+#   B18 a fight that begins ends a machine's voice and leaves its words.
 #
 # PLANT --plant-other-name -> [B11 no line names its speaker beside the plate]
 
@@ -130,6 +136,41 @@ func _run() -> void:
 	_bubble._present("sable", "Three at once. Show-off.", 1.0)
 	_t.check("B4 a pilot's call wears the pilot's colour", sable != null and _bubble.caller() == "sable" and tile.hands() == "keeper"
 			and tile.tint() == ClassDef.screen_color(sable.color) and tile.tint() != sable.color and label.text == "Three at once. Show-off.", "caller '%s', label '%s'" % [_bubble.caller(), label.text])
+
+	var bubble_node: MossBubble = _bubble
+	var tile_node: CallerTile = tile
+	bubble_node.say_line("dam_judge", "Clean jump.")
+	var judge_ok: bool = bubble_node.caller() == "dam_judge" and tile_node.visible and tile_node.hands() == "keeper" and label.text == "Clean jump." and bubble_node.text == "Railing hand: Clean jump."
+	bubble_node.say_line("fleet_chaser", "Lane clear.")
+	var chaser_ok: bool = bubble_node.caller() == "fleet_chaser" and tile_node.visible and tile_node.hands() == "fleet" and label.text == "Lane clear." and bubble_node.text == "Chaser: Lane clear."
+	var _b14: bool = _t.check("B14 neighbour and fleet machine voices raise their plates and strip duplicate names", judge_ok and chaser_ok,
+		"judge (%s), chaser '%s' (%s)" % [judge_ok, label.text, chaser_ok])
+	var audio_node: Node = _game.presentation.audio
+	audio_node.set("sound_ready", true)
+	var silent: Array[String] = []
+	for machine: String in MomentRows.VOICES:
+		audio_node.call("clear_sound_gap")
+		bubble_node.say_line(machine, "Lane clear.")
+		if not tile_node.talking():
+			silent.append(machine)
+	var _b15: bool = _t.check("B15 every one of them is heard outside a fight", silent.is_empty(), "silent: %s" % [silent])
+	var busy: Node = _game.ctx.screen_busy
+	var happenings: Object = _game.ctx.events
+	var _told: Error = happenings.emit_signal("fight_phase_changed", "test_fight", 1, 2)
+	audio_node.call("clear_sound_gap")
+	bubble_node.say_line("fleet_chaser", "Lane clear.")
+	var _b16: bool = _t.check("B16 in a fight a machine's words are read and not heard", tile_node.visible and not tile_node.talking())
+	bubble_node.say_line("dam_judge", "Lane clear.")
+	var _b17: bool = _t.check("B17 in a fight a neighbour is still heard", tile_node.talking())
+	busy.call("fight_over")
+	audio_node.call("clear_sound_gap")
+	bubble_node.say_line("fleet_chaser", "Lane clear. Lane clear. Lane clear.", true)
+	var before: bool = tile_node.talking()
+	_told = happenings.emit_signal("fight_phase_changed", "test_fight", 1, 2)
+	await process_frame
+	await process_frame
+	var _b18: bool = _t.check("B18 a fight that begins ends a machine's voice and leaves its words", before and tile_node.visible and not tile_node.talking())
+	busy.call("fight_over")
 
 	_bubble._present("nobody_drew_this", "Hello.", 0.0)
 	_t.check("B5 a speaker nobody drew keeps the plain bubble", _bubble.caller() == "" and not tile.visible and label.text == "nobody_drew_this: Hello."

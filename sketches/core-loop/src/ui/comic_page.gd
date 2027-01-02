@@ -23,14 +23,14 @@ const CAPTION_PAD := 3.5
 const EMPTY_CAPTION := "Page left blank. The pen is in the log, under the kettle."
 
 const LOSS_CARDS := [
-	"And so the hull fell, in a panel far too grand for the occasion.",
-	"If this were a better comic, this is where the rain would start. It is just the pump.",
-	"Our pilot stares at the ground, dramatically. Somebody off-panel sighs, on cue.",
-	"The camera pulls back slowly. This is the corny bit. We are aware.",
 	"Freeze frame on the dent. Moss already put the kettle on.",
-	"A lone copper bolt rolls across the deck. Nobody claps.",
-	"Insert sad sax solo here. The crew took the shortcut instead.",
-	"Panel fades to ledger ink. Same shift tomorrow.",
+	"A lone copper bolt rolled back to camp before the pilot did.",
+	"Yard crew swept the track in three minutes. New record, same broom.",
+	"The accident report came in triplicate. It now sits under a leaky valve.",
+	"Dispatch recommends less momentum next shift. The crew disagrees.",
+	"Shift closed early on account of gravity. Same gate tomorrow.",
+	"Somebody played one sad note on the horn. They were asked to stop.",
+	"The kettle boiled over. Camp agrees that was the worst part of the day.",
 ]
 
 const WIN_STAMPS := [
