@@ -127,6 +127,7 @@ func setup(stage_host: Node) -> void:
 	_face_light.light_cull_mask = FACE_LAYER
 	_face_light.shadow_caster_mask = FACE_LAYER
 	_face_light.shadow_enabled = true
+	_face_light.shadow_blur = preload("res://src/presentation/graphics_preset.gd").SUN_BLUR
 	_face_light.directional_shadow_max_distance = 30.0
 	_face_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	_face_light.visible = false

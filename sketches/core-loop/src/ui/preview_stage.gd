@@ -73,6 +73,7 @@ func light(sun: DirectionalLight3D) -> void:
 	sun.light_color = SUN_COLOR
 	sun.light_energy = SUN_ENERGY
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.shadow_blur = preload("res://src/presentation/graphics_preset.gd").SUN_BLUR
 	sun.directional_shadow_max_distance = 24.0
 
 
