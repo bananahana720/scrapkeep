@@ -8,6 +8,7 @@ extends SceneTree
 # Evidence limit: whether the lights can be read and whether it is fun is for a drawn run and a player.
 
 const Game := preload("res://src/game.gd")
+const Director := preload("res://src/world/director.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Horde := preload("res://src/world/horde.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -177,6 +178,8 @@ func _in_park() -> void:
 	var table := _table()
 	if not t.check("with the dial at 1 the park has one", table != null):
 		return
+	var crowd: Director = _world().get(&"director")
+	_ok = t.check("the park's crowd knows which mouths are lit", crowd.lit_shots.is_valid() and crowd.lit_shots.call() == table.lit_places())
 	for shot in table.shots():
 		var drop: Vector3 = _ground().call(&"drop_point", shot.at.x, shot.at.z, 1.0)
 		_ok = t.check("%s: a ball can stand in the middle" % shot.id, ParkTable.within(shot.at, drop), "%s against %s" % [shot.at, drop])

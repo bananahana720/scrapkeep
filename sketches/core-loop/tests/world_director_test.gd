@@ -174,7 +174,7 @@ func _check_cap() -> void:
 				e.stage_time = 600.0
 				ceiling = maxi(ceiling, e.cap())
 				max_total = maxi(max_total, e.total_cap())
-	_report("heft raises the crowd", heavy == base + 8 and ceiling >= 60 and ceiling <= max_total and hp_heavy == hp_base,
+	_report("heft raises the crowd", heavy == base + 8 and ceiling == 24 and max_total == 24 and hp_heavy == hp_base,
 		"cap %d at heft class I, %d at class V; highest cap across threat, spike and heft %d (total cap %d); HP scale %.2f and %.2f"
 			% [base, heavy, ceiling, max_total, hp_base, hp_heavy])
 

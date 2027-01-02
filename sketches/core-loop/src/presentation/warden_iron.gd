@@ -6,6 +6,7 @@ extends RefCounted
 # The Lamp Warden wears the same plates in zinc. He hangs under the open sky and is met from below, where nothing lights
 # him but the floor: dark paint is a flat hole there. His hits and his guard light his whole coat, not the rims.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 const MOUNTINGS := ["headframe"]
@@ -91,7 +92,7 @@ static func edge_light(light: OmniLight3D, body: Node3D) -> void:
 	light.light_cull_mask = EDGE_LAYER
 	light.visible = true
 	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-		part.layers |= EDGE_LAYER
+		PictureLayers.put(part, part.layers | EDGE_LAYER)
 
 
 # Behind `middle` as the lens sees it, and over it.

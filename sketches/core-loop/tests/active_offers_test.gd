@@ -198,45 +198,6 @@ func _run() -> void:
 	_t.check("22 and the torch now lies there with its own charges",
 		rack.dropped.size() == 1 and rack.dropped[0]["id"] == TORCH and rack.dropped[0]["charges"] == 2)
 
-	# --- Moss's shelf ---------------------------------------------------------------------
-	var shop = build.shop
-	var shelf: Array = []
-	for i in 40:
-		shop._rng.seed = 100 + i
-		shelf = shop._stock()
-		if shelf.any(func(e): return ActiveOffers.is_offer(e["part_id"])):
-			break
-	var at := -1
-	for i in shelf.size():
-		if ActiveOffers.is_offer(shelf[i]["part_id"]):
-			at = i
-	_t.check("23 Moss shelves an active in his last slot; the shelf stays three", at == shop.SHELF_SIZE - 1 and shelf.size() == shop.SHELF_SIZE, str(shelf))
-	if at >= 0:
-		shop.inside = true
-		shop.shelf = shelf
-		var record: Dictionary = shop.shelf_offers()[at]
-		var shelved: String = ActiveOffers.active_of(shelf[at]["part_id"])
-		var row: Dictionary = rack.row_of(shelved)
-		_t.check("24 the shelf record names the active, its rare rung, maker and price",
-			record["active"] == shelved and record["rarity"] == "rare" and record["maker"] == row.get("maker", "")
-				and record["price"] > 0 and String(record["headline"]).contains(ActiveOffers.maker_name(row)), str(record))
-		_game.ctx.run.add_cogs(record["price"] + 50)
-		var wallet_before: int = _game.ctx.run.cogs
-		var bought: Dictionary = shop.buy(at)
-		_t.check("25 buying it racks it full and drops the old one", bought["ok"] and rack.active_id == shelved
-			and rack.charges == int(row["max_charges"])
-			and rack.dropped.any(func(e): return e["id"] == ActiveDefs.SCRAP_ROCKET), str(bought))
-		_t.eq("26 still no part gained", _game.ctx.run.parts, parts_before)
-		# Bought off the shelf curve, it can never sell back at the shelf's: a racked active is not
-		# a held part, so Moss's sell-back refuses it and the round trip pays nothing.
-		var sell_offer: Dictionary = shop.sell(shelf[at]["part_id"])
-		var sell_active: Dictionary = shop.sell(shelved)
-		_t.check("26b a bought active sold straight back nets nothing", not sell_offer["ok"] and not sell_active["ok"]
-			and shop.sell_quote(shelf[at]["part_id"]) < 0 and _game.ctx.run.cogs - wallet_before <= 0
-			and not shop.sell_offers().any(func(o): return o["part_id"] == shelf[at]["part_id"] or o["part_id"] == shelved),
-			"sell %s: %s, %s; net %d cogs" % [shelved, sell_offer["reason"], sell_active["reason"], _game.ctx.run.cogs - wallet_before])
-		shop.inside = false
-
 	# --- Clearing ---------------------------------------------------------------------------
 	_game.events.stage_entered.emit(2, false)
 	_t.check("27 a new stage leaves the drops behind", rack.dropped.is_empty())

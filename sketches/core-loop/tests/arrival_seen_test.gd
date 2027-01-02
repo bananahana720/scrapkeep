@@ -78,7 +78,12 @@ func _run() -> void:
 	t.check("nor may it strike when the game has not stepped it for a while", AttackBudget.clocked_out(behind))
 	behind.process_mode = Node.PROCESS_MODE_INHERIT
 	behind.global_position = _spot(1.0) + Vector3.UP
-	await _wait()
+	# Asked as soon as it is let in. It drives at the ball, and from the step it touches it on it may not strike for a
+	# second: the player has it in hand then (src/combat/machine_throw.gd).
+	for i in ceili(WAIT_S * Engine.physics_ticks_per_second):
+		await physics_frame
+		if behind.get_meta("arrival_state") == "live":
+			break
 	t.eq("it is once it has been in view itself", behind.get_meta("arrival_state"), "live")
 	t.check("and may strike then", not AttackBudget.clocked_out(behind))
 	front.queue_free()
@@ -125,6 +130,19 @@ func _start() -> void:
 	game.flow.choose_class(0)
 	for i in 30:
 		await physics_frame
+	# The park sends nobody of its own, neither by its clock nor as a horde.
+	game.world.director.paused = true
+
+
+# The cases are about one machine's own warning. Crews of the park's jobs are about as well, and one that calls or marks
+# the ring would be taken for it, so they do not step and never come to a call. They may still be moved from outside.
+# Sent away, they would count as beaten and end the stage.
+func _alone(own: Array) -> void:
+	for enemy: CollisionObject3D in get_nodes_in_group("enemy"):
+		if not enemy in own:
+			# Its body stays in the world: a crowd is stepped by the game and may still ask the space about it.
+			enemy.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
+			enemy.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _unseen(hz: int, label: String, crowd: bool) -> void:
@@ -147,6 +165,7 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 	for i in OPENING_S * hz:
 		if one.in_play():
 			break
+		_alone([one, mate, far] + others)
 		await physics_frame
 	while clock < Enemy.CALL_AFTER_S + Enemy.CALL_LEAD_S + 1.0:
 		one.global_position = _spot(-NEAR_M / AWAY_M)
@@ -158,6 +177,7 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 			for machine in [one, mate]:
 				machine.set_lod_horde_context(CROWD_RANK, true)
 				machine.set_lod_tier(Enemy.LodTier.MID)
+		_alone([one, mate, far] + others)
 		await physics_frame
 		clock += 1.0 / hz
 		if called_s == INF and not calls.is_empty():
@@ -193,6 +213,7 @@ func _beside(hz: int) -> void:
 	for i in ceili((Enemy.CALL_AFTER_S + 0.5) * hz):
 		var ahead := (_spot(1.0) - _spot(0.0)).normalized()
 		one.global_position = _spot(0.0) + ahead.rotated(Vector3.UP, BESIDE) * BESIDE_M
+		_alone([one])
 		await physics_frame
 		if called_s == INF and not calls.is_empty():
 			called_s = float(i + 1) / hz
