@@ -269,7 +269,7 @@ func _check_what_each_fight_costs() -> void:
 func _check_a_warden_of_his_own() -> void:
 	for row: Dictionary in ParkDefs.DEFS:
 		_t.eq("stage %d: its Warden hits as his row says" % row["stage"], _game.combat.warden_spec(row["stage"])["hit_scale"], row.get("warden_hit", 1.0))
-	_t.eq("only the Flume's Warden has a cost of his own", ParkDefs.DEFS.filter(func(row: Dictionary) -> bool: return row.has("warden_hit")).map(func(row: Dictionary) -> int: return row["stage"]), [2])
+	_t.eq("no Warden has a cost of his own", ParkDefs.DEFS.filter(func(row: Dictionary) -> bool: return row.has("warden_hit")).map(func(row: Dictionary) -> int: return row["stage"]), [])
 	var took: Array[float] = []
 	for kind: String in ["warden", "miniboss"]:
 		var machine = _spawn(kind)
