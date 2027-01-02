@@ -14,7 +14,7 @@ from dsp import RATE, band, noise, save, secs
 
 SECONDS = 2.1       # longer than any flight in the game
 FLIGHT_S = 1.909    # a lobber's throw
-IRON = ((1250, 1.0), (2020, 0.45))      # Hz, how loud: where the bands leave room
+IRON = ((1250, 1.0), (1620, 0.6), (2020, 0.7), (2560, 0.45))      # Hz, how loud: side by side, where the bands leave room
 SINKS = (1.07, 0.95)        # from the throw to the hit
 WIDE_HZ = (14, 45)          # how blurred each tone is, from the throw to the hit
 AIR = (0.15, 0.30)          # beside the iron, from the throw to the hit
