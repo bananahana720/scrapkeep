@@ -65,14 +65,22 @@ test("a new function over a limit is named, one at the limit is not", () => {
   );
 });
 
+const big = (count) => measure(new Map([[GAME, gd("big", lines(count))]]));
+
 test("an old large function may stay, shrink or move, but not grow or come twice", () => {
-  const big = (count) => measure(new Map([[GAME, gd("big", lines(count))]]));
   const moved = big(100).map((size) => ({ ...size, file: "sketches/core-loop/src/b.gd" }));
   assert.deepEqual(grown(big(100), big(100)), []);
   assert.deepEqual(grown(big(100), big(90)), []);
   assert.deepEqual(grown(big(100), moved), []);
   assert.equal(grown(big(100), big(101))[0].was, 101);
   assert.equal(grown(big(100), [...big(100), ...moved]).length, 1);
+});
+
+test("a function of the same name in another file excuses nothing", () => {
+  const other = (count) => big(count).map((size) => ({ ...size, file: "scripts/b.mjs" }));
+  assert.equal(grown([...big(70), ...other(300)], big(250)).length, 1);
+  assert.equal(grown([...big(70), ...other(119)], [...big(110), ...other(60)]).length, 1);
+  assert.equal(grown(other(100), [...big(100), ...other(60)]).length, 1);
 });
 
 test("a script is measured the same way, and an arrow function goes by the name it is given", () => {
@@ -97,7 +105,7 @@ test("tests, fixtures and the bought-in plugins are not measured", () => {
     assert.ok(!isMeasured(file), file);
 });
 
-test("old work goes in as it is, also when a new commit touches its file", () => {
+function inHistory(play) {
   const cwd = mkdtempSync(path.join(os.tmpdir(), "size-limits-test-"));
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (key.startsWith("GIT_")) delete env[key];
@@ -107,15 +115,23 @@ test("old work goes in as it is, also when a new commit touches its file", () =>
       encoding: "utf8",
       env: { ...env, GIT_COMMITTER_DATE: when, GIT_AUTHOR_DATE: when },
     }).trim();
-  const commit = (when, body) => {
-    mkdirSync(path.dirname(path.join(cwd, GAME)), { recursive: true });
-    writeFileSync(path.join(cwd, GAME), body);
+  const commit = (when, body, file = GAME) => {
+    mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
+    writeFileSync(path.join(cwd, file), body);
     git(when, "add", "-A");
     git(when, "commit", "-qm", "x");
     return git(when, "rev-parse", "HEAD");
   };
   try {
     git("2026-01-01T00:00:00Z", "init", "-q");
+    play({ cwd, git, commit });
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+test("old work goes in as it is, also when a new commit touches its file", () =>
+  inHistory(({ cwd, git, commit }) => {
     const base = commit("2026-01-01T00:00:00Z", gd("a", lines(3)));
     commit("2026-01-02T00:00:00Z", gd("a", lines(90)));
     assert.equal(check(base, { cwd, since: "2026-01-03T00:00:00Z" }).length, 0);
@@ -135,7 +151,68 @@ test("old work goes in as it is, also when a new commit touches its file", () =>
     git(late, "merge", "-q", "--no-edit", one);
     assert.equal(check(start, { cwd, since: "2026-01-03T00:00:00Z" }).length, 0);
     assert.ok(check(start, { cwd, since: "2026-01-01T00:00:00Z" }).length > 0);
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
-  }
+  }));
+
+// quirk: the middle has lines that no side touches, so git joins the two sides by itself.
+const sized = (file, first, last) => {
+  const line = file === GAME ? "\tx += 1\n" : "  x += 1;\n";
+  const body = `${line.repeat(first)}${line.replace("1", "2").repeat(60)}${line.repeat(last)}`;
+  return file === GAME ? gd("a", body) : `export function a(x) {\n${body}}\n`;
+};
+const NEW = "2027-01-06T00:00:00Z";
+const over = (base, cwd) => check(base, { cwd, since: "2027-01-03T00:00:00Z" }).length;
+
+for (const file of [GAME, SCRIPT])
+  test(`a join of two sides that are each fine is fine, and what somebody adds to it is not: ${file}`, () =>
+    inHistory(({ cwd, git, commit }) => {
+      const start = commit(NEW, sized(file, 5, 5), file);
+      const one = commit(NEW, sized(file, 12, 5), file);
+      git(NEW, "checkout", "-q", "--detach", start);
+      const two = commit(NEW, sized(file, 5, 12), file);
+      git(NEW, "merge", "-q", "--no-edit", one);
+      assert.ok(git(NEW, "show", `HEAD:${file}`).split("\n").length > 82);
+      assert.equal(over(start, cwd), 0);
+      commit(NEW, sized(file, 12, 13), file);
+      assert.equal(over(start, cwd), 1, "a later commit");
+      git(NEW, "checkout", "-q", "--detach", two);
+      git(NEW, "merge", "-q", "--no-commit", one);
+      commit(NEW, sized(file, 12, 42), file);
+      assert.equal(git(NEW, "rev-list", "--count", "--merges", `${start}..HEAD`), "1");
+      assert.equal(over(start, cwd), 1, "in the join itself");
+    }));
+
+test("a side that went over the limit answers for it, also when the trunk holds a larger one", () =>
+  inHistory(({ cwd, git, commit }) => {
+    const start = commit(NEW, sized(GAME, 5, 5));
+    const trunk = commit(NEW, sized(GAME, 24, 5));
+    git(NEW, "checkout", "-q", "--detach", start);
+    commit(NEW, sized(GAME, 5, 22));
+    git(NEW, "merge", "-q", "--no-edit", trunk);
+    assert.equal(over(trunk, cwd), 1);
+  }));
+
+test("a copy, and a join that undoes or adds to what its sides did, are new work", () => {
+  const long = (count) => gd("a", "\tx += 1\n".repeat(count));
+  const COPY = GAME.replace("a.gd", "b.gd");
+  inHistory(({ cwd, commit }) => {
+    const start = commit(NEW, long(99));
+    mkdirSync(path.dirname(path.join(cwd, COPY)), { recursive: true });
+    writeFileSync(path.join(cwd, COPY), long(99));
+    commit(NEW, long(99).replace("x += 1", "x += 2"));
+    assert.equal(over(start, cwd), 1, "copied into a second file");
+  });
+  const joinOf = (fork, one, two, join, ...how) =>
+    inHistory(({ cwd, git, commit }) => {
+      const start = commit(NEW, fork);
+      const trunk = commit(NEW, one);
+      git(NEW, "checkout", "-q", "--detach", start);
+      commit(NEW, two);
+      git(NEW, "merge", "-q", "--no-commit", ...how, trunk);
+      commit(NEW, join);
+      assert.equal(over(trunk, cwd), 1, `${how} ${join.length}`);
+    });
+  joinOf(sized(GAME, 20, 20), sized(GAME, 0, 20), sized(GAME, 20, 0), sized(GAME, 20, 20));
+  joinOf(sized(GAME, 5, 5), sized(GAME, 15, 5), `${sized(GAME, 15, 5)}\n`, sized(GAME, 25, 5));
+  const kept = `${sized(GAME, 20, 10)}\n`;
+  joinOf(sized(GAME, 20, 10), sized(GAME, 0, 10), kept, kept, "-s", "ours");
 });
