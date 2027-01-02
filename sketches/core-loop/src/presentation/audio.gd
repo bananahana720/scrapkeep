@@ -349,8 +349,10 @@ const CALL_LEAD_S := 0.3
 const CALL_DUCK := 0.6
 # The beats after a drop in which no caller presses the band down.
 const DROP_BEATS := 16
-# Where the last written build leads up to, in the band's frames.
-var _build_drops_at := -(1 << 40)
+# Where the last written build leads up to, in the band's frames, and the pack it belongs to.
+const NO_DROP := -(1 << 40)
+var _build_drops_at := NO_DROP
+var _build_of := ""
 var _calling := ""
 var _streak_landed_ms := -100000
 var _summary_due := -1
@@ -2527,6 +2529,7 @@ func _start_build(at: int, band_bar: int, start: int, begin: Callable) -> Dictio
 # A written build of the band leads up to a drop on this frame.
 func expect_drop(at: int) -> void:
 	_build_drops_at = at
+	_build_of = _ace_from
 
 
 # A fight attempt starts: a stage entered or retried, a boss arena entered or retried.
@@ -3030,6 +3033,7 @@ func _ace_end(ramp := AceSequencer.STOP_RAMP) -> void:
 	engine.grid = null
 	_ace_flight = false
 	_handover_at = -1
+	_build_drops_at = NO_DROP
 	if ace != null and ace.mode != "off":
 		ace.stop(ramp)
 	_unmute_band()
@@ -3858,10 +3862,10 @@ func call_in(kind: String, speaker: String, text: String) -> float:
 
 
 # How long a caller may press the band down: to the end of the line, or to a beat before the drop that a written build
-# leads up to. The drop's first bars belong to the band, and the voice goes on over them.
+# leads up to while its song plays. The drop's first bars belong to the band, and the voice goes on over them.
 func _before_the_drop(seconds: float) -> float:
 	var now := engine.clock
-	if now >= _build_drops_at + DROP_BEATS * grid_unit(1) or now + int(seconds * Harmony.RATE) < _build_drops_at - grid_unit(1):
+	if _ace_from != _build_of or now >= _build_drops_at + DROP_BEATS * grid_unit(1) or now + int(seconds * Harmony.RATE) < _build_drops_at - grid_unit(1):
 		return seconds
 	return maxf(0.0, float(_build_drops_at - grid_unit(1) - now) / Harmony.RATE)
 

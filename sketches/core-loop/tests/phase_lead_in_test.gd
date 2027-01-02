@@ -74,6 +74,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_plans()
+	await _left_in_its_build()
 	for hz in [60, 90, 120]:
 		await _brindle(hz)
 		await _crane(hz)
@@ -119,6 +120,29 @@ func _starts_from(audio) -> int:
 # for the band's join.
 func _starts_at(audio) -> int:
 	return int(audio.ace.pending.get("at", -1)) if audio.ace != null else -1
+
+
+# A caller makes room for a drop only while its song plays: in a stage entered during the boss's build it presses the
+# band down for the whole line, over the frame the drop would have had.
+func _left_in_its_build() -> void:
+	for leaves: bool in [false, true]:
+		var game := await _game()
+		var audio: Audio = _audio
+		game.flow.enter_boss(Vector3.ZERO)
+		audio.advance_music(0)
+		game.boss.set_physics_process(false)
+		var drop := _starts_at(audio) + LEADS[OPENING] * LeadIn.BAR
+		if leaves:
+			game.flow.enter_stage(2, Vector3.ZERO, false)
+			audio.advance_music(0)
+		audio.advance_music(maxi(0, drop - 2 * LeadIn.BAR / 4 - audio.engine.clock))
+		var said := audio.call_in("call_in", "kest", "Pump two is up. Mind the green seams, keeper.")
+		audio.advance_music(maxi(0, drop - audio.engine.clock))
+		var pressed := audio.engine.duck_targets()[0] < 1.0
+		var _ok := t.check("a caller %s" % ("in a stage entered during a boss's build talks over its band" if leaves else "before a boss's drop lets the band go for it"),
+			said > 2.0 and pressed == leaves, "%.2f s, pressed %s, pack %s" % [said, pressed, audio.music_state()["pack"]])
+		game.queue_free()
+		await process_frame
 
 
 func _brindle(hz: int) -> void:
