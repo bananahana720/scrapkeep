@@ -213,22 +213,31 @@ func _overlaps(body: PhysicsBody3D, node: Dictionary, margin := MARGIN) -> bool:
 	return false
 
 
+# Beside all of its shapes: a body of many parts has some far off its middle.
 func _set_beside(body: PhysicsBody3D) -> void:
 	var at := _ball.global_position
-	var reach := 0.0
+	var widest := 0.0
 	var centre: Vector3 = body.global_position
+	var parts: Array[Array] = []
 	for node in _shapes(body):
 		var shape = node.shape
+		var reach: float
 		if shape is CylinderShape3D or shape is CapsuleShape3D or shape is SphereShape3D:
-			reach = maxf(reach, shape.radius)
+			reach = shape.radius
 		else:
 			var box: AABB = shape.get_debug_mesh().get_aabb()
-			reach = maxf(reach, Vector2(box.size.x, box.size.z).length() * 0.5)
-		centre = node.global_transform.origin
+			reach = Vector2(box.size.x, box.size.z).length() * 0.5
+		if reach > widest:
+			widest = reach
+			centre = node.global_transform.origin
+		parts.append([node.global_transform.origin, reach])
 	var out := Vector3(at.x - centre.x, 0.0, at.z - centre.z)
 	if out.length() < 0.05:
 		var v := _ball.linear_velocity
 		out = Vector3(-v.x, 0.0, -v.z) if Vector2(v.x, v.z).length() > 0.1 else Vector3.BACK
-	out = out.normalized() * (reach + _radius + MARGIN)
-	var spot := Vector3(centre.x + out.x, at.y, centre.z + out.z)
-	_ball.teleport(spot, _ball.linear_velocity)
+	out = out.normalized()
+	var far := 0.0
+	for part in parts:
+		far = maxf(far, out.dot(part[0] - centre) + part[1])
+	out *= far + _radius + MARGIN
+	_ball.teleport(Vector3(centre.x + out.x, at.y, centre.z + out.z), _ball.linear_velocity)
