@@ -6938,6 +6938,7 @@ func _wire_throw() -> void:
 	machine_throw.find = func(effect: String) -> bool: return not _verb(effect).is_empty()
 	machine_throw.walled = events.enemy_walled.emit
 	machine_throw.pin = _pin
+	machine_throw.hands_full = _carrying
 	machine_throw.style = func() -> String: return ctx.run.class_def.throws if ctx.run.class_def != null else ""
 	var _heard := events.enemy_walled.connect(machine_throw.live_walled)
 	var _linked := events.enemy_struck.connect(_ring_rammed)
