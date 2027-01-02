@@ -129,7 +129,8 @@ func _go(ctx, ball: Vector3) -> bool:
 		_going = {}
 		return false
 	_tell(ctx, ball, to, _going.failed)
-	ctx.player.reset_to(to, Vector3.ZERO)
+	var player: Node = ctx.player
+	player.call("bring_back", to, Vector3.ZERO)
 	if fall != null:
 		if ctx.flow.in_arena:
 			fall.set_down()

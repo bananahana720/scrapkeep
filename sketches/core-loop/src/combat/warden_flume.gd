@@ -670,7 +670,7 @@ func telegraphs(_w: Variant, ball: Vector3) -> Array[Dictionary]:
 	if pressure.rises():
 		out.append({"id": hash("flood"), "covers": pressure.wets(ball)})
 	if swing.parting() > 0.0:
-		out.append({"id": hash("vent"), "covers": true})
+		out.append({"id": hash("vent"), "covers": true, "everywhere": true})
 	return out
 
 

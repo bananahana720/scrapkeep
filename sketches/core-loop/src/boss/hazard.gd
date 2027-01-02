@@ -1,5 +1,6 @@
 extends Node3D
 
+const Tuning := preload("res://src/movement/tuning.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
@@ -16,6 +17,8 @@ signal went_live
 const MIN_WARN := 1.0
 const AIM_MAX := 0.6
 const DRAW_LIFT := 0.08
+# The middle of a ball that lies on the ground is no higher than this.
+const LIES_M := Tuning.RADIUS + 0.5
 const MOLTEN := Color("ff7a2e")
 const RING_SEGMENTS := Threat.SEGMENTS
 
@@ -387,9 +390,13 @@ func contains(point: Vector3) -> bool:
 	return above <= reach and above >= -2.0
 
 
-# Whether this point burns now or will before the mark is done.
+# Whether a ball that lies here burns now or will before the mark is done. A flat mark has no height to measure, and the
+# ball's middle is above it all the same.
 func will_burn(point: Vector3) -> bool:
-	return contains(point)
+	if contains(point):
+		return true
+	var ground_y := ground_at(point)
+	return point.y > ground_y and point.y <= ground_y + LIES_M and contains(Vector3(point.x, ground_y, point.z))
 
 
 func sweep_offset(point: Vector3) -> float:

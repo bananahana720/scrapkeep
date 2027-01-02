@@ -85,6 +85,8 @@ const SHATTER_MARGIN := 0.25
 signal shockwave(position: Vector3, strength: float)
 # The ball is somewhere else from now on, and rolled over nothing on the way.
 signal put_elsewhere
+# The game took a lost or held ball back: after a fall, out of a net, a wedge or a wall.
+signal brought_back
 signal swing_launched(at: Vector3)
 signal line_spliced(start: Vector3, end: Vector3)
 signal ran_through(body: Node3D)
@@ -424,6 +426,13 @@ func is_frozen() -> bool:
 
 func visual_root() -> Node3D:
 	return _visual_root
+
+
+# Every way back the player did not choose goes through here, so that none of them leaves the ball open to a blow nobody
+# could see coming (RunState.shelter_return).
+func bring_back(point: Vector3, velocity := Vector3.ZERO) -> void:
+	reset_to(point, velocity)
+	brought_back.emit()
 
 
 func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:

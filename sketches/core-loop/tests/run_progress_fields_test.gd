@@ -24,6 +24,7 @@ const NOT_KEPT := {
 	"ride_hook": "wiring", "ride_out_hook": "wiring", "fight_scale_hook": "wiring", "fight_body_hook": "wiring", "won_hook": "wiring",
 	"_parts_ref": "wiring", "_id_rng": "names new runs, never this one",
 	"consumable_grace_left": "seconds of cover, over long before the game is back",
+	"_dark_left": "seconds of cover after a fall, over long before the game is back", "_shelter_left": "the same", "_since_return": "a clock since the last fall",
 	"escape_window_left": "seconds of an escape, over with the danger it was for",
 	"escape_window_active": "worked out from escape_window_left",
 	"since_damage": "a clock since the last hit; Continue starts out of a fight",

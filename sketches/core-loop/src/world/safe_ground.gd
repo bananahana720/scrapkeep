@@ -23,6 +23,9 @@ const AIR_SHARE := 0.3
 # How far from a named place, and how far above or below it, a ball still rolls past it.
 const PAST_M := 28.0
 const PAST_LEVEL_M := 8.0
+# How many places are kept, and how far apart.
+const KEPT := 6
+const APART_M := 12.0
 
 var _graph
 var _start := Vector2.ZERO
@@ -34,6 +37,7 @@ var _way := Vector3.FORWARD
 # A good place it has not yet rolled on from.
 var _next := -1
 var _next_at := Vector2.ZERO
+var _kept: Array[Dictionary] = []
 # The way a named place gives, zero at any other.
 var _named_way := Vector3.ZERO
 var _next_way := Vector3.ZERO
@@ -70,6 +74,7 @@ func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> voi
 		_at = _next_at
 		_way = Vector3(ball.x - _at.x, 0.0, ball.z - _at.y).normalized()
 		_named_way = _next_way
+		_keep()
 	_next = -1
 	_next_way = Vector3.ZERO
 	var here := ParkGraph.lattice_index(ball.x, ball.z)
@@ -156,6 +161,31 @@ func astray(ball: Vector3, netted: bool) -> float:
 
 func came_back() -> void:
 	_beyond_s = 0.0
+
+
+# The places before the last one, for a ball whose last one lies in a danger now.
+func _keep() -> void:
+	var now := {"node": _node, "at": _at, "way": _way, "named_way": _named_way}
+	if _kept.size() > 1 and _at.distance_to(_kept[-2].at) < APART_M:
+		_kept[-1] = now
+		return
+	_kept.append(now)
+	if _kept.size() > KEPT:
+		_kept.pop_front()
+
+
+# Takes the last place that `harms(at)` does not name. Where it names them all the last one stays.
+func settle(harms: Callable) -> void:
+	for i in range(_kept.size() - 1, -1, -1):
+		var row: Dictionary = _kept[i]
+		if harms.call(row.at):
+			continue
+		_node = row.node
+		_at = row.at
+		_way = row.way
+		_named_way = row.named_way
+		_kept = _kept.slice(0, i + 1)
+		return
 
 
 func place() -> Vector2:

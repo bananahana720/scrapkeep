@@ -3097,7 +3097,7 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 	if relic_swaps != null: relic_swaps.on_weapon_fire(weapon, source, shot_desc, muzzle, forward, reach, damage)
 	volleys += 1
 	last_shot = {"weapon_id": weapon, "from": muzzle, "to": aim["to"], "point": point,
-		"blocked": aim["blocked"], "bolts": fired, "volley": volleys, "sprung": sprung, "fused": pike.get("fuse", false),
+		"by_itself": source in BY_ITSELF, "blocked": aim["blocked"], "bolts": fired, "volley": volleys, "sprung": sprung, "fused": pike.get("fuse", false),
 		"kind": shot_kind, "pierce_chip": pierce_chip,
 		"beat": int(shot_desc.get("beat", 0)), "knock_mult": knock_mult, "breaks_props": breaks_props,
 		"sixth_hot": sixth_hot, "instant_charge": bool(shot_desc.get("instant_charge", false)),
@@ -5107,7 +5107,7 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 				"skip_damage_mult": float(feel.skip_damage_mult),
 			})
 	volleys += 1
-	last_shot = {"weapon_id": weapon, "from": muzzle, "to": end, "point": point, "blocked": aim["blocked"], "bolts": 0,
+	last_shot = {"weapon_id": weapon, "from": muzzle, "to": end, "point": point, "by_itself": source in BY_ITSELF, "blocked": aim["blocked"], "bolts": 0,
 		"volley": volleys, "sprung": false, "kind": shot_kind, "pierce_chip": pierce,
 		"damage": damage, "overdrive": walk_od, "width_mult": width_mult, "reach": reach_base, "breaks_props": breaks_props,
 		"air_lock_overpen": air_lock_overpen, "overpenetrate": overpenetrate, "breached_props": breached_props,

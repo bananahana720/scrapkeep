@@ -3,6 +3,7 @@ extends Node3D
 # great_rest.gd) and their view and sound. It applies every throw to the player's ball. It knows no health and no run:
 # whoever owns it sets `bout.lands`, and hears `began` for the place to start again from.
 
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatBout := preload("res://src/world/great_bout.gd")
 const GreatClimb := preload("res://src/world/great_climb.gd")
@@ -202,7 +203,8 @@ func _keep_up(here: Vector3) -> void:
 	if here.y >= _ground.height(here.x, here.z) - UNDER_M:
 		return
 	var v: Vector3 = player.state.velocity
-	player.reset_to(_on_ground(here.x, here.z), Vector3(v.x, 0.0, v.z))
+	var ball: PlayerBall = player
+	ball.bring_back(_on_ground(here.x, here.z), Vector3(v.x, 0.0, v.z))
 
 
 func _process(_delta: float) -> void:
