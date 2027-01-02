@@ -161,7 +161,6 @@ func _trial(entry: Dictionary, mode: String, seed_value: int, unsafe_entry := fa
 	var acts = game.world.activities
 	acts.clear()
 	acts._elite_arrivals = 0
-	game.combat._start_attempt()
 	game.run.run_seed_override = seed_value
 	game.run.begin(game.run.class_def)
 	game.ctx.rng.seed = seed_value
