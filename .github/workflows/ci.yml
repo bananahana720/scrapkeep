@@ -103,6 +103,21 @@ jobs:
             node scripts/ci/affected.mjs --full --github-output "$GITHUB_OUTPUT"
           fi
 
+      # A batch carries the commits its text names. Newer work on one of those branches is told and holds nothing back.
+      - name: Every commit a batch names is inside it
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [[ "$HEAD_REF" =~ ^claude/(join-)?batch- ]]; then
+            node scripts/ci/batch-heads.mjs "$PR_NUMBER"
+          fi
+
   lint:
     name: Lint & project checks
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
