@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/director.gd _over_a_wall
 
 # No machine is placed where the world would remove it as it lands (director.gd _window_homes, LEAVE_M): on every
 # park's pilot lines, ridden either way, each pack and each crew reinforcement lands well inside LEAVE_M of the ball.
@@ -60,6 +61,8 @@ static func _staged(row: Dictionary) -> Watched:
 	d.road_only = T.plant_active("--plant-road-window")
 	d.author(row, ParkDefs)
 	d.use_row(row)
+	# A horde and its rest hold the clock's packs back on purpose. Here only the place counts.
+	d.rhythm = null
 	d.breathers = []
 	d.play_rect = Rect2(-800.0, -800.0, 1600.0, 1600.0)
 	# Every crew home awake, at a tier that reinforces.

@@ -1,5 +1,6 @@
 extends Node
 
+const Telegraph := preload("res://src/combat/telegraph.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -294,6 +295,8 @@ const RELEASE_S := 0.06
 const RELEASE_DB_S := 700.0
 # An attack that is called off fades. One that strikes ends its warning at once, and that cut says so.
 const CALLED_OFF_S := 0.1
+# A named warning that is over more than this before the blow has the countdown beside it.
+const COUNT_ON_S := 0.3
 var _spatial_seq := 0
 var allow_spatial_without_live_output := false
 var _weather_bed_player: AudioStreamPlayer
@@ -2818,6 +2821,11 @@ func score_tune_wanted() -> String:
 	return ("warden-" if _warden_engaged else "roam-") + zone
 
 
+# The score plays a tune for something on the screen: a strong enemy, an event, a special.
+func plays_for_something() -> bool:
+	return radio_hold == "" and (_champion_hyped or _moment_playing != "" or _ult_armed)
+
+
 func moment_live() -> bool:
 	return TuneMoments.top(_moments, tune_available) != ""
 
@@ -4013,6 +4021,9 @@ func _on_node_added(node: Node) -> void:
 		node.attack_phase.connect(_on_enemy_attack_phase)
 	if node.has_method("threat_kind"):
 		_warn_threat.call_deferred(node)
+		var mark := node as Telegraph
+		if mark != null:
+			var _heard := mark.appeared.connect(_warn_threat.bind(node))
 
 
 func warn_threat_now(node) -> void:
@@ -4055,7 +4066,10 @@ func _warn_threat(node) -> void:
 		named = not _say_warning(kind, warn_cue, at_pos, base_db, main_prio, one).is_empty()
 	var voice := {}
 	var sounded := named
-	if has_pos and (holds or not named):
+	var counts := named and one.has("lands") and _named_ends_early(threat, at_pos, float(one["lands"]))
+	if counts:
+		voice = _say_warning(kind, row["sound"], at_pos, base_db, main_prio, one)
+	elif has_pos and (holds or not named):
 		voice = _say_warning(kind, row["sound"], at_pos, base_db, main_prio, one, named)
 		sounded = not voice.is_empty()
 	elif not has_pos:
@@ -4085,6 +4099,12 @@ func _warn_threat(node) -> void:
 				lane_hums[threat.get_instance_id()] = voices.back() if not voices.is_empty() else -1
 		threat.went_live.connect(_release_threat.bind(threat, kind), CONNECT_ONE_SHOT)
 		threat.tree_exiting.connect(_end_hum.bind(threat.get_instance_id()), CONNECT_ONE_SHOT)
+
+
+# Whether the named warning of this attack falls silent well before the blow: then the countdown runs beside it.
+func _named_ends_early(threat: Node, at: Vector3, lands: float) -> bool:
+	var speaker := _spatial_voice(_warnings.named_voice(threat, at, clock).get("handle", {}))
+	return speaker != null and speaker.stream.get_length() + COUNT_ON_S < lands - clock
 
 
 # What a machine adds to the warning of its mark goes with a mark that is called off, like the warning itself.
@@ -4256,14 +4276,16 @@ func _order_warnings() -> void:
 
 
 # The picture's own answer (near_miss.gd), so that the sign at the ball and the sound of a mark never disagree. An attack
-# without a mark that can say so counts as one the ball meets.
+# whose mark cannot say so, as one in the air, counts as one the ball meets.
 func _ball_meets(one: Dictionary) -> bool:
 	var mark: Node = one["node"].get_ref() if one["node"] != null else null
-	if mark == null or not mark.has_method("seconds_until_hit") or not ctx.mark_meets.is_valid():
+	if mark == null or not mark.has_method("descriptor") or not ctx.mark_meets.is_valid():
 		return true
-	var left := maxf(0.0, float(one["lands"]) - clock)
-	var hit: Dictionary = ctx.mark_meets.call(mark, left, left)
-	return not hit.is_empty() or bool(mark.call("contains", ctx.player.shown_position()))
+	var hit: Dictionary = ctx.mark_meets.call(mark, INF, maxf(0.0, float(one["lands"]) - clock))
+	if not hit.is_empty() or bool(mark.call("contains", ctx.player.shown_position())):
+		return true
+	var what: Dictionary = mark.call("descriptor")
+	return bool(what.get("air", false))
 
 
 # One voice for several attackers is heard from the nearest.
@@ -4478,6 +4500,7 @@ func _connect_all(events) -> void:
 	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Array: return ctx.run.parts.duplicate() if ctx.get("run") != null else [])
 	_listen_optional(events, "hunt_closed", func(_pair_id: String): play("hunt_closed"))
 	var _thrown: Variant = _listen_optional(events, "machine_thrown", _on_machine_thrown)
+	var _loaded: Variant = _listen_optional(events, "machine_loaded", _on_machine_loaded)
 	var _cashed: Variant = _listen_optional(events, "overflow_cashed", _on_overflow_cashed)
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
@@ -7062,6 +7085,24 @@ func _is_futile(enemy: Node3D) -> bool:
 	return ctx != null and DullHit.futile(ctx, enemy)
 
 
+# What the hits of this picture have said, each kind with the force of its hardest. Many land in one, and the ear hears each
+# kind once: a second start of the same sound within its shortest gap is never let through. So the others of its kind are not
+# worked out at all, unless one is harder.
+var _said_hits := {}
+var _said_at := -1.0
+
+
+func _hit_is_said(kind: String, hard: bool, force: float) -> bool:
+	if _said_at != clock:
+		_said_at = clock
+		_said_hits.clear()
+	var saying := [kind, hard]
+	if force <= float(_said_hits.get(saying, -INF)):
+		return true
+	_said_hits[saying] = force
+	return false
+
+
 func _is_hard_blow(kind: String, force: float) -> bool:
 	return force >= MixRows.HARD_BLOW_FORCE and (kind in MixRows.BODY_STRIKES
 			or (kind == "pin" and clock - _hard_blow_at >= MixRows.THROWN_BLOW_GAP_S))
@@ -7079,21 +7120,23 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if hard:
 		_land_hard_blow()
 	_answer_armour(enemy, shot)
+	# The notes of a vault have no gap, each one rises.
+	var vault: bool = is_instance_valid(enemy) and enemy.get("kind") == "vault"
+	if not vault and _hit_is_said(kind, hard, force):
+		return
 	if kind == "synergy" or (_horde_on_cached and not hard and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
 			var syn_step := Harmony.pentatonic_step(_pitch_rng.randi() % 4) - 12.0
 			play("enemy_struck", -11.0, Harmony.ratio(syn_step), "SFX", "synergy_hit", -1, shot)
 		return
-	if is_instance_valid(enemy) and enemy.get("kind") == "vault":
+	if vault:
 		play("enemy_struck", -2.0, Harmony.ratio(lerpf(0.0, 9.0, 1.0 - _integrity(enemy))), "SFX", "vault_rise")
-		return
-	# A hard blow has hushed the rest for itself, so the crowd never takes its place.
-	if not hard and not _admit_horde_event("enemy_struck", 1):
-		if kind in ["stomp", "ram", "slam"]:
-			_pay_beat(enemy, kind)
 		return
 	# A machine thrown this hard lands like the ball itself. A softer one is a small hit.
 	var contact := hard or kind in MixRows.BODY_STRIKES
+	# A horde lets few small sounds into one picture. The ball's own blow is never the one left out.
+	if not contact and not _admit_horde_event("enemy_struck", 1):
+		return
 	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0 + (Thunder.gun_db() if shot else 0.0)
 	if contact and _in_fight():
 		db = MixRows.blow_db(force)
@@ -7611,6 +7654,11 @@ func _on_active_fired(active_id: String, _at: Vector3, _count: int) -> void:
 
 func _on_machine_thrown(_enemy: Node3D, _from: Vector3, _way: Vector3, in_time: bool) -> void:
 	var _voice: Variant = play("machine_thrown", 0.0, 1.0, "SFX", "throw_beat" if in_time else "throw_plain")
+
+
+# One step higher for each machine more.
+func _on_machine_loaded(_enemy: Node3D, count: int) -> void:
+	var _voice: Variant = play("machine_loaded", 0.0, pow(2.0, (count - 1) / 4.0))
 
 
 func _on_overflow_cashed(_active_id: String, pieces: int) -> void:

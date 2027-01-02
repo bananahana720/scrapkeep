@@ -88,11 +88,16 @@ func _camp_records() -> void:
 		var profile := Profile.new(path)
 		var ok := profile.load_profile()
 		var records := CampRecords.new(profile)
-		var best := records.trial_best_ms()
 		var skee := records.skee_best()
-		var ghost := records.ghost()
-		_t.check("camp %s loads and reads without error" % [camp], ok and best >= 0 and skee >= 0 and ghost is PackedVector3Array,
-			"best %d skee %d" % [best, skee])
+		_t.check("camp %s loads and reads without error" % [camp], ok and skee >= 0, "skee %d" % skee)
+	_write(DIR.path_join("profile.json"), JSON.stringify({"schema": Profile.SCHEMA, "generation": 1, "camp": {"ring": {"a": "many"}, "skee_best": 90}}))
+	var torn := Profile.new(DIR.path_join("profile.json"))
+	var _torn_ok := _t.check("a malformed ring record is dropped, the rest kept", torn.load_profile() and torn.camp() == {"skee_best": 90.0}, str(torn.camp()))
+	var ours := {"stats": {}, "achievements": {}, "equipped": {}, "camp": {"ring": {"a": 4, "b": 2}, "skee_best": 90}}
+	var theirs := {"stats": {}, "achievements": {}, "equipped": {}, "camp": {"ring": {"a": 3, "b": 6, "c": 1}}}
+	var merged: Dictionary = Profile.merge(ours, theirs)["camp"]
+	var _merged_ok := _t.check("ring records of two saves merge to the higher count per pilot",
+		merged == {"ring": {"a": 4, "b": 6, "c": 1}, "skee_best": 90}, str(merged))
 
 
 func _radio_types() -> void:

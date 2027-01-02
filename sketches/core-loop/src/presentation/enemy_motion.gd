@@ -114,6 +114,8 @@ class ShiftOverTag extends Node3D:
 	var landed := false
 	var _visual: MeshInstance3D
 	var _half_thick := 0.06
+	# Of many tags in one tick only the first is dressed at once, the others in their own first step.
+	var dress := Callable()
 
 	func mount_visual(mesh_ref: ArrayMesh, mat_ref: StandardMaterial3D, initial_turn: Basis) -> void:
 		turn = initial_turn
@@ -137,6 +139,9 @@ class ShiftOverTag extends Node3D:
 		return float(ground.call(global_position.x, global_position.z)) + _half_thick
 
 	func _physics_process(delta: float) -> void:
+		if dress.is_valid():
+			dress.call()
+			dress = Callable()
 		t += delta
 		var total := life()
 		var size := clampf((total - t) / (TAG_LIFE * SHRINK), SPECK, 1.0)
@@ -369,6 +374,8 @@ static func pop_shift_tag(enemy: Node3D, kind: String, direction: Vector3, land 
 	tag.name = TAG_NAME
 	enemy.get_parent().add_child(tag)
 	tag.tree_exiting.connect(_drop_live_tag.bind(tag))
+	# One that has not stepped yet was popped by this same blow.
+	var crowd := _live_tags.any(func(other: Node) -> bool: return (other as ShiftOverTag).t == 0.0)
 	_live_tags.append(tag)
 	var at := enemy.global_position
 	tag.global_position = at + Vector3.UP * TAG_LIFT
@@ -380,7 +387,11 @@ static func pop_shift_tag(enemy: Node3D, kind: String, direction: Vector3, land 
 	var axis := Vector3(-toss.z, 0.35, toss.x).normalized()
 	tag.spin = axis * TAG_SPIN
 	tag.spin_scale = motion_scale
-	tag.mount_visual(_build_tag_mesh(), _build_tag_material(), Basis(Vector3.UP, angle) * Basis(Vector3.RIGHT, 0.45))
+	var turn := Basis(Vector3.UP, angle) * Basis(Vector3.RIGHT, 0.45)
+	if crowd:
+		tag.dress = tag.mount_visual.bind(_build_tag_mesh(), _build_tag_material(), turn)
+	else:
+		tag.mount_visual(_build_tag_mesh(), _build_tag_material(), turn)
 	if land.is_valid():
 		tag.ground = land
 	return tag

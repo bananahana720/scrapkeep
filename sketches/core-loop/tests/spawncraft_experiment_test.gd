@@ -2,6 +2,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 
 var _t := T.new("spawncraft_experiment_test")
@@ -23,6 +24,14 @@ func _initialize() -> void:
 	_check_zero_overlap_and_bounds()
 	_check_steep_cliff_rejection()
 	quit(_t.verdict())
+
+
+# The director sends six machines at most in one call (PackMuster.MAX_PACK), so a horde comes as packs.
+static func _send(d: Director, kind: String, count: int, ball: Vector2, heading: Vector2) -> int:
+	var queued := 0
+	for first in range(0, count, PackMuster.MAX_PACK):
+		queued += d.request_arrivals(kind, mini(PackMuster.MAX_PACK, count - first), ball, heading)
+	return queued
 
 
 static func _forward_share(points: Array[Vector2], ball: Vector2, heading: Vector2) -> float:
@@ -145,9 +154,9 @@ func _compare_approaches() -> void:
 	var d := Director.new(7)
 	d.terrain = terrain
 	d.play_rect = Rect2(-150.0, -150.0, 300.0, 300.0)
-	var q_chaser := d.request_arrivals("chaser", 36, ball, heading)
-	var q_lobber := d.request_arrivals("lobber", 7, ball, heading)
-	var q_wing := d.request_arrivals("swarm_remnant", 5, ball, heading)
+	var q_chaser := _send(d, "chaser", 36, ball, heading)
+	var q_lobber := _send(d, "lobber", 7, ball, heading)
+	var q_wing := _send(d, "swarm_remnant", 5, ball, heading)
 	var chasers_c: Array[Vector2] = []
 	var lobbers_c: Array[Vector2] = []
 	var wings_c: Array[Vector2] = []
@@ -187,9 +196,23 @@ func _compare_approaches() -> void:
 	_t.check("Approach C2 clusters swarm_remnant wing tighter than baseline scatter",
 		_spread_radius(wings_c) < _spread_radius(wings_a) * 0.5,
 		"C2=%.1f A=%.1f" % [_spread_radius(wings_c), _spread_radius(wings_a)])
-	_t.check("Approach C2 claims higher terrain elevation for lobbers than baseline",
-		_mean_height(lobbers_c, terrain) > _mean_height(lobbers_a, terrain) + 1.0,
-		"C2=%.1f A=%.1f" % [_mean_height(lobbers_c, terrain), _mean_height(lobbers_a, terrain)])
+	_check_throwers_stand_high(terrain, ball, heading)
+
+
+# One whole pack of throwers, as the game sends it, against the same six scattered on an empty field.
+func _check_throwers_stand_high(terrain: SlopedCanyonTerrain, ball: Vector2, heading: Vector2) -> void:
+	var d := Director.new(7)
+	d.terrain = terrain
+	d.play_rect = Rect2(-150.0, -150.0, 300.0, 300.0)
+	var sent := d.request_arrivals("lobber", PackMuster.MAX_PACK, ball, heading)
+	var stands: Array[Vector2] = []
+	for a in d.arrivals:
+		stands.append(a["at"])
+	var none: Array[Vector2] = []
+	var scattered := _mean_height(_baseline_wave(PackMuster.MAX_PACK, ball, heading, none), terrain)
+	var high := _mean_height(stands, terrain)
+	var _higher := _t.check("a pack of throwers claims higher ground than a scatter", sent == PackMuster.MAX_PACK and high > scattered + 1.0,
+		"%d sent, %.1f m up, scattered %.1f" % [sent, high, scattered])
 
 
 func _check_multi_role_packs() -> void:
@@ -262,10 +285,9 @@ func _check_zero_overlap_and_bounds() -> void:
 	var d := Director.new(33)
 	d.terrain = SlopedCanyonTerrain.new()
 	d.play_rect = Rect2(-150.0, -150.0, 300.0, 300.0)
-	d.request_arrivals("chaser", 36, Vector2.ZERO, Vector2.UP)
-	d.request_arrivals("lobber", 7, Vector2.ZERO, Vector2.UP)
-	d.request_arrivals("swarm_remnant", 5, Vector2.ZERO, Vector2.UP)
-	d.request_arrivals("chaser", 24, Vector2.ZERO, Vector2.UP)
+	var sent := 0
+	for pack: Array in [["chaser", 36], ["lobber", 7], ["swarm_remnant", 5], ["chaser", 24]]:
+		sent += _send(d, String(pack[0]), int(pack[1]), Vector2.ZERO, Vector2.UP)
 	var overlaps := 0
 	var out_of_bounds := 0
 	for i in d.arrivals.size():
@@ -276,7 +298,7 @@ func _check_zero_overlap_and_bounds() -> void:
 			if a.distance_to(d.arrivals[j]["at"]) < Director.PACK_SPREAD - 0.001:
 				overlaps += 1
 	_t.check("stacked multi-wave horde keeps zero overlaps and stays in bounds",
-		overlaps == 0 and out_of_bounds == 0,
+		sent == d.arrivals.size() and overlaps == 0 and out_of_bounds == 0,
 		"total=%d overlaps=%d oob=%d" % [d.arrivals.size(), overlaps, out_of_bounds])
 
 
@@ -296,7 +318,7 @@ func _check_steep_cliff_rejection() -> void:
 	var d := Director.new(91)
 	d.terrain = cliff
 	d.play_rect = Rect2(-150.0, -150.0, 300.0, 300.0)
-	var q_lob := d.request_arrivals("lobber", 7, Vector2.ZERO, Vector2.UP)
+	var q_lob := _send(d, "lobber", 7, Vector2.ZERO, Vector2.UP)
 	var floating := 0
 	for a in d.arrivals:
 		var p: Vector2 = a["at"]

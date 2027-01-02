@@ -29,6 +29,8 @@ const RunState := preload("res://src/core/run_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const CounterSign := preload("res://src/presentation/counter_sign.gd")
 const Director := preload("res://src/world/director.gd")
+const CurseBall := preload("res://src/combat/curse_ball.gd")
+const CurseBallLook := preload("res://src/presentation/curse_ball_look.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const ThrowMark := preload("res://src/presentation/throw_mark.gd")
 const WarningLamps := preload("res://src/presentation/warning_lamps.gd")
@@ -94,6 +96,15 @@ const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const BeatShake := preload("res://src/presentation/beat_shake.gd")
 const WeaponEjectFx := preload("res://src/presentation/weapon_eject_fx.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const PitBlast := preload("res://src/world/pit_blast.gd")
+# What is heard of a rock face that is blasted, by what happens there.
+const BLAST_SOUNDS := {
+	"siren": ["sluice_warning", "sluice_siren_two_tone"],
+	"wound": ["sluice_warning", "sluice_siren_two_tone"],
+	"shot": ["slammed", "crater_crump_sub_boom"],
+	"slide": ["slammed", "rockfall_boom"],
+}
 
 
 # How long the lens has to see the ball over whole rock before things behind rock are left out again.
@@ -215,6 +226,8 @@ func setup(ctx_ref, staged := false) -> void:
 	juice = Juice.new()
 	add_child(juice)
 	juice.setup(ctx)
+	_curse_look = CurseBallLook.new()
+	add_child(_curse_look)
 	if staged:
 		await get_tree().process_frame
 	vfx = Vfx.new()
@@ -329,9 +342,10 @@ func setup(ctx_ref, staged := false) -> void:
 	armour_marks = ArmourMarks.new()
 	add_child(armour_marks)
 	armour_marks.setup(ctx)
-	var throw_mark := ThrowMark.new()
-	add_child(throw_mark)
-	throw_mark.setup(ctx.spawner.machine_throw)
+	for place in ThrowMark.MachineThrow.MOST:
+		var throw_mark := ThrowMark.new()
+		add_child(throw_mark)
+		throw_mark.setup(ctx.spawner.machine_throw, place)
 	warning_lamps = WarningLamps.new()
 	add_child(warning_lamps)
 	warning_lamps.setup(ctx)
@@ -460,6 +474,12 @@ func reading() -> bool:
 	return flourish != null and flourish.reading()
 
 
+# As reading, but only while the words are really on the screen.
+func speaking() -> bool:
+	@warning_ignore("unsafe_method_access")
+	return flourish != null and flourish.speaking()
+
+
 func close_up() -> bool:
 	return flourish != null and flourish.close_up()
 
@@ -577,6 +597,9 @@ func _on_node_added(node: Node) -> void:
 		_read_windups.call_deferred(node)
 	if node.get_script() == PipeWorks and _is_ours(node):
 		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground, _take_raised(rows)))
+	var blasts := node as PitBlast
+	if blasts != null and _is_ours(node):
+		SignalLifetime.listen(blasts, blasts.moment, _on_blast_moment)
 	var hoist := node as PitHoistRig
 	if hoist != null:
 		SignalLifetime.listen(hoist, hoist.built, PitPlateGlass.lay.bind(hoist))
@@ -607,6 +630,7 @@ func drop_raised() -> void:
 		raised_pipe_works = null
 
 
+var _curse_look: CurseBallLook
 var _boils_wired := false
 var _points: SidingsView
 var _boil_marker := {}
@@ -641,6 +665,12 @@ func _on_pressure_cue(cue: String, at: Vector3, seconds_until: float) -> Diction
 	return marker
 
 
+func _on_blast_moment(_id: String, what: String, at: Vector3) -> void:
+	if BLAST_SOUNDS.has(what):
+		@warning_ignore("unsafe_method_access")
+		audio.play_at(BLAST_SOUNDS[what][0], at, 0.0, 1.0, "SFX", BLAST_SOUNDS[what][1])
+
+
 func _on_boil_rumbled(at: Vector3, seconds_until: float) -> void:
 	_boil_marker = _on_pressure_cue("boil_rumble", at, seconds_until)
 	_boil_marker_at = at + Vector3.UP * 2.5
@@ -656,6 +686,9 @@ func _on_windup_phase(facts: Dictionary, enemy: Node) -> void:
 	if facts.is_empty():
 		return
 	var key := "%d:%s" % [enemy.get_instance_id(), String(facts.get("row", ""))]
+	if facts.get("phase", "") == TelegraphRecord.PHASE_ACTIVE and float(facts.get("progress", 1.0)) < 1.0:
+		# It leaps or throws: the blow is still on its way, and so is the sound that announces it.
+		return
 	if facts.get("phase", "") != "windup":
 		_phase_windups.erase(key)
 		_end_windup(key, facts.phase == "cancelled")
@@ -747,6 +780,9 @@ func _physics_process(delta: float) -> void:
 		_boils_wired = true
 		ctx.spawner.boils.rumbled.connect(_on_boil_rumbled)
 		ctx.spawner.boils.quelled.connect(_on_boil_quelled)
+		var curse: CurseBall = ctx.spawner.curse_ball
+		_curse_look.setup(curse, ctx.player, audio)
+		var _wired := curse.broke.connect(juice.on_curse_broke)
 	var active := {}
 	for enemy in get_tree().get_nodes_in_group("windup_subject"):
 		if enemy.get("kind") not in ["warden", "swarm_remnant"] or not enemy.has_method("is_dead") or enemy.is_dead():

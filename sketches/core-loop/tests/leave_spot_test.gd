@@ -32,6 +32,7 @@ var _game
 var _audio
 var _ball := Vector3.ZERO
 var _plant := ""
+var _shared := Callable()
 
 
 func _initialize() -> void:
@@ -58,6 +59,9 @@ func _run() -> void:
 	await _frames(3)
 	_game.player.body().freeze = true
 	_ball = _game.player.shown_position()
+	# The growth is judged for a mark the ball will be in; _far_marks() gives the game its own answer back.
+	_shared = _game.ctx.mark_meets
+	_game.ctx.mark_meets = Callable()
 	var ticks := Engine.physics_ticks_per_second
 	for hz in RATES:
 		Engine.physics_ticks_per_second = hz
@@ -215,7 +219,6 @@ func _several() -> void:
 
 # The answer is the picture's (near_miss.gd will_meet); here it is given by hand, so that only the sound is judged.
 func _far_marks() -> void:
-	var shared: Callable = _game.ctx.mark_meets
 	var level := func(gap_m: float, meets: bool, turns: bool, reach := 3.0) -> float:
 		await _clean()
 		var answer := {"meets": meets or _plant == "far"}
@@ -236,7 +239,17 @@ func _far_marks() -> void:
 	# The ball hangs 16 m up in this test, so its edge comes near only with a wide mark.
 	var beside: float = await level.call(7.0, false, false, 12.0)
 	var turned: float = await level.call(60.0, false, true)
-	_game.ctx.mark_meets = shared
+	_game.ctx.mark_meets = _shared
+	var said := func(at: Vector3, reach: float) -> Array:
+		await _clean()
+		var ring: Node3D = Telegraph.ring(_game, _game.ctx.terrain, Threat.Type.PROJECTILE, at, reach)
+		ring.warn_seconds = 1.9
+		await _frames(60)
+		var meets: Array = _audio.warning_voices().filter(func(voice: Dictionary) -> bool: return voice["sound"] == SOUND).map(func(voice: Dictionary) -> bool: return voice["meets"])
+		ring.free()
+		return meets
+	_t.eq("the game's own answer: yes around the ball", await said.call(_ball, 60.0), [true])
+	_t.eq("the game's own answer: no for a mark far off its way", await said.call(_ball + Vector3(80.0, 0.0, 0.0), 3.0), [false])
 	_t.near("the whistle for a far mark that the ball will be in is as loud as for a near one", far, near, 0.1)
 	_t.near("the whistle for a far mark that the ball will miss stands 12 dB back", missed - near, MixRows.COUNTDOWNS[SOUND]["past"]["db"], 0.1)
 	_t.near("one that lands right beside the ball stays whole", beside, near, 0.1)

@@ -71,8 +71,10 @@ void fragment() {
 	float rivulet = smoothstep(0.69 - thin, 0.75 + thin, run);
 	// It turns to the orange of heat where it sticks out and stays green in the folds, the four plates stay blue: they are what is hit.
 	float plate = step(COLOR.g * 1.5, COLOR.b) * step(COLOR.r, COLOR.g);
+	// Mane, muzzle and flue are oxblood and stay so, or hot they cannot be told from the body.
+	float oxblood = smoothstep(1.7, 2.3, COLOR.r / max(COLOR.g, 0.01));
 	float creep = around(drift, rest * 0.13 + vec3(0.0, TIME * 0.012, 0.0), w).r;
-	float honeyed = (1.0 - plate) * smoothstep(0.36, 0.60, creep + 0.22 * facet_up(rest, facet));
+	float honeyed = (1.0 - plate) * (1.0 - oxblood) * smoothstep(0.36, 0.60, creep + 0.22 * facet_up(rest, facet));
 	vec3 hot_glaze = mix(COLOR.rgb, honey, honeyed) * (0.75 + 0.5 * cloud);
 	vec3 skin = mix(cold_glaze, hot_glaze, hot);
 	ALBEDO = mix(clay, skin, glaze);
@@ -81,7 +83,7 @@ void fragment() {
 	METALLIC = 0.0;
 
 	vec3 light = honey * honeyed * hot * glaze * (0.34 + 0.30 * breath);
-	light += ember * rivulet * hot * glaze * 1.3;
+	light += ember * rivulet * hot * glaze * 1.3 * (1.0 - 0.75 * oxblood);
 	light += mix(ember, pale, 0.25) * seam * hot * (0.55 + 0.25 * sin(TIME * 2.2 + rest.z) + 0.7 * breath);
 	light += mix(ember, pale, cloud) * mouth * (0.10 + 0.55 * hot + 1.3 * breath);
 	light += mix(frost * 0.55, pale * 2.2, hot) * eye;

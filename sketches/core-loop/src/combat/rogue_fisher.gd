@@ -651,16 +651,16 @@ func _wind_time(beats: float) -> float:
 func _step_cast(delta: float) -> void:
 	_move(delta, Vector3.ZERO)
 	_fill(_clock / (_winds + _beat_of(FISH.fly_beats)))
-	_whirl()
-	if _clock >= _wind_time(FISH.cast_beats):
+	_whirl(_winds)
+	if _clock >= _winds:
 		_hook_from = _hook_at
 		_begin(Act.FLY)
 		_facts_phase(PHASE_STRIKE)
 
 
 # The hook goes round over its head, faster and wider until it lets go.
-func _whirl() -> void:
-	var t := _clock / _wind_time(FISH.cast_beats)
+func _whirl(lets_go := _wind_time(FISH.cast_beats)) -> void:
+	var t := _clock / lets_go
 	var turn := t * t * TAU * 3.0
 	var wide := lerpf(1.5, 5.0, t) * site_scale
 	_hook_at = global_position + Vector3(cos(turn) * wide, half_height + 2.5, sin(turn) * wide)

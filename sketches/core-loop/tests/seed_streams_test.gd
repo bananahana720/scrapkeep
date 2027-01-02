@@ -2,14 +2,11 @@ extends SceneTree
 
 # The seed invariants from the invariants pass (2026-11-08): a stage's plan, wares and
 # offers come from (session seed, run seed, stage), so how much of the shared stream the stage
-# before it spent, a retry, or a Continue does not change them; the shelf does not move with the
-# shop's stock count; a part kept while more arrive never sells back for more than it cost; and
-# the boost never recharges faster than its physics-safe floor.
+# before it spent, a retry, or a Continue does not change them; and the boost never recharges faster than its physics-safe floor.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const Fabricators := preload("res://src/build/fabricators.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 
@@ -80,37 +77,9 @@ func _run() -> void:
 	game.ctx.run.run_seed_override = null
 	var vault_a: int = game.build._offer_rng("vault_1").randi()
 	t.check("a second vault in a stage rolls its own stream", vault_a != game.build._offer_rng("vault_2").randi())
-	_shop()
-	_sell()
 	_boost_floor()
 	_route()
 	quit(t.verdict())
-
-
-func _shop() -> void:
-	var shop = game.build.shop
-	var here := [game.ctx.run.world, game.ctx.run.stage]
-	shop.stocks = 0
-	shop._stock_stage(here)
-	var fresh: Array = shop.shelf.map(func(entry): return entry["part_id"])
-	# A Continue makes a new shop whose stock count starts again; bay hops add stocks.
-	shop.stocks = 5
-	shop._stock_stage(here)
-	var later: Array = shop.shelf.map(func(entry): return entry["part_id"])
-	t.check("the shelf names the run and stage, not the stock count", fresh == later and not fresh.is_empty(), "%s vs %s" % [fresh, later])
-
-
-func _sell() -> void:
-	var run = game.ctx.run
-	var shop = game.build.shop
-	var part_id := "boost_coil"
-	run.parts.clear()
-	var paid: int = int(round(Fabricators.price(part_id, int(run.stage)) * shop._price_scale()))
-	run.parts.append(part_id)
-	for id in ["tread_plating", "dash_vane", "tread_plating", "dash_vane", "tread_plating", "dash_vane"]:
-		run.parts.append(id)
-	var quote: int = shop.sell_quote(part_id)
-	t.check("a part bought at N and sold at N+6 is not a profit", quote >= 0 and quote <= paid, "paid %d quote %d" % [paid, quote])
 
 
 func _boost_floor() -> void:

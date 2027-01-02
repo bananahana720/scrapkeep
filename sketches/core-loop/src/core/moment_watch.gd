@@ -191,7 +191,7 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 	if moment == "trace_seen":
 		detail = detail.merged({"things": [detail.get("by", ""), detail.get("beside", ""), detail.get("id", "")]})
 	# What may be said in a fight does not wait for a greeting to be read.
-	if moment in _fight_words:
+	if _may_say_in_fight(moment):
 		@warning_ignore("unsafe_method_access")
 		_drawer.dismiss_exchange()
 	director.notice(moment, detail)
@@ -238,7 +238,12 @@ func claim_words(id: String, needed: bool) -> bool:
 
 # Something that may be said in a fight waits to be said.
 func danger_due() -> bool:
-	return _fight_words.any(director.is_waiting)
+	return _fight_words.any(func(moment: String) -> bool: return director.is_waiting(moment) and _may_say_in_fight(moment))
+
+
+# Nothing gives way to a warning that had all its words in this world.
+func _may_say_in_fight(moment: String) -> bool:
+	return moment in _fight_words and not director.used_up(moment, _world())
 
 
 # For whoever plays a sound without words: false while somebody speaks or one has just been heard.
@@ -346,12 +351,17 @@ func _air_and_voices() -> Dictionary:
 	}
 
 
+# The longest line, in words, that can be read before a throw out of the park is over.
+func _ride_words() -> int:
+	@warning_ignore("unsafe_method_access")
+	var left: float = _game.flow.on_the_way_for() if _leaving and _game.flow.has_method("on_the_way_for") else INF
+	return floori((left - READ_S) / READ_WORD_S) if is_finite(left) else Director.WORDS
+
+
 func _scene() -> Dictionary:
 	@warning_ignore("unsafe_method_access")
 	var free_ride: bool = _leaving and _drawer.open_on_the_way()
-	var run = _run()
-	var stages = _game.ctx.stages
-	var world: int = stages.world_of(run.stage)
+	var world := _world()
 	var pilot := _pilot()
 	var place := _place()
 	return _air_and_voices().merged({
@@ -360,6 +370,7 @@ func _scene() -> Dictionary:
 		"free_fight": _drawer.open_for_line(false, true),
 		"free_urgent": _drawer.open_for_line(true),
 		"free_ride": free_ride,
+		"ride_words": _ride_words(),
 		"free_marks": _drawer.open_for_line(false, true, true),
 		"machines": _machines(),
 		"act": world,
@@ -528,12 +539,12 @@ func _watch_quiet(delta: float) -> void:
 			_pair(PAIR_TRIGGERS.get(_pilot(), ""))
 
 
-# Water carries the ball out of the park: whoever drives may go on with their story until it lets go. A launch is over
-# in less than a second, too short to read in.
+# Water carries the ball out of the park, or the arches have thrown it high over it: whoever drives may go on with their
+# story until that is over. In the air a warning takes their words down. A plain launch takes less than a second, too short to read in.
 func _watch_leaving() -> void:
 	var was := _leaving
 	@warning_ignore("unsafe_method_access")
-	_leaving = _game.flow.has_method("ride_carrying") and _game.flow.ride_carrying()
+	_leaving = _game.flow.has_method("on_the_way") and _game.flow.on_the_way() and (_game.flow.ride_carrying() or not _drawer.warned())
 	if _leaving and not was:
 		notice("own_story")
 	elif was and not _leaving:

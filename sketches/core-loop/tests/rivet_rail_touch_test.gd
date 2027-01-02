@@ -8,6 +8,11 @@ const T := preload("res://tests/support/t.gd")
 # Rivet's sprint and a cable of the player's fourth park: a ball that comes near a rail, or crosses it, keeps its
 # own way to the last degree. One that rolls along the rail and touches it is taken along, no slower than it came.
 
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const RideRail := preload("res://src/world/ride_rail.gd")
+const RivetKit := preload("res://src/combat/rivet_kit.gd")
+
+# guards: src/combat/rivet_kit.gd _end_rail_ride _leave_rail
 const STAGE := 4
 const RAIL := "great_room_cenote_zip"
 const RATES := [60, 90, 120]
@@ -71,7 +76,17 @@ func _passes(kit, rail: Dictionary, rate: int) -> void:
 	_t.check("%d Hz: a sprint three metres beside the rail is not taken" % rate, not near["taken"], str(near))
 	var on := await _sprint(kit, middle + top, along, rate)
 	_t.check("%d Hz: a sprint along the rail and on it is taken" % rate, on["taken"], str(on))
+	@warning_ignore("return_value_discarded")
+	_t.check("%d Hz: put elsewhere, it is off the rail at once" % rate, _put_off(kit, rail))
 	_t.check("%d Hz: the rail never slows it" % rate, on["slowest"] >= SPEED - 0.5, str(on))
+
+
+func _put_off(kit: RivetKit, rail: Dictionary) -> bool:
+	var ball: PlayerBall = _game.player
+	var from: Vector3 = rail["from"]
+	kit.rail_ride = {"ride": RideRail.line("zip", from, rail["to"], SPEED, SPEED), "via": "haul"}
+	ball.reset_to(from + Vector3.UP * 20.0)
+	return kit.rail_ride.is_empty()
 
 
 # A short sprint from `at` along `way`: whether a rail took the ball, the biggest turn in one step, and its lowest speed.

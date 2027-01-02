@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
@@ -404,7 +405,7 @@ func _warden_break() -> void:
 	var housing := body.find_child("Housing", true, false) as MeshInstance3D
 	var model := housing.mesh
 	if T.plant_active("--plant-no-housing"):
-		housing.layers = 0
+		PictureLayers.put(housing, 0)
 	var parent: Node = body.get_parent()
 	for i in Posture.CHUNKS:
 		await physics_frame

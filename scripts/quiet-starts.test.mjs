@@ -52,6 +52,8 @@ function startLists(text) {
       if (text[from] === "]") depth++;
       if (text[from] === "[" && depth-- === 0) break;
     }
+    // quirk: a "--path" that is only looked for stands in no list.
+    if (from < 0) continue;
     let to = from + 1;
     for (let depth = 1; to < text.length && depth > 0; to++) {
       if (text[to] === "[") depth++;

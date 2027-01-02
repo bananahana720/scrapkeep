@@ -1,6 +1,9 @@
 # smoke: fixed-fps=15
 extends SceneTree
-# guards: src/boss/mind.gd _is_landing _commit_hand enter_arena
+# guards: src/boss/mind.gd _is_landing _commit_hand enter_arena _may_strike
+# PLANT --plant-forgets-clap -> [no blow hits within 3 s after a clap at the turn of a round]
+
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "unsafe_call_argument")
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
@@ -15,10 +18,14 @@ const T := preload("res://tests/support/t.gd")
 # stays where it is while a mark is down: the machine walks, and a ball kept before it would be carried along. Headless.
 
 const Mind := preload("res://src/boss/mind.gd")
+const BigBlow := preload("res://src/boss/big_blow.gd")
 const STRIKES := 8
 const ROUND_R := 25.0
 const ROUND_SPEED := 14.0
 const BEFORE_R := 12.0
+# A blow after this count is answered by a clap on the first count of the next round.
+const LATE_COUNT := 6.55
+const FOOT_R := 5.0
 
 var _t
 var _game
@@ -55,6 +62,7 @@ func _run() -> void:
 		_t.eq("phase %d: no strike touches the ball without counting" % phase, told["touched"], 0)
 		if phase == 2:
 			await _taken_back()
+			await _after_clap()
 	_game.free()
 	quit(_t.verdict())
 
@@ -132,3 +140,44 @@ func _taken_back() -> void:
 		if model.is_visible_in_tree():
 			farthest = maxf(farthest, model.global_position.distance_to(_mod.gloves.global_position))
 	_t.check("and half a second later every glove is at its guard", farthest > 0.0 and farthest < 9.0, "%.1f m from the machine" % farthest)
+
+
+# A late blow on the open machine, and a ball that stays at its foot: the clap hits as the next round begins, and that
+# round's hand would strike under three seconds later. It comes down without a blow, and the hand after it hits again.
+func _after_clap() -> void:
+	_mod.jump_to_phase(2)
+	var blows := []
+	var note := func(_amount: float, source: String) -> void: blows.append([source, _mod.clock])
+	_game.events.player_hit.connect(note)
+	var struck := false
+	var clap_at := -INF
+	var came_down := INF
+	for tick in 40 * Engine.physics_ticks_per_second:
+		var hub: Vector3 = _mod.warden.global_position
+		# Off the lane until the late blow, then still at the foot.
+		var way: Vector3 = Vector3.RIGHT if struck else -_mod.hand.heading
+		_game.player.reset_to(_mod.drop_point(hub.x + way.x * FOOT_R, hub.z + way.z * FOOT_R, _game.tuning.RADIUS), Vector3.ZERO)
+		await physics_frame
+		if not struck:
+			blows.clear()
+			if _mod.guard_open() and _mod.beat.position > LATE_COUNT:
+				_mod.guard.uncover()
+				var _told: Dictionary = _mod.machine_blow({"crack": true, "dealt": 1.0}, "ram")
+				struck = _mod.just_struck()
+				# An ordinary hand is asked for. A big one is marked before the clap and goes out with its hit.
+				_mod.big_blow = BigBlow.new()
+			continue
+		if clap_at < 0.0 and not blows.is_empty():
+			clap_at = blows[0][1]
+			if T.plant_active("--plant-forgets-clap"):
+				_mod.hit_at = -INF
+		if clap_at > 0.0 and came_down == INF and _mod.hand.lying():
+			came_down = _mod.clock - clap_at
+		if blows.size() > 1:
+			break
+	_game.events.player_hit.disconnect(note)
+	var told := "%s, the hand came down %.2f s after the clap" % [blows, came_down]
+	_t.check("a clap hits at the turn of a round, and the hand comes down under 3 s later",
+		blows.size() > 1 and blows[0][0] == "mind_rush" and came_down < Mind.SPARES_FOR, told)
+	_t.check("no blow hits within 3 s after a clap at the turn of a round",
+		blows.size() > 1 and blows[1][1] - blows[0][1] >= Mind.SPARES_FOR, told)

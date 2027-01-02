@@ -1,5 +1,6 @@
 extends Node
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const SeatedPose := preload("res://src/presentation/seated_pose.gd")
@@ -138,6 +139,7 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const CosmeticPresentation := preload("res://src/presentation/cosmetic_presentation.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
+const Surface := preload("res://src/presentation/character_surface.gd")
 const ShellRelief := preload("res://src/presentation/shell_relief.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const PILOTS := {
@@ -169,6 +171,9 @@ const WEAPON_NODE := "Weapon"
 const DEFAULT_CLASS := "pylon_engineer"
 const CHUNKS_PATH := "res://assets/models/chunks.glb"
 const GATE_PATH := "res://assets/models/reward_gate.glb"
+# The plate behind a gate's mark: its width in the model, and how far behind the mark it stands.
+const GATE_PLATE_M := 1.47
+const GATE_PLATE_BACK_M := 0.5
 const CHUNK_BANDS := [[12, "small"], [24, "medium"], [Accretion.MAX_CHUNKS, "large"]]
 const MAX_ACCRETION_MESHES := 24
 const TUCK_FROM := -0.15
@@ -256,6 +261,9 @@ var _rig_warm_tags: Array[String] = []
 var _warden_stroke_state := {}
 var _warden_loading := false
 var _pilot_loading := {}
+# The pictures a figure wears: asked for with its model, and kept so that seating it reads nothing from disk.
+var _art_loading := {}
+var _pilot_art := {}
 const WARDEN_STROKE_BUDGET_USEC := 2500
 var profile = null
 static var _paint_shaders := {}
@@ -644,7 +652,7 @@ func paint(root: Node, tints: Dictionary) -> void:
 
 
 static func hide_placeholder(mi: GeometryInstance3D) -> void:
-	mi.layers = 0
+	PictureLayers.put(mi, 0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -655,19 +663,49 @@ func pilot_model(pilot_id: String) -> String:
 
 func has_pilot_scene(pilot_id: String) -> bool:
 	var path := pilot_model(pilot_id)
-	return path != "" and (_scenes.has(path) or ResourceLoader.has_cached(path))
+	return path != "" and (_scenes.has(path) or ResourceLoader.has_cached(path)) and _art_of(pilot_id).all(ResourceLoader.has_cached)
+
+
+func _art_of(pilot_id: String) -> Array[String]:
+	return CraftBall.art_paths(pilot_id) if CraftBall.worn(ball_look(), pilot_id) else [] as Array[String]
 
 
 func request_pilot_scene(pilot_id: String) -> void:
+	for art in _art_of(pilot_id):
+		if not _pilot_art.has(art) and ResourceLoader.exists(art):
+			BackgroundLoads.claim(_art_loading, art)
 	var path := pilot_model(pilot_id)
-	if path.is_empty() or _scenes.has(path) or _pilot_loading.has(path) or AppShell.headless():
+	if path.is_empty() or _scenes.has(path) or _pilot_loading.has(path):
 		return
 	if ResourceLoader.exists(path):
 		BackgroundLoads.request(path)
 		_pilot_loading[path] = true
 
 
+# Behind the cover, for somebody the run may still meet: reads what they wear and grows their fur, which takes a tenth
+# of a second. In play they are seated at once.
+func ready_figure(pilot_id: String) -> void:
+	if not CraftBall.worn(ball_look(), pilot_id):
+		return
+	var figure := _packed(pilot_model(pilot_id))
+	if figure == null:
+		return
+	var bare := figure.instantiate() as Node3D
+	var grown := Surface.is_grown(bare)
+	bare.free()
+	if grown:
+		return
+	for art in _art_of(pilot_id):
+		_pilot_art[art] = load(art)
+	CraftBall.seat_pilot(pilot_id).free()
+
+
 func poll_pilot_scene(pilot_id: String) -> bool:
+	for art in _art_of(pilot_id):
+		if _art_loading.has(art):
+			if BackgroundLoads.status(art) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				return false
+			_pilot_art[art] = BackgroundLoads.take_claimed(_art_loading, art)
 	var path := pilot_model(pilot_id)
 	if path.is_empty() or _scenes.has(path):
 		return true
@@ -691,6 +729,7 @@ func _drop_hero_loads() -> void:
 	for path: String in _pilot_loading.keys():
 		BackgroundLoads.drop(path)
 	_pilot_loading.clear()
+	BackgroundLoads.drop_claims(_art_loading)
 
 
 func _clear_warden_stroke_state() -> void:
@@ -867,7 +906,7 @@ func _fit(rec: Dictionary) -> void:
 	rec["look"] = look
 	var roll: Node = player.roll_node()
 	var rolling := roll.get_parent() as MeshInstance3D
-	rolling.layers = rec.layers
+	PictureLayers.put(rolling, rec.layers)
 	rolling.cast_shadow = rec.shadow
 	if look_changed:
 		var _gone: bool = rec.erase("cutaway_acc")
@@ -1681,7 +1720,7 @@ static func apply_replacements(scope: Node, source: Node, on: bool) -> int:
 			for v in visuals:
 				if v is VisualInstance3D and not v.has_meta("replace_layers"):
 					v.set_meta("replace_layers", v.layers)
-					v.layers = 0
+					PictureLayers.put(v, 0)
 		else:
 			if count <= 0:
 				continue
@@ -1690,7 +1729,7 @@ static func apply_replacements(scope: Node, source: Node, on: bool) -> int:
 				continue
 			for v in visuals:
 				if v is VisualInstance3D and v.has_meta("replace_layers"):
-					v.layers = int(v.get_meta("replace_layers"))
+					PictureLayers.put(v, int(v.get_meta("replace_layers")))
 					v.remove_meta("replace_layers")
 		changed += 1
 	return changed
@@ -2971,7 +3010,7 @@ class ChunkBatch extends InstanceBuffer:
 		if not chunk.is_queued_for_deletion():
 			chunk.mesh = loose_mesh
 			chunk.material_override = null
-			chunk.layers = 1
+			PictureLayers.put(chunk, 1)
 
 
 func dress_chunk(chunk: MeshInstance3D) -> void:
@@ -3085,18 +3124,18 @@ func _cap_accretion_meshes(aid: int) -> void:
 	var budget := MAX_ACCRETION_MESHES
 	if total <= budget:
 		for m in hardware:
-			m.layers = int(m.get_meta("hero_saved_layers", 1))
+			PictureLayers.put(m, int(m.get_meta("hero_saved_layers", 1)))
 		for m in feet:
-			m.layers = int(m.get_meta("hero_saved_layers", 1))
+			PictureLayers.put(m, int(m.get_meta("hero_saved_layers", 1)))
 		return
 	var keep_hw := mini(hardware.size(), budget)
 	var hw_start := hardware.size() - keep_hw
 	for i in hardware.size():
-		hardware[i].layers = int(hardware[i].get_meta("hero_saved_layers", 1)) if i >= hw_start else 0
+		PictureLayers.put(hardware[i], int(hardware[i].get_meta("hero_saved_layers", 1)) if i >= hw_start else 0)
 	var keep_feet := maxi(0, budget - keep_hw)
 	var feet_start := feet.size() - keep_feet
 	for i in feet.size():
-		feet[i].layers = int(feet[i].get_meta("hero_saved_layers", 1)) if i >= feet_start else 0
+		PictureLayers.put(feet[i], int(feet[i].get_meta("hero_saved_layers", 1)) if i >= feet_start else 0)
 
 
 func _tuck_chunks() -> void:
@@ -3148,7 +3187,9 @@ func _dress_gate(gate) -> void:
 			var plate := MeshInstance3D.new()
 			plate.name = "HeroPlate" + String(child.name).trim_prefix("Glyph")
 			plate.mesh = plate_mesh
-			plate.position = (child as Sprite3D).position + Vector3(0.0, 0.0, -0.14)
+			# As large as its mark, and far enough behind that the mark never cuts into it as it turns to the camera.
+			plate.position = (child as Sprite3D).position + Vector3(0.0, 0.0, -GATE_PLATE_BACK_M)
+			plate.scale = Vector3.ONE * RewardGates.GLYPH_SEEN_M / GATE_PLATE_M
 			gate.add_child(plate)
 			paint(plate, tints)
 
@@ -5121,7 +5162,7 @@ func _restore_warden(rec: Dictionary, keep_flights := false) -> void:
 		_restore_mast()
 	for item in rec.hidden:
 		if is_instance_valid(item.mesh):
-			item.mesh.layers = item.layers
+			PictureLayers.put(item.mesh, item.layers)
 			item.mesh.cast_shadow = item.shadow
 	if is_instance_valid(rec.warden):
 		rec.warden.remove_cracks(rec.cracks)
@@ -5174,7 +5215,7 @@ func _dress_mast(warden) -> void:
 				var visual := _mast_visual(beam, support, child)
 				visual.position = (start + end) * 0.5
 				visual.rotation.z = -atan2(end.x - start.x, end.y - start.y)
-		child.layers = 0
+		PictureLayers.put(child, 0)
 		child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		return
 
@@ -5193,7 +5234,7 @@ func _mast_visual(mesh: Mesh, parent: Node3D, original: MeshInstance3D) -> MeshI
 	var visual := MeshInstance3D.new()
 	visual.mesh = mesh
 	visual.material_override = original.material_override
-	visual.layers = original.layers
+	PictureLayers.put(visual, original.layers)
 	visual.cast_shadow = original.cast_shadow
 	parent.add_child(visual)
 	return visual
@@ -5203,7 +5244,7 @@ func _restore_mast() -> void:
 	if _mast.is_empty():
 		return
 	if is_instance_valid(_mast.mesh):
-		_mast.mesh.layers = _mast.layers
+		PictureLayers.put(_mast.mesh, _mast.layers)
 		_mast.mesh.cast_shadow = _mast.shadow
 	if is_instance_valid(_mast.root):
 		_mast.root.get_parent().remove_child(_mast.root)

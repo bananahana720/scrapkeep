@@ -66,11 +66,11 @@ const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue",
 	"lob_draw", "leave_spot", "strike_now",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
-	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject", "works_horn",
+	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject", "tele_big_blow", "works_horn",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
 	"rock_grind_dust_hiss",
 	"sluice_valve_warning", "hour_bell_tap", "hour_bell"]
-const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_reclaim", "reclaim_tick", "scrap_tick", "cog_tick", "part_get", "core_socket", "found_chime", "gate_through",
+const KEYED_SOUNDS := ["curse_ball_near", "curse_ball_break", "panel_note", "panel_jackpot", "line_claw_drag", "armor_reclaim", "reclaim_tick", "scrap_tick", "cog_tick", "part_get", "core_socket", "found_chime", "gate_through",
 	"rivet_line_punch", "rivet_line_arrive",
 	"grapple_clink", "grapple_release", "pylon_plant", "beacon_hum", 
 	"enemy_arrive", "element_resolved", "ice_form", "vault_rise", "synergy_hit",
@@ -106,7 +106,7 @@ const KEST_SOUNDS := ["cable_kest_fizz", "cable_kest_set", "cable_kest_blast", "
 
 const TRIM_DB := {
 	"hit_tick": -3.0, "reclaim_tick": -8.0, "shot_click": -9.0, "cable_click": -9.0, "near_air": -3.0, "land_tap": -7.0,
-	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -5.0, "last_blow": 2.0,
+	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -5.0, "curse_ball_near": -9.0, "curse_ball_break": -6.0, "last_blow": 2.0,
 	"field_sign": -3.0, "field_withdraw": -3.0,
 	"ui_tick": -8.0, "hop": -10.0, "boost_whoosh": -6.0, "dash_whoosh": -5.0, "carve_release": -8.0,
 	"land_thud": -6.0, "slam_boom": -1.0, "grapple_clink": -7.0, "grapple_release": -11.0,
@@ -171,7 +171,7 @@ const TRIM_DB := {
 	"call_ink": -6.0, "call_drop": -8.0, "heat_kettle": -11.5,
 	"overtime_offer": -8.0, "overtime_ring": -5.0, "overtime_fill": -6.0, "overtime_spill": -5.0, "overtime_pay": -6.0,
 	"heat_rise": -8.0, "heat_cool": -10.0,
-	"tele_crane_sweep": -4.0, "tele_slag_ring": -4.0, "tele_charge": -4.0, "tele_charge_wall": -4.0, "tele_eject": -4.0,
+	"tele_crane_sweep": -4.0, "tele_slag_ring": -4.0, "tele_charge": -4.0, "tele_charge_wall": -4.0, "tele_eject": -4.0, "tele_big_blow": -4.0,
 	"sluice_siren_two_tone": -6.0, "ride_rolling_metal": -9.0, "ride_bowl_carve": -9.0, "ride_drop_swoop": -8.0,
 	"ride_ledge_scuff": -10.0, "ride_hop_lift": -10.0, "ride_cable_clink": -9.0, "ride_sheet_swell": -9.0,
 	"steam_whistle_rise": -8.0, "reactor_vent_sine_plume": -7.0, "cannon_bang_rail_whoosh": -3.0, "sluice_gush_roar": -5.0,
@@ -808,9 +808,21 @@ static func file_samples(id: String, shift := 0) -> PackedFloat32Array:
 	var res: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) if ResourceLoader.exists(path) else null
 	if res is AudioStreamWAV:
 		var wav := res as AudioStreamWAV
-		if wav.format == AudioStreamWAV.FORMAT_16_BITS:
-			return _pcm16(wav.data, wav.stereo)
+		return _pcm16(wav.data, wav.stereo) if wav.format == AudioStreamWAV.FORMAT_16_BITS else unpacked(wav)
 	return PackedFloat32Array()
+
+
+# The samples of a sound Godot has packed (QOA). An exported game holds no .wav files, only these.
+static func unpacked(wav: AudioStreamWAV) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var _sized := out.resize(roundi(wav.get_length() * wav.mix_rate))
+	var playback := wav.instantiate_playback()
+	playback.start()
+	# A few frames more than it holds: the player's filter starts two frames late.
+	var heard := playback.mix_audio(AudioServer.get_mix_rate() / wav.mix_rate, out.size() + 4)
+	for i in mini(heard.size(), out.size()):
+		out[i] = (heard[i].x + heard[i].y) * 0.5
+	return out
 
 
 static func _pcm16(data: PackedByteArray, stereo: bool) -> PackedFloat32Array:
@@ -876,8 +888,8 @@ static func _load_baked_samples(id: String, step := Harmony.STEP, shift := 0, th
 		return _pcm16_baked(info["data"] as PackedByteArray, bool(info["stereo"]))
 	if ResourceLoader.exists(path):
 		var wav := ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
-		if is_instance_valid(wav) and wav.format == AudioStreamWAV.FORMAT_16_BITS:
-			return _pcm16_baked(wav.data, wav.stereo)
+		if is_instance_valid(wav):
+			return _pcm16_baked(wav.data, wav.stereo) if wav.format == AudioStreamWAV.FORMAT_16_BITS else unpacked(wav)
 	return PackedFloat32Array()
 
 
@@ -890,7 +902,7 @@ static func loop_stream(id: String) -> AudioStreamWAV:
 	var wav := stream(id).duplicate() as AudioStreamWAV
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
-	wav.loop_end = wav.data.size() >> (2 if wav.stereo else 1)
+	wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
 	return _cache_put(_streams, key, wav)
 
 
@@ -903,7 +915,7 @@ static func hum_stream() -> AudioStreamWAV:
 		wav = Synth.to_wav(samples("line_hum"))
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
-	wav.loop_end = wav.data.size() >> (2 if wav.stereo else 1)
+	wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
 	return _cache_put(_streams, "line_hum", wav)
 
 
@@ -1117,6 +1129,17 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"timber_crack":
 			return _mix([[_fm(0.12, 820.0, 1.4, 2.2, 30.0, -4.0), 0, 1.0], [_noise(0.07, 2300.0, 1100.0, 42.0, 0.0008), 0, 1.3],
 				[_noise(0.06, 2000.0, 1200.0, 55.0, 0.0008), Synth.seconds(0.05), 0.9], [_noise(0.06, 1800.0, 1000.0, 60.0, 0.0008), Synth.seconds(0.115), 0.6]], true)
+		# The heart of the dark ball: a low roll on D with a fifth in it, and a short knock two octaves up, over the music's
+		# body and under the clicks of warnings.
+		"curse_ball_near":
+			return _mix([[_tone(0.3, _hz(45), _hz(38), "sine", 9.0), 0, 1.0], [_fm(0.3, _hz(50), 2.0, 1.3, 8.0), 0, 0.7],
+				[_tone(0.24, _hz(57), _hz(57), "sine", 9.0), 0, 0.7], [_noise(0.26, 420.0, 180.0, 9.0, 0.03), 0, 0.5],
+				[_fm(0.12, _hz(74), 1.0, 0.9, 22.0), 0, 0.9]])
+		# It breaks: one hard front, a low D that stays, and a chord of D that opens above it.
+		"curse_ball_break":
+			return _mix([[_noise(0.08, 2400.0, 700.0, 40.0, 0.0008), 0, 1.2], [_tone(0.42, _hz(50), _hz(38), "sine", 7.0), 0, 1.1],
+				[_fm(0.2, _hz(62), 1.41, 2.2, 16.0), 0, 0.9], [_fm(0.4, _hz(69), 2.0, 0.8, 8.0), Synth.seconds(0.03), 0.45],
+				[_fm(0.4, _hz(74), 2.0, 0.8, 8.0), Synth.seconds(0.05), 0.22], [_noise(0.3, 1500.0, 500.0, 10.0, 0.01), Synth.seconds(0.04), 0.35]], true)
 		"ball_blow":
 			return _mix([[_tone(0.08, 215.0, 150.0, "sine", 32.0), 0, 1.0], [_tone(0.07, 400.0, 290.0, "sine", 30.0), 0, 0.35],
 				[_noise(0.06, 1300.0, 700.0, 48.0, 0.0008), 0, 0.7]], true)
@@ -1649,6 +1672,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _tele_charge()
 		"tele_charge_wall":
 			return _tele_charge_wall()
+		"tele_big_blow":
+			return _tele_big_blow()
 		"tele_eject":
 			return _tele_eject()
 		"sluice_siren_two_tone":
@@ -3521,6 +3546,17 @@ static func _tele_charge_wall() -> PackedFloat32Array:
 		at += 0.12
 	parts.append([_fm(0.4, _hz(46), 1.41, 4.0, 9.0), Synth.seconds(at), 0.9])
 	parts.append([_tone(0.16, _hz(38), _hz(34), "sine", 14.0), Synth.seconds(at), 0.7])
+	return _mix(parts, true)
+
+
+# Two deep strokes on a gong with a slow beat in it, the second a fifth down. Nothing else that warns rings so low or so long.
+static func _tele_big_blow() -> PackedFloat32Array:
+	var parts := [[_tele_open(), 0, 0.5]]
+	for stroke: Array in [[0.0, 45], [0.34, 38]]:
+		var at := Synth.seconds(stroke[0])
+		parts.append([_fm(0.9, _hz(stroke[1]), 1.41, 3.2, 3.5), at, 0.8])
+		parts.append([_tone(0.9, _hz(stroke[1]) * 1.012, _hz(stroke[1]) * 1.012, "sine", 3.0), at, 0.6])
+		parts.append([_noise(0.05, 1800.0, 900.0, 50.0), at, 0.25])
 	return _mix(parts, true)
 
 
