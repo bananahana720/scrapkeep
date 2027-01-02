@@ -305,7 +305,7 @@ func _past_aside(all := false) -> void:
 		var enemy := instance_from_id(id) as EnemyBase if is_instance_id_valid(id) else null
 		if all or enemy == null or _clock >= _aside[id] or not _before(enemy.global_position):
 			var _gone: bool = _aside.erase(id)
-			player.put_down(enemy)
+			player.rolled_past(id)
 
 
 func _set_down(held: Ring) -> void:

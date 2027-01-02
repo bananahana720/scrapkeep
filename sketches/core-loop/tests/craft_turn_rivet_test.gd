@@ -17,6 +17,8 @@ const RIVET := "runner_gunner"
 const THROUGH := "turn_r_through"
 const TRIGGER := "turn_r_trigger"
 const START := Vector3(0.0, 401.5, 0.0)
+const CLOSE := 6
+const CLOSE_M := 5.0
 
 var _t := T.new("craft_turn_rivet_test")
 var _game
@@ -24,6 +26,8 @@ var _player
 var _source := Intent.Scripted.new()
 var _shots := 0
 var _rammed := 0
+# How often each machine was run through, by id.
+var _told := {}
 
 
 func _initialize() -> void:
@@ -46,7 +50,9 @@ func _run() -> void:
 	_player.fit_class(def)
 	_player.tree.reset(RIVET)
 	_game.events.shot_fired.connect(func(_id: String, _from: Vector3, _to: Vector3): _shots += 1)
-	_player.ran_through.connect(func(_body: Node3D): _rammed += 1)
+	_player.ran_through.connect(func(body: Node3D):
+		_rammed += 1
+		_told[body.get_instance_id()] = int(_told.get(body.get_instance_id(), 0)) + 1)
 	var deck := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -58,6 +64,7 @@ func _run() -> void:
 	await _wait(0.4)
 	_t.eq("Rivet is owed a turn in world 2", CraftTurns.due(RIVET, 2), 1)
 	await _through()
+	await _close()
 	await _trigger()
 	_game.free()
 	quit(_t.verdict())
@@ -133,6 +140,24 @@ func _through() -> void:
 	_t.check("a shove slides off", not _player.crowd_control("shove", Vector3.RIGHT))
 	var warden := _machine("warden", 200.0)
 	_t.check("a Warden is no doorway", not warden.lets_through())
+
+
+# Machines that stand close together, so that the next is rammed while the last ram still goes on.
+func _close() -> void:
+	await _take(THROUGH)
+	await _roll(34.0)
+	_source.hold = {"movement_held": true, "move": Vector2(0.0, 1.0)}
+	_source.press = {"movement_pressed": true}
+	await _wait(0.1)
+	_told.clear()
+	for i in CLOSE:
+		var _stands := _machine("chaser", 24.0 + CLOSE_M * i)
+	for i in 4 * Engine.physics_ticks_per_second:
+		if _player.ball_position().z <= START.z - 24.0 - CLOSE_M * (CLOSE + 2):
+			break
+		await physics_frame
+	print("CLOSE ", _told)
+	_t.check("none of a close row is rammed twice in one pass", _told.size() >= 2 and _told.values().max() == 1, str(_told.values()))
 
 
 # The same run without a machine on it: what the floor and the end of the sprint take by themselves.
