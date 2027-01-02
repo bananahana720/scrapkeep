@@ -1,6 +1,7 @@
 # smoke: fixed-fps=15 (every wait is counted in physics frames; none reads the wall clock)
 # PLANT --plant-no-glow-fade -> [fired cache glow is off 1.5 s after the break]
 extends SceneTree
+# guards: src/world/director.gd _over_a_wall
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

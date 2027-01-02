@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/director.gd _over_a_wall
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
