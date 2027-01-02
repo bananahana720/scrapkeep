@@ -1,5 +1,6 @@
 extends "res://tests/support/choice_play.gd"
 # smoke: timeout=600s fixed-fps=60
+# slow: four endings of a won world are played tick by tick, up to 45 s each
 # guards: src/ui/workshop.gd hold_ride
 
 const TreeAhead := preload("res://src/core/tree_ahead.gd")
