@@ -142,6 +142,7 @@ func _run() -> void:
 		_t.check("%s: never more than a quarter of the picture" % way, seen.most <= (QUARTER if seen.size <= LoosePaint.LARGEST_M else BUILDING), "%.0f %%, longest %.1f m" % [seen.most * 100.0, seen.size])
 	_left_behind()
 	_arrivals()
+	await _goes_dull()
 	_t.check("every paint a loose piece wears can thin", LoosePaint.refused().is_empty(), str(LoosePaint.refused()).left(400))
 	_t.check("planted: nothing thrown is no piece", _way("none", func() -> Array: return [], false).pieces == 0)
 	_all_game()
@@ -183,6 +184,7 @@ func _rule() -> void:
 		var paint := LoosePaint.of(plain, LoosePaint.clearance(size)) as StandardMaterial3D
 		_look(INF)
 		_t.check("%.1f m: gone nearer than its own size" % size, paint.distance_fade_min_distance >= minf(size, LoosePaint.LARGEST_M), str(paint.distance_fade_min_distance))
+		_t.check("%.1f m: the dotted zone is narrow" % size, paint.distance_fade_max_distance - paint.distance_fade_min_distance <= 0.7, str(paint.distance_fade_max_distance - paint.distance_fade_min_distance))
 		for arm: float in ARMS:
 			_look(arm)
 			_t.check("%.1f m, ball at %.1f m: whole 1.5 m before it" % [size, arm], paint.distance_fade_max_distance <= arm - LoosePaint.BEFORE_BALL_M + 0.001 and paint.distance_fade_max_distance > paint.distance_fade_min_distance, str(paint.distance_fade_max_distance))
@@ -381,6 +383,24 @@ func _left_behind() -> void:
 		var thins := views.all(func(view: GeometryInstance3D) -> bool: return _paints(view).all(func(paint: Material) -> bool:
 			return Cover.kept(view, paint, LoosePaint.LENS_FADE.x, Vector3.ZERO) == 0.0 and Cover.kept(view, paint, LoosePaint.LENS_FADE.y, Vector3.ZERO) == 1.0))
 		_t.check("what a break leaves of %s thins as a machine does" % kind, not views.is_empty() and thins, "%d views" % views.size())
+	_yard.free()
+
+
+# Broken off, a machine's parts go dull. One that lives does not.
+func _goes_dull() -> void:
+	_yard = Node3D.new()
+	root.add_child(_yard)
+	var kind: String = MachineBody.BUILT.filter(func(one: String) -> bool: return MachineBody.parts_scene(one) != null)[0]
+	MachineBody.stand(kind, _yard, 0.0)
+	var living := _yard.find_children("*", "MeshInstance3D", true, false)
+	var parts := _crew_pieces(kind)
+	for i in ceili(0.5 * Engine.physics_ticks_per_second):
+		await physics_frame
+	var dim := func(view: MeshInstance3D) -> bool: return view.get_instance_shader_parameter(&"inst_dim") == 1.0
+	_t.check("broken-off parts are dull within half a second", not parts.is_empty() and parts.all(dim), "%d parts" % parts.size())
+	_t.check("a living machine is not dulled", not living.is_empty() and living.all(func(view: MeshInstance3D) -> bool: return view.get_instance_shader_parameter(&"inst_dim") in [null, 0.0]))
+	var code := FileAccess.get_file_as_string("res://assets/shaders/worn_surface.gdshader")
+	_t.check("the worn paint declares inst_dim and mixes by it", code.contains("instance uniform float inst_dim") and code.contains("mix(col, dull, inst_dim)"))
 	_yard.free()
 
 

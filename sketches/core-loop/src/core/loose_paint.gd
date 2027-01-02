@@ -8,7 +8,8 @@ extends RefCounted
 const WornPaint := preload("res://src/core/worn_paint.gd")
 # Gone nearer than the first figure, whole beyond the second, in metres.
 const LENS_FADE := WornPaint.LENS_FADE
-const BAND_M := 1.75
+# Narrow: what stands in it is a sheet of dots.
+const BAND_M := 0.6
 # Whole at the latest this far on the lens side of the ball.
 const BEFORE_BALL_M := 1.5
 # Pieces of nearly one size share a paint, and the lens has to move this much before the paints follow it.

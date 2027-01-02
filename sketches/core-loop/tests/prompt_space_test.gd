@@ -69,9 +69,10 @@ class Display:
 	var danger_mark := NoRed.new()
 	var hurt_mark := NoRed.new()
 	var stop_ring := NoRed.new()
+	var gauges: Array[Rect2] = []
 
 	func gauge_rects() -> Array[Rect2]:
-		return []
+		return gauges.duplicate()
 
 	func boss_bar_up() -> bool:
 		return false
@@ -122,11 +123,25 @@ func _run() -> void:
 					var rects := prompts.word_rects()
 					var clear := rects.size() == 1 and not rects[0].intersects(hull) and not rects[0].intersects(aim) and area.encloses(rects[0])
 					t.check("%s clears the hull and sight at %s, %.1f m, hook %s" % [verb, resolution, depth, anchor], clear, str(rects))
+	_at_the_foot(t, prompts, game, viewport)
 	_beside_its_mark(t, prompts, game, viewport, cam)
 	await _after_the_camera(t, game, viewport, cam)
 	prompts.free()
 	viewport.free()
 	quit(t.verdict())
+
+
+# The ultimate's keys stand at the foot of the picture, in its middle, above a gauge there.
+func _at_the_foot(t: T, prompts, game: Play, viewport: SubViewport) -> void:
+	viewport.size = Vector2i(1600, 900)
+	game.hud.gauges = [Rect2(700.0, 840.0, 200.0, 60.0)]
+	for phase: String in KeyGlyphs.ULTIMATE_EXITS:
+		prompts.new_run()
+		prompts.shown.clear()
+		prompts.shown.append(KeyGlyphs.ULTIMATE_EXITS[phase])
+		var rect: Rect2 = prompts.word_rects()[0]
+		t.check("the %s key stands at the foot, clear of the gauge" % phase, absf(rect.get_center().x - 800.0) < 2.0 and rect.end.y > 780.0 and rect.end.y <= 840.0, str(rect))
+	game.hud.gauges = []
 
 
 # The hook's key belongs to its mark: it stands right beside it wherever neither the ball nor the

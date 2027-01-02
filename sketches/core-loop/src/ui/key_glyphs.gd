@@ -25,7 +25,8 @@ const BOOST_REST := 20.0
 
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
 const BALL_VERBS := ["boost", "interact", "jump", LUNCH, VENT]
-const RETICLE_VERBS := ["ultimate", "recall", "bail"]
+# At the foot of the picture, in its middle: nothing lies over the fight.
+const FOOT_VERBS := ["ultimate", "recall", "bail"]
 # These have one place only, and wait while a find is to be read there. A way out never waits.
 const LEAVES_FINDS := ["ultimate", SHOOT]
 # The line's keys go above or below a find's words, as far as this from what they name. With no room there
@@ -399,7 +400,7 @@ static func view_of(player) -> Dictionary:
 	var special = player.abilities.gauge(AbilityState.SPECIAL)
 	var ready := {}
 	for verb in PROMPT_VERBS:
-		ready[verb] = player.verb_ready(verb) if not verb in RETICLE_VERBS else false
+		ready[verb] = player.verb_ready(verb) if not verb in FOOT_VERBS else false
 	ready["interact"] = player.mount_ready()
 	ready["ultimate"] = ultimate_ready(player)
 	var jump_possible: bool = ready["jump"]
@@ -766,7 +767,7 @@ static func glyph_of(verb: String) -> String:
 
 
 func _drawn(prompt: Dictionary) -> bool:
-	if prompt["verb"] in RETICLE_VERBS:
+	if prompt["verb"] in FOOT_VERBS:
 		return true
 	# One key at a time: a sign on a thing goes first, unless a hit is closing.
 	var hud = game.get("hud")
@@ -791,7 +792,7 @@ func _seen(prompt: Dictionary) -> bool:
 
 # A closing hit, or the way out of an ultimate: this key goes before every other.
 func calls_first() -> bool:
-	return shown.any(func(prompt): return prompt["verb"] == urgent or prompt["verb"] in RETICLE_VERBS)
+	return shown.any(func(prompt): return prompt["verb"] == urgent or prompt["verb"] in FOOT_VERBS)
 
 
 # The shell is about to go off: the player has only the fuse's time, and reads one key.
@@ -899,7 +900,7 @@ func _on_machine(verb: String) -> bool:
 func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, sight: Rect2, left_side: bool, left: float, right: float, taken: Array[Rect2]) -> bool:
 	var verb: String = item.verb
 	var waited := _covered.erase(verb)
-	if _on_machine(verb) or verb in RETICLE_VERBS:
+	if _on_machine(verb) or verb in FOOT_VERBS:
 		if verb in LINE_KEYS:
 			item.rect = _beside_finds(verb, item.rect, area, sight)
 		if verb in LEAVES_FINDS and KeyRoom.blocked(item.rect.grow(KeyRoom.ROOM if waited else 0.0), _find_words()):
@@ -1129,7 +1130,9 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 			left_side = true
 		_left_of_anchor[verb] = left_side
 		rect.position.x = clampf(left if left_side else right, area.position.x, area.end.x - rect.size.x)
-		if beside and verb != PULL:
+		if verb in FOOT_VERBS:
+			rect.position.x = item.anchor_x - rect.size.x * 0.5
+		if (beside or verb in FOOT_VERBS) and verb != PULL:
 			rect.position.y = maxf(KeyRoom.above(rect, _tools()).position.y, area.position.y)
 		if previous.has_area() and rect.grow(UiTokens.GAP_XS).intersects(previous):
 			var below := previous.position.y + STACK
@@ -1225,8 +1228,8 @@ func _placements() -> Array:
 	for prompt in shown:
 		if not _drawn(prompt):
 			continue
-		if prompt["verb"] in RETICLE_VERBS:
-			var gap := (cam.get_viewport().get_visible_rect().size * 0.5 + Vector2(0.0, AimReticle.meter_radius())).round()
+		if prompt["verb"] in FOOT_VERBS:
+			var gap := (cam.get_viewport().get_visible_rect().size * Vector2(0.5, 1.0)).round()
 			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"] if prompt["verb"] in WORDED else "", "glyph": _glyph(prompt["verb"]), "hold": holds(prompt["verb"]), "icon": ""})
 			continue
 		var verb: String = prompt.verb
