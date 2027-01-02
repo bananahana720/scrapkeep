@@ -211,9 +211,9 @@ func ring() -> bool:
 	return true
 
 
-func _send_elite(elite: Node3D) -> void:
+func _send_elite(elite: Variant) -> void:
 	_elites.append({"ref": weakref(elite), "hoop": _bell_hoops.pop_back(), "up": _top_of(elite) + HOOP_OVER_M})
-	var _wired := elite.connect("died", func(_at: Vector3, _scrap: int) -> void: _elite_fell(elite), CONNECT_ONE_SHOT)
+	elite.died.connect(func(_at: Vector3, _scrap: int) -> void: _elite_fell(elite), CONNECT_ONE_SHOT)
 
 
 func _elite_fell(elite: Node3D) -> void:
