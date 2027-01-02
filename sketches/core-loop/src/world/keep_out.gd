@@ -4,7 +4,8 @@ extends Node
 # The player cannot sit in one for good: after OPENS_S in it the packs come in after them, and stay free to until the player
 # has been out of it for as long. A machine runs straight at the ball, so at the wall of an open place it would stand for good:
 # there it is led round to the door and in. Only GUESTS are in at once, one at a time along a jamb, and the others wait beside
-# the door, so that the ball has a way out past them. What digs never comes up in one, open or not (pit_jaw.gd _kept_off).
+# the door, so that the ball has a way out past them. What ambles about its post is not led, it is kept out of the lane
+# before the door while the ball is inside. What digs never comes up in one, open or not (pit_jaw.gd _kept_off).
 #
 # Rows: "id", "at" Vector2 in map metres, "radius_m", "y" [lowest, highest] in metres, which floor it is on.
 
@@ -22,7 +23,15 @@ const LED_M := 7.0
 const ROUND_M := 3.0
 const BITE_RAD := PI / 6.0
 const IN_M := 3.0
+# A guest no farther behind the wall than this stands in the door. The next one waits until it has gone on, and it is led on
+# unless the ball is there too.
+const BY_DOOR_M := 5.0
 const LED_MPS := 10.0
+# So far before the wall goes the lane that what ambles is kept out of, and at this pace it steps aside.
+const LANE_OUT_M := 9.0
+# It leaves so much room beside the lane that a machine on its way to where it waits gets past it.
+const PAST_M := 3.0
+const ASIDE_MPS := 3.0
 const GUESTS := 2
 # A machine's middle goes in this far from the jamb. This much nearer to it a machine would catch on it and goes back out to
 # the mouth of its lane first, this much further off it is in its lane still.
@@ -103,9 +112,12 @@ func _watch(row: Dictionary, delta: float) -> void:
 # Out by `far` metres, and against its own run in on top: a lunge is faster than OUT_MPS.
 func _walk_out(unit: Node3D, row: Dictionary, far: float, delta: float) -> void:
 	var off := _off(unit, row)
-	var way := off.normalized() if off.length() > 0.01 else Vector2.DOWN
+	_step_out(unit, off.normalized() if off.length() > 0.01 else Vector2.DOWN, far, OUT_MPS, delta)
+
+
+static func _step_out(unit: Node3D, way: Vector2, far: float, mps: float, delta: float) -> void:
 	var runs: Vector3 = unit.get("velocity") if unit is CharacterBody3D else Vector3.ZERO
-	var out := way * minf(far, (OUT_MPS + maxf(0.0, -Vector2(runs.x, runs.z).dot(way))) * delta)
+	var out := way * minf(far, (mps + maxf(0.0, -Vector2(runs.x, runs.z).dot(way))) * delta)
 	var step := Vector3(out.x, 0.0, out.y)
 	for i in BENDS:
 		var wall: KinematicCollision3D = unit.call("move_and_collide", step)
@@ -120,6 +132,9 @@ func _lead(row: Dictionary, delta: float) -> void:
 	var to: Dictionary = door.call(row.at) if inside(row, at) > 0.0 else {}
 	if to.is_empty() or Vector2(at.x, at.z).distance_to(row.at) >= to.wall_m:
 		return
+	for unit: Node3D in get_tree().get_nodes_in_group("enemy"):
+		if unit.global_position.y > row.y[0] and unit.global_position.y < row.y[1] and _ambles(unit):
+			_clear_lane(unit, _off(unit, row), to, delta)
 	var there := get_tree().get_nodes_in_group("enemy").filter(func(unit: Node3D) -> bool:
 		return unit.global_position.y > row.y[0] and unit.global_position.y < row.y[1] and _walks(unit) and _off(unit, row).length() <= to.wall_m + LED_M)
 	var left := {}
@@ -141,6 +156,10 @@ func _lead(row: Dictionary, delta: float) -> void:
 		var off := _off(unit, row)
 		var side := side_of(off if absf(way.angle_to(off)) < BACK_RAD else _off(there[0], row), to)
 		if guests.has(unit) and is_in(off, to):
+			if off.dot(way) > to.wall_m - BY_DOOR_M:
+				door_free = false
+				if (Vector2(at.x, at.z) - Vector2(row.at)).dot(way) < to.wall_m - BY_DOOR_M:
+					_send(unit, row, way * (to.wall_m - BY_DOOR_M - 1.0) + way.rotated(side * PI * 0.5) * (to.half_m - JAMB_M))
 			continue
 		if guests.has(unit) and door_free:
 			door_free = false
@@ -151,6 +170,22 @@ func _lead(row: Dictionary, delta: float) -> void:
 			var n: int = waiting[int(side > 0.0)]
 			waiting[int(side > 0.0)] = n + 1
 			_send(unit, row, _round(off, way.rotated(side * (WAIT_RAD + n * NEXT_RAD)), side, to, stands_m))
+
+
+# To the nearer side of the lane, and off the sill first.
+func _clear_lane(unit: Node3D, off: Vector2, to: Dictionary, delta: float) -> void:
+	var way: Vector2 = to.way
+	var wide: float = unit.get("radius")
+	var across := way.rotated(side_of(off, to) * PI * 0.5)
+	var out := off.dot(way)
+	var in_it: float = to.half_m + PAST_M + wide - off.dot(across)
+	if out < to.wall_m - IN_M or out > to.wall_m + LANE_OUT_M + wide or in_it <= 0.0:
+		return
+	var sill: float = to.wall_m + wide - out
+	if sill > 0.0:
+		_step_out(unit, way, sill, ASIDE_MPS, delta)
+	else:
+		_step_out(unit, across, in_it, ASIDE_MPS, delta)
 
 
 func _send(unit: Node3D, row: Dictionary, next: Vector2) -> void:
@@ -166,6 +201,12 @@ static func _off(unit: Node3D, row: Dictionary) -> Vector2:
 static func _walks(unit: Node3D) -> bool:
 	return unit.has_method("rally_to") and not SiltBoil.set_piece(unit) \
 		and _chassis(unit).get("move_class", "") == "ground"
+
+
+# On the ground without being a walker. Not while it winds up: it strikes from where it stands.
+static func _ambles(unit: Node3D) -> bool:
+	return unit.has_method("can_rally") and not SiltBoil.set_piece(unit) \
+		and _chassis(unit).get("move_class", "") == "fixed" and bool(unit.call("can_rally"))
 
 
 static func _chassis(unit: Node3D) -> Dictionary:

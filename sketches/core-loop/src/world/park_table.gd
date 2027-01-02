@@ -229,8 +229,13 @@ func _hear_moves() -> void:
 	var throws: Variant = _ctx.spawner.get(&"machine_throw") if _ctx.spawner != null else null
 	if throws is MachineThrow:
 		var thrower: MachineThrow = throws
-		thrower.fly_on = func() -> int: return rules.moves.size()
+		# No lambda: one that outlives this park still counts as valid, and then every throw calls it.
+		thrower.fly_on = _moves_made
 		thrower.take_fly_on = rules.spend
+
+
+func _moves_made() -> int:
+	return rules.moves.size()
 
 
 func _level_mps() -> float:
