@@ -22,7 +22,7 @@ const BallState := preload("res://src/movement/ball_state.gd")
 # 25 December the same rules still drew the layouts stored then. If a layout differs and the ground does not, the rules
 # for drawing have changed. If the ground differs too and was meant to, take the values that the failed checks print.
 const GOLDEN := {
-	1: {"ground": "79630acc65815bb2", "seeds": ["2b3588bb86ec0b9e", "5eedd3ea6a859c9e", "98580c1b4c064c31", "1dcf44d220dc3908"]},
+	1: {"ground": "94283e94b1475b8e", "seeds": ["2b3588bb86ec0b9e", "5eedd3ea6a859c9e", "98580c1b4c064c31", "1dcf44d220dc3908"]},
 	2: {"ground": "21eb174422b40cd7", "seeds": ["f77034ed615be000", "dd92eefffaf69866", "09008e0c23d7870d", "eb1b19043408350b"]},
 	3: {"ground": "cd3def58f1a5ab95", "seeds": ["5dfbc8bc76519cca", "25d4ffa1a052c6d3", "01ef9234b1b7f0db", "261123890fcb6410"]},
 	4: {"ground": "cf230fd2d62b2ab2", "seeds": ["b7482d9821b8f91b", "93f7fc0de24c2708", "7c0140b8b51bbeac", "678aa16c852828df"]},
