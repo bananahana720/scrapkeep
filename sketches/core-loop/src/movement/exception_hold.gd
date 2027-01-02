@@ -4,11 +4,10 @@ extends RefCounted
 # server: get_collision_exceptions() errors once an excepted body has been freed.
 
 const Contact := preload("res://src/movement/contact.gd")
-const RigidBall := preload("res://src/movement/rigid_ball.gd")
 const MARGIN := 0.25
 const FALLBACK := 1.5
 
-var _ball: RigidBall
+var _ball: RigidBody3D
 var _radius: float
 # instance id -> {"body", "rid"}: the RID ends an exception whose body has been freed, which the
 # physics server would otherwise keep.
@@ -19,7 +18,7 @@ var _lent := {}
 var _query: PhysicsShapeQueryParameters3D
 
 
-func _init(ball: RigidBall, radius: float) -> void:
+func _init(ball: RigidBody3D, radius: float) -> void:
 	_ball = ball
 	_radius = radius
 
@@ -37,7 +36,7 @@ func hold(body: PhysicsBody3D) -> void:
 # For a body held in the air: the ball goes through it, so it is no ground to stand or to slam on either.
 func not_ground(body: PhysicsBody3D) -> void:
 	_held[body.get_instance_id()]["air"] = true
-	_ball.look_past(body.get_rid(), true)
+	var _past: Variant = _ball.call("look_past", body.get_rid(), true)
 
 
 func release(body) -> void:
@@ -125,7 +124,7 @@ func _end(id: int) -> void:
 		entry["body"].ball_is_clear()
 	if is_instance_valid(_ball):
 		if entry.has("air"):
-			_ball.look_past(entry["rid"], false)
+			var _past: Variant = _ball.call("look_past", entry["rid"], false)
 		PhysicsServer3D.body_remove_collision_exception(_ball.get_rid(), entry["rid"])
 
 
