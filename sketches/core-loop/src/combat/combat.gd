@@ -76,6 +76,7 @@ const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 const ConsumablesRuntime := preload("res://src/combat/consumables_runtime.gd")
 const TallyKit := preload("res://src/combat/tally_kit.gd")
+const BlowOut := preload("res://src/combat/blow_out.gd")
 const PatchKit := preload("res://src/combat/patch_kit.gd")
 const SableKit := preload("res://src/combat/sable_kit.gd")
 const RivetTurns := preload("res://src/combat/rivet_turns.gd")
@@ -396,6 +397,7 @@ var _wake := {}
 var _exposed := {}
 var last_cannon_paint := {}
 var tally := TallyKit.new()
+var blow_out := BlowOut.new()
 var patch := PatchKit.new()
 var sable := SableKit.new()
 var rivet_turns := RivetTurns.new()
@@ -697,6 +699,8 @@ func setup(ctx_ref) -> void:
 	ctx.player.ran_through.connect(_on_ran_through)
 	consumables.setup(ctx, self)
 	tally.setup(ctx, self)
+	add_child(blow_out)
+	blow_out.setup(ctx, self)
 	add_child(patch)
 	patch.setup(ctx, self)
 	add_child(sable)
@@ -2344,7 +2348,9 @@ func _physics_process(delta: float) -> void:
 	if intent.fire_pressed and _carrying():
 		get_node("TarnClaw").throw_carried()
 	weapon_driver.set_feel_profile(WeaponFeelRegistry.profile_for(weapon))
-	var shots: Array = weapon_driver.step(delta, intent, weapon, p, cadence_rate,
+	blow_out.step(delta)
+	# A pilot who blows out has no gun: the driver hears no press.
+	var shots: Array = weapon_driver.step(delta, null if blow_out.fitted() else intent, weapon, p, cadence_rate,
 		_weapon_step_context(weapon, p, cadence_rate))
 	_handle_mech_events(weapon)
 	if _overclock_left > 0.0 and not shots.is_empty():
@@ -4047,6 +4053,10 @@ func sim_clock() -> float:
 
 func rocket_left() -> float:
 	return _rocket_left
+
+
+func in_frenzy() -> bool:
+	return _overdrive > 0.0
 
 
 func damage_mod(weapon: String) -> float:

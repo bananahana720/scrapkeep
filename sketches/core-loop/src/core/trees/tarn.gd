@@ -106,5 +106,55 @@ const GUILLOTINE := {"id": "t_guillotine", "name": "Guillotine", "effect": "Slow
 	"pattern": {"claw_sweep": {"set": {"beat_floors_s": [0.60, 0.70], "beat_window_s": 0.90,
 		"window_s": [0.40, 0.64], "recover_s": 0.60, "beat_mults": [1.0, 22.0 / 18.0, 60.0 / 18.0],
 		"beat_speed_mult": 0.8 / 18.0, "beat_knock_mult": 3.0, "beat_range_mult": 1.4, "beat_breaks_props": true}}}}
+# What a card does for the rogue (the dial tarn.rogue), by the id of the card in whose place it stands: no clamp to refill,
+# no talons to add, and a blow that winds up where the sweep struck faster. The ids stay, so a saved run keeps its picks.
+const ROGUE := {
+	"t_long_claw": {"effect": "The blow reaches two metres farther"},
+	"t_anchor_line": {"effect": "Each claw line leaves a shockwave behind"},
+	"t_twin_talons": {"name": "Twin Blow", "effect": "The blow lands twice, each one lighter",
+		"pattern": {"claw_sweep": {"add": {"count": 1}, "mul": {"damage": 0.65}}}},
+	"t_heavy_paw": {"effect": "The blow hurls machines much farther"},
+	"t_spare_claw": {"name": "Two Claws", "effect": "Carry two claw lines"},
+	"t_vice_grip": {"name": "Soft Paws", "effect": "Claws wind up a third sooner", "key": "weapon", "icon": "ab_tarn_weapon",
+		"tags": ["mobility"], "pattern": {"claw_sweep": {"add": {"rate": 0.66}}}},
+	"t_raking_claws": {"name": "Wider Still", "effect": "The blow reaches farther. Ultimate becomes Rake Run.",
+		"pattern": {"claw_sweep": {"add": {"range_m": 1.5}}}},
+	"t_rip_through": {"effect": "The blow hits harder. Ultimate becomes Rake Run.",
+		"pattern": {"claw_sweep": {"mul": {"damage": 1.3}}}},
+	"t_wide_swipe": {"name": "Long Swipe", "effect": "The blow hurls farther. Ultimate becomes Rake Run.",
+		"pattern": {"claw_sweep": {"mul": {"knock": 1.5}}}},
+	"t_pounce": {"effect": "Lines refill air jumps. Ultimate becomes Vice Leap."},
+	"t_stalker": {"effect": "Kills refill claw lines. Ultimate becomes Vice Leap."},
+	"t_double_clamp": {"name": "Way Out", "effect": "Lines reload sooner. Ultimate becomes Vice Leap.", "key": "movement", "icon": "ab_tarn_move",
+		"tags": ["mobility"], "charges": {}, "cooldown": {"movement": 0.7}},
+	"t_break_free": {"effect": "Breaking free refills a line. Ultimate becomes Vice Leap.", "key": "movement", "icon": "ab_tarn_move",
+		"proc": [{"on": "hold_broken", "do": "grant_move", "scale": 1.0, "gap": 0.5}]},
+	"t_flurry": {"name": "Quick Claws", "effect": "Claws wind sooner. Ultimate lasts longer."},
+	"t_crosscut": {"effect": "The blow hits harder. Ultimate rakes wider.", "pattern": {"claw_sweep": {"mul": {"damage": 1.25}}}},
+	"t_carve": {"effect": "The blow reaches farther. Ultimate rakes wider.", "pattern": {"claw_sweep": {"add": {"range_m": 1.5}}}},
+	"t_aftershock": {"effect": "Rend slams refill lines. Ultimate can go twice."},
+	"t_maul": {"effect": "Blows reach and hurl farther. Ultimate lands bigger."},
+	"t_sweep_volley": {"name": "Second Landing", "effect": "Rend slams refill a line. Ultimate rakes wider.",
+		"proc": [{"on": "slammed", "do": "grant_move", "scale": 1.0, "gap": 1.0}]},
+	"t_leap_strike": {"effect": "Claw lines blast off. Ultimate grabs more.",
+		"proc": [{"on": "dashed", "do": "blast", "scale": 0.6, "gap": 1.0}]},
+	"t_long_haul": {"effect": "One more line, sooner. Ultimate lasts longer."},
+	"t_relentless": {"effect": "Carry one more line. Ultimate can go twice."},
+	"t_blood_rush": {"effect": "Kills wind you up. Ultimate lands bigger.",
+		"proc": [{"on": "enemy_killed", "do": "overdrive", "scale": 0.8, "gap": 1.0}]},
+	"t_crusher": {"effect": "Lines leave a shockwave. Ultimate lands bigger.", "key": "movement", "icon": "ab_tarn_move",
+		"proc": [{"on": "dashed", "do": "blast", "scale": 0.5, "gap": 1.0}]},
+	"t_clamp_fever": {"name": "Claw Fever", "effect": "Claw lines start a frenzy. Ultimate grabs more.", "key": "movement", "icon": "ab_tarn_move",
+		"proc": [{"on": "dashed", "do": "overdrive", "scale": 1.5, "gap": 1.0}]},
+	"t_snap_back": {"key": "movement", "icon": "ab_tarn_move"},
+	"t_unbroken": {"effect": "Breaking free refills a line. Ultimate lasts longer."},
+	"t_saw_flurry": {"name": "Short Fuse", "effect": "Claws wind twice as soon. Lighter blow.", "pattern": {"claw_sweep": {"add": {"rate": 2.0}, "mul": {"damage": 0.65}}}},
+	"t_guillotine": {"name": "Long Breath", "effect": "Claws wind slower. Far heavier blow.",
+		"pattern": {"claw_sweep": {"mul": {"rate": 0.7, "damage": 1.7, "knock": 1.3}}}},
+}
 # A static var, not a const: GDScript cannot fold Array.slice into a constant.
 static var NODES_WORLD_ONE: Array = [SAW_FLURRY, GUILLOTINE, NODES[0], NODES[3], NODES[1], NODES[5]] + NODES.slice(6)
+
+
+static func as_rogue(rows: Array) -> Array:
+	return rows.map(func(row: Dictionary) -> Dictionary: return row.merged(ROGUE.get(row["id"], {}), true))

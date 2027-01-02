@@ -3,6 +3,7 @@ extends Node
 signal snatch_swung(side: int)
 signal hurled
 
+const AugmentKit := preload("res://src/movement/augment_kit.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -727,7 +728,8 @@ func _step_carry(held: Node3D, delta: float) -> void:
 # The ring marks the machine the claw would leap to, so a press is never a guess. The one it marks
 # keeps it inside a wider reach and cone, unless another is clearly the better one.
 func _step_leap() -> void:
-	if not ctx.player.tree.knob("claw_leap"):
+	var kit: AugmentKit = ctx.player.kit
+	if not kit.leaps():
 		return
 	var ball: Vector3 = ctx.player.ball_position()
 	var aim: Vector3 = combat.flat_aim()

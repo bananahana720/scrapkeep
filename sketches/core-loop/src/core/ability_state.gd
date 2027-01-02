@@ -72,6 +72,8 @@ const ABILITIES := {
 	"thermite_slam": {"icon": "ab_kest_smash", "cooldown": 0.0, "flavour": "demo", "mutation": "thermite_slam"},
 	"claw_sweep": {"icon": "ab_tarn_weapon", "cooldown": 0.0},
 	"claw_rake": {"icon": "ab_tarn_weapon", "cooldown": 0.0, "pattern": "claw_sweep", "mutation": "claw_rake"},
+	"blow_out": {"icon": "ab_tarn_weapon", "cooldown": 0.0, "pattern": "claw_sweep", "blows_out": true},
+	"claw_line": {"icon": "ab_tarn_move", "cooldown": 6.0, "augments": ["claw_pull"], "leaps": true, "lift": 12.0},
 	"claw_pull": {"icon": "ab_tarn_move", "cooldown": 3.0, "augments": ["claw_pull"]},
 	"clamp": {"icon": "ab_tarn_special", "cooldown": 6.0, "charge_max": 0.8},
 	"rend_slam": {"icon": "ab_tarn_smash", "cooldown": 0.0, "flavour": "rend"},
@@ -757,6 +759,9 @@ func slots() -> Array:
 	var out := []
 	for name in SLOTS:
 		var s: Slot = _slots[name]
+		# A pilot without a move there shows no tool for it.
+		if s.id == "":
+			continue
 		var cd := floored(s.cooldown, s.cooldown_scale)
 		var frac := 0.0
 		if s.charges < s.max_charges and cd > 0.0:

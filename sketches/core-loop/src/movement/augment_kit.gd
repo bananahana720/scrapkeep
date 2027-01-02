@@ -154,6 +154,11 @@ func on(key: String) -> bool:
 	return enabled.get(key, false)
 
 
+# Whether the claw goes to the machine that is marked for it.
+func leaps() -> bool:
+	return knob("claw_leap") or abilities.cap(AbilityState.MOVEMENT, "leaps", false)
+
+
 func can_glide() -> bool:
 	return on(Augments.GLIDE) or open_sky
 

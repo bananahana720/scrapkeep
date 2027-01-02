@@ -68,6 +68,17 @@ func clear() -> void:
 	active_pressed = false
 
 
+# For a pilot whose own move is on the hook's button. The shared hook is then on the other one.
+func trade_hook_and_burst() -> void:
+	var hook := [harpoon_pressed, harpoon_held, harpoon_released]
+	harpoon_pressed = shift_pressed
+	harpoon_held = shift_held
+	harpoon_released = shift_released
+	shift_pressed = hook[0]
+	shift_held = hook[1]
+	shift_released = hook[2]
+
+
 # True on the tick the player starts anything that moves the ball, the stick apart. Shooting does not.
 func starts_a_move() -> bool:
 	return jump_pressed or boost_pressed or line_pressed or movement_pressed or shift_pressed or harpoon_pressed

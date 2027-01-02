@@ -33,6 +33,8 @@ const WORDS := {
 	"thermite_slam": "thermite slam",
 	"claw_sweep": "claw sweep",
 	"claw_rake": "claw rake",
+	"blow_out": "blow out",
+	"claw_line": "claw line",
 	"claw_pull": "claw pull",
 	"clamp": "claw clamp",
 	"rend_slam": "rend slam",
@@ -110,6 +112,8 @@ static func keys(def, live := false) -> Array[Dictionary]:
 		return out
 	for slot in BAR_ROW:
 		var ability := String(def.get("%s_id" % slot))
+		if ability == "":
+			continue
 		var key := _slot_key(slot, def, live)
 		out.append(_record(def, slot, ability, key, "bar"))
 	var movement_id := String(def.movement_id)
@@ -118,6 +122,9 @@ static func keys(def, live := false) -> Array[Dictionary]:
 	if grapple:
 		out.append(_record(def, AbilityState.MOVEMENT, movement_id, _verb_key("harpoon", live), "chip"))
 		out.append(_shared(def, "boost", "chip", live))
+	elif def.claw_on_hook:
+		out.append(_record(def, AbilityState.MOVEMENT, movement_id, _verb_key("harpoon", live), "chip"))
+		out.append(_shared(def, "harpoon", "chip", live).merged({"key": _verb_key("boost", live)}, true))
 	else:
 		out.append(_shared(def, "harpoon", "chip", live))
 		out.append(_record(def, AbilityState.MOVEMENT, movement_id, _verb_key("boost", live), "chip"))
@@ -154,7 +161,7 @@ static func slot_verb(slot: String, def) -> String:
 	if def == null:
 		return "boost"
 	var movement: Dictionary = AbilityState.ABILITIES.get(String(def.movement_id), {})
-	return "harpoon" if "grapple" in movement.get("augments", []) else "boost"
+	return "harpoon" if def.claw_on_hook or "grapple" in movement.get("augments", []) else "boost"
 
 
 static func card_keys(def) -> Array[Dictionary]:
@@ -198,7 +205,7 @@ static func by_key(def) -> Dictionary:
 static func fantasy(def) -> String:
 	if def == null:
 		return ""
-	if FANTASY.has(def.id):
+	if FANTASY.has(def.id) and def.weapon_id != "blow_out":
 		return FANTASY[def.id]
 	var pitch: String = def.pitch
 	var stop := pitch.find(". ")

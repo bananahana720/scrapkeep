@@ -855,9 +855,10 @@ func leapt_off(body: Node3D) -> bool:
 	return kit.leap_rest > 0.0 and is_instance_valid(kit.leap_body) and body == kit.leap_body
 
 
-# A leap that arrives gives the claw back and hops off the machine, keeping the speed it came with.
+# A leap that arrives gives the claw back, unless only a blow-out does, and hops off the machine, keeping the speed it came with.
 func _leap_lands(body: Node3D) -> void:
-	abilities.grant(AbilityState.MOVEMENT)
+	if tree.knob("claw_leap"):
+		abilities.grant(AbilityState.MOVEMENT)
 	link_chain(body)
 	chain.let_go()
 	kit.leap_left = minf(kit.leap_left, 0.05)
@@ -1069,6 +1070,8 @@ func _physics_process(delta: float) -> void:
 	_step_storm()
 	_step_drags(delta)
 	source.poll(intent)
+	if _claw_on_hook():
+		intent.trade_hook_and_burst()
 	struck_out = intent.strikes_out()
 	if _resting and (intent.move != Vector2.ZERO or intent.starts_a_move() or intent.special_pressed or intent.ultimate_pressed or intent.active_pressed or intent.winch_held):
 		_end_rest()
@@ -1438,7 +1441,11 @@ func _read_grammar(delta := 0.0) -> void:
 
 # Shift fires a burst pilot's move. The others throw theirs, which is the hook's button.
 func _burst_key() -> String:
-	return Bindings.label("boost" if _burst_pilot() else "harpoon")
+	return Bindings.label("boost" if _burst_pilot() and not _claw_on_hook() else "harpoon")
+
+
+func _claw_on_hook() -> bool:
+	return class_def != null and class_def.get("claw_on_hook")
 
 
 func _burst_pilot() -> bool:
