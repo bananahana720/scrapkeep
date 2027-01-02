@@ -49,6 +49,9 @@ static var _material: ShaderMaterial
 const SHAPE_PARAMETERS := [&"middle", &"floor_near", &"floor_far", &"origin", &"extent", &"slope", &"ceiling"]
 
 var _key := []
+var _fill := Vector4.ZERO
+# False for a mark that never fills.
+var _fills := true
 var _reach := Reach.new()
 # Lowest and highest metres from the tilted ground plane that take the light.
 var _span := Vector2.ZERO
@@ -170,6 +173,13 @@ func lit_box() -> AABB:
 	return _lit
 
 
+# The zone shown last, with more of its warning run. Nothing else in it may have changed.
+func fill_to(progress: float) -> void:
+	if _fills and _fill.x != progress:
+		_fill.x = progress
+		set_instance_shader_parameter("fill", _fill)
+
+
 # Which way a zone fills: toward where the blow goes.
 static func kind_of(d: Dictionary) -> int:
 	var type := int(d["type"])
@@ -227,7 +237,8 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 		front_half = 0.0 if MotionPrefs.reduced_motion else 1.0
 	set_instance_shader_parameter("own_ground", d.has("own"))
 	set_instance_shader_parameter("danger", Threat.stance(d["tone"]) == Threat.STANCE_HOSTILE)
-	if d.has("outline_only") or hollow:
+	_fills = not (d.has("outline_only") or hollow)
+	if not _fills:
 		share = 0.0
 	# A zone that stays dangerous stays full and its bars creep.
 	if live and float(d.get("live_age", 0.0)) > 0.15:
@@ -242,7 +253,8 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 		tone = Palette.LEDGER_CREAM
 	set_instance_shader_parameter("band", Vector4(_span.x, _span.y if low_m < 0.0 else minf(_span.y, low_m), front, EDGE_M))
 	set_instance_shader_parameter("tone", tone)
-	set_instance_shader_parameter("fill", Vector4(share, kind, front_half, strength))
+	_fill = Vector4(share, kind, front_half, strength)
+	set_instance_shader_parameter("fill", _fill)
 	var bits := Vector2i.ZERO
 	var open: Array = d.get("open", [])
 	for i in open.size():
