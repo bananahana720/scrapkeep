@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-dam-breaks-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-dam-breaks-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_dam_breaks.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-dam-breaks-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_dam_breaks.wav",
    "bpm_before": 172.98,
    "bpm_after": 172.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_dam_breaks/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_dam_breaks/drums.wav",
      "sha256": "2d11238457dc29b09b2c127fdede1fd7d9363579afbe435dacd8c7a27d8ce39e"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_dam_breaks/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_dam_breaks/bass.wav",
      "sha256": "b69422dd9ac4ff4922b887f37156d6b7a83c802e0272ada11a2d391fe9aaf598"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_dam_breaks/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_dam_breaks/other.wav",
      "sha256": "7133ccf5eaf0682f3b89bc1bb6b1839f3af17cafc9054239a720ee8b24a2fcb3"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_dam_breaks/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_dam_breaks/vocals.wav",
      "sha256": "e230874dbc5c903843311a80a5c5e9d4e01e6301df29810f34c13104e274f2c4"
     }
    },

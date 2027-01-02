@@ -2331,6 +2331,7 @@ func _open_cobalt_gates() -> void:
 	_cobalt_gates.chosen.connect(_on_cobalt_pick_chosen)
 	if ctx.player.has_signal("put_elsewhere"):
 		ctx.player.put_elsewhere.connect(_cobalt_gates.ball_put_down)
+	SignalWire.listen(ctx.events, "blink_used", Callable(_cobalt_gates, "ball_blinked"))
 	_cobalt_gates.unbarred.connect(func(_index: int, at: Vector3) -> void: ctx.events.world_fact.emit("gate_unbarred", at))
 	_cobalt_gates.open(brindle_cobalt_offers, ctx.player.shown_position(), _reward_heading(), ctx.run.parts)
 

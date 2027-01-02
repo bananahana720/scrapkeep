@@ -60,9 +60,11 @@ def arm_turns(top, end, pole, rest):
 
 class Stage:
     """clips: {name: keys}. loose: {channel: (bone, stiffness, damping, share of the body's swing it takes up, resting value)}.
-    still: how far the head keeps its place while the body moves under it, 0 to 1."""
+    still: how far the head keeps its place while the body moves under it, 0 to 1.
+    lengths: {clip: keys} of a figure whose clips are not as long as the others'."""
 
-    def __init__(self, at, clips, loose=None, still=0.0, extra=None, follow=None):
+    def __init__(self, at, clips, loose=None, still=0.0, extra=None, follow=None, lengths=None):
+        self.lengths = KEYS | (lengths or {})
         self.at, self.clips, self.loose, self.still = at, clips, loose or {}, still
         self.rest = REST | {k: row[4] for k, row in self.loose.items()} | (extra or {})
         self.follow = follow  # follow(channels, turns) -> {bone: own turn}: what a recipe's own bones do
@@ -91,7 +93,7 @@ class Stage:
         return np.where(left * right > 0, 2 * left * right / np.where(np.abs(left + right) < 1e-6, 1, left + right), 0).astype(F)
 
     def frames(self, name):
-        keys, count = self.clips[name], KEYS[name]
+        keys, count = self.clips[name], self.lengths[name]
         whole, loop, out = count / FPS, name in LOOPS, []
         for f in range(count + 1):
             t, row = f / FPS, {}
@@ -188,6 +190,15 @@ class Stage:
 
     # ------------------------------------------------------------ writing
 
+    def poses(self, name):
+        """Every key of a clip, solved."""
+        poses = [self.solve(row) for row in self.frames(name)]
+        if name not in LOOPS:
+            # The head would swing to the end of its play in the first key: half of that goes to the second.
+            first, move = poses[1]["head"]
+            poses[1]["head"] = (first, 0.4 * move + 0.6 * (poses[0]["head"][1] + poses[2]["head"][1]) / 2)
+        return poses
+
     def play(self, arm):
         for b in arm.pose.bones:
             b.rotation_mode = "QUATERNION"
@@ -198,13 +209,7 @@ class Stage:
             action.use_fake_user = True
             arm.animation_data.action = action
             last = {}
-            rows = self.frames(name)
-            poses = [self.solve(row) for row in rows]
-            if name not in LOOPS:
-                # The head would swing to the end of its play in the first key: half of that goes to the second.
-                first, move = poses[1]["head"]
-                poses[1]["head"] = (first, 0.4 * move + 0.6 * (poses[0]["head"][1] + poses[2]["head"][1]) / 2)
-            for f, pose in enumerate(poses):
+            for f, pose in enumerate(self.poses(name)):
                 for b in arm.pose.bones:
                     own, move = pose.get(b.name, (np.eye(3), np.zeros(3)))
                     q = quat(own)

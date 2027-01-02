@@ -14,8 +14,8 @@ static func rows(round_row: Dictionary, height: Callable) -> Array:
 	var count: int = int(round_row.turns) * PARTS
 	for i in count + 1:
 		var turn := _start(round_row) + _part(round_row) * i
-		var x: float = round_row.at.x + sin(turn) * round_row.radius_m
-		var z: float = round_row.at.y + cos(turn) * round_row.radius_m
+		var x: float = round_row.at.x + sin(turn) * round_row.radius_m  # gone-name-ok
+		var z: float = round_row.at.y + cos(turn) * round_row.radius_m  # gone-name-ok
 		there.append([x, float(height.call(x, z)), z, _speed(round_row, minf(i, count - i) * GreatBall.TURN_M / PARTS)])
 	var back := there.slice(0, -1)
 	back.reverse()
@@ -30,7 +30,7 @@ static func _speed(round_row: Dictionary, from_end: float) -> float:
 
 
 static func _part(round_row: Dictionary) -> float:
-	return 2.0 * asin(GreatBall.TURN_M / PARTS / (2.0 * float(round_row.radius_m)))
+	return 2.0 * asin(GreatBall.TURN_M / PARTS / (2.0 * float(round_row.radius_m)))  # gone-name-ok
 
 
 static func _start(round_row: Dictionary) -> float:

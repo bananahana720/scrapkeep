@@ -29,6 +29,8 @@ const UNDER_NEAR_M := 5.0
 # Kept clear of the most a solid may strike with, for the little it turns aside as it rolls.
 const SKIN_MOST := SolidWatch.MOST_MPS - 2.0
 
+# Its look and the spots a line holds. They turn as fast as it rolls, and the solid may turn more slowly.
+var skin := Node3D.new()
 var way := Vector3.BACK
 var speed := 0.0
 var _spot := HOLE
@@ -47,6 +49,7 @@ func _init() -> void:
 	round_shape.radius = RADIUS
 	shape.shape = round_shape
 	add_child(shape)
+	add_child(skin)
 	add_to_group(Augments.ANCHOR_GROUP)
 	add_to_group(Augments.WORLD_ANCHOR_GROUP)
 
@@ -56,19 +59,16 @@ func _init() -> void:
 func carry(at: Vector3, along: Vector3, fast: float, turn: float, back := false) -> void:
 	way = along
 	speed = fast
-	global_transform = Transform3D(posture(along, turn, back), at)
-	if not is_inside_tree():
-		return
 	# Its top comes over twice as fast as it rolls, and would fling whoever lands there. The solid is the same all round,
 	# so at such a speed it turns more slowly than the stone that is seen. The line stays on what is seen.
-	var step := wrapf(turn - _turn, -PI, PI)
-	var most := maxf(0.0, SKIN_MOST - fast) / RADIUS * get_physics_process_delta_time()
-	_turn = turn
-	if fast * 2.0 > SKIN_MOST:
-		_slip = wrapf(_slip + step - clampf(step, -most, most), -PI, PI)
-	# The engine hands the node's own place on first.
-	force_update_transform()
-	PhysicsServer3D.body_set_state(get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(posture(along, turn - _slip, back), at))
+	if is_inside_tree():
+		var step := wrapf(turn - _turn, -PI, PI)
+		var most := maxf(0.0, SKIN_MOST - fast) / RADIUS * get_physics_process_delta_time()
+		if fast * 2.0 > SKIN_MOST:
+			_slip = wrapf(_slip + step - clampf(step, -most, most), -PI, PI)
+		_turn = turn
+	global_transform = Transform3D(posture(along, turn - _slip, back), at)
+	skin.global_basis = posture(along, turn, back)
 
 
 static func posture(along: Vector3, turn: float, back := false) -> Basis:
@@ -80,11 +80,11 @@ static func posture(along: Vector3, turn: float, back := false) -> Basis:
 func anchor_point(point: Vector3, from = null) -> Vector3:
 	if from is Vector3:
 		_bite(point)
-	return to_global(_spot)
+	return skin.to_global(_spot)
 
 
 func anchor_velocity() -> Vector3:
-	var off := to_global(_spot) - global_position
+	var off := skin.to_global(_spot) - global_position
 	return way * speed + Vector3.UP.cross(way).normalized().cross(off) * (speed / RADIUS)
 
 
@@ -116,7 +116,7 @@ func step_line(ball) -> void:
 	if _fresh:
 		_fresh = false
 		_came = flat.length()
-	if (to_global(_spot) - global_position).y < RADIUS * LET_GO:
+	if (skin.to_global(_spot) - global_position).y < RADIUS * LET_GO:
 		return
 	_lifts = false
 	ball.release_grapple()
@@ -127,7 +127,7 @@ func step_line(ball) -> void:
 
 func _bite(point: Vector3) -> void:
 	var off := point - global_position
-	var here := to_local(point)
+	var here := skin.to_local(point)
 	_lifts = absf(here.x) < RADIUS * TREAD and off.dot(way) < 0.0 and speed > LIFT_FROM and off.y < RADIUS * LET_GO
 	_spot = here.normalized() * RADIUS if _lifts else HOLE * (1.0 if here.x >= 0.0 else -1.0)
 	_fresh = _lifts

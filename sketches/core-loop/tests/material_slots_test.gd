@@ -1,7 +1,9 @@
+# guards: src/world/scatter.gd coil_mesh
 extends SceneTree
 
 const Palette := preload("res://src/core/palette.gd")
 const Slots := preload("res://src/presentation/material_slots.gd")
+const Scatter := preload("res://src/world/scatter.gd")
 const ROLES := ["nosing", "ground", "rock", "dam", "clutter", "dressing", "air", "hazard_stripe", "concrete", "stone", "steel", "enamel", "cable"]
 var failed := false
 
@@ -13,6 +15,7 @@ func check(ok: bool, what: String) -> void:
 
 func _initialize() -> void:
 	_check_tint()
+	_check_cable()
 	var roles_ok := true
 	for role in ROLES:
 		roles_ok = roles_ok and Slots.SLOTS.has(role)
@@ -62,6 +65,36 @@ func _initialize() -> void:
 	check(mean.h > 0.07 and mean.h < 0.14 and mean.s > 0.3 and mean.s < 0.65, "the floor map's mean hue stays in the sand band (h %.3f s %.3f)" % [mean.h, mean.s])
 	print("material_slots_test: ", "FAIL" if failed else "PASS")
 	quit(1 if failed else 0)
+
+
+# The rope shader reads UV.x once round, UV.y in metres and the tangent along the rope.
+func _check_cable() -> void:
+	var rope := Palette.slot_material("cable") as ShaderMaterial
+	check(rope != null and rope.shader.resource_path.ends_with("/ground_cable.gdshader"), "the cable slot wears the rope shader")
+	var arrays := Scatter.coil_mesh().surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT] if arrays[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
+	var ring := 1
+	while is_equal_approx(uvs[ring].y, uvs[0].y):
+		ring += 1
+	var seam := true
+	var metres := true
+	var along := tangents.size() == verts.size() * 4
+	# The last two vertices are the middles of the end caps.
+	for i in range(0, verts.size() - 2, ring):
+		var last := i + ring - 1
+		seam = seam and verts[i].is_equal_approx(verts[last]) and is_zero_approx(uvs[i].x) and is_equal_approx(uvs[last].x, 1.0)
+		if i == 0:
+			continue
+		var step := (verts[i] - normals[i] * Scatter.COIL_TUBE) - (verts[i - ring] - normals[i - ring] * Scatter.COIL_TUBE)
+		metres = metres and absf(uvs[i].y - uvs[i - ring].y - step.length()) < 0.001
+		for j in range(i, i + ring):
+			along = along and Vector3(tangents[j * 4], tangents[j * 4 + 1], tangents[j * 4 + 2]).dot(step.normalized()) > 0.9
+	check(seam, "the cable's seam has both ends of the way round")
+	check(metres, "the cable's UV.y counts metres")
+	check(along, "the cable's tangents run along the rope")
 
 
 func _check_tint() -> void:

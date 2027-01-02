@@ -127,7 +127,7 @@ const CAMP_QUIPS := [
 	{"id": "camp.quip.cannon", "speaker": "cannon", "pilot": "remembered_cannon",
 		"text": ["Good roll. Very efficient. Sorry. Old habit.", "I used to count shots. Now I count biscuits.", "Nice line. I have told nobody. That is a compliment."]},
 	{"id": "camp.quip.patch", "speaker": "patch", "pilot": "line_splicer",
-		"text": ["Cut three command lines before lunch. Kettle stayed warm.", "Left your jumper clips cleaner than I found them. Mostly.", "Do not put me on the roster. Put me near tea."]},
+		"text": ["Did three jobs before lunch. All of them were lunch.", "Your spanner's back. It was never gone. It was resting.", "Do not put me on the roster. Put me near tea."]},
 ]
 
 
@@ -806,9 +806,9 @@ static func waking_intro_line(pilot_id: String) -> String:
 
 
 const PATCH_CAMP_QUIPS := [
-	"Not dead. Just compiling a nicer bypass for the gate.",
-	"Left your jumper clips cleaner than I found them. Mostly.",
-	"Cut three command lines before lunch. Kettle stayed warm.",
+	"Not asleep. Guarding the bench. With my eyes shut.",
+	"Your spanner's back. It was never gone. It was resting.",
+	"Did three jobs before lunch. All of them were lunch.",
 	"Do not put me on the roster. Put me near tea.",
 ]
 
@@ -1022,14 +1022,14 @@ const CAMP_QUIPS_BY_CHAPTER := {
 		5: ["Answered Moss while the tea was hot. Moss dropped the lid.", "Left or right, they asked. I said left. Only took a minute."],
 	},
 	"tarn": {
-		2: ["Brindle talked to the claw. I waved from the cockpit.", "Gave the gate a gentle tap. It still fell over."],
-		4: ["Highdraft rims are narrow. Told the heavy frames to watch out.", "Knocked a slab crew over the cloud line. Felt rude."],
-		5: ["The Mind asked for a duet. We kept the volume low.", "Quiet fire, quiet claw. Good evening for the bench."],
+		2: ["Brindle talked to the claw. I waved from the cockpit.", "Gave the gate a gentle tap. We have no gate."],
+		4: ["Wished them all good morning. Then I pushed them off. Gently.", "Nobody up there owns a big chair. I stood for tea."],
+		5: ["I told the sky no. I've never told anybody no.", "Carried the good teapot past the fire. Everybody held their breath."],
 	},
 	"tally": {
-		2: ["Splice held through the Slag Bowl. Zero voltage sag on return.", "Brindle's tags run on thin wire. Easy tap at speed."],
-		4: ["Counter-audited the Crown relay. Jumper clips ran warm all shift.", "Every trunk up there answers an older switchboard code."],
-		5: ["Final patch seated clean. No ghost traffic left on the wire.", "Oxblood rig is cool for once. Put the kettle on."],
+		2: ["Brindle hung up on me. Nobody's ever been so quick.", "I told the fire about Brindle. The fire went out."],
+		4: ["The Foreman's ringing itself. It's always engaged. Serves it right.", "Lovely echo up there. We got on very well."],
+		5: ["Every line rings here now. I've had to sit on two.", "Somebody rang and only breathed. It was Moss. Wrong button."],
 	},
 	"remembered_cannon": {
 		2: ["Brindle filed me under surplus. There was a stamp and everything.", "Somebody left the gate open for me. I have shut it. Gently."],
@@ -1037,8 +1037,8 @@ const CAMP_QUIPS_BY_CHAPTER := {
 		5: ["Played the old tune for everybody. Moss joined in with a spoon.", "There is a hook on the wall. It holds my scarf."],
 	},
 	"line_splicer": {
-		2: ["Found my old jumper lead behind the gate. Still warm.", "Chalk arrow pointed straight at Brindle's relay box."],
-		4: ["Highdraft trunk lines carry two signals now. Both clean.", "Re-spliced the ridge drop without breaking stride."],
-		5: ["Every bench wire ends back at this fire. Kettle is hot.", "Took my name off the wall and put it on the board."],
+		2: ["Found my blanket behind the gate. Still warm. So was I.", "Brindle asked who I was. I said asleep."],
+		4: ["Windy up there. My excuses blew off.", "Nobody can nap on an island. It keeps looking down."],
+		5: ["Every bench wire ends back at this fire. Kettle is hot.", "Somebody's washed my mug. I'd only just got it right."],
 	},
 }

@@ -28,10 +28,10 @@ import {
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 test("parseArgs supports --pack, --all-alpha, flags, and rejects bad args", () => {
-  const all = parseArgs(["--all-alpha", "--dry-run", "--ssh-host", "ahana"]);
+  const all = parseArgs(["--all-alpha", "--dry-run", "--ssh-host", "render-host"]);
   assert.deepEqual(all.packs, ALPHA_PACK_IDS);
   assert.equal(all.dryRun, true);
-  assert.equal(all.sshHost, "ahana");
+  assert.equal(all.sshHost, "render-host");
 
   const one = parseArgs([
     "--pack=roam_dig",
@@ -227,7 +227,7 @@ test("validateManifestInvariants catches home paths, LUFS drift, and accepts cle
   assert.deepEqual(validateManifestInvariants(updated, PACK_SPECS.euro_waking_final), []);
 
   const badHome = structuredClone(updated);
-  badHome.sources.main.source = "/home/andrew/leak.wav";
+  badHome.sources.main.source = "/home/someone/leak.wav";
   assert.ok(
     validateManifestInvariants(badHome, PACK_SPECS.euro_waking_final).some((e) =>
       /home path/.test(e),
