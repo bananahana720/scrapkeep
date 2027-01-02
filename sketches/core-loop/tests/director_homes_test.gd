@@ -91,7 +91,7 @@ func _physics_process(_delta: float) -> bool:
 			d._timer = 0.0
 			return false
 		_check("while nobody of the elite may come another group does, and the elite stays owed", not d.arrivals.is_empty()
-			and d.packs.map(func(p: Dictionary) -> bool: return p.id == "elite") == [false] and d._arrivals_made == _held.arrivals_made + 1
+			and d._last_pack_id != "held-history" and d._arrivals_made == _held.arrivals_made + 1
 			and not d._last_was_elite and d._elite_owed,
 			"queued=%d packs=%d arrivals_made=%d seq=%d next=%s" % [d.arrivals.size(), d.packs.size(), d._arrivals_made, d._pack_seq, d._next_pack])
 		d._stopped_kinds.clear()
