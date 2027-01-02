@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=360s
 # guards: src/combat/off_shift.gd _weigh _lie
 
 # A beaten heavy machine can be told from a living one by its shape alone: one

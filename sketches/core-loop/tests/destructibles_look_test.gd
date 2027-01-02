@@ -1,6 +1,5 @@
 extends SceneTree
 
-# PLANT --plant-slow-break -> [F: the middle one of twenty breaks adds at most 0.3 ms to a tick]
 const T := preload("res://tests/support/t.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
@@ -26,6 +25,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const DT := 1.0 / 60.0
 const CRUISE := 14.0
 const TICK_CAP_MS := 0.3
+const QUIET_ROUNDS := 5
 const FRAME_CAP_MS := 1000.0 / 60.0
 const SEAM_MATCH := 0.002
 const SIZES := {
@@ -34,6 +34,7 @@ const SIZES := {
 }
 
 var t := T.new("destructibles_look_test")
+var _first_worst_ms := 0.0
 const SmashGroups := preload("res://src/world/smash_groups.gd")
 
 
@@ -510,22 +511,45 @@ func _mean_ms(ticks: int, call: Callable) -> float:
 	return float(total) / float(ticks) / 1000.0
 
 
+# The same ticks QUIET_ROUNDS times from the same start, each counted with its quickest: another game on the machine can
+# make a tick wait, never make it quicker, and a tick that costs too much costs it every time.
+func _quickest_mean_ms(count: int, from_start: Callable, tick: Callable) -> float:
+	var quickest := PackedFloat64Array()
+	var _resized := quickest.resize(count)
+	quickest.fill(INF)
+	for _round in QUIET_ROUNDS:
+		from_start.call()
+		for i in count:
+			var start := Time.get_ticks_usec()
+			tick.call(i)
+			quickest[i] = minf(quickest[i], float(Time.get_ticks_usec() - start) / 1000.0)
+	var total := 0.0
+	for ms in quickest:
+		total += ms
+	return total / count
+
+
 func _tick_cost() -> void:
 	# Twenty intact pieces on the Mac Studio, a ball weaving through them at a speed under every bar, so
 	# each tick scans and the cue-bump path runs: the worst a tick costs with nothing breaking.
-	var mod := _make(_rows(20, func(i: int) -> int: return (i % 4) + 2))
-	var x := [-6.0]
+	var x: Array[float] = [-6.0]
+	var field: Array[Destructibles] = [_make(_rows(20, func(i: int) -> int: return (i % 4) + 2))]
 	var ball_tick := func(i: int) -> void:
 		x[0] += 6.0 * DT
-		mod.on_ball(Vector3(x[0], 1.0, 3.0 + sin(float(i) * 0.1) * 2.0), Vector3(6.0, 0.0, 0.0), 1, DT)
+		field[0].on_ball(Vector3(x[0], 1.0, 3.0 + sin(float(i) * 0.1) * 2.0), Vector3(6.0, 0.0, 0.0), 1, DT)
+	# Each round has a field of its own, so what a field does only now and then falls on the same tick every time.
+	var from_start := func() -> void:
+		field[0].free()
+		field[0] = _make(_rows(20, func(i: int) -> int: return (i % 4) + 2))
+		x[0] = -6.0
 	var warm := _mean_ms(30, ball_tick)
-	var mean := _mean_ms(200, ball_tick)
+	var mean := _quickest_mean_ms(200, from_start, ball_tick)
 	print("F: fixture tick, 20 intact pieces, 200 ticks: mean %.4f ms (warm-up %.4f ms), cap %.1f ms" % [mean, warm, TICK_CAP_MS])
 	t.check("F: the fixture tick over 20 intact pieces costs at most %.1f ms (%.4f ms)" % [TICK_CAP_MS, mean], mean <= TICK_CAP_MS, "%.4f ms" % mean)
-	t.eq("F: nothing broke on the under-tier tick run", mod.intact_count(), 20)
-	var slow := _mean_ms(20, func(_i: int) -> void: OS.delay_usec(700))
+	t.eq("F: nothing broke on the under-tier tick run", field[0].intact_count(), 20)
+	var slow := _quickest_mean_ms(20, func() -> void: pass, func(_i: int) -> void: OS.delay_usec(700))  # waits: this wait is the planted cost
 	t.check("F control: a 0.7 ms tick fails the cap", slow > TICK_CAP_MS, "%.3f ms" % slow)
-	mod.queue_free()
+	field[0].queue_free()
 
 
 func _frame_ok(ms: float) -> bool:
@@ -535,36 +559,53 @@ func _frame_ok(ms: float) -> bool:
 func _break_frame() -> void:
 	# Twenty breaks, each the ball arriving at its piece heavy enough and fast enough: the tick that breaks
 	# it, then the frame's effect step. Their worst is the CPU side of the break frame.
-	var rows := _rows(20, func(i: int) -> int: return (i % 5) + 1)
-	var mod := _make(rows)
-	var worst := 0.0
-	var took: Array[float] = []
-	var broke := 0
-	for i in 20:
-		var id := "p%02d" % i
-		var box: AABB = mod.bounds_of(id)
-		var at := Vector3(box.position.x - 2.5, 1.0, box.get_center().z)
-		mod.on_ball(at - Vector3(0.3, 0.0, 0.0), Vector3(15.0, 0.0, 0.0), 5, DT)
-		var start := Time.get_ticks_usec()
-		mod.on_ball(at, Vector3(15.0, 0.0, 0.0), 5, DT)
-		mod._process(DT)
-		if T.plant_active("--plant-slow-break"):
-			OS.delay_usec(400)  # waits: the planted slow break has to cost 0.4 ms
-		var ms := float(Time.get_ticks_usec() - start) / 1000.0
-		if mod.state_of(id) == "shattered":
-			broke += 1
-			worst = maxf(worst, ms)
-			took.append(ms)
-	# The middle one of the twenty: a shared machine now and then stops one break for milliseconds, which says nothing
-	# about the code and once doubled the mean.
-	took.sort()
-	var middle: float = took[took.size() >> 1] if not took.is_empty() else INF
-	print("F: break frame (CPU: the break tick plus the effect step), %d breaks: middle %.4f ms, worst %.4f ms, Mac Studio 60 Hz frame %.1f ms" % [broke, middle, worst, FRAME_CAP_MS])
-	t.eq("F: every ball arrival broke its piece", broke, 20)
+	# For the mean the same twenty are broken QUIET_ROUNDS times, and each counts with its quickest, as the ticks above.
+	# The worst is the first round's as it was played, so a hitch that only the first break has still shows.
+	_first_worst_ms = 0.0
+	var quickest := _quickest_breaks(0)
+	var mean := 0.0
+	var worst := _first_worst_ms
+	for ms: float in quickest:
+		mean += ms / float(maxi(quickest.size(), 1))
+	print("F: break frame (CPU: the break tick plus the effect step), %d breaks: mean %.4f ms, worst %.4f ms, Mac Studio 60 Hz frame %.1f ms" % [quickest.size(), mean, worst, FRAME_CAP_MS])
+	t.eq("F: every ball arrival broke its piece", quickest.size(), 20)
 	t.check("F: the worst break frame is under one 60 Hz frame (%.4f ms of %.1f ms)" % [worst, FRAME_CAP_MS], _frame_ok(worst), "%.4f ms" % worst)
-	t.check("F: the middle one of twenty breaks adds at most 0.3 ms to a tick", middle <= TICK_CAP_MS, "%.4f ms" % middle)
+	t.check("F: the mean break adds at most %.1f ms to a tick (%.4f ms)" % [TICK_CAP_MS, mean], mean <= TICK_CAP_MS, "%.4f ms" % mean)
 	t.check("F control: a 20 ms break frame fails the 60 Hz cap", not _frame_ok(20.0), "")
-	mod.queue_free()
+	var slow := 0.0
+	for ms: float in _quickest_breaks(400):
+		slow += ms / 20.0
+	var _noticed := t.check("F control: a break that costs 0.4 ms more fails the mean", slow > TICK_CAP_MS, "%.4f ms" % slow)
+
+
+# The quickest time of each piece that broke in every round. `extra_usec` is a cost each break gets on top.
+func _quickest_breaks(extra_usec: int) -> Array[float]:
+	var quickest := {}
+	var broke := {}
+	for round_no in QUIET_ROUNDS:
+		var mod := _make(_rows(20, func(i: int) -> int: return (i % 5) + 1))
+		for i in 20:
+			var id := "p%02d" % i
+			var box: AABB = mod.bounds_of(id)
+			var at := Vector3(box.position.x - 2.5, 1.0, box.get_center().z)
+			mod.on_ball(at - Vector3(0.3, 0.0, 0.0), Vector3(15.0, 0.0, 0.0), 5, DT)
+			var start := Time.get_ticks_usec()
+			mod.on_ball(at, Vector3(15.0, 0.0, 0.0), 5, DT)
+			mod._process(DT)
+			if extra_usec > 0:
+				OS.delay_usec(extra_usec)  # waits: this wait is the planted cost
+			var ms := float(Time.get_ticks_usec() - start) / 1000.0
+			if mod.state_of(id) == "shattered":
+				broke[id] = int(broke.get(id, 0)) + 1
+				quickest[id] = minf(float(quickest.get(id, INF)), ms)
+				if round_no == 0:
+					_first_worst_ms = maxf(_first_worst_ms, ms)
+		mod.free()
+	var times: Array[float] = []
+	for id: String in quickest:
+		if int(broke[id]) == QUIET_ROUNDS:
+			times.append(float(quickest[id]))
+	return times
 
 
 # ---- nothing is allocated at the break, nothing outlives the stage -------------------------------------
