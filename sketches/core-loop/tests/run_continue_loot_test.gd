@@ -33,13 +33,17 @@ func _initialize() -> void:
 
 func _watch(game: Game) -> void:
 	var events: GameEvents = game.ctx.events
-	var _heard := events.player_died.connect(func() -> void: _died.append("in park %d" % game.run.stage))
+	var _heard := events.player_died.connect(func() -> void: var _full := _died.append("in park %d" % game.run.stage))
 
 
 func _heal() -> void:
 	var game: Game = _c.game
 	if game != null and not T.plant_active("--plant-killed"):
 		game.run.hp = game.run.max_hp
+
+
+func _kill(game: Game) -> void:
+	game.run.damage(1.0e6, "plant")
 
 
 func _finish() -> void:
@@ -216,7 +220,7 @@ func _laid_once(stage: int) -> void:
 	game.flow.enter_stage(stage, Vector3(0.0, 0.0, 14.0), false)
 	await _c.built()
 	if T.plant_active("--plant-killed"):
-		game.run.damage(1.0e6, "plant")
+		_kill(game)
 	var trail: Array = game.build.scrap.trail_points()
 	_t.eq("%d: the first two worlds lay a trail, and nothing is laid by luck" % stage, [not trail.is_empty(), game.ctx.terrain.scrap_lines(stage)], [stage <= 4, []])
 	await _c.ticks(90)
