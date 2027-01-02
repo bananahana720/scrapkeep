@@ -8,7 +8,6 @@
     "buy_brew"
   ],
   "src/combat/ally_husk.gd": [
-    "active_takeovers",
     "last_counter_hack"
   ],
   "src/combat/ballast_heavy.gd": [
@@ -17,7 +16,6 @@
   ],
   "src/combat/combat.gd": [
     "_on_card_struck",
-    "active_cross_synergies",
     "last_cross_synergy",
     "last_w52_proc"
   ],
@@ -33,18 +31,11 @@
   "src/combat/mag_trapper.gd": [
     "last_punt_hits"
   ],
-  "src/combat/orbital_satellites.gd": [
-    "active_w50_cross_synergies"
-  ],
   "src/combat/pit_jaw.gd": [
     "last_cannon_launch"
   ],
   "src/combat/rogue.gd": [
     "last_carve_at"
-  ],
-  "src/combat/splitter.gd": [
-    "PIECE_GLB",
-    "piece_parts"
   ],
   "src/combat/swarm.gd": [
     "last_scatter_at"
@@ -62,15 +53,11 @@
     "CAUSE_FIELDS",
     "LINE_FIELDS",
     "REWARD_TIERS",
-    "STATE_FIELDS",
-    "is_light_hit"
+    "STATE_FIELDS"
   ],
   "src/core/lore_rows.gd": [
     "WAKING_INTRO_CARD",
     "waking_intro_line"
-  ],
-  "src/core/secrets.gd": [
-    "stage_world_count"
   ],
   "src/core/stage_beats.gd": [
     "world_two_beat",
@@ -82,67 +69,20 @@
   "src/movement/ball_glow.gd": [
     "softness"
   ],
-  "src/movement/ball_rules.gd": [
-    "slope_gravity"
-  ],
   "src/movement/player_ball.gd": [
-    "last_spire_vault",
-    "line_heat",
-    "set_line_heat"
-  ],
-  "src/presentation/bake_warm.gd": [
-    "held_has",
-    "queue_items"
-  ],
-  "src/presentation/brindle_at_work.gd": [
-    "set_hooked"
-  ],
-  "src/presentation/craft/enemy_boss_craft.gd": [
-    "dig_skylight_collar_material",
-    "waking_enamel_material"
-  ],
-  "src/presentation/mind_surfaces.gd": [
-    "set_lamp_dead"
+    "last_spire_vault"
   ],
   "src/presentation/sfx_bank.gd": [
-    "FILE_RATE",
-    "baked_at"
-  ],
-  "src/presentation/weather_audio.gd": [
-    "event_streams"
-  ],
-  "src/presentation/world23_chunk_craft.gd": [
-    "DETAIL_TEX_PATH",
-    "_detail_tex",
-    "detail_texture"
-  ],
-  "src/presentation/world_fx/world_fx.gd": [
-    "live_ceiling"
+    "FILE_RATE"
   ],
   "src/ui/hud.gd": [
-    "WALLET_GAP",
-    "arena_phases",
-    "toast_icon_tints",
-    "toast_plate_style"
-  ],
-  "src/world/destructibles.gd": [
-    "live_sparks"
-  ],
-  "src/world/neutral_works.gd": [
-    "set_cruise"
+    "WALLET_GAP"
   ],
   "src/world/park/park_graph.gd": [
     "zone_named"
   ],
-  "src/world/scatter.gd": [
-    "row_vertices"
-  ],
   "src/world/terrain.gd": [
     "unregister_field"
-  ],
-  "src/world/trade_pockets.gd": [
-    "contract_of",
-    "door_words_for_contract"
   ],
   "src/world/world.gd": [
     "baited_kill_log"

@@ -212,14 +212,6 @@ static func to_wav(buf: PackedFloat32Array) -> AudioStreamWAV:
 	return wav
 
 
-static func wav_peak(wav: AudioStreamWAV) -> float:
-	var data := wav.data
-	var top := 0
-	for i in range(0, data.size() - 1, 2):
-		top = maxi(top, absi(data.decode_s16(i)))
-	return top / 32767.0
-
-
 static func _rng(seed_value: int) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value

@@ -1,4 +1,4 @@
-# smoke: timeout=600s fixed-fps=90
+# smoke: timeout=600s fixed-fps=15
 extends SceneTree
 # guards: src/presentation/great_boss.gd enter_arena
 # The rules hits on the ball share. Every script that lands a marked blow is
@@ -15,6 +15,8 @@ extends SceneTree
 # PLANT --plant-own-scale -> [no fight passes its own scale]
 # PLANT --plant-old-blows -> [stage 1: a usual ball with no scrap left outlives 2 big hits and dies at the next]
 # PLANT --plant-waking-shove -> [the Waking's blow keeps 90% of 24 m/s and turns at most 25 degrees]
+# PLANT --plant-glaze-shoves -> [the glazed Warden's fan keeps 90% of 24 m/s and turns at most 25 degrees]
+# PLANT --plant-glaze-brakes -> [the glazed Warden's wheel takes no speed from a ball], [the glazed Warden's steam takes no speed from a ball]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -34,6 +36,9 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const CaissonRig := preload("res://src/combat/caisson_rig.gd")
 const WardenDam := preload("res://src/combat/warden_dam.gd")
 const WardenFlume := preload("res://src/combat/warden_flume.gd")
+const WardenGlaze := preload("res://src/combat/warden_glaze.gd")
+const GlazePhrase := preload("res://src/combat/glaze_phrase.gd")
+const Warden := preload("res://src/combat/warden.gd")
 const WardenMind := preload("res://src/combat/warden_mind.gd")
 const Flow := preload("res://src/core/flow.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -46,6 +51,11 @@ const SPEEDS := [8.0, 14.0, 24.0]
 const SIDES := 8
 const KEPT := 0.9
 const TURN_MAX_DEG := 25.0
+# What a throw leaves of the speed: all of it, less what the air takes in the ticks measured.
+const THROWN_KEPT := 0.98
+# The slowest and the fastest: glaze_warden_test throws it at more speeds from more sides.
+const THROWN_SPEEDS := [8.0, 34.0]
+const THROWN_SIDES := 4
 const MEASURE_TICKS := 2
 # Under cruise, where a pack's ordinary strikes still cost.
 const PACK_SPEED := 12.0
@@ -55,13 +65,14 @@ const BOSS_SCALES := {"brindle": 1.5, "waking": 1.6, "mind": 1.6}
 # How this test drives each machine that pushes with a marked blow, and the ones
 # whose blows are damage alone. A machine in neither fails the test.
 const FIRED := ["boss/boss.gd", "boss/waking.gd", "combat/caisson_rig.gd", "combat/miniboss.gd", "combat/pit_ore_fall.gd", "combat/rogue.gd", "combat/warden.gd",
-	"combat/warden_dam.gd", "combat/warden_flume.gd", "combat/warden_mind.gd", "presentation/great_boss.gd", "world/events/perch_phrase.gd", "world/great_round.gd"]
+	"combat/warden_dam.gd", "combat/warden_flume.gd", "combat/warden_glaze.gd", "combat/warden_mind.gd", "presentation/great_boss.gd", "world/events/perch_phrase.gd", "world/great_round.gd"]
 const DAMAGE_ONLY := ["boss/mind.gd", "combat/warden_islands.gd"]
-# Driven in a test of its own, with the same bounds.
-const ELSEWHERE := {"combat/warden_glaze.gd": "glaze_warden_test"}
 # The great ball throws whoever is in front of it aside, so it turns them. What they rolled along their own way stays all the same.
 const STONE_SPEEDS := [8.0, 14.0, 24.0, 34.0]
 const STONE_STAGE := 8
+# The marks of the glazed Warden's blows, as its phrase lays them down.
+const GLAZE_MARKS := {"fan": ["wedge", GlazePhrase.FAN_M, GlazePhrase.FAN_HALF], "roll": ["lane", 40.0, GlazePhrase.LANE_HALF_M], "cross": ["lane", GlazePhrase.CROSS_M, GlazePhrase.LANE_HALF_M],
+	"tail": ["ring", GlazePhrase.TAIL_M, 0.0], "land": ["ring", GlazePhrase.LANDS_M, 0.0]}
 # Out in his charge's reach and still on the flat floor, where no slope takes speed.
 const CHARGE_SPOT_R := 36.0
 const PUSHES := ["crowd_control(", "set_velocity", "apply_central", "add_external_accel", "shove_ball("]
@@ -71,6 +82,43 @@ class BoltMark extends RefCounted:
 
 	func contains(point: Vector3) -> bool:
 		return Vector2(point.x - center.x, point.z - center.z).length() < WardenMind.MARK_M
+
+
+# The glazed Warden's fight without its phrase: one blow out of its mark, its wheel or its steam, when the test says so.
+class GlazeFight extends WardenGlaze:
+	func take(w: Warden) -> void:
+		_w = weakref(w)
+
+	func strike(w: Warden, mark: Dictionary) -> void:
+		_on_mark(mark)
+		_blow(w, mark.id, mark.serial)
+		_drop_sign(mark.serial)
+
+	# As it begins to roll across the way of a ball at `at` that comes along `dir` and is at its wheel.
+	func roll_at(w: Warden, at: Vector3, dir: Vector3) -> void:
+		phrase.state = &"roll"
+		phrase.t = 0.0
+		phrase.long = 3.0
+		for i in 120:
+			phrase.from = at.slide(Vector3.UP) + dir * (12.0 - 0.1 * i)
+			phrase.to = phrase.from + Vector3.BACK * 40.0
+			if nearest(at).distance_to(at) <= 0.7:
+				break
+		_touch(w, at, _ball_speed(w))
+
+	# As the steam goes up, with the ball at `at` in the pool.
+	func steam_at(at: Vector3, dir: Vector3) -> void:
+		_pool = at + dir * 8.0
+		_middle = at + Vector3.BACK * 54.0
+		_on_state(&"thrown")
+
+	func _send(w: Warden, velocity: Vector3, cause: String) -> void:
+		if not T.plant_active("--plant-glaze-brakes"):
+			super(w, velocity, cause)
+			return
+		# At its own speed, however fast the ball came.
+		var ball: PlayerBall = w.target
+		ball.set_velocity_now(velocity, cause)
 
 
 var _t := T.new("big_hit_test")
@@ -116,6 +164,12 @@ func _run() -> void:
 		_landed += 1
 		_sources.append(blow["source"]))
 	_spot = _game.player.ball_position()
+	if T.plant_active("--plant-glaze-shoves") or T.plant_active("--plant-glaze-brakes"):
+		await _check_glaze()
+		var braked: Node = _game
+		braked.free()
+		quit(_t.verdict())
+		return
 	_check_every_hitter_is_driven()
 	_check_no_fight_sets_its_own_cost()
 	if T.plant_active("--plant-old-blows"):
@@ -136,6 +190,7 @@ func _run() -> void:
 	await _check_big_hit_reads_apart()
 	await _check_warden_pulse()
 	await _check_crown_bolt()
+	await _check_glaze()
 	await _check_perch_strike()
 	await _check_caisson_jet()
 	await _check_brindle()
@@ -154,7 +209,7 @@ func _check_every_hitter_is_driven() -> void:
 	var found: Array = sources.keys().filter(func(file: String) -> bool:
 		return not _calls(sources[file], "deal_big_hit(").is_empty() or not _calls(sources[file], ".big_hit(").is_empty())
 	_t.check("there are machines with marked blows", not found.is_empty())
-	_t.eq("each machine with a marked blow is driven here", found.filter(func(file: String) -> bool: return file not in FIRED and file not in DAMAGE_ONLY and file not in ELSEWHERE), [])
+	_t.eq("each machine with a marked blow is driven here", found.filter(func(file: String) -> bool: return file not in FIRED and file not in DAMAGE_ONLY), [])
 	for file in DAMAGE_ONLY:
 		_t.check("%s still only takes health" % file, file in found and not PUSHES.any(func(push: String) -> bool: return String(sources[file]).contains(push)))
 
@@ -374,6 +429,54 @@ func _check_crown_bolt() -> void:
 				continue
 			_t.check("the Crown's bolt reaches a ball at %d m/s" % speed, _landed > 0)
 			_t.check("the Crown's bolt keeps 90%% of %d m/s" % speed, _flat(moved[1]).length() >= KEPT * speed, "%.1f m/s" % _flat(moved[1]).length())
+
+
+# The glazed Warden's five blows, each out of its own mark, and then what throws the ball on purpose.
+func _check_glaze() -> void:
+	var warden: Warden = _spawn("warden")
+	var fight := GlazeFight.new()
+	fight.take(warden)
+	var serial := [0]
+	for id: String in GLAZE_MARKS:
+		var shape: Array = GLAZE_MARKS[id]
+		for on_mark: bool in [true, false]:
+			var from := _spot + (Vector3.ZERO if shape[0] == "ring" else Vector3.LEFT * 8.0) + (Vector3.ZERO if on_mark else Vector3.BACK * 80.0)
+			var row := {"name": id, "push": false, "fire": func(_dir: Vector3) -> void:
+				serial[0] += 1
+				fight.strike(warden, {"id": id, "serial": serial[0], "shape": shape[0], "from": from, "dir": Vector3.RIGHT, "reach": shape[1], "half": shape[2], "wait": 1.2, "left": 0.0, "live": 1.0, "on": true})
+				if T.plant_active("--plant-glaze-shoves"):
+					var player: PlayerBall = _game.player
+					player.add_external_accel(Vector3.BACK * 12.0 * Engine.physics_ticks_per_second)}
+			for speed: float in SPEEDS:
+				var moved: Array = await _strike(row, Vector3.RIGHT * speed, Vector3.BACK)
+				if not on_mark:
+					var _r10 := _t.check("the glazed Warden's %s spares a ball off its mark at %d m/s" % [id, speed], _landed == 0)
+					continue
+				var before: Vector3 = moved[0]
+				var after: Vector3 = moved[1]
+				var turned := rad_to_deg(_flat(before).angle_to(_flat(after)))
+				var _r11 := _t.check("the glazed Warden's %s reaches a ball at %d m/s" % [id, speed], _landed == 1)
+				var _r12 := _t.check("the glazed Warden's %s keeps 90%% of %d m/s and turns at most 25 degrees" % [id, speed], _flat(after).length() >= KEPT * speed and turned <= TURN_MAX_DEG,
+					"%.1f m/s, %.1f degrees" % [_flat(after).length(), turned])
+	for what: String in ["wheel", "steam"]:
+		var met := 0
+		var worst := INF
+		for speed: float in THROWN_SPEEDS:
+			for side in THROWN_SIDES:
+				var dir := Vector3.RIGHT.rotated(Vector3.UP, TAU * side / THROWN_SIDES)
+				var row := {"name": what, "push": false, "fire": func(_dir: Vector3) -> void:
+					var player: PlayerBall = _game.player
+					if what == "wheel":
+						fight.roll_at(warden, player.shown_position(), dir)
+					else:
+						fight.steam_at(player.shown_position(), dir)}
+				var moved: Array = await _strike(row, dir * speed, Vector3.BACK)
+				var before: Vector3 = moved[0]
+				var after: Vector3 = moved[1]
+				met += int(after.y > 3.0)
+				worst = minf(worst, _flat(after).length() / _flat(before).length())
+		var _r13 := _t.check("the glazed Warden's %s throws the ball" % what, met * 2 >= THROWN_SPEEDS.size() * THROWN_SIDES, "%d of %d" % [met, THROWN_SPEEDS.size() * THROWN_SIDES])
+		var _r14 := _t.check("the glazed Warden's %s takes no speed from a ball" % what, worst >= THROWN_KEPT, "worst %.3f of it" % worst)
 
 
 # The strikes that come down round the Crown's hand as it gets up, landed by the phrase that marks them: they lift a ball

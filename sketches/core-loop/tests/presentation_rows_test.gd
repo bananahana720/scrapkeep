@@ -4,7 +4,7 @@ const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
-const Synth := preload("res://src/presentation/synth.gd")
+const WavPeak := preload("res://tests/support/wav_peak.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 
@@ -44,7 +44,7 @@ func _initialize() -> void:
 	var silent: Array = []
 	for id in NEW_SOUNDS:
 		var wav := SfxBank.stream(id)
-		var peak := Synth.wav_peak(wav)
+		var peak := WavPeak.of(wav)
 		if peak < 0.1 or not SfxBank.has_recipe(id):
 			silent.append("%s %.2f" % [id, peak])
 	_check("new sounds baked", silent.is_empty(), "%d new sound ids baked non-silent from their own recipes; failing %s" % [NEW_SOUNDS.size(), silent])

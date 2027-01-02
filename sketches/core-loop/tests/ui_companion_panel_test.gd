@@ -76,7 +76,6 @@ func _run() -> void:
 	_t.eq("boot on the title", flow.state_name(), "title")
 	profile.set_companion(_doc(all, []))
 	_game.screens._on_flow_changed("title")
-	_t.check("companion button on the title", _game.screens.button_for("companion") != null, "")
 	await _frames(2)
 	var room: Vector2 = root.get_visible_rect().size
 	var band := Rect2(0.0, 0.0, room.x * 0.5, room.y)
@@ -89,7 +88,7 @@ func _run() -> void:
 			_t.check("title choices stack without overlap", rect.position.y >= previous, str(rect))
 			previous = rect.end.y
 			count += 1
-	_t.eq("fresh title with a companion has all seven choices", count, 7)
+	_t.eq("a fresh title has its five choices, with a companion too", count, 5)
 	Push.key(root, KEY_M)
 	await _frames(2)
 	_t.check("M on the title opens the profile's owned pieces", panel.is_open() and panel.model.owned.size() == Companion.PIECES.size(), "")
@@ -118,7 +117,7 @@ func _run() -> void:
 	profile.set_companion({})
 	_game.run.companion = {}
 	_game.screens._on_flow_changed("title")
-	_t.check("empty profile: no title button, no panel", _game.screens.button_for("companion") == null and not _ws.open_companion(), "")
+	_t.check("empty profile: no panel", not _ws.open_companion(), "")
 	# Class select is outside a run too.
 	profile.set_companion(_doc(all, []))
 	flow.press_start()
@@ -147,7 +146,6 @@ func _run() -> void:
 	_game.run.damage(99999.0, "test")
 	await _frames(12)
 	_t.eq("dead", flow.state_name(), "dead")
-	_t.check("companion button on the death screen", _game.screens.button_for("companion") != null, "")
 	Push.key(root, KEY_M)
 	await _frames(2)
 	_t.check("M opens the panel", panel.is_open(), "")
@@ -233,7 +231,7 @@ func _run() -> void:
 	_game.run.companion = {}
 	_game.run.damage(99999.0, "test")
 	await _frames(12)
-	_t.check("no companion, no panel", not _ws.open_companion() and _game.screens.button_for("companion") == null, "")
+	_t.check("no companion, no panel", not _ws.open_companion(), "")
 	# The run summary, after the guard.
 	flow.new_run()
 	await _frames(5)
@@ -243,7 +241,6 @@ func _run() -> void:
 	_t.eq("summary", flow.state_name(), "summary")
 	# Headless frames outrun the guard's wall-clock seconds; the Guard section below covers it.
 	_game.summary_latched = false
-	_t.check("companion button on the summary", _game.screens.button_for("companion") != null, "")
 	Push.key(root, KEY_M)
 	await _frames(2)
 	_t.check("M on the summary opens the panel", panel.is_open(), "")

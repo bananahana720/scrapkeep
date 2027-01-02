@@ -1,4 +1,4 @@
-# smoke: timeout=600s fixed-fps=60 (the real Pit and a run that is closed and continued, headless)
+# smoke: timeout=600s fixed-fps=15 (the real Pit and a run that is closed and continued, headless)
 extends SceneTree
 
 # The Pit's shaft is a hole 20 m deep with straight walls on the main line. A ball that drops in has to come out

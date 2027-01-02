@@ -39,6 +39,9 @@ const WARDEN_BODIES := {
 		"shed_rings": ["Ring5", "Ring4", "Ring3", "Ring2"]},
 	"mind": {"body": "res://assets/models/warden_mind.glb", "kits": [], "point": "WeakPoint"},
 }
+const PoseEase := preload("res://src/presentation/pose_ease.gd")
+const WARDEN_AGAIN_S := 0.2
+const WARDEN_STEADY := ["idle", "active", "glide"]
 const WARDEN_BODY_BLENDS := {
 	"reactor": {"idle": 1.0, "pulse_warn": 0.5, "pulse": 0.1, "active": 0.5, "chunk_lost": 0.8, "chunk_lost_1": 0.8,
 		"chunk_lost_2": 0.8, "chunk_lost_3": 0.8, "shrug": 0.2, "gates_open": 0.3, "pour": 0.3, "final_quiet": 2.0},
@@ -3557,10 +3560,10 @@ func _set_bone_pose(skel: Skeleton3D, bone: int, entry: Dictionary) -> void:
 
 func _play_body(rec: Dictionary, clips: Array, backwards := false) -> void:
 	rec.queue = clips.slice(1)
-	_start_body_clip(rec, String(clips[0]), backwards)
+	start_body_clip(rec, String(clips[0]), backwards)
 
 
-func _start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void:
+func start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void:
 	var blend: float = WARDEN_BODY_BLENDS[rec.body_kind].get(clip, -1.0)
 	for p in rec.players:
 		var player := p as AnimationPlayer
@@ -3569,8 +3572,12 @@ func _start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void
 			continue
 		if backwards:
 			player.play_backwards(clip, blend)
-		else:
-			player.play(clip, blend)
+			continue
+		# Told twice while it runs, Godot plays on: the second hit would show nothing. How he stands and works may go on.
+		if player.is_playing() and player.current_animation == clip and not clip in WARDEN_STEADY:
+			PoseEase.again(player, clip, WARDEN_AGAIN_S)
+			continue
+		player.play(clip, blend)
 
 
 func _body_clip_finished(clip: StringName, id: int) -> void:
@@ -3578,14 +3585,14 @@ func _body_clip_finished(clip: StringName, id: int) -> void:
 	if rec.is_empty():
 		return
 	if not rec.queue.is_empty():
-		_start_body_clip(rec, String(rec.queue.pop_front()))
+		start_body_clip(rec, String(rec.queue.pop_front()))
 		return
 	if _fallen_wardens.has(id):
 		rec.over = true
 		return
 	if rec.final or (String(clip) == "grip_falter" and rec.warden.staggered()):
 		return
-	_start_body_clip(rec, "idle")
+	start_body_clip(rec, "idle")
 
 
 func _update_warden_body(rec: Dictionary) -> void:
