@@ -755,7 +755,7 @@ static func file_exists(id: String) -> bool:
 
 static func _has_riff_wave_header(path: String) -> bool:
 	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
+	if not is_instance_valid(file):
 		return false
 	var head := file.get_buffer(12)
 	file.close()
