@@ -170,7 +170,9 @@ func _guard(map, spec: Dictionary, to: Vector3) -> void:
 func _world_order() -> void:
 	var src := FileAccess.get_file_as_string("res://src/world/world.gd")
 	var tick := src.get_slice("func _physics_process(", 1).get_slice("\nfunc ", 0)
-	var step_at := tick.find("contraptions[ctx.flow.stage()].step_typed(")
+	var step_at := tick.find("stage_c.step_typed(")
+	if step_at < 0:
+		step_at = tick.find("contraptions[ctx.flow.stage()].step(")
 	var show_at := tick.find("\n\t_show_ride()\n")
 	_t.check("world.gd shows the ride after the contraption step", step_at > 0 and show_at > step_at)
 

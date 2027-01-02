@@ -131,7 +131,7 @@ class ContraptionHost extends RefCounted:
 	var glaze_quiet := 0.0
 	var tube_ball := Vector3.INF
 	var puff_rng: RandomNumberGenerator
-	var cables: Array[CableContraption] = []
+	var cable_heads_for_another: Callable
 	var gauge_mat: Material
 	var needle_mat: Material
 	var rust_mat: Material
@@ -169,6 +169,55 @@ class ContraptionHost extends RefCounted:
 	var take_planned_tube: Callable
 	var finish_wall_build: Callable
 	var drop_wall_body: Callable
+
+	func clear() -> void:
+		owner_node = null
+		map = null
+		ground = Callable()
+		strike = null
+		guide_marks = null
+		cache_rules = null
+		slams.clear()
+		loose_grates.clear()
+		cable_ride = null
+		puff_rng = null
+		cable_heads_for_another = Callable()
+		gauge_mat = null
+		needle_mat = null
+		rust_mat = null
+		copper_mat = null
+		hook_mat = null
+		cable_bite_mat = null
+		skin_views = Callable()
+		recipe_base = Callable()
+		recipe_shells = Callable()
+		place_effect = Callable()
+		erosion_atlas = Callable()
+		instantiate_landmark = Callable()
+		instantiate_zip_ring = Callable()
+		paint_hoop_by_name = Callable()
+		dress_grapple_glb = Callable()
+		build_cable_mast = Callable()
+		dial = Callable()
+		set_needle = Callable()
+		puff = Callable()
+		dashed_ring = Callable()
+		make_bite_body = Callable()
+		set_bite_enabled = Callable()
+		attach_bite_collar = Callable()
+		range_part = Callable()
+		range_tree = Callable()
+		rising_air_mat = Callable()
+		painted_unshaded = Callable()
+		start_glaze_sheen = Callable()
+		ctx_field = Callable()
+		ensure_caches = Callable()
+		seal_cache = Callable()
+		open_cache = Callable()
+		watch_cache_pickup = Callable()
+		take_planned_tube = Callable()
+		finish_wall_build = Callable()
+		drop_wall_body = Callable()
 
 	func ground_at(x: float, z: float, lift := 0.0) -> Vector3:
 		var pt: Vector3 = ground.call(x, z, lift)
@@ -1152,14 +1201,10 @@ class CableContraption extends Contraption:
 
 	func _heads_for_another(contraptions: ContraptionHost, velocity: Vector3) -> bool:
 		var flat := Vector3(velocity.x, 0.0, velocity.z)
-		var mine := _heads_along(flat)
-		for other: CableContraption in contraptions.cables:
-			if other != self and not other.still and other.rest <= 0.0 and other.shunned <= 0.0 \
-					and other.from.distance_to(from) <= SAME_WHEEL_M and other._heads_along(flat) > mine + 0.01:
-				return true
-		return false
+		var mine := heads_along(flat)
+		return bool(contraptions.cable_heads_for_another.call(self, flat, mine))
 
-	func _heads_along(flat: Vector3) -> float:
+	func heads_along(flat: Vector3) -> float:
 		var way := to - from
 		return flat.normalized().dot(Vector3(way.x, 0.0, way.z).normalized())
 

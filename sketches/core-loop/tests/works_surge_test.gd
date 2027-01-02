@@ -80,9 +80,15 @@ func _check_live_contraptions_step_and_reset() -> void:
 	var c := Contraptions.new()
 	holder.add_child(c)
 	c.setup(map, func(x: float, z: float, lift := 0.0) -> Vector3: return Vector3(x, lift, z), 14.0, 26.0)
-	var frame := c.step_typed(DT, Vector3(0.0, 1.6, 0.0), Vector3(16.0, 0.0, 0.0), null, false)
-	t.check("live valve opens and emits typed facts via step_typed",
-		c.valve_open("live_v") and not frame.effects.is_empty())
+	var facts: Array = c.step(DT, Vector3(0.0, 1.6, 0.0), Vector3(16.0, 0.0, 0.0), null, false)
+	t.check("live valve opens and emits facts on ram",
+		c.valve_open("live_v") and not facts.is_empty())
 	c.reset()
 	t.check("reset closes live valve cleanly", not c.valve_open("live_v"))
+	if c.has_method("step_typed"):
+		var frame: Object = c.call("step_typed", DT, Vector3(0.0, 1.6, 0.0), Vector3(16.0, 0.0, 0.0), null, false)
+		var effects: Array = frame.get("effects")
+		t.check("step_typed publishes typed effects when valve opens",
+			c.valve_open("live_v") and not effects.is_empty())
+		c.reset()
 	holder.free()

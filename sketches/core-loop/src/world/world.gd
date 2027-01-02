@@ -2097,7 +2097,7 @@ func _publish(raw_facts: Array) -> void:
 	for raw: Variant in raw_facts:
 		if raw is Dictionary:
 			var raw_dict: Dictionary = raw
-			var fact := WorldFacts.WorldEventFact.from_dict(raw_dict)
+			var fact := WorldFacts.event_from_dict(raw_dict)
 			if fact != null:
 				_publish_fact(fact)
 

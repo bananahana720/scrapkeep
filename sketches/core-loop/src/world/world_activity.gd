@@ -57,6 +57,55 @@ class ActivityHost extends RefCounted:
 	var pay_piece: Callable
 	var sluice_closed_emit: Callable
 	var on_elite_arrival: Callable
+	var connect_elite_died: Callable
+
+	func clear() -> void:
+		ctx = null
+		graph = null
+		activity_music = Callable()
+		cue = Callable()
+		finish = Callable()
+		watch_pickup = Callable()
+		watch_round_pickups = Callable()
+		lay_round_reward = Callable()
+		spawn_pocket_pack = Callable()
+		spawn_pack = Callable()
+		release_crew = Callable()
+		host_camp_machine = Callable()
+		is_camp_machine_broken = Callable()
+		camp_destructibles = Callable()
+		mouth_clear = Callable()
+		build_hazard = Callable()
+		begin_hazards = Callable()
+		advance_hazards = Callable()
+		show_reward = Callable()
+		build_trade = Callable()
+		watch_trade = Callable()
+		build_altar = Callable()
+		build_cache = Callable()
+		build_relay = Callable()
+		watch_relay = Callable()
+		build_surge = Callable()
+		watch_surge = Callable()
+		watch_yard = Callable()
+		watch_gate = Callable()
+		watch_wall = Callable()
+		open_back_wall = Callable()
+		let_rest = Callable()
+		warden_first = Callable()
+		alive = Callable()
+		hurt = Callable()
+		planar = Callable()
+		is_part = Callable()
+		pay_round = Callable()
+		begin_round = Callable()
+		next_wave = Callable()
+		elite_clear = Callable()
+		remember = Callable()
+		pay_piece = Callable()
+		sluice_closed_emit = Callable()
+		on_elite_arrival = Callable()
+		connect_elite_died = Callable()
 
 	func emit_event(sig_name: String, args: Array) -> void:
 		var events: Object = ctx.get("events")
@@ -461,8 +510,7 @@ class EliteArenaBehavior extends PocketBehavior:
 		host.on_elite_arrival.call()
 		var brute: Object = pack.back()
 		s.set("brute", brute)
-		var died: Signal = Signal(brute, "died")
-		var _conn: int = died.connect(func(_at: Vector3, _scrap: int) -> void: host.elite_clear.call(s))
+		host.connect_elite_died.call(brute, s)
 		return true
 
 	func _step_live(host: ActivityHost, s: Node3D, _delta: float, _ball: Vector3) -> void:

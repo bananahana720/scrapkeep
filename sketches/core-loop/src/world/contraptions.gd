@@ -181,7 +181,7 @@ func _bind_host() -> void:
 	_host.owner_node = self
 	_host.ram_min_per_cruise = Activities.RAM_MIN_PER_CRUISE
 	_host.puff_rng = _puff_rng
-	_host.cables = _cables
+	_host.cable_heads_for_another = _cable_heads_for_another
 	_host.beacon_ready_color = Palette.AMBER
 	_host.skin_views = _skin_views
 	_host.recipe_base = _host_recipe_base
@@ -213,6 +213,22 @@ func _bind_host() -> void:
 	_host.take_planned_tube = _take_planned_tube
 	_host.finish_wall_build = _build_wall
 	_host.drop_wall_body = _drop_wall
+
+
+func _cable_heads_for_another(me: ContraptionBase.CableContraption, flat: Vector3, mine: float) -> bool:
+	for other: ContraptionBase.CableContraption in _cables:
+		if other != me and not other.still and other.rest <= 0.0 and other.shunned <= 0.0 \
+				and other.from.distance_to(me.from) <= ContraptionBase.SAME_WHEEL_M and other.heads_along(flat) > mine + 0.01:
+			return true
+	return false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		if _host != null:
+			_host.clear()
+		_step_input = null
+		_ctx = null
 
 
 func _sync_host() -> void:

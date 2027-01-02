@@ -142,44 +142,7 @@ class ContraptionFrame extends RefCounted:
 
 @abstract
 class WorldEventFact extends RefCounted:
-	static func from_dict(raw: Dictionary) -> WorldEventFact:
-		match String(raw.get("kind", "")):
-			"announced":
-				return EventAnnounced.new(
-					String(raw.get("id", "")),
-					float(raw.get("seconds", 0.0)),
-					raw.get("at"),
-					raw.has("at"),
-					String(raw.get("family", "")) == "weather"
-				)
-			"started":
-				return EventStarted.new(String(raw.get("id", "")))
-			"ended":
-				return EventEnded.new(String(raw.get("id", "")), String(raw.get("outcome", "")))
-			"milestone":
-				var m_at: Vector2 = raw["at"]
-				return EventMilestone.new(String(raw.get("id", "")), m_at)
-			"scrap":
-				var s_at: Vector3 = raw["at"]
-				return EventScrap.new(int(raw.get("amount", 0)), s_at)
-			"progress":
-				return EventProgress.new(String(raw.get("id", "")), float(raw.get("fraction", 0.0)))
-			"miniboss":
-				var mb_at: Vector2 = raw["at"]
-				return EventMiniboss.new(mb_at)
-			"gate":
-				var g_at: Vector2 = raw["at"]
-				return EventGate.new(String(raw.get("id", "")), g_at)
-			"terrain_swap":
-				return EventTerrainSwap.new(String(raw.get("id", "")))
-			"world":
-				var w_at: Vector3 = raw["at"]
-				return EventWorldFact.new(
-					String(raw.get("fact", "")),
-					w_at,
-					String(raw.get("phase", ""))
-				)
-		return null
+	pass
 
 
 class EventAnnounced extends WorldEventFact:
@@ -272,3 +235,44 @@ class EventWorldFact extends WorldEventFact:
 		fact = p_fact
 		at = p_at
 		phase = p_phase
+
+
+static func event_from_dict(raw: Dictionary) -> WorldEventFact:
+	match String(raw.get("kind", "")):
+		"announced":
+			return EventAnnounced.new(
+				String(raw.get("id", "")),
+				float(raw.get("seconds", 0.0)),
+				raw.get("at"),
+				raw.has("at"),
+				String(raw.get("family", "")) == "weather"
+			)
+		"started":
+			return EventStarted.new(String(raw.get("id", "")))
+		"ended":
+			return EventEnded.new(String(raw.get("id", "")), String(raw.get("outcome", "")))
+		"milestone":
+			var m_at: Vector2 = raw["at"]
+			return EventMilestone.new(String(raw.get("id", "")), m_at)
+		"scrap":
+			var s_at: Vector3 = raw["at"]
+			return EventScrap.new(int(raw.get("amount", 0)), s_at)
+		"progress":
+			return EventProgress.new(String(raw.get("id", "")), float(raw.get("fraction", 0.0)))
+		"miniboss":
+			var mb_at: Vector2 = raw["at"]
+			return EventMiniboss.new(mb_at)
+		"gate":
+			var g_at: Vector2 = raw["at"]
+			return EventGate.new(String(raw.get("id", "")), g_at)
+		"terrain_swap":
+			return EventTerrainSwap.new(String(raw.get("id", "")))
+		"world":
+			var w_at: Vector3 = raw["at"]
+			return EventWorldFact.new(
+				String(raw.get("fact", "")),
+				w_at,
+				String(raw.get("phase", ""))
+			)
+	return null
+

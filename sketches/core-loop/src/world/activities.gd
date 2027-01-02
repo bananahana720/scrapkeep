@@ -497,6 +497,9 @@ func setup(ctx_ref) -> void:
 
 
 func _exit_tree() -> void:
+	if _activity_host != null:
+		_activity_host.clear()
+		_activity_host = null
 	for path: String in _loading_glbs:
 		BackgroundLoads.drop(path)
 	_loading_glbs.clear()
@@ -510,6 +513,12 @@ func _exit_tree() -> void:
 	load("res://src/presentation/park_props.gd").release_shared()
 	_interior_block = null
 	_wall = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _activity_host != null:
+		_activity_host.clear()
+		_activity_host = null
 
 
 func _settle(id: String) -> void:
@@ -713,15 +722,33 @@ func _sync_host() -> WorldActivity.ActivityHost:
 		h.elite_clear = _elite_clear
 		h.remember = _remember
 		h.pay_piece = _pay_piece
-		h.sluice_closed_emit = func(row_name: String) -> void: sluice_closed.emit(row_name)
-		h.on_elite_arrival = func() -> void:
-			_elite_arrivals += 1
-			h.elite_arrivals = _elite_arrivals
+		h.sluice_closed_emit = _emit_sluice_closed
+		h.on_elite_arrival = _on_elite_arrival
+		h.connect_elite_died = _connect_elite_died
 		_activity_host = h
 	_activity_host.ctx = ctx
 	_activity_host.graph = _graph
 	_activity_host.elite_arrivals = _elite_arrivals
 	return _activity_host
+
+
+func _emit_sluice_closed(row_name: String) -> void:
+	sluice_closed.emit(row_name)
+
+
+func _on_elite_arrival() -> void:
+	_elite_arrivals += 1
+	if _activity_host != null:
+		_activity_host.elite_arrivals = _elite_arrivals
+
+
+func _connect_elite_died(brute: Object, s: Site) -> void:
+	var died: Signal = Signal(brute, "died")
+	var _conn: int = died.connect(_on_elite_brute_died.bind(s))
+
+
+func _on_elite_brute_died(_at: Vector3, _scrap: int, s: Site) -> void:
+	_elite_clear(s)
 
 
 # Prebuilding a site during flight must not register a body in the outgoing park.
