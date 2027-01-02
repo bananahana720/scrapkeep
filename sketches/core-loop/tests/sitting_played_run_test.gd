@@ -27,7 +27,8 @@ const OPEN := []
 # marked hull needs (trade_pockets.gd draws one by seed and stage). Of the seeds 1 to 12 only 4 and 5 had
 # all four loops in one run, so a change of play can turn it red: then count the loops on several seeds first.
 const SEED := 5
-# A second full ride, for the RIDDEN loops alone. The bell rings on it, so the bell's control rides it too.
+# A second full ride, for the RIDDEN loops alone. The bell rings on it, so the bell's control rides it too. A control
+# proves something only on a seed whose full ride fires its loop: when the bell moves to another seed, move its control.
 const SPARE_SEED := 4
 # Loops that hang on how the ride goes: heat takes near misses close together (redline.gd), and the bell rings only once the
 # yard's crew is beaten (stage_locks.gd). Another loop switched off sends the ball another way, so the other controls do
@@ -86,7 +87,8 @@ func _judge(t, full: Dictionary, spare: Dictionary, controls: Dictionary) -> voi
 	var last: Dictionary = full["last"]
 	t.check("the run log has a closing line", not last.is_empty(), str(full["lines"]) + " lines")
 	t.eq("the run was won", last.get("outcome", ""), "won")
-	var fired := _fired(last)
+	var first_fired := _fired(last)
+	var fired := first_fired.duplicate()
 	t.check("the spare ride wrote a closing line", not spare["last"].is_empty(), _tail(spare["text"]))
 	var spare_fired := _fired(spare["last"])
 	for loop: String in RIDDEN:
@@ -121,8 +123,8 @@ func _judge(t, full: Dictionary, spare: Dictionary, controls: Dictionary) -> voi
 		var cfired := _fired(ran["last"])
 		t.check("the %s control wrote a closing line" % off, not ran["last"].is_empty(), _tail(text))
 		t.check("the %s control reads it as not fired" % off, not cfired.get(off, true) and cfired.has(off), str(_counts(ran["last"])))
-		t.check("the %s control switches a fired loop off" % off, fired.get(off, false))
-		var same_seed := spare_fired if control.get("seed", SEED) == SPARE_SEED else fired
+		var same_seed := spare_fired if control.get("seed", SEED) == SPARE_SEED else first_fired
+		t.check("the %s control switches a loop off that fires on its seed" % off, same_seed.get(off, false))
 		for loop in expected:
 			if loop != off and loop not in RIDDEN:
 				t.eq("the %s control preserves %s" % [off, loop], cfired.get(loop), same_seed.get(loop))

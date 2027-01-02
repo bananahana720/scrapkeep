@@ -1,12 +1,15 @@
 extends "res://tests/machine_throw_test.gd"
 # smoke: solo fixed-fps=60 timeout=180s
 # guards: src/combat/combat.gd _pin_step
+# guards: src/combat/tarn_claw.gd _launch_seized
 
 # A throw hits what it goes for, and it goes for a kite drone as for any other machine. The kite hovers 6 m above the
-# ball, and 11 m above it at a thermal. Nor does a throw from a jump pass over the machine on the ground that it goes for.
+# ball, and 11 m above it at a thermal. Nor does a throw from a jump pass over the machine on the ground that it goes for,
+# nor one that Tarn's claw throws.
 
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 
+const ClassDef := preload("res://src/core/class_def.gd")
 const JUMP_M := 12.0
 
 var _jumps := false
@@ -34,6 +37,7 @@ func _all() -> void:
 	_jumps = true
 	var down := await _throw_at(0.0)
 	_t.check("a machine thrown from a jump hits the one on the ground", down and _threw == [true] and _below > 6.0, "%.1f m below, threw %s, hit %s" % [_below, _threw, down])
+	await _claw_throws()
 	# The engine aborts as it closes if this is still set.
 	MusicBeat.heard = Callable()
 
@@ -84,3 +88,38 @@ func _throw_at(above: float) -> bool:
 		if i > met + due + 72:
 			break
 	return goal in _hit
+
+
+# The claw has its own throw: it seizes a machine, and with the first turn of Tarn a press throws it.
+func _claw_throws() -> void:
+	var def: Resource = ClassDef.by_id("tarn")
+	_game.run.class_def = def
+	_game.player.fit_class(def)
+	_game.player.tree.reset("tarn")
+	_game.player.tree.restore_turns(["turn_t_carry"])
+	_clear_away()
+	var ball := _spot("open") + Vector3.UP * JUMP_M
+	_game.player.reset_to(ball, Vector3(0.0, 6.0, RAM_MPS))
+	_game.camera.snap(Vector3.BACK)
+	var held := _still(_spot("open") + Vector3(0.0, 0.0, 4.0))
+	held.global_position = ball + Vector3(0.0, 0.0, 4.0)
+	held.set_physics_process(true)
+	var claw: Object = _game.combat.get_node("TarnClaw")
+	held.max_hp = 1000.0
+	held.hp = 1000.0
+	claw.try_seize([held])
+	await physics_frame
+	await physics_frame
+	var goal := _still(_spot("open") + Vector3(0.0, 0.0, 14.0))
+	goal.max_hp = 1000.0
+	goal.hp = 1000.0
+	_hit.clear()
+	_source.press = {"fire_pressed": true, "fire_held": true}
+	var below := 0.0
+	var threw := false
+	for i in 40:
+		await physics_frame
+		threw = threw or not claw.clamp_hurls.is_empty()
+		if is_instance_valid(held) and goal.get_instance_id() not in _hit:
+			below = held.global_position.y - goal.global_position.y
+	_t.check("a machine that the claw throws from a jump hits the one on the ground", threw and below > 6.0 and goal.get_instance_id() in _hit, "threw %s, %.1f m below, hit %s" % [threw, below, goal.get_instance_id() in _hit])
