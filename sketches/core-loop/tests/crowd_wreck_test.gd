@@ -45,6 +45,7 @@ func _run() -> void:
 	await _crowd()
 	await _in_hand()
 	await _sent_flying()
+	await _turns_over()
 	quit(t.verdict())
 
 
@@ -138,3 +139,15 @@ func _sent_flying() -> void:
 		await physics_frame
 	t.check("and its wreck is on its way", is_instance_valid(art) and art.global_position.distance_to(from) > 0.5,
 		"%.2f m" % (art.global_position.distance_to(from) if is_instance_valid(art) else -1.0))
+
+
+# One that waited while it flew has begun to fall, and still turns over along its way over the ground.
+func _turns_over() -> void:
+	var one: Enemy = (await _stand(1))[0]
+	one.take_damage(1.0e6)
+	var art: Node3D = one.seated_clips().get_parent().get_parent()
+	one.follow_hulk({"at": one.global_position, "vel": Vector3(20.0, -12.0, 0.0), "radius": 1.0})
+	for i in 12:
+		await physics_frame
+	var up := art.global_basis.y.normalized().y if is_instance_valid(art) else 1.0
+	t.check("a falling wreck turns over", up < 0.9, "%.2f" % up)
