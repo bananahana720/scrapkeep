@@ -124,20 +124,20 @@ func _check_work_orders_licenses_overrides() -> void:
 		_t.check("locked override %s shows readable unlock hint" % cid,
 			not row_text.ends_with("\nLocked.") and not row_text.contains("wo_") and not row_text.contains("waking_stilled") and not row_text.contains("mind_quieted") and not row_text.contains("Patch"),
 			row_text)
-	_t.check("code_glass_rail unlock hint names order and achievement",
-		String(page.override_rows["code_glass_rail"].text).contains("Glass Rail order") and String(page.override_rows["code_glass_rail"].text).contains("Waking Stilled"),
+	_t.check("code_glass_rail unlock hint names the order and the deed",
+		String(page.override_rows["code_glass_rail"].text).contains("Glass Rail order") and String(page.override_rows["code_glass_rail"].text).contains("till the Waking"),
 		String(page.override_rows["code_glass_rail"].text))
 	_t.check("code_single_docket unlock hint names No Favors order",
 		String(page.override_rows["code_single_docket"].text).contains("No Favors order"),
 		String(page.override_rows["code_single_docket"].text))
-	_t.check("code_double_shift unlock hint names West Signal and Mind Quieted",
-		String(page.override_rows["code_double_shift"].text).contains("West Signal order") and String(page.override_rows["code_double_shift"].text).contains("Mind Quieted"),
+	_t.check("code_double_shift unlock hint names West Signal and the deed",
+		String(page.override_rows["code_double_shift"].text).contains("West Signal order") and String(page.override_rows["code_double_shift"].text).contains("uiet the Mind"),
 		String(page.override_rows["code_double_shift"].text))
 	# The orders behind these three belong to pilots who cannot be chosen yet, so each names a deed anybody can do.
 	for deed: Array in [["code_full_roster", "ach_w20_kill_first", "break three kill-first specials"],
-			["code_cut_governor", "highdraft_warden_broken", "break the Ballast Warden"], ["code_open_manifest", "ach_meta_shelf_preview", "crumble two cracked walls"]]:
+			["code_cut_governor", "highdraft_warden_broken", "break the ballast warden"], ["code_open_manifest", "ach_meta_shelf_preview", "crumble two cracked walls"]]:
 		var words := String(page.override_rows[deed[0]].text)
-		_t.check("%s says which deed opens it" % deed[0], words.contains(deed[2]), words)
+		_t.check("%s says which deed opens it" % deed[0], words.to_lower().contains(deed[2]), words)
 		_t.check("%s stays shut until then" % deed[0], not MetaOptions.override_open(deed[0], profile))
 		var done := Profile.new()
 		done.earn(deed[1], 1.0)

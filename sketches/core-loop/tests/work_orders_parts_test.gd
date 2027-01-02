@@ -1,0 +1,261 @@
+extends SceneTree
+
+# guards: src/ui/work_orders_page.gd _build_orders_body _add_order _job_button _mark press_order
+# guards: src/ui/work_orders_page.gd _build_overrides_body _show_contracts _press_contract _rebuild
+#
+# The work orders page built alone with a fresh profile. The Orders tab lists only what can be taken, each row with
+# its deed, its pay and one mark that stand clear of each other; pressing a row changes the mark and what a reader is
+# told; locked rows on the other tabs say what opens them; and the save-failure line shows only after signing fails.
+
+const Page := preload("res://src/ui/work_orders_page.gd")
+const Profile := preload("res://src/core/profile.gd")
+const WorkOrders := preload("res://src/core/work_orders.gd")
+const MetaOptions := preload("res://src/core/meta_options.gd")
+const ShiftBoard := preload("res://src/core/shift_board.gd")
+const CreditsHint := preload("res://src/ui/credits_hint.gd")
+const T := preload("res://tests/support/t.gd")
+
+const DIR := "user://work_orders_parts_test/"
+const FULL := Vector2i(1600, 900)
+const SMALL := Vector2i(1231, 692)
+const BANNED := ["Pinned", "Stamped", "Downside", "Repeatable", "toggle"]
+
+var _t := T.new("work_orders_parts_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+	await _listed_and_laid_out()
+	await _pressing()
+	await _fits()
+	_locked_rows()
+	_no_old_words()
+	_trouble()
+	quit(_t.verdict())
+
+
+func _fresh(path: String) -> Profile:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	var profile := Profile.new(path)
+	var _loaded := profile.load_profile()
+	return profile
+
+
+func _page(profile: Profile) -> Page:
+	var page := Page.new()
+	root.add_child(page)
+	page.size = Vector2(FULL)
+	page.refresh(profile)
+	return page
+
+
+func _settle_layout() -> void:
+	for _frame in 3:
+		await process_frame
+
+
+func _takeable(profile: Profile) -> Array:
+	var out: Array = WorkOrders.shift_offers(profile) + WorkOrders.available_crew(profile)
+	out.sort()
+	return out
+
+
+# The number of finished crew orders the heading gives, or -1 when it gives none.
+func _counted(page: Page) -> int:
+	var count := RegEx.create_from_string("^Crew orders\\D*(\\d+)\\s*/\\s*\\d+")
+	for node in page.find_children("*", "Label", true, false):
+		var found := count.search((node as Label).text)
+		if found:
+			return int(found.get_string(1))
+	return -1
+
+
+func _listed_and_laid_out() -> void:
+	var profile := _fresh(DIR + "listed.json")
+	var page := _page(profile)
+	var startup := root.content_scale_size
+	for picture: Vector2i in [FULL, SMALL]:
+		root.content_scale_size = picture
+		page.size = Vector2(picture)
+		await _settle_layout()
+		var at := " at %dx%d" % [picture.x, picture.y]
+		var listed: Array = page.order_rows.keys()
+		listed.sort()
+		_t.eq("only orders that can be taken are listed" + at, listed, _takeable(profile))
+		var faults: Array[String] = []
+		for id: String in page.order_rows:
+			var fault := _row_fault(page.order_rows[id], String(WorkOrders.order(id).text))
+			if fault != "":
+				faults.append("%s %s" % [id, fault])
+		_t.check("every order shows its deed and pay clear of each other and the mark" + at,
+			not page.order_rows.is_empty() and faults.is_empty(), ", ".join(faults))
+	root.content_scale_size = startup
+	page.size = Vector2(FULL)
+	var before := _counted(page)
+	var _settled := profile.settle("order:wo_moss_1")
+	page.refresh(profile)
+	_t.check("a finished crew order leaves the list", not page.order_rows.has("wo_moss_1"))
+	_t.check("and the heading counts it", before >= 0 and _counted(page) == before + 1, "%d then %d" % [before, _counted(page)])
+	page.free()
+
+
+# What is wrong with one order row as drawn, or nothing.
+func _row_fault(btn: Button, deed: String) -> String:
+	if btn.disabled:
+		return "is disabled"
+	if not btn.is_visible_in_tree() or not btn.text.contains(deed):
+		return "does not show its deed"
+	var pay := btn.get_node_or_null("Pays") as Label
+	if pay == null or not pay.is_visible_in_tree() or pay.text == "":
+		return "does not show its pay"
+	var mark := btn.get_node_or_null("Mark") as Control
+	if mark == null or not mark.is_visible_in_tree():
+		return "has no mark"
+	var font := btn.get_theme_font("font")
+	var size := btn.get_theme_font_size("font_size")
+	var words_end := btn.global_position.x + btn.get_theme_stylebox("normal").get_margin(SIDE_LEFT)
+	var widest := 0.0
+	for line in btn.text.split("\n"):
+		widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	words_end += widest
+	var pay_font := pay.get_theme_font("font")
+	var pay_width := pay_font.get_string_size(pay.text, HORIZONTAL_ALIGNMENT_LEFT, -1, pay.get_theme_font_size("font_size")).x
+	var pay_end := pay.get_global_rect().end.x
+	if words_end > pay_end - pay_width:
+		return "pay covers its words by %.0f px" % (words_end - pay_end + pay_width)
+	if pay_end > mark.get_global_rect().position.x:
+		return "pay covers its mark"
+	return ""
+
+
+func _shown_mark(btn: Button) -> Texture2D:
+	var mark := btn.get_node_or_null("Mark") as TextureRect
+	return null if mark == null else mark.texture
+
+
+func _pressing() -> void:
+	var page := _page(_fresh(DIR + "pressing.json"))
+	await _settle_layout()
+	var unchanged: Array[String] = []
+	var most := {"crew": 0, "shift": 0}
+	var ids: Array = page.order_rows.keys()
+	for id: String in ids:
+		var btn: Button = page.order_rows[id]
+		var mark := _shown_mark(btn)
+		var said := btn.accessibility_description
+		btn.pressed.emit()
+		btn = page.order_rows[id]
+		if mark == null or _shown_mark(btn) == mark or btn.accessibility_description == said:
+			unchanged.append(id)
+		var chosen := {"crew": 0, "shift": 0}
+		for other: String in page.order_rows:
+			if (page.order_rows[other] as Button).accessibility_description == "chosen":
+				chosen[WorkOrders.order(other).track] += 1
+		for track: String in most:
+			most[track] = maxi(most[track], chosen[track])
+	_t.check("pressing an order changes its mark and what it says", not ids.is_empty() and unchanged.is_empty(), ", ".join(unchanged))
+	_t.eq("at most one crew and one shift order read chosen", most, {"crew": 1, "shift": 1})
+	page.free()
+
+
+func _fits() -> void:
+	var page := _page(_fresh(DIR + "fits.json"))
+	for tab: String in ["orders", "licenses", "overrides"]:
+		page.show_tab(tab)
+		await _settle_layout()
+		var scroll: ScrollContainer = page.find_children("*", "ScrollContainer", true, false)[0]
+		var body: Control = scroll.get_child(0)
+		var need := body.get_combined_minimum_size().y
+		_t.check("%s fits at 1600x900 without scrolling" % tab,
+			need <= scroll.size.y + 0.5 and page.get_combined_minimum_size().y <= FULL.y,
+			"rows need %.0f of %.0f, page %.0f" % [need, scroll.size.y, page.get_combined_minimum_size().y])
+	page.free()
+
+
+# What is wrong with a row that should or should not be locked, or nothing. `opens` is the sentence a locked row owes.
+func _lock_fault(btn: Button, locked: bool, opens: String) -> String:
+	if btn == null:
+		return "is missing"
+	var mark := btn.get_node_or_null("Mark") as Control
+	if mark == null:
+		return "has no mark"
+	if btn.disabled != locked:
+		return "is disabled" if btn.disabled else "is not disabled"
+	# A ring is a TextureRect; the padlock is drawn by the page itself.
+	if (mark is TextureRect) == locked:
+		return "has no padlock" if locked else "has a padlock"
+	if locked and (opens.length() < 12 or not opens.ends_with(".") or opens == "Locked." or not btn.text.contains(opens)):
+		return "does not say what opens it: %s" % btn.text
+	return ""
+
+
+func _locked_rows() -> void:
+	var profile := _fresh(DIR + "locked.json")
+	var page := _page(profile)
+	page.show_tab("overrides")
+	var faults: Array[String] = []
+	var locked_codes := 0
+	for id: String in page.override_rows:
+		var btn: Button = page.override_rows[id]
+		var locked := not MetaOptions.override_open(id, profile)
+		locked_codes += int(locked)
+		var words := btn.text.get_slice("\n", 1)
+		var fault := _lock_fault(btn, locked, "" if words == String(MetaOptions.override_row(id).text) else words)
+		if fault != "":
+			faults.append("%s %s" % [id, fault])
+	_t.check("every run rule has its mark, and a locked one says what opens it", locked_codes > 0 and faults.is_empty(), ", ".join(faults))
+	page.show_tab("contracts")
+	faults = []
+	var locked_jobs := 0
+	for row: Dictionary in ShiftBoard.CONTRACT_OFFERS:
+		var locked := not ShiftBoard.contract_open(row, profile)
+		locked_jobs += int(locked)
+		var opens: String = ShiftBoard.WORLD_RUNGS[ShiftBoard.VARIANT_GATES[row.variant]].text if locked else ""
+		var fault := _lock_fault(page.find_child(row.id, true, false) as Button, locked, opens)
+		if fault != "":
+			faults.append("%s %s" % [row.id, fault])
+	_t.check("every next run job has its mark, and a locked one says what opens it", locked_jobs > 0 and faults.is_empty(), ", ".join(faults))
+	page.free()
+
+
+func _no_old_words() -> void:
+	var page := _page(_fresh(DIR + "words.json"))
+	var found: Array[String] = []
+	for tab: String in Page.TABS:
+		page.show_tab(tab)
+		for node in page.find_children("*", "", true, false):
+			var said := ""
+			if node is Label:
+				said = (node as Label).text
+			elif node is Button:
+				said = (node as Button).text
+			elif node is CreditsHint:
+				said = (node as CreditsHint).text()
+			for word: String in BANNED:
+				if said.containsn(word):
+					found.append("%s: %s in %s" % [tab, word, said.replace("\n", " ")])
+	_t.check("no tab says the old words", found.is_empty(), "; ".join(found.slice(0, 4)))
+	page.free()
+
+
+# A folder where the save file belongs, made after the load, lets the profile try to save and fail.
+func _trouble() -> void:
+	var path := "%strouble-%d.json" % [DIR, OS.get_process_id()]
+	var profile := _fresh(path)
+	var page := _page(profile)
+	page.show_tab("contracts")
+	var line := page.get_node_or_null("Trouble") as Label
+	_t.check("the save-failure line starts hidden", line != null and not line.visible)
+	DirAccess.make_dir_recursive_absolute(path + "/taken")
+	var job := page.find_child("overtime_rush", true, false) as Button
+	job.pressed.emit()
+	_t.check("and shows when signing cannot be saved",
+		profile.can_save and ShiftBoard.next_contract(profile).is_empty() and line != null and line.visible and line.text != "")
+	DirAccess.remove_absolute(path + "/taken")
+	DirAccess.remove_absolute(path)
+	page.free()

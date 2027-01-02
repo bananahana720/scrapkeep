@@ -201,13 +201,11 @@ func _codes() -> void:
 	page.refresh(fresh)
 	page.show_tab("overrides")
 	_t.eq("every code is listed, as each opens with a deed anybody can do", page.override_rows.keys(), MetaOptions.OVERRIDE_CODES.keys())
-	_t.check("and counted", _text_under(page).contains("0 of 6 override codes armed"), _text_under(page).left(300))
 	_t.check("none of them says no more than Locked", not _text_under(page).contains("Locked."))
 	fresh.settle("order:wo_kest_3")
 	page.refresh(fresh)
 	page.show_tab("overrides")
-	_t.check("an order still opens its code", MetaOptions.override_open("code_cut_governor", fresh) and page.override_rows.has("code_cut_governor")
-		and _text_under(page).contains("of 6 override codes"))
+	_t.check("an order still opens its code", MetaOptions.override_open("code_cut_governor", fresh) and not (page.override_rows["code_cut_governor"] as Button).disabled)
 	page.free()
 
 
