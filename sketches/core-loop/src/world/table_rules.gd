@@ -23,7 +23,8 @@ const STEP_PAY := 0.5
 const SHOT_PAY := 0.75
 # A machine thrown through makes the shot worth so many times more, and at once: a throw reaches 24 m, a ball any distance.
 const THROWN_PAY := 2.0
-# Less than this in the pot can't be banked: a ball that crosses a made shot by chance would lose its steps for nothing.
+# A pot below this for each step of its shots can't be banked: a ball that crosses a made shot by chance would lose its
+# steps for little.
 const BANK_LEAST := 3.0
 # Peaks in one park that also leave a piece for the build. After them a peak pays its chain alone.
 const PIECES := 2
@@ -93,7 +94,11 @@ func bank(id: String) -> float:
 
 
 func banks(id: String) -> bool:
-	return pot >= BANK_LEAST and id in chain
+	return full_enough() and id in chain
+
+
+func full_enough() -> bool:
+	return mult > 0 and pot >= BANK_LEAST * mult
 
 
 # A blow that hurts takes what is not banked yet. The shots stay, and so does a mode or peak.

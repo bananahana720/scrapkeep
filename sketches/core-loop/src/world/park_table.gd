@@ -192,7 +192,8 @@ func _physics_process(delta: float) -> void:
 	for shot in _shots:
 		var inside := within(shot.at, ball)
 		if inside and fast and not shot.inside:
-			if rules.banks(shot.id):
+			# A ball the park has thrown chose no shot, so it banks none.
+			if rules.banks(shot.id) and not _world().call(&"is_thrown") and _pays():
 				_bank(shot, ball)
 			else:
 				_shoot(shot)
@@ -273,6 +274,10 @@ func _on_blow(blow: Dictionary) -> void:
 		_fallen = maxf(_fallen, 0.01)
 	if rules.spoil() or lost > 0.0:
 		_ctx.events.table_move.emit("", rules.steps())
+
+
+func _pays() -> bool:
+	return not _ctx.build.call(&"scrapless")
 
 
 func _bank(shot: Shot, ball: Vector3) -> void:
@@ -406,6 +411,10 @@ func _cog() -> MeshInstance3D:
 
 
 func _show_pot(delta: float) -> void:
+	var hangs := rules.full_enough() and _pays()
+	if _fallen > 0.0 and hangs:
+		_fallen = 0.0
+		_cog_m = 0.0
 	if _fallen > 0.0:
 		_fallen += delta / COG_FALLS_S
 		if _fallen < 1.0:
@@ -413,7 +422,7 @@ func _show_pot(delta: float) -> void:
 		_fallen = 0.0
 		_cog_m = 0.0
 	var full := sqrt(clampf(rules.pot / COG_FULL, 0.0, 1.0))
-	var wide := lerpf(COG_LEAST_M, COG_MOST_M, full) if rules.pot >= TableRules.BANK_LEAST else 0.0
+	var wide := lerpf(COG_LEAST_M, COG_MOST_M, full) if hangs else 0.0
 	_cog_m = move_toward(_cog_m, wide, COG_MOST_M * delta / COG_GROWS_S) if wide > 0.0 else 0.0
 
 
