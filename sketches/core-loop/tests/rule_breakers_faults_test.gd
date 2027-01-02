@@ -183,7 +183,7 @@ func _slam_past_it() -> void:
 	_source.hold["brake_held"] = true
 	var begun := false
 	var stood := 0
-	for i in Engine.physics_ticks_per_second / 4:
+	for i in ceili(Engine.physics_ticks_per_second * 0.25):
 		await physics_frame
 		begun = begun or _game.player.kit.slamming
 		if _let_through(under) and not under.is_on_floor() and _game.player.state.grounded:
