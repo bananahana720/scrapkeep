@@ -1,4 +1,5 @@
 shader_type spatial;
+#define ROCK_DEPTH
 #include "res://assets/park/spillway_reflection.gdshaderinc"
 #include "res://assets/shaders/world_surface.gdshaderinc"
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
@@ -29,7 +30,8 @@ void fragment() {
 		moss = smoothstep(0.43, 0.79, trickle.g) * (0.91 - 0.51 * streak);
 		wet = max(wet, max(0.68 * moss, 0.48 * (1.0 - streak)));
 	}
-	Surface stone = world_rock(p, face, 0.78, wet);
+	vec2 shade;
+	Surface stone = world_rock(p, face, 0.78, wet, p, IN_SHADOW_PASS ? vec3(0.0) : p - CAMERA_POSITION_WORLD, shade);
 	ALBEDO = stone.albedo;
 	ALBEDO = mix(ALBEDO, ALBEDO + vec3(0.24, 0.21, 0.16), streak);
 	ALBEDO = mix(ALBEDO, vec3(0.096, 0.171, 0.063), moss);
@@ -38,6 +40,7 @@ void fragment() {
 	ROUGHNESS = stone.roughness;
 	AO = stone.occlusion;
 	AO_LIGHT_AFFECT = 0.38;
+	depth_shade(shade.x, shade.y, AO, AO_LIGHT_AFFECT);
 	if (water_bounds.z > 0.0 && p.y < water_plane.z + 8.0) {
 		float t = TIME * water_flow_scale;
 		float reach = reflected_reach(p) * (1.0 - smoothstep(0.0, 7.0, p.y - water_plane.z));
