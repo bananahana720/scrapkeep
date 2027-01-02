@@ -1,7 +1,7 @@
 # smoke: fixed-fps=60
 # guards: src/combat/shell_queue.gd waits goes_first _next
 # guards: src/combat/enemy.gd _goes_at_once _come_apart follow_hulk
-# guards: src/presentation/machine_body.gd dent_soon
+# guards: src/presentation/machine_body.gd dent_soon dent_now
 extends SceneTree
 
 # One slam on twelve machines: all are dead, counted and paid in the tick of the blow. Their bodies are taken apart in that tick and
@@ -18,7 +18,23 @@ const ShellQueue := preload("res://src/combat/shell_queue.gd")
 
 const CROWD := 12
 
+
+
+# The ball strikes in its own step, in the middle of the tick, so the test does that too.
+class Striker extends Node:
+	signal struck
+	var blow := Callable()
+
+	func _physics_process(_delta: float) -> void:
+		if blow.is_valid():
+			var now := blow
+			blow = Callable()
+			now.call()
+			struck.emit()
+
+
 var t := T.new("crowd_wreck_test")
+var striker := Striker.new()
 var game: Game
 
 
@@ -35,6 +51,7 @@ func _run() -> void:
 	game.test_mode = true
 	game.table = "park"
 	root.add_child(game)
+	root.add_child(striker)
 	while game.flow == null:
 		await physics_frame
 	game.ctx.calm = true
@@ -46,6 +63,7 @@ func _run() -> void:
 	await _in_hand()
 	await _sent_flying()
 	await _turns_over()
+	await _in_horde()
 	quit(t.verdict())
 
 
@@ -62,6 +80,18 @@ func _stand(count: int) -> Array[Enemy]:
 	return pack
 
 
+func _slam(pack: Array[Enemy]) -> void:
+	striker.blow = func() -> void:
+		for enemy in pack:
+			game.combat.strike(enemy, "slam", 30.0)
+	await striker.struck
+
+
+func _dented(body: MachineBody) -> bool:
+	var dent: Variant = body.skin.get_instance_shader_parameter("inst_dent")
+	return dent is Vector4 and (dent as Vector4).w > 0.0
+
+
 func _drivers() -> Array[Node]:
 	return root.find_children("LastSecond*", "", true, false).filter(func(node: EnemyClips) -> bool: return node.clip == "death")
 
@@ -75,9 +105,9 @@ func _crowd() -> void:
 	var stood: Array[Vector3] = []
 	for enemy in pack:
 		owed += enemy.scrap_value
-		stood.append(enemy.global_position)
+	await _slam(pack)
 	for enemy in pack:
-		game.combat.strike(enemy, "slam", 30.0)
+		stood.append(enemy.global_position)
 	t.eq("the blow's own tick counts every machine", [killed.size(), game.run.kills - kills], [CROWD, CROWD])
 	t.eq("and owes the scrap of every one", killed.reduce(func(sum: int, scrap: int) -> int: return sum + scrap, 0), owed)
 	t.check("they are all dead, and nothing fights or aims at them", pack.all(func(enemy: Enemy) -> bool:
@@ -97,10 +127,7 @@ func _crowd() -> void:
 	t.eq("nobody waits any more", ShellQueue.waiting(), 0)
 	await physics_frame
 	var bodies := root.find_children("Machine*", "", true, false).filter(func(node: Node) -> bool: return node is MachineBody)
-	var dents := bodies.filter(func(body: MachineBody) -> bool:
-		var dent: Variant = body.skin.get_instance_shader_parameter("inst_dent")
-		return dent is Vector4 and (dent as Vector4).w > 0.0)
-	t.eq("the blow has dented every one", dents.size(), CROWD)
+	t.eq("the blow has dented every one", bodies.filter(_dented).size(), CROWD)
 	var tags := root.find_children("*", "", true, false).filter(func(node: Node) -> bool:
 		return node is EnemyMotion.ShiftOverTag and not node.is_queued_for_deletion())
 	t.check("every brass tag is drawn", not tags.is_empty() and tags.all(func(tag: Node) -> bool: return tag.get_child_count() == 1), str(tags.size()))
@@ -119,19 +146,38 @@ func _crowd() -> void:
 func _in_hand() -> void:
 	var pack := await _stand(3)
 	pack[2].keeps_body = true
-	for enemy in pack:
-		game.combat.strike(enemy, "slam", 30.0)
+	var held: MachineBody = pack[2].seated_clips()
+	await _slam(pack)
 	t.eq("what the player holds comes apart at once", pack.map(func(enemy: Enemy) -> bool: return enemy.is_queued_for_deletion()), [true, false, true])
+	t.check("with the dent of the blow", _dented(held))
+
+
+# In a horde nobody waits: two pieces stand for each wreck, and they are broken from the dented metal.
+func _in_horde() -> void:
+	var pack := await _stand(4)
+	var bodies := pack.map(func(enemy: Enemy) -> MachineBody: return enemy.seated_clips())
+	var world: Node3D = pack[0].world_root
+	striker.blow = func() -> void:
+		# The fight counts its machines anew in each of its steps, so this holds for the blow alone.
+		world.set_meta("horde_active", true)
+		for enemy in pack:
+			game.combat.strike(enemy, "slam", 30.0)
+		world.set_meta("horde_active", false)
+	await striker.struck
+	t.eq("in a horde nobody waits", ShellQueue.waiting(), 0)
+	t.eq("and every one is dented before it breaks", bodies.filter(_dented).size(), pack.size())
 
 
 # A wreck that the blow sends into others flies, and it goes before the ones that only fall.
 func _sent_flying() -> void:
 	var pack := await _stand(CROWD)
-	for enemy in pack:
-		enemy.take_damage(1.0e6)
 	var last: Enemy = pack[-1]
 	var from := last.global_position
-	t.check("the blow sends the last one flying", not game.combat.bowl_hulk(last, Vector3.RIGHT, 20.0).is_empty())
+	striker.blow = func() -> void:
+		for enemy in pack:
+			enemy.take_damage(1.0e6)
+		t.check("the blow sends the last one flying", not game.combat.bowl_hulk(last, Vector3.RIGHT, 20.0).is_empty())
+	await striker.struck
 	await physics_frame
 	t.check("it comes apart in the next tick", last.is_queued_for_deletion() and not pack[-2].is_queued_for_deletion())
 	var art: Node3D = last.seated_clips().get_parent().get_parent()

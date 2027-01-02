@@ -56,7 +56,8 @@ static func _next() -> void:
 		var body: Node = row[0]
 		if body.is_inside_tree() and not body.is_queued_for_deletion():
 			var apart: Callable = row[1]
-			apart.call(float(Engine.get_physics_frames() - int(row[2])) / Engine.physics_ticks_per_second)
+			# The first one's last second took its first step in the tick after the blow, and this one's does so in this tick.
+			apart.call(maxi(Engine.get_physics_frames() - int(row[2]) - 1, 0) / float(Engine.physics_ticks_per_second))
 			left -= 1
 	if _due.is_empty():
 		(Engine.get_main_loop() as SceneTree).physics_frame.disconnect(_next)

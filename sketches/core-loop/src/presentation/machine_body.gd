@@ -981,13 +981,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
-	if not _dent_due.is_empty():
-		var out_of := skeleton.global_transform
-		var at: Vector3 = _dent_due[0]
-		var way: Vector3 = _dent_due[1]
-		var wide: float = _dent_due[2]
-		_dent_due.clear()
-		dent(out_of * at, out_of.basis * way, wide)
+	dent_now()
 	_write()
 	skeleton.position = _seat + global_basis.orthonormalized().inverse() * _up * _rock_lift(delta)
 	_hold_still(delta)
@@ -1730,6 +1724,18 @@ func dent_soon(at: Vector3, way: Vector3, radius: float) -> void:
 		return
 	var into := skeleton.global_transform.affine_inverse()
 	_dent_due = [into * at, into.basis * way, radius]
+
+
+# The dent that is still due. A body that is broken or let go has no step of its own left to make it in.
+func dent_now() -> void:
+	if _dent_due.is_empty():
+		return
+	var out_of := skeleton.global_transform
+	var at: Vector3 = _dent_due[0]
+	var way: Vector3 = _dent_due[1]
+	var wide: float = _dent_due[2]
+	_dent_due.clear()
+	dent(out_of * at, out_of.basis * way, wide)
 
 
 # The metal nearest to a place on the machine: {bone, at, wide} on that bone. A corner or an edge gives way first.

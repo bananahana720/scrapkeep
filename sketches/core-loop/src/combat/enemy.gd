@@ -1747,6 +1747,7 @@ func _die() -> void:
 		var death_pos := global_position
 		died.emit(death_pos, scrap_value)
 		if not ringed_out:
+			_dent_now()
 			EnemyMotion.scatter_crowd(pool, self, kind, dir, land, _base_color, wreck)
 			var tick := Engine.get_physics_frames()
 			if tick - _horde_tag_frame >= 24 and is_ordinary_kind(kind) and EnemyMotion.live_tag_count() < EnemyMotion.tag_cap():
@@ -1803,7 +1804,14 @@ func shed_shell() -> void:
 	_come_open(_death_direction(), _wreck(), 0.0)
 
 
+func _dent_now() -> void:
+	if is_instance_valid(_clips) and _clips.has_method("dent_now"):
+		@warning_ignore("unsafe_method_access")
+		_clips.dent_now()
+
+
 func _come_open(dir: Vector3, wreck: Dictionary, late: float) -> void:
+	_dent_now()
 	var land := _terrain_height_cb if not ringed_out and terrain != null else Callable()
 	if is_instance_valid(machine) and not ringed_out:
 		_clips = EnemyClips.last_second(self)
