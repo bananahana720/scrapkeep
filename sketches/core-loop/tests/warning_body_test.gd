@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/presentation/sfx_bank.gd _bake
+
 
 # Rule: an attack's warning stands on at least three thirds of an octave side by side, somewhere from 1 to 5 kHz, and there it
 # is louder than a full band. One thin tone is lost as soon as the tune plays it, however loud it is.
