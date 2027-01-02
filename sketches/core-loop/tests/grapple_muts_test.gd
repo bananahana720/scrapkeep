@@ -23,6 +23,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PartDef := preload("res://src/build/part_def.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Items := preload("res://src/build/items.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -863,7 +864,7 @@ func _check_dormant_evolution_grapple_mutations() -> void:
 			continue
 		for raw_ing in pair:
 			var ing := String(raw_ing)
-			if not Parts.def(ing).patterns.is_empty() or Parts.rarity_of(ing) == "relic":
+			if not (Parts.def(ing) as PartDef).patterns.is_empty() or Parts.rarity_of(ing) == "relic":
 				continue
 			checked += 1
 			var _ing_off := TakeOff.part(run, _build, ing)

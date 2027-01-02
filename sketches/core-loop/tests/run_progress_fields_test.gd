@@ -131,5 +131,5 @@ func _initialize() -> void:
 	var inner: Dictionary = old["run"]
 	inner.merge({"scrap_ingots": {"1": 2}, "brew": 2, "brew_stage": 1, "carried_core": "tl_core", "core_seat": "tl_core", "arrived_core": "tl_core"})
 	var next: RunState = _fresh(RunState)
-	_t.eq("a run that names what left the game is still taken up", next.take_up_now(old), true)
+	var _taken := _t.eq("a run that names what left the game is still taken up", next.take_up_now(old), true)
 	quit(_t.verdict())

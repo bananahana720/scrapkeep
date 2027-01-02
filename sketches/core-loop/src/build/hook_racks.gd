@@ -8,6 +8,7 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const SignMeshes := preload("res://src/core/sign_meshes.gd")
+const PartDef := preload("res://src/build/part_def.gd")
 const Parts := preload("res://src/build/parts.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
@@ -827,7 +828,7 @@ func _cells_wanted() -> Array:
 	return Items.CELLS_FOR.keys().filter(func(slot: String) -> bool:
 		var id: String = Items.CELLS_FOR[slot]
 		return abilities.cooldown_of(slot) > 0.0 and abilities.slot(slot).max_charges < ItemEffects.MAX_CHARGES \
-			and held.count(id) < int(Parts.def(id).stack_cap)).map(func(slot: String) -> String: return Items.CELLS_FOR[slot])
+			and held.count(id) < (Parts.def(id) as PartDef).stack_cap).map(func(slot: String) -> String: return Items.CELLS_FOR[slot])
 
 
 func _last_row(own: Rack, stage: int) -> Dictionary:
