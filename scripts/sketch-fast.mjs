@@ -3504,7 +3504,14 @@ async function runMain(registerCleanup) {
     }),
   ]);
   if (bootFailed) finish();
-  for (const row of options.ciGodotOnly ? beside.left() : lanePlan.solo) {
+  const alone = options.ciGodotOnly && !shouldStop() ? beside.left() : lanePlan.solo;
+  if (options.ciGodotOnly && lanePlan.solo.length > 0 && !shouldStop()) {
+    receipt.played_again_alone = alone.map((row) => row.test);
+    log(
+      `solo tests: ${lanePlan.solo.length - alone.length} of ${lanePlan.solo.length} passed beside other games${alone.length ? `; again alone: ${receipt.played_again_alone.join(", ")}` : ""}`,
+    );
+  }
+  for (const row of alone) {
     if (shouldStop()) break;
     await handle(await runGodot(sketchDir, row.test, limitFor(row.test)).then(keepRed("head")));
   }
