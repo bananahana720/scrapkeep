@@ -382,9 +382,8 @@ test("a machine that reads the week's repository files also reads the newer ones
       name,
     );
   }
-  const collect = readJobs(workflow)
-    ["godot-affected"].split(/\n {6}- /)
-    .find((step) => step.includes("id: newer"));
+  const { "godot-affected": affected } = readJobs(workflow);
+  const collect = affected.split(/\n {6}- /).find((step) => step.includes("id: newer"));
   assert.match(collect, /\n {8}if: github\.event_name == 'push' && /);
 });
 
