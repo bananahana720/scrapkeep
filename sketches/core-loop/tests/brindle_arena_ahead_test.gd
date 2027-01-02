@@ -104,7 +104,7 @@ func _cloth_tiles(yard) -> Array:
 			var cloth := crowd.multimesh.mesh.surface_get_material(surface) as StandardMaterial3D
 			cloth.albedo_texture = null
 			for _time in 2:
-				yard._weather_yard_surfaces()
+				yard.bind(null)
 				tiles.append(1.0 / cloth.uv1_scale.x)
 	return tiles
 

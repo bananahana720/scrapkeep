@@ -24,6 +24,7 @@ const PUSH := 12.0
 var _t := T.new("first_minute_test")
 var _game
 var _clock := 0.0
+var _arrived_on := 0
 var _said: Array = []
 var _picked: Array = []
 var _ticket_words: Array = []
@@ -106,9 +107,10 @@ func _run() -> void:
 	_game.screens.prologue_enabled = false
 	_game.bot_driven = false
 	_game.launch_take.force_live = true
-	_bubble().said.connect(func(mood: String): _said.append({"at": _clock, "since_arrival": _game.ctx.lines.director._place_age, "mood": mood, "text": _bubble().text}))
+	_bubble().said.connect(func(mood: String): _said.append({"at": _clock, "since_arrival": (Engine.get_process_frames() - _arrived_on) / 60.0, "mood": mood, "text": _bubble().text}))
 	_game.ctx.lines.director.picked.connect(func(id: String, moment: String): _picked.append({"at": _clock, "id": id, "moment": moment}))
 
+	_game.events.stage_entered.connect(func(_stage: int, _retry: bool): _arrived_on = Engine.get_process_frames())
 	await _start_run()
 	_clock = 0.0
 	while _clock < LOST_AFTER_S and (_clock < START_S or _opening().is_empty()):
