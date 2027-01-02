@@ -62,7 +62,7 @@ var _since_leap := 0
 
 func _enter() -> void:
 	ChallengeDials.set_overrides({"park.moves": float(setting("DIAL", "1")), "beat.throw_alone": float(setting("ALONE", "1")), "beat.leads": float(setting("LEADS", "1"))}, true)
-	super()
+	await super()
 	ctx.root.get(&"world").director.set_clock(float(setting("CLOCK", "180")))
 	MusicBeat.heard = func() -> Vector2: return Vector2(fposmod(clock, BEAT_S), BEAT_S)
 	ctx.events.table_move.connect(func(kind: String, _steps: int) -> void:
@@ -184,11 +184,11 @@ func _look() -> void:
 	var others := _others()
 	for foe in others:
 		var far := foe.global_position.distance_to(ball.ball_position())
-		var worth := -far / REACH_M
+		var counts := -far / REACH_M
 		if setting("AIM", "group") == "group":
-			worth += others.filter(func(other: Node3D) -> bool: return other.global_position.distance_to(foe.global_position) <= GROUP_M).size()
-		if worth > most:
-			most = worth
+			counts += others.filter(func(other: Node3D) -> bool: return other.global_position.distance_to(foe.global_position) <= GROUP_M).size()
+		if counts > most:
+			most = counts
 			best = foe
 	_best = best
 	if best != null:
@@ -215,8 +215,8 @@ func _report() -> void:
 		var group := some.filter(func(one: Throw) -> bool: return one.in_reach >= 2).size()
 		var struck: int = some.reduce(func(sum: int, one: Throw) -> int: return sum + one.struck.size(), 0)
 		print("THROWS %s moves: %d, two or more in reach %d, struck two or more %d, struck in all %d" % ["with" if with_moves else "without", some.size(), group, two, struck])
-	var meant := throws.filter(func(one: Throw) -> bool: return one.aimed_id != 0)
-	print("THROWS aimed at a machine: %d, struck that one %d, struck any %d" % [meant.size(), meant.filter(func(one: Throw) -> bool: return one.struck.has(one.aimed_id)).size(), meant.filter(func(one: Throw) -> bool: return not one.struck.is_empty()).size()])
+	var at_one := throws.filter(func(one: Throw) -> bool: return one.aimed_id != 0)
+	print("THROWS aimed at a machine: %d, struck that one %d, struck any %d" % [at_one.size(), at_one.filter(func(one: Throw) -> bool: return one.struck.has(one.aimed_id)).size(), at_one.filter(func(one: Throw) -> bool: return not one.struck.is_empty()).size()])
 	if setting("TRACE", "") != "":
 		for one in throws:
 			print("THROW %.1f s, %d moves, %d in reach, %.0f degrees off, %.0f m, %.1f up, %.0f m/s, struck %d, passed at %.1f m when that had moved %.1f m, flew %.0f m, ended by %s, its mark was gone after %.2f s, %s" % [one.at_s, one.moves, one.in_reach, one.off, one.far, one.up, one.way.length(), one.struck.size(), one.least, one.moved, one.flew, one.ends, one.gone_s, "struck by it" if one.struck.has(one.aimed_id) else "not struck by it"])
