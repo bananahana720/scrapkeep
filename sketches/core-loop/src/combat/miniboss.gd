@@ -75,8 +75,6 @@ var _core_material: StandardMaterial3D
 var _plates: Array = []
 var _halo: MeshInstance3D
 var _rank_ornaments: Node3D
-var _rank_crown: MeshInstance3D
-var _rank_crown_mat: StandardMaterial3D
 var _rank_aura: MeshInstance3D
 var _rank_aura_mat: StandardMaterial3D
 var _pose_rig: Skeleton3D
@@ -140,18 +138,6 @@ func _build_rank_signifier() -> void:
 	_discharge = CoreDischarge.new(kind)
 	_discharge.scale = Vector3.ONE * 0.7
 	_visual_parent().add_child(_discharge)
-	_rank_crown = MeshInstance3D.new()
-	_rank_crown.name = "MinibossRankCrown"
-	_rank_crown.mesh = EliteAffixes.crown_mesh("stamp")
-	_rank_crown_mat = EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, FlashGuard.spike(0.18, 0.34), false), 1.4, true)
-	_rank_crown_mat.vertex_color_use_as_albedo = true
-	_rank_crown_mat.metallic = 0.48
-	_rank_crown_mat.roughness = 0.42
-	_rank_crown.material_override = _rank_crown_mat
-	_rank_crown.position = Vector3(0.0, HALF_HEIGHT + 1.75, 0.0)
-	_rank_crown.scale = Vector3.ONE * 1.45
-	_rank_crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rank_ornaments.add_child(_rank_crown)
 	_rank_aura = MeshInstance3D.new()
 	_rank_aura.name = "MinibossAuraRing"
 	_rank_aura.mesh = EliteAffixes.aura_ring_mesh(RADIUS + 1.15)
@@ -184,15 +170,7 @@ func _step_rank_signifier(delta: float) -> void:
 	var weak := state == State.WEAK
 	var telegraphing := state in [State.CHARGE_BRACE, State.SLAM_CROUCH, State.TURN]
 	var phase_boost := 1.0 + 0.35 * float(maxi(0, phase - 1))
-	var col := Palette.live() if weak else (Palette.HAZARD if telegraphing else (Palette.AMBER if phase >= 2 else Palette.BRASS))
-	if _rank_crown != null and _rank_crown_mat != null:
-		if not calm:
-			_rank_crown.rotate_y(delta * (3.6 if weak else (2.4 if telegraphing else 1.1)) * phase_boost)
-		var crown_s := 1.45 * phase_boost * (1.16 if weak else (1.08 if telegraphing else 1.0))
-		_rank_crown.scale = Vector3.ONE * crown_s
-		_rank_crown_mat.albedo_color = col
-		_rank_crown_mat.emission = col
-		_rank_crown_mat.emission_energy_multiplier = FlashGuard.spike(0.22, (1.45 if weak else (0.95 if telegraphing else 0.34)) * phase_boost)
+	var col := Palette.live() if weak else (Palette.HAZARD if telegraphing else Palette.BRASS)
 	if _rank_aura != null and _rank_aura_mat != null:
 		if not calm:
 			_rank_aura.rotate_y(-delta * (1.8 if telegraphing else 0.9) * phase_boost)

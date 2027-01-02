@@ -7,6 +7,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -29,8 +31,11 @@ func _run() -> void:
 	var terrain = _game.ctx.terrain
 	var at := Vector3(-100.0, 0.0, -90.0)
 	at.y = terrain.height(at.x, at.z) + Miniboss.HALF_HEIGHT
+	var before := root.find_children("*", "MeshInstance3D", true, false)
 	var boss = _game.ctx.spawner.spawn_enemy("miniboss", at)
 	boss.set_physics_process(false)
+	# Its floor ring hangs on the world, so "worn" is every mesh the spawn added.
+	var worn := root.find_children("*", "MeshInstance3D", true, false).filter(func(node: Node) -> bool: return not before.has(node))
 	boss.global_position = at
 	var rig: Skeleton3D = boss._pose_rig
 	if not _t.check("VX7-1 model rig", rig != null, "GLB miniboss builds its pose rig"):
@@ -44,17 +49,29 @@ func _run() -> void:
 	var heights := {}
 	var striped := {}
 	var ring_gap := INF
-	for pose in poses:
-		boss.state = pose[1]
-		boss._clock = pose[2]
-		boss._model_pose(0.0)
-		heights[pose[0]] = rig.get_bone_pose_position(body).y - rig.get_bone_rest(body).origin.y + Miniboss.HALF_HEIGHT
-		var armour = boss.get("_armour")
-		var shield: Material = armour.material_override if armour != null else null
-		striped[pose[0]] = shield is StandardMaterial3D and (shield as StandardMaterial3D).albedo_texture == Threat.Painter.stripe_texture()
-		if pose[0] == "weak":
-			var ring: Vector3 = rig.global_transform * rig.get_bone_pose_position(halo)
-			ring_gap = ring.distance_to(boss._core.global_position)
+	var rings := worn.filter(func(node: Node) -> bool: return node.name == "MinibossAuraRing")
+	if not _t.check("floor ring", rings.size() == 1, "%d floor rings found" % rings.size()):
+		quit(_t.verdict())
+		return
+	var paint: StandardMaterial3D = rings[0].material_override
+	var tints := {}
+	var amber := []
+	for phase: int in [1, 2]:
+		boss.phase = phase
+		for pose in poses:
+			boss.state = pose[1]
+			boss._clock = pose[2]
+			boss._pose(0.0)
+			heights[pose[0]] = rig.get_bone_pose_position(body).y - rig.get_bone_rest(body).origin.y + Miniboss.HALF_HEIGHT
+			var armour = boss.get("_armour")
+			var shield: Material = armour.material_override if armour != null else null
+			striped[pose[0]] = shield is StandardMaterial3D and (shield as StandardMaterial3D).albedo_texture == Threat.Painter.stripe_texture()
+			if pose[0] == "weak":
+				var ring: Vector3 = rig.global_transform * rig.get_bone_pose_position(halo)
+				ring_gap = ring.distance_to(boss._core.global_position)
+			tints[paint.emission] = true
+			if Color(paint.albedo_color, 1.0).is_equal_approx(Palette.AMBER) or paint.emission.is_equal_approx(Palette.AMBER):
+				amber.append("%s in phase %d" % [pose[0], phase])
 	var stalk: float = heights.stalk
 	_t.check("VX7-1 crouch", heights.slam_crouch <= stalk * 0.75,
 		"crouch body %.2f m vs stalk %.2f m (%.0f%% lower)" % [heights.slam_crouch, stalk, 100.0 * (1.0 - heights.slam_crouch / stalk)])
@@ -67,6 +84,11 @@ func _run() -> void:
 	_t.check("VX7-1 brace stripe", striped.charge_brace and others.is_empty(),
 		"charge_brace striped %s; other poses striped %s" % [striped.charge_brace, others])
 	_t.check("VX7-1 vent ring", ring_gap <= 0.1, "vent ring %.3f m from the core socket" % ring_gap)
+	var crowns := EliteAffixes.IDS.map(func(id: String) -> Mesh: return EliteAffixes.crown_mesh(id))
+	var badges := worn.filter(func(node: MeshInstance3D) -> bool: return node.mesh in crowns).map(func(node: Node) -> String: return node.name)
+	_t.check("no elite badge", crowns.all(is_instance_valid) and badges.is_empty(), "%d meshes worn, elite crests among them %s" % [worn.size(), badges])
+	_t.check("ring never amber", tints.size() > 1 and amber.is_empty(), "%d ring colours seen, amber in %s" % [tints.size(), amber])
+	boss.phase = 1
 	boss.state = Miniboss.State.STALK
 	boss._clock = 0.0
 	boss._model_pose(0.0)
