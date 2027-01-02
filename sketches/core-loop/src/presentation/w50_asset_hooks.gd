@@ -9,11 +9,6 @@ const CONSUMABLE_MODELS := {
 	"overload_fuse": "res://assets/models/consumables/cons_overload_fuse.glb",
 }
 
-const ACTIVE_POD_MODELS := {
-	"magnet_sling": "res://assets/models/actives/act_magnet_sling_pod.glb",
-	"slag_mortar": "res://assets/models/actives/act_slag_mortar_pod.glb",
-}
-
 const ACTIVE_WORLD_MODELS := {
 	"magnet_sling": "res://assets/models/actives/act_magnet_sling_buoy.glb",
 	"slag_mortar": "res://assets/models/actives/act_slag_mortar_shell.glb",
@@ -62,11 +57,6 @@ static func _reset() -> void:
 
 static func consumable_model_path(id: String) -> String:
 	return String(CONSUMABLE_MODELS.get(id, ""))
-
-
-static func active_model_path(id: String, world := false) -> String:
-	var table: Dictionary = ACTIVE_WORLD_MODELS if world else ACTIVE_POD_MODELS
-	return String(table.get(id, ""))
 
 
 static func station_model_path(id: String) -> String:
@@ -277,7 +267,6 @@ func _on_node_added(node: Node) -> void:
 		or nname.begins_with("WorldPartPress")
 		or nname.begins_with("WorldTriTerminal")
 		or nname == "OrbitalSatelliteMesh"
-		or nname.begins_with("DroppedActive")
 		or (nname.begins_with("Stake") and node.get_parent() != null and String(node.get_parent().name) == "SableStakes")
 	)
 	if interested:
@@ -304,8 +293,6 @@ func _maybe_dress(node: Node) -> void:
 		dress_station(node as Node3D, "tri_terminal")
 	elif nname == "OrbitalSatelliteMesh" and node is MultiMeshInstance3D:
 		dress_orbital_multimesh(node as MultiMeshInstance3D)
-	elif nname.begins_with("DroppedActive"):
-		dress_dropped_active(node as Node3D)
 	elif node.get_parent() != null and String(node.get_parent().name) == "SableStakes" and nname.begins_with("Stake"):
 		dress_sable_stake(node as Node3D)
 
@@ -364,37 +351,6 @@ static func dress_orbital_multimesh(mmi: MultiMeshInstance3D) -> bool:
 		return false
 	mmi.multimesh.mesh = mesh
 	mmi.set_meta("w50_dressed", true)
-	return true
-
-
-static func dress_dropped_active(drop: Node3D) -> bool:
-	if drop == null or drop.has_node("ActivePodModel"):
-		return false
-	var id := String(drop.get_meta("active_id", ""))
-	if id == "":
-		for child in drop.get_children():
-			if child is Label or child is Label3D:
-				var t := String(child.get("text")).to_lower()
-				if t.contains("magnet sling"):
-					id = "magnet_sling"
-					break
-				elif t.contains("slag mortar"):
-					id = "slag_mortar"
-					break
-	var path := active_model_path(id, false)
-	if path == "":
-		return false
-	var model := instantiate_prop(path, "ActivePodModel", true)
-	if model == null:
-		return false
-	for child in drop.get_children():
-		if child is MeshInstance3D and (child as MeshInstance3D).mesh is PrismMesh:
-			var mi := child as MeshInstance3D
-			PictureLayers.put(mi, 0)
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	model.position = Vector3(0.0, 0.25, 0.0)
-	model.scale = Vector3.ONE * 1.15
-	drop.add_child(model)
 	return true
 
 

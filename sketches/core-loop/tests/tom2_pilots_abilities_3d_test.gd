@@ -107,7 +107,6 @@ func _test_greybox_elimination_and_trap() -> void:
 		"sticky_satchel_full": Sticky.build_satchel_puck_mesh(false),
 		"sticky_satchel_mini": Sticky.build_satchel_puck_mesh(true),
 		"sticky_led_collar": Sticky.build_led_collar_mesh(false),
-		"active_drop_pod": ActiveRack.build_drop_pod_mesh(),
 		"element_rime_crystal": ElementField.build_rime_crystal_mesh(),
 		"element_frost_cluster": ElementField.build_frost_cluster_mesh(),
 		"element_rime_slab": ElementField.build_rime_slab_mesh(3.0, 0.3),
@@ -301,8 +300,6 @@ func _capture_showcase(out_dir: String) -> void:
 	collar.mesh = Sticky.build_led_collar_mesh(false)
 	collar.material_override = Palette.solid(Palette.AMBER, 2.8, false)
 	puck.add_child(collar)
-
-	add_prop.call(ActiveRack.build_drop_pod_mesh(), lit_vc.call(Palette.ARC, 0.45), Vector3(0.0, 1.15, 2.1), Vector3(0, 20, 0), Vector3.ONE * 1.15)
 
 	add_prop.call(Consumables.build_canister_mesh(Palette.AMBER), lit_vc.call(Palette.AMBER, 0.2), Vector3(2.2, 0.72, 2.1), Vector3(0, -30, 0), Vector3.ONE * 2.1)
 

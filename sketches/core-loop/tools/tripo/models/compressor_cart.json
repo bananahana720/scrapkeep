@@ -1,0 +1,30 @@
+{
+ "name": "compressor_cart",
+ "to": "park/props/dam/compressor_cart",
+ "tall": 2.3,
+ "triangles": 11000,
+ "near_m": 2.0,
+ "states": {
+  "a": {},
+  "b": {
+   "turn": [
+    0,
+    0,
+    180
+   ]
+  },
+  "c": {
+   "scale": [
+    -1,
+    1,
+    1
+   ],
+   "turn": [
+    0,
+    8,
+    60
+   ],
+   "sink": 0.12
+  }
+ }
+}

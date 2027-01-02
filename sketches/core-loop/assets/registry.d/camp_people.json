@@ -8,7 +8,12 @@
    "loader": "src/world/camp_yard.gd",
    "provenance": {
     "recipe": "tools/blender/camp/people_moss.py",
-    "note": "The iron stove beside the road, with its Door on a hinge, the pipe, logs and coals inside, and the bench beside it."
+    "note": "The iron stove beside the road, with its Door on a hinge, the pipe, logs and coals inside, and the bench beside it.",
+    "part": {
+     "name": "moss_place",
+     "recipe": "tools/tripo/models/camp_stove.json",
+     "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+    }
    },
    "exception": {
     "draws": 8
@@ -222,6 +227,39 @@
    "provenance": {
     "recipe": "tools/blender/camp/stove_things.py",
     "note": "A picture inside stove_things.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "moss_place_color",
+   "path": "res://assets/models/camp/people/moss_place_color.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/tripo/models/camp_stove.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+   }
+  },
+  {
+   "id": "moss_place_normal",
+   "path": "res://assets/models/camp/people/moss_place_normal.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/tripo/models/camp_stove.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
+   }
+  },
+  {
+   "id": "moss_place_orm",
+   "path": "res://assets/models/camp/people/moss_place_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/tripo/models/camp_stove.json",
+    "notes": "Made with Tripo from a picture, thinned and painted by tools/tripo/bring.py."
    }
   }
  ]

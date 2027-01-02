@@ -93,12 +93,13 @@
       "res://assets/models/park/props/dam/mixer_wreck_a_lod2.glb"
      ],
      "tris": [
-      12712,
-      6356,
-      1906
+      19997,
+      8997,
+      2198
      ],
-     "radius": 5.445,
-     "height": 5.833
+     "radius": 5.332,
+     "height": 5.255,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -107,12 +108,13 @@
       "res://assets/models/park/props/dam/mixer_wreck_b_lod2.glb"
      ],
      "tris": [
-      12676,
-      6338,
-      1900
+      19997,
+      8997,
+      2198
      ],
-     "radius": 5.975,
-     "height": 5.865
+     "radius": 5.319,
+     "height": 4.71,
+     "pictured": true
     },
     "c": {
      "lod": [
@@ -121,12 +123,13 @@
       "res://assets/models/park/props/dam/mixer_wreck_c_lod2.glb"
      ],
      "tris": [
-      14416,
-      7208,
-      2162
+      19997,
+      8997,
+      2198
      ],
-     "radius": 5.443,
-     "height": 5.855
+     "radius": 5.515,
+     "height": 5.478,
+     "pictured": true
     }
    }
   },
@@ -145,12 +148,13 @@
       "res://assets/models/park/props/dam/survey_tent_a_lod2.glb"
      ],
      "tris": [
-      8840,
-      4420,
-      1326
+      15984,
+      7188,
+      1760
      ],
-     "radius": 5.647,
-     "height": 4.121
+     "radius": 4.724,
+     "height": 3.671,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -159,12 +163,13 @@
       "res://assets/models/park/props/dam/survey_tent_b_lod2.glb"
      ],
      "tris": [
-      8596,
-      4298,
-      1288
+      15984,
+      7188,
+      1760
      ],
-     "radius": 5.643,
-     "height": 2.673
+     "radius": 5.368,
+     "height": 3.274,
+     "pictured": true
     }
    }
   },
@@ -282,12 +287,13 @@
       "res://assets/models/park/props/dam/lunch_pail_a_lod2.glb"
      ],
      "tris": [
-      1320,
-      660,
-      194
+      7915,
+      3541,
+      873
      ],
-     "radius": 1.374,
-     "height": 1.182
+     "radius": 0.893,
+     "height": 1.192,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -296,12 +302,13 @@
       "res://assets/models/park/props/dam/lunch_pail_b_lod2.glb"
      ],
      "tris": [
-      1236,
-      618,
-      182
+      7915,
+      3541,
+      873
      ],
-     "radius": 1.349,
-     "height": 0.95
+     "radius": 0.813,
+     "height": 0.93,
+     "pictured": true
     },
     "c": {
      "lod": [
@@ -310,12 +317,13 @@
       "res://assets/models/park/props/dam/lunch_pail_c_lod2.glb"
      ],
      "tris": [
-      1536,
-      768,
-      226
+      7915,
+      3541,
+      873
      ],
-     "radius": 1.356,
-     "height": 1.171
+     "radius": 0.826,
+     "height": 1.145,
+     "pictured": true
     }
    }
   },
@@ -433,12 +441,13 @@
       "res://assets/models/park/props/dam/compressor_cart_a_lod2.glb"
      ],
      "tris": [
-      1500,
-      750,
-      222
+      10999,
+      4949,
+      1130
      ],
-     "radius": 2.172,
-     "height": 2.693
+     "radius": 1.687,
+     "height": 2.302,
+     "pictured": true
     },
     "b": {
      "lod": [
@@ -447,12 +456,13 @@
       "res://assets/models/park/props/dam/compressor_cart_b_lod2.glb"
      ],
      "tris": [
-      1464,
-      732,
-      273
+      10999,
+      4949,
+      1130
      ],
-     "radius": 3.108,
-     "height": 2.693
+     "radius": 1.687,
+     "height": 2.302,
+     "pictured": true
     },
     "c": {
      "lod": [
@@ -461,12 +471,13 @@
       "res://assets/models/park/props/dam/compressor_cart_c_lod2.glb"
      ],
      "tris": [
-      1268,
-      634,
-      186
+      10999,
+      4949,
+      1130
      ],
-     "radius": 2.172,
-     "height": 2.501
+     "radius": 1.798,
+     "height": 2.351,
+     "pictured": true
     }
    }
   },

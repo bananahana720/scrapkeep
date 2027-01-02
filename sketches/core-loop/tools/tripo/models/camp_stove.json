@@ -1,0 +1,51 @@
+{
+ "name": "camp_stove",
+ "to": "camp/people/moss_place",
+ "part": "moss_place",
+ "loses": [
+  "camp_iron",
+  "camp_worn"
+ ],
+ "moves": {
+  "camp_ember": [
+   0,
+   0.2,
+   0
+  ],
+  "smoke": [
+   -0.78,
+   1.82,
+   -0.31
+  ]
+ },
+ "at": [
+  -0.78,
+  0,
+  -0.01
+ ],
+ "door": {
+  "name": "Door",
+  "low": [
+   -0.208,
+   0.575
+  ],
+  "high": [
+   0.205,
+   0.977
+  ],
+  "behind": -0.3,
+  "deep": 0.45
+ },
+ "tall": 1.77,
+ "stretch": [
+  -0.8,
+  0.66,
+  1.0
+ ],
+ "triangles": 7500,
+ "near_m": 3.0,
+ "picture": 1024,
+ "registry": "camp_people",
+ "class": "camp",
+ "loader": "src/world/camp_yard.gd"
+}

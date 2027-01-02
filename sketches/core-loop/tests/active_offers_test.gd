@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const ActiveRack := preload("res://src/combat/actives/active_rack.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
@@ -185,6 +186,8 @@ func _run() -> void:
 			and (rack.dropped[0]["at"] as Vector3).distance_to(ball) < 1.5 and is_instance_valid(rack.dropped[0]["node"]),
 		str(rack.dropped.map(func(e): return [e["id"], e["charges"], e["at"]])))
 
+	_check_drop_views(rack.dropped[0]["node"])
+
 	# --- The drop: no instant swap back; roll away and back to swap ----------------------
 	await _sim(0.2)
 	_t.eq("20 sitting on the drop does not swap back", rack.active_id, TORCH)
@@ -210,3 +213,19 @@ func _run() -> void:
 	_game.events.run_started.emit("pylon_engineer")
 	_t.check("28 a new run empties the rack and the drops", rack.active_id == "" and rack.dropped.is_empty())
 	quit(_t.verdict())
+
+
+# What lies there shows which item it is: every item's own model, near one size, over the ring of its rarity.
+func _check_drop_views(dropped: Node3D) -> void:
+	var _shown: bool = _t.check("19b the drop in the park shows the item", dropped.has_node("DropView/Item") and dropped.has_node("DropView/Ring"))
+	var seen := {}
+	for id: String in ActiveDefs.ROWS:
+		var view := ActiveRack.drop_view(ActiveDefs.row(id))
+		var item := view.get_node("Item") as Node3D
+		var longest := ActiveRack.bounds(item).get_longest_axis_size()
+		var models: Array[Node] = item.find_children("*", "MeshInstance3D", true, false)
+		var mesh := (item if item is MeshInstance3D else models[0]) as MeshInstance3D
+		seen[mesh.mesh.get_faces().size()] = id
+		var _reads: bool = _t.check("19c %s lies there as itself, big enough to read" % id, longest > 1.4 and longest < 2.9, "%.2f m" % longest)
+		view.free()
+	var _differ: bool = _t.eq("19d no two items look the same", seen.size(), ActiveDefs.ROWS.size())

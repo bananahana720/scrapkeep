@@ -750,7 +750,7 @@ func _stove() -> void:
 		for end: float in [-1.0, 1.0]:
 			kit.rod(mid + way * end, mid + way * end * 1.012, log[4] * 0.86, "new_plank", 7)
 	_clock_post(kit)
-	var holder := _hold(kit, "stove", {"door": Vector3(-0.78, 0.58, 0.3), "pipe": Vector3(-0.60, 1.77, -0.22), "tins": Vector3(0.63, 1.07, -0.09)}, STOVE_SIZE)
+	var holder := _hold(kit, "stove", {"door": Vector3(-0.78, 0.78, 0.3), "pipe": Vector3(-0.78, 1.77, -0.31), "tins": Vector3(0.63, 1.07, -0.09)}, STOVE_SIZE)
 	var made := _model(STOVE, holder, Transform3D(Basis.from_scale(Vector3.ONE * STOVE_SIZE), Vector3.ZERO))
 	stove_door = made.find_child("Door", true, false)
 	# The bench is looked at from an arm's length: its boards wear a finer cut of the same wood.
@@ -792,7 +792,8 @@ func _stove() -> void:
 	for view: GeometryInstance3D in cup.find_children("*", "MeshInstance3D", true, false) + [card]:
 		view.visibility_range_end = 45.0
 		view.visibility_range_end_margin = 3.0
-	_smoke(holder, Vector3(-0.60, 1.74, -0.22) * STOVE_SIZE, Vector2(1.7, 3.4))
+	var pipe := made.find_child("smoke", true, false) as Node3D
+	_smoke(holder, (pipe.position + Vector3.DOWN * 0.08) * STOVE_SIZE, Vector2(1.7, 3.4))
 	_smoke(holder, (CUP_AT + Vector3.UP * 0.095) * STOVE_SIZE, Vector2(0.20, 0.44), Color(0.86, 0.78, 0.72), 0.34, 0.07, 2.4)
 	# Camp has its six lamps. What the fire throws past the door lies on the ground as a glow, and never on the stove's own iron.
 	for row: Array in [["Glow", Vector3(3.4, 1.6, 3.2), Vector3(-0.62, 0.0, 1.1), ground.LAND_LAYER], ["Firebox", Vector3(0.74, 0.50, 0.62), Vector3(-0.78, 0.55, 0.02), 1]]:

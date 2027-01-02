@@ -69,11 +69,6 @@ func _check_pilot(pilot_idx: int, label: String) -> void:
 		var drop := Node3D.new()
 		drop.name = "ConsumableDrop_scrap_dice"
 		game.add_child(drop)
-		# 3. W50AssetHooks: DroppedActive under Combat.
-		var active := Node3D.new()
-		active.name = "DroppedActive"
-		active.set_meta("active_id", "magnet_sling")
-		game.combat.add_child(active)
 		# 4. W50AssetHooks: Stake under SableStakes.
 		var stake := Node3D.new()
 		stake.name = "Stake"
@@ -104,7 +99,6 @@ func _check_pilot(pilot_idx: int, label: String) -> void:
 		await process_frame
 
 		_t.check("ConsumableDrop dressed via targeted host hook", drop.has_meta("w50_dressed"))
-		_t.check("DroppedActive dressed via Combat hook", active.has_node("ActivePodModel"))
 		_t.check("SableStakes/Stake dressed via Stakes hook", stake.has_node("SableStakeModel"))
 		_t.check("Accretion chunk dressed via Accretion hook", chunk.get_child_count() > 0 or chunk.material_override != null or chunk.has_meta("hero_dressed"))
 		_t.check("RewardGate dressed via RewardGates hook", gate != null and gate.has_node("HeroArch"))

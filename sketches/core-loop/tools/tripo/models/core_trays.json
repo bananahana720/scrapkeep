@@ -1,0 +1,29 @@
+{
+ "name": "core_trays",
+ "to": "park/props/pit/core_trays",
+ "wide": 3.3,
+ "triangles": 9000,
+ "near_m": 2.0,
+ "tone": 0.7,
+ "states": {
+  "a": {
+   "scale": [
+    0.92,
+    1.06,
+    0.6
+   ]
+  },
+  "b": {
+   "scale": [
+    -0.92,
+    1.06,
+    0.57
+   ],
+   "turn": [
+    0,
+    0,
+    90
+   ]
+  }
+ }
+}
