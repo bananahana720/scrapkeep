@@ -1,4 +1,5 @@
 extends SceneTree
+# guards: src/world/director.gd _over_a_wall
 
 # No machine is placed where the world would remove it as it lands (director.gd _window_homes, LEAVE_M): on every
 # park's pilot lines, ridden either way, each pack and each crew reinforcement lands well inside LEAVE_M of the ball.
