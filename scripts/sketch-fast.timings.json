@@ -1642,6 +1642,7 @@
     "tests/scrap_pickup_asset_test.gd": 9613,
     "tests/scrap_trail_test.gd": 800,
     "tests/screen_busy_fight_test.gd": 10700,
+    "tests/screen_clutter_test.gd": 45000,
     "tests/screens_first_last_test.gd": 37381,
     "tests/screens_prologue_test.gd": 10893,
     "tests/seated_pose_test.gd": 178,
