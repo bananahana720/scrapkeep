@@ -401,6 +401,10 @@ func _goes_dull() -> void:
 	var dim := func(view: MeshInstance3D) -> bool: return view.get_instance_shader_parameter(&"inst_dim") == 1.0
 	_t.check("broken-off parts are dull within half a second", not parts.is_empty() and parts.all(dim), "%d parts" % parts.size())
 	_t.check("a living machine is not dulled", not living.is_empty() and living.all(func(view: MeshInstance3D) -> bool: return view.get_instance_shader_parameter(&"inst_dim") in [null, 0.0]))
+	# Without a screen a batch keeps no colours, so the rule itself is asked.
+	var fresh := HordePool.dulled(Color.RED, 0.0)
+	var old := HordePool.dulled(Color.RED, 0.5)
+	_t.check("a crowd's splinters start in their paint and lose it", fresh == Color.RED and old.s < 0.01 and old.get_luminance() > 0.1, "%s, then %s" % [fresh, old])
 	var code := FileAccess.get_file_as_string("res://assets/shaders/worn_surface.gdshader")
 	_t.check("the worn paint declares inst_dim and mixes by it", code.contains("instance uniform float inst_dim") and code.contains("mix(col, dull, inst_dim)"))
 	_yard.free()
