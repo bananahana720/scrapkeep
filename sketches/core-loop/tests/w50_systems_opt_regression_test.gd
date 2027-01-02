@@ -15,7 +15,6 @@ const RunState := preload("res://src/core/run_state.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
-const HookRacks := preload("res://src/build/hook_racks.gd")
 
 var _t := T.new("w50_systems_opt_regression_test")
 
@@ -285,11 +284,6 @@ func _test_live_game_wiring() -> void:
 	var rapid_p: Resource = game.combat._patterns.get(Weapons.RAPID_LASER)
 	var hot: int = int(game.combat.weapon_driver.hot_reload_cylinder(Weapons.RAPID_LASER, rapid_p))
 	_check(hot > 0, "WeaponDriver.hot_reload_cylinder loads hot rounds")
-
-	var racks: HookRacks = game.build.racks
-	_check(racks.open_for_trade(), "the racks sell in a plain run")
-	game.run.extra["overrides"] = ["code_open_manifest"]
-	_check(not racks.open_for_trade(), "code_open_manifest keeps the racks shut")
 
 	var alt_pool := Relics.eligible("pylon_engineer", {}, null, 1, true)
 	_check(alt_pool.size() > Relics.eligible("pylon_engineer", {}, null, 1, false).size(),

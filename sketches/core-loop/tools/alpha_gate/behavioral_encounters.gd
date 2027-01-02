@@ -43,6 +43,17 @@ class PlantedClamp extends "res://src/boss/boss.gd":
 			super()
 
 
+# A park with one place for a selling rack.
+class OneSpot:
+	var ring_spots: Array[Dictionary] = []
+
+	func _init(at: Vector3) -> void:
+		ring_spots.append({"kind": HookRacks.LINE, "at": Vector2(at.x, at.z), "facing": Vector3.BACK})
+
+	func map_for(_stage: int) -> OneSpot:
+		return self
+
+
 static func run(tree: SceneTree, game: Node, plant := "") -> Dictionary:
 	game.ctx.calm = false
 	var contracts := await _probe_contracts(tree, game)
@@ -263,7 +274,11 @@ static func _measure_contract_state(
 			upside["wreck_parts_gained"] = int(game.run.parts.size()) - parts_before
 
 			var racks: HookRacks = game.build.racks
-			downside["racks_open"] = racks.open_for_trade()
+			racks.lay_out(OneSpot.new(origin), 1)
+			racks.step(origin + Vector3(0.0, 40.0, 0.0), Vector3.ZERO, 0.0)
+			# The run's first rack gives a pick, then turns over and sells.
+			downside["racks_selling"] = racks.racks.filter(func(rack: HookRacks.Rack) -> bool: return rack.kind == HookRacks.PART or rack.sells_next).size()
+			racks.clear()
 		"code_double_shift":
 			game.build.scrap_rng.seed = 40317
 			game.build.scrap.clear()

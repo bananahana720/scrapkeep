@@ -144,7 +144,7 @@ func state_name() -> String:
 
 func knock(direction: Vector3, force: float) -> void:
 	super.knock(direction, force)
-	if swarm != null and force / weight >= SCATTER_FORCE and swarm.state in [swarm.State.FORMING, swarm.State.LOCKED]:
+	if swarm != null and force / weight >= SCATTER_FORCE and swarm.state in [swarm.State.FORMING, swarm.State.LOCKED]:  # gone-name-ok
 		swarm.scatter(global_position)
 
 
@@ -189,7 +189,7 @@ func strike_pose(delta: float, row: int) -> void:
 func _nose_wanted(row: int) -> float:
 	var rack: Swarm = swarm
 	match rack.state:
-		Swarm.State.LOCKED:
+		Swarm.State.LOCKED:  # gone-name-ok
 			return stand_at(rack.t, row, rack.rows.size())
 		Swarm.State.DIVING:
 			return DIVE_NOSE
@@ -398,7 +398,7 @@ func soa_finish_swarm_scatter_fast(slot_tick: int, elapsed: float, move_dt: floa
 
 # A rack that has called its dive flies it with every step, all of it.
 func needs_whole_step() -> bool:
-	return super() or swarm != null and swarm.state in [swarm.State.LOCKED, swarm.State.DIVING] or _over_deck(global_position) > -INF
+	return super() or swarm != null and swarm.state in [swarm.State.LOCKED, swarm.State.DIVING] or _over_deck(global_position) > -INF  # gone-name-ok
 
 
 func _apply_hover(delta: float, horizontal: Vector3, ground: float) -> void:
@@ -419,7 +419,7 @@ func _apply_hover(delta: float, horizontal: Vector3, ground: float) -> void:
 	_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
 	if is_proxy_rendered():
 		return
-	if swarm != null and swarm.state in [Swarm.State.FORMING, Swarm.State.LOCKED] and _knocked_speed() < 1.0:
+	if swarm != null and swarm.state in [Swarm.State.FORMING, Swarm.State.LOCKED] and _knocked_speed() < 1.0:  # gone-name-ok
 		return
 	if horizontal.length() > 0.5:
 		_turn_body(atan2(horizontal.x, horizontal.z), 1.0 / SLOT_GAIN)

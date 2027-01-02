@@ -19,8 +19,10 @@ const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 # pilots, and the list is twelve real distinct ids with at least two parts that hit harder
 # and at least two at each rarity a slice source draws.
 
+const RunState := preload("res://src/core/run_state.gd")
+const HookRacks := preload("res://src/build/hook_racks.gd")
 const DRAWS := 200
-const SOURCES := ["gate", "vault", "fabricator", "cache", "activity"]
+const SOURCES := ["rack", "gate", "vault", "fabricator", "cache", "activity"]
 
 var _t := T.new("slice_parts_test")
 var _game
@@ -56,7 +58,15 @@ func _draw() -> Dictionary:
 	var out := {}
 	for source in SOURCES:
 		out[source] = []
+	var run: RunState = _game.ctx.run
+	var racks: HookRacks = _game.ctx.build.racks
 	for seed_at in range(1, DRAWS + 1):
+		run.run_seed = seed_at
+		racks.clear()
+		for hook: HookRacks.Hook in racks.hang_shop(Vector3.ZERO, Vector3.BACK, 1).hooks:
+			# The last hook hangs what the ball lacks, a cell or a repair, whatever the table.
+			if not hook.row.get("last", false):
+				out["rack"].append(hook.row["id"])
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed_at
 		for bonus in 3:
@@ -65,6 +75,7 @@ func _draw() -> Dictionary:
 		out["fabricator"].append_array(Parts.roll(rng, Parts.SOURCE_RARITIES["fabricator"], class_id, held, 1))
 		out["cache"].append_array(Parts.roll(rng, ["common", "rare"], class_id, held, 3))
 		out["activity"].append_array(Parts.roll(rng, ["common", "rare"], class_id, held, 1))
+	racks.clear()
 	return out
 
 
@@ -91,7 +102,7 @@ func _sources() -> void:
 	Synergies.table = null
 	var base := _draw()
 	for source in SOURCES:
-		if source == "shelf" or source == "reroll" or source == "gate" or source == "cache":
+		if source == "rack" or source == "gate" or source == "cache":
 			_t.check("unfiltered %s reaches parts outside the twelve" % source, not _outside(base[source]).is_empty(),
 				"%d offers, %d outside" % [base[source].size(), _outside(base[source]).size()])
 	Synergies.table = SliceDefs

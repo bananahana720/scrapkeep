@@ -322,7 +322,7 @@ func _measure(kind: String) -> Dictionary:
 		if f % 60 == 59:
 			_game.player.reset_to(_ball_at)
 		if swarm != null:
-			if start < 0 and swarm.state == Swarm.State.LOCKED and swarm.lane() != null:
+			if start < 0 and swarm.state == Swarm.State.LOCKED and swarm.lane() != null:  # gone-name-ok
 				start = now
 				tele = swarm.lane()
 				drawn = tele.descriptor()
