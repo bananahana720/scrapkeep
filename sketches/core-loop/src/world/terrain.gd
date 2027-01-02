@@ -1199,10 +1199,13 @@ func astray(ball: Vector3) -> float:
 
 
 # Where a ball that fell out goes, and how it moves there. In a park that is ground it stood on.
-func way_back(ball: Vector3, velocity: Vector3) -> Dictionary:
+# `harms(at)` says where a ball would be hurt now.
+func way_back(ball: Vector3, velocity: Vector3, harms := Callable()) -> Dictionary:
 	if _safe_ground() == null:
 		return {"at": rescue_point(ball), "velocity": Vector3(velocity.x, 0.0, velocity.z)}
 	_safe.came_back()
+	if harms.is_valid():
+		_safe.settle(func(at: Vector2) -> bool: return harms.call(drop_point(at.x, at.y)))
 	var at: Vector2 = _safe.place()
 	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity()}
 

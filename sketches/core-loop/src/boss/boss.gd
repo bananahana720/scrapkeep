@@ -2625,7 +2625,7 @@ func _rescue(ball: Vector3) -> void:
 	if arena.contains(ball):
 		return
 	var at := rescue_point(ball)
-	ctx.player.reset_to(at, rescue_velocity(at, ctx.player.state.velocity))
+	ctx.player.bring_back(at, rescue_velocity(at, ctx.player.state.velocity))
 
 
 func target_live(target) -> bool:

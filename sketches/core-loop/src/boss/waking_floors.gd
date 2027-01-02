@@ -827,6 +827,15 @@ func _beside_climb(ball: Vector3, going: Vector3) -> Vector3:
 	return ramp_line.rotated(Vector3.UP, before) * (ENTRY + (edge if ball.length() > ENTRY else -edge))
 
 
+# In how many seconds the broom is here, 0 while it lies over this place and INF where or while it does not sweep.
+func broom_due(at: Vector3) -> float:
+	var far := Vector2(at.x, at.z).length()
+	if age < BROOM_START or far <= BROOM_IN - BROOM_HALF or far >= BROOM_OUT + BROOM_HALF:
+		return INF
+	var aside := absf(angle_difference(broom, atan2(at.x, at.z))) * far
+	return 0.0 if aside < BROOM_HALF + Tuning.RADIUS else _arm_reaches(at)
+
+
 # In how many seconds the arm of the broom comes to this place.
 func _arm_reaches(at: Vector3) -> float:
 	return reversing + fposmod((atan2(at.x, at.z) - broom) * direction, TAU) / absf(broom_rate())

@@ -17,7 +17,13 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
+const FallWatch := preload("res://src/core/fall_watch.gd")
 const MAX_HP := DamageRule.STANDARD_HULL
+# A ball that is brought back: how long the picture is dark, and how long a player then has to look and steer clear.
+const RETURN_DARK_S := FallWatch.HOLD_S + FallWatch.LIGHT_S
+const RETURN_LOOK_S := 0.7
+# Only so long after the last time is there time to look again.
+const RETURN_AGAIN_S := 5.0
 const CONSUMABLE_SLOTS_DEFAULT := 1
 const CONSUMABLE_SLOTS_MAX := 2
 const ONE_SHOT_GUARD := true
@@ -77,6 +83,9 @@ var panels: Array[String] = []
 var consumables: Array[String] = []
 var consumable_slots := CONSUMABLE_SLOTS_DEFAULT
 var consumable_grace_left := 0.0
+var _dark_left := 0.0
+var _shelter_left := 0.0
+var _since_return := INF
 var relics := {}
 var kills := 0
 var events_won: Array[String] = []
@@ -226,6 +235,9 @@ func begin(chosen_class: Resource) -> void:
 	consumables.clear()
 	consumable_slots = CONSUMABLE_SLOTS_DEFAULT
 	consumable_grace_left = 0.0
+	_dark_left = 0.0
+	_shelter_left = 0.0
+	_since_return = INF
 	_heft_class = 1
 	class_rewarded = 1
 	_stage_starts = {}
@@ -342,6 +354,9 @@ func advance(delta: float, rolling := true, big_fight := false) -> void:
 	stage_time += delta
 	escape_window_left = maxf(0.0, escape_window_left - maxf(0.0, delta))
 	consumable_grace_left = maxf(0.0, consumable_grace_left - maxf(0.0, delta))
+	_dark_left = maxf(0.0, _dark_left - delta)
+	_shelter_left = maxf(0.0, _shelter_left - delta)
+	_since_return += delta
 	since_damage += delta
 	_big_hit_wait = maxf(0.0, _big_hit_wait - delta)
 	_wound_left = maxf(0.0, _wound_left - delta)
@@ -631,6 +646,32 @@ func grant_consumable_grace(seconds: float) -> void:
 	consumable_grace_left = maxf(consumable_grace_left, maxf(0.0, seconds))
 
 
+# The ball has been brought back. Nothing hits it while the picture is dark and for a fair look around after that.
+# Brought back again soon, it gets the dark time only, and at once again nothing, as the picture stays open then
+# (fall_watch.gd). So no edge and no net is a place to hide from a fight.
+func shelter_return() -> void:
+	if _since_return < FallWatch.AGAIN_S:
+		return
+	_dark_left = RETURN_DARK_S
+	_shelter_left = RETURN_DARK_S + (RETURN_LOOK_S if _since_return >= RETURN_AGAIN_S else 0.0)
+	_since_return = 0.0
+
+
+# The player strikes, and may be struck again. Not before the picture is back: fire may have been held all the while.
+func leave_shelter() -> void:
+	_shelter_left = minf(_shelter_left, _dark_left)
+
+
+func sheltered() -> bool:
+	return _shelter_left > 0.0 and alive()
+
+
+func _forget_return() -> void:
+	_dark_left = 0.0
+	_shelter_left = 0.0
+	_since_return = INF
+
+
 func consumable_grace_active() -> bool:
 	return consumable_grace_left > 0.0 and alive()
 
@@ -640,9 +681,9 @@ func fight_won() -> bool:
 	return won_hook.is_valid() and bool(won_hook.call())
 
 
-# Nothing counts during a grace time, after a won fight or on the ride out.
+# Nothing counts during a grace time, right after the ball was brought back, after a won fight or on the ride out.
 func shielded() -> bool:
-	return consumable_grace_active() or fight_won() or (ride_out_hook.is_valid() and bool(ride_out_hook.call()))
+	return consumable_grace_active() or sheltered() or fight_won() or (ride_out_hook.is_valid() and bool(ride_out_hook.call()))
 
 
 # What a big marked hit costs here. `harder` is a harder-run setting or a
@@ -953,6 +994,7 @@ func _try_escape_window() -> void:
 func _on_stage_entered(_index: int, retry: bool) -> void:
 	escape_window_left = 0.0
 	consumable_grace_left = 0.0
+	_forget_return()
 	if retry:
 		return
 	if world == 0 and stage == 1 and not records_freed():
@@ -1355,6 +1397,7 @@ func snapshot_value(key: String) -> Variant:
 func restore() -> void:
 	escape_window_left = 0.0
 	consumable_grace_left = 0.0
+	_forget_return()
 	cleared = false
 	landed = false
 	_tier_closed = false
@@ -1780,6 +1823,7 @@ func from_entrance_doc(doc) -> bool:
 		return false
 	escape_window_left = 0.0
 	consumable_grace_left = 0.0
+	_forget_return()
 	run_id = doc["run_id"]
 	_loaded_class_id = doc["class_id"]
 	if class_def != null and class_def.id != _loaded_class_id:

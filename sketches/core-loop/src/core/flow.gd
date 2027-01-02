@@ -1,5 +1,6 @@
 extends Node
 
+const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const InPieces := preload("res://src/core/in_pieces.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -240,8 +241,26 @@ func bind_gameplay(ctx_ref, beacon_ref) -> void:
 		ctx.events.world_fact.connect(func(fact: String, _at: Vector3): _passed.note(fact))
 		ctx.events.enemy_killed.connect(_on_enemy_killed)
 		ctx.events.enemy_struck.connect(_on_enemy_struck)
+		_shelter_returns()
 		ctx.events.boss_defeated.connect(_on_boss_defeated)
 		ctx.events.activity_done.connect(func(_id: String, _at: Vector3): persist_companion())
+
+
+# A ball that is brought back is safe until the player can see and steer again, or strikes first.
+func _shelter_returns() -> void:
+	if ctx.player.has_signal("brought_back"):
+		SignalLifetime.listen(self, ctx.player.brought_back, func(): ctx.run.shelter_return())
+	var strikes := func(): ctx.run.leave_shelter()
+	SignalLifetime.listen(self, ctx.events.shot_fired, func(_weapon: String, _from: Vector3, _to: Vector3):
+		# A volley an upgrade lets off by itself, on a dash for one, is not the player's.
+		if not ctx.spawner.last_shot.get("by_itself", false):
+			ctx.run.leave_shelter())
+	ctx.events.machine_thrown.connect(strikes.unbind(4))
+	ctx.events.slot_cast.connect(strikes.unbind(3))
+	ctx.events.ultimate_started.connect(strikes.unbind(5))
+	SignalLifetime.listen(self, ctx.events.enemy_struck, func(_enemy: Node3D, kind: String, _force: float):
+		if kind == "ram":
+			ctx.run.leave_shelter())
 
 
 func setup(ctx_ref, beacon_ref) -> void:
@@ -1715,7 +1734,7 @@ func _rescue_in_arena(ball: Vector3) -> void:
 	v.y = 0.0
 	if boss != null and boss.has_method("rescue_velocity"):
 		v = boss.rescue_velocity(landing, v)
-	ctx.player.reset_to(landing, v)
+	ctx.player.bring_back(landing, v)
 
 
 const BURST_PER_STAGE := 20
@@ -2735,7 +2754,7 @@ func _rescue_if_fallen(ball: Vector3) -> void:
 	if map.has_method("net_deck_height"):
 		var deck: float = map.net_deck_height()
 		if ball.y < deck - NET_DECK_SLACK:
-			ctx.player.reset_to(Vector3(ball.x, deck + Tuning.RADIUS, ball.z), Vector3(v.x, 0.0, v.z) * NET_DAMP)
+			ctx.player.bring_back(Vector3(ball.x, deck + Tuning.RADIUS, ball.z), Vector3(v.x, 0.0, v.z) * NET_DAMP)
 			if ctx.lines != null:
 				ctx.lines.fell(ball, true)
 			return
@@ -2752,8 +2771,8 @@ func _rescue_if_fallen(ball: Vector3) -> void:
 	fall.gone(1.0)
 	if not fall.lost():
 		return
-	var back: Dictionary = ctx.terrain.way_back(ball, v)
-	ctx.player.reset_to(back["at"], back["velocity"])
+	var back: Dictionary = ctx.terrain.way_back(ball, v, world.harms_at if world != null and world.has_method("harms_at") else Callable())
+	ctx.player.bring_back(back["at"], back["velocity"])
 	if world != null and world.has_method("ball_set_back"):
 		world.ball_set_back()
 	# The view stays as it was. The lens starts afresh there, or its first picture is from inside the rock beside the place.
@@ -2768,7 +2787,7 @@ func _rescue_lost_ball() -> void:
 	if not (at is Vector3) or not (at as Vector3).is_finite():
 		at = ctx.terrain.spawn_point(ctx.run.stage) if ctx.terrain != null and ctx.run != null else Vector3.ZERO
 	warn_once("ball_not_finite", "flow: the ball's position is not finite; returned to the stage entry")
-	ctx.player.reset_to(at, Vector3.ZERO)
+	ctx.player.bring_back(at, Vector3.ZERO)
 	if state != BOSS:
 		fall.went_back()
 

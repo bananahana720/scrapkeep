@@ -793,7 +793,18 @@ func harms_at(at: Vector3) -> bool:
 	for warns in get_tree().get_nodes_in_group("world_telegraphs"):
 		if warns.has_method("telegraphs") and warns.telegraphs(at).any(func(row: Dictionary) -> bool: return bool(row["covers"])):
 			return true
-	return false
+	return _warden_harms(at)
+
+
+# A Warden with a machine of his own has signs of his own: a timber on its way, water that burns. What falls everywhere
+# leaves no better place.
+func _warden_harms(at: Vector3) -> bool:
+	var warden: Variant = ctx.flow.get("warden")
+	if not is_instance_valid(warden) or warden.is_dead():
+		return false
+	var machine: Variant = warden.get("mount_driver")
+	return machine != null and machine.has_method("telegraphs") \
+			and machine.telegraphs(warden, at).any(func(row: Dictionary) -> bool: return row["covers"] and not row.get("everywhere", false))
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:

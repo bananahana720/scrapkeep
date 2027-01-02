@@ -138,7 +138,7 @@ func hold_ball_in() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	if Vector2(ball.x - pad.global_position.x, ball.z - pad.global_position.z).length() > bound_r():
 		var at := rescue_point(ball)
-		ctx.player.reset_to(at, rescue_velocity(at, ctx.player.state.velocity))
+		ctx.player.bring_back(at, rescue_velocity(at, ctx.player.state.velocity))
 
 
 # How far out a ball may go before it is set back in the arena.

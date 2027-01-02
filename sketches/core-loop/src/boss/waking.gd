@@ -43,6 +43,8 @@ const BEFORE_FOOT := 0.5
 const BACK_OFF_MACHINE := 9.0
 const BACK_OFF_CART := 4.0
 const BACK_UNDER := 4.0
+# The broom has passed, or is this long away.
+const BACK_OFF_BROOM_S := 1.5
 const BANK_IN := Rim.BANK_IN
 # The cut of the rim is in waking_rim.gd.
 const BANK_BEND := Rim.BANK_BEND
@@ -978,7 +980,7 @@ func rescue_point(near = null) -> Vector3:
 	return safe_place(_deck() + floors.ramp_line.rotated(Vector3.UP, -BEFORE_FOOT) * WakingFloors.ENTRY + Vector3.UP * ENTRY_LIFT)
 
 
-# Clear of the machine, its carts, an open plate, the low planks and every lit mark, the falling slab's among them.
+# Clear of the machine, its carts, an open plate, the broom that is about to pass, the low planks and every lit mark, the falling slab's among them.
 func may_set_down(at: Vector3) -> bool:
 	if floors == null:
 		return super(at)
@@ -988,6 +990,8 @@ func may_set_down(at: Vector3) -> bool:
 	if phase < 3 and flat.distance_to(floors.hump) < BACK_OFF_MACHINE:
 		return false
 	if phase == 2 and floors.brood.any(func(cart: Vector3) -> bool: return flat.distance_to(cart) < BACK_OFF_CART):
+		return false
+	if phase == 3 and floors.broom_due(flat) < BACK_OFF_BROOM_S:
 		return false
 	if phase == 4:
 		var planks := floors.ramp_height(flat)

@@ -202,7 +202,7 @@ func _keep_up(here: Vector3) -> void:
 	if here.y >= _ground.height(here.x, here.z) - UNDER_M:
 		return
 	var v: Vector3 = player.state.velocity
-	player.reset_to(_on_ground(here.x, here.z), Vector3(v.x, 0.0, v.z))
+	player.bring_back(_on_ground(here.x, here.z), Vector3(v.x, 0.0, v.z))
 
 
 func _process(_delta: float) -> void:
