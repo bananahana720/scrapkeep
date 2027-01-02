@@ -313,6 +313,8 @@ func on_shot_hit(bolt: Dictionary, collider: Object, hit_pos: Vector3, hit_norma
 		return
 	_shot_switch.kick()
 	drop(fire(&"shot_switch"))
+	if config.bolt_ricochet_bounces <= 0:
+		return
 	bolt["extra_bounces"] = maxi(int(bolt.get("extra_bounces", 0)), config.bolt_ricochet_bounces)
 	bolt["ricochet_home"] = true
 	bolt_ricocheted.emit(hit_pos, hit_normal)
@@ -510,7 +512,7 @@ func _swat_enemy(hit: Hit) -> void:
 	_chains[id] = chain
 	var speed := base_spd * cos(pitch) / pow(maxf(enemy.weight, 0.5), config.enemy_weight_exp)
 	if chained:
-		speed = clampf(in_speed * config.chain_speed_mult + config.chain_speed_floor, speed, maxf(speed, config.max_chain_speed))
+		speed = minf(maxf(speed, in_speed * config.chain_speed_mult + config.chain_speed_floor), config.max_chain_speed)
 	enemy.redirect_knock(flat_dir, speed, lift_spd)
 	if enemy.weight <= 3.5:
 		enemy.knockdown(config.enemy_knockdown_s + config.enemy_tip_knockdown_bonus_s * curve, flat_dir, 0.01) # stagger reaction; redirect_knock set exact speed!

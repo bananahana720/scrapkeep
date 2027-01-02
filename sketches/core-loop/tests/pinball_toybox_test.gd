@@ -53,15 +53,23 @@ func _test_sweep_at_every_rate(t: T) -> void:
 			# Inside the sweep, ahead of the blade at rest.
 			e.global_position = Vector3(s * cos(deg_to_rad(10.0)), 1.0, -s * sin(deg_to_rad(10.0)))
 			row.append(e)
-		var speeds: Array[float] = []
-		ArenaFlipperToy.drop(flipper.enemy_launched.connect(func(_e: EnemyBase, imp: Vector3) -> void:
-			speeds.append(Vector2(imp.x, imp.z).length())))
+		var speeds: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+		ArenaFlipperToy.drop(flipper.enemy_launched.connect(func(e: EnemyBase, imp: Vector3) -> void:
+			speeds[row.find(e)] = Vector2(imp.x, imp.z).length()))
 		ArenaFlipperToy.drop(flipper.fire(&"test"))
 		for _i in ceili(0.20 * float(rate)):
 			flipper.step_toy(1.0 / float(rate), null, row)
-		_eq(t, "%d Hz: the sweep hits all 5 machines" % rate, speeds.size(), 5)
-		speeds.sort()
-		_check(t, "%d Hz: the tip throws harder than the root" % rate, speeds.size() == 5 and speeds[4] > speeds[0] * 1.25, str(speeds))
+		_eq(t, "%d Hz: the sweep hits all 5 machines" % rate, speeds.count(0.0), 0)
+		_check(t, "%d Hz: the tip throws harder than the root" % rate, speeds[4] > speeds[0] * 1.25, str(speeds))
+		# Thrown again while it flies, a light machine still leaves no faster than the top.
+		var light := row[4]
+		light.weight = 0.4
+		light.global_position = Vector3(8.4 * cos(deg_to_rad(10.0)), 1.0, -8.4 * sin(deg_to_rad(10.0)))
+		flipper.phase = ArenaFlipperToy.Phase.IDLE
+		ArenaFlipperToy.drop(flipper.fire(&"test"))
+		for _i in ceili(0.20 * float(rate)):
+			flipper.step_toy(1.0 / float(rate), null, [light])
+		_check(t, "%d Hz: a light machine keeps to the top speed" % rate, is_equal_approx(speeds[4], flipper.config.max_chain_speed), str(speeds[4]))
 		for e in row:
 			e.free()
 		flipper.free()
