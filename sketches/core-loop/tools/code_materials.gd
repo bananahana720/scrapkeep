@@ -7,10 +7,15 @@ extends Node
 # are only a shader's text: the poster of the boot card, which is gone before the sweep begins, the
 # ground shaders Terrain3D writes for itself, and materials changed or replaced within one frame,
 # which the sweep never sees. tools/unshipped_shaders.gd finds those in an export.
+# What can be known without playing, written_texts() says: the ground of every park and every shader written out in one
+# piece in the code. tools/ship_shaders.gd brings the file up to date with those, and code_materials_test.gd asks for it.
 
 const OUT := "res://assets/generated/code_materials.tres"
 const CodeMaterials := preload("res://src/presentation/code_materials.gd")
 const TitleReveal := preload("res://src/boot/title_reveal.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const GAME := "res://src"
+const QUOTES := "\"\"\""
 const LOOK_S := 1.0
 const UNREAD := ["render_priority", "resource_local_to_scene", "resource_name", "resource_path", "script"]
 
@@ -71,6 +76,47 @@ func save() -> void:
 	print("CODE_MATERIALS count=%d error=%d" % [keys.size(), error])
 
 
+# Takes in every text of written_texts(), and drops each ground that no park has any more.
+func bring_up_to_date() -> void:
+	var texts := written_texts(self)
+	for kind: String in _found.keys():
+		var mat: Material = _found[kind]
+		if mat is ShaderMaterial and mat.shader != null and is_ground(mat.shader.code) and not texts.has(mat.shader.code):
+			_found.erase(kind)
+	for code: String in texts:
+		take_text(code)
+
+
+# Every shader text that can be known without playing, and where it is from.
+static func written_texts(parent: Node) -> Dictionary:
+	var texts := {}
+	for id: String in ParkTerrain.FLOOR_PATCHES:
+		for shader: Shader in ParkTerrain.ground_shaders(parent, id):
+			texts[shader.code] = id
+	_read_folder(GAME, texts)
+	return texts
+
+
+static func is_ground(code: String) -> bool:
+	return code.contains(ParkTerrain.SUN_FLOOR) or code.contains(ParkTerrain.WORLD_PAINT) and code.contains("_height_maps")
+
+
+static func _read_folder(folder: String, texts: Dictionary) -> void:
+	for inner in DirAccess.get_directories_at(folder):
+		_read_folder(folder.path_join(inner), texts)
+	for file in DirAccess.get_files_at(folder):
+		if file.get_extension() != "gd":
+			continue
+		var parts := FileAccess.get_file_as_string(folder.path_join(file)).split(QUOTES)
+		for i in range(1, parts.size() - 1, 2):
+			var code := parts[i]
+			# What is filled in or joined to another piece is no shader yet: only play shows those.
+			var whole := code.strip_edges().begins_with("shader_type") and code.contains("void fragment()") and not code.contains("%s")
+			var after := parts[i + 1].get_slice("\n", 0).strip_edges()
+			if whole and not code.contains("\\") and not after.begins_with("+") and not after.begins_with("%") and not after.begins_with("."):
+				texts[code] = file
+
+
 func _look(ref: WeakRef) -> void:
 	var node: Object = ref.get_ref()
 	_wearer = node
@@ -99,7 +145,9 @@ func _look(ref: WeakRef) -> void:
 	elif node is GPUParticles2D:
 		_take(node.process_material)
 	elif node != null and node.is_class("Terrain3D") and node.material != null:
-		take_text(RenderingServer.shader_get_code(node.material.get_shader_rid()))
+		# A park's own ground comes from written_texts(). The server's copy has every include written out.
+		if not node.material.shader_override_enabled:
+			take_text(RenderingServer.shader_get_code(node.material.get_shader_rid()))
 
 
 func _mesh(mesh: Mesh) -> void:

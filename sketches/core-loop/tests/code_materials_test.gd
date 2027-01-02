@@ -4,6 +4,8 @@ extends SceneTree
 # shader, such as a note on a material, makes no new kind. A label counts by its switches.
 # PLANT --plant-stale -> [every effect's shader is shipped as the game builds it]
 # PLANT --plant-left -> [no effect's shader is shipped that the game no longer builds]
+# PLANT --plant-old-text -> [every shader written in the code is shipped as it is written]
+# PLANT --plant-old-ground -> [no ground is shipped that no park has any more]
 
 const T := preload("res://tests/support/t.gd")
 const Collector := preload("res://tools/code_materials.gd")
@@ -31,6 +33,7 @@ func _run() -> void:
 	t.check("the boot card's poster is shipped with the text it has today", load(Collector.OUT).materials.any(func(mat: Material) -> bool:
 		return mat is ShaderMaterial and mat.shader != null and mat.shader.code == Collector.TitleReveal.POSTER))
 	_effects(file)
+	_written(file)
 	var shipped := collector.count()
 	t.check("the shipped file holds no kind twice", shipped > 0 and shipped == load(Collector.OUT).materials.size())
 	await _show(_block(1))
@@ -64,6 +67,27 @@ func _effects(file: Resource) -> void:
 	var left := listed.keys().filter(func(code: String) -> bool: return not built.has(code)).size()
 	t.check("every effect's shader is shipped as the game builds it", built.size() > 1 and missing.is_empty(), "%d kinds, missing for %s" % [built.size(), missing])
 	t.check("no effect's shader is shipped that the game no longer builds", left == 0, "%d left over" % left)
+
+
+# A changed line in a park's ground or in an effect leaves the old text in the file, and a first start translates the new one in play.
+func _written(file: Resource) -> void:
+	var texts := Collector.written_texts(root)
+	if T.plant_active("--plant-old-text"):
+		texts[texts.keys()[0] + "\n"] = "planted"
+	var listed := {}
+	for mat: Material in file.materials:
+		if mat is ShaderMaterial and mat.shader != null:
+			listed[mat.shader.code] = true
+	if T.plant_active("--plant-old-ground"):
+		listed[texts.keys()[0] + "\n"] = true
+	var missing := {}
+	for code: String in texts:
+		if not listed.has(code):
+			missing[texts[code]] = true
+	var old := listed.keys().filter(func(code: String) -> bool: return Collector.is_ground(code) and not texts.has(code)).size()
+	var cure := "godot --headless --path . --script res://tools/ship_shaders.gd"
+	t.check("every shader written in the code is shipped as it is written", texts.size() > 60 and missing.is_empty(), "%d texts, missing from %s; cure: %s" % [texts.size(), missing.keys(), cure])
+	t.check("no ground is shipped that no park has any more", old == 0, "%d left over; cure: %s" % [old, cure])
 
 
 func _show(node: Node3D) -> void:
