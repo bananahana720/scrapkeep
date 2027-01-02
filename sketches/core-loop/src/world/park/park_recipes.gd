@@ -104,6 +104,8 @@ const ROWS := {
 	"landmark_sinkhole": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_sky_island": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_spire": {"family": "landmark", "budget": "hero_landmark"},
+	"landmark_ridge_gate": {"family": "landmark", "budget": "hero_landmark"},
+	"landmark_top_station": {"family": "landmark", "budget": "hero_landmark"},
 	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"sides": 5, "end": 250.0, "fade": 40.0}, "hoodoo_field": {"end": 250.0, "fade": 40.0}}},
 	"anchor_basalt": {"family": "anchors", "budget": "detail"},
 	"anchor_timber": {"family": "anchors", "budget": "detail"},

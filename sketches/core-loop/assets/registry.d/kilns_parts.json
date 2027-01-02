@@ -1,0 +1,182 @@
+{
+ "assets": [
+  {
+   "id": "kilns_bottle_kiln",
+   "path": "res://assets/models/kilns/bottle_kiln.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_bodies.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/bottle_kiln.py",
+    "note": "Bottle kiln along the wall the ball touches: whole, its lining, seven belts, the torn edge and ten slabs of the burst one."
+   },
+   "exception": {
+    "tris": 37805,
+    "draws": 39
+   },
+   "exception_why": "One file holds every state of the kiln. In play near by: outside, inside and belts, or stump, torn edge and slabs, never all. Three kilns stand in a park."
+  },
+  {
+   "id": "kilns_bottle_kiln_lod1",
+   "path": "res://assets/models/kilns/bottle_kiln_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_bodies.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/bottle_kiln.py",
+    "note": "The same from 60 m on."
+   },
+   "exception": {
+    "draws": 11
+   },
+   "exception_why": "Two halves, so the upper one can burst, each with its lining, in the six stuffs the kiln is made of."
+  },
+  {
+   "id": "kilns_bottle_kiln_lod2",
+   "path": "res://assets/models/kilns/bottle_kiln_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_bodies.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/bottle_kiln.py",
+    "note": "The same from 150 m on."
+   },
+   "exception": {
+    "draws": 11
+   },
+   "exception_why": "Two halves, so the upper one can burst, each with its lining, in the six stuffs the kiln is made of."
+  },
+  {
+   "id": "kilns_kiln_wicket",
+   "path": "res://assets/models/kilns/kiln_wicket.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_door.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/bottle_kiln.py",
+    "note": "A kiln's door bricked up for a firing, brick by brick, and the 30 lumps it breaks into."
+   },
+   "exception": {
+    "draws": 64,
+    "tris": 10500,
+    "verts": 24000
+   },
+   "exception_why": "One file holds the whole door and its lumps, never seen together. One such door stands in a park."
+  },
+  {
+   "id": "kilns_dragon_step",
+   "path": "res://assets/models/kilns/dragon_step.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "A chamber of the great climbing kiln over the cut of its road."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Brick, soot, iron, glaze and embers are paints of one shader; all chambers are one MultiMesh for each."
+  },
+  {
+   "id": "kilns_dragon_step_lod1",
+   "path": "res://assets/models/kilns/dragon_step_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "A chamber of the great climbing kiln over the cut of its road. From 130 m on."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Brick, soot, iron, glaze and embers are paints of one shader; all chambers are one MultiMesh for each."
+  },
+  {
+   "id": "kilns_dragon_mouth",
+   "path": "res://assets/models/kilns/dragon_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its lower end."
+   }
+  },
+  {
+   "id": "kilns_dragon_mouth_lod1",
+   "path": "res://assets/models/kilns/dragon_mouth_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its lower end. From 130 m on."
+   }
+  },
+  {
+   "id": "kilns_dragon_end",
+   "path": "res://assets/models/kilns/dragon_end.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its upper end with five chimneys."
+   }
+  },
+  {
+   "id": "kilns_dragon_end_lod1",
+   "path": "res://assets/models/kilns/dragon_end_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/dragon_kiln.py",
+    "note": "Its upper end with five chimneys. From 130 m on."
+   }
+  },
+  {
+   "id": "kilns_saggars",
+   "path": "res://assets/models/kilns/saggars.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/kiln_stuff.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/saggars.py",
+    "note": "Fire-clay boxes: lidded, open, cracked, half of one."
+   },
+   "exception": {
+    "draws": 9
+   },
+   "exception_why": "Four boxes in one file, each two or three draws; a stack holds eight of them."
+  },
+  {
+   "id": "kilns_far_kiln",
+   "path": "res://assets/models/kilns/far_kiln.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/kiln_road.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/far_kiln.py",
+    "note": "A small climbing kiln on the crest of the crater, seen from the park; all of them are one MultiMesh."
+   }
+  },
+  {
+   "id": "kilns_hearth",
+   "path": "res://assets/models/kilns/hearth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/hearths.gd",
+   "provenance": {
+    "recipe": "tools/blender/kilns/hearth.py",
+    "note": "A brick of a hearth's rim and 2 m of a fire bar, each near and far, and a coal hole with its lid laid back."
+   },
+   "exception": {
+    "draws": 7
+   },
+   "exception_why": "Five pieces that are laid each by themselves, in four stuffs."
+  }
+ ]
+}

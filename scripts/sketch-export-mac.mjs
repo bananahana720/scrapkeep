@@ -201,29 +201,41 @@ function fail(message) {
   process.exit(1);
 }
 
-async function stems(stemsFrom, app) {
-  const tracks = trackedManifests(stemRoot);
+export function musicToShip(packsDir, stemsFrom) {
+  const tracks = trackedManifests(packsDir);
   const manifests = {};
-  for (const track of tracks)
-    manifests[track] = JSON.parse(
-      await readFile(path.join(stemRoot, track, "manifest.json"), "utf8"),
-    );
+  const named = [];
+  const missing = [];
   for (const track of tracks) {
-    const missing = missingStems(manifests[track], path.join(stemsFrom, track));
-    if (missing.length > 0)
-      return {
-        copied: false,
-        line: `not copied: ${missing.length} named stem file(s) missing from ${path.join(stemsFrom, track)} (first ${missing[0]}); the app plays its synth music`,
-      };
+    manifests[track] = JSON.parse(
+      readFileSync(path.join(packsDir, track, "manifest.json"), "utf8"),
+    );
+    missing.push(
+      ...missingStems(manifests[track], path.join(stemsFrom, track)).map((f) => `${track}/${f}`),
+    );
+    for (const clip of Object.values(manifests[track].clips ?? {}))
+      named.push(...Object.values(clip.files ?? {}).map((f) => `${track}/${f}`));
   }
-  const named = tracks.flatMap((track) =>
-    Object.values(manifests[track].clips ?? {}).flatMap((clip) =>
-      Object.values(clip.files ?? {}).map((f) => `${track}/${f}`),
-    ),
-  );
-  const rejected = stemHashMismatches(path.join(stemRoot, STEM_HASHES), stemsFrom, named);
-  if (rejected === null || rejected.length > 0)
-    return { copied: false, line: `not copied: stems in ${stemsFrom} do not match ${STEM_HASHES}` };
+  if (tracks.length === 0) throw new Error(`no music manifests in ${packsDir}`);
+  if (missing.length > 0) {
+    const more = missing.length > 40 ? [`and ${missing.length - 40} more`] : [];
+    const list = [...missing.slice(0, 40), ...more].map((line) => `  ${line}`).join("\n");
+    throw new Error(
+      `${missing.length} music file(s) are missing from ${stemsFrom}:\n${list}\n` +
+        `Run node scripts/stems-sync.mjs, then pass --stems-from=${packsDir}`,
+    );
+  }
+  const rejected = stemHashMismatches(path.join(packsDir, STEM_HASHES), stemsFrom, named);
+  if (rejected === null) throw new Error(`no ${STEM_HASHES} in ${packsDir}`);
+  if (rejected.length > 0)
+    throw new Error(
+      `${rejected.length} music file(s) in ${stemsFrom} do not match ${STEM_HASHES}:\n` +
+        rejected.map((r) => `  ${r.file}: ${r.why}`).join("\n"),
+    );
+  return { tracks, manifests, stemsFrom };
+}
+
+async function copyMusic({ tracks, manifests, stemsFrom }, app) {
   // quirk: codesign treats loose stems in MacOS as unsigned executables. Keep the game's relative lookup.
   const dest = path.join(app, "Contents/Resources/music_ace");
   await cp(stemsFrom, dest, {
@@ -237,7 +249,7 @@ async function stems(stemsFrom, app) {
     count += Object.keys(manifests[track].clips).length * manifests[track].stems.length;
   }
   await symlink("../Resources/music_ace", path.join(app, "Contents/MacOS/music_ace"));
-  return { copied: true, line: `${count} from ${stemsFrom} into Contents/Resources/music_ace` };
+  return `${count} from ${stemsFrom} into Contents/Resources/music_ace`;
 }
 
 async function main() {
@@ -249,6 +261,21 @@ async function main() {
   }
   if (process.platform !== "darwin")
     fail("the Mac export runs on macOS; on Linux use npm run sketch:export");
+  const common = run("git", [
+    "-C",
+    root,
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-common-dir",
+  ]);
+  if (common.status !== 0) fail("git common dir not found\n" + common.stderr);
+  const stemsFrom = path.resolve(args.stemsFrom ?? defaultStemsFrom(common.stdout.trim()));
+  let music;
+  try {
+    music = musicToShip(stemRoot, stemsFrom);
+  } catch (error) {
+    fail(error.message);
+  }
   const binary = configuredGodotBin();
   if (!binary || !existsSync(binary))
     fail("set GODOT_BIN to the Godot 4.7.2 editor binary: " + binary);
@@ -347,22 +374,13 @@ async function main() {
     await cp(path.join(root, rules), path.join(outDir, rules));
   }
 
-  const common = run("git", [
-    "-C",
-    root,
-    "rev-parse",
-    "--path-format=absolute",
-    "--git-common-dir",
-  ]);
-  if (common.status !== 0) fail("git common dir not found\n" + common.stderr);
-  const stemsFrom = path.resolve(args.stemsFrom ?? defaultStemsFrom(common.stdout.trim()));
-  const stemResult = await stems(stemsFrom, app);
+  const musicLine = await copyMusic(music, app);
 
   const sha = run("git", ["-C", root, "rev-parse", "HEAD"]).stdout.trim();
   const dirty =
     run("git", ["-C", root, "status", "--porcelain", "--untracked-files=no"]).stdout.trim() !== "";
   const godot = run(binary, ["--version"], { env }).stdout.trim();
-  const stampFields = { sha, dirty, stamp, godot, stems: stemResult.line, selfPlay: args.selfPlay };
+  const stampFields = { sha, dirty, stamp, godot, stems: musicLine, selfPlay: args.selfPlay };
   await writeFile(path.join(app, "Contents/Resources/BUILD.txt"), macBuildStamp(stampFields));
   await copyNotices(path.join(app, "Contents/Resources"));
   const signed = run("codesign", [
@@ -378,23 +396,14 @@ async function main() {
 
   const bootHome = path.join(outDir, "boot-home");
   await mkdir(bootHome, { recursive: true });
-  const bootArgs = [
-    "--headless",
-    "--quit-after",
-    "300",
-    ...(stemResult.copied ? ["--music=ace", "--ace-check"] : []),
-  ];
+  const bootArgs = ["--headless", "--quit-after", "300", "--music=ace", "--ace-check"];
   const boot = run(exe, bootArgs, {
     cwd: outDir,
     env: isolatedHomeAndDataEnv(bootHome, process.env),
   });
   const bootText = boot.stdout + boot.stderr;
   await writeFile(path.join(outDir, "boot.log"), bootText);
-  const failures = stemResult.copied
-    ? bootFailures(bootText)
-    : errorLine.test(bootText)
-      ? ["SCRIPT ERROR or ERROR line in the boot output"]
-      : [];
+  const failures = bootFailures(bootText);
   failures.push(...stampFailures(bootText, sha));
   if (boot.status !== 0) failures.push("boot exit " + boot.status);
   if (failures.length > 0) fail(failures.join("; ") + "\n" + bootText.slice(-2000));
@@ -405,7 +414,7 @@ async function main() {
   );
   console.log("app: " + app);
   console.log("executable: " + exe);
-  console.log("stems: " + stemResult.line);
+  console.log("stems: " + musicLine);
   console.log("boot tail:\n" + bootText.trim().split("\n").slice(-4).join("\n"));
   console.log("BUILD.txt: " + path.join(outDir, "BUILD.txt"));
 }

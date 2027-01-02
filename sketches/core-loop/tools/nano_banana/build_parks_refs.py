@@ -31,7 +31,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_MANIFEST = HERE / "manifests" / "parks_full_loop_manifest.json"
-DEFAULT_OUT_DIR = Path("/home/andrew/Projects/scrapkeep/artifacts/local/nb3_references")
+DEFAULT_OUT_DIR = Path.home() / "Projects/scrapkeep/artifacts/local/nb3_references"
 COMPOSE_SCRIPT = HERE / "compose_sheets.py"
 
 REQUIRED_SLICES = ("parks_contraptions", "actives_pickups", "camp_full", "full_loop_ui")

@@ -44,7 +44,8 @@ const INK_PX := 2.4
 # A line about to part: how thick the knot on it is, and how far it reaches, as a share of the line.
 const KNOT := 3.0
 const KNOT_LENGTH := 0.16
-const KNOT_SHARE := 0.95
+# The knot starts at the far end of the rope that keeps this much of its width.
+const KNOT_SHARE := 0.75
 const BRIDLE_REACH := 2.7
 const BRIDLE_TRAVEL_TIME := 0.1
 const BRIDLE_ANGLE := 1.07
@@ -1206,7 +1207,7 @@ func _draw_fuse(mesh: ImmediateMesh, points: Array[Vector3], fuse) -> void:
 
 
 # Where the knot of a line about to part is, 0 at the ball and 1 at the hook, or -1 without one. Where the hook hangs over
-# the lens the rope runs out before it, so the knot starts at the far end of the rope that keeps its width.
+# the lens the rope runs out before it, so the knot starts at the far end of the rope that is still wide enough to see it.
 func _knot_place(points: Array[Vector3], parting: float) -> float:
 	if parting <= 0.0:
 		_knot_from = -1.0

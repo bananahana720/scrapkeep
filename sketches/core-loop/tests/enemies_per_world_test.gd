@@ -1,4 +1,6 @@
 extends SceneTree
+# guards: src/world/director.gd _whose_turn
+# guards: src/combat/pack_muster.gd cast
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -55,7 +57,6 @@ const RAW_SPAWNS := {
 	"res://src/combat/splitter.gd": 2,
 	"res://src/core/flow.gd": 1,
 	"res://src/dev/dev_fight.gd": 2,
-	"res://src/experimental/live_world_actors.gd": 1,
 	"res://src/world/activities.gd": 2,
 	"res://src/world/crown_crews.gd": 1,
 	"res://src/world/hung_machine.gd": 1,
@@ -402,11 +403,13 @@ func _live_director(stage: int, world: int, doubled := false) -> void:
 	await physics_frame
 	# The machines of a pack land one a step.
 	var landing: Director = d
+	var coming: Array = landing.arrivals
 	for i in LANDING_STEPS:
-		if landing.arrivals.is_empty() and not landing.still_landing():
+		if coming.is_empty() and not landing.still_landing():
 			break
 		await physics_frame
 	_game.world.set_physics_process(false)
+	var _landed := _t.check("stage %d the whole pack has landed" % stage, coming.is_empty(), "%d on their way" % coming.size())
 	d.paused = false
 	if T.plant_active("--plant-let-go"):
 		for entry in _spawned:

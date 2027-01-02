@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-steam-chopped-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-steam-chopped-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_steam_chopped.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-steam-chopped-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_steam_chopped.wav",
    "bpm_before": 88.01,
    "bpm_after": 88.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_steam_chopped/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_steam_chopped/drums.wav",
      "sha256": "638890abd8d937f2e94c2dd1280ac11ac0a0511e09bc5cc0d6ae848ec5368ae9"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_steam_chopped/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_steam_chopped/bass.wav",
      "sha256": "66da3599e3cb993fa59406fec77953735b0c88ba9904fb000bc88febf7683ec0"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_steam_chopped/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_steam_chopped/other.wav",
      "sha256": "1637b0cb1e96c78a9c183c9f6cf88102bf19594a47ce074fd17f757872b4ae81"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_steam_chopped/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_steam_chopped/vocals.wav",
      "sha256": "644ff079f77e06b085ede3d1894dfad947688d4004b0e4a56e470fc9fa84b4c0"
     }
    },

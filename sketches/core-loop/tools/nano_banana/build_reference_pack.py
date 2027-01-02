@@ -5,11 +5,11 @@ Follows R3 NB3 API & Visual Perception Contract:
 - Reads tools/nano_banana/reference_manifest.json
 - Calls Gemini Interactions API (v1beta) with model `gemini-nano-banana-3`,
   `2K` PNG output (`image/png`), and `generation_config={"thinking_level": "high"}`
-  via either `google-genai` Python SDK or `/home/andrew/.local/bin/gemini-api` CLI.
+  via either `google-genai` Python SDK or `~/.local/bin/gemini-api` CLI.
 - Renders 4-angle Cycles BEFORE 2x2 grids for GLB items (`--render-before`) using
   `tools/blender/glb_stills.py` + `compose_sheets.py grid2x2 --front ... --three-quarter ... --side ... --rear ... --out ...`
 - Writes generated PNGs, BEFORE-vs-Reference comparison strips, and SHA256 receipts under
-  /home/andrew/Projects/scrapkeep/artifacts/local/nb3_references/
+  ~/Projects/scrapkeep/artifacts/local/nb3_references/
 - Builds operator-review gallery sheets:
   review_worlds.png, review_models_4angle.png, review_models_pilots_4angle.png,
   review_vfx.png, review_ui_4hands.png
@@ -42,7 +42,7 @@ MODELS_ROOT = SKETCH_ROOT / "assets" / "models"
 GLB_STILLS_SCRIPT = SKETCH_ROOT / "tools" / "blender" / "glb_stills.py"
 COMPOSE_SCRIPT = HERE / "compose_sheets.py"
 DEFAULT_MANIFEST = HERE / "reference_manifest.json"
-DEFAULT_OUT_DIR = Path("/home/andrew/Projects/scrapkeep/artifacts/local/nb3_references")
+DEFAULT_OUT_DIR = Path.home() / "Projects/scrapkeep/artifacts/local/nb3_references"
 
 REQUIRED_SLICES = ("worlds", "models_4angle", "models_pilots_4angle", "vfx", "ui")
 REQUIRED_MODELS = (
@@ -375,7 +375,7 @@ def render_one_before(
         "    bpy.context.view_layer.update()\n"
         "bpy.app.handlers.render_pre.append(_reframe)\n"
     )
-    blender_bin = shutil.which("blender") or "/home/andrew/.local/bin/blender"
+    blender_bin = shutil.which("blender") or str(Path.home() / ".local/bin/blender")
     cmd = [
         "nice",
         "-n",

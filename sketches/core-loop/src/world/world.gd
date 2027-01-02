@@ -38,8 +38,12 @@ const RideRail := preload("res://src/world/ride_rail.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const GreatRows := preload("res://src/world/great_rows.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const BallPrize := preload("res://src/world/ball_prize.gd")
 const GreatRound := preload("res://src/world/great_round.gd")
+const GreatSidings := preload("res://src/world/great_sidings.gd")
+const ArchPrize := preload("res://src/world/arch_prize.gd")
+const TrackBells := preload("res://src/world/track_bells.gd")
 const BottlePrizes := preload("res://src/world/bottle_prizes.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
 const Crews := preload("res://src/world/crews.gd")
@@ -112,6 +116,8 @@ const WARDEN_FIGHT := "warden"
 
 
 const PRESSURE_STEP := 0.05
+# What the part that lives on speed takes from a ball that stands.
+const STALL_HP_PER_S := 6.0
 const MINIBOSS_KIND := "miniboss"
 const MINIBOSS_FALLBACK := "chaser"
 const ROGUE_CLEARANCE := 4.8
@@ -172,6 +178,8 @@ var discoveries: Array = []
 
 var contraptions := {}
 var great_ball: GreatRound
+var track_bells: TrackBells
+var great_sidings: GreatSidings
 var heat_works: HeatWorks
 const PARK_PARTS := 5
 const ROWS_A_PIECE := 24
@@ -603,6 +611,7 @@ func _lay_heat(stage: int, m) -> void:
 	heat_works.chance.seed = hash("firing:%d:%d" % [ctx.run.run_seed, stage])
 	terrain.geometry_root(stage).add_child(heat_works)
 	var ground := Callable(terrain, "height")
+	heat_works.land = ground
 	heat_works.setup(ctx.player, rows.map(func(row: Dictionary) -> Dictionary: return HeatWorks.on_ground(row, ground)))
 	heat_works.thrown.connect(func(_at: Vector3, _heat: float, velocity: Vector3) -> void:
 		ctx.player.end_smash()
@@ -684,6 +693,52 @@ func _roll_great_ball(stage: int, m) -> void:
 	great_ball.add_child(prize)
 	prize.ride(ctx.player, great_ball, row.prize, _had_find, _pay_find.bind(row.prize.rarities))
 	ctx.events.prizes_hung.emit(prize)
+	_lay_sidings(row.get("sidings", []))
+
+
+func _lay_sidings(rows: Array) -> void:
+	if rows.is_empty():
+		return
+	var given: ParkGiven = ctx.given
+	great_sidings = GreatSidings.new()
+	great_ball.add_child(great_sidings)
+	great_sidings.lay(great_ball, rows, Callable(terrain, "height"), given.taken, given.take)
+	for i in great_sidings.sidings.size():
+		if great_sidings.sidings[i].open:
+			_draw_air(i)
+	var _opened := great_sidings.opened.connect(_draw_air)
+	var bus: Object = ctx.events
+	bus.call("lay_sidings", great_sidings)
+	var prizes := ArchPrize.new()
+	great_sidings.add_child(prizes)
+	prizes.hang(ctx.player, great_sidings, _had_find, _pay_find)
+	ctx.events.prizes_hung.emit(prizes)
+
+
+# An open siding draws air, with what heat does in this park.
+func _draw_air(which: int) -> void:
+	for row in great_sidings.draughts(which):
+		var _built := heat_works.add(row)
+
+
+func _hang_bells(stage: int, rows: Array) -> void:
+	if is_instance_valid(track_bells):
+		track_bells.queue_free()
+	track_bells = null
+	if rows.is_empty() or ctx.player == null:
+		return
+	track_bells = TrackBells.new()
+	var land: Object = terrain
+	var ground_root: Node3D = land.call("geometry_root", stage)
+	ground_root.add_child(track_bells)
+	track_bells.hang(ctx.player, rows, Callable(terrain, "height"))
+	var bus: Object = ctx.events
+	bus.call("hang_bells", track_bells)
+	if not is_instance_valid(great_sidings):
+		return
+	var _rung := track_bells.rung.connect(func(which: int, hard: float, _way: Vector3) -> void: great_sidings.ring(track_bells.bells[which].sets, hard))
+	var _dark := great_sidings.fell_back.connect(func(_which: int) -> void: track_bells.light(""))
+	var _lit := great_sidings.set_to.connect(func(which: int, _seconds: float) -> void: track_bells.light(great_sidings.sidings[which].id))
 
 
 func strike_field() -> Variant:
@@ -794,6 +849,7 @@ func _start_machines(stage: int) -> void:
 		contraptions[stage].reset()
 	_lay_heat(stage, m)
 	_roll_great_ball(stage, m)
+	_hang_bells(stage, _great_rows(m).get("bells", []))
 	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"), ctx.tuning.f("cruise"))
 	_open_the_sky()
 	layer = ""
@@ -1112,6 +1168,15 @@ func home_ride() -> HomeRide:
 		if work is HomeRide and is_instance_valid(work) and not work.is_queued_for_deletion():
 			return work
 	return null
+
+
+# How far the chain of this park's table has come, from 0 to 1. 0 in a park that has none.
+func line_share() -> float:
+	for work in _park_works:
+		if work is ParkTable and is_instance_valid(work) and not work.is_queued_for_deletion():
+			var table: ParkTable = work
+			return table.line_share()
+	return 0.0
 
 
 # Whether the player sees a place of this kind already open in this park, whoever built it.
@@ -1945,7 +2010,7 @@ func _step_cut_governor(delta: float, _ball: Vector3, velocity: Vector3) -> void
 			_cut_gov_air_refilled = true
 	if ctx.run.override_on("stall_drains_hull") and ctx.player.state.grounded and flat_speed < cruise * 0.25:
 		if ctx.flow == null or not ctx.flow.start_pick_open():
-			ctx.run.damage(6.0 * delta, "cut_governor")
+			ctx.run.damage(STALL_HP_PER_S * delta, "cut_governor")
 
 
 func _on_park_warden_engaged(_stage: int) -> void:
@@ -2083,7 +2148,7 @@ func _watch_rogue(ball: Vector3) -> void:
 		rogue.meet(int(plan.get("meeting", 1)))
 		rogue.take_place(plan.get("place", {}))
 		rogue.keep_beside(activities.beside_rides)
-		rogue.fit_site(float(plan.radius_m))
+		rogue.fit_site(float(plan.radius_m))  # gone-name-ok
 		rogue.take_up(plan.get("kept", {}))
 		rogue.left.connect(_on_rogue_left.bind(rogue), CONNECT_ONE_SHOT)
 		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)
@@ -2794,6 +2859,11 @@ func on_cable() -> bool:
 	return is_instance_valid(ride) and ride.mode == RideRail.LINE
 
 
+# Whether a geyser or another launcher of the park has thrown the ball and it still flies.
+func is_thrown() -> bool:
+	return is_instance_valid(ride) and ride.mode == RideRail.ARC
+
+
 # Who jumps off a cable, or rides along one in another way, is not caught again by its ring or by the next wheel's.
 func shun_cables(id := "") -> void:
 	var stage: int = ctx.flow.stage()
@@ -2907,7 +2977,8 @@ func _watch_layer(delta: float, ball: Vector3) -> void:
 	layer = now
 	if was == "":
 		return
-	ctx.events.world_fact.emit("layer_" + now, ball)
+	var fact: Signal = ctx.events.world_fact
+	fact.emit("layer_" + now, ball)
 	var via := ""
 	if _chute_clock > 0.0:
 		via = "chute"
