@@ -2,6 +2,7 @@ extends SceneTree
 # smoke: bots timeout=1800s
 
 const T := preload("res://tests/support/t.gd")
+const Activities := preload("res://src/world/activities.gd")
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -174,7 +175,8 @@ func _trial(entry: Dictionary, mode: String, seed_value: int, unsafe_entry := fa
 	spec["site"] = "entry_test"
 	var s = acts._build(entry.activity, Vector2(100, 100), spec)
 	# As the stage itself does it: an outpost without its machine would count as won at once.
-	acts._attach_stage_site(s, {"id": entry.activity, "at": Vector2(100, 100), "spec": spec})
+	var typed: Activities = acts
+	typed._attach_stage_site(s, {"id": entry.activity, "at": Vector2(100, 100), "spec": spec})
 	var local := Vector3(entry.entry_spot[0], 0, entry.entry_spot[1])
 	var at: Vector3 = s.to_global(local)
 	at.y = game.ctx.terrain.height(at.x, at.z) + Tuning.RADIUS + 0.1

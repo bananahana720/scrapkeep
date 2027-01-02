@@ -602,7 +602,7 @@ func _all_done_quiet() -> void:
 			_game.player.set_velocity_now(Vector3.ZERO)
 		await physics_frame
 	Engine.physics_ticks_per_second = normal
-	_t.check("event_started fires 0 times in 60 simulated seconds", starts.is_empty(), str(starts))
+	_t.eq("event_started fires 0 times in 60 simulated seconds", starts, [])
 	_t.eq("no event row is published in those 60 seconds", _event_facts, 0)
 
 

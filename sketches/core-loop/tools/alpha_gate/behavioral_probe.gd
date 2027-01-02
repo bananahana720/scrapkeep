@@ -2,6 +2,7 @@ extends RefCounted
 
 const Util := preload("res://tools/alpha_gate/probe_util.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const TornTools := preload("res://src/build/torn_tools.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const UltimateMeter := preload("res://src/core/ultimate_meter.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -101,9 +102,10 @@ static func reset_trial_arena(
 		game.run.shield = 0.0
 	if game.build != null and game.build.field != null and game.build.field.has_method("clear"):
 		game.build.field.clear()
-	if game.build != null and game.build.torn_tools != null:
-		# A tool torn from the last trial's machine waits for the ball, and would strike in this one.
-		game.build.torn_tools.clear()
+	# A tool torn from the last trial's machine waits for the ball, and would strike in this one.
+	var torn: TornTools = tree.root.find_child("TornTools", true, false)
+	if torn != null:
+		torn.clear()
 	if game.ctx.buffs != null and game.ctx.buffs.has_method("clear"):
 		game.ctx.buffs.clear()
 	if game.combat != null:
