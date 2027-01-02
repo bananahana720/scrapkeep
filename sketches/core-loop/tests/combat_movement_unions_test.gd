@@ -3,6 +3,7 @@ extends SceneTree
 # guards: src/combat/threat_zone.gd is_hostile
 # guards: src/combat/weapon_driver.gd snapshot
 # guards: src/combat/bolts.gd fire
+# guards: src/combat/bolts.gd split_children
 # guards: src/movement/augment_kit.gd enter_slamming
 # guards: src/movement/physics_tuning.gd sync_key
 
@@ -36,6 +37,17 @@ class FlatGround:
 		return 0.0
 
 
+class DummyTarget extends Node3D:
+	var radius: float = 0.8
+	var half_height: float = 1.0
+
+	func is_dead() -> bool:
+		return false
+
+	func weak_points() -> Array:
+		return []
+
+
 var _t: T = T.new("combat_movement_unions_test")
 var _arena: Node3D
 
@@ -53,6 +65,7 @@ func _process(_delta: float) -> bool:
 	_check_threat_zone()
 	_check_weapon_snapshot()
 	_check_bolt_records_and_shaders()
+	_check_bolt_dict_contract()
 	_check_motion_and_line_unions()
 	_check_physics_tuning_sync()
 	_arena.free()
@@ -155,6 +168,102 @@ func _check_bolt_records_and_shaders() -> void:
 		"pinch_offset_m": 1.2,
 	})
 	_t.check("pinch shape selects PinchFlight union variant", pinch_rec.flight is Bolts.PinchFlight)
+
+
+func _check_bolt_dict_contract() -> void:
+	var split_bit: int = ShotBits.bit("split")
+	var parent: Dictionary = {
+		"origin": Vector3.ZERO,
+		"dir": Vector3.FORWARD,
+		"speed": 40.0,
+		"max_dist": 30.0,
+		"damage": 10.0,
+		"kind": Weapons.strike_kind(Weapons.RAPID_LASER),
+		"weapon_id": Weapons.RAPID_LASER,
+		"radius": 0.4,
+		"knock": 0.0,
+		"chain_jumps": 0,
+		"chain_range": 0.0,
+		"chain_falloff": 0.0,
+		"color": Color.WHITE,
+		"source": "weapon",
+		"bits": split_bit,
+	}
+	var kids: Array = Bolts.split_children(parent, Vector3.FORWARD * 4.0, 1, 4.0)
+	_t.eq("split_children emits two child dictionaries", kids.size(), 2)
+	var first_kid: Dictionary = kids[0]
+	_t.check("split child retains chain_jumps, chain_range, chain_falloff, and kind keys when zero",
+		first_kid.has("chain_jumps") and int(first_kid["chain_jumps"]) == 0
+		and first_kid.has("chain_range") and is_equal_approx(float(first_kid["chain_range"]), 0.0)
+		and first_kid.has("chain_falloff") and is_equal_approx(float(first_kid["chain_falloff"]), 0.0)
+		and first_kid.has("kind") and String(first_kid["kind"]) == Weapons.strike_kind(Weapons.RAPID_LASER))
+
+	var unit_chain_parent: Dictionary = parent.duplicate()
+	unit_chain_parent["chain_jumps"] = 1
+	unit_chain_parent["chain_range"] = 9.0
+	unit_chain_parent["chain_falloff"] = 1.0
+	var chain_kids: Array = Bolts.split_children(unit_chain_parent, Vector3.FORWARD * 4.0, 1, 4.0)
+	var chain_kid: Dictionary = chain_kids[0]
+	_t.check("split child retains chain_falloff == 1.0 for chaining bolts",
+		chain_kid.has("chain_jumps") and int(chain_kid["chain_jumps"]) == 1
+		and chain_kid.has("chain_range") and is_equal_approx(float(chain_kid["chain_range"]), 9.0)
+		and chain_kid.has("chain_falloff") and is_equal_approx(float(chain_kid["chain_falloff"]), 1.0))
+
+	var pool := Bolts.new()
+	_arena.add_child(pool)
+	pool.setup()
+	var target := DummyTarget.new()
+	_arena.add_child(target)
+	target.global_position = Vector3.FORWARD * 4.0
+	var side_dir: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(Bolts.SPLIT_ANGLE_DEG))
+	var child_target := DummyTarget.new()
+	_arena.add_child(child_target)
+	child_target.global_position = target.global_position + side_dir * 4.0
+
+	var seen_hits: Array = []
+	pool.on_hit = func(bolt: Dictionary, enemy: Node3D, _point: Vector3, _part: String) -> void:
+		seen_hits.append([
+			enemy == child_target,
+			int(bolt["chain_jumps"]),
+			float(bolt["chain_range"]),
+			float(bolt["chain_falloff"]),
+			String(bolt["kind"]),
+			bolt["color"] == Color.WHITE,
+		])
+	pool.fire(parent)
+	var space: PhysicsDirectSpaceState3D = _arena.get_world_3d().direct_space_state
+	for _tick in 40:
+		if pool.live() < 1:
+			break
+		pool.step(1.0 / 60.0, space, [target, child_target])
+	_t.check("split child hits on_hit with direct chain_jumps, chain_range, chain_falloff, and kind keys",
+		seen_hits.size() == 2 and seen_hits[1] == [true, 0, 0.0, 0.0, Weapons.strike_kind(Weapons.RAPID_LASER), true],
+		str(seen_hits))
+
+	pool.clear()
+	var pierce_bolt: Dictionary = parent.duplicate()
+	pierce_bolt["bits"] = 0
+	pierce_bolt["pierce"] = 1
+	var synced_wide := [0.0]
+	pool.on_hit = func(bolt: Dictionary, _enemy: Node3D, _point: Vector3, _part: String) -> void:
+		bolt["width_scale"] = 1.75
+	pool.on_flight = func(bolt: Dictionary, _from: Vector3, _to: Vector3) -> void:
+		synced_wide[0] = float(bolt.get("width_scale", 0.0))
+	pool.fire(pierce_bolt)
+	for _tick in 12:
+		if pool.live() < 1:
+			break
+		pool.step(1.0 / 60.0, space, [target])
+	_t.near("on_hit callback mutation to width_scale syncs back into BoltRecord", float(synced_wide[0]), 1.75, 0.001)
+
+	var raw_rec := Bolts.BoltRecord.new()
+	var raw_dict: Dictionary = raw_rec.as_dict()
+	_t.check("default BoltRecord.as_dict exposes chain_jumps, chain_range, chain_falloff, and kind",
+		raw_dict.has("chain_jumps") and raw_dict.has("chain_range") and raw_dict.has("chain_falloff") and raw_dict.has("kind"))
+
+	pool.free()
+	target.free()
+	child_target.free()
 
 
 func _check_motion_and_line_unions() -> void:

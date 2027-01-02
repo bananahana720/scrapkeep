@@ -643,8 +643,7 @@ class BoltRecord extends RefCounted:
 		out["knock"] = knock
 		if has_color:
 			out["color"] = color
-		if kind != "":
-			out["kind"] = kind
+		out["kind"] = kind
 		if weapon_id != "":
 			out["weapon_id"] = weapon_id
 		if has_source:
@@ -661,12 +660,9 @@ class BoltRecord extends RefCounted:
 		out["split_angle_deg"] = split_angle_deg
 		if split_knock > 0.0:
 			out["split_knock"] = split_knock
-		if chain_jumps > 0:
-			out["chain_jumps"] = chain_jumps
-		if chain_range > 0.0:
-			out["chain_range"] = chain_range
-		if chain_falloff != 1.0:
-			out["chain_falloff"] = chain_falloff
+		out["chain_jumps"] = chain_jumps
+		out["chain_range"] = chain_range
+		out["chain_falloff"] = chain_falloff
 		if has_extra_bounces:
 			out["extra_bounces"] = extra_bounces
 		if ricochet_home:
@@ -707,8 +703,7 @@ class BoltRecord extends RefCounted:
 		_dict["knock"] = knock
 		if has_color:
 			_dict["color"] = color
-		if kind != "":
-			_dict["kind"] = kind
+		_dict["kind"] = kind
 		if weapon_id != "":
 			_dict["weapon_id"] = weapon_id
 		if has_source:
@@ -753,8 +748,9 @@ class BoltRecord extends RefCounted:
 			_dict["skipped"] = true
 		if wp_pierce_used:
 			_dict["wp_pierce_used"] = true
-		if chain_jumps > 0 or _dict.has("chain_jumps"):
-			_dict["chain_jumps"] = chain_jumps
+		_dict["chain_jumps"] = chain_jumps
+		_dict["chain_range"] = chain_range
+		_dict["chain_falloff"] = chain_falloff
 		if flight is LinearFlight:
 			var lf := flight as LinearFlight
 			if lf.wave_amp > 0.0 or _dict.has("wave_amp"):
@@ -791,38 +787,39 @@ class BoltRecord extends RefCounted:
 		damage = float(_dict.get("damage", damage))
 		radius = float(_dict.get("radius", radius))
 		knock = float(_dict.get("knock", knock))
+		width_scale = float(_dict.get("width_scale", width_scale))
+		ball_tier = int(_dict.get("ball_tier", ball_tier))
+		kind = String(_dict.get("kind", kind))
+		weapon_id = String(_dict.get("weapon_id", weapon_id))
 		pierce = int(_dict.get("pierce", pierce))
+		bounces = int(_dict.get("bounces", bounces))
 		if _dict.has("extra_bounces"):
 			has_extra_bounces = true
 			extra_bounces = int(_dict["extra_bounces"])
-		if _dict.has("skip_bounces"):
-			skip_bounces = int(_dict["skip_bounces"])
-		if _dict.has("chain_jumps"):
-			chain_jumps = int(_dict["chain_jumps"])
-		if _dict.has("ricochet_home"):
-			ricochet_home = bool(_dict["ricochet_home"])
-		if _dict.has("dir"):
-			dir = _dict["dir"]
-		if _dict.has("vel_dir"):
-			vel_dir = _dict["vel_dir"]
-		if _dict.has("right"):
-			right = _dict["right"]
-		if _dict.has("up"):
-			up = _dict["up"]
-		if _dict.has("origin"):
-			origin = _dict["origin"]
-		if _dict.has("shown"):
-			shown = _dict["shown"]
+		skip_bounces = int(_dict.get("skip_bounces", skip_bounces))
+		chain_jumps = int(_dict.get("chain_jumps", chain_jumps))
+		chain_range = float(_dict.get("chain_range", chain_range))
+		chain_falloff = float(_dict.get("chain_falloff", chain_falloff))
+		ricochet_home = bool(_dict.get("ricochet_home", ricochet_home))
+		dir = _dict.get("dir", dir)
+		vel_dir = _dict.get("vel_dir", vel_dir)
+		right = _dict.get("right", right)
+		up = _dict.get("up", up)
+		origin = _dict.get("origin", origin)
+		shown = _dict.get("shown", shown)
 		if _dict.has("color"):
 			has_color = true
 			color = _dict["color"]
-		if _dict.has("bits"):
-			bits = int(_dict["bits"])
-		if _dict.has("spent"):
-			spent = int(_dict["spent"])
+		bits = int(_dict.get("bits", bits))
+		spent = int(_dict.get("spent", spent))
 		if _dict.has("source"):
 			has_source = true
 			source = String(_dict["source"])
+		if _dict.has("exclude"):
+			var ex_in: Array = _dict["exclude"]
+			exclude = []
+			for ex_val: Variant in ex_in:
+				exclude.append(int(ex_val))
 		for k: Variant in _dict:
 			if not _RECORD_KEYS.has(k):
 				extra[k] = _dict[k]
@@ -1638,6 +1635,7 @@ func _flip_boomerang_record(rec: BoltRecord) -> void:
 	rec.spent = 0
 	rec.chain_jumps = 0
 	rec.extra_bounces = 0
+	rec.has_extra_bounces = true
 	rec.skip_bounces = 0
 	if rec.railgun != null:
 		rec.railgun.active = false
