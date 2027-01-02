@@ -9,8 +9,8 @@ extends "res://tests/machine_throw_test.gd"
 
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const MachineThrow := preload("res://src/combat/machine_throw.gd")
-const BESIDE_M := 12.0
-const BESIDE := deg_to_rad(17.0)
+const BESIDE_M := 11.0
+const BESIDE := deg_to_rad(18.5)
 
 var _ready_to_send := 0
 var _taken := 0
@@ -79,11 +79,11 @@ func _sends(hz: int, moves: int, since: float) -> Dictionary:
 		if i == met + due:
 			var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(-30.0))
 			var hit := first.global_position + way * 6.0
-			var aside := way.rotated(Vector3.UP, -BESIDE)
+			var aside := way.rotated(Vector3.UP, BESIDE)
 			var beside := hit + aside * BESIDE_M
-			for at: Vector3 in [hit, beside, beside + aside.rotated(Vector3.UP, -BESIDE) * BESIDE_M]:
+			for at: Vector3 in [hit, beside, beside + aside.rotated(Vector3.UP, BESIDE) * BESIDE_M]:
 				var stands := _still(at)
-				# Else it is as strong as ever: the shot of the same press leaves it standing, the throw does not.
+				# The first is as weak as it comes, so that it ends of the throw. The others stay standing.
 				if _sturdy or ids.size() > 0:
 					stands.max_hp = 1000.0
 					stands.hp = 1000.0

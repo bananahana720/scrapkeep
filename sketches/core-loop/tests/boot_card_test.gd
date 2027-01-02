@@ -242,10 +242,9 @@ func _run() -> void:
 		await process_frame
 	_t.check("no opening plays while the card is up", is_instance_valid(hold_boot) and stage.intro_hold and not stage.intro_playing() and not stage._intro_tried)
 	var menu = hold_game.screens
-	var story: Label = menu.find_children("*", "Label", true, false).filter(func(label): return label.text == menu.said_body()).front()
 	var start := menu.button_for("start") as Button
 	_t.check("Play accepts input without covering the strike", start.visible and not start.disabled and start.modulate.a == 0.0
-		and not menu.button_for("camp").visible and not story.visible)
+		and not menu.button_for("camp").visible)
 	var stamp := hold_boot.find_child("Wordmark", true, false) as TextureRect
 	var enamel := menu.find_child("Wordmark", true, false) as TextureRect
 	var single := true
@@ -264,11 +263,11 @@ func _run() -> void:
 	menu._process(6.0)
 	var more := menu.find_child("MoreChoices", true, false) as Button
 	_t.check("the settled title invites Play and names the disclosure", not stage.deck_opening() and start.visible and start.modulate.a == 1.0
-		and not menu.button_for("camp").visible and not story.visible and more.visible and not more.disabled and more.text == "More" and more.modulate.a == 1.0)
+		and not menu.button_for("camp").visible and more.visible and not more.disabled and more.text == "More" and more.modulate.a == 1.0)
 	_t.check("the title reserves the screen from tune cards", hold_game.ctx.screen_busy.busy())
 	more.pressed.emit()
-	_t.check("more restores every choice and the story together", not more.visible and menu.button_for("camp").has_focus()
-		and menu.button_for("quit").visible and story.visible and story.modulate.a == 1.0)
+	_t.check("more restores every choice", not more.visible and menu.button_for("camp").has_focus()
+		and menu.button_for("quit").visible)
 	_t.check("expanding releases the screen", not hold_game.ctx.screen_busy.busy())
 	await process_frame
 	await process_frame

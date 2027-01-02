@@ -13,12 +13,10 @@ const DullHit := preload("res://src/presentation/dull_hit.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const ChargeHalo := preload("res://src/presentation/charge_halo.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
-const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 
 const SOFT_CAP_MPS := 60.0
@@ -35,26 +33,12 @@ const INK := Color(0.07, 0.07, 0.08)
 
 const RENDER_PRIORITY := -4
 
-const READ_SIZE := 0.46
-const STACK_LOW := 1.8
-const STACK_TOP := 3.8
-const STACK_HALF := 1.8
-const WORD_FONT_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
-const WORD_SCREEN := 0.042
-const WORD_SAFE := Vector2(0.78, 0.7)
 const CONTACT_KINDS := ["ram", "slam", "stomp"]
 const STRIKE_PINS := 3
 const STRIKE_WINDOW_S := 0.6
 
-const WORD_POOL := 4
-# The machines' own sound words, in machine_fx: a hit is told by the hit.
-const COMIC_WORDS := false
-const WORDS_ALIVE := 2
 const BEAT_GAP_S := 0.34
 const WORD_WARNING_GAP := 24.0
-const FOE_REACH_M := 25.0
-const FOE_MIN_PX := 24.0
-const MARKS_GROUP := "foe_marks"
 const FLOURISH_GROUP := "word_flourish"
 const KEEP_GROUP := "word_keep_clear"
 const ROOM_GROUP := "word_room"
@@ -77,9 +61,6 @@ static func _shader(code: String) -> Shader:
 	return shader
 
 
-const WORD_LIFE := 0.6
-const WORD_STAMP_S := 0.1
-const WORD_EXIT_S := 0.2
 const NEAR_EPSILON := 0.01
 
 const FLECKS := 96
@@ -95,8 +76,6 @@ var player
 var camera
 var vfx
 var root: Node3D
-var _word_root: Node3D
-var _word_guard: PauseGuard
 var reduced_motion: bool:
 	get: return MotionPrefs.reduced_motion
 	set(on): MotionPrefs.reduced_motion = on
@@ -110,11 +89,6 @@ var _evolutions := 0
 var _clock := 0.0
 var _warn_frame := -1
 var _warn_rects: Array[Rect2] = []
-var _fight_frame := -1
-var _fight_cache: Array[Rect2] = []
-var _rng := RandomNumberGenerator.new()
-var _font: Font
-var _words: Array = []
 var _last_beat := -1.0e9
 var _aura: MultiMeshInstance3D
 var _mote_colors: Array = []
@@ -150,19 +124,9 @@ func setup(ctx_ref, vfx_ref = null, staged := false) -> void:
 	add_to_group(ROOM_GROUP)
 	player = ctx.player
 	camera = ctx.camera
-	_rng.seed = 1717
 	root = Node3D.new()
 	root.name = "PlayerFxRoot"
 	ctx.root.add_child(root)
-	_word_root = Node3D.new()
-	_word_root.name = "Words"
-	root.add_child(_word_root)
-	_word_guard = PauseGuard.new()
-	_word_guard.root = _word_root
-	add_child(_word_guard)
-	_font = word_font()
-	for i in WORD_POOL:
-		_words.append(_make_word())
 	if staged:
 		await get_tree().process_frame
 	_build_aura()
@@ -498,9 +462,6 @@ func _beat_burst(enemy, kind: String, at: Vector3) -> void:
 
 
 func clear() -> void:
-	for w in _words:
-		w["t"] = 1.0
-		w["node"].visible = false
 	overdrive = false
 	heat = 0.0
 	_pin_times.clear()
@@ -517,53 +478,6 @@ func clear() -> void:
 		_casings.visible = false
 
 
-func _make_word() -> Dictionary:
-	var label := word_label(_font)
-	label.visible = false
-	_word_root.add_child(label)
-	return {"node": label, "t": 1.0, "id": "", "tilt": 0.0, "size": 1.0, "at": Vector3.ZERO}
-
-
-func hide_words() -> void:
-	_word_guard.hide_root()
-
-
-static func word_label(font: Font = null) -> Label3D:
-	var label := Label3D.new()
-	label.name = "SoundWord"
-	label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	label.double_sided = true
-	label.shaded = false
-	label.font_size = 96
-	label.outline_size = 22
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.outline_modulate = INK
-	label.pixel_size = 0.01
-	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	label.no_depth_test = true
-	label.render_priority = RENDER_PRIORITY
-	label.outline_render_priority = RENDER_PRIORITY - 1
-	if font != null:
-		label.font = font
-	return label
-
-
-static func word_font() -> Font:
-	return load(WORD_FONT_PATH) if ResourceLoader.exists(WORD_FONT_PATH) else null
-
-
-func candy_room() -> bool:
-	var n := 0
-	if not is_instance_valid(_machine) and is_inside_tree():
-		for other in get_tree().get_nodes_in_group(MARKS_GROUP):
-			if other != self and other.has_method("candy_alive"):
-				_machine = other
-				break
-	if is_instance_valid(_machine):
-		n += _machine.candy_alive()
-	return n < WORDS_ALIVE
-
-
 func spot_free(r: Rect2) -> bool:
 	for k in _keep_rects():
 		rect_tests += 1
@@ -572,38 +486,13 @@ func spot_free(r: Rect2) -> bool:
 	return true
 
 
-func word_gate_open(force := false) -> bool:
-	return force or (candy_room() and Density.live().band()["max"] <= 0.7)
-
-
-func live_word_rects(cam: Camera3D, exclude = null) -> Array[Rect2]:
+func live_word_rects(exclude = null) -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	if cam == null:
-		return out
-	for live_w in _words:
-		if live_w["t"] < 1.0 and live_w["node"].visible:
-			var lr := _word_rect(cam, live_w["at"], float(live_w.get("away", 1.0)) > 0.0,
-				float(live_w.get("width_px", 0.0)), float(live_w.get("size", 1.0)), live_w["node"].pixel_size)
-			if lr.has_area():
-				out.append(lr.grow(WORD_WARNING_GAP * 0.5))
 	if is_inside_tree():
-		for other in get_tree().get_nodes_in_group(MARKS_GROUP):
-			if other != self and other.has_method("word_rects"):
-				out.append_array(other.word_rects(cam))
 		for fl in get_tree().get_nodes_in_group(FLOURISH_GROUP):
 			if fl.has_method("word_rects"):
 				out.append_array(fl.word_rects(exclude))
 	return out
-
-
-func fight_avoid_rects(cam: Camera3D, foe = null) -> Array[Rect2]:
-	var avoid := _fight_rects().duplicate()
-	avoid.append_array(_keep_rects())
-	avoid.append_array(live_word_rects(cam))
-	if foe != null and cam != null:
-		for r in foe_rects(foe, cam):
-			avoid.append(r.grow(WORD_WARNING_GAP))
-	return avoid
 
 
 func flourish_spot_free(r: Rect2, word_rect := Rect2(), exclude = null) -> bool:
@@ -616,16 +505,13 @@ func flourish_spot_free(r: Rect2, word_rect := Rect2(), exclude = null) -> bool:
 		if w.intersects(r):
 			return false
 	var wr := word_rect if word_rect.has_area() else r
-	var cam: Camera3D = camera.cam if camera != null else null
-	if cam != null:
-		for lr in live_word_rects(cam, exclude):
-			rect_tests += 1
-			if lr.intersects(wr):
-				return false
+	for lr in live_word_rects(exclude):
+		rect_tests += 1
+		if lr.intersects(wr):
+			return false
 	return true
 
 
-var _machine = null
 var _keep_frame := -1
 
 
@@ -651,262 +537,12 @@ func _keep_rects() -> Array[Rect2]:
 	return _keep_cache
 
 
-func read_word(text: String, foe: Node3D, color: Color) -> bool:
-	if text == "" or root == null or not root.is_inside_tree() or camera == null or camera.cam == null or ScreenCards.quiet(root.get_tree()):
-		return false
-	var cam: Camera3D = camera.cam
-	var body := foe_rect(foe, cam)
-	if not body.has_area():
-		return false
-	var slot := _free_slot()
-	if slot["t"] < 1.0:
-		return false
-	var label: Label3D = slot["node"]
-	var width_px := _text_px(label, text)
-	var tall := READ_SIZE * WORD_SCREEN * cam.get_viewport().get_visible_rect().size.y
-	var wide := width_px * label.pixel_size * tall / 0.7
-	var gap := WORD_WARNING_GAP + 1.0
-	var depth := maxf(-(cam.global_transform.affine_inverse() * foe.global_position).z, cam.near + 0.1)
-	var stack := stack_rect(foe, cam)
-	var whole := body.merge(stack) if stack.has_area() else body
-	var spots: Array = []
-	for s in [[Vector2(body.end.x + gap, body.get_center().y), true], [Vector2(body.position.x - gap, body.get_center().y), false],
-			[Vector2(whole.get_center().x - wide * 0.5, whole.position.y - gap - tall * 0.6), true]]:
-		spots.append([cam.project_position(s[0], depth), s[1]])
-	var avoid := _warnings().duplicate()
-	avoid.append_array(_keep_rects())
-	avoid.append(body.grow(WORD_WARNING_GAP))
-	if stack.has_area():
-		avoid.append(stack.grow(WORD_WARNING_GAP))
-	var pick := _pick_spot(cam, spots, width_px, READ_SIZE, label.pixel_size, avoid)
-	if pick < 0:
-		spawned["word_held"] = spawned.get("word_held", 0) + 1
-		return false
-	_stamp_word(slot, "read", text, spots[pick][0], spots[pick][1], width_px, READ_SIZE, color)
-	return true
-
-
-static func stack_rect(foe: Node3D, cam: Camera3D) -> Rect2:
-	var low := foe.global_position + Vector3.UP * STACK_LOW
-	var high := foe.global_position + Vector3.UP * STACK_TOP
-	if cam.is_position_behind(low) or cam.is_position_behind(high):
-		return Rect2()
-	var side := cam.global_basis.x * STACK_HALF
-	var span := Rect2(cam.unproject_position(low), Vector2.ZERO)
-	for p in [low - side, low + side, high - side, high + side]:
-		span = span.expand(cam.unproject_position(p))
-	return span
-
-
-func _marked(foe) -> bool:
-	if foe == null or not is_instance_valid(foe) or get_tree() == null:
-		return false
-	for owner_node in get_tree().get_nodes_in_group(MARKS_GROUP):
-		if owner_node.marked(foe):
-			return true
-	return false
-
-
-func _free_slot() -> Dictionary:
-	for w in _words:
-		if w["t"] >= 1.0:
-			return w
-	return _words[0]
-
-
-static func _text_px(label: Label3D, text: String) -> float:
-	var font: Font = label.font if label.font != null else ThemeDB.fallback_font
-	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x
-
-
-static func _pick_spot(cam: Camera3D, spots: Array, width_px: float, size: float, pixel_size: float, avoid: Array[Rect2]) -> int:
-	var view := cam.get_viewport().get_visible_rect().size
-	var safe := Rect2(view * 0.5 * (Vector2.ONE - WORD_SAFE), view * WORD_SAFE)
-	var rects: Array[Rect2] = []
-	for s in spots:
-		var r := _word_rect(cam, s[0], s[1], width_px, size, pixel_size)
-		rects.append(r if safe.encloses(r) else Rect2())
-	return word_spot(rects, avoid)
-
-
-func _stamp_word(slot: Dictionary, id: String, text: String, at: Vector3, right: bool, width_px: float, size: float, tint: Color) -> void:
-	var label: Label3D = slot["node"]
-	label.text = text
-	label.modulate = tint
-	slot["away"] = 1.0 if right else -1.0
-	slot["width_px"] = width_px
-	slot["t"] = 0.0
-	slot["id"] = id
-	slot["at"] = at
-	slot["tilt"] = _rng.randf_range(-0.2, 0.2)
-	slot["size"] = size
-	label.visible = true
-	_draw_word(slot)
-	spawned["word_" + id] = spawned.get("word_" + id, 0) + 1
-
-
 func _warnings() -> Array[Rect2]:
 	var frame := Engine.get_process_frames()
 	if frame != _warn_frame:
 		_warn_frame = frame
 		_warn_rects = warning_rects(get_tree(), camera.cam if camera != null else null, WORD_WARNING_GAP)
 	return _warn_rects
-
-
-func _fight_rects() -> Array[Rect2]:
-	var frame := Engine.get_process_frames()
-	if frame == _fight_frame:
-		return _fight_cache
-	_fight_frame = frame
-	spawned["fight_refresh"] = spawned.get("fight_refresh", 0) + 1
-	_fight_cache = _warnings().duplicate()
-	var cam: Camera3D = camera.cam if camera != null else null
-	if cam == null:
-		return _fight_cache
-	var view := cam.get_viewport().get_visible_rect()
-	var focal := view.size.y * 0.5 / tan(deg_to_rad(cam.fov) * 0.5)
-	var forward := -cam.global_transform.basis.z
-	for node in get_tree().get_nodes_in_group("enemy"):
-		if not (node is Node3D) or not node.is_visible_in_tree():
-			continue
-		var depth: float = (node.global_position - cam.global_position).dot(forward)
-		if depth < -FOE_REACH_M:
-			continue
-		if depth > cam.near:
-			var reach: float = FOE_REACH_M * focal / depth
-			if not view.grow(reach).has_point(cam.unproject_position(node.global_position)):
-				continue
-		var bodies := foe_rects(node, cam)
-		if bodies.is_empty():
-			continue
-		var whole := bodies[0]
-		for r in bodies:
-			whole = whole.merge(r)
-		var marks := stack_rect(node, cam) if _marked(node) else Rect2()
-		if maxf(whole.size.x, whole.size.y) < FOE_MIN_PX and not marks.has_area():
-			continue
-		for r in bodies:
-			_add_avoid(r)
-		if marks.has_area():
-			_add_avoid(marks)
-	for layer in get_tree().get_nodes_in_group(DamageNumbers.GROUP):
-		for r in layer.path_rects():
-			_add_avoid(r)
-	return _fight_cache
-
-
-func _add_avoid(r: Rect2) -> void:
-	_fight_cache.append(r.grow(WORD_WARNING_GAP))
-
-
-static func word_spot(spots: Array[Rect2], avoid: Array[Rect2]) -> int:
-	for i in spots.size():
-		if not spots[i].has_area():
-			continue
-		var clear := true
-		for r in avoid:
-			rect_tests += 1
-			if r.intersects(spots[i]):
-				clear = false
-				break
-		if clear:
-			return i
-	return -1
-
-
-static func foe_rects(foe, cam: Camera3D) -> Array[Rect2]:
-	var out: Array[Rect2] = []
-	if foe == null or not is_instance_valid(foe) or not foe.is_inside_tree() or cam == null:
-		return out
-	if foe.has_method("screen_bound_boxes"):
-		for pair in foe.screen_bound_boxes():
-			var r := _view_rect(_box_points(pair[0], pair[1], cam), cam)
-			if r.has_area():
-				out.append(r)
-		if not out.is_empty():
-			return out
-	var merged := [AABB(), false]
-	_merge_meshes(foe, merged)
-	if merged[1]:
-		var r := _view_rect(_box_points(Transform3D.IDENTITY, merged[0], cam), cam)
-		if r.has_area():
-			out.append(r)
-	return out
-
-
-static func foe_rect(foe, cam: Camera3D) -> Rect2:
-	var rects := foe_rects(foe, cam)
-	if rects.is_empty():
-		return Rect2()
-	var out := rects[0]
-	for r in rects:
-		out = out.merge(r)
-	return out
-
-
-static func _word_rect(cam: Camera3D, at: Vector3, right: bool, width_px: float, size: float, pixel_size: float) -> Rect2:
-	if cam.is_position_behind(at):
-		return Rect2()
-	var view_h := cam.get_viewport().get_visible_rect().size.y
-	var tall := size * WORD_SCREEN * view_h
-	var wide := width_px * pixel_size * tall / 0.7
-	var p := cam.unproject_position(at)
-	return Rect2(Vector2(p.x if right else p.x - wide, p.y - tall * 0.6), Vector2(wide, tall * 1.2))
-
-
-static func _half_height(cam: Camera3D, at: Vector3) -> float:
-	var depth := maxf(0.5, -(cam.global_transform.affine_inverse() * at).z)
-	return depth * tan(deg_to_rad(cam.fov) * 0.5)
-
-
-static func _in_safe_area(cam: Camera3D, at: Vector3, margin := Vector2.ZERO) -> Vector3:
-	if cam.is_position_behind(at):
-		return at
-	var view := cam.get_viewport().get_visible_rect().size
-	var p := cam.unproject_position(at)
-	var centre := view * 0.5
-	var reach := (view * 0.5 * WORD_SAFE - margin).max(Vector2.ZERO)
-	var clamped := Vector2(clampf(p.x, centre.x - reach.x, centre.x + reach.x), clampf(p.y, centre.y - reach.y, centre.y + reach.y))
-	if clamped.is_equal_approx(p):
-		return at
-	var depth := -(cam.global_transform.affine_inverse() * at).z
-	return cam.project_position(clamped, depth)
-
-
-func _draw_word(slot: Dictionary) -> void:
-	var label: Label3D = slot["node"]
-	var t: float = slot["t"] * WORD_LIFE
-	var size: float = slot["size"]
-	var scale := 1.0
-	var slide := 0.0
-	var alpha := 1.0
-	if not reduced_motion:
-		if t < WORD_STAMP_S * 0.5:
-			scale = lerpf(1.7, 0.9, t / (WORD_STAMP_S * 0.5))
-		elif t < WORD_STAMP_S:
-			scale = lerpf(0.9, 1.0, (t - WORD_STAMP_S * 0.5) / (WORD_STAMP_S * 0.5))
-	var exit_from := WORD_LIFE - WORD_EXIT_S
-	if t > exit_from:
-		var u := (t - exit_from) / WORD_EXIT_S
-		alpha = 1.0 - u
-		slide = 0.0 if reduced_motion else u * u * 1.4
-	var basis := Basis.IDENTITY
-	var at: Vector3 = slot["at"]
-	var metres := size
-	if camera != null and camera.cam != null:
-		var cam: Camera3D = camera.cam
-		basis = cam.global_basis
-		var half := _half_height(cam, at)
-		metres = size * WORD_SCREEN * half * 2.0
-		var width_m: float = float(slot.get("width_px", 0.0)) * label.pixel_size * metres / 0.7
-		at += basis.x * float(slot.get("away", 1.0)) * width_m * 0.5
-		var px_per_m := cam.get_viewport().get_visible_rect().size.y / (2.0 * half)
-		at = _in_safe_area(cam, at, Vector2(width_m * 0.5, metres * 0.6) * px_per_m)
-		at += (basis.x + basis.y) * slide * half * 0.25
-	basis = basis * Basis(Vector3.BACK, slot["tilt"])
-	label.global_transform = Transform3D(basis.scaled(Vector3.ONE * metres * scale / 0.7), at)
-	label.modulate.a = FlashGuard.info(alpha)
-	label.outline_modulate = Color(INK.r, INK.g, INK.b, alpha)
 
 
 static func warning_rects(tree: SceneTree, cam: Camera3D, margin: float, use_bounds := true) -> Array[Rect2]:
@@ -980,26 +616,6 @@ static func _box_points(xf: Transform3D, box: AABB, cam: Camera3D) -> PackedVect
 			var t: float = (plane - depths[c]) / (depths[other] - depths[c])
 			points.append(cam.unproject_position(corners[c].lerp(corners[other], t)))
 	return points
-
-
-static func _view_rect(points: PackedVector2Array, cam: Camera3D) -> Rect2:
-	if points.is_empty():
-		return Rect2()
-	var view := cam.get_viewport().get_visible_rect()
-	var hull := Geometry2D.convex_hull(points)
-	if hull.size() < 4:
-		var bounds := Rect2(points[0], Vector2.ZERO)
-		for q in points:
-			bounds = bounds.expand(q)
-		return bounds.intersection(view)
-	var frame := PackedVector2Array([view.position, Vector2(view.end.x, view.position.y), view.end, Vector2(view.position.x, view.end.y)])
-	var out := Rect2()
-	var first := true
-	for poly in Geometry2D.intersect_polygons(hull, frame):
-		for q in poly:
-			out = Rect2(q, Vector2.ZERO) if first else out.expand(q)
-			first = false
-	return out
 
 
 static func _grow_span(span: Array, at: Vector2) -> void:
@@ -1908,32 +1524,8 @@ func _process(delta: float) -> void:
 	if _might_wait <= 0.0:
 		_might_wait = MIGHT_REFRESH_S
 		refresh_might()
-	for w in _words:
-		if w["t"] >= 1.0:
-			continue
-		w["t"] = minf(1.0, w["t"] + delta / WORD_LIFE)
-		if w["t"] >= 1.0:
-			w["node"].visible = false
-		else:
-			_draw_word(w)
 	_draw_aura(delta)
 	_draw_dunk_glow()
 	_draw_overdrive(delta)
 	_draw_carve()
 	_draw_weapon_fx(delta)
-
-
-class PauseGuard extends Node:
-	var root: Node3D
-	var _hidden := false
-
-	func _init() -> void:
-		process_mode = Node.PROCESS_MODE_ALWAYS
-
-	func hide_root() -> void:
-		_hidden = true
-		root.visible = false
-
-	func _process(_delta: float) -> void:
-		if root != null and is_instance_valid(root):
-			root.visible = not _hidden and not get_tree().paused

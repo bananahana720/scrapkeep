@@ -37,8 +37,11 @@ const WARDEN_BODIES := {
 	"swarm": {"body": "res://assets/models/warden_swarm.glb", "kits": ["res://assets/models/warden_swarm_kit_drones.glb"],
 		"point": "WeakPoint", "hang": "Suspension", "grips": ["Grip0", "Grip1", "Grip2"],
 		"shed_rings": ["Ring5", "Ring4", "Ring3", "Ring2"]},
-	"mind": {"body": "res://assets/models/warden_mind.glb", "kits": [], "point": "WeakPoint"},
+	"mind": {"body": "res://assets/models/warden_mind.glb", "kits": [], "point": "WeakPoint", "loses_fingers": true},
 }
+const PoseEase := preload("res://src/presentation/pose_ease.gd")
+const WARDEN_AGAIN_S := 0.2
+const WARDEN_STEADY := ["idle", "active", "glide"]
 const WARDEN_BODY_BLENDS := {
 	"reactor": {"idle": 1.0, "pulse_warn": 0.5, "pulse": 0.1, "active": 0.5, "chunk_lost": 0.8, "chunk_lost_1": 0.8,
 		"chunk_lost_2": 0.8, "chunk_lost_3": 0.8, "shrug": 0.2, "gates_open": 0.3, "pour": 0.3, "final_quiet": 2.0},
@@ -98,6 +101,8 @@ const WardenMind := preload("res://src/combat/warden_mind.gd")
 const MindGestures := preload("res://src/presentation/mind_gestures.gd")
 const MIND_LENS_BONES := ["Lens", "LensIris", "SmallLens0", "SmallLens1", "SmallLens2", "SmallLens3", "SmallLens4"]
 const MIND_EASE_S := 0.3
+# A finger the ball strikes breaks at this joint, and its root stays on him.
+const TORN_FROM := "Finger%s_1"
 const MIND_FLIGHT_CLIPS := ["takeoff", "glide", "land", "knocked_down"]
 const MANTLE_MOUNTS := {
 	"MountBody": "Body", "MountVent0": "Vent0", "MountVent1": "Vent1", "MountVent2": "Vent2",
@@ -117,6 +122,7 @@ const MechaMotion := preload("res://src/presentation/mecha_motion.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
+const WeaponRecoil := preload("res://src/presentation/weapon_recoil.gd")
 const WeaponRigFx := preload("res://src/presentation/weapon_rig_fx.gd")
 const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
 const COCKPIT_CONTROLS := {"yoke": "YokeRig", "gauges": "GaugeCluster", "throttle": "ThrottleLever", "pedal_l": "PedalL", "pedal_r": "PedalR"}
@@ -2494,6 +2500,19 @@ static func bind_cockpit(live: SkeletonModifier3D, pod: Node3D) -> void:
 	live.bind_cockpit_controls(controls)
 
 
+## The face answers every shot alike. The body takes it as that weapon pushes.
+func pilot_shot(weapon: String, from: Vector3, to: Vector3) -> void:
+	var fleet: Object = _combat_cached if is_instance_valid(_combat_cached) else null
+	var last: Dictionary = fleet.get("last_shot") if fleet != null and "last_shot" in fleet else {}
+	var power := WeaponRecoil.strength(String(last.get("kind", "plain")))
+	for rec: Dictionary in _players.values():
+		var live: PilotLiveliness = rec.get("liveliness")
+		if is_instance_valid(live):
+			live.trigger_shot(weapon, to - from, power)
+		if is_instance_valid(rec.get("pilot")):
+			var _seen := PilotReactions.drive_reaction(rec["pilot"], "shot_fired", String(rec.get("class", "")))
+
+
 func pilot_impulse(event: String) -> int:
 	var moved := 0
 	for rec in _players.values():
@@ -3419,6 +3438,10 @@ func _dress_warden_body(warden) -> void:
 			rec.pieces = _loose_arcs(rec.skeleton, rec.materials.ancient_enamel, rec.zinc)
 			for piece: Dictionary in rec.pieces:
 				WonPieces.stand_ready(piece.mesh, warden)
+	elif "loses_fingers" in WARDEN_BODIES[kind] and rec.skeleton != null:
+		rec.pieces = _loose_fingers(rec.skeleton, rec.materials.ancient_enamel)
+		for piece: Dictionary in rec.pieces:
+			WonPieces.stand_ready(piece.mesh, warden)
 	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
 	_play_body(rec, ["idle"])
@@ -3557,10 +3580,10 @@ func _set_bone_pose(skel: Skeleton3D, bone: int, entry: Dictionary) -> void:
 
 func _play_body(rec: Dictionary, clips: Array, backwards := false) -> void:
 	rec.queue = clips.slice(1)
-	_start_body_clip(rec, String(clips[0]), backwards)
+	start_body_clip(rec, String(clips[0]), backwards)
 
 
-func _start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void:
+func start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void:
 	var blend: float = WARDEN_BODY_BLENDS[rec.body_kind].get(clip, -1.0)
 	for p in rec.players:
 		var player := p as AnimationPlayer
@@ -3569,8 +3592,12 @@ func _start_body_clip(rec: Dictionary, clip: String, backwards := false) -> void
 			continue
 		if backwards:
 			player.play_backwards(clip, blend)
-		else:
-			player.play(clip, blend)
+			continue
+		# Told twice while it runs, Godot plays on: the second hit would show nothing. How he stands and works may go on.
+		if player.is_playing() and player.current_animation == clip and not clip in WARDEN_STEADY:
+			PoseEase.again(player, clip, WARDEN_AGAIN_S)
+			continue
+		player.play(clip, blend)
 
 
 func _body_clip_finished(clip: StringName, id: int) -> void:
@@ -3578,14 +3605,14 @@ func _body_clip_finished(clip: StringName, id: int) -> void:
 	if rec.is_empty():
 		return
 	if not rec.queue.is_empty():
-		_start_body_clip(rec, String(rec.queue.pop_front()))
+		start_body_clip(rec, String(rec.queue.pop_front()))
 		return
 	if _fallen_wardens.has(id):
 		rec.over = true
 		return
 	if rec.final or (String(clip) == "grip_falter" and rec.warden.staggered()):
 		return
-	_start_body_clip(rec, "idle")
+	start_body_clip(rec, "idle")
 
 
 func _update_warden_body(rec: Dictionary) -> void:
@@ -3784,6 +3811,10 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 			var player: AnimationPlayer = rec.players[0]
 			if player.has_animation(clip):
 				entry = {"pose": _clip_end_pose(player.get_animation(clip), rec.skeleton, bones)}
+			if rec.has("pieces") and _at_ball(rec.warden):
+				var torn_from: Skeleton3D = rec.skeleton
+				entry["torn"] = torn_from.find_bone(TORN_FROM % digit)
+				_fly_piece(rec.warden, rec.pieces[n - 1])
 			rec.dark.append(finger.seam)
 	entry["clip"] = clip
 	rec.lost.append(entry)
@@ -3799,14 +3830,7 @@ func _body_chunk(rec: Dictionary, n: int) -> void:
 # Of every ring he can lose, the cells that fly on with the ball. Cut while he hangs there, so no blow waits for it.
 func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D, zinc: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var view: MeshInstance3D = null
-	for part: MeshInstance3D in skel.find_children("*", "MeshInstance3D", false, false):
-		if part.skin != null:
-			view = part
-	var coat := WonPieces.coat_of(enamel, LOOSE_M)
-	coat.emission = Palette.LEDGER_CREAM
-	PaintKeep.hold(coat)
-	var worn := {enamel: coat}
+	var worn := {enamel: _loose_coat(enamel)}
 	for ring: String in WARDEN_BODIES.swarm.shed_rings:
 		var bones: Array[String] = []
 		var spots := PackedVector3Array()
@@ -3817,19 +3841,50 @@ func _loose_arcs(skel: Skeleton3D, enamel: StandardMaterial3D, zinc: bool) -> Ar
 			faces += spots[-1].slide(Vector3.UP)
 			for part in skel.get_bone_children(cell):
 				bones.append(skel.get_bone_name(part))
-		var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat, zinc)
-		var lamps := {}
-		for i in mesh.get_surface_count():
-			var lamp := mesh.surface_get_material(i) as StandardMaterial3D
-			if lamp == null or lamp == coat:
-				continue
-			if not worn.has(lamp):
-				worn[lamp] = WonPieces.coat_of(lamp, LOOSE_M)
-				PaintKeep.hold(worn[lamp])
-			mesh.surface_set_material(i, worn[lamp])
-			lamps[lamp] = worn[lamp]
-		out.append({"mesh": mesh, "coat": coat, "faces": faces, "lamps": lamps})
+		out.append(_loose_piece(skel, bones, spots, faces, enamel, worn, zinc))
 	return out
+
+
+# Of each finger the hand can lose, in the order he loses them, what breaks off at the joint.
+func _loose_fingers(skel: Skeleton3D, enamel: StandardMaterial3D) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var worn := {enamel: _loose_coat(enamel)}
+	for finger: Dictionary in MIND_CHUNK_FINGERS:
+		var joint := skel.find_bone(TORN_FROM % String(finger.seam).right(1))
+		var bones: Array[String] = [skel.get_bone_name(joint)]
+		for tip in skel.get_bone_children(joint):
+			bones.append(skel.get_bone_name(tip))
+		# It lies across the picture, so that it turns over end over end.
+		out.append(_loose_piece(skel, bones, PackedVector3Array(), Vector3.RIGHT, enamel, worn, false))
+	return out
+
+
+static func _loose_coat(enamel: StandardMaterial3D) -> StandardMaterial3D:
+	var coat := WonPieces.coat_of(enamel, LOOSE_M)
+	coat.emission = Palette.LEDGER_CREAM
+	PaintKeep.hold(coat)
+	return coat
+
+
+# `worn`: for each of his paints the copy that his loose pieces wear. It grows with what a piece needs.
+static func _loose_piece(skel: Skeleton3D, bones: Array[String], spots: PackedVector3Array, faces: Vector3, enamel: StandardMaterial3D, worn: Dictionary, zinc: bool) -> Dictionary:
+	var view: MeshInstance3D = null
+	for part: MeshInstance3D in skel.find_children("*", "MeshInstance3D", false, false):
+		if part.skin != null:
+			view = part
+	var coat: StandardMaterial3D = worn[enamel]
+	var mesh := WonPieces.cut(view, skel, bones, spots, enamel, coat, zinc)
+	var lamps := {}
+	for i in mesh.get_surface_count():
+		var lamp := mesh.surface_get_material(i) as StandardMaterial3D
+		if lamp == null or lamp == coat:
+			continue
+		if not worn.has(lamp):
+			worn[lamp] = WonPieces.coat_of(lamp, LOOSE_M)
+			PaintKeep.hold(worn[lamp])
+		mesh.surface_set_material(i, worn[lamp])
+		lamps[lamp] = worn[lamp]
+	return {"mesh": mesh, "coat": coat, "faces": faces, "lamps": lamps}
 
 
 # Whether the ball is at him. The pit's Warden can lose a piece to the hook or to his own fall, far from the ball: nothing
@@ -3895,6 +3950,7 @@ func _hold_body(id: int) -> void:
 			_seams_out(rec)
 		"mind":
 			_hold_mind(rec, current, falling)
+			_keep_torn(rec)
 
 
 # The wreck of the zinc Warden keeps the cells he wore, where the clip would throw them all off; a few tear away (_throw_cells).
@@ -3960,6 +4016,14 @@ func _seams_out(rec: Dictionary) -> void:
 	for i in lamps.size():
 		if rec.lain * lamps.size() >= HIVE_LAMPS_OUT_S * i:
 			rec.skeleton.set_bone_pose_scale(lamps[i], Vector3.ZERO)
+
+
+# What is torn off stays off, whatever his clips and his signs do with the finger.
+func _keep_torn(rec: Dictionary) -> void:
+	var skel: Skeleton3D = rec.skeleton
+	for entry: Dictionary in rec.lost:
+		if entry.has("torn"):
+			skel.set_bone_pose_scale(entry.torn, Vector3.ZERO)
 
 
 func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:

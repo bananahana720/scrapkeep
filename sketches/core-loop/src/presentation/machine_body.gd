@@ -5,6 +5,7 @@ extends Node3D
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
+const Spring := preload("res://src/core/spring.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ContactHold := preload("res://src/core/contact_hold.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
@@ -14,7 +15,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "line_cutter", "kite_drone", "anchor_crew"]
+const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw", "tail_loader", "toller", "pourer", "powder_car", "line_cutter", "kite_drone", "anchor_crew", "gap_net"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
@@ -43,8 +44,8 @@ const SWING_FADE := 16.0
 const LATE_TICKS := 2.5
 const TOUCHES_M := 0.12
 # How late a part is follows from what it hangs on, but for these: the teeth close after the screw is up, and a jib far
-# ahead of its hook would drag it through the ground.
-const LATE := {"BurrowTeethL": 1.0, "BurrowTeethR": 1.0, "HookerDavit": 0.8}
+# ahead of its hook would drag it through the ground. The kite strikes with its iron; its tail only trails.
+const LATE := {"KiteIron": 1.0, "BurrowTeethL": 1.0, "BurrowTeethR": 1.0, "HookerDavit": 0.8}
 const MOVES := Vector2(0.01, 0.02)
 # What this one carries is real: the fight steers by the drawn roof and drops it from there. It moves in one piece.
 const IN_ONE := ["prop_crew"]
@@ -66,8 +67,8 @@ const FLAIL := 0.24
 const FREE_SPIN := 9.0
 # A dent: how wide in radii of the machine, how deep in shares of its width, how much wider after a second blow, and how
 # crooked the head sits after it. `sheet`: the least size of a part that takes one, in shares of the biggest.
-# What is thrown, and the collar in the sand that a digger comes out of.
-const NO_SHEET := [LOAD, "BurrowMarker"]
+# What is thrown, the collar in the sand that a digger comes out of, and arms of timber.
+const NO_SHEET := [LOAD, "BurrowMarker", "Part_ArmL", "Part_ArmR"]
 # These stand on a flat deck, and the wheels stand out from its corners: up to this height the metal keeps its shape.
 const DECK := {"foreman": 0.6}
 # Where no big sheet comes off by itself, the body itself gives way.
@@ -82,7 +83,8 @@ const WAITS := {
 	"lobber": {"puffs": true, "parts": {"LobberArm": [Vector3.BACK, 4.5, 4.4], "LobberBucket": [Vector3.BACK, -3.0, 4.4]}},
 	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 9.0, 6.2], "DispatcherMouth": [Vector3.BACK, 4.0, 3.1]}},
 	"tail_loader": {"puffs": true, "parts": {"ClawL": [Vector3.RIGHT, 7.0, 2.6], "ClawR": [Vector3.RIGHT, -7.0, 2.6], "Spout": [Vector3.UP, 5.0, 3.9]}},
-	"anchor_crew": {"puffs": true, "parts": {"AnchorMast": [Vector3.BACK, 1.5, 5.6]}},
+	"anchor_crew": {"puffs": true, "parts": {"AnchorMast": [Vector3(0.9285, 0.0, -0.3714), 1.5, 5.6]}},
+	"gap_net": {"puffs": true, "parts": {"NetArmL": [Vector3.UP, 3.0, 4.6], "NetArmR": [Vector3.UP, -3.0, 4.6]}},
 	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 2.5, 5.2]}},
 	"drill_crew": {"puffs": true, "parts": {"DrillBit": [Vector3.UP, 2.5, 4.8]}},
 	"prop_crew": {"puffs": true, "parts": {"PropCanopy": [Vector3.BACK, 2.0, 5.6]}},
@@ -91,7 +93,9 @@ const WAITS := {
 # on until it lands. So they wind up by the warning alone, and hold the blow for as long as it flies.
 const OUTLASTS_WARNING := ["line_cutter", "kite_drone"]
 # This turns ever faster while it winds up, up to so many radians per second.
-const SPINS_UP := {"line_cutter": "CutterDisc"}
+const SPINS_UP := {"line_cutter": "CutterDisc", "gap_net": "NetFlywheel"}
+# This one runs on at full speed through the blow, then down to a stop in so many seconds.
+const RUNS_ON := {"gap_net": 1.6}
 const SPIN_TOP := 26.0
 # What hangs on the wind: its wings beat a little and its tail runs in a wave, but not in a blow.
 const SAILS := {"kite_drone": {"wing": "KiteWing", "tail": "KiteTail"}}
@@ -147,6 +151,9 @@ const LAMP_RATE := Vector2(14.0, 5.0)
 const SWING_AT := 0.86
 const LEAN := 0.022
 const LEAN_MAX := 0.16
+# The hardest push it feels, in metres a second each second, and the most speed that one tick can take or give.
+const PUSH_MAX := 30.0
+const JERK_MAX := PUSH_MAX / 90.0
 const TREMBLE := 0.010
 const STRAIN := 0.045
 const STRAIN_LIFT := 0.1
@@ -268,6 +275,8 @@ var _lean := Vector2.ZERO
 # How far it lies over in a turn, told by one that flies.
 var bank := 0.0
 var _spin := 0.0
+# How fast that runs, 0 to 1, for one that runs on after the blow.
+var _run := 0.0
 # How far what hangs from it has gone round, how fast that swings, and how it lags fore and aft.
 var _whirl := 0.0
 var _whirl_speed := 0.0
@@ -281,6 +290,7 @@ var _tug := 0.0
 # So far its drum has turned, in radians, told by whoever pays out the chain.
 var reeled := 0.0
 var _lean_speed := Vector2.ZERO
+var _push_room := JERK_MAX
 # How much of its waiting it shows, 0 to 1.
 var _waits := 0.0
 var _chip := -1.0
@@ -697,6 +707,7 @@ func settle() -> void:
 	_lean = Vector2.ZERO
 	bank = 0.0
 	_spin = 0.0
+	_run = 0.0
 	_whirl = 0.0
 	_whirl_speed = 0.0
 	_lag = 0.0
@@ -706,6 +717,7 @@ func settle() -> void:
 	_tug = 0.0
 	reeled = 0.0
 	_lean_speed = Vector2.ZERO
+	_push_room = JERK_MAX
 	_waits = 0.0
 	_load = 1.0
 	_throws_at = 1.0
@@ -934,7 +946,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_tick = delta
 	_stand_on_ground(delta)
-	_travel(delta)
+	travel(delta)
 	var next := _choose(delta)
 	if next != _pose:
 		# A warning that ends out of the blue has no blow under way: that starts from where the machine is drawn.
@@ -959,7 +971,12 @@ func _physics_process(delta: float) -> void:
 	_keep_time(delta)
 	_aim()
 	if SPINS_UP.has(kind):
-		_spin = fposmod(_spin + SPIN_TOP * _warned() * delta * EnemyMotion.motion_scale, TAU) if _pose == "windup" else 0.0
+		if RUNS_ON.has(kind):
+			var wanted := _warned() if _pose == "windup" else (1.0 if _pose == "strike" else 0.0)
+			_run = maxf(wanted, _run - delta / float(RUNS_ON[kind]))
+			_spin = fposmod(_spin + SPIN_TOP * _run * delta * EnemyMotion.motion_scale, TAU)
+		else:
+			_spin = fposmod(_spin + SPIN_TOP * _warned() * delta * EnemyMotion.motion_scale, TAU) if _pose == "windup" else 0.0
 	if WHIRLS.has(kind):
 		_swing(delta)
 	_wait(delta)
@@ -1325,7 +1342,7 @@ func _aim() -> void:
 
 
 # Wheels turn with the ground they cover. The body leans back when it pulls away and nods when it stops.
-func _travel(delta: float) -> void:
+func travel(delta: float) -> void:
 	var at := enemy.global_position
 	if _last_at == Vector3.INF or delta <= 0.0:
 		_last_at = at
@@ -1343,12 +1360,23 @@ func _travel(delta: float) -> void:
 			var turned: float = FREE_SPIN * delta if free else step.z / _row.rolls[i]
 			_wheels[i] = fposmod(_wheels[i] + turned, TAU)
 	var speed := -step.z / delta
-	var push := clampf((speed - _speed) / delta, -30.0, 30.0) if _last_at != Vector3.INF else 0.0
+	# A stop within one tick pushes as hard at every frame rate.
+	_push_room = minf(_push_room + PUSH_MAX * delta, JERK_MAX)
+	var change := clampf(speed - _speed, -_push_room, _push_room)
+	_push_room -= absf(change)
+	var push := change / delta
 	_speed = speed
 	var sway := EnemyMotion.motion_scale
 	var want := Vector2(push * LEAN, 0.0) * sway
-	_lean_speed += ((want - _lean) * TURN_SPRING - _lean_speed * (SPRUNG_DAMP if _sprung_bone >= 0 else TURN_DAMP)) * minf(delta, 1.0 / 30.0)
-	_lean = (_lean + _lean_speed * delta).limit_length(LEAN_MAX)
+	var swing := Spring.over(TURN_SPRING, SPRUNG_DAMP if _sprung_bone >= 0 else TURN_DAMP, delta)
+	var gap := _lean - want
+	_lean = (want + gap * swing.x + _lean_speed * swing.y).limit_length(LEAN_MAX)
+	_lean_speed = gap * swing.z + _lean_speed * swing.w
+
+
+# How far it leans on its springs, forward and sideways, in radians.
+func leaning() -> Vector2:
+	return _lean
 
 
 # How fast it is drawn driving, forward.

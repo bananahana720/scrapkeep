@@ -1307,6 +1307,19 @@ func _whole_from(eye: Vector3, ball: Vector3) -> bool:
 	return absf(local.y) + ROOM_BALL_R < -local.z * tan(deg_to_rad(cam.fov) * 0.5)
 
 
+# Whether nothing solid stands between the lens and the ball, its sides and its top. Where it does, the drawn rock opens there.
+func sees_ball() -> bool:
+	if target == null:
+		return false
+	@warning_ignore("unsafe_method_access")
+	var ball: Vector3 = target.shown_position()
+	var aside := cam.global_basis.x * ROOM_BALL_R * 1.1
+	for at: Vector3 in [ball, ball + aside, ball - aside, ball + cam.global_basis.y * ROOM_BALL_R * 1.1]:
+		if not _sees(cam.global_position, at):
+			return false
+	return true
+
+
 func _sees(at: Vector3, ball: Vector3) -> bool:
 	_floor_ray.from = ball
 	_floor_ray.to = at

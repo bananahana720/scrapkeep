@@ -6,7 +6,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 
 
-const SITES := ["pop_glyph", "ring_glyph", "enemy_hit", "word"]
+const SITES := ["pop_glyph", "ring_glyph", "enemy_hit"]
 const SETTLE_FRAMES := 10
 const FLASH_LINE := 3.0
 const FLASH_DELTA := 0.05
@@ -144,8 +144,6 @@ func _fire(site: String) -> void:
 		"enemy_hit":
 			_enemy.flash()
 			_enemy._update_flash(0.0)
-		"word":
-			_game.presentation.machine_fx.word("KLANG", _ahead(5.0) + Vector3.UP * 2.0, Color(1.0, 0.85, 0.4), true, 2.0)
 
 
 func _calm(site: String) -> void:

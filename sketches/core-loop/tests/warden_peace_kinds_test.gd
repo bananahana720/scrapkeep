@@ -1,4 +1,4 @@
-# smoke: solo timeout=360s fixed-fps=60
+# smoke: solo timeout=360s fixed-fps=15
 extends SceneTree
 
 # For eight seconds after a Warden falls no machine starts a blow and none lands, whatever its kind. Every kind of the

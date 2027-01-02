@@ -1,4 +1,4 @@
-# smoke: solo
+# smoke: solo fixed-fps=15
 extends SceneTree
 # guards: src/presentation/audio.gd _connect_all
 
@@ -6,6 +6,7 @@ extends SceneTree
 # ball any speed. A light one leaves parts that roll on, within a fixed number.
 # PLANT --plant-afloat -> [ballast_heavy lies on the ground]
 # PLANT --plant-upright -> [ballast_heavy is much lower than it stood]
+# PLANT --plant-lit -> [the lamps of anchor_crew are out]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -243,7 +244,14 @@ func _lies_on_the_ground(kind: String) -> void:
 	var over := tilt.basis.y.angle_to(under.normal)
 	t.check("%s has the slope of the ground" % kind, absf(over - body.rests_at()) < 0.05 and over > 1.3, "%.0f degrees" % rad_to_deg(over))
 	var views := tilt.get_child(0).find_children("*", "GeometryInstance3D", true, false).filter(func(view) -> bool: return view.is_visible_in_tree())
-	t.check("the lamps of %s are out" % kind, views.size() > 1 and views.all(func(view) -> bool: return view.get_instance_shader_parameter(&"inst_dim") == 1.0))
+	# A machine with a body of its own is one skin, so one view can be all of it. The glass of such a body reads inst_lamp
+	# and the older bodies read inst_dim.
+	if T.plant_active("--plant-lit"):
+		var first: GeometryInstance3D = views[0]
+		first.set_instance_shader_parameter(&"inst_lamp", 1.0)
+	var lit := views.filter(func(view: GeometryInstance3D) -> bool:
+		return view.get_instance_shader_parameter(&"inst_dim") != 1.0 or view.get_instance_shader_parameter(&"inst_lamp") != -1.0)
+	t.check("the lamps of %s are out" % kind, not views.is_empty() and lit.is_empty(), "%d of %d lit" % [lit.size(), views.size()])
 	t.check("%s has a shadow" % kind, views.all(func(view) -> bool: return view.get_meta("no_shadow", false) or view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
 
 

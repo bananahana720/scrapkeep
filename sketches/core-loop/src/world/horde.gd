@@ -33,12 +33,12 @@ func is_on() -> bool:
 	return _on != null
 
 
-## Would a call bring a horde now? Not while one is coming, on or resting, not at a beacon, a Warden or a gate.
+## Would a call bring a horde now? Not while one is coming or on, nor in the rest of a ball that is badly hurt, nor at a beacon, a Warden or a gate.
 func horde_open() -> bool:
 	return _crowd != null and _crowd.rhythm != null and _crowd.rhythm.is_open()
 
 
-## Brings the next horde forward. It keeps its sign, its rest and its limits, and comes from the side of `at`.
+## Brings the next horde forward. It keeps its sign and its limits, and comes from the side of `at`.
 func call_horde(at: Vector3) -> bool:
 	return horde_open() and _crowd.call_horde(Vector2(at.x, at.z))
 

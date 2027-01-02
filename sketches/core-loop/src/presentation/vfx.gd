@@ -2005,23 +2005,6 @@ func kill_look(at: Vector3, scale: float, pilot := Color.TRANSPARENT) -> void:
 	spawned["enemy_killed"] = spawned.get("enemy_killed", 0) + 1
 
 
-func shift_over_kill(at: Vector3, scale := 1.0, pilot := Color.TRANSPARENT) -> void:
-	var row := EventKinds.juice("enemy_killed")
-	scale *= 1.0 + MIGHT_GLYPH * might
-	if root == null or not root.is_inside_tree():
-		return
-	var tint := (pilot if pilot.a > 0.0 else kill_tint()).lerp(HEAT_GLYPH, heat)
-	kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
-	kill_mark.shift_over(at + Vector3.UP * 0.85, KILL_MARK_M * scale, tint,
-		Density.live().apply(Density.class_of_kind("enemy_killed"), 1.0, 1.0, 1.0))
-	var fx := FxLibrary.effects("enemy_killed")
-	for id in fx:
-		_fire_fx(id, "enemy_killed", int(ceil(float(fx[id]) * scale)), at + Vector3.UP * 0.6, tint)
-	burst("debris", at + Vector3.UP * 0.5, Palette.CHARCOAL, int(ceil(float(row["debris"]) * scale)))
-	spawned["shift_over"] = int(spawned.get("shift_over", 0)) + 1
-	spawned["enemy_killed"] = spawned.get("enemy_killed", 0) + 1
-
-
 func kill_tint() -> Color:
 	return player.class_color() if player != null and player.has_method("class_color") else EventKinds.color("enemy_killed")
 

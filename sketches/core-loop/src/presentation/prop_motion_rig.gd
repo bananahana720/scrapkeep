@@ -1,6 +1,7 @@
 extends RefCounted
 
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const Spring := preload("res://src/core/spring.gd")
 
 
 const CYCLE_NONE := ""
@@ -216,21 +217,23 @@ func _step_part(p: PartState, dt: float, world_velocity: Vector3, rpm_scale: flo
 			clampf(local_vel.z * p.sway_gain + ambient_x, -p.sway_max_rad, p.sway_max_rad),
 			clampf(-local_vel.x * p.sway_gain + ambient_z, -p.sway_max_rad, p.sway_max_rad)
 		)
-		var accel := (target - p.sway_angles) * p.sway_stiffness - p.sway_vel * p.sway_damping
-		p.sway_vel += accel * dt
-		p.sway_angles += p.sway_vel * dt
+		var sway := Spring.over(p.sway_stiffness, p.sway_damping, dt)
+		var gap := p.sway_angles - target
+		p.sway_angles = target + gap * sway.x + p.sway_vel * sway.y
+		p.sway_vel = gap * sway.z + p.sway_vel * sway.w
 		p.sway_angles.x = clampf(p.sway_angles.x, -p.sway_max_rad, p.sway_max_rad)
 		p.sway_angles.y = clampf(p.sway_angles.y, -p.sway_max_rad, p.sway_max_rad)
 		sway_basis = Basis(Vector3.RIGHT, p.sway_angles.x) * Basis(Vector3.BACK, p.sway_angles.y)
 
-	var j_accel := -p.jolt_stiffness * p.jolt_offset - p.jolt_damping * p.jolt_vel
-	p.jolt_vel += j_accel * dt
-	p.jolt_offset += p.jolt_vel * dt
+	var jolt := Spring.over(p.jolt_stiffness, p.jolt_damping, dt)
+	var offset := p.jolt_offset
+	p.jolt_offset = offset * jolt.x + p.jolt_vel * jolt.y
+	p.jolt_vel = offset * jolt.z + p.jolt_vel * jolt.w
 	if p.jolt_offset.length() > p.jolt_max_offset:
 		p.jolt_offset = p.jolt_offset.normalized() * p.jolt_max_offset
-	var jr_accel := -p.jolt_stiffness * p.jolt_rot - p.jolt_damping * p.jolt_rot_vel
-	p.jolt_rot_vel += jr_accel * dt
-	p.jolt_rot += p.jolt_rot_vel * dt
+	var turned := p.jolt_rot
+	p.jolt_rot = turned * jolt.x + p.jolt_rot_vel * jolt.y
+	p.jolt_rot_vel = turned * jolt.z + p.jolt_rot_vel * jolt.w
 	var jolt_basis := Basis.IDENTITY
 	var jr_len := p.jolt_rot.length()
 	if jr_len > 0.0001:

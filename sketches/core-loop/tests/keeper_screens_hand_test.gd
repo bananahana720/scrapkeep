@@ -41,7 +41,7 @@ const KEEPER := UiTokens.Hand.KEEPER
 # The scripts that draw Keeper screens (screens.gd is read for its Keeper note alone: its run-over and
 # Foreman surfaces are the old works' hand).
 const KEEPER_FILES := ["class_card.gd", "class_kit.gd", "start_pick_card.gd", "workshop.gd", "tree_pick.gd", "tree_card.gd",
-	"shop_tile.gd", "moss_bubble.gd", "summary_rows.gd", "comic_page.gd", "caller_tile.gd"]
+	"shop_tile.gd", "moss_bubble.gd", "comic_page.gd", "caller_tile.gd"]
 # Mint a Keeper script may name, by file: world 3's comic panel tint, slate with a fifth of mint in it.
 const MINT_ALLOWED := {"comic_page.gd": 1}
 # Brass a Keeper script may name: Brindle's own call-in plate, which is the Fleet's hand.
@@ -96,7 +96,7 @@ func _run() -> void:
 	_tiles()
 	await _callers()
 	await _start_picks()
-	await _tip()
+	await _boot()
 	_sources()
 	await _motion()
 	_words()
@@ -294,19 +294,13 @@ func _start_picks() -> void:
 		card.queue_free()
 
 
-# The run summary's next-shift note, as a booted game's summary builds it.
-func _tip() -> void:
+func _boot() -> void:
 	root.size = Vector2i(1600, 900)
 	var game := Game.new()
 	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
 	await _frames(3)
-	game.screens._show_tip("probe")
-	var note = game.screens._tip
-	var box: StyleBox = note.get_theme_stylebox("panel") if note != null else null
-	_t.eq("the summary's next-shift note is a lawful Keeper plate", _faults(box, "next-shift note"), [])
-	_t.check("the next-shift note is taped up", box != null and box.get_script() == ScrapFrame and box.tape >= 0.0)
 	_game = game
 
 

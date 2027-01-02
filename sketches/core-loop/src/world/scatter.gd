@@ -12,8 +12,8 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const COIL_RADIUS := 0.38
 const COIL_TUBE := 0.06
 const COIL_TURNS := 2.0
-const COIL_STEPS := 8
-const COIL_SIDES := 5
+const COIL_STEPS := 12
+const COIL_SIDES := 7
 const SLOPE_PROBE := 1.0
 const FLOATS := 12
 const LANE_BAND_M := 0.12
@@ -598,13 +598,6 @@ static func _lean(normal: Vector3) -> Basis:
 	return Basis(axis.normalized(), Vector3.UP.angle_to(normal))
 
 
-static func row_vertices(row: Dictionary, map, ground: Callable) -> int:
-	var source := _source(row["mesh"])
-	if source.is_empty():
-		return 0
-	return transforms(row, map, ground, source["aabb"]).size() * int(source["verts"])
-
-
 static func _source(spec: String) -> Dictionary:
 	if spec == "prim:coil":
 		var found := _found(coil_mesh(), Transform3D.IDENTITY)
@@ -658,37 +651,47 @@ static func coil_mesh() -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
+	var tangents := PackedFloat32Array()
+	# One corner more than sides: the seam needs both ends of the way round.
+	var ring_size := COIL_SIDES + 1
+	var metres := 0.0
 	for k in path.size():
+		if k > 0:
+			metres += path[k].distance_to(path[k - 1])
 		var ahead: Vector3 = path[mini(k + 1, path.size() - 1)] - path[maxi(k - 1, 0)]
 		var side := ahead.cross(Vector3.UP).normalized()
 		var up := side.cross(ahead).normalized()
-		for j in COIL_SIDES:
+		var way := ahead.normalized()
+		for j in ring_size:
 			var phi := TAU * j / COIL_SIDES
 			var n := side * cos(phi) + up * sin(phi)
 			verts.append(path[k] + n * COIL_TUBE)
 			normals.append(n)
-			uvs.append(Vector2(float(j) / COIL_SIDES, float(k) / path.size()))
+			uvs.append(Vector2(float(j) / COIL_SIDES, metres))
+			tangents.append_array([way.x, way.y, way.z, 1.0])
 	var indices := PackedInt32Array()
 	for k in path.size() - 1:
 		for j in COIL_SIDES:
-			var a := k * COIL_SIDES + j
-			var b := k * COIL_SIDES + posmod(j + 1, COIL_SIDES)
-			for tri in [[a, b, a + COIL_SIDES], [b, b + COIL_SIDES, a + COIL_SIDES]]:
+			var a := k * ring_size + j
+			var b := a + 1
+			for tri in [[a, b, a + ring_size], [b, b + ring_size, a + ring_size]]:
 				_wind(indices, verts, normals, tri)
 	for end: Vector2i in [Vector2i(0, 1), Vector2i(path.size() - 1, -1)]:
-		var ring := end.x * COIL_SIDES
+		var ring := end.x * ring_size
 		var out := (path[end.x] - path[end.x + end.y]).normalized()
 		var centre := verts.size()
 		verts.append(path[end.x])
 		normals.append(out)
 		uvs.append(Vector2.ZERO)
+		tangents.append_array([0.0, 1.0, 0.0, 1.0])
 		for j in COIL_SIDES:
-			_wind(indices, verts, PackedVector3Array([out, out, out]), [centre, ring + j, ring + posmod(j + 1, COIL_SIDES)], true)
+			_wind(indices, verts, PackedVector3Array([out, out, out]), [centre, ring + j, ring + j + 1], true)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TANGENT] = tangents
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

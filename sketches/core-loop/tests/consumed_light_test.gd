@@ -46,9 +46,7 @@ const T := preload("res://tests/support/t.gd")
 # Same floor as ambient_palette_test.gd MIN_GAP (CIE76), copied here because tests do not import each other.
 # Pinned from a real run (as tests/park_day_light_test.gd pins its count): 6 stages x 3 worlds, 6 park maps, waking, mind, camp.
 const EXPECTED_LOOKS := 27
-const EXPECTED_CHECKS := 702
-# Five held gates per cell (113 cells) when WorldLook.CONSUMED_HOLDS_HUE is on: band, life region, three warning gaps.
-const EXPECTED_HELD_CHECKS := 565
+const EXPECTED_CHECKS := 700
 
 var _t := T.new("consumed_light_test")
 
@@ -64,16 +62,13 @@ func _run() -> void:
 	_t.eq("every light look was read", looks.size(), EXPECTED_LOOKS)
 	_t.check("life colours were read", life.size() > 0, "%d in-band life colours" % life.size())
 	_controls()
-	_hold_controls(looks)
 	var cells := 0
 	for entry in looks:
 		for n in entry.rig.normals.size():
 			_real(entry.label, entry.rig, n, life)
-			if WorldLook.CONSUMED_HOLDS_HUE:
-				_held(entry.label, entry.rig, n)
 			cells += 1
 	print("consumed_light_test: %d looks, %d cells, %d life colours" % [looks.size(), cells, life.size()])
-	_t.eq("every check ran", _t.checks, EXPECTED_CHECKS + (EXPECTED_HELD_CHECKS if WorldLook.CONSUMED_HOLDS_HUE else 0))
+	_t.eq("every check ran", _t.checks, EXPECTED_CHECKS)
 
 
 func _real(label: String, rig: Dictionary, n: int, life: Array) -> void:
@@ -105,35 +100,6 @@ func _real(label: String, rig: Dictionary, n: int, life: Array) -> void:
 	var gaps := warning_gaps(CONSUMED, rig, n)
 	for name in gaps:
 		_t.check("consumed lit is %.0f CIE76 from %s lit: %s" % [MIN_GAP, name, where], gap_ok(gaps[name]), "gap %.1f" % gaps[name])
-
-
-# WorldLook.CONSUMED_HOLDS_HUE (the sunset-purple switch): the sample as consumed_material dresses it must read in the band lit
-# under every look, and never inside the life region.
-func _held(label: String, rig: Dictionary, n: int) -> void:
-	var where := "%s / %s" % [label, rig.normals[n].name]
-	var hs := held_hs(CONSUMED, rig, n)
-	_t.check("held consumed lit is hue 300-330 sat >= 0.6: " + where, in_consumed_band(hs.x, hs.y), "lit hue %.1f sat %.3f" % [hs.x, hs.y])
-	_t.check("held consumed lit never inside the life region: " + where, not in_life_region(hs.x, hs.y), "lit hue %.1f sat %.3f" % [hs.x, hs.y])
-	var gaps := held_warning_gaps(rig, n)
-	for name in gaps:
-		_t.check("held consumed lit is %.0f CIE76 from %s lit: %s" % [MIN_GAP, name, where], gap_ok(gaps[name]), "gap %.1f" % gaps[name])
-
-
-# The switch's controls: the material matches the model, and the band gate fails without the glow.
-func _hold_controls(looks: Array) -> void:
-	var m := WorldLook.consumed_material(CONSUMED)
-	var k: float = WorldLook.CONSUMED_GLOW.albedo_scale if WorldLook.CONSUMED_HOLDS_HUE else 1.0
-	_t.check("consumed_material dresses albedo and glow as held_linear models them",
-		m.albedo_color.is_equal_approx(Color(CONSUMED.r * k, CONSUMED.g * k, CONSUMED.b * k)) and m.emission_enabled == WorldLook.CONSUMED_HOLDS_HUE
-		and (not m.emission_enabled or (m.emission.is_equal_approx(WorldLook.CONSUMED_GLOW.color) and is_equal_approx(m.emission_energy_multiplier, WorldLook.CONSUMED_GLOW.energy))),
-		"albedo %s emission %s x%.2f" % [m.albedo_color.to_html(false), m.emission.to_html(false), m.emission_energy_multiplier])
-	var bare_out := 0
-	for entry in looks:
-		for n in entry.rig.normals.size():
-			var hs := lit_hs(CONSUMED, entry.rig, n)
-			if not in_consumed_band(hs.x, hs.y):
-				bare_out += 1
-	_t.check("control hold: without the glow the same gate fails somewhere (sunset or shade)", bare_out > 0, "%d bare cells out of band, as planted" % bare_out)
 
 
 # Planted controls run the same functions as the real checks, so a pass above means the check could have failed.

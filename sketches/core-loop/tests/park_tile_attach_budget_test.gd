@@ -123,16 +123,46 @@ func _run() -> void:
 	t.check("the play attach rebuilds colour, height, control, one a step", maps.terrain3d.data.calls == [2, 0, 1], str(maps.terrain3d.data.calls))
 	var gap := ParkTerrain.MAP_GAP_FRAMES
 	t.check("each map waits MAP_GAP_FRAMES steps first", steps_at == [gap, 2 * gap + 1, 3 * gap + 2], str(steps_at))
+	# One that was spaced out all the way has nothing to send again.
+	for step in 2 * ParkTerrain.TILE_COUNT:
+		if maps.get(&"phase") == ParkTerrain.Phase.READY:
+			break
+		maps.call(&"_attach_step", 1 << 62)
+		await process_frame
+	var spaced_alone: bool = maps.get(&"phase") == ParkTerrain.Phase.READY and not _sends_again(maps)
 	maps.queue_free()
 	var finish := _ground()
 	finish._next_map = 0
-	finish.terrain3d = FakeTerrain.new()
-	finish.add_child(finish.terrain3d)
+	var render := FakeTerrain.new()
+	finish.terrain3d = render
+	finish.add_child(render)
+	var surface := FakeSurface.new()
+	surface.maps = render.data
+	var state := ParkTerrain.BuildState.new()
+	state.surface = surface
+	finish.set(&"_build", state)
 	var calls := 0
 	while finish.phase == ParkTerrain.Phase.ATTACHING and calls < 8:
 		finish._attach_step(-1)
 		calls += 1
-	t.check("the landing's finish rebuilds every map without a wait", finish.terrain3d.data.calls == [2, 0, 1] and finish.phase == ParkTerrain.Phase.READY and calls == ParkTerrain.MAP_TYPES.size(), "%d calls" % calls)
+	# What was rushed goes out once more: the maps in place, one every MAP_GAP_FRAMES pictures, then the rock colours.
+	var rushed := _sends_again(finish)
+	var sent: Array[String] = []
+	for picture in 5 * gap:
+		if not _sends_again(finish):
+			break
+		var maps_before := render.data.refills.size()
+		var rock_before := surface.sent_after.size()
+		finish.call(&"_send_again")
+		if render.data.refills.size() > maps_before:
+			sent.append("%d: map %d" % [picture + 1, render.data.refills[-1]])
+		if surface.sent_after.size() > rock_before:
+			sent.append("%d: rock" % (picture + 1))
+	var want: Array[String] = ["%d: map 2" % gap, "%d: map 0" % (2 * gap), "%d: map 1" % (3 * gap), "%d: rock" % (4 * gap)]
+	t.check("the landing's finish rebuilds every map without a wait, then sends maps and rock colours once more; a spaced attach does not",
+		render.data.calls == [2, 0, 1] and finish.get(&"phase") == ParkTerrain.Phase.READY and calls == ParkTerrain.MAP_TYPES.size() and surface.sent_after == [calls, calls]
+			and rushed and sent == want and not _sends_again(finish) and spaced_alone,
+		"%d calls, rock colours after %s, rushed %s, sent again %s, spaced alone %s" % [calls, surface.sent_after, rushed, sent, spaced_alone])
 	finish.queue_free()
 
 	# The real add-on, in a slot no park has used yet and then in the same slot again.
@@ -152,10 +182,23 @@ func _run() -> void:
 	while next < ParkTerrain.MAP_TYPES.size():
 		next = ParkTerrain.renew_map(slot.data, next)
 	var renewed := _maps_of(slot)
-	t.check("the next park in that slot gets three of its own", range(3).all(func(i: int) -> bool: return renewed[i].is_valid() and renewed[i] != made[i]), str(renewed))
+	var slot_data: Object = slot.get(&"data")
+	for at in ParkTerrain.MAP_TYPES.size():
+		ParkTerrain.refill_map(slot_data, at)
+	t.check("the next park in that slot gets three of its own, and a refill keeps them and leaves no region edited",
+		range(3).all(func(i: int) -> bool: return renewed[i].is_valid() and renewed[i] != made[i]) and _maps_of(slot) == renewed and _edited(slot_data) == 0, str(renewed))
 	slot.queue_free()
 	await process_frame
 	quit(t.verdict())
+
+
+func _sends_again(ground: Node3D) -> bool:
+	return RenderingServer.frame_post_draw.is_connected(Callable(ground, &"_send_again"))
+
+
+func _edited(data: Object) -> int:
+	var regions: Array = data.call(&"get_regions_active")
+	return regions.filter(func(region: Object) -> bool: return region.call(&"is_edited")).size()
 
 
 func _maps_of(render: Node3D) -> Array[RID]:
@@ -166,11 +209,28 @@ func _maps_of(render: Node3D) -> Array[RID]:
 class FakeMaps:
 	extends RefCounted
 	var calls: Array = []
+	var refills: Array[int] = []
 	var held := PlaceholderTexture2D.new()
 	func get_height_maps_rid() -> RID:
 		return held.get_rid()
-	func update_maps(type: int, _all_regions: bool, _generate_mips: bool) -> void:
-		calls.append(type)
+	func get_regions_active() -> Array:
+		return []
+	func update_maps(type: int, all_regions: bool, _generate_mips: bool) -> void:
+		if all_regions:
+			calls.append(type)
+		else:
+			refills.append(type)
+
+
+# Notes how many maps had gone out at each call.
+class FakeSurface:
+	extends RefCounted
+	var maps: FakeMaps
+	var sent_after: Array[int] = []
+	func send_again() -> void:
+		sent_after.append(maps.calls.size())
+	func release() -> void:
+		pass
 
 
 class FakeTerrain:

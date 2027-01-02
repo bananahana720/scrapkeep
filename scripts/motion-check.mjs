@@ -18,7 +18,7 @@ const HELP = `Check how a model moves. Reads the .glb alone, without the engine,
 is compared with the first clip that walks: speed_m_s, stride_m, cadence_hz (steps a second) and planted_fraction.
 A path may be inside sketches/core-loop or anywhere else. Without clip names it checks every clip.
 What it finds, each with clip, moment and joint:
-  limit     an angle outside scripts/motion-limits.json
+  limit     an angle outside scripts/motion-limits.json. Machines and Wardens have hinges there: one axis turns, the others stay
   speed     a joint turns faster than its limit there
   snap      a joint jumps ${measure.SNAP_DEG} degrees or more between two keys and is calm before and after, or is off for one key
   loop      where a loop starts again: a pose stands, the pose jumps, or the speed of a joint breaks.

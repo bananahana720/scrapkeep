@@ -8,6 +8,8 @@ const FILL_SKIM := 25.0
 # Rolling warms the shell this far and no further. Only what the player does on top of it fills the rest.
 const ROLL_FILL_CAP := 70.0
 const DRAIN_PER_S := 20.0
+# A near miss keeps the shell from cooling this long, however slow the ball gets, so that the next one can build on it.
+const SKIM_HOLD_S := 8.0
 const HOT_AT := 50.0
 const WARM_AT := MAX * 0.25
 const BLAST_RADIUS := 7.0
@@ -38,6 +40,7 @@ const ON := "on"
 var blast_props := Callable()
 var mode := OFF
 var value := 0.0
+var _keeps_s := 0.0
 var waited := 0.0
 # A full shell can be spent for as long as its fuse would burn, also while it cools.
 var spend_left := 0.0
@@ -97,12 +100,6 @@ func is_hot() -> bool:
 	return hot()
 
 
-func heat_ratio() -> float:
-	if not on():
-		return 0.0
-	return clampf(value / MAX, 0.0, 1.0)
-
-
 func spend_bonus_mult() -> float:
 	if not is_hot():
 		return 1.0
@@ -126,10 +123,6 @@ func spend_boost_refund() -> float:
 	return SPEND_BOOST_REFUND_SHARE if on() else 0.0
 
 
-func has_hot_vent(tier: int) -> bool:
-	return is_hot() and tier >= SpeedTier.FAST
-
-
 func add_heat(amount: float) -> float:
 	if not on() or amount <= 0.0:
 		return value
@@ -140,6 +133,7 @@ func add_heat(amount: float) -> float:
 # Water over the shell takes heat away, at any speed.
 func quench(delta: float) -> void:
 	if on():
+		_keeps_s = 0.0
 		spend_left = 0.0
 		_set_value(value - (FILL_BLAZING_PER_S + DRAIN_PER_S) * delta)
 
@@ -191,6 +185,7 @@ func tick(delta: float, tier: int, at := Vector3.ZERO, force := 0.0) -> void:
 		blazing_s += delta
 	if mode != ON:
 		return
+	_keeps_s = maxf(0.0, _keeps_s - delta)
 	if _held_s <= 0.0:
 		spend_left = maxf(0.0, spend_left - delta)
 	else:
@@ -213,7 +208,7 @@ func tick(delta: float, tier: int, at := Vector3.ZERO, force := 0.0) -> void:
 	if tier >= SpeedTier.BLAZING:
 		if value < ROLL_FILL_CAP:
 			_set_value(minf(value + FILL_BLAZING_PER_S * delta, ROLL_FILL_CAP))
-	elif tier < SpeedTier.FAST:
+	elif tier < SpeedTier.FAST and _keeps_s <= 0.0:
 		_set_value(value - DRAIN_PER_S * delta)
 
 
@@ -223,6 +218,7 @@ func skim(tier: int, at := Vector3.ZERO) -> bool:
 	skims += 1
 	if mode != ON or value >= MAX:
 		return false
+	_keeps_s = SKIM_HOLD_S
 	_set_value(value + FILL_SKIM)
 	skimmed.emit(at)
 	return true
@@ -232,6 +228,7 @@ func spend(kind: String, at: Vector3, force: float) -> float:
 	if not (redline() or spend_left > 0.0) or not kind in SPEND_KINDS:
 		return 0.0
 	spend_left = 0.0
+	_keeps_s = 0.0
 	_set_value(0.0)
 	detonations += 1
 	var blast := force * BLAST_FORCE
@@ -244,6 +241,7 @@ func spend(kind: String, at: Vector3, force: float) -> float:
 func clear() -> void:
 	waited = 0.0
 	_held_s = 0.0
+	_keeps_s = 0.0
 	spend_left = 0.0
 	if value != 0.0:
 		_set_value(0.0)
@@ -274,18 +272,6 @@ func payoff_tier() -> String:
 			return "COOL"
 
 
-func risk_reward_snapshot() -> Dictionary:
-	return {
-		"band": band(),
-		"tier": payoff_tier(),
-		"heat_ratio": heat_ratio(),
-		"spend_mult": spend_bonus_mult(),
-		"fuse_left": fuse_left(),
-		"kettle_live": kettle_live(),
-		"boost_refund_s": skim_boost_refund(),
-	}
-
-
 func _set_value(next: float) -> void:
 	var before := band()
 	var was := value
@@ -296,5 +282,6 @@ func _set_value(next: float) -> void:
 		return
 	changed.emit(value, band())
 	if band() == 3 and before != 3:
+		_keeps_s = 0.0
 		spend_left = COOK_OFF_S
 		redlined.emit()

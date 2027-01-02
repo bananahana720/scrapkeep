@@ -355,6 +355,13 @@ func _check_quit_key() -> void:
 	Push.key(root, KEY_X)
 	_report("X asks, X again quits", asked and quits[0] == 1, "the first X asked %s, quits %d" % [asked, quits[0]])
 	_menu.close()
+	# The game runs on from here: a fight is to be seen through the leaving cover within a few pictures.
+	for move: Tween in get_processed_tweens():
+		var _more := move.custom_step(0.04)
+	var menu: Node = _menu
+	var leaving := menu.get_child(0) as Control
+	var cover := leaving.modulate.a
+	_report("the cover lets the running game through at once", not paused and cover <= 0.4, "%.2f left after 0.04 s" % cover)
 
 
 func _click_at(at: Vector2) -> void:
