@@ -117,7 +117,8 @@ func _throw_at(above: float) -> bool:
 
 
 
-# A throw on the beat sends the machine that it hits on into another one, here one that stands far below it.
+# A throw on the beat sends the machine that it hits on into another one. Here that stands so far below that only a throw
+# still hits it, and nothing that was merely flung.
 func _sends_down(hz: int) -> void:
 	var throws: Object = _game.combat.machine_throw
 	throws.fly_on = func() -> int: return 1
@@ -131,12 +132,12 @@ func _sends_down(hz: int) -> void:
 			_by_first = _by_first or (_first.global_position - victim.global_position).slide(Vector3.UP).length() < 3.5
 	_game.events.enemy_pinned.connect(flies)
 	_sends = true
-	var hit := await _throw_at(9.0)
+	var hit := await _throw_at(20.0)
 	_sends = false
 	_game.events.enemy_pinned.disconnect(flies)
 	throws.fly_on = func() -> int: return 0
 	throws.take_fly_on = func() -> int: return 0
-	_t.check("%d Hz, one that is sent on from up there hits the next one on the ground" % hz, hit and _below > 6.0 and _by_first, "%.1f m below, first %s, next %s" % [_below, hit, _by_first])
+	_t.check("%d Hz, one that is sent on from up there hits the next one on the ground" % hz, hit and _below > 21.0 and _by_first, "%.1f m below, first %s, next %s" % [_below, hit, _by_first])
 
 
 # The claw has its own throw: it seizes a machine, and with the first turn of Tarn a press throws it.
