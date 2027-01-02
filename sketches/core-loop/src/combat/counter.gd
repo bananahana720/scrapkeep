@@ -538,6 +538,16 @@ func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
 	super(seconds, direction, force)
 
 
+# It lies there as one that was knocked down does: it starts nothing until it is up.
+func tip_over(way: Vector3, seconds: float) -> void:
+	if _dead:
+		return
+	break_attack()
+	stun_left = maxf(stun_left, seconds)
+	_rest = maxf(_rest, seconds)
+	super(way, seconds)
+
+
 func knock(direction: Vector3, force: float) -> void:
 	super(direction, force)
 	if phase == Phase.WARN and not _dead and _knocked_speed() >= interrupt_speed() and resolve_interrupt([KNOCK_PRIORITY]) == 0:

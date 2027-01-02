@@ -24,6 +24,8 @@ const SHELL_R := 0.8
 const SHELL_M := 3.2
 # The eye sits low behind the ball. Drawn so much to the right and above the line it strikes along, the ball never hides it.
 const SHELL_OFF := Vector2(1.9, 1.5)
+# One that is further off than this when the shell gets there is gone: thrown away, or beaten and back elsewhere.
+const STRAY_M := 8.0
 # So far before its end it swings in to where it strikes.
 const SWING_IN_M := 8.0
 # A line of fire from the gun to the shell, which thins out once the shell is home.
@@ -410,7 +412,7 @@ func _show_ring() -> void:
 
 func _strike(id: int) -> void:
 	var enemy := instance_from_id(id) as Node3D
-	if enemy == null or dead(enemy):
+	if enemy == null or dead(enemy) or enemy.global_position.distance_to(_origin + _way * _gone) > STRAY_M:
 		return
 	effects().call("ring", enemy.global_position, 1.2, Palette.ARC)
 	if throwable(enemy, 99.0):

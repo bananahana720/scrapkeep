@@ -120,6 +120,8 @@ func _squash() -> void:
 	await _seconds(0.8)
 	# They come for the ball, so they stand there only now.
 	var pack := _crowd(5, 2.5, Vector3(13.0, 0, 0))
+	var thrower: Node3D = _game.ctx.spawner.spawn_enemy("bola_thrower", _base + Vector3(14.0, 0.5, 2.0))
+	pack.append(thrower)
 	for enemy: Node3D in pack:
 		enemy.hp = 9999.0
 	await _serve(pot)
@@ -129,13 +131,19 @@ func _squash() -> void:
 	await _ticks(20)
 	_t.check("squash: the boulder comes back free", pot.speed.x < -10.0, "%.1f m/s" % pot.speed.x)
 	await _seconds(0.3)
-	var left: float = pack.map(func(enemy: Node3D) -> float: return enemy.hp).min()
+	var fell := {}
+	var count := func(enemy: Node3D, _at: Vector3, normal: Vector3, _speed: float) -> void:
+		if normal.x < -0.7:
+			fell[enemy] = true
 	await _serve(pot)
 	_t.eq("squash: sent again in time it goes on", wall.volleys(), 2)
 	await _ticks(8)
 	_t.check("squash: and shakes them off the wall", pack.any(func(enemy: Node3D) -> bool: return enemy.velocity.x < -6.0), "")
+	_game.events.enemy_walled.connect(count)
 	await _seconds(0.9)
-	_t.check("squash: they fall on it again", pack.map(func(enemy: Node3D) -> float: return enemy.hp).min() < left, "")
+	_game.events.enemy_walled.disconnect(count)
+	_t.check("squash: they fall on it again", fell.size() >= 2, "%d" % fell.size())
+	_t.check("squash: and none of them can strike meanwhile", thrower in wall.falling() and thrower.stunned() and not thrower.is_telegraphing(), "")
 	pot.speed = Vector3(25, 0, 0)
 	pot.global_position = _base + Vector3(12, 1, 0)
 	await _seconds(0.4)

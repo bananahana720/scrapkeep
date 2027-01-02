@@ -3,7 +3,8 @@ extends "res://src/build/rule_breakers/effect.gd"
 # Scrap from beaten machines clumps into one boulder that grows, and the ball rams it through the crowd like a second
 # wrecking ball. What the boulder beats pays double into it. Five hoops hold it: each hard ram breaks one, and after
 # the fifth it bursts on the next thing it hits. Slam beside it to burst it yourself; a full one then pays half as much again.
-# With Wrong Way Down it is squash: rammed at a wall it makes that wall the ground and flies back, to be met and sent again.
+# With Wrong Way Down it is squash: rammed at a wall it makes that wall the ground and flies back, to be met and sent again. A rally
+# played out to its last hoop pays half as much again too, however full it is.
 # It has no body, so it never slows the ball and never hurts the player. Left alone it pays what it holds.
 
 const ParkGiven := preload("res://src/core/park_given.gd")
@@ -186,6 +187,7 @@ func full() -> bool:
 # Another item throws it about. That breaks no hoop.
 func fling(to: Vector3) -> void:
 	speed = Vector3(to.x, maxf(to.y, speed.y) if to.y >= 0.0 else to.y, to.z)
+	_smashing = false
 	_idle = 0.0
 	_struck.clear()
 	_hits = 0
@@ -279,6 +281,7 @@ func _ram() -> void:
 			speed = on * (fast + NUDGE_OVER) + Vector3.UP * speed.y
 		return
 	_again = p("ram_gap")
+	_smashing = false
 	_idle = 0.0
 	_hits = 0
 	_struck.clear()

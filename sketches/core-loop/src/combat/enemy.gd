@@ -4677,7 +4677,7 @@ func _own_status_flags() -> Dictionary:
 		out["frost"] = true
 	var stun_on := _has_stun_prop and float(get("stun_left")) > 0.0
 	# One that lies over shows it by lying over.
-	if stun_on or _knockdown_left > 0.0 and _tip_left <= 0.0 or (_has_staggered_method and bool(call("staggered"))) or _line_lean != 0.0:
+	if (stun_on or _knockdown_left > 0.0) and _tip_left <= 0.0 or (_has_staggered_method and bool(call("staggered"))) or _line_lean != 0.0:
 		out["stagger"] = true
 	return out
 
