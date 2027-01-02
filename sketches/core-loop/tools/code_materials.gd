@@ -77,7 +77,9 @@ func save() -> void:
 	# Switches may have changed since a material was first seen.
 	_seen.clear()
 	_look_around()
-	var _error := _write(_found.keys().filter(func(kind: String) -> bool: return not _from_code.has(kind)), OUT)
+	# A ground that is not in the code any more is an old one.
+	var only_play := func(kind: String) -> bool: return not _from_code.has(kind) and not is_ground(_found[kind])
+	var _error := _write(_found.keys().filter(only_play), OUT)
 
 
 # The whole list, as an export reads it.

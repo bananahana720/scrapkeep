@@ -74,6 +74,7 @@ export function astcProjectText(text) {
 export const SWAPPED_FILES = [
   "sketches/core-loop/project.godot",
   "sketches/core-loop/export_presets.cfg",
+  `sketches/core-loop/${LIST}`,
 ];
 export function swapFilesProblem(porcelain) {
   const changed = porcelain

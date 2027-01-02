@@ -163,6 +163,7 @@ const SLOTS := {
 const PAIRS := ["ea_iron+ea_brass", "ea_iron_dark+ea_paint_teal", "ea_wood+ea_canvas"]
 
 const _SHADER_CODE := """shader_type spatial;
+stencil_mode write, compare_always, 128;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 // elite_attachment_sightline
