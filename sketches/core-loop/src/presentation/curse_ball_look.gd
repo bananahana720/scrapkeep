@@ -21,7 +21,7 @@ const LOUD_DB := [-6.0, 0.0]
 const NEAREST_M := 6.0
 # What the bank and its rank take off it.
 const TAKEN_DB := 12.0
-# While it does not roll it keeps so far from the ball, middle to middle: who stands on its line is not stood in.
+# While it waits it keeps so far from the ball, middle to middle: who stands on its line is not stood in.
 const SPACE_M := 3.4
 const ASIDE_S := 0.3
 # Nearer than this it beats twice as fast.
@@ -131,7 +131,7 @@ func _process(delta: float) -> void:
 		_was_off = INF
 		return
 	var stands := _curse.stands()
-	_aside = move_toward(_aside, 0.0 if _curse.rolls() else 1.0, delta / ASIDE_S)
+	_aside = move_toward(_aside, 1.0 if _curse.waits() else 0.0, delta / ASIDE_S)
 	var turned := stands.basis.orthonormalized()
 	stands.origin = stands.origin.lerp(kept_off(stands.origin, _player.shown_position(), turned.y, turned.x), _aside)
 	var to_ball := _player.shown_position() - stands.origin

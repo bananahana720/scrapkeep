@@ -85,6 +85,8 @@ func reset() -> void:
 	_ups.clear()
 	_before = Vector3.INF
 	_pace = 1.0
+	_away = Vector3.UP
+	_off_s = 0.0
 	_into = 0.0
 	_age = 0.0
 	_reach_s = WARN_S
@@ -110,9 +112,14 @@ func hunts() -> bool:
 	return _player_lives() and flow.call(&"in_play") == true
 
 
+# The player stands, or nearly.
+func waits() -> bool:
+	return _pace <= 0.5
+
+
 # Fast enough to bite.
 func rolls() -> bool:
-	return _pace > 0.5 and _way_at(LAG_S).length() >= ROLLS
+	return not waits() and _way_at(LAG_S).length() >= ROLLS
 
 
 # Where it is drawn, between two ticks as well: turned the way it rolls, its head away from what it rolls on, and as
