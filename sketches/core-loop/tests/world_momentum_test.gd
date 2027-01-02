@@ -306,7 +306,7 @@ class WakingProbe extends Waking:
 class RoofProbe extends PitProps:
 	func land(player, middle: Vector3) -> void:
 		_ctx = {"player": player}
-		var slab := Load.new()
+		var slab := RoofSlabLoad.new()
 		slab.origin = middle
 		_push_clear(slab)
 
