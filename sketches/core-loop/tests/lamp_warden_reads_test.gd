@@ -21,6 +21,8 @@ extends SceneTree
 const LIES_WATCHED_S := 12.0
 # From the middle of a hut to its farthest corner, and room beside it.
 const HUT_M := 5.0
+# Planted faults of his fall. Such a run leaves out the rounds before it, which take minutes and ask nothing about it.
+const IN_HIS_FALL: Array[String] = ["--plant-goes", "--plant-stuck", "--plant-solid", "--plant-column", "--plant-in-hut", "--plant-sinks"]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -81,7 +83,7 @@ func _run() -> void:
 		var sides: Array = _fight.cage.find_children("CageSide*", "MeshInstance3D", true, false)
 		t.check("his cage is there before the first blow", sides.size() == 6
 			and sides.all(func(side: MeshInstance3D) -> bool: return side.global_transform.is_finite() and side.is_visible_in_tree()))
-		for hz in [60, 90, 120]:
+		for hz in [] if IN_HIS_FALL.any(T.plant_active) else [60, 90, 120]:
 			Engine.physics_ticks_per_second = hz
 			await _shut_and_open(hz)
 			for left in [3, 2]:
