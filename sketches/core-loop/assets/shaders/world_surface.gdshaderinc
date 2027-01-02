@@ -61,11 +61,16 @@ Surface world_unseen(vec3 n) {
 }
 
 // The scans use OpenGL normals. Green points towards decreasing texture V.
-WorldScan world_plane(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v) {
-	vec4 ah = textureGrad(world_ah, vec3(uv, layer), dx, dy);
+// Slope in xyz, along `u` and `v`, and roughness in w.
+vec4 world_tilt(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v) {
 	vec4 nr = textureGrad(world_nr, vec3(uv, layer), dx, dy);
 	vec2 tilt = nr.rg * 2.0 - 1.0;
-	return WorldScan(ah, (u * tilt.x - v * tilt.y) / max(0.5, nr.b * 2.0 - 1.0), nr.a);
+	return vec4((u * tilt.x - v * tilt.y) / max(0.5, nr.b * 2.0 - 1.0), nr.a);
+}
+
+WorldScan world_plane(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v) {
+	vec4 tilt = world_tilt(layer, uv, dx, dy, u, v);
+	return WorldScan(textureGrad(world_ah, vec3(uv, layer), dx, dy), tilt.xyz, tilt.w);
 }
 
 // Where one scan goes over into another, the stones that stand higher cover first. The height of one of the two, from 0
@@ -74,12 +79,20 @@ const float BLEND_UNDER = 0.27;
 const float BLEND_OVER = 0.73;
 const float BLEND_HEIGHT = 0.26;
 
+bool world_over_shows(float under, float amount) {
+	return amount + (1.0 - under) * BLEND_HEIGHT > BLEND_UNDER;
+}
+
 bool world_over_shows(WorldScan under, float amount) {
-	return amount + (1.0 - under.ah.a) * BLEND_HEIGHT > BLEND_UNDER;
+	return world_over_shows(under.ah.a, amount);
+}
+
+float world_blend_share(float under, float over, float amount) {
+	return smoothstep(BLEND_UNDER, BLEND_OVER, amount + (over - under) * BLEND_HEIGHT);
 }
 
 WorldScan world_blend(WorldScan a, WorldScan b, float amount) {
-	float t = smoothstep(BLEND_UNDER, BLEND_OVER, amount + (b.ah.a - a.ah.a) * BLEND_HEIGHT);
+	float t = world_blend_share(a.ah.a, b.ah.a, amount);
 	return WorldScan(mix(a.ah, b.ah, t), mix(a.slope, b.slope, t), mix(a.roughness, b.roughness, t));
 }
 
@@ -102,23 +115,29 @@ vec3 world_facet(vec3 p, vec3 n) {
 
 // Turn the second cut almost upside down so bedding stays nearly horizontal.
 // Rotate gradients and the normal basis with the scan.
-WorldScan world_cut_read(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v, bool second) {
-	mat2 turn = second ? mat2(vec2(-0.989, 0.148), vec2(-0.148, -0.989)) : mat2(1.0);
-	float size = second ? 0.78 : 1.0;
-	vec2 from = second ? vec2(0.37, 0.64) : vec2(0.0);
-	return world_plane(layer, turn * uv * size + from, turn * dx * size, turn * dy * size,
-			turn[0].x * u + turn[1].x * v, turn[0].y * u + turn[1].y * v);
-}
-
-// The cut that shows more is read first, and the other only if it shows, as in world_over_shows().
+// The cut that shows more is read first, and the other only if it may show, as in world_over_shows(). Slope and roughness
+// are a texture of their own. They are read last, for what has come to show.
 WorldScan world_cut(float layer, vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v, float cut) {
+	const mat2 turn = mat2(vec2(-0.989, 0.148), vec2(-0.148, -0.989));
+	vec2 uv_b = turn * uv * 0.78 + vec2(0.37, 0.64);
+	vec2 dx_b = turn * dx * 0.78;
+	vec2 dy_b = turn * dy * 0.78;
 	bool second = cut >= 0.5;
 	float share = min(cut, 1.0 - cut);
-	WorldScan near = world_cut_read(layer, uv, dx, dy, u, v, second);
-	if (share + (1.0 - near.ah.a) * 0.27 <= 0.42) { return near; }
-	WorldScan far = world_cut_read(layer, uv, dx, dy, u, v, !second);
-	float t = smoothstep(0.42, 0.58, share + (far.ah.a - near.ah.a) * 0.27);
-	return WorldScan(mix(near.ah, far.ah, t), mix(near.slope, far.slope, t), mix(near.roughness, far.roughness, t));
+	vec4 ah = textureGrad(world_ah, vec3(second ? uv_b : uv, layer), second ? dx_b : dx, second ? dy_b : dy);
+	float t = 0.0;
+	if (share + (1.0 - ah.a) * 0.27 > 0.42) {
+		vec4 far = textureGrad(world_ah, vec3(second ? uv : uv_b, layer), second ? dx : dx_b, second ? dy : dy_b);
+		t = smoothstep(0.42, 0.58, share + (far.a - ah.a) * 0.27);
+		ah = mix(ah, far, t);
+	}
+	float turned = second ? 1.0 - t : t;
+	vec4 tilt = vec4(0.0);
+	if (turned < 1.0) { tilt += (1.0 - turned) * world_tilt(layer, uv, dx, dy, u, v); }
+	if (turned > 0.0) {
+		tilt += turned * world_tilt(layer, uv_b, dx_b, dy_b, turn[0].x * u + turn[1].x * v, turn[0].y * u + turn[1].y * v);
+	}
+	return WorldScan(ah, tilt.xyz, tilt.w);
 }
 
 WorldScan world_stone(float layer, vec3 p, vec3 dx, vec3 dy, vec3 w, float metres, float cut) {
@@ -188,35 +207,69 @@ vec4 world_deposit_masks(vec3 p, vec4 field, float wear) {
 	return vec4(max(wear, lane), gravel, slab * (1.0 - rubble), mud);
 }
 
-WorldScan world_floor_cut(float layer, vec2 cell, vec2 p, vec2 dx, vec2 dy, float size) {
+// How one patch of the floor lies: the cosine and sine of its turn, and where its scan begins.
+vec4 world_patch_lie(vec2 cell) {
 	vec2 seed = vec2(world_grain(cell), world_grain(cell + 8.51));
 	float angle = seed.x * TAU;
-	vec2 axis = vec2(cos(angle), sin(angle));
-	mat2 turn = mat2(axis, vec2(-axis.y, axis.x));
-	return world_plane(layer, turn * p / size + seed, turn * dx / size, turn * dy / size,
-			vec3(axis.x, 0.0, -axis.y), vec3(axis.y, 0.0, axis.x));
+	return vec4(cos(angle), sin(angle), seed);
 }
 
-// Two patches side by side. The nearer one is read first, and the other only if it shows.
-WorldScan world_scatter_row(float layer, vec2 cell, float across, vec2 p, vec2 dx, vec2 dy, float size) {
-	float side = step(0.5, across);
-	float share = min(across, 1.0 - across);
-	WorldScan near = world_floor_cut(layer, world_next(cell, vec2(side, 0.0)), p, dx, dy, size);
-	if (!world_over_shows(near, share)) { return near; }
-	return world_blend(near, world_floor_cut(layer, world_next(cell, vec2(1.0 - side, 0.0)), p, dx, dy, size), share);
+vec4 world_patch_ah(float layer, vec4 lie, vec2 q, vec2 dx, vec2 dy) {
+	mat2 turn = mat2(lie.xy, vec2(-lie.y, lie.x));
+	return textureGrad(world_ah, vec3(turn * q + lie.zw, layer), turn * dx, turn * dy);
+}
+
+vec4 world_patch_tilt(float layer, vec4 lie, vec2 q, vec2 dx, vec2 dy) {
+	mat2 turn = mat2(lie.xy, vec2(-lie.y, lie.x));
+	return world_tilt(layer, turn * q + lie.zw, turn * dx, turn * dy, vec3(lie.x, 0.0, -lie.y), vec3(lie.y, 0.0, lie.x));
 }
 
 // Overlapping patches share no tile edge. A stone crossing a boundary
 // stays with its own scan until the next higher stone covers it.
+// The nearest of the four patches is read first and each other only if it may show. See world_cut().
 WorldScan world_scatter(float layer, vec2 p, vec2 dx, vec2 dy, float size) {
 	vec2 grid = mat2(vec2(0.206, 0.102), vec2(-0.102, 0.206)) * p + vec2(world_patch(p * 0.67), world_patch(p * 0.54)) * 0.14;
 	vec2 cell = floor(grid);
 	vec2 f = fract(grid);
-	float side = step(0.5, f.y);
-	float share = min(f.y, 1.0 - f.y);
-	WorldScan near = world_scatter_row(layer, world_next(cell, vec2(0.0, side)), f.x, p, dx, dy, size);
-	if (!world_over_shows(near, share)) { return near; }
-	return world_blend(near, world_scatter_row(layer, world_next(cell, vec2(0.0, 1.0 - side)), f.x, p, dx, dy, size), share);
+	vec2 near = step(vec2(0.5), f);
+	vec2 far = 1.0 - near;
+	vec2 share = min(f, 1.0 - f);
+	vec2 q = p / size;
+	dx /= size;
+	dy /= size;
+	vec4 lie_a = world_patch_lie(world_next(cell, near));
+	vec4 lie_b = vec4(0.0);
+	vec4 lie_c = vec4(0.0);
+	vec4 lie_d = vec4(0.0);
+	vec4 ah = world_patch_ah(layer, lie_a, q, dx, dy);
+	float along = 0.0;
+	float beyond = 0.0;
+	float up = 0.0;
+	if (world_over_shows(ah.a, share.x)) {
+		lie_b = world_patch_lie(world_next(cell, vec2(far.x, near.y)));
+		vec4 b = world_patch_ah(layer, lie_b, q, dx, dy);
+		along = world_blend_share(ah.a, b.a, share.x);
+		ah = mix(ah, b, along);
+	}
+	if (world_over_shows(ah.a, share.y)) {
+		lie_c = world_patch_lie(world_next(cell, vec2(near.x, far.y)));
+		vec4 row = world_patch_ah(layer, lie_c, q, dx, dy);
+		if (world_over_shows(row.a, share.x)) {
+			lie_d = world_patch_lie(world_next(cell, far));
+			vec4 d = world_patch_ah(layer, lie_d, q, dx, dy);
+			beyond = world_blend_share(row.a, d.a, share.x);
+			row = mix(row, d, beyond);
+		}
+		up = world_blend_share(ah.a, row.a, share.y);
+		ah = mix(ah, row, up);
+	}
+	vec4 shown = vec4((1.0 - along) * (1.0 - up), along * (1.0 - up), (1.0 - beyond) * up, beyond * up);
+	vec4 tilt = vec4(0.0);
+	if (shown.x > 0.0) { tilt += shown.x * world_patch_tilt(layer, lie_a, q, dx, dy); }
+	if (shown.y > 0.0) { tilt += shown.y * world_patch_tilt(layer, lie_b, q, dx, dy); }
+	if (shown.z > 0.0) { tilt += shown.z * world_patch_tilt(layer, lie_c, q, dx, dy); }
+	if (shown.w > 0.0) { tilt += shown.w * world_patch_tilt(layer, lie_d, q, dx, dy); }
+	return WorldScan(ah, tilt.xyz, tilt.w);
 }
 
 WorldScan world_gravel(vec2 p, vec2 dx, vec2 dy, float foot) {
