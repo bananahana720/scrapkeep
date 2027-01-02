@@ -246,8 +246,9 @@ var started := 0
 var worst := 0
 var current := ""
 var quit_call := RegEx.create_from_string("(?<![\\w.])quit\\(")
-var frame_func := RegEx.create_from_string("(?m)^func _(physics_)?process\\(")
+var frame_func := RegEx.create_from_string("(?m)(^func |\\bsuper\\.)_(physics_)?process\\(")
 var extends_line := RegEx.create_from_string("(?m)^extends\\s+SceneTree\\r?$")
+var extends_test := RegEx.create_from_string("(?m)^extends\\s+\"res://(tests/[^\"]+\\.gd)\"")
 
 
 var physics_ticks := Engine.physics_ticks_per_second
@@ -284,8 +285,18 @@ func _close(code: int) -> void:
 	_reset()
 	print("BATCH END %s exit=%d ms=%d" % [current, code, Time.get_ticks_msec() - started])
 	worst = maxi(worst, code)
+	_hang_up()
 	tree.set_script(null)
 	_schedule_next(next)
+
+
+# What the test itself listens with on the tree would outlive its script.
+func _hang_up() -> void:
+	for row in tree.get_signal_list():
+		for link in tree.get_signal_connection_list(row["name"]):
+			var heard: Callable = link["callable"]
+			if heard.get_object() == tree:
+				tree.disconnect(row["name"], heard)
 
 
 func _schedule_next(callback: Callable) -> void:
@@ -314,17 +325,30 @@ func next() -> void:
 		print("ERROR: missing batch test: %s" % current)
 		finish(70)
 		return
-	var source := FileAccess.get_file_as_string("res://" + rel)
-	var script := GDScript.new()
-	var text := extends_line.sub(source, SHIM_EXTENDS, false)
-	text = frame_func.sub(quit_call.sub(text, "_batch_quit(", true), "func _batch_$1process(", true)
-	script.source_code = text
-	if script.reload() != OK:
+	var script: GDScript = load(fit(rel))
+	if script == null or not script.can_instantiate():
 		finish(70)
 		return
 	tree.set_script(script)
 	if tree.has_method("_initialize"):
 		tree.call("_initialize")
+
+
+# Where the text of a test stands as it runs in a shared start. What it extends is fitted too. Each turn has files of its
+# own, so nothing that one test kept in a static variable is there for the next, and a test that asks for its own name
+# gets it.
+func fit(rel: String) -> String:
+	var text := extends_line.sub(FileAccess.get_file_as_string("res://" + rel), SHIM_EXTENDS, false)
+	text = frame_func.sub(quit_call.sub(text, "_batch_quit(", true), "$1_batch_$2process(", true)
+	var parent := extends_test.search(text)
+	if parent != null:
+		text = text.replace(parent.get_string(), 'extends "%s"' % fit(parent.get_string(1)))
+	var copy := "user://shared_start/%d/%s" % [index, rel]
+	DirAccess.make_dir_recursive_absolute(copy.get_base_dir())
+	var file := FileAccess.open(copy, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+	return copy
 
 
 func _reset() -> void:

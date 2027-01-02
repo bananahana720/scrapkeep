@@ -3366,7 +3366,7 @@ async function runMain(registerCleanup) {
     options.batch &&
     !row.alone &&
     row.ms <= BATCH_TEST_MAX_MS &&
-    batchable(sourceOf(sketchDir, row.test));
+    batchable(sourceOf(sketchDir, row.test), (parent) => sourceOf(sketchDir, parent));
   async function runBatched(rows, fixedFps = null) {
     const tests = rows.map((row) => row.test);
     const timeoutMs = batchTimeoutMs(

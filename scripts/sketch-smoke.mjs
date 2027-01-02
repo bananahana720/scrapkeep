@@ -165,13 +165,22 @@ export function batchTimeoutMs(rows) {
   return Math.min(sum, Math.max(longest, measured * LIMIT_FACTOR));
 }
 
+const marked = (source, marker) =>
+  source.split("\n", MARKER_LINES).some((line) => marker.test(line.replace(/\r$/, "")));
+
+// What a busy machine or a second game beside it can change in a test that counts its own frames.
+const OF_THE_MACHINE = /get_ticks_|\bTime\.|\bOS\.(?!get_cmdline)|\bPerformance\.|Thread/;
+
+// A test that counts its own frames needs no quiet machine, whatever its first line still asks for.
 export function isSolo(source) {
-  return source
-    .split("\n", MARKER_LINES)
-    .some(
-      (line) =>
-        SOLO_MARKER.test(line.replace(/\r$/, "")) || BOT_MARKER.test(line.replace(/\r$/, "")),
-    );
+  if (marked(source, BOT_MARKER)) return true;
+  if (!marked(source, SOLO_MARKER)) return false;
+  return !(
+    testFixedFps(source) &&
+    /^extends SceneTree$/.test(firstCode(source)) &&
+    !OF_THE_MACHINE.test(codeOf(source)) &&
+    !/\/support\/(?!t\.gd)/.test(source)
+  );
 }
 
 export function isSoloScript(directory, script) {
@@ -224,16 +233,40 @@ export function smokeBatchSize(env = process.env) {
 // quirk: a shared start lasts as long as its longest limit, so beside a long test a hung short one would hold it as long.
 const SHARED_LIMIT_MS = 360_000;
 
-export function batchable(source) {
-  const firstCode =
-    source
-      .split("\n")
-      .map((line) => line.replace(/\r$/, "").trim())
-      .find((line) => line !== "" && !line.startsWith("#")) ?? "";
+const firstCode = (source) =>
+  source
+    .split("\n")
+    .map((line) => line.replace(/\r$/, "").trim())
+    .find((line) => line !== "" && !line.startsWith("#")) ?? "";
+
+// The code alone: a word in a comment or in a check's name says nothing of what the test does.
+const codeOf = (source) =>
+  source.replace(
+    /"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#.*/g,
+    (found) => (found.startsWith("#") ? "" : '""'),
+  );
+
+const PARENT_TEST = /^extends\s+"res:\/\/(tests\/[^"]+\.gd)"/;
+
+// A test with every test file it builds on, or null when the last of them is no SceneTree.
+export function withParents(source, sourceOf = () => null) {
+  const files = [source];
+  for (;;) {
+    const first = firstCode(files.at(-1));
+    if (/^extends SceneTree$/.test(first)) return files;
+    const parent = PARENT_TEST.exec(first)?.[1];
+    const text = parent ? sourceOf(parent) : null;
+    if (text === null || files.includes(text)) return null;
+    files.push(text);
+  }
+}
+
+export function batchable(source, sourceOf) {
+  const files = withParents(source, sourceOf);
   return (
-    /^extends SceneTree$/.test(firstCode) &&
+    files !== null &&
     !isSolo(source) &&
-    !BATCH_SOLO.test(source) &&
+    !files.some((text) => BATCH_SOLO.test(codeOf(text))) &&
     !plantedScriptErrors(source) &&
     askedTimeoutMs(source) <= SHARED_LIMIT_MS
   );
@@ -249,11 +282,11 @@ const OWN_START = new Set([
   "tests/structure_rows_test.gd",
 ]);
 
-export function sharesStart(source, timedMs, rel = "") {
+export function sharesStart(source, timedMs, rel = "", sourceOf = undefined) {
   return (
     !OWN_START.has(rel) &&
     (!Number.isFinite(timedMs) || timedMs <= SMOKE_BATCH_TEST_MAX_MS) &&
-    batchable(source)
+    batchable(source, sourceOf)
   );
 }
 
@@ -1544,7 +1577,9 @@ async function main() {
         userArgs.length === 0 &&
         hasBatchDriver &&
         !isSoloJob &&
-        sharesStart(source, timedMs, rel);
+        sharesStart(source, timedMs, rel, (parent) =>
+          readFileSync(path.join(directory, parent), "utf8"),
+        );
       const job = {
         label: `${name} ${script}`,
         args: [...base, ...fixedFpsArgs, "--script", script, ...userArgs],

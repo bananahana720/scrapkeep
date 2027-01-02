@@ -1826,7 +1826,7 @@ test("testFixedFps parses opt-in fixed-fps markers from the first five lines and
   assert.equal(smoke.testFixedFps("# smoke: fixed-fps=9999\nextends SceneTree\n"), null);
   assert.equal(smoke.batchable("# smoke: fixed-fps=90\nextends SceneTree\n"), true);
   assert.equal(smoke.batchable("# header\n\nextends SceneTree\n"), true);
-  assert.equal(smoke.batchable("# smoke: solo fixed-fps=90\nextends SceneTree\n"), false);
+  assert.equal(smoke.batchable("# smoke: solo fixed-fps=90\nextends SceneTree\n"), true);
   assert.equal(
     smoke.batchable('extends SceneTree\nfunc f():\n\tmesh.take_over_path("res://a.tres")\n'),
     false,
@@ -2340,6 +2340,19 @@ console.log(${JSON.stringify(objects.trim())});
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a test that counts its own frames plays alone only when the machine can change what it reads", () => {
+  const alone = (rest) => smoke.isSolo(`# smoke: solo fixed-fps=60\n${rest}`);
+  assert.equal(alone("extends SceneTree\n"), false);
+  assert.equal(alone('extends SceneTree\nconst T := preload("res://tests/support/t.gd")\n'), false);
+  assert.equal(alone('extends SceneTree\n# no OS.execute here\nvar a := OS.get_cmdline_user_args()\n'), false);
+  assert.equal(alone("extends SceneTree\nvar a := Time.get_unix_time_from_system()\n"), true);
+  assert.equal(alone('extends SceneTree\nvar a := OS.create_process("x", [])\n'), true);
+  assert.equal(alone('extends SceneTree\nconst R := preload("res://tests/support/rig.gd")\n'), true);
+  assert.equal(alone('extends "res://tests/other_test.gd"\n'), true);
+  assert.equal(smoke.isSolo("# smoke: bots fixed-fps=60\nextends SceneTree\n"), true);
+  assert.equal(smoke.isSolo("# smoke: solo\nextends SceneTree\n"), true);
 });
 
 test("a test with a measured time of up to two minutes shares a game start", () => {

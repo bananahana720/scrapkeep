@@ -1304,11 +1304,30 @@ test("runBootTask overlaps with parallel tests in lanePool and stops queued work
   assert.deepEqual(killStages, []);
 });
 
-test("a plain SceneTree test batches; a timed, solo or extended one does not", () => {
+test("a test that builds on other test files shares a start when none of them asks to be alone", () => {
+  const files = {
+    "tests/base_test.gd": "extends SceneTree\n",
+    "tests/middle_test.gd": '# the middle one\nextends "res://tests/base_test.gd"\n',
+    "tests/timed_test.gd": "extends SceneTree\nvar t := Time.get_ticks_msec()\n",
+    "tests/node_rig.gd": "extends Node\n",
+  };
+  const sourceOf = (rel) => files[rel];
+  const on = (rel, head = "") => batchable(`${head}extends "res://${rel}"\n`, sourceOf);
+  assert.equal(on("tests/base_test.gd"), true);
+  assert.equal(on("tests/middle_test.gd"), true);
+  assert.equal(on("tests/middle_test.gd", "# smoke: solo\n"), false);
+  assert.equal(on("tests/timed_test.gd"), false);
+  assert.equal(on("tests/node_rig.gd"), false);
+});
+
+test("a plain SceneTree test batches; a timed or solo one does not", () => {
   assert.equal(batchable("extends SceneTree\n\nfunc _initialize():\n\tquit(0)\n"), true);
   assert.equal(batchable('extends "res://tests/rivet_kit_test.gd"\n'), false);
   assert.equal(batchable("extends SceneTree\nvar t := Time.get_ticks_msec()\n"), false);
-  assert.equal(batchable("extends SceneTree\n# the warm cache\n"), false);
+  assert.equal(batchable("extends SceneTree\n# the warm cache\n"), true);
+  assert.equal(batchable('extends SceneTree\nfunc f():\n\tcheck("a cold start")\n'), true);
+  assert.equal(batchable("extends SceneTree\nfunc f():\n\tcache.warm()\n"), false);
+  assert.equal(batchable('extends SceneTree\nvar a := "#"; var t := Time.get_ticks_msec()\n'), false);
   assert.equal(batchable("extends SceneTree\nfunc f():\n\tOS.execute('x', [])\n"), false);
 });
 

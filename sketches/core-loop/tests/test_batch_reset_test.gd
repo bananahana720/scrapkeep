@@ -561,7 +561,24 @@ func _run() -> void:
 	t.check("AmbientKinds and WorldFxSpecs reset_for_tests clear caches",
 		AmbientKinds._by_park.is_empty() and WorldFxSpecs._park_fx.is_empty())
 
+	# A test in a shared start keeps its file name, and the test it extends runs fitted as well.
+	driver.index = 0
+	var fitted := driver.fit("tests/dress_wog_test.gd")
+	var base := FileAccess.get_file_as_string(fitted.get_base_dir().path_join("dress_material_test.gd"))
+	t.check("a fitted test keeps its own file name", fitted.get_file() == "dress_wog_test.gd", fitted)
+	t.check("the test it extends stands beside it on the shared tree",
+		base.begins_with(Driver.SHIM_EXTENDS) and FileAccess.get_file_as_string(fitted).contains(fitted.get_base_dir()))
+
+	# What one test listens with on the tree is not there for the next.
+	node_added.connect(_heard_node)
+	driver._hang_up()
+	t.check("a test's own ear on the tree is taken off", not node_added.is_connected(_heard_node))
+
 	quit(t.verdict())
+
+
+func _heard_node(_node: Node) -> void:
+	pass
 
 
 # Stands a pack with no stem files in for anthem-brindle under the folders the dirty step asked
