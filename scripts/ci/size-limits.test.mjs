@@ -216,3 +216,26 @@ test("a copy, and a join that undoes or adds to what its sides did, are new work
   const kept = `${sized(GAME, 20, 10)}\n`;
   joinOf(sized(GAME, 20, 10), sized(GAME, 0, 10), kept, kept, "-s", "ours");
 });
+
+test("in a shallow clone the check loads nothing and says what is missing, unless it is told that it may", () =>
+  inHistory(({ cwd, git, commit }) => {
+    const start = commit(NEW, sized(GAME, 5, 5));
+    const one = commit(NEW, sized(GAME, 12, 5));
+    git(NEW, "checkout", "-q", "--detach", start);
+    commit(NEW, sized(GAME, 5, 12));
+    git(NEW, "merge", "-q", "--no-edit", one);
+    git(NEW, "branch", "joined");
+    for (const depth of [1, 2]) {
+      const near = path.join(cwd, `near-${depth}`);
+      git(NEW, "clone", "-q", `--depth=${depth}`, "--branch=joined", `file://${cwd}`, near);
+      git(NEW, "-C", near, "fetch", "-q", "--depth=1", "origin", start);
+      const isShallow = () => git(NEW, "-C", near, "rev-parse", "--is-shallow-repository");
+      assert.throws(() => over(start, near), /shallow[^]*Nothing was loaded/);
+      assert.equal(isShallow(), "true");
+      assert.equal(
+        check(start, { cwd: near, since: "2027-01-03T00:00:00Z", mayFetch: true }).length,
+        0,
+      );
+      assert.equal(isShallow(), "false");
+    }
+  }));
