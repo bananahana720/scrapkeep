@@ -98,6 +98,9 @@ class World extends RefCounted:
 	func shut_launcher(_id: String, _shut: bool) -> void:
 		pass
 
+	func line_share() -> float:
+		return 0.0
+
 
 class Root extends RefCounted:
 	var world := World.new()

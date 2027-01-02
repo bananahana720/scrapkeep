@@ -1170,6 +1170,15 @@ func home_ride() -> HomeRide:
 	return null
 
 
+# How far the chain of this park's table has come, from 0 to 1. 0 in a park that has none.
+func line_share() -> float:
+	for work in _park_works:
+		if work is ParkTable and is_instance_valid(work) and not work.is_queued_for_deletion():
+			var table: ParkTable = work
+			return table.line_share()
+	return 0.0
+
+
 # Whether the player sees a place of this kind already open in this park, whoever built it.
 func stands_open(kind: String) -> bool:
 	var places: Activities = activities
