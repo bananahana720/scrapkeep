@@ -128,7 +128,7 @@ func _check_far_baseline_velocity(ball: Vector3) -> void:
 
 	var terr = _game.ctx.terrain
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
+	var flow_cb := Callable(_game.combat, "blows_live")
 	var offsets := [
 		Vector2(10.37, 129.71),
 		Vector2(-10.37, 132.71),
@@ -258,12 +258,13 @@ func _run_pass(ball: Vector3, use_native: bool) -> Dictionary:
 	var soa := HordeSoA.new()
 	soa.native_disabled = not use_native
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
+	var flow_cb := Callable(_game.combat, "blows_live")
 	var cands: Array[EnemyBase] = []
 	var mids: Array = []
 	var plated: Array = []
 
 	var ever_active := false
+	var asks_else := 0
 	var far_baseline_mismatches := 0
 	var far_baseline_checked := 0
 	var mid_custom_moved := 0
@@ -297,6 +298,9 @@ func _run_pass(ball: Vector3, use_native: bool) -> Dictionary:
 				flow_cb, true, true, _game.ctx.terrain, _game.combat.horde_pool, hash_ref, cands, mids, plated)
 			if soa.is_native_active():
 				ever_active = true
+			for slot in soa.count:
+				if (soa.flags[slot] & HordeSoA.FLAG_FLOW_LIVE) == 0:
+					asks_else += 1
 
 			for k in pre_mid_y:
 				var e: EnemyBase = roster[k]
@@ -350,6 +354,7 @@ func _run_pass(ball: Vector3, use_native: bool) -> Dictionary:
 	_clear_enemies()
 	return {
 		"active": ever_active,
+		"asks_else": asks_else,
 		"snap": snap,
 		"far_checked": far_baseline_checked,
 		"far_mismatches": far_baseline_mismatches,
@@ -369,6 +374,8 @@ func _check_bit_exact_mid_and_far_parity(ball: Vector3) -> void:
 	var snap_gd: Array = gd["snap"]
 
 	_t.check("native C++ stepper was active during 60/90/120 Hz ULP parity pass", bool(nat["active"]))
+	# One that asks another question than the crowd does is handed back for its slow step: then nothing shared is tested.
+	_t.eq("every machine asks the crowd's own question whether blows may land", int(nat["asks_else"]) + int(gd["asks_else"]), 0)
 	_t.check("GDScript stepper stayed off native path", not bool(gd["active"]))
 	_t.check("MID custom-stride enemies moved across sloped terrain",
 		int(nat["mid_custom_moved"]) > 0 and int(gd["mid_custom_moved"]) > 0,
@@ -418,7 +425,7 @@ func _check_sync_rate_no_dropped_tick(ball: Vector3) -> void:
 
 	var terr = _game.ctx.terrain
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
+	var flow_cb := Callable(_game.combat, "blows_live")
 	var all_match := true
 	var detail := ""
 
@@ -491,7 +498,7 @@ func _check_overlay_handoff_no_teleport(ball: Vector3) -> void:
 	var terr = _game.ctx.terrain
 	var saved_overlays: Array = terr.overlays.duplicate()
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
+	var flow_cb := Callable(_game.combat, "blows_live")
 	var all_match := true
 	var detail := ""
 
@@ -592,7 +599,7 @@ func _check_soaked_expiry_parity(ball: Vector3) -> void:
 
 	var terr = _game.ctx.terrain
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
+	var flow_cb := Callable(_game.combat, "blows_live")
 	var all_match := true
 	var detail := ""
 
@@ -692,7 +699,7 @@ func _check_sync_rate_horde_far_grid_parity(ball: Vector3) -> void:
 
 	var terr = _game.ctx.terrain
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
+	var flow_cb := Callable(_game.combat, "blows_live")
 	var all_match := true
 	var detail := ""
 
@@ -789,7 +796,7 @@ func _check_far_yaw_cache_handoff_parity(ball: Vector3) -> void:
 	var terr = _game.ctx.terrain
 	var saved_overlays: Array = terr.overlays.duplicate()
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
+	var flow_cb := Callable(_game.combat, "blows_live")
 	var all_match := true
 	var detail := ""
 
@@ -870,12 +877,12 @@ func _check_mag_trapper_winch_drone_and_panel_seed_parity(ball: Vector3) -> void
 
 	var terr = _game.ctx.terrain
 	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
-	var flow_cb := Callable(_game.flow, "in_play")
+	var flow_cb := Callable(_game.combat, "blows_live")
 	var holds = _game.combat.fleet.holds
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
 
 	var live_ticks := {}
-	var held_ticks := {}
+	var hook_ticks := {}
 	var active_nat := false
 	for use_native in [true, false]:
 		# 1. mag_trapper goes live while FAR companions keep native HordeSoA active
@@ -912,7 +919,7 @@ func _check_mag_trapper_winch_drone_and_panel_seed_parity(ball: Vector3) -> void
 		live_ticks[use_native] = waited if (is_instance_valid(trapper) and trapper.phase == trapper.Phase.LIVE) else -1
 		soa.clear()
 
-		# 2. winch_drone catches the ball while FAR companions keep native HordeSoA active
+		# 2. winch_drone hooks the standing ball while FAR companions keep native HordeSoA active
 		_clear_enemies()
 		holds.clear()
 		EnemyBase.reset_for_tests()
@@ -932,24 +939,26 @@ func _check_mag_trapper_winch_drone_and_panel_seed_parity(ball: Vector3) -> void
 		var soa_w := HordeSoA.new()
 		soa_w.native_disabled = not use_native
 		waited = 0
-		while is_instance_valid(drone) and not holds.held(drone) and waited < 600:
+		var yanked := false
+		while is_instance_valid(drone) and not yanked and waited < 600:
 			_game.player.set_velocity_now(Vector3.ZERO)
 			await physics_frame
 			soa_w.step_combat(_game.combat, dt, roster_w, preset, 1, 0, _game.player, _game.player.shown_position(),
 				flow_cb, true, true, terr, _game.combat.horde_pool, hash_w, cands, mids, plated)
 			if use_native and soa_w.is_native_active():
 				active_nat = true
+			yanked = is_instance_valid(drone) and int(drone.get("jerked")) > 0
 			waited += 1
-		held_ticks[use_native] = waited if (is_instance_valid(drone) and holds.held(drone)) else -1
+		hook_ticks[use_native] = waited if yanked else -1
 		soa_w.clear()
 		holds.clear()
 
 	_t.check("mag_trapper pit goes live on the exact same tick under native and GDScript HordeSoA",
 		active_nat and int(live_ticks[true]) > 0 and int(live_ticks[true]) == int(live_ticks[false]),
 		"active=%s nat=%d gd=%d" % [active_nat, int(live_ticks[true]), int(live_ticks[false])])
-	_t.check("winch_drone catches the ball on the exact same tick under native and GDScript HordeSoA",
-		active_nat and int(held_ticks[true]) > 0 and int(held_ticks[true]) == int(held_ticks[false]),
-		"active=%s nat=%d gd=%d" % [active_nat, int(held_ticks[true]), int(held_ticks[false])])
+	_t.check("winch_drone hooks the standing ball on the exact same tick under native and GDScript HordeSoA",
+		active_nat and int(hook_ticks[true]) > 0 and int(hook_ticks[true]) == int(hook_ticks[false]),
+		"active=%s nat=%d gd=%d" % [active_nat, int(hook_ticks[true]), int(hook_ticks[false])])
 
 	# 3. test_mode panel_rng must follow flow.run_key() rather than wall-clock run_seed
 	var saved_seed: int = _game.run.run_seed
