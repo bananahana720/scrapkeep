@@ -34,7 +34,7 @@ const ROWS := {
 		"thanks": "Forty one point two. Thank you. Point three."},
 	"tally": {"model": "res://assets/models/camp/story/signal_horns.glb", "map": "park_islands", "at": Vector2(-35.0, -675.0), "post": 4.5,
 		"glints": true, "coat": "brass", "yard": {"at": Vector2(14.0, 0.0), "yaw": -35.0, "tall": 1.34, "pole": 3.8}, "does": "horn",
-		"wish": "Nobody's told me who's home, post. You want a horn.", "thanks": "Good evening, horn. Who've we got."},
+		"wish": "I can't tell who's home at night. This post wants a horn.", "thanks": "Good evening, horn. Who've we got."},
 	"remembered_cannon": {"model": "res://assets/models/world_one/flume_pump_bell.glb", "map": "park_pit", "at": Vector2(-30.0, -515.0), "post": 4.4,
 		"glints": true, "coat": "copper", "yard": {"at": Vector2(12.0, 10.0), "yaw": -15.0, "tall": 1.34, "pole": 3.5}, "does": "bell",
 		"wish": "People knock, I gather. I have no knuckles.",
@@ -45,7 +45,7 @@ const ROWS := {
 	"line_splicer": {"model": "res://assets/models/park/props/sinkhole/coat_hooks_a.glb", "map": "park_dam", "at": Vector2(155.0, -430.0), "post": 1.0, "stands": true,
 		"glints": true, "coat": "iron", "yard": {"at": Vector2(-2.0, -6.0), "yaw": 25.0, "tall": 1.34, "pole": 0.5}, "does": "peg",
 		"wish": "Never wanted a coat peg. My blanket likes the floor.",
-		"thanks": "Never asked for that. Is it staying up."},
+		"thanks": "Somebody put a peg up. Blanket's on it. Temporarily."},
 }
 
 const KEY := "wishes"

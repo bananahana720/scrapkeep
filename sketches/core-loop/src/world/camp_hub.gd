@@ -1145,10 +1145,10 @@ func _quip_from(class_id: String) -> void:
 
 
 const MOSS_BENCH_LINES: Array[String] = [
-	"Kettle's on. Logbook's open if you want to check what stayed standing.",
-	"Counted the bolts twice. You're still ahead on hardware, barely.",
-	"Bench is clear, tea is hot, and the Foreman's memos are still in the stove.",
-	"Crew's settling in. Even the stove stopped rattling at odd hours.",
+	"Kettle's on. Bench is dry on your side.",
+	"Counted the bolts. Then counted you lot. Twice.",
+	"Foreman sent a memo. Stove says thanks.",
+	"Laid the table. Ran out of chairs. Good.",
 ]
 
 
