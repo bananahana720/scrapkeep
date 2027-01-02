@@ -1,23 +1,23 @@
 {
-  "bake_json_sha256": "190a693852e0a8f8242f222d4188fc3a5515f649630dbceb5fabf8f4f972f5cd",
+  "bake_json_sha256": "be3c1edb71d72303855611d9da2f5867dee92d79541c454f1ef3ca4b4ff3a53e",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
-    "region_c_0.bin": "27ec1c2fb97b60386c1dce10eb091b20ff434a2818dd4f171ced364947a883bf",
-    "region_c_1.bin": "e838e51c57728dcf276040a53229445974ab2ab976c22c9fa1d611e6daffdda0",
-    "region_c_2.bin": "7068400231b2b9bbd3a262bb1809d630bcc9b2fe652ecd1300078f1c20e9fde7",
-    "region_c_3.bin": "9c714201df227ccf1ff85267b6fcb021bf266dd90c9d6fd2f7c8621963ef57f0",
-    "region_col_0.bin": "797c645e69d3d3f8bca86f4953a12575893de62d43740326fc60ec6fff53e9cd",
-    "region_col_1.bin": "93ed8d68fe7a33f1273a0e99222805d78300c439ece76209304479970a1a458f",
-    "region_col_2.bin": "63aaca2e79cf2ad329efd0bd5606b0b08415e204fc91e45c47bc040f0d570cfe",
-    "region_col_3.bin": "eb3118a8b34793b0054bcaadd3540f4b84dda1e161634188d1a42b98985e5ea1",
-    "region_h_0.bin": "09686ed2f098d9b0b133103000dc31892348563e0e5d9ee154faca31898caf30",
-    "region_h_1.bin": "5eefcf1f06e5e3f383e20b1c2b65d9c42066a57794752f1e210c78b42c4291ad",
-    "region_h_2.bin": "85cd6db478e158ccd2fb94cda20e4e5a3951471878dc5d9c196a530ed21dbb5b",
-    "region_h_3.bin": "1de7a13f528967ae9b375d04c7aef05bdc40579c4704a6410c3d1f63751679ca"
+    "region_c_0.bin": "91b7eebf3273a6ea6e281ba0bf44bc58f3942560aa4b54280efa5ce48955cdd2",
+    "region_c_1.bin": "8a7af93369eabcbdf086d33e87833c172ee147fe004e82cc43e8008b92345762",
+    "region_c_2.bin": "23bb5be013d8342c28baef62c3a2a1aa25176ebc223b9d7f18c1de154fee5562",
+    "region_c_3.bin": "7af5f2db9a25362b8587b9cf120a7cbd89f3986eb1c701a07a458c7605fc6ee6",
+    "region_col_0.bin": "cd54782c7d05b9de19ce1b7a742576bb265d2ffdfd675c10f9effc297341bfc0",
+    "region_col_1.bin": "370ea3a1d4c2c21aa574e4459e41ebb1bd7efe649e69e074f2a3edd6cf131c6f",
+    "region_col_2.bin": "47abf92daf5c39f366fe2687731437968432f13c43df9e895f03be908e0cc980",
+    "region_col_3.bin": "3df7fa214e80ca16c179b6e540ecc83dc16e4fcf0225e76fd51f27422e4daaab",
+    "region_h_0.bin": "81cd9f7f6f27bb837223f711df15f8dcf514ca49464351eafe216f90b93beb1e",
+    "region_h_1.bin": "1b2f8303f24e08ae6fda47b0ebfdf4f2d0ff20ea6c9124d5ec769019883413d4",
+    "region_h_2.bin": "b7d7e068a42e5eaaadc6c0a1c3fae04194dedf1bdef0f41b4a620a7421910073",
+    "region_h_3.bin": "5156df96c4b145f4c9ad12d44f75e9e8e18406a3cecc664fcb2a25003bde7991"
   },
   "map": "park_islands",
-  "park_sha256": "18d9cb5d4fb50b0e059306e7b217f34d845f769136e721fa0c3664aab806fc08",
+  "park_sha256": "4bfc227fa6e0a5fc72af91d2691de78aacbc31f43101c34cd686ce987543dda0",
   "region_size": 1024,
   "regions": [
     {
@@ -65,7 +65,7 @@
       "height": "region_h_3.bin",
       "height_range": [
         -600.0,
-        77.7943954467773
+        77.7934417724609
       ],
       "location": [
         0,

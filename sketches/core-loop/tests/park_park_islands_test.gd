@@ -48,6 +48,10 @@ const HALT_LIP_Z := -386.0
 const SLOW_ROLL := 20.0
 const FAST_ROLL := 40.0
 const GRAVITY := 26.0
+# The road gap on the loom deck, the ledge a landing ball still climbs, and the deck's floor on the way round it.
+const ROAD_LIP_Z := -78.0
+const LIP_CATCH_M := 3.0
+const DECK_M := 75.0
 const CAMP_THINGS := 4
 const CAMP_THINGS_M := 32.0
 # A basket half over a step in the deck.
@@ -91,6 +95,11 @@ func _run() -> void:
 	_pin("open sky between the decks", _open_sky(park), _open_sky(_planted(park, "air", {"sail": true, "net_y": 90.0, "throw_up": 60.0, "throw_out": 24.0})))
 	_pin("the first gaps are rolled over, the next one is not", _rolled_gaps(ParkGround.ground(MAP)), _rolled_gaps(func(x: float, z: float) -> float:
 		return 0.0 if z > -600.0 and z < -545.0 else ParkGround.ground(MAP).call(x, z)))
+	var road := ParkGround.ground(MAP)
+	_pin("the road gap is jumped fast and fallen into slow", _road_gap(road), _road_gap(func(x: float, z: float) -> float:
+		return 81.0 if z > -77.0 and z < -58.0 else road.call(x, z)))
+	_pin("the way round the road gap is whole", _way_round(road), _way_round(func(x: float, z: float) -> float:
+		return 0.0 if z > -70.0 and z < -66.0 else road.call(x, z)))
 	_pin("each camp has things to smash", _camp_things(park), _camp_things(_planted(park, "smash_rows", [])))
 	_pin("the things to smash stand on the ground", SmashFeet.off_ground(park, ParkGround.ground(MAP)), SmashFeet.off_ground(_planted(park, "smash_rows", TILTED), ParkGround.ground(MAP)))
 	_pin("graph ruling", _ruling(info), _ruling(_planted_ruling(info)))
@@ -168,8 +177,26 @@ func _comes_down(ground: Callable, lip_z: float, speed: float) -> float:
 		going.y -= GRAVITY * 0.02
 		at += going * 0.02
 		if at.x > lip_z + 4.0 and float(ground.call(0.0, at.x)) >= at.y:
-			return at.x
+			# A ball that meets a far edge well under its top has hit the face.
+			return at.x if float(ground.call(0.0, at.x + 2.0)) - at.y < LIP_CATCH_M else INF
 	return INF
+
+
+func _road_gap(ground: Callable) -> Array:
+	var out := []
+	if _comes_down(ground, ROAD_LIP_Z, 30.0) == INF:
+		out.append("a ball at 30 m/s falls into the road gap")
+	if _comes_down(ground, ROAD_LIP_Z, 20.0) != INF:
+		out.append("a ball at 20 m/s gets over the road gap")
+	return out
+
+
+func _way_round(ground: Callable) -> Array:
+	for x: float in [36.0, 40.0, 44.0]:
+		for z in range(-120, -39, 2):
+			if float(ground.call(x, z)) < DECK_M:
+				return ["the deck breaks at x %.0f, z %d" % [x, z]]
+	return []
 
 
 func _rolled_gaps(ground: Callable) -> Array:
