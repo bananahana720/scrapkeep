@@ -141,7 +141,6 @@ export const N10_EMPTY_CATCH_BASELINE = Object.freeze({
 });
 
 export const N10_TOP_LEVEL_AWAIT_BASELINE = Object.freeze({
-  "scripts/agent-play-gap.mjs": 2,
   "scripts/challenge/gates.mjs": 1,
   "scripts/challenge/run.mjs": 2,
   "scripts/check-docs.mjs": 1,

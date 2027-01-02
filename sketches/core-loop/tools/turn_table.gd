@@ -32,7 +32,7 @@ var _most := 0
 
 func _initialize() -> void:
 	SimClock.ticks = true
-	_game = Game.new()
+	_game = Game.new()  # old map: it plays the bare yard, which is in no table
 	_game.test_mode = true
 	root.add_child(_game)
 	_run()

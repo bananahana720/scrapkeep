@@ -41,7 +41,7 @@ var _kick := 0.0
 var _kick_left := 0.0
 var _spin_rate := SPIN_IDLE
 var _spin_angle := 0.0
-var _heat := 0.0
+var heat := 0.0
 var _last_fire_seq := -1
 var _last_sig := ""
 var _cutaway_dressed := false
@@ -176,10 +176,6 @@ func recoil_offset() -> float:
 	return _kick * smoothstep(0.0, _cfg_recoil_return_s, _kick_left)
 
 
-func heat_level() -> float:
-	return _heat
-
-
 func spin_angle() -> float:
 	return _spin_angle
 
@@ -210,7 +206,7 @@ func on_shot_fired(shot_kind := "plain", strength := 1.0) -> void:
 	_kick = minf(_cfg_recoil_max, recoil_offset() + _cfg_recoil_kick * mult)
 	_kick_left = _cfg_recoil_return_s
 	_spin_rate = minf(SPIN_MAX, _spin_rate + _cfg_spin_kick * mult)
-	_heat = minf(1.0, _heat + _cfg_heat_kick * mult)
+	heat = minf(1.0, heat + _cfg_heat_kick * mult)
 
 
 func step(delta: float, driver_snap: Dictionary = {}, reduced_motion := false) -> void:
@@ -248,7 +244,7 @@ func step(delta: float, driver_snap: Dictionary = {}, reduced_motion := false) -
 	_spin_angle = fmod(_spin_angle + _spin_rate * motion_scale * dt, TAU * 64.0)
 
 	var heat_floor := maxf(charge * 0.72, driver_heat * 0.85)
-	_heat = maxf(heat_floor, maxf(0.0, _heat - _cfg_heat_decay * dt))
+	heat = maxf(heat_floor, maxf(0.0, heat - _cfg_heat_decay * dt))
 
 	_apply_kinematics(motion_scale)
 	_apply_heat_glow()
@@ -285,17 +281,17 @@ func _apply_heat_glow() -> void:
 	if _heat_materials.is_empty():
 		return
 	var rest_energy := 0.22
-	var peak_energy := lerpf(rest_energy, 2.1, _heat)
+	var peak_energy := lerpf(rest_energy, 2.1, heat)
 	var safe_energy := FlashGuard.spike(rest_energy, peak_energy)
-	var hot_col := Palette.COPPER.lerp(Palette.LEDGER_CREAM, clampf(_heat * 1.15, 0.0, 1.0))
+	var hot_col := Palette.COPPER.lerp(Palette.LEDGER_CREAM, clampf(heat * 1.15, 0.0, 1.0))
 	if _cfg_heat_tint is Color:
 		var tint: Color = _cfg_heat_tint
-		hot_col = tint.lerp(Palette.LEDGER_CREAM, clampf(_heat * 0.65, 0.0, 1.0))
+		hot_col = tint.lerp(Palette.LEDGER_CREAM, clampf(heat * 0.65, 0.0, 1.0))
 	for mat in _heat_materials:
 		if not is_instance_valid(mat):
 			continue
 		var base_col: Color = mat.get_meta("heat_base_emit", Palette.COPPER)
-		mat.emission = base_col.lerp(hot_col, clampf(_heat, 0.0, 1.0))
+		mat.emission = base_col.lerp(hot_col, clampf(heat, 0.0, 1.0))
 		mat.emission_energy_multiplier = safe_energy
 
 
@@ -304,7 +300,7 @@ func reset_fx() -> void:
 	_kick_left = 0.0
 	_spin_rate = SPIN_IDLE
 	_spin_angle = 0.0
-	_heat = 0.0
+	heat = 0.0
 	_last_fire_seq = -1
 	_apply_kinematics(1.0)
 	_apply_heat_glow()

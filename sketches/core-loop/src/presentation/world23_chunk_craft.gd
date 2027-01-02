@@ -15,7 +15,6 @@ static var _mesh_cache: Dictionary = {}
 static var _mat_cache: Dictionary = {}
 static var _cloud_shader: Shader = null
 static var _bolt_shader: Shader = null
-static var _wake_shader: Shader = null
 static var _aura_shader: Shader = null
 static var _micro_normal_tex: ImageTexture = null
 
@@ -29,7 +28,6 @@ static func reset_for_tests() -> void:
 	_mat_cache.clear()
 	_cloud_shader = null
 	_bolt_shader = null
-	_wake_shader = null
 	_aura_shader = null
 	_micro_normal_tex = null
 
@@ -41,7 +39,6 @@ static func warm_shaders() -> void:
 	]:
 		get_material(slot)
 	build_lightning_bolt_material()
-	build_slipstream_wake_material(Palette.ICE)
 	build_electric_aura_material(Palette.ICE)
 
 
@@ -124,8 +121,6 @@ static func enrich_standard_pbr(mat: StandardMaterial3D, normal_scale: float = 0
 
 
 static func get_material(slot: String) -> Material:
-	if slot == "hazard_stripe" or slot == "dig_hazard_stripe":
-		return Palette.hazard_stripe()
 	if _mat_cache.has(slot):
 		var cached := _mat_cache[slot] as ShaderMaterial
 		if cached != null and cached.shader != null and cached.shader.resource_path == Lookdev.MASTER_SHADER_PATH:
@@ -134,16 +129,6 @@ static func get_material(slot: String) -> Material:
 
 	var mat: ShaderMaterial = null
 	match slot:
-		"orbital_rib_hull":
-			mat = _dup_preset("oxidized_hull_plating", "orbital_rib_hull")
-			if mat != null:
-				mat.set_shader_parameter("base_albedo", Color(0.56, 0.54, 0.47, 1.0))
-				mat.set_shader_parameter("secondary_albedo", Color(0.44, 0.43, 0.38, 1.0))
-				mat.set_shader_parameter("base_metallic", 0.36)
-				mat.set_shader_parameter("base_roughness", 0.62)
-				mat.set_shader_parameter("edge_wear_albedo", Color(0.76, 0.74, 0.68, 1.0))
-				mat.set_shader_parameter("edge_wear_strength", 0.68)
-				mat.set_shader_parameter("foot_grime_height", 0.0)
 		"orbital_verdigris":
 			mat = _dup_preset("oxidized_hull_plating", "orbital_verdigris")
 			if mat != null:
@@ -329,33 +314,6 @@ void fragment() {
 	return mat
 
 
-static func build_slipstream_wake_material(tint: Color) -> ShaderMaterial:
-	if _wake_shader == null:
-		var sh := Shader.new()
-		sh.code = """shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
-
-uniform vec4 wake_color : source_color = vec4(0.78, 0.94, 1.0, 0.34);
-uniform bool reduce_flashes = false;
-
-void fragment() {
-	float spd = reduce_flashes ? 0.4 : 2.6;
-	float streak = 0.55 + 0.45 * sin((UV.y * 12.0 - TIME * spd) * 3.14159);
-	float edge = clamp(1.0 - abs(UV.x * 2.0 - 1.0), 0.0, 1.0);
-	float fresnel = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.2);
-	ALBEDO = wake_color.rgb * (0.95 + 0.35 * streak);
-	ALPHA = clamp(wake_color.a * (0.45 + 0.55 * streak) * (0.35 + 0.65 * edge + fresnel * 0.25), 0.0, 0.85);
-}
-"""
-		_wake_shader = sh
-	var mat := ShaderMaterial.new()
-	mat.resource_name = "kite_slipstream_wake_shader"
-	mat.shader = _wake_shader
-	mat.set_shader_parameter("wake_color", Color(tint.r, tint.g, tint.b, tint.a if tint.a < 0.99 else 0.34))
-	mat.set_shader_parameter("reduce_flashes", FlashGuard.on)
-	return mat
-
-
 static func build_electric_aura_material(tint: Color) -> ShaderMaterial:
 	if _aura_shader == null:
 		var sh := Shader.new()
@@ -514,24 +472,6 @@ static func _add_closed_torus(
 				(p00 - centers[i]).normalized(), (p01 - centers[i]).normalized(),
 				(p11 - centers[ni]).normalized(), (p10 - centers[ni]).normalized()
 			)
-
-
-static func _add_faceted_orb(
-	canvas: HeroSculptor.KitbashCanvas,
-	slot: String,
-	xform: Transform3D,
-	radius: float,
-	sides: int = 12,
-	wear: float = 0.22,
-	grime: float = 0.16,
-	emissive: float = 0.0
-) -> void:
-	var r := maxf(radius, 0.02)
-	var n := maxi(sides, 6)
-	HeroSculptor.add_chamfered_prism(
-		canvas, slot, xform,
-		n, r, r, r * 1.16, r * 0.44, r * 0.44, wear, grime, emissive, 0.0, 0.45
-	)
 
 
 static func get_quiet_gun_cradle_mesh() -> ArrayMesh:
@@ -765,17 +705,6 @@ static func get_thermal_mote_mesh() -> ArrayMesh:
 				st.set_normal(normal)
 				st.add_vertex(vertex)
 	var mesh := st.commit()
-	_mesh_cache[key] = mesh
-	return mesh
-
-
-static func get_mind_hand_lens_mesh(radius: float = 0.22) -> ArrayMesh:
-	var key := "w3:mind_hand_lens:%.2f" % radius
-	if _mesh_cache.has(key):
-		return _mesh_cache[key] as ArrayMesh
-	var canvas := _new_canvas()
-	_add_faceted_orb(canvas, "lens_core", Transform3D.IDENTITY, radius, 12, 0.18, 0.08, 1.0)
-	var mesh := canvas.commit({"asset_kind": "mind_hand_lens"})
 	_mesh_cache[key] = mesh
 	return mesh
 
