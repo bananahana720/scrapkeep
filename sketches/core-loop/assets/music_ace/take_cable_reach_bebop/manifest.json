@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-cable-reach-bebop-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-cable-reach-bebop-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_cable_reach_bebop.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-cable-reach-bebop-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_cable_reach_bebop.wav",
    "bpm_before": 160.01,
    "bpm_after": 160.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_bebop/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_bebop/drums.wav",
      "sha256": "532e666df608d3d05ac73c0ea4ff3f5cd6f656f5544ff2d8cfdc74bdaf79ae8d"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_bebop/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_bebop/bass.wav",
      "sha256": "be77024d4455f5961b4733327357f78fd24aab753abf16d6435970c1267cbeb8"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_bebop/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_bebop/other.wav",
      "sha256": "67ad720e218ba10305b03365b7d1c921e3fed1a22b0c4351d4456029cbcb4679"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_bebop/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_cable_reach_bebop/vocals.wav",
      "sha256": "e562e23a627fc7807ae1e5e7022df1853672cb1387d1cc034ad52342052f2f5f"
     }
    },

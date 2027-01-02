@@ -15,7 +15,7 @@ Pipeline:
    (with an unclipped camera-lens pre-render hook so tall/wide silhouettes retain generous headroom)
    and composes unlabelled 2x2 grids via `tools/nano_banana/compose_sheets.py grid2x2`.
 2. Generation: invokes `gemini-api image -m gemini-nano-banana-3 -i <2x2_before.png>` in parallel
-   (`--jobs 4`), writing outputs to gitignored `/home/andrew/Projects/scrapkeep/artifacts/local/nb3_references/`.
+   (`--jobs 4`), writing outputs to gitignored `~/Projects/scrapkeep/artifacts/local/nb3_references/`.
 3. Composition: builds per-item BEFORE-vs-Reference comparison strips and 4 operator review sheets:
    - `review_enemies_fam12.png` (Rusher/Striker + Artillery/Trap + Tether)
    - `review_enemies_fam34.png` (Heavy/Elite + Old Works + W3 Aerial + Gate Crane / Ally Husk / Spil9)
@@ -46,7 +46,7 @@ MODELS_ROOT = SKETCH_ROOT / "assets" / "models"
 GLB_STILLS_SCRIPT = SKETCH_ROOT / "tools" / "blender" / "glb_stills.py"
 COMPOSE_SCRIPT = HERE / "compose_sheets.py"
 DEFAULT_MANIFEST = HERE / "manifests" / "mobs_manifest.json"
-DEFAULT_OUT_DIR = Path("/home/andrew/Projects/scrapkeep/artifacts/local/nb3_references")
+DEFAULT_OUT_DIR = Path.home() / "Projects/scrapkeep/artifacts/local/nb3_references"
 
 REQUIRED_SLICES = ("enemies_4angle", "ambient_4angle")
 VALID_FAMILIES = {

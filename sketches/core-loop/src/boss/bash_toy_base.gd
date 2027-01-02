@@ -136,7 +136,7 @@ func setup(spec_in: Dictionary = {}, ctx_ref: Variant = null, audio_ref: Variant
 	max_cycles = maxi(1, int(_spec.get("cycles", 4)))
 	max_hp = float(_spec.get("hp", 300.0 * max_cycles))
 	hp = max_hp
-	_cruise = float(_spec.get("cruise_speed", DEFAULT_CRUISE))
+	_cruise = float(_spec.get("cruise_speed", DEFAULT_CRUISE))  # gone-name-ok
 	_floor_y = global_position.y
 	if anim_player == null:
 		_build_rig()

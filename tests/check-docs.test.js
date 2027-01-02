@@ -218,10 +218,10 @@ test("broken relative links inside sketches/core-loop/design-v3/ fail check-docs
   assert.ok(hit, stdout);
 });
 
-test("absolute /home/andrew links inside project-guide/handoff/ fail with repo-relative fix hint", async () => {
+test("absolute /home/someone links inside project-guide/handoff/ fail with repo-relative fix hint", async () => {
   const { status, stdout, report } = await runCustomRepo({
     "project-guide/handoff/sample.md":
-      "# Handoff\n\nSee [local](/home/andrew/projects/scrapkeep/README.md).\n",
+      "# Handoff\n\nSee [local](/home/someone/projects/scrapkeep/README.md).\n",
   });
   assert.equal(status, 1, stdout);
   const hit = report.findings.find(
@@ -229,7 +229,7 @@ test("absolute /home/andrew links inside project-guide/handoff/ fail with repo-r
       entry.level === "failure" &&
       entry.file === "project-guide/handoff/sample.md" &&
       entry.line === 3 &&
-      /non-portable absolute link: \/home\/andrew\/projects\/scrapkeep\/README\.md; replace with a repo-relative path from this file/.test(
+      /non-portable absolute link: \/home\/someone\/projects\/scrapkeep\/README\.md; replace with a repo-relative path from this file/.test(
         entry.message,
       ),
   );

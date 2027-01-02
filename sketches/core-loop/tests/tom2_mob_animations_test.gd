@@ -414,6 +414,7 @@ func _check_articulated_parts() -> void:
 		hoisted > 0.25 and slammed < -0.05, "hoist %.3f, slam %.3f" % [hoisted, slammed])
 	ballast.free()
 
+	MachineBody.enabled = false
 	var anchor = _spawn("anchor_crew", -36.0)
 	anchor.set_physics_process(false)
 	anchor.phase = anchor.Phase.WARN
@@ -428,6 +429,7 @@ func _check_articulated_parts() -> void:
 	_t.check("anchor_crew pre-tensions reel in WARN and lunges hook in LIVE",
 		pre_reel > 0.2 and hook_cast > 0.1, "reel %.2f, hook %.2f" % [pre_reel, hook_cast])
 	anchor.free()
+	MachineBody.enabled = true
 
 	var prop = _spawn("prop_crew", -30.0)
 	prop.set_physics_process(false)

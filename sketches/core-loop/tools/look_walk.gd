@@ -585,7 +585,7 @@ func _event(row: PackedStringArray) -> String:
 		await physics_frame
 		var state: Dictionary = natural.active.get(row[0], {})
 		var water = state.get("water")
-		if water == null or state.elapsed_s < 6.0:
+		if water == null or state.elapsed_s < 6.0:  # gone-name-ok
 			continue
 		var names := PackedStringArray()
 		var half: Vector2 = water.geometry.half

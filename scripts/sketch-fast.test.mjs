@@ -23,6 +23,7 @@ import { shuffleFiles } from "./ci/node-tests.mjs";
 import { guardsOf, readTests } from "./ci/change-fit.mjs";
 import { judgePlantRun } from "./plant-lines.mjs";
 import {
+  needsPlace,
   CAT_FILE_MAX_BUFFER,
   catFileBatch,
   checksRemovedFromGit,
@@ -46,6 +47,7 @@ import {
   pullTimeoutMs,
   guardsOnly,
   slowNewTests,
+  standingTests,
   slowTestsVerdict,
   bridgeFindings,
   uncommittedCode,
@@ -696,6 +698,13 @@ test("parseArgs defaults to origin/t3/trunk and a 15 minute budget", () => {
   assert.throws(() => parseArgs(["--shard", "0/2"]), /out of range/);
   assert.throws(() => parseArgs(["--shard", "3/2"]), /out of range/);
   assert.throws(() => parseArgs(["--width", "0"]), /positive integer/);
+  assert.equal(parseArgs(["--guards-only", "--base", "x"]).guardsOnly, true);
+  for (const playing of [
+    ["--test", "a_test"],
+    ["--shard", "1/2"],
+    ["--full", "a.txt"],
+  ])
+    assert.throws(() => parseArgs([...playing, "--guards-only"]), /plays no game/);
   assert.deepEqual(parseArgs(["--test", "a_test", "--test", "b_*"]), {
     base: "origin/t3/trunk",
     budgetS: 900,
@@ -3899,6 +3908,12 @@ test("work that is not committed is named, and with no commit at all the run sto
   assert.equal(unseenWork([], 0), null);
 });
 
+test("a test the change deletes is not read, and the ones that stand are", () => {
+  const changed = ["tests/gone_test.gd", "tests/here_test.gd", "src/rig.gd"];
+  const exists = (rel) => rel !== "tests/gone_test.gd";
+  assert.deepEqual(standingTests(changed, exists), ["tests/here_test.gd"]);
+});
+
 test("a test too long for a pull request is owed when it guards a changed function and was not played", () => {
   const guards = (rel, name) => `# guards: ${rel} ${name}\n`;
   const known = readTests([
@@ -3997,4 +4012,32 @@ test("every file a SHARES table names guards all that its head file guards", () 
   }
   assert.ok(tables > 0, "no SHARES table found");
   assert.deepEqual(missing, []);
+});
+
+test("a run waits for a place in the queue unless a look says that no engine starts", () => {
+  const asked = [];
+  const waits = (argv, looked) =>
+    needsPlace(argv, (args) => {
+      asked.push(args);
+      return looked;
+    });
+  const quiet = { status: 0, stdout: "selected 0 tests\nstarts no engine\n" };
+  assert.equal(waits(["--base", "x"], quiet), false);
+  assert.equal(waits(["--base", "x"], { status: 2, stdout: "" }), false);
+  assert.equal(waits(["--base", "x"], { status: 0, stdout: "selected 0 tests\n" }), true);
+  assert.equal(waits(["--base", "x"], { ...quiet, status: 1 }), true);
+  assert.equal(waits(["--base", "x"], { status: null, stdout: null }), true);
+  assert.deepEqual(asked[0], ["--dry-run", "--base", "x"]);
+  asked.length = 0;
+  assert.equal(waits(["--pre", "12"], quiet), true);
+  assert.equal(waits(["--guards-only"], quiet), false);
+  assert.deepEqual(asked, [], "the look itself can fetch or take long here");
+  assert.throws(() => parseArgs(["--receipt", "--guards-only"]), /--receipt requires a value/);
+  assert.throws(() => parseArgs(["--receipt"]), /--receipt requires a value/);
+  const runner = readFileSync(new URL("./sketch-fast.mjs", import.meta.url), "utf8");
+  assert.ok(
+    runner.includes(
+      "if (queueTicket(job) && needsPlace(process.argv.slice(2), look)) await enterQueue(job);",
+    ),
+  );
 });

@@ -1,4 +1,5 @@
 extends SceneTree
+# PLANT --plant-no-stars -> [the crater lies under a sky with stars, and the shader reads all of it]
 
 # World 1's three acts of light and the 2010 finish (W46-03; WORLD1-DEMO-CATALYST.md C1, ruling ei).
 #   - The dam (dawn), the flume (morning) and the Slag Bowl (noon's sun, its own gold light) are three looks, not one: every pair's
@@ -69,7 +70,7 @@ const FLUME_ROWS := [
 	{"id": "trestle", "name": "Trestle Span", "rect": [-780, -280, 1300, 500], "grade": "flume_trestle"},
 	{"id": "headhouse", "name": "Headhouse Overlook", "rect": [-780, 220, 1300, 560], "grade": "flume_headhouse"},
 ]
-const EXPECTED_CHECKS := 90
+const EXPECTED_CHECKS := 91
 
 var _t := T.new("world_look_acts_test")
 
@@ -86,6 +87,7 @@ func _run() -> void:
 	_hand_overs()
 	_marks()
 	_night()
+	_crater_sky()
 	_night_masts()
 	await _night_dress()
 	_districts()
@@ -380,6 +382,19 @@ func _marks() -> void:
 # --marks=1 measures it on a display).
 static func washed_free(row: Dictionary) -> bool:
 	return not row.has("error") and bool(row.get("srgb", false))
+
+
+# The round piece of sky over the crater walls has stars, and the sky's shader draws every value a look gives it: a misspelt one
+# is dropped without a word.
+func _crater_sky() -> void:
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_kilns.json"))
+	var sky: Dictionary = WorldLook.sky_rows(WorldLook.stage_look(7, 4, "park_kilns", park))[0]
+	var values: Dictionary = sky.values
+	var painted: ShaderMaterial = sky.object
+	var code: String = painted.shader.code
+	var unread := values.keys().filter(func(key: String) -> bool: return not RegEx.create_from_string("uniform [^;]*\\b%s\\b" % key.get_file()).search(code))
+	var stars: float = 0.0 if T.plant_active("--plant-no-stars") else float(values["shader_parameter/stars"])
+	var _r := _t.check("the crater lies under a sky with stars, and the shader reads all of it", stars > 0.5 and unread.is_empty(), "stars %.2f, unread %s" % [stars, unread])
 
 
 func _night() -> void:
