@@ -8,6 +8,7 @@ extends SceneTree
 # its landing, a plain jump does not, a flight into a wall takes the moves, and the ball rolls as it does without them.
 # Evidence limit: whether a player can read or enjoy it is for a player.
 
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkTable := preload("res://src/world/park_table.gd")

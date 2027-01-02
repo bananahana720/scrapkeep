@@ -7,6 +7,7 @@ extends "res://tests/machine_throw_test.gd"
 # stands in the throw's way, another to the side behind it, where only the first one can reach it. Off the beat the moves
 # are kept. The throw leaves the ball alone.
 
+@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const MachineThrow := preload("res://src/combat/machine_throw.gd")
 const BESIDE_M := 12.0
 const BESIDE := deg_to_rad(17.0)
