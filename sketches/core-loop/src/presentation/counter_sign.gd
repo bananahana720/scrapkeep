@@ -25,12 +25,21 @@ const REACHES := {
 	"ballast_heavy": 3.18, "catch_trap": 2.0, "deflector": 2.74, "dispatcher": 3.36, "drill_crew": 1.88,
 	"line_cutter": 2.32, "lobber": 3.96, "mag_trapper": 3.41, "netcaster": 3.19, "pit_jaw": 0.26, "tail_loader": 1.32,
 }
+# How low the post has to begin where a machine has nothing right under the mount, at size 1. Elsewhere it begins in the
+# machine as it is.
+const FEET := {
+	"anchor_crew": -0.3, "burrower": -0.7, "kite_drone": 0.2, "netcaster": 0.7, "pourer": 0.0, "prop_crew": 2.0,
+	"toller": 1.4,
+}
+# How much of the post is below the mount, when it is as long as POST above it.
+const SUNK := 0.5
 const TURN_RATE := 7.0
 const TIP_RATE := 14.0
 const SEEN_TO_M := 95.0
 
 var _machine: EnemyBase
 var _lift := POST
+var _deep := SUNK
 var _face := MeshInstance3D.new()
 
 
@@ -61,6 +70,11 @@ static func mount(machine: EnemyBase, elite := false) -> Node3D:
 	var reaches: float = REACHES.get(machine.kind, foot)
 	sign_node.position.y = foot
 	sign_node._lift = maxf(POST, reaches - foot)
+	sign_node._deep = SUNK * sign_node._lift / POST
+	# An elite's post begins in its crown.
+	if not elite and FEET.has(machine.kind):
+		var begins: float = FEET[machine.kind]
+		sign_node._deep = foot - begins
 	machine.add_child(sign_node)
 	return sign_node
 
@@ -77,7 +91,8 @@ func _ready() -> void:
 	var post := MeshInstance3D.new()
 	post.mesh = _post_mesh()
 	_face.mesh = _face_mesh()
-	post.scale.y = _lift / POST
+	post.scale.y = (_lift + _deep) / (POST + SUNK)
+	post.position.y = _lift - POST * post.scale.y
 	_face.position.y = _lift
 	for part: MeshInstance3D in [post, _face]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -118,7 +133,7 @@ static func _face_mesh() -> ArrayMesh:
 static func _build_post() -> ArrayMesh:
 	var iron := SurfaceTool.new()
 	iron.begin(Mesh.PRIMITIVE_TRIANGLES)
-	iron.append_from(Affixes.bevel_cyl(0.08, 0.06, POST + 0.5), 0, Transform3D(Basis.IDENTITY, Vector3.UP * (POST - 0.5) * 0.5))
+	iron.append_from(Affixes.bevel_cyl(0.08, 0.06, POST + SUNK), 0, Transform3D(Basis.IDENTITY, Vector3.UP * (POST - SUNK) * 0.5))
 	return _commit([[iron, "ea_iron_dark"]])
 
 

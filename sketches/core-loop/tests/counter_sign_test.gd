@@ -1,10 +1,11 @@
 # smoke: timeout=120s (a machine built against the pilot wears a sign that faces the ball and lies flat while it warns)
 extends SceneTree
-# guards: src/presentation/counter_sign.gd _look
+# guards: src/presentation/counter_sign.gd _look mount
 
 const Combat := preload("res://src/combat/combat.gd")
 const CounterSign := preload("res://src/presentation/counter_sign.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Measurement := preload("res://tools/pattern_dps.gd")
 const Nemesis := preload("res://src/combat/nemesis.gd")
 const Director := preload("res://src/world/director.gd")
@@ -12,7 +13,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # `--plant-stands` leaves the sign up while the machine warns, `--plant-first` has it in the first world too, `--plant-size` counts a
-# big machine's size twice.
+# big machine's size twice, `--plant-hangs` begins the post as high as it once did, above all that is drawn of some machines.
 
 const STEP_S := 0.1
 const KIND := "burrower"
@@ -23,6 +24,8 @@ const BIG := 1.8
 const FOE := "plated_brute"
 # Crowds are what this pilot is weak against, and no crew of that world is one.
 const NO_FOE := [["runner_gunner", 3]]
+# A machine stands like this while it waits, and like this after its blow, when its tool is down or its mouth is open.
+const STANDS: Array[String] = ["rest", "spent"]
 
 
 class Machine extends "res://src/combat/enemy.gd":
@@ -110,13 +113,17 @@ func _in_the_game() -> void:
 		_ok = _t.eq("%s in world %d" % [row[1], row[0]], met.has_node(NodePath(CounterSign.NAME)), row[2])
 	director.world = Nemesis.FROM_WORLD
 	for kind: String in Nemesis.KIND_AXES:
-		# The burrower waits under the ground.
-		if kind in Nemesis.CROWDS or kind == KIND:
+		if kind in Nemesis.CROWDS:
 			continue
 		var size := 2.25 if "--plant-size" in OS.get_cmdline_user_args() else 1.0
 		var big := combat.spawn_enemy(kind, Measurement.BALL + Vector3.FORWARD * 20.0, "", Vector3.INF, 1.0, 2, {"kind": kind, "size": BIG})
 		CounterSign.take_off(big)
 		var worn: CounterSign = CounterSign.mount(big as EnemyBase)
+		_stands_on_it(kind, big as EnemyBase, worn)
+		# The burrower waits under the ground.
+		if kind == KIND:
+			big.queue_free()
+			continue
 		worn.position.y *= size
 		var top := _top_of(big)
 		var ring: Node3D = worn.get_child(1)
@@ -130,6 +137,89 @@ func _in_the_game() -> void:
 		var worn: Node3D = met.get_node(NodePath(CounterSign.NAME))
 		heights.append(worn.position.y)
 	_ok = _t.near("an elite wears it over its crown", heights[1] - heights[0], CounterSign.OVER_CROWN, 0.3)
+
+
+# The post begins in the machine, or under the highest thing drawn there, and not in the air.
+func _stands_on_it(kind: String, machine: EnemyBase, worn: CounterSign) -> void:
+	# The sign is only there while the burrower is up.
+	var body: MachineBody = machine.get("machine")
+	if "hidden" in machine:
+		body.skin.show()
+	if body != null:
+		body.seat(machine)
+	var post: MeshInstance3D = worn.get_child(0)
+	if "--plant-hangs" in OS.get_cmdline_user_args():
+		post.scale.y = (worn.get_child(1) as Node3D).position.y / CounterSign.POST
+		post.position.y = 0.0
+	var box := machine.global_transform.affine_inverse() * post.global_transform * post.get_aabb()
+	var wide := post.get_aabb().size.x * 0.5
+	for stands: String in STANDS:
+		if body != null:
+			_pose(body, stands)
+		elif stands != STANDS[0]:
+			continue
+		var under := _surface_of(machine, wide)
+		var _ok := _t.check("the post on a %s begins in it (%s)" % [kind, stands], box.position.y <= under,
+			"%.2f, drawn up to %.2f, gap %.2f" % [box.position.y, under, box.position.y - under])
+	if body != null:
+		_pose(body, STANDS[0])
+
+
+func _pose(body: MachineBody, stands: String) -> void:
+	body.play_instead({STANDS[0]: stands})
+	for i in 20:
+		body._physics_process(STEP_S)
+
+
+# How high the drawn machine reaches within `wide` of its middle, at size 1.
+func _surface_of(machine: Node3D, wide: float) -> float:
+	var top := -INF
+	for part: MeshInstance3D in machine.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh == null or not part.is_visible_in_tree() or part.get_parent() is CounterSign:
+			continue
+		var drawn := TriangleMesh.new()
+		if not drawn.create_from_faces(machine.global_transform.affine_inverse() * _faces_of(part)):
+			continue
+		# Halfway out too: some plates are thinner than the post.
+		for beside: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+			for out: float in [0.5, 1.0]:
+				var hit := drawn.intersect_ray(beside * wide * out + Vector3.UP * 20.0, Vector3.DOWN)
+				if not hit.is_empty():
+					var at: Vector3 = hit["position"]
+					top = maxf(top, at.y)
+	return top
+
+
+# Its triangles in the world. A skinned mesh is moved here bone by bone: without a window the engine does not bake one.
+func _faces_of(part: MeshInstance3D) -> PackedVector3Array:
+	var bones := part.get_node_or_null(part.skeleton) as Skeleton3D
+	if part.skin == null or bones == null:
+		return part.global_transform * part.mesh.get_faces()
+	var moves: Array[Transform3D] = []
+	for bind in part.skin.get_bind_count():
+		var bone := part.skin.get_bind_bone(bind)
+		if bone < 0:
+			bone = bones.find_bone(part.skin.get_bind_name(bind))
+		moves.append(bones.global_transform * bones.get_bone_global_pose(bone) * part.skin.get_bind_pose(bind))
+	var faces := PackedVector3Array()
+	for surface in part.mesh.get_surface_count():
+		var arrays := part.mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		@warning_ignore("integer_division")
+		var each := joints.size() / points.size()
+		var moved := PackedVector3Array()
+		for i in points.size():
+			var at := Vector3.ZERO
+			for j in range(i * each, (i + 1) * each):
+				if weights[j] > 0.0:
+					at += moves[joints[j]] * points[i] * weights[j]
+			var _full := moved.append(at)
+		for corner in corners:
+			var _full := faces.append(moved[corner])
+	return faces
 
 
 # The highest point of what is drawn of it, over its middle, at size 1.
