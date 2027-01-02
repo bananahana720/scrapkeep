@@ -648,6 +648,7 @@ jobs:
           # the work, and every red run stays red. A batch (8 machines) runs before every join and keeps its 1800 s.
           budget=$((260 * ${GODOT_SHARDS:-1}))
           if [[ "${GODOT_SHARDS:-1}" -ge 8 ]]; then budget=1800; fi
+          if [[ "${GITHUB_HEAD_REF:-}" =~ ^claude/(join-)?batch- ]]; then shard_args+=(--joined); fi
           node scripts/ci/check-budget.mjs --label godot-affected --budget 1320 -- \
             node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --budget "$budget" --width "$(nproc)" --ci-godot-only \
               --owe "$RUNNER_TEMP/owed-full-runs.json" "${shard_args[@]}"
