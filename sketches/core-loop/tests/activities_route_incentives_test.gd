@@ -2,6 +2,8 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Player := preload("res://src/movement/player_ball.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const Harness := preload("res://tools/support/boss_harness.gd")
 var t := preload("res://tests/support/t.gd").new("activities_route_incentives_test")
 
@@ -82,21 +84,7 @@ func _run() -> void:
 		t.eq("surge lead bonus", run.cogs - before, 260 if fast else 160)
 		game.player.reset_to(Vector3.ZERO)
 		acts.clear()
-	# The altar's prize lies there, and the ball fills up on it before it is picked up with its curse.
-	var late := acts.spawn("ambush_altar")
-	var spot := Vector3(100, 10, 100)
-	acts.complete(late, spot)
-	var first: String = late.pickup_part
-	while not Parts.stacked_out(first, run.parts) and run.parts.size() < 99:
-		run.parts.append(first)
-	paid.clear()
-	var wallet: int = run.cogs
-	game.player.reset_to(spot)
-	acts.notification(Node.NOTIFICATION_PHYSICS_PROCESS)
-	t.check("a prize that became one too many gives way to another of its rarity", Parts.stacked_out(first, run.parts) and not paid.is_empty() and paid[0][0] != first
-		and Parts.rarity_of(String(paid[0][0])) == Parts.rarity_of(first), "%s, paid %s" % [first, paid])
-	t.eq("and pays no cogs for a part too many", run.cogs - wallet, int(late.rule.pay.get("cogs")))
-	acts.clear()
+	_late_prize(acts, game.run, game.player, paid)
 	var overtime := preload("res://src/world/overtime.gd").new()
 	var gains := []
 	for rings in 4:
@@ -106,3 +94,23 @@ func _run() -> void:
 	overtime.free()
 	game.free()
 	quit(t.verdict())
+
+
+# The altar's prize lies there, and the ball fills up on it before it is picked up with its curse.
+func _late_prize(acts: Fixture, run: RunState, ball: Player, paid: Array) -> void:
+	var site := acts.spawn("ambush_altar")
+	var at := Vector3(100, 10, 100)
+	acts.complete(site, at)
+	var first: String = site.pickup_part
+	while not Parts.stacked_out(first, run.parts) and run.parts.size() < 99:
+		run.parts.append(first)
+	paid.clear()
+	var wallet: int = run.cogs
+	ball.reset_to(at)
+	acts.notification(Node.NOTIFICATION_PHYSICS_PROCESS)
+	var got: Array = paid[0] if not paid.is_empty() else ["", ""]
+	var kept: bool = Parts.stacked_out(first, run.parts) and got[0] != first and Parts.rarity_of(str(got[0])) == Parts.rarity_of(first)
+	var _gave := t.check("a prize that became one too many gives way to another of its rarity", kept, "%s, paid %s" % [first, paid])
+	var due: int = (site.rule["pay"] as Dictionary)["cogs"]
+	var _paid := t.eq("and pays no cogs for a part too many", run.cogs - wallet, due)
+	acts.clear()
