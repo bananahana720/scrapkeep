@@ -31,7 +31,7 @@ func _run() -> void:
 		return
 	var collector := Collector.new()
 	root.add_child(collector)
-	_whole(collector.kinds(), file.get(&"materials"))
+	_whole(collector.all_kinds(), file.get(&"materials"))
 	var shipped := collector.count()
 	t.check("the shipped file holds no kind twice", shipped > 0 and not Collector.repeats(file.get(&"materials")))
 	await _show(_block(1))

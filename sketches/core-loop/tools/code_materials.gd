@@ -85,7 +85,7 @@ func save_whole(path: String) -> Error:
 	return ERR_FILE_CORRUPT if _unread else _write(_found.keys(), path)
 
 
-func kinds() -> Array:
+func all_kinds() -> Array:
 	return _found.keys()
 
 
