@@ -14,6 +14,7 @@ extends SceneTree
 # is ridden on purpose: a card from every park won before (CARDS). And every park and hall is won twice in one game.
 # AGAIN: a red ride is ridden AGAIN times more, each from up to half a metre beside its start, and tells how many got out.
 # That never makes it green.
+# A fault is planted for a file's own share only; --place=NAME reaches any park.
 # Planted: --plant-hold nails the ball down behind the arches, and every park must call that stuck. A hall leaves on its
 # own clock after the win, so there the four sticks only show that nothing holds that clock up. A hall whose gates wait
 # for a pick holds its clock while they wait, up to the boss's CHOICE_LIMIT_S: there the sticks ride that long and
@@ -157,13 +158,15 @@ func _run() -> void:
 		return
 	var jobs: Array = SHARES[file]
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--place=") or arg.begins_with("--rate="):
+		if arg.begins_with("--place=") or arg.begins_with("--rate=") or arg == "--sees":
 			jobs = _all()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--place="):
 			jobs = jobs.filter(func(job: Array) -> bool: return job[0] == arg.trim_prefix("--place="))
 		elif arg.begins_with("--rate="):
 			jobs = jobs.filter(func(job: Array) -> bool: return job[1] == int(arg.trim_prefix("--rate=")))
+		elif arg == "--sees":
+			jobs = jobs.filter(func(job: Array) -> bool: return job[2] == 0 and PLACES[job[0]].has("sees"))
 		elif arg.begins_with("--seed="):
 			dice = int(arg.trim_prefix("--seed="))
 		elif arg.begins_with("--plant-"):
