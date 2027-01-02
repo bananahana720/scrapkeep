@@ -260,7 +260,8 @@ func _hear_moves() -> void:
 	var throws: Variant = _ctx.spawner.get(&"machine_throw") if _ctx.spawner != null else null
 	if throws is MachineThrow:
 		var thrower: MachineThrow = throws
-		thrower.fly_on = func() -> int: return rules.moves.size()
+		# Both are gone with the rules when the park is left: the thrower lives on.
+		thrower.fly_on = rules.carried
 		thrower.take_fly_on = rules.spend
 
 
