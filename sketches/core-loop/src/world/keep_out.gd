@@ -172,7 +172,7 @@ func _lead(row: Dictionary, delta: float) -> void:
 			_send(unit, row, _round(off, way.rotated(side * (WAIT_RAD + n * NEXT_RAD)), side, to, stands_m))
 
 
-# To the nearer side of the lane, and off the sill first.
+# To the nearer side of the lane, and off the sill on the way.
 func _clear_lane(unit: Node3D, off: Vector2, to: Dictionary, delta: float) -> void:
 	var way: Vector2 = to.way
 	var wide: float = unit.get("radius")
@@ -182,10 +182,7 @@ func _clear_lane(unit: Node3D, off: Vector2, to: Dictionary, delta: float) -> vo
 	if out < to.wall_m - IN_M or out > to.wall_m + LANE_OUT_M + wide or in_it <= 0.0:
 		return
 	var sill: float = to.wall_m + wide - out
-	if sill > 0.0:
-		_step_out(unit, way, sill, ASIDE_MPS, delta)
-	else:
-		_step_out(unit, across, in_it, ASIDE_MPS, delta)
+	_step_out(unit, (way + across).normalized() if sill > 0.0 else across, maxf(sill, in_it), ASIDE_MPS, delta)
 
 
 func _send(unit: Node3D, row: Dictionary, next: Vector2) -> void:

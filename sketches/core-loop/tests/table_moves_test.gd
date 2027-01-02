@@ -1,6 +1,7 @@
 # smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
 # guards: src/world/park_table.gd _judge
 # guards: src/world/park_table.gd _hear_moves
+# PLANT --plant-left-behind -> [a throw asks no table that is gone]
 extends SceneTree
 
 # The ball's own moves in the chain of a park's table (docs/DESIGN.md, "The park as a table"). The rules alone: each kind
@@ -11,12 +12,22 @@ extends SceneTree
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded", "unsafe_cast")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const MachineThrow := preload("res://src/combat/machine_throw.gd")
 const ParkTable := preload("res://src/world/park_table.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 const TableRules := preload("res://src/world/table_rules.gd")
 
 const MPS := 24.0
+
+
+# Leaves a lambda behind when it goes.
+class Lambda extends Node:
+	var moves: Array[String] = []
+
+	func asks() -> Callable:
+		return func() -> int: return moves.size()
+
 
 var t := T.new("table_moves_test")
 var g: Game
@@ -69,9 +80,19 @@ func _in_park() -> void:
 	var with_moves := await _flights()
 	told.clear()
 	await _put_back()
+	var throws: MachineThrow = g.combat.machine_throw
+	var asked := throws.sends_next()
 	ChallengeDials.set_overrides({"park.moves": 0.0})
 	told.clear()
 	var without := await _fly(18.0)
+	if T.plant_active("--plant-left-behind"):
+		var gone := Lambda.new()
+		throws.fly_on = gone.asks()
+		gone.free()
+	# A lambda of a node that is gone reads freed memory, so whether it still counts as valid is luck. A method of the node never does.
+	var plain := throws.fly_on.is_standard() and throws.take_fly_on.is_standard()
+	_ok = t.check("a throw asks no table that is gone", asked == 1 and plain and not throws.fly_on.is_valid() and throws.sends_next() == 0,
+		"%d before, %s" % [asked, "a method" if plain else "a lambda"])
 	_ok = t.eq("with the dial at 0 nothing counts", told, [])
 	_ok = t.check("the ball rolls as it does without them", with_moves.is_equal_approx(without), "%s against %s" % [with_moves, without])
 	g.free()
