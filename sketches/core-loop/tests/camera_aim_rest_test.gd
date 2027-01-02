@@ -1,6 +1,7 @@
 extends SceneTree
 # guards: src/movement/chase_camera.gd frame_pod _seeded_shake_rng
 # guards: src/presentation/presentation.gd _process
+# guards: src/combat/combat.gd _fire
 
 # PLANT --plant-framing-input -> [60 Hz the moving view never steers the sight line]
 # PLANT --plant-reticle-centre -> [b5 the reticle follows the shot through parallax]
@@ -11,6 +12,7 @@ const BallState := preload("res://src/movement/ball_state.gd")
 const Game := preload("res://src/game.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
+const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Shots aim from the sight arm's rest. Chase framing, kick, shake jitter and the comfort
@@ -32,6 +34,8 @@ var _game
 var _rig_done := false
 var _booted := false
 var _frames := 0
+var _measured := false
+var _shots: Array[Dictionary] = []
 
 
 class Tuning:
@@ -73,11 +77,12 @@ func _physics_process(_delta: float) -> bool:
 		_game.flow.choose_class(0)
 		return false
 	_frames += 1
-	if _frames < 30 or not _rig_done:
+	if _frames < 30 or not _rig_done or _measured:
 		return false
+	_measured = true
 	_real_game()
-	quit(_t.verdict())
-	return true
+	_real_shot()
+	return false
 
 
 func _rig() -> Array:
@@ -267,6 +272,37 @@ func _real_game() -> void:
 	var centre: Vector2 = middle if T.plant_active("--plant-reticle-centre") else reticle.rect().get_center()
 	_t.check("b5 the shot is off the moving lens axis", middle.distance_to(pixel) > 2.0, str(pixel))
 	_t.check("b5 the reticle follows the shot through parallax", centre.distance_to(pixel) < 0.1, "ring %s shot %s" % [centre, pixel])
+
+
+# The player's own press, with the picture kicked and shaken on the very tick the gun goes off.
+func _real_shot() -> void:
+	var cam = _game.camera
+	var source := Intent.Scripted.new()
+	_game.player.source = source
+	_game.events.shot_fired.connect(_on_shot)
+	source.press = {"fire_pressed": true}
+	source.hold = {"fire_held": true}
+	for i in 120:
+		cam.kick(cam.cam.global_basis.x, KICK)
+		cam.shake(SHAKE, 1.0)
+		await physics_frame
+		if not _shots.is_empty():
+			break
+	var shot: Dictionary = {"rest": INF, "lens": 0.0} if _shots.is_empty() else _shots[0]
+	_t.check("b6 the gun aims along the sight, not the shaken lens", shot.rest < ANGLE_TOL * REACH and shot.lens > SHOT_LEAK,
+		"aimed %.4f m off the sight line, %.4f m off the lens line" % [shot.rest, shot.lens])
+	quit(_t.verdict())
+
+
+func _on_shot(_weapon: String, _from: Vector3, _to: Vector3) -> void:
+	var point: Vector3 = _game.combat.last_shot["point"]
+	var cam = _game.camera
+	_shots.append({"rest": _off_line(point, _rest(cam), _game.ctx.aim_forward()),
+		"lens": _off_line(point, cam.cam.global_position, -cam.cam.global_basis.z)})
+
+
+func _off_line(point: Vector3, from: Vector3, way: Vector3) -> float:
+	return (point - from).cross(way.normalized()).length()
 
 
 func _mounted_picture() -> void:

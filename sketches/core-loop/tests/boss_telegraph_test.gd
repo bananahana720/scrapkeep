@@ -1,6 +1,7 @@
 extends SceneTree
 # guards: src/boss/crane_load.gd _rams step
 # guards: src/boss/boss.gd _commit_charge
+# guards: src/boss/hazard.gd step
 
 const Ship := preload("res://src/boss/requisition.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
@@ -37,6 +38,8 @@ var _started := false
 var _hits := {"crane": [], "slag": [], "charge": []}
 var _announced: Array = []
 var _seen := {}
+# threat -> seconds on the boss clock from its first tick on the floor until it could hurt.
+var _warned := {}
 # attack id -> [boss clock at the cue, seconds it announced]; cued -> the follow-ups seen.
 var _cues := {}
 var _stopped := false
@@ -113,6 +116,8 @@ func _expose() -> void:
 			_cued["slag" if h.attack_id.begins_with("slag") else "charge"] += 1
 			if h.warn_seconds < FightPhases.CUED_WARN - 1e-6:
 				_short_cued += 1
+		if not _seen.has(h.get_instance_id()):
+			h.went_live.connect(_went_live.bind(h.get_instance_id(), _boss.clock))
 		_seen[h.get_instance_id()] = h.attack_id
 		if newest == null or h.age < newest.age:
 			newest = h
@@ -154,8 +159,13 @@ func _record(source: String) -> void:
 	var drawn := -1.0
 	for h in _boss.active_hazards():
 		if h.attack_id.begins_with(family) and h.is_live() and h.contains(ball):
-			drawn = maxf(drawn, h.warn_seconds + (FightPhases.CUE_LEAD if h.cued else 0.0))
+			# It is first seen on the tick after it was laid, and steps once more before it strikes.
+			drawn = maxf(drawn, float(_warned.get(h.get_instance_id(), -1.0)) + 2.0 * DT + (FightPhases.CUE_LEAD if h.cued else 0.0))
 	_hits[family].append(drawn)
+
+
+func _went_live(id: int, since: float) -> void:
+	_warned[id] = _boss.clock - since
 
 
 # Seconds from the first warning to the hit: the bus's own, or, for a follow-up its cue

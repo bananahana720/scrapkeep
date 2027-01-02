@@ -61,7 +61,6 @@ func _all() -> void:
 		await _lies_down(60)
 	Engine.physics_ticks_per_second = 60
 	_mark.free()
-	_game.combat.machine_throw.style = Callable()
 	MusicBeat.heard = Callable()
 
 
@@ -96,7 +95,8 @@ func _plays(hz: int, weak: bool, label: String) -> void:
 
 
 func _set_style(style: String) -> void:
-	_game.combat.machine_throw.style = func() -> String: return "" if T.plant_active("--plant-no-fetch") else style
+	# The game itself asks the pilot who plays how they throw.
+	_game.run.class_def = ClassDef.by_id("tarn" if style == "fetches" and not T.plant_active("--plant-no-fetch") else "pylon_engineer")
 
 
 func _sturdy_at(at: Vector3) -> Node3D:

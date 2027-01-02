@@ -14,7 +14,7 @@ How Scrapkeep moves, reads, looks and sounds, and how to prove it. Read this bef
 - Speed is never the mistake. A hazard that moves along with the player must be fair at full speed.
 - An early press is forgiven, not punished, as long as the ball itself is left alone.
 
-Checked in part by `world_momentum_test.gd`, `ball_never_held_test.gd` and `camera_aim_rest_test.gd`. They do not cover every machine or map, so a pass does not prove a new thing safe. A new force on the ball must be added to the first one.
+Checked in part by `world_momentum_test.gd`, `world_leaves_ball_test.gd`, `ball_never_held_test.gd` and `camera_aim_rest_test.gd`. They do not cover every machine or map, so a pass does not prove a new thing safe. A new force on the ball must be added to the first one.
 
 ## The park as a table
 

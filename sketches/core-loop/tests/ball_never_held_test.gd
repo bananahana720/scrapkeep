@@ -4,12 +4,14 @@ extends SceneTree
 # Rolls the ball through the middle of each machine's own attack: standing, at 12 and at 25 m/s,
 # and next to it the same roll with nobody there. Prints one row per roll.
 # A second table lets the machine aim for itself at a ball rolling past.
-# FREE lists the kinds that must leave the ball's speed and line alone.
+# Every kind must leave the ball's speed and line alone, but the NOWHERE ones: they still hold a ball, and no world has
+# them (roster.gd, "world": 0). One that gets a world leaves that list, and then has to let the ball roll.
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -28,7 +30,7 @@ const KINDS := {
 	"catch_trap": {"beside": 10.0},
 	"swatter": {"beside": 5.0},
 }
-const FREE := ["pit_jaw", "hooker", "winch_drone", "anchor_crew", "mag_trapper", "ramp_flipper", "boom_tender"]
+const NOWHERE := ["netcaster", "bola_thrower", "gyro_jammer", "catch_trap", "swatter"]
 const SPEEDS := [0.0, 12.0, 25.0]
 const PASSING := [4.0, 8.0, 12.0, 25.0]
 const MIDDLE := Vector2(0.0, -40.0)
@@ -163,6 +165,13 @@ func _turned(row: Dictionary, bare: Dictionary) -> float:
 	return rad_to_deg(line.angle_to(straight)) if line.length() > 0.5 and straight.length() > 0.5 else 0.0
 
 
+func _holders_stand_nowhere() -> void:
+	for kind: String in Roster.ROWS:
+		var row: Dictionary = Roster.ROWS[kind]
+		if row.get("holds", false):
+			t.check("%s can hold a ball, so no world has it" % kind, int(row["world"]) == 0, "world %s" % row["world"])
+
+
 func _through_the_middle() -> void:
 	print("held | kind | ball m/s | caught | held s | speed 0.2 s before | speed 1 s after | same roll, nobody there | lowest | turned deg | up m | hurt")
 	var alone := {}
@@ -180,7 +189,7 @@ func _through_the_middle() -> void:
 			var turned := _turned(row, bare)
 			print("held | %s | %.0f | %d | %.2f | %.1f | %.1f | %.1f | %.1f | %.0f | %.1f | %.0f" % [kind, speed, row["caught"], row["held"],
 				row["before"], row["after"], bare["after"], row["low"], turned, row["rise"], row["hurt"]])
-			if not kind in FREE:
+			if kind in NOWHERE:
 				continue
 			t.check("%s never holds a ball at %.0f m/s" % [kind, speed], row["caught"] == 0 and row["held"] == 0.0, "%d times, %.2f s" % [row["caught"], row["held"]])
 			if speed > 0.0:
@@ -218,6 +227,7 @@ func _rolling_past() -> void:
 
 
 func _run() -> void:
+	_holders_stand_nowhere()
 	await _boot()
 	await _through_the_middle()
 	await _rolling_past()
