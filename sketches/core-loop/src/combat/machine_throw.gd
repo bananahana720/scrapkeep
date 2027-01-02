@@ -27,8 +27,6 @@ const FAR_M := 24.0
 # A machine wrecked this near before the rolling ball rings as a rammed one does.
 const NEAR_M := 20.0
 const BEFORE := 0.2
-# While the player has one already, only what breaks this near joins it.
-const JOIN_M := 10.0
 const ROLLS_MPS := 3.0
 # A blow that counts as a ram but came from farther than this, such as a blast, rings nothing.
 const TOUCHES_M := 3.0
@@ -289,7 +287,7 @@ func takes(enemy: EnemyBase) -> bool:
 		return false
 	var to := enemy.global_position - player.ball_position()
 	# What falls to a blow never takes the place of what the player carries. It joins, if there is room.
-	if _room() > 1 and ringing != null and _ring_of(enemy.get_instance_id()) == null and (to.length() > JOIN_M or not _has_room_for(enemy)):
+	if _room() > 1 and ringing != null and _ring_of(enemy.get_instance_id()) == null and not _has_room_for(enemy):
 		return false
 	var way := player.state.velocity.slide(Vector3.UP)
 	return to.length() <= NEAR_M and way.length() > ROLLS_MPS and to.slide(Vector3.UP).normalized().dot(way.normalized()) >= BEFORE
@@ -302,7 +300,7 @@ func wrecked(enemy: EnemyBase, hulk: Dictionary) -> void:
 	var ring := _ring_of(enemy.get_instance_id())
 	if ring != null and not _beside.is_empty():
 		_is_wreck(ring, hulk)
-	elif _has_room_for(enemy) and enemy.global_position.distance_to(player.ball_position()) <= JOIN_M:
+	elif _has_room_for(enemy) and enemy.global_position.distance_to(player.ball_position()) <= NEAR_M:
 		_joins(enemy, hulk)
 	elif ringing == null or ring != null or _room() == 1:
 		_ring(enemy, hulk)

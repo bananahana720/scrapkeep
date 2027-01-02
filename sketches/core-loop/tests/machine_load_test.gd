@@ -72,10 +72,10 @@ func _all() -> void:
 		await _hammered(hz)
 		await _holds_one(hz)
 		await _too_far(hz)
-		for far: float in [7.0, 15.0]:
+		for far: float in [7.0, 17.0, 25.0]:
 			var has := await _breaks_near(hz, far)
-			_t.check("%d Hz: a machine that a blow breaks %.0f m ahead %s" % [hz, far, "joins" if far < 10.0 else "does not take the place of the first"],
-				has == ([true, true] if far < 10.0 else [true, false]), str(has))
+			_t.check("%d Hz: a machine that a blow breaks %.0f m ahead %s" % [hz, far, "joins" if far < 20.0 else "does not take the place of the first"],
+				has == ([true, true] if far < 20.0 else [true, false]), str(has))
 	MusicBeat.heard = Callable()
 
 

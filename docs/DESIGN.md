@@ -32,7 +32,7 @@ A park plays like a pinball table on top of the fight. Every park with rows in `
 
 Ram a machine, then throw it where you look. What the player must read each time is the crowd and the clock.
 
-- **Carry:** the ball takes up to three: the one it rammed, and others that it rams or that break within 10 m ahead. One rides before the ball, the others beside it, and each wears the mark. With each one more the time is shorter, and a beat is always left in it.
+- **Carry:** the ball takes up to three: the one it rammed, and others that it rams or that break within 20 m ahead. One rides before the ball, the others beside it, and each wears the mark. With each one more the time is shorter, and a beat is always left in it.
 - **On the beat** all of them fly and go through what they meet. They spread, each at a machine of its own, but as many as it takes go for a tough one. Two or three together break armour that one alone only scratches. So a quick throw is for the crowd and a full load is for the heavy one.
 - **Off the beat** the first one flies and stops in what it meets, and the others roll off. A press counts as on the beat only if none came in the 0.2 s before it: hammering a key is no timing.
 - Who never presses loses nothing: what the ball carried rolls aside and still hits.
