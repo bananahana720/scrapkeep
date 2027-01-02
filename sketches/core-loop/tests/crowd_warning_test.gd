@@ -1,7 +1,9 @@
 extends SceneTree
 # smoke: timeout=300s fixed-fps=60
+# slow: seven kinds of machine warn twice each, alone and in a crowd, in one game at 60 and 120 Hz
 # In a crowd only the machines nearest to the ball take every step; the others think once in many. Each machine behind the
-# first eight still warns for as long as one that stands there alone, from the first sign to the blow.
+# first eight still warns for as long as one that stands there alone, from the first sign to the blow. So does a mortar
+# crew that was bowled over in its pause and lay on the ground past the time it would have drawn.
 # The mortar crew's warning was up to 0.37 s short there: its clock had run on before its first sign.
 # PLANT --plant=late -> [60 Hz: behind 8 others lobber warns in full]: the first sign comes a quarter of a second late
 # guards: src/combat/lobber.gd _step_attack
@@ -10,6 +12,7 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const Lobber := preload("res://src/combat/lobber.gd")
 
 const AHEAD := 8
 # Behind so many it stands in the middle rank, and no wish of its own gets it every step.
@@ -17,6 +20,7 @@ const HORDE := 27
 # How far off each waits for its turn. All of them stand still or walk up, and warn on the way.
 const KINDS := {"lobber": 30.0, "chaser": 12.0, "hooker": 16.0, "plated_brute": 12.0, "ramp_flipper": 10.0, "mag_trapper": 14.0, "anchor_crew": 16.0}
 const WARNINGS := 2
+const LIES_S := 3.0
 const WAIT_S := 14.0
 const RATES := {60: KINDS, 120: {"lobber": 30.0}}
 
@@ -54,10 +58,15 @@ func _run() -> void:
 		for kind: String in RATES[hz]:
 			var alone: Array[float] = await _warned(kind, 0)
 			var full: float = 0.0 if alone.is_empty() else alone.min()
+			if kind == "lobber":
+				full = Lobber.TELEGRAPH
 			for ahead: int in [AHEAD, HORDE] if kind == "lobber" else [AHEAD]:
 				var behind: Array[float] = await _warned(kind, ahead)
 				var _ok := _t.check("%d Hz: behind %d others %s warns in full" % [hz, ahead, kind],
 					not alone.is_empty() and not behind.is_empty() and behind.min() >= full - 2.5 / hz, "%s s, alone %.2f s, in full for %d of %d steps" % [behind, full, _whole_steps, _steps])
+		var bowled: Array[float] = await _warned("lobber", 0, LIES_S)
+		var _up := _t.check("%d Hz: a mortar crew that gets up again warns in full" % hz,
+			not bowled.is_empty() and bowled.min() >= Lobber.TELEGRAPH - 2.5 / hz, "%s s" % [bowled])
 	_game.queue_free()
 	await process_frame
 	quit(_t.verdict())
@@ -69,7 +78,7 @@ func _ahead(metres: float) -> Vector3:
 
 
 # Seconds from the first sign of each blow to the blow.
-func _warned(kind: String, ahead: int) -> Array[float]:
+func _warned(kind: String, ahead: int, lies_s := 0.0) -> Array[float]:
 	# Without its Warden the park would be over.
 	for enemy: Enemy in get_nodes_in_group("enemy"):
 		if enemy.kind != "warden":
@@ -98,6 +107,8 @@ func _warned(kind: String, ahead: int) -> Array[float]:
 			others[k].global_position = _ball + Vector3.RIGHT.rotated(Vector3.UP, TAU * k / ahead) * (2.0 + k % 3) + Vector3.UP * 7.0
 		# The ball keeps its speed on the spot: for one that stands still the machines wait their turn.
 		_game.player.reset_to(_ball, Vector3(0.0, 0.0, 14.0))
+		if lies_s > 0.0 and i == Engine.physics_ticks_per_second:
+			unit.knockdown(lies_s)
 		await physics_frame
 		if is_instance_valid(unit):
 			_steps += 1

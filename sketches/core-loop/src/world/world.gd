@@ -113,6 +113,8 @@ const WARDEN_FIGHT := "warden"
 
 
 const PRESSURE_STEP := 0.05
+# What the part that lives on speed takes from a ball that stands.
+const STALL_HP_PER_S := 6.0
 const MINIBOSS_KIND := "miniboss"
 const MINIBOSS_FALLBACK := "chaser"
 const ROGUE_CLEARANCE := 4.8
@@ -1930,7 +1932,7 @@ func _step_cut_governor(delta: float, _ball: Vector3, velocity: Vector3) -> void
 			_cut_gov_air_refilled = true
 	if ctx.run.override_on("stall_drains_hull") and ctx.player.state.grounded and flat_speed < cruise * 0.25:
 		if ctx.flow == null or not ctx.flow.start_pick_open():
-			ctx.run.damage(6.0 * delta, "cut_governor")
+			ctx.run.damage(STALL_HP_PER_S * delta, "cut_governor")
 
 
 func _on_park_warden_engaged(_stage: int) -> void:
