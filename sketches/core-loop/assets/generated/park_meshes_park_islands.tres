@@ -1,0 +1,1937 @@
+[gd_resource type="Resource" format=4]
+
+[ext_resource type="Shader" path="res://assets/park/crag_rock.gdshader" id="1_87o4c"]
+[ext_resource type="Shader" path="res://assets/shaders/anchor_cairn.gdshader" id="2_ftjeg"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/not_drawn.gdshader" id="3_4fk2b"]
+[ext_resource type="Shader" path="res://assets/shaders/world_rock.gdshader" id="4_4wuny"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/isle_rock.gdshader" id="5_wridw"]
+[ext_resource type="Shader" path="res://assets/park/wind_glaze.gdshader" id="6_eswwp"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/ash_hoop.gdshader" id="7_kxrgp"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/ash_hoop_fade.gdshader" id="8_hea3k"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/iron_mast.gdshader" id="9_l2h1n"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/iron_mast_fade.gdshader" id="10_f0feh"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/rope_net.gdshader" id="11_n8b51"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/warp_curtain.gdshader" id="12_n8qw6"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/sailcloth.gdshader" id="13_7myta"]
+[ext_resource type="Shader" path="res://assets/shaders/clear_view_prop.gdshader" id="14_2fgl2"]
+[ext_resource type="Shader" path="res://assets/shaders/island_scan.gdshader" id="15_bbtm3"]
+[ext_resource type="Shader" path="res://assets/shaders/ballast_rock.gdshader" id="16_2mb8e"]
+[ext_resource type="Shader" path="res://src/presentation/sandstone.gdshader" id="17_wiyh2"]
+[ext_resource type="Shader" path="res://assets/shaders/crew_pennant.gdshader" id="18_xxb11"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/wind_bank.gdshader" id="19_niaet"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/wind_fleet.gdshader" id="20_ghyb4"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/isle_gallery.gdshader" id="21_837fd"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/isle_banner.gdshader" id="22_14bjp"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/isle_falls.gdshader" id="23_6p81x"]
+[ext_resource type="Shader" path="res://src/world/hoop_fade_depth.gdshader" id="24_bbrqe"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/runner_cloth.gdshader" id="25_c4qel"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/wind_wake.gdshader" id="26_0cw57"]
+[ext_resource type="Shader" path="res://assets/shaders/far_sign.gdshader" id="27_4kefl"]
+[ext_resource type="Shader" path="res://assets/shaders/far_fall.gdshader" id="28_e5akm"]
+[ext_resource type="Shader" path="res://assets/shaders/far_pillar.gdshader" id="29_34851"]
+[ext_resource type="Shader" path="res://assets/shaders/far_pine.gdshader" id="30_7idlc"]
+[ext_resource type="Shader" path="res://assets/shaders/far_cloud.gdshader" id="31_lhpgq"]
+[ext_resource type="Shader" path="res://assets/shaders/far_inside.gdshader" id="32_52qcy"]
+[ext_resource type="Shader" path="res://assets/shaders/beacon_glass.gdshader" id="33_hq023"]
+[ext_resource type="Shader" path="res://assets/materials/highdraft/catch_floor.gdshader" id="34_yosg5"]
+[ext_resource type="Script" path="res://src/presentation/first_meshes.gd" id="35_44108"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_87o4c"]
+render_priority = 0
+shader = ExtResource("1_87o4c")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ftjeg"]
+render_priority = 0
+shader = ExtResource("2_ftjeg")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_4fk2b"]
+render_priority = 0
+shader = ExtResource("3_4fk2b")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_4wuny"]
+render_priority = 0
+shader = ExtResource("4_4wuny")
+shader_parameter/lens_fade = null
+shader_parameter/loose = null
+shader_parameter/painted = null
+shader_parameter/foot_m = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_wridw"]
+render_priority = 0
+shader = ExtResource("5_wridw")
+shader_parameter/tint = null
+shader_parameter/painted = null
+shader_parameter/glow = null
+shader_parameter/sky_light = null
+shader_parameter/low_sun = null
+shader_parameter/rim_y = null
+shader_parameter/rim_reach = null
+shader_parameter/haze = null
+shader_parameter/haze_per_m = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_eswwp"]
+render_priority = 0
+shader = ExtResource("6_eswwp")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kxrgp"]
+render_priority = 0
+shader = ExtResource("7_kxrgp")
+shader_parameter/iron = null
+shader_parameter/cream = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hea3k"]
+render_priority = 0
+shader = ExtResource("8_hea3k")
+shader_parameter/iron = null
+shader_parameter/cream = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_l2h1n"]
+render_priority = 0
+shader = ExtResource("9_l2h1n")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_f0feh"]
+render_priority = 0
+shader = ExtResource("10_f0feh")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_n8b51"]
+render_priority = 0
+shader = ExtResource("11_n8b51")
+shader_parameter/hemp = null
+shader_parameter/hemp_far = null
+shader_parameter/tar = null
+shader_parameter/flash = null
+shader_parameter/rope_step = null
+shader_parameter/rope_width = null
+shader_parameter/cord_step = null
+shader_parameter/cord_width = null
+shader_parameter/mesh_high = null
+shader_parameter/mesh_far = null
+shader_parameter/ropes_far = null
+shader_parameter/lens_near = null
+shader_parameter/dent = null
+shader_parameter/swings = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_n8qw6"]
+vertex_color_use_as_albedo = true
+normal_enabled = true
+uv1_triplanar = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7myta"]
+vertex_color_use_as_albedo = true
+emission_enabled = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2fgl2"]
+vertex_color_use_as_albedo = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bbtm3"]
+render_priority = 0
+shader = ExtResource("12_n8qw6")
+shader_parameter/u_time = null
+shader_parameter/u_fall = null
+shader_parameter/u_fall_side = null
+shader_parameter/u_fall_dir = null
+shader_parameter/u_fall_bar_x = null
+shader_parameter/u_fall_bar_z = null
+shader_parameter/u_ball_local = null
+shader_parameter/u_ball_vel_local = null
+shader_parameter/u_ball_radius = null
+shader_parameter/u_cam_local = null
+shader_parameter/u_pulse0 = null
+shader_parameter/u_pulse1 = null
+shader_parameter/u_hemp_tint = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2mb8e"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wiyh2"]
+uv1_triplanar = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_xxb11"]
+render_priority = 0
+shader = ExtResource("13_7myta")
+shader_parameter/canvas = null
+shader_parameter/madder = null
+shader_parameter/indigo = null
+shader_parameter/ochre = null
+shader_parameter/thread = null
+shader_parameter/strip_m = null
+shader_parameter/dent = null
+shader_parameter/lamp = null
+shader_parameter/across = null
+shader_parameter/along = null
+shader_parameter/lens_fade = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_niaet"]
+vertex_color_use_as_albedo = true
+normal_enabled = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ghyb4"]
+vertex_color_use_as_albedo = true
+uv1_triplanar = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_837fd"]
+render_priority = 0
+shader = ExtResource("14_2fgl2")
+shader_parameter/lens_fade = null
+shader_parameter/clear_m = null
+shader_parameter/slender = null
+shader_parameter/paint = null
+shader_parameter/glow = null
+shader_parameter/energy = null
+shader_parameter/rough = null
+shader_parameter/metal = null
+shader_parameter/rim = null
+shader_parameter/rim_tint = null
+shader_parameter/relief = null
+shader_parameter/vertex_paint = null
+shader_parameter/vertex_srgb = null
+shader_parameter/triplanar = null
+shader_parameter/double_sided = null
+shader_parameter/unlit = null
+shader_parameter/tile = null
+shader_parameter/offset = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_14bjp"]
+render_priority = 0
+shader = ExtResource("15_bbtm3")
+shader_parameter/lens_fade = null
+shader_parameter/metal = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_6p81x"]
+render_priority = 0
+shader = ExtResource("16_2mb8e")
+shader_parameter/lens_fade = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bbrqe"]
+emission_enabled = true
+normal_enabled = true
+distance_fade_mode = 2
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_c4qel"]
+render_priority = 0
+shader = ExtResource("17_wiyh2")
+shader_parameter/cliff_only = null
+shader_parameter/local_pattern = null
+shader_parameter/strata_metres = null
+shader_parameter/floor_metres = null
+shader_parameter/value_desat = null
+shader_parameter/value_compress = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0cw57"]
+vertex_color_use_as_albedo = true
+normal_enabled = true
+uv1_triplanar = true
+texture_filter = 5
+distance_fade_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4kefl"]
+vertex_color_use_as_albedo = true
+normal_enabled = true
+texture_filter = 5
+distance_fade_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e5akm"]
+emission_enabled = true
+normal_enabled = true
+uv1_triplanar = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_34851"]
+render_priority = 0
+shader = ExtResource("18_xxb11")
+shader_parameter/paint = null
+shader_parameter/along_m = null
+shader_parameter/length_m = null
+shader_parameter/stir = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7idlc"]
+vertex_color_use_as_albedo = true
+emission_enabled = true
+normal_enabled = true
+detail_enabled = true
+detail_blend_mode = 3
+detail_uv_layer = 1
+uv1_triplanar = true
+uv1_world_triplanar = true
+uv2_triplanar = true
+uv2_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lhpgq"]
+normal_enabled = true
+detail_enabled = true
+detail_blend_mode = 3
+detail_uv_layer = 1
+uv1_triplanar = true
+uv1_world_triplanar = true
+uv2_triplanar = true
+uv2_world_triplanar = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_52qcy"]
+render_priority = 0
+shader = ExtResource("19_niaet")
+shader_parameter/sunlight = null
+shader_parameter/shadow = null
+shader_parameter/wind_seconds = null
+shader_parameter/flight_line = null
+shader_parameter/bend = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hq023"]
+render_priority = 0
+shader = ExtResource("20_ghyb4")
+shader_parameter/flying = null
+shader_parameter/spinning = null
+shader_parameter/hub_y = null
+shader_parameter/wind_seconds = null
+shader_parameter/sunlight = null
+shader_parameter/shadow = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_yosg5"]
+render_priority = 0
+shader = ExtResource("21_837fd")
+shader_parameter/lamp = null
+shader_parameter/wood = null
+shader_parameter/bay_m = null
+shader_parameter/tall_m = null
+shader_parameter/haze = null
+shader_parameter/haze_per_m = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_44108"]
+render_priority = 0
+shader = ExtResource("22_14bjp")
+shader_parameter/field = null
+shader_parameter/bone = null
+shader_parameter/red = null
+shader_parameter/size_m = null
+shader_parameter/haze = null
+shader_parameter/haze_per_m = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_pbcgy"]
+render_priority = 0
+shader = ExtResource("23_6p81x")
+shader_parameter/haze = null
+shader_parameter/fall_s = null
+shader_parameter/clumps = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_jf0wt"]
+render_priority = 0
+shader = ExtResource("24_bbrqe")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5goyq"]
+transparency = 1
+vertex_color_use_as_albedo = true
+normal_enabled = true
+uv1_triplanar = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nn7mg"]
+transparency = 1
+vertex_color_use_as_albedo = true
+normal_enabled = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qwc2y"]
+normal_enabled = true
+uv1_triplanar = true
+texture_filter = 5
+
+[sub_resource type="Shader" id="Shader_g6tps"]
+code = "shader_type spatial;
+render_mode cull_disabled, diffuse_burley;
+
+uniform vec3 wind_dir = vec3(-0.9929, 0.0, -0.1191);
+
+global uniform float cloth_sway;
+
+varying float v_u;
+varying float v_torn;
+
+void vertex() {
+	float u = UV.x;
+	float phase = COLOR.r * 10.0;
+	v_u = u;
+	v_torn = COLOR.g;
+	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), wind_dir));
+	float amp = pow(u, 1.35) * cloth_sway;
+	float wave = sin(TIME * 5.2 - u * 4.8 + phase) * 0.24
+		+ sin(TIME * 9.1 - u * 8.4 + phase * 1.7) * 0.07;
+	float lift = sin(TIME * 3.8 - u * 3.2 + phase * 0.9) * 0.09;
+	VERTEX += side * (wave * amp);
+	VERTEX.y += lift * amp;
+}
+
+void fragment() {
+	// Plain raw matte linen, slightly warmer straw-cream with gentle woven texture and edge dust.
+	float weave = sin(UV.x * 180.0) * 0.025 + sin(UV.y * 42.0) * 0.025;
+	float edge = smoothstep(0.0, 0.14, UV.y) * smoothstep(0.0, 0.14, 1.0 - UV.y);
+	float wear = 1.0 - 0.10 * v_u - 0.08 * v_torn * smoothstep(0.55, 1.0, v_u);
+	vec3 linen = vec3(0.88, 0.79, 0.62) * (0.94 + weave + 0.06 * edge) * wear;
+	ALBEDO = linen;
+	ROUGHNESS = 0.94;
+	METALLIC = 0.0;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_cjl18"]
+render_priority = 0
+shader = SubResource("Shader_g6tps")
+shader_parameter/wind_dir = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7mqhk"]
+cull_mode = 2
+vertex_color_use_as_albedo = true
+normal_enabled = true
+uv1_triplanar = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5hvkw"]
+cull_mode = 2
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+normal_enabled = true
+uv1_triplanar = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_tjumv"]
+render_priority = 0
+shader = ExtResource("25_c4qel")
+shader_parameter/cloth = null
+shader_parameter/pale = null
+shader_parameter/thread = null
+shader_parameter/half_width = null
+shader_parameter/mark_step = null
+shader_parameter/mark = null
+
+[sub_resource type="Shader" id="Shader_j54hc"]
+code = "shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+uniform sampler2D weave : source_color, repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
+uniform bool show_patches = true;
+uniform bool left_half = true;
+
+global uniform float cloth_sway;
+
+varying float v_loose;
+varying float v_is_fray;
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float soft(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, p - i);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+void vertex() {
+	v_loose = COLOR.r;
+	v_is_fray = COLOR.g;
+	float amp = v_is_fray > 0.5 ? 0.35 : (v_loose * v_loose * 0.45);
+	float sway = sin(TIME * 1.45 + UV.y * 2.2 + (left_half ? 0.0 : 1.7)) + 0.45 * sin(TIME * 3.1 + UV.y * 5.0);
+	VERTEX += NORMAL * sway * amp * cloth_sway;
+}
+
+void fragment() {
+	// Organic ragged tear edge along UV.x == 0 (never a hard paper-cut edge).
+	if (v_is_fray < 0.5) {
+		float shred = soft(vec2(UV.y * 46.0, left_half ? 1.7 : 4.3)) * 0.065
+			+ soft(vec2(UV.y * 130.0, left_half ? 7.1 : 9.2)) * 0.032;
+		if (UV.x < shred) {
+			discard;
+		}
+	}
+
+	// Sun-bleached old ochre canvas (paler upper/center, darker grime below & along seams).
+	float bleach = mix(1.08, 0.84, UV.y);
+	float grime = mix(0.84, 1.08, soft(UV * vec2(4.2, 6.5) + (left_half ? 0.0 : 3.1)));
+	vec3 ochre = vec3(0.70, 0.55, 0.33) * bleach * grime;
+	vec3 linen = vec3(0.86, 0.81, 0.69);
+	vec3 thread_dark = vec3(0.28, 0.21, 0.14);
+
+	vec3 cloth = v_is_fray > 0.5 ? mix(ochre, linen, 0.35) : ochre;
+
+	if (v_is_fray < 0.5) {
+		// Darker horizontal reefing seams & vertical panel seams with faint stitch marks.
+		float h_dist = abs(fract(UV.y * 5.0) - 0.5) * 2.0;
+		float h_seam = smoothstep(0.90, 0.98, h_dist);
+		float v_dist = abs(fract(UV.x * 3.0) - 0.5) * 2.0;
+		float v_seam = smoothstep(0.92, 0.99, v_dist);
+		float seam = max(h_seam, v_seam * 0.78);
+		cloth = mix(cloth, cloth * 0.56, seam);
+
+		// Subtle woven canvas texture.
+		vec3 w = texture(weave, UV * vec2(1.4, 3.2)).rgb;
+		cloth *= mix(vec3(1.0), w * 1.18, 0.50);
+
+		// Two raw linen patches (one on each sail half, stitched border).
+		if (show_patches) {
+			vec2 p_center = left_half ? vec2(0.56, 0.31) : vec2(0.48, 0.64);
+			vec2 p_half = left_half ? vec2(0.18, 0.085) : vec2(0.20, 0.095);
+			vec2 d = abs(UV - p_center);
+			if (d.x < p_half.x && d.y < p_half.y) {
+				float border = min(p_half.x - d.x, (p_half.y - d.y) * 2.1);
+				float stitch = smoothstep(0.018, 0.008, abs(border - 0.018)) * step(0.45, fract((UV.x + UV.y) * 38.0));
+				vec3 pcol = linen * mix(0.92, 1.04, soft(UV * 12.0));
+				cloth = mix(pcol, thread_dark, stitch * 0.75);
+				cloth *= mix(0.86, 1.0, smoothstep(0.0, 0.016, border));
+			}
+		}
+
+		// Darkened tattered staining right along the ripped edge.
+		float edge_stain = 1.0 - smoothstep(0.0, 0.14, UV.x);
+		cloth *= (1.0 - edge_stain * 0.30);
+	}
+
+	ALBEDO = cloth;
+	ROUGHNESS = 0.94;
+	METALLIC = 0.0;
+	SPECULAR = 0.14;
+	BACKLIGHT = cloth * 0.22;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ms5pk"]
+render_priority = 0
+shader = SubResource("Shader_j54hc")
+shader_parameter/show_patches = null
+shader_parameter/left_half = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rbikh"]
+normal_enabled = true
+uv1_triplanar = true
+
+[sub_resource type="Shader" id="Shader_kvptl"]
+code = "shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+uniform sampler2D wind_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform vec3 ivory_col : source_color = vec3(0.89, 0.88, 0.80);
+uniform vec3 sky_col : source_color = vec3(0.67, 0.76, 0.78);
+uniform vec3 slate_ink : source_color = vec3(0.16, 0.21, 0.24);
+uniform float wind_seconds;
+varying float edge_fade;
+
+void vertex() {
+	// Follow the same crosswind as the spindrift. Wrap in stage-local space.
+	float start = INSTANCE_CUSTOM.z;
+	float x = mod(start + 180.0 - wind_seconds * INSTANCE_CUSTOM.x, 360.0) - 180.0;
+	VERTEX.x *= 1.0 + 0.25 * sin(wind_seconds * 2.4 + INSTANCE_CUSTOM.y);
+	VERTEX.y += sin(wind_seconds * 1.6 + INSTANCE_CUSTOM.y) * 0.65;
+	VERTEX.xz += (x - start) * vec2(1.0, 0.12);
+	edge_fade = 1.0 - smoothstep(162.0, 180.0, abs(x));
+}
+
+void fragment() {
+	float rib = texture(wind_map, vec2(UV.x * 0.24 + 0.04, UV.y)).r;
+	float across = 1.0 - abs(UV.x * 2.0 - 1.0);
+	float along = sin(clamp(UV.y, 0.0, 1.0) * 3.14159);
+	float field = (0.68 * across + 0.34 * rib * across) * smoothstep(0.0, 0.14, along);
+	float aa = clamp(fwidth(field), 0.015, 0.055);
+	float cut = 0.22;
+	if (field < cut) {
+		discard;
+	}
+	float band = field - cut;
+	float cel_face = smoothstep(0.42 - aa, 0.54 + aa, UV.x);
+	vec3 col = mix(sky_col, ivory_col, cel_face);
+	float rim = 1.0 - smoothstep(0.08, max(0.16, aa * 2.0), band);
+	col = mix(col, slate_ink, rim * 0.98);
+	float near_fade = smoothstep(2.5, 6.5, length(VERTEX));
+	ALBEDO = col;
+	ALPHA = smoothstep(0.0, aa * 1.1, band) * 0.95 * near_fade * edge_fade;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ph6ev"]
+render_priority = 0
+shader = SubResource("Shader_kvptl")
+shader_parameter/ivory_col = null
+shader_parameter/sky_col = null
+shader_parameter/slate_ink = null
+shader_parameter/wind_seconds = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_5s7sw"]
+render_priority = 0
+shader = ExtResource("26_0cw57")
+shader_parameter/distance_flown = null
+shader_parameter/airspeed = null
+shader_parameter/strength = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_irijq"]
+vertex_color_is_srgb = true
+normal_enabled = true
+detail_enabled = true
+detail_blend_mode = 3
+detail_uv_layer = 1
+uv1_triplanar = true
+uv1_world_triplanar = true
+uv2_triplanar = true
+uv2_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ojj57"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+detail_enabled = true
+detail_blend_mode = 3
+detail_uv_layer = 1
+uv1_triplanar = true
+uv1_world_triplanar = true
+uv2_triplanar = true
+uv2_world_triplanar = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rcx2f"]
+render_priority = 0
+shader = ExtResource("27_4kefl")
+shader_parameter/sun_way = null
+shader_parameter/sun_colour = null
+shader_parameter/sun_energy = null
+shader_parameter/sky_colour = null
+shader_parameter/sky_energy = null
+shader_parameter/fill_way = null
+shader_parameter/fill_colour = null
+shader_parameter/fill_energy = null
+shader_parameter/sky_turn = null
+shader_parameter/sky_level = null
+shader_parameter/own_sky = null
+shader_parameter/own_top = null
+shader_parameter/own_horizon = null
+shader_parameter/own_recolor = null
+shader_parameter/own_highlight = null
+shader_parameter/own_energy = null
+shader_parameter/air_tint = null
+shader_parameter/air_density = null
+shader_parameter/air_colours = null
+shader_parameter/air_dust = null
+shader_parameter/air_dust_top = null
+shader_parameter/air_floor = null
+shader_parameter/air_most = null
+shader_parameter/park_fog = null
+shader_parameter/park_fog_colour = null
+shader_parameter/park_fog_sun = null
+shader_parameter/park_sun_way = null
+shader_parameter/sea_level = null
+shader_parameter/sea_wind = null
+shader_parameter/turns = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_go4iw"]
+render_priority = 0
+shader = ExtResource("28_e5akm")
+shader_parameter/sun_way = null
+shader_parameter/sun_colour = null
+shader_parameter/sun_energy = null
+shader_parameter/sky_colour = null
+shader_parameter/sky_energy = null
+shader_parameter/fill_way = null
+shader_parameter/fill_colour = null
+shader_parameter/fill_energy = null
+shader_parameter/sky_turn = null
+shader_parameter/sky_level = null
+shader_parameter/own_sky = null
+shader_parameter/own_top = null
+shader_parameter/own_horizon = null
+shader_parameter/own_recolor = null
+shader_parameter/own_highlight = null
+shader_parameter/own_energy = null
+shader_parameter/air_tint = null
+shader_parameter/air_density = null
+shader_parameter/air_colours = null
+shader_parameter/air_dust = null
+shader_parameter/air_dust_top = null
+shader_parameter/air_floor = null
+shader_parameter/air_most = null
+shader_parameter/park_fog = null
+shader_parameter/park_fog_colour = null
+shader_parameter/park_fog_sun = null
+shader_parameter/park_sun_way = null
+shader_parameter/sea_level = null
+shader_parameter/sea_wind = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_s0nyh"]
+render_priority = 0
+shader = ExtResource("29_34851")
+shader_parameter/sun_way = null
+shader_parameter/sun_colour = null
+shader_parameter/sun_energy = null
+shader_parameter/sky_colour = null
+shader_parameter/sky_energy = null
+shader_parameter/fill_way = null
+shader_parameter/fill_colour = null
+shader_parameter/fill_energy = null
+shader_parameter/sky_turn = null
+shader_parameter/sky_level = null
+shader_parameter/own_sky = null
+shader_parameter/own_top = null
+shader_parameter/own_horizon = null
+shader_parameter/own_recolor = null
+shader_parameter/own_highlight = null
+shader_parameter/own_energy = null
+shader_parameter/air_tint = null
+shader_parameter/air_density = null
+shader_parameter/air_colours = null
+shader_parameter/air_dust = null
+shader_parameter/air_dust_top = null
+shader_parameter/air_floor = null
+shader_parameter/air_most = null
+shader_parameter/park_fog = null
+shader_parameter/park_fog_colour = null
+shader_parameter/park_fog_sun = null
+shader_parameter/park_sun_way = null
+shader_parameter/sea_level = null
+shader_parameter/sea_wind = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0ndb3"]
+render_priority = 0
+shader = ExtResource("30_7idlc")
+shader_parameter/sun_way = null
+shader_parameter/sun_colour = null
+shader_parameter/sun_energy = null
+shader_parameter/sky_colour = null
+shader_parameter/sky_energy = null
+shader_parameter/fill_way = null
+shader_parameter/fill_colour = null
+shader_parameter/fill_energy = null
+shader_parameter/sky_turn = null
+shader_parameter/sky_level = null
+shader_parameter/own_sky = null
+shader_parameter/own_top = null
+shader_parameter/own_horizon = null
+shader_parameter/own_recolor = null
+shader_parameter/own_highlight = null
+shader_parameter/own_energy = null
+shader_parameter/air_tint = null
+shader_parameter/air_density = null
+shader_parameter/air_colours = null
+shader_parameter/air_dust = null
+shader_parameter/air_dust_top = null
+shader_parameter/air_floor = null
+shader_parameter/air_most = null
+shader_parameter/park_fog = null
+shader_parameter/park_fog_colour = null
+shader_parameter/park_fog_sun = null
+shader_parameter/park_sun_way = null
+shader_parameter/sea_level = null
+shader_parameter/sea_wind = null
+shader_parameter/sway = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_v23py"]
+render_priority = 0
+shader = ExtResource("31_lhpgq")
+shader_parameter/sun_way = null
+shader_parameter/sun_colour = null
+shader_parameter/sun_energy = null
+shader_parameter/sky_colour = null
+shader_parameter/sky_energy = null
+shader_parameter/sky_turn = null
+shader_parameter/sky_level = null
+shader_parameter/own_sky = null
+shader_parameter/own_top = null
+shader_parameter/own_horizon = null
+shader_parameter/own_recolor = null
+shader_parameter/own_highlight = null
+shader_parameter/own_energy = null
+shader_parameter/air_tint = null
+shader_parameter/air_density = null
+shader_parameter/air_colours = null
+shader_parameter/air_dust = null
+shader_parameter/air_dust_top = null
+shader_parameter/air_floor = null
+shader_parameter/air_most = null
+shader_parameter/park_fog = null
+shader_parameter/park_fog_colour = null
+shader_parameter/park_fog_sun = null
+shader_parameter/park_sun_way = null
+shader_parameter/sea_level = null
+shader_parameter/sea_wind = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_f28ql"]
+render_priority = 0
+shader = ExtResource("32_52qcy")
+shader_parameter/sun_way = null
+shader_parameter/sun_colour = null
+shader_parameter/sun_energy = null
+shader_parameter/sky_colour = null
+shader_parameter/sky_energy = null
+shader_parameter/sea_level = null
+shader_parameter/sea_wind = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vnd8b"]
+vertex_color_use_as_albedo = true
+roughness_texture_channel = 2
+normal_enabled = true
+detail_enabled = true
+detail_blend_mode = 3
+detail_uv_layer = 1
+uv1_triplanar = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1unb0"]
+normal_enabled = true
+detail_blend_mode = 3
+detail_uv_layer = 1
+uv1_triplanar = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ti7wy"]
+normal_enabled = true
+detail_enabled = true
+detail_blend_mode = 3
+detail_uv_layer = 1
+uv1_triplanar = true
+uv1_world_triplanar = true
+uv2_triplanar = true
+uv2_world_triplanar = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cl5ik"]
+emission_enabled = true
+normal_enabled = true
+detail_enabled = true
+detail_blend_mode = 3
+detail_uv_layer = 1
+uv1_triplanar = true
+uv1_world_triplanar = true
+uv2_triplanar = true
+uv2_world_triplanar = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wmix3"]
+emission_operator = 1
+normal_enabled = true
+uv1_triplanar = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nvj0a"]
+cull_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_du4c3"]
+cull_mode = 2
+vertex_color_use_as_albedo = true
+emission_operator = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rhngh"]
+transparency = 4
+cull_mode = 2
+vertex_color_use_as_albedo = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vp5tl"]
+emission_enabled = true
+emission_operator = 1
+normal_enabled = true
+uv1_triplanar = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rmk5d"]
+cull_mode = 2
+emission_enabled = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_y7mjd"]
+cull_mode = 2
+vertex_color_use_as_albedo = true
+emission_enabled = true
+emission_operator = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gywlf"]
+vertex_color_use_as_albedo = true
+rim_enabled = true
+detail_enabled = true
+detail_blend_mode = 3
+detail_uv_layer = 1
+texture_filter = 5
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kjpn7"]
+render_priority = 0
+shader = ExtResource("33_hq023")
+shader_parameter/lens_fade = null
+shader_parameter/loose_scrap = null
+shader_parameter/warning = null
+shader_parameter/bulb = null
+shader_parameter/bulb_radius = null
+shader_parameter/foot = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_el16j"]
+vertex_color_use_as_albedo = true
+emission_enabled = true
+rim_enabled = true
+detail_enabled = true
+detail_blend_mode = 3
+detail_uv_layer = 1
+texture_filter = 5
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fsleq"]
+render_priority = 0
+shader = ExtResource("34_yosg5")
+shader_parameter/stone_tint = null
+shader_parameter/cord_tint = null
+shader_parameter/deck_tint = null
+shader_parameter/net_height = null
+shader_parameter/net_pitch = null
+
+[sub_resource type="Shader" id="Shader_6chuh"]
+code = "shader_type spatial;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+
+#include \"res://assets/shaders/env_weathering.gdshaderinc\"
+
+uniform sampler2D floor_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+uniform sampler2D stone_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+uniform sampler2D stone_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_roughness : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+uniform sampler2D deck_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+uniform vec4 stone_tint : source_color = vec4(0.84, 0.82, 0.75, 1.0);
+uniform vec4 cord_tint : source_color = vec4(0.82, 0.77, 0.65, 1.0);
+uniform vec4 deck_tint : source_color = vec4(0.24, 0.34, 0.42, 1.0);
+uniform float net_height = 10.0;
+uniform float net_pitch = 4.0;
+uniform float uv_scale = 0.092;
+
+varying vec3 local_at;
+varying vec3 local_normal;
+varying vec3 world_pos;
+varying vec3 world_nrm;
+
+vec3 tri_sample(sampler2D tex, vec3 p, vec3 w) {
+	vec3 sx = texture(tex, p.zy).rgb;
+	vec3 sy = texture(tex, p.xz).rgb;
+	vec3 sz = texture(tex, p.xy).rgb;
+	return sx * w.x + sy * w.y + sz * w.z;
+}
+
+void vertex() {
+	local_at = VERTEX;
+	local_normal = NORMAL;
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	vec3 wn = normalize(world_nrm);
+	vec3 w = pow(abs(wn), vec3(5.0));
+	w /= max(w.x + w.y + w.z, 0.0001);
+	vec3 p = world_pos * uv_scale;
+
+	float stone_fade = env_footprint_fade(world_pos, uv_scale, 0.25, 1.15);
+	vec3 stone_tex = tri_sample(stone_albedo, p, w);
+	vec3 stone_nrm = tri_sample(stone_normal, p, w);
+	float stone_rgh = tri_sample(stone_roughness, p, w).r;
+
+	// Bolt-free pale cream limestone.
+	vec3 cliff_base = mix(vec3(0.76, 0.80, 0.81), vec3(0.93, 0.90, 0.83), smoothstep(0.35, 0.82, wn.y));
+	vec3 stone = mix(stone_tint.rgb, cliff_base, 0.66) * mix(vec3(1.0), clamp(stone_tex * 1.18, vec3(0.38), vec3(1.24)), 0.84 * stone_fade);
+	float low = smoothstep(0.02, 0.35, 0.72 - env_luma(stone_tex)) * stone_fade;
+	stone = env_top_dust(stone, wn.y, 0.60 * low);
+
+	vec2 cell = local_at.xz / net_pitch;
+	vec2 width = max(fwidth(cell), vec2(0.0001));
+	vec2 edge = abs(fract(cell + 0.5) - 0.5);
+	float resolved = 1.0 - smoothstep(0.16, 0.48, max(width.x, width.y));
+	float catch_floor = (1.0 - smoothstep(net_height + 0.01, net_height + 0.10, local_at.y)) * smoothstep(0.9, 0.99, local_normal.y);
+	float rope = min(edge.x, edge.y);
+	if (catch_floor > 0.5 && rope * resolved > 0.12) { discard; }
+	float over = mod(floor(cell.x + 0.5) + floor(cell.y + 0.5), 2.0);
+	float strand = mix(cell.x, cell.y, step(edge.x, edge.y));
+	float braid = sin(31.416 * (strand + rope * 0.52)) * resolved;
+	float weave = 1.0 - smoothstep(0.02, 0.12, rope);
+	float crossing = mix(edge.x, edge.y, over);
+	vec3 steel = mix(deck_tint.rgb, cord_tint.rgb, 0.35 + 0.45 * weave + 0.1 * braid);
+	vec3 net = steel * mix(0.75, 1.0, smoothstep(0.0, 0.19, crossing));
+	ALBEDO = mix(stone, net, catch_floor);
+	NORMAL_MAP = mix(mix(vec3(0.5, 0.5, 1.0), stone_nrm, stone_fade), vec3(0.5, 0.5, 1.0), catch_floor);
+	NORMAL_MAP_DEPTH = mix(1.05 * stone_fade, 0.0, catch_floor);
+	ROUGHNESS = mix(clamp(mix(0.92, mix(0.76, 0.97, stone_rgh), stone_fade), 0.72, 0.98), mix(0.58, 0.32, weave), catch_floor);
+	METALLIC = mix(0.0, 0.72, catch_floor);
+	SPECULAR = mix(0.18, 0.28, catch_floor);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_a4ft6"]
+render_priority = 0
+shader = SubResource("Shader_6chuh")
+shader_parameter/stone_tint = null
+shader_parameter/cord_tint = null
+shader_parameter/deck_tint = null
+shader_parameter/net_height = null
+shader_parameter/net_pitch = null
+shader_parameter/uv_scale = null
+
+[sub_resource type="Shader" id="Shader_6jsle"]
+code = "shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, blend_mix;
+
+uniform sampler2D wind_ribbon_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform float fx_time = 0.0;
+uniform float column_height = 40.0;
+uniform float column_radius = 5.0;
+uniform float occupied = 0.0;
+uniform float shown = 1.0;
+uniform vec4 lift_tint : source_color;
+uniform vec4 edge_tint : source_color;
+uniform float idle_opacity = 0.72;
+uniform float occupied_opacity = 0.92;
+instance uniform float is_ribbon = 1.0;
+
+varying float fade;
+varying float rise_t;
+varying vec2 ribbon_uv;
+varying vec2 mesh_uv;
+
+void vertex() {
+	float speed = 4.0 * mix(0.82, 1.24, INSTANCE_CUSTOM.w);
+	float y = mod(INSTANCE_CUSTOM.x * column_height + fx_time * speed, column_height);
+	float rise = y / max(column_height, 0.001);
+	float swirl = mix(0.45, 0.95, occupied);
+	float twist = rise * mix(3.2, 4.6, occupied);
+	float base_angle = INSTANCE_CUSTOM.y * 6.283185 + fx_time * swirl + twist;
+	float base_r = mix(0.58, 1.12, pow(rise, 0.72)) * column_radius;
+	float radius = mix(0.66, 1.04, INSTANCE_CUSTOM.z) * base_r;
+
+	if (is_ribbon > 0.5) {
+		// Wrap EVERY wind ribbon concentrically around the thermal cylinder in a smooth 150 deg helical arc (ZERO cornstalk blades!).
+		float u_len = UV.y;
+		float u_wid = UV.x * 2.0 - 1.0;
+		float taper = 0.14 + 0.86 * sin(clamp(u_len, 0.0, 1.0) * 3.14159);
+		float arc_span = mix(2.25, 2.75, occupied) * mix(0.85, 1.15, INSTANCE_CUSTOM.w);
+		float theta = base_angle + (u_len - 0.5) * arc_span;
+		float r_cyl = radius * (0.94 + 0.08 * sin(u_len * 3.14159));
+		float climb = mix(3.8, 5.0, occupied);
+		float ribbon_h = mix(1.05, 1.42, occupied) * taper;
+		float y_cyl = y + (u_len - 0.5) * climb + u_wid * ribbon_h * 0.5;
+		VERTEX = vec3(cos(theta) * r_cyl, y_cyl, sin(theta) * r_cyl);
+		NORMAL = normalize(vec3(cos(theta), 0.18, sin(theta)));
+	} else {
+		// Dry leaves carried up the column, each turning over as it goes.
+		float turn = fx_time * (2.0 + 3.0 * INSTANCE_CUSTOM.w) + INSTANCE_CUSTOM.y * 20.0;
+		float roll = turn * 0.7 + INSTANCE_CUSTOM.z * 6.283185;
+		mat3 over = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, cos(roll), sin(roll)), vec3(0.0, -sin(roll), cos(roll)));
+		mat3 round_ = mat3(vec3(cos(turn), 0.0, -sin(turn)), vec3(0.0, 1.0, 0.0), vec3(sin(turn), 0.0, cos(turn)));
+		float c = cos(base_angle);
+		float s = sin(base_angle);
+		NORMAL = round_ * (over * NORMAL);
+		VERTEX = round_ * (over * VERTEX) + vec3(c * radius, y, s * radius);
+	}
+
+	fade = smoothstep(0.0, 0.06, rise) * (1.0 - smoothstep(0.84, 1.0, rise)) * shown;
+	rise_t = rise;
+	mesh_uv = UV;
+	float lane = floor(INSTANCE_CUSTOM.y * 4.0) * 0.24 + 0.03;
+	ribbon_uv = vec2(
+		lane + UV.x * 0.20,
+		UV.y * 0.90 - fx_time * 0.55 + INSTANCE_CUSTOM.x * 1.4
+	);
+}
+
+void fragment() {
+	float op = mix(idle_opacity, occupied_opacity, occupied);
+	// Bold true-linear #3A444B slate-ink outline so ribbons pop cleanly on both sky blue and sunlit sand!
+	vec3 slate_ink = vec3(0.025, 0.036, 0.044);
+	if (is_ribbon < 0.5) {
+		float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
+		ALBEDO = mix(vec3(0.085, 0.048, 0.022), vec3(0.30, 0.19, 0.08), facing);
+		ALPHA = clamp(fade * clamp(op * 1.3, 0.0, 1.0), 0.0, 1.0);
+	} else {
+		float brush = texture(wind_ribbon_map, ribbon_uv).r;
+		float across = 1.0 - abs(mesh_uv.x * 2.0 - 1.0);
+		float along = sin(clamp(mesh_uv.y, 0.0, 1.0) * 3.14159);
+		// Higher across weight + clamped fwidth eliminates grazing stipple speckles; fade erodes cleanly instead of smudging!
+		float field = (0.68 * across + 0.34 * brush * across) * smoothstep(0.0, 0.14, along);
+		float aa = clamp(fwidth(field), 0.015, 0.055);
+		float cut = mix(0.72, 0.20, fade);
+		if (field < cut) {
+			discard;
+		}
+		float band = field - cut;
+		vec3 ivory = vec3(0.768, 0.753, 0.610);
+		vec3 sky_under = vec3(0.407, 0.533, 0.578);
+		float face_t = smoothstep(0.40 - aa, 0.54 + aa, mesh_uv.x * 0.80 + band * 0.28);
+		vec3 col = mix(sky_under, ivory, face_t);
+		col = mix(col, mix(lift_tint.rgb * 0.92, ivory, 0.55), occupied * 0.34);
+		// Solid-plateau #3A444B slate-ink outline stays crisp & opaque even on idle thermals over sky & bright sand!
+		float ink_rim = 1.0 - smoothstep(0.085, max(0.18, aa * 2.0), band);
+		col = mix(col, slate_ink, ink_rim * 0.98);
+		ALBEDO = col;
+		ALPHA = clamp(smoothstep(0.0, aa * 1.1, band) * clamp(max(op, 0.90), 0.0, 0.97), 0.0, 0.97);
+	}
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hl3jh"]
+render_priority = 0
+shader = SubResource("Shader_6jsle")
+shader_parameter/fx_time = null
+shader_parameter/column_height = null
+shader_parameter/column_radius = null
+shader_parameter/occupied = null
+shader_parameter/shown = null
+shader_parameter/lift_tint = null
+shader_parameter/edge_tint = null
+shader_parameter/idle_opacity = null
+shader_parameter/occupied_opacity = null
+
+[resource]
+script = ExtResource("35_44108")
+materials = Array[Material]([SubResource("ShaderMaterial_87o4c"), SubResource("ShaderMaterial_ftjeg"), SubResource("ShaderMaterial_4fk2b"), SubResource("ShaderMaterial_4wuny"), SubResource("ShaderMaterial_wridw"), SubResource("ShaderMaterial_4fk2b"), SubResource("ShaderMaterial_eswwp"), SubResource("ShaderMaterial_kxrgp"), SubResource("ShaderMaterial_hea3k"), SubResource("ShaderMaterial_l2h1n"), SubResource("ShaderMaterial_f0feh"), SubResource("ShaderMaterial_n8b51"), SubResource("StandardMaterial3D_n8qw6"), SubResource("StandardMaterial3D_n8qw6"), SubResource("StandardMaterial3D_7myta"), SubResource("StandardMaterial3D_2fgl2"), SubResource("ShaderMaterial_bbtm3"), SubResource("StandardMaterial3D_2mb8e"), SubResource("StandardMaterial3D_wiyh2"), SubResource("ShaderMaterial_xxb11"), SubResource("StandardMaterial3D_niaet"), SubResource("StandardMaterial3D_2mb8e"), SubResource("StandardMaterial3D_ghyb4"), SubResource("ShaderMaterial_xxb11"), SubResource("ShaderMaterial_837fd"), SubResource("StandardMaterial3D_niaet"), SubResource("ShaderMaterial_14bjp"), SubResource("ShaderMaterial_6p81x"), SubResource("StandardMaterial3D_bbrqe"), SubResource("ShaderMaterial_c4qel"), SubResource("StandardMaterial3D_0cw57"), SubResource("StandardMaterial3D_4kefl"), SubResource("StandardMaterial3D_e5akm"), SubResource("ShaderMaterial_34851"), SubResource("StandardMaterial3D_7idlc"), SubResource("StandardMaterial3D_lhpgq"), SubResource("ShaderMaterial_n8b51"), SubResource("ShaderMaterial_52qcy"), SubResource("ShaderMaterial_hq023"), SubResource("ShaderMaterial_yosg5"), SubResource("ShaderMaterial_wridw"), SubResource("ShaderMaterial_44108"), SubResource("ShaderMaterial_wridw"), SubResource("ShaderMaterial_wridw"), SubResource("ShaderMaterial_pbcgy"), SubResource("ShaderMaterial_jf0wt"), SubResource("StandardMaterial3D_5goyq"), SubResource("StandardMaterial3D_nn7mg"), SubResource("ShaderMaterial_jf0wt"), SubResource("StandardMaterial3D_5goyq"), SubResource("StandardMaterial3D_qwc2y"), SubResource("ShaderMaterial_cjl18"), SubResource("StandardMaterial3D_7mqhk"), SubResource("StandardMaterial3D_7mqhk"), SubResource("StandardMaterial3D_5hvkw"), SubResource("ShaderMaterial_xxb11"), SubResource("ShaderMaterial_tjumv"), SubResource("ShaderMaterial_ms5pk"), SubResource("ShaderMaterial_ms5pk"), SubResource("StandardMaterial3D_rbikh"), SubResource("ShaderMaterial_ph6ev"), SubResource("ShaderMaterial_5s7sw"), SubResource("StandardMaterial3D_irijq"), SubResource("StandardMaterial3D_ojj57"), SubResource("StandardMaterial3D_ojj57"), SubResource("ShaderMaterial_rcx2f"), SubResource("ShaderMaterial_go4iw"), SubResource("ShaderMaterial_s0nyh"), SubResource("ShaderMaterial_0ndb3"), SubResource("ShaderMaterial_v23py"), SubResource("ShaderMaterial_f28ql"), SubResource("StandardMaterial3D_vnd8b"), SubResource("StandardMaterial3D_1unb0"), SubResource("StandardMaterial3D_ti7wy"), SubResource("StandardMaterial3D_cl5ik"), SubResource("StandardMaterial3D_wmix3"), SubResource("StandardMaterial3D_cl5ik"), SubResource("StandardMaterial3D_ti7wy"), SubResource("StandardMaterial3D_nvj0a"), SubResource("StandardMaterial3D_du4c3"), SubResource("StandardMaterial3D_rhngh"), SubResource("StandardMaterial3D_vp5tl"), SubResource("StandardMaterial3D_rmk5d"), SubResource("StandardMaterial3D_y7mjd"), SubResource("StandardMaterial3D_gywlf"), SubResource("ShaderMaterial_kjpn7"), SubResource("StandardMaterial3D_el16j"), SubResource("ShaderMaterial_fsleq"), SubResource("ShaderMaterial_a4ft6"), SubResource("ShaderMaterial_ph6ev"), SubResource("ShaderMaterial_hl3jh")])
+surfaces = Array[Dictionary]([{
+"aabb": AABB(37.999397, 121.885994, 44.399868, 1.6000061, 1e-05, 0.7999878),
+"attribute_data": PackedByteArray("/wAA0/8AANP/AADT"),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("//8AAP////8AAAAAAADs9RGAAAAAAI3x/3//vwG8YhDovgMo")
+}, {
+"aabb": AABB(-3.4314785, -1, -2.502927, 0.8575437, 2.1599045, 3.6607597),
+"attribute_data": PackedByteArray("bGhe/wAAAAAAAIA/AMB3PwAAAABRTkf/AAAAAAAAgD8AAPs+AADAPGxnXv8AAAAAAACAPwCAdT8AAAAA"),
+"format": 34359742527,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("WbskwMB3lD/1LyDAoshHwJ2okT/cLYs/WJ1bwAAAgL/cM5Q/kw93nf///7/cDeWc////v7oOLp3///+/")
+}, {
+"aabb": AABB(-106.08027, 178.95724, -7.5415382, 10.079521, 12.042755, 7.540764),
+"attribute_data": PackedByteArray("h8XS/4fF0v+HxdL/"),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("G2X/////A/EAAAAAAAAD8f/////zMAPxUmSQwlJkkMJSZJDC")
+}, {
+"aabb": AABB(0, 200.39375, 0, 11.2071905, 0.0062408447, 1.953542),
+"attribute_data": PackedByteArray("RkQb/wAAAAAAAIA/AACAPwAAAD9GRBv/AAAAAAAAgD8AAIA/AAAAP0ZEG/8AAAAAAACAPwAAgD8AgP8+"),
+"format": 34359742527,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("p1AzQc1kSEMwAns/8UMxQc1kSEOqDfo/AAAAAGZmSEMAAAAAI4DX/////z8jgNT/////PwCA//////+/")
+}, {
+"aabb": AABB(-6.389618e-05, 200.42, 2.7716088, 1.1480703, 1e-05, 1.428391),
+"attribute_data": PackedByteArray("Vf8L/wAA//////9/Vf8L/wAA//////9/Vf8L/wAA//////9/"),
+"format": 34896613439,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAAOko/7///wAAAAD/vwAAAAD///+///8AgP//AID//wCA")
+}, {
+"aabb": AABB(-159.95575, -110, -42.095757, 15.431198, 108.36, 18.736443),
+"attribute_data": PackedByteArray("z+Lc/wAAAAAAAIA/AACAPwAAsj7P4tz/AAAAAAAAgD8AAIA/AICNPs/i3P8AAAAAAACAPwAAgD8AgJA+"),
+"format": 34359742527,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("SYYQw4Xr0b/g37rBrPQfwwAA3MIOYijCjecewwAA3MKQLSTCnVvSeP///z8f+rXe////v1H4V1H///+/")
+}, {
+"aabb": AABB(-18, 105.16, -690, 18, 1e-05, 1e-05),
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAAAAAAAAgAAAgD4AAAAAAAAAAAAAEMEAAAA/AAAAAAAAAAAAAJDB"),
+"format": 34359742519,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAAOxR0kIAgCzEAAAQwexR0kIAgCzEAACQwexR0kIAgCzE/3+y9R4LjL//f7L1HguMv/9/svUeC4y/")
+}, {
+"aabb": AABB(3.00992, -2.0111642, -0.24, 0.5405228, 2.717391, 0.03999999),
+"attribute_data": PackedByteArray("BggH/wAAAAAAAIA/AACCPgDAWz8GBwf/AAAAAAAAgD8AgIE+AMBbPwsNDP8AAAAAAACAPwBAID8AAH4+"),
+"format": 34359742527,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("dDpjQErLND/NzEy+h6JAQOq2AMDNzEy+J7JbQArNLj+PwnW+7mEEev///z+9ZzWQ////P+5hBHr///8/")
+}, {
+"aabb": AABB(3.00992, -2.0111642, -0.24, 0.5405228, 2.717391, 0.03999999),
+"attribute_data": PackedByteArray("BggH/wAAAAAAAIA/AACCPgDAWz8GBwf/AAAAAAAAgD8AgIE+AMBbPwsNDP8AAAAAAACAPwBAID8AAH4+"),
+"format": 34359742527,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("dDpjQErLND/NzEy+h6JAQOq2AMDNzEy+J7JbQArNLj+PwnW+7mEEev///z+9ZzWQ////P+5hBHr///8/")
+}, {
+"aabb": AABB(0.48967716, 7.200445, -0.6081986, 0.153222, 1.3438864, 0.11852142),
+"attribute_data": PackedByteArray("BAcG/wAAAAAAAIA/AMBCPwAAWT4FCAf/AAAAAAAAgD8AQH8/AACtPgUIB/8AAAAAAACAPwAAgD8AACA+"),
+"format": 34359742527,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("97b6Phna5kD3tvq+KMX/Pgxq5kDTjw+/CpUkP5W1CEHnshu/508vYP///z//BPnY////v/PWQmn///8/")
+}, {
+"aabb": AABB(0.48967716, 7.200445, -0.6081986, 0.153222, 1.3438864, 0.11852142),
+"attribute_data": PackedByteArray("BAcG/wAAAAAAAIA/AMBCPwAAWT4FCAf/AAAAAAAAgD8AQH8/AACtPgUIB/8AAAAAAACAPwAAgD8AACA+"),
+"format": 34359742527,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("97b6Phna5kD3tvq+KMX/Pgxq5kDTjw+/CpUkP5W1CEHnshu/508vYP///z//BPnY////v/PWQmn///8/")
+}, {
+"aabb": AABB(-12.450001, 1.3261871, -24.45, 23.3, 0.07475281, 1.6000023),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("NDNHwYDAqT/MzLbBmJktwQBSsz+amcPBmJktQQBSsz+amcPB/39I+vcF3b//f0j69wXdv/9/SPr3Bd2/")
+}, {
+"aabb": AABB(-3, -0.36, 1.245, 0.9000001, 0.030000001, 0.029999971),
+"attribute_data": PackedByteArray("nINl/wAAAAAAAIA/nINl/wAAAAAAAIA/nINl/wAAAAAAAIA/"),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AABAwOxRuL4pXJ8/ZmYGwMP1qL4zM6M/ZmYGwOxRuL4pXJ8//3//P////z//f/8/////P/9//z////8/")
+}, {
+"aabb": AABB(-2.1494548, -1.6447997, -0.22913316, 0.09885502, 0.01176095, 0.03394547),
+"attribute_data": PackedByteArray("172P/wAA///XvY//AAD//9e9j/8AAP//"),
+"format": 34896613407,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(3.0517578e-05, 1.9998796, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("6X///wAAl80AAAAA//+Xzf//AAD//5fNAAAAgAAAAIAAAACA")
+}, {
+"aabb": AABB(-0.5, 0.5, -0.5, 1, 1e-05, 1),
+"attribute_data": PackedByteArray("AAAAAAAAAACrqio/AAAAAKuqqj4AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAC/AAAAPwAAAD8AAAA//3//f////7//////AAD/v/9//3////+/")
+}, {
+"aabb": AABB(-0.5, 0.5, -0.5, 1, 1e-05, 1),
+"attribute_data": PackedByteArray("AAAAAAAAAACrqio/AAAAAKuqqj4AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAC/AAAAPwAAAD8AAAA//3//f////7//////AAD/v/9//3////+/")
+}, {
+"aabb": AABB(0.0075, -0.05, 0, 0.0075, 0.05, 0.012990381),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("j8J1PAAAAIAAAAAAj8L1OwAAAICb1VQ8j8L1O83MTL2b1VQ8//8AgP9//7/Zrv9/UlmAntmu/39SWYCe")
+}, {
+"aabb": AABB(-2.5568652, 0, -0.28, 0.18186522, 0.28, 0.17500001),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAYwAAAAAApXI++AAAYwClcjz49Cle+rqMjwClcjz49Cte9Lhbr7n1YworP6evu5aFrhvkSksUGUx6n")
+}, {
+"aabb": AABB(-2.6771781, 0.14, -0.135, 0.30217814, 4.59, 0.087500006),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAYwClcDz5xPQq+exQmwClcl0Bcj8K941YrwOU7l0Bcj0K9DQCpFPRr+osZ/rPrTpQni3YCQUN+VYKu")
+}, {
+"aabb": AABB(-2.219866, 3.4853525, -0.0063000005, 0.5456916, 0.59785223, 0.08676123),
+"attribute_data": PackedByteArray("AAAA/wAAAAAAAACAAAAA/wAAGD8AAACAEAAA/wAAAADe3T2/"),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("SRIOwOhAgkA8cM67WUvWv52pgkDbyKQ9KGENwAQQX0AyCKy7dW7ffzKR54kQawyMkZJBke1jpoXGmWWT")
+}, {
+"aabb": AABB(-0.044, 1.0161401, -3.0035088, 0.044, 0.08771968, 0.0070176125),
+"attribute_data": PackedByteArray("///w/wAAAD8AAAA////w/wAAAD8AAAA////w/wAAAD8AAAA/"),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("WDk0vRSuhz8AAEDAb8xGouEQgj99OUDAUxkVI0dLjT+Dxj/Ahfb//////7+F9v//////v4X2//////+/")
+}, {
+"aabb": AABB(0, -0.331075, -0.08, 3.08, 0.45107502, 0.22),
+"format": 34359742471,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAAAAAAAApXA8+uB5FQKqCqb4pXA8+AAAAAI/C9T0K16O9WNH7+otBgYoHAI//h383gN1zIQ81DPfG")
+}, {
+"aabb": AABB(-0.5, 0.5, -0.5, 1, 1e-05, 1),
+"attribute_data": PackedByteArray("AAAAAAAAAACrqio/AAAAAKuqqj4AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAC/AAAAPwAAAD8AAAA//3//f////7//////AAD/v/9//3////+/")
+}, {
+"aabb": AABB(-7.3, -0.4015773, -3.0787556, 0.8000002, 0.4015773, 27.078756),
+"attribute_data": PackedByteArray("AAAA/wAAAAAAAAAAAAAA/wAA2EEAAAAAAAAA/wAA2EEAAKDA"),
+"format": 34359738399,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AADQwAAAAAAAAMBBAADQwAAAAAAAAEDAmpnpwIqbzb5VCkXA2a4WHq05QbDGqscqBTeurXutXS33OgGt")
+}, {
+"aabb": AABB(-3.75, -0.59999996, 3.75, 7.5, 0.050000012, 0.049999952),
+"attribute_data": PackedByteArray("p4xs/wAAAAAAAIA/p4xs/wAAAAAAAIA/p4xs/wAAAAAAAIA/"),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AABwwJmZGb8AAHBAAABwQMzMDL8zM3NAAABwQJmZGb8AAHBA/3//P////z//f/8/////P/9//z////8/")
+}, {
+"aabb": AABB(0.6666944, 0.4789128, -19.999998, 0.07330561, 0.6421524, 1e-05),
+"attribute_data": PackedByteArray("8tq5/wAA///y2rn/AAD///Lauf8AAP//"),
+"format": 34896613407,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(3.0517578e-05, 1.9968238, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("////fwAA//8AAP//AAD//wAAAAAAAP////8AgP//AID//wCA")
+}, {
+"aabb": AABB(0, 140.5947, 5.510911e-17, 0.9, 1e-05, 0.9),
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAAA+AAAAAAAAgD4AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAAD6YDENmZmY/2uoiPz6YDEPa6iI/ZmZmPz6YDENaJX4k/3//f////7//v/9/////3///AID/////")
+}, {
+"aabb": AABB(-0.7972085, 1.9149433, -1.0238904, 1.0687491, 0.31244743, 1.9652543),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("XgeLPt0c9T87/XA/2xVMv5KNDkCjIR6//QUhv8NmC0DXDoO/+JwI4xsjlc34nAjjGyOVzficCOMbI5XN")
+}, {
+"aabb": AABB(0, 2.0424628, -0.112583295, 0.2936618, 0.14680815, 0.112583295),
+"attribute_data": PackedByteArray("AAAAAAAAAACrqio+AAAAAKuqKj4AAAA/"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAAAQdDEAAAAAAAAAAAA70B0ASkua911qWPra3AkASkua9dF/w6rJFc72/4ZH3pltsgjHWT/TJSYmF")
+}, {
+"aabb": AABB(68, 81.81952, -88, 2, 0.09354401, 2),
+"attribute_data": PackedByteArray("xqJ0/8aidP/GonT/"),
+"format": 34359742479,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AACIQpijo0IAAKzCAACIQn3To0IAALDCAACMQn3To0IAALDC/39G+vkF3b//f0b6+QXdv/9/Rvr5Bd2/")
+}, {
+"aabb": AABB(0.5024903, -0.18469018, -0.43500054, 0.13155699, 0.41726452, 1e-05),
+"attribute_data": PackedByteArray("h3tp/wAAAAAAAIA/h3tp/wAAAAAAAIA/h3tp/wAAAAAAAIA/"),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("NKMAP2wfPb5kuN6+7FAiP/gnbj5kuN6+NKMAP8gfPT5kuN6+/////////7//////////v/////////+/")
+}, {
+"aabb": AABB(0.3650334, -0.0199399, -0.41632664, 0.14004588, 0.04531765, 0.043865204),
+"attribute_data": PackedByteArray("1Lye/wAAAAAAAIA/1Lye/wAAAAAAAIA/1Lye/wAAAAAAAIA/"),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("tL/ePgAqsjvEKNW+qOW6PgBZo7z0L8C+4EwBPwDlzzxEs76+1qPwHf///7/Wo/Ad////v9aj8B3///+/")
+}, {
+"aabb": AABB(-0.9, 5.6, -0.07, 1.8, 1e-05, 0.14),
+"attribute_data": PackedByteArray("AAAAAAAAAACrqio/AAAAAKuqqj4AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("ZmZmvzMzs0ApXI89ZmZmPzMzs0ApXI+9ZmZmPzMzs0ApXI89/3//f////7//////AAD/v/9//3////+/")
+}, {
+"aabb": AABB(-1.1899998, -1.1899998, 0.035, 1e-05, 1e-05, 1e-05),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("6lGYv+pRmL8pXA896lGYv+pRmL8pXA896lGYv+pRmL8pXA89/3//f/9/AID/f/9//38AgP9//3//fwCA")
+}, {
+"aabb": AABB(-0.2592, -0.27999997, 0.110000014, 0.6192, 0.55999994, 1e-05),
+"attribute_data": PackedByteArray("Qd6m/wAAAAAAAIA/AACAPwAA/D1B3qb/AAAAAAAAgD8AAIA/AAAAAEHepv8AAAAAAACAPwAAgD8AAAAA"),
+"format": 34359742527,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("3bWEvihcj76wR+E93bWEPihcjz6wR+E97FG4PjCAN76wR+E9/3//f////z//f/9/////P/9//3////8/")
+}, {
+"aabb": AABB(0.041295037, -2.25, 0, 0.017104965, 0.012000084, 0.049780317),
+"attribute_data": PackedByteArray("2xQA/3ldPz0AAAAA2xQA/8pQBz3KUAc92xQA/8IeIz3CHiM9"),
+"format": 34359738399,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("1zRvPQAAEMAAAAAA/CQpPQAAEMD8JCk9cuZLPWQ7D8By5ks9RLOBSNzBZSFEs4FI3MFlIUSzgUjcwWUh")
+}, {
+"aabb": AABB(468.25397, 0, 875, 31.746033, 1e-05, 1e-05),
+"attribute_data": PackedByteArray("AACAPwAAgD+/73s/AACAP37fdz8AAIA/"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAD6QwAAAAAAwFpEQRDyQwAAAAAAwFpEgiDqQwAAAAAAwFpEAID//////78AgP//////vwCA//////+/")
+}, {
+"aabb": AABB(0.25, -0.5, 0, 0.25, 1e-05, 1e-05),
+"attribute_data": PackedByteArray("AACAPwAAgD8AAGA/AACAPwAAQD8AAIA/"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAPwAAAL8AAAAAAADAPgAAAL8AAAAAAACAPgAAAL8AAAAA/3//f////7//f/9/////v/9//3////+/")
+}, {
+"aabb": AABB(-1.6803818, 0.73987865, -7.000226, 3.3603048, 0.100111485, 3.0002227),
+"attribute_data": PackedByteArray("Oiob/zoqG/86Khv/"),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAD/////DP+UpAAAAAAM/////////wz/er8TAXq/EwF6vxMB")
+}, {
+"aabb": AABB(-7.97475, 198, -91.5, 7.97475, 9, 0.34818268),
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAAAAAAAQQSaE/0AAAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAAAAARkMAALfCAAAAAAAAT0MAALfCJzH/wAAARkO7TbbC//////9/AID//////38AgAAAsvXFdY6F")
+}, {
+"aabb": AABB(-7.4953933, 127, -86, 7.4953933, 1, 28),
+"format": 34359742471,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAAAAA/kIAAKzCAAAAAAAAAEMAAGjCQ9rvwAAA/kJyWKvCZnvN/1kAn71me83/WQCfvUl7rf95AJG9")
+}, {
+"aabb": AABB(16.5, -48, 0, 16.5, 1e-05, 1e-05),
+"attribute_data": PackedByteArray("AACAPwAAgD8AAGA/AACAPwAAQD8AAIA/"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAEQgAAQMIAAAAAAADGQQAAQMIAAAAAAACEQQAAQMIAAAAA/3//f////7//f/9/////v/9//3////+/")
+}, {
+"aabb": AABB(-6.86, 0, 3.8600001, 13.72, 0.04, 0.03999996),
+"attribute_data": PackedByteArray("19fN/wAAAAAAAIA/19fN/wAAAAAAAIA/19fN/wAAAAAAAIA/"),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("H4XbwAAAAAA+CndAH4XbQArXIz2amXlAH4XbQAAAAAA+CndA/3//P////z//f/8/////P/9//z////8/")
+}, {
+"aabb": AABB(0.5799771, -1.2400159, -0.30616912, 0.22002292, 1e-05, 0.30615702),
+"attribute_data": PackedByteArray("/+e9///nvf//573/"),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("//8AAP////8fuQAAAAD//wAAAAD//////r/+//6//v/+v/7/")
+}, {
+"aabb": AABB(-97.41454, 190.73341, -4.3380103, 1.4145432, 0.2665863, 0.3380103),
+"attribute_data": PackedByteArray("AAAA/wAAgL8AAAAAZmZmQAAAgD8AAAD/AACAPwAAAABmZmZAAACAPwAAAP8AAIC/JUkSPfUaZ0AAAIA/"),
+"format": 34359742527,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AADAwgAAP0MAAIDAAADAwgAAP0MAAIDAP9TCwsG7PkP70IrAAADIlfJq1r0AAMiV8mrWvesc503/YobK")
+}, {
+"aabb": AABB(-3.75, -0.59999996, 3.75, 7.5, 0.050000012, 0.049999952),
+"attribute_data": PackedByteArray("p4xs/wAAAAAAAIA/p4xs/wAAAAAAAIA/p4xs/wAAAAAAAIA/"),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AABwwJmZGb8AAHBAAABwQMzMDL8zM3NAAABwQJmZGb8AAHBA/3//P////z//f/8/////P/9//z////8/")
+}, {
+"aabb": AABB(-3.75, -0.59999996, 3.75, 7.5, 0.050000012, 0.049999952),
+"attribute_data": PackedByteArray("p4xs/wAAAAAAAIA/p4xs/wAAAAAAAIA/p4xs/wAAAAAAAIA/"),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AABwwJmZGb8AAHBAAABwQMzMDL8zM3NAAABwQJmZGb8AAHBA/3//P////z//f/8/////P/9//z////8/")
+}, {
+"aabb": AABB(-3.75, -0.59999996, 3.75, 7.5, 0.050000012, 0.049999952),
+"attribute_data": PackedByteArray("p4xs/wAAAAAAAIA/p4xs/wAAAAAAAIA/p4xs/wAAAAAAAIA/"),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AABwwJmZGb8AAHBAAABwQMzMDL8zM3NAAABwQJmZGb8AAHBA/3//P////z//f/8/////P/9//z////8/")
+}, {
+"aabb": AABB(1.6945221, -1.1849971, 1.2249129, 0.73530245, 1e-05, 1.2003994),
+"attribute_data": PackedByteArray("tYRL/7WES/+1hEv/"),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("4UsAAP///////wAAAAD//wAAAAC9MP///r/+//6//v/+v/7/")
+}, {
+"aabb": AABB(1.6945221, -1.1849971, 1.2249129, 0.73530245, 1e-05, 1.2003994),
+"attribute_data": PackedByteArray("tYRL/7WES/+1hEv/"),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("4UsAAP///////wAAAAD//wAAAAC9MP///r/+//6//v/+v/7/")
+}, {
+"aabb": AABB(-22.083067, 79.02863, -492.095, 0.08306694, 1.3417511, 0.039215088),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AACwwRMPnkIpDPbDGpiwwakOnkKVB/bDH6qwwaO9oEIkB/bD0f8AAP9/FoDkALZGAFaWr+QAtkYAVpav")
+}, {
+"aabb": AABB(-23.17367, 86.11132, -492.14084, 0.62054825, 0.5925827, 0.07446289),
+"attribute_data": PackedByteArray("CgAA/wAAAAAAAAAACgAA/wAAAD4AAAAACgAA/wAAAD4AAIA/"),
+"format": 34359738399,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("y2y0wWZorUJ/CPbDrWO5wXxXrUIHEvbDrWO5wf84rEIHEvbD//9I8omNlIf//0jyiY2Uh///SPKJjZSH")
+}, {
+"aabb": AABB(-3.6718256, -0.021512896, 1.4736204, 2.499977, 19.270918, 1.0019226),
+"attribute_data": PackedByteArray("LB8U/ywfFP8sHxT/"),
+"format": 34896613391,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AADwAIb/RcD/////AABFwNk3AAD//0XAUoPwglKD8IJSg/CC")
+}, {
+"aabb": AABB(3.6091573, -10.007235, 2.4086509, 0.89999986, 10.037535, 0.5520644),
+"attribute_data": PackedByteArray("MCYb/zAmG/8wJhv/"),
+"format": 34359738383,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("b/xmQJU3+DxWJxpABEuQQOSDH8GJWj1AMOiCQKIdIMFcfD1A/3+rhqF/goP/f6uGoX+Cg/9/q4ahf4KD")
+}, {
+"aabb": AABB(621.24005, 15.900001, -720, 0.3199463, 4.2, 30),
+"attribute_data": PackedByteArray("WlFG/1pRRv9aUUb/"),
+"format": 34359738383,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("12MbRM3MoEEAADTE12MbRGdmfkEAgCzEXU8bRGdmfkEAgCzEt48AAJwR6r63jwAAnBHqvrePAACcEeq+")
+}, {
+"aabb": AABB(0, 8.5, 0.10506577, 0.32335922, 1e-05, 0.23493424),
+"attribute_data": PackedByteArray("AAAAAAAAAADNzMw9AAAAAM3MTD4AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAAAAACEF7FK4+sKRMPgAACEFs1Yw+V4+lPgAACEG5LNc9/39Wgf///790tfaA///t2s3fEIH//03w")
+}, {
+"aabb": AABB(-24.081264, 80.237564, -50.589603, 2.8039951, 0.07949829, 1.7014313),
+"attribute_data": PackedByteArray("AAAA/wAAgMAAAGBBAAAA/wAAgMAAAIBBAAAA/wAAAMAAAGBB"),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("z6CywVaioELBW0rCbqbAwWWHoEKI2kXC2TeqwaJ5oEJ9jUPCt4UAAPcF3b+3hQAA9wXdv7eFAAD3Bd2/")
+}, {
+"aabb": AABB(318, 84.058334, -6.2205853, 1e-05, 0.875, 1.014854),
+"attribute_data": PackedByteArray("AAAA/wAAAAAAAAAADwAA/wAAAAAAAIA9AAAA/83MTD4AAAAA"),
+"format": 34359742495,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AACfQ97dqUJalabAAACfQ94dqEKpWKrAAACfQ97dqUIJD8fAAAAAgP9//78AAACA/3//vwAAAID/f/+/")
+}, {
+"aabb": AABB(318, 83.39904, -5.803323, 1e-05, 0.7172928, 1.465095),
+"attribute_data": PackedByteArray("DP8A/wrXozzNzEw9DP8A/wrXozzNzEw9If8A/wAAAADNzEw9"),
+"format": 34359738399,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AACfQ5A7qELStLnAAACfQywAqELStLnAAACfQ0/MpkLD0orA//8AgP9//7///wCA/3//v///AID/f/+/")
+}, {
+"aabb": AABB(318.02472, 84.85725, -6.2205853, 0.055267334, 0.07608795, 1.014854),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("PQqfQ97dqUJalabAKgOfQ+m2qUJalabAKgOfQ+m2qUIJD8fA8xjymDp6FbThduD2wwl2u5pgmuCGJnWx")
+}, {
+"aabb": AABB(-3.2, 0, 0, 0.79999995, 0.25006914, 1e-05),
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAIA/AAAAAAAAgD8AAAA+"),
+"format": 34359738391,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("zcxMwAAAAAAAAAAAzcxMwAAAAAAAAAAAmpkZwBAJgD4AAAAA/3//f/9/AID/f/9//38AgP9//3//fwCA")
+}, {
+"aabb": AABB(-0.5, -0.5, 0, 1, 1, 1e-05),
+"attribute_data": PackedByteArray("AACAPwAAgD8AAAAAAACAPwAAgD8AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAPwAAAL8AAAAAAAAAvwAAAL8AAAAAAAAAPwAAAD8AAAAA/3//f////7//f/9/////v/9//3////+/")
+}, {
+"aabb": AABB(-1.5152, -1.3, -0.64959997, 1e-05, 1.2349999, 1.2991999),
+"attribute_data": PackedByteArray("m1E6/5tROv+bUTr/"),
+"format": 34359742479,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("E/LBv2Zmpr8vTCa/E/LBv8Aehb0vTCa/E/LBv8Aehb0vTCY/AAAAgP9//78AAACA/3//vwAAAID/f/+/")
+}, {
+"aabb": AABB(0, 6.2771826, 0.2261455, 0.53208053, 1.7802, 0.4413945),
+"attribute_data": PackedByteArray("FiMm/wAAAD/6uCo/AACAPwAAAD8WIyb/CGMbPyt5Dj8AwHY/AAAAPxYjJv+cDSI/LOAOPwCAXT8AAAA/"),
+"format": 34359742527,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAAArrAEHn4yo/QRjbPq7eyECwkmc+bjYIP2auyUDHAm4+j+b///7//7+P5v///v//v4/m///+//+/")
+}, {
+"aabb": AABB(0.04596194, -0.5, 0, 0.019038059, 1, 0.04596194),
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAAAAAACAPwAAAD4AAIA/"),
+"format": 34359738391,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("uB6FPQAAAD8AAAAAuB6FPQAAAL8AAAAAlkI8PQAAAL+WQjw9//8AgP9//z///wCA/3//P/+//3/+P/8/")
+}, {
+"aabb": AABB(-18.399258, -3.673886, -5.299027, 3.3999996, 36.658752, 3.2980542),
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("rjGTwfMga8ChkanAixRwwe6wA0LwDwDA9vxvwYHwA0IQ8D/AIfUidf9+m7oh9SJ1/36buiH1InX/fpu6")
+}, {
+"aabb": AABB(526.72736, 53.6, -643.9066, 1.4176025, 1, 0.13653564),
+"attribute_data": PackedByteArray("AACAvwAAAAAAAIC/AACAPwAAgD8AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("RwkERGZmWkIG+iDEja4DRGZmVkJJ8SDERwkERGZmWkIG+iDEPQv/fyaLdb89C/9/Jot1vz0L/38mi3W/")
+}, {
+"aabb": AABB(-75.17855, -69.6, -42.000004, 0.84776306, 33.21789, 96.64229),
+"format": 34359742471,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("XamUwqH2gsK0kVpCa1uWwjMzi8IBACjCXCOWwkeHEcKWiJPBLVPTnMmVK6O8B3bdYF1XlFwgHdYhSA2c")
+}, {
+"aabb": AABB(20.026306, 139.55794, 6.800316, 4.1776066, 8.5325165, 2.3514185),
+"attribute_data": PackedByteArray("AACAPwAAAAAAAIA/pju+PgAAgD8AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("4DWgQdWOC0OBbRJBXJqpQSgXFEMwnNlAnaHBQdWOC0O/zARB9WfPt8ljoKUAgP//AAD/v9y1Pa9MTwzM")
+}, {
+"aabb": AABB(-12755.879, 0, -12755.879, 840, 1e-05, 1e-05),
+"format": 34359742465,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("hE9HxgAAAACET0fGhL9AxgAAAACET0fGhC86xgAAAACET0fG")
+}, {
+"aabb": AABB(-1, -1, 0, 2, 2, 1e-05),
+"attribute_data": PackedByteArray("AACAPwAAgD8AAAAAAACAPwAAgD8AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AACAPwAAgL8AAAAAAACAvwAAgL8AAAAAAACAPwAAgD8AAAAA/3//f////7//f/9/////v/9//3////+/")
+}, {
+"aabb": AABB(1.2070118, -0.7584624, -1.05, 0.1429882, 0.5784624, 2.0776591),
+"attribute_data": PackedByteArray("FiMm/64/TT/omDs/AACAPwAAAD8WIyb/ovRUPzQzcz4AwAo/AAAAPxYjJv9mZlY/K8VBPwCA6j4AAAA/"),
+"format": 34359742527,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("XX+aP+xROL6fY24/RempP+cfQr9mZoa/zcysP5gqQr9WioM/tpjKzUvhe7Di70Ifo7WuqXDRFHFpY86F")
+}, {
+"aabb": AABB(0, 1.8, 0, 1e-05, 1e-05, 1e-05),
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAIA8AAAAAAAAAD0AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAAGZm5j8AAAAAAAAAAGZm5j8AAAAAAAAAAGZm5j8AAAAAAID//wAA/78AgP//eAv/vwCA//86Ff+/")
+}, {
+"aabb": AABB(0, -0.25, 0, 1.07, 1e-05, 0.535),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAAAAAgL4AAAAAwDhtPwAAgL7D9Qg/w/WIPwAAgL4AAAAAAIAAAAAA/78AgAAAAAD/vwCAAAAAAP+/")
+}, {
+"aabb": AABB(-0.1895, -0.0195, 0.2, 0.379, 0.039, 1e-05),
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAIA/AAAAAAAAgD8AAIA/"),
+"format": 34359738391,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("SgxCvne+n7zNzEw+SgxCPne+n7zNzEw+SgxCPne+nzzNzEw+/3//f/9/AID/f/9//38AgP9//3//fwCA")
+}, {
+"aabb": AABB(0, -0.8, 0, 0.15, 1e-05, 0.08816779),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAAM3MTL8AAAAAr4f4Pc3MTL9QkbQ9mpkZPs3MTL8AAAAAAIAAAAAA/78AgAAAAAD/vwCAAAAAAP+/")
+}, {
+"aabb": AABB(0, -0.7, 0, 0.546, 0.19599998, 0.273),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAADMzM78AAAAAYRnyPiUGAb+oxos+qMYLPyUGAb8AAAAA054WJ54i7K/TnhYnniLsr9OeFieeIuyv")
+}, {
+"aabb": AABB(-0.065500006, -0.4355, 0.07, 0.13100001, 0.871, 1e-05),
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAIA/AAAAAAAAgD8AAIA/"),
+"format": 34359738391,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("3iSGvdv53r4pXI893iSGPdv53r4pXI893iSGPdv53j4pXI89/3//f/9/AID/f/9//38AgP9//3//fwCA")
+}, {
+"aabb": AABB(0.39799076, -1.8, -0.96083474, 0.562844, 1e-05, 1.3588254),
+"attribute_data": PackedByteArray("/////zCljT6e+tQ+AAA6swAAALIAAIA/AACAP/////8wpY0+nvrUPgAAULIAAACyAQCAPwAAgD//////MKWNPp761D4AAJCyAAAAAAEAgD8AAIA/"),
+"bone_aabbs": [AABB(0, 0, 0, -1, -1, -1), AABB(0.39799076, -1.8, -0.96083474, 0.562854, 1.001358e-05, 1.3588355)],
+"format": 34359802975,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"skin_data": PackedByteArray("AQAAAAAAAAD//wAAAAAAAAEAAAAAAAAA//8AAAAAAAABAAAAAAAAAP//AAAAAAAA"),
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("RPl1P2Zm5r9yxcs+RPl1P2Zm5r9yxcu+csXLPmZm5r9E+XW/25tmJ////z9lp9wb////v2WniAv///+/")
+}, {
+"aabb": AABB(0.91648847, -1.695, 0, 0.075511515, 0.013000011, 0.37962195),
+"attribute_data": PackedByteArray("/////1Zorz5YiKQ9e+aLvgEQhL51PW0/AACAP/////9WaK8+WIikPd4MET9Op/o+zqwpPwAAgD//////VmivPliIpD2rZz0/vt7rPfWuKT8AAIA/"),
+"bone_aabbs": [AABB(0, 0, 0, -1, -1, -1), AABB(0.91648847, -1.695, 0, 0.075511515, 0.013000011, 0.37962195)],
+"format": 34359802975,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"skin_data": PackedByteArray("AQAAAAAAAAD//wAAAAAAAAEAAAAAAAAA//8AAAAAAAABAAAAAAAAAP//AAAAAAAA"),
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("9ih8P8P12L8AAACA/Z5qP8dL17/PXcI+tvN9P8dL178AAACArMlTWP///z+Qt7Nc////P6zJU1j///8/")
+}, {
+"aabb": AABB(-0.10251263, 3.4, -0.7, 0.80251265, 0.64671564, 0.94748735),
+"attribute_data": PackedByteArray("erar/wAAAD8McSw/AADAMgAAAAABAIA/AACAP3q2q/8AAAA/DHEsPwAAAAAAAAAAAACAPwAAgD96tqv/AAAAPwxxLD8AAAAAAAAAAAAAgD8AAIA/"),
+"bone_aabbs": [AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(0, 0, 0, -1, -1, -1), AABB(-0.10251263, 3.4, -0.7, 0.80251265, 0.64672565, 0.94749737)],
+"format": 34359802975,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"skin_data": PackedByteArray("CwAAAAAAAAD//wAAAAAAAAsAAAAAAAAA//8AAAAAAAALAAAAAAAAAP//AAAAAAAA"),
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("JPLRvbJ+gUBUbX0+RatFJJqZWUAzMzO/MzMzP5qZWUAAAACATHI90f///z//////////v///AID///+/")
+}, {
+"aabb": AABB(0, -0.8, 0, 0.15, 1e-05, 0.08816779),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAAM3MTL8AAAAAr4f4Pc3MTL9QkbQ9mpkZPs3MTL8AAAAAAIAAAAAA/78AgAAAAAD/vwCAAAAAAP+/")
+}, {
+"aabb": AABB(0.39799076, -1.8, -0.96083474, 0.562844, 1e-05, 1.3588254),
+"attribute_data": PackedByteArray("/////zCljT6e+tQ+AAA6swAAALIAAIA/AACAP/////8wpY0+nvrUPgAAULIAAACyAQCAPwAAgD//////MKWNPp761D4AAJCyAAAAAAEAgD8AAIA/"),
+"bone_aabbs": [AABB(0, 0, 0, -1, -1, -1), AABB(0.39799076, -1.8, -0.96083474, 0.562854, 1.001358e-05, 1.3588355)],
+"format": 34359802975,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"skin_data": PackedByteArray("AQAAAAAAAAD//wAAAAAAAAEAAAAAAAAA//8AAAAAAAABAAAAAAAAAP//AAAAAAAA"),
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("RPl1P2Zm5r9yxcs+RPl1P2Zm5r9yxcu+csXLPmZm5r9E+XW/25tmJ////z9lp9wb////v2WniAv///+/")
+}, {
+"aabb": AABB(0.91648847, -1.695, 0, 0.075511515, 0.013000011, 0.37962195),
+"attribute_data": PackedByteArray("/////1Zorz5YiKQ9e+aLvgEQhL51PW0/AACAP/////9WaK8+WIikPd4MET9Op/o+zqwpPwAAgD//////VmivPliIpD2rZz0/vt7rPfWuKT8AAIA/"),
+"bone_aabbs": [AABB(0, 0, 0, -1, -1, -1), AABB(0.91648847, -1.695, 0, 0.075511515, 0.013000011, 0.37962195)],
+"format": 34359802975,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"skin_data": PackedByteArray("AQAAAAAAAAD//wAAAAAAAAEAAAAAAAAA//8AAAAAAAABAAAAAAAAAP//AAAAAAAA"),
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("9ih8P8P12L8AAACA/Z5qP8dL17/PXcI+tvN9P8dL178AAACArMlTWP///z+Qt7Nc////P6zJU1j///8/")
+}, {
+"aabb": AABB(-1.959599, -1.8145512, -1.0790292, 0.5679388, 1.9437511, 2.1030378),
+"attribute_data": PackedByteArray("CRkX/wAAAAAAAIA/AAB4PwCArT4GERD/AAAAAAAAgD8AAAs/AEAjPwobGf8AAAAAAACAPwAAgD8AALo9"),
+"bone_aabbs": [AABB(-1.959599, -1.8145512, -1.0790292, 0.5679488, 1.9437511, 2.1030378)],
+"format": 34359745599,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"skin_data": PackedByteArray("AAAAAAAAAAD//wAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAP//AAAAAAAA"),
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("7CGyv6Fw2r+hHYq/edG7vzdD6L+3EoM/JNT6v/dMBD48AaK+7eE3de9q/7/d2kkf6tP/v41RJxH/fxev")
+}, {
+"aabb": AABB(0.40568277, 3.3, -0.108712286, 0.0143172145, 0.47999787, 0.10870588),
+"attribute_data": PackedByteArray("ALkA//N/////////AO4A//N/jsL/////AKQA////////////"),
+"format": 34896613439,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0.2197804, 2, 1.0125, 0.0625),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("//8AAP///7////////8dwAAAAAAAAKnKAIAAABmL0gQAgAAA")
+}, {
+"aabb": AABB(-1.959599, -1.8145512, -1.0790292, 0.5679388, 1.9437511, 2.1030378),
+"attribute_data": PackedByteArray("CRkX/wAAAAAAAIA/AAB4PwCArT4GERD/AAAAAAAAgD8AAAs/AEAjPwobGf8AAAAAAACAPwAAgD8AALo9"),
+"bone_aabbs": [AABB(-1.959599, -1.8145512, -1.0790292, 0.5679488, 1.9437511, 2.1030378)],
+"format": 34359745599,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"skin_data": PackedByteArray("AAAAAAAAAAD//wAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAP//AAAAAAAA"),
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("7CGyv6Fw2r+hHYq/edG7vzdD6L+3EoM/JNT6v/dMBD48AaK+7eE3de9q/7/d2kkf6tP/v41RJxH/fxev")
+}, {
+"aabb": AABB(-0.125, -0.125, 0, 0.25, 0.25, 1e-05),
+"attribute_data": PackedByteArray("AACAPwAAgD8AAAAAAACAPwAAgD8AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAPgAAAL4AAAAAAAAAvgAAAL4AAAAAAAAAPgAAAD4AAAAA/3//f////7//f/9/////v/9//3////+/")
+}, {
+"aabb": AABB(-0.125, -0.125, 0, 0.25, 0.25, 1e-05),
+"attribute_data": PackedByteArray("AACAPwAAgD8AAAAAAACAPwAAgD8AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAPgAAAL4AAAAAAAAAvgAAAL4AAAAAAAAAPgAAAD4AAAAA/3//f////7//f/9/////v/9//3////+/")
+}, {
+"aabb": AABB(-0.125, -0.125, 0, 0.25, 0.25, 1e-05),
+"attribute_data": PackedByteArray("AACAPwAAgD8AAAAAAACAPwAAgD8AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAPgAAAL4AAAAAAAAAvgAAAL4AAAAAAAAAPgAAAD4AAAAA/3//f////7//f/9/////v/9//3////+/")
+}, {
+"aabb": AABB(-0.125, -0.125, 0, 0.25, 0.25, 1e-05),
+"attribute_data": PackedByteArray("AACAPwAAgD8AAAAAAACAPwAAgD8AAAAA"),
+"format": 34359742487,
+"index_count": 3,
+"index_data": PackedByteArray("AAABAAIA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 3,
+"vertex_data": PackedByteArray("AAAAPgAAAL4AAAAAAAAAvgAAAL4AAAAAAAAAPgAAAD4AAAAA/3//f////7//f/9/////v/9//3////+/")
+}])
