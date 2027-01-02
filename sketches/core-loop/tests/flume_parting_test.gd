@@ -140,7 +140,7 @@ func _hold(phase: int) -> void:
 			# Nearer to the lens the line runs out, which is no swelling.
 			# It gets thin inside the collar, where nobody sees the step.
 			var middle := (corners[i] + corners[i + 1]) * 0.5
-			var hidden := middle.distance_to(shown.collar_seat().origin) < COLLAR_M * shown.collar_seat().basis.x.length()
+			var hidden := middle.distance_to(shown.collar_at().origin) < COLLAR_M * shown.collar_at().basis.x.length()
 			if not hidden and minf(wide, before) > 0.05 and shown.rope_share(middle) > 0.99:
 				jump = maxf(jump, maxf(wide, before) / minf(wide, before))
 			before = wide
@@ -153,7 +153,7 @@ func _hold(phase: int) -> void:
 		ends.append(_seen_end(corners))
 		unseen += int(knots[-1] > ends[-1])
 		var from := (corners[0] + corners[1]) * 0.5
-		var reach := from.distance_to(shown.collar_seat().origin)
+		var reach := from.distance_to(shown.collar_at().origin)
 		core = 0.0
 		for i in range(0, corners.size(), 2):
 			var at := (corners[i] + corners[i + 1]) * 0.5
@@ -161,8 +161,8 @@ func _hold(phase: int) -> void:
 				break
 			core = maxf(core, corners[i].distance_to(corners[i + 1]) / most)
 			if knots.size() > hz * 0.2:
-				bent = maxf(bent, at.distance_to(Geometry3D.get_closest_point_to_segment(at, from, shown.collar_seat().origin)))
-		short_of = ((corners[thickest] + corners[thickest + 1]) * 0.5).distance_to(shown.collar_seat().origin)
+				bent = maxf(bent, at.distance_to(Geometry3D.get_closest_point_to_segment(at, from, shown.collar_at().origin)))
+		short_of = ((corners[thickest] + corners[thickest + 1]) * 0.5).distance_to(shown.collar_at().origin)
 	t.eq(case + ": the line parts in the end", p.kit.line_end, "vent")
 	t.check(case + ": the warning comes 0.7 s ahead", began >= 0 and float(blew - began) / hz >= 0.7 - 1.5 / hz, "%.2f s" % (float(blew - began) / hz))
 	t.check(case + ": the whole line is red", red > 0 and plain <= red / 20, "%d red, %d not" % [red, plain])

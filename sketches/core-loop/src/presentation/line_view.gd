@@ -1208,7 +1208,7 @@ func _fit_to_rope(fitting: MeshInstance3D) -> void:
 
 
 # Where the two straps of the bridle meet.
-func collar_seat() -> Transform3D:
+func collar_at() -> Transform3D:
 	return _swage.global_transform
 
 
