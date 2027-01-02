@@ -871,9 +871,9 @@ func hold_ahead(body: PhysicsBody3D) -> void:
 
 # For one that falls out of the ball's way: held again, for the end of a ram lets go of what is held, and not rammed
 # before the ball is past it.
-func roll_past(body: PhysicsBody3D) -> void:
-	exceptions.hold(body)
-	_rammed_left[body.get_instance_id()] = CRUSH_PASS
+func roll_past(machine: PhysicsBody3D) -> void:
+	hold_ahead(machine)
+	_rammed_left[machine.get_instance_id()] = CRUSH_PASS
 
 
 func put_down(body) -> void:
