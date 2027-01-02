@@ -3,6 +3,8 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const RunState := preload("res://src/core/run_state.gd")
+const MomentWatch := preload("res://src/core/moment_watch.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
@@ -37,7 +39,9 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #   H19-22 a shot or a hook lets the first line stand until it could be read and ends the talk there; later it ends it
 #          at once, and the next hello starts afresh
 #   H23-24 a hello goes down while a warning on the ground lives, and comes back a breath after it
-#   H25-27 a danger call may start over a hello that is up, and no other line may
+#   H25-26 what is no danger leaves a hello up, and no quiet line starts over it
+#   H27    a hit at low hull ends a hello, read or not, and the word about the hull is up soon after
+#   H27b   one that is only due then does not get in before that word, and comes after it
 #   H28    a hello does not begin under a warning on the ground or within a breath of one
 #   H29-30 a hello held too long is not taken up again
 #   P1-P4  while a crew shows the ball its plates no line begins, a danger call excepted; the one
@@ -61,6 +65,11 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const SETTLE_FRAMES := 12
 const DT := 0.1
 const LONG_S := 60.0
+const LANDING_S := 10.0
+const BREATH_S := 3.0
+const HULL_SOON_S := 1.5
+const HULL_LATE_S := 8.0
+const HELLO_LATE_S := 20.0
 const BEAT := "spillway_clear"
 
 class Plates extends Node:
@@ -73,6 +82,11 @@ var _bubble: MossBubble
 var _beat
 var _phase := "boot"
 var _frames := 0
+var _first_line := ""
+var _gone_at_once := false
+var _was_due := false
+var _told_first := ""
+var _told_after_s := 0.0
 var _t := T.new("bubble_gives_way_test")
 
 
@@ -102,6 +116,10 @@ func _press(action: String) -> void:
 		root.push_input(event, true)
 
 
+func _enter_flume() -> void:
+	_game.flow.enter_stage(2, Vector3.ZERO, false)
+
+
 func _hello() -> void:
 	_bubble._zones_played.clear()
 	_bubble._begin_exchange(_game.run.stage)
@@ -127,7 +145,7 @@ func _physics_process(_delta: float) -> bool:
 			# A calm test game places no Warden; the reveal reads the real one's kind.
 			ClearScreen.now(_game)
 			_game.flow.force_warden = true
-			_game.flow.enter_stage(2, Vector3.ZERO, false)
+			_enter_flume()
 			_phase = "checks"
 			_frames = 0
 		"checks":
@@ -141,6 +159,61 @@ func _physics_process(_delta: float) -> bool:
 			_boss_line()
 			_orders()
 			_on_the_way()
+			_enter_flume()
+			_phase = "landing"
+			_frames = 0
+		"landing":
+			# The ball lands, and nobody has a word in a park's first seconds: those pass first.
+			_rest_of_all(5.0)
+			if _seconds() >= LANDING_S:
+				_calm_over_hello()
+				_phase = "breath"
+				_frames = 0
+		"breath":
+			# A blow keeps the hello back until the running game has counted a breath.
+			_rest_of_all(5.0)
+			if _seconds() >= BREATH_S:
+				ClearScreen.now(_game)
+				_hello()
+				_phase = "hull_hello"
+				_frames = 0
+		"hull_hello":
+			_rest_of_all(5.0)
+			_first_line = _bubble.text if _bubble.visible and _talk_is_on() else ""
+			if _first_line == "" and _seconds() < HULL_LATE_S:
+				return false
+			_hull(0.2)
+			_phase = "hull_said"
+			_frames = 0
+		"hull_said":
+			_rest_of_all(0.0)
+			if not _word_is_up() and _seconds() < HULL_LATE_S:
+				return false
+			_the_hull_was_told()
+			_forget_the_hull()
+			_phase = "due_breath"
+			_frames = 0
+		"due_breath":
+			_rest_of_all(5.0)
+			if _seconds() >= BREATH_S:
+				_hull_under_a_due_hello()
+				_phase = "due_said"
+				_frames = 0
+		"due_said":
+			_rest_of_all(0.0)
+			if not _bubble.visible and _seconds() < HULL_LATE_S:
+				return false
+			_told_first = _picked() if _bubble.visible and not _talk_is_on() else ""
+			_told_after_s = _seconds()
+			_phase = "due_hello"
+			_frames = 0
+		"due_hello":
+			_rest_of_all(5.0)
+			if not (_bubble.visible and _talk_is_on()) and _seconds() < HELLO_LATE_S:
+				return false
+			_see("H27b a hello that is due when the hull is hit does not get in before the word about it, and comes after it", _was_due
+				and _told_first == "low_health" and _told_after_s <= HULL_SOON_S and _bubble.visible and _bubble.text == _first_line,
+				"due %s, first '%s' after %.2f s, then '%s' after %.1f s" % [_was_due, _told_first, _told_after_s, _bubble.text, _seconds()])
 			print("bubble_gives_way_test: %s" % ("PASS" if _t.verdict() == 0 else "FAIL"))
 			quit(_t.verdict())
 			return true
@@ -208,7 +281,7 @@ func _hellos() -> void:
 	_beat.play(BEAT)
 	_hello()
 	_bubble._process(DT)
-	_t.check("H1 a hello does not start under a beat", not _bubble.visible and _bubble._hello_due == _game.run.stage,
+	_t.check("H1 a hello does not start under a beat", not _bubble.visible and _hello_is_due(),
 		"bubble '%s', hello due %d" % [_bubble.text, _bubble._hello_due])
 	_beat.stop_all()
 	_bubble._process(DT)
@@ -244,7 +317,7 @@ func _hellos() -> void:
 	_hello()
 	_beat.play(BEAT)
 	_bubble._process(DT)
-	var held: bool = not _bubble.visible and not _bubble._exchange.is_empty()
+	var held: bool = not _bubble.visible and _talk_is_on()
 	_game.events.warden_engaged.emit(_game.run.stage)
 	_beat.stop_all()
 	_bubble._process(DT)
@@ -393,31 +466,95 @@ func _warned_hello(line: String) -> void:
 	_see("H24 and comes back a breath after it", breathes and _bubble.visible and _bubble.text == line,
 		"down a second after %s, bubble '%s'" % [breathes, _bubble.text])
 	_bubble.stand_down()
-	_danger_over_hello(line)
 	_hello_under_warning(line)
 	_old_hello(line)
 
 
-# Only a danger call may start while the crew's talk is up.
-func _danger_over_hello(line: String) -> void:
+# What is no danger leaves the crew's talk up, and no quiet line starts over it.
+func _calm_over_hello() -> void:
+	ClearScreen.now(_game)
+	_bubble.hide()
 	_breathe()
 	var free: bool = _bubble.open_for_line(false) and _bubble.open_for_line(false, true) and _bubble.open_for_line(false, true, true) \
 		and _bubble.open_for_first_words() and _may_call(false)
 	_hello()
+	var line: String = _bubble.text
 	_step(0.5)
-	var up: bool = _bubble.visible and _bubble.text == line
-	_see("H25 a danger call may start over a hello that is up", up and _bubble.open_for_line(true) and _may_call(true),
-		"up %s, line %s, call %s" % [up, _bubble.open_for_line(true), _may_call(true)])
+	var events: GameEvents = _game.events
+	var run: RunState = _game.run
+	var hull: float = run.hp
+	run.hp = run.max_hp
+	events.near_miss.emit("test", Vector3.ZERO)
+	events.player_hit.emit(1.0, "test")
+	_step(0.5)
+	var up: bool = line != "" and _bubble.visible and _bubble.text == line
+	_see("H25 a near miss and a hit on a sound hull leave the hello up", up, "bubble '%s'" % _bubble.text)
 	var others := [_bubble.open_for_line(false), _bubble.open_for_line(false, true), _bubble.open_for_line(false, true, true),
 		_bubble.open_for_first_words(), _may_call(false)]
-	_see("H26 and no other line may", free and up and not others.has(true), "free before %s, over the hello %s" % [free, others])
-	_bubble.say_line("moss", "Hull is low.", true)
-	var calls: bool = _bubble.visible and _bubble.text.ends_with("Hull is low.")
-	_see("H27 nor does one danger call start over another", calls and not _bubble.open_for_line(true) and not _may_call(true),
-		"bubble '%s'" % _bubble.text)
-	_bubble.hush()
+	_see("H26 and no quiet line may start over it", free and up and not others.has(true), "free before %s, over the hello %s" % [free, others])
+	run.hp = hull
 	_bubble.stand_down()
 	_bubble.hide()
+
+
+# The whole way in the running game, from the blow to the words.
+func _hull(part: float) -> void:
+	var events: GameEvents = _game.events
+	var run: RunState = _game.run
+	run.hp = run.max_hp * part
+	events.player_hit.emit(1.0, "test")
+	_gone_at_once = not _bubble.visible and not _talk_is_on()
+
+
+# Who speaks rests between two lines. That rest is no part of this, so it is set here; the second of quiet after a blow stays.
+func _rest_of_all(seconds: float) -> void:
+	var lines: MomentWatch = _game.ctx.lines
+	lines.director._rest = seconds
+
+
+# Since the phase began.
+func _seconds() -> float:
+	return float(_frames) / Engine.physics_ticks_per_second
+
+
+func _word_is_up() -> bool:
+	return _bubble.visible and _bubble.text != _first_line
+
+
+func _picked() -> String:
+	var lines: MomentWatch = _game.ctx.lines
+	return lines.director.last_pick.get("moment", "")
+
+
+# The hull is spoken of once in a world: a new run begins for those who speak, and the ball is whole again.
+func _forget_the_hull() -> void:
+	var lines: MomentWatch = _game.ctx.lines
+	lines.director.start_run(1, 1, {})
+	var run: RunState = _game.run
+	run.hp = run.max_hp
+	ClearScreen.now(_game)
+	_bubble.hide()
+
+
+# A beat keeps the hello waiting until the blow lands.
+func _hull_under_a_due_hello() -> void:
+	ClearScreen.now(_game)
+	_beat_reads(true)
+	_hello()
+	_was_due = not _bubble.visible and not _talk_is_on() and _hello_is_due()
+	_hull(0.2)
+	_beat_reads(false)
+
+
+func _hello_is_due() -> bool:
+	return _bubble._hello_due == _game.run.stage
+
+
+func _the_hull_was_told() -> void:
+	var said := _picked()
+	_see("H27 a hit at low hull ends a hello that is not read yet, and the word about the hull is up soon after", _first_line != "" and _gone_at_once
+		and _word_is_up() and said == "low_health" and _seconds() <= HULL_SOON_S,
+		"hello '%s', gone %s, '%s' after %.2f s, bubble '%s'" % [_first_line, _gone_at_once, said, _seconds(), _bubble.text])
 
 
 func _hello_under_warning(line: String) -> void:
@@ -630,7 +767,7 @@ func _boss_line() -> void:
 	_hello()
 	_write_wardens_line()
 	_bubble._process(DT)
-	var waits: bool = not _bubble.visible and _bubble._hello_due == _game.run.stage and _bubble._intro_queue.size() == 1
+	var waits: bool = not _bubble.visible and _hello_is_due() and _bubble._intro_queue.size() == 1
 	_beat.stop_all()
 	_bubble._process(DT)
 	var hello_first: bool = _bubble.visible and not _bubble._exchange.is_empty() and _bubble._intro_queue.size() == 1
@@ -645,7 +782,9 @@ func _boss_line() -> void:
 # guards: src/ui/moss_bubble.gd _order_up
 # guards: src/ui/moss_bubble.gd _leave_talk
 # guards: src/ui/moss_bubble.gd _tick_turn
-# guards: src/ui/moss_bubble.gd _greets
+# guards: src/core/moment_watch.gd notice
+# guards: src/core/moment_watch.gd danger_due
+# guards: src/ui/moss_bubble.gd _danger_due
 # guards: src/ui/moss_bubble.gd _unwarned
 func _orders() -> void:
 	var hud: Hud = _game.hud

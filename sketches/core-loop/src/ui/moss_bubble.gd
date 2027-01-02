@@ -250,7 +250,7 @@ func _begin_exchange(stage: int, retry := false) -> void:
 		return
 	if stage != _game.run.stage or not _game.flow.in_stage() or _game.flow.engaged():
 		return
-	if _waits() or _field_fight() or _reading() or _call_up() or not _unwarned():
+	if _waits() or _field_fight() or _reading() or _call_up() or not _unwarned() or _danger_due():
 		_hello_due = stage
 		_hello_retry = retry
 		return
@@ -358,9 +358,14 @@ func _queue_intro(zone: String, warden: bool) -> void:
 
 # A scene has asked everybody to be quiet (hush.gd): nothing starts, and nothing is kept for later.
 func _hushed() -> bool:
-	var ctx = _game.get("ctx") if _game != null else null
-	var lines = ctx.get("lines") if ctx != null else null
+	var lines := _lines()
+	@warning_ignore("unsafe_method_access")
 	return lines != null and lines.hushed()
+
+
+func _lines() -> Object:
+	var ctx = _game.get("ctx") if _game != null else null
+	return ctx.get("lines") if ctx != null else null
 
 
 # A danger call does not wait for a thrown or just-hit ball to settle.
@@ -798,7 +803,7 @@ func _has_room(urgent: bool, in_fight: bool, past_marks: bool, breathed := false
 		return false
 	var opening = _game.get("opening")
 	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
-		and (not visible or urgent and _greets()) and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
+		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
 
 
 # While water carries the ball out of a park nobody fights and there is nothing to steer: a pilot may tell something.
@@ -930,7 +935,7 @@ func _call_may_speak(urgent := false, through_fight := false) -> bool:
 	if opening != null and opening.live:
 		return false
 	# Danger goes before a line that only waits its turn.
-	return (not visible or urgent and _greets()) and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 and not _card_waiting())
+	return not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 and not _card_waiting())
 
 
 func _deliver_call(row: Dictionary) -> void:
@@ -1211,14 +1216,16 @@ func _tick_turn() -> void:
 		var _aside := _set_aside()
 
 
+# A word of danger is waiting for its moment: no greeting gets in before it.
+func _danger_due() -> bool:
+	var lines := _lines()
+	@warning_ignore("unsafe_method_access")
+	return lines != null and lines.has_method("danger_due") and lines.danger_due()
+
+
 # No attack is shown, and none was a breath ago.
 func _unwarned() -> bool:
 	return _mark_quiet >= CALL_BREATHE_S and not WhyCallout.threat_live(get_tree() if is_inside_tree() else null)
-
-
-# A greeting's words are up. They give way to a danger call, and to nobody else who speaks.
-func _greets() -> bool:
-	return visible and mood == "exchange"
 
 
 func _rolled_off() -> bool:
