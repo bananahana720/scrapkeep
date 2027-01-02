@@ -6901,6 +6901,7 @@ func _wire_throw() -> void:
 	machine_throw.heft = heft
 	machine_throw.meets = func(enemy: Node3D) -> bool: return _pinnable(enemy) and enemy.get("weight") != null
 	machine_throw.tell = events.machine_thrown.emit
+	machine_throw.tell_load = events.machine_loaded.emit
 	machine_throw.find = func(effect: String) -> bool: return not _verb(effect).is_empty()
 	machine_throw.walled = events.enemy_walled.emit
 	machine_throw.pin = _pin

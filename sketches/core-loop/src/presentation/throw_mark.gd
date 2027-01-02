@@ -1,6 +1,6 @@
 extends MeshInstance3D
 
-# Shows which machine the next press throws, and when: a ring closes in on it and meets the ring round it on the beat.
+# Shows which machines the next press throws, and when: a ring closes in on each and meets the ring round it on the beat.
 # Without music there is no beat, and the ring stands still.
 const Palette := preload("res://src/core/palette.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
@@ -11,12 +11,15 @@ const WIDE := 2.0
 const LAST_S := 0.25
 
 var throws: MachineThrow
+# Which machine of the load this one marks, 0 for the one before the ball.
+var place := 0
 var _paint := ShaderMaterial.new()
 
 
-func setup(throws_ref: MachineThrow) -> void:
+func setup(throws_ref: MachineThrow, place_ref := 0) -> void:
 	throws = throws_ref
-	name = "ThrowMark"
+	place = place_ref
+	name = "ThrowMark%d" % place if place > 0 else "ThrowMark"
 	_dress(self, _paint)
 	hide()
 
@@ -46,7 +49,7 @@ static func closing() -> float:
 
 
 func _process(_delta: float) -> void:
-	var held := throws.ringing
+	var held := throws.carried(place)
 	visible = held != null and (held.lives() or not held.wreck.is_empty())
 	if not visible:
 		return

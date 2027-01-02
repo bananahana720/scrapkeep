@@ -68,6 +68,8 @@ const DEFAULTS := {
 	"hazard.hits_enemies_by_stage": ONES6,
 	"beat.blows": 1.0,
 	"beat.answer": 1.0,
+	# How many rammed machines the ball carries at once. At 1 the next one rammed takes the place of the last.
+	"beat.load": 3.0,
 	"pilot.regen_delay_mult": 1.0, "pilot.regen_rate_mult": 1.0, "pilot.regen_calm_mult": 1.0,
 	"pilot.hurt_mult": 1.0,
 	"pilot.regen_rolling_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
