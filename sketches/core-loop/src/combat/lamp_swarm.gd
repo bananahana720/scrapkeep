@@ -192,6 +192,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 	live_seconds = PRIMARY_LIVE
 	_clear_telegraph()
 	_telegraph = Telegraph.wave(world_root, terrain, global_position, grown(BLOOM_RADIUS), BLOOM_SPEED, warn_seconds, BLOOM_REACH)
+	_telegraph.lands_dry = true
 	_bloom_met = false
 	_facts_begin(_telegraph)
 	return _telegraph

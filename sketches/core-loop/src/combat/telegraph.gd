@@ -55,7 +55,7 @@ var _painter
 var _light
 var _flashed := false
 var lands_on_live := true
-# What lands here hurts nobody by landing: it cracks the ground and throws dust, without the red flash of a blow.
+# What lands here hurts nobody by landing: it cracks the ground and throws dust, without the red flash and the last call of a blow.
 var lands_dry := false
 var _body_m := 0.0
 var _body_reach := -1.0

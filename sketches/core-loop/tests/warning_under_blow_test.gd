@@ -69,6 +69,8 @@ const BESIDE := {
 	"threat_tick": [5.0, 0.0, 1.0, false, 1.0],
 	"warn_tether": [5.0, 0.0, 1.0, false, 1.0],
 	"warn_reel": [5.0, 0.0, 1.0, false, 1.2],
+	"warn_leaf": [5.0, 0.0, 1.0, false, 1.2],
+	"warn_lunge": [5.0, 0.0, 1.0, false, 1.0],
 	"lob_draw": [1.3, 0.0, 1.0, true, 1.5],
 	"strike_now": [5.0, 0.0, 1.0, false, 0.5],
 	"sluice_valve_warning": [5.0, 0.0, 1.0, false, 1.0],

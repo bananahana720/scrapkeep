@@ -620,6 +620,7 @@ func setup(ctx_ref) -> void:
 		ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"),
 		Callable(ctx.player, "pull_way"))
 	near_miss.ground_on = _ball_has_ground
+	ctx.mark_meets = Callable(near_miss, "will_meet")
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))

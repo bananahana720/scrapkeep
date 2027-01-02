@@ -4046,7 +4046,7 @@ func _warn_threat(node) -> void:
 		one["lands"] = clock + LandingTimes.lands_in(threat)
 	# The mark of a blow alone knows where it lands and whether it still comes, so the last call goes by it, whoever
 	# has warned of the blow.
-	if has_pos and threat.has_method("seconds_until_hit"):
+	if has_pos and threat.has_method("seconds_until_hit") and threat.get("lands_dry") != true:
 		_warnings.expect(one)
 	var named := has_pos and _warnings.spoken_for(threat, at_pos, clock)
 	var attack_id := String(threat.get("attack_id")) if threat.get("attack_id") is String else ""
@@ -4153,7 +4153,7 @@ func _say_warning(kind: String, sound: String, at: Vector3, db: float, priority:
 	voice = _warnings.open(sound, at, one, clock, under)
 	_order_warnings()
 	voice["db"] = _warning_level(voice)
-	_warns_far = MixRows.warning_far_db(float(voice["gap"]), sound) < float(MixRows.WARNING_FAR["db"]) * 0.5
+	_warns_far = MixRows.warning_far_db(float(voice["gap"]), sound, voice["meets"]) < float(MixRows.WARNING_FAR["db"]) * 0.5
 	var sounds := play_at(kind, at, db + float(voice["db"]), pitch, "SFX", sound, priority)
 	_warns_far = false
 	if not sounds:
@@ -4182,7 +4182,7 @@ func _warning_level(voice: Dictionary) -> float:
 	if float(voice["lands"]) > 0.0:
 		grown = MixRows.countdown_db(voice["sound"], clock - float(voice["started"]), float(voice["lands"]) - float(voice["started"]))
 	var place := MixRows.warning_place_db(voice["sound"], voice["back"], voice["beneath"], voice["near"], voice["chief"], _fight_room)
-	var far := MixRows.warning_far_db(float(voice["gap"]), voice["sound"])
+	var far := MixRows.warning_far_db(float(voice["gap"]), voice["sound"], voice["meets"])
 	if voice["chief"]:
 		far = maxf(far, float(MixRows.WARNINGS["chief_back_db"]))
 	return grown + maxf(place, 0.0) + minf(minf(place, 0.0), far)
@@ -4250,6 +4250,20 @@ func _order_warnings() -> void:
 		func(voice: Dictionary) -> bool: return voice["handle"].is_empty() or _spatial_voice(voice["handle"]) != null)
 	for voice in broken:
 		_stop_held_voice(voice["handle"])
+	for voice in _warnings.voices():
+		if MixRows.keeps_level(voice["sound"]):
+			voice["meets"] = (voice["attacks"] as Array).any(_ball_meets)
+
+
+# The picture's own answer (near_miss.gd), so that the sign at the ball and the sound of a mark never disagree. An attack
+# without a mark that can say so counts as one the ball meets.
+func _ball_meets(one: Dictionary) -> bool:
+	var mark: Node = one["node"].get_ref() if one["node"] != null else null
+	if mark == null or not mark.has_method("seconds_until_hit") or not ctx.mark_meets.is_valid():
+		return true
+	var left := maxf(0.0, float(one["lands"]) - clock)
+	var hit: Dictionary = ctx.mark_meets.call(mark, left, left)
+	return not hit.is_empty() or bool(mark.call("contains", ctx.player.shown_position()))
 
 
 # One voice for several attackers is heard from the nearest.

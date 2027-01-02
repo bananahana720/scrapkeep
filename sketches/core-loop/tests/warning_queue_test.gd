@@ -37,6 +37,7 @@ class Mark extends Node3D:
 	var warn_seconds := 1.0
 	var wide := 0.0
 	var struck := false
+	var lands_dry := false
 	var struck_by := ""
 
 	func _init(what: String, where: Vector3, seconds: float) -> void:
@@ -495,9 +496,10 @@ func _last_call() -> void:
 	var audio: Audio = _audio
 	var call_id: String = MixRows.LAST_CALL["sound"]
 	var lead := float(MixRows.LAST_CALL["lead_s"])
-	var told := func(where: Vector3, off: bool) -> Array:
+	var told := func(where: Vector3, off: bool, dry := false) -> Array:
 		_fresh()
 		var mark := _mark("threat_instant", where, 1.0)
+		mark.lands_dry = dry
 		var began: float = audio.clock
 		audio.warn_threat_now(mark)
 		var at := []
@@ -519,6 +521,7 @@ func _last_call() -> void:
 	var _ok2 := _t.near("just before it lands", near[0] if near.size() == 1 else 0.0, lead, 0.02)
 	var _ok3 := _t.eq("one that lands 12 m off has none", told.call(Vector3(12.0, 0.0, 0.0), false), [])
 	var _ok4 := _t.eq("one that is called off has none", told.call(Vector3(1.0, 0.0, 0.0), true), [])
+	var _ok8 := _t.eq("one that hurts nobody by landing has none", told.call(Vector3(1.0, 0.0, 0.0), false, true), [])
 	_fresh()
 	var marks := [_mark("threat_instant", Vector3(1.0, 0.0, 0.0), lead), _mark("threat_lane", Vector3(-1.0, 0.0, 0.0), lead + 0.05)]
 	for mark: Mark in marks:

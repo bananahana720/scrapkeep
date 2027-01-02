@@ -10,7 +10,7 @@ const MixRows := preload("res://src/presentation/mix_rows.gd")
 # An attack with `lands` counts down to that time (MixRows.COUNTDOWNS); `silent` is a countdown that waits for its turn.
 # One voice: {sound, started, from, attacks, under, beside, back, db, handle}. `under` is a held sound beneath the named warning of its
 # own attack: always further back, and it takes nobody's place. `beside` is the voice it started together with, from another side: it stays behind that one.
-# `beneath` says that it belongs to another voice in one of these two ways. `near` is set once one of its attacks lands close to the ball's way, `chief` while one of them is a Warden's or a boss's. One attack: {node, id, at, reach, heard, until, left, named, chief}.
+# `beneath` says that it belongs to another voice in one of these two ways. `near` is set once one of its attacks lands close to the ball's way, `chief` while one of them is a Warden's or a boss's, `meets` while the ball will be in one of their marks as the blow lands. One attack: {node, id, at, reach, heard, until, left, named, chief}.
 var _voices: Array[Dictionary] = []
 # Every attack that was announced and has not landed, whether its warning still has a voice or not.
 var _coming: Array[Dictionary] = []
@@ -64,7 +64,7 @@ func open(sound: String, from: Vector3, one: Dictionary, now: float, under := fa
 	var lands := float(one.get("lands", 0.0))
 	var beside := _together(sound, now, under) if lands == 0.0 else []
 	var voice := {"sound": sound, "started": now, "from": from, "beside": beside[0] if not beside.is_empty() else {}, "attacks": [one], "under": under, "back": under, "beneath": under, "db": 0.0, "handle": {},
-		"near": false, "gap": 0.0, "chief": one.get("chief", false), "arrives": 0.0, "place": 0.0, "lands": lands, "silent": false, "skipped": 0.0}
+		"near": false, "gap": 0.0, "chief": one.get("chief", false), "arrives": 0.0, "place": 0.0, "lands": lands, "meets": true, "silent": false, "skipped": 0.0}
 	_voices.append(voice)
 	return voice
 

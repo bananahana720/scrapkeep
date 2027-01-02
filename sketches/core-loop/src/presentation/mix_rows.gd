@@ -222,6 +222,8 @@ const MAKE_ROOM := {
 	"warn_tether": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_flap": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_reel": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_leaf": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
+	"warn_lunge": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_jaw": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_disc": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
 	"warn_tube": {"db": -6.0, "blow_db": -2.0, "hold_s": 0.38},
@@ -427,9 +429,11 @@ const WARNING_FREE_S := 0.12
 # to its growth within `back_s`. Of several the first to land is in front, `behind` more stand back, the rest are silent
 # until their turn. One that is broken off fades and never reaches its end. A row taken out is an ordinary warning again.
 # What it sounds like is its row in SfxBank.FILE_SOUNDS.
-# With `keeps_level` it is as loud from far as from near: it is about a place the ball is heading for. Its side stays.
+# With `keeps_level` it is as loud from far as from near when the ball will be in the mark as the blow lands. `past` is for
+# one that the ball will miss if nobody steers: whole up to `from_m` from the ball's way, `db` down from `to_m` on. Its side stays.
 const COUNTDOWNS := {
 	"leave_spot": {"front": 1, "behind": 2, "start_db": -7.9, "curve": 1.0, "keeps_level": true,
+		"past": {"from_m": 8.0, "to_m": 25.0, "db": -12.0},
 		"attack": {"db": -1.0, "hold_s": 0.05, "back_s": 0.15}},
 }
 const COUNTDOWN_SILENT_DB := -60.0
@@ -444,10 +448,13 @@ static func warning_place_db(sound: String, back: bool, beneath: bool, near: boo
 	return float(WARNINGS["near_db"].get(sound, 0.0)) * fight if near else 0.0
 
 
-static func warning_far_db(gap_m: float, sound: String) -> float:
-	if keeps_level(sound):
+# `meets` says that the ball will be in the mark as the blow lands. It counts only for a warning that keeps its level.
+static func warning_far_db(gap_m: float, sound: String, meets := true) -> float:
+	var keeps := keeps_level(sound)
+	if keeps and meets:
 		return 0.0
-	return float(WARNING_FAR["db"]) * clampf(inverse_lerp(float(WARNING_FAR["from_m"]), float(WARNING_FAR["to_m"]), gap_m), 0.0, 1.0)
+	var row: Dictionary = COUNTDOWNS[sound]["past"] if keeps else WARNING_FAR
+	return float(row["db"]) * clampf(inverse_lerp(float(row["from_m"]), float(row["to_m"]), gap_m), 0.0, 1.0)
 
 
 # The level `heard_s` into a warning of `seconds`.

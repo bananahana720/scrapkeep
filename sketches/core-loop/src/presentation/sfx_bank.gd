@@ -62,7 +62,7 @@ const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
 	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
-	"warn_burrow", "warn_bore", "warn_belt", "warn_keg", "warn_stay", "warn_pour", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "warn_jaw", "warn_disc", "warn_tube", "warn_net", "warn_slab", "warn_ballast", "warn_hook", "warn_lens", "warn_vent", "warn_hammer", "warn_rack",
+	"warn_burrow", "warn_bore", "warn_belt", "warn_keg", "warn_stay", "warn_pour", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "warn_leaf", "warn_lunge", "warn_jaw", "warn_disc", "warn_tube", "warn_net", "warn_slab", "warn_ballast", "warn_hook", "warn_lens", "warn_vent", "warn_hammer", "warn_rack",
 	"lob_draw", "leave_spot", "strike_now",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
@@ -130,8 +130,8 @@ const TRIM_DB := {
 	"threat_tick": -10.2, "threat_whoosh": -6.3, "threat_whistle": -8.0, "threat_hum": -10.9, "threat_tear": -9.3, "stop_rev": -3.1,
 	"warn_burrow": -8.8, "warn_bore": -8.9, "warn_belt": -8.5, "warn_keg": -11.5, "warn_stay": -9.5, "warn_pour": -8.0, "bell_toll": -6.0, "warn_lure": -7.0,
 	"warn_cut": -11.7, "warn_winch": -12.9, "warn_dive": -7.2,
-	"warn_tether": -6.8, "warn_flap": -12.6, "warn_reel": -6.0,
-	"warn_jaw": -6.9, "warn_disc": -13.3, "warn_tube": -9.4, "warn_net": -10.9, "warn_slab": -12.1, "warn_ballast": -8.1, "warn_hook": -10.8, "warn_lens": -9.4, "warn_vent": -12.5, "warn_hammer": -11.1, "warn_rack": -10.3,
+	"warn_tether": -6.8, "warn_flap": -12.6, "warn_reel": -7.4, "warn_leaf": -9.5, "warn_lunge": -13.3,
+	"warn_jaw": -6.9, "warn_disc": -8.5, "warn_tube": -9.4, "warn_net": -10.9, "warn_slab": -12.1, "warn_ballast": -8.1, "warn_hook": -10.8, "warn_lens": -9.4, "warn_vent": -12.5, "warn_hammer": -11.1, "warn_rack": -10.3,
 	"flank_call": -6.0, "boil_rumble": -10.4,
 	"breach_crack": -4.0,
 	"sable_arpeggio": -3.0, "rivet_hihat_roll": -3.0, "kest_low_thump": -2.0, "tarn_latch_tear": -3.0, "tally_balance_due": -3.0, "cannon_recall": -3.0, "patch_splice_snap": -3.0,
@@ -1457,6 +1457,10 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _warn_flap()
 		"warn_reel":
 			return _warn_reel()
+		"warn_leaf":
+			return _warn_leaf()
+		"warn_lunge":
+			return _warn_lunge()
 		"warn_jaw":
 			return _warn_jaw()
 		"strike_now":
@@ -2702,12 +2706,40 @@ static func _warn_flap() -> PackedFloat32Array:
 		[_noise(0.4, 700.0, 1900.0, 3.0, 0.12), Synth.seconds(0.05), 0.35]], true), 0.45, 6000)
 
 
-static func _warn_reel() -> PackedFloat32Array:
-	var parts := [[_tone(0.7, _hz(39), _hz(41), "saw_dark", 3.0), 0, 0.2]]
-	for i in 5:
-		parts.append([_bite(2000.0 + 300.0 * i, 1500.0, 0.05), Synth.seconds(0.11 * i), 0.9 + 0.025 * i])
-	parts.append([_fm(0.3, _hz(70), 2.0, 1.2, 4.0, 6.0), Synth.seconds(0.5), 0.3])
+# Struck iron: tones side by side that belong to no chord, so that no tune covers all of them.
+const IRON := [[1.0, 1.0], [1.34, 0.9], [1.81, 0.7]]
+static func _iron(hz: float, length: float, decay: float, bend := 1.0) -> PackedFloat32Array:
+	var parts := [[_bite(hz * 1.9, hz * 1.2, minf(length, 0.05)), 0, 0.5]]
+	for ring: Array in IRON:
+		var tone := hz * float(ring[0])
+		parts.append([_tone(length, tone, tone * bend, "sine", decay), 0, 0.5 * float(ring[1])])
 	return _mix(parts)
+
+
+# A pawl that runs: even clicks, close together, and each lower than the one before.
+static func _warn_reel() -> PackedFloat32Array:
+	var parts := []
+	for i in 7:
+		parts.append([_iron(2700.0 * pow(0.92, i), 0.1, 22.0), Synth.seconds(0.105 * i), 0.9])
+	return _mix(parts, true)
+
+
+# The crane lets its leaf go: three great slow strokes on a hollow plate, each deeper.
+static func _warn_leaf() -> PackedFloat32Array:
+	var parts := []
+	for i in 3:
+		parts.append([_iron(2100.0 * pow(0.85, i), 0.34, 6.0), Synth.seconds(0.32 * i), 0.9])
+	return _mix(parts, true)
+
+
+# The rat: two short squeaks and a long one that climbs as it leaps.
+static func _warn_lunge() -> PackedFloat32Array:
+	var parts := []
+	for cry: Array in [[0.0, 0.09, 1500.0, 1900.0], [0.13, 0.09, 1600.0, 2100.0], [0.26, 0.32, 1700.0, 2900.0]]:
+		for ring: Array in IRON:
+			var over := float(ring[0])
+			parts.append([_tone(cry[1], float(cry[2]) * over, float(cry[3]) * over, "sine", 1.0), Synth.seconds(cry[0]), 0.5 * float(ring[1])])
+	return _mix(parts, true)
 
 
 # The eleven below are as long as the wind-up of their machine, and their last hit ends at the blow: a wind-up row with
@@ -2743,16 +2775,14 @@ static func _strike_now() -> PackedFloat32Array:
 	return _mix(parts, true)
 
 
-# The disc spins up in a swung rhythm, long and short, then leaves with a ring.
+# The disc spins up in a swung rhythm, long and short, higher at each turn, then leaves with a ring. Every turn is as loud as
+# the next: one hard first stroke used up what a warning may have, and the rest of it was lost in the band.
 static func _warn_disc() -> PackedFloat32Array:
 	var parts := []
 	var at: Array[float] = [0.0, 0.25, 0.37, 0.62, 0.74]
 	for i in at.size():
-		parts.append([_noise(0.11, 1700.0 + 350.0 * i, 2600.0 + 450.0 * i, 9.0, 0.02), Synth.seconds(at[i]), 0.9])
-		parts.append([_tone(0.1, _hz(50 + i), _hz(53 + i), "saw_dark", 9.0), Synth.seconds(at[i]), 0.1])
-	parts.append([_bite(2800.0, 1700.0, 0.16), 0, 2.2])
-	parts.append([_fm(0.13, _hz(89), 2.4, 2.0, 9.0, -7.0), Synth.seconds(0.96), 0.7])
-	parts.append([_bite(4600.0, 2200.0, 0.08), Synth.seconds(0.96), 0.9])
+		parts.append([_iron(1500.0 * pow(1.13, i), 0.16, 12.0), Synth.seconds(at[i]), 0.9])
+	parts.append([_iron(2900.0, 0.13, 9.0), Synth.seconds(0.96), 0.9])
 	return _mix(parts, true)
 
 
