@@ -518,6 +518,33 @@ func _road() -> void:
 		told = _t.near("%s: time held is no rest" % what, held.build - held.last_near - 30.0, Rhythm.REST_S.x, 0.2)
 	var hurt := _drive(70.0, "", 0.0, 0.0, false, true)
 	told = _t.check("a badly hurt ball that left its horde does not wait the longest fade", hurt.rest <= 15.0 and hurt.build - hurt.rest >= 1.0, "rest after %.1f s, then %.1f s of it" % [hurt.rest, hurt.build - hurt.rest])
+	_blows()
+
+
+# A blow from elsewhere begins the quiet anew, however long nobody was near before it. The park is full, so that the
+# clock's own groups do not end that quiet first.
+func _blows() -> void:
+	for blows: int in [1, 2]:
+		var director := Director.new(5)
+		director.rhythm = Rhythm.new(5)
+		for _i in 8 * 60:
+			var _due := director.advance(1.0 / 60.0, 500)
+		var label := "a full blow in the build" if blows == 1 else "and a second one in its fade"
+		var built := director.rhythm.phase == Rhythm.Phase.BUILD and director.rhythm.clear_s >= 7.9
+		director.rhythm.hurt(1.0)
+		if blows == 2:
+			for _i in 6 * 60:
+				var _due := director.advance(1.0 / 60.0, 500)
+			built = built and director.rhythm.phase == Rhythm.Phase.FADE
+			director.rhythm.hurt(1.0)
+		var ticks := 0
+		var resting := 0
+		while ticks < 60 * 60 and not (resting > 0 and director.rhythm.phase == Rhythm.Phase.BUILD):
+			var _due := director.advance(1.0 / 60.0, 500)
+			ticks += 1
+			resting += int(director.rhythm.phase == Rhythm.Phase.REST)
+		var quiet := ticks / 60.0
+		told = _t.check(label + " is followed by the long quiet, most of it the rest's own", built and quiet >= Rhythm.REST_S.y - 0.2 and quiet <= Rhythm.REST_S.y + 0.2 and resting >= 8 * 60, "%.2f s from the blow, %.2f s of rest" % [quiet, resting / 60.0])
 
 
 class Ground:

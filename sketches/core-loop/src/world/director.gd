@@ -170,8 +170,6 @@ var _breathing := false
 var strike_near := false
 var pack_near := false
 var _pack_fights := false
-# So long nobody of a pack has been within FIGHT_M, or on the way.
-var _clear_s := 0.0
 # Null: groups come on the clock alone.
 var rhythm: CrowdRhythm = null
 ## No fight here: the player picks a gate or flies to the next park.
@@ -807,14 +805,13 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 	if quiet:
 		rhythm.rest_here()
 	if _pack_fights or strike_near or light_near or not arrivals.is_empty():
-		_clear_s = 0.0
+		rhythm.clear_s = 0.0
 	elif not _rhythm_held():
-		_clear_s += delta
+		rhythm.clear_s += delta
 	_pack_fights = false
 	# A horde that sends no more and was left behind is over.
-	var left := rhythm.phase == CrowdRhythm.Phase.FADE and (_waves <= 0 or rhythm.spent) and _clear_s >= CrowdRhythm.LEFT_BEHIND_S
+	var left := rhythm.phase == CrowdRhythm.Phase.FADE and (_waves <= 0 or rhythm.spent) and rhythm.clear_s >= CrowdRhythm.LEFT_BEHIND_S
 	var rested := rhythm.phase == CrowdRhythm.Phase.REST
-	rhythm.clear_s = _clear_s
 	rhythm.advance(delta, strike_near, rolled, _rhythm_held(), (pack_near and not left) or light_near or not arrivals.is_empty())
 	if rested and rhythm.phase == CrowdRhythm.Phase.BUILD:
 		_timer = minf(_timer, 0.0)
