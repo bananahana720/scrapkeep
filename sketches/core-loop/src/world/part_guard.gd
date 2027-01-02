@@ -122,6 +122,8 @@ func _physics_process(delta: float) -> void:
 			_view.global_transform = _from.interpolate_with(_ctx.build.arrival_pose(part_id), t * t).translated(Vector3.UP * sin(t * PI) * FLY_RISE)
 			if t >= 1.0:
 				_take()
+		TAKEN:
+			pass
 	_note_passing(ball)
 
 
@@ -132,6 +134,8 @@ func offer_at() -> Vector3:
 			return _post
 		WORN:
 			return guard.global_position if is_instance_valid(guard) else _post
+		FALLEN, FLYING, TAKEN:
+			pass
 	return Vector3.INF
 
 

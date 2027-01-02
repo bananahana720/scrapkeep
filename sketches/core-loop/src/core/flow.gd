@@ -2030,6 +2030,8 @@ func physics_step(delta: float) -> void:
 		BOSS:
 			_rescue_in_arena(ball)
 			return
+		_:
+			pass
 	_rescue_if_fallen(ball)
 
 
@@ -2730,6 +2732,8 @@ func objective_text() -> String:
 			return EventKinds.objective("launched" if _launched else "reward_chosen")
 		BOSS:
 			return _boss_objective()
+		_:
+			pass
 	return ""
 
 

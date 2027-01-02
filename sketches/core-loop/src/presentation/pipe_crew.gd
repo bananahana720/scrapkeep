@@ -224,6 +224,8 @@ func _is_read(ball: Vector3, velocity: Vector3, level: Vector3) -> bool:
 				return false
 			var passing := BallSense.sense(ball, velocity, 0.0, pos, RADIUS_M)
 			return passing.coming() and passing.seconds < BallSense.HORIZON_S and passing.gap <= _near
+		BACK, HOME:
+			pass
 	return false
 
 

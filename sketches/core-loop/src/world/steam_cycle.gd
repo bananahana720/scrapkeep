@@ -52,6 +52,8 @@ func step(delta: float) -> String:
 				t = 0.0
 				phase = CHARGING
 				return "charging"
+		READY:
+			pass
 	return ""
 
 
@@ -84,6 +86,8 @@ func extension() -> float:
 			return 1.0
 		RETURNING:
 			return clampf(1.0 - t / sink, 0.0, 1.0)
+		CHARGING, READY:
+			pass
 	return 0.0
 
 

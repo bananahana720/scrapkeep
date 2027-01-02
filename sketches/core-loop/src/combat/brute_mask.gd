@@ -161,6 +161,8 @@ static func boar_finishes(base: Color) -> Dictionary:
 					finish = Color(1.0, lerpf(0.49, 0.21, smoothstep(5.0, 30.0, column)), 0.90)
 				GLASS:
 					finish = Color(0.66, 0.06, 0.0)
+				_:
+					pass
 			packed.set_pixel(column, row, finish)
 	maps.metal = ImageTexture.create_from_image(packed)
 	# Pull the boar's main armor plates away from the orange-red sandstone floor:

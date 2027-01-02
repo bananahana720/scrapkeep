@@ -316,6 +316,8 @@ func tick(delta: float) -> void:
 				_watch_wall()
 		PICKING:
 			_watch_pedestals()
+		OPEN, TAKEN:
+			pass
 
 
 func _front_wall_body(parent: Node3D, size: Vector3, at: Vector3) -> StaticBody3D:

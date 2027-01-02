@@ -1,16 +1,18 @@
 const SCRIPT_CONST = /^const (\w+)(?:: \w+)? ?:?= ?(?:pre)?load\("res:\/\/([^"]+\.gd)"\)/gm;
 const PARENT = /^extends "res:\/\/([^"]+\.gd)"/m;
-const ENUM = /^enum (\w+)\s*\{([^}]*)\}/gm;
+const ENUM = /^enum\s*(\w*)\s*\{([^}]*)\}/gm;
 const MATCH = /^(\t*)match\b.*:\s*(?:#.*)?$/;
-const MEMBER = /^(?:\w+\.)*[A-Z]\w*\.[A-Z][A-Z0-9_]*$/;
+const NO_ARM = /^\s*[)\]}]|\bwhen\b/;
+const MEMBER = /^(?:(?:\w+\.)*[A-Z]\w*\.)?[A-Z][A-Z0-9_]*$/;
 
 const withoutComments = (text) => text.replace(/#.*$/gm, "");
 
 function readScript(text) {
   const scripts = new Map([...text.matchAll(SCRIPT_CONST)].map(([, name, rel]) => [name, rel]));
-  const enums = new Map();
-  for (const [, name, body] of withoutComments(text).matchAll(ENUM))
-    enums.set(name, body.match(/\b[A-Z][A-Z0-9_]*\b(?=\s*(?:=|,|$))/g) ?? []);
+  const enums = [...withoutComments(text).matchAll(ENUM)].map(([, name, body]) => ({
+    name,
+    members: body.split(",").flatMap((one) => /^\s*(\w+)/.exec(one)?.[1] ?? []),
+  }));
   return { scripts, enums, parent: PARENT.exec(text)?.[1] };
 }
 
@@ -24,10 +26,12 @@ export function enumsOf(files) {
     return null;
   };
   return (rel, pattern) => {
-    const names = pattern.split(".").slice(0, -1);
-    const kind = names.pop();
+    const names = pattern.split(".");
+    const member = names.pop();
+    const kind = names.pop() ?? "";
     for (const name of names) rel = look(rel, (at) => at.scripts.get(name));
-    return look(rel, (at) => at.enums.get(kind));
+    const isIt = ({ name, members }) => name === kind && members.includes(member);
+    return look(rel, (at) => at.enums.find(isIt)?.members);
   };
 }
 
@@ -37,7 +41,7 @@ function patternsBelow(lines, start, tabs) {
     if (line.trim() === "") continue;
     const depth = /^\t*/.exec(line)[0].length;
     if (depth <= tabs) break;
-    if (depth === tabs + 1)
+    if (depth === tabs + 1 && !NO_ARM.test(line))
       patterns.push(
         ...line
           .split(":")[0]

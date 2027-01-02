@@ -283,6 +283,8 @@ func step(delta: float) -> void:
 			card.modulate.a = 1.0 - minf(1.0, _t / LIFT_S)
 			if _t >= LIFT_S:
 				_close()
+		OFF, PAGE:
+			pass
 
 
 func _open_card(again := false) -> void:

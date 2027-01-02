@@ -447,6 +447,8 @@ func advance(delta: float) -> void:
 			_set_progress(1.0 + minf(1.0, _t / REVEAL_S))
 			if _t >= REVEAL_S:
 				_end()
+		IDLE:
+			pass
 
 
 # A change between two parks gives the ball back once the new park was drawn. Only a name on the picture needs time to be read.

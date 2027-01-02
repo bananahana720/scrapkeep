@@ -25,6 +25,17 @@ test("L82 names the kind that a match forgets", () => {
   assert.deepEqual(own(['"part":']), [], "no enum");
 });
 
+test("L82 reads an enum without a name, a guard, and a member with a value of its own", () => {
+  const bare = (arms, more = "") =>
+    forgotten("src/a.gd", `enum { PART, REPAIR = Other.LIMIT, GIFT }${more}\n${matching(arms)}`);
+  assert.deepEqual(bare(["PART:", "GIFT:"]), [[3, "REPAIR"]]);
+  assert.deepEqual(bare(["PART, REPAIR, GIFT:"]), []);
+  assert.deepEqual(bare(["PART:", "REPAIR when sold:", "GIFT:"]), [[3, "REPAIR"]]);
+  assert.deepEqual(bare(["ONE:"], "\nconst ONE := 1"), [], "a constant is no enum");
+  const closing = bare(["PART:\n\t\t\tgo(\n\t\t)", "GIFT:"]);
+  assert.deepEqual(closing, [[3, "REPAIR"]], "a closing bracket is no arm");
+});
+
 test("L82 finds the enum of another script, through a second one and in a parent", () => {
   const far = (kind, text, others) =>
     forgotten("src/a.gd", text + matching([`${kind}.PART:`, `${kind}.REPAIR:`]), others);

@@ -134,6 +134,8 @@ func step(dt: float, ball: Vector3, velocity: Vector3) -> void:
 				_run(dt, ball, level)
 		GO:
 			_go(dt, ball)
+		GONE:
+			pass
 	if _act_t >= 0.0:
 		_act_t += dt
 		act = clampf(_act_t / ACT_S, 0.0, 1.0)

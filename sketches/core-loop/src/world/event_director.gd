@@ -294,6 +294,8 @@ func _advance_offer(offer: Dictionary, delta: float, ball: Vector3, velocity: Ve
 				else:
 					offer["phase"] = COOLDOWN
 					offer["timer"] = RETRY_COOLDOWN
+		DONE:
+			pass
 
 
 func _note_progress(offer: Dictionary, facts: Array) -> void:

@@ -38,7 +38,7 @@ static func from_doc(doc: Variant) -> Ware:
 	if not doc is Dictionary:
 		return null
 	var row: Dictionary = doc
-	var its_kind: Variant = WORDS.find_key(row.get("kind"))
+	var its_kind: Variant = WORDS.find_key(str(row.get("kind")))
 	if its_kind == null or not row.get("id") is String:
 		return null
 	# An older save holds the whole row of the other part here.

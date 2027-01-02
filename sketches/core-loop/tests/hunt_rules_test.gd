@@ -291,10 +291,11 @@ func _rack_continues() -> void:
 	_far(rack)
 	var kept = JSON.parse_string(JSON.stringify(_build.racks.as_it_stands()))
 	var run: RunState = _run
-	# An older save holds the whole row of the part it stands in for, a new one its name.
-	for other: Variant in [before[0], {"kind": "part", "id": before[0], "tier": 1, "fits": ""}]:
+	# An older save holds more in a row, and the whole row of the part it stands in for.
+	var old := {"kind": "part", "id": _second, "tier": 1, "fits": "", "instead_of": {"kind": "part", "id": before[0], "tier": 1, "fits": ""}}
+	for row: Dictionary in [kept["racks"][0]["hooks"][0]["row"], old]:
 		var _gone := run.remove_part(_second)
-		kept["racks"][0]["hooks"][0]["row"]["instead_of"] = other
+		kept["racks"][0]["hooks"][0]["row"] = row
 		_build.racks.lay_out(null, 2)
 		_build.racks.stand_as_left(kept)
 		_t.eq("Continue hangs the half again", _ids(_build.racks.racks[0]), [_second] + before.slice(1))

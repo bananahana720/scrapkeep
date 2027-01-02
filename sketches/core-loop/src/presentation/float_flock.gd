@@ -1031,6 +1031,8 @@ func _body(tin: Tin, dt: float) -> void:
 			full = 0.0
 		BYE:
 			full = 0.0 if _flat(tin.pos - _foot).length() > BYE_GONE_M * 0.7 else 1.0
+		_:
+			pass
 	if tin.shy > 0.0:
 		full = 0.0
 	tin.gauge = lerpf(tin.gauge, full, 1.0 - exp(-(3.0 if tin.state == SAD else 8.0) * dt))

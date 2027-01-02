@@ -44,6 +44,8 @@ func fill() -> float:
 			return clampf(1.0 - timer / lead, 0.0, 1.0)
 		HOLDING:
 			return 1.0
+		WAITING, CHANGED, DONE:
+			pass
 	return 0.0
 
 
@@ -99,6 +101,8 @@ func advance(delta: float, ball: Vector3, velocity: Vector3) -> Array:
 			if timer <= 0.0:
 				phase = DONE
 				facts.append({"kind": "ended", "id": id, "outcome": "passed"})
+		DONE:
+			pass
 	return facts
 
 

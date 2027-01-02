@@ -546,4 +546,6 @@ func objective_text() -> String:
 				return "%s is staggered: hit its open core." % who
 			var chunks: int = warden.chunks_left() if is_instance_valid(warden) else 0
 			return "Fill %s's bar to stagger it. %d chunks left." % [who, chunks]
+		IDLE:
+			pass
 	return ""

@@ -80,6 +80,8 @@ func step(delta: float, at: Vector3, speed: Vector3) -> Vector3:
 			return _step_breath(to)
 		RISING:
 			return _step_rise(at, speed)
+		WAITING, GONE:
+			pass
 	return Vector3.ZERO
 
 

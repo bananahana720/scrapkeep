@@ -191,6 +191,8 @@ func share() -> float:
 			return 1.0 - float(shut.count(true)) / maxf(1.0, shut.size())
 		HOT:
 			return 0.5 if hot else 0.0
+		THROWN, DONE:
+			pass
 	return 1.0
 
 
@@ -264,6 +266,8 @@ func _move() -> void:
 		THROWN:
 			_fly()
 			return
+		DONE:
+			pass
 	gone += speed.length() * STEP_S
 	_beat = maxf(0.0, _beat - STEP_S)
 	_mouth_rest = maxf(0.0, _mouth_rest - STEP_S)

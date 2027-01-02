@@ -238,6 +238,8 @@ func _physics_process(delta: float) -> void:
 				phase = STOPPED
 			elif _wait <= 0.0:
 				_hang_load()
+		STOPPED:
+			pass
 
 
 func _run_power(delta: float) -> bool:

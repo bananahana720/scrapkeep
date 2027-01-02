@@ -373,7 +373,7 @@ func stand_as_left(before: Variant) -> void:
 		for hook: Variant in left["hooks"]:
 			var kept: Dictionary = hook if hook is Dictionary else {}
 			goods.append(Ware.from_doc(kept.get("row")))
-		var kind: Variant = Ware.WORDS.find_key(left.get("kind"))
+		var kind: Variant = Ware.WORDS.find_key(str(left.get("kind")))
 		if null in goods or kind == null:
 			continue
 		var facing := ParkGiven.at_spot(left.get("facing"), Vector3.BACK)
