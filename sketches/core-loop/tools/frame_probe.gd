@@ -147,6 +147,15 @@ func _read_counts() -> Array:
 		Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW), Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)]
 
 
+# What the park's props did in this picture, step by step with its time.
+func _prop_steps() -> PackedStringArray:
+	var presentation = _game.presentation
+	var props = presentation.get("park_props") if is_instance_valid(presentation) else null
+	if not is_instance_valid(props) or props.last_process_frame != Engine.get_process_frames():
+		return PackedStringArray()
+	return props.last_steps
+
+
 func _on_post_draw() -> void:
 	var now := Time.get_ticks_usec()
 	var counts := _read_counts()
@@ -172,6 +181,10 @@ func _on_post_draw() -> void:
 				"d_nodes": counts[0] - _counts[0], "d_resources": counts[1] - _counts[1], "d_objects": counts[2] - _counts[2],
 				"d_pipelines": [counts[3] - _counts[3], counts[4] - _counts[4], counts[5] - _counts[5], counts[6] - _counts[6], counts[7] - _counts[7]],
 				"proc_top": _top(_proc), "phys_top": _top(_phys)}
+			var steps := _prop_steps()
+			if not steps.is_empty():
+				row["prop_steps"] = steps
+			row["video_mb"] = snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1)
 			if _signals != null:
 				row["signals"] = _signals.rows.duplicate()
 			rows.append(row)
