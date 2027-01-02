@@ -228,9 +228,8 @@ func _blows(game) -> void:
 		for i in 60:
 			await physics_frame
 		audio.beat_offset_hook = func() -> float: return 0.0 if row[2] else 0.3
-		audio._onbeat_at = -(1 << 40)
 		var enemy = game.ctx.spawner.spawn_enemy("chaser", game.player.shown_position() + Vector3(4, 0, 0))
-		enemy._set_health(row[1])
+		enemy.hp = row[1]
 		light.clear()
 		audio.cue_log.clear()
 		var tick := Engine.get_physics_frames()
