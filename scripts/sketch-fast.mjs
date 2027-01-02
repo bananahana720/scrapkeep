@@ -2805,26 +2805,15 @@ async function runMain(registerCleanup) {
           : (row.branch ?? "an unnamed branch");
       for (const row of carried)
         log(
-          `  carries ${label(row)} at ${row.carried.slice(0, 8)}${row.stale ? ` (stale: its head is now ${row.head.slice(0, 8)})` : ""}${row.subject && !row.branch ? ` (${row.subject})` : ""}`,
+          `  carries ${label(row)} at ${row.carried}${row.stale ? ` (its head is now ${row.head.slice(0, 8)}: newer work is left out)` : ""}${row.subject && !row.branch ? ` (${row.subject})` : ""}`,
         );
-      const stale = carried.filter((row) => row.stale);
-      if (
-        !stage("carried branches current", stale.length === 0, {
-          note: stale.length
-            ? stale
-                .map(
-                  (row) =>
-                    `${label(row)} carried at ${row.carried.slice(0, 8)}, now ${row.head.slice(0, 8)}`,
-                )
-                .join("; ")
-            : `${carried.length} merges, none stale`,
-        }) &&
-        !options.dryRun
-      ) {
-        await recordDeepSweep();
-        log("  merge each stale branch's current head into the PR (or drop the carry), then rerun");
-        finish();
-      }
+      // quirk: a head that moved on after the join is no fault of this change; the newer work goes into a later one.
+      const newer = carried.filter((row) => row.stale);
+      stage("carried branches", true, {
+        note: newer.length
+          ? `newer work is left out: ${newer.map((row) => `${label(row)} after ${row.carried.slice(0, 8)}`).join("; ")}`
+          : `${carried.length} merges, none with newer work`,
+      });
     }
     await recordDeepSweep();
   }

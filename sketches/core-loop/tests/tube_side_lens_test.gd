@@ -34,6 +34,7 @@ const RIDE_S := 2.5
 const STEP_MOST := 1.5
 const STEP_PLANT := 3.0
 const HIDDEN_MORE := 2
+const BEAT_WAIT := 20
 # Balls that come out with the look about where a filmed run had turned it. Rows as _all_round's.
 const OUT: Array[Array] = [[1, 10.0, 18.0, 26.0], [1, 10.0, 19.0, 26.0]]
 const OUT_LOOK := 120.0
@@ -187,7 +188,12 @@ func _watch(tube: WaterTube, look: float, make: Callable, starts := _all_round()
 		# Frames take two ticks and one tick in turn.
 		await process_frame
 		var ticks := -1
+		var waited := 0
 		while ticks != beat + 1:
+			if waited > BEAT_WAIT:
+				_check("beat %d comes" % beat, false, "not in %d pictures: start it with --fixed-fps 60" % BEAT_WAIT)
+				break
+			waited += 1
 			var before := Engine.get_physics_frames()
 			await process_frame
 			ticks = Engine.get_physics_frames() - before

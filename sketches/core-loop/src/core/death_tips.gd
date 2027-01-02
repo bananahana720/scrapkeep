@@ -4,7 +4,6 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const DeathCause := preload("res://src/core/death_cause.gd")
 
 
-const HEAD := "Next shift"
 const MAX_CHARS := 82
 const GAP_RATIO := 0.7
 const GAP := "Punch %d met %s's plating %d. Roll up more scrap for more punch."
@@ -67,10 +66,6 @@ static func line(source: String, attack := "", gap := {}, fight := "") -> String
 	if id != "":
 		return String(BY_THREAT.get(EventKinds.attack_threat(id), DRAWN))
 	return DRAWN if source in DeathCause.MIXED else ""
-
-
-static func shown(tip: String) -> String:
-	return "%s: %s" % [HEAD, tip] if tip != "" else ""
 
 
 static func short_build(gap: Dictionary) -> bool:

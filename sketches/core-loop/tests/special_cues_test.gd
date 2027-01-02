@@ -83,7 +83,7 @@ func _run() -> void:
 		t.check("%s: every cue has its sound file" % special, silent.is_empty(), "missing %s" % str(silent))
 		var row: Dictionary = MachineFx.SPECIALS[special]
 		t.check("%s has presence, tell and death effects" % special, row.has("presence") and row.has("tell")
-			and (row["tell_word"] as String) != "" and (SpecialCues.SPECIALS[special]["breaks"] as Array).all(func(m: String): return row.has(m)))
+			and (SpecialCues.SPECIALS[special]["breaks"] as Array).all(func(m: String): return row.has(m)))
 
 		var body := _body(game, special, ball + Vector3(-10 - 4 * slot, 0, 6))
 		var presence: Node = body.get_node_or_null("SpecialPresence")

@@ -211,15 +211,6 @@ func _check_binder_and_masks() -> void:
 	_t.eq("vertex-colored surface uses exact shared .tres preset", m0, Lookdev.preset_material("oxidized_hull_plating"))
 	_t.check("uncolored surface safely binds unmasked variant", m1 != null and m1.get_shader_parameter("use_vertex_masks") == false, "prevents white-vertex glow")
 
-	var group_root := Node3D.new()
-	var child_a := MeshInstance3D.new()
-	child_a.mesh = mesh
-	child_a.set_meta("craft_preset", "iron")
-	group_root.add_child(child_a)
-	var bound_tree := Lookdev.bind_tree(group_root)
-	_t.eq("bind_tree binds metadata-tagged mesh", bound_tree, 1)
-	_t.eq("bind_tree resolved alias 'iron' -> oil_slicked_iron", child_a.get_surface_override_material(0), Lookdev.preset_material("oil_slicked_iron"))
-
 	var hero_mesh := ArrayMesh.new()
 	var hero_slots := ["hull_plating", "iron_frame", "concrete_plinth", "emissive_core"]
 	for idx in hero_slots.size():
@@ -240,7 +231,6 @@ func _check_binder_and_masks() -> void:
 	hero_mi.free()
 
 	mi.free()
-	group_root.free()
 
 
 func _check_flash_guard_and_fallback() -> void:

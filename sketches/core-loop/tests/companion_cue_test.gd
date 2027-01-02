@@ -5,7 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
-const Synth := preload("res://src/presentation/synth.gd")
+const WavPeak := preload("res://tests/support/wav_peak.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The companion pip and chirps (ALPHA-PLAN:68): the HUD reads the escape charge from
@@ -82,7 +82,7 @@ func _run() -> void:
 
 	for id in ["companion_chirp_ready", "companion_chirp_spent"]:
 		_t.check("%s recipe" % id, SfxBank.has_recipe(id), "TRIM_DB lists it")
-		var peak := Synth.wav_peak(SfxBank.stream(id))
+		var peak := WavPeak.of(SfxBank.stream(id))
 		_t.check("%s audible" % id, peak >= 0.1, "peak %.3f" % peak)
 	_t.check("escape_window stays a grammar signal", EventKinds.GRAMMAR_SIGNALS.has("escape_window"), "listed")
 

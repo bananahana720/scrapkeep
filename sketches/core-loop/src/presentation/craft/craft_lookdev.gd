@@ -196,27 +196,6 @@ static func bind_hero_mesh(node: MeshInstance3D, fallback_preset: String = "oxid
 	return bind_mesh_surfaces(node, HERO_SURFACE_PRESETS, fallback_preset, auto_unmask)
 
 
-static func bind_tree(root_node: Node, default_preset: String = "", meta_key: String = "craft_preset", auto_unmask: bool = true) -> int:
-	if root_node == null:
-		return 0
-	var bound := 0
-	var stack: Array[Node] = [root_node]
-	while not stack.is_empty():
-		var cur := stack.pop_back() as Node
-		if cur is MeshInstance3D:
-			var mi := cur as MeshInstance3D
-			var target := ""
-			if mi.has_meta(meta_key):
-				target = String(mi.get_meta(meta_key))
-			elif default_preset != "":
-				target = default_preset
-			if target != "" and bind_mesh(mi, target, -1, auto_unmask) != null:
-				bound += 1
-		for child in cur.get_children():
-			stack.append(child)
-	return bound
-
-
 static func sync_flash_guard(reduce_flashes: bool = FlashGuard.on) -> void:
 	for id in PRESET_PATHS:
 		var mat := _cache.get(id) as ShaderMaterial

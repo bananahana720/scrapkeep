@@ -11,7 +11,7 @@ const Palette := preload("res://src/core/palette.gd")
 
 var _game
 var _ctx
-var _marks
+var _marks: StatusMarks
 var _mfx
 var _field
 var _failures := 0
@@ -113,13 +113,13 @@ func _setup() -> void:
 
 
 func _check_initial_transforms() -> void:
-	_report("clean_mob_no_rig", _clean_mob.status_rig() == null and not _marks.marked(_clean_mob),
+	_report("clean_mob_no_rig", _clean_mob.status_rig() == null and _marks.active_statuses(_clean_mob).is_empty(),
 		"clean mob spawns with zero status rig nodes and unmarked")
-	_report("frost_diegetic_read", _has_visible_diegetic_read(_frost_mob, "frost") and _marks.marked(_frost_mob),
+	_report("frost_diegetic_read", _has_visible_diegetic_read(_frost_mob, "frost") and not _marks.active_statuses(_frost_mob).is_empty(),
 		"frosted/soaked mob shows faceted rime collar and is marked")
-	_report("arc_diegetic_read", _has_visible_diegetic_read(_arc_mob, "arc") and _marks.marked(_arc_mob),
+	_report("arc_diegetic_read", _has_visible_diegetic_read(_arc_mob, "arc") and not _marks.active_statuses(_arc_mob).is_empty(),
 		"galvanized mob shows cobalt/ancient arc filaments and spark horns")
-	_report("slag_diegetic_read", _has_visible_diegetic_read(_slag_mob, "slag") and _marks.marked(_slag_mob),
+	_report("slag_diegetic_read", _has_visible_diegetic_read(_slag_mob, "slag") and not _marks.active_statuses(_slag_mob).is_empty(),
 		"slagged/burning mob shows molten seams and exposed-hull target chevron")
 	_report("stagger_diegetic_droop", _has_visible_diegetic_read(_stagger_mob, "stagger")
 		and _stagger_mob.reaction_pivot.rotation.x > deg_to_rad(8.0),
@@ -189,7 +189,7 @@ func _check_crack_geometry_and_planted_trap() -> void:
 
 	var planted: Node3D = _ctx.spawner.spawn_enemy("chaser", _clean_mob.global_position + Vector3(-6.0, 0.0, 0.0))
 	planted.soak(3.0)
-	_marks.sync_enemy(planted)
+	var _synced: Dictionary = _marks.sync_enemy(planted)
 	var before_suppress := _has_visible_diegetic_read(planted, "frost")
 	planted.status_rig().visible = false
 	var after_suppress := _has_visible_diegetic_read(planted, "frost")

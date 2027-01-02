@@ -86,35 +86,6 @@ static func lit_linear(albedo: Color, rig: Dictionary, n: int) -> Color:
 	return Color(a.r * light.r, a.g * light.g, a.b * light.b)
 
 
-static func held_linear(albedo: Color, rig: Dictionary, n: int) -> Color:
-	var k: float = WorldLook.CONSUMED_GLOW.albedo_scale
-	var lit := lit_linear(Color(albedo.r * k, albedo.g * k, albedo.b * k), rig, n)
-	var e: Color = WorldLook.CONSUMED_GLOW.color.srgb_to_linear()
-	var g: float = WorldLook.CONSUMED_GLOW.energy
-	return Color(lit.r + e.r * g, lit.g + e.g * g, lit.b + e.b * g)
-
-
-static func held_hs(albedo: Color, rig: Dictionary, n: int) -> Vector2:
-	return _hs_of(held_linear(albedo, rig, n))
-
-
-static func held_warning_gaps(rig: Dictionary, n: int) -> Dictionary:
-	var lin := {"sample": held_linear(CONSUMED, rig, n)}
-	for name in ["HAZARD", "AMBER", "MOLTEN"]:
-		lin[name] = lit_linear({"HAZARD": Palette.HAZARD, "AMBER": Palette.AMBER, "MOLTEN": MOLTEN}[name], rig, n)
-	var peak := 0.0
-	for name in lin:
-		peak = maxf(peak, _peak(lin[name]))
-	var srgb := {}
-	for name in lin:
-		var c: Color = lin[name]
-		srgb[name] = Color(c.r / peak, c.g / peak, c.b / peak).linear_to_srgb()
-	var gaps := {}
-	for name in ["HAZARD", "AMBER", "MOLTEN"]:
-		gaps[name] = cie76(srgb.sample, srgb[name])
-	return gaps
-
-
 static func clamps(albedo: Color, rig: Dictionary, n: int) -> bool:
 	return _peak(lit_linear(albedo, rig, n)) > cell_scale(rig, n) * (1.0 + 1e-6)
 

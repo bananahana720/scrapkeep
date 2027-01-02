@@ -55,7 +55,7 @@ const PINS := {
 	"res://src/core/camp_wishes.gd": 3,
 	"res://src/core/dust_rows.gd": 6,
 	"res://src/core/lake_rows.gd": 1,
-	"res://src/core/line_rows.gd": 70,
+	"res://src/core/line_rows.gd": 67,
 	"res://src/core/park_events.gd": 7,
 	"res://src/core/pilot_story.gd": 6,
 	"res://src/core/prologue_rows.gd": 1,
