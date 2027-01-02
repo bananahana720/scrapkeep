@@ -1,5 +1,6 @@
 extends "res://tools/pace_log.gd"
 # smoke: fixed-fps=90 timeout=120s
+# guards: tools/pace_log.gd _before_game_free
 
 # Rule: the log of a run that ends in a death (tools/pace_log.gd) holds the killing blow, once, as its last blow and in
 # front of its last row. This is a real one-park run of that tool, which takes a small blow and later a deadly one. Where
