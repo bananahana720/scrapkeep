@@ -85,6 +85,7 @@ func _person(id: String) -> void:
 # An ear goes again in every round, and what comes out of a hand grows there: nothing stands there from one picture to the next.
 func _comes_back() -> void:
 	var fit: Array = await _fit("tally")
+	var pod: Node3D = fit[0]
 	var skeleton: Skeleton3D = fit[1]
 	var sitter: Sit = fit[2]
 	var ear := skeleton.find_bone("ear.L")
@@ -105,7 +106,7 @@ func _comes_back() -> void:
 		largest = maxf(largest, size)
 		last = size
 	_say("the washer does not pop into the hand", largest > 0.99 and most < 0.1, "%.2f in one picture, %.2f whole" % [most, largest])
-	(fit[0] as Node).queue_free()
+	pod.queue_free()
 
 
 func _say(label: String, ok: bool, detail: String) -> void:

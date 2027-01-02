@@ -602,10 +602,10 @@ func _follow(goal: Vector3) -> void:
 		return
 	var goes := (goal - _follow_goal) / late
 	var swing := Spring.over(FOLLOW_SPRING, FOLLOW_DAMP, late)
-	var start := companion.position - _follow_goal
+	var behind := companion.position - _follow_goal
 	# The goal runs on at an even speed through the tick, so the spring hangs behind it by the same at every frame rate.
 	var hang := -goes * FOLLOW_DAMP / FOLLOW_SPRING
-	var off := start - hang
+	var off := behind - hang
 	var speed := _follow_speed - goes
 	companion.position = goal + (hang + off * swing.x + speed * swing.y).limit_length(FOLLOW_MAX)
 	_follow_speed = off * swing.z + speed * swing.w + goes
