@@ -97,6 +97,7 @@ const LOOK_CONTRAST := {
 # and so the way the bat throws; the road lies to the hinge's right. `crew` works in the bat's reach (camp_acts.gd).
 # Vault: `at` is the middle of its door, `cogs` lie ahead of whoever rolls in, `bolt_cogs` more for every bolt knocked out before.
 const SET_PIECES := {
+	"park_dam": {"floats": {}},
 	"park_flume": {"flipper": {"id": "flume_flipper", "at": [-434.0, -597.7], "way_deg": 24.0,
 		"crew": {"id": "flipper", "at": Vector2(-442.9, -598.1), "way": Vector2(0.93, 0.36), "kinds": ["chaser", "chaser", "chaser"],
 			"sets_up_m": 150.0, "alert": 25.0, "until": 4.7, "ends": "spill"}}},

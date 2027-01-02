@@ -822,7 +822,7 @@ func _trigger_gyro_foundry(at: Vector3, primary: Node3D, enemies: Array) -> void
 				_deal_proc(e, quake_dmg, e.global_position - at, 5.5)
 			hits += 1
 	if ctx != null and ctx.has_method("break_props"):
-		ctx.break_props(at, GYRO_FOUNDRY_RADIUS, "gyro_foundry")
+		ctx.break_props(at, GYRO_FOUNDRY_RADIUS, "gyro_foundry", false)
 	_note_proc("gyro_foundry", {"at": at, "radius": GYRO_FOUNDRY_RADIUS, "hits": hits})
 
 

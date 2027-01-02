@@ -844,6 +844,12 @@ func tick(delta: float) -> bool:
 				var drift: Vector3 = game.player.planar_velocity()
 				var offset: Vector3 = game.player.shown_position() - gate.at
 				var correction := clampf(-across.dot(offset + drift * 2.5) / 10.0, -1.0, 1.0)
+				var floats: Vector3 = _next_float()
+				if floats.is_finite():
+					@warning_ignore("unsafe_method_access")
+					var aside: float = floats.x - game.player.shown_position().x
+					correction = clampf((aside * 4.0 - drift.x) / 8.0, -1.0, 1.0)
+					across = Vector3.RIGHT
 				source.hold["move"] = _world_to_stick(across * correction)
 		"boss":
 			_boss_clock += delta
@@ -859,6 +865,15 @@ func tick(delta: float) -> bool:
 		loops.step(delta)
 	_set_piece_hands()
 	return outcome != ""
+
+
+# The float in the river a player would steer for, or INF.
+func _next_float() -> Vector3:
+	@warning_ignore("unsafe_property_access")
+	if not is_instance_valid(game.world.river_floats):
+		return Vector3.INF
+	@warning_ignore("unsafe_method_access")
+	return game.world.river_floats.next_float(game.player.shown_position())
 
 
 func _lap_roll() -> void:

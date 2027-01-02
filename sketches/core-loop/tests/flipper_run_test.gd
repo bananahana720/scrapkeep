@@ -2,7 +2,9 @@ extends SceneTree
 # smoke: fixed-fps=30 timeout=200s
 # slow: about 70 s, 40 of them the start of the game
 # guards: src/world/flipper_run.gd press swing step _feel_plate _strike _throw meets
+# guards: src/combat/combat.gd setup
 
+const Bolts := preload("res://src/combat/bolts.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const CoreContext := preload("res://src/core/context.gd")
@@ -17,8 +19,8 @@ const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 
 # The giant flipper of the Flume. Rolled over without a press it stays still and takes no speed; a jump or a boost on
-# the plate, or a little before it, swings it, and so does a shot at its drum; it throws the crew in its reach down the
-# road; a ball in the swing keeps its speed. Rolled with a real ball at 60, 90 and 120 Hz.
+# the plate, or a little before it, swings it, and so does a player's shot at its drum, not a turret's; it throws the crew in its reach down the
+# road, but not a heavy machine; a ball in the swing keeps its speed. Rolled with a real ball at 60, 90 and 120 Hz.
 
 const STAGE := 2
 const RATES: Array[int] = [60, 90, 120]
@@ -94,6 +96,8 @@ func _go() -> void:
 			await _ball_in_the_swing(hz)
 		await _under_the_bat()
 		await _shot()
+		_shot_by_itself()
+		await _heavy_stands()
 		await _takes_nothing()
 	quit(_t.verdict())
 
@@ -314,3 +318,43 @@ func _shot() -> void:
 			break
 	_source.hold = {}
 	var _hit := _t.eq("a shot at the drum swings it", [_swings, _by_shot], [1, 1])
+
+
+# A bolt of a turret or an item on the hinge does nothing, a player's in the same place swings it.
+func _shot_by_itself() -> void:
+	var hinge: StaticBody3D = _run.get_node("Hinge")
+	var host: Combat = _ctx.spawner
+	var bolts: Bolts = host.bolts
+	for row: Array in [["persistent_actor", 0], ["item_proc", 0], ["weapon", 1]]:
+		_rest()
+		bolts.on_world_hit.call({"source": row[0], "dir": Vector3.FORWARD}, hinge, hinge.global_position, Vector3.BACK)
+		var _same := _t.eq("a bolt of %s on the hinge: swings" % row[0], _swings, row[1])
+
+
+# One machine in the bat's reach, too heavy first, then at the limit: only then is it thrown and hurt.
+func _heavy_stands() -> void:
+	Engine.physics_ticks_per_second = 60
+	# The swing before is over before anything stands here.
+	_rest()
+	var host: Combat = _ctx.spawner
+	var at := _run.to_global(FlipperRun.along(0.0) * FlipperRun.LONG * 0.6)
+	var enemy: Enemy = host.spawn_enemy("chaser", _terrain.drop_point(at.x, at.z, 1.0))
+	enemy.max_hp = 400.0
+	enemy.hp = enemy.max_hp
+	await _ticks(60)
+	for row: Array in [["too heavy", FlipperRun.HEAVIEST + 0.1, false], ["just light enough", FlipperRun.HEAVIEST, true]]:
+		_rest()
+		enemy.weight = row[1]
+		# Down on the ground, so that it does not walk off by itself.
+		enemy.knockdown(5.0, Vector3.BACK, 0.01)
+		await _ticks(10)
+		var stood := enemy.global_position
+		var whole := enemy.hp
+		_run.swing(false)
+		await _ticks(40)
+		var moved := enemy.global_position.distance_to(stood)
+		var goes: bool = row[2]
+		var _right := _t.check("a machine %s is %s" % [row[0], "thrown and hurt" if goes else "neither moved nor hurt"],
+			moved > 3.0 and enemy.hp < whole and _run.thrown == 1 if goes else moved < 0.5 and enemy.hp == whole and _run.thrown == 0,
+			"moved %.2f m, lost %.1f" % [moved, whole - enemy.hp])
+	enemy.queue_free()

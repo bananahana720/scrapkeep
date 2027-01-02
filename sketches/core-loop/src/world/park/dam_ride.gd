@@ -22,6 +22,8 @@ var run: float
 var lift: float
 var spill: float
 var pickup: float
+# What the floats in the water add to the speed across the top.
+var gain := 0.0
 var objective := ""
 var _ground := Callable()
 var _idle := 0.0
@@ -102,6 +104,11 @@ const LETS_ROLL_MPS := 1.5
 # is solid gives back no more than this share of the speed it takes.
 const JOLT_MPS := 4.0
 const BOUNCE := 0.35
+# The rising water turns over at the top and keeps this much of its speed across.
+const TURNS_OVER := 0.75
+# The water has a grip to the side: a player who steers goes up to this fast across it. Whoever does not steer drifts on.
+const GRIP_MPS := 16.0
+const GRIP_ACCEL := 60.0
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -215,6 +222,19 @@ func carrying() -> bool:
 	return _carrying
 
 
+# Whether this water goes up over a crest, and is no channel.
+func climbs() -> bool:
+	return profile != "channel"
+
+
+# The player's own push to the side, `steers` from -1 to 1. It never holds back a ball that already goes that way faster.
+static func grip(steers: float, v: float) -> float:
+	if absf(steers) < 0.1:
+		return 0.0
+	var way := signf(steers)
+	return way * clampf((absf(steers) * GRIP_MPS - v * way) * 8.0, 0.0, GRIP_ACCEL)
+
+
 # `shops`: a piece hangs within the ball's reach. Whoever lies there reads it, so the pickup's time rests, and behind the
 # arches the time until the water takes the ball. It neither starts again nor ends a pickup that has begun.
 func step(delta: float, player, offers: Array, chosen: bool, shops := false) -> bool:
@@ -298,6 +318,8 @@ func step(delta: float, player, offers: Array, chosen: bool, shops := false) -> 
 		_trace("crossing", v)
 		return true
 	var force := current(pos, v, gravity)
+	@warning_ignore("unsafe_method_access")
+	force.x += grip(player.held_heading().x, v.x)
 	# Pressure at the outer lip sheds outward drift. Inward steering is free.
 	if wet and not _climbed and absf(pos.x) > width * 0.5 - 3.0:
 		force.x = -signf(pos.x) * clampf(signf(pos.x) * v.x * 12.0 + 6.0, 0.0, 120.0)
@@ -488,7 +510,8 @@ func current(p: Vector3, v: Vector3, gravity: float) -> Vector3:
 	# across both parapets, then it falls into the next park.
 	var head := lift * lift / (2.0 * gravity)
 	if p.y >= rise - head:
-		forward = clampf((spill - v.z) * 4.0, 0.0, 35.0)
+		var across := spill if p.y < rise - 10.0 else maxf(spill, lift * TURNS_OVER) + gain
+		forward = clampf((across - v.z) * 4.0, 0.0, 35.0)
 		up = clampf(gravity + (rise - p.y) * 5.0 - v.y * 6.0, 0.0, gravity * 2.0)
 	return Vector3(0.0, up, forward)
 

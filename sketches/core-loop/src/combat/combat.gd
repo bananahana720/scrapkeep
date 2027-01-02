@@ -6373,7 +6373,7 @@ func _detonate(charge: Dictionary, snapped := false, snap_shot := {}) -> void:
 	# An item's borrowed spark stays light.
 	if charge_src != "item_proc":
 		effects.blast(at, radius, "metal" if on_metal else _stuff_under(at))
-	ctx.break_props(at, radius, "sticky")
+	ctx.break_props(at, radius, "sticky", charge_src not in BY_ITSELF)
 	ctx.events.sticky_detonated.emit(at, charge["crit"])
 	if charge_src != "item_proc" and _synergy_live("pack_relay"):
 		trigger_pack_relay(at, "sticky")

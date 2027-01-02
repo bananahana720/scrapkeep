@@ -1365,6 +1365,11 @@ func presenting_gates() -> bool:
 	return not _falls and (not riding_exit() or _exit_ride.reveal_in <= 0.0)
 
 
+# The water that takes the ball out of this park, or null where there is none.
+func river() -> RefCounted:
+	return _exit_ride
+
+
 # The water over the dam has the ball right now.
 func ride_carrying() -> bool:
 	return riding_exit() and _exit_ride.carrying()

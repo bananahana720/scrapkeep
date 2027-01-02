@@ -86,6 +86,7 @@ const FenderRun := preload("res://src/world/fender_run.gd")
 const Context := preload("res://src/core/context.gd")
 const FlipperRun := preload("res://src/world/flipper_run.gd")
 const VaultRun := preload("res://src/world/vault_run.gd")
+const RiverFloats := preload("res://src/world/river_floats.gd")
 const SceneSet := preload("res://src/world/scene_set.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
@@ -218,6 +219,7 @@ var throw_lines: Array[ThrowLine] = []
 var fender_run: FenderRun
 var flipper_run: FlipperRun
 var vault_run: VaultRun
+var river_floats: RiverFloats
 var _set_pieces: Array[Node3D] = []
 var blasts: PitBlast
 ## The air in the stage's open shafts.
@@ -1577,6 +1579,12 @@ func _host_set_pieces(stage: int, map) -> void:
 			here.root.add_child(vault_run)
 			vault_run.setup(here, pieces["vault"], ground, dress)
 			_set_pieces.append(vault_run))
+	if pieces.has("floats"):
+		InPieces.then(func() -> void:
+			river_floats = RiverFloats.new()
+			here.root.add_child(river_floats)
+			river_floats.setup(here, dress)
+			_set_pieces.append(river_floats))
 	# Only to look at, so a run without a picture leaves them out.
 	if ParkTerrain.draw_regions:
 		for row in SceneSet.rows_of(String(park.get("map", ""))):
@@ -1599,6 +1607,7 @@ func _release_set_pieces() -> void:
 	fender_run = null
 	flipper_run = null
 	vault_run = null
+	river_floats = null
 
 
 # The faces a player can blast. One that is down stays down until the stage is left for good.
