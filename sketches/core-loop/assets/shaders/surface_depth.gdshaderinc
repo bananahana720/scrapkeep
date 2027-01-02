@@ -73,9 +73,10 @@ Sunk surface_sink(vec2 at, vec3 eye, vec3 n, vec3 u, vec3 v, float deep, float s
 	float here = ray > 0.0 ? depth_below(there, site) : before * deep;
 	// Heights come in 256 steps, packed in blocks of four: measured any closer, a smooth groove shows ribs.
 	float reach = clamp(0.003 * length(eye), max(0.012, 0.1 * deep), 0.04);
-	// Light changes only with the lean towards the sun, so that is the one way to measure it.
+	// Sunlight changes only with the lean towards the sun, so that is the one way to measure it.
 	float up = dot(surface_depth.xyz, n);
-	vec2 rise = vec2(dot(surface_depth.xyz, u), dot(surface_depth.xyz, v));
+	vec3 side = surface_depth.xyz - n * up;
+	vec2 rise = vec2(dot(side, u), dot(side, v));
 	vec2 sunward = rise / max(length(rise), 1e-4);
 	vec2 slope = sunward * (depth_below(there + sunward * reach, site) - here);
 	// Where the cracks move less, they lean less too: under a low sun the full lean turns half a cliff black.
