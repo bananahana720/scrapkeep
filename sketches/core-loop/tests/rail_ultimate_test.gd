@@ -115,8 +115,9 @@ func _play(rail_id: String, look: Variant, ticks := FULL, steer := false, machin
 		if row["kind"] != "zip":
 			start = row["from"] + way * 2.0 + Vector3.UP * (1.0 + row["half"].y)
 	player.reset_to(start, flat * SPEED)
-	game.camera.yaw = atan2(-flat.x, -flat.z)
-	game.camera.pitch = 0.9
+	# The ball was put there, so the camera goes along at once. Who wants a spot ahead looks ahead: with a look at the sky
+	# the camera hangs low behind the ball, under the crest, and sees that spot from below.
+	game.camera.snap(flat, 0.9 if look is Vector3 else -0.3)
 	# On a cable the keys rest: a push would rub the ball off on the ledge that the cable starts from.
 	src.hold = {} if rail_id == "ledge_cable" else {"move": Vector2(0.0, -1.0)}
 	# Far enough along to look past that ledge.

@@ -858,13 +858,12 @@ func _fly(delta: float) -> void:
 
 # On a rail, with the leap still to come. The height of the flight is the leap's.
 func _runs_to_leap() -> bool:
-	var leg: Dictionary = _plan["legs"][_leg]
-	return leg.has("rail") and not bool(leg["strike"])
+	return has_more_legs() and _plan["legs"][_leg].has("rail") and not bool(_plan["legs"][_leg]["strike"])
 
 
 # How many legs of the flight lie before its first landing.
 func _runs_before() -> int:
-	var first: Dictionary = _plan["legs"][0]
+	var first: Dictionary = _plan["legs"][0] if _plan.has("legs") else {}
 	return int(first.has("rail") and not bool(first["strike"]))
 
 
