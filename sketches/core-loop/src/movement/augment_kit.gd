@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Augments := preload("res://src/movement/augments.gd")
+const Sidestep := preload("res://src/movement/sidestep.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 
@@ -113,6 +114,7 @@ var sprinting := false
 var sprint_left := 0.0
 var sprint_gear := 0
 var movement_buffer := 0.0
+var aside := Sidestep.new()
 var harpoon_buffer := 0.0
 # A hook thrown at nothing: how long it has been out (below 0 none is), which way from the ball and how far it flies,
 # the one target it was thrown at if one was marked, and whether its key is still down.
@@ -190,6 +192,7 @@ func tick_timers(delta: float) -> void:
 		reel_body = null
 	rewind_left = maxf(0.0, rewind_left - delta)
 	mass_gap = maxf(0.0, mass_gap - delta)
+	aside.tick(delta)
 	for key in vault_faces.keys():
 		vault_faces[key] -= delta
 		if vault_faces[key] <= 0.0:
@@ -297,5 +300,7 @@ func _stop(key: String) -> void:
 			sprint_left = 0.0
 			movement_buffer = 0.0
 			abilities.slot(AbilityState.MOVEMENT).active = false
+		Augments.SIDESTEP:
+			aside.stop()
 		Augments.VAULT:
 			vault_aim = {}

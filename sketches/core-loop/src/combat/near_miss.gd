@@ -36,6 +36,8 @@ class Watch:
 	var aside := Vector3.ZERO
 	var aside_at := -INF
 	var entered_at := INF
+	# When the ball was last in the mark.
+	var inside_at := INF
 	var resolved := -1.0
 	var done := false
 	var has_run_body := false
@@ -69,6 +71,8 @@ var falls := 0.0
 var line: Callable
 var grace := float(EventKinds.juice("near_miss").get("grace_ms", 250)) / 1000.0
 var fired := 0
+# How long before the last near miss struck the ball had left its mark: 0 for a blow that all but hit.
+var last_left_s := 0.0
 
 var _watch: Dictionary[Node, Watch] = {}
 var _clock := 0.0
@@ -183,6 +187,8 @@ func step(delta: float) -> void:
 		if w.done and not w.has_run_body:
 			continue
 		var inside: bool = node.contains(at)
+		if inside:
+			w.inside_at = _clock
 		# Up a wall the ball touches the mark before its middle is over it. That shows the way out, and counts for nothing else.
 		var touches := false
 		if not inside and not w.is_wave and not w.done and w.resolved < 0.0:
@@ -537,5 +543,6 @@ func _fire(w: Watch, at: Vector3) -> void:
 	var node := w.node
 	var kind: String = node.threat_kind() if is_instance_valid(node) and node.has_method("threat_kind") else "threat_instant"
 	w.done = true
+	last_left_s = maxf(0.0, w.resolved - w.inside_at) if w.inside_at < INF else 0.0
 	fired += 1
 	events.near_miss.emit(kind, at)

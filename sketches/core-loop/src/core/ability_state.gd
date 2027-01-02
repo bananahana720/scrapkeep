@@ -59,6 +59,7 @@ const ABILITIES := {
 	"rapid_laser": {"icon": "ab_rivet_weapon", "cooldown": 0.0},
 	"fan_burst": {"icon": "ab_rivet_weapon", "cooldown": 0.0, "pattern": "rapid_laser", "mutation": "fan_burst"},
 	"overdrive_sprint": {"icon": "ab_rivet_move", "cooldown": 5.0, "duration": 2.0, "augments": ["sprint"]},
+	"gunner_sprint": {"icon": "ab_rivet_move", "cooldown": 5.0, "duration": 2.0, "augments": ["sprint", "sidestep"]},
 	"overdrive_blast": {"icon": "ab_rivet_special", "cooldown": 6.0, "charge_max": 1.0},
 	"point_blank": {"icon": "ab_rivet_special", "cooldown": 6.0, "charge_max": 1.0},
 	"shockwave_skid": {"icon": "ab_rivet_smash", "cooldown": 0.0, "flavour": "skid"},
@@ -757,6 +758,9 @@ func slots() -> Array:
 	var out := []
 	for name in SLOTS:
 		var s: Slot = _slots[name]
+		# A pilot without this tool shows no place for it.
+		if s.id == "":
+			continue
 		var cd := floored(s.cooldown, s.cooldown_scale)
 		var frac := 0.0
 		if s.charges < s.max_charges and cd > 0.0:

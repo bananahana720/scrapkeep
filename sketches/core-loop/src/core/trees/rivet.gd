@@ -96,6 +96,31 @@ const NODES := [
 ]
 
 
+# What the cards of the unstoppable Rivet and of the blast mean for the near-miss gunner. The same ids, so that a save keeps
+# its picks. The blast itself comes back as one of them.
+const GUNNER := {
+	"r_magnet_blast": {"name": "Trick Shot", "effect": "Loaded shots bounce on to another machine", "key": "weapon",
+		"icon": "ab_rivet_weapon", "tags": ["ranged"], "knob": {"load_bounces": 1}},
+	"r_hip_fire": {"name": "Parting Shot", "effect": "A sidestep fires a free volley", "key": "movement",
+		"icon": "ab_rivet_move", "tags": ["mobility", "ranged"], "proc": [{"on": "dashed", "do": "volley", "scale": 1.0, "gap": 0.5}]},
+	"r_shrug": {"name": "Close Shave", "effect": "Near misses refill your sprint", "key": "movement",
+		"icon": "ab_rivet_move", "tags": ["close", "mobility"], "proc": [{"on": "near_miss", "do": "grant_move", "scale": 1.0, "gap": 0.5}]},
+	"r_vortex": {"name": "Long Nerve", "effect": "Loaded guns stay loaded twice as long", "key": "weapon",
+		"icon": "ab_rivet_weapon", "tags": ["sustain"], "knob": {"load_keeps": 2.0, "ult_encore": true}},
+	"r_point_blank": {"name": "Point Blank", "effect": "Key 2 brings back a close blast"},
+	"r_blast_off": {"name": "Light Feet", "effect": "Near misses refill your air jump", "key": "movement",
+		"icon": "ab_rivet_move", "tags": ["air", "mobility"], "proc": [{"on": "near_miss", "do": "air", "scale": 1.0, "gap": 1.0}]},
+	"r_unstoppable": {"name": "Third Target", "effect": "Loaded guns shoot a third machine too", "key": "weapon",
+		"icon": "ab_rivet_weapon", "tags": ["ranged", "burst"], "knob": {"load_targets": 1, "ult_volley": 1}},
+	"r_iron_will": {"name": "Steady Hands", "effect": "Near misses start a fire-rate boost", "key": "weapon",
+		"icon": "ab_rivet_weapon", "tags": ["close", "sustain"], "proc": [{"on": "near_miss", "do": "overdrive", "scale": 1.5, "gap": 1.0}]},
+	"r_push_back": {"name": "Push Back", "effect": "Near misses blast machines back", "key": "weapon",
+		"icon": "ab_rivet_weapon", "tags": ["close"], "proc": [{"on": "near_miss", "do": "blast", "scale": 0.5, "gap": 1.5}]},
+}
+# What a card of the gunner does not take over from the card whose id it has.
+const GUNNER_DROPS := ["proc", "knob"]
+
+
 const FAN_HAMMER := {"id": "r_fan_hammer", "name": "Fan the Hammer", "effect": "Twelve light rounds. Hold to fan fire.", "key": "weapon",
 	"icon": "ab_rivet_weapon", "tags": ["ranged"],
 	"pattern": {"rapid_laser": {"set": {"fan": true}, "mul": {"mag": 2.0, "damage": 0.5, "floor_s": 0.5}}}}

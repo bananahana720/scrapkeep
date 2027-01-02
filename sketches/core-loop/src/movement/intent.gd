@@ -25,6 +25,7 @@ var movement_released := false
 var shift_pressed := false
 var shift_held := false
 var shift_released := false
+var aside_pressed := false
 var harpoon_pressed := false
 var harpoon_held := false
 var harpoon_released := false
@@ -56,6 +57,7 @@ func clear() -> void:
 	movement_pressed = false
 	movement_held = false
 	movement_released = false
+	aside_pressed = false
 	harpoon_pressed = false
 	harpoon_held = false
 	harpoon_released = false
@@ -70,7 +72,7 @@ func clear() -> void:
 
 # True on the tick the player starts anything that moves the ball, the stick apart. Shooting does not.
 func starts_a_move() -> bool:
-	return jump_pressed or boost_pressed or line_pressed or movement_pressed or shift_pressed or harpoon_pressed
+	return jump_pressed or boost_pressed or line_pressed or movement_pressed or shift_pressed or harpoon_pressed or aside_pressed
 
 
 # True on the tick the player strikes out: a shot, a special, a slam or a dash. Held fire is none.

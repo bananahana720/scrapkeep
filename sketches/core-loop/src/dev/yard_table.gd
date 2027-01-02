@@ -15,6 +15,7 @@ const ROWS := {
 	"grounded": {"kinds": ["mag_trapper", "chaser", "chaser"]},
 	"shield_wall": {"kinds": ["plated_brute", "chaser", "chaser"]},
 	"trio": {"kinds": ["boom_tender", "ramp_flipper", "hooker"]},
+	"one_rivet": {"kinds": ["chaser"], "pilot": "runner_gunner"},
 	"one_chaser": {"kinds": ["chaser"]},
 	"one_lobber": {"kinds": ["lobber"]},
 	"one_hooker": {"kinds": ["hooker"]},

@@ -753,7 +753,7 @@ func crowd_control(kind: String, shove := Vector3.ZERO, interrupts := true) -> b
 
 # A sprint shrugs off shoves and holds, unless the pilot traded that for a sprint fed by hits.
 func sprint_shrugs() -> bool:
-	return kit.sprinting and not tree.knob("sprint_feed")
+	return kit.sprinting and not tree.knob("sprint_feed") and not kit.on(Augments.SIDESTEP)
 
 
 # A hit with the gun keeps a fed sprint and the hook chain alive.
@@ -1410,7 +1410,30 @@ func snap_slots(reason: String, latch := true) -> void:
 	events.slot_selected.emit(AbilityState.WEAPON, reason)
 
 
+# The sidestep takes right click, unless the cable is in hand (the third tool) or already out. Or it takes Shift, by the dial.
+func _read_aside() -> void:
+	if not kit.on(Augments.SIDESTEP):
+		return
+	if ChallengeDials.f("kit.own_right_click") > 0.0:
+		if abilities.selected == AbilityState.LINE or kit.hooked:
+			return
+		intent.aside_pressed = intent.harpoon_pressed
+		intent.harpoon_pressed = false
+		intent.harpoon_held = false
+		intent.harpoon_released = false
+	else:
+		intent.aside_pressed = intent.shift_pressed
+		intent.shift_pressed = false
+		intent.shift_held = false
+	if intent.aside_pressed and kit.aside.wait > 0.0:
+		if kit.aside.wait <= FeelTuning.live().action_buffer_s + 0.0001:
+			kit.aside.buffer = kit.aside.wait + FeelTuning.live().action_buffer_s
+		else:
+			_fail("boost", "uncharged")
+
+
 func _read_grammar(delta := 0.0) -> void:
+	_read_aside()
 	_read_shift(delta)
 	if intent.harpoon_pressed and _charging():
 		intent.harpoon_pressed = false

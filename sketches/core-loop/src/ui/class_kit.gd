@@ -1,6 +1,7 @@
 extends RefCounted
 
 const AbilityState := preload("res://src/core/ability_state.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
@@ -19,7 +20,7 @@ const WORDS := {
 	"crater_slam": "crater slam",
 	"rapid_laser": "rapid laser",
 	"fan_burst": "fan burst",
-	"overdrive_sprint": "overdrive sprint",
+	"overdrive_sprint": "overdrive sprint", "gunner_sprint": "sprint",
 	"overdrive_blast": "overdrive blast",
 	"point_blank": "point blank",
 	"shockwave_skid": "shockwave skid",
@@ -57,7 +58,7 @@ const WORDS := {
 	"line_reel": "line reel",
 	"ult_default": "ultimate",
 	"harpoon": "harpoon line",
-	"boost": "boost",
+	"boost": "boost", "sidestep": "sidestep",
 	"bank_shot": "bank shot", "bank_arc": "bank arc", "cable_run": "cable run", "ball_lightning": "ball lightning", "outpost": "outpost",
 	"line_drive": "line drive", "rail_vault": "rail vault", "foundry_cutter": "foundry cutter", "prism_cutter": "prism cutter", "juggernaut_drive": "juggernaut drive",
 	"cable_charge": "cable charge", "cable_cluster": "cable cluster", "windhover": "hovering mortar",
@@ -110,6 +111,8 @@ static func keys(def, live := false) -> Array[Dictionary]:
 		return out
 	for slot in BAR_ROW:
 		var ability := String(def.get("%s_id" % slot))
+		if ability == "":
+			continue
 		var key := _slot_key(slot, def, live)
 		out.append(_record(def, slot, ability, key, "bar"))
 	var movement_id := String(def.movement_id)
@@ -119,7 +122,11 @@ static func keys(def, live := false) -> Array[Dictionary]:
 		out.append(_record(def, AbilityState.MOVEMENT, movement_id, _verb_key("harpoon", live), "chip"))
 		out.append(_shared(def, "boost", "chip", live))
 	else:
-		out.append(_shared(def, "harpoon", "chip", live))
+		var step := _sidestep(def, live)
+		if not step.is_empty():
+			out.append(step)
+		if step.is_empty() or step["key"] != _verb_key("harpoon", live):
+			out.append(_shared(def, "harpoon", "chip", live))
 		out.append(_record(def, AbilityState.MOVEMENT, movement_id, _verb_key("boost", live), "chip"))
 	out.append(_record(def, AbilityState.SMASH, String(def.smash_id), _verb_key("haul", live), "chip"))
 	for grant in movement.get("augments", []):
@@ -142,8 +149,18 @@ static func _record(def, slot: String, ability: String, key: String, row_name: S
 		"key": key, "words": WORDS.get(ability, ability.replace("_", " ")), "card": true, "row": row_name}
 
 
+# Empty for a pilot without one. Where it has the hook's key, the hook is the third tool.
+static func _sidestep(def: ClassDef, live := false) -> Dictionary:
+	var movement: Dictionary = AbilityState.ABILITIES.get(String(def.movement_id), {})
+	if not "sidestep" in movement.get("augments", []):
+		return {}
+	var out := _shared(def, "sidestep", "chip", live)
+	out["key"] = _verb_key("harpoon" if ChallengeDials.f("kit.own_right_click") > 0.0 else "boost", live)
+	return out
+
+
 static func _shared(_def, verb: String, row_name: String, live := false) -> Dictionary:
-	return {"slot": verb, "ability": verb, "icon": Bindings.icon(verb), "key": _verb_key(verb, live),
+	return {"slot": verb, "ability": verb, "icon": Bindings.icon("boost" if verb == "sidestep" else verb), "key": "" if verb == "sidestep" else _verb_key(verb, live),
 		"words": WORDS.get(verb, verb), "card": true, "row": row_name}
 
 
@@ -198,6 +215,8 @@ static func by_key(def) -> Dictionary:
 static func fantasy(def) -> String:
 	if def == null:
 		return ""
+	if def.two_guns:
+		return "Let it come close. Step aside. Both guns load."
 	if FANTASY.has(def.id):
 		return FANTASY[def.id]
 	var pitch: String = def.pitch
