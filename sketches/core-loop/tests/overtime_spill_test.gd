@@ -1,6 +1,6 @@
 # smoke: fixed-fps=60 timeout=60s
 extends SceneTree
-# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye _lay_prizes _drop_hoop _tie_cords _top_of _heavy_place _land_wave _build_props
+# guards: src/world/overtime.gd takes_rings pays at_stake ring cash _elite_fell _on_player_blow _spill _step_touches _step_elites _dye _lay_prizes _keep_promise _drop_hoop _tie_cords _top_of _heavy_place _land_wave _build_props
 # guards: src/combat/elite_affixes.gd hide_mark
 # guards: src/presentation/audio.gd _set_world_fact
 
@@ -18,7 +18,9 @@ extends SceneTree
 #   (h) a prize without a shape leaves its hoop empty and the bell as good as ever;
 #   (i) an elite's hoop hangs over all that is seen of it, in the place of the mark that elites wear, which is hidden;
 #   (j) the elites of one yard land well apart, and every wave lands on the same spots as the first;
-#   (k) each cord has a dark edge, wider than the cord and behind it.
+#   (k) each cord has a dark edge, wider than the cord and behind it;
+#   (l) once the pot would pay something else, the hoops show that within half a second, each ring's in its own hoop, on
+#       the bell, over an elite and over the pot. A change just before the payment is shown before it is paid.
 
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const Audio := preload("res://src/presentation/audio.gd")
@@ -37,6 +39,8 @@ const FULL_LOCK := {"overtime": {"flow": [0.0, 0.0, 1.0]}, "radius_m": 26.0, "wa
 const ELITES_APART_M := 7.0
 # So many ticks and a hoop hangs where it belongs.
 const SETTLES := 90
+# Half a second.
+const SHOWN_SOON := 30
 const FAR := Vector3(0.0, 1.0, -60.0)
 
 
@@ -137,6 +141,26 @@ class Build:
 		paid.append(count)
 
 
+# One whose prizes can change after the offer.
+class Changing:
+	extends Build
+	# What the prizes are called from now on, until it has been told.
+	var change := ""
+	var look := Callable()
+	var seen_at_payment := {}
+
+	func overtime_changed() -> Array[Array]:
+		if change == "":
+			return []
+		var called := change
+		change = ""
+		return [[_shape("%s one" % called)], [_shape("%s two" % called)], [_shape("%s three" % called)]]
+
+	func overtime_paid(at: Vector3, count: int) -> void:
+		super(at, count)
+		seen_at_payment = look.call()
+
+
 class Ctx:
 	var terrain := Ground.new()
 	var player := Ball.new()
@@ -184,6 +208,7 @@ func _run() -> void:
 	await _over_its_head()
 	_apart()
 	_edges()
+	await _changed()
 	await _ram()
 	_music()
 	quit(_t.verdict())
@@ -432,6 +457,38 @@ func _apart() -> void:
 	for pair: Array in [[0, 1], [0, 2], [1, 2]]:
 		var far := came[pair[0]].distance_to(came[pair[1]])
 		_t.check("(j) elites %d and %d land apart" % [pair[0] + 1, pair[1] + 1], far >= ELITES_APART_M, "%.1f m" % far)
+
+
+func _changed() -> void:
+	var usual := _ctx.build
+	var build := Changing.new()
+	build.look = _carried
+	_ctx.build = build
+	_offer()
+	await _ticks(2)
+	build.change = "new"
+	await _ticks(SHOWN_SOON)
+	_t.eq("(l) the bell shows what changed", _carried(), {"bell": ["new one", "new three", "new two"]})
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	_ring_to(Vector3(-40.0, 0.0, 0.0))
+	_ctx.spawner.elites[0].fall()
+	await _ticks(SETTLES)
+	build.change = "newer"
+	await _ticks(SHOWN_SOON)
+	_t.eq("(l) so do the pot, an elite and the bell, each its own", _carried(), {"pot": ["newer one"], "elite 2": ["newer two"], "bell": ["newer three"]})
+	_ctx.spawner.elites[1].fall()
+	await _ticks(SETTLES)
+	build.change = "last"
+	_t.check("(l) the pot pays right after a change", _bell.cash() and build.paid == [2], str(build.paid))
+	_t.eq("(l) and its hoops showed that first", build.seen_at_payment, {"pot": ["last one", "last two"]})
+	_offer()
+	_ring_to(Vector3(40.0, 0.0, 0.0))
+	_ring_to(Vector3(-40.0, 0.0, 0.0))
+	_ctx.spawner.elites[1].fall()
+	build.change = "late"
+	await _ticks(SETTLES)
+	_t.eq("(l) no prize trades hoops when the second elite falls first", _carried(), {"pot": ["late two"], "elite 1": ["late one"], "bell": ["late three"]})
+	_ctx.build = usual
 
 
 func _edges() -> void:

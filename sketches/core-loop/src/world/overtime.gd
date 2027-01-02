@@ -82,6 +82,8 @@ const CORD_M := 0.28
 # A dark edge, so that it stands out from sand and haze as from rock.
 const CORD_EDGE_M := 0.46
 const PRIZE_UP := 0.85
+# So often the hoops are held against what the pot pays now.
+const PRIZE_LOOK_S := 0.25
 const SECOND_SIZE := 0.17
 # A second and a third prize of one ring hang to its right and its left.
 const SECOND_ASIDE := Vector3(0.75, 0.4, 0.0)
@@ -156,10 +158,13 @@ var _water_rim_mat: StandardMaterial3D
 var _pot_next: MeshInstance3D
 # What each ring adds to the pot, as meshes.
 var _prizes: Array[Array] = []
+# Which ring's prize hangs in which hoop.
+var _prize_of: Dictionary[MeshInstance3D, int] = {}
 var _cords: Array[MeshInstance3D] = []
 var _bell_hoops: Array[MeshInstance3D] = []
 var _pot_hoops: Array[MeshInstance3D] = []
 var _spilled_at := 0.0
+var _prizes_looked := 0.0
 # The hoops of a spilled pot, each with its speed.
 var _spilled: Dictionary[MeshInstance3D, Vector3] = {}
 var _lid: MeshInstance3D
@@ -246,6 +251,7 @@ func clear() -> void:
 	_pot_pop = 0.0
 	_bell_hoops.clear()
 	_cords.clear()
+	_prize_of.clear()
 	_pot_hoops.clear()
 	_spilled.clear()
 	_lid = null
@@ -366,6 +372,7 @@ static func _top_of(elite: Node3D) -> float:
 func cash() -> bool:
 	if not pays():
 		return false
+	_keep_promise()
 	state = "spent"
 	cashed = true
 	var build := _build()
@@ -421,6 +428,8 @@ func _physics_process(delta: float) -> void:
 	_step_touches()
 	if state == "offered":
 		_step_elites()
+		if _clock - _prizes_looked >= PRIZE_LOOK_S:
+			_keep_promise()
 	_step_sluice(delta)
 	_animate_props(delta)
 
@@ -1018,27 +1027,46 @@ func _lay_prizes() -> void:
 	var left: Array[MeshInstance3D] = _bell_hoops.duplicate()
 	left.reverse()
 	hoops.append_array(left)
+	_prize_of.clear()
 	for i in mini(hoops.size(), _prizes.size()):
-		for old: Node in hoops[i].get_children():
-			old.free()
-		for nth in _prizes[i].size():
-			if _prizes[i][nth] == null:
-				continue
-			var prize := MeshInstance3D.new()
-			prize.name = "Prize%d" % (nth + 1)
-			prize.mesh = _prizes[i][nth]
-			var size := PRIZE_SIZE if nth == 0 else SECOND_SIZE
-			var box := prize.mesh.get_aabb()
-			var wide := box.get_longest_axis_size()
-			# A flat one stands on its edge.
-			if box.get_shortest_axis_index() == Vector3.AXIS_Y:
-				prize.rotation.x = PI * 0.5
-			# A long one shows its side, not its end.
-			elif box.get_longest_axis_index() == Vector3.AXIS_Z:
-				prize.rotation.y = PI * 0.5
-			prize.scale = Vector3.ONE * size * PRIZE_WIDE_M / maxf(wide, 0.01)
-			prize.position = [Vector3.UP * PRIZE_UP, SECOND_ASIDE, THIRD_ASIDE][mini(nth, 2)]
-			hoops[i].add_child(prize)
+		_prize_of[hoops[i]] = i
+		_fill_hoop(hoops[i], i)
+
+
+func _fill_hoop(hoop: MeshInstance3D, which: int) -> void:
+	for old: Node in hoop.get_children():
+		old.free()
+	for nth in _prizes[which].size():
+		if _prizes[which][nth] == null:
+			continue
+		var prize := MeshInstance3D.new()
+		prize.name = "Prize%d" % (nth + 1)
+		prize.mesh = _prizes[which][nth]
+		var size := PRIZE_SIZE if nth == 0 else SECOND_SIZE
+		var box := prize.mesh.get_aabb()
+		var wide := box.get_longest_axis_size()
+		# A flat one stands on its edge.
+		if box.get_shortest_axis_index() == Vector3.AXIS_Y:
+			prize.rotation.x = PI * 0.5
+		# A long one shows its side, not its end.
+		elif box.get_longest_axis_index() == Vector3.AXIS_Z:
+			prize.rotation.y = PI * 0.5
+		prize.scale = Vector3.ONE * size * PRIZE_WIDE_M / maxf(wide, 0.01)
+		prize.position = [Vector3.UP * PRIZE_UP, SECOND_ASIDE, THIRD_ASIDE][mini(nth, 2)]
+		hoop.add_child(prize)
+
+
+# What the pilot got elsewhere since the offer can change what the pot pays. Then the hoops show that.
+func _keep_promise() -> void:
+	_prizes_looked = _clock
+	var build := _build()
+	if build == null or not build.has_method("overtime_changed"):
+		return
+	var now: Array[Array] = build.call("overtime_changed")
+	if not now.is_empty():
+		_prizes = now
+		for hoop: MeshInstance3D in _prize_of:
+			_fill_hoop(hoop, _prize_of[hoop])
 
 
 func _pot_size() -> float:
