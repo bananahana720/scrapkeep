@@ -75,7 +75,7 @@ func _run_checks() -> void:
 
 	# On in every start: the way to the older price, and back.
 	_check("flag default", tuning.option("marked_hull") == "on", "marked_hull is on without a flag")
-	tuning.apply_args(PackedStringArray(["--marked-hull=off"]), "launch")
+	var _applied := tuning.apply_args(PackedStringArray(["--marked-hull=off"]), "launch")
 	var plain: Dictionary = StakeDevices.make_offer("blood_shrine", 2, "health", run, _rng())
 	StakeDevices.take(plain, run, Vector3.ZERO)
 	_check("off marks nothing", is_equal_approx(run.max_hp, unmarked) and HullMark.held(run) == 0.0 and not run.trade_memory.has(HullMark.KEY),
@@ -84,7 +84,7 @@ func _run_checks() -> void:
 	_full(run)
 
 	# Flag on: the offer marks, says so, and the payment lowers max hull.
-	tuning.apply_args(PackedStringArray(["--marked-hull=on"]), "launch")
+	_applied = tuning.apply_args(PackedStringArray(["--marked-hull=on"]), "launch")
 	_check("flag on", tuning.option("marked_hull") == "on", "--marked-hull=on applies")
 	var o: Dictionary = StakeDevices.make_offer("trade_chest", 1, "health", run, _rng(), tuning.option("marked_hull") == "on")
 	var cost := float(o["cost"])

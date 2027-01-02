@@ -15,7 +15,7 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # What the menu entry of an older AppImage passes; a newer one passes nothing.
-const LAUNCHER := ["--heat=on", "--overtime=on", "--marked-hull=on", "--carry-core=on"]
+const LAUNCHER := ["--heat=on", "--overtime=on", "--marked-hull=on"]
 const FRAMES := 900
 const PROFILE := '{"version": 1, "planted": true}'
 const SETTINGS := '{"volumes": {"music": 0.31}}'
