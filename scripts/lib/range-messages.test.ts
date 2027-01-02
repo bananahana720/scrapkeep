@@ -4,12 +4,17 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { rangeCommits } from "./git.mjs";
+import { rangeCommits } from "./git.ts";
 
-function withLastCommitOnly(use) {
+interface ShallowFixture {
+  readonly cut: string;
+  readonly base: string;
+}
+
+function withLastCommitOnly(use: (fixture: ShallowFixture) => void): void {
   const dir = mkdtempSync(path.join(os.tmpdir(), "range-"));
   try {
-    const run = (cwd, ...args) =>
+    const run = (cwd: string, ...args: string[]): string =>
       execFileSync("git", ["-C", cwd, ...args], {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
@@ -20,7 +25,7 @@ function withLastCommitOnly(use) {
     run(full, "config", "user.name", "t");
     run(full, "config", "uploadpack.allowAnySHA1InWant", "true");
     run(full, "config", "uploadpack.allowFilter", "true");
-    const commit = (text) => run(full, "commit", "-q", "--allow-empty", "-m", text);
+    const commit = (text: string): string => run(full, "commit", "-q", "--allow-empty", "-m", text);
     commit("trunk");
     run(full, "switch", "-q", "-c", "work");
     for (const text of ["one\n\nNo-check: said first", "two", "three"]) commit(text);
@@ -38,7 +43,7 @@ function withLastCommitOnly(use) {
   }
 }
 
-test("the messages of every commit are read from a checkout that holds only the last", () =>
+test("the messages of every commit are read from a checkout that holds only the last", (): void =>
   withLastCommitOnly(({ cut, base }) => {
     const before = execFileSync(
       "git",
@@ -51,11 +56,11 @@ test("the messages of every commit are read from a checkout that holds only the 
       read.map(({ text }) => text.split("\n")[0]),
       ["three", "two", "one"],
     );
-    assert.match(read[2].text, /No-check: said first/);
-    assert.equal(typeof read[2].files, "object");
+    assert.match(read[2]?.text ?? "", /No-check: said first/);
+    assert.equal(typeof read[2]?.files, "object");
   }));
 
-test("commits that cannot be fetched stop the check instead of passing unread", () =>
+test("commits that cannot be fetched stop the check instead of passing unread", (): void =>
   withLastCommitOnly(({ cut, base }) => {
     assert.throws(() => rangeCommits(base, { cwd: cut, fetch: () => {} }), /unread/);
   }));

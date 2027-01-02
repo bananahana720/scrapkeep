@@ -8,7 +8,7 @@ import { REPO_ROOT, isMain, runPool as pool, writeJsonAtomic } from "./lib/cli.m
 import { gitOptional } from "./lib/git.mjs";
 import { godotStateEnv } from "./lib/godot-runtime.mjs";
 import { binary as GODOT } from "./sketch-smoke.mjs";
-import { claimState, settleState } from "./lib/run-state.mjs";
+import { claimState, settleState } from "./lib/run-state.ts";
 
 export const root = REPO_ROOT;
 const sketch = path.join(root, "sketches", "core-loop");

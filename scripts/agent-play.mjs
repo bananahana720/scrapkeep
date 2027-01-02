@@ -16,7 +16,7 @@ import {
 import { fps, parseInputs, placed } from "./lib/play-input.mjs";
 import { pictures, PendingFrame } from "./lib/play-movie.mjs";
 import { reach } from "./lib/play-reach.mjs";
-import { settleState } from "./lib/run-state.mjs";
+import { settleState } from "./lib/run-state.ts";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const help = `Play Scrapkeep offscreen with Godot and ffmpeg.

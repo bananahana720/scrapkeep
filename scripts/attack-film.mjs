@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { hasTrouble } from "./lib/run-state.mjs";
+import { hasTrouble } from "./lib/run-state.ts";
 import { isMain } from "./lib/cli.mjs";
 import { launch, played, root } from "./lib/play-runtime.mjs";
 

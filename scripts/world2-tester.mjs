@@ -13,7 +13,7 @@ import {
 import path from "node:path";
 import { isMain, parseCliArgs } from "./lib/cli.mjs";
 import { copySave, launch, local, savePath, userDir } from "./lib/play-runtime.mjs";
-import { OWNED_MARK, settleState } from "./lib/run-state.mjs";
+import { OWNED_MARK, settleState } from "./lib/run-state.ts";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 import {
   CHECKS,

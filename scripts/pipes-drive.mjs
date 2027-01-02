@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { godotStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
-import { claimState, settleState } from "./lib/run-state.mjs";
+import { claimState, settleState } from "./lib/run-state.ts";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const state = path.join(root, "artifacts/local/pipes-drive");

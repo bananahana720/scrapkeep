@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import path from "node:path";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { godotStateEnv, requireGodotBinary } from "./lib/godot-runtime.mjs";
-import { claimState, settleState } from "./lib/run-state.mjs";
+import { claimState, settleState } from "./lib/run-state.ts";
 
 const USAGE = `How a whole run is paced: dead air, crowds, kill times, income against prices, waits between upgrades.
   npm run sketch:pace-sim                                   50 runs for each player and luck, then the report

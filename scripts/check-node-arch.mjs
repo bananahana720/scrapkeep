@@ -10,6 +10,7 @@ import { lexJsLike } from "./token-diff.mjs";
 
 export const GODOT_RUNTIME_OWNERS = new Set([
   "scripts/lib/godot-runtime.mjs",
+  "scripts/lib/godot-runtime.ts",
   "scripts/godot-home.mjs",
 ]);
 
@@ -147,7 +148,11 @@ export const N10_TOP_LEVEL_AWAIT_BASELINE = Object.freeze({
   "scripts/roof-frames.mjs": 1,
 });
 
-const N11_EXEMPT = new Set(["scripts/lib/godot-runtime.mjs", ARCH_CHECKER_SELF]);
+const N11_EXEMPT = new Set([
+  "scripts/lib/godot-runtime.mjs",
+  "scripts/lib/godot-runtime.ts",
+  ARCH_CHECKER_SELF,
+]);
 const N11_LOCAL_HOME_RE = /\/(?:home|Users)\/[A-Za-z0-9._-]+/;
 const N11_STRING_KINDS = new Set(["STRING", "TEMPLATE_HEAD", "TEMPLATE_MID", "TEMPLATE_TAIL"]);
 
@@ -488,7 +493,7 @@ export function scanRuleN8Source(
       file: normalized,
       line: made.line,
       token: made.value,
-      detail: `${made.value}() gives the game a private folder (100 to 230 MB a run) and nothing here removes it; claimState before and settleState after the run (scripts/lib/run-state.mjs), or a row with the reason in N8_LEAVES_ITS_FOLDER`,
+      detail: `${made.value}() gives the game a private folder (100 to 230 MB a run) and nothing here removes it; claimState before and settleState after the run (scripts/lib/run-state.ts), or a row with the reason in N8_LEAVES_ITS_FOLDER`,
     },
   ];
 }

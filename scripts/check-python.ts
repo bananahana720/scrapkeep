@@ -4,10 +4,10 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
+import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.ts";
 import { execSyncTyped, formatProcessFailure } from "./lib/exec.ts";
-import { walkFiles } from "./lib/fs-walk.mjs";
-import { gitLines } from "./lib/git.mjs";
+import { walkFiles } from "./lib/fs-walk.ts";
+import { gitLines } from "./lib/git.ts";
 
 export const RUFF_P1_P5_RULES = "E9,F601,F631,F632,F701,F702,F706,F821,F822,F823";
 

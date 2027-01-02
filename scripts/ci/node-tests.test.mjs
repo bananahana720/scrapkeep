@@ -200,8 +200,11 @@ test("CLI skips empty shards without running bare node --test and fails closed o
       "scripts/ensure-node-modules.mjs",
       "scripts/stems-sync.mjs",
       "scripts/lib/git.mjs",
+      "scripts/lib/git.ts",
       "scripts/lib/cli.mjs",
+      "scripts/lib/cli.ts",
       "scripts/lib/fs-walk.mjs",
+      "scripts/lib/fs-walk.ts",
     ]) {
       const dst = path.join(tmp, rel);
       mkdirSync(path.dirname(dst), { recursive: true });
@@ -354,8 +357,11 @@ test("discoverCiTestFiles covers all repo tests minus exclusions without package
       "scripts/ensure-node-modules.mjs",
       "scripts/stems-sync.mjs",
       "scripts/lib/git.mjs",
+      "scripts/lib/git.ts",
       "scripts/lib/cli.mjs",
+      "scripts/lib/cli.ts",
       "scripts/lib/fs-walk.mjs",
+      "scripts/lib/fs-walk.ts",
     ]) {
       const dst = path.join(tmp, rel);
       mkdirSync(path.dirname(dst), { recursive: true });

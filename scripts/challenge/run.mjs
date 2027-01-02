@@ -47,7 +47,7 @@ import {
 } from "./lib.mjs";
 import { checkImportStamp, REIMPORT_HINT } from "../import-stamp.mjs";
 import { pool, runProcess as runGodotProc, stateEnv } from "./proc.mjs";
-import { claimState, KEEP_SWITCH, settleState } from "../lib/run-state.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "../lib/run-state.ts";
 
 const root = REPO_ROOT;
 const godot = configuredGodotBin();

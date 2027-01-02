@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { launch } from "./lib/play-runtime.mjs";
 import { CORES, enterQueue as startAnewWhenTurnComes } from "./lib/queue.mjs";
-import { settleState } from "./lib/run-state.mjs";
+import { settleState } from "./lib/run-state.ts";
 
 export const PARKS = [
   "park_dam",

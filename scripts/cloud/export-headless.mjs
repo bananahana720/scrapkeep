@@ -21,7 +21,7 @@ import {
   winProofLine,
   winProofTimeoutMs,
 } from "../sketch-export.mjs";
-import { claimState, settleState } from "../lib/run-state.mjs";
+import { claimState, settleState } from "../lib/run-state.ts";
 
 const root = REPO_ROOT;
 const sketch = "sketches/core-loop";

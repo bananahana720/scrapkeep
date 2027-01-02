@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { buildGodotLaunchSpec, hardenGamescopeLaunch } from "../dev-console.mjs";
 import { buildGodotStateEnv, ensureGodotStateDirs, requireGodotBinary } from "./godot-runtime.mjs";
-import { claimState } from "./run-state.mjs";
+import { claimState } from "./run-state.ts";
 
 export const root = path.resolve(import.meta.dirname, "../..");
 export const local = path.join(root, "artifacts/local/first-player");

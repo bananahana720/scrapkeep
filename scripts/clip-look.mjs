@@ -8,7 +8,7 @@ import { readGlb } from "./lib/glb-motion.mjs";
 import { moments as keyTimes } from "./lib/motion-measure.mjs";
 import { launch, played } from "./lib/play-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
-import { hasTrouble, settleState } from "./lib/run-state.mjs";
+import { hasTrouble, settleState } from "./lib/run-state.ts";
 
 const HELP = `Look at one clip of one model slowly, from the front.
 

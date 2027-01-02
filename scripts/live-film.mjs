@@ -14,7 +14,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { copySave, savePath, userDir, launch } from "./lib/play-runtime.mjs";
 import { checkRenderLog } from "./lib/render-errors.mjs";
-import { KEEP_SWITCH, settleState } from "./lib/run-state.mjs";
+import { KEEP_SWITCH, settleState } from "./lib/run-state.ts";
 import { privateSink } from "./lib/film-sink.mjs";
 import { botFinished, STALL_SECONDS, stallWatch } from "./lib/film-stall.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";

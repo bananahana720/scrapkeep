@@ -67,10 +67,17 @@ jobs:
           sparse-checkout: |
             scripts/ci
             scripts/lib/cli.mjs
+            scripts/lib/cli.ts
             scripts/lib/git.mjs
+            scripts/lib/git.ts
           sparse-checkout-cone-mode: false
           fetch-tags: false
           persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
 
       # The event can be older than the state: a push and "ready for review" right after it, or an hour in the queue.
       - name: Ask whether the pull request is a draft now
@@ -298,7 +305,9 @@ jobs:
             /scripts/motion-known.json
             /scripts/motion-limits.json
             /scripts/lib/cli.mjs
+            /scripts/lib/cli.ts
             /scripts/lib/fs-walk.mjs
+            /scripts/lib/fs-walk.ts
             /scripts/lib/glb-motion.mjs
             /scripts/lib/motion-against.mjs
             /scripts/lib/motion-measure.mjs
@@ -828,9 +837,15 @@ jobs:
           sparse-checkout: |
             scripts/ci/gate.mjs
             scripts/lib/cli.mjs
+            scripts/lib/cli.ts
           sparse-checkout-cone-mode: false
           fetch-tags: false
           persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Require every job this run needed
         env:

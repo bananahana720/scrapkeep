@@ -3,7 +3,7 @@ import { readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { launch, root } from "./lib/play-runtime.mjs";
-import { settleState } from "./lib/run-state.mjs";
+import { settleState } from "./lib/run-state.ts";
 
 const help = `Play one row of the yard without a picture and print what happened.
 The yard is a flat test ground with one pack on it. Rows are in sketches/core-loop/src/dev/yard_table.gd.

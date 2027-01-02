@@ -5,7 +5,7 @@ import path from "node:path";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { CLOUD_LINUX_GODOT, godotStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
-import { claimState, hasTrouble, KEEP_SWITCH, settleState } from "./lib/run-state.mjs";
+import { claimState, hasTrouble, KEEP_SWITCH, settleState } from "./lib/run-state.ts";
 
 const root = REPO_ROOT;
 const sketch = path.join(root, "sketches/core-loop");
