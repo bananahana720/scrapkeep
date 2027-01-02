@@ -7,7 +7,7 @@ extends "res://tools/horde_cost.gd"
 
 const SLOW_MS := 50.0
 const WARM_PATIENCE_S := 120.0
-const KINDS_SHOWN := 8
+const KINDS_SHOWN := 12
 const PIPES := [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE,
 	Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]
 
@@ -73,12 +73,13 @@ func _on_picture() -> void:
 	if _last > 0 and now - _last >= SLOW_MS * 1000.0:
 		_slow += 1
 		var names := _hung.keys()
-		names.sort_custom(func(a, b) -> bool: return _hung[a] > _hung[b])
+		# A file says more than a kind of node.
+		names.sort_custom(func(a, b) -> bool: return _hung[a] > _hung[b] if a.contains(".") == b.contains(".") else a.contains("."))
 		var shown := names.slice(0, KINDS_SHOWN).map(func(key) -> String: return "%s %d" % [key, _hung[key]])
 		var rhythm = _game.world.director.rhythm
-		print("FIRST %.2f s: %.0f ms, drawing %.0f on the processor, %s, %d living, warm-up %s, compiled canvas/mesh/surface/draw/special %s, hung up %s" % [
+		print("FIRST %.2f s: %.0f ms, drawing %.0f on the processor, %s, %d came, %d living, warm-up %s, compiled canvas/mesh/surface/draw/special %s, hung up %s" % [
 			(now - _began) / 1e6, (now - _last) / 1000.0, RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid())
-			+ RenderingServer.get_frame_setup_time_cpu(), Rhythm.Phase.keys()[rhythm.phase], _packs().size(), "done" if _warmed() else "NOT done",
+			+ RenderingServer.get_frame_setup_time_cpu(), Rhythm.Phase.keys()[rhythm.phase], _came.size(), _packs().size(), "done" if _warmed() else "NOT done",
 			made, ", ".join(shown)])
 	_last = now
 	_hung.clear()
