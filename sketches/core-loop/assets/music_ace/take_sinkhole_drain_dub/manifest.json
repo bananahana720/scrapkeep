@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-sinkhole-drain-dub-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-sinkhole-drain-dub-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_sinkhole_drain_dub.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-sinkhole-drain-dub-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_sinkhole_drain_dub.wav",
    "bpm_before": 88.0,
    "bpm_after": 88.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_drain_dub/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_drain_dub/drums.wav",
      "sha256": "a9972ea768dabe65fa35da393e5fdfcd5045a0bfe5b12d55c2d5c628790cf548"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_drain_dub/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_drain_dub/bass.wav",
      "sha256": "9d70faaabe82dfc7565f01737cbf6676f4e7da5c5a65001189f3bc292537503b"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_drain_dub/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_drain_dub/other.wav",
      "sha256": "ed0bf3fd8ea47b3978a2a7f679c76be6dba9e3d8b53d073ca22add8747acfac4"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_drain_dub/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_sinkhole_drain_dub/vocals.wav",
      "sha256": "dae79be0d0417b314c42aedba2cf869421ae7bb47c2e4d58daf084ec129bc065"
     }
    },

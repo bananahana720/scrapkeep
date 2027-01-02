@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const MUSIC_ACE_DIR = path.join(REPO_ROOT, "sketches", "core-loop", "assets", "music_ace");
 const DEFAULT_OUT_DIR = path.join(REPO_ROOT, "artifacts", "local", "lyria-work");
-const DEFAULT_SSH_HOST = "ahana";
+const DEFAULT_SSH_HOST = process.env.SCRAPKEEP_SSH_HOST || "render-host";
 const DEFAULT_REMOTE_ROOT = "~/Projects/scrapkeep-alpha-cut";
 const REMOTE_PYTHON = "~/.local/share/ACE-Step-1.5/.venv/bin/python";
 const REMOTE_DEMUCS = "~/.local/share/demucs-venv/bin/demucs";
@@ -127,7 +127,7 @@ export function usageText() {
     "  --reuse-raw           Reuse existing stage1_analysis.json and lyria_raw audio in out-dir",
     "  --ref-dir <dir>       Local directory holding reference .ogg stems",
     "  --out-dir <dir>       Work directory (default: artifacts/local/lyria-work)",
-    "  --ssh-host <host>     Remote GPU/mastering host (default: ahana)",
+    "  --ssh-host <host>     Remote GPU/mastering host (default: SCRAPKEEP_SSH_HOST)",
     "  --remote-root <dir>   Remote repo root on ssh-host",
     "  --api-key <key>       Explicit Gemini API key (otherwise strips GEMINI_API_KEY for keyring)",
     "  --max-attempts <n>    Max Lyria generation attempts per pack (default: 3)",

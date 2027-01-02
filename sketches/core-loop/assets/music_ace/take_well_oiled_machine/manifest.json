@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-well-oiled-machine-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-well-oiled-machine-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_well_oiled_machine.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-well-oiled-machine-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_well_oiled_machine.wav",
    "bpm_before": 172.98,
    "bpm_after": 172.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_well_oiled_machine/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_well_oiled_machine/drums.wav",
      "sha256": "64d1d66c5bed4029b712d06fb4df61f51808dafc871a06defc86d4989d4bfdae"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_well_oiled_machine/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_well_oiled_machine/bass.wav",
      "sha256": "47abfc98a460e27a4c4968c2203a5cf6b66de019e6cff0ede819ed3d5689f0a1"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_well_oiled_machine/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_well_oiled_machine/other.wav",
      "sha256": "6e96edea6779f75e0920a15fe4078d6b905db883527f2998a3650600c499c8c4"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_well_oiled_machine/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_well_oiled_machine/vocals.wav",
      "sha256": "c55e93916661b5ca6eec82d9fabf670c11588c6094a4ac5beac1200df206aae0"
     }
    },

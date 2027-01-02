@@ -804,11 +804,11 @@ test("nextStepLine points at sketch:appimage and the launcher check", () => {
 
 test("resolveExportTemplate checks XDG_DATA_HOME first and falls back to homedir/.local/share", () => {
   const xdgPath = path.join("/xdg-data", EXPORT_TEMPLATE_REL);
-  const homePath = path.join("/home/andrew/.local/share", EXPORT_TEMPLATE_REL);
+  const homePath = path.join("/home/someone/.local/share", EXPORT_TEMPLATE_REL);
   assert.equal(
     resolveExportTemplate({
       env: { XDG_DATA_HOME: "/xdg-data" },
-      home: "/home/andrew",
+      home: "/home/someone",
       exists: (p) => p === xdgPath || p === homePath,
     }),
     xdgPath,
@@ -816,7 +816,7 @@ test("resolveExportTemplate checks XDG_DATA_HOME first and falls back to homedir
   assert.equal(
     resolveExportTemplate({
       env: { XDG_DATA_HOME: "/xdg-data" },
-      home: "/home/andrew",
+      home: "/home/someone",
       exists: (p) => p === homePath,
     }),
     homePath,
@@ -824,7 +824,7 @@ test("resolveExportTemplate checks XDG_DATA_HOME first and falls back to homedir
   assert.equal(
     resolveExportTemplate({
       env: {},
-      home: "/home/andrew",
+      home: "/home/someone",
       exists: (p) => p === homePath,
     }),
     homePath,
@@ -832,7 +832,7 @@ test("resolveExportTemplate checks XDG_DATA_HOME first and falls back to homedir
   assert.equal(
     resolveExportTemplate({
       env: { XDG_DATA_HOME: "/xdg-data" },
-      home: "/home/andrew",
+      home: "/home/someone",
       exists: () => false,
     }),
     null,
