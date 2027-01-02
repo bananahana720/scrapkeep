@@ -3,6 +3,7 @@ extends RefCounted
 
 const FrameSplit := preload("res://tools/frame_split.gd")
 const SignalTimer := preload("res://tools/signal_timer.gd")
+const ParkProps := preload("res://src/presentation/park_props.gd")
 
 const SLOW_MS := 25.0
 const TOP_SOURCES := 6
@@ -149,9 +150,11 @@ func _read_counts() -> Array:
 
 # What the park's props did in this picture, step by step with its time.
 func _prop_steps() -> PackedStringArray:
-	var presentation = _game.presentation
-	var props = presentation.get("park_props") if is_instance_valid(presentation) else null
-	if not is_instance_valid(props) or props.last_process_frame != Engine.get_process_frames():
+	var presentation: Node = _game.get("presentation")
+	if presentation == null:
+		return PackedStringArray()
+	var props: ParkProps = presentation.get("park_props")
+	if props == null or props.last_process_frame != Engine.get_process_frames():
 		return PackedStringArray()
 	return props.last_steps
 
