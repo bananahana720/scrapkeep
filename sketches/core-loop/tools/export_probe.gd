@@ -53,8 +53,8 @@ func _sounds() -> void:
 
 func _tables() -> void:
 	var tables := ContentRegistry.snapshot()
-	for name: String in tables:
-		print("PROBE table %s %s" % [name, JSON.stringify(tables[name], "", true, true).sha256_text()])
+	for table: String in tables:
+		print("PROBE table %s %s" % [table, JSON.stringify(tables[table], "", true, true).sha256_text()])
 
 
 # A resource the source opens must open here. Scripts that the presets leave out are named by the pack check.
@@ -65,12 +65,12 @@ func _loads() -> void:
 		var folder: String = folders.pop_back()
 		if folder in SKIPPED:
 			continue
-		for name in ResourceLoader.list_directory(folder):
-			if name.ends_with("/"):
-				folders.append(folder.path_join(name.trim_suffix("/")))
-			elif name.get_extension() in ["gd", "tres", "res", "tscn", "gdshader"]:
-				var kind := name.get_extension()
-				var path := folder.path_join(name)
+		for file in ResourceLoader.list_directory(folder):
+			if file.ends_with("/"):
+				folders.append(folder.path_join(file.trim_suffix("/")))
+			elif file.get_extension() in ["gd", "tres", "res", "tscn", "gdshader"]:
+				var kind := file.get_extension()
+				var path := folder.path_join(file)
 				var opened := load(path)
 				if opened == null or (opened is GDScript and not (opened as GDScript).can_instantiate() and not (opened as GDScript).is_abstract()):
 					print("PROBE unopened %s" % path)
@@ -93,21 +93,23 @@ func _engine() -> void:
 # Camp is opened and each of its stations pressed, as a player does, and every text on the screen counts its lines.
 func _camp() -> void:
 	for frame in 3000:
-		if game.flow.state == game.flow.TITLE and game.gameplay_ready():
+		if game.call("gameplay_ready"):
 			break
 		await get_tree().process_frame
+	var screens: Node = game.get("screens")
+	var hub: Node = game.get("camp_hub")
+	var player: Node = game.get("player")
 	for frame in 3000:
-		if game.screens.walk_live():
+		if screens.call("walk_live"):
 			break
 		if frame % 60 == 0:
-			game.screens.toggle_camp()
+			var _opened: Variant = screens.call("toggle_camp")
 		await get_tree().process_frame
-	print("PROBE camp open %s" % game.screens.walk_live())
-	var hub: Node = game.camp_hub
+	print("PROBE camp open %s" % screens.call("walk_live"))
 	for id: String in hub.call("zone_ids"):
 		if id == "gate":  # It leaves Camp for a run.
 			continue
-		game.player.reset_to(hub.call("zone_position", id))
+		var _moved: Variant = player.call("reset_to", hub.call("zone_position", id))
 		for step in 30:
 			await get_tree().physics_frame
 		var pressed: bool = hub.call("press_station", id)
@@ -115,7 +117,7 @@ func _camp() -> void:
 			await get_tree().process_frame
 		print("PROBE camp %s pressed %s, texts %s" % [id, pressed, _texts()])
 		for tries in 5:
-			if game.screens.walk_live():
+			if screens.call("walk_live"):
 				break
 			_escape()
 			for frame in 20:
