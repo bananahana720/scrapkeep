@@ -70,7 +70,7 @@ func _stranded(hz: int) -> void:
 	heavy.setup(ball, land, yard, func() -> bool: return true, 1.0)
 	for i in 3:
 		await physics_frame
-	_t.check("%d Hz: with no edge in reach it is stranded" % hz, heavy.beached)
+	var _stranded := _t.check("%d Hz: with no edge in reach it is stranded" % hz, heavy.beached)
 	var most := 0
 	var all := {}
 	land.farthest = 0.0
@@ -81,8 +81,8 @@ func _stranded(hz: int) -> void:
 		await physics_frame
 		most = maxi(most, land.looked.size())
 		all.merge(land.looked)
-	_t.check("%d Hz: stranded, it looks in two directions a step at most" % hz, most <= 2, "%d" % most)
-	_t.check("%d Hz: and still looks all the way round" % hz, all.size() == IslandEdge.DIRECTIONS
+	var _few := _t.check("%d Hz: stranded, it looks in two directions a step at most" % hz, most <= 2, "%d" % most)
+	var _round := _t.check("%d Hz: and still looks all the way round" % hz, all.size() == IslandEdge.DIRECTIONS
 		and land.farthest > BallastHeavy.SEEK - IslandEdge.STEP * 2.0, "%d directions, %.1f m" % [all.size(), land.farthest])
 	yard.free()
 
@@ -103,5 +103,5 @@ func _in_parts() -> void:
 			edges += int(not whole.is_empty())
 			none += int(whole.is_empty())
 			wrong += int(found != whole)
-	_t.check("a look in parts finds the edge a whole one finds", wrong == 0 and edges > 20 and none > 20,
+	var _same := _t.check("a look in parts finds the edge a whole one finds", wrong == 0 and edges > 20 and none > 20,
 		"%d wrong of %d with an edge and %d without" % [wrong, edges, none])
