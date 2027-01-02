@@ -270,9 +270,11 @@ func shades(box: AABB) -> bool:
 ## Moves what the roof shades for good to the layer the sun casts no shadow for. Hand it only what stands still, and
 ## never the ground or the roof, which are what does the shading.
 func shade(views: Array[Node]) -> void:
-	for found in views:
-		var view := found as GeometryInstance3D
-		if view != null and is_instance_valid(view) and view.layers == 1 \
+	for i in views.size():
+		if not is_instance_valid(views[i]):
+			continue
+		var view := views[i] as GeometryInstance3D
+		if view != null and view.layers == 1 \
 				and view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON \
 				and shades(view.global_transform * view.get_aabb()):
 			view.layers = ROOFED
