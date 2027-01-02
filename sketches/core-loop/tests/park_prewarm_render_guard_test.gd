@@ -56,14 +56,14 @@ func _run() -> void:
 	# 1. Unowned ParkRender2 is prewarmed without activating shader_override_enabled or visibility.
 	var stats1: Dictionary = ParkTerrain.prewarm_stats()
 	_t.check("Stage 1 ParkRender1 activates slickrock override",
-		r1.visible and r1.material.shader_override_enabled and r1.material.shader_override != null
-		and r1.material.shader_override.code.count(SLICKROCK.code) == 1)
+		r1.visible and r1.material.shader_override_enabled and _paint(r1) != null
+		and _paint(r1).code.count(SLICKROCK.code) == 1)
 	_t.check("Stage 1 unowned ParkRender2 stays hidden with shader_override_enabled false",
 		not r2.visible and not r2.material.shader_override_enabled)
 	_t.check("Stage 1 prewarm assigns cached canyon Shader to unowned ParkRender2",
-		r2.material.shader_override != null and not is_same(r2.material.shader_override, r1.material.shader_override)
-		and r2.material.shader_override.code.count(CANYON.code) == 1,
-		"r2=%s r1=%s" % [r2.material.shader_override, r1.material.shader_override])
+		_paint(r2) != null and not is_same(_paint(r2), _paint(r1))
+		and _paint(r2).code.count(CANYON.code) == 1,
+		"r2=%s r1=%s" % [_paint(r2), _paint(r1)])
 	_t.eq("Stage 1 prewarm compiles one override per distinct bank shader", int(stats1["override_shaders"]), 2)
 	_t.check("Stage 1 prewarm caches floor textures and binds shared shader RID",
 		int(stats1["warm_textures"]) >= 2 and int(stats1["shared_shader_binds"]) >= 1, str(stats1))
@@ -71,27 +71,27 @@ func _run() -> void:
 		r1.assets != null and r2.assets != null and r1.assets != r2.assets)
 
 	# 2. Claiming Stage 2 reuses the Flume's cached override Shader and binds its shared RID.
-	var warm_shader: Shader = r2.material.shader_override
-	var s1_shader: Shader = r1.material.shader_override
+	var warm_shader: Shader = _paint(r2)
+	var s1_shader: Shader = _paint(r1)
 	var binds_before_s2 := int(stats1["shared_shader_binds"])
 	terrain.prepare(2)
 	terrain.use(2)
 	await process_frame
 	var stats2: Dictionary = ParkTerrain.prewarm_stats()
 	_t.check("Stage 2 ParkRender2 activates canyon using the exact prewarmed Shader resource",
-		r2.visible and r2.material.shader_override_enabled and is_same(r2.material.shader_override, warm_shader))
+		r2.visible and r2.material.shader_override_enabled and is_same(_paint(r2), warm_shader))
 	_t.eq("Stage 2 adds 0 new override shaders to cache", int(stats2["override_shaders"]), int(stats1["override_shaders"]))
 	_t.check("Stage 2 binds the shared compiled Shader RID on ParkRender2",
 		int(stats2["shared_shader_binds"]) > binds_before_s2, "%d -> %d" % [binds_before_s2, int(stats2["shared_shader_binds"])])
-	_t.eq("Stage 2 shader carries canyon exactly once", r2.material.shader_override.code.count(CANYON.code), 1)
-	_t.check("Stage 2 shader compiles with uniforms", not r2.material.shader_override.get_shader_uniform_list().is_empty())
+	_t.eq("Stage 2 shader carries canyon exactly once", _paint(r2).code.count(CANYON.code), 1)
+	_t.check("Stage 2 shader compiles with uniforms", not _paint(r2).get_shader_uniform_list().is_empty())
 
 	# 3. World transitions (Pit -> Sinkhole -> Islands -> Crown -> Flume) keep cached shaders immutable and reusable.
 	terrain.prepare(3)
 	terrain.use(3)
 	await process_frame
 	var r_pit: Node3D = terrain.park_ground(3).terrain3d
-	var pit_shader: Shader = r_pit.material.shader_override
+	var pit_shader: Shader = _paint(r_pit)
 	_t.check("Stage 3 Pit gets its own immutable STRATA shader without mutating SLICKROCK shader",
 		r_pit.material.shader_override_enabled and not is_same(pit_shader, s1_shader)
 		and pit_shader.code.count(STRATA.code) == 1
@@ -101,7 +101,7 @@ func _run() -> void:
 	terrain.use(4)
 	await process_frame
 	var r_sink: Node3D = terrain.park_ground(4).terrain3d
-	var sink_shader: Shader = r_sink.material.shader_override
+	var sink_shader: Shader = _paint(r_sink)
 	_t.check("Stage 4 Sinkhole gets its own immutable BASALT shader",
 		r_sink.material.shader_override_enabled and sink_shader.code.count(BASALT.code) == 1
 		and not is_same(sink_shader, s1_shader) and not is_same(sink_shader, pit_shader))
@@ -110,7 +110,7 @@ func _run() -> void:
 	terrain.use(5)
 	await process_frame
 	var r_decks: Node3D = terrain.park_ground(5).terrain3d
-	var deck_shader: Shader = r_decks.material.shader_override
+	var deck_shader: Shader = _paint(r_decks)
 	_t.check("Stage 5 Islands gets its own immutable granite shader",
 		r_decks.material.shader_override_enabled and deck_shader.code.count(GRANITE.code) == 1
 		and not is_same(deck_shader, s1_shader) and not is_same(deck_shader, sink_shader)
@@ -123,8 +123,8 @@ func _run() -> void:
 	await process_frame
 	var r_sky: Node3D = terrain.park_ground(6).terrain3d
 	_t.check("Stage 6 Crown reuses the Islands' cached granite shader with 0 new cache entries",
-		r_sky.material.shader_override_enabled and is_same(r_sky.material.shader_override, deck_shader)
-		and r_sky.material.shader_override.code.count(GRANITE.code) == 1
+		r_sky.material.shader_override_enabled and is_same(_paint(r_sky), deck_shader)
+		and _paint(r_sky).code.count(GRANITE.code) == 1
 		and int(ParkTerrain.prewarm_stats()["override_shaders"]) == count_before_crown)
 
 	var count_before_return := int(ParkTerrain.prewarm_stats()["override_shaders"])
@@ -133,17 +133,20 @@ func _run() -> void:
 	await process_frame
 	var r_back: Node3D = terrain.park_ground(2).terrain3d
 	_t.check("Returning to Stage 2 reuses cached canyon shader with 0 new cache entries",
-		r_back.material.shader_override_enabled and is_same(r_back.material.shader_override, warm_shader)
+		r_back.material.shader_override_enabled and is_same(_paint(r_back), warm_shader)
 		and int(ParkTerrain.prewarm_stats()["override_shaders"]) == count_before_return)
 
-	# Terrain3D compiles the shader it has five times as it takes new looks: 0.25 s with the real one.
+	# Terrain3D compiles a copy of the shader it has each time it takes new looks, and the paint of a park takes it a tenth
+	# of a second. So it never gets to see that one.
 	@warning_ignore_start("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 	var spare: Node3D = ParkTerrain.make_render(w, "Spare", String(terrain.maps[0].title))
-	var stood_in: Array[bool] = []
-	spare.assets_changed.connect(func() -> void: stood_in.append(spare.material.shader_override.code.length() < 100))
+	var held: Array[String] = []
+	spare.assets_changed.connect(func() -> void: held.append(spare.material.shader_override.code))
 	ParkTerrain.dress_floor(spare, String(terrain.maps[2].title))
-	_t.eq("it holds an empty shader while it takes them", stood_in, [true] as Array[bool])
-	_t.check("and the park's own shader after", is_same(spare.material.shader_override, pit_shader) and spare.material.shader_override_enabled)
+	held.append(spare.material.shader_override.code)
+	_t.check("Terrain3D holds no paint while it takes new looks, nor after", held.size() == 2
+		and held.all(func(code: String) -> bool: return code.contains("uniform") and not code.contains("fragment")), str(held))
+	_t.check("and the floor wears the park's own", is_same(_paint(spare), pit_shader) and spare.material.shader_override_enabled)
 
 	@warning_ignore_restore("return_value_discarded", "unsafe_method_access", "unsafe_property_access")
 
@@ -159,3 +162,12 @@ func _run() -> void:
 
 	await process_frame
 	quit(_t.verdict())
+
+
+# What paints the floor: Terrain3D itself only holds a shader that names the values.
+@warning_ignore("unsafe_property_access")
+func _paint(render: Node3D) -> Shader:
+	var material: Object = render.material
+	@warning_ignore("unsafe_property_access")
+	var named: Shader = material.shader_override
+	return named.get_meta(ParkTerrain.PAINTER)

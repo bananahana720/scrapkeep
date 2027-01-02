@@ -97,7 +97,8 @@ func _run() -> void:
 			var ground: Array = grounds[loaded.get(node, 1)]
 			_check_node(node, ground[0], ground[1], label)
 			var material: Object = node.material
-			var shader: Shader = material.shader_override
+			var named: Shader = material.shader_override
+			var shader: Shader = named.get_meta(ParkTerrain.PAINTER, null) if named != null else null
 			var active: bool = shader != null and material.shader_override_enabled
 			var passes := shader.code.count(SLICKROCK.code) if active else 0
 			t.eq(label + " applies slickrock once in the Dam", passes, 1 if loaded.get(node) == 1 else 0)

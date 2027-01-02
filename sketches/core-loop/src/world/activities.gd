@@ -273,6 +273,9 @@ var stage_modifier := {}
 var _mark_pools := {}
 var _prep := {}
 static var _shared_graphs := {}
+# What a worker has read and worked out, until somebody asks for it.
+static var _graphs_ahead := {}
+static var _ahead_lock := Mutex.new()
 var last_entry_usec := 0
 var last_entry_steps := PackedStringArray()
 var _ahead := {}
@@ -561,17 +564,34 @@ static func graph_path(map_id: String) -> String:
 
 static func shared_graph(path: String) -> Variant:
 	if not _shared_graphs.has(path):
-		_shared_graphs[path] = ParkGraph.read(path) if FileAccess.file_exists(path) else null
+		var ahead := _take_ahead(path)
+		if ahead == null and FileAccess.file_exists(path):
+			ahead = ParkGraph.read(path)
+		_shared_graphs[path] = ahead
 	return _shared_graphs[path]
 
 
+static func reset_for_tests() -> void:
+	_ahead_lock = Mutex.new()
+	_graphs_ahead = {}
+
+
+static func _take_ahead(path: String) -> ParkGraph:
+	_ahead_lock.lock()
+	var graph: ParkGraph = _graphs_ahead.get(path)
+	var _had := _graphs_ahead.erase(path)
+	_ahead_lock.unlock()
+	return graph
+
+
 static func _adopt_graph(path: String, graph) -> void:
+	var _left := _take_ahead(path)
 	if graph == null:
 		return
 	var played: ParkGraph = _shared_graphs.get(path)
 	if played == null:
 		_shared_graphs[path] = graph
-	else:
+	elif played != graph:
 		# Somebody read the park before the worker was done, and holds on to that reading.
 		SideEnds.hand_over(graph, played)
 
@@ -585,7 +605,7 @@ func _prepare_map(map) -> void:
 	var rows := map_rows(map)
 	var out := {}
 	var path := graph_path(id)
-	_prep[id] = {"task": WorkerThreadPool.add_task(_prepare_data_task.bind(path, rows, true, out), false, "activities prep " + id), "out": out}
+	_prep[id] = {"task": WorkerThreadPool.add_task(prepare_ahead.bind(path, rows, true, out), false, "activities prep " + id), "out": out}
 	load("res://src/world/director.gd").prepare_park(id)
 
 
@@ -594,8 +614,11 @@ static func map_rows(map) -> Dictionary:
 	return {"park": map.park.duplicate(true), "activity_sites": map.activity_sites.duplicate(true), "play_rect": map.play_rect, "scrap_trail": map.scrap_trail.duplicate(true)}
 
 
-static func _prepare_data_task(path: String, rows: Dictionary, layout: bool, out: Dictionary) -> void:
+static func prepare_ahead(path: String, rows: Dictionary, layout: bool, out: Dictionary) -> void:
 	out.merge(prepare_data(path, rows, layout))
+	_ahead_lock.lock()
+	_graphs_ahead[path] = out.graph
+	_ahead_lock.unlock()
 
 
 static func prepare_data(path: String, map, layout: bool) -> Dictionary:

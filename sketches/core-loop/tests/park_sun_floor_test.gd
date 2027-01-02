@@ -42,7 +42,9 @@ func _run() -> void:
 		terrain.use(stage)
 		await process_frame
 		var material: Object = terrain.park_ground(stage).terrain3d.material
-		var code: String = material.shader_override.code if material.shader_override_enabled else ""
+		var named: Shader = material.shader_override
+		var paint: Shader = named.get_meta(ParkTerrain.PAINTER)
+		var code: String = paint.code if material.shader_override_enabled else ""
 		_t.check("stage %d floor is drawn farther from the sun in its shadow pass only" % stage,
 			code.count(INCLUDE) == 1 and code.count(CALL) == 1
 			and code.contains(ParkTerrain.FLOOR_PLACED + "\n\tif (IN_SHADOW_PASS) VERTEX.z -= " + CALL + ";"),

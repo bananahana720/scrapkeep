@@ -94,7 +94,7 @@ static func reset_for_tests() -> void:
 	build_tasks = maxi(1, OS.get_processor_count() / 2)
 	_generated_shader_code = ""
 	_override_shaders.clear()
-	_stand_in = null
+	_value_names.clear()
 	_loose_materials.clear()
 	_square_shaders.clear()
 	_warm_textures.clear()
@@ -256,38 +256,57 @@ static func _paint_of(banks: ShaderInclude) -> String:
 ## do without that ground: such a park gets the plain slot material.
 static func loose_ground_material(id: String) -> ShaderMaterial:
 	var banks := _banks_of(FLOOR_PATCHES.get(id, {}))
-	if banks == null:
-		return Palette.ground_material()
-	# It only paints what the coarse far ground bridges.
-	var paint := banks.code.replace(FAR_WALLS, "")
-	if paint.contains("_height_maps"):
+	var code := _loose_code(banks)
+	if code.is_empty():
 		return Palette.ground_material()
 	if not _loose_materials.has(banks):
-		var mat := ShaderMaterial.new()
-		mat.shader = Shader.new()
-		mat.shader.code = LOOSE_GROUND % [_paint_of(banks), paint]
-		# As dress_floor gives it to the ground round it.
-		mat.set_shader_parameter("noise_texture", EROSION_TILE)
-		_loose_materials[banks] = mat
+		_loose_materials[banks] = _loose_material(_shader_of(code))
 	return _loose_materials[banks]
+
+
+static func _loose_code(banks: ShaderInclude) -> String:
+	if banks == null:
+		return ""
+	# It only paints what the coarse far ground bridges.
+	var paint := banks.code.replace(FAR_WALLS, "")
+	return "" if paint.contains("_height_maps") else LOOSE_GROUND % [_paint_of(banks), paint]
+
+
+static func _shader_of(code: String) -> Shader:
+	var shader := Shader.new()
+	shader.code = code
+	return shader
+
+
+# With the erosion that dress_floor gives to the ground round it.
+static func _loose_material(shader: Shader) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("noise_texture", EROSION_TILE)
+	return mat
 
 
 # The paint of the ground for squares that a mesh draws in its place, with the same cuts. Null where the ground of this
 # park has no paint of its own: there it is drawn whole.
 static func _square_material(id: String) -> ShaderMaterial:
-	var loose := loose_ground_material(id)
-	if not loose.shader.code.contains(LOOSE_CUT):
+	var shader := _square_shader(id)
+	if shader == null:
 		return null
-	var mat: ShaderMaterial = loose.duplicate()
-	if not _square_shaders.has(loose.shader):
-		var shader := Shader.new()
-		var code := loose.shader.code.replace(LOOSE_CUT, LOOSE_CUT + GROUND_CUTS)
-		shader.code = code.insert(code.find("void vertex()"), GROUND_CUTS_NEED)
-		_square_shaders[loose.shader] = shader
-	mat.shader = _square_shaders[loose.shader]
+	var mat := _loose_material(shader)
 	mat.set_shader_parameter("cliff_mask", CliffSkin.mask(id) if CliffSkin.has_bake(id) else null)
 	mat.set_shader_parameter("lining_cover", CliffSkin.linings(id))
 	return mat
+
+
+static func _square_shader(id: String) -> Shader:
+	var banks := _banks_of(FLOOR_PATCHES.get(id, {}))
+	if not _square_shaders.has(banks):
+		var code := _loose_code(banks)
+		if code.is_empty():
+			return null
+		code = code.replace(LOOSE_CUT, LOOSE_CUT + GROUND_CUTS)
+		_square_shaders[banks] = _shader_of(code.insert(code.find("void vertex()"), GROUND_CUTS_NEED))
+	return _square_shaders[banks]
 
 
 static func overlay_material(finish: String) -> ShaderMaterial:
@@ -548,10 +567,17 @@ const LOOSE_CUT := "	// What is left out\n"
 static var _patch_noise: Texture2D
 static var _generated_shader_code := ""
 static var _override_shaders: Dictionary = {}
-static var _stand_in: Shader
+# For each shader that paints a floor, the one that only names its values.
+static var _value_names: Dictionary[Shader, Shader] = {}
+# On such a shader the one that paints.
+const PAINTER := &"painter"
+const VALUE_WORDS := {TYPE_BOOL: "bool", TYPE_INT: "int", TYPE_FLOAT: "float", TYPE_VECTOR2: "vec2", TYPE_VECTOR3: "vec3",
+	TYPE_VECTOR4: "vec4", TYPE_COLOR: "vec4", TYPE_OBJECT: "sampler2D"}
+# Terrain3D makes a noise of its own for a shader that names this one.
+const NOISE := "noise_texture"
 static var _loose_materials: Dictionary = {}
 # By the shader of the loose ground that each is made from.
-static var _square_shaders: Dictionary[Shader, Shader] = {}
+static var _square_shaders: Dictionary[ShaderInclude, Shader] = {}
 static var _warm_textures: Dictionary = {}
 static var _shared_shader_binds := 0
 
@@ -590,7 +616,10 @@ static func dress_secret(root: Node) -> void:
 # Everything a park's ground is painted with, before that park is begun.
 static func dress_ahead(render: Node3D, id: String) -> void:
 	dress_floor(render, id)
-	var _look := _square_material(id)
+	var squares := _square_shader(id)
+	if squares != null:
+		# Only whoever asks for it has it compiled.
+		var _rid := squares.get_rid()
 
 
 static func dress_floor(render: Node3D, id: String) -> void:
@@ -604,25 +633,21 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	var material: Object = render.material
 	var banks := _banks_of(row)
 	var shader := _override_shader(material, banks, true) if banks != null else null
+	# First, because new looks make Terrain3D compile its shader again.
+	if shader != null:
+		_name_values(material, shader)
+		@warning_ignore("unsafe_property_access")
+		if not material.shader_override_enabled:
+			@warning_ignore("unsafe_property_access")
+			material.shader_override_enabled = true
 	var base: Dictionary = MaterialSlots.row("ground")
 	var ids: Array = ground.get("maps", [base.textures.floor_map, base.textures.strata_map])
 	if render.assets.get_texture_count() == 0 or render.assets.get_texture(0).name != ids[0] \
 			or (not ground.is_empty() and not render.assets.get_texture(0).albedo_color.is_equal_approx(ground.tint)):
 		var metres: Array = ground.get("metres", [GROUND_FLOOR_METRES, float(base.triplanar_scale)])
 		LayeredTextures.hold(render.assets, looks_bytes(render.assets))
-		# Terrain3D compiles its shader five times as it gets new looks. An empty one stands in until it has them.
-		if shader != null:
-			@warning_ignore("unsafe_property_access")
-			material.shader_override = _stand_in_shader()
-			@warning_ignore("unsafe_property_access")
-			material.shader_override_enabled = true
 		render.assets = ground_assets(ids, metres, ground)
-	if shader != null:
-		if material.shader_override != shader:
-			material.shader_override = shader
-		if not material.shader_override_enabled:
-			material.shader_override_enabled = true
-	elif material.shader_override_enabled:
+	if shader == null and material.shader_override_enabled:
 		material.shader_override_enabled = false
 	material.set_shader_param("enable_macro_variation", not row.is_empty())
 	material.set_shader_param("macro_variation1", row.get("scour", Color.WHITE))
@@ -636,35 +661,43 @@ static func dress_floor(render: Node3D, id: String) -> void:
 		if mat_rid.is_valid() and sh_rid.is_valid():
 			RenderingServer.material_set_shader(mat_rid, sh_rid)
 			_shared_shader_binds += 1
-	material.set_shader_param("noise_texture", EROSION_TILE if banks != null else patch_noise())
+		RenderingServer.material_set_param(mat_rid, NOISE, EROSION_TILE.get_rid())
+	else:
+		material.set_shader_param(NOISE, patch_noise())
 	material.set_shader_param("cliff_mask", CliffSkin.mask(id) if banks != null and CliffSkin.has_bake(id) else null)
 	material.set_shader_param("lining_cover", CliffSkin.linings(id) if banks != null else null)
 	material.set_shader_param("drawn_squares", null)
 
 
-static func _stand_in_shader() -> Shader:
-	if _stand_in == null:
-		_stand_in = Shader.new()
-		_stand_in.code = "shader_type spatial;"
-	return _stand_in
+# Terrain3D copies the shader it is given and compiles the copy each time it gets new looks: for the paint of a park
+# that is most of a tenth of a second, for a copy of what is compiled here already. It only has to know which values the
+# paint takes, for it lets no others through. So it gets a shader that names them and paints nothing, and the one that
+# paints is hung in behind it.
+static func _name_values(material: Object, shader: Shader) -> void:
+	if not _value_names.has(shader):
+		var code := "shader_type spatial;\n"
+		for row: Dictionary in shader.get_shader_uniform_list():
+			# Terrain3D sets those with an underscore itself, past its own check.
+			if VALUE_WORDS.has(row.type) and not String(row.name).begins_with("_") and row.name != NOISE:
+				code += "uniform %s %s;\n" % [VALUE_WORDS[row.type], row.name]
+		_value_names[shader] = _shader_of(code)
+		_value_names[shader].set_meta(PAINTER, shader)
+	if material.shader_override != _value_names[shader]:
+		material.shader_override = _value_names[shader]
 
 
 static func _override_shader(material: Object, banks: ShaderInclude, keep_enabled: bool) -> Shader:
 	if _override_shaders.has(banks):
 		return _override_shaders[banks]
-	var shader: Shader
 	if _generated_shader_code.is_empty():
 		var was_enabled: bool = material.shader_override_enabled
-		if not was_enabled:
-			material.shader_override_enabled = true
-		var generated: Shader = material.shader_override
-		if generated != null:
-			_generated_shader_code = generated.get_meta(&"generated", generated.code)
-			shader = generated
-		if not was_enabled and not keep_enabled:
-			material.shader_override_enabled = false
-	if shader == null:
-		shader = Shader.new()
+		# Switched on without one, Terrain3D writes its own out.
+		material.shader_override_enabled = false
+		material.shader_override = null
+		material.shader_override_enabled = true
+		var written: Shader = material.shader_override
+		_generated_shader_code = written.code
+		material.shader_override_enabled = was_enabled or keep_enabled
 	var code := _generated_shader_code
 	# A concave bank can rise between a legal lens position and the pod,
 	# especially when looking up from below. Cut only rays through the
@@ -684,9 +717,7 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	var placed := code.find(FLOOR_PLACED)
 	assert(placed >= 0, "Terrain3D no longer places its floor with that line")
 	code = code.insert(placed + FLOOR_PLACED.length(), SUN_FLOOR_LINE + LINING_LINE)
-	shader.code = code.insert(code.rfind("}"), banks.code)
-	shader.set_meta(&"generated", _generated_shader_code)
-	shader.set_meta(&"banks", banks)
+	var shader := _shader_of(code.insert(code.rfind("}"), banks.code))
 	_override_shaders[banks] = shader
 	return shader
 
@@ -714,8 +745,7 @@ static func _prime_override(material: Object, row: Dictionary) -> void:
 	var banks := _banks_of(row)
 	if banks != null:
 		var shader := _override_shader(material, banks, false)
-		if material.shader_override != shader:
-			material.shader_override = shader
+		_name_values(material, shader)
 
 
 static func ground_assets(ids: Array, metres: Array, ground: Dictionary) -> Object:
