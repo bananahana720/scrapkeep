@@ -1,4 +1,5 @@
 # smoke: solo fixed-fps=90 timeout=300s
+# slow: its parts play one after another in the whole game
 extends "res://tests/warden_fall_clear_test.gd"
 # guards: src/world/events/perch_relay.gd _take_place stand_won
 # guards: src/world/events/perch_rig.gd hold let_go raise_posts
