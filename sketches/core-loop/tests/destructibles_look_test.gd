@@ -558,7 +558,7 @@ func _break_frame() -> void:
 	# The middle one of the twenty: a shared machine now and then stops one break for milliseconds, which says nothing
 	# about the code and once doubled the mean.
 	took.sort()
-	var middle: float = took[took.size() / 2] if not took.is_empty() else INF
+	var middle: float = took[took.size() >> 1] if not took.is_empty() else INF
 	print("F: break frame (CPU: the break tick plus the effect step), %d breaks: middle %.4f ms, worst %.4f ms, Mac Studio 60 Hz frame %.1f ms" % [broke, middle, worst, FRAME_CAP_MS])
 	t.eq("F: every ball arrival broke its piece", broke, 20)
 	t.check("F: the worst break frame is under one 60 Hz frame (%.4f ms of %.1f ms)" % [worst, FRAME_CAP_MS], _frame_ok(worst), "%.4f ms" % worst)

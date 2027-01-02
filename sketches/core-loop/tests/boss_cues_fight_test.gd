@@ -18,6 +18,7 @@ const Discharge := preload("res://src/combat/core_discharge.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("boss_cues_fight_test")
@@ -36,7 +37,8 @@ func _run() -> void:
 	ChallengeDials.set_overrides({"waking.weak_points": 0.0, "waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	Harness.boot(_game)
 	# A blow costs two fifths of the usual health, and a fight stands still once the ball is dead.
-	_game.run.set_max_hp(99999.0)
+	var run: RunState = _game.run
+	run.set_max_hp(99999.0)
 	await _warden()
 	await _miniboss()
 	Harness.enter_world(_game, 2)
