@@ -1,0 +1,25 @@
+name: Test engine source
+on:
+  push:
+    branches: [claude/project-thread-ih1i49-engine]
+    paths: [.github/workflows/test-engine-source.yml]
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Pack
+        run: |
+          set -euo pipefail
+          git clone -q --depth 1 -b 4.7.2-stable https://github.com/godotengine/godot.git godot
+          [[ "$(git -C godot rev-parse HEAD)" == ed1daf0bf* ]]
+          tar --exclude-vcs -I 'zstd -10 -T0' -cf godot.tar.zst godot
+          ls -la godot.tar.zst
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-source
+          path: godot.tar.zst
+          compression-level: 0
+          retention-days: 3
