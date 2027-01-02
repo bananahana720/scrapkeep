@@ -55,8 +55,9 @@ func _initialize() -> void:
 	var pid := OS.get_process_id()
 	_runs["full"] = _start("sitrun-%d" % pid, [])
 	_runs["spare"] = _start("sitrun-spare-%d" % pid, [], SPARE_SEED)
-	for control in CONTROLS:
-		_runs[control["off"]] = _start("sitrun-%s-%d" % [control["off"], pid], [control["flag"]], control.get("seed", SEED))
+	for control: Dictionary in CONTROLS:
+		var ride_seed: int = control.get("seed", SEED)
+		_runs[control["off"]] = _start("sitrun-%s-%d" % [control["off"], pid], [control["flag"]], ride_seed)
 
 
 func _process(_delta: float) -> bool:
@@ -90,8 +91,10 @@ func _judge(t, full: Dictionary, spare: Dictionary, controls: Dictionary) -> voi
 	t.eq("the run was won", last.get("outcome", ""), "won")
 	var first_fired := _fired(last)
 	var fired := first_fired.duplicate()
-	t.check("the spare ride wrote a closing line", not spare["last"].is_empty(), _tail(spare["text"]))
-	var spare_fired := _fired(spare["last"])
+	var spare_last: Dictionary = spare["last"]
+	var spare_text: String = spare["text"]
+	_holds(t, "the spare ride wrote a closing line", not spare_last.is_empty(), _tail(spare_text))
+	var spare_fired := _fired(spare_last)
 	for loop: String in RIDDEN:
 		fired[loop] = fired[loop] or spare_fired[loop]
 	var expected := ["called_shot"]
@@ -103,7 +106,7 @@ func _judge(t, full: Dictionary, spare: Dictionary, controls: Dictionary) -> voi
 	var fired_count := 0
 	for loop in LOOPS:
 		checked.append(loop)
-		var detail := "count %s, spare ride %s" % [_counts(last).get(loop, 0), _counts(spare["last"]).get(loop, 0)]
+		var detail := "count %s, spare ride %s" % [_counts(last).get(loop, 0), _counts(spare_last).get(loop, 0)]
 		if loop in OPEN:
 			t.check("%s has no hand yet and did not fire (when it fires, take it off OPEN)" % loop, not fired.get(loop, false), detail)
 		else:
@@ -111,27 +114,29 @@ func _judge(t, full: Dictionary, spare: Dictionary, controls: Dictionary) -> voi
 			fired_count += 1 if fired.get(loop, false) else 0
 	checked.sort()
 	t.eq("every sitting launch loop was checked exactly once", checked, expected)
-	var heat: Dictionary = (last if first_fired["heat"] else spare["last"]).get("redline", {})
+	var heat_ride: Dictionary = last if first_fired["heat"] else spare_last
+	var heat: Dictionary = heat_ride.get("redline", {})
 	print("redline: ", heat)
 	_holds(t, "the robot spent a full shell, so a cook-off alone does not pass", int(heat.get("detonations", 0)) > 0, str(heat))
 	t.eq("every loop that has a hand fired", fired_count, LOOPS.size() - OPEN.size())
 	_check_profile(t, full)
-	print("RECEIPT %s" % JSON.stringify({"seconds": snappedf(full["seconds"], 1.0), "loops": _counts(last), "spare": _counts(spare["last"]), "fired": fired}))
-	for control in CONTROLS:
+	print("RECEIPT %s" % JSON.stringify({"seconds": snappedf(full["seconds"], 1.0), "loops": _counts(last), "spare": _counts(spare_last), "fired": fired}))
+	for control: Dictionary in CONTROLS:
 		var off: String = control["off"]
 		var ran: Dictionary = controls[off]
 		var text: String = ran["text"]
-		var cfired := _fired(ran["last"])
-		t.check("the %s control wrote a closing line" % off, not ran["last"].is_empty(), _tail(text))
-		t.check("the %s control reads it as not fired" % off, not cfired.get(off, true) and cfired.has(off), str(_counts(ran["last"])))
-		var same_seed := spare_fired if control.get("seed", SEED) == SPARE_SEED else first_fired
-		t.check("the %s control switches a loop off that fires on its seed" % off, same_seed.get(off, false))
+		var ran_last: Dictionary = ran["last"]
+		var cfired := _fired(ran_last)
+		t.check("the %s control wrote a closing line" % off, not ran_last.is_empty(), _tail(text))
+		t.check("the %s control reads it as not fired" % off, not cfired.get(off, true) and cfired.has(off), str(_counts(ran_last)))
+		var same_seed: Dictionary = spare_fired if control.get("seed", SEED) == SPARE_SEED else first_fired
+		var fires: bool = same_seed.get(off, false)
+		_holds(t, "the %s control switches a loop off that fires on its seed" % off, fires, str(same_seed))
 		for loop in expected:
 			if loop != off and loop not in RIDDEN:
 				t.eq("the %s control preserves %s" % [off, loop], cfired.get(loop), same_seed.get(loop))
 		if off != "heat":
-			var closing: Dictionary = ran["last"]
-			var fed: Dictionary = closing.get("redline", {})
+			var fed: Dictionary = ran_last.get("redline", {})
 			_holds(t, "the %s control keeps the heat on and fed by near misses" % off, fed.get("mode", "") == "on" and int(fed.get("skims", 0)) > 0, str(fed))
 		if off != "overtime":
 			_holds(t, "the %s control calls the yard's crew and fights for its bell" % off, text.contains("hand yard: stopping for its crew") and text.contains("hand yard: fighting"), _tail(text))
