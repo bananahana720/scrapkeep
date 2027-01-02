@@ -125,9 +125,16 @@ func _start() -> void:
 	game.flow.choose_class(0)
 	for i in 30:
 		await physics_frame
-	# The cases are about one machine's own warning. A horde comes ten seconds or so into a park and its marks cover
-	# sides of the ring.
-	game.world.director.rhythm = null
+	# The park sends nobody of its own, neither by its clock nor as a horde.
+	game.world.director.paused = true
+
+
+# The cases are about one machine's own warning. Crews of the park's jobs walk up to the ball as well, and one that calls
+# or marks the ring would be taken for it, so they stand still. Sent away, they would count as beaten and end the stage.
+func _alone(own: Array) -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		if not enemy in own:
+			enemy.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _unseen(hz: int, label: String, crowd: bool) -> void:
@@ -161,6 +168,7 @@ func _unseen(hz: int, label: String, crowd: bool) -> void:
 			for machine in [one, mate]:
 				machine.set_lod_horde_context(CROWD_RANK, true)
 				machine.set_lod_tier(Enemy.LodTier.MID)
+		_alone([one, mate, far] + others)
 		await physics_frame
 		clock += 1.0 / hz
 		if called_s == INF and not calls.is_empty():
@@ -196,6 +204,7 @@ func _beside(hz: int) -> void:
 	for i in ceili((Enemy.CALL_AFTER_S + 0.5) * hz):
 		var ahead := (_spot(1.0) - _spot(0.0)).normalized()
 		one.global_position = _spot(0.0) + ahead.rotated(Vector3.UP, BESIDE) * BESIDE_M
+		_alone([one])
 		await physics_frame
 		if called_s == INF and not calls.is_empty():
 			called_s = float(i + 1) / hz

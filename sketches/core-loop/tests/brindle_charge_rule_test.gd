@@ -25,9 +25,13 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const T := preload("res://tests/support/t.gd")
 const Shares := preload("res://tests/support/shares.gd")
-# Told over three files, each at a rate of its own. The first has the game's own rate, where the plants are.
-const FILES := ["brindle_charge_rule_test", "brindle_charge_rule_60_test", "brindle_charge_rule_120_test"]
-const RATES := [90, 60, 120]
+# Told over four files, so that each ends in time. The first has the game's own rate, where the plants are. The last rate
+# has twice the steps of the second and is told over two.
+const PARTS: Array[String] = ["_dodges", "_circles", "_earned", "_lip", "_still", "_waits"]
+const SHARES := {
+	"brindle_charge_rule_test": [90, 0, 6], "brindle_charge_rule_60_test": [60, 0, 6],
+	"brindle_charge_rule_120_test": [120, 0, 2], "brindle_charge_rule_120_late_test": [120, 2, 6],
+}
 # The part each planted fault turns red. A run with one plays that part alone, or it would take as long as the test.
 const PLANTED := {"--plant-dodge-for-nothing": "_dodges", "--plant-strict-dodge": "_earned", "--plant-free-crash": "_earned",
 	"--plant-safe-lip": "_lip", "--plant-self-made-hit": "_still", "--plant-paid-hit": "_circles", "--plant-aim-behind": "_circles",
@@ -60,12 +64,22 @@ func _run() -> void:
 	_eye = Camera3D.new()
 	root.add_child(_eye)
 	_eye.far = 400.0
-	var share := Shares.mine(self, FILES)
-	if share == 0:
-		Shares.all_there(_t, FILES, RATES.size())
-	var hz: int = RATES[share]
+	var share: Array = SHARES.get(Shares.suite(self), [90, 0, 6])
+	var hz: int = share[0]
+	if Shares.mine(self, SHARES.keys()) == 0:
+		var told := []
+		for row: Array in SHARES.values():
+			told.append_array(PARTS.slice(row[1], row[2]).map(func(part: String) -> String: return "%d %s" % [row[0], part]))
+		var all := []
+		for rate: int in [60, 90, 120]:
+			all.append_array(PARTS.map(func(part: String) -> String: return "%d %s" % [rate, part]))
+		told.sort()
+		all.sort()
+		_t.eq("the files together play every part at every rate once", told, all)
+		_t.eq("every planted fault names a part", PLANTED.values().filter(func(part: String) -> bool: return not part in PARTS), [])
+		Shares.all_there(_t, SHARES.keys())
 	var faults := PLANTED.keys().filter(func(flag: String) -> bool: return T.plant_active(flag))
-	for part: String in ["_dodges", "_circles", "_earned", "_lip", "_still", "_waits"]:
+	for part: String in PARTS.slice(share[1], share[2]):
 		if faults.is_empty() or faults.any(func(flag: String) -> bool: return PLANTED[flag] == part):
 			call(part, hz)
 	_game.free()
