@@ -104,15 +104,15 @@ func _step(cards: Array, key: Key, want: int, span: float, tops: Array) -> void:
 	_t.check("card %d: names, lines and pictures keep their height on screen" % want, _tops(cards) == tops, "%s vs %s" % [_tops(cards), tops])
 
 
-func _check_words(card) -> void:
+func _check_words(card: ClassCard) -> void:
 	var line: Label = card.fantasy_label()
-	_t.eq("%s: the name is at full size" % card.def.id, card.name_label().get_theme_font_size("font_size"), UiTokens.HEADING)
-	_t.eq("%s: the promise is at body size" % card.def.id, line.get_theme_font_size("font_size"), UiTokens.BODY)
-	_t.check("%s: the promise takes two lines at most" % card.def.id, line.get_line_count() <= 2 and line.get_visible_line_count() == line.get_line_count(), str(line.get_line_count()))
+	_t.eq("%s: the name is at full size" % card.def.get("id"), card.name_label().get_theme_font_size("font_size"), UiTokens.HEADING)
+	_t.eq("%s: the promise is at body size" % card.def.get("id"), line.get_theme_font_size("font_size"), UiTokens.BODY)
+	_t.check("%s: the promise takes two lines at most" % card.def.get("id"), line.get_line_count() <= 2 and line.get_visible_line_count() == line.get_line_count(), str(line.get_line_count()))
 	var room: Rect2 = card.get_global_rect().grow(0.5)
-	_t.check("%s: name, promise and every key sit inside the card" % card.def.id,
+	_t.check("%s: name, promise and every move sit inside the card" % card.def.get("id"),
 		room.encloses(card.name_label().get_global_rect()) and room.encloses(line.get_global_rect())
-		and card.key_cells().all(func(c): return room.encloses(c.get_global_rect())))
+		and card.move_rows().all(func(c): return room.encloses(c.get_global_rect())))
 
 
 # Keys faster than the glide: the row never loses width and lands where the last press asked.

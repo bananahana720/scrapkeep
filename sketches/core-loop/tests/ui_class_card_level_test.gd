@@ -3,6 +3,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const ClassCard := preload("res://src/ui/class_card.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The pilot cards level their wrapped text one frame after they are built. Opened from this
@@ -11,7 +12,7 @@ const T := preload("res://tests/support/t.gd")
 # measured one letter wide, the row pinned that height, and every card's fantasy line and key
 # rows fell off the card's floor. Two ways in: a first Start, whose prologue hides the row until
 # it ends, and a plain open. For each, L1: every card's column fits its card. L2: the fantasy
-# line keeps a two-line height. L3: every key cell ends inside its card. L4: nothing stands over
+# line keeps a two-line height. L3: every move of the chosen card ends inside it. L4: nothing stands over
 # the cards, and the cards and the key hints row stack in that order without touching, all on the
 # screen with a margin under the key row.
 
@@ -82,7 +83,8 @@ func _process(_delta: float) -> bool:
 func _check(way: String) -> void:
 	var cards: Array = _game.screens.class_cards()
 	_t.check("%s: the pilot cards are built" % way, cards.size() >= 3, "%d cards" % cards.size())
-	var starter: Rect2 = cards[0].get_global_rect()
+	var first: ClassCard = cards[0]
+	var starter: Rect2 = first.get_global_rect()
 	var waiting := cards.slice(2 if T.plant_active("--plant-missing-card") else 1)
 	var previous := Vector2(-INF, -INF)
 	var ordered := true
@@ -92,27 +94,27 @@ func _check(way: String) -> void:
 		ordered = ordered and (bounds.position.y > previous.y or (bounds.position.y == previous.y and bounds.position.x > previous.x))
 		previous = bounds.position
 		clear = clear and card.locked and bounds.position.x >= starter.end.x and bounds.end.y <= starter.end.y
-		clear = clear and not card.hint_rect().intersects(card.preview.get_global_rect())
+		clear = clear and not _clue(card).intersects(card.preview.get_global_rect())
 		for other in waiting:
 			clear = clear and (other == card or not bounds.intersects(other.get_global_rect()))
 	_t.check("%s: a first pick gives the playable pilot a full column and reads across the rows" % way,
-		ordered and clear and not cards[0].locked and not cards[0].key_cells().is_empty() and waiting.size() == ClassDef.all().filter(func(def): return def.body_ready).size() - 1
+		ordered and clear and not cards[0].locked and not first.move_rows().is_empty() and waiting.size() == ClassDef.all().filter(func(def): return def.body_ready).size() - 1
 			and waiting.all(func(c): return c.size.y * 2.0 <= starter.size.y), str(starter))
 	var spill := 0.0
 	var tallest := 0.0
 	var inside := true
 	var worst := ""
-	for card in cards:
+	for card: ClassCard in cards:
 		spill = maxf(spill, card.overflow())
 		tallest = maxf(tallest, card.fantasy_label().size.y)
 		var floor_y: float = card.get_global_rect().end.y + 0.5
-		for cell in card.key_cells():
+		for cell in card.move_rows().filter(func(_row: Control) -> bool: return card.is_open()):
 			if cell.get_global_rect().end.y > floor_y:
 				inside = false
-				worst = "%s cell ends at %.1f, card floor %.1f" % [card.def.id, cell.get_global_rect().end.y, floor_y]
+				worst = "%s cell ends at %.1f, card floor %.1f" % [card.def.get("id"), cell.get_global_rect().end.y, floor_y]
 	_t.check("%s: L1 every card's column fits its card" % way, is_zero_approx(spill), "overflow %.1f px" % spill)
 	_t.check("%s: L2 the fantasy line keeps a two-line height" % way, tallest > 0.0 and tallest <= LINE_MAX, "tallest %.1f px" % tallest)
-	_t.check("%s: L3 every key cell ends inside its card" % way, inside and not cards.is_empty(), worst)
+	_t.check("%s: L3 every move of the chosen card ends inside it" % way, inside and not cards.is_empty(), worst)
 	var screens = _game.screens
 	var keys: Rect2 = screens._footer.get_global_rect()
 	var top := INF
@@ -126,3 +128,9 @@ func _check(way: String) -> void:
 	_t.check("%s: L4 the cards and the key hints stack on the screen with nothing over them" % way, stacked and not cards.is_empty(),
 		"cards %.0f-%.0f, keys %.0f-%.0f, floor %.0f" % [top, bottom,
 			keys.position.y, keys.end.y, floor_y])
+
+
+# The plate with the clue on a locked card.
+func _clue(card: Node) -> Rect2:
+	var clue := card.find_child("Clue", true, false) as Label
+	return clue.get_global_rect() if clue.visible else Rect2()

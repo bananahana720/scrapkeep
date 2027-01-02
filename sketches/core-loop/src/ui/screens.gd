@@ -2431,15 +2431,6 @@ func _notification(what: int) -> void:
 		_drop_deck()
 
 
-func _level_text(row: Array) -> void:
-	for pick in [func(c): return c.name_label(), func(c): return c.role_label(), func(c): return c.fantasy_label()]:
-		var tallest := 0.0
-		for card in row:
-			tallest = maxf(tallest, pick.call(card).get_combined_minimum_size().y)
-		for card in row:
-			pick.call(card).custom_minimum_size.y = tallest
-
-
 func _queue_level() -> void:
 	_level_tries = LEVEL_TRIES
 	if not get_tree().process_frame.is_connected(_level_cards):
@@ -2456,10 +2447,10 @@ func _level_cards() -> void:
 	get_tree().process_frame.disconnect(_level_cards)
 	if not ready:
 		return
-	_level_text(row.filter(func(c): return c.role_label() != null))
 	var spill: float = row.reduce(func(m, c): return maxf(m, c.overflow()), 0.0)
 	for card in row:
 		card.shrink_preview(spill)
+	_choices.settle()
 
 
 func body_text() -> String:
