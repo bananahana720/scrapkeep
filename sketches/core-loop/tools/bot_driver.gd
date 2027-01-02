@@ -536,7 +536,8 @@ func _init(game_ref, policy_name: String, seed_number: int) -> void:
 	class_index = class_index_for(seed_number)
 	rng.seed = hash([policy, seed_number])
 	_tree_rng.seed = hash(["tree", seed_number])
-	if not AppShell.headless():
+	# A film takes as long as it takes for each picture, and the same seed has to play the same film.
+	if not AppShell.headless() and Engine.get_write_movie_path().is_empty():
 		climb_thinker = ClimbThinker.new()
 
 
@@ -3844,7 +3845,7 @@ func _ram_laps(target: Node3D, aim, delta: float) -> void:
 		steer = _fight_way_up(ball, at, delta)
 		_goal += " climb"
 	else:
-		_fight_climb.clear()
+		_drop_fight_way()
 		_fight_climb_clock = 0.0
 	_act(steer, aim, delta, target)
 	_recover_climb = false
@@ -3958,6 +3959,12 @@ func _fight_way_up(ball: Vector3, at: Vector3, delta: float) -> Vector3:
 		_fight_climb.pop_front()
 	_kicker_jump(ball)
 	return at if _fight_climb.is_empty() else _fight_climb[0]
+
+
+func _drop_fight_way() -> void:
+	_fight_climb.clear()
+	if climb_thinker != null:
+		climb_thinker.asks.erase("fight")
 
 
 func _kicker_jump(ball: Vector3) -> void:
@@ -4726,7 +4733,7 @@ func _on_offers(offers: Array) -> void:
 	var map = game.ctx.terrain.map_for(game.run.stage)
 	_island_gates = map != null and (map.has_method("islands") or game.run.stage == 6)
 	if _island_gates:
-		_fight_climb.clear()
+		_drop_fight_way()
 		_fight_climb_clock = 0.0
 
 
@@ -4802,7 +4809,7 @@ func _to_gate(delta: float) -> void:
 		_goal += " climb"
 	else:
 		_gate_on_top = true
-		_fight_climb.clear()
+		_drop_fight_way()
 		_fight_climb_clock = 0.0
 	if rel.length() < GATE_PROBE_NEAR:
 		target = _gate_round_props(ball_at, target, delta)
