@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """A whole park as a player hears it: looks for the weak moments in a run that the film recorder took down.
 
-    python3 park_ear.py <log> <bus folder> [--events <events-N.ndjson>] [--json <file>] [--cut <from s> <to s> <file.wav>]
+    python3 park_ear.py <log> <bus folder> [--events <events-N.ndjson>] [--json <file>] [--each] [--fps 60] [--cut <from s> <to s> <file.wav>]
 
 The run is any drawn or headless one with --film-timeline and --film-buses, for example tools/band_run.gd. Prints:
   silence    stretches of play in which everything together, or the music alone, falls away
   change     each change of what the music plays, with what the game told in the second and a half before it
   repeat     sounds that start again and again, and how much of that is the very same pitch
+  --fps is the number of pictures the film was made at: a robot run's log can count by the steps of play instead
   buried     warnings that stand under the rest of the sound in most of the bands where they are loudest
 Numbers say where to listen. They do not say how it sounds. numpy only.
 """
@@ -27,7 +28,8 @@ WARN_S, FFT = 0.3, 32768
 CENTRES = [1000 * 2 ** (i / 3) for i in range(-12, 11)]
 # What the game tells so often that it explains nothing.
 CHATTER = {"scrap_collected", "cogs_collected", "shot_fired", "pressure_changed", "line_state_changed", "world_fact", "enemy_struck",
-    "enemy_spawned", "prompt_shown", "boosted", "landed", "moment_seen", "beacon_charge_changed", "enemy_killed", "hung_machine_ended", "ability_ready"}
+    "enemy_spawned", "prompt_shown", "boosted", "landed", "moment_seen", "beacon_charge_changed", "enemy_killed", "hung_machine_ended", "ability_ready",
+    "cause_fired", "posture_changed", "strike_deflected", "overflow_cashed", "synergy_discovered", "achievement_earned", "cadence_hit"}
 
 
 def db(power):
@@ -68,7 +70,7 @@ def stretches(low, least_s):
     return out
 
 
-def read_log(path):
+def read_log(path, fps):
     log = {"rate": 48000, "begin": 0.0, "music": [], "cues": [], "play": []}
     for line in open(path, errors="replace"):
         part = line.rstrip("\n").split(" ")
@@ -83,11 +85,17 @@ def read_log(path):
                 log["cues"].append((float(part[1]), int(part[2]), part[3], json.loads(" ".join(part[4:]))))
             except ValueError:
                 pass
+        elif line.startswith("SCRAPKEEP_RATE"):
+            log["rate_told"] = float(part[1])
+    slow = log.get("rate_told", fps) / fps if fps else 1.0
+    log["begin"] *= slow
+    for rows in (log["music"], log["cues"], log["play"]):
+        rows[:] = [(row[0] * slow, *row[1:]) for row in rows]
     return log
 
 
 def main(argv):
-    log = read_log(argv[0])
+    log = read_log(argv[0], float(argv[argv.index("--fps") + 1]) if "--fps" in argv else 0.0)
     folder, rate, begin = argv[1], log["rate"], log["begin"]
     if "--cut" in argv:
         i = argv.index("--cut")
@@ -96,7 +104,7 @@ def main(argv):
             w.setnchannels(2), w.setsampwidth(2), w.setframerate(rate)
             w.writeframes((np.clip(track(folder, "master_out")[max(a, 0):b], -1, 1) * 32767).astype("<i2").tobytes())
         return
-    master, music, warn, sfx = (track(folder, t) for t in ("master_out", "music", "warn", "sfx_in"))
+    master, music, warn = (track(folder, t) for t in ("master_out", "music", "warn"))
     events = []
     if "--events" in argv:
         for line in open(argv[argv.index("--events") + 1]):
@@ -138,30 +146,34 @@ def main(argv):
             found["repeat"].append({"sound": sound, "lane": rows[0][2], "times": len(rows), "most_in_10_s": most, "at": round(where, 1), "same_pitch": round(same, 2)})
     found["repeat"].sort(key=lambda r: -r["most_in_10_s"])
 
-    size = int(WARN_S * rate)
+    size, step = int(WARN_S * rate), int(0.01 * rate)
+    fader = {"music": MUSIC, "hits": SFX, "shots": SFX, "rest": SFX, "ambient": AMBIENT}
+    others = {t: track(folder, t) for t in fader}
     rows = defaultdict(list)
     for at, rank, lane, cue in log["cues"]:
         if lane != "warn" or cue[2] not in ("now", "spatial"):
             continue
         a = int((at - begin) * rate)
-        mine = warn[a:a + size]
-        if len(mine) < size or float(np.abs(mine).max()) < 1e-4:
-            rows[cue[1]].append((at, None))
+        mine = warn[max(a, 0):a + 2 * size]
+        level = np.array([float((mine[i:i + step] ** 2).mean()) for i in range(0, len(mine) - step, step)])
+        if not len(level) or level[:30].max() < 1e-8:
             continue
-        n = min(len(music), len(sfx), len(warn))
-        if a + size > n:
-            continue
-        # As they meet on the way out: the music by its fader, the effects by theirs.
-        ring, rest = bands(mine, rate) * SFX, bands(music[a:a + size], rate) * MUSIC + bands(sfx[a:a + size] - mine, rate) * SFX
-        loudest = np.argsort(ring)[-6:]
-        rows[cue[1]].append((at, float(np.median(10 * np.log10(ring[loudest] / rest[loudest])))))
+        # Only while it sounds: from its first loud hundredth of a second until it is 15 dB down, at most WARN_S.
+        loud = np.flatnonzero(level[:30] > level[:30].max() / 30)
+        on = a + int(loud[0]) * step
+        long = max(4, int(loud[-1] - loud[0]) + 1) * step
+        ring = bands(warn[on:on + long], rate) * SFX
+        rest = {t: bands(x[on:on + long], rate) * fader[t] if len(x) >= on + long else np.zeros(len(CENTRES)) for t, x in others.items()}
+        top = np.argsort(ring)[-6:]
+        over = lambda parts: float(np.median(10 * np.log10(ring[top] / (sum(parts) + 1e-9)[top])))
+        rows[cue[1]].append({"at": round(at, 1), "over": round(over(rest.values()), 1), "over_music": round(over([rest["music"]]), 1),
+            "over_effects": round(over([v for t, v in rest.items() if t != "music"]), 1), "ms": long * 1000 // rate, "hz": int(CENTRES[int(np.argmax(ring))]),
+            "level": cue[5] if len(cue) > 5 else cue[4], "for": cue[0], "how": cue[2]})
     for sound, got in rows.items():
-        over = [g[1] for g in got if g[1] is not None]
-        if not over:
-            continue
-        under = [(round(t, 1), round(v, 1)) for t, v in got if v is not None and v < 0.0]
-        found["buried"].append({"sound": sound, "heard": len(over), "median_over_db": round(float(np.median(over)), 1), "under": len(under), "worst": sorted(under, key=lambda u: u[1])[:4]})
-    found["buried"].sort(key=lambda r: r["median_over_db"])
+        middle = lambda key: round(float(np.median([g[key] for g in got])), 1)
+        found["buried"].append({"sound": sound, "heard": len(got), "under": sum(g["over"] < 0 for g in got), "over": middle("over"), "over_music": middle("over_music"),
+            "over_effects": middle("over_effects"), "each": got})
+    found["buried"].sort(key=lambda r: r["over"])
 
     if "--json" in argv:
         Path(argv[argv.index("--json") + 1]).write_text(json.dumps(found, indent=1))
@@ -169,11 +181,13 @@ def main(argv):
     for part in ("silence", "change", "repeat", "buried"):
         print(f"\n{part}: {len(found[part])}")
         for row in found[part][:60]:
-            print("  " + "  ".join(f"{k} {v}" for k, v in row.items()))
+            print("  " + "  ".join(f"{k} {v}" for k, v in row.items() if k != "each"))
+            for one in row.get("each", []) if "--each" in argv else []:
+                print("      " + "  ".join(f"{k} {v}" for k, v in one.items()))
 
 
-# The faders of the two halves of the mix, as power (mix_rows.gd BUS_DB).
-MUSIC, SFX = 10 ** (-1.0 / 10), 10 ** (-9.0 / 10)
+# The faders of the parts of the mix, as power (mix_rows.gd BUS_DB).
+MUSIC, SFX, AMBIENT = 10 ** (-1.0 / 10), 10 ** (-9.0 / 10), 10 ** (-7.0 / 10)
 
 if __name__ == "__main__":
     main(sys.argv[1:])
