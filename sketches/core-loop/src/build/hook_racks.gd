@@ -1,6 +1,7 @@
 extends Node3D
 
-# One sprung rack stands on the shoulder of each park's road: two real parts and one repair. A dear piece hangs alone
+# One sprung rack stands on the shoulder of each park's road: two real parts, and a repair, a charge cell or the second
+# pocket for one-use items. A dear piece hangs alone
 # beside the free gates. Rolling through costs nothing and gives nothing: the hook holds and rings. The use key takes a
 # piece, near it, at any speed. The run's gift is free and is taken with the same key, from farther off on the way to it.
 # Nothing here has a body, so a rack never stops or turns the ball. Every price comes from ring_rows.gd.
@@ -8,8 +9,10 @@ extends Node3D
 const Palette := preload("res://src/core/palette.gd")
 const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const Parts := preload("res://src/build/parts.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const Hunts := preload("res://src/build/hunts.gd")
 const Items := preload("res://src/build/items.gd")
+const Consumables := preload("res://src/build/consumables.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const RingRows := preload("res://src/core/ring_rows.gd")
@@ -120,11 +123,14 @@ const LAMP_REACH_M := 24.0
 const LAMP_ANGLE := 58.0
 const PART := "part"
 const REPAIR := "repair"
+const POCKET := "pocket"
+# Every other park offers the second pocket to a whole ball, until it is bought. The parks between keep their charge cell.
+const POCKET_EVERY := 2
 const DEAR := "dear"
 const GIFT := "gift"
 const LINE := "line"
 const MINT := Color("59e3b8")
-# The last hook holds the repair for a hurt ball and a charge cell for a whole one. It changes only this far off.
+# The last hook holds the repair for a hurt ball and a charge cell or the pocket for a whole one. It changes only this far off.
 const CHANGE_M := 45.0
 # The piece the ball is heading for is named from this near, and keeps its name a little farther out and a little off the line.
 const NAME_M := 25.0
@@ -211,7 +217,7 @@ class Rack extends Node3D:
 
 	func price(row: Dictionary) -> int:
 		match String(row["kind"]):
-			REPAIR:
+			REPAIR, POCKET:
 				return RingRows.repair_price(stage, maxi(0, purchases - spared))
 			DEAR:
 				return RingRows.dear_price(stage)
@@ -379,7 +385,7 @@ static func _can_hang(hook: Variant) -> bool:
 	if row.has("instead_of") and not _can_hang({"row": row["instead_of"]}):
 		return false
 	return row.get("kind") is String and row.get("id") is String and row.has("tier") and row.get("fits") is String \
-		and (row["kind"] == REPAIR or row["id"] == "cogs" or Parts.has(row["id"]))
+		and (row["kind"] in [REPAIR, POCKET] or row["id"] == "cogs" or Parts.has(row["id"]))
 
 
 func _leave_empty(hook: Hook, old: String) -> void:
@@ -691,7 +697,7 @@ func _change_last(rack: Rack) -> void:
 	var hook: Hook = rack.hooks[-1]
 	if hook.spent or hook.part == null or not hook.row.get("last", false) or not _hangs_still(hook):
 		return
-	var row := _last_row(rack)
+	var row := _last_row(rack, rack.stage)
 	if row["kind"] == hook.row["kind"]:
 		return
 	_redress(hook, row)
@@ -767,7 +773,7 @@ func _stock(stage: int) -> Array:
 		ids.append(next[0])
 	var rows := ids.map(func(id: String) -> Dictionary:
 		return _ware(id))
-	rows.append(_last_row(null))
+	rows.append(_last_row(null, stage))
 	return rows
 
 
@@ -808,9 +814,15 @@ func _ware(id: String) -> Dictionary:
 	return {"kind": PART, "id": id, "tier": Fabricators.tier_of(id), "fits": _fit_of(id)}
 
 
-func _last_row(own: Rack) -> Dictionary:
+func _has_both_pockets() -> bool:
+	return ctx.run.consumable_slots >= ctx.run.CONSUMABLE_SLOTS_MAX
+
+
+func _last_row(own: Rack, stage: int) -> Dictionary:
 	if ctx.run.hp >= ctx.run.max_hp - 0.01:
 		var beside := _on_sale_beside(own)
+		if stage % POCKET_EVERY == 0 and not _has_both_pockets() and Consumables.BELT_OFFER_ID not in beside:
+			return {"kind": POCKET, "id": Consumables.BELT_OFFER_ID, "tier": 1, "fits": "", "last": true}
 		var cells: Array = ctx.build.shop.charge_offers().filter(func(offer: Dictionary) -> bool: return offer["can"] and offer["part_id"] not in Hunts.parts())
 		var other := cells.filter(func(offer: Dictionary) -> bool: return offer["part_id"] not in beside)
 		if not cells.is_empty():
@@ -955,9 +967,28 @@ func _battery() -> Node3D:
 	return cell
 
 
+# As on its icon: two pouches on a strap with a buckle between them.
+func _belt() -> Node3D:
+	var belt := Node3D.new()
+	var cloth := _metal(_mint, 1.0)
+	for box: Array in [[4.2, 1.0, 0.5, 0.0, 0.0, _worn], [0.8, 1.35, 0.7, 0.0, 0.0, _metal(_gold)],
+			[1.25, 2.0, 1.1, -1.15, -0.1, cloth], [1.25, 2.0, 1.1, 1.15, -0.1, cloth],
+			[1.35, 0.7, 1.25, -1.15, 0.65, _metal(_dull)], [1.35, 0.7, 1.25, 1.15, 0.65, _metal(_dull)]]:
+		var _part := _box(belt, Vector3(box[0], box[1], box[2]), Vector3(box[3], box[4], 0.0), box[5])
+	for side: float in [-1.15, 1.15]:
+		for face: float in [-0.66, 0.66]:
+			var stud := _disc(0.17, 0.12, 12)
+			stud.position = Vector3(side, 0.5, face)
+			stud.material_override = _metal(_gold)
+			belt.add_child(stud)
+	return belt
+
+
 func _shape(row: Dictionary) -> Node3D:
 	if row["id"] in Items.CELLS:
 		return _battery()
+	if row["kind"] == POCKET:
+		return _belt()
 	if row["kind"] == DEAR:
 		var own := RelicShapes.build(Relics.relic_of(row["id"]), _metal(_gold), _worn, _metal(_dull))
 		if own != null:
@@ -1144,6 +1175,8 @@ func _sync(rack: Rack) -> void:
 		hook.open = hook.part != null and not hook.spent and not hook.poorer and hook.wait <= 0.0 and not hook.stowed
 		if hook.row["kind"] == REPAIR:
 			hook.open = hook.open and ctx.run.hp < ctx.run.max_hp - 0.01
+		elif hook.row["kind"] == POCKET:
+			hook.open = hook.open and not _has_both_pockets()
 		elif hook.row["kind"] == GIFT:
 			hook.open = hook.open and ctx.run.start_pick_pending()
 		var cost := rack.price(hook.row)
@@ -1201,6 +1234,9 @@ func _hand_over(rack: Rack, hook: Hook, ball: Vector3, way: Vector3) -> void:
 	ctx.events.world_fact.emit("fabricator_used", at)
 	if hook.row["kind"] == REPAIR:
 		ctx.run.heal(ctx.run.max_hp * RingRows.REPAIR_SHARE)
+	elif hook.row["kind"] == POCKET:
+		var run: RunState = ctx.run
+		var _wider := run.expand_consumable_belt()
 	elif hook.row["kind"] != GIFT:
 		var old := _in_its_place(hook.row["id"])
 		if old != "" and ctx.run.remove_part(old):

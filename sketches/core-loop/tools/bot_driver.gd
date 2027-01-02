@@ -4767,6 +4767,8 @@ func _chase_stage_ring(delta: float) -> bool:
 				return float(run.hp) < float(run.max_hp) * (0.85 if ring_policy == "spend" else 0.55) and (spare or float(run.hp) < float(run.max_hp) * 0.45)
 			"part":
 				return int(ware["buys"]) < RING_LINE_REBUYS_CAP and spare
+			"pocket":
+				return spare
 			"gift", "":
 				return true
 		return false, RING_SEEK_M)
