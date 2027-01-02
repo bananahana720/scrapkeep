@@ -35,6 +35,8 @@ func _run() -> void:
 	_game.ctx.calm = true
 	ChallengeDials.set_overrides({"waking.weak_points": 0.0, "waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	Harness.boot(_game)
+	# A blow costs two fifths of the usual health, and a fight stands still once the ball is dead.
+	_game.run.set_max_hp(99999.0)
 	await _warden()
 	await _miniboss()
 	Harness.enter_world(_game, 2)
