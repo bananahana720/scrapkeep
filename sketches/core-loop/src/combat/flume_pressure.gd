@@ -125,8 +125,7 @@ func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: boo
 		if warning > 0.0:
 			return false
 		spray = SPRAY
-		var offset := ball - strike
-		return Vector2(offset.x, offset.z).length() <= RADIUS and absf(offset.y) < HEIGHT
+		return bursts_on(ball)
 	# Once the pipe breaks the surge owns the wet floor. Give the
 	# next burst a full warning on dry ground.
 	if surge != null and (surge.elapsed < RISE + FLOOD or surge.front > surge.route.total):
@@ -159,6 +158,25 @@ func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: boo
 		_laid = true
 		_wait_anew()
 	return false
+
+
+func bursts_on(ball: Vector3) -> bool:
+	var offset := ball - strike
+	return Vector2(offset.x, offset.z).length() <= RADIUS and absf(offset.y) < HEIGHT
+
+
+# The water comes up, and is not down again yet.
+func rises() -> bool:
+	return surge != null and surge.elapsed > 0.0 and surge.elapsed < RISE + FLOOD
+
+
+# Whether the flood burns a ball here.
+func wets(ball: Vector3) -> bool:
+	return _touches(ball) and Vector2(ball.x - origin.x, ball.z - origin.z).length() < SHORE and ball.x - origin.x < SILL
+
+
+func _touches(ball: Vector3) -> bool:
+	return ball.y - Tuning.RADIUS <= origin.y + WATER_TOP
 
 
 # In the middle of the three: a mark lies or the next one follows at once.
@@ -264,10 +282,10 @@ func step_surge(dt: float, ball: Vector3, v: Vector3) -> Wash:
 		surge.begin()
 		_met = false
 	var radius := Vector2(ball.x - origin.x, ball.z - origin.z).length()
-	var touching := ball.y - Tuning.RADIUS <= origin.y + WATER_TOP
+	var touching := _touches(ball)
 	# A small jump can clear the water without qualifying for a crest ride.
 	var high := ball.y > origin.y + 2.8 or (radius >= WALL and not touching)
-	if _floor.step(dt, flooded() and touching and radius < SHORE and ball.x - origin.x < SILL):
+	if _floor.step(dt, flooded() and wets(ball)):
 		return Wash.LOW
 	if _met or surge.front < 0.0 or surge.front > surge.route.total or radius > RIM or not high:
 		return Wash.CLEAR
