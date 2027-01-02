@@ -282,8 +282,8 @@ func _keys_stay(page: AchievementsPage) -> void:
 		var before := leak.presses
 		Push.key(root, code)
 		var label := OS.get_keycode_string(code)
-		_t.eq("%s on a mark goes no further than the page" % label, leak.presses - before, 0)
-		_t.check("%s on a mark leaves the page open" % label, _game.screens.achievements_open())
+		_t.check("%s on a mark goes no further than the page" % label, leak.presses == before)
+		_t.check("%s on a mark leaves the page open" % label, page.is_visible_in_tree())
 		_t.check("%s leaves focus on mark %d" % [label, want], marks[want].has_focus(), str(root.gui_get_focus_owner()))
 	leak.free()
 
