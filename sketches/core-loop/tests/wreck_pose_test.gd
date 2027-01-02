@@ -1,12 +1,10 @@
 extends SceneTree
-# smoke: timeout=360s
 # guards: src/combat/off_shift.gd _weigh _lie
 
 # A beaten heavy machine can be told from a living one by its shape alone: one
 # side gives way, it lies on the ground, something hangs from it, nothing on it
 # is lit, and it keeps its shadow. The same for every kind that stays.
-# Rammed right before the lens, where it is hidden, each of them is drawn again.
-# PLANT --plant=lists -> [and all of its body is drawn] (only what the machine still lists is given back).
+# wreck_pose_sides_test.gd and wreck_pose_lens_test.gd play the rest: one file took too long.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -37,7 +35,7 @@ const SLOPE := Vector2(128.0, -430.0)
 
 var game
 var ball: Vector3
-var t := T.new("wreck_pose_test")
+var t := T.new(_suite())
 
 
 func _initialize() -> void:
@@ -76,20 +74,21 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--kinds="):
 			heavy = Array(arg.trim_prefix("--kinds=").split(","))
-	for kind: String in heavy:
-		await _goes_down(kind)
-	for kind: String in heavy:
-		await _drawn_again(kind)
-	for kind: String in heavy:
-		if OffShift.manner_of(kind) == "grounded":
-			await _lies_on_both_sides(kind)
-	await _same_at_every_rate()
-	await _boom_comes_down()
-	await _nearest_cast_shadows()
-	await _on_a_slope()
+	await _parts(heavy)
 	EnemyClips.headless = false
 	EnemyMotion.headless_idle = false
 	quit(t.verdict())
+
+
+func _suite() -> String:
+	return "wreck_pose_test"
+
+
+func _parts(heavy: Array) -> void:
+	for kind: String in heavy:
+		await _goes_down(kind)
+	await _same_at_every_rate()
+	await _boom_comes_down()
 
 
 # Which side it falls on depends on where the blow came from, and each side has a shape of its own. It turns to
