@@ -72,6 +72,25 @@ function modelFault({ doc, bin }, { codes, steps }) {
   return null;
 }
 
+// The near and middle model of a pictured prop wear a shader of their own, which does not read the alpha.
+function picturedModels(manifests) {
+  return new Set(
+    manifests
+      .flatMap((manifest) => Object.values(manifest.kinds))
+      .flatMap((kind) => Object.values(kind.variants))
+      .filter((variant) => variant.pictured === true)
+      .flatMap((variant) => variant.lod.slice(0, 2)),
+  );
+}
+
+function modelFaults(models, manifests, table) {
+  const pictured = picturedModels(manifests);
+  return models.flatMap(({ res, load }) => {
+    const fault = pictured.has(res) ? null : modelFault(load(), table);
+    return fault ? [`${res} ${fault}`] : [];
+  });
+}
+
 // A colour may only be read to make a colour. Any other value made from it is a guess at what the face is.
 function guesses(text) {
   const colours = new Set(["COLOR", "ALBEDO"]);
@@ -92,12 +111,18 @@ function guesses(text) {
 test("every face of every park prop names its material", { skip }, () => {
   const table = kitTable(read(KIT));
   assert.ok(Object.keys(table.codes).length > 0, `no STUFFS in ${KIT}`);
-  const models = walkFiles(path.join(sketch, PROPS), { extensions: new Set([".glb"]) });
+  const files = walkFiles(path.join(sketch, PROPS));
+  const manifests = files
+    .filter(({ rel }) => path.basename(rel) === "manifest.json")
+    .map(({ full }) => JSON.parse(readFileSync(full, "utf8")));
+  const models = files
+    .filter(({ rel }) => rel.endsWith(".glb"))
+    .map(({ rel, full }) => ({
+      res: `res://${PROPS}/${rel}`,
+      load: () => parseGlb(readFileSync(full)),
+    }));
   assert.ok(models.length > 0, `no models in ${PROPS}`);
-  const faults = models.flatMap(({ rel, full }) => {
-    const fault = modelFault(parseGlb(readFileSync(full)), table);
-    return fault ? [`${PROPS}/${rel} ${fault}`] : [];
-  });
+  const faults = modelFaults(models, manifests, table);
   const shown = faults.slice(0, 20).join("\n");
   assert.equal(faults.length, 0, `${faults.length} of ${models.length} models: ${FIX}\n${shown}`);
 });
@@ -153,6 +178,20 @@ test("a planted fault turns each rule red", () => {
   const unpainted = model(1, 1, 1);
   unpainted.doc.meshes[0].primitives[0].attributes = {};
   assert.match(modelFault(unpainted, table), /no COLOR_0/);
+
+  const lod = ["res://a.glb", "res://a_lod1.glb", "res://a_lod2.glb"];
+  const red = (flag, ...bareModels) =>
+    modelFaults(
+      lod.map((res, i) => ({
+        res,
+        load: () => model(...Array(3).fill(bareModels.includes(i) ? 16 : 1)),
+      })),
+      [{ kinds: { crate: { variants: { a: { lod, ...flag } } } } }],
+      table,
+    ).map((fault) => fault.split(" ")[0]);
+  assert.deepEqual(red({ pictured: true }, 0, 1), []);
+  assert.deepEqual(red({ pictured: true }, 2), [lod[2]]);
+  assert.deepEqual(red({}, 0), [lod[0]]);
 
   const kit = 'STUFFS = {\n    "stone": 1,  # "salt": 9\n    "wood": 3,\n}\nSTUFF_STEPS = 16\n';
   const shader =
