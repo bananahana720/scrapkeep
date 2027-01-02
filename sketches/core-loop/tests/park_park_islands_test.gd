@@ -21,6 +21,7 @@ const Recipes := preload("res://src/world/park/park_recipes.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Traversal := preload("res://tools/traversal_line.gd")
+const SmashGroups := preload("res://src/world/smash_groups.gd")
 const GraphTool := preload("res://tools/park_graph.gd")
 
 const MAP := "park_islands"
@@ -51,6 +52,10 @@ const GRAVITY := 26.0
 # The road gap on the loom deck, the ledge a landing ball still climbs, and the deck's floor on the way round it.
 const ROAD_LIP_Z := -78.0
 const LIP_CATCH_M := 1.5
+# Its far edge, its two ends, and half the width of the lane the jump takes.
+const ROAD_FAR_Z := -58.0
+const ROAD_GAP_X := [-42.0, 24.5]
+const JUMP_HALF_M := 9.0
 const DECK_M := 75.0
 const CAMP_THINGS := 4
 const CAMP_THINGS_M := 32.0
@@ -100,6 +105,7 @@ func _run() -> void:
 		return 81.0 if z > -77.0 and z < -58.0 else road.call(x, z)))
 	_pin("the way round the road gap is whole", _way_round(road), _way_round(func(x: float, z: float) -> float:
 		return 0.0 if z > -70.0 and z < -66.0 else road.call(x, z)))
+	_pin("the road gap is marked", _gap_marks(park), _gap_marks(_planted(park, "smash_rows", [])))
 	_pin("each camp has things to smash", _camp_things(park), _camp_things(_planted(park, "smash_rows", [])))
 	_pin("the things to smash stand on the ground", SmashFeet.off_ground(park, ParkGround.ground(MAP)), SmashFeet.off_ground(_planted(park, "smash_rows", TILTED), ParkGround.ground(MAP)))
 	_pin("graph ruling", _ruling(info), _ruling(_planted_ruling(info)))
@@ -197,6 +203,33 @@ func _way_round(ground: Callable) -> Array:
 			if float(ground.call(x, z)) < DECK_M:
 				return ["the deck breaks at x %.0f, z %d" % [x, z]]
 	return []
+
+
+func _gap_marks(park: Dictionary) -> Array:
+	var tall := {}
+	var edges := {}
+	var out := []
+	for row: Dictionary in park.get("smash_rows", []):
+		var half: float = SmashGroups.PIECES[String(row["piece"])]["size"].x * 0.5
+		for at: Array in row["at"]:
+			var x := float(at[0])
+			var z := float(at[1])
+			if absf(x) < JUMP_HALF_M and z > ROAD_LIP_Z - 6.0 and z < ROAD_FAR_Z + 6.0:
+				out.append("%s stands in the jump lane at x %.1f, z %.1f" % [row["id"], x, z])
+			if x < ROAD_GAP_X[0] or x > ROAD_GAP_X[1]:
+				continue
+			if z >= ROAD_FAR_Z and z <= ROAD_FAR_Z + 4.0:
+				edges["south"] = true
+			if z <= ROAD_LIP_Z and z >= ROAD_LIP_Z - 4.0:
+				edges["north"] = true
+				if row["piece"] == "wind_screen" and absf(x) >= JUMP_HALF_M + half and absf(x) <= 20.0:
+					tall[signf(x)] = true
+	if tall.size() < 2:
+		out.append("the north edge lacks a tall mark on both sides of the lip")
+	for edge: String in ["north", "south"]:
+		if not edges.has(edge):
+			out.append("the %s edge has no mark" % edge)
+	return out
 
 
 func _rolled_gaps(ground: Callable) -> Array:
