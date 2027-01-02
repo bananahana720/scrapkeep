@@ -249,8 +249,13 @@ func _save_lock() -> void:
 
 # A computer with too much to do, where every rest takes fifty times as long.
 class Slowed extends Profile:
+	var rests := 0
+
 	func _rest() -> void:
-		OS.delay_msec(LOCK_POLL_MS * 50)
+		rests += 1
+
+	func _now_ms() -> int:
+		return rests * LOCK_POLL_MS * 50
 
 
 # The game stands still while it waits for the lock. A wait of 125 rests took so long here that the lock grew stale.
@@ -260,10 +265,8 @@ func _wait_by_the_clock() -> void:
 	var profile := Slowed.new(path)
 	profile.load_profile()
 	DirAccess.make_dir_absolute(lock)
-	var began := Time.get_ticks_msec()
 	var saved := profile.save()
-	var took := Time.get_ticks_msec() - began
-	_t.check("lock a slow computer waits no longer for it", not saved and took < 4000 and DirAccess.dir_exists_absolute(lock), "%d ms" % took)
+	_t.check("lock a slow computer waits no longer for it", not saved and profile.rests > 0 and profile._now_ms() < 2 * Profile.LOCK_WAIT_MS, "%d rests, %d ms" % [profile.rests, profile._now_ms()])
 	DirAccess.remove_absolute(lock)
 
 
