@@ -329,7 +329,8 @@ func _plate_follows_focus(tab: String) -> void:
 	var first: String = ids[0]
 	var far: String = ids[mini(4, ids.size() - 1)]
 	var near: String = ids[ids.find(far) - 1]
-	(_tab_rows(page, tab)[first] as Button).grab_focus()
+	var start: Button = _tab_rows(page, tab)[first]
+	start.grab_focus()
 	_mouse_to(_tab_rows(page, tab)[far])
 	_mouse_to(page.find_child("BodyPlate", true, false) as Control)
 	await _settle_layout()
@@ -369,7 +370,8 @@ func _plate_follows_focus(tab: String) -> void:
 		focus == _tab_rows(page, tab).get(near) and page.title.text == _row_name(tab, near),
 		"plate %s, focus %s, wants %s" % [page.title.text, _tab_rows(page, tab).find_key(focus), near])
 	if tab == "orders":
-		(_tab_rows(page, tab).values()[-1] as Button).grab_focus()
+		var last: Button = _tab_rows(page, tab).values()[-1]
+		last.grab_focus()
 		Push.key(root, KEY_DOWN)
 		@warning_ignore("return_value_discarded")
 		_t.check("the plate is empty on the fold", page.folds.has("more") and root.gui_get_focus_owner() == page.folds["more"]
