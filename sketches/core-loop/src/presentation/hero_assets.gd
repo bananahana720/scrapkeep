@@ -122,6 +122,7 @@ const MechaMotion := preload("res://src/presentation/mecha_motion.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
+const WeaponRecoil := preload("res://src/presentation/weapon_recoil.gd")
 const WeaponRigFx := preload("res://src/presentation/weapon_rig_fx.gd")
 const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
 const COCKPIT_CONTROLS := {"yoke": "YokeRig", "gauges": "GaugeCluster", "throttle": "ThrottleLever", "pedal_l": "PedalL", "pedal_r": "PedalR"}
@@ -2497,6 +2498,19 @@ static func bind_cockpit(live: SkeletonModifier3D, pod: Node3D) -> void:
 	for key in COCKPIT_CONTROLS:
 		controls[key] = rig.get_node_or_null(COCKPIT_CONTROLS[key])
 	live.bind_cockpit_controls(controls)
+
+
+## The face answers every shot alike. The body takes it as that weapon pushes.
+func pilot_shot(weapon: String, from: Vector3, to: Vector3) -> void:
+	var fleet: Object = _combat_cached if is_instance_valid(_combat_cached) else null
+	var last: Dictionary = fleet.get("last_shot") if fleet != null and "last_shot" in fleet else {}
+	var power := WeaponRecoil.strength(String(last.get("kind", "plain")))
+	for rec: Dictionary in _players.values():
+		var live: PilotLiveliness = rec.get("liveliness")
+		if is_instance_valid(live):
+			live.trigger_shot(weapon, to - from, power)
+		if is_instance_valid(rec.get("pilot")):
+			var _seen := PilotReactions.drive_reaction(rec["pilot"], "shot_fired", String(rec.get("class", "")))
 
 
 func pilot_impulse(event: String) -> int:
