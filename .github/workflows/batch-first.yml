@@ -4,7 +4,7 @@ name: A batch goes first
 # It takes their place in the line, as let-go.yml does. That needs no right to write, and no machine but the first.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
 
 permissions:
   contents: read

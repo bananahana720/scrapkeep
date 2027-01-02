@@ -26,11 +26,17 @@ const CONSTANTS = {
 const GAME_TESTS = "sketches/core-loop/tests/";
 const HEADER_RE = /^[-+]#\s*smoke:.*\btimeout=(\d+)s/;
 
+// quirk: GitHub refuses a limit on a job that calls a workflow. The jobs of the called file have theirs, so it has to be read too.
+const callsReadWorkflow = (text) => WORKFLOWS.includes(/^ {4}uses: \.\/(\S+)$/m.exec(text)?.[1]);
+
 // quirk: a job without its own limit gets GitHub's 6 hours.
 export const jobsWithoutLimit = (yaml) =>
   jobBlocks(yaml)
     .filter(
-      ({ text }) => !/^ {4}timeout-minutes: \d+$/m.test(text) && !/^ {4}if: false$/m.test(text),
+      ({ text }) =>
+        !/^ {4}timeout-minutes: \d+$/m.test(text) &&
+        !/^ {4}if: false$/m.test(text) &&
+        !callsReadWorkflow(text),
     )
     .map(({ name }) => name);
 

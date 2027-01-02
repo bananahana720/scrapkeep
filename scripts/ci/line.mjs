@@ -8,7 +8,8 @@ const HELP = `Usage: node scripts/ci/line.mjs place | inside
 place   which places in the line the jobs of this run take, and which open batch carries its commit already
 inside  which open pull requests are inside the batch PR_NUMBER as they stand now`;
 
-const BATCH = /^claude\/(join-)?batch-/;
+const BATCH_NAME = "^claude/(join-)?batch-";
+const BATCH = new RegExp(BATCH_NAME);
 const REPO = "repos/{owner}/{repo}";
 // quirk: GitHub gives this account 20 machines. A batch takes 13 at once, and the rest go to short checks.
 export const PLACES_BESIDE_A_BATCH = 6;
@@ -39,16 +40,19 @@ const isInside = async (sha, head) =>
   );
 
 const PULL =
-  "{number, draft, state, ref: .head.ref, sha: .head.sha, body, ours: (.head.repo.full_name == .base.repo.full_name)}";
+  "{number, draft, state, ref: .head.ref, sha: .head.sha, body, base: .base.ref, ours: (.head.repo.full_name == .base.repo.full_name)}";
 const pullOf = async (number) => JSON.parse(await ask(`${REPO}/pulls/${number}`, PULL));
 // quirk: the repository is public, so a stranger can name the branch of a copy like a batch of ours.
 const isOpenBatch = (pull) =>
   pull.ours && isBatch(pull.ref) && !pull.draft && pull.state === "open";
 
+// quirk: anybody can write 100 long texts, more than one answer may hold. So GitHub's answer is sifted before it is read.
+const BATCHES = `[.[] | ${PULL} | select(.ours and (.draft | not) and (.ref | test("${BATCH_NAME}")))]`;
+
 // quirk: a batch is young, so the 100 newest pull requests hold every open one.
 async function carriedBy(number) {
   const newest = `${REPO}/pulls?state=open&sort=created&direction=desc&per_page=100`;
-  const batches = JSON.parse(await ask(newest, `[.[] | ${PULL}]`)).filter(isOpenBatch);
+  const batches = JSON.parse(await ask(newest, BATCHES));
   for (const batch of batches) {
     const named = namedHeads(batch.body).named.some((row) => Number(row.number) === number);
     if (named && (await isInside((await pullOf(number)).sha, batch.sha)))
@@ -62,7 +66,7 @@ const openRuns = async () => {
     ["queued", "in_progress", "pending"].map((status) =>
       ask(
         `${REPO}/actions/workflows/ci.yml/runs?status=${status}&per_page=100`,
-        "[.workflow_runs[] | {id, ref: .head_branch, event}]",
+        `[.workflow_runs[] | select(.event == "pull_request" and .head_repository.full_name == .repository.full_name) | .head_branch]`,
       ),
     ),
   );
@@ -79,14 +83,14 @@ async function place(env) {
     marked: env.GOES_FIRST === "true",
   });
   const carried = first ? "" : await carriedBy(number);
-  const batchRuns =
-    !first &&
-    !carried &&
-    (await openRuns()).some((run) => isBatch(run.ref) && run.event === "pull_request");
+  const batchRuns = !first && !carried && (await openRuns()).some(isBatch);
   console.log(`carried=${carried}`);
   const places = placesFor({ first, number, runId: env.GITHUB_RUN_ID, batchRuns });
   console.log(`places=${JSON.stringify(places)}`);
 }
+
+// quirk: batches contain one another, and none may end another or itself. Into main a pull request plays its own tests.
+const goesBehind = (pull) => pull.base !== "main" && !(pull.ours && isBatch(pull.ref));
 
 async function inside(env) {
   const batch = await pullOf(env.PR_NUMBER);
@@ -94,7 +98,7 @@ async function inside(env) {
   const carried = [];
   for (const number of new Set(named.map((row) => Number(row.number)))) {
     const pull = await pullOf(number);
-    if (number !== batch.number && pull.state === "open" && (await isInside(pull.sha, batch.sha)))
+    if (pull.state === "open" && goesBehind(pull) && (await isInside(pull.sha, batch.sha)))
       carried.push(number);
   }
   console.log(`carried=${JSON.stringify(carried)}`);

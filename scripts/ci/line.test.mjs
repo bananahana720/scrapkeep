@@ -53,13 +53,17 @@ function withGithub(answers, body) {
     writeFileSync(
       path.join(dir, "gh"),
       `#!${process.execPath}
-const url = process.argv[3];
-const found = JSON.parse(process.env.ANSWERS)[url.replace("repos/{owner}/{repo}/", "")];
+const [, , , url, , filter] = process.argv;
+const found = JSON.parse(require("node:fs").readFileSync(__dirname + "/answers", "utf8"))[url.replace("repos/{owner}/{repo}/", "")];
 if (found === undefined) { console.error("HTTP 404"); process.exit(1); }
 if (String(found).startsWith("HTTP")) { console.error(found); process.exit(1); }
-console.log(typeof found === "string" ? found : JSON.stringify(found));
+const input = JSON.stringify(found);
+const ran = require("node:child_process").spawnSync("jq", ["-rc", filter], { input, encoding: "utf8" });
+if (ran.status !== 0) { console.error(ran.stderr); process.exit(1); }
+console.log(ran.stdout);
 `,
     );
+    writeFileSync(path.join(dir, "answers"), JSON.stringify(answers));
     chmodSync(path.join(dir, "gh"), 0o755);
     const run = (what, env) => {
       return spawnSync(process.execPath, [SCRIPT, what], {
@@ -73,7 +77,6 @@ console.log(typeof found === "string" ? found : JSON.stringify(found));
           GITHUB_REPOSITORY: "us/game",
           ...env,
           PATH: `${dir}${path.delimiter}${process.env.PATH}`,
-          ANSWERS: JSON.stringify(answers),
         },
       });
     };
@@ -86,38 +89,45 @@ console.log(typeof found === "string" ? found : JSON.stringify(found));
 const PULLS = "pulls?state=open&sort=created&direction=desc&per_page=100";
 const runsOf = (status) => `actions/workflows/ci.yml/runs?status=${status}&per_page=100`;
 const inside = (sha) => `compare/${sha}...${BATCH}?per_page=1`;
-const batch = {
-  number: 1,
-  state: "open",
-  ours: true,
-  draft: false,
-  ref: "claude/batch-9",
-  sha: BATCH,
-  body: `Carries #12 at ${A}\nCarries #13 at ${B}`,
-};
-const open = (number, ref, sha, more) => ({
+const US = { full_name: "us/game" };
+const pull = (
   number,
   ref,
   sha,
-  draft: false,
-  state: "open",
-  ours: true,
-  ...more,
+  { draft = false, state = "open", body = "", repo = US, base = "t3/trunk" } = {},
+) => ({
+  number,
+  draft,
+  state,
+  body,
+  head: { ref, sha, repo },
+  base: { ref: base, repo: US },
+});
+const TEXT = `Carries #12 at ${A}\nCarries #13 at ${B}`;
+const batch = (more) => pull(1, "claude/batch-9", BATCH, { body: TEXT, ...more });
+const one = (more) => pull(12, "one", A, { draft: true, ...more });
+const batchRun = (repo) => ({
+  head_branch: "claude/batch-9",
+  event: "pull_request",
+  head_repository: repo,
+  repository: US,
 });
 const onGithub = (...pulls) => ({
-  [PULLS]: pulls.filter((pull) => pull.state === "open"),
-  ...Object.fromEntries(pulls.map((pull) => [`pulls/${pull.number}`, pull])),
-  [inside(A)]: "ahead",
-  [inside(C)]: "diverged",
-  ...Object.fromEntries(["queued", "in_progress", "pending"].map((status) => [runsOf(status), []])),
-  [runsOf("in_progress")]: [{ id: 50, ref: "claude/batch-9", event: "pull_request" }],
+  [PULLS]: pulls.filter(({ state }) => state === "open"),
+  ...Object.fromEntries(pulls.map((each) => [`pulls/${each.number}`, each])),
+  [inside(A)]: { status: "ahead" },
+  [inside(BATCH)]: { status: "identical" },
+  [inside(C)]: { status: "diverged" },
+  ...Object.fromEntries(
+    ["queued", "in_progress", "pending"].map((status) => [runsOf(status), { workflow_runs: [] }]),
+  ),
+  [runsOf("in_progress")]: { workflow_runs: [batchRun(US)] },
 });
-const one = open(12, "one", A, { draft: true });
 const GITHUB = onGithub(
-  batch,
-  one,
-  open(13, "two", C),
-  open(14, "three", C, { body: `Carries #14 at ${C}` }),
+  batch(),
+  one(),
+  pull(13, "two", C),
+  pull(14, "three", C, { body: `Carries #14 at ${C}` }),
 );
 
 test("one that an open batch carries is told so, and newer work on its branch is not", () => {
@@ -137,7 +147,7 @@ test("one that an open batch carries is told so, and newer work on its branch is
     assert.equal(carried("1", { HEAD_REF: "claude/batch-9" }), "");
     assert.match(run("place", { PR_NUMBER: "14", HEAD_REF: "x" }).stdout, /"ready":"single-4"/);
   });
-  withGithub(onGithub({ ...batch, draft: true }, one), (run) =>
+  withGithub(onGithub(batch({ draft: true }), one()), (run) =>
     assert.match(run("place", { PR_NUMBER: "12", HEAD_REF: "x" }).stdout, /^carried=$/m),
   );
 });
@@ -148,12 +158,11 @@ test("a batch takes over what is inside it as it stands now, and nothing else", 
     assert.equal(named("1"), "carried=[12]\n");
     assert.equal(named("14"), "carried=[]\n");
   });
-  withGithub(onGithub({ ...batch, draft: true }, one), (run) =>
+  withGithub(onGithub(batch({ draft: true }), one()), (run) =>
     assert.equal(run("inside", { PR_NUMBER: "1" }).stdout, "carried=[]\n"),
   );
-  withGithub(
-    onGithub({ ...batch, body: `Carries #12 at ${A}` }, { ...one, state: "closed" }),
-    (run) => assert.equal(run("inside", { PR_NUMBER: "1" }).stdout, "carried=[]\n"),
+  withGithub(onGithub(batch({ body: `Carries #12 at ${A}` }), one({ state: "closed" })), (run) =>
+    assert.equal(run("inside", { PR_NUMBER: "1" }).stdout, "carried=[]\n"),
   );
   withGithub({ ...GITHUB, "pulls/12": undefined }, (run) =>
     assert.equal(run("inside", { PR_NUMBER: "1" }).status, 1),
@@ -169,15 +178,38 @@ test("the batch takes the very place that a pull request's run stands in", () =>
 });
 
 test("a copy of the repository cannot name its branch like a batch and silence our tests", () => {
-  withGithub(onGithub({ ...batch, ours: false }, one), (run) => {
+  withGithub(onGithub(batch({ repo: { full_name: "them/game" } }), one()), (run) => {
     assert.match(run("place", { PR_NUMBER: "12", HEAD_REF: "x" }).stdout, /^carried=$/m);
     assert.equal(run("inside", { PR_NUMBER: "1" }).stdout, "carried=[]\n");
   });
 });
 
-test("a batch that names itself does not end its own run", () => {
-  const body = `Carries #1 at ${BATCH}`;
-  withGithub({ ...onGithub({ ...batch, body }), [inside(BATCH)]: "identical" }, (run) =>
-    assert.equal(run("inside", { PR_NUMBER: "1" }).stdout, "carried=[]\n"),
+test("a batch ends neither itself, nor a batch inside it, nor a pull request into main", () => {
+  const body = `Carries #1 at ${BATCH}\nCarries #12 at ${A}`;
+  for (const other of [one({ base: "main" }), pull(12, "claude/batch-8", A)])
+    withGithub(onGithub(batch({ body }), other), (run) =>
+      assert.equal(run("inside", { PR_NUMBER: "1" }).stdout, "carried=[]\n"),
+    );
+});
+
+test("a hundred long texts of strangers do not fill up the answer", () => {
+  const long = Array.from({ length: 98 }, (_, at) =>
+    pull(100 + at, "x", C, { body: "a".repeat(65_000) }),
   );
+  withGithub({ ...GITHUB, [PULLS]: [...long, batch()] }, (run) =>
+    assert.match(run("place", { PR_NUMBER: "12", HEAD_REF: "x" }).stdout, /^carried=1$/m),
+  );
+});
+
+test("a run of a copy does not take places away", () => {
+  const ready = (repo) => {
+    let said = "";
+    const github = { ...GITHUB, [runsOf("in_progress")]: { workflow_runs: [batchRun(repo)] } };
+    withGithub(github, (run) => {
+      said = run("place", { PR_NUMBER: "14", HEAD_REF: "x" }).stdout;
+    });
+    return /"ready":"([^"]+)"/.exec(said)[1];
+  };
+  assert.equal(ready(US), `single-${22 % PLACES_BESIDE_A_BATCH}`);
+  assert.equal(ready({ full_name: "them/game" }), `single-${22 % PLACES_ALONE}`);
 });
