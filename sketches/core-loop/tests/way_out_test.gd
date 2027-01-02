@@ -1,5 +1,5 @@
-# smoke: solo timeout=3600s fixed-fps=90
-# A new place: add its row to PLACES (stage, how it is won, the middle of its way out and which way that leads); a hall
+# smoke: solo timeout=1200s fixed-fps=90
+# A new place: add its name to SHARES and its row to PLACES (stage, how it is won, the middle of its way out and which way that leads); a hall
 # whose boss falls by its own rules says won: "fight", one that ends with its last bolt says "bolt". Run it alone with
 # --place=NAME and --rate=60 or 90, look at it with --trace, ride it with other dice with --seed=N.
 extends SceneTree
@@ -40,6 +40,18 @@ const ModuleHarness := preload("res://tests/doubles/module_harness.gd")
 const BossHarness := preload("res://tests/doubles/boss_harness.gd")
 const Boss := preload("res://src/boss/boss.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
+# All of it takes longer than a job on GitHub has. The names of the files, and what each of them rides at which tick rate.
+const SHARES := {
+	"way_out_test": ["dam 60", "dam 90"],
+	"way_out_flume_test": ["flume 60", "flume 90"],
+	"way_out_halls_test": ["brindle 60", "brindle 90", "waking 60", "waking 90", "mind 60", "mind 90"],
+	"way_out_sky_test": ["islands 60", "islands 90", "crown 60", "crown 90"],
+	"way_out_pit_test": ["pit 60"],
+	"way_out_pit_90_test": ["pit 90"],
+	"way_out_sinkhole_test": ["sinkhole 60"],
+	"way_out_sinkhole_90_test": ["sinkhole 90"],
+}
 
 # won: "warden" opens the park as a beaten Warden does, "brindle" and "fight" beat the boss of that world's hall. "bolt"
 # drives home the last bolt of a hall that ends with one; it skips the fight, so it is no proof that the fight can be won.
@@ -96,7 +108,7 @@ const FALLS_M := 6.0
 const WIN_S := 20.0
 const FIGHT_FRAMES := 9000
 
-var t := T.new("way_out_test")
+var t := T.new(Shares.suite(self))
 var game
 var offers: Array = []
 var pocket: StaticBody3D
@@ -116,33 +128,45 @@ func _initialize() -> void:
 func _run() -> void:
 	if t.refused:
 		return
-	var places: Array = PLACES.keys()
-	var rates := RATES.duplicate()
+	var file := Shares.suite(self)
+	var all := []
+	for place: String in PLACES:
+		for hz: int in RATES:
+			all.append("%s %d" % [place, hz])
+	if file == "way_out_test":
+		Shares.check_whole(t, SHARES, all)
+	var mine: Array = SHARES[file]
+	var only := ""
+	var rate := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--place="):
-			places = [arg.trim_prefix("--place=")]
+			only = arg.trim_prefix("--place=")
 		elif arg.begins_with("--rate="):
-			rates.assign([int(arg.trim_prefix("--rate="))])
+			rate = arg.trim_prefix("--rate=")
 		elif arg.begins_with("--seed="):
 			dice = int(arg.trim_prefix("--seed="))
 		elif arg.begins_with("--plant-"):
 			planted = true
-	for place: String in places:
-		if not t.check(place + " has a row", PLACES.has(place)):
+	if only != "":
+		mine = all.filter(func(part: String) -> bool: return part.get_slice(" ", 0) == only)
+		var _known := t.check(only + " has a row", not mine.is_empty())
+	for part: String in mine:
+		if rate != "" and part.get_slice(" ", 1) != rate:
 			continue
+		var place := part.get_slice(" ", 0)
+		var hz := int(part.get_slice(" ", 1))
 		var row: Dictionary = PLACES[place]
-		for hz: int in rates:
-			Engine.physics_ticks_per_second = hz
-			if not row.get("twice", false):
-				for start: Array in STARTS + row.get("also", []):
-					for stick: String in start[3] if start.size() > 3 else STICKS.keys():
-						await _ride(place, hz, start, stick, [])
-				var cards := CARDS.slice(0, int(row.stage) - 1)
-				if row.won == "warden" and not cards.is_empty():
-					for stick: String in LOADED_STICKS:
-						await _ride(place, hz, LOADED, stick, cards)
-			if not planted:
-				await _twice(place, hz)
+		Engine.physics_ticks_per_second = hz
+		if not row.get("twice", false):
+			for start: Array in STARTS + row.get("also", []):
+				for stick: String in start[3] if start.size() > 3 else STICKS.keys():
+					await _ride(place, hz, start, stick, [])
+			var cards := CARDS.slice(0, int(row.stage) - 1)
+			if row.won == "warden" and not cards.is_empty():
+				for stick: String in LOADED_STICKS:
+					await _ride(place, hz, LOADED, stick, cards)
+		if not planted:
+			await _twice(place, hz)
 	if is_instance_valid(game):
 		game.free()
 	print("way_out_test: %d of %d rides with forward held went past the arches without a card" % [missed, rides])

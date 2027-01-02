@@ -1,4 +1,4 @@
-# smoke: solo timeout=3600s fixed-fps=60
+# smoke: solo timeout=1200s fixed-fps=60
 extends SceneTree
 # guards: src/combat/way_out.gd _first _safest _ground_after
 # A rolling ball that obeys the way-out arrow is rarely hit and rarely falls. In the six real parks at 60, 90 and 120 Hz a
@@ -13,9 +13,12 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
+const Shares := preload("res://tests/support/shares.gd")
 
 const STAGES := [1, 2, 3, 4, 5, 6]
 const RATES := [60, 90, 120]
+# All of it takes longer than a job on GitHub has. The limits below are for one rate, so each file has a rate of its own.
+const SHARES := {"way_out_in_time_test": [60], "way_out_in_time_90_test": [90], "way_out_in_time_120_test": [120]}
 const PLACES := 6
 const APART_M := 14.0
 const FALL_M := 4.0
@@ -32,7 +35,7 @@ const MOST_FALLS := 41
 const BACK := 0.3
 const FAST := 8.0
 
-var _t := T.new("way_out_in_time_test")
+var _t := T.new(Shares.suite(self))
 var _game
 var _source := Intent.Scripted.new()
 
@@ -49,6 +52,9 @@ func _some(key: String, all: Array) -> Array:
 
 
 func _run() -> void:
+	var file := Shares.suite(self)
+	if file == "way_out_in_time_test":
+		Shares.check_whole(_t, SHARES, RATES)
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -75,7 +81,7 @@ func _run() -> void:
 		for enemy in get_nodes_in_group("enemy"):
 			enemy.queue_free()
 		var places := _edges(stage, other)
-		for hz: int in _some("rates", RATES):
+		for hz: int in _some("rates", SHARES[file]):
 			Engine.physics_ticks_per_second = hz
 			var sum := {"tries": 0, "arrows": 0, "hits": 0, "falls": 0, "backs": 0}
 			for i in places.size():
