@@ -50,9 +50,9 @@ const MACHINE_MOUNT_Y := {
 	"plated_brute": 1.18,
 	"pit_jaw": -0.95,
 	# World 3
-	"line_cutter": 1.68,
+	"line_cutter": 0.68,
 	"anchor_crew": 1.68,
-	"kite_drone": 1.68,
+	"kite_drone": 1.42,
 	"ballast_heavy": 1.88,
 	"gap_net": 3.78,
 }
@@ -80,13 +80,27 @@ const BIOME_AFFIXES := {
 	3: ["verb_brace", "wind_shear", "line_snare"],
 }
 const PLATED := "plated"
+const RANGE_M := 18.0
+# A way out goes on this far behind the edge: as far as the middle of a ball stays off a corner, 1.41 of its radius.
+const CLEAR_M := 1.45
+# The ways out that a ring may leave, as turns from the way back, the first that is open. Out of a corner one goes along a
+# wall and past the machine, before the one straight at it.
+const LEAN_WAYS: Array[float] = [0.0, -PI * 0.5, PI * 0.5, -PI * 0.25, PI * 0.25, -PI * 0.75, PI * 0.75, PI]
+const ASIDE_WAYS: Array[float] = [PI * 0.5, -PI * 0.5, 0.0, PI * 0.25, -PI * 0.25, PI * 0.75, -PI * 0.75, PI]
+# From this speed on the way out lies ahead of the ball, or as near to its roll as one is open: it can't turn back in time.
+const ROLLS_MPS := 2.0
+const ROLL_WAYS: Array[float] = [0.0, PI * 0.25, -PI * 0.25, PI * 0.5, -PI * 0.5, PI * 0.75, -PI * 0.75, PI]
+# So long it takes to see a mark.
+const SEEN_S := 0.35
+# A way that ends nearer than this to the middle of the machine leads into its body.
+const BODY_M := 3.0
 const NORMAL_MIN_STAGE := 2
 const NORMAL_MIN_TIME := 45.0
 const ROWS := {
 	"stamp": {"name": "Target-stamp Fast Plated Brute", "behaviour": "target_stamp", "stat": "walk_speed",
 		"stats": {"walk_speed": [3.8, 4.4, 5.0]}, "cap": 5.0,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "klaxon",
-		"radius": 2.8, "reach": 2.2, "damage": 10.0, "spatial": false, "cue_color": Palette.COBALT,
+		"radius": 2.8, "lean": 0.5, "reach": 2.2, "damage": 10.0, "spatial": false, "cue_color": Palette.COBALT,
 		"biome": 1, "shape_carrier": "anvil_bar", "glyph": "square", "caption": "Stamp", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"rail": {"name": "Rail-strike Quick-rest Plated Brute", "behaviour": "rail_strike", "stat": "rest_seconds",
 		"stats": {"rest_seconds": [2.4, 2.1, 1.8]}, "cap": 2.4,
@@ -101,32 +115,32 @@ const ROWS := {
 	"arc_fence": {"name": "Arc-fence Spillway Elite", "behaviour": "arc_fence", "stat": "walk_speed",
 		"stats": {"walk_speed": [3.6, 4.0, 4.4]}, "cap": 4.4,
 		"telegraph": Threat.Type.LANE, "warn_seconds": 0.75, "mechanic_tag": "zap_hum",
-		"length": 12.0, "width": 2.6, "reach": 2.4, "damage": 10.0, "spatial": true, "cue_color": Palette.ARC,
+		"length": 12.0, "width": 2.6, "lean": 0.5, "reach": 2.4, "damage": 10.0, "spatial": true, "cue_color": Palette.ARC,
 		"biome": 1, "shape_carrier": "dipole_pylon", "glyph": "bolt", "caption": "Arc Fence", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"slag_wake": {"name": "Slag-wake Spillway Elite", "behaviour": "slag_wake", "stat": "slam_shove",
 		"stats": {"slam_shove": [10.5, 12.0, 13.5]}, "cap": 13.5,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "chunk_low",
-		"radius": 3.6, "offset": 3.8, "reach": 2.2, "damage": 10.0, "spatial": true, "cue_color": Palette.AMBER,
+		"radius": 3.6, "aside": 0.6, "reach": 2.2, "damage": 10.0, "spatial": true, "cue_color": Palette.AMBER,
 		"biome": 1, "shape_carrier": "spout_crescent", "glyph": "crescent", "caption": "Slag Wake", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"pressure_surge": {"name": "Pressure-surge Spillway Elite", "behaviour": "pressure_surge", "stat": "walk_speed",
 		"stats": {"walk_speed": [3.9, 4.5, 5.1]}, "cap": 5.1,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "boiler_burst",
-		"radius": 4.4, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.APRICOT,
+		"radius": 4.4, "lean": 0.65, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.APRICOT,
 		"biome": 1, "shape_carrier": "valve_ring", "glyph": "ring", "caption": "Surge", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"cave_tremor": {"name": "Cave-tremor Dig Elite", "behaviour": "cave_tremor", "stat": "slam_shove",
 		"stats": {"slam_shove": [11.5, 13.5, 15.5]}, "cap": 15.5,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.85, "mechanic_tag": "rockfall_boom",
-		"radius": 4.8, "reach": 2.6, "damage": 12.0, "spatial": true, "cue_color": Palette.DAWN_VIOLET,
+		"radius": 4.8, "lean": 0.6, "reach": 2.6, "damage": 12.0, "spatial": true, "cue_color": Palette.DAWN_VIOLET,
 		"biome": 2, "shape_carrier": "seismic_chevron", "glyph": "chevron", "caption": "Tremor", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"burrow_ambush": {"name": "Burrow-ambush Dig Elite", "behaviour": "burrow_ambush", "stat": "walk_speed",
 		"stats": {"walk_speed": [4.0, 4.6, 5.2]}, "cap": 5.2,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.75, "mechanic_tag": "warn_burrow",
-		"radius": 3.4, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.BRASS,
+		"radius": 3.4, "lean": 0.6, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.BRASS,
 		"biome": 2, "shape_carrier": "auger_spiral", "glyph": "diamond", "caption": "Ambush", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"rubble_shell": {"name": "Rubble-shell Dig Elite", "behaviour": "rubble_shell", "stat": "rest_seconds",
 		"stats": {"rest_seconds": [2.2, 1.9, 1.6]}, "cap": 2.2,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "armor_crack",
-		"radius": 3.8, "reach": 2.5, "damage": 12.0, "spatial": true, "cue_color": Palette.APRICOT,
+		"radius": 3.8, "lean": 0.6, "reach": 2.5, "damage": 12.0, "spatial": true, "cue_color": Palette.APRICOT,
 		"biome": 2, "shape_carrier": "hex_bastion", "glyph": "hex", "caption": "Shell", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"verb_brace": {"name": "Verb-brace Highdraft Elite", "behaviour": "verb_brace", "stat": "rest_seconds",
 		"stats": {"rest_seconds": [2.0, 1.75, 1.5]}, "cap": 2.0,
@@ -141,13 +155,68 @@ const ROWS := {
 	"line_snare": {"name": "Line-snare Highdraft Elite", "behaviour": "line_snare", "stat": "slam_shove",
 		"stats": {"slam_shove": [10.0, 12.0, 14.0]}, "cap": 14.0,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "warn_cut",
-		"radius": 4.2, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.TURQUOISE,
+		"radius": 4.2, "aside": 0.65, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.TURQUOISE,
 		"biome": 3, "shape_carrier": "snare_hook", "glyph": "triangle", "caption": "Snare", "caption_px": WordBudget.CAPTION_MIN_PX},
 }
 
 
 static func row(id: String) -> Dictionary:
 	return ROWS.get(id, {})
+
+
+# Where the mark of a trick is laid, as {at, along}. Most carriers fight from ten metres off and further, so a ring round
+# their own feet would never reach anybody. It lies on the ball but off its middle, in shares of its radius, so that a ball
+# that starts from its brakes has one way out it can make: `lean` towards the machine leaves the way back, `aside` the one
+# to the side. For a ball that already rolls it is the way ahead of its `roll`. Where a wall or a drop shuts that way, the
+# mark leaves another one: `rolls` says whether the ball can roll that far. `drawn_m` is the radius as it is drawn: a big
+# carrier draws a bigger ring. A fence has half its width for a radius and runs `along`, across the way out. Its `at` is
+# where it begins.
+# `room` tells how many metres of ground more than it needs to stop on a ball has behind a mark's edge. One that stands
+# gets a way with no drop in reach, else the one with the most room: the arrow over the ball chooses like that too, and it
+# would lead across a mark that leaves another way. One that rolls at a drop can't turn in time: it is over the edge before
+# its pilot has seen the mark, and only has to stop.
+static func laid(r: Dictionary, machine: Vector3, ball: Vector3, drawn_m: float, rolls := Callable(), roll := Vector3.ZERO,
+		room := Callable()) -> Dictionary:
+	var back := ((ball - machine) * Vector3(1.0, 0.0, 1.0)).normalized()
+	if back == Vector3.ZERO:
+		back = Vector3.FORWARD
+	var share := float(r.get("lean", r.get("aside", 0.0)))
+	var turns: Array = LEAN_WAYS if r.has("lean") else ASIDE_WAYS
+	var first := back
+	var ahead := roll * Vector3(1.0, 0.0, 1.0)
+	if ahead.length() >= ROLLS_MPS:
+		first = ahead.normalized()
+		turns = ROLL_WAYS
+	var out := first.rotated(Vector3.UP, turns[0])
+	var rolling := turns == ROLL_WAYS
+	var to_go := drawn_m * (1.0 - share)
+	var most := -INF
+	for turn: float in turns if rolls.is_valid() else []:
+		var way := first.rotated(Vector3.UP, turn)
+		var end := ball + way * (to_go + CLEAR_M)
+		if rolling and Vector2(end.x - machine.x, end.z - machine.z).length() < BODY_M or not rolls.call(ball, end):
+			continue
+		var metres: float = room.call({"form": "radial", "centre": ball - way * share * drawn_m, "r_out": drawn_m}, way) if room.is_valid() else INF
+		if metres > most:
+			most = metres
+			out = way
+		if rolling and turn == 0.0 and metres < 0.0:
+			to_go = minf(to_go, ahead.length() * SEEN_S)
+		if rolling or metres == INF:
+			break
+	var along := out.cross(Vector3.UP)
+	var at := ball - out * (drawn_m - to_go)
+	var half := along * float(r.get("length", 0.0)) * 0.5
+	# A fence spreads over the ground from where it begins, so it begins on the ball's ground.
+	if half != Vector3.ZERO and rolls.is_valid() and not rolls.call(at, at - half):
+		half = -half
+		along = -along
+	return {"at": at - half, "along": along}
+
+
+# How near the ball has to be for a trick to start. A lane that begins at the machine reaches no further than it is long.
+static func range_of(r: Dictionary) -> float:
+	return RANGE_M if not r.has("length") or r.behaviour == "arc_fence" else minf(RANGE_M, float(r.length))
 
 
 static func biome_ids(world_num: int) -> Array:
