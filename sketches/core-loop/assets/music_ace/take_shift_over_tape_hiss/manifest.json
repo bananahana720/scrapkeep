@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-shift-over-tape-hiss-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-shift-over-tape-hiss-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_shift_over_tape_hiss.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-shift-over-tape-hiss-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_shift_over_tape_hiss.wav",
    "bpm_before": 78.85,
    "bpm_after": 78.85,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_shift_over_tape_hiss/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_shift_over_tape_hiss/drums.wav",
      "sha256": "e52155a70f572a22e0bb04ad2a9e5860a48fefdbfa13887433bfd04a26718e0e"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_shift_over_tape_hiss/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_shift_over_tape_hiss/bass.wav",
      "sha256": "a015ac06cdeb9dec3477601534883d4390496118002607a70f78f02838838e0b"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_shift_over_tape_hiss/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_shift_over_tape_hiss/other.wav",
      "sha256": "a8a4654587f226bf4ee8f97496c59e5987bbeb350e4ee705464b94db9e42a4df"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_shift_over_tape_hiss/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_shift_over_tape_hiss/vocals.wav",
      "sha256": "14da834573338ee1ec1b978f5f3287ed509306ec501b43edc3aa4aa60987bde6"
     }
    },

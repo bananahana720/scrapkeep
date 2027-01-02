@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-admirals-ballroom-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-admirals-ballroom-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack2/stretched/take_admirals_ballroom.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-admirals-ballroom-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack2/stretched/take_admirals_ballroom.wav",
    "bpm_before": 144.0,
    "bpm_after": 144.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_admirals_ballroom/drums.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_admirals_ballroom/drums.wav",
      "sha256": "2d2e1d634332085b23cd041a1ff775a7fc6277bbdcef3679346c1ef9b5a9bf05"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_admirals_ballroom/bass.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_admirals_ballroom/bass.wav",
      "sha256": "12a02e159d49ee6b5e35aa4e239769efce1a962d2f4ba7cf64a75be00479834b"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_admirals_ballroom/other.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_admirals_ballroom/other.wav",
      "sha256": "14a6def0f8174253548a0eda19ff725fec025145348de7b149b4365b0b9963bd"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack2/stems/htdemucs/take_admirals_ballroom/vocals.wav",
+     "path": "local/scratch/w16/radio-pack2/stems/htdemucs/take_admirals_ballroom/vocals.wav",
      "sha256": "b4d86662207fee45340cacca6b98088367aa7ff5a2e8400c11ee3145b24900ed"
     }
    },

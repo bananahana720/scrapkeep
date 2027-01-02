@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "take-draft-warden-updraft-s5101.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/radio/take-draft-warden-updraft-s5101.wav",
-   "stretched": "/home/andrew/scratch/w16/radio-pack/stretched/take_draft_warden_updraft.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/radio/take-draft-warden-updraft-s5101.wav",
+   "stretched": "local/scratch/w16/radio-pack/stretched/take_draft_warden_updraft.wav",
    "bpm_before": 181.47,
    "bpm_after": 174.87,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_draft_warden_updraft/drums.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_draft_warden_updraft/drums.wav",
      "sha256": "626ea28f3e4243113f0c56e8507bab84b1f674b902d3c02e9d777686f86f57e7"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_draft_warden_updraft/bass.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_draft_warden_updraft/bass.wav",
      "sha256": "13c74e9231f84498ec5cf5773d0e4aa99d7adc165eab1fc510b1f93789160168"
     },
     "other": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_draft_warden_updraft/other.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_draft_warden_updraft/other.wav",
      "sha256": "1165781c6a58fe9e21f3d2a7dce4e3904e6dfe600808f66a771ec69b0c8f186d"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w16/radio-pack/stems/htdemucs/take_draft_warden_updraft/vocals.wav",
+     "path": "local/scratch/w16/radio-pack/stems/htdemucs/take_draft_warden_updraft/vocals.wav",
      "sha256": "33faa31844115f42a43ddae425df05a216a1dd30175dea94e360bb10f312da8d"
     }
    },

@@ -8,6 +8,7 @@
 # ROWS hash 3928251352 -> 1997578310; one new row, machine_thrown; every older row as it was.
 # ROWS hash 1997578310 -> 334390783; new rows for the park table: a shot, its phase, the end of a chain; every older row as it was.
 # ROWS hash 334390783 -> 3837578064; one new row, part_surplus; every older row as it was.
+# ROWS hash 3837578064 -> 1162706298; one new row, table_move; every older row as it was.
 # ROWS hash 2364756559 -> 1315979718; one new row, sidings_laid; every older row as it was.
 # PLANT --plant-unused-warden -> [voices by reference]
 extends SceneTree

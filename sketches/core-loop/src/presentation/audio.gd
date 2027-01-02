@@ -4411,6 +4411,7 @@ func _connect_all(events) -> void:
 	var bus: GameEvents = events
 	var _table := bus.table_shot.connect(_on_table_shot)
 	_table = bus.table_phase.connect(_on_table_phase)
+	_table = bus.table_move.connect(_on_table_move)
 	_table = bus.table_chain_ended.connect(_on_table_chain_ended)
 	events.pack_offshift.connect(func(_kind: String, at: Vector3):
 		if _admit_horde_event("pack_offshift", 1):
@@ -8186,6 +8187,12 @@ func cannon_family(family: String, onbeat := false, kind := "cannon_live") -> vo
 # One note more of the phrase for every shot of a park's table in one chain, the whole phrase at its top.
 func _on_table_shot(_id: String, _at: Vector3, mult: int) -> void:
 	cannon_line(mult)
+
+
+# A move of the ball climbs the same phrase as a shot. Losing the moves falls silent.
+func _on_table_move(kind: String, steps: int) -> void:
+	if kind != "":
+		cannon_line(steps)
 
 
 # The mode answers with the whole phrase on the next beat, its peak with the same an octave up.

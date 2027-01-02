@@ -20,25 +20,25 @@
  "sources": {
   "main": {
    "take": "anthem-scrap-stampede-s4201.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/anthem-scrap-stampede-s4201.wav",
-   "stretched": "/home/andrew/scratch/w18/anthem-pack2/stretched/event_scrap_stampede.wav",
+   "source": "local/sound-direction/sound-bible-2026-10-16/gapfill/anthem-scrap-stampede-s4201.wav",
+   "stretched": "local/scratch/w18/anthem-pack2/stretched/event_scrap_stampede.wav",
    "bpm_before": 150.06,
    "bpm_after": 150.0,
    "stems": {
     "drums": {
-     "path": "/home/andrew/scratch/w18/anthem-pack2/stems/htdemucs/event_scrap_stampede/drums.wav",
+     "path": "local/scratch/w18/anthem-pack2/stems/htdemucs/event_scrap_stampede/drums.wav",
      "sha256": "6b4dd786987a3a45700021e1516b1ad6f1d9c42a0dbc0497b348ad85a060b291"
     },
     "bass": {
-     "path": "/home/andrew/scratch/w18/anthem-pack2/stems/htdemucs/event_scrap_stampede/bass.wav",
+     "path": "local/scratch/w18/anthem-pack2/stems/htdemucs/event_scrap_stampede/bass.wav",
      "sha256": "e474d758a215ce61c81710e59e5db05210beffc29ebcf5430b76750b85d03947"
     },
     "other": {
-     "path": "/home/andrew/scratch/w18/anthem-pack2/stems/htdemucs/event_scrap_stampede/other.wav",
+     "path": "local/scratch/w18/anthem-pack2/stems/htdemucs/event_scrap_stampede/other.wav",
      "sha256": "6bb2ad8c6eeec0031c794ebaa53d6815b26e14c5211cda9d81ae308d722e078c"
     },
     "vocals": {
-     "path": "/home/andrew/scratch/w18/anthem-pack2/stems/htdemucs/event_scrap_stampede/vocals.wav",
+     "path": "local/scratch/w18/anthem-pack2/stems/htdemucs/event_scrap_stampede/vocals.wav",
      "sha256": "320ad25701a52620b9728b3c7c2096eb649224b4a0b11d11710452946664dd12"
     }
    },
