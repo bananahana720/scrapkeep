@@ -285,10 +285,9 @@ func _check_zero_overlap_and_bounds() -> void:
 	var d := Director.new(33)
 	d.terrain = SlopedCanyonTerrain.new()
 	d.play_rect = Rect2(-150.0, -150.0, 300.0, 300.0)
-	_send(d, "chaser", 36, Vector2.ZERO, Vector2.UP)
-	_send(d, "lobber", 7, Vector2.ZERO, Vector2.UP)
-	_send(d, "swarm_remnant", 5, Vector2.ZERO, Vector2.UP)
-	_send(d, "chaser", 24, Vector2.ZERO, Vector2.UP)
+	var sent := 0
+	for pack: Array in [["chaser", 36], ["lobber", 7], ["swarm_remnant", 5], ["chaser", 24]]:
+		sent += _send(d, String(pack[0]), int(pack[1]), Vector2.ZERO, Vector2.UP)
 	var overlaps := 0
 	var out_of_bounds := 0
 	for i in d.arrivals.size():
@@ -299,7 +298,7 @@ func _check_zero_overlap_and_bounds() -> void:
 			if a.distance_to(d.arrivals[j]["at"]) < Director.PACK_SPREAD - 0.001:
 				overlaps += 1
 	_t.check("stacked multi-wave horde keeps zero overlaps and stays in bounds",
-		overlaps == 0 and out_of_bounds == 0,
+		sent == d.arrivals.size() and overlaps == 0 and out_of_bounds == 0,
 		"total=%d overlaps=%d oob=%d" % [d.arrivals.size(), overlaps, out_of_bounds])
 
 

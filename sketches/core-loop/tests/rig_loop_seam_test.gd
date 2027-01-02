@@ -82,7 +82,7 @@ func _find_player(node: Node) -> AnimationPlayer:
 
 # What a clip written in code sets, as one of the three kinds above: an angle is a turn about its axis (so a whole
 # turn ends where it began), a place is metres, and a size or a light's strength is measured as a scale.
-func _written(anim: Animation, i: int, time: float):
+func _written(anim: Animation, i: int, time: float) -> Variant:
 	var value: Variant = anim.value_track_interpolate(i, time)
 	if _kind(anim, i) != Animation.TYPE_ROTATION_3D:
 		return value if value is Vector3 else Vector3(float(value), 0.0, 0.0)
@@ -228,7 +228,8 @@ func _check_found() -> void:
 
 func _check_toys() -> void:
 	for row: Dictionary in BashToyDefs.ROWS:
-		var toy: Node3D = (row["script"] as GDScript).new()
+		var script: GDScript = row["script"]
+		var toy: Node3D = script.new()
 		root.add_child(toy)
 		toy.call("setup")
 		var player := _find_player(toy)
