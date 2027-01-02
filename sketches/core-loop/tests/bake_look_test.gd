@@ -6,6 +6,7 @@ extends SceneTree
 # and unbaked meshes stay as they are. Also pins the grain opt-out that keeps UV1 masks mapped.
 # Last, the worn paint on machines: the bake keeps it, and what glows or is glass stays clean.
 const T := preload("res://tests/support/t.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
@@ -167,6 +168,12 @@ func _worn_paint() -> void:
 	var _laid_down := LaidPart.new([view], Vector2.ONE, 0.1)
 	t.check("a part in worn paint can still go thin before the lens", view.get_active_material(0) is ShaderMaterial)
 	root.free()
+
+	var plain := EnemyModelKit.dress_plate(Palette.solid(Palette.RUST))
+	var lit := EnemyModelKit.dress_plate(Palette.solid(Palette.HAZARD, 0.6))
+	t.check("plain plate of a machine wears it too, in its own size", plain.albedo_texture == Palette.COAT_TINT
+		and not plain.uv1_world_triplanar and plain.uv1_scale.is_equal_approx(Vector3.ONE / 1.4))
+	t.check("a warning mark never does", lit.albedo_texture != Palette.COAT_TINT and lit.normal_texture != Palette.COAT_RELIEF)
 
 	# The paint only darkens, so a dark tile would dull every warning on a machine.
 	var tile := Palette.COAT_TINT.get_image()

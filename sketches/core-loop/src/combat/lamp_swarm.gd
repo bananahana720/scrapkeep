@@ -146,7 +146,7 @@ static func _parts() -> PackedScene:
 	if _shared != null:
 		_painted = Palette.solid(Color.WHITE)
 		_painted.vertex_color_use_as_albedo = true
-		Palette.surface_grain(_painted)
+		Palette.machine_grain(_painted)
 	return _shared
 
 
@@ -381,7 +381,7 @@ func _ensure_lamp_assets() -> void:
 		_lamp_cage_mat = Palette.solid(Palette.CHARCOAL.lightened(0.06))
 		_lamp_cage_mat.roughness = 0.58
 		_lamp_cage_mat.metallic = 0.42
-		Palette.surface_grain(_lamp_cage_mat)
+		Palette.machine_grain(_lamp_cage_mat)
 
 
 static func _build_lure_lamp_mesh() -> ArrayMesh:

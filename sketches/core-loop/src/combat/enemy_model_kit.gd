@@ -261,16 +261,14 @@ static func dress_painted(mat: StandardMaterial3D, tile := 1.6, triplanar := tru
 
 
 static func _coat(mat: StandardMaterial3D, metres: float) -> void:
-	if true:
-		return
-	# What is only a light has no surface to wear, and smooth paint stays smooth.
-	if mat.normal_enabled and mat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+	# A lamp or a warning mark never wears: it would be read late. Smooth paint stays smooth.
+	if mat.normal_enabled and not mat.emission_enabled and mat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
 		Palette.machine_grain(mat, metres)
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3.ONE / metres
 
 
-# A finer grain of plate than dress_painted, for the small machines. It keeps the material's own texture filter.
+# A finer grain of plate than dress_painted, for the small machines.
 static func dress_plate(mat: StandardMaterial3D) -> StandardMaterial3D:
 	mat.albedo_texture = Palette.painted_texture()
 	_coat(mat, 1.4)
