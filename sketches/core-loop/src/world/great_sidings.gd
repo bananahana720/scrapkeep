@@ -157,10 +157,6 @@ func lies_for(which: int) -> bool:
 	return stone.ways.lies_for(which, stone.clock)
 
 
-func open_count() -> int:
-	return sidings.filter(func(one: Place) -> bool: return one.open).size()
-
-
 func _physics_process(_delta: float) -> void:
 	step()
 
