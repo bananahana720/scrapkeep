@@ -50,7 +50,7 @@ const FAST_ROLL := 40.0
 const GRAVITY := 26.0
 # The road gap on the loom deck, the ledge a landing ball still climbs, and the deck's floor on the way round it.
 const ROAD_LIP_Z := -78.0
-const LIP_CATCH_M := 3.0
+const LIP_CATCH_M := 1.5
 const DECK_M := 75.0
 const CAMP_THINGS := 4
 const CAMP_THINGS_M := 32.0
