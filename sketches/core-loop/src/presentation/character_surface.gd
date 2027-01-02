@@ -12,6 +12,10 @@ const FUR_SHADOW := preload("res://assets/shaders/character_fur_shadow.gdshader"
 const ShadowBody := preload("res://src/presentation/shadow_body.gd")
 const SHADERS: Array[Shader] = [FUR, GEAR, EYE, LENS, GLOW, FUR_SHADOW]
 const LAYERS := 15
+# From far away every second, third or fifth layer is enough: what is left stays closer together than a pixel is wide.
+# The longest hair is CHR_FUR_MAX in the shader.
+const STRIDES: Array[int] = [1, 2, 3, 5]
+const LONGEST := 0.064
 
 static var _grown := {}
 
@@ -92,13 +96,58 @@ static func _grow(mesh: ArrayMesh, names: Array, layers := LAYERS) -> Dictionary
 	for i in mesh.get_surface_count():
 		var arrays := mesh.surface_get_arrays(i)
 		var shapes: Array[Array] = mesh.surface_get_blend_shape_arrays(i)
+		var steps := _steps(mesh, i)
 		if names[i] == "fur":
 			metres = _metres_per_uv(arrays)
+			steps = _thin(steps, arrays[Mesh.ARRAY_INDEX], arrays[Mesh.ARRAY_VERTEX].size(), layers)
 			var stacked := _stack(arrays, shapes, layers)
 			arrays = stacked[0]
 			shapes = stacked[1]
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes, steps)
 	return {"mesh": out, "names": names, "metres": metres}
+
+
+# The import's lower steps of detail: how far each is out of true, in metres, and its triangles.
+static func _steps(mesh: ArrayMesh, surface: int) -> Dictionary:
+	var steps := {}
+	var made := RenderingServer.mesh_get_surface(mesh.get_rid(), surface)
+	for step: Dictionary in made.get("lods", []):
+		var packed: PackedByteArray = step.index_data
+		var index := PackedInt32Array()
+		if made.vertex_count > 65536:
+			index = packed.to_int32_array()
+		else:
+			index.resize(packed.size() / 2)
+			for i in index.size():
+				index[i] = packed.decode_u16(i * 2)
+		steps[step.edge_length] = index
+	return steps
+
+
+# Fur gets coarser in two ways at once: fewer layers, and a plainer skin under each.
+static func _thin(skins: Dictionary, whole: PackedInt32Array, count: int, layers: int) -> Dictionary:
+	var gaps := {}
+	for stride in STRIDES.slice(1):
+		gaps[LONGEST * stride / layers] = stride
+	var errors := skins.keys() + gaps.keys()
+	errors.sort()
+	var out := {}
+	var skin := whole
+	var stride := STRIDES[0]
+	for error: float in errors:
+		skin = skins.get(error, skin)
+		stride = gaps.get(error, stride)
+		out[error] = _pile(skin, count, layers, stride)
+	return out
+
+
+# Outer hair first: what it hides is then never shaded. The last layer is the skin, without which fur has holes.
+static func _pile(index: PackedInt32Array, count: int, layers: int, stride := 1) -> PackedInt32Array:
+	var all := PackedInt32Array()
+	for k in range(layers % stride, layers + 1, stride):
+		for v in index:
+			all.append(v + k * count)
+	return all
 
 
 static func _metres_per_uv(arrays: Array) -> float:
@@ -121,18 +170,12 @@ static func _stack(arrays: Array, shapes: Array[Array], layers: int) -> Array:
 	var out := _repeat(arrays, layers)
 	var heights := PackedVector2Array()
 	heights.resize(count * (layers + 1))
-	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var all := PackedInt32Array()
-	all.resize(index.size() * (layers + 1))
-	# Outer hair first: what it hides is then never shaded.
 	for k in layers + 1:
 		var layer := layers - k
 		for v in count:
 			heights[k * count + v] = Vector2(float(layer) / layers, 0.0)
-		for j in index.size():
-			all[k * index.size() + j] = index[j] + k * count
 	out[Mesh.ARRAY_TEX_UV2] = heights
-	out[Mesh.ARRAY_INDEX] = all
+	out[Mesh.ARRAY_INDEX] = _pile(arrays[Mesh.ARRAY_INDEX], count, layers)
 	var tall: Array[Array] = []
 	for shape in shapes:
 		tall.append(_repeat(shape, layers))
