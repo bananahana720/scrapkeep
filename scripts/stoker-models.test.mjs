@@ -37,6 +37,22 @@ function corners(rig, top) {
   });
   return out;
 }
+
+// quirk: Triangle sides at the ground with no neighbour. The engine draws no back faces, so a figure open there is hollow
+// quirk: when it is knocked over.
+function openAtGround(rig, primitive) {
+  const at = rig.numbers(primitive.attributes.POSITION);
+  const index = rig.numbers(primitive.indices);
+  const spot = (v) => [0, 1, 2].map((k) => at[v * 3 + k].toFixed(4)).join();
+  const sides = new Map();
+  for (let i = 0; i < index.length; i++) {
+    const [a, b] = [index[i], index[i % 3 === 2 ? i - 2 : i + 1]];
+    if (at[a * 3 + 1] > 0.05 || at[b * 3 + 1] > 0.05) continue;
+    const side = [spot(a), spot(b)].sort().join(" ");
+    sides.set(side, (sides.get(side) ?? 0) + 1);
+  }
+  return [...sides.values()].filter((n) => n === 1).length;
+}
 const lowest = (points) => Math.min(...points.map((p) => p.at[1]));
 
 function picture(rig, texture) {
@@ -126,6 +142,11 @@ test("the four stoker models are what the view and the crew row take them for", 
 
     const body = rig.nodes[rig.node("Stoker_Body")];
     assert.ok(body?.mesh !== undefined, `${name}: no Stoker_Body mesh`);
+    assert.equal(
+      openAtGround(rig, rig.gltf.meshes[body.mesh].primitives[0]),
+      0,
+      `${name}: open underneath, so it is hollow when it is knocked over`,
+    );
     const { POSITION } = rig.gltf.meshes[body.mesh].primitives[0].attributes;
     shapes.add(rig.numbers(POSITION).join());
     colours.add(

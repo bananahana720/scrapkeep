@@ -262,9 +262,9 @@ def part(bm, keep):
     return out
 
 
-def closed(bm, name):
-    """No hole where an arm was cut off."""
-    rims = [e for e in bm.edges if e.is_boundary]
+def closed(bm, name, below=math.inf):
+    """No hole where an arm was cut off, nor under somebody who is knocked over."""
+    rims = [e for e in bm.edges if e.is_boundary and all(v.co.z < below for v in e.verts)]
     for f in bmesh.ops.holes_fill(bm, edges=rims, sides=0)["faces"]:
         f.material_index = NAMES.index(name)
 
@@ -281,6 +281,7 @@ def build(number, out):
     cut = 0.262
     arms = {side: {f.index for f in bm.faces if f.calc_center_median().x * side > cut and f.calc_center_median().z > 0.56} for side in (-1, 1)}
     body = part(bm, {f.index for f in bm.faces} - arms[-1] - arms[1])
+    closed(body, "clay_dark", 0.02)
     about = Matrix.Rotation(math.pi, 4, "Z")
     stand = Matrix.Diagonal((WIDE, WIDE, TALL, 1.0)) @ about
     more = bmesh.new()

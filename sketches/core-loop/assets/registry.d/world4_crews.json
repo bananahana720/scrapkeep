@@ -8,7 +8,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 1 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_1.glb. Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 1 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_1.glb. Workspace id 8bc2db46-364c-4d04-a718-81168e2c4acd, made on a paid Pro account (Tripo terms 5.2: the outputs belong to the account holder). Cut, painted and given lantern and joints by the recipe."
    }
   },
   {
@@ -19,7 +19,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 2 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_2.glb. Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 2 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_2.glb. Workspace id 30405b1b-a589-4b19-8c1c-cb05430cb0c6, made on a paid Pro account (Tripo terms 5.2: the outputs belong to the account holder). Cut, painted and given lantern and joints by the recipe."
    }
   },
   {
@@ -30,7 +30,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 3 of a crew of four, with the shovel. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_3.glb. Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 3 of a crew of four, with the shovel. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_3.glb. Workspace id dfd37379-30c0-469f-a113-6afce94a402e, made on a paid Pro account (Tripo terms 5.2: the outputs belong to the account holder). Cut, painted and given lantern and joints by the recipe."
    }
   },
   {
@@ -41,7 +41,7 @@
    "loader": "res://src/presentation/stoker_view.gd",
    "provenance": {
     "recipe": "tools/blender/world_four/build_stokers.py",
-    "note": "Number 4 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_4.glb. Cut, painted and given lantern and joints by the recipe."
+    "note": "Number 4 of a crew of four. Generated with Tripo Smart Mesh P2.0 from tools/tripo/prompts/w4_stokers.txt (four in one set, T-pose, 4,000 triangles), kept in tools/blender/world_four/stokers/stoker_4.glb. Workspace id 7786e3b4-3e31-4c6d-8abb-375187eb7133, made on a paid Pro account (Tripo terms 5.2: the outputs belong to the account holder). Cut, painted and given lantern and joints by the recipe."
    }
   },
   {

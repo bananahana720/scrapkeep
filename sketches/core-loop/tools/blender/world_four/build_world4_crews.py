@@ -53,7 +53,6 @@ def palette():
                          emission=(0.93, 1.0, 0.80, 1.0), emission_strength=2.2),
         "tail": make_mat("tail_amber", (0.80, 0.56, 0.24, 1.0), metallic=0.0, roughness=0.3,
                          emission=(0.82, 0.58, 0.24, 1.0), emission_strength=1.4),
-        "blade": make_mat("shovel_blade", (0.60, 0.65, 0.67, 1.0), metallic=0.68, roughness=0.40),
         "bristle": make_mat("bristle_light", (0.64, 0.52, 0.30, 1.0), metallic=0.0, roughness=0.95),
         "bristle_dark": make_mat("bristle_dark", (0.42, 0.32, 0.19, 1.0), metallic=0.0, roughness=0.97),
         "ball": make_mat("ref_ball_orange", (1.0, 0.34, 0.03, 1.0), metallic=0.1, roughness=0.35),
@@ -215,7 +214,7 @@ def add_coal_lump(bm, center, radii, rng, mat_idx=0):
 
 # Blender forward = +Y (Godot forward = -Z), Blender up = +Z (Godot up = +Y).
 # Materials list index mapping:
-# 0:clay, 1:clay_dark, 2:bronze, 3:bronze_dark, 4:ash, 5:coal, 6:ember, 7:lamp, 8:tail, 9:blade, 10:bristle, 11:bristle_dark
+# 0:clay, 1:clay_dark, 2:bronze, 3:bronze_dark, 4:ash, 5:coal, 6:ember, 7:lamp, 8:tail, 9:bristle, 10:bristle_dark
 
 
 def build_coal_cart(mats_dict, loc=(0, 0, 0), name_prefix="CoalCart"):
