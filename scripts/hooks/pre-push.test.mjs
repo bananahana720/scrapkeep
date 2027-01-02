@@ -388,7 +388,9 @@ test("a push that wrote a script is told which guards are missing and is not hel
       "origin/t3/trunk",
     ],
   ]);
-  assert.deepEqual(read("FAIL carried branches current (1 stale)\n").ranLabels, ["test-guards"]);
+  const stale = "  carries a branch (stale)\nFAIL carried branches current (1 stale)\n";
+  assert.deepEqual(read(stale).ranLabels, ["test-guards"]);
+  assert.deepEqual(read("  carries a branch\n").ranLabels, ["test-guards"]);
   assert.deepEqual(read(undefined).ranLabels, ["test-guards"]);
   assert.equal(told.length, 1);
   const runner = readFileSync(new URL("../sketch-fast.mjs", import.meta.url), "utf8");
