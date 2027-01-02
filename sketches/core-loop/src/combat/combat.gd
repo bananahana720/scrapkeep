@@ -6936,9 +6936,9 @@ func _wire_throw() -> void:
 	throw_beacon.taps = machine_throw.taps
 	machine_throw.plant = func(at: Vector3) -> void:
 		# Nobody could roll over one that hangs over an abyss.
-		var ground := _floor_hit(at + Vector3.UP)
-		if not ground.is_empty():
-			throw_beacon.plant(ground["position"])
+		var under := _floor_hit(at + Vector3.UP)
+		if not under.is_empty():
+			throw_beacon.plant(under["position"])
 	machine_throw.style = func() -> String: return ctx.run.class_def.throws if ctx.run.class_def != null else ""
 	var _heard := events.enemy_walled.connect(machine_throw.live_walled)
 	var _linked := events.enemy_struck.connect(_ring_rammed)

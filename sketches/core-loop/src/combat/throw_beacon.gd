@@ -77,7 +77,10 @@ func step(delta: float) -> void:
 	player.push_on(Weapons.TRACK_PUSH)
 	effects.ring(_at, TAPS_M, Palette.ARC)
 	clear()
-	var rings: Array[EnemyBase] = taps.call(_round(TAPS_M))
+	# The nearest first.
+	var near := _round(TAPS_M)
+	near.sort_custom(func(a: EnemyBase, b: EnemyBase) -> bool: return _far(a) < _far(b))
+	var rings: Array[EnemyBase] = taps.call(near)
 	for enemy in rings:
 		effects.arc(_at + Vector3.UP, enemy.global_position + Vector3.UP, Palette.ARC)
 
@@ -101,7 +104,7 @@ func _lead() -> void:
 			enemy.apply_field_velocity(inward / far * minf((far - CLOSE_M) * EASES, DRAWS_MPS), 0.0, 0.0, HOLDS_S)
 
 
-# The machines that near, the nearest first. Not those that are too heavy to be moved, nor the scraps of a swarm, nor those
+# The machines that near. Not those that are too heavy to be moved, nor the scraps of a swarm, nor those
 # on another floor, nor what the player carries or threw.
 func _round(reach: float) -> Array[EnemyBase]:
 	var near: Array[EnemyBase] = []
@@ -110,7 +113,6 @@ func _round(reach: float) -> Array[EnemyBase]:
 		if enemy != null and not enemy.is_dead() and enemy.lets_through() and enemy.get("swarm") == null and absf(enemy.global_position.y - _at.y) <= Weapons.TRACK_HEIGHT \
 			and not spares.call(enemy.get_instance_id()) and _far(enemy) <= reach:
 			near.append(enemy)
-	near.sort_custom(func(a: EnemyBase, b: EnemyBase) -> bool: return _far(a) < _far(b))
 	return near
 
 
