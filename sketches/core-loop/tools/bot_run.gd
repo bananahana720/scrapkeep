@@ -57,7 +57,8 @@ var _qa
 func _initialize() -> void:
 	_render_errors.start()
 	_settings = _parse(OS.get_cmdline_user_args())
-	SimClock.ticks = _settings.get("wall-clock", "0") != "1"
+	BotDriver.wall_clock = _settings.get("wall-clock", "0") == "1"
+	SimClock.ticks = not BotDriver.wall_clock
 	Terrain.threaded_in_bot_runs = _settings.get("threaded-stages", "0") == "1"
 	StageLocks.active = _settings.get("locks", "1") != "0"
 	_bot_options = BotOptions.new(_settings, self)
