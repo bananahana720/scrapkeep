@@ -9,6 +9,12 @@ extends "res://tests/machine_throw_test.gd"
 const TOLD: Array[int] = [2, 3]
 
 
+# How many it rams before it throws at the brute, or 0 for the three without one.
+var _count := 0
+var _brute: Node3D
+var _hammers := false
+
+
 func _suite() -> String:
 	return "machine_load_test"
 
@@ -37,7 +43,37 @@ func _all() -> void:
 			_t.check(label + "the throw does not touch the ball", beat.going.distance_to(idle.going) < 0.6, "%s and %s" % [beat.going, idle.going])
 			var off := await _loads(hz, BEAT_S * 0.5, true)
 			_t.check(label + "off the beat only the first flies", off.threw == [false] and off.left == 0, "%s, %d left" % [off.threw, off.left])
+		_weak = false
+		var one := await _at_a_brute(hz, 1)
+		var three := await _at_a_brute(hz, 3)
+		_t.check("%d Hz: one machine on the beat does not end a brute" % hz, one.threw == [true] and not one.ends, str(one))
+		_t.check("%d Hz: three do" % hz, three.threw == [true, true, true] and three.ends, str(three))
+		await _hammered(hz)
 	MusicBeat.heard = Callable()
+
+
+# Nobody hits every beat by hammering a key: a press counts only if none came right before it.
+func _hammered(hz: int) -> void:
+	_hammers = true
+	var out := await _loads(hz, 0.0, true)
+	_hammers = false
+	_t.check("%d Hz: a hammered key does not find the beat" % hz, not out.threw.is_empty() and not true in out.threw, str(out.threw))
+
+
+# The ball carries `count` machines and throws them on the beat at a brute ahead.
+func _at_a_brute(hz: int, count: int) -> Dictionary:
+	_count = count
+	var out := await _loads(hz, 0.0, true)
+	_count = 0
+	return {"threw": out.threw, "ends": not is_instance_valid(_brute) or _brute.is_dead(), "hp": _brute.hp if is_instance_valid(_brute) else 0.0}
+
+
+func _still_brute(at: Vector3) -> Node3D:
+	var brute: Node3D = _game.ctx.spawner.spawn_enemy("plated_brute", at + Vector3(0.0, 30.0, 0.0))
+	brute.velocity = Vector3.ZERO
+	brute.set_physics_process(false)
+	_stand(brute, at.x, at.z)
+	return brute
 
 
 func _loads(hz: int, since: float, press: bool) -> Dictionary:
@@ -46,7 +82,8 @@ func _loads(hz: int, since: float, press: bool) -> Dictionary:
 	_clear_away()
 	var spot := _spot("open")
 	var row: Array[Node3D] = []
-	for n in 3:
+	var wanted := _count if _count > 0 else 3
+	for n in wanted:
 		var one := _still(spot + Vector3(0.3 * n, 0.0, 9.0 + 7.0 * n))
 		one.hp = 5.0 if _weak else 1000.0
 		one.max_hp = maxf(one.max_hp, one.hp)
@@ -63,6 +100,9 @@ func _loads(hz: int, since: float, press: bool) -> Dictionary:
 	var full := -1
 	for i in 4 * hz:
 		await physics_frame
+		if _hammers and i % maxi(1, hz / 10) == 0:
+			_source.press = {"fire_pressed": true}
+			full = maxi(full, i - hz)
 		for one: Variant in row:
 			if is_instance_valid(one) and one.hp < one.max_hp and not _weak:
 				one.set_physics_process(true)
@@ -70,7 +110,7 @@ func _loads(hz: int, since: float, press: bool) -> Dictionary:
 		if has.size() > out.most:
 			out.most = has.size()
 			out.lasts.append(has[0].left)
-		if has.size() == 3 and full < 0:
+		if has.size() == wanted and full < 0:
 			full = i
 		if full < 0:
 			continue
@@ -80,8 +120,11 @@ func _loads(hz: int, since: float, press: bool) -> Dictionary:
 				out.behind += int(has[n].at().z < _game.player.ball_position().z)
 		if i == full + int(0.3 * hz) - 1:
 			# Aside, or the ball would ram the thrown one again.
-			_game.camera.snap(Vector3.BACK.rotated(Vector3.UP, deg_to_rad(60.0)))
-		if press and i == full + int(0.3 * hz):
+			var aside := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(60.0))
+			_game.camera.snap(aside)
+			if _count > 0:
+				_brute = _still_brute(_game.player.ball_position() + aside * 13.0)
+		if press and not _hammers and i == full + int(0.3 * hz):
 			_source.press = {"fire_pressed": true}
 		if i == full + int(0.4 * hz):
 			out.going = _game.player.state.velocity

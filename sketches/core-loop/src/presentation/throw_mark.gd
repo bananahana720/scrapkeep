@@ -29,6 +29,7 @@ static func _dress(view: MeshInstance3D, paint: ShaderMaterial) -> void:
 	paint.render_priority = PRIORITY
 	paint.set_shader_parameter("tone", Palette.LEDGER_CREAM)
 	paint.set_shader_parameter("ink", Palette.CHARCOAL)
+	paint.set_shader_parameter("own", Palette.ARC)
 	var quad := QuadMesh.new()
 	quad.custom_aabb = AABB(Vector3.ONE * -4.0, Vector3.ONE * 8.0)
 	view.mesh = quad
@@ -56,5 +57,6 @@ func _process(_delta: float) -> void:
 	global_position = held.at()
 	_paint.set_shader_parameter("size", maxf(held.radius(), 0.8) * WIDE)
 	_paint.set_shader_parameter("closes", closing())
+	_paint.set_shader_parameter("sends", float(throws.sends_next()))
 	_paint.set_shader_parameter("met", 1.0 if MusicBeat.on_time() else 0.0)
 	_paint.set_shader_parameter("shows", clampf(held.left / LAST_S, 0.0, 1.0))

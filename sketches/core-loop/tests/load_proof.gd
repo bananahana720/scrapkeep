@@ -11,7 +11,8 @@ const Hands := preload("res://src/movement/intent.gd")
 const MusicBeat := preload("res://src/core/music_beat.gd")
 
 const PLAYERS := ["first", "three", "masher", "rams"]
-const FIELDS := {"thick": 5.0, "thin": 15.0}
+# In the heavy field plated brutes stand beside a lane of light ones, and the throws go for the brutes.
+const FIELDS := {"thick": 5.0, "thin": 15.0, "heavy": 7.0}
 const HAND_S := 0.04
 const HAND_DEG := 4.0
 const REACT_S := 0.25
@@ -62,8 +63,8 @@ func _all() -> void:
 				await _plays(who, field)
 
 
-func _still(at: Vector3) -> Node3D:
-	var enemy: Node3D = _game.ctx.spawner.spawn_enemy("chaser", at + Vector3(0.0, 30.0, 0.0))
+func _still(at: Vector3, kind := "chaser") -> Node3D:
+	var enemy: Node3D = _game.ctx.spawner.spawn_enemy(kind, at + Vector3(0.0, 30.0, 0.0))
 	enemy.velocity = Vector3.ZERO
 	enemy.set_physics_process(false)
 	_stand(enemy, at.x, at.z)
@@ -80,7 +81,7 @@ static func _stands(enemy: Variant) -> bool:
 
 
 func _plays(who: String, field: String) -> void:
-	var sum := {"broke": 0, "by": {}, "throws": 0, "beat": 0, "flew": 0, "rams": 0, "lost": 0, "slow": 0}
+	var sum := {"broke": 0, "heavy": 0, "hurt": 0.0, "by": {}, "throws": 0, "beat": 0, "flew": 0, "rams": 0, "lost": 0, "slow": 0}
 	var last := [-1.0]
 	var note := func(_e: Node3D, _f: Vector3, _w: Vector3, on_beat: bool) -> void:
 		sum["flew"] += 1
@@ -102,31 +103,37 @@ func _plays(who: String, field: String) -> void:
 	_game.events.machine_thrown.connect(note)
 	_game.events.enemy_struck.connect(rams)
 	for n in _trials:
-		await _play_once(who, FIELDS[field], 100 + n, sum)
+		await _play_once(who, FIELDS[field], field == "heavy", 100 + n, sum)
 	_game.events.machine_thrown.disconnect(note)
 	_game.events.enemy_struck.disconnect(rams)
 	_source.hold = {}
 	var per := float(_trials)
-	print("PROOF load %d, %s field, %s: broke %.1f (%s), rams %.1f, throws %.1f, on the beat %.1f, machines thrown %.1f, speed at the end %.1f" % [
-		int(ChallengeDials.f("beat.load")), field, who, sum["broke"] / per, str(sum["by"]), sum["rams"] / per, sum["throws"] / per, sum["beat"] / per, sum["flew"] / per, sum["slow"] / per])
+	print("PROOF load %d, %s field, %s: broke %.1f (%s), rams %.1f, throws %.1f, on the beat %.1f, machines thrown %.1f, brutes broken %.1f, damage to brutes %.0f, speed at the end %.1f" % [
+		int(ChallengeDials.f("beat.load")), field, who, sum["broke"] / per, str(sum["by"]), sum["rams"] / per, sum["throws"] / per, sum["beat"] / per, sum["flew"] / per, sum["heavy"] / per, sum["hurt"] / per, sum["slow"] / per])
 	_t.check("%s played in the %s field" % [who, field], sum["rams"] > 0)
 
 
-func _play_once(who: String, apart: float, luck_seed: int, sum: Dictionary) -> void:
+func _play_once(who: String, apart: float, brutes: bool, luck_seed: int, sum: Dictionary) -> void:
 	_luck.seed = luck_seed
 	_game.player.reset_to(_spot("open"))
 	_clear_away()
 	var spot := _spot("open")
 	var field: Array = []
+	var heavies: Array = []
 	var along := 12.0
 	while along < LONG_M:
-		var across := -WIDE_M + _luck.randf_range(0.0, apart)
-		while across < WIDE_M:
+		var wide := 4.0 if brutes else WIDE_M
+		var across := -wide + _luck.randf_range(0.0, apart)
+		while across < wide:
 			field.append(_still(spot + Vector3(across, 0.0, along + _luck.randf_range(-1.0, 1.0))))
 			across += apart
+		if brutes and along > 20.0:
+			var side := (-1.0 if heavies.size() % 2 == 0 else 1.0) * _luck.randf_range(9.0, 11.0)
+			heavies.append(_still(spot + Vector3(side, 0.0, along + apart * 0.5), "plated_brute"))
 		along += apart
 	for i in 2:
 		await physics_frame
+	var full: float = heavies[0].hp if brutes else 0.0
 	_game.camera.snap(Vector3.BACK)
 	_game.player.reset_to(spot, Vector3(0.0, 0.0, ROLLS_MPS))
 	_source.hold = {"move": Vector2(0.0, 1.0)}
@@ -153,19 +160,22 @@ func _play_once(who: String, apart: float, luck_seed: int, sum: Dictionary) -> v
 		elif who != "rams" and (carries != count or not is_same(ring, rang)):
 			var enough: bool = who == "first" or carries >= 3
 			# One who wants more throws on the last beat there is.
-			var on: float = ceilf((now + REACT_S) / beat) * beat if enough else floorf((now + ring.left) / beat) * beat
+			var on: float = ceilf((now + REACT_S) / beat) * beat if enough else floorf((now + ring.left - 0.1) / beat) * beat
 			if enough or due == INF or carries != count:
 				due = on + _luck.randfn(0.0, HAND_S)
 		rang = ring
 		count = carries
 		var ball: Vector3 = _game.player.ball_position()
 		if now >= due - 0.1 and who != "rams":
-			_look_at(_ahead(field, ball, 9.0, 30.0), ball)
+			_look_at(_ahead(heavies if brutes else field, ball, 9.0 if not brutes else 5.0, 30.0), ball)
 		else:
 			_look_at(_ahead(field, ball, 2.5, 30.0), ball)
 		if now >= due:
 			_source.press = {"fire_pressed": true}
 			due = INF if who != "masher" else now + 0.12
+	for brute: Variant in heavies:
+		sum["heavy"] += int(not _stands(brute))
+		sum["hurt"] += full - (brute.hp if _stands(brute) else 0.0)
 	sum["broke"] += field.filter(func(e: Variant) -> bool: return not _stands(e)).size()
 	sum["slow"] += _game.player.state.velocity.slide(Vector3.UP).length()
 

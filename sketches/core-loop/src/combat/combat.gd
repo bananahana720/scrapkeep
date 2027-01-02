@@ -6830,20 +6830,21 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 			if _pinned.has(key) or machine_throw.has_met(carrier, victim):
 				continue
 			_pinned[key] = _clock
-			_pin(victim, to, speed, machine_throw.hits(carrier))
+			_pin(victim, to, speed, machine_throw.hits(carrier), machine_throw.breaks(carrier))
+			machine_throw.sends_on(carrier, {}, victim, to, speed)
 			var skips := machine_throw.has_hit(carrier, victim, speed)
 			pins_now += 1
 			if skips or pins_now >= max_pins:
 				break
 
 
-func _pin(victim: Node3D, to: Vector3, speed: float, mult := 1.0) -> void:
+func _pin(victim: Node3D, to: Vector3, speed: float, mult := 1.0, chip := CHIP) -> void:
 	var damage := MachineThrow.pin_damage(speed) * mult
 	pins += 1
 	ctx.events.enemy_pinned.emit(victim, damage)
 	victim.knock(to + Vector3.UP * 0.2, speed * Weapons.PIN_CARRY * float(victim.weight))
 	victim.flash()
-	strike(victim, "pin", damage)
+	strike(victim, "pin", damage, "", "", "", chip)
 	if is_instance_valid(victim) and victim.is_dead():
 		var hulk := bowl_hulk(victim, to, speed * Weapons.PIN_CARRY)
 		if not hulk.is_empty() and machine_throw.takes(victim as EnemyBase):
@@ -6989,7 +6990,8 @@ func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:
 				if to.length() - float(hulk["radius"]) - _hull(victim) > Weapons.PIN_RADIUS or to.normalized().dot(heading) < 0.5:
 					continue
 				hulk["hit"][victim.get_instance_id()] = true
-				_pin(victim, to, speed, float(hulk["mult"]))
+				_pin(victim, to, speed, float(hulk["mult"]), float(hulk.get("breaks", CHIP)))
+				machine_throw.sends_on(null, hulk, victim, to, speed)
 				if "once" in hulk and hulk["once"]:
 					hulk["left"] = 0.0
 					break

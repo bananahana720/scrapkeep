@@ -3,7 +3,8 @@ extends "res://tools/pace_log.gd"
 # A computer player's run with the beat written down: when each machine starts, strikes, and how far that is from the
 # beat of the music. Takes every option of pace_log.gd. Writes beat-<seed>.ndjson; "off" is seconds from the nearest beat.
 
-# --answers=beat|off|random also answers each ram with a fresh press: on the next beat, between two, or anywhere. Without
+# --answers=beat|off|random|load also answers each ram with a fresh press: on the next beat, between two, anywhere, or on
+# the last beat there is unless it carries three already (a "load" row tells of each one more). Without
 # it only the player's own presses throw. --rams=1 steers it into the nearest light machine, and looks at the next one
 # while a machine rings: the usual players shoot and hardly ever ram. "thrown" and "pinned" rows say what came of it.
 @warning_ignore_start("unsafe_method_access", "unsafe_property_access", "return_value_discarded")
@@ -39,7 +40,9 @@ class Answers:
 		_wait -= 1.0 / Engine.physics_ticks_per_second
 		var beat := MusicBeat.now()
 		var far := absf(fposmod(beat.x + beat.y * 0.5, beat.y) - beat.y * 0.5)
-		if _wait <= 0.0 and (how == "random" or (how == "beat" and far < 0.03) or (how == "off" and far > beat.y * 0.4)):
+		if how == "load" and far < 0.03 and held.left > beat.y + 0.1 and game.get("combat").machine_throw.carried(2) == null:
+			return
+		if _wait <= 0.0 and (how == "random" or (how in ["beat", "load"] and far < 0.03) or (how == "off" and far > beat.y * 0.4)):
 			_wait = INF
 			out.set("fire_pressed", true)
 
@@ -89,6 +92,7 @@ func _physics_process(delta: float) -> bool:
 						"ahead": snappedf(to.normalized().dot(rolls.normalized()), 0.01), "mps": snappedf(rolls.length(), 0.1)})))
 		var _throws := bus.connect("machine_thrown", func(thrown: Node3D, from: Vector3, way: Vector3, on_beat: bool) -> void:
 			_told({"k": "thrown", "on_beat": on_beat, "lives": thrown != null and not thrown.call("is_dead"), "before": _stand_before(thrown, from, way)}))
+		var _loads := bus.connect("machine_loaded", func(_enemy: Node3D, count: int) -> void: _told({"k": "load", "count": count}))
 		var _pins := bus.connect("enemy_pinned", func(_victim: Node3D, damage: float) -> void: _told({"k": "pinned", "damage": snappedf(damage, 0.1)}))
 		var _strikes := bus.connect("enemy_struck", func(enemy: Node3D, kind: String, force: float) -> void:
 			if kind in ["ram", "slam", "stomp"]:
