@@ -1,6 +1,7 @@
 # PLANT --plant-missing-card -> [pilot trade-offs]
 extends SceneTree
 
+const AbilityState := preload("res://src/core/ability_state.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -442,13 +443,13 @@ func _check_tree() -> void:
 
 
 func _check_refunds() -> void:
-	var abilities = _game.player.abilities
+	var abilities: AbilityState = _game.player.abilities
 	var bar = _game.hud.ability_bar
 	abilities.refill()
-	var slot: String = abilities.refund_slot()
+	var slot := "line"
 	abilities.spend(slot)
 	var before: int = bar.refund_flash_count()
-	var granted: float = abilities.combat_refund("hit_landed")
+	var granted: float = abilities.give_back()
 	bar.step(0.0)
 	var once: int = bar.refund_flash_count()
 	_report("refund flashes once", granted > 0.0 and once == before + 1 and bar.refund_flash_left(slot) > 0.0,
@@ -461,7 +462,7 @@ func _check_refunds() -> void:
 	bar.cooldown_refunded({"kind": "cooldown_refunded", "slot": slot})
 	bar.step(0.0)
 	var first: int = bar.refund_flash_count()
-	bar.step(bar.PULSE_SECONDS + 0.001)
+	bar.step(bar.GIVEN_S + 0.001)
 	_report("batched refunds each flash", first == once + 1 and bar.refund_flash_count() == once + 2,
 		"two records play two successive flashes")
 	_completed += 1

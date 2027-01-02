@@ -28,16 +28,11 @@ const UNAVAILABLE := "unavailable"
 const JAMMED := "jammed"
 
 const COOLDOWN_FLOOR := 0.4
-const HIT_LANDED := "hit_landed"
-const DAMAGE_TAKEN := "damage_taken"
-const REFUNDS := {
-	HIT_LANDED: {"seconds": 1.0},
-	DAMAGE_TAKEN: {"seconds": 2.0},
-}
-const REFUND_MIN := 1.0
-const REFUND_MAX := 2.0
+# A good blow (combat.gd _good_blow) or a blow left at the last moment takes this long off every move in REFUND_SLOTS
+# that waits. Being hit gives nothing: the ball strikes back for that.
+const GIVEN_BACK_S := 1.0
+# Half of every wait stands, whatever the ball does.
 const REFUND_CYCLE_SHARE := 0.5
-const STAGE_REFUND_CAP := 20.0
 const REFUND_SLOTS := [MOVEMENT, LINE]
 const REFUND_KIND := "cooldown_refunded"
 const PRIORITY := 1
@@ -229,7 +224,6 @@ var ultimate_id := ""
 var meter = null
 # Why a press on the big one would be turned down now, "" for not at all. Its owner answers.
 var ultimate_refusal := Callable()
-var stage_refunded := 0.0
 var _refunds := []
 var attack_speed := 1.0
 var running := ""
@@ -408,35 +402,27 @@ func refund(name: String, seconds: float) -> void:
 	_recharge(_slots[name], seconds)
 
 
-func refund_slot() -> String:
-	for name in REFUND_SLOTS:
-		if cooldown_of(name) > 0.0 and not ABILITIES.get(id_of(name), {}).has("pressure"):
-			return name
-	return ""
+# Returns how many seconds came off all waits together.
+func give_back() -> float:
+	var given := 0.0
+	for name: String in REFUND_SLOTS:
+		given += _give_back(name)
+	return given
 
 
-func combat_refund(source: String) -> float:
-	var row: Dictionary = REFUNDS.get(source, {})
-	var name := refund_slot()
-	if row.is_empty() or name == "":
-		return 0.0
+func _give_back(name: String) -> float:
 	var s: Slot = _slots[name]
-	if s.charges >= s.max_charges:
-		return 0.0
 	var cd := cooldown_of(name)
-	var grant: float = minf(float(row["seconds"]), REFUND_MAX)
-	grant = minf(grant, cd * REFUND_CYCLE_SHARE - s.cycle_refunded)
-	grant = minf(grant, STAGE_REFUND_CAP - stage_refunded)
-	if grant < REFUND_MIN:
+	if cd <= 0.0 or s.charges >= s.max_charges or ABILITIES.get(s.id, {}).has("pressure"):
 		return 0.0
-	var before := s.charges
-	s.cycle_refunded += grant
-	stage_refunded += grant
-	refund(name, grant)
-	if s.charges > before:
-		s.cycle_refunded = minf(s.recharge, grant) if s.charges < s.max_charges else 0.0
-	_refunds.append({"kind": REFUND_KIND, "slot": name, "id": s.id, "source": source, "seconds": grant})
-	return grant
+	var seconds := minf(minf(GIVEN_BACK_S, cd * REFUND_CYCLE_SHARE - s.cycle_refunded), cd - s.recharge)
+	if seconds <= RUN_EPSILON:
+		return 0.0
+	# _recharge() clears this again once the wait is over.
+	s.cycle_refunded += seconds
+	refund(name, seconds)
+	_refunds.append({"kind": REFUND_KIND, "slot": name, "id": s.id, "seconds": seconds})
+	return seconds
 
 
 func drain_refunds() -> Array:
@@ -446,7 +432,6 @@ func drain_refunds() -> Array:
 
 
 func refill() -> void:
-	stage_refunded = 0.0
 	casting = UNSTARTED
 	cast_left = 0.0
 	_cast_done = UNSTARTED

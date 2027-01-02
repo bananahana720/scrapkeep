@@ -20,6 +20,10 @@ const PIP := 3.0
 const PIP_GAP := float(UiTokens.GAP_XS)
 const PULSE_SECONDS := 0.18
 const PULSE_SCALE := 0.12
+# How long the column of a waiting tool burns when a good blow gave it time back, and how softly it rings: an octave
+# under the note it has when it is there.
+const GIVEN_S := 0.35
+const GIVEN_DB := -9.0
 # Semitones from the pilot's own ready sound, all of one chord, and the note of what is carried on the rack.
 const READY_NOTES := {AbilityState.WEAPON: -5, AbilityState.SPECIAL: 0, AbilityState.LINE: 4, AbilityState.SMASH: 7, AbilityState.MOVEMENT: 12}
 const RACK_NOTE := 9
@@ -371,16 +375,23 @@ func _hud_game() -> Variant:
 	return null
 
 
+func _ring_given(tool: String) -> void:
+	_ring(tool, GIVEN_DB, 0.5)
+
+
 # Every tool rings on a note of its own, so the ear knows which one is back.
 func _ring_ready(tool: String) -> void:
 	# The big one has a ring of its own (audio.gd).
-	if tool == AbilityState.ULTIMATE:
-		return
+	if tool != AbilityState.ULTIMATE:
+		_ring(tool, 0.0, 1.0)
+
+
+func _ring(tool: String, db: float, pitch: float) -> void:
 	var game = _hud_game()
 	var presentation = game.get("presentation") if game != null else null
 	var audio = presentation.get("audio") if presentation != null else null
 	if audio != null and audio.has_method("play"):
-		audio.play("ability_ready", 0.0, Harmony.ratio(READY_NOTES.get(tool, RACK_NOTE)), "UI")
+		audio.play("ability_ready", db, pitch * Harmony.ratio(READY_NOTES.get(tool, RACK_NOTE)), "UI")
 
 
 func hide_keys(glyphs: Array[String]) -> void:
@@ -478,7 +489,8 @@ func _step_refunds(delta: float) -> void:
 	for slot in _refund_pending.keys():
 		if refund_flash_left(slot) > 0.0:
 			continue
-		_refund_flashes[slot] = PULSE_SECONDS
+		_refund_flashes[slot] = GIVEN_S
+		_ring_given(slot)
 		_refund_count += 1
 		_refund_pending[slot] -= 1
 		if _refund_pending[slot] <= 0:
@@ -500,7 +512,7 @@ func shake_offset(slot: String) -> Vector2:
 
 # A refusal or a pulse is on its way in some slot.
 func stirring() -> bool:
-	return not _refusals.is_empty() or not _pulses.is_empty()
+	return not _refusals.is_empty() or not _pulses.is_empty() or not _refund_flashes.is_empty()
 
 
 func flash_color(slot: String) -> Color:

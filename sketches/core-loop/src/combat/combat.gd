@@ -622,6 +622,8 @@ func setup(ctx_ref) -> void:
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
 	_wire_redline()
+	var events: GameEvents = ctx.events
+	var _heard := events.near_miss.connect(func(_kind: String, at: Vector3) -> void: _give_time_back(at))
 	if not ctx.events.player_blow.is_connected(_on_player_blow):
 		ctx.events.player_blow.connect(_on_player_blow)
 	if _arc_mark_mesh == null:
@@ -1291,12 +1293,30 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 		_take_wreck(eb)
 	if _by_hand:
 		_strike_back(enemy, kind, String(hit["cls"]), force)
+		var result: Dictionary = hit["result"]
+		if bool(result["full"]) and _good_blow(kind, String(hit["cls"]), force):
+			_give_time_back(struck_at)
 	_by_hand = outer
 	if live_jumps > 0:
 		_ram_the_live_mark(enemy, struck_at, _dealt_of(hit), live_jumps)
 	_judged = hit["result"]
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
+
+
+# A slam, or a ram at full roll.
+func _good_blow(kind: String, cls: String, force: float) -> bool:
+	var tuning: Tuning = ctx.tuning
+	return cls == "drop_or_slam" or kind in CONTACT_KINDS and cls == "ram_or_contact" \
+		and SpeedTier.of(force, tuning.tier_cruise()) >= SpeedTier.FAST
+
+
+# What keeps the ball in the fight brings its next move closer.
+func _give_time_back(at: Vector3) -> void:
+	var player: PlayerBall = ctx.player
+	var abilities: AbilityState = player.abilities
+	if abilities.give_back() > 0.0:
+		_discover("time_back", at)
 
 
 # A ram at full roll, a slam or a timed or fully charged shot wins the last blow back. Plain fire does not: only what
@@ -1306,9 +1326,7 @@ func _strike_back(enemy: Node3D, kind: String, cls: String, force: float) -> voi
 	if run.wound() <= 0.0 or not is_instance_valid(enemy):
 		return
 	var shot := cls == "weapon"
-	var tuning: Tuning = ctx.tuning
-	var fast := kind in CONTACT_KINDS and cls == "ram_or_contact" and SpeedTier.of(force, tuning.tier_cruise()) >= SpeedTier.FAST
-	if shot and _timed_until < _clock or not shot and cls != "drop_or_slam" and not fast:
+	if shot and _timed_until < _clock or not shot and not _good_blow(kind, cls, force):
 		return
 	var heavy := bool(enemy.get_meta("elite_pack", false)) or enemy.has_method("is_big_body") and bool(enemy.call("is_big_body"))
 	if run.strike_back(enemy, heavy) <= 0.0:
