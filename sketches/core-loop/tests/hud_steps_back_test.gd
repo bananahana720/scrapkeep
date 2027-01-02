@@ -107,7 +107,8 @@ func _cards() -> void:
 	await _wait(SOON)
 	_hud.quiet(false)
 	await _wait(SOON)
-	var heading: CanvasItem = _hud.get("_heading")
+	var card: Control = _hud.launch_card
+	var heading: CanvasItem = card.get_parent()
 	_t.check("the job line comes back also when the game ran on meanwhile", heading.is_visible_in_tree() and _seen("_instruments") == 1.0)
 	var look := BothLook.new()
 	root.add_child(look)
