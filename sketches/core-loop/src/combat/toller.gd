@@ -10,6 +10,7 @@ signal tolled(at: Vector3, loud: float)
 
 enum Swing { HANGS, RINGS_UP, STANDS, FALLS, RINGS_DOWN }
 
+const WALK := 3.6
 const HP := 78.0
 # From the crack to the blow at the bottom.
 const WARN := 1.0
@@ -67,7 +68,7 @@ func _configure(threat: float) -> void:
 	_set_health(HP * threat)
 	scrap_value = 6
 	weight = 2.4
-	walk_speed = 3.6
+	walk_speed = WALK
 	keep_near = 6.0
 	keep_far = 11.0
 	attack_range = STRIKE_M

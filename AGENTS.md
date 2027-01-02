@@ -25,12 +25,12 @@ A second small agent writes the quickest check (type or lint rule before test, 6
 
 ## Hand work over
 
-- `git fetch origin t3/trunk`, then branch from it. `gh pr create --draft --base t3/trunk`, which stays a draft: the Build thread joins drafts in batches, which play the affected tests. Tools and tests go first.
+- `git fetch origin t3/trunk`, then branch from it. `gh pr create --draft --base t3/trunk`, which stays a draft: the Build thread joins drafts in batches, which play the affected tests. Tools, tests go first.
 - Before: the tests you changed pass (Node: `node --test <file>`), for the game also `npm run sketch:ready -- --full`; `gh pr checks <number>` is green; a reader who did not build it says yes to the full final SHA. A later commit needs a new yes.
 - Put SHA and yes in the pull request; tell Build or whoever asked you.
 - A game test says `# guards: <file> <function>` (`npm run sketch:fast -- --guards-only --base origin/t3/trunk`), a new one over 60 s `# slow: <why>`.
 - Address refused: `git config user.email 215390099+bananahana720@users.noreply.github.com`.
-- Join the trunk again only for something you need or a conflict. Once yours is in an open batch, later work goes into a new pull request.
+- Join the trunk again only for need or conflict. Once an open batch carries yours, its green is no pass; later work is a new pull request.
 
 ## Verification map
 

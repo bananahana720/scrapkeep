@@ -97,12 +97,20 @@ var _last := {}
 var _again: Array = []
 var _answered := false
 var _all_rows: Array = []
+# The rows that ask each question, by its name.
+var _asks: Dictionary[String, Array] = {}
 # The rows that ask for something COUNTED: [row, those facts].
 var _counting: Array = []
 
 
 func _init(rows: Array = []) -> void:
 	_all_rows = rows
+	_asks.clear()
+	for row: Dictionary in rows:
+		var asked := question(row)
+		if asked != "":
+			var rows_of: Array = _asks.get_or_add(asked, [])
+			rows_of.append(row.get("id", ""))
 	for row in rows:
 		var moment := String(row.get("moment", ""))
 		if not _rows_by_moment.has(moment):
@@ -521,6 +529,11 @@ static func question(row: Dictionary) -> String:
 	return ""
 
 
+func _heard_answer(asked: String) -> bool:
+	var ids: Array = _asks.get(asked, [])
+	return ids.any(func(id: String) -> bool: return heard.has(id))
+
+
 # One answer an evening, and the earliest one still owed goes first.
 func _out_of_turn(asked: String, facts: Dictionary) -> bool:
 	if facts.get("told_tonight", false):
@@ -528,7 +541,7 @@ func _out_of_turn(asked: String, facts: Dictionary) -> bool:
 	for earlier in MomentRows.QUESTIONS:
 		if earlier == asked:
 			return false
-		if earlier in facts.get("not_yet", []) and not _all_rows.any(func(row): return question(row) == earlier and heard.has(row.id)):
+		if earlier in facts.get("not_yet", []) and not _heard_answer(String(earlier)):
 			return true
 	return false
 

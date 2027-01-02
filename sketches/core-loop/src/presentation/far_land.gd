@@ -713,7 +713,9 @@ func show_slices(sides: Array) -> void:
 		var box := view.global_transform * view.mesh.get_aabb()
 		var seen := true
 		for side: Plane in sides:
-			seen = seen and not side.is_point_over(box.get_support(-side.normal))
+			if side.is_point_over(box.get_support(-side.normal)):
+				seen = false
+				break
 		view.visible = seen
 
 
