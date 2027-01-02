@@ -12,7 +12,6 @@ const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const LogbookPage := preload("res://src/ui/logbook_page.gd")
-const PilotStory := preload("res://src/core/pilot_story.gd")
 const PAGE := "res://src/ui/logbook_page.gd"
 const KEYS := Profile.RUN_TALLY_KEYS
 const EXPECTED_CHECKS := 96
@@ -394,7 +393,8 @@ func _check_tally_merge() -> void:
 
 # A far profile, walked with nothing but keys and pad through the root viewport.
 func _check_real_input(codex: Codex) -> void:
-	var far := Profile.new(_game.storage_dir.path_join("far.json"))
+	var dir: String = _game.storage_dir
+	var far := Profile.new(dir.path_join("far.json"))
 	var _fresh := far.load_profile()
 	var every: Array = codex.entries()
 	for i in every.size():
@@ -414,7 +414,7 @@ func _check_real_input(codex: Codex) -> void:
 	page.refresh(codex, far)
 	page.focus_first()
 	var standing := page.groups.size() + page.folds.size() + page.rows.size()
-	_t.check("logbook entries open with a handful of rows", standing <= 12, "%d rows before anything is opened" % standing)
+	var _seen1 := _t.check("logbook entries open with a handful of rows", standing <= 12, "%d rows before anything is opened" % standing)
 	var opened := {}
 	var ends := 0
 	var forward: Array[InputEvent] = [_key(KEY_E), _pad(JOY_BUTTON_RIGHT_SHOULDER)]
@@ -429,7 +429,7 @@ func _check_real_input(codex: Codex) -> void:
 		for i in LogbookPage.TABS.size():
 			_send(page, codex, step)
 	var _held := _t.eq("logbook real input keeps a visible focus and its own title", _faults.slice(0, 5), [])
-	_t.check("logbook real input walks five tabs and opens every kind of row",
+	var _seen2 := _t.check("logbook real input walks five tabs and opens every kind of row",
 		ends == LogbookPage.TABS.size() and opened.has_all(["group", "more", "unmet", "later"]), "%d ends, opened %s, %d inputs" % [ends, opened, _inputs])
 	page.free()
 
