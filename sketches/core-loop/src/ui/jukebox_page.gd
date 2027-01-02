@@ -205,7 +205,6 @@ class Sleeve extends Button:
 	func _init(r: Dictionary, color: Color) -> void:
 		row = r
 		tint = color
-		accessibility_name = String(r.get("name", ""))
 		focus_mode = Control.FOCUS_ALL
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		custom_minimum_size = SLEEVE_SIZE
@@ -219,6 +218,8 @@ class Sleeve extends Button:
 		found = is_found
 		playing = is_playing
 		text = String(row["name"]) if found else ""
+		accessibility_name = text if found else "Not heard yet"
+		accessibility_description = "" if found else String(row["where"])
 		PageShell.dress_inset_row(self, playing, UiTokens.GAP_XS, 48)
 		var words: Color = Palette.AMBER if playing else (Palette.SAND if found else UiTokens.quiet())
 		for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:

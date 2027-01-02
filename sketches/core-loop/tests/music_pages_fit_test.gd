@@ -50,10 +50,47 @@ func _run() -> void:
 		root.add_child(page)
 		page.refresh(profile, radio)
 		await _fits("radio %dx%d" % [size.x, size.y], page, Vector2(size))
+	await _sleeve_names()
+	await _radio_again(profile, radio)
 	for file: String in DirAccess.get_files_at(STORE):
 		DirAccess.remove_absolute(STORE.path_join(file))
 	DirAccess.remove_absolute(STORE)
 	quit(_t.verdict())
+
+
+func _sleeve_names() -> void:
+	var fresh := Profile.new(STORE.path_join("fresh.json"))
+	var jukebox := JukeboxPage.new()
+	root.add_child(jukebox)
+	jukebox.refresh(fresh)
+	var told := PackedStringArray()
+	for id: String in TuneRows.ids():
+		var sleeve: Button = jukebox.sleeve(id)
+		var real: String = TuneRows.row(id)["name"]
+		if sleeve.accessibility_name.contains(real):
+			told.append(real)
+	_t.check("no unheard sleeve gives its name to a screen reader", told.is_empty(),
+		"%d told, %s" % [told.size(), ", ".join(told.slice(0, 4))])
+	var heard: String = TuneRows.ids()[0]
+	fresh.hear_tune(heard)
+	jukebox.refresh(fresh)
+	var named: Button = jukebox.sleeve(heard)
+	_t.eq("a heard sleeve gives its name", named.accessibility_name, String(TuneRows.row(heard)["name"]))
+	jukebox.free()
+	await process_frame
+
+
+func _radio_again(profile: Profile, radio: Radio) -> void:
+	var page := RadioPage.new()
+	root.add_child(page)
+	page.refresh(profile, radio)
+	for i in 3:
+		await process_frame
+	var before: float = page.get_combined_minimum_size().x
+	page.refresh(profile, radio)
+	var after: float = page.get_combined_minimum_size().x
+	_t.check("refreshing the radio again does not widen it", after <= before, "%.0f then %.0f" % [before, after])
+	page.free()
 
 
 func _fits(label: String, page: Control, size: Vector2) -> void:
