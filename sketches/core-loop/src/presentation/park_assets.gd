@@ -2,6 +2,7 @@ extends Node
 
 # Packages in assets/park/<map>/warm_<pack>.json contain arrays of res:// paths.
 # Hold the active and upcoming park only. The resource cache shares their dependencies.
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 
@@ -153,7 +154,7 @@ func _keep(asset: Resource) -> void:
 
 func _stand_next() -> MeshInstance3D:
 	var sample := MeshInstance3D.new()
-	sample.layers = 0
+	PictureLayers.put(sample, 0)
 	sample.mesh = _samples.pop_back()
 	add_child(sample)
 	return sample

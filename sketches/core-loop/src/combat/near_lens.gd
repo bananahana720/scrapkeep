@@ -4,9 +4,10 @@ extends RefCounted
 # stays, the dark patch under its feet shrinks away with it, and one line round all of it while the picture holds it, so the player knows that something stands there. The
 # line of the two that strike first is red and wider, and their lamps stay lit; rings are drawn apart from the machine. Only the drawing changes: it moves, strikes and is hit as ever.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Roster := preload("res://src/combat/roster.gd")
-const Weathered := preload("res://assets/shaders/craft_master_weathering.gdshader")
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 # It goes inside the first figure and comes back outside the second, in metres.
 # The paint thins by itself from 4.5 m on (EnemyModelKit.LENS_FADE). It must be gone by then.
 const NEAR := Vector2(4.5, 5.5)
@@ -222,7 +223,7 @@ func _let_go(id: int) -> void:
 # As the scene wants it.
 static func _draw(part: GeometryInstance3D) -> void:
 	RenderingServer.instance_geometry_set_cast_shadows_setting(part.get_instance(), part.cast_shadow as int)
-	RenderingServer.instance_set_layer_mask(part.get_instance(), part.layers)
+	PictureLayers.draw(part, part.layers)
 
 
 func _look(body: Enemy, eye: Vector3, ahead: Vector3, ball: Vector3, far: float, out: Dictionary, line: Dictionary) -> void:
@@ -386,7 +387,7 @@ func _show(host: Node3D, state: State) -> void:
 			continue
 		state.hidden[id] = wish
 		if wish.x == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			RenderingServer.instance_set_layer_mask(part.get_instance(), 0)
+			PictureLayers.draw(part, 0)
 		else:
 			RenderingServer.instance_geometry_set_cast_shadows_setting(part.get_instance(), RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 
@@ -494,4 +495,4 @@ static func _knows(part: GeometryInstance3D) -> bool:
 		paint = (part as MeshInstance3D).get_active_material(0)
 	elif paint == null and part is MultiMeshInstance3D and part.multimesh != null and part.multimesh.mesh != null:
 		paint = part.multimesh.mesh.surface_get_material(0)
-	return paint is BaseMaterial3D or (paint is ShaderMaterial and paint.shader != null and (paint.shader == Weathered or paint.shader.code.contains(VALUE)))
+	return paint is BaseMaterial3D or (paint is ShaderMaterial and paint.shader != null and (BodyPixels.is_weathered(paint.shader) or paint.shader.code.contains(VALUE)))

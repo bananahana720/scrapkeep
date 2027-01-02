@@ -3,6 +3,8 @@ extends SubViewport
 # A few things of the world seen alone, through the lens the player looks through. For a picture that stands
 # still: it draws once each time it is asked.
 
+const PictureLayers := preload("res://src/core/picture_layers.gd")
+
 # No light and no camera of the game leaves this layer out, and nothing else is on it.
 const LAYER := 1 << 18
 
@@ -24,7 +26,7 @@ func take(views: Array) -> void:
 	let_go()
 	for view: GeometryInstance3D in views:
 		_was[view] = view.layers
-		view.layers |= LAYER
+		PictureLayers.put(view, view.layers | LAYER)
 
 
 func views() -> Array:
@@ -52,6 +54,6 @@ func draw_through(cam: Camera3D, frame: Vector2i) -> void:
 func let_go() -> void:
 	for view in _was:
 		if is_instance_valid(view):
-			view.layers = _was[view]
+			PictureLayers.put(view, _was[view])
 	_was.clear()
 	render_target_update_mode = SubViewport.UPDATE_DISABLED

@@ -91,13 +91,11 @@ static func force(speed: float, line := 0.0) -> float:
 	return clampf(inverse_lerp(SOFT_MPS, HARD_MPS, speed) + 0.5 * line, 0.0, 1.0)
 
 
-func build(core: Node3D, whole: Array[Node3D], coat: BaseMaterial3D, face: BaseMaterial3D, play: Callable) -> void:
+func build(core: Node3D, whole: Array[Node3D], coat: Material, face: Material, play: Callable) -> void:
 	name = "Torn"
 	_core = core
 	_whole = whole
 	_play = play
-	var open_coat := _both_sides(coat)
-	var open_face := _both_sides(face)
 	var parts := Torn.instantiate() as Node3D
 	core.add_child(parts)
 	for n in range(1, BLOWS + 1):
@@ -107,7 +105,7 @@ func build(core: Node3D, whole: Array[Node3D], coat: BaseMaterial3D, face: BaseM
 			if kind == "Works":
 				BossModel.colour_view(part)
 			else:
-				part.material_override = open_coat if kind == "Hull" else open_face
+				part.material_override = coat if kind == "Hull" else face
 			part.visible = false
 			left.append(part)
 		_left[n] = left
@@ -117,7 +115,7 @@ func build(core: Node3D, whole: Array[Node3D], coat: BaseMaterial3D, face: BaseM
 		for kind: String in ["Cheek", "Face"]:
 			var part := parts.find_child("%s_%d" % [kind, n], true, false) as MeshInstance3D
 			part.reparent(piece, false)
-			part.material_override = open_coat if kind == "Cheek" else open_face
+			part.material_override = coat if kind == "Cheek" else face
 		piece.visible = false
 		_pieces[n] = piece
 		_scars[n] = _scar(n)
@@ -158,12 +156,6 @@ func _scar(n: int) -> MeshInstance3D:
 	scar.visible = false
 	add_child(scar)
 	return scar
-
-
-static func _both_sides(paint: BaseMaterial3D) -> BaseMaterial3D:
-	var open := paint.duplicate() as BaseMaterial3D
-	open.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return open
 
 
 # The `n`th blow that counts, from a ball that comes with `velocity`. `line` is the share of a fine line it comes from.

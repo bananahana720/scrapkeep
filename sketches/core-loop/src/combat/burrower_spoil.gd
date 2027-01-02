@@ -1,5 +1,6 @@
 extends RefCounted
 
+const BodyPixels := preload("res://src/core/body_pixels.gd")
 const Forge := preload("res://src/combat/creature_forge.gd")
 const Kit := preload("res://src/combat/enemy_model_kit.gd")
 const Geo := preload("res://src/combat/projectile.gd")
@@ -84,6 +85,9 @@ func _init(parent: Node3D) -> void:
 	_stones.material_override = Kit.shared_archetype_material("burrow_basalt", {
 		"use_vertex_color": true, "mask_reaction": true, "use_painted_tex": false, "roughness": 0.93,
 	})
+	_stones.set_meta(BodyPixels.GROUND, true)
+	var stone := _stones.material_override as ShaderMaterial
+	stone.shader = BodyPixels.for_ground(stone.shader)
 	_stones.set_instance_shader_parameter(&"inst_emit_color", Color("ff9220").srgb_to_linear())
 	_haze = _batch(parent, "BurrowContact", PLUMES + 1, _falloff)
 
