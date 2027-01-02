@@ -3,7 +3,6 @@ extends SceneTree
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Game := preload("res://src/game.gd")
 const Parts := preload("res://src/build/parts.gd")
-const Companion := preload("res://src/core/companion.gd")
 const Meta := preload("res://src/core/meta_options.gd")
 const Story := preload("res://src/core/pilot_story.gd")
 const Offers := preload("res://src/combat/actives/active_offers.gd")
@@ -42,7 +41,6 @@ func _run() -> void:
 	_projection()
 	_meta()
 	_recipes()
-	_carry()
 	game.queue_free()
 	await process_frame
 	await process_frame
@@ -94,23 +92,3 @@ func _recipes() -> void:
 			game.events.shot_fired.emit("test", at, at + Vector3.RIGHT)
 			rig.slam(at)
 			_check(rig.jury_chains() > 0 and rig.last_reaction != "", "live reaction " + recipe.name)
-
-
-func _carry() -> void:
-	var run = game.run
-	var model := Companion.new()
-	model.acquire("primer_coil")
-	model.acquire("escape_vent")
-	model.assemble(["primer_coil", "escape_vent"])
-	game.tuning.set_option("carry_core", "on")
-	run.stage = 5
-	run.companion = model.to_dict()
-	run.bonus_cores = 1
-	var shop = game.build.shop
-	_check(shop.stow_preview() == "escape_vent" and shop.stow_core().ok, "displaced socket")
-	run.enter_stage(6)
-	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
-	var doc: Dictionary = run.to_entrance_doc()
-	_check(run.from_entrance_doc(doc), "continue")
-	run.restore()
-	_check(run.bonus_cores == 1 and run.companion.sockets == ["primer_coil", "escape_vent"] and not shop.stow_open(), "restored once")

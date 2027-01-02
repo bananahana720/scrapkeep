@@ -2532,6 +2532,7 @@ func _clear_lod_roster() -> void:
 
 
 func _step_horde_lod(delta: float, enemies: Array) -> void:
+	EnemyBase.crowded = horde_lod_enabled and enemies.size() > CrowdPace.FROM
 	if not horde_lod_enabled or enemies.size() <= 8:
 		if _lod_candidates.is_empty() and enemies.size() == _lod_last_count:
 			return
@@ -6840,9 +6841,11 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 			elif not _pinnable(victim) or victim.get("weight") == null:
 				continue
 			var to: Vector3 = victim.global_position - carrier.global_position
+			var drop := -to.y
 			to.y = 0.0
 			var reach := _hull(carrier) + _hull(victim) + Weapons.PIN_RADIUS
-			if to.length_squared() > reach * reach:
+			var over := drop > maxf(reach, Weapons.PIN_HEIGHT) and not machine_throw.is_thrown(carrier)
+			if over or to.length_squared() > reach * reach:
 				continue
 			if to.normalized().dot(heading) < 0.5:
 				continue
