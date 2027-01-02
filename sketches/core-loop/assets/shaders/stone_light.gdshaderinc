@@ -26,7 +26,8 @@ float stone_edge(float u) {
 // The engine's own sums, less its energy compensation and roughness limiter, for specular_schlick_ggx, and for diffuse_burley where a shader defines STONE_BURLEY. Without a word
 // in render_mode the engine takes diffuse_lambert.
 void light() {
-	vec3 n = normalize(NORMAL + stone_lean * (1.0 - smoothstep(0.02, 0.25, distance(NORMAL, stone_face))));
+	float marked = smoothstep(0.02, 0.25, distance(NORMAL, stone_face));
+	vec3 n = normalize(NORMAL + stone_lean * (1.0 - marked));
 	float rough = clamp(ROUGHNESS + stone_rougher, 0.05, 1.0);
 	float lit = clamp(dot(n, LIGHT), 0.0, 1.0);
 	float seen = max(dot(n, VIEW), 1e-4);

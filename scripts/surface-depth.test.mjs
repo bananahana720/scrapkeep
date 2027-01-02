@@ -170,34 +170,37 @@ test("each texture of a look into rock or concrete takes one sample", { skip }, 
   );
 });
 
-test("the run before the picture does not work out the stone", { skip }, () => {
-  const light = shader("assets/shaders/stone_light.gdshaderinc");
-  has(
-    light,
-    /normalize\(NORMAL \+ stone_lean/,
-    "light() must keep the dents and cracks that decals put into NORMAL",
-  );
-  has(light, /ROUGHNESS \+ stone_rougher/, "light() must keep the roughness that decals leave");
-  // weir_apron lies flat and draws sand over its concrete: it still pays twice.
-  for (const wall of WALLS.filter((name) => name !== "weir_apron")) {
-    const code = shader(`assets/park/${wall}.gdshader`);
-    has(code, /stone_light\.gdshaderinc/, `${wall} must light its stone in light()`);
+test(
+  "the run before the picture does not work out the stone; only the flat slab under sand still pays twice",
+  { skip },
+  () => {
+    const light = shader("assets/shaders/stone_light.gdshaderinc");
     has(
-      code,
-      /\bNORMAL = [\s\S]*\bstone_face = NORMAL;[\s\S]*\bstone_lean = [^;]* - NORMAL;[\s\S]*\bstone_rougher = [^;]* - ROUGHNESS;/,
-      `${wall} must hand its stone to light()`,
+      light,
+      /normalize\(NORMAL \+ stone_lean/,
+      "light() must keep the dents and cracks that decals put into NORMAL",
     );
-    for (const [, name, value] of code.matchAll(/\b(NORMAL|ROUGHNESS) = ([^;]*);/g)) {
-      assert.ok(
-        !/\b(rock|stone|s)\.normal\b|\b(rock|stone)\.roughness\b/.test(value),
-        `${wall} gives ${name} what the stone's scans say, so the card works out the stone twice`,
+    has(light, /ROUGHNESS \+ stone_rougher/, "light() must keep the roughness that decals leave");
+    for (const wall of WALLS.filter((name) => name !== "weir_apron")) {
+      const code = shader(`assets/park/${wall}.gdshader`);
+      has(code, /stone_light\.gdshaderinc/, `${wall} must light its stone in light()`);
+      has(
+        code,
+        /\bNORMAL = [\s\S]*\bstone_face = NORMAL;[\s\S]*\bstone_lean = [^;]* - NORMAL;[\s\S]*\bstone_rougher = [^;]* - ROUGHNESS;/,
+        `${wall} must hand its stone to light()`,
       );
-      if (/\bs\.roughness\b/.test(value))
-        has(
-          code,
-          /s\.roughness = STONE_PLAIN_ROUGH;[\s\S]*s\.along = [^;]*world/,
-          `${wall} gives ROUGHNESS what the stone's scans say`,
+      for (const [, name, value] of code.matchAll(/\b(NORMAL|ROUGHNESS) = ([^;]*);/g)) {
+        assert.ok(
+          !/\b(rock|stone|s)\.normal\b|\b(rock|stone)\.roughness\b/.test(value),
+          `${wall} gives ${name} what the stone's scans say, so the card works out the stone twice`,
         );
+        if (/\bs\.roughness\b/.test(value))
+          has(
+            code,
+            /s\.roughness = STONE_PLAIN_ROUGH;[\s\S]*s\.along = [^;]*world/,
+            `${wall} gives ROUGHNESS what the stone's scans say`,
+          );
+      }
     }
-  }
-});
+  },
+);
