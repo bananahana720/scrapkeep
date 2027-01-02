@@ -44,7 +44,7 @@ const OWN := {
 	"motif_accumulate": ["beacon_hum", "ROWS:gauge_charging", 0.5, 1.4],
 	"motif_line": ["line_bite", "ROWS:line_skill_fired", 0.15, 0.5],
 	"motif_stinger": ["special_fire", "ROWS:ultimate_peak", 0.4, 1.2],
-	"pin_double_thwack": ["hit_thwack", "ROWS:enemy_pinned", 0.5, 0.8],
+	"pin_double_thwack": ["hit_thwack", "ROWS:enemy_pinned", 1.0, 1.4],
 	"rebound_spring_snap": ["shell_spring", "ROWS:enemy_rebounded", 0.1, 0.35],
 	"rivet_cymbal_choke": ["tenacity_choke", "ROWS:cc_ignored", 0.05, 0.25],
 	"rivet_snare_flam": ["rivet_skid_plate", "ROWS:skid_smashed", 0.15, 0.5],

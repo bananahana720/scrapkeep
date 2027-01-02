@@ -4,17 +4,19 @@ extends SceneTree
 # heavy, four throws, four hooks, four landings, the four in a row twice, then a crowd of rams with two warnings. Headless;
 # the sound is made in real time and goes to a file.
 #
-#   godot --headless --path . --script res://tools/mix/steel_reel.gd -- --out=<absolute path, no ending> [--boss=2] [--hits=0] [--note=0] [--stub=1]
+#   godot --headless --path . --script res://tools/mix/steel_reel.gd -- --out=<absolute path, no ending> [--boss=2] [--hits=0] [--stub=1]
 #
-# --boss=2 plays them over the first boss's second theme, --hits=0 leaves the blows out, --note=0 the tune of a chain of rams.
+# --boss=2 plays them over the first boss's second theme, --hits=0 leaves the blows out. Without a boss there is no music at all:
+# with --hits=0 the file must then be silent, or the tool fails.
 # --stub=1 plays test tones where the recordings are missing: it proves that the tool runs and nothing about the sound.
 # <out>.txt says what sounds when, in the file's own time.
 
 const AceStub := preload("res://tools/support/ace_stub.gd")
 const AudioDirector := preload("res://src/presentation/audio.gd")
 const Game := preload("res://src/game.gd")
-const Thunder := preload("res://src/core/thunder.gd")
+const MusicDsp := preload("res://src/presentation/music_dsp.gd")
 const LONG_S := 30.0
+const SILENT := 0.001
 const FORCES: Array[float] = [10.0, 25.0, 40.0, 50.0, 70.0, 100.0, 130.0, 160.0]
 const LANDINGS: Array[float] = [20.0, 60.0, 90.0, 140.0]
 const CROWD: Array[float] = [18.0, 60.0, 30.0, 110.0]
@@ -22,7 +24,6 @@ const CROWD: Array[float] = [18.0, 60.0, 30.0, 110.0]
 var _out := ""
 var _boss := 0
 var _hits := true
-var _note := true
 var _game: Game
 var _audio: AudioDirector
 
@@ -41,8 +42,6 @@ func _initialize() -> void:
 			_boss = int(arg.trim_prefix("--boss="))
 		elif arg == "--hits=0":
 			_hits = false
-		elif arg == "--note=0":
-			_note = false
 		elif arg == "--stub=1":
 			var _dir := AceStub.install()
 	if not _out.is_absolute_path():
@@ -96,11 +95,12 @@ func _run() -> void:
 		await create_timer(12.0).timeout
 		if _boss > 1:
 			_game.events.boss_phase_changed.emit(_boss, "")
-	else:
-		for bus: String in ["Music", "AceDrums", "AceBass", "AceOther"]:
-			AudioServer.set_bus_mute(AudioServer.get_bus_index(bus), true)
 	await create_timer(8.0 if _boss > 0 else 4.0).timeout
-	_game.player.process_mode = Node.PROCESS_MODE_DISABLED
+	# The park stands still, so that nothing in it sounds: no rolling ball, no crates, no voices. Only the sound goes on.
+	_audio.process_mode = Node.PROCESS_MODE_ALWAYS
+	_game.process_mode = Node.PROCESS_MODE_DISABLED
+	_quiet()
+	await create_timer(1.0).timeout
 	var foe := Foe.new()
 	root.add_child(foe)
 	var record := AudioEffectRecord.new()
@@ -128,15 +128,30 @@ func _run() -> void:
 	var _ok := list.store_string("\n".join(lines) + "\n")
 	list.close()
 	print("steel_reel: %.1f s in %s, pack \"%s\", mix %s, missing %s" % [sound.get_length(), _out + ".wav", _audio.music_state().get("pack", ""), _audio.mix_state(), _audio.ace_missing])
+	if not _hits and _boss == 0:
+		var loudest := 0.0
+		for i in range(0, sound.data.size(), 2):
+			loudest = maxf(loudest, absf(sound.data.decode_s16(i) / 32768.0))
+		print("steel_reel: with no music and no hits the loudest sample is %.5f" % loudest)
+		quit(0 if loudest < SILENT else 1)
+		return
 	quit()
+
+
+# The game sets volume and mute of its buses from the settings again and again, and a mute set back in the next frame lets
+# bursts of the band through. An effect at the end of the bus is left alone.
+func _quiet() -> void:
+	if _boss > 0:
+		return
+	for bus: String in ["Music", "AceDrums", "AceBass", "AceOther", "Ambient", MusicDsp.STINGER_BUS]:
+		var closed := AudioEffectAmplify.new()
+		closed.volume_db = -80.0
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(bus), closed)
 
 
 func _tell(foe: Node3D, what: String, force: float) -> void:
 	match what:
 		"ram":
-			if not _note:
-				_audio.ball_chain = 0
-				_audio.clock += Thunder.CHAIN_S
 			_game.events.enemy_struck.emit(foe, "ram", force)
 		"throw":
 			_game.events.machine_thrown.emit(foe, Vector3.ZERO, Vector3.FORWARD, false)

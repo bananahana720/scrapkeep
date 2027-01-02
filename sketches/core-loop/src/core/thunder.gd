@@ -44,14 +44,10 @@ const SET_UP := {"steps": 1, "sound": "armor_crack", "db": -1.0, "pitch": 1.0, "
 # A chain of ball hits lives this long after its last one. Machines hit within `gap_s` are one hit.
 const CHAIN_S := 2.5
 const CHAIN_GAP_S := 0.09
-# From this many hits on the band plays the rest of the tune when the chain ends.
+# From this many hits on the band plays the pilot's tune when the chain ends.
 const ANSWER_FROM := 4
-# The steel is heard first. The note answers it: on the next sixteenth at least this long after, and behind it.
-const TUNE_AFTER_S := 0.06
-const TUNE_DB := -3.0
-const TUNE_WARNED_DB := -8.0
 const ANSWER_DB := -1.0
-# This long after a warning a note is softer and the answer is left out.
+# This long after a warning the answer is left out.
 const ANSWER_CLEAR_S := 1.5
 
 static var on := true

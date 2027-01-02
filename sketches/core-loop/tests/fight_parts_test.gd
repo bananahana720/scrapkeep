@@ -143,7 +143,7 @@ func _body_of(kind: String, force: float) -> Array:
 	_audio.clock += 10.0
 	_audio.cue_log.clear()
 	_game.ctx.events.enemy_struck.emit(_target, kind, force)
-	return _heard("enemy_struck", "womp", 0.02)
+	return _heard("enemy_struck", "blow_weight", 0.02)
 
 
 func _after_a_bolt() -> Array:
@@ -158,7 +158,7 @@ func _after_a_bolt() -> Array:
 func _hard_blows() -> void:
 	_target = Node3D.new()
 	root.add_child(_target)
-	_t.eq("a hard ram has its deep body", _body_of("ram", MixRows.HARD_BLOW_FORCE), ["womp"])
+	_t.eq("a hard ram has its deep body", _body_of("ram", MixRows.HARD_BLOW_FORCE), ["blow_weight"])
 	_t.eq("an ordinary one has not", _body_of("ram", MixRows.HARD_BLOW_FORCE - 1.0), [])
 	_t.eq("nor has a hard shot", _body_of("turret", MixRows.HARD_BLOW_FORCE + 10.0), [])
 	var hard: float = MixRows.HARD_BLOW_FORCE

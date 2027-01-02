@@ -3,7 +3,6 @@ extends RefCounted
 const ChainTune := preload("res://src/presentation/chain_tune.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const VoiceBank := preload("res://src/presentation/voice_bank.gd")
-const Steel := preload("res://src/presentation/steel.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const SetDirector := preload("res://src/presentation/set_director.gd")
@@ -29,9 +28,10 @@ const TIER_CUES := {
 	"kill_chain_tier": ["kill_chain_tier_1", "kill_chain_tier_2", "kill_chain_tier_3", "kill_chain_tier_4", "kill_chain_tier_5"],
 	"rarity_bell": ["rarity_bell_common", "rarity_bell_rare", "rarity_bell_epic"],
 }
-# The blows of steel (steel.gd). Each is the same blow struck again, so a row of them never repeats one.
+# The blows of metal (tools/mix/metal_hits.py). Each is the same blow struck again, so a row of them never repeats one.
 const TAKES := {
 	"ball_blow": ["ball_blow", "ball_blow_2", "ball_blow_3", "ball_blow_4"],
+	"blow_weight": ["blow_weight", "blow_weight_2", "blow_weight_3", "blow_weight_4"],
 	"ball_blow_hard": ["ball_blow_hard", "ball_blow_hard_2", "ball_blow_hard_3", "ball_blow_hard_4"],
 	"line_bite": ["line_bite", "line_bite_2", "line_bite_3", "line_bite_4"],
 	"grapple_clink": ["grapple_clink", "grapple_clink_2", "grapple_clink_3", "grapple_clink_4"],
@@ -117,10 +117,10 @@ const KEST_SOUNDS := ["cable_kest_fizz", "cable_kest_set", "cable_kest_blast", "
 
 const TRIM_DB := {
 	"hit_tick": -3.0, "reclaim_tick": -8.0, "shot_click": -9.0, "cable_click": -9.0, "near_air": -3.0, "land_tap": -7.0,
-	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -8.0, "ball_blow_hard": -5.0, "last_blow": 2.0,
+	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -1.0, "ball_blow_hard": 1.2, "blow_weight": -8.5, "last_blow": 2.0,
 	"field_sign": -3.0, "field_withdraw": -3.0,
 	"ui_tick": -8.0, "hop": -10.0, "boost_whoosh": -6.0, "dash_whoosh": -5.0, "carve_release": -8.0,
-	"land_thud": -6.0, "slam_boom": -1.0, "grapple_clink": -7.0, "grapple_release": -11.0,
+	"land_thud": -6.0, "slam_boom": -1.0, "grapple_clink": -2.5, "grapple_release": -11.0,
 	"core_slam": -1.0, "ultimate_land": -1.0, "kest_demo_knock": -4.0, "rivet_skid_plate": -4.0,
 	"grown_sub": -4.0, "grown_crack": -7.0, "grown_tail": -10.0, "grown_rattle": -11.0,
 	"pylon_plant": -3.0, "pylon_eject": -4.0, "enemy_arrive": -9.0, "hit_thwack": -1.0,
@@ -195,14 +195,14 @@ const TRIM_DB := {
 	"crater_crump_sub_boom": -3.0, "steam_whistle_percussion_drop": -3.0, "ancient_family_drop": -3.0,
 	"cracked_wall_crumble": -5.0, "kest_snare_crack": -5.0, "companion_chirp_escape": -9.0, "kest_blast_lift": -6.0,
 	"kest_falling_triad": -4.0, "kest_muffled_thump": -12.0, "line_load": -22.0, "motif_accumulate": -12.0,
-	"motif_line": -7.0, "motif_stinger": -4.0, "pin_double_thwack": -3.0, "rebound_spring_snap": -9.0,
+	"motif_line": -7.0, "motif_stinger": -4.0, "pin_double_thwack": 0.5, "rebound_spring_snap": -9.0,
 	"rivet_cymbal_choke": -4.0, "rivet_snare_flam": -4.0, "sable_root_fifth": -8.0,
 	"armor_shed_small": -6.0, "armor_shed": -5.0, "armor_shed_big": -4.0, "armor_reclaim": -7.0,
 	"armor_deflect": -10.0,
 	"wear_sputter": -14.0,
 	"shell_spring": -9.0,
 	"companion_chirp_ready": -8.0, "companion_chirp_spent": -9.0,
-	"lock_tick": -22.0, "dry_tick": -25.0, "line_bite": -7.0, "anchor_clunk": -12.0, "smash_whistle": -9.0, "smash_crack": -3.0,
+	"lock_tick": -22.0, "dry_tick": -25.0, "line_bite": -4.0, "anchor_clunk": -12.0, "smash_whistle": -9.0, "smash_crack": -3.0,
 	"seal_ratchet": -16.0,
 	"dock_click": -15.0, "line_zip": -10.0, "hook_throw": -10.0, "sling_kick": -5.0, "line_twang": -9.0, "hook_slack": -7.5, "line_hum": -17.0, "find_drip": -14.0, "find_radio": -12.0,
 	"find_patch": -12.0,
@@ -211,7 +211,7 @@ const TRIM_DB := {
 	"verb_fail_select": -18.0, "verb_fail_ultimate": -18.0, "verb_fail_active": -18.0,
 	"verb_fail_roll": -18.0,
 	"active_scrap_rocket": -8.0,
-	"throw_plain": -4.5, "throw_beat": 0.5,
+	"throw_plain": -3.5, "throw_beat": 0.5,
 	"works_horn": -3.0, "rope_chance": -7.0, "valve_chance": -7.0,
 	"overflow_cash_1": -7.0, "overflow_cash_2": -6.0, "overflow_cash_3": -5.0, "overflow_cash_4": -4.0,
 	"active_cutting_torch": -10.0, "active_cutting_torch_heat": -14.0,
@@ -726,6 +726,14 @@ static func whip_notes(class_id: String) -> Array:
 const SFX_DIR := "res://assets/audio/"
 const SPECIALS := ["foreman", "dispatcher", "splitter", "linker"]
 const FILE_SOUNDS := {
+	# The ball's hits, layered from recordings of real metal by tools/mix/metal_hits.py.
+	"ball_blow": "metal/ram_1.wav", "ball_blow_2": "metal/ram_2.wav", "ball_blow_3": "metal/ram_3.wav", "ball_blow_4": "metal/ram_4.wav",
+	"ball_blow_hard": "metal/ram_hard_1.wav", "ball_blow_hard_2": "metal/ram_hard_2.wav", "ball_blow_hard_3": "metal/ram_hard_3.wav", "ball_blow_hard_4": "metal/ram_hard_4.wav",
+	"blow_weight": "metal/weight_1.wav", "blow_weight_2": "metal/weight_2.wav", "blow_weight_3": "metal/weight_3.wav", "blow_weight_4": "metal/weight_4.wav",
+	"line_bite": "metal/hook_1.wav", "line_bite_2": "metal/hook_2.wav", "line_bite_3": "metal/hook_3.wav", "line_bite_4": "metal/hook_4.wav",
+	"grapple_clink": "metal/hook_far_1.wav", "grapple_clink_2": "metal/hook_far_2.wav", "grapple_clink_3": "metal/hook_far_3.wav", "grapple_clink_4": "metal/hook_far_4.wav",
+	"throw_plain": "metal/throw_1.wav", "throw_plain_2": "metal/throw_2.wav", "throw_plain_3": "metal/throw_3.wav", "throw_plain_4": "metal/throw_4.wav",
+	"pin_double_thwack": "metal/land_1.wav", "pin_double_thwack_2": "metal/land_2.wav", "pin_double_thwack_3": "metal/land_3.wav", "pin_double_thwack_4": "metal/land_4.wav",
 	"field_sign": "foley/field_sign.wav", "field_withdraw": "foley/field_withdraw.wav",
 	"foreman_presence": "specials/foreman_presence.wav", "foreman_tell": "specials/foreman_tell.wav",
 	"foreman_break": "specials/foreman_break.wav", "foreman_spawn": "specials/foreman_spawn.wav",
@@ -1081,10 +1089,6 @@ static func _bake(id: String) -> PackedFloat32Array:
 		if id == "cable_kest_fizz":
 			return _mix([[_noise(0.5, 1800.0, 4800.0, 4.0), 0, 0.6], [_tone(0.5, _hz(62), _hz(63), "sine", 4.0), 0, 0.4]])
 		return Synth.render_score(kest_score(id), 0.7)
-	var blow := take_of(id)
-	if TAKES.has(blow):
-		var takes: Array = TAKES[blow]
-		return _steel(blow, takes.find(id))
 	match id:
 		"ui_tick":
 			return _tone(0.03, _hz(86), _hz(86), "sine", 120.0)
@@ -1805,19 +1809,6 @@ static func _assist_sting(parts: Array) -> PackedFloat32Array:
 		for i in mini(3, notes.size()):
 			layers.append([_cut(_n("sax_lounge", int(notes[i])), 0.18), Synth.seconds(0.1 + 0.07 * i), 0.55])
 	return _cut(_mix(layers, int(parts[1]) >= 2), 0.95)
-
-
-static func _steel(blow: String, take: int) -> PackedFloat32Array:
-	match blow:
-		"ball_blow", "ball_blow_hard":
-			return Steel.ram(take, blow == "ball_blow_hard")
-		"line_bite":
-			return Steel.hook(take)
-		"grapple_clink":
-			return Steel.hook(take + Steel.TAKES)
-		"throw_plain":
-			return Steel.throw_off(take)
-	return Steel.smash(take)
 
 
 static func crack(variant: int) -> PackedFloat32Array:
@@ -3639,11 +3630,10 @@ static func _ultimate_ready() -> PackedFloat32Array:
 	return _mix(parts)
 
 
-# Thrown on the beat: the same steel lets go, with the weight that leaves and three notes of the home chord that go up after it.
+# Thrown on the beat: the same metal lets go, and three notes of the home chord go up once the blow is over.
 static func _throw_beat() -> PackedFloat32Array:
-	return _mix([[Steel.throw_off(0), 0, 1.0], [_tone(0.3, 165.0, 46.0, "sine", 10.0), 0, 1.0],
-		[_cut(_n("keys", 62), 0.32, 1800), Synth.seconds(0.01), 0.4], [_cut(_n("keys", 69), 0.32, 1800), Synth.seconds(0.05), 0.45],
-		[_cut(_n("keys", 74), 0.34, 2000), Synth.seconds(0.09), 0.5]])
+	return _mix([[file_samples("throw_plain"), 0, 1.0], [_cut(_n("keys", 62), 0.32, 1800), Synth.seconds(0.16), 0.3],
+		[_cut(_n("keys", 69), 0.32, 1800), Synth.seconds(0.23), 0.34], [_cut(_n("keys", 74), 0.92, 2000), Synth.seconds(0.3), 0.38]])
 
 
 # One short honk on two reeds. It is over well before a second one can start, so one and two are told apart.

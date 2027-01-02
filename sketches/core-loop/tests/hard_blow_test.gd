@@ -144,7 +144,7 @@ func _level() -> void:
 	_warn()
 	_t.check("the warning holds its room", _audio.start_room_of("enemy_struck", "ball_blow") == blow_held and _audio.start_room_of("enemy_struck", "shatter") == blow_held and _audio.start_room_of("scrap_collected", "scrap_tick") == held)
 	_hit(HARD, 0.0, 0.3)
-	_t.check("a hard blow into that room keeps its level, and its deep body too", body.has("ball_blow") and body.has("womp") and blow.call().max() == 0.0 and blow.call().min() == 0.0, str(blow.call()))
+	_t.check("a hard blow into that room keeps its level, and its deep body too", body.has("ball_blow") and body.has("blow_weight") and blow.call().max() == 0.0 and blow.call().min() == 0.0, str(blow.call()))
 	_t.eq("what else starts then gives way", _audio.start_room_of("enemy_struck", "shatter"), blow_held)
 	_t.eq("and so does the same sound of anything else", _audio.start_room_of("slammed", "womp"), blow_held)
 	_t.eq("no warning is turned down", _audio.room_offset_of("threat_whistle"), 0.0)
@@ -166,7 +166,7 @@ func _hurt() -> void:
 	_game.add_child(player)
 	player.play()
 	_audio.set_voices_for_tests(player.get_stream_playback())
-	var own := ["ball_blow", "womp", "kill_crack"]
+	var own := ["ball_blow", "blow_weight", "kill_crack"]
 	for force: float in [HARD, HARD - 1.0]:
 		for after_s: float in [0.2, 0.35]:
 			_is_hurt()

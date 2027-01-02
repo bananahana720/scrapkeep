@@ -1492,8 +1492,8 @@ func _process(delta: float) -> void:
 	var paused := tree != null and tree.paused
 	if is_inside_tree() and not (_horde_on_cached and ran_phys_poll and _flow_state == "stage" and not paused):
 		_step_menu_sounds()
-	if not _warm_grid_pending.is_empty() and (not _horde_on_cached or not ran_phys_poll):
-		engine.warm_stinger(String(_warm_grid_pending.pop_back()), engine.clock)
+	if not _horde_on_cached or not ran_phys_poll:
+		var _made := warm_next_note()
 	var step_dt := delta
 	var accum_cap := (0.110 if (live_output and phys_ticks >= 2) else 0.045) if ran_phys_poll else 0.014
 	# A read ends when a worker gets to it, so on the tick clock it must not move the beat the music is pumped on.
@@ -1538,7 +1538,7 @@ func _process(delta: float) -> void:
 		_tend_kill_streak()
 		tend_ball_chain()
 	if slow_poll:
-		_warm_grid_key()
+		warm_grid_key()
 	if not _notes.is_empty():
 		_play_due_notes()
 	if not _opening.is_empty():
@@ -6588,7 +6588,7 @@ func _warm_landing(rung: int) -> void:
 			engine.warm_stinger(_pilot_quote_id(), at, false, grid_unit(4))
 
 
-func _warm_grid_key() -> void:
+func warm_grid_key() -> void:
 	var motif: String = _motif if _motif != "" else Harmony.CLASS_MOTIFS[0]
 	var now := "%d:%s" % [engine.stinger_key(engine.clock), motif]
 	if now == _grid_key:
@@ -6611,6 +6611,14 @@ func _warm_grid_key() -> void:
 	_warm_grid_pending.clear()
 	for id in ids:
 		engine.warm_stinger(id, engine.clock)
+
+
+# Makes one of the notes that the new key still waits for; false when none is left.
+func warm_next_note() -> bool:
+	if _warm_grid_pending.is_empty():
+		return false
+	engine.warm_stinger(String(_warm_grid_pending.pop_back()), engine.clock)
+	return true
 
 
 func _tend_kill_streak() -> void:
@@ -7036,7 +7044,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var hard := _is_hard_blow(kind, force)
 	if kind in MixRows.BODY_STRIKES:
 		_ball_blow_at = clock
-		_chain_ball_hit()
+		chain_ball_hit()
 	if hard:
 		_land_hard_blow()
 		_thrown_lands = kind == "pin"
@@ -7087,28 +7095,23 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 # How many hits of the ball follow each other.
 var ball_chain := 0
 var _ball_chain_at := -100.0
-var _chain_note_due := -1
 
 
-func _pilot_tune() -> String:
+func pilot_tune() -> String:
 	return _motif if _motif != "" else Harmony.CLASS_MOTIFS[0]
 
 
-# The first hit of a chain says nothing more than it did. Each one after it is the next note of the pilot's tune.
-func _chain_ball_hit() -> void:
+# No note ever lies on a hit: steel alone is heard there. A new hit also ends the tune the band plays for the chain before.
+func chain_ball_hit() -> void:
 	if not Thunder.on:
 		return
 	var gap := clock - _ball_chain_at
 	if gap < Thunder.CHAIN_GAP_S:
 		return
+	if answer_due() > 0:
+		_hush_answer()
 	ball_chain = ball_chain + 1 if gap <= Thunder.CHAIN_S else 1
 	_ball_chain_at = clock
-	var midi := ChainTune.note(_pilot_tune(), ball_chain)
-	if midi >= 0:
-		var under := Thunder.TUNE_WARNED_DB if clock - _warned_at < Thunder.ANSWER_CLEAR_S else 0.0
-		# Two hits inside one sixteenth are two notes in a row, never both at once.
-		_chain_note_due = next_grid(4, maxi(engine.clock + int(Thunder.TUNE_AFTER_S * Harmony.RATE), _chain_note_due + 1))
-		_note_at("enemy_struck", ChainTune.SOLO, midi, _chain_note_due, Thunder.TUNE_DB + under)
 
 
 # The notes of the band's answer that may still be due.
@@ -7128,10 +7131,10 @@ func _hush_answer() -> void:
 
 # Whether the ball's own hits hold the melody now, or the band still answers them.
 func ball_sings() -> bool:
-	return Thunder.on and ((ball_chain > 0 and clock - _ball_chain_at <= Thunder.CHAIN_S) or (answer_due() > 0 and engine.clock < _answer_until))
+	return Thunder.on and ((ball_chain >= Thunder.ANSWER_FROM and clock - _ball_chain_at <= Thunder.CHAIN_S) or (answer_due() > 0 and engine.clock < _answer_until))
 
 
-# When a long chain is over, the band plays what is left of the tune, on the beat. A warning just before leaves it out.
+# When a long chain is over, the band plays the pilot's tune for it, on the beat. A warning just before leaves it out.
 func tend_ball_chain() -> void:
 	@warning_ignore("unsafe_method_access")
 	if answer_due() > 0 and not (Thunder.on and engine.mode == MusicEngine.PLAY and ctx.flow != null and ctx.flow.in_play()):
@@ -7146,7 +7149,7 @@ func tend_ball_chain() -> void:
 		return
 	var start := next_grid(2)
 	_answer_ids.clear()
-	for cell: Array in ChainTune.answer(_pilot_tune(), links):
+	for cell: Array in ChainTune.tune(pilot_tune()):
 		_answer_ids.append(SfxBank.grid_note_id(ChainTune.SOLO, int(cell[1])))
 		_answer_until = start + (int(cell[0]) + 1) * grid_unit(4)
 		_note_at("enemy_struck", ChainTune.SOLO, int(cell[1]), start + int(cell[0]) * grid_unit(4), Thunder.ANSWER_DB)

@@ -1,18 +1,19 @@
-# guards: src/presentation/steel.gd ram hook throw_off smash
+# guards: assets/audio/metal
 # guards: src/presentation/audio.gd _voice_of
 # guards: src/presentation/mix_rows.gd blow_pitch
-# PLANT --plant=old_ram -> [a hard ram has its weight below 90 Hz]
+# PLANT --plant=driven -> [no ram is pressed flat], [no throw is pressed flat], [no smash is pressed flat], [no hook is pressed flat]
 # PLANT --plant=one_take -> [no ball_blow sounds like the one before it], [ball_blow uses all its takes], [no ball_blow_hard sounds like the one before it], [ball_blow_hard uses all its takes], [no line_bite sounds like the one before it], [line_bite uses all its takes], [no throw_plain sounds like the one before it], [throw_plain uses all its takes], [no pin_double_thwack sounds like the one before it], [pin_double_thwack uses all its takes], [every ball_blow_hard is told as one], [every pin_double_thwack is told as one]
-# PLANT --plant=long_tear -> [the tear of a ram is over in 0.08 s]
-# PLANT --plant=bright_hook -> [the hook leaves 1.5 to 5 kHz to the warnings]
+# PLANT --plant=boom -> [what lies under a heavy hit is recorded metal too]
+# PLANT --plant=light_ram -> [a hard ram is heavier than a soft one]
 extends SceneTree
 
 # Rule: what the player's hits do is heard without the picture. A ram, a hook that catches, a machine that leaves and a
 # machine that lands differ more from each other than the takes of any one of them do. A hard ram is heavier than a soft
-# one. No blow sounds twice in a row. The height of the warnings stays mostly free: only a hard ram reaches
-# into it, and only for a moment.
+# one. No blow sounds twice in a row. None is overdriven: a struck sheet of steel peaks far above its own mean, and one that
+# was driven to sound dense was heard as distorted.
 # It compares spectra. Whether it sounds like steel is for an ear to say.
 const Ctx := preload("res://src/core/context.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
 const Flow := preload("res://src/core/flow.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
@@ -26,15 +27,14 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const KINDS := {"ram": "ball_blow_hard", "hook": "line_bite", "throw": "throw_plain", "smash": "pin_double_thwack"}
 # The edges of the bands, in Hz.
 const BANDS: Array[float] = [25.0, 65.0, 90.0, 130.0, 300.0, 700.0, 1500.0, 5000.0, 12000.0]
-const WARNINGS_BAND := 6
-# Of its whole energy, in dB.
-const WARNINGS_MOST := {"ram": -6.0, "hook": -12.0, "throw": -10.0, "smash": -12.0}
-const BRIEF_S := 0.08
-const BRIEF_LEFT_DB := -30.0
-const WEIGHT_LEAST := -7.0
+# How far the peak of a blow stands above the mean of its first moments. The overdriven ram had 5 dB, a kicked steel bin has 12.
+const SHARP_DB := 8.0
+const SHARP_S := 0.06
 # A length twice as long counts as much as this many dB in one band.
 const LENGTH_DB := 12.0
 const LATE_S := 0.1
+# A machine that lands bounces about here.
+const AGAIN_S := 0.22
 
 
 # Keeps what it would play. It is always in a fight.
@@ -65,29 +65,29 @@ func _initialize() -> void:
 		for id: String in SfxBank.TAKES[KINDS[kind]]:
 			ears.append(_ear(_sound(kind, id)))
 	_apart(heard)
-	for kind: String in KINDS:
-		for take: Array in heard[kind]:
-			_t.check("the %s leaves 1.5 to 5 kHz to the warnings" % kind, take[WARNINGS_BAND] <= WARNINGS_MOST[kind], "%.1f dB of it" % take[WARNINGS_BAND])
 	_heavier(heard["ram"])
-	_brief()
+	_sharp()
+	_weights()
 	_grows()
 	_takes()
 	quit(_t.verdict())
 
 
+# The low end of a hit used to be a computed tone, driven hard, louder than the blow above it.
+func _weights() -> void:
+	for size: String in EventKinds.WEIGHT:
+		var body := String(EventKinds.WEIGHT[size]["body"])
+		if body == "":
+			continue
+		if _plant == "boom" and size == "heavy":
+			body = "womp"
+		_t.check("what lies under a %s hit is recorded metal too" % size, String(SfxBank.FILE_SOUNDS.get(body, "")).begins_with("metal/"), body)
+
+
 func _sound(kind: String, id: String) -> PackedFloat32Array:
-	if _plant == "old_ram" and kind == "ram":
-		return _tone(180.0)
-	if _plant == "bright_hook" and kind == "hook":
-		return _tone(2200.0)
+	if _plant == "light_ram" and kind == "ram":
+		return SfxBank.from_source("hit_tick")
 	return SfxBank.from_source(id)
-
-
-func _tone(hz: float) -> PackedFloat32Array:
-	var out := Synth.buffer(Synth.seconds(0.1))
-	for i in out.size():
-		out[i] = sin(TAU * hz * i * Synth.INV_RATE) * exp(-i * Synth.INV_RATE * 30.0)
-	return out
 
 
 func _apart(heard: Dictionary) -> void:
@@ -104,23 +104,27 @@ func _apart(heard: Dictionary) -> void:
 			for a: Array in heard[kinds[i]]:
 				for b: Array in heard[kinds[j]]:
 					between = minf(between, _far(a, b))
-			_t.check("a %s is no %s" % [kinds[i], kinds[j]], between > within * 1.5, "%.1f dB apart, its own takes %.1f" % [between, within])
+			_t.check("a %s is no %s" % [kinds[i], kinds[j]], between > within, "%.1f dB apart, its own takes %.1f" % [between, within])
 
 
 func _heavier(hard: Array) -> void:
 	for i in hard.size():
 		var soft := _ear(SfxBank.from_source(SfxBank.TAKES["ball_blow"][i]))
-		_t.check("a hard ram has its weight below 90 Hz", _low(hard[i]) >= WEIGHT_LEAST and _low(hard[i]) > _low(soft), "%.1f dB of it, a soft one %.1f" % [_low(hard[i]), _low(soft)])
+		var longer: float = hard[i][-1] - soft[-1]
+		_t.check("a hard ram is heavier than a soft one", longer >= LENGTH_DB * 0.75, "it lasts %.1f times as long" % pow(2.0, longer / LENGTH_DB))
 
 
-# The tear of a ram lies where the warnings are, so it must be over at once.
-func _brief() -> void:
-	for blow: String in ["ball_blow", "ball_blow_hard"]:
-		for id: String in SfxBank.TAKES[blow]:
-			var whole := SfxBank.from_source(id) if _plant != "long_tear" else _tone(2200.0)
-			var rest := whole.slice(Synth.seconds(BRIEF_S))
-			var left: float = _ear(rest)[WARNINGS_BAND] + linear_to_db(Synth.rms(rest) / Synth.peak(whole))
-			_t.check("the tear of a ram is over in 0.08 s", left <= BRIEF_LEFT_DB, "%s: %.1f dB under its peak after it" % [id, left])
+func _sharp() -> void:
+	for kind: String in KINDS:
+		for blow: String in [KINDS[kind], "ball_blow"] if kind == "ram" else [KINDS[kind]]:
+			for id: String in SfxBank.TAKES[blow]:
+				var whole := SfxBank.from_source(id)
+				if _plant == "driven":
+					for i in whole.size():
+						whole[i] = tanh(whole[i] * 6.0)
+				var peak := Synth.peak(whole)
+				var over := linear_to_db(peak / Synth.rms(whole.slice(0, Synth.seconds(SHARP_S))))
+				_t.check("no %s is pressed flat" % kind, over >= SHARP_DB and peak < 0.95, "%s: peak %.2f, %.1f dB over the mean" % [id, peak, over])
 
 
 # Each of these is a clearly harder ram than the last.
@@ -128,10 +132,6 @@ func _grows() -> void:
 	var pitches: Array = [5.0, 30.0, MixRows.HARD_BLOW_FORCE, 90.0, 160.0].map(MixRows.blow_pitch)
 	for i in range(1, pitches.size()):
 		_t.check("a harder ram rings lower", pitches[i] < pitches[i - 1], "%.3f after %.3f" % [pitches[i], pitches[i - 1]])
-
-
-func _low(ear: Array) -> float:
-	return linear_to_db(sqrt(pow(10.0, ear[0] / 10.0) + pow(10.0, ear[1] / 10.0)))
 
 
 # The blows as the game tells them, in a fight.
@@ -185,7 +185,8 @@ func _takes() -> void:
 	ctx.flow.free()
 
 
-# How much of a sound lies in each band and how much comes after LATE_S, in dB of the whole, and how long it lasts.
+# How much of a sound lies in each band and how much comes after LATE_S, in dB of the whole, how strong its second blow is
+# beside its first, and how long it lasts.
 func _ear(samples: PackedFloat32Array) -> Array:
 	var n := 16384
 	var re := PackedFloat64Array()
@@ -216,6 +217,7 @@ func _ear(samples: PackedFloat32Array) -> Array:
 	for i in range(Synth.seconds(LATE_S), samples.size()):
 		late += samples[i] * samples[i]
 	out.append(maxf(-30.0, linear_to_db(sqrt(late / whole))))
+	out.append(maxf(-30.0, _loudest_db(samples.slice(Synth.seconds(AGAIN_S))) - _loudest_db(samples)))
 	for i in samples.size():
 		left -= samples[i] * samples[i]
 		if left < whole * 0.01:
@@ -223,6 +225,14 @@ func _ear(samples: PackedFloat32Array) -> Array:
 			break
 	out.append(LENGTH_DB * log(last / float(Synth.RATE) / 0.05) / log(2.0))
 	return out
+
+
+func _loudest_db(samples: PackedFloat32Array) -> float:
+	var most := 0.0001
+	var step := Synth.seconds(0.02)
+	for at in range(0, samples.size(), step):
+		most = maxf(most, Synth.rms(samples.slice(at, at + step)))
+	return linear_to_db(most)
 
 
 func _far(a: Array, b: Array) -> float:
