@@ -2,10 +2,13 @@ extends SceneTree
 
 const Anchor := preload("res://src/combat/anchor_crew.gd")
 const Palette := preload("res://src/core/palette.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const T := preload("res://tests/support/t.gd")
 
 func _initialize() -> void:
 	var t := T.new("fub_anchor_reel_test")
+	# The model under test is the one the crew falls back to when its own body is off.
+	MachineBody.enabled = false
 	var path := "res://assets/models/world_three/enemy_anchor_crew.glb"
 	var original := load(path) as PackedScene
 	var scene := original.instantiate()

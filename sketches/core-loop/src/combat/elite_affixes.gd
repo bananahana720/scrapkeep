@@ -51,7 +51,7 @@ const MACHINE_MOUNT_Y := {
 	"pit_jaw": -0.95,
 	# World 3
 	"line_cutter": 0.68,
-	"anchor_crew": 1.68,
+	"anchor_crew": 3.09,
 	"kite_drone": 1.42,
 	"ballast_heavy": 1.88,
 	"gap_net": 3.78,
@@ -59,6 +59,7 @@ const MACHINE_MOUNT_Y := {
 # Kinds whose bolted attachment rides on a moving body bone instead of the static hull.
 const MOUNT_BONE := {
 	"ramp_flipper": "RampPlate",
+	"anchor_crew": "AnchorMast",
 }
 
 
