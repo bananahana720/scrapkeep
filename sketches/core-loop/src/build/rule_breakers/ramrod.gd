@@ -11,8 +11,12 @@ const SIDEWAYS := 0.4
 const RAMS := ["ram", "slam", "stomp"]
 const SEAT := Vector3(1.2, 0.5, 0.2)
 const MUZZLE := 1.4
-const STREAK_S := 0.16
-const SLUG_M := 0.3
+# The camera looks along the shot: from the middle of the ball the ball and the machine before it would hide the streak.
+const MOUTH := Vector3(0.0, 0.0, -0.95)
+const STREAK_S := 0.28
+const SLUG_M := 0.42
+const FLASH_M := 0.55
+const FLASH_S := 0.09
 const RING_OPEN := 2.3
 const RING_SHUT := 1.3
 const CASE_LIFE := 0.7
@@ -39,6 +43,8 @@ var _case: MeshInstance3D
 var _case_speed := Vector3.ZERO
 var _streaks: Array[MeshInstance3D] = []
 var _streak_left := 0.0
+var _streak_end := Vector3.ZERO
+var _flash: MeshInstance3D
 var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
 
@@ -107,8 +113,8 @@ func _build_gun() -> void:
 	_ring = piece(self, hoop(1.0, 0.94), _ring_mat)
 	_ring.top_level = true
 	var streak := CylinderMesh.new()
-	streak.top_radius = 1.0
-	streak.bottom_radius = 0.25
+	streak.top_radius = 0.6
+	streak.bottom_radius = 1.0
 	streak.height = 1.0
 	streak.radial_segments = 8
 	for color: Color in [Palette.ARC, Palette.LEDGER_CREAM]:
@@ -116,6 +122,13 @@ func _build_gun() -> void:
 		line.top_level = true
 		line.visible = false
 		_streaks.append(line)
+	var burst := SphereMesh.new()
+	burst.radius = FLASH_M
+	burst.height = FLASH_M * 2.0
+	burst.radial_segments = 8
+	burst.rings = 4
+	_flash = piece(_barrel, burst, glow(Palette.LEDGER_CREAM, 0.95), MOUTH)
+	_flash.visible = false
 
 
 func _exit_tree() -> void:
@@ -228,7 +241,7 @@ func fire() -> void:
 		var down := rules.item("wrong_way_down")
 		if down != null and absf(face.y) <= SIDEWAYS:
 			down.call("turn_down", end, flat(face).normalized())
-	_draw_slug(ball + way * MUZZLE, end)
+	_draw_slug(end)
 	sound("slam_boom", 3.0 if strong else 0.0, 1.7 if strong else 2.0)
 	_throw_case()
 
@@ -242,14 +255,31 @@ func _sight(space: PhysicsDirectSpaceState3D, ball: Vector3, reach: float) -> Ve
 	return seen["position"] if not seen.is_empty() else eye + way * reach
 
 
-func _draw_slug(from: Vector3, to: Vector3) -> void:
+func _draw_slug(end: Vector3) -> void:
 	_streak_left = STREAK_S
-	var way := to - from
+	_streak_end = end
+	_lay_streak()
+
+
+# It begins at the gun wherever the ball is by now, and its near end runs out after the slug.
+func _lay_streak() -> void:
+	var left := _streak_left / STREAK_S
+	var from := streak_start()
+	var way := _streak_end - from
+	_flash.visible = _streak_left > STREAK_S - FLASH_S
 	for i in _streaks.size():
-		var thick := SLUG_M * (1.0 - 0.55 * i)
+		_streaks[i].visible = _streak_left > 0.0 and way.length() > 0.1
+		if not _streaks[i].visible:
+			continue
+		var thick := maxf(0.01, SLUG_M * (1.0 - 0.55 * i) * left)
 		var turn := Basis(Quaternion(Vector3.UP, way.normalized()))
 		_streaks[i].global_transform = Transform3D(turn * Basis.from_scale(Vector3(thick, way.length(), thick)), from + way * 0.5)
 		_streaks[i].reset_physics_interpolation()
+
+
+# Where the near end of the trail is drawn now.
+func streak_start() -> Vector3:
+	return _barrel.to_global(MOUTH).lerp(_streak_end, 1.0 - _streak_left / STREAK_S)
 
 
 # A ring round the ball that closes while the round waits, as the ring of No Floor closes on a jump: act before it shuts.
@@ -315,10 +345,7 @@ func _move_gun(delta: float) -> void:
 	_door.rotation.y = DOOR_OPEN * (1.0 - shut * shut)
 	_show_ring()
 	_streak_left = maxf(0.0, _streak_left - delta)
-	for i in _streaks.size():
-		_streaks[i].visible = _streak_left > 0.0
-		var thick := maxf(0.01, SLUG_M * (1.0 - 0.55 * i) * _streak_left / STREAK_S)
-		_streaks[i].scale = Vector3(thick, _streaks[i].scale.y, thick)
+	_lay_streak()
 	_ring_mat.albedo_color = Palette.LEDGER_CREAM if hot() else Palette.ARC
 	var out := _flown < 0.0
 	_flown += delta

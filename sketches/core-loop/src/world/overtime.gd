@@ -1,6 +1,19 @@
 extends Node3D
 
+# The bell of a won yard: an optional fight for a pot. Every ring sends a crew with one elite, and only that elite's fall
+# fills the pot by a step. While an elite stands the bell takes the next ring and the pot is shut; once none stands the
+# bell is done and the pot can be taken. One ring is safe: a hit costs its health and no more. From the second ring on
+# everything is at stake until the last elite falls: one hit that lands spills the whole pot and ends the bell.
+# One brass hoop is one ring. It hangs on the bell, rides over the elite it sent, and flies round the pot when that one
+# falls. The hoops still on the bell are gone as soon as it takes no more. A steel lid shuts the pot, and the line on the
+# ground leads to it only while it pays. A red, tipped hoop is one that a hit can cost: those left on the bell after the first
+# ring, and every hoop from the second on. A spill drops them all to the ground.
+
 const Activities := preload("res://src/world/activities.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const DamageFamilies := preload("res://src/combat/damage_families.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -28,6 +41,8 @@ const PROP_SIDE_M := 9.0
 const SLUICE_UP_M := 14.0
 const TOUCH_M := 2.9
 const TOUCH_GAP_S := 0.8
+# How far the ball has to be from the bell before it takes another ring, so that a bounce off it stakes nothing.
+const BELL_CLEAR_M := 9.0
 const SLUICE_WARN_S := 4.0
 const FLOOD_S := [2.0, 3.0, 5.0, 7.0]
 const FLOOD_CARRY := 1.4
@@ -43,16 +58,51 @@ const WORLD_ELITES := {
 	2: "pit_jaw",
 	3: "ballast_heavy",
 }
+# Without it the elite falls to the first ram, before it has used what it brings.
+const ELITE_HEALTH := 3.0
+const SPILL_OUT_M_S := 5.0
+const SPILL_UP_M_S := 6.0
+const SPILL_FALL := 22.0
+const SPILL_REST_M := 0.2
 const OVERTIME_SEQ := 910000
 const WAVE_CROSS_HOLD_S := 1.5
+const HOOP_INNER_M := 0.62
+const HOOP_OUTER_M := 0.80
+const HOOP_LOW_M := 0.9
+const HOOP_STEP_M := 0.5
+const HOOP_ON_BELL := 1.3
+const HOOP_ON_ELITE := 2.0
+const HOOP_OVER_M := 0.9
+const HOOP_ON_POT := 2.1
+const HOOP_RATE := 9.0
+# A hoop that a hit can cost is tipped and sways; a safe one lies level.
+const HOOP_TIPS := 0.5
+const HOOP_SWAYS := 4.0
+const POT_GROWS := 0.42
+const LID_UP_M := 4.25
+const LID_RADIUS_M := 1.1
 const WATER_ALPHA := 0.45
 const WARN_ALPHA := 0.15
 const ACTIVE_STATES := ["offered"]
 const ACTIVE_SLUICE_STATES := ["warning", "flooding"]
 
+
+class Elite:
+	var ref: WeakRef
+	var hoop: MeshInstance3D
+	# From its middle up to its hoop.
+	var up := 0.0
+
+	func body() -> Node3D:
+		var held: Variant = ref.get_ref()
+		return held if held is Node3D else null
+
+
 var ctx
 var state := ""
 var rings := 0
+# How many elites have fallen: what the pot holds.
+var filled := 0
 var centre := Vector3.ZERO
 var radius := 26.0
 var flow_dir := Vector3.FORWARD
@@ -63,9 +113,14 @@ var cashed := false
 var _row := {}
 var _facing := 0.0
 var _touched := {}
+var _bell_clear := true
+# True from the second ring on, also when an elite gives its ring back, until none is left.
+var _staked := false
 var _clock := 0.0
 var _knock_wait := 0.0
 var _crew: Array = []
+# The elite of each ring that still stands.
+var _elites: Array[Elite] = []
 var _soaked: Array = []
 var _conducting := false
 var _props: Node3D
@@ -82,12 +137,14 @@ var _water_mat: StandardMaterial3D
 var _water_rim: MeshInstance3D
 var _water_rim_mat: StandardMaterial3D
 var _pot_next: MeshInstance3D
-var _bands: Array[MeshInstance3D] = []
+var _bell_hoops: Array[MeshInstance3D] = []
+var _pot_hoops: Array[MeshInstance3D] = []
+# The hoops of a spilled pot, each with its speed.
+var _spilled: Dictionary[MeshInstance3D, Vector3] = {}
+var _lid: MeshInstance3D
 var _tier_rings: Array[MeshInstance3D] = []
 var _tier_ring_mats: Array[StandardMaterial3D] = []
 var _guide_arc: MeshInstance3D
-var _bell_prompt: Label3D
-var _pot_prompt: Label3D
 var _bell_swing := 0.0
 var _bell_swing_t := 0.0
 var _pot_pop := 0.0
@@ -100,6 +157,8 @@ func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Overtime"
 	ctx.events.enemy_struck.connect(_on_enemy_struck)
+	var events: GameEvents = ctx.events
+	var _wired := events.player_blow.connect(_on_player_blow)
 	set_physics_process(false)
 
 
@@ -122,6 +181,7 @@ func offer(at: Vector3, facing: float, lock: Dictionary) -> void:
 		else Vector3(cos(facing), 0.0, sin(facing))
 	state = "offered"
 	rings = 0
+	filled = 0
 	sluice = "ready"
 	set_physics_process(true)
 	_build_props()
@@ -132,12 +192,16 @@ func offer(at: Vector3, facing: float, lock: Dictionary) -> void:
 func clear() -> void:
 	state = ""
 	rings = 0
+	filled = 0
 	sluice = ""
 	sluice_left = 0.0
 	flood_left = 0.0
 	cashed = false
 	_touched.clear()
+	_bell_clear = true
+	_staked = false
 	_crew.clear()
+	_elites.clear()
 	_soaked.clear()
 	if _props != null:
 		_props.queue_free()
@@ -156,44 +220,125 @@ func clear() -> void:
 	_water_rim_mat = null
 	_pot_next = null
 	_guide_arc = null
-	_bell_prompt = null
-	_pot_prompt = null
 	_bell_swing = 0.0
 	_bell_swing_t = 0.0
 	_pot_pop = 0.0
-	_bands.clear()
+	_bell_hoops.clear()
+	_pot_hoops.clear()
+	_spilled.clear()
+	_lid = null
 	_tier_rings.clear()
 	_tier_ring_mats.clear()
 	set_physics_process(false)
 
 
-static func pot_for(count: int) -> Dictionary:
-	return {"panels": 1 if count >= 1 else 0, "rares": (1 if count >= 2 else 0) + (1 if count >= 3 else 0),
-		"cores": 1 if count >= 3 else 0}
+func takes_rings() -> bool:
+	return state == "offered" and rings < MAX_RINGS and (rings == 0 or not _elites.is_empty())
+
+
+func pays() -> bool:
+	return state == "offered" and filled > 0 and _elites.is_empty()
+
+
+# Whether a hit on the ball would spill the pot now.
+func at_stake() -> bool:
+	return state == "offered" and _staked and not _elites.is_empty()
 
 
 func ring() -> bool:
-	if state != "offered" or rings >= MAX_RINGS:
+	if not takes_rings():
 		return false
 	rings += 1
+	var elite := _land_wave() as EnemyBase
+	if elite == null:
+		rings -= 1
+		return false
+	_send_elite(elite)
+	_staked = _staked or rings > 1
 	_bell_swing = 0.55
 	_bell_swing_t = 0.0
-	_pot_pop = 0.42
 	LoopTally.note(ctx.run, "overtime")
 	ctx.events.world_fact.emit("overtime_rung", _bell.global_position)
-	_land_wave()
 	_dress_pot()
 	changed.emit(state, rings)
 	return true
 
 
+func _send_elite(body: EnemyBase) -> void:
+	var elite := Elite.new()
+	elite.ref = weakref(body)
+	elite.hoop = _bell_hoops.pop_back()
+	elite.up = _top_of(body) + HOOP_OVER_M
+	_elites.append(elite)
+	var _wired := body.died.connect(func(_at: Vector3, _scrap: int) -> void: _elite_fell(body), CONNECT_ONE_SHOT)
+
+
+func _elite_fell(body: Node3D) -> void:
+	var nth := _elites.find_custom(func(elite: Elite) -> bool: return elite.body() == body)
+	if state != "offered" or nth < 0:
+		return
+	_pot_hoops.append(_elites[nth].hoop)
+	_elites.remove_at(nth)
+	filled += 1
+	_pot_pop = 0.42
+	var events: GameEvents = ctx.events
+	events.world_fact.emit("overtime_filled", _pot.global_position)
+	_dress_pot()
+	changed.emit(state, rings)
+
+
+func _on_player_blow(blow: Dictionary) -> void:
+	if at_stake() and float(blow.get("lost", 0.0)) > 0.0 and blow.get("source", "") not in DamageRule.ITS_OWN:
+		_spill()
+
+
+func _spill() -> void:
+	var loose := _pot_hoops.duplicate()
+	for elite in _elites:
+		loose.append(elite.hoop)
+	for i in loose.size():
+		_tint(loose[i], Palette.STEEL)
+		var way := TAU * (float(i) + 0.5) / float(loose.size())
+		_spilled[loose[i]] = Vector3(cos(way) * SPILL_OUT_M_S, SPILL_UP_M_S, sin(way) * SPILL_OUT_M_S)
+	_pot_hoops.clear()
+	_elites.clear()
+	filled = 0
+	state = "spent"
+	var events: GameEvents = ctx.events
+	events.world_fact.emit("overtime_spilled", _pot.global_position)
+	_dress_pot()
+	changed.emit(state, rings)
+
+
+# An elite that left the park without falling gives its ring back.
+func _step_elites() -> void:
+	for i in range(_elites.size() - 1, -1, -1):
+		if _alive(_elites[i].body()):
+			continue
+		_bell_hoops.append(_elites[i].hoop)
+		_elites.remove_at(i)
+		rings -= 1
+		_staked = _staked and rings > 0
+		_dress_pot()
+		changed.emit(state, rings)
+
+
+static func _top_of(elite: Node3D) -> float:
+	var top := 1.0
+	for node in elite.find_children("*", "CollisionShape3D", true, false):
+		var body := node as CollisionShape3D
+		if body.shape != null:
+			top = maxf(top, (body.global_transform * body.shape.get_debug_mesh().get_aabb()).end.y - elite.global_position.y)
+	return top
+
+
 func cash() -> bool:
-	if state != "offered" or rings <= 0:
+	if not pays():
 		return false
 	state = "spent"
 	cashed = true
 	if ctx.get("build") != null and ctx.build.has_method("overtime_paid"):
-		ctx.build.overtime_paid(_pot.global_position, rings)
+		ctx.build.overtime_paid(_pot.global_position, filled)
 	ctx.events.world_fact.emit("overtime_paid", _pot.global_position)
 	if _pot != null:
 		_pot.visible = false
@@ -238,12 +383,16 @@ func _physics_process(delta: float) -> void:
 		return
 	_clock += delta
 	_step_touches()
+	if state == "offered":
+		_step_elites()
 	_step_sluice(delta)
 	_animate_props(delta)
 
 
 func _step_touches() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
+	if _flat(ball, _bell.global_position) > BELL_CLEAR_M:
+		_bell_clear = true
 	var speed: float = ctx.player.planar_velocity().length()
 	if speed < Activities.RAM_MIN_PER_CRUISE * float(ctx.player.tuning.tier_cruise()):
 		return
@@ -254,7 +403,8 @@ func _step_touches() -> void:
 			continue
 		_touched[prop.name] = _clock
 		if prop == _bell:
-			ring()
+			if _bell_clear and ring():
+				_bell_clear = false
 		elif prop == _pot:
 			cash()
 		else:
@@ -323,35 +473,45 @@ func call_wave(row: Dictionary, at: Vector3) -> void:
 	var kept := _row
 	_row = row
 	centre = at
-	_land_wave()
+	var _elite := _land_wave()
 	_row = kept
 
 
-func _land_wave() -> void:
+# Gives back its elite, or whoever leads in its place.
+func _land_wave() -> Node3D:
 	if not ctx.can_spawn():
-		return
+		return null
 	var waves: Array = _row_waves()
 	var kinds: Array = (waves[waves.size() - 1] as Array).duplicate() if not waves.is_empty() else []
 	var world := 1
 	if ctx != null and ctx.get("stages") != null and ctx.get("terrain") != null:
 		world = int(ctx.stages.world_of(int(ctx.terrain.stage)))
-	kinds.append(elite_kind_for(_row, world))
+	var heavy := PackMuster.stand_in(elite_kind_for(_row, world), world, int(ctx.run.stage))
+	kinds.append(heavy)
 	var crew := PackMuster.form(kinds, world, int(ctx.run.stage))
 	var ball: Vector3 = ctx.player.ball_position()
 	var away := atan2(centre.z - ball.z, centre.x - ball.x)
 	var drops: Array[Vector3] = []
+	var elite: Node3D = null
+	var heavy_at := crew.rfind_custom(func(rank: Dictionary) -> bool: return rank.kind == heavy)
 	for i in crew.size():
 		var a := away + (float(i) - (crew.size() - 1) * 0.5) * 0.5
 		var spot := centre + Vector3(cos(a), 0.0, sin(a)) * radius * 0.6
 		drops.append(ctx.terrain.drop_point(spot.x, spot.z, 2.4))
-		var enemy = PackMuster.send(ctx.spawner, crew[i], drops[i])
+		var affix := EliteAffixes.for_world(world, int(ctx.run.run_seed) + rings) if i == heavy_at else ""
+		var enemy = PackMuster.send(ctx.spawner, crew[i], drops[i], ELITE_HEALTH if i == heavy_at else 1.0, affix, world if affix != "" else 0)
 		if enemy is Node3D:
 			enemy.set_meta("pack_seq", OVERTIME_SEQ + rings)
 			enemy.set_meta("yard_crew", true)
 			_crew.append(enemy)
+			if i == heavy_at:
+				enemy.set_meta("elite_pack", true)
+			if elite == null or i == heavy_at:
+				elite = enemy
 			enemy.died.connect(func(_at, _scrap): _crew.erase(enemy), CONNECT_ONE_SHOT)
 	WaveCross.mark(self, drops, 0.0, WAVE_CROSS_HOLD_S)
 	ctx.events.world_fact.emit("arena_wave", centre)
+	return elite
 
 
 func _row_waves() -> Array:
@@ -367,6 +527,10 @@ static func elite_kind_for(row: Dictionary, world := 1) -> String:
 
 func _alive(enemy) -> bool:
 	return enemy != null and is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead())
+
+
+func _ground(at: Vector3) -> float:
+	return ctx.terrain.height(at.x, at.z)
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:
@@ -412,19 +576,20 @@ func _build_props() -> void:
 		clapper.position = Vector3(0.0, -1.25, 0.0)
 		_bell_head.add_child(clapper)
 	for i in MAX_RINGS:
-		var band := MeshInstance3D.new()
+		var hoop := MeshInstance3D.new()
+		hoop.name = "OvertimeHoop%d" % (i + 1)
 		var torus := TorusMesh.new()
-		torus.inner_radius = 0.34
-		torus.outer_radius = 0.44
-		band.mesh = torus
-		var b_mat := Palette.solid(Palette.BRASS, FlashGuard.emit(0.95))
+		torus.inner_radius = HOOP_INNER_M
+		torus.outer_radius = HOOP_OUTER_M
+		hoop.mesh = torus
+		var b_mat := Palette.solid(Palette.BRASS, FlashGuard.emit(0.4))
 		b_mat.roughness = 0.30
 		b_mat.metallic = 0.78
-		band.material_override = b_mat
-		band.position = Vector3.UP * (0.78 + 0.42 * i)
-		_bell.add_child(band)
-		_bands.append(band)
-	_bell_prompt = _prompt(_bell, Vector3(0.0, 5.15, 0.0), "BELL 0/3", Palette.BRASS)
+		hoop.material_override = b_mat
+		_props.add_child(hoop)
+		hoop.global_position = _bell_hook(i)
+		hoop.scale = Vector3.ONE * HOOP_ON_BELL
+		_bell_hoops.append(hoop)
 
 	_pot_post = Node3D.new()
 	_pot_post.name = "PotPost"
@@ -473,7 +638,14 @@ func _build_props() -> void:
 	_pot_next.material_override = ghost
 	_pot_next.position = _pot.position
 	_pot_post.add_child(_pot_next)
-	_pot_prompt = _prompt(_pot_post, Vector3(0.0, 5.05, 0.0), "POT · RING", Palette.LEDGER_CREAM)
+
+	_lid = MeshInstance3D.new()
+	_lid.name = "PotLid"
+	_lid.mesh = _cached_mesh("ot_pot_lid", func(st: SurfaceTool) -> void:
+		CraftMeshes.bevel_cyl(st, Vector3.ZERO, LID_RADIUS_M, LID_RADIUS_M * 0.82, 0.18, 12, 0.04, 0.6)
+		CraftMeshes.bevel_cyl(st, Vector3(0.0, 0.2, 0.0), 0.2, 0.26, 0.26, 8, 0.04, 0.6))
+	_lid.material_override = steel_mat
+	_pot_post.add_child(_lid)
 
 	_wheel = Node3D.new()
 	_wheel.name = "Sluice"
@@ -535,7 +707,7 @@ func _build_props() -> void:
 
 
 func _build_floor_signifiers() -> void:
-	var yard_y: float = float(ctx.terrain.height(centre.x, centre.z)) + 0.18
+	var yard_y := _ground(centre) + 0.18
 	for i in MAX_RINGS:
 		var r := 6.0 + float(i) * 3.1
 		var ring_mesh := TorusMesh.new()
@@ -568,7 +740,7 @@ func _build_floor_signifiers() -> void:
 			var seg_dir := (p1 - p0)
 			if seg_dir.length_squared() < 0.0001:
 				continue
-			var side := seg_dir.cross(Vector3.UP).normalized() * 0.22
+			var side := seg_dir.cross(Vector3.UP).normalized() * 0.4
 			st.set_normal(Vector3.UP)
 			st.add_vertex(p0 - side)
 			st.add_vertex(p0 + side)
@@ -722,6 +894,7 @@ func _sluice_wheel_mesh() -> ArrayMesh:
 
 
 func _animate_props(delta: float) -> void:
+	_move_hoops(delta)
 	var motion_on := not MotionPrefs.reduced_motion
 	if _bell_head != null:
 		if motion_on and _bell_swing > 0.002:
@@ -733,7 +906,7 @@ func _animate_props(delta: float) -> void:
 	if _pot_pop > 0.0:
 		_pot_pop = maxf(0.0, _pot_pop - delta * POT_POP_DECAY)
 		if _pot != null and _pot.visible:
-			var base_s := 1.0 + 0.42 * rings
+			var base_s := _pot_size()
 			_pot.scale = Vector3.ONE * (base_s + (0.28 * _pot_pop if motion_on else 0.0))
 	if _wheel_spin_node != null and motion_on:
 		var rate := 0.0
@@ -744,62 +917,100 @@ func _animate_props(delta: float) -> void:
 		if rate > 0.0:
 			_wheel_spin_node.rotate_z(delta * rate)
 	if _pot_glow_mat != null:
-		var pulse := 0.5 + 0.5 * sin(_clock * (2.6 + float(rings) * 1.1)) if motion_on else 0.5
-		var base_e := 0.65 + 0.45 * float(rings)
+		var pulse := 0.5 + 0.5 * sin(_clock * (2.6 + float(filled) * 1.1)) if motion_on else 0.5
+		var base_e := 0.65 + 0.45 * float(filled)
 		_pot_glow_mat.emission_energy_multiplier = FlashGuard.spike(base_e, base_e + 0.55 * pulse)
 
 
-func next_reward() -> String:
-	if rings >= MAX_RINGS:
-		return ""
-	var now := pot_for(rings)
-	var after := pot_for(rings + 1)
-	var gains := PackedStringArray()
-	for key in ["panels", "rares", "cores"]:
-		if after[key] > now[key]:
-			gains.append("+" + key.trim_suffix("s").to_upper())
-	return " ".join(gains)
+func _bell_hook(nth: int) -> Vector3:
+	return _bell.global_position + Vector3.UP * (HOOP_LOW_M + HOOP_STEP_M * nth)
+
+
+func _pot_size() -> float:
+	return 1.0 + POT_GROWS * filled
+
+
+func _move_hoops(delta: float) -> void:
+	for i in _bell_hoops.size():
+		_move_hoop(_bell_hoops[i], _bell_hook(i), HOOP_ON_BELL, delta)
+	for elite in _elites:
+		var body := elite.body()
+		if body != null:
+			_move_hoop(elite.hoop, body.global_position + Vector3.UP * elite.up, HOOP_ON_ELITE, delta)
+	for i in _pot_hoops.size():
+		_move_hoop(_pot_hoops[i], _pot_post.global_position + Vector3.UP * (HOOP_LOW_M + HOOP_STEP_M * i) * _pot_size(),
+			HOOP_ON_POT * _pot_size(), delta)
+	for hoop: MeshInstance3D in _spilled:
+		_drop_hoop(hoop, delta)
+
+
+func _drop_hoop(hoop: MeshInstance3D, delta: float) -> void:
+	var at := hoop.global_position
+	var ground := _ground(at)
+	if at.y <= ground + SPILL_REST_M:
+		hoop.global_position.y = ground + SPILL_REST_M
+		hoop.rotation = Vector3.ZERO
+		return
+	_spilled[hoop].y -= SPILL_FALL * delta
+	hoop.global_position = at + _spilled[hoop] * delta
+
+
+func _dye(hoop: MeshInstance3D, risky: bool) -> void:
+	# danger: a hit that lands on the ball now costs this hoop
+	_tint(hoop, Palette.HAZARD if risky else Palette.BRASS)
+	hoop.rotation.x = HOOP_TIPS if risky else 0.0
+
+
+func _tint(hoop: MeshInstance3D, color: Color) -> void:
+	var mat: StandardMaterial3D = hoop.material_override
+	mat.albedo_color = color
+	mat.emission = mat.albedo_color
+
+
+func _move_hoop(hoop: MeshInstance3D, to: Vector3, size: float, delta: float) -> void:
+	var share := 1.0 if MotionPrefs.reduced_motion else 1.0 - exp(-HOOP_RATE * delta)
+	hoop.global_position = hoop.global_position.lerp(to, share)
+	hoop.scale = hoop.scale.lerp(Vector3.ONE * size, share)
+	if not MotionPrefs.reduced_motion:
+		hoop.rotation.y = _clock * HOOP_SWAYS
 
 
 func _dress_pot() -> void:
 	if _pot != null:
-		_pot.scale = Vector3.ONE * (1.0 + 0.42 * rings)
+		_pot.scale = Vector3.ONE * _pot_size()
 	if _pot != null and _pot_post != null:
 		var use_glb := _pot.get_parent() != _pot_post
 		if _pot_glow != null:
-			_pot_glow.visible = rings > 0 and state == "offered" and not use_glb
-			_pot_glow.position.y = _pot.position.y + 0.68 * (1.0 + 0.42 * rings)
-			_pot_glow.scale = Vector3.ONE * (0.8 + 0.36 * rings)
+			_pot_glow.visible = filled > 0 and state == "offered" and not use_glb
+			_pot_glow.position.y = _pot.position.y + 0.68 * _pot_size()
+			_pot_glow.scale = Vector3.ONE * (0.8 + 0.36 * filled)
 		if _pot_next != null:
-			_pot_next.visible = rings < MAX_RINGS and state == "offered" and not use_glb
+			_pot_next.visible = filled < MAX_RINGS and state == "offered" and not use_glb
 			_pot_next.position = _pot.position
-			_pot_next.scale = Vector3.ONE * (1.0 + 0.42 * (rings + 1))
-	for i in _bands.size():
-		_bands[i].visible = i < MAX_RINGS - rings
+			_pot_next.scale = Vector3.ONE * (_pot_size() + POT_GROWS)
+	if _lid != null:
+		_lid.visible = state == "offered" and not pays()
+		_lid.position = Vector3.UP * LID_UP_M * _pot_size()
+		_lid.scale = Vector3.ONE * _pot_size()
+	for hoop in _bell_hoops:
+		hoop.visible = takes_rings()
+		_dye(hoop, rings > 0)
+	for hoop in _pot_hoops:
+		hoop.visible = state == "offered"
+		_dye(hoop, at_stake())
+	for elite in _elites:
+		elite.hoop.visible = state == "offered"
+		_dye(elite.hoop, at_stake())
 	for i in _tier_ring_mats.size():
-		var lit := i < rings
+		var lit := i < filled
+		var owed := not lit and i < rings
 		_tier_rings[i].visible = state == "offered"
 		var mat := _tier_ring_mats[i]
-		mat.albedo_color = Color(Palette.BRASS if lit else Palette.STEEL, 0.72 if lit else 0.16)
+		mat.albedo_color = Color(Palette.BRASS if lit or owed else Palette.STEEL, 0.72 if lit else 0.36 if owed else 0.16)
 		mat.emission = Palette.AMBER if lit else Palette.STEEL
 		mat.emission_energy_multiplier = FlashGuard.emit(1.65 if lit else 0.12)
 	if _guide_arc != null:
-		_guide_arc.visible = state == "offered"
-	if _pot_prompt != null:
-		_pot_prompt.visible = state == "offered"
-		var detail := "POT · RING"
-		if rings == 1:
-			detail = "POT · 1 PANEL"
-		elif rings == 2:
-			detail = "POT · 1 RARE"
-		elif rings >= 3:
-			detail = "POT · 2 RARE+CORE"
-		_pot_prompt.text = detail
-		_pot_prompt.position.y = 4.95 + float(rings) * 0.75
-		_pot_prompt.modulate = Palette.SODIUM if rings >= 3 else (Palette.BRASS if rings > 0 else Palette.LEDGER_CREAM)
-	if _bell_prompt != null:
-		_bell_prompt.visible = state == "offered"
-		_bell_prompt.text = "BELL MAX" if rings >= MAX_RINGS else "BELL %d/%d · %s" % [rings, MAX_RINGS, next_reward()]
+		_guide_arc.visible = pays()
 
 
 func _show_water(on: bool) -> void:

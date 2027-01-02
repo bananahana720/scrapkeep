@@ -6,6 +6,11 @@ extends RefCounted
 const Contact := preload("res://src/movement/contact.gd")
 const MARGIN := 0.25
 const FALLBACK := 1.5
+# A ball set down keeps this far from anything solid.
+const BERTH := 0.25
+
+# Finds the place beside a machine where there is room, as SafeReturn.place_beside does. The game gives it.
+var finds_place := Callable()
 
 var _ball: RigidBody3D
 var _radius: float
@@ -221,7 +226,7 @@ func _overlaps(body: PhysicsBody3D, node: Dictionary, margin := MARGIN) -> bool:
 	return false
 
 
-# Beside all of its shapes: a body of many parts has some far off its middle.
+# Beside all of its shapes: a body of many parts has some far off its middle. In no rock and over no drop.
 func _set_beside(body: PhysicsBody3D) -> void:
 	var at := _ball.global_position
 	var widest := 0.0
@@ -247,5 +252,9 @@ func _set_beside(body: PhysicsBody3D) -> void:
 	var far := 0.0
 	for part in parts:
 		far = maxf(far, out.dot(part[0] - centre) + part[1])
-	out *= far + _radius + MARGIN
-	_ball.teleport(Vector3(centre.x + out.x, at.y, centre.z + out.z), _ball.linear_velocity)
+	out *= far + _radius + BERTH + MARGIN
+	var wish := Vector3(centre.x + out.x, at.y, centre.z + out.z)
+	var middle := Vector3(centre.x, at.y, centre.z)
+	if finds_place.is_valid():
+		wish = finds_place.call(_ball.get_world_3d().direct_space_state, at, wish, body, middle)
+	_ball.teleport(wish, _ball.linear_velocity)

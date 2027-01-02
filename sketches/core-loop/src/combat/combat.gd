@@ -496,6 +496,8 @@ var _hit_body: Node = null
 # The blow comes from a horde's leader: speed is no armour against it.
 var _hit_heavy := false
 var last_impact := {}
+# The tick of the last one: all that a slam strikes, it strikes in one.
+var _time_given_at := -1
 var _cloud := {}
 var _sentry := {}
 var _pulse_left := 0.0
@@ -622,6 +624,8 @@ func setup(ctx_ref) -> void:
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
 	_wire_redline()
+	var events: GameEvents = ctx.events
+	var _heard := events.near_miss.connect(_on_near_miss)
 	if not ctx.events.player_blow.is_connected(_on_player_blow):
 		ctx.events.player_blow.connect(_on_player_blow)
 	if _arc_mark_mesh == null:
@@ -1291,12 +1295,38 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 		_take_wreck(eb)
 	if _by_hand:
 		_strike_back(enemy, kind, String(hit["cls"]), force)
+		var result: Dictionary = hit["result"]
+		if bool(result["full"]) and kind in CONTACT_KINDS and _good_blow(kind, String(hit["cls"]), force):
+			_give_time_back(struck_at)
 	_by_hand = outer
 	if live_jumps > 0:
 		_ram_the_live_mark(enemy, struck_at, _dealt_of(hit), live_jumps)
 	_judged = hit["result"]
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
+
+
+# A slam, or a ram at full roll.
+func _good_blow(kind: String, cls: String, force: float) -> bool:
+	var tuning: Tuning = ctx.tuning
+	return cls == "drop_or_slam" or kind in CONTACT_KINDS and cls == "ram_or_contact" \
+		and SpeedTier.of(force, tuning.tier_cruise()) >= SpeedTier.FAST
+
+
+func _on_near_miss(_kind: String, at: Vector3) -> void:
+	_give_time_back(at)
+
+
+# What keeps the ball in the fight brings its next move closer. One blow pays once, however many machines it strikes.
+func _give_time_back(at: Vector3) -> void:
+	var tick := Engine.get_physics_frames()
+	if tick == _time_given_at:
+		return
+	var player: PlayerBall = ctx.player
+	var abilities: AbilityState = player.abilities
+	if abilities.give_back() > 0.0:
+		_time_given_at = tick
+		_discover("time_back", at)
 
 
 # A ram at full roll, a slam or a timed or fully charged shot wins the last blow back. Plain fire does not: only what
@@ -1306,9 +1336,7 @@ func _strike_back(enemy: Node3D, kind: String, cls: String, force: float) -> voi
 	if run.wound() <= 0.0 or not is_instance_valid(enemy):
 		return
 	var shot := cls == "weapon"
-	var tuning: Tuning = ctx.tuning
-	var fast := kind in CONTACT_KINDS and cls == "ram_or_contact" and SpeedTier.of(force, tuning.tier_cruise()) >= SpeedTier.FAST
-	if shot and _timed_until < _clock or not shot and cls != "drop_or_slam" and not fast:
+	if shot and _timed_until < _clock or not shot and not _good_blow(kind, cls, force):
 		return
 	var heavy := bool(enemy.get_meta("elite_pack", false)) or enemy.has_method("is_big_body") and bool(enemy.call("is_big_body"))
 	if run.strike_back(enemy, heavy) <= 0.0:
@@ -2645,10 +2673,6 @@ func set_weapon_feel_mode(next_mode: String) -> String:
 	weapon_driver.set_feel_profile(WeaponFeelRegistry.profile_for(weapon))
 	reset_recoil_state()
 	return res
-
-
-func toggle_weapon_feel_mode() -> String:
-	return set_weapon_feel_mode(WeaponFeelRegistry.MODE_OLD if WeaponFeelRegistry.is_new() else WeaponFeelRegistry.MODE_NEW)
 
 
 var _sandbox_saved_class: Resource = null
@@ -7852,12 +7876,6 @@ static func _part_synergy_info(part_id: String) -> Dictionary:
 	if d == null:
 		return {}
 	return {"tags": d.tags, "bits": d.bits}
-
-
-func active_cross_synergies(extra := {}) -> Array:
-	if ctx == null or ctx.run == null:
-		return []
-	return Synergies.cross_system_active(ctx.run.parts, Callable(self, "_part_synergy_info"), _synergy_context(extra))
 
 
 func micro_mutation_count(part_id: String) -> int:

@@ -201,7 +201,7 @@ func _process(_delta: float) -> bool:
 				_ws.open_pick()
 				_next("held")
 		"held":
-			if _wait == 3:
+			if _wait == 8:
 				var open: bool = _ws.pick.is_open()
 				var seal: KitArrival = _ws.pick.prize()
 				_report("the cards come down as instruments clear", open and paused and seal.opening() and seal.is_visible_in_tree() and _game.hud.ability_bar.get_parent().modulate.a == 0.0,

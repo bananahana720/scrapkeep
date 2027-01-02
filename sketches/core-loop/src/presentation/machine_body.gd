@@ -43,8 +43,8 @@ const SWING_FADE := 16.0
 const LATE_TICKS := 2.5
 const TOUCHES_M := 0.12
 # How late a part is follows from what it hangs on, but for these: the teeth close after the screw is up, and a jib far
-# ahead of its hook would drag it through the ground.
-const LATE := {"BurrowTeethL": 1.0, "BurrowTeethR": 1.0, "HookerDavit": 0.8}
+# ahead of its hook would drag it through the ground. The kite strikes with its iron; its tail only trails.
+const LATE := {"KiteIron": 1.0, "BurrowTeethL": 1.0, "BurrowTeethR": 1.0, "HookerDavit": 0.8}
 const MOVES := Vector2(0.01, 0.02)
 # What this one carries is real: the fight steers by the drawn roof and drops it from there. It moves in one piece.
 const IN_ONE := ["prop_crew"]
@@ -82,7 +82,7 @@ const WAITS := {
 	"lobber": {"puffs": true, "parts": {"LobberArm": [Vector3.BACK, 4.5, 4.4], "LobberBucket": [Vector3.BACK, -3.0, 4.4]}},
 	"dispatcher": {"puffs": true, "parts": {"DispatcherNeck": [Vector3.UP, 9.0, 6.2], "DispatcherMouth": [Vector3.BACK, 4.0, 3.1]}},
 	"tail_loader": {"puffs": true, "parts": {"ClawL": [Vector3.RIGHT, 7.0, 2.6], "ClawR": [Vector3.RIGHT, -7.0, 2.6], "Spout": [Vector3.UP, 5.0, 3.9]}},
-	"anchor_crew": {"puffs": true, "parts": {"AnchorMast": [Vector3.BACK, 1.5, 5.6]}},
+	"anchor_crew": {"puffs": true, "parts": {"AnchorMast": [Vector3(0.9285, 0.0, -0.3714), 1.5, 5.6]}},
 	"foreman": {"puffs": false, "parts": {"ForemanClock": [Vector3.BACK, 2.5, 5.2]}},
 	"drill_crew": {"puffs": true, "parts": {"DrillBit": [Vector3.UP, 2.5, 4.8]}},
 	"prop_crew": {"puffs": true, "parts": {"PropCanopy": [Vector3.BACK, 2.0, 5.6]}},

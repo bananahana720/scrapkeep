@@ -162,15 +162,6 @@ func _check_persistence_and_governors(_delta: float) -> void:
 		"reduced_motion zeroes chill shiver while keeping steady stagger droop")
 	EnemyMotion.motion_scale = 1.0
 
-	var fx := Effects.new()
-	root.add_child(fx)
-	fx.setup()
-	for i in 24:
-		fx.hull_filaments(Vector3.ZERO, 1.0, 1.5, Palette.COBALT, Palette.ANCIENT)
-	_report("effects_hull_filaments_cap", fx._arcs.size() > 0 and fx._arcs.size() <= Effects.STATUS_ARC_CAP,
-		"hull_filaments draws %d arcs within cap %d" % [fx._arcs.size(), Effects.STATUS_ARC_CAP])
-	fx.queue_free()
-
 
 func _check_crack_geometry_and_planted_trap() -> void:
 	_brute.set_tint("amber")

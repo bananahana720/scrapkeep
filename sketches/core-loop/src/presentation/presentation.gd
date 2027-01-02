@@ -92,6 +92,9 @@ const BeatShake := preload("res://src/presentation/beat_shake.gd")
 const WeaponEjectFx := preload("res://src/presentation/weapon_eject_fx.gd")
 
 
+# How long the lens has to see the ball over whole rock before things behind rock are left out again.
+const COVER_RESTS_S := 0.3
+var _cover_rests := COVER_RESTS_S
 var _cliff_cut := Vector4.ZERO
 var _relief := Vector4.ZERO
 var _relief_steps := Vector2.ZERO
@@ -494,10 +497,21 @@ func _process(_delta: float) -> void:
 		RenderingServer.global_shader_parameter_set(&"surface_depth_steps", steps)
 	if previous != _cliff_cut:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", _cliff_cut)
+	_leave_out_behind_rock(_delta, passes > 0.0 or rib > 0.0)
 	var bank := _bank_ahead() if _cliff_cut.w > 0.0 else Vector3.ZERO
 	if bank != _cliff_bank:
 		_cliff_bank = bank
 		RenderingServer.global_shader_parameter_set(&"cliff_bank", bank)
+
+
+# Rock that opens lets the player see what is behind it, so then all of it has to be drawn.
+func _leave_out_behind_rock(delta: float, opens: bool) -> void:
+	@warning_ignore("unsafe_method_access")
+	var whole: bool = _last_eye.is_finite() and not opens and _cliff_cut.w <= 0.0 and ctx.camera.sees_ball()
+	_cover_rests = maxf(_cover_rests - delta, 0.0) if whole else COVER_RESTS_S
+	var view := get_viewport()
+	if view != null and view.use_occlusion_culling != (_cover_rests <= 0.0):
+		view.use_occlusion_culling = _cover_rests <= 0.0
 
 
 # What the shaders last got as cliff_cut. A running game cannot read a global shader value back.
@@ -529,6 +543,8 @@ func _bank_ahead() -> Vector3:
 
 func _exit_tree() -> void:
 	_indoors.show_all()
+	if get_viewport() != null:
+		get_viewport().use_occlusion_culling = false
 	if _ground_pass > 0.0:
 		RenderingServer.global_shader_parameter_set(&"chase_pass", 0.0)
 	if _rib_pass > 0.0:
