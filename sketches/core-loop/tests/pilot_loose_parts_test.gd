@@ -31,7 +31,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var hero := HeroAssets.previewing()
+	var hero: HeroAssets = HeroAssets.previewing()
 	root.add_child(hero)
 	for id: String in HeroAssets.PILOTS:
 		_pod = Node3D.new()
@@ -50,15 +50,15 @@ func _run() -> void:
 			for hz: int in [60, 90, 120]:
 				var got := _ride(clip, hz, fur)
 				at[hz] = got.seen
-				_t.check("%s: loose parts go on through %s at %d Hz" % [id, clip, hz], got.frozen <= 0.1, "%.0f %% of the pictures stood still" % (100.0 * got.frozen))
-				_t.check("%s: nothing snaps in %s at %d Hz" % [id, clip, hz], got.snap < SNAP_DEG, "%.1f degrees in one picture" % got.snap)
-				_t.check("%s: fur stays in the glass in %s at %d Hz" % [id, clip, hz], got.out < GLASS_M, "%.3f m" % got.out)
+				_say("%s: loose parts go on through %s at %d Hz" % [id, clip, hz], got.frozen <= 0.1, "%.0f %% of the pictures stood still" % (100.0 * got.frozen))
+				_say("%s: nothing snaps in %s at %d Hz" % [id, clip, hz], got.snap < SNAP_DEG, "%.1f degrees in one picture" % got.snap)
+				_say("%s: fur stays in the glass in %s at %d Hz" % [id, clip, hz], got.out < GLASS_M, "%.3f m" % got.out)
 			var apart := maxf(_apart(at[60], at[90]), _apart(at[60], at[120]))
-			_t.check("%s: %s looks the same at every frame rate" % [id, clip], apart < 4.0, "%.2f degrees apart" % apart)
+			_say("%s: %s looks the same at every frame rate" % [id, clip], apart < 4.0, "%.2f degrees apart" % apart)
 		_live.set("reduced_motion_override", 1)
 		# An angle between two equal turns still reads as up to 0.06 degrees.
 		var calm: float = _ride("wince", 60, {}).snap
-		_t.check(id + ": reduced motion keeps them still", calm < 0.1, "%.3f degrees" % calm)
+		_say(id + ": reduced motion keeps them still", calm < 0.1, "%.3f degrees" % calm)
 		_pod.free()
 	hero.free()
 	quit(_t.verdict())
@@ -75,7 +75,7 @@ func _outermost() -> Dictionary:
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-			var each := bones.size() / points.size()
+			var each := roundi(float(bones.size()) / points.size())
 			for i in points.size():
 				for k in each:
 					if weights[i * each + k] <= 0.5:
@@ -92,12 +92,18 @@ func _outermost() -> Dictionary:
 func _keep(out: Dictionary, bone: String, point: Vector3) -> void:
 	if not out.has(bone):
 		var first: Array[Vector3] = []
-		first.resize(WAYS.size())
-		first.fill(point)
+		for way: Vector3 in WAYS:
+			first.append(point)
 		out[bone] = first
+	var far: Array[Vector3] = out[bone]
 	for i in WAYS.size():
-		if point.dot(WAYS[i]) > (out[bone][i] as Vector3).dot(WAYS[i]):
-			out[bone][i] = point
+		var way: Vector3 = WAYS[i]
+		if point.dot(way) > far[i].dot(way):
+			far[i] = point
+
+
+func _say(label: String, ok: bool, detail: String) -> void:
+	var _passed := _t.check(label, ok, detail)
 
 
 func _ride(clip: String, hz: int, fur: Dictionary) -> Dictionary:
@@ -128,12 +134,12 @@ func _ride(clip: String, hz: int, fur: Dictionary) -> Dictionary:
 				continue
 			now[bone] = _skel.get_bone_pose_rotation(i) * (authored[i] as Transform3D).basis.get_rotation_quaternion().inverse()
 			if last.has(bone):
-				moved = maxf(moved, rad_to_deg((now[bone] as Quaternion).angle_to(last[bone])))
+				moved = maxf(moved, _between(now[bone], last[bone]))
 			for point: Vector3 in fur.get(bone, []):
 				out = maxf(out, (_skel.get_bone_global_pose(i) * point).distance_to(_skel.global_transform.affine_inverse() * _pod.global_position))
 		if t > START_S:
 			snap = maxf(snap, moved)
-		if tick % (hz / 30) == 0:
+		if tick % roundi(hz / 30.0) == 0:
 			if t > START_S and _anim.current_animation == clip:
 				counted += 1
 				still += int(_apart([now], [seen.back()]) < 0.05)
@@ -155,5 +161,9 @@ func _apart(a: Array, b: Array) -> float:
 	var worst := 0.0
 	for i in mini(a.size(), b.size()):
 		for bone: String in a[i]:
-			worst = maxf(worst, rad_to_deg((a[i][bone] as Quaternion).angle_to(b[i][bone])))
+			worst = maxf(worst, _between(a[i][bone], b[i][bone]))
 	return worst
+
+
+func _between(a: Quaternion, b: Quaternion) -> float:
+	return rad_to_deg(a.angle_to(b))

@@ -81,8 +81,8 @@ var _has_held := false
 
 var _verlet_pos := {}
 var _verlet_prev := {}
-var _tug := {}
-var _parent_was := {}
+var _tug: Dictionary[String, Vector2] = {}
+var _parent_was: Dictionary[String, Quaternion] = {}
 var _last_dome_radius_m := 0.0
 var _spring_sim: Node = null
 
@@ -461,12 +461,14 @@ func _feel_parents(skel: Skeleton3D) -> void:
 			continue
 		var now := skel.get_bone_global_pose(parent).basis.get_rotation_quaternion()
 		if _parent_was.has(chain_name):
-			var turn := now * (_parent_was[chain_name] as Quaternion).inverse()
+			var turn := now * _parent_was[chain_name].inverse()
 			if turn.w < 0.0:
 				turn = -turn
 			var way := Vector3(turn.x, turn.y, turn.z) * 2.0
 			var side := way.y if chain_name.begins_with("tail") else way.z
-			_tug[chain_name] = (_tug.get(chain_name, Vector2.ZERO) + Vector2(way.x, side) * float(HANGS_BACK[chain_name])).limit_length(MAX_TUG_RAD)
+			var left: Vector2 = _tug.get(chain_name, Vector2.ZERO)
+			var hang: float = HANGS_BACK[chain_name]
+			_tug[chain_name] = (left + Vector2(way.x, side) * hang).limit_length(MAX_TUG_RAD)
 		_parent_was[chain_name] = now
 
 
