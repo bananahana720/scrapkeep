@@ -259,14 +259,20 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 # Everything of it that will fly has its paint made now. Made as it breaks, the driver met it there for the first time
 # and the picture stood still for a second just before the Warden fell.
 func _ready_loose() -> void:
-	var flies: Array[Node3D] = [_leaves[0], props[0], Look.view(_splinter, _look.timber()), Look.view(_bucket_stave, _look.skip_iron()),
-		Look.view(_bucket, _look.skip_iron()), Look.view(_bucket_plates, null), Look.view(Look.hang_rope_mesh(), _look.rope()), _look.loose_stone(1.8, 0)]
+	var flies: Array[Node3D] = [_leaves[0], props[0], Look.view(_splinter, _look.timber()), Look.view(_bucket_stave, _look.skip_iron())]
 	for radius: float in BITS:
 		flies.append(_look.loose_stone(radius, 0))
 	for piece in flies:
 		LoosePaint.prepare(piece, self)
 		if not piece.is_inside_tree():
 			piece.free()
+	# A load thins as a whole, so its parts wear other paints than the same parts alone.
+	var shards := _shards
+	for hung: bool in [true, false]:
+		var pile := _heap(hung)
+		HungLoad.prepare(pile, self)
+		pile.free()
+	_shards = shards
 
 
 func plate_lies() -> bool:
@@ -896,6 +902,12 @@ func make_rock(radius: float) -> Node3D:
 # A falling load of ore: separate broken pieces with sky between them, never one smooth lump.
 # One that hangs is heaped in a sinker's bucket with cream plates on it, under its rope.
 func make_load(hung := false) -> Node3D:
+	var pile := _heap(hung)
+	HungLoad.dress(pile)
+	return pile
+
+
+func _heap(hung: bool) -> Node3D:
 	var pile := Node3D.new()
 	add_child(pile)
 	if hung:
@@ -910,7 +922,6 @@ func make_load(hung := false) -> Node3D:
 		var rock := make_rock(piece[1])
 		rock.reparent(pile, false)
 		rock.position = piece[0]
-	HungLoad.dress(pile)
 	return pile
 
 
