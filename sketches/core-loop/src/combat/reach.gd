@@ -4,13 +4,17 @@ extends RefCounted
 # and blow agree.
 #
 # A blow's floor is taken along its middle line: the centre of a disc, the middle of a street or a
-# slice. A disc aimed at a ball up a wall therefore lies up there with it. A street or a slice
+# slice. A disc aimed at a ball up a wall therefore lies up there with it, and its floor leans as
+# that wall does (`lean`): it covers the wall all round its middle. A street or a slice
 # walks its floor out from where it starts, and a wall it runs into does not lift that floor.
 # Above the floor, a wall is reached no higher than CLIMB_M. Ground gentle enough to roll up as
 # floor is never cut, but a ledge is: flat ground more than CLIMB_M above both the floor and the
 # mark's own ground, and higher than a bank beside the middle line could have rolled up to.
 # And nothing stands above `ceiling`, CLIMB_M over the highest floor walked out from the middle
 # line: a cliff top is out of reach however wide the zone is.
+# Down is the same as up: a blow on a ledge reaches CLIMB_M down its face, all the way down a bank,
+# and never what lies at the foot of a cliff (`bottom`). Only a street or a slice goes down a drop
+# it runs over itself.
 
 const CLIMB_M := 2.0
 # Up a wall the mark is filled only this high; above it, to CLIMB_M, only its outline runs.
@@ -25,6 +29,9 @@ const WALK_M := 1.0
 # Rise per metre at the angle of WALL_Y: the steepest the walked floor climbs.
 const WALL_GRADE := 0.839
 const SLOPE_STEP_M := 0.5
+# A disc's own wall is measured this far to each side of its middle, and taken for no steeper than LEAN_MOST.
+const LEAN_M := 1.0
+const LEAN_MOST := 4.0
 # A floor this high cuts nothing: the blow really goes up (a falling slab, a bolt, a swung boom).
 const UNCUT := 1.0e5
 
@@ -32,6 +39,9 @@ var from := Vector3.ZERO
 var to := Vector3.ZERO
 var posts := PackedFloat64Array()
 var ceiling := UNCUT
+var bottom := -UNCUT
+# Rise of the floor per metre along x and z, away from the middle of a disc on a wall. Zero elsewhere.
+var lean := Vector2.ZERO
 var _key := []
 # What the zone's owner compares to know that this floor is still its own, without describing the
 # zone again. Empty after every new walk.
@@ -53,14 +63,26 @@ func lay(d: Dictionary, ground: Callable, many := Callable()) -> void:
 	to = ends[1]
 	posts.resize(POSTS)
 	ceiling = UNCUT
+	bottom = -UNCUT
+	lean = Vector2.ZERO
 	if tall:
 		posts.fill(UNCUT)
 	elif ground.is_valid():
 		_walk(ground, many)
-		ceiling = _top(d, ground, many) + CLIMB_M
+		if from == to:
+			lean = _leaning(ground)
+		if lean != Vector2.ZERO:
+			var rise := lean.length() * float(d["r_out"]) + CLIMB_M
+			ceiling = posts[0] + rise
+			bottom = posts[0] - rise
+			return
+		var ends_at := _ends(d, ground, many)
+		ceiling = ends_at.y + CLIMB_M
+		bottom = ends_at.x - CLIMB_M
 	else:
 		posts.fill(from.y)
 		ceiling = from.y + CLIMB_M
+		bottom = from.y - CLIMB_M
 
 
 # `lay` for an owner that asks often: `place` holds all that shapes its zone.
@@ -136,12 +158,27 @@ static func _stride(level: float, height: float, climb: float) -> float:
 	return level + climb if height - level <= CLIMB_M else level
 
 
-# The highest floor walked from the middle line out to the zone's edge: up a bank it follows, at
-# a cliff it stays.
-func _top(d: Dictionary, ground: Callable, many: Callable) -> float:
+# How the wall under a disc's middle leans. Zero where the middle stands on ground that is no wall.
+func _leaning(ground: Callable) -> Vector2:
+	var rise := _rise(from, LEAN_M, ground)
+	return rise.limit_length(LEAN_MOST) if rise.length() > WALL_GRADE else Vector2.ZERO
+
+
+static func _rise(point: Vector3, over: float, ground: Callable) -> Vector2:
+	var east := Vector3(over, 0.0, 0.0)
+	var south := Vector3(0.0, 0.0, over)
+	return Vector2(float(ground.call(point + east)) - float(ground.call(point - east)),
+		float(ground.call(point + south)) - float(ground.call(point - south))) / (2.0 * over)
+
+
+# The lowest (x) and the highest (y) floor walked from the middle line out to the zone's edge: a bank
+# it follows, at a cliff it stays.
+func _ends(d: Dictionary, ground: Callable, many: Callable) -> Vector2:
 	var top := from.y
+	var low := from.y
 	for post in posts:
 		top = maxf(top, post)
+		low = minf(low, post)
 	var walks := []
 	if d["form"] == "lane":
 		var along: Vector3 = d["dir"]
@@ -171,11 +208,14 @@ func _top(d: Dictionary, ground: Callable, many: Callable) -> float:
 		var climb := WALL_GRADE * length / strides
 		var under := floor_at(start)
 		var level := under
+		var sunk := -under
 		for i in strides:
 			level = maxf(under, _stride(level, heights[n], climb))
+			sunk = maxf(-under, _stride(sunk, -heights[n], climb))
 			n += 1
 			top = maxf(top, level)
-	return top
+			low = minf(low, -sunk)
+	return Vector2(low, top)
 
 
 static func _strides(start: Vector3, end: Vector3) -> int:
@@ -191,7 +231,7 @@ func forget() -> void:
 func floor_at(point: Vector3) -> float:
 	var at := _share(point) * (POSTS - 1)
 	var i := mini(int(at), POSTS - 2)
-	return lerpf(posts[i], posts[i + 1], at - i)
+	return lerpf(posts[i], posts[i + 1], at - i) + lean.x * (point.x - from.x) + lean.y * (point.z - from.z)
 
 
 # How far to the side of the middle line a point lies, seen from above.
@@ -212,14 +252,12 @@ func reaches(point: Vector3, ground: Callable) -> bool:
 		return true
 	var height := float(ground.call(point))
 	var under := floor_at(point)
-	if height - under <= CLIMB_M:
+	if absf(height - under) <= CLIMB_M or under >= UNCUT:
 		return true
-	if height > ceiling or height - maxf(under, from.y) > CLIMB_M + WALL_GRADE * aside(point):
+	var bank := CLIMB_M + WALL_GRADE * aside(point)
+	if height > ceiling or height < bottom or height - maxf(under, from.y) > bank or minf(under, from.y) - height > bank:
 		return false
-	var east := Vector3(SLOPE_STEP_M, 0.0, 0.0)
-	var south := Vector3(0.0, 0.0, SLOPE_STEP_M)
-	var rise := Vector2(float(ground.call(point + east)) - float(ground.call(point - east)),
-		float(ground.call(point + south)) - float(ground.call(point - south))) / (2.0 * SLOPE_STEP_M)
+	var rise := _rise(point, SLOPE_STEP_M, ground)
 	return 1.0 / sqrt(1.0 + rise.length_squared()) >= WALL_Y
 
 
@@ -237,6 +275,10 @@ func held_many(points: PackedVector2Array, heights: PackedFloat64Array, ground: 
 	if heights.size() != points.size():
 		return heights
 	var line := Vector2(to.x - from.x, to.z - from.z)
+	if lean != Vector2.ZERO:
+		for i in points.size():
+			heights[i] = held(Vector3(points[i].x, 0.0, points[i].y), heights[i], ground)
+		return heights
 	var squared := line.length_squared()
 	var on_line := squared > 0.0001
 	var under := posts[0]

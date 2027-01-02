@@ -31,6 +31,8 @@ instance uniform vec4 band;
 instance uniform vec2 slope;
 // World height above which no wall or ledge takes the light (reach.gd).
 instance uniform float ceiling = 1000000.0;
+// World height below which no wall or foot of a cliff takes it.
+instance uniform float bottom = -1000000.0;
 // The ball's own strike: only the ground its middle stands on, never a wall up or down from it.
 instance uniform bool own_ground = false;
 // A blow that hurts (ground_paint.gdshaderinc gives it its rim).
@@ -46,6 +48,8 @@ instance uniform uvec2 open_bits;
 instance uniform vec4 middle;
 instance uniform vec4 floor_near;
 instance uniform vec4 floor_far;
+// How that floor leans under a disc whose middle stands on a wall (reach.gd).
+instance uniform vec2 lean = vec2(0.0);
 
 // The walked floor under p, and how far to the side of the middle line p lies.
 vec2 floor_under(vec2 p) {
@@ -55,8 +59,11 @@ vec2 floor_under(vec2 p) {
 	int i = min(int(along), 6);
 	float a = i < 4 ? floor_near[i] : floor_far[i - 4];
 	float b = i + 1 < 4 ? floor_near[i + 1] : floor_far[i - 3];
-	return vec2(mix(a, b, along - float(i)), length(p - middle.xy - line * share));
+	return vec2(mix(a, b, along - float(i)) + dot(lean, p - middle.xy), length(p - middle.xy - line * share));
 }
+
+// A mark whose whole ground climbs this much (rise per metre, squared; about 31 degrees) lies on a wall.
+const float ON_WALL = 0.36;
 
 float wrap_angle(float a) {
 	return mod(a + PI, TAU) - PI;
@@ -97,7 +104,11 @@ void fragment() {
 	// Derivatives are taken before any discard: a neighbour pixel must still have run them.
 	vec3 face = cross(dFdx(at), dFdy(at));
 	float px = clamp(fwidth(d), 0.002, 0.6);
-	vec4 spot_px = vec4(dFdx(at.xz), dFdy(at.xz));
+	// The height counts for the bars too, the way the whole mark rises: on a cliff they stay about as broad as on the
+	// level and do not run down it in long streaks.
+	float rise = dot(slope, SLANT);
+	vec2 spot = at.xz + SLANT * (abs(rise) > 0.05 ? 0.6 * sign(rise) : 0.0) * (at.y - origin.y);
+	vec4 spot_px = vec4(dFdx(spot), dFdy(spot));
 	float rise_px = clamp(fwidth(at.y), 0.002, 0.6);
 
 	float height = at.y - origin.y - dot(slope, p);
@@ -127,7 +138,8 @@ void fragment() {
 	// A wall takes the light only as high as the blow reaches up it.
 	vec2 under = floor_under(p);
 	float over = at.y - under.x;
-	if (face.y < climb.y && over > climb.x) {
+	bool cut = under.x < 90000.0;
+	if (face.y < climb.y && (over > climb.x || (cut && over < -climb.x))) {
 		discard;
 	}
 	if (own_ground && (face.y < climb.y || abs(height) > climb.x)) {
@@ -139,7 +151,12 @@ void fragment() {
 		discard;
 	}
 	float grade = sqrt(1.0 - climb.y * climb.y) / climb.y;
-	if (at.y - max(under.x, origin.y) > climb.x + grade * under.y) {
+	float bank = climb.x + grade * under.y;
+	if (at.y - max(under.x, origin.y) > bank) {
+		discard;
+	}
+	// Nor what lies at the foot of a cliff the zone stands out over.
+	if (cut && over < -climb.x && (at.y < bottom || min(under.x, origin.y) - at.y > bank)) {
 		discard;
 	}
 	// Surfaces that face up, to about 83 degrees from level: floors, banks and ridable walls,
@@ -190,7 +207,7 @@ void fragment() {
 			half_m = min(half_m, min(extent.y * s / (1.0 + s), r * s));
 		}
 	}
-	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z, danger, spot_px, half_m);
+	vec2 light = ground_paint(kind, p, spot, along, across, u, span, fill.x, d, px, front, ahead, band.w, fill.z, danger, spot_px, half_m);
 	if (big) {
 		light = second_rim(light, d, px, half_m, sweeps ? max(ahead, 1.0 - smoothstep(-px, px, front)) : 1.0);
 	}
@@ -201,13 +218,14 @@ void fragment() {
 	// Where the camera stands changes nothing: a warning never fades.
 	// Above a hand's breadth up a wall: no filling, only the outline and a line where the reach
 	// ends, so the wall says "up to here". A travelling ring or spoke still shows where it is.
-	if (face.y < climb.y && over > climb.z) {
+	// A mark that lies on a wall itself is filled like any other: how full it is says when it strikes.
+	if (face.y < climb.y && dot(slope, slope) < ON_WALL && lean == vec2(0.0) && (over > climb.z || (cut && over < -climb.z))) {
 		float outline = smoothstep(-line_w - 2.0 * px, -line_w, d);
 		if (kind == RING_FRONT || sweeps) {
 			outline = max(outline, 1.0 - smoothstep(-px, px, front));
 		}
 		float lip = max(band.w, 1.6 * rise_px);
-		float top = (1.0 - smoothstep(-px, px, d)) * smoothstep(climb.x - lip - rise_px, climb.x - lip, over) * 0.95;
+		float top = (1.0 - smoothstep(-px, px, d)) * smoothstep(climb.x - lip - rise_px, climb.x - lip, cut ? abs(over) : over) * 0.95;
 		a *= outline;
 		if (top > a) {
 			a = top;
