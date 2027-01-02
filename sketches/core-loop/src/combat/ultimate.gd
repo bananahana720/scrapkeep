@@ -8,6 +8,7 @@ const RideRail := preload("res://src/world/ride_rail.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Stakes := preload("res://src/combat/stakes.gd")
+const MovementTuning := preload("res://src/movement/tuning.gd")
 const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 
 const IDLE := "idle"
@@ -27,7 +28,10 @@ const FLIGHT_MIN := 1.6
 const FLIGHT_MAX := 3.2
 const FLIGHT_NO_MUSIC := 2.4
 const NO_MUSIC_BEATS := 7
-const RAIL_SEARCH := 12.0
+const AIM_SPARE_M := 12.0
+# From a rail the ultimate first runs along it: at least this far, and it leaves this far before what it goes for.
+const RAIL_RUN_M := 8.0
+const RAIL_LEAP_M := 8.0
 const HOP_HEIGHT := 8.0
 const HOP_SECONDS := 1.6
 const CORRIDOR := 3.0
@@ -55,7 +59,6 @@ var ctx
 var combat
 var meter := UltimateMeter.new()
 var beat_seconds := Callable()
-var rail_query := Callable()
 var _ult_rows := {
 	"switchyard": {"tech": _wire_tech, "landing": _wire_land},
 	"cable_run": {"tech": _sable_tech, "peak": _sable_peak, "landing": _sable_landing, "release": _sable_release},
@@ -94,6 +97,8 @@ var _end_s := 0.0
 var _phase := IDLE
 var _left := 0.0
 var _plan := {}
+# How much farther than usual the ultimate reaches, while a plan from a rail is made.
+var _rail_reach := 0.0
 var _id := ""
 var _leg := 0
 var _ride
@@ -231,19 +236,23 @@ func current_beat() -> int:
 
 
 func is_peak_beat(beat: int) -> bool:
-	return not _peaked and beat >= ceili(_beats / 2.0)
+	return not _peaked and not _runs_to_leap() and beat >= ceili(_beats / 2.0)
 
 
 func has_more_legs() -> bool:
 	return _leg < (_plan.get("legs", []) as Array).size()
 
 
+# Where the flight comes down next. A run along a rail only leads to its leap.
 func current_leg_target() -> Vector3:
-	return _plan["legs"][_leg]["to"]
+	return _plan["legs"][_leg + int(_runs_to_leap())]["to"]
 
 
 func remaining_leg_seconds() -> float:
-	return maxf(0.05, float(_plan["legs"][_leg]["seconds"]) - float(_leg_time))
+	var left := float(_plan["legs"][_leg]["seconds"]) - float(_leg_time)
+	if _runs_to_leap():
+		left += float(_plan["legs"][_leg + 1]["seconds"])
+	return maxf(0.05, left)
 
 
 func remaining_flight_seconds() -> float:
@@ -346,8 +355,106 @@ func press(aim := {}) -> String:
 		return refusal
 	if aim.is_empty():
 		aim = _live_aim()
-	start(plan(ctx.player.ball_position(), aim))
+	start(along_rail(_ball_now(), aim))
 	return ""
+
+
+# The plan of a ball on a rail: along the rail as far as that leads toward what the player aims at, then onto it. With
+# nothing in the sights it runs to the end of the rail and comes down there. Off a rail it is the plain plan.
+func along_rail(ball: Vector3, aim: Dictionary) -> Dictionary:
+	var rail := ridden_rail() if _runs_rails() else {}
+	if rail.is_empty():
+		return plan(ball, aim)
+	var way: Vector3 = rail["way"]
+	var speed := maxf(_rolling().length(), FLIGHT_SPEED)
+	# The ball rolls on while the pilot winds up.
+	var rolled := 0.0 if plants() else speed * windup_seconds()
+	var longest := FLIGHT_MAX + int(_knob("ult_beats", 0)) * _rail_beat()
+	var run := minf(rail["length"], rolled + speed * longest)
+	_rail_reach = run
+	var p := plan(ball, aim)
+	var to: Vector3 = p["to"]
+	var aimed: bool = p["path"] != "hop" and to.distance_to(Geometry3D.get_closest_point_to_segment(to, ball, ball + way * run)) <= _reach()
+	if aimed:
+		run = minf(run, (to - ball).dot(way) - RAIL_LEAP_M)
+	# It leaves on a beat.
+	var stretch := speed * _rail_beat()
+	run = rolled + maxf(floorf((run - rolled) / stretch) * stretch, minf(run - rolled, RAIL_RUN_M))
+	if run < RAIL_RUN_M + rolled:
+		_rail_reach = 0.0
+		return plan(ball, aim)
+	var leg := {"mode": "line", "to": ball + way * run, "strike": not aimed, "rail": true, "speed": speed}
+	_pace_rail(leg, run - rolled)
+	if aimed:
+		p = plan(leg["to"], aim)
+	else:
+		p.merge({"to": leg["to"], "target": null, "beats": 0, "flight": 0.0, "legs": []}, true)
+		var _hovers: bool = p.erase("hover")
+	_rail_reach = 0.0
+	p["path"] = "rail"
+	p["from"] = ball
+	p["beats"] = int(p["beats"]) + int(leg["beats"])
+	p["flight"] = float(p["flight"]) + float(leg["seconds"])
+	p["seconds"] = windup_seconds() + float(p["flight"])
+	var legs: Array = p["legs"]
+	legs.push_front(leg)
+	return p
+
+
+func _runs_rails() -> bool:
+	var paths: Array = _row().get("paths", [])
+	return "rail" in paths
+
+
+# The rail or the cable that has the ball now, as the way it leads and how far that still goes, or {}. A cable and
+# Rivet's sprint carry the ball; on a rail on the ground it is enough to roll along it.
+func ridden_rail() -> Dictionary:
+	var world := _world()
+	var weapons: Node = combat
+	var kit := weapons.get_node_or_null("RivetKit")
+	var ride: RideRail = null
+	if world != null and world.call("on_cable"):
+		ride = world.get("ride")
+	elif kit != null:
+		var sprint: Dictionary = kit.get("rail_ride")
+		ride = sprint.get("ride")
+	if ride != null:
+		var left: Vector3 = ride.target - ride.point_at(ride.time)
+		return {"way": left.normalized(), "length": left.length()}
+	if kit == null:
+		return {}
+	var ball := _ball_now()
+	var vel := _rolling()
+	for rail: Dictionary in kit.call("map_rails"):
+		var hit := RideRail.find_nearest_rail([rail], ball, vel)
+		if RideRail.on_touch(hit, ball, vel, MovementTuning.RADIUS):
+			var from: Vector3 = hit["closest"]
+			return {"way": hit["dir"], "length": from.distance_to(hit["target"])}
+	return {}
+
+
+func _world() -> Node:
+	var root: Node = ctx.root
+	return root.get_node_or_null("World")
+
+
+func _ball_now() -> Vector3:
+	return ctx.player.ball_position()
+
+
+func _rolling() -> Vector3:
+	return ctx.player.planar_velocity()
+
+
+func _rail_beat() -> float:
+	var beat := _beat_now()
+	return beat if beat > 0.0 else FLIGHT_NO_MUSIC / NO_MUSIC_BEATS
+
+
+# A run along a rail is as fast as the ball came.
+func _pace_rail(leg: Dictionary, run: float) -> void:
+	leg["seconds"] = run / float(leg["speed"])
+	leg["beats"] = maxi(1, roundi(float(leg["seconds"]) / _rail_beat()))
 
 
 func _live_aim() -> Dictionary:
@@ -371,10 +478,13 @@ func _knob(knob: String, fallback) -> Variant:
 	return fallback
 
 
+func _reach() -> float:
+	return ARC_REACH[_heft_index()] + (10.0 if _ult_id() == "ball_lightning" else 0.0)
+
+
 func plan(ball: Vector3, aim: Dictionary, paths: Array = []) -> Dictionary:
 	var row := _row()
-	var heft := _heft_index()
-	var reach: float = ARC_REACH[heft] + (10.0 if _ult_id() == "ball_lightning" else 0.0)
+	var reach := _reach() + _rail_reach
 	var kit = ctx.player.kit
 	var found := {}
 	var custom: Dictionary = _ult_rows.get(_ult_id(), {})
@@ -382,7 +492,7 @@ func plan(ball: Vector3, aim: Dictionary, paths: Array = []) -> Dictionary:
 		found = (custom["target"] as Callable).call(ball, aim)
 	var order: Array = paths if not paths.is_empty() else row.get("paths", ["line", "rail", "arc"])
 	var harpoon: Dictionary = aim.get("harpoon", kit.aim)
-	var point = _aim_point(aim, reach + RAIL_SEARCH)
+	var point = _aim_point(aim, reach + AIM_SPARE_M)
 	for path in order:
 		if not found.is_empty():
 			break
@@ -392,10 +502,6 @@ func plan(ball: Vector3, aim: Dictionary, paths: Array = []) -> Dictionary:
 			elif harpoon.get("state", Augments.AIM_NONE) != Augments.AIM_NONE and harpoon.has("point") \
 					and ball.distance_to(harpoon["point"]) <= ctx.player.grapple_range():
 				found = {"path": "line", "to": harpoon["point"], "target": harpoon.get("body")}
-		elif path == "rail" and rail_query.is_valid() and point != null:
-			var rail: Dictionary = rail_query.call(point)
-			if not rail.is_empty() and (rail["entry"] as Vector3).distance_to(point) <= RAIL_SEARCH:
-				found = {"path": "rail", "to": rail.get("to", rail["entry"]), "entry": rail["entry"]}
 		elif path == "arc" and point != null and _ground_hit(aim, reach) != null:
 			found = {"path": "arc", "to": _ground_hit(aim, reach)}
 	if found.is_empty():
@@ -416,11 +522,6 @@ func plan(ball: Vector3, aim: Dictionary, paths: Array = []) -> Dictionary:
 		beats += extra
 		flight += extra * each
 	var legs := [{"mode": mode, "to": to, "beats": beats, "seconds": flight, "strike": true}]
-	if mode == "rail":
-		var first := maxi(1, beats / 3)
-		var each := flight / maxi(beats, 1)
-		legs = [{"mode": "arc", "to": found["entry"], "beats": first, "seconds": first * each, "strike": false},
-			{"mode": "line", "to": to, "beats": beats - first, "seconds": (beats - first) * each, "strike": true}]
 	return {"path": mode, "from": ball, "to": to, "target": found.get("target"), "beats": beats,
 		"flight": flight, "seconds": windup_seconds() + flight, "legs": legs}
 
@@ -531,9 +632,13 @@ func _draw_path(p: Dictionary) -> void:
 	var from: Vector3 = p["from"]
 	var legs: Array = p.get("legs", [])
 	combat.effects.ring(from + Vector3.UP * 0.25, 1.4, Palette.ARC)
-	for leg in legs:
+	for leg: Dictionary in legs:
 		var to: Vector3 = leg["to"]
-		combat.effects.arc(from + Vector3.UP * 0.5, to + Vector3.UP * 0.5, Palette.ARC)
+		if leg.has("rail"):
+			var effects: Node = combat.effects
+			effects.call("beam", from, to, Palette.ARC, windup_seconds() + float(leg["seconds"]))
+		else:
+			combat.effects.arc(from + Vector3.UP * 0.5, to + Vector3.UP * 0.5, Palette.ARC)
 		if bool(leg.get("strike", true)):
 			combat.effects.ring(to + Vector3.UP * 0.15, landing_radius(), Palette.ARC)
 		from = to
@@ -690,8 +795,18 @@ func _begin_flight() -> void:
 	if _phase != FLIGHT:
 		_ending = false
 		_end_s = 0.0
+		# The flight has the ball now, and no cable.
+		var world := _world()
+		if world != null and world.call("on_cable"):
+			world.call("let_ride_go")
+			world.call("shun_cables")
 	_phase = FLIGHT
 	var leg: Dictionary = _plan["legs"][_leg]
+	if leg.has("rail"):
+		_pace_rail(leg, _ball_now().distance_to(leg["to"]))
+	elif leg["mode"] == "hop":
+		# Straight up from where the ball has come to, not back to where the key was pressed.
+		leg["to"] = _ball_now()
 	_beats = int(leg["beats"])
 	_beat_len = float(leg["seconds"]) / maxi(_beats, 1)
 	_beat = 0
@@ -713,8 +828,9 @@ func _carrier(from: Vector3, leg: Dictionary) -> RideRail:
 	ride.flight = seconds
 	ride.active = true
 	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
-	ride.heading = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
-	ride.release_speed = ctx.player.planar_velocity().length()
+	var rolling := _rolling()
+	ride.heading = flat.normalized() if flat.length() > 0.01 else rolling.normalized() if rolling.length() > 0.01 else Vector3.FORWARD
+	ride.release_speed = rolling.length()
 	if String(leg["mode"]) == "line":
 		ride.mode = RideRail.LINE
 		ride.velocity = (to - from) / seconds
@@ -743,7 +859,7 @@ func _fly(delta: float) -> void:
 		_beat_clock -= _beat_len
 		_beat += 1
 		_volley()
-		if not _peaked and _beat >= ceili(_beats / 2.0):
+		if not _peaked and not _runs_to_leap() and _beat >= ceili(_beats / 2.0):
 			_peaked = true
 			_peak(player.ball_position())
 	var v = null
@@ -765,6 +881,20 @@ func _fly(delta: float) -> void:
 	player.set_velocity_now(v + side * steer, "ultimate")
 
 
+# On a rail, with the leap still to come. The height of the flight is the leap's.
+func _runs_to_leap() -> bool:
+	return has_more_legs() and _only_runs(_plan["legs"][_leg])
+
+
+# How many legs of the flight lie before its first landing.
+func _runs_before() -> int:
+	return int(_plan.has("legs") and _only_runs(_plan["legs"][0]))
+
+
+func _only_runs(leg: Dictionary) -> bool:
+	return leg.has("rail") and not bool(leg["strike"])
+
+
 func _peak(at: Vector3) -> void:
 	var row: Dictionary = row_of(_id)
 	if row.has("peak"):
@@ -784,13 +914,15 @@ func _land(at: Vector3) -> void:
 	var legs: Array = _plan["legs"]
 	var leg: Dictionary = legs[_leg]
 	_leg += 1
-	if _leg == legs.size() and _knob("ult_encore", false) and (not _sable() or (_leg == 1 and _id != "outpost")) and not (_id.begins_with("cannon_") and _cannon_encore):
+	if _leg == legs.size() and _knob("ult_encore", false) and (not _sable() or (_leg == 1 + _runs_before() and _id != "outpost")) and not (_id.begins_with("cannon_") and _cannon_encore):
 		var next = _encore_target(at)
 		if next != null:
 			legs.append({"mode": "arc", "to": next, "beats": 2 if _sable() else _beats, "seconds": (2 if _sable() else _beats) * _beat_len, "strike": true})
 	if bool(leg.get("strike", true)):
 		_strike(at)
 	if _leg < legs.size():
+		# The next one starts where the ball is, however far the player has steered off this one.
+		_offset = 0.0
 		_begin_flight()
 		return
 	var release: Vector3 = _ride.release_velocity() if _ride != null else Vector3.ZERO
@@ -931,7 +1063,7 @@ func _landing_damage(at: Vector3, radius: float, damage: float) -> Array:
 func _sable_landing(at: Vector3, heft_mult: float, chain_mult: float) -> Array:
 	stakes.plant(at)
 	stakes.arm()
-	return _landing_damage(at, landing_radius(), LANDING_DAMAGE * heft_mult * chain_mult * (0.5 if _leg > 1 else 1.0))
+	return _landing_damage(at, landing_radius(), LANDING_DAMAGE * heft_mult * chain_mult * (0.5 if _leg > 1 + _runs_before() else 1.0))
 
 
 func _lightning_tech(beat: int, ball: Vector3, _aim: Vector3, heft_mult: float) -> int:
@@ -955,7 +1087,7 @@ func _lightning_peak(at: Vector3) -> void:
 
 func _lightning_landing(at: Vector3, heft_mult: float, chain_mult: float) -> Array:
 	ctx.player.state.air_actions = 1
-	return _landing_damage(at, landing_radius() + 3.0, LANDING_DAMAGE * heft_mult * chain_mult * (0.5 if _leg > 1 else 1.0))
+	return _landing_damage(at, landing_radius() + 3.0, LANDING_DAMAGE * heft_mult * chain_mult * (0.5 if _leg > 1 + _runs_before() else 1.0))
 
 
 func _outpost_landing(at: Vector3, heft_mult: float, chain_mult: float) -> Array:
@@ -1115,7 +1247,7 @@ func _cannon_tech(beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
 	if beat >= _beats:
 		return 0
 	if _cannon_due < 0.0:
-		_cannon_due = combat.sim_clock() + maxf(0.0, float(_plan["legs"][_leg]["seconds"]) - _leg_time)
+		_cannon_due = combat.sim_clock() + maxf(0.0, remaining_leg_seconds())
 	var centre := _cannon_projection(ball)
 	var middle := ceili(_beats / 2.0)
 	if _cannon_id == "cannon_fire_mission":

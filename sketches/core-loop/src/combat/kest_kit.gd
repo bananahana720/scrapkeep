@@ -260,6 +260,8 @@ func start(p: Dictionary) -> void:
 	_encored = false
 	_banked_speed = ctx.player.planar_velocity().length()
 	var heading: Vector3 = p["to"] - p["from"]
+	if p["path"] == "hop":
+		heading = _rolling()
 	heading.y = 0.0
 	_exit_heading = heading.normalized() if heading.length() > 0.01 else Vector3.FORWARD
 	super.start(p)
@@ -304,7 +306,7 @@ func _fly(delta: float) -> void:
 		if _id != "windhover" or String(leg["mode"]) != "line":
 			_volley()
 		var peak_now: bool = String(leg["mode"]) == "hold" if _id == "windhover" and _plan.has("hover") else _beat >= ceili(_beats / 2.0)
-		if not _peaked and peak_now:
+		if not _peaked and peak_now and not _runs_to_leap():
 			_peaked = true
 			_peak(ball)
 	var v = _ride.step(delta)

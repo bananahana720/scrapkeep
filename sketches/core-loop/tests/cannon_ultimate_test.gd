@@ -1,7 +1,7 @@
 extends SceneTree
 # 2026-10-11 (PC-CANNON): landing snapshots must include the zones for roster damage comparison.
 # EXPECTED_CHECKS includes the count guard. Every check must run.
-const EXPECTED_CHECKS := 48
+const EXPECTED_CHECKS := 47
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -87,7 +87,6 @@ func _reset(id := "cannon_fire_mission") -> void:
 	_player.tree._knobs.clear()
 	_body.global_position = HOME
 	_player.state.velocity = Vector3.ZERO
-	_ult.rail_query = Callable()
 	_ult._beat = 0
 	_ult.meter.locked = false
 	_ult.meter.refund(100.0)
@@ -147,9 +146,6 @@ func _cases() -> void:
 	var sky := {"origin": HOME, "forward": Vector3.UP, "harpoon": {"state": Augments.AIM_NONE}}
 	_t.eq("line fallback when the aimed floor is absent", _ult.plan(HOME, sky)["path"], "line")
 	_player.kit.hooked = false
-	_ult.rail_query = func(at: Vector3) -> Dictionary: return {"entry": at, "to": target}
-	_t.eq("rail fallback", _ult.plan(HOME, sky)["path"], "rail")
-	_ult.rail_query = Callable()
 	_t.eq("hop fallback", _ult.plan(HOME, sky)["path"], "hop")
 	_ult.start(_ult.plan(HOME, sky))
 	_t.eq("full Q always starts", _ult.phase(), "windup")
