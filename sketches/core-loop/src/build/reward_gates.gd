@@ -312,14 +312,15 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 	_ball = ball
 	# The ball's speed since the last step, counted in physics ticks the game ran; several steps in one tick count no time.
 	var tick := _run_ticks
-	var dt := float(tick - _step_tick) / Engine.physics_ticks_per_second if _step_tick >= 0 else 0.0
+	var gap := tick - _step_tick if _step_tick >= 0 else 0
+	var dt := float(gap) / Engine.physics_ticks_per_second
 	var speed := ball.distance_to(_step_at) / dt if dt > 0.0 else INF
 	if dt > 0.0 or _step_tick < 0:
 		_step_tick = tick
 		_step_at = ball
 	var leaps := _last_at.is_finite() and not BallStep.rolled(_last_at, ball, LEAP_M)
 	# A blink says nothing about how fast the ball rolls.
-	var rolls := dt > 0.0 and not BallStep.by_blink(_last_at, ball, LEAP_M)
+	var rolls := dt > 0.0 and not BallStep.blinked_in(gap)
 	var from := _last_at if _last_at.is_finite() and not leaps else ball
 	if rolls and _last_at.is_finite() and not leaps:
 		_read_drift((ball - from).dot(offers[0]["facing"]) / dt, dt)
@@ -353,7 +354,8 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 		_in_front[i] = along < 0.0 and (_in_front[i] or not in_mouth(ball - offers[i]["at"], offers[i]["facing"]))
 		if _in_front[i] and _kept == i:
 			_kept = -1
-	_give_late(ball, dt)
+	if not BallStep.blinked_in(gap):
+		_give_late(ball, dt)
 	if rolls and not offers.is_empty():
 		var ahead := _gate_ahead(ball, (ball - from) / dt)
 		_ahead_s = _ahead_s + dt if ahead == _ahead else 0.0
