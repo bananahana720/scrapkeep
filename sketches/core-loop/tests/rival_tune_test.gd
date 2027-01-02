@@ -2,6 +2,8 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Audio := preload("res://src/presentation/audio.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const Flow := preload("res://src/core/flow.gd")
 const Rival := preload("res://src/combat/rival.gd")
 const LeadIn := preload("res://tests/support/lead_in_packs.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -52,9 +54,11 @@ func _fight(meeting: int) -> void:
 	_audio.bake_now()
 	game.ctx.calm = true
 	Harness.start_run(game)
-	game.flow.enter_stage(2, Vector3.ZERO, false)
+	var flow: Flow = game.flow
+	flow.enter_stage(2, Vector3.ZERO, false)
 	_hold(HOLD_S)
-	var crane: Rival = game.ctx.spawner.spawn_enemy(CRANE, Vector3(0.0, 40.0, 0.0))
+	var spawner: Combat = game.ctx.spawner
+	var crane: Rival = spawner.spawn_enemy(CRANE, Vector3(0.0, 40.0, 0.0))
 	crane.set_physics_process(false)
 	crane.meet(meeting)
 	var heard: Array[String] = []
@@ -64,7 +68,7 @@ func _fight(meeting: int) -> void:
 		await _look()
 		_hold(HOLD_S)
 		heard.append(String(_audio.music_state()["pack"]))
-	_t.eq("meeting %d: the harder half begins at the half of this fight, with its own tune" % meeting,
+	var _same := _t.eq("meeting %d: the harder half begins at the half of this fight, with its own tune" % meeting,
 		heard, [OPENING, OPENING, HARDER[meeting], HARDER[meeting]] as Array[String])
 	game.queue_free()
 	await process_frame
