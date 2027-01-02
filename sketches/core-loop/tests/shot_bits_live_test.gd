@@ -43,7 +43,7 @@ const TakeOff := preload("res://tests/support/take_off.gd")
 # (k) pull: lighter comes, heavier holds, the ball never moves; pierce+pull pulls each
 #     machine once, the first hardest; split+pull children pull nothing; planted: a rule that
 #     ignores heft, and children whose spent omits pull.
-# (l) tells: the bolt draws in its first bit's TABLE colour in NAMES order (never HAZARD) and
+# (l) tells: the bolt draws in its first bit's TABLE colour in NAMES order (a warm one in cream, never HAZARD) and
 #     MULTI_BIT_WIDTH wider with two or three bits; a hit plays one bit sound, in NAMES order;
 #     planted: the weapon colour on a bit bolt, and a tell that plays every acting bit.
 
@@ -807,7 +807,7 @@ func _check_tint() -> void:
 	# These are Rivet's bolts: wider than a plain one, and in the gun's own tone until a bit gives them another.
 	var gun: Dictionary = Bolts.LOOKS[Weapons.RAPID_LASER]
 	var wide := Bolts.WIDTH * float(gun["wide"])
-	var want_drawn := [[gun["tone"], wide], [ShotBits.TABLE["split"]["color"], wide * Bolts.MULTI_BIT_WIDTH],
+	var want_drawn := [[gun["tone"], wide], [Palette.LEDGER_CREAM, wide * Bolts.MULTI_BIT_WIDTH],
 		[ShotBits.TABLE["bounce"]["color"], wide * Bolts.MULTI_BIT_WIDTH]]
 	var drawn_ok := true
 	for i in 3:
@@ -824,7 +824,7 @@ func _tint_problems(tint_rule: Callable) -> Array:
 	var wrong: Array = []
 	for mask in range(1, ShotBits.ALL + 1):
 		var bolt := {"bits": mask, "color": Color.WHITE}
-		var want: Color = ShotBits.TABLE[ShotBits.names(mask)[0]]["color"]
+		var want := Palette.mine(ShotBits.TABLE[ShotBits.names(mask)[0]]["color"] as Color, Palette.LEDGER_CREAM)
 		var tint: Color = tint_rule.call(bolt)
 		var w := Bolts.width(bolt)
 		var want_w := Bolts.WIDTH * (Bolts.MULTI_BIT_WIDTH if ShotBits.count(mask) >= 2 else 1.0)

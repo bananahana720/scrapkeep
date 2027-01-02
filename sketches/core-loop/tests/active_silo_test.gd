@@ -12,7 +12,7 @@ const T := preload("res://tests/support/t.gd")
 
 # The Silo Battery (Fleet Surplus, relic; design page "Makers and Actives", 17 Oct 2026). A real
 # Game with the first pilot and --actives on. Covers: the row is a relic with a 0.5 s wind-up;
-# the press commits amber target rings on the nearest machines and nothing lands before the
+# the press commits teal target rings on the nearest machines and nothing lands before the
 # wind-up and the fall end; the strikes land only inside those rings (a machine moved out of its
 # ring and one with no ring take nothing) and the rings clear; heft class adds one ring each and
 # overflow adds rings (banked before the press) or shells (banked during it); a Jam mid wind-up
@@ -114,8 +114,8 @@ func _run() -> void:
 	_t.eq("04 heft class 1 shows the base rings", kind.count_for(0), Silo.RINGS)
 	_t.eq("05 the press winds up and spends the charge", [_rack.press(), _rack.charges, _fired.size()], ["", int(row["max_charges"]) - 1, 0])
 	var rings: Array = kind.rings.map(func(e): return e["ring"])
-	_t.check("06 begin committed one amber telegraph ring per strike",
-		rings.size() == Silo.RINGS and rings.all(func(r): return is_instance_valid(r) and r.is_in_group("telegraph") and r.color == Palette.AMBER and not r.is_hostile()),
+	_t.check("06 begin committed one teal telegraph ring per strike",
+		rings.size() == Silo.RINGS and rings.all(func(r): return is_instance_valid(r) and r.is_in_group("telegraph") and r.color == Palette.ARC and not r.is_hostile()),
 		"rings %d" % rings.size())
 	var marked := func(enemy: Node3D) -> bool: return rings.any(func(r): return r.contains(enemy.global_position))
 	_t.check("07 the three nearest machines are ringed; the far one is not",

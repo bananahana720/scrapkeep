@@ -248,7 +248,7 @@ static func fuse_ring_color(charge: Dictionary) -> Color:
 	var win: Vector2 = charge.get("snap_window", Vector2.ZERO)
 	if state == "spent" or (win.y > win.x and float(charge.get("age", 0.0)) > win.y):
 		return Palette.SLATE
-	return ClassDef.KEST_COLOR
+	return Palette.LEDGER_CREAM
 
 
 static func fuse_ring_radius(charge: Dictionary) -> float:

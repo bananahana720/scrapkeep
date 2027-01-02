@@ -101,7 +101,7 @@ static func own_ring(parent: Node, terrain_ref, at: Vector3, ring_radius: float,
 	var node: Node3D = load("res://src/combat/telegraph.gd").new()
 	node._own = true
 	node.type = threat_type
-	node.color = tint
+	node.color = Palette.mine(tint)
 	node.shape = Shape.RING
 	node.terrain = terrain_ref
 	node.radius = ring_radius

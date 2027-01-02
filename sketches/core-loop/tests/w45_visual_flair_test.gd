@@ -333,11 +333,11 @@ func _check_split() -> void:
 	if ok:
 		var angles := _fork_angles(marks[0])
 		var lines := Effects.flair_lines(marks[0])
-		ok = _all_colour(lines, ShotBits.TABLE["split"]["color"]) and lines.size() == 3 \
+		ok = _all_colour(lines, Palette.LEDGER_CREAM) and lines.size() == 3 \
 			and absf(absf(angles[0]) - Bolts.SPLIT_ANGLE_DEG) < ANGLE_EPS and absf(absf(angles[1]) - Bolts.SPLIT_ANGLE_DEG) < ANGLE_EPS \
 			and signf(angles[0]) != signf(angles[1])
 		detail = "one split mark, forks at %.1f and %.1f deg, %d lines in %s" % [angles[0], angles[1], lines.size(), lines[0][2]]
-	_report("split: two forks at +/- 18 deg, in brass", ok, detail)
+	_report("split: two forks at +/- 18 deg, in cream", ok, detail)
 
 
 func _check_pull() -> void:
@@ -359,8 +359,8 @@ func _check_pull() -> void:
 func _check_heat() -> void:
 	var hit := _one_hit(HEAT_SITE, ShotBits.bit("heat"))
 	var marks: Array = hit["marks"]
-	var heat_color: Color = ShotBits.TABLE["heat"]["color"]
-	var heat_rings: int = (hit["rings"] as Array).filter(func(r): return r["color"] == heat_color).size()
+	var heat_color: Color = Palette.LEDGER_CREAM
+	var heat_rings: int = (hit["rings"] as Array).filter(func(r): return r["color"] == Palette.ARC).size()
 	var ok: bool = marks.size() == 1 and marks[0]["kind"] == "heat"
 	var detail := "marks %s, heat rings %d" % [_kinds(marks), heat_rings]
 	if ok:
@@ -368,7 +368,7 @@ func _check_heat() -> void:
 		var rising := lines.all(func(seg): return (seg[1] as Vector3).y > (seg[0] as Vector3).y)
 		ok = _all_colour(lines, heat_color) and lines.size() == 6 and rising and heat_rings == 1
 		detail = "%d ember lines, all rising %s, in %s; combat's own heat ring drawn %d time(s)" % [lines.size(), rising, lines[0][2], heat_rings]
-	_report("heat: rising embers, no second ring, in copper", ok, detail)
+	_report("heat: rising embers, no second ring, in cream", ok, detail)
 
 
 # --- 6-8 one tell per hit, and the controls --------------------------------------------------
@@ -421,7 +421,7 @@ func _check_grapeshot() -> void:
 	if ok:
 		var tight := _fork_angles(grape["mark"])
 		var wide := _fork_angles(plain["mark"])
-		var brass: Color = ShotBits.TABLE["split"]["color"]
+		var brass: Color = Palette.LEDGER_CREAM
 		var grape_lines := Effects.flair_lines(grape["mark"])
 		var pops: Array = grape_lines.filter(func(seg): return seg[2] != brass)
 		var brighter := func(seg) -> bool: return (seg[2] as Color).get_luminance() > brass.get_luminance() and seg[2] != Palette.HAZARD
@@ -488,7 +488,7 @@ func _check_fault() -> void:
 	var at := BALL + FAULT_SITE
 	var quakes := _quakes_after_slam(["echo_locator", "brace_frame"], at)
 	var radius: float = _game.player.slam_radius()
-	var pilot: Color = _game.player.class_color()
+	var pilot := Palette.mine(_game.player.class_color())
 	var ok: bool = "fault_hammer" in _game.run.parts and quakes.size() == 1
 	var detail := "granted %s, quakes %d" % ["fault_hammer" in _game.run.parts, quakes.size()]
 	if ok:
@@ -559,7 +559,7 @@ func _check_density() -> void:
 	Density.live().reset()
 	var bit: Dictionary = flair[0]
 	var payoff: Dictionary = flair[1]
-	var rim_color: Color = _game.player.class_color().darkened(0.25)
+	var rim_color: Color = Palette.mine(_game.player.class_color()).darkened(0.25)
 	var rim := 0.0
 	for seg in Effects.flair_lines(payoff):
 		if seg[2] == rim_color:
@@ -580,7 +580,7 @@ func _check_reduce_flashes() -> void:
 		_effects().frost_flash(BALL)
 		_effects().shockwave(BALL, 6.0, _game.player.class_color())
 		return (_effects().get("_flair") as Array).duplicate()
-	var brass: Color = ShotBits.TABLE["split"]["color"]
+	var brass: Color = Palette.LEDGER_CREAM
 	var pop_of := func(entry: Dictionary) -> float:
 		var best := 0.0
 		for seg in Effects.flair_lines(entry):

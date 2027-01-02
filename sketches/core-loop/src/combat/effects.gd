@@ -169,41 +169,41 @@ static func arc_width(from: Vector3, to: Vector3) -> float:
 
 
 func arc(from: Vector3, to: Vector3, color: Color) -> void:
-	_arcs.append({"from": from, "to": to, "color": color, "life": ARC_LIFE,
+	_arcs.append({"from": from, "to": to, "color": Palette.mine(color), "life": ARC_LIFE,
 		"width": arc_width(from, to), "seed": _seed()})
 	set_process(true)
 
 
 func ring(at: Vector3, radius: float, color: Color) -> void:
-	_rings.append({"at": at, "radius": radius, "color": color, "life": RING_LIFE, "seed": _seed()})
+	_rings.append({"at": at, "radius": radius, "color": Palette.mine(color), "life": RING_LIFE, "seed": _seed()})
 	set_process(true)
 
 
 func spark(at: Vector3, color: Color) -> void:
-	_sparks.append({"at": at, "color": color, "life": SPARK_LIFE, "seed": _seed()})
+	_sparks.append({"at": at, "color": Palette.mine(color, Palette.LEDGER_CREAM), "life": SPARK_LIFE, "seed": _seed()})
 	set_process(true)
 
 
 func beam(from: Vector3, to: Vector3, color: Color, life: float) -> void:
-	_beams.append({"from": from, "to": to, "color": color, "life": life, "span": life})
+	_beams.append({"from": from, "to": to, "color": Palette.mine(color), "life": life, "span": life})
 	set_process(true)
 
 
 # A thick bolt of lightning. Its channel stands and fades, so it is seen at speed; only its small kinks shift.
 func bolt(from: Vector3, to: Vector3, color: Color, width: float) -> void:
-	_arcs.append({"from": from, "to": to, "color": color, "life": BOLT_LIFE, "span": BOLT_LIFE, "width": width * BOLT_SHEATH, "seed": _seed()})
+	_arcs.append({"from": from, "to": to, "color": Palette.mine(color), "life": BOLT_LIFE, "span": BOLT_LIFE, "width": width * BOLT_SHEATH, "seed": _seed()})
 	set_process(true)
 
 
 # A thick line through these points, seen from every side, that fades.
 func ribbon(points: PackedVector3Array, color: Color, width: float) -> void:
-	_add_ribbon({"points": points, "color": color, "width": width, "life": BOLT_LIFE})
+	_add_ribbon({"points": points, "color": Palette.mine(color), "width": width, "life": BOLT_LIFE})
 
 
 # A line whose points are told from the ball's middle. It goes along: left where it began, a sign on a fast ball is
 # out of the picture before anybody has seen it.
 func ball_ribbon(points: PackedVector3Array, color: Color, width: float) -> void:
-	_add_ribbon({"points": points, "color": color, "width": width, "life": BOLT_LIFE, "on_ball": true})
+	_add_ribbon({"points": points, "color": Palette.mine(color), "width": width, "life": BOLT_LIFE, "on_ball": true})
 
 
 # A ring that closes round the ball: something is loaded and waits for the next blow.
@@ -274,7 +274,7 @@ func shut_plate(toward: Vector3, color: Color) -> void:
 		for i in PLATE_POINTS:
 			var turn := lerpf(-PLATE_HALF_RAD, PLATE_HALF_RAD, float(i) / (PLATE_POINTS - 1))
 			points[i] = way.rotated(Vector3.UP, turn) * PLATE_M + Vector3.UP * band
-		_add_ribbon({"points": points, "color": color, "width": PLATE_WIDTH, "life": BOLT_LIFE, "on_ball": true, "upright": true})
+		_add_ribbon({"points": points, "color": Palette.mine(color), "width": PLATE_WIDTH, "life": BOLT_LIFE, "on_ball": true, "upright": true})
 
 
 # A ram through a machine: a bow wave thrown to both sides and a crest over it.
@@ -285,14 +285,14 @@ func bow_wave(at: Vector3, way: Vector3, reach: float, color: Color, crest: Colo
 		for i in 6:
 			var t := float(i) / 5.0
 			points.append(at + way * (1.4 - 2.2 * t * t) + (row[0] as Vector3) * reach * t + Vector3.UP * (reach * float(row[1]) * sin(t * PI * 0.6) + 0.2))
-		_add_ribbon({"points": points, "color": row[2], "width": row[3], "life": BOLT_LIFE, "thins": true})
+		_add_ribbon({"points": points, "color": Palette.mine(row[2]), "width": row[3], "life": BOLT_LIFE, "thins": true})
 
 
 func bit_hit(bit_name: String, point: Vector3, dir: Vector3, aim := Vector3.ZERO, fork_deg := Bolts.SPLIT_ANGLE_DEG) -> void:
 	if not ShotBits.TABLE.has(bit_name) or (bit_name == "pull" and _flat(aim).length_squared() < 0.0001):
 		return
 	_add_flair({"kind": bit_name, "at": point, "dir": dir, "aim": aim, "fork_deg": fork_deg,
-		"color": ShotBits.TABLE[bit_name]["color"]}, BIT_ALPHA, BIT_LIFE, BIT_CAP)
+		"color": Palette.mine(ShotBits.TABLE[bit_name]["color"], Palette.LEDGER_CREAM)}, BIT_ALPHA, BIT_LIFE, BIT_CAP)
 
 
 func frost_flash(at: Vector3) -> void:
@@ -328,7 +328,7 @@ func watch_ground(ground_at: Callable) -> void:
 
 
 func shockwave(at: Vector3, radius: float, color: Color) -> void:
-	_add_flair({"kind": "quake", "at": at, "radius": radius, "color": color}, PAYOFF_ALPHA, PAYOFF_LIFE, PAYOFF_CAP)
+	_add_flair({"kind": "quake", "at": at, "radius": radius, "color": Palette.mine(color)}, PAYOFF_ALPHA, PAYOFF_LIFE, PAYOFF_CAP)
 
 
 static func is_bit_mark(entry: Dictionary) -> bool:

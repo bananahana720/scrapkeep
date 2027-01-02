@@ -12,6 +12,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
+const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
 # From the start of the first park to open, level ground beside it. The wall stands this far to the left of there.
@@ -83,7 +84,7 @@ func _run() -> void:
 				"%d pushes, %d frames, along %.2f, out %.2f" % [seen["pushes"], seen["frames"], seen["along"], seen["out"]])
 			_t.check(name + ": no arrow in the air before the push", not seen["early"])
 			_t.check(name + ": it stays outside the ball and its tools", seen["near"] >= Indicator.TOOLS - 0.06, "%.2f m" % seen["near"])
-			_t.check(name + ": it wears the pilot's colour and a dark edge", seen["colours"] == 2 and seen["own"], "%d colours" % seen["colours"])
+			_t.check(name + ": it wears the player's tone for that pilot and a dark edge", seen["colours"] == 2 and seen["own"], "%d colours" % seen["colours"])
 			_t.check(name + ": nothing of it is left after a second", not seen["left"], "%.2f s" % seen["seconds"])
 			if first.is_empty():
 				first = seen
@@ -176,6 +177,6 @@ func _push(hold: bool) -> Dictionary:
 		for tone in arrays[Mesh.ARRAY_COLOR]:
 			tones[Color(tone, 1.0).to_html(false)] = true
 		out["colours"] = tones.size()
-		out["own"] = out["own"] and tones.has(_player.class_color().to_html(false))
+		out["own"] = out["own"] and tones.has(Palette.mine(_player.class_color()).to_html(false))
 	out["pushes"] = _pushes
 	return out
