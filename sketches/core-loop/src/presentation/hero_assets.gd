@@ -2497,8 +2497,8 @@ static func bind_cockpit(live: SkeletonModifier3D, pod: Node3D) -> void:
 
 ## The face answers every shot alike. The body takes it as that weapon pushes.
 func pilot_shot(weapon: String, from: Vector3, to: Vector3) -> void:
-	var fleet: Object = ctx.get("spawner") if ctx != null else null
-	var last: Dictionary = fleet.last_shot if fleet != null and "last_shot" in fleet else {}
+	var fleet: Object = _combat_cached if is_instance_valid(_combat_cached) else null
+	var last: Dictionary = fleet.get("last_shot") if fleet != null and "last_shot" in fleet else {}
 	var power := WeaponRecoil.strength(String(last.get("kind", "plain")))
 	for rec: Dictionary in _players.values():
 		var live: PilotLiveliness = rec.get("liveliness")
