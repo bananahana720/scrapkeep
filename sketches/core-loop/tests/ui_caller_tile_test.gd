@@ -13,6 +13,8 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 #   W1  every named caller has a look, and the four kinds of hands are told apart by shape:
 #       Moss is the hatch, a site crew a keeper's plate, Brindle a Fleet plate, the Mind the works.
 #   W2  no two named callers share a colour and a mark.
+#   M1  each machine that talks (fleet_) has an outline of its own: an mch_ file no other caller or
+#       other sign uses, and no two of those pictures alike.
 #   P1  a pilot's plate wears the pilot's own colour and emblem.
 #   P2  a pilot answers to their name ("sable") as well as their class id; Sable's plate wears her
 #       screen colour, not mint (class_def.gd SABLE_SCREEN).
@@ -21,6 +23,10 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 #   S1  keeper and hatch share the rounded plate, the works' is a lozenge, and Brindle's is the Fleet's
 #       scrap_frame hand plate.
 #   C1  clear takes it down.
+
+# Two pictures this far on top of each other (shared area over joined area) read as one.
+const ALIKE := 0.6
+const MASK_SIDE := 64
 
 var _t := T.new("ui_caller_tile_test")
 
@@ -60,6 +66,36 @@ func _initialize() -> void:
 			and hands.get("brindle") == "fleet" and hands.get("mind") == "works" and not hands.values().has(""), str(hands))
 	_t.check("W2 no two named callers share a colour and a mark", twins == "", twins)
 
+	var wearers := {}
+	for id: String in Tile.CALLERS:
+		var icon := String(tile.look_of(id).get("icon", ""))
+		wearers[icon] = int(wearers.get(icon, 0)) + 1
+	var borrowed: Array[String] = []
+	var masks := {}
+	for id: String in Tile.CALLERS:
+		if not id.begins_with("fleet_"):
+			continue
+		var icon := String(tile.look_of(id).get("icon", ""))
+		if not (icon.begins_with("mch_") and Icons.from_file(icon) and wearers[icon] == 1 and not Icons.IDS.has(icon)
+				and not Icons.IDS.values().has(icon) and not Icons.EXTRA.has(icon) and not Icons.EXTRA.values().has(icon)):
+			borrowed.append("%s wears %s" % [id, icon])
+		masks[id] = _mask(icon)
+	var worst := 0.0
+	var closest := ""
+	var machines: Array = masks.keys()
+	for i in machines.size():
+		for j in range(i + 1, machines.size()):
+			var first: PackedByteArray = masks[machines[i]]
+			var second: PackedByteArray = masks[machines[j]]
+			var overlap := _overlap(first, second)
+			if overlap > worst:
+				worst = overlap
+				closest = "%s and %s %.2f" % [machines[i], machines[j], overlap]
+	@warning_ignore("return_value_discarded")
+	_t.check("M1 every machine that talks has its own drawn sign", machines.size() == 6 and borrowed.is_empty(), "%d machines %s" % [machines.size(), borrowed])
+	@warning_ignore("return_value_discarded")
+	_t.check("M1 no two machines' pictures are alike", worst < ALIKE, "closest %s" % closest)
+
 	var tarn: Dictionary = tile.look_of("tarn")
 	_t.check("P1 a pilot's plate wears the pilot's colour and emblem", tarn.get("hands") == "keeper" and tarn.get("color") == Palette.RUST
 			and tarn.get("icon") == Icons.class_icon_id("tarn"), str(tarn))
@@ -92,3 +128,24 @@ func _initialize() -> void:
 	var code: int = _t.verdict()
 	tile.free()
 	quit(code)
+
+
+# Which pixels of a sign are drawn.
+func _mask(icon: String) -> PackedByteArray:
+	var image: Image = Icons.texture(icon).get_image()
+	image.resize(MASK_SIDE, MASK_SIDE)
+	var mask := PackedByteArray()
+	for y in MASK_SIDE:
+		for x in MASK_SIDE:
+			@warning_ignore("return_value_discarded")
+			mask.append(1 if image.get_pixel(x, y).a > 0.5 else 0)
+	return mask
+
+
+func _overlap(first: PackedByteArray, second: PackedByteArray) -> float:
+	var shared := 0
+	var joined := 0
+	for i in first.size():
+		shared += first[i] & second[i]
+		joined += first[i] | second[i]
+	return float(shared) / maxi(joined, 1)
