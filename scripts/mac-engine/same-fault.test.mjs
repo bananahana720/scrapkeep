@@ -15,6 +15,9 @@ test("a spoiled thing is told from one that was never made", () => {
   assert.deepEqual(lost(same, starts[0]), { spoiled: [], absent: [] });
   const spoiled = [usual[0], usual[1], ["picture", "x", "sand"]];
   assert.deepEqual(lost(same, spoiled), { spoiled: ["picture sand"], absent: [] });
+  const own = (sum, at) => [["model", sum, `@Mesh@${at} of game.gd`]];
+  const many = Array.from({ length: 10 }, (_, i) => own("c", i));
+  assert.equal(lost(yardstick(many), own("x", 77)).spoiled.length, 1, "automatic numbers differ");
   assert.deepEqual(lost(same, usual.slice(1)), { spoiled: [], absent: ["model fir"] });
 });
 

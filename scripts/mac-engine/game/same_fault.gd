@@ -1,8 +1,9 @@
 extends "res://tools/look_walk.gd"
 
 # One start of the first park. At one place in the loading, named by --late=, the card gets 1.6 s of other work in the same
-# picture as everything the game sends there. When all is at rest, every model and every picture the card holds is read back
+# picture as everything the game sends there. When all is at rest, the models, crowds and textures of the scene are read back
 # and its sum is written to held.json. same-fault.mjs compares the sums of many starts.
+# Not read: the ground's own meshes, and textures that only the engine or a list in a shader holds.
 # The three places are those where a wait ran out in starts that were seen damaged. Nothing in the checkout is changed: the
 # line goes into the loaded script only.
 const PLACES := {
@@ -101,9 +102,11 @@ func _run() -> void:
 	await _frames(4)
 	await _look("start-unlit")
 	_light(Viewport.DEBUG_DRAW_DISABLED)
-	var file := FileAccess.open(out.path_join("held.json"), FileAccess.WRITE)
+	# Half a file would stop a series that goes on in the same folder.
+	var file := FileAccess.open(out.path_join("held.part"), FileAccess.WRITE)
 	var _ok := file.store_string(JSON.stringify(held))
 	file.close()
+	var _moved := DirAccess.rename_absolute(out.path_join("held.part"), out.path_join("held.json"))
 	print("HELD %d" % held.size())
 	if card != null:
 		card.call("free_all")
@@ -192,7 +195,10 @@ func _models() -> Array:
 		var label: String = mesh.resource_path if mesh.resource_path != "" else _named(node)
 		for at in mesh.get_surface_count():
 			var part := RenderingServer.mesh_get_surface(mesh.get_rid(), at)
-			said.append(["model", _sum([part.get("vertex_data"), part.get("attribute_data"), part.get("skin_data"), part.get("index_data")]), "%s/%d" % [label, at], "%d/%d" % [mesh.get_rid().get_id(), at]])
+			var all_of_it: Array = ["vertex_data", "attribute_data", "skin_data", "blend_shape_data", "index_data"].map(func(key: String) -> Variant: return part.get(key))
+			for simpler: Dictionary in part.get("lods", []):
+				all_of_it.append(simpler.get("index_data"))
+			said.append(["model", _sum(all_of_it), "%s/%d" % [label, at], "%d/%d" % [mesh.get_rid().get_id(), at]])
 	return said
 
 

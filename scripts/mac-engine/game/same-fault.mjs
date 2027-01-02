@@ -1,11 +1,3 @@
-// node same-fault.mjs <checkout> <folder> series [starts per engine=300]: usual starts, nothing late on purpose. For a Mac whose
-// card is late by itself, in the first park and in the pit by turns. Started again with the same folder it goes on where it
-// stopped. At the end every start whose picture or speed is unlike the others is named, with what it lost.
-// node same-fault.mjs <checkout> <new folder> [late starts per place and engine=5]
-// Asks one question: does a late card damage the start of the real game with Godot as it is, and not with the mended one?
-// The checkout is 6fe5bae2ec, where damaged starts were seen, before the game got a way round them. In each start the card is
-// late at one place, in the same picture as everything sent there. The game then reads every model and picture back from the
-// card. What is the same in all starts without a late card is the yardstick; whatever differs from it in a late start is lost.
 import { spawn } from "node:child_process";
 import {
   appendFileSync,
@@ -14,12 +6,22 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  renameSync,
   rmSync,
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-// What at least nine in ten of the starts hold, and how often: sum of the content -> [times, name].
+const USAGE = `node same-fault.mjs <checkout> <new folder> [late starts per place and engine=5]
+  Does a late card spoil the start of the real game with Godot as it is, and not with the mended one? The checkout is a
+  version from before the game got a way round it: 6fe5bae2ec. The card is late at one place in each start, in the same
+  picture as everything sent there. Then the game reads its models, crowds and textures back from the card.
+node same-fault.mjs <checkout> <folder> series [starts per engine=300]
+  Usual starts, for a Mac whose card is late by itself: the first park and the pit by turns. Started again with the same
+  folder it goes on where it stopped; with a smaller number it only judges what is there.
+Spoiled: the thing is there, with content that no usual start gave it. Absent: nothing of that name has other content, so it
+was perhaps never made. Keep the Mac awake: caffeinate -i node ...`;
+
 export function yardstick(starts) {
   const rows = new Map();
   for (const held of starts) {
@@ -44,23 +46,30 @@ export function yardstick(starts) {
   return same;
 }
 
-// Spoiled: the thing is there, but with content that no other start gave it. Absent: nothing of that name has other content, so
-// it was perhaps never made in this start. Only the first is a loss.
+// quirk: nodes without a name of their own get a number that can differ from start to start.
+const plain = (name) => name.replace(/@\d+/g, "@");
+
 export function lost(same, held) {
   const has = new Map();
-  const odd = new Set();
+  const odd = new Map();
   for (const [kind, sum, name] of held) {
     has.set(sum, (has.get(sum) ?? 0) + 1);
-    if (!same.has(sum)) odd.add(`${kind} ${name}`);
+    if (!same.has(sum)) {
+      const key = plain(`${kind} ${name}`);
+      odd.set(key, (odd.get(key) ?? 0) + 1);
+    }
   }
   const spoiled = [];
   const absent = [];
   for (const [sum, [times, name]] of same)
-    for (let i = has.get(sum) ?? 0; i < times; i++) (odd.has(name) ? spoiled : absent).push(name);
+    for (let i = has.get(sum) ?? 0; i < times; i++) {
+      const left = odd.get(plain(name)) ?? 0;
+      odd.set(plain(name), left - 1);
+      (left > 0 ? spoiled : absent).push(name);
+    }
   return { spoiled, absent };
 }
 
-// Where in the game each wait ran out: the first line of the game's own code below the error.
 export function waitPlaces(text) {
   return text
     .split("timeout waiting for fence")
@@ -73,7 +82,6 @@ export function waitPlaces(text) {
 
 const middle = (list) => list.toSorted((a, b) => a - b)[Math.floor(list.length / 2)];
 
-// What is unlike the middle of all starts of the same park: speed, light, black part, and the work the card was given.
 export function unlike(run, peers) {
   const at = (pick) => middle(peers.map(pick).filter((value) => value !== undefined));
   const out = [];
@@ -99,10 +107,7 @@ async function main() {
   const [treeArg, outArg, timesArg = series ? "300" : "5"] = process.argv
     .slice(2)
     .filter((word) => word !== "series");
-  if (!treeArg || !outArg)
-    throw new Error(
-      "node same-fault.mjs <checkout> <new folder> [late starts per place and engine]",
-    );
+  if (!treeArg || !outArg) throw new Error(USAGE);
   if (process.platform !== "darwin") throw new Error("this command is for a Mac");
   const tree = path.resolve(treeArg);
   const out = path.resolve(outArg);
@@ -119,13 +124,13 @@ async function main() {
     console.log(line);
     appendFileSync(path.join(out, "results.txt"), line + "\n");
   };
-  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => process.exit(143));
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => process.exit(143));
 
   async function start(name, driver, late, stage = 1) {
     const dir = path.join(out, name);
     if (series) {
       if (existsSync(path.join(dir, "held.json"))) return answer(name, driver, late, 0, false);
-      rmSync(dir, { recursive: true, force: true });
+      if (existsSync(dir)) renameSync(dir, `${dir}-no-answer-${Date.now()}`);
     }
     mkdirSync(dir);
     claimState(path.join(dir, "state"));
@@ -160,7 +165,9 @@ async function main() {
     const stop = () => {
       try {
         process.kill(-child.pid, "SIGKILL");
-      } catch {}
+      } catch (error) {
+        if (error.code !== "ESRCH") throw error;
+      }
     };
     process.once("exit", stop);
     let hung = false;
@@ -229,12 +236,13 @@ async function main() {
   function total(sums) {
     for (const [name, row] of Object.entries(sums))
       say(
-        `SUM ${name}: ${row.damaged} of ${row.starts} starts with something spoiled, ${row.absent} with something absent, ${row.waited} where a wait ran out, ${row.without} without an answer`,
+        `SUM ${name}: ${row.damaged} of ${row.starts} starts with something spoiled, ${row.absent} with something absent, ${row.waited} where a wait ran out, ${row.without} without an answer (only the mended engine tells when the system stopped the card's work)`,
       );
   }
 
   if (series) {
     const runs = [];
+    let silent = 0;
     for (let i = 1; i <= +timesArg; i++)
       for (const driver of i % 4 < 2 ? ["asitis", "mended"] : ["mended", "asitis"]) {
         const stage = i % 2 ? 1 : 3;
@@ -249,21 +257,25 @@ async function main() {
           `DONE ${run.name} held=${run.held?.length ?? "no answer"} waits=${run.waits} frame_ms=${run.frame} misread=${run.misread}`,
         );
         runs.push(run);
+        silent = run.held ? 0 : silent + 1;
+        if (silent === 6) throw new Error("six starts in a row gave no answer, see their play.log");
       }
     const sums = {};
     for (const stage of [1, 3]) {
       const here = runs.filter((run) => run.stage === stage);
       const good = here.filter((run) => run.held);
       if (good.length === 0) continue;
-      const same = yardstick(good.map((run) => run.held));
+      // quirk: the engine as it is may spoil the same thing so often that it would count as usual.
+      const mended = good.filter((run) => run.driver === "mended");
+      const same = yardstick((mended.length > 0 ? mended : good).map((run) => run.held));
       say(`YARDSTICK stage ${stage}: ${same.size} different contents`);
       for (const run of here) {
         judge(run, same, sums);
         const odd = run.held ? unlike(run, good) : [];
         const gone = run.held ? lost(same, run.held) : { spoiled: [], absent: [] };
-        if (odd.length || gone.spoiled.length)
+        if (odd.length || gone.spoiled.length || gone.absent.length)
           say(
-            `ODD ${run.name} lost ${gone.spoiled.length + gone.absent.length}; unlike the others: ${odd.join(", ") || "nothing"}; waits ran out at: ${run.places.join(", ") || "no place"}`,
+            `ODD ${run.name} spoiled ${gone.spoiled.length}, absent ${gone.absent.length}; unlike the others: ${odd.join(", ") || "nothing"}; waits ran out at: ${run.places.join(", ") || "no place"}`,
           );
       }
     }
@@ -279,20 +291,20 @@ async function main() {
     return;
   }
 
-  const plain = [];
+  const usual = [];
   for (let i = 1; i <= 3; i++)
     for (const driver of ["asitis", "mended"]) {
       const run = await start(`usual-${driver}-${i}`, driver, "none");
       say(
         `USUAL ${run.name} held=${run.held?.length ?? "no answer"} waits=${run.waits} frame_ms=${run.frame}`,
       );
-      // With the engine as it is, a start where a wait ran out by itself may be spoiled, so it is no yardstick.
-      if (run.held && (driver === "mended" || run.waits === 0)) plain.push(run.held);
+      // quirk: with the engine as it is, a start where a wait ran out by itself may be spoiled, so it is no yardstick.
+      if (run.held && (driver === "mended" || run.waits === 0)) usual.push(run.held);
     }
-  if (plain.length < 2)
+  if (usual.length < 2)
     throw new Error("fewer than two usual starts to compare with, see their play.log");
-  const same = yardstick(plain);
-  say(`YARDSTICK ${same.size} different contents are the same in ${plain.length} usual starts`);
+  const same = yardstick(usual);
+  say(`YARDSTICK ${same.size} different contents are the same in ${usual.length} usual starts`);
   const sums = {};
   for (let i = 1; i <= +timesArg; i++)
     for (const late of ["ground", "scene", "pilot"])
