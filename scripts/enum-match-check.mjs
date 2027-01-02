@@ -2,7 +2,7 @@ const SCRIPT_CONST = /^const (\w+)(?:: \w+)? ?:?= ?(?:pre)?load\("res:\/\/([^"]+
 const PARENT = /^extends "res:\/\/([^"]+\.gd)"/m;
 const ENUM = /^enum\s*(\w*)\s*\{([^}]*)\}/gm;
 const MATCH = /^(\t*)match\b.*:\s*(?:#.*)?$/;
-const NO_ARM = /^\s*[)\]}]|\bwhen\b/;
+const NO_ARM = /^\s*[)\]}]|^[^:]*\bwhen\b/;
 const MEMBER = /^(?:(?:\w+\.)*[A-Z]\w*\.)?[A-Z][A-Z0-9_]*$/;
 
 const withoutComments = (text) => text.replace(/#.*$/gm, "");
@@ -28,8 +28,10 @@ export function enumsOf(files) {
   return (rel, pattern) => {
     const names = pattern.split(".");
     const member = names.pop();
-    const kind = names.pop() ?? "";
+    let kind = names.pop() ?? "";
     for (const name of names) rel = look(rel, (at) => at.scripts.get(name));
+    const script = look(rel, (at) => at.scripts.get(kind));
+    if (script) [rel, kind] = [script, ""];
     const isIt = ({ name, members }) => name === kind && members.includes(member);
     return look(rel, (at) => at.enums.find(isIt)?.members);
   };

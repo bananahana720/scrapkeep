@@ -46,5 +46,9 @@ test("L82 finds the enum of another script, through a second one and in a parent
     [[3, "GIFT"]],
   );
   assert.deepEqual(far("Kind", 'extends "res://src/ware.gd"\n'), [[3, "GIFT"]]);
+  const cycle = { rel: "src/cycle.gd", text: "enum { PART, REPAIR, DRY }\n" };
+  assert.deepEqual(far("Cycle", 'const Cycle := preload("res://src/cycle.gd")\n', [cycle]), [
+    [3, "DRY"],
+  ]);
   assert.deepEqual(far("Engine.Kind", ""), [], "an enum nobody here declares");
 });

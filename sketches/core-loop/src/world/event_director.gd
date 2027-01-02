@@ -222,6 +222,8 @@ func _advance_flood(delta: float, facts: Array) -> void:
 			facts.append({"kind": "started", "id": "flood"})
 		FloodCycle.FALLING:
 			facts.append({"kind": "ended", "id": "flood", "outcome": "passed"})
+		FloodCycle.DRY, FloodCycle.HIGH:
+			pass
 
 
 func _advance_squall(delta: float, facts: Array, ball: Vector3 = Vector3.ZERO, field = null) -> void:

@@ -957,6 +957,8 @@ static func ring_kind(f: Floors, i: int) -> int:
 			return int(f.ready(i))
 		Floors.CRACK:
 			return 2
+		Floors.WHOLE, Floors.PATCH:
+			pass
 	return 1
 
 
