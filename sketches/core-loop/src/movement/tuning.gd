@@ -64,6 +64,8 @@ const SPECS := [
 	{"key": "steer_look", "label": "Steer by look (W alone)", "min": 0.0, "max": 1.0, "step": 0.05, "value": 1.0},
 	{"key": "marked_hull", "label": "Marked hull", "min": 0.0, "max": 1.0, "step": 1.0, "value": 0.0, "options": ["off", "on"]},
 	{"key": "shot_bits_live", "label": "Live shot bits", "min": 0.0, "max": 31.0, "step": 1.0, "value": 31.0},
+	{"key": "stoop", "label": "Kest hangs and dives", "min": 0.0, "max": 1.0, "step": 1.0, "value": 0.0, "options": ["off", "on"]},
+	{"key": "stoop_button", "label": "Kest hangs on", "min": 0.0, "max": 1.0, "step": 1.0, "value": 0.0, "options": ["Space", "right click"]},
 	{"key": "final_world", "label": "Run ends after", "min": 0.0, "max": 1.0, "step": 1.0, "value": 0.0, "options": ["last", "1"]},
 ]
 
