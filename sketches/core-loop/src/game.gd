@@ -1670,6 +1670,11 @@ func _on_flow_changed_world_hooks(state: String) -> void:
 		_ensure_next_world_scenery(ctx.run.stage)
 
 
+# quirk: unused: only tools/gpu_baseline.gd calls it. A computer without a card can't hold every material at once.
+func skip_bake_warm() -> void:
+	_bake_warm_hooked = true
+
+
 func _ensure_bake_warm() -> void:
 	if _bake_warm_hooked or ctx == null:
 		return

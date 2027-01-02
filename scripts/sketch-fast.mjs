@@ -134,6 +134,7 @@ Runs the Godot tests, the lint and the docs checks that what you changed calls f
   --base-check       also run a red test at the base; --no-base-check never does
   --receipt <name>   name of the result file (default fast)
   --ci-godot-only    leave the Node stages to CI
+  --joined           a batch of finished pull requests: a slow new test is named, not red
   --owe <file>       write the tests that still need a full run into this file; only for a caller that plays it next
   --full <file>      play the tests of that file alone and to their end; exit 1 or 124 if one does not pass,
                      but a test that fails the same checks at the base is named and not counted
@@ -192,6 +193,11 @@ export const PATH_RULES = [
       "tests/dress_mds_assets_test.gd",
       "tests/dress_mdm_assets_test.gd",
     ],
+  },
+  {
+    name: "packed surface scans",
+    match: /^assets\/textures\/surfaces\//,
+    tests: ["tests/world_surface_test.gd"],
   },
   {
     // quirk: an anchor's solid boxes were measured from its model and live in a table of their own.
@@ -331,6 +337,7 @@ export function parseArgs(argv) {
     shuffle: false,
     seed: null,
     ciGodotOnly: false,
+    joined: false,
     shard: null,
     pre: [],
     tests: [],
@@ -355,6 +362,7 @@ export function parseArgs(argv) {
     else if (arg === "--no-batch") options.batch = false;
     else if (arg === "--shuffle") options.shuffle = true;
     else if (arg === "--ci-godot-only") options.ciGodotOnly = true;
+    else if (arg === "--joined") options.joined = true;
     else if (arg === "--shard") {
       if (i + 1 >= argv.length) throw new Error("--shard requires INDEX/TOTAL");
       const raw = argv[++i];
@@ -1002,24 +1010,63 @@ const CHECK_LABEL = /^\s*\[([^\]]+)\]/;
 const ENDED = /-> (?:PASS|FAIL)|^(?:SKIP|XFAIL|XPASS) |^(?:\s*at: |ERROR:|WARNING:|SCRIPT ERROR:)/;
 
 // quirk: what a check measured may run over several lines; its name stands on the first and "-> FAIL" on the last.
-function labelOf(lines, at) {
+function startOf(lines, at) {
   for (let i = at; i >= 0; i--) {
     if (i < at && ENDED.test(lines[i])) break;
-    const label = CHECK_LABEL.exec(lines[i]);
-    if (label) return label[1];
+    if (CHECK_LABEL.test(lines[i])) return i;
   }
+  return -1;
+}
+
+function labelOf(lines, at) {
+  const start = startOf(lines, at);
+  if (start >= 0) return CHECK_LABEL.exec(lines[start])[1];
   return lines[at].replace(/->\s*FAIL.*$/, "").trim();
 }
 
+// quirk: Godot names an unnamed node by a counter ("@Node3D@8317") that differs in every run; a second one is counted.
 export function failingChecks(output) {
-  return [
-    ...new Set(
-      output
-        .replace(/\r/g, "")
-        .split("\n")
-        .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
-    ),
-  ].sort();
+  const labels = new Set(
+    output
+      .replace(/\r/g, "")
+      .split("\n")
+      .flatMap((line, at, lines) => (line.includes("-> FAIL") ? [labelOf(lines, at)] : [])),
+  );
+  const seen = new Map();
+  return [...labels]
+    .map((label) => {
+      const name = label.replace(/(@\w+@)\d+/g, "$1");
+      if (name === label) return label;
+      seen.set(name, (seen.get(name) ?? 0) + 1);
+      return seen.get(name) === 1 ? name : `${name} (${seen.get(name)})`;
+    })
+    .sort();
+}
+
+const TOLD_REDS = 12;
+const TOLD_CHARS = 300;
+
+const cutMiddle = (text) =>
+  text.length <= TOLD_CHARS
+    ? text
+    : `${text.slice(0, TOLD_CHARS / 2 - 5)} ... ${text.slice(5 - TOLD_CHARS / 2)}`;
+
+// quirk: nobody can fetch a machine's own log file later, so the run's log says what each red check measured.
+export function toldReds({ output, reason }) {
+  const lines = String(output ?? "")
+    .replace(/\r/g, "")
+    .split("\n");
+  const told = new Set(
+    lines.flatMap((line, at) => {
+      if (!line.includes("-> FAIL")) return [];
+      const start = startOf(lines, at);
+      const text = lines.slice(start < 0 ? at : start, at + 1).map((part) => part.trim());
+      return [cutMiddle(text.join(" "))];
+    }),
+  );
+  if (told.size === 0) return [cutMiddle(`no check is red: ${reason}`)];
+  const rest = told.size - TOLD_REDS;
+  return [...told].slice(0, TOLD_REDS).concat(rest > 0 ? [`and ${rest} more`] : []);
 }
 
 // quirk: a test prints what its child games printed; its own verdict comes last and counts its own checks only.
@@ -1323,6 +1370,14 @@ export function slowNewTests(results, isNew, sourceOfTest, options) {
     .filter(({ test, ok, ms }) => ok && isNew.has(test) && ms > limitMs)
     .filter(({ test }) => !/^# slow: \S+/m.test(sourceOfTest(test)))
     .map(({ test, ms }) => `${test} took ${Math.round(ms / 1000)} s`);
+}
+
+// quirk: GitHub's machines differ in speed; red over this in a batch costs everybody in it a whole new run.
+export function slowTestsVerdict(slow, { joined, ciGodotOnly }) {
+  if (slow.length === 0) return { ok: true };
+  const limitS = Math.round(newTestLimitMs({ ciGodotOnly }) / 1000);
+  const ask = `${slow.join(", ")}; ${limitS} s is the limit, or say why near its top: # slow: <why>`;
+  return joined ? { ok: true, note: `only reported in a batch: ${ask}` } : { ok: false, note: ask };
 }
 
 export function guardFindings(index, known, changes, { touched, isNew }) {
@@ -3107,6 +3162,7 @@ async function runMain(registerCleanup) {
           `  log of this red run of ${run.test} not written (${error.message}); the verdict still stands`,
         );
       }
+      for (const line of toldReds({ output, reason: run.reason })) log(`  red in ${key}: ${line}`);
       receipt.failed_runs.push(kept);
     });
   const limitFor = (test) =>
@@ -3453,11 +3509,8 @@ async function runMain(registerCleanup) {
   }
   if (!namedMode && results.some(({ test }) => newTests.has(test))) {
     const slow = slowNewTests(results, newTests, (test) => sourceOf(sketchDir, test), options);
-    stage("new tests are quick", slow.length === 0, {
-      note: slow.length
-        ? `${slow.join(", ")}; ${Math.round(newTestLimitMs(options) / 1000)} s is the limit, or say why near its top: # slow: <why>`
-        : undefined,
-    });
+    const { ok, note } = slowTestsVerdict(slow, options);
+    stage("new tests are quick", ok, { note });
   }
   if (prRed) {
     log(prRed.tail);
