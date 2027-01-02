@@ -98,6 +98,8 @@ var lookout: Object = null
 # What the pilot's hands hold on to.
 var grips := Node3D.new()
 
+static var _there: Dictionary[String, bool] = {}
+
 var _rolling: Node3D
 var _stem := ""
 var _wall := {}
@@ -118,8 +120,17 @@ var _level := Node3D.new()
 var _parts: Node3D
 
 
+static func reset_for_tests() -> void:
+	_there.clear()
+
+
 static func worn(look: String, pilot: String) -> bool:
-	return look == LOOK and KITS.has(pilot) and ResourceLoader.exists(BALL % KITS[pilot])
+	if look != LOOK or not KITS.has(pilot):
+		return false
+	# Asked for every picture, and to look for a file is slow.
+	if not _there.has(pilot):
+		_there[pilot] = ResourceLoader.exists(BALL % KITS[pilot])
+	return _there[pilot]
 
 
 static func model_of(pilot: String) -> String:
