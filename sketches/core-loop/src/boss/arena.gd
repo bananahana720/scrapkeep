@@ -404,7 +404,7 @@ func build_step() -> bool:
 				_dress = BowlDress.new()
 				_dress.begin(self)
 				return false
-			if not _dress.step():
+			if not _dress.take_step():
 				return false
 			if _dress.dressing == null:
 				_dress_fallback()

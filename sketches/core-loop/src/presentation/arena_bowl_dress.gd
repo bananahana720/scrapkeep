@@ -95,7 +95,7 @@ static func warm() -> bool:
 
 # Files that the bowl and its steps load by themselves. Read beside the play and held here, they are there at once.
 static func _hold_files() -> bool:
-	var files: Array = [(load("res://src/boss/arena.gd") as GDScript).KIT, FOUNDRY_SHADER, FOUNDRY_AH, FOUNDRY_NR]
+	var files: Array = [(load("res://src/boss/arena.gd") as GDScript).get_script_constant_map()["KIT"], FOUNDRY_SHADER, FOUNDRY_AH, FOUNDRY_NR]
 	files.append_array(RecipeProps.base_paths("kicker_wedge"))
 	for shell: Array in RecipeProps.shell_rows("kicker_wedge"):
 		files.append(shell[0])
@@ -154,7 +154,7 @@ var _ramps: Array[Transform3D] = []
 static func build(arena: Node3D) -> Node3D:
 	var work := new()
 	work.begin(arena)
-	while not work.step():
+	while not work.take_step():
 		pass
 	return work.dressing
 
@@ -182,10 +182,11 @@ func begin(arena: Node3D) -> void:
 
 
 # Whether all of it stands.
-func step() -> bool:
+func take_step() -> bool:
 	if _todo.is_empty():
 		return true
-	(_todo.pop_front() as Callable).call()
+	var next: Callable = _todo.pop_front()
+	next.call()
 	if _todo.is_empty():
 		_drop_kits()
 	return _todo.is_empty()

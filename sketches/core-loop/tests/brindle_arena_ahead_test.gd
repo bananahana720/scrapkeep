@@ -92,6 +92,7 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+@warning_ignore("return_value_discarded")
 func _check_dressing_steps() -> void:
 	var waited := 0
 	while not BowlDress.warm() and waited < WAIT_TICKS_MAX:
