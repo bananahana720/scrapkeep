@@ -1,5 +1,5 @@
 extends SceneTree
-# guards: src/ui/customize_page.gd open close click_card _select_slot _settle_page
+# guards: src/ui/customize_page.gd open close click_card _select_slot
 # guards: src/ui/tree_pick.gd _send_to_bar
 # guards: src/ui/kit_transfer.gd follow
 
