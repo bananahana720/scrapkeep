@@ -2811,7 +2811,6 @@
     "sketches/core-loop/tools/ram_table.gd": 1,
     "sketches/core-loop/tools/seam_strip_capture.gd": 1,
     "sketches/core-loop/tools/shade_capture.gd": 1,
-    "sketches/core-loop/tools/turn_table.gd": 1,
     "sketches/core-loop/tools/ui_capture.gd": 1,
     "sketches/core-loop/tools/ui_screens_capture.gd": 1,
     "sketches/core-loop/tools/w12_light_capture.gd": 1,
