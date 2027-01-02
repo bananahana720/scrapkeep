@@ -26,6 +26,9 @@ class Ball:
 	func shown_position() -> Vector3:
 		return at
 
+	func held_heading() -> Vector3:
+		return Vector3.ZERO
+
 	func add_external_accel(accel: Vector3) -> void:
 		pushed += accel
 
