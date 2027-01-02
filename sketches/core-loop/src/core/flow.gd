@@ -1392,12 +1392,6 @@ func _throw_over() -> bool:
 		or _past_the_land(ctx.player.ball_position(), velocity * LAUNCH_FLIGHT)
 
 
-@warning_ignore_restore("unsafe_method_access")
-# Between two parks with no fight to come before the next one: on the water out, or high over the park behind the ball.
-func on_the_way() -> bool:
-	return ride_carrying() or _threw and state == LAUNCH and _launched
-
-
 # For how many seconds more, should nobody end it sooner or turn the ball. The air slows a fast one, so near the end
 # of the land it may take a little longer. Nobody knows for the water.
 func on_the_way_for() -> float:
@@ -1412,6 +1406,12 @@ func on_the_way_for() -> float:
 # Whether a ball that goes so far from here comes too near the end of the land.
 func _past_the_land(from: Vector3, way: Vector3) -> bool:
 	return not ctx.terrain.contains(from + way + way.slide(Vector3.UP).normalized() * THROW_EDGE_M)
+
+
+@warning_ignore_restore("unsafe_method_access")
+# Between two parks with no fight to come before the next one: on the water out, or high over the park behind the ball.
+func on_the_way() -> bool:
+	return ride_carrying() or _threw and state == LAUNCH and _launched
 
 
 # The ball is on its way to the next park, in a throw the player steers or on the water, and an ultimate would be lost. After a
