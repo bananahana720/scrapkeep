@@ -135,6 +135,8 @@ func _carried() -> void:
 		row.append(_game.ctx.spawner.spawn_enemy("chaser", _game.ctx.terrain.drop_point(LEVEL.x + out, LEVEL.y, 0.5)))
 	_whole(row)
 	await _look_at(row, 0, row[0].global_position)
+	_line_up(row)
+	await physics_frame
 	_it.load_round(20.0)
 	_it.fire()
 	_t.eq("carried: aimed at the near one it goes through those behind it too", (await _flight(row)).keys(), [0, 1, 2])
@@ -147,6 +149,16 @@ func _carried() -> void:
 	for enemy: Node3D in row:
 		enemy.queue_free()
 	await _ticks(2)
+
+
+# A hand's width beside the near one turns the line by degrees. This is about its height, so those behind stand straight
+# behind it, seen from above. Their own height stays.
+func _line_up(row: Array[Node3D]) -> void:
+	var ball: Vector3 = _game.player.ball_position()
+	var way: Vector3 = (_it.shot_way(_game.get_world_3d().direct_space_state, ball, 50.0) as Vector3).slide(Vector3.UP).normalized()
+	for i in range(1, row.size()):
+		var out := (row[i].global_position - ball).slide(Vector3.UP).length()
+		row[i].global_position = Vector3(ball.x + way.x * out, row[i].global_position.y, ball.z + way.z * out)
 
 
 func _whole(row: Array[Node3D]) -> void:

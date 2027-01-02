@@ -6851,9 +6851,11 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 			elif not _pinnable(victim) or victim.get("weight") == null:
 				continue
 			var to: Vector3 = victim.global_position - carrier.global_position
+			var drop := -to.y
 			to.y = 0.0
 			var reach := _hull(carrier) + _hull(victim) + Weapons.PIN_RADIUS
-			if to.length_squared() > reach * reach:
+			var over := drop > maxf(reach, Weapons.PIN_HEIGHT) and not machine_throw.is_thrown(carrier)
+			if over or to.length_squared() > reach * reach:
 				continue
 			if to.normalized().dot(heading) < 0.5:
 				continue
