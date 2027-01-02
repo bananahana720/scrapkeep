@@ -1,3 +1,4 @@
+#include "res://assets/shaders/surface_wear.gdshaderinc"
 // The beds a mine cuts through, floor to rim, in bench heights above the floor. They lie flat, so every bench
 // face shows its own, and what fell off it below has the same colour.
 const float QUARRY_FOOT[11] = { 7.0, 6.55, 5.5, 5.0, 4.28, 4.0, 3.18, 2.16, 2.0, 1.12, 0.30 };
@@ -95,7 +96,7 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 	WorldScan dirt = world_scatter(world_floor_layers.x, p.xz, dx, dy, 2.0);
 	vec3 fines = vec3(0.399, 0.391, 0.376);
 	vec3 dust = mix(tone, fines, 0.27 + 0.48 * waste);
-	dust *= 1.0 - 0.34 * foot - 0.22 * berm;
+	dust *= 1.0 - 0.52 * foot - 0.22 * berm;
 	dirt.ah.rgb *= dust / vec3(0.075, 0.051, 0.035) * 0.85;
 	if (stones > 0.0) {
 		WorldScan rubble = world_scatter(world_floor_layers.z, p.xz, dx, dy, 3.7);
@@ -121,4 +122,38 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 	}
 	dirt.ah.rgb *= 0.85 + 0.31 * fan;
 	return world_finish(dirt, p, n, pixel, wet);
+}
+
+// What years of work leave on an open bench floor: the long scrapes of a blade, trodden pale ground beside ground where
+// the dust lies deeper, and broken stone in drifts. bare: 1 where nobody drives, a quarter on a road, 0 on a fall.
+// drift, clod and tongue: -0.5 to 0.5, patches of 6 by 6, 1.4 by 1.4 and 4 by 20 metres that the ground has worked out
+// already. They are all that is left of this from some thirty metres on, where a pixel is over 4 centimetres wide (thin).
+// This floor fills the picture on small graphics chips: near, a pixel reads the tile once at most, and for no noise.
+void quarry_wear(inout Surface s, vec3 p, float pixel, float thin, float drift, float clod, float tongue, float bare) {
+	if (bare <= 0.0) { return; }
+	float trodden = (0.55 * drift + 0.30 * clod + 0.45 * tongue) * bare;
+	s.albedo *= 1.0 + 0.46 * trodden;
+	s.albedo = mix(s.albedo, s.albedo * vec3(1.05, 0.99, 0.90), clamp(-2.6 * trodden, 0.0, 1.0));
+	s.roughness -= 0.10 * max(trodden, 0.0);
+
+	// The blade went where drift is low and pushed the stones to where it is high.
+	float stony = step(0.0, drift);
+	float worn = mix(smoothstep(0.03, 0.15, -drift), smoothstep(0.06, 0.24, drift), stony);
+	worn *= bare * (1.0 - smoothstep(0.12, 0.26, pixel)) * (1.0 - smoothstep(0.022, 0.042, thin));
+	if (worn <= 0.0) { return; }
+	const mat2 blade = mat2(vec2(0.34, 0.94), vec2(-0.94, 0.34));
+	float metres = mix(8.7, 3.1, stony);
+	vec2 at = mix(blade * p.xz, p.xz, stony);
+	// The tile is 512 pixels wide. Filtered one way: a graded, slanted read costs several times as much.
+	vec4 mid = textureLod(wear_fields, at / metres, log2(pixel * 512.0 / metres) - 0.5);
+	s.albedo *= 1.0 + 0.46 * (mid.z - 0.5) * worn * (1.0 - stony);
+
+	// Broken stone: each flake a fragment of 5 to 30 centimetres, with its own shade and lean, in a rim of shadow.
+	float part = 0.20 * worn * stony;
+	float soft = clamp(1.2 * pixel, 0.02, 0.25);
+	float chip = wear_share(mid.w, part, soft);
+	float foot = wear_share(mid.w, 1.7 * part, soft) * (1.0 - chip);
+	s.albedo *= (1.0 - 0.52 * foot) * mix(1.0, 0.84 + 0.66 * mid.x, chip);
+	s.occlusion *= 1.0 - 0.25 * foot;
+	s.normal = normalize(s.normal + vec3(mid.x - 0.5, 0.0, mid.y - 0.5) * 0.7 * chip);
 }
