@@ -1,5 +1,6 @@
 extends Node
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
 const OpeningBeat := preload("res://src/boss/opening_beat.gd")
@@ -144,6 +145,7 @@ var _reel_hits := 0
 var _reel_last := -INF
 var _preview: Node3D
 var _reprise_preview: Node3D
+var _hit_at := -INF
 var _last_commit_at := -INF
 var _was_reeling := false
 var _reel_plant := ""
@@ -365,6 +367,7 @@ func exit_arena() -> void:
 	_preview = null
 	_reprise_preview = null
 	_last_commit_at = -INF
+	_hit_at = -INF
 	_last_open = -INF
 	_rebuffed_at = -INF
 	_was_reeling = false
@@ -710,19 +713,24 @@ func _brake_cranes() -> void:
 	if is_instance_valid(ship):
 		ship.quench_cranes()
 	for i in 2:
-		var c: Dictionary = _cranes[i]
-		var h = c.get("hazard")
-		if not is_instance_valid(h) or h.is_done():
-			continue
-		h.state = Hazard.DONE
-		h.visible = false
-		hazards.erase(h)
-		h.queue_free()
-		c.erase("hazard")
-		c["hold_at"] = ship.magnets[i].global_position
-		c["stopped"] = true
-		c["rewind"] = -Requisition.BrindleBreach.BREAK_HOLD
-		ship.set_magnet(i, c.hold_at, 0.0)
+		_stop_crane(i, Requisition.BrindleBreach.BREAK_HOLD)
+
+
+# An arm drops its mark, stands for `hold` seconds and goes back.
+func _stop_crane(i: int, hold: float) -> void:
+	var c: Dictionary = _cranes[i]
+	var h = c.get("hazard")
+	if not is_instance_valid(h) or h.is_done():
+		return
+	h.state = Hazard.DONE
+	h.visible = false
+	hazards.erase(h)
+	h.queue_free()
+	c.erase("hazard")
+	c["hold_at"] = ship.magnets[i].global_position
+	c["stopped"] = true
+	c["rewind"] = -hold
+	ship.set_magnet(i, c.hold_at, 0.0)
 
 
 func _step_cranes(delta: float, ball: Vector3) -> void:
@@ -910,8 +918,29 @@ func _machine_hit(part: String, done: bool) -> void:
 		_publish_posture(before)
 
 
+# One mistake costs one blow. Then he spares the ball for a while, whatever of his still burns, swings or flies.
 func _marked_hit(source: String) -> bool:
-	return ctx.run.big_hit(source, ChallengeDials.damage("brindle", 1.0, phase))
+	if spares() or not ctx.run.big_hit(source, ChallengeDials.damage("brindle", 1.0, phase)):
+		return false
+	_hit_at = clock
+	# A hit that took the last health has ended the fight already.
+	if ctx.flow.in_play() and is_instance_valid(ship):
+		_hold_back()
+	return true
+
+
+func spares() -> bool:
+	return clock < _hit_at + DamageRule.BOSS_SPARES_S
+
+
+# The other arm is taken back while it still winds up, and nothing new is marked that would land too soon.
+func _hold_back() -> void:
+	var until := _hit_at + DamageRule.BOSS_SPARES_S
+	for i in 2:
+		var h = _cranes[i].get("hazard")
+		if is_instance_valid(h) and h.state == Hazard.WARN and clock + h.seconds_until_live() < until:
+			_stop_crane(i, 0.0)
+	_next_attack = maxf(_next_attack, until - (Rules.CRANE_WARN if phase == 1 else Rules.SLAG_WARN))
 
 
 # The ball's speed as far as it is the player's doing. What his own blow sends rolling knocks no load loose
@@ -1258,7 +1287,7 @@ func _step_furnace(delta: float) -> void:
 func _step_crates(delta: float) -> void:
 	for at in works.toss.step(delta):
 		_crate_down(at)
-	if _in_transition() or not works.toss.due(clock) or _burns_at(clock + Toss.WARN):
+	if _in_transition() or not works.toss.due(clock) or _burns_at(clock + Toss.WARN) or clock + Toss.WARN < _hit_at + DamageRule.BOSS_SPARES_S:
 		return
 	works.toss.forget()
 	var spot := _crate_spot(Toss.WARN)
