@@ -53,7 +53,6 @@ func _all() -> void:
 	await _rings_meanwhile(60)
 	var two := await _into(60, false, "bursts", "beside", 0.0, BURST_AT_M, true)
 	_t.check("two that burst on one press strike each beside them once", two.bursts == [true, true] and two.strikes.max() == 1, str(two))
-	_game.combat.machine_throw.style = Callable()
 	MusicBeat.heard = Callable()
 
 
@@ -87,10 +86,15 @@ func _flies() -> bool:
 	return throws.flying(0) != null or throws.sent.any(func(hulk: Dictionary) -> bool: return hulk.has("thrown"))
 
 
+# The game itself asks the pilot who plays how they throw.
+func _play_as(style: String) -> void:
+	_game.run.class_def = ClassDef.by_id("demolitions_caster" if style == "bursts" and not T.plant_active("--plant-no-burst") else "pylon_engineer")
+
+
 # One throw on the beat, and a second press `since` a beat once it has flown `far`. Which of PLACES it hits, and what else came of it.
 func _into(hz: int, weak: bool, style: String, stand: String, since: float, far := BURST_AT_M, two := false) -> Dictionary:
 	var throws: RefCounted = _game.combat.machine_throw
-	throws.style = func() -> String: return "" if T.plant_active("--plant-no-burst") else style
+	_play_as(style)
 	_hold([])
 	# The last shot of the play before would go off in this one.
 	_game.combat.sticky.clear()
@@ -163,7 +167,7 @@ func _struck_of(ids: Array[int]) -> Array:
 # While one flies, the ball rams another one. Both it and one that only stands there are in reach of the burst.
 func _rings_meanwhile(hz: int) -> void:
 	var throws: RefCounted = _game.combat.machine_throw
-	throws.style = func() -> String: return "bursts"
+	_play_as("bursts")
 	_hold([])
 	_game.combat.sticky.clear()
 	_since_beat = 0.0

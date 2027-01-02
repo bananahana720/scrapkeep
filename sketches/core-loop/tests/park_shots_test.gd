@@ -1,5 +1,7 @@
 # smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
 extends SceneTree
+# guards: src/combat/combat.gd thrown_flown
+# guards: src/combat/machine_throw.gd flown
 
 # A park that plays as a pinball table (docs/DESIGN.md, "The park as a table"). The rules alone: a chain grows by
 # different shots only, pays only for machines beaten in it, starts a mode at three shots and a peak at six machines.
@@ -8,6 +10,7 @@ extends SceneTree
 # Evidence limit: whether the lights can be read and whether it is fun is for a drawn run and a player.
 
 const Game := preload("res://src/game.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Director := preload("res://src/world/director.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Horde := preload("res://src/world/horde.gd")
@@ -230,6 +233,8 @@ func _in_park() -> void:
 	var cogs: int = build.call(&"give_cogs", shot.at, TableRules.SHOT_PAY * 15.0)
 	_ok = t.check("five shots pay about 45 cogs here", absi(cogs - 45) <= 1, "%d" % cogs)
 	_paid = table.rules.end()
+	await _throws_a_live_one(table)
+	_paid = table.rules.end()
 	_ok = table.rules.shoot(shot.id) and table.rules.shoot(other.id)
 	g.ctx.calm = false
 	for _i in 3:
@@ -251,6 +256,36 @@ func _in_park() -> void:
 	var bare := await _roll_through(shot.at, 30.0)
 	_ok = t.check("the ball rolls on as it does without a table", kept.is_equal_approx(bare), "%s against %s" % [kept, bare])
 	g.free()
+
+
+# The whole way: the ball has a live machine, the player looks at a shot and presses, and what flies through makes it.
+# Until then the ball is far too slow to make one itself.
+func _throws_a_live_one(table: ParkTable) -> void:
+	var shot := table.shots()[3]
+	var combat: Node = g.ctx.spawner
+	var throws: RefCounted = combat.get(&"machine_throw")
+	var from := shot.at + Vector3.LEFT * (ParkTable.REACH_M + 8.0)
+	from.y = float(_ground().call(&"height", from.x, from.z)) + 1.2
+	var hands: Intent.Scripted = g.player.source
+	var ball: PlayerBall = g.player
+	ball.reset_to(from, Vector3.RIGHT * 4.0)
+	var camera: ChaseCamera = g.camera
+	camera.snap(Vector3.RIGHT)
+	var machine: Node3D = combat.call(&"spawn_enemy", "chaser", from + Vector3.RIGHT * 3.0)
+	machine.set(&"max_hp", 1000.0)
+	machine.set(&"hp", 1000.0)
+	await physics_frame
+	told.clear()
+	throws.call(&"rammed", machine)
+	for _i in 15:
+		await physics_frame
+	_ok = t.eq("a machine that only rides before the ball makes no shot", told, [])
+	hands.press = {"fire_pressed": true}
+	for _i in 60:
+		await physics_frame
+	_ok = t.eq("a live machine that the player throws through makes the shot", told, [[shot.id, 1]])
+	if is_instance_valid(machine):
+		machine.queue_free()
 
 
 # A geyser that is a shot throws the ball for seconds. The chain still has its time when the ball comes down.

@@ -1,15 +1,19 @@
 extends SceneTree
 # smoke: fixed-fps=90 timeout=300s
+# PLANT --plant-slowed -> [pit_jaw takes no speed from a ball at 12 m/s]: every machine halves the ball's speed
 
 # Rolls the ball through the middle of each machine's own attack: standing, at 12 and at 25 m/s,
 # and next to it the same roll with nobody there. Prints one row per roll.
-# A second table lets the machine aim for itself at a ball rolling past.
-# FREE lists the kinds that must leave the ball's speed and line alone.
+# Every kind must leave the ball's speed and line alone, but the NOWHERE ones: they still hold a ball, and no world has
+# them (roster.gd, "world": 0). One that gets a world leaves that list, and then has to let the ball roll.
+# Of those five it only asks that they attack. With "table" after "--" it rolls the ball through them as well, and then
+# prints a second table: each machine aims for itself at a ball rolling past. Neither judges anything, and both take minutes.
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -17,9 +21,9 @@ const T := preload("res://tests/support/t.gd")
 const KINDS := {
 	"pit_jaw": {"beside": 8.0},
 	"mag_trapper": {"beside": 12.0},
-	"hooker": {"beside": 13.0},
-	"winch_drone": {"beside": 10.0},
-	"anchor_crew": {"beside": 10.0},
+	"hooker": {"beside": 13.0, "cable": true},
+	"winch_drone": {"beside": 10.0, "cable": true},
+	"anchor_crew": {"beside": 10.0, "cable": true},
 	"ramp_flipper": {"beside": 10.0},
 	"boom_tender": {"beside": 5.0},
 	"netcaster": {"beside": 12.0, "height": 5.0},
@@ -28,7 +32,7 @@ const KINDS := {
 	"catch_trap": {"beside": 10.0},
 	"swatter": {"beside": 5.0},
 }
-const FREE := ["pit_jaw", "hooker", "winch_drone", "anchor_crew", "mag_trapper", "ramp_flipper", "boom_tender"]
+const NOWHERE := ["netcaster", "bola_thrower", "gyro_jammer", "catch_trap", "swatter"]
 const SPEEDS := [0.0, 12.0, 25.0]
 const PASSING := [4.0, 8.0, 12.0, 25.0]
 const MIDDLE := Vector2(0.0, -40.0)
@@ -50,6 +54,17 @@ var t := T.new("ball_never_held_test")
 var game
 var hz := 90
 var hurt := 0.0
+
+
+# The machines this run judges: those without a cable. ball_never_held_cable_test.gd takes all the others, so that
+# neither takes long.
+func _kinds() -> Array:
+	return KINDS.keys().filter(func(kind: String) -> bool: return not _in_second_half(kind))
+
+
+func _in_second_half(kind: String) -> bool:
+	var row: Dictionary = KINDS[kind]
+	return row.has("cable") or kind in NOWHERE
 
 
 func _initialize() -> void:
@@ -111,25 +126,38 @@ func _launch(speed: float, high: float) -> void:
 		game.player.reset_to(_ground(MIDDLE.x - speed * RUN_UP_S, MIDDLE.y, high), Vector3(speed, rise, 0.0))
 
 
-func _roll(kind: String, speed: float, high := 0.0) -> Dictionary:
+# The machine, once it attacks the ball that stands in front of it. Null if it never does.
+func _attacker(kind: String) -> Variant:
 	await _clear()
 	game.player.reset_to(_ground(MIDDLE.x, MIDDLE.y))
 	await _frames(roundi(hz * 0.4))
-	var unit = null
+	if kind == "nobody":
+		return null
+	var unit = _spawn(kind, MIDDLE.x)
+	await _frames(2)
+	unit.hp = 100000.0
+	game.ctx.calm = false
+	var waited := 0
+	while unit.phase == unit.Phase.ROAM and waited < hz * WAIT_S:
+		unit.prime_attack()
+		await physics_frame
+		waited += 1
+	return unit if unit.phase != unit.Phase.ROAM else null
+
+
+@warning_ignore_start("unsafe_method_access")
+func _halve_speed() -> void:
+	game.player.reset_to(game.player.ball_position(), game.player.planar_velocity() * 0.5)
+@warning_ignore_restore("unsafe_method_access")
+
+
+func _roll(kind: String, speed: float, high := 0.0) -> Dictionary:
+	var unit: Node3D = await _attacker(kind)
 	var lead := RUN_UP_S
 	if kind != "nobody":
-		unit = _spawn(kind, MIDDLE.x)
-		await _frames(2)
-		unit.hp = 100000.0
-		game.ctx.calm = false
-		var waited := 0
-		while unit.phase == unit.Phase.ROAM and waited < hz * WAIT_S:
-			unit.prime_attack()
-			await physics_frame
-			waited += 1
-		if unit.phase == unit.Phase.ROAM:
+		if unit == null:
 			return {}
-		lead = unit.attack_lead(game.player.ball_position() - unit.global_position)
+		lead = unit.call(&"attack_lead", game.player.ball_position() - unit.global_position)
 	var ticks := 0
 	while ticks < roundi((lead - RUN_UP_S) * hz):
 		await physics_frame
@@ -139,8 +167,10 @@ func _roll(kind: String, speed: float, high := 0.0) -> Dictionary:
 	var out := {"before": game.player.planar_velocity().length(), "held": 0.0, "hurt": 0.0, "rise": 0.0, "low": INF, "caught": 0}
 	var floor_y: float = game.player.ball_position().y
 	var line_after := Vector3.ZERO
-	for tick in roundi(WATCH_S * hz):
+	for tick in roundi((WATCH_S if unit != null else BEFORE_S + AFTER_S) * hz):
 		await physics_frame
+		if unit != null and tick == roundi(BEFORE_S * hz) and T.plant_active("--plant-slowed"):
+			_halve_speed()
 		var velocity: Vector3 = game.player.planar_velocity()
 		var since := float(tick + 1) / hz - BEFORE_S
 		if unit != null and is_instance_valid(unit) and game.combat.fleet.holds.held(unit):
@@ -153,7 +183,7 @@ func _roll(kind: String, speed: float, high := 0.0) -> Dictionary:
 	out["line"] = line_after
 	out["hurt"] = hurt
 	if unit != null and is_instance_valid(unit):
-		out["caught"] = unit.caught
+		out["caught"] = unit.get(&"caught")
 	return out
 
 
@@ -163,10 +193,20 @@ func _turned(row: Dictionary, bare: Dictionary) -> float:
 	return rad_to_deg(line.angle_to(straight)) if line.length() > 0.5 and straight.length() > 0.5 else 0.0
 
 
+func _holders_stand_nowhere() -> void:
+	for kind: String in Roster.ROWS:
+		var row: Dictionary = Roster.ROWS[kind]
+		if row.get("holds", false):
+			var _ok := t.check("%s can hold a ball, so no world has it" % kind, int(row["world"]) == 0, "world %s" % row["world"])
+
+
 func _through_the_middle() -> void:
 	print("held | kind | ball m/s | caught | held s | speed 0.2 s before | speed 1 s after | same roll, nobody there | lowest | turned deg | up m | hurt")
 	var alone := {}
-	for kind in KINDS:
+	for kind: String in _kinds():
+		if kind in NOWHERE and not T.plays("table", false):
+			var _ok := t.check("%s attacks a ball in front of it" % kind, await _attacker(kind) != null, "within %.0f s" % WAIT_S)
+			continue
 		var high := float(KINDS[kind].get("height", 0.0))
 		for speed in SPEEDS:
 			var roll := [speed, high]
@@ -180,7 +220,7 @@ func _through_the_middle() -> void:
 			var turned := _turned(row, bare)
 			print("held | %s | %.0f | %d | %.2f | %.1f | %.1f | %.1f | %.1f | %.0f | %.1f | %.0f" % [kind, speed, row["caught"], row["held"],
 				row["before"], row["after"], bare["after"], row["low"], turned, row["rise"], row["hurt"]])
-			if not kind in FREE:
+			if kind in NOWHERE:
 				continue
 			t.check("%s never holds a ball at %.0f m/s" % [kind, speed], row["caught"] == 0 and row["held"] == 0.0, "%d times, %.2f s" % [row["caught"], row["held"]])
 			if speed > 0.0:
@@ -190,7 +230,7 @@ func _through_the_middle() -> void:
 
 func _rolling_past() -> void:
 	print("past | kind | ball m/s | attacks | ball from the middle of the mark when it strikes, m | caught | held s | hurt")
-	for kind in KINDS:
+	for kind: String in _kinds():
 		for speed in PASSING:
 			await _clear()
 			var unit = _spawn(kind, MIDDLE.x)
@@ -218,9 +258,11 @@ func _rolling_past() -> void:
 
 
 func _run() -> void:
+	_holders_stand_nowhere()
 	await _boot()
 	await _through_the_middle()
-	await _rolling_past()
+	if T.plays("table", false):
+		await _rolling_past()
 	await _clear()
 	game.free()
 	SimClock.ticks = false

@@ -1,13 +1,17 @@
 # smoke: solo (a fresh process loads the game in steps)
 extends SceneTree
 
+# guards: src/presentation/audio.gd setup beat_now
 # PLANT --plant-early -> [it says 1 only when the park stands]
+# PLANT --plant-band-unheard -> [the fight hears the band]: the sound service never answers for the beat
 
 const Game := preload("res://src/game.gd")
+const MusicBeat := preload("res://src/core/music_beat.gd")
 const T := preload("res://tests/support/t.gd")
 const FRAMES_MAX := 6000
 # A launch takes two seconds.
 const LAUNCH_TICKS := 120
+const BEAT_TICKS := 120
 
 var t := T.new("first_park_test")
 
@@ -69,5 +73,33 @@ func _run() -> void:
 		ticks += 1
 	t.check("a launch after it hands over the ball", ticks < LAUNCH_TICKS, "%d ticks" % ticks)
 	t.eq("and it still says 1", game.first_park().state, &"ready")
+	await _band_leads_the_fight(game.presentation.audio)
 	game.free()
 	quit(t.verdict())
+
+
+# The music a player hears is what the fight keeps time by: presses are on the beat of the band, and machines wait for it.
+# Every other beat test hands MusicBeat a clock of its own, so none of them notices when the band is not connected.
+# This game was started as a player's is, not in test mode, and nothing is touched between the band and the fight.
+func _band_leads_the_fight(audio: Node) -> void:
+	audio.call(&"bake_now")
+	if T.plant_active("--plant-band-unheard"):
+		MusicBeat.heard = Callable()
+	for i in BEAT_TICKS:
+		await physics_frame
+		if MusicBeat.now() != Vector2.ZERO:
+			break
+	var _heard := t.check("the fight hears the band", MusicBeat.now() != Vector2.ZERO, str(MusicBeat.now()))
+	var early := 0
+	var off := 0
+	var differs := 0
+	for i in BEAT_TICKS:
+		await physics_frame
+		var since_beat: float = audio.call(&"beat_offset_s")
+		var on := absf(since_beat) <= MusicBeat.window()
+		differs += int(on != MusicBeat.on_time())
+		early += int(on)
+		off += int(not on)
+	var _judged := t.check("a press is on time exactly when the band is on its beat", differs == 0 and early > 0 and off > 0,
+		"%d steps on the beat, %d off it, %d judged otherwise" % [early, off, differs])
+	var _waits := t.check("machines wait for the beat", MusicBeat.leads_blows())
