@@ -1598,7 +1598,7 @@
     "sketches/core-loop/src/presentation/world_fx/world_fx.gd": 17,
     "sketches/core-loop/src/presentation/world_look.gd": 24,
     "sketches/core-loop/src/presentation/world3_scenes.gd": 7,
-    "sketches/core-loop/src/ui/ability_bar.gd": 8,
+    "sketches/core-loop/src/ui/ability_bar.gd": 7,
     "sketches/core-loop/src/ui/ability_slots.gd": 22,
     "sketches/core-loop/src/ui/achievements_page.gd": 10,
     "sketches/core-loop/src/ui/aim_reticle.gd": 2,

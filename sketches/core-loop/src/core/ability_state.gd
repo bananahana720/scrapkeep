@@ -31,7 +31,7 @@ const COOLDOWN_FLOOR := 0.4
 # A good blow (combat.gd _good_blow) or a blow left at the last moment takes this long off every move in REFUND_SLOTS
 # that waits. Being hit gives nothing: the ball strikes back for that.
 const GIVEN_BACK_S := 1.0
-# Half of every wait stands, whatever the ball does.
+# Of every wait these blows take at most this share.
 const REFUND_CYCLE_SHARE := 0.5
 const REFUND_SLOTS := [MOVEMENT, LINE]
 const REFUND_KIND := "cooldown_refunded"
@@ -402,6 +402,11 @@ func refund(name: String, seconds: float) -> void:
 	_recharge(_slots[name], seconds)
 
 
+func waits(name: String) -> bool:
+	var s: Slot = _slots[name]
+	return s.charges < s.max_charges
+
+
 # Returns how many seconds came off all waits together.
 func give_back() -> float:
 	var given := 0.0
@@ -413,7 +418,7 @@ func give_back() -> float:
 func _give_back(name: String) -> float:
 	var s: Slot = _slots[name]
 	var cd := cooldown_of(name)
-	if cd <= 0.0 or s.charges >= s.max_charges or ABILITIES.get(s.id, {}).has("pressure"):
+	if cd <= 0.0 or not waits(name) or ABILITIES.get(s.id, {}).has("pressure"):
 		return 0.0
 	var seconds := minf(minf(GIVEN_BACK_S, cd * REFUND_CYCLE_SHARE - s.cycle_refunded), cd - s.recharge)
 	if seconds <= RUN_EPSILON:
@@ -432,6 +437,7 @@ func drain_refunds() -> Array:
 
 
 func refill() -> void:
+	_refunds = []
 	casting = UNSTARTED
 	cast_left = 0.0
 	_cast_done = UNSTARTED

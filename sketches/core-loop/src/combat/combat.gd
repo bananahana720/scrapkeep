@@ -496,6 +496,8 @@ var _hit_body: Node = null
 # The blow comes from a horde's leader: speed is no armour against it.
 var _hit_heavy := false
 var last_impact := {}
+# The tick of the last one: all that a slam strikes, it strikes in one.
+var _time_given_at := -1
 var _cloud := {}
 var _sentry := {}
 var _pulse_left := 0.0
@@ -1294,7 +1296,7 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 	if _by_hand:
 		_strike_back(enemy, kind, String(hit["cls"]), force)
 		var result: Dictionary = hit["result"]
-		if bool(result["full"]) and _good_blow(kind, String(hit["cls"]), force):
+		if bool(result["full"]) and kind in CONTACT_KINDS and _good_blow(kind, String(hit["cls"]), force):
 			_give_time_back(struck_at)
 	_by_hand = outer
 	if live_jumps > 0:
@@ -1315,11 +1317,15 @@ func _on_near_miss(_kind: String, at: Vector3) -> void:
 	_give_time_back(at)
 
 
-# What keeps the ball in the fight brings its next move closer.
+# What keeps the ball in the fight brings its next move closer. One blow pays once, however many machines it strikes.
 func _give_time_back(at: Vector3) -> void:
+	var tick := Engine.get_physics_frames()
+	if tick == _time_given_at:
+		return
 	var player: PlayerBall = ctx.player
 	var abilities: AbilityState = player.abilities
 	if abilities.give_back() > 0.0:
+		_time_given_at = tick
 		_discover("time_back", at)
 
 

@@ -1,6 +1,7 @@
 # PLANT --plant-missing-card -> [pilot trade-offs]
 extends SceneTree
 
+const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -69,7 +70,7 @@ const EXPECTED_LAYERS := {
 	# 2026-11-24 W46 E2-09: Brass Drum and Heavy Breech are pure-data pattern items (local).
 	"brass_drum": "local", "heavy_breech": "local",
 }
-const FIXED_CHECKS := 29
+const FIXED_CHECKS := 30
 const FITTED_PARTS := ["hot_rivets", "hot_rivets", "slag_rounds", "rivet_plating", "quick_spool",
 	"crush_guard", "cap_relay", "cap_relay", "cap_relay", "cap_relay", "magnet_spool", "cross_split"]
 
@@ -444,7 +445,7 @@ func _check_tree() -> void:
 
 func _check_refunds() -> void:
 	var abilities: AbilityState = _game.player.abilities
-	var bar = _game.hud.ability_bar
+	var bar: AbilityBar = _game.hud.ability_bar
 	abilities.refill()
 	var slot := "line"
 	var _spent := abilities.spend(slot)
@@ -462,7 +463,12 @@ func _check_refunds() -> void:
 	bar.cooldown_refunded({"kind": "cooldown_refunded", "slot": slot})
 	bar.step(0.0)
 	var first: int = bar.refund_flash_count()
+	bar.cooldown_refunded({"kind": "cooldown_refunded", "slot": slot})
 	bar.step(bar.GIVEN_S + 0.001)
-	_report("batched refunds each flash", first == once + 1 and bar.refund_flash_count() == once + 2,
-		"two records play two successive flashes")
+	_report("two at once flash once, one that comes meanwhile after it", first == once + 1 and bar.refund_flash_count() == once + 2,
+		"%d, then %d" % [first - once, bar.refund_flash_count() - first])
+	bar.cooldown_refunded({"kind": "cooldown_refunded", "slot": slot})
+	abilities.refill()
+	bar.step(bar.GIVEN_S + 0.001)
+	_report("a tool that is there does not flash any more", bar.refund_flash_count() == once + 2, "the wait was over")
 	_completed += 1

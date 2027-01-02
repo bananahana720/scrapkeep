@@ -463,7 +463,8 @@ func cooldown_refunded(record: Dictionary) -> void:
 	var slot := String(record.get("slot", ""))
 	if not slots.any(func(entry): return slot_name(entry) == slot):
 		return
-	_refund_pending[slot] = int(_refund_pending.get(slot, 0)) + 1
+	# One at a time: what comes while it burns plays once more after it.
+	_refund_pending[slot] = true
 
 
 func refund_flash_count() -> int:
@@ -478,23 +479,24 @@ func _step_refunds(delta: float) -> void:
 	var was_flashing := not _refund_flashes.is_empty()
 	var game = _hud_game()
 	var player = game.get("player") if game != null else null
-	var abilities = player.get("abilities") if player != null else null
+	var abilities: AbilityState = player.get("abilities") if player != null else null
 	if abilities != null:
-		for record in abilities.drain_refunds():
+		for record: Dictionary in abilities.drain_refunds():
 			cooldown_refunded(record)
 	for slot in _refund_flashes.keys():
 		_refund_flashes[slot] = maxf(0.0, float(_refund_flashes[slot]) - delta)
 		if _refund_flashes[slot] <= 0.0:
 			_refund_flashes.erase(slot)
-	for slot in _refund_pending.keys():
+	for slot: String in _refund_pending.keys():
+		if abilities != null and not abilities.waits(slot):
+			var _dropped := _refund_pending.erase(slot)
+			continue
 		if refund_flash_left(slot) > 0.0:
 			continue
 		_refund_flashes[slot] = GIVEN_S
 		_ring_given(slot)
 		_refund_count += 1
-		_refund_pending[slot] -= 1
-		if _refund_pending[slot] <= 0:
-			_refund_pending.erase(slot)
+		var _played := _refund_pending.erase(slot)
 	if not _refund_flashes.is_empty() or was_flashing:
 		queue_redraw()
 
