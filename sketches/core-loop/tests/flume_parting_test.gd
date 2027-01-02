@@ -158,7 +158,7 @@ func _hold(phase: int) -> void:
 			if at.distance_to(from) > reach - 0.4:
 				break
 			core = maxf(core, corners[i].distance_to(corners[i + 1]) / most)
-			if knots.size() > hz / 5:
+			if knots.size() > hz * 0.2:
 				bent = maxf(bent, at.distance_to(Geometry3D.get_closest_point_to_segment(at, from, shown.collar_at())))
 		short_of = ((corners[thickest] + corners[thickest + 1]) * 0.5).distance_to(shown.collar_at())
 	t.eq(case + ": the line parts in the end", p.kit.line_end, "vent")

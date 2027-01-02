@@ -1219,7 +1219,8 @@ func _draw_fuse(mesh: ImmediateMesh, points: Array[Vector3], fuse) -> void:
 	var reach := minf(BRIDLE_REACH, cable_origin.distance_to(cable_tip) * 0.5)
 	_collar_at = _share_at(points, reach)
 	_collar_step = _share_at(points, reach + KNOT_STEP_M) - _collar_at
-	var calm := minf(fuse.parting() * 4.0, 1.0)
+	var parting: float = fuse.parting()
+	var calm := minf(parting * 4.0, 1.0)
 	for i in range(1, points.size() - 1):
 		var t := float(i) / (points.size() - 1)
 		if fuse.ready():
@@ -1228,7 +1229,7 @@ func _draw_fuse(mesh: ImmediateMesh, points: Array[Vector3], fuse) -> void:
 		elif not fuse.taut:
 			points[i].y -= 1.7 * sin(t * PI)
 	var thickness: float = TAUT_RADIUS if fuse.taut or fuse.ready() else SLACK_RADIUS
-	_knot_at = _knot_place(points, fuse.parting())
+	_knot_at = _knot_place(points, parting)
 	_ribbon_points(mesh, points if _knot_at < 0.0 else _smooth(points), thickness, _cable_ink, Color.WHITE, fuse.heat, _knot_at)
 
 
