@@ -204,6 +204,13 @@ func _trade() -> void:
 	var words := " ".join(prompt.drawn_words())
 	_t.check("the trade shows a price, grade and no surprise item", "−25" in words and "Part" in words and "arc" not in words
 		and prompt.trade_grade() == 3 and prompt.sign_margin() > 0.0)
+	@warning_ignore("return_value_discarded")
+	_t.check("a price that grows back says nothing of the most the hull can hold", not "max" in words, words)
+	offer["marks"] = true
+	prompt.set_trade(offer, "blood_counter")
+	words = " ".join(prompt.drawn_words())
+	@warning_ignore("return_value_discarded")
+	_t.check("a price that stays says so before it is paid", "−25 max" in words, words)
 	prompt.set_interact("obj_gate", "Need 35 HP", "", -1.0)
 	_t.eq("a refusal replaces the trade", prompt.shown_lines(), PackedStringArray(["Need 35 HP"]))
 	prompt.free()

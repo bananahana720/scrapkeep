@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
@@ -9,8 +10,8 @@ const Interactables := preload("res://src/world/interactables.gd")
 
 # Marked hull (docs/systems-audit/feature-fit.md, new mechanic 1), in the running game as Rivet
 # in calm:
-#   - flag off: a health price marks nothing, and the offer reads as before;
-#   - flag on: the device reads `--marked-hull=on`, the price says "max HP", paying lowers max
+#   - with --marked-hull=off a health price marks nothing, and the offer reads as before;
+#   - in every other start the offer says "Weld", paying lowers max
 #     hull by the price, regen fills only to the mark, and the build sheet keeps the mark when it
 #     re-applies;
 #   - the HUD's hull bar spans the unmarked max and caps at the mark (gauge set_cap);
@@ -68,12 +69,13 @@ func _full(run) -> void:
 
 func _run_checks() -> void:
 	var run = _game.run
-	var tuning = _game.tuning
+	var tuning: Tuning = _game.tuning
 	_full(run)
 	var unmarked: float = run.max_hp
 
-	# Flag off: today's price.
-	_check("flag default", tuning.option("marked_hull") == "off", "marked_hull defaults off")
+	# On in every start: the way to the older price, and back.
+	_check("flag default", tuning.option("marked_hull") == "on", "marked_hull is on without a flag")
+	var _applied := tuning.apply_args(PackedStringArray(["--marked-hull=off"]), "launch")
 	var plain: Dictionary = StakeDevices.make_offer("blood_shrine", 2, "health", run, _rng())
 	StakeDevices.take(plain, run, Vector3.ZERO)
 	_check("off marks nothing", is_equal_approx(run.max_hp, unmarked) and HullMark.held(run) == 0.0 and not run.trade_memory.has(HullMark.KEY),
@@ -82,7 +84,7 @@ func _run_checks() -> void:
 	_full(run)
 
 	# Flag on: the offer marks, says so, and the payment lowers max hull.
-	tuning.apply_args(PackedStringArray(["--marked-hull=on"]), "launch")
+	_applied = tuning.apply_args(PackedStringArray(["--marked-hull=on"]), "launch")
 	_check("flag on", tuning.option("marked_hull") == "on", "--marked-hull=on applies")
 	var o: Dictionary = StakeDevices.make_offer("trade_chest", 1, "health", run, _rng(), tuning.option("marked_hull") == "on")
 	var cost := float(o["cost"])

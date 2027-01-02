@@ -62,7 +62,7 @@ const SPECS := [
 	{"key": "grip", "label": "Wall grip", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
 	{"key": "steer_at_speed", "label": "Steer at speed", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
 	{"key": "steer_look", "label": "Steer by look (W alone)", "min": 0.0, "max": 1.0, "step": 0.05, "value": 1.0},
-	{"key": "marked_hull", "label": "Marked hull", "min": 0.0, "max": 1.0, "step": 1.0, "value": 0.0, "options": ["off", "on"]},
+	{"key": "marked_hull", "label": "Marked hull", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
 	{"key": "shot_bits_live", "label": "Live shot bits", "min": 0.0, "max": 31.0, "step": 1.0, "value": 31.0},
 	{"key": "final_world", "label": "Run ends after", "min": 0.0, "max": 1.0, "step": 1.0, "value": 0.0, "options": ["last", "1"]},
 ]
@@ -193,9 +193,6 @@ const FLAGS := {
 }
 
 
-const SITTING_SET := {"heat": "on", "overtime": "on", "marked-hull": "on"}
-
-
 func apply_args(args: PackedStringArray, when := "") -> Dictionary:
 	var applied := {}
 	for arg in args:
@@ -218,10 +215,6 @@ func apply_args(args: PackedStringArray, when := "") -> Dictionary:
 			set_value(row[0], float(value))
 			_launch[row[0]] = _values[row[0]]
 			applied[flag] = value
-	if String(applied.get("profile", "")) in ["sitting", "sitting-earned"]:
-		for flag in SITTING_SET:
-			if not applied.has(flag) and set_option(FLAGS[flag][0], SITTING_SET[flag]):
-				_launch[FLAGS[flag][0]] = _values[FLAGS[flag][0]]
 	return applied
 
 
