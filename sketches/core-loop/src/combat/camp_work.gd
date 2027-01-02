@@ -6,7 +6,6 @@ extends Node3D
 const Acts := preload("res://src/combat/camp_acts.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
-const Enemy := preload("res://src/combat/enemy.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const GroundBlot := preload("res://src/combat/ground_blot.gd")
@@ -318,15 +317,15 @@ func _add_sound(trade: String) -> void:
 	add_child(_sound)
 
 
-func _join(enemy: Enemy, stage: Dictionary, track, stands: bool, offset: Vector3, alert: float) -> void:
+func _join(enemy, stage: Dictionary, track, stands: bool, offset: Vector3, alert: float) -> void:
 	_pack.append({"enemy": enemy, "stage": stage, "track": track, "stands": stands, "offset": offset, "alert": alert,
 		"cause": "", "tell": INF, "woken": -1.0, "yaw": 0.0, "tumbles": false, "spills": false, "seat": _pack.size(), "from": enemy.global_position,
-		"front": enemy.front_yaw(),
+		"front": 0.0,
 		# A body longer than the act was made for keeps its nose out of what it works at.
 		"stands_off": Roster.row(enemy.kind).get("work", {}).get("stands_off_m", 0.0)})
 	if not stands and not stage.has("lead"):
 		stage.lead = _pack[-1]
-	enemy.start_work(self)
+	_pack[-1].front = enemy.start_work(self)
 
 
 func _place(prop: Dictionary, stage: Dictionary) -> void:

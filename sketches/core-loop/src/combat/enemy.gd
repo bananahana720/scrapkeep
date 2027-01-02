@@ -2132,12 +2132,14 @@ func front_yaw() -> float:
 	return 0.0
 
 
-func start_work(scene: CampWork) -> void:
+# Gives back its front_yaw().
+func start_work(scene: CampWork) -> float:
 	_work = scene
 	_refresh_priority()
 	soa_dirty = true
 	set_lod_tier(LodTier.NEAR)
 	_sync_step_rate()
+	return front_yaw()
 
 
 func at_work() -> bool:
