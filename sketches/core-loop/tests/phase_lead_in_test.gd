@@ -11,13 +11,13 @@ const LeadIn := preload("res://tests/support/lead_in_packs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A fight pack's written build plays once a fight attempt, when the fight arrives and when a harder
-# phase does, and then the pack drops into its loop: a boss arena entered for the first time, a
+# phase does, and then the pack drops into its loop: a boss arena entered, for the first time or on a retry, a
 # miniboss's tune at its spawn, a Champion joining, and each harder phase. A build that plays starts
 # on the playing band's next bar, and the band's bar and beat lines, the on-beat reading among them,
 # sit on the music's own through the build and after it loops. The last phase plays no canned riser
 # over a pack that brings its own build, and the phase-change hit stays on the bar the pack starts,
 # not the drop. The cue log names the frame the loop body starts on. Every other start comes in on
-# the loop body: a retried arena, a retried stage's miniboss and Champion, a radio let go, a phase
+# the loop body: a retried stage's miniboss and Champion, a radio let go, a phase
 # that names the pack already playing, a pause, a miniboss moment coming back after another, and a
 # phase whose pack already played its build this attempt (phase 4 after a cannon ultimate stopped
 # the band in phase 3). A miniboss's harder pack is read ahead when the miniboss arrives, so its
@@ -166,10 +166,12 @@ func _brindle(hz: int) -> void:
 	_on_loop_body("%d Hz: phase 4 after a cannon ultimate stopped the band comes in on the finale's loop body, with no riser" % hz, FINAL, heard,
 		stopped and cues.filter(func(c): return c[1] == "hype_drop").is_empty())
 
+	mark = _audio.cue_log_total
 	game.flow.retry_stage()
 	_audio.advance_music(0)
-	heard = _listen(frame, _pass_s(OPENING))
-	_on_loop_body("%d Hz: a retried arena starts the opening pack on its loop body" % hz, OPENING, heard)
+	cues = _audio.cues_since(mark)
+	heard = _listen(frame, _arrival_s(OPENING))
+	_arrives("%d Hz: a retried arena" % hz, OPENING, cues, -1, heard, "boss_arena_entered")
 	next = _next_bar()
 	mark = _audio.cue_log_total
 	game.boss.jump_to_phase(2)

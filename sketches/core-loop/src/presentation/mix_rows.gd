@@ -31,9 +31,11 @@ const MASTER_CEILING_DB := -1.5
 #                 ball's own weapon fires and for `gun_s` after its last shot; anywhere else the lane changes nothing
 #   music_gap     the room for warnings in a fight: the music is this much lower between these two Hz, and as it was
 #                 beside them. In FIGHT_STATES only, over the times of `rest`. While the warning of an attack sounds it is `warned_db`, in a fight or not:
-#                 there in `open_s`, held for `hold_s` from the last warning's start, gone again after `back_s`
+#                 there in `open_s`, held for `hold_s` from the last warning's start, gone again after `back_s`. A fight with a
+#                 tune of its own (OWN_TUNE) leaves `own_db` in place of `db`: its tune is whole until a warning sounds
 #   warn, shots   with it, warnings and what a shot hits leave the lows to the bass and the ball's own hits: how much
 #                 below which `hz`. Without a row for shots their hits are in the lane of the ball's
+const OWN_TUNE := ["miniboss", "boss_1", "boss_2", "boss_3", "boss_4"]
 const FIGHT_MIXES := {
 	"old": {
 		"master_comp": {"threshold_db": -14.0, "ratio": 2.5, "attack_us": 8000.0, "release_ms": 200.0, "gain_db": 0.0},
@@ -49,7 +51,7 @@ const FIGHT_MIXES := {
 			"drums": {"bus": "AceDrums", "hz": 300.0, "share": 0.5}},
 		"rest": {"in_s": 1.0, "out_s": 2.0, "gun_s": 1.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 9.0},
 			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}},
-		"music_gap": {"from_hz": 800.0, "to_hz": 6000.0, "db": -4.0, "warned_db": -13.0, "open_s": 0.03, "hold_s": 0.45, "back_s": 0.25},
+		"music_gap": {"from_hz": 800.0, "to_hz": 6000.0, "db": -4.0, "own_db": 0.0, "warned_db": -13.0, "open_s": 0.03, "hold_s": 0.45, "back_s": 0.25},
 		"warn": {"hz": 300.0, "db": -6.0},
 		"shots": {"hz": 300.0, "db": -9.0}},
 }

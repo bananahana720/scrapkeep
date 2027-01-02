@@ -341,16 +341,26 @@ func _fight_mix() -> void:
 		audio.tend_fight_room(state, float(row["in_s"]) * 0.5)
 		_check("and wholly after %.0f s" % float(row["in_s"]), is_equal_approx(lane.call()[0], float(row["db"])) and lane.call()[1] > 1.0 and is_equal_approx(lane.call()[3], float(row["warn_comp"]["ratio"])), str(lane.call()))
 	var gap: Dictionary = MixRows.FIGHT_MIXES["room"]["music_gap"]
+	audio.tend_fight_room("combat", 10.0)
 	var gap_db: Array = audio.music_dsp.snapshot()["gap_db"]
 	_check("a fight's music leaves warnings a gap, and is whole above it", is_equal_approx(gap_db[0], float(gap["db"])) and gap_db[0] < 0.0 and is_equal_approx(gap_db[1], -gap_db[0]), str(gap_db))
-	for way: Array in [["miniboss", "in_s", "comes"], ["roam", "out_s", "goes"]]:
-		audio.tend_fight_room("roam" if way[0] == "miniboss" else "miniboss", 10.0)
+	for state: String in MixRows.OWN_TUNE:
+		audio.tend_fight_room("combat", 10.0)
+		audio.tend_fight_room(state, float(row["in_s"]))
+		_check("%s keeps its own tune whole" % state, is_equal_approx(audio.music_dsp.snapshot()["gap_db"][0], float(gap["own_db"])) and float(gap["own_db"]) > float(gap["db"]), str(audio.music_dsp.snapshot()["gap_db"]))
+		var _warned: bool = audio.play("threat_instant", 0.0, 1.0, "SFX", "threat_tick")
+		audio.music_dsp.step_moments(float(gap["open_s"]))
+		_check("and %s gives a warning as much room as any fight" % state, is_equal_approx(audio.music_dsp.snapshot()["gap_db"][0], float(gap["warned_db"])), str(audio.music_dsp.snapshot()["gap_db"]))
+		audio.music_dsp.reset()
+		audio.tend_fight_room("roam", 10.0)
+	for way: Array in [["combat", "in_s", "comes"], ["roam", "out_s", "goes"]]:
+		audio.tend_fight_room("roam" if way[0] == "combat" else "combat", 10.0)
 		var shares := []
 		for i in 4:
 			audio.tend_fight_room(way[0], float(row[way[1]]) / 4.0)
 			shares.append(snappedf(audio.music_dsp.snapshot()["gap_db"][0] / float(gap["db"]), 0.01))
-		_check("the gap %s bit by bit over %.0f s" % [way[2], row[way[1]]], shares == ([0.25, 0.5, 0.75, 1.0] if way[0] == "miniboss" else [0.75, 0.5, 0.25, 0.0]), str(shares))
-	audio.tend_fight_room("miniboss", 10.0)
+		_check("the gap %s bit by bit over %.0f s" % [way[2], row[way[1]]], shares == ([0.25, 0.5, 0.75, 1.0] if way[0] == "combat" else [0.75, 0.5, 0.25, 0.0]), str(shares))
+	audio.tend_fight_room("combat", 10.0)
 	_gap_for_a_warning(audio, gap)
 	_check("a warning gives up lows alone, under its own place", is_equal_approx(linear_to_db(warn_shelf.gain) * 2.0, float(warn_row["db"])) and warn_row["db"] < 0.0 and warn_shelf.cutoff_hz <= 300.0)
 	audio.tend_fight_room("roam", float(row["out_s"]) * 0.5)

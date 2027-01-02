@@ -2,6 +2,8 @@ extends SceneTree
 
 const Lore := preload("res://src/core/lore_rows.gd")
 const Game := preload("res://src/game.gd")
+const Audio := preload("res://src/presentation/audio.gd")
+const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Rows := preload("res://src/presentation/music_rows.gd")
 const Bank := preload("res://src/presentation/sfx_bank.gd")
@@ -53,6 +55,7 @@ func _run() -> void:
 	_pump_to(audio, audio.engine.clock + Harmony.BAR)
 	_call(audio)
 	_call_end(audio)
+	_call_over_a_build(audio)
 	game.queue_free()
 	await process_frame
 	Rows.stem_dir = ""
@@ -327,6 +330,26 @@ func _call(audio) -> void:
 	var unit: int = audio.grid_unit(4)
 	t.check("the Foreman's call starts on the band's sixteenth", posmod(grid_at - audio.next_grid(4), unit) == 0 and grid_at >= from + lead
 		and grid_at < from + lead + unit and memo > Bank.say_seconds("mind", "Quick sync.", unit) and empty == 0.0, "at %d, %d past a sixteenth of %d" % [grid_at, posmod(grid_at - audio.next_grid(4), unit), unit])
+
+
+# A written build leads up to a drop. A caller presses the band down in the build and is out of its way at the drop.
+func _call_over_a_build(audio: Audio) -> void:
+	var engine: MusicEngine = audio.engine
+	var beat := audio.grid_unit(1)
+	for case: Array in [[1, false, "a call a beat before the drop leaves the band alone"], [6, true, "a call in the build presses it, and lets go a beat before the drop"],
+			[-2, false, "a call in the drop's first bars leaves the band alone"]]:
+		audio.clock += 60.0
+		audio.call_end()
+		engine.free_duck()
+		var drop := engine.clock + int(case[0]) * beat
+		audio.expect_drop(drop)
+		var said := audio.call_in("call_in", "kest", LINE)
+		var pressed := engine.duck_targets()[0] < 1.0
+		_pump_to(audio, maxi(engine.clock, drop - beat) + 4096)
+		var _ok := t.check(case[2], said > float(case[0]) * beat / Harmony.RATE and pressed == case[1] and engine.duck_targets()[0] == 1.0,
+			"pressed %s, then %s" % [pressed, engine.duck_targets()])
+	audio.clock += 60.0
+	audio.call_end()
 
 
 # The card closing early stops its caller: a line still booked never sounds, one sounding is

@@ -347,6 +347,10 @@ const PILOT_QUOTE_BARS := 8
 const CALL_ROLL_MPS := 6.0
 const CALL_LEAD_S := 0.3
 const CALL_DUCK := 0.6
+# The beats after a drop in which no caller presses the band down.
+const DROP_BEATS := 16
+# Where the last written build leads up to, in the band's frames.
+var _build_drops_at := -(1 << 40)
 var _calling := ""
 var _streak_landed_ms := -100000
 var _summary_due := -1
@@ -1125,6 +1129,8 @@ func tend_fight_mix() -> void:
 var _fight_room := 0.0
 # The same for the small effects, which also step back on the open road while the ball's own weapon fires.
 var _rest_room := 0.0
+# 1 while the fight has a tune of its own.
+var _own_tune := 0.0
 var _shot_at := -100.0
 var _room_wanted := false
 # A test measures in one mix for as long as it likes: 1 holds that of a fight, 0 the one outside it, below 0 the game decides.
@@ -1143,7 +1149,9 @@ func tend_fight_room(state: String, delta: float) -> void:
 		return
 	var fight := _room_after(_fight_room, _room_wanted, rest, delta)
 	var small := _room_after(_rest_room, _room_wanted or (state == "roam" and clock - _shot_at <= float(rest["gun_s"])), rest, delta)
-	if fight != _fight_room or small != _rest_room:
+	var own := _room_after(_own_tune, state in MixRows.OWN_TUNE, rest, delta)
+	if fight != _fight_room or small != _rest_room or own != _own_tune:
+		_own_tune = own
 		_fight_room = fight
 		_rest_room = small
 		_open_fight_room()
@@ -1159,7 +1167,10 @@ func _open_fight_room() -> void:
 		var lows: AudioEffectFilter = MixRows.effect_of(MixRows.LANES[lane]["bus"], "AudioEffectLowShelfFilter")
 		lows.cutoff_hz = float(row["hz"])
 		lows.gain = MusicDsp.shelf_gain(float(row["db"]) * _fight_room)
-	music_dsp.set_gap(fight_mix().get("music_gap", {}), _fight_room)
+	var gap: Dictionary = fight_mix().get("music_gap", {})
+	if not gap.is_empty():
+		gap = gap.merged({"db": lerpf(float(gap["db"]), float(gap["own_db"]), _own_tune)}, true)
+	music_dsp.set_gap(gap, _fight_room)
 	var rest: Dictionary = fight_mix().get("rest", {})
 	var bus := AudioServer.get_bus_index(MixRows.REST_BUS)
 	AudioServer.set_bus_volume_db(bus, float(rest.get("db", 0.0)) * _rest_room + (blow_hush_db() if _hushed else 0.0))
@@ -2492,13 +2503,13 @@ func _band_bar() -> int:
 
 
 # Starts the loaded pack at at through begin(at, with_build). An opening or a harder phase arriving
-# plays the pack's written build once a fight attempt (never a retried attempt's opening), on the
+# plays the pack's written build once a fight attempt (a retried attempt's opening only in a boss arena), on the
 # playing band's next bar (band_bar) when it leads. A record put on is no fight attempt: its build
 # plays every time, at at. Returns {at, loop_at}: the frame the build really starts on (later than
 # asked when the band needs its join) and the frame the loop body starts on; {} when no build plays.
 func _start_build(at: int, band_bar: int, start: int, begin: Callable) -> Dictionary:
 	var build := ace.build_frames
-	if start == _START_OTHER or (start == _START_OPENING and _retry_attempt) or (start != _START_RECORD and _builds_played.has(_ace_from)):
+	if start == _START_OTHER or (start == _START_OPENING and _retry_attempt and not _in_boss_arena()) or (start != _START_RECORD and _builds_played.has(_ace_from)):
 		build = 0
 	if build <= 0:
 		begin.call(at, false)
@@ -2509,7 +2520,13 @@ func _start_build(at: int, band_bar: int, start: int, begin: Callable) -> Dictio
 			at = band_bar
 	begin.call(at, true)
 	var took := int(ace.pending.get("at", at))
+	expect_drop(took + build)
 	return {"at": took, "loop_at": took + build}
+
+
+# A written build of the band leads up to a drop on this frame.
+func expect_drop(at: int) -> void:
+	_build_drops_at = at
 
 
 # A fight attempt starts: a stage entered or retried, a boss arena entered or retried.
@@ -3833,9 +3850,20 @@ func call_in(kind: String, speaker: String, text: String) -> float:
 	var seconds := float(at - engine.clock) / Harmony.RATE + SfxBank.say_seconds(speaker, text, step, rolling)
 	_gates["call_in"] = clock + seconds
 	_calling = id
-	_duck(CALL_DUCK, seconds)
+	var presses := _before_the_drop(seconds)
+	if presses > 0.0:
+		_duck(CALL_DUCK, presses)
 	_log_cue([kind, "babble", "call", at, 1.0])
 	return seconds
+
+
+# How long a caller may press the band down: to the end of the line, or to a beat before the drop that a written build
+# leads up to. The drop's first bars belong to the band, and the voice goes on over them.
+func _before_the_drop(seconds: float) -> float:
+	var now := engine.clock
+	if now >= _build_drops_at + DROP_BEATS * grid_unit(1) or now + int(seconds * Harmony.RATE) < _build_drops_at - grid_unit(1):
+		return seconds
+	return maxf(0.0, float(_build_drops_at - grid_unit(1) - now) / Harmony.RATE)
 
 
 func call_end() -> void:
