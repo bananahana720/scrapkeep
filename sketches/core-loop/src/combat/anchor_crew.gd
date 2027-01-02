@@ -102,17 +102,6 @@ func chain() -> AnchorChain:
 	return _line as AnchorChain
 
 
-# It leaves the mast in the tick in which the lane is live, whether it meets a ball or not.
-func _go_live() -> void:
-	if chain() != null:
-		var lane := telegraph()
-		var way := global_basis.z
-		if lane != null:
-			way = lane.get(&"dir")
-		chain().cast(way, LANE_LENGTH)
-	super()
-
-
 func _fit_deck() -> void:
 	_fluke_mount = Node3D.new()
 	_fluke_mount.name = "FlukeMount"

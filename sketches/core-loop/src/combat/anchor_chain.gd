@@ -5,12 +5,10 @@ extends "res://src/combat/cable_view.gd"
 # decided in cable_crew.gd. Chain does not stretch: its links leave the mast and go back to it at one distance.
 
 const Tuning := preload("res://src/movement/tuning.gd")
-const Telegraph := preload("res://src/combat/telegraph.gd")
 
 enum Way { IN, OUT, BITES, HELD, HOME }
 
-# The lane's 18 m in the 0.4 s it is live. To a ball it gets at once: that one is hurt already.
-const FLIGHT_S := 0.4
+# The last bit to a ball that it has reached: that one is hurt already.
 const TO_BALL_S := 0.07
 const ARC := 0.7
 const TURNS_IN := 0.3
@@ -99,6 +97,8 @@ func snap() -> void:
 	_parted = true
 	if _way == Way.HELD:
 		_go_home(true)
+	elif _way == Way.OUT and _player == null:
+		_drop()
 
 
 func hide_line() -> void:
@@ -145,6 +145,17 @@ func _leave() -> void:
 	set_physics_process(true)
 
 
+# Its flight is over, at the end of the lane or because the blow was broken off.
+func _drop() -> void:
+	_way = Way.BITES
+	_from = _seat
+	_age = 0.0
+
+
+func _flown() -> float:
+	return _unit.call(&"flown")
+
+
 func _go_home(whips: bool) -> void:
 	_way = Way.HOME
 	_whips = whips
@@ -160,7 +171,7 @@ func _physics_process(delta: float) -> void:
 	var loops := 0.0
 	match _way:
 		Way.OUT:
-			var share := minf(1.0, _age / (TO_BALL_S if _player != null else FLIGHT_S))
+			var share := minf(1.0, _age / TO_BALL_S) if _player != null else _flown()
 			if _player != null:
 				_seat = _from.interpolate_with(_on_ball(), share)
 			else:
