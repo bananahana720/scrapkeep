@@ -46,7 +46,7 @@ static var _drum: CylinderMesh
 static var _material: ShaderMaterial
 
 # What `_shape` works out, for a second light on the same zone to take over.
-const SHAPE_PARAMETERS := [&"middle", &"floor_near", &"floor_far", &"origin", &"extent", &"slope", &"ceiling"]
+const SHAPE_PARAMETERS := [&"middle", &"floor_near", &"floor_far", &"origin", &"extent", &"slope", &"ceiling", &"bottom", &"lean"]
 
 var _key := []
 var _reach := Reach.new()
@@ -353,6 +353,8 @@ func _shape(d: Dictionary, ground: Callable) -> void:
 	set_instance_shader_parameter("extent", extent)
 	set_instance_shader_parameter("slope", slope)
 	set_instance_shader_parameter("ceiling", _reach.ceiling)
+	set_instance_shader_parameter("bottom", _reach.bottom)
+	set_instance_shader_parameter("lean", _reach.lean)
 
 	# The rim's dark line lies just outside the zone.
 	half += Vector2(0.3, 0.3)

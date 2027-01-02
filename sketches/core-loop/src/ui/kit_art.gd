@@ -41,7 +41,7 @@ const CARDS := {
 
 static func for_node(id: String) -> Dictionary:
 	if KitChoices.CARDS.has(id):
-		return Art.face(KitChoices.CARDS[id][0])
+		return Art.face(KitChoices.card_of(id)[0])
 	return CARDS.get(id, {})
 
 

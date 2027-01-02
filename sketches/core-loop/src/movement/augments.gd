@@ -4,12 +4,14 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const FeelTuning := preload("res://src/movement/feel_tuning.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
+const Sidestep := preload("res://src/movement/sidestep.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 
 const GRAPPLE := "grapple"
 const PYLON := "pylon"
 const VAULT := "vault"
 const SPRINT := "sprint"
+const SIDESTEP := "sidestep"
 const BLINK := "blink"
 const GLIDE := "glide"
 const CLAW_PULL := "claw_pull"
@@ -22,6 +24,7 @@ const SPECS := [
 	{"key": PYLON, "label": "Pylon", "hint": "E near a steep face or a close wall hook; hold Space to slingshot"},
 	{"key": VAULT, "label": "Vault kick", "hint": "Space in the air at a steep face"},
 	{"key": SPRINT, "label": "Overdrive sprint", "hint": "hold Shift; crowd control slides off"},
+	{"key": SIDESTEP, "label": "Sidestep", "hint": "a quick step to the side at full speed"},
 	{"key": BLINK, "label": "Smoke blink", "hint": "Shift; 8 m through your own smoke"},
 	{"key": GLIDE, "label": "Glide", "hint": "hold Space falling, after the air jump"},
 	{"key": CLAW_PULL, "label": "Claw pull", "hint": "Shift; a planted claw pulls you along the aim"},
@@ -191,6 +194,11 @@ static func apply(kit, state, tuning, intent, aim: Basis, body_state, keys: Vari
 			state.cruise_boost = 1.0
 		return
 	_sprint(kit, state, tuning, intent, aim, body_state, step)
+	var aside: Sidestep = kit.aside
+	var enabled: Dictionary = kit.enabled
+	if enabled.get(SIDESTEP, false) and aside.apply(not kit.hooked, state, intent, aim if keys == null else keys, body_state, step):
+		var facts: Array = kit.facts
+		facts.append(["dashed", [aside.way]])
 	_vault(kit, state, tuning, aim, body_state)
 	_blink(kit, tuning, intent, aim, body_state)
 	_claw_pull(kit, tuning, intent, aim, body_state)

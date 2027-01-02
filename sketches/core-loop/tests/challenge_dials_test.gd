@@ -111,7 +111,8 @@ func _rules() -> void:
 		if key == "hazard.hits_enemies_by_stage":
 			continue
 		# Wave 37's other world 1 defaults, each pinned below: chasers run at 9 m/s (unit D2).
-		if key in W37_TUNED or key == "mobs.light_crowd":
+		# The gunner's dial picks a pilot and multiplies nothing. 0 is the Rivet of before.
+		if key in W37_TUNED or key == "mobs.light_crowd" or key == "kit.near_miss_gunner":
 			continue
 		var d: Variant = ChallengeDials.DEFAULTS[key]
 		var ident: bool = true

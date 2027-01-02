@@ -362,7 +362,6 @@ func _lit(light: GeometryInstance3D, ground: Ground, at: Vector3) -> Dictionary:
 		var off_front := absf(r - band.z) - fill.z
 		edge = edge or absf(off_front) < EDGE_M
 		d = maxf(d, off_front)
-	var height := at.y - origin.y - (light.get_instance_shader_parameter("slope") as Vector2).dot(p)
 	var middle: Vector4 = light.get_instance_shader_parameter("middle")
 	var near: Vector4 = light.get_instance_shader_parameter("floor_near")
 	var far: Vector4 = light.get_instance_shader_parameter("floor_far")
@@ -371,17 +370,13 @@ func _lit(light: GeometryInstance3D, ground: Ground, at: Vector3) -> Dictionary:
 	var share := clampf((p - from).dot(line) / maxf(line.length_squared(), 0.0001), 0.0, 1.0) * 7.0
 	var posts := [near.x, near.y, near.z, near.w, far.x, far.y, far.z, far.w]
 	var i := mini(int(share), 6)
-	var floor_y := lerpf(posts[i], posts[i + 1], share - i)
+	var floor_y := lerpf(posts[i], posts[i + 1], share - i) + (light.get_instance_shader_parameter("lean") as Vector2).dot(p - from)
 	var dx := ground.height(at.x + 0.5, at.z) - ground.height(at.x - 0.5, at.z)
 	var dz := ground.height(at.x, at.z + 0.5) - ground.height(at.x, at.z - 0.5)
 	var upright := 1.0 / sqrt(1.0 + dx * dx + dz * dz)
 	var climb: Variant = GroundLight.shared_material().get_shader_parameter("climb")
-	var aside := p.distance_to(from + line * share / 7.0)
-	var walled: bool = upright < climb.y and at.y - floor_y > climb.x \
-		or at.y - maxf(floor_y, origin.y) > climb.x + sqrt(1.0 - climb.y * climb.y) / climb.y * aside
-	walled = walled or at.y - floor_y > climb.x and at.y > float(light.get_instance_shader_parameter("ceiling"))
-	edge = edge or (absf(at.y - floor_y - climb.x) < 0.25 and absf(upright - climb.y) < 0.1)
-	var lit: bool = light.visible and d <= 0.0 and height >= band.x and height <= band.y and not walled and upright > 0.12
+	edge = edge or (absf(absf(at.y - floor_y) - climb.x) < 0.25 and absf(upright - climb.y) < 0.1)
+	var lit: bool = light.visible and d <= 0.0 and upright > 0.12 and Lit.takes(light, func(spot: Vector3) -> float: return ground.height(spot.x, spot.z), at)
 	return {"lit": lit, "edge": edge}
 
 

@@ -2666,11 +2666,14 @@ var _hud_last_pframe := -1
 var _hud_fast_accum := 0.0
 
 
-# In every picture: the red wedge runs up to the ball as the blow lands, and a held one jumps.
+# In every picture: the red wedge runs up to the ball as the blow lands, and a held one jumps. It comes as soon as the
+# roll leads into a mark, also one below the picture.
 func _step_danger(playing: bool) -> void:
-	danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
+	@warning_ignore("unsafe_method_access")
+	var danger: Dictionary = game.combat.near_miss.at_ball() if playing else {}
+	danger_mark.show_run(danger.get("run", -1.0))
 	if playing:
-		danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape(), game.player.planar_velocity())
+		danger_mark.aim(game.camera.cam, game.player.shown_position(), danger, game.player.planar_velocity())
 	else:
 		danger_mark.aim(null, Vector3.ZERO, {})
 	danger_mark.visible = danger_mark.shown() and not stop_ring.shown()

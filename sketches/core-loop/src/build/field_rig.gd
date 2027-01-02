@@ -95,6 +95,11 @@ func select_recipe(recipe_id, index := -1) -> bool:
 	return true
 
 
+# For a tool that measures the pilot alone.
+func take_out() -> void:
+	_rig.clear()
+
+
 func _equip() -> void:
 	_rig.clear()
 	_rig.env_tags.clear()

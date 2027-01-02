@@ -76,6 +76,10 @@ const DEFAULTS := {
 	"beat.throw_alone": 1.0,
 	# A throw goes to where the machine it is meant for will be, and for none behind a wall. 0 sends it to where that one is.
 	"beat.leads": 1.0,
+	# Rivet as the near-miss gunner. 0 is the Rivet of today. 1 loads the two guns by near misses, 2 by the ball's speed, 3 never.
+	"kit.near_miss_gunner": 0.0,
+	# Whether right click is the pilot's own move where they have one. 0 leaves the hook there and puts that move on Shift.
+	"kit.own_right_click": 1.0,
 	"pilot.regen_delay_mult": 1.0, "pilot.regen_rate_mult": 1.0, "pilot.regen_calm_mult": 1.0,
 	"pilot.hurt_mult": 1.0,
 	"pilot.regen_rolling_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],

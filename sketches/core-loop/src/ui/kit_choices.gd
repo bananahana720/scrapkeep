@@ -309,8 +309,26 @@ const BONUSES := {
 }
 
 
+# The near-miss gunner's own cards (core/trees/rivet.gd GUNNER).
+const GUNNER := {
+	"r_magnet_blast": [Art.CHAIN, ["+1", "bounce per loaded shot"]],
+	"r_hip_fire": [Art.SALVO, ["1", "free volley per sidestep"]],
+	"r_shrug": [Art.JET, ["Near misses refill a sprint"]],
+	"r_vortex": [Art.TRIGGER, ["2×", "time before a load fades"]],
+	"r_point_blank": [Art.BLAST, ["Key 2 blasts what is close"]],
+	"r_blast_off": [Art.AIR_STEP, ["Near misses refill your air jump"]],
+	"r_unstoppable": [Art.FAN, ["3", "targets while loaded"]],
+	"r_iron_will": [Art.TRIGGER, ["Near misses speed up your fire"]],
+	"r_push_back": [Art.BLAST, ["Near misses blast machines back"]],
+}
+
+
+static func card_of(id: String) -> Array:
+	return GUNNER[id] if GUNNER.has(id) and ChallengeDials.f("kit.near_miss_gunner") > 0.0 else CARDS[id]
+
+
 static func rows(id: String, world_one: bool, shell: bool, piece: String) -> Array:
-	var card: Array = CARDS[id]
+	var card := card_of(id)
 	if not piece.is_empty():
 		return [DEEP.get(id, card[1]), BONUSES.get(piece, [piece.trim_suffix(".")])]
 	if world_one:

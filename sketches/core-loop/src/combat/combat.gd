@@ -79,6 +79,7 @@ const TallyKit := preload("res://src/combat/tally_kit.gd")
 const PatchKit := preload("res://src/combat/patch_kit.gd")
 const SableKit := preload("res://src/combat/sable_kit.gd")
 const RivetTurns := preload("res://src/combat/rivet_turns.gd")
+const TwoGuns := preload("res://src/combat/two_guns.gd")
 const CannonTurns := preload("res://src/combat/cannon_turns.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
@@ -399,6 +400,7 @@ var tally := TallyKit.new()
 var patch := PatchKit.new()
 var sable := SableKit.new()
 var rivet_turns := RivetTurns.new()
+var two_guns := TwoGuns.new()
 var cannon_turns := CannonTurns.new()
 var consumables := ConsumablesRuntime.new()
 var bay: int:
@@ -629,6 +631,10 @@ func setup(ctx_ref) -> void:
 		ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"),
 		Callable(ctx.player, "pull_way"))
 	near_miss.ground_on = _ball_has_ground
+	near_miss.moving = func() -> Vector3: return ctx.player.state.velocity
+	near_miss.rests = func() -> bool: return ctx.player.state.grounded
+	@warning_ignore("unsafe_method_access")
+	near_miss.falls = ctx.tuning.f("gravity")
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
@@ -703,6 +709,10 @@ func setup(ctx_ref) -> void:
 	sable.setup(ctx, self)
 	add_child(rivet_turns)
 	rivet_turns.setup(ctx, self)
+	two_guns.nearest = nearest_enemies
+	two_guns.show_buff = post_consumable_buff
+	two_guns.clear_buff = clear_buff
+	two_guns.setup(ctx, near_miss, weapon_driver, effects)
 	add_child(cannon_turns)
 	cannon_turns.setup(ctx, self)
 	ctx.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
@@ -719,6 +729,11 @@ func setup(ctx_ref) -> void:
 	for class_id in UpgradeTree.TREES:
 		for n in UpgradeTree.TREES[class_id]:
 			for proc in n.get("proc", []):
+				facts[proc["on"]] = true
+	for trial: Dictionary in UpgradeTree.TRIALS.values():
+		var cards: Dictionary = trial["cards"]
+		for card: Dictionary in cards.values():
+			for proc: Dictionary in card.get("proc", []):
 				facts[proc["on"]] = true
 	for kind in facts:
 		if not ctx.events.has_signal(kind):
@@ -2360,6 +2375,8 @@ func _physics_process(delta: float) -> void:
 	elif is_lob:
 		_step_sticky_weapon(intent, delta, shots)
 	else:
+		if two_guns.on():
+			shots = two_guns.aimed(shots)
 		for shot: Dictionary in shots:
 			_fire(weapon, "weapon", shot)
 	if is_lob:
@@ -2404,6 +2421,7 @@ func _physics_process(delta: float) -> void:
 	patch.step(delta)
 	sable.step(delta)
 	rivet_turns.step(delta)
+	two_guns.step(delta)
 	cannon_turns.step()
 	_step_kinetic_pylon(delta, mid_range)
 	_step_kest_fuse_trace(delta, mid_range if horde_active else enemies)
@@ -2858,6 +2876,8 @@ func stamp_ballistic_bolt(rec: Dictionary, feel: WeaponFeelProfile, shot_desc: D
 		rec["live_mark_jumps"] = int(feel.timed_ram_jumps)
 	elif int(feel.timed_ram_jumps) > 0 and kind == WeaponDriver.SHOT_CHARGED and float(shot_desc.get("charge", 0.0)) >= 0.999:
 		rec["live_mark_jumps"] = 1
+	if shot_desc.has("tips_s"):
+		rec["tips_s"] = shot_desc["tips_s"]
 	rec["pierce_speed_keep"] = float(feel.pierce_speed_keep)
 	rec["pierce_damage_keep"] = float(feel.pierce_damage_keep)
 	rec["pierce_plating_shred_bonus"] = float(feel.pierce_plating_shred_bonus)
@@ -2903,7 +2923,7 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 		_spring_until = -1.0
 		_clear_buff("spring")
 	var aim := Hitscan.aim(space, ctx.aim_origin(), ctx.aim_forward(), ball, reach + AIM_SLACK)
-	var point: Vector3 = aim["point"]
+	var point: Vector3 = shot_desc.get("at", aim["point"])
 	var forward := point - ball
 	if forward.length() < MUZZLE * 1.5:
 		forward = ctx.aim_forward()
@@ -3104,7 +3124,9 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 		"beat3_lunge": beat3_lunge, "overcharge": bool(shot_desc.get("overcharge", false)),
 		"misfire": bool(shot_desc.get("misfire", false)), "heat_seam": bool(shot_desc.get("heat_seam", false)),
 		"phase_snap": bool(shot_desc.get("phase_snap", false)), "short_circuit": bool(shot_desc.get("short_circuit", false))}
-	ctx.events.shot_fired.emit(weapon, muzzle, aim["to"])
+	# Both guns of a pair go off on one press, and what answers a shot answers once.
+	if not shot_desc.has("pair"):
+		ctx.events.shot_fired.emit(weapon, muzzle, aim["to"])
 
 
 func _pike_row() -> Dictionary:
@@ -3766,6 +3788,8 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 		_resolve_rivet_armor_ricochet(bolt, enemy, point, part)
 	if bolt["chain_jumps"] > 0:
 		_chain(enemy, from, bolt)
+	if bolt.has("tips_s") and feels:
+		TwoGuns.tip(enemy, bolt["tips_s"], bolt["dir"])
 	if int(bolt.get("live_mark_jumps", 0)) > 0 and feels:
 		_mark_or_next(enemy, point, int(bolt["live_mark_jumps"]), LIVE_MARK_SECONDS)
 	if orbitals != null:
@@ -6775,6 +6799,14 @@ func _pin_step(enemies: Array, max_pins := 9999) -> void:
 				break
 
 
+# What Patch threw hangs on a wire.
+func _show_wire(from: Vector3, to: Vector3) -> void:
+	var shows: Effects = effects
+	shows.beam(from, to, ClassDef.PATCH_COLOR, 0.05)
+	if Engine.get_physics_frames() % 6 == 0:
+		shows.arc(from, to, ClassDef.PATCH_COLOR)
+
+
 # A thrown machine that Kest bursts in the air. Close to the ball it lifts it as any blast of Kest's does.
 func _burst_thrown(at: Vector3, on_beat: bool) -> void:
 	var context: GameContext = ctx
@@ -6860,6 +6892,7 @@ func _wire_throw() -> void:
 	machine_throw.walled = events.enemy_walled.emit
 	machine_throw.pin = _pin
 	machine_throw.burst = _burst_thrown
+	machine_throw.wire = _show_wire
 	throw_beacon.player = ctx.player
 	throw_beacon.effects = effects
 	throw_beacon.tally = tally

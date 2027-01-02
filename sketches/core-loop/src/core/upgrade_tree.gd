@@ -27,6 +27,9 @@ const WORLD_ONE_TABLES := {"pylon_engineer": Sable, "runner_gunner": Rivet, "dem
 	"tally": Tally,
 	"remembered_cannon": Cannon, "line_splicer": Patch}
 
+# The cards of a pilot who is on trial (class_def.gd trial): while the dial is above 0 they stand in for those with the same id.
+const TRIALS := {"runner_gunner": {"dial": "kit.near_miss_gunner", "cards": Rivet.GUNNER, "drops": Rivet.GUNNER_DROPS}}
+
 const KEYS := ["weapon", "movement", "special", "smash", "line", "ultimate"]
 const OPS := ["swap", "knob", "proc", "pattern", "charges", "cooldown"]
 const TAGS := ["air", "burst", "close", "ranged", "mobility", "mounted", "sustain", "cc_immune", "traps", "stealth"]
@@ -76,6 +79,7 @@ const KNOBS := {
 	"blink_cut": {"default": false}, "smoke_cloud": {"default": 0.0}, "sticky_ride": {"default": false},
 	"mark_burst": {"default": false}, "line_charges": {"default": 0}, "cloak_free_blink": {"default": false},
 	"cloak_hold_fast": {"default": false},
+	"load_bounces": {"default": 0}, "load_keeps": {"default": 1.0}, "load_targets": {"default": 0},
 	"ult_beats": {"default": 0},
 	"ult_encore": {"default": false},
 	"ult_radius": {"default": 0.0},
@@ -129,14 +133,41 @@ static var unknown_warned := {}
 
 static func reset_for_tests() -> void:
 	unknown_warned.clear()
+	_on_trial.clear()
 
 
 static func depth_cap(world_index: int) -> int:
 	return clampi(world_index + 1, WORLD_ONE_DEPTHS, DEPTHS)
 
 
+static var _on_trial := {}
+
+
 static func nodes(for_class: String, world_one := false) -> Array:
-	if world_one and WORLD_ONE_TABLES.has(for_class):
+	if TRIALS.has(for_class) and ChallengeDials.f(String(TRIALS[for_class]["dial"])) > 0.0:
+		var key := [for_class, world_one]
+		if not _on_trial.has(key):
+			var trial: Dictionary = TRIALS[for_class]
+			_on_trial[key] = _table(for_class, world_one).map(func(card: Dictionary) -> Dictionary: return _for_trial(card, trial))
+		return _on_trial[key]
+	return _table(for_class, world_one)
+
+
+static func _for_trial(card: Dictionary, trial: Dictionary) -> Dictionary:
+	var cards: Dictionary = trial["cards"]
+	var other: Dictionary = cards.get(card["id"], {})
+	if other.is_empty():
+		return card
+	var out := card.duplicate()
+	if not other.has("key"):
+		return out.merged(other, true)
+	for op: String in trial["drops"]:
+		var _had := out.erase(op)
+	return out.merged(other, true)
+
+
+static func _table(for_class: String, early: bool) -> Array:
+	if early and WORLD_ONE_TABLES.has(for_class):
 		return WORLD_ONE_TABLES[for_class].NODES_WORLD_ONE
 	if not TREES.has(for_class):
 		if for_class == "":

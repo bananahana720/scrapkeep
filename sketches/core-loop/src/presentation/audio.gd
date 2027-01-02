@@ -1,5 +1,6 @@
 extends Node
 
+const Telegraph := preload("res://src/combat/telegraph.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -294,6 +295,8 @@ const RELEASE_S := 0.06
 const RELEASE_DB_S := 700.0
 # An attack that is called off fades. One that strikes ends its warning at once, and that cut says so.
 const CALLED_OFF_S := 0.1
+# A named warning that is over more than this before the blow has the countdown beside it.
+const COUNT_ON_S := 0.3
 var _spatial_seq := 0
 var allow_spatial_without_live_output := false
 var _weather_bed_player: AudioStreamPlayer
@@ -4012,6 +4015,9 @@ func _on_node_added(node: Node) -> void:
 		node.attack_phase.connect(_on_enemy_attack_phase)
 	if node.has_method("threat_kind"):
 		_warn_threat.call_deferred(node)
+		var mark := node as Telegraph
+		if mark != null:
+			var _heard := mark.appeared.connect(_warn_threat.bind(node))
 
 
 func warn_threat_now(node) -> void:
@@ -4050,7 +4056,10 @@ func _warn_threat(node) -> void:
 		named = not _say_warning(kind, warn_cue, at_pos, base_db, main_prio, one).is_empty()
 	var voice := {}
 	var sounded := named
-	if has_pos and (holds or not named):
+	var counts := named and one.has("lands") and _named_ends_early(threat, at_pos, float(one["lands"]))
+	if counts:
+		voice = _say_warning(kind, row["sound"], at_pos, base_db, main_prio, one)
+	elif has_pos and (holds or not named):
 		voice = _say_warning(kind, row["sound"], at_pos, base_db, main_prio, one, named)
 		sounded = not voice.is_empty()
 	elif not has_pos:
@@ -4080,6 +4089,12 @@ func _warn_threat(node) -> void:
 				lane_hums[threat.get_instance_id()] = voices.back() if not voices.is_empty() else -1
 		threat.went_live.connect(_release_threat.bind(threat, kind), CONNECT_ONE_SHOT)
 		threat.tree_exiting.connect(_end_hum.bind(threat.get_instance_id()), CONNECT_ONE_SHOT)
+
+
+# Whether the named warning of this attack falls silent well before the blow: then the countdown runs beside it.
+func _named_ends_early(threat: Node, at: Vector3, lands: float) -> bool:
+	var speaker := _spatial_voice(_warnings.named_voice(threat, at, clock).get("handle", {}))
+	return speaker != null and speaker.stream.get_length() + COUNT_ON_S < lands - clock
 
 
 # What a machine adds to the warning of its mark goes with a mark that is called off, like the warning itself.

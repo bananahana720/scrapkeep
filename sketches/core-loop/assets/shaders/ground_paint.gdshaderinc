@@ -29,6 +29,8 @@
 #define GATHER 8
 #define HATCH 9
 
+// Across the bars, seen from above.
+const vec2 SLANT = vec2(0.90, -0.44);
 // Metres from one slanted bar to the next.
 uniform float bar_pitch = 1.19;
 uniform float wash_alpha = 0.13;
@@ -52,7 +54,7 @@ uniform float danger_gap_alpha = 0.78;
 uniform float danger_wait_alpha = 0.42;
 
 float paint_bars(int kind, vec2 spot, float along, float across, float share, float px) {
-	float diag = (spot.x * 0.90 - spot.y * 0.44) / bar_pitch;
+	float diag = dot(spot, SLANT) / bar_pitch;
 	if (kind == SHOVE) {
 		// A body comes down this street: arrowheads along its way.
 		diag = (along + abs(across) * 0.9) / bar_pitch;
@@ -68,8 +70,7 @@ float paint_bars(int kind, vec2 spot, float along, float across, float share, fl
 
 // The same bars for a danger. `spot_px` is how far the spot moves over one pixel to the right (xy) and down (zw).
 float danger_bars(int kind, vec2 spot, vec4 spot_px, float along, float across, float share, float px) {
-	vec2 slant = vec2(0.90, -0.44);
-	float step_m = kind == SHOVE ? px : max(abs(dot(spot_px.xy, slant)), abs(dot(spot_px.zw, slant)));
+	float step_m = kind == SHOVE ? px : max(abs(dot(spot_px.xy, SLANT)), abs(dot(spot_px.zw, SLANT)));
 	float level = clamp(log2(max(step_m * danger_bar_px * 2.0 / bar_pitch, 0.001)), 0.0, 3.0);
 	float broad = exp2(floor(level));
 	float fine = paint_bars(kind, spot / broad, along / broad, across / broad, share, step_m / broad);

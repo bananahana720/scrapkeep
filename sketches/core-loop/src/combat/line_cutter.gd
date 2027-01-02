@@ -286,11 +286,9 @@ func _commit(to_ball: Vector3) -> Node3D:
 	return ring
 
 
-# The reticle stays open through the wind-up and closes over the flight; the boomerang lane fills.
+# The mark fills over the wind-up and the flight together: full is the blow. The boomerang cuts its lane as it lets go.
 func _warn_progress() -> float:
-	if _boomerang:
-		return clampf(_t / maxf(warn_seconds, 0.001), 0.0, 1.0)
-	return 0.0
+	return _t / (warn_seconds if _boomerang else warn_seconds + FLIGHT)
 
 
 func _go_live() -> void:
@@ -312,15 +310,14 @@ func _live(_delta: float) -> bool:
 		_throw_disc()
 		_disc.global_position = Threat.flight_point(_launch, _target, _bump, _t / FLIGHT)
 		_spin_disc(SPIN_RATE)
-		ring.set_progress(_t / FLIGHT)
+		(ring as Telegraph).set_progress((warn_seconds + _t) / (warn_seconds + FLIGHT))
 		@warning_ignore("unsafe_method_access")
 		_was_on_mark = _was_on_mark or ring.contains(_real_ball())
 		return true
 	if _landed:
 		return false
 	_landed = true
-	# The flight never takes the ring to its end, so the landing is drawn as the disc arrives.
-	ring.land()
+	(ring as Telegraph).set_progress(1.0)
 	_rest_disc(false)
 	throws += 1
 	var player = _player()
@@ -375,8 +372,11 @@ func _live_boomerang(lane: Node3D) -> bool:
 		returning_disc = false
 		var frac := clampf(_t / BOOMERANG_OUT, 0.0, 1.0)
 		var side := _boom_dir.cross(Vector3.UP).normalized()
-		_disc.global_position = _launch.lerp(_boom_apex, frac) + side * sin(frac * PI) * 1.6
-		if not _boom_cut_done and player != null and lane.contains(ball):
+		_disc.global_position = _launch.lerp(_boom_apex, frac) + side * sin(frac * PI) * BOOMERANG_WIDTH * 0.5
+		var mark := lane as Telegraph
+		var along := (_disc.global_position - mark.center).dot(_boom_dir)
+		mark.run_body(along, BOOMERANG_WIDTH * 0.5)
+		if not _boom_cut_done and player != null and lane.contains(ball) and absf((ball - mark.center).dot(_boom_dir) - along) <= BOOMERANG_WIDTH * 0.5:
 			if player.kit.hooked and not player.kit.gliding and _over_gap(ball):
 				_boom_cut_done = true
 				player.cut_line("line_cutter")
@@ -393,7 +393,7 @@ func _live_boomerang(lane: Node3D) -> bool:
 	var rfrac := clampf((_t - BOOMERANG_OUT) / BOOMERANG_RETURN, 0.0, 1.0)
 	var home := global_position + Vector3.UP * HEIGHT * body_size
 	var rside := _boom_dir.cross(Vector3.UP).normalized()
-	_disc.global_position = _boom_apex.lerp(home, rfrac) - rside * sin(rfrac * PI) * 1.6
+	_disc.global_position = _boom_apex.lerp(home, rfrac) - rside * sin(rfrac * PI) * BOOMERANG_WIDTH * 0.5
 	if player != null and ball.distance_to(_disc.global_position) <= BAT_DISC_RADIUS \
 			and (player.speed_tier() >= SpeedTier.CRUISE or player.planar_velocity().length() >= 12.0):
 		bat_return_disc()

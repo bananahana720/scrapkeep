@@ -9,6 +9,8 @@ const KitArt := preload("res://src/ui/kit_art.gd")
 const ClassKit := preload("res://src/ui/class_kit.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const AugmentKit := preload("res://src/movement/augment_kit.gd")
+const Sidestep := preload("res://src/movement/sidestep.gd")
 
 
 const FIELDS := ["id", "icon", "key", "cooldown_frac", "charges", "max_charges", "state"]
@@ -49,6 +51,9 @@ func slots(game, arriving: Texture2D = null) -> Array:
 	for name in AbilityState.BAR + AbilityState.CHIPS:
 		if by_slot.has(name):
 			out.append(by_slot[name])
+	var step := _sidestep(kit)
+	if not step.is_empty():
+		out.append(step)
 	out.append_array(rest)
 	var rack = game.combat.get("actives") if game.get("combat") != null else null
 	if rack != null:
@@ -67,6 +72,15 @@ func slots(game, arriving: Texture2D = null) -> Array:
 		_warned = true
 		push_warning("ability_slots: the published slots are malformed; the bar stays empty")
 	return []
+
+
+static func _sidestep(kit: AugmentKit) -> Dictionary:
+	if kit == null or not kit.on(Augments.SIDESTEP):
+		return {}
+	var left := clampf(kit.aside.wait / Sidestep.WAIT_S, 0.0, 1.0)
+	return {"id": Augments.SIDESTEP, "icon": Bindings.icon("boost"), "group": "chip", "gauge": 0.0, "refill": "time", "pool": Augments.SIDESTEP,
+		"key": Glyphs.of("harpoon" if ChallengeDials.f("kit.own_right_click") > 0.0 else "boost"), "charges": 0 if left > 0.0 else 1, "max_charges": 1,
+		"cooldown_frac": 1.0 - left if left > 0.0 else 0.0, "state": "active" if kit.aside.left > 0.0 else "cooling" if left > 0.0 else "ready"}
 
 
 # The bound key that slams as things stand, as Glyphs writes it: the one source for whoever shows the slam.

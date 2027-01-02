@@ -36,6 +36,10 @@ const SABLE_SCREEN := Color("a8c8f0")
 @export var body_ready := false
 # The pilot's own way to throw a rammed machine, combat/machine_throw.gd. Empty: straight through the row.
 @export var throws := ""
+# What this pilot becomes while the dial under "dial" is above 0: the other keys replace those of the row.
+@export var trial := {}
+# Two guns, each at a target of its own (combat/two_guns.gd).
+@export var two_guns := false
 @export var base_hp := 100.0
 @export var hp_growth := 10.0
 
@@ -45,6 +49,10 @@ const UNLOCK_LABEL_WORDS := 9
 
 static func make(row: Dictionary) -> Resource:
 	var def: Resource = new()
+	var tried: Dictionary = row.get("trial", {})
+	if not tried.is_empty() and ChallengeDials.f(String(tried["dial"])) > 0.0:
+		row = row.merged(tried, true)
+		var _had := row.erase("dial")
 	for key in row:
 		def.set(key, row[key])
 	if row.has("unlock"):
@@ -98,6 +106,9 @@ static func all() -> Array[Resource]:
 			"pitch": "An unstoppable laser sprinter. Shrug off crowd control, punch force down the cable, then drive a measured cut.",
 			"weapon_id": "rapid_laser", "movement_id": "overdrive_sprint", "special_id": "overdrive_blast", "smash_id": "shockwave_skid", "line_id": "line_drive", "ultimate_id": "foundry_cutter",
 			"base_hp": 115.0, "hp_growth": 12.0,
+			"trial": {"dial": "kit.near_miss_gunner", "two_guns": true,
+				"pitch": "Two guns and no armour. Let a blow come close, step aside at the last moment, and both guns are loaded.",
+				"movement_id": "gunner_sprint", "special_id": "", "base_hp": 90.0, "hp_growth": 8.0},
 			"color": RIVET_COLOR, "shape": "chevron", "motif": "rivet", "sound": "boost_whoosh",
 			"bible_home": "Rivet, precision and controlled corridors",
 			"unlock": {"by": "rescue:rivet", "label": "Open the first cage. Somebody is working in there."},
@@ -135,7 +146,7 @@ static func all() -> Array[Resource]:
 			"bible_home": "Remembered cannon, the Mind's four families",
 			"unlock": {"by": "boss:mind", "label": "Quiet the Mind. One of its guns remembers you."},
 			"synergy_hooks": PackedStringArray(["on_lane_landed", "on_plate_exposed", "on_rush_ring"])}),
-		make({"id": "line_splicer", "body_ready": true, "display_name": "Patch", "role": "Line splicer", "species": "possum",
+		make({"id": "line_splicer", "body_ready": true, "throws": "pulls", "display_name": "Patch", "role": "Line splicer", "species": "possum",
 			"ability_icons": {"weapon": "ab_patch_weapon", "movement": "ab_patch_move", "special": "ab_patch_special",
 				"smash": "ab_patch_smash", "line": "ab_patch_line", "ultimate": "ab_patch_ult"},
 			"pitch": "Hook two points in quick succession. The wire between them shocks anything it touches.",
