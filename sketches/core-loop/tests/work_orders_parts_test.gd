@@ -42,6 +42,7 @@ func _run() -> void:
 	await _chosen_stay_listed()
 	await _plate_follows_focus("orders")
 	await _plate_follows_focus("overrides")
+	await _taken_task_stays()
 	_pilots_named()
 	_license_cards()
 	_locked_rows()
@@ -376,6 +377,28 @@ func _plate_follows_focus(tab: String) -> void:
 		@warning_ignore("return_value_discarded")
 		_t.check("the plate is empty on the fold", page.folds.has("more") and root.gui_get_focus_owner() == page.folds["more"]
 			and page.title.text == "" and page.detail.text == "", "plate %s" % page.title.text)
+	page.free()
+
+
+# Down from a taken last row onto the fold empties the plate, so the row says its task again.
+func _taken_task_stays() -> void:
+	var profile := _fresh(DIR + "above-fold.json")
+	var page := _page(profile)
+	page.refresh(profile, true)
+	await _settle_layout()
+	var id: String = page.order_rows.keys()[-1]
+	var start: Button = page.order_rows[id]
+	start.grab_focus()
+	Push.key(root, KEY_ENTER)
+	await _settle_layout()
+	Push.key(root, KEY_DOWN)
+	await _settle_layout()
+	var row: Button = page.order_rows[id]
+	var deed: String = WorkOrders.order(id).text
+	@warning_ignore("return_value_discarded")
+	_t.check("a taken row above the fold says its task when the fold has the focus", id in WorkOrders.active_ids(profile)
+		and page.folds.has("more") and root.gui_get_focus_owner() == page.folds["more"]
+		and page.detail.text == "" and row.text.contains(deed), "%s reads %s" % [id, row.text.c_escape()])
 	page.free()
 
 

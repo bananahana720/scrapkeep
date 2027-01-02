@@ -305,6 +305,13 @@ func _read(heading: String, words: String, pays := "") -> void:
 	pay.visible = pays != ""
 
 
+# A taken row carries its own task, except while the plate says it.
+func _show_row(held: Button, heading := "", words := "", pays := "") -> void:
+	_read(heading, words, pays)
+	for row: Button in _taken:
+		row.text = _taken[row][int(row != held)]
+
+
 # The plate reads the row that holds the focus, so Enter always acts on what it says; the first one is read at once.
 func _reads(btn: Button, heading: String, words: String, pays := "", taken := false) -> void:
 	if taken:
@@ -316,9 +323,7 @@ func _reads(btn: Button, heading: String, words: String, pays := "", taken := fa
 			LIST_WIDTH - box.get_minimum_size().x, btn.get_theme_font_size("font_size")).y
 		btn.custom_minimum_size.y = maxf(btn.custom_minimum_size.y, high + box.get_minimum_size().y)
 	var on_read := func() -> void:
-		_read(heading, words, pays)
-		for row: Button in _taken:
-			row.text = _taken[row][int(row != btn)]
+		_show_row(btn, heading, words, pays)
 	var _focus := btn.focus_entered.connect(on_read)
 	if _focus_ring.size() == 1:
 		on_read.call()
@@ -375,7 +380,7 @@ func _add_fold(count: int) -> void:
 	var _press := btn.pressed.connect(func() -> void:
 		_play_ui("menu_confirm")
 		open_fold())
-	var _focus := btn.focus_entered.connect(_read.bind("", ""))
+	var _focus := btn.focus_entered.connect(_show_row.bind(btn))
 	folds["more"] = btn
 
 
