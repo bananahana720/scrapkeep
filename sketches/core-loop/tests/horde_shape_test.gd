@@ -7,6 +7,7 @@ extends SceneTree
 # While it lets up it asks for room for both packs of the peak, so that the world sends far machines away in time.
 # In the parks a whole pack finds a place from poses that got a short one or nobody: before a wall and near a rim.
 # A horde that begins with the few of a camp brings a whole pack at the same sign.
+# Those of a pack who stay 60 to 90 m away hold up neither the peak nor the rest, once nobody has been within 50 m for 3 s.
 # Not covered: that park_table.gd calls horde_drops() at its peak, and that world.gd counts packs_near anew each step.
 # PLANT --plant-first -> [a horde begins with one pack]: all its packs come with the sign, as before
 # PLANT --plant-steady -> [with 4 alive near a ball that stands still nobody comes to the end of the horde]: a pack whenever there is room, as before
@@ -28,7 +29,14 @@ extends SceneTree
 # PLANT --plant-ahead -> [park_dam: a whole pack from every pose]: only the way ahead is looked at
 # PLANT --plant-room-late -> [with 4 near and 4 left far behind, who go when asked, the peak is two whole packs]: room for one pack is asked for, as before
 # PLANT --plant-crew-alone -> [a horde that begins with a camp's few brings a whole pack with them]: the few come alone, as before
+# PLANT --plant-bare-never -> [with 4 left who stay 60 to 90 m away the peak comes, within a second after 3 s]: they hold it up, as before
+# PLANT --plant-bare-soon -> [and not before nobody was within 50 m for 3 s]: it comes after one
+# PLANT --plant-bare-close -> [with one of the 4 at 49 m nobody comes]: only those within 40 m are targets
+# PLANT --plant-bare-rest -> [a horde that has sent everybody rests within 8 s when its last 4 stay 60 to 90 m away]: they keep it on, as before
+# PLANT --plant-bare-way -> [and not before nobody was within 50 m for 3 s]: the time a pack is on its way counts too
+# PLANT --plant-bare-far -> [and it lands where the ball has a target at once, the first of each pack 36 to 46 m away]: as far off as any other
 # guards: src/world/horde_shape.gd wanted
+# guards: src/world/director.gd _bare
 # guards: src/world/horde_shape.gd room_for
 # guards: src/world/horde_shape.gd waits_for_first
 # guards: src/world/director.gd horde_wants_room
@@ -55,6 +63,15 @@ const RISE_LEFT := 4
 const FEW := 3
 const ROLLS_ON_M := 150.0
 const NEAR_M := 100.0
+# One of a pack within so many metres is a target. So long there must have been none.
+const CLOSE_M := 50.0
+const BARE_S := 3.0
+# Then a pack lands this near: 36 to 44 m ahead, and up to 9 m to the side.
+const BARE_FROM_M := 36.0
+const BARE_TO_M := 46.0
+# A horde left behind ends 4 s later.
+const REST_SOON_S := 8.0
+const FAR_OFF: Array[float] = [60.0, 70.0, 80.0, 90.0]
 # As world.gd sets it.
 const LAND_EVERY := 2
 # As often the world looks whether the horde wants room, and sends those left far behind away.
@@ -87,6 +104,12 @@ const PLANTS := {
 	"--plant-ahead": ["res://src/world/director.gd", "for i in TRIES * 12:", "for i in TRIES * 6:"],
 	"--plant-room-late": ["res://src/world/director.gd", "else _shape.room_for()", "else 1"],
 	"--plant-crew-alone": ["res://src/world/director.gd", "\twhile stood > 0 and", "\twhile false and"],
+	"--plant-bare-never": ["res://src/world/director.gd", "_shape.wanted(0 if _bare() else packs_near,", "_shape.wanted(packs_near,"],
+	"--plant-bare-soon": ["res://src/world/director.gd", "BARE_S := 3.0", "BARE_S := 1.0"],
+	"--plant-bare-close": ["res://src/world/director.gd", "FIGHT_M := 50.0", "FIGHT_M := 40.0"],
+	"--plant-bare-rest": ["res://src/world/director.gd", "(pack_near and not left)", "pack_near"],
+	"--plant-bare-far": ["res://src/world/director.gd", "var far := BARE_AHEAD if _bare() else HORDE_AHEAD", "var far := HORDE_AHEAD"],
+	"--plant-bare-way": ["res://src/world/director.gd", "if _pack_fights or not arrivals.is_empty() else", "if _pack_fights else"],
 }
 # Where a ball stood, the way it faced in degrees and the seed. Without the look for a place for all, the first of each
 # row got nobody and the last four a short pack.
@@ -113,6 +136,8 @@ class Field:
 	var sent: Array[Array] = []
 	var most := 0
 	var rolled_m := 0.0
+	# So many machines of this horde were sent.
+	var came := 0
 	var _seen := -1
 
 	func _init(row: Dictionary, seed_value: int) -> void:
@@ -144,6 +169,7 @@ class Field:
 		for pack: int in fresh:
 			var mates: Array = fresh[pack]
 			sent.append(mates)
+			came += mates.size()
 			_seen = maxi(_seen, pack)
 			rolled_m = 0.0
 		for i in near.size():
@@ -155,6 +181,13 @@ class Field:
 
 	func leave(many: int) -> void:
 		near = near.slice(0, many)
+
+	# Only these are left. They stay so many metres from the ball, each on another side.
+	func park(metres: Array[float]) -> void:
+		near.clear()
+		parked.clear()
+		for i in metres.size():
+			parked.append(ball + Vector2.from_angle(TAU * i / metres.size()) * metres[i])
 
 	# Steps until somebody is sent, INF when nobody was within `seconds`.
 	func next_s(seconds: float) -> float:
@@ -222,6 +255,7 @@ func _initialize() -> void:
 			assert(reloaded == OK, "the plant does not compile")
 	_rises()
 	_lets_up()
+	_far_ones_hold_nothing_up()
 	_rolls_on()
 	_drops()
 	_drops_when_full()
@@ -292,6 +326,61 @@ func _lets_up() -> void:
 		if field.next_s(SOON_S) == INF or not field.sent.all(Field._long_marks):
 			few.append(field.sizes())
 	_none_wrong("with %d left within %d m the peak comes" % [FEW, int(NEAR_M)], few)
+
+
+# Those who stay far off, where the ball has no target.
+func _far_ones_hold_nothing_up() -> void:
+	var late := []
+	var early := []
+	var far_off := []
+	var held := []
+	var on := []
+	for field: Field in _fields():
+		# Nobody is near while the second pack is on its way. That time does not count.
+		field.step()
+		var _first := field.settle()
+		field.leave(0)
+		var _second_s := field.next_s(SOON_S)
+		while not field.director.arrivals.is_empty():
+			field.step()
+		field.park(FAR_OFF)
+		var peak_s := field.next_s(WHOLE_S)
+		if peak_s > BARE_S + 1.0 or not field.is_peak():
+			late.append([snappedf(peak_s, 0.01), field.sizes()])
+		if peak_s < BARE_S - STEP * 2.0:
+			early.append(snappedf(peak_s, 0.01))
+		for pack: Array in field.sent:
+			var first: Dictionary = pack[0]
+			var at: Vector2 = first["at"]
+			var metres := at.distance_to(field.ball)
+			if metres < BARE_FROM_M or metres > BARE_TO_M:
+				far_off.append(snappedf(metres, 0.1))
+	for field: Field in _fields():
+		field.let_up(FEW + 1)
+		field.park([CLOSE_M - 1.0, 70.0, 80.0, 90.0])
+		var came_s := field.next_s(BARE_S * 4.0)
+		if came_s < INF or field.rests():
+			held.append([snappedf(came_s, 0.01), field.sizes()])
+	for field: Field in _fields():
+		# One stays with the ball until everybody has come.
+		var steps := 0
+		while (field.came < Director.HORDE_COUNT or not field.director.arrivals.is_empty()) and steps * STEP < WHOLE_S:
+			field.step()
+			field.leave(1)
+			steps += 1
+		field.park(FAR_OFF)
+		var began := field.rests()
+		var rest_s := 0.0
+		while not field.rests() and rest_s < WHOLE_S:
+			field.step()
+			rest_s += STEP
+		if began or field.came < Director.HORDE_COUNT or rest_s > REST_SOON_S or rest_s < BARE_S - STEP * 2.0:
+			on.append([field.came, snappedf(rest_s, 0.01)])
+	_none_wrong("with %d left who stay 60 to 90 m away the peak comes, within a second after %d s" % [FEW + 1, int(BARE_S)], late)
+	_none_wrong("and not before nobody was within %d m for %d s" % [int(CLOSE_M), int(BARE_S)], early)
+	_none_wrong("and it lands where the ball has a target at once, the first of each pack %d to %d m away" % [int(BARE_FROM_M), int(BARE_TO_M)], far_off)
+	_none_wrong("with one of the %d at %d m nobody comes" % [FEW + 1, int(CLOSE_M) - 1], held)
+	_none_wrong("a horde that has sent everybody rests within %d s when its last %d stay 60 to 90 m away" % [int(REST_SOON_S), FEW + 1], on)
 
 
 func _rolls_on() -> void:

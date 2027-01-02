@@ -79,6 +79,8 @@ const HORDE_PACK := Vector2i(5, 7)
 # Between hordes the clock stops here, or the next horde would find no room for its first group.
 const CLOCK_ROOM := HORDE_ROOM - HORDE_PACK.x
 const HORDE_AHEAD := Vector2(50.0, 80.0)
+# With no target near the ball the next group lands this close: from farther off some never find a way to it.
+const BARE_AHEAD := Vector2(36.0, 44.0)
 const HORDE_STEP_M := 3.6
 const HORDE_ZIGZAG_M := 3.0
 const HORDE_BESIDE := Vector2(0.0, 9.0)
@@ -103,6 +105,8 @@ const PACK_NEAR_M := 100.0
 # Nearer than this a machine of a pack is a fight. One left further behind drives half as fast as the ball rolls and
 # trails it for 250 m: it gives no fight, and must not hold up the next one.
 const FIGHT_M := 50.0
+# In a horde with nobody that near for so long, those farther off do not hold up the next group: some of them never come.
+const BARE_S := 3.0
 const LULL_S := 6.0
 # A machine that cannot walk counts for the limit only as far as the longest shot of its kind reaches, a lobber's.
 const FIXED_REACH_M := 75.0
@@ -207,6 +211,8 @@ var _to_come := 0
 var _shape := HordeShape.new()
 # Told by the world: so many machines of packs live within PACK_NEAR_M of the ball.
 var packs_near := 0
+# So long nobody of a pack has been within FIGHT_M or about to land.
+var _bare_s := 0.0
 # A group leaves so many places free for the one that comes with it.
 var _leaves_free := 0
 var _shot_pack_due := false
@@ -863,6 +869,11 @@ func _others_rule() -> bool:
 	return charging or paused or not _held_by.is_empty() or fighting
 
 
+# There is no target near the ball, and there has been none for a while.
+func _bare() -> bool:
+	return _bare_s >= BARE_S
+
+
 # The horde stands at its gates while the sign lasts, set out for where the ball will be by then.
 func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, forward: Vector2, home_alive: Dictionary, quiet: bool) -> void:
 	var rolled := ball.distance_to(_last_ball) if _last_ball.is_finite() else 0.0
@@ -875,6 +886,7 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 		rhythm.clear_s = 0.0
 	elif not _rhythm_held():
 		rhythm.clear_s += delta
+	_bare_s = 0.0 if _pack_fights or not arrivals.is_empty() else _bare_s + delta
 	_pack_fights = false
 	# A horde that sends no more and was left behind is over.
 	var left := rhythm.phase == CrowdRhythm.Phase.FADE and not more and rhythm.clear_s >= CrowdRhythm.LEFT_BEHIND_S
@@ -888,6 +900,7 @@ func _step_rhythm(delta: float, alive: int, ball: Vector2, velocity: Vector2, fo
 		return
 	var before := arrivals.size()
 	_shape = HordeShape.new()
+	_bare_s = 0.0
 	_shot_pack_due = true
 	_wave_left = WAVE_S
 	var toward := ball + velocity * (CrowdRhythm.SIGN_S - ARRIVAL)
@@ -960,7 +973,7 @@ func _send_wave(delta: float, alive: int, ball: Vector2, velocity: Vector2, forw
 		return
 	var room := mini(HORDE_ROOM - alive, HORDE_ROOM - alive_in_all) - arrivals.size()
 	@warning_ignore("integer_division")
-	var wanted := 1 if _limited else _shape.wanted(packs_near, arrivals.size(), maxi(0, room) / HORDE_PACK.x)
+	var wanted := 1 if _limited else _shape.wanted(0 if _bare() else packs_near, arrivals.size(), maxi(0, room) / HORDE_PACK.x)
 	var before := arrivals.size()
 	if wanted > 0 and not _limited and _shape.peak_waits():
 		# The marks of the peak stand as long as those of a horde's sign.
@@ -1397,19 +1410,20 @@ func _horde_pack(kinds: Array, most: int) -> Array:
 # where nobody can stand.
 func _horde_spot(ball: Vector2, heading: Vector2, many: int) -> Vector2:
 	_forward_homes = []
-	if _shot_pack_due:
+	if _shot_pack_due and not _bare():
 		var before_shot := _spot_before_a_shot(ball, heading)
 		if before_shot != Vector2.INF:
 			_shot_pack_due = false
 			return before_shot
 	var best := Vector2.INF
 	var most := 0
+	var far := BARE_AHEAD if _bare() else HORDE_AHEAD
 	for i in TRIES * 12:
 		# The first half looks ahead, wider with each try, the second half all round.
 		var share := float(i) / (TRIES * 6)
 		var way := heading.rotated(_rng.randf_range(-1.0, 1.0) * (AHEAD_CONE * share if share < 1.0 else PI))
 		var beside := way.orthogonal() * _rng.randf_range(HORDE_BESIDE.x, HORDE_BESIDE.y) * (1.0 if _rng.randf() < 0.5 else -1.0)
-		var spot := ball + way * _rng.randf_range(HORDE_AHEAD.x, HORDE_AHEAD.y) + beside
+		var spot := ball + way * _rng.randf_range(far.x, far.y) + beside
 		if not play_rect.has_point(spot) or _park_map != null and not _park_safe(spot, ball):
 			continue
 		var stand := _standing(spot, ball, many)
